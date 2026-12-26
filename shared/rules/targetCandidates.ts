@@ -113,7 +113,7 @@ export function pickEnemyCandidates(
     sourceType?: CardType,
     op: EffectAttempt["op"] = "other",
     filter?: KindsFilter,
-    ignoreSuperArmor?: boolean,
+    ignoreSuperArmor?: boolean | "allArmor", // "allArmor"＝効果名に「装甲」を含む効果すべてを無視（F47-23）
     ctx?: PayJudgeContext,
 ): CardInstance[] {
     const attempt: EffectAttempt = {
@@ -123,7 +123,7 @@ export function pickEnemyCandidates(
         probing: true,
         ...(sourceType !== undefined ? { sourceType } : {}),
         ...(sourceColors !== undefined ? { sourceColors } : {}),
-        ...(ignoreSuperArmor ? { ignoreSuperArmor: true as const } : {}),
+        ...(ignoreSuperArmor === "allArmor" ? { ignoreAllArmor: true as const } : ignoreSuperArmor ? { ignoreSuperArmor: true as const } : {}),
     }
     return targetableSpirits(
         board,
@@ -189,7 +189,7 @@ export function pickAnySideCandidates(
     sourceType?: CardType,
     op: EffectAttempt["op"] = "other",
     filter?: KindsFilter,
-    ignoreSuperArmor?: boolean,
+    ignoreSuperArmor?: boolean | "allArmor", // "allArmor"＝効果名に「装甲」を含む効果すべてを無視（F47-23）
     ctx?: PayJudgeContext,
 ): CardInstance[] {
     const opp = opponentOf(owner)
@@ -356,9 +356,10 @@ export function destroyCandidateCountForPay(
         for (const rawF of action.eachFilter) {
             const { filter: rf, ignoreSuperArmor } = applyDestroyFilterBonuses(board, owner, srcType, srcCardId, srcInst, rawF, ctx)
             const ok = (s: CardInstance): boolean => !isTrashWaiting(s) && matchesTarget(board, findBattlerOnBoard(board, s.instanceId)?.pid ?? opp, s, rf, selfInstanceId)
+            const armorIgnore = action.ignoresArmor ? ("allArmor" as const) : ignoreSuperArmor
             const list = action.anySide
-                ? pickAnySideCandidates(board, owner, ok, srcColors, srcType, "other", rf, ignoreSuperArmor, ctx)
-                : pickEnemyCandidates(board, opp, Infinity, ok, srcColors, srcType, "other", rf, ignoreSuperArmor, ctx).filter((s) => !isTrashWaiting(s))
+                ? pickAnySideCandidates(board, owner, ok, srcColors, srcType, "other", rf, armorIgnore, ctx)
+                : pickEnemyCandidates(board, opp, Infinity, ok, srcColors, srcType, "other", rf, armorIgnore, ctx).filter((s) => !isTrashWaiting(s))
             for (const s of list) ids.add(s.instanceId)
         }
         return ids.size
@@ -384,8 +385,9 @@ export function destroyCandidateCountForPay(
     if (action.side === "own") return ownSideDestroyCandidates(board, owner, selfInstanceId, filter, ctx).length
     const { filter: bonused, ignoreSuperArmor } = applyDestroyFilterBonuses(board, owner, srcType, srcCardId, srcInst, filter, ctx)
     const matches = (s: CardInstance) => matchesTarget(board, opp, s, bonused, selfInstanceId)
-    if (action.anySide) return pickAnySideCandidates(board, owner, matches, srcColors, srcType, "other", bonused, ignoreSuperArmor, ctx).length
-    return pickEnemyCandidates(board, opp, Infinity, (s) => !isTrashWaiting(s) && matches(s), srcColors, srcType, "other", bonused, ignoreSuperArmor, ctx).length
+    const armorIgnore = action.ignoresArmor ? ("allArmor" as const) : ignoreSuperArmor
+    if (action.anySide) return pickAnySideCandidates(board, owner, matches, srcColors, srcType, "other", bonused, armorIgnore, ctx).length
+    return pickEnemyCandidates(board, opp, Infinity, (s) => !isTrashWaiting(s) && matches(s), srcColors, srcType, "other", bonused, armorIgnore, ctx).length
 }
 
 export interface DestroyDenialQuery {
@@ -429,7 +431,9 @@ export function destroyDenial(board: Board, q: DestroyDenialQuery, ctx?: PayJudg
         const guarded =
             hasGlobalConstraint(board, "noBpCompareDestroy") ||
             timedContentsOn(board, q.target).some((c) => c.type === "noBpCompareDestroy" || c.type === "indestructible") ||
-            hasIndestructibleConstraint(board, q.ownerPid, q.target)
+            hasIndestructibleConstraint(board, q.ownerPid, q.target) ||
+            // 「相手によって破壊されない」（alsoBattle）はバトルのBP比較でも防ぐ（F47-34・BSC32-008）
+            hasDestroyImmunity(board, q.ownerPid, q.target, undefined, q.ownerPid === "p1" ? "p2" : "p1", { battleOnly: true })
         return guarded ? "BP比べでは破壊されない" : null
     }
     if (q.cause === "effect" && timedContentsOn(board, q.target).some((c) => c.type === "indestructible")) return "破壊されない"

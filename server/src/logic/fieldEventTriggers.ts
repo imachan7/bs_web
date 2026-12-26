@@ -347,6 +347,8 @@ export function fireFieldEventTriggers(
         paidWithSoulCore?: boolean | undefined
         // 同上：使用したマジックの cardId（magicPick の判定に使う）
         magicCardId?: string
+        // event: "ownFieldMagicPlaced" 限定：自分のフィールドに置かれたマジックカードの cardId（placedMagicPick の判定に使う。F47-41）
+        placedMagicCardId?: string
         // event: "ownUTriggerHit" 限定：ヒットした札の cardId（hitCardPick の判定に使う）
         uTriggerHitCardIds?: string[]
         // event: "opponentUTriggerPlaced" 限定：相手のUトリガーで自分のデッキからトラッシュに置かれた札の cardId（placedPick の判定と、moveCards.onlyEventCard の候補に使う）
@@ -920,6 +922,7 @@ export function fireFieldEventTriggers(
             if (effect.hitCardPick && !eventInfo?.uTriggerHitCardIds?.some((id) => matchesPick(id, effect.hitCardPick!))) continue
             if (effect.placedPick && !(eventInfo?.uTriggerPlacedCardIds ?? eventInfo?.oraclePlacedCardIds)?.some((id) => matchesPick(id, effect.placedPick!))) continue
             if (effect.magicPick && !(eventInfo?.magicCardId && matchesPick(eventInfo.magicCardId, effect.magicPick))) continue
+            if (effect.placedMagicPick && !(eventInfo?.placedMagicCardId && matchesPick(eventInfo.placedMagicCardId, effect.placedMagicPick))) continue
             // 「ターンに2回しか使えない」：実際に無償使用した回数（confirmで断った・候補が無かった場合は含まない）で絞る
             if (effect.magicFreeUseMaxPerTurn !== undefined) {
                 const usedSoFar = inst.magicFreeUseTurn === state.turn ? (inst.magicFreeUseCount ?? 0) : 0

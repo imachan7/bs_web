@@ -29,7 +29,7 @@ import { grantReaches } from "./lend"
 import { bravesOf, braveBpBonus, instColors, currentLevel, effectActiveAtLevel, effectSources, instAllCosts, instFamilies, instHasColor, instHasCost, instIsCombined, instIsVanilla, instTeams, isSpiritOnField, isVirtualSource, opponentFieldColorCount, ownAllHaveFamily, ownAllNexusesHaveFamily, ownAllHaveTeam, ownAllSpiritsHaveFamily, ownDistinctTeamSpiritCount, ownFamilyNameKindsAtLeast, ownFieldOnlyColor, ownTeamAtLeast, battlerOwnerOf, spiritCountWeight } from "./level"
 import { countSymbols, handSizeOf, instanceSymbolCount, ownCardsOnlyColor, ownFieldOnlySymbolColor, ownSymbolColorCount } from "./symbols"
 import { selfHasSoulCore, soulCoreInZone } from "./soulCore"
-import { cardNameContains, fieldCandidates, instMatchesCostFilter, isCombinedWithSymbollessBrave, matchesTarget } from "./targetFilter"
+import { cardNameContains, cardNameIs, fieldCandidates, instMatchesCostFilter, isCombinedWithSymbollessBrave, matchesTarget } from "./targetFilter"
 import { matchesPick } from "./cardPick"
 import { countNexusesWeighted } from "./nexusCount"
 
@@ -440,6 +440,13 @@ export function checkAuraCondition(
     }
     if ("ownFieldNameIncludes" in condition) {
         return ownFieldNameIncludes(board, sourcePid, condition.ownFieldNameIncludes)
+    }
+    if ("ownFieldNameAtLeast" in condition) {
+        const cond = condition.ownFieldNameAtLeast
+        const n = player.field.spirits.filter((sp) =>
+            cond.nameIs !== undefined ? cardNameIs(sp, cond.nameIs) : cond.nameContains !== undefined && cardNameContains(sp, cond.nameContains),
+        ).length
+        return n >= cond.count
     }
     if ("selfSpiritCores" in condition) {
         if (sourceInst === undefined) return false
