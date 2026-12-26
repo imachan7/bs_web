@@ -134,6 +134,7 @@ export const ACTIVATED_PAY_TYPES = [
     "chooseActionMode",
     "returnLastUsedMagicToHand",
     "revealOpen",
+    "trashReturnToHandInternal",
 ] as const
 
 const ACTIVATED_PAY_TYPE_SET = new Set<string>(ACTIVATED_PAY_TYPES)
@@ -1359,7 +1360,12 @@ export function canPayResolveShared(
             }
             if (action.all) {
                 const ids = (action.filter as { instanceIn?: string[] } | undefined)?.instanceIn
-                return ids !== undefined && battlers(board.players[owner]).some((s) => ids.includes(s.instanceId) && s.isRested && refreshable(s))
+                if (ids !== undefined) {
+                    return battlers(board.players[owner]).some((s) => ids.includes(s.instanceId) && s.isRested && refreshable(s))
+                }
+                const filter = normalizeFilterForPay(board, owner, self, action)
+                if (filter === SELF_REQUIRED) return false
+                return targetableSpirits(board, owner, (s) => s.isRested && matchesTarget(board, owner, s, filter, self?.instanceId), filter, ctx).some(refreshable)
             }
             const filter = normalizeFilterForPay(board, owner, self, action)
             if (filter === SELF_REQUIRED) return false
