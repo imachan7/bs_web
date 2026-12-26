@@ -14,6 +14,7 @@ import {
 } from "./helpers"
 import type { GameState, PlayerId } from "./helpers"
 import { summonDenial } from "../../shared/rules/summonGate"
+import { summonDenial as serverSummonDenial } from "../../server/src/logic/summonGate"
 import { refreshBlocked } from "../../shared/rules/cantRefresh"
 
 const VANILLA = "BS01-002" // ロクケラトプス（赤・スピリット・コスト1・バニラ）
@@ -134,6 +135,19 @@ console.log("=== 1. BS46-018 デスピュートン（F46-8: trashNonSoulOneToLif
     s4.players.p1.soulCore = { zone: "reserve" }
     destroySpirit(s4, "p1", sp4.instanceId, "destroy", { sourcePid: "p2", sourceType: "magic" })
     assert(!s4.players.p1.field.spirits.includes(sp4), "018-e2: ライフ5では残らない")
+
+    // e2 対話：払えるときだけ聞く（トラッシュがソウルコアだけなら聞かずに破壊される）
+    for (const payable of [true, false]) {
+        const s5 = game(`018-e2-ask-${payable}`)
+        s5.interactiveTargets = true
+        const sp5 = putSpirit(s5, "p1", BS46_018, 2)
+        s5.players.p1.life = 4
+        s5.players.p1.trashCores = payable ? 2 : 1
+        s5.players.p1.soulCore = { zone: "trash" }
+        resolveAction(s5, "p2", null, { type: "destroy", count: 1 }, sp5.instanceId, ["red"], "magic")
+        assert((s5.pendingChoice?.pid === "p1") === payable, `018-e2 対話: 払える=${payable} のとき残すかを${payable ? "聞く" : "聞かない"} (${s5.pendingChoice?.pid} ${s5.pendingChoice?.kind})`)
+        assert(payable || !s5.players.p1.field.spirits.includes(sp5), "018-e2 対話: 払えなければ破壊される")
+    }
 }
 
 console.log("=== 2. BS46-033 英雄獣ペイリトゥース（F46-11: 相手ランダム手札→相手手元 + S7耐性） ===")
@@ -332,6 +346,8 @@ console.log("=== 8. BS46-075 天空勇士アイビージャ（F46-12: オープ�
     // e1: 緑スピリット0体でも revealed からは召喚可／hand・tegamoto からは召喚不可
     const s = game("075-e1")
     assert(summonDenial(s, { pid: "p1", cardId: BS46_075, from: "revealed", cause: "effect" }) === null, "075-e1: オープンからは緑スピリット無しで召喚可")
+    assert(serverSummonDenial(s, { pid: "p1", cardId: BS46_075, from: "revealed", cause: "effect" }) === null, "075-e1: オープンからは緑スピリット無しで召喚可（サーバーの判定）")
+    assert(serverSummonDenial(s, { pid: "p1", cardId: BS46_075, from: "hand", cause: "normal" }) !== null, "075-e1: 手札からは召喚不可（サーバーの判定）")
     assert(summonDenial(s, { pid: "p1", cardId: BS46_075, from: "hand", cause: "normal" }) !== null, "075-e1: 手札からは緑スピリット無しで召喚不可")
     assert(summonDenial(s, { pid: "p1", cardId: BS46_075, from: "tegamoto", cause: "normal" }) !== null, "075-e1: 手元からは緑スピリット無しで召喚不可")
 
@@ -468,6 +484,8 @@ console.log("=== 12. BS46-X07 天空神鳥ハロエリス（F46-12 + 召喚/ア�
     // e1: オープン時召喚条件無視
     const s = game("x07-e1")
     assert(summonDenial(s, { pid: "p1", cardId: BS46_X07, from: "revealed", cause: "effect" }) === null, "x07-e1: オープンからは緑スピリット無しで召喚可")
+    assert(serverSummonDenial(s, { pid: "p1", cardId: BS46_X07, from: "revealed", cause: "effect" }) === null, "x07-e1: オープンからは緑スピリット無しで召喚可（サーバーの判定）")
+    assert(serverSummonDenial(s, { pid: "p1", cardId: BS46_X07, from: "hand", cause: "normal" }) !== null, "x07-e1: 手札からは召喚不可（サーバーの判定）")
     assert(summonDenial(s, { pid: "p1", cardId: BS46_X07, from: "hand", cause: "normal" }) !== null, "x07-e1: 手札からは緑スピリット無しで召喚不可")
 
     // e2〜e6: 召喚時重疲労 → アタック時重疲労 → Lv4で回復不可＆効果発揮不可 → バトル終了時ターン1回回復

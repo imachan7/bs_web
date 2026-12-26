@@ -3164,5 +3164,10 @@
   "アタックステップを終了できない効果により、アタックステップは終了しない。": "The Attack Step does not end, because an effect prevents it from being ended.",
   "{0}の手札戻し：手札枚数上限を超えるため戻せる対象がいなかった。": "{0}: Nothing could be returned to the Hand, because the Hand limit would be exceeded.",
   "{0}：このドローステップのドロー枚数を+{1}枚する。": "{0}: Draw {1} more card(s) this Draw Step.",
-  "{0}：{1}の手元に破棄できるカードがなかった。": "{0}: {1} had no card in the Removed Zone that could be discarded."
+  "{0}：{1}の手元に破棄できるカードがなかった。": "{0}: {1} had no card in the Removed Zone that could be discarded.",
+  "{0}：{1}の手札「{2}」は効果を受けないため手札に残った。": "{0}: {2} in {1}'s Hand is not affected by effects, so it stayed in the Hand.",
+  "{0}：{1}の手札「{2}」を{3}の手元に置いた。": "{0}: Placed {2} from {1}'s Hand in {3}'s Removed Zone.",
+  "効果でライフに[ソウルコア]以外のコアを置けない": "cores other than the [Soul Core] can't be placed in Life by effects",
+  "トラッシュに[ソウルコア]以外のコアがない": "there is no core other than the [Soul Core] in the Trash",
+  "{0}：自分のトラッシュの[ソウルコア]以外のコア1個を自分のライフに置いた。": "{0}: Placed 1 core other than the [Soul Core] from your Trash in your Life."
 }

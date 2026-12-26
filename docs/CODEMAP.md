@@ -3475,10 +3475,6 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `PickedTargets`（型）：複数の対象を選び終えた後の、耐性の確認の途中経過（logic/pickTargets.ts）
 - `SummonTail`（型）：召喚の後半（ブレイヴの召喚の誘発・トラッシュの同名召喚・同名で手札へ戻る・天使長ファニムの疲労）の続き。stage＝次に行う段。
 - `UTriggerProgress`（型）：【Uトリガー】の途中経過。カードデータには書かない（再開フレームの action に載って中断をまたぐ。ULTIMATE_STAGE6.md）
-- `PlaceCoresTo`（型）：placeCores の取り元と行き先・個数の組み合わせ（#1268）。void／destroyed／paidSpirit は
-- `PlaceCoresGatherFrom`（型）
-- `PlaceCoresCommon`（型）
-- `PlaceCoresGatherAction`（型）：placeCoresGather が受ける枝。単一取り元の枝と混ぜると spread が union になって exactOptionalPropertyTypes で落ちる
 - `Runtime`（型）：エンジンが中断・再開で運ぶ進行状態の欄。カードデータには書けない（runtimeMode.ts）
 - `KeywordResolvedRecord`（型）：【フレンド】【増食】の解決で起きたことの記録（§4.2 F、#1567）。
 - `BraveCombineChoice`（型）：ブレイヴ召喚の合体先選択の進行（#1476。logic/braveCombineChoice.ts）。
@@ -3644,6 +3640,13 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/types/myUnitAction.ts
 
 - `LineUpAction`（型）：【マイユニット：N】のコスト（pay の cost にだけ書く。logic/keywords/myUnit.ts）。filter に合う自分のスピリット（アルティメットは除く・発生…
+
+## server/src/types/placeCoresAction.ts
+
+- `PlaceCoresTo`（型）：placeCores の取り元と行き先・個数の組み合わせ（#1268）。void／destroyed／paidSpirit は
+- `PlaceCoresGatherFrom`（型）
+- `PlaceCoresCommon`（型）
+- `PlaceCoresGatherAction`（型）：placeCoresGather が受ける枝。単一取り元の枝と混ぜると spread が union になって exactOptionalPropertyTypes で落ちる
 
 ## server/src/types/playerState.ts
 

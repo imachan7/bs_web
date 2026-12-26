@@ -368,8 +368,8 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
             if (coresNeeded !== undefined) s.players.p1.reserve = Math.max(s.players.p1.reserve, coresNeeded)
             // condition ownFieldNameIncludes（カード名に〜を含む自分の〜がある間。BS46-069-2）は、名前と種別の合うアルティメットを置く
             const nameCond = (entry["condition"] as { ownFieldNameIncludes?: { nameContains: string; kinds: string[] } } | undefined)?.ownFieldNameIncludes
-            const named = nameCond === undefined ? undefined : loadAllCards().find((c) => c.type === "ultimate" && nameCond.kinds.includes("ultimate") && c.name.includes(nameCond.nameContains))
-            if (named) s.players.p1.field.ultimates.push(createInstance(named.cardId, 1, 3))
+            const nameHolder = nameCond === undefined ? undefined : loadAllCards().find((c) => c.type === "ultimate" && nameCond.kinds.includes("ultimate") && c.name.includes(nameCond.nameContains))
+            if (nameHolder) s.players.p1.field.ultimates.push(createInstance(nameHolder.cardId, 1, 3))
             // placeCores from:"trash"（BS33-060-1）はトラッシュにコアが無いと何も動かない
             if (JSON.stringify(entry["action"] ?? {}).includes('"type":"placeCores"') && JSON.stringify(entry["action"] ?? {}).includes('"from":"trash"')) {
                 s.players.p1.trashCores = Math.max(s.players.p1.trashCores, 2)
