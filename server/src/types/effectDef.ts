@@ -145,6 +145,8 @@ export type EffectDef =
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" } // 省略時はフラッシュタイミング全般（【神速封印】Q16827）
           condition?: FlashSummonCondition // 書いたものをすべて満たすときだけ召喚できる。ownTrashAllColor＝自分のトラッシュのカードすべてがその色（0枚は成立。ownTrashOnlyColor と同じ空虚な真）／ownAllHaveTeam＝自分のスピリット/ネクサスすべてがそのチーム
           costAs?: number // フラッシュ召喚時の総コスト置換（①総コスト決定の値。軽減は効く。【雷神速】Q6287）
+          fixedCost?: number // フラッシュ召喚時の固定コスト支払い（軽減は効かない。余分コスト summonSurcharge は別に加算。BS45-058）
+          skipOracle?: true // この効果で召喚したとき《神託》は発揮されない（BS45-058）
           payment: "normal" // 支払い元制限なし（フィールドからも払える。【雷神速】Q6287）
           then?: EffectAction
           oncePerTurn?: true

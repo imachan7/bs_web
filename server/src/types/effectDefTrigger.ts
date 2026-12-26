@@ -576,6 +576,28 @@ export type EffectDefTrigger =
       }
     | {
           id: string
+          kind: "onMilledFromDeck" // 発生源絞り込み・トラッシュ自己召喚版（《神託》含む。BS45-034。Q7353）
+          levels: null
+          by: "source"
+          source: DeckEffectSourceFilter
+          alsoOracle: boolean
+          optional: true
+          then: "summonThis"
+          pay: { fixed: number }
+          thenIfAddedFromTrash?: never
+          thenAction?: never
+          thenSummonThisSpiritFree?: never
+          thenReturnThisToHand?: never
+      }
+    | {
+          id: string
+          kind: "onDeckBottomToTegamoto" // 自分の指定色の効果でデッキの下に戻すとき、かわりにオープンして手元に置ける（G45-16・BS45-062。Q7392）
+          levels: null
+          byColor: Color
+          optional: true
+      }
+    | {
+          id: string
           kind: "magicBeforeOpponentMill" // 手札にあるこのマジックは、相手の「デッキ破棄効果」が発揮するとき、その効果発揮前にコストを支払ってフラッシュ効果を使用できる（BS41-092 アフターイメージ）
           levels: null
       }

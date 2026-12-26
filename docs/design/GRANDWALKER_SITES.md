@@ -77,7 +77,7 @@
 | `server/src/logic/actions/filter.ts` | 1 |
 | `server/src/logic/actions/grant.ts` | 6 |
 | `server/src/logic/actions/moveCards.ts` | 1 |
-| `server/src/logic/actions/pay.ts` | 3 |
+| `server/src/logic/actions/pay.ts` | 4 |
 | `server/src/logic/actions/placeCores.ts` | 10 |
 | `server/src/logic/actions/placeCoresGather.ts` | 1 |
 | `server/src/logic/actions/removeCores.ts` | 10 |
@@ -99,7 +99,7 @@
 | `server/src/logic/nexusVanish.ts` | 1 |
 | `server/src/logic/revive.ts` | 6 |
 | `server/src/logic/state/colorOverride.ts` | 2 |
-| `server/src/logic/state/continuous.ts` | 8 |
+| `server/src/logic/state/continuous.ts` | 9 |
 | `server/src/logic/summonCores.ts` | 1 |
 | `server/src/logic/summonGate.ts` | 1 |
 | `server/src/logic/targeting.ts` | 1 |
@@ -113,7 +113,7 @@
 | `shared/rules/handUsage.ts` | 3 |
 | `shared/rules/kourin.ts` | 1 |
 | `shared/rules/level.ts` | 3 |
-| `shared/rules/payResolve.ts` | 12 |
+| `shared/rules/payResolve.ts` | 13 |
 | `shared/rules/resistance.ts` | 1 |
 | `shared/rules/summonGate.ts` | 1 |
 | `shared/rules/targetCandidates.ts` | 4 |

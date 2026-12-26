@@ -1,0 +1,938 @@
+[
+  {
+    "cardId": "BS45-034",
+    "name": "ハンター・アクタイオーン",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 2,
+    "reduction": [
+      "god"
+    ],
+    "family": [
+      "界渡",
+      "機人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "自分の白の創界神ネクサスの効果でデッキからトラッシュに置かれたこのカードは、1コスト支払って召喚できる。\nLv1･Lv2\n相手が効果でドローしたとき、相手のスピリット1体を手札に戻すことができる。",
+    "effects": [
+      {
+        "id": "BS45-034-e1",
+        "kind": "onMilledFromDeck",
+        "levels": null,
+        "by": "source",
+        "source": {
+          "side": "own",
+          "color": "white",
+          "nexusKind": "grandwalker"
+        },
+        "alsoOracle": true,
+        "optional": true,
+        "then": "summonThis",
+        "pay": {
+          "fixed": 1
+        }
+      },
+      {
+        "id": "BS45-034-e2",
+        "kind": "fieldEvent",
+        "event": "opponentDrewByEffect",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "return",
+          "to": "hand",
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS45-058",
+    "name": "砂海神官カルダーン",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 3,
+    "reduction": [
+      "blue"
+    ],
+    "family": [
+      "界渡",
+      "獣頭"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": true,
+    "rarity": "R",
+    "limited": false,
+    "effect": "フラッシュ：\n手元にあるこのカードは、2コスト支払って召喚できる。\nこの効果で召喚したとき、《神託》は発揮されない。\nLv1･Lv2『相手によるこのスピリットの破壊時』\nこのスピリットを手元に置く。\nLv2\nお互い、色が一致するスピリット/ネクサスにしか《煌臨》できず、《煌臨》するとき、ブレイヴのコストを無視しなければならない。",
+    "effects": [
+      {
+        "id": "BS45-058-e1",
+        "kind": "flashSummonFromHand",
+        "levels": null,
+        "payment": "normal",
+        "from": "tegamoto",
+        "fixedCost": 2,
+        "skipOracle": true
+      },
+      {
+        "id": "BS45-058-e2",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          1,
+          2
+        ],
+        "scope": "self",
+        "when": {
+          "byOpponent": true
+        },
+        "revived": {
+          "toTegamoto": true
+        }
+      },
+      {
+        "id": "BS45-058-e3",
+        "kind": "globalConstraint",
+        "levels": [
+          2
+        ],
+        "constraint": {
+          "type": "kourinRestrict",
+          "allowedOnto": [
+            "spirit",
+            "nexus"
+          ],
+          "ignoreBraveCost": true,
+          "forbidMainStep": false
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS45-061",
+    "name": "砂海の重戦士アルマフド",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 4,
+    "reduction": [
+      "blue",
+      "blue",
+      "ultimate"
+    ],
+    "family": [
+      "獣頭"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 4,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2【強襲：1】『このスピリットのアタック時』\nこのスピリットは、ターンに1回まで、自分のネクサス1つを疲労させることで回復する。\nLv1･Lv2『このスピリットのアタック時』\n創界神ネクサス1つにつき、このスピリットをBP+10000する。\nLv2『このスピリットのアタック時』\nこのスピリットの【強襲】に書かれた「ネクサス」を「ネクサス/創界神ネクサス」に変更する。",
+    "effects": [
+      {
+        "id": "BS45-061-e1",
+        "kind": "keyword",
+        "keyword": "kyoshu",
+        "count": 1,
+        "levels": [
+          1,
+          2
+        ]
+      },
+      {
+        "id": "BS45-061-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "exhaust",
+            "side": "own",
+            "nexusOnly": true,
+            "count": 1
+          },
+          "then": {
+            "type": "refresh",
+            "target": "self"
+          },
+          "limitByKeyword": "kyoshu"
+        }
+      },
+      {
+        "id": "BS45-061-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "timedEffect",
+          "duration": "battle",
+          "target": "self",
+          "content": [
+            {
+              "type": "bp",
+              "amount": 10000,
+              "amountCounter": {
+                "grandwalkers": {
+                  "side": "any"
+                }
+              },
+              "countOnce": true
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS45-061-e4",
+        "kind": "kyoshuIncludeGrandwalker",
+        "levels": [
+          2
+        ],
+        "scope": "self"
+      }
+    ]
+  },
+  {
+    "cardId": "BS45-062",
+    "name": "砂海賊王ロバセネブ",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 5,
+    "reduction": [
+      "blue",
+      "blue",
+      "ultimate"
+    ],
+    "family": [
+      "界渡",
+      "獣頭"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 9000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "このカードは、自分の青の効果でデッキの下に戻すとき、オープンして手元に置ける。\nLv1･Lv2･Lv3『このスピリットの召喚時』\nボイドからコア1個を自分のカード名：「創界神セト」に置く。\nLv2･Lv3『自分のアタックステップ』\nターンに1回、カード名に「砂海」を含む自分のスピリット/アルティメットがアタックしたとき、最もコストの高い相手のスピリット1体を破壊する。",
+    "effects": [
+      {
+        "id": "BS45-062-e1",
+        "kind": "onDeckBottomToTegamoto",
+        "levels": null,
+        "byColor": "blue",
+        "optional": true
+      },
+      {
+        "id": "BS45-062-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "placeGrandwalkerCores",
+          "pick": {
+            "side": "own",
+            "name": "創界神セト"
+          },
+          "from": "void",
+          "count": 1,
+          "share": "one"
+        }
+      },
+      {
+        "id": "BS45-062-e3",
+        "kind": "fieldEvent",
+        "event": "anySpiritAttacked",
+        "subjectSide": "own",
+        "levels": [
+          2,
+          3
+        ],
+        "oncePerTurn": true,
+        "phase": "attack",
+        "turn": "own",
+        "subjectFilter": {
+          "kinds": [
+            "spirit",
+            "ultimate"
+          ],
+          "nameContains": "砂海"
+        },
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "highestCost": true,
+            "kinds": [
+              "spirit"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS45-064",
+    "name": "冒険巨人ジョーンズ",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 6,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "闘神"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 11000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "創界神ネクサスがある間、手札にあるこのカードをコスト4にする。\nLv1･Lv2･Lv3『自分のアタックステップ開始時』\n自分の手札にあるネクサスカード1枚を、1コスト支払って配置できる。\nLv2･Lv3『このスピリットのアタック時』\nターンに1回、このスピリットは自分のネクサス/創界神ネクサス1つを疲労させることで回復する。\nこの効果で青の創界神ネクサスを疲労させたとき、ボイドからコア1個をこのスピリットに置く。",
+    "effects": [
+      {
+        "id": "BS45-064-e1",
+        "kind": "costMod",
+        "mode": "set",
+        "levels": null,
+        "scope": "self",
+        "zones": [
+          "hand"
+        ],
+        "setTo": 4,
+        "condition": {
+          "grandwalkers": {
+            "side": "any"
+          }
+        }
+      },
+      {
+        "id": "BS45-064-e2",
+        "kind": "step",
+        "step": "attack",
+        "turn": "own",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "moveCards",
+          "from": "hand",
+          "dest": "placeNexus",
+          "count": 1,
+          "pick": {
+            "cardType": "nexus"
+          },
+          "pay": {
+            "fixed": 1
+          }
+        }
+      },
+      {
+        "id": "BS45-064-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "oncePerTurn": true,
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "exhaust",
+            "side": "own",
+            "nexusOnly": true,
+            "includeGrandwalker": true,
+            "count": 1
+          },
+          "then": {
+            "type": "sequence",
+            "keepScope": true,
+            "actions": [
+              {
+                "type": "refresh",
+                "target": "self"
+              },
+              {
+                "type": "if",
+                "cond": {
+                  "lastTargetGrandwalker": {
+                    "side": "own",
+                    "color": "blue"
+                  }
+                },
+                "then": {
+                  "type": "placeCores",
+                  "from": "void",
+                  "to": "spirit",
+                  "target": "self",
+                  "count": 1
+                }
+              }
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS45-085",
+    "name": "融合世界デルポ＝ナイラック",
+    "type": "nexus",
+    "nexusKind": "normal",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 1,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『自分のターン』\nお互いの創界神ネクサス以外のネクサスすべてのシンボルを赤として扱い、自分のシンボルとして扱う。\nLv2『自分のメインステップ』\n自分の創界神ネクサスのコア1個をボイドに置くことで、自分はデッキから1枚ドローする。\nこの効果はターンに1回しか使えない。",
+    "effects": [
+      {
+        "id": "BS45-085-e1",
+        "kind": "nexusSymbolControl",
+        "levels": [
+          1,
+          2
+        ],
+        "turn": "own",
+        "color": "red",
+        "excludeGrandwalker": true
+      },
+      {
+        "id": "BS45-085-e2",
+        "kind": "activated",
+        "timing": "main",
+        "levels": [
+          2
+        ],
+        "oncePerTurn": true,
+        "onceScope": "name",
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "takeGrandwalkerCores",
+            "pick": {
+              "side": "own"
+            },
+            "count": 1,
+            "to": "void",
+            "share": "one"
+          },
+          "then": {
+            "type": "draw",
+            "count": 1
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS45-088",
+    "name": "アルテミスの泉",
+    "type": "nexus",
+    "nexusKind": "normal",
+    "colors": [
+      "white"
+    ],
+    "cost": 4,
+    "reduction": [
+      "white",
+      "white"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 1,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『自分のメインステップ』\n自分の白1色の創界神ネクサスの《神託》でトラッシュにカードを置くとき、トラッシュに置かないことで、ボイドからコア2個をその創界神ネクサス1つに置く。\nこの効果は重複しない。\nLv2『自分のアタックステップ開始時』\nこのターンの間、自分のカード名：「創界神アルテミス」1つの【神域】の対象を2体にできる。",
+    "effects": [
+      {
+        "id": "BS45-088-e1",
+        "kind": "oracleDeployReplace",
+        "levels": [
+          1,
+          2
+        ],
+        "phaseTurn": {
+          "phase": "main",
+          "turn": "own"
+        },
+        "pick": {
+          "side": "own",
+          "onlyColor": [
+            "white"
+          ]
+        },
+        "count": 2
+      },
+      {
+        "id": "BS45-088-e2",
+        "kind": "step",
+        "step": "attack",
+        "turn": "own",
+        "levels": [
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "timedEffect",
+          "duration": "turn",
+          "target": "self",
+          "grandwalkerTarget": {
+            "side": "own",
+            "name": "創界神アルテミス"
+          },
+          "content": [
+            {
+              "type": "grandwalkerDomainTargetCount",
+              "count": 2
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS45-089",
+    "name": "イシスの花園神殿",
+    "type": "nexus",
+    "nexusKind": "normal",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "自分の黄の効果でデッキからオープンされたこのカードは手札に加えられる。\nLv1･Lv2『自分のドローステップ』\nドローするかわりに、自分のデッキを上から3枚オープンできる。\nその中の系統：「天霊」を持つスピリットカード/アルティメットカード1枚を手札に加える。\n残ったカードは好きな順番でデッキの下に戻す。\nLv2『自分のアタックステップ』\n自分のカード名：「創界神イシス」すべてのLv2コストを-1する。",
+    "effects": [
+      {
+        "id": "BS45-089-e1",
+        "kind": "openedBy",
+        "levels": null,
+        "by": "sourceDeckOpen",
+        "source": {
+          "side": "own",
+          "color": "yellow"
+        },
+        "timing": "immediate",
+        "dest": "hand",
+        "optional": true
+      },
+      {
+        "id": "BS45-089-e2",
+        "kind": "step",
+        "step": "draw",
+        "turn": "own",
+        "levels": [
+          1,
+          2
+        ],
+        "beforeStepAction": true,
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "skipDrawStep"
+            },
+            {
+              "type": "revealOpen",
+              "count": 3
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "hand",
+              "count": 1,
+              "pick": {
+                "cardType": [
+                  "spirit",
+                  "ultimate"
+                ],
+                "family": [
+                  "天霊"
+                ]
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "deckBottom",
+              "count": "all"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS45-089-e3",
+        "kind": "levelCostMod",
+        "levels": [
+          2
+        ],
+        "target": "ownGrandwalkers",
+        "name": "創界神イシス",
+        "amount": -1,
+        "targetLevels": [
+          2
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS45-090",
+    "name": "セトの剛腕神殿",
+    "type": "nexus",
+    "nexusKind": "normal",
+    "colors": [
+      "blue"
+    ],
+    "cost": 3,
+    "reduction": [
+      "blue",
+      "blue"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "自分の青の効果でデッキからオープンされたこのカードは手札に加えられる。\nLv1･Lv2\nお互い、色が一致するスピリットにしか《煌臨》できず、メインステップで《煌臨》できない。\nLv2『お互いのアタックステップ』\n自分のカード名：「創界神セト」すべての【神技】のボイドに置くコアの数を-1個する。",
+    "effects": [
+      {
+        "id": "BS45-090-e1",
+        "kind": "openedBy",
+        "levels": null,
+        "by": "sourceDeckOpen",
+        "source": {
+          "side": "own",
+          "color": "blue"
+        },
+        "timing": "immediate",
+        "dest": "hand",
+        "optional": true
+      },
+      {
+        "id": "BS45-090-e2",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2
+        ],
+        "constraint": {
+          "type": "kourinRestrict",
+          "allowedOnto": [
+            "spirit"
+          ],
+          "ignoreBraveCost": false,
+          "forbidMainStep": true
+        }
+      },
+      {
+        "id": "BS45-090-e3",
+        "kind": "grandwalkerSkillCostMod",
+        "levels": [
+          2
+        ],
+        "name": "創界神セト",
+        "delta": -1,
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS45-092",
+    "name": "リターンセブンショーグン",
+    "type": "magic",
+    "colors": [
+      "purple"
+    ],
+    "cost": 6,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "自分の紫の効果でデッキから、オープンされたか、トラッシュに置かれたこのカードは手札に加えられる。\nフラッシュ：\n疲労状態の相手のスピリット/アルティメット1体を破壊する。\nまたは、自分のトラッシュにあるスピリットカードの「魔界七将」1枚を、自分の紫1色の創界神ネクサスから1コストをボイドに支払って召喚する。",
+    "effects": [
+      {
+        "id": "BS45-092-e1",
+        "kind": "openedBy",
+        "levels": null,
+        "by": "sourceDeckOpen",
+        "source": {
+          "side": "own",
+          "color": "purple"
+        },
+        "timing": "immediate",
+        "dest": "hand",
+        "optional": true
+      },
+      {
+        "id": "BS45-092-e2",
+        "kind": "onMilledFromDeck",
+        "levels": null,
+        "by": "source",
+        "source": {
+          "side": "own",
+          "color": "purple"
+        },
+        "alsoOracle": true,
+        "optional": true,
+        "then": "returnThisToHand"
+      },
+      {
+        "id": "BS45-092-e3",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "chooseActionMode",
+          "viableOnly": true,
+          "modes": [
+            {
+              "label": "疲労状態の相手のスピリット/アルティメット1体を破壊する",
+              "actions": [
+                {
+                  "type": "destroy",
+                  "count": 1,
+                  "filter": {
+                    "kinds": [
+                      "spirit",
+                      "ultimate"
+                    ],
+                    "rested": true
+                  }
+                }
+              ]
+            },
+            {
+              "label": "トラッシュの「魔界七将」1枚を紫1色創界神から1コア支払って召喚する",
+              "actions": [
+                {
+                  "type": "moveCards",
+                  "from": "trash",
+                  "dest": "summon",
+                  "count": 1,
+                  "pick": {
+                    "cardType": "spirit",
+                    "nameIncludes": "魔界七将"
+                  },
+                  "pay": {
+                    "fromGrandwalker": {
+                      "pick": {
+                        "side": "own",
+                        "onlyColor": [
+                          "purple"
+                        ]
+                      },
+                      "count": 1,
+                      "to": "void"
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  }
+]

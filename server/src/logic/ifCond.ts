@@ -11,6 +11,7 @@ import { keishoExcludedTeamAtLeast } from "../../../shared/rules/soulCore"
 import type { EffectAction, GameState, PlayerId, SymbolMark } from "../type"
 import { braveBothSlotsMet, combinedSpiritSymbolColors, effectiveBp, matchesTarget, ownAllHaveFamily, ownAllHaveTeam, ownAllNexusesHaveFamily, ownAllSpiritsHaveFamily, ownFamilyNameKindsAtLeast, ownTeamAtLeast } from "../../../shared/rules"
 import { ownImajinHasTwoSpirits } from "../../../shared/rules/imajin"
+import { matchingGrandwalkers } from "../../../shared/rules/grandwalker"
 import { rensaIgnoresCondition } from "../../../shared/rules/rensa"
 import { selfHasSoulCore, soulCoreInZone } from "../../../shared/rules/soulCore"
 import { uTriggerHittingNow } from "../../../shared/rules/uTrigger"
@@ -152,6 +153,11 @@ export function ifCondMet(
                 const t = findSpiritAny(state, id)
                 return t !== null && matchesTarget(state, t.pid, t.inst, f, self?.instanceId)
             }))(normalizeFilter(ctx, { filter: cond.lastTargetMatches }))
+          : "lastTargetGrandwalker" in cond
+          ? (() => {
+                const ids = new Set(lastTargetsOf(state))
+                return matchingGrandwalkers(state, owner, cond.lastTargetGrandwalker).some((g) => ids.has(g.inst.instanceId))
+            })()
           : "lastPlacedOnSelf" in cond
           ? self !== null && lastTargetsOf(state).includes(self.instanceId)
           : "event" in cond

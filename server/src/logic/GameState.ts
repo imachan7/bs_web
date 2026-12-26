@@ -1284,6 +1284,7 @@ function publicPlayerView(player: PlayerState, burstRevealed: boolean): PlayerVi
         burstSetThisTurn: player.burstSetThisTurn,
         // ソウルコアの居場所は公開情報（盤上で区別できる形で置かれる）
         soulCore: player.soulCore,
+        ...(player.borrowedSymbolsContinuous ? { borrowedSymbolsContinuous: player.borrowedSymbolsContinuous.map((u) => [...u]) } : {}),
     }
 }
 

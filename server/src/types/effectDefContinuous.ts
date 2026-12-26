@@ -1,5 +1,5 @@
 // 効果の定義のうち、場にある間ずっと効く継続効果と付与（〜Grant・〜As・抑制など）
-import type { AuraCondition, AuraCounter, AuraDef, CardPick, CardType, Color, ConstraintDef, EffectAction, EffectCounter, EffectPay, FamilyFilter, GlobalConstraintDef, GrantableKeyword, Keyword, LevelDef, Phase, ResolvedTargetFilter, SymbolMark, TargetFilter, TriggerEvent, WhileCombined } from "../type"
+import type { AuraCondition, AuraCounter, AuraDef, CardPick, CardType, Color, ConstraintDef, EffectAction, EffectCounter, EffectPay, FamilyFilter, GlobalConstraintDef, GrandwalkerPick, GrantableKeyword, Keyword, LevelDef, Phase, ResolvedTargetFilter, SymbolMark, TargetFilter, TriggerEvent, WhileCombined } from "../type"
 import type { EffectDef } from "./effectDef"
 import type { MoveKourinOriginAction } from "./kourinOrigin"
 import type { SoulCoreZoneCond } from "./soulCoreCond"
@@ -1219,6 +1219,28 @@ export type EffectDefContinuous =
           levels: number[] | null
           scope: "self"
           amountPerSymbolColor: Color
+      }
+    | {
+          id: string
+          kind: "kyoshuIncludeGrandwalker" // このスピリットの【強襲】で疲労させる対象に自分の創界神ネクサスも含める（BS45-061 Lv2）
+          levels: number[] | null
+          scope: "self"
+      }
+    | {
+          id: string
+          kind: "nexusSymbolControl" // 発生源が場にありレベル有効の間、お互いの創界神ネクサス以外のネクサスすべてのシンボルを color として扱い、さらに発生源の持ち主のシンボルとして扱う（G45-18・BS45-085 Lv1-2。Q22866〜Q22869）
+          levels: number[] | null
+          turn: "own" | "opponent" | "both"
+          color: Color
+          excludeGrandwalker: true
+      }
+    | {
+          id: string
+          kind: "oracleDeployReplace" // 自分の pick に合う創界神ネクサスの配置時《神託》でデッキからトラッシュに置くかわりに、トラッシュに置かずボイドからコア count 個をその創界神ネクサスに置く（任意・重複不可。G45-19・BS45-088 Lv1-2）
+          levels: number[] | null
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
+          pick: GrandwalkerPick
+          count: number
       }
     | {
           id: string

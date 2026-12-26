@@ -11,6 +11,7 @@ export type CardPick = {
     familyAll?: string[]
     familyExclude?: FamilyFilter
     color?: Color | Color[]
+    onlyColor?: Color[]
     anyOf?: CardPick[]
     noBurst?: true
     hasWhileCombined?: true

@@ -10,6 +10,7 @@ import { useMagicCardHandler } from "../magic/effectUse"
 import { resolveSoulCoreTrashedAfterEffectHandler } from "../handFreeSummon"
 import { onHandDiscardedByOpponentEffectInternalHandler } from "../handDiscardedAction"
 import { stackFromHandOnOwnKourinInternalHandler } from "../keywords/kourinHandStack"
+import { offerDeckBottomToTegamotoHandler } from "../zones/deckBottomToTegamoto"
 import { handSwapWithFieldInternalHandler, swapSelfWithZoneHandler, swapSelfWithZoneInternalHandler, swapWithHandInternalHandler } from "../handSwap"
 import { applyAttackLifeDamageGuardInternalHandler, applyAttackLifeDamageInternalHandler } from "../battleResolve"
 import { handLifeGuardThenPayHandler } from "../tegamotoLifeGuard"
@@ -206,6 +207,7 @@ const ACTION_HANDLERS: ActionRegistry = {
     kourinOriginRedirectSummonInternal: kourinOriginRedirectSummonInternalHandler,
     onHandDiscardedByOpponentEffectInternal: onHandDiscardedByOpponentEffectInternalHandler,
     stackFromHandOnOwnKourinInternal: stackFromHandOnOwnKourinInternalHandler,
+    offerDeckBottomToTegamoto: offerDeckBottomToTegamotoHandler,
     ...millInterruptHandlers,
 }
 

@@ -477,6 +477,7 @@ export function refreshLevelAsOverrides(state: GameState): void {
 
 function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnapshot): void {
     for (const pid of ["p1", "p2"] as PlayerId[]) {
+        delete state.players[pid].borrowedSymbolsContinuous
         for (const inst of [
             ...battlers(state.players[pid]),
             ...nexusInstances(state.players[pid]),
@@ -502,6 +503,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
             delete inst.ultimateSymbolAsContinuous
             delete inst.symbolsOverrideContinuous
             delete inst.symbolsZeroContinuous
+            delete inst.symbolsBorrowedAwayContinuous
             delete inst.symbolsAddedContinuous
             delete inst.symbolsForSummonReduction
             delete inst.armorColorsGranted
@@ -855,6 +857,11 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                             ? Math.max(currentLevel(source).level, effect.setLevel.level)
                             : currentLevel(source).level
                     if (!entryActive(state, pid, source, effect, sourceLv)) continue
+                    if (effect.phaseTurn !== undefined) {
+                        if (state.phase !== effect.phaseTurn.phase) continue
+                        if (effect.phaseTurn.turn === "own" && state.turnPlayer !== pid) continue
+                        if (effect.phaseTurn.turn === "opponent" && state.turnPlayer === pid) continue
+                    }
                     // 相手側へ当てる加算は装甲などで防げる（Q5469。BS32-X02-2）。発生源の種別はカードの種別そのまま渡す
                     // （「スピリットの効果を受けない」等の種別で結果が変わる耐性のため）。ownAll には付けない
                     const reaches = (targetPid: PlayerId, target: typeof source): boolean =>
@@ -1268,6 +1275,32 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                         const baseColor = onlyColors(getCard(source.cardId).symbol)[0]
                         if (!baseColor) continue
                         spirit.symbolsOverrideContinuous = new Array(effect.symbolCount).fill(baseColor)
+                    }
+                    continue
+                }
+                if (effect.kind === "nexusSymbolControl") {
+                    if (!entryActive(state, pid, source, effect, currentLevel(source).level)) continue
+                    if (effect.turn === "own" && state.turnPlayer !== pid) continue
+                    const srcInfo = {
+                        pid,
+                        type: getCard(source.cardId).type,
+                        colors: instColors(source),
+                        instanceId: source.instanceId,
+                        cardId: source.cardId,
+                    }
+                    for (const targetPid of ["p1", "p2"] as const) {
+                        for (const nexus of state.players[targetPid].field.nexuses) {
+                            if (targetPid !== pid && !continuousEffectReaches(state, targetPid, nexus, srcInfo)) continue
+                            const symCount = nexus.symbolsOverrideContinuous?.length ?? getCard(nexus.cardId).symbol.length
+                            if (symCount <= 0) continue
+                            noteCoverage(effect, "nexusSymbolControl")
+                            nexus.symbolsOverrideContinuous = new Array(symCount).fill(effect.color)
+                            if (targetPid !== pid) {
+                                nexus.symbolsBorrowedAwayContinuous = true
+                                const borrowed = state.players[pid].borrowedSymbolsContinuous ?? (state.players[pid].borrowedSymbolsContinuous = [])
+                                for (let i = 0; i < symCount; i++) borrowed.push([effect.color])
+                            }
+                        }
                     }
                     continue
                 }
