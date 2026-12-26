@@ -107,8 +107,9 @@ const SYMBOL_WORDS = new Set(["赤", "紫", "緑", "白", "黄", "青", "究極"
 // 1つの節に「召喚できる」と「この効果で◯を召喚するとき、コストを支払わずに」の両方がある（BSC25-019）。
 // 有償と無償の召喚が両方書いてあれば、文ごとの照合はしない
 function hasBothSummonPays(e: unknown): boolean {
-    const pays = collectNodes(e as Parameters<typeof collectNodes>[0], (n) => n.type === "moveCards" && n.dest === "summon").map((n) => n.pay)
-    return pays.includes("free") && pays.includes("cost")
+    const nodes = collectNodes(e as Parameters<typeof collectNodes>[0], (n) => (n.type === "moveCards" && n.dest === "summon") || n.type === "summon")
+    const paid = (n: Record<string, unknown>): boolean => (n.type === "summon" ? n.payCost === true : isValidEffectPay(n.pay) && isEffectPayPaid(n.pay))
+    return nodes.some(paid) && nodes.some((n) => !paid(n))
 }
 
 const FREE_SUMMON_RE = /コストを支払わず(?:に)?|ノーコスト/

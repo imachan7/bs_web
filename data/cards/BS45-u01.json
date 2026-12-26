@@ -752,8 +752,9 @@
     "effects": [
       {
         "id": "BS45-021-e1",
-        "kind": "handSelfImmune",
-        "levels": null
+        "kind": "cardSelfImmunity",
+        "zones": ["hand"],
+        "from": "opponent"
       },
       {
         "id": "BS45-021-e2",
@@ -925,8 +926,9 @@
     "effects": [
       {
         "id": "BS45-026-e1",
-        "kind": "handSelfImmune",
-        "levels": null
+        "kind": "cardSelfImmunity",
+        "zones": ["hand"],
+        "from": "opponent"
       },
       {
         "id": "BS45-026-e2",
@@ -1033,8 +1035,9 @@
     "effects": [
       {
         "id": "BS45-028-e1",
-        "kind": "handSelfImmune",
-        "levels": null
+        "kind": "cardSelfImmunity",
+        "zones": ["hand"],
+        "from": "opponent"
       },
       {
         "id": "BS45-028-e2",

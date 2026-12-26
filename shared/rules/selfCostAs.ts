@@ -1,5 +1,5 @@
 // selfCostAs の値計算と条件判定（BS41-CP04-1・SD41-RVX01-1）。
-// 手札・場・トラッシュ・デッキ/オープン・手元・バーストの全ゾーンで同じ式を共有する
+// 手札・トラッシュ・デッキ/オープン・手元・バースト・煌臨元カードで同じ式を共有する（場の個体には効かない。Q16923）
 import type { EffectDefCost, PlayerId } from "../../server/src/type"
 import type { Board } from "../board"
 import { card } from "../cardDb"

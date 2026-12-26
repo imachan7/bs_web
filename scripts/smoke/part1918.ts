@@ -55,7 +55,7 @@ console.log("=== 前提: カードデータの機械確認 ===")
     assert(getCard(KYOSHIN).family.includes("虚神"), "BS41-RV008")
     assert(getCard(BLUE_NEXUS).type === "nexus" && getCard(BLUE_NEXUS).colors.includes("blue"), "BS41-082")
     assert(getCard(WHITE_HEAVY_RED).cost === 5 && getCard(WHITE_HEAVY_RED).colors.includes("white"), "BS16-033")
-    assert(getCard(SELF_IMMUNE_HAND).effects.some((e) => e.kind === "handSelfImmune"), "BS40-X04")
+    assert(getCard(SELF_IMMUNE_HAND).effects.some((e) => e.kind === "cardSelfImmunity" && e.zones.includes("hand") && e.from === "opponent"), "BS40-X04")
 }
 
 function game(seed: string, interactive = false): GameState {

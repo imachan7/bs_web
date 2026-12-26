@@ -10977,8 +10977,9 @@
       },
       {
         "id": "BS40-X04-e2",
-        "kind": "handSelfImmune",
-        "levels": null
+        "kind": "cardSelfImmunity",
+        "zones": ["hand"],
+        "from": "opponent"
       },
       {
         "id": "BS40-X04-e3",

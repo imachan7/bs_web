@@ -1,5 +1,6 @@
 // カードを選んで動かす統合の器（旧 toHand／toDeck ほか「選ぶ＋送る」の type をここへ寄せる）
 import { handCardSelfImmune, handImmuneFor } from "../../../../shared/rules/handImmunity"
+import { cardSelfImmuneInZone } from "../../../../shared/rules/cardSelfImmunity"
 import { battlers } from "../../../../shared/rules/level"
 import { isTrashWaiting } from "../../../../shared/rules/waiting"
 import { costSpendableField } from "../coreGate"
@@ -208,7 +209,8 @@ export function moveCardCandidates(state: GameState, owner: PlayerId, action: Mo
                 (action.dest !== "summon" || !summonDenial(state, { pid: zonePid, cardId: id, from: effectiveFrom(action) === "hand" ? "hand" : effectiveFrom(action) === "deck" ? "deck" : effectiveFrom(action) === "tegamoto" ? "tegamoto" : "trash", cause: "effect", mayCombine: true, ...(isEffectPayPaid(action.pay) ? { paid: true as const } : {}), ...(action.ignoreSummonCondition ? { ignoreCondition: true as const } : {}) })) &&
                 (action.dest !== "placeNexus" || placeDenial(id, isPaidMove(action)) === null) &&
                 (onlyIdx !== undefined ? onlyIdx.has(j) : !action.onlyEventCard || id === targetInstanceId) &&
-                (effectiveFrom(action) !== "trash" || !isTrashCardProtected(id, state, zonePid)) &&
+                (effectiveFrom(action) !== "trash" || !isTrashCardProtected(id, state, zonePid, owner)) &&
+                (effectiveFrom(action) !== "tegamoto" || !cardSelfImmuneInZone(state, zonePid, id, "tegamoto", owner)) &&
                 (fromEventIdx === undefined || fromEventIdx.has(j)) &&
                 (lastMoved === undefined || lastMoved.includes(id)),
         )

@@ -5,9 +5,9 @@ import { noteCoverage } from "../coverage"
 import type { CardType, PlayerId } from "../../server/src/type"
 import type { Board } from "../board"
 import { card } from "../cardDb"
-import { zoneSpiritEffectsDisabled } from "./constraints"
 import { currentLevel, effectSources } from "./level"
 import { entryActive } from "./effectStop"
+import { cardSelfImmuneInZone } from "./cardSelfImmunity"
 
 export function handImmunitySuppressed(board: Board, targetPid: PlayerId): boolean {
     const opp: PlayerId = targetPid === "p1" ? "p2" : "p1"
@@ -41,14 +41,11 @@ export function handImmuneFor(board: Board, targetPid: PlayerId, sourceType: Car
     return false
 }
 
-// 手札にある特定カード1枚自身が相手の効果を受けないか（F14。BS40-X04。Q6423・Q6448〜Q6452）。
-// F13（suppressOpponentHandImmunity）が働いているときは無効（Q6423）
+// 手札にある特定カード1枚自身が相手の効果を受けないか（S7。旧 handSelfImmune。BS40-X04 等。Q6423・Q6448〜Q6452）。
+// 判定は shared/rules/cardSelfImmunity.ts に一本化（F13 suppressOpponentHandImmunity もそちらで見る）
 export function handCardSelfImmune(board: Board, targetPid: PlayerId, cardId: string): boolean {
-    if (handImmunitySuppressed(board, targetPid) || zoneSpiritEffectsDisabled(board, cardId)) return false
-    const effect = card(cardId).effects.find((e) => e.kind === "handSelfImmune")
-    if (!effect) return false
-    noteCoverage(effect, "handSelfImmune")
-    return true
+    const opp: PlayerId = targetPid === "p1" ? "p2" : "p1"
+    return cardSelfImmuneInZone(board, targetPid, cardId, "hand", opp)
 }
 
 // 手札にある特定カード1枚が相手（sourceType）の効果を受けないか（手札全体耐性とカード自身耐性の両方）

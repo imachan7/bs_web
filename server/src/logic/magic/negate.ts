@@ -68,11 +68,12 @@ export function magicNegateExhaustCandidates(
     state: GameState,
     pid: PlayerId,
     effect: Extract<EffectDef, { kind: "magicNegate" }>,
+    selfInstanceId?: string,
 ): CardInstance[] {
     if (!("exhaustOwn" in effect.cost)) return []
     const filter = effect.cost.exhaustOwn
     return battlers(state.players[pid]).filter(
-        (s) => !s.isRested && !costExhaustLocked(state, pid, s) && matchesTarget(state, pid, s, filter),
+        (s) => !s.isRested && !costExhaustLocked(state, pid, s) && matchesTarget(state, pid, s, filter, selfInstanceId),
     )
 }
 
@@ -140,7 +141,7 @@ export function findMagicNegateSource(
             const payer = isHyoheki && nexusPayer ? nexusPayer : null
             let exhaustCandidates: CardInstance[] | undefined
             if ("exhaustOwn" in effect.cost) {
-                exhaustCandidates = magicNegateExhaustCandidates(state, defenderPid, effect)
+                exhaustCandidates = magicNegateExhaustCandidates(state, defenderPid, effect, inst.instanceId)
                 if (exhaustCandidates.length === 0) continue
             } else if ("exhaustSelf" in effect.cost) {
                 if (!payer && (inst.isRested || costExhaustLocked(state, defenderPid, inst))) continue
@@ -196,7 +197,7 @@ export function payMagicNegate(
     const { pid, inst, effect } = found
     noteCoverage(effect, "magicNegate")
     if ("exhaustOwn" in effect.cost) {
-        const candidates = found.exhaustCandidates ?? magicNegateExhaustCandidates(state, pid, effect)
+        const candidates = found.exhaustCandidates ?? magicNegateExhaustCandidates(state, pid, effect, inst.instanceId)
         const payer = candidates.find((c) => c.instanceId === exhaustPayerInstanceId) ?? candidates[0]
         if (payer) {
             exhaustSpirit(state, pid, payer, { kind: "cost", actorPid: pid, sourceType: undefined })

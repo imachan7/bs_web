@@ -320,6 +320,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `isSpiritCardInHand`（fn）
 - `matchesPick`（fn）
 
+## shared/rules/cardSelfImmunity.ts
+
+- `SelfImmunityZone`（型）
+- `cardSelfImmuneInZone`（fn）
+
 ## shared/rules/combineBan.ts
 
 - `isCombineBanned`（fn）：新規合体が combineBan で禁じられているか。
@@ -572,7 +577,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `handImmunitySuppressed`（fn）
 - `handImmuneFor`（fn）
-- `handCardSelfImmune`（fn）：手札にある特定カード1枚自身が相手の効果を受けないか（F14。BS40-X04。Q6423・Q6448〜Q6452）。
+- `handCardSelfImmune`（fn）：手札にある特定カード1枚自身が相手の効果を受けないか（S7。旧 handSelfImmune。BS40-X04 等。Q6423・Q6448〜Q6452）。
 - `handCardImmuneFor`（fn）：手札にある特定カード1枚が相手（sourceType）の効果を受けないか（手札全体耐性とカード自身耐性の両方）
 - `handIgnoresBan`（fn）：bannerPid の効果による使用禁止を、pid が手札から使うカードは受けないか。fromHand が false（手元・トラッシュなど）なら受ける。
 - `opponentCantUseHandCardsActive`（fn）：F31-12：pid の相手の globalConstraint "opponentCantUseHandCards" が有効か。
@@ -717,7 +722,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `combinedBraveColorsOk`（fn）：【合体時】の色条件（X008 神星皇ストライク・アポロドラゴン＝「赤/紫/青のブレイヴとの合体時」）。
 - `cardHasTeam`（fn）：カードが指定チームを持つか（kind:"allTeams"＝「すべてのチームを持つ」は全チームに当たる。カード単体で見る場所用）
 - `isVanillaCard`（fn）：カードに効果の記述を持たない（バニラ）か
-- `isTrashCardProtected`（fn）：トラッシュにあるこのカードが、一切の効果を受けない（kind:"trashImmunity"）か。
+- `isTrashCardProtected`（fn）：トラッシュにあるこのカードが、効果を受けない（kind:"cardSelfImmunity" zones:["trash"] または trashFrozen）か。
 - `isBurstSetImmune`（fn）：トラッシュにあるこのカードが、持ち主の指定ステップ開始時に手札へ戻るか（kind:"trashReturnAtStep"）。
 - `isBurstSetDiscardImmune`（fn）：セットしているこのカードが相手によって破棄されないか（kind:"burstSetDiscardImmunity" または kind:"burstSetImmunity"）。
 - `hasBurstReturnToHandOnSelfDiscard`（fn）：セットしているこのカードを自分で破棄するとき、オープンして手札に戻せるか（kind:"burstReturnToHandOnSelfDiscard"）
@@ -3058,7 +3063,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `summonFreeFromTrashIndex`（fn）：summonFromTrashFree 共通の召喚実行部：summonFreeFromHandIndexのトラッシュ版。
 - `fchangeCostAs`（fn）：summon{from:"hand"} の候補判定（色・系統・コスト等の絞り込み＋payCost指定時の支払い可否）。
 - `summonFromHandFreeCandidateMatches`（fn）
-- `summonFreeFromKourinOrigin`（fn）：煌臨元カードをコストを支払わずに召喚する（N1 dest:"summonFree"）。
+- `canPayKourinOriginSummon`（fn）：煌臨元カードを有償（EffectPay）で召喚できるか（候補の絞り込み用。S1・BS46-036）
+- `summonFreeFromKourinOrigin`（fn）：煌臨元カードを召喚する（N1 dest:"summonFree"／S1 dest:"summon"）。
 
 ## server/src/logic/summonCores.ts
 
@@ -3314,7 +3320,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/zones/trash.ts
 
-- `TrashTakeBy`（型）：effect＝効果で動かす（保護を見る）。rule＝効果の対象にしない動き（《継召》のコストとして除外する・使ったマジックを場に残す）
+- `TrashTakeBy`（型）：{ effectOf }＝誰の効果で動かすか（保護を見る）。rule＝効果の対象にしない動き（《継召》のコストとして除外する・使ったマジックを場に残す）
 - `trashTakeableByEffect`（fn）：効果がトラッシュから動かせるカードか（候補を作るときに使う。選ばせてから取り出せない、を避けるため）
 - `takeFromTrash`（fn）：index のカードを取り出して返す。無い・保護されていて取り出せないときは null（トラッシュはそのまま。保護のときはログを出す）
 

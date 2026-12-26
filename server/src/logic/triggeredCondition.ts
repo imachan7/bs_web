@@ -258,6 +258,10 @@ export function triggeredConditionMet(
             ownFieldOnlySymbolColor(state, owner, cond.ownFieldOnlySymbolColor) &&
             countSymbols(state.players[owner], [cond.ownColorSymbolsAtLeast.color]) >= cond.ownColorSymbolsAtLeast.count
         )
+    } else if ("ownOtherColorSymbolsAtLeast" in cond) {
+        // F46-19（BS46-062）：発生源自身を除いた自分のフィールド（ネクサス・手元シンボル含む）の指定色シンボル数
+        const exclude = new Set<string>([src.instanceId])
+        return countSymbols(state.players[owner], [cond.ownOtherColorSymbolsAtLeast.color], false, false, undefined, exclude) >= cond.ownOtherColorSymbolsAtLeast.count
     } else if ("ownTrashOnlySymbolColor" in cond) {
         // 【輝石奥義・地】（BS41-CP02）：トラッシュの印刷シンボルが指定色だけ＋その色が count 個以上（Q6662）
         return (

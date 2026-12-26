@@ -204,7 +204,7 @@ export function applyFushiSummon(
             : askCostPay(state, info.pid, cost, maintain, `【不死】${card.name}：${cost}コストを支払ってください`, info.cardId, resume, { declineLabel: "発動しない" })
         if (asked) return
     }
-    if (takeFromTrash(state, info.pid, index, "effect") === null) return
+    if (takeFromTrash(state, info.pid, index, { effectOf: info.pid }) === null) return
     payVoidToll(state, info.pid, card)
     let placedFromField = 0
     let soulMaintain = placeSoulCore === true && maintain >= 1 && player.soulCore?.zone === "reserve"

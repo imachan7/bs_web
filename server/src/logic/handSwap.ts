@@ -243,7 +243,7 @@ function applySwapSelfWithZone(
     } else if (zone === "trash") {
         const idx = player.trashCards.indexOf(cardId)
         if (idx === -1) return
-        if (takeFromTrash(state, pid, idx, "effect") === null) return
+        if (takeFromTrash(state, pid, idx, { effectOf: pid }) === null) return
     } else {
         unknownCondition("applySwapSelfWithZone.zone", zone)
         return
@@ -272,7 +272,7 @@ export const swapSelfWithZoneHandler: ActionHandler<"swapSelfWithZone"> = (ctx, 
         if (!canSwapWithFieldSpirit(state, owner, self, {}, { sourceCardId, isChange: false, oldDest: zone })) continue
         const list = zone === "hand" ? player.hand : player.trashCards
         for (const cardId of list) {
-            if (zone === "trash" && !trashTakeableByEffect(state, cardId, owner)) continue
+            if (zone === "trash" && !trashTakeableByEffect(state, cardId, owner, owner)) continue
             if (!matchesPick(cardId, action.pick, undefined, sourceCardId, state, owner, zone === "hand" ? "hand" : "other")) continue
             const key = `${zone}:${cardId}`
             if (seen.has(key)) continue

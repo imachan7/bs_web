@@ -392,8 +392,7 @@ export type EffectDefCost =
           id: string
           kind: "selfCostAs" // 手札・トラッシュ・デッキ/オープン・手元・バースト・煌臨元カードで、このカード自身のコストを counter の値として扱う（BS41-CP04-1・SD41-RVX01-1）。合体時のブレイヴのコスト加算は通常どおり
           levels: null
-          // 場に出ている間も変わるか。「このカードをコストNにする」は変わらない（Q16923「フィールドのスピリットの間、コストは変わりません」・Q5350）
-          onField: boolean
+          // 場に出ている間は本来のコストのまま（Q16923「フィールドのスピリットの間、コストは変わりません」・Q5350。BS41-CP04 は 2026-12-26 ユーザー確認）
           counter: "ownLife" | { fixed: number }
           // anyBraveOnField＝お互いの場にブレイヴ（合体中・スピリット状態とも）がある間（SD41-RVX01-1）。ownLifeAtMost＝自分のライフがこの数以下の間（SD44-006-1）
           condition?: { anyBraveOnField: true } | { ownLifeAtMost: number }

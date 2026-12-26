@@ -71,7 +71,9 @@ export type EffectDef =
       }
     | {
           id: string
-          kind: "trashImmunity" // トラッシュにある間このカード自身が一切の効果を受けない（levels無し＝常時有効）。自分の効果からも守られる
+          kind: "cardSelfImmunity" // 手札・手元・トラッシュにあるこのカード自身が効果を受けない（S7。旧 trashImmunity・handSelfImmune を統合。判定は shared/rules/cardSelfImmunity.ts）
+          zones: ("hand" | "tegamoto" | "trash")[] // 必須（空配列不可）
+          from: "any" | "opponent" // 必須。"any"＝一切の効果、"opponent"＝相手の効果
       }
     | {
           id: string

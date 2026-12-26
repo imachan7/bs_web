@@ -356,11 +356,13 @@ export function tryFreeSummonOnHandDiscard(
 export function lifeReducedHandItems(state: GameState, pid: PlayerId, cause: LifeLossCause | undefined): FieldEventExtraItem[] {
     const items: FieldEventExtraItem[] = []
     const player = state.players[pid]
-    const byOpponentSpirit = cause !== undefined && cause.pid !== pid && cause.kind !== "cost" && cause.sourceType === "spirit"
+    const byOpponent = cause !== undefined && cause.pid !== pid && cause.kind !== "cost"
+    const byOpponentSpirit = byOpponent && cause.sourceType === "spirit"
     for (const cardId of player.hand) {
         if (zoneSpiritEffectsDisabled(state, cardId) || handCardBanned(state, pid, cardId) !== null) continue
         const effect = getCard(cardId).effects.find((e) => e.kind === "freeSummonFromHand" && e.event === "ownLifeLost")
         if (!effect || effect.kind !== "freeSummonFromHand" || effect.event !== "ownLifeLost") continue
+        if (effect.cause === "opponent" && !byOpponent) continue
         if (effect.cause === "opponentSpirit" && !byOpponentSpirit) continue
         if (effect.phaseTurn) {
             if (state.phase !== effect.phaseTurn.phase) continue
@@ -372,10 +374,11 @@ export function lifeReducedHandItems(state: GameState, pid: PlayerId, cause: Lif
         // 維持コア・召喚コストを払えないなら召喚できないので、列にも並べない
         if (!canPayHandSummon(state, pid, getCard(cardId), "hand", effect.pay, handSummonMinMaintain(state, pid, getCard(cardId)))) continue
         noteCoverage(effect, "freeSummonFromHand")
+        const then = effect.thenOnEffectLoss !== undefined && cause?.kind === "effect" ? effect.thenOnEffectLoss : undefined
         items.push({
             key: `handFreeSummonOnLifeReduced:${pid}:${cardId}`,
             label: effectPayLabel(cardId, "hand", effect.pay),
-            action: { type: "resolveHandFreeSummon", pid, cardId, pay: effect.pay },
+            action: { type: "resolveHandFreeSummon", pid, cardId, pay: effect.pay, ...(then !== undefined ? { then } : {}) },
             selfInstanceId: null,
             actorPid: pid,
         })

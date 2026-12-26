@@ -915,7 +915,7 @@ function tryReviveOnDestroy(
             const handName = spec.deck === "own" ? spec.thenHandIfNameIncludes : undefined
             if (handName !== undefined && !handGainDenial(state, { pid: ownerPid, from: "trash", cause: "effect" }) && milled.name.includes(handName)) {
                 const idx = player.trashCards.lastIndexOf(cardId)
-                if (idx !== -1 && takeFromTrash(state, ownerPid, idx, "effect") !== null) {
+                if (idx !== -1 && takeFromTrash(state, ownerPid, idx, { effectOf: ownerPid }) !== null) {
                     player.hand.push(cardId)
                     notifyHandGained(state, ownerPid, 1)
                     log(state, `${player.name}は${milled.name}を手札に加えた。`)
