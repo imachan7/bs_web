@@ -10,6 +10,7 @@ import type { CardInstance, CardType, GameState, GrandwalkerCoreTo, PendingChoic
 import { takeCoresFromSpirit } from "../coreRemoval"
 import { countedAmount } from "../counted"
 import { emitEvent, placeCoresOnSpirit } from "../EffectModules"
+import { refreshLevelAsOverrides } from "../state/continuous"
 import { findInstanceAnywhere, getCard, log, opponentOf } from "../GameState"
 import { normalLifeOf, takeLifeCores } from "../lifeCores"
 import { fireLifeLostTriggers } from "../lifeReducedTriggers"
@@ -557,9 +558,97 @@ const placeGrandwalkerCoresHandler: ActionHandler<"placeGrandwalkerCores"> = (ct
     step(wanted)
 }
 
+// 創界神ネクサスが破壊などでフィールドを離れてトラッシュへ置かれる共通処理（docs/design/GRANDWALKER.md 62・69行：通常コアはボイドへ、[ソウルコア]はリザーブへ。Q629・Q22727）
+export function leaveGrandwalkerToTrash(state: GameState, gwOwner: PlayerId, gw: CardInstance, sourceName: string): boolean {
+    const gwPlayer = state.players[gwOwner]
+    const idx = gwPlayer.field.grandwalkers.findIndex((g) => g.instanceId === gw.instanceId)
+    if (idx < 0) return false
+    gwPlayer.field.grandwalkers.splice(idx, 1)
+    const hasSoul = gwPlayer.soulCore?.zone === "instance" && gwPlayer.soulCore.instanceId === gw.instanceId
+    const normalCount = normalCoresOn(gwPlayer, gw)
+    if (hasSoul) {
+        gwPlayer.soulCore = { zone: "reserve" }
+        gwPlayer.reserve += 1
+    }
+    gw.cores = 0
+    gwPlayer.trashCards.push(gw.cardId)
+    log(
+        state,
+        `${sourceName}：${gwPlayer.name}の${getCard(gw.cardId).name}を破壊した。` +
+            (normalCount > 0 ? `（コア${normalCount}個はボイドへ` : "") +
+            (hasSoul ? `${normalCount > 0 ? "、" : "（"}[ソウルコア]はリザーブへ` : "") +
+            (normalCount > 0 || hasSoul ? "）" : ""),
+    )
+    return true
+}
+
+const destroyGrandwalkerHandler: ActionHandler<"destroyGrandwalker"> = (ctx, action) => {
+    const { state, owner, self, sourceName, targetInstanceId } = ctx
+    const targetPids: PlayerId[] = action.side === "opponent" ? [opponentOf(owner)] : action.side === "own" ? [owner] : ["p1", "p2"]
+    const groups: { pid: PlayerId; name: string; members: CardInstance[] }[] = []
+    for (const pid of targetPids) {
+        const byName = new Map<string, CardInstance[]>()
+        for (const gw of state.players[pid].field.grandwalkers) {
+            const name = getCard(gw.cardId).name
+            const list = byName.get(name)
+            if (list !== undefined) list.push(gw)
+            else byName.set(name, [gw])
+        }
+        for (const [name, members] of byName) {
+            if (members.length > action.keepPerName) groups.push({ pid, name, members })
+        }
+    }
+    if (groups.length === 0) return
+    if (action.optional && action.confirmed !== true && state.interactiveTargets) {
+        requestActivationConfirm(
+            state,
+            owner,
+            `${sourceName}：カード名が同じ創界神ネクサスを${action.keepPerName}つずつ残して破壊しますか？`,
+            { ...action, confirmed: true },
+            self,
+            undefined,
+            undefined,
+            "破壊する",
+        )
+        return
+    }
+    const keptIds = [...(action.keptIds ?? [])]
+    if (targetInstanceId !== undefined && !keptIds.includes(targetInstanceId)) keptIds.push(targetInstanceId)
+    for (const group of groups) {
+        const keptInGroup = group.members.filter((m) => keptIds.includes(m.instanceId))
+        if (keptInGroup.length >= action.keepPerName) continue
+        const remaining = group.members.filter((m) => !keptIds.includes(m.instanceId))
+        if (state.interactiveTargets) {
+            requestChoice(
+                state,
+                owner,
+                `${sourceName}：場に残す${group.name}を選んでください`,
+                remaining.map((m) => m.instanceId),
+                false,
+                { ...action, confirmed: true, keptIds },
+                self,
+                "target",
+            )
+            return
+        }
+        for (const m of remaining.slice(0, action.keepPerName - keptInGroup.length)) {
+            keptIds.push(m.instanceId)
+        }
+    }
+    let destroyed = false
+    for (const group of groups) {
+        for (const m of group.members) {
+            if (keptIds.includes(m.instanceId)) continue
+            if (leaveGrandwalkerToTrash(state, group.pid, m, sourceName)) destroyed = true
+        }
+    }
+    if (destroyed) refreshLevelAsOverrides(state)
+}
+
 const handlers = {
     placeGrandwalkerCores: placeGrandwalkerCoresHandler,
     takeGrandwalkerCores: takeGrandwalkerCoresHandler,
+    destroyGrandwalker: destroyGrandwalkerHandler,
 } satisfies Partial<ActionRegistry>
 
 export default handlers

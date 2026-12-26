@@ -5,7 +5,7 @@
 import { placeNexusOnField } from "../nexusZone"
 import { noteCoverage } from "../../../../shared/coverage"
 import { entryActive } from "../../../../shared/rules/effectStop"
-import { battlers, currentLevel } from "../../../../shared/rules/level"
+import { battlers, currentLevel, instColors } from "../../../../shared/rules/level"
 import type { CardInstance, CardType, EffectDef, GameState, PlayerId } from "../../type"
 import type { BraveCombineChoice } from "../../types/effectAction"
 import type { ActionRegistry } from "../actions/types"
@@ -155,6 +155,8 @@ function drive(state: GameState, ds: DriveState): boolean {
                 s.braveChoice === "asked"
                     ? resolveAskedBraveCombineChoice(state, pid, s.cardId, braveAnswerId)
                     : s.braveChoice
+            const host = battlers(state.players[pid]).find((x) => x.instanceId === instanceId)
+            const effectSourceColors = s.nextStage === "hostPick" && host ? instColors(host) : getCard(s.cardId).colors
             const result = summonFreeFromKourinOrigin(
                 state,
                 pid,
@@ -167,6 +169,7 @@ function drive(state: GameState, ds: DriveState): boolean {
                     ...(placeSoulCore !== undefined ? { placeSoulCore } : {}),
                     ...(s.skipOnSummon ? { skipOnSummon: true as const } : {}),
                     ...(s.originIndex !== undefined ? { originIndex: s.originIndex } : {}),
+                    effectSourceColors,
                 },
                 (progress) =>
                     makeInternalAction(items, "summon", {

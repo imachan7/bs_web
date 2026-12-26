@@ -1386,7 +1386,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `sweepLevelCostDepletion`（fn）：固定が外れた場合はコアを動かす各所の判定では拾えないので、プレイヤーに手番が戻る地点
 - `findSpiritAny`（fn）
 - `applyMagicBuffBonus`（fn）：マジックによる BP バフ（timedEffect の bp）が対象に適用された直後にフックし、条件を満たせば magicBuffBonus 分の BP+ を追加する。
-- `countEffectCounter`（fn）：selfBuff / timedEffect の bp / voidCoreToSelf / draw / coreGain 共通のカウンタ集計。数える側の基準：
+- `countExhaustedEnemies`（fn）
 - `drawDoubleMultiplier`（fn）：効果ドロー倍化：owner のフィールドにレベル有効かつ phaseTurn 一致の kind:"drawDouble" があれば2を返す（複数あっても2倍まで）。
 - `drawEffectBonusFor`（fn）：効果ドロー加算（kind:"drawEffectBonus"。BS42-020-2・Q6709）：
 - `drawDoubleCostSource`（fn）：drawDouble の払い（BS24-094「このネクサスを疲労させることで」）：ドローの直前に持ち主が払うかを聞く。
@@ -2053,6 +2053,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `DestroyDenialQuery`（型）
 - `destroyDenial`（fn）：破壊を止める理由（ログ用）。止められないなら null。スピリットに効く禁止は bpCompare だけ
 
+## server/src/logic/effectCounters.ts
+
+- `countEffectCounter`（fn）：selfBuff / timedEffect の bp / voidCoreToSelf / draw / coreGain 共通のカウンタ集計。数える側の基準：
+
 ## server/src/logic/effectDrawStreak.ts
 
 - `recordEffectDraw`（fn）：効果によるドロー（fromDrawStep 以外）で実際に引けた枚数を効果単位で積み上げる
@@ -2167,6 +2171,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/grandwalker/cores.ts
 
 - `takeCoresFromGrandwalker`（fn）：創界神ネクサスからコアを減らす唯一の入口。[ソウルコア]はボイドに置けないので to:"void" では数えない（Q22727）
+- `leaveGrandwalkerToTrash`（fn）：創界神ネクサスが破壊などでフィールドを離れてトラッシュへ置かれる共通処理（docs/design/GRANDWALKER.md 62・69行：通常コアはボイドへ、[ソウルコア]はリ…
 
 ## server/src/logic/grandwalker/oracle.ts
 
@@ -2201,7 +2206,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/handFreeSummon.ts
 
-- `coresGainedFromVoidHandItems`（fn）：相手の効果でボイドからコアが増えたとき、手札の「コストを支払わずに召喚できる」すべて（Q5531・Q5537・Q27214）
+- `coresGainedFromVoidHandItems`（fn）：相手の効果（または own:true なら自分の効果・《神託》）でボイドからコアが増えたとき、手札の「召喚できる」すべて（Q5531・Q5537・Q27214・G46-8）
 - `awakenVanishHandItems`（fn）：【覚醒】で自分のスピリットが消滅したとき、手札の「コストを支払わずに召喚できる」すべて（Q5512）
 - `opponentVanishedByOwnEffectHandItems`（fn）：自分のスピリットの効果で相手のスピリット/アルティメットが消滅したとき、
 - `LeftFieldHandCause`（型）：自分のスピリットがフィールドを離れたこと（破壊／相手の効果で手札・デッキに戻る）で、
@@ -3210,7 +3215,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `SummonPreludeResolution`（型）：召喚前の疲労に対する「コストを払って防ぐ」確認の途中経過（state に置かず action / 引数で運ぶ）
 - `validateSummonPreludeAndCost`（fn）：validateSummon 向け：payOff・summonPrelude の検証・破壊返還コア・assist 前の基本コスト計算をまとめる
 - `prepareSummonPreludeBeforeMove`（fn）：盤面を動かす前に、summonPrelude で疲労させる相手がコストを払って防げるかを確認し、
-- `executeSummonPreludes`（fn）：召喚コスト支払い直前に、選んだ preludeTargets の破壊・疲労を解決する（破壊は同時）。
+- `resolvePreludeDiscardCardIds`（fn）：召喚コスト支払い直前に、選んだ preludeTargets の破壊・疲労を解決する（破壊は同時）。
+- `executeSummonPreludes`（fn）
 
 ## server/src/logic/summonSurcharge.ts
 

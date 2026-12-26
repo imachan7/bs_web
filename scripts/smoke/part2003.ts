@@ -90,7 +90,7 @@ console.log("=== 1. { fixed: N } は軽減シンボルで減らない ===")
     putSpirit(s, "p1", AFZANAK, 1)
     s.players.p1.hand = [DESTLORD]
     s.players.p1.reserve = 10
-    const r = resolveEffectPay(s, "p1", getCard(DESTLORD), { fixed: 3 }, { fromHand: true, effectSummon: true })
+    const r = resolveEffectPay(s, "p1", getCard(DESTLORD), { fixed: 3 }, { fromHand: true, effectSummon: true, effectSourceColors: [] })
     assert(r.cost === 3 && r.reducible === false && r.paid === true, `{ fixed: 3 } の計算結果: cost=${r.cost} reducible=${r.reducible} paid=${r.paid}`)
     resolveAction(s, "p1", null, { type: "moveCards", from: "hand", dest: "summon", count: 1, pay: { fixed: 3 } })
     assert(s.players.p1.field.spirits.some((sp) => sp.cardId === DESTLORD), "デストロードが召喚された")
@@ -104,8 +104,8 @@ console.log("=== 2. { fixed: N } はコスト減効果（costMod）でも減ら�
     putSpirit(s, "p1", COST_MOD_MINUS1, 1) // 緑「神皇」の手札召喚コスト-1（＋緑シンボル1）
     s.players.p1.hand = [GREEN_SHINOU]
     s.players.p1.reserve = 10
-    const normalCost = resolveEffectPay(s, "p1", getCard(GREEN_SHINOU), "cost", { fromHand: true, effectSummon: true }).cost
-    const fixedCost = resolveEffectPay(s, "p1", getCard(GREEN_SHINOU), { fixed: 2 }, { fromHand: true, effectSummon: true }).cost
+    const normalCost = resolveEffectPay(s, "p1", getCard(GREEN_SHINOU), "cost", { fromHand: true, effectSummon: true, effectSourceColors: [] }).cost
+    const fixedCost = resolveEffectPay(s, "p1", getCard(GREEN_SHINOU), { fixed: 2 }, { fromHand: true, effectSummon: true, effectSourceColors: [] }).cost
     assert(normalCost === 5, `通常costはコスト-1と軽減1で5（実際=${normalCost}）`)
     assert(fixedCost === 2, `{ fixed: 2 } はcostMod(-1)も軽減も効かず2（実際=${fixedCost}）`)
     resolveAction(s, "p1", null, { type: "moveCards", from: "hand", dest: "summon", count: 1, pay: { fixed: 2 } })
@@ -119,7 +119,7 @@ console.log("=== 3. { fixed: N } に余分コスト（summonSurcharge）は後�
     putNexus(s, "p2", SURCHARGE_NEXUS, 0) // 相手（p1）のコスト3以下【転召】なしスピリット召喚に+1
     s.players.p1.hand = [CORY] // コスト3・白
     s.players.p1.reserve = 10
-    const r = resolveEffectPay(s, "p1", getCard(CORY), { fixed: 1 }, { fromHand: true, effectSummon: true })
+    const r = resolveEffectPay(s, "p1", getCard(CORY), { fixed: 1 }, { fromHand: true, effectSummon: true, effectSourceColors: [] })
     assert(r.cost === 2, `{ fixed: 1 } + surcharge(+1) = 2（実際=${r.cost}）`)
     resolveAction(s, "p1", null, { type: "moveCards", from: "hand", dest: "summon", count: 1, pay: { fixed: 1 } })
     assert(s.players.p1.field.spirits.some((sp) => sp.cardId === CORY), "コマンド・コリーが召喚された")
@@ -179,7 +179,7 @@ console.log("=== 6. { as: N } は総コストを N に置き換えて軽減が�
     putSpirit(s, "p1", AFZANAK, 1)
     s.players.p1.hand = [DESTLORD]
     s.players.p1.reserve = 10
-    const r = resolveEffectPay(s, "p1", getCard(DESTLORD), { as: 5 }, { fromHand: true, effectSummon: true })
+    const r = resolveEffectPay(s, "p1", getCard(DESTLORD), { as: 5 }, { fromHand: true, effectSummon: true, effectSourceColors: [] })
     assert(r.cost === 2 && r.reducible === true && r.paid === true && r.costOverride === 5, `{ as: 5 } 計算: cost=${r.cost} reducible=${r.reducible} costOverride=${r.costOverride}`)
     resolveAction(s, "p1", null, { type: "moveCards", from: "hand", dest: "summon", count: 1, pay: { as: 5 } })
     assert(s.players.p1.field.spirits.some((sp) => sp.cardId === DESTLORD), "{ as: 5 } で召喚できた")
@@ -341,8 +341,17 @@ console.log("=== 11. 既存カードの pay つき moveCards 全件で前後比�
                 checked++
                 const origin = act.from === "trash" ? "trash" : act.from === "tegamoto" ? "tegamoto" : act.from === "deck" || act.from === "revealed" ? "deck" : undefined
                 for (const c of sampleCards) {
-                    const before = effectiveCost(s, "p1", c, false, [], false, act.from === "hand", false, origin, undefined, false, act.pay === "cost" && act.dest !== "placeNexus", 0)
-                    const after = resolveEffectPay(s, "p1", c, act.pay, { fromHand: act.from === "hand", ...(origin !== undefined ? { origin } : {}), effectSummon: act.pay === "cost" && act.dest !== "placeNexus" }).cost
+                    const isEffSummon = act.pay === "cost" && act.dest !== "placeNexus"
+                    const before = effectiveCost(s, "p1", c, false, [], false, act.from === "hand", false, origin, undefined, false, isEffSummon, 0)
+                    const after = resolveEffectPay(
+                        s,
+                        "p1",
+                        c,
+                        act.pay,
+                        isEffSummon
+                            ? { fromHand: act.from === "hand", ...(origin !== undefined ? { origin } : {}), effectSummon: true, effectSourceColors: [] }
+                            : { fromHand: act.from === "hand", ...(origin !== undefined ? { origin } : {}), effectSummon: false },
+                    ).cost
                     assert(before === after, `既存カード pay="${act.pay}" from="${act.from}" dest="${act.dest}" の前後一致: before=${before} after=${after}`)
                 }
             }

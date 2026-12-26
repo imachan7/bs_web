@@ -151,7 +151,7 @@ function guardCandidates(
         }
         const paid = isEffectPayPaid(effect.pay)
         if (summonDenial(state, { pid: targetPid, cardId, from: "hand", cause: "effect", ...(paid ? { paid: true as const } : {}) }) !== null) continue
-        const { cost } = resolveEffectPay(state, targetPid, data, effect.pay, { fromHand: true, effectSummon: true })
+        const { cost } = resolveEffectPay(state, targetPid, data, effect.pay, { fromHand: true, effectSummon: true, effectSourceColors: data.colors })
         if (player.reserve + costSpendableField(state, targetPid) < summonMinCores(state, targetPid, data) + cost + summonVoidToll(state, data, targetPid)) continue
         list.push({ kind: "handSummon", index: i, cardId, effect, name: data.name, label: `手札の${data.name}をコスト${cost}支払って召喚しライフを守る` })
     }
@@ -250,7 +250,7 @@ function applyGuardCandidate(
         if (cardId === undefined) return { kind: "none" }
         noteCoverage(c.effect, "beforeOwnLifeDamagedFromHand")
         log(state, `${player.name}は手札の${c.name}を召喚してライフの減少を防いだ。`)
-        summonFreeFromHandIndex(state, targetPid, c.name, c.index, undefined, { effectPay: c.effect.pay })
+        summonFreeFromHandIndex(state, targetPid, c.name, c.index, undefined, { effectPay: c.effect.pay, effectSourceColors: getCard(cardId).colors })
         return { kind: "guarded" }
     }
     if (c.kind === "handDiscard") {

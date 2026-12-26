@@ -1408,20 +1408,21 @@ function tryReviveOnDestroy(
 
     // summonBraveFromHand で召喚できる手札ブレイヴの添字一覧。
     // 対象スピリット（inst）が消滅するコア移動は「ことで」効果が完全に解決できないため禁止（Q6317）
-    const summonBraveCandidates = (family: FamilyFilter): number[] => {
+    const summonBraveCandidates = (family: FamilyFilter, source?: CardInstance): number[] => {
         const keep: SourceCoreKeep = { instanceId: inst.instanceId, keepCores: instMinLevelCores(inst) }
+        const srcColors = getCard((source ?? inst).cardId).colors
         return player.hand.flatMap((id, i) => {
             const card = getCard(id)
             if (card.type !== "brave") return []
             if (!cardHasFamily(state, ownerPid, card, family)) return []
             const canSpirit =
                 summonDenial(state, { pid: ownerPid, cardId: id, from: "hand", cause: "effect" }) === null &&
-                canPayFreeSummonSurcharge(state, ownerPid, card, summonMinCores(state, ownerPid, card), false, false, keep)
+                canPayFreeSummonSurcharge(state, ownerPid, card, summonMinCores(state, ownerPid, card), false, false, keep, srcColors)
             const canCombine =
                 braveCombineCandidates(state, ownerPid, id).some(
                     (hostId) => summonDenial(state, { pid: ownerPid, cardId: id, from: "hand", cause: "effect", braveTargetInstanceId: hostId }) === null,
                 ) &&
-                canPayFreeSummonSurcharge(state, ownerPid, card, 0, false, false, keep)
+                canPayFreeSummonSurcharge(state, ownerPid, card, 0, false, false, keep, srcColors)
             return canSpirit || canCombine ? [i] : []
         })
     }

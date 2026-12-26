@@ -769,7 +769,7 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         return (
             summonDenial(state, { pid: owner, cardId, from: "burst", cause: "effect", viaBurstAction: true, mayCombine: true }) === null &&
             !burstTenshoUnpayable(state, owner, card) &&
-            canPayFreeSummonSurcharge(state, owner, card, summonMinCores(state, owner, card), true)
+            canPayFreeSummonSurcharge(state, owner, card, summonMinCores(state, owner, card), true, false, undefined, card.colors)
         )
     },
     resetSelfBurst: (state, owner, _self, action) => {

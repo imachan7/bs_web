@@ -20,8 +20,8 @@ import { autoPayPlan, payAutoPlan, exhaustSpirit, fireSummonSequence, resolveTen
 // 【不死】召喚で実際に払うコスト。このターン最初の1回だけ0になる制約があれば0
 // （BS14-098ダークリボーン。維持コアはここに含まない＝通常どおり要る）
 function fushiCostOf(state: GameState, ownerPid: PlayerId, card: CardData): number {
-    if (timedPlayerRules(state, ownerPid).some((c) => c.type === "freeFushiSummonForPid")) return summonSurcharge(state, ownerPid, card, true)
-    return effectiveCost(state, ownerPid, card, false, [], false, false, false, "trash", undefined, undefined, true)
+    if (timedPlayerRules(state, ownerPid).some((c) => c.type === "freeFushiSummonForPid")) return summonSurcharge(state, ownerPid, card, true, card.colors)
+    return effectiveCost(state, ownerPid, card, false, [], false, false, false, "trash", undefined, undefined, true, 0, card.colors)
 }
 
 // 通常のコスト＋維持コアを、リザーブとフィールドのコアで払えるか（支払い元はフィールドも含む。2026-10-15 ユーザー確認）
@@ -80,7 +80,7 @@ export function fushiCandidates(
         // 通常どおりコスト+維持コアを払えるか。払えなくても、未疲労のLv2魔門があり
         // コストがmaxCost以下なら、維持コアだけで無償召喚の候補になる（BS15-064）
         const canPayNormally = fushiPayable(state, ownerPid, card)
-        const canPayFree = canPayFreeSummonSurcharge(state, ownerPid, card, maintain) && fushiFreeExhaustSource(state, ownerPid, card) !== null
+        const canPayFree = canPayFreeSummonSurcharge(state, ownerPid, card, maintain, false, false, undefined, card.colors) && fushiFreeExhaustSource(state, ownerPid, card) !== null
         if (!canPayNormally && !canPayFree) continue
         noteKeyword(getCard(cardId).effects, "fushi")
         found.push(i)
@@ -96,7 +96,7 @@ function suspendFushiSummon(state: GameState, ownerPid: PlayerId, trashIndex: nu
     const maintain = summonMinCores(state, ownerPid, card)
     const canPayNormally = fushiPayable(state, ownerPid, card)
     const freeSource = fushiFreeExhaustSource(state, ownerPid, card)
-    const canPayFree = freeSource !== null && canPayFreeSummonSurcharge(state, ownerPid, card, maintain)
+    const canPayFree = freeSource !== null && canPayFreeSummonSurcharge(state, ownerPid, card, maintain, false, false, undefined, card.colors)
     // 払える側だけ選択肢に出す（COST_MODEL.md §1：払えない道は提示しない）。
     // 魔門（BS15-064 Lv2）で無償召喚できないときは、従来どおり「召喚する」1つだけの確認にする
     const options: string[] = []
@@ -145,7 +145,7 @@ export function fushiSummonOrConfirm(state: GameState, ownerPid: PlayerId, trash
     // そうでなければ、未疲労のLv2魔門があれば無償召喚を使う（BS15-064冥府へ続く魔門）。どちらの道を選ぶかの好みで、払えるかの判定ではない
     if (autoPayPlan(state, ownerPid, fushiCostOf(state, ownerPid, card) + maintain + summonVoidToll(state, card, ownerPid), true) === null) {
         const freeSource = fushiFreeExhaustSource(state, ownerPid, card)
-        if (freeSource !== null && canPayFreeSummonSurcharge(state, ownerPid, card, maintain)) {
+        if (freeSource !== null && canPayFreeSummonSurcharge(state, ownerPid, card, maintain, false, false, undefined, card.colors)) {
             applyFushiSummon(state, { pid: ownerPid, cardId, trashIndex, freeNexusInstanceId: freeSource }, true)
             return
         }
@@ -184,7 +184,7 @@ export function applyFushiSummon(
         return
     }
     // 無償（魔門）でも相手の転召の祭壇などの余分は払う（2026-10-15）
-    const cost = freeNexus ? surchargeOwed(state, info.pid, card, false) : fushiCostOf(state, info.pid, card)
+    const cost = freeNexus ? surchargeOwed(state, info.pid, card, false, true, card.colors) : fushiCostOf(state, info.pid, card)
     const voidToll = summonVoidToll(state, card, info.pid)
     if (voidToll > player.reserve) {
         log(state, `${player.name}はボイドにコアを置けず、${card.name}を召喚できなかった。`)
@@ -200,7 +200,7 @@ export function applyFushiSummon(
         const asked = askSummonCores(state, info.pid, card, cost, resume, freeNexus !== undefined, false, true)
             ? true
             : freeNexus
-            ? askSurchargePay(state, info.pid, card, false, maintain, resume, { declinable: true })
+            ? askSurchargePay(state, info.pid, card, false, maintain, resume, { declinable: true, effectSourceColors: card.colors })
             : askCostPay(state, info.pid, cost, maintain, `【不死】${card.name}：${cost}コストを支払ってください`, info.cardId, resume, { declineLabel: "発動しない" })
         if (asked) return
     }
