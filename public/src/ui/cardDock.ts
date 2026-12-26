@@ -40,6 +40,8 @@ interface Entry {
     // 手札の使い方（handUsageOptions）をドックから直接実行する（PC 用の確認欄を二重に出さない）
     usageOption?: { handIndex: number; cardId: string; option: HandUsageOption; chosen: boolean }
     closeOnly?: true
+    // アタック宣言そのもの（【オンステージ】のようにアタックと起動能力が同時に出る個体で、欄から選べるようにする）
+    attack?: true
 }
 
 let selected: Selection | null = null
@@ -88,7 +90,12 @@ function entriesOf(sel: Selection, card: HTMLElement): Entry[] {
             disabled: false,
             names: list.map((a) => a.brave),
         }))
-        return [...plain, ...brave]
+        // 自分のアタックステップで起動できる能力（【オンステージ】等）はアタック宣言と同時に出る。
+        // 押すと即アタックになるとスマホでは起動に届かないので、欄に「アタックする」と並べて選ばせる
+        const attack: Entry[] = card.classList.contains("clickable") && actions.some((a) => a.btn.classList.contains("activate-badge"))
+            ? [{ label: tr`アタックする`, title: "", disabled: false, els: [card], attack: true }]
+            : []
+        return [...attack, ...plain, ...brave]
     }
     if (view?.spectating) return []
     // 手札は共有の handUsageOptions から操作ボタンを並べる。使えないカードも絵と名前だけは見せる
@@ -265,7 +272,9 @@ export function installCardDock(
         $(id).addEventListener("click", (e) => {
             if (!mobile.matches || !uiIsFree()) return
             const card = (e.target as HTMLElement).closest<HTMLElement>(".card[data-instance-id]")
-            if (!card || card.classList.contains("clickable")) return
+            if (!card || passing) return
+            // アタックできる個体でも、起動能力（【オンステージ】等）が同時に出ているときは欄で選ばせる
+            if (card.classList.contains("clickable") && !dockActionsOf(card).some((a) => a.btn.classList.contains("activate-badge"))) return
             if (dockActionsOf(card).length === 0 && braveStackOf(card).length < 3 && card.dataset.coreNote === undefined) return
             e.stopPropagation()
             select({ zone: "field", id: card.dataset.instanceId ?? "" })
@@ -351,6 +360,15 @@ export function installCardDock(
         }
         const el = entry.els[Number(btn.dataset.dockPick ?? 0)]
         picking = null
+        if (entry.attack) {
+            selected = null
+            document.querySelectorAll(".dock-selected").forEach((el2) => el2.classList.remove("dock-selected"))
+            renderCardDock()
+            passing = true
+            card.click()
+            passing = false
+            return
+        }
         // 手札は押した時点で召喚・使用の流れに入る（途中の画面は元の画面に出る）ので欄を閉じる
         if (sel.zone === "hand") selected = null
         if (!el) return
