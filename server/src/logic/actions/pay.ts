@@ -478,10 +478,11 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         if (action.type !== "timedEffect") return false
         if (action.target === "self" || action.target === "braveHost") return self !== null
         if (action.target === "lastBuffed") return state.lastBpBuffTargetId !== undefined && findSpiritAny(state, state.lastBpBuffTargetId) !== null
-        // 直前に選んだ個体：記録がまだ無ければコストの側で決まる形なので成立、0体なら対象がいない（BS45-RV010。相手のスピリットを探していた）
+        // 直前に選んだ個体が記録済みなら、その個体がいるかで決める（BS45-RV010。相手のスピリットを探していた）。
+        // 使う前の判定やコストの側で決まる形では記録がまだ無いので、下の filter での判定に進む
         if (action.target === "lastTargets") {
             const ids = state.lastTargets?.[currentRecordScope(state)]
-            return ids === undefined || ids.some((id) => findSpiritAny(state, id) !== null)
+            if (ids !== undefined) return ids.some((id) => findSpiritAny(state, id) !== null)
         }
         // target:"event"（BS29-080-1）：解決中の出来事の主語がいること。主語が渡されていない経路では確かめられないので成立とする
         if (action.target === "event") return eventTarget !== undefined ? findSpiritAny(state, eventTarget) !== null : true
