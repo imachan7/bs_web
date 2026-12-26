@@ -26,7 +26,8 @@ function payPhrase(pay: EffectPay): string {
     if (pay === "free") return "コストを支払わずに"
     if (pay === "cost" || pay === "fieldCoresOnly") return "コストを支払って"
     if ("fixed" in pay) return `${pay.fixed}コスト支払って`
-    return `コスト${pay.as}として`
+    if ("as" in pay) return `コスト${pay.as}として`
+    return "コストを支払って"
 }
 
 // いま宣言できるか。払えない・系統が合わない・召喚が禁じられているときは候補にしない
