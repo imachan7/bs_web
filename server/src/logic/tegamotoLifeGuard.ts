@@ -7,6 +7,7 @@ import type { CardInstance, EffectAction, EffectDef, GameState, OptionCard, Play
 import type { ActionHandler } from "./actions/types"
 import { COLOR_LABELS } from "../../../data/constants"
 import { noteCoverage } from "../../../shared/coverage"
+import { notifyCardsPutToTrashByEffect } from "./zones/putToTrash"
 import { effectiveCost } from "../../../shared/cost"
 import { battlers, effectSources, handCardBanned, tegamotoCardsBanned, timedAllFlashLocked, timedContentsFor, timedFlashLocked } from "../../../shared/rules"
 import { isEffectPayPaid, resolveEffectPay } from "../../../shared/rules/effectPay"
@@ -288,6 +289,7 @@ function applyGuardCandidate(
         player.tegamoto.splice(c.index, 1)
         player.trashCards.push(cardId)
         log(state, `${player.name}は手元の${data.name}を破棄し、効果によるライフの減少を防いだ。`)
+        notifyCardsPutToTrashByEffect(state, targetPid, [{ cardId, from: "tegamoto" }])
         return { kind: "guarded" }
     }
     if (c.kind === "handSummon") {
@@ -323,6 +325,7 @@ function applyGuardCandidate(
         noteCoverage(c.effect, "beforeOwnLifeDamagedFromHand")
         player.hand.splice(c.index, 1)
         player.trashCards.push(cardId)
+        notifyCardsPutToTrashByEffect(state, targetPid, [{ cardId, from: "hand" }])
         if (c.effect.maxDamage <= 0) {
             log(state, `${player.name}は手札の${c.name}を破棄し、効果によるライフの減少を防いだ。`)
         } else {

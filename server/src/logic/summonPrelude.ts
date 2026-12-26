@@ -28,6 +28,7 @@ import { payAutoPlan } from "./payCost"
 import { destroyTargetsBatch } from "./removal"
 import { exhaustSpirit } from "./state/exhaust"
 import { notifyHandGained, queueHandReduced } from "./fieldEventTriggers"
+import { notifyCardsPutToTrashByEffect } from "./zones/putToTrash"
 import { takeFromTrash } from "./zones/trash"
 import { findExhaustPrevention, payExhaustPreventCost, preventExhaustByPay } from "./state/exhaustPrevent"
 import { askSummonCores, summonCoreOptions, summonPayPlan } from "./summonCores"
@@ -394,6 +395,7 @@ export function executeSummonPreludes(
             if (discarded.length > 0) {
                 log(state, `${player.name}は${spec.sourceName}の効果で手札の${discarded.map((id) => getCard(id).name).join("、")}を破棄した。`)
                 queueHandReduced(state, pid, discarded.length)
+                notifyCardsPutToTrashByEffect(state, pid, discarded.map((cardId) => ({ cardId, from: "hand" as const })))
             }
         } else {
             const _exhaustive: never = spec.op

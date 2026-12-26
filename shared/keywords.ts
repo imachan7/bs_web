@@ -189,6 +189,8 @@ export const KEYWORD_REGISTRY = {
     resshinsoku: { label: "烈神速", grant: "labelOnly", vfx: { caption: "手札から烈風急襲", color: "#36C269", style: "ambush" } },
     // 【連鎖】とは別枠（Q16785・Q28126・Q5642）
     rokutenRensha: { label: "六天連鎖", grant: "labelOnly", labeled: true, vfx: { caption: "多色シンボル連鎖", color: "#D4A64A", style: "chain" } },
+    // BS47。挙動は triggered（revealOpen 1→moveCards 光導手札→残りデッキ下→if revealedAddedToHand）
+    seidoku: { label: "星読", grant: "labelOnly", labeled: true, vfx: { caption: "デッキ上1枚をオープンし光導を回収", color: "#E6C14F", style: "radiance" } },
     seimei: { label: "聖命", grant: "paired", vfx: { caption: "ライフ回復", color: "#E0B642", style: "holy" } },
     // BS40。挙動は heavyExhaust（重疲労済みは対象外 Q590・疲労状態は対象可 Q591・【強化】で体数増 Q1110）
     senpu: { label: "旋風", grant: "labelOnly", labeled: true, vfx: { caption: "相手を重疲労させる", color: "#2F9E5A", style: "gale" } },
@@ -236,6 +238,8 @@ export const KEYWORD_REGISTRY = {
     superAwaken: { label: "超覚醒", grant: "engine", vfx: { caption: "コア集結・回復", color: "#E6A635", style: "awaken" } },
     // BS36（Q5950）。【装甲】【重装甲】【超装甲】とは別枠。相手の指定色の全カード種別（スピリット/アルティメット/ブレイヴ/ネクサス/マジック）の効果を受けない
     superHeavyArmor: { label: "超重装甲", grant: "engine", vfx: { caption: "指定色の全効果無効", color: "#F2F7FB", style: "shield" } },
+    // BS47-094。挙動は fieldEvent（ownSpiritSummoned）の moveSoulCore reserve→life
+    tenkuFuuin: { label: "天空封印", grant: "labelOnly", labeled: true, vfx: { caption: "リザーブのソウルコアをライフに置く", color: "#5EB870", style: "soul" } },
     // 転召の判定はカード静的エントリのみ
     tensho: { label: "転召", grant: "labelOnly", vfx: { caption: "魂の継承召喚", color: "#C78B36", style: "soul" } },
     // 挙動は action:"tosshin"（keywords/tosshin.ts）。最低コスト相手スピリットへの指定アタック＋ブロッカー破壊時の連鎖ブロック（Q5954〜Q5969）

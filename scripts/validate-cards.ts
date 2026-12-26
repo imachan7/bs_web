@@ -383,6 +383,24 @@ function recordChildGroups(node: RecordNode): { tag: string; actions: RecordNode
 const isRecordBoundary = (node: RecordNode): boolean =>
     (node.type === "sequence" && node.keepScope !== true) || node.type === "pay"
 
+// オープンした中から枚数指定で動かす → 残りを戻す（count:"all"）→ if が直前に動かしたカードを読む、の並びを止める。
+// 残りを戻した記録で上書きされ、動かさなかったカードを「動かした」と読む（BS47-X03。2026-12-27）
+function checkRevealedRestBeforeIf(c: CardData, add: (cardId: string, message: string) => void): void {
+    const visit = (id: string, n: unknown): void => {
+        if (Array.isArray(n)) {
+            const revealed = n.filter(isRecordNode)
+            for (let i = 0; i + 2 < revealed.length; i++) {
+                const [move, rest, cond] = [revealed[i]!, revealed[i + 1]!, revealed[i + 2]!]
+                const fromRevealed = (x: RecordNode): boolean => x.type === "moveCards" && x.from === "revealed"
+                if (fromRevealed(move) && move.count !== "all" && fromRevealed(rest) && rest.count === "all" && cond.type === "if" && /"last"|"lastAll"|"lastMoved"|"lastCost"/.test(JSON.stringify(cond.cond)))
+                    add(c.cardId, `${id}：オープンした残りを戻したあとの if は、動かしたカードを見られない。if を先に置き、残りを戻すのは then と else の両方に入れる`)
+            }
+            for (const x of n) visit(id, x)
+        } else if (n !== null && typeof n === "object") for (const v of Object.values(n)) visit(id, v)
+    }
+    for (const e of c.effects) visit(String((e as { id?: unknown }).id), e)
+}
+
 function checkRecordScopeConsumers(
     c: CardData,
     add: (cardId: string, message: string) => void,
@@ -2379,6 +2397,17 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
             if (e.kind === "burstSetSummonOnAttack" && c.type !== "spirit" && c.type !== "brave") {
                 add(id, `burstSetSummonOnAttack はスピリット/ブレイヴのカードにだけ書ける: ${String(e.id)}`)
             }
+            // onSelfPutToTrashByEffect（F47-28）：出所の限定 from（空配列不可・重複不可）と action は必須
+            if (e.kind === "onSelfPutToTrashByEffect") {
+                const raw = e as { from?: unknown; action?: unknown }
+                const validFrom = (z: unknown): boolean => z === "deck" || z === "revealed" || z === "hand" || z === "tegamoto"
+                if (!Array.isArray(raw.from) || raw.from.length === 0 || !raw.from.every(validFrom) || new Set(raw.from).size !== raw.from.length) {
+                    add(id, `onSelfPutToTrashByEffect の from が未指定または不正: ${String(e.id)}`)
+                }
+                if (typeof raw.action !== "object" || raw.action === null) {
+                    add(id, `onSelfPutToTrashByEffect の action が未指定: ${String(e.id)}`)
+                }
+            }
             // summon{from:"burst"} の pay（EffectPay）と payCost は併用できない（支払い方が二重になる）
             for (const m of JSON.stringify(e).matchAll(/\{[^{}]*"type":"summon"[^{}]*"from":"burst"[^{}]*\}/g)) {
                 if (m[0].includes('"pay"') && m[0].includes('"payCost"')) {
@@ -2527,6 +2556,7 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
         // --- costMod mode:"set"（コスト置換）の検査 ---
         checkPlaceCoresAxes(c, add)
         checkRecordScopeConsumers(c, add)
+        checkRevealedRestBeforeIf(c, add)
         checkRecordScopeWriters(c, add)
         checkCostSetEffects(c, add)
         checkKidoEffects(c, add)

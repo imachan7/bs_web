@@ -21,6 +21,7 @@ import { summonVoidToll } from "../../../../shared/rules/summonToll"
 import { placeDenial, summonDenial } from "../summonGate"
 import { notifyHandDiscardedByEffect, notifyHandGained, queueHandReduced, payCost, recordTimed, summonFreeFromHandIndex, summonFreeFromTegamotoIndex, summonFreeFromTrashIndex } from "../EffectModules"
 import { notifyOwnFieldMagicPlaced, tryFreeSummonOnHandDiscard } from "../handFreeSummon"
+import { notifyCardsPutToTrashByEffect } from "../zones/putToTrash"
 import { handGainDenial } from "../handGate"
 import { canDiscardHand, instMinLevelCores, isTrashCardProtected, trashCardNameMatches } from "../../../../shared/rules"
 import { effectiveCost, validatePaySources } from "../RuleValidator"
@@ -575,8 +576,18 @@ function moveOneAtATime(ctx: ActionCtx, action: MoveCards, cands: number[]): voi
     const end = (): void => {
         recordMoved(state, done)
         if (action.dest === "trash" && action.from === "hand" && done.length > 0) {
-            queueHandReduced(state, pid, done.length)
-            notifyHandDiscardedByEffect(state, pid, done, ctx.srcInstanceId)
+            // alsoFrom:"tegamoto" で手元から破棄した分は出所が手元。手札破棄の出来事にも
+            // 「手札からトラッシュに置かれたとき」にも数えず、手元として通知する（#2196）
+            const doneFrom = action.doneFrom ?? done.map(() => action.from)
+            const handDone = done.filter((_, i) => doneFrom[i] === "hand")
+            const tegamotoDone = done.filter((_, i) => doneFrom[i] === "tegamoto")
+            if (handDone.length > 0) {
+                queueHandReduced(state, pid, handDone.length)
+                notifyHandDiscardedByEffect(state, pid, handDone, ctx.srcInstanceId)
+            }
+            if (tegamotoDone.length > 0) {
+                notifyCardsPutToTrashByEffect(state, pid, tegamotoDone.map((cardId) => ({ cardId, from: "tegamoto" as const })))
+            }
         }
         if (action.dest === "summon") flushSummonBatch(state, pid)
         if (done.length === 0) log(state, `${sourceName}：${zoneLabel(effectiveFrom(action))}に対象がなかった。`)
@@ -601,9 +612,10 @@ function moveOneAtATime(ctx: ActionCtx, action: MoveCards, cands: number[]): voi
         const nextCount = action.count === "all" || action.count === undefined ? "all" : action.count - 1
         const nextBudget = action.costBudget !== undefined ? { costBudget: action.costBudget - zoneCardCost(state, action, pid, cardId) } : {}
         // 手札/トラッシュの合計で N 枚まで（Q6375）なので、選んだ場所は1枚ごとに選び直す
+        const doneFrom = [...(action.doneFrom ?? done.map(() => action.from)), fromZone]
         const next: MoveCards = isSummonMove(action)
-            ? (() => { const { asked: _a, combineIndex: _c, pendingZone: _z, alsoFromCandidateKeys: _k, ...rest } = action; return { ...rest, count: nextCount, done: [...done, cardId], ...nextBudget } })()
-            : (() => { const { asked: _a, picked: _p, pendingZone: _z, alsoFromCandidateKeys: _k, ...rest } = action; return { ...rest, count: nextCount, done: [...done, cardId], ...nextBudget } })()
+            ? (() => { const { asked: _a, combineIndex: _c, pendingZone: _z, alsoFromCandidateKeys: _k, ...rest } = action; return { ...rest, count: nextCount, done: [...done, cardId], doneFrom, ...nextBudget } })()
+            : (() => { const { asked: _a, picked: _p, pendingZone: _z, alsoFromCandidateKeys: _k, ...rest } = action; return { ...rest, count: nextCount, done: [...done, cardId], doneFrom, ...nextBudget } })()
         if (state.winner) return
         // 続きは同じ効果の同じ記録枠で（枠が変わると end() の recordMoved が別枠に入り、後段の cond.last が読めない。#1358）
         if (state.pendingChoice) pushSameEffectContinuation(state, [{ kind: "action", selfInstanceId: self ? self.instanceId : null, actorPid: owner, action: next }])
@@ -814,6 +826,7 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
                             state.players[zone.pid].trashCards.push(...rest)
                             action.keywordResolvedRecord?.trashedCardIds.push(...rest)
                             log(state, `${state.players[zone.pid].name}は残り${rest.length}枚をトラッシュに置いた。`)
+                            notifyCardsPutToTrashByEffect(state, zone.pid, rest.map((cardId) => ({ cardId, from: "revealed" as const })))
                         }
                         zone.cardIds = matching
                         // 置き換えが起きたら「もう1度」を包みへ報告する（判定は keywordRepeatAfter。
@@ -1668,6 +1681,10 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
         if (action.dest === "trash") {
             player.trashCards.push(...movedIds)
             log(state, `${player.name}は手札${names}を破棄した。`)
+            // 手札分は moveOneAtATime の notifyHandDiscardedByEffect が拾う。ここに来るのは手元分（fieldMagic は出所が場なので除く）
+            if (effectiveFrom(action) === "tegamoto") {
+                notifyCardsPutToTrashByEffect(state, zonePid, movedIds.map((cardId) => ({ cardId, from: "tegamoto" as const })))
+            }
             return
         }
         // N4（BS36-X03-2・Q5943〜Q5946・BS43-XX01）：dest:"excluded"＝指定領域のカードをゲームから除外（公開ゾーン excludedCards へ）

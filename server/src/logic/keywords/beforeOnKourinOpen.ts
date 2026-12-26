@@ -23,6 +23,7 @@ import {
 import { triggerStopped } from "../../../../shared/rules/triggerSuppression"
 import { emitEvent, notifyHandGained, resolveAction } from "../EffectModules"
 import { findInstanceAnywhere, getCard, log, resolveInOrder, suspend } from "../GameState"
+import { notifyCardsPutToTrashByEffect } from "../zones/putToTrash"
 import { handGainDenial } from "../handGate"
 import { recordMoved } from "../record"
 import { hasGrantedTrigger } from "../triggers"
@@ -155,6 +156,7 @@ const beforeOnKourinOpenInternalHandler: ActionHandler<"beforeOnKourinOpenIntern
         }
         if (trashed.length > 0) {
             log(state, `${player.name}は${sourceName}の効果で、残りの${trashed.map((id) => getCard(id).name).join("、")}を破棄した。`)
+            notifyCardsPutToTrashByEffect(state, owner, trashed.map((cardId) => ({ cardId, from: "revealed" as const })))
         }
     }
 

@@ -7881,7 +7881,7 @@
           "type": "placeCores",
           "from": "void",
           "to": "spirit",
-          "target": "one",
+          "spread": true,
           "count": 2
         }
       }

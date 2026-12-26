@@ -5,6 +5,7 @@ import { noteCoverage } from "../../../shared/coverage"
 import { accelOf } from "../../../shared/rules"
 import type { EffectDef, GameState, PaySource, PlayerId } from "../type"
 import { getCard, log } from "./GameState"
+import { notifyCardsPutToTrashByEffect } from "./zones/putToTrash"
 import { validateUseHandAbility } from "./handAbilityGate"
 import { markPayConfirmed } from "./actions/pay"
 import { resolveAction } from "./EffectModules"
@@ -45,6 +46,7 @@ export function doUseHandAbility(
         player.hand.splice(handIndex, 1)
         player.trashCards.push(cardId)
         queueHandReduced(state, pid, 1)
+        notifyCardsPutToTrashByEffect(state, pid, [{ cardId, from: "hand" }])
         log(state, `${player.name}は手札の${card.name}を破棄して効果を発動した。`)
         resolveAction(state, pid, null, markPayConfirmed(effect.action), undefined, card.colors, "spirit", undefined, undefined, cardId)
         if (effect.timing === "flash") passFlash(state, pid)

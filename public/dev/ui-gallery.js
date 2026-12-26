@@ -7787,6 +7787,26 @@ SCENES.push(
       checkNoSides(c.W)
     },
   },
+  {
+    // F47-28（BSC32-002-2）：手札破棄でトラッシュに置かれたデンハムの誘発で、
+    // トラッシュの紫コスト1（スカルデビル）を2コスト支払って召喚するまで完走する
+    id: "denhamTrashSummon", name: "42e トラッシュに置かれたときの召喚（BSC32-002）",
+    board: () => ({ me: base({ reserve: 10, hand: ["BS01-138", "BSC32-002"], trashCards: ["BSC22-028"], field: { spirits: spirits(2), nexuses: [] } }), opp: base() }),
+    run: async (c) => {
+      await play(c, "BS01-138", "使用") // ハンドリバース：手札すべてを破棄
+      await pressOpt(c.A, "決定") // 支払いが「手動」のときだけ出る
+      for (let i = 0; i < 20; i++) {
+        if (c.A.querySelector('#my-spirits .card[data-card-id="BSC22-028"]')) break
+        const summonBtn = [...c.A.querySelectorAll("#choice-options button")].find((e) => vis(e) && (e.textContent || "").trim() === "召喚")
+        if (summonBtn) { summonBtn.click(); await sleep(700); continue }
+        if (!(await acceptChoice(c.A))) {
+          if (await paySpreadFromReserve(c.A)) continue
+          await sleep(400)
+        }
+      }
+      if (!c.A.querySelector('#my-spirits .card[data-card-id="BSC22-028"]')) throw new Error("トラッシュからスカルデビルを召喚できていない")
+    },
+  },
 )
 
 // ---- 1 場面×大きさを作る ----

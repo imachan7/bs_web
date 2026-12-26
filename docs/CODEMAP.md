@@ -2901,6 +2901,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `lastEmptiedSpiritsOf`（fn）
 - `recordMovedSoulCoreToTrash`（fn）
 - `lastMovedSoulCoreToTrashOf`（fn）
+- `recordRevealedAddedToHand`（fn）
+- `lastRevealedAddedToHandOf`（fn）
 - `recordVanished`（fn）：直前の removeCores で消滅待機になった個体。待機の間は場に居るので、後続のアクションが今の状態（コスト・種類）で絞り込める
 - `lastVanishedOf`（fn）
 - `recordDrawn`（fn）
@@ -3430,6 +3432,12 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `OfferTrashToHandAction`（型）
 - `offerMilledSourceToHand`（fn）：自分の◯◯の効果（《神託》の配置時含む）でデッキからトラッシュに置かれたカードのうち、
 - `stepOfferTrashToHand`（fn）
+
+## server/src/logic/zones/putToTrash.ts
+
+- `PutToTrashFrom`（型）
+- `notifyCardsPutToTrashByEffect`（fn）：entries のカードがトラッシュに置かれた直後に呼ぶ。同じ効果で2枚同時に置かれたら2回発揮する
+- `onSelfPutToTrashByEffectInternalHandler`（const）
 
 ## server/src/logic/zones/trash.ts
 
