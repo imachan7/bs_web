@@ -1034,6 +1034,19 @@ console.log("=== 11. G47-4 BS47-030 / BS47-032 ホルス【神技】同時召喚
     assert(s6.players.p1.field.spirits.filter((sp) => sp.cardId === C_030).length === 2, "11e: 同名の C_030 が2体場に出る")
     assert(horus6.cores === 1, `11e: 自身効果の1体分だけ《神託》が発揮 (got ${horus6.cores})`)
 
+    // 11h: 同じ文を持つアーミンゴ（BS47-032-e1）も、自身の効果で召喚できる
+    const sh = game("s11h", true)
+    const horusH = putGw(sh, "p1", D_HORUS_SKILL, 2)
+    sh.players.p1.reserve = 4
+    sh.players.p1.deck = [C_032, VANILLA_RED, VANILLA_RED]
+    act(sh, "p1", { type: "activateAbility", instanceId: horusH.instanceId, effectId: "ZTEST2065-HORUS-SKILL-s1" })
+    act(sh, "p1", { type: "resolveChoice" }) // 【神技】はスキップ
+    assert(sh.pendingChoice?.kind === "option" && sh.pendingChoice.sourceCardId === C_032, "11h: アーミンゴ自身の効果の確認が出る")
+    act(sh, "p1", { type: "resolveChoice", option: "召喚する" })
+    drainSummonPay(sh)
+    drainOrderPick(sh)
+    assert(sh.players.p1.field.spirits.some((x) => x.cardId === C_032), "11h: アーミンゴを召喚した")
+
     // 11f: BS47-030-e3 Lv2・Lv3 アタック時：手札に戻ることができる（Lv1は不可）
     const s7 = game("s11f")
     const vturn = putSpirit(s7, "p1", C_030, 3) // Lv2

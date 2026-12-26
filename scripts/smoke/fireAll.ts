@@ -1966,7 +1966,9 @@ let fired = 0
 let crashed = 0
 const crashes: string[] = []
 console.log("=== 全効果エントリの火入れ（例外なし・選択待ちが残らない・保存則を維持） ===")
-const targets = shard ? CARDS.filter((_, idx) => idx % shard.total === shard.index - 1) : CARDS
+// FIRE_ONLY（cardId の | 区切り）：自分が足したカードだけを発火させる（scripts/check-own-coverage.sh。全カードは記録つきで15分以上かかる）
+const only = process.env.FIRE_ONLY ? new Set(process.env.FIRE_ONLY.split("|")) : undefined
+const targets = (shard ? CARDS.filter((_, idx) => idx % shard.total === shard.index - 1) : CARDS).filter((c) => only === undefined || only.has(c.cardId))
 for (const card of targets) {
     const effects = (card.effects ?? []) as EffectDef[]
     if (effects.length === 0) continue
