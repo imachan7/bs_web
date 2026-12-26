@@ -1,21 +1,11 @@
 // smoke パート2062（BS47-u09 先行6枚：G47-1【星読】・G47-14 whileEntry手札使用禁止・G47-16【天空封印】・F46-4 revealedAs・F46-12 summonConditionIgnoreSelf）
-import { createGame, createInstance, getCard, handleAction, placeBurst, refreshLevelAsOverrides, spiritHasKeyword } from "./helpers"
+import { assert, createGame, createInstance, getCard, handleAction, placeBurst, refreshLevelAsOverrides, spiritHasKeyword } from "./helpers"
 import type { GameState, PlayerId } from "./helpers"
 import { resolveAction } from "../../server/src/logic/EffectModules"
 import { effectiveCost } from "../../shared/cost"
 import { effectiveBp } from "../../shared/rules"
 import { handCardBanned } from "../../shared/rules/constraints"
 import { summonDenial } from "../../server/src/logic/summonGate"
-
-let failed = 0
-function assert(cond: boolean, msg: string) {
-    if (!cond) {
-        console.error(`  ❌ ${msg}`)
-        failed++
-    } else {
-        console.log(`  ✅ ${msg}`)
-    }
-}
 
 const DRAG_TAURUS = "BS47-005" // 天星12宮 雷星獣ドラグ・タウラス（赤・コスト4・【星読】アタック時）
 const STEIN_GOYLE = "BS47-014" // 天星12宮 魔星人シュタイン・ゴイル（紫・コスト3・【星読】召喚時）
@@ -450,8 +440,4 @@ console.log("=== 6. BS47-X03 天空鳳凰ホル＝アクティ（F46-12・【界
     assert(s4.players.p2.life === 5 && gw4.cores === 4 && atk4.isRested, `6d: 召喚しなければ何も起きない（ライフ${s4.players.p2.life}・創界神${gw4.cores}）`)
 }
 
-if (failed > 0) {
-    console.error(`\n❌ ${failed} 件の失敗があります（part2062）`)
-    process.exit(1)
-}
 console.log("すべてのチェックに合格しました 🎉（part2062）")

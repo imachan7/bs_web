@@ -86,6 +86,7 @@ import { resumeBattleCompare, resumeBattleResolution, resumeLifeDamageResolution
 import { newRecordScope, recordTargets } from "./record"
 import { levelStillMet, sourceAtLevels } from "./levelRecheck"
 import { resolveKagemushaChoice, runKagemushaStep } from "./kagemusha"
+import { resolveCoreRemoveRedirectChoice, runCoreRemoveRedirectStep } from "./coreRemoveRedirect"
 import { resolveZeroCounterChoice } from "./zeroCounter"
 import { applyActionTaxNegateChoice, declineActionTaxNegateChoice } from "./actionTaxNegate"
 import { applySummonEffectTakeover } from "./summonEffectTakeover"
@@ -788,6 +789,14 @@ function resolveChoiceInner(
     }
 
     // 場の付け替え＋手札の【影武者】の確認・追加提示・順番決定（BS32 u07・N2）
+    // コア除去の対象指定し直し（BS47-033 F47-4）の召喚確認・指定し直し
+    if (pending.coreRemoveRedirect) {
+        const err = resolveCoreRemoveRedirectChoice(state, pending, option, instanceId)
+        if (err) return err
+        if (state.winner) return null
+        return finishChoiceResolution(state, pending.pid)
+    }
+
     if (pending.kagemusha) {
         const err = resolveKagemushaChoice(state, pending, option)
         if (err) return err
@@ -1638,6 +1647,10 @@ function drainResumeStack(state: GameState, pid: PlayerId): string | null {
         }
         if (frame.kind === "kagemushaStep") {
             runKagemushaStep(state, frame)
+            continue
+        }
+        if (frame.kind === "coreRemoveRedirectStep") {
+            runCoreRemoveRedirectStep(state, frame)
             continue
         }
         // ターンやステップを先へ進める前に、宣言されたバーストを適用する（誘発が選択待ちで止まった後の続き。

@@ -22,7 +22,7 @@ function redirectOffers(state: ActionCtx["state"], holder: PlayerId, srcType: Ac
     const offers: RedirectOffer[] = []
     for (const source of effectSources(state, holder)) {
         for (const effect of getCard(source.cardId).effects) {
-            if (effect.kind !== "targetRedirect" || effect.includes === "bothSides" || effect.to === "side" || effect.to === "summoned") continue
+            if (effect.kind !== "targetRedirect" || effect.includes === "bothSides" || effect.to === "side" || effect.to === "summoned" || effect.to === "summonedAndRedesignate") continue
             if (!effectActiveAtLevel(effect.levels, currentLevel(source).level)) continue
             if (effect.turn !== undefined && (effect.turn === "own") !== (holder === state.turnPlayer)) continue
             if (effect.phase !== undefined && state.phase !== effect.phase) continue
@@ -160,4 +160,19 @@ export function settleOne(
         if (found) return found
     }
     return target
+}
+
+// 場の付け替え（魔王城・サンク系）の付け替え先候補。コア除去の指定し直し（coreRemoveRedirect.ts）が
+// 同じ指定の段の確認に選択肢として並べるために使う（TARGET_REDIRECT.md §1）
+export function fieldRedirectOptionIds(
+    state: ActionCtx["state"],
+    holder: PlayerId,
+    srcType: ActionCtx["srcType"],
+    ids: string[],
+    candidates: string[],
+    attempt: EffectAttempt,
+    rensa?: true,
+    srcExtraTypes?: ActionCtx["srcExtraTypes"],
+): string[] {
+    return [...new Set(redirectOffers(state, holder, srcType, ids, candidates, attempt, rensa, srcExtraTypes).flatMap((o) => o.options))]
 }

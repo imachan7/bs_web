@@ -2013,6 +2013,14 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `removeCoresToVoid`（fn）：コアを取り除いてボイドへ送る（消滅させる。リザーブ・トラッシュどちらも増えない）。
 - `coreFloorFor`（fn）：globalConstraint "coreFloorByCost"：有効な発生源があれば、スピリット上のコアはそのカードのコスト（Lv1コスト）を下回るまで取り除けない。
 
+## server/src/logic/coreRemoveRedirect.ts
+
+- `coreRemoveRedirectEffectOf`（fn）
+- `coreRemoveRedirectHandCandidates`（fn）：手札から今提示できるカードの cardId 一覧（重複は枚数ぶん返す）
+- `askCoreRemoveRedirect`（fn）：removeCores の指定確定時点で呼ぶ。提示したら true（呼び出し側は中断する）。
+- `runCoreRemoveRedirectStep`（fn）：再開スタックから呼ばれる：召喚が終わったら指定し直し（または2枚目の提示）へ進む
+- `resolveCoreRemoveRedirectChoice`（fn）：choice.ts から呼ばれる pending.coreRemoveRedirect の応答処理
+
 ## server/src/logic/coreStepControl.ts
 
 - `CORE_STEP_REPLACE_OPTIONS`（const）
@@ -2085,6 +2093,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `redirectReentryId`（fn）：付け替えの答えで再入したとき、元の指定で選ばれていた1体。再入でなければ undefined。
 - `redirectedTargetId`（fn）：付け替え（場の targetRedirect または【影武者】）が起きたときの付け替え先 instanceId を返す。
 - `settleOne`（fn）：1体が決まった後の付け替え。付け替え先（または元の1体）を返す。確認を出したら null（呼び出し側は中断する）。
+- `fieldRedirectOptionIds`（fn）：場の付け替え（魔王城・サンク系）の付け替え先候補。コア除去の指定し直し（coreRemoveRedirect.ts）が
 
 ## server/src/logic/destVerb.ts
 
@@ -2341,12 +2350,15 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `FieldRedirectOffer`（型）
 - `KourinOriginRedirectOffer`（型）
 - `kagemushaEffectOf`（fn）：カードが持つ手札の【影武者】/【真・影武者】（to:"summoned", summonFrom:"hand"）エントリを返す
+- `kagemushaLabelOf`（fn）：画面・ログに出す効果名（【真・影武者】は【影武者】として扱わない。Q12128）
 - `kourinOriginRedirectCandidates`（fn）：場の【煌空蝉】（to:"summoned", summonFrom:"kourinOrigin"）で召喚できる煌臨元カード候補を収集する（BS43_PARTS.md §7.3）
 - `kagemushaHandCandidates`（fn）：手札から今【影武者】として提示・召喚できるカードの cardId 一覧（重複は枚数ぶん返す。すでに提示済みの excludeCardIds は枚数ぶん除く）
 - `askRedirectOrKagemusha`（fn）：場の付け替えと手札の【影武者】・場の【煌空蝉】を1回の確認にまとめて並べる（TARGET_REDIRECT.md §1：1つの指定で付け替えは1回）。
 - `resolveKagemushaChoice`（fn）：choice.ts から呼ばれる pending.kagemusha の応答処理
 - `kourinOriginRedirectSummonInternalHandler`（const）
 - `runKagemushaStep`（fn）：再開スタック（drainResumeStack）から呼ばれる：提示した【影武者】または【煌空蝉】を召喚し、最後に元の効果へ再入する
+- `startKagemushaPresented`（fn）：コア除去の指定し直し（coreRemoveRedirect.ts）の確認で【影武者】／【煌空蝉】が選ばれたときの入口。
+- `startKourinOriginRedirect`（fn）
 
 ## server/src/logic/keywords/accel.ts
 
@@ -3630,6 +3642,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `OpponentPendingChoice`（型）：待っている側（相手視点）に送る選択待ち。送ってよい欄だけを列挙する（allowlist 方式）。
 - `ResumeFrame`（型）：中断した処理の再開情報（GameState.resumeStack の要素）。
 - `KagemushaResume`（型）：場の付け替え＋手札の【影武者】の選択待ち（TARGET_REDIRECT.md §1・Q959）。
+- `CoreRemoveRedirectResume`（型）：コア除去の対象指定し直し（targetRedirect to:"summonedAndRedesignate"。BS47-033 F47-4・Q7576〜Q7582）の選択待ち。
+- `CoreRemoveRedirectProgress`（型）：removeCores アクションに載せる指定し直しの途中経過（内部用。カードデータには書かない）
 
 ## server/src/types/constraintDef.ts
 

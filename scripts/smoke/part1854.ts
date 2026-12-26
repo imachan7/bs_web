@@ -1,4 +1,5 @@
 import assert from "node:assert/strict"
+import { assert as countPass } from "./helpers"
 import { loadAllCards } from "../../data/loadCards"
 import { colorGroupsOf } from "../../public/src/deck/logic/families"
 import { buildMentionedKeywords, keywordFilterLabel, matchesKeywordFilter, ownedKeywordsOf } from "../../public/src/deck/logic/keywords"
@@ -31,4 +32,5 @@ const color = colorGroupsOf(cards, new Set(["zoushoku", "clash", "braveDraw"]), 
 assert.equal(color.get("zoushoku"), "yellow")
 assert.equal(color.get("clash"), "red")
 console.log("✅ キーワードを、持つカードの色で分ける（【増食】は黄・【激突】は赤）")
+countPass(true, "part1854 の確認を全部通った") // node:assert は落ちると例外になる。ここまで来た印をランナーに数えさせる
 console.log("すべてのチェックに合格しました 🎉（part1854）")
