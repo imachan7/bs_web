@@ -357,6 +357,7 @@ export function fireTrigger(
         // バトル中だけ手元から借りた異魔神ブレイヴのターン1回は、借り先ホスト（selfInstance）で共有する（BS39-X04 Q6293）
         const onceTarget = src.lentImajinHostId !== undefined ? selfInstance : src
         if (effect.oncePerTurn === true && isOnceUsed(state, owner, onceTarget, effect, "triggeredUsedTurn")) return false
+        if (effect.oncePerAttackStep === true && onceTarget.triggeredUsedAttackStep?.[effect.id] === (state.attackStepSeq ?? 0)) return false
         // 〔ゲームに1回：同名〕（BS24-X01）。プレイヤーごとに、同じカード名で2回目以降は発揮しない
         if (effect.oncePerGameByName === true && (state.players[owner].usedOncePerGameNames ?? []).includes(getCard(src.cardId).name)) return false
         // 「BPを比べ相手のスピリットだけを破壊したとき／に破壊されたとき」の既定（ULTIMATE_PLAN B1）：
@@ -493,6 +494,10 @@ export function fireTrigger(
             markOnceUsed(state, owner, onceTarget, effect, "triggeredUsedTurn")
             delete state.effectFizzled
         }
+        if (effect.oncePerAttackStep === true) {
+            ;(onceTarget.triggeredUsedAttackStep ??= {})[effect.id] = state.attackStepSeq ?? 0
+            delete state.effectFizzled
+        }
         // 〔ゲームに1回：同名〕の消費も発揮する直前に記録する（巻き戻しは oncePerTurn と同じ条件で）
         if (effect.oncePerGameByName === true) {
             const name = getCard(entry.src.cardId).name
@@ -530,6 +535,10 @@ export function fireTrigger(
             revertOncePerTurn(state, onceTarget, effect.id)
             delete state.effectFizzled
         }
+        if (effect.oncePerAttackStep === true && state.effectFizzled) {
+            if (onceTarget.triggeredUsedAttackStep) delete onceTarget.triggeredUsedAttackStep[effect.id]
+            delete state.effectFizzled
+        }
         if (effect.oncePerGameByName === true && state.effectFizzled) {
             const name = getCard(entry.src.cardId).name
             state.players[owner].usedOncePerGameNames = (state.players[owner].usedOncePerGameNames ?? []).filter((n) => n !== name)
@@ -555,6 +564,9 @@ export function fireTrigger(
         const onceTarget = entry.src.lentImajinHostId !== undefined ? selfInstance : entry.src
         markOpponentLeaveFired(effect)
         if (effect.oncePerTurn === true) markOnceUsed(state, owner, onceTarget, effect, "triggeredUsedTurn")
+        if (effect.oncePerAttackStep === true) {
+            ;(onceTarget.triggeredUsedAttackStep ??= {})[effect.id] = state.attackStepSeq ?? 0
+        }
         if (effect.oncePerGameByName === true) {
             const name = getCard(entry.src.cardId).name
             const names = state.players[owner].usedOncePerGameNames ?? []

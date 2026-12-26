@@ -27,6 +27,8 @@ export interface GameState {
     endAttackStepActorPid?: PlayerId // S4：endAttackStepAfterBattle を立てたプレイヤー。forceEndTurnIfFlagged で attackStepEndBlockedByEffect を判定するために持つ（Q7506）
     consecutiveAttackPending?: { pid: PlayerId; instanceId: string } // バトル終了後に続けてアタックする予約。settleAfterResolution が forceEndTurnIfFlagged の直後に読む（Q20593・Q20596）
     extraStepAfterAttackUsed?: true // BS15-X04 Lv2 をこのターンに使った（ターン終了でリセット）
+    extraDrawStepDoneThisTurn?: true // F47-8（BS47-038）：このターンに追加ドローステップを行った（1回限り・再発しない。ターン終了でリセット）
+    attackStepSeq?: number // F47-14（BS47-081）：アタックステップ開始ごとにインクリメントする通し番号（追加アタックステップを区別）
     extraMainStep?: true // BS15-X04 Lv2 で行っている追加のメインステップ中。アタックステップへは進めず、ターン終了でエンドステップへ（ターン終了でリセット）
     secondMainStep?: true // 第2メインステップ中（アタックステップの後にもう一度行うメインステップ。先攻1ターン目を除く全ターンに存在。2026-10-06）。アタックステップへは進めず、ターン終了でエンドステップへ（ターン終了でリセット）
     skipMainStepNow?: true // リフレッシュステップで skipMainStep を使い切った＝このターンのメインステップ区間を飛ばす（区間が消費する）

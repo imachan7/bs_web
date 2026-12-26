@@ -12,7 +12,7 @@ import { countSpiritsWeighted, effectiveBp } from "./bp"
 import { inDateRange } from "./dateRange"
 import { braveBothSlotsMet } from "./imajin"
 import { matchesFamilyFilter } from "./keywordState"
-import { battlers, cardHasColor, instHasColor, ownAllHaveFamily, ownAllHaveTeam, ownFieldOnlyColor, ownTeamAtLeast } from "./level"
+import { battlers, cardHasColor, instHasColor, ownAllBattlersHaveFamily, ownAllHaveFamily, ownAllHaveTeam, ownFieldOnlyColor, ownTeamAtLeast } from "./level"
 import { keishoExcludedTeamAtLeast, selfHasSoulCore, soulCoreInZone } from "./soulCore"
 import { countSymbols, handSizeOf } from "./symbols"
 import { opponentOf } from "./targetCandidates"
@@ -104,6 +104,8 @@ export function stepConditionMet(
         return ownAllHaveTeam(board, pid, cond.ownAllHaveTeam)
     } else if ("ownAllHaveFamily" in cond) {
         return ownAllHaveFamily(board, pid, cond.ownAllHaveFamily)
+    } else if ("ownAllBattlersHaveFamily" in cond) {
+        return ownAllBattlersHaveFamily(board, pid, cond.ownAllBattlersHaveFamily)
     } else if ("ownTeamAtLeast" in cond) {
         // 26系「を持つ自分のスピリットがN体以上いるなら」：
         // AuraCondition.ownTeamAtLeastと同じ判定（発火元インスタンス自身も数に入る）

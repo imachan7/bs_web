@@ -104,6 +104,8 @@ function apply(
     if (action.duration === "nextOpponentRefreshEnd") return `${getCard(inst.cardId).name}は、次の『相手のリフレッシュステップ』が終了するまで${contentLabel(action)}。`
     if (action.duration === "nextOpponentAttackStep") return `${getCard(inst.cardId).name}は、次の相手のアタックステップ開始時まで${contentLabel(action)}。`
     if (action.duration === "nextOpponentEndStep") return `${getCard(inst.cardId).name}は、次の『相手のエンドステップ』まで${contentLabel(action)}。`
+    if (action.duration === "nextOwnEndStep") return `${getCard(inst.cardId).name}は、次の『自分のエンドステップ』まで${contentLabel(action)}。`
+    if (action.duration === "nextOpponentStart") return `${getCard(inst.cardId).name}は、次の『相手のスタートステップ』まで${contentLabel(action)}。`
     if (action.duration === "firstAttack") return `${getCard(inst.cardId).name}は、このステップの最初に${contentLabel(action)}。`
     const period = action.duration === "turn" ? "このターン" : "このバトル"
     return `${getCard(inst.cardId).name}は、${period}の間${contentLabel(action)}。`
@@ -205,7 +207,7 @@ export function timedEffectComboError(action: {
     }
     if (action.target !== "lastTargets" && !has("bp") && has("symbolAdd", "symbolSet", "cost", "symbolLoss")) {
         if (action.all && has("symbolLoss")) return ["step", "turn"].includes(action.duration) ? null : bad(`duration:"${action.duration}"＋all＋content:symbolLoss`)
-        if (action.all && has("symbolSet")) return ["battle", "step", "turn"].includes(action.duration) ? null : bad(`duration:"${action.duration}"＋all＋content:symbolSet`)
+        if (action.all && has("symbolSet")) return ["battle", "step", "turn", "nextOpponentStart"].includes(action.duration) ? null : bad(`duration:"${action.duration}"＋all＋content:symbolSet`)
         if (action.all) return null // placeRule（下の all の判定へは進まない経路だが、記録は duration どおり置かれる）
         const c = action.content.find((x) => ["symbolAdd", "symbolSet", "cost"].includes(x.type))
         if (c?.type === "cost") return action.duration === "turn" ? null : bad(`duration:"${action.duration}"＋content:cost（期間はターン固定）`)
@@ -223,7 +225,7 @@ export function timedEffectComboError(action: {
         (c.type === "blockCost" && action.side === "own"))
     if (!action.all && action.target !== "lastTargets" && ownOne) {
         if (action.target === "self") {
-            return ["turn", "battle", "nextOwnStart", "nextOpponentEndStep"].includes(action.duration) ? null : bad(`target:"self"＋duration:"${action.duration}"＋content:${types.join("・")}`)
+            return ["turn", "battle", "nextOwnStart", "nextOpponentEndStep", "nextOwnEndStep"].includes(action.duration) ? null : bad(`target:"self"＋duration:"${action.duration}"＋content:${types.join("・")}`)
         }
         const enemy = action.side === undefined && every("canBlockWhileRested", "mustBlock")
         const okDuration = action.duration === "turn" ||
@@ -245,7 +247,7 @@ export function timedEffectComboError(action: {
         return ok && action.side !== "both" ? null : bad(`duration:"${action.duration}"・side:"${action.side ?? "なし"}"＋content:battleLock`)
     }
     if (has("playerRule")) {
-        const ok = ["game", "turn", "battle", "step", "beforeBlock", "nextOwnStart", "nextOpponentTurn"].includes(action.duration) ||
+        const ok = ["game", "turn", "battle", "step", "beforeBlock", "nextOwnStart", "nextOpponentTurn", "nextOpponentEndStep"].includes(action.duration) ||
             (action.duration === "nextRefresh" && action.content.every((c) => c.type === "playerRule" && (c.rule?.type === "skipMainStep" || c.rule?.type === "skipSteps")))
         return ok ? null : bad(`duration:"${action.duration}"＋content:playerRule`)
     }
@@ -262,6 +264,7 @@ export function timedEffectComboError(action: {
     if (action.all) {
         if (has("level") && !["turn", "battle"].includes(action.duration)) return bad(`all＋duration:"${action.duration}"＋content:level（期間はターン／バトルに化ける）`)
         const ok = action.duration === "turn" ||
+            action.duration === "nextOpponentStart" ||
             (action.duration === "game" && every("cantRefresh")) ||
             (action.duration === "nextRefresh" && every("cantRefresh")) ||
             (action.duration === "nextOwnStart" && every("immune")) ||
@@ -581,10 +584,11 @@ function placeRule(ctx: Parameters<ActionHandler<"timedEffect">>[0], action: Tim
     }
     const skipOnly = action.duration === "nextRefresh" && action.content.every((c) => c.type === "cantRefresh")
     const nextOwnStartImmune = action.duration === "nextOwnStart" && action.content.every((c) => c.type === "immune")
+    const nextOpponentStart = action.duration === "nextOpponentStart"
     // バトル期間のルールとして置けるのは Lv の置き換えと効果の無効化と BP（ほかの content は期間切れの扱いを確かめていない）。
     // BP は clearBattle が until:"battle" の記録を消し、timedRuleBp がルールを読み、continuous.ts の写しは
     // rule 記録を拾わないので、バトル終了で切れる（BS30-050-4。part1308 で期限切れを確かめる）
-    if (action.duration !== "turn" && !skipOnly && !nextOwnStartImmune && !action.content.some((c) => c.type === "level" || c.type === "effectsDisabled" || c.type === "bp")) {
+    if (action.duration !== "turn" && !skipOnly && !nextOwnStartImmune && !nextOpponentStart && !action.content.some((c) => c.type === "level" || c.type === "effectsDisabled" || c.type === "bp")) {
         log(state, `${sourceName}：「このバトルの間、〜すべて」は未対応のため発揮しなかった。`)
         return
     }
@@ -662,7 +666,7 @@ function placeRule(ctx: Parameters<ActionHandler<"timedEffect">>[0], action: Tim
         log(state, `${sourceName}：${who}スピリットすべては、次のリフレッシュステップで回復できない。`)
         return
     }
-    const period = action.duration === "battle" ? "このバトルの間" : action.duration === "nextOwnStart" ? "次の自分のスタートステップまで" : "このターンの間"
+    const period = action.duration === "battle" ? "このバトルの間" : action.duration === "nextOwnStart" ? "次の自分のスタートステップまで" : action.duration === "nextOpponentStart" ? "次の相手のスタートステップまで" : "このターンの間"
     log(state, `${sourceName}：${period}、条件に合う${who}スピリットすべては${contentLabel(action)}。`)
 }
 
@@ -895,7 +899,7 @@ function resolvePlayerRuleContent(state: GameState, c: Extract<Content, { type: 
 // プレイヤーに掛かる制約を置く（ライフが減らない・手札を使えない など）。効くプレイヤーは side（既定は相手）
 function placePlayerRule(ctx: Parameters<ActionHandler<"timedEffect">>[0], action: TimedEffect): void {
     const { state, owner, opp, sourceName } = ctx
-    if (action.duration !== "game" && action.duration !== "turn" && action.duration !== "battle" && action.duration !== "step" && action.duration !== "beforeBlock" && action.duration !== "nextOwnStart" && action.duration !== "nextOpponentTurn" && !(action.duration === "nextRefresh" && action.content.every((c) => c.type === "playerRule" && (c.rule.type === "skipMainStep" || c.rule.type === "skipSteps")))) {
+    if (action.duration !== "game" && action.duration !== "turn" && action.duration !== "battle" && action.duration !== "step" && action.duration !== "beforeBlock" && action.duration !== "nextOwnStart" && action.duration !== "nextOpponentTurn" && action.duration !== "nextOpponentEndStep" && !(action.duration === "nextRefresh" && action.content.every((c) => c.type === "playerRule" && (c.rule.type === "skipMainStep" || c.rule.type === "skipSteps")))) {
         log(state, `${sourceName}：この期間の制約は未対応のため発揮しなかった。`)
         return
     }
@@ -921,7 +925,7 @@ function placePlayerRule(ctx: Parameters<ActionHandler<"timedEffect">>[0], actio
         if (typeof action.whileEntry === "object") recordWhileEntry(ctx, { ...record, whileEntry: action.whileEntry })
         else recordFrom(ctx, record)
     }
-    const period = action.duration === "game" ? "ゲーム中" : action.duration === "battle" ? "このバトルの間" : action.duration === "step" ? "このステップの間" : action.duration === "beforeBlock" ? "ブロック前のフラッシュタイミングの間" : action.duration === "nextRefresh" ? "次のターンの間" : action.duration === "nextOwnStart" ? "次の自分のスタートステップまで" : action.duration === "nextOpponentTurn" ? "次の相手のターンの間" : "このターンの間"
+    const period = action.duration === "game" ? "ゲーム中" : action.duration === "battle" ? "このバトルの間" : action.duration === "step" ? "このステップの間" : action.duration === "beforeBlock" ? "ブロック前のフラッシュタイミングの間" : action.duration === "nextRefresh" ? "次のターンの間" : action.duration === "nextOwnStart" ? "次の自分のスタートステップまで" : action.duration === "nextOpponentTurn" ? "次の相手のターンの間" : action.duration === "nextOpponentEndStep" ? "次の相手のエンドステップまで" : "このターンの間"
     log(state, `${sourceName}：${period}、${pids.map((p) => state.players[p].name).join("と")}に効果が掛かった。`)
 }
 
@@ -1075,10 +1079,10 @@ function placeBattleLock(ctx: Parameters<ActionHandler<"timedEffect">>[0], actio
 // 自分のスピリット1体に置く（疲労状態でもブロックできる・誘発効果を与える）。対話なら選ばせ、非対話は実効BP最大
 function placeOwnOne(ctx: Parameters<ActionHandler<"timedEffect">>[0], action: TimedEffect, filter: ResolvedTargetFilter): void {
     const { state, owner, self, sourceName, targetInstanceId } = ctx
-    if ((action.duration === "turn" || action.duration === "battle" || action.duration === "nextOwnStart" || action.duration === "nextOpponentEndStep") && action.target === "self") {
+    if ((action.duration === "turn" || action.duration === "battle" || action.duration === "nextOwnStart" || action.duration === "nextOpponentEndStep" || action.duration === "nextOwnEndStep") && action.target === "self") {
         if (!self) return
         pushInstanceRecord(state, owner, self, action.content.filter(isRecorded), action.duration)
-        const periods = { turn: "このターンの間", battle: "このバトルの間", nextOwnStart: "次の自分のスタートステップまで", nextOpponentEndStep: "次の『相手のエンドステップ』まで" }
+        const periods = { turn: "このターンの間", battle: "このバトルの間", nextOwnStart: "次の自分のスタートステップまで", nextOpponentEndStep: "次の『相手のエンドステップ』まで", nextOwnEndStep: "次の『自分のエンドステップ』まで" }
         const period = periods[action.duration]
         log(state, `${sourceName}：${period}、${getCard(self.cardId).name}に効果を付与した。`)
         return
@@ -1419,13 +1423,13 @@ function placeSymbolSetRule(ctx: Parameters<ActionHandler<"timedEffect">>[0], ac
     const now = (pid === undefined ? [owner, opp] : [pid]).flatMap((p) => targetableSpirits(state, p, (s) => matchesTarget(state, p, s, filter, self?.instanceId), filter))
     const settled = settleList(ctx, action, now, attemptOf(ctx, "other", "area"))
     if (settled === null) return
-    const symUntil = action.duration === "battle" ? "battle" : action.duration === "step" ? "step" : "turn"
-    const span = symUntil === "battle" ? "このバトル" : symUntil === "step" ? "このステップ" : "このターン"
+    const symUntil = action.duration === "battle" ? "battle" : action.duration === "step" ? "step" : action.duration === "nextOpponentStart" ? "nextOpponentStart" : "turn"
+    const span = symUntil === "battle" ? "このバトルの間" : symUntil === "step" ? "このステップの間" : symUntil === "nextOpponentStart" ? "次の相手のスタートステップまで" : "このターンの間"
     if (redirectedTargetId(ctx, action) !== undefined) {
         const to = settled[0]
         if (to) {
             recordFrom(ctx, { content: action.content, target: { kind: "instance", instanceId: to.instanceId }, until: symUntil, ownerPid: owner })
-            log(state, `${getCard(to.cardId).name}は、${span}の間シンボルを${content.scope === "ultimate" ? "究極" : content.color ? COLOR_LABELS[content.color] : ""}${content.count}つとして扱う。`)
+            log(state, `${getCard(to.cardId).name}は、${span}シンボルを${content.scope === "ultimate" ? "究極" : content.color ? COLOR_LABELS[content.color] : ""}${content.count}つとして扱う。`)
         }
         return
     }
@@ -1438,7 +1442,7 @@ function placeSymbolSetRule(ctx: Parameters<ActionHandler<"timedEffect">>[0], ac
     })
     const who = pid === undefined ? "お互いの" : `${state.players[pid].name}の`
     const kindLabel = filter.kinds?.includes("ultimate") ? "スピリット／アルティメットすべて" : "スピリットすべて"
-    log(state, `${sourceName}：${span}の間、条件に合う${who}${kindLabel}のシンボルを${content.scope === "ultimate" ? "究極" : content.color ? COLOR_LABELS[content.color] : ""}${content.count}にする。`)
+    log(state, `${sourceName}：${span}、条件に合う${who}${kindLabel}のシンボルを${content.scope === "ultimate" ? "究極" : content.color ? COLOR_LABELS[content.color] : ""}${content.count}にする。`)
 }
 
 // アタック時⇔ブロック時の効果の付け替え。「すべて」は置き場が判定のたびに見られるので後から出たスピリットにも効く
