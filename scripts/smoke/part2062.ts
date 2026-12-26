@@ -99,6 +99,14 @@ console.log("=== 1. BS47-005 天星12宮 雷星獣ドラグ・タウラス（軽
     const cost = effectiveCost(s, "p1", getCard(DRAG_TAURUS))
     assert(cost === 2, `1a: 6色軽減でコスト4→2（実値:${cost}）`)
 
+    // 1a2: 同じ節を持つほかの3枚も、赤のシンボルで軽減できる
+    for (const id of [STEIN_GOYLE, LEOZARD, SCOR_RITTER]) {
+        const sr = game(`bs47-reduction-${id}`)
+        const before = effectiveCost(sr, "p1", getCard(id))
+        putSpirit(sr, "p1", VANILLA, 1)
+        assert(effectiveCost(sr, "p1", getCard(id)) === before - 1, `1a2: ${id} は赤のシンボル1つでコスト-1`)
+    }
+
     // 1b: 【星読】光導オープン→手札回収＋BP+5000(4000→9000)＋自BP以下の相手破壊
     const s2 = game("bs47-005-1b")
     const atk = putSpirit(s2, "p1", DRAG_TAURUS, 1) // Lv1 BP4000
