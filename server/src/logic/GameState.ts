@@ -41,7 +41,7 @@ import {
     INITIAL_LIFE,
     INITIAL_RESERVE,
 } from "../../../data/constants"
-import { loadAllCards } from "../../../data/loadCards"
+import { loadReleasedCards } from "../../../data/loadCards"
 import { loadAllBanlists } from "../../../data/loadBanlists"
 import { DECK_RECIPES, TEST_DECK_RECIPES } from "../../../data/constants"
 // 注意（循環importについて）: EffectModules.ts は本ファイルの関数を多数importしているため、
@@ -74,7 +74,7 @@ export { countSymbols, currentLevel }
 // 弾ごとに分割された data/cards/BS0N.json をまとめて読む（data/loadCards.ts 参照）。
 // 読み込んだ時点で禁止・制限の適用ポリシー（deckPolicy.ts）を通す。データ側の
 // limited / limitCount は Wiki 由来の事実なので消さず、実際に効かせるかはあちらで決める
-export const ALL_CARDS: CardData[] = loadAllCards().map(applyDeckPolicy)
+export const ALL_CARDS: CardData[] = loadReleasedCards().map(applyDeckPolicy)
 
 export const CARD_DB: Map<string, CardData> = new Map(
     ALL_CARDS.map((c) => [c.cardId, c]),
