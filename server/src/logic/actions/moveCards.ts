@@ -970,8 +970,9 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
     if (state.interactiveTargets && keyword === "friend" && isSummonMove(action) && action.pay === "free" && action.keywordPayRewriteDecided === undefined) {
         const rewrite = keywordSummonPayRewrite(state, owner, "friend")
         if (rewrite !== null && candidates(rewrite.pay).length > 0) {
-            const rewritten = { ...action, pay: rewrite.pay, keywordPayRewriteDecided: true as const }
-            const original = { ...action, keywordPayRewriteDecided: true as const }
+            // count/countCounter/costBudget の判別共用体は spread で枝が保てないので MoveCards として渡す（他の再開箇所と同じ）
+            const rewritten = { ...action, pay: rewrite.pay, keywordPayRewriteDecided: true as const } as MoveCards
+            const original = { ...action, keywordPayRewriteDecided: true as const } as MoveCards
             if (askKeywordSummonPayRewrite(state, owner, self, "friend", rewritten, original)) return
         }
     }
