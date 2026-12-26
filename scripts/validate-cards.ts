@@ -200,6 +200,7 @@ const ACTION_BEARING_KINDS = new Set([
     "handActivated", // 手札から使う側のエントリ（BS15-011ミーアバット）。発動側であって貸与対象ではない
     "kourinOriginEffect", // 煌臨元カード自身の節（N2）。貸与対象ではない
     "openedBy", // オープンされたカード自身の節（#1563）。貸与対象ではない
+    "accelUseWhenRevealed", // オープンされたカード自身の【アクセル】宣言（F47-27）。貸与対象ではない
 ])
 
 // lendSelfThisTurn を持つカードの「貸される側」の効果エントリを検査する。

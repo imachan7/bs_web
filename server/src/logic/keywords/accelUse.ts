@@ -28,7 +28,8 @@ export type { AccelUseAs, AccelUsePay, AccelUseAfter }
 export interface AccelUseMode {
     from: AccelUseFrom
     as: AccelUseAs
-    pay: AccelUsePay
+    // { prepaid }＝支払い元選択で支払い済み（F47-27。オープン【アクセル】の発揮。コストは支払った数）
+    pay: AccelUsePay | { prepaid: number }
     after: AccelUseAfter
 }
 
@@ -49,11 +50,15 @@ export interface AccelUseInput {
 
 // タイミング不問で発揮・使用できる【アクセル】節を探す（BS38-XX02 Q6162・BS42-061 Q6762）。
 // 相手マジック割り込み専用（timing:"onOpponentMagicUse"）と【チェンジ】は除外する
-export function findOpenAccelEntry(cardId: string): HandActivatedDef | undefined {
-    return getCard(cardId).effects.find(
+export function openAccelEntries(cardId: string): HandActivatedDef[] {
+    return getCard(cardId).effects.filter(
         (e): e is HandActivatedDef =>
             e.kind === "handActivated" && "pay" in e.cost && e.timing !== "onOpponentMagicUse" && e.action.type !== "change",
     )
+}
+
+export function findOpenAccelEntry(cardId: string): HandActivatedDef | undefined {
+    return openAccelEntries(cardId)[0]
 }
 
 // カードを移動させずに【アクセル】本体だけを実行するため、redirectUsedMagic(to:"tegamoto") を差し替える。
@@ -187,7 +192,9 @@ export function runAccelUse(
         unknownCondition("runAccelUse.handIndex", "undefined" as never)
         return
     }
-    if (mode.from === "revealed" && (input.revealedIndex === undefined || (mode.after !== "asPrinted" && mode.after !== "trash"))) {
+    // from:"revealed" で revealedIndex が無い形は、宣言時点で公開ゾーンから抜き済みの札
+    // （F47-27。オープン【アクセル】。after:"asPrinted" だけ）
+    if (mode.from === "revealed" && (mode.after !== "asPrinted" && mode.after !== "trash" || (input.revealedIndex === undefined && mode.after !== "asPrinted"))) {
         unknownCondition("runAccelUse.revealed", `${mode.after}` as never)
         return
     }
@@ -222,7 +229,14 @@ export function runAccelUse(
 
     let accelFree: ReturnType<typeof findAccelFreeGrant> = null
     let cost = 0
-    if (mode.pay === "printed") {
+    if (typeof mode.pay === "object") {
+        cost = mode.pay.prepaid
+        const needsCostError = accelNeedsCostDenial(card, cost)
+        if (needsCostError) {
+            log(state, `${card.name}：${needsCostError}`)
+            return
+        }
+    } else if (mode.pay === "printed") {
         if (!("pay" in effect.cost)) {
             unknownCondition("runAccelUse.pay", "printed_without_pay" as never)
             return
@@ -254,7 +268,7 @@ export function runAccelUse(
     } else if (mode.from === "trash" && mode.after === "asPrinted") {
         takeFromTrash(state, pid, input.handIndex!, "rule")
     } else if (mode.from === "revealed") {
-        state.revealedCards?.cardIds.splice(input.revealedIndex!, 1)
+        if (input.revealedIndex !== undefined) state.revealedCards?.cardIds.splice(input.revealedIndex, 1)
         // Q6757：発揮と同時に手元に置かずに破棄する（1枚に【アクセル】が2つあっても1つだけ発揮）
         if (mode.after === "trash") player.trashCards.push(cardId)
     } else if (mode.from !== "trash" && mode.from !== "opponentTrash" && mode.from !== "field" && mode.from !== "tegamoto") {
@@ -285,8 +299,10 @@ export function runAccelUse(
         log(state, `${player.name}は${input.sourceName ?? "効果"}の効果で手元の${card.name}の【アクセル】をコストを支払わずに発揮した。`)
     } else if (mode.after === "trash") {
         log(state, `${player.name}は${input.sourceName ?? "効果"}の効果でオープンした${card.name}の【アクセル】をコストを支払わずに発揮し、破棄した。`)
-    } else {
+    } else if (mode.pay === "free") {
         log(state, `${player.name}は${input.sourceName ?? "効果"}の効果でオープンした${card.name}の【アクセル】をコストを支払わずに使用した。`)
+    } else {
+        log(state, `${player.name}はオープンした${card.name}の【アクセル】を使用した。（コスト${cost}）`)
     }
 
     // 【アクセル】の効果発揮前に割り込む無効化（magicNegate alsoAccel:true。BS41-RV008-3・Q6617）は as:"use" のときだけ
