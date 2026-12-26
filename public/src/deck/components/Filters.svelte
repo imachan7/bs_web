@@ -14,7 +14,7 @@
     import { createFavoriteList, deleteFavoriteList, favoriteCardCount, favoriteLists, renameFavoriteList } from "../state/favorites.svelte"
     import { ERAS } from "../../../../shared/deckEra"
     import { lang, tr, trText } from "../../../../shared/i18n"
-    import { buildEra, setBuildEra } from "../state/buildEra.svelte"
+    import { activeCustomRule, buildEra, customCardPoolRules, openCreateRuleModal, openEditRuleModal, setPoolSelection } from "../state/buildEra.svelte"
     import FoldPicker, { type PickerGroup } from "./FoldPicker.svelte"
 
     let {
@@ -32,6 +32,30 @@
     // 詳しい条件のウィンドウ。中の操作は下書き（draft*）で、「適用」で初めて filters.svelte.ts へ反映する
     let open = $state(false)
     let manageOpen = $state(false)
+    const currentCustomRule = $derived(activeCustomRule())
+    const ruleSelectValue = $derived(
+        buildEra.selection.kind === "none"
+            ? ""
+            : buildEra.selection.kind === "era"
+              ? `era:${buildEra.selection.era}`
+              : `custom:${buildEra.selection.id}`,
+    )
+    function onRuleSelectChange(e: Event) {
+        const sel = e.currentTarget as HTMLSelectElement
+        const val = sel.value
+        if (val === "__create__") {
+            sel.value = ruleSelectValue
+            openCreateRuleModal()
+            return
+        }
+        if (val === "") setPoolSelection({ kind: "none" })
+        else if (val.startsWith("era:")) setPoolSelection({ kind: "era", era: Number(val.slice(4)) })
+        else if (val.startsWith("custom:")) setPoolSelection({ kind: "custom", id: val.slice(7) })
+    }
+    function openEditRule() {
+        if (!currentCustomRule) return
+        openEditRuleModal(currentCustomRule)
+    }
     let pos = $state({ left: 8 })
     let anchor: HTMLButtonElement
     const draftNotes = new SvelteSet<NoteStatus>()
@@ -213,7 +237,7 @@
 
 <!-- スマホ閉じ時だけ見える固定高の1行案内（一覧の上に常設し高さを変えない） -->
 <div class="mstatus">
-    <span class="mstatus-text">{hasFilter ? tr`絞り込み中：${count} / ${cardStore.cards.length} 枚` : tr`全 ${cardStore.cards.length} 枚（下の「検索・絞込」から探せます）`}{favTarget ? tr`　☆追加先「${favTarget.name}」` : ""}</span>
+    <span class="mstatus-text">{hasFilter ? tr`絞り込み中：${count} / ${cardStore.cards.length} 枚` : tr`全 ${cardStore.cards.length} 枚（下の「検索・絞込」から探せます）`}{favTarget ? tr`　☆追加先「${favTarget.name}」` : ""}{currentCustomRule ? tr`　ルール「${currentCustomRule.name}」` : ""}</span>
 </div>
 
 <div class="filters" class:unfolded={searchOpen} style:--vvt="{vvTop}px" style:--vvh={vvHeight !== null ? `${vvHeight}px` : "100dvh"}>
@@ -233,11 +257,16 @@
     <div class="sheet-body">
         <div class="row">
             <label class="item fold eraitem">
-                <span class="label">{tr`時代`}</span>
-                <select value={buildEra.era === null ? "" : String(buildEra.era)} title={tr`選んだ時代より後のカードを外し、その時代の禁止・制限に札を付けます`} onchange={(e) => setBuildEra(e.currentTarget.value === "" ? null : Number(e.currentTarget.value))}>
+                <span class="label">{tr`ルール`}</span>
+                <select value={ruleSelectValue} title={tr`選んだルールに合わないカードを外し、禁止・制限に札を付けます`} onchange={onRuleSelectChange}>
                     <option value="">{tr`指定なし（全部のカード）`}</option>
-                    {#each ERAS as era, i (era.heading)}<option value={String(i)}>{tr`${trText(era.heading)}まで`}</option>{/each}
+                    {#each ERAS as era, i (era.heading)}<option value="era:{i}">{tr`${trText(era.heading)}まで`}</option>{/each}
+                    {#each customCardPoolRules.list as rule (rule.id)}<option value="custom:{rule.id}">{rule.name}</option>{/each}
+                    <option value="__create__">{tr`ルールを作る`}</option>
                 </select>
+                {#if currentCustomRule}
+                    <button type="button" class="deck-btn-normal ghost" onclick={openEditRule}>{tr`直す`}</button>
+                {/if}
             </label>
             <div class="item fold">
                 <span class="label">{tr`色`}</span>

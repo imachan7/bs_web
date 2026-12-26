@@ -4,9 +4,8 @@
     import { computeDeckStats, type DeckEntry } from "../logic/deckStats"
     import { CARD_TYPE_ORDER } from "../logic/poolGroup"
     import { cardOf, deck, deckCards, deckTotal, validateDeck } from "../state/deck.svelte"
-    import { ERAS } from "../../../../shared/deckEra"
-    import { tr, trMessage, trText } from "../../../../shared/i18n"
-    import { buildEra, buildEraProblems } from "../state/buildEra.svelte"
+    import { tr, trMessage } from "../../../../shared/i18n"
+    import { activeRuleLabel, buildEraProblems } from "../state/buildEra.svelte"
     import DeckCategory from "./DeckCategory.svelte"
     import DeckStats from "./DeckStats.svelte"
     import DeckRegulation from "./DeckRegulation.svelte"
@@ -24,6 +23,7 @@
         return list
     })
     const eraProblems = $derived(buildEraProblems())
+    const ruleLabel = $derived(activeRuleLabel())
     const stats = $derived(computeDeckStats(entries))
     const total = $derived(deckTotal())
     const allErrors = $derived(validateDeck())
@@ -49,15 +49,15 @@
         <div class="progress"><div style:width="{Math.min(100, (total / DECK_MIN_SIZE) * 100)}%"></div></div>
     {/if}
     {#if allErrors.length === 0}
-        <p class="valid">{tr`有効なデッキです`}</p>
+        {#if ruleLabel === null || eraProblems.length === 0}<p class="valid">{tr`有効なデッキです`}</p>{/if}
     {:else if shownErrors.length > 0}
         <ul class="errors">
             {#each shownErrors as e}<li>{e}</li>{/each}
         </ul>
     {/if}
-    {#if buildEra.era !== null && total > 0}
+    {#if ruleLabel !== null && total > 0}
         <div class="era-check" class:ng={eraProblems.length > 0}>
-            <b>{eraProblems.length === 0 ? tr`${trText(ERAS[buildEra.era]?.heading ?? "")}まで：全部使えます` : tr`${trText(ERAS[buildEra.era]?.heading ?? "")}まで：使えないもの ${eraProblems.length}件`}</b>
+            <b>{eraProblems.length === 0 ? tr`${ruleLabel}：全部使えます` : tr`${ruleLabel}：使えないもの ${eraProblems.length}件`}</b>
             {#if eraProblems.length > 0}<ul>{#each eraProblems as e}<li>{trMessage(e)}</li>{/each}</ul>{/if}
         </div>
     {/if}

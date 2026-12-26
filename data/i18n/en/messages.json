@@ -3117,5 +3117,9 @@
   "ネクサスすべて": "All Nexuses",
   "効果すべてを失い": "lose all effects",
   "新たに得ることもない": "can't gain new effects",
-  "ブロックができない": "can't block"
+  "ブロックができない": "can't block",
+  "{0}は使えない商品のカードです": "{0} is not from an allowed set",
+  "{0}はこのルールの禁止カードです": "{0} is banned under this rule",
+  "{0}は{1}の制限カード＜{2}＞です（{3}枚まで、現在{4}枚）": "{0} is limited to {2} in {1} (max {3}, currently {4})",
+  "{0}はこのルールの制限カード＜{1}＞です（{2}枚まで、現在{3}枚）": "{0} is limited to {1} under this rule (max {2}, currently {3})"
 }
