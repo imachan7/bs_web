@@ -137,7 +137,7 @@ export function resolveLifeDamage(state: GameState, unblockedFired = false): voi
 
 // 持ち主が使える守り方を聞いてから、アタックのぶんライフを減らす。
 // 手札のマジックを使ったら（BS41-091）、減る数と残りの守り方が変わるので、ここから聞き直す
-function settleAttackLifeDamage(state: GameState, attackerPid: PlayerId, attacker: CardInstance, guardsAsked = false): void {
+function settleAttackLifeDamage(state: GameState, attackerPid: PlayerId, attacker: CardInstance, guardsAsked = false, usedExcludeRecordIds: readonly number[] = []): void {
     const defenderPid = opponentOf(attackerPid)
     const defender = state.players[defenderPid]
     const limit = lifeDamageLimit(state, defenderPid, attacker)
@@ -147,14 +147,14 @@ function settleAttackLifeDamage(state: GameState, attackerPid: PlayerId, attacke
         return
     }
     if (!guardsAsked && defender.life > 0) {
-        const guard = attackLifeDamageGuardDecision(state, attackerPid, defenderPid, attacker, attackPlannedDamage(state, attackerPid, attacker, limit.max))
-        if (guard === "asked") return
-        if (guard === "guarded") {
+        const guard = attackLifeDamageGuardDecision(state, attackerPid, defenderPid, attacker, attackPlannedDamage(state, attackerPid, attacker, limit.max), usedExcludeRecordIds)
+        if (guard.kind === "asked") return
+        if (guard.kind === "guarded") {
             finishUnblockedBattle(state, attackerPid, attacker)
             return
         }
-        if (guard === "usedMagic") {
-            afterAttackGuardMagic(state, attackerPid, attacker)
+        if (guard.kind === "usedMagic") {
+            afterAttackGuardMagic(state, attackerPid, attacker, guard.usedExcludeRecordIds)
             return
         }
     }
@@ -168,14 +168,25 @@ function settleAttackLifeDamage(state: GameState, attackerPid: PlayerId, attacke
 }
 
 // マジックの解決が選択待ちで止まったら、その後に聞き直す
-function afterAttackGuardMagic(state: GameState, attackerPid: PlayerId, attacker: CardInstance): void {
+function afterAttackGuardMagic(state: GameState, attackerPid: PlayerId, attacker: CardInstance, usedExcludeRecordIds: readonly number[] = []): void {
     if (state.winner) return
     if (state.pendingChoice === null) {
-        settleAttackLifeDamage(state, attackerPid, attacker)
+        settleAttackLifeDamage(state, attackerPid, attacker, false, usedExcludeRecordIds)
         return
     }
     pushResumeFrames(state, [
-        { kind: "action", actorPid: attackerPid, selfInstanceId: null, action: { type: "applyAttackLifeDamageGuardInternal", attackerPid, attackerInstanceId: attacker.instanceId, askAgain: true } },
+        {
+            kind: "action",
+            actorPid: attackerPid,
+            selfInstanceId: null,
+            action: {
+                type: "applyAttackLifeDamageGuardInternal",
+                attackerPid,
+                attackerInstanceId: attacker.instanceId,
+                askAgain: true,
+                ...(usedExcludeRecordIds.length > 0 ? { usedExcludeRecordIds: [...usedExcludeRecordIds] } : {}),
+            },
+        },
     ])
 }
 
@@ -308,13 +319,14 @@ export const applyAttackLifeDamageGuardInternalHandler: ActionHandler<"applyAtta
     }
     const defenderPid = opponentOf(action.attackerPid)
     if (action.askAgain === true) {
-        settleAttackLifeDamage(ctx.state, action.attackerPid, attacker)
+        settleAttackLifeDamage(ctx.state, action.attackerPid, attacker, false, action.usedExcludeRecordIds ?? [])
         return
     }
     const plannedLoss = attackPlannedDamage(ctx.state, action.attackerPid, attacker, lifeDamageLimit(ctx.state, defenderPid, attacker).max)
-    const res = resolveAttackLifeDamageGuardChoice(ctx.state, defenderPid, ctx.chosenOption, plannedLoss)
-    if (res === "guarded") finishUnblockedBattle(ctx.state, action.attackerPid, attacker)
-    else if (res === "usedMagic") afterAttackGuardMagic(ctx.state, action.attackerPid, attacker)
+    const res = resolveAttackLifeDamageGuardChoice(ctx.state, action.attackerPid, defenderPid, attacker, ctx.chosenOption, plannedLoss, action.usedExcludeRecordIds ?? [])
+    if (res.kind === "asked") return
+    if (res.kind === "guarded") finishUnblockedBattle(ctx.state, action.attackerPid, attacker)
+    else if (res.kind === "usedMagic") afterAttackGuardMagic(ctx.state, action.attackerPid, attacker, res.usedExcludeRecordIds)
     else settleAttackLifeDamage(ctx.state, action.attackerPid, attacker, true)
 }
 
