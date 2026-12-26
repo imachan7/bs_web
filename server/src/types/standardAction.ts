@@ -13,7 +13,7 @@ export type StandardOnlyAction =
  | { type: "openAwakenMode" } // 【Re覚醒】覚醒モードを開く印。サーバー側は no-op で、覚醒そのものはクライアントが GameAction "awaken" を送る（2026-10-08ユーザー確認）
  | { type: "bpBuffAll"; familyFilter?: FamilyFilter; teamFilter?: string; amount: number } // familyFilter省略時は系統を問わない。配列＝OR
  | { type: "returnOwnNexusToDeckBottom"; filter?: TargetFilter } // 自分のネクサス1つ（filter に合うもの）を持ち主のデッキの下に戻す（破壊ではない。コスト用。選ぶのは持ち主）
- | { type: "heavyExhaust"; picked?: PickedTargets; filter?: TargetFilter; count?: number; countCounter?: EffectCounter; upTo?: true; escalate?: true; chooserIsTarget?: true; chosenByPlayer?: true; kyokaSettled?: true } // 相手のスピリットを重疲労させる。chooserIsTarget＝相手が自分のスピリットから選ぶ（非対話は実効BP最小）。既に重疲労の個体は候補外。escalate＝回復状態なら疲労、疲労状態なら重疲労。count 既定1・upTo＝0〜count。chosenByPlayer は内部フラグ。kyokaSettled は内部用（【強化】の体数加算の判断済み。keywords/kyoka.ts）
+ | { type: "heavyExhaust"; picked?: PickedTargets; filter?: TargetFilter; count?: number; countCounter?: EffectCounter; upTo?: true; escalate?: true; chooserIsTarget?: true; chosenByPlayer?: true; kyokaSettled?: true; started?: true } // 相手のスピリットを重疲労させる。chooserIsTarget＝相手が自分のスピリットから選ぶ（非対話は実効BP最小）。既に重疲労の個体は候補外。escalate＝回復状態なら疲労、疲労状態なら重疲労。count 既定1・upTo＝0〜count。chosenByPlayer は内部フラグ。kyokaSettled は内部用（【強化】の体数加算の判断済み。keywords/kyoka.ts）
 | { type: "refreshOwnNexus"; upTo?: true; chosenByPlayer?: true } // 自分の疲労状態のネクサス1つを回復させる。upTo＝指定そのものが任意（対話時は選ばずに終えられる）。chosenByPlayer は内部フラグ
  | { type: "grantKeywordThisTurn"; keyword: Keyword; filter?: TargetFilter } // 候補0体なら不発、対話時2体以上は選択
  | { type: "levelAsSelfThisBattle"; level: number } // 発生源個体（self）をこのバトルの間 level として扱う（timedLevel への書き込み。BPもそのレベルの表になる。26系【レベルアップ】）

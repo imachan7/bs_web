@@ -666,6 +666,7 @@
     "cardId": "BS30-068",
     "name": "結晶の剣刃探知機",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "white"
     ],

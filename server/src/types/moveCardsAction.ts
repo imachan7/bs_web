@@ -1,6 +1,6 @@
 // カードを選んで動かす器（moveCards）の型。effectAction.ts の大きさの上限（120KB）のため 2026-12-19 に切り出した。
 // 使う側は従来どおり type.ts（effectAction.ts の再 export）から import する
-import type { Color, EffectCounter, Keyword, TargetFilter } from "../type"
+import type { Color, EffectCounter, EffectPay, Keyword, TargetFilter } from "../type"
 import type { CardPick } from "./cardPick"
 import type { EffectAction, KeywordResolvedRecord, Runtime } from "./effectAction"
 
@@ -55,6 +55,7 @@ export type MoveCardsSummonAction = MoveCardsCommon & MoveCardsCount & {
     noSummonEffects?: true
     returnToDeckBottomAtEndStep?: true
     atEndStep?: EffectAction
+    lv1CostZeroThisTurn?: true // 「このターンの間Lv1コスト0として召喚」（BS44-026・Q7187）。置くコア0個を許し、召喚直後にこのターンの間 levelCostSet{level:1,value:0} を記録する
     payRequirement?: "soulCore"
     fullReduction?: true
     reserveOnly?: true
@@ -78,7 +79,7 @@ export type MoveCardsSummonAction = MoveCardsCommon & MoveCardsCount & {
     // 無償召喚を「本来のコストを支払ったものとして」扱う欄（BS36-X01・Q5935）は
     // コスト支払い召喚（pay:"cost"／"fieldCoresOnly"）との併用が矛盾するため判別共用体で塞ぐ
     | { pay: "free"; asPaidOriginalCost?: true }
-    | { pay: "cost" | "fieldCoresOnly"; asPaidOriginalCost?: never }
+    | { pay: Exclude<EffectPay, "free">; asPaidOriginalCost?: never }
 ) & (
     // picks＝枠ごとに異なる絞り込みで1枚ずつ選ぶ。picksOptional＝枠ごとに「選ばない」も選べる
     // （「〜1枚ずつを〜召喚できる」は「できる」が1枚ずつにかかる。BS38-CP08、2026-12-19 ユーザー確認 #1544）。
@@ -103,12 +104,12 @@ export type MoveCardsOtherAction = MoveCardsCommon & MoveCardsCount & {
     // 読むのは from:"revealed" dest:"trash" の枝だけなので、それ以外では書けなくする
     // pay は配置・使用の枝だけ（召喚の枝の "free" は召喚以外の枝に書けない）
     // random は手札→デッキ下の裏向きランダム戻し専用（BS42-X04-2）
-    | { from: "revealed"; dest: "trash"; keyword?: Keyword; repeatDone?: Runtime<true>; pay?: never; random?: never; orderBy?: never } // repeatDone＝もう1度の発揮の中（内部用。keywordRevealRest thenRepeat をさらに起こさない。#1566）
-    | { from: "trash" | "hand" | "tegamoto"; dest: "excluded"; keyword?: never; pay?: never; random?: never; orderBy?: never } // トラッシュ/手札/手元のカードをゲームから除外（PlayerState.excludedCards。BS36-X03-2・BS43-XX01-2）
+    | { from: "revealed"; dest: "trash"; keyword?: Keyword; repeatDone?: Runtime<true>; openedBurstDiscard?: true; pay?: never; random?: never; orderBy?: never } // repeatDone＝もう1度の発揮の中（内部用。keywordRevealRest thenRepeat をさらに起こさない。#1566）。openedBurstDiscard＝オープンした自分のバーストを効果文どおり「破棄する」形（BS14-053。単にトラッシュに置く形では書かない。破棄されたカードが burstReturnToHandOnSelfDiscard を持てば手札に戻せる確認を出す）
+    | { from: "trash" | "hand" | "tegamoto" | "revealed"; dest: "excluded"; keyword?: never; pay?: never; random?: never; orderBy?: never } // トラッシュ/手札/手元/オープン中のカードをゲームから除外（PlayerState.excludedCards。BS36-X03-2・BS43-XX01-2・BS47-021-1 の残り）
     | {
         from: "trash" | "hand" | "revealed" | "deck" | "fieldMagic" | "tegamoto"
         dest: "placeNexus"
-        pay?: "cost" | "fieldCoresOnly"
+        pay?: Exclude<EffectPay, "free">
         keyword?: never
         picks?: never
         picksOptional?: never

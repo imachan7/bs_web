@@ -5914,6 +5914,7 @@
   "cardId": "BS27-070",
   "name": "天空を貫くバリスタ",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "red",
    "green"
@@ -6000,6 +6001,7 @@
   "cardId": "BS27-071",
   "name": "魂の古都ジュデッカ",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "purple"
   ],
@@ -6096,6 +6098,7 @@
   "cardId": "BS27-072",
   "name": "止まない風の森",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "green"
   ],
@@ -6171,6 +6174,7 @@
   "cardId": "BS27-073",
   "name": "常冬の街フィンブール",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "white"
   ],
@@ -6264,6 +6268,7 @@
   "cardId": "BS27-074",
   "name": "星見の観測所",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "yellow"
   ],
@@ -6340,6 +6345,7 @@
   "cardId": "BS27-075",
   "name": "軍港都市オステア",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "blue"
   ],
@@ -6416,6 +6422,7 @@
   "cardId": "BS27-076",
   "name": "ビーストマウンテン",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "blue"
   ],
@@ -7696,7 +7703,8 @@
    {
     "id": "BS27-X07-e1",
     "kind": "summonNeedsCost",
-    "levels": null
+    "levels": null,
+    "minCost": 1
    },
    {
     "id": "BS27-X07-e2",

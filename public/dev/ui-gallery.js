@@ -73,6 +73,23 @@ async function acceptChoice(doc) {
   b.click(); await sleep(700)
   return true
 }
+// 支払うコアの場所を選ぶ欄が出ていれば、リザーブから必要な数だけ払って確定する
+async function paySpreadFromReserve(doc) {
+  // 1個だけのときは欄が出ず、光っているリザーブをそのまま押す
+  if (!doc.querySelector("#choice-options .core-spread")) {
+    const reserve = doc.querySelector("#mat-reserve-self .targetable, #mat-reserve-self.targetable")
+    reserve?.click(); await sleep(700)
+    return reserve !== null
+  }
+  for (let i = 0; i < 12; i++) {
+    const ok = [...doc.querySelectorAll("#choice-options .core-spread .pay-nav button")].find((e) => (e.textContent || "").startsWith("確定する"))
+    if (ok && !ok.disabled) { ok.click(); await sleep(700); return true }
+    const plus = [...doc.querySelectorAll('#choice-options [data-spread-step][data-delta="1"]:not(:disabled)')].at(-1)
+    ;(plus ?? doc.querySelector("#choice-options .spread-toggle"))?.click()
+    await sleep(200)
+  }
+  throw new Error("支払うコアを選べない")
+}
 async function clickSel(doc, sel, wait = 650) {
   const el = [...doc.querySelectorAll(sel)].find(vis)
   if (!el) throw new Error(`${sel} が見つからない`)
@@ -4770,13 +4787,13 @@ const SCENES = [
     board: () => ({
       me: base({
         reserve: 6,
-        hand: ["SD42-004", "SD42-010", "BS41-CP04", "BS24-065", "BS37-059", "BS37-X06", "BS17-056", "BS36-057"],
+        hand: ["BS44-X08", "BS44-X01", "SD42-004", "SD42-010", "BS41-CP04", "BS24-065", "BS37-059", "BS37-X06", "BS17-056", "BS36-057"],
         field: { spirits: spirits(2, 0, 2), nexuses: [] },
       }),
       opp: base(),
     }),
     run: async (c) => {
-      const ids = ["SD42-004", "SD42-010", "BS41-CP04", "BS24-065", "BS37-059", "BS37-X06", "BS17-056", "BS36-057"]
+      const ids = ["BS44-X08", "BS44-X01", "SD42-004", "SD42-010", "BS41-CP04", "BS24-065", "BS37-059", "BS37-X06", "BS17-056", "BS36-057"]
       const W = c.A.defaultView
       // ヘッドレスでもホバーで本番の #effect-tooltip を組み立てさせる
       const origMatchMedia = W.matchMedia.bind(W)
@@ -4809,7 +4826,7 @@ const SCENES = [
       c.A.querySelector("#effect-tooltip")?.classList.add("hidden")
       c.A.body.appendChild(panel)
       await sleep(200)
-      const kinds = ["keyword", "seal", "brave", "burst", "sburst", "utrigger", "condition", "accel", "change", "change-cost", "kourin"]
+      const kinds = ["keyword", "seal", "brave", "burst", "sburst", "utrigger", "condition", "accel", "change", "change-cost", "kourin", "oracle", "oracle-cond"]
       for (const k of kinds) {
         if (!panel.querySelector(`.kwb.kwb-${k}`)) throw new Error(`一覧に .kwb-${k} が出ていない`)
       }
@@ -6603,6 +6620,376 @@ const SCENES = [
       c.notes.push("1枚を手札に、残り1枚をデッキの下へ置くところまで進む OK")
     },
   },
+  // 創界神ネクサス（docs/design/GRANDWALKER.md §7）
+  {
+    id: "gwMixed", name: "60a 創界神ネクサス1枚＋ネクサス2枚（自分・相手とも）",
+    board: () => {
+      const side = () => ({ spirits: spirits(2), nexuses: [{ cardId: NEXUS, cores: 1 }, { cardId: "BS07-065", cores: 0 }], grandwalkers: [{ cardId: "BS44-X07", cores: 3 }] })
+      return { me: base({ reserve: 4, field: side() }), opp: base({ field: side() }) }
+    },
+    run: async () => {},
+  },
+  {
+    id: "gwThree", name: "60b 創界神ネクサス3枚（コア 0・4・10）",
+    board: () => ({
+      me: base({ reserve: 4, field: { spirits: spirits(3), nexuses: [], grandwalkers: [{ cardId: "BS44-X07", cores: 0 }, { cardId: "BS44-X08", cores: 4 }, { cardId: "BS44-XX02", cores: 10 }] } }),
+      opp: base({ field: { spirits: spirits(2), nexuses: [], grandwalkers: [{ cardId: "BS44-X09", cores: 5 }] } }),
+    }),
+    run: async () => {},
+  },
+  {
+    id: "gwSkillTwo", name: "60c 【神技】が2つある創界神ネクサス（オシリス・コア4個）", phase: "attack",
+    board: () => ({
+      me: base({ field: { spirits: spirits(1, 0, 1), nexuses: [], grandwalkers: [{ cardId: "BS44-X08", cores: 4 }] } }),
+      opp: base({ field: { spirits: [{ cardId: FILL[1], cores: 3 }], nexuses: [] } }),
+    }),
+    run: async (c) => {
+      await clickSel(c.A, "#my-spirits .card.clickable", 1200)
+      await press(c.B, "パス")
+      const card = '#my-nexuses .card[data-card-id="BS44-X08"]'
+      if (isMobile(c)) await clickSel(c.A, card, 600)
+      const buttons = [...c.A.querySelectorAll(isMobile(c) ? "#card-dock-buttons button" : `${card} button`)].filter((b) => vis(b) && b.textContent.includes("神技"))
+      if (buttons.length !== 2) throw new Error(`【神技】のボタンが2つでない: ${buttons.map((b) => b.textContent.trim()).join("｜")}`)
+      c.notes.push(`ボタン：${buttons.map((b) => b.textContent.trim()).join("｜")}`)
+    },
+  },
+  {
+    id: "gwSkillUse", name: "60c2 【神技：2】を使ってコアを取り除く（オシリス）", phase: "attack",
+    board: () => sceneOf("gwSkillTwo").board(),
+    run: async (c) => {
+      await sceneOf("gwSkillTwo").run(c)
+      const card = '#my-nexuses .card[data-card-id="BS44-X08"]'
+      const two = [...c.A.querySelectorAll(isMobile(c) ? "#card-dock-buttons button" : `${card} button`)].find((b) => vis(b) && b.textContent.includes("神技：2"))
+      two.click()
+      await sleep(900)
+      await pressOpt(c.A, "発動する", 700)
+      const foe = "#opp-spirits .card.targetable"
+      if (c.A.querySelector(foe)) await clickSel(c.A, foe, 900)
+      await pressOpt(c.A, "決定", 900)
+      await sleep(600)
+      const text = c.A.querySelector(card)?.textContent || ""
+      if (!/2/.test(text)) throw new Error(`コアが2個に減っていない: ${text}`)
+      c.notes.push("神技：2 → 相手のコアを取り除くまで進む OK")
+    },
+  },
+  {
+    id: "gwSkillShort", name: "60d コアが足りない【神技】（アポローン・コア1個）", phase: "attack",
+    board: () => ({
+      me: base({ field: { spirits: spirits(1, 0, 1), nexuses: [], grandwalkers: [{ cardId: "BS44-X07", cores: 1 }] } }),
+      opp: base({ field: { spirits: spirits(1), nexuses: [] } }),
+    }),
+    run: async (c) => {
+      await clickSel(c.A, "#my-spirits .card.clickable", 1200)
+      await press(c.B, "パス")
+      const card = '#my-nexuses .card[data-card-id="BS44-X07"]'
+      if (isMobile(c)) await clickSel(c.A, card, 600)
+      const b = [...c.A.querySelectorAll(isMobile(c) ? "#card-dock-buttons button" : `${card} button`)].find((x) => vis(x) && x.textContent.includes("神技"))
+      if (!b || !b.disabled || !b.textContent.includes("あと")) throw new Error(`足りない【神技】が、押せない形で出ていない: ${b?.textContent}`)
+    },
+  },
+  {
+    id: "gwOracle", name: "60e 《神託》でコアが増えた直後",
+    board: () => ({
+      me: base({ reserve: 8, hand: ["BS43-002", GRIP], field: { spirits: spirits(1), nexuses: [], grandwalkers: [{ cardId: "BS44-XX02", cores: 2 }] } }),
+      opp: base({ field: { spirits: spirits(1), nexuses: [] } }),
+    }),
+    run: async (c) => {
+      const hand = [...c.A.querySelectorAll("#hand .card")].find((x) => x.dataset.cardId === "BS43-002")
+      if (!hand) throw new Error("召喚するカードが手札に無い")
+      hand.click(); await sleep(500)
+      if (isMobile(c)) await pressOpt(c.A, "召喚", 500)
+      for (let i = 0; i < 4 && !c.A.querySelector('#my-spirits .card[data-card-id="BS43-002"]'); i++) if (!(await pressOpt(c.A, "召喚", 500))) await pressOpt(c.A, "決定", 500)
+      await waitSel(c.A, '#my-spirits .card[data-card-id="BS43-002"]', 4000)
+      if (!/3/.test(c.A.querySelector('#my-nexuses .card[data-card-id="BS44-XX02"]')?.textContent || "")) throw new Error("《神託》でコアが増えていない")
+    },
+  },
+  {
+    id: "gwOracleAsk", name: "60f 《神託》を毎回聞く設定で召喚したとき",
+    board: () => sceneOf("gwOracle").board(),
+    run: async (c) => {
+      const mode = c.A.querySelector("#btn-oracle-mode")
+      if (!mode || mode.classList.contains("hidden")) throw new Error("「神託：自動」のボタンが出ていない")
+      mode.click(); await sleep(400)
+      if (!mode.textContent.includes("毎回聞く")) throw new Error(`切り替わっていない: ${mode.textContent}`)
+      try {
+        const hand = [...c.A.querySelectorAll("#hand .card")].find((x) => x.dataset.cardId === "BS43-002")
+        hand.click(); await sleep(500)
+        if (isMobile(c)) await pressOpt(c.A, "召喚", 500)
+        for (let i = 0; i < 4 && !c.A.querySelector('#my-spirits .card[data-card-id="BS43-002"]'); i++) if (!(await pressOpt(c.A, "召喚", 500))) await pressOpt(c.A, "決定", 500)
+        await find(c.A, "置く", "#choice-options button", 4000)
+        await find(c.A, "置かない", "button")
+      } finally {
+        mode.click() // 次の場面に設定を残さない
+      }
+    },
+  },
+  {
+    id: "gwDeploy", name: "60g 配置して、デッキの上から3枚を置くか聞かれているところ",
+    board: () => ({
+      me: base({ reserve: 6, hand: ["BS44-X07", GRIP], field: { spirits: spirits(1), nexuses: [] } }),
+      opp: base({ field: { spirits: spirits(1), nexuses: [] } }),
+    }),
+    run: async (c) => {
+      const hand = [...c.A.querySelectorAll("#hand .card")].find((x) => x.dataset.cardId === "BS44-X07")
+      hand.click(); await sleep(500)
+      for (let i = 0; i < 4 && !c.A.querySelector('#my-nexuses .card[data-card-id="BS44-X07"]'); i++) if (!(await pressOpt(c.A, "配置", 600))) await pressOpt(c.A, "決定", 500)
+      await find(c.A, "置く", "#choice-options button", 4000)
+      await find(c.A, "置かない", "button")
+    },
+  },
+  {
+    id: "gwCoreLocked", name: "60h 創界神ネクサスを押したとき（コアは動かせない）",
+    board: () => sceneOf("gwMixed").board(),
+    run: async (c) => {
+      await clickSel(c.A, '#my-nexuses .card[data-card-id="BS44-X07"]', 500)
+      const said = (c.A.querySelector("#card-dock")?.textContent || "") + (c.A.querySelector("#toast")?.textContent || "")
+      if (!said.includes("コア")) throw new Error("コアを動かせない理由が出ていない")
+      // リザーブにコアがあっても、創界神だけは「コアを置く・戻す」が出ない。普通のネクサスには出る
+      const coreButtons = (id) => {
+        const card = c.A.querySelector(`#my-nexuses .card[data-card-id="${id}"]`)
+        // スマホは、押したカードのボタンが下の欄に写される
+        if (isMobile(c)) return [...c.A.querySelectorAll("#card-dock-buttons button")].map((b) => b.textContent.trim()).filter((t) => /コア|[＋+−-]/.test(t))
+        return [...c.A.querySelectorAll(`[data-core][data-instance-id="${card.dataset.instanceId}"]`)].map((b) => b.dataset.core)
+      }
+      if (coreButtons("BS44-X07").length > 0) throw new Error(`創界神にコアを動かすボタンが出ている: ${coreButtons("BS44-X07").join("｜")}`)
+      if (isMobile(c)) await clickSel(c.A, `#my-nexuses .card[data-card-id="${NEXUS}"]`, 500)
+      if (coreButtons(NEXUS).length === 0) throw new Error("普通のネクサスに、コアを動かすボタンが出ていない（この確認が効いていない）")
+      if (isMobile(c)) await clickSel(c.A, '#my-nexuses .card[data-card-id="BS44-X07"]', 500)
+    },
+  },
+  {
+    id: "gwCoreSpread", name: "61a 創界神2つから合わせてコアを使う（アポロヴルム【界放：2】）", phase: "attack",
+    board: () => ({
+      me: base({
+        reserve: 2,
+        field: {
+          spirits: [{ cardId: "BS44-X01", cores: 3 }],
+          nexuses: [],
+          grandwalkers: [{ cardId: "BS44-X07", cores: 2 }, { cardId: "BS44-XX02", cores: 2 }],
+        },
+      }),
+      opp: base({ field: { spirits: spirits(1), nexuses: [] } }),
+    }),
+    run: async (c) => {
+      await clickSel(c.A, '#my-spirits .card[data-card-id="BS44-X01"].clickable', 1000)
+      for (let i = 0; i < 8 && !c.A.querySelector("#choice-options .core-spread"); i++) {
+        if (await pressOpt(c.A, "界放", 600)) continue
+        if (await pressOpt(c.A, "創界神ネクサス", 600)) continue
+        if (await pressOpt(c.A, "発動する", 600)) continue
+        const firstOpt = [...c.A.querySelectorAll("#choice-options button")].find((b) => vis(b))
+        if (firstOpt) { firstOpt.click(); await sleep(600); continue }
+        await sleep(300)
+      }
+      await waitSel(c.A, "#choice-options .core-spread", 4000)
+      const title = c.A.querySelector("#choice-options .core-spread .pay-stage-title")?.textContent ?? ""
+      if (!title.includes("太陽神星龍アポロヴルムに置く")) throw new Error(`行き先表示が想定外: ${title}`)
+      const targets = [...c.A.querySelectorAll("#my-nexuses .card.targetable")]
+      if (targets.length < 2) throw new Error(`創界神2つが選択候補になっていない: ${targets.length}件`)
+    },
+  },
+  {
+    id: "gwPlacePick", name: "61b 置き先の創界神を選ぶ（大地の蛇サ・タ召喚時）",
+    board: () => ({
+      me: base({
+        reserve: 6,
+        hand: ["BS44-068", GRIP],
+        field: {
+          spirits: spirits(1),
+          nexuses: [],
+          grandwalkers: [{ cardId: "BS44-X08", cores: 1 }, { cardId: "BS44-X08", cores: 2 }],
+        },
+      }),
+      opp: base({ field: { spirits: spirits(1), nexuses: [] } }),
+    }),
+    run: async (c) => {
+      const hand = [...c.A.querySelectorAll("#hand .card")].find((x) => x.dataset.cardId === "BS44-068")
+      if (!hand) throw new Error("召喚するカードが手札に無い")
+      hand.click(); await sleep(500)
+      if (isMobile(c)) await pressOpt(c.A, "召喚", 500)
+      for (let i = 0; i < 5 && c.A.querySelectorAll("#my-nexuses .card.targetable").length < 2; i++) {
+        if (!(await pressOpt(c.A, "スピリット状態で召喚", 500))) {
+          if (!(await pressOpt(c.A, "召喚", 500))) await pressOpt(c.A, "決定", 500)
+        }
+      }
+      await waitSel(c.A, "#my-nexuses .card.targetable", 4000)
+      const targets = [...c.A.querySelectorAll("#my-nexuses .card.targetable")]
+      if (targets.length < 2) throw new Error(`置き先の創界神2つが選択候補になっていない: ${targets.length}件`)
+    },
+  },
+  {
+    id: "gwOppTake", name: "61c 相手の創界神のコアをボイドに置く（ペンタン皇帝召喚時）",
+    board: () => ({
+      me: base({
+        reserve: 6,
+        hand: ["BS44-054", GRIP],
+        field: { spirits: spirits(1), nexuses: [] },
+      }),
+      opp: base({
+        field: {
+          spirits: spirits(1),
+          nexuses: [],
+          grandwalkers: [{ cardId: "BS44-X07", cores: 2 }, { cardId: "BS44-X09", cores: 3 }],
+        },
+      }),
+    }),
+    run: async (c) => {
+      const hand = [...c.A.querySelectorAll("#hand .card")].find((x) => x.dataset.cardId === "BS44-054")
+      if (!hand) throw new Error("召喚するカードが手札に無い")
+      hand.click(); await sleep(500)
+      if (isMobile(c)) await pressOpt(c.A, "召喚", 500)
+      for (let i = 0; i < 4 && !c.A.querySelector('#my-spirits .card[data-card-id="BS44-054"]'); i++) {
+        if (!(await pressOpt(c.A, "召喚", 500))) await pressOpt(c.A, "決定", 500)
+      }
+      await find(c.A, "発動する", "#choice-options button", 4000)
+      await pressOpt(c.A, "発動する", 600)
+      await waitSel(c.A, "#opp-nexuses .card.targetable", 4000)
+      const targets = [...c.A.querySelectorAll("#opp-nexuses .card.targetable")]
+      if (targets.length < 2) throw new Error(`相手の創界神2つが選択候補になっていない: ${targets.length}件`)
+    },
+  },
+  {
+    id: "gwOracleTrashHand", name: "61d 《神託》で置かれたスネークビジョンを手札に加えるか選ぶ",
+    board: () => ({
+      me: base({
+        reserve: 6,
+        hand: ["BS44-X08", GRIP],
+        deck: ["BS44-088", "BS44-068", "BS44-068", "BS01-001", "BS01-001"],
+        field: { spirits: spirits(1), nexuses: [] },
+      }),
+      opp: base({ field: { spirits: spirits(1), nexuses: [] } }),
+    }),
+    run: async (c) => {
+      const hand = [...c.A.querySelectorAll("#hand .card")].find((x) => x.dataset.cardId === "BS44-X08")
+      if (!hand) throw new Error("配置する創界神が手札に無い")
+      hand.click(); await sleep(500)
+      if (isMobile(c)) await pressOpt(c.A, "配置", 500)
+      for (let i = 0; i < 4 && !c.A.querySelector('#my-nexuses .card[data-card-id="BS44-X08"]'); i++) {
+        if (!(await pressOpt(c.A, "配置", 500))) await pressOpt(c.A, "決定", 500)
+      }
+      await find(c.A, "置く", "#choice-options button", 4000)
+      await pressOpt(c.A, "置く", 600)
+      await find(c.A, "手札に加える", "#choice-options button", 4000)
+    },
+  },
+  {
+    id: "effectPayFixed", name: "62a 1コスト支払って召喚する（コマンド・コリー召喚時）",
+    board: () => ({
+      me: base({
+        reserve: 7,
+        hand: ["BS44-038", GRIP],
+        deck: ["BS44-038", GRIP, GRIP, GRIP, GRIP],
+        field: { spirits: spirits(1), nexuses: [] },
+      }),
+      opp: base({ field: { spirits: spirits(1), nexuses: [] } }),
+    }),
+    run: async (c) => {
+      const hand = [...c.A.querySelectorAll("#hand .card")].find((x) => x.dataset.cardId === "BS44-038")
+      if (!hand) throw new Error("コマンド・コリーが手札に無い")
+      hand.click(); await sleep(500)
+      if (isMobile(c)) await pressOpt(c.A, "召喚", 500)
+      for (let i = 0; i < 4 && !c.A.querySelector('#my-spirits .card[data-card-id="BS44-038"]'); i++) {
+        if (!(await pressOpt(c.A, "召喚", 500))) await pressOpt(c.A, "決定", 500)
+      }
+      await find(c.A, "発動する", "#choice-options button", 4000)
+      await pressOpt(c.A, "発動する", 600)
+      // 1コスト支払って召喚する支払い画面が出たら、最後まで進める
+      await waitSel(c.A, "#choice-options .pay-sheet", 4000)
+      const sheetText = c.A.querySelector("#choice-options .pay-sheet")?.textContent ?? ""
+      if (!sheetText.includes("1")) throw new Error(`1コスト支払いの表示が見えない: ${sheetText}`)
+      const clickBtn = (re, sel = "#choice-options button") => {
+        const b = [...c.A.querySelectorAll(sel)].find((e) => vis(e) && !e.disabled && re.test(e.textContent || ""))
+        if (!b) return false
+        b.click()
+        return true
+      }
+      for (let i = 0; i < 12 && c.A.querySelectorAll('#my-spirits .card[data-card-id="BS44-038"]').length < 2; i++) {
+        if (clickBtn(/^(次へ|召喚$|召喚する|この支払いで確定|決定)/, "#choice-options .pay-sheet button")) { await sleep(500); continue }
+        if (clickBtn(/^(次へ|召喚$|召喚する|この支払いで確定|決定)/)) { await sleep(500); continue }
+        await sleep(300)
+      }
+      // 2体目の召喚時は断り、残りのカードをデッキの下に戻すまで進める
+      for (let i = 0; i < 10 && [...c.A.querySelectorAll("#choice-options button")].some(vis); i++) {
+        if (clickBtn(/発動しない/)) { await sleep(500); continue }
+        if (clickBtn(/デッキの下/)) { await sleep(500); continue }
+        if (clickBtn(/決定/)) { await sleep(500); continue }
+        if (await acceptChoice(c.A)) continue
+        await sleep(300)
+      }
+      const summoned = c.A.querySelectorAll('#my-spirits .card[data-card-id="BS44-038"]').length
+      if (summoned < 2) throw new Error(`1コスト支払って召喚したコマンド・コリーが場に揃っていない: ${summoned}体`)
+    },
+  },
+  // 【ゼロカウンター】：相手の無償召喚に割り込んで提示し、破壊して1コストで手札に戻る（BS44-085）
+  {
+    id: "zeroCounterUseReturn", name: "63a 【ゼロカウンター】提示→破壊→1コストで手札に戻る BS44-085", turn: "opp",
+    board: () => ({
+      me: base({ reserve: 3, hand: ["BS44-085", "BS44-RV009"], field: { spirits: spirits(1), nexuses: [] } }),
+      opp: base({ reserve: 4, trashCores: 4, hand: ["BS02-096", GRIP], field: { spirits: spirits(1), nexuses: [] } }),
+    }),
+    run: async (c) => {
+      await clickSel(c.B, '#hand .card[data-card-id="BS02-096"]')
+      await press(c.B, "メイン効果を使う")
+      for (let i = 0; i < 6 && ![...c.B.querySelectorAll("#choice-options .card-pick-card")].some((e) => vis(e) && (e.textContent || "").includes("グリプ・ハンズ")); i++) {
+        if (!(await acceptChoice(c.B))) await sleep(400)
+      }
+      // 候補が1枚だけだと自動で召喚まで進み、ゼロカウンターの確認が先に出る
+      if ([...c.B.querySelectorAll("#choice-options .card-pick-card")].some((e) => vis(e) && (e.textContent || "").includes("グリプ・ハンズ"))) await pickCard(c.B, "グリプ・ハンズ")
+      for (let i = 0; i < 6 && ![...c.A.querySelectorAll("#choice-options button")].some((e) => vis(e) && (e.textContent || "").includes("シャーマニックドロー")); i++) {
+        if (!(await acceptChoice(c.B))) await sleep(400)
+      }
+      await find(c.A, "シャーマニックドロー", "#choice-options button", 4000)
+      if ((c.B.body.textContent || "").includes("シャーマニックドロー") || c.B.querySelector('[data-card-id="BS44-085"]')) throw new Error("提示前に相手画面へゼロカウンターが漏れている")
+      await pickCard(c.A, "シャーマニックドロー")
+      // もう1枚（ソーンプリズン）は一緒に提示しない
+      await press(c.A, "これで確定する", 800)
+      for (let i = 0; i < 14; i++) {
+        const grip = c.A.querySelector(`#opp-spirits .card[data-card-id="${GRIP}"]`)
+        const back = c.A.querySelector('#hand .card[data-card-id="BS44-085"]')
+        const choices = [...c.A.querySelectorAll("#choice-options button")].some(vis)
+        if (!grip && back && !choices) break
+        if (grip && grip.classList.contains("targetable")) { grip.click(); await sleep(700); continue }
+        if (await paySpreadFromReserve(c.A)) continue
+        if (await acceptChoice(c.A)) continue
+        await sleep(400)
+      }
+      if (c.A.querySelector(`#opp-spirits .card[data-card-id="${GRIP}"]`)) throw new Error("無償召喚されたグリプ・ハンズが破壊されていない")
+      if (!c.A.querySelector('#hand .card[data-card-id="BS44-085"]')) throw new Error("シャーマニックドローが手札に戻っていない")
+      if ([...c.A.querySelectorAll("#choice-options button")].some(vis)) throw new Error("選択待ちが残っている")
+    },
+  },
+  // 【ゼロカウンター】ステップ終了型：メインステップを終えて2コストで手札に戻る（BS44-RV009）
+  {
+    id: "zeroCounterStepEnd", name: "63b 【ゼロカウンター】ステップ終了→2コストで手札に戻る BS44-RV009", turn: "opp",
+    board: () => ({
+      me: base({ reserve: 3, hand: ["BS44-RV009"], field: { spirits: spirits(1), nexuses: [] } }),
+      opp: base({ reserve: 4, trashCores: 4, hand: ["BS02-096", GRIP], field: { spirits: spirits(1), nexuses: [] } }),
+    }),
+    run: async (c) => {
+      await clickSel(c.B, '#hand .card[data-card-id="BS02-096"]')
+      await press(c.B, "メイン効果を使う")
+      for (let i = 0; i < 6 && ![...c.B.querySelectorAll("#choice-options .card-pick-card")].some((e) => vis(e) && (e.textContent || "").includes("グリプ・ハンズ")); i++) {
+        if (!(await acceptChoice(c.B))) await sleep(400)
+      }
+      // 候補が1枚だけだと自動で召喚まで進み、ゼロカウンターの確認が先に出る
+      if ([...c.B.querySelectorAll("#choice-options .card-pick-card")].some((e) => vis(e) && (e.textContent || "").includes("グリプ・ハンズ"))) await pickCard(c.B, "グリプ・ハンズ")
+      for (let i = 0; i < 6 && ![...c.A.querySelectorAll("#choice-options button")].some((e) => vis(e) && (e.textContent || "").includes("ソーンプリズン")); i++) {
+        if (!(await acceptChoice(c.B))) await sleep(400)
+      }
+      await find(c.A, "ソーンプリズン", "#choice-options button", 4000)
+      await pickCard(c.A, "ソーンプリズン")
+      for (let i = 0; i < 14; i++) {
+        const back = c.A.querySelector('#hand .card[data-card-id="BS44-RV009"]')
+        const choices = [...c.A.querySelectorAll("#choice-options button")].some(vis)
+        if (back && !choices) break
+        if (await paySpreadFromReserve(c.A)) continue
+        if (await acceptChoice(c.A)) continue
+        await sleep(400)
+      }
+      if (!c.A.querySelector(`#opp-spirits .card[data-card-id="${GRIP}"]`)) throw new Error("召喚されたグリプ・ハンズが場に残っていない")
+      if (!c.A.querySelector('#hand .card[data-card-id="BS44-RV009"]')) throw new Error("ソーンプリズンが手札に戻っていない")
+      if ([...c.A.querySelectorAll("#choice-options button")].some(vis)) throw new Error("選択待ちが残っている")
+    },
+  },
   // CB04-057：合体時アタック時に手札/トラッシュの「仮面ライダーネガ電王 ネガフォーム」を選んで入れ替える
   {
     id: "negatarosSwap", name: "56a 合体時アタック時に手札/トラッシュから入れ替えを選ぶ CB04-057 ネガタロス", phase: "attack",
@@ -6624,6 +7011,213 @@ const SCENES = [
       await waitSel(c.A, '#my-spirits .card[data-card-id="CB04-024"]', 6000)
       if (c.A.querySelector('#my-spirits .card[data-card-id="SD42-006"]')) throw new Error("元のスピリットが場に残っている")
       c.notes.push("手札・トラッシュの両方から選べて、入れ替え完了まで進む OK")
+    },
+  },
+  // 《神託》（召喚から）・【界放】・《煌臨》（手札から）・見えない段の創界神の演出を途中で止めて点検する（docs/design/VFX_GRANDWALKER_KOURIN.md §4）
+  // URL に &freeze=<ミリ秒> を付けると途中静止の時刻を切り替えられる
+  {
+    id: "vfxOracle", name: "57a 《神託》（召喚から）演出の途中", phase: "main",
+    board: () => ({
+      me: base({
+        reserve: 6,
+        hand: ["BS44-006"],
+        field: { spirits: spirits(2), nexuses: [], grandwalkers: [{ cardId: "BS44-X07", cores: 0 }] },
+      }),
+      opp: base(),
+    }),
+    run: async (c) => {
+      const qFreeze = new URLSearchParams(location.search).get("freeze")
+      const freezeMs = qFreeze !== null && /^\d+$/.test(qFreeze) ? Number(qFreeze) : 200
+      c.A.documentElement.dataset.vfxFreezeMs = String(freezeMs)
+      await play(c, "BS44-006", "召喚")
+      await waitSel(c.A, "#choice-options .pay-sheet", 4000)
+      await fillPay(c.A)
+      await sleep(120)
+      c.A.querySelector('#choice-options .pay-sheet [data-ps="submit"]')?.click()
+      await sleep(400)
+      const oracleBtn = [...c.A.querySelectorAll("#choice-options button")].find((b) => vis(b) && (b.textContent || "").includes("神託"))
+      if (oracleBtn) oracleBtn.click()
+      await waitSel(c.A, "#pc-vfx-layer .pc-vfx-coreflow-orb.is-core", 6000)
+      const layer = c.A.getElementById("pc-vfx-layer")
+      const br = layer.getBoundingClientRect()
+      const spEl = c.A.querySelector('#my-spirits .card[data-card-id="BS44-006"]')
+      const gwEl = c.A.querySelector('#my-nexuses .card[data-card-id="BS44-X07"]')
+      const sr = spEl.getBoundingClientRect()
+      const gr = gwEl.getBoundingClientRect()
+      const coreOrb = c.A.querySelector("#pc-vfx-layer .pc-vfx-coreflow-orb.is-core")
+      const coreImg = coreOrb?.querySelector("img.pc-vfx-coreflow-core-img")
+      const sparks = c.A.querySelectorAll("#pc-vfx-layer .pc-vfx-coreflow-orb.is-spark")
+      const effectTags = c.A.querySelectorAll("#pc-vfx-layer .pc-vfx-effect-tag")
+      const effectPlates = c.A.querySelectorAll("#pc-vfx-layer .pc-vfx-effect-plate")
+      const expectedPx = isMobile(c) ? 20 : 26
+      const coreW = Math.round(parseFloat(c.A.defaultView.getComputedStyle(coreOrb).width))
+      if (!coreImg || !coreImg.getAttribute("src")?.includes("/imgs/ui/core.png")) throw new Error("主役の粒にコア画像がない")
+      if (coreW !== expectedPx) throw new Error(`コア画像の大きさが想定外: ${coreW}px (期待 ${expectedPx}px)`)
+      if (sparks.length > 2) throw new Error(`小さい粒が2つを超えている: ${sparks.length}`)
+      if (effectTags.length > 0 || effectPlates.length > 0) throw new Error(`《神託》に効果札が出ている: tag=${effectTags.length} plate=${effectPlates.length}`)
+      const dSx = Math.abs(Number(coreOrb.dataset.sx) - Math.round(sr.left - br.left + sr.width / 2))
+      const dSy = Math.abs(Number(coreOrb.dataset.sy) - Math.round(sr.top - br.top + sr.height / 2))
+      const dEx = Math.abs(Number(coreOrb.dataset.ex) - Math.round(gr.left - br.left + gr.width / 2))
+      const dEy = Math.abs(Number(coreOrb.dataset.ey) - Math.round(gr.top - br.top + gr.height / 2))
+      const deferred = c.A.getElementById("game").classList.contains("vfx-choice-defer")
+      const tracker = c.A.getElementById("pc-vfx-chain-tracker")
+      if (dSx > 2 || dSy > 2 || dEx > 2 || dEy > 2) throw new Error(`粒の座標ずれ: start=(${dSx},${dSy}) end=(${dEx},${dEy})`)
+      if (deferred || tracker) throw new Error(`神託が操作・キューをブロックしている: defer=${deferred}`)
+      c.notes.push(`コア=${coreW}px+小粒${sparks.length}個 / 中心ずれ=(${dSx},${dSy})→(${dEx},${dEy})px / 効果札なし / 非ブロック OK`)
+    },
+  },
+  {
+    id: "vfxKaihou", name: "57b 【界放】演出の途中", phase: "attack",
+    board: () => ({
+      me: base({
+        reserve: 4,
+        hand: [GRIP],
+        field: { spirits: [{ cardId: "BS44-X01", cores: 3 }], nexuses: [], grandwalkers: [{ cardId: "BS44-X07", cores: 3 }] },
+      }),
+      opp: base({ field: { spirits: spirits(1), nexuses: [] } }),
+    }),
+    run: async (c) => {
+      const qFreeze = new URLSearchParams(location.search).get("freeze")
+      const freezeMs = qFreeze !== null && /^\d+$/.test(qFreeze) ? Number(qFreeze) : 260
+      await clickSel(c.A, '#my-spirits .card[data-card-id="BS44-X01"].clickable', 1000)
+      c.A.documentElement.dataset.vfxFreezeMs = String(freezeMs)
+      for (let i = 0; i < 12; i++) {
+        if (c.A.querySelector("#pc-vfx-layer .pc-vfx-coreflow-orb.is-core")) break
+        const btns = [...c.A.querySelectorAll("#choice-options button")].filter(vis)
+        if (btns.length === 0) {
+          await sleep(300)
+          continue
+        }
+        const kaihouBtn = btns.find((b) => (b.textContent || "").includes("創界神ネクサス"))
+        if (kaihouBtn) {
+          kaihouBtn.click()
+          await sleep(500)
+          break
+        }
+        const pickBtn = btns.find((b) => (b.textContent || "").includes("界放")) ?? btns[0]
+        pickBtn.click()
+        await sleep(500)
+      }
+      await waitSel(c.A, "#pc-vfx-layer .pc-vfx-coreflow-orb.is-core", 6000)
+      const layer = c.A.getElementById("pc-vfx-layer")
+      const br = layer.getBoundingClientRect()
+      const gwEl = c.A.querySelector('#my-nexuses .card[data-card-id="BS44-X07"]')
+      const spEl = c.A.querySelector('#my-spirits .card[data-card-id="BS44-X01"]')
+      const gr = gwEl.getBoundingClientRect()
+      const sr = spEl.getBoundingClientRect()
+      const coreOrbs = c.A.querySelectorAll("#pc-vfx-layer .pc-vfx-coreflow-orb.is-core")
+      const coreOrb = coreOrbs[0]
+      const sparks = c.A.querySelectorAll("#pc-vfx-layer .pc-vfx-coreflow-orb.is-spark")
+      const expectedPx = isMobile(c) ? 20 : 26
+      const coreW = Math.round(parseFloat(c.A.defaultView.getComputedStyle(coreOrb).width))
+      if (coreW !== expectedPx) throw new Error(`コア画像の大きさが想定外: ${coreW}px (期待 ${expectedPx}px)`)
+      if (sparks.length > 2) throw new Error(`小さい粒が2つを超えている: ${sparks.length}`)
+      const dSx = Math.abs(Number(coreOrb.dataset.sx) - Math.round(gr.left - br.left + gr.width / 2))
+      const dSy = Math.abs(Number(coreOrb.dataset.sy) - Math.round(gr.top - br.top + gr.height / 2))
+      const dEx = Math.abs(Number(coreOrb.dataset.ex) - Math.round(sr.left - br.left + sr.width / 2))
+      const dEy = Math.abs(Number(coreOrb.dataset.ey) - Math.round(sr.top - br.top + sr.height / 2))
+      if (dSx > 2 || dSy > 2 || dEx > 2 || dEy > 2) throw new Error(`粒の座標ずれ: start=(${dSx},${dSy}) end=(${dEx},${dEy})`)
+      c.notes.push(`コア=${coreOrbs.length}個(${coreW}px)+小粒${sparks.length}個 / 創界神→スピリット中心ずれ=(${dSx},${dSy})→(${dEx},${dEy})px OK`)
+    },
+  },
+  {
+    id: "vfxKourin", name: "57c 《煌臨》（手札から）演出の途中", turn: "opp", phase: "attack", expectNoStateVfx: true, // &freeze=50/560/650/1250 で各段階を静止撮影する
+    board: () => ({
+      me: base({
+        reserve: 4,
+        soulCore: "reserve",
+        hand: ["BS39-XX01", GRIP],
+        field: {
+          spirits: [
+            { cardId: "BS39-RV003", cores: 3 },
+            { cardId: FILL[0], cores: 2 },
+          ],
+          nexuses: [],
+        },
+      }),
+      opp: base({ field: { spirits: [{ cardId: FILL[1], cores: 2 }], nexuses: [] } }),
+    }),
+    run: async (c) => {
+      const qFreeze = new URLSearchParams(location.search).get("freeze")
+      const freezeMs = qFreeze !== null && /^\d+$/.test(qFreeze) ? Number(qFreeze) : 1250
+      await clickSel(c.B, "#my-spirits .card")
+      await waitSel(c.A, '#hand .card[data-card-id="BS39-XX01"].usable')
+      if (isMobile(c)) {
+        await clickSel(c.A, '#hand .card[data-card-id="BS39-XX01"]')
+        await press(c.A, "煌臨")
+      } else {
+        await clickSel(c.A, '#hand .card[data-card-id="BS39-XX01"]')
+      }
+      await waitSel(c.A, '#my-spirits .card[data-card-id="BS39-RV003"].targetable')
+      c.A.documentElement.dataset.vfxFreezeMs = String(freezeMs)
+      await clickSel(c.A, '#my-spirits .card[data-card-id="BS39-RV003"].targetable')
+      if (freezeMs < 600) {
+        await waitSel(c.A, "#pc-vfx-layer .pc-vfx-kourin-slide", 6000)
+        const onto = c.A.querySelector("#pc-vfx-layer .pc-vfx-kourin-onto")
+        if (!onto || onto.dataset.ontoCardId !== "BS39-RV003") throw new Error(`滑り込み中に重ねられる前の絵が出ていない: ${onto?.dataset.ontoCardId ?? "none"}`)
+        c.notes.push(`freeze=${freezeMs}ms / 滑り込み中・前の絵(${onto.dataset.ontoCardId})表示 OK`)
+        return
+      }
+      if (freezeMs < 1100) {
+        await waitSel(c.A, "#pc-vfx-layer .pc-vfx-kourin-burst", 6000)
+        const slides = c.A.querySelectorAll("#pc-vfx-layer .pc-vfx-kourin-slide").length
+        const ontos = c.A.querySelectorAll("#pc-vfx-layer .pc-vfx-kourin-onto").length
+        if (slides > 0 || ontos > 0) throw new Error(`600ms以降も滑り込み/前の絵が残っている: slide=${slides} onto=${ontos}`)
+        c.notes.push(`freeze=${freezeMs}ms / 煌臨後の絵＋広がる光(slide=0, onto=0) OK`)
+        return
+      }
+      await waitSel(c.A, "#pc-vfx-layer .pc-vfx-kourin-plate", 6000)
+      const plate = c.A.querySelector("#pc-vfx-layer .pc-vfx-kourin-plate")
+      const slides = c.A.querySelectorAll("#pc-vfx-layer .pc-vfx-kourin-slide")
+      const ontos = c.A.querySelectorAll("#pc-vfx-layer .pc-vfx-kourin-onto")
+      if (slides.length > 0 || ontos.length > 0) throw new Error(`重なったあとに滑り込み絵/前の絵が残っている: slide=${slides.length} onto=${ontos.length}`)
+      const pr = plate.getBoundingClientRect()
+      const hitSelectors = ["#choice-options", "#targeting-info", "#controls", "#action-bar"]
+      const overlaps = []
+      for (const sel of hitSelectors) {
+        const el = c.A.querySelector(sel)
+        if (!el || !vis(el)) continue
+        const r = el.getBoundingClientRect()
+        if (r.width === 0 || r.height === 0) continue
+        if (pr.left < r.right && pr.right > r.left && pr.top < r.bottom && pr.bottom > r.top) overlaps.push(sel)
+      }
+      if (overlaps.length > 0) throw new Error(`《煌臨》の札が操作UIに重なっている: ${overlaps.join(", ")}`)
+      c.notes.push(`freeze=${freezeMs}ms / 札=${Math.round(pr.top)}..${Math.round(pr.bottom)}px / 二重絵なし(slide=0,onto=0) / 重なりなし OK`)
+    },
+  },
+  {
+    id: "vfxOracleHidden", name: "57d 《神託》創界神が見えない段にあるとき（粒を出さず縁だけ光らせる）", phase: "main",
+    board: () => ({
+      me: base({
+        reserve: 6,
+        hand: ["BS44-006"],
+        field: {
+          spirits: spirits(2),
+          nexuses: Array.from({ length: 14 }, () => ({ cardId: NEXUS, cores: 0 })),
+          grandwalkers: [{ cardId: "BS44-X07", cores: 0 }],
+        },
+      }),
+      opp: base(),
+    }),
+    run: async (c) => {
+      const qFreeze = new URLSearchParams(location.search).get("freeze")
+      const freezeMs = qFreeze !== null && /^\d+$/.test(qFreeze) ? Number(qFreeze) : 200
+      c.A.documentElement.dataset.vfxFreezeMs = String(freezeMs)
+      await play(c, "BS44-006", "召喚")
+      await waitSel(c.A, "#choice-options .pay-sheet", 4000)
+      await fillPay(c.A)
+      await sleep(120)
+      c.A.querySelector('#choice-options .pay-sheet [data-ps="submit"]')?.click()
+      await sleep(400)
+      const oracleBtn = [...c.A.querySelectorAll("#choice-options button")].find((b) => vis(b) && (b.textContent || "").includes("神託"))
+      if (oracleBtn) oracleBtn.click()
+      await sleep(500)
+      const gwEl = c.A.querySelector('#my-nexuses .card[data-card-id="BS44-X07"]')
+      const orbs = c.A.querySelectorAll("#pc-vfx-layer .pc-vfx-coreflow-orb")
+      const hasRim = gwEl?.classList.contains("vfx-coreflow-rim") ?? false
+      if (orbs.length > 0) throw new Error(`見えない段の創界神へ粒が出ている: ${orbs.length}個`)
+      if (!hasRim) throw new Error("見えない段の創界神に縁の光(vfx-coreflow-rim)が付いていない")
+      c.notes.push("見えない段：粒=0個 / 縁の光(vfx-coreflow-rim)=ON OK")
     },
   },
 ]

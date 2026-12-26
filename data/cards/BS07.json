@@ -3637,6 +3637,7 @@
   "cardId": "BS07-055",
   "name": "流星群の夜空",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "red"
   ],
@@ -3702,6 +3703,7 @@
   "cardId": "BS07-056",
   "name": "隕石落下地点",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "red"
   ],
@@ -3774,6 +3776,7 @@
   "cardId": "BS07-057",
   "name": "腐りゆく湖沼",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "purple"
   ],
@@ -3841,6 +3844,7 @@
   "cardId": "BS07-058",
   "name": "常闇の聖堂",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "purple"
   ],
@@ -3937,6 +3941,7 @@
   "cardId": "BS07-059",
   "name": "大風車の丘",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "green"
   ],
@@ -3993,6 +3998,7 @@
   "cardId": "BS07-060",
   "name": "爪牙の奇岩遺跡",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "green"
   ],
@@ -4070,6 +4076,7 @@
   "cardId": "BS07-061",
   "name": "ゼンマイ平原",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "white"
   ],
@@ -4155,6 +4162,7 @@
   "cardId": "BS07-062",
   "name": "ブリシンガメンの首飾り",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "white"
   ],
@@ -4226,6 +4234,7 @@
   "cardId": "BS07-063",
   "name": "秘密の花園",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "yellow"
   ],
@@ -4299,6 +4308,7 @@
   "cardId": "BS07-064",
   "name": "聖なる命の泉",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "yellow"
   ],
@@ -4374,6 +4384,7 @@
   "cardId": "BS07-065",
   "name": "造兵工房",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "blue"
   ],
@@ -4453,6 +4464,7 @@
   "cardId": "BS07-066",
   "name": "蹴撃の戦場跡",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "blue"
   ],

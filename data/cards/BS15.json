@@ -4380,6 +4380,7 @@
   "cardId": "BS15-061",
   "name": "幼竜の揺り籠",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "red"
   ],
@@ -4453,6 +4454,7 @@
   "cardId": "BS15-062",
   "name": "決戦の巌龍島",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "red"
   ],
@@ -4526,6 +4528,7 @@
   "cardId": "BS15-063",
   "name": "吊られた古城",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "purple"
   ],
@@ -4598,6 +4601,7 @@
   "cardId": "BS15-064",
   "name": "冥府へ続く魔門",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "purple"
   ],
@@ -4667,6 +4671,7 @@
   "cardId": "BS15-065",
   "name": "大河と絶壁",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "green"
   ],
@@ -4730,6 +4735,7 @@
   "cardId": "BS15-066",
   "name": "廃寺の無限階段",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "green"
   ],
@@ -4801,6 +4807,7 @@
   "cardId": "BS15-067",
   "name": "雪の結晶樹",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "white"
   ],
@@ -4881,6 +4888,7 @@
   "cardId": "BS15-068",
   "name": "要塞都市ナウマンシティー",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "white"
   ],
@@ -4949,6 +4957,7 @@
   "cardId": "BS15-069",
   "name": "太陰の宮廷",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "yellow"
   ],
@@ -5007,6 +5016,7 @@
   "cardId": "BS15-070",
   "name": "風吹くロリポップ高地",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "yellow"
   ],
@@ -5077,6 +5087,7 @@
   "cardId": "BS15-071",
   "name": "巨人の足跡湖",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "blue"
   ],
@@ -5140,6 +5151,7 @@
   "cardId": "BS15-072",
   "name": "渦巻く大海峡",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "blue"
   ],

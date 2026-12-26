@@ -4,8 +4,12 @@
 import type { ActionRegistry } from "./types"
 import { magicMirrorRepeatHandler, resumeMagicAfterEffectsHandler, resumeMagicEntryHandler } from "../magic/resolve"
 import { finishMagicUseHandler } from "../magic/inUse"
+import { zeroCounterWindowHandler } from "../zeroCounter"
+import { endCurrentStepHandler, endCurrentStepTransitionHandler } from "../stepEnd"
 import { useMagicCardHandler } from "../magic/effectUse"
 import { resolveSoulCoreTrashedAfterEffectHandler } from "../handFreeSummon"
+import { onHandDiscardedByOpponentEffectInternalHandler } from "../handDiscardedAction"
+import { stackFromHandOnOwnKourinInternalHandler } from "../keywords/kourinHandStack"
 import { handSwapWithFieldInternalHandler, swapSelfWithZoneHandler, swapSelfWithZoneInternalHandler, swapWithHandInternalHandler } from "../handSwap"
 import { applyAttackLifeDamageGuardInternalHandler, applyAttackLifeDamageInternalHandler } from "../battleResolve"
 import { handLifeGuardThenPayHandler } from "../tegamotoLifeGuard"
@@ -13,6 +17,7 @@ import { resolveCoreStepReplaceHandler } from "../coreStepControl"
 import { kourinOriginRedirectSummonInternalHandler } from "../kagemusha"
 import { millInterruptHandlers } from "../millInterrupt"
 import battleFlow from "./battleFlow"
+import summonResume from "./summonResume"
 import consecutiveAttack from "./consecutiveAttack"
 import braveActions from "./braveActions"
 import burstActivate from "./burstActivate"
@@ -65,6 +70,9 @@ import myUnit from "../keywords/myUnit"
 import soulDrive from "../keywords/soulDrive"
 import exDrive from "../keywords/exDrive"
 import fuuin from "../keywords/fuuin"
+import grandwalkerCores from "../grandwalker/cores"
+import grandwalkerSkill from "../grandwalker/skill"
+import oracle from "../grandwalker/oracle"
 import keywordResolved from "../keywords/keywordResolved"
 import accel from "../keywords/accel"
 import accelUse from "../keywords/accelUse"
@@ -97,6 +105,7 @@ const ACTION_HANDLERS: ActionRegistry = {
     ...voidCoreEffectRepeat,
     ...lifeTollResume,
     ...battleFlow,
+    ...summonResume,
     ...consecutiveAttack,
     ...braveActions,
     ...burstActivate,
@@ -121,6 +130,9 @@ const ACTION_HANDLERS: ActionRegistry = {
     resumeMagicEntry: resumeMagicEntryHandler,
     resumeMagicAfterEffects: resumeMagicAfterEffectsHandler,
     finishMagicUse: finishMagicUseHandler,
+    zeroCounterWindow: zeroCounterWindowHandler,
+    endCurrentStep: endCurrentStepHandler,
+    endCurrentStepTransition: endCurrentStepTransitionHandler,
     useMagicCard: useMagicCardHandler,
     applyAttackLifeDamageInternal: applyAttackLifeDamageInternalHandler,
     applyAttackLifeDamageGuardInternal: applyAttackLifeDamageGuardInternalHandler,
@@ -156,6 +168,9 @@ const ACTION_HANDLERS: ActionRegistry = {
     ...soulDrive,
     ...exDrive,
     ...fuuin,
+    ...grandwalkerCores,
+    ...grandwalkerSkill,
+    ...oracle,
     ...keywordResolved,
     ...accel,
     ...accelUse,
@@ -189,6 +204,8 @@ const ACTION_HANDLERS: ActionRegistry = {
     handLifeGuardThenPay: handLifeGuardThenPayHandler,
     resolveCoreStepReplace: resolveCoreStepReplaceHandler,
     kourinOriginRedirectSummonInternal: kourinOriginRedirectSummonInternalHandler,
+    onHandDiscardedByOpponentEffectInternal: onHandDiscardedByOpponentEffectInternalHandler,
+    stackFromHandOnOwnKourinInternal: stackFromHandOnOwnKourinInternalHandler,
     ...millInterruptHandlers,
 }
 

@@ -1,4 +1,5 @@
 // GameState / PlayerState の状態生成・更新の土台
+import { nexusInstances } from "../../../shared/rules/grandwalker"
 import { takeFromTrash } from "./zones/trash"
 import { deckFaceUpEntries, onDeckRemoveAt, onDeckRemoveTop } from "./zones/deckFaceUp"
 import { recordEffectDraw } from "./effectDrawStreak"
@@ -10,7 +11,8 @@ import { summonConditionIgnoreNeedsSoulCore, summonConditionMet } from "./summon
 import { validateEndTurn } from "./RuleValidator"
 import { trashSummonableIndices } from "./trashSummon"
 import { computeHandUseDenials } from "./handUseDenials"
-import { noteInstance } from "../../../shared/coverage"
+import { noteCoverage, noteInstance } from "../../../shared/coverage"
+import { globalConstraintsOf } from "../../../shared/rules/summonGate"
 import { japanMonthDay } from "../../../shared/rules/dateRange"
 import { deckCopyLimit, MAX_COPIES } from "../../../shared/deckLimit"
 import { cardPickViewFor } from "./cardPickView"
@@ -39,7 +41,7 @@ import {
     INITIAL_LIFE,
     INITIAL_RESERVE,
 } from "../../../data/constants"
-import { loadAllCards } from "../../../data/loadCards"
+import { loadReleasedCards } from "../../../data/loadCards"
 import { loadAllBanlists } from "../../../data/loadBanlists"
 import { DECK_RECIPES, TEST_DECK_RECIPES } from "../../../data/constants"
 // 注意（循環importについて）: EffectModules.ts は本ファイルの関数を多数importしているため、
@@ -60,6 +62,7 @@ import { checkRegulation, NO_REGULATION, setBanlists, type Regulation } from "..
 import { startCoverageIfRequested } from "./coverageRecorder"
 import { applyDeckPolicy } from "./deckPolicy"
 import { handGainDenial } from "./handGate"
+import { opponentHandLimitFor } from "../../../shared/rules/handGate"
 import { isOnceNameUsed, markOnceNameUsed } from "./oncePerTurn"
 // 共有ルール層（shared/）へ移設。currentLevel / countSymbols は本ファイル経由で多数 import されているため
 // 再エクスポートで名前を残す
@@ -71,7 +74,7 @@ export { countSymbols, currentLevel }
 // 弾ごとに分割された data/cards/BS0N.json をまとめて読む（data/loadCards.ts 参照）。
 // 読み込んだ時点で禁止・制限の適用ポリシー（deckPolicy.ts）を通す。データ側の
 // limited / limitCount は Wiki 由来の事実なので消さず、実際に効かせるかはあちらで決める
-export const ALL_CARDS: CardData[] = loadAllCards().map(applyDeckPolicy)
+export const ALL_CARDS: CardData[] = loadReleasedCards().map(applyDeckPolicy)
 
 export const CARD_DB: Map<string, CardData> = new Map(
     ALL_CARDS.map((c) => [c.cardId, c]),
@@ -221,12 +224,13 @@ function createPlayer(id: PlayerId, name: string, deckSpec: DeckSpec, soulCore =
         trashCards: [],
         excludedCards: [],
         tegamoto: [],
-        field: { spirits: [], ultimates: [], nexuses: [], combinedBraves: [], magics: [] },
+        field: { spirits: [], ultimates: [], nexuses: [], grandwalkers: [], combinedBraves: [], magics: [] },
         turnVirtualInstances: [],
         battleVirtualInstances: [],
         gameVirtualInstances: [],
         burst: null,
         burstSet: false,
+        oracleMode: "auto",
         burstSetThisTurn: false,
         // 2026-12-13 ユーザー決定：どちらかのデッキに効果文に「ソウルコア」を含むカードがあるときだけ有効（matchSetup で判定。「[ソウルコア]以外」とだけ書くカードは数えない）。
         // 有効にするときもリザーブ総数は INITIAL_RESERVE（4個）のまま、内訳が通常コア3個＋ソウルコア1個になる（SOULCORE.md §3）
@@ -377,9 +381,9 @@ function boardFingerprint(state: GameState): string {
         const p = state.players[pid]
         parts.push(
             `${p.deck.length},${p.hand.length},${p.trashCards.length},${p.tegamoto.length}`,
-            `${battlers(p).length},${p.field.nexuses.length}`,
+            `${battlers(p).length},${nexusInstances(p).length}`,
             `${p.life},${p.reserve},${p.trashCores},${p.deckSideCores}`,
-            [...battlers(p), ...p.field.nexuses].map((i) => `${i.instanceId}:${i.cores}`).join("|"),
+            [...battlers(p), ...nexusInstances(p)].map((i) => `${i.instanceId}:${i.cores}`).join("|"),
         )
     }
     parts.push(String(state.revealedCards?.cardIds.length ?? 0))
@@ -462,7 +466,7 @@ export function pushSameEffectContinuation(
 
 // トラッシュのカードを「手札に戻せる」（任意）。持ち主に確認する（非対話なら戻す）。
 // すでに別の選択待ちが立っているときは、その後に確認が来るよう再開スタックへ積む
-export function requestTrashReturn(state: GameState, pid: PlayerId, cardId: string, onceEffectId?: string): void {
+export function requestTrashReturn(state: GameState, pid: PlayerId, cardId: string, onceEffectId?: string, prompt?: string): void {
     if (onceEffectId !== undefined && isOnceNameUsed(state, pid, cardId, onceEffectId)) return
     if (handGainDenial(state, { pid, from: "trash", cause: "effect" })) return // 発揮されないので確認も出さない
     const base = { type: "trashReturnToHandInternal", cardId, ...(onceEffectId !== undefined ? { onceEffectId } : {}) } as const
@@ -477,7 +481,7 @@ export function requestTrashReturn(state: GameState, pid: PlayerId, cardId: stri
     suspend(state, {
         pid,
         kind: "option",
-        prompt: `トラッシュの${getCard(cardId).name}を手札に戻しますか？`,
+        prompt: prompt ?? `トラッシュの${getCard(cardId).name}を手札に戻しますか？`,
         candidates: [],
         options: ["戻す"],
         optional: true,
@@ -500,7 +504,7 @@ export function returnTrashCardToHand(state: GameState, pid: PlayerId, cardId: s
         if (isOnceNameUsed(state, pid, cardId, onceEffectId)) return
         markOnceNameUsed(state, pid, cardId, onceEffectId)
     }
-    if (takeFromTrash(state, pid, index, "effect") === null) return
+    if (takeFromTrash(state, pid, index, { effectOf: pid }) === null) return
     player.hand.push(cardId)
     log(state, `${getCard(cardId).name}はトラッシュから手札に戻った。`)
     notifyHandGained(state, pid, 1)
@@ -641,7 +645,7 @@ function instanceOwnerPid(state: GameState, instanceId: string | null | undefine
     if (instanceId === null || instanceId === undefined) return undefined
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         const f = state.players[pid].field
-        if ([...f.spirits, ...f.ultimates, ...f.nexuses, ...f.combinedBraves, ...f.magics].some((x) => x.instanceId === instanceId)) return pid
+        if ([...f.spirits, ...f.ultimates, ...nexusInstances(state.players[pid]), ...f.combinedBraves, ...f.magics].some((x) => x.instanceId === instanceId)) return pid
     }
     return undefined
 }
@@ -757,6 +761,7 @@ export function resumeTriggerBatch(
             const hiddenFlags = groups.map((g, i) => {
                 const first = g.frames.find((f): f is Extract<ResumeFrame, { kind: "action" }> => f.kind === "action")
                 if (first?.action.type === "resolveHandFreeSummon" && first.action.pid !== frame.askPid) return true
+                if (first?.action.type === "zeroCounterWindow") return true
                 const src = rawCards[i]
                 return src !== null && src !== undefined && !isCardVisibleTo(state, frame.askPid, src.cardId)
             })
@@ -899,7 +904,7 @@ export function clearBattle(state: GameState): void {
 }
 
 // ドローそのものを止める制約の理由（止まらなければ null）。draw の入口と「ドローすることで」のコストの判定が同じものを通す
-export function drawDenial(state: GameState, pid: PlayerId, fromDrawStep: boolean, srcColors: Color[] | undefined): string | null {
+export function drawDenial(state: GameState, pid: PlayerId, fromDrawStep: boolean, srcColors: Color[] | undefined, srcType?: CardType): string | null {
     // BSC28-032（F4）：playerRule "noDraw"＝通常ドローも効果ドローも禁止（ドローステップ自体は飛ばさない）
     if (timedPlayerRules(state, pid).some((r) => r.type === "noDraw")) return "効果によりドローできない"
     // F31-5（BSC31-024-1）：効果ドローだけ禁止。通常ドロー（fromDrawStep）は通す
@@ -911,6 +916,18 @@ export function drawDenial(state: GameState, pid: PlayerId, fromDrawStep: boolea
     // handGainOnlyInDrawStep（BS19-103）：ドローも「手札を増やす」ので、ドローステップ以外では引けない
     if (hasGlobalConstraint(state, "handGainOnlyInDrawStep")) return "ドローステップ以外で手札を増やせない"
     if (handGainDenial(state, { pid, from: "deck", cause: "effect", srcColors })) return "効果によって手札が増やせない"
+    // F45-9（BS45-024）：発生源の色・種別で絞るドロー禁止（手元で働く継続効果・バースト・創界神ネクサス含む。Q7332〜Q7334）
+    const effType = srcType ?? state.currentEffectSource?.type
+    if (effType !== undefined && srcColors !== undefined && srcColors.length > 0) {
+        for (const p of ["p1", "p2"] as const) {
+            for (const { effect: gc } of globalConstraintsOf(state, p, "noDrawByEffectSource", true)) {
+                if (gc.constraint.sourceTypes.includes(effType) && srcColors.some((c) => gc.constraint.colors.includes(c))) {
+                    noteCoverage(gc, "globalConstraint")
+                    return "効果によりドローできない"
+                }
+            }
+        }
+    }
     // BS29-071：バースト効果の解決中は、青を含まない色のカードのドローを止める。
     // バースト効果そのもの（currentEffectSource.burst）だけが対象。色は「色として扱う」を含む
     // （#877 の回答⑤）。thenPay のメイン/フラッシュ効果はバースト効果そのものではないので止めない。
@@ -921,6 +938,12 @@ export function drawDenial(state: GameState, pid: PlayerId, fromDrawStep: boolea
     return null
 }
 
+// 引く側が全員「ドローできない」か。ドローだけの召喚時効果がこれで止まるときは、発揮したことにならない（Q7334。BS45-024）
+export function drawActionDenied(state: GameState, owner: PlayerId, side: "own" | "opponent" | "both" | undefined, srcColors: Color[] | undefined, srcType: CardType | undefined): boolean {
+    const pids = side === "both" ? [owner, opponentOf(owner)] : [side === "opponent" ? opponentOf(owner) : owner]
+    return pids.every((pid) => drawDenial(state, pid, false, srcColors, srcType) !== null)
+}
+
 // デッキからドローする。引けない場合は相手の勝利（デッキアウト）
 // fromDrawStep: PhaseManagerのドローステップからの呼び出しだけtrueを渡す。
 // globalConstraint "noDrawOutsideDrawStep"（BS08豚人チョウハッカイ）は、この引数がfalseの
@@ -928,7 +951,7 @@ export function drawDenial(state: GameState, pid: PlayerId, fromDrawStep: boolea
 // nth（2026-11-20）：デッキの上から nth 枚目を引く（上の nth-1 枚は残す）。デッキが nth 枚未満なら引かない
 // fromBottom（BSC28-001・013）：デッキの下から引く（ドロー制限・誘発は共通経路を通す）
 export function draw(state: GameState, pid: PlayerId, count: number, fromDrawStep?: boolean, nth?: number, burstForbiddenFor?: PlayerId, sourceType?: CardType, extraSourceTypes?: readonly CardType[], fromBottom?: boolean): void {
-    const denied = drawDenial(state, pid, fromDrawStep === true, state.currentEffectSource?.colors)
+    const denied = drawDenial(state, pid, fromDrawStep === true, state.currentEffectSource?.colors, sourceType ?? state.currentEffectSource?.type)
     if (denied !== null) {
         log(state, `${state.players[pid].name}は、${denied}ため、ドローしなかった。`)
         return
@@ -950,6 +973,11 @@ export function draw(state: GameState, pid: PlayerId, count: number, fromDrawSte
         }
     }
     const player = state.players[pid]
+    // F44-11（BS44-030 Lv2-3）：手札枚数上限を超えない枚数までに丸める（4枚で2枚ドローなら1枚だけ引く）
+    const handLimit = opponentHandLimitFor(state, pid)
+    if (handLimit !== null) {
+        count = Math.min(count, Math.max(0, handLimit.max - player.hand.length))
+    }
     if (nth !== undefined && player.deck.length < nth) {
         log(state, `${player.name}はデッキが${nth}枚に満たないため、${nth}枚目を引けなかった。`)
         return
@@ -1072,7 +1100,7 @@ export function findNexus(
     player: PlayerState,
     instanceId: string,
 ): CardInstance | undefined {
-    return player.field.nexuses.find((n) => n.instanceId === instanceId)
+    return nexusInstances(player).find((n) => n.instanceId === instanceId)
 }
 
 // pid のフィールド（スピリット/ネクサス/合体中ブレイヴ）にある instanceId の集合。
@@ -1081,7 +1109,7 @@ export function findNexus(
 // 発火対象から除くため）
 export function fieldInstanceIdsOf(state: GameState, pid: PlayerId): Set<string> {
     const p = state.players[pid]
-    return new Set([...p.field.spirits, ...p.field.ultimates, ...p.field.nexuses, ...p.field.combinedBraves, ...p.field.magics].map((s) => s.instanceId))
+    return new Set([...p.field.spirits, ...p.field.ultimates, ...nexusInstances(p), ...p.field.combinedBraves, ...p.field.magics].map((s) => s.instanceId))
 }
 
 // 両プレイヤーのスピリット（ネクサスは含まない）から instanceId を検索する。
@@ -1095,7 +1123,7 @@ export function findInstanceAnywhere(
         const hit =
             f.spirits.find((x) => x.instanceId === instanceId) ??
             f.ultimates.find((x) => x.instanceId === instanceId) ??
-            f.nexuses.find((x) => x.instanceId === instanceId) ??
+            nexusInstances(state.players[pid]).find((x) => x.instanceId === instanceId) ??
             f.combinedBraves.find((x) => x.instanceId === instanceId) ??
             f.magics.find((x) => x.instanceId === instanceId)
         if (hit) return hit
@@ -1216,6 +1244,7 @@ function fieldView(player: PlayerState, hideOwn: boolean): PlayerView["field"] {
         spirits: player.field.spirits.map((s) => forView(s, hideOwn)),
         ultimates: player.field.ultimates.map((s) => forView(s, hideOwn)),
         nexuses: player.field.nexuses.map((s) => forView(s, hideOwn)),
+        grandwalkers: player.field.grandwalkers.map((s) => forView(s, hideOwn)),
         combinedBraves: player.field.combinedBraves.map((s) => forView(s, hideOwn)),
         magics: player.field.magics.map((s) => forView(s, hideOwn)),
     }
@@ -1295,7 +1324,7 @@ function isPublicSourceCard(state: GameState, cardId: string): boolean {
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         const p = state.players[pid]
         const f = p.field
-        if ([...f.spirits, ...f.ultimates, ...f.nexuses, ...f.combinedBraves, ...f.magics, ...p.turnVirtualInstances, ...p.battleVirtualInstances, ...p.gameVirtualInstances].some((i) => i.cardId === cardId)) return true
+        if ([...f.spirits, ...f.ultimates, ...nexusInstances(p), ...f.combinedBraves, ...f.magics, ...p.turnVirtualInstances, ...p.battleVirtualInstances, ...p.gameVirtualInstances].some((i) => i.cardId === cardId)) return true
         if (p.trashCards.includes(cardId) || p.tegamoto.includes(cardId) || p.excludedCards.includes(cardId)) return true
         if (burstRevealedOf(state, pid) && p.burst === cardId) return true
         if (state.magicIdsUsedThisTurn?.[pid]?.includes(cardId)) return true
@@ -1317,7 +1346,7 @@ function publicFieldInstanceId(state: GameState, instanceId: string | null | und
     if (!instanceId) return null
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         const f = state.players[pid].field
-        if ([...f.spirits, ...f.ultimates, ...f.nexuses, ...f.combinedBraves, ...f.magics].some((i) => i.instanceId === instanceId)) return instanceId
+        if ([...f.spirits, ...f.ultimates, ...nexusInstances(state.players[pid]), ...f.combinedBraves, ...f.magics].some((i) => i.instanceId === instanceId)) return instanceId
     }
     return null
 }
@@ -1327,6 +1356,7 @@ function isHiddenOriginChoice(pc: PendingChoice): boolean {
     return (
         pc.burstActivate !== undefined ||
         pc.kagemusha !== undefined ||
+        (pc.zeroCounter !== undefined && pc.zeroCounter.stage !== "order") ||
         pc.magicEntryChoice !== undefined ||
         pc.provocationUse !== undefined ||
         pc.summonTakeover !== undefined ||
@@ -1427,7 +1457,7 @@ function pendingChoiceFor(state: GameState, viewer: Viewer): PendingChoice | nul
 function cardPickOf(state: GameState, viewer: Viewer): { cardPick?: CardPickView } {
     const pc = state.pendingChoice
     if (!pc) return {}
-    const hidden = isHiddenOriginChoice(pc) && pc.kagemusha === undefined
+    const hidden = isHiddenOriginChoice(pc) && pc.kagemusha === undefined && pc.zeroCounter?.stage !== "order"
     const cardPick = cardPickViewFor(state, viewer.kind === "player" ? viewer.pid : null, withChoiceSourceCard(state, pc), (id) => !hidden && isPublicSourceCard(state, id))
     return cardPick ? { cardPick } : {}
 }

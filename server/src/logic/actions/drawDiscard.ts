@@ -1,6 +1,8 @@
 // ドローと手札破棄アクションのハンドラ（noop を含む）
+import { nexusInstances } from "../../../../shared/rules/grandwalker"
 import { matchesPick } from "../../../../shared/rules/cardPick"
 import { handCardSelfImmune, handImmuneFor } from "../../../../shared/rules/handImmunity"
+import { cardSelfImmuneInZone } from "../../../../shared/rules/cardSelfImmunity"
 import { discardFromDeck } from "./mill"
 import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
 import type { CardInstance, CardType, Color, EffectAction, GameState, PlayerId } from "../../type"
@@ -9,7 +11,7 @@ import { entryActive } from "../../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../../shared/coverage"
 import { createInstance, draw, getCard, log, opponentOf, pushResumeFrames, pushSameEffectContinuation } from "../GameState"
 import { fireFieldEventTriggers, notifyHandDiscardedByEffect, queueHandReduced } from "../fieldEventTriggers"
-import { burstCardIgnoresEffects, fireDiscardedBurstCheck } from "../keywords/burst"
+import { burstCardIgnoresEffects, fireDiscardedBurstCheck, tryBurstReturnOnSelfDiscard } from "../keywords/burst"
 import { tryFreeSummonOnHandDiscard, bothSidesPids, countEffectCounter, drawDoubleCostSource, drawDoubleMultiplier, drawEffectBonusFor, findSpiritAny, requestActivationConfirm, requestCardChoice, requestChoice, resolveAction, spiritHasFamily, tryInteractiveCardChoice } from "../EffectModules"
 import { exhaustNexus } from "../state/exhaust"
 import { cardIsType, effectSourceTypeMatches, KEYWORDS, canDiscardHand, instanceSymbolCount, ownBurstDiscardBlocked, hasKeyword, isMagicCard } from "../../../../shared/rules"
@@ -23,7 +25,7 @@ import { recordDrawn, recordMoved } from "../record"
 export function ownHandDiscardModFor(state: GameState, owner: PlayerId, srcColors: Color[] | undefined, srcType: CardType | undefined, srcExtraTypes?: CardType[]): number {
     const player = state.players[owner]
     let mod = 0
-    for (const source of [...battlers(player), ...player.field.nexuses]) {
+    for (const source of [...battlers(player), ...nexusInstances(player)]) {
         const level = currentLevel(source).level
         for (const effect of getCard(source.cardId).effects) {
             if (effect.kind !== "ownHandDiscardMod") continue
@@ -193,7 +195,10 @@ function discardHandAndTegamotoDownTo(ctx: ActionCtx, action: StandardDiscardAct
         const zone = chosenOption.startsWith("手札：") ? "hand" : "tegamoto"
         const cardName = chosenOption.slice(3)
         const pool = zone === "hand" ? (handUsable ? target.hand : []) : target.tegamoto
-        const idx = pool.findIndex((id) => getCard(id).name === cardName && (zone !== "hand" || !isHandCardSelfImmune(state, owner, targetPid, id)))
+        const idx = pool.findIndex((id) =>
+            getCard(id).name === cardName &&
+            (zone === "hand" ? !isHandCardSelfImmune(state, owner, targetPid, id) : !cardSelfImmuneInZone(state, targetPid, id, "tegamoto", owner)),
+        )
         if (idx >= 0) {
             const [cardId] = pool.splice(idx, 1)
             if (cardId !== undefined) {
@@ -208,6 +213,7 @@ function discardHandAndTegamotoDownTo(ctx: ActionCtx, action: StandardDiscardAct
         }
     }
     const discardableHand = handUsable ? target.hand.filter((id) => !isHandCardSelfImmune(state, owner, targetPid, id)) : []
+    const discardableTegamoto = target.tegamoto.filter((id) => !cardSelfImmuneInZone(state, targetPid, id, "tegamoto", owner))
     const total = (handUsable ? target.hand.length : 0) + target.tegamoto.length
     const remaining = total - downTo
     if (remaining <= 0) {
@@ -219,7 +225,7 @@ function discardHandAndTegamotoDownTo(ctx: ActionCtx, action: StandardDiscardAct
     }
     const options = [
         ...discardableHand.map((id) => `手札：${getCard(id).name}`),
-        ...target.tegamoto.map((id) => `手元：${getCard(id).name}`),
+        ...discardableTegamoto.map((id) => `手元：${getCard(id).name}`),
     ]
     if (options.length === 0) {
         if (handUsable) {
@@ -242,7 +248,7 @@ function discardHandAndTegamotoDownTo(ctx: ActionCtx, action: StandardDiscardAct
             options,
             undefined,
             undefined,
-            { optionCards: [...discardableHand.map((cardId) => ({ cardId, zone: "hand" as const })), ...target.tegamoto.map((cardId) => ({ cardId, zone: "tegamoto" as const }))] },
+            { optionCards: [...discardableHand.map((cardId) => ({ cardId, zone: "hand" as const })), ...discardableTegamoto.map((cardId) => ({ cardId, zone: "tegamoto" as const }))] },
         )
         return
     }
@@ -255,14 +261,20 @@ function discardHandAndTegamotoDownTo(ctx: ActionCtx, action: StandardDiscardAct
             }
             return -1
         })() : -1
-        if (handIdx < 0 && target.tegamoto.length === 0) {
+        const tegamotoIdx = (() => {
+            for (let j = target.tegamoto.length - 1; j >= 0; j--) {
+                if (!cardSelfImmuneInZone(state, targetPid, target.tegamoto[j]!, "tegamoto", owner)) return j
+            }
+            return -1
+        })()
+        if (handIdx < 0 && tegamotoIdx < 0) {
             if (handUsable) {
                 revealSelfImmuneHandCards(state, targetPid, sourceName, target.hand.filter((id) => isHandCardSelfImmune(state, owner, targetPid, id)))
             }
             break
         }
         const fromHand = handIdx >= 0
-        const cardId = fromHand ? target.hand.splice(handIdx, 1)[0]! : target.tegamoto.pop()!
+        const cardId = fromHand ? target.hand.splice(handIdx, 1)[0]! : target.tegamoto.splice(tegamotoIdx, 1)[0]!
         target.trashCards.push(cardId)
         recordMoved(state, [cardId])
         log(state, `${target.name}は${fromHand ? "手札" : "手元"}「${getCard(cardId).name}」を破棄した。`)
@@ -303,7 +315,7 @@ function discardBothHands(ctx: ActionCtx, action: StandardDiscardAction): void {
 export function canDiscardBurstOf(state: GameState, pid: PlayerId, discarderPid: PlayerId): boolean {
     const cardId = state.players[pid].burst
     if (cardId === null) return false
-    if (burstCardIgnoresEffects(cardId)) return false
+    if (burstCardIgnoresEffects(state, pid, cardId, discarderPid)) return false
     if (discarderPid !== pid && isBurstSetDiscardImmune(state, pid, cardId)) return false
     if (ownBurstDiscardBlocked(state, pid)) return false
     return true
@@ -321,7 +333,7 @@ export function discardBurstOf(state: GameState, pid: PlayerId, sourceName: stri
     // 内容は公開される（ログに名前を出す）。破棄の誘発（ownBurstDiscardedByOpponent 等）は出さない。
     // 相手の効果を受けないバーストは戻せない（Q11483）
     if (dest === "hand") {
-        if (burstCardIgnoresEffects(cardId)) {
+        if (burstCardIgnoresEffects(state, pid, cardId, discarderPid)) {
             recordMoved(state, [])
             log(state, `${sourceName}：${player.name}のバースト「${getCard(cardId).name}」は効果を受けないため、表にして確認させた後、再び裏向きでセットした。`)
             return
@@ -334,8 +346,8 @@ export function discardBurstOf(state: GameState, pid: PlayerId, sourceName: stri
         log(state, `${sourceName}：${player.name}のバースト「${getCard(cardId).name}」を手札に戻した。`)
         return
     }
-    // BS43-071：セットしているこのカードは一切の効果を受けない（Q7010・Q7013：自分の効果も相手の効果も受けず、表にして確認させた後、再び裏向きでセットする）
-    if (burstCardIgnoresEffects(cardId)) {
+    // BS43-071・BS44-012：セットしているこのカードは効果を受けない（Q7010・Q7013・Q7168：表にして確認させた後、再び裏向きでセットする）
+    if (burstCardIgnoresEffects(state, pid, cardId, discarderPid)) {
         recordMoved(state, [])
         log(state, `${sourceName}：${player.name}のバースト「${getCard(cardId).name}」は効果を受けないため、表にして確認させた後、再び裏向きでセットした。`)
         return
@@ -360,7 +372,10 @@ export function discardBurstOf(state: GameState, pid: PlayerId, sourceName: stri
     log(state, `${sourceName}：${player.name}のバーストを破棄した。`)
     // 「セットしている自分のバーストが相手によって破棄されたとき」（BS28）。自分の効果・自分のコストでの破棄では出ない。
     // バーストの発動・オープン・召喚でエリアを空にする場合は破棄ではないので、ここ（discard アクション）からだけ出す
-    if (discarderPid === pid) return
+    if (discarderPid === pid) {
+        tryBurstReturnOnSelfDiscard(state, pid, cardId)
+        return
+    }
     if (sourceInst !== null && sourceInst !== undefined) (sourceInst.burstsDiscardedBySelf ??= []).push(cardId)
     // 破棄されたカード自身は場にいないので、仮想発生源を発生源として渡す（043-1 の selfOnly が働くため。grant.ts の pushVirtualSource と同じ形）
     const virtualInst = createInstance(cardId, state.turn, 0)
@@ -370,16 +385,21 @@ export function discardBurstOf(state: GameState, pid: PlayerId, sourceName: stri
     fireDiscardedBurstCheck(state, pid, cardId)
 }
 
-function discardTegamotoOf(state: GameState, pid: PlayerId, sourceName: string): void {
+function discardTegamotoOf(state: GameState, pid: PlayerId, sourceName: string, effectOwnerPid: PlayerId): void {
     const target = state.players[pid]
-    const ids = [...target.tegamoto]
+    const kept: string[] = []
+    const ids: string[] = []
+    for (const id of target.tegamoto) {
+        if (cardSelfImmuneInZone(state, pid, id, "tegamoto", effectOwnerPid)) kept.push(id)
+        else ids.push(id)
+    }
     recordMoved(state, ids)
     if (ids.length === 0) {
-        log(state, `${sourceName}：${target.name}の手元にカードがなかった。`)
+        log(state, `${sourceName}：${target.name}の手元に破棄できるカードがなかった。`)
         return
     }
     target.trashCards.push(...ids)
-    target.tegamoto = []
+    target.tegamoto = kept
     log(state, `${sourceName}：${target.name}の手元「${ids.map((id) => getCard(id).name).join("、")}」を破棄した。`)
 }
 
@@ -388,12 +408,12 @@ function discardTegamotoCount(ctx: ActionCtx, action: Extract<DiscardAction, { d
     const { state, owner, self, sourceName } = ctx
     const target = state.players[pid]
     if (action.count === "all") {
-        discardTegamotoOf(state, pid, sourceName)
+        discardTegamotoOf(state, pid, sourceName, owner)
         return
     }
     // 選択の再入：直前に選ばれた1枚（targetInstanceId）をトラッシュへ移して残り枚数を数える
     if (ctx.targetInstanceId !== undefined) {
-        const i = target.tegamoto.indexOf(ctx.targetInstanceId)
+        const i = target.tegamoto.findIndex((id) => id === ctx.targetInstanceId && !cardSelfImmuneInZone(state, pid, id, "tegamoto", owner))
         if (i >= 0) {
             const [cardId] = target.tegamoto.splice(i, 1)
             if (cardId !== undefined) {
@@ -404,15 +424,18 @@ function discardTegamotoCount(ctx: ActionCtx, action: Extract<DiscardAction, { d
         }
     }
     const count = action.count ?? 1
-    if (count <= 0 || target.tegamoto.length === 0) {
+    const eligibleIndices = target.tegamoto
+        .map((id, i) => ({ id, i }))
+        .filter(({ id }) => !cardSelfImmuneInZone(state, pid, id, "tegamoto", owner))
+    if (count <= 0 || eligibleIndices.length === 0) {
         if (ctx.targetInstanceId === undefined) {
             recordMoved(state, [])
-            log(state, `${sourceName}：${target.name}の手元にカードがなかった。`)
+            log(state, `${sourceName}：${target.name}の手元に破棄できるカードがなかった。`)
         }
         return
     }
-    if (target.tegamoto.length <= count) {
-        discardTegamotoOf(state, pid, sourceName)
+    if (eligibleIndices.length <= count) {
+        discardTegamotoOf(state, pid, sourceName, owner)
         return
     }
     if (state.interactiveTargets) {
@@ -420,7 +443,7 @@ function discardTegamotoCount(ctx: ActionCtx, action: Extract<DiscardAction, { d
             state,
             owner,
             `${sourceName}：破棄する手元のカードを選んでください（あと${count}枚）`,
-            [...target.tegamoto],
+            eligibleIndices.map((e) => e.id),
             false,
             { ...action, count: count - 1 },
             self,
@@ -428,7 +451,7 @@ function discardTegamotoCount(ctx: ActionCtx, action: Extract<DiscardAction, { d
         return
     }
     // 非対話の自動選択はコスト最大から（決定的簡略化）。手元は cardId の配列で同名が並ぶので番号で扱う
-    const indices = target.tegamoto.map((_, i) => i).sort((a, b) => getCard(target.tegamoto[b]!).cost - getCard(target.tegamoto[a]!).cost).slice(0, count)
+    const indices = eligibleIndices.map((e) => e.i).sort((a, b) => getCard(target.tegamoto[b]!).cost - getCard(target.tegamoto[a]!).cost).slice(0, count)
     const ids = indices.map((i) => target.tegamoto[i]!)
     for (const i of indices.sort((a, b) => b - a)) target.tegamoto.splice(i, 1)
     target.trashCards.push(...ids)
@@ -443,7 +466,7 @@ function discardTegamotoEither(ctx: ActionCtx, action: Extract<DiscardAction, { 
         const targetPid: PlayerId = chosenOption.startsWith("自分：") ? owner : opp
         const cardName = chosenOption.slice(3)
         const target = state.players[targetPid]
-        const idx = target.tegamoto.findIndex((id) => getCard(id).name === cardName)
+        const idx = target.tegamoto.findIndex((id) => getCard(id).name === cardName && !cardSelfImmuneInZone(state, targetPid, id, "tegamoto", owner))
         if (idx >= 0) {
             const [cardId] = target.tegamoto.splice(idx, 1)
             if (cardId !== undefined) {
@@ -456,8 +479,12 @@ function discardTegamotoEither(ctx: ActionCtx, action: Extract<DiscardAction, { 
         recordMoved(state, [])
         return
     }
-    const oppCards = state.players[opp].tegamoto.map((id, idx) => ({ pid: opp, id, idx, label: `相手：${getCard(id).name}` }))
-    const ownCards = state.players[owner].tegamoto.map((id, idx) => ({ pid: owner, id, idx, label: `自分：${getCard(id).name}` }))
+    const oppCards = state.players[opp].tegamoto
+        .map((id, idx) => ({ pid: opp, id, idx, label: `相手：${getCard(id).name}` }))
+        .filter((e) => !cardSelfImmuneInZone(state, opp, e.id, "tegamoto", owner))
+    const ownCards = state.players[owner].tegamoto
+        .map((id, idx) => ({ pid: owner, id, idx, label: `自分：${getCard(id).name}` }))
+        .filter((e) => !cardSelfImmuneInZone(state, owner, e.id, "tegamoto", owner))
     const all = [...oppCards, ...ownCards]
     if (all.length === 0) {
         recordMoved(state, [])
@@ -523,7 +550,7 @@ const discardHandler: ActionHandler<"discard"> = (ctx, action) => {
     for (const pid of [owner, opp]) {
         if (!sides.includes(pid)) continue
         if (action.from === "burst") discardBurstOf(state, pid, sourceName, owner, action.dest, ctx.self)
-        else if (action.count === "all") discardTegamotoOf(state, pid, sourceName)
+        else if (action.count === "all") discardTegamotoOf(state, pid, sourceName, owner)
         else discardTegamotoCount(ctx, action, pid)
     }
 }
@@ -1155,8 +1182,15 @@ const simultaneousHandDiscardHandler: ActionHandler<"simultaneousHandDiscard"> =
     askOpponentOrFinish(ownerIdx)
 }
 
+const addDrawStepCountHandler: ActionHandler<"addDrawStepCount"> = (ctx, action) => {
+    const { state, sourceName } = ctx
+    state.drawStepExtraCount = (state.drawStepExtraCount ?? 0) + action.amount
+    log(state, `${sourceName}：このドローステップのドロー枚数を+${action.amount}枚する。`)
+}
+
 const handlers = {
     draw: drawHandler,
+    addDrawStepCount: addDrawStepCountHandler,
     discard: discardHandler,
     simultaneousHandDiscard: simultaneousHandDiscardHandler,
     randomOpponentHandMagicDiscard: randomOpponentHandMagicDiscardHandler,

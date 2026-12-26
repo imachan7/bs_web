@@ -1,4 +1,5 @@
 // 手札からのネクサスの配置（メインステップの「ネクサスの配置」）。効果による配置は actions の deployNexus。
+import { placeNexusOnField } from "./nexusZone"
 import { presentSoulCoreTrashedHandCards, resolveSoulCoreTrashedHandItems } from "./handFreeSummon"
 import type { GameState, PaySource, PlayerId } from "../type"
 import { queueHandReduced } from "./fieldEventTriggers"
@@ -49,7 +50,7 @@ export function doSetNexus(
     queueHandReduced(state, pid, 1)
 
     const nexusInst = createInstance(cardId, state.turn, maintain)
-    player.field.nexuses.push(nexusInst)
+    placeNexusOnField(player, nexusInst)
     if (placeSoulOnNexus && placeSoulCoreOnSummoned(player, nexusInst)) {
         log(state, `${player.name}はリザーブの[ソウルコア]を${card.name}の維持コアとして置いた。`)
     }
@@ -60,7 +61,7 @@ export function doSetNexus(
     // 2026-08-28 発覚：以前はここで onSummon を発火しておらず、ネクサスの『配置時』効果が実戦で一度も発揮されなかった。
     // ownSpiritSummoned のフィールドイベントは field.spirits だけが対象でネクサスには意図的に効かないため、スピリットとは別の経路
     const presentedHand = soulTrashed ? presentSoulCoreTrashedHandCards(state, pid) : undefined
-    fireNexusDeployed(state, pid, nexusInst, true, soulTrashed)
+    fireNexusDeployed(state, pid, nexusInst, [], true, soulTrashed)
     if (soulTrashed && !state.winner) {
         if (state.pendingChoice) {
             pushResumeFrames(state, [

@@ -7,22 +7,33 @@ import type { ActionHandler } from "./actions/types"
 import { noteCoverage } from "../../../shared/coverage"
 import { effectiveCost } from "../../../shared/cost"
 import { battlers, effectSources, handCardBanned, timedAllFlashLocked, timedFlashLocked } from "../../../shared/rules"
+import { isEffectPayPaid, resolveEffectPay } from "../../../shared/rules/effectPay"
 import { entryActive } from "../../../shared/rules/effectStop"
+import { summonMinCores } from "../../../shared/rules/summonLevelCost"
+import { summonVoidToll } from "../../../shared/rules/summonToll"
 import { returnSpiritToDeckBottom } from "./bounce"
 import { bounceDenial } from "./bounceGate"
+import { costSpendableField } from "./coreGate"
 import { currentLevel, getCard, log, pushResumeFrames } from "./GameState"
 import { applyMoveKourinOrigin } from "./keywords/kourin"
 import { effectMagicUseDenial, useMagicByEffect } from "./magic/effectUse"
 import { canPayMagicCost, payMagicCostThenResolve } from "./magic/payThenResolve"
+import { summonFreeFromHandIndex } from "./summon"
+import { summonDenial } from "./summonGate"
 import { requestChoice } from "./targeting"
 import { millAllowed, millDeck } from "./zones/mill"
 import { tryLifeLossRevealGuard } from "./lifeGate"
 
 const DECLINE_DISCARD = "破棄しない（ライフを減らす）"
 const DECLINE_USE = "使わない（ライフを減らす）"
-const isDeclineOption = (opt: string | undefined): boolean => opt === undefined || opt === DECLINE_DISCARD || opt === DECLINE_USE
+const DECLINE_SUMMON = "召喚しない（ライフを減らす）"
+const isDeclineOption = (opt: string | undefined): boolean => opt === undefined || opt === DECLINE_DISCARD || opt === DECLINE_USE || opt === DECLINE_SUMMON
 const declineOptionFor = (candidates: GuardCandidate[]): string =>
-    candidates.every((c) => c.kind === "freeMagic") ? DECLINE_USE : DECLINE_DISCARD
+    candidates.every((c) => c.kind === "freeMagic")
+        ? DECLINE_USE
+        : candidates.every((c) => c.kind === "handSummon")
+          ? DECLINE_SUMMON
+          : DECLINE_DISCARD
 
 export type HandLifeGuardThenPay = { pid: PlayerId; cardId: string; timing: "flash" | "main" }
 
@@ -39,7 +50,15 @@ type GuardCandidate =
           kind: "handDiscard"
           index: number
           cardId: string
-          effect: Extract<EffectDef, { kind: "beforeOwnLifeDamagedFromHand" }>
+          effect: Extract<EffectDef, { kind: "beforeOwnLifeDamagedFromHand"; mode?: never }>
+          name: string
+          label: string
+      }
+    | {
+          kind: "handSummon"
+          index: number
+          cardId: string
+          effect: Extract<EffectDef, { kind: "beforeOwnLifeDamagedFromHand"; mode: "summon" }>
           name: string
           label: string
       }
@@ -108,7 +127,7 @@ function guardCandidates(
             const cardId = player.hand[i]!
             if (handCardBanned(state, targetPid, cardId) !== null) continue
             const data = getCard(cardId)
-            const effect = data.effects.find((e): e is Extract<EffectDef, { kind: "beforeOwnLifeDamagedFromHand" }> => e.kind === "beforeOwnLifeDamagedFromHand")
+            const effect = data.effects.find((e): e is Extract<EffectDef, { kind: "beforeOwnLifeDamagedFromHand"; mode?: never }> => e.kind === "beforeOwnLifeDamagedFromHand" && e.mode === undefined)
             if (!effect) continue
             const label =
                 effect.maxDamage <= 0
@@ -116,6 +135,24 @@ function guardCandidates(
                     : `手札の${data.name}を破棄してライフ減少を${effect.maxDamage}に抑える`
             list.push({ kind: "handDiscard", index: i, cardId, effect, name: data.name, label })
         }
+    }
+    // BS44-048（beforeOwnLifeDamagedFromHand mode:"summon"）：相手によって自分のライフが1度に minLoss 以上減るとき、手札から pay で召喚してライフ減少を防ぐ（Q7227・Q7228）
+    for (let i = 0; i < player.hand.length; i++) {
+        const cardId = player.hand[i]!
+        if (handCardBanned(state, targetPid, cardId) !== null) continue
+        const data = getCard(cardId)
+        const effect = data.effects.find((e): e is Extract<EffectDef, { kind: "beforeOwnLifeDamagedFromHand"; mode: "summon" }> => e.kind === "beforeOwnLifeDamagedFromHand" && e.mode === "summon")
+        if (!effect || plannedLoss < effect.minLoss) continue
+        if (effect.ownTrashMonoColor !== undefined) {
+            if (player.trashCards.length === 0) continue
+            const mono = effect.ownTrashMonoColor
+            if (!player.trashCards.every((tid) => { const cs = getCard(tid).colors; return cs.length === 1 && cs[0] === mono })) continue
+        }
+        const paid = isEffectPayPaid(effect.pay)
+        if (summonDenial(state, { pid: targetPid, cardId, from: "hand", cause: "effect", ...(paid ? { paid: true as const } : {}) }) !== null) continue
+        const { cost } = resolveEffectPay(state, targetPid, data, effect.pay, { fromHand: true, effectSummon: true })
+        if (player.reserve + costSpendableField(state, targetPid) < summonMinCores(state, targetPid, data) + cost + summonVoidToll(state, data, targetPid)) continue
+        list.push({ kind: "handSummon", index: i, cardId, effect, name: data.name, label: `手札の${data.name}をコスト${cost}支払って召喚しライフを守る` })
     }
     for (const source of effectSources(state, targetPid)) {
         const level = currentLevel(source).level
@@ -207,6 +244,14 @@ function applyGuardCandidate(
         log(state, `${player.name}は手元の${data.name}を破棄し、効果によるライフの減少を防いだ。`)
         return { kind: "guarded" }
     }
+    if (c.kind === "handSummon") {
+        const cardId = player.hand[c.index]
+        if (cardId === undefined) return { kind: "none" }
+        noteCoverage(c.effect, "beforeOwnLifeDamagedFromHand")
+        log(state, `${player.name}は手札の${c.name}を召喚してライフの減少を防いだ。`)
+        summonFreeFromHandIndex(state, targetPid, c.name, c.index, undefined, { effectPay: c.effect.pay })
+        return { kind: "guarded" }
+    }
     if (c.kind === "handDiscard") {
         const cardId = player.hand[c.index]
         if (cardId === undefined) return { kind: "none" }
@@ -274,6 +319,8 @@ function guardCardOf(c: GuardCandidate): OptionCard {
             return { cardId: c.cardId, zone: "tegamoto", note: "手元から破棄" }
         case "handDiscard":
             return { cardId: c.cardId, zone: "hand", note: "手札から破棄" }
+        case "handSummon":
+            return { cardId: c.cardId, zone: "hand", note: "手札から召喚" }
         case "freeMagic":
             return { cardId: c.cardId, zone: "hand", note: "使用する" }
         case "deckMill":

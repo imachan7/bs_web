@@ -1,4 +1,5 @@
 // ネクサスの数を数えるときの重み（countAsMultiple のネクサス版）
+import { referencedNexuses } from "./grandwalker"
 import type { CardInstance, CardType, PlayerId } from "../../server/src/type"
 import type { Board } from "../board"
 import { card } from "../cardDb"
@@ -40,7 +41,7 @@ export function countNexusesWeighted(
     countingSourceType?: CardType,
 ): number {
     let total = 0
-    for (const n of board.players[ownerPid].field.nexuses) {
+    for (const n of referencedNexuses(board.players[ownerPid])) {
         if (!predicate(n)) continue
         total += nexusCountWeight(board, ownerPid, n, countingSourceType)
     }

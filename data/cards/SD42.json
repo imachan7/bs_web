@@ -575,6 +575,7 @@
       {
         "id": "SD42-008-e1",
         "kind": "freeSummonFromHand",
+        "pay": "free",
         "event": "ownSpiritDestroyed",
         "levels": null,
         "cause": {
@@ -957,6 +958,7 @@
     "cardId": "SD42-013",
     "name": "マシンディケイダー",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "red"
     ],

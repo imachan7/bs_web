@@ -1,4 +1,5 @@
 // 対戦中のクリック操作：手札・スピリットを押したときの召喚・アタック・選択の応答
+import { nexusKindRules } from "../../../shared/rules/grandwalker"
 import type { CardData, GameAction, GameView, PaySource } from "../../../server/src/type"
 import { accelOf, battlers, ownHandKeyword, onlyColors, magicEffectsOf } from "../../../shared/rules"
 import { handUsageOptions, handUseDenialReason, tegamotoUsageOptions, type HandUsageOption } from "../../../shared/rules/handUsage"
@@ -385,7 +386,7 @@ export function tryPlay(handIndex: number, card: CardData, targetInstanceId: str
 
         // 維持コアより1個でも多く置けるなら選択を出す（Lv の境目以外の数も置けるように。2026-11-24 ユーザー決定：案B）
         const minCores = summonMinCores(view, view.you, card)
-        const extraPlaceable = reserve + fieldCores >= cost + minCores + 1
+        const extraPlaceable = nexusKindRules(card.cardId).coresMovable && reserve + fieldCores >= cost + minCores + 1
         const reserveOnlyOk = ui.payMode === "auto" && !altAvailable && reserve - (soulInReserve ? 1 : 0) >= (isSoulSoku ? cost - 1 : cost) + minCores
         // 選べるときも Lv の画面は出さず、支払いのシートの②で選ぶ（Lv のボタンは1回押すと召喚まで進み、ほかの道と動きが違った。2026-11-25 ユーザー指摘）
         // PC は選ぶものが無くても1回シートを挟む（手札を1回押しただけで召喚まで進んでいた。2026-11-25 ユーザー指摘）。

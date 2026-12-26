@@ -111,6 +111,8 @@ export const KEYWORD_REGISTRY = {
     jumetsugeki: { label: "呪滅撃", grant: "engine", vfx: { caption: "ライフ貫通の呪い", color: "#A24FD4", style: "curse" } },
     // BS32-031〜。挙動は targetRedirect（to:"summoned", summonFrom:"hand", keyword:"kagemusha"）
     kagemusha: { label: "影武者", grant: "labelOnly", labeled: true, vfx: { caption: "手札から召喚し対象を付け替え", color: "#5A6B8A", style: "speed" } },
+    // BS44〜。挙動は pay（cost: takeGrandwalkerCores to:"self"）。【小界放】とは別枠
+    kaihou: { label: "界放", grant: "labelOnly", labeled: true, vfx: { caption: "創界神のコアを置いて発揮", color: "#E6A635", style: "awaken" } },
     // BS32。挙動は triggered の pay→activateBurstIgnoringCondition
     kido: { label: "起導", grant: "paired", labeled: true, vfx: { caption: "Sバーストをただちに発動", color: "#D9432F", style: "clash" } },
     // BS42-CP04〜09。挙動は step（attack/own・selfHasSoulCore）の kourinByEffect（soul:"asPrinted"・condition:"asPrinted"。Q6855〜Q6875）
@@ -206,6 +208,8 @@ export const KEYWORD_REGISTRY = {
     shinRenjin: { label: "真・連刃", grant: "labelOnly", vfx: { caption: "2体まで指定して同時にアタック", color: "#D9432F", style: "clash" } },
     // 【聖命】とは別枠（Q4903）
     shinseimei: { label: "神聖命", grant: "labelOnly", labeled: true, vfx: { caption: "ライフ回復", color: "#E0B642", style: "holy" } },
+    // BS44〜。挙動は pay（cost: takeGrandwalkerCores to:"self"）。【界放】とは別枠（【界放】として扱わない）
+    shoKaihou: { label: "小界放", grant: "labelOnly", labeled: true, vfx: { caption: "創界神のコアを置いて発揮", color: "#D4A64A", style: "awaken" } },
     // BS25。宣言エントリの shoraiCosts＋keywords/shorai.ts
     shorai: { label: "招雷", grant: "labelOnly", vfx: { caption: "破壊とともに召喚", color: "#2F80C7", style: "ambush" } },
     // 手札からの召喚判定はカード静的＋handKeywordGrant
@@ -244,6 +248,8 @@ export const KEYWORD_REGISTRY = {
     yamiOugiJigoku: { label: "闇奥義・地獄", grant: "labelOnly", labeled: true, vfx: { caption: "指定色カードのみで相手を封じる", color: "#4E8F56", style: "curse" } },
     // BS42-X02。挙動は triggered の keyword ラベル。条件は ownCardsOnlyColor（field+tegamoto）
     yamiOugiTengoku: { label: "闇奥義・天獄", grant: "labelOnly", labeled: true, vfx: { caption: "紫のカードのみでライフを奪う", color: "#7B4BA8", style: "curse" } },
+    // マジックは kind:"magic" timing:"zeroCounter" に付与（logic/zeroCounter.ts）
+    zeroCounter: { label: "ゼロカウンター", grant: "labelOnly", labeled: true, vfx: { caption: "無償召喚に割り込む", color: "#7A9CC6", style: "speed" } },
     // 26系。起動効果（activated）の keyword ラベル
     zofuku: { label: "増幅", grant: "labelOnly", labeled: true, vfx: { caption: "効果増幅", color: "#D95A38", style: "awaken" } },
     // 挙動は triggered（onSummon）の sequence（revealOpen 2→moveCards summonedBy:"zoushoku"。#1557）

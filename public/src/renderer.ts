@@ -1,4 +1,5 @@
 // 受け取った状態をDOMへ反映する描画処理
+import { nexusInstances } from "../../shared/rules/grandwalker"
 import { isWaiting } from "../../shared/rules/waiting"
 import { nextStep } from "../../shared/rules/stepOrder"
 import { renderPhaseBar } from "./ui/phaseBar"
@@ -339,15 +340,19 @@ function eventBannerText(ev: GameEvent, you: PlayerId): string | null {
             return null // 詳しい表示（showDetailBanner）で出す
         case "braveRemained":
             return tr`${trMessage(ev.cardName)}を残した`
+        case "coreFlow":
+            return null
+        case "kourin":
+            return null
     }
 }
 
 // マジックの効果文から、使ったタイミングの部分（「フラッシュ：」以下など）だけを取り出す
-function magicEffectText(cardId: string, timing: "main" | "flash" | "triggerCounter" | undefined): string {
+function magicEffectText(cardId: string, timing: "main" | "flash" | "triggerCounter" | "zeroCounter" | undefined): string {
     return displayEffectSection(master(cardId), (text) => {
         if (timing === undefined) return text
         // 【トリガーカウンター】で発揮するのは「■」の行だけ（フラッシュ効果は発揮しない）
-        if (timing === "triggerCounter") {
+        if (timing === "triggerCounter" || timing === "zeroCounter") {
             const m = text.match(/■([\s\S]*?)(?=(メイン|フラッシュ)：|$)/)
             return m ? m[1]!.trim() : text
         }
@@ -750,13 +755,15 @@ function processNewEvents(view: GameView): Set<PlayerId> {
                 kind: "magic",
                 mine,
                 // 「メイン」はステップ名バッジと重複するため見出しには付けない
-                title: ev.timing === "triggerCounter"
-                    ? tr`${owner}が ${name} を【トリガーカウンター】で使用`
+                title: ev.timing === "zeroCounter"
+                    ? tr`${owner}が ${name} を【ゼロカウンター】で使用`
+                    : ev.timing === "triggerCounter"
+                      ? tr`${owner}が ${name} を【トリガーカウンター】で使用`
                     : ev.timing === "flash"
                       ? tr`${owner}が ${name} を使用（フラッシュ）`
                       : tr`${owner}が ${name} を使用`,
                 body: ev.cardId !== undefined ? magicEffectText(ev.cardId, ev.timing) : "",
-                icon: ev.timing === "triggerCounter" ? "flash" : ev.timing,
+                icon: ev.timing === "triggerCounter" || ev.timing === "zeroCounter" ? "flash" : ev.timing,
                 cardId: ev.cardId,
                 logAt: ev.logAt,
                 phaseOverride: ev.timing === "main" && !view.secondMainStep && !view.extraMainStep ? "main" : undefined,
@@ -831,7 +838,7 @@ function flushPendingLeaves(view: GameView, vfxHandled: boolean): void {
     const onField = new Map<string, CardInstance>()
     for (const pid of ["p1", "p2"] as const) {
         const f = view.players[pid].field
-        for (const inst of [...f.spirits, ...f.ultimates, ...f.nexuses, ...f.combinedBraves, ...(f.magics ?? [])]) onField.set(inst.instanceId, inst)
+        for (const inst of [...f.spirits, ...f.ultimates, ...nexusInstances(view.players[pid]), ...f.combinedBraves, ...(f.magics ?? [])]) onField.set(inst.instanceId, inst)
     }
     for (const [id, kind] of pendingLeaves) {
         const inst = onField.get(id)
@@ -1233,15 +1240,15 @@ export function render(view: GameView, ui: UiState): void {
         show("choice-options", true)
     } else if (ui.abilitySelect) {
         // 起動能力が複数ある個体：発生源ごとに1ボタン（#772）
-        const host = [...battlers(view.players[view.you]), ...view.players[view.you].field.nexuses].find((s) => s.instanceId === ui.abilitySelect?.hostInstanceId)
+        const host = [...battlers(view.players[view.you]), ...nexusInstances(view.players[view.you])].find((s) => s.instanceId === ui.abilitySelect?.hostInstanceId)
         if (host) {
-            for (const ability of activatableAbilities(view, view.you, host)) {
+            for (const [ability, sameSource] of activatableAbilities(view, view.you, host).map((a, _, all) => [a, all.filter((b) => b.instanceId === a.instanceId).length] as const)) {
                 const sourceId = ability.instanceId ?? host.instanceId
                 const source = [...battlers(view.players[view.you]), ...view.players[view.you].field.combinedBraves].find((s) => s.instanceId === sourceId)
                 const b = document.createElement("button")
                 b.dataset.abilityPick = sourceId
                 b.dataset.effect = ability.effectId
-                b.textContent = tr`${cardName(master(source?.cardId ?? host.cardId))}の効果`
+                b.textContent = tr`${cardName(master(source?.cardId ?? host.cardId))}の効果` + (sameSource > 1 ? `（${trMessage(ability.costLabel)}）` : "")
                 b.title = trMessage(ability.costLabel)
                 choiceOptionsEl.appendChild(b)
             }

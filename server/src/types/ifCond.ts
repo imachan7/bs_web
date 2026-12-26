@@ -1,6 +1,6 @@
 // if アクションの条件。effectAction.ts から移した。
 
-import type { BurstDestroyedCond, CardType, Color, EffectCounter, TargetFilter } from "../type"
+import type { BurstDestroyedCond, CardType, Color, EffectCounter, SymbolMark, TargetFilter } from "../type"
 import type { CardPick } from "./cardPick"
 import type { SummonedFrom } from "./cardInstance"
 import type { SoulCoreZoneCond } from "./soulCoreCond"
@@ -45,8 +45,10 @@ export type IfCond =
     | { opponentMainStepNow: true }
     | { count: EffectCounter; atLeast?: number; atMost?: number }
     | { event: { destroyedColor: Color } | { targetBpAtLeast: number } }
+    | { ownCardsOnlyColor: { zones: ("field" | "tegamoto" | "trash")[]; color: Color; atLeast: number }; keyword?: "yamiOugiJigoku" | "yamiOugiTengoku" } // 【闇奥義・地獄/天獄】の枝条件（BS47-X05-2）。keyword は効果エントリの keyword で、BS44-053 の条件無視が効く範囲をこの枝だけに限る
     | { ownAllHaveTeam: string }
     | { ownAllHaveFamily: string }
+    | { ownFieldSymbolsOnly: SymbolMark[] } // 自分のフィールドに指定マークのシンボルしかない（0個は不成立。BS46-058-2）
     | { ownTeamAtLeast: { team: string; count: number; restedOnly?: true } }
     | { ownFamilyNameKindsAtLeast: { family: string; count: number } }
     | { selfHasSoulCore: true }

@@ -1,5 +1,7 @@
 // スピリットを手札・デッキに戻す（バウンス）：戻す待機・「戻るとき／戻ったとき」の誘発・まとめての移動
+import { nexusInstances } from "../../../shared/rules/grandwalker"
 import { isReturnWaiting } from "../../../shared/rules/waiting"
+import { cardSelfCantReturnOrSwap } from "../../../shared/rules/cardSelfImmunity"
 import { bounceDenial, bounceRedirectToDeckBottom, reviveOnReturnStay } from "./bounceGate"
 import { suspendBounceRedirectChoiceIfNeeded } from "./bounceRedirectChoice"
 import { suspendBounceStayChoiceIfNeeded } from "./bounceStayChoice"
@@ -114,7 +116,7 @@ export function flushBounces(state: GameState, order?: string[], declined?: stri
     if (state.currentEffectSource?.effectId !== undefined) {
         order?.forEach((id, i) => {
             for (const pid of ["p1", "p2"] as PlayerId[]) {
-                const inst = findBattler(state.players[pid], id) ?? state.players[pid].field.nexuses.find((n) => n.instanceId === id)
+                const inst = findBattler(state.players[pid], id) ?? nexusInstances(state.players[pid]).find((n) => n.instanceId === id)
                 const w = inst?.waiting
                 if (w?.kind === "return") w.rank = i
             }
@@ -124,7 +126,7 @@ export function flushBounces(state: GameState, order?: string[], declined?: stri
     const fresh: { pid: PlayerId; inst: CardInstance }[] = []
     const freshBursts: PlayerId[] = []
     for (const pid of ["p1", "p2"] as PlayerId[]) {
-        for (const inst of [...battlers(state.players[pid]), ...state.players[pid].field.nexuses]) {
+        for (const inst of [...battlers(state.players[pid]), ...nexusInstances(state.players[pid])]) {
             if (inst.waiting?.kind === "return" && inst.waiting.resolving !== true) fresh.push({ pid, inst })
         }
         const bw = state.players[pid].burstWaiting
@@ -298,7 +300,7 @@ export function moveReturned(state: GameState, event: string, order?: string[]):
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         const player = state.players[pid]
         const entries: ({ kind: "card"; inst: CardInstance; r: number } | { kind: "burst"; r: number; sourceName?: string })[] = []
-        for (const inst of [...battlers(player), ...player.field.nexuses]) {
+        for (const inst of [...battlers(player), ...nexusInstances(player)]) {
             if (inst.waiting?.kind === "return" && inst.waiting.event === event) entries.push({ kind: "card", inst, r: rank(inst) })
         }
         const bw = player.burstWaiting
@@ -315,7 +317,7 @@ export function moveReturned(state: GameState, event: string, order?: string[]):
             const inst = entry.inst
             const pb = inst.waiting?.kind === "return" && inst.waiting.event === event ? inst.waiting : undefined
             if (!pb) continue
-            const nexusOnField = getCard(inst.cardId).type === "nexus" && player.field.nexuses.some((n) => n.instanceId === inst.instanceId)
+            const nexusOnField = getCard(inst.cardId).type === "nexus" && nexusInstances(player).some((n) => n.instanceId === inst.instanceId)
             if (moveReturnedNexusIfNexus(state, pid, inst, bounceSourceNames)) {
                 if (nexusOnField) {
                     moved.push({
@@ -350,7 +352,10 @@ export function moveReturned(state: GameState, event: string, order?: string[]):
             }
             const kourinOrigins = takeKourinOrigins(inst)
             if (pb.to === "hand") {
-                if (!isTokenCard(inst.cardId)) player.hand.push(inst.cardId, ...kourinOrigins)
+                const blockedOrigins = kourinOrigins.filter((id) => cardSelfCantReturnOrSwap(id, "field", "hand"))
+                const movingOrigins = kourinOrigins.filter((id) => !cardSelfCantReturnOrSwap(id, "field", "hand"))
+                if (blockedOrigins.length > 0) player.trashCards.push(...blockedOrigins)
+                if (!isTokenCard(inst.cardId)) player.hand.push(inst.cardId, ...movingOrigins)
                 log(state, `${prefix}${player.name}の${name}は手札に戻った。`)
                 emitEvent(state, {
                     type: "returnToHand",
@@ -371,8 +376,11 @@ export function moveReturned(state: GameState, event: string, order?: string[]):
                 log(state, `${prefix}${player.name}の${name}はオープンして手元に置かれた。`)
             } else {
                 const top = pb.to === "deckTop"
+                const blockedOrigins = kourinOrigins.filter((id) => cardSelfCantReturnOrSwap(id, "field", "deck"))
+                const movingOrigins = kourinOrigins.filter((id) => !cardSelfCantReturnOrSwap(id, "field", "deck"))
+                if (blockedOrigins.length > 0) player.trashCards.push(...blockedOrigins)
                 if (!isTokenCard(inst.cardId)) {
-                    returnCardsToDeckWithOrder(state, pid, pb.sourcePid ?? pid, [inst.cardId, ...kourinOrigins], top, pb.skipDeckOrderPick === true)
+                    returnCardsToDeckWithOrder(state, pid, pb.sourcePid ?? pid, [inst.cardId, ...movingOrigins], top, pb.skipDeckOrderPick === true)
                 }
                 log(state, `${prefix}${player.name}の${name}はデッキの一番${top ? "上" : "下"}に戻った。`)
                 emitEvent(state, {

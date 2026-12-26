@@ -1,4 +1,5 @@
 // 情報欄・バースト欄・バトル欄の表示
+import { nexusInstances } from "../../../shared/rules/grandwalker"
 import { cardName, lang, tr } from "../../../shared/i18n"
 import { coreIcon } from "./coreIcon"
 import { deferredBurstCardId, deferredStatOffset } from "./deferredStats"
@@ -139,7 +140,7 @@ export function soulCoreWhereText(view: GameView, pid: PlayerId): string | null 
     if (soul.zone === "removed") return tr`除外`
     if (soul.zone === "life") return tr`ライフ`
     const p = view.players[pid]
-    const inst = [...battlers(p), ...p.field.nexuses].find((s) => s.instanceId === soul.instanceId)
+    const inst = [...battlers(p), ...nexusInstances(p)].find((s) => s.instanceId === soul.instanceId)
     return inst ? cardName(master(inst.cardId)) : tr`フィールド`
 }
 

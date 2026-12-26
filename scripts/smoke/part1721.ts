@@ -19,7 +19,8 @@ import { setCardLookup } from "../../shared/cardDb"
 import { attachBrave, detachBravesOnLeave } from "../../server/src/logic/brave"
 import { braveCombineCandidates, canCombineBraveCount } from "../../shared/summon"
 import { IMAJIN_SLOT_LEFT, imajinSwapTargetSlot, instanceSymbolCount } from "../../shared/rules"
-import { validateCombineBrave, validateSummon } from "../../server/src/logic/RuleValidator"
+import { validateSummon } from "../../server/src/logic/RuleValidator"
+import { validateCombineBrave } from "../../server/src/logic/validateBrave"
 
 setCardLookup(getCard)
 

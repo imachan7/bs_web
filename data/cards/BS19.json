@@ -5121,6 +5121,7 @@
   "cardId": "BS19-079",
   "name": "星見の三連塔",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "red"
   ],
@@ -5222,6 +5223,7 @@
   "cardId": "BS19-080",
   "name": "両断された活火山",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "red"
   ],
@@ -5291,6 +5293,7 @@
   "cardId": "BS19-081",
   "name": "剥がれ落ちるウロコ山",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "red",
    "purple"
@@ -5386,6 +5389,7 @@
   "cardId": "BS19-082",
   "name": "魂彷徨う骨の森",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "purple"
   ],
@@ -5443,6 +5447,7 @@
   "cardId": "BS19-083",
   "name": "大蛇の城門",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "purple"
   ],
@@ -5507,6 +5512,7 @@
   "cardId": "BS19-084",
   "name": "命の蝋燭塔",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "purple",
    "yellow"
@@ -5587,6 +5593,7 @@
   "cardId": "BS19-085",
   "name": "零れ堕ちる清流",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "green"
   ],
@@ -5660,6 +5667,7 @@
   "cardId": "BS19-086",
   "name": "忍の隠れ里",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "green"
   ],
@@ -5730,6 +5738,7 @@
   "cardId": "BS19-087",
   "name": "魔王蟲の根城",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "green",
    "blue"
@@ -5800,6 +5809,7 @@
   "cardId": "BS19-088",
   "name": "獣の氷窟",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "white"
   ],
@@ -5867,6 +5877,7 @@
   "cardId": "BS19-089",
   "name": "フォートレスキューブ",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "white"
   ],
@@ -5937,6 +5948,7 @@
   "cardId": "BS19-090",
   "name": "凍てつくつららの逆塔",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "white",
    "green"
@@ -6015,6 +6027,7 @@
   "cardId": "BS19-091",
   "name": "天翼の大観覧車",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "yellow"
   ],
@@ -6084,6 +6097,7 @@
   "cardId": "BS19-092",
   "name": "菓子の森の宴",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "yellow"
   ],
@@ -6143,6 +6157,7 @@
   "cardId": "BS19-093",
   "name": "ネコロン山",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "yellow",
    "white"
@@ -6240,6 +6255,7 @@
   "cardId": "BS19-094",
   "name": "永遠なる水道橋",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "blue"
   ],
@@ -6305,6 +6321,7 @@
   "cardId": "BS19-095",
   "name": "光灯る三叉灯台",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "blue"
   ],
@@ -6376,6 +6393,7 @@
   "cardId": "BS19-096",
   "name": "海魔巣食う海域",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "blue",
    "red"

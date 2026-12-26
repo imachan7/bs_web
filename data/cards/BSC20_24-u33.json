@@ -112,6 +112,7 @@
       {
         "id": "BSC23-043-e1",
         "kind": "freeSummonFromHand",
+        "pay": "free",
         "event": "ownKeywordActivated",
         "keywordActivatedFilter": "onstage",
         "levels": null
@@ -227,6 +228,7 @@
     "cardId": "BSC23-045",
     "name": "戦国フェス メインステージ",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "yellow"
     ],
@@ -314,6 +316,7 @@
     "cardId": "BSC23-046",
     "name": "熱響のアブソリューツステージ",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "yellow"
     ],
@@ -403,6 +406,7 @@
     "cardId": "BSC23-047",
     "name": "夢幻のシャイニーハーツステージ",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "yellow"
     ],

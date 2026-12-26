@@ -179,7 +179,7 @@ body:has(.card-pick) :is(.pc-vfx-reveal-stage, .pc-vfx-effect-tag, .pc-vfx-effec
 #game:has(#card-pick-watch) #targeting-info { display: none !important; }
 
 @media (min-width: 769px) {
-    /* 幅1099px以下はテーマ（pc-theme.css）の欄の見た目が効かず、盤面が透けるので、地の色をここでも決める */
+    /* 幅999px以下はテーマ（pc-theme.css）の欄の見た目が効かず、盤面が透けるので、地の色をここでも決める */
     :root #game #choice-options:not(.hidden):has(.card-pick) {
         width: min(360px, calc(100vw - 36px));
         box-sizing: border-box;
@@ -190,7 +190,7 @@ body:has(.card-pick) :is(.pc-vfx-reveal-stage, .pc-vfx-effect-tag, .pc-vfx-effec
     /* 右端に欄（幅360px）が出ている間、中央の帯の文（「〜でアタック中」など）を欄の左に収める。帯の高さと盤面は動かない */
     #game:has(#choice-options:not(.hidden) .card-pick, #card-pick-watch) #center-info-area { padding-right: 392px; }
 }
-@media (min-width: 1100px) {
+@media (min-width: 1000px) {
     /* 「現行UI」のテーマは、欄がデッキ・トラッシュの列の左に出る（style.css の #action-buttons-container） */
     :root:is(:not([data-pc-theme]), [data-pc-theme="legacy"]) #game:has(#choice-options:not(.hidden) .card-pick) #center-info-area { padding-right: 568px; }
 }

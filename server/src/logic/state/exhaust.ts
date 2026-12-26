@@ -1,4 +1,5 @@
 // スピリット・ネクサスの疲労処理
+import { referencedNexuses } from "../../../../shared/rules/grandwalker"
 import { isTrashWaiting } from "../../../../shared/rules/waiting"
 import { entryActive } from "../../../../shared/rules/effectStop"
 import { trashCardEffectsDisabled, battlers } from "../../../../shared/rules"
@@ -229,7 +230,7 @@ function returnTrashOnHeavyExhaust(state: GameState, pid: PlayerId): void {
         getCard(cardId).effects.some(
             (e) =>
                 e.kind === "trashReturnOnOwnHeavyExhaust" &&
-                [...battlers(player), ...player.field.nexuses].some((i) => instFamilies(i).includes(e.familyFilter)),
+                [...battlers(player), ...referencedNexuses(player)].some((i) => instFamilies(i).includes(e.familyFilter)),
         ),
     )
     if (index === -1) return

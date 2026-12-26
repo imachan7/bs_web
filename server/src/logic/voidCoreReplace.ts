@@ -101,7 +101,7 @@ export function takeVoidOrLifeCores(
         if (placed <= 0) log(state, `${sourceName}：ライフからコアを置けなかった。`)
         return { placed, fromLife: true }
     }
-    const blocked = coreGainBlocked(state, "void", to, srcColors)
+    const blocked = coreGainBlocked(state, "void", to, srcColors, actorPid)
     if (blocked) {
         log(state, `${sourceName}：${blocked}ため置かなかった。`)
         return { placed: 0, fromLife: false }

@@ -1,4 +1,5 @@
 // カードにホバーしたときの効果ツールチップ
+import { SYMBOL_LABELS } from "../../../data/constants"
 import { cardName, cardText, tr, trText } from "../../../shared/i18n"
 import { effectLineSegments, effectSegmentHtml, isEffectBadgeOnlyLine } from "../effectText"
 import { master, COLOR_SYMBOLS, escapeHtml } from "../renderer"
@@ -221,7 +222,7 @@ export function setupEffectTooltip(onFieldAction?: (btn: HTMLElement) => void): 
             m.reduction.forEach(r => {
                 const icon = document.createElement("span")
                 icon.className = `sym-icon bg-${r}`
-                icon.dataset.colorLabel = r === "ultimate" ? tr`極` : (COLOR_SYMBOLS[r] ? trText(COLOR_SYMBOLS[r]) : "")
+                icon.dataset.colorLabel = r === "ultimate" || r === "god" ? trText(SYMBOL_LABELS[r]) : (COLOR_SYMBOLS[r] ? trText(COLOR_SYMBOLS[r]) : "")
                 redEl.appendChild(icon)
             })
         }
@@ -236,7 +237,7 @@ export function setupEffectTooltip(onFieldAction?: (btn: HTMLElement) => void): 
             m.symbol.forEach(symColor => {
                 const icon = document.createElement("span")
                 icon.className = `sym-icon bg-${symColor}`
-                if (symColor === "ultimate") icon.dataset.colorLabel = tr`極`
+                if (symColor === "ultimate" || symColor === "god") icon.dataset.colorLabel = trText(SYMBOL_LABELS[symColor])
                 symbolEl.appendChild(icon)
             })
         } else {

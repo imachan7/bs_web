@@ -3368,6 +3368,7 @@
        {
         "type": "grantTrigger",
         "trigger": "onBattleWin",
+        "targetFilter": { "kinds": ["spirit"] },
         "action": {
          "type": "refresh",
          "target": "self"
@@ -6532,6 +6533,7 @@
    {
     "id": "BS24-080-e1",
     "kind": "trashSummonOnNameSummoned",
+    "pay": "free",
     "levels": null,
     "family": "呪鬼"
    },
@@ -6864,6 +6866,7 @@
   "cardId": "BS24-085",
   "name": "破滅への序曲",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "red"
   ],
@@ -6940,6 +6943,7 @@
   "cardId": "BS24-086",
   "name": "燃え尽きた戦場",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "red"
   ],
@@ -7015,6 +7019,7 @@
   "cardId": "BS24-087",
   "name": "地獄都市カイーナ",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "purple"
   ],
@@ -7092,6 +7097,7 @@
   "cardId": "BS24-088",
   "name": "万本槍の古戦場",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "purple",
    "white"
@@ -7169,6 +7175,7 @@
   "cardId": "BS24-089",
   "name": "巻き上がるダンガロ山脈",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "green"
   ],
@@ -7236,6 +7243,7 @@
   "cardId": "BS24-090",
   "name": "命の果実群生地",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "green"
   ],
@@ -7311,6 +7319,7 @@
   "cardId": "BS24-091",
   "name": "千年雪の要塞都市",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "white"
   ],
@@ -7389,6 +7398,7 @@
   "cardId": "BS24-092",
   "name": "氷宙遺跡スカイ・リオ",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "white"
   ],
@@ -7466,6 +7476,7 @@
   "cardId": "BS24-093",
   "name": "天使の舞い降りた場所",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "yellow"
   ],
@@ -7541,6 +7552,7 @@
   "cardId": "BS24-094",
   "name": "封印されし魔導書図書館",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "yellow"
   ],
@@ -7617,6 +7629,7 @@
   "cardId": "BS24-095",
   "name": "サファイアの彫像",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "blue"
   ],
@@ -7687,6 +7700,7 @@
   "cardId": "BS24-096",
   "name": "忘れられし凱旋門",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "blue"
   ],
@@ -8621,7 +8635,9 @@
   "effects": [
    {
     "id": "BS24-111-e0",
-    "kind": "trashImmunity"
+    "kind": "cardSelfImmunity",
+    "zones": ["trash"],
+    "from": "any"
    },
    {
     "id": "BS24-111-e1",

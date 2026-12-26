@@ -14,9 +14,9 @@ type NegateInfo = NonNullable<PendingChoice["burstNegate"]>
 
 // 無効にできる発生源と、破壊するスピリットの候補。無ければ null（払えないなら聞かない：COST_MODEL §10）
 function findBurstNegate(state: GameState, burstPid: PlayerId, burstCardId: string): { pid: PlayerId; effect: Extract<EffectDef, { kind: "burstActivationNegate" }>; candidates: CardInstance[] } | null {
-    // 「発動を無効にする」はバーストに掛かる効果なので、効果を受けないバーストには効かない（Q7012）
-    if (burstCardIgnoresEffects(burstCardId)) return null
+    // 「発動を無効にする」はバーストに掛かる効果なので、効果を受けないバーストには効かない（Q7012・Q7167）
     const pid = opponentOf(burstPid)
+    if (burstCardIgnoresEffects(state, burstPid, burstCardId, pid)) return null
     for (const source of effectSources(state, pid)) {
         const level = currentLevel(source).level
         for (const effect of getCard(source.cardId).effects) {
@@ -72,7 +72,7 @@ export function negateBurstActivation(state: GameState, burstPid: PlayerId, card
         })
         return true
     }
-    if (burstCardIgnoresEffects(cardId)) return false
+    if (burstCardIgnoresEffects(state, burstPid, cardId, opponentOf(burstPid))) return false
     const magicNegate = findMagicNegateSource(state, burstPid, getCard(cardId), { forBurst: true })
     if (!magicNegate) return false
     if (!state.interactiveTargets) {

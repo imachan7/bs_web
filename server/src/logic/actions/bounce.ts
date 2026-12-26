@@ -1,9 +1,11 @@
 // バウンス（手札・デッキ上へ戻す）アクションのハンドラと候補数の判定
+import { nexusInstances } from "../../../../shared/rules/grandwalker"
 import { targetableSpirits } from "../targeting"
 import { canBeTargeted, isReturnWaiting, isTrashWaiting } from "../../../../shared/rules/waiting"
 import { takeFromTrash } from "../zones/trash"
 import { onDeckInsertAt } from "../zones/deckFaceUp"
 import { handGainDenial } from "../handGate"
+import { opponentHandLimitFor } from "../../../../shared/rules/handGate"
 import { bounceDenial, bounceRedirectToDeckBottom } from "../bounceGate"
 import { gatePickedTargets, pickTargets } from "../pickTargets"
 import { settleList, settleOne } from "../designation"
@@ -12,7 +14,7 @@ import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
 import type { CardInstance, CardType, Color, EffectAction, GameState, PlayerId, ResolvedTargetFilter, TargetFilter } from "../../type"
 import { findNexus, getCard, log, opponentOf, pushSameEffectContinuation, suspend } from "../GameState"
 import { applyBothSidesRedirectToCandidates, returnNexusToDeckBottom, returnNexusToDeckTop, voidCoreToOwnTrash, bothSidesPids, askPayToNegateIfNeeded, gateTargetedApply, resistanceAgainst, detachBravesOnLeave, findSpiritAny, isResisted, notifyHandGained, pickAnySideByBp, pickAnySideCandidates, pickEnemyByBp, pickEnemyCandidates, requestActivationConfirm, requestChoice, requestUpToChoice, returnNexusToHand, returnSpiritToDeckBottom, markBounce, flushBounces, returnSpiritToDeckTop, returnSpiritToHand, tryInteractiveTargetChoice } from "../EffectModules"
-import { boardResistanceAgainst, bravesOf, burstZoneChoiceId, countNexusesWeighted, effectiveBp, heavyArmorColorsOf, instColors, hasGlobalConstraint, hasNexusEffectImmunity, instMatchesCostFilter, matchesTarget, battlers } from "../../../../shared/rules"
+import { boardResistanceAgainst, bravesOf, burstZoneChoiceId, countNexusesWeighted, effectiveBp, fieldCandidates, heavyArmorColorsOf, instColors, hasGlobalConstraint, hasNexusEffectImmunity, instMatchesCostFilter, matchesTarget, battlers } from "../../../../shared/rules"
 import { markNexusBounce } from "../returnMoveOrder"
 import { burstCardIgnoresEffects } from "../keywords/burst"
 import { instBaseCost, instCostWithoutBraves } from "../../../../shared/rules/level"
@@ -26,7 +28,7 @@ import { leaveField } from "../leaveField"
 import { returnCardsToDeckWithOrder, takeKourinOrigins } from "../keywords/kourin"
 import { runKourinLeaveSummon } from "../keywords/kourinLeaveSummon"
 import { hasOwnNexusBounceProtection } from "../destroyGate"
-import { returnEachKindToDeckTop } from "./returnEachKind"
+import { returnEachKindToDeck } from "./returnEachKind"
 
 type HandReturn = Extract<EffectAction, { type: "return"; to: "hand" }>
 
@@ -452,16 +454,26 @@ const returnToHandHandler = (ctx: ActionCtx, action: HandReturn): void => {
             s.instanceId !== excludedId && effectiveBp(state, owner, s) <= limitBp && canBeTargeted(state, s) && matchesTarget(state, owner, s, filter, self?.instanceId) && bounceDenial(state, owner, s, "hand") === null
         // バウンス耐性（against:"bounce"。BS06恐竜姫ジュラ）は、候補列挙へ op:"bounce" を渡すことで効く
         const matchesFilter = (s: CardInstance) => s.instanceId !== excludedId && matchesTarget(state, opp, s, filter, self?.instanceId)
+        const targetPid = own ? owner : opp
+        const handLimit = action.anySide ? null : opponentHandLimitFor(state, targetPid)
+        const handRoom = handLimit !== null ? Math.max(0, handLimit.max - state.players[targetPid].hand.length) : Infinity
+        const handCardsOf = (s: CardInstance): number => 1 + bravesOf(state.players[targetPid], s).length + (s.kourinOrigins?.length ?? 0)
         const rawPool = own
             ? targetableSpirits(state, owner, ownMatchesBp)
             : action.anySide
               ? pickAnySideCandidates(state, owner, matchesBp, srcColors, srcType, "bounce")
               : pickEnemyCandidates(state, opp, limitBp, matchesFilter, srcColors, srcType, "bounce", filter)
+        const roomFiltered = handLimit !== null ? rawPool.filter((s) => handCardsOf(s) <= handRoom) : rawPool
         const pool = (() => {
-            if (!action.lowestCost || rawPool.length === 0) return rawPool
-            const low = Math.min(...rawPool.map((x) => instBaseCost(x)))
-            return rawPool.filter((x) => instBaseCost(x) === low)
+            if (!action.lowestCost || roomFiltered.length === 0) return roomFiltered
+            const low = Math.min(...roomFiltered.map((x) => instBaseCost(x)))
+            return roomFiltered.filter((x) => instBaseCost(x) === low)
         })()
+        const effectiveCount = handLimit !== null ? Math.min(resolvedCount, handRoom) : resolvedCount
+        if (handLimit !== null && (effectiveCount <= 0 || pool.length === 0)) {
+            log(state, `${sourceName}の手札戻し：手札枚数上限を超えるため戻せる対象がいなかった。`)
+            return
+        }
         // interactive の選択後に再入するときは excludeTarget を落とす（選んだ対象を除外と誤読しないため。destroy・exhaust と同じ）
         const { countPerOpponentNexus: _cpn, excludeTarget: _excludeTarget, ...actionForChoice } = action
         if (action.ask === true && state.interactiveTargets && pool.length > 0 && action.chosenIds === undefined && action.picked === undefined && action.choosing !== true) {
@@ -483,9 +495,9 @@ const returnToHandHandler = (ctx: ActionCtx, action: HandReturn): void => {
         }
         let ids: string[] | null
         if (state.interactiveTargets) {
-            ids = pickTargets(ctx, { ...actionForChoice, count: resolvedCount }, {
+            ids = pickTargets(ctx, { ...actionForChoice, count: effectiveCount }, {
                 candidates: pool.map((sp) => sp.instanceId),
-                count: resolvedCount,
+                count: effectiveCount,
                 // BSC24-030-2：戻すかどうかも相手が選ぶ（upTo で0体＝戻さない）
                 upTo: action.upTo === true || action.optionalByTarget === true,
                 prompt: action.chooserIsTarget
@@ -498,8 +510,9 @@ const returnToHandHandler = (ctx: ActionCtx, action: HandReturn): void => {
         } else {
             // 自動は実効BP最大から
             ids = []
-            for (let i = 0; i < resolvedCount; i++) {
-                const fresh = (s: CardInstance) => !ids!.includes(s.instanceId)
+            let usedRoom = 0
+            for (let i = 0; i < effectiveCount; i++) {
+                const fresh = (s: CardInstance) => !ids!.includes(s.instanceId) && (handLimit === null || usedRoom + handCardsOf(s) <= handRoom)
                 const target = action.chooserIsTarget
                     ? pool.filter(fresh).reduce<CardInstance | null>((b, s) => (b === null || effectiveBp(state, opp, s) < effectiveBp(state, opp, b) ? s : b), null) // 戻す側が選ぶので非対話は実効BP最小
                     : own || action.lowestCost
@@ -509,6 +522,7 @@ const returnToHandHandler = (ctx: ActionCtx, action: HandReturn): void => {
                       : pickEnemyByBp(state, opp, limitBp, (s) => matchesFilter(s) && fresh(s), srcColors, srcType, "bounce", filter)
                 if (!target) break
                 ids.push(target.instanceId)
+                if (handLimit !== null) usedRoom += handCardsOf(target)
             }
         }
         const passed = gatePickedTargets(
@@ -954,7 +968,7 @@ function returnAllMatchingToDeck(ctx: ActionCtx, action: DeckReturnAction, posit
         if (includeBurst && !ordered.includes(burstId)) {
             const burstCardId = state.players[targetPid].burst
             if (burstCardId !== null) {
-                if (burstCardIgnoresEffects(burstCardId)) {
+                if (burstCardIgnoresEffects(state, targetPid, burstCardId, owner)) {
                     if (logResisted) log(state, `${sourceName}：${state.players[targetPid].name}のバースト「${getCard(burstCardId).name}」は効果を受けないためデッキの下に戻らなかった。`)
                 } else {
                     remainingIds.push(burstId)
@@ -1038,7 +1052,7 @@ function returnSelfToDeckBottomAsCost(ctx: ActionCtx): void {
 }
 
 const returnToDeckTopHandler = (ctx: ActionCtx, action: Extract<EffectAction, { type: "return"; to: "deckTop" }>): void =>
-    action.eachKinds !== undefined ? returnEachKindToDeckTop(ctx, { ...action, eachKinds: action.eachKinds }) : action.nexus === "only" ? bounceNexusOnly(ctx, action) : action.target === "self" ? returnDestroyedSelfToDeckTop(ctx) : action.target === "opponentBrave" ? returnOpponentBraveToDeck(ctx, action) : action.all ? returnAllMatchingToDeck(ctx, action, "top") : returnToDeck(ctx, action, "top")
+    action.eachKinds !== undefined ? returnEachKindToDeck(ctx, { ...action, eachKinds: action.eachKinds }) : action.nexus === "only" ? bounceNexusOnly(ctx, action) : action.target === "self" ? returnDestroyedSelfToDeckTop(ctx) : action.target === "opponentBrave" ? returnOpponentBraveToDeck(ctx, action) : action.all ? returnAllMatchingToDeck(ctx, action, "top") : returnToDeck(ctx, action, "top")
 // 相手のセット中バースト1つをデッキの下に戻す（BS43-CP02-4）。戻す前に内容を公開する（Q7148）
 function returnOpponentBurstToDeckBottom(ctx: ActionCtx): void {
     const { state, owner, opp, sourceName } = ctx
@@ -1047,7 +1061,7 @@ function returnOpponentBurstToDeckBottom(ctx: ActionCtx): void {
         log(state, `${sourceName}：相手のバーストがセットされていなかった。`)
         return
     }
-    if (burstCardIgnoresEffects(burstCardId)) {
+    if (burstCardIgnoresEffects(state, opp, burstCardId, owner)) {
         log(state, `${sourceName}：${state.players[opp].name}のバーストは相手の効果を受けないためデッキの下に戻らなかった。`)
         return
     }
@@ -1058,7 +1072,7 @@ function returnOpponentBurstToDeckBottom(ctx: ActionCtx): void {
 }
 
 const returnToDeckBottomHandler = (ctx: ActionCtx, action: DeckReturnAction): void =>
-    action.nexus === "only" ? bounceNexusOnly(ctx, action) : action.target === "self" ? returnSelfToDeckBottomAsCost(ctx) : action.target === "opponentBurst" ? returnOpponentBurstToDeckBottom(ctx) : action.target === "opponentBrave" ? returnOpponentBraveToDeck(ctx, action) : action.to === "deckBottom" && action.budget !== undefined ? returnToDeckBottomByBudget(ctx, action) : action.all ? returnAllMatchingToDeck(ctx, action, "bottom") : returnToDeck(ctx, action, "bottom")
+    action.to === "deckBottom" && action.eachKinds !== undefined ? returnEachKindToDeck(ctx, { ...action, eachKinds: action.eachKinds }) : action.nexus === "only" ? bounceNexusOnly(ctx, action) : action.target === "self" ? returnSelfToDeckBottomAsCost(ctx) : action.target === "opponentBurst" ? returnOpponentBurstToDeckBottom(ctx) : action.target === "opponentBrave" ? returnOpponentBraveToDeck(ctx, action) : action.to === "deckBottom" && action.budget !== undefined ? returnToDeckBottomByBudget(ctx, action) : action.all ? returnAllMatchingToDeck(ctx, action, "bottom") : returnToDeck(ctx, action, "bottom")
 
 type DeckBottomReturn = Extract<EffectAction, { type: "return"; to: "deckBottom" }>
 
@@ -1191,13 +1205,24 @@ function returnToDeck(ctx: ActionCtx, action: DeckReturnAction, position: "top" 
             const maxCores = Math.max(...pool.map((s) => s.cores))
             pool = pool.filter((s) => s.cores === maxCores)
         }
-        // leaveCount（BS25-X06）：countは「残す体数」。候補のうち count 体を残し、残りすべてを
-        // 選んだ順でデッキの下へ戻す（戻す側が残す体の補集合を選ぶ形。結果の分け方は同じ）
+        // leaveCount（BS25-X06・BS44-048 Q7229）：countは「残す体数」。
+        // 相手の場の耐性持ちも含めた対象総数から残す体数を引いたぶん、耐性のない候補（pool）から戻せるだけ戻す
         const leave = action.to === "deckBottom" && action.leaveCount === true
         // count:"any"（F15。pay のコスト「好きなだけデッキの下に戻すことで」BSC16-039-1）：
         // 1体以上・anyMax（pay が後半を解決しきれる数として渡す上限）まで。非対話は上限まで
         const anyCount = action.to === "deckBottom" && action.count === "any"
-        const count = leave ? Math.max(0, pool.length - (typeof action.count === "number" ? action.count : 1))
+        const leaveTotal = leave
+            ? own
+                ? pool.length
+                : fieldCandidates(state.players[opp], basePoolFilter).filter(
+                      (s) =>
+                          s.instanceId !== excludedId &&
+                          action.excludeIds?.includes(s.instanceId) !== true &&
+                          matchesTarget(state, opp, s, basePoolFilter, self?.instanceId),
+                  ).length
+            : 0
+        const count = leave
+            ? Math.min(pool.length, Math.max(0, leaveTotal - (typeof action.count === "number" ? action.count : 1)))
             : anyCount ? Math.min((action.to === "deckBottom" ? action.anyMax : undefined) ?? pool.length, pool.length)
             : (typeof action.count === "number" ? action.count : 1)
         if (leave && count === 0) {
@@ -1402,7 +1427,7 @@ function returnDestroyedSelfToHand(ctx: ActionCtx): void {
         // 破壊待機状態を解いてから抜けるので、あとで commitPendingDestruction がトラッシュへ送ることはない
         if (isTrashWaiting(self)) {
             if (blocked("field")) return
-            if (player.field.nexuses.includes(self)) {
+            if (nexusInstances(player).includes(self)) {
                 delete self.waiting
                 returnNexusToHand(state, owner, self.instanceId)
                 return
@@ -1444,7 +1469,7 @@ function returnDestroyedSelfToHand(ctx: ActionCtx): void {
         const idx = player.trashCards.lastIndexOf(self.cardId)
         if (idx >= 0) {
             if (blocked("trash")) return
-            if (takeFromTrash(state, owner, idx, "effect") === null) return
+            if (takeFromTrash(state, owner, idx, { effectOf: owner }) === null) return
             player.hand.push(self.cardId)
             log(state, `${getCard(self.cardId).name}は手札に戻った。`)
             notifyHandGained(state, owner, 1)
@@ -1480,7 +1505,7 @@ function returnDestroyedSelfToDeckTop(ctx: ActionCtx): void {
             return
         }
         const idx = player.trashCards.lastIndexOf(self.cardId)
-        if (idx >= 0 && takeFromTrash(state, owner, idx, "effect") !== null) {
+        if (idx >= 0 && takeFromTrash(state, owner, idx, { effectOf: owner }) !== null) {
             player.deck.unshift(self.cardId)
             onDeckInsertAt(player, 0, 1)
             log(state, `${getCard(self.cardId).name}はデッキの一番上に戻った。`)
@@ -1510,7 +1535,7 @@ function returnSelfToTegamoto(ctx: ActionCtx): void {
         return
     }
     const idx = player.trashCards.lastIndexOf(self.cardId)
-    if (idx >= 0 && takeFromTrash(state, owner, idx, "effect") !== null) {
+    if (idx >= 0 && takeFromTrash(state, owner, idx, { effectOf: owner }) !== null) {
         player.tegamoto.push(self.cardId)
         log(state, `${getCard(self.cardId).name}はオープンして手元に置かれた。`)
         recordMoved(state, [self.cardId])
@@ -1522,7 +1547,7 @@ const handlers = {
         action.to === "hand"
             ? withBounceBraveCantRemain(action.braveCantRemain === true, () => returnToHandHandler(ctx, action))
             : action.to === "deckTop"
-              ? returnToDeckTopHandler(ctx, action)
+              ? withBounceBraveCantRemain(action.braveCantRemain === true, () => returnToDeckTopHandler(ctx, action))
               : action.to === "tegamoto"
                 ? returnSelfToTegamoto(ctx)
                 : returnToDeckBottomHandler(ctx, action),

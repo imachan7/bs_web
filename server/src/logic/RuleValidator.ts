@@ -1,6 +1,7 @@
 // 行動可否判定（召喚条件、コスト支払い可否など）
 // 各関数はエラー理由の文字列を返し、問題なければ null を返す
-import { braveKindRules } from "../../../shared/rules/braveKind"
+import { nexusInstances, nexusKindRules } from "../../../shared/rules/grandwalker"
+
 import { } from "../../../shared/rules/endStepLock"
 import { attackStepUnavailable } from "../../../shared/rules/attackStepGate"
 import { nextStep } from "../../../shared/rules/stepOrder"
@@ -15,7 +16,7 @@ import { combinedGateOk, effectStoppedFor, entryActive } from "../../../shared/r
 import { noteCoverage } from "../../../shared/coverage"
 import { canPayFreeSummonSurcharge } from "./summonSurcharge"
 import { moveCardCandidates } from "./actions/moveCards"
-import type { CardData, CardInstance, CardType, Color, EffectAction, EffectDef, GameState, PaySource, PlayerId, TimedContent } from "../type"
+import type { CardData, CardInstance, CardType, Color, EffectAction, GameState, PaySource, PlayerId, TimedContent } from "../type"
 import { summonFromHandFreeCandidateMatches, summonZoneCards, summonZones } from "./summon"
 import { summonConditionIgnoreNeedsSoulCore, summonDenial } from "./summonGate"
 import { summonOppReservePayAmount, validateSummonOppReserve } from "../../../shared/rules/oppReservePay"
@@ -23,77 +24,25 @@ import { summonExtraDiscardPlan } from "./summonCostRules"
 import { normalCoresOn, normalReserveOf, soulCoreInReserve, soulCoreOnInstance } from "./soulCore"
 import { activatedConditionDenial } from "../../../shared/rules/activatedCondition"
 import { setBurstDenial } from "../../../shared/rules/setBurst"
-import {
-    committedSummonReserve,
-    coresForLevel,
-    countSymbols,
-    currentLevel,
-    findNexus,
-    findSpirit,
-    getCard,
-    instMinLevelCores,
-    minLevelCores, summonMinCores,
-    opponentOf,
-    placedCoresForSummon,
-    findBattler,
-} from "./GameState"
-import { mustAttackOnceBlocksEnd, mustBeAttackTargetIds, mandatoryAttackTargets, activatedActionResolvable, braveCombineOntoSelfCandidates, cardHasColor, altSummonFromHandCheck, attackOncePerTurnLimitApplies, attackOncePerTurnByCostLimitApplies, attackTotalOncePerTurnLimitApplies, attackTotalBySymbolLimitApplies, instCantAttack, cantActByTimed, directAttackFilter, hasHandKeywordGrant, flashSummonFromHandNow, instCostCantAct, instSingleCoreCantAct, instCantAttackByOpponentCost, instCantAttackByCost, timedCantAttackByCost, attackTollTotal, attackPayTollCount, attackHandDiscardRequirement, attackSelfCoreTollCheck, blockSelfCoreToll, selfCoreToVoidToll, instCantAttackByFewOwnSpirits, isFlashLockedFor, isImajinBrave, isVanillaCard, mustAttackThisTurn, sokuPayableInstanceIds, summonLevelCostBonus, summonLv1Lock, hostsForWhileCombined, hostsOf, hostAvailableImajinSlots, matchingImajinSlots, burstSetCoresRequired, payAssistCandidates, magicPayAssistCandidates, instAttackRequiresCoreToll, mustAttackFirst, battlers, combinedBraveColorsOk, canSwapImajinSlot } from "../../../shared/rules"
+import { committedSummonReserve, coresForLevel, currentLevel, findNexus, findSpirit, getCard, instMinLevelCores, summonMinCores, opponentOf, placedCoresForSummon, findBattler } from "./GameState"
+import { mustAttackOnceBlocksEnd, mustBeAttackTargetIds, mandatoryAttackTargets, activatedActionResolvable, braveCombineOntoSelfCandidates, cardHasColor, altSummonFromHandCheck, attackOncePerTurnLimitApplies, attackOncePerTurnByCostLimitApplies, attackTotalOncePerTurnLimitApplies, attackTotalBySymbolLimitApplies, instCantAttack, cantActByTimed, directAttackFilter, instCostCantAct, instSingleCoreCantAct, instCantAttackByOpponentCost, instCantAttackByCost, timedCantAttackByCost, attackTollTotal, attackPayTollCount, attackHandDiscardRequirement, attackSelfCoreTollCheck, blockSelfCoreToll, selfCoreToVoidToll, instCantAttackByFewOwnSpirits, isImajinBrave, mustAttackThisTurn, summonLevelCostBonus, summonLv1Lock, hostsForWhileCombined, hostAvailableImajinSlots, matchingImajinSlots, payAssistCandidates, magicPayAssistCandidates, mustAttackFirst, battlers } from "../../../shared/rules"
 import type { AltSummonFromHandOption } from "../../../shared/rules"
 import { attackInsteadDenial } from "../../../shared/rules/onstage"
 import { isCombineBanned } from "../../../shared/rules/combineBan"
-import { cardHasFamily, onlyUsableDenial, canDiscardHand, costExhaustLocked, coreIntakeRefused, deckMillBlockedByRule, activeFlashSummonFromHand, flashHandSummonKind, flashSummonPayableInstanceIds, handCardBanned, isFlashHandSummon, isMagicCard, magicEffectsOf, magicUseWindowDenial, mainStepReservePayableIds, ownHandKeyword, soulSokuNonAliasFieldPay, soulSokuPayError, zoneSpiritEffectsDisabled, isFlashFreeSummon } from "../../../shared/rules"
+import { cardHasFamily, onlyUsableDenial, canDiscardHand, costExhaustLocked, coreIntakeRefused, deckMillBlockedByRule, activeFlashSummonFromHand, flashSummonPayableInstanceIds, handCardBanned, isFlashHandSummon, isMagicCard, magicEffectsOf, magicUseWindowDenial, mainStepReservePayableIds, ownHandKeyword, soulSokuNonAliasFieldPay, soulSokuPayError, zoneSpiritEffectsDisabled, isFlashFreeSummon } from "../../../shared/rules"
 import { tegamotoUsageOptions } from "../../../shared/rules/handUsage"
 import { swapWithHandCheck } from "../../../shared/rules/handSwap"
 import { summonModeAvailable, type SummonMode } from "../../../shared/rules/summonModes"
-import { battleSwapSummonCheck, braveCombineCandidates, braveExchangeTargets, canCombineBraveCount, detachBraveDenial, isSummonableCardType } from "../../../shared/summon"
+import { battleSwapSummonCheck, canCombineBraveCount, isSummonableCardType } from "../../../shared/summon"
 import { blockDestroyCandidates, blockDestroyTolls, blockExhaustSpiritCandidates, blockExhaustSpiritRequired, blockFieldCoreTollCount, blockHeavyExhaustCandidates, blockHeavyExhaustRequired, blockHeavyExhaustTolls, blockSpiritCoreCandidates, blockSpiritCoreRequired, blockSpiritCoreTolls, blockSpiritCoreMovePayable, blockSpiritCoreMoveRequired, blockMinLevelSum, blockPayCost, blockReserveToTrashCount, blockRequiredCount, canBlock, designatedBlockerIds, matchesDirectedAttackFilter, mandatoryDirectAttackTargetIds, mustBlockDuty } from "../../../shared/block"
 // コスト計算は shared/cost.ts に一本化（クライアントの表示計算と同一実装）。
 // effectiveCost は多数の箇所から RuleValidator 経由で import されているため再エクスポートで名前を残す
-import {
-    canCastMagicBySoulCoreOnly,
-    canPayNexusCostByMill,
-    canPayNexusCostByReserveOneCore,
-    canPaySummonCostByHandDiscard,
-    effectiveCost,
-    exTrashReductionCandidateIndices,
-    exSymbolsOfTrashCard,
-    hasMagicFreeGrant,
-    findSokuFreeSummonSource,
-    hasMagicCostLock,
-    hasMagicColorBan,
-    hasMagicBanAll,
-    hasMagicRestriction,
-    oncePerTurnMagicLimitReached,
-    magicSurcharge,
-    optionalSummonCosts,
-    ownFieldSymbolColors,
-    cantSummonByCostDenial,
-    currentSummonCost,
-    selfMillDeckSpec,
-    summonSoulCoreDiscount,
-    soulCorePaymentError,
-    summonSurcharge,
-} from "../../../shared/cost"
+import { canCastMagicBySoulCoreOnly, canPayNexusCostByMill, canPayNexusCostByReserveOneCore, canPaySummonCostByHandDiscard, effectiveCost, exTrashReductionCandidateIndices, exSymbolsOfTrashCard, findSokuFreeSummonSource, hasMagicCostLock, hasMagicColorBan, hasMagicBanAll, hasMagicRestriction, oncePerTurnMagicLimitReached, magicSurcharge, optionalSummonCosts, ownFieldSymbolColors, cantSummonByCostDenial, currentSummonCost, selfMillDeckSpec, summonSoulCoreDiscount, soulCorePaymentError, summonSurcharge } from "../../../shared/cost"
 import { summonVoidToll } from "../../../shared/rules/summonToll"
 export { effectiveCost }
-import { boardResistanceAgainst, timedAllFlashLocked, timedContentsOn, timedPlayerRules, magicUseBanKind, braveKeepCores, cantSpiritStateBrave, instColors, matchesBraveCondition, timedMagicLocked, spiritHasKeyword, noteHeldKeyword, mustBlockGrantMatches } from "../../../shared/rules"
-import {
-    activeConstraints,
-    effectiveBp,
-    effectSources,
-    hasGlobalConstraint,
-    hasKeyword,
-    hasMagicImmunity,
-    instHasColor,
-    isResisted,
-    KEYWORDS,
-    matchesFamilyFilter,
-    tenshoCandidates,
-    tenshoSpecOf,
-    costPayPlan,
-    refreshLevelAsOverrides,
-} from "./EffectModules"
-import { COLOR_LABELS } from "../../../data/constants"
+import { boardResistanceAgainst, timedAllFlashLocked, timedContentsOn, magicUseBanKind, cantSpiritStateBrave, instColors, matchesBraveCondition, timedMagicLocked, spiritHasKeyword, noteHeldKeyword, mustBlockGrantMatches } from "../../../shared/rules"
+import { activeConstraints, effectiveBp, effectSources, hasGlobalConstraint, hasKeyword, isResisted, matchesFamilyFilter, tenshoCandidates, tenshoSpecOf, costPayPlan, refreshLevelAsOverrides } from "./EffectModules"
+
 import { magicConditionFailure } from "../../../shared/magicCondition"
 import { isOnceUsed, isOncePerBattleUsed, onceNameKey, usedCountThisTurn, usedNameCountThisTurn } from "./oncePerTurn"
 import { effectCostDiscountNexus, unpayablePayReason } from "./actions/pay"
@@ -374,13 +323,20 @@ export function validateSummon(
         const candidates = new Map(payAssistCandidates(state, pid, { cardId, flash: isSoku }).map((c) => [c.instanceId, c]))
         const seen = new Set<string>()
         const seenNameKeys = new Set<string>()
+        let grantUsed = 0
+        let grantMax = 0
         for (const id of shinsokuAssistInstanceIds) {
             if (seen.has(id)) return "同じスピリットを重複して指定しています"
             seen.add(id)
             const cand = candidates.get(id)
             if (cand === undefined) return "指定したスピリットはこの効果を使えません"
+            if (cand.grantMaxCount !== undefined) {
+                grantUsed++
+                grantMax = Math.max(grantMax, cand.grantMaxCount)
+                if (grantUsed > grantMax) return "この効果で疲労させられる体数を超えています"
+            }
             if (cand.oncePerTurn && cand.onceScope === "name" && cand.effectId !== undefined) {
-                const inst = [...player.field.spirits, ...player.field.nexuses].find((s) => s.instanceId === id)
+                const inst = [...player.field.spirits, ...nexusInstances(player)].find((s) => s.instanceId === id)
                 if (inst) {
                     const key = onceNameKey(inst.cardId, cand.effectId)
                     if (seenNameKeys.has(key)) return "この効果はターンに1回しか使えません"
@@ -481,13 +437,20 @@ export function validateSummon(
         noteCoverage(noFree, "noFreeSummon")
         return "コストを支払わなければ召喚できません"
     }
-    // kind:"summonNeedsCost"：肩代わり（ネクサスの疲労）は払ったものとして数えるが、軽減で0になるコスト・無償化は払ったことにならない
+    // kind:"summonNeedsCost"：肩代わり（ネクサスの疲労）は払ったものとして数えるが、軽減でminCost未満になるコスト・無償化・余分コストは払ったことにならない（Q20363・Q20364・Q20641・Q20642・Q20647）
     const needsCost = card.effects.find((e) => e.kind === "summonNeedsCost")
     if (needsCost) {
-        const printedPaid = altSummon !== null ? summonSurcharge(state, pid, card) : effectiveCost(state, pid, card, false, exReductionSymbols, false, true, false, fromTegamoto === true ? "tegamoto" : undefined, useOptionalCost, undefined, false, millDeckCount ?? 0)
-        if (sokuFree || isFlashFree || printedPaid <= 0) {
+        const surcharge = summonSurcharge(state, pid, card)
+        const printedPaid =
+            altSummon !== null
+                ? 0
+                : Math.max(
+                      0,
+                      effectiveCost(state, pid, card, false, exReductionSymbols, false, true, false, fromTegamoto === true ? "tegamoto" : undefined, useOptionalCost, undefined, false, millDeckCount ?? 0) - surcharge,
+                  )
+        if (sokuFree || isFlashFree || printedPaid < needsCost.minCost) {
             noteCoverage(needsCost, "summonNeedsCost")
-            return "1コスト以上支払わなければ召喚できません"
+            return `${needsCost.minCost}コスト以上支払わなければ召喚できません`
         }
     }
     const flashEntryForDiscard = mode.kind === "flashSummon" ? activeFlashSummonFromHand(state, pid, cardId, flashZone) : undefined
@@ -634,6 +597,7 @@ export function validateSummonCores(state: GameState, pid: PlayerId, card: CardD
     if (cores === undefined) return null
     const min = summonMinCores(state, pid, card)
     if (!Number.isInteger(cores) || cores < min) return `置くコアは${min}個以上の整数で指定してください`
+    if (cores > 0 && !nexusKindRules(card.cardId).coresMovable) return `${card.name}は、配置するときにコアを置けません`
     return null
 }
 
@@ -642,6 +606,7 @@ export function validateSummonLevel(card: CardData, level?: number): string | nu
     if (!Number.isInteger(level) || level < 1) return "レベルの指定が不正です"
     const cores = coresForLevel(card, level)
     if (cores === null) return `${card.name}にLv${level}はありません`
+    if (cores > 0 && !nexusKindRules(card.cardId).coresMovable) return `${card.name}は、配置するときにコアを置けません`
     return null
 }
 
@@ -797,7 +762,7 @@ export function validateHandFlash(state: GameState, pid: PlayerId, cardType?: Ca
 
 // マジックの「使用」の制限（タイミング以外）。手札・手元からの使用と、効果による使用（magic/effectUse.ts）が共有する。
 // 場の効果の制限・カード自身の「自分のターンでは使えない」「ターンに1回」・使用条件（RULES_BATSPI_WIKI §6。#510）
-export function magicUseRestriction(state: GameState, pid: PlayerId, card: CardData, useTiming: "main" | "flash", paySources?: PaySource[], fromHand = false): string | null {
+export function magicUseRestriction(state: GameState, pid: PlayerId, card: CardData, useTiming: "main" | "flash" | "zeroCounter", paySources?: PaySource[], fromHand = false): string | null {
     const onlyBy = onlyUsableDenial(state, pid, card.cardId)
     if (onlyBy) return onlyBy
     // kind:"effectStop"（BS43-036-3）：手札耐性では防げない（Q6933）ので fromHand の免除を付けない
@@ -866,7 +831,7 @@ export function magicUseRestriction(state: GameState, pid: PlayerId, card: CardD
     // ownTurnForbidden：発生源の持ち主のターン中はこのマジックを使用できない（battle/main どちらの経路でも宣言自体を拒否）
     if (
         state.turnPlayer === pid &&
-        card.effects.some((e) => e.kind === "magic" && e.timing === "flash" && e.ownTurnForbidden)
+        card.effects.some((e) => e.kind === "magic" && e.timing === useTiming && e.ownTurnForbidden)
     ) {
         return "このマジックは自分のターンでは使用できません"
     }
@@ -1052,78 +1017,6 @@ export function validateCastMagic(
     return reserveTaxPayDenial(state, pid, "magic", !fromTegamoto, magicCost, paySources, useSoulCoreOnly)
 }
 
-// メインステップの任意合体（docs/design/BRAVE.md §6.4）。
-// 合体先の候補列挙は braveCombineCandidates に一本化する（サーバーとUIで判定を共有し、
-// 「UIにボタンが出るのにサーバーが弾く」ズレを構造的に防ぐ。§5.0 の規則）
-export function validateCombineBrave(
-    state: GameState,
-    pid: PlayerId,
-    braveInstanceId: string,
-    hostInstanceId: string,
-): string | null {
-    const timing = checkMainTiming(state, pid)
-    if (timing) return timing
-    const player = state.players[pid]
-    const brave =
-        findSpirit(player, braveInstanceId) ??
-        player.field.combinedBraves.find((b) => b.instanceId === braveInstanceId)
-    if (!brave) return "対象のブレイヴが見つかりません"
-    const braveCard = getCard(brave.cardId)
-    if (braveCard.type !== "brave") return "ブレイヴカードではありません"
-    // 異魔神ブレイヴで空いた枠があるときだけ、既に1体と合体中でも2体目との合体を通す（Q565・Q11853）
-    const alreadyCombined = player.field.combinedBraves.some((b) => b.instanceId === braveInstanceId)
-    if (alreadyCombined && hostsOf(player, brave).length >= braveKindRules(brave.cardId).maxHosts) {
-        return "ブレイヴが合体しているため合体できません"
-    }
-    if ((brave.braveRefs ?? []).length > 0) return "ブレイヴが合体しているため合体できません"
-    if (!braveCombineCandidates(state, pid, brave.cardId, { braveInstanceId }).includes(hostInstanceId)) {
-        return "そのスピリットには合体できません"
-    }
-    return null
-}
-
-// メインステップの交換（§6.4.1）
-export function validateExchangeBrave(state: GameState, pid: PlayerId, braveInstanceId: string, toInstanceId: string, fromHostInstanceId?: string): string | null {
-    const timing = checkMainTiming(state, pid)
-    if (timing) return timing
-    if (!braveExchangeTargets(state, pid, braveInstanceId, fromHostInstanceId).includes(toInstanceId)) return "そのスピリットとは交換できません"
-    return null
-}
-
-// メインステップの異魔神ブレイヴ左右入れ替え（Q576）
-export function validateSwapImajinSlot(state: GameState, pid: PlayerId, braveInstanceId: string): string | null {
-    const timing = checkMainTiming(state, pid)
-    if (timing) return timing
-    if (!canSwapImajinSlot(state, pid, braveInstanceId)) return "このブレイヴの左右は入れ替えられません"
-    return null
-}
-
-// メインステップの任意分離（§6.4）。**効果による分離（コア不要）とは別の手順**で、
-// スピリット状態のLv1維持コスト以上のコアを置く必要がある
-export function validateDetachBrave(
-    state: GameState,
-    pid: PlayerId,
-    braveInstanceId: string,
-    paySources?: PaySource[],
-    hostInstanceId?: string,
-    placeSoulCoreFromReserve?: boolean,
-): string | null {
-    const timing = checkMainTiming(state, pid)
-    if (timing) return timing
-    const denial = detachBraveDenial(state, pid, braveInstanceId, hostInstanceId)
-    if (denial) return denial
-    const brave = state.players[pid].field.combinedBraves.find((b) => b.instanceId === braveInstanceId)!
-    // 分離は「置くコア」だけの支払い。includeSoulCore（コスト用→トラッシュ）は使えず、置くコア（placeSoulCoreFromReserve／soulCoreToMaintain）だけ使える
-    if (paySources?.some((s) => s.includeSoulCore === true)) return "[ソウルコア]はコストとしてのみ支払えます"
-    // 片方だけ外して合体継続するときは、スピリット状態にならないので置くコアは要らない
-    const hostCount = battlers(state.players[pid]).filter((sp) => (sp.braveRefs ?? []).some((r) => r.instanceId === braveInstanceId)).length
-    const need = hostInstanceId !== undefined && hostCount > 1 ? 0 : braveKeepCores(brave)
-    if ((placeSoulCoreFromReserve === true || paySources?.some((s) => s.soulCoreToMaintain === true)) && need < 1) {
-        return "維持コアを置かないため[ソウルコア]を置くコアに使えません"
-    }
-    return validatePaySources(state, pid, need, paySources, placeSoulCoreFromReserve === true)
-}
-
 export function validateMoveCore(
     state: GameState,
     pid: PlayerId,
@@ -1185,7 +1078,7 @@ export function validateActivateAbility(
     const brave = state.players[pid].field.combinedBraves.find((b) => b.instanceId === instanceId)
     const inst =
         findBattler(state.players[pid], instanceId) ??
-        state.players[pid].field.nexuses.find((n) => n.instanceId === instanceId) ??
+        nexusInstances(state.players[pid]).find((n) => n.instanceId === instanceId) ??
         brave
     if (!inst) return "対象のカードが見つかりません"
     // 場のスピリットから始める入れ替え（kind:"swapWithHand"・F31-1）は起動ボタン共用。

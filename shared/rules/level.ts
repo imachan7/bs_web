@@ -1,4 +1,5 @@
 // キーワードの定義・レベルと BP・ブレイヴの合成・盤面の位置（shared/rules.ts から分割。判定の規約は shared/rules.ts 冒頭）
+import { nexusInstances, referencedNexuses } from "./grandwalker"
 import { KEYWORD_REGISTRY, type KeywordGrantForm } from "../keywords"
 import { isTrashWaiting } from "./waiting"
 import { noteCoverage, noteGrantedFrom } from "../coverage"
@@ -22,11 +23,13 @@ import { card } from "../cardDb"
 import { minLevelCoresOf } from "./activation"
 import { activeConstraints, braveBpBonusZeroFor, braveConditionIgnored, braveExtraMinCostFor, hasGlobalConstraint, timedBattleContents, timedPlayerRules, trashFrozen } from "./constraints"
 import { effectiveColorOverride, grantedColorsOf, instanceSymbolCount, instanceSymbolUnits } from "./symbols"
+import { cardSelfImmuneInZone } from "./cardSelfImmunity"
 import { LABELED_KEYWORDS, cardFamilies, cardHasKeywordNameContaining, spiritHasFamily, spiritHasKeyword } from "./keywordState"
 import { cardNameContains, instMatchesCostFilter, matchesCostFilter, matchesTarget } from "./targetFilter"
 import { selfHasSoulCore, soulCoreInZone } from "./soulCore"
 import { extraCombineAllowed } from "./braveExtraCombine"
 import { combinedGateOk, effectActiveOnBoard, effectStoppedFor } from "./effectStop"
+import { matchesPick } from "./cardPick"
 
 // ---- キーワード ----
 
@@ -181,7 +184,10 @@ export function combinedBraveColorsOk(
 
 // カードが指定チームを持つか（kind:"allTeams"＝「すべてのチームを持つ」は全チームに当たる。カード単体で見る場所用）
 export function cardHasTeam(cardData: CardData, team: string): boolean {
-    return (cardData.team ?? []).includes(team) || cardData.effects.some((e) => e.kind === "allTeams")
+    if ((cardData.team ?? []).includes(team)) return true
+    const allTeams = cardData.effects.find((e) => e.kind === "allTeams")
+    if (allTeams) noteCoverage(allTeams, "allTeams")
+    return allTeams !== undefined
 }
 
 // カードに効果の記述を持たない（バニラ）か
@@ -189,37 +195,59 @@ export function isVanillaCard(cardData: CardData): boolean {
     return cardData.effect === ""
 }
 
-// トラッシュにあるこのカードが、一切の効果を受けない（kind:"trashImmunity"）か。
+// トラッシュにあるこのカードが、効果を受けない（kind:"cardSelfImmunity" zones:["trash"] または trashFrozen）か。
 // フィールドの状態・現在Lvと無関係にカード静的なデータだけで判定する（effectSources経由ではない＝
 // トラッシュのカードはそもそも場にいないため、effectActiveOn等のレベル判定が使えない）。
 // **トラッシュにあるカードを対象にする効果は、候補を絞り込む箇所でこれを1つ呼ぶこと**
 // （noTrashRecoveryのように各ハンドラ冒頭へ個別に書くと、書き忘れの経路が残る。
-// BS10-108ルナティックシール：「トラッシュにあるこのマジックカードは、一切の効果を受けない」＝自分の効果からも守られる）
-export function isTrashCardProtected(cardId: string, board?: Board, trashOwnerPid?: PlayerId): boolean {
-    if (board !== undefined && trashFrozen(board, trashOwnerPid, cardId)) return true
-    const found = card(cardId).effects.find((e) => e.kind === "trashImmunity")
-    if (found) noteCoverage(found, "trashImmunity")
-    return found !== undefined
+// BS10-108ルナティックシール：from:"any"＝自分の効果からも守られる。BS46-028：from:"opponent"＝相手の効果だけ受けない・Q7459）
+export function isTrashCardProtected(cardId: string, board: Board, trashOwnerPid: PlayerId, effectOwnerPid: PlayerId): boolean {
+    if (trashFrozen(board, trashOwnerPid, cardId)) return true
+    return cardSelfImmuneInZone(board, trashOwnerPid, cardId, "trash", effectOwnerPid)
 }
 
 // トラッシュにあるこのカードが、持ち主の指定ステップ開始時に手札へ戻るか（kind:"trashReturnAtStep"）。
 // isTrashCardProtectedと同じくカード静的なデータだけで判定する
-// セットしているこのカードが一切の効果を受けないか（kind:"burstSetImmunity"。BS43-071 Q7010〜Q7016）。
+// セットしているこのカードが効果を受けないか（kind:"burstSetImmunity"。BS43-071 Q7010〜Q7016・BS44-012 Q7167〜Q7172。S2）。
 // 破棄・手札戻し・デッキ戻し・内容を見る・発動禁止など、セット中のバーストを触る全処理がここを通る。
-export function isBurstSetImmune(cardId: string): boolean {
+// condition 指定時は持ち主のトラッシュを参照のみで見る（Q7171：trashFrozen 中でも有効）。
+// trashCountLimit は破壊待機・同時破壊の宣言時点（Q7172・Q7181）でトラッシュに含めない末尾分を除く上限
+export function isBurstSetImmune(
+    board: Board,
+    holderPid: PlayerId,
+    cardId: string,
+    effectOwnerPid: PlayerId,
+    trashCountLimit?: number,
+): boolean {
     const found = card(cardId).effects.find((e) => e.kind === "burstSetImmunity")
-    if (found) noteCoverage(found, "burstSetImmunity")
-    return found !== undefined
+    if (!found || found.kind !== "burstSetImmunity") return false
+    if (found.from === "opponent" && effectOwnerPid === holderPid) return false
+    if (found.condition !== undefined) {
+        const trash = board.players[holderPid].trashCards
+        const viewed = trashCountLimit !== undefined && trashCountLimit < trash.length ? trash.slice(0, trashCountLimit) : trash
+        if (!viewed.some((cid) => matchesPick(cid, found.condition!, undefined, undefined, board, holderPid, "other"))) return false
+    }
+    noteCoverage(found, "burstSetImmunity")
+    return true
 }
 
 // セットしているこのカードが相手によって破棄されないか（kind:"burstSetDiscardImmunity" または kind:"burstSetImmunity"）。
 // isTrashCardProtected と同じくカード静的なデータ＋盤面の[ソウルコア]の場所だけで判定する（場の個体ではないため）
 export function isBurstSetDiscardImmune(board: Board, pid: PlayerId, cardId: string): boolean {
-    if (isBurstSetImmune(cardId)) return true
+    const opp: PlayerId = pid === "p1" ? "p2" : "p1"
+    if (isBurstSetImmune(board, pid, cardId, opp)) return true
     const found = card(cardId).effects.find((e) => e.kind === "burstSetDiscardImmunity")
     if (!found || found.kind !== "burstSetDiscardImmunity") return false
     if (found.condition !== undefined && !soulCoreInZone(board, pid, found.condition.soulCoreIn)) return false
     noteCoverage(found, "burstSetDiscardImmunity")
+    return true
+}
+
+// セットしているこのカードを自分で破棄するとき、オープンして手札に戻せるか（kind:"burstReturnToHandOnSelfDiscard"）
+export function hasBurstReturnToHandOnSelfDiscard(cardId: string): boolean {
+    const found = card(cardId).effects.find((e) => e.kind === "burstReturnToHandOnSelfDiscard")
+    if (!found) return false
+    noteCoverage(found, "burstReturnToHandOnSelfDiscard")
     return true
 }
 
@@ -236,6 +264,16 @@ export function instIsVanilla(inst: CardInstance, excludeCombinedBrave = false):
     if (inst.asSpiritThisTurn !== undefined) return true
     if (!excludeCombinedBrave && inst.hasCombinedBraveEffects === true) return false
     return isVanillaCard(card(inst.cardId))
+}
+
+// F46-18（BS46-060）：【アクセル】以外の効果を持たないスピリットか（Q7500：効果の記述を持たないスピリットも対象。
+// 効果の記述を持つブレイヴと合体していたら対象外。別効果によるキーワード付与は影響しない）
+export function instHasNoEffectsExceptAccel(inst: CardInstance): boolean {
+    if (instIsVanilla(inst)) return true
+    if (inst.hasCombinedBraveEffects === true) return false
+    const c = card(inst.cardId)
+    if (c.effects.length === 0) return true
+    return c.effects.every((e) => e.kind === "handActivated" && "pay" in e.cost && e.action.type !== "change")
 }
 
 // この個体が「持つ効果すべてを発揮しない」状態か。判定軸は2つ:
@@ -314,6 +352,8 @@ export function effectSources(board: Board, pid: PlayerId): CardInstance[] {
         ...player.field.nexuses.filter(
             (n) => !nexusEffectsDisabledFor(board, pid, n) && !(restedNexusEffectsDisabled(board) && n.isRested) && !effectStoppedFor(board, pid, card(n.cardId), n),
         ),
+        // 「ネクサスすべての効果は発揮されない」は受けない（Q599）
+        ...player.field.grandwalkers,
         // **合体中のブレイヴ**（BRAVE.md §4）。これで aura / constraint / keywordGrant / fieldEvent /
         // reviveOnDestroy / mustBlockGrant など走査すべてが【合体中】効果に対応する。
         // ⚠️ ホストが「持つ効果すべては発揮されない」を受けていたら、**合体中ブレイヴの効果も止まる**
@@ -400,7 +440,7 @@ export function nexusEffectsDisabledFor(
     const opp = board.players[pid === "p1" ? "p2" : "p1"]
     const sources = [
         ...battlers(opp),
-        ...opp.field.nexuses,
+        ...nexusInstances(opp),
         ...opp.turnVirtualInstances,
         ...opp.battleVirtualInstances,
         ...opp.gameVirtualInstances,
@@ -427,7 +467,7 @@ export function nexusEffectsDisabledFor(
     const own = board.players[pid]
     const ownSources = [
         ...battlers(own),
-        ...own.field.nexuses,
+        ...nexusInstances(own),
         ...own.turnVirtualInstances,
         ...own.battleVirtualInstances,
         ...own.gameVirtualInstances,
@@ -633,7 +673,7 @@ export function fieldColorCount(board: Board, side: PlayerId, spiritsOnly = fals
     const p = board.players[side]
     const insts = spiritsOnly
         ? includeUltimates ? [...p.field.spirits, ...p.field.ultimates] : p.field.spirits
-        : includeUltimates ? [...p.field.spirits, ...p.field.ultimates, ...p.field.nexuses] : [...p.field.spirits, ...p.field.nexuses]
+        : includeUltimates ? [...p.field.spirits, ...p.field.ultimates, ...referencedNexuses(p)] : [...p.field.spirits, ...referencedNexuses(p)]
     const colors = new Set<Color>()
     for (const inst of insts) for (const c of instColors(inst)) colors.add(c)
     return colors.size
@@ -644,7 +684,7 @@ export function fieldColorCount(board: Board, side: PlayerId, spiritsOnly = fals
 // 多色が1枚でもあれば不成立、0枚でも不成立（空虚な真にしない）
 export function ownFieldOnlyColor(board: Board, pid: PlayerId, color: Color, spiritsOnly = false): boolean {
     const own = board.players[pid]
-    const insts = spiritsOnly ? own.field.spirits : [...own.field.spirits, ...own.field.nexuses]
+    const insts = spiritsOnly ? own.field.spirits : [...own.field.spirits, ...referencedNexuses(own)]
     if (insts.length === 0) return false
     return insts.every((inst) => {
         const colors = instColors(inst)
@@ -779,14 +819,14 @@ export function ownFamilyNameKindsAtLeast(board: Board, pid: PlayerId, spec: { f
 // （破壊時効果の解決時点ではカードがフィールドに残っているが、残り場で判定する。part506が捕捉）
 export function ownAllHaveTeam(board: Board, pid: PlayerId, team: string): boolean {
     const own = board.players[pid]
-    const insts = [...own.field.spirits, ...own.field.nexuses].filter((inst) => !isTrashWaiting(inst))
+    const insts = [...own.field.spirits, ...referencedNexuses(own)].filter((inst) => !isTrashWaiting(inst))
     if (insts.length === 0) return false
     return insts.every((inst) => instTeams(board, pid, inst).includes(team))
 }
 
 export function ownAllHaveFamily(board: Board, pid: PlayerId, family: string): boolean {
     const own = board.players[pid]
-    const insts = [...own.field.spirits, ...own.field.nexuses].filter((inst) => !isTrashWaiting(inst))
+    const insts = [...own.field.spirits, ...referencedNexuses(own)].filter((inst) => !isTrashWaiting(inst))
     if (insts.length === 0) return false
     return insts.every((inst) => instFamilies(inst).includes(family))
 }
@@ -805,7 +845,7 @@ export function ownAllUltimatesHaveFamily(board: Board, pid: PlayerId, families:
 }
 
 export function ownAllNexusesHaveFamily(board: Board, pid: PlayerId, family: string): boolean {
-    const insts = board.players[pid].field.nexuses
+    const insts = referencedNexuses(board.players[pid])
     if (insts.length === 0) return false
     return insts.every((inst) => instFamilies(inst).includes(family))
 }
@@ -1084,10 +1124,18 @@ export function adjustedLevels(
         return floor !== undefined ? Math.max(floor, raw) : raw
     }
     const minLv = levels.find((lv) => lv.cores === minCores)
-    const lv1Cost = lv1Lock ?? (minLv !== undefined ? calcCores(minLv) : minCores + bonus)
+    const lv1Cost =
+        lv1Lock ??
+        (set !== undefined && minLv !== undefined && set.level === minLv.level
+            ? set.value
+            : minLv !== undefined
+              ? calcCores(minLv)
+              : minCores + bonus)
     return levels.map((lv) => {
         if (lv1Lock !== undefined && lv.cores === minCores) return { ...lv, cores: lv1Lock }
-        if (set !== undefined && lv.level === set.level) return { ...lv, cores: Math.max(set.value, lv1Cost) }
+        if (set !== undefined && lv.level === set.level) {
+            return { ...lv, cores: minLv !== undefined && lv.level === minLv.level ? set.value : Math.max(set.value, lv1Cost) }
+        }
         const c = calcCores(lv)
         return { ...lv, cores: lv.cores === minCores ? c : Math.max(c, lv1Cost) }
     })
@@ -1118,7 +1166,7 @@ export function isOnFieldAnyZone(player: BoardPlayer, instanceId: string): boole
     return (
         player.field.spirits.some((x) => x.instanceId === instanceId) ||
         player.field.ultimates.some((x) => x.instanceId === instanceId) ||
-        player.field.nexuses.some((x) => x.instanceId === instanceId) ||
+        nexusInstances(player).some((x) => x.instanceId === instanceId) ||
         player.field.combinedBraves.some((x) => x.instanceId === instanceId) ||
         player.field.magics.some((x) => x.instanceId === instanceId)
     )

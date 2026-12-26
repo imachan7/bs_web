@@ -1,4 +1,5 @@
 // 召喚/アタック等のアクション実行とイベント発火の統括
+import { nexusInstances } from "../../../shared/rules/grandwalker"
 import { restedByKind } from "../../../shared/rules/braveKind"
 import { flashFirstPlayer } from "../../../shared/rules/flashOrder"
 import { setBattler } from "./battler"
@@ -145,10 +146,6 @@ import {
     validateAttack,
     validateBlock,
     validateEndTurn,
-    validateCombineBrave,
-    validateExchangeBrave,
-    validateSwapImajinSlot,
-    validateDetachBrave,
     validateMoveCore,
     validateSwapSoulCore,
     validatePass,
@@ -161,6 +158,7 @@ import {
     blockerDesignateOffer,
     designatedBlockers,
 } from "./RuleValidator"
+import { validateCombineBrave, validateExchangeBrave, validateSwapImajinSlot, validateDetachBrave } from "./validateBrave"
 import { doCastMagic } from "./magic/cast"
 import { effectActiveAtLevel } from "./EffectModules"
 import { doResolveChoice } from "./choice"
@@ -173,6 +171,7 @@ import { applyDirectAttackTargetBonus, resolveBattle, resolveDirectedBlock, reso
 import { tryTosshinChainBlock } from "./keywords/tosshin"
 import { resolveForcedBlock } from "./forcedBlock"
 import { markOnceNameUsed } from "./oncePerTurn"
+import { attackStepEndBlockedByEffect } from "../../../shared/rules/attackStepGate"
 import { doActivateAbility } from "./activateAbility"
 import { applyAttackDiscardToll, askAttackDiscardIfNeeded } from "./attackDiscardToll"
 import { checkBraveHostAsk, placeSummonedOnField } from "./summonPlacement"
@@ -263,6 +262,13 @@ export function handleAction(
     action: GameAction,
 ): string | null {
     if (state.winner) return "ゲームはすでに終了しています"
+    // 設定を変えるだけなので、選択待ちの途中に送られても待ちに触れないよう、下の後始末を通さない
+    if (action.type === "setOracleMode") {
+        if (action.mode !== "auto" && action.mode !== "ask") return "《神託》の設定の値が正しくありません"
+        state.events = []
+        state.players[pid].oracleMode = action.mode
+        return null
+    }
     ensureBpSeen(state)
 
     // クライアント演出用イベント列は1アクションごとに配信するため、実行前にクリアする
@@ -378,7 +384,7 @@ function flushRevealedCardsIfIdle(state: GameState): void {
 function dispatchAction(
     state: GameState,
     pid: PlayerId,
-    action: GameAction,
+    action: Exclude<GameAction, { type: "setOracleMode" }>,
 ): string | null {
     // 降参はゲームの手順の外側にある操作なので、他のどの検証よりも先に処理する
     if (action.type === "surrender") return doSurrender(state, pid)
@@ -507,8 +513,15 @@ function forceEndTurnIfFlagged(state: GameState): void {
     // 宣言したバーストの適用が先（適用の後で、後始末がここをもう一度通る）
     if ((state.declaredBursts?.length ?? 0) > 0) return
     state.endAttackStepAfterBattle = false
+    const actorPid = state.endAttackStepActorPid
+    delete state.endAttackStepActorPid
     const condCheck = state.endAttackStepCondCheck
     delete state.endAttackStepCondCheck
+    // S4（Q7506）：予約より後に「効果でアタックステップを終了できない」条件を満たした場合も、実際の終了点で止める
+    if (actorPid !== undefined && attackStepEndBlockedByEffect(state, actorPid)) {
+        log(state, "アタックステップを終了できない効果により、アタックステップは終了しない。")
+        return
+    }
     // cond はバトル終了時の盤面で判定する（F17。BS23-081 ライフ／BSC16-037 詩姫 Q26104）
     if (condCheck) {
         const pid = condCheck.pid
@@ -709,12 +722,16 @@ export function doSummon(
         const summonCardId = player.hand[handIndex]!
         const candidates = new Map(payAssistCandidates(state, pid, { cardId: summonCardId, flash: isSoku }).map((c) => [c.instanceId, c]))
         for (const id of shinsokuAssistInstanceIds) {
-            const inst = [...player.field.spirits, ...player.field.nexuses].find((s) => s.instanceId === id)
+            const inst = [...player.field.spirits, ...player.field.ultimates, ...nexusInstances(player)].find((s) => s.instanceId === id)
             if (inst) inst.isRested = true // コスト肩代わり。入口を通さない（#1641 棚卸し）
-            noteCoverage(inst ? getCard(inst.cardId).effects.find((e) => e.kind === "payAssistByExhaust") : undefined, "payAssistByExhaust")
             const c = candidates.get(id)
+            if (c?.grantEffect !== undefined) {
+                noteCoverage(getCard(c.grantEffect.cardId).effects.find((e) => e.id === c.grantEffect!.effectId), "payAssistByExhaust")
+            } else {
+                noteCoverage(inst ? getCard(inst.cardId).effects.find((e) => e.kind === "payAssistByExhaust") : undefined, "payAssistByExhaust")
+            }
             if (c?.byGrant) {
-                for (const s of [...player.field.spirits, ...player.field.nexuses]) {
+                for (const s of [...player.field.spirits, ...nexusInstances(player)]) {
                     const g = getCard(s.cardId).effects.find((e) => e.kind === "summonPayByNexusExhaustGrant")
                     if (g) noteCoverage(g, "summonPayByNexusExhaustGrant")
                 }
@@ -798,7 +815,7 @@ export function doSummon(
     }
     const cost = sokuFree && baseCost > 0 ? 0 : baseCost
     if (sokuFree && baseCost > 0) {
-        const src = [...battlers(player), ...player.field.nexuses].find((s) => s.instanceId === sokuFreeSource)
+        const src = [...battlers(player), ...nexusInstances(player)].find((s) => s.instanceId === sokuFreeSource)
         if (src) src.sokuFreeSummonUsedTurn = state.turn
     }
     // 「〜ならコストNにする。同じカード名でターンに1回」：この注記のコストで召喚したら1回と数える

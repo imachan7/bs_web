@@ -707,6 +707,7 @@
   "cardId": "SD20-011",
   "name": "ローガルド北方指令部",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "white"
   ],
@@ -791,6 +792,7 @@
   "cardId": "SD20-012",
   "name": "落ちゆく世界",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "white"
   ],

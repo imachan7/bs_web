@@ -44,6 +44,7 @@ const summonFreeIndexInternalHandler: ActionHandler<"summonFreeIndexInternal"> =
         ...(action.reserveOnly ? { reserveOnly: true as const } : {}),
         ...(action.sourceKeep !== undefined ? { sourceKeep: action.sourceKeep } : {}),
         ...(action.payCost ? { payCost: true as const } : {}),
+        ...(action.effectPay !== undefined ? { effectPay: action.effectPay } : {}),
         ...(action.asPaidOriginalCost ? { asPaidOriginalCost: true as const } : {}),
         ...(action.payRequirement ? { payRequirement: action.payRequirement } : {}),
         ...(action.fullReduction ? { fullReduction: true as const } : {}),
@@ -61,6 +62,7 @@ const summonFreeIndexInternalHandler: ActionHandler<"summonFreeIndexInternal"> =
         ...(action.thenTargetInstanceId !== undefined ? { thenTargetInstanceId: action.thenTargetInstanceId } : {}),
         ...(action.millDeckCount !== undefined ? { millDeckCount: action.millDeckCount } : {}),
         ...(action.keywordResolvedRecord !== undefined ? { keywordResolvedRecord: action.keywordResolvedRecord } : {}),
+        ...(action.byEffectActorPid !== undefined ? { byEffectActorPid: action.byEffectActorPid } : {}),
     }
     if (action.zone === "hand" || action.zone === "tegamoto") {
         const summonFromZone = action.zone === "hand" ? summonFreeFromHandIndex : summonFreeFromTegamotoIndex
@@ -75,6 +77,7 @@ const summonFreeIndexInternalHandler: ActionHandler<"summonFreeIndexInternal"> =
             ...opts,
             ...(action.destroyAtBattleEnd ? { destroyAtBattleEnd: true as const } : {}),
             ...(action.atEndStep !== undefined ? { atEndStep: action.atEndStep } : {}),
+            ...(action.lv1CostZeroThisTurn ? { lv1CostZeroThisTurn: true as const } : {}),
             ...(action.sourceCardId !== undefined ? { sourceCardId: action.sourceCardId } : {}),
             ...(action.ignoreSummonCondition ? { ignoreSummonCondition: true as const } : {}),
             ...(action.braveTargetInstanceId !== undefined ? { braveTargetInstanceId: action.braveTargetInstanceId } : {}),

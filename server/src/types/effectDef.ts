@@ -1,7 +1,7 @@
 // カード効果の定義（いつ・どんな条件で・何をするか）。type.ts の肥大化を避けるため 2026-09-12 に切り出した（type.tsがre-export）。
 
 import type {
-    CardPick, Color, EffectAction, FamilyFilter, Keyword, Phase, ResolvedTargetFilter, TargetFilter, WhileCombined
+    CardPick, Color, EffectAction, EffectPay, FamilyFilter, Keyword, Phase, ResolvedTargetFilter, SymbolMark, TargetFilter, WhileCombined
 } from "../type"
 import type { EffectDefTrigger } from "./effectDefTrigger"
 import type { EffectDefContinuous } from "./effectDefContinuous"
@@ -27,6 +27,7 @@ export type ActivatedCondition =
     | { selfRefreshableByEffect: true } // 疲労状態で、効果で回復できるときだけ（BS43-033【煌飛翔】Q6926。判定は shared/rules/cantRefresh.ts の refreshByEffectDenial）
     | { summonedBy: string }
     | { braveBothSlots: TargetFilter }
+    | { ownLifeAtMost: number }
 
 // flashSummonFromHand の条件（共有の flashSummonFromHandConditionMet が Board で評価する）。
 // count と atLeast は組で必須にし、Board で数えられるカウンタだけを許す（F12・BSC28-X05-1）
@@ -71,7 +72,15 @@ export type EffectDef =
       }
     | {
           id: string
-          kind: "trashImmunity" // トラッシュにある間このカード自身が一切の効果を受けない（levels無し＝常時有効）。自分の効果からも守られる
+          kind: "cardSelfImmunity" // 手札・手元・トラッシュにあるこのカード自身が効果を受けない（S7。旧 trashImmunity・handSelfImmune を統合。判定は shared/rules/cardSelfImmunity.ts）
+          zones: ("hand" | "tegamoto" | "trash")[] // 必須（空配列不可）
+          from: "any" | "opponent" // 必須。"any"＝一切の効果、"opponent"＝相手の効果
+      }
+    | {
+          id: string
+          kind: "selfCantReturnOrSwap" // F46-16（BS46-050）：お互いの効果でフィールド/トラッシュ/手元から、手札/デッキに戻らず、入れ替わらない（無効化不可 Q27196、煌臨元なら破棄 Q7482）
+          zones: ("field" | "trash" | "tegamoto")[] // 必須（空配列不可）
+          to: ("hand" | "deck")[] // 必須（空配列不可）
       }
     | {
           id: string
@@ -80,7 +89,13 @@ export type EffectDef =
       }
     | {
           id: string
-          kind: "burstSetImmunity" // セットしているこのカードは一切の効果を受けない（BS43-071。Q7010・Q7012・Q7013・Q7015・Q7016）。判定は shared/rules/level.ts の isBurstSetImmune
+          kind: "burstSetImmunity" // セットしているこのカードが効果を受けない（BS43-071 Q7010〜Q7016・BS44-012 Q7167〜Q7172。S2）。判定は shared/rules/level.ts の isBurstSetImmune
+          from: "any" | "opponent" // 必須。"any"＝一切の効果（BS43-071）、"opponent"＝相手の効果（BS44-012 等）
+          condition?: CardPick // 省略時は無条件。指定時は自分のトラッシュに条件に合うカードがある間だけ有効（Q7171：参照のみのため trashFrozen 中も有効）
+      }
+    | {
+          id: string
+          kind: "burstReturnToHandOnSelfDiscard" // セットしているこのカードは、自分で破棄するとき、オープンして手札に戻せる（BS44-RV008 Q25570・BS47-RV001 Q25613・BS47-RV006 Q25622。新しいバーストをセットするための破棄を含む）。判定は shared/rules/level.ts の hasBurstReturnToHandOnSelfDiscard、確認は keywords/burst.ts の tryBurstReturnOnSelfDiscard。相手の効果で破棄されたときは戻せない
       }
     | {
           id: string
@@ -93,7 +108,7 @@ export type EffectDef =
           id: string
           kind: "magic"
           keyword?: Keyword // 【連鎖】のように効果の見出しに付くキーワードのラベル（triggered と同型。マジックは場の個体でないため参照側は無いが、効果の分類のために付ける）
-          timing: "main" | "flash" | "triggerCounter" // triggerCounter は手札から通常の使用はできず、相手のUトリガーのヒットの窓（logic/uTriggerCounter.ts）でだけ使う
+          timing: "main" | "flash" | "triggerCounter" | "zeroCounter" // triggerCounter は手札から通常の使用はできず、相手のUトリガーのヒットの窓（logic/uTriggerCounter.ts）でだけ使う
           guardIfHitCard?: CardPick // timing:"triggerCounter" 限定。ヒットした札（ダブルヒットなら使う側が選んだ1枚）が合えば、そのUトリガー全体をガードする。{} は無条件
           action: EffectAction
           afterBlockForbidden?: true // trueならブロック宣言後のフラッシュタイミングでは使用不可
@@ -116,7 +131,7 @@ export type EffectDef =
           timing: "flash" | "main" | "onOpponentMagicUse" // main＝自分のメインステップ・バトル外／onOpponentMagicUse＝相手がマジックを使用した効果発揮前の割り込み（BS37-X03）
           phase?: Phase // 指定時、このステップ中のみ使用できる
           turn?: "own" | "opponent" | "both" // 指定時、そのターン中のみ使用できる（省略時は制限なし）
-          cost: { discardSelf: true } | { pay: number; reduction: Color[] } // pay＝【アクセル：コストN(軽減)】のNと軽減
+          cost: { discardSelf: true } | { pay: number; reduction: SymbolMark[] } // pay＝【アクセル：コストN(軽減)】のNと軽減（神シンボル "god" も含む）
           alsoFromTrash?: true // トラッシュからでも使用できる（BS42-XX01-1）
           asSpiritEffect?: true // resolveActionにsrcColors=このカードの色／srcType="spirit"を渡す印
           action: EffectAction
@@ -270,9 +285,12 @@ export type EffectDef =
       }
     | {
           id: string
-          kind: "kourinOriginFreeSummon" // 重ねた直後・『煌臨時』の前に、煌臨元カードになったこのカードをコストを支払わずに召喚できる（BS42-X01-2。Q6793・KOURIN.md §7.3）。レベルと whileSelfAttacking は重ねる直前の状態で判定する
+          kind: "kourinOriginFreeSummon" // 重ねた直後・『煌臨時』の前に、煌臨元カードになったこのカードを pay の方法で召喚できる（BS42-X01-2・BS45-030-3。Q6793・Q7341・KOURIN.md §7.3）。レベル・whileSelfAttacking・phaseTurn・stackedPick は重ねる直前の状態で判定する
           levels: number[]
+          pay: EffectPay // 支払い方法（必須。無償も "free" と明示する。SHINKOURIN_PARTS §2）
           whileSelfAttacking?: true // アタックしている間に重ねられたときだけ発揮（BS42-X01-2）
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" } // 『自分のアタックステップ』等の限定（BS45-030-3）
+          stackedPick?: CardPick // 重ねた《煌臨》カードの絞り込み（BS45-030-3：コスト8の緑のスピリット）
       }
     | {
           id: string

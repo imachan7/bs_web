@@ -1,4 +1,5 @@
 // マジックの無効化（magicNegate）
+import { takeNexusOffField } from "../nexusZone"
 import { repeatAccelAfter, takeAccelGrants } from "../keywords/accel"
 import { resolveAccelBody } from "../keywords/accelUse"
 import { costExhaustLocked } from "../../../../shared/rules/constraints"
@@ -20,7 +21,7 @@ import { resolveMagicEffects } from "./resolve"
 import { bindMagicUseId, runMagicUsedTriggers } from "./usedTriggers"
 import { passFlashPriority } from "../GameEngine"
 import { isOnceUsed, markOnceUsed } from "../oncePerTurn"
-import { moveSoulCore, moveSoulCoreAllowed, wouldDeplete } from "../soulCore"
+import { moveSoulCore, moveSoulCoreAllowed, soulCoreLeavesField, wouldDeplete } from "../soulCore"
 import { checkExhaustOnCoreChange } from "../state/exhaust"
 import { destroySpirit } from "../removal"
 import { millAllowed, millDeck } from "../zones/mill"
@@ -67,11 +68,12 @@ export function magicNegateExhaustCandidates(
     state: GameState,
     pid: PlayerId,
     effect: Extract<EffectDef, { kind: "magicNegate" }>,
+    selfInstanceId?: string,
 ): CardInstance[] {
     if (!("exhaustOwn" in effect.cost)) return []
     const filter = effect.cost.exhaustOwn
     return battlers(state.players[pid]).filter(
-        (s) => !s.isRested && !costExhaustLocked(state, pid, s) && matchesTarget(state, pid, s, filter),
+        (s) => !s.isRested && !costExhaustLocked(state, pid, s) && matchesTarget(state, pid, s, filter, selfInstanceId),
     )
 }
 
@@ -139,7 +141,7 @@ export function findMagicNegateSource(
             const payer = isHyoheki && nexusPayer ? nexusPayer : null
             let exhaustCandidates: CardInstance[] | undefined
             if ("exhaustOwn" in effect.cost) {
-                exhaustCandidates = magicNegateExhaustCandidates(state, defenderPid, effect)
+                exhaustCandidates = magicNegateExhaustCandidates(state, defenderPid, effect, inst.instanceId)
                 if (exhaustCandidates.length === 0) continue
             } else if ("exhaustSelf" in effect.cost) {
                 if (!payer && (inst.isRested || costExhaustLocked(state, defenderPid, inst))) continue
@@ -195,7 +197,7 @@ export function payMagicNegate(
     const { pid, inst, effect } = found
     noteCoverage(effect, "magicNegate")
     if ("exhaustOwn" in effect.cost) {
-        const candidates = found.exhaustCandidates ?? magicNegateExhaustCandidates(state, pid, effect)
+        const candidates = found.exhaustCandidates ?? magicNegateExhaustCandidates(state, pid, effect, inst.instanceId)
         const payer = candidates.find((c) => c.instanceId === exhaustPayerInstanceId) ?? candidates[0]
         if (payer) {
             exhaustSpirit(state, pid, payer, { kind: "cost", actorPid: pid, sourceType: undefined })
@@ -274,13 +276,14 @@ export function payMagicNegate(
     // 「その後」＝前後関係なので支払いではない（無効にしなければ戻らない）。2026-08-16 ユーザー確認
     if (effect.afterNegate === "selfToDeckBottom") {
         const player = state.players[pid]
-        const index = player.field.nexuses.findIndex((n) => n.instanceId === inst.instanceId)
-        const zone = index >= 0 ? player.field.nexuses : player.field.spirits
-        const idx = index >= 0 ? index : battlers(player).findIndex((sp) => sp.instanceId === inst.instanceId)
-        if (idx >= 0) {
-            // 場を離れるので、上に乗っていたコアは持ち主のリザーブへ戻る（通常の離脱と同じ）
+        // スピリットとして扱われている間は spirits にいる（離れるときのコアと[ソウルコア]の扱いは同じ）
+        const asSpirit = player.field.spirits.findIndex((sp) => sp.instanceId === inst.instanceId)
+        if (asSpirit >= 0) {
+            soulCoreLeavesField(player, inst)
             player.reserve += inst.cores
-            zone.splice(idx, 1)
+            player.field.spirits.splice(asSpirit, 1)
+        }
+        if (asSpirit >= 0 || takeNexusOffField(state, pid, inst.instanceId)) {
             player.deck.push(inst.cardId)
             log(state, `${getCard(inst.cardId).name}はデッキの下に戻った。`)
         }

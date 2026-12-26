@@ -149,8 +149,8 @@ console.log("=== 3. 非対話で最初の候補が召喚できなかったら次
         type: "attackEndedZoneFreeSummonInternal",
         stage: "ask",
         candidates: [
-            { pid: "p1", cardId: ZEKS_HA, zone: "hand", attackerInstanceId: orig.instanceId, returnAttackerAsCost: true },
-            { pid: "p1", cardId: ZEKS_HA, zone: "trash", attackerInstanceId: orig.instanceId, returnAttackerAsCost: true },
+            { pid: "p1", cardId: ZEKS_HA, zone: "hand", pay: "free", attackerInstanceId: orig.instanceId, returnAttackerAsCost: true },
+            { pid: "p1", cardId: ZEKS_HA, zone: "trash", pay: "free", attackerInstanceId: orig.instanceId, returnAttackerAsCost: true },
         ],
     })
     drainPending(s)

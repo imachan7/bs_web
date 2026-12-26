@@ -380,6 +380,7 @@
       {
         "id": "BSC22-096-e1",
         "kind": "freeSummonFromHand",
+        "pay": "free",
         "event": "ownSpiritDestroyed",
         "levels": null,
         "cause": {

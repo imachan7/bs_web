@@ -1007,6 +1007,7 @@
     "cardId": "SD39-012",
     "name": "ラインの黄金",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "white"
     ],

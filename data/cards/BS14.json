@@ -2347,6 +2347,7 @@
    {
     "id": "BS14-040-e1",
     "kind": "freeSummonFromHandOnDiscarded",
+    "pay": "free",
     "by": "opponent",
     "levels": null
    },
@@ -3256,7 +3257,8 @@
        "type": "moveCards",
        "from": "revealed",
        "count": "all",
-       "dest": "trash"
+       "dest": "trash",
+       "openedBurstDiscard": true
       }
      ]
     }
@@ -3741,6 +3743,7 @@
    {
     "id": "BS14-060-e1",
     "kind": "freeSummonFromHand",
+    "pay": "free",
     "event": "ownNexusDeployed",
     "levels": null
    },
@@ -4587,6 +4590,7 @@
   "cardId": "BS14-073",
   "name": "赤き前方後円墳",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "red"
   ],
@@ -4678,6 +4682,7 @@
   "cardId": "BS14-074",
   "name": "千識の渓谷",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "red"
   ],
@@ -4744,6 +4749,7 @@
   "cardId": "BS14-075",
   "name": "焔竜の城塞都市",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "red"
   ],
@@ -4793,6 +4799,7 @@
   "cardId": "BS14-076",
   "name": "五芒星の城",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "purple"
   ],
@@ -4859,6 +4866,7 @@
   "cardId": "BS14-077",
   "name": "骸の斜塔",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "purple"
   ],
@@ -4917,6 +4925,7 @@
   "cardId": "BS14-078",
   "name": "幽鬼集う廃都",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "purple"
   ],
@@ -4972,6 +4981,7 @@
   "cardId": "BS14-079",
   "name": "緑の五条橋",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "green"
   ],
@@ -5037,6 +5047,7 @@
   "cardId": "BS14-080",
   "name": "神代の森",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "green"
   ],
@@ -5109,6 +5120,7 @@
   "cardId": "BS14-081",
   "name": "神樹の切り株都市",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "green"
   ],
@@ -5180,6 +5192,7 @@
   "cardId": "BS14-082",
   "name": "五角形の砦",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "white"
   ],
@@ -5241,6 +5254,7 @@
   "cardId": "BS14-083",
   "name": "氷結した瀑布",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "white"
   ],
@@ -5323,6 +5337,7 @@
   "cardId": "BS14-084",
   "name": "永久凍土の王都",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "white"
   ],
@@ -5352,7 +5367,9 @@
   "effects": [
    {
     "id": "BS14-084-e1",
-    "kind": "trashImmunity"
+    "kind": "cardSelfImmunity",
+    "zones": ["trash"],
+    "from": "any"
    },
    {
     "id": "BS14-084-e2",
@@ -5378,6 +5395,7 @@
   "cardId": "BS14-085",
   "name": "賛美するパイプオルガン",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "yellow"
   ],
@@ -5450,6 +5468,7 @@
   "cardId": "BS14-086",
   "name": "運命のルーレット",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "yellow"
   ],
@@ -5555,6 +5574,7 @@
   "cardId": "BS14-087",
   "name": "ペンタン帝国：帝都アンプルール",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "yellow"
   ],
@@ -5613,6 +5633,7 @@
   "cardId": "BS14-088",
   "name": "青玉の巨大迷宮",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "blue"
   ],
@@ -5672,6 +5693,7 @@
   "cardId": "BS14-089",
   "name": "爆発する海底火山",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "blue"
   ],
@@ -5749,6 +5771,7 @@
   "cardId": "BS14-090",
   "name": "勇壮なる船上都市",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "blue"
   ],

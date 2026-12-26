@@ -1238,6 +1238,7 @@
       {
         "id": "BSC25-016-e1",
         "kind": "freeSummonFromHand",
+        "pay": "free",
         "event": "ownSpiritDestroyed",
         "levels": null,
         "cause": {
@@ -2309,6 +2310,7 @@
       {
         "id": "BSC25-028-e1",
         "kind": "freeSummonFromHandOnOwnSummoned",
+        "pay": "free",
         "when": "spiritSummoned",
         "spiritName": "疾走猫ソマリリィ",
         "zones": [
@@ -3504,6 +3506,7 @@
     "cardId": "BSC25-041",
     "name": "目覚める炎の異魔神",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "red"
     ],
@@ -3579,6 +3582,7 @@
     "cardId": "BSC25-042",
     "name": "聖と魔の凱旋門",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "purple"
     ],
@@ -3655,6 +3659,7 @@
     "cardId": "BSC25-043",
     "name": "眠れる風の異魔神",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "green"
     ],
@@ -4212,6 +4217,7 @@
       {
         "id": "BSC25-X02-e1",
         "kind": "freeSummonFromHandOnOwnSummoned",
+        "pay": "free",
         "when": "braveSummoned",
         "zones": [
           "trash"

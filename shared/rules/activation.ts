@@ -1,4 +1,5 @@
 // 覚醒・起動能力・指定アタック・維持コア・フラッシュのロック・代替召喚（shared/rules.ts から分割。判定の規約は shared/rules.ts 冒頭）
+import { grandwalkerSkillCost, nexusInstances, nexusKindRules, printedSkillCount } from "./grandwalker"
 import { handIgnoresBan } from "./handImmunity"
 import { isWaiting } from "./waiting"
 import { battlers } from "./level"
@@ -33,7 +34,7 @@ import { boardResistanceAgainst, type EffectAttempt } from "./resistance"
 import { effectActiveOnBoard, entryActive } from "./effectStop"
 import { attackInsteadDenial } from "./onstage"
 import { kourinOriginFlashMagicCandidates } from "./kourinOriginMagic"
-import { costPayPlan } from "./coreGate"
+import { costPayPlan, normalCoresOn } from "./coreGate"
 import { effectCostDiscountNexusShared, judgePayShared, moveCardCandidatesShared, type PayJudgeContext } from "./payResolve"
 import { summonFromHandFreeCandidateMatches, summonZoneCards, summonZones } from "./summonGate"
 import { bravesOf, cardHasColor, cardMatchesSummonPick, currentLevel, effectActiveAtLevel, effectActiveOn, effectSources, hasKeyword, instHasColor, keywordMatches, matchesBraveCondition } from "./level"
@@ -96,11 +97,13 @@ export function payAssistCandidates(
     board: Board,
     pid: PlayerId,
     summoning: { cardId: string; flash: boolean },
-): { instanceId: string; discount: number; oncePerTurn: boolean; onceScope?: "name"; effectId?: string; byRule?: true; exactPerCost?: true; byGrant?: true }[] {
-    const result: { instanceId: string; discount: number; oncePerTurn: boolean; onceScope?: "name"; effectId?: string; byRule?: true; exactPerCost?: true; byGrant?: true }[] = []
+): { instanceId: string; discount: number; oncePerTurn: boolean; onceScope?: "name"; effectId?: string; byRule?: true; exactPerCost?: true; byGrant?: true; grantMaxCount?: number; grantEffect?: { cardId: string; effectId: string } }[] {
+    const result: { instanceId: string; discount: number; oncePerTurn: boolean; onceScope?: "name"; effectId?: string; byRule?: true; exactPerCost?: true; byGrant?: true; grantMaxCount?: number; grantEffect?: { cardId: string; effectId: string } }[] = []
     const player = board.players[pid]
     const summoned = card(summoning.cardId)
     const nexusExhaustable = canExhaustNexus(board, pid)
+    // 効果のコストとしての疲労も止める（BS23-071。Q22553）。ネクサスの疲労は対象外
+    const spiritsLocked = hasGlobalConstraint(board, "noExhaustByEffect")
     // summonPayByNexusExhaustForPid（BS23-084）：スピリット/ブレイヴの召喚で、回復状態のネクサスを1つ1コストとして疲労させられる
     if (nexusExhaustable && (summoned.type === "spirit" || summoned.type === "brave") && timedPlayerRules(board, pid).some((r) => r.type === "summonPayByNexusExhaustForPid")) {
         for (const nx of player.field.nexuses) if (!nx.isRested && !isWaiting(nx)) result.push({ instanceId: nx.instanceId, discount: 1, oncePerTurn: false, byRule: true, exactPerCost: true })
@@ -128,16 +131,44 @@ export function payAssistCandidates(
             }
         }
     }
+    // F46-24（BS46-079）：発生源が場にありレベル有効の間、pick に合うカード（アルティメット含む）を召喚するとき、
+    // 自分の回復状態のスピリット/アルティメット1体を疲労させて cost まで肩代わりできる（発生源1体につき1体まで）
+    {
+        let grantCount = 0
+        let grantDiscount = 0
+        let grantEffect: { cardId: string; effectId: string } | undefined
+        for (const source of effectSources(board, pid)) {
+            const level = currentLevel(source).level
+            for (const effect of card(source.cardId).effects) {
+                if (effect.kind !== "payAssistByExhaust" || effect.exhaustTarget !== "ownSpiritOrUltimate") continue
+                if (!entryActive(board, pid, source, effect, level)) continue
+                if (board.phase !== effect.phase) continue
+                if (effect.turn === "own" && pid !== board.turnPlayer) continue
+                if (effect.turn === "opponent" && pid === board.turnPlayer) continue
+                if (!cardMatchesSummonPick(summoned, effect.pick, board, pid)) continue
+                grantCount++
+                if (effect.cost > grantDiscount) grantDiscount = effect.cost
+                grantEffect ??= { cardId: source.cardId, effectId: effect.id }
+            }
+        }
+        if (grantCount > 0 && grantEffect !== undefined) {
+            for (const inst of [...player.field.spirits, ...player.field.ultimates]) {
+                if (inst.isRested || isWaiting(inst)) continue
+                if (spiritsLocked && player.field.spirits.includes(inst)) continue
+                if (result.some((r) => r.instanceId === inst.instanceId)) continue
+                result.push({ instanceId: inst.instanceId, discount: grantDiscount, oncePerTurn: false, grantMaxCount: grantCount, grantEffect })
+            }
+        }
+    }
     if (summoned.type !== "spirit") return result
     const used = player.payAssistUsedThisTurn ?? []
-    // 効果のコストとしての疲労も止める（BS23-071。Q22553）。ネクサスの疲労は対象外
-    const spiritsLocked = hasGlobalConstraint(board, "noExhaustByEffect")
-    for (const inst of [...player.field.spirits, ...player.field.nexuses]) {
+    for (const inst of [...player.field.spirits, ...nexusInstances(player)]) {
         const isNexus = player.field.nexuses.includes(inst)
-        if (inst.isRested || (spiritsLocked && !isNexus) || (!nexusExhaustable && isNexus)) continue
+        if (inst.isRested || (spiritsLocked && player.field.spirits.includes(inst)) || (!nexusExhaustable && isNexus)) continue
         const level = currentLevel(inst).level
         for (const effect of card(inst.cardId).effects) {
             if (effect.kind !== "payAssistByExhaust") continue
+            if (effect.exhaustTarget !== undefined) continue
             if (effect.via === "magic") continue // マジック使用時専用（BS19-054）。召喚の肩代わりには使えない
             if (!entryActive(board, pid, inst, effect, level)) continue
             if (effect.phase !== undefined && board.phase !== effect.phase) continue
@@ -182,7 +213,7 @@ export function magicPayAssistCandidates(
     const used = player.payAssistUsedThisTurn ?? []
     // 効果のコストとしての疲労も止める（BS23-071。Q22553）。ネクサスの疲労は対象外
     const spiritsLocked = hasGlobalConstraint(board, "noExhaustByEffect")
-    for (const inst of [...player.field.spirits, ...player.field.nexuses]) {
+    for (const inst of [...player.field.spirits, ...nexusInstances(player)]) {
         if (inst.isRested || (spiritsLocked && player.field.spirits.includes(inst))) continue
         const level = currentLevel(inst).level
         for (const effect of card(inst.cardId).effects) {
@@ -375,11 +406,9 @@ export function activatableAbilities(
     // バッジはホスト（合体スピリット）に出すので、ホストを見にきたらブレイヴのぶんも探し、
     // 起動対象としてブレイヴの instanceId を返す
     for (const brave of bravesOf(board.players[pid], inst)) {
-        const found = activatableAbilityOf(board, pid, brave, inst, true)
-        if (found) out.push({ ...found, instanceId: brave.instanceId })
+        for (const found of activatableAbilitiesOf(board, pid, brave, inst, true)) out.push({ ...found, instanceId: brave.instanceId })
     }
-    const own = activatableAbilityOf(board, pid, inst, inst, false)
-    if (own) out.push(own)
+    out.push(...activatableAbilitiesOf(board, pid, inst, inst, false))
     // 場のスピリットから始める入れ替え（kind:"swapWithHand"・F31-1）も起動ボタン共用。
     // 判定はサーバー受理と同じ swapWithHandCheck 1か所
     for (const e of card(inst.cardId).effects) {
@@ -389,6 +418,25 @@ export function activatableAbilities(
         }
     }
     return out
+}
+
+// 創界神ネクサスの【神技】のうち、今が使えるタイミングのもの。cost は実際に払う数、missing はあと何個コアがあれば使えるか（0 なら今使える）。
+// 足りないものは「コアを足した姿」で activatableAbilitiesOf に聞く。コアで Lv も変わるので、足りない理由が支払いでも Lv でも同じ数になる
+export function grandwalkerSkills(board: Board, pid: PlayerId, inst: CardInstance): { effectId: string; cost: number; missing: number }[] {
+    const usable = activatableAbilitiesOf(board, pid, inst, inst, false)
+    const normals = normalCoresOn(board.players[pid], inst)
+    return card(inst.cardId).effects.flatMap((e) => {
+        if (e.kind !== "activated") return []
+        const printed = printedSkillCount(e.action)
+        if (printed === null) return []
+        const cost = grandwalkerSkillCost(board, pid, inst, printed, e.levels)
+        if (usable.some((a) => a.effectId === e.id)) return [{ effectId: e.id, cost, missing: 0 }]
+        const levelCores = card(inst.cardId).levels.filter((l) => e.levels === null || e.levels.includes(l.level)).map((l) => l.cores)
+        const missing = Math.max(cost - normals, Math.min(...levelCores) - inst.cores)
+        if (missing <= 0) return []
+        const filled = { ...inst, cores: inst.cores + missing }
+        return activatableAbilitiesOf(board, pid, filled, filled, false).some((a) => a.effectId === e.id) ? [{ effectId: e.id, cost, missing }] : []
+    })
 }
 
 export function activatableAbility(
@@ -472,8 +520,9 @@ export function activatedActionResolvable(board: Board, pid: PlayerId, source: C
     // ソウルコアの置き先のBP以下（BS32-062-2）は置いた後の盤面で決まる。組の判定はサーバーの pay が行う
     if (filter.maxBpOfPaidDestination || filter.paidDestination || filter.maxBpOfInstance !== undefined) return true
     const srcKind = card(source.cardId).type
+    const isGwSource = srcKind === "nexus" && card(source.cardId).nexusKind === "grandwalker"
     let ignoreSuperArmor = false
-    if (filter.maxBp !== undefined && (srcKind === "spirit" || srcKind === "ultimate")) {
+    if (filter.maxBp !== undefined && (srcKind === "spirit" || srcKind === "ultimate" || srcKind === "nexus")) {
         // forUltimate の欄はアルティメットの効果で数値の上限のときだけ。destroyBpThresholdBonusFor と同じ条件
         const numeric = typeof action.filter?.maxBp === "number"
         const srcName = card(source.cardId).name
@@ -485,7 +534,15 @@ export function activatedActionResolvable(board: Board, pid: PlayerId, source: C
                 if (e.cardName !== undefined && srcName !== e.cardName) continue
                 if (e.sourceFamily !== undefined && !matchesFamilyFilter(board, pid, source, e.sourceFamily)) continue
                 if (!destroyBonusSourceColorOk(e.sourceColor, source, undefined)) continue
-                if (e.sourceTypes !== undefined ? e.sourceTypes.includes(srcKind) && numeric : e.forUltimate ? srcKind === "ultimate" && numeric : srcKind === "spirit") {
+                if (e.sourceScope === "self" && s.instanceId !== source.instanceId) continue
+                if (e.sourceScope === "excludeSelf" && s.instanceId === source.instanceId) continue
+                if (
+                    e.sourceTypes !== undefined
+                        ? (isGwSource ? e.sourceTypes.includes("grandwalker") : e.sourceTypes.includes(srcKind)) && numeric
+                        : e.forUltimate
+                          ? srcKind === "ultimate" && numeric
+                          : srcKind === "spirit"
+                ) {
                     filter.maxBp += e.amount
                     if (e.ignoreSuperArmor === true) ignoreSuperArmor = true
                 }
@@ -505,6 +562,8 @@ export function activatedActionResolvable(board: Board, pid: PlayerId, source: C
                 if (e.cardName !== undefined && srcName !== e.cardName) continue
                 if (e.sourceFamily !== undefined && !matchesFamilyFilter(board, pid, source, e.sourceFamily)) continue
                 if (!destroyBonusSourceColorOk(e.sourceColor, source, undefined)) continue
+                if (e.sourceScope === "self" && s.instanceId !== source.instanceId) continue
+                if (e.sourceScope === "excludeSelf" && s.instanceId === source.instanceId) continue
                 if (e.sourceTypes !== undefined ? e.sourceTypes.includes(srcKind) : e.forUltimate ? srcKind === "ultimate" : srcKind === "spirit") {
                     costBonus += e.amount
                 }
@@ -515,7 +574,7 @@ export function activatedActionResolvable(board: Board, pid: PlayerId, source: C
     const opp: PlayerId = pid === "p1" ? "p2" : "p1"
     const src = card(source.cardId)
     const attempt: EffectAttempt = { op: "destroy", scope: "targeted", actorPid: pid, sourceType: src.type, sourceColors: src.colors, probing: true, ...(ignoreSuperArmor ? { ignoreSuperArmor: true as const } : {}) }
-    const n = board.players[opp].field.spirits.filter((s) => matchesTarget(board, opp, s, filter, source.instanceId) && boardResistanceAgainst(board, opp, s, attempt) === null).length
+    const n = fieldCandidates(board.players[opp], filter).filter((s) => matchesTarget(board, opp, s, filter, source.instanceId) && boardResistanceAgainst(board, opp, s, attempt) === null).length
     return n >= (action.keepOne ? 2 : action.upTo || action.count === "any" ? 1 : action.count)
 }
 
@@ -534,18 +593,19 @@ function timedTargetsExist(board: Board, pid: PlayerId, source: CardInstance, ac
     return n >= (action.all || typeof action.count !== "number" ? 1 : action.count)
 }
 
-function activatableAbilityOf(
+function activatableAbilitiesOf(
     board: Board,
     pid: PlayerId,
     source: CardInstance,
     host: CardInstance,
     whileCombinedOnly: boolean,
-): { effectId: string; costLabel: string } | null {
+): { effectId: string; costLabel: string }[] {
     // バトル中のフラッシュ窓（優先権が要る）と、自分のメインステップ（バトル外）の2つがありうる
     const inBattleFlash = board.battle !== null && board.isFlashTiming && board.priorityPlayer === pid
     const inOwnMain = board.battle === null && board.turnPlayer === pid && board.phase === "main"
     const inAttackInstead = board.battle === null && board.turnPlayer === pid && board.phase === "attack"
-    if (!inBattleFlash && !inOwnMain && !inAttackInstead) return null
+    if (!inBattleFlash && !inOwnMain && !inAttackInstead) return []
+    const out: { effectId: string; costLabel: string }[] = []
     const level = currentLevel(host).level
     for (const e of card(source.cardId).effects) {
         if (e.kind !== "activated") continue
@@ -630,15 +690,20 @@ function activatableAbilityOf(
             continue
         }
         // コスト省略時は追加コストなし（BS08帝竜騎サイクル）
-        if (e.cost === undefined) return { effectId: e.id, costLabel: "効果を発動" }
+        if (e.cost === undefined) {
+            out.push({ effectId: e.id, costLabel: "効果を発動" })
+            continue
+        }
         if ("exhaustSelf" in e.cost) {
             if (host.isRested || costExhaustLocked(board, pid, host)) continue
-            return { effectId: e.id, costLabel: "このスピリットを疲労させて効果を発動" }
+            out.push({ effectId: e.id, costLabel: "このスピリットを疲労させて効果を発動" })
+            continue
         }
         if ("selfCoresToTrash" in e.cost) {
             // 発生源自身の上のコアを払う（BS11-067 白き楯の長城Lv2）
             if (host.cores < e.cost.selfCoresToTrash) continue
-            return { effectId: e.id, costLabel: `このカードの上のコア${e.cost.selfCoresToTrash}個を払って効果を発動` }
+            out.push({ effectId: e.id, costLabel: `このカードの上のコア${e.cost.selfCoresToTrash}個を払って効果を発動` })
+            continue
         }
         if ("discardHandFamily" in e.cost) {
             if (!canDiscardHand(board, pid)) continue
@@ -648,7 +713,8 @@ function activatableAbilityOf(
                 (cardId) => card(cardId).type === "spirit" && cardHasFamily(board, pid, card(cardId), wanted),
             )
             if (!hasCard) continue
-            return { effectId: e.id, costLabel: "手札のカードを破棄して効果を発動" }
+            out.push({ effectId: e.id, costLabel: "手札のカードを破棄して効果を発動" })
+            continue
         }
         if ("exhaustOwnFamilyOne" in e.cost) {
             // 指定系統の回復状態スピリットが自分のフィールドに無ければ発動できない（BS14-051アルカナビーストクィーンLv2-3）
@@ -657,14 +723,16 @@ function activatableAbilityOf(
                 (s) => !s.isRested && !costExhaustLocked(board, pid, s) && matchesFamilyFilter(board, pid, s, family),
             )
             if (!hasCandidate) continue
-            return { effectId: e.id, costLabel: "スピリットを疲労させて効果を発動" }
+            out.push({ effectId: e.id, costLabel: "スピリットを疲労させて効果を発動" })
+            continue
         }
         if ("discardHandOne" in e.cost) {
             if (!canDiscardHand(board, pid)) continue
             // BS15-003ファイアファンサウル：手札1枚を破棄し、このスピリットを疲労させることで
             if (host.isRested || costExhaustLocked(board, pid, host)) continue
             if ((board.players[pid].hand ?? []).length < 1) continue
-            return { effectId: e.id, costLabel: "手札を破棄しこのスピリットを疲労させて効果を発動" }
+            out.push({ effectId: e.id, costLabel: "手札を破棄しこのスピリットを疲労させて効果を発動" })
+            continue
         }
         if ("discardHandKeyword" in e.cost) {
             if (!canDiscardHand(board, pid)) continue
@@ -674,7 +742,8 @@ function activatableAbilityOf(
                 (cardId) => card(cardId).type === "spirit" && hasKeyword(cardId, keyword),
             )
             if (!hasCard) continue
-            return { effectId: e.id, costLabel: "手札のカードを破棄して効果を発動" }
+            out.push({ effectId: e.id, costLabel: "手札のカードを破棄して効果を発動" })
+            continue
         }
         if ("discardHandColor" in e.cost) {
             if (!canDiscardHand(board, pid)) continue
@@ -682,15 +751,16 @@ function activatableAbilityOf(
             const color = e.cost.discardHandColor
             const hasCard = (board.players[pid].hand ?? []).some((cardId) => cardHasColor(card(cardId), color, "hand"))
             if (!hasCard) continue
-            return { effectId: e.id, costLabel: "手札のカードを破棄して効果を発動" }
+            out.push({ effectId: e.id, costLabel: "手札のカードを破棄して効果を発動" })
+            continue
         }
         if (!("reserveToTrash" in e.cost)) continue
         if (e.cost.reserveOnly === true) {
             if (board.players[pid].reserve < e.cost.reserveToTrash) continue
         } else if (costPayPlan(board, pid, Math.max(0, e.cost.reserveToTrash - (effectCostDiscountNexusShared(board, pid, source.cardId)?.amount ?? 0))) === null) continue
-        return { effectId: e.id, costLabel: `コア${e.cost.reserveToTrash}個を払って効果を発動` }
+        out.push({ effectId: e.id, costLabel: `コア${e.cost.reserveToTrash}個を払って効果を発動` })
     }
-    return null
+    return out
 }
 
 // 指定アタック（canDirectAttack）の対象条件（targetFilter状態条件＋targetMinBpのBP条件）
@@ -711,6 +781,7 @@ export interface DirectAttackFilter {
     bpBonusOnHighestBpTarget?: number // この効果で最もBPの高い相手のスピリットを指定したとき、バトル中 BP+数値（BSC26-015）
     mandatory?: true // 指定できる相手のスピリットがいる間は、指定せずにアタックできない（mandatoryDirectAttackTargetIds を参照。X13-13）
     noExhaust?: true
+    ignoresArmor?: true // S5：「装甲」を含む効果では防げない
 }
 
 // canDirectAttack の定義から対象条件を組む。forced＝相手の効果で指定が決まっている個体（mustBeAttackTarget）
@@ -734,6 +805,7 @@ export function directAttackFilterOf(
     if (constraint.bpBonusOnUltimateTarget !== undefined) filter.bpBonusOnUltimateTarget = constraint.bpBonusOnUltimateTarget
     if (constraint.bpBonusOnHighestBpTarget !== undefined) filter.bpBonusOnHighestBpTarget = constraint.bpBonusOnHighestBpTarget
     if (constraint.noExhaust) filter.noExhaust = true
+    if (constraint.ignoresArmor) filter.ignoresArmor = true
     return filter
 }
 
@@ -744,12 +816,15 @@ export function directAttackFilter(
     inst: CardInstance,
 ): DirectAttackFilter | null {
     const forced = mustBeAttackTargetIds(board, pid, inst)
-    const constraint = activeConstraints(board, pid, inst).find((c) => c.type === "canDirectAttack")
+    const constraints = activeConstraints(board, pid, inst)
+    const constraint = constraints.find((c) => c.type === "canDirectAttack")
     // 宣言前の判定なので、ターン最初のアタックはまだ 1 回も宣言されていない（attacksThisTurn は doAttack で加算）
     if (!constraint || constraint.type !== "canDirectAttack" || (constraint.firstAttackOfTurnOnly && board.attacksThisTurn > 0)) {
         return forced.length > 0 ? { targetFilter: "any", onlyInstanceIds: forced } : null
     }
-    return directAttackFilterOf(constraint, forced)
+    const filter = directAttackFilterOf(constraint, forced)
+    if (constraints.some((c) => c.type === "directAttackIgnoresArmor")) filter.ignoresArmor = true
+    return filter
 }
 
 // アタック宣言時に疲労せずにアタックできるか（noExhaustOnAttack。BS39-032 癸の獣戦艦キングオックス5世）。
@@ -810,6 +885,7 @@ export function placedCoresForSummon(
     opts?: { braveTarget?: boolean | undefined; placeSoulCoreFromReserve?: boolean | undefined; cores?: number | undefined; levelCostBonus?: number | undefined; lv1Lock?: number | undefined },
 ): number {
     if (opts?.braveTarget === true) return 0
+    if (!nexusKindRules(cardData.cardId).coresMovable) return 0
     if (opts?.placeSoulCoreFromReserve === true && cardData.levels.some((l) => l.soulCoreRequired === true)) {
         return 1
     }

@@ -1,5 +1,5 @@
 // 効果の定義のうち、場にある間ずっと効く継続効果と付与（〜Grant・〜As・抑制など）
-import type { AuraCondition, AuraCounter, AuraDef, CardPick, CardType, Color, ConstraintDef, EffectAction, EffectCounter, FamilyFilter, GlobalConstraintDef, GrantableKeyword, Keyword, LevelDef, Phase, ResolvedTargetFilter, TargetFilter, TriggerEvent, WhileCombined } from "../type"
+import type { AuraCondition, AuraCounter, AuraDef, CardPick, CardType, Color, ConstraintDef, EffectAction, EffectCounter, EffectPay, FamilyFilter, GlobalConstraintDef, GrantableKeyword, Keyword, LevelDef, Phase, ResolvedTargetFilter, SymbolMark, TargetFilter, TriggerEvent, WhileCombined } from "../type"
 import type { EffectDef } from "./effectDef"
 import type { MoveKourinOriginAction } from "./kourinOrigin"
 import type { SoulCoreZoneCond } from "./soulCoreCond"
@@ -364,13 +364,15 @@ export type EffectDefContinuous =
       }
     | {
           id: string
-          kind: "handSelfImmune" // 手札にあるこのカードは相手の効果を受けない（F14。BS40-X04。Q6423・Q6448〜Q6452）。読み手は shared/rules/handImmunity.ts の handCardSelfImmune
+          kind: "magicAs" // N3（BS32-040 雪ガール・BS32-042 琵琶剣士ぼくぼく）：手札・手元・デッキ・トラッシュ・オープン中にあるこのスピリットカードをマジックカードとしても扱う（フィールド上は対象外）。読み手は shared/rules/magicAs.ts の isMagicCard
           levels: null
       }
     | {
           id: string
-          kind: "magicAs" // N3（BS32-040 雪ガール・BS32-042 琵琶剣士ぼくぼく）：手札・手元・デッキ・トラッシュ・オープン中にあるこのスピリットカードをマジックカードとしても扱う（フィールド上は対象外）。読み手は shared/rules/magicAs.ts の isMagicCard
-          levels: null
+          kind: "revealedAs" // F46-4（BS46-087・090・RV009〜RV012）：自分の指定色の効果でデッキからオープンされたこのカードは、指定種別・指定系統のカードとしても扱う（召喚・配置可否は本来の種別で判定：Q22903・Q25602・Q25604）
+          byOwnColor: Color
+          cardType: CardType
+          addFamily: string
       }
     | {
           id: string
@@ -405,7 +407,7 @@ export type EffectDefContinuous =
           affectedSide?: "opponent" | "both" // 止める範囲。省略時は "opponent"（相手だけ）。"both" は両陣営（BS30-015-2）
           kinds?: ("spirit" | "brave" | "ultimate" | "nexus")[] // 止める対象のカテゴリ（『このスピリットの召喚時』は ["spirit"]）。省略時は種別不問（従来どおり）
           keyword?: Keyword // 【連鎖】の印（condition の条件無視が効く）
-          condition?: { ownColorSymbolsAtLeast: { color: Color; count: number } } | { soulCoreIn: SoulCoreZoneCond } // 【連鎖】の条件は isTriggerSuppressed の中で ownColorSymbolsMet で見る（entryActive は広げない。#935 論点2）。soulCoreIn は entryActive が判定（#1553）
+          condition?: { ownColorSymbolsAtLeast: { color: SymbolMark; count: number } } | { soulCoreIn: SoulCoreZoneCond } // 【連鎖】の条件は isTriggerSuppressed の中で ownColorSymbolsMet で見る（entryActive は広げない。#935 論点2）。soulCoreIn は entryActive が判定（#1553）
       }
     | {
           id: string
@@ -703,6 +705,7 @@ export type EffectDefContinuous =
           | {
                 against: "destroy"
                 by: "opponent" | "any"
+                alsoBattle?: true // F47-34：相手の効果だけでなく、バトルのBP比較による破壊も防ぐ（by:"opponent" 専用。「相手によって破壊されない」）
             }
           | {
                 against: "magic" | "bounce"
@@ -826,7 +829,7 @@ export type EffectDefContinuous =
               | { ownAllSpiritsHaveFamily: string[] } // 0体では不成立
               | { ownAllUltimatesHaveFamily: string[] } // 自分のアルティメットがすべて指定系統のどれかを持つ間。0体では不成立
               | { opponentFieldColorsAtLeast: number; spiritsOnly?: true } // 相手フィールドの色の種類数
-              | { ownColorSymbolsAtLeast: { color: Color; count: number } } // 自分のフィールドの指定色のシンボルがcount個以上の間（ネクサスも数える。【連鎖：条件《青シンボル》】[青][青] 等。BS25-X01-2）
+              | { ownColorSymbolsAtLeast: { color: SymbolMark; count: number } } // 自分のフィールドの指定色のシンボルがcount個以上の間（ネクサス・創界神も数える。【連鎖：条件《青シンボル》】[青][青] 等。BS25-X01-2・Q600）
               | { ownTeamAtLeast: { team: string; count: number; restedOnly?: true } } // AuraCondition.ownTeamAtLeast と同じ判定（BSC18-017-3）
               | { selfHasSoulCore: true } // 発生源自身に[ソウルコア]が置かれている間だけ（entryActive が判定）
           sourceMinLevel?: number // 素のレベル（コア数基準。上書き無視）
@@ -865,7 +868,8 @@ export type EffectDefContinuous =
           amount: number
           metric?: "cost" // 指定時はBPでなくコスト破壊効果の上限に加算する（数値指定の上限だけ。BS34-051-1。Q5707）
           forUltimate?: true // アルティメットの効果（合体中のブレイヴ側の効果も、合体アルティメット1体として）の、数値で書かれた上限だけに乗る。省略時はスピリット・マジックの効果にだけ乗る（SD26-006）
-          sourceTypes?: CardType[] // 乗る発生源の種別（BS32-007-2 は ["spirit"]、009-3 は ["spirit","brave","magic"]）。書いたエントリは数値で指定された上限だけに乗る。省略時は従来どおりスピリット・マジック（forUltimate ならアルティメット）
+          sourceTypes?: (CardType | "grandwalker")[] // 乗る発生源の種別（BS32-007-2 は ["spirit"]、009-3 は ["spirit","brave","magic"]、SD44-CP01 は ["spirit","grandwalker","magic"]）。"grandwalker" と通常 "nexus" は区別する。書いたエントリは数値で指定された上限だけに乗る。省略時は従来どおりスピリット・マジック（forUltimate ならアルティメット）
+          sourceScope?: "self" | "excludeSelf" // "self"＝この効果を持つ個体自身の効果のみ／"excludeSelf"＝この個体以外の効果のみ（SD44-CP01）
           sourceFamily?: FamilyFilter // 発生源の系統（合体ブレイヴの系統・付与系統も含む。バーストはカード記載の系統。BS34-051-1）
           cardName?: string // 発生源のカード名（完全一致。合体ブレイヴの効果はホスト名で見る。BS34-002-2・Q5626）
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" } // 指定時はそのステップの間だけ（BS34-002-2）
@@ -939,7 +943,7 @@ export type EffectDefContinuous =
           count?: number // 省略時1
           counter?: EffectCounter // 指定時はcountを無視（0なら追加しない）
           phaseTurn?: { phase?: Phase; turn: "own" | "opponent" | "both" } // phase省略＝そのターンの間ずっと
-          condition?: { ownFieldHasBraveInSpiritState: true } | { ownBurstSet: true } | { ownMagicUsedThisTurn: CardPick } | { count: EffectCounter; atLeast?: number; atMost?: number } | { combinedWithSymbollessBrave: true } | { selfHasSoulCore: true } | { soulCoreIn: SoulCoreZoneCond } | { ownHandAtMost: number } // ownFieldHasBraveInSpiritState＝スピリット状態のブレイヴがいる間。ownMagicUsedThisTurn＝このターンに自分が pick に合うマジックを使用している間。combinedWithSymbollessBrave＝発生源自身がシンボルを持たないブレイヴと合体している間（BS19-040合体時Lv3）。selfHasSoulCore＝発生源自身に[ソウルコア]が置かれている間（SD30-X01-3。symbolAddGrant は entryActive を通らないため continuous.ts の塊で読む）。ownHandAtMost＝自分の手札枚数がこれ以下（BS36-053）
+          condition?: { ownFieldHasBraveInSpiritState: true } | { ownBurstSet: true } | { ownMagicUsedThisTurn: CardPick } | { count: EffectCounter; atLeast?: number; atMost?: number } | { combinedWithSymbollessBrave: true } | { selfHasSoulCore: true } | { soulCoreIn: SoulCoreZoneCond } | { ownHandAtMost: number } | { keywordSpirit: { side: "own" | "opponent" | "both"; keyword: Keyword } } // ownFieldHasBraveInSpiritState＝スピリット状態のブレイヴがいる間。ownMagicUsedThisTurn＝このターンに自分が pick に合うマジックを使用している間。combinedWithSymbollessBrave＝発生源自身がシンボルを持たないブレイヴと合体している間（BS19-040合体時Lv3）。selfHasSoulCore＝発生源自身に[ソウルコア]が置かれている間（SD30-X01-3。symbolAddGrant は entryActive を通らないため continuous.ts の塊で読む）。ownHandAtMost＝自分の手札枚数がこれ以下（BS36-053）。keywordSpirit＝指定陣営のフィールドに指定キーワードを持つスピリットがいる間（BS44-008）
           uniqueByName?: true // 「この効果は重複しない」：同名の発生源は1回分だけ適用する（BSC28-024-1）
       }
     | ({
@@ -1079,6 +1083,7 @@ export type EffectDefContinuous =
           levels: number[] | null
           target: "ownAll" | "self" | "anyAll" // anyAll＝両陣営のスピリットすべて
           nameIncludes: string
+          replace?: true // F45-7（BS45-014 Lv2）：追加ではなく元のカード名を nameIncludes へ置換する（「カード名は『〜』として扱う」。Q7322）
           costFilter?: number
           colorFilter?: Color
           familyFilter?: FamilyFilter // 対象をこの系統を持つものだけに絞る（フィールド側。BS29-068 翡翠の老木 Lv2「系統：殻人」）
@@ -1224,10 +1229,11 @@ export type EffectDefContinuous =
       }
     | {
           id: string
-          kind: "deckMillBonus" // 自分の「相手へのデッキ破棄効果」の破棄枚数を増やす（【粉砕】専用ではなく一般の相手デッキ破棄＋【粉砕】に効く。BS37-064 ナマケル）
+          kind: "deckMillBonus" // 自分の「相手へのデッキ破棄効果」の破棄枚数を増やす（【粉砕】専用ではなく一般の相手デッキ破棄＋【粉砕】に効く。BS37-064 ナマケル／S8：BS46-079）
           levels: number[] | null
           amountPer: number
           counter: EffectCounter
+          sourceFilter: "any" | { cardName: string } // S8：どの発生源のデッキ破棄効果に乗るか（必須。"any"＝すべて、{ cardName }＝カード名完全一致）
           uniqueByName?: true
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
       }
@@ -1262,7 +1268,7 @@ export type EffectDefContinuous =
           kinds?: ("spirit" | "ultimate")[] // 省略時はスピリットだけ。アルティメットを含むときは書く（BS29-069）
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
           whileOwnBurstSet?: true
-          condition?: { ownColorSymbolsAtLeast: { color: Color; count: number } } // 自分のフィールドの指定色のシンボルがcount個以上の間だけ（【連鎖】の条件。BS25-X01-2）
+          condition?: { ownColorSymbolsAtLeast: { color: SymbolMark; count: number } } // 自分のフィールドの指定色のシンボルがcount個以上の間だけ（【連鎖】の条件。BS25-X01-2・Q600）
       }
     | {
           id: string
@@ -1290,8 +1296,17 @@ export type EffectDefContinuous =
     | {
           id: string
           kind: "beforeOwnLifeDamagedFromHand" // 相手の効果で自分のライフが減るとき、手札にあるこのカードを破棄することでその1回のライフ減少量を maxDamage 以下に抑える（BS38-073。Q25489）
+          mode?: never
           maxDamage: number // 0＝減らない、1＝1しか減らない
           thenPay: "flash" | "main" | "none" // 破棄後、コストを支払って自身のマジック効果を発揮するか
+      }
+    | {
+          id: string
+          kind: "beforeOwnLifeDamagedFromHand" // 相手によって自分のライフが1度に minLoss 以上減るとき、手札にあるこのカードを pay で召喚することで（アタック・効果のどちらでも）その1回のライフ減少を防ぐ（BS44-048。Q7227〜Q7229）
+          mode: "summon"
+          minLoss: number
+          pay: Exclude<EffectPay, "free"> // 例: { fixed: 1 }
+          ownTrashMonoColor?: Color // 自分のトラッシュが指定色1色のカードのみ（空不可・多色不可。Q7228）
       }
     | {
           id: string
@@ -1352,6 +1367,7 @@ export type EffectDefContinuous =
     | ({
           id: string
           kind: "magicRestriction"
+          keyword?: Keyword // 【闇奥義・天獄】等のキーワード見出し（BS44-X06）
           levels: number[] | null
           whileCombined?: WhileCombined
           maxCost?: number | AuraCounter // restriction:"costLimitAll"専用：カード記載のコスト（軽減前）がこの値以下のマジックを使用できなくする（AuraCounter 指定時は参照のたびに持ち主基準で数える。BS37-X06）
@@ -1384,6 +1400,7 @@ export type EffectDefContinuous =
                     | "oncePerTurnOpponent" // 相手は、ターンに1回しかマジックカードを使用できない（バーストの発動は「使用」ではない Q19924）
                     | "noReductionOpponent" // 相手は、マジック使用時に軽減シンボルによるコスト軽減ができない
                     | "noReductionOpponentNexus" // 相手は、ネクサス配置時に軽減シンボルによるコスト軽減ができない
+                    | "noReductionOpponentAll" // 相手は、すべてのカードの使用・召喚・配置時に軽減シンボルによるコスト軽減ができない（BS44-X06【闇奥義・天獄】）
                     | "colorLockOpponent" // 相手は、自分（使用者）のフィールドのシンボルと同じ色を含まないマジックカードを使用できない
                     | "reserveOnlyOpponent" // 相手は、マジックのコストをすべてリザーブから支払わなければならない
                     | "noFreeCastOpponent" // 相手は、マジックの無償化を適用できない
@@ -1456,7 +1473,7 @@ export type EffectDefContinuous =
           kind: "actionTaxNegate" // 相手の特定動作の解決直前に割り込み、任意コストを払うことで相手に taxCost コストを課し、払わなければその動作だけを無効にする（N4。Q5515・Q5516）
           levels: number[] | null
           sourceTypes: CardType[]
-          actionTypes: ("endAttackStep" | "endAttackStepAfterBattle")[]
+          actionTypes: ("endAttackStep" | "endAttackStepAfterBattle" | "endCurrentStep")[]
           cost: EffectAction
           taxCost: number
       }

@@ -15,6 +15,7 @@ import { trashAccelOptions } from "../../shared/rules/handUsage"
 import { magicUseTiming } from "../../shared/magicTiming"
 import { braveCombineCandidates, braveExchangeTargets } from "../../shared/summon"
 import { DECK_STORAGE_KEY, CUSTOM_DECK_PREFIX, customDecks, deckRecipes, setDeckRecipes, rebuildDeckSelects, rememberDeckSelection, rememberLobbyInputs, loadChangelog } from "./ui/lobby"
+import { installOracleMode, resetOracleSync, syncOracleMode } from "./ui/oracleMode"
 import { loadPayMode, savePayMode, payModeLabel, payModeHint, submitPaying, changeAltPay, startChoicePaying, assignPayCore } from "./ui/payInput"
 import { waitForOpponent, type DeckChoice, type WaitExtra } from "./matchWait"
 import { assetUrl } from "./assetUrl"
@@ -251,6 +252,10 @@ export function send(action: GameAction): void {
     }
     if (joinMode === "ai") aiPacer.markOwnAction()
     noteOwnCoreAction(action)
+    emitAction(action)
+}
+
+function emitAction(action: GameAction): void {
     if (aiWorker) aiWorker.postMessage({ event: "action", payload: action })
     else socket.emit("action", action)
 }
@@ -403,6 +408,7 @@ export function rerender(): void {
 // ---- サーバーからのイベント ----
 
 onGame("joined", () => {
+    resetOracleSync()
     if (joinMode === "room") {
         showWaiting()
     }
@@ -667,6 +673,7 @@ function syncLobbyPolling(): void {
 
 onGame("state", (v: GameView) => {
     view = v
+    syncOracleMode(v, byId("btn-oracle-mode"))
     ui.targeting = null // 状態が変わったら対象選択はリセット
     ui.awakenTarget = null // 覚醒モードもリセット（続けて移す場合は再度バッジをクリック）
     ui.awakenSoulPick = null
@@ -752,6 +759,7 @@ socket.on("state", (v: GameView) => {
     setInMatch(inMatch)
 })
 socket.on("connect", () => {
+    resetOracleSync()
     if (inMatch) socket.emit("resume")
 })
 socket.on("resumeFailed", () => {
@@ -1329,6 +1337,8 @@ async function init(): Promise<void> {
         if (!el) return
         const instanceId = String(el.dataset.instanceId)
         if (tryResolveChoice(instanceId)) return
+        // コアを動かせない創界神ネクサス。スマホのメインステップでは下の欄（cardDock）が先に受け取り、同じ文をそこに出す
+        if (el.dataset.coreNote !== undefined) return showToast(el.dataset.coreNote)
         if (ui.paying !== null) {
             assignPayCore(instanceId)
             return
@@ -1383,6 +1393,7 @@ async function init(): Promise<void> {
         payModeBtn.title = payModeHint(ui.payMode)
         if (view) rerender()
     })
+    installOracleMode(byId("btn-oracle-mode"), emitAction)
     byId("chk-pay-to-negate").addEventListener("change", (e) => {
         const checked = (e.target as HTMLInputElement).checked
         send({ type: "setPayToNegate", enabled: checked })

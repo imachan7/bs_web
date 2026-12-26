@@ -219,7 +219,8 @@ console.log("=== F7：X02-1 自分の剣刃ブレイヴが召喚されたとき�
     s.players.p1.hand = [KENBA_BRAVE, ACTION]
     assert(act(s, "p1", { type: "summon", handIndex: 0}) === null, "剣刃ブレイヴを召喚する")
     assert(s.pendingChoice?.handFreeSummon?.cardId === ACTION, "アクティオンの召喚確認が出る")
-    assert(s.pendingChoice?.handFreeSummon?.cost === 3, "確認はコスト3として召喚する内容")
+    const pay = s.pendingChoice?.handFreeSummon?.pay
+    assert(typeof pay === "object" && pay !== null && "as" in pay && pay.as === 3, "確認はコスト3として召喚する内容")
     assert(act(s, "p1", { type: "resolveChoice"}) === null, "召喚を断る")
     assert(s.players.p1.hand.includes(ACTION), "断ればアクティオンは手札に残る")
     assert(s.pendingChoice === null, "選択待ちは残らない")

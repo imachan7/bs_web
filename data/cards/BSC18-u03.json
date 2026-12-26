@@ -616,6 +616,7 @@
     "cardId": "BSC18-039",
     "name": "バックステージ",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "yellow"
     ],
@@ -681,6 +682,7 @@
     "cardId": "BSC18-040",
     "name": "ギャラクシーエキスポ",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "yellow"
     ],

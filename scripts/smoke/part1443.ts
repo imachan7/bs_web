@@ -3,7 +3,7 @@ import { PLAN_ROW_ID } from "../rules-check"
 import { assert } from "./helpers"
 
 console.log("=== 1. 受ける形 ===")
-for (const id of ["001-1", "X01-1", "CP01-1", "XX01-1", "SD31-001-1"]) {
+for (const id of ["001-1", "X01-1", "CP01-1", "XX01-1", "SD31-001-1", "10thX01-1", "10thXX01-2"]) {
     const m = `| ${id} | 「効果文」：読み |`.match(PLAN_ROW_ID)
     assert(m?.[1] === id, `${id} を受ける`)
 }

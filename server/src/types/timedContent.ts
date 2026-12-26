@@ -9,6 +9,8 @@ import { Color, SymbolMark, CardType, ResolvedTargetFilter, TriggerEvent, Player
 
 // 期間つき継続効果（timedEffect）の内容。bp の amountCounter は、全体ルールでは計算のたびに数え直す（ダークパワーの Q&A）。
 // countOnce は「〜した回数」のように再計算すると意味が変わるカウンタ（lastFunsaiSpirits 等）用：解決時に固定する（旧 selfBuff と同じ）
+type BattleResultTrigger = "onBattleWin" | "onBattleDestroy" | "onBattleLose"
+
 export type TimedContent =
     | CantRefreshDef // 寿命 nextRefresh では by:"step"＝次のリフレッシュステップで回復しない
     | { type: "combineLimitBonus"; amount: number } // 合体できるブレイヴの上限数を増やす（combineLimitFor が読む。期間 battle で、バトル後にあふれた分は separateBravesOverLimit が分離する）
@@ -20,7 +22,9 @@ export type TimedContent =
     | { type: "blockableWhileRested" } // この個体のアタックを、相手は疲労状態のスピリット/アルティメットでもブロックできる（BS35-X03【飛翔】・Q5829・Q5830。「回復状態でないとブロックできない」ルールを変更する効果のため耐性を見ない。期間は battle）
     | { type: "opponentMustBlock"; includeUltimate?: true; shinGekitotsu?: true } // このスピリットのアタックに対し、相手は可能ならば必ずブロックする（アタックする側に掛ける。【激突】を与えるのではないので「【激突】を持つ」には数えない）。includeUltimate＝アルティメットにもブロック義務が掛かる。shinGekitotsu＝真・激突由来（BS31-004-1 の指定はこの印のある記録と連刃だけに付く。「相手は可能ならブロックする」だけの効果には付けない）
     | { type: "mustBlock" } // 可能ならばブロックしなければならない（期間は battle。その個体でブロックできるなら、ライフで受ける・ほかの個体でブロックは検証で拒否する。26RSD03-007）
-    | { type: "grantTrigger"; trigger: TriggerEvent; action: EffectAction; battleRole?: "attacker" | "blocker"; targetFilter?: TargetFilter; optional?: true } // 誘発効果を与える（期間は turn、または自分1体に限り battle。1体は自分のスピリットから選ぶ）。targetFilter＝イベントの相手役（onBlocked ならブロッカー）が合うときだけ発火。optional＝「〜できる」：発火したとき持ち主に発動するかを聞く（2026-11-06 ユーザー確認：任意効果の聞き方に揃える）
+    | { type: "grantTrigger"; trigger: Exclude<TriggerEvent, BattleResultTrigger>; action: EffectAction; battleRole?: "attacker" | "blocker"; targetFilter?: TargetFilter; optional?: true } // 誘発効果を与える（期間は turn、または自分1体に限り battle。1体は自分のスピリットから選ぶ）。targetFilter＝イベントの相手役（onBlocked ならブロッカー）が合うときだけ発火。optional＝「〜できる」：発火したとき持ち主に発動するかを聞く（2026-11-06 ユーザー確認：任意効果の聞き方に揃える）
+    // BP比較の結果で働く誘発を与えるときは、相手の種類（スピリットだけか、アルティメットも含むか）を必ず書く。省くとアルティメットに勝ったときも働いていた（2026-12-26、メテオストームなど10枚）
+    | { type: "grantTrigger"; trigger: BattleResultTrigger; action: EffectAction; battleRole?: "attacker" | "blocker"; targetFilter: TargetFilter & { kinds: ("spirit" | "ultimate")[] }; optional?: true }
     | { type: "grantEntry"; cardId: string; effectId: string } // 別カードの誘発エントリ1つを、この個体の効果として持つ（条件・eventTarget・optional ごと。イリテバンが借りた結果連動型。#505）
     | { type: "grantEntry"; entry: Extract<EffectDef, { kind: "fieldEvent" }> } // 実行時に絞り込みを束縛した fieldEvent エントリを、この個体の効果として持つ
     | { type: "uTriggerDestroyBpBonus"; amount: number } // そのアルティメット（BS26-004 はスピリット）自身の効果による「BP◯以下を破壊する」（数値の上限）の上限を足す（destroyBpThresholdBonus の期間つき版。SJ14-27-3。アルティメットの破壊効果はUトリガーのヒット効果だけなので、Uトリガーに絞らず self の数値上限の破壊すべてに乗る）
@@ -42,6 +46,7 @@ export type TimedContent =
     | { type: "restedNexusEffectsDisabled" } // 疲労状態のネクサスすべて（両陣営）の効果が発揮されない（期間は battle のみ、target.kind:"battle"）。ネクサスの疲労は元から効果を止めないので、止める側を内容として持つ
     | { type: "noBpCompareDestroy" } // BP比べでは破壊されない（期間は battle。バトルは成立し、相手側の破壊判定は通常どおり。26RBS03-036）
     | { type: "levelCostUp"; amount: number; nexus?: true } // 「このターンの間、相手のスピリットすべてのLvコストを+N」。nexus＝スピリットでなくネクサスすべてに掛ける（記録の当たり判定は constraints.ts timedRecordsOn）。levelCostMod（継続）の期間つき版。「すべて」の記録としてスピリットに当たり【装甲】で防げる（Q19854）。判定は continuous.ts applyTimedCopies と summonLevelCostBonus
+    | { type: "levelCostSet"; level: number; value: number } // 「このターンの間Lv◯コストを◯として扱う」（BS44-026）。applyTimedCopies が inst.levelCostSetContinuous へ写す
     | { type: "indestructible" } // 破壊されない（期間は battle。BP比べ・効果のどちらの破壊も、自分の効果による破壊も防ぐ。Q19092：BS24-071のUトリガーが自身のバトル終了時の破壊を防ぐ）
     | { type: "effectIndestructible"; by: "opponent" | "any" } // 効果で破壊されない（期間つき。by は必須で既定なし。BP比べ・コストの破壊は防がない。判定は destroyDenial の cause:"effect" の所だけ。BS41-067）
     | { type: "swapBattleBp" } // このバトルのBP比較で、バトルしている2体のBPを入れ替える（期間は battle のみ。使用者がバトルに参加していないと不発。compareBy があればそちらが優先）
@@ -52,7 +57,7 @@ export type TimedContent =
     | { type: "symbolAddFromOwn"; filter: TargetFilter } // 自分の場の filter に合うスピリットすべてが持つシンボルをすべて追加する（PB16-DD01 光魔神。解決時に色別へ展開して symbolAdd として記録）
     | { type: "symbolSet"; scope: "all"; color?: Color; count: number } // シンボル全体を◯色◯つとして扱う。color 省略時は対象が元々持つシンボルの1色目（kind:"symbolFix" と同じ読み）
     | { type: "symbolSet"; scope: "ultimate"; count: number } // 究極シンボルだけを count 個に固定し、他の色のシンボルは残す（SJ16-13。Q19942：後から究極シンボルを追加しても増えない）
-    | { type: "symbolLoss"; color?: Color; symbol?: SymbolMark | "god"; anySymbol?: true } // 指定したシンボルを1つ失う。color を省くと使う人が色を選ぶ。anySymbol＝色だけでなく究極・神のシンボルも指定できる（BS33-009-2。Q5511）。選んだシンボルは symbol に焼き込む（god は現プールに持つカードが無く、指定できても失うものが無いだけ）
+    | { type: "symbolLoss"; color?: Color; symbol?: SymbolMark; anySymbol?: true } // 指定したシンボルを1つ失う。color を省くと使う人が色を選ぶ。anySymbol＝色だけでなく究極・神のシンボルも指定できる（BS33-009-2。Q5511）。選んだシンボルは symbol に焼き込む（god は現プールに持つカードが無く、指定できても失うものが無いだけ）
     | { type: "alsoCost"; cost: number } // 元のコストに加えて、このコストとしても扱う（PX19。tempAlsoCosts へ写す。元のコストは残る）
     | { type: "cost"; amount: number; setTo?: number } // コストを増減する（元のコストは残らない）。setTo 指定時は増減でなく「コストNとして扱う」（amount は 0。Q25339）
     | { type: "triggerSwap"; from: "onAttack" | "onBlock" } // from の効果を、もう片方（アタック時⇔ブロック時）にも発揮する（追加。shared/rules/effectHeading.ts）

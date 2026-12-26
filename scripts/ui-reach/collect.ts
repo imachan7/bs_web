@@ -53,6 +53,7 @@ function whereOfInstance(s: GameState, chooser: PlayerId, instanceId: string): s
         }
         if (f.ultimates.some((i) => i.instanceId === instanceId)) return `${side}のアルティメット`
         if (f.nexuses.some((i) => i.instanceId === instanceId)) return `${side}のネクサス`
+        if (f.grandwalkers.some((i) => i.instanceId === instanceId)) return `${side}の創界神ネクサス`
         if ((f.magics ?? []).some((i) => i.instanceId === instanceId)) return `${side}の場のマジック`
     }
     // コアの置き場所（リザーブ等）の疑似候補や、場を離れた個体
@@ -62,7 +63,7 @@ function whereOfInstance(s: GameState, chooser: PlayerId, instanceId: string): s
 function cardNameOf(s: GameState, instanceId: string): string {
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         const f = s.players[pid].field
-        const hit = [...f.spirits, ...f.ultimates, ...f.nexuses, ...f.combinedBraves, ...(f.magics ?? [])].find(
+        const hit = [...f.spirits, ...f.ultimates, ...f.nexuses, ...f.grandwalkers, ...f.combinedBraves, ...(f.magics ?? [])].find(
             (i) => i.instanceId === instanceId,
         )
         if (hit) return getCard(hit.cardId).name

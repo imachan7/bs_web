@@ -2,6 +2,7 @@
 //
 // 「破壊されない」は対象に取られることを防がない（Q1711・2026-10-30）。選択肢には出し、破壊の時点で止める。
 // コストの破壊だけは、全部払えるときだけ払えるので候補から外す（呼び出し側が cause:"cost" で聞く）
+import { nexusInstances, nexusKindRules } from "../../../shared/rules/grandwalker"
 import { entryActive } from "../../../shared/rules/effectStop"
 import { activeConstraints, boardResistanceAgainst, cardNameContains, checkAuraCondition, effectSourceTypeMatches, hasDestroyImmunity, hasGlobalConstraint, hasTimedEffectDestroyImmunity, hasNexusEffectImmunity, instHasColor, timedContentsOn, battlers } from "../../../shared/rules"
 import { noteCoverage } from "../../../shared/coverage"
@@ -20,7 +21,7 @@ function hasOwnNexusIndestructible(
     context?: DestroyContext,
 ): boolean {
     const player = state.players[ownerPid]
-    const instances = [...battlers(player), ...player.field.nexuses]
+    const instances = [...battlers(player), ...nexusInstances(player)]
     for (const inst of instances) {
         const level = currentLevel(inst).level
         for (const effect of getCard(inst.cardId).effects) {
@@ -81,7 +82,7 @@ export function hasOwnNexusBounceProtection(
     dest: "hand" | "deck" = "hand",
 ): boolean {
     const player = state.players[ownerPid]
-    const instances = [...battlers(player), ...player.field.nexuses]
+    const instances = [...battlers(player), ...nexusInstances(player)]
     for (const inst of instances) {
         const level = currentLevel(inst).level
         for (const effect of getCard(inst.cardId).effects) {
@@ -135,7 +136,9 @@ export function destroyDenial(state: GameState, q: DestroyDenialQuery): string |
         const guarded =
             hasGlobalConstraint(state, "noBpCompareDestroy") ||
             timedContentsOn(state, q.target).some((c) => c.type === "noBpCompareDestroy" || c.type === "indestructible") ||
-            hasIndestructibleConstraint(state, q.ownerPid, q.target)
+            hasIndestructibleConstraint(state, q.ownerPid, q.target) ||
+            // 「相手によって破壊されない」（alsoBattle）はバトルのBP比較でも防ぐ（F47-34・BSC32-008）
+            hasDestroyImmunity(state, q.ownerPid, q.target, undefined, q.ownerPid === "p1" ? "p2" : "p1", { battleOnly: true })
         return guarded ? "BP比べでは破壊されない" : null
     }
     // indestructible（BS24-071のUトリガー。期間 battle）：自分の効果による破壊も防ぐ（Q19092）
@@ -145,7 +148,7 @@ export function destroyDenial(state: GameState, q: DestroyDenialQuery): string |
     if (q.cause === "effect" && q.actorPid !== undefined && hasDestroyImmunity(state, q.ownerPid, q.target, q.sourceType, q.actorPid)) {
         return "破壊耐性"
     }
-    if (getCard(q.target.cardId).type !== "nexus") return null
+    if (getCard(q.target.cardId).type !== "nexus" || !nexusKindRules(q.target.cardId).takesNexusEffects) return null
     if (hasGlobalConstraint(state, "nexusIndestructible")) return "破壊耐性"
     if (
         q.cause === "effect" &&

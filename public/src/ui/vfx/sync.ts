@@ -12,7 +12,9 @@ import { blockObligationReason } from "../infoPanels"
 import { drawAttackVector, playDrawVfx, playEffectPlateVfx, playRevealCardsVfx, showPhaseRibbon } from "./battle"
 import { playBurstActivationVfx, playBurstDiscardVfx, playBurstSetVfx } from "./burst"
 import { COLOR_HEX, KEYWORD_VFX_MAP, activeAttackRibbonTimer, snap } from "./common"
+import { playCoreFlow, playCoreFlowVfx } from "./coreFlow"
 import { playKeywordVfx } from "./keywords"
+import { KOURIN_TOTAL_MS, playKourin, playKourinVfx } from "./kourin"
 import { playMagicCastVfx } from "./magic"
 import { centerInBoard, ensureLayers, playVfxQueue, resolveAceSpec, stopVfxQueue } from "./queue"
 import { playBounceToHandVfx, playDeckMillVfx, playDestroyVfx, playReturnToDeckVfx, playSoulCoreShatterVfx, resolveLeaveOrigin, resolveSoulCoreOrigin } from "./removal"
@@ -278,6 +280,55 @@ export function previewBattleVfx(kind: string): void {
             ?? resolveSoulCoreOrigin({ zone: "reserve" }, true)
             ?? { x: window.innerWidth / 2, y: window.innerHeight / 2 }
         playSoulCoreShatterVfx(pos)
+        return
+    }
+    if (kind === "vfx-oracle" || kind === "vfx-kaihou") {
+        const gwEl =
+            document.querySelector<HTMLElement>("#my-nexuses .card.grandwalker") ??
+            document.querySelector<HTMLElement>("#my-nexuses .card") ??
+            document.querySelector<HTMLElement>("#opp-nexuses .card")
+        const spEl = document.querySelector<HTMLElement>("#my-spirits .card") ?? document.querySelector<HTMLElement>("#opp-spirits .card")
+        const gwId = gwEl?.dataset.instanceId
+        const spId = spEl?.dataset.instanceId
+        if (!gwId) return
+        const gwCard = gwEl?.dataset.cardId ? findSampleCard([gwEl.dataset.cardId]) : findSampleCard(["BS44-X09", "BS44-085"])
+        if (kind === "vfx-oracle") {
+            playCoreFlow({
+                reason: "oracle",
+                fromInstanceIds: spId ? [spId] : "trash",
+                toInstanceId: gwId,
+                count: 1,
+                isMine: true,
+                mode: currentVfxMode() === "off" ? "on" : currentVfxMode(),
+                grandwalkerCard: gwCard,
+            })
+        } else if (spId) {
+            playCoreFlow({
+                reason: "kaihou",
+                fromInstanceIds: [gwId],
+                toInstanceId: spId,
+                count: 2,
+                isMine: true,
+                mode: currentVfxMode() === "off" ? "on" : currentVfxMode(),
+                grandwalkerCard: gwCard,
+            })
+        }
+        return
+    }
+    if (kind === "vfx-kourin") {
+        const spEl = document.querySelector<HTMLElement>("#my-spirits .card") ?? document.querySelector<HTMLElement>("#opp-spirits .card")
+        const spId = spEl?.dataset.instanceId
+        if (!spId) return
+        const card = findSampleCard(["BS44-X01", "BS40-X01", "BS09-X35"])
+        playKourin({
+            card,
+            cardName: card?.name ?? "太陽神龍ライジング・アポロドラゴンX",
+            ontoCardId: spEl?.dataset.cardId,
+            instanceId: spId,
+            from: "hand",
+            isMine: true,
+            mode: currentVfxMode() === "off" ? "on" : currentVfxMode(),
+        })
         return
     }
 
@@ -836,6 +887,16 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[], choiceActi
         // 4. ゲームイベント別演出を発生順にキュー積載（マジック→破壊→破壊時効果→ドロー等の派生連鎖を順番に可視化）
         let deferredHeld = false
         const hasNonDrawEvents = newEvents.some((e) => e.type !== "draw") || queue.length > 0
+        // コアを置いただけの《神託》（召喚・煌臨からの coreFlow）は、演出「あり」では中央「効果発揮」・創界神上「効果発動」の札を出さない
+        // （配置時のデッキ破棄 fromInstanceIds === "trash" や、「控えめ」「なし」設定では今までどおり出す）
+        const suppressOracleEffectNoticeIds = new Set<string>()
+        if (mode === "on") {
+            for (const e of newEvents) {
+                if (e.type === "coreFlow" && e.reason === "oracle" && Array.isArray(e.fromInstanceIds)) {
+                    suppressOracleEffectNoticeIds.add(e.toInstanceId)
+                }
+            }
+        }
         for (let evIdx = 0; evIdx < newEvents.length; evIdx++) {
             const ev = newEvents[evIdx]!
             const isMine = ev.pid === view.you
@@ -843,11 +904,11 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[], choiceActi
                 case "magic": {
                     const card = ev.cardId ? master(ev.cardId) : null
                     const name = card ? displayCardName(card) : trMessage(ev.cardName)
-                    const isCounter = ev.timing === "triggerCounter"
+                    const isCounter = ev.timing === "triggerCounter" || ev.timing === "zeroCounter"
                     const rawDetail = extractLogDetail(ev.logAt)
                     const detail = rawDetail !== undefined ? trMessage(rawDetail) : undefined
                     queue.push({
-                        badge: isCounter ? tr`Tカウンター` : ev.timing === "flash" ? tr`フラッシュ` : tr`マジック`,
+                        badge: ev.timing === "zeroCounter" ? tr`ゼロカウンター` : isCounter ? tr`Tカウンター` : ev.timing === "flash" ? tr`フラッシュ` : tr`マジック`,
                         label: name,
                         detail,
                         tone: isCounter ? "blue" : "gold",
@@ -1067,6 +1128,14 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[], choiceActi
                     break
                 }
                 case "effect": {
+                    if (
+                        ev.heading === undefined &&
+                        ev.trigger === undefined &&
+                        ev.instanceId !== undefined &&
+                        suppressOracleEffectNoticeIds.has(ev.instanceId)
+                    ) {
+                        break
+                    }
                     const heading = ev.heading ?? ""
                     const meta = classifyEffectEvent(heading, ev.trigger)
                     // 【強襲】はコスト（ネクサス疲労）を払って解決した瞬間に下の専用検出でネクサス→スピリットのエネルギー移送を出すため、
@@ -1096,6 +1165,26 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[], choiceActi
                         derived: markDerived(),
                         run: () => { playCardEffectTrigger(view, ev, mode, detail, fallbackOrigin) },
                     })
+                    break
+                }
+                case "coreFlow": {
+                    // 《神託》・【界放】は操作やほかの演出を待たせず、その場で重ねて出す（VFX_GRANDWALKER_KOURIN.md §1）
+                    playCoreFlowVfx(view, ev, mode)
+                    break
+                }
+                case "kourin": {
+                    const card = master(ev.cardId)
+                    const name = displayCardName(card)
+                    queue.push({
+                        badge: tr`煌臨`,
+                        label: name,
+                        tone: "gold",
+                        holdMs: mode === "minimal" ? 700 : KOURIN_TOTAL_MS,
+                        noStretch: true,
+                        derived: markDerived(),
+                        run: () => playKourinVfx(view, ev, mode),
+                    })
+                    majorCutinShown = true
                     break
                 }
                 default:
@@ -1273,6 +1362,7 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[], choiceActi
         const allowCoreDropVfx = hasEffectEvent || resolvedEffectChoice
         const attackDeclaredThisFrame = currentBattleKey !== null && currentBattleKey !== snap.current.battleKey && !takenOver
         const blockDeclaredThisFrame = currentBlockerId !== null && currentBlockerId !== snap.current.blockerId
+        const grandwalkerIds = new Set([...view.players.p1.field.grandwalkers, ...view.players.p2.field.grandwalkers].map((gw) => gw.instanceId))
         for (const [instanceId, curr] of currentCardStates) {
             const prev = snap.current.cardStates.get(instanceId)
             if (!prev) continue
@@ -1283,14 +1373,16 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[], choiceActi
             const rawCoreLoss = prev.cores > curr.cores ? prev.cores - curr.cores : 0
             const ownCoreSpent = rawCoreLoss > 0 ? consumeOwnCoreSpend(instanceId, rawCoreLoss) : 0
             const coreLoss = allowCoreDropVfx ? Math.max(0, rawCoreLoss - ownCoreSpent) : 0
+            const coreGain = grandwalkerIds.has(instanceId) ? Math.max(0, curr.cores - prev.cores) : 0
             const pureOwnSpend = ownCoreSpent > 0 && coreLoss === 0
             const lvDrop = allowCoreDropVfx && !pureOwnSpend && prev.lv > curr.lv ? { from: prev.lv, to: curr.lv } : null
             const bpDrop = allowCoreDropVfx && !pureOwnSpend && prev.bp !== null && curr.bp !== null && prev.bp > curr.bp ? { from: prev.bp, to: curr.bp } : null
-            if (newlyRested || newlyHeavyRested || coreLoss > 0 || lvDrop || bpDrop) {
+            if (newlyRested || newlyHeavyRested || coreLoss > 0 || coreGain > 0 || lvDrop || bpDrop) {
                 playCardStateChangeVfx(instanceId, {
                     rested: newlyRested,
                     heavyRested: newlyHeavyRested,
                     coreLoss,
+                    coreGain,
                     lvDrop,
                     bpDrop,
                 })

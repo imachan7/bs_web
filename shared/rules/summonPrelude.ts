@@ -1,4 +1,5 @@
 // 概念: kind:"summonPrelude"（召喚コスト支払いの前に破壊・疲労する対象を支払いと一緒に選び、結果で召喚コストを下げる。N3：BS39-023-1・BS39-040-1）
+import { nexusInstances } from "./grandwalker"
 import type { CardInstance, Color, EffectDef, PaySource, PlayerId, ResolvedTargetFilter } from "../../server/src/type"
 import type { SummonPreludeTarget } from "../../server/src/types/gameAction"
 import type { Board } from "../board"
@@ -76,7 +77,7 @@ function preludeSourceInfo(
         sourceInstanceId === null
             ? null
             : battlers(board.players[pid]).find((b) => b.instanceId === sourceInstanceId) ??
-              board.players[pid].field.nexuses.find((n) => n.instanceId === sourceInstanceId) ??
+              nexusInstances(board.players[pid]).find((n) => n.instanceId === sourceInstanceId) ??
               null
     const sourceColors = sourceInst ? instColors(sourceInst) : sourceCard.colors
     return { sourceCard, sourceColors, sourceInst }
@@ -225,7 +226,7 @@ export function summonPreludeSpecs(board: Board, pid: PlayerId, cardId: string):
             if (handGainDenial(board, { pid, from: "trash", cause: "effect", srcColors: card(sourceCardId).colors }) !== null) continue
             const trash = board.players[pid].trashCards
             const candidates = trash.flatMap((cardId, i) =>
-                matchesPick(cardId, action.pick, undefined, sourceCardId, board, pid) && !isTrashCardProtected(cardId, board, pid)
+                matchesPick(cardId, action.pick, undefined, sourceCardId, board, pid) && !isTrashCardProtected(cardId, board, pid, pid)
                     ? [`trash:${i}`]
                     : [],
             )

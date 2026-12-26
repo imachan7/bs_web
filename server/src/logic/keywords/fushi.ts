@@ -1,5 +1,6 @@
 // 【不死】：破壊されたとき、トラッシュからコストを支払って召喚する（revive.ts から切り出した。2026-12-20）
 
+import { nexusInstances } from "../../../../shared/rules/grandwalker"
 import { createSummoned } from "../summonInstance"
 import { placeSummonedOnField } from "../summonPlacement"
 import { takeFromTrash } from "../zones/trash"
@@ -34,7 +35,7 @@ function fushiPayable(state: GameState, ownerPid: PlayerId, card: CardData): boo
 // （複数あれば最初に見つかったものを使う。決定的簡略化）
 function fushiFreeExhaustSource(state: GameState, ownerPid: PlayerId, card: CardData): string | null {
     const player = state.players[ownerPid]
-    for (const nexus of player.field.nexuses) {
+    for (const nexus of nexusInstances(player)) {
         if (nexus.isRested) continue
         const level = currentLevel(nexus).level
         const hit = getCard(nexus.cardId).effects.some(
@@ -176,7 +177,7 @@ export function applyFushiSummon(
     const maintain = placeCores ?? summonMinCores(state, info.pid, card)
     const freeNexus =
         useFree && info.freeNexusInstanceId !== undefined
-            ? player.field.nexuses.find((n) => n.instanceId === info.freeNexusInstanceId && !n.isRested)
+            ? nexusInstances(player).find((n) => n.instanceId === info.freeNexusInstanceId && !n.isRested)
             : undefined
     if (useFree && !freeNexus) {
         log(state, `${player.name}は魔門を疲労させて【不死】を無償で召喚できなかった。`)
@@ -203,7 +204,7 @@ export function applyFushiSummon(
             : askCostPay(state, info.pid, cost, maintain, `【不死】${card.name}：${cost}コストを支払ってください`, info.cardId, resume, { declineLabel: "発動しない" })
         if (asked) return
     }
-    if (takeFromTrash(state, info.pid, index, "effect") === null) return
+    if (takeFromTrash(state, info.pid, index, { effectOf: info.pid }) === null) return
     payVoidToll(state, info.pid, card)
     let placedFromField = 0
     let soulMaintain = placeSoulCore === true && maintain >= 1 && player.soulCore?.zone === "reserve"

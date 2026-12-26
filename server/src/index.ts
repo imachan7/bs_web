@@ -8,7 +8,7 @@ import { Server, type Socket } from "socket.io"
 import type { CardInstance, DeckSpec, GameAction, PlayerId } from "./type"
 import { MatchQueue, RoomManager, type Room } from "./roomManager"
 import { pumpAi } from "./ai/runner"
-import { ALL_CARDS, getCard, rawLevel, viewFor } from "./logic/GameState"
+import { ALL_CARDS, CARD_DB, getCard, rawLevel, viewFor } from "./logic/GameState"
 import { createStartedGame, resolveDeckSpec } from "./matchSetup"
 import { handleAction } from "./logic/GameEngine"
 import { applyDebugBoard, type DebugBoard } from "./logic/debugBoard"
@@ -220,7 +220,8 @@ app.get("/data/cards.json", (_req, res) => {
 })
 // おまかせデッキの一覧。ロビーのデッキ選択が使う
 app.get("/api/deck-recipes", (_req, res) => {
-    res.json(DECK_RECIPES)
+    // 公開していない弾のカードが入っているデッキは出さない（data/released-sets.json）
+    res.json(Object.fromEntries(Object.entries(DECK_RECIPES).filter(([, r]) => Object.keys(r.cards).every((id) => CARD_DB.has(id)))))
 })
 
 // ---- お知らせ ----
@@ -365,6 +366,7 @@ function buildGameAttachment(gameId: string): Record<string, unknown> | null {
             spirits: p.field.spirits.map(describeInstance),
             ultimates: p.field.ultimates.map(describeInstance),
             nexuses: p.field.nexuses.map(describeInstance),
+            grandwalkers: p.field.grandwalkers.map(describeInstance),
             tegamoto: describeCards(p.tegamoto),
             trashCards: describeCards(p.trashCards.slice(-20)), // 全部は多すぎるので直近20枚
         }
@@ -854,7 +856,8 @@ io.on("connection", (socket: Socket) => {
         const error = handleAction(found.room.game, found.playerId, action)
         if (error) {
             socket.emit("errorMessage", error)
-        } else {
+        } else if (action.type !== "setOracleMode") {
+            // 設定はどの画面にも見えない。盤面を配ると、選んでいる途中の支払いや対象が両者の画面で消える
             broadcastState(found.room)
         }
     })

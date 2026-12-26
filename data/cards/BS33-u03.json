@@ -226,6 +226,7 @@
     "cardId": "BS33-061",
     "name": "大龍城・本丸",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "red"
     ],

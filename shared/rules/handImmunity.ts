@@ -5,9 +5,10 @@ import { noteCoverage } from "../coverage"
 import type { CardType, PlayerId } from "../../server/src/type"
 import type { Board } from "../board"
 import { card } from "../cardDb"
-import { zoneSpiritEffectsDisabled } from "./constraints"
 import { currentLevel, effectSources } from "./level"
 import { entryActive } from "./effectStop"
+import { cardSelfImmuneInZone } from "./cardSelfImmunity"
+import { matchesPick } from "./cardPick"
 
 export function handImmunitySuppressed(board: Board, targetPid: PlayerId): boolean {
     const opp: PlayerId = targetPid === "p1" ? "p2" : "p1"
@@ -41,23 +42,37 @@ export function handImmuneFor(board: Board, targetPid: PlayerId, sourceType: Car
     return false
 }
 
-// 手札にある特定カード1枚自身が相手の効果を受けないか（F14。BS40-X04。Q6423・Q6448〜Q6452）。
-// F13（suppressOpponentHandImmunity）が働いているときは無効（Q6423）
-export function handCardSelfImmune(board: Board, targetPid: PlayerId, cardId: string): boolean {
-    if (handImmunitySuppressed(board, targetPid) || zoneSpiritEffectsDisabled(board, cardId)) return false
-    const effect = card(cardId).effects.find((e) => e.kind === "handSelfImmune")
-    if (!effect) return false
-    noteCoverage(effect, "handSelfImmune")
-    return true
+// F46-21（BS46-090 Lv2）：場の globalConstraint:"handCardImmuneForPid" により、手札の条件に合うカードだけが相手の効果を受けないか
+export function handCardGrantedImmune(board: Board, targetPid: PlayerId, cardId: string): boolean {
+    if (handImmunitySuppressed(board, targetPid)) return false
+    for (const source of effectSources(board, targetPid)) {
+        const level = currentLevel(source).level
+        for (const effect of card(source.cardId).effects) {
+            if (effect.kind !== "globalConstraint") continue
+            if (effect.constraint.type !== "handCardImmuneForPid") continue
+            if (!entryActive(board, targetPid, source, effect, level)) continue
+            if (!matchesPick(cardId, effect.constraint.pick, undefined, source.cardId, board, targetPid, "hand")) continue
+            noteCoverage(effect, "globalConstraint")
+            return true
+        }
+    }
+    return false
 }
 
-// 手札にある特定カード1枚が相手（sourceType）の効果を受けないか（手札全体耐性とカード自身耐性の両方）
+// 手札にある特定カード1枚自身が相手の効果を受けないか（S7。旧 handSelfImmune。BS40-X04 等。Q6423・Q6448〜Q6452）。
+// F46-21 の絞り込みつき手札耐性（BS46-090 Lv2）もここで合わせて見る（手札の1枚ごとの全入口に一本化）
+export function handCardSelfImmune(board: Board, targetPid: PlayerId, cardId: string): boolean {
+    const opp: PlayerId = targetPid === "p1" ? "p2" : "p1"
+    return cardSelfImmuneInZone(board, targetPid, cardId, "hand", opp) || handCardGrantedImmune(board, targetPid, cardId)
+}
+
+// 手札にある特定カード1枚が相手（sourceType）の効果を受けないか（手札全体耐性とカード自身耐性・絞り込み耐性の両方）
 export function handCardImmuneFor(board: Board, targetPid: PlayerId, cardId: string, sourceType: CardType | undefined): boolean {
     return handImmuneFor(board, targetPid, sourceType) || handCardSelfImmune(board, targetPid, cardId)
 }
 
 // bannerPid の効果による使用禁止を、pid が手札から使うカードは受けないか。fromHand が false（手元・トラッシュなど）なら受ける。
-// cardId が渡されたときはカード自身の手札耐性（F14。Q6448）も見る
+// cardId が渡されたときはカード自身の手札耐性（F14。Q6448）と絞り込み手札耐性（F46-21）も見る
 export function handIgnoresBan(board: Board, pid: PlayerId, fromHand: boolean, bannerPid: PlayerId, sourceType: CardType | undefined, cardId?: string): boolean {
     if (!fromHand || bannerPid === pid) return false
     if (handImmuneFor(board, pid, sourceType)) return true

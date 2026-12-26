@@ -42,6 +42,7 @@ const GATE_KINDS = new Set([
     "tegamotoLifeDamageGuard", // tegamotoLifeGuard.ts が対話ありで確認を必ず出し、断れる（BS37-049・055・CP03）
     "beforeOwnLifeDamagedFromHand", // tegamotoLifeGuard.ts が対話ありで確認を必ず出し、断れる（BS38-073）
     "freeMagicOnLifeLoss", // tegamotoLifeGuard.ts が対話ありで確認を必ず出し、断れる（BS41-091）
+    "freeMagicOnStepStart", // handFreeSummon.ts が対話ありで確認を必ず出し、断れる（BS46-RV009〜RV012）
     "lifeDamageDeckMillGuard", // tegamotoLifeGuard.ts がデッキ枚数不足なら聞かず、払えるときだけ確認を必ず出し、断れる（BS35-X04）
     "keywordRevealCostMod", // openedBy.ts（resolveKeywordRevealCostMod）がソウルコアありのときだけ対話で確認を必ず出し、断れる（BSC28-051）
     "kourin",
@@ -57,6 +58,7 @@ const GATE_PARAMS = ["payCost", "costDestroyOwnSpiritSameCost", "costSkipCoreSte
 
 // 確認を出さないのが正しいもの・「ことで」がコストの意味でないもの
 const VERIFIED: Record<string, string> = {
+    "BS44-X07": "「ことで」は【神技：2】の中。【神技】はまだ作っていない（card-notes.json に未実装と書いてある）。作ったらこの行を消す",
     "BS42-060": "「ことで」は煌臨時・アタック時の moveKourinOrigin（optional:true。トラッシュの天霊を煌臨元カードとして追加するか対話では必ず聞き、断ればブロック不可は付かない）。pay の moveKourinOrigin は煌臨元から動かす形専用で、追加する形は sequence＋if lastMoved で書く",
     "BS31-088": "2つ目の「ことで」は trashSummonGrant（トラッシュからの召喚の付与）で、払うかは summonFromTrash アクションを選んだ時点で決まる（F8。#1138）",
     "BSC20-006": "「ことで」は flashSummonFromTrash（トラッシュにあるカード自身のフラッシュ召喚）で、払うかは summonFromTrash アクションを選んだ時点で決まる（N1。BS31-088 と同じ）",
@@ -99,6 +101,8 @@ function countGates(node: unknown): number {
     if (typeof obj["type"] === "string" && GATE_TYPES.has(obj["type"])) n++
     // moveCards の pay（コストを支払う召喚・使用、フィールドのコアだけで払う配置。pay:"free" は無償召喚なので関門ではない）
     if (obj["type"] === "moveCards" && (obj["pay"] === "cost" || obj["pay"] === "fieldCoresOnly")) n++
+    // resetSelfBurst の pay（F45-16・BS45-042：askCostPay が支払い確認を必ず出す）
+    if (obj["type"] === "resetSelfBurst" && obj["pay"] !== undefined && obj["pay"] !== "free") n++
     // globalConstraint bounceRedirect の cost（bounceRedirectChoice が確認を必ず出す）
     if (obj["type"] === "bounceRedirect" && obj["cost"] !== undefined) n++
     if (typeof obj["kind"] === "string") {
@@ -108,10 +112,10 @@ function countGates(node: unknown): number {
         if (obj["kind"] === "summonConditionIgnore" && obj["requiresSoulCorePayment"] === true) n++
         // summonConditionIgnore の exhaustSelf（SD36-005）は、条件を満たさない召喚を選んだ時点で発生源の疲労が決まる（候補が複数なら先頭を使う簡略化）
         if (obj["kind"] === "summonConditionIgnore" && obj["exhaustSelf"] === true) n++
-        // freeSummonFromHand の returnAttackerAsCost（BS34-XX02-1）は確認待ちで断れる
-        if (obj["kind"] === "freeSummonFromHand" && obj["returnAttackerAsCost"] === true) n++
-        // trashReturnAtStep の then（BS39-073-1）は stepTriggers.ts が pay（手札に戻すのをコスト、then を効果）で解決する
-        if (obj["kind"] === "trashReturnAtStep" && obj["then"] !== undefined) n++
+        // freeSummonFromHand の returnAttackerAsCost（BS34-XX02-1）や opponentKourinEffectResolved（BS45-040-1）は確認待ちで断れる
+        if (obj["kind"] === "freeSummonFromHand" && (obj["returnAttackerAsCost"] === true || obj["event"] === "opponentKourinEffectResolved")) n++
+        // trashReturnAtStep の then（BS39-073-1）・cost（BS44-CP03-1）は stepTriggers.ts が pay で解決する
+        if (obj["kind"] === "trashReturnAtStep" && (obj["then"] !== undefined || obj["cost"] !== undefined)) n++
     }
     if (typeof obj["keyword"] === "string" && GATE_KEYWORDS.has(obj["keyword"])) n++
     for (const k of GATE_PARAMS) if (obj[k] !== undefined) n++

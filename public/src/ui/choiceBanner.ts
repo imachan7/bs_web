@@ -1,5 +1,6 @@
 // 選択待ちの案内の帯（場・手札のカードをそのまま押すとき、はい・いいえの確認、相手が選んでいる間）。
 // 何の効果かは、サーバーが送る発生源のカードと効果の番号だけから出す。分からないときは推測せず、効果文の全体を出す
+import { nexusInstances } from "../../../shared/rules/grandwalker"
 import type { CardData, CardInstance, GameView } from "../../../server/src/type"
 import { cardName, tr, trMessage } from "../../../shared/i18n"
 import { matchEffectSections } from "../../../shared/rules/effectSectionMatch"
@@ -15,7 +16,7 @@ function findInstanceOnBoard(view: GameView, instanceId: string): CardInstance |
     return (["p1", "p2"] as const)
         .flatMap((pid) => {
             const f = view.players[pid].field
-            return [...f.spirits, ...f.ultimates, ...f.nexuses, ...f.combinedBraves, ...f.magics]
+            return [...f.spirits, ...f.ultimates, ...nexusInstances(view.players[pid]), ...f.combinedBraves, ...f.magics]
         })
         .find((i) => i.instanceId === instanceId)
 }
@@ -74,7 +75,7 @@ export function renderPendingChoiceBanner(el: HTMLElement, view: GameView, choic
         if (artUrl) {
             const img = document.createElement("img")
             img.src = artUrl
-            // 幅769〜1099pxでは幅84pxで出す（style.css）ので、高精細の画面では大サイズを読む
+            // 幅769〜999pxでは幅84pxで出す（style.css）ので、高精細の画面では大サイズを読む
             img.srcset = cardImageSrcset(card.cardId) ?? ""
             img.alt = ""
             img.className = "choice-ctx-thumb"

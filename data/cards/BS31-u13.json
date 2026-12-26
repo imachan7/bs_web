@@ -460,6 +460,7 @@
   "cardId": "BS31-091",
   "name": "No.1 ノースシーロード",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "white"
   ],
@@ -541,6 +542,7 @@
   "cardId": "BS31-092",
   "name": "機巧城",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "white"
   ],

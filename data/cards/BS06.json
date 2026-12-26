@@ -4177,6 +4177,7 @@
   "cardId": "BS06-073",
   "name": "灼熱の谷",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "red"
   ],
@@ -4252,6 +4253,7 @@
   "cardId": "BS06-074",
   "name": "紅玉の火山弾",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "red"
   ],
@@ -4363,6 +4365,7 @@
   "cardId": "BS06-075",
   "name": "神鳴る霊峰",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "red"
   ],
@@ -4435,6 +4438,7 @@
   "cardId": "BS06-076",
   "name": "暴かれた墓石",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "purple"
   ],
@@ -4503,6 +4507,7 @@
   "cardId": "BS06-077",
   "name": "冥府の深淵",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "purple"
   ],
@@ -4572,6 +4577,7 @@
   "cardId": "BS06-078",
   "name": "魔帝の寝所",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "purple"
   ],
@@ -4635,6 +4641,7 @@
   "cardId": "BS06-079",
   "name": "神葉樹の森",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "green"
   ],
@@ -4696,6 +4703,7 @@
   "cardId": "BS06-080",
   "name": "颶風高原",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "green"
   ],
@@ -4763,6 +4771,7 @@
   "cardId": "BS06-081",
   "name": "賢者の樹の実",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "green"
   ],
@@ -4823,6 +4832,7 @@
   "cardId": "BS06-082",
   "name": "無限なる軌道母艦",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "white"
   ],
@@ -4893,6 +4903,7 @@
   "cardId": "BS06-083",
   "name": "希望の大灯台",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "white"
   ],
@@ -4965,6 +4976,7 @@
   "cardId": "BS06-084",
   "name": "侵食されゆく尖塔",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "white"
   ],
@@ -5032,6 +5044,7 @@
   "cardId": "BS06-085",
   "name": "混迷する魔法実験場",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "yellow"
   ],
@@ -5084,6 +5097,7 @@
   "cardId": "BS06-086",
   "name": "開かれし魔導書",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "yellow"
   ],
@@ -5143,6 +5157,7 @@
   "cardId": "BS06-087",
   "name": "夢中漂う桃幻郷",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "yellow"
   ],
@@ -5221,6 +5236,7 @@
   "cardId": "BS06-088",
   "name": "計画された場外乱闘",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "blue"
   ],
@@ -5301,6 +5317,7 @@
   "cardId": "BS06-089",
   "name": "鎖縛の武舞台",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "blue"
   ],
@@ -5357,6 +5374,7 @@
   "cardId": "BS06-090",
   "name": "名誉ある御前試合",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "blue"
   ],

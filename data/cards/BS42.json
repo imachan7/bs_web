@@ -6755,6 +6755,7 @@
       {
         "id": "BS42-069-e1",
         "kind": "freeSummonFromHand",
+        "pay": "free",
         "levels": null,
         "event": "opponentBraveSummoned",
         "excludeFamily": "神銃",
@@ -7638,6 +7639,7 @@
     "cardId": "BS42-078",
     "name": "煌星ラニアケア",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "red"
     ],
@@ -7702,6 +7704,7 @@
     "cardId": "BS42-079",
     "name": "角竜の山",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "red"
     ],
@@ -7797,6 +7800,7 @@
     "cardId": "BS42-080",
     "name": "夜空漂う尖塔",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "purple"
     ],
@@ -7877,6 +7881,7 @@
     "cardId": "BS42-081",
     "name": "再び開いた虚空の穴",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "purple"
     ],
@@ -7962,6 +7967,7 @@
     "cardId": "BS42-082",
     "name": "翡翠に浮かぶ黒城",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "green"
     ],
@@ -8056,6 +8062,7 @@
     "cardId": "BS42-083",
     "name": "緑の聖遺物",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "green"
     ],
@@ -8122,6 +8129,7 @@
     "cardId": "BS42-084",
     "name": "荒涼たる岩山",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "white"
     ],
@@ -8195,6 +8203,7 @@
     "cardId": "BS42-085",
     "name": "秩序軍 総司令部",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "white"
     ],
@@ -8271,6 +8280,7 @@
     "cardId": "BS42-086",
     "name": "マッドティーパーティー",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "yellow"
     ],
@@ -8350,6 +8360,7 @@
     "cardId": "BS42-087",
     "name": "ワンダーランド",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "yellow"
     ],
@@ -8432,6 +8443,7 @@
     "cardId": "BS42-088",
     "name": "龍皇海賊団の隠し港",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "blue"
     ],
@@ -8508,6 +8520,7 @@
     "cardId": "BS42-089",
     "name": "襲撃！ 海賊船グリードッグ号",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "blue",
       "green"
@@ -10210,6 +10223,7 @@
       {
         "id": "BS42-RV003-e1",
         "kind": "freeSummonFromHand",
+        "pay": "free",
         "levels": null,
         "event": "ownKourinStacked",
         "zones": [
@@ -11313,6 +11327,7 @@
           2,
           3
         ],
+        "pay": "free",
         "whileSelfAttacking": true
       }
     ]

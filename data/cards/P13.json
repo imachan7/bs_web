@@ -1136,6 +1136,7 @@
     "cardId": "P13-16",
     "name": "聖剣の大地",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "red",
       "white"
@@ -1282,6 +1283,7 @@
     "cardId": "P13-18",
     "name": "遊びの楽園",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "red"
     ],
@@ -1886,6 +1888,7 @@
     "cardId": "P13-26",
     "name": "バトスピ部へようこそ!",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "red"
     ],
@@ -2023,6 +2026,7 @@
     "cardId": "P13-28",
     "name": "バトスピ部 奮闘中!!",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "red"
     ],

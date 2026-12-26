@@ -3,6 +3,9 @@ import { CardInstance } from "./cardInstance"
 import { Keyword } from "./keyword"
 import { PlayerId, SoulCoreLocation } from "../type"
 
+// 《神託》の設定
+export type OracleMode = "auto" | "ask"
+
 // プレイヤーの状態
 export interface PlayerState {
     id: PlayerId
@@ -31,6 +34,8 @@ export interface PlayerState {
         spirits: CardInstance[]
         ultimates: CardInstance[] // スピリット指定の走査に混ぜないための別置き場（docs/design/ULTIMATE.md §2）
         nexuses: CardInstance[]
+        grandwalkers: CardInstance[] // 創界神ネクサス。「ネクサス」を対象にする効果やコアの支払いに混ぜないための別置き場。
+        // 数える所・発生源を見る所は shared/rules/grandwalker.ts の関数で足す（どこで足すかは docs/design/GRANDWALKER_SITES.md）
         combinedBraves: CardInstance[] // 合体中のブレイヴの実体置き場（docs/design/BRAVE.md §2.3・§2.4）。
         // **フィールド走査の対象に入れない**（spirits に置くと合体スピリットが2体に数えられ、
         // シンボルの二重計上・destroy{all} の二重ヒット・コア0での維持コア割れ消滅が起きる）
@@ -80,6 +85,7 @@ export interface PlayerState {
     burstRevealedCardId?: string
     // バーストがデッキの下へ戻る待機中（cardId のみでインスタンスが無いため、CardInstance.waiting の代わりにここに置く）
     burstWaiting?: { kind: "return"; to: "deckBottom"; rank: number; sourceName?: string; event?: string; resolving?: true }
+    oracleMode: OracleMode // 召喚/煌臨での《神託》で、聞かずに置くか毎回聞くか（GRANDWALKER.md §11）。どの画面にも送らない
     burstSetThisTurn: boolean // このターンにセット済みか（ターン終了でリセット。setBurstFromHandはこの制限を受けない）
     // ソウルコア（26系）。公開情報（盤上で区別できる形で置かれるため両者に見える）。初期値はリザーブ
     soulCore: SoulCoreLocation | null

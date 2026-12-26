@@ -87,3 +87,14 @@ Fandom の言い方にそろえる（系統は `data/i18n/en/families.json` を�
 - 日本語表示の見た目・文字・読み込む量が変わる
 - 英語表示で、ボタンの文字が切れる・はみ出す（英語は長い。スマホ3種と PC で、点検ページを英語でも流す）
 - 英語表示で送る操作が、日本語表示と1文字でも違う
+
+## 創界神の用語（2026-12-26。Fandom の Grandwalker Nexus のページにそろえた）
+
+| 日本語 | 英語 |
+|:--|:--|
+| 創界神ネクサス | Grandwalker Nexus |
+| 《神託》 | Core Charge |
+| 【神技】 | Grand Skill |
+| 【神域】 | Grand Field |
+| 《神煌臨》 | Grand Advent |
+| 【界放】【小界放】 | World Release・Minor World Release（仮。Fandom に項目が無い） |

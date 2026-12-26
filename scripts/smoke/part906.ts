@@ -13,8 +13,8 @@ const LAB = "BS06-085" // 混迷する魔法実験場（Lv2：破棄されたマ
 
 console.log("=== 前提: カードの機械確認 ===")
 {
-    for (const id of [ROYAL, SEAL]) assert(getCard(id).effects.some((e) => e.kind === "trashImmunity"), `${getCard(id).name}はトラッシュで効果を受けない`)
-    assert(!getCard(PLAIN_NEXUS).effects.some((e) => e.kind === "trashImmunity") && getCard(PLAIN_NEXUS).type === "nexus", "魔門は保護なしのネクサス")
+    for (const id of [ROYAL, SEAL]) assert(getCard(id).effects.some((e) => e.kind === "cardSelfImmunity" && e.zones.includes("trash") && e.from === "any"), `${getCard(id).name}はトラッシュで効果を受けない`)
+    assert(!getCard(PLAIN_NEXUS).effects.some((e) => e.kind === "cardSelfImmunity" && e.zones.includes("trash")) && getCard(PLAIN_NEXUS).type === "nexus", "魔門は保護なしのネクサス")
     assert(getCard(LAB).effects.some((e) => e.kind === "milledMagicToTegamoto"), "魔法実験場は破棄されたマジックを手元へ置く")
 }
 

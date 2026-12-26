@@ -1,4 +1,5 @@
 // 対象選択の絞り込み（TargetFilter）（shared/rules.ts から分割。判定の規約は shared/rules.ts 冒頭）
+import { nexusInstances } from "./grandwalker"
 import { noteCoverage, noteGrantedFrom } from "../coverage"
 
 import type {
@@ -6,7 +7,9 @@ import type {
     CardInstance,
     PlayerId,
     ResolvedTargetFilter,
-    SelfRelativeBpFilter, EffectDef } from "../../server/src/type"
+    SelfRelativeBpFilter,
+    TriggerEvent,
+    EffectDef } from "../../server/src/type"
 import { battleBlockerIds } from "../../server/src/type"
 import type { Board } from "../board"
 import { card } from "../cardDb"
@@ -17,7 +20,7 @@ import { activeConstraints, cantBlockEffectReason, hasTimedUnblockable, trashCar
 import { isImajinBrave } from "./imajin"
 import { isTrashWaiting } from "./waiting"
 import { familiesSuppressed, grantedSpiritSoulColors, matchesFamilyFilter, spiritHasFamily, spiritHasKeyword, spiritHasKeywordOrLabel, spiritHasKeywordNameContaining } from "./keywordState"
-import { bravesOf, currentLevel, effectActiveAtLevel, hostsOf, instAllCosts, instBaseCost, instCostWithoutBraves, instColors, instHasColor, instFamilies, instHasTriggerEffect, instInShinkaihoState, instIsCombined, instIsVanilla, instTeams, staticKeywordCount } from "./level"
+import { bravesOf, currentLevel, effectActiveAtLevel, hostsOf, instAllCosts, instBaseCost, instCostWithoutBraves, instColors, instHasColor, instFamilies, instHasNoEffectsExceptAccel, instHasTriggerEffect, instInShinkaihoState, instIsCombined, instIsVanilla, instTeams, staticKeywordCount } from "./level"
 import { instanceSymbolCount, reductionColorCount } from "./symbols"
 import { headingRewritesOn } from "./effectHeading"
 
@@ -243,6 +246,7 @@ export function matchesTarget(
         if (filter.hasBurst !== has) return false
     }
     if (filter.hasAccel === true && !cardHasAccel(card(inst.cardId))) return false
+    if (filter.noEffectsExceptAccel === true && !instHasNoEffectsExceptAccel(inst)) return false
     if (filter.minSymbols !== undefined && instanceSymbolCount(inst) < filter.minSymbols) return false
     if (filter.symbolCount !== undefined && instanceSymbolCount(inst) !== filter.symbolCount) return false
     if (filter.excludeSelf && selfInstanceId !== undefined) {
@@ -299,11 +303,14 @@ export function matchesTarget(
     // 『召喚時』が『アタック時』に変更されているスピリットは召喚時効果を持たない扱いで、
     // その効果は『アタック時』効果として数える（SD36-004。Q19758）
     const summonToAttack = (filter.hasTrigger !== undefined || filter.notHasTrigger !== undefined) && headingRewritesOn(board, ownerPid, inst).summonToAttack
-    const hasTrigger = (trigger: NonNullable<typeof filter.hasTrigger>): boolean =>
+    const hasTrigger = (trigger: TriggerEvent): boolean =>
         trigger === "onSummon" && summonToAttack
             ? false
             : instHasTriggerEffect(inst, trigger) || (trigger === "onAttack" && summonToAttack && instHasTriggerEffect(inst, "onSummon"))
-    if (filter.hasTrigger !== undefined && !hasTrigger(filter.hasTrigger)) return false
+    if (filter.hasTrigger !== undefined) {
+        const list = Array.isArray(filter.hasTrigger) ? filter.hasTrigger : [filter.hasTrigger]
+        if (!list.some(hasTrigger)) return false
+    }
     if (filter.notHasTrigger !== undefined && hasTrigger(filter.notHasTrigger)) return false
     // self の実効BPより低い（同じBPは含まない）。self が場に無ければ対象なし（BS26-008）
     if (filter.lowerBpThanSelf) {
@@ -355,7 +362,7 @@ function resolveBpBound(board: Board, bound: number | "selfBp", selfInstanceId: 
 function findOnBoardWithPid(board: Board, instanceId: string): { pid: PlayerId; inst: CardInstance } | undefined {
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         const f = board.players[pid].field
-        const inst = [...f.spirits, ...f.nexuses, ...f.combinedBraves, ...f.ultimates].find((x) => x.instanceId === instanceId)
+        const inst = [...f.spirits, ...nexusInstances(board.players[pid]), ...f.combinedBraves, ...f.ultimates].find((x) => x.instanceId === instanceId)
         if (inst) return { pid, inst }
     }
     return undefined
@@ -364,7 +371,7 @@ function findOnBoardWithPid(board: Board, instanceId: string): { pid: PlayerId; 
 function findOnBoardWithOwner(board: Board, instanceId: string): { pid: PlayerId; inst: CardInstance } | undefined {
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         const f = board.players[pid].field
-        const hit = [...f.spirits, ...f.nexuses, ...f.combinedBraves].find((x) => x.instanceId === instanceId)
+        const hit = [...f.spirits, ...nexusInstances(board.players[pid]), ...f.combinedBraves].find((x) => x.instanceId === instanceId)
         if (hit) return { pid, inst: hit }
     }
     return undefined
@@ -399,17 +406,22 @@ export function resolveSelfRelative(filter: ResolvedTargetFilter, self: CardInst
     return out
 }
 
+// 場の個体の基本カード名（nameAsGrant の replace:true による置換が掛かっていればそちらを返す。F45-7・BS45-014 Lv2）
+export function instPrimaryName(inst: CardInstance): string {
+    return inst.nameReplacedContinuous ?? card(inst.cardId).name
+}
+
 // カード名に指定文字列を含むか。「カード名に『◯◯』と入っているスピリット」の共通判定。
 // namesAsContinuous（「カード名に◯◯が入っているものとして扱う」の継続付与。
 // refreshLevelAsOverrides が都度再構築する）も含めて判定する
 export function cardNameContains(inst: CardInstance, text: string): boolean {
-    if (card(inst.cardId).name.includes(text)) return true
+    if (instPrimaryName(inst).includes(text)) return true
     return (inst.namesAsContinuous ?? []).includes(text)
 }
 
 // カード名の完全一致（部分一致しない）。「〜として扱う」名も一致とみなす
 export function cardNameIs(inst: CardInstance, name: string): boolean {
-    return card(inst.cardId).name === name || (inst.namesAsContinuous ?? []).includes(name)
+    return instPrimaryName(inst) === name || (inst.namesAsContinuous ?? []).includes(name)
 }
 
 // トラッシュ（インスタンスを持たない、cardIdだけのゾーン）のカード名照合。cardNameContainsのトラッシュ版。

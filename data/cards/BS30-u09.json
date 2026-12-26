@@ -381,6 +381,7 @@
     "cardId": "BS30-066",
     "name": "赤龍の剣刃探知機",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "red"
     ],
@@ -483,6 +484,7 @@
     "cardId": "BS30-071",
     "name": "逆転大陸",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "red",
       "purple",

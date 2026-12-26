@@ -1,5 +1,6 @@
 // 効果の量に使う数え方 EffectCounter（「〜1体につき」「〜の数」）
 import type { CardPick } from "./effectAction";
+import type { GrandwalkerPick } from "./grandwalkerAction";
 import { TargetFilter } from "./targetFilter";
 import { Color, FamilyFilter, Keyword, SymbolMark } from "../type";
 
@@ -53,14 +54,17 @@ export type EffectCounter =
     | "lastNexusCost" // 直前に破壊した自分のネクサスの印刷コスト（26RSD06-013「破壊したネクサスのコスト1につき」。lastCost は続く破壊で lastMoved が書き換わるので別に持つ）
     | "lastDrawn" // 直前のドローで引いた枚数（logic/record.ts。26RBS02-X17「ドローしたカード1枚につき」）
     | "lastCores" // 直前の removeCores が取り除いたコアの数（logic/record.ts）
-    | "lastPlacedCores" // 直前の placeCores が実際に置いたコアの数（logic/record.ts。複数取り元を扱う placeCoresGather の経路だけが記録する）
+    | "lastPlacedCores" // 直前の placeCores が実際に置いたコアの数（logic/record.ts。「〜に置ける。そうしたとき、〜」に使う）
+    | "lastGrandwalkerCores" // 直前の placeGrandwalkerCores／takeGrandwalkerCores が実際に動かしたコアの数（logic/record.ts）
+    | { grandwalkers: GrandwalkerPick } // 条件に合う創界神ネクサスの数（matchingGrandwalkers）
     | "lastEmptiedSpirits" // 直前の removeCores の解決でコアが0個になった体数（logic/record.ts）
     | { lastTargetBp: true } // 直前に指定（designate）した個体の今の BP。bp の amountCounter として置くとき、指定した個体の instanceId を { bpOfInstance } に束縛し直す（timedEffect の target:"self"）
     | "imajinPartnerBp" // 異魔神ブレイヴのもう片方の枠に合体しているスピリットの今の実効 BP（PB16-DD01 光魔神。timedEffect の target:"self" で { bpOfInstance } に束縛し直す）
     | { bpOfInstance: string } // 指定した個体の今の実効 BP（計算のたびに数え直す。場を離れたら 0）。AuraCounter と同じ
     | "lastBp" // 直前に疲労させた個体の実効BP（logic/record.ts）
     | "burstEventCount" // opponentHandAdded のバースト：増えた枚数。宣言に載せて運び、適用の直前に count へ書き換える（withBurstEventCount）ので、数える側は読まない
-    | "burstEventCost" // BS15共通器：GameState.burstEventCost（バースト発動時のeventInfo.costs先頭値）。未設定なら0（BS15-084爆砕轟神掌／BS15-X06鉄の覇王サイゴード・ゴレム）
+    | "burstEventCost" // BS15共通器：GameState.burstEventCost（同時破壊では対話で発動者が1値を選ぶ／非対話は最大値）。未設定なら0（BS15-084爆砕轟神掌／BS15-X06鉄の覇王サイゴード・ゴレム）
+    | "burstEventCostTotal" // バースト発動時に消滅/破壊された自分のスピリットすべてのコスト合計（合体ブレイヴ込み、場に残したブレイヴは除く）。宣言記録の members から適用直前に count へ書き換える（withBurstDestroyed）。未束縛なら0（BS47-RV006爆砕轟神掌）
     | "selfCores" // このスピリット（self）自身の上に置かれているコア数（selfがnullなら0。BS13-020ブッシュベイベ：「このスピリット上のコア1個につき」）
     | "selfSymbols" // このスピリット（self）自身が持つシンボル数（instanceSymbolCount。selfがnullなら0。BS05碧緑の竜使いグリューン：「このスピリットのシンボルと同じ数」）
     | "targetSameFamilyOwn" // 対象スピリットと系統を1つ以上共有する自分のスピリットの数（**対象自身も数える**。

@@ -4668,6 +4668,7 @@
   "cardId": "BS20-067",
   "name": "ボルカニックキャニオン",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "red"
   ],
@@ -4737,6 +4738,7 @@
   "cardId": "BS20-068",
   "name": "腐食する大瀑布",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "purple"
   ],
@@ -4814,6 +4816,7 @@
   "cardId": "BS20-069",
   "name": "入道雲連峰",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "green"
   ],
@@ -4879,6 +4882,7 @@
   "cardId": "BS20-070",
   "name": "鏡面世界への入口",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "white"
   ],
@@ -4946,6 +4950,7 @@
   "cardId": "BS20-071",
   "name": "光射す丘",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "yellow"
   ],
@@ -5019,6 +5024,7 @@
   "cardId": "BS20-072",
   "name": "海の主の大口",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "blue"
   ],
@@ -5360,6 +5366,7 @@
         {
          "type": "grantTrigger",
          "trigger": "onBattleWin",
+         "targetFilter": { "kinds": ["spirit"] },
          "action": {
           "type": "refresh",
           "target": "self"
@@ -5709,6 +5716,7 @@
       {
        "type": "grantTrigger",
        "trigger": "onBattleWin",
+       "targetFilter": { "kinds": ["spirit"] },
        "action": {
         "type": "discard",
         "from": "deck",
@@ -6108,6 +6116,7 @@
    {
     "id": "BS20-X04-e1",
     "kind": "freeSummonFromHand",
+    "pay": "free",
     "event": "ownSpiritDestroyed",
     "levels": null,
     "cause": {
@@ -6362,6 +6371,7 @@
        {
         "type": "grantTrigger",
         "trigger": "onBattleWin",
+        "targetFilter": { "kinds": ["spirit"] },
         "battleRole": "attacker",
         "action": {
          "type": "lifeCrush",

@@ -2,6 +2,7 @@
 // 記録（lastMoved／バトル敗者／lastTargets 等）を読む軸はここでは解決せず、
 // payResolve の supported 判定で落としてサーバー従来判定へ戻す。起動 pay に
 // そういう軸を書いたら validate の全カード走査で落ちる。
+import { referencedNexuses } from "./grandwalker"
 import type { CardInstance, PlayerId, ResolvedTargetFilter, TargetFilter } from "../../server/src/type"
 import type { Board } from "../board"
 import { card } from "../cardDb"
@@ -24,6 +25,7 @@ const RECORD_AXES = [
     "sameColorAsBattleLoser",
     "sameFamilyAsBattleLoser",
     "sameFamilyAsDestroyed",
+    "sameFamilyAsLastDestroyed",
     "sameFamilyAsHitCard",
     "sameLevelAsBattleLoser",
     "sameBpAsBattleLoser",
@@ -160,7 +162,7 @@ export function normalizeFilterForPay(
     if (maxCostPerOwn && resolved.cost?.max !== undefined) {
         const per = maxCostPerOwn.per as unknown as ResolvedTargetFilter
         const f = board.players[owner].field
-        const pool = [...(maxCostPerOwn.includeNexus ? f.nexuses : []), ...f.spirits, ...(per.kinds?.includes("ultimate") ? f.ultimates : [])]
+        const pool = [...(maxCostPerOwn.includeNexus ? referencedNexuses(board.players[owner]) : []), ...f.spirits, ...(per.kinds?.includes("ultimate") ? f.ultimates : [])]
         const n = pool.filter((s) => matchesTarget(board, owner, s, per, self?.instanceId)).length
         resolved.cost = { ...resolved.cost, max: resolved.cost.max + maxCostPerOwn.amount * n }
     }

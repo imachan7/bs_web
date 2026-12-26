@@ -6423,6 +6423,7 @@
     "cardId": "CB02-061",
     "name": "デジタマ",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "red",
       "purple",
@@ -6511,6 +6512,7 @@
     "cardId": "CB02-062",
     "name": "ファイル島",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "red",
       "purple",
@@ -6586,6 +6588,7 @@
     "cardId": "CB02-063",
     "name": "デジヴァイス",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "red",
       "purple",
@@ -6687,6 +6690,7 @@
     "cardId": "CB02-064",
     "name": "ムゲンマウンテン",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "red",
       "purple",
@@ -6770,6 +6774,7 @@
     "cardId": "CB02-065",
     "name": "スパイラルマウンテン",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "red",
       "purple",
@@ -8232,7 +8237,8 @@
         "turn": "own",
         "constraint": {
           "type": "destroyedByOwnEffectSuppressed",
-          "sourceFilter": {
+          "by": "effect",
+          "source": {
             "kinds": [
               "spirit"
             ],
@@ -8240,7 +8246,10 @@
               "完全体",
               "究極体"
             ]
-          }
+          },
+          "targetKinds": [
+            "spirit"
+          ]
         }
       }
     ]

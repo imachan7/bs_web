@@ -2377,6 +2377,7 @@
                 {
                   "type": "grantTrigger",
                   "trigger": "onBattleWin",
+                  "targetFilter": { "kinds": ["spirit", "ultimate"] },
                   "action": {
                     "type": "lifeCrush",
                     "dest": "trash",
@@ -4005,6 +4006,7 @@
       {
         "id": "BS37-047-e1",
         "kind": "freeSummonFromHand",
+        "pay": "free",
         "event": "ownSpiritDestroyed",
         "levels": null,
         "cause": {
@@ -5534,6 +5536,7 @@
           2
         ],
         "amountPer": 1,
+        "sourceFilter": "any",
         "counter": {
           "ownTegamotoCards": {
             "cardType": "spirit",

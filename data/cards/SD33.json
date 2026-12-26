@@ -629,6 +629,7 @@
     "cardId": "SD33-010",
     "name": "十二神皇の社",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "red"
     ],
@@ -699,6 +700,7 @@
     "cardId": "SD33-011",
     "name": "獣王の爪痕谷",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "red"
     ],

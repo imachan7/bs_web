@@ -10,23 +10,28 @@ import { entryActive } from "../../../../shared/rules/effectStop"
 import { instIsKourin, kourinCheck, kourinCheckCard, kourinSoulByHandDiscardEffect, kourinSoulToLifeEffect } from "../../../../shared/rules/kourin"
 import { judgeKourinSoul } from "../../../../shared/rules/kourinSoul"
 import { matchesTarget } from "../../../../shared/rules/targetFilter"
+import { matchesPick } from "../actions/revealAction"
 import { applyFuuin, fuuinDenial } from "./fuuinGate"
-import { eventBurstsFrame, fireEventBursts, resolveAction } from "../EffectModules"
+import { emitEvent, eventBurstsFrame, fireEventBursts, resolveAction } from "../EffectModules"
 import { KOURIN_MODE_AS_PRINTED } from "../../types/kourin"
 import type { CardInstance, EventBurstCheck, GameState, KourinMode, PlayerId, ResumeFrame, StackedOntoInfo, SummonTail } from "../../type"
 import type { CollectedTrigger } from "../blockDeclared"
 import { takeCostItems } from "../derivedSettle"
+import { oracleArrivalItems } from "../grandwalker/oracle"
 import type { ActionRegistry } from "../actions/types"
 import { separateBravesLostCondition, separateBravesOverLimit } from "../braveConditionGate"
 import { fireFieldEventTriggers, notifyHandDiscardedByEffect, notifyHandGained, queueHandReduced } from "../fieldEventTriggers"
 import { opponentBattlerSummonedOrKourinedHandExtraItems, ownKourinStackedHandItems, tryFreeSummonOnHandDiscard } from "../handFreeSummon"
+import { ownKourinStackedHandStackItems } from "./kourinHandStack"
 import { kourinOriginPositioned, type KourinOriginCandidate } from "../../../../shared/rules/kourinOrigin"
 import { boardResistanceAgainst } from "../../../../shared/rules/resistance"
-import { battlers, bravesOf, currentLevel } from "../../../../shared/rules/level"
+import { battlers, bravesOf, currentLevel, instColors } from "../../../../shared/rules/level"
+import { finishSummonEffect } from "./burst"
 import { opponentOf } from "../../../../shared/rules/targetCandidates"
 import type { CardType, MoveKourinOriginFromOriginAction } from "../../type"
 import { isMoveKourinOriginAdd, runMoveKourinOriginAdd } from "./kourinAdd"
-import { collectSummonTriggerItems, finishSummonSequence, summonFreeFromKourinOrigin } from "../summon"
+import { canPayKourinOriginSummon, collectSummonTriggerItems, finishSummonSequence, summonFreeFromKourinOrigin } from "../summon"
+import { isEffectPayPaid } from "../../../../shared/rules/effectPay"
 import { summonDenial } from "../summonGate"
 import { resolveAskedBraveCombineChoice } from "../braveCombineChoice"
 import { fireLifeLostTriggers } from "../lifeReducedTriggers"
@@ -177,9 +182,11 @@ function finishKourinTriggers(
               }]
             : []),
         ...ownKourinStackedHandItems(state, pid, t),
+        ...ownKourinStackedHandStackItems(state, pid, t),
         ...(getCard(t.cardId).type === "spirit" || getCard(t.cardId).type === "ultimate"
             ? opponentBattlerSummonedOrKourinedHandExtraItems(state, opponentOf(pid), getCard(t.cardId).type === "ultimate" ? "ultimate" : "spirit")
             : []),
+        ...oracleArrivalItems(state, pid, [t], "summonOrKourin", []),
     ]
     if (summonedOrigin !== undefined) {
         // 煌臨元カードが召喚された場合（BS42-X01。Q6793）：『煌臨時』・「《煌臨》したとき」と、
@@ -639,16 +646,20 @@ function stackKourin(
         kind: getCard(target.cardId).type,
         cardId: target.cardId,
         families: grantedFamilies(state, pid, target),
-        names: [getCard(target.cardId).name, ...(target.namesAsContinuous ?? [])],
+        names: [target.nameReplacedContinuous ?? getCard(target.cardId).name, ...(target.namesAsContinuous ?? [])],
         kourin: instIsKourin(target),
     }
-    // 重ねる直前のLv・アタック中状態で kourinOriginFreeSummon（BS42-X01-2）の成立を捕捉する
+    // 重ねる直前のLv・アタック中・ステップ・重ねるカード条件で kourinOriginFreeSummon（BS42-X01-2・BS45-030-3）の成立を捕捉する
     const preStackLevel = currentLevel(target).level
     const originFreeSummonEffectId = getCard(target.cardId).effects.find(
         (e) =>
             e.kind === "kourinOriginFreeSummon" &&
             entryActive(state, pid, target, e, preStackLevel) &&
-            (e.whileSelfAttacking !== true || state.battle?.attackerInstanceId === target.instanceId),
+            (e.whileSelfAttacking !== true || state.battle?.attackerInstanceId === target.instanceId) &&
+            (e.phaseTurn === undefined ||
+                (state.phase === e.phaseTurn.phase &&
+                    (e.phaseTurn.turn === "both" || (e.phaseTurn.turn === "own" ? pid === state.turnPlayer : pid !== state.turnPlayer)))) &&
+            (e.stackedPick === undefined || matchesPick(kourinCardId, e.stackedPick, undefined, target.cardId, state, pid)),
     )?.id
 
     // 2. カードを差し替え（同じ instanceId を維持）
@@ -668,6 +679,9 @@ function stackKourin(
     kourins[pid] = mine
     clearOldCardFields(target)
     log(state, `${player.name}は${getCard(oldCardId).name}に${getCard(kourinCardId).name}を《煌臨》した。`)
+    const kourinFrom: "hand" | "tegamoto" | "trash" | "other" =
+        mode.from === "hand" || mode.from === "tegamoto" || mode.from === "trash" ? mode.from : "other"
+    emitEvent(state, { type: "kourin", pid, cardId: kourinCardId, cardName: getCard(kourinCardId).name, ontoCardId: oldCardId, instanceId: target.instanceId, from: kourinFrom })
     refreshLevelAsOverrides(state)
 
     // 3. 合体条件・合体数上限の見直し（Q1034・Q1035・Q1045）
@@ -735,10 +749,11 @@ export interface MoveKourinOriginParams {
     movedCardIds?: string[]
     countAsAnswer?: number | undefined
     asCost?: true | undefined
-    summon?: { hostInstanceId: string; cardId: string; braveChoice?: "asked" | "spirit" | { hostId: string } } | undefined
+    summon?: { hostInstanceId: string; cardId: string; braveChoice?: "asked" | "spirit" | { hostId: string }; costPaid?: true } | undefined
     braveAnswerId?: string
     placeCores?: number | undefined
     placeSoulCore?: true | undefined
+    paidWithSoulCore?: true | undefined
     // reviveOnDestroy.cost 用：選択が要るなら聞かずに "pending" を返し、候補を返す
     askExternally?: true
 }
@@ -748,9 +763,15 @@ export function kourinOriginMoveCandidates(params: MoveKourinOriginParams): Kour
         params.state, params.owner, params.self, params.eventTargetId,
         params.action.source, params.action.dest, params.srcType, params.srcInstanceId,
     )
-    if (params.action.dest.to !== "summonFree") return candidates
-    // 召喚できないカードを選ばせると、選んだあとで不発になる
-    return candidates.filter((c) => summonDenial(params.state, { pid: params.owner, cardId: c.cardId, from: "kourinOrigin", cause: "effect" }) === null)
+    const dest = params.action.dest
+    if (dest.to !== "summonFree" && dest.to !== "summon") return candidates
+    const paid = dest.to === "summon" && isEffectPayPaid(dest.pay)
+    // 召喚できない・支払えないカードを選ばせると、選んだあとで不発になる
+    return candidates.filter(
+        (c) =>
+            summonDenial(params.state, { pid: params.owner, cardId: c.cardId, from: "kourinOrigin", cause: "effect", ...(paid ? { paid: true as const } : {}) }) === null &&
+            (dest.to !== "summon" || canPayKourinOriginSummon(params.state, params.owner, c.cardId, dest.pay)),
+    )
 }
 
 function candidateKey(c: KourinOriginCandidate): string {
@@ -792,8 +813,11 @@ export function applyMoveKourinOrigin(params: MoveKourinOriginParams): { status:
                 ...(braveChoice !== undefined ? { braveChoice } : {}),
                 ...(params.placeCores !== undefined ? { placeCores: params.placeCores } : {}),
                 ...(params.placeSoulCore !== undefined ? { placeSoulCore: params.placeSoulCore } : {}),
-                ...(action.dest.to === "summonFree" && action.dest.exhausted ? { exhausted: true } : {}),
-                ...(action.dest.to === "summonFree" && action.dest.skipOnSummon ? { skipOnSummon: true as const } : {}),
+                ...(params.paidWithSoulCore !== undefined ? { paidWithSoulCore: params.paidWithSoulCore } : {}),
+                ...(params.summon.costPaid ? { costPaid: true as const } : {}),
+                ...(action.dest.to === "summon" ? { pay: action.dest.pay } : {}),
+                ...((action.dest.to === "summonFree" || action.dest.to === "summon") && action.dest.exhausted ? { exhausted: true } : {}),
+                ...((action.dest.to === "summonFree" || action.dest.to === "summon") && action.dest.skipOnSummon ? { skipOnSummon: true as const } : {}),
             },
             (progress) => ({
                 type: "moveKourinOriginInternal" as const,
@@ -801,7 +825,12 @@ export function applyMoveKourinOrigin(params: MoveKourinOriginParams): { status:
                 ...(params.eventTargetId !== undefined ? { eventTargetId: params.eventTargetId } : {}),
                 doneCount: done,
                 movedCardIds: moved,
-                summon: { hostInstanceId: params.summon!.hostInstanceId, cardId: params.summon!.cardId, ...(progress.braveChoice !== undefined ? { braveChoice: progress.braveChoice } : {}) },
+                summon: {
+                    hostInstanceId: params.summon!.hostInstanceId,
+                    cardId: params.summon!.cardId,
+                    ...(progress.braveChoice !== undefined ? { braveChoice: progress.braveChoice } : {}),
+                    ...(progress.costPaid ? { costPaid: true as const } : {}),
+                },
             }),
         )
         if (result === "pending") return { status: "pending" }
@@ -873,7 +902,7 @@ export function applyMoveKourinOrigin(params: MoveKourinOriginParams): { status:
         recordMoved(state, moved)
         return { status: "failed" }
     }
-    if (action.dest.to === "summonFree") {
+    if (action.dest.to === "summonFree" || action.dest.to === "summon") {
         return applyMoveKourinOrigin({
             ...params,
             chosenKey: undefined,
@@ -1020,6 +1049,7 @@ const handlers = {
             ...(ctx.targetInstanceId !== undefined ? { braveAnswerId: ctx.targetInstanceId } : {}),
             ...(action.placeCores !== undefined ? { placeCores: action.placeCores } : {}),
             ...(action.placeSoulCore !== undefined ? { placeSoulCore: action.placeSoulCore } : {}),
+            ...(action.paidWithSoulCore !== undefined ? { paidWithSoulCore: action.paidWithSoulCore } : {}),
         })
         if (result.status === "failed") ctx.state.effectFizzled = true
     },
@@ -1064,7 +1094,20 @@ const handlers = {
         const player = ctx.state.players[ctx.owner]
         const target = findBattler(player, action.instanceId) ?? findNexus(player, action.instanceId)
         if (target && !action.beforeOpened && runBeforeOnKourinOpen(ctx.state, ctx.owner, target, action.stackedOnto)) return
-        if (target) fireTrigger(ctx.state, ctx.owner, target, "onKourin", undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, action.stackedOnto)
+        if (target) {
+            // 『煌臨時』効果の発揮後バースト（BS44 S3：alsoOnKourin:true）へ通知するため、召喚時と同じ列に積む
+            ;(ctx.state.summonEffectSources ??= []).push({
+                pid: ctx.owner,
+                instanceId: target.instanceId,
+                cardId: target.cardId,
+                level: currentLevel(target).level,
+                cost: getCard(target.cardId).cost,
+                colors: instColors(target),
+                triggerKind: "onKourin",
+            })
+            fireTrigger(ctx.state, ctx.owner, target, "onKourin", undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, action.stackedOnto)
+            if (!ctx.state.pendingChoice) finishSummonEffect(ctx.state)
+        }
     },
     kourinAfterSeparateInternal: (ctx, action) => {
         finishKourinAfterSeparate(ctx.state, ctx.owner, action.targetInstanceId, action.fromLife, action.originCardId, action.stackedOnto, action.originFreeSummonEffectId)

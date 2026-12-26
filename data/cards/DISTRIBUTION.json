@@ -3216,6 +3216,7 @@
   "cardId": "KF-07",
   "name": "フライドチキンの殿堂",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "blue"
   ],
@@ -4801,6 +4802,7 @@
   "cardId": "PB13-05",
   "name": "グラウンド・オブ・ロロ",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "red",
    "purple",

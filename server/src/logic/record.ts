@@ -58,14 +58,21 @@ export function recordCores(state: GameState, n: number, scope: string = current
     state.lastCores = { ...(state.lastCores ?? {}), [scope]: n }
 }
 
-// placeCores のうち複数取り元（ownSpirits・life・to:"self" 等）を扱う経路（placeCoresGather）が実際に置いたコアの数。
-// 単一取り元の placeCores（from:"void" など）は記録しない（BS25-X03-2 の「コアが1個以上置かれたら」用）
+// placeCores が実際に置いたコアの数（BS25-X03-2「コアが1個以上置かれたら」・BS45-075「ライフに置ける。そうしたとき」）
 export function recordPlacedCores(state: GameState, n: number, scope: string = currentRecordScope(state)): void {
     state.lastPlacedCores = { ...(state.lastPlacedCores ?? {}), [scope]: n }
 }
 
 export function lastPlacedCoresOf(state: GameState, scope: string = currentRecordScope(state)): number {
     return state.lastPlacedCores?.[scope] ?? 0
+}
+
+export function recordGrandwalkerCores(state: GameState, n: number): void {
+    state.lastGrandwalkerCores = { ...(state.lastGrandwalkerCores ?? {}), [currentRecordScope(state)]: n }
+}
+
+export function lastGrandwalkerCoresOf(state: GameState): number {
+    return probe ?? state.lastGrandwalkerCores?.[currentRecordScope(state)] ?? 0
 }
 
 export function recordEmptiedSpirits(state: GameState, n: number, scope: string = currentRecordScope(state)): void {
@@ -127,6 +134,14 @@ export function recordDestroyedLevel(state: GameState, n: number, scope: string 
 
 export function lastDestroyedLevelOf(state: GameState): number {
     return probe ?? state.lastDestroyedLevel?.[currentRecordScope(state)] ?? 0
+}
+
+export function recordDestroyedFamilies(state: GameState, families: string[], scope: string = currentRecordScope(state)): void {
+    state.lastDestroyedFamilies = { ...(state.lastDestroyedFamilies ?? {}), [scope]: [...new Set(families)] }
+}
+
+export function lastDestroyedFamiliesOf(state: GameState, scope: string = currentRecordScope(state)): string[] {
+    return state.lastDestroyedFamilies?.[scope] ?? []
 }
 
 export function lastDrawnCount(state: GameState): number {

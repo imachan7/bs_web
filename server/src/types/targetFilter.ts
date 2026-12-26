@@ -80,6 +80,7 @@ export interface TargetFilter {
     onlyInstanceId?: string // 同上
     sameFamilyAsBattleLoser?: true // 直前のバトルで破壊された側と同じ系統（normalizeFilter が state.lastBattleDestroyedFamilies を family 軸へ解決する。記録が無ければ対象なし。BS04ニーベルングリング）
     sameFamilyAsDestroyed?: true // 直近に破壊された相手のスピリットと同じ系統（state.lastOpponentSpiritDestroyedFamilies。記録が無ければ対象なし）
+    sameFamilyAsLastDestroyed?: true // 同じ効果の直前の destroy で実際に破壊した個体と同じ系統（recordScope の lastDestroyedFamilies。破壊できなければ記録は空で対象なし。F47-23 の続き）
     sameFamilyAsHitCard?: true // Uトリガーでヒットしたカードと同じ系統（BS30-053-3）。uTrigger の withUTriggerHits が置く時点で family 軸へ解決する（複数枚ヒットは先に札を選ぶ chooseActionMode へ。系統を持たない札は family:[] で対象なし）。解決されずに normalizeFilter へ来たら対象なし
     sameBpAsBattleLoser?: true // 直前のバトルで破壊された側と同じ実効BP（normalizeFilter が state.lastBattleDestroyedBp を exactBp 軸へ解決する。記録が無ければ対象なし。BS03熾烈極める最前線Lv2）
     lowerBpThanBattleLoser?: true // 直前のバトルで破壊された側より実効BPが低い（normalizeFilter が state.lastBattleDestroyedBp-1 を maxBp 軸へ解決する＝厳密な未満。記録が無ければ対象なし。BS10-X04月光龍ストライク・ジークヴルム Lv2：「そのスピリットよりBPの低い」）
@@ -118,7 +119,7 @@ export interface TargetFilter {
     anyOf?: TargetFilter[] // どれか1つに合えばよい（OR）。子は normalizeFilter を通らないので self 相対・記録参照の軸は書けない（BSC05-028「合体していない、または【転召】を持たない」）
     attackingOnly?: true // 現在のバトルのアタッカー（board.battle.attackerInstanceId）だけ。バトルが無ければ対象なし（「アタックしている自分のスピリット」。BS07桜の妖精オウカ）
     bunshin?: true // 分身スピリット（bunshinOf を持つ個体）だけ。BS22
-    hasTrigger?: TriggerEvent // 指定トリガーの誘発効果を現在のレベルで静的に持つものだけ（instHasTriggerEffectで判定。継続付与は見ない。BS08プテラディア捕獲部隊＝『召喚時』効果持ち）
+    hasTrigger?: TriggerEvent | TriggerEvent[] // 指定トリガーの誘発効果を現在のレベルで静的に持つものだけ（配列はOR。instHasTriggerEffectで判定。継続付与は見ない。BS08プテラディア捕獲部隊＝『召喚時』効果持ち、BS44-X06＝『召喚/煌臨時』効果持ち）
     hasSpiritSoul?: true // 効果文に【スピリットソウル：を含む個体だけ（CardPick.hasSpiritSoul の場の個体版。BS27-036）。ソウルコア・煌臨は範囲外なので印刷の有無だけ見る
     // ---- ブレイヴ（BS10。docs/design/BRAVE.md）----
     combined?: boolean // true=**合体スピリット**（ブレイヴが合体している）だけ／false=**合体していない**スピリットだけ。
@@ -132,6 +133,7 @@ export interface TargetFilter {
     // BS10-083 魔星輝く古戦場Lv2／BS10-086 巨星望む大樹／BS10-X06 天蠍神騎スコル・スピア
     hasBurst?: boolean // カードの effects に kind:"burst" を持つものだけ（docs/design/BURST.md）。false指定時は**持たない**ものだけ（BS15-034ミブロック・ジーナス：「バースト効果を持たない相手のスピリット」）
     hasAccel?: true // アクセルを持つものだけ（effects に kind:"handActivated" で cost に pay を持つ節がある。判定は shared/rules/targetFilter.ts の cardHasAccel。false形は無い。#1514）
+    noEffectsExceptAccel?: true // F46-18（BS46-060）：【アクセル】以外の効果を持たないスピリット（効果の記述を持たないスピリットも含む。判定は shared/rules/level.ts の instHasNoEffectsExceptAccel）
     bofuExhausted?: "any" | "self" // このバトル中に【暴風】で疲労した相手のスピリット（GameState.bofuExhaustedThisBattle）。"self"は発生源（self）の【暴風】で疲労したものに限る
     damagedOwnLife?: true // このバトル中に発生源の持ち主のライフを減らした相手のスピリット（このバトル中の全員と、バースト発動時の1体の和集合）
     lastBpBuffTarget?: true // 直前のBP増加対象1体

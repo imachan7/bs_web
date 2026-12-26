@@ -1,4 +1,5 @@
 // 効果の対象の選び方（候補の列挙・自動選択）と、プレイヤーへの選択待ち（pendingChoice）の発行
+import { nexusInstances } from "../../../shared/rules/grandwalker"
 import { canBeTargeted, isTrashWaiting } from "../../../shared/rules/waiting"
 import { isResisted, resolveAction } from "./EffectModules"
 import type { CardInstance, CardType, Color, EffectAction, GameState, PendingChoice, PlayerId } from "../type"
@@ -53,7 +54,7 @@ export function pickEnemyCandidates(
     sourceType?: CardType,
     op: EffectAttempt["op"] = "other",
     filter?: { kinds?: ("spirit" | "ultimate")[] },
-    ignoreSuperArmor?: boolean,
+    ignoreSuperArmor?: boolean | "allArmor", // "allArmor"＝効果名に「装甲」を含む効果すべてを無視（F47-23）
 ): CardInstance[] {
     const attempt: EffectAttempt = {
         // 「手札に戻らない」(bounceImmune)は対象に選べて解決で戻らないだけ（2026-10-23 ユーザー確認）なので、候補の列挙では bounce を渡さない。
@@ -66,7 +67,7 @@ export function pickEnemyCandidates(
         probing: true,
         ...(sourceType !== undefined ? { sourceType } : {}),
         ...(sourceColors !== undefined ? { sourceColors } : {}),
-        ...(ignoreSuperArmor ? { ignoreSuperArmor: true as const } : {}),
+        ...(ignoreSuperArmor === "allArmor" ? { ignoreAllArmor: true as const } : ignoreSuperArmor ? { ignoreSuperArmor: true as const } : {}),
     }
     return targetableSpirits(
         state,
@@ -91,7 +92,7 @@ export function pickAnySideCandidates(
     sourceType?: CardType,
     op: EffectAttempt["op"] = "other",
     filter?: { kinds?: ("spirit" | "ultimate")[] },
-    ignoreSuperArmor?: boolean,
+    ignoreSuperArmor?: boolean | "allArmor", // "allArmor"＝効果名に「装甲」を含む効果すべてを無視（F47-23）
 ): CardInstance[] {
     const opp = opponentOf(owner)
     // 封印された魔導書Lv1：マジックの効果なら、片側だけに変更する選択が済んでいる場合がある
@@ -115,7 +116,7 @@ export function pickAnySideByBp(
     op: EffectAttempt["op"] = "other",
     // 除去（破壊・手札に戻す・コアを取り除く）の自動選択は、BPに関わらず相手のスピリットを先に選ぶ
     preferOpponent = false,
-    ignoreSuperArmor?: boolean,
+    ignoreSuperArmor?: boolean | "allArmor", // "allArmor"＝効果名に「装甲」を含む効果すべてを無視（F47-23）
     filter?: { kinds?: ("spirit" | "ultimate")[] },
 ): { pid: PlayerId; inst: CardInstance } | null {
     const opp = opponentOf(owner)
@@ -157,7 +158,7 @@ export function pickEnemyByBp(
     sourceType?: CardType,
     op: EffectAttempt["op"] = "other",
     filter?: { kinds?: ("spirit" | "ultimate")[] },
-    ignoreSuperArmor?: boolean,
+    ignoreSuperArmor?: boolean | "allArmor", // "allArmor"＝効果名に「装甲」を含む効果すべてを無視（F47-23）
 ): CardInstance | null {
     const all = pickEnemyCandidates(state, targetPid, maxBp, extraPredicate, sourceColors, sourceType, op, filter, ignoreSuperArmor)
     // 破壊待機状態の体も対象に取れるが、自動選択（AI・非対話）では、ほかに候補がいれば選ばない
@@ -302,6 +303,8 @@ export function requestActivationConfirm(
     revertTriggered?: { instanceId: string; effectId: string },
     // 承認後の解決に渡す対象と発生源（確認を挟むと失われるため。BS13-053 モクバオー）
     carry?: { targetInstanceId?: string | undefined; sourceColors?: Color[] | undefined; sourceType?: CardType | undefined; sourceCardId?: string | undefined; sourceInstanceId?: string | undefined; paidWithSoulCore?: true | undefined; soulCoreAtLeave?: true | undefined; treatOwnLifeAs?: number | undefined; burstTrackId?: string | undefined },
+    // 断るボタンの文字は、画面がこの動詞の打ち消しにする（declineLabel.ts）
+    accept = "発動する",
 ): void {
     // 発生源が分からない呼び出し（マジック・バースト）は名前を出せないので従来どおり確認する
     if (self && skipUnpayablePay(state, pid, self, revertTriggered ? { ...action, onceRevert: revertTriggered } as EffectAction : action, getCard(self.cardId).name)) return
@@ -310,7 +313,7 @@ export function requestActivationConfirm(
         kind: "option",
         prompt,
         candidates: [],
-        options: ["発動する"],
+        options: [accept],
         optional: true,
         confirm: true,
         action: markPays(action, { confirmed: true, ...(revertTriggered ? { onceRevert: revertTriggered } : {}) }),
@@ -367,7 +370,7 @@ export function requestChoice(
     }
     // 安全網：場の待機中のカードで対象にできないものは候補から落とす（手札・トラッシュの id は場にいないのでそのまま通る）
     const onField = (id: string): CardInstance | undefined =>
-        [state.players.p1, state.players.p2].flatMap((p) => [...battlers(p), ...p.field.nexuses]).find((c) => c.instanceId === id)
+        [state.players.p1, state.players.p2].flatMap((p) => [...battlers(p), ...nexusInstances(p)]).find((c) => c.instanceId === id)
     candidates = candidates.filter((id) => canBeTargeted(state, onField(id)))
     if (candidates.length === 0) {
         log(state, `${state.currentEffectSource?.cardId !== undefined ? getCard(state.currentEffectSource.cardId).name : self ? getCard(self.cardId).name : "効果"}：対象がいなかった。`)

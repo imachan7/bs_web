@@ -1,5 +1,6 @@
 // バトル進行・配置系のアクションハンドラ（旧 resolveAction の switch から移設）。
 // 本体は移設元と同一のロジックで、closure ローカルの参照だけを ctx からの分割代入に置き換えている。
+import { placeNexusOnField } from "../nexusZone"
 import { canTakeBattleRole, setBattler } from "../battler"
 import { hasOwnNexusBounceProtection } from "../destroyGate"
 import { grantedTargetKinds } from "../targetKindsGrant"
@@ -7,13 +8,13 @@ import { targetableSpirits, targetableNexuses } from "../targeting"
 import { isTrashWaiting } from "../../../../shared/rules/waiting"
 import { queueWhenSummoned, whenSummonedApplies } from "../whenSummoned"
 import { takeFromTrash, trashTakeableByEffect } from "../zones/trash"
-import { resolveSummonRepeatPaid } from "./summonRepeat"
+import { summonBatchPaidInternalHandler } from "./summonResume"
 import { lifeLossAllowed, recordLifeLoss, settleLifeZero } from "../lifeGate"
 import { fireOwnSpiritReducedLife } from "../handFreeSummon"
 import { fireLifeLostTriggers } from "../lifeReducedTriggers"
 import { lifeCoresRedirectDest, lifeSoulInclusionDecision, spiritEffectLifeLossBonus, spiritLifeSource, takeLifeCores } from "../lifeCores"
 import { finishHandLifeGuardThenPay, tegamotoLifeDamageGuardDecision, withoutGuardDecided } from "../tegamotoLifeGuard"
-import { SUMMON_ZONE_LABEL, finishSummonSequence, flushSummonBatch, summonFromHandFreeCandidateMatches, summonFreeFromTegamotoIndex, summonZoneCards, summonZones, type SummonZone } from "../summon"
+import { SUMMON_ZONE_LABEL, summonFromHandFreeCandidateMatches, summonFreeFromTegamotoIndex, summonZoneCards, summonZones, type SummonZone } from "../summon"
 import { moveSoulCore, normalReserveOf, placeSoulCoreOnSummoned, soulCoreInReserve, soulCoreLeavesField } from "../soulCore"
 import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
 import { summonBurstCardFreeHandler } from "./control"
@@ -23,10 +24,12 @@ import { resolveFunsai } from "../keywords/funsai"
 import { resolveOpenedWithLifeCrush } from "../keywords/openedBy"
 import { handleLifeCrushUpTo } from "./lifeCrushUpTo"
 import type { CardInstance, EffectAction } from "../../type"
-import { clearBattle, createInstance, currentLevel, draw, getCard, log, noteBraveHostChoice, summonMinCores, opponentOf, pushResumeFrames, pushSameEffectContinuation, resolveInOrder, suspend, findBattler } from "../GameState"
+import { createInstance, currentLevel, draw, findNexus, getCard, log, noteBraveHostChoice, summonMinCores, opponentOf, pushResumeFrames, pushSameEffectContinuation, resolveInOrder, suspend, findBattler } from "../GameState"
 import { destroyCombinedBrave, destroyCombinedBraves, returnCombinedBraveToHand, returnCombinedBraveToDeckBottom, returnNexusToHand, returnNexusToDeckBottom, returnSpiritToHand, returnSpiritToDeckBottom, destroyNexus, destroySpirit, emitEvent, findSpiritAny, resistanceAgainst, fireFieldEventTriggers, fireSummonSequence, fireSummonTrigger, fireTrigger, instanceSymbolCount, fireNexusDeployed, countEffectCounter, refreshSpirit, requestCardChoice, requestChoice, requestUpToChoice, requestActivationConfirm, resolveKoboOnBattleEnd, summonFreeFromHandIndex, summonFreeFromTrashIndex, tryInteractiveTargetChoice } from "../EffectModules"
 import { isImajinBrave } from "../../../../shared/rules/imajin"
+import { noteCoverage } from "../../../../shared/coverage"
 import { cardHasColor, cardHasFamily, cardNameContains, effectiveBp, instColors, hasGlobalConstraint, instBaseCost, instIsCombined, isTrashCardProtected, matchesCostFilter, checkAuraCondition, directAttackFilterOf, mustBeAttackTargetIds, battlers, instEffectsSuppressed, noteHeldKeyword } from "../../../../shared/rules"
+import { attackStepEndBlockedByEffect } from "../../../../shared/rules/attackStepGate"
 import { entryActive } from "../../../../shared/rules/effectStop"
 import { matchesDirectedAttackFilter } from "../../../../shared/block"
 import { braveCombineCandidates } from "../../../../shared/summon"
@@ -172,11 +175,12 @@ const endAttackStepHandler: ActionHandler<"endAttackStep"> = (ctx, action) => {
             return
         }
         if (interceptActionTaxNegate(ctx, action)) return
-        if (state.battle?.attackStepEndPreventedFor?.includes(owner)) {
+        if (attackStepEndBlockedByEffect(state, owner)) {
             log(state, `${sourceName}：アタックステップを終了できない効果により、アタックステップは終了しない。`)
             return
         }
         state.endAttackStepAfterBattle = true
+        state.endAttackStepActorPid = owner
         log(state, `${sourceName}：このターンのアタックステップを終了する。`)
         return
 }
@@ -197,8 +201,13 @@ const endAttackStepAfterBattleHandler: ActionHandler<"endAttackStepAfterBattle">
         if (!state.battle) {
             if (action.alsoOutsideBattle && state.phase === "attack") {
                 if (interceptActionTaxNegate(ctx, action)) return
+                if (attackStepEndBlockedByEffect(state, owner)) {
+                    log(state, `${sourceName}：アタックステップを終了できない効果により、アタックステップは終了しない。`)
+                    return
+                }
                 if (action.cond === undefined) delete state.endAttackStepCondCheck
                 state.endAttackStepAfterBattle = true
+                state.endAttackStepActorPid = owner
                 log(state, `${sourceName}：このターンのアタックステップを終了する。`)
                 return
             }
@@ -215,7 +224,7 @@ const endAttackStepAfterBattleHandler: ActionHandler<"endAttackStepAfterBattle">
             }
         }
         if (interceptActionTaxNegate(ctx, action)) return
-        if (state.battle.attackStepEndPreventedFor?.includes(owner)) {
+        if (attackStepEndBlockedByEffect(state, owner)) {
             log(state, `${sourceName}：アタックステップを終了できない効果により、アタックステップは終了しない。`)
             return
         }
@@ -224,6 +233,7 @@ const endAttackStepAfterBattleHandler: ActionHandler<"endAttackStepAfterBattle">
         if (action.cond === undefined) delete state.endAttackStepCondCheck
         else if (!unconditionalAlready) state.endAttackStepCondCheck = { pid: owner, cond: action.cond }
         state.endAttackStepAfterBattle = true
+        state.endAttackStepActorPid = owner
         log(
             state,
             `${sourceName}：このバトルが終了したとき、アタックステップを終了する。`,
@@ -439,7 +449,7 @@ const deployNexusHandler: ActionHandler<"deployNexus"> = (ctx, action) => {
             const c = getCard(cardId)
             // colors 省略時は色を問わない（SD02-006 鼬の暗殺者ウィゼーブ）
             if (c.type !== "nexus" || placeDenial(cardId, false) !== null) return false
-            if (zone === "trash" && !trashTakeableByEffect(state, cardId, owner)) return false
+            if (zone === "trash" && !trashTakeableByEffect(state, cardId, owner, owner)) return false
             if (action.nameContains !== undefined && !c.name.includes(action.nameContains)) return false
             return action.colors === undefined || action.colors.some((col) => cardHasColor(c, col))
         }
@@ -458,24 +468,24 @@ const deployNexusHandler: ActionHandler<"deployNexus"> = (ctx, action) => {
             }
             if (placeCores === undefined && askSummonCores(state, owner, getCard(cardId), 0, { ...action, deployIndex: idx })) return true
             if (zone === "hand") zoneCards.splice(idx, 1)
-            else if (takeFromTrash(state, owner, idx, "effect") === null) return false
+            else if (takeFromTrash(state, owner, idx, { effectOf: owner }) === null) return false
             const maintain = placeCores ?? summonMinCores(state, owner, getCard(cardId))
             // 選んだ数はリザーブから置く。選ばない経路は従来どおり（リザーブを減らさない）
             const soul = soulAmongPlaced(placeCores)
             if (placeCores !== undefined) player.reserve -= placeCores - (soul ? 1 : 0)
             const inst = createInstance(cardId, state.turn, maintain)
-            player.field.nexuses.push(inst)
+            placeNexusOnField(player, inst)
             if (soul) placeSoulCoreOnSummoned(player, inst)
             log(
                 state,
                 `${player.name}は${sourceName}の効果で、${zone === "hand" ? "手札" : "トラッシュ"}から${getCard(cardId).name}をコストを支払わずに配置した。`,
             )
-            fireNexusDeployed(state, owner, inst)
+            fireNexusDeployed(state, owner, inst, [])
             return false
         }
         if (action.fireInstanceId !== undefined) {
-            const inst = player.field.nexuses.find((n) => n.instanceId === action.fireInstanceId)
-            if (inst) fireNexusDeployed(state, owner, inst, action.fireFromHand === true)
+            const inst = findNexus(player, action.fireInstanceId)
+            if (inst) fireNexusDeployed(state, owner, inst, action.placedTogether ?? [], action.fireFromHand === true)
             return
         }
         if (action.from === "burst") {
@@ -498,10 +508,10 @@ const deployNexusHandler: ActionHandler<"deployNexus"> = (ctx, action) => {
             const soul = soulAmongPlaced(action.placeCores)
             if (action.placeCores !== undefined) player.reserve -= action.placeCores - (soul ? 1 : 0)
             const inst = createInstance(cardId, state.turn, maintain)
-            player.field.nexuses.push(inst)
+            placeNexusOnField(player, inst)
             if (soul) placeSoulCoreOnSummoned(player, inst)
             log(state, `${player.name}はバーストとして${card.name}を配置した。`)
-            fireNexusDeployed(state, owner, inst)
+            fireNexusDeployed(state, owner, inst, [])
             return
         }
         if (action.count !== undefined || action.countCounter !== undefined) {
@@ -550,7 +560,7 @@ const deployNexusHandler: ActionHandler<"deployNexus"> = (ctx, action) => {
                                 player.hand.splice(entry.index, 1)
                                 removed.add(entry)
                             }
-                        } else if (takeFromTrash(state, owner, entry.index, "effect") === entry.cardId) {
+                        } else if (takeFromTrash(state, owner, entry.index, { effectOf: owner }) === entry.cardId) {
                             removed.add(entry)
                         }
                         if (!removed.has(entry)) refundDrawn(entry)
@@ -562,20 +572,21 @@ const deployNexusHandler: ActionHandler<"deployNexus"> = (ctx, action) => {
                     if (e.placeCores !== undefined && e.coresDrawn !== true) player.reserve -= e.placeCores
                     // moveSoulCore が置いた先のコアを1個増やすので、その分を除いて作る
                     const inst = createInstance(e.cardId, state.turn, maintain - (e.placeSoulCore === true ? 1 : 0))
-                    player.field.nexuses.push(inst)
+                    placeNexusOnField(player, inst)
                     if (e.placeSoulCore === true) moveSoulCore(player, { zone: "instance", instanceId: inst.instanceId })
                     log(state, `${player.name}は${sourceName}の効果で、${e.zone === "hand" ? "手札" : "トラッシュ"}から${getCard(e.cardId).name}をコストを支払わずに配置した。`)
                     return { inst, fromHand: e.zone === "hand" }
                 })
+                const placedTogether = placed.map(({ inst }) => inst.instanceId)
                 // 全部が場に出た後、選んだ順に配置時効果を発揮する。選択待ちで止まっても残りは積む
                 resolveInOrder(state, placed, {
-                    skip: ({ inst }) => !player.field.nexuses.some((n) => n.instanceId === inst.instanceId),
-                    resolve: ({ inst, fromHand }) => fireNexusDeployed(state, owner, inst, fromHand),
+                    skip: ({ inst }) => !findNexus(player, inst.instanceId),
+                    resolve: ({ inst, fromHand }) => fireNexusDeployed(state, owner, inst, placedTogether, fromHand),
                     frame: ({ inst, fromHand }) => ({
                         kind: "action" as const,
                         selfInstanceId: self ? self.instanceId : null,
                         actorPid: owner,
-                        action: { type: "deployNexus" as const, from: "hand" as const, fireInstanceId: inst.instanceId, ...(fromHand ? { fireFromHand: true as const } : {}) },
+                        action: { type: "deployNexus" as const, from: "hand" as const, fireInstanceId: inst.instanceId, placedTogether, ...(fromHand ? { fireFromHand: true as const } : {}) },
                         ...(ctx.sourceCardId !== undefined ? { sourceCardId: ctx.sourceCardId } : {}),
                     }),
                 })
@@ -1064,7 +1075,7 @@ function summonFromHandFreeHandler(ctx: ActionCtx, rawAction: Extract<EffectActi
                 // 「〜まで」「〜できる」だけが選ばずに終われる。【オンステージ】のような必須の1枚は候補がある限り選ばせる
                 const optionalPick = action.upTo === true || action.declinable === true || action.cancelable === true
                 const matchesInZone = (candidateId: string, zone: SummonZone): boolean =>
-                    (zone !== "trash" || !isTrashCardProtected(candidateId, state, owner)) && matchesCardId(candidateId, zone)
+                    (zone !== "trash" || !isTrashCardProtected(candidateId, state, owner, owner)) && matchesCardId(candidateId, zone)
                 const indicesInZone = (zone: SummonZone): number[] => {
                     const cards = summonZoneCards(state, owner, zone)
                     const idxs: number[] = []
@@ -1400,40 +1411,6 @@ function summonFromHandFreeHandler(ctx: ActionCtx, rawAction: Extract<EffectActi
         }
         summonFreeFromHandIndex(state, owner, sourceName, bestIndex, action.skipTensho, summonOpts)
         return
-}
-
-const summonBatchPaidInternalHandler: ActionHandler<"summonBatchPaidInternal"> = (ctx, action) => {
-    const { state, owner } = ctx
-    const matchesCardId = (candidateId: string): boolean => {
-        const candidate = getCard(candidateId)
-        if (candidate.type !== "spirit") return false
-        if (action.familyFilter !== undefined && !cardHasFamily(state, owner, candidate, action.familyFilter)) return false
-        const cf = action.costFilter
-        if (!matchesCostFilter(zoneCardCostAs(state, owner, candidate, "hand") ?? candidate.cost, typeof cf === "number" ? { in: [cf] } : cf)) return false
-        return summonDenial(state, { pid: owner, cardId: candidateId, from: "hand", cause: "effect", paid: true }) === null
-    }
-    resolveSummonRepeatPaid(ctx, action, matchesCardId)
-}
-
-// 【転召】の対象選択で中断した召喚の続き（cards.jsonには書かない内部専用）。
-// GameEngine が pendingChoice.queue へ積み、選択の解決後にここで召喚時効果以降へ合流する
-const summonSequenceHandler: ActionHandler<"summonSequence"> = (ctx, action) => {
-    const { state, owner, self } = ctx
-    if (!self) return
-    // triggerOnly：召喚時と「召喚されたとき」の列が止まったあと、召喚時だけを再開する
-    if (action.tail) finishSummonSequence(state, owner, self, action.tail)
-    else if (action.triggerOnly) {
-        if (self.waiting !== undefined) return
-        fireSummonTrigger(state, owner, self, action.byFushi === true, undefined, action.byBurst === true, action.paidWithSoulCore === true || ctx.paidWithSoulCore === true, action.paidOriginalCost === true, false, action.takeover)
-    } else {
-        // 「手札から召喚したとき」（fromHandOnly）の判定は、確認で止まった後も引き継ぐ
-        if (action.fromHand === true) state.summoningFromHand = true
-        fireSummonSequence(state, owner, self, action.byFushi === true, action.paidWithSoulCore === true || ctx.paidWithSoulCore === true, action.bySokuAction === true, action.soulCoreTrashed === true, action.flashSummonEffectId, action.paidOriginalCost === true, action.exhaust, action.oppFreeSummonChecked === true, action.takeover)
-    }
-}
-
-const summonBatchFlushHandler: ActionHandler<"summonBatchFlush"> = (ctx) => {
-    flushSummonBatch(ctx.state, ctx.owner)
 }
 
 // 器：指定アタック（canDirectAttack）を借りて発揮したとき、アタック中に相手のスピリット1体を指定先として立てる
@@ -1991,9 +1968,6 @@ const handlers = {
     lifeCoresBySymbolDiff: lifeCoresBySymbolDiffHandler,
     negateContinuousMagicByName: negateContinuousMagicByNameHandler,
     summon: (ctx, action) => (action.from === "hand" ? summonFromHandFreeHandler(ctx, action) : summonBurstCardFreeHandler(ctx, action)),
-    summonBatchPaidInternal: summonBatchPaidInternalHandler,
-    summonSequence: summonSequenceHandler,
-    summonBatchFlush: summonBatchFlushHandler,
 } satisfies Partial<ActionRegistry>
 
 export default handlers

@@ -2,6 +2,7 @@
 
 import type { CardInstance, CardType, Color, DestroyContext, FamilyFilter, GameState, MagicEntryDef, PaySource, PlayerId, SymbolMark } from "../type"
 import type { EffectAction } from "./effectAction"
+import type { EffectPay } from "./effectPay"
 import type { GameAction } from "./gameAction"
 import type { SummonEffectRef } from "./summonEffectRef"
 import type { FieldEvent } from "./fieldEvent"
@@ -18,7 +19,7 @@ export type PresentedHandCard = { cardId: string; count: number }
 
 // 手札/トラッシュのカード自身による召喚の確認待ち1枚分（PendingChoice.handFreeSummon と、
 // 中断をまたぐ再開フレーム attackEndedZoneFreeSummonInternal が共有する。#1343）
-// cost があるときは有償版（そのコストとして召喚できる。BS30-X02-1）。無ければコストを支払わない
+// pay で支払い方法を明示する（SHINKOURIN_PARTS §2）。
 // returnCostPaid＝アタッカーを手札に戻すコストを払い済み（先の候補の召喚が失敗しても、
 // 次の候補では戻し直さない。#1343）
 export type HandFreeSummonInfo = {
@@ -26,10 +27,12 @@ export type HandFreeSummonInfo = {
     cardId: string
     zone?: "hand" | "trash" | "tegamoto"
     trashCardId?: string // 手札（cardId）とトラッシュ（これ）のどちらから召喚するかを選ぶ待ち（BSC31-X03-1）
-    cost?: number
+    pay: EffectPay
     then?: EffectAction
     thenTargetInstanceId?: string
     destroyBraveInstanceId?: string
+    returnOpponentSpiritAsCost?: true
+    returnOpponentSpiritId?: string
     attackerInstanceId?: string
     returnAttackerAsCost?: true
     returnCostPaid?: true
@@ -67,7 +70,7 @@ export type TriggerRecollect = {
     afterResolve?: true
 }
 
-export type BurstDestroyedMember = { colors: Color[]; cost: number; families: string[]; name: string; namesAs?: string[] }
+export type BurstDestroyedMember = { type: CardType; colors: Color[]; cost: number; families: string[]; name: string; namesAs?: string[] }
 export type BurstDestroyedCond = { colors?: Color[]; minCost?: number; family?: FamilyFilter; nameContains?: string }
 
 export type EventBurstCheck = {
@@ -76,7 +79,7 @@ export type EventBurstCheck = {
     subject?: { pid: PlayerId; cardId?: string }
     colors?: Color[]
     targetInstanceId?: string
-    info?: { summonSourceType?: CardType; count?: number; lifeReduced?: number; byOpponentEffect?: boolean; vanishedByOpponentEffect?: boolean; destroyedBp?: number; costs?: number[]; members?: BurstDestroyedMember[]; lifeLossByNoOwnBurst?: boolean; destroyBurstForbiddenBy?: PlayerId; burstForbiddenFor?: PlayerId; destroyedCardIds?: string[]; summonedInstanceId?: string; summonedByEffectId?: string } // vanishedByOpponentEffect＝この出来事に相手による消滅が含まれる（alsoOnVanishByOpponent のバーストだけが読む。BSC15-005）
+    info?: { summonSourceType?: CardType; fromKourin?: true; trashCountAtDeclare?: number; count?: number; lifeReduced?: number; byOpponentEffect?: boolean; vanishedByOpponentEffect?: boolean; destroyedBp?: number; costs?: number[]; members?: BurstDestroyedMember[]; lifeLossByNoOwnBurst?: boolean; destroyBurstForbiddenBy?: PlayerId; burstForbiddenFor?: PlayerId; destroyedCardIds?: string[]; summonedInstanceId?: string; summonedByEffectId?: string } // vanishedByOpponentEffect＝この出来事に相手による消滅が含まれる（alsoOnVanishByOpponent のバーストだけが読む。BSC15-005）
     // 確認を後回しにしたとき、条件を満たした時点でセットされていたカード（null＝セットなし）。確認の時点で違えば発動しない
     // （条件の後にセットしたバーストは、その条件では発動できない。BURST.md §1.4）
     setCardId?: string | null
@@ -208,7 +211,7 @@ export interface PendingChoice {
         // （doResolveChoice が resolveMagicEffects を呼び直す）。BS02鏡の回廊Lv2／今後の【氷壁】
         casterPid: PlayerId // マジックの使用者
         cardId: string
-        timing: "main" | "flash" | "triggerCounter"
+        timing: "main" | "flash" | "triggerCounter" | "zeroCounter"
         targetInstanceId: string | undefined
         eventTargetInstanceId?: string // 【トリガーカウンター】の出来事の主語（timedEffect target:"event" 用）。確認を挟んでも失わないよう再開側へ運ぶ
         // 無効化する側。場＝コストの支払い元の個体、手札＝割り込み【アクセル】（BS37-X03。確認後に手札のこのカードを再検証して使う）
@@ -233,19 +236,21 @@ export interface PendingChoice {
         casterSourceColors?: Color[]
         casterSourceType?: CardType
         casterSourceInstanceId?: string
-        action: Extract<EffectAction, { type: "endAttackStep" | "endAttackStepAfterBattle" }>
+        action: Extract<EffectAction, { type: "endAttackStep" | "endAttackStepAfterBattle" | "endCurrentStep" }>
         checkedIds: string[]
     }
     // 手札/トラッシュのカード自身による召喚の確認待ち（kind:"freeSummonFromHand" 等）。
     // **action は解決しない**。選べばそのカードを召喚する
     handFreeSummon?: HandFreeSummonInfo
     trashFreeSummon?: {
-        // 手札から破棄されてトラッシュに置かれたカード自身による無償召喚
+        // 手札から破棄されてトラッシュに置かれたカード自身による召喚
         // （kind:"freeSummonFromHandOnDiscarded"）の確認待ち。**action は解決しない**。
-        // 選べばトラッシュのそのカードをコストを支払わず召喚する（BS09-025・BS14-040・BS36-056）
+        // 選べばトラッシュのそのカードを pay の方法で召喚する（BS09-025・BS14-040・BS36-056・BS45-032）
         pid: PlayerId
         cardId: string
         trashIndex: number
+        pay: EffectPay
+        then?: EffectAction
     }
     reviveNexusConfirm?: {
         // ネクサス版 reviveOnDestroy（scope:"ownNexus"）の確認待ち。action は解決しない。
@@ -563,7 +568,8 @@ export interface PendingChoice {
         // クライアントはこれを見て内訳ドック（ui/coreSpreadDock.ts）を描く。相手視点ではマスクする
         total: number | null // 全体で取り除く個数。null＝count:"all"（上限なし）
         remaining: number | null // この選択の時点で残っている個数（取り除ける総数までに抑えた値。total が null のときは null）
-        to: "reserve" | "trash" | "void" | "life" // 行き先（表示用）
+        to: "reserve" | "trash" | "void" | "life" | "instance" // 行き先（表示用）
+        toName?: string // to:"instance" のとき、置き先のカード名（例：「太陽神星龍アポロヴルム」）
         picked: { id: string; count: number }[] // ここまでに取り除いた取り元（候補 id＝instanceId か coreZoneChoiceId）と個数
         caps: { id: string; max: number; spirit?: true; used?: true }[] // 候補ごとにあと何個まで取れるか（床・ソウルコアの行き先制限込み。#1222 レビュー対応。ドックの予定を実行可能な組み合わせだけに限る）。spirit＝分散の体数上限の対象、used＝既に取った体（上限の新規枠を消費しない）
         newBodyLimit: number | null // 分散の体数上限のうち新規に選べる体の残り枠。null＝上限なし
@@ -615,7 +621,7 @@ export interface PendingChoice {
         // 1周目が解決しきってから聞く（『効果発揮後』なので順序が決まっている）
         casterPid: PlayerId
         cardId: string
-        timing: "main" | "flash" | "triggerCounter"
+        timing: "main" | "flash" | "triggerCounter" | "zeroCounter"
         targetInstanceId: string | undefined
         eventTargetInstanceId?: string // magicNegate と同じ（【トリガーカウンター】の出来事の主語）
         sourceInstanceId: string // 再発揮を与えている発生源
@@ -666,9 +672,9 @@ export interface PendingChoice {
             | {
                   kind: "effectUse"
                   cardId: string
-                  timing: "main" | "flash" | "triggerCounter"
+                  timing: "main" | "flash" | "triggerCounter" | "zeroCounter"
                   paidCost: boolean
-                  usedVia?: "majutsu"
+                  usedVia?: "majutsu" | "mainStepStart"
                   inUse?: true
                   hitCardId?: string
                   ultimateInstanceId?: string
@@ -741,6 +747,17 @@ export interface PendingChoice {
         effectId: string
     }
     action: EffectAction // 選択後に resolveAction する本体
+    zeroCounter?: {
+        // 【ゼロカウンター】の提示・追加提示・解決順の選択待ち（action は解決しない）。提示前は相手画面に手札有無を見せない
+        stage: "present" | "addMore" | "order"
+        responderPid: PlayerId
+        actorPid: PlayerId
+        subjects: { instanceId: string; ownerPid: PlayerId; cardType: "spirit" | "brave" }[]
+        presented: string[]
+        candidates: string[]
+        ordered?: string[]
+        remaining?: string[]
+    }
     kagemusha?: KagemushaResume // 場の付け替え＋手札の【影武者】の確認・追加提示・順番決定の選択待ち（action は解決しない）
     actorPid?: PlayerId // action を「誰の効果として」解決するか。省略時は pid（選択者自身）。
     // **選択者と実行者が別**のケースで使う（BS02-012 ケンドラゴス：相手に色を選ばせて、破壊は発生源の持ち主の効果として行う）
@@ -910,7 +927,7 @@ export type ResumeFrame =
               // 全体を破壊し終えたあとの処理（破壊できた数を使うもの）
               drawPerDestroyed?: number
               memberDrawPerDestroyed?: { ids: string[]; count: number }[] // simultaneous のメンバーごとの drawPerDestroyed：各メンバーの ids のうち実際に破壊できた体数×count を引く（PX15-07）
-              millPerDestroyed?: number
+              millPerDestroyed?: { count: number; sourceCardId?: string; sourceInstanceId?: string } // 発生源は deckMillBonus の絞り込み（カード名・系統）が読む
               voidCoreToSelfPerDestroyed?: true
               selfInstanceId?: string // voidCoreToSelfPerDestroyed の置き先
               thenDrawFixed?: number // destroy.thenDrawFixed：破壊できた数によらず固定枚数ドロー（「その後」。BS14-010）

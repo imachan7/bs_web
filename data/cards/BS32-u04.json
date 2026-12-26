@@ -359,6 +359,7 @@
     "cardId": "BS32-063",
     "name": "No.32 アイランドルート",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "purple"
     ],
@@ -440,6 +441,7 @@
     "cardId": "BS32-064",
     "name": "紫煙谷",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "purple"
     ],

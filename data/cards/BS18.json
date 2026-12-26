@@ -4184,6 +4184,7 @@
   "cardId": "BS18-061",
   "name": "戦史の石碑",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "red"
   ],
@@ -4256,6 +4257,7 @@
   "cardId": "BS18-062",
   "name": "最も高き山頂",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "red"
   ],
@@ -4323,6 +4325,7 @@
   "cardId": "BS18-063",
   "name": "魂の海塔",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "purple"
   ],
@@ -4399,6 +4402,7 @@
   "cardId": "BS18-064",
   "name": "黄昏のキャメロット城",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "purple"
   ],
@@ -4477,6 +4481,7 @@
   "cardId": "BS18-065",
   "name": "蒼き大草原",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "green"
   ],
@@ -4547,6 +4552,7 @@
   "cardId": "BS18-066",
   "name": "エメラルドの海に散らばる島々",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "green"
   ],
@@ -4613,6 +4619,7 @@
   "cardId": "BS18-067",
   "name": "巨獣の森",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "white"
   ],
@@ -4691,6 +4698,7 @@
   "cardId": "BS18-068",
   "name": "O.K.コラル",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "white"
   ],
@@ -4754,6 +4762,7 @@
   "cardId": "BS18-069",
   "name": "お菓子の豪邸",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "yellow"
   ],
@@ -4825,6 +4834,7 @@
   "cardId": "BS18-070",
   "name": "ワルプルギスの夜",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "yellow"
   ],
@@ -4910,6 +4920,7 @@
   "cardId": "BS18-071",
   "name": "サファイアの街道",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "blue"
   ],
@@ -4974,6 +4985,7 @@
   "cardId": "BS18-072",
   "name": "破壊と創造の釜",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "blue"
   ],

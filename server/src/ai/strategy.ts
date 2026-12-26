@@ -1,4 +1,5 @@
 // デッキアーキタイプ・カード役割・軽減連鎖・アタック順序を判断する戦術層（GameView のみ参照）
+import { nexusInstances } from "../../../shared/rules/grandwalker"
 import type { CardData, CardInstance, Color, EffectAction, GameView, Keyword, PlayerId } from "../type"
 import { getCard } from "../logic/GameState"
 import { effectiveCost } from "../../../shared/cost"
@@ -127,7 +128,7 @@ export function analyzeDeckPlan(view: GameView, me: PlayerId): DeckPlan {
         ...(mine.burst ? [mine.burst] : []),
         ...mine.field.spirits.map((s) => s.cardId),
         ...mine.field.ultimates.map((u) => u.cardId),
-        ...mine.field.nexuses.map((n) => n.cardId),
+        ...nexusInstances(mine).map((n) => n.cardId),
         ...mine.field.combinedBraves.map((b) => b.cardId),
         ...mine.field.magics.map((m) => m.cardId),
         ...mine.trashCards,
@@ -722,7 +723,7 @@ function hasIntrinsicAttackGain(view: GameView, me: PlayerId, inst: CardInstance
         }
     }
 
-    for (const src of [...battlers(mine), ...mine.field.nexuses, ...mine.field.magics]) {
+    for (const src of [...battlers(mine), ...nexusInstances(mine), ...mine.field.magics]) {
         if (instEffectsSuppressed(src)) continue
         const srcLv = currentLevel(src).level
         for (const e of getCard(src.cardId).effects) {

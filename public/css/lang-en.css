@@ -9,9 +9,15 @@
 .leave-ghost.leave-vanish::after { content: "Depleted" !important; }
 .leave-ghost.leave-bounce::after { content: "Returned" !important; }
 @media (min-width: 1000px) {
+    #status-bar .log-toggle-btn { white-space: nowrap; padding-inline: 8px; }
     .spirit-zone:empty::after { content: "Spirits" !important; }
     .nexus-zone:empty::after { content: "Nexuses" !important; }
     .burst-zone::before { content: "Burst" !important; }
     [id^="mat-trash"]::after { content: "View cards ›" !important; }
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) #mat-trash-self.usable::after { content: "Usable cards ›" !important; }
+}
+/* 狭い PC では上の帯に「Report bug」が収まらない。訳の表は報告ページの見出しと共通なので、ボタンだけ短くする */
+@media (min-width: 1000px) and (max-width: 1199px) {
+    #status-bar #btn-bug-report { font-size: 0 !important; }
+    #status-bar #btn-bug-report::after { content: "Bug"; font-size: 11px; }
 }

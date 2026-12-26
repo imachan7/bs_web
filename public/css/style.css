@@ -2391,6 +2391,19 @@ button:active {
     z-index: -1;
 }
 
+/* 創界神ネクサス：六角形は同じで、金の太い縁を付ける（普通のネクサスは絵が縁まで届く）。Lv とコアの出し方は普通のネクサスと同じ（2026-12-25 ユーザー） */
+/* 縁（z-index:-1）を場の背景の後ろに落とさない。相手側は向きを変える transform で同じ状態になっている */
+.nexus-zone .card.grandwalker { isolation: isolate; }
+.nexus-zone .card.grandwalker::after { background: linear-gradient(145deg, #fff0b0, #d4a017 45%, #8a5a00); }
+.nexus-zone .card.grandwalker.targetable::after { background: linear-gradient(145deg, #22d3ee, #20232c); }
+.nexus-zone .card.grandwalker.has-art > .card-art,
+.nexus-zone .card.grandwalker.has-art > .card-art-plate { inset: 4px; width: calc(100% - 8px); height: calc(100% - 8px); }
+.skill-badge { min-width: 0; padding: 4px 5px; width: max-content; white-space: nowrap; }
+/* 【神技】が2つ並ぶと、押せる範囲（8px広げてある）が重なって隣が反応するので、横は広げない */
+.skill-badge::after { inset: -8px -2px; }
+.skill-badge:disabled { background: #4b5563; color: #e5e7eb; cursor: not-allowed; }
+.card-actions .skill-short { display: block; font-size: 10px; }
+
 /* ホバー時の上書き（トークン用。transform を使うと相手の rotate(180deg) や疲労の rotate(±90deg) を打ち消してくるくる回るため translate を使う） */
 .spirit-zone .card.clickable:hover {
     translate: 0 -4px;
@@ -2485,6 +2498,10 @@ button:active {
 .sym-icon.sym-either.two::after { content: ''; position: absolute; inset: 0; border-radius: 50%; background: linear-gradient(135deg, transparent calc(50% - 0.6px), rgba(255, 255, 255, 0.9) calc(50% - 0.6px) calc(50% + 0.6px), transparent calc(50% + 0.6px)); }
 .sym-icon.bg-ultimate { background-image: url('/imgs/symbols/ultimate_symbol.png'); background-size: contain; background-position: center; background-repeat: no-repeat; border-radius: 0; box-shadow: none; filter: drop-shadow(0 0 0.6px #000) drop-shadow(0 0 0.6px #000) drop-shadow(0 0 1.5px rgba(0, 0, 0, 0.8)); }
 /* 金の極シンボルは案Bの金の枠と重なって見えなくなるので、星の形に沿った黒い縁で浮かせる（丸い台はカードにかぶる。2026-11-29 ユーザー指摘） */
+/* 神シンボルはしずく形。暗い宝石なので、実物のカードの銀の縁の代わりに明るい縁を付ける */
+.sym-icon.bg-god { background-image: url('/imgs/symbols/god_symbol.png'); background-size: contain; border-radius: 0; box-shadow: none; filter: drop-shadow(0 0 0.5px #fff) drop-shadow(0 0 0.5px #fff) drop-shadow(0 0 1.5px rgba(0, 0, 0, 0.8)); }
+/* 色と分け合う丸では、丸いっぱいに広げて半分だけ見せる */
+.sym-icon.sym-either > .sym-icon.bg-god { background-size: cover; filter: none; }
 .sym-icon.bg-red { background-image: url('/imgs/symbols/red_symbol.png'); }
 .sym-icon.bg-purple { background-image: url('/imgs/symbols/violet_symbol.png'); }
 .sym-icon.bg-green { background-image: url('/imgs/symbols/green_symbol.png'); }
@@ -4158,7 +4175,7 @@ body:has(#notice-banner:not(.hidden)) {
 }
 
 /* プレイマットの枠の部品（ui/mat.ts）。PC の配置（下の 1100px 以上）と、スマホ（battle-mobile.css が小さくして置く）で同じものを使う */
-@media (min-width: 1100px), (max-width: 768px) {
+@media (min-width: 1000px), (max-width: 768px) {
     [id^="mat-"] { display: block; }
     .mat-box {
         position: relative;
@@ -4205,7 +4222,7 @@ body:has(#notice-banner:not(.hidden)) {
 
 /* 広い画面（PC）では場のカードを大きくする。場の行に対してカードが小さく、余白ばかりが目立ったため（2026-11-24 ユーザー指摘）。
    中の文字・コア・合体したブレイヴの箱・ボタンの位置を一緒に拡大できるよう、個々の寸法ではなく zoom で倍率を掛ける */
-@media (min-width: 1100px) {
+@media (min-width: 1000px) {
     .spirit-zone > .card,
     .nexus-zone > .card,
     .nexus-zone > .nexus-slot,
@@ -4300,7 +4317,9 @@ body:has(#notice-banner:not(.hidden)) {
    取り元7つでシートが画面下にはみ出し「確定する」が見えなくなった）。一覧以外は縮ませない */
 #choice-options .core-spread > .pay-meter,
 #choice-options .core-spread > .pay-hint,
-#choice-options .core-spread > .pay-nav { flex: none; }
+/* 2つのボタンは横に並べる。縦に積むと欄が高くなり、スマホで自分のネクサスの段が隠れて押せない */
+#choice-options .core-spread > .pay-nav { flex: none; flex-direction: row; }
+#choice-options .core-spread > .pay-nav > button { flex: 1 1 0; min-width: 0; white-space: nowrap; }
 #choice-options .core-spread .pay-fields { min-height: 0; overflow-y: auto; }
 @media (min-width: 769px) {
     /* 入れ物（#action-buttons-container）は top: 8px・bottom: 18px で高さ 100vh - 26px。
@@ -4491,7 +4510,7 @@ body:has(.pc-vfx-attack-ribbon) #battle-info { visibility: hidden; }
    画像の元の大きさ（116×169）のまま文字の行に出て、上下の文字に重なっていた（2026-12-02 ユーザー指摘）。
    狭い画面では絵を幅84pxでカード名の左に並べる */
 .choice-ctx-source { display: inline-flex; align-items: center; gap: 8px; }
-@media (max-width: 1099px) {
+@media (max-width: 999px) {
     .choice-ctx-thumb { width: 84px; height: auto; flex: none; border-radius: 3px; display: block; }
     /* 絵の横に「処理中」の札が文字の下端で並び、残りは中央寄せで、配置がちぐはぐだった（2026-12-02 ユーザー指摘）。
        絵を左の列に置き、右の列に札・カード名・案内・効果文を左揃えで縦に並べる */
@@ -4630,3 +4649,11 @@ body:has(.pc-vfx-attack-ribbon) #battle-info { visibility: hidden; }
 #choice-options .order-pick-badge { position: absolute; top: -10px; right: -10px; width: 34px; height: 34px; border-radius: 50%; background: #f5c542; color: #111; font-size: 19px; font-weight: 900; display: flex; align-items: center; justify-content: center; border: 2px solid #111; z-index: 2; }
 #choice-options .order-pick-confirm { grid-column: 1 / -1; min-height: 48px; font-size: 16px; font-weight: 900; }
 
+/* 中くらいの幅（タブレット・小さい PC）：上の帯は字と余白を詰めて1行に収める。折れるとフェイズの字が縦に割れ、盤面が下へはみ出す */
+@media (min-width: 769px) and (max-width: 999px) {
+    #status-bar { gap: 6px; padding-left: 10px; padding-right: 10px; }
+    #status-bar .log-toggle-btn { margin-left: 0; padding: 4px 6px; font-size: 11px; white-space: nowrap; }
+    #status-bar #turn-info { font-size: 13px; white-space: nowrap; }
+    #status-bar #phase-bar { gap: 2px; }
+    #status-bar .phase-step { padding: 4px 5px; font-size: 11px; white-space: nowrap; }
+}

@@ -3,6 +3,7 @@
     "cardId": "SD29-012",
     "name": "No.13 イーストキャピタル",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "red"
     ],

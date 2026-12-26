@@ -684,6 +684,7 @@
     "cardId": "BS16-061",
     "name": "暗雲射す鬼ヶ島",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "red"
     ],
@@ -743,6 +744,7 @@
     "cardId": "BS16-062",
     "name": "天下眺める絶景門",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "red"
     ],
@@ -895,6 +897,7 @@
             {
               "type": "grantTrigger",
               "trigger": "onBattleWin",
+              "targetFilter": { "kinds": ["spirit"] },
               "action": {
                 "type": "lifeCrush",
                 "dest": "reserve",

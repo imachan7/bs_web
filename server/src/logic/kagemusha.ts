@@ -1,5 +1,6 @@
 // 【影武者】・【煌空蝉】（targetRedirect to:"summoned"）の候補収集・確認・召喚再開（BS32 u07・N2／BS43 u14c）
 // docs/design/TARGET_REDIRECT.md §1・Q955〜Q968／BS43_PARTS.md §7.3・Q7035〜Q7042
+import { nexusInstances } from "../../../shared/rules/grandwalker"
 import type { CardInstance, CardType, EffectAction, GameState, KagemushaResume, PendingChoice, PlayerId, ResolvedTargetFilter, ResumeFrame } from "../type"
 import { currentLevel, effectSourceTypeMatches, effectSources, matchesTarget, zoneSpiritEffectsDisabled } from "../../../shared/rules"
 import { entryActive } from "../../../shared/rules/effectStop"
@@ -108,7 +109,7 @@ function activeRelaxEntries(state: GameState, holder: PlayerId): RelaxEffect[] {
 // 場の疲労していない kagemushaFreeByExhaust ネクサス一覧（BS32-066 天守ドッグ）
 function freeByExhaustNexuses(state: GameState, holder: PlayerId): { nexus: CardInstance; effect: FreeByExhaustEffect }[] {
     const out: { nexus: CardInstance; effect: FreeByExhaustEffect }[] = []
-    for (const nexus of state.players[holder].field.nexuses) {
+    for (const nexus of nexusInstances(state.players[holder])) {
         if (nexus.isRested || exhaustDenial(state, { ownerPid: holder, target: nexus, cause: { kind: "cost", actorPid: holder, sourceType: "nexus" } })) continue
         const level = currentLevel(nexus).level
         for (const e of getCard(nexus.cardId).effects) {

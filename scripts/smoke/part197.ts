@@ -6,6 +6,8 @@
 // カバレッジで「盤面にあるのに一度も適用されていない」と出ていた9件がまさにそれだった。
 //
 // ここでは**エントリごとに条件を満たす盤面を組み立てて**撃ち、盤面が実際に動くことを確かめる。
+import { placeNexusOnField } from "../../server/src/logic/nexusZone"
+import { nexusInstances } from "../../shared/rules/grandwalker"
 import { assert, createGame, createInstance, effectiveBp, enableSoulCore, refreshLevelAsOverrides, runTurnStart } from "./helpers"
 import type { GameState, PlayerId } from "./helpers"
 import { fireFieldEventTriggers, resolveAction, spiritHasKeyword } from "../../server/src/logic/EffectModules"
@@ -24,6 +26,7 @@ interface CardRow {
     cardId: string
     name: string
     type?: string
+    nexusKind?: string
     cost?: number
     colors?: string[]
     family?: string[]
@@ -61,7 +64,7 @@ function put(s: GameState, pid: PlayerId, card: CardRow, cores: number): ReturnT
 }
 function putNexus(s: GameState, pid: PlayerId, card: CardRow, cores: number): ReturnType<typeof createInstance> {
     const inst = createInstance(card.cardId, s.turn, cores)
-    s.players[pid].field.nexuses.push(inst)
+    placeNexusOnField(s.players[pid], inst)
     refreshLevelAsOverrides(s)
     return inst
 }
@@ -86,7 +89,7 @@ function snapshot(s: GameState): string {
         parts.push(`${p.hand.length}/${p.tegamoto.length}/${p.deck.length}/${p.trashCards.length}/${p.reserve}/${p.trashCores}/${p.life}/${p.field.spirits.length}/${p.field.nexuses.length}`)
         for (const sp of p.field.spirits) parts.push(`${effectiveBp(s, pid, sp)}:${JSON.stringify(sp)}`)
         // ネクサスにコアを置く効果（BSC18-040-2）も盤面の変化として数える
-        for (const nx of p.field.nexuses) parts.push(JSON.stringify(nx))
+        for (const nx of nexusInstances(p)) parts.push(JSON.stringify(nx))
         // 合体中のブレイヴも数える（合体時の効果の置き先になる）
         for (const br of p.field.combinedBraves) parts.push(JSON.stringify(br))
     }
@@ -363,6 +366,10 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
             // condition ownCoresTotalAtLeast（フィールド/リザーブ/トラッシュのコア合計。BS32-XX01-2）は、足りるだけリザーブに置く
             const coresNeeded = (entry["condition"] as { ownCoresTotalAtLeast?: number } | undefined)?.ownCoresTotalAtLeast
             if (coresNeeded !== undefined) s.players.p1.reserve = Math.max(s.players.p1.reserve, coresNeeded)
+            // condition ownFieldNameIncludes（カード名に〜を含む自分の〜がある間。BS46-069-2）は、名前と種別の合うアルティメットを置く
+            const nameCond = (entry["condition"] as { ownFieldNameIncludes?: { nameContains: string; kinds: string[] } } | undefined)?.ownFieldNameIncludes
+            const nameHolder = nameCond === undefined ? undefined : loadAllCards().find((c) => c.type === "ultimate" && nameCond.kinds.includes("ultimate") && c.name.includes(nameCond.nameContains))
+            if (nameHolder) s.players.p1.field.ultimates.push(createInstance(nameHolder.cardId, 1, 3))
             // placeCores from:"trash"（BS33-060-1）はトラッシュにコアが無いと何も動かない
             if (JSON.stringify(entry["action"] ?? {}).includes('"type":"placeCores"') && JSON.stringify(entry["action"] ?? {}).includes('"from":"trash"')) {
                 s.players.p1.trashCores = Math.max(s.players.p1.trashCores, 2)
@@ -472,7 +479,7 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
                 sourceInst.waiting = { kind: "destroy", event: "part197-nexus" }
                 waitingNexusInfo = { eventTargetIds: [sourceInst.instanceId], pendingDestructionOf: sourceInst.instanceId }
             } else if (event === "ownNexusDestroyed" && JSON.stringify(entry["action"] ?? {}).includes('"waitingEventSubjects"')) {
-                const nxCard = CARDS.find((c) => c.type === "nexus" && (c.effects ?? []).length === 0) ?? CARDS.find((c) => c.type === "nexus")
+                const nxCard = CARDS.find((c) => c.nexusKind === "normal")
                 const nx = s.players.p1.field.nexuses[0] ?? (nxCard ? putNexus(s, "p1", nxCard, coresFor(nxCard, 1)) : undefined)
                 if (nx) {
                     nx.waiting = { kind: "destroy", event: "part197-nexus" }
@@ -738,6 +745,12 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
                 const causeInfo7 = firstSummonInfo ? { ...causeInfo6, ...firstSummonInfo } : causeInfo6
                 const byAnyEffectInfo = entry["byAnyEffectOnly"] === true ? { causePid: "p2" as const } : undefined
                 const byEffectInfo = entry["byEffectOnly"] === true ? { byEffect: true as const } : undefined
+                const bySelfSummonInfo = event === "ownSpiritSummoned" && entry["bySelfEffectOnly"] === true && sourceInst !== undefined
+                    ? (() => {
+                          fireSubject.inst.summonedByEffectSourceId = sourceInst.instanceId
+                          return { effectSourceInstanceId: sourceInst.instanceId }
+                      })()
+                    : undefined
                 const summonedTargetInfo = entry["summonedSpiritAsTarget"] === true ? { sourceInstanceId: fireSubject.inst.instanceId } : undefined
                 const anyHandInfo = event === "anyHandAdded" ? { gainerPid: "p2" as const, handCountAfter: Math.max(s.players.p2.hand.length, Number(entry["handCountAtLeast"] ?? 1)) } : undefined
                 if (event === "anyHandAdded" && anyHandInfo !== undefined) {
@@ -745,7 +758,23 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
                 }
                 const soutenInfo = event === "ownSoutenCombined" && sourceInst !== undefined ? { soutenBraveInstanceId: sourceInst.instanceId } : undefined
                 if (event === "ownSoutenCombined") s.players.p1.hand.push("BS01-002")
-                const causeInfo8 = { ...causeInfo7, ...(fromHandInfo ?? {}), ...(summonedFromInfo ?? {}), ...(vanishInfo ?? {}), ...(waitingNexusInfo ?? {}), ...(byAnyEffectInfo ?? {}), ...(byEffectInfo ?? {}), ...(summonedTargetInfo ?? {}), ...(anyHandInfo ?? {}), ...(kourinInfo ?? {}), ...(soutenInfo ?? {}) }
+                const coresGainedInfo = event === "coresGainedFromVoid"
+                    ? {
+                          gainerPid: (entry["subjectSide"] === "opponent" ? "p2" : "p1") as PlayerId,
+                          ...(entry["causedByOwnEffect"] ? { causePid: "p1" as const } : {}),
+                          ...(entry["alsoOracle"] === true ? { byOracle: true as const } : {}),
+                      }
+                    : undefined
+                let gwDeployInfo: { nexusKind: "grandwalker"; eventTargetIds: string[] } | undefined
+                if (event === "ownNexusDeployed" && entry["nexusKind"] === "grandwalker") {
+                    let gw = s.players.p1.field.grandwalkers[0]
+                    if (!gw) {
+                        gw = createInstance("BS44-X07", s.turn, 1)
+                        s.players.p1.field.grandwalkers.push(gw)
+                    }
+                    gwDeployInfo = { nexusKind: "grandwalker", eventTargetIds: [gw.instanceId] }
+                }
+                const causeInfo8 = { ...causeInfo7, ...(fromHandInfo ?? {}), ...(summonedFromInfo ?? {}), ...(vanishInfo ?? {}), ...(waitingNexusInfo ?? {}), ...(byAnyEffectInfo ?? {}), ...(byEffectInfo ?? {}), ...(bySelfSummonInfo ?? {}), ...(summonedTargetInfo ?? {}), ...(anyHandInfo ?? {}), ...(kourinInfo ?? {}), ...(soutenInfo ?? {}), ...(coresGainedInfo ?? {}), ...(gwDeployInfo ?? {}) }
                 if (event === "opponentHandAdded" && entry["sourceTypes"] !== undefined) {
                     const st = (entry["sourceTypes"] as string[])[0] ?? "spirit"
                     s.currentEffectSource = { pid: "p2", colors: ["red"], type: st as never, cardId: "BS01-002" }

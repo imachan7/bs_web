@@ -2,6 +2,7 @@
 // 相手の応答は読まない。到達局面までの進行は旧方針で行う。
 //
 // index.ts は import しない（policy.ts → lookahead.ts → index.ts → policy.ts の循環になるため、列挙と選択をここで直接呼ぶ）。
+import { nexusInstances } from "../../../shared/rules/grandwalker"
 import type { GameState, GameView, PlayerId } from "../type"
 import { battlers } from "../../../shared/rules/level"
 import { handleAction } from "../logic/GameEngine"
@@ -89,7 +90,7 @@ function summarize(view: GameView, me: PlayerId): unknown {
             reserve: p.reserve,
             hand: p.handCount,
             spirits: battlers(p).map((s) => `${getCard(s.cardId).name}/Lv${currentLevel(s).level}${s.isRested ? "(疲)" : ""}`),
-            nexuses: p.field.nexuses.map((s) => getCard(s.cardId).name),
+            nexuses: nexusInstances(p).map((s) => getCard(s.cardId).name),
         }
     }
     return { me: side(me), opp: side(me === "p1" ? "p2" : "p1") }

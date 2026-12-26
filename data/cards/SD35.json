@@ -820,6 +820,7 @@
     "cardId": "SD35-011",
     "name": "No.46 ディアチャイルドアイランド",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "green"
     ],
@@ -1003,6 +1004,7 @@
             {
               "type": "grantTrigger",
               "trigger": "onBattleWin",
+              "targetFilter": { "kinds": ["spirit"] },
               "action": {
                 "type": "refresh",
                 "target": "self"

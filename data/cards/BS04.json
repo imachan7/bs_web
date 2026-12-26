@@ -4396,6 +4396,7 @@
   "cardId": "BS04-076",
   "name": "翼持つ者の空域",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "red"
   ],
@@ -4467,6 +4468,7 @@
   "cardId": "BS04-077",
   "name": "七龍帝の玉座",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "red"
   ],
@@ -4542,6 +4544,7 @@
   "cardId": "BS04-078",
   "name": "魔影街",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "purple"
   ],
@@ -4593,6 +4596,7 @@
   "cardId": "BS04-079",
   "name": "王蛇の住処",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "purple"
   ],
@@ -4669,6 +4673,7 @@
   "cardId": "BS04-080",
   "name": "旋風渦巻く渓谷",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "green"
   ],
@@ -4727,6 +4732,7 @@
   "cardId": "BS04-081",
   "name": "強者統べる大地",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "green"
   ],
@@ -4809,6 +4815,7 @@
   "cardId": "BS04-082",
   "name": "侵されざる聖域",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "white"
   ],
@@ -4878,6 +4885,7 @@
   "cardId": "BS04-083",
   "name": "鋼葉の樹林",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "white"
   ],
@@ -4955,6 +4963,7 @@
   "cardId": "BS04-084",
   "name": "奇跡の丘",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "yellow"
   ],
@@ -5032,6 +5041,7 @@
   "cardId": "BS04-085",
   "name": "魔力満ちる泉",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "yellow"
   ],
@@ -5112,6 +5122,7 @@
   "cardId": "BS04-086",
   "name": "古代闘技場",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "blue"
   ],
@@ -5170,6 +5181,7 @@
   "cardId": "BS04-087",
   "name": "心臓破りの巨大坂",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "blue"
   ],
@@ -5232,6 +5244,7 @@
   "cardId": "BS04-088",
   "name": "栄光の表彰台",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "blue"
   ],

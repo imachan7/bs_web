@@ -9,6 +9,8 @@
 //   - 選択待ち（pendingChoice）が残らない
 //   - カードの総数が変わらない（保存則）
 // カバレッジの穴を埋めるついでに、めったに触られないカードのクラッシュを拾う網になる。
+import { placeNexusOnField } from "../../server/src/logic/nexusZone"
+import { nexusInstances } from "../../shared/rules/grandwalker"
 import {
     autoPickTarget,
     createGame,
@@ -76,10 +78,10 @@ function withSoulCoreOn<T>(s: GameState, inst: ReturnType<typeof createInstance>
     try {
         return fn()
     } finally {
-        for (const u of [...p1.field.spirits, ...p1.field.ultimates, ...p1.field.nexuses]) delete u.soulCoreOn
+        for (const u of [...p1.field.spirits, ...p1.field.ultimates, ...nexusInstances(p1)]) delete u.soulCoreOn
         p1.soulCore = prevSoulCore
         if (prevSoulCore?.zone === "instance") {
-            const orig = [...p1.field.spirits, ...p1.field.ultimates, ...p1.field.nexuses].find((u) => u.instanceId === prevSoulCore.instanceId)
+            const orig = [...p1.field.spirits, ...p1.field.ultimates, ...nexusInstances(p1)].find((u) => u.instanceId === prevSoulCore.instanceId)
             if (orig) orig.soulCoreOn = true
         }
         inst.cores = prevCores
@@ -234,9 +236,11 @@ for (const c of CARDS) {
     }
 }
 // 手札・トラッシュに入れる種別ごとの1枚（効果を持たないものを優先し、無ければ先頭）
-const pickByType = (type: string): CardData =>
-    CARDS.find((c) => c.type === type && (c.effects ?? []).length === 0) ??
-    CARDS.find((c) => c.type === type)!
+// 創界神ネクサスは「ネクサス」を対象にする効果を受けないので、脇役にすると効果が空振りする
+const pickByType = (type: string): CardData => {
+    const pool = CARDS.filter((c) => c.type === type && c.nexusKind !== "grandwalker")
+    return pool.find((c) => (c.effects ?? []).length === 0) ?? pool[0]!
+}
 const FILLER = { spirit: pickByType("spirit"), nexus: pickByType("nexus"), magic: pickByType("magic") }
 
 // 召喚の手続きでしか読まれない効果の読み出し用の候補（実データから決定的に選ぶ）。
@@ -341,7 +345,7 @@ function put(s: GameState, pid: PlayerId, card: CardData, cores: number): Return
 }
 function putNexus(s: GameState, pid: PlayerId, card: CardData, cores: number): ReturnType<typeof createInstance> {
     const inst = createInstance(card.cardId, s.turn, cores)
-    s.players[pid].field.nexuses.push(inst)
+    placeNexusOnField(s.players[pid], inst)
     return inst
 }
 function putUltimate(s: GameState, pid: PlayerId, card: CardData, cores: number): ReturnType<typeof createInstance> {
@@ -1115,7 +1119,7 @@ function readGlobalConstraintEffects(s: GameState, card: CardData, selfInst: Ret
         }
         if (typeof e.condition === "object" && e.condition !== null && "ownColorSymbolsAtLeast" in e.condition) {
             const { color, count } = e.condition.ownColorSymbolsAtLeast
-            const sp = VANILLA_BY_COLOR.get(color)
+            const sp = color !== "ultimate" && color !== "god" ? VANILLA_BY_COLOR.get(color) : undefined
             if (sp) {
                 for (let i = 0; i < count; i++) {
                     put(s, "p1", sp, 1)
@@ -1742,7 +1746,22 @@ function fireFieldEvents(
         }
         if (e.magicCostEquals !== undefined) eventInfo.magicCost = e.magicCostEquals
         if (e.magicTiming !== undefined) eventInfo.magicTiming = e.magicTiming
-        if (e.event === "coresGainedFromVoid" || e.event === "lifeCorePlaced") eventInfo.gainerPid = subjectPid
+        if (e.event === "coresGainedFromVoid" || e.event === "lifeCorePlaced") {
+            eventInfo.gainerPid = subjectPid
+            if (e.causedByOwnEffect) eventInfo.causePid = "p1"
+            if (e.alsoOracle) eventInfo.byOracle = true
+        }
+        let tempGwInst: ReturnType<typeof createInstance> | undefined
+        if (e.event === "ownNexusDeployed" && e.nexusKind === "grandwalker") {
+            let gw = s.players.p1.field.grandwalkers[0]
+            if (!gw) {
+                gw = createInstance("BS44-X07", 1, 1)
+                s.players.p1.field.grandwalkers.push(gw)
+                tempGwInst = gw
+            }
+            eventInfo.nexusKind = "grandwalker"
+            eventInfo.eventTargetIds = [gw.instanceId]
+        }
         const needsVanishWaiting = e.event === "opponentSpiritVanished" || e.event === "anySpiritVanished"
         if (needsVanishWaiting) eventInfo.vanishEvent = "fireall-vanish"
         // 状態側の前提（バトル中・直前の【粉砕】結果）
@@ -1784,6 +1803,10 @@ function fireFieldEvents(
         } finally {
             if (needsVanishWaiting) delete subject.waiting
             if (tempBunshinInst) delete tempBunshinInst.bunshinOf
+            if (tempGwInst) {
+                const idx = s.players.p1.field.grandwalkers.indexOf(tempGwInst)
+                if (idx >= 0) s.players.p1.field.grandwalkers.splice(idx, 1)
+            }
         }
         s.turnPlayer = "p1"
         s.phase = "attack"
@@ -2001,6 +2024,18 @@ for (const card of targets) {
                 )
                 fired++
             }
+            const zeroEntries = effects.filter((e): e is Extract<EffectDef, { kind: "magic" }> => e.kind === "magic" && e.timing === "zeroCounter")
+            if (zeroEntries.length > 0) {
+                const zb = buildBoard(card)
+                hooks.setup?.(zb.s, card)
+                const target = zb.s.players.p2.field.spirits[0]
+                shoot(
+                    `${card.cardId} magic:zeroCounter`,
+                    () => resolveMagic(zb.s, "p1", card.cardId, "zeroCounter", target?.instanceId),
+                    zb.s,
+                )
+                fired++
+            }
             // バーストとして発動（条件の出来事は起こさず、条件を無視する発動の口を使う）
             if (hasBurst) {
                 const target = s.players.p2.field.spirits[0]
@@ -2018,7 +2053,7 @@ for (const card of targets) {
             const bb = buildBoard(card)
             hooks.setup?.(bb.s, card)
             if (bb.selfInst) {
-                for (const zone of [bb.s.players.p1.field.spirits, bb.s.players.p1.field.ultimates, bb.s.players.p1.field.nexuses]) {
+                for (const zone of [bb.s.players.p1.field.spirits, bb.s.players.p1.field.ultimates, bb.s.players.p1.field.nexuses, bb.s.players.p1.field.grandwalkers]) {
                     const i = zone.findIndex((x) => x.instanceId === bb.selfInst!.instanceId)
                     if (i >= 0) zone.splice(i, 1)
                 }
@@ -2046,7 +2081,7 @@ for (const card of targets) {
             const fb = buildBoard(card)
             hooks.setup?.(fb.s, card)
             if (fb.selfInst) {
-                for (const zone of [fb.s.players.p1.field.spirits, fb.s.players.p1.field.ultimates, fb.s.players.p1.field.nexuses]) {
+                for (const zone of [fb.s.players.p1.field.spirits, fb.s.players.p1.field.ultimates, fb.s.players.p1.field.nexuses, fb.s.players.p1.field.grandwalkers]) {
                     const i = zone.findIndex((x) => x.instanceId === fb.selfInst!.instanceId)
                     if (i >= 0) zone.splice(i, 1)
                 }
@@ -2533,7 +2568,7 @@ for (const card of targets) {
                     const hb = buildBoard(card)
                     hooks.setup?.(hb.s, card)
                     if (hb.selfInst) {
-                        for (const zone of [hb.s.players.p1.field.spirits, hb.s.players.p1.field.ultimates, hb.s.players.p1.field.nexuses]) {
+                        for (const zone of [hb.s.players.p1.field.spirits, hb.s.players.p1.field.ultimates, hb.s.players.p1.field.nexuses, hb.s.players.p1.field.grandwalkers]) {
                             const i = zone.findIndex((x) => x.instanceId === hb.selfInst!.instanceId)
                             if (i >= 0) zone.splice(i, 1)
                         }
@@ -2661,7 +2696,7 @@ for (const card of targets) {
                         hooks.setup?.(ob.s, card)
                         if ("sourceName" in e) ob.s.players.p1.soulCore = { zone: "life" }
                         if (ob.selfInst) {
-                            for (const zone of [ob.s.players.p1.field.spirits, ob.s.players.p1.field.ultimates, ob.s.players.p1.field.nexuses]) {
+                            for (const zone of [ob.s.players.p1.field.spirits, ob.s.players.p1.field.ultimates, ob.s.players.p1.field.nexuses, ob.s.players.p1.field.grandwalkers]) {
                                 const i = zone.findIndex((x) => x.instanceId === ob.selfInst!.instanceId)
                                 if (i >= 0) zone.splice(i, 1)
                             }
@@ -2781,9 +2816,27 @@ for (const card of targets) {
             if (selfInst && effects.some((e) => e.kind === "payAssistByExhaust" && e.via !== "magic")) {
                 for (const e of effects) {
                     if (e.kind !== "payAssistByExhaust" || e.via === "magic") continue
-                    const flash = (e.via ?? "shinsoku") === "shinsoku"
+                    const flash = e.exhaustTarget === undefined && (e.via ?? "shinsoku") === "shinsoku"
                     const cand = CARDS.find((c) => {
-                        if (c.type !== "spirit" || c.cardId === card.cardId) return false
+                        if (c.cardId === card.cardId) return false
+                        if (e.exhaustTarget === "ownSpiritOrUltimate") {
+                            if (e.pick.cardType !== undefined) {
+                                const types = Array.isArray(e.pick.cardType) ? e.pick.cardType : [e.pick.cardType]
+                                if (!types.includes(c.type)) return false
+                            }
+                            if (e.pick.nameIncludes !== undefined) {
+                                const names = Array.isArray(e.pick.nameIncludes) ? e.pick.nameIncludes : [e.pick.nameIncludes]
+                                if (!names.some((n) => c.name.includes(n))) return false
+                            }
+                            if (e.pick.cost !== undefined) {
+                                const min = typeof e.pick.cost === "number" ? e.pick.cost : e.pick.cost.min
+                                const max = typeof e.pick.cost === "number" ? e.pick.cost : e.pick.cost.max
+                                if (min !== undefined && c.cost < min) return false
+                                if (max !== undefined && c.cost > max) return false
+                            }
+                            return true
+                        }
+                        if (c.type !== "spirit") return false
                         if (e.summonedFamily !== undefined && !(c.family ?? []).includes(e.summonedFamily)) return false
                         if (e.summonedNameIncludes !== undefined && ![e.summonedNameIncludes].flat().some((n) => c.name.includes(n))) return false
                         if (e.minBaseCost !== undefined && c.cost < e.minBaseCost) return false
@@ -3002,8 +3055,8 @@ for (const card of targets) {
                     throw new Error(`カードの総数が変わった（トラッシュ回収盤面 ${tbBefore} → ${tbAfter}）`)
                 }
             }
-            // (6c) trashImmunity：トラッシュにある状態で【光芒】の回収対象にして isTrashCardProtected を通す
-            if (effects.some((e) => e.kind === "trashImmunity")) {
+            // (6c) cardSelfImmunity（trash）：トラッシュにある状態で【光芒】の回収対象にして isTrashCardProtected を通す
+            if (effects.some((e) => e.kind === "cardSelfImmunity" && e.zones.includes("trash") && e.from === "any")) {
                 const koboCard = CARDS.find((c) => c.type === "spirit" && (c.effects ?? []).some((x) => x.kind === "keyword" && x.keyword === "kobo"))
                 if (koboCard) {
                     const tb = buildBoard(card)
@@ -3351,7 +3404,7 @@ for (const card of targets) {
                         const fb2 = buildBoard(card)
                         hooks.setup?.(fb2.s, card)
                         if (fb2.selfInst) {
-                            for (const zone of [fb2.s.players.p1.field.spirits, fb2.s.players.p1.field.ultimates, fb2.s.players.p1.field.nexuses]) {
+                            for (const zone of [fb2.s.players.p1.field.spirits, fb2.s.players.p1.field.ultimates, fb2.s.players.p1.field.nexuses, fb2.s.players.p1.field.grandwalkers]) {
                                 const i = zone.findIndex((x) => x.instanceId === fb2.selfInst!.instanceId)
                                 if (i >= 0) zone.splice(i, 1)
                             }

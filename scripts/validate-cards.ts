@@ -13,6 +13,8 @@
 // CI では smoke（part61）経由で自動実行される
 import { findAccelCostMismatches } from "./check-accel-cost"
 import { checkKourinText } from "./check-kourin-text"
+import { checkEffectPayText } from "./check-effect-pay-text"
+import { isValidEffectPay } from "../shared/rules/effectPay"
 import * as fs from "node:fs"
 import * as path from "node:path"
 import ACTION_HANDLERS from "../server/src/logic/actions/index"
@@ -20,7 +22,7 @@ import { PAYABLE_TYPES } from "../server/src/logic/actions/pay"
 import { findSoulDrivePays } from "../server/src/logic/keywords/soulDrive"
 import { KEYWORDS, KEYWORD_GRANT_FORMS, TIMED_KEYWORD_GRANT_FORMS } from "../shared/rules"
 import { COLOR_LABELS } from "../data/constants"
-import type { CardData, EffectCounter } from "../server/src/type"
+import type { CardData, EffectCounter, GrandwalkerEffectDef } from "../server/src/type"
 import { isAllowedRuleCounter, timedEffectComboError } from "../server/src/logic/actions/timedEffect"
 import { loadAllCards } from "../data/loadCards"
 import { BURST_EVENT_AXES, BURST_EVENTS, FIELD_EVENTS } from "../server/src/types/fieldEvent"
@@ -636,7 +638,9 @@ function checkCostSetEffects(
                     "ownSpiritWithColorOtherThan" in e.condition ||
                     "ownFieldNameAtLeast" in e.condition ||
                     "ownFieldHasNames" in e.condition ||
-                    "ownAttackerMatches" in e.condition)
+                    "ownAttackerMatches" in e.condition ||
+                    "grandwalkers" in e.condition ||
+                    "keywordSpirit" in e.condition)
             )
         ) {
             add(
@@ -902,9 +906,10 @@ function checkFilterAxes(
                         typeof src["pick"] !== "object" || src["pick"] === null ||
                         !["choose", "top", "bottom"].includes(String(src["position"])) ||
                         !validCount(src["count"] as Record<string, unknown> | undefined) ||
-                        !["trash", "hand", "deckBottom", "tegamoto", "summonFree", "kourinOrigin"].includes(String(dest["to"])) ||
+                        !["trash", "hand", "deckBottom", "tegamoto", "summonFree", "summon", "kourinOrigin"].includes(String(dest["to"])) ||
                         (dest["to"] === "deckBottom" && dest["order"] !== "choose") ||
                         (dest["to"] === "summonFree" && (typeof dest["exhausted"] !== "boolean" || typeof dest["skipOnSummon"] !== "boolean")) ||
+                        (dest["to"] === "summon" && (!isValidEffectPay(dest["pay"]) || typeof dest["exhausted"] !== "boolean" || typeof dest["skipOnSummon"] !== "boolean")) ||
                         (dest["to"] === "kourinOrigin" && !validHost(dest["host"]))
                 } else if (src["from"] === "self" || src["from"] === "eventTarget") {
                     bad = dest["to"] !== "kourinOrigin" || !validHost(dest["host"])
@@ -977,8 +982,20 @@ function checkFilterAxes(
                 continue
             }
             // activateBurstIgnoringCondition の filter は CardPick（TargetFilter ではない）なので照らさない
-            // （ownTrashCards と同じ扱い。BS28-040-1 の filter:{cardType:"magic"} が誤検出される）
-            if (FILTER_FIELD_NAMES.has(key) && !(obj["type"] === "activateBurstIgnoringCondition" && key === "filter") && !(obj["type"] === "bpMinus" && key === "per")) {
+            // （ownTrashCards と同じ扱い。BS28-040-1 の filter:{cardType:"magic"} が誤検出される）。
+            // openedBy (by:"sourceDeckOpen") / onMilledFromDeck (by:"source") の source も DeckEffectSourceFilter なので別枠で照らす
+            const isDeckSourceFilter =
+                key === "source" &&
+                ((obj["kind"] === "openedBy" && obj["by"] === "sourceDeckOpen") ||
+                    (obj["kind"] === "onMilledFromDeck" && obj["by"] === "source"))
+            if (isDeckSourceFilter && value && typeof value === "object" && !Array.isArray(value)) {
+                const validDeckSourceKeys = new Set(["side", "color", "cardType", "family", "cardName", "grandwalkerNameIncludes"])
+                for (const k of Object.keys(value as Record<string, unknown>)) {
+                    if (!validDeckSourceKeys.has(k)) {
+                        add(cardId, `${effectId} の source に未知の軸 "${k}" がある（DeckEffectSourceFilter に無いキー）`)
+                    }
+                }
+            } else if (FILTER_FIELD_NAMES.has(key) && !(obj["type"] === "activateBurstIgnoringCondition" && key === "filter") && !(obj["type"] === "bpMinus" && key === "per")) {
                 if (value && typeof value === "object" && !Array.isArray(value)) {
                     checkFilterObject(cardId, effectId, key, value as Record<string, unknown>, add)
                 } else if (Array.isArray(value)) {
@@ -1002,6 +1019,13 @@ function checkTargetFilters(
         if (typeof a.type !== "string") continue
         const entry = a as Record<string, unknown>
 
+        if (a.type === "timedEffect" && entry["all"] !== true && entry["whileEntry"] === undefined && entry["target"] !== "lastTargets" && Array.isArray(entry["content"])) {
+            const kinds = (entry["content"] as { type?: string }[]).map((c) => c.type)
+            const oneOnly = ["symbolAdd", "symbolSet", "cost", "symbolLoss"]
+            if (!kinds.includes("bp") && kinds.some((k) => oneOnly.includes(k!)) && kinds.some((k) => !oneOnly.includes(k!))) {
+                add(cardId, `timedEffect の content に ${kinds.join("・")} を並べると、シンボル・コスト以外が消える（BS44-X09 で判明）。2つに分け、後ろは filter:{lastTarget:true} で同じ対象にする`)
+            }
+        }
         if (a.type === "destroy" && entry["side"] === "both" && entry["nexus"] !== "only") {
             add(cardId, 'destroy の side:"both" はネクサス専用（スピリットは相手側しか破壊されない。BS34-X06 で発生）。お互いのスピリットは anySide:true で書く')
         }
@@ -1119,6 +1143,7 @@ function checkFieldEventSubjects(cardId: string, node: unknown, add: (cardId: st
         }
         // stackedPick は《煌臨》の2イベント専用（他のイベントでは重ねたカードが渡らず無言で不発になる。#1914）
         if ("stackedPick" in obj && obj["event"] !== "ownKourinStacking" && obj["event"] !== "ownKourinStacked") add(cardId, `fieldEvent(${String(obj["event"])}) に stackedPick がある（ownKourinStacking／ownKourinStacked 専用）`)
+        if ("placedMagicPick" in obj && obj["event"] !== "ownFieldMagicPlaced") add(cardId, `fieldEvent(${String(obj["event"])}) に placedMagicPick がある（ownFieldMagicPlaced 専用）`)
         if ("alsoOnVanishByOpponent" in obj) {
             if (obj["event"] !== "ownSpiritDestroyed" && obj["event"] !== "ownNexusDestroyed") {
                 add(cardId, `fieldEvent(${String(obj["event"])}) に alsoOnVanishByOpponent がある（ownSpiritDestroyed／ownNexusDestroyed 専用）`)
@@ -1803,7 +1828,7 @@ const VALID_PICK_KEYS = (() => {
 // CardPick を受け取る欄の名前（型の宣言から洗ったもの。filter は
 // activateBurstIgnoringCondition のときだけ CardPick で、通常は TargetFilter）
 const PICK_FIELD_NAMES = new Set([
-    "pick", "picks", "milledPick", "magicPick", "hitCardPick", "placedPick", "stackedPick",
+    "pick", "picks", "milledPick", "magicPick", "hitCardPick", "placedPick", "placedMagicPick", "stackedPick",
     "guardIfHitCard", "summonedPick", "destroySelfIf", "until",
     "last", "lastAll", "ownMagicUsedThisTurn", "uTriggerHitCard",
     "lastMilled", "ownTrashCards", "ownTegamotoCards", "ownFieldMagics", "ownTrash", "selfKourinOrigins",
@@ -1914,7 +1939,8 @@ function checkInnerDiscriminators(c: CardData, add: (cardId: string, message: st
             }
         }
         for (const [key, value] of Object.entries(obj)) {
-            const isPickField = PICK_FIELD_NAMES.has(key) || (key === "filter" && obj["type"] === "activateBurstIgnoringCondition")
+            const isGrandwalkerPick = (obj["type"] === "takeGrandwalkerCores" || obj["type"] === "placeGrandwalkerCores") && key === "pick"
+            const isPickField = (PICK_FIELD_NAMES.has(key) && !isGrandwalkerPick) || (key === "filter" && obj["type"] === "activateBurstIgnoringCondition")
             if (isPickField && value && typeof value === "object") {
                 if (Array.isArray(value)) {
                     for (const el of value) {
@@ -2030,6 +2056,38 @@ function checkKeywordHeadings(c: CardData, add: (cardId: string, message: string
     }
 }
 
+// 創界神ネクサスの必須の欄を、効果文の《神託》〔…〕と「最大N個」に照らす（取り込み元に欄が無く、手で書き写すため）
+function checkGrandwalker(id: string, c: Extract<CardData, { nexusKind: "grandwalker" }>, add: (cardId: string, message: string) => void): void {
+    const effect = String(c.effect ?? "").normalize("NFKC")
+    const minLevel = c.levels.reduce((a, b) => (b.level < a.level ? b : a))
+    if (minLevel.cores !== 0) add(id, "創界神ネクサスの最小Lvのコアが0でない（配置のときにコアを置けないので場に残れない）")
+    const limit = effect.match(/コアは最大(\d+)個/)?.[1]
+    if (c.coreLimit !== (limit === undefined ? null : Number(limit))) add(id, `coreLimit が ${String(c.coreLimit)} だが、効果文は${limit === undefined ? "上限なし" : `最大${limit}個`}`)
+    const heading = effect.match(/^《神託》.*$/m)?.[0]
+    if (heading === undefined || c.oracle === undefined) {
+        add(id, "創界神ネクサスに oracle か、効果文の《神託》が無い")
+        return
+    }
+    const terms = [...heading.matchAll(/〔([^〕]*)〕/g)].map((m) => m[1]!)
+    if (terms.length !== c.oracle.targets.length) add(id, `《神託》の〔…〕が${terms.length}個だが、oracle.targets は${c.oracle.targets.length}個`)
+    terms.forEach((term, i) => {
+        const min = term.match(/コスト(\d+)以上/)?.[1]
+        const cost = c.oracle.targets[i]?.cost
+        const got = typeof cost === "object" ? cost.min : undefined
+        if (got !== (min === undefined ? undefined : Number(min))) add(id, `《神託》の〔${term}〕と oracle.targets[${i}] のコストが違う`)
+    })
+    const per = heading.match(/神託は(ターン|ステップ)に1回/)?.[1]
+    if (c.oracle.limit?.per !== (per === undefined ? undefined : per === "ターン" ? "turn" : "step")) add(id, `《神託》の回数の制限と oracle.limit が違う（${JSON.stringify(c.oracle.limit)}）`)
+    const printed = new Set([...effect.matchAll(/【神技:(\d+)】/g)].map((m) => Number(m[1])))
+    for (const e of c.effects as GrandwalkerEffectDef[]) {
+        const counts = [...JSON.stringify(e).matchAll(/"type":"grandwalkerCores","count":(\d+)/g)].map((m) => Number(m[1]))
+        if (e.ability === undefined) add(id, `${e.id} に ability が無い`)
+        if ((e.ability === "skill") !== counts.length > 0) add(id, `${e.id} の ability は ${String(e.ability)} だが、grandwalkerCores の支払いは${counts.length}個`)
+        for (const n of counts) if (!printed.has(n)) add(id, `${e.id} はコア${n}個を払うが、効果文に【神技：${n}】が無い`)
+        if (e.ability === "domain" && !effect.includes("【神域】")) add(id, `${e.id} は ability:"domain" だが、効果文に【神域】が無い`)
+    }
+}
+
 export function validateCards(cards: CardData[]): ValidationIssue[] {
     // coverage:effects はカードデータのオブジェクトに計測用の __eid を刻むので、smoke から呼ばれたときに未知の軸と数えないよう外す
     cards = JSON.parse(JSON.stringify(cards, (k, v: unknown) => (k === "__eid" ? undefined : v))) as CardData[]
@@ -2068,10 +2126,10 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
         }
         if (c.type === "ultimate" && c.summonCondition === undefined) add(id, "アルティメットに summonCondition が無い（ULTIMATE.md §10）")
         for (const col of c.reduction ?? []) {
-            if (col !== "ultimate" && !VALID_COLORS.has(col)) add(id, `reduction に未知の色: ${String(col)}`)
+            if (col !== "ultimate" && col !== "god" && !VALID_COLORS.has(col)) add(id, `reduction に未知の色: ${String(col)}`)
         }
         for (const col of c.symbol ?? []) {
-            if (col !== "ultimate" && !VALID_COLORS.has(col)) add(id, `symbol に未知の色: ${String(col)}`)
+            if (col !== "ultimate" && col !== "god" && !VALID_COLORS.has(col)) add(id, `symbol に未知の色: ${String(col)}`)
         }
         // 軽減シンボルには**自色が少なくとも1つ**含まれるはず。
         // ⚠️ かつては「自色の範囲に収まるはず」という検査だったが、
@@ -2083,7 +2141,7 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
             // アルティメットの極シンボルだけの軽減（SD27-006）は自色を含まないが、軽減の計算は極シンボルを数える。
             // SD42-CP09（仮面ライダーW ジョーカージョーカー）は公式印刷が紫で軽減が赤2緑2（自色なし）
             // 仮面ライダーW（CB04-012 ほか）は、色が赤/白でも軽減とシンボルが緑（印刷を確認済み）。シンボルの色と合っていれば取り込みミスではない
-            if (!(c.reduction ?? []).some((col) => col === "ultimate" || (c.colors as string[]).includes(col) || (c.symbol as string[] | undefined)?.includes(col))) {
+            if (!(c.reduction ?? []).some((col) => col === "ultimate" || col === "god" || (c.colors as string[]).includes(col) || (c.symbol as string[] | undefined)?.includes(col))) {
                 add(id, `reduction に自色が1つも含まれない（colors=${c.colors.join("/")} / reduction=${(c.reduction ?? []).join("/")}）`)
             }
         }
@@ -2175,10 +2233,32 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
             add(id, "ブレイヴでないのに braveKind/braveLevels/braveCondition/braveSlots を持つ")
         }
 
+        if (c.type === "nexus") {
+            // 種類は系統・効果文と照らす（書いた種類が違えば、種類の決まりが丸ごと外れる）
+            const grandwalker = c.family.includes("創界神")
+            if (c.nexusKind !== (grandwalker ? "grandwalker" : "normal")) add(id, `nexusKind が ${String(c.nexusKind)} だが、系統は${grandwalker ? "創界神" : "普通"}のネクサス`)
+            if (c.nexusKind === "grandwalker") checkGrandwalker(id, c, add)
+            else if (c.oracle !== undefined || c.coreLimit !== undefined) add(id, "創界神ネクサスでないのに oracle/coreLimit を持つ")
+        } else if (c.nexusKind !== undefined || c.oracle !== undefined || c.coreLimit !== undefined) {
+            add(id, "ネクサスでないのに nexusKind/oracle/coreLimit を持つ")
+        }
+
         // --- 効果 ---
         if (!Array.isArray(c.effects)) {
             add(id, "effects が配列でない")
             continue
+        }
+        // 「《神託》か効果でボイドからコアが増え」と coresGainedFromVoid.alsoOracle: true の対応検査
+        const effectTextNfkc = String(c.effect ?? "").normalize("NFKC")
+        const hasOracleCoreGainText = effectTextNfkc.includes("《神託》か効果でボイドからコアが増え")
+        const hasAlsoOracleFieldEvent = (c.effects as { kind?: string; event?: string; alsoOracle?: unknown }[]).some(
+            (e) => e.kind === "fieldEvent" && e.event === "coresGainedFromVoid" && e.alsoOracle === true,
+        )
+        if (hasOracleCoreGainText && !hasAlsoOracleFieldEvent) {
+            add(id, "効果文に「《神託》か効果でボイドからコアが増え」があるが、alsoOracle: true の coresGainedFromVoid が無い")
+        }
+        if (!hasOracleCoreGainText && hasAlsoOracleFieldEvent) {
+            add(id, "alsoOracle: true の coresGainedFromVoid があるが、効果文に「《神託》か効果でボイドからコアが増え」が無い")
         }
         const seenEffectIds = new Set<string>()
         for (const e of c.effects as {
@@ -2235,9 +2315,36 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
             for (const m of JSON.stringify(e).matchAll(/"uTriggerHitting":(\{[^{}]*\})/g)) {
                 if (!/"kinds":\[[^\]]*"ultimate"/.test(m[1]!)) add(id, `uTriggerHitting の絞り込みに kinds:["ultimate"] が無い（${String(e.id)}）`)
             }
+            // SHINKOURIN_PARTS §2：手札・トラッシュからの自発召喚系 5 kind は pay: EffectPay が必須（旧 cost は書けない）
+            if (
+                e.kind === "freeSummonFromHand" ||
+                e.kind === "freeSummonFromHandOnDiscarded" ||
+                e.kind === "freeSummonFromHandOnOwnSummoned" ||
+                e.kind === "freeSummonFromHandOnOwnDeckMill" ||
+                e.kind === "trashSummonOnNameSummoned" ||
+                e.kind === "kourinOriginFreeSummon"
+            ) {
+                if (!isValidEffectPay((e as { pay?: unknown }).pay)) {
+                    add(id, `${e.kind} の pay（EffectPay）が未指定または不正: ${String(e.id)}`)
+                }
+                if (e.kind === "freeSummonFromHandOnOwnSummoned" && "cost" in (e as Record<string, unknown>)) {
+                    add(id, `freeSummonFromHandOnOwnSummoned に旧 cost は書けない（pay: { as: N } を使う）: ${String(e.id)}`)
+                }
+            }
+            // cardSelfImmunity（S7）：zones（空配列不可・重複不可）と from（"any" | "opponent"）は必須
+            if (e.kind === "cardSelfImmunity") {
+                const raw = e as { zones?: unknown; from?: unknown }
+                const validZone = (z: unknown): boolean => z === "hand" || z === "tegamoto" || z === "trash"
+                if (!Array.isArray(raw.zones) || raw.zones.length === 0 || !raw.zones.every(validZone) || new Set(raw.zones).size !== raw.zones.length) {
+                    add(id, `cardSelfImmunity の zones が未指定または不正: ${String(e.id)}`)
+                }
+                if (raw.from !== "any" && raw.from !== "opponent") {
+                    add(id, `cardSelfImmunity の from（"any" | "opponent"）が未指定または不正: ${String(e.id)}`)
+                }
+            }
             // freeSummonFromHand の ownLifeLost / ownSpiritDestroyed は原因（cause）が必須で、他の event には書けない（#1868・BS43 u10）
-            if (e.kind === "freeSummonFromHand" && e.event === "ownLifeLost" && e.cause !== "any" && e.cause !== "opponentSpirit") {
-                add(id, `freeSummonFromHand event:"ownLifeLost" の cause（"any" | "opponentSpirit"）が未指定: ${String(e.id)}`)
+            if (e.kind === "freeSummonFromHand" && e.event === "ownLifeLost" && e.cause !== "any" && e.cause !== "opponentSpirit" && e.cause !== "opponent") {
+                add(id, `freeSummonFromHand event:"ownLifeLost" の cause（"any" | "opponentSpirit" | "opponent"）が未指定: ${String(e.id)}`)
             }
             if (e.kind === "freeSummonFromHand" && e.event === "ownSpiritDestroyed") {
                 const cObj = e.cause as { destroyed?: unknown; vanished?: unknown } | undefined
@@ -2363,6 +2470,7 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
         checkKeywordLabels(c, add)
         checkKeywordHeadings(c, add)
         checkKourinText(c, add)
+        checkEffectPayText(c, add)
         checkKeywordEntryAxes(c, add)
         checkReviveOnDestroyAxes(c, add)
 
@@ -2454,6 +2562,7 @@ export function findBadSimultaneous(cards: CardData[]): { cardId: string; messag
                     (a["nexus"] === "only" && a["side"] === undefined && typeof a["count"] === "number" && a["filter"] === undefined && a["eachFilter"] === undefined && a["countCounter"] === undefined && a["anySide"] !== true && a["chooserIsTarget"] !== true && a["upTo"] !== true && a["lowestCost"] !== true && a["highestCost"] !== true && a["highestCores"] !== true && a["kindSwitch"] === undefined && a["levelFilter"] === undefined) ||
                     (!a["nexus"] && a["side"] === undefined && typeof a["count"] === "number" && a["anySide"] !== true && a["eachFilter"] === undefined && a["countCounter"] === undefined && a["countPerOpponentTrashMagicColors"] !== true && a["chooserIsTarget"] !== true && a["upTo"] !== true && a["lowestCost"] !== true && a["highestCost"] !== true && a["highestCores"] !== true && a["kindSwitch"] === undefined)))
                     || (a["type"] === "destroyBrave" && a["side"] === undefined && a["allHosts"] !== true && a["allBraves"] !== true && a["recordHost"] !== true)
+                    || (a["type"] === "removeOneOfAnyType" && a["mode"] === "destroy" && Array.isArray(a["types"]) && a["types"].length === 1 && a["types"][0] === "brave" && a["imajinOnly"] !== true && a["maxBpFromSelf"] !== true && a["sameColorAsEventSubject"] !== true && a["colors"] === undefined && (a["count"] === undefined || a["count"] === 1) && a["all"] !== true)
                     || (a["type"] === "if" && a["else"] === undefined && thenObj?.["type"] === "destroyBrave" && thenObj["side"] === undefined && thenObj["allHosts"] !== true && thenObj["allBraves"] !== true && thenObj["recordHost"] !== true)
                     || (a["type"] === "if" && a["else"] === undefined && thenObj?.["type"] === "destroy" && thenObj["nexus"] === "only" && thenObj["side"] === undefined && typeof thenObj["count"] === "number" && thenObj["filter"] === undefined && thenObj["eachFilter"] === undefined && thenObj["countCounter"] === undefined && thenObj["anySide"] !== true && thenObj["chooserIsTarget"] !== true && thenObj["upTo"] !== true && thenObj["lowestCost"] !== true && thenObj["highestCost"] !== true && thenObj["highestCores"] !== true && thenObj["kindSwitch"] === undefined && thenObj["levelFilter"] === undefined)
                     || (a["type"] === "if" && a["else"] === undefined && thenObj?.["type"] === "destroy" && thenObj["all"] === true && !thenObj["nexus"])
@@ -2555,11 +2664,13 @@ export function findUndeclaredEffectKeys(cards: CardData[]): { cardId: string; m
     for (const card of cards) {
         for (const effect of (card.effects ?? []) as unknown as Record<string, unknown>[]) {
             const kind = String(effect["kind"] ?? "")
+            if (kind === "handActivated" && card.type !== "magic" && effect["asSpiritEffect"] !== true) issues.push({ cardId: card.cardId, message: `${card.name}: マジック以外の【アクセル】に asSpiritEffect が無い（マジックの効果として扱われる）` })
             const keys = declared.get(kind)
             if (!keys) continue // 未知の kind は既存の検査が拾う
             for (const key of Object.keys(effect)) {
                 if (key === "id" || key === "kind") continue
                 if (keys.has(key)) continue
+                if (key === "ability" && card.nexusKind === "grandwalker") continue // GrandwalkerEffectDef の必須の欄（checkGrandwalker が中身を見る）
                 issues.push({
                     cardId: card.cardId,
                     message: `${card.name}: kind:"${kind}" に型宣言の無いキー "${key}" がある（実装は読まないので、この指定は無言で消える）`,

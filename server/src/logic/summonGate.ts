@@ -1,5 +1,6 @@
 // 召喚を止める禁止の問い合わせ。召喚の制限は効果文に「通常の召喚」と書かれていなければ、効果による召喚にも効く
 // （2026-10-29 ユーザー確認。docs/design/EFFECT_GATE.md §4 PR 2a）。新しい禁止はここへ足す
+import { nexusInstances } from "../../../shared/rules/grandwalker"
 import { noteCoverage } from "../../../shared/coverage"
 import { canExhaustNexus, cardHasFamily, costExhaustLocked, onlyUsableDenial, effectSources, isVanillaCard, timedPlayerRules, trashFrozen, countSpiritsWeighted, instMatchesCostFilter, matchesTarget } from "../../../shared/rules"
 import { matchesPick } from "../../../shared/rules/cardPick"
@@ -7,6 +8,7 @@ import { isWaiting } from "../../../shared/rules/waiting"
 import { countSummonsThisTurn, noFreeSummonForPidDenial } from "../../../shared/rules/summonGate"
 import { entryActive } from "../../../shared/rules/effectStop"
 import { handIgnoresBan } from "../../../shared/rules/handImmunity"
+import { cardSelfImmuneInZone } from "../../../shared/rules/cardSelfImmunity"
 import { lifeTollSummonDenial } from "../../../shared/rules/lifeToll"
 import { braveCombineCandidates } from "../../../shared/summon"
 import { cantSummonByCostDenial } from "../../../shared/cost"
@@ -46,7 +48,7 @@ export function placeDenial(cardId: string, paid: boolean): string | null {
 function globalConstraintsOf(state: GameState, pid: PlayerId, type: string, withBraves = false) {
     const out: { effect: any; inst: ReturnType<typeof effectSources>[number] }[] = []
     const owners = state.players[pid].field
-    const insts = withBraves ? effectSources(state, pid) : [...owners.spirits, ...owners.nexuses]
+    const insts = withBraves ? effectSources(state, pid) : [...owners.spirits, ...nexusInstances(state.players[pid])]
     for (const inst of insts) {
         const level = currentLevel(inst).level
         for (const effect of getCard(inst.cardId).effects) {
@@ -213,7 +215,7 @@ export function paySummonConditionIgnoreByExhaust(
     return () => {
         if (source === undefined || source.isRested) return
         const cause = { kind: "cost", actorPid: pid, sourceType: getCard(source.cardId).type, sourceInstanceId: source.instanceId } as const
-        const exhausted = state.players[pid].field.nexuses.includes(source)
+        const exhausted = nexusInstances(state.players[pid]).includes(source)
             ? exhaustNexus(state, pid, source, cause)
             : exhaustSpirit(state, pid, source, cause)
         if (exhausted) log(state, `${state.players[pid].name}は${getCard(source.cardId).name}を疲労させ、${card.name}の召喚条件を無視した。`)
@@ -226,6 +228,13 @@ export function paySummonConditionIgnoreByExhaust(
 // ただし burstOnly:true のエントリ（BS28-066）はその逆で、バースト効果による召喚のときにだけ効く
 export function summonConditionMet(state: GameState, pid: PlayerId, card: CardData, from: SummonAttempt["from"] = "hand"): boolean {
     if (card.summonCondition === undefined) return true
+    if (from === "revealed") {
+        const selfIgnore = card.effects.find((e) => e.kind === "summonConditionIgnoreSelf" && e.from === "revealed")
+        if (selfIgnore) {
+            noteCoverage(selfIgnore, "summonConditionIgnoreSelf")
+            return true
+        }
+    }
     if (summonConditionIgnoreMatches(state, pid, card, from, "plain")) return true
     let countOwnUltimatesAsSpirits = false
     const selfOnlyUltimateIds = new Set<string>()
@@ -345,7 +354,7 @@ export function summonDenial(state: GameState, a: SummonAttempt): string | null 
         const needs = card.effects.find((e) => e.kind === "summonNeedsCost")
         if (needs) {
             noteCoverage(needs, "summonNeedsCost")
-            return "1コスト以上支払わなければ召喚できません"
+            return `${needs.minCost}コスト以上支払わなければ召喚できません`
         }
     }
 
@@ -399,9 +408,11 @@ export function summonDenial(state: GameState, a: SummonAttempt): string | null 
             if (effect.phase !== undefined && state.phase !== effect.phase) continue
             if (effect.turn !== undefined && effect.turn !== "both" && (effect.turn === "own") !== (state.turnPlayer === p)) continue
             if (effect.constraint.side === "opponent" && p === a.pid) continue
+            if (effect.constraint.fromHandOnly === true && a.from !== "hand") continue
             if (!matchesPick(a.cardId, effect.constraint.pick, undefined, undefined, state, a.pid)) continue
-            // 手札保護（Q6686：手札が相手の効果を受けないなら、相手の効果による手札からの召喚禁止を受けない）
+            // 手札保護（Q6686）・手元自身耐性（S7・BS46-040 Q7469）：相手の効果による召喚禁止を受けない
             if (handIgnoresBan(state, a.pid, a.from === "hand", p, getCard(inst.cardId).type, a.cardId)) continue
+            if (a.from === "tegamoto" && cardSelfImmuneInZone(state, a.pid, a.cardId, "tegamoto", p)) continue
             noteCoverage(effect, "globalConstraint")
             return "効果により、このカードは召喚できません"
         }
@@ -447,6 +458,7 @@ export function summonDenial(state: GameState, a: SummonAttempt): string | null 
             if (!effect.constraint.from.includes(a.from)) continue
             if (!effect.constraint.kinds.includes(card.type)) continue
             if (isVanillaCard(card)) continue
+            if (cardSelfImmuneInZone(state, a.pid, a.cardId, a.from, opp)) continue
             const used = countSummonsThisTurn(state, a.pid, (c, from) =>
                 (from === "hand" || from === "tegamoto") &&
                 effect.constraint.from.includes(from) &&

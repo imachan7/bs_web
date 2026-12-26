@@ -4908,7 +4908,9 @@
   "effects": [
    {
     "id": "BS23-058-e0",
-    "kind": "trashImmunity"
+    "kind": "cardSelfImmunity",
+    "zones": ["trash"],
+    "from": "any"
    },
    {
     "id": "BS23-058-e1",
@@ -5658,6 +5660,7 @@
   "cardId": "BS23-067",
   "name": "永遠なる神都",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "red"
   ],
@@ -5730,6 +5733,7 @@
   "cardId": "BS23-068",
   "name": "偽りの地下帝国",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "purple"
   ],
@@ -5806,6 +5810,7 @@
   "cardId": "BS23-069",
   "name": "蟲招く妖花の塔",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "green"
   ],
@@ -5901,6 +5906,7 @@
   "cardId": "BS23-070",
   "name": "ロケットシティ",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "white"
   ],
@@ -5972,6 +5978,7 @@
   "cardId": "BS23-071",
   "name": "聖ミカファール大聖堂",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "yellow"
   ],
@@ -6052,6 +6059,7 @@
   "cardId": "BS23-072",
   "name": "戒めの天空の祠",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "blue"
   ],
@@ -6482,6 +6490,7 @@
         {
          "type": "grantTrigger",
          "trigger": "onBattleWin",
+         "targetFilter": { "kinds": ["spirit"] },
          "action": {
           "type": "lifeCrush",
           "dest": "reserve",
@@ -7647,7 +7656,8 @@
    {
     "id": "BS23-X07-e1",
     "kind": "summonNeedsCost",
-    "levels": null
+    "levels": null,
+    "minCost": 1
    },
    {
     "id": "BS23-X07-e2",

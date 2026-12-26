@@ -1,4 +1,5 @@
 // 効果解決中のプレイヤー選択（pendingChoice）への応答と、再開スタックの消化
+import { nexusInstances } from "../../../shared/rules/grandwalker"
 import { setBattler } from "./battler"
 import { blockDestroyTolls, blockHeavyExhaustTolls, blockSpiritCoreTolls, blockSpiritCoreMoveTolls } from "../../../shared/block"
 import { payBlockSpiritCoreToll, payBlockSpiritCoreTolls } from "./blockSpiritCoreToll"
@@ -7,6 +8,7 @@ import { heavyExhaustBlockToll, payBlockHeavyExhaustTolls } from "./blockHeavyEx
 import { applyCoreCapExcess } from "./coreCap"
 import { settleRuleProcessing } from "./ruleProcessing"
 import { soulCorePaymentError } from "../../../shared/cost"
+import { isEffectPayPaid } from "../../../shared/rules/effectPay"
 import { isDestroyWaiting, isReturnWaiting } from "../../../shared/rules/waiting"
 import { summonPayPlan } from "./summonCores"
 import { payMagicCostThenResolve } from "./magic/payThenResolve"
@@ -82,6 +84,7 @@ import { resumeBattleCompare, resumeBattleResolution, resumeLifeDamageResolution
 import { newRecordScope } from "./record"
 import { levelStillMet, sourceAtLevels } from "./levelRecheck"
 import { resolveKagemushaChoice, runKagemushaStep } from "./kagemusha"
+import { resolveZeroCounterChoice } from "./zeroCounter"
 import { applyActionTaxNegateChoice, declineActionTaxNegateChoice } from "./actionTaxNegate"
 import { applySummonEffectTakeover } from "./summonEffectTakeover"
 
@@ -123,7 +126,7 @@ function applyCostPayDecline(state: GameState, pending: PendingChoice): void {
         if (inst) setKyoshuUsed(state, inst, decline.kyoshu.keyword ?? "kyoshu", decline.kyoshu.used)
     }
     if (decline.assistNexusInstanceId) {
-        const nexus = state.players[pid].field.nexuses.find((n) => n.instanceId === decline.assistNexusInstanceId)
+        const nexus = nexusInstances(state.players[pid]).find((n) => n.instanceId === decline.assistNexusInstanceId)
         if (nexus) nexus.isRested = false
     }
     if (decline.restoreSummonEffectInstanceId) {
@@ -580,7 +583,16 @@ function resolveChoiceInner(
             // 確認を出したあとにトラッシュが動いている可能性があるので、位置が食い違えばIDで取り直す
             const trash = state.players[info.pid].trashCards
             const index = trash[info.trashIndex] === info.cardId ? info.trashIndex : trash.lastIndexOf(info.cardId)
-            if (index !== -1) summonFreeFromTrashIndex(state, info.pid, getCard(info.cardId).name, index)
+            if (index !== -1) {
+                const summonOpts =
+                    isEffectPayPaid(info.pay) || info.then !== undefined
+                        ? {
+                              ...(isEffectPayPaid(info.pay) ? { effectPay: info.pay } : {}),
+                              ...(info.then !== undefined ? { then: info.then } : {}),
+                          }
+                        : undefined
+                summonFreeFromTrashIndex(state, info.pid, getCard(info.cardId).name, index, summonOpts)
+            }
         } else {
             log(state, `${getCard(info.cardId).name}：トラッシュから召喚しなかった。`)
         }
@@ -590,7 +602,7 @@ function resolveChoiceInner(
 
     // 戻し待機中の任意の「フィールドに残る」（alsoOnReturn＋optional）の確認。action は解決しない
     if (pending.bounceStayChoice) {
-        const err = applyBounceStayChoice(state, pending, option, flushBounces)
+        const err = applyBounceStayChoice(state, pending, option, flushBounces, cardIndex)
         if (err) return err
         if (state.winner) return null
         return finishChoiceResolution(state, pending.pid)
@@ -760,6 +772,14 @@ function resolveChoiceInner(
         if (option !== undefined) {
             applyNexusReviveConfirm(state, entry)
         }
+        if (state.winner) return null
+        return finishChoiceResolution(state, pending.pid)
+    }
+
+    // 【ゼロカウンター】の提示・追加提示・解決順（#2147）
+    if (pending.zeroCounter) {
+        const err = resolveZeroCounterChoice(state, pending, option)
+        if (err) return err
         if (state.winner) return null
         return finishChoiceResolution(state, pending.pid)
     }

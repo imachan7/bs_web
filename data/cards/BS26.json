@@ -184,6 +184,7 @@
    {
     "id": "BS26-003-e1",
     "kind": "freeSummonFromHand",
+    "pay": "free",
     "event": "ownUTriggerGuarded",
     "levels": null
    },
@@ -2277,6 +2278,7 @@
    {
     "id": "BS26-028-e1",
     "kind": "freeSummonFromHand",
+    "pay": "free",
     "event": "ownSpiritDestroyed",
     "levels": null,
     "cause": {
@@ -5401,6 +5403,7 @@
   "cardId": "BS26-064",
   "name": "ガイナロック大渓谷",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "red"
   ],
@@ -5471,6 +5474,7 @@
   "cardId": "BS26-065",
   "name": "超新星の輝き",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "red"
   ],
@@ -5544,6 +5548,7 @@
   "cardId": "BS26-066",
   "name": "嘆きの街トロメア",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "purple"
   ],
@@ -5606,6 +5611,7 @@
   "cardId": "BS26-067",
   "name": "アルバ大草原",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "green"
   ],
@@ -5698,6 +5704,7 @@
   "cardId": "BS26-068",
   "name": "時空結合点A-01",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "white"
   ],
@@ -5754,6 +5761,7 @@
   "cardId": "BS26-069",
   "name": "ノーランディ絶対防衛線",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "white"
   ],
@@ -5827,6 +5835,7 @@
   "cardId": "BS26-070",
   "name": "ソルージュの丘",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "yellow"
   ],
@@ -5897,6 +5906,7 @@
   "cardId": "BS26-071",
   "name": "雷海域",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "blue"
   ],

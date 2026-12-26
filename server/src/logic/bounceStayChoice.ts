@@ -7,7 +7,7 @@ import { entryActive } from "../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../shared/coverage"
 import type { CardInstance, EffectDef, GameState, PendingChoice, PlayerId, ResumeFrame } from "../type"
 import { currentLevel, findBattler, findNexus, getCard, log, pushResumeFrames, suspend } from "./GameState"
-import { canPayDiscardUnderOne, canPayVoidOneToSelf, payDiscardUnderOne, payVoidOneToSelf } from "./reviveCostHelpers"
+import { canPayDiscardUnderOne, canPayTrashNonSoulOneToLife, canPayVoidOneToLife, canPayVoidOneToSelf, payDiscardUnderOne, payTrashNonSoulOneToLife, payVoidOneToLife, payVoidOneToSelf, startReviveSummonSpiritFromHand, summonSpiritFromHandCandidates } from "./reviveCostHelpers"
 import { canPayOwnLifeAnyToLeaving, startOwnLifeAnyToLeaving } from "./reviveLifeDistribute"
 
 type ReviveEffect = Extract<EffectDef, { kind: "reviveOnDestroy" }>
@@ -35,7 +35,10 @@ function canPayBounceStayCost(state: GameState, ownerPid: PlayerId, inst: CardIn
     if (cost === undefined) return true
     if (cost.discardUnderOne === true) return canPayDiscardUnderOne(inst) === null
     if (cost.voidOneToSelf === true) return canPayVoidOneToSelf(state, ownerPid, inst, source) === null
+    if (cost.voidOneToLife === true) return canPayVoidOneToLife(state, ownerPid, inst, source) === null
+    if (cost.trashNonSoulOneToLife === true) return canPayTrashNonSoulOneToLife(state, ownerPid) === null
     if (cost.ownLifeAnyToLeaving === true) return canPayOwnLifeAnyToLeaving(state, ownerPid, source)
+    if (cost.summonSpiritFromHand !== undefined) return summonSpiritFromHandCandidates(state, ownerPid, inst, source, effect).length > 0
     return false
 }
 
@@ -44,6 +47,8 @@ function payBounceStayCost(state: GameState, ownerPid: PlayerId, inst: CardInsta
     if (cost === undefined) return true
     if (cost.discardUnderOne === true) return payDiscardUnderOne(state, ownerPid, inst)
     if (cost.voidOneToSelf === true) return payVoidOneToSelf(state, ownerPid, inst, source)
+    if (cost.voidOneToLife === true) return payVoidOneToLife(state, ownerPid, inst, source)
+    if (cost.trashNonSoulOneToLife === true) return payTrashNonSoulOneToLife(state, ownerPid, inst)
     return false
 }
 
@@ -141,6 +146,16 @@ export function suspendBounceStayChoiceIfNeeded(
             continue
         }
         if (!state.interactiveTargets) {
+            if (offer.effect.cost?.summonSpiritFromHand !== undefined) {
+                const indices = summonSpiritFromHandCandidates(state, offer.ownerPid, offer.inst, offer.source, offer.effect)
+                if (indices.length > 0) {
+                    queueBounceStayFlush(state, order, declined)
+                    startReviveSummonSpiritFromHand(state, offer.ownerPid, offer.inst, offer.source, offer.effect, "bounce", indices[0]!)
+                    return true
+                }
+                declined = [...declined, offer.key]
+                continue
+            }
             if (!applyBounceStay(state, offer.ownerPid, offer.inst, offer.source, offer.effect)) {
                 declined = [...declined, offer.key]
             }
@@ -179,9 +194,27 @@ export function applyBounceStayChoice(
     pending: PendingChoice,
     option: string | undefined,
     flush: (state: GameState, order?: string[], declined?: string[]) => void,
+    cardIndex?: number,
 ): string | null {
     const info = pending.bounceStayChoice
     if (!info) return "選択待ちが見つかりません"
+    if (pending.kind === "card") {
+        if (cardIndex === undefined || !(pending.cardIndices ?? []).includes(cardIndex)) return "選択できないカードです"
+        state.pendingChoice = null
+        const inst = findBattler(state.players[info.pid], info.instanceId)
+        const source =
+            findBattler(state.players[info.pid], info.sourceInstanceId) ??
+            findNexus(state.players[info.pid], info.sourceInstanceId) ??
+            effectSources(state, info.pid).find((s) => s.instanceId === info.sourceInstanceId)
+        const effect = getCard(info.sourceCardId).effects.find((e): e is ReviveEffect => e.kind === "reviveOnDestroy" && e.id === info.effectId)
+        if (inst && inst.waiting?.kind === "return" && source && effect && effect.cost?.summonSpiritFromHand !== undefined) {
+            queueBounceStayFlush(state, info.order, info.declined)
+            startReviveSummonSpiritFromHand(state, info.pid, inst, source, effect, "bounce", cardIndex)
+            return null
+        }
+        flush(state, info.order, info.declined)
+        return null
+    }
     if (option === undefined || !(pending.options ?? []).includes(option)) return "選択できない候補です"
     state.pendingChoice = null
     const key = offerKey(info.instanceId, info.sourceInstanceId, info.effectId)
@@ -197,6 +230,29 @@ export function applyBounceStayChoice(
         effectSources(state, info.pid).find((s) => s.instanceId === info.sourceInstanceId)
     const effect = getCard(info.sourceCardId).effects.find((e): e is ReviveEffect => e.kind === "reviveOnDestroy" && e.id === info.effectId)
     if (inst && inst.waiting?.kind === "return" && source && effect && canPayBounceStayCost(state, info.pid, inst, source, effect)) {
+        if (effect.cost?.summonSpiritFromHand !== undefined) {
+            const indices = summonSpiritFromHandCandidates(state, info.pid, inst, source, effect)
+            if (indices.length > 1 && state.interactiveTargets) {
+                suspend(state, {
+                    pid: info.pid,
+                    kind: "card",
+                    prompt: `${getCard(source.cardId).name}：召喚する手札のスピリット1枚を選んでください`,
+                    candidates: [],
+                    cardIndices: indices,
+                    optional: false,
+                    bounceStayChoice: info,
+                    action: { type: "noop" },
+                    selfInstanceId: inst.instanceId,
+                    sourceCardId: source.cardId,
+                })
+                return null
+            }
+            if (indices.length > 0) {
+                queueBounceStayFlush(state, info.order, info.declined)
+                startReviveSummonSpiritFromHand(state, info.pid, inst, source, effect, "bounce", indices[0]!)
+                return null
+            }
+        }
         applyBounceStay(state, info.pid, inst, source, effect)
     }
     flush(state, info.order, info.declined)

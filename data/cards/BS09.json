@@ -1713,6 +1713,7 @@
       {
         "id": "BS09-025-e1",
         "kind": "freeSummonFromHandOnDiscarded",
+        "pay": "free",
         "by": "opponentSpirit",
         "levels": null
       },
@@ -2406,6 +2407,7 @@
       {
         "id": "BS09-035-e1",
         "kind": "freeSummonFromHand",
+        "pay": "free",
         "event": "ownLifeLost",
         "cause": "opponentSpirit",
         "levels": null,
@@ -3749,6 +3751,7 @@
     "cardId": "BS09-055",
     "name": "転生の谷",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "red"
     ],
@@ -3824,6 +3827,7 @@
     "cardId": "BS09-056",
     "name": "星創られし場所",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "red"
     ],
@@ -3888,6 +3892,7 @@
     "cardId": "BS09-057",
     "name": "影潜む時計台",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "purple"
     ],
@@ -3949,6 +3954,7 @@
     "cardId": "BS09-058",
     "name": "魔本収められし書架",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "purple"
     ],
@@ -4019,6 +4025,7 @@
     "cardId": "BS09-059",
     "name": "翡翠の社",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "green"
     ],
@@ -4086,6 +4093,7 @@
     "cardId": "BS09-060",
     "name": "緑翼の大樹",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "green"
     ],
@@ -4150,6 +4158,7 @@
     "cardId": "BS09-061",
     "name": "巨獣守りし神域",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "white"
     ],
@@ -4226,6 +4235,7 @@
     "cardId": "BS09-062",
     "name": "ノルンの泉",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "white"
     ],
@@ -4289,6 +4299,7 @@
     "cardId": "BS09-063",
     "name": "花の宮殿",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "yellow"
     ],
@@ -4356,6 +4367,7 @@
     "cardId": "BS09-064",
     "name": "天駆ける方舟",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "yellow"
     ],
@@ -4440,6 +4452,7 @@
     "cardId": "BS09-065",
     "name": "名工集いし大工房",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "blue"
     ],
@@ -4520,6 +4533,7 @@
     "cardId": "BS09-066",
     "name": "目覚める要塞城",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "blue"
     ],

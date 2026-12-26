@@ -110,15 +110,15 @@ console.log("=== 2. F9：BS35-027 シルフィードハスキー（相手のト�
 
     assert(trashFrozen(s, "p2", RED_SPIRIT) === true, "相手のトラッシュのスピリットカードは凍結されている")
     assert(trashCardEffectsDisabled(s, RED_SPIRIT, "p2") === true, "相手のトラッシュのスピリットカードは効果を使えない")
-    assert(trashTakeableByEffect(s, RED_SPIRIT, "p2") === false, "相手のトラッシュのスピリットカードは効果で取り出せない")
+    assert(trashTakeableByEffect(s, RED_SPIRIT, "p2", "p2") === false, "相手のトラッシュのスピリットカードは効果で取り出せない")
 
     assert(trashFrozen(s, "p2", MAGIC_CARD) === false, "相手のトラッシュのマジックカードは凍結されない")
     assert(trashCardEffectsDisabled(s, MAGIC_CARD, "p2") === false, "相手のトラッシュのマジックカードは効果を使える")
-    assert(trashTakeableByEffect(s, MAGIC_CARD, "p2") === true, "相手のトラッシュのマジックカードは効果で取り出せる")
+    assert(trashTakeableByEffect(s, MAGIC_CARD, "p2", "p2") === true, "相手のトラッシュのマジックカードは効果で取り出せる")
 
     assert(trashFrozen(s, "p1", RED_SPIRIT) === false, "自分のトラッシュのスピリットカードは凍結されない")
     assert(trashCardEffectsDisabled(s, RED_SPIRIT, "p1") === false, "自分のトラッシュのスピリットカードは効果を使える")
-    assert(trashTakeableByEffect(s, RED_SPIRIT, "p1") === true, "自分のトラッシュのスピリットカードは効果で取り出せる")
+    assert(trashTakeableByEffect(s, RED_SPIRIT, "p1", "p1") === true, "自分のトラッシュのスピリットカードは効果で取り出せる")
 
     // 2-c. 実際に moveCards でトラッシュ回収を試す
     const p2HandBefore = s.players.p2.hand.length

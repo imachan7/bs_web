@@ -711,6 +711,7 @@
     "cardId": "BS16-063",
     "name": "釣魂台",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "purple"
     ],
@@ -786,6 +787,7 @@
     "cardId": "BS16-064",
     "name": "宙吊りの五行山",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "purple"
     ],

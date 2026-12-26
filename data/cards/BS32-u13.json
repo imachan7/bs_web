@@ -106,6 +106,7 @@
     "cardId": "BS32-070",
     "name": "芙蓉の五重塔",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "blue"
     ],
@@ -215,6 +216,7 @@
     "cardId": "BS32-071",
     "name": "No.26 キャピタルキャピタル",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "blue"
     ],

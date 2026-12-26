@@ -136,6 +136,7 @@
     "cardId": "BS34-067",
     "name": "王位継承籤",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "yellow"
     ],
@@ -229,6 +230,7 @@
     "cardId": "BS34-068",
     "name": "No.30 トータルソングマウンテン",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "yellow"
     ],

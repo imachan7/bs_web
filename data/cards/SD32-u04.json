@@ -412,6 +412,7 @@
     "cardId": "SD32-006",
     "name": "朱に染まる六天城",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "red"
     ],

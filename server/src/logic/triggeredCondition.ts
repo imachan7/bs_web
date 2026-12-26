@@ -2,6 +2,7 @@
 // 末尾の網羅検査で、型に軸を足して判定を書き忘れると型検査が落ちる。
 // 貸与された誘発（lendFrom）もここを通す（#1532 C-7）。貸与時の「このスピリット」は
 // 借りて実際にアタックした個体（selfInstance）で読む（selfHasBraveNamed の従来の読み方）。
+import { matchingGrandwalkers, referencedNexuses } from "../../../shared/rules/grandwalker"
 import type { CardInstance, EffectDef, GameState, PlayerId } from "../type"
 import type { SummonedFrom } from "../types/cardInstance"
 import { currentLevel, findInstanceAnywhere, getCard, opponentOf } from "./GameState"
@@ -22,11 +23,13 @@ import {
     ownAllHaveFamily,
     ownAllHaveTeam,
     ownFamilyNameKindsAtLeast,
+    ownFieldNameIncludes,
     ownFieldOnlyColor,
     ownFieldOnlySelfAndNamed,
     ownTeamAtLeast,
 } from "../../../shared/rules"
 import { selfHasSoulCore, soulCoreInZone } from "../../../shared/rules/soulCore"
+import { isYamiOugiKeyword, yamiOugiConditionIgnored } from "../../../shared/rules/bp"
 import { ownCardsOnlyColor } from "../../../shared/rules/symbols"
 import { inDateRange } from "../../../shared/rules/dateRange"
 import { countSymbols, countTrashColorSymbols, ownFieldOnlySymbolColor, ownTrashOnlySymbolColor } from "../../../shared/rules/symbols"
@@ -41,6 +44,8 @@ export interface TriggeredConditionCtx {
     byOpponent: boolean | undefined // 相手によって破壊／消滅したか
     blockedByDirectedTarget: boolean | undefined // 指定アタックの指定先によるブロックか
     paidOriginalCost: boolean | undefined // 軽減・無償・コスト変更なしで本来のコストを支払って召喚したか（BS37-XX01）
+    paidCost?: boolean | undefined // コストを支払って召喚したか（軽減0支払い・1コスト支払い召喚も含む。無償召喚は除く。BS44-048）
+    keyword?: string | undefined // 効果エントリの keyword（【闇奥義】条件無視が他の効果に波及しないよう判定に使う）
 }
 
 // 発生源（または self）の召喚元が一致するか（triggered.condition と IfCond の双方で共用）
@@ -72,7 +77,7 @@ export function triggeredConditionMet(
     if ("opponentNexusColorsAtLeast" in cond) {
         // 溶海竜プレシオスLv3：持ち主から見て相手フィールドのネクサスの色数（重複除く）が
         // opponentNexusColorsAtLeast 以上のときのみ発火
-        const oppNexuses = state.players[opponentOf(owner)].field.nexuses
+        const oppNexuses = referencedNexuses(state.players[opponentOf(owner)])
         const colors = new Set(oppNexuses.flatMap((n) => instColors(n)))
         return colors.size >= cond.opponentNexusColorsAtLeast
     } else if ("ownSpiritMatches" in cond) {
@@ -83,7 +88,9 @@ export function triggeredConditionMet(
         return (["p1", "p2"] as PlayerId[]).some((p) => fieldCandidates(state.players[p], filter).some((s) => matchesTarget(state, owner, s, filter, src.instanceId)))
     } else if ("ownFieldHasColorNexus" in cond) {
         // 天使キュリオ：発生源の持ち主のフィールドに指定色のネクサスがあるときのみ発火
-        return state.players[owner].field.nexuses.some((n) => instHasColor(n, cond.ownFieldHasColorNexus))
+        return referencedNexuses(state.players[owner]).some((n) => instHasColor(n, cond.ownFieldHasColorNexus))
+    } else if ("grandwalkers" in cond) {
+        return matchingGrandwalkers(state, owner, cond.grandwalkers).length > 0
     } else if ("targetSameLevelAsSelf" in cond) {
         // 剣竜ステゴラーサウルス：ブロックしてきたスピリット（targetInstanceId）のLvが
         // selfのLvと同じときのみ発火（未指定/不在なら発火しない）
@@ -217,11 +224,13 @@ export function triggeredConditionMet(
         // がcount以上のときのみ発火（BS13-048古代戦艦アルゴ・ゴレム：「古代戦艦」が4種類）
         const { nameContains, count} = cond.ownNexusNameKindsAtLeast
         const kinds = new Set(
-            state.players[owner].field.nexuses
+            referencedNexuses(state.players[owner])
             .filter((n) => cardNameContains(n, nameContains))
             .map((n) => getCard(n.cardId).name),
         )
         return kinds.size >= count
+    } else if ("ownFieldNameIncludes" in cond) {
+        return ownFieldNameIncludes(state, owner, cond.ownFieldNameIncludes)
     } else if ("ownFamilyNameKindsAtLeast" in cond) {
         // F14：指定系統の自分のスピリットの異なるカード名の種類数（BSC16-X01-3）
         return ownFamilyNameKindsAtLeast(state, owner, cond.ownFamilyNameKindsAtLeast)
@@ -242,7 +251,9 @@ export function triggeredConditionMet(
         const { ownFieldOnlyColor: color, spiritsOnly} = cond
         return ownFieldOnlyColor(state, owner, color, spiritsOnly === true)
     } else if ("ownCardsOnlyColor" in cond) {
-        // 【闇奥義・天獄】（BS42-X02-3）：指定ゾーンのカードがすべて指定色のみで合計 minCount 枚以上
+        // 【闇奥義・天獄】（BS42-X02-3）：指定ゾーンのカードがすべて指定色のみで合計 minCount 枚以上。
+        // BS44-053 Lv3（ignoreYamiOugiCondition）が場にあれば自分のスピリットの【闇奥義】の条件だけを無視する（Q7232・Q7233）
+        if (selfInstance !== null && getCard(selfInstance.cardId).type === "spirit" && isYamiOugiKeyword(ctx.keyword) && yamiOugiConditionIgnored(state, owner)) return true
         return ownCardsOnlyColor(state, owner, cond.ownCardsOnlyColor)
     } else if ("ownFieldOnlySymbolColor" in cond) {
         // 【輝石奥義・天】（F10）：シンボルが指定色だけ＋その色が count 個以上（Q6468・Q6469）
@@ -250,6 +261,10 @@ export function triggeredConditionMet(
             ownFieldOnlySymbolColor(state, owner, cond.ownFieldOnlySymbolColor) &&
             countSymbols(state.players[owner], [cond.ownColorSymbolsAtLeast.color]) >= cond.ownColorSymbolsAtLeast.count
         )
+    } else if ("ownOtherColorSymbolsAtLeast" in cond) {
+        // F46-19（BS46-062）：発生源自身を除いた自分のフィールド（ネクサス・手元シンボル含む）の指定色シンボル数
+        const exclude = new Set<string>([src.instanceId])
+        return countSymbols(state.players[owner], [cond.ownOtherColorSymbolsAtLeast.color], false, false, undefined, exclude) >= cond.ownOtherColorSymbolsAtLeast.count
     } else if ("ownTrashOnlySymbolColor" in cond) {
         // 【輝石奥義・地】（BS41-CP02）：トラッシュの印刷シンボルが指定色だけ＋その色が count 個以上（Q6662）
         return (
@@ -281,6 +296,8 @@ export function triggeredConditionMet(
         return isCombinedWithSymbollessBrave(state, owner, selfInstance)
     } else if ("paidOriginalCost" in cond) {
         return ctx.paidOriginalCost === true
+    } else if ("paidCost" in cond) {
+        return ctx.paidCost === true
     } else if ("dateRange" in cond) {
         return inDateRange(state.matchDate, cond.dateRange)
     } else if ("selfSummonedFrom" in cond) {

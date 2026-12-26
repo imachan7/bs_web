@@ -1,4 +1,5 @@
 // ターン進行・フェーズ遷移の制御
+import { nexusInstances, referencedNexuses } from "../../../shared/rules/grandwalker"
 import { clearAttacker } from "./battler"
 import { noteCoverage } from "../../../shared/coverage"
 import { unknownCondition } from "../../../shared/unknownCondition"
@@ -163,15 +164,15 @@ function refreshStepCore(state: GameState, pid: PlayerId, withStepRecords: boole
     // リフレッシュステップの制限（BS11-X04 宝瓶神機アクア・エリシオン）
     const limits = refreshRestrictionsFor(state)
     // ループ中の回復で場が変わっても、ステップ開始時点の判定を使う
-    const stepBlocked = new Set([...battlers(player), ...player.field.nexuses].filter((i) => refreshBlockedByRule(state, pid, i, { by: "step" })).map((i) => i.instanceId))
+    const stepBlocked = new Set([...battlers(player), ...nexusInstances(player)].filter((i) => refreshBlockedByRule(state, pid, i, { by: "step" })).map((i) => i.instanceId))
     let firstRefreshed: CardInstance | undefined
-    for (const inst of [...battlers(player), ...player.field.nexuses]) {
+    for (const inst of [...battlers(player), ...nexusInstances(player)]) {
         // noRefresh（スクルディア Lv1-2 の自分自身）を持つスピリットはこのステップで回復しない
         if (activeConstraints(state, pid, inst).some((c) => c.type === "noRefresh")) continue
         // 「次のリフレッシュステップで回復できない」（BS11-055）
         // all:true はルールとして置くので、発揮後に場に出たスピリットにも効く（SEMANTICS_AUDIT §3.12）
-        if (nextRefresh.some((r) => r.content.some((c) => c.type === "cantRefresh") && ((r.target.kind === "instance" && r.target.instanceId === inst.instanceId) || (r.target.kind === "rule" && !player.field.nexuses.includes(inst) && matchesTarget(state, pid, inst, r.target.filter, r.target.selfInstanceId))))) continue
-        const isNexus = player.field.nexuses.includes(inst)
+        if (nextRefresh.some((r) => r.content.some((c) => c.type === "cantRefresh") && ((r.target.kind === "instance" && r.target.instanceId === inst.instanceId) || (r.target.kind === "rule" && !nexusInstances(player).includes(inst) && matchesTarget(state, pid, inst, r.target.filter, r.target.selfInstanceId))))) continue
+        const isNexus = nexusInstances(player).includes(inst)
         if (stepBlocked.has(inst.instanceId)) continue
         // 「合体していないスピリットは1体しか回復できない」ときは、ここでは回復させず
         // ステップ誘発のあとにまとめて1体だけ選ばせる（turnStartSegments の refresh）
@@ -253,6 +254,7 @@ function turnStartSegments(state: GameState): (() => void)[] {
         () => {
             state.phase = "draw"
             state.drawStepSkipped = false
+            state.drawStepExtraCount = 0
             if (stepSkippedByRule(state, pid, "draw")) return
             fireStepTriggers(state, "draw", undefined, "enter", "before")
         },
@@ -266,7 +268,7 @@ function turnStartSegments(state: GameState): (() => void)[] {
             if (state.drawStepSkipped) {
                 log(state, `${player.name}は効果のコストとしてドローしなかった。`)
             } else {
-                draw(state, pid, 1 + drawStepBonusFor(state, pid), true)
+                draw(state, pid, 1 + drawStepBonusFor(state, pid) + (state.drawStepExtraCount ?? 0), true)
             }
             if (state.winner) return // デッキ切れ敗北時はステップ誘発を発火させない
             fireStepTriggers(state, "draw", undefined, "enter", "after")
@@ -493,7 +495,7 @@ export function runExtraStep(state: GameState, option: string, afterExtraStep?: 
 // ownFieldOnlyColor はアルティメットを見ないので、ここでは battlers＋nexuses で見る
 function ownFieldStrictlyOnlyColor(state: GameState, pid: PlayerId, color: Color): boolean {
     const player = state.players[pid]
-    const insts = [...battlers(player), ...player.field.nexuses]
+    const insts = [...battlers(player), ...referencedNexuses(player)]
     if (insts.length === 0) return false
     return insts.every((inst) => {
         const colors = instColors(inst)
@@ -504,7 +506,7 @@ function ownFieldStrictlyOnlyColor(state: GameState, pid: PlayerId, color: Color
 // 自分の場のスピリット／アルティメット／ネクサスに指定したカード名がすべて揃っているか（完全一致）
 function ownFieldHasNames(state: GameState, pid: PlayerId, names: string[]): boolean {
     const player = state.players[pid]
-    const insts = [...battlers(player), ...player.field.nexuses]
+    const insts = [...battlers(player), ...referencedNexuses(player)]
     return names.every((name) => insts.some((inst) => getCard(inst.cardId).name === name))
 }
 
@@ -561,7 +563,7 @@ function extraStepSources(state: GameState, excludedKeys: readonly string[] = []
     const player = state.players[state.turnPlayer]
     const seen = new Set<string>(excludedKeys)
     const out: ExtraStepCandidate[] = []
-    for (const inst of [...battlers(player), ...player.field.nexuses]) {
+    for (const inst of [...battlers(player), ...nexusInstances(player)]) {
         const level = currentLevel(inst).level
         for (const effect of getCard(inst.cardId).effects) {
             if (effect.kind !== "extraStepAfterAttackStep") continue
@@ -920,7 +922,7 @@ export function endTurn(state: GameState, from: EndTurnStage = "start"): void {
     // このターン限りの全体制約（ヘビィゲート）もリセット
     // バトル限定の記録も、バトルが成立しないまま終わる経路のためにここで消す
     // 「次のリフレッシュステップで」等の記録だけはターンをまたいで残す（ただしこのターンプレイヤーの skipSteps はターン終了で消費）
-    state.timedEffects = state.timedEffects.filter((r) => !isSkipStepsRecord(r, state.turnPlayer) && (r.until === "game" || r.until === "nextRefresh" || r.until === "nextOpponentRefreshEnd" || r.until === "nextOpponentAttackStep" || r.until === "nextOwnStart" || (r.until === "nextOpponentTurn" && r.ownerPid === state.turnPlayer)))
+    state.timedEffects = state.timedEffects.filter((r) => !isSkipStepsRecord(r, state.turnPlayer) && (r.until === "game" || r.until === "nextRefresh" || r.until === "nextOpponentRefreshEnd" || r.until === "nextOpponentAttackStep" || r.until === "nextOwnStart" || ((r.until === "nextOpponentTurn" || r.until === "nextOpponentEndStep") && r.ownerPid === state.turnPlayer)))
     refreshLevelAsOverrides(state)
     delete state.extraStepAfterAttackUsed
     delete state.extraMainStep
@@ -1037,9 +1039,8 @@ export function endTurnSkippingEndStep(state: GameState): void {
 // pid の「次のリフレッシュステップで」の記録（寿命 nextRefresh）を一覧から取り除いて返す。
 // 対象はそのプレイヤー自身か、そのプレイヤーのフィールドにいる個体。場を離れた個体への記録もここで捨てる
 function consumeNextRefreshRecords(state: GameState, pid: PlayerId): TimedRecord[] {
-    const field = state.players[pid].field
-    const onField = new Set([...battlers(state.players[pid]), ...field.nexuses].map((i) => i.instanceId))
-    const anyField = new Set((["p1", "p2"] as PlayerId[]).flatMap((p) => [...battlers(state.players[p]), ...state.players[p].field.nexuses].map((i) => i.instanceId)))
+    const onField = new Set([...battlers(state.players[pid]), ...nexusInstances(state.players[pid])].map((i) => i.instanceId))
+    const anyField = new Set((["p1", "p2"] as PlayerId[]).flatMap((p) => [...battlers(state.players[p]), ...nexusInstances(state.players[p])].map((i) => i.instanceId)))
     const mine = (r: TimedRecord): boolean =>
         r.until === "nextRefresh" &&
         !(isSkipStepsRecord(r, pid) && r.content.some((c) => c.type === "playerRule" && c.rule.type === "skipSteps" && c.rule.steps.includes("main"))) &&

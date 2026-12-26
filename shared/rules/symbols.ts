@@ -1,5 +1,6 @@
 // シンボルの数と色（shared/rules.ts から分割。判定の規約は shared/rules.ts 冒頭）
 
+import { referencedNexuses } from "./grandwalker"
 import type {
     CardData,
     CardInstance,
@@ -38,10 +39,10 @@ export function tegamotoFieldSymbols(player: BoardPlayer): SymbolMark[] {
     return tegamotoFieldSymbolUnits(player).flat()
 }
 
-// 極は色ではないので、色を見る所（「◯のシンボルがある」・シンボルの色・色を写す）はこれで除く。
-// シンボルの数（ライフを減らす数・instanceSymbolCount）は極も1つと数えるので通さない
+// 極と神は色ではないので、色を見る所（「◯のシンボルがある」・シンボルの色・色を写す）はこれで除く。
+// シンボルの数（ライフを減らす数・instanceSymbolCount）は極・神も1つと数えるので通さない
 export function onlyColors(marks: readonly SymbolMark[]): Color[] {
-    return marks.filter((s): s is Color => s !== "ultimate")
+    return marks.filter((s): s is Color => s !== "ultimate" && s !== "god")
 }
 
 // 置き換え継続効果（colorOverrideContinuous）と色の追加（colorsAsContinuous・timedColors）の優先を1か所で決める。
@@ -133,8 +134,7 @@ function symbolUnitsOf(inst: CardInstance, forSummon = false, summonedCard?: Car
         ...(inst.timedSymbolsAdded ?? []).map((s): SymbolMark[] => (typeof s === "string" ? [s] : [...s.anyOf])),
     ]
     for (const c of inst.timedSymbolLoss ?? []) {
-        // 神シンボルは現プールのカードが持たないので findIndex が -1 になり無変化
-        const idx = units.findIndex((u) => u.includes(c as SymbolMark))
+        const idx = units.findIndex((u) => u.includes(c))
         if (idx >= 0) units.splice(idx, 1)
     }
     if (inst.symbolsZeroContinuous) {
@@ -169,7 +169,7 @@ export function instanceSymbolMarks(inst: CardInstance): SymbolMark[] {
 export function ownFieldOnlySymbolColor(board: Board, pid: PlayerId, color: Color): boolean {
     const p = board.players[pid]
     let hasColor = false
-    for (const inst of [...p.field.spirits, ...p.field.ultimates, ...p.field.nexuses]) {
+    for (const inst of [...p.field.spirits, ...p.field.ultimates, ...referencedNexuses(p)]) {
         if (inst.colorless) continue
         const { units } = symbolUnitsOf(inst)
         if (units.length === 0) continue
@@ -188,6 +188,32 @@ export function ownFieldOnlySymbolColor(board: Board, pid: PlayerId, color: Colo
         hasColor = true
     }
     return hasColor
+}
+
+// 自分のフィールドにあるシンボルすべてが allowed（色・極・神）だけか（BS46-058-2：「黄/神シンボルしかなければ」）。
+// シンボルを持たないカード・無色化個体は妨げにならない。シンボルが1つも無ければ false
+export function ownFieldSymbolsOnly(board: Board, pid: PlayerId, allowed: readonly SymbolMark[]): boolean {
+    const p = board.players[pid]
+    let hasAny = false
+    for (const inst of [...p.field.spirits, ...p.field.ultimates, ...referencedNexuses(p)]) {
+        if (inst.colorless) continue
+        const { units } = symbolUnitsOf(inst)
+        if (units.length === 0) continue
+        for (const u of units) {
+            for (const sym of u) {
+                if (!allowed.includes(sym)) return false
+                hasAny = true
+            }
+        }
+        for (const g of grantedColorsOf(inst)) {
+            if (!allowed.includes(g)) return false
+        }
+    }
+    for (const sym of tegamotoFieldSymbols(p)) {
+        if (!allowed.includes(sym)) return false
+        hasAny = true
+    }
+    return hasAny
 }
 
 // 自分のトラッシュにあるカードに印刷されたシンボルが指定色だけか（Q6662：他色シンボル・究極シンボルが
@@ -231,7 +257,7 @@ export function ownCardsOnlyColor(
             const fieldCards = [
                 ...p.field.spirits,
                 ...p.field.ultimates,
-                ...p.field.nexuses,
+                ...referencedNexuses(p),
                 ...p.field.combinedBraves,
                 ...p.field.magics,
             ]
@@ -268,10 +294,11 @@ export function instanceSymbolUnits(inst: CardInstance): Color[][] {
     const { units, fixed } = symbolUnitsOf(inst)
     const extra = fixed ? 0 : inst.timedExtraSymbols ?? 0
     const all = extra > 0 && units[0] !== undefined ? [...units, ...Array.from({ length: extra }, () => units[0]!)] : units
+    // 究極シンボルは「◯色としても扱う」カードの上でも色を持たない。神シンボルは付与色を持つ（どちらも expandSymbolUnit と同じ）
     return all
-        .map((u) => onlyColors(u))
+        .filter((u) => !(u.length === 1 && u[0] === "ultimate"))
+        .map((u) => [...new Set([...onlyColors(u), ...granted])])
         .filter((u) => u.length > 0)
-        .map((u) => [...new Set([...u, ...granted])])
 }
 
 // 合体スピリット全体のシンボルの色（BS21_PLAN §3 の N7）。instanceSymbolColors は braveComposite の
@@ -314,7 +341,7 @@ function expandSymbolUnit(u: SymbolMark[], granted: Color[], ultimateAs: Color[]
 // excludeInstanceIds は symbolWhenSummoning の mode:"replace"／"alsoColors" で別途数える個体（BS42-038・081）
 export function countSymbols(player: BoardPlayer, colors: SymbolMark[], forSummon = false, skipGranted = false, summonedCard?: CardData, excludeInstanceIds?: ReadonlySet<string>): number {
     let count = 0
-    const all = [...player.field.spirits, ...player.field.ultimates, ...player.field.nexuses]
+    const all = [...player.field.spirits, ...player.field.ultimates, ...referencedNexuses(player)]
     for (const inst of all) {
         if (excludeInstanceIds?.has(inst.instanceId)) continue
         // 待機状態（破壊・消滅・戻す）のシンボルも軽減に使える（待機状態の統一。PENDING_STATE.md §1）
@@ -361,9 +388,10 @@ export function symbolUnitsForInstance(inst: CardInstance, forSummon = false, su
     return units
 }
 
-// シンボル1単位（満たせる色の集合）を記録用の単一値または { anyOf } に畳む（究極シンボルは "ultimate" を維持）
+// シンボル1単位（満たせる色の集合）を記録用の単一値または { anyOf } に畳む（究極・神は印を維持する。付与色は写さない）
 export function symbolUnitToEntry(unit: readonly SymbolMark[]): SymbolMark | { anyOf: Color[] } {
     if (unit.includes("ultimate")) return "ultimate"
+    if (unit.includes("god")) return "god"
     const colors = onlyColors(unit)
     return colors.length === 1 ? colors[0]! : { anyOf: colors }
 }
@@ -372,7 +400,7 @@ export function symbolUnitToEntry(unit: readonly SymbolMark[]): SymbolMark | { a
 // 1つのシンボルで軽減シンボル複数は満たせないので、countSymbols(skipGranted) と対にして、どの色に当てるかは呼び出し側が最適に割り当てる
 export function flexibleSymbolUnits(player: BoardPlayer, forSummon = false, summonedCard?: CardData, excludeInstanceIds?: ReadonlySet<string>): SymbolMark[][] {
     const units: SymbolMark[][] = []
-    for (const inst of [...player.field.spirits, ...player.field.ultimates, ...player.field.nexuses]) {
+    for (const inst of [...player.field.spirits, ...player.field.ultimates, ...referencedNexuses(player)]) {
         if (excludeInstanceIds?.has(inst.instanceId)) continue
         if (inst.colorless) continue
         for (const unit of symbolUnitsForInstance(inst, forSummon, summonedCard)) {
@@ -390,7 +418,7 @@ export function flexibleSymbolUnits(player: BoardPlayer, forSummon = false, summ
 // 純粋な究極シンボルは数えないが、色としても扱う究極シンボル（ultimateSymbolAsContinuous）はその色として数える
 // 自分のフィールドのカードと、フィールドのものとして扱う手元のシンボル（tegamotoSymbolAsField）
 export function ownSymbolColorUnits(player: BoardPlayer): Color[][] {
-    const units = symbolColorUnitsOf([...player.field.spirits, ...player.field.ultimates, ...player.field.nexuses])
+    const units = symbolColorUnitsOf([...player.field.spirits, ...player.field.ultimates, ...referencedNexuses(player)])
     for (const unit of tegamotoFieldSymbolUnits(player)) {
         const c = onlyColors(unit)
         if (c.length > 0) units.push(c)

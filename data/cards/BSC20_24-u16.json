@@ -42,6 +42,7 @@
       {
         "id": "BSC22-049-e1",
         "kind": "freeSummonFromHand",
+        "pay": "free",
         "event": "ownSpiritDestroyed",
         "levels": null,
         "cause": {
@@ -98,6 +99,7 @@
     "cardId": "BSC22-102",
     "name": "主無き古城",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "purple"
     ],
@@ -174,6 +176,7 @@
     "cardId": "BSC22-103",
     "name": "命を吸う沼",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "purple"
     ],
@@ -266,6 +269,7 @@
     "cardId": "BSC22-104",
     "name": "千本槍の古戦場",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "purple"
     ],
@@ -358,6 +362,7 @@
     "cardId": "BSC22-105",
     "name": "魔帝の墓標",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "purple"
     ],

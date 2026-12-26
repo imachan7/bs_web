@@ -1,6 +1,7 @@
 // 「〜することで〜する」の汎用の器（COST_MODEL.md §1）。cost・thenとも書いてある数どおりに
 // 解決できるときだけ発揮する。判定を通すのはこのファイルだけの責務で、実際の解決は
 // 各typeの既存ハンドラへ resolveInOrder 経由でそのまま委譲する（sequenceと同じ frame の作り方）。
+import { nexusInstances } from "../../../../shared/rules/grandwalker"
 import { burstActivationBlockedFor, burstCardIgnoresEffects, markSummonEffectResolved } from "../keywords/burst"
 import { costExhaustLocked } from "../../../../shared/rules/constraints"
 import { bounceDenial } from "../bounceGate"
@@ -25,6 +26,8 @@ import { exhaustNexus } from "../state/exhaust"
 import { kyoshuAlternativePays, kyoshuLimitOf, kyoshuUsedOf, setKyoshuUsed } from "../keywords/kyoshu"
 import { destroyBraveHostCandidates } from "../braveTargetGate"
 import { canPayLife, lifeCostQuery, lifeLossAllowed } from "../lifeGate"
+import { grandwalkerTakeableCores, matchingGrandwalkers } from "../../../../shared/rules/grandwalker"
+import { coreIntakeRefused } from "../../../../shared/rules/coreIntake"
 import { cardIsType, canDiscardHand, effectiveBp, hasGlobalConstraint, hasNexusEffectImmunity, isEndStepLocked, instBaseCost, instColors, matchesFamilyFilter, matchesTarget, noteHeldKeyword, bravesOf, hostsOf, refreshBlockedByRule, refreshByEffectDenial, battlers, timedPlayerRules, directAttackFilterOf, mustBeAttackTargetIds, ownBurstDiscardBlocked } from "../../../../shared/rules"
 import { matchesDirectedAttackFilter } from "../../../../shared/block"
 import { budgetDestroyHasTarget, destroyCandidateCountForPay, destroyNexusCandidateCountForPay, enemyDestroyCandidatesForPay, ownSideDestroyCandidates, reviveLastDestroyedNexusBlockReason } from "./destroy"
@@ -43,6 +46,7 @@ import { summonDenial } from "../summonGate"
 import { fieldCoresSpendable, moveCardCandidates, moveCardsPayable } from "./moveCards"
 import { moveSoulCoreDestinationCandidates, moveSoulCoreFromFilterOk, moveSoulCoreSourceInstance, swapLifeSoulCoreWithSelfCoreAllowed } from "./soulCoreEffects"
 import { fuuinDenial } from "../keywords/fuuinGate"
+import { usableGrandwalkerSkills, withSkillActivated } from "../grandwalker/skill"
 import { canPayFreeSummonSurcharge } from "../summonSurcharge"
 import { combineOwnBraveFilteredCandidates, combineOwnBraveHostIds } from "./braveActions"
 import { braveCombineOntoSelfCandidates } from "../../../../shared/rules/activation"
@@ -61,6 +65,7 @@ import { lastBurstAction } from "./repeatBurst"
 import { grantedTargetKinds } from "../targetKindsGrant"
 import { ownHandDiscardModFor } from "./drawDiscard"
 import { handCardSelfImmune, handImmuneFor } from "../../../../shared/rules/handImmunity"
+import { cardSelfImmuneInZone } from "../../../../shared/rules/cardSelfImmunity"
 import { magicFreeUseCandidates } from "./tegamoto"
 import { kourinByEffectViable } from "../keywords/kourinByEffect"
 import { isMoveKourinOriginAdd, moveKourinOriginAddPayable } from "../keywords/kourinAdd"
@@ -81,20 +86,28 @@ import type { Board } from "../../../../shared/board"
 // 手札・バースト・手元の破棄が払えるか（判定表の discard から呼ぶ）
 function discardPayable(state: GameState, owner: PlayerId, action: Extract<EffectAction, { type: "discard"; from: "hand" | "burst" | "tegamoto" | "handAndTegamoto" }>, srcColors: Color[] | undefined, srcType: CardType | undefined): boolean {
     if (action.side === "either") {
-        return state.players[owner].tegamoto.length + state.players[opponentOf(owner)].tegamoto.length >= action.count
+        const opp = opponentOf(owner)
+        const ownN = state.players[owner].tegamoto.filter((id) => !cardSelfImmuneInZone(state, owner, id, "tegamoto", owner)).length
+        const oppN = state.players[opp].tegamoto.filter((id) => !cardSelfImmuneInZone(state, opp, id, "tegamoto", owner)).length
+        return ownN + oppN >= action.count
     }
     const pids: PlayerId[] =
         action.side === "both" ? [owner, opponentOf(owner)] : [action.forcedTargetPid ?? (action.side === "own" ? owner : opponentOf(owner))]
     return pids.every((pid) => {
         const p = state.players[pid]
         if (action.from === "burst") return p.burst !== null
-        if (action.from === "tegamoto") return p.tegamoto.length >= 1
+        if (action.from === "tegamoto") {
+            if (action.count === "all" && p.tegamoto.some((id) => cardSelfImmuneInZone(state, pid, id, "tegamoto", owner))) return false
+            const tegN = p.tegamoto.filter((id) => !cardSelfImmuneInZone(state, pid, id, "tegamoto", owner)).length
+            return tegN >= (typeof action.count === "number" ? action.count : 1)
+        }
         // 相手の手札が効果を受けない状態なら手札は破棄できないので「ことで」が成立しない（BS30-083-1。#968）。
-        // 自分の手札（pid === owner）は自分の効果では防がない。手元は耐性の対象外なので handAndTegamoto は手元だけで判定する
+        // 自分の手札（pid === owner）は自分の効果では防がない。手元もカード自身耐性（S7）を見る
         const handImmune = pid !== owner && handImmuneFor(state, pid, srcType)
         if (action.from === "handAndTegamoto") {
             const handCount = handImmune ? 0 : p.hand.filter((id) => !(pid !== owner && handCardSelfImmune(state, pid, id))).length
-            return handCount + p.tegamoto.length >= 1
+            const tegCount = p.tegamoto.filter((id) => !cardSelfImmuneInZone(state, pid, id, "tegamoto", owner)).length
+            return handCount + tegCount >= 1
         }
         if (handImmune) return false
         if (action.downToOrLess !== undefined) {
@@ -132,6 +145,7 @@ export const PAYABLE_TYPES = [
     "discardUnder", "moveKourinOrigin", "endAttackStepAfterBattle", "endBattle", "destroyBrave", "activateBurstIgnoringCondition",
     "remainOnFieldSelf", "revealOpen", "peekOwnDeckTop", "openBothSummon", "combineOwnBrave", "skipHostUTrigger", "lineUp", "loseGame", "fireSoulDrives",
     "magicFreeUseFromHandOrTegamoto", "directAttack", "negateOpponentEffectsOnOwnOne", "moveCoresFromSpirit", "fireEffect", "extraTurnAfterThis", "swapOpponentSteps", "useAccel", "useChangeFree", "fireLastMovedTrigger", "excludeDeckAndTrash",
+    "grandwalkerCores", "placeGrandwalkerCores", "takeGrandwalkerCores", "useGrandwalkerSkill", "chooseActionMode", "returnLastUsedMagicToHand", "addDrawStepCount", "redirectUsedMagic", "endCurrentStep",
 ] as const
 
 type Checker = (state: GameState, owner: PlayerId, self: CardInstance | null, action: EffectAction, srcColors: Color[] | undefined, srcType: CardType | undefined, eventTarget?: string) => boolean
@@ -225,6 +239,7 @@ export function removePendingHostUTrigger(state: GameState, owner: PlayerId, sel
 }
 
 const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
+    addDrawStepCount: () => true,
     draw: (state, owner, self, action, _srcColors, srcType) => {
         if (action.type !== "draw") return false
         const count =
@@ -250,6 +265,7 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     },
     toTegamoto: (state, owner, _self, action) => {
         if (action.type !== "toTegamoto") return false
+        if ("side" in action) return state.players[opponentOf(owner)].hand.length >= action.count
         return action.count === "any" || state.players[owner].hand.filter((id) => matchesPick(id, action.pick, zoneCardCostAs(state, owner, getCard(id), "hand"), undefined, state, owner, undefined, "hand")).length >= action.count
     },
     // バースト条件を無視して発動：セット中のバーストが、filter の盤面に依らない軸（種類・名前など）に合うこと。
@@ -257,14 +273,17 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     activateBurstIgnoringCondition: (state, owner, _self, action) => {
         if (action.type !== "activateBurstIgnoringCondition") return false
         const { maxCostAsPaid: _mc, sameColorAsPaid: _sc, ...rest } = action.filter ?? {}
-        if (action.from === "hand") {
-            return state.players[owner].hand.some((id) => getCard(id).effects.some((e) => e.kind === "burst") && matchesPick(id, { ...rest, hasBurst: true }, zoneCardCostAs(state, owner, getCard(id), "hand"), undefined, state, owner, undefined, "hand"))
-        }
-        if (action.from !== "set") return false
+        const handOk = state.players[owner].hand.some((id) => getCard(id).effects.some((e) => e.kind === "burst") && matchesPick(id, { ...rest, hasBurst: true }, zoneCardCostAs(state, owner, getCard(id), "hand"), undefined, state, owner, undefined, "hand"))
+        if (action.from === "hand") return handOk
+        if (action.from !== "set" && action.from !== "handOrSet") return false
         const burstId = state.players[owner].burst
-        if (burstId === null || !getCard(burstId).effects.some((e) => e.kind === "burst")) return false
-        // 「バーストを発動できない」・発動費用が払えないときは、コストだけ払ってしまわないよう成立判定で止める（BS32 N1④）
-        return matchesPick(burstId, rest) && !burstActivationBlockedFor(state, owner, burstId)
+        const setOk =
+            burstId !== null &&
+            getCard(burstId).effects.some((e) => e.kind === "burst") &&
+            // 「バーストを発動できない」・発動費用が払えないときは、コストだけ払ってしまわないよう成立判定で止める（BS32 N1④）
+            matchesPick(burstId, rest) &&
+            !burstActivationBlockedFor(state, owner, burstId)
+        return action.from === "handOrSet" ? handOk || setOk : setOk
     },
     // 【マイユニット】：発生源がフィールドにいて、並べられる自分のスピリットが count 体いること
     lineUp: (state, owner, self, action) => action.type === "lineUp" && canLineUp(state, owner, self, action),
@@ -312,11 +331,23 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     // settleDerived：区切り自体はいつでも置ける（BS28-034/083 の pay の then に含む。判定表に無いと canPayResolve が偽になる）
     settleDerived: () => true,
     // この効果発揮後の行き先なので、払えるかの判定には関わらない（COST_MODEL の A と B は効果の本体）
-    redirectUsedMagic: () => true,
+    redirectUsedMagic: (state, owner, _self, action) => {
+        if (action.type !== "redirectUsedMagic") return false
+        if (action.to !== "hand") return true
+        return action.magicUseId !== undefined && (state.magicsInUse ?? []).some((e) => e.id === action.magicUseId && e.pid === owner && e.dest === undefined)
+    },
+    endCurrentStep: () => true,
     // soulDriveActivated：ソウルドライブの発揮を伝える内部専用（pay が then の後ろに積む）
     soulDriveActivated: () => true,
     // fuuinActivated：封印の発揮を伝える内部専用（moveSoulCore ハンドラが移動・消滅の後ろに積む）
     fuuinActivated: () => true,
+    // grandwalkerSkillActivated：【神技】の発揮を伝える内部専用（pay が then の後ろに積む）
+    grandwalkerSkillActivated: () => true,
+    useGrandwalkerSkill: (state, owner, _self, action) => {
+        if (action.type !== "useGrandwalkerSkill" || action.targetGrandwalkerId === undefined) return false
+        const gw = state.players[owner].field.grandwalkers.find((g) => g.instanceId === action.targetGrandwalkerId)
+        return gw !== undefined && usableGrandwalkerSkills(state, owner, gw, 0, canPayResolve).length > 0
+    },
     // applyAttackLifeDamageInternal：アタックによるライフ減少の[ソウルコア]選択の再開専用（battleResolve.ts）
     applyAttackLifeDamageInternal: () => true,
     // applyAttackLifeDamageGuardInternal：アタックによるライフ減少の置換ガード選択の再開専用（battleResolve.ts）
@@ -327,6 +358,8 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     accelRepeatAfter: () => true,
     // addOpenedToHand：オープンされたカードの任意手札回収の内部専用（revealAction.ts）
     addOpenedToHand: () => true,
+    // offerTrashToHand：トラッシュに置かれたカードの任意手札回収の内部専用（zones/mill.ts）
+    offerTrashToHand: () => true,
     // resolveCoreStepReplace：コアステップ置き換えの選択待ち再開専用（coreStepControl.ts）
     resolveCoreStepReplace: () => true,
     // keywordActivatedInternal：起動効果の解決完了を伝える内部専用（doActivateAbility が末尾に積む）
@@ -443,7 +476,7 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         if (action.target === "lastBuffed") return state.lastBpBuffTargetId !== undefined && findSpiritAny(state, state.lastBpBuffTargetId) !== null
         // target:"event"（BS29-080-1）：解決中の出来事の主語がいること。主語が渡されていない経路では確かめられないので成立とする
         if (action.target === "event") return eventTarget !== undefined ? findSpiritAny(state, eventTarget) !== null : true
-        if (action.content.every((c) => c.type === "playerRule" || c.type === "battleLock" || c.type === "braveBpBonusZero" || c.type === "braveCostAs")) return true
+        if (action.content.every((c) => c.type === "playerRule" || c.type === "battleLock" || c.type === "braveBpBonusZero" || c.type === "braveCostAs" || c.type === "trashCoreReturnCap")) return true
         const filter = { ...(action.filter ?? {}) } as unknown as ResolvedTargetFilter
         const inKidoBurst = (action as { kidoBurst?: true }).kidoBurst === true
         if (filter.kinds === undefined) {
@@ -495,7 +528,7 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         // 予算つきは、予算に収まる相手のスピリットが1体以上いること
         if (action.budget) return budgetDestroyHasTarget(state, owner, self, action, srcColors, srcType)
         // ネクサス自身も自分自身として払える
-        if (action.target === "self") return self !== null && [...battlers(state.players[owner]), ...state.players[owner].field.nexuses].some((s) => s.instanceId === self.instanceId)
+        if (action.target === "self") return self !== null && [...battlers(state.players[owner]), ...nexusInstances(state.players[owner])].some((s) => s.instanceId === self.instanceId)
         if (action.nexus === "only") return action.count === "any" || destroyNexusCandidateCountForPay(state, owner, action, srcType) >= (action.count ?? 1)
         return action.count === "any" || destroyCandidateCountForPay(state, owner, self?.instanceId, action, srcColors, srcType) >= (action.count ?? 1)
     },
@@ -508,8 +541,9 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
             if ((action.to === "deckBottom" || action.to === "deckTop") && action.target === "self") return self !== null && battlers(state.players[owner]).some((s) => s.instanceId === self.instanceId) && bounceDenial(state, owner, self, action.to, true) === null
             // 相手のバーストをデッキの下に戻すコスト（BS43-CP02-4）：バーストが無ければ払えない
             if (action.to === "deckBottom" && action.target === "opponentBurst") {
-                const burstCardId = state.players[opponentOf(owner)].burst
-                return burstCardId !== null && !burstCardIgnoresEffects(burstCardId)
+                const opp = opponentOf(owner)
+                const burstCardId = state.players[opp].burst
+                return burstCardId !== null && !burstCardIgnoresEffects(state, opp, burstCardId, owner)
             }
             // count:"any"（F15）は1体以上戻せれば成立（上限は anyCapacity が後半と合わせて決める）
             return returnToDeckTopCandidateCountForPay(state, owner, self?.instanceId, action, srcColors, srcType) >= (typeof action.count === "number" ? action.count : 1)
@@ -609,6 +643,7 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
                   )
                 : action.count,
             srcType,
+            self ? { cardId: self.cardId, inst: self } : {},
         )
         const targetPid = action.side === "own" ? owner : opponentOf(owner)
         // asMany（「可能な限り」）：1枚以上破棄できれば成立する（Q5327。BS31-070-2）
@@ -661,7 +696,7 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         if (action.to === "spirit" || action.to === "nexus") {
             if (action.target === "self") {
                 if (!self) return false
-                const onField = [...battlers(state.players[owner]), ...state.players[owner].field.nexuses].includes(self)
+                const onField = [...battlers(state.players[owner]), ...nexusInstances(state.players[owner])].includes(self)
                 if (!onField) return false
             } else {
                 const ctx = { state, owner, self, targetInstanceId: undefined } as ActionCtx
@@ -669,6 +704,9 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
                 // targets 体に1個ずつ置く形は、その体数がいなければコストを完全に払えない（「ことで」の完全解決）
                 if (candidates === SELF_REQUIRED || candidates.length < (action.target === "all" ? 1 : (action.targets ?? 1))) return false
             }
+        }
+        if (action.from === "life" && downToNeed === undefined) {
+            if (need > 0 && (state.players[owner].life < need || !canPayLife(state, lifeCostQuery(owner, need, self)))) return false
         }
         if (action.from === "reserve" || action.from === "trash" || action.from === "self" || action.from === "field") {
             if (need > 0 && typeof action.count === "number" && availableFromSource(state, owner, action.from, self, srcType, undefined, canMoveSoulFromZone(action)) < action.count) return false
@@ -686,7 +724,16 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         const card = getCard(cardId)
         if (card.type === "nexus") return true
         if (card.type !== "spirit" && card.type !== "brave") return false
-        return !burstTenshoUnpayable(state, owner, card) && canPayFreeSummonSurcharge(state, owner, card, summonMinCores(state, owner, card), true)
+        return (
+            summonDenial(state, { pid: owner, cardId, from: "burst", cause: "effect", viaBurstAction: true, mayCombine: true }) === null &&
+            !burstTenshoUnpayable(state, owner, card) &&
+            canPayFreeSummonSurcharge(state, owner, card, summonMinCores(state, owner, card), true)
+        )
+    },
+    resetSelfBurst: (state, owner, _self, action) => {
+        if (action.type !== "resetSelfBurst") return false
+        const cost = typeof action.pay === "object" && "fixed" in action.pay ? action.pay.fixed : 0
+        return cost === 0 || costPayPlan(state, owner, cost) !== null
     },
     moveCards: (state, owner, self, action, srcColors, srcType) => action.type === "moveCards" && moveCardsPayable(state, owner, self, action, srcType, srcColors),
     moveCoresFromSpirit: (state, owner, self, action, srcColors, srcType) => action.type === "moveCoresFromSpirit" && moveCoresFromSpiritPayable(state, owner, self, action, srcColors, srcType),
@@ -767,6 +814,13 @@ const anyCapacity = (state: GameState, owner: PlayerId, self: CardInstance | nul
     if (cost.type === "toTegamoto" && cost.count === "any") {
         return Math.min(state.players[owner].hand.filter((id) => matchesPick(id, cost.pick, zoneCardCostAs(state, owner, getCard(id), "hand"), undefined, state, owner, undefined, "hand")).length, cost.upTo ?? Infinity)
     }
+    if (cost.type === "takeGrandwalkerCores" && cost.upTo === true) {
+        const matches = matchingGrandwalkers(state, owner, cost.pick)
+        if (matches.length === 0) return 0
+        const takeables = matches.map((m) => grandwalkerTakeableCores(state.players[m.pid], m.inst, cost.to))
+        const maxByShare = cost.share === "spread" ? takeables.reduce((a, b) => a + b, 0) : Math.max(...takeables)
+        return cost.count === "all" ? maxByShare : Math.min(cost.count, maxByShare)
+    }
     return undefined
 }
 
@@ -808,6 +862,7 @@ const UNPAYABLE_REASONS: Partial<Record<EffectAction["type"], string>> = {
     draw: "ドローできるデッキの枚数がない",
     discard: "破棄できるカードが足りない",
     setBurstFromHand: "手札にセットできるバーストがない",
+    resetSelfBurst: "コストを支払えない",
     peekOpponentHand: "相手の手札がない",
     peekOpponentBurst: "相手がバーストをセットしていない",
     timedEffect: "指定できるスピリットがいない",
@@ -1134,6 +1189,7 @@ function judgePay(
     // 共有範囲（起動 pay の type・形）は共有判定が唯一の実装。強襲の代替支払いと範囲外だけ従来判定
     if (
         !isKyoshuNexusPay(action) &&
+        !action.grandwalkerCoresTreatedAsPaid &&
         payActionSupportedForShared(action.cost, true) &&
         payActionSupportedForShared(action.then, true)
     ) {
@@ -1156,9 +1212,10 @@ function judgePay(
     // revealOpen をコストにするとき、then はオープンした中身で決まるため事前判定しない（skipThen と同じ扱い。BS28-034-1）
     if (action.cost.type === "revealOpen") skipThen = true
     const soulPaidAsIf = soulCoreToTrashTreatedAsPaid(state, owner, self, c)
+    const gwSkillPaidAsIf = action.grandwalkerCoresTreatedAsPaid === true && c.type === "grandwalkerCores"
     // 「Nコスト支払う」はリザーブ＋フィールドのコアから払える。疲労で肩代わりできるネクサスがあれば、その分は払う数から引く
-    if (soulPaidAsIf) {
-        // ソウルコアをトラッシュに置いたものとして扱うのでコストの成立判定は不要
+    if (soulPaidAsIf || gwSkillPaidAsIf) {
+        // コアを置いたものとして扱うのでコストの成立判定は不要
     } else if (isReserveToll(c)) {
         const assist = effectCostDiscountNexus(state, owner, self?.cardId)
         if (costPayPlan(state, owner, Math.max(0, c.count - (assist?.amount ?? 0))) === null) return { cost: c, reason: UNPAYABLE_REASONS.removeCores ?? "コアが足りない" }
@@ -1238,15 +1295,21 @@ function judgePay(
         const ok = paidSpiritCandidates(state, owner, self, c, action.then, srcColors, srcType).length > 0
         return { cost: c, reason: ok ? null : action.then.type === "activateBurstIgnoringCondition" ? "発動できるバーストがない" : "条件を満たすスピリットがいない" }
     }
+    // takeGrandwalkerCores(share:"one") → useGrandwalkerSkill：コア移動後の Lv で発揮できる【神技】がある創界神が1つ以上あれば成立
+    if (c.type === "takeGrandwalkerCores" && c.share === "one" && action.then.type === "useGrandwalkerSkill" && !skipThen) {
+        const ok = grandwalkerSkillCandidates(state, owner, self, c, srcType).length > 0
+        return { cost: c, reason: ok ? null : "【神技】を発揮できる創界神ネクサスがいない" }
+    }
     const thenReason = (): string | null => skipThen ? null : unpayableReason(state, owner, self, action.then, srcColors, srcType, eventTargetId)
     const capacity = anyCapacity(state, owner, self, c)
     if (capacity === undefined) return { cost: c, reason: thenReason() }
     if (skipThen) return { cost: c, reason: null }
     const thenOk = (): boolean => canPayResolve(state, owner, self, action.then, srcColors, srcType, eventTargetId)
     let max = capacity
-    while (max >= 0 && !withMovedProbe(max, thenOk)) max--
-    if (max < 0) return { cost: c, reason: thenReason() ?? "条件を満たさない" }
-    c = c.type === "moveCards" ? { ...c, count: max } : ({ ...c, anyMax: max } as EffectAction)
+    const minProbe = c.type === "takeGrandwalkerCores" ? 1 : 0
+    while (max >= minProbe && !withMovedProbe(max, thenOk)) max--
+    if (max < minProbe) return { cost: c, reason: thenReason() ?? "条件を満たさない" }
+    c = c.type === "moveCards" || c.type === "takeGrandwalkerCores" ? { ...c, count: max } : ({ ...c, anyMax: max } as EffectAction)
     return { cost: c, reason: null }
 }
 
@@ -1351,7 +1414,11 @@ export function skipUnpayablePay(state: GameState, owner: PlayerId, self: CardIn
 // onceRevert：確認を断った／押したが不発のとき「ターンに1回」の消費を戻す先（2026-10-01 ユーザー確認）。消費した側（誘発の解決）が付ける
 // skipRevealOpenConfirmed：revealOpen をコストにする pay だけ confirmed を付けない。バースト発動の確認ではオープンを済ませたことにせず、
 // 解決時に「オープンするか」を聞く（BS28-034-1）。requestActivationConfirm 経由の再入では skip しない（confirmed を付けないと確認が無限に繰り返す）
-export function markPays(action: EffectAction, fields: { confirmed?: true; onceRevert?: { instanceId: string; effectId: string } }, skipRevealOpenConfirmed = false): EffectAction {
+export function markPays(
+    action: EffectAction,
+    fields: { confirmed?: true; grandwalkerCoresTreatedAsPaid?: true; onceRevert?: { instanceId: string; effectId: string } },
+    skipRevealOpenConfirmed = false,
+): EffectAction {
     const walk = (v: unknown): unknown => {
         if (Array.isArray(v)) return v.map(walk)
         if (v !== null && typeof v === "object") {
@@ -1369,6 +1436,31 @@ export function markPays(action: EffectAction, fields: { confirmed?: true; onceR
 
 export function markPayConfirmed(action: EffectAction): EffectAction {
     return markPays(action, { confirmed: true }, true)
+}
+
+export function markGrandwalkerCoresTreatedAsPaid(action: EffectAction): EffectAction {
+    return markPays(action, { confirmed: true, grandwalkerCoresTreatedAsPaid: true }, true)
+}
+
+// takeGrandwalkerCores(share:"one") → useGrandwalkerSkill の組で、コアを移動した**あと**の Lv で発揮できる【神技】が1つ以上ある創界神ネクサス（BS44-CP01・Q7301〜Q7304）
+function grandwalkerSkillCandidates(
+    state: GameState,
+    owner: PlayerId,
+    self: CardInstance | null,
+    cost: Extract<EffectAction, { type: "takeGrandwalkerCores" }>,
+    srcType?: CardType,
+): CardInstance[] {
+    if (cost.to === "self" && (self === null || coreIntakeRefused(self))) return []
+    const need = cost.count === "all" ? 1 : cost.countCounter !== undefined ? countedAmount(state, owner, self, cost.count, cost.countCounter, srcType) : cost.count
+    if (need <= 0) return []
+    return matchingGrandwalkers(state, owner, cost.pick)
+        .filter((m) => m.pid === owner)
+        .filter((m) => {
+            const takeable = grandwalkerTakeableCores(state.players[m.pid], m.inst, cost.to)
+            const delta = cost.count === "all" ? takeable : need
+            return takeable >= need && usableGrandwalkerSkills(state, owner, m.inst, delta, canPayResolve).length > 0
+        })
+        .map((m) => m.inst)
 }
 
 // 発生源（sourceCardId）が team を持つ効果の「Nコスト支払う」を、疲労して肩代わりできるネクサス（〔重複不可〕なので回復状態の先頭の1つだけ）
@@ -1413,8 +1505,9 @@ const payHandler: ActionHandler<"pay"> = (ctx, action) => {
     const paidMode = needsPaidSpirit(action.then)
     const destinationMode = needsPaidDestination(action.then)
     const sourceMode = needsPaidSource(action.then)
+    const grandwalkerSkillMode = action.cost.type === "takeGrandwalkerCores" && action.cost.share === "one" && action.then.type === "useGrandwalkerSkill"
     // 置き先を選ぶ再入では ctx.targetInstanceId が選んだ置き先なので、イベント対象と混ぜない
-    const eventTargetId = action.eventTargetId ?? (kyoshuAlt || paidMode || destinationMode ? undefined : ctx.targetInstanceId)
+    const eventTargetId = action.eventTargetId ?? (kyoshuAlt || paidMode || destinationMode || grandwalkerSkillMode ? undefined : ctx.targetInstanceId)
     const fizzle = (message: string): void => {
         log(state, message)
         state.effectFizzled = true
@@ -1522,6 +1615,8 @@ const payHandler: ActionHandler<"pay"> = (ctx, action) => {
             ? `${sourceName}：相手の手札をすべて破棄しますか？`
             : soulCoreToTrashTreatedAsPaid(state, owner, self, action.cost)
             ? `${sourceName}：ソウルコアをトラッシュに置いたものとして効果を発揮しますか？`
+            : action.then.type === "redirectUsedMagic" && action.then.to === "hand" && action.cost.type === "removeCores" && typeof action.cost.count === "number"
+            ? `${sourceName}：${action.cost.count}コスト支払って手札に戻しますか？`
             : `${sourceName}：コストを支払って効果を発揮しますか？`
         requestActivationConfirm(state, owner, prompt, resume, self, action.onceRevert, { sourceCardId })
         return
@@ -1581,7 +1676,8 @@ const payHandler: ActionHandler<"pay"> = (ctx, action) => {
     cost = verdict.cost
     if (kyoshuKw !== undefined && cost.type === "exhaust") cost = { ...cost, viaKyoshu: true }
     const soulPaidAsIf = soulCoreToTrashTreatedAsPaid(state, owner, self, cost)
-    let tollCovered = soulPaidAsIf
+    const gwSkillPaidAsIf = action.grandwalkerCoresTreatedAsPaid === true && cost.type === "grandwalkerCores"
+    let tollCovered = soulPaidAsIf || gwSkillPaidAsIf
     if (soulPaidAsIf) log(state, `${sourceName}：ソウルコアをトラッシュに置いたものとして効果を発揮した。`)
     // 強襲の支払い方を決める。払える方法が複数あれば option 選択で聞き、答えは kyoshuPayVia で運ぶ。
     // 非対話時は通常のネクサス疲労を優先し、払えなければ先頭の代替を使う。
@@ -1748,6 +1844,21 @@ const payHandler: ActionHandler<"pay"> = (ctx, action) => {
         }
         then = bindPaidSourceCost(action.then, instBaseCost(src))
     }
+    if (grandwalkerSkillMode && cost.type === "takeGrandwalkerCores" && action.then.type === "useGrandwalkerSkill") {
+        const cands = grandwalkerSkillCandidates(state, owner, self, cost, srcType)
+        const chosen = action.paidChoosing === true ? cands.find((i) => i.instanceId === ctx.targetInstanceId) : undefined
+        if (chosen === undefined && cands.length >= 2 && state.interactiveTargets) {
+            requestChoice(state, owner, `${sourceName}：コアを使う創界神ネクサスを選んでください`, cands.map((i) => i.instanceId), false, { ...action, confirmed: true, paidChoosing: true }, self)
+            return
+        }
+        const gw = chosen ?? cands[0]
+        if (gw === undefined) {
+            fizzle(unpaidLine("【神技】を発揮できる創界神ネクサスがいない"))
+            return
+        }
+        paidId = gw.instanceId
+        then = { ...action.then, targetGrandwalkerId: gw.instanceId }
+    }
     // ソウルドライブ（cost が [ソウルコア] のゲームからの除外）：then と派生効果まで解決し終えた後に
     // 「自分のソウルドライブの効果発揮後」（BS33-021-2）を起こす。断った・払えなかった経路はここへ来ない。
     // 発生源は除外で消滅しても主体として渡せるよう写しを action に入れる（Q983）
@@ -1762,6 +1873,7 @@ const payHandler: ActionHandler<"pay"> = (ctx, action) => {
     if (cost.type === "moveSoulCore" && cost.to === "removed" && self !== null) {
         then = { type: "sequence", actions: [then, { type: "settleDerived" }, { type: "soulDriveActivated", source: structuredClone(self) }] }
     }
+    then = withSkillActivated(cost, then, self)
     if (action.tax && state.burstTaxUnpaid) state.burstTaxUnpaid--
     // コストを払って then に進む直前で「ターンに1回」の枠を取る（断った場合はここへ来ない＝消費しない）
     if (action.oncePerTurn === true && self && payOnceKey !== undefined) markOnceUsed(state, owner, self, { id: payOnceKey }, "triggeredUsedTurn")

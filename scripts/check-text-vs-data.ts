@@ -13,6 +13,7 @@ import * as path from "path"
 import { loadAllCards } from "../data/loadCards"
 import type { CardData, EffectDef } from "../server/src/type"
 import { matchEffectSections, parseEffectSections } from "../shared/rules/effectSectionMatch"
+import { isEffectPayPaid, isValidEffectPay } from "../shared/rules/effectPay"
 
 // ---- 型 ----
 interface CardEffect {
@@ -62,6 +63,7 @@ interface RuleDef {
     name: string
     label: string
     pattern: RegExp
+    matchHeader?: true
     check: (block: TextBlock, matchedSentence: string, entries: CardEffect[], card: Card) => { entryId: string; detail: string } | null
 }
 
@@ -105,8 +107,9 @@ const SYMBOL_WORDS = new Set(["赤", "紫", "緑", "白", "黄", "青", "究極"
 // 1つの節に「召喚できる」と「この効果で◯を召喚するとき、コストを支払わずに」の両方がある（BSC25-019）。
 // 有償と無償の召喚が両方書いてあれば、文ごとの照合はしない
 function hasBothSummonPays(e: unknown): boolean {
-    const pays = collectNodes(e as Parameters<typeof collectNodes>[0], (n) => n.type === "moveCards" && n.dest === "summon").map((n) => n.pay)
-    return pays.includes("free") && pays.includes("cost")
+    const nodes = collectNodes(e as Parameters<typeof collectNodes>[0], (n) => (n.type === "moveCards" && n.dest === "summon") || n.type === "summon")
+    const paid = (n: Record<string, unknown>): boolean => (n.type === "summon" ? n.payCost === true : isValidEffectPay(n.pay) && isEffectPayPaid(n.pay))
+    return nodes.some(paid) && nodes.some((n) => !paid(n))
 }
 
 const FREE_SUMMON_RE = /コストを支払わず(?:に)?|ノーコスト/
@@ -171,8 +174,8 @@ const RULES: RuleDef[] = [
                     (n.type === "summon" && n.from === "hand")
                 )
                 for (const s of summons) {
-                    if (s.type === "moveCards" && s.pay !== "cost" && s.asPaidOriginalCost !== true) {
-                        return { entryId: e.id, detail: `moveCards(${String(s.dest)}) に pay:"cost" が無い` }
+                    if (s.type === "moveCards" && !(isValidEffectPay(s.pay) && isEffectPayPaid(s.pay)) && s.asPaidOriginalCost !== true) {
+                        return { entryId: e.id, detail: `moveCards(${String(s.dest)}) に pay の支払い指定が無い` }
                     }
                     if (s.type === "summon" && s.payCost !== true) {
                         return { entryId: e.id, detail: `summon(hand) に payCost:true が無い` }
@@ -190,7 +193,7 @@ const RULES: RuleDef[] = [
             for (const e of entries) {
                 if (hasBothSummonPays(e)) continue
                 const summons = collectNodes(e, (n) =>
-                    (n.type === "moveCards" && (n.dest === "summon" || n.dest === "summonOrPlace") && n.pay === "cost") ||
+                    (n.type === "moveCards" && (n.dest === "summon" || n.dest === "summonOrPlace") && isValidEffectPay(n.pay) && isEffectPayPaid(n.pay)) ||
                     (n.type === "summon" && n.payCost === true)
                 )
                 if (summons.length > 0) {
@@ -559,8 +562,53 @@ const RULES: RuleDef[] = [
         pattern: /この効果はターンに1回しか使えない|同じカード名のこの効果はターンに1回/,
         check: (_block, _sentence, entries) => {
             for (const e of entries) {
-                if (e.kind !== "magic" && e.oncePerTurn === true && e.onceScope !== "name") {
+                // trashReturnOnOwnSpiritDestroyed はトラッシュのカードなので個体が無く、回数は常にカードごと（同名で共有）に数える
+                if (e.kind !== "magic" && e.kind !== "trashReturnOnOwnSpiritDestroyed" && e.oncePerTurn === true && e.onceScope !== "name") {
                     return { entryId: e.id, detail: `oncePerTurn:true に onceScope:"name" が無い` }
+                }
+            }
+            return null
+        },
+    },
+    {
+        name: "burst-set-immunity-opponent",
+        label: "「セットしているこのカードは相手の効果を受けない」に burstSetImmunity(from:\"opponent\") があるか",
+        pattern: /セットしているこのカードは相手の効果を受けない/,
+        check: (_block, _sentence, entries) => {
+            const imm = entries.find((e) => e.kind === "burstSetImmunity")
+            if (!imm) {
+                return { entryId: entries[0]?.id ?? "?", detail: `セット時耐性の文言なのに burstSetImmunity が無い` }
+            }
+            if (imm.from !== "opponent") {
+                return { entryId: imm.id, detail: `「相手の効果を受けない」なのに burstSetImmunity.from が "opponent" ではない（${String(imm.from)}）` }
+            }
+            return null
+        },
+    },
+    {
+        name: "burst-attack-subject-kinds",
+        label: "【バースト：相手のスピリット/アルティメットのアタック後】に subjectKinds（spirit・ultimate の両方）があるか",
+        pattern: /バースト：相手のスピリット\/アルティメットのアタック後/,
+        matchHeader: true,
+        check: (_block, _sentence, entries) => {
+            for (const e of entries) {
+                const kinds = (e.subjectKinds as string[] | undefined) ?? []
+                if (e.kind === "burst" && e.event === "anySpiritAttacked" && !(kinds.includes("spirit") && kinds.includes("ultimate"))) {
+                    return { entryId: e.id, detail: "アルティメットのアタック後にも発動するのに subjectKinds が無い（省くとスピリットだけ）" }
+                }
+            }
+            return null
+        },
+    },
+    {
+        name: "burst-also-on-kourin",
+        label: "「召喚/煌臨時』発揮後」のバーストに alsoOnKourin:true があるか",
+        pattern: /召喚\/煌臨時』発揮後/,
+        matchHeader: true,
+        check: (_block, _sentence, entries) => {
+            for (const e of entries) {
+                if (e.kind === "burst" && e.alsoOnKourin !== true) {
+                    return { entryId: e.id, detail: `「召喚/煌臨時』発揮後」のバーストなのに alsoOnKourin:true が無い` }
                 }
             }
             return null
@@ -589,7 +637,8 @@ export function runCheck(cardFilter: string | null = null): Hit[] {
             const sentences = cleaned.split(/[。\n]+/).map((s) => s.trim()).filter(Boolean)
 
             for (const rule of RULES) {
-                for (const sentence of sentences) {
+                const targets = rule.matchHeader ? (block.header ? [block.header] : []) : sentences
+                for (const sentence of targets) {
                     if (!rule.pattern.test(sentence)) continue
                     const res = rule.check(block, sentence, entries, card)
                     if (!res) continue

@@ -4,7 +4,7 @@
 //   npm run i18n:check -- --list … 訳の無い文を {"原文": ""} の形で全部出す（訳す人に渡す）
 import * as fs from "node:fs"
 import * as path from "node:path"
-import { CARD_TYPE_LABELS, COLOR_LABELS, PHASE_LABELS } from "../data/constants"
+import { CARD_TYPE_LABELS, PHASE_LABELS, SYMBOL_LABELS } from "../data/constants"
 import { ERA_MARK_LABELS, NOTE_LABELS } from "../public/src/deck/logic/cardInfo"
 import { FAMILY_GROUPS } from "../public/src/deck/logic/families"
 import { SERIES_LABELS, SERIES_ROWS } from "../public/src/deck/logic/series"
@@ -33,7 +33,7 @@ const KEYWORD_VFX_CAPTIONS = Object.values(KEYWORD_REGISTRY).flatMap((e) => ("vf
 const ERA_HEADINGS = [...ERAS.map((e) => e.heading), AFTER_ERA_LABEL, OTHER_ERA_LABEL, "真・転醒編"]
 const MESSAGE_TABLES: Record<string, string>[] = [
     Object.fromEntries(FIXED_CHOICES.map((c) => [c, c])),
-    COLOR_LABELS,
+    SYMBOL_LABELS,
     CARD_TYPE_LABELS,
     PHASE_LABELS,
     NOTE_LABELS,

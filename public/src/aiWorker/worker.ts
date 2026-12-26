@@ -65,7 +65,8 @@ self.onmessage = (e: MessageEvent<{ event: string; payload?: unknown }>) => {
     if (event === "startAi") return startAi(payload as StartAiPayload)
     if (event !== "action") return
     if (!game) return post("errorMessage", "ゲームが開始されていません")
-    const error = handleAction(game, "p1", payload as GameAction)
+    const action = payload as GameAction
+    const error = handleAction(game, "p1", action)
     if (error) post("errorMessage", error)
-    else publish()
+    else if (action.type !== "setOracleMode") publish() // 設定では盤面を配らない（server/src/index.ts と同じ）
 }

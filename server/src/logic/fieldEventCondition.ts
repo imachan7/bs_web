@@ -1,5 +1,6 @@
 // 盤面の出来事（kind:"fieldEvent"）の条件判定。fieldEventTriggers.ts から切り出した（#1523 PR2）。
 // 末尾の網羅検査で、型に軸を足して判定を書き忘れると型検査が落ちる
+import { matchingGrandwalkers, referencedNexuses } from "../../../shared/rules/grandwalker"
 import type { CardInstance, CardType, Color, EffectDef, GameState, PlayerId, WhileCombined } from "../type"
 import { battleBlockerIds } from "../type"
 import { getCard, opponentOf } from "./GameState"
@@ -12,6 +13,7 @@ import {
     isMagicCard,
     matchesFamilyFilter,
     ownCoresTotal,
+    ownFieldNameIncludes,
 } from "../../../shared/rules"
 import { selfHasSoulCore, soulCoreInZone } from "../../../shared/rules/soulCore"
 
@@ -51,7 +53,7 @@ export function fieldEventConditionMet(
     } else if ("ownColorTotalAtLeast" in cond) {
         // 花の子リップ：発生源の持ち主のスピリット+ネクサス合計が指定色でcount以上
         const { color, count} = cond.ownColorTotalAtLeast
-        const sources = [...player.field.spirits,...player.field.nexuses]
+        const sources = [...player.field.spirits,...referencedNexuses(player)]
         return sources.filter((s) => instHasColor(s, color)).length >= count
     } else if ("ownFamilyCountAtLeast" in cond) {
         // 魔力満ちる泉：発生源の持ち主のフィールドに指定系統のスピリットがcount体以上
@@ -68,7 +70,11 @@ export function fieldEventConditionMet(
         return player.hand.length >= cond.ownHandAtLeast
     } else if ("ownFieldHasColorNexus" in cond) {
         // 修理屋バラン・バラン：発生源の持ち主のフィールドに指定色のネクサスがある
-        return player.field.nexuses.some((n) => instHasColor(n, cond.ownFieldHasColorNexus))
+        return referencedNexuses(player).some((n) => instHasColor(n, cond.ownFieldHasColorNexus))
+    } else if ("ownFieldNameIncludes" in cond) {
+        return ownFieldNameIncludes(state, pid, cond.ownFieldNameIncludes)
+    } else if ("grandwalkers" in cond) {
+        return matchingGrandwalkers(state, pid, cond.grandwalkers).length > 0
     } else if ("lastMilledHasEx" in cond) {
         // ownChimeiMilled 限定（state.lastDeckMill を見る。#1532 C-6 で型を triggered 側から移した）
         return (state.lastDeckMill?.cardIds?? []).some((id) => getCard(id).symbolEx === true)

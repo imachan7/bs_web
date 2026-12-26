@@ -1,4 +1,5 @@
 // 「〜を指定する。指定した〜」（DECLARE_UNIFY.md）。指定した値で then の中の declared を置き換えてから解決する
+import { nexusInstances } from "../../../../shared/rules/grandwalker"
 import type { ActionHandler, ActionRegistry } from "./types"
 import type { CardInstance, CardType, Color, EffectAction, GameState, PlayerId } from "../../type"
 import { getCard, log } from "../GameState"
@@ -27,7 +28,7 @@ const CARD_TYPE_LABELS: Record<CardType, string> = {
 function valuesOf(what: DeclareAction["what"], inst: CardInstance): Value[] {
     if (what === "color") return instColors(inst)
     if (what === "family") return getCard(inst.cardId).family
-    if (what === "name") return [...new Set([getCard(inst.cardId).name, ...(inst.namesAsContinuous ?? [])])]
+    if (what === "name") return [...new Set([inst.nameReplacedContinuous ?? getCard(inst.cardId).name, ...(inst.namesAsContinuous ?? [])])]
     return [instBaseCost(inst)]
 }
 
@@ -66,7 +67,7 @@ function orderFamiliesForChoice(state: GameState, pid: PlayerId, all: string[], 
             ...p.trashCards,
             ...p.field.spirits.flatMap((i) => [i.cardId, ...(i.kourinOrigins ?? [])]),
             ...p.field.ultimates.flatMap((i) => [i.cardId, ...(i.kourinOrigins ?? [])]),
-            ...p.field.nexuses.flatMap((i) => [i.cardId, ...(i.kourinOrigins ?? [])]),
+            ...nexusInstances(p).flatMap((i) => [i.cardId, ...(i.kourinOrigins ?? [])]),
             ...p.field.combinedBraves.map((i) => i.cardId),
             ...p.field.magics.map((i) => i.cardId),
             ...(p.burst !== null ? [p.burst] : []),

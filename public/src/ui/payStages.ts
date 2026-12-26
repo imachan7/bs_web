@@ -1,6 +1,7 @@
 // 召喚・配置の支払いを「①コスト → ②置くコア」の2段で見せる画面と、その入力。
 // 状態は PayingState の step／costAssigned／costReserve／placeReserve に持つ。①②は画面の上で分けて数えるだけで、
 // サーバーへ送る形（assigned の合計＝paySources）は変えない。リザーブの取り分はサーバーが残りから取るので送らない
+import { nexusKindRules } from "../../../shared/rules/grandwalker"
 import type { CardInstance, GameView } from "../../../server/src/type"
 import { battlers, flashHandSummonKind, flashSummonPayableInstanceIds, isSoulSokuSummon, minLevelCores, sokuPayableInstanceIds, summonLevels, summonMinCores } from "../../../shared/rules"
 import { payAssistCandidates } from "../../../shared/rules/activation"
@@ -254,7 +255,8 @@ export function openEffectSummonScreen(v: GameView): void {
 
 // 通常の召喚・配置：②で Lv／置く数を選べるか
 export function summonLevelChoosable(v: GameView, pay: PayingState): boolean {
-    return pay.levelChoosable === true && pay.forMeisai === undefined && payingCardId(v, pay) !== undefined
+    const cardId = payingCardId(v, pay)
+    return pay.levelChoosable === true && pay.forMeisai === undefined && cardId !== undefined && nexusKindRules(cardId).coresMovable
 }
 
 // ---- リザーブで埋める ----

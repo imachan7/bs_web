@@ -331,6 +331,7 @@
    {
     "id": "BS31-081-e1",
     "kind": "freeSummonFromHand",
+    "pay": "free",
     "event": "ownSpiritDestroyed",
     "levels": null,
     "cause": {
@@ -457,6 +458,7 @@
   "cardId": "BS31-093",
   "name": "マヨイ家",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "yellow"
   ],
@@ -532,6 +534,7 @@
   "cardId": "BS31-094",
   "name": "No.38 ラブプリンセス",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "yellow"
   ],

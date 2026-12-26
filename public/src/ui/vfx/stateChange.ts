@@ -1,4 +1,4 @@
-// 効果・コストによる疲労、コア減少、Lv/BP低下のカード上演出（#1031）
+// 効果・コストによる疲労、コアの増減、Lv/BP低下のカード上演出（#1031）
 import type { GameAction, GameView } from "../../../../server/src/type"
 import { tr } from "../../../../shared/i18n"
 import { displayLevel, effectiveBp } from "../../../../shared/rules"
@@ -72,6 +72,7 @@ export interface CardStateChangeOptions {
     rested?: boolean
     heavyRested?: boolean
     coreLoss?: number
+    coreGain?: number // 創界神ネクサスだけ（《神託》は聞かずに置くので、増えたことをここで見せる）
     lvDrop?: { from: number; to: number } | null
     bpDrop?: { from: number; to: number } | null
 }
@@ -106,6 +107,9 @@ export function playCardStateChangeVfx(instanceId: string, opts: CardStateChange
     }
     if (opts.coreLoss && opts.coreLoss > 0) {
         parts.push({ cls: "core", text: tr`コア-${opts.coreLoss}` })
+    }
+    if (opts.coreGain && opts.coreGain > 0) {
+        parts.push({ cls: "core", text: `コア+${opts.coreGain}` })
     }
     if (opts.lvDrop) {
         parts.push({ cls: "lv", text: `Lv${opts.lvDrop.from}→${opts.lvDrop.to}` })

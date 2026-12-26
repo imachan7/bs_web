@@ -1,4 +1,5 @@
 // マジック・起動能力の無駄撃ち防止と真タイミング評価（GameView のみ参照）
+import { nexusInstances } from "../../../shared/rules/grandwalker"
 import type {
     CardInstance,
     CardType,
@@ -76,6 +77,7 @@ const DYNAMIC_FILTER_KEYS = new Set([
     "onlyBattleLoser",
     "sameFamilyAsBattleLoser",
     "sameFamilyAsDestroyed",
+    "sameFamilyAsLastDestroyed",
     "sameFamilyAsHitCard",
     "sameBpAsBattleLoser",
     "lowerBpThanBattleLoser",
@@ -115,8 +117,7 @@ const DYNAMIC_FILTER_KEYS = new Set([
 
 export function findOnBoard(view: GameView, instanceId: string): { inst: CardInstance; owner: PlayerId } | null {
     for (const pid of ["p1", "p2"] as const) {
-        const field = view.players[pid].field
-        for (const inst of [...battlers(view.players[pid]), ...field.nexuses]) {
+        for (const inst of [...battlers(view.players[pid]), ...nexusInstances(view.players[pid])]) {
             if (inst.instanceId === instanceId) return { inst, owner: pid }
         }
     }
@@ -153,7 +154,7 @@ function resolveSpellInfo(view: GameView, me: PlayerId, move: AiMove): SpellInfo
     }
     if (move.action.type === "activateAbility") {
         const { instanceId, effectId } = move.action
-        const inst = [...battlers(mine), ...mine.field.nexuses, ...mine.field.combinedBraves].find(
+        const inst = [...battlers(mine), ...nexusInstances(mine), ...mine.field.combinedBraves].find(
             (i) => i.instanceId === instanceId,
         )
         if (!inst) return null
@@ -1144,7 +1145,7 @@ export function isSmartWastedMove(view: GameView, me: PlayerId, move: AiMove): b
     // 6. フィールドマジック重複・山札切れ自滅・メインステップでのフラッシュ専用補助マジック抑止
     if (nonDesignate.some((x) => x.type === "placeSelfOnField")) {
         const name = getCard(cardId).name
-        if ([...mine.field.magics, ...mine.field.nexuses].some((i) => i.cardId === cardId || getCard(i.cardId).name === name)) {
+        if ([...mine.field.magics, ...nexusInstances(mine)].some((i) => i.cardId === cardId || getCard(i.cardId).name === name)) {
             return true
         }
     }

@@ -1,11 +1,12 @@
 // 内部専用 summonEffectLifeTollResume / nexusDeployLifeTollResume：
 // globalConstraint "lifeToll"（gate:"summonEffect"：BS42-003・BS42-009）の確認待ち・支払い後再開
+import { nexusInstances } from "../../../../shared/rules/grandwalker"
 import type { ActionHandler, ActionRegistry } from "./types"
 import { lifeTollRequirementsForSummonEffect } from "../../../../shared/rules/lifeToll"
 import { LIFE_TOLL_OPT_PAY, payLifeTolls } from "../lifeToll"
 import { findInstanceAnywhere, getCard, log, pushResumeFrames } from "../GameState"
 import { fireSummonTrigger } from "../triggers"
-import { fireNexusDeployed, notifyNexusDeployed } from "../fieldEventTriggers"
+import { fireDeployColumn, fireNexusDeployed, notifyNexusDeployed } from "../fieldEventTriggers"
 
 const summonEffectLifeTollResumeHandler: ActionHandler<"summonEffectLifeTollResume"> = (ctx, action) => {
     const { state, owner, chosenOption } = ctx
@@ -40,7 +41,7 @@ const summonEffectLifeTollResumeHandler: ActionHandler<"summonEffectLifeTollResu
 
 const nexusDeployLifeTollResumeHandler: ActionHandler<"nexusDeployLifeTollResume"> = (ctx, action) => {
     const { state, owner, chosenOption } = ctx
-    const inst = state.players[owner].field.nexuses.find((n) => n.instanceId === action.instanceId)
+    const inst = nexusInstances(state.players[owner]).find((n) => n.instanceId === action.instanceId)
     if (!inst) {
         notifyNexusDeployed(state, owner)
         return
@@ -48,7 +49,7 @@ const nexusDeployLifeTollResumeHandler: ActionHandler<"nexusDeployLifeTollResume
     if (action.paid !== true) {
         if (chosenOption !== LIFE_TOLL_OPT_PAY) {
             log(state, `${getCard(inst.cardId).name}：ライフのコアをボイドに置かなかったため配置時効果は発揮されなかった。`)
-            notifyNexusDeployed(state, owner)
+            fireDeployColumn(state, owner, inst, action.placedTogether, null)
             return
         }
         const reqs = lifeTollRequirementsForSummonEffect(state, owner, inst, true)
@@ -59,7 +60,7 @@ const nexusDeployLifeTollResumeHandler: ActionHandler<"nexusDeployLifeTollResume
             return
         }
     }
-    fireNexusDeployed(state, owner, inst, action.fromHand === true, action.paidWithSoulCore, true)
+    fireNexusDeployed(state, owner, inst, action.placedTogether, action.fromHand === true, action.paidWithSoulCore, true)
 }
 
 export default {

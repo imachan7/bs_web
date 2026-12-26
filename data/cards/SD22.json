@@ -716,6 +716,7 @@
   "cardId": "SD22-011",
   "name": "クラウデッド高地",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "green"
   ],
@@ -803,6 +804,7 @@
   "cardId": "SD22-012",
   "name": "大地茂る大樹",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "green"
   ],

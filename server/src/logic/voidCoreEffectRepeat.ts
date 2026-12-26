@@ -10,6 +10,7 @@
 //    満たせば「もう1度発揮しますか？」と聞く（〔重複不可〕なので何体いても1回）。
 // 4. 2回目（stage:"fire"）は効果全体を最初から解決する。
 //    2回目は包まない・【連鎖】のシンボルは解決時に見直す（Q6836）・paidWithSoulCore は渡さない（Q6837・Q6838）。
+import { nexusInstances } from "../../../shared/rules/grandwalker"
 import { noteCoverage } from "../../../shared/coverage"
 import { entryActive } from "../../../shared/rules/effectStop"
 import { battlers, currentLevel, effectSources, instColors, instEffectsSuppressed, timedContentsOn } from "../../../shared/rules"
@@ -68,7 +69,7 @@ export function consumeVoidCoreWrapSnapshotCapture(): boolean {
 export function hasVoidCoreEffectRepeatCard(state: GameState): boolean {
     for (const pid of ["p1", "p2"] as const) {
         const player = state.players[pid]
-        for (const inst of [...battlers(player), ...player.field.nexuses, ...player.field.combinedBraves]) {
+        for (const inst of [...battlers(player), ...nexusInstances(player), ...player.field.combinedBraves]) {
             if (getCard(inst.cardId).effects.some((e) => e.kind === "voidCoreEffectRepeat")) return true
         }
     }
@@ -78,7 +79,7 @@ export function hasVoidCoreEffectRepeatCard(state: GameState): boolean {
 function repeaterColorsOnField(state: GameState, owner: PlayerId): Color[] {
     const colors: Color[] = []
     const player = state.players[owner]
-    for (const inst of [...battlers(player), ...player.field.nexuses, ...player.field.combinedBraves]) {
+    for (const inst of [...battlers(player), ...nexusInstances(player), ...player.field.combinedBraves]) {
         for (const e of getCard(inst.cardId).effects) {
             if (e.kind === "voidCoreEffectRepeat" && !colors.includes(e.color)) colors.push(e.color)
         }

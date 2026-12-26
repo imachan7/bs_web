@@ -3,6 +3,7 @@
 // 同時に複数戻るときのデッキの下の順番は戻す効果を使った人が決める（2026-12-13 ユーザー確認）。
 // 選ぶ人とデッキの持ち主が同じ組ごとに聞き、組の並びは待機を集めた順にする。
 // 既に順番が決まっている分（order／rank）は聞き直さない
+import { nexusInstances } from "../../../shared/rules/grandwalker"
 import { findBattler, suspend } from "./GameState"
 import { battlers } from "../../../shared/rules"
 import type { CardInstance, GameState, PendingChoice, PlayerId } from "../type"
@@ -12,7 +13,7 @@ export type BounceRedirectOrderInfo = NonNullable<PendingChoice["bounceRedirectO
 export function suspendBounceRedirectOrder(state: GameState, info: BounceRedirectOrderInfo): void {
     const pos = info.current.to === "deckTop" ? "上" : "下"
     const cardIdOf = (id: string): string =>
-        [...battlers(state.players.p1), ...battlers(state.players.p2), ...state.players.p1.field.nexuses, ...state.players.p2.field.nexuses]
+        [...battlers(state.players.p1), ...battlers(state.players.p2), ...nexusInstances(state.players.p1), ...nexusInstances(state.players.p2)]
             .find((inst) => inst.instanceId === id)?.cardId ?? ""
     suspend(state, {
         pid: info.current.chooser,

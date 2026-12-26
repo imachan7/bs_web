@@ -6233,6 +6233,7 @@
     "cardId": "BS40-066",
     "name": "竜の尻尾奇岩",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "red"
     ],
@@ -6306,6 +6307,7 @@
     "cardId": "BS40-067",
     "name": "紅きオベリスク",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "red"
     ],
@@ -6410,6 +6412,7 @@
     "cardId": "BS40-068",
     "name": "最後の薔薇水晶",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "purple"
     ],
@@ -6491,6 +6494,7 @@
     "cardId": "BS40-069",
     "name": "忘れられし英雄の肖像",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "purple"
     ],
@@ -6582,6 +6586,7 @@
     "cardId": "BS40-070",
     "name": "巨鳥の巣",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "green"
     ],
@@ -6672,6 +6677,7 @@
     "cardId": "BS40-071",
     "name": "千年樹林",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "green"
     ],
@@ -6753,6 +6759,7 @@
     "cardId": "BS40-072",
     "name": "凍りついた海原",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "white"
     ],
@@ -6816,6 +6823,7 @@
     "cardId": "BS40-073",
     "name": "墜落戦艦遺跡",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "white"
     ],
@@ -6904,6 +6912,7 @@
     "cardId": "BS40-074",
     "name": "パフェの展望塔",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "yellow"
     ],
@@ -6975,6 +6984,7 @@
     "cardId": "BS40-075",
     "name": "天空都市ルミナ・エテルナ",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "yellow"
     ],
@@ -7065,6 +7075,7 @@
     "cardId": "BS40-076",
     "name": "水没都市遺跡",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "blue"
     ],
@@ -7137,6 +7148,7 @@
     "cardId": "BS40-077",
     "name": "青の聖遺物",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "blue"
     ],
@@ -10965,8 +10977,9 @@
       },
       {
         "id": "BS40-X04-e2",
-        "kind": "handSelfImmune",
-        "levels": null
+        "kind": "cardSelfImmunity",
+        "zones": ["hand"],
+        "from": "opponent"
       },
       {
         "id": "BS40-X04-e3",

@@ -1,6 +1,7 @@
 // コアを「置く」器（R5。旧 coreGain/voidCoreToSelf/voidCoreToOther/voidCoreToOwnNexuses/
 // voidCoresToNexusLevel/trashCoresToSpirit/trashCoresToReserve/selfCoreToOwnLife/fieldCoreToLife/
 // 旧 lifeCharge 等の統合先）。旧ハンドラは data 移行が済むまで残す（cores.ts）。
+import { nexusInstances } from "../../../../shared/rules/grandwalker"
 import { coreGainAllowance, coreGainBlocked, recordCoreGain } from "../coreGainCap"
 import { noteKeyword } from "../../../../shared/coverage"
 import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
@@ -24,7 +25,7 @@ import { checkNexusDeplete, takeCoresFromSpirit } from "../removal"
 import { matchesTarget, fieldCandidates } from "../../../../shared/rules"
 import { normalizeFilter, SELF_REQUIRED } from "./filter"
 import { countedAmount } from "../counted"
-import { lastTargetsOf, recordTargets } from "../record"
+import { lastTargetsOf, recordPlacedCores, recordTargets } from "../record"
 import { placeCoresGather } from "./placeCoresGather"
 import { offerSeimeiReplace, seimeiCoreCountOverride } from "../keywords/seimei"
 import { canPayLife, lifeCostQuery, recordLifeLoss, settleLifeZero } from "../lifeGate"
@@ -53,7 +54,7 @@ export function isLegacyPlaceCores(action: WidePlaceCores): action is PlaceCores
             action.from === "self" ||
             action.from === "field" ||
             action.from === "destroyed" ||
-            (action.from === "life" && (action.replacedFromVoid === true || action.downTo !== undefined))) &&
+            (action.from === "life" && (action.replacedFromVoid === true || action.downTo !== undefined || action.to === "spirit"))) &&
         action.to !== "self" &&
         action.count !== "any"
     )
@@ -84,6 +85,7 @@ export function availableFromSource(
     srcType?: CardType,
     downTo?: number,
     includeSoul = false,
+    replacedFromVoid = false,
 ): number {
     const player = state.players[owner]
     switch (from) {
@@ -94,7 +96,8 @@ export function availableFromSource(
                 const excess = Math.max(0, player.life - downTo)
                 return excess > 0 && canPayLife(state, lifeCostQuery(owner, excess, self)) ? excess : 0
             }
-            return availableReplacedLifeCores(state, owner, self, srcType)
+            if (replacedFromVoid) return availableReplacedLifeCores(state, owner, self, srcType)
+            return player.life > 0 && canPayLife(state, lifeCostQuery(owner, 1, self)) ? player.life : 0
         case "reserve":
             return includeSoul ? player.reserve : normalReserveOf(player)
         case "trash":
@@ -128,28 +131,27 @@ function takeFromSource(
     downTo?: number,
     includeSoul = false,
     lifeDest?: LifeDest,
+    replacedFromVoid = false,
 ): number {
     if (amount <= 0) return 0
     const player = state.players[owner]
     switch (from) {
         case "void":
             return amount
-        case "life":
-            if (downTo !== undefined) {
-                const excess = Math.max(0, player.life - downTo)
-                const want = Math.min(amount, excess)
-                if (want <= 0 || !canPayLife(state, lifeCostQuery(owner, want, self))) return 0
-                // 置き先の個体は呼び出し側で決まっている（spread の配り先。#1498）
-                const { taken } = takeLifeCores(state, owner, want, lifeDest?.dest ?? "void", {
-                    ...(includeSoul ? { soulFromLife: true } : {}),
-                    ...(lifeDest?.toInstanceId !== undefined ? { toInstanceId: lifeDest.toInstanceId } : {}),
-                })
-                if (taken <= 0) return 0
-                recordLifeLoss(state, owner, taken, self, "cost")
-                settleLifeZero(state, owner)
-                return taken
-            }
-            return takeReplacedVoidCores(state, owner, self, srcType, amount, lifeDest?.dest ?? "void", lifeDest?.toInstanceId, includeSoul)
+        case "life": {
+            if (replacedFromVoid) return takeReplacedVoidCores(state, owner, self, srcType, amount, lifeDest?.dest ?? "void", lifeDest?.toInstanceId, includeSoul)
+            const want = downTo !== undefined ? Math.min(amount, Math.max(0, player.life - downTo)) : Math.min(amount, player.life)
+            if (want <= 0 || !canPayLife(state, lifeCostQuery(owner, want, self))) return 0
+            // 置き先の個体は呼び出し側で決まっている（spread の配り先。#1498）
+            const { taken } = takeLifeCores(state, owner, want, lifeDest?.dest ?? "void", {
+                ...(includeSoul ? { soulFromLife: true } : {}),
+                ...(lifeDest?.toInstanceId !== undefined ? { toInstanceId: lifeDest.toInstanceId } : {}),
+            })
+            if (taken <= 0) return 0
+            recordLifeLoss(state, owner, taken, self, "cost")
+            settleLifeZero(state, owner)
+            return taken
+        }
         // 案B-inside: 通常コアだけを取る場合は normal*Of を上限にする。includeSoul 指定時はソウルコアも含めて数値から引く（ポインタ更新は呼び出し側）
         case "reserve": {
             const avail = includeSoul ? player.reserve : normalReserveOf(player)
@@ -208,6 +210,18 @@ function takeFromSource(
     }
 }
 
+function finishPlaceCoresLifeLoss(state: GameState, owner: PlayerId, action: PlaceCoresAction, lifeTaken: number): void {
+    if (action.replacedFromVoid === true) {
+        finishReplacedLifeLoss(state, owner, lifeTaken)
+    } else if (!state.winner) {
+        fireLifeLostTriggers(state, owner, {
+            lifeReduced: lifeTaken,
+            lifeLossCause: { pid: owner, kind: "cost" },
+            ...(action.noOwnBurst === true ? { lifeLossByNoOwnBurst: true as const } : {}),
+        }, "ownFirst")
+    }
+}
+
 // coreGainCap（黒き聖杯）の上限を掛けて取り元から取る。上限で置けなければ0（ログは出す）
 function takeCapped(ctx: ActionCtx, action: PlaceCoresAction, to: string, want: number, includeSoul = includeTrashSoulCore(action), lifeDest?: LifeDest): number {
     const { state, owner, self, srcType, sourceName } = ctx
@@ -216,7 +230,7 @@ function takeCapped(ctx: ActionCtx, action: PlaceCoresAction, to: string, want: 
         log(state, `${sourceName}：効果により、これ以上コアを置けなかった。`)
         return 0
     }
-    const taken = takeFromSource(state, owner, action.from, self, Math.min(want, allowed), srcType, action.downTo, includeSoul, lifeDest)
+    const taken = takeFromSource(state, owner, action.from, self, Math.min(want, allowed), srcType, action.downTo, includeSoul, lifeDest, action.replacedFromVoid === true)
     if (allowed !== Infinity) recordCoreGain(state, owner, taken)
     return taken
 }
@@ -242,13 +256,13 @@ function placeCoresSpread(ctx: ActionCtx, action: PlaceCoresAction): void {
     const { state, owner, self, sourceName, targetInstanceId } = ctx
     const player = state.players[owner]
     if (action.spreadRemaining === undefined) recordTargets(state, [])
-    const blocked = coreGainBlocked(state, action.from, gainTo(action.to), ctx.srcColors)
+    const blocked = coreGainBlocked(state, action.from, gainTo(action.to), ctx.srcColors, owner)
     if (blocked) {
         log(state, `${sourceName}：${blocked}ため発動しなかった。`)
         return
     }
     const allowSoul = canMoveSoulFromZone(action)
-    const available = availableFromSource(state, owner, action.from, self, ctx.srcType, action.downTo, allowSoul)
+    const available = availableFromSource(state, owner, action.from, self, ctx.srcType, action.downTo, allowSoul, action.replacedFromVoid === true)
     // countCounter（「〜1個につき」）は配り始める時点で数える（BS33-029-2。配る途中で置いたコアは数え直さない）
     const wanted = action.countCounter !== undefined && action.count !== "all"
         ? countedAmount(state, owner, self, action.count, action.countCounter, ctx.srcType, action.countMax)
@@ -260,7 +274,7 @@ function placeCoresSpread(ctx: ActionCtx, action: PlaceCoresAction): void {
     let soulFromChoiceOnce = soulAnswered && ctx.chosenOption!.includes("[ソウルコア]を含める")
     // 誘発が渡す出来事の対象（破壊された相手など）を置き先の選択と誤認しないよう、再入時だけ読む
     let pick = action.spreadRemaining !== undefined ? (soulAnswered ? action.upToTargetId : targetInstanceId) : undefined
-    while (left > 0 && availableFromSource(state, owner, action.from, self, ctx.srcType, action.downTo, allowSoul) > 0) {
+    while (left > 0 && availableFromSource(state, owner, action.from, self, ctx.srcType, action.downTo, allowSoul, action.replacedFromVoid === true) > 0) {
         const pool = placeCoresPoolCandidates(ctx, action)
         if (pool === SELF_REQUIRED) break
         const full = action.targets !== undefined && chosen.length >= action.targets
@@ -287,7 +301,7 @@ function placeCoresSpread(ctx: ActionCtx, action: PlaceCoresAction): void {
             t = candidates.find((c) => chosen.includes(c.instanceId)) ?? candidates[0]!
         }
         const targetOwner =
-            player.field.spirits.includes(t) || player.field.ultimates.includes(t) || player.field.nexuses.includes(t)
+            player.field.spirits.includes(t) || player.field.ultimates.includes(t) || nexusInstances(player).includes(t)
                 ? owner
                 : opponentOf(owner)
         let includeSoulThis = false
@@ -372,19 +386,7 @@ function placeCoresSpread(ctx: ActionCtx, action: PlaceCoresAction): void {
         log(state, `${sourceName}：${action.from === "life" ? "ライフから" : action.from === "trash" ? "トラッシュから" : ""}コア${taken}個を${getCard(t.cardId).name}に置いた。`)
         left--
     }
-    if (action.from === "life" && lifeTaken > 0) {
-        if (action.downTo !== undefined) {
-            if (!state.winner) {
-                fireLifeLostTriggers(state, owner, {
-                    lifeReduced: lifeTaken,
-                    lifeLossCause: { pid: owner, kind: "cost" },
-                    ...(action.noOwnBurst === true ? { lifeLossByNoOwnBurst: true as const } : {}),
-                }, "ownFirst")
-            }
-        } else {
-            finishReplacedLifeLoss(state, owner, lifeTaken)
-        }
-    }
+    if (action.from === "life" && lifeTaken > 0) finishPlaceCoresLifeLoss(state, owner, action, lifeTaken)
 }
 
 // BS24-013（kind:"voidCoreRedirect"）：コアを置く側から見た相手が、効果でボイドからコアを置くとき、
@@ -409,7 +411,7 @@ function voidCoreRedirectTotal(ctx: ActionCtx, action: PlaceCoresAction): number
     if (action.spread) return candidates.length > 0 ? perTarget : 0
     if (action.target === "self") {
         const player = state.players[owner]
-        const onField = [...battlers(player), ...player.field.nexuses].includes(self as CardInstance)
+        const onField = [...battlers(player), ...nexusInstances(player)].includes(self as CardInstance)
         const resolvedFilter = normalizeFilter(ctx, action) as ResolvedTargetFilter
         return self && onField && matchesTarget(state, owner, self, resolvedFilter, self.instanceId) ? perTarget : 0
     }
@@ -426,7 +428,7 @@ function voidCoreRedirectTotal(ctx: ActionCtx, action: PlaceCoresAction): number
 function voidCoreRedirectAction(ctx: ActionCtx, action: PlaceCoresAction): PlaceCoresAction | null {
     const { state, owner } = ctx
     const foePid = opponentOf(owner)
-    for (const inst of [...battlers(state.players[foePid]), ...state.players[foePid].field.nexuses]) {
+    for (const inst of [...battlers(state.players[foePid]), ...nexusInstances(state.players[foePid])]) {
         for (const effect of getCard(inst.cardId).effects) {
             if (effect.kind !== "voidCoreRedirect") continue
             if (!entryActive(state, foePid, inst, effect, currentLevel(inst).level)) continue
@@ -484,6 +486,7 @@ function placeCoresLegacy(ctx: ActionCtx, inAction: PlaceCoresAction): void {
     if (action.spread) return placeCoresSpread(ctx, action)
     const { state, owner, self, sourceName, srcType, targetInstanceId, chosenOption } = ctx
     const player = state.players[owner]
+    recordPlacedCores(state, 0) // 途中で「置けない」と分かって抜けたときに、前の記録が残らないようにする
 
     // ライフからライフへの配置（voidCoreFromLife で置換されたライフ増加効果）は何も起きない（Q5376）
     if (action.from === "life" && action.to === "life" && !action.orReserve) {
@@ -491,7 +494,7 @@ function placeCoresLegacy(ctx: ActionCtx, inAction: PlaceCoresAction): void {
         return
     }
 
-    const blocked = coreGainBlocked(state, action.from, gainTo(action.to), ctx.srcColors)
+    const blocked = coreGainBlocked(state, action.from, gainTo(action.to), ctx.srcColors, owner)
     if (blocked) {
         log(state, `${sourceName}：${blocked}ため発動しなかった。`)
         return
@@ -508,10 +511,10 @@ function placeCoresLegacy(ctx: ActionCtx, inAction: PlaceCoresAction): void {
         action.from !== "void" &&
         action.fillTo === undefined &&
         action.upToLevel === undefined &&
-        availableFromSource(state, owner, action.from, self, srcType, undefined, canMoveSoulFromZone(action)) <= 0
+        availableFromSource(state, owner, action.from, self, srcType, undefined, canMoveSoulFromZone(action), action.replacedFromVoid === true) <= 0
     ) {
         log(state, `${sourceName}：コアが無かった。`)
-        if (action.from === "life" && (action.lifeTakenCount ?? 0) > 0) finishReplacedLifeLoss(state, owner, action.lifeTakenCount!)
+        if (action.from === "life" && (action.lifeTakenCount ?? 0) > 0) finishPlaceCoresLifeLoss(state, owner, action, action.lifeTakenCount!)
         return
     }
 
@@ -542,7 +545,7 @@ function placeCoresLegacy(ctx: ActionCtx, inAction: PlaceCoresAction): void {
 
         if (action.target === "self") {
             // 「自分自身」は発生源そのもの。ネクサスの誘発で召喚されたスピリットを指すこともあるので、to に関係なく両方から探す
-            const onField = [...battlers(player), ...player.field.nexuses].includes(self as CardInstance)
+            const onField = [...battlers(player), ...nexusInstances(player)].includes(self as CardInstance)
             // candidates が SELF_REQUIRED でない時点で normalizeFilter は解決済み（同じ ctx/action への再呼び出しは同じ結果になる）
             const resolvedFilter = normalizeFilter(ctx, action) as ResolvedTargetFilter
             if (!self || !onField || !matchesTarget(state, owner, self, resolvedFilter, self.instanceId)) {
@@ -646,7 +649,7 @@ function placeCoresLegacy(ctx: ActionCtx, inAction: PlaceCoresAction): void {
             log(state, `${sourceName}：置ける個数を決められなかった。`)
             return
         }
-        const capacity = availableFromSource(state, owner, action.from, self, srcType, undefined, canMoveSoulFromZone(action))
+        const capacity = availableFromSource(state, owner, action.from, self, srcType, undefined, canMoveSoulFromZone(action), action.replacedFromVoid === true)
         const n = action.count === "all" ? capacity : Math.min(action.count, capacity)
         if (n <= 0) {
             log(state, `${sourceName}：置けるコアがなかった。`)
@@ -682,7 +685,7 @@ function placeCoresLegacy(ctx: ActionCtx, inAction: PlaceCoresAction): void {
             perTarget = n
         }
     } else if (action.count === "all") {
-        perTarget = availableFromSource(state, owner, action.from, self, srcType, action.downTo, includeTrashSoulCore(action))
+        perTarget = availableFromSource(state, owner, action.from, self, srcType, action.downTo, includeTrashSoulCore(action), action.replacedFromVoid === true)
     } else {
         perTarget =
             action.countCounter !== undefined
@@ -710,7 +713,7 @@ function placeCoresLegacy(ctx: ActionCtx, inAction: PlaceCoresAction): void {
             const taken = takeCapped(ctx, action, "reserve", perTarget, undefined, { dest: "reserve" })
             player.reserve += taken
             log(state, `${player.name}は${sourceName}のコア${taken}個をリザーブに置いた。（リザーブ${player.reserve}）`)
-            if (action.from === "life" && taken > 0) finishReplacedLifeLoss(state, owner, taken)
+            if (action.from === "life" && taken > 0) finishPlaceCoresLifeLoss(state, owner, action, taken)
             return
         }
         if (chosenOption !== destLabel) {
@@ -732,7 +735,7 @@ function placeCoresLegacy(ctx: ActionCtx, inAction: PlaceCoresAction): void {
                 const taken = takeCapped(ctx, action, "reserve", perTarget, undefined, { dest: "reserve" })
                 player.reserve += taken
                 log(state, `${player.name}は${sourceName}のコア${taken}個をリザーブに置いた。（リザーブ${player.reserve}）`)
-                if (action.from === "life" && taken > 0) finishReplacedLifeLoss(state, owner, taken)
+                if (action.from === "life" && taken > 0) finishPlaceCoresLifeLoss(state, owner, action, taken)
                 return
             }
             // 非対話 + to==="life" はここを素通りして下の通常配置（ライフ）へ進む
@@ -745,8 +748,8 @@ function placeCoresLegacy(ctx: ActionCtx, inAction: PlaceCoresAction): void {
         t === null ||
         state.players[owner].field.spirits.includes(t) ||
         state.players[owner].field.ultimates.includes(t) ||
-        state.players[owner].field.nexuses.includes(t)
-    const lifeFrom = action.from === "life" && (action.downTo !== undefined || action.replacedFromVoid === true) && action.to !== "life" && action.to !== "deckSide" && action.to !== "deckSideToReserve"
+        nexusInstances(state.players[owner]).includes(t)
+    const lifeFrom = action.from === "life" && action.to !== "life" && action.to !== "deckSide" && action.to !== "deckSideToReserve"
     const zoneHasSoul =
         action.from === "reserve"
             ? soulCoreInReserve(player)
@@ -873,9 +876,10 @@ function placeCoresLegacy(ctx: ActionCtx, inAction: PlaceCoresAction): void {
         }
     }
     if (placedTargetIds.length > 0) recordTargets(state, placedTargetIds)
+    recordPlacedCores(state, totalMoved)
     if (totalMoved <= 0) {
         log(state, `${sourceName}：置けるコアがなかった。`)
-        if (action.from === "life" && (action.lifeTakenCount ?? 0) > 0) finishReplacedLifeLoss(state, owner, action.lifeTakenCount!)
+        if (action.from === "life" && (action.lifeTakenCount ?? 0) > 0) finishPlaceCoresLifeLoss(state, owner, action, action.lifeTakenCount!)
         return
     }
 
@@ -928,7 +932,7 @@ function placeCoresLegacy(ctx: ActionCtx, inAction: PlaceCoresAction): void {
         placeCoresLegacy({ ...ctx, targetInstanceId: undefined }, { ...nextPick, ...(lifeTaken > 0 ? { lifeTakenCount: lifeTaken } : {}) })
         return
     }
-    if (action.from === "life" && lifeTaken > 0) finishReplacedLifeLoss(state, owner, lifeTaken)
+    if (action.from === "life" && lifeTaken > 0) finishPlaceCoresLifeLoss(state, owner, action, lifeTaken)
 }
 
 const handlers = { placeCores: placeCoresHandler } satisfies Partial<ActionRegistry>

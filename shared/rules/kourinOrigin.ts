@@ -71,7 +71,7 @@ export function kourinOriginCandidates(
         origins.forEach((cardId, index) => {
             if (!matchesPick(cardId, source.pick, undefined, self?.cardId, board, hostOwnerPid)) return
             // 召喚できるのはスピリット/ブレイヴ/アルティメットカードだけ（マジック・ネクサスは召喚できない）
-            if (dest.to === "summonFree" && !["spirit", "brave", "ultimate"].includes(card(cardId).type)) return
+            if ((dest.to === "summonFree" || dest.to === "summon") && !["spirit", "brave", "ultimate"].includes(card(cardId).type)) return
             out.push({ hostInstanceId: host.instanceId, hostOwnerPid, hostCardId: host.cardId, index, cardId })
         })
     }

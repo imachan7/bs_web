@@ -3,7 +3,7 @@
    - ロビー：左右スプリット型ゲームランチャー（左＝出撃準備＆ライブ状況／右＝ヒーロー出撃帯＋3モード＋更新）
    - バトル：中央シェブロン・フェーズトラック＋実卓二重フレームマット＋大サイズライフ／山札＋オープン手札＋斜角コマンド
    - デッキビルダー：3カラム構造の統一ワークベンチ（くっきり1.5px縁・明度3段差・カード主役設計）
-   - モバイル・タブレット幅（900px未満 / バトル1100px未満）には一切影響しない
+   - モバイル・タブレット幅（900px未満 / バトル1000px未満）には一切影響しない
    ============================================================================ */
 
 /* ---- テーマ切替バー（PC幅のみ表示） ---- */
@@ -669,9 +669,9 @@
 }
 
 /* ============================================================================
-   2. PC バトル画面：チャンピオンシップ実卓アリーナ（min-width: 1100px）
+   2. PC バトル画面：チャンピオンシップ実卓アリーナ（min-width: 1000px）
    ============================================================================ */
-@media (min-width: 1100px) {
+@media (min-width: 1000px) {
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) #game:not(.hidden) {
         --pc-status-h: 36px;
         --pc-center-h: 20px;
@@ -716,7 +716,8 @@
     /* 並び順を再構成：左＝ログ/表示/支払い、中央＝ターン＆フェーズ、右＝バグ報告/降参 */
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) #btn-toggle-log { order: 1; }
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) .display-settings-wrap { order: 2; }
-    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #btn-pay-mode { order: 3; }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #btn-pay-mode,
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #btn-oracle-mode { order: 3; }
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) #lbl-pay-to-negate { order: 4; }
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) #end-step-lock { order: 5; }
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) #turn-info { order: 10; margin-left: auto !important; }
@@ -6933,3 +6934,279 @@
     }
 }
 
+/* 幅1000〜1199px（小さい PC・タブレット横）：同じ配置のまま、上の帯の字と左右の列を詰める。帯が折れるとボタンが画面の外に出る */
+@media (min-width: 1000px) and (max-width: 1199px) {
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #status-bar { gap: 4px; padding: 4px 8px; }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #status-bar .log-toggle-btn { padding: 3px 6px; font-size: 11px; white-space: nowrap; }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #status-bar #turn-info { padding-left: 8px; padding-right: 8px; font-size: 12px; white-space: nowrap; }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #status-bar .phase-step { padding-left: 7px; padding-right: 7px; font-size: 11px; white-space: nowrap; }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) #status-bar #phase-bar { width: 396px; flex-basis: 396px; }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .field-row { grid-template-columns: 140px minmax(0, 1fr) 140px; }
+}
+
+/* ============================================================================
+   《神託》・【界放】・《煌臨》の演出（transform と opacity のみ動かす）
+   docs/design/VFX_GRANDWALKER_KOURIN.md
+   ============================================================================ */
+@keyframes pcVfxCoreFlowOrb {
+    0% {
+        transform: translate3d(-50%, -50%, 0) scale(0.55);
+        opacity: 0;
+    }
+    14% {
+        opacity: 1;
+    }
+    25% {
+        transform: translate3d(calc(var(--x25) - 50%), calc(var(--y25) - 50%), 0) scale(1.05);
+        opacity: 1;
+    }
+    50% {
+        transform: translate3d(calc(var(--x50) - 50%), calc(var(--y50) - 50%), 0) scale(1.12);
+        opacity: 1;
+    }
+    75% {
+        transform: translate3d(calc(var(--x75) - 50%), calc(var(--y75) - 50%), 0) scale(0.95);
+        opacity: 0.96;
+    }
+    100% {
+        transform: translate3d(calc(var(--dx) - 50%), calc(var(--dy) - 50%), 0) scale(0.35);
+        opacity: 0;
+    }
+}
+.pc-vfx-coreflow-orb {
+    position: absolute;
+    z-index: 72;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: radial-gradient(circle, #FFFFFF 0%, var(--vfx-flow-color, #E8C252) 55%, rgba(232, 194, 82, 0.2) 100%);
+    box-shadow: 0 0 10px var(--vfx-flow-color, #E8C252);
+    opacity: 0;
+    pointer-events: none;
+    will-change: transform, opacity;
+    animation: pcVfxCoreFlowOrb var(--vfx-flow-ms, 400ms) cubic-bezier(0.25, 0.85, 0.35, 1) forwards;
+}
+.pc-vfx-coreflow-orb.is-core {
+    width: 26px;
+    height: 26px;
+    z-index: 73;
+    background: radial-gradient(circle, var(--vfx-flow-color, #E8C252) 0%, transparent 72%);
+    box-shadow: none;
+    filter: drop-shadow(0 0 6px var(--vfx-flow-color, #E8C252)) drop-shadow(0 0 12px var(--vfx-flow-color, #E8C252));
+}
+.pc-vfx-coreflow-core-img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: block;
+}
+.pc-vfx-coreflow-orb.is-spark {
+    width: 9px;
+    height: 9px;
+    box-shadow: 0 0 6px var(--vfx-flow-color, #E8C252);
+}
+
+@keyframes pcVfxCoreFlowTrail {
+    0% { opacity: 0; }
+    25% { opacity: 0.88; }
+    75% { opacity: 0.62; }
+    100% { opacity: 0; }
+}
+.pc-vfx-coreflow-trail {
+    opacity: 0;
+    pointer-events: none;
+    filter: drop-shadow(0 0 4px var(--vfx-flow-color, #E8C252));
+    animation: pcVfxCoreFlowTrail var(--vfx-flow-ms, 400ms) ease-out forwards;
+}
+
+@keyframes pcVfxCoreFlowGlow {
+    0% {
+        transform: translate3d(-50%, -50%, 0) scale(0.96);
+        opacity: 0;
+    }
+    35% {
+        transform: translate3d(-50%, -50%, 0) scale(1.06);
+        opacity: 0.95;
+    }
+    100% {
+        transform: translate3d(-50%, -50%, 0) scale(1.14);
+        opacity: 0;
+    }
+}
+.pc-vfx-coreflow-glow {
+    position: absolute;
+    z-index: 71;
+    border-radius: 6px;
+    border: 2.5px solid var(--vfx-flow-color, #E8C252);
+    box-shadow: 0 0 14px var(--vfx-flow-color, #E8C252), inset 0 0 10px var(--vfx-flow-color, #E8C252);
+    opacity: 0;
+    pointer-events: none;
+    will-change: transform, opacity;
+    animation: pcVfxCoreFlowGlow 260ms ease-out forwards;
+}
+.card.vfx-coreflow-rim::after {
+    content: "";
+    position: absolute;
+    inset: -2px;
+    border-radius: 6px;
+    border: 2.5px solid var(--vfx-flow-color, #E8C252);
+    pointer-events: none;
+    animation: pcVfxCoreFlowTrail 380ms ease-out forwards;
+}
+
+/* 《煌臨》①：手札側から滑り込むカードの絵（0.6秒。重なるまで重ねられる前の絵をかぶせ、重なった瞬間に両方外す） */
+.pc-vfx-kourin-onto {
+    position: absolute;
+    z-index: 73;
+    border-radius: 6px;
+    overflow: hidden;
+    background: #121714;
+    pointer-events: none;
+}
+@keyframes pcVfxKourinSlide {
+    0% {
+        transform: translate3d(calc(var(--sx-rel) - 50%), calc(var(--sy-rel) - 50%), 0) var(--kourin-end-tf, rotate(0deg)) scale(0.88);
+        opacity: 0;
+    }
+    8% {
+        opacity: 0.98;
+    }
+    95% {
+        transform: translate3d(-50%, -50%, 0) var(--kourin-end-tf, rotate(0deg)) scale(1.03);
+        opacity: 0.98;
+    }
+    100% {
+        transform: translate3d(-50%, -50%, 0) var(--kourin-end-tf, rotate(0deg)) scale(1);
+        opacity: 0;
+    }
+}
+.pc-vfx-kourin-slide {
+    position: absolute;
+    z-index: 74;
+    border-radius: 6px;
+    border: 2px solid var(--vfx-kourin-color, #E8C252);
+    box-shadow: 0 0 18px var(--vfx-kourin-color, #E8C252);
+    overflow: hidden;
+    background: #121714;
+    opacity: 0;
+    pointer-events: none;
+    will-change: transform, opacity;
+    animation: pcVfxKourinSlide 600ms cubic-bezier(0.2, 0.85, 0.3, 1) forwards;
+}
+.pc-vfx-kourin-slide-img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+/* 《煌臨》②：重なった瞬間に縁から光が外へ広がる（0.5秒） */
+@keyframes pcVfxKourinBurst {
+    0% {
+        transform: translate3d(-50%, -50%, 0) scale(0.96);
+        opacity: 0;
+    }
+    12% {
+        transform: translate3d(-50%, -50%, 0) scale(1.06);
+        opacity: 1;
+    }
+    45% {
+        transform: translate3d(-50%, -50%, 0) scale(1.3);
+        opacity: 0.8;
+    }
+    100% {
+        transform: translate3d(-50%, -50%, 0) scale(1.7);
+        opacity: 0;
+    }
+}
+.pc-vfx-kourin-burst {
+    position: absolute;
+    z-index: 73;
+    border-radius: 8px;
+    border: 4px solid #FFFFFF;
+    background: radial-gradient(ellipse at center, rgba(255, 255, 255, 0.9) 0%, rgba(255, 255, 255, 0.45) 35%, transparent 75%);
+    box-shadow: 0 0 14px #FFFFFF, 0 0 38px 10px var(--vfx-kourin-color, #E8C252), inset 0 0 22px var(--vfx-kourin-color, #E8C252);
+    opacity: 0;
+    pointer-events: none;
+    will-change: transform, opacity;
+    animation: pcVfxKourinBurst 500ms ease-out forwards;
+}
+
+/* 《煌臨》③：「《煌臨》カード名」の札（0.7秒。上部中央に出し、選ぶ欄・操作ボタンと重ならない） */
+@keyframes pcVfxKourinPlate {
+    0% {
+        transform: translate3d(-50%, -8px, 0) scale(0.95);
+        opacity: 0;
+    }
+    18% {
+        transform: translate3d(-50%, 0, 0) scale(1);
+        opacity: 1;
+    }
+    82% {
+        transform: translate3d(-50%, 0, 0) scale(1);
+        opacity: 1;
+    }
+    100% {
+        transform: translate3d(-50%, -4px, 0) scale(0.98);
+        opacity: 0;
+    }
+}
+.pc-vfx-kourin-plate {
+    position: absolute;
+    top: 46px;
+    left: 50%;
+    z-index: 75;
+    pointer-events: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    max-width: min(440px, 88vw);
+    padding: 6px 16px;
+    border-radius: 999px;
+    background: rgba(12, 16, 14, 0.88);
+    border: 2px solid var(--vfx-kourin-color, #E8C252);
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.55), 0 0 12px var(--vfx-kourin-color, #E8C252);
+    opacity: 0;
+    will-change: transform, opacity;
+    animation: pcVfxKourinPlate 700ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.pc-vfx-kourin-badge {
+    font-size: 12px;
+    font-weight: 900;
+    letter-spacing: 0.08em;
+    color: var(--vfx-kourin-color, #E8C252);
+    white-space: nowrap;
+}
+.pc-vfx-kourin-name {
+    font-size: 14px;
+    font-weight: 800;
+    color: #F4EFE4;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+@media (max-width: 768px) {
+    .pc-vfx-coreflow-orb {
+        width: 11px;
+        height: 11px;
+    }
+    .pc-vfx-coreflow-orb.is-core {
+        width: 20px;
+        height: 20px;
+    }
+    .pc-vfx-coreflow-orb.is-spark {
+        width: 7px;
+        height: 7px;
+    }
+    .pc-vfx-kourin-plate {
+        top: 38px;
+        padding: 4px 12px;
+        gap: 6px;
+    }
+    .pc-vfx-kourin-badge {
+        font-size: 11px;
+    }
+    .pc-vfx-kourin-name {
+        font-size: 12px;
+    }
+}

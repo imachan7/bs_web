@@ -399,6 +399,7 @@
     "cardId": "BSC29-004",
     "name": "茂上家の晩餐",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "red"
     ],
@@ -470,6 +471,7 @@
     "cardId": "BSC29-005",
     "name": "黎明",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "red"
     ],
@@ -542,6 +544,7 @@
     "cardId": "BSC29-006",
     "name": "コケツにいらずんばコージを得ず",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "red"
     ],
@@ -614,6 +617,7 @@
     "cardId": "BSC29-007",
     "name": "アイツのカード",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "red",
       "purple"
@@ -711,6 +715,7 @@
     "cardId": "BSC29-008",
     "name": "ぱーぷるとーく",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "purple"
     ],
@@ -788,6 +793,7 @@
     "cardId": "BSC29-009",
     "name": "光と闇の聖剣",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "purple",
       "white"
@@ -859,6 +865,7 @@
     "cardId": "BSC29-010",
     "name": "始まりのカード",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "green"
     ],
@@ -927,6 +934,7 @@
     "cardId": "BSC29-011",
     "name": "苦渋の決断",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "green"
     ],
@@ -1002,6 +1010,7 @@
     "cardId": "BSC29-012",
     "name": "バトルウサギー先生のバトスピ講座！",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "yellow"
     ],
@@ -1093,6 +1102,7 @@
     "cardId": "BSC29-013",
     "name": "究極の力",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "red",
       "purple",
@@ -1187,6 +1197,7 @@
     "cardId": "BSC29-014",
     "name": "神皇の時計台",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "red",
       "purple",

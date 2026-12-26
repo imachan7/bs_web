@@ -175,6 +175,7 @@
   "cardId": "BS16-065",
   "name": "誓いの桃園",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "green"
   ],
@@ -240,6 +241,7 @@
   "cardId": "BS16-066",
   "name": "浮遊関",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "green"
   ],

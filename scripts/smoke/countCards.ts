@@ -1,3 +1,4 @@
+import { nexusInstances } from "../../shared/rules/grandwalker"
 import type { GameState, PlayerId } from "../../server/src/type"
 
 // カードは増えも減りもしない：デッキ・手札・トラッシュ・手元・フィールド・公開ゾーンの
@@ -31,9 +32,9 @@ export function countCards(state: GameState): number {
             [...p.field.spirits, ...p.field.ultimates].reduce((n, s) => n + (s.kourinOrigins?.length ?? 0), 0) +
             // 分身の上に重ねられた分身（BS25-023）。フィールド走査の対象ではないがカードとしては場に存在する
             p.field.spirits.reduce((n, s) => n + (s.stackedBunshin !== undefined ? 1 : 0), 0) +
-            p.field.nexuses.length +
+            nexusInstances(p).length +
             // ネクサスの下に裏向きで置いたカード（BS25-069）
-            p.field.nexuses.reduce((n, x) => n + (x.underCards?.length ?? 0), 0) +
+            nexusInstances(p).reduce((n, x) => n + (x.underCards?.length ?? 0), 0) +
             // 合体中のブレイヴ（docs/design/BRAVE.md §2.3）。**フィールド走査の対象ではないが、
             // カードとしては場に存在する**ので保存則には数える。数え忘れると
             // 「合体するたびに1枚消えた」と誤検出される（2026-08-25 に実際に出た）

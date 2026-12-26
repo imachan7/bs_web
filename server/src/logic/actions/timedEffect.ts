@@ -29,7 +29,7 @@ const isRecorded = (c: Content): boolean => (RECORDED as readonly string[]).incl
 const symbolLabel = (s: SymbolMark | { anyOf: Color[] }): string =>
     typeof s !== "string"
         ? s.anyOf.length === 6 ? "6色" : s.anyOf.map((c) => COLOR_LABELS[c]).join("/")
-        : s === "ultimate" ? "究極" : COLOR_LABELS[s]
+        : s === "ultimate" ? "究極" : s === "god" ? "神" : COLOR_LABELS[s]
 
 // 効果の期間つき記録は、発生源（種別・色）を必ず持たせる。相手の「すべて」の記録を【装甲】などで防ぐ判定（timedRecordsOn）が読むため
 // （以前は多くの記録が持たず、色が分からないので防げなかった：バキュームシンボル。2026-11-12）
@@ -102,6 +102,7 @@ function apply(
     if (action.duration === "nextRefresh") return `${getCard(inst.cardId).name}は、次のリフレッシュステップで${contentLabel(action)}。`
     if (action.duration === "nextOpponentRefreshEnd") return `${getCard(inst.cardId).name}は、次の『相手のリフレッシュステップ』が終了するまで${contentLabel(action)}。`
     if (action.duration === "nextOpponentAttackStep") return `${getCard(inst.cardId).name}は、次の相手のアタックステップ開始時まで${contentLabel(action)}。`
+    if (action.duration === "nextOpponentEndStep") return `${getCard(inst.cardId).name}は、次の『相手のエンドステップ』まで${contentLabel(action)}。`
     if (action.duration === "firstAttack") return `${getCard(inst.cardId).name}は、このステップの最初に${contentLabel(action)}。`
     const period = action.duration === "turn" ? "このターン" : "このバトル"
     return `${getCard(inst.cardId).name}は、${period}の間${contentLabel(action)}。`
@@ -217,7 +218,7 @@ export function timedEffectComboError(action: {
         (c.type === "blockCost" && action.side === "own"))
     if (!action.all && action.target !== "lastTargets" && ownOne) {
         if (action.target === "self") {
-            return ["turn", "battle", "nextOwnStart"].includes(action.duration) ? null : bad(`target:"self"＋duration:"${action.duration}"＋content:${types.join("・")}`)
+            return ["turn", "battle", "nextOwnStart", "nextOpponentEndStep"].includes(action.duration) ? null : bad(`target:"self"＋duration:"${action.duration}"＋content:${types.join("・")}`)
         }
         const enemy = action.side === undefined && every("canBlockWhileRested", "mustBlock")
         const okDuration = action.duration === "turn" ||
@@ -1069,10 +1070,11 @@ function placeBattleLock(ctx: Parameters<ActionHandler<"timedEffect">>[0], actio
 // 自分のスピリット1体に置く（疲労状態でもブロックできる・誘発効果を与える）。対話なら選ばせ、非対話は実効BP最大
 function placeOwnOne(ctx: Parameters<ActionHandler<"timedEffect">>[0], action: TimedEffect, filter: ResolvedTargetFilter): void {
     const { state, owner, self, sourceName, targetInstanceId } = ctx
-    if ((action.duration === "turn" || action.duration === "battle" || action.duration === "nextOwnStart") && action.target === "self") {
+    if ((action.duration === "turn" || action.duration === "battle" || action.duration === "nextOwnStart" || action.duration === "nextOpponentEndStep") && action.target === "self") {
         if (!self) return
         pushInstanceRecord(state, owner, self, action.content.filter(isRecorded), action.duration)
-        const period = action.duration === "battle" ? "このバトルの間" : action.duration === "nextOwnStart" ? "次の自分のスタートステップまで" : "このターンの間"
+        const periods = { turn: "このターンの間", battle: "このバトルの間", nextOwnStart: "次の自分のスタートステップまで", nextOpponentEndStep: "次の『相手のエンドステップ』まで" }
+        const period = periods[action.duration]
         log(state, `${sourceName}：${period}、${getCard(self.cardId).name}に効果を付与した。`)
         return
     }
@@ -1358,23 +1360,22 @@ function placeSymbolLossRule(ctx: Parameters<ActionHandler<"timedEffect">>[0], a
     const content = action.content.find((c): c is Extract<Content, { type: "symbolLoss" }> => c.type === "symbolLoss")
     if (!content) return
     const pid = rulePid(ctx, action.side)
-    const choices: (SymbolMark | "god")[] = content.anySymbol ? [...ALL_COLORS, "ultimate", "god"] : [...ALL_COLORS]
-    const labelOf = (sym: SymbolMark | "god"): string => (sym === "god" ? "神" : symbolLabel(sym))
-    let symbol: SymbolMark | "god" | undefined = content.symbol ?? content.color
+    const choices: SymbolMark[] = content.anySymbol ? [...ALL_COLORS, "ultimate", "god"] : [...ALL_COLORS]
+    let symbol: SymbolMark | undefined = content.symbol ?? content.color
     if (symbol === undefined) {
         if (state.interactiveTargets) {
             if (chosenOption === undefined) {
-                requestChoice(state, owner, content.anySymbol ? "指定するシンボルを選んでください" : "指定する色を選んでください", [], false, action, null, "option", [...choices.map(labelOf), ...(action.colorOptional ? [NO_COLOR] : [])])
+                requestChoice(state, owner, content.anySymbol ? "指定するシンボルを選んでください" : "指定する色を選んでください", [], false, action, null, "option", [...choices.map(symbolLabel), ...(action.colorOptional ? [NO_COLOR] : [])])
                 return
             }
-            symbol = choices.find((c) => labelOf(c) === chosenOption)
+            symbol = choices.find((c) => symbolLabel(c) === chosenOption)
             if (symbol === undefined) {
                 if (chosenOption === NO_COLOR) log(state, `${sourceName}：色を指定しなかった。`)
                 return
             }
         } else {
             const targets = (pid === undefined ? [owner, opp] : [pid]).flatMap((p) => targetableSpirits(state, p, (sp) => matchesTarget(state, p, sp, filter, self?.instanceId), filter))
-            const counts = choices.map((c) => [c, targets.filter((sp) => (c === "god" ? false : c === "ultimate" ? getCard(sp.cardId).symbol.includes("ultimate") : instHasColor(sp, c))).length] as const)
+            const counts = choices.map((c) => [c, targets.filter((sp) => (c === "god" || c === "ultimate" ? getCard(sp.cardId).symbol.includes(c) : instHasColor(sp, c))).length] as const)
             symbol = counts.reduce((a, b) => (b[1] > a[1] ? b : a))[0]
         }
     }
@@ -1388,7 +1389,7 @@ function placeSymbolLossRule(ctx: Parameters<ActionHandler<"timedEffect">>[0], a
         const to = settled[0]
         if (to) {
             recordFrom(ctx, { content: [settledContent], target: { kind: "instance", instanceId: to.instanceId }, until: action.duration === "step" ? "step" : "turn", ownerPid: owner })
-            log(state, `${sourceName}：シンボル「${labelOf(symbol)}」を指定した。${getCard(to.cardId).name}はそのシンボル1つを失う。`)
+            log(state, `${sourceName}：シンボル「${symbolLabel(symbol)}」を指定した。${getCard(to.cardId).name}はそのシンボル1つを失う。`)
         }
         return
     }
@@ -1400,7 +1401,7 @@ function placeSymbolLossRule(ctx: Parameters<ActionHandler<"timedEffect">>[0], a
     })
     const who = pid === undefined ? "お互いの" : `${state.players[pid].name}の`
     const kindLabel = filter.kinds?.includes("ultimate") ? "スピリット／アルティメットすべて" : "スピリットすべて"
-    log(state, `${sourceName}：シンボル「${labelOf(symbol)}」を指定した。${action.duration === "step" ? "このステップ" : "このターン"}の間、${who}${kindLabel}はそのシンボル1つを失う。`)
+    log(state, `${sourceName}：シンボル「${symbolLabel(symbol)}」を指定した。${action.duration === "step" ? "このステップ" : "このターン"}の間、${who}${kindLabel}はそのシンボル1つを失う。`)
 }
 
 // 「このターンの間、〜のスピリット/アルティメットすべてのシンボルを◯にする」（BS32-069-2）。
@@ -1621,7 +1622,7 @@ const placeTimedEffect: ActionHandler<"timedEffect"> = (ctx, action) => {
         placeSymbolAddFromOwn(ctx, action)
         return
     }
-    if (!action.content.some((c) => c.type === "bp") && action.content.some((c) => c.type === "symbolAdd" || c.type === "symbolSet" || c.type === "cost" || c.type === "symbolLoss")) {
+    if (action.target !== "lastTargets" && !action.content.some((c) => c.type === "bp") && action.content.some((c) => c.type === "symbolAdd" || c.type === "symbolSet" || c.type === "cost" || c.type === "symbolLoss")) {
         const filter = normalizeFilter(ctx, action)
         if (filter === SELF_REQUIRED) return
         if (action.all && action.content.some((c) => c.type === "symbolLoss")) placeSymbolLossRule(ctx, action, filter)

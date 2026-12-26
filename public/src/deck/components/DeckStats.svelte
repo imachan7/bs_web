@@ -69,13 +69,15 @@
         <div class="syms">
             {#each COLORS as c}{#if stats.symbols[c]}<span class="chip"><i style:background="var(--c-{c})"></i>{trText(COLOR_LABELS[c])} {stats.symbols[c]}</span>{/if}{/each}
             {#if stats.symbols.ultimate}<span class="chip"><i style:background="#888"></i>{tr`極`} {stats.symbols.ultimate}</span>{/if}
-            {#if COLORS.every((c) => !stats.symbols[c]) && !stats.symbols.ultimate}<span class="none">－</span>{/if}
+            {#if stats.symbols.god}<span class="chip"><img class="god" src="/imgs/symbols/god_symbol.png" alt="" />{trText("神")} {stats.symbols.god}</span>{/if}
+            {#if COLORS.every((c) => !stats.symbols[c]) && !stats.symbols.ultimate && !stats.symbols.god}<span class="none">－</span>{/if}
         </div>
         <h4>{tr`軽減シンボル`}</h4>
         <div class="syms">
             {#each COLORS as c}{#if stats.reduction[c]}<span class="chip"><i style:background="var(--c-{c})"></i>{trText(COLOR_LABELS[c])} {stats.reduction[c]}</span>{/if}{/each}
             {#if stats.reduction.ultimate}<span class="chip"><i style:background="#888"></i>{tr`極`} {stats.reduction.ultimate}</span>{/if}
-            {#if COLORS.every((c) => !stats.reduction[c]) && !stats.reduction.ultimate}<span class="none">{tr`軽減なし`}</span>{/if}
+            {#if stats.reduction.god}<span class="chip"><img class="god" src="/imgs/symbols/god_symbol.png" alt="" />{trText("神")} {stats.reduction.god}</span>{/if}
+            {#if COLORS.every((c) => !stats.reduction[c]) && !stats.reduction.ultimate && !stats.reduction.god}<span class="none">{tr`軽減なし`}</span>{/if}
         </div>
     {/if}
 </div>
@@ -100,4 +102,5 @@
     .legend { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 2px 14px; font-size: 12px; line-height: 1.9; }
     .legend li { display: inline-flex; align-items: center; gap: 5px; }
     .toggle { display: flex; justify-content: space-between; margin-top: 12px; width: 100%; background: transparent; border: 0; border-top: 1px solid #33363d; border-radius: 0; padding: 10px 2px; font-size: 12px; font-weight: bold; color: #ccc; }
+    .chip .god { width: 12px; height: 12px; }
 </style>

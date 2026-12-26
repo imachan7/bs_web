@@ -5600,6 +5600,7 @@
     "cardId": "BSC28-051",
     "name": "思い出の修学旅行",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "yellow"
     ],
@@ -5678,6 +5679,7 @@
     "cardId": "BSC28-052",
     "name": "学園祭へようこそ",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "yellow"
     ],
@@ -5757,6 +5759,7 @@
     "cardId": "BSC28-053",
     "name": "白熱する体育祭",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "yellow"
     ],
@@ -5834,6 +5837,7 @@
     "cardId": "BSC28-054",
     "name": "詩姫学園",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "yellow"
     ],

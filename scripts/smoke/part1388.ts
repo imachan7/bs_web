@@ -1,6 +1,7 @@
 import assert from "node:assert/strict"
 import { DECK_RECIPES } from "../../data/constants"
-import { loadAllCards } from "../../data/loadCards"
+import { readFileSync } from "node:fs"
+import { loadAllCards, loadReleasedCards } from "../../data/loadCards"
 import { seriesByEra, seriesGroupOf, seriesLabel, seriesOf } from "../../public/src/deck/logic/series"
 import { AFTER_ERA_INDEX, AFTER_ERA_LABEL, eraIndexOfSeries, ERAS, OTHER_ERA_LABEL } from "../../shared/deckEra"
 import { ERA_REVISIONS } from "../../shared/rules/regulation"
@@ -20,12 +21,27 @@ assert.deepEqual(headings.filter((h) => h === AFTER_ERA_LABEL || h === OTHER_ERA
 // 構築済みデッキの商品を取り込んだら、そのまま選べるレシピ（data/constants.ts）も足す（2026-12-23 SD36 で忘れた）
 // 取り込み途中の SD は、商品の全カードと構成（商品ページの保存が要る。docs/design/KOURIN_ERA.md）が
 // 揃うまでレシピを作れないので、理由つきでここに書く。レシピが入ったら外す（残ると下で落ちる）
-const RECIPE_PENDING: string[] = []
+const RECIPE_PENDING: string[] = [
+    "SD46", // 切り札（X01〜X03）と創界神ネクサス（CP01）が未実装
+    "SD47", // 同上
+]
 const recipeKeys = Object.keys(DECK_RECIPES)
 const products = [...counts.keys()].filter((s) => /^SD\d+$/.test(s))
 const hasRecipe = (s: string) => recipeKeys.some((k) => k.startsWith(s.toLowerCase()))
 assert.deepEqual(products.filter((s) => !hasRecipe(s) && !RECIPE_PENDING.includes(s)), [], "レシピの無い構築済みデッキがある（data/constants.ts の DECK_RECIPES に足す）")
 assert.deepEqual(RECIPE_PENDING.filter((s) => hasRecipe(s) || !products.includes(s)), [], "レシピが入った（またはカードが無い）SD が取り込み途中の一覧に残っている")
 console.log("✅ 収録済みの弾には、ビルダーの絞り込みの名前と編がある")
+
+// 本番で見せる弾の一覧（data/released-sets.json）。書き間違いは黙って隠れるので、カードのある弾だけかを見る
+const released = JSON.parse(readFileSync("data/released-sets.json", "utf-8")) as string[]
+const prefixes = new Set(loadAllCards().map((c) => c.cardId.split("-")[0]!))
+assert.deepEqual(released.filter((s, i) => !prefixes.has(s) || released.indexOf(s) !== i), [], "released-sets.json に、カードの無い弾か重複がある")
+assert.deepEqual(RECIPE_PENDING.filter((s) => released.includes(s)), [], "レシピの無い構築済みデッキを公開しようとしている")
+process.env.NODE_ENV = "production"
+const shown = new Set(loadReleasedCards().map((c) => c.cardId.split("-")[0]!))
+delete process.env.NODE_ENV
+assert.deepEqual([...shown].sort(), [...released].sort(), "本番で読むカードが released-sets.json の弾と一致しない")
+assert.equal(loadReleasedCards().length, loadAllCards().length, "開発中は全部のカードを読む")
+console.log("✅ 本番では公開する弾だけを読む（隠している弾: " + [...prefixes].filter((s) => !shown.has(s)).join("、") + "）")
 
 console.log("すべてのチェックに合格しました 🎉（part1388）")

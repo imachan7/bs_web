@@ -71,6 +71,7 @@ const KNOWN_AI_ACTION_GAPS: Record<string, string> = {
     handSwapWithField: "AIが入れ替えを列挙できない（#1718）",
     swapSoulCore: "AIがソウルコア手動交換を列挙できない（#1718）",
     setPayToNegate: "廃止予定の操作。AIが使う必要は無い",
+    setOracleMode: "AIは常に自動で置くので、設定を変える必要は無い（GRANDWALKER.md §11）",
 }
 
 function checkGaps(label: string, names: string[], present: (name: string) => boolean, known: Record<string, string>): void {
@@ -126,7 +127,7 @@ const CHOICE_FIELD_KINDS: Record<string, ChoiceFieldKind> = {
     magicEntryChoice: "generic", sokuFreeChoice: "generic", burstActivate: "generic",
     burstNegate: "generic", burstNegateChecked: "internal", burstThenPay: "client",
     revertTriggered: "internal", revertActivated: "internal", action: "internal",
-    kagemusha: "internal", actorPid: "client", selfInstanceId: "client",
+    kagemusha: "internal", zeroCounter: "internal", actorPid: "client", selfInstanceId: "client",
 }
 
 const cardPickSource = readFileSync(join(ROOT, "server/src/logic/cardPickView.ts"), "utf8")

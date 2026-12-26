@@ -1,4 +1,5 @@
 // 常時BP修正（オーラ）と実効BP、数を数えるときの重み（shared/rules.ts から分割。判定の規約は shared/rules.ts 冒頭）
+import { matchingGrandwalkers, referencedNexuses } from "./grandwalker"
 import { continuousEffectReaches } from "./resistance"
 import { reductionColorCount } from "./symbols"
 import { battlers, hostsOf } from "./level"
@@ -28,7 +29,7 @@ import { grantReaches } from "./lend"
 import { bravesOf, braveBpBonus, instColors, currentLevel, effectActiveAtLevel, effectSources, instAllCosts, instFamilies, instHasColor, instHasCost, instIsCombined, instIsVanilla, instTeams, isSpiritOnField, isVirtualSource, opponentFieldColorCount, ownAllHaveFamily, ownAllNexusesHaveFamily, ownAllHaveTeam, ownAllSpiritsHaveFamily, ownDistinctTeamSpiritCount, ownFamilyNameKindsAtLeast, ownFieldOnlyColor, ownTeamAtLeast, battlerOwnerOf, spiritCountWeight } from "./level"
 import { countSymbols, handSizeOf, instanceSymbolCount, ownCardsOnlyColor, ownFieldOnlySymbolColor, ownSymbolColorCount } from "./symbols"
 import { selfHasSoulCore, soulCoreInZone } from "./soulCore"
-import { cardNameContains, fieldCandidates, instMatchesCostFilter, isCombinedWithSymbollessBrave, matchesTarget } from "./targetFilter"
+import { cardNameContains, cardNameIs, fieldCandidates, instMatchesCostFilter, isCombinedWithSymbollessBrave, matchesTarget } from "./targetFilter"
 import { matchesPick } from "./cardPick"
 import { countNexusesWeighted } from "./nexusCount"
 
@@ -257,13 +258,49 @@ export function countAuraCounter(
     )
 }
 // オーラの発動条件を、発生源の持ち主（sourcePid）基準で判定する
+// F44-18（BS44-053 Lv3）：自分のスピリットすべての【闇奥義・地獄/天獄】の条件（ownCardsOnlyColor）を無視する
+export function isYamiOugiKeyword(keyword: string | undefined): boolean {
+    return keyword === "yamiOugiJigoku" || keyword === "yamiOugiTengoku"
+}
+
+export function yamiOugiConditionIgnored(board: Board, pid: PlayerId): boolean {
+    for (const source of effectSources(board, pid)) {
+        const level = currentLevel(source).level
+        for (const e of card(source.cardId).effects) {
+            if (e.kind !== "globalConstraint" || e.constraint.type !== "ignoreYamiOugiCondition") continue
+            if (!effectActiveAtLevel(e.levels, level)) continue
+            if (e.condition && !checkAuraCondition(board, pid, e.condition, source)) continue
+            noteCoverage(e, "globalConstraint")
+            return true
+        }
+    }
+    return false
+}
+
+// F46-5：自分のフィールドにカード名に nameContains を含む指定種別の個体があるか（BS46-RV001・069・RV002）
+export function ownFieldNameIncludes(
+    board: Board,
+    ownerPid: PlayerId,
+    spec: { nameContains: string; kinds: ("spirit" | "ultimate" | "brave" | "nexus")[] },
+): boolean {
+    const player = board.players[ownerPid]
+    const list: CardInstance[] = []
+    if (spec.kinds.includes("spirit")) list.push(...player.field.spirits)
+    if (spec.kinds.includes("ultimate")) list.push(...player.field.ultimates)
+    if (spec.kinds.includes("brave")) {
+        list.push(...player.field.spirits.filter((s) => card(s.cardId).type === "brave"), ...player.field.combinedBraves)
+    }
+    if (spec.kinds.includes("nexus")) list.push(...referencedNexuses(player))
+    return list.some((inst) => cardNameContains(inst, spec.nameContains))
+}
+
 export function checkAuraCondition(
     board: Board,
     sourcePid: PlayerId,
     condition: AuraCondition,
     sourceInst?: CardInstance,
     countingSourceType?: CardType, // F25：条件の数え方に重みを通すときの発生源種別（sourceInst があればそちら）
-    opts?: { duringIkkidachi?: true; duringBattleCompare?: true }, // 一騎打／バトルのBP比べの中だけ true（呼び出し側が明示する）
+    opts?: { duringIkkidachi?: true; duringBattleCompare?: true; keyword?: string | undefined }, // 一騎打／バトルのBP比べの中だけ true、keyword は【闇奥義】条件無視の判定用（呼び出し側が明示する）
 ): boolean {
     const srcType = countingSourceType ?? (sourceInst ? card(sourceInst.cardId).type : undefined)
     const player = board.players[sourcePid]
@@ -327,6 +364,7 @@ export function checkAuraCondition(
         return ownFieldOnlySymbolColor(board, sourcePid, condition.ownFieldOnlySymbolColor)
     }
     if ("ownCardsOnlyColor" in condition) {
+        if (srcType === "spirit" && isYamiOugiKeyword(opts?.keyword) && yamiOugiConditionIgnored(board, sourcePid)) return true
         return ownCardsOnlyColor(board, sourcePid, condition.ownCardsOnlyColor)
     }
     // BS15共通器：発生源の持ち主から見た相手がバーストをセットしている間（false指定時はセットしていない間）
@@ -348,7 +386,7 @@ export function checkAuraCondition(
     }
     if ("ownSpiritMatches" in condition) {
         const filter = condition.ownSpiritMatches as unknown as ResolvedTargetFilter
-        return fieldCandidates(player, filter).some((s) => matchesTarget(board, sourcePid, s, filter))
+        return fieldCandidates(player, filter).some((s) => matchesTarget(board, sourcePid, s, filter, sourceInst?.instanceId))
     }
     if ("opponentSpiritMatches" in condition) {
         const oppPid: PlayerId = sourcePid === "p1" ? "p2" : "p1"
@@ -362,7 +400,7 @@ export function checkAuraCondition(
         return countSpiritsWeighted(board, sourcePid, sourcePid, (s) => instIsVanilla(s), srcType) >= condition.ownVanillaSpiritsAtLeast
     }
     if ("allOwnNexusesHaveColor" in condition) {
-        return player.field.nexuses.every((n) => instHasColor(n, condition.allOwnNexusesHaveColor))
+        return referencedNexuses(player).every((n) => instHasColor(n, condition.allOwnNexusesHaveColor))
     }
     if ("allOwnNexusesHaveFamily" in condition) {
         return ownAllNexusesHaveFamily(board, sourcePid, condition.allOwnNexusesHaveFamily)
@@ -388,14 +426,27 @@ export function checkAuraCondition(
         const { color, count } = condition.ownNexusColorAtLeast
         return countNexusesWeighted(board, sourcePid, (n) => instHasColor(n, color), srcType) >= count
     }
+    if ("grandwalkers" in condition) {
+        return matchingGrandwalkers(board, sourcePid, condition.grandwalkers).length > 0
+    }
     if ("ownUltimateAtLeast" in condition) {
         const { ownUltimateAtLeast, color } = condition
         return player.field.ultimates.filter((u) => color === undefined || instHasColor(u, color)).length >= ownUltimateAtLeast
     }
     // { ownFieldHasAllNames: string[] }：指定したカード名すべてが1体ずつ揃っている間（スピリット・アルティメット・ネクサス対象。名前の完全一致）
     if ("ownFieldHasAllNames" in condition) {
-        const names = new Set([...player.field.spirits, ...player.field.ultimates, ...player.field.nexuses].map((s) => card(s.cardId).name))
+        const names = new Set([...player.field.spirits, ...player.field.ultimates, ...referencedNexuses(player)].map((s) => card(s.cardId).name))
         return condition.ownFieldHasAllNames.every((n) => names.has(n))
+    }
+    if ("ownFieldNameIncludes" in condition) {
+        return ownFieldNameIncludes(board, sourcePid, condition.ownFieldNameIncludes)
+    }
+    if ("ownFieldNameAtLeast" in condition) {
+        const cond = condition.ownFieldNameAtLeast
+        const n = player.field.spirits.filter((sp) =>
+            cond.nameIs !== undefined ? cardNameIs(sp, cond.nameIs) : cond.nameContains !== undefined && cardNameContains(sp, cond.nameContains),
+        ).length
+        return n >= cond.count
     }
     if ("selfSpiritCores" in condition) {
         if (sourceInst === undefined) return false
@@ -419,7 +470,7 @@ export function checkAuraCondition(
         // effectSources ではなく field を直接見る。仮想発生源（マジックが貸した継続効果）を
         // 含めると、場に赤のカードが1枚も無いのに赤のマジックを貸しただけで成立してしまう
         // （TURN_EFFECT_SOURCES.md §1。同じ関数の中でも、外側のオーラ発生源探索はAで、この条件はB）
-        const all = [...player.field.spirits, ...player.field.nexuses]
+        const all = [...player.field.spirits, ...referencedNexuses(player)]
         return all.some((inst) => instHasColor(inst, condition.hasOwnColor))
     }
     if ("hasOwnColorSpirit" in condition) {
@@ -430,6 +481,13 @@ export function checkAuraCondition(
         return player.field.spirits.some((s) =>
             spiritHasKeywordOrLabel(board, sourcePid, s, condition.ownHasKeyword),
         )
+    }
+    // { keywordSpirit: { side, keyword } }：指定陣営に指定キーワード持ちのスピリットがいる（「《煌臨》を持つスピリットがいる間」＝both、「自分の〜」＝own）
+    if ("keywordSpirit" in condition) {
+        const { side, keyword } = condition.keywordSpirit
+        const pids: PlayerId[] =
+            side === "own" ? [sourcePid] : side === "opponent" ? [sourcePid === "p1" ? "p2" : "p1"] : ["p1", "p2"]
+        return pids.some((p) => board.players[p].field.spirits.some((s) => spiritHasKeywordOrLabel(board, p, s, keyword)))
     }
     // { ownLifeAtMost: number }：自分のライフ（コア数）がこの値以下（BS06鉄拳のカクタスガルー）
     if ("ownLifeAtMost" in condition) {

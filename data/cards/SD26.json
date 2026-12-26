@@ -844,6 +844,7 @@
   "cardId": "SD26-011",
   "name": "燃える竜人の聖地",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "red"
   ],
@@ -930,6 +931,7 @@
   "cardId": "SD26-012",
   "name": "大旗艦ドラグニック",
   "type": "nexus",
+  "nexusKind": "normal",
   "colors": [
    "red"
   ],

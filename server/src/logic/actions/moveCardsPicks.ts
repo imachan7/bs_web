@@ -12,6 +12,7 @@ import { recordMoved } from "../record"
 import { summonExhaustedAfterMods } from "../keywords/keywordReveal"
 import { handGainDenial } from "../handGate"
 import { destVerb } from "../destVerb"
+import { isEffectPayPaid } from "../../../../shared/rules/effectPay"
 
 // picks は召喚の枝と dest:"hand" の picks 枝の欄（#1466・BS36 F2）
 type MoveCards = MoveCardsSummonAction | Extract<MoveCardsOtherAction, { dest: "hand"; picks: CardPick[] }>
@@ -85,20 +86,21 @@ export function moveWithPicks(ctx: ActionCtx, action: MoveCards, candsForPick: P
                     ...(action.summonedBy !== undefined ? { summonedBy: action.summonedBy } : {}),
                     ...(exhausted ? { exhausted: true as const } : {}),
                     ...(action.keywordResolvedRecord ? { keywordResolvedRecord: action.keywordResolvedRecord } : {}),
-                    ...(action.pay === "cost" ? { pay: "cost" as const } : {}),
+                    ...(isEffectPayPaid(action.pay) ? { pay: action.pay } : {}),
                     ...(action.asPaidOriginalCost ? { asPaidOriginalCost: true as const } : {}),
                 })
             } else if (from === "hand" || from === "trash") {
                 const opts = {
                     surchargeBatch: true as const,
+                    ...(isEffectPayPaid(action.pay) ? { payCost: true as const, effectPay: action.pay } : {}),
                     ...(action.skipOnSummon ? { skipOnSummon: true as const } : {}),
                     ...(action.destroyAtBattleEnd ? { destroyAtBattleEnd: true as const } : {}),
                     ...(action.summonedBy !== undefined ? { summonedBy: action.summonedBy } : {}),
                     ...(action.asPaidOriginalCost ? { asPaidOriginalCost: true as const } : {}),
                     ...(exhausted ? { exhausted: true as const } : {}),
                 }
-                if (from === "hand") summonFreeFromHandIndex(state, pid, sourceName, j, action.skipTensho, opts)
-                else summonFreeFromTrashIndex(state, pid, sourceName, j, { ...opts, ...(action.ignoreSummonCondition ? { ignoreSummonCondition: true as const } : {}) })
+                if (from === "hand") summonFreeFromHandIndex(state, pid, sourceName, j, action.skipTensho, { ...opts, ...(pid !== owner ? { byEffectActorPid: owner } : {}) })
+                else summonFreeFromTrashIndex(state, pid, sourceName, j, { ...opts, ...(action.ignoreSummonCondition ? { ignoreSummonCondition: true as const } : {}), ...(pid !== owner ? { byEffectActorPid: owner } : {}) })
             } else {
                 const msg = `moveWithPicks: dest:"summon" は from:"${from}" に未対応（${sourceName}）`
                 if (process.env.NODE_ENV !== "production") throw new Error(msg)

@@ -6,6 +6,7 @@
 // （クライアントUIが共有層の activatableAbility を通してボタンを出すのと同じ考え方）。
 //
 // ここは「合法かどうか」だけを見る。どれを選ぶかは evaluate.ts が決める。
+import { nexusInstances } from "../../../shared/rules/grandwalker"
 import { isImajinBrave } from "../../../shared/rules/imajin"
 import { nextStep } from "../../../shared/rules/stepOrder"
 import { validateAwaken } from "../logic/keywords/awaken"
@@ -29,23 +30,21 @@ import { summonMinCores } from "../../../shared/rules/summonLevelCost"
 import { summonVoidToll } from "../../../shared/rules/summonToll"
 import { magicTimingChoosable } from "../../../shared/magicTiming"
 import { isMagicCard } from "../../../shared/rules"
+import { isEffectPayPaid, isValidEffectPay, resolveEffectPay } from "../../../shared/rules/effectPay"
 import {
     validateActivateAbility,
     validateAttack,
     validateBlock,
     validateCastMagic,
-    validateCombineBrave,
-    validateDetachBrave,
     validateEndTurn,
-    validateExchangeBrave,
     validateMoveCore,
     validatePass,
     validateSetBurst,
     validateSetNexus,
     validateSummon,
-    validateSwapImajinSlot,
     validateTakeLife,
 } from "../logic/RuleValidator"
+import { validateCombineBrave, validateExchangeBrave, validateSwapImajinSlot, validateDetachBrave } from "../logic/validateBrave"
 import {
     activatableAbilities,
     attackStepUnavailable,
@@ -143,8 +142,9 @@ function summonCardPayableWithoutVanish(state: GameState, pid: PlayerId, choice:
     // 候補選択自体は必須でも、コア配置の待ちを「召喚しない」で断れる形
     // （declinable / upTo / cancelable / 支払い付き moveCards）では同じ回り方が起きる。
     // 断れない形（強制召喚）は消滅させてでも払うのが正しいので絞らない（#1949）
+    const effectPay = isValidEffectPay(act.pay) ? act.pay : undefined
     const paymentDeclinable =
-        act.declinable === true || act.upTo === true || act.cancelable === true || act.optional === true || act.ask === true || act.pay === "cost" || act.pay === "fieldCoresOnly"
+        act.declinable === true || act.upTo === true || act.cancelable === true || act.optional === true || act.ask === true || isEffectPayPaid(effectPay)
     if (!choice.optional && !paymentDeclinable) return true
     const isSummonPick =
         act.type === "summon" ||
@@ -169,9 +169,10 @@ function summonCardPayableWithoutVanish(state: GameState, pid: PlayerId, choice:
     if (card.type !== "spirit" && card.type !== "brave" && card.type !== "ultimate" && card.type !== "nexus") return true
     const toll = summonVoidToll(state, card, pid)
     if (normalReserveOf(state.players[pid]) < toll) return false
-    const surcharge = state.summonSurchargePaid === pid ? 0 : summonSurcharge(state, pid, card)
-    const cost = act.pay === "cost" || act.payCost === true ? effectiveCost(state, pid, card, false, [], false, choice.cardZone === "hand") : 0
-    const need = summonMinCores(state, pid, card) + surcharge + toll + cost
+    const paySpec = effectPay ?? (act.payCost === true ? "cost" : "free")
+    const resolved = resolveEffectPay(state, pid, card, paySpec, { fromHand: choice.cardZone === "hand", effectSummon: true })
+    const surcharge = resolved.paid || state.summonSurchargePaid === pid ? 0 : summonSurcharge(state, pid, card)
+    const need = summonMinCores(state, pid, card) + surcharge + toll + resolved.cost
     if (need <= 0) return true
     // 発生源の Lv を保つ召喚（sourceKeepLevel。BSC18-028）は、配置の待ちでも
     // sourceKeep 付きで kept を作る。ここでも同じ制限で数えないと、
@@ -179,7 +180,7 @@ function summonCardPayableWithoutVanish(state: GameState, pid: PlayerId, choice:
     const self =
         choice.selfInstanceId === null
             ? null
-            : ([...state.players.p1.field.spirits, ...state.players.p1.field.ultimates, ...state.players.p1.field.nexuses, ...state.players.p2.field.spirits, ...state.players.p2.field.ultimates, ...state.players.p2.field.nexuses].find(
+            : ([...state.players.p1.field.spirits, ...state.players.p1.field.ultimates, ...nexusInstances(state.players.p1), ...state.players.p2.field.spirits, ...state.players.p2.field.ultimates, ...nexusInstances(state.players.p2)].find(
                   (inst) => inst.instanceId === choice.selfInstanceId,
               ) ?? null)
     const sourceKeep = sourceKeepOf(self, typeof act.sourceKeepLevel === "number" ? act.sourceKeepLevel : undefined)
@@ -579,8 +580,7 @@ function burstMoves(state: GameState, pid: PlayerId): AiMove[] {
 // 合体ブレイヴのぶんとホスト自身のぶんを**すべて**合法手にする（#772。以前は1つだけだった）
 function abilityMoves(state: GameState, pid: PlayerId): AiMove[] {
     const moves: AiMove[] = []
-    const field = state.players[pid].field
-    for (const inst of [...battlers(state.players[pid]), ...field.nexuses]) {
+    for (const inst of [...battlers(state.players[pid]), ...nexusInstances(state.players[pid])]) {
         for (const ability of activatableAbilities(state, pid, inst)) {
             // 起動対象は発生源（合体ブレイヴの起動能力ならブレイヴ自身）
             const sourceId = ability.instanceId ?? inst.instanceId

@@ -831,6 +831,7 @@
     "cardId": "SD02-012",
     "name": "天の城門",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "yellow"
     ],
@@ -905,6 +906,7 @@
     "cardId": "SD02-013",
     "name": "転召の祭壇",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "blue"
     ],
@@ -967,6 +969,7 @@
     "cardId": "SD02-014",
     "name": "魔法監視塔",
     "type": "nexus",
+    "nexusKind": "normal",
     "colors": [
       "blue"
     ],
