@@ -1,4 +1,4 @@
-// smoke パート2046（SD47-006 天空勇姫ネフェルス：オープン【アクセル】F47-27 と固定額召喚。docs/design/SDBSC47_PLAN_basic.md 006-1〜006-4、Q19781〜Q19785）
+// smoke パート2049（SD47-006 天空勇姫ネフェルス：オープン【アクセル】F47-27 と固定額召喚。docs/design/SDBSC47_PLAN_basic.md 006-1〜006-4、Q19781〜Q19785）
 import { assert, createGame, createInstance, getCard, handleAction, refreshLevelAsOverrides, resolveAction } from "./helpers"
 import type { GameState, PlayerId } from "./helpers"
 
