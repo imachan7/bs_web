@@ -84,3 +84,37 @@ export function applyFuuin(
     if (moved && subject) resolve({ type: "fuuinActivated", source: structuredClone(subject) })
     return moved
 }
+
+// 【謎封印】（SD47-002）：自分のリザーブの[ソウルコア]と自分のライフのコア1個を入れ替える。
+// 《封印》として扱うため fuuinDenial と fuuinActivated を通し（Q17030）、
+// ライフ増減の誘発・バーストを起こさない同時交換として行う（Q17031）
+export function applyNazoFuuin(
+    state: GameState,
+    owner: PlayerId,
+    subject: CardInstance | null,
+    sourceName: string,
+    resolve: (action: EffectAction) => void,
+    cause?: { srcType?: CardType; srcInstanceId?: string },
+): boolean {
+    const denial = fuuinDenial(state, owner)
+    if (denial !== null) {
+        log(state, `${sourceName}：${denial}。`)
+        return false
+    }
+    const player = state.players[owner]
+    if (player.soulCore === null || player.soulCore.zone !== "reserve" || player.life < 1) {
+        log(state, `${sourceName}：リザーブの[ソウルコア]と入れ替えられるライフのコアがなかった。`)
+        return false
+    }
+    player.life -= 1
+    player.reserve += 1
+    const moved = moveSoulCoreWithTrigger(state, owner, { zone: "life" }, {
+        by: "effect",
+        effectPid: owner,
+        ...(cause?.srcType !== undefined ? { effectType: cause.srcType } : {}),
+        ...(cause?.srcInstanceId !== undefined ? { effectInstanceId: cause.srcInstanceId } : {}),
+    })
+    log(state, `${sourceName}：自分のリザーブの[ソウルコア]と自分のライフのコア1個を入れ替えた。`)
+    if (moved && subject) resolve({ type: "fuuinActivated", source: structuredClone(subject) })
+    return moved
+}

@@ -39,6 +39,7 @@
       {
         "id": "SJ17-01-e1",
         "kind": "kourin",
+        "from": ["hand"],
         "kourinKind": "normal",
         "levels": null,
         "soul": "trash",
@@ -325,6 +326,7 @@
       {
         "id": "SJ17-03-e1",
         "kind": "kourin",
+        "from": ["hand"],
         "kourinKind": "normal",
         "levels": null,
         "soul": "trash",
@@ -449,6 +451,7 @@
       {
         "id": "SJ17-04-e1",
         "kind": "kourin",
+        "from": ["hand"],
         "kourinKind": "normal",
         "levels": null,
         "soul": "trash",
@@ -580,6 +583,7 @@
       {
         "id": "SJ17-05-e1",
         "kind": "kourin",
+        "from": ["hand"],
         "kourinKind": "normal",
         "levels": null,
         "soul": "trash",
@@ -804,6 +808,7 @@
       {
         "id": "SJ17-07-e1",
         "kind": "kourin",
+        "from": ["hand"],
         "kourinKind": "normal",
         "levels": null,
         "soul": "trash",
@@ -916,6 +921,7 @@
       {
         "id": "SJ17-08-e1",
         "kind": "kourin",
+        "from": ["hand"],
         "kourinKind": "normal",
         "levels": null,
         "soul": "trash",
@@ -1053,6 +1059,7 @@
       {
         "id": "SJ17-09-e1",
         "kind": "kourin",
+        "from": ["hand"],
         "kourinKind": "normal",
         "levels": null,
         "soul": "trash",
@@ -1199,6 +1206,7 @@
       {
         "id": "SJ17-10-e1",
         "kind": "kourin",
+        "from": ["hand"],
         "kourinKind": "normal",
         "levels": null,
         "soul": "trash",
@@ -1340,7 +1348,7 @@
           "turn": "both",
           "timing": "flash"
         },
-        "alsoFromTegamoto": true
+        "from": ["hand", "tegamoto"]
       },
       {
         "id": "SJ17-11-e2",

@@ -480,6 +480,21 @@ const RULES: RuleDef[] = [
         },
     },
     {
+        name: "cost-pay-field",
+        label: "「Nコスト支払うことで」は場のコアからも払える（リザーブだけにしていないか。COST_MODEL.md）",
+        pattern: /\dコスト支払(?:うことで|うか)/,
+        check: (_block, _sentence, entries) => {
+            for (const e of entries) {
+                for (const pay of collectNodes(e, (n) => n.type === "pay")) {
+                    if (collectNodes(pay.cost, (n) => n.type === "removeCores" && n.to === "trash" && JSON.stringify(n.from) === '["reserve"]').length > 0) {
+                        return { entryId: e.id, detail: "支払いがリザーブのコアだけになっている（from は [\"field\", \"reserve\"]、target は \"spread\"）" }
+                    }
+                }
+            }
+            return null
+        },
+    },
+    {
         name: "soushitatoki-not-pay",
         label: "「そうしたとき」（ことで無し）を pay で書いていないか",
         pattern: /そうしたとき/,

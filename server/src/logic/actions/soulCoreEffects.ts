@@ -18,7 +18,7 @@ import { fireSoulCorePlaced, moveSoulCoreWithTrigger } from "../soulCorePlaced"
 import { checkNexusDeplete, destroySpirit } from "../removal"
 import { canPayLife, lifeCostQuery, recordLifeLoss, settleLifeZero } from "../lifeGate"
 import { fireFieldEventTriggers } from "../fieldEventTriggers"
-import { applyFuuin, fuuinDenial } from "../keywords/fuuinGate"
+import { applyFuuin, applyNazoFuuin, fuuinDenial } from "../keywords/fuuinGate"
 import { takeCoreGainAllowance } from "../coreGainCap"
 
 // [ソウルコア]が載っている場の個体のうち fromFilter（省略時は場のスピリット／アルティメット／ネクサス）に合うものを返す
@@ -244,9 +244,38 @@ const swapLifeSoulCoreWithSelfCoreHandler: ActionHandler<"swapLifeSoulCoreWithSe
     })
 }
 
+const swapReserveSoulCoreWithLifeCoreHandler: ActionHandler<"swapReserveSoulCoreWithLifeCore"> = (ctx, action) => {
+    const { state, owner, self, sourceName, chosenOption } = ctx
+    const player = state.players[owner]
+    if (player.soulCore === null || player.soulCore.zone !== "reserve" || player.life < 1) {
+        log(state, `${sourceName}：リザーブの[ソウルコア]と入れ替えられるライフのコアがなかった。`)
+        return
+    }
+    const denial = fuuinDenial(state, owner)
+    if (denial !== null) {
+        log(state, `${sourceName}：${denial}。`)
+        return
+    }
+    if (action.optional === true && state.interactiveTargets) {
+        if (chosenOption === "【謎封印】しない") {
+            log(state, `${sourceName}：[ソウルコア]とライフのコアを入れ替えなかった。`)
+            return
+        }
+        if (chosenOption !== "【謎封印】する") {
+            requestChoice(state, owner, `${sourceName}：自分のリザーブの[ソウルコア]と自分のライフのコア1個を入れ替えますか？`, [], false, action, self, "option", ["【謎封印】する", "【謎封印】しない"])
+            return
+        }
+    }
+    applyNazoFuuin(state, owner, self, sourceName, (a) => ctx.resolve(a), {
+        ...(ctx.srcType !== undefined ? { srcType: ctx.srcType } : {}),
+        ...(ctx.srcInstanceId !== undefined ? { srcInstanceId: ctx.srcInstanceId } : {}),
+    })
+}
+
 const handlers = {
     moveSoulCore: moveSoulCoreHandler,
     swapLifeSoulCoreWithSelfCore: swapLifeSoulCoreWithSelfCoreHandler,
+    swapReserveSoulCoreWithLifeCore: swapReserveSoulCoreWithLifeCoreHandler,
 } satisfies Partial<ActionRegistry>
 
 export default handlers

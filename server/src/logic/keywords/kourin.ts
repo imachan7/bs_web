@@ -32,7 +32,7 @@ import { finishSummonEffect } from "./burst"
 import { opponentOf } from "../../../../shared/rules/targetCandidates"
 import type { CardType, MoveKourinOriginFromOriginAction } from "../../type"
 import { isMoveKourinOriginAdd, runMoveKourinOriginAdd } from "./kourinAdd"
-import { canPayKourinOriginSummon, collectSummonTriggerItems, finishSummonSequence, summonFreeFromKourinOrigin } from "../summon"
+import { canPayKourinOriginSummon, collectSummonTriggerItems, finishSummonSequence, hasTrashKourinReturnTrigger, returnTrashOnNameSummoned, summonFreeFromKourinOrigin } from "../summon"
 import { isEffectPayPaid } from "../../../../shared/rules/effectPay"
 import { summonDenial } from "../summonGate"
 import { resolveAskedBraveCombineChoice } from "../braveCombineChoice"
@@ -185,6 +185,15 @@ function finishKourinTriggers(
             : []),
         ...ownKourinStackedHandItems(state, pid, t),
         ...ownKourinStackedHandStackItems(state, pid, t),
+        ...(hasTrashKourinReturnTrigger(state, pid, t)
+            ? [{
+                  key: `kourinTrashReturn:${pid}:${t.instanceId}`,
+                  label: `${getCard(t.cardId).name}の《煌臨》に対するトラッシュのカード`,
+                  action: { type: "kourinTrashReturnInternal" as const, instanceId: t.instanceId },
+                  selfInstanceId: t.instanceId,
+                  actorPid: pid,
+              }]
+            : []),
         ...(getCard(t.cardId).type === "spirit" || getCard(t.cardId).type === "ultimate"
             ? opponentBattlerSummonedOrKourinedHandExtraItems(state, opponentOf(pid), getCard(t.cardId).type === "ultimate" ? "ultimate" : "spirit")
             : []),
@@ -309,12 +318,17 @@ export function doKourin(
     handIndex: number,
     targetInstanceId: string,
     passFlash: (state: GameState, pid: PlayerId) => void,
-    from: "hand" | "tegamoto" = "hand",
+    from: "hand" | "tegamoto" | "trash" = "hand",
 ): string | null {
     const checked = kourinCheck(state, pid, handIndex, targetInstanceId, from)
     if (typeof checked === "string") return checked
-    const kourinCardId = from === "tegamoto" ? state.players[pid].tegamoto[handIndex]! : state.players[pid].hand[handIndex]!
-    const mode: KourinMode = from === "tegamoto" ? { ...KOURIN_MODE_AS_PRINTED, from: "tegamoto" } : KOURIN_MODE_AS_PRINTED
+    const kourinCardId =
+        from === "tegamoto"
+            ? state.players[pid].tegamoto[handIndex]!
+            : from === "trash"
+              ? state.players[pid].trashCards[handIndex]!
+              : state.players[pid].hand[handIndex]!
+    const mode: KourinMode = from === "hand" ? KOURIN_MODE_AS_PRINTED : { ...KOURIN_MODE_AS_PRINTED, from }
     const result = doKourinByMode(state, pid, kourinCardId, targetInstanceId, mode, passFlash)
     return result === "failed" ? "煌臨できません" : null
 }
@@ -1255,6 +1269,12 @@ const handlers = {
     },
     kourinLifeLostInternal: (ctx) => {
         fireKourinLifeLost(ctx.state, ctx.owner)
+    },
+    kourinTrashReturnInternal: (ctx, action) => {
+        const player = ctx.state.players[ctx.owner]
+        const target = findBattler(player, action.instanceId) ?? findNexus(player, action.instanceId)
+        if (!target) return
+        returnTrashOnNameSummoned(ctx.state, ctx.owner, target, false, "kourin")
     },
     kourinDeckOrderInternal: (ctx, action) => {
         const { state, owner, chosenOrder } = ctx

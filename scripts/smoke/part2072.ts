@@ -449,7 +449,7 @@ console.log("=== 5. BS47-096 ポセイドンの神海神殿（F47-15・F47-16・
             type: "sequence",
             actions: [
                 { type: "revealOpen", from: "ownDeck", count: 1 },
-                { type: "moveCards", from: "revealed", dest: "placeNexus", pay: "free", count: 1, pick: { cardType: "nexus" } },
+                { type: "moveCards", from: "revealed", dest: "placeNexus", count: 1, pick: { cardType: "nexus" } },
             ],
         },
         undefined,
@@ -618,7 +618,7 @@ console.log("=== 7. BS47-CP03 蒼穹の覇王カーン・ウルフ（returnEach�
     const errAtk7 = handleAction(s7d, "p2", { type: "attack", instanceId: atk7d.instanceId })
     assert(errAtk7 === null, `CP03-e2前提アタック: ${errAtk7 ?? "ok"}`)
     // フラッシュタイミングで相手（p2）が【神技】を起動
-    if (s7d.priorityPlayer === "p1") handleAction(s7d, "p1", { type: "pass" })
+    handleAction(s7d, "p1", { type: "pass" })
     const errSkill7 = handleAction(s7d, "p2", { type: "activateAbility", instanceId: horus7.instanceId, effectId: "BS47-X07-e2" })
     assert(errSkill7 === null, `CP03-e2 相手【神技】起動: ${errSkill7 ?? "ok"}`)
     assert(s7d.players.p2.deck[s7d.players.p2.deck.length - 1] === KIJIN, "CP03-e2: 相手【神技】後バーストで疲労スピリットがデッキ下へ")

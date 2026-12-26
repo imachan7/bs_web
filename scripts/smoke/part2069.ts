@@ -245,6 +245,7 @@ function registerDummies(): void {
             id: `${D_KOURIN}-e1`,
             kind: "kourin",
             kourinKind: "normal",
+            from: ["hand"],
             levels: null,
             onto: "spirit",
             filter: {},

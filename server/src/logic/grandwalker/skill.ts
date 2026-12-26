@@ -1,5 +1,6 @@
 // 【神技】の支払い（創界神ネクサスのコアをボイドに置く）と、発揮し終えたことの通知、および他カードからの【神技】発揮（useGrandwalkerSkill）
 import { COLOR_LABELS } from "../../../../data/constants"
+import { activatedConditionsDenial } from "../../../../shared/rules/activatedCondition"
 import { canPayGrandwalkerSkill, grandwalkerSkillCost, grandwalkerSkillCostSetOnceMatches, printedSkillCount } from "../../../../shared/rules/grandwalker"
 import { effectStoppedFor } from "../../../../shared/rules/effectStop"
 import { currentLevel, effectActiveAtLevel, instColors } from "../../../../shared/rules/level"
@@ -53,6 +54,7 @@ export function usableGrandwalkerSkills(
     for (const e of gwCard.effects) {
         if (e.kind !== "activated" || (e as GrandwalkerEffectDef).ability !== "skill") continue
         if (!effectActiveAtLevel(e.levels, lv)) continue
+        if (activatedConditionsDenial(state, pid, afterGw, afterGw, e.condition) !== null) continue
         if (e.oncePerTurn) {
             const used =
                 e.onceScope === "name"

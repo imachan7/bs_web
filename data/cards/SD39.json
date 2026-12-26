@@ -528,6 +528,7 @@
       {
         "id": "SD39-007-e1",
         "kind": "kourin",
+        "from": ["hand"],
         "kourinKind": "normal",
         "levels": null,
         "soul": "trash",
@@ -625,6 +626,7 @@
       {
         "id": "SD39-008-e1",
         "kind": "kourin",
+        "from": ["hand"],
         "kourinKind": "normal",
         "levels": null,
         "soul": "trash",
@@ -1276,6 +1278,7 @@
       {
         "id": "SD39-X01-e1",
         "kind": "kourin",
+        "from": ["hand"],
         "kourinKind": "normal",
         "levels": null,
         "soul": "trash",

@@ -24,6 +24,9 @@ export function matchesDeckEffectSource(
     source: DeckEffectSourceInfo | undefined,
 ): boolean {
     if (source === undefined) return false
+    if (filter.anyOf !== undefined) {
+        return filter.anyOf.some((sub) => matchesDeckEffectSource(state, cardOwnerPid, sub, source))
+    }
     if (filter.side === "own" && source.actorPid !== cardOwnerPid) return false
     if (filter.side === "opponent" && source.actorPid === cardOwnerPid) return false
 

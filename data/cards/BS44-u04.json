@@ -455,6 +455,7 @@
       {
         "id": "BS44-RV005-e1",
         "kind": "kourin",
+        "from": ["hand"],
         "kourinKind": "normal",
         "levels": null,
         "soul": "trash",
@@ -558,6 +559,7 @@
       {
         "id": "BS44-X05-e1",
         "kind": "kourin",
+        "from": ["hand"],
         "kourinKind": "normal",
         "levels": null,
         "soul": "trash",
@@ -776,6 +778,7 @@
       {
         "id": "BS44-066-e1",
         "kind": "kourin",
+        "from": ["hand"],
         "kourinKind": "normal",
         "levels": null,
         "soul": "trash",

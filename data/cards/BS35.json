@@ -8781,9 +8781,7 @@
           "cost": {
             "type": "removeCores",
             "side": "own",
-            "from": [
-              "reserve"
-            ],
+            "from": ["field", "reserve"], "target": "spread",
             "count": 1,
             "to": "trash"
           },
