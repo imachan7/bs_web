@@ -1309,6 +1309,10 @@ export function fieldCardEl(
         if (ui.combineBrave !== null && ui.combineBrave.candidateIds.includes(inst.instanceId)) {
             el.classList.add("targetable", "clickable")
         }
+        // ブレイヴ召喚の合体先選択中：合体先に選べるスピリットを .targetable で強調する
+        if (ui.braveSummonSelect !== null && ui.braveSummonSelect.candidateIds.includes(inst.instanceId)) {
+            el.classList.add("targetable")
+        }
         // 《煌臨》の相手選択中：煌臨元に選べるスピリットを .targetable で強調する
         if (ui.kourinSelect !== null && ui.kourinSelect.candidateIds.includes(inst.instanceId)) {
             el.classList.add("targetable", "clickable")
