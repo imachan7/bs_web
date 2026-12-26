@@ -1943,6 +1943,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `heldEffectId`（fn）：効果の中なら、いま解決している効果の id（効果の外・勝敗決定後は undefined ＝その場で解決する）
 - `derivedHoldId`（fn）：遅らせる出来事なら、それを起こした効果の id
 - `holdDerived`（fn）
+- `holdBeforeDerived`（fn）：効果の解決中に起きたが、効果が終わったとき派生する効果より先に解決するもの（BS41-069「ただちに召喚できる」。Q1156・#2147）。
 - `COST_PAYMENT`（const）：効果の外のコスト支払いで起きた消滅の誘発を積む列の id。召喚なら召喚時効果と同じ列に並べ（Q22616・Q20428）、
 - `claimCostForMagic`（fn）
 - `settleMagicCost`（fn）
