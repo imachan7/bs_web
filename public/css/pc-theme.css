@@ -7065,7 +7065,7 @@
 }
 @keyframes pcVfxKourinSlide {
     0% {
-        transform: translate3d(calc(var(--sx-rel) - 50%), calc(var(--sy-rel) - 50%), 0) scale(0.88);
+        transform: translate3d(calc(var(--sx-rel) - 50%), calc(var(--sy-rel) - 50%), 0) var(--kourin-end-tf, rotate(0deg)) scale(0.88);
         opacity: 0;
     }
     8% {

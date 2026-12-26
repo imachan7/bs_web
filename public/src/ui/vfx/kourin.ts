@@ -73,6 +73,21 @@ function resolveOriginPos(
     }
 }
 
+// 場のカードが、動き（着地・回転）を終えたときの位置と向き。動いている途中で測ると、かぶせる絵がずれて傾く
+function restingPose(el: HTMLElement): { center: ReturnType<typeof centerInBoard>; transform: string } {
+    const { animation, transition } = el.style
+    el.style.animation = "none"
+    el.style.transition = "none"
+    const center = centerInBoard(el)
+    const raw = window.getComputedStyle(el).transform
+    el.style.animation = animation
+    el.style.transition = transition
+    if (raw === "none" || raw === "") return { center, transform: "" }
+    // 位置は center に入っているので、向きだけ残す
+    const m = new DOMMatrix(raw)
+    return { center, transform: `matrix(${m.a}, ${m.b}, ${m.c}, ${m.d}, 0, 0)` }
+}
+
 // 実戦と演出テストパネルの共通本体
 export function playKourin(params: KourinVfxParams): void {
     if (params.mode === "off") return
@@ -82,14 +97,14 @@ export function playKourin(params: KourinVfxParams): void {
     const freezeMs = currentFreezeMs()
     const colorHex = kourinColorHex(params.card)
     const targetEl = cardElementById(params.instanceId)
-    const dest = targetEl ? centerInBoard(targetEl) : null
+    const pose = targetEl ? restingPose(targetEl) : null
+    const dest = pose?.center ?? null
 
     // 「控えめ」設定では札だけ出す（§3）
     if (params.mode === "on" && dest && targetEl) {
         const cardW = targetEl.offsetWidth || dest.rect.width
         const cardH = targetEl.offsetHeight || dest.rect.height
-        const rawTf = window.getComputedStyle(targetEl).transform
-        const cardTf = rawTf && rawTf !== "none" ? rawTf : ""
+        const cardTf = pose?.transform ?? ""
 
         // ① 煌臨するカードの絵が手札側から対象の上へ滑り込む（0.6秒）。
         //    滑り込み中は対象の位置に「重ねられる前のカード」の絵をかぶせ、重なった瞬間（0.6秒）に両方外す（§4）
