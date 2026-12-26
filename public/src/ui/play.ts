@@ -469,7 +469,7 @@ export function tryPlay(handIndex: number, card: CardData, targetInstanceId: str
         return
     }
     if (!chooseInSheet && ui.payMode === "auto" && !altAvailable && !requiresSoulCore && !soulPaymentChoosable && extraDiscard === undefined && discardPay === undefined && oppReserveAllowance === 0 && soulWaiver !== true && (!isSoulSoku || soulInReserve) && reserve - (soulInReserve ? 1 : 0) >= (isSoulSoku ? cost - 1 : cost) + maintain) {
-        sendPlay(card.type, handIndex, targetInstanceId, reserveOnlySummon === true ? [] : undefined, level, substituteInstanceId, undefined, undefined, braveTargetInstanceId, altSummonNexusInstanceIds, undefined, undefined, isSoulSoku ? true : undefined, reserveOnlySummon === true ? false : undefined, undefined, fromTegamoto, cores, asMagic, undefined, useOptionalCost)
+        sendPlay(card.type, handIndex, targetInstanceId, reserveOnlySummon === true ? [] : undefined, level, substituteInstanceId, undefined, undefined, braveTargetInstanceId, altSummonNexusInstanceIds, undefined, undefined, isSoulSoku ? true : undefined, reserveOnlySummon === true ? false : undefined, undefined, fromTegamoto, cores, asMagic, undefined, useOptionalCost, undefined, mode)
         return
     }
     // コアが足りない、または代替コストを選べる → 支払いモードを開始（他のモードは排他的に解除する）
@@ -656,7 +656,7 @@ export function onHandBurstEffectClick(handIndex: number): void {
 }
 
 // ブレイヴの召喚方法（スピリット状態／合体）を選ばせる。メインとフラッシュの神速で共有する
-function openBraveSummonSelect(handIndex: number, cardId: string, mode?: SummonMode): void {
+function openBraveSummonSelect(handIndex: number, cardId: string, mode?: SummonMode, fromTegamoto?: true): void {
     if (!view) return
     ui.targeting = null
     ui.awakenTarget = null
@@ -671,8 +671,18 @@ function openBraveSummonSelect(handIndex: number, cardId: string, mode?: SummonM
         cardId,
         candidateIds: braveCombineCandidates(view, view.you, cardId),
         ...(mode !== undefined ? { mode } : {}),
+        ...(fromTegamoto ? { fromTegamoto: true as const } : {}),
     }
     rerender()
+}
+
+// ブレイヴの召喚方法を選んだ。"single"＝スピリット状態で単体召喚（通常の召喚フロー）、それ以外は合体先の instanceId＝ダイレクトブレイヴ
+export function chooseBraveSummon(choice: string): void {
+    if (!ui.braveSummonSelect) return
+    const { handIndex, cardId, mode, fromTegamoto } = ui.braveSummonSelect
+    ui.braveSummonSelect = null
+    tryPlay(handIndex, master(cardId), undefined, undefined, undefined,
+        choice === "single" ? undefined : choice, undefined, undefined, undefined, undefined, fromTegamoto, undefined, undefined, undefined, mode)
 }
 
 // 《煌臨》の対象（煌臨元スピリット）を選ばせる
@@ -701,8 +711,7 @@ export function executeHandUsageOption(handIndex: number, card: CardData, opt: H
     if (opt.kind === "summon") {
         const useOptionalCost = opt.action.type === "summon" ? opt.action.useOptionalCost : undefined
         if (opt.mode.kind === "resshinsoku") send({ type: "summon", handIndex, mode: opt.mode })
-        else if (fromTegamoto) tryPlay(handIndex, card, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, true, undefined, undefined, undefined, opt.mode)
-        else proceedHandSummon(handIndex, card, useOptionalCost, opt.mode)
+        else proceedHandSummon(handIndex, card, useOptionalCost, opt.mode, fromTegamoto)
     } else if (opt.kind === "magic") {
         startMagic(handIndex, card, opt.timing, chosen, fromTegamoto)
     } else if (opt.kind === "handAbility") {
@@ -720,7 +729,7 @@ export function executeHandUsageOption(handIndex: number, card: CardData, opt: H
 }
 
 // 召喚・配置を選ぶと決まった手札カードをそのまま進める（PC の確認欄・スマホのドック共通）
-export function proceedHandSummon(handIndex: number, card: CardData, useOptionalCost?: number, mode?: SummonMode): void {
+export function proceedHandSummon(handIndex: number, card: CardData, useOptionalCost?: number, mode?: SummonMode, fromTegamoto?: true): void {
     if (!view) return
     const reserveOnlySummon = (mode?.kind === "soku" || mode?.kind === "flashSummon") && !view.isFlashTiming ? true : undefined
     const myTurn = view.turnPlayer === view.you
@@ -728,12 +737,12 @@ export function proceedHandSummon(handIndex: number, card: CardData, useOptional
     const inFlash = !!view.battle && view.isFlashTiming && view.priorityPlayer === view.you
     if (myMainFree) {
         if (card.type === "brave") {
-            openBraveSummonSelect(handIndex, card.cardId, mode)
+            openBraveSummonSelect(handIndex, card.cardId, mode, fromTegamoto)
             return
         }
         if (card.type === "spirit") {
             ui.magicConfirm = null
-            if (useOptionalCost === undefined && reserveOnlySummon !== true) {
+            if (fromTegamoto !== true && useOptionalCost === undefined && reserveOnlySummon !== true) {
                 const alt = canAltSummonFromHand(view, view.you, handIndex)
                 if (alt.ok) {
                     ui.targeting = null
@@ -748,32 +757,32 @@ export function proceedHandSummon(handIndex: number, card: CardData, useOptional
                     return
                 }
             }
-            tryPlay(handIndex, card, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, useOptionalCost, mode)
+            tryPlay(handIndex, card, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, fromTegamoto, undefined, undefined, useOptionalCost, mode)
             return
         }
         if (card.type === "nexus" || card.type === "ultimate") {
             ui.magicConfirm = null
-            tryPlay(handIndex, card, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, useOptionalCost, mode)
+            tryPlay(handIndex, card, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, fromTegamoto, undefined, undefined, useOptionalCost, mode)
             return
         }
     }
     if ((card.type === "spirit" || card.type === "brave" || card.type === "ultimate") && inFlash) {
-        const swapOpt = card.type === "spirit" && useOptionalCost === undefined ? canBattleSwapSummon(view, view.you, handIndex) : null
-        const flashKind = flashHandSummonKind(view, view.you, card.cardId)
+        const swapOpt = fromTegamoto !== true && card.type === "spirit" && useOptionalCost === undefined ? canBattleSwapSummon(view, view.you, handIndex) : null
+        const flashKind = flashHandSummonKind(view, view.you, card.cardId, fromTegamoto === true ? "tegamoto" : "hand")
         if (swapOpt) {
             ui.battleSwapSummon = { handIndex, substituteInstanceIds: swapOpt.substituteInstanceIds }
             rerender()
             return
         }
         if (flashKind !== null && card.type === "brave") {
-            openBraveSummonSelect(handIndex, card.cardId, mode)
+            openBraveSummonSelect(handIndex, card.cardId, mode, fromTegamoto)
             return
         }
         if (flashKind !== null) {
-            tryPlay(handIndex, card, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, useOptionalCost, mode)
+            tryPlay(handIndex, card, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, fromTegamoto, undefined, undefined, useOptionalCost, mode)
             return
         }
-        if (useOptionalCost === undefined && ownHandKeyword(view, card.cardId, "resshinsoku") && view.players[view.you].trashCores >= 5) {
+        if (fromTegamoto !== true && useOptionalCost === undefined && ownHandKeyword(view, card.cardId, "resshinsoku") && view.players[view.you].trashCores >= 5) {
             send({ type: "summon", handIndex, mode: { kind: "resshinsoku" } })
             return
         }
