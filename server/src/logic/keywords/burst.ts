@@ -751,12 +751,10 @@ function burstRecord(
     }
 }
 
-// 効果が burstEventCost（同時破壊で1値を選ぶ形）を読むか。読まない効果（合計を使う BS47-RV006 等）では
-// 「コストNで発動する」の選択肢を出さない
-function effectReadsBurstEventCost(v: unknown): boolean {
-    if (Array.isArray(v)) return v.some(effectReadsBurstEventCost)
-    if (v === null || typeof v !== "object") return false
-    return Object.entries(v as Record<string, unknown>).some(([k, x]) => (k === "countCounter" && x === "burstEventCost") || effectReadsBurstEventCost(x))
+// 効果が同時破壊のコストの合計を使うか（BS47-RV006）。合計なら「コストNで発動する」を選ばせない。
+// 逆に「1値を読む効果だけに選ばせる」と、読み方（countCounter・budget・maxCostPer・onlyEventCard）を数え漏らす（SD23-013・BS16-083・BSC24-037）
+function usesBurstEventCostTotal(v: unknown): boolean {
+    return JSON.stringify(v).includes('"burstEventCostTotal"')
 }
 
 // バースト発動の確認を出す（対話モード）。確認の答えが返るまで中断する
@@ -859,7 +857,7 @@ export function fireBurstOnEvent(
         noteCoverage(effect, "burst")
         // 発動（宣言）は常に任意。実対戦では確認を出し、非対話（テスト）では自動で宣言する
         if (state.interactiveTargets) {
-            confirmBurstActivation(state, holderPid, burstCardId, record, effectReadsBurstEventCost(effect.action) ? distinctCosts : [])
+            confirmBurstActivation(state, holderPid, burstCardId, record, usesBurstEventCostTotal(effect.action) ? [] : distinctCosts)
             // ⚠️ 対話モードでは、この1件を確認してから返る。同時に相手側も条件を満たしていた場合、
             // その宣言は今回は提示しない簡略化（1事象につき先着1件。docs/design/BURST.md）
             return
@@ -962,7 +960,7 @@ export function fireUHandOnEvent(
     noteCoverage(first.effect, "burst")
     // 発動（宣言）は常に任意。実対戦では確認を出し、非対話（テスト）では自動で宣言する
     if (state.interactiveTargets) {
-        confirmBurstActivation(state, pid, first.cardId, record, effectReadsBurstEventCost(first.effect.action) ? distinctCosts : [], "（手札のバースト）")
+        confirmBurstActivation(state, pid, first.cardId, record, usesBurstEventCostTotal(first.effect.action) ? [] : distinctCosts, "（手札のバースト）")
         return
     }
     if (negateBurstActivation(state, pid, first.cardId, { kind: "card", origin: "hand", ignoreCondition: false })) return
