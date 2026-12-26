@@ -19,7 +19,8 @@ import { onDeckInsertAt } from "./zones/deckFaceUp"
 import { applyBurstNegate, applyMagicBurstNegateByChoice, negateBurstActivation } from "./burstNegate"
 import { activateBurstCard, applyDeclaredBursts, declareBurst } from "./keywords/burst"
 import { setKyoshuUsed } from "./keywords/kyoshu"
-import { resolveAttackDeclared, resolveAttackTriggers } from "./attackDeclared"
+import { continueAttackDeclared, resolveAttackDeclared, resolveAttackTriggers } from "./attackDeclared"
+import { declareBurstSetSummon } from "./burstSetSummon"
 import type { GameAction, GameState, PaySource, PendingChoice, PlayerId, ResumeFrame } from "../type"
 import { findInstanceAnywhere, findSpirit, findBattler, getCard, log, opponentOf, pushResumeFrames, resumeTriggerBatch, setWaitingEvent } from "./GameState"
 import { claimGroupOnce, groupOnceUsed, notifyHandGained, restStateHolds, vanishWaitingHolds } from "./fieldEventTriggers"
@@ -1317,6 +1318,25 @@ function resolveChoiceInner(
             return "選択肢を選んでください"
         }
         state.pendingChoice = null
+        if (pending.burstSetSummon) {
+            // セット中カードの召喚宣言（burstSetSummonOnAttack）。「使う」で初めてオープンし、
+            // 断ればカード名・番号をログにも出さない（burstActivate の確認と同じ秘匿）
+            const info = pending.burstSetSummon
+            if (option === "使う") {
+                declareBurstSetSummon(state, info.pid, info.cardId, info.effectId)
+                for (let i = state.resumeStack.length - 1; i >= 0; i--) {
+                    const f = state.resumeStack[i]!
+                    if (f.kind === "attackDeclared" && f.burstSetSummon?.cardId === info.cardId) {
+                        f.burstSetSummon.declared = true
+                        break
+                    }
+                }
+            } else {
+                log(state, "効果：効果を発動しなかった。")
+            }
+            if (state.winner) return null
+            return finishChoiceResolution(state, pending.pid)
+        }
         const self = pending.selfInstanceId ? findInstanceAnywhere(state, pending.selfInstanceId) ?? null : null
         // 実行者は actorPid（省略時は選択者自身）。「相手に選ばせて自分の効果として解決する」形に対応する
         const actor = pending.actorPid ?? pending.pid
@@ -1627,7 +1647,22 @@ function drainResumeStack(state: GameState, pid: PlayerId): string | null {
             continue
         }
         if (frame.kind === "attackDeclared") {
-            resolveAttackTriggers(state, frame.attackerPid, frame.attackerInstanceId, frame.directed, frame.exhausted)
+            if (frame.burstSetSummon === undefined) {
+                // immediateOn の続き：セット中カードの召喚宣言はまだ聞いていない
+                const attacker = findBattler(state.players[frame.attackerPid], frame.attackerInstanceId)
+                if (attacker && state.battle) continueAttackDeclared(state, frame.attackerPid, attacker, frame.directed, frame.exhausted)
+            } else {
+                resolveAttackTriggers(
+                    state,
+                    frame.attackerPid,
+                    frame.attackerInstanceId,
+                    frame.directed,
+                    frame.exhausted,
+                    frame.burstSetSummon.declared
+                        ? { cardId: frame.burstSetSummon.cardId, effectId: frame.burstSetSummon.effectId }
+                        : undefined,
+                )
+            }
             continue
         }
         if (frame.kind === "turnStart") {

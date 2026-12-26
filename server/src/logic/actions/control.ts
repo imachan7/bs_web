@@ -46,7 +46,8 @@ import { nextStep } from "../../../../shared/rules/stepOrder"
 import { effectiveCost, magicEffectiveColors } from "../../../../shared/cost"
 import { summonVoidToll } from "../../../../shared/rules/summonToll"
 import { askCostPay, askSurchargePay, canPayFreeSummonSurcharge, payFreeSummonSurchargeKeeping, payVoidToll, surchargeOwed } from "../summonSurcharge"
-import { askSummonCores } from "../summonCores"
+import { askSummonCores, summonPayPlan } from "../summonCores"
+import { isEffectPayPaid, resolveEffectPay } from "../../../../shared/rules/effectPay"
 import { braveCombineCandidates } from "../../../../shared/summon"
 import { placeDenial, summonDenial } from "../summonGate"
 import { askEffectUltimateSummonTollChoice, payEffectUltimateSummonToll, resolveAskedEffectUltimateSummonTollChoice } from "../effectUltimateSummonToll"
@@ -1340,8 +1341,13 @@ export function summonBurstCardFreeHandler(ctx: ActionCtx, action0: Extract<Effe
     }
     // BS16-058サテライド・バード：このターンの間、お互い、バースト効果でスピリットを召喚できない。
     // バーストの発動自体は止めず、召喚だけ不発にしてトラッシュへ送る（ブレイヴは対象外）
-    const denial = summonDenial(state, { pid: owner, cardId, from: "burst", cause: "effect", viaBurstAction: true, mayCombine: true, ...(action.payCost ? { paid: true as const } : {}) })
+    const denial = summonDenial(state, { pid: owner, cardId, from: "burst", cause: "effect", ...(action.burstSetEffect === true ? {} : { viaBurstAction: true as const }), mayCombine: true, ...(action.payCost || isEffectPayPaid(action.pay) ? { paid: true as const } : {}) })
     if (denial) {
+        if (action.burstSetEffect === true) {
+            // セット中カード自身の効果による召喚はバースト発動ではないので、不発でもセットしたまま残る
+            log(state, `${sourceName}：${denial}：${card.name}を召喚できなかった。`)
+            return
+        }
         if (player.burst === cardId) {
             player.burst = null
             player.burstSet = false
@@ -1358,14 +1364,14 @@ export function summonBurstCardFreeHandler(ctx: ActionCtx, action0: Extract<Effe
             log(state, `${sourceName}：【バースト転召】で、コアをボイドに置いた後も召喚できる自分のスピリットがいないため、${card.name}を召喚できなかった。`)
             return
         }
-        if (!action.payCost && !canPayFreeSummonSurcharge(state, owner, card, minMaintain, true)) {
+        if (!action.payCost && !isEffectPayPaid(action.pay) && !canPayFreeSummonSurcharge(state, owner, card, minMaintain, true)) {
             log(state, `${sourceName}：コアが足りず${card.name}を召喚できなかった。`)
             return
         }
         requestActivationConfirm(
             state,
             owner,
-            `${card.name}：${action.payCost ? "コストを支払って" : "コストを支払わずに"}召喚しますか？`,
+            `${card.name}：${action.payCost || isEffectPayPaid(action.pay) ? "コストを支払って" : "コストを支払わずに"}召喚しますか？`,
             { ...action, confirmed: true },
             null,
             undefined,
@@ -1411,7 +1417,7 @@ export function summonBurstCardFreeHandler(ctx: ActionCtx, action0: Extract<Effe
         // 合体先選択の共通ゲート（#1476）。スピリット状態の維持コアが払えないときは、
         // 合体が唯一の召喚の形なので選ばないを出さない
         const canSpiritState =
-            action.payCost === true || canPayFreeSummonSurcharge(state, owner, card, summonMinCores(state, owner, card), true)
+            action.payCost === true || isEffectPayPaid(action.pay) || canPayFreeSummonSurcharge(state, owner, card, summonMinCores(state, owner, card), true)
         const asked = askBraveCombineChoice(state, owner, cardId, { ...action, combineChoice: "asked" }, ctx.self ? ctx.self.instanceId : null, { canSpiritState })
         if (asked) {
             if (state.pendingChoice) state.pendingChoice.sourceCardId = cardId
@@ -1463,7 +1469,13 @@ export function summonBurstCardFreeHandler(ctx: ActionCtx, action0: Extract<Effe
     // 無いカード）。バースト確認では paySources を渡せないため、支払い元はリザーブのみ（決定的簡略化）
     // payCost でなくても、相手の転召の祭壇などの余分は払う（2026-10-15）
     if (action.surchargePrepaid) state.summonSurchargePaid = owner
-    const costAt = (n: number) => (action.payCost ? effectiveCost(state, owner, card, false, [], false, false, false, undefined, undefined, undefined, true, n) : 0)
+    const paidByPay = isEffectPayPaid(action.pay)
+    const costAt = (n: number) =>
+        action.pay !== undefined
+            ? resolveEffectPay(state, owner, card, action.pay, { fromHand: false, effectSummon: true, millDeckCount: n }).cost
+            : action.payCost
+              ? effectiveCost(state, owner, card, false, [], false, false, false, undefined, undefined, undefined, true, n)
+              : 0
     let millDeckCount = action.millDeckCount ?? 0
     if (action.payCost === true && action.placeCores === undefined && action.millDeckCount === undefined) {
         const millRes = askSummonMillCount({
@@ -1484,28 +1496,39 @@ export function summonBurstCardFreeHandler(ctx: ActionCtx, action0: Extract<Effe
     }
     const fullCost = costAt(millDeckCount)
     const cost = action.placeCores !== undefined ? 0 : fullCost
-    const owed = action.payCost ? fullCost : surchargeOwed(state, owner, card, true)
-    const surchargeOnly = !action.payCost && owed > 0
+    const owed = action.payCost || paidByPay ? fullCost : surchargeOwed(state, owner, card, true)
+    const surchargeOnly = !action.payCost && !paidByPay && owed > 0
     const resumeAction = millDeckCount > 0 || action.millDeckCount !== undefined ? { ...action, millDeckCount } : action
     // 余分コスト（BS43-012 等）が掛かるバースト召喚は、払わずに召喚しないことも選べる（Q6893）。
     // 他のバースト効果はこの召喚より前に解決済みで、断ったらカードはトラッシュへ行く
     if (combineHostId === undefined && action.placeCores === undefined && askSummonCores(state, owner, card, owed, surchargeOnly ? { ...resumeAction, surchargePrepaid: true } : resumeAction, surchargeOnly, false, action.optional === true || surchargeOnly, false, undefined, surchargeOnly)) return
-    if (action.payCost ? normalReserveOf(player) < maintain + cost + summonVoidToll(state, card, owner) : !canPayFreeSummonSurcharge(state, owner, card, maintain, true)) {
+    // pay（EffectPay）はフィールド＋リザーブから払える（「Nコスト支払って」。payCost のリザーブのみとは別）。
+    // 対話では askSummonCores の支払い待ちで払い済み（placeCores あり）になる。非対話は summonPayPlan で自動で払う
+    const payPlan = paidByPay && action.placeCores === undefined ? summonPayPlan(state, owner, cost + maintain + summonVoidToll(state, card, owner)) : undefined
+    if (
+        paidByPay
+            ? action.placeCores === undefined && payPlan === null
+            : action.payCost
+              ? normalReserveOf(player) < maintain + cost + summonVoidToll(state, card, owner)
+              : !canPayFreeSummonSurcharge(state, owner, card, maintain, true)
+    ) {
         log(state, `${sourceName}：コアが足りず${card.name}を召喚できなかった。`)
         return
     }
-    if (!action.payCost && action.placeCores === undefined && askSurchargePay(state, owner, card, true, maintain, { ...action, surchargePrepaid: true }, { declinable: true })) return
+    if (!action.payCost && !paidByPay && action.placeCores === undefined && askSurchargePay(state, owner, card, true, maintain, { ...action, surchargePrepaid: true }, { declinable: true })) return
     if (player.burst === cardId) {
         player.burst = null
         player.burstSet = false
+        if (player.burstRevealedCardId === cardId) delete player.burstRevealedCardId
     }
-    if (action.payCost) payVoidToll(state, owner, card)
+    if (action.payCost || paidByPay) payVoidToll(state, owner, card)
     const placeSoul = action.placeSoulCore === true && maintain >= 1 && player.soulCore?.zone === "reserve"
-    const paid = action.payCost ? undefined : payFreeSummonSurchargeKeeping(state, owner, card, true, maintain - (placeSoul ? 1 : 0))
-    const placedFromField = paid?.placedFromField ?? 0
-    const soulMaintain = placeSoul || (paid?.soulMaintain ?? false)
-    player.reserve -= maintain + cost - placedFromField - (soulMaintain ? 1 : 0)
-    player.trashCores += cost
+    const paid = action.payCost || paidByPay ? undefined : payFreeSummonSurchargeKeeping(state, owner, card, true, maintain - (placeSoul ? 1 : 0))
+    const autoPaid = payPlan ? payAutoPlan(state, owner, cost, maintain, payPlan) : undefined
+    const placedFromField = paid?.placedFromField ?? autoPaid?.placedFromField ?? 0
+    const soulMaintain = placeSoul || (paid?.soulMaintain ?? false) || (autoPaid?.soulMaintain ?? false)
+    player.reserve -= maintain + (autoPaid ? 0 : cost) - placedFromField - (soulMaintain ? 1 : 0)
+    if (!autoPaid) player.trashCores += cost
     if (!paySummonLifeToll(state, owner, cardId, { from: "burst", cause: "effect" })) return
     payEffectUltimateSummonToll(state, owner, card, action.ultimateTollChoice)()
     const inst = createSummoned(state, owner, cardId, maintain, "burst", undefined, action.exhausted, owner)
@@ -1520,10 +1543,18 @@ export function summonBurstCardFreeHandler(ctx: ActionCtx, action0: Extract<Effe
     }
     log(
         state,
-        `${player.name}はバーストとして${combineHost !== undefined ? `${getCard(combineHost.cardId).name}に合体させて` : ""}${card.name}を` +
-            (action.payCost ? `コスト${fullCost}を支払って召喚した。` : "召喚した。"),
+        `${player.name}は${action.burstSetEffect === true ? "セットしていた" : "バーストとして"}${combineHost !== undefined ? `${getCard(combineHost.cardId).name}に合体させて` : ""}${card.name}を` +
+            (action.payCost || paidByPay ? `コスト${fullCost}を支払って召喚した。` : "召喚した。"),
     )
-    const seqFrame = { kind: "action" as const, selfInstanceId: inst.instanceId, action: { type: "summonSequence" as const } }
+    const seqFrame = {
+        kind: "action" as const,
+        selfInstanceId: inst.instanceId,
+        action: {
+            type: "summonSequence" as const,
+            // コストを支払った召喚であることを召喚時へ運ぶ（state.summoningPaid は then の解決へ漏れるため使わない）
+            ...(action.payCost || paidByPay ? { summonActorPid: owner, summonPaid: true as const } : {}),
+        },
+    }
     let fireSeqNow = false
     if (action.then !== undefined && !state.winner && combineHost === undefined) {
         // 「その後、〜をこのスピリットに置く」（BS34-X01-1）。手札からの効果召喚
@@ -1560,7 +1591,10 @@ export function summonBurstCardFreeHandler(ctx: ActionCtx, action0: Extract<Effe
         recordBp(state, owner, inst, action.thenBuffSelf, "turn")
         log(state, `${card.name}はBP+${action.thenBuffSelf}（ターン終了時まで）。`)
     }
-    if (fireSeqNow) fireSummonSequence(state, owner, inst)
+    if (fireSeqNow) {
+        if (action.payCost || paidByPay) state.summoningPaid = true
+        fireSummonSequence(state, owner, inst)
+    }
 }
 
 // バースト専用：自分の手札／手元にあるバースト効果（kind:"burst"）を持つカード1枚をセットする。

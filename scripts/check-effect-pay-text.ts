@@ -22,6 +22,7 @@ const EFFECT_PAY_ENTRY_KINDS = new Set([
     "freeSummonFromHandOnOwnDeckMill",
     "trashSummonOnNameSummoned",
     "beforeOwnLifeDamagedFromHand",
+    "burstSetSummonOnAttack",
 ])
 
 const UNSUPPORTED_FIXED_ACTION_TYPES = new Set([

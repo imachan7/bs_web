@@ -124,7 +124,7 @@ const CHOICE_FIELD_KINDS: Record<string, ChoiceFieldKind> = {
     triggerOrder: "client", extraStepChoice: "generic", distributeCores: "client",
     coreSpread: "client", provocationUse: "generic", deckMillNegate: "generic",
     magicSideChoice: "generic", magicRepeat: "generic", magicFreeChoice: "generic",
-    magicEntryChoice: "generic", sokuFreeChoice: "generic", burstActivate: "generic",
+    magicEntryChoice: "generic", sokuFreeChoice: "generic", burstActivate: "generic", burstSetSummon: "generic",
     burstNegate: "generic", burstNegateChecked: "internal", burstThenPay: "client",
     revertTriggered: "internal", revertActivated: "internal", action: "internal",
     kagemusha: "internal", zeroCounter: "internal", actorPid: "client", selfInstanceId: "client",
