@@ -571,6 +571,36 @@ const RULES: RuleDef[] = [
         },
     },
     {
+        name: "burst-summon-after-effect",
+        label: "【バースト】「この効果発揮後、このカードを…召喚する」の召喚の前に settleDerived があるか（無いと、破壊時効果などより先に召喚される）",
+        pattern: /この効果発揮後、このカードをコストを支払わずに召喚する/,
+        check: (_block, _sentence, entries) => {
+            for (const e of entries) {
+                if (e.kind !== "burst") continue
+                for (const seq of collectNodes(e, (n) => n.type === "sequence" && Array.isArray(n.actions))) {
+                    const actions = seq.actions as Record<string, unknown>[]
+                    const at = actions.findIndex((x) => x.type === "summon" && x.from === "burst")
+                    if (at > 0 && actions[at - 1]!.type !== "settleDerived") return { entryId: e.id, detail: "召喚の直前に settleDerived が無い" }
+                }
+            }
+            return null
+        },
+    },
+    {
+        name: "burst-summon-source-spirit",
+        label: "【バースト：相手の『このスピリットの召喚…時』発揮後】に summonSourceTypes:[\"spirit\"] があるか（省くとブレイヴの召喚時でも発動する）",
+        pattern: /バースト：相手の『このスピリットの召喚/,
+        matchHeader: true,
+        check: (_block, _sentence, entries) => {
+            for (const e of entries) {
+                if (e.kind === "burst" && e.event === "opponentSummonEffectResolved" && JSON.stringify(e.summonSourceTypes) !== '["spirit"]') {
+                    return { entryId: e.id, detail: `スピリットの召喚時だけなのに summonSourceTypes が ${JSON.stringify(e.summonSourceTypes) ?? "無い"}` }
+                }
+            }
+            return null
+        },
+    },
+    {
         name: "burst-set-immunity-opponent",
         label: "「セットしているこのカードは相手の効果を受けない」に burstSetImmunity(from:\"opponent\") があるか",
         pattern: /セットしているこのカードは相手の効果を受けない/,
