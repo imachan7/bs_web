@@ -3,6 +3,7 @@
 **既存の part を読んで書き方を覚え直さないこと。** 下をコピーして `partN.ts` にし、`// ▼` の所だけ埋める。
 番号は `git ls-tree --name-only HEAD scripts/smoke/ | sort -V | tail -1` の次。`smoke.ts` への import は不要。
 
+テストは、読み込まれたらそのまま走る形にする（`process.argv` を見て単独起動のときだけ動かす形にしない）。非同期のときは `asyncPart(main())` と書く。どちらも守らないと、全テストで素通りする。
 合否は `npx tsx scripts/smoke/partN.ts 2>&1 | grep -c "❌"` が **0**（`assert` は失敗しても例外を投げず、末尾のバナーは出る）。
 
 ```ts
