@@ -1,7 +1,6 @@
 // 手札のカード自身が誘発してコストを支払わずに召喚できる効果（kind:"freeSummonFromHand"）の監視
 import { cardNameIs, handCardBanned, hostsOf, matchesTarget, zoneSpiritEffectsDisabled } from "../../../shared/rules"
 import { bounceDenial as sharedBounceDenial } from "../../../shared/rules/bounceGate"
-import { isTrashWaiting } from "../../../shared/rules/waiting"
 import { trashCardEffectsDisabled } from "../../../shared/rules/constraints"
 import { kourinCheckCard } from "../../../shared/rules/kourin"
 import { isEffectPayPaid, resolveEffectPay } from "../../../shared/rules/effectPay"
