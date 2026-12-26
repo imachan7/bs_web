@@ -5,6 +5,7 @@ import type { ActionRegistry } from "./types"
 import { magicMirrorRepeatHandler, resumeMagicAfterEffectsHandler, resumeMagicEntryHandler } from "../magic/resolve"
 import { finishMagicUseHandler } from "../magic/inUse"
 import { zeroCounterWindowHandler } from "../zeroCounter"
+import { resolveBurstSetSummonHandler } from "../burstSetSummon"
 import { endCurrentStepHandler, endCurrentStepTransitionHandler } from "../stepEnd"
 import { useMagicCardHandler } from "../magic/effectUse"
 import { resolveSoulCoreTrashedAfterEffectHandler } from "../handFreeSummon"
@@ -77,6 +78,7 @@ import oracle from "../grandwalker/oracle"
 import keywordResolved from "../keywords/keywordResolved"
 import accel from "../keywords/accel"
 import accelUse from "../keywords/accelUse"
+import revealedAccel from "../keywords/revealedAccel"
 import change from "../keywords/change"
 import keywordRepeat from "../keywords/keywordRepeat"
 import onstage from "../keywords/onstage"
@@ -127,6 +129,7 @@ const ACTION_HANDLERS: ActionRegistry = {
     ...loseGame,
     ...gameRestart,
     settleDerived: settleDerivedHandler,
+    resolveBurstSetSummon: resolveBurstSetSummonHandler,
     magicMirrorRepeat: magicMirrorRepeatHandler,
     resumeMagicEntry: resumeMagicEntryHandler,
     resumeMagicAfterEffects: resumeMagicAfterEffectsHandler,
@@ -175,6 +178,7 @@ const ACTION_HANDLERS: ActionRegistry = {
     ...keywordResolved,
     ...accel,
     ...accelUse,
+    ...revealedAccel,
     ...change,
     ...keywordRepeat,
     ...onstage,

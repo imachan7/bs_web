@@ -660,8 +660,8 @@ function triggerOrderSource(state: GameState, first: Extract<ResumeFrame, { kind
         if (src) return withOwner({ cardId: src.cardId, effectId: first.levelRecheck.effectId })
     }
     // 破壊の列の項目（「フィールドに残る」・【不死】など）は、フレームの持ち主が破壊されたスピリットなので、アクションが持つ効果・カードを先に見る
-    const a = first.action as { effectId?: unknown; cardId?: unknown }
-    const effectId = typeof a.effectId === "string" ? a.effectId : first.effectId
+    const a = first.action as { effectId?: unknown; entryId?: unknown; cardId?: unknown }
+    const effectId = typeof a.effectId === "string" ? a.effectId : typeof a.entryId === "string" ? a.entryId : first.effectId
     if (effectId !== undefined) {
         const m = /^(.+)-e\d+$/.exec(effectId)
         if (m && CARD_DB.has(m[1]!)) return withOwner({ cardId: m[1]!, effectId })
@@ -761,6 +761,8 @@ export function resumeTriggerBatch(
             const hiddenFlags = groups.map((g, i) => {
                 const first = g.frames.find((f): f is Extract<ResumeFrame, { kind: "action" }> => f.kind === "action")
                 if (first?.action.type === "resolveHandFreeSummon" && first.action.pid !== frame.askPid) return true
+                // オープン【アクセル】は宣言時点で公開されている（F47-27）。抜き済みでどのゾーンにも無いが隠さない
+                if (first?.action.type === "resolveRevealedAccel") return false
                 if (first?.action.type === "zeroCounterWindow") return true
                 const src = rawCards[i]
                 return src !== null && src !== undefined && !isCardVisibleTo(state, frame.askPid, src.cardId)
@@ -1285,6 +1287,7 @@ function publicPlayerView(player: PlayerState, burstRevealed: boolean): PlayerVi
         // ソウルコアの居場所は公開情報（盤上で区別できる形で置かれる）
         soulCore: player.soulCore,
         ...(player.borrowedSymbolsContinuous ? { borrowedSymbolsContinuous: player.borrowedSymbolsContinuous.map((u) => [...u]) } : {}),
+        ...(player.tegamotoSymbolBannedIdsContinuous ? { tegamotoSymbolBannedIdsContinuous: [...player.tegamotoSymbolBannedIdsContinuous] } : {}),
     }
 }
 
@@ -1356,6 +1359,7 @@ function publicFieldInstanceId(state: GameState, instanceId: string | null | und
 function isHiddenOriginChoice(pc: PendingChoice): boolean {
     return (
         pc.burstActivate !== undefined ||
+        pc.burstSetSummon !== undefined ||
         pc.kagemusha !== undefined ||
         (pc.zeroCounter !== undefined && pc.zeroCounter.stage !== "order") ||
         pc.magicEntryChoice !== undefined ||
@@ -1401,7 +1405,7 @@ function maskPendingChoiceForOpponent(state: GameState, pc: PendingChoice, who: 
 // 選択待ちを直接立てる経路もあるので、送る時点で発生源のカードを補う
 function withChoiceSourceCard(state: GameState, pc: NonNullable<GameState["pendingChoice"]>): NonNullable<GameState["pendingChoice"]> {
     const self = pc.selfInstanceId ? findInstanceAnywhere(state, pc.selfInstanceId) : undefined
-    const cardId = pc.sourceCardId ?? pc.fushiSummon?.cardId ?? pc.burstActivate?.cardId ?? pc.effectCostPay?.sourceCardId ?? pc.handFreeSummon?.cardId ?? pc.trashFreeSummon?.cardId ?? pc.spiritMillFreeSummon?.cardId ?? pc.braveKeep?.cardId ?? pc.reviveDestination?.cardId ?? EFFECT_CARD.get(pc.effectDefId ?? "") ?? self?.cardId
+    const cardId = pc.sourceCardId ?? pc.fushiSummon?.cardId ?? pc.burstActivate?.cardId ?? pc.burstSetSummon?.cardId ?? pc.effectCostPay?.sourceCardId ?? pc.handFreeSummon?.cardId ?? pc.trashFreeSummon?.cardId ?? pc.spiritMillFreeSummon?.cardId ?? pc.braveKeep?.cardId ?? pc.reviveDestination?.cardId ?? EFFECT_CARD.get(pc.effectDefId ?? "") ?? self?.cardId
     const deck = pc.cardZone === "deck" ? state.players[pc.cardOwner ?? pc.pid].deck : undefined
     const oppHand =
         pc.cardZone === "hand" && pc.cardOwner !== undefined && pc.cardOwner !== pc.pid

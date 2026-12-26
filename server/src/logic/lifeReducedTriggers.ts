@@ -71,7 +71,7 @@ export function fireLifeReducedByEffect(
         // 自分の効果で自分のライフが減ったときも、相手側の「相手のライフが減ったとき」は働く（#1895）
         fireLifeLostTriggers(state, loserPid, {
             lifeReduced: amount,
-            lifeLossCause: { pid: actorPid, kind: "effect", sourceType },
+            lifeLossCause: { pid: actorPid, kind: "effect", sourceType, ...(self ? { sourceInst: self } : {}) },
         }, "ownFirst")
         return
     }
@@ -79,11 +79,11 @@ export function fireLifeReducedByEffect(
     fireFieldEventTriggers(state, loserPid, "ownLifeDamaged", undefined, undefined, undefined, undefined, {
         ...(sourceType !== undefined ? { causeType: sourceType } : {}),
         lifeReduced: amount,
-        lifeLossCause: { pid: actorPid, kind: "effect", sourceType },
+        lifeLossCause: { pid: actorPid, kind: "effect", sourceType, ...(self ? { sourceInst: self } : {}) },
     }, undefined, undefined, undefined, true)
     fireLifeLostTriggers(state, loserPid, {
         lifeReduced: amount,
-        lifeLossCause: { pid: actorPid, kind: "effect", sourceType },
+        lifeLossCause: { pid: actorPid, kind: "effect", sourceType, ...(self ? { sourceInst: self } : {}) },
     }, "opponentFirst")
     if ((sourceType === "spirit" || sourceType === "ultimate") && self && !state.winner) {
         fireOwnSpiritReducedLife(state, actorPid, self)

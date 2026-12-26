@@ -200,6 +200,7 @@ const ACTION_BEARING_KINDS = new Set([
     "handActivated", // 手札から使う側のエントリ（BS15-011ミーアバット）。発動側であって貸与対象ではない
     "kourinOriginEffect", // 煌臨元カード自身の節（N2）。貸与対象ではない
     "openedBy", // オープンされたカード自身の節（#1563）。貸与対象ではない
+    "accelUseWhenRevealed", // オープンされたカード自身の【アクセル】宣言（F47-27）。貸与対象ではない
 ])
 
 // lendSelfThisTurn を持つカードの「貸される側」の効果エントリを検査する。
@@ -1004,7 +1005,7 @@ function checkFilterAxes(
                         add(cardId, `${effectId} の source に未知の軸 "${k}" がある（DeckEffectSourceFilter に無いキー）`)
                     }
                 }
-            } else if (FILTER_FIELD_NAMES.has(key) && !(obj["type"] === "activateBurstIgnoringCondition" && key === "filter") && !(obj["type"] === "bpMinus" && key === "per")) {
+            } else if (FILTER_FIELD_NAMES.has(key) && !(obj["type"] === "activateBurstIgnoringCondition" && key === "filter") && !(obj["type"] === "bpMinus" && key === "per") && !(obj["kind"] === "symbolWhenSummoningSelf" && key === "target")) {
                 if (value && typeof value === "object" && !Array.isArray(value)) {
                     checkFilterObject(cardId, effectId, key, value as Record<string, unknown>, add)
                 } else if (Array.isArray(value)) {
@@ -2337,6 +2338,7 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
                 e.kind === "freeSummonFromHandOnOwnSummoned" ||
                 e.kind === "freeSummonFromHandOnOwnDeckMill" ||
                 e.kind === "trashSummonOnNameSummoned" ||
+                e.kind === "burstSetSummonOnAttack" ||
                 e.kind === "kourinOriginFreeSummon"
             ) {
                 if (!isValidEffectPay((e as { pay?: unknown }).pay)) {
@@ -2349,12 +2351,28 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
             // cardSelfImmunity（S7）：zones（空配列不可・重複不可）と from（"any" | "opponent"）は必須
             if (e.kind === "cardSelfImmunity") {
                 const raw = e as { zones?: unknown; from?: unknown }
-                const validZone = (z: unknown): boolean => z === "hand" || z === "tegamoto" || z === "trash"
+                const validZone = (z: unknown): boolean => z === "hand" || z === "tegamoto" || z === "trash" || z === "revealed" || z === "kourinOrigin"
                 if (!Array.isArray(raw.zones) || raw.zones.length === 0 || !raw.zones.every(validZone) || new Set(raw.zones).size !== raw.zones.length) {
                     add(id, `cardSelfImmunity の zones が未指定または不正: ${String(e.id)}`)
                 }
                 if (raw.from !== "any" && raw.from !== "opponent") {
                     add(id, `cardSelfImmunity の from（"any" | "opponent"）が未指定または不正: ${String(e.id)}`)
+                }
+            }
+            // burstSetSummonOnAttack（SD46-005-1）：アタッカーの絞り込みは必須（省略すると全アタックで聞いてしまう）
+            if (e.kind === "burstSetSummonOnAttack" && (typeof (e as { attackerFilter?: unknown }).attackerFilter !== "object" || (e as { attackerFilter?: unknown }).attackerFilter === null)) {
+                add(id, `burstSetSummonOnAttack の attackerFilter が未指定: ${String(e.id)}`)
+            }
+            if (e.kind === "burstSetSummonOnAttack" && c.type !== "spirit" && c.type !== "brave") {
+                add(id, `burstSetSummonOnAttack はスピリット/ブレイヴのカードにだけ書ける: ${String(e.id)}`)
+            }
+            // summon{from:"burst"} の pay（EffectPay）と payCost は併用できない（支払い方が二重になる）
+            for (const m of JSON.stringify(e).matchAll(/\{[^{}]*"type":"summon"[^{}]*"from":"burst"[^{}]*\}/g)) {
+                if (m[0].includes('"pay"') && m[0].includes('"payCost"')) {
+                    add(id, `summon{from:"burst"} に pay と payCost は併用できない: ${String(e.id)}`)
+                }
+                if (m[0].includes('"burstSetEffect"')) {
+                    add(id, `summon{from:"burst"} の burstSetEffect は内部用でカードデータに書けない: ${String(e.id)}`)
                 }
             }
             // freeSummonFromHand の ownLifeLost / ownSpiritDestroyed は原因（cause）が必須で、他の event には書けない（#1868・BS43 u10）

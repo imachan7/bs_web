@@ -27,7 +27,7 @@ export type GlobalConstraintDef =
     | { type: "opponentNexusesUnexhaustable"; phase?: Phase } // 発生源の持ち主から見た相手のネクサスは疲労させられない（【強襲】の疲労元等も止める）。phase 指定時はそのステップ中のみ
     | { type: "cantReduceOpponentLifeWhileSelfRefreshed" } // 発生源が自分のアタック中に回復状態なら、そのアタックの間は発生源自身が相手のライフを減らせない（同じ持ち主の別スピリット・アタック外の効果は止めない。2026-11-24 ユーザー確認。2026-09-02 の「広い読み」は撤回）
     | { type: "noDrawInMain" } // 両陣営とも、メインステップの間はドローできない
-    | { type: "opponentEffectDrawCap"; max: number } // 発生源の持ち主から見た相手は、1回の効果の発揮で max 枚を超えてドローできない（BS29-068 翡翠の老木 Lv1･Lv2。「相手が効果でドローするとき、1枚しかドローできない」。判定は shared/rules/constraints.ts の effectDrawCapFor。引いた枚数は state.effectDrawnByUse が効果ごとに数える）
+    | { type: "effectDrawCap"; side: "opponent" | "both"; max: number } // 1回の効果の発揮で max 枚を超えてドローできない（side:"opponent"＝BS29-068 翡翠の老木、side:"both"＝BS45-XX02 創界神オシリスの神域・Q22896。判定は shared/rules/constraints.ts の effectDrawCapFor。引いた枚数は state.effectDrawnByUse が効果ごとに数える）
     | { type: "noDrawInNonBlueBurst" } // お互い、青以外のカードのバースト効果ではドローできない（BS29-071 剣帝眠る霊廟 Lv1･Lv2。バースト効果そのものの解決中だけ。GameState.draw が state.currentEffectSource.burst と色で判定する）
     | { type: "noHandDiscardInMain" } // 両陣営とも、メインステップの間は手札を破棄できない（判定は shared/rules.ts の canDiscardHand。コストとしての破棄も止まる＝COST_MODEL.md §1）
     | { type: "handTrashSpiritEffectsDisabled" } // 両陣営の手札・トラッシュにあるスピリットカード自身の効果が発揮されない（判定は shared/rules/constraints.ts の zoneSpiritEffectsDisabled。2026-10-23 ユーザー確認）

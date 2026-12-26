@@ -322,7 +322,8 @@
      2
     ],
     "constraint": {
-     "type": "opponentEffectDrawCap",
+     "type": "effectDrawCap",
+     "side": "opponent",
      "max": 1
     }
    },

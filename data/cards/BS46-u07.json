@@ -84,116 +84,6 @@
     ]
   },
   {
-    "cardId": "BS46-002",
-    "name": "ゴッドシーカー サンダー・Z・ウィゼル",
-    "type": "spirit",
-    "colors": [
-      "red"
-    ],
-    "cost": 3,
-    "reduction": [
-      "red",
-      "god"
-    ],
-    "family": [
-      "皇獣"
-    ],
-    "levels": [
-      {
-        "level": 1,
-        "cores": 1,
-        "bp": 3000
-      },
-      {
-        "level": 2,
-        "cores": 3,
-        "bp": 5000
-      }
-    ],
-    "symbol": [
-      "red"
-    ],
-    "flash": false,
-    "rarity": "C",
-    "limited": false,
-    "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分のデッキを上から3枚オープンできる。\nその中のカード名：「創界神ゼウス」1枚と、系統：「界渡」/「化神」を持つ赤のスピリットカード1枚と、系統：「界渡」を持つ赤のブレイヴカード1枚を手札に加える。\n残ったカードはデッキの下に戻す。\nLv2『自分のターン』\n自分が系統：「皇獣」を持つスピリットカードを《煌臨》するとき、このスピリットをコスト5にできる。",
-    "effects": [
-      {
-        "id": "BS46-002-e1",
-        "kind": "triggered",
-        "trigger": "onSummon",
-        "levels": [
-          1,
-          2
-        ],
-        "optional": true,
-        "action": {
-          "type": "sequence",
-          "actions": [
-            {
-              "type": "revealOpen",
-              "count": 3
-            },
-            {
-              "type": "moveCards",
-              "from": "revealed",
-              "dest": "hand",
-              "count": 1,
-              "picks": [
-                {
-                  "name": "創界神ゼウス"
-                },
-                {
-                  "cardType": "spirit",
-                  "color": "red",
-                  "family": [
-                    "界渡",
-                    "化神"
-                  ]
-                },
-                {
-                  "cardType": "brave",
-                  "color": "red",
-                  "family": "界渡"
-                }
-              ]
-            },
-            {
-              "type": "moveCards",
-              "from": "revealed",
-              "dest": "deckBottom",
-              "count": "all"
-            }
-          ]
-        }
-      },
-      {
-        "id": "BS46-002-e2",
-        "kind": "kourinTargetCostAs",
-        "levels": [
-          2
-        ],
-        "costAs": {
-          "cost": {
-            "set": 5
-          },
-          "target": "self",
-          "phaseTurn": {
-            "phase": "any",
-            "turn": "own"
-          },
-          "kourinCardFilter": {
-            "kinds": [
-              "spirit"
-            ],
-            "family": "皇獣"
-          },
-          "whileAttacking": false
-        }
-      }
-    ]
-  },
-  {
     "cardId": "BS46-003",
     "name": "俊足の戦馬バリオス・Z",
     "type": "spirit",
@@ -1203,6 +1093,116 @@
               }
             ]
           }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS46-002",
+    "name": "ゴッドシーカー サンダー・Z・ウィゼル",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "god"
+    ],
+    "family": [
+      "皇獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分のデッキを上から3枚オープンできる。\nその中のカード名：「創界神ゼウス」1枚と、系統：「界渡」/「化神」を持つ赤のスピリットカード1枚と、系統：「界渡」を持つ赤のブレイヴカード1枚を手札に加える。\n残ったカードはデッキの下に戻す。\nLv2『自分のターン』\n自分が系統：「皇獣」を持つスピリットカードを《煌臨》するとき、このスピリットをコスト5にできる。",
+    "effects": [
+      {
+        "id": "BS46-002-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 3
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "hand",
+              "count": 1,
+              "picks": [
+                {
+                  "name": "創界神ゼウス"
+                },
+                {
+                  "cardType": "spirit",
+                  "color": "red",
+                  "family": [
+                    "界渡",
+                    "化神"
+                  ]
+                },
+                {
+                  "cardType": "brave",
+                  "color": "red",
+                  "family": "界渡"
+                }
+              ]
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "deckBottom",
+              "count": "all"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS46-002-e2",
+        "kind": "kourinTargetCostAs",
+        "levels": [
+          2
+        ],
+        "costAs": {
+          "cost": {
+            "set": 5
+          },
+          "target": "self",
+          "phaseTurn": {
+            "phase": "any",
+            "turn": "own"
+          },
+          "kourinCardFilter": {
+            "kinds": [
+              "spirit"
+            ],
+            "family": "皇獣"
+          },
+          "whileAttacking": false
         }
       }
     ]

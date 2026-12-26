@@ -1,6 +1,7 @@
 // 使用したマジック／【アクセル】カードの行き先変更アクション型（effectAction.ts の肥大化を抑えるため切り出し）
 import type { TargetFilter } from "../type"
 import type { Runtime } from "./effectAction"
+import type { EffectPay } from "./effectPay"
 
 // F16（BS32-039-1・X05-2・BS38-X01・BS43-049・074）：直前に使用したマジック／【アクセル】カードの行き先を手元または無償召喚へ変える
 export type UsedMagicDestAction =
@@ -10,8 +11,12 @@ export type UsedMagicDestAction =
           includeFieldPlaced?: true
           after?:
               | {
-                    kind: "summonInstead"
+                    kind: "summonInstead" // 条件を満たせば手元に置かずにコストを支払わずに召喚できる（BS43-049・074）
                     require: { ownFieldHas: TargetFilter } | { discardHand: 1 }
+                }
+              | {
+                    kind: "summonInstead" // 手元に置かずに pay を支払って召喚できる（F47-27。SD47-006「1コスト支払って召喚する」＝{ fixed: 1 }）。条件つき無償（require）とは判別共用体で分け、両方書く形は書けない
+                    pay: Exclude<EffectPay, "free">
                 }
               | {
                     kind: "stackAsKourinOrigin" // F44-3（BS44-008）：手元に置くかわりに、targetFilter に合う自分のスピリット等の下に煌臨元カードとして追加できる
@@ -29,7 +34,7 @@ export type UsedMagicDestAction =
           includeFieldPlaced?: true
           after: {
               kind: "summonInstead"
-              require: "none"
+              require: "none" | { payLifeCoreToTrash: 1 }
           }
           magicUseId?: Runtime<string>
       }

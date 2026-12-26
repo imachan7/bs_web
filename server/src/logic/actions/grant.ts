@@ -41,8 +41,12 @@ import { recordTargets } from "../record"
 import { entryActive } from "../../../../shared/rules/effectStop"
 import { summonDenial } from "../../../../shared/rules/summonGate"
 import { summonMinCores } from "../../../../shared/rules/summonLevelCost"
+import { resolveEffectPay, type EffectPay } from "../../../../shared/rules/effectPay"
 import { effectSources, timedRecordsOn } from "../../../../shared/rules"
 import { refreshLevelAsOverrides } from "../state/continuous"
+import { lifeLossAllowed, recordLifeLoss, settleLifeZero } from "../lifeGate"
+import { takeLifeCores } from "../lifeCores"
+import { fireLifeReducedByEffect } from "../lifeReducedTriggers"
 
 const grantKeywordToHandCardHandler: ActionHandler<"grantKeywordToHandCard"> = (ctx, action) => {
     const { state, owner, opp, self, sourceName, srcColors, srcType, destroyContext, targetInstanceId, chosenOption, chosenCardIndex } = ctx
@@ -685,41 +689,60 @@ const redirectUsedMagicHandler: ActionHandler<"redirectUsedMagic"> = (ctx, actio
     const player = state.players[owner]
     const card = getCard(entry.cardId)
     // 元の移動先（手元・トラッシュ）に置かずにコストを支払わずに召喚する共通手順（BS37-X05・BS43-049・BS43-074・BS43-X05）
-    const summonInstead = (): void => {
+    const summonInstead = (pay?: Exclude<EffectPay, "free">): void => {
         const inUseIdx = state.magicsInUse?.findIndex((e) => e.id === entry.id) ?? -1
         if (inUseIdx >= 0) state.magicsInUse!.splice(inUseIdx, 1)
         if (state.magicsInUse?.length === 0) delete state.magicsInUse
         player.trashCards.push(entry.cardId)
-        summonFreeFromTrashIndex(state, owner, sourceName, player.trashCards.length - 1)
+        summonFreeFromTrashIndex(state, owner, sourceName, player.trashCards.length - 1, pay !== undefined ? { effectPay: pay } : undefined)
     }
-    const canSummonInstead = (): boolean => {
+    const canSummonInstead = (pay?: Exclude<EffectPay, "free">): boolean => {
         const minCores = summonMinCores(state, owner, card)
         const availCores = player.reserve + battlers(player).reduce((s, sp) => s + sp.cores, 0)
+        const payCost = pay !== undefined ? resolveEffectPay(state, owner, card, pay, { fromHand: false, origin: "trash", effectSummon: true }).cost : 0
         return (
-            summonDenial(state, { pid: owner, cardId: entry.cardId, from: "trash", cause: "effect" }) === null &&
-            availCores >= minCores
+            summonDenial(state, { pid: owner, cardId: entry.cardId, from: "trash", cause: "effect", ...(pay !== undefined ? { paid: true as const } : {}) }) === null &&
+            availCores >= minCores + payCost
         )
     }
     // BS43-X05（F43-16）：マジック効果発揮後、トラッシュに置かずにコストを支払わずに召喚できる（任意）。
     // 召喚できない・断ったときは何もしない（finishMagicUse が通常どおりトラッシュへ置く）
     if (action.to === "trash") {
         if (action.after.kind === "summonInstead" && !fromField) {
-            const canSummon = canSummonInstead()
+            const req = action.after.require
+            const lifeCost = req !== "none" ? req.payLifeCoreToTrash : 0
+            const canPay =
+                lifeCost === 0 ||
+                (player.life >= lifeCost &&
+                    lifeLossAllowed(state, { pid: owner, amount: lifeCost, cause: "cost", actorPid: owner, sourceType: "magic" }) >= lifeCost)
+            const canSummon = canPay && canSummonInstead()
+            const acceptLabel = lifeCost > 0 ? `ライフのコア${lifeCost}個をトラッシュに置いて召喚する` : "召喚する"
             if (chosenOption === undefined && canSummon && state.interactiveTargets) {
                 requestChoice(
                     state,
                     owner,
-                    `${sourceName}：${card.name}をトラッシュに置かずに、コストを支払わずに召喚しますか？`,
+                    lifeCost > 0
+                        ? `${sourceName}：自分のライフのコア${lifeCost}個を自分のトラッシュに置くことで、${card.name}をトラッシュに置かずにコストを支払わずに召喚しますか？`
+                        : `${sourceName}：${card.name}をトラッシュに置かずに、コストを支払わずに召喚しますか？`,
                     [],
                     false,
                     action,
                     self,
                     "option",
-                    ["召喚する", "トラッシュに置く"],
+                    [acceptLabel, "トラッシュに置く"],
                 )
                 return
             }
-            if (chosenOption === "召喚する" || (chosenOption === undefined && canSummon)) {
+            if (chosenOption === acceptLabel || (chosenOption === undefined && canSummon)) {
+                if (lifeCost > 0) {
+                    const { taken } = takeLifeCores(state, owner, lifeCost, "trash")
+                    if (taken < lifeCost) return
+                    recordLifeLoss(state, owner, taken, null, "cost", owner)
+                    log(state, `${player.name}は${sourceName}の効果で自分のライフのコア${taken}個をトラッシュに置いた。`)
+                    if (player.life <= 0 && settleLifeZero(state, owner) === "lost") return
+                    fireLifeReducedByEffect(state, owner, owner, taken, "magic", null)
+                    if (state.winner) return
+                }
                 summonInstead()
                 return
             }
@@ -768,7 +791,31 @@ const redirectUsedMagicHandler: ActionHandler<"redirectUsedMagic"> = (ctx, actio
         }
         // BS43-049・074（F43-16）：【アクセル】発揮後、条件（ownFieldHas）またはコスト（discardHand）を満たせば
         // 手元に置くかわりにコストを支払わずに召喚できる（条件を満たさない・断ったときは通常どおり手元に置く）
-        if (action.after?.kind === "summonInstead" && cardHasAccel(card) && !fromField) {
+        if (action.after?.kind === "summonInstead" && cardHasAccel(card) && !fromField && "pay" in action.after) {
+            // F47-27（SD47-006）：手元に置かずに pay（固定額1）を支払って召喚できる。
+            // 召喚条件・維持コア＋支払い分が足りない・断ったときは通常どおり手元に置く
+            const pay = action.after.pay
+            const payCost = resolveEffectPay(state, owner, card, pay, { fromHand: false, origin: "trash", effectSummon: true }).cost
+            const canSummon = canSummonInstead(pay)
+            if (chosenOption === undefined && canSummon && state.interactiveTargets) {
+                requestChoice(
+                    state,
+                    owner,
+                    `${sourceName}：${card.name}を手元に置かずに、${payCost}コスト支払って召喚しますか？`,
+                    [],
+                    false,
+                    action,
+                    self,
+                    "option",
+                    ["召喚する", "手元に置く"],
+                )
+                return
+            }
+            if (chosenOption === "召喚する" || (chosenOption === undefined && canSummon)) {
+                summonInstead(pay)
+                return
+            }
+        } else if (action.after?.kind === "summonInstead" && "require" in action.after && cardHasAccel(card) && !fromField) {
             const req = action.after.require
             if ("ownFieldHas" in req) {
                 const filter = normalizeFilter(ctx, { filter: req.ownFieldHas })
@@ -864,7 +911,7 @@ const redirectUsedMagicHandler: ActionHandler<"redirectUsedMagic"> = (ctx, actio
                     }
                 }
             } else {
-                unknownCondition("redirectUsedMagic.after.require", req)
+                unknownCondition("redirectUsedMagic.after.require", req as never)
             }
         }
         // F44-3（BS44-008）：【アクセル】発揮後、手元に置くかわりに条件に合う自分のスピリット等の下に煌臨元カードとして追加できる

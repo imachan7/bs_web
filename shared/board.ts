@@ -63,6 +63,7 @@ export interface BoardPlayer {
     soulCore?: SoulCoreLocation | null
     // 相手の通常ネクサスから借り受けているシンボル（G45-18・BS45-085）。recomputeContinuous が毎回再計算する
     borrowedSymbolsContinuous?: SymbolMark[][]
+    tegamotoSymbolBannedIdsContinuous?: string[]
 }
 
 export interface Board {

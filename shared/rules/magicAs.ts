@@ -9,7 +9,7 @@ import { entryActive } from "./effectStop"
 import { currentLevel, effectSources } from "./level"
 import { cardHasFamily } from "./keywordState"
 
-export type MagicCheckZone = "hand" | "tegamoto" | "deck" | "trash" | "revealed" | "field"
+export type MagicCheckZone = "hand" | "tegamoto" | "deck" | "trash" | "revealed" | "kourinOrigin" | "field"
 
 export type MagicEffectEntry = Extract<EffectDef, { kind: "magic" }>
 

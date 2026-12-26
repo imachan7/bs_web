@@ -249,6 +249,7 @@ export interface DestroyContext {
     vanishedByOpponent?: true // 消滅（deplete）限定：相手の効果で消滅待機になった（waiting.byOpponent を列の項目から reviveOnDestroy の判定へ運ぶ。F4。BSC15-007-2）
     levelAtVanish?: number // 消滅（deplete）限定：Lvコスト上昇で維持コア割れしたとき、上昇前のLvを消滅待機へ運ぶ（Q6610）
     suppressOnDestroy?: true
+    pierce?: "all" // 対象の効果では防げない破壊（破壊されない系・破壊耐性も貫通。破壊時復活は残る。BS45-X01・Q7409〜Q7411）
     suppressOwnEffects?: true // suppressOnDestroy に加え、破壊された個体自身の「フィールドに残る／戻る」も出さない（BS22-054。【不死】やほかのカードの効果は止めない。2026-11-07 ユーザー確認）
     braveCantRemain?: true // 合体スピリットが破壊されるとき、ブレイヴを残す確認を出さずトラッシュへ（BS22-016）
     braveRemainedAction?: { actorPid: PlayerId; action: EffectAction; sourceType?: CardType; sourceCardId?: string } // 合体スピリットの破壊でブレイヴがフィールドに残ったときにだけ解決するアクション（destroy の ifBraveRemained。破壊の確定とブレイヴを残すかの確認は効果の出口（derivedSettle）なので、破壊アクションの直後には解決できない）。sourceType／sourceCardId＝発生源（BS25-074 のドローをマジックのドローとして扱い、BS24-094 の倍ドロー確認が出るように。#869）
@@ -487,6 +488,7 @@ export type TimedRecord = {
 export type PlayerRuleDef =
     | CantRefreshDef
     | { type: "cantUseHandCardsForPid"; allowedColor?: Color; bannedColors?: Color[] | "last"; cardType?: CardType; minCost?: number } // minCost＝印刷コストがこれ以上のカードだけ使えない。手札のカードを使えない（召喚・配置・マジック）。allowedColor＝その色だけ使える、bannedColors＝その色だけ使えない（配列）、cardType＝その種別だけ使えない。"last"は置く時点で直前に動いたカードの色の和集合に解決する（timedEffect.ts）
+    | { type: "cantUseTegamotoCardsForPid" } // 手元のカードを使用できず、手元のカードの効果も発揮されない（G45-32。BS45-X03。Q7426）
     | { type: "skipSteps"; steps: ("core" | "draw" | "refresh" | "main")[] } // 寿命 nextRefresh 専用：行わないステップは開始・終了の誘発も発揮されない。リフレッシュを飛ばす場合も含め、メインステップの冒頭で使い切る
     | { type: "skipMainStep" } // 寿命 nextRefresh 専用：次の自分のターンのメインステップを行わずアタックステップへ進む（リフレッシュステップで使い切り、そのターンのメインステップ区間で消費）
     | { type: "handCostSetForPid"; value: number; color?: Color; cardType?: CardType } // 手札にあるカードすべてのコストを value にする（後から手札に入ったカードにも効く。軽減はそのコストから適用。複数なら最小）。color・cardType は絞り込み（BS30-047-3「手札にある白のマジックカードすべてをコスト1として扱う」）

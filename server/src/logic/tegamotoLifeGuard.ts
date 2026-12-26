@@ -6,7 +6,7 @@ import type { CardInstance, EffectAction, EffectDef, GameState, OptionCard, Play
 import type { ActionHandler } from "./actions/types"
 import { noteCoverage } from "../../../shared/coverage"
 import { effectiveCost } from "../../../shared/cost"
-import { battlers, effectSources, handCardBanned, timedAllFlashLocked, timedFlashLocked } from "../../../shared/rules"
+import { battlers, effectSources, handCardBanned, tegamotoCardsBanned, timedAllFlashLocked, timedFlashLocked } from "../../../shared/rules"
 import { isEffectPayPaid, resolveEffectPay } from "../../../shared/rules/effectPay"
 import { entryActive } from "../../../shared/rules/effectStop"
 import { summonMinCores } from "../../../shared/rules/summonLevelCost"
@@ -119,6 +119,7 @@ function guardCandidates(
     if (cause === "effect") {
         for (let i = 0; i < player.tegamoto.length; i++) {
             const cardId = player.tegamoto[i]!
+            if (tegamotoCardsBanned(state, targetPid, cardId) !== null) continue
             const data = getCard(cardId)
             if (!data.effects.some((e) => e.kind === "tegamotoLifeDamageGuard")) continue
             list.push({ kind: "tegamoto", index: i, cardId, name: data.name, label: `手元の${data.name}を破棄してライフを守る` })

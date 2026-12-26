@@ -363,3 +363,15 @@ export type EffectDefSelfSummon =
           reviveAllDestroyedOwn?: never
           uniqueByName?: never
       }
+    | {
+          // 「セットしているこのカードは、自分の◯◯がアタックしたとき、Nコスト支払って召喚できる。そうしたとき、〜」（SD46-005-1。Q17014〜Q17016）。
+          // 宣言はアタック時効果の解決順を決める前に持ち主だけへ聞き、使うと宣言して初めてオープンする。
+          // 断ればカード名・番号は相手に見せない。解決中に新しくセットした同名は同じアタックでは宣言できない。
+          // アタッカーの絞り込みと支払い方法は、省略すると意味が変わるので必須
+          id: string
+          kind: "burstSetSummonOnAttack"
+          attackerFilter: ResolvedTargetFilter
+          pay: EffectPay
+          then?: EffectAction // 召喚に成功したときに続けて解決する効果（「そうしたとき、〜」）
+          levels: null // セット中のカードにレベルは無いので常にnull
+      }

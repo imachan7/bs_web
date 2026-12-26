@@ -1,0 +1,117 @@
+[
+  {
+    "cardId": "SD47-006",
+    "name": "天空勇姫ネフェルス",
+    "type": "ultimate",
+    "colors": [
+      "green"
+    ],
+    "cost": 5,
+    "reduction": [
+      "green",
+      "green",
+      "god"
+    ],
+    "family": [
+      "界渡",
+      "爪鳥"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 8000
+      },
+      {
+        "level": 4,
+        "cores": 3,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "【召喚条件：自分のライフ2以上】\nデッキからオープンされたとき、このカードの【アクセル】を使用できる。\nフラッシュ：\n【アクセル：コスト4(緑2神1)】\n(この効果は手札から使用できる)\n疲労状態の相手のスピリット/アルティメット1体を手札に戻す。\nこの効果発揮後、このカードはオープンして手元に置く。\nまたは、手元に置かずに1コスト支払って召喚する。\nLv3･Lv4『このアルティメットの召喚時』\nボイドからコア2個をこのアルティメットに置く。",
+    "summonConditionText": "自分のライフ2以上",
+    "summonCondition": {
+      "count": "ownLife",
+      "atLeast": 2
+    },
+    "effects": [
+      {
+        "id": "SD47-006-e1",
+        "kind": "accelUseWhenRevealed",
+        "levels": null
+      },
+      {
+        "id": "SD47-006-e2",
+        "kind": "handActivated",
+        "timing": "flash",
+        "cost": {
+          "pay": 4,
+          "reduction": [
+            "green",
+            "green",
+            "god"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "return",
+              "to": "hand",
+              "count": 1,
+              "filter": {
+                "rested": true,
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "redirectUsedMagic",
+              "to": "tegamoto",
+              "after": {
+                "kind": "summonInstead",
+                "pay": {
+                  "fixed": 1
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "SD47-006-e3",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          3,
+          4
+        ],
+        "optional": false,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "target": "self",
+          "count": 2,
+          "filter": {
+            "kinds": [
+              "ultimate"
+            ]
+          }
+        }
+      }
+    ]
+  }
+]

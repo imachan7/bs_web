@@ -73,9 +73,10 @@ export type EffectDef =
       }
     | {
           id: string
-          kind: "cardSelfImmunity" // 手札・手元・トラッシュにあるこのカード自身が効果を受けない（S7。旧 trashImmunity・handSelfImmune を統合。判定は shared/rules/cardSelfImmunity.ts）
-          zones: ("hand" | "tegamoto" | "trash")[] // 必須（空配列不可）
+          kind: "cardSelfImmunity" // 手札・手元・トラッシュ・オープン中・煌臨元にあるこのカード自身が効果を受けない（S7。旧 trashImmunity・handSelfImmune を統合。判定は shared/rules/cardSelfImmunity.ts）
+          zones: ("hand" | "tegamoto" | "trash" | "revealed" | "kourinOrigin")[] // 必須（空配列不可）
           from: "any" | "opponent" // 必須。"any"＝一切の効果、"opponent"＝相手の効果
+          protectMagicUse?: true // マジックとして使用したこのカードの効果も相手の無効化（magicNegate）を受けない（BS45-051・Q7371）
       }
     | {
           id: string
