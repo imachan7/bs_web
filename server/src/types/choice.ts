@@ -1121,7 +1121,8 @@ export type KagemushaResume = {
 
 // コア除去の対象指定し直し（targetRedirect to:"summonedAndRedesignate"。BS47-033 F47-4・Q7576〜Q7582）の選択待ち。
 // mode: one＝指定された対象を指定し直す／allSide＝「相手のスピリットすべて」の陣営を指定し直す／
-// allBoth＝「スピリットすべて」は変更できず召喚だけできる。spread＝合計個数の配分宣言後、場の分の配分を指定し直す。designatedIds は提示時点で固定した元の指定
+// allBoth＝「スピリットすべて」は変更できず召喚だけできる。spread＝合計個数の配分宣言後、場の分の配分を指定し直す。
+// summonOnly＝対象は変更できず召喚だけできる（coreDrainAllOthers・removeCores target:"event"。Q7582 と同じ形）。designatedIds は提示時点で固定した元の指定
 // （2枚目の提示条件はこれで見る）。currentIds はいま有効な対象（one のみ。最後の指定が有効）。
 // offer の確認には場の付け替え・【影武者】の選択肢も並べ、使うものを1回の確認で選ぶ（TARGET_REDIRECT.md §1）
 export type CoreRemoveRedirectResume = {
@@ -1129,13 +1130,14 @@ export type CoreRemoveRedirectResume = {
     actorPid: PlayerId
     selfInstanceId: string | null
     action: EffectAction
-    mode: "one" | "allSide" | "allBoth" | "spread"
+    mode: "one" | "allSide" | "allBoth" | "spread" | "summonOnly"
     designatedIds: string[]
     candidateIds: string[] // その指定で取りえた候補（場の付け替え先の範囲）
     currentIds: string[]
     chosenSide?: PlayerId // allSide で最後に指定した陣営
     summonCount: number // すでに召喚した枚数
     summonedInstanceId?: string // 直前に召喚した個体（指定し直しの発生源。重装甲の判定に使う。Q7579）
+    targetInstanceId?: string // 元の解決に渡された対象（removeCores target:"event" の対象。再入で渡し直す）
     effectId?: string
     effectDefId?: string
     burst?: { pid: PlayerId; cardId: string }

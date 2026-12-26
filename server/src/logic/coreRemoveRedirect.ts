@@ -1,6 +1,7 @@
 // コア除去効果の対象指定し直し（targetRedirect to:"summonedAndRedesignate"。BS47-033 剣獣女王メーディア F47-4・Q7576〜Q7582）。
 // 相手のコア除去効果の指定が確定した時点で手札のこのカードの召喚を提示し、召喚したら対象（または陣営）を指定し直す。
-// 割り込み先は removeCores の target:"one"／"all"（side:"both" の all は分解前にここへ来る）。
+// 割り込み先は removeCores の target:"one"／"all"（side:"both" の all は分解前にここへ来る）と、
+// 対象を変更できず召喚だけできる coreDrainAllOthers・removeCores target:"event"（mode:"summonOnly"。Q7582 と同じ形）。
 // 指定が出そろった時点の確認には場の付け替え・【影武者】・【煌空蝉】の選択肢も並べ、使うものを
 // 1回の確認で選ぶ（TARGET_REDIRECT.md §1。removeCores の指定は体ごとに settleOne へ行く形のため、
 // 集合が要るこの効果だけ指定を集めてからここで聞き、選ばれた付け替えは既存の流れへ渡す）。
@@ -92,7 +93,7 @@ function reenterOriginal(state: GameState, resume: CoreRemoveRedirectResume, act
         resume.actorPid,
         origSelf,
         action,
-        undefined,
+        resume.mode === "summonOnly" ? resume.targetInstanceId : undefined, // one の再入は queue が全対象（targetInstanceId を渡すと二重に適用する）
         resume.effectSource?.colors,
         resume.effectSource?.type,
         undefined,
@@ -114,6 +115,15 @@ function reenterOriginal(state: GameState, resume: CoreRemoveRedirectResume, act
 }
 
 function finish(state: GameState, resume: CoreRemoveRedirectResume): void {
+    if (resume.mode === "summonOnly") {
+        // 対象は変更できない。提示済みの印だけを載せて元へ戻す（召喚した個体は元の解決で対象に入る／入らないが決まる）
+        const action: EffectAction =
+            resume.action.type === "coreDrainAllOthers"
+                ? { ...resume.action, coreRedirect: { offered: true as const } }
+                : { ...(resume.action as RemoveCoresAction), coreRedirect: { offered: true as const } }
+        reenterOriginal(state, resume, action)
+        return
+    }
     const base = resume.action as RemoveCoresAction
     const action: RemoveCoresAction =
         resume.mode === "spread"
@@ -238,7 +248,7 @@ function askOffer(state: GameState, resume: CoreRemoveRedirectResume): void {
         const eff = coreRemoveRedirectEffectOf(cardId)!
         handOptions.push({ label: `${getCard(cardId).name}を${payLabel(eff)}召喚する`, cardId })
     }
-    const first = resume.summonCount === 0
+    const first = resume.summonCount === 0 && resume.mode !== "summonOnly"
     const srcType = resume.effectSource?.type
     const extraTypes = resume.effectSource?.extraSourceTypes
     const fieldOptions = first
@@ -291,11 +301,15 @@ function askOffer(state: GameState, resume: CoreRemoveRedirectResume): void {
         pid: resume.holder,
         kind: "option",
         prompt:
-            resume.summonCount > 0
-                ? "追加で手札のカードを召喚して、対象を指定し直しますか？"
-                : others > 0
-                  ? "コア除去効果の対象の付け替え・指定し直しを使いますか？"
-                  : "手札のカードを召喚して、コア除去効果の対象を指定し直しますか？",
+            resume.mode === "summonOnly"
+                ? resume.summonCount > 0
+                    ? "追加で手札のカードを召喚しますか？（対象は変更できません）"
+                    : "手札のカードを召喚しますか？（対象は変更できません）"
+                : resume.summonCount > 0
+                  ? "追加で手札のカードを召喚して、対象を指定し直しますか？"
+                  : others > 0
+                    ? "コア除去効果の対象の付け替え・指定し直しを使いますか？"
+                    : "手札のカードを召喚して、コア除去効果の対象を指定し直しますか？",
         candidates: [],
         options: [
             ...handOptions.map((o) => o.label),
@@ -323,7 +337,7 @@ function askOffer(state: GameState, resume: CoreRemoveRedirectResume): void {
 // candidateIds＝その指定で取りえた候補（場の付け替え先の範囲）
 export function askCoreRemoveRedirect(
     ctx: ActionCtx,
-    action: RemoveCoresAction,
+    action: EffectAction,
     mode: CoreRemoveRedirectResume["mode"],
     designatedIds: string[],
     candidateIds: string[],
@@ -349,6 +363,7 @@ export function askCoreRemoveRedirect(
         candidateIds,
         currentIds: currentIds ?? (mode === "one" ? designatedIds : []),
         summonCount: 0,
+        ...(ctx.targetInstanceId !== undefined ? { targetInstanceId: ctx.targetInstanceId } : {}),
         ...(cur?.effectId !== undefined ? { effectId: cur.effectId } : {}),
         ...(cur?.effectDefId !== undefined ? { effectDefId: cur.effectDefId } : {}),
         ...(cur?.burst === true && cur.cardId !== undefined ? { burst: { pid: cur.pid, cardId: cur.cardId } } : {}),
@@ -544,7 +559,7 @@ export function runCoreRemoveRedirectStep(state: GameState, frame: Extract<Resum
     }
     if (resume.mode === "one" || resume.mode === "spread") askRedesignate(state, next)
     else if (resume.mode === "allSide") askSide(state, next)
-    else askOffer(state, next) // allBoth：対象は変更できない（Q7582）。2枚目があれば提示し、無ければ一覧を作り直して進む
+    else askOffer(state, next) // allBoth／summonOnly：対象は変更できない（Q7582）。2枚目があれば提示し、無ければ元の解決へ進む
 }
 
 // choice.ts から呼ばれる pending.coreRemoveRedirect の応答処理

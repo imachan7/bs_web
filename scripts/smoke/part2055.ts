@@ -18,6 +18,7 @@ const ARMOR_GREEN = "BS21-029" // リシアキリン（白・スピリット・�
 const ARMOR_PURPLE = "BSC30-011" // 機巧忍者ウラカゲ（白・スピリット・コスト5・【重装甲：紫/黄/青】）
 const KAGEMUSHA = "BS33-033" // 機巧獣ショウエン（【影武者】。ソウルコアが置かれた自分のスピリットが対象のとき）
 const MAOUJO = "BSC05-017" // 古の魔王城（紫・ネクサス・場の付け替え chosenOwn）
+const DRAIN = "BS01-X02" // 魔界七将デスペラード（coreDrainAllOthers）
 
 console.log("=== 前提: カードの機械確認 ===")
 {
@@ -28,6 +29,7 @@ console.log("=== 前提: カードの機械確認 ===")
     assert(getCard(ARMOR_PURPLE).name === "機巧忍者ウラカゲ" && getCard(ARMOR_PURPLE).effect.includes("重装甲：紫"), "ARMOR_PURPLEは【重装甲：紫】")
     assert(getCard(KAGEMUSHA).name === "機巧獣ショウエン", "KAGEMUSHAは機巧獣ショウエン")
     assert(getCard(MAOUJO).name === "古の魔王城" && getCard(MAOUJO).type === "nexus", "MAOUJOは古の魔王城")
+    assert(getCard(DRAIN).name === "魔界七将デスペラード" && getCard(DRAIN).effects.some((e) => e.kind === "triggered" && e.action.type === "coreDrainAllOthers"), "DRAINはcoreDrainAllOthers持ち")
     const e1 = getCard(MEDEIA).effects.find((e) => e.id === "BS47-033-e1")
     assert(e1?.kind === "targetRedirect" && e1.to === "summonedAndRedesignate", "BS47-033-e1は指定し直しの targetRedirect")
 }
@@ -395,4 +397,72 @@ console.log("=== 15. 動かない: 同じ確認で断ったら場の付け替え
     skip(s, "p2")
     assert(s.pendingChoice === null, "断ったら重ねて聞かず解決する")
     assert(sword.cores === 1 && other.cores === 2, "元の対象のまま")
+}
+
+console.log("=== 16. 動く: coreDrainAllOthers は対象を変更できず召喚だけでき、召喚したメーディアも対象になる ===")
+{
+    const s = game("medeia-drain")
+    const drainer = put(s, "p1", DRAIN, 3)
+    const actorSpirit = put(s, "p1", VANILLA, 3)
+    const sword = put(s, "p2", SWORD, 3)
+    const other = put(s, "p2", VANILLA, 3)
+    s.players.p2.hand = [MEDEIA]
+    resolveAction(s, "p1", drainer, { type: "coreDrainAllOthers" })
+    const pc = s.pendingChoice
+    assert(pc?.pid === "p2" && pc.kind === "option", "前提：持ち主への召喚の確認が出る")
+    assert(pc?.options?.length === 1 && pc.options[0]?.includes("剣獣女王メーディア") === true, "選択肢はメーディアの召喚だけ（対象の付け替えは並ばない）")
+    summonMedeia(s, 2)
+    assert(s.pendingChoice === null, "対象の指定し直しは聞かれない")
+    const medeia = s.players.p2.field.spirits.find((sp) => sp.cardId === MEDEIA)
+    assert(medeia !== undefined && medeia.cores === 1, `召喚したメーディアも対象になりコアが1個減る（実際: ${medeia?.cores}）`)
+    assert(sword.cores === 2 && other.cores === 2 && actorSpirit.cores === 2, "このスピリット以外のすべてのコア1個ずつが取り除かれる")
+    assert(drainer.cores === 3, "発生源のコアは減らない")
+}
+
+console.log("=== 17. 動かない: coreDrainAllOthers の召喚を断ったらそのまま解決する ===")
+{
+    const s = game("medeia-drain-decline")
+    const drainer = put(s, "p1", DRAIN, 3)
+    const sword = put(s, "p2", SWORD, 3)
+    s.players.p2.hand = [MEDEIA]
+    resolveAction(s, "p1", drainer, { type: "coreDrainAllOthers" })
+    assert(s.pendingChoice?.pid === "p2", "前提：持ち主への召喚の確認が出る")
+    skip(s, "p2")
+    assert(s.pendingChoice === null, "断ったら重ねて聞かず解決する")
+    assert(sword.cores === 2, "剣獣のコア1個が取り除かれる")
+    assert(s.players.p2.hand.includes(MEDEIA), "メーディアは手札に残る")
+}
+
+console.log("=== 18. 動く: removeCores target:event は対象を変更できず召喚だけでき、召喚したメーディアは対象にならない ===")
+{
+    const s = game("medeia-event")
+    const sword = put(s, "p2", SWORD, 3)
+    const actorSpirit = put(s, "p1", VANILLA, 3)
+    s.players.p2.hand = [MEDEIA]
+    resolveAction(s, "p1", null, {
+        type: "removeCores", from: ["spirit"], target: "event", to: "trash", count: 2,
+    }, sword.instanceId)
+    const pc = s.pendingChoice
+    assert(pc?.pid === "p2" && pc.kind === "option", "前提：持ち主への召喚の確認が出る")
+    assert(pc?.options?.length === 1 && pc.options[0]?.includes("剣獣女王メーディア") === true, "選択肢はメーディアの召喚だけ（対象の付け替えは並ばない）")
+    summonMedeia(s, 2)
+    assert(s.pendingChoice === null, "対象の指定し直しは聞かれない")
+    assert(sword.cores === 1, `元の対象（剣獣）のコア2個が取り除かれる（実際: ${sword.cores}）`)
+    const medeia = s.players.p2.field.spirits.find((sp) => sp.cardId === MEDEIA)
+    assert(medeia !== undefined && medeia.cores === 2, "召喚したメーディアは対象にならずコアは減らない")
+    assert(actorSpirit.cores === 3, "相手スピリットのコアは減らない")
+}
+
+console.log("=== 19. 動かない: target:event の対象が剣獣でなければ提示しない ===")
+{
+    const s = game("medeia-event-nonsword")
+    const sword = put(s, "p2", SWORD, 3)
+    const target = put(s, "p2", VANILLA, 3)
+    s.players.p2.hand = [MEDEIA]
+    resolveAction(s, "p1", null, {
+        type: "removeCores", from: ["spirit"], target: "event", to: "trash", count: 2,
+    }, target.instanceId)
+    assert(s.pendingChoice === null, "提示は出ない")
+    assert(target.cores === 1 && sword.cores === 3, "対象のコアだけが取り除かれる")
+    assert(s.players.p2.hand.includes(MEDEIA), "メーディアは手札に残る")
 }

@@ -624,6 +624,15 @@ const resolveEventTarget = (ctx: ActionCtx, action: RemoveCoresAction): void => 
     if (count === 0) return
     const amount = amountFor(found.inst, count, action.leaveAtLeast)
     if (amount <= 0) return
+    // BS47-033（F47-4）：「その効果を発揮したスピリットのコアすべて」はコア除去効果に当たるが
+    // 対象は変更できず、召喚だけできる（Q7582 と同じ形）。召喚した個体は対象に入らない
+    if (
+        found.pid === ctx.opp &&
+        !(action.coreRedirect !== undefined && "offered" in action.coreRedirect) &&
+        askCoreRemoveRedirect(ctx, action, "summonOnly", [found.inst.instanceId], [found.inst.instanceId])
+    ) {
+        return
+    }
     const floorPay = floorPayFor(ctx, action, found.pid, found.inst, amount)
     if (floorPay === "asked") return
     const vanishPay = floorPay === true ? undefined : vanishPayFor(ctx, action, found.pid, found.inst, amount)
