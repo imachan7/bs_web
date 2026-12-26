@@ -87,3 +87,20 @@ export function activatedConditionDenial(
     const _exhaustive: never = cond
     return unknownConditionReason("activated", _exhaustive)
 }
+
+// 起動効果・【神技】の condition（単一または allOf）を共通で判定する（通常の起動と usableGrandwalkerSkills の両方が呼ぶ。Q24235）
+export function activatedConditionsDenial(
+    board: Board,
+    pid: PlayerId,
+    source: CardInstance,
+    host: CardInstance,
+    condition: ActivatedCondition | { allOf: ActivatedCondition[] } | undefined,
+): string | null {
+    if (condition === undefined) return null
+    const conds = typeof condition === "object" && "allOf" in condition ? condition.allOf : [condition]
+    for (const cond of conds) {
+        const denial = activatedConditionDenial(board, pid, source, host, cond)
+        if (denial !== null) return denial
+    }
+    return null
+}

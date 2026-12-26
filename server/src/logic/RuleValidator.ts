@@ -22,7 +22,7 @@ import { summonConditionIgnoreNeedsSoulCore, summonDenial } from "./summonGate"
 import { summonOppReservePayAmount, validateSummonOppReserve } from "../../../shared/rules/oppReservePay"
 import { summonExtraDiscardPlan } from "./summonCostRules"
 import { normalCoresOn, normalReserveOf, soulCoreInReserve, soulCoreOnInstance } from "./soulCore"
-import { activatedConditionDenial } from "../../../shared/rules/activatedCondition"
+import { activatedConditionsDenial } from "../../../shared/rules/activatedCondition"
 import { setBurstDenial } from "../../../shared/rules/setBurst"
 import { committedSummonReserve, coresForLevel, currentLevel, findNexus, findSpirit, getCard, instMinLevelCores, summonMinCores, opponentOf, placedCoresForSummon, findBattler } from "./GameState"
 import { mustAttackOnceBlocksEnd, mustBeAttackTargetIds, mandatoryAttackTargets, activatedActionResolvable, braveCombineOntoSelfCandidates, cardHasColor, altSummonFromHandCheck, attackOncePerTurnLimitApplies, attackOncePerTurnByCostLimitApplies, attackTotalOncePerTurnLimitApplies, attackTotalBySymbolLimitApplies, instCantAttack, cantActByTimed, directAttackFilter, instCostCantAct, instSingleCoreCantAct, instCantAttackByOpponentCost, instCantAttackByCost, timedCantAttackByCost, attackTollTotal, attackPayTollCount, attackHandDiscardRequirement, attackSelfCoreTollCheck, blockSelfCoreToll, selfCoreToVoidToll, instCantAttackByFewOwnSpirits, isImajinBrave, mustAttackThisTurn, summonLevelCostBonus, summonLv1Lock, hostsForWhileCombined, hostAvailableImajinSlots, matchingImajinSlots, payAssistCandidates, magicPayAssistCandidates, mustAttackFirst, battlers } from "../../../shared/rules"
@@ -1149,13 +1149,8 @@ export function validateActivateAbility(
     if (effect.action.type === "combineOwnBrave" && effect.action.hostSelf && braveCombineOntoSelfCandidates(state, pid, inst, effect.action).length === 0) {
         return "合体させられるブレイヴがいません"
     }
-    if (effect.condition !== undefined) {
-        const conds = typeof effect.condition === "object" && "allOf" in effect.condition ? effect.condition.allOf : [effect.condition]
-        for (const cond of conds) {
-            const denial = activatedConditionDenial(state, pid, inst, host, cond)
-            if (denial !== null) return denial
-        }
-    }
+    const condDenial = activatedConditionsDenial(state, pid, inst, host, effect.condition)
+    if (condDenial !== null) return condDenial
     // フラッシュ優先権（手札のカードではなくスピリットの能力なので lockFlash は適用しない）。
     // timing:"main" はフラッシュの窓ではないので優先権を見ない
     if (effect.timing !== "main" && effect.timing !== "attackInstead" && pid !== state.priorityPlayer) {

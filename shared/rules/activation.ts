@@ -3,7 +3,7 @@ import { grandwalkerSkillCost, nexusInstances, nexusKindRules, printedSkillCount
 import { handIgnoresBan } from "./handImmunity"
 import { isWaiting } from "./waiting"
 import { battlers } from "./level"
-import { activatedConditionDenial } from "./activatedCondition"
+import { activatedConditionsDenial } from "./activatedCondition"
 import { swapWithHandCheck } from "./handSwap"
 import { noteCoverage } from "../coverage"
 
@@ -635,10 +635,7 @@ function activatableAbilitiesOf(
         }
         // 発動条件は全12軸をサーバーと同じ判定で見る（#1529 PR3。以前は5軸だけの部分判定で、
         // 残り7軸は素通り＝ボタンが出てサーバーに拒否される形だった）
-        if (e.condition !== undefined) {
-            const conds = typeof e.condition === "object" && "allOf" in e.condition ? e.condition.allOf : [e.condition]
-            if (conds.some((c) => activatedConditionDenial(board, pid, source, host, c) !== null)) continue
-        }
+        if (activatedConditionsDenial(board, pid, source, host, e.condition) !== null) continue
         if (e.action.type === "combineOwnBrave" && e.action.hostSelf && braveCombineOntoSelfCandidates(board, pid, source, e.action).length === 0) continue
         if (
             e.action.type === "combineOwnBrave" &&

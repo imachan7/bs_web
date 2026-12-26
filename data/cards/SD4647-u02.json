@@ -1,0 +1,1163 @@
+[
+  {
+    "cardId": "SD46-001",
+    "name": "サンダー・Z・ピューマ",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "god"
+    ],
+    "family": [
+      "皇獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分のデッキを上から3枚オープンできる。\nその中のカード名：「茂上 駿太」1枚と、系統：「界渡」/「十冠」/「神皇」を持つ赤/白のスピリットカード1枚を手札に加える。\n残ったカードは破棄する。\nLv1･Lv2\nこのスピリットの色とシンボルは白としても扱う。\n【封印中】\nLv2『自分のアタックステップ』\n自分の【砲撃】/【煌砲撃】/【神砲撃】でオープンするカードを3枚にする。",
+    "effects": [
+      {
+        "id": "SD46-001-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 3
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "hand",
+              "count": 2,
+              "picks": [
+                {
+                  "name": "茂上 駿太"
+                },
+                {
+                  "cardType": "spirit",
+                  "color": [
+                    "red",
+                    "white"
+                  ],
+                  "family": [
+                    "界渡",
+                    "十冠",
+                    "神皇"
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "trash",
+              "count": "all"
+            }
+          ]
+        }
+      },
+      {
+        "id": "SD46-001-e2",
+        "kind": "colorAs",
+        "levels": [
+          1,
+          2
+        ],
+        "colors": [
+          "white"
+        ]
+      },
+      {
+        "id": "SD46-001-e3",
+        "kind": "keywordRevealCount",
+        "levels": [
+          2
+        ],
+        "keyword": "hogeki",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "condition": {
+          "soulCoreIn": {
+            "whose": "own",
+            "zone": "life"
+          }
+        },
+        "mode": "set",
+        "count": 3
+      },
+      {
+        "id": "SD46-001-e4",
+        "kind": "keywordRevealCount",
+        "levels": [
+          2
+        ],
+        "keyword": "kouhogeki",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "condition": {
+          "soulCoreIn": {
+            "whose": "own",
+            "zone": "life"
+          }
+        },
+        "mode": "set",
+        "count": 3
+      },
+      {
+        "id": "SD46-001-e5",
+        "kind": "keywordRevealCount",
+        "levels": [
+          2
+        ],
+        "keyword": "shinhogeki",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "condition": {
+          "soulCoreIn": {
+            "whose": "own",
+            "zone": "life"
+          }
+        },
+        "mode": "set",
+        "count": 3
+      }
+    ]
+  },
+  {
+    "cardId": "SD46-CP01",
+    "name": "茂上 駿太",
+    "type": "nexus",
+    "colors": [
+      "red"
+    ],
+    "cost": 2,
+    "reduction": [
+      "red",
+      "god"
+    ],
+    "family": [
+      "創界神",
+      "ウル"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 1,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "god"
+    ],
+    "flash": false,
+    "rarity": "CP",
+    "limited": false,
+    "effect": "このネクサスは創界神ネクサス対象の効果しか受けない。\nこのネクサスには神託と創界神ネクサス対象の効果でしかコアを置けず、そのコアは創界神ネクサス対象の効果しか受けず移動できない。\n《神託》〔皇獣/十冠/神皇/界渡/化神＆コスト3以上〕〔異魔神ブレイヴ〕\n◆対象の自分のスピリット/ブレイヴを召喚/煌臨したとき、ボイドからコア1個をこのネクサスに置く。\n◆このネクサスを配置したとき、同じカード名の自分の創界神ネクサスがなければ、自分のデッキの上から3枚をトラッシュに置ける。\nその中の対象カード1枚につき、ボイドからコア1個をこのネクサスに置く。\nこのカードが効果名に「砲撃」を含む効果でオープンされたとき、相手のライフのコア1個を相手のリザーブに置く。\n【神技：2】\nLv1･Lv2『自分のメインステップ』\n〔ターンに1回、このネクサスのコア2個をボイドに置く〕自分はデッキから1枚ドローする。\n《封印中》【神技：1】Lv2：フラッシュ『お互いのアタックステップ』〔ターンに1回、このネクサスのコア1個をボイドに置く〕BP15000以下の相手のスピリット/アルティメット1体を破壊する。",
+    "nexusKind": "grandwalker",
+    "oracle": {
+      "targets": [
+        {
+          "cardType": "spirit",
+          "family": [
+            "皇獣",
+            "十冠",
+            "神皇",
+            "界渡",
+            "化神"
+          ],
+          "cost": {
+            "min": 3
+          }
+        },
+        {
+          "cardType": "brave",
+          "imajinOnly": true
+        }
+      ],
+      "limit": null
+    },
+    "coreLimit": null,
+    "effects": [
+      {
+        "id": "SD46-CP01-e1",
+        "kind": "openedBy",
+        "ability": null,
+        "levels": null,
+        "keywordLabelContains": "砲撃",
+        "timing": "withLifeCrush",
+        "action": {
+          "type": "lifeCrush",
+          "dest": "reserve",
+          "count": 1
+        }
+      },
+      {
+        "id": "SD46-CP01-e2",
+        "kind": "activated",
+        "ability": "skill",
+        "timing": "main",
+        "levels": [
+          1,
+          2
+        ],
+        "oncePerTurn": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "grandwalkerCores",
+            "count": 2
+          },
+          "then": {
+            "type": "draw",
+            "count": 1
+          }
+        }
+      },
+      {
+        "id": "SD46-CP01-e3",
+        "kind": "activated",
+        "ability": "skill",
+        "timing": "flash",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "levels": [
+          2
+        ],
+        "oncePerTurn": true,
+        "condition": {
+          "soulCoreIn": {
+            "whose": "own",
+            "zone": "life"
+          }
+        },
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "grandwalkerCores",
+            "count": 1
+          },
+          "then": {
+            "type": "destroy",
+            "count": 1,
+            "filter": {
+              "kinds": [
+                "spirit",
+                "ultimate"
+              ],
+              "maxBp": 15000
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD46-X02",
+    "name": "紅き雷神皇リボル・ティーガ・Z",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 7,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "white",
+      "god"
+    ],
+    "family": [
+      "化神",
+      "神皇",
+      "皇獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 10000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 17000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 27000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3【封印】『このスピリットの召喚/アタック時』\nこのスピリットの[ソウルコア]をライフに置ける。\n【封印中】\nLv1･Lv2･Lv3【神砲撃】『このスピリットのアタック時』\n自分のデッキを上から2枚オープンできる。\nその中の「Z」/「鋼鉄」1枚につき、自分の赤の創界神ネクサスにコア+1し、相手のライフのコア1個をリザーブに置く。\nオープンしたカードは手札に加える。\nLv2･Lv3『このスピリットのアタック時』\nBP15000以下の相手のスピリット1体を破壊する。",
+    "effects": [
+      {
+        "id": "SD46-X02-e1a",
+        "kind": "triggered",
+        "keyword": "fuuin",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "moveSoulCore",
+          "from": "self",
+          "to": "life",
+          "optional": true
+        }
+      },
+      {
+        "id": "SD46-X02-e1b",
+        "kind": "triggered",
+        "keyword": "fuuin",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "moveSoulCore",
+          "from": "self",
+          "to": "life",
+          "optional": true
+        }
+      },
+      {
+        "id": "SD46-X02-e2",
+        "kind": "triggered",
+        "keyword": "shinhogeki",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "condition": {
+          "soulCoreIn": {
+            "whose": "own",
+            "zone": "life"
+          }
+        },
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 2,
+              "keyword": "shinhogeki"
+            },
+            {
+              "type": "placeGrandwalkerCores",
+              "pick": {
+                "side": "own",
+                "color": "red"
+              },
+              "from": "void",
+              "count": 1,
+              "countCounter": {
+                "revealed": {
+                  "nameIncludes": [
+                    "Z",
+                    "鋼鉄"
+                  ]
+                }
+              },
+              "share": "spread"
+            },
+            {
+              "type": "lifeCrush",
+              "dest": "reserve",
+              "count": 1,
+              "countCounter": {
+                "revealed": {
+                  "nameIncludes": [
+                    "Z",
+                    "鋼鉄"
+                  ]
+                }
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "hand",
+              "count": "all"
+            }
+          ]
+        }
+      },
+      {
+        "id": "SD46-X02-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit"
+            ],
+            "maxBp": 15000
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD47-002",
+    "name": "メジェフクロウ",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 3,
+    "reduction": [
+      "green",
+      "god"
+    ],
+    "family": [
+      "界渡"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "このカード/スピリットは系統：「十冠」/「爪鳥」を得る。\nLv1･Lv2【謎封印】『このスピリットの召喚時』\n自分のリザーブの[ソウルコア]と自分のライフのコア1個を入れ替えられる。\n【封印中】\nLv1･Lv2\n系統：「爪鳥」を持つ自分のスピリット/アルティメットすべては、相手の効果でコア0個にならない。",
+    "effects": [
+      {
+        "id": "SD47-002-e1a",
+        "kind": "familyGrant",
+        "levels": null,
+        "target": "self",
+        "alsoOutsideField": true,
+        "family": "十冠"
+      },
+      {
+        "id": "SD47-002-e1b",
+        "kind": "familyGrant",
+        "levels": null,
+        "target": "self",
+        "alsoOutsideField": true,
+        "family": "爪鳥"
+      },
+      {
+        "id": "SD47-002-e2",
+        "kind": "triggered",
+        "keyword": "nazofuuin",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "swapReserveSoulCoreWithLifeCore",
+          "optional": true
+        }
+      },
+      {
+        "id": "SD47-002-e3",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2
+        ],
+        "condition": {
+          "soulCoreIn": {
+            "whose": "own",
+            "zone": "life"
+          }
+        },
+        "constraint": {
+          "type": "coreFloorByCost",
+          "floor": 1,
+          "ownOnly": true,
+          "byOpponentOnly": true,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ],
+            "family": "爪鳥"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD47-007",
+    "name": "天空勇士サクル・ホーク",
+    "type": "ultimate",
+    "colors": [
+      "green"
+    ],
+    "cost": 6,
+    "reduction": [
+      "green",
+      "green",
+      "green",
+      "god"
+    ],
+    "family": [
+      "界渡",
+      "爪鳥"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 10000
+      },
+      {
+        "level": 4,
+        "cores": 3,
+        "bp": 12000
+      },
+      {
+        "level": 5,
+        "cores": 6,
+        "bp": 15000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "【召喚条件：自分の爪鳥スピリット/アルティメット1体以上】\nオープンされたこのカードが召喚されるとき、召喚条件を無視する。\nLv3･Lv4･Lv5『このアルティメットの召喚時』\n相手のトラッシュにある赤/紫のカードすべてを ゲームから除外できる。\nそうしたとき、この効果で除外したカード1枚につき、相手の創界神ネクサス1つのコア1個をボイドに置く。\nLv4･Lv5\nカード名に「天空」を含む自分のスピリット/アルティメットすべては、相手のネクサス/紫のスピリットの効果を受けない。",
+    "summonConditionText": "自分の爪鳥スピリット/アルティメット1体以上",
+    "summonCondition": {
+      "count": {
+        "ownSpirits": {
+          "kinds": [
+            "spirit",
+            "ultimate"
+          ],
+          "family": "爪鳥"
+        }
+      },
+      "atLeast": 1
+    },
+    "effects": [
+      {
+        "id": "SD47-007-e1",
+        "kind": "summonConditionIgnoreSelf",
+        "levels": null,
+        "from": "revealed"
+      },
+      {
+        "id": "SD47-007-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          3,
+          4,
+          5
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "moveCards",
+              "from": "trash",
+              "side": "opponent",
+              "dest": "excluded",
+              "count": "all",
+              "pick": {
+                "color": [
+                  "red",
+                  "purple"
+                ]
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastMoved",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "takeGrandwalkerCores",
+                "pick": {
+                  "side": "opponent"
+                },
+                "to": "void",
+                "count": 1,
+                "countCounter": "lastMoved",
+                "share": "spread"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "SD47-007-e3",
+        "kind": "constraintGrant",
+        "levels": [
+          4,
+          5
+        ],
+        "target": "ownAll",
+        "filter": {
+          "kinds": [
+            "spirit",
+            "ultimate"
+          ],
+          "nameContains": "天空"
+        },
+        "constraint": {
+          "type": "immuneToEffects",
+          "from": "opponent",
+          "against": [
+            "nexus"
+          ],
+          "againstColored": [
+            {
+              "source": "spirit",
+              "color": "purple"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD47-CP01",
+    "name": "ヨク・アルバトロサ",
+    "type": "nexus",
+    "colors": [
+      "green"
+    ],
+    "cost": 2,
+    "reduction": [
+      "green",
+      "god"
+    ],
+    "family": [
+      "創界神",
+      "ウル"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 4,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "god"
+    ],
+    "flash": false,
+    "rarity": "CP",
+    "limited": false,
+    "effect": "このネクサスは創界神ネクサス対象の効果しか受けない。\nこのネクサスには神託と創界神ネクサス対象の効果でしかコアを置けず、そのコアは創界神ネクサス対象の効果しか受けず移動できない。\n《神託》〔爪鳥/十冠/神皇/界渡/化神＆コスト3以上〕〔異魔神ブレイヴ〕\n◆対象の自分のスピリット/ブレイヴを召喚/煌臨したとき、ボイドからコア1個をこのネクサスに置く。\n◆このネクサスを配置したとき、同じカード名の自分の創界神ネクサスがなければ、自分のデッキの上から3枚をトラッシュに置ける。\nその中の対象カード1枚につき、ボイドからコア1個をこのネクサスに置く。\n自分の緑のスピリット/創界神ネクサスの効果でオープンされたこのカードは手札に加えられる。\n【神技：3】\nLv1･Lv2\nフラッシュ『お互いのアタックステップ』\n〔このネクサスのコア3個をボイドに置く〕自分の手札にある系統：「爪鳥」を持つスピリットカード/アルティメットカード1枚を、1コスト支払って召喚する。\nこの効果で《神託》は発揮されない。\n《封印中》【神域】Lv2『自分のアタックステップ』系統：「爪鳥」を持つ自分のスピリット/アルティメットがアタックしたとき、疲労状態の相手のスピリット1体をデッキの下に戻す。",
+    "nexusKind": "grandwalker",
+    "oracle": {
+      "targets": [
+        {
+          "cardType": "spirit",
+          "family": [
+            "爪鳥",
+            "十冠",
+            "神皇",
+            "界渡",
+            "化神"
+          ],
+          "cost": {
+            "min": 3
+          }
+        },
+        {
+          "cardType": "brave",
+          "imajinOnly": true
+        }
+      ],
+      "limit": null
+    },
+    "coreLimit": null,
+    "effects": [
+      {
+        "id": "SD47-CP01-e1",
+        "kind": "openedBy",
+        "ability": null,
+        "levels": null,
+        "by": "sourceDeckOpen",
+        "source": {
+          "anyOf": [
+            {
+              "side": "own",
+              "color": "green",
+              "cardType": "spirit"
+            },
+            {
+              "side": "own",
+              "color": "green",
+              "cardType": "nexus",
+              "nexusKind": "grandwalker"
+            }
+          ]
+        },
+        "timing": "immediate",
+        "dest": "hand",
+        "optional": true
+      },
+      {
+        "id": "SD47-CP01-e2",
+        "kind": "activated",
+        "ability": "skill",
+        "timing": "flash",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "levels": [
+          1,
+          2
+        ],
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "grandwalkerCores",
+            "count": 3
+          },
+          "then": {
+            "type": "moveCards",
+            "from": "hand",
+            "dest": "summon",
+            "pay": {
+              "fixed": 1
+            },
+            "skipOracle": true,
+            "count": 1,
+            "pick": {
+              "cardType": [
+                "spirit",
+                "ultimate"
+              ],
+              "family": "爪鳥"
+            }
+          }
+        }
+      },
+      {
+        "id": "SD47-CP01-e3",
+        "kind": "fieldEvent",
+        "ability": "domain",
+        "event": "anySpiritAttacked",
+        "subjectSide": "own",
+        "levels": [
+          2
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "condition": {
+          "soulCoreIn": {
+            "whose": "own",
+            "zone": "life"
+          }
+        },
+        "subjectFilter": {
+          "kinds": [
+            "spirit",
+            "ultimate"
+          ],
+          "family": "爪鳥"
+        },
+        "action": {
+          "type": "return",
+          "to": "deckBottom",
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit"
+            ],
+            "rested": true
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD47-X01",
+    "name": "天空神皇バッジー・ペセド",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 4,
+    "reduction": [
+      "green",
+      "god"
+    ],
+    "family": [
+      "神皇",
+      "爪鳥"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3【封印】『このスピリットの召喚時』\n自分のリザーブの[ソウルコア]を自分のライフに置ける。\nLv1･Lv2･Lv3『このスピリットの召喚時』\nボイドからコア1個をこのスピリットに置く。\nさらに、ボイドからコア1個を自分の緑1色の創界神ネクサスに置く。\n【封印中】\nLv1･Lv2･Lv3『自分のアタックステップ』\n系統：「爪鳥」を持つコスト5以上の自分のスピリットのアタックによって相手のライフを減らしたとき、相手のライフのコア1個を相手のリザーブに置く。\nこの効果は重複しない。",
+    "effects": [
+      {
+        "id": "SD47-X01-e1",
+        "kind": "triggered",
+        "keyword": "fuuin",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "moveSoulCore",
+          "from": "reserve",
+          "to": "life",
+          "optional": true
+        }
+      },
+      {
+        "id": "SD47-X01-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "placeCores",
+              "from": "void",
+              "to": "spirit",
+              "target": "self",
+              "count": 1
+            },
+            {
+              "type": "placeGrandwalkerCores",
+              "pick": {
+                "side": "own",
+                "onlyColor": [
+                  "green"
+                ]
+              },
+              "from": "void",
+              "count": 1,
+              "share": "one"
+            }
+          ]
+        }
+      },
+      {
+        "id": "SD47-X01-e3",
+        "kind": "fieldEvent",
+        "event": "ownSpiritReducedLife",
+        "byAttackOnly": true,
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "condition": {
+          "soulCoreIn": {
+            "whose": "own",
+            "zone": "life"
+          }
+        },
+        "subjectFilter": {
+          "kinds": [
+            "spirit"
+          ],
+          "family": "爪鳥",
+          "cost": {
+            "min": 5
+          }
+        },
+        "uniqueByName": true,
+        "action": {
+          "type": "lifeCrush",
+          "dest": "reserve",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD47-X03",
+    "name": "天空神皇ゲイル・フェニックス・ホルス",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 7,
+    "reduction": [
+      "green",
+      "green",
+      "green",
+      "green",
+      "god"
+    ],
+    "family": [
+      "化神",
+      "神皇",
+      "爪鳥"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 10000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 13000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 18000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3【封印】『このスピリットの召喚/アタック時』\nこのスピリットの[ソウルコア]を自分のライフに置ける。\n【封印中】\nLv1･Lv2･Lv3【神飛翔】『このスピリットのアタック時』\nバトル終了時、1コスト支払うか、自分の緑の創界神ネクサスのコア1個をこのスピリットに置くことで、このスピリットは回復する。\n【封印中】\nLv2･Lv3【旋風：2】『このスピリットのアタック時』\n相手のスピリット/アルティメット2体を重疲労させる。\n(重疲労状態のカードは逆向きにし、1回の回復で疲労状態になる)",
+    "effects": [
+      {
+        "id": "SD47-X03-e1a",
+        "kind": "triggered",
+        "keyword": "fuuin",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "moveSoulCore",
+          "from": "self",
+          "to": "life",
+          "optional": true
+        }
+      },
+      {
+        "id": "SD47-X03-e1b",
+        "kind": "triggered",
+        "keyword": "fuuin",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "moveSoulCore",
+          "from": "self",
+          "to": "life",
+          "optional": true
+        }
+      },
+      {
+        "id": "SD47-X03-e2",
+        "kind": "triggered",
+        "keyword": "shinhishou",
+        "trigger": "onBattleEnd",
+        "heading": "attack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "eventTarget": "ignore",
+        "condition": {
+          "soulCoreIn": {
+            "whose": "own",
+            "zone": "life"
+          }
+        },
+        "action": {
+          "type": "chooseActionMode",
+          "viableOnly": true,
+          "modes": [
+            {
+              "label": "1コスト支払って回復する",
+              "actions": [
+                {
+                  "type": "pay",
+                  "cost": {
+                    "type": "removeCores",
+                    "side": "own",
+                    "from": ["field", "reserve"], "target": "spread",
+                    "to": "trash",
+                    "count": 1
+                  },
+                  "then": {
+                    "type": "refresh",
+                    "target": "self"
+                  }
+                }
+              ]
+            },
+            {
+              "label": "自分の緑の創界神ネクサスのコア1個をこのスピリットに置いて回復する",
+              "actions": [
+                {
+                  "type": "pay",
+                  "cost": {
+                    "type": "takeGrandwalkerCores",
+                    "pick": {
+                      "side": "own",
+                      "color": "green"
+                    },
+                    "to": "self",
+                    "count": 1,
+                    "share": "one"
+                  },
+                  "then": {
+                    "type": "refresh",
+                    "target": "self"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "SD47-X03-e3",
+        "kind": "triggered",
+        "keyword": "senpu",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "condition": {
+          "soulCoreIn": {
+            "whose": "own",
+            "zone": "life"
+          }
+        },
+        "action": {
+          "type": "heavyExhaust",
+          "count": 2,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      }
+    ]
+  }
+]

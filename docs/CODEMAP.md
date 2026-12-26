@@ -204,6 +204,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## shared/rules/activatedCondition.ts
 
 - `activatedConditionDenial`（fn）：source＝効果を持つカード、host＝レベル・バトル参加・疲労を見るカード
+- `activatedConditionsDenial`（fn）：起動効果・【神技】の condition（単一または allOf）を共通で判定する（通常の起動と usableGrandwalkerSkills の両方が呼ぶ。Q24235）
 
 ## shared/rules/activation.ts
 
@@ -2461,6 +2462,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `fuuinDenial`（fn）：このプレイヤーが《封印》できない理由。できるなら null。
 - `applyFuuin`（fn）：[ソウルコア]をライフへ移し、元の個体の消滅を通し、「《封印》したとき」を起こす。
+- `applyNazoFuuin`（fn）：【謎封印】（SD47-002）：自分のリザーブの[ソウルコア]と自分のライフのコア1個を入れ替える。
 
 ## server/src/logic/keywords/godatsu.ts
 
@@ -3639,6 +3641,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/types/deckSourceFilter.ts
 
+- `DeckEffectSourceSingleFilter`（型）
 - `DeckEffectSourceFilter`（型）
 
 ## server/src/types/effectAction.ts

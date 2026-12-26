@@ -23,8 +23,7 @@ assert.deepEqual(headings.filter((h) => h === AFTER_ERA_LABEL || h === OTHER_ERA
 // 取り込み途中の SD は、商品の全カードと構成（商品ページの保存が要る。docs/design/KOURIN_ERA.md）が
 // 揃うまでレシピを作れないので、理由つきでここに書く。レシピが入ったら外す（残ると下で落ちる）
 const RECIPE_PENDING: string[] = [
-    "SD46", // 切り札（X01〜X03）と創界神ネクサス（CP01）が未実装
-    "SD47", // 同上
+    "SD47", // SD47-003（ウジャバト）が修正中のためレシピ未収録
 ]
 const recipeKeys = Object.keys(DECK_RECIPES)
 const products = [...counts.keys()].filter((s) => /^SD\d+$/.test(s))
