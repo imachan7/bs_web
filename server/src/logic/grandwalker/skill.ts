@@ -76,10 +76,19 @@ function paysGrandwalkerCores(cost: EffectAction): boolean {
     return cost.type === "grandwalkerCores" || (cost.type === "sequence" && cost.actions.some(paysGrandwalkerCores))
 }
 
+// 【神技】のコア支払い前のLvを、後続の destroy アクションに引き継ぐ（Q24230：Lv2から支払ってLv1になっても自身の【神域】が乗る）
+function stampActivationLevel(action: EffectAction, level: number): EffectAction {
+    if (action.type === "destroy") return { ...action, activationLevel: level }
+    if (action.type === "sequence") return { ...action, actions: action.actions.map((a) => stampActivationLevel(a, level)) }
+    if (action.type === "chooseActionMode") return { ...action, modes: action.modes.map((m) => ({ ...m, actions: m.actions.map((a) => stampActivationLevel(a, level)) })) }
+    return action
+}
+
 // 【神技】の効果と派生効果を解決し終えてから、発揮したことを知らせる。【神技】でない支払いは then をそのまま返す
 export function withSkillActivated(cost: EffectAction, then: EffectAction, self: CardInstance | null): EffectAction {
     if (self === null || !paysGrandwalkerCores(cost)) return then
-    return { type: "sequence", actions: [then, { type: "settleDerived" }, { type: "grandwalkerSkillActivated", source: structuredClone(self) }] }
+    const stamped = stampActivationLevel(then, currentLevel(self).level)
+    return { type: "sequence", actions: [stamped, { type: "settleDerived" }, { type: "grandwalkerSkillActivated", source: structuredClone(self) }] }
 }
 
 const grandwalkerSkillActivatedHandler: ActionHandler<"grandwalkerSkillActivated"> = (ctx, action) => {
