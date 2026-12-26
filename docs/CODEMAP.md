@@ -2894,6 +2894,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `lastEmptiedSpiritsOf`（fn）
 - `recordMovedSoulCoreToTrash`（fn）
 - `lastMovedSoulCoreToTrashOf`（fn）
+- `recordRevealedAddedToHand`（fn）
+- `lastRevealedAddedToHandOf`（fn）
 - `recordVanished`（fn）：直前の removeCores で消滅待機になった個体。待機の間は場に居るので、後続のアクションが今の状態（コスト・種類）で絞り込める
 - `lastVanishedOf`（fn）
 - `recordDrawn`（fn）
@@ -3261,10 +3263,12 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `withoutGuardDecided`（fn）：守り方の判定済みの印を外す。手札のマジックを使った後（usedMagic）に、呼び出し側が同じ効果を最初からやり直すときに使う
 - `tegamotoLifeDamageGuardDecision`（fn）：効果で targetPid のライフが減る直前に呼ぶ。
 - `tryTegamotoLifeDamageGuard`（fn）：非対話の一括ループ用（voidGainedCores）
+- `AttackLifeGuardResult`（型）
 - `attackLifeDamageGuardDecision`（fn）：相手のアタックで defenderPid のライフが減る直前に呼ぶ（battleResolve.ts）。
-- `resolveAttackLifeDamageGuardChoice`（fn）：アタックによるライフ減少の置換ガード選択からの再開用（battleResolve.ts）
+- `resolveAttackLifeDamageGuardChoice`（fn）：アタックによるライフ減少の置換ガード選択からの再開用（battleResolve.ts）。
 - `finishHandLifeGuardThenPay`（fn）：ライフ減少が上限に抑えられた直後に呼ぶ。選択待ち中なら resumeStack に積み、そうでなければ即座に実行する
 - `handLifeGuardThenPayHandler`（const）：beforeOwnLifeDamagedFromHand（BS38-073）で手札から破棄した直後、コストを支払ってフラッシュ/メイン効果を発揮する
+- `lifeGuardPlaceSelfOnFieldHandler`（const）
 
 ## server/src/logic/tegamotoSummon.ts
 
@@ -3400,6 +3404,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `trashFieldMagic`（fn）：フィールドに置いてあるマジック1枚を持ち主のトラッシュへ破棄する（破棄条件の fieldEvent から呼ぶ）
 - `fieldMagicCandidates`（fn）：moveCards from:"fieldMagic" の候補：ゾーンの持ち主（side）のフィールドに残っているマジックで pick に合うもの（BSC18-008・026）
 - `moveFromFieldMagic`（fn）：moveCards from:"fieldMagic"：フィールドのマジックを1枚ずつ選んで dest（"trash"＝破棄／"hand"）へ送る。
+- `placeMagicCardOnField`（fn）：このカード（マジック）を自分のフィールドに置く。使用中・バーストエリア・トラッシュのどこにあるかで抜き方が違う。
 
 ## server/src/logic/zones/mill.ts
 
@@ -3420,6 +3425,12 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `OfferTrashToHandAction`（型）
 - `offerMilledSourceToHand`（fn）：自分の◯◯の効果（《神託》の配置時含む）でトラッシュに置かれたカードのうち、
 - `stepOfferTrashToHand`（fn）
+
+## server/src/logic/zones/putToTrash.ts
+
+- `PutToTrashFrom`（型）
+- `notifyCardsPutToTrashByEffect`（fn）：entries のカードがトラッシュに置かれた直後に呼ぶ。同じ効果で2枚同時に置かれたら2回発揮する
+- `onSelfPutToTrashByEffectInternalHandler`（const）
 
 ## server/src/logic/zones/trash.ts
 

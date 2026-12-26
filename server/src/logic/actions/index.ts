@@ -10,11 +10,12 @@ import { endCurrentStepHandler, endCurrentStepTransitionHandler } from "../stepE
 import { useMagicCardHandler } from "../magic/effectUse"
 import { resolveSoulCoreTrashedAfterEffectHandler } from "../handFreeSummon"
 import { onHandDiscardedByOpponentEffectInternalHandler } from "../handDiscardedAction"
+import { onSelfPutToTrashByEffectInternalHandler } from "../zones/putToTrash"
 import { stackFromHandOnOwnKourinInternalHandler } from "../keywords/kourinHandStack"
 import { offerDeckBottomToTegamotoHandler } from "../zones/deckBottomToTegamoto"
 import { handSwapWithFieldInternalHandler, swapSelfWithZoneHandler, swapSelfWithZoneInternalHandler, swapWithHandInternalHandler } from "../handSwap"
 import { applyAttackLifeDamageGuardInternalHandler, applyAttackLifeDamageInternalHandler } from "../battleResolve"
-import { handLifeGuardThenPayHandler } from "../tegamotoLifeGuard"
+import { handLifeGuardThenPayHandler, lifeGuardPlaceSelfOnFieldHandler } from "../tegamotoLifeGuard"
 import { resolveCoreStepReplaceHandler } from "../coreStepControl"
 import { kourinOriginRedirectSummonInternalHandler } from "../kagemusha"
 import { millInterruptHandlers } from "../millInterrupt"
@@ -207,9 +208,11 @@ const ACTION_HANDLERS: ActionRegistry = {
     swapSelfWithZone: swapSelfWithZoneHandler,
     swapSelfWithZoneInternal: swapSelfWithZoneInternalHandler,
     handLifeGuardThenPay: handLifeGuardThenPayHandler,
+    lifeGuardPlaceSelfOnField: lifeGuardPlaceSelfOnFieldHandler,
     resolveCoreStepReplace: resolveCoreStepReplaceHandler,
     kourinOriginRedirectSummonInternal: kourinOriginRedirectSummonInternalHandler,
     onHandDiscardedByOpponentEffectInternal: onHandDiscardedByOpponentEffectInternalHandler,
+    onSelfPutToTrashByEffectInternal: onSelfPutToTrashByEffectInternalHandler,
     stackFromHandOnOwnKourinInternal: stackFromHandOnOwnKourinInternalHandler,
     offerDeckBottomToTegamoto: offerDeckBottomToTegamotoHandler,
     ...millInterruptHandlers,

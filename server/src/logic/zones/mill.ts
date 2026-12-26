@@ -6,6 +6,7 @@ import { resolveEffectPay } from "../../../../shared/rules/effectPay"
 import { summonMinCores } from "../../../../shared/rules/summonLevelCost"
 import { summonVoidToll } from "../../../../shared/rules/summonToll"
 import { takeFromTrash } from "./trash"
+import { notifyCardsPutToTrashByEffect } from "./putToTrash"
 import { onDeckRemoveTop } from "./deckFaceUp"
 import { entryActive } from "../../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../../shared/coverage"
@@ -27,6 +28,8 @@ import { exhaustSpirit } from "../state/exhaust"
 import { emitEvent, recordPlayerRule, requestChoice, resolveAction, summonFreeFromTrashIndex } from "../EffectModules"
 
 // デッキの上から count 枚をトラッシュに置く（デッキ破棄ではないので millDeck を通さない。Q614・BS45-X06・Uトリガー・《神託》共通）
+// デッキ破棄でなくても「効果によってデッキからトラッシュに置かれた」ことにはなる（Q22870《神託》・Q12216【Uトリガー】）ので、
+// 置かれたカード自身の誘発はここで1回拾う。誘発は派生の束に入るため、《神託》のコア配置など呼び出し側の続きの後に解決する
 export function placeDeckTopToTrash(state: GameState, targetPid: PlayerId, count: number): string[] {
     const player = state.players[targetPid]
     const n = Math.min(count, player.deck.length)
@@ -34,6 +37,7 @@ export function placeDeckTopToTrash(state: GameState, targetPid: PlayerId, count
     const placed = player.deck.splice(0, n)
     onDeckRemoveTop(player, n)
     player.trashCards.push(...placed)
+    notifyCardsPutToTrashByEffect(state, targetPid, placed.map((cardId) => ({ cardId, from: "deck" as const })))
     return placed
 }
 
@@ -165,6 +169,8 @@ export function noteMilled(state: GameState, pid: PlayerId, cardIds: string[], a
     if (n <= 0) return
     // デッキを破棄する経路（効果・コスト・ライフの身代わり）はすべてここを通るので、画面への知らせもここで1回出す
     emitEvent(state, { type: "mill", pid, cardIds: [...cardIds] })
+    // F47-28：破棄されたカード自身の「効果によってデッキからトラッシュに置かれたとき」もここで1回拾う
+    notifyCardsPutToTrashByEffect(state, pid, cardIds.map((cardId) => ({ cardId, from: "deck" as const })))
     state.millCountThisTurnMutual[pid] = (state.millCountThisTurnMutual[pid] ?? 0) + n
     if (actorPid === undefined || actorPid === pid) return
     for (const r of recordedMillCaps(state, pid, sourceType)) r.used = (r.used ?? 0) + n

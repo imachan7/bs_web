@@ -5,6 +5,7 @@ import type { SourceCoreKeep } from "../../../shared/rules/coreGate"
 import { isEffectPayPaid, resolveEffectPay } from "../../../shared/rules/effectPay"
 import type { CardInstance, EffectDef, GameState, PlayerId } from "../type"
 import { getCard, instMinLevelCores, log, opponentOf, summonMinCores } from "./GameState"
+import { notifyCardsPutToTrashByEffect } from "./zones/putToTrash"
 import { resolveAction, summonFreeFromHandIndex } from "./EffectModules"
 import { ownHandDiscardModFor } from "./actions/drawDiscard"
 import { coreGainAllowance, coreGainBlocked, lifeNonSoulCoreBlockedByEffect, takeCoreGainAllowance } from "./coreGainCap"
@@ -141,6 +142,7 @@ export function applyHandDiscardMany(
     player.trashCards.push(...discarded)
     log(state, `${player.name}は手札の${discarded.map((id) => getCard(id).name).join("・")}を破棄した。`)
     queueHandReduced(state, ownerPid, discarded.length)
+    notifyCardsPutToTrashByEffect(state, ownerPid, discarded.map((cardId) => ({ cardId, from: "hand" as const })))
     return { status: "done" }
 }
 

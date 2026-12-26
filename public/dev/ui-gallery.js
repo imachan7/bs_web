@@ -721,6 +721,31 @@ const SCENES = [
       if (!guard) throw new Error("守る選択肢が出ない：" + (options().map((b) => b.textContent).join("｜") || "選択肢なし"))
     },
   },
+  // グロリアスシールド（BSC33-056）：相手アタックのフラッシュで使い、ライフで受けるとデッキ上6枚除外の判定を聞かれ、すべて黄1色なら減らず、その後フィールドに置ける（#2125 F47-44）
+  {
+    id: "lifeGuardDeckExclude", name: "15c ライフ減少時にデッキ除外で判定（グロリアスシールド）", turn: "opp", phase: "attack",
+    board: () => ({
+      me: base({ reserve: 8, hand: ["BSC33-056"], deck: Array.from({ length: 12 }, () => "BSC18-042"), field: { spirits: spirits(1), nexuses: [] } }),
+      opp: base({ field: { spirits: spirits(1), nexuses: [] } }),
+    }),
+    run: async (c) => {
+      await clickSel(c.B, "#my-spirits .card.clickable", 1500)
+      await pressOpt(c.B, "パス", 800)
+      await play(c, "BSC33-056", "使用")
+      for (const t of ["フラッシュ効果を使う", "この支払いで確定", "決定"]) await pressOpt(c.A, t, 800)
+      const options = () => [...c.A.querySelectorAll("#choice-options button")].filter(vis)
+      for (let i = 0; i < 16 && !options().some((b) => b.textContent.includes("ゲームから除外する")); i++) {
+        if (!(await pressOpt(c.A, "ライフで受ける", 500)) && !(await pressOpt(c.B, "パス", 500))) await pressOpt(c.A, "パス", 500)
+      }
+      const guard = options().find((b) => b.textContent.includes("ゲームから除外する"))
+      if (!guard) throw new Error("除外判定の選択肢が出ない：" + (options().map((b) => b.textContent).join("｜") || "選択肢なし"))
+      guard.click(); await sleep(900)
+      await press(c.A, "置く", 900)
+      if (!c.A.querySelector('[data-card-id="BSC33-056"]')) throw new Error("グロリアスシールドがフィールドに置かれていない")
+      if (options().length > 0) throw new Error("選択待ちが残っている：" + options().map((b) => b.textContent).join("｜"))
+      c.notes.push("フラッシュ使用→ライフで受ける→デッキ6枚除外→フィールドに置くまで完走 OK")
+    },
+  },
   // 異魔神を片側だけ合体させたあと、もう片側に合体できるか（操作の欄に「合体」が出る）
   {
     id: "imajinSecond", name: "16h 異魔神の2体目の合体（兜魔神・右だけ合体中）",
@@ -7720,6 +7745,26 @@ SCENES.push(
       if (c.W.querySelector("#my-info .player-name").textContent !== "ユウキ" || c.W.querySelectorAll("#hand .hand-back").length !== 5 || c.W.querySelector("#hand [data-card-id]")) throw new Error("入れ替えたあと、見せていないほうの手札が裏向きになっていない")
       await press(c.W, "上下を入替", 900)
       checkNoSides(c.W)
+    },
+  },
+  {
+    // F47-28（BSC32-002-2）：手札破棄でトラッシュに置かれたデンハムの誘発で、
+    // トラッシュの紫コスト1（スカルデビル）を2コスト支払って召喚するまで完走する
+    id: "denhamTrashSummon", name: "42e トラッシュに置かれたときの召喚（BSC32-002）",
+    board: () => ({ me: base({ reserve: 10, hand: ["BS01-138", "BSC32-002"], trashCards: ["BSC22-028"], field: { spirits: spirits(2), nexuses: [] } }), opp: base() }),
+    run: async (c) => {
+      await play(c, "BS01-138", "使用") // ハンドリバース：手札すべてを破棄
+      await pressOpt(c.A, "決定") // 支払いが「手動」のときだけ出る
+      for (let i = 0; i < 20; i++) {
+        if (c.A.querySelector('#my-spirits .card[data-card-id="BSC22-028"]')) break
+        const summonBtn = [...c.A.querySelectorAll("#choice-options button")].find((e) => vis(e) && (e.textContent || "").trim() === "召喚")
+        if (summonBtn) { summonBtn.click(); await sleep(700); continue }
+        if (!(await acceptChoice(c.A))) {
+          if (await paySpreadFromReserve(c.A)) continue
+          await sleep(400)
+        }
+      }
+      if (!c.A.querySelector('#my-spirits .card[data-card-id="BSC22-028"]')) throw new Error("トラッシュからスカルデビルを召喚できていない")
     },
   },
 )

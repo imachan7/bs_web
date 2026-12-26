@@ -51,7 +51,7 @@ import { canPayFreeSummonSurcharge } from "../summonSurcharge"
 import { combineOwnBraveFilteredCandidates, combineOwnBraveHostIds } from "./braveActions"
 import { braveCombineOntoSelfCandidates } from "../../../../shared/rules/activation"
 import { normalReserveOf } from "../soulCore"
-import { bofuCountFor, countEffectCounter, findSpiritAny, millCapBonusFor } from "../EffectModules"
+import { bofuCountFor, countEffectCounter, findSpiritAny, millCapBonusFor, resistanceAgainst } from "../EffectModules"
 import { pickEnemyByBp, pickEnemyCandidates, requestActivationConfirm, requestChoice, targetableSpirits } from "../targeting"
 import { countedAmount } from "../counted"
 import { normalizeFilter, SELF_REQUIRED } from "./filter"
@@ -81,6 +81,10 @@ import {
     viableModeIndexesShared,
     type PayJudgeContext,
 } from "../../../../shared/rules/payResolve"
+import { isImajinBrave } from "../../../../shared/rules/imajin"
+import { effectSources } from "../../../../shared/rules/level"
+import { destroyDenial } from "../../../../shared/rules/targetCandidates"
+import { isWaiting } from "../../../../shared/rules/waiting"
 import type { Board } from "../../../../shared/board"
 
 // 手札・バースト・手元の破棄が払えるか（判定表の discard から呼ぶ）
@@ -142,7 +146,7 @@ export const PAYABLE_TYPES = [
     "lifeCrush", "protectLifeByCostThisTurn",
     "negateLifeDamageFromTarget", "toTegamoto", "lendSelfThisTurn",
     "peekOpponentHand", "revealHandCard", "sequence", "if", "simultaneous", "moveSoulCore", "swapLifeSoulCoreWithSelfCore", "treatAsUnblocked", "skipBpCompare", "skipDrawStep", "renjin", "heavyExhaust", "peekOpponentBurst", "repeatBurstEffect",
-    "discardUnder", "moveKourinOrigin", "endAttackStepAfterBattle", "endBattle", "destroyBrave", "activateBurstIgnoringCondition",
+    "discardUnder", "moveKourinOrigin", "endAttackStepAfterBattle", "endBattle", "destroyBrave", "removeOneOfAnyType", "activateBurstIgnoringCondition",
     "remainOnFieldSelf", "revealOpen", "peekOwnDeckTop", "openBothSummon", "combineOwnBrave", "skipHostUTrigger", "lineUp", "loseGame", "fireSoulDrives",
     "magicFreeUseFromHandOrTegamoto", "directAttack", "negateOpponentEffectsOnOwnOne", "moveCoresFromSpirit", "fireEffect", "extraTurnAfterThis", "swapOpponentSteps", "useAccel", "useChangeFree", "fireLastMovedTrigger", "excludeDeckAndTrash",
     "grandwalkerCores", "placeGrandwalkerCores", "takeGrandwalkerCores", "useGrandwalkerSkill", "chooseActionMode", "returnLastUsedMagicToHand", "addDrawStepCount", "redirectUsedMagic", "endCurrentStep",
@@ -398,6 +402,34 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         const probeCtx = { state, owner, opp, self, srcColors, srcType }
         if (destroyBraveHostCandidates(probeCtx, scope, braveFilter, opp, action.hostKinds).length > 0) return true
         return action.side === "both" && destroyBraveHostCandidates(probeCtx, scope, braveFilter, owner, action.hostKinds).length > 0
+    },
+    // removeOneOfAnyType（types:["brave"]・mode:"destroy"）：BS47-002 等
+    removeOneOfAnyType: (state, owner, self, action, srcColors, srcType) => {
+        if (action.type !== "removeOneOfAnyType" || action.mode !== "destroy" || action.types?.length !== 1 || action.types[0] !== "brave") return false
+        const opp = opponentOf(owner), oppPlayer = state.players[opp]
+        const attempt = {
+            op: "destroy" as const, scope: (action.all === true ? "area" : "targeted") as "area" | "targeted",
+            actorPid: owner, probing: true as const,
+            ...(srcColors !== undefined ? { sourceColors: srcColors } : {}),
+            ...(srcType !== undefined ? { sourceType: srcType } : {}),
+            ...(self !== null ? { sourceInstanceId: self.instanceId, sourceCardId: self.cardId } : {}),
+        }
+        const imajinMatch = (c: CardInstance): boolean => action.imajinOnly !== true || isImajinBrave(c.cardId)
+        const spiritBraves = targetableSpirits(state, opp, (sp) =>
+            getCard(sp.cardId).type === "brave" && !isWaiting(sp) && imajinMatch(sp) &&
+            resistanceAgainst(state, opp, sp, attempt) === null &&
+            destroyDenial(state, { cause: "effect", ownerPid: opp, target: sp, actorPid: owner, ...(srcColors !== undefined ? { sourceColors: srcColors } : {}), ...(srcType !== undefined ? { sourceType: srcType } : {}) }) === null,
+        )
+        const combinedBraves = oppPlayer.field.combinedBraves.filter((b) => {
+            if (isWaiting(b) || !imajinMatch(b)) return false
+            const hosts = battlers(oppPlayer).filter((sp) => (sp.braveRefs ?? []).some((r) => r.instanceId === b.instanceId))
+            if ((hosts.length > 0 ? hosts : [b]).some((h) => resistanceAgainst(state, opp, h, attempt) !== null)) return false
+            if (hosts.some((h) => getCard(h.cardId).effects.some((e) => e.kind === "globalConstraint" && e.constraint.type === "combinedBraveIndestructible" && entryActive(state, opp, h, e, currentLevel(h).level)))) return false
+            if (effectSources(state, opp).some((src) => getCard(src.cardId).effects.some((e) => e.kind === "globalConstraint" && e.constraint.type === "ownBraveIndestructibleByOpponent" && getCard(b.cardId).family.includes(e.constraint.family) && entryActive(state, opp, src, e, currentLevel(src).level)))) return false
+            return true
+        })
+        const need = action.countCounter !== undefined ? countedAmount(state, owner, self, action.count ?? 1, action.countCounter, srcType) : (action.count ?? 1)
+        return need >= 1 && spiritBraves.length + combinedBraves.length >= need
     },
     // sequence：中身のアクションすべてが成立するときだけ成立（一般則どおり「書いてある数どおり」全部）
     sequence: (state, owner, self, action, srcColors, srcType, eventTarget) => {
@@ -899,6 +931,7 @@ const UNPAYABLE_REASONS: Partial<Record<EffectAction["type"], string>> = {
     renjin: "【連刃】を発揮できるアタック中ではない",
     directAttack: "指定アタックできる相手がいない",
     destroyBrave: "破壊できる合体中のブレイヴがない",
+    removeOneOfAnyType: "破壊できる相手のブレイヴがいない",
     skipHostUTrigger: "待機中のUトリガーがない",
     repeatBurstEffect: "もう1度発揮できるバースト効果がない",
     revealOpen: "デッキにオープンできるカードがない",

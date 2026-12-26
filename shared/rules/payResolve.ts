@@ -81,6 +81,7 @@ import { summonMinCores } from "./summonLevelCost"
 import {
     canTakeCoresFrom,
     destroyCandidateCountForPay,
+    destroyDenial,
     destroyNexusCandidateCountForPay,
     findBattlerOnBoard,
     opponentOf,
@@ -97,6 +98,7 @@ import {
 import { cardNameIs, fieldCandidates, matchesTarget, trashCardNameMatches } from "./targetFilter"
 import { grantedTargetKinds } from "./targetKindsGrant"
 import { canPayGrandwalkerSkill, grandwalkerCoreRoom, grandwalkerTakeableCores, matchingGrandwalkers } from "./grandwalker"
+import { isImajinBrave } from "./imajin"
 import { isWaiting } from "./waiting"
 
 export type { PayJudgeContext }
@@ -118,6 +120,7 @@ export const ACTIVATED_PAY_TYPES = [
     "timedEffect",
     "refresh",
     "destroyBrave",
+    "removeOneOfAnyType",
     "bpMinus",
     "magicFreeUseFromHandOrTegamoto",
     "endBattle",
@@ -251,6 +254,16 @@ export function payActionSupportedForShared(action: EffectAction, hasCounted = f
         }
         case "moveSoulCore":
             return !filterHasRecordAxis(action.fromFilter)
+        case "removeOneOfAnyType":
+            return (
+                action.mode === "destroy" &&
+                action.types?.length === 1 &&
+                action.types[0] === "brave" &&
+                action.maxBpFromSelf !== true &&
+                action.sameColorAsEventSubject !== true &&
+                action.colors === undefined &&
+                action.all !== true
+            )
         default:
             return true
     }
@@ -1204,6 +1217,72 @@ export function canPayResolveShared(
             const opp = opponentOf(owner)
             return hasHost(opp) || (action.side === "both" && hasHost(owner))
         }
+        case "removeOneOfAnyType": {
+            const opp = opponentOf(owner)
+            const oppPlayer = board.players[opp]
+            const attempt = {
+                op: "destroy" as const,
+                scope: "targeted" as const,
+                actorPid: owner,
+                ...(srcColors !== undefined ? { sourceColors: srcColors } : {}),
+                ...(srcType !== undefined ? { sourceType: srcType } : {}),
+                ...(self !== null ? { sourceInstanceId: self.instanceId, sourceCardId: self.cardId } : {}),
+            }
+            const imajinMatch = (c: CardInstance): boolean => action.imajinOnly !== true || isImajinBrave(c.cardId)
+            const spiritBraves = oppPlayer.field.spirits.filter(
+                (sp) =>
+                    card(sp.cardId).type === "brave" &&
+                    !isWaiting(sp) &&
+                    imajinMatch(sp) &&
+                    boardResistanceAgainst(board, opp, sp, attempt) === null &&
+                    destroyDenial(
+                        board,
+                        {
+                            cause: "effect",
+                            ownerPid: opp,
+                            target: sp,
+                            actorPid: owner,
+                            ...(srcColors !== undefined ? { sourceColors: srcColors } : {}),
+                            ...(srcType !== undefined ? { sourceType: srcType } : {}),
+                        },
+                        ctx,
+                    ) === null,
+            )
+            const combinedBraves = oppPlayer.field.combinedBraves.filter((b) => {
+                if (isWaiting(b) || !imajinMatch(b)) return false
+                const hosts = battlers(oppPlayer).filter((sp) => (sp.braveRefs ?? []).some((r) => r.instanceId === b.instanceId))
+                const targets = hosts.length > 0 ? hosts : [b]
+                if (targets.some((h) => boardResistanceAgainst(board, opp, h, attempt) !== null)) return false
+                if (
+                    hosts.some((h) =>
+                        card(h.cardId).effects.some(
+                            (e) => e.kind === "globalConstraint" && e.constraint.type === "combinedBraveIndestructible" && entryActive(board, opp, h, e, currentLevel(h).level),
+                        ),
+                    )
+                ) {
+                    return false
+                }
+                if (
+                    effectSources(board, opp).some((src) =>
+                        card(src.cardId).effects.some(
+                            (e) =>
+                                e.kind === "globalConstraint" &&
+                                e.constraint.type === "ownBraveIndestructibleByOpponent" &&
+                                card(b.cardId).family.includes(e.constraint.family) &&
+                                entryActive(board, opp, src, e, currentLevel(src).level),
+                        ),
+                    )
+                ) {
+                    return false
+                }
+                return true
+            })
+            const need =
+                action.countCounter !== undefined
+                    ? countedAmountShared(board, owner, self, action.count ?? 1, action.countCounter, ctx)
+                    : (action.count ?? 1)
+            return need >= 1 && spiritBraves.length + combinedBraves.length >= need
+        }
         case "sequence": {
             const open = action.actions.findIndex((a) => a.type === "revealOpen")
             const head = open < 0 ? action.actions : action.actions.slice(0, open + 1)
@@ -1489,6 +1568,7 @@ const UNPAYABLE_REASONS_SHARED: Partial<Record<EffectAction["type"], string>> = 
     refresh: "回復させる対象がいない",
     summon: "バーストのカードを召喚できない",
     destroyBrave: "破壊できる合体中のブレイヴがいない",
+    removeOneOfAnyType: "破壊できる相手のブレイヴがいない",
     magicFreeUseFromHandOrTegamoto: "コストを支払わずに使用できるマジックカードがない",
     bpMinus: "指定できるスピリットがいない",
     endBattle: "バトル中ではない",

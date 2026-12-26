@@ -5,6 +5,7 @@ import { ownBurstDiscardBlocked } from "../../../shared/rules/constraints"
 import { canPayDrawOwnCost, payDrawOwnCost } from "./reviveDrawCost"
 import { canPayOwnLifeAnyToLeaving, startOwnLifeAnyToLeavingForDestroy } from "./reviveLifeDistribute"
 import { applyExhaustAnyCost, exhaustAnyCostCandidates } from "./reviveExhaustAny"
+import { notifyCardsPutToTrashByEffect } from "./zones/putToTrash"
 import { kourinOriginPayable } from "../../../shared/rules/kourinOrigin"
 import { inDateRange } from "../../../shared/rules/dateRange"
 import { isTrashWaiting } from "../../../shared/rules/waiting"
@@ -865,6 +866,7 @@ function tryReviveOnDestroy(
                 player.tegamoto.splice(player.tegamoto.lastIndexOf(cardId), 1)
                 player.trashCards.push(cardId)
                 log(state, `${player.name}は手元の${getCard(cardId).name}を破棄した。`)
+                notifyCardsPutToTrashByEffect(state, ownerPid, [{ cardId, from: "tegamoto" }])
             }
             if (chosen?.tegamotoCardId !== undefined) {
                 if (!tegamotoMagics.includes(chosen.tegamotoCardId)) return false
@@ -896,6 +898,7 @@ function tryReviveOnDestroy(
                     const cardId = player.hand.splice(indices[indices.length - 1]!, 1)[0]!
                     player.trashCards.push(cardId)
                     queueHandReduced(state, ownerPid, 1)
+                    notifyCardsPutToTrashByEffect(state, ownerPid, [{ cardId, from: "hand" }])
                     return true
                 }
                 return suspendReviveCostPick(
@@ -907,6 +910,7 @@ function tryReviveOnDestroy(
             const cardId = player.hand.splice(index, 1)[0]!
             player.trashCards.push(cardId)
             queueHandReduced(state, ownerPid, 1)
+            notifyCardsPutToTrashByEffect(state, ownerPid, [{ cardId, from: "hand" }])
             return true
         }
         if (effect.cost?.handDiscardMany !== undefined) {
@@ -1183,6 +1187,7 @@ function tryReviveOnDestroy(
             opp.trashCards.push(cardId)
             log(state, `${opp.name}は手札「${getCard(cardId).name}」を破棄した。`)
             queueHandReduced(state, oppPid, 1)
+            notifyCardsPutToTrashByEffect(state, oppPid, [{ cardId, from: "hand" }])
             tryFreeSummonOnHandDiscard(state, oppPid, cardId, costSourceType(source), ownerPid)
             return true
         }

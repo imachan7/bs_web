@@ -5,6 +5,7 @@ import type { CardType, EffectAction, EffectCounter, GameState, PlayerId } from 
 import { getCard, log, opponentOf } from "../GameState"
 import { millCapBonusFor, millDeck, requestCardChoice } from "../EffectModules"
 import { placeDeckTopToTrash, resolveMilledFromDeck, stepOfferTrashToHand } from "../zones/mill"
+import { notifyCardsPutToTrashByEffect } from "../zones/putToTrash"
 import { resolveMagicEffects } from "../triggers"
 import { fireFieldEventTriggers } from "../fieldEventTriggers"
 import { canDiscardHand, hasGlobalConstraint, isMagicCard } from "../../../../shared/rules"
@@ -115,6 +116,7 @@ const millUntilMagicCastFreeHandler: ActionHandler<"millUntilMagicCastFree"> = (
         player.hand.splice(chosenCardIndex, 1)
         player.trashCards.push(cardId)
         log(state, `${player.name}は手札の${typeLabel}カード「${getCard(cardId).name}」を破棄した。`)
+        notifyCardsPutToTrashByEffect(state, owner, [{ cardId, from: "hand" }])
         runMillUntilMagicCastFree(state, owner, sourceName, action, ctx.srcType)
         return
     }
@@ -141,6 +143,7 @@ const millUntilMagicCastFreeHandler: ActionHandler<"millUntilMagicCastFree"> = (
     player.hand.splice(idx, 1)
     player.trashCards.push(cardId)
     log(state, `${player.name}は手札の${typeLabel}カード「${getCard(cardId).name}」を破棄した。`)
+    notifyCardsPutToTrashByEffect(state, owner, [{ cardId, from: "hand" }])
     runMillUntilMagicCastFree(state, owner, sourceName, action, ctx.srcType)
 }
 
