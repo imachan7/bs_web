@@ -130,6 +130,7 @@ export type EffectDefContinuous =
           during?: "selfAttacking" // このスピリットがアタックしている間だけ無効にできる（『このスピリットのアタック時』見出しの下の誘発。BSC30-003。省略＝場にいる間）
           alsoBurst?: true // 相手のバースト効果（【Uハンド】含む）発揮時にも無効にできる（マジック・バースト間で oncePerTurn を共有。BS36-XX01・Q5970・Q5971）
           alsoAccel?: true // 相手の【アクセル】使用時にも無効にできる（無効にした【アクセル】カードは手元に置かれずトラッシュへ：BS41-RV008-3・Q6617）
+          anyHandCardUse?: true // G47-26（BS47-X09 Lv1-2）：相手が手札のカードを使用したとき（マジック・【アクセル】・《煌臨》・【神速】・手札誘発召喚・手札破棄発揮効果）すべてを無効にできる。手元・トラッシュ・バースト/【Uハンド】は対象外（Q22949〜Q22957）
           colors?: Color[]
           phase?: Phase
           turn?: "own" | "opponent"
@@ -1183,9 +1184,10 @@ export type EffectDefContinuous =
       }
     | {
           id: string
-          kind: "deckMillBonus" // 自分の「相手へのデッキ破棄効果」の破棄枚数を増やす（【粉砕】専用ではなく一般の相手デッキ破棄＋【粉砕】に効く。BS37-064 ナマケル／S8：BS46-079）
+          kind: "deckMillBonus" // 自分の「相手へのデッキ破棄効果」の破棄枚数を増やす（【粉砕】専用ではなく一般の相手デッキ破棄＋【粉砕】に効く。BS37-064 ナマケル／S8：BS46-079／G47-27：BS47-X09）
           levels: number[] | null
-          sourceFilter: "any" | { cardName: string } // S8：どの発生源のデッキ破棄効果に乗るか（必須。"any"＝すべて、{ cardName }＝カード名完全一致）
+          sourceFilter: "any" | { cardName: string } | { fieldSpiritOnly: true; family: string[] } // S8・G47-27：どの発生源のデッキ破棄効果に乗るか（必須。"any"＝すべて、{ cardName }＝カード名完全一致、{ fieldSpiritOnly: true, family }＝フィールドにいる指定系統の自分のスピリットのみ：Q22958）
+          alsoExclude?: true // G47-27（BS47-X09 Lv2）：「相手へのデッキ破棄/除外効果」＝deckMillToExclude 変換後のデッキ除外効果にも加算する
           uniqueByName?: true
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
           whileSelfAttacking?: true // 発生源自身がアタックしている間だけ有効（BS46-X06 Lv2『このスピリットのアタック時』）
@@ -1195,9 +1197,10 @@ export type EffectDefContinuous =
       }
     | {
           id: string
-          kind: "deckMillBonus" // 固定値加算版（BS46-X06 Lv2『このスピリットのアタック時』）
+          kind: "deckMillBonus" // 固定値加算版（BS46-X06 Lv2『このスピリットのアタック時』／G47-27 BS47-X09 Lv2）
           levels: number[] | null
-          sourceFilter: "any" | { cardName: string }
+          sourceFilter: "any" | { cardName: string } | { fieldSpiritOnly: true; family: string[] }
+          alsoExclude?: true
           uniqueByName?: true
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
           whileSelfAttacking?: true

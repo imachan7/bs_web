@@ -14,6 +14,7 @@ export interface GrandwalkerPick {
     minCores?: number
     maxCores?: number // 「コアが4個以上置かれている」「コア3個以下の」
     level?: number
+    self?: true // 発生源のこの創界神ネクサス自身のみ（「このネクサスのコアを〜」「このネクサスにコアを置く」。BS47-X08・BS47-XX02）
     eventTarget?: true // fieldEvent の対象になった創界神ネクサス（bindEventTargets が instanceIn へ結ぶ。未結合のまま読まれたら不一致）
     instanceIn?: Runtime<string[]> // 内部専用（bindEventTargets が eventTarget から結ぶ）
 }

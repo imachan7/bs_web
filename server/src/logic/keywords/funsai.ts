@@ -7,7 +7,7 @@ import { currentLevel, getCard, opponentOf } from "../GameState"
 import { fireFieldEventTriggers } from "../fieldEventTriggers"
 import { deckMillBlockedByRule, countSymbols, effectActiveAtLevel, effectSources, isMagicCard, isVirtualSource, noteHeldKeyword, spiritHasKeyword, battlers } from "../../../../shared/rules"
 import { millDeck } from "../zones/mill"
-import { opponentDeckMillBonus } from "../deckMillBonus"
+import { isDeckMillConvertedToExclude, opponentDeckMillBonus } from "../deckMillBonus"
 import { tryOfferMillInterruptForFunsai } from "../millInterrupt"
 
 // 持ち主フィールドの funsaiBonus（崩壊する戦線／デモリッシュ）合計：【粉砕】の破棄枚数に加算する。
@@ -92,10 +92,11 @@ export function resolveFunsai(
     // 仮想発生源からの貸与も含む。BS05サーキュラーソー・アーム）。既存の静的カードは全レベルで
     // 【粉砕】を持つため、レベル不問のこの判定に切り替えても挙動は変わらない
     if (!spiritHasKeyword(state, ownerPid, spirit, "funsai")) return
-    if (millInterruptChecked !== true && tryOfferMillInterruptForFunsai(state, ownerPid, spirit)) return
+    const convertedToExclude = isDeckMillConvertedToExclude(state, ownerPid, { cardId: spirit.cardId, inst: spirit })
+    if (!convertedToExclude && millInterruptChecked !== true && tryOfferMillInterruptForFunsai(state, ownerPid, spirit)) return
     noteHeldKeyword(state, ownerPid, spirit, "funsai")
     const level = currentLevel(spirit).level
-    const bonus = funsaiBonusTotal(state, ownerPid, spirit)
+    const bonus = convertedToExclude ? 0 : funsaiBonusTotal(state, ownerPid, spirit)
     const opponentPid = opponentOf(ownerPid)
     const trashCards = state.players[opponentPid].trashCards
     const beforeLen = trashCards.length
@@ -103,7 +104,7 @@ export function resolveFunsai(
     // funsai:true は **ここだけ**が立てる（BS08鳳翼の聖剣Lv2「【粉砕】以外の」の判定用。
     // discard{from:"deck"} は効果文で「デッキを破棄する」と書かれた通常の効果なので立てない）
     // 【粉砕】も【強化】（青）および deckMillBonus の「相手へのデッキ破棄効果」の枚数に含まれる（Q757）
-    const actual = millDeck(state, opponentPid, level + bonus + opponentDeckMillBonus(state, ownerPid, "spirit", { cardId: spirit.cardId, inst: spirit }), ownerPid, { sourceType: "spirit", funsai: true, sourceInstanceId: spirit.instanceId })
+    const actual = millDeck(state, opponentPid, level + bonus + opponentDeckMillBonus(state, ownerPid, "spirit", { cardId: spirit.cardId, inst: spirit }), ownerPid, { sourceType: "spirit", funsai: true, sourceInstanceId: spirit.instanceId, sourceCardId: spirit.cardId })
     // 山札が破棄されない間も【粉砕】は0枚の破棄として成立する（2026-10-23 ユーザー確認）。後続は0枚として動く
     if (actual === 0 && deckMillBlockedByRule(state, opponentPid, true)) {
         state.lastFunsai = { total: 0, spirits: 0, nexuses: 0, magics: 0, costAtLeast4: 0, bursts: 0 }

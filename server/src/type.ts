@@ -532,6 +532,7 @@ export type PlayerRuleDef =
     | { type: "spiritEffectLifeLossBonusForPid"; amount: number } // このターンの間、自分のスピリットの効果で相手のライフのコアが減るとき、減らすコアを +amount 個する（F-R8。BS42-CP01-3）
     | { type: "noFreeSummonForPid"; kinds: ("spirit" | "brave")[]; burst: "banned" | "allowed" } // このターンの間、コストを支払わずに kinds のカードを召喚できない（F30-2。BSC30-002-1。軽減で0になった通常の召喚は止めない：Q12112・Q12113）
     | { type: "deckMillBonus"; amount: number; sourceFilter: { fieldSpiritOnly: true; family: string }; uniqueByCardId: string } // S8（BS46-096）：このターンの間、フィールドにいる指定系統の自分のスピリットすべての「相手へのデッキ破棄効果」の枚数を +amount する（バースト・【アクセル】は対象外：Q25601。uniqueByCardId が同じ記録は重複しない）
+    | { type: "deckMillToExclude"; sourceFilter: { cardType: "spirit"; family: string[] } } // G47-23（BS47-X06）：このターンの間、指定系統を持つ自分のスピリットの「相手へのデッキ破棄効果」を「相手へのデッキ除外効果」とし、対象のカードをゲームから除外する（Q7651〜Q7656）
     | { type: "forbidSoulCoreKourin" } // G46-31（BS46-XX01）：このターンの間、このプレイヤーは[ソウルコア]を使って《煌臨》できない（Q19523：創界神ネクサスのコアを使った《神煌臨》は可／Q19524：「置かずに」は不可、「置いたものとして」は可）
 
 

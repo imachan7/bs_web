@@ -108,6 +108,7 @@ export const FIELD_EVENTS = [
     "ownOraclePlaced", // 自分の創界神ネクサスを配置したときの《神託》で、デッキの上からトラッシュにカードを置いた後。**self にはその創界神ネクサスが渡る**。置いた札は eventInfo.oraclePlacedCardIds（placedPick で絞る）。デッキの破棄ではないので ownDeckMilled は出ない（Q614）
     "ownGrandwalkerCoresRemovedByOpponent", // 自分の創界神ネクサスのコアが相手の効果でボイドに置かれたとき（G47-2・BS47-013。takeCoresFromGrandwalker から発火。selfOverride はその創界神ネクサス、eventCount はボイドに置かれたコア数）
     "beforeKeywordPay", // キーワード付き pay 効果のコスト実行直前に割り込む（相手陣営の発生源も拾う。self は発揮したスピリット。FC2-1b。CB02-057-4 Q12996・Q12997）
+    "opponentSpiritLeftByOwnBurst", // G47-28（BS47-XX02 Lv2）：自分のバースト効果で相手のスピリット/アルティメットがフィールドを離れたとき（破壊・消滅・手札/デッキ戻し・除外。同時離脱グループにつき1回）
 ] as const
 export type FieldEvent = (typeof FIELD_EVENTS)[number]
 

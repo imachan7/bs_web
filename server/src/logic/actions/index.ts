@@ -106,6 +106,7 @@ import moveCoresFromSpirit from "./moveCoresFromSpirit"
 import gainTegamotoImajinSide from "./gainTegamotoImajinSide"
 import lifeTollResume from "./lifeTollResume"
 import voidCoreEffectRepeat from "../voidCoreEffectRepeat"
+import mirrorSteps from "./mirrorSteps"
 
 const ACTION_HANDLERS: ActionRegistry = {
     ...voidCoreEffectRepeat,
@@ -220,6 +221,7 @@ const ACTION_HANDLERS: ActionRegistry = {
     offerDeckBottomToTegamoto: offerDeckBottomToTegamotoHandler,
     grandwalkerSkillOpenSummon: grandwalkerSkillOpenSummonHandler,
     ...millInterruptHandlers,
+    ...mirrorSteps,
 }
 
 export default ACTION_HANDLERS

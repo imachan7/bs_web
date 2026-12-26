@@ -151,7 +151,7 @@ export const PAYABLE_TYPES = [
     "discardUnder", "moveKourinOrigin", "endAttackStepAfterBattle", "endBattle", "destroyBrave", "removeOneOfAnyType", "activateBurstIgnoringCondition",
     "remainOnFieldSelf", "revealOpen", "peekOwnDeckTop", "openBothSummon", "combineOwnBrave", "skipHostUTrigger", "lineUp", "loseGame", "fireSoulDrives",
     "magicFreeUseFromHandOrTegamoto", "directAttack", "negateOpponentEffectsOnOwnOne", "moveCoresFromSpirit", "fireEffect", "extraTurnAfterThis", "swapOpponentSteps", "useAccel", "useChangeFree", "fireLastMovedTrigger", "excludeDeckAndTrash",
-    "grandwalkerCores", "placeGrandwalkerCores", "takeGrandwalkerCores", "useGrandwalkerSkill", "discardAndFireSummonAsSkill", "chooseActionMode", "returnLastUsedMagicToHand", "addDrawStepCount", "redirectUsedMagic", "endCurrentStep",
+    "grandwalkerCores", "placeGrandwalkerCores", "takeGrandwalkerCores", "useGrandwalkerSkill", "discardAndFireSummonAsSkill", "chooseActionMode", "returnLastUsedMagicToHand", "addDrawStepCount", "redirectUsedMagic", "endCurrentStep", "mirrorNextOpponentSteps",
 ] as const
 
 type Checker = (state: GameState, owner: PlayerId, self: CardInstance | null, action: EffectAction, srcColors: Color[] | undefined, srcType: CardType | undefined, eventTarget?: string) => boolean
@@ -306,6 +306,10 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     endAttackStepAfterBattle: () => true,
     // 「このターン終了後、『自分のターン』をもう1回行う」は予約するだけなので、いつでも成立する（BS41-X01【連覇】）
     extraTurnAfterThis: () => true,
+    // G47-22（BS47-X04）：次の相手のステップを同じように行う予約はいつでも成立する
+    mirrorNextOpponentSteps: () => true,
+    // G47-25（BS47-X08）：スタートステップ終了後の追加アタックステップ予約はいつでも成立する
+    extraAttackStepAfterStart: () => true,
     // 創界神ヘラ【神技：4】：破棄は任意のため常に成立する（Q22915）
     discardAndFireSummonAsSkill: () => true,
     // 「次の【煌革命】までの間、相手はリフレッシュステップとアタックステップを入れ替えて行う」（BS42-X05-3）
@@ -871,7 +875,7 @@ const anyCapacity = (state: GameState, owner: PlayerId, self: CardInstance | nul
         return Math.min(state.players[owner].hand.filter((id) => matchesPick(id, cost.pick, zoneCardCostAs(state, owner, getCard(id), "hand"), undefined, state, owner, undefined, "hand")).length, cost.upTo ?? Infinity)
     }
     if (cost.type === "takeGrandwalkerCores" && cost.upTo === true) {
-        const matches = matchingGrandwalkers(state, owner, cost.pick)
+        const matches = matchingGrandwalkers(state, owner, cost.pick, self)
         if (matches.length === 0) return 0
         const takeables = matches.map((m) => grandwalkerTakeableCores(state, m.pid, m.inst, cost.to, owner))
         const maxByShare = cost.share === "spread" ? takeables.reduce((a, b) => a + b, 0) : Math.max(...takeables)

@@ -24,6 +24,7 @@ import { withCoresGainedCount } from "./eventCards"
 import { fireFieldEventTriggers, queueHandReduced, type FieldEventExtraItem, type LifeLossCause } from "./fieldEventTriggers"
 import { canPayFreeSummonSurcharge } from "./summonSurcharge"
 import { matchesPick } from "./actions/revealAction"
+import { tryOfferHandUseNegate } from "./magic/negate"
 import { doKourinByMode } from "./keywords/kourin"
 import { effectMagicUseDenial, useMagicByEffect } from "./magic/effectUse"
 import { canPayMagicFreeUseSurcharge, payMagicFreeUseSurcharge } from "./magic/freeUseSurcharge"
@@ -448,7 +449,11 @@ type ApplyResult = "summoned" | "failed" | "failedAfterReturn"
 
 // 確認を出したあとに手札/トラッシュから失われていた場合やコストのアタッカーが場を離れていた場合は何もしない。
 // 戻り値は召喚が成立したか（非対話で次の候補を試す判定と、残り候補へ進む判定に使う）
-export function applyHandFreeSummon(state: GameState, info: HandFreeSummonInfo): boolean {
+export function applyHandFreeSummon(state: GameState, info: HandFreeSummonInfo, skipHandUseNegate?: true): boolean {
+    if ((info.zone ?? "hand") === "hand" && skipHandUseNegate !== true) {
+        const res = tryOfferHandUseNegate(state, info.pid, info.cardId, { kind: "handFreeSummon", info })
+        if (res === "asked" || res === "negated") return false
+    }
     const summoned = applyZoneCandidate(state, info) === "summoned"
     // 同じ出来事で候補すべてを提示する形は、召喚できたら残り候補へ進む
     // （辞退・失敗は applyZoneCandidate 側の declineHandFreeSummon が残りへ進める）
@@ -1735,6 +1740,20 @@ export function resolveHandFreeSummon(
             ...(returnOpponentSpiritAsCost === true ? { returnOpponentSpiritAsCost: true } : {}),
         })
         return
+    }
+    if (zone === "hand") {
+        const res = tryOfferHandUseNegate(state, pid, cardId, {
+            kind: "handFreeSummon",
+            info: {
+                pid,
+                cardId,
+                zone,
+                pay,
+                ...(then !== undefined ? { then } : {}),
+                ...(thenTargetInstanceId !== undefined ? { thenTargetInstanceId } : {}),
+            },
+        })
+        if (res === "asked" || res === "negated") return
     }
     const isPaid = isEffectPayPaid(pay)
     const directHost = combineHosts.length > 0 && !canPayHandSummon(state, pid, card, zone, pay, summonMinCores(state, pid, card)) ? combineHosts[0] : undefined
