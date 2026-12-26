@@ -131,7 +131,7 @@ console.log("=== 2. BS40-009 煌刃皇セブンソードタイガー（F26・e1/
         "p1",
         a,
         { type: "placeCores", from: "trash", to: "spirit", count: "all", spread: true, upTo: true, excludeSoulCore: true },
-        getCard(SEVEN).name,
+        undefined,
         ["red"],
         "spirit",
     )
@@ -155,7 +155,7 @@ console.log("=== 2. BS40-009 煌刃皇セブンソードタイガー（F26・e1/
         "p1",
         onlyHost,
         { type: "placeCores", from: "trash", to: "spirit", count: "all", spread: true, upTo: true, excludeSoulCore: true },
-        getCard(SEVEN).name,
+        undefined,
         ["red"],
         "spirit",
     )
@@ -169,14 +169,14 @@ console.log("=== 2. BS40-009 煌刃皇セブンソードタイガー（F26・e1/
     otherKourin.kourinOrigins = [MACH]
     const plain = putSpirit(s4, "p1", VANILLA, 1)
     refreshLevelAsOverrides(s4)
-    resolveAction(s4, "p2", null, { type: "return", to: "deckBottom", all: true }, "相手デッキ戻し", ["white"], "magic")
+    resolveAction(s4, "p2", null, { type: "return", to: "deckBottom", all: true }, undefined, ["white"], "magic")
     assert(s4.players.p1.field.spirits.some((x) => x.instanceId === seven.instanceId), "009-e3: 自身がデッキに戻らない")
     assert(s4.players.p1.field.spirits.some((x) => x.instanceId === otherKourin.instanceId), "009-e3: 別の【煌臨中】もデッキに戻らない")
     assert(!s4.players.p1.field.spirits.some((x) => x.instanceId === plain.instanceId), "009-e3: 【煌臨中】でないスピリットは戻る")
     // 煌臨元が無くなると戻るようになる
     delete seven.kourinOrigins
     refreshLevelAsOverrides(s4)
-    resolveAction(s4, "p2", null, { type: "return", to: "hand", all: true }, "相手手札戻し", ["white"], "magic")
+    resolveAction(s4, "p2", null, { type: "return", to: "hand", all: true }, undefined, ["white"], "magic")
     assert(!s4.players.p1.field.spirits.some((x) => x.instanceId === otherKourin.instanceId), "009-e3 動かない: 発生源が【煌臨中】でなくなれば戻る")
 }
 

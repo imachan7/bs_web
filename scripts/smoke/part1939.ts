@@ -129,27 +129,27 @@ console.log("=== 1. SD42-008 & BS43-X06: 相手による消滅/破壊時の無�
     const sOwnDest = game("1939-sd42-own-dest")
     sOwnDest.players.p1.hand = [KABUTO]
     const victim1 = put(sOwnDest, "p1", RED_SP1, 1)
-    resolveAction(sOwnDest, "p1", null, { type: "sequence", actions: [{ type: "destroy", side: "own", count: 1 }, { type: "settleDerived" }] }, "自壊", undefined, "spirit", victim1.instanceId)
+    resolveAction(sOwnDest, "p1", null, { type: "sequence", actions: [{ type: "destroy", side: "own", count: 1 }, { type: "settleDerived" }] }, undefined, undefined, "spirit", victim1.instanceId)
     assert(sOwnDest.players.p1.hand.includes(KABUTO), "SD42-008: 自分の効果の破壊では召喚されない")
 
     const sOwnVan = game("1939-sd42-own-van")
     sOwnVan.players.p1.hand = [KABUTO]
     const victim2 = put(sOwnVan, "p1", RED_SP1, 1)
-    resolveAction(sOwnVan, "p1", null, { type: "sequence", actions: [{ type: "removeCores", side: "own", from: ["spirit"], to: "reserve", target: "one", count: 1 }, { type: "settleDerived" }] }, "自消滅", undefined, "spirit", victim2.instanceId)
+    resolveAction(sOwnVan, "p1", null, { type: "sequence", actions: [{ type: "removeCores", side: "own", from: ["spirit"], to: "reserve", target: "one", count: 1 }, { type: "settleDerived" }] }, undefined, undefined, "spirit", victim2.instanceId)
     assert(sOwnVan.players.p1.hand.includes(KABUTO), "SD42-008: 自分の効果の消滅では召喚されない")
 
     // SD42-008: 相手の効果で消滅したら手札から無償召喚できる
     const sOppVan = game("1939-sd42-opp-van")
     sOppVan.players.p1.hand = [KABUTO]
     const victim3 = put(sOppVan, "p1", RED_SP1, 1)
-    resolveAction(sOppVan, "p2", null, { type: "sequence", actions: [{ type: "removeCores", from: ["spirit"], to: "reserve", target: "one", count: 1 }, { type: "settleDerived" }] }, "相手コア除去", undefined, "spirit", victim3.instanceId)
+    resolveAction(sOppVan, "p2", null, { type: "sequence", actions: [{ type: "removeCores", from: ["spirit"], to: "reserve", target: "one", count: 1 }, { type: "settleDerived" }] }, undefined, undefined, "spirit", victim3.instanceId)
     assert(sOppVan.players.p1.field.spirits.some((sp) => sp.cardId === KABUTO), "SD42-008: 相手の効果による消滅で手札から無償召喚された")
 
     // SD42-008: 相手の効果で破壊されても手札から無償召喚できる
     const sOppDest = game("1939-sd42-opp-dest")
     sOppDest.players.p1.hand = [KABUTO]
     const victim4 = put(sOppDest, "p1", RED_SP1, 1)
-    resolveAction(sOppDest, "p2", null, { type: "sequence", actions: [{ type: "destroy", count: 1 }, { type: "settleDerived" }] }, "相手破壊", undefined, "spirit", victim4.instanceId)
+    resolveAction(sOppDest, "p2", null, { type: "sequence", actions: [{ type: "destroy", count: 1 }, { type: "settleDerived" }] }, undefined, undefined, "spirit", victim4.instanceId)
     assert(sOppDest.players.p1.field.spirits.some((sp) => sp.cardId === KABUTO), "SD42-008: 相手の効果による破壊で手札から無償召喚された")
 
     // BP比べで相手に破壊されたとき：SD42-008 は出ず、BS43-X06 は出る
@@ -196,26 +196,26 @@ console.log("=== 1. SD42-008 & BS43-X06: 相手による消滅/破壊時の無�
     const sX06Hand = game("1939-x06-hand")
     sX06Hand.players.p1.hand = [WALRUS]
     const blue1 = put(sX06Hand, "p1", BLUE_SP3, 1)
-    resolveAction(sX06Hand, "p2", null, { type: "sequence", actions: [{ type: "removeCores", from: ["spirit"], to: "reserve", target: "one", count: 1 }, { type: "settleDerived" }] }, "相手コア除去", undefined, "spirit", blue1.instanceId)
+    resolveAction(sX06Hand, "p2", null, { type: "sequence", actions: [{ type: "removeCores", from: ["spirit"], to: "reserve", target: "one", count: 1 }, { type: "settleDerived" }] }, undefined, undefined, "spirit", blue1.instanceId)
     assert(sX06Hand.players.p1.hand.includes(WALRUS) && !sX06Hand.players.p1.field.spirits.some((sp) => sp.cardId === WALRUS), "BS43-X06: 手札からは召喚されない")
 
     // BS43-X06: 手元からは相手による青スピリット消滅で無償召喚（自分の効果消滅や非青では出ない）
     const sX06Own = game("1939-x06-own")
     sX06Own.players.p1.tegamoto = [WALRUS]
     const blueOwn = put(sX06Own, "p1", BLUE_SP3, 1)
-    resolveAction(sX06Own, "p1", null, { type: "sequence", actions: [{ type: "removeCores", side: "own", from: ["spirit"], to: "reserve", target: "one", count: 1 }, { type: "settleDerived" }] }, "自消滅", undefined, "spirit", blueOwn.instanceId)
+    resolveAction(sX06Own, "p1", null, { type: "sequence", actions: [{ type: "removeCores", side: "own", from: ["spirit"], to: "reserve", target: "one", count: 1 }, { type: "settleDerived" }] }, undefined, undefined, "spirit", blueOwn.instanceId)
     assert(sX06Own.players.p1.tegamoto.includes(WALRUS), "BS43-X06: 自分の効果の消滅では出ない")
 
     const sX06Red = game("1939-x06-red")
     sX06Red.players.p1.tegamoto = [WALRUS]
     const redVic = put(sX06Red, "p1", RED_SP1, 1)
-    resolveAction(sX06Red, "p2", null, { type: "sequence", actions: [{ type: "destroy", count: 1 }, { type: "settleDerived" }] }, "相手破壊", undefined, "spirit", redVic.instanceId)
+    resolveAction(sX06Red, "p2", null, { type: "sequence", actions: [{ type: "destroy", count: 1 }, { type: "settleDerived" }] }, undefined, undefined, "spirit", redVic.instanceId)
     assert(sX06Red.players.p1.tegamoto.includes(WALRUS), "BS43-X06: 青以外では出ない")
 
     const sX06Ok = game("1939-x06-ok")
     sX06Ok.players.p1.tegamoto = [WALRUS]
     const blueOk = put(sX06Ok, "p1", BLUE_SP3, 1)
-    resolveAction(sX06Ok, "p2", null, { type: "sequence", actions: [{ type: "removeCores", from: ["spirit"], to: "reserve", target: "one", count: 1 }, { type: "settleDerived" }] }, "相手コア除去", undefined, "spirit", blueOk.instanceId)
+    resolveAction(sX06Ok, "p2", null, { type: "sequence", actions: [{ type: "removeCores", from: ["spirit"], to: "reserve", target: "one", count: 1 }, { type: "settleDerived" }] }, undefined, undefined, "spirit", blueOk.instanceId)
     assert(sX06Ok.players.p1.field.spirits.some((sp) => sp.cardId === WALRUS) && sX06Ok.players.p1.tegamoto.length === 0, "BS43-X06: 相手による青スピリット消滅で手元から無償召喚")
 
     // BS43-X06-e2: アクセル（コスト3以下すべて＋コスト5以上1体破壊→手元へ）
@@ -472,7 +472,7 @@ console.log("=== 7. BS43-RVX04: Sバースト＋アタック時BP勝ちでスピ
     put(s, "p2", RED_SP1, 1, false) // 疲労させる→破壊
     put(s, "p2", RED_SP4, 1, true) // すでに疲労→破壊
     const resBefore = s.players.p1.reserve
-    resolveAction(s, "p2", null, { type: "sequence", actions: [{ type: "lifeCrush", dest: "reserve", count: 1 }, { type: "settleDerived" }] }, "ライフ減")
+    resolveAction(s, "p2", null, { type: "sequence", actions: [{ type: "lifeCrush", dest: "reserve", count: 1 }, { type: "settleDerived" }] }, undefined)
     applyDeclaredBursts(s)
     assert(s.players.p1.field.spirits.some((sp) => sp.cardId === DESTAUROS), "BS43-RVX04-e1: ライフ3以下でバーストから無償召喚")
     assert(s.players.p2.field.spirits.length === 0, "BS43-RVX04-e1: 疲労状態の相手スピリットすべてを破壊")
@@ -521,11 +521,11 @@ console.log("=== 8. BS43-078: ジークフリード煌臨で同色S/U/N破壊＋
     assert(s.players.p2.field.spirits.some((sp) => sp.instanceId === oppBlue.instanceId), "青スピリットは無傷")
 
     // e2: 古竜がいるときに相手破壊→疲労状態で残る（Lv1では残らない）
-    resolveAction(s, "p2", null, { type: "sequence", actions: [{ type: "destroy", nexus: "only", count: 1 }, { type: "settleDerived" }] }, "相手ネクサス破壊", undefined, "spirit", nx.instanceId)
+    resolveAction(s, "p2", null, { type: "sequence", actions: [{ type: "destroy", nexus: "only", count: 1 }, { type: "settleDerived" }] }, undefined, undefined, "spirit", nx.instanceId)
     assert(s.players.p1.field.nexuses.some((n) => n.instanceId === nx.instanceId) && nx.isRested, "BS43-078-e2: 古竜がいるのでLv2で疲労状態で残った")
     nx.cores = 0 // Lv1
     nx.isRested = false
-    resolveAction(s, "p2", null, { type: "sequence", actions: [{ type: "destroy", nexus: "only", count: 1 }, { type: "settleDerived" }] }, "相手ネクサス破壊2", undefined, "spirit", nx.instanceId)
+    resolveAction(s, "p2", null, { type: "sequence", actions: [{ type: "destroy", nexus: "only", count: 1 }, { type: "settleDerived" }] }, undefined, undefined, "spirit", nx.instanceId)
     assert(!s.players.p1.field.nexuses.some((n) => n.instanceId === nx.instanceId), "BS43-078-e2: Lv1では残らない")
 }
 
@@ -718,7 +718,7 @@ console.log("=== 13. BS43-RV008: 上限6枚オープン（必須場面#13: 6枚�
 
     // e2: 破壊時も同様に動く
     const amonInst = sMiss.players.p1.field.spirits[0]!
-    resolveAction(sMiss, "p2", null, { type: "sequence", actions: [{ type: "destroy", count: 1 }, { type: "settleDerived" }] }, "相手破壊", undefined, "spirit", amonInst.instanceId)
+    resolveAction(sMiss, "p2", null, { type: "sequence", actions: [{ type: "destroy", count: 1 }, { type: "settleDerived" }] }, undefined, undefined, "spirit", amonInst.instanceId)
     assert(sMiss.players.p1.hand.includes(SPHINX), "BS43-RV008-e2: 破壊時で1枚目の虚神を手札に加えた")
 
     // e3: Lv2で虚神の《煌臨》条件を《コスト3以上＆Lv1以上》に置換できる（Lv1では置換不可）
