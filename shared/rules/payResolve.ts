@@ -181,7 +181,13 @@ export function payActionSupportedForShared(action: EffectAction, hasCounted = f
             // revealOpen より後ろはオープンした中身で決まり canPayResolveShared も revealOpen までしか見ない
             const open = action.actions.findIndex((a) => a.type === "revealOpen")
             const head = open < 0 ? action.actions : action.actions.slice(0, open + 1)
-            return head.every((a) => payActionSupportedForShared(a, hasCounted))
+            return head.every((a, i) => {
+                // 同じ sequence の前の処理（bpMinus onlyRecordNewlyZero 等）が記録した対象だけを破壊する形
+                // （BSC33-052-2）。記録は sequence の中で作られるので、候補の有無は前の処理で判定できる。
+                // canPayResolveShared の sequence も同じ形を素通しする
+                if (i > 0 && a.type === "destroy" && a.filter?.lastTarget === true && Object.keys(a.filter).length === 1) return true
+                return payActionSupportedForShared(a, hasCounted)
+            })
         }
         case "revealOpen":
             return true
