@@ -126,7 +126,7 @@ console.log("=== #3 grantTrigger targetFilter.kinds (BS27-056 / BSC17-008) ===")
     const blocker = putUlt(s, "p1", "BSC17-008", 2)
     const e3 = getCard("BSC17-008").effects.find((e) => e.id === "BSC17-008-e3")
     assert(e3 !== undefined && e3.kind === "triggered", "#3 BSC17-008-e3 存在確認")
-    if (e3 && e3.kind === "triggered") resolveAction(s, "p1", blocker, e3.action, "アルティメット・サンク・シャイン")
+    if (e3 && e3.kind === "triggered") resolveAction(s, "p1", blocker, e3.action, undefined)
     const oppSp = putSpirit(s, "p2", VANILLA, 1)
     const oppUlt = putUlt(s, "p2", "BS24-065", 1)
     // スピリットにバトル勝利 → ライフ減少あり
@@ -142,7 +142,7 @@ console.log("=== #3 grantTrigger targetFilter.kinds (BS27-056 / BSC17-008) ===")
     const blocker2 = putUlt(s2, "p1", "BS27-056", 2)
     const ve2 = getCard("BS27-056").effects.find((e) => e.id === "BS27-056-e2")
     assert(ve2 !== undefined && ve2.kind === "triggered", "#3 BS27-056-e2 存在確認")
-    if (ve2 && ve2.kind === "triggered") resolveAction(s2, "p1", blocker2, ve2.action, "アルティメット・ヴォルス")
+    if (ve2 && ve2.kind === "triggered") resolveAction(s2, "p1", blocker2, ve2.action, undefined)
     const oppUlt2 = putUlt(s2, "p2", "BS24-065", 1)
     const lifeBefore2 = s2.players.p2.life
     fireTrigger(s2, "p1", blocker2, "onBattleWin", "blocker", undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, oppUlt2.instanceId)
@@ -157,11 +157,11 @@ console.log("=== #4, #13, #14, #20 setBurstFromHand pick (BS33-006 / BS35-075) =
     assert(e2 !== undefined && e2.kind === "triggered", "#4 BS33-006-e2 存在確認")
     // 不一致（マジックのバースト・同名センゴクコンドル）のみ → セットされない
     s.players.p1.trashCards = ["BS14-091", "BS33-006"]
-    if (e2 && e2.kind === "triggered") resolveAction(s, "p1", condor, e2.action, "センゴクコンドル")
+    if (e2 && e2.kind === "triggered") resolveAction(s, "p1", condor, e2.action, undefined)
     assert(!s.players.p1.burstSet, "#4/#14 BS33-006 マジック・同名はセットできない")
     // 一致（別名のスピリットバースト） → セットされる
     s.players.p1.trashCards = ["BS14-010"]
-    if (e2 && e2.kind === "triggered") resolveAction(s, "p1", condor, e2.action, "センゴクコンドル")
+    if (e2 && e2.kind === "triggered") resolveAction(s, "p1", condor, e2.action, undefined)
     assert(s.players.p1.burstSet && s.players.p1.burst === "BS14-010", "#4 BS33-006 該当スピリットバーストはセットできる")
 
     // Sバースト持ちスピリット → セットされる
@@ -171,11 +171,11 @@ console.log("=== #4, #13, #14, #20 setBurstFromHand pick (BS33-006 / BS35-075) =
     assert(pe2 !== undefined && pe2.kind === "step", "#20 BS35-075-e2 存在確認")
     // 通常バーストのみ → hasSBurst:true なのでセットされない
     s2.players.p1.trashCards = ["BS14-010"]
-    if (pe2 && pe2.kind === "step") resolveAction(s2, "p1", palace, pe2.action, "No.4 パレスキャッスル")
+    if (pe2 && pe2.kind === "step") resolveAction(s2, "p1", palace, pe2.action, undefined)
     assert(!s2.players.p1.burstSet, "#20 BS35-075 通常バーストはセットできない")
     // Sバースト持ちスピリット → セットされる
     s2.players.p1.trashCards = ["BS32-007"]
-    if (pe2 && pe2.kind === "step") resolveAction(s2, "p1", palace, pe2.action, "No.4 パレスキャッスル")
+    if (pe2 && pe2.kind === "step") resolveAction(s2, "p1", palace, pe2.action, undefined)
     assert(s2.players.p1.burstSet && s2.players.p1.burst === "BS32-007", "#20 BS35-075 Sバースト持ちスピリットはセットできる")
 }
 
@@ -187,7 +187,7 @@ console.log("=== #5 moveCards pick.cost (BS11-007-e1) ===")
     assert(e1 !== undefined && e1.kind === "triggered", "#5 BS11-007-e1 存在確認")
     // コスト5星竜（合う）とコスト8星竜（合わない）をデッキトップに積む
     s.players.p1.deck.unshift("BS06-009", "BS09-X35", VANILLA)
-    if (e1 && e1.kind === "triggered") resolveAction(s, "p1", helios, e1.action, "輝龍皇ヘリオスドラゴン")
+    if (e1 && e1.kind === "triggered") resolveAction(s, "p1", helios, e1.action, undefined)
     assert(s.players.p1.field.spirits.some((sp) => sp.cardId === "BS06-009"), "#5 BS11-007 コスト7以下の星竜は召喚される")
     assert(!s.players.p1.field.spirits.some((sp) => sp.cardId === "BS09-X35"), "#5 BS11-007 コスト8の星竜は召喚されない")
 }
@@ -375,7 +375,7 @@ console.log("=== #24, #25 moveCards countCounter pick.cardType / pick.color (BS3
     s.players.p1.trashCards = ["BS01-001", "BS01-123", "BS01-027"]
     if (e1 && e1.kind === "triggered") {
         putSpirit(s, "p2", VANILLA, 2)
-        resolveAction(s, "p1", denial, e1.action, "獄土の魔導師ディナイアル")
+        resolveAction(s, "p1", denial, e1.action, undefined)
     }
     assert(s.players.p1.field.spirits.some((sp) => sp.cardId === "BS01-027"), "#24/#25 BS38-051 紫スピリットは召喚される")
     assert(!s.players.p1.field.spirits.some((sp) => sp.cardId === "BS01-001"), "#25 BS38-051 赤スピリットは召喚されない")
