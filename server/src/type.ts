@@ -161,6 +161,7 @@ export type TriggerEvent =
     | "onRefreshed" // このスピリットが回復したとき（疲労状態から回復状態になった瞬間。リフレッシュステップ・効果による回復のいずれからも発火。BS07神凰兵フェニックス・ゴレム）
     | "onTenshoTarget" // このスピリットが【転召】の対象（生贄）になったとき（dumpAllCoresTenshoの唯一の解決点から発火。tenshoCoreSubstituteで疲労を選んだ場合も含め必ず発火する。BS08天使オリフィア）
     | "onKourin" // 『このスピリットの煌臨時』（BS39-XX01。KOURIN.md §2：召喚時の経路には乗せない）
+    | "onLeaveField" // 「このスピリットがフィールドを離れるとき」（破壊・消滅・バウンス・陣営不問。G46-10・BS46-072）
 
  // 自分のスピリットがキーワードラベルを持つ起動効果（kind:"activated"+effect.keyword）を
     // **解決したとき**（doActivateAbility のコスト支払い・効果解決が済んだ後から発火。不発・選択待ちに入った

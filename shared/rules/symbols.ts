@@ -127,11 +127,21 @@ function symbolUnitsOf(inst: CardInstance, forSummon = false, summonedCard?: Car
                 : fixed.map((s): SymbolMark[] => (typeof s === "string" ? [s] : [...s.anyOf]))
         return { units: applyUltimateFix(units), fixed: true }
     }
+    const summonAdded: SymbolMark[][] = forSummon && inst.symbolsAddedForSummonReduction !== undefined
+        ? inst.symbolsAddedForSummonReduction
+              .filter((s) =>
+                  s.pick !== undefined
+                      ? summonedCard !== undefined && cardMatchesSummonPick(summonedCard, s.pick)
+                      : summonedCard === undefined || summonedCard.type === "spirit",
+              )
+              .map((s): SymbolMark[] => (typeof s.color === "string" ? [s.color] : [...s.color.anyOf]))
+        : []
     // 合体しているブレイヴのシンボルが加わる（BRAVE.md §3）。混色でも合成するだけ（§12.2）
     const units: SymbolMark[][] = [
         ...card(inst.cardId).symbol.map((s): SymbolMark[] => [s]),
         ...(inst.braveComposite?.symbols ?? []).map((s): SymbolMark[] => [s]),
         ...(inst.symbolsAddedContinuous ?? []).map((s): SymbolMark[] => (typeof s === "string" ? [s] : [...s.anyOf])),
+        ...summonAdded,
         ...(inst.timedSymbolsAdded ?? []).map((s): SymbolMark[] => (typeof s === "string" ? [s] : [...s.anyOf])),
     ]
     for (const c of inst.timedSymbolLoss ?? []) {

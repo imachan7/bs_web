@@ -18,12 +18,13 @@ import { normalReserveOf, placeSoulCoreOnSummoned } from "../soulCore"
 import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
 import type { CardInstance, CardPick, EffectAction, GameState, Keyword, KeywordResolvedRecord, PlayerId, PlayerState } from "../../type"
 import { createInstance, currentLevel, getCard, log, summonMinCores, pushResumeFrames, resolveInOrder, suspend } from "../GameState"
-import { anyDeckOpenItems, deckOpenSourceFromCtx, offerAnyDeckOpenToHand, openedByEntries, openedBySourceEntries, stepAnyDeckOpenToHand } from "../keywords/openedBy"
+import { anyDeckOpenItems, deckOpenSourceFromCtx, offerAnyDeckOpenToHand, openedByEntries, openedByGrandwalkerSkillEntries, openedBySourceEntries, stepAnyDeckOpenToHand } from "../keywords/openedBy"
 import { makeOpenBothAccelDeclareAction, makeRevealedAccelDeclareAction, stepDeclareRevealedAccel } from "../keywords/revealedAccel"
 import { startOpenBothSummonAfter } from "./openBothSummon"
 import { withKeywordResolvedRecord } from "../keywords/keywordResolved"
 import { isDeckIndexFaceUp, onDeckInsertAt, onDeckRemoveAt, onDeckRemoveTop } from "../zones/deckFaceUp"
 import { pushDeckBottomWithTegamotoOffer } from "../zones/deckBottomToTegamoto"
+import { offerMilledSourceToHand } from "../zones/mill"
 import { notifyCardsPutToTrashByEffect } from "../zones/putToTrash"
 import { countEffectCounter, emitEvent, payAutoPlan, payCost, payCostWithSoul, fireSummonSequence, countSummonThisTurn, fireSummonTrigger, notifyHandGained, requestChoice, resolveTensho } from "../EffectModules"
 import { fireNexusDeployed } from "../fieldEventTriggers"
@@ -659,7 +660,12 @@ const revealRestHandler: ActionHandler<"revealRest"> = (ctx, action) => {
                 log(state, `${destPlayer.name}は残り${ids.length}枚を手札に加えた。`)
             }
         }
+        const fromHand = zone?.fromHand === true
         if (zone) delete state.revealedCards
+        // オープン後の破棄で反応する効果（alsoFromRevealed:true）だけを候補にする（BS46-091/092/094/095。Q25600・Q256）
+        if (rest === "trash" && !fromHand && action.openedBurstDiscard !== true && ids.length > 0) {
+            offerMilledSourceToHand(state, action.destPid, ids, deckOpenSourceFromCtx(ctx), false, "revealed")
+        }
         return
     }
     // deckTop／deckBottom：戻す順番を1回で選ばせる（使用者(ctx.owner)が選ぶ。公開したのが相手のデッキでも同じ。#1784。
@@ -788,6 +794,7 @@ const revealOpenHandler: ActionHandler<"revealOpen"> = (ctx, action) => {
         pid: srcPid,
         cardIds: revealed,
         ...(action.keyword !== undefined ? { openedKeyword: action.keyword } : {}),
+        ...(ctx.fromGrandwalkerSkill !== undefined && from !== "burst" ? { openedByGrandwalkerSkill: { ownerPid: owner, name: ctx.fromGrandwalkerSkill } } : {}),
     }
     emitEvent(state, { type: "reveal", pid: srcPid, cardIds: [...revealed] })
     if (action.destroySelfIf && revealed.some((id) => matchesPick(id, action.destroySelfIf, undefined, ctx.sourceCardId, state, srcPid, self, "revealed"))) ctx.resolve({ type: "destroy", target: "self", count: 1 })
@@ -836,6 +843,16 @@ const revealOpenHandler: ActionHandler<"revealOpen"> = (ctx, action) => {
         // 召喚する対象の指定（後続の moveCards）より前に宣言を取り、発揮は派生の束へ積む
         const declare = makeRevealedAccelDeclareAction(ctx, revealed.map((cardId, index) => ({ pid: srcPid, cardId, index })))
         if (declare !== null) postOpen.push({ action: declare })
+    }
+    if (from !== "burst" && ctx.fromGrandwalkerSkill !== undefined && !state.pendingChoice) {
+        const gwName = ctx.fromGrandwalkerSkill
+        for (const cardId of revealed) {
+            for (const entry of openedByGrandwalkerSkillEntries(cardId, gwName, owner, srcPid)) {
+                if (entry.timing !== "immediate") continue
+                noteCoverage(entry, "openedBy")
+                postOpen.push({ action: entry.action, sourceCardId: cardId })
+            }
+        }
     }
     if (postOpen.length > 0) {
         resolveInOrder(state, postOpen, {

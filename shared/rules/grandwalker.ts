@@ -1,7 +1,7 @@
 // ネクサスの種類（普通・創界神）が共通して持つ決まり。カードの効果ではなくルールなので、効果を無効にされても変わらない（Q632）。
 // 種類を足すときはここに1行足す。カードの effects や個別の処理には書かない
 import type { CardInstance, EffectAction, GrandwalkerCoreTo, GrandwalkerEffectDef, GrandwalkerPick, NexusKind, PlayerId } from "../../server/src/type"
-import type { Board, BoardPlayer } from "../board"
+import type { Board } from "../board"
 import { card } from "../cardDb"
 import { noteCoverage } from "../coverage"
 import { normalCoresOn } from "./coreGate"
@@ -114,9 +114,33 @@ export function grandwalkerCoreRoom(gw: CardInstance): number {
     return typeof limit === "number" ? Math.max(0, limit - gw.cores) : Infinity
 }
 
-// この創界神ネクサスから to へ動かせるコア数。[ソウルコア]はボイドに置けないので数えない（Q22727）
-export function grandwalkerTakeableCores(player: BoardPlayer, gw: CardInstance, to: GrandwalkerCoreTo): number {
-    return to === "void" ? normalCoresOn(player, gw) : gw.cores
+// G47-3（BS47-029 Lv2 floor:4／BS47-082 Lv5 floor:5）：自分の指定名創界神ネクサスが相手の効果で下回れないコア下限
+function grandwalkerCoreFloorByOpponent(board: Board, gwOwner: PlayerId, gw: CardInstance, actorPid: PlayerId): number {
+    if (actorPid === gwOwner) return 0
+    let maxFloor = 0
+    for (const src of effectSources(board, gwOwner)) {
+        const srcLv = currentLevel(src).level
+        for (const e of card(src.cardId).effects) {
+            if (e.kind !== "globalConstraint" || e.constraint.type !== "grandwalkerCoreFloorByOpponent") continue
+            if (!entryActive(board, gwOwner, src, e, srcLv)) continue
+            if (e.phase !== undefined && board.phase !== e.phase) continue
+            if (e.turn === "own" && board.turnPlayer !== gwOwner) continue
+            if (e.turn === "opponent" && board.turnPlayer === gwOwner) continue
+            if (!cardNameIs(gw, e.constraint.name)) continue
+            noteCoverage(e, "globalConstraint")
+            if (e.constraint.floor > maxFloor) maxFloor = e.constraint.floor
+        }
+    }
+    return maxFloor
+}
+
+// この創界神ネクサスから to へ動かせるコア数。[ソウルコア]はボイドに置けないので数えない（Q22727）。
+// 相手の効果による除去では grandwalkerCoreFloorByOpponent の下限を下回る分は取れない（G47-3）
+export function grandwalkerTakeableCores(board: Board, gwOwner: PlayerId, gw: CardInstance, to: GrandwalkerCoreTo, actorPid: PlayerId): number {
+    const player = board.players[gwOwner]
+    const base = to === "void" ? normalCoresOn(player, gw) : gw.cores
+    const floor = grandwalkerCoreFloorByOpponent(board, gwOwner, gw, actorPid)
+    return floor > 0 ? Math.max(0, Math.min(base, gw.cores - floor)) : base
 }
 
 // 創界神ネクサス1つが GrandwalkerPick に合うか。色・系統・カード名・Lv は場の今の値で見る。離れる待機中は外す
@@ -148,4 +172,12 @@ export function matchingGrandwalkers(board: Board, pid: PlayerId, pick: Grandwal
         }
     }
     return out
+}
+
+// 解決中の効果が指定名の創界神ネクサスの【神技】か（G46-6・BS47-019／G47-9・BS47-041）
+export function isGrandwalkerSkillEffect(cardId: string | undefined, effectDefId: string | undefined, gwName: string): boolean {
+    if (cardId === undefined || effectDefId === undefined) return false
+    const c = card(cardId)
+    if (c.nexusKind !== "grandwalker" || c.name !== gwName) return false
+    return c.effects.some((e) => e.id === effectDefId && e.kind === "activated" && (e as GrandwalkerEffectDef).ability === "skill")
 }

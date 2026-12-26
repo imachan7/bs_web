@@ -25,7 +25,7 @@ import { effectiveCost } from "../cost"
 import { braveCombineCandidates, combineOwnBraveCandidates } from "../summon"
 import { summonVoidToll } from "./summonToll"
 import { summonMinCores } from "./summonLevelCost"
-import { uTriggerDestroyBpBonusOn, activeConstraints, canDiscardHand, canExhaustNexus, cantBounceActive, costExhaustLocked, handCardBanned, hasGlobalConstraint, zoneSpiritEffectsDisabled, mustBeAttackTargetIds, timedAllFlashLocked, timedFlashLocked, timedKeywords, timedPlayerRules } from "./constraints"
+import { uTriggerDestroyBpBonusOn, activeConstraints, activeConstraintsWithSource, canDiscardHand, canExhaustNexus, cantBounceActive, costExhaustLocked, handCardBanned, hasGlobalConstraint, zoneSpiritEffectsDisabled, mustBeAttackTargetIds, timedAllFlashLocked, timedFlashLocked, timedKeywords, timedPlayerRules } from "./constraints"
 import { cardFamilies, cardHasFamily, hasContinuousKeywordGrant, matchesFamilyFilter, spiritHasKeyword } from "./keywordState"
 import { fieldCandidates, matchesTarget } from "./targetFilter"
 import { destroyBonusSourceColorOk } from "./targetCandidates"
@@ -827,12 +827,28 @@ export function directAttackFilter(
     return filter
 }
 
-// アタック宣言時に疲労せずにアタックできるか（noExhaustOnAttack。BS39-032 癸の獣戦艦キングオックス5世）。
-// 宣言前の判定なので、ターンの最初のアタックは attacksThisTurn === 0（Q6249・Q6324）
+// アタック宣言時に疲労せずにアタックできるか（noExhaustOnAttack。BS39-032 癸の獣戦艦キングオックス5世・BS46-CP02 烈火 幸村）。
+// 宣言前の判定なので、ターンの最初のアタックは attacksThisTurn === 0（Q6249・Q6324）。
+// oncePerTurn:true は発生源ごとにターン1回（triggeredUsedTurn で消費を管理。G46-19）
+export function noExhaustOnAttackSource(board: Board, pid: PlayerId, inst: CardInstance): { sourceInstanceId: string; effectId: string } | "always" | null {
+    const p = board.players[pid]
+    for (const entry of activeConstraintsWithSource(board, pid, inst)) {
+        const c = entry.constraint
+        if (c.type !== "noExhaustOnAttack") continue
+        if (c.firstAttackOfTurnOnly && board.attacksThisTurn > 0) continue
+        if (c.oncePerTurn) {
+            const eid = entry.effectId ?? "noExhaustOnAttack"
+            const src = [...battlers(p), ...nexusInstances(p), ...p.field.combinedBraves].find((x) => x.instanceId === entry.sourceInstanceId)
+            if (src && src.triggeredUsedTurn?.[eid] === board.turn) continue
+            return { sourceInstanceId: entry.sourceInstanceId, effectId: eid }
+        }
+        return "always"
+    }
+    return null
+}
+
 export function noExhaustOnAttack(board: Board, pid: PlayerId, inst: CardInstance): boolean {
-    return activeConstraints(board, pid, inst).some(
-        (c) => c.type === "noExhaustOnAttack" && !(c.firstAttackOfTurnOnly && board.attacksThisTurn > 0),
-    )
+    return noExhaustOnAttackSource(board, pid, inst) !== null
 }
 
 // ---- 維持コア ----

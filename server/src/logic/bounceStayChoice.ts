@@ -11,7 +11,7 @@ import { canPayDiscardUnderOne, canPayTrashNonSoulOneToLife, canPayVoidOneToLife
 import { ownHandDiscardModFor } from "./actions/drawDiscard"
 import { queueHandReduced } from "./fieldEventTriggers"
 import { notifyCardsPutToTrashByEffect } from "./zones/putToTrash"
-import { canPayOwnLifeAnyToLeaving, startOwnLifeAnyToLeaving } from "./reviveLifeDistribute"
+import { canPayCoresToLeaving, startCoresToLeaving } from "./reviveCoreDistribute"
 
 type ReviveEffect = Extract<EffectDef, { kind: "reviveOnDestroy" }>
 
@@ -55,7 +55,7 @@ function canPayBounceStayCost(state: GameState, ownerPid: PlayerId, inst: CardIn
     if (cost.voidOneToSelf === true) return canPayVoidOneToSelf(state, ownerPid, inst, source) === null
     if (cost.voidOneToLife === true) return canPayVoidOneToLife(state, ownerPid, inst, source) === null
     if (cost.trashNonSoulOneToLife === true) return canPayTrashNonSoulOneToLife(state, ownerPid) === null
-    if (cost.ownLifeAnyToLeaving === true) return canPayOwnLifeAnyToLeaving(state, ownerPid, source)
+    if (cost.coresToLeaving !== undefined) return canPayCoresToLeaving(state, ownerPid, source, cost.coresToLeaving)
     if (cost.summonSpiritFromHand !== undefined) return summonSpiritFromHandCandidates(state, ownerPid, inst, source, effect).length > 0
     return false
 }
@@ -146,7 +146,8 @@ export function suspendBounceStayChoiceIfNeeded(
     while (true) {
         const offer = findBounceStayOffer(state, fresh, declined)
         if (!offer) return false
-        if (offer.effect.cost?.ownLifeAnyToLeaving === true) {
+        if (offer.effect.cost?.coresToLeaving !== undefined) {
+            const spec = offer.effect.cost.coresToLeaving
             const groupCandidates = fresh
                 .filter(
                     (m) =>
@@ -160,7 +161,7 @@ export function suspendBounceStayChoiceIfNeeded(
                 )
                 .map((m) => m.inst)
             if (!state.interactiveTargets) {
-                startOwnLifeAnyToLeaving(state, offer.ownerPid, offer.source, offer.effect, groupCandidates, { mode: "bounce", declined, ...(order !== undefined ? { order } : {}) })
+                startCoresToLeaving(state, offer.ownerPid, offer.source, offer.effect, spec, groupCandidates, { mode: "bounce", declined, ...(order !== undefined ? { order } : {}) })
                 const nextDeclined = [...declined]
                 for (const c of groupCandidates) {
                     const k = offerKey(c.instanceId, offer.source.instanceId, offer.effect.id)
@@ -173,7 +174,7 @@ export function suspendBounceStayChoiceIfNeeded(
                 queueBounceStayFlush(state, order, declined)
                 return true
             }
-            if (startOwnLifeAnyToLeaving(state, offer.ownerPid, offer.source, offer.effect, groupCandidates, { mode: "bounce", declined, ...(order !== undefined ? { order } : {}) })) {
+            if (startCoresToLeaving(state, offer.ownerPid, offer.source, offer.effect, spec, groupCandidates, { mode: "bounce", declined, ...(order !== undefined ? { order } : {}) })) {
                 return true
             }
             declined = [...declined, offer.key]

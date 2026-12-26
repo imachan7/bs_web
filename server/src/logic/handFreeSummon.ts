@@ -3,6 +3,7 @@ import { cardNameIs, handCardBanned, hostsOf, magicEffectsOf, matchesTarget, zon
 import { hasMagicRestriction } from "../../../shared/cost"
 import { bounceDenial as sharedBounceDenial } from "../../../shared/rules/bounceGate"
 import { trashCardEffectsDisabled } from "../../../shared/rules/constraints"
+import { isGrandwalkerSkillEffect } from "../../../shared/rules/grandwalker"
 import { kourinCheckCard } from "../../../shared/rules/kourin"
 import { isEffectPayPaid, resolveEffectPay } from "../../../shared/rules/effectPay"
 import { noteCoverage } from "../../../shared/coverage"
@@ -320,6 +321,9 @@ export function tryFreeSummonOnHandDiscard(
         if (by === "opponent") return sourcePid !== targetPid
         if (by === "ownEffect") return sourcePid === targetPid
         if (by === "any") return true
+        if (typeof by === "object" && "ownGrandwalkerSkill" in by) {
+            return sourcePid === targetPid && isGrandwalkerSkillEffect(state.currentEffectSource?.cardId, state.currentEffectSource?.effectDefId, by.ownGrandwalkerSkill)
+        }
         const _exhaustive: never = by
         throw new Error(`想定外の freeSummonFromHandOnDiscarded.by: ${String(_exhaustive)}`)
     }

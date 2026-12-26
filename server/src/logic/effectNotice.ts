@@ -27,6 +27,7 @@ const TRIGGERED: Record<string, { head?: RegExp; trig?: RegExp }> = {
     onLifeDealt: { trig: /ライフ/ },
     onTenshoTarget: { trig: /転召/ },
     onUnblocked: { trig: /ブロックされなかった/ },
+    onLeaveField: { trig: /フィールドを離れるとき/ },
 }
 
 const FIELD_EVENT: Record<string, RegExp> = {
