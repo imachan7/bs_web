@@ -39,7 +39,7 @@ import type { BraveCombineChoice, EffectAction, KeywordResolvedRecord, KourinByE
 
 export type InternalAction =
  // 次の3つの self は、《神託》・【神技】を発揮する創界神ネクサス。confirmed＝「〜しますか？」に「はい」と答えた後の再入
- | { type: "oracleArrival"; kind: OracleArrivalKind; confirmed?: true }
+ | { type: "oracleArrival"; kind: OracleArrivalKind; fromInstanceIds: string[]; confirmed?: true }
  | { type: "oracleDeploy"; confirmed?: true }
  | { type: "grandwalkerSkillActivated"; source: CardInstance } // source は支払う前の写し（解決の間に場を離れても主体として渡す）
  | { type: "handSwapWithFieldInternal"; handIndex: number; effectId: string } // 内部専用。kind:"handSwapWithField" で候補スピリットが2体以上のとき、対象選択（pendingChoice）から再開する（logic/handSwap.ts）
