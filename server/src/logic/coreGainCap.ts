@@ -69,11 +69,28 @@ export function takeCoreGainAllowance(
     return n
 }
 
+// F46-15（BS46-043）：actorPid が効果でライフに[ソウルコア]以外のコアを置けない状態か
+export function lifeNonSoulCoreBlockedByEffect(state: GameState, actorPid: PlayerId): string | null {
+    if (
+        hasGlobalConstraint(state, "noNonSoulCoreToLifeByEffect", (effect, srcPid) => {
+            if (effect.constraint.type !== "noNonSoulCoreToLifeByEffect") return false
+            return effect.constraint.side === "both" || srcPid !== actorPid
+        })
+    ) {
+        return "効果でライフに[ソウルコア]以外のコアを置けない"
+    }
+    return null
+}
+
 // コアを置くの問い合わせ（EFFECT_GATE.md §4 の 5j）：止める禁止の理由（無ければ null）。原因を問わない
-export function coreGainBlocked(state: GameState, from: string, to: string, srcColors?: Color[]): string | null {
+export function coreGainBlocked(state: GameState, from: string, to: string, srcColors?: Color[], actorPid?: PlayerId): string | null {
     if (to === "life") {
         if ((from === "void" || from === "reserve") && isEndStepLocked(state, "lifeChargeFromVoidOrReserve")) return "ボイド/リザーブからライフにコアを置けない"
         if (from === "void" && hasGlobalConstraint(state, "noVoidToLife")) return "ボイドからライフにコアを置けない"
+        if (actorPid !== undefined) {
+            const lifeBlocked = lifeNonSoulCoreBlockedByEffect(state, actorPid)
+            if (lifeBlocked !== null) return lifeBlocked
+        }
     }
     if (from === "void" && (to === "field" || to === "reserve") && state.phase !== "core" && hasGlobalConstraint(state, "voidCoreBlockedOutsideCoreStep")) {
         return "コアステップ以外はボイドからコアを置けない"
@@ -93,6 +110,6 @@ export function coreGainBlocked(state: GameState, from: string, to: string, srcC
 
 // 置いてよい個数（0〜count）。禁止と、黒き聖杯・魂の海塔の上限をまとめて見る。累計には足さない（足すのは takeCoreGainAllowance）
 export function coreGainAllowed(state: GameState, a: { pid: PlayerId; from: string; to: string; count: number; srcType?: CardType | undefined; srcColors?: Color[] | undefined }): number {
-    if (coreGainBlocked(state, a.from, a.to, a.srcColors)) return 0
+    if (coreGainBlocked(state, a.from, a.to, a.srcColors, a.pid)) return 0
     return Math.max(0, Math.min(a.count, coreGainAllowance(state, a.pid, a.srcType, a.from, a.to)))
 }
