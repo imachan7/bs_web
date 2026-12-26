@@ -542,6 +542,8 @@ function stackKourin(
                     optional: false,
                     action: { type: "kourinSoulChoiceInternal", cardId: kourinCardId, targetInstanceId, mode, godStage: "pickGrandwalker" },
                     selfInstanceId: target.instanceId,
+                    sourceCardId: kourinCardId,
+                    effectDefId: checked.effect.id,
                 })
                 return "pending"
             }
@@ -575,6 +577,8 @@ function stackKourin(
                         godGrandwalkerId: gw.instanceId,
                     },
                     selfInstanceId: target.instanceId,
+                    sourceCardId: kourinCardId,
+                    effectDefId: checked.effect.id,
                 })
                 return "pending"
             }
@@ -600,6 +604,8 @@ function stackKourin(
                     optional: false,
                     action: { type: "kourinSoulChoiceInternal", cardId: kourinCardId, targetInstanceId, mode, godStage: "payMethod" },
                     selfInstanceId: target.instanceId,
+                    sourceCardId: kourinCardId,
+                    effectDefId: checked.effect.id,
                     options: ["ソウルコアをトラッシュに置く", "創界神ネクサスのコア1個をスピリットに置く"],
                 })
                 return "pending"
@@ -656,6 +662,8 @@ function stackKourin(
                 optional: false,
                 action: { type: "kourinSoulChoiceInternal", cardId: kourinCardId, targetInstanceId, mode },
                 selfInstanceId: target.instanceId,
+                sourceCardId: kourinCardId,
+                effectDefId: checked.effect.id,
                 options,
             })
             return "pending"
@@ -679,6 +687,8 @@ function stackKourin(
                     optional: false,
                     action: { type: "kourinSoulChoiceInternal", cardId: kourinCardId, targetInstanceId, mode },
                     selfInstanceId: target.instanceId,
+                    sourceCardId: kourinCardId,
+                    effectDefId: checked.effect.id,
                     options: [
                         ...(canTrash ? ["トラッシュに置く"] : []),
                         ...(canLife ? ["ライフに置く"] : []),

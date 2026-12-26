@@ -56,6 +56,7 @@ const PHASE_LABELS: Record<string, string> = {
 const REMINDER_LINE_RE = /^[（(].*[)）]$/
 const COMBINED_HEAD_RE = /【(?:合体時|合体中|左合体時|右合体時|左合体中|右合体中)】/
 const BURST_HEAD_RE = /【S?バースト/
+const KOURIN_HEAD_RE = /^(?:フラッシュ|メイン)?《神?煌臨：/m
 const NON_KW_BADGE_RE = /^【(?:合体時|合体中|左合体時|右合体時|左合体中|右合体中|封印時|S?バースト[^】]*|召喚条件[^】]*|ミラージュ[^】]*)】$/
 
 function escapeRegex(s: string): string {
@@ -189,6 +190,10 @@ export function matchEffectSections(
         const nonBursts = candidates.filter((s) => !s.burst)
         if (nonBursts.length > 0) candidates = nonBursts
     }
+
+    // 《煌臨》《神煌臨》の行は、その効果だけの節（「フラッシュ」だけを見ると、手札から使う効果がこの節を引いてしまう）
+    const kourinSections = candidates.filter((s) => KOURIN_HEAD_RE.test(s.heading) === (entry.kind === "kourin"))
+    if (kourinSections.length > 0) candidates = kourinSections
 
     // 2. 合体時・合体中の見出し
     const whileCombined = "whileCombined" in entry ? entry.whileCombined : undefined
