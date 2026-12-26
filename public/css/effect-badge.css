@@ -126,6 +126,33 @@
     border: 1px solid #5c5c5c;
 }
 
+/* 《神託》：緑の渦の札。条件は右に続く黒い帯に黄色で書く（印刷では緑の線が文字の後ろを通るが、小さい字では取り消し線に見えるので下の縁に置く） */
+.kwb-oracle {
+    position: relative;
+    z-index: 0;
+    padding: 0 .65em;
+    margin-right: -.4em;
+    letter-spacing: .02em;
+    color: #fff6b8;
+    text-shadow: 0 0 2px #00211e, 0 0 3px #00211e, 0 1px 1px #00211e;
+}
+.kwb-oracle::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: -.16em 0;
+    border-radius: 50%;
+    border: 1px solid #c9fff4;
+    background: conic-gradient(from 200deg, #053f3a, #17a896 18%, #06544d 34%, #0b7f73 52%, #1fbda9 66%, #06544d 82%, #053f3a);
+}
+.kwb-oracle-cond {
+    padding-left: .65em;
+    background: #000;
+    color: #ffe100;
+    border: 1px solid #2c4a46;
+    border-bottom: 2px solid #0fa396;
+}
+
 /* 【チェンジ】：金の「C」の付いた札。コストと軽減シンボルは右に続く黒から赤への帯に書く */
 .kwb-change {
     background: linear-gradient(100deg, #1a0a08 0 30%, #7d1510 62%, #e0461a);
