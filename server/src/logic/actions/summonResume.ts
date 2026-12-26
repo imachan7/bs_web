@@ -3,7 +3,7 @@ import { cardHasFamily, matchesCostFilter } from "../../../../shared/rules"
 import { zoneCardCostAs } from "../../../../shared/cost"
 import { fireSummonSequence, fireSummonTrigger } from "../EffectModules"
 import { getCard } from "../GameState"
-import { finishSummonSequence, flushSummonBatch } from "../summon"
+import { finishSummonSequence, flushSummonBatch, resolveSummonBatchSequences } from "../summon"
 import { summonDenial } from "../summonGate"
 import { resolveSummonRepeatPaid } from "./summonRepeat"
 import type { ActionHandler, ActionRegistry } from "./types"
@@ -34,7 +34,13 @@ const summonSequenceHandler: ActionHandler<"summonSequence"> = (ctx, action) => 
     } else {
         // 「手札から召喚したとき」（fromHandOnly）の判定は、確認で止まった後も引き継ぐ
         if (action.fromHand === true) state.summoningFromHand = true
-        fireSummonSequence(state, owner, self, action.byFushi === true, action.paidWithSoulCore === true || ctx.paidWithSoulCore === true, action.bySokuAction === true, action.soulCoreTrashed === true, action.flashSummonEffectId, action.paidOriginalCost === true, action.exhaust, action.oppFreeSummonChecked === true, action.takeover, action.oracleHandled === true)
+        fireSummonSequence(state, owner, self, action.byFushi === true, action.paidWithSoulCore === true || ctx.paidWithSoulCore === true, action.bySokuAction === true, action.soulCoreTrashed === true, action.flashSummonEffectId, action.paidOriginalCost === true, action.exhaust, action.oppFreeSummonChecked === true, action.takeover, action.oracleHandled === true, action.summonActorPid === undefined ? undefined : {
+            actorPid: action.summonActorPid,
+            paid: action.summonPaid === true,
+            burst: action.summonBurst === true,
+            bySoku: action.bySokuAction === true,
+            ...(action.summonGroupId !== undefined ? { groupId: action.summonGroupId } : {}),
+        })
     }
 }
 
@@ -42,10 +48,15 @@ const summonBatchFlushHandler: ActionHandler<"summonBatchFlush"> = (ctx) => {
     flushSummonBatch(ctx.state, ctx.owner)
 }
 
+const summonBatchSequencesHandler: ActionHandler<"summonBatchSequences"> = (ctx, action) => {
+    resolveSummonBatchSequences(ctx.state, action.pid, action.entries, action.together, action.deployed)
+}
+
 const handlers = {
     summonBatchPaidInternal: summonBatchPaidInternalHandler,
     summonSequence: summonSequenceHandler,
     summonBatchFlush: summonBatchFlushHandler,
+    summonBatchSequences: summonBatchSequencesHandler,
 } satisfies Partial<ActionRegistry>
 
 export default handlers

@@ -1595,5 +1595,9 @@
   "{0}を外す": "Remove {0}",
   "消す": "Delete",
   "保存": "Save",
-  "使える商品を1つ以上選んでください": "Select at least one allowed set"
+  "使える商品を1つ以上選んでください": "Select at least one allowed set",
+  "{0}が {1} を【ゼロカウンター】で使用": "{0} used {1} with [Zero Counter]",
+  "ゼロカウンター発動": "Zero Counter activated",
+  "ゼロカウンター": "Zero Counter",
+  "無償召喚に割り込む": "Interrupt a free summon"
 }

@@ -3060,6 +3060,13 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `VanishPayAnswer`（型）
 - `vanishSaveFor`（fn）：消滅の直前（coreRemoval.ts の wouldDeplete の地点）で呼ぶ。true＝コアを置いて回復状態で残る（消滅しない）
 
+## server/src/logic/stepEnd.ts
+
+- `discardWaitingEffectsForStepEnd`（fn）：ステップ終了で捨てる解決待ち効果。提示済み【ゼロカウンター】は失わず手札に戻す。
+- `transitionAfterStepEnd`（fn）
+- `endCurrentStepHandler`（const）
+- `endCurrentStepTransitionHandler`（const）
+
 ## server/src/logic/stepTriggers.ts
 
 - `matchesBattleWinnerCondition`（fn）：バトルの勝者側プレイヤーのフィールド（ネクサス＋スピリット）を走査し、
@@ -3082,6 +3089,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `deployWithSummonBatch`（fn）：まとめて召喚している途中に、効果で同時に配置した創界神ネクサス。配置の誘発を全員が出そろうまで待たせ、同時に召喚したカードでは《神託》で置けないようにする（Q626）
 - `fireOracleOnSummon`（fn）：召喚の誘発を起こさない召喚（noSummonEffects・tensho:"asIfDone"）でも、《神託》は召喚時効果ではないので発揮する
 - `flushSummonBatch`（fn）：全員を場に出し終えたら、それぞれの召喚時効果をターンプレイヤーが選んだ順に発揮する。
+- `resolveSummonBatchSequences`（fn）
 - `countSummonThisTurn`（fn）：このターンの召喚回数を1つ進め、その召喚が何回目かを返す（BS31-091-1。スピリット・アルティメット・
 - `fireSummonSequence`（fn）
 - `collectSummonTriggerItems`（fn）：召喚時の誘発（自身の『召喚時』・付与された『召喚時』・場の「召喚されたとき」・手札誘発）を items へ集める。
@@ -3311,6 +3319,18 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `whenSummonedApplies`（fn）
 - `queueWhenSummoned`（fn）
+
+## server/src/logic/zeroCounter.ts
+
+- `ZeroCounterSubject`（型）
+- `zeroCounterEntryOf`（fn）
+- `zeroCounterCandidateUsable`（fn）
+- `zeroCounterCandidates`（fn）
+- `zeroCounterWindowItem`（fn）
+- `runZeroCounterWindow`（fn）
+- `resolveZeroCounterChoice`（fn）
+- `discardPresentedZeroCounters`（fn）
+- `zeroCounterWindowHandler`（const）
 
 ## server/src/logic/zoneCardCount.ts
 

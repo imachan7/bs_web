@@ -20,7 +20,15 @@ export type EffectDefCost =
           opponentSpiritVanishedThisTurn?: true // このターンに相手のスピリットが消滅（維持コア割れ）していたときだけ有効（state.spiritVanishedThisTurn）
           toOwnSpiritsCost?: number // 追加先を「コストNの自分のスピリットすべて」にする。該当する個体ごとに count 個ぶん足す（召喚中の軽減計算にだけ効く）
           toOwnSpiritsFamily?: FamilyFilter // 追加先を「この系統を持つ自分のスピリットすべて」にする（toOwnSpiritsCost の系統版。BS24-085）
-      }
+      } & (
+          | {
+                alsoToOwnName: string // 追加先を発生源自身＋自分のカード名:alsoToOwnName すべてにする（BS44-079-3。個体ごとに count 個ぶん足す）
+                mode?: never
+                toOwnSpiritsCost?: never
+                toOwnSpiritsFamily?: never
+            }
+          | { alsoToOwnName?: never }
+      )
     | {
           id: string
           kind: "fchangeCostAs" // 手札のこのカードは、自分の【Fチェンジ】の召喚候補を判定する時、自分か相手のライフが anyLifeAtMost 以下なら cost としても扱う（summon.ts の候補判定）

@@ -307,6 +307,8 @@ function scoreOptionChoice(view: GameView, me: PlayerId, choice: PendingChoice, 
     // 自身の効果と付与の効果の選択（#1213）は、AI では自身の効果に倒す
     if (choice.magicEntryChoice) return index === 0 ? 100 : 0
 
+    if (choice.zeroCounter) return 75 - Math.max(0, index)
+
     const act = choice.action as Record<string, any> | undefined
     if (act?.type === "uTrigger" || choice.prompt.includes("トリガーカウンター")) {
         return option === "使わない" ? 20 : 75 - Math.max(0, index)
