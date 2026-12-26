@@ -232,7 +232,14 @@ export function createAiPacer(onApply: (v: GameView) => void): AiPacer {
                 drainTimer = window.setTimeout(drain, wait)
                 return
             }
-            apply(queue.shift()!, true)
+            try {
+                apply(queue.shift()!, true)
+            } catch (e) {
+                // 1つの盤面の描画が落ちても、残りの盤面を出し続ける
+                draining = false
+                drainTimer = window.setTimeout(drain, 0)
+                throw e
+            }
         }
         draining = false
         clearWatchdog()
@@ -245,8 +252,8 @@ export function createAiPacer(onApply: (v: GameView) => void): AiPacer {
         watchdogTimer = window.setTimeout(() => {
             watchdogTimer = null
             if (queue.length === 0) return
-            if (isVfxQueueBusy()) return armWatchdog()
-            drain()
+            if (!isVfxQueueBusy()) drain()
+            if (queue.length > 0) armWatchdog()
         }, WATCHDOG_MS)
     }
 
