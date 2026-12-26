@@ -7,7 +7,7 @@
 import { noteCoverage } from "../../../../shared/coverage"
 import { unknownCondition } from "../../../../shared/unknownCondition"
 import { entryActive } from "../../../../shared/rules/effectStop"
-import { instIsKourin, kourinCheck, kourinCheckCard, kourinSoulByHandDiscardEffect, kourinSoulToLifeEffect } from "../../../../shared/rules/kourin"
+import { canMoveKourinSoulFromField, instIsKourin, kourinCheck, kourinCheckCard, kourinSoulByHandDiscardEffect, kourinSoulToLifeEffect } from "../../../../shared/rules/kourin"
 import { judgeKourinSoul } from "../../../../shared/rules/kourinSoul"
 import { matchesTarget } from "../../../../shared/rules/targetFilter"
 import { matchesPick } from "../actions/revealAction"
@@ -518,7 +518,7 @@ function stackKourin(
     ) {
         const place = player.soulCore?.zone === "instance" ? "field" : player.soulCore?.zone
         const soulEffect = kourinSoulToLifeEffect(state, pid, target)
-        const canTrash = place !== undefined && judgeKourinSoul(place, "trash").ok
+        const canTrash = place !== undefined && judgeKourinSoul(place, "trash").ok && canMoveKourinSoulFromField(state, pid, "trash")
         const canLife =
             soulEffect !== null &&
             place !== undefined &&

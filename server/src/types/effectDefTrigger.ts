@@ -82,6 +82,7 @@ export type EffectDefTrigger =
               | { anySideSpiritMatches: ResolvedTargetFilter } // 自分か相手のフィールドのいずれかに絞り込みに合うものが1体以上いる（ownSpiritMatches の両陣営版。CP14-X01R）
               | { ownFieldHasColorNexus: Color } // 自分のフィールド
               | { grandwalkers: GrandwalkerPick } // 条件に合う創界神ネクサスがある（matchingGrandwalkers）
+              | { selfNotOwnOracleTarget: true } // 自分の創界神ネクサスの《神託》対象ではない（G47-11・BS47-052・Q7610）
               | { targetSameLevelAsSelf: true } // onBlocked 用
               | { firstAttackOfTurn: true }
               | { lastFunsaiHasNexus: true }

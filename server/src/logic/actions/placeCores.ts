@@ -19,6 +19,7 @@ import {
     voidCoreToOwnTrash,
 } from "../EffectModules"
 import { coreIntakeRefused, effectiveBp, hasGlobalConstraint, isEndStepLocked, noteHeldKeyword, spiritHasKeyword, battlers, currentLevel } from "../../../../shared/rules"
+import { coreRemovalAllowed } from "../../../../shared/rules/coreGate"
 import { entryActive } from "../../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../../shared/coverage"
 import { checkNexusDeplete, takeCoresFromSpirit } from "../removal"
@@ -102,14 +103,40 @@ export function availableFromSource(
             return includeSoul ? player.reserve : normalReserveOf(player)
         case "trash":
             return includeSoul ? player.trashCores : normalTrashOf(player)
-        case "self":
-            return self ? self.cores : 0
+        case "self": {
+            if (!self) return 0
+            if (battlers(player).includes(self)) {
+                return coreRemovalAllowed(state, {
+                    ownerPid: owner,
+                    target: self,
+                    amount: self.cores,
+                    cause: "player",
+                    actorPid: owner,
+                    sourceType: srcType,
+                    soulMode: "normalOnly",
+                })
+            }
+            return normalCoresOn(player, self)
+        }
         case "destroyed":
             return self ? normalCoresOn(player, self) : 0
         case "field":
             return (
                 player.field.nexuses.reduce((sum, n) => sum + n.cores, 0) +
-                battlers(player).reduce((sum, s) => sum + s.cores, 0)
+                battlers(player).reduce(
+                    (sum, s) =>
+                        sum +
+                        coreRemovalAllowed(state, {
+                            ownerPid: owner,
+                            target: s,
+                            amount: s.cores,
+                            cause: "player",
+                            actorPid: owner,
+                            sourceType: srcType,
+                            soulMode: "normalOnly",
+                        }),
+                    0,
+                )
             )
     }
 }

@@ -1635,6 +1635,23 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
     }
     const zonePid = action.side === "opponent" ? opp : owner
     const player = state.players[zonePid]
+    // G47-19（BS47-CP05）：デッキの上からN枚をゲームから除外する（公開ゾーン excludedCards へ）
+    if (!isSummonMove(action) && action.from === "deck" && action.dest === "excluded") {
+        const count = typeof action.count === "number" ? action.count : player.deck.length
+        if (count <= 0 || player.deck.length === 0) {
+            recordMoved(state, [])
+            if (player.deck.length === 0) log(state, `${sourceName}：${player.name}のデッキがなかった。`)
+            return
+        }
+        const n = Math.min(count, player.deck.length)
+        const movedIds = player.deck.splice(0, n)
+        onDeckRemoveAt(player, 0, movedIds.length)
+        player.excludedCards.push(...movedIds)
+        recordMoved(state, movedIds)
+        const names = `「${movedIds.map((id) => getCard(id).name).join("、")}」`
+        log(state, `${player.name}はデッキの上から${movedIds.length}枚（${names}）をゲームから除外した。`)
+        return
+    }
     // random 指定（手札→デッキ下。BS42-X04-2）：内容を見ないで無作為に選びデッキの下へ戻す（自己耐性カードは公開して手札に残す）
     if (!isSummonMove(action) && action.random === true && action.from === "hand" && action.dest === "deckBottom") {
         const count = typeof action.count === "number" ? action.count : player.hand.length

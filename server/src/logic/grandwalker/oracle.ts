@@ -1,6 +1,7 @@
 // 《神託》（docs/design/GRANDWALKER.md §4）。条件はカードの oracle に書き、いつ・何個置くかはここだけに書く。
 // 誘発は『召喚時』『煌臨時』『配置時』と同じ列に並べ、順番はターンプレイヤーが決める（Q24312）
 import { currentLevel, effectSources, instAllCosts, instEffectsSuppressed, instNonContinuousEffectsSuppressed, nexusEffectsStopped } from "../../../../shared/rules"
+import { grandwalkerCorePlacementBlocked } from "../../../../shared/rules/constraints"
 import { entryActive } from "../../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../../shared/coverage"
 import { matchesGrandwalker } from "../../../../shared/rules/grandwalker"
@@ -38,6 +39,7 @@ function coreRoom(gw: CardInstance): number {
 // 創界神ネクサスの上のコアを増やす所は、《神託》でもほかの効果でも必ずここを通す。実際に増えた数を返す。
 // 上限は《神託》以外にも効く（Q22925）。「ボイドからコアを増やした」ことにはならないので（Q609・Q610・Q623）、増加の記録も誘発も起こさない
 export function addGrandwalkerCores(state: GameState, gw: CardInstance, count: number, sourceName: string): number {
+    if (grandwalkerCorePlacementBlocked(state)) return 0
     const added = Math.min(count, coreRoom(gw))
     if (added <= 0) return 0
     gw.cores += added
@@ -59,7 +61,7 @@ function onceKey(state: GameState, oracle: Oracle, kind: OracleArrivalKind): str
 }
 
 function canReceive(state: GameState, pid: PlayerId, gw: CardInstance, kind: OracleArrivalKind): boolean {
-    if (!oracleActive(state, pid, gw) || coreRoom(gw) <= 0) return false
+    if (!oracleActive(state, pid, gw) || coreRoom(gw) <= 0 || grandwalkerCorePlacementBlocked(state)) return false
     const once = onceKey(state, oracleOf(gw), kind)
     return once === null || !isOnceUsed(state, pid, gw, { id: once }, "triggeredUsedTurn")
 }
@@ -220,5 +222,12 @@ const handlers = {
     oracleArrival: oracleArrivalHandler,
     oracleDeploy: oracleDeployHandler,
 } satisfies Partial<ActionRegistry>
+
+// G47-11（BS47-052 フーリンX・Q7610）：自分の創界神ネクサスのいずれかの《神託》対象条件にこの個体が合うか
+export function isOwnOracleTarget(state: GameState, pid: PlayerId, inst: CardInstance): boolean {
+    return state.players[pid].field.grandwalkers.some((gw) =>
+        oracleOf(gw).targets.some((pick) => instanceMatches(state, pid, inst, pick)),
+    )
+}
 
 export default handlers

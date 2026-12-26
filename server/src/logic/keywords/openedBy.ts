@@ -6,8 +6,9 @@
 import { noteCoverage } from "../../../../shared/coverage"
 import { KEYWORD_REGISTRY } from "../../../../shared/keywords"
 import { matchesPick } from "../../../../shared/rules/cardPick"
+import { coreRemovalAllowed } from "../../../../shared/rules/coreGate"
 import { entryActive } from "../../../../shared/rules/effectStop"
-import { cardHasTeam, effectSources, instTeams } from "../../../../shared/rules/level"
+import { battlers, cardHasTeam, effectSources, instTeams } from "../../../../shared/rules/level"
 import type { CardInstance, EffectAction, EffectDef, GameState, Keyword, MoveCardsSummonAction, PlayerId } from "../../type"
 import type { ActionCtx } from "../actions/types"
 import { currentLevel, getCard, log, pushSameEffectContinuation, resolveInOrder, summonMinCores, suspend } from "../GameState"
@@ -212,6 +213,19 @@ export function resolveKeywordRevealCostMod(
             if (!entryActive(state, revealCtx.ownerPid, source, effect, level)) continue
             if (effect.cost !== "selfSoulCoreToTrash") continue
             if (!soulCoreOnInstance(player, source.instanceId) || !moveSoulCoreAllowed(player.soulCore, "self", "trash", source.instanceId)) continue
+            if (
+                battlers(player).some((s) => s.instanceId === source.instanceId) &&
+                coreRemovalAllowed(state, {
+                    ownerPid: revealCtx.ownerPid,
+                    target: source,
+                    amount: 1,
+                    cause: "cost",
+                    actorPid: revealCtx.ownerPid,
+                    soulMode: "soulOnly",
+                }) < 1
+            ) {
+                continue
+            }
             found = { source, effect }
             break
         }
