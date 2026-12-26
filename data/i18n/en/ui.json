@@ -708,7 +708,7 @@
   "一覧": "List",
   "対戦する": "Play",
   "ランダムマッチ": "Random Match",
-  "待っている相手と自動で組みます": "Get paired automatically with a waiting player.",
+  "待っている相手と自動で組みます。対戦の条件は使いません": "Get paired automatically with a waiting player. Match conditions are not used.",
   "ランダムマッチで対戦": "Find Match",
   "待つのをやめる": "Cancel",
   "公開ルーム": "Public Room",
