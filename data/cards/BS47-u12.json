@@ -1,0 +1,1562 @@
+[
+    {
+        "cardId": "BS47-012",
+        "name": "翼竜ブレイブラスター",
+        "type": "spirit",
+        "colors": [
+            "red"
+        ],
+        "cost": 8,
+        "reduction": [
+            "red",
+            "red",
+            "red",
+            "red",
+            "god"
+        ],
+        "family": [
+            "界渡",
+            "翼竜"
+        ],
+        "levels": [
+            {
+                "level": 1,
+                "cores": 1,
+                "bp": 7000
+            },
+            {
+                "level": 2,
+                "cores": 3,
+                "bp": 10000
+            },
+            {
+                "level": 3,
+                "cores": 4,
+                "bp": 14000
+            }
+        ],
+        "symbol": [
+            "red"
+        ],
+        "flash": false,
+        "rarity": "C",
+        "limited": false,
+        "effect": "フラッシュ《煌臨：赤＆コスト6以上》『自分のターン』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nこのカードは、カード名に「ブレイドラ」を含む自分のスピリットに、条件を無視して《煌臨》できる。\nLv1･Lv2･Lv3『このスピリットのアタック時』\nこのスピリットのBP以下の相手のスピリット1体を破壊する。\nLv2･Lv3『このスピリットのアタック時』\nこのスピリットをBP+10000する。\nさらに、自分はデッキから1枚ドローする。",
+        "effects": [
+            {
+                "id": "BS47-012-e1",
+                "kind": "kourin",
+                "kourinKind": "normal",
+                "levels": null,
+                "soul": "trash",
+                "onto": "spirit",
+                "filter": {
+                    "color": "red",
+                    "cost": {
+                        "min": 6
+                    }
+                },
+                "window": {
+                    "phase": "any",
+                    "turn": "own",
+                    "timing": "flash"
+                },
+                "ignoreConditionOnto": {
+                    "nameContains": "ブレイドラ"
+                }
+            },
+            {
+                "id": "BS47-012-e2",
+                "kind": "triggered",
+                "trigger": "onAttack",
+                "levels": [
+                    1,
+                    2,
+                    3
+                ],
+                "optional": false,
+                "action": {
+                    "type": "destroy",
+                    "count": 1,
+                    "filter": {
+                        "maxBp": "selfBp"
+                    }
+                }
+            },
+            {
+                "id": "BS47-012-e3",
+                "kind": "triggered",
+                "trigger": "onAttack",
+                "levels": [
+                    2,
+                    3
+                ],
+                "optional": false,
+                "action": {
+                    "type": "sequence",
+                    "actions": [
+                        {
+                            "type": "timedEffect",
+                            "duration": "battle",
+                            "target": "self",
+                            "content": [
+                                {
+                                    "type": "bp",
+                                    "amount": 10000
+                                }
+                            ]
+                        },
+                        {
+                            "type": "draw",
+                            "count": 1
+                        }
+                    ]
+                }
+            }
+        ]
+    },
+    {
+        "cardId": "BS47-035",
+        "name": "英雄獣キャプテン・イアソーン",
+        "type": "spirit",
+        "colors": [
+            "green"
+        ],
+        "cost": 5,
+        "reduction": [
+            "green",
+            "green",
+            "god"
+        ],
+        "family": [
+            "勇傑",
+            "剣獣"
+        ],
+        "levels": [
+            {
+                "level": 1,
+                "cores": 1,
+                "bp": 4000
+            },
+            {
+                "level": 2,
+                "cores": 3,
+                "bp": 7000
+            }
+        ],
+        "symbol": [
+            "green"
+        ],
+        "flash": false,
+        "rarity": "M",
+        "limited": false,
+        "effect": "手札にあるこのカードは、相手の効果を受けない。\nLv1･Lv2『このスピリットの召喚/アタック時』\n自分は、相手の手札1枚を内容を見ないで手元に置く。\nさらに、疲労状態の相手のスピリット1体をデッキの下に戻す。\nLv1･Lv2\nこのスピリットは、相手のネクサス/紫のスピリットの効果を受けない。\nLv2『このスピリットのアタック時』\n相手のバーストは発動できない。",
+        "effects": [
+            {
+                "id": "BS47-035-e1",
+                "kind": "cardSelfImmunity",
+                "zones": [
+                    "hand"
+                ],
+                "from": "opponent"
+            },
+            {
+                "id": "BS47-035-e2a",
+                "kind": "triggered",
+                "trigger": "onSummon",
+                "levels": [
+                    1,
+                    2
+                ],
+                "optional": false,
+                "action": {
+                    "type": "sequence",
+                    "actions": [
+                        {
+                            "type": "toTegamoto",
+                            "side": "opponent",
+                            "count": 1,
+                            "random": true
+                        },
+                        {
+                            "type": "return",
+                            "to": "deckBottom",
+                            "count": 1,
+                            "filter": {
+                                "rested": true
+                            }
+                        }
+                    ]
+                }
+            },
+            {
+                "id": "BS47-035-e2b",
+                "kind": "triggered",
+                "trigger": "onAttack",
+                "levels": [
+                    1,
+                    2
+                ],
+                "optional": false,
+                "action": {
+                    "type": "sequence",
+                    "actions": [
+                        {
+                            "type": "toTegamoto",
+                            "side": "opponent",
+                            "count": 1,
+                            "random": true
+                        },
+                        {
+                            "type": "return",
+                            "to": "deckBottom",
+                            "count": 1,
+                            "filter": {
+                                "rested": true
+                            }
+                        }
+                    ]
+                }
+            },
+            {
+                "id": "BS47-035-e3",
+                "kind": "constraint",
+                "levels": [
+                    1,
+                    2
+                ],
+                "constraint": {
+                    "type": "immuneToEffects",
+                    "from": "opponent",
+                    "against": [
+                        "nexus"
+                    ],
+                    "againstColored": [
+                        {
+                            "source": "spirit",
+                            "color": "purple"
+                        }
+                    ]
+                }
+            },
+            {
+                "id": "BS47-035-e4",
+                "kind": "globalConstraint",
+                "levels": [
+                    2
+                ],
+                "whileSelfAttacking": true,
+                "constraint": {
+                    "type": "noBurstActivation"
+                }
+            }
+        ]
+    },
+    {
+        "cardId": "BS47-038",
+        "name": "聖刻兵シールダー・ジェネス",
+        "type": "spirit",
+        "colors": [
+            "white"
+        ],
+        "cost": 3,
+        "reduction": [
+            "white",
+            "white"
+        ],
+        "family": [
+            "界渡",
+            "武装"
+        ],
+        "levels": [
+            {
+                "level": 1,
+                "cores": 1,
+                "bp": 2000
+            },
+            {
+                "level": 2,
+                "cores": 2,
+                "bp": 4000
+            },
+            {
+                "level": 3,
+                "cores": 5,
+                "bp": 6000
+            }
+        ],
+        "symbol": [
+            "white"
+        ],
+        "flash": false,
+        "rarity": "R",
+        "limited": false,
+        "effect": "Lv1･Lv2･Lv3\nカード名に「聖刻」を含む自分のスピリット/アルティメットが相手の効果で消滅/破壊されたとき、自分のリザーブのコアを好きなだけ、それらのスピリット/アルティメットに置ける。\nこの効果でコアを置いたスピリット/アルティメットは疲労状態でフィールドに残る。\nLv2･Lv3『自分のドローステップ』\nステップ終了後、自分のスピリット/アルティメットすべてが、カード名に「聖刻」を含むとき、追加でドローステップを1回だけ行う。",
+        "effects": [
+            {
+                "id": "BS47-038-e1",
+                "kind": "reviveOnDestroy",
+                "levels": [
+                    1,
+                    2,
+                    3
+                ],
+                "scope": "ownAll",
+                "filter": {
+                    "kinds": [
+                        "spirit",
+                        "ultimate"
+                    ],
+                    "nameContains": "聖刻"
+                },
+                "when": {
+                    "byOpponentEffect": true
+                },
+                "alsoOnVanishByOpponent": true,
+                "optional": true,
+                "cost": {
+                    "coresToLeaving": {
+                        "from": "ownReserve",
+                        "perTarget": "any",
+                        "stayKinds": [
+                            "spirit",
+                            "ultimate"
+                        ]
+                    }
+                },
+                "revived": {
+                    "rested": true
+                }
+            },
+            {
+                "id": "BS47-038-e2",
+                "kind": "extraDrawStepAfterDrawStep",
+                "levels": [
+                    2,
+                    3
+                ],
+                "condition": {
+                    "ownAllBattlersNameIncludes": "聖刻"
+                }
+            }
+        ]
+    },
+    {
+        "cardId": "BS47-040",
+        "name": "聖刻兵トルーパー・アージュ",
+        "type": "spirit",
+        "colors": [
+            "white"
+        ],
+        "cost": 3,
+        "reduction": [
+            "white",
+            "ultimate"
+        ],
+        "family": [
+            "界渡",
+            "武装"
+        ],
+        "levels": [
+            {
+                "level": 1,
+                "cores": 1,
+                "bp": 2000
+            },
+            {
+                "level": 2,
+                "cores": 3,
+                "bp": 4000
+            }
+        ],
+        "symbol": [
+            "white"
+        ],
+        "flash": false,
+        "rarity": "C",
+        "limited": false,
+        "effect": "相手の効果で自分のライフが減るとき、手札にあるこのカードを破棄することで、自分のライフは減らない。\nその効果発揮後、破棄されたこのカードは1コスト支払って召喚できる。\nこの効果で《神託》は発揮されない。\nLv1･Lv2『このスピリットの召喚/ブロック時』\nボイドからコア1個を自分のトラッシュに置く。",
+        "effects": [
+            {
+                "id": "BS47-040-e1",
+                "kind": "beforeOwnLifeDamagedFromHand",
+                "maxDamage": 0,
+                "thenPay": {
+                    "summonSelf": {
+                        "fixed": 1
+                    },
+                    "skipOracle": true
+                }
+            },
+            {
+                "id": "BS47-040-e2a",
+                "kind": "triggered",
+                "trigger": "onSummon",
+                "levels": [
+                    1,
+                    2
+                ],
+                "optional": false,
+                "action": {
+                    "type": "placeCores",
+                    "from": "void",
+                    "to": "trash",
+                    "count": 1
+                }
+            },
+            {
+                "id": "BS47-040-e2b",
+                "kind": "triggered",
+                "trigger": "onBlock",
+                "levels": [
+                    1,
+                    2
+                ],
+                "optional": false,
+                "eventTarget": "ignore",
+                "action": {
+                    "type": "placeCores",
+                    "from": "void",
+                    "to": "trash",
+                    "count": 1
+                }
+            }
+        ]
+    },
+    {
+        "cardId": "BS47-044",
+        "name": "聖刻兵エアマン・ジェイアス",
+        "type": "spirit",
+        "colors": [
+            "white"
+        ],
+        "cost": 5,
+        "reduction": [
+            "white",
+            "white",
+            "ultimate"
+        ],
+        "family": [
+            "武装"
+        ],
+        "levels": [
+            {
+                "level": 1,
+                "cores": 1,
+                "bp": 5000
+            },
+            {
+                "level": 2,
+                "cores": 2,
+                "bp": 7000
+            }
+        ],
+        "symbol": [
+            "white"
+        ],
+        "flash": false,
+        "rarity": "C",
+        "limited": false,
+        "effect": "Lv1･Lv2【重装甲：赤/紫/白】\nこのスピリットは、相手の赤/紫/白のスピリット/ブレイヴ/ネクサス/マジックの効果を受けない。\nLv1･Lv2『このスピリットのアタック/ブロック時』\nターンに1回、このスピリットは回復する。\nLv2『自分のコアステップ』\n自分のスピリット/アルティメットすべてが系統：「武装」を持つとき、ボイドからコア2個をこのスピリットに置く。\nこの効果は重複しない。",
+        "effects": [
+            {
+                "id": "BS47-044-e1",
+                "kind": "keyword",
+                "keyword": "superArmor",
+                "levels": [
+                    1,
+                    2
+                ],
+                "colors": [
+                    "red",
+                    "purple",
+                    "white"
+                ]
+            },
+            {
+                "id": "BS47-044-e2a",
+                "kind": "triggered",
+                "trigger": "onAttack",
+                "levels": [
+                    1,
+                    2
+                ],
+                "optional": false,
+                "action": {
+                    "type": "if",
+                    "oncePerTurn": "BS47-044-e2",
+                    "then": {
+                        "type": "refresh",
+                        "target": "self"
+                    }
+                }
+            },
+            {
+                "id": "BS47-044-e2b",
+                "kind": "triggered",
+                "trigger": "onBlock",
+                "levels": [
+                    1,
+                    2
+                ],
+                "optional": false,
+                "eventTarget": "ignore",
+                "action": {
+                    "type": "if",
+                    "oncePerTurn": "BS47-044-e2",
+                    "then": {
+                        "type": "refresh",
+                        "target": "self"
+                    }
+                }
+            },
+            {
+                "id": "BS47-044-e3",
+                "kind": "step",
+                "step": "core",
+                "turn": "own",
+                "levels": [
+                    2
+                ],
+                "uniqueByName": true,
+                "condition": {
+                    "ownAllBattlersHaveFamily": "武装"
+                },
+                "action": {
+                    "type": "placeCores",
+                    "from": "void",
+                    "to": "spirit",
+                    "target": "self",
+                    "count": 2
+                }
+            }
+        ]
+    },
+    {
+        "cardId": "BS47-046",
+        "name": "天星12宮 水星機アクエリーズナー",
+        "type": "spirit",
+        "colors": [
+            "white"
+        ],
+        "cost": 5,
+        "reduction": [
+            "god",
+            "god",
+            "god"
+        ],
+        "family": [
+            "光導",
+            "武装"
+        ],
+        "levels": [
+            {
+                "level": 1,
+                "cores": 1,
+                "bp": 4000
+            },
+            {
+                "level": 2,
+                "cores": 2,
+                "bp": 6000
+            },
+            {
+                "level": 3,
+                "cores": 4,
+                "bp": 8000
+            }
+        ],
+        "symbol": [
+            "white"
+        ],
+        "flash": false,
+        "rarity": "R",
+        "limited": false,
+        "effect": "このカードの軽減シンボルは赤/紫/緑/白/黄/青としても扱う。\nLv1･Lv2･Lv3『このスピリットの召喚時』\n系統：「光導」を持つ自分のスピリット2体につき、相手のスピリット/アルティメット1体を好きな順番でデッキの下に戻す(最大3体)。\nLv2･Lv3\n系統：「光導」を持つ自分のスピリットすべてに“【重装甲：赤/紫/白】このスピリットは、相手の赤/紫/白のスピリット/ブレイヴ/ネクサス/マジックの効果を受けない”を与える。",
+        "effects": [
+            {
+                "id": "BS47-046-e1",
+                "kind": "reductionAlsoColor",
+                "levels": null,
+                "scope": "self",
+                "colors": [
+                    "red",
+                    "purple",
+                    "green",
+                    "white",
+                    "yellow",
+                    "blue"
+                ]
+            },
+            {
+                "id": "BS47-046-e2",
+                "kind": "triggered",
+                "trigger": "onSummon",
+                "levels": [
+                    1,
+                    2,
+                    3
+                ],
+                "optional": false,
+                "action": {
+                    "type": "return",
+                    "to": "deckBottom",
+                    "countCounter": {
+                        "div": [
+                            {
+                                "ownSpirits": {
+                                    "family": "光導"
+                                }
+                            },
+                            2
+                        ]
+                    },
+                    "countMax": 3,
+                    "filter": {
+                        "kinds": [
+                            "spirit",
+                            "ultimate"
+                        ]
+                    }
+                }
+            },
+            {
+                "id": "BS47-046-e3",
+                "kind": "keywordGrant",
+                "levels": [
+                    2,
+                    3
+                ],
+                "target": "ownAll",
+                "filter": {
+                    "family": "光導"
+                },
+                "keyword": "superArmor",
+                "colors": [
+                    "red",
+                    "purple",
+                    "white"
+                ]
+            }
+        ]
+    },
+    {
+        "cardId": "BS47-051",
+        "name": "聖刻兵フォートレス・ネセニ",
+        "type": "spirit",
+        "colors": [
+            "white"
+        ],
+        "cost": 8,
+        "reduction": [
+            "white",
+            "white",
+            "white",
+            "ultimate"
+        ],
+        "family": [
+            "界渡",
+            "武装"
+        ],
+        "levels": [
+            {
+                "level": 1,
+                "cores": 1,
+                "bp": 6000
+            },
+            {
+                "level": 2,
+                "cores": 2,
+                "bp": 9000
+            },
+            {
+                "level": 3,
+                "cores": 5,
+                "bp": 11000
+            }
+        ],
+        "symbol": [
+            "white"
+        ],
+        "flash": false,
+        "rarity": "R",
+        "limited": false,
+        "effect": "自分のトラッシュに系統：「武装」を持つカードがある間、セットしているこのカードは相手の効果を受けない。\n【バースト：相手のスピリット/アルティメットのアタック後】\nこのカードをコストを支払わずに召喚する。\nその後、次の自分のエンドステップまで、このスピリットは相手の効果を受けない。\nLv2･Lv3『お互いのエンドステップ』\n自分のデッキを上から3枚オープンできる。\nその中のカード名に「聖刻」を含むアルティメットカード1枚を、1コスト支払って召喚できる。\n残ったカードは好きな順番でデッキの上に戻す。",
+        "effects": [
+            {
+                "id": "BS47-051-e1",
+                "kind": "burstSetImmunity",
+                "from": "opponent",
+                "condition": {
+                    "family": "武装"
+                }
+            },
+            {
+                "id": "BS47-051-e2",
+                "kind": "burst",
+                "event": "anySpiritAttacked",
+                "subjectSide": "opponent",
+                "subjectKinds": [
+                    "spirit",
+                    "ultimate"
+                ],
+                "action": {
+                    "type": "summon",
+                    "from": "burst",
+                    "then": {
+                        "type": "timedEffect",
+                        "duration": "nextOwnEndStep",
+                        "target": "self",
+                        "content": [
+                            {
+                                "type": "immune"
+                            }
+                        ]
+                    }
+                }
+            },
+            {
+                "id": "BS47-051-e3",
+                "kind": "step",
+                "step": "end",
+                "turn": "both",
+                "levels": [
+                    2,
+                    3
+                ],
+                "optional": true,
+                "action": {
+                    "type": "sequence",
+                    "actions": [
+                        {
+                            "type": "revealOpen",
+                            "count": 3
+                        },
+                        {
+                            "type": "moveCards",
+                            "from": "revealed",
+                            "dest": "summon",
+                            "count": 1,
+                            "optional": true,
+                            "pay": {
+                                "fixed": 1
+                            },
+                            "pick": {
+                                "cardType": "ultimate",
+                                "nameIncludes": "聖刻"
+                            }
+                        },
+                        {
+                            "type": "moveCards",
+                            "from": "revealed",
+                            "dest": "deckTop",
+                            "count": "all"
+                        }
+                    ]
+                }
+            }
+        ]
+    },
+    {
+        "cardId": "BS47-075",
+        "name": "神海賊船カリュブデス号",
+        "type": "spirit",
+        "colors": [
+            "blue"
+        ],
+        "cost": 9,
+        "reduction": [
+            "blue",
+            "blue",
+            "blue",
+            "blue"
+        ],
+        "family": [
+            "界渡",
+            "異合"
+        ],
+        "levels": [
+            {
+                "level": 1,
+                "cores": 1,
+                "bp": 7000
+            },
+            {
+                "level": 2,
+                "cores": 4,
+                "bp": 11000
+            }
+        ],
+        "symbol": [
+            "blue"
+        ],
+        "flash": false,
+        "rarity": "M",
+        "limited": false,
+        "effect": "自分のトラッシュに系統：「異合」を持つカードがある間、セットしているこのカードは相手の効果を受けない。\n【バースト：自分のライフ減少後】\n次の相手のスタートステップまで、相手のスピリットすべてをコスト0、シンボル0にする。\nこの効果発揮後、このカードをコストを支払わずに召喚する。\nLv2『このスピリットのアタック時』\n相手のデッキを上から4枚破棄する。",
+        "effects": [
+            {
+                "id": "BS47-075-e1",
+                "kind": "burstSetImmunity",
+                "from": "opponent",
+                "condition": {
+                    "family": "異合"
+                }
+            },
+            {
+                "id": "BS47-075-e2",
+                "kind": "burst",
+                "event": "ownLifeDamaged",
+                "action": {
+                    "type": "sequence",
+                    "actions": [
+                        {
+                            "type": "timedEffect",
+                            "duration": "nextOpponentStart",
+                            "side": "opponent",
+                            "all": true,
+                            "content": [
+                                {
+                                    "type": "cost",
+                                    "amount": 0,
+                                    "setTo": 0
+                                },
+                                {
+                                    "type": "symbolSet",
+                                    "scope": "all",
+                                    "count": 0
+                                }
+                            ]
+                        },
+                        {
+                            "type": "settleDerived"
+                        },
+                        {
+                            "type": "summon",
+                            "from": "burst"
+                        }
+                    ]
+                }
+            },
+            {
+                "id": "BS47-075-e3",
+                "kind": "triggered",
+                "trigger": "onAttack",
+                "levels": [
+                    2
+                ],
+                "optional": false,
+                "action": {
+                    "type": "discard",
+                    "from": "deck",
+                    "side": "opponent",
+                    "count": 4
+                }
+            }
+        ]
+    },
+    {
+        "cardId": "BS47-076",
+        "name": "天空勇士セメン・バード",
+        "type": "ultimate",
+        "colors": [
+            "green"
+        ],
+        "cost": 3,
+        "reduction": [
+            "green"
+        ],
+        "family": [
+            "界渡",
+            "爪鳥"
+        ],
+        "levels": [
+            {
+                "level": 3,
+                "cores": 1,
+                "bp": 4000
+            },
+            {
+                "level": 4,
+                "cores": 3,
+                "bp": 6000
+            }
+        ],
+        "symbol": [
+            "ultimate"
+        ],
+        "flash": false,
+        "rarity": "R",
+        "limited": false,
+        "effect": "【召喚条件：自分のライフ2以上】\nオープンされたこのカードが召喚されるとき、召喚条件を無視する。\nLv3･Lv4『このアルティメットの召喚時』\nボイドからコア1個をこのアルティメットに置く。\nLv3･Lv4『自分のメインステップ』\nカード名に「天空」を含む自分のアルティメットカードの召喚条件を無視する。\nさらに、このアルティメットに緑のシンボル1つを追加する。",
+        "summonConditionText": "自分のライフ2以上",
+        "summonCondition": {
+            "count": "ownLife",
+            "atLeast": 2
+        },
+        "effects": [
+            {
+                "id": "BS47-076-e1",
+                "kind": "summonConditionIgnoreSelf",
+                "levels": null,
+                "from": "revealed"
+            },
+            {
+                "id": "BS47-076-e2",
+                "kind": "triggered",
+                "trigger": "onSummon",
+                "levels": [
+                    3,
+                    4
+                ],
+                "optional": false,
+                "action": {
+                    "type": "placeCores",
+                    "from": "void",
+                    "to": "spirit",
+                    "target": "self",
+                    "count": 1,
+                    "filter": {
+                        "kinds": [
+                            "ultimate"
+                        ]
+                    }
+                }
+            },
+            {
+                "id": "BS47-076-e3a",
+                "kind": "summonConditionIgnore",
+                "levels": [
+                    3,
+                    4
+                ],
+                "phaseTurn": {
+                    "phase": "main",
+                    "turn": "own"
+                },
+                "nameIncludes": "天空"
+            },
+            {
+                "id": "BS47-076-e3b",
+                "kind": "symbolAddGrant",
+                "levels": [
+                    3,
+                    4
+                ],
+                "phaseTurn": {
+                    "phase": "main",
+                    "turn": "own"
+                },
+                "target": "self",
+                "color": "green",
+                "count": 1
+            }
+        ]
+    },
+    {
+        "cardId": "BS47-077",
+        "name": "天空勇士ジェト・イーグル",
+        "type": "ultimate",
+        "colors": [
+            "green"
+        ],
+        "cost": 4,
+        "reduction": [
+            "green",
+            "ultimate"
+        ],
+        "family": [
+            "界渡",
+            "爪鳥"
+        ],
+        "levels": [
+            {
+                "level": 3,
+                "cores": 1,
+                "bp": 6000
+            },
+            {
+                "level": 4,
+                "cores": 3,
+                "bp": 8000
+            }
+        ],
+        "symbol": [
+            "ultimate"
+        ],
+        "flash": false,
+        "rarity": "M",
+        "limited": false,
+        "effect": "【召喚条件：自分の爪鳥スピリット/アルティメット1体以上】\nオープンされたこのカードが召喚されるとき、召喚条件を無視する。\nLv3･Lv4『このアルティメットの召喚時』\nボイドからコア1個をこのアルティメットに置く。\nさらに、ボイドからコア1個を系統：「爪鳥」を持つ自分のスピリットに置く。\nLv4『自分のアタックステップ』\n自分の系統：「爪鳥」を持つアルティメットすべては、相手のスピリットからブロックされない。",
+        "summonConditionText": "自分の爪鳥スピリット/アルティメット1体以上",
+        "summonCondition": {
+            "count": {
+                "ownSpirits": {
+                    "kinds": [
+                        "spirit",
+                        "ultimate"
+                    ],
+                    "family": "爪鳥"
+                }
+            },
+            "atLeast": 1
+        },
+        "effects": [
+            {
+                "id": "BS47-077-e1",
+                "kind": "summonConditionIgnoreSelf",
+                "levels": null,
+                "from": "revealed"
+            },
+            {
+                "id": "BS47-077-e2",
+                "kind": "triggered",
+                "trigger": "onSummon",
+                "levels": [
+                    3,
+                    4
+                ],
+                "optional": false,
+                "action": {
+                    "type": "sequence",
+                    "actions": [
+                        {
+                            "type": "placeCores",
+                            "from": "void",
+                            "to": "spirit",
+                            "target": "self",
+                            "count": 1,
+                            "filter": {
+                                "kinds": [
+                                    "ultimate"
+                                ]
+                            }
+                        },
+                        {
+                            "type": "placeCores",
+                            "from": "void",
+                            "to": "spirit",
+                            "count": 1,
+                            "filter": {
+                                "family": "爪鳥"
+                            }
+                        }
+                    ]
+                }
+            },
+            {
+                "id": "BS47-077-e3",
+                "kind": "constraintGrant",
+                "levels": [
+                    4
+                ],
+                "phaseTurn": {
+                    "phase": "attack",
+                    "turn": "own"
+                },
+                "target": "ownAll",
+                "filter": {
+                    "kinds": [
+                        "ultimate"
+                    ],
+                    "family": "爪鳥"
+                },
+                "constraint": {
+                    "type": "unblockableBy",
+                    "filter": {
+                        "kinds": [
+                            "spirit"
+                        ]
+                    }
+                }
+            }
+        ]
+    },
+    {
+        "cardId": "BS47-078",
+        "name": "天空の双璧イネブ・ヴァルチャー",
+        "type": "ultimate",
+        "colors": [
+            "green"
+        ],
+        "cost": 8,
+        "reduction": [
+            "green",
+            "green",
+            "green",
+            "ultimate",
+            "ultimate"
+        ],
+        "family": [
+            "界渡",
+            "爪鳥"
+        ],
+        "levels": [
+            {
+                "level": 3,
+                "cores": 1,
+                "bp": 13000
+            },
+            {
+                "level": 4,
+                "cores": 3,
+                "bp": 21000
+            },
+            {
+                "level": 5,
+                "cores": 5,
+                "bp": 26000
+            }
+        ],
+        "symbol": [
+            "green",
+            "ultimate"
+        ],
+        "flash": false,
+        "rarity": "M",
+        "limited": false,
+        "effect": "【召喚条件：自分の爪鳥スピリット/アルティメット1体以上】\nオープンされたこのカードが召喚されるとき、召喚条件を無視する。\n【バースト：相手による自分のスピリット/アルティメットの消滅/破壊後】\nこのカードをコストを支払わずに召喚する。\nLv3･Lv4･Lv5『このアルティメットの召喚時』\n相手のスピリット2体を重疲労させる。\n(重疲労状態のカードは逆向きにし、1回の回復で疲労状態になる)\nLv4･Lv5『このアルティメットのアタック時』\n相手のバーストは発動できない。",
+        "summonConditionText": "自分の爪鳥スピリット/アルティメット1体以上",
+        "summonCondition": {
+            "count": {
+                "ownSpirits": {
+                    "kinds": [
+                        "spirit",
+                        "ultimate"
+                    ],
+                    "family": "爪鳥"
+                }
+            },
+            "atLeast": 1
+        },
+        "effects": [
+            {
+                "id": "BS47-078-e1",
+                "kind": "summonConditionIgnoreSelf",
+                "levels": null,
+                "from": "revealed"
+            },
+            {
+                "id": "BS47-078-e2",
+                "kind": "burst",
+                "event": "ownSpiritDestroyed",
+                "subjectSide": "own",
+                "subjectKinds": [
+                    "spirit",
+                    "ultimate"
+                ],
+                "byOpponentEffectOnly": true,
+                "alsoOnVanishByOpponent": true,
+                "action": {
+                    "type": "summon",
+                    "from": "burst"
+                }
+            },
+            {
+                "id": "BS47-078-e3",
+                "kind": "triggered",
+                "trigger": "onSummon",
+                "levels": [
+                    3,
+                    4,
+                    5
+                ],
+                "optional": false,
+                "action": {
+                    "type": "heavyExhaust",
+                    "count": 2
+                }
+            },
+            {
+                "id": "BS47-078-e4",
+                "kind": "globalConstraint",
+                "levels": [
+                    4,
+                    5
+                ],
+                "whileSelfAttacking": true,
+                "constraint": {
+                    "type": "noBurstActivation"
+                }
+            }
+        ]
+    },
+    {
+        "cardId": "BS47-080",
+        "name": "聖刻騎兵キャバルリー・アーネジェウ",
+        "type": "ultimate",
+        "colors": [
+            "white"
+        ],
+        "cost": 5,
+        "reduction": [
+            "white",
+            "white",
+            "white",
+            "ultimate"
+        ],
+        "family": [
+            "界渡",
+            "武装"
+        ],
+        "levels": [
+            {
+                "level": 3,
+                "cores": 1,
+                "bp": 8000
+            },
+            {
+                "level": 4,
+                "cores": 2,
+                "bp": 12000
+            },
+            {
+                "level": 5,
+                "cores": 5,
+                "bp": 15000
+            }
+        ],
+        "symbol": [
+            "ultimate"
+        ],
+        "flash": false,
+        "rarity": "M",
+        "limited": false,
+        "effect": "【召喚条件：自分のライフ2以上】\nLv3･Lv4･Lv5\n系統：「武装」を持つ自分のアルティメットすべては、相手のスピリット/ネクサスの効果を受けない。\nLv3･Lv4･Lv5『お互いのアタックステップ終了時』\n系統：「武装」を持つ自分のアルティメットすべてを回復させる。\nLv4･Lv5『相手のアタックステップ』\n自分のライフは、ターンごとに相手のスピリット1体と相手のネクサス1つからそれぞれ1しか減らされない。",
+        "summonConditionText": "自分のライフ2以上",
+        "summonCondition": {
+            "count": "ownLife",
+            "atLeast": 2
+        },
+        "effects": [
+            {
+                "id": "BS47-080-e1",
+                "kind": "constraintGrant",
+                "levels": [
+                    3,
+                    4,
+                    5
+                ],
+                "target": "ownAll",
+                "filter": {
+                    "kinds": [
+                        "ultimate"
+                    ],
+                    "family": "武装"
+                },
+                "constraint": {
+                    "type": "immuneToEffects",
+                    "from": "opponent",
+                    "against": [
+                        "spirit",
+                        "nexus"
+                    ]
+                }
+            },
+            {
+                "id": "BS47-080-e2",
+                "kind": "step",
+                "step": "attack",
+                "timing": "end",
+                "turn": "both",
+                "levels": [
+                    3,
+                    4,
+                    5
+                ],
+                "action": {
+                    "type": "refresh",
+                    "all": true,
+                    "filter": {
+                        "kinds": [
+                            "ultimate"
+                        ],
+                        "family": "武装"
+                    }
+                }
+            },
+            {
+                "id": "BS47-080-e3",
+                "kind": "globalConstraint",
+                "levels": [
+                    4,
+                    5
+                ],
+                "phase": "attack",
+                "turn": "opponent",
+                "constraint": {
+                    "type": "lifeGuard",
+                    "side": "own",
+                    "byOpponentOnly": true,
+                    "per": "spiritOrNexus",
+                    "max": 1
+                }
+            }
+        ]
+    },
+    {
+        "cardId": "BS47-081",
+        "name": "聖刻騎兵エース・アークイブ",
+        "type": "ultimate",
+        "colors": [
+            "white"
+        ],
+        "cost": 7,
+        "reduction": [
+            "white",
+            "white",
+            "white",
+            "ultimate"
+        ],
+        "family": [
+            "界渡",
+            "武装"
+        ],
+        "levels": [
+            {
+                "level": 3,
+                "cores": 1,
+                "bp": 13000
+            },
+            {
+                "level": 4,
+                "cores": 3,
+                "bp": 18000
+            },
+            {
+                "level": 5,
+                "cores": 5,
+                "bp": 20000
+            }
+        ],
+        "symbol": [
+            "ultimate"
+        ],
+        "flash": false,
+        "rarity": "R",
+        "limited": false,
+        "effect": "【召喚条件：自分の武装スピリット/アルティメット1体以上】\nLv3･Lv4･Lv5『このアルティメットのアタック時』\n相手のバースト1つを破棄する。\nその後、相手のバーストがセットされているとき、相手のライフのコア1個を相手のリザーブに置く。\nLv4･Lv5『自分のアタックステップ』\n系統：「武装」を持つ自分のアルティメットすべてはブロックされない。\nLv4･Lv5『このアルティメットのアタック時』\nアタックステップに1回、系統：「武装」を持つ自分のアルティメット1体を回復させる。",
+        "summonConditionText": "自分の武装スピリット/アルティメット1体以上",
+        "summonCondition": {
+            "count": {
+                "ownSpirits": {
+                    "kinds": [
+                        "spirit",
+                        "ultimate"
+                    ],
+                    "family": "武装"
+                }
+            },
+            "atLeast": 1
+        },
+        "effects": [
+            {
+                "id": "BS47-081-e1",
+                "kind": "triggered",
+                "trigger": "onAttack",
+                "levels": [
+                    3,
+                    4,
+                    5
+                ],
+                "optional": false,
+                "action": {
+                    "type": "sequence",
+                    "actions": [
+                        {
+                            "type": "discard",
+                            "from": "burst",
+                            "side": "opponent",
+                            "count": 1
+                        },
+                        {
+                            "type": "if",
+                            "cond": {
+                                "opponentBurstSet": true
+                            },
+                            "then": {
+                                "type": "lifeCrush",
+                                "count": 1,
+                                "dest": "reserve"
+                            }
+                        }
+                    ]
+                }
+            },
+            {
+                "id": "BS47-081-e2",
+                "kind": "constraintGrant",
+                "levels": [
+                    4,
+                    5
+                ],
+                "phaseTurn": {
+                    "phase": "attack",
+                    "turn": "own"
+                },
+                "target": "ownAll",
+                "filter": {
+                    "kinds": [
+                        "ultimate"
+                    ],
+                    "family": "武装"
+                },
+                "constraint": {
+                    "type": "unblockableBy"
+                }
+            },
+            {
+                "id": "BS47-081-e3",
+                "kind": "triggered",
+                "trigger": "onAttack",
+                "levels": [
+                    4,
+                    5
+                ],
+                "optional": false,
+                "oncePerAttackStep": true,
+                "action": {
+                    "type": "refresh",
+                    "count": 1,
+                    "filter": {
+                        "kinds": [
+                            "ultimate"
+                        ],
+                        "family": "武装"
+                    }
+                }
+            }
+        ]
+    },
+    {
+        "cardId": "BS47-X01",
+        "name": "皇獣王Z",
+        "type": "spirit",
+        "colors": [
+            "red"
+        ],
+        "cost": 6,
+        "reduction": [
+            "red",
+            "red",
+            "red",
+            "god"
+        ],
+        "family": [
+            "界渡",
+            "皇獣"
+        ],
+        "levels": [
+            {
+                "level": 1,
+                "cores": 1,
+                "bp": 5000
+            },
+            {
+                "level": 2,
+                "cores": 3,
+                "bp": 8000
+            },
+            {
+                "level": 3,
+                "cores": 6,
+                "bp": 12000
+            }
+        ],
+        "symbol": [
+            "red"
+        ],
+        "flash": false,
+        "rarity": "X",
+        "limited": false,
+        "effect": "Lv1･Lv2･Lv3『自分のアタックステップ開始時』\n自分のトラッシュの[ソウルコア]以外のコアすべてをこのスピリットに置く。\nその後、自分の手札にある系統：「皇獣」を持つスピリットカード/ブレイヴカード1枚を召喚できる。\nLv2･Lv3『このスピリットのアタック時』\nこのスピリットのBP以下の相手のスピリット/アルティメット3体を破壊する。\nさらに、次の相手のエンドステップまで、相手はコスト5/7/9のスピリットカードを召喚できない。",
+        "effects": [
+            {
+                "id": "BS47-X01-e1",
+                "kind": "step",
+                "step": "attack",
+                "turn": "own",
+                "levels": [
+                    1,
+                    2,
+                    3
+                ],
+                "action": {
+                    "type": "sequence",
+                    "actions": [
+                        {
+                            "type": "placeCores",
+                            "from": "trash",
+                            "to": "spirit",
+                            "target": "self",
+                            "count": "all",
+                            "excludeSoulCore": true
+                        },
+                        {
+                            "type": "summon",
+                            "from": "hand",
+                            "declinable": true,
+                            "payCost": true,
+                            "pick": {
+                                "cardType": [
+                                    "spirit",
+                                    "brave"
+                                ],
+                                "family": "皇獣"
+                            }
+                        }
+                    ]
+                }
+            },
+            {
+                "id": "BS47-X01-e2",
+                "kind": "triggered",
+                "trigger": "onAttack",
+                "levels": [
+                    2,
+                    3
+                ],
+                "optional": false,
+                "action": {
+                    "type": "sequence",
+                    "actions": [
+                        {
+                            "type": "destroy",
+                            "count": 3,
+                            "filter": {
+                                "kinds": [
+                                    "spirit",
+                                    "ultimate"
+                                ],
+                                "maxBp": "selfBp"
+                            }
+                        },
+                        {
+                            "type": "timedEffect",
+                            "duration": "nextOpponentEndStep",
+                            "side": "opponent",
+                            "content": [
+                                {
+                                    "type": "playerRule",
+                                    "rule": {
+                                        "type": "cantSummonByCostForPid",
+                                        "from": "any",
+                                        "costs": [
+                                            5,
+                                            7,
+                                            9
+                                        ],
+                                        "cardTypes": [
+                                            "spirit"
+                                        ],
+                                        "exceptBurstSelf": true
+                                    }
+                                }
+                            ]
+                        }
+                    ]
+                }
+            }
+        ]
+    }
+]
