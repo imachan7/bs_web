@@ -1,0 +1,426 @@
+[
+  {
+    "cardId": "BS44-005",
+    "name": "ゴッドシーカー・アルファレジオン",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "god"
+    ],
+    "family": [
+      "星竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚/破壊時』\n自分のデッキを上から3枚オープンできる。\nその中のカード名：「創界神アポローン」1枚と、系統：「界渡」/「化神」を持つ赤のスピリットカード1枚を手札に加える。\n残ったカードは好きな順番でデッキの下に戻す。\nLv1･Lv2\nお互い、バースト効果以外でコストを支払わずにスピリットカード/ブレイヴカードを召喚できない。",
+    "effects": []
+  },
+  {
+    "cardId": "BS44-014",
+    "name": "マミーヘディレス",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 0,
+    "reduction": [],
+    "family": [
+      "無魔"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『相手によるこのスピリットの破壊時』\nボイドからコア1個を系統：「エジット」を持つ自分の創界神ネクサスに置く。",
+    "effects": []
+  },
+  {
+    "cardId": "BS44-018",
+    "name": "ゴッドシーカー・ハジャルコブラ",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 3,
+    "reduction": [
+      "purple",
+      "god"
+    ],
+    "family": [
+      "妖蛇"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚/破壊時』\n自分のデッキを上から3枚オープンできる。\nその中のカード名：「創界神オシリス」1枚と、系統：「界渡」/「化神」を持つ紫のスピリットカード1枚を手札に加える。\n残ったカードは好きな順番でデッキの下に戻す。\nLv1･Lv2\nお互い、バースト効果以外でコストを支払わずにスピリットカード/ブレイヴカードを召喚できない。",
+    "effects": []
+  },
+  {
+    "cardId": "BS44-021",
+    "name": "デスマスクナイト",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 5,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "界渡",
+      "呪鬼"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分のトラッシュにある創界神ネクサスカード以外の紫のネクサスカード1枚をコストを支払わずに配置する。\nLv2『このスピリットのアタック時』\n自分のネクサス1つにつき、相手のスピリットのコア1個を相手のリザーブに置く。",
+    "effects": []
+  },
+  {
+    "cardId": "BS44-026",
+    "name": "魔界宰相リネゲイダ",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 7,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "呪鬼"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 11000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "【バースト：相手による自分のスピリット破壊後】\n自分のトラッシュにあるコスト6以下の紫のスピリットカード2枚までを1コストずつ支払って、このターンの間Lv1コスト0として召喚できる。\nこの効果で召喚されたスピリットすべては、このターンのエンドステップに破壊される。\nこの効果発揮後、このカードをコストを支払わずに召喚する。\nLv2『このスピリットのアタック/ブロック時』\n相手のスピリットのコア1個を相手のリザーブに置く。",
+    "effects": []
+  },
+  {
+    "cardId": "BS44-036",
+    "name": "フトレイフ・ヘッジホッグ",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 1,
+    "reduction": [
+      "white"
+    ],
+    "family": [
+      "機獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 2000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2\nフラッシュ『相手のアタックステップ』\nこのスピリットをデッキの下に戻すことで、ボイドからコア1個を自分のカード名：「創界神アルテミス」に置く。",
+    "effects": []
+  },
+  {
+    "cardId": "BS44-040",
+    "name": "ゴッドシーカー・ネガズボック",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 3,
+    "reduction": [
+      "white",
+      "god"
+    ],
+    "family": [
+      "機獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚/破壊時』\n自分のデッキを上から6枚オープンできる。\nその中のカード名：「創界神アルテミス」1枚と、系統：「界渡」/「化神」を持つ白のスピリットカード1枚を手札に加える。\n残ったカードは好きな順番でデッキの下に戻す。\nLv1･Lv2\nお互い、バースト効果以外でコストを支払わずにスピリットカード/ブレイヴカードを召喚できない。",
+    "effects": []
+  },
+  {
+    "cardId": "BS44-056",
+    "name": "神世界の案内人トリックスター",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 5,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "god"
+    ],
+    "family": [
+      "界渡",
+      "道化"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分のデッキを上から5枚オープンできる。\nその中の創界神ネクサスカードと系統：「界渡」を持つスピリットカードすべてを手札に加える。\n残ったカードは好きな順番でデッキの下に戻す。\nLv3『このスピリットのアタック時』\n自分の創界神ネクサスのコア2個をボイドに置くことで、このターンの間、系統：「界渡」を持つ自分のスピリットすべてはブロックされない。",
+    "effects": []
+  },
+  {
+    "cardId": "BS44-065",
+    "name": "砂海賊王ゼブエフラー",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 6,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue",
+      "god"
+    ],
+    "family": [
+      "獣頭"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 9000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n相手の創界神ネクサスのコア1個をボイドに置ける。\nLv1･Lv2･Lv3\nフラッシュ『お互いのアタックステップ』\n自分のネクサス1つを疲労させることで、カード名に「海賊」/「砂海」を含む自分のスピリット1体を回復させる。\nLv2･Lv3\nカード名に「海賊」/「砂海」を含む自分のスピリットすべては、相手のバースト効果を受けない。",
+    "effects": []
+  },
+  {
+    "cardId": "BS44-067",
+    "name": "ドラグ・パルサー",
+    "type": "brave",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red",
+      "god"
+    ],
+    "family": [
+      "星竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      }
+    ],
+    "symbol": [],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1『このブレイヴの召喚時』\nボイドからコア1個を系統：「オリン」を持つ自分の創界神ネクサスに置く。\n合体条件：コスト3以上\n【合体中】『このスピリットのアタック時』\nこのスピリットのBP以下の相手のスピリット/アルティメット1体を破壊する。\nこの効果でスピリット/アルティメットを破壊したとき、ターンに1回、このスピリットは回復する。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 3000
+      }
+    ],
+    "braveConditionText": "コスト3以上",
+    "braveKind": "normal",
+    "braveCondition": {
+      "minCost": 3
+    },
+    "effects": []
+  },
+  {
+    "cardId": "BS44-070",
+    "name": "ボウガンナーイーグル",
+    "type": "brave",
+    "colors": [
+      "white"
+    ],
+    "cost": 4,
+    "reduction": [
+      "white",
+      "white",
+      "god"
+    ],
+    "family": [
+      "機獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1『このブレイヴの召喚時』\nボイドからコア1個を系統：「オリン」を持つ自分の創界神ネクサスに置く。\n合体条件：コスト4以上\n【合体中】『このスピリットのアタック/ブロック時』\n相手のバースト1つを破棄する。\nその後、相手のバーストがセットされているとき、相手のスピリット1体をデッキの下に戻す。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 2000
+      }
+    ],
+    "braveConditionText": "コスト4以上",
+    "braveKind": "normal",
+    "braveCondition": {
+      "minCost": 4
+    },
+    "effects": []
+  }
+]
