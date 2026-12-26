@@ -1206,6 +1206,8 @@ export function resolveAction(
     millInterruptChecked?: true,
     // voidCoreEffectRepeat（BS42-XX02-2）の2回目の解決で true（さらに包まない）
     skipVoidCoreRepeat?: true,
+    // 創界神ネクサスの【神技】の解決中（G47-4・G47-6。revealOpen へ運ぶ）
+    fromGrandwalkerSkill?: string,
 ): void {
     // 『召喚時』効果の発揮が決まった所（確認に答えた後・解決の前）。相手が手札のカードで引き取るかを聞く（P17-17）
     const offered = offerSummonEffectTakeover(state, owner, self, action, { targetInstanceId, sourceColors, sourceType, sourceCardId, sourceInstanceId, paidWithSoulCore })
@@ -1363,6 +1365,7 @@ export function resolveAction(
         suppressOpponentBurst,
         treatOwnLifeAs,
         burstTrackId: activeBurstTrackId,
+        fromGrandwalkerSkill,
         ...(notifySoulCoreTrashed !== undefined ? { notifySoulCoreTrashed } : {}),
         // 発生源（色・種別・カード）は、self を差し替えない限り引き継ぐ。効果の途中で発生源は変わらないため
         // （以前は毎回手で渡す形で、渡し忘れた再入だけ【装甲】・色指定の耐性を素通りした。#437 R4-2 色F2）
@@ -1390,6 +1393,10 @@ export function resolveAction(
                 opts?.notifySoulCoreTrashed ?? notifySoulCoreTrashed,
                 opts?.burstTrackId ?? (sameSource ? activeBurstTrackId : undefined),
                 opts?.chosenOrder,
+                undefined,
+                undefined,
+                undefined,
+                opts?.fromGrandwalkerSkill ?? (sameSource ? fromGrandwalkerSkill : undefined),
             )
         },
     }
@@ -1407,6 +1414,7 @@ export function resolveAction(
         ...(srcCardId !== undefined ? { cardId: srcCardId } : {}),
         ...(activeUsedVia !== undefined ? { usedVia: activeUsedVia } : {}),
         ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}),
+        ...(fromGrandwalkerSkill !== undefined ? { fromGrandwalkerSkill } : {}),
         ...(soulCoreAtLeave === true ? { soulCoreAtLeave: true as const } : {}),
         ...(inBurst && treatOwnLifeAs !== undefined ? { treatOwnLifeAs } : {}),
         ...(activeBurstTrackId !== undefined ? { burstTrackId: activeBurstTrackId } : {}),

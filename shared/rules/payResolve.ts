@@ -1123,7 +1123,7 @@ export function canPayResolveShared(
             if (action.to === "ownSpirit" && !board.players[owner].field.spirits.some((s) => !isWaiting(s) && !coreIntakeRefused(s, self?.instanceId))) return false
             const matches = matchingGrandwalkers(board, owner, action.pick)
             if (matches.length === 0) return false
-            const takeables = matches.map((m) => grandwalkerTakeableCores(board.players[m.pid], m.inst, action.to))
+            const takeables = matches.map((m) => grandwalkerTakeableCores(board, m.pid, m.inst, action.to, owner))
             if (action.count === "all" || action.upTo === true) return takeables.some((n) => n >= 1)
             const need = action.countCounter !== undefined ? countedAmountShared(board, owner, self, action.count, action.countCounter, ctx) : action.count
             if (need <= 0) return false

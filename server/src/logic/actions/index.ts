@@ -13,6 +13,7 @@ import { onHandDiscardedByOpponentEffectInternalHandler } from "../handDiscarded
 import { onSelfPutToTrashByEffectInternalHandler } from "../zones/putToTrash"
 import { stackFromHandOnOwnKourinInternalHandler } from "../keywords/kourinHandStack"
 import { offerDeckBottomToTegamotoHandler } from "../zones/deckBottomToTegamoto"
+import { grandwalkerSkillOpenSummonHandler } from "../grandwalkerSkillOpenSummon"
 import { handSwapWithFieldInternalHandler, swapSelfWithZoneHandler, swapSelfWithZoneInternalHandler, swapWithHandInternalHandler } from "../handSwap"
 import { applyAttackLifeDamageGuardInternalHandler, applyAttackLifeDamageInternalHandler } from "../battleResolve"
 import { handLifeGuardThenPayHandler, lifeGuardPlaceSelfOnFieldHandler } from "../tegamotoLifeGuard"
@@ -215,6 +216,7 @@ const ACTION_HANDLERS: ActionRegistry = {
     onSelfPutToTrashByEffectInternal: onSelfPutToTrashByEffectInternalHandler,
     stackFromHandOnOwnKourinInternal: stackFromHandOnOwnKourinInternalHandler,
     offerDeckBottomToTegamoto: offerDeckBottomToTegamotoHandler,
+    grandwalkerSkillOpenSummon: grandwalkerSkillOpenSummonHandler,
     ...millInterruptHandlers,
 }
 

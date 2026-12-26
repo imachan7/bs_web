@@ -302,7 +302,7 @@ export function requestActivationConfirm(
     // 断ったときに「ターンに1回」の消費を戻す対象（oncePerTurn を持つ triggered / fieldEvent。2026-09-16）
     revertTriggered?: { instanceId: string; effectId: string },
     // 承認後の解決に渡す対象と発生源（確認を挟むと失われるため。BS13-053 モクバオー）
-    carry?: { targetInstanceId?: string | undefined; sourceColors?: Color[] | undefined; sourceType?: CardType | undefined; sourceCardId?: string | undefined; sourceInstanceId?: string | undefined; paidWithSoulCore?: true | undefined; soulCoreAtLeave?: true | undefined; treatOwnLifeAs?: number | undefined; burstTrackId?: string | undefined },
+    carry?: { targetInstanceId?: string | undefined; sourceColors?: Color[] | undefined; sourceType?: CardType | undefined; sourceCardId?: string | undefined; sourceInstanceId?: string | undefined; paidWithSoulCore?: true | undefined; soulCoreAtLeave?: true | undefined; treatOwnLifeAs?: number | undefined; burstTrackId?: string | undefined; fromGrandwalkerSkill?: string | undefined },
     // 断るボタンの文字は、画面がこの動詞の打ち消しにする（declineLabel.ts）
     accept = "発動する",
 ): void {
@@ -320,8 +320,8 @@ export function requestActivationConfirm(
         selfInstanceId: self ? self.instanceId : null,
         ...(revertTriggered ? { revertTriggered } : {}),
         ...(carry?.targetInstanceId !== undefined ? { confirmTargetInstanceId: carry.targetInstanceId } : {}),
-        ...(carry?.sourceColors !== undefined || carry?.sourceType !== undefined || carry?.sourceInstanceId !== undefined || carry?.paidWithSoulCore === true || carry?.soulCoreAtLeave === true || carry?.treatOwnLifeAs !== undefined || carry?.burstTrackId !== undefined
-            ? { effectSource: { ...(carry.sourceType !== undefined ? { type: carry.sourceType } : {}), ...(carry.sourceColors !== undefined ? { colors: carry.sourceColors } : {}), ...(carry.sourceInstanceId !== undefined ? { instanceId: carry.sourceInstanceId } : {}), ...(carry.paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}), ...(carry.soulCoreAtLeave === true ? { soulCoreAtLeave: true as const } : {}), ...(carry.treatOwnLifeAs !== undefined ? { treatOwnLifeAs: carry.treatOwnLifeAs } : {}), ...(carry.burstTrackId !== undefined ? { burstTrackId: carry.burstTrackId } : {}) } }
+        ...(carry?.sourceColors !== undefined || carry?.sourceType !== undefined || carry?.sourceInstanceId !== undefined || carry?.paidWithSoulCore === true || carry?.soulCoreAtLeave === true || carry?.treatOwnLifeAs !== undefined || carry?.burstTrackId !== undefined || carry?.fromGrandwalkerSkill !== undefined
+            ? { effectSource: { ...(carry.sourceType !== undefined ? { type: carry.sourceType } : {}), ...(carry.sourceColors !== undefined ? { colors: carry.sourceColors } : {}), ...(carry.sourceInstanceId !== undefined ? { instanceId: carry.sourceInstanceId } : {}), ...(carry.paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}), ...(carry.soulCoreAtLeave === true ? { soulCoreAtLeave: true as const } : {}), ...(carry.treatOwnLifeAs !== undefined ? { treatOwnLifeAs: carry.treatOwnLifeAs } : {}), ...(carry.burstTrackId !== undefined ? { burstTrackId: carry.burstTrackId } : {}), ...(carry.fromGrandwalkerSkill !== undefined ? { fromGrandwalkerSkill: carry.fromGrandwalkerSkill } : {}) } }
             : {}),
         // 発生源のカード：持ち回りが無ければ self。suspend が外側の効果のカードで埋めると、承認後の解決で self を発生源と見なせなくなる
         ...(carry?.sourceCardId !== undefined ? { sourceCardId: carry.sourceCardId } : self ? { sourceCardId: self.cardId } : {}),

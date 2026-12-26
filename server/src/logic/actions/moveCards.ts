@@ -10,6 +10,7 @@ import type { ActionCtx, ActionHandler, ActionRegistry, ResolveOpts } from "./ty
 import type { CardInstance, CardPick, CardType, Color, EffectAction, GameState, MoveCardsAction, MoveCardsSummonAction, PlayerId, PlayerState } from "../../type"
 import { createInstance, getCard, log, noteBraveHostChoice, summonMinCores, opponentOf, pushResumeFrames, pushSameEffectContinuation, resolveInOrder, shuffle, suspend } from "../GameState"
 import { braveCombineCandidates } from "../../../../shared/summon"
+import { tryGrandwalkerSkillOpenSummon } from "../grandwalkerSkillOpenSummon"
 import { sourceKeepOf, summonPayPlan } from "../summonCores"
 import { fchangeCostAs, flushSummonBatch, startSummonBatch } from "../summon"
 import { canPayFreeSummonSurcharge } from "../summonSurcharge"
@@ -845,6 +846,8 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
         return
     }
     if (dest === "deckTop" || dest === "deckTopOrBottom") return
+    // G47-4（BS47-030/032・Q7575）：創界神【神技】のオープン召喚と openedBy(withSkillSummon) の同時宣言・同時召喚
+    if (isSummonMove(action) && tryGrandwalkerSkillOpenSummon(ctx, action, zone)) return
     // 【フレンド】/【増食】の召喚の選択（#1563）：条件の判定はオープン中のコストの扱い
     // （openedBy costAs・keywordRevealCostAs）を通し、オープンしたカード自身の option 節を
     // 同じ場面の選択肢に足す。どのキーワードかは summonedBy で運ぶ
@@ -1082,6 +1085,70 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
     // オープン中から動かした枚数も記録する（「その中の〜1枚につき」が revealOpen の記録＝オープンした全枚数を拾わないように）
     if (cands.length === 0 || (typeof action.count === "number" && action.count <= 0)) {
         recordMoved(state, action.done ?? [])
+        return
+    }
+    if (dest === "tegamoto" && "fillTo" in action && action.fillTo !== undefined) {
+        const room = Math.max(0, action.fillTo - state.players[owner].tegamoto.length)
+        if (room <= 0) {
+            recordMoved(state, action.done ?? [])
+            return
+        }
+        // 空きが候補枚数以上：対象すべてを置くか、1枚も置かないか（Q26796：一部だけ置くことはできない）
+        if (cands.length <= room) {
+            if (action.optional === true && state.interactiveTargets && action.asked !== true) {
+                recordMoved(state, [])
+                suspend(state, {
+                    pid: owner,
+                    kind: "option",
+                    prompt: `${sourceName}：オープンした対象${cands.length}枚すべてを手元に置きますか？`,
+                    candidates: [],
+                    options: ["手元に置く"],
+                    optional: true,
+                    confirm: true,
+                    action: { ...action, asked: true },
+                    selfInstanceId: self ? self.instanceId : null,
+                })
+                return
+            }
+            const ids = cands.map((i) => zone.cardIds[i]!)
+            recordMoved(state, ids)
+            sendAll(ids)
+            return
+        }
+        // 空きが候補枚数未満：空き枚数（room 枚）だけ選んで手元に置く（または1枚も置かない）
+        if (state.interactiveTargets) {
+            if (action.optional === true && action.asked !== true && (action.done ?? []).length === 0) {
+                recordMoved(state, [])
+                suspend(state, {
+                    pid: owner,
+                    kind: "option",
+                    prompt: `${sourceName}：手元が${action.fillTo}枚になるまで（${room}枚）手元に置きますか？`,
+                    candidates: [],
+                    options: ["手元に置く"],
+                    optional: true,
+                    confirm: true,
+                    action: { ...action, asked: true },
+                    selfInstanceId: self ? self.instanceId : null,
+                })
+                return
+            }
+            suspend(state, {
+                pid: owner,
+                kind: "card",
+                prompt: `${sourceName}：手元に置くカードを選んでください（あと${room}枚）`,
+                candidates: [],
+                cardZone: "reveal",
+                cardIndices: cands,
+                optional: false,
+                action: { ...action, count: room, asked: true },
+                selfInstanceId: self ? self.instanceId : null,
+            })
+            return
+        }
+        const take = cands.slice(0, room)
+        const ids = take.map((i) => zone.cardIds[i]!)
+        recordMoved(state, ids)
+        sendAll(ids)
         return
     }
     if (action.count === "all") {
