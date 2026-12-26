@@ -7,7 +7,7 @@ import * as os from "node:os"
 import * as path from "node:path"
 import express from "express"
 import sharp from "sharp"
-import { assert } from "./helpers"
+import { assert, asyncPart } from "./helpers"
 import { encodeDeckString } from "../../public/src/deck/logic/deckLink"
 import { copyDeckImageToClipboard, deckImageUrl } from "../../public/src/deck/state/deckImage.svelte"
 import {
@@ -22,7 +22,7 @@ import {
 
 assert(deckImageUrl("2.abcDEF_-123") === "/api/deck-image/2.abcDEF_-123.png", "deckImageUrl が同一オリジン PNG URL を返す")
 
-void (async () => {
+asyncPart((async () => {
     let failures = 0
     const check = (cond: boolean, label: string): void => {
         if (!cond) failures++
@@ -142,6 +142,6 @@ void (async () => {
         fs.rmSync(tmp, { recursive: true, force: true })
     }
     if (failures > 0) process.exitCode = 1
-})()
+})())
 
 console.log("すべてのチェックに合格しました 🎉（part1541）")
