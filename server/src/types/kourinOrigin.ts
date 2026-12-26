@@ -5,6 +5,7 @@
 // source に from の枝を足して同じ器で書く（dest の kourinOrigin 枝は先に用意した）。
 import type { CardPick } from "./cardPick"
 import type { Runtime } from "./effectAction"
+import type { EffectPay } from "./effectPay"
 import type { ResolvedTargetFilter } from "../type"
 
 // 何枚動かすか。exact＝ちょうど／upTo＝N枚まで／all＝すべて／any＝好きなだけ
@@ -50,6 +51,7 @@ export type KourinOriginDest =
     | { to: "deckBottom"; order: "choose" } // 持ち主のデッキの下に戻す（順番は効果を発揮した側が決める。PX17-05）
     | { to: "tegamoto" } // オープンして手元に置く（SJ17-10）
     | { to: "summonFree"; exhausted: boolean; skipOnSummon: boolean } // コストを支払わずに召喚（下から抜けてから場へ出る）。exhausted＝疲労状態で召喚、skipOnSummon＝『召喚時』効果を発揮させない（どちらも省略で既定にしない。F31-11・BSC31-CP04-2）
+    | { to: "summon"; pay: EffectPay; exhausted: boolean; skipOnSummon: boolean } // EffectPay で支払って召喚（S1・BS46-036。pay は必須）
     | { to: "kourinOrigin"; host: KourinAddHost } // ほかのカードの下に煌臨元カードとして足す（BS41〜43）
 
 export type MoveKourinOriginFromOriginAction = {

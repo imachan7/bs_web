@@ -953,6 +953,23 @@ const SCENES = [
       if (btn.disabled) throw new Error("召喚ボタンが無効のまま")
     },
   },
+  // #2140：本来のコスト（6）は払えないが、ライフをトラッシュに置いて-3すれば払える召喚。Done は最後まで押し切る
+  ...[false, true].map((done) => ({
+    id: done ? "preludeLifeDone" : "preludeLife", name: `2140 ライフを減らせば払える召喚（黒皇龍ダークヴルム）${done ? "：召喚まで" : ""}`,
+    board: () => ({ me: base({ reserve: 4, life: 5, hand: ["BS43-RV004"], field: { spirits: [], nexuses: [] } }), opp: base() }),
+    run: async (c) => {
+      await play(c, "BS43-RV004", "召喚")
+      await waitSel(c.A, "#choice-options .pay-prelude")
+      if (!done) return
+      await press(c.A, "ライフのコア1個をトラッシュへ")
+      const primary = () => [...c.A.querySelectorAll('#choice-options .pay-sheet button[data-btn-role="primary"]')].find((b) => vis(b) && !b.disabled)
+      for (let i = 0; i < 8 && !c.A.querySelector("#my-spirits .card"); i++) {
+        const go = primary()
+        if (go) { go.click(); await sleep(700) } else await press(c.A, "＋", 250)
+      }
+      await waitSel(c.A, '#my-spirits .card[data-card-id="BS43-RV004"]')
+    },
+  })),
   // 6b: 支払い②でソウルコアをコスト支払いから維持コアへ切り替え、①コストが不足して「あと 1 個」が出る
   {
     id: "fix865_6b", name: "865-6b 支払い②でソウルコア切替あとに「あと 1 個」が出る",

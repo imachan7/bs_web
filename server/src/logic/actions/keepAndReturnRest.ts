@@ -9,6 +9,7 @@ import { markNexusBounce } from "../returnMoveOrder"
 import { redirectedTargetId, settleTargets } from "../designation"
 import { askRedirectOrKagemusha, kourinOriginRedirectCandidates } from "../kagemusha"
 import { handCardSelfImmune, handImmuneFor } from "../../../../shared/rules/handImmunity"
+import { cardSelfImmuneInZone } from "../../../../shared/rules/cardSelfImmunity"
 import { isWaiting } from "../../../../shared/rules/waiting"
 import { isTokenCard } from "../../../../shared/cardDb"
 import { hostsOf } from "../../../../shared/rules"
@@ -231,7 +232,9 @@ const keepAndReturnRestHandler: ActionHandler<"keepAndReturnRest"> = (ctx, actio
     if (immuneHandIds.length > 0 && chosenOrder === undefined) {
         log(state, `${sourceName}：${player.name}は相手の効果を受けない手札「${immuneHandIds.map((id) => getCard(id).name).join("、")}」を公開し、手札に残した。`)
     }
-    const movableTegamotoIndices = selectableTegamotoIndices.filter((i) => !keptTegamotoIndices.includes(i))
+    const movableTegamotoIndices = selectableTegamotoIndices.filter(
+        (i) => !keptTegamotoIndices.includes(i) && !cardSelfImmuneInZone(state, targetPid, player.tegamoto[i]!, "tegamoto", owner),
+    )
     // フィールドが【煌空蝉】/【影武者】で別スピリット1体に付け替えられたときは、元の合体ブレイヴは戻さない
     const movableCombinedBraves =
         fieldLimitIds !== undefined

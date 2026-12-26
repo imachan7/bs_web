@@ -1606,6 +1606,8 @@ function fireCoreGainEvents(state: GameState, before: CorePlaces): void {
     }
 }
 
+const SUMMON_MARK_BY_INNER = new Set<EffectAction["type"]>(["pay", "summonSequence", "if", "sequence", "simultaneous"])
+
 export function resolveAction(
     state: GameState,
     owner: PlayerId,
@@ -1672,6 +1674,7 @@ export function resolveAction(
     }
     // 召喚時効果を発揮した印。pay は払えないと発動していないので、確認を済ませたか払った時点で付ける（pay.ts）
     // summonSequence は召喚の手順の続き（内部専用）で、召喚時効果の発揮ではない
+    // if・sequence・simultaneous は入れ物で、中の処理が印を付ける。「～のとき」の条件を満たさなければ中が動かず、発揮していない（Q424・Q449）
     // self が発生源でない（fieldEvent がイベントの主語を self にする）ときは、self の召喚時効果を発揮したことにしない
     const selfIsSource = self !== null && (sourceCardId === undefined || sourceCardId === self.cardId)
     // Q7334（BS45-024）：ドローだけの召喚時効果が「ドローできない」で止められるとき、効果自体が発揮したことにならない（召喚時発揮後バーストも発動できない）
@@ -1684,7 +1687,7 @@ export function resolveAction(
             if (action.side === "both") return drawDenial(state, owner, false, c, t) !== null && drawDenial(state, opponentOf(owner), false, c, t) !== null
             return drawDenial(state, owner, false, c, t) !== null
         })()
-    if (self !== null && selfIsSource && action.type !== "pay" && action.type !== "summonSequence" && !drawOnlyBlocked) markSummonEffectResolved(state, self, suppressOpponentBurst)
+    if (self !== null && selfIsSource && !SUMMON_MARK_BY_INNER.has(action.type) && !drawOnlyBlocked) markSummonEffectResolved(state, self, suppressOpponentBurst)
     // 一番外側の新しい解決だけ通知する（入れ子・選択待ちからの再開は effectId を引き継ぐので出ない）。
     // 召喚の手順の続きとバーストの入口は効果の発揮ではない。
     // self が発生源でないとき（合体中ブレイヴの効果をホストを self にして解く形）は、発生源カードで出す（#1113）

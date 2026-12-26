@@ -600,7 +600,9 @@
     "effects": [
       {
         "id": "BS39-007-e1",
-        "kind": "trashImmunity"
+        "kind": "cardSelfImmunity",
+        "zones": ["trash"],
+        "from": "any"
       },
       {
         "id": "BS39-007-e2",
@@ -8978,6 +8980,7 @@
         "cost": {
           "pay": 5,
           "reduction": [
+            "blue",
             "blue",
             "blue"
           ]

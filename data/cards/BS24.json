@@ -8634,7 +8634,9 @@
   "effects": [
    {
     "id": "BS24-111-e0",
-    "kind": "trashImmunity"
+    "kind": "cardSelfImmunity",
+    "zones": ["trash"],
+    "from": "any"
    },
    {
     "id": "BS24-111-e1",

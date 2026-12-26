@@ -5008,7 +5008,9 @@
     "effects": [
       {
         "id": "BS10-108-e0",
-        "kind": "trashImmunity"
+        "kind": "cardSelfImmunity",
+        "zones": ["trash"],
+        "from": "any"
       },
       {
         "id": "BS10-108-e1",

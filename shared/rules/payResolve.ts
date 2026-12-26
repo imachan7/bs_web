@@ -53,6 +53,7 @@ import { entryActive } from "./effectStop"
 import { filterHasRecordAxis, normalizeFilterForPay, SELF_REQUIRED } from "./filterNormalize"
 import { handGainDenial, ownHandDiscardModFor } from "./handGate"
 import { handCardSelfImmune, handImmuneFor } from "./handImmunity"
+import { cardSelfImmuneInZone } from "./cardSelfImmunity"
 import { bofuCountFor } from "./keywordState"
 import { kyokaBonus } from "./kyoka"
 import {
@@ -348,7 +349,10 @@ function discardPayableShared(
     ctx?: PayJudgeContext,
 ): boolean {
     if (action.side === "either") {
-        return board.players[owner].tegamoto.length + board.players[opponentOf(owner)].tegamoto.length >= action.count
+        const opp = opponentOf(owner)
+        const ownN = board.players[owner].tegamoto.filter((id) => !cardSelfImmuneInZone(board, owner, id, "tegamoto", owner)).length
+        const oppN = board.players[opp].tegamoto.filter((id) => !cardSelfImmuneInZone(board, opp, id, "tegamoto", owner)).length
+        return ownN + oppN >= action.count
     }
     const pids: PlayerId[] =
         action.side === "both" ? [owner, opponentOf(owner)] : [action.forcedTargetPid ?? (action.side === "own" ? owner : opponentOf(owner))]
@@ -359,7 +363,11 @@ function discardPayableShared(
             const raw = p as { burst?: string | null }
             return "you" in board ? p.burstSet : raw.burst !== undefined ? raw.burst !== null : p.burstSet
         }
-        if (action.from === "tegamoto") return p.tegamoto.length >= 1
+        if (action.from === "tegamoto") {
+            if (action.count === "all" && p.tegamoto.some((id) => cardSelfImmuneInZone(board, pid, id, "tegamoto", owner))) return false
+            const tegN = p.tegamoto.filter((id) => !cardSelfImmuneInZone(board, pid, id, "tegamoto", owner)).length
+            return tegN >= (typeof action.count === "number" ? action.count : 1)
+        }
         const handImmune = pid !== owner && handImmuneFor(board, pid, srcType)
         const visibleHand = p.hand ?? null
         if (action.from === "handAndTegamoto") {
@@ -368,7 +376,8 @@ function discardPayableShared(
                 : visibleHand !== null
                     ? visibleHand.filter((id) => !(pid !== owner && handCardSelfImmune(board, pid, id))).length
                     : handSizeOf(p)
-            return handCount + p.tegamoto.length >= 1
+            const tegCount = p.tegamoto.filter((id) => !cardSelfImmuneInZone(board, pid, id, "tegamoto", owner)).length
+            return handCount + tegCount >= 1
         }
         if (handImmune) return false
         if (action.downToOrLess !== undefined) {
@@ -496,7 +505,8 @@ export function moveCardCandidatesShared(
                     )) &&
                 (action.dest !== "placeNexus" || placeDenial(id, isEffectPayPaid(action.pay)) === null) &&
                 (!action.onlyEventCard || id === targetInstanceId) &&
-                (from !== "trash" || !isTrashCardProtected(id, board, zonePid)),
+                (from !== "trash" || !isTrashCardProtected(id, board, zonePid, owner)) &&
+                (from !== "tegamoto" || !cardSelfImmuneInZone(board, zonePid, id, "tegamoto", owner)),
         )
         .map(({ j }) => j)
 }

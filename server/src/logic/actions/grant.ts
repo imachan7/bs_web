@@ -620,7 +620,7 @@ const returnLastUsedMagicToHandHandler: ActionHandler<"returnLastUsedMagicToHand
         log(state, `${sourceName}：戻せるマジックがトラッシュになかった。`)
         return
     }
-    if (takeFromTrash(state, owner, idx, "effect") === null) return
+    if (takeFromTrash(state, owner, idx, { effectOf: owner }) === null) return
     if (dest === "deckBottom") {
         player.deck.push(used.cardId)
         log(state, `${sourceName}：${getCard(used.cardId).name}をトラッシュからデッキの下に戻した。`)

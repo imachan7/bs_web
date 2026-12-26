@@ -348,10 +348,6 @@
           "type": "sequence",
           "actions": [
             {
-              "type": "draw",
-              "count": 1
-            },
-            {
               "type": "if",
               "cond": {
                 "self": {
@@ -362,18 +358,22 @@
                 "type": "sequence",
                 "actions": [
                   {
-                    "type": "draw",
-                    "count": 1
-                  },
-                  {
                     "type": "destroy",
                     "count": 1,
                     "filter": {
                       "rested": true
                     }
+                  },
+                  {
+                    "type": "draw",
+                    "count": 1
                   }
                 ]
               }
+            },
+            {
+              "type": "draw",
+              "count": 1
             }
           ]
         }
@@ -392,10 +392,6 @@
           "type": "sequence",
           "actions": [
             {
-              "type": "draw",
-              "count": 1
-            },
-            {
               "type": "if",
               "cond": {
                 "self": {
@@ -406,18 +402,22 @@
                 "type": "sequence",
                 "actions": [
                   {
-                    "type": "draw",
-                    "count": 1
-                  },
-                  {
                     "type": "destroy",
                     "count": 1,
                     "filter": {
                       "rested": true
                     }
+                  },
+                  {
+                    "type": "draw",
+                    "count": 1
                   }
                 ]
               }
+            },
+            {
+              "type": "draw",
+              "count": 1
             }
           ]
         }

@@ -1,0 +1,373 @@
+[
+  {
+    "cardId": "BSC32-001",
+    "name": "焔皇虎神ブレイズ・タイガー",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red",
+      "god"
+    ],
+    "family": [
+      "界渡",
+      "十冠",
+      "皇獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": true,
+    "rarity": "",
+    "limited": false,
+    "effect": "自分の赤の効果でデッキからオープンされたか、トラッシュに置かれたこのカードは手札に加えられる。\nフラッシュ：\n【アクセル：コスト4(赤1神1)】\n(この効果は手札から使用できる)\n相手のブレイヴ1つを破壊する。\nまたは、シンボル2つ以上の相手のスピリット/アルティメット1体を破壊する。\nこの効果発揮後、このカードはオープンして手元に置く。\n【合体中】Lv2･Lv3『このスピリットのアタック時』\nBP7000以下の相手のスピリット1体を破壊し、自分はデッキから1枚ドローする。",
+    "effects": [
+      {
+        "id": "BSC32-001-e1",
+        "kind": "openedBy",
+        "levels": null,
+        "by": "sourceDeckOpen",
+        "source": {
+          "side": "own",
+          "color": "red"
+        },
+        "timing": "immediate",
+        "dest": "hand",
+        "optional": true
+      },
+      {
+        "id": "BSC32-001-e2",
+        "kind": "onMilledFromDeck",
+        "levels": null,
+        "by": "source",
+        "source": {
+          "side": "own",
+          "color": "red"
+        },
+        "alsoOracle": true,
+        "optional": true,
+        "then": "returnThisToHand"
+      },
+      {
+        "id": "BSC32-001-e3",
+        "kind": "handActivated",
+        "timing": "flash",
+        "cost": {
+          "pay": 4,
+          "reduction": [
+            "red",
+            "god"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "chooseActionMode",
+              "modes": [
+                {
+                  "label": "相手のブレイヴ1つを破壊する",
+                  "actions": [
+                    {
+                      "type": "removeOneOfAnyType",
+                      "mode": "destroy",
+                      "types": [
+                        "brave"
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "label": "シンボル2つ以上の相手のスピリット/アルティメット1体を破壊する",
+                  "actions": [
+                    {
+                      "type": "destroy",
+                      "count": 1,
+                      "filter": {
+                        "minSymbols": 2,
+                        "kinds": [
+                          "spirit",
+                          "ultimate"
+                        ]
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "redirectUsedMagic",
+              "to": "tegamoto"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BSC32-001-e4",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "whileCombined": true,
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "maxBp": 7000
+              }
+            },
+            {
+              "type": "draw",
+              "count": 1
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC32-032",
+    "name": "人形の心と命",
+    "type": "magic",
+    "colors": [
+      "red"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "",
+    "limited": false,
+    "effect": "【バースト：相手による自分のスピリット破壊後】\n自分のデッキを上から1枚オープンする。\nそのカードがカード名：「超神星龍ジークヴルム・ノヴァ」のとき、コストを支払わず、【転召】させずに召喚できる。\n残ったカードは手札に加える。\nその後コストを支払うことで、このカードのフラッシュ効果を発揮する。\nフラッシュ：\nBP12000以下の相手のスピリット1体を破壊する。\nさらに、自分のカード名：「超神星龍ジークヴルム・ノヴァ」1体を回復させる。",
+    "effects": [
+      {
+        "id": "BSC32-032-e1",
+        "kind": "burst",
+        "event": "ownSpiritDestroyed",
+        "byOpponentEffectOnly": true,
+        "thenPay": "flash",
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 1
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "summon",
+              "pay": "free",
+              "count": 1,
+              "optional": true,
+              "pick": {
+                "cardType": "spirit",
+                "name": "超神星龍ジークヴルム・ノヴァ"
+              },
+              "tensho": "none"
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "hand",
+              "count": "all"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BSC32-032-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "maxBp": 12000
+              }
+            },
+            {
+              "type": "refresh",
+              "count": 1,
+              "filter": {
+                "nameIs": "超神星龍ジークヴルム・ノヴァ"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC32-033",
+    "name": "ソードブレイヴアタック",
+    "type": "magic",
+    "colors": [
+      "red"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "red",
+      "white",
+      "god"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "",
+    "limited": false,
+    "effect": "フラッシュ：\n自分の合体しているブレイヴを好きなだけ分離する。\nその後、系統：「剣刃」を持つ自分のスピリット状態のブレイヴすべてを回復し、このターンの間、“『このスピリットのアタック時』このスピリットはブロックされない”を与える。",
+    "effects": [
+      {
+        "id": "BSC32-033-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "detachBrave",
+              "many": true
+            },
+            {
+              "type": "refresh",
+              "all": true,
+              "filter": {
+                "braveInSpiritState": true,
+                "family": "剣刃"
+              }
+            },
+            {
+              "type": "timedEffect",
+              "duration": "turn",
+              "all": true,
+              "side": "own",
+              "filter": {
+                "braveInSpiritState": true,
+                "family": "剣刃"
+              },
+              "content": [
+                {
+                  "type": "grantTrigger",
+                  "trigger": "onAttack",
+                  "action": {
+                    "type": "timedEffect",
+                    "duration": "battle",
+                    "target": "self",
+                    "content": [
+                      {
+                        "type": "unblockable"
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC32-038",
+    "name": "ターンエンドだ虫けら。ターンエンドしろ",
+    "type": "magic",
+    "colors": [
+      "white"
+    ],
+    "cost": 10,
+    "reduction": [
+      "red",
+      "purple",
+      "white"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "トラッシュにあるこのカードは、一切の効果を受けない。\n【Sバースト：自分のライフ減少後】\n自分の手札/トラッシュにあるスピリットカードの「ゴッド・ゼクス」1枚を、軽減シンボルすべてを満たして召喚できる。\nその後コストを支払うことで、このカードのフラッシュ効果を発揮する。\nフラッシュ：\nただちにアタックステップを終了する。",
+    "effects": [
+      {
+        "id": "BSC32-038-e1",
+        "kind": "cardSelfImmunity",
+        "zones": [
+          "trash"
+        ],
+        "from": "any"
+      },
+      {
+        "id": "BSC32-038-e2",
+        "kind": "burst",
+        "event": "ownLifeDamaged",
+        "sBurst": true,
+        "thenPay": "flash",
+        "action": {
+          "type": "moveCards",
+          "from": "hand",
+          "alsoFrom": "trash",
+          "dest": "summon",
+          "pay": "cost",
+          "fullReduction": true,
+          "count": 1,
+          "optional": true,
+          "pick": {
+            "cardType": "spirit",
+            "nameIncludes": "ゴッド・ゼクス"
+          }
+        }
+      },
+      {
+        "id": "BSC32-038-e3",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "endAttackStep"
+        }
+      }
+    ]
+  }
+]

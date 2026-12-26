@@ -17,7 +17,7 @@ export function returnTrashOnOwnKeywordSpiritDestroyed(state: GameState, pid: Pl
         const hit = card.effects.find((e) => e.kind === "trashReturnOnOwnKeywordSpiritDestroyed" && spiritHasKeywordOrLabel(state, pid, destroyed, e.keyword))
         if (!hit) continue
         noteCoverage(hit, "trashReturnOnOwnKeywordSpiritDestroyed")
-        if (takeFromTrash(state, pid, i, "effect") === null) continue
+        if (takeFromTrash(state, pid, i, { effectOf: pid }) === null) continue
         player.hand.push(cardId)
         log(state, `トラッシュの${card.name}は手札に戻った。`)
     }

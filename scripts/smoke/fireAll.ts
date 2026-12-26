@@ -3025,8 +3025,8 @@ for (const card of targets) {
                     throw new Error(`カードの総数が変わった（トラッシュ回収盤面 ${tbBefore} → ${tbAfter}）`)
                 }
             }
-            // (6c) trashImmunity：トラッシュにある状態で【光芒】の回収対象にして isTrashCardProtected を通す
-            if (effects.some((e) => e.kind === "trashImmunity")) {
+            // (6c) cardSelfImmunity（trash）：トラッシュにある状態で【光芒】の回収対象にして isTrashCardProtected を通す
+            if (effects.some((e) => e.kind === "cardSelfImmunity" && e.zones.includes("trash") && e.from === "any")) {
                 const koboCard = CARDS.find((c) => c.type === "spirit" && (c.effects ?? []).some((x) => x.kind === "keyword" && x.keyword === "kobo"))
                 if (koboCard) {
                     const tb = buildBoard(card)

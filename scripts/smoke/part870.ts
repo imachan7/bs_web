@@ -58,7 +58,7 @@ console.log("=== 3. BS23-058-e0: トラッシュのデスサイズは効果の�
 {
     const s = game("deathscythe")
     s.players.p1.trashCards.push(DEATHSCYTHE, "BS01-114")
-    assert(isTrashCardProtected(DEATHSCYTHE) === true, "デスサイズは保護対象")
+    assert(isTrashCardProtected(DEATHSCYTHE, s, "p1", "p1") === true, "デスサイズは保護対象")
     const action = { type: "moveCards", from: "trash", count: 1, dest: "hand", pick: { cardType: "brave" } } as const
     assert(moveCardCandidates(s, "p1", action).length === 0, "ブレイヴ指定でもトラッシュのデスサイズは候補に出ない")
     assert(moveCardCandidates(s, "p1", { ...action, pick: { cardType: "magic" } }).length === 1, "対照: 通常のマジックは候補に出る")

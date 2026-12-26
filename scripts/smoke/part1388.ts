@@ -20,7 +20,12 @@ assert.deepEqual(headings.filter((h) => h === AFTER_ERA_LABEL || h === OTHER_ERA
 // 構築済みデッキの商品を取り込んだら、そのまま選べるレシピ（data/constants.ts）も足す（2026-12-23 SD36 で忘れた）
 // 取り込み途中の SD は、商品の全カードと構成（商品ページの保存が要る。docs/design/KOURIN_ERA.md）が
 // 揃うまでレシピを作れないので、理由つきでここに書く。レシピが入ったら外す（残ると下で落ちる）
-const RECIPE_PENDING: string[] = []
+const RECIPE_PENDING: string[] = [
+    "SD43", // 切り札（X01・X02）と創界神ネクサス（CP01・CP02）が未実装。神煌臨編で入れる
+    "SD44", // 同上
+    "SD46", // 切り札（X01〜X03）と創界神ネクサス（CP01）が未実装
+    "SD47", // 同上
+]
 const recipeKeys = Object.keys(DECK_RECIPES)
 const products = [...counts.keys()].filter((s) => /^SD\d+$/.test(s))
 const hasRecipe = (s: string) => recipeKeys.some((k) => k.startsWith(s.toLowerCase()))

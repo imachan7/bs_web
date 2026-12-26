@@ -50,7 +50,7 @@ console.log("=== 前提: カードの機械確認 ===")
     assert(getCard(MAGIC).type === "magic", "MAGICはマジック")
     assert(getCard(NEXUS).type === "nexus", "NEXUSはネクサス")
     assert(getCard(BRAVE).type === "brave", "BRAVEはブレイヴ")
-    assert(getCard(TRASH_IMMUNE).effects.some((e) => e.kind === "trashImmunity"), "TRASH_IMMUNEはtrashImmunity持ち")
+    assert(getCard(TRASH_IMMUNE).effects.some((e) => e.kind === "cardSelfImmunity" && e.zones.includes("trash") && e.from === "any"), "TRASH_IMMUNEはトラッシュ耐性持ち")
     assert(getCard(CHO_ARMOR_GREEN).levels[1]?.cores === 2, "BS39-029はLv2が2コア")
 }
 

@@ -179,15 +179,15 @@
           "type": "sequence",
           "actions": [
             {
-              "type": "draw",
-              "count": 1
-            },
-            {
               "type": "destroy",
               "count": 1,
               "filter": {
                 "maxBp": 3000
               }
+            },
+            {
+              "type": "draw",
+              "count": 1
             }
           ]
         }
@@ -4055,7 +4055,9 @@
       },
       {
         "id": "BS41-043-e2",
-        "kind": "trashImmunity"
+        "kind": "cardSelfImmunity",
+        "zones": ["trash"],
+        "from": "any"
       },
       {
         "id": "BS41-043-e3",
@@ -7973,7 +7975,9 @@
     "effects": [
       {
         "id": "BS41-084-e1",
-        "kind": "trashImmunity"
+        "kind": "cardSelfImmunity",
+        "zones": ["trash"],
+        "from": "any"
       },
       {
         "id": "BS41-084-e2",
@@ -8450,7 +8454,9 @@
       },
       {
         "id": "BS41-091-e2",
-        "kind": "trashImmunity"
+        "kind": "cardSelfImmunity",
+        "zones": ["trash"],
+        "from": "any"
       },
       {
         "id": "BS41-091-e3",
@@ -9126,6 +9132,7 @@
         "id": "BS41-CP04-e1",
         "kind": "selfCostAs",
         "levels": null,
+        "onField": true,
         "counter": "ownLife"
       },
       {

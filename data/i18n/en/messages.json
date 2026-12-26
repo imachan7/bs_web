@@ -3168,5 +3168,6 @@
   "{0}：コストを支払えないためセットできなかった。": "{0}: Could not set because the cost could not be paid.",
   "{0}：召喚する手札のスピリット1枚を選んでください": "{0}: Choose 1 Spirit from your Hand to summon",
   "次の『相手のエンドステップ』まで": "until the next Opponent's End Step",
-  "{0}は、次の『相手のエンドステップ』まで{1}。": "{0} {1} until the next Opponent's End Step."
+  "{0}は、次の『相手のエンドステップ』まで{1}。": "{0} {1} until the next Opponent's End Step.",
+  "{0}：{1}の手元に破棄できるカードがなかった。": "{0}: {1} had no card in the Removed Zone that could be discarded."
 }

@@ -7051,7 +7051,9 @@
       },
       {
         "id": "BS43-071-e2",
-        "kind": "trashImmunity"
+        "kind": "cardSelfImmunity",
+        "zones": ["trash"],
+        "from": "any"
       },
       {
         "id": "BS43-071-e3",
@@ -8910,7 +8912,9 @@
     "effects": [
       {
         "id": "BS43-094-e1",
-        "kind": "trashImmunity"
+        "kind": "cardSelfImmunity",
+        "zones": ["trash"],
+        "from": "any"
       },
       {
         "id": "BS43-094-e2",
@@ -14041,7 +14045,9 @@
     "effects": [
       {
         "id": "BS43-XX01-e1",
-        "kind": "trashImmunity"
+        "kind": "cardSelfImmunity",
+        "zones": ["trash"],
+        "from": "any"
       },
       {
         "id": "BS43-XX01-e2",

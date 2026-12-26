@@ -11,6 +11,7 @@
 //
 // 単体実行: npm run validate:cards
 // CI では smoke（part61）経由で自動実行される
+import { findAccelCostMismatches } from "./check-accel-cost"
 import { checkKourinText } from "./check-kourin-text"
 import { checkEffectPayText } from "./check-effect-pay-text"
 import { isValidEffectPay } from "../shared/rules/effectPay"
@@ -22,7 +23,7 @@ import { findSoulDrivePays } from "../server/src/logic/keywords/soulDrive"
 import { KEYWORDS, KEYWORD_GRANT_FORMS, TIMED_KEYWORD_GRANT_FORMS } from "../shared/rules"
 import { COLOR_LABELS } from "../data/constants"
 import type { CardData, EffectCounter, GrandwalkerEffectDef } from "../server/src/type"
-import { isAllowedRuleCounter } from "../server/src/logic/actions/timedEffect"
+import { isAllowedRuleCounter, timedEffectComboError } from "../server/src/logic/actions/timedEffect"
 import { loadAllCards } from "../data/loadCards"
 import { BURST_EVENT_AXES, BURST_EVENTS, FIELD_EVENTS } from "../server/src/types/fieldEvent"
 import {
@@ -905,9 +906,10 @@ function checkFilterAxes(
                         typeof src["pick"] !== "object" || src["pick"] === null ||
                         !["choose", "top", "bottom"].includes(String(src["position"])) ||
                         !validCount(src["count"] as Record<string, unknown> | undefined) ||
-                        !["trash", "hand", "deckBottom", "tegamoto", "summonFree", "kourinOrigin"].includes(String(dest["to"])) ||
+                        !["trash", "hand", "deckBottom", "tegamoto", "summonFree", "summon", "kourinOrigin"].includes(String(dest["to"])) ||
                         (dest["to"] === "deckBottom" && dest["order"] !== "choose") ||
                         (dest["to"] === "summonFree" && (typeof dest["exhausted"] !== "boolean" || typeof dest["skipOnSummon"] !== "boolean")) ||
+                        (dest["to"] === "summon" && (!isValidEffectPay(dest["pay"]) || typeof dest["exhausted"] !== "boolean" || typeof dest["skipOnSummon"] !== "boolean")) ||
                         (dest["to"] === "kourinOrigin" && !validHost(dest["host"]))
                 } else if (src["from"] === "self" || src["from"] === "eventTarget") {
                     bad = dest["to"] !== "kourinOrigin" || !validHost(dest["host"])
@@ -2328,9 +2330,20 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
                     add(id, `freeSummonFromHandOnOwnSummoned に旧 cost は書けない（pay: { as: N } を使う）: ${String(e.id)}`)
                 }
             }
+            // cardSelfImmunity（S7）：zones（空配列不可・重複不可）と from（"any" | "opponent"）は必須
+            if (e.kind === "cardSelfImmunity") {
+                const raw = e as { zones?: unknown; from?: unknown }
+                const validZone = (z: unknown): boolean => z === "hand" || z === "tegamoto" || z === "trash"
+                if (!Array.isArray(raw.zones) || raw.zones.length === 0 || !raw.zones.every(validZone) || new Set(raw.zones).size !== raw.zones.length) {
+                    add(id, `cardSelfImmunity の zones が未指定または不正: ${String(e.id)}`)
+                }
+                if (raw.from !== "any" && raw.from !== "opponent") {
+                    add(id, `cardSelfImmunity の from（"any" | "opponent"）が未指定または不正: ${String(e.id)}`)
+                }
+            }
             // freeSummonFromHand の ownLifeLost / ownSpiritDestroyed は原因（cause）が必須で、他の event には書けない（#1868・BS43 u10）
-            if (e.kind === "freeSummonFromHand" && e.event === "ownLifeLost" && e.cause !== "any" && e.cause !== "opponent" && e.cause !== "opponentSpirit") {
-                add(id, `freeSummonFromHand event:"ownLifeLost" の cause（"any" | "opponent" | "opponentSpirit"）が未指定: ${String(e.id)}`)
+            if (e.kind === "freeSummonFromHand" && e.event === "ownLifeLost" && e.cause !== "any" && e.cause !== "opponentSpirit" && e.cause !== "opponent") {
+                add(id, `freeSummonFromHand event:"ownLifeLost" の cause（"any" | "opponentSpirit" | "opponent"）が未指定: ${String(e.id)}`)
             }
             if (e.kind === "freeSummonFromHand" && e.event === "ownSpiritDestroyed") {
                 const cObj = e.cause as { destroyed?: unknown; vanished?: unknown } | undefined
@@ -2412,6 +2425,9 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
             // timedEffect の suppressTrigger.trigger・nexus の組み合わせも検証する（未登録や無効な軸は無言で効かない）
             if (a.type === "timedEffect") {
                 const te = a as { all?: unknown; target?: unknown; content?: { type?: unknown; trigger?: unknown; nexus?: unknown; up?: unknown; upCounter?: unknown; by?: unknown }[] }
+                // 受けられない duration・target と content の組み合わせは無言で不発になる（#2125）
+                const comboError = timedEffectComboError(a as never)
+                if (comboError) add(id, comboError)
                 // target:"braveHost" は placeUnblockable だけが読む。ほかの内容に書くと対象を引けずに黙って空振りする
                 if (te.target === "braveHost" && (te.content ?? []).some((x) => x.type !== "unblockable")) {
                     add(id, `timedEffect の target:"braveHost" は content が unblockable だけのときに使える`)
@@ -2669,6 +2685,7 @@ function main(): void {
 
     issues.push(...findUndeclaredEffectKeys(cards))
     issues.push(...findStrayDeclared(cards))
+    issues.push(...findAccelCostMismatches(cards))
     issues.push(...findBadSimultaneous(cards))
     issues.push(...findStagingReductionMismatches(cards))
     if (KEYWORD_ORDER_PROBLEM !== null) issues.push({ cardId: "(全体)", message: KEYWORD_ORDER_PROBLEM })

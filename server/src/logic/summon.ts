@@ -4,7 +4,7 @@ import { takeFromTrash } from "./zones/trash"
 import { costSpendableField } from "./coreGate"
 import { cardHasFamily, cardHasTeam, cardNameContains, cardNameIs, hasGlobalConstraint, instTeams, trashCardEffectsDisabled, zoneSpiritEffectsDisabled } from "../../../shared/rules"
 import { isOnceNameUsed, markOnceNameUsed } from "./oncePerTurn"
-import { braveCombinableWithHost } from "../../../shared/summon"
+import { braveCombinableWithHost, braveCombineCandidates } from "../../../shared/summon"
 import { noteCoverage } from "../../../shared/coverage"
 import { countEffectCounter, getAllFamilies, summonedExhaustGrantSource, payAutoPlan, payCostWithSoul, resolveAction, spiritHasFamily } from "./EffectModules"
 import { summonVoidToll } from "../../../shared/rules/summonToll"
@@ -241,7 +241,7 @@ function returnTrashOnNameSummoned(state: GameState, pid: PlayerId, summoned: Ca
             optionalEntries.push({ cardId, ...(hit.oncePerTurn ? { onceEffectId: hit.id } : {}) })
             continue
         }
-        if (takeFromTrash(state, pid, i, "effect") === null) continue
+        if (takeFromTrash(state, pid, i, { effectOf: pid }) === null) continue
         if (hit.oncePerTurn) markOnceNameUsed(state, pid, cardId, hit.id)
         player.hand.push(cardId)
         log(state, `トラッシュの${card.name}は手札に戻った。`)
@@ -1378,7 +1378,7 @@ export function summonFreeFromTrashIndex(
     }
     if (!isPaid && askSurchargePay(state, owner, card, opts?.surchargeBatch === true, maintain, resume, { declinable: opts?.declinable === true, reserveOnly: opts?.reserveOnly === true, sourceKeep: opts?.sourceKeep })) return
     const paidOriginalCost = opts?.asPaidOriginalCost === true || (effectPay === "cost" && isOriginalSummonCost(state, owner, card, { viaSoryo: opts?.summonedBy === "soryo", fromHand: false, forceFullReduction: opts?.fullReduction === true, origin: "trash", effectSummon: true, millDeckCount }))
-    if (takeFromTrash(state, owner, trashIndex, "effect") === null) return
+    if (takeFromTrash(state, owner, trashIndex, { effectOf: opts?.byEffectActorPid ?? owner }) === null) return
     if (voidToll > 0) payVoidToll(state, owner, card)
     // フィールドのコアはコスト優先で充当し、余りを置くコアへ回す（payCost が面倒を見る）。無償のときは余分をここで払う
     const autoPlan = isPaid && opts?.paySources === undefined ? summonPayPlan(state, owner, cost + maintain, opts?.reserveOnly === true, requireSoul, opts?.sourceKeep) : undefined
@@ -1538,7 +1538,18 @@ function summonPayable(state: GameState, owner: PlayerId, card: CardData, cost: 
     return summonPayPlan(state, owner, cost + maintain + toll, opts.reserveOnly === true, requireSoulForCost, opts.sourceKeep) !== null
 }
 
-// 煌臨元カードをコストを支払わずに召喚する（N1 dest:"summonFree"）。
+// 煌臨元カードを有償（EffectPay）で召喚できるか（候補の絞り込み用。S1・BS46-036）
+export function canPayKourinOriginSummon(state: GameState, owner: PlayerId, cardId: string, pay: EffectPay): boolean {
+    if (!isEffectPayPaid(pay)) return true
+    const card = getCard(cardId)
+    const { cost } = resolveEffectPay(state, owner, card, pay, { fromHand: false, effectSummon: true })
+    const combineHosts = card.type === "brave" ? braveCombineCandidates(state, owner, cardId) : []
+    const minMaintain = combineHosts.length > 0 ? 0 : summonMinCores(state, owner, card)
+    const voidToll = summonVoidToll(state, card, owner)
+    return summonPayPlan(state, owner, cost + minMaintain + voidToll, false, false) !== null
+}
+
+// 煌臨元カードを召喚する（N1 dest:"summonFree"／S1 dest:"summon"）。
 // カードは下から抜けてから場へ出る（二重に数えない）。選択待ち（合体先・置くコア）の間は
 // まだ下にあり、resume（moveKourinOriginInternal）で同じ召喚を再開する。
 // 戻り値：done＝召喚した／pending＝選択待ち／failed＝召喚できなかった（カードは下に残る）
@@ -1548,7 +1559,7 @@ export function summonFreeFromKourinOrigin(
     sourceName: string,
     hostInstanceId: string,
     cardId: string,
-    progress: { braveChoice?: BraveCombineChoice; placeCores?: number; placeSoulCore?: true; skipOnSummon?: true; exhausted?: boolean; originIndex?: number; pay?: EffectPay; paySources?: PaySource[]; costPaid?: true },
+    progress: { braveChoice?: BraveCombineChoice; placeCores?: number; placeSoulCore?: true; paidWithSoulCore?: true; costPaid?: true; pay?: EffectPay; skipOnSummon?: true; exhausted?: boolean; originIndex?: number },
     makeResume: (progress: { braveChoice?: BraveCombineChoice; costPaid?: true }) => EffectAction,
     deferTriggers?: { onSummoned: (inst: CardInstance) => void },
 ): "done" | "pending" | "failed" {
@@ -1576,23 +1587,34 @@ export function summonFreeFromKourinOrigin(
     const fullCost = isPaid ? resolveEffectPay(state, owner, card, effectPay, { fromHand: false, effectSummon: true }).cost : 0
     const cost = progress.costPaid ? 0 : fullCost
     const voidToll = isPaid ? summonVoidToll(state, card, owner) : 0
-    const fromField = (progress.paySources ?? []).reduce((sum, s) => sum + s.count, 0)
-    const askCores = isPaid && !progress.costPaid && progress.placeCores === undefined && progress.paySources === undefined && braveHostId === undefined && state.interactiveTargets
-    if (isPaid) {
-        const payOpts = { payCost: true as const, effectPay }
-        if (askCores ? summonCoreOptions(state, owner, card, cost, false, false).length === 0 : !summonPayable(state, owner, card, cost, maintain, voidToll, fromField, payOpts, false)) {
+    const resume = makeResume({ ...(progress.braveChoice !== undefined ? { braveChoice: progress.braveChoice } : {}), ...(isPaid ? { costPaid: true as const } : {}) })
+    if (isPaid && !progress.costPaid && progress.placeCores === undefined && braveHostId === undefined && state.interactiveTargets) {
+        if (voidToll > player.reserve) {
             log(state, `${sourceName}：コアが足りず${card.name}を召喚できなかった。`)
             return "failed"
         }
+        if (askSummonCores(state, owner, card, cost, resume, false)) return "pending"
     }
-    const resume = makeResume({ ...(progress.braveChoice !== undefined ? { braveChoice: progress.braveChoice } : {}), ...(isPaid ? { costPaid: true as const } : {}) })
-    if (askCores && askSummonCores(state, owner, card, cost, resume, false)) return "pending"
     if (!isPaid && progress.placeCores === undefined && braveHostId === undefined) {
         const owed = surchargeOwed(state, owner, card, false)
         if (askSummonCores(state, owner, card, owed, resume, owed > 0)) return "pending"
     }
     if (!isPaid && askSurchargePay(state, owner, card, false, maintain, resume)) return "pending"
-    if (!isPaid && !canPayFreeSummonSurcharge(state, owner, card, maintain)) {
+    const autoPlan = isPaid && !progress.costPaid ? summonPayPlan(state, owner, cost + maintain + voidToll, false, false) : undefined
+    if (isPaid) {
+        if (voidToll > player.reserve) {
+            log(state, `${sourceName}：コアが足りず${card.name}を召喚できなかった。`)
+            return "failed"
+        }
+        if (!progress.costPaid && autoPlan === null) {
+            log(state, `${sourceName}：コアが足りず${card.name}を召喚できなかった。`)
+            return "failed"
+        }
+        if (progress.costPaid && player.reserve < maintain) {
+            log(state, `${sourceName}：コアが足りず${card.name}を召喚できなかった。`)
+            return "failed"
+        }
+    } else if (!canPayFreeSummonSurcharge(state, owner, card, maintain)) {
         log(state, `${sourceName}：コアが足りず${card.name}を召喚できなかった。`)
         return "failed"
     }
@@ -1608,41 +1630,37 @@ export function summonFreeFromKourinOrigin(
     }
     refreshLevelAsOverrides(state)
     if (voidToll > 0) payVoidToll(state, owner, card)
-    const autoPlan = isPaid && progress.paySources === undefined ? summonPayPlan(state, owner, cost + maintain, false, false) : undefined
     let placedFromField = 0
     let soulMaintain = progress.placeSoulCore === true && maintain >= 1 && soulCoreInReserve(player)
     let soulTrashed = false
     if (isPaid && autoPlan) {
         ;({ placedFromField, soulMaintain, soulTrashed } = payAutoPlan(state, owner, cost, maintain, autoPlan, false))
-    } else if (isPaid) {
-        ;({ placedFromField, soulTrashed } = payCostWithSoul(state, owner, cost, progress.paySources, maintain))
-    } else {
+    } else if (!isPaid) {
         const paid = payFreeSummonSurchargeKeeping(state, owner, card, false, maintain - (soulMaintain ? 1 : 0))
         placedFromField = paid?.placedFromField ?? 0
         soulMaintain = soulMaintain || (paid?.soulMaintain ?? false)
     }
-    player.reserve -= maintain - placedFromField - (soulMaintain ? 1 : 0)
+    const soulToPlace = soulMaintain || (progress.placeSoulCore === true && maintain >= 1 && soulCoreInReserve(player))
+    player.reserve -= maintain - placedFromField - (soulToPlace ? 1 : 0)
     if (isPaid) state.summoningPaid = true
+    const paidWithSoulCore = isPaid && (soulTrashed || progress.paidWithSoulCore === true)
     const inst = createSummoned(state, owner, cardId, maintain, "kourinOrigin", undefined, progress.exhausted === true ? true : undefined, owner)
     if (progress.skipOnSummon) inst.noOnSummon = true
-    if (soulMaintain) placeSoulCoreOnSummoned(player, inst)
+    if (soulToPlace) placeSoulCoreOnSummoned(player, inst)
     const braveHost = braveHostId === undefined ? undefined : battlers(player).find((sp) => sp.instanceId === braveHostId)
     if (braveHost !== undefined) attachBrave(state, owner, braveHost, inst, { summoned: true })
     else placeSummonedOnField(state, owner, inst)
-    log(
-        state,
-        `${player.name}は${sourceName}の効果で、煌臨元カードの${card.name}を` +
-            (isPaid ? `コスト${fullCost}を支払って召喚した。` : "コストを支払わずに召喚した。"),
-    )
+    log(state, `${player.name}は${sourceName}の効果で、煌臨元カードの${card.name}を${isPaid ? `コスト${fullCost}を支払って` : "コストを支払わずに"}召喚した。`)
     if (!state.winner) resolveTensho(state, owner, inst, false, true)
     if (deferTriggers !== undefined) {
         deferTriggers.onSummoned(inst)
         return "done"
     }
+    const seqFrame = { kind: "action" as const, selfInstanceId: inst.instanceId, action: { type: "summonSequence" as const, ...(paidWithSoulCore ? { paidWithSoulCore: true as const } : {}), ...(soulTrashed ? { soulCoreTrashed: true as const } : {}) }, ...(paidWithSoulCore ? { paidWithSoulCore: true as const } : {}) }
     if (state.pendingChoice) {
-        pushResumeFrames(state, [{ kind: "action", selfInstanceId: inst.instanceId, action: { type: "summonSequence", ...(soulTrashed ? { paidWithSoulCore: true as const, soulCoreTrashed: true as const } : {}) } }])
+        pushResumeFrames(state, [seqFrame])
     } else {
-        fireSummonSequence(state, owner, inst, false, soulTrashed ? true : undefined, undefined, soulTrashed ? true : undefined)
+        fireSummonSequence(state, owner, inst, false, paidWithSoulCore, undefined, soulTrashed)
     }
     return "done"
 }

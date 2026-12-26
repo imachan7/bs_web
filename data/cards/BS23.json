@@ -4684,10 +4684,6 @@
      "type": "sequence",
      "actions": [
       {
-       "type": "draw",
-       "count": 1
-      },
-      {
        "type": "moveCards",
        "from": "trash",
        "pick": {
@@ -4695,6 +4691,10 @@
        },
        "count": 1,
        "dest": "hand"
+      },
+      {
+       "type": "draw",
+       "count": 1
       }
      ]
     }
@@ -4908,7 +4908,9 @@
   "effects": [
    {
     "id": "BS23-058-e0",
-    "kind": "trashImmunity"
+    "kind": "cardSelfImmunity",
+    "zones": ["trash"],
+    "from": "any"
    },
    {
     "id": "BS23-058-e1",
