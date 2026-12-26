@@ -20,7 +20,7 @@ import { MatchTickets } from "./matchTickets"
 import { canSpectate, createSpectate, findSpectated, passphraseTable, spectateAccessOf, spectateTables } from "./spectators"
 import { IMMUTABLE_CACHE, contentVersion, isCurrentVersion, isStaleWorkerRequest, scanAssetVersions, versionHtml } from "./assetVersions"
 import { registerDeckOgRoutes } from "./deckOgImage"
-import { ERA_REVISIONS, banlistForEra, parseRegulation } from "../../shared/rules/regulation"
+import { ERA_REVISIONS, NO_REGULATION, banlistForEra, parseRegulation } from "../../shared/rules/regulation"
 import type { BanHistory } from "../../shared/banTimeline"
 import { ERAS } from "../../shared/deckEra"
 
@@ -165,7 +165,8 @@ app.post("/api/match/wait", express.json({ limit: "16kb" }), (req, res) => {
         res.status(400).json({ error: "待ち場所の指定が不正です" })
         return
     }
-    const parsedRegulation = parseRegulation(body.regulation)
+    // ランダムマッチは対戦の条件を使わない（古い画面が送ってきても読まない）
+    const parsedRegulation = parseRegulation(pool === "random" ? undefined : body.regulation)
     if ("error" in parsedRegulation) {
         res.status(400).json({ error: parsedRegulation.error })
         return
@@ -552,9 +553,8 @@ function startGame(room: Room): void {
 
 // 待機中の全員へ現在の待ち人数を配信する
 function broadcastQueueSize(): void {
-    // 待ち人数は同じ禁止・制限の選択の人数だけ（違う選択の人とは組まれないため）
     for (const entry of matchQueue.list()) {
-        io.to(entry.socketId).emit("matchWaiting", { waiting: matchQueue.sizeFor(entry.regulation) })
+        io.to(entry.socketId).emit("matchWaiting", { waiting: matchQueue.size })
     }
 }
 
@@ -577,7 +577,7 @@ function tryMatch(): void {
         pair.forEach((entry, i) => {
             const socket = sockets[i]
             if (!socket) return
-            const result = roomManager.join(roomId, entry.socketId, entry.name, entry.deck, entry.playerRef, entry.regulation, { kind: "anyone" })
+            const result = roomManager.join(roomId, entry.socketId, entry.name, entry.deck, entry.playerRef, NO_REGULATION, { kind: "anyone" })
             if (!("room" in result)) return
             spectate.leave(socket.id)
             socket.join(roomId)
@@ -739,7 +739,7 @@ io.on("connection", (socket: Socket) => {
     // 「対戦ルームに入る」と同じく**2回目の送信は取り消し**として扱う（join のトグルと揃える）
     socket.on(
         "randomMatch",
-        (payload: { name?: string; deck?: string; deckCards?: Record<string, number>; regulation?: unknown }) => {
+        (payload: { name?: string; deck?: string; deckCards?: Record<string, number> }) => {
             if (matchQueue.has(socket.id)) {
                 matchQueue.remove(socket.id)
                 socket.emit("matchCancelled", {})
@@ -750,12 +750,7 @@ io.on("connection", (socket: Socket) => {
                 socket.emit("errorMessage", "すでに対戦に参加しています")
                 return
             }
-            const parsedRegulation = parseRegulation(payload?.regulation)
-            if ("error" in parsedRegulation) {
-                socket.emit("errorMessage", parsedRegulation.error)
-                return
-            }
-            const resolved = resolveDeckSpec(payload?.deck, payload?.deckCards, parsedRegulation.regulation)
+            const resolved = resolveDeckSpec(payload?.deck, payload?.deckCards, NO_REGULATION)
             if ("error" in resolved) {
                 socket.emit("errorMessage", resolved.error)
                 return
@@ -770,10 +765,9 @@ io.on("connection", (socket: Socket) => {
                 socketId: socket.id,
                 name,
                 deck: resolved.deck,
-                regulation: parsedRegulation.regulation,
                 ...(playerRef !== undefined && { playerRef }),
             })
-            socket.emit("matchQueued", { waiting: matchQueue.sizeFor(parsedRegulation.regulation) })
+            socket.emit("matchQueued", { waiting: matchQueue.size })
             broadcastQueueSize()
             tryMatch()
         },
