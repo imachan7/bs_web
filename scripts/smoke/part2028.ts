@@ -29,6 +29,7 @@ const SEIRYU = "BS07-001" // レイニードル（赤・星竜・コスト1）
 const SHIKITSURU = "BS14-016" // シキツル（紫・コスト3）
 const WHITE_BURST = "BSC15-006" // ヘヴィ・タンクモービルT-35（白・バースト持ちスピリット）
 const AWAKEN = "BS29-001" // ドラゴンヘッド（赤・【覚醒】持ちスピリット）
+const ULTIMATE = "BS38-054" // 自分のアルティメット（効果は使わない）
 const ACCEL_SPIRIT = "BSC28-033" // ［学園制服］ダイヤ・ルーン（黄・【アクセル】持ち・コスト2）
 const NEXUS = "BS01-098" // 燃えさかる戦場（赤ネクサス）
 
@@ -257,6 +258,15 @@ console.log("=== 4. BSC32-031 やっぱ拾ったカードは弱い（F47-36） =
     answerChoices(sVan, ["戻す"])
     assert(!sVan.players.p1.hand.includes(BSC32_031), "BSC32-031-e1：消滅では戻らない")
 
+    // e1 負例3：自分のアルティメットの破壊では戻らない（「自分のスピリットが」）
+    const sUlt = game("bsc32-031-ultimate")
+    const mineUlt = put(sUlt, "p1", ULTIMATE, 1)
+    sUlt.players.p1.trashCards = [BSC32_031]
+    destroySpirit(sUlt, "p1", mineUlt.instanceId, "destroy", { sourcePid: "p2", sourceType: "spirit", sourceColors: ["red"] })
+    answerChoices(sUlt, ["戻す"])
+    assert(!sUlt.players.p1.field.ultimates.some((u) => u.instanceId === mineUlt.instanceId), "BSC32-031-e1：アルティメットが破壊された（前提）")
+    assert(!sUlt.players.p1.hand.includes(BSC32_031), "BSC32-031-e1：アルティメットの破壊では戻らない")
+
     // e2：メイン。トラッシュの【アクセル】を持たないコスト6以下スピリットを手札に戻す
     const s2 = game("bsc32-031-e2")
     s2.players.p1.trashCards = [ACCEL_SPIRIT, VANILLA]
@@ -265,6 +275,13 @@ console.log("=== 4. BSC32-031 やっぱ拾ったカードは弱い（F47-36） =
     answerChoices(s2, [])
     assert(s2.players.p1.hand.includes(VANILLA), "BSC32-031-e2：アクセルを持たないスピリットが手札に戻った")
     assert(s2.players.p1.trashCards.includes(ACCEL_SPIRIT), "BSC32-031-e2：アクセル持ちは戻らない")
+    // 候補がアクセル持ちだけなら、何も戻らない（自動で選ぶ順に頼らない）
+    const s2n = game("bsc32-031-e2-accel-only")
+    s2n.players.p1.trashCards = [ACCEL_SPIRIT]
+    s2n.players.p1.hand = [BSC32_031]
+    assert(handleAction(s2n, "p1", { type: "castMagic", handIndex: 0, timing: "main" }) === null, "BSC32-031-e2負例：メイン使用")
+    answerChoices(s2n, [])
+    assert(!s2n.players.p1.hand.includes(ACCEL_SPIRIT), "BSC32-031-e2：候補がアクセル持ちだけなら戻らない")
 
     // e3：フラッシュ。スピリット1体をBP+1000
     const s3 = game("bsc32-031-e3")
@@ -341,6 +358,7 @@ console.log("=== 6. BSC32-036 銀河三羽がらす参上（F47-39） ===")
     assert(handleAction(s2, "p1", { type: "castMagic", handIndex: 0, timing: "flash" }) === null, "BSC32-036-e2：フラッシュ使用")
     answerChoices(s2, [])
     assert(s2.players.p1.burst === BSC32_036, "BSC32-036-e2：このカードがバーストとしてセットされた")
+    assert(!s2.players.p1.trashCards.includes(BSC32_036), "BSC32-036-e2：セットしたカードがトラッシュにも増えていない")
     assert(s2.players.p1.trashCards.includes(VANILLA), "BSC32-036-e2：前にセットしていたバーストはトラッシュへ")
 
     // e2 負例：自分のスピリットがいる間はセットできずトラッシュへ
