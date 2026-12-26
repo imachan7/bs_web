@@ -219,3 +219,15 @@ export function hasBraveImmuneAgainst(inst: CardInstance, sourceColors: Color[] 
     }
     return false
 }
+
+const ALL_ARMOR_CHECK_COLORS: Color[] = ["red", "purple", "green", "white", "yellow", "blue"]
+
+// 効果名に「装甲」を含む効果（【装甲】【重装甲】【超装甲】【超重装甲】）をいずれかの色で持っているか（G45-4・BS45-027）
+export function hasArmorNamedEffect(board: Board, inst: CardInstance): boolean {
+    return (
+        hasArmorAgainst(board, inst, ALL_ARMOR_CHECK_COLORS) ||
+        hasHeavyArmorAgainst(inst, ALL_ARMOR_CHECK_COLORS, board) ||
+        hasSuperArmorAgainst(board, inst, ALL_ARMOR_CHECK_COLORS) ||
+        hasSuperHeavyArmorAgainst(board, inst, ALL_ARMOR_CHECK_COLORS)
+    )
+}

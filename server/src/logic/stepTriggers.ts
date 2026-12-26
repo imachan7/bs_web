@@ -263,6 +263,7 @@ export function fireStepTriggers(
             }
         }
     }
+    if (step === "start" && timing === "enter") firing.push(...collectTrashReturns(state, "start"))
     if (step === "end" && timing === "enter") firing.push(...collectTrashReturns(state, "end"), ...collectTrashSummons(state), ...collectAtEndStepActions(state), ...opponentEndStepHandKourinItems(state).map((i) => ({ kind: "handKourinEndStep" as const, ...i })))
     if (step === "main" && timing === "enter") firing.push(...mainStepStartFreeMagicItems(state).map((i) => ({ kind: "mainStepStartFreeMagic" as const, ...i })))
     if (step === "attack" && timing === "enter") firing.push(...collectTrashReturns(state, "attack"), ...collectOpponentAttackStartMagics(state))
@@ -380,7 +381,7 @@ export function fireStepTriggers(
 // atEndStep＝このターンのエンドステップに解決する記録（BS01-124。発生源が場を離れていても解決する）
 type StepFiring =
     | { kind: "field"; pid: PlayerId; inst: CardInstance; self: CardInstance; effect: Extract<EffectDef, { kind: "step" }> }
-    | { kind: "trashReturn"; pid: PlayerId; cardId: string; step: "end" | "attack"; onceEffectId?: string; matchByName?: true; optional?: true; then?: EffectAction; cost?: EffectAction }
+    | { kind: "trashReturn"; pid: PlayerId; cardId: string; step: "start" | "end" | "attack"; onceEffectId?: string; matchByName?: true; optional?: true; then?: EffectAction; cost?: EffectAction }
     | { kind: "trashSummon"; pid: PlayerId; cardId: string }
     | { kind: "handDrawBonus"; pid: PlayerId; cardId: string }
     | { kind: "opponentAttackStartMagic"; pid: PlayerId; cardId: string }
@@ -447,7 +448,7 @@ function collectKourinStepStarts(state: GameState, step: Phase): StepFiring[] {
 // ターンプレイヤーのトラッシュから、指定ステップ開始時に手札へ戻るカードを集める（kind:"trashReturnAtStep"）。
 // 同じカードは maxCount（無ければ無制限）枚まで（BS13-077 ブリーズライドは1枚まで）。
 // oncePerTurnByName はカード名ごとにターン1回（BSC22-123・Q26143）
-function collectTrashReturns(state: GameState, step: "end" | "attack"): TrashReturn[] {
+function collectTrashReturns(state: GameState, step: "start" | "end" | "attack"): TrashReturn[] {
     const pid = state.turnPlayer
     const trash = state.players[pid].trashCards
     const counts = new Map<string, number>()

@@ -1230,9 +1230,9 @@ function checkPayActions(cardId: string, node: unknown, add: (cardId: string, me
     if (obj["kind"] === "symbolFix" && "symbols" in obj) {
         // 多色配列固定（BS35 F12）：空配列・単色系や写し系との併用をデータ段階で閉じる
         const syms = obj["symbols"]
-        const validColors = new Set(["red", "purple", "green", "white", "yellow", "blue"])
+        const validColors = new Set(["red", "purple", "green", "white", "yellow", "blue", "ultimate"])
         if (!Array.isArray(syms) || syms.length === 0 || !syms.every((c) => typeof c === "string" && validColors.has(c))) {
-            add(cardId, "symbolFix の symbols は6色の非空配列で書く")
+            add(cardId, "symbolFix の symbols は6色またはultimateの非空配列で書く")
         }
         for (const k of ["color", "count", "copyFromSource", "designatedColorOnSummon"]) {
             if (k in obj) add(cardId, `symbolFix の symbols と ${k} は併用できない`)
@@ -1948,7 +1948,7 @@ function checkInnerDiscriminators(c: CardData, add: (cardId: string, message: st
             }
         }
         for (const [key, value] of Object.entries(obj)) {
-            const isGrandwalkerPick = (obj["type"] === "takeGrandwalkerCores" || obj["type"] === "placeGrandwalkerCores") && key === "pick"
+            const isGrandwalkerPick = (obj["type"] === "takeGrandwalkerCores" || obj["type"] === "placeGrandwalkerCores" || ("share" in obj && "to" in obj)) && key === "pick"
             const isPickField = (PICK_FIELD_NAMES.has(key) && !isGrandwalkerPick) || (key === "filter" && obj["type"] === "activateBurstIgnoringCondition")
             if (isPickField && value && typeof value === "object") {
                 if (Array.isArray(value)) {

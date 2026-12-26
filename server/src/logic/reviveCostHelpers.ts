@@ -3,12 +3,16 @@
 import { canDiscardHand, cardHasFamily, instColors, isOnFieldAnyZone } from "../../../shared/rules"
 import type { SourceCoreKeep } from "../../../shared/rules/coreGate"
 import { isEffectPayPaid, resolveEffectPay } from "../../../shared/rules/effectPay"
-import type { CardInstance, EffectDef, GameState, PlayerId } from "../type"
+import { grandwalkerTakeableCores, matchingGrandwalkers } from "../../../shared/rules/grandwalker"
+import type { CardInstance, EffectDef, GameState, GrandwalkerCoreShare, GrandwalkerCoreTo, GrandwalkerPick, PlayerId } from "../type"
 import { getCard, instMinLevelCores, log, opponentOf, summonMinCores } from "./GameState"
 import { resolveAction, summonFreeFromHandIndex } from "./EffectModules"
 import { ownHandDiscardModFor } from "./actions/drawDiscard"
 import { coreGainAllowance, coreGainBlocked, lifeNonSoulCoreBlockedByEffect, takeCoreGainAllowance } from "./coreGainCap"
 import { fireFieldEventTriggers, queueHandReduced } from "./fieldEventTriggers"
+import { takeCoresFromGrandwalker } from "./grandwalker/cores"
+import { handGainDenial } from "./handGate"
+import { payAutoPlan } from "./payCost"
 import { summonPayPlan } from "./summonCores"
 import { summonDenial } from "./summonGate"
 import { canPayFreeSummonSurcharge } from "./summonSurcharge"
@@ -158,8 +162,9 @@ export function runReviveThen(
     resolveAction(state, ownerPid, inst, effect.then)
 }
 
-// F45-17（BS45-X04）：reviveOnDestroy.cost.summonSpiritFromHand で召喚できる手札スピリットの添字一覧。
-// alsoVoidCoreToSelf があるときは、ボイドから置ける分を加味して維持コア割れしないか判定する（Q7429・Q7431）
+// F45-17（BS45-X04）・G45-8（BS45-035）：reviveOnDestroy.cost.summonSpiritFromHand で召喚できる手札スピリットの添字一覧。
+// alsoVoidCoreToSelf があるときは、ボイドから置ける分を加味して維持コア割れしないか判定する（Q7429・Q7431）。
+// revived が toHand のときは場に残らないため維持コア保護を掛けず、手札増加の禁止だけ確認する（BS45-035）
 export function summonSpiritFromHandCandidates(
     state: GameState,
     ownerPid: PlayerId,
@@ -170,6 +175,8 @@ export function summonSpiritFromHandCandidates(
     const spec = effect.cost?.summonSpiritFromHand
     if (!spec) return []
     const player = state.players[ownerPid]
+    const toHand = "toHand" in effect.revived
+    if (toHand && handGainDenial(state, { pid: ownerPid, from: "field", cause: "effect" }) !== null) return []
     const voidBonus =
         effect.alsoVoidCoreToSelf !== undefined &&
         effect.alsoVoidCoreToSelf > 0 &&
@@ -177,9 +184,9 @@ export function summonSpiritFromHandCandidates(
             ? effect.alsoVoidCoreToSelf
             : 0
     const minSelf = instMinLevelCores(inst)
-    // ボイドからコアを置けない制限下では、消滅（コア0）など維持コア未満の個体は残れない（Q7431）
-    if (inst.cores + voidBonus < minSelf) return []
-    const keep: SourceCoreKeep = { instanceId: inst.instanceId, keepCores: minSelf }
+    // 場に残る効果でボイドからコアを置けない制限下では、消滅（コア0）など維持コア未満の個体は残れない（Q7431）
+    if (!toHand && inst.cores + voidBonus < minSelf) return []
+    const keep: SourceCoreKeep | undefined = toHand ? undefined : { instanceId: inst.instanceId, keepCores: minSelf }
     const isPaid = isEffectPayPaid(spec.pay)
     if (voidBonus > 0) inst.cores += voidBonus
     try {
@@ -187,6 +194,7 @@ export function summonSpiritFromHandCandidates(
             const card = getCard(id)
             if (card.type !== "spirit") return []
             if (!cardHasFamily(state, ownerPid, card, spec.family)) return []
+            if (spec.cost !== undefined && card.cost !== spec.cost) return []
             if (summonDenial(state, { pid: ownerPid, cardId: id, from: "hand", cause: "effect", ...(isPaid ? { paid: true as const } : {}) }) !== null) return []
             const maintain = summonMinCores(state, ownerPid, card)
             if (!isPaid) {
@@ -200,7 +208,7 @@ export function summonSpiritFromHandCandidates(
     }
 }
 
-// F45-17（BS45-X04）：alsoVoidCoreToSelf を置いてから手札スピリットを召喚し、完了後に reviveFinishInternal で残す
+// F45-17（BS45-X04）・G45-8（BS45-035）：alsoVoidCoreToSelf を置いてから手札スピリットを召喚し、完了後に reviveFinishInternal で残す／手札へ戻す
 export function startReviveSummonSpiritFromHand(
     state: GameState,
     ownerPid: PlayerId,
@@ -218,7 +226,8 @@ export function startReviveSummonSpiritFromHand(
             payVoidOneToSelf(state, ownerPid, inst, source)
         }
     }
-    const keep: SourceCoreKeep = { instanceId: inst.instanceId, keepCores: instMinLevelCores(inst) }
+    const toHand = "toHand" in effect.revived
+    const keep: SourceCoreKeep | undefined = toHand ? undefined : { instanceId: inst.instanceId, keepCores: instMinLevelCores(inst) }
     const rested = "keepState" in effect.revived ? inst.isRested === true : "rested" in effect.revived ? effect.revived.rested : true
     const srcInst = source ?? inst
     const sourceName = getCard(srcInst.cardId).name
@@ -226,7 +235,7 @@ export function startReviveSummonSpiritFromHand(
     summonFreeFromHandIndex(state, ownerPid, sourceName, handIndex, undefined, {
         ...(spec.pay !== "free" ? { payCost: true as const, effectPay: spec.pay } : {}),
         summonedBy: isPaid ? "effect" : "freeEffect",
-        sourceKeep: keep,
+        ...(keep !== undefined ? { sourceKeep: keep } : {}),
         then: {
             type: "reviveFinishInternal",
             targetInstanceId: inst.instanceId,
@@ -237,4 +246,90 @@ export function startReviveSummonSpiritFromHand(
             mode,
         },
     })
+}
+
+// G45-3（BS45-009）：reviveOnDestroy.cost.grandwalkerCores の支払い可否と支払い本体
+export function canPayGrandwalkerCores(
+    state: GameState,
+    ownerPid: PlayerId,
+    spec: { pick: GrandwalkerPick; count: number; to: GrandwalkerCoreTo; share: GrandwalkerCoreShare },
+): string | null {
+    const matches = matchingGrandwalkers(state, ownerPid, spec.pick)
+    const takeables = matches.map((m) => grandwalkerTakeableCores(state.players[m.pid], m.inst, spec.to))
+    if (spec.share === "one") {
+        return takeables.some((n) => n >= spec.count) ? null : "創界神ネクサスのコアが足りない"
+    }
+    const total = takeables.reduce((sum, n) => sum + n, 0)
+    return total >= spec.count ? null : "創界神ネクサスのコアが足りない"
+}
+
+export function applyGrandwalkerCoresCost(
+    state: GameState,
+    ownerPid: PlayerId,
+    spec: { pick: GrandwalkerPick; count: number; to: GrandwalkerCoreTo; share: GrandwalkerCoreShare },
+    sourceName: string,
+    chosenInstanceId?: string,
+): { status: "done" | "failed" } | { status: "pick"; instanceIds: string[] } {
+    const matches = matchingGrandwalkers(state, ownerPid, spec.pick)
+    const takeableOf = (m: { pid: PlayerId; inst: CardInstance }): number => grandwalkerTakeableCores(state.players[m.pid], m.inst, spec.to)
+    if (spec.share === "one") {
+        const cands = matches.filter((m) => takeableOf(m) >= spec.count)
+        if (cands.length === 0) return { status: "failed" }
+        const picked = chosenInstanceId !== undefined ? cands.find((c) => c.inst.instanceId === chosenInstanceId) : undefined
+        if (chosenInstanceId !== undefined && !picked) return { status: "failed" }
+        if (!picked && cands.length > 1 && state.interactiveTargets) {
+            return { status: "pick", instanceIds: cands.map((c) => c.inst.instanceId) }
+        }
+        const target = picked ?? cands.reduce((best, cur) => (takeableOf(cur) > takeableOf(best) ? cur : best))
+        const moved = takeCoresFromGrandwalker(state, target.pid, target.inst, spec.count, spec.to, ownerPid, null, sourceName)
+        return moved >= spec.count ? { status: "done" } : { status: "failed" }
+    }
+    // share === "spread"：複数の創界神ネクサスから分散して支払う
+    const cands = matches.filter((m) => takeableOf(m) > 0)
+    const total = cands.reduce((sum, m) => sum + takeableOf(m), 0)
+    if (total < spec.count) return { status: "failed" }
+    const picked = chosenInstanceId !== undefined ? cands.find((c) => c.inst.instanceId === chosenInstanceId) : undefined
+    if (chosenInstanceId !== undefined && !picked) return { status: "failed" }
+    if (!picked && cands.length > 1 && total > spec.count && state.interactiveTargets) {
+        return { status: "pick", instanceIds: cands.map((c) => c.inst.instanceId) }
+    }
+    const ordered = picked
+        ? [picked, ...cands.filter((c) => c.inst.instanceId !== picked.inst.instanceId)]
+        : [...cands].sort((a, b) => takeableOf(b) - takeableOf(a))
+    let remaining = spec.count
+    for (const target of ordered) {
+        if (remaining <= 0) break
+        const take = Math.min(remaining, takeableOf(target))
+        if (take <= 0) continue
+        remaining -= takeCoresFromGrandwalker(state, target.pid, target.inst, take, spec.to, ownerPid, null, sourceName)
+    }
+    return remaining <= 0 ? { status: "done" } : { status: "failed" }
+}
+
+// G45-9（BS45-046）：reviveOnDestroy.cost.payCores（通常コスト支払い）の可否判定と実行
+export function canPayReviveCores(
+    state: GameState,
+    ownerPid: PlayerId,
+    inst: CardInstance,
+    amount: number,
+    toHand: boolean,
+): string | null {
+    const keep: SourceCoreKeep | undefined = toHand ? undefined : { instanceId: inst.instanceId, keepCores: instMinLevelCores(inst) }
+    return summonPayPlan(state, ownerPid, amount, false, false, keep) !== null ? null : "コストを支払えない"
+}
+
+export function payReviveCores(
+    state: GameState,
+    ownerPid: PlayerId,
+    inst: CardInstance,
+    amount: number,
+    toHand: boolean,
+    sourceName: string,
+): boolean {
+    const keep: SourceCoreKeep | undefined = toHand ? undefined : { instanceId: inst.instanceId, keepCores: instMinLevelCores(inst) }
+    const plan = summonPayPlan(state, ownerPid, amount, false, false, keep)
+    if (!plan) return false
+    payAutoPlan(state, ownerPid, amount, 0, plan)
+    log(state, `${sourceName}：${amount}コストを支払った。`)
+    return true
 }

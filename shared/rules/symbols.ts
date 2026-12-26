@@ -86,7 +86,7 @@ function designatedSymbolColor(summonedCard: CardData): Color {
     return best
 }
 
-function fixedSymbolsOf(inst: CardInstance, forSummon: boolean, summonedCard?: CardData): (Color | { anyOf: Color[] })[] | undefined {
+function fixedSymbolsOf(inst: CardInstance, forSummon: boolean, summonedCard?: CardData): (SymbolMark | { anyOf: Color[] })[] | undefined {
     // 召喚の軽減計算の間だけの刻印（symbolFix summonReductionOnly）。
     // pick がある刻印は召喚中のカードが pick に合うときだけ固定する（BS30-068-1。召喚中のカードは
     // 軽減計算から引数で渡る）。pick が無い既存の刻印は従来どおりスピリットカードの召喚でのみ読む
@@ -326,10 +326,11 @@ export function instanceSymbolCount(inst: CardInstance): number {
     return units.length + (fixed ? 0 : inst.timedExtraSymbols ?? 0)
 }
 
-// 1つのシンボル単位に granted / ultimateAs を合成した「満たせる色の集合」（重複除去済み）
-function expandSymbolUnit(u: SymbolMark[], granted: Color[], ultimateAs: Color[]): SymbolMark[] {
+// 1つのシンボル単位に granted / ultimateAs / alsoUltimate を合成した「満たせる色の集合」（重複除去済み）
+function expandSymbolUnit(u: SymbolMark[], granted: Color[], ultimateAs: Color[], alsoUltimate = false): SymbolMark[] {
     if (u.length === 1 && u[0] === "ultimate") return ultimateAs.length > 0 ? [...new Set<SymbolMark>(["ultimate", ...ultimateAs])] : ["ultimate"]
-    return granted.length > 0 ? [...new Set<SymbolMark>([...u, ...granted])] : [...new Set<SymbolMark>(u)]
+    const extra: SymbolMark[] = alsoUltimate ? [...granted, "ultimate"] : granted
+    return extra.length > 0 ? [...new Set<SymbolMark>([...u, ...extra])] : [...new Set<SymbolMark>(u)]
 }
 
 // 軽減計算用：プレイヤーのフィールドにある指定色シンボルの数を数える。
@@ -355,9 +356,10 @@ export function countSymbols(player: BoardPlayer, colors: SymbolMark[], forSummo
         // 「緑シンボル1つ」としても「白シンボル1つ」としても数える（置き換えではない）
         const grantedColors = grantedColorsOf(inst)
         const ultimateAs = effectiveColorOverride(inst) !== undefined ? [] : (inst.ultimateSymbolAsContinuous ?? [])
+        const alsoUltimate = effectiveColorOverride(inst) === undefined && inst.alsoUltimateSymbolContinuous === true
         let matched = false
         for (const u of units) {
-            const eff = expandSymbolUnit(u, grantedColors, ultimateAs)
+            const eff = expandSymbolUnit(u, grantedColors, ultimateAs, alsoUltimate)
             if (skipGranted && eff.length > 1) continue
             if (eff.some((sym) => colors.includes(sym))) {
                 count++
@@ -365,7 +367,7 @@ export function countSymbols(player: BoardPlayer, colors: SymbolMark[], forSummo
             }
         }
         if (matched && !fixed && inst.timedExtraSymbols) {
-            const firstEff = units[0] !== undefined ? expandSymbolUnit(units[0], grantedColors, ultimateAs) : []
+            const firstEff = units[0] !== undefined ? expandSymbolUnit(units[0], grantedColors, ultimateAs, alsoUltimate) : []
             if (!(skipGranted && firstEff.length > 1)) count += inst.timedExtraSymbols
         }
     }
@@ -381,9 +383,10 @@ export function symbolUnitsForInstance(inst: CardInstance, forSummon = false, su
     if (inst.colorless) return []
     const granted = grantedColorsOf(inst)
     const ultimateAs = effectiveColorOverride(inst) !== undefined ? [] : (inst.ultimateSymbolAsContinuous ?? [])
+    const alsoUltimate = effectiveColorOverride(inst) === undefined && inst.alsoUltimateSymbolContinuous === true
     const { units: rawUnits, fixed } = symbolUnitsOf(inst, forSummon, summonedCard)
     const extra = fixed ? 0 : inst.timedExtraSymbols ?? 0
-    const units: SymbolMark[][] = rawUnits.map((u) => expandSymbolUnit(u, granted, ultimateAs))
+    const units: SymbolMark[][] = rawUnits.map((u) => expandSymbolUnit(u, granted, ultimateAs, alsoUltimate))
     if (units.length > 0) for (let i = 0; i < extra; i++) units.push(units[0]!)
     return units
 }
