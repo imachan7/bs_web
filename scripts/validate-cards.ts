@@ -2320,7 +2320,8 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
                 e.kind === "freeSummonFromHandOnDiscarded" ||
                 e.kind === "freeSummonFromHandOnOwnSummoned" ||
                 e.kind === "freeSummonFromHandOnOwnDeckMill" ||
-                e.kind === "trashSummonOnNameSummoned"
+                e.kind === "trashSummonOnNameSummoned" ||
+                e.kind === "kourinOriginFreeSummon"
             ) {
                 if (!isValidEffectPay((e as { pay?: unknown }).pay)) {
                     add(id, `${e.kind} の pay（EffectPay）が未指定または不正: ${String(e.id)}`)

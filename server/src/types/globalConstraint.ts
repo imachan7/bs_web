@@ -168,7 +168,7 @@ export type GlobalConstraintDef =
       } // S6：発生源の持ち主の効果（by:"effectOrBattle" ならバトルも含む）で破壊した相手の targetKinds の効果は発揮されない（BS41-072・CB02-X08・BS46-008・BS46-011。removal.ts の enterDestroyWaiting で suppressOnDestroy と suppressOwnEffects を立てる）
     | { type: "ownFlashFirst" } // 発生源の持ち主のアタックステップ中、フラッシュタイミングは発生源の持ち主（アタック側）から先に行う（BS41-X05-2。Q6635。phase:"attack"・turn:"own" で区間を絞る）
     | { type: "imajinSymbolsZero" } // お互い、異魔神ブレイヴのシンボルは0になる（BS41-081-1。isImajinBrave で判定。スピリット状態・合体中とも。合体中の異魔神は合体先スピリットが1体でもこの効果を受けないなら0にならない：Q22809・Q22810・Q22811）
-    | { type: "cantSummonPick"; side: "both" | "opponent"; pick: CardPick } // side:"both"＝お互い、side:"opponent"＝相手は pick に合うカードを召喚できない（効果による召喚も含む。BS41-081-1。判定は shared/rules/summonGate.ts の summonDenial）
+    | { type: "cantSummonPick"; side: "both" | "opponent"; pick: CardPick; fromHandOnly?: true; alsoBanKourin?: true } // side:"both"＝お互い、side:"opponent"＝相手は pick に合うカードを召喚できない（効果による召喚も含む。BS41-081-1。fromHandOnly:true＝手札からのみ、alsoBanKourin:true＝《煌臨》も禁止 BS45-007。判定は shared/rules/summonGate.ts の summonDenial と shared/rules/kourin.ts の kourinCheckCard）
     | { type: "combineBan"; scope: { brave: CardPick } | { host: "opponentSpirits" } } // 合体禁止（BS42-004-1 系統「異魔神」ブレイヴ／SD41-RVX01-1 相手スピリットすべて。新規合体はホストとブレイヴ両方が耐性を持つときだけ無視 Q6687・Q6688、既存合体はホストに耐性が無ければ分離 Q6685。判定は shared/rules/combineBan.ts）
     | { type: "lifeToll"; gate: "summonEffect" | "summon"; count: number; pick?: CardPick; noBurst: boolean } // お互い、召喚時/配置時効果の発揮（gate:"summonEffect"）または召喚（gate:"summon"）の直前に、通常ライフのコア count 個をボイドに置かなければ発揮/召喚できない（BS42-003・BS42-009・SD40-001。noBurst 必須・既定値なし。Q6681・Q6682・Q16881・Q16882）
     | { type: "opponentCantUseHandCards" } // F31-12：発生源の持ち主の相手は手札のカードを使用できない。区間・条件はエントリの phase／turn／condition で書き、判定は handCardBanned（battleLockWhileBattling lock:"handCards" と同じ共通入口。BSC31-CP04-4）
@@ -177,3 +177,5 @@ export type GlobalConstraintDef =
     | { type: "cantEndAttackStepByEffect"; side: "opponent" | "both" } // S4：効果でアタックステップを終了できない（side:"opponent"＝発生源の持ち主の相手／"both"＝お互い。条件はエントリの condition に書く。実行点 forceEndTurnIfFlagged・endAttackStep・endAttackStepAfterBattle の1関数 attackStepEndBlockedByEffect で止める。Q7506）
     | { type: "opponentFreeSpiritSummonImmediateDiscard"; count: number; burst: "excluded" } // F44-20：相手がバースト効果以外でコストを支払わずにスピリットを召喚したとき、召喚時効果より先に相手の手札 count 枚を内容を見ないでただちに破棄する（BS44-060 Lv1-2・Q7244。discardHand の random:true 共通処理を通す）
     | { type: "opponentHandLimit"; max: number } // F44-11：相手の手札は max+1 枚以上にならず、すでに max+1 枚以上のとき max 枚になるように相手が破棄する（BS44-030 Lv2-3・Q7192〜Q7196。手札増加は shared/rules/handGate.ts で1か所に止め、超過破棄は ruleProcessing.ts で手札耐性を尊重して行う）
+    | { type: "noDrawByEffectSource"; colors: Color[]; sourceTypes: CardType[] } // F45-9（BS45-024）：発生源の色が colors のいずれかを含み、種別が sourceTypes に含まれる効果（バースト・創界神ネクサス含む）で、お互いドローできない（Q7332〜Q7334）
+    | { type: "bpMinusSingleToAll" } // F45-22（BS45-RV004）：発生源の持ち主が相手のスピリット/アルティメット1体を対象とした「BP-効果」を発揮するとき、その対象をすべてにする

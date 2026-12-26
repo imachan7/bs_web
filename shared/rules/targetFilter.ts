@@ -406,17 +406,22 @@ export function resolveSelfRelative(filter: ResolvedTargetFilter, self: CardInst
     return out
 }
 
+// 場の個体の基本カード名（nameAsGrant の replace:true による置換が掛かっていればそちらを返す。F45-7・BS45-014 Lv2）
+export function instPrimaryName(inst: CardInstance): string {
+    return inst.nameReplacedContinuous ?? card(inst.cardId).name
+}
+
 // カード名に指定文字列を含むか。「カード名に『◯◯』と入っているスピリット」の共通判定。
 // namesAsContinuous（「カード名に◯◯が入っているものとして扱う」の継続付与。
 // refreshLevelAsOverrides が都度再構築する）も含めて判定する
 export function cardNameContains(inst: CardInstance, text: string): boolean {
-    if (card(inst.cardId).name.includes(text)) return true
+    if (instPrimaryName(inst).includes(text)) return true
     return (inst.namesAsContinuous ?? []).includes(text)
 }
 
 // カード名の完全一致（部分一致しない）。「〜として扱う」名も一致とみなす
 export function cardNameIs(inst: CardInstance, name: string): boolean {
-    return card(inst.cardId).name === name || (inst.namesAsContinuous ?? []).includes(name)
+    return instPrimaryName(inst) === name || (inst.namesAsContinuous ?? []).includes(name)
 }
 
 // トラッシュ（インスタンスを持たない、cardIdだけのゾーン）のカード名照合。cardNameContainsのトラッシュ版。

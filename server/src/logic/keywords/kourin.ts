@@ -10,6 +10,7 @@ import { entryActive } from "../../../../shared/rules/effectStop"
 import { instIsKourin, kourinCheck, kourinCheckCard, kourinSoulByHandDiscardEffect, kourinSoulToLifeEffect } from "../../../../shared/rules/kourin"
 import { judgeKourinSoul } from "../../../../shared/rules/kourinSoul"
 import { matchesTarget } from "../../../../shared/rules/targetFilter"
+import { matchesPick } from "../actions/revealAction"
 import { applyFuuin, fuuinDenial } from "./fuuinGate"
 import { eventBurstsFrame, fireEventBursts, resolveAction } from "../EffectModules"
 import { KOURIN_MODE_AS_PRINTED } from "../../types/kourin"
@@ -645,16 +646,20 @@ function stackKourin(
         kind: getCard(target.cardId).type,
         cardId: target.cardId,
         families: grantedFamilies(state, pid, target),
-        names: [getCard(target.cardId).name, ...(target.namesAsContinuous ?? [])],
+        names: [target.nameReplacedContinuous ?? getCard(target.cardId).name, ...(target.namesAsContinuous ?? [])],
         kourin: instIsKourin(target),
     }
-    // 重ねる直前のLv・アタック中状態で kourinOriginFreeSummon（BS42-X01-2）の成立を捕捉する
+    // 重ねる直前のLv・アタック中・ステップ・重ねるカード条件で kourinOriginFreeSummon（BS42-X01-2・BS45-030-3）の成立を捕捉する
     const preStackLevel = currentLevel(target).level
     const originFreeSummonEffectId = getCard(target.cardId).effects.find(
         (e) =>
             e.kind === "kourinOriginFreeSummon" &&
             entryActive(state, pid, target, e, preStackLevel) &&
-            (e.whileSelfAttacking !== true || state.battle?.attackerInstanceId === target.instanceId),
+            (e.whileSelfAttacking !== true || state.battle?.attackerInstanceId === target.instanceId) &&
+            (e.phaseTurn === undefined ||
+                (state.phase === e.phaseTurn.phase &&
+                    (e.phaseTurn.turn === "both" || (e.phaseTurn.turn === "own" ? pid === state.turnPlayer : pid !== state.turnPlayer)))) &&
+            (e.stackedPick === undefined || matchesPick(kourinCardId, e.stackedPick, undefined, target.cardId, state, pid)),
     )?.id
 
     // 2. カードを差し替え（同じ instanceId を維持）

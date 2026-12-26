@@ -80,7 +80,7 @@ export function placeDenial(cardId: string, paid: boolean): string | null {
     return "コストを支払わなければ配置できません"
 }
 
-function globalConstraintsOf(board: Board, pid: PlayerId, type: string, withBraves = false) {
+export function globalConstraintsOf(board: Board, pid: PlayerId, type: string, withBraves = false) {
     const out: { effect: any; inst: ReturnType<typeof effectSources>[number] }[] = []
     const owners = board.players[pid].field
     const insts = withBraves ? effectSources(board, pid) : [...owners.spirits, ...nexusInstances(board.players[pid])]
@@ -354,6 +354,7 @@ export function summonDenial(board: Board, a: SummonAttempt, effectSource?: Effe
             if (effect.phase !== undefined && board.phase !== effect.phase) continue
             if (effect.turn !== undefined && effect.turn !== "both" && (effect.turn === "own") !== (board.turnPlayer === p)) continue
             if (effect.constraint.side === "opponent" && p === a.pid) continue
+            if (effect.constraint.fromHandOnly === true && a.from !== "hand") continue
             if (!matchesPick(a.cardId, effect.constraint.pick, undefined, undefined, board, a.pid)) continue
             // 手札保護（Q6686）・手元自身耐性（S7・BS46-040 Q7469）：相手の効果による召喚禁止を受けない
             if (handIgnoresBan(board, a.pid, a.from === "hand", p, cardDataOf(inst.cardId).type, a.cardId)) continue

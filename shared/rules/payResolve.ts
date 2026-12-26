@@ -133,6 +133,7 @@ export const ACTIVATED_PAY_TYPES = [
     "takeGrandwalkerCores",
     "chooseActionMode",
     "returnLastUsedMagicToHand",
+    "revealOpen",
 ] as const
 
 const ACTIVATED_PAY_TYPE_SET = new Set<string>(ACTIVATED_PAY_TYPES)
@@ -173,8 +174,14 @@ export function payActionSupportedForShared(action: EffectAction, hasCounted = f
     const filter = (action as { filter?: TargetFilter }).filter
     if (filterHasRecordAxis(filter)) return false
     switch (action.type) {
-        case "sequence":
-            return action.actions.every((a) => payActionSupportedForShared(a, hasCounted))
+        case "sequence": {
+            // revealOpen より後ろはオープンした中身で決まり canPayResolveShared も revealOpen までしか見ない
+            const open = action.actions.findIndex((a) => a.type === "revealOpen")
+            const head = open < 0 ? action.actions : action.actions.slice(0, open + 1)
+            return head.every((a) => payActionSupportedForShared(a, hasCounted))
+        }
+        case "revealOpen":
+            return true
         case "chooseActionMode":
             // 払う前に「どれかを発揮できるか」を見られるのは、発揮できるものだけを選ばせる形だけ
             return action.viableOnly === true && action.modes.every((m) => m.cond === undefined && m.oncePerGameInstance === undefined && m.actions.every((a) => payActionSupportedForShared(a, hasCounted)))
@@ -1134,6 +1141,8 @@ export function canPayResolveShared(
             const drawer = action.side === "opponent" ? opponentOf(owner) : owner
             return count >= 1 && deckCountOf(board.players[drawer]) >= count
         }
+        case "revealOpen":
+            return deckCountOf(board.players[owner]) >= 1
         case "discard":
             if (action.from === "deck") return false
             return discardPayableShared(board, owner, action, srcColors, srcType, ctx)
@@ -1443,6 +1452,7 @@ const UNPAYABLE_REASONS_SHARED: Partial<Record<EffectAction["type"], string>> = 
     takeGrandwalkerCores: "創界神ネクサスのコアが足りない",
     placeGrandwalkerCores: "コアを置ける創界神ネクサスがない",
     chooseActionMode: "発揮できる効果がない",
+    revealOpen: "デッキにオープンできるカードがない",
 }
 
 function destroyUnpayableReasonShared(a: Extract<EffectAction, { type: "destroy" }>): string {

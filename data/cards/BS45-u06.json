@@ -1,0 +1,1196 @@
+[
+  {
+    "cardId": "BS45-007",
+    "name": "古龍エン・フレイバー",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 7,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "古竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 13000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\nBP6000以下の相手のスピリットすべてを破壊する。\nLv1･Lv2･Lv3\nこのスピリットは、相手の効果でフィールドから手札/デッキに戻らない。\nLv2･Lv3\n相手の手札にあるコスト3/6/9のスピリットカードは召喚/《煌臨》できない。",
+    "effects": [
+      {
+        "id": "BS45-007-e1",
+        "kind": "triggered",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "trigger": "onSummon",
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "all": true,
+          "filter": {
+            "maxBp": 6000
+          }
+        }
+      },
+      {
+        "id": "BS45-007-e2",
+        "kind": "immunityGrant",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "target": "self",
+        "against": "bounce",
+        "toDeck": true
+      },
+      {
+        "id": "BS45-007-e3",
+        "kind": "globalConstraint",
+        "levels": [
+          2,
+          3
+        ],
+        "constraint": {
+          "type": "cantSummonPick",
+          "side": "opponent",
+          "pick": {
+            "cardType": "spirit",
+            "costIn": [
+              3,
+              6,
+              9
+            ]
+          },
+          "fromHandOnly": true,
+          "alsoBanKourin": true
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS45-008",
+    "name": "医神龍アイスクラーピウスドラゴン",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 7,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "界渡",
+      "星竜",
+      "妖蛇"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：コスト4以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3\nフラッシュ『お互いのアタックステップ』\nターンに1回、自分の手札/トラッシュにある、カード名：「医神龍アイスクラーピウスドラゴン」以外の、系統：「界渡」/「化神」を持つ赤/紫のスピリットカード1枚を、1コスト支払って召喚できる。\nLv2･Lv3『お互いのアタックステップ』\nこのスピリットの効果でスピリットを召喚したとき、BP10000以下の相手のスピリット1体を破壊する。",
+    "effects": [
+      {
+        "id": "BS45-008-e1",
+        "kind": "kourin",
+        "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "cost": {
+            "min": 4
+          }
+        },
+        "window": {
+          "phase": "attack",
+          "turn": "both",
+          "timing": "flash"
+        }
+      },
+      {
+        "id": "BS45-008-e2",
+        "kind": "activated",
+        "timing": "flash",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "oncePerTurn": true,
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "action": {
+          "type": "moveCards",
+          "from": "hand",
+          "alsoFrom": "trash",
+          "dest": "summon",
+          "pay": {
+            "fixed": 1
+          },
+          "count": 1,
+          "upTo": true,
+          "pick": {
+            "cardType": "spirit",
+            "color": [
+              "red",
+              "purple"
+            ],
+            "family": [
+              "界渡",
+              "化神"
+            ],
+            "nameExcludes": "医神龍アイスクラーピウスドラゴン"
+          }
+        }
+      },
+      {
+        "id": "BS45-008-e3",
+        "kind": "fieldEvent",
+        "event": "ownSpiritSummoned",
+        "levels": [
+          2,
+          3
+        ],
+        "phase": "attack",
+        "bySelfEffectOnly": true,
+        "selfMode": "source",
+        "ignoreEventTarget": true,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "maxBp": 10000
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS45-014",
+    "name": "魔界騎士デスペルト",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 5,
+    "reduction": [
+      "purple",
+      "purple",
+      "god"
+    ],
+    "family": [
+      "呪鬼"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 9000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\n相手のスピリット2体のコア2個ずつを相手のリザーブに置く。\nこの効果で消滅したスピリット1体につき、ボイドからコア1個をこのスピリットに置く。\nLv2\nこのスピリットはカード名：「魔界七将デスペルト」として扱う。",
+    "effects": [
+      {
+        "id": "BS45-014-e1",
+        "kind": "triggered",
+        "levels": [
+          1,
+          2
+        ],
+        "trigger": "onSummon",
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "removeCores",
+              "side": "opponent",
+              "from": [
+                "spirit"
+              ],
+              "to": "reserve",
+              "targets": 2,
+              "count": 2
+            },
+            {
+              "type": "placeCores",
+              "from": "void",
+              "to": "spirit",
+              "target": "self",
+              "count": 1,
+              "countCounter": {
+                "lastVanished": {
+                  "kinds": [
+                    "spirit"
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS45-014-e2",
+        "kind": "nameAsGrant",
+        "levels": [
+          2
+        ],
+        "target": "self",
+        "nameIncludes": "魔界七将デスペルト",
+        "replace": true
+      }
+    ]
+  },
+  {
+    "cardId": "BS45-024",
+    "name": "七大英雄獣ヘクトル",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 3,
+    "reduction": [
+      "green",
+      "god"
+    ],
+    "family": [
+      "界渡",
+      "勇傑",
+      "剣獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "このカードが手元にある間、お互い、赤/紫/黄/青のスピリット/ネクサスの効果でドローできない。\nメイン【アクセル：コスト3(2)】\n(この効果は手札から使用できる)\nボイドからコア1個を自分のトラッシュに置く。\nこの効果発揮後、このカードはオープンして手元に置く。\nLv1･Lv2『このスピリットのアタック時』\n相手のバーストは発動できない。",
+    "effects": [
+      {
+        "id": "BS45-024-e1",
+        "kind": "globalConstraint",
+        "levels": null,
+        "whileInTegamoto": true,
+        "constraint": {
+          "type": "noDrawByEffectSource",
+          "colors": [
+            "red",
+            "purple",
+            "yellow",
+            "blue"
+          ],
+          "sourceTypes": [
+            "spirit",
+            "nexus"
+          ]
+        }
+      },
+      {
+        "id": "BS45-024-e2",
+        "kind": "handActivated",
+        "timing": "main",
+        "cost": {
+          "pay": 3,
+          "reduction": [
+            "green",
+            "green"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "placeCores",
+              "from": "void",
+              "to": "trash",
+              "count": 1
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "redirectUsedMagic",
+              "to": "tegamoto"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS45-024-e3",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2
+        ],
+        "constraint": {
+          "type": "battleLockWhileBattling",
+          "lock": "burst",
+          "role": "attacker"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS45-030",
+    "name": "トロイオンの勇士ネオプトレモン",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 6,
+    "reduction": [
+      "green",
+      "green",
+      "green"
+    ],
+    "family": [
+      "剣獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 9000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "手札にあるこのカードは、相手の効果を受けない。\nLv1･Lv2『このスピリットの召喚時』\nボイドからコア2個をこのスピリットに置く。\nさらに、『自分のアタックステップ』で召喚されたとき、ボイドからコア2個をカード名に「英雄獣」を含む自分のスピリットに置く。\nLv2『自分のアタックステップ』\nこのスピリットに、コスト8の自分の緑のスピリットが《煌臨》したとき、この煌臨元カードを2コスト支払って召喚できる。",
+    "effects": [
+      {
+        "id": "BS45-030-e1",
+        "kind": "cardSelfImmunity",
+        "zones": [
+          "hand"
+        ],
+        "from": "opponent"
+      },
+      {
+        "id": "BS45-030-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "if",
+              "cond": {
+                "ownAttackStepNow": true
+              },
+              "then": {
+                "type": "placeCores",
+                "from": "void",
+                "to": "spirit",
+                "count": 2,
+                "filter": {
+                  "nameContains": "英雄獣"
+                }
+              }
+            },
+            {
+              "type": "placeCores",
+              "from": "void",
+              "to": "spirit",
+              "target": "self",
+              "count": 2
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS45-030-e3",
+        "kind": "kourinOriginFreeSummon",
+        "levels": [
+          2
+        ],
+        "pay": {
+          "fixed": 2
+        },
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "stackedPick": {
+          "cardType": "spirit",
+          "color": "green",
+          "cost": 8
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS45-033",
+    "name": "トロイオンの木ライオン",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 9,
+    "reduction": [
+      "green",
+      "green",
+      "green",
+      "green",
+      "green",
+      "green"
+    ],
+    "family": [
+      "剣獣",
+      "樹魔"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 11000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 16000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 21000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "手札にあるこのカードは、相手によって自分のライフが減ったとき、3コスト支払って召喚できる。\nLv1･Lv2･Lv3\nフラッシュ『お互いのアタックステップ』\n自分のライフが3以下のとき、このスピリットを破壊できる。\nそうしたとき、自分のデッキを上から4枚オープンする。\nその中のカード名に「英雄獣」を含むスピリットカードを、1コストずつ支払って好きなだけ召喚する。\n残ったカードは好きな順番でデッキの上に戻す。",
+    "effects": [
+      {
+        "id": "BS45-033-e1",
+        "kind": "freeSummonFromHand",
+        "levels": null,
+        "event": "ownLifeLost",
+        "cause": "opponent",
+        "pay": {
+          "fixed": 3
+        }
+      },
+      {
+        "id": "BS45-033-e2",
+        "kind": "activated",
+        "timing": "flash",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "condition": {
+          "ownLifeAtMost": 3
+        },
+        "action": {
+          "type": "pay",
+          "costOnly": true,
+          "cost": {
+            "type": "destroy",
+            "target": "self",
+            "count": 1
+          },
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "revealOpen",
+                "count": 4
+              },
+              {
+                "type": "moveCards",
+                "from": "revealed",
+                "dest": "summon",
+                "count": "all",
+                "upTo": true,
+                "pay": {
+                  "fixed": 1
+                },
+                "pick": {
+                  "cardType": "spirit",
+                  "nameIncludes": "英雄獣"
+                }
+              },
+              {
+                "type": "moveCards",
+                "from": "revealed",
+                "dest": "deckTop",
+                "count": "all"
+              }
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS45-040",
+    "name": "フルアーマー・グリズリー",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 6,
+    "reduction": [
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "機獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "手札にあるこのカードは、相手の『このスピリットの煌臨時』効果が発揮したとき、相手のスピリット1体を手札に戻すことで、1コスト支払って召喚できる。\nLv1･Lv2･Lv3【重装甲：赤/紫/白】\nこのスピリットは、相手の赤/紫/白のスピリット/ブレイヴ/ネクサス/マジックの効果を受けない。\nLv2･Lv3『このスピリットのアタック時』\nこのターンの間、系統：「機獣」を持つ自分のスピリット1体はブロックされない。",
+    "effects": [
+      {
+        "id": "BS45-040-e1",
+        "kind": "freeSummonFromHand",
+        "levels": null,
+        "event": "opponentKourinEffectResolved",
+        "pay": {
+          "fixed": 1
+        },
+        "cost": {
+          "kind": "returnOpponentSpiritToHand"
+        }
+      },
+      {
+        "id": "BS45-040-e2",
+        "kind": "keyword",
+        "keyword": "heavyArmor",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "colors": [
+          "red",
+          "purple",
+          "white"
+        ]
+      },
+      {
+        "id": "BS45-040-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "timedEffect",
+          "duration": "turn",
+          "side": "own",
+          "count": 1,
+          "filter": {
+            "family": "機獣"
+          },
+          "content": [
+            {
+              "type": "unblockable"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS45-041",
+    "name": "単眼巨神機アルゲース",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 7,
+    "reduction": [
+      "white",
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "界渡",
+      "機人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 11000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 13000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": true,
+    "rarity": "M",
+    "limited": false,
+    "effect": "フラッシュ：\n【アクセル：コスト4(2)】\n(この効果は手札から使用できる)\nシンボル2つ以上の相手のスピリット/アルティメットすべてを、好きな順番でデッキの上に戻す。\nこの効果でブレイヴはフィールドに残せない。\nこの効果発揮後、このカードはオープンして手元に置く。\nLv1･Lv2･Lv3『自分のアタックステップ』\n系統：「機人」を持つ自分のスピリットすべてはブロックされない。",
+    "effects": [
+      {
+        "id": "BS45-041-e1",
+        "kind": "handActivated",
+        "timing": "flash",
+        "cost": {
+          "pay": 4,
+          "reduction": [
+            "white",
+            "white"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "return",
+              "to": "deckTop",
+              "count": 1,
+              "all": true,
+              "braveCantRemain": true,
+              "filter": {
+                "minSymbols": 2,
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "redirectUsedMagic",
+              "to": "tegamoto"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS45-041-e2",
+        "kind": "constraintGrant",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "target": "ownAll",
+        "filter": {
+          "family": "機人"
+        },
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "constraint": {
+          "type": "unblockableBy"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS45-042",
+    "name": "ネメアー・レオSVL-00",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 8,
+    "reduction": [
+      "white",
+      "white",
+      "white",
+      "white",
+      "god"
+    ],
+    "family": [
+      "界渡",
+      "機獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 12000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 20000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "セットしているこのカードは、相手によって破棄されたとき、バースト条件を無視して発動できる。\n【バースト：相手の『このスピリットの召喚/煌臨時』発揮後】\n相手のスピリット/アルティメット1体をデッキの下に戻す。\nこの効果発揮後、このカードをコストを支払わずに召喚する。\nまたは、2コスト支払うことで、このカードをセットする。\nLv2･Lv3『お互いのアタックステップ』\nこのスピリット以外の系統：「機獣」を持つ自分のスピリットが疲労したとき、このスピリットは回復する。",
+    "effects": [
+      {
+        "id": "BS45-042-e1",
+        "kind": "burst",
+        "event": "opponentSummonEffectResolved",
+        "alsoOnKourin": true,
+        "activateWhenDiscardedByOpponent": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "return",
+              "to": "deckBottom",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "chooseActionMode",
+              "viableOnly": true,
+              "modes": [
+                {
+                  "label": "コストを支払わずに召喚する",
+                  "actions": [
+                    {
+                      "type": "summon",
+                      "from": "burst"
+                    }
+                  ]
+                },
+                {
+                  "label": "2コスト支払ってセットする",
+                  "actions": [
+                    {
+                      "type": "resetSelfBurst",
+                      "pay": {
+                        "fixed": 2
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS45-042-e2",
+        "kind": "fieldEvent",
+        "levels": [
+          2,
+          3
+        ],
+        "event": "ownSpiritExhausted",
+        "phase": "attack",
+        "subjectFilter": {
+          "family": "機獣",
+          "excludeSelf": true
+        },
+        "selfMode": "source",
+        "action": {
+          "type": "refresh",
+          "target": "self"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS45-045",
+    "name": "エジットの天使ディナエル",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow"
+    ],
+    "family": [
+      "天霊"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\n次の『相手のエンドステップ』まで、このスピリットは、相手の効果を受けない。",
+    "effects": [
+      {
+        "id": "BS45-045-e1",
+        "kind": "triggered",
+        "levels": [
+          1,
+          2
+        ],
+        "trigger": "onSummon",
+        "optional": false,
+        "action": {
+          "type": "timedEffect",
+          "target": "self",
+          "duration": "nextOpponentEndStep",
+          "content": [
+            {
+              "type": "immune"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS45-RV004",
+    "name": "大天使サン・ダルク",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 6,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "ultimate"
+    ],
+    "family": [
+      "天霊"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『お互いのアタックステップ』\n自分が相手のスピリット/アルティメット1体を対象とした「BP-効果」を発揮するとき、その対象をすべてにする。\nLv3『このスピリットのアタック時』\nこのターンの間、相手のスピリット/アルティメット1体をBP-6000する。\nこの効果でBP0になったスピリット/アルティメットを破壊する。",
+    "effects": [
+      {
+        "id": "BS45-RV004-e1",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "phase": "attack",
+        "constraint": {
+          "type": "bpMinusSingleToAll"
+        }
+      },
+      {
+        "id": "BS45-RV004-e2",
+        "kind": "triggered",
+        "levels": [
+          3
+        ],
+        "trigger": "onAttack",
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "bpMinus",
+              "amount": 6000,
+              "count": 1,
+              "onlyRecordNewlyZero": true,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            },
+            {
+              "type": "destroy",
+              "all": true,
+              "filter": {
+                "lastTarget": true,
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS45-X04",
+    "name": "神聖機獣ライトニング・ケリュネイアー",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 6,
+    "reduction": [
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "界渡",
+      "機獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：機獣＆コスト3以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3\nこのスピリットは、相手によってフィールドを離れるとき、自分の手札にある系統：「機獣」を持つスピリットカード1枚を2コスト支払って召喚することで、ボイドからコア1個をこのスピリットに置き、同じ状態でフィールドに残る。\nLv2･Lv3\nフラッシュ『お互いのアタックステップ』\nターンに1回、このスピリットは回復できる。",
+    "effects": [
+      {
+        "id": "BS45-X04-e1",
+        "kind": "kourin",
+        "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "family": "機獣",
+          "cost": {
+            "min": 3
+          }
+        },
+        "window": {
+          "phase": "attack",
+          "turn": "both",
+          "timing": "flash"
+        }
+      },
+      {
+        "id": "BS45-X04-e2",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "scope": "self",
+        "when": {
+          "byOpponent": true
+        },
+        "alsoOnReturn": true,
+        "alsoOnVanishByOpponent": true,
+        "revived": {
+          "keepState": true
+        },
+        "optional": true,
+        "alsoVoidCoreToSelf": 1,
+        "cost": {
+          "summonSpiritFromHand": {
+            "family": "機獣",
+            "pay": {
+              "fixed": 2
+            }
+          }
+        }
+      },
+      {
+        "id": "BS45-X04-e3",
+        "kind": "activated",
+        "timing": "flash",
+        "levels": [
+          2,
+          3
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "oncePerTurn": true,
+        "action": {
+          "type": "refresh",
+          "target": "self"
+        }
+      }
+    ]
+  }
+]

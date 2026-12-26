@@ -21,6 +21,8 @@ import {
     recordTimed,
 } from "../EffectModules"
 import { isBpBuffSuppressed, matchesTarget } from "../../../../shared/rules"
+import { globalConstraintsOf } from "../../../../shared/rules/summonGate"
+import { noteCoverage } from "../../../../shared/coverage"
 import { unknownCondition } from "../../../../shared/unknownCondition"
 import { attemptOf, normalizeFilter, SELF_REQUIRED } from "./filter"
 import { kyokaBonus } from "../keywords/kyoka"
@@ -76,7 +78,23 @@ const bpMinus: ActionHandler<"bpMinus"> = (ctx, action) => {
     // 複数体のとき「それらがBP0なら」が読む控え。count 回の再帰の初回（repeatStage なし）で空に戻し、BP-できた個体を足していく
     if (action.excludeIds === undefined && action.repeatStage === undefined) recordTargets(state, [])
     if (filter === SELF_REQUIRED) return
-    if (action.all) {
+    const excluded = action.excludeIds ?? []
+    const totalCount =
+        action.excludeIds === undefined && action.countCounter !== undefined
+            ? countEffectCounter(state, owner, self, action.countCounter, srcType)
+            : (action.count ?? 1)
+    // F45-22（BS45-RV004）：自分の単体対象「BP-効果」の対象をすべてに書き換える継続効果
+    let forceAll = false
+    if (!action.all && action.excludeIds === undefined && action.repeatStage === undefined && totalCount === 1 && !action.filter?.lastTarget) {
+        for (const { effect: gc } of globalConstraintsOf(state, owner, "bpMinusSingleToAll", true)) {
+            if (gc.phase !== undefined && state.phase !== gc.phase) continue
+            if (gc.turn !== undefined && gc.turn !== "both" && (gc.turn === "own") !== (state.turnPlayer === owner)) continue
+            noteCoverage(gc, "globalConstraint")
+            forceAll = true
+            break
+        }
+    }
+    if (action.all || forceAll) {
         const settled = settleList(ctx, action, targetableSpirits(state, opp, (s) => matchesTarget(state, opp, s, filter, self?.instanceId), filter), attemptOf(ctx, "other", "area"))
         if (settled === null) return
         for (const t of settled) {
@@ -94,11 +112,6 @@ const bpMinus: ActionHandler<"bpMinus"> = (ctx, action) => {
         }
         return
     }
-    const excluded = action.excludeIds ?? []
-    const totalCount =
-        action.excludeIds === undefined && action.countCounter !== undefined
-            ? countEffectCounter(state, owner, self, action.countCounter, srcType)
-            : (action.count ?? 1)
     if (totalCount <= 0) {
         log(state, `${sourceName}のBP-：対象が0体だった。`)
         return
