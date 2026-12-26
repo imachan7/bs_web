@@ -1195,7 +1195,7 @@ function scene13_coreFloorEntryPoints(): void {
     }
 }
 
-export function runPart2069(): void {
+function runPart2069(): void {
     registerDummies()
     scene1_BS47_017()
     scene2_BS47_022()
@@ -1210,7 +1210,7 @@ export function runPart2069(): void {
     scene11_BS47_055()
     scene12_BS47_058()
     scene13_coreFloorEntryPoints()
-    console.log("part2069: OK (BS47-u09 待ち6枚 + BS47-u11 6枚 全13シーン通過)")
 }
 
-if (process.argv[1]?.endsWith("part2069.ts")) runPart2069()
+runPart2069()
+console.log("すべてのチェックに合格しました 🎉（part2069）")
