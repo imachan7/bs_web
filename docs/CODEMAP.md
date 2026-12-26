@@ -486,6 +486,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `isValidEffectPay`（fn）
 - `isEffectPayPaid`（fn）：「コストを支払った」扱いか（"free" と省略だけ無償。{ fixed: N } も有償：Q198・Q13239）
 - `isEffectPayReducible`（fn）：軽減シンボルやコスト軽減効果が効くか（{ fixed: N } は効かない：Q1822）
+- `grandwalkerPaySources`（fn）：EffectPay が fromGrandwalker のとき、必要コア数を満たす創界神ネクサス一覧を返す（そうでなければ null）
 - `resolveEffectPay`（fn）
 
 ## shared/rules/effectSectionMatch.ts
@@ -554,6 +555,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `soulSokuNonAliasFieldPay`（fn）：【ソウル神速】で通常フィールド（shinsokuName リザーブ扱い個体を除く）から払うコア合計
 - `flashSummonPayableInstanceIds`（fn）：フラッシュ召喚時のフィールド支払い元制限。null＝制限なし、Set＝支払い元として使えるフィールド個体IDの集合（空集合＝リザーブ限定）
 - `flashSummonCostAs`（fn）：フラッシュ召喚（flashSummonFromHand）による総コスト置換（【雷神速】Q6287）。フラッシュ中のみ有効
+- `flashSummonFixedCost`（fn）：フラッシュ召喚（flashSummonFromHand）による固定コスト支払い（軽減不可。BS45-058）。フラッシュ中のみ有効
 - `isFlashFreeSummon`（fn）：フラッシュ召喚（flashSummonFromHand payment:"free"）による無償召喚か（BS35-033。余分コストは別に加算）
 - `isFlashHandSummon`（fn）
 - `isSokuHandSummon`（fn）
@@ -1053,7 +1055,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `ownSymbolColorUnits`（fn）：自分のフィールドにあるシンボルから作れる異なる色の最大数（Q26613・Q16780・Q16781・Q16787・Q16788・Q16789・Q5752・Q5644）。
 - `ownSymbolColorCount`（fn）
 - `ownSpiritSymbolColorCount`（fn）：系統で絞った自分のスピリットのシンボルの色数（BS34-009-2）。合体ブレイヴのシンボルはホストの一部として数え、アルティメット・ネクサスは含めない
-- `countTrashSymbols`（fn）：軽減計算用：トラッシュにあるカードのシンボル数（BS10-092／BS10-X05）。
+- `countTrashSymbols`（fn）：軽減計算用：トラッシュにあるカードのシンボル数（BS10-092／BS10-X05／BS45-063）。
 - `handSizeOf`（fn）：手札の枚数（内容は隠匿されても枚数は公開情報）。BoardPlayer.handCountがあればそれを使い、
 
 ## shared/rules/targetCandidates.ts
@@ -2497,6 +2499,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `setKyoshuUsed`（fn）
 - `kyoshuAlternativePays`（fn）：【強襲】のコストの代替支払い（kind:"kyoshuAlternativePayGrant"）のうち今有効な付与。
 - `daikyoshuMillBonusTotal`（fn）：このスピリットの【大強襲】で破棄する枚数への加算（kind:"daikyoshuMillBonus"。BS43-RV031-3）。
+- `kyoshuIncludesGrandwalker`（fn）：このスピリットの【強襲】で疲労させる対象に自分の創界神ネクサスも含めるか（kind:"kyoshuIncludeGrandwalker"。BS45-061 Lv2）
 
 ## server/src/logic/keywords/myUnit.ts
 
@@ -3317,6 +3320,12 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `ZoneCardCounter`（型）
 - `countZoneCards`（fn）
 
+## server/src/logic/zones/deckBottomToTegamoto.ts
+
+- `OfferDeckBottomToTegamotoAction`（型）
+- `pushDeckBottomWithTegamotoOffer`（fn）：デッキの下に戻すカードのうち onDeckBottomToTegamoto に合うものは、かわりにオープンして手元に置く（対話時は1枚ずつ確認）。
+- `offerDeckBottomToTegamotoHandler`（const）
+
 ## server/src/logic/zones/deckFaceUp.ts
 
 - `isDeckIndexFaceUp`（fn）
@@ -3584,7 +3593,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/types/effectPay.ts
 
-- `EffectPay`（型）：効果による召喚・配置の支払い方法（docs/design/SHINKOURIN_PARTS.md §2）。
+- `EffectPay`（型）
 
 ## server/src/types/fieldEvent.ts
 

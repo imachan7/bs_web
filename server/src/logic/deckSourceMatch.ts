@@ -36,6 +36,10 @@ export function matchesDeckEffectSource(
         if (!effectSourceTypeMatches(wanted, actualType, source.extraTypes)) return false
     }
 
+    if (filter.nexusKind !== undefined) {
+        if (cid === undefined || getCard(cid).type !== "nexus" || getCard(cid).nexusKind !== filter.nexusKind) return false
+    }
+
     if (filter.color !== undefined) {
         const wanted = Array.isArray(filter.color) ? filter.color : [filter.color]
         const colors = inst !== null ? instColors(inst) : (source.colors ?? (cid !== undefined ? getCard(cid).colors : []))

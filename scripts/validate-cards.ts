@@ -989,7 +989,7 @@ function checkFilterAxes(
                 ((obj["kind"] === "openedBy" && obj["by"] === "sourceDeckOpen") ||
                     (obj["kind"] === "onMilledFromDeck" && obj["by"] === "source"))
             if (isDeckSourceFilter && value && typeof value === "object" && !Array.isArray(value)) {
-                const validDeckSourceKeys = new Set(["side", "color", "cardType", "family", "cardName", "grandwalkerNameIncludes"])
+                const validDeckSourceKeys = new Set(["side", "color", "cardType", "family", "cardName", "grandwalkerNameIncludes", "nexusKind"])
                 for (const k of Object.keys(value as Record<string, unknown>)) {
                     if (!validDeckSourceKeys.has(k)) {
                         add(cardId, `${effectId} の source に未知の軸 "${k}" がある（DeckEffectSourceFilter に無いキー）`)
@@ -1939,7 +1939,12 @@ function checkInnerDiscriminators(c: CardData, add: (cardId: string, message: st
             }
         }
         for (const [key, value] of Object.entries(obj)) {
-            const isGrandwalkerPick = (obj["type"] === "takeGrandwalkerCores" || obj["type"] === "placeGrandwalkerCores") && key === "pick"
+            const isGrandwalkerPick =
+                ((obj["type"] === "takeGrandwalkerCores" ||
+                    obj["type"] === "placeGrandwalkerCores" ||
+                    obj["kind"] === "oracleDeployReplace") ||
+                    (typeof obj["count"] === "number" && obj["to"] === "void")) &&
+                key === "pick"
             const isPickField = (PICK_FIELD_NAMES.has(key) && !isGrandwalkerPick) || (key === "filter" && obj["type"] === "activateBurstIgnoringCondition")
             if (isPickField && value && typeof value === "object") {
                 if (Array.isArray(value)) {

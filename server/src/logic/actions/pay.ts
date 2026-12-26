@@ -23,7 +23,7 @@ import { currentLevel } from "../GameState"
 import { burstTenshoUnpayable } from "../keywords/tensho"
 import { instMinLevelCores, suspend } from "../GameState"
 import { exhaustNexus } from "../state/exhaust"
-import { kyoshuAlternativePays, kyoshuLimitOf, kyoshuUsedOf, setKyoshuUsed } from "../keywords/kyoshu"
+import { kyoshuAlternativePays, kyoshuIncludesGrandwalker, kyoshuLimitOf, kyoshuUsedOf, setKyoshuUsed } from "../keywords/kyoshu"
 import { destroyBraveHostCandidates } from "../braveTargetGate"
 import { canPayLife, lifeCostQuery, lifeLossAllowed } from "../lifeGate"
 import { grandwalkerTakeableCores, matchingGrandwalkers } from "../../../../shared/rules/grandwalker"
@@ -355,6 +355,8 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     addOpenedToHand: () => true,
     // offerTrashToHand：トラッシュに置かれたカードの任意手札回収の内部専用（zones/mill.ts）
     offerTrashToHand: () => true,
+    // offerDeckBottomToTegamoto：デッキ下戻し時の任意手元置きの内部専用（zones/deckBottomToTegamoto.ts）
+    offerDeckBottomToTegamoto: () => true,
     // resolveCoreStepReplace：コアステップ置き換えの選択待ち再開専用（coreStepControl.ts）
     resolveCoreStepReplace: () => true,
     // keywordActivatedInternal：起動効果の解決完了を伝える内部専用（doActivateAbility が末尾に積む）
@@ -599,10 +601,12 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         if (action.count === "any") return true
         if (action.nexusOnly) {
             const filter = action.filter as unknown as ResolvedTargetFilter | undefined
+            const player = state.players[owner]
+            const pool = action.includeGrandwalker ? [...player.field.nexuses, ...player.field.grandwalkers] : player.field.nexuses
             return (
                 !hasNexusEffectImmunity(state, owner, srcType, state.currentEffectSource?.extraSourceTypes, state.currentEffectSource?.burst) &&
                 canExhaustNexus(state, owner) &&
-                state.players[owner].field.nexuses.filter((n) => !n.isRested && (filter === undefined || matchesTarget(state, owner, n, filter, self?.instanceId))).length >= (action.count ?? 1)
+                pool.filter((n) => !n.isRested && (filter === undefined || matchesTarget(state, owner, n, filter, self?.instanceId))).length >= (action.count ?? 1)
             )
         }
         // 「効果では疲労しない」（BS19-099・BS23-071）はコストとしての疲労も止める（2026-11-09 ユーザー確認。Q22553）
@@ -1206,6 +1210,9 @@ function judgePay(
     if (action.costOnly) skipThen = true
     // revealOpen をコストにするとき、then はオープンした中身で決まるため事前判定しない（skipThen と同じ扱い。BS28-034-1）
     if (action.cost.type === "revealOpen") skipThen = true
+    if (isKyoshuNexusPay(action) && self !== null && c.type === "exhaust" && c.nexusOnly && kyoshuIncludesGrandwalker(state, owner, self)) {
+        c = { ...c, includeGrandwalker: true }
+    }
     const soulPaidAsIf = soulCoreToTrashTreatedAsPaid(state, owner, self, c)
     const gwSkillPaidAsIf = action.grandwalkerCoresTreatedAsPaid === true && c.type === "grandwalkerCores"
     // 「Nコスト支払う」はリザーブ＋フィールドのコアから払える。疲労で肩代わりできるネクサスがあれば、その分は払う数から引く

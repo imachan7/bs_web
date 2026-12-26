@@ -9,6 +9,7 @@ import { suspendBounceRedirectOrder } from "./bounceRedirectOrder"
 import { moveReturnedNexusIfNexus, returnBurstToDeckBottom, suspendReturnMoveOrderIfNeeded } from "./returnMoveOrder"
 import { battlers } from "../../../shared/rules"
 import { onDeckInsertAt } from "./zones/deckFaceUp"
+import { pushDeckBottomWithTegamotoOffer } from "./zones/deckBottomToTegamoto"
 import type { CardInstance, CardType, GameState, PlayerId, ResumeFrame } from "../type"
 import { getCard, log, opponentOf, pushResumeFrames, resolveInOrder, findBattler } from "./GameState"
 import type { CollectedTrigger } from "./blockDeclared"
@@ -380,7 +381,13 @@ export function moveReturned(state: GameState, event: string, order?: string[]):
                 const movingOrigins = kourinOrigins.filter((id) => !cardSelfCantReturnOrSwap(id, "field", "deck"))
                 if (blockedOrigins.length > 0) player.trashCards.push(...blockedOrigins)
                 if (!isTokenCard(inst.cardId)) {
-                    returnCardsToDeckWithOrder(state, pid, pb.sourcePid ?? pid, [inst.cardId, ...movingOrigins], top, pb.skipDeckOrderPick === true)
+                    const cards = [inst.cardId, ...movingOrigins]
+                    const srcColors = state.currentEffectSource?.colors
+                    if (!top && pb.sourcePid === pid && srcColors !== undefined && cards.some((id) => getCard(id).effects.some((e) => e.kind === "onDeckBottomToTegamoto" && srcColors.includes(e.byColor)))) {
+                        pushDeckBottomWithTegamotoOffer(state, pid, cards, pb.sourcePid, srcColors, "field")
+                    } else {
+                        returnCardsToDeckWithOrder(state, pid, pb.sourcePid ?? pid, cards, top, pb.skipDeckOrderPick === true)
+                    }
                 }
                 log(state, `${prefix}${player.name}の${name}はデッキの一番${top ? "上" : "下"}に戻った。`)
                 emitEvent(state, {

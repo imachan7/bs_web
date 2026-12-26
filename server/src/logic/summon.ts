@@ -8,7 +8,7 @@ import { braveCombinableWithHost, braveCombineCandidates } from "../../../shared
 import { noteCoverage } from "../../../shared/coverage"
 import { countEffectCounter, getAllFamilies, summonedExhaustGrantSource, payAutoPlan, payCostWithSoul, resolveAction, spiritHasFamily } from "./EffectModules"
 import { summonVoidToll } from "../../../shared/rules/summonToll"
-import { isEffectPayPaid, isEffectPayReducible, resolveEffectPay } from "../../../shared/rules/effectPay"
+import { grandwalkerPaySources, isEffectPayPaid, isEffectPayReducible, resolveEffectPay } from "../../../shared/rules/effectPay"
 import { recordTimed, refreshLevelAsOverrides } from "./state/continuous"
 import { currentRecordScope, recordSummoned } from "./record"
 import { settleRuleProcessing } from "./ruleProcessing"
@@ -77,6 +77,7 @@ function trashSummonPayPhrase(pay: EffectPay): string {
     if (pay === "cost") return "コストを支払って"
     if (pay === "fieldCoresOnly") return "フィールドのコアだけでコストを支払って"
     if ("fixed" in pay) return `${pay.fixed}コスト支払って`
+    if ("fromGrandwalker" in pay) return `創界神ネクサスから${pay.fromGrandwalker.count}コストをボイドに支払って`
     return `コスト${pay.as}として`
 }
 
@@ -351,6 +352,13 @@ function summonedByEffect(inst: CardInstance): boolean {
 
 export function fireSummonSequence(state: GameState, pid: PlayerId, inst: CardInstance, byFushi = false, paidWithSoulCore?: boolean, bySokuAction?: boolean, soulCoreTrashed?: boolean, flashSummonEffectId?: string, paidOriginalCost?: boolean, exhaust?: SummonExhaustAnswer, oppFreeSummonChecked?: boolean, takeover?: SummonEffectRef, oracleHandled?: boolean): void {
     if (state.winner) return
+    if (
+        oracleHandled !== true &&
+        flashSummonEffectId !== undefined &&
+        getCard(inst.cardId).effects.some((e) => e.id === flashSummonEffectId && e.kind === "flashSummonFromHand" && e.payment === "normal" && e.skipOracle === true)
+    ) {
+        oracleHandled = true
+    }
     if (summonedByEffect(inst) && inst.summonedByEffectActor === undefined) inst.summonedByEffectActor = state.currentEffectSource?.pid ?? pid
     if (summonedByEffect(inst) && inst.summonedByEffectSourceId === undefined && state.currentEffectSource?.instanceId !== undefined) inst.summonedByEffectSourceId = state.currentEffectSource.instanceId
     if (state.summonBatch) {
@@ -1193,7 +1201,7 @@ export function summonFreeFromTrashIndex(
     owner: PlayerId,
     sourceName: string,
     trashIndex: number,
-    opts?: { payCost?: true; effectPay?: Exclude<EffectPay, "free">; costOverride?: number; asPaidOriginalCost?: true; payRequirement?: "soulCore"; fullReduction?: true; paySources?: PaySource[]; skipOnSummon?: true; destroyAtBattleEnd?: true; atEndStep?: EffectAction; lv1CostZeroThisTurn?: true; sourceCardId?: string; summonedBy?: string; exhausted?: true; surchargeBatch?: true; placeCores?: number; placeSoulCore?: true; paidWithSoulCore?: true; costPaid?: true; reserveOnly?: true; sourceKeep?: SourceCoreKeep; braveTargetInstanceId?: string; braveChoice?: BraveCombineChoice; conditionExhaustChoice?: SummonConditionExhaustChoice; ultimateTollChoice?: EffectUltimateSummonTollChoice; lifeTollChoice?: "asked" | "paid"; declinable?: true; ignoreSummonCondition?: true; millDeckCount?: number; byEffectActorPid?: PlayerId; then?: EffectAction; thenTargetInstanceId?: string },
+    opts?: { payCost?: true; effectPay?: Exclude<EffectPay, "free">; grandwalkerPaySourceId?: string; costOverride?: number; asPaidOriginalCost?: true; payRequirement?: "soulCore"; fullReduction?: true; paySources?: PaySource[]; skipOnSummon?: true; destroyAtBattleEnd?: true; atEndStep?: EffectAction; lv1CostZeroThisTurn?: true; sourceCardId?: string; summonedBy?: string; exhausted?: true; surchargeBatch?: true; placeCores?: number; placeSoulCore?: true; paidWithSoulCore?: true; costPaid?: true; reserveOnly?: true; sourceKeep?: SourceCoreKeep; braveTargetInstanceId?: string; braveChoice?: BraveCombineChoice; conditionExhaustChoice?: SummonConditionExhaustChoice; ultimateTollChoice?: EffectUltimateSummonTollChoice; lifeTollChoice?: "asked" | "paid"; declinable?: true; ignoreSummonCondition?: true; millDeckCount?: number; byEffectActorPid?: PlayerId; then?: EffectAction; thenTargetInstanceId?: string },
 ): void {
     const player = state.players[owner]
     const cardId = player.trashCards[trashIndex]
@@ -1350,6 +1358,42 @@ export function summonFreeFromTrashIndex(
     const fromField = (opts?.paySources ?? []).reduce((sum, s) => sum + s.count, 0)
     const voidToll = isPaid ? summonVoidToll(state, card, owner) : 0
     const payOpts = isPaid ? { ...opts, payCost: true as const } : opts
+    let gwPaySource: CardInstance | undefined
+    if (typeof effectPay === "object" && "fromGrandwalker" in effectPay) {
+        const gwCandidates = grandwalkerPaySources(state, owner, effectPay) ?? []
+        if (gwCandidates.length === 0) {
+            log(state, `${sourceName}：創界神ネクサスのコアが足りず${card.name}を召喚できなかった。`)
+            return
+        }
+        if (opts?.grandwalkerPaySourceId !== undefined) {
+            gwPaySource = gwCandidates.find((g) => g.instanceId === opts.grandwalkerPaySourceId)
+            if (!gwPaySource) {
+                log(state, `${sourceName}：創界神ネクサスのコアが足りず${card.name}を召喚できなかった。`)
+                return
+            }
+        } else if (state.interactiveTargets && gwCandidates.length > 1) {
+            suspend(state, {
+                pid: owner,
+                kind: "target",
+                prompt: `${sourceName}：コア${effectPay.fromGrandwalker.count}個をボイドに置く創界神ネクサスを選んでください`,
+                candidates: gwCandidates.map((g) => g.instanceId),
+                optional: opts?.declinable === true,
+                action: {
+                    ...resumeBase,
+                    ...(opts?.braveTargetInstanceId !== undefined ? { braveTargetInstanceId: opts.braveTargetInstanceId } : {}),
+                    ...(opts?.braveChoice !== undefined ? { braveChoice: opts.braveChoice } : {}),
+                    ...(opts?.conditionExhaustChoice !== undefined ? { conditionExhaustChoice: opts.conditionExhaustChoice } : {}),
+                    ...(opts?.ultimateTollChoice !== undefined ? { ultimateTollChoice: opts.ultimateTollChoice } : {}),
+                    ...(opts?.lifeTollChoice !== undefined ? { lifeTollChoice: opts.lifeTollChoice } : {}),
+                    grandwalkerPaySourceId: "asked",
+                },
+                selfInstanceId: null,
+            })
+            return
+        } else {
+            gwPaySource = [...gwCandidates].sort((a, b) => b.cores - a.cores)[0]
+        }
+    }
     if (askCores ? summonCoreOptions(state, owner, card, cost, opts?.reserveOnly === true, requireSoul, opts?.sourceKeep, opts?.lv1CostZeroThisTurn === true).length === 0 : !summonPayable(state, owner, card, cost, maintain, voidToll, fromField, payOpts, requireSoul)) {
         log(state, `${sourceName}：コアが足りず${card.name}を召喚できなかった。`)
         return
@@ -1372,6 +1416,7 @@ export function summonFreeFromTrashIndex(
         ...(opts?.sourceCardId !== undefined ? { sourceCardId: opts.sourceCardId } : {}),
         ...(isPaid ? { payCost: true as const, costPaid: true as const } : {}),
         ...(opts?.effectPay !== undefined ? { effectPay: opts.effectPay } : {}),
+        ...(gwPaySource !== undefined ? { grandwalkerPaySourceId: gwPaySource.instanceId } : {}),
         ...(opts?.costOverride !== undefined ? { costOverride: opts.costOverride } : {}),
         ...(opts?.asPaidOriginalCost ? { asPaidOriginalCost: true as const } : {}),
         ...(opts?.fullReduction ? { fullReduction: true as const } : {}),
@@ -1389,6 +1434,10 @@ export function summonFreeFromTrashIndex(
     if (!isPaid && askSurchargePay(state, owner, card, opts?.surchargeBatch === true, maintain, resume, { declinable: opts?.declinable === true, reserveOnly: opts?.reserveOnly === true, sourceKeep: opts?.sourceKeep })) return
     const paidOriginalCost = opts?.asPaidOriginalCost === true || (effectPay === "cost" && isOriginalSummonCost(state, owner, card, { viaSoryo: opts?.summonedBy === "soryo", fromHand: false, forceFullReduction: opts?.fullReduction === true, origin: "trash", effectSummon: true, millDeckCount }))
     if (takeFromTrash(state, owner, trashIndex, { effectOf: opts?.byEffectActorPid ?? owner }) === null) return
+    if (gwPaySource !== undefined && typeof effectPay === "object" && "fromGrandwalker" in effectPay) {
+        gwPaySource.cores -= effectPay.fromGrandwalker.count
+        log(state, `${player.name}は${getCard(gwPaySource.cardId).name}のコア${effectPay.fromGrandwalker.count}個をボイドに置いた。`)
+    }
     if (voidToll > 0) payVoidToll(state, owner, card)
     // フィールドのコアはコスト優先で充当し、余りを置くコアへ回す（payCost が面倒を見る）。無償のときは余分をここで払う
     const autoPlan = isPaid && opts?.paySources === undefined ? summonPayPlan(state, owner, cost + maintain, opts?.reserveOnly === true, requireSoul, opts?.sourceKeep) : undefined

@@ -273,6 +273,7 @@ export type EffectDefCost =
           name?: string // 指定時はこのカード名と完全一致する対象のみ（BS44-073「カード名：「創界神アポローン」」。Q636）
           nameContains?: string // 指定時はこの文字列をカード名に含む（nameAsGrant 込み）スピリットのみ（CB01 FC1-5e・CB01-054-2）
           costIn?: number[] // 対象をこのコストのスピリットに限る（BS32-X02-2 の 0/2/4/7）。場の個体は instAllCosts、召喚・配置で置くコア数は印刷コストで見る（述語は shared/rules/summonLevelCost.ts の levelCostModCostIn 1か所）
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" } // 指定時はそのステップ・ターン中のみ有効（BS45-089 Lv2）
           condition?: { soulCoreIn: SoulCoreZoneCond } | { selfHasSoulCore: true } // [ソウルコア]が指定の場所にある間だけ（F5。BS31-017-2）／発生源に[ソウルコア]が置かれている間だけ（BS32-X02-2）。読みはどちらも entryActive 1か所
       } & (
           | {
@@ -305,6 +306,14 @@ export type EffectDefCost =
           level: number // 対象の【神技】のLv（必須）
           from: number // 変更前の印刷された必要数（必須）
           to: number // 変更後の必要数（必須）
+      }
+    | {
+          id: string
+          kind: "grandwalkerSkillCostMod" // 自分の創界神ネクサス（合体中の神話ブレイヴ含む）の【神技】のボイドに置くコア数を delta 増減する（下限0。BS45-090 Lv2。Q22876）。読むのは shared/rules/grandwalker.ts の grandwalkerSkillCost 1か所だけ
+          levels: number[] | null
+          name: string // 対象の創界神ネクサスのカード名（完全一致。必須）
+          delta: number // 増減値（例: -1。必須）
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" } // ステップ限定（省略時は限定なし）
       }
     | {
           id: string
@@ -366,6 +375,7 @@ export type EffectDefCost =
           scope: "self" | "ownHand" // self=手札にあるこのカード自身にだけ効く／ownHand=持ち主の手札のカードに効く（092＝ネクサス）
           cardType?: CardType // scope:"ownHand"用の絞り込み（092＝spirit）
           cardColor?: Color // scope:"ownHand"用の絞り込み（092＝yellow）
+          trashCardTypes?: CardType[] // トラッシュのシンボルを数えるカード種別の絞り込み（BS45-063＝["nexus"]）
       }
     | {
           id: string

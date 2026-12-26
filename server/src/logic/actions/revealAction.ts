@@ -21,6 +21,7 @@ import { anyDeckOpenItems, deckOpenSourceFromCtx, offerAnyDeckOpenToHand, opened
 import { startOpenBothSummonAfter } from "./openBothSummon"
 import { withKeywordResolvedRecord } from "../keywords/keywordResolved"
 import { isDeckIndexFaceUp, onDeckInsertAt, onDeckRemoveAt, onDeckRemoveTop } from "../zones/deckFaceUp"
+import { pushDeckBottomWithTegamotoOffer } from "../zones/deckBottomToTegamoto"
 import { countEffectCounter, emitEvent, payAutoPlan, payCost, payCostWithSoul, fireSummonSequence, countSummonThisTurn, fireSummonTrigger, notifyHandGained, requestChoice, resolveTensho } from "../EffectModules"
 import { fireNexusDeployed } from "../fieldEventTriggers"
 import { deployWithSummonBatch, fireOracleOnSummon } from "../summon"
@@ -138,6 +139,7 @@ export function matchesPick(id: string, pick: CardPick | undefined, costOverride
     if (pick.familyExclude !== undefined && ([] as string[]).concat(pick.familyExclude).some((f) => fams.includes(f))) return false
     const colors = cardColorsInZone(card, zone === "revealed" ? "other" : zone)
     if (pick.color !== undefined && !(Array.isArray(pick.color) ? pick.color : [pick.color]).some((c) => colors.includes(c))) return false
+    if (pick.onlyColor !== undefined && (colors.length !== 1 || !pick.onlyColor.includes(colors[0]!))) return false
     // F19（BS35-071-3）：発生源（合体スピリットならブレイヴ込み）が現在持つシンボルの色のいずれかと同じ色
     if (pick.sameColorAsSelfSymbols === true) {
         if (!selfInstance) return false
@@ -274,10 +276,11 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
             // オープンした自分のバーストを効果文どおり「破棄する」形（BS14-053）だけ、手札に戻せる確認を出す
             if (action.openedBurstDiscard && action.srcPid === owner) tryBurstReturnOnSelfDiscard(state, owner, cardId)
             return
-        case "deckBottom":
-            state.players[action.srcPid].deck.push(cardId)
-            log(state, `${sourceName}：${card.name}をデッキの下に戻した。`)
+        case "deckBottom": {
+            const toDeckIds = pushDeckBottomWithTegamotoOffer(state, action.srcPid, [cardId], owner, ctx.srcColors, "revealed")
+            if (toDeckIds.length > 0) log(state, `${sourceName}：${card.name}をデッキの下に戻した。`)
             return
+        }
         case "excluded":
             state.players[action.srcPid].excludedCards.push(cardId)
             log(state, `${sourceName}：${card.name}をゲームから除外した。`)
@@ -642,10 +645,11 @@ const revealRestHandler: ActionHandler<"revealRest"> = (ctx, action) => {
         if (toTop) {
             destPlayer.deck.splice(placed, 0, ...ids)
             onDeckInsertAt(destPlayer, placed, ids.length)
+            for (const id of ids) log(state, `${destPlayer.name}は${getCard(id).name}をデッキの上に戻した。`)
         } else {
-            for (const id of ids) destPlayer.deck.push(id)
+            const toDeckIds = pushDeckBottomWithTegamotoOffer(state, action.destPid, ids, owner, ctx.srcColors, "revealed")
+            for (const id of toDeckIds) log(state, `${destPlayer.name}は${getCard(id).name}をデッキの下に戻した。`)
         }
-        for (const id of ids) log(state, `${destPlayer.name}は${getCard(id).name}をデッキの${toTop ? "上" : "下"}に戻した。`)
         return
     }
     if (pool.length === 0) return
@@ -672,7 +676,7 @@ const revealRestHandler: ActionHandler<"revealRest"> = (ctx, action) => {
     if (toTop) {
         destPlayer.deck.splice(placed, 0, ...pool)
         onDeckInsertAt(destPlayer, placed, pool.length)
-    } else destPlayer.deck.push(...pool)
+    } else pushDeckBottomWithTegamotoOffer(state, action.destPid, pool, owner, ctx.srcColors, "revealed")
 }
 
 // オープンするだけ（選ぶ・残りを送るのは moveCards from:"revealed"）
