@@ -666,7 +666,9 @@ function scene7_BS47_052(): void {
         s.players.p1.reserve = 10
         act(s, "p1", { type: "summon", handIndex: 0 })
         assert(horus.cores === 1, `S7a: 非《神託》対象なのでコア+1 (got ${horus.cores})`)
-        assert(s.players.p1.field.spirits[0]!.triggeredUsedTurn?.["BS47-052-e1"] === s.turn, "S7a: oncePerTurn記録あり")
+        // 「この効果はターンに1回しか使えない」は同じ名前のカードで共有する。2枚目を召喚しても置けない
+        assert(act(s, "p1", { type: "summon", handIndex: 0 }) === null && s.players.p1.field.spirits.length === 2, "S7a: 2枚目も召喚")
+        assert(horus.cores === 1, `S7a: 同じターンの2枚目では置けない (got ${horus.cores})`)
     }
     // 7b: 自分の創界神のいずれかの《神託》対象に含まれるとき（Q7610）→ 発揮しない
     {
