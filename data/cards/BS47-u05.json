@@ -1,0 +1,358 @@
+[
+  {
+    "cardId": "BS47-021",
+    "name": "魔界軍師イノゲラトゥ",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 6,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple",
+      "god"
+    ],
+    "family": [
+      "呪鬼"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 9000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分のデッキを上から、カード名：「魔界神デスフェルミオン」が出るまでオープンできる(最大13枚)。\nそうしたとき、そのカード1枚を1コスト支払って召喚できる。\n残ったカードはゲームから除外する。\nLv2『このスピリットのアタック時』\n自分の手札にあるカード名：「魔界神デスフェルミオン」を、1コストずつ支払って好きなだけ召喚する。",
+    "effects": [
+      {
+        "id": "BS47-021-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "revealOpen",
+              "untilMatch": {
+                "pick": {
+                  "name": "魔界神デスフェルミオン"
+                },
+                "count": 1,
+                "max": 13
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "summon",
+              "count": 1,
+              "optional": true,
+              "pay": {
+                "fixed": 1
+              },
+              "pick": {
+                "name": "魔界神デスフェルミオン"
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "excluded",
+              "count": "all"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS47-021-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "moveCards",
+          "from": "hand",
+          "dest": "summon",
+          "count": "all",
+          "upTo": true,
+          "pay": {
+            "fixed": 1
+          },
+          "pick": {
+            "cardType": "spirit",
+            "name": "魔界神デスフェルミオン"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS47-060",
+    "name": "女将神タウレト",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 8,
+    "reduction": [
+      "yellow",
+      "god"
+    ],
+    "family": [
+      "界渡",
+      "想獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "手札にあるこのカードを効果で召喚するとき、コスト2にする。\nLv1･Lv2･Lv3『このスピリットの召喚時』\n相手のスピリット1体を手札に戻せる。\nそうしたとき、自分は手札にある系統：「想獣」を持つスピリットカード1枚を召喚できる。\nLv2･Lv3『このスピリットのアタック時』\nこのターンの間、相手のスピリット2体をBP-5000する。\nこの効果でBP0になったスピリットすべてを破壊する。",
+    "effects": [
+      {
+        "id": "BS47-060-e1",
+        "kind": "selfSummonCost",
+        "levels": null,
+        "mode": "setCost",
+        "setTo": 2,
+        "from": "hand",
+        "effectSummonOnly": true
+      },
+      {
+        "id": "BS47-060-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "return",
+              "to": "hand",
+              "count": 1,
+              "upTo": true
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastMoved",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "moveCards",
+                "from": "hand",
+                "dest": "summon",
+                "count": 1,
+                "pay": "cost",
+                "declinable": true,
+                "pick": {
+                  "cardType": "spirit",
+                  "family": "想獣"
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS47-060-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "bpMinus",
+              "amount": 5000,
+              "count": 2,
+              "onlyRecordNewlyZero": true
+            },
+            {
+              "type": "destroy",
+              "count": 1,
+              "all": true,
+              "filter": {
+                "lastTarget": true,
+                "kinds": [
+                  "spirit"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS47-RV001",
+    "name": "天翔龍神覇",
+    "type": "magic",
+    "colors": [
+      "red"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "red",
+      "god"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "セットしているこのカードは、自分で破棄するとき、オープンして手札に戻せる。\n【バースト：相手の『このスピリット/アルティメットの召喚時』発揮後】\nBP20000以下の相手のスピリット/アルティメット1体と相手のネクサス1つを破壊する。\nその後コストを支払うことで、このカードのフラッシュ効果を発揮する。\nフラッシュ：\nBP20000以下の相手のスピリット/アルティメット1体を破壊する。",
+    "effects": [
+      {
+        "id": "BS47-RV001-e1",
+        "kind": "burstReturnToHandOnSelfDiscard"
+      },
+      {
+        "id": "BS47-RV001-e2",
+        "kind": "burst",
+        "event": "opponentSummonEffectResolved",
+        "summonSourceTypes": [
+          "spirit",
+          "ultimate"
+        ],
+        "thenPay": "flash",
+        "action": {
+          "type": "simultaneous",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "maxBp": 20000,
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            },
+            {
+              "type": "destroy",
+              "nexus": "only",
+              "count": 1
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS47-RV001-e3",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "maxBp": 20000,
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS47-RV006",
+    "name": "爆砕轟神掌",
+    "type": "magic",
+    "colors": [
+      "blue"
+    ],
+    "cost": 5,
+    "reduction": [
+      "blue",
+      "blue"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "セットしているこのカードは、自分で破棄するとき、オープンして手札に戻せる。\n【バースト：相手による自分のスピリット消滅/破壊後】\n相手のデッキを上から、このバースト発動時に消滅/破壊された自分のスピリットすべてのコストを合計し、それと同じ枚数破棄する。\nその後コストを支払うことで、このカードのフラッシュ効果を発揮する。\nフラッシュ：\n自分のスピリット1体を回復させ、このターンの間、そのスピリットのLvを1つ上のものとして扱う。",
+    "effects": [
+      {
+        "id": "BS47-RV006-e1",
+        "kind": "burstReturnToHandOnSelfDiscard"
+      },
+      {
+        "id": "BS47-RV006-e2",
+        "kind": "burst",
+        "event": "ownSpiritDestroyed",
+        "subjectSide": "own",
+        "byOpponentEffectOnly": true,
+        "alsoOnVanishByOpponent": true,
+        "thenPay": "flash",
+        "action": {
+          "type": "discard",
+          "from": "deck",
+          "side": "opponent",
+          "count": 1,
+          "countCounter": "burstEventCostTotal"
+        }
+      },
+      {
+        "id": "BS47-RV006-e3",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "refresh",
+          "thenLevelUpThisTurn": true
+        }
+      }
+    ]
+  }
+]

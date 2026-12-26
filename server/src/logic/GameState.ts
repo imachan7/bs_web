@@ -466,7 +466,7 @@ export function pushSameEffectContinuation(
 
 // トラッシュのカードを「手札に戻せる」（任意）。持ち主に確認する（非対話なら戻す）。
 // すでに別の選択待ちが立っているときは、その後に確認が来るよう再開スタックへ積む
-export function requestTrashReturn(state: GameState, pid: PlayerId, cardId: string, onceEffectId?: string): void {
+export function requestTrashReturn(state: GameState, pid: PlayerId, cardId: string, onceEffectId?: string, prompt?: string): void {
     if (onceEffectId !== undefined && isOnceNameUsed(state, pid, cardId, onceEffectId)) return
     if (handGainDenial(state, { pid, from: "trash", cause: "effect" })) return // 発揮されないので確認も出さない
     const base = { type: "trashReturnToHandInternal", cardId, ...(onceEffectId !== undefined ? { onceEffectId } : {}) } as const
@@ -481,7 +481,7 @@ export function requestTrashReturn(state: GameState, pid: PlayerId, cardId: stri
     suspend(state, {
         pid,
         kind: "option",
-        prompt: `トラッシュの${getCard(cardId).name}を手札に戻しますか？`,
+        prompt: prompt ?? `トラッシュの${getCard(cardId).name}を手札に戻しますか？`,
         candidates: [],
         options: ["戻す"],
         optional: true,

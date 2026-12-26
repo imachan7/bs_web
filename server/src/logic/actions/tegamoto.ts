@@ -1,9 +1,10 @@
 // 手元（tegamoto）のマジックを使うアクションのハンドラ
 import type { ActionHandler, ActionRegistry } from "./types"
 import type { EffectAction, EffectDef, GameState, OptionCard, PlayerId } from "../../type"
-import { getCard, log } from "../GameState"
+import { getCard, log, opponentOf } from "../GameState"
 import { emitEvent, requestCardChoice, requestChoice, resolveMagic } from "../EffectModules"
-import { cardHasFamily, handCardBanned, instColors, isMagicCard, magicEffectsOf } from "../../../../shared/rules"
+import { cardHasFamily, handCardBanned, handCardSelfImmune, handImmuneFor, instColors, isMagicCard, magicEffectsOf } from "../../../../shared/rules"
+import { queueHandReduced } from "../fieldEventTriggers"
 import { effectMagicUseDenial, useMagicByEffect } from "../magic/effectUse"
 import { resolveMagicBurstEffect } from "../handBurstEffect"
 import { magicEffectConditionFailure } from "../magic/resolve"
@@ -235,6 +236,46 @@ const fireMagicFlashFromTegamotoHandler: ActionHandler<"fireMagicFlashFromTegamo
 // 1枚ごとに引くと引いたマジックをそのまま置けてしまう。2026-08-10 の不具合）
 const toTegamotoHandler: ActionHandler<"toTegamoto"> = (ctx, action) => {
     const { state, owner, self, sourceName, chosenCardIndex } = ctx
+    if ("side" in action) {
+        const opp = opponentOf(owner)
+        const oppPlayer = state.players[opp]
+        if (handImmuneFor(state, opp, ctx.srcType)) {
+            log(state, `${sourceName}：${oppPlayer.name}の手札は効果を受けない。`)
+            recordMoved(state, [])
+            return
+        }
+        const pool = oppPlayer.hand.map((_, i) => i)
+        const picked: number[] = []
+        for (let i = 0; i < action.count && pool.length > 0; i++) {
+            const k = Math.floor(Math.random() * pool.length)
+            picked.push(pool.splice(k, 1)[0]!)
+        }
+        const movedIds: string[] = []
+        const revealedImmune: string[] = []
+        for (const idx of picked.sort((a, b) => b - a)) {
+            const cardId = oppPlayer.hand[idx]
+            if (cardId === undefined) continue
+            if (handCardSelfImmune(state, opp, cardId)) {
+                revealedImmune.push(cardId)
+                continue
+            }
+            oppPlayer.hand.splice(idx, 1)
+            oppPlayer.tegamoto.push(cardId)
+            movedIds.push(cardId)
+        }
+        if (revealedImmune.length > 0) {
+            emitEvent(state, { type: "reveal", pid: opp, cardIds: revealedImmune })
+            log(state, `${sourceName}：${oppPlayer.name}の手札「${revealedImmune.map((id) => getCard(id).name).join("、")}」は効果を受けないため手札に残った。`)
+        }
+        recordMoved(state, movedIds)
+        if (movedIds.length === 0) {
+            if (revealedImmune.length === 0) log(state, `${sourceName}：相手の手札がなかった。`)
+            return
+        }
+        log(state, `${sourceName}：${oppPlayer.name}の手札「${movedIds.map((id) => getCard(id).name).join("、")}」を${oppPlayer.name}の手元に置いた。`)
+        queueHandReduced(state, opp, movedIds.length)
+        return
+    }
     const player = state.players[owner]
     const placed = action.placed ?? []
     const optional = action.count === "any"

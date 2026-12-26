@@ -13,6 +13,7 @@ import {
     isMagicCard,
     matchesFamilyFilter,
     ownCoresTotal,
+    ownFieldNameIncludes,
 } from "../../../shared/rules"
 import { selfHasSoulCore, soulCoreInZone } from "../../../shared/rules/soulCore"
 
@@ -70,6 +71,8 @@ export function fieldEventConditionMet(
     } else if ("ownFieldHasColorNexus" in cond) {
         // 修理屋バラン・バラン：発生源の持ち主のフィールドに指定色のネクサスがある
         return referencedNexuses(player).some((n) => instHasColor(n, cond.ownFieldHasColorNexus))
+    } else if ("ownFieldNameIncludes" in cond) {
+        return ownFieldNameIncludes(state, pid, cond.ownFieldNameIncludes)
     } else if ("grandwalkers" in cond) {
         return matchingGrandwalkers(state, pid, cond.grandwalkers).length > 0
     } else if ("lastMilledHasEx" in cond) {

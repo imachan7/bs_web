@@ -70,7 +70,7 @@ export type TriggerRecollect = {
     afterResolve?: true
 }
 
-export type BurstDestroyedMember = { colors: Color[]; cost: number; families: string[]; name: string; namesAs?: string[] }
+export type BurstDestroyedMember = { type: CardType; colors: Color[]; cost: number; families: string[]; name: string; namesAs?: string[] }
 export type BurstDestroyedCond = { colors?: Color[]; minCost?: number; family?: FamilyFilter; nameContains?: string }
 
 export type EventBurstCheck = {

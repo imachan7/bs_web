@@ -704,6 +704,8 @@ const refreshOwnNexusHandler: ActionHandler<"refreshOwnNexus"> = (ctx, action) =
 // standard 版（26系）の語彙（types/standardAction.ts）
 const heavyExhaustHandler: ActionHandler<"heavyExhaust"> = (ctx, action) => {
     const { state, owner, opp, self, sourceName, srcColors, srcType, targetInstanceId } = ctx
+    const reentry = redirectReentryId(action)
+    if (!action.started && !action.chosenByPlayer && reentry === undefined) recordTargets(state, [])
     if (action.countCounter !== undefined) {
         const { countCounter, ...rest } = action
         const n = countEffectCounter(state, owner, self, countCounter, srcType)
@@ -711,7 +713,7 @@ const heavyExhaustHandler: ActionHandler<"heavyExhaust"> = (ctx, action) => {
             log(state, `${sourceName}の重疲労：指定できる数が0だった。`)
             return
         }
-        heavyExhaustHandler(ctx, { ...rest, count: n })
+        heavyExhaustHandler(ctx, { ...rest, count: n, started: true })
         return
     }
     // 【強化】（緑）：重疲労も疲労効果の体数に含める（Q770）
@@ -739,7 +741,10 @@ const heavyExhaustHandler: ActionHandler<"heavyExhaust"> = (ctx, action) => {
             return true
         }
         heavyExhaustSpirit(state, opp, target, exhaustCauseOf(ctx, "targeted"))
-        if (target.heavyRested) log(state, `${sourceName}の効果で、${getCard(target.cardId).name}は重疲労した。`)
+        if (target.heavyRested) {
+            log(state, `${sourceName}の効果で、${getCard(target.cardId).name}は重疲労した。`)
+            recordTargets(state, [...lastTargetsOf(state), target.instanceId])
+        }
         return true
     }
     const prompt = (n: number): string =>
@@ -747,12 +752,11 @@ const heavyExhaustHandler: ActionHandler<"heavyExhaust"> = (ctx, action) => {
     const chooser = action.chooserIsTarget ? opp : undefined
     // 選択の解決として再入した（upTo は1体ずつ残数で聞き直す。それ以外の残りは resume スタックが持つ）
     // 付け替えの答えで再入したときは、選ばれていた元の1体（ctx.targetInstanceId は付け替え先の答え）
-    const reentry = redirectReentryId(action)
     if ((action.chosenByPlayer && targetInstanceId !== undefined) || reentry !== undefined) {
         const chosen = reentry !== undefined ? findSpiritAny(state, reentry)?.inst : candidates().find((s) => s.instanceId === targetInstanceId)
         if (chosen && !apply(chosen)) return
         if (action.upTo && count > 1) {
-            requestUpToChoice(state, owner, prompt(count - 1), candidates().map((s) => s.instanceId), { ...withoutPicked(action), count: count - 1 }, self, chooser)
+            requestUpToChoice(state, owner, prompt(count - 1), candidates().map((s) => s.instanceId), { ...withoutPicked(action), count: count - 1, started: true }, self, chooser)
         }
         return
     }
@@ -763,10 +767,10 @@ const heavyExhaustHandler: ActionHandler<"heavyExhaust"> = (ctx, action) => {
     }
     if (state.interactiveTargets) {
         if (action.upTo) {
-            requestUpToChoice(state, owner, prompt(count), list.map((s) => s.instanceId), { ...action, chosenByPlayer: true }, self, chooser)
+            requestUpToChoice(state, owner, prompt(count), list.map((s) => s.instanceId), { ...action, chosenByPlayer: true, started: true }, self, chooser)
             return
         }
-        if (tryInteractiveTargetChoice(state, owner, self, prompt(count), list, { ...action, count: 1, chosenByPlayer: true }, count > 1 ? { ...action, count: count - 1 } : null, chooser)) return
+        if (tryInteractiveTargetChoice(state, owner, self, prompt(count), list, { ...action, count: 1, chosenByPlayer: true, started: true }, count > 1 ? { ...action, count: count - 1, started: true } : null, chooser)) return
     }
     // 非対話（と候補1体）：実効BP最大から count 体（相手が選ぶときは最小から）
     const sign = action.chooserIsTarget ? -1 : 1

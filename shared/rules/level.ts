@@ -243,6 +243,14 @@ export function isBurstSetDiscardImmune(board: Board, pid: PlayerId, cardId: str
     return true
 }
 
+// セットしているこのカードを自分で破棄するとき、オープンして手札に戻せるか（kind:"burstReturnToHandOnSelfDiscard"）
+export function hasBurstReturnToHandOnSelfDiscard(cardId: string): boolean {
+    const found = card(cardId).effects.find((e) => e.kind === "burstReturnToHandOnSelfDiscard")
+    if (!found) return false
+    noteCoverage(found, "burstReturnToHandOnSelfDiscard")
+    return true
+}
+
 export function isTrashReturnAtStep(cardId: string, step: "end" | "attack" = "end"): boolean {
     return card(cardId).effects.some((e) => e.kind === "trashReturnAtStep" && e.step === step)
 }
@@ -256,6 +264,16 @@ export function instIsVanilla(inst: CardInstance, excludeCombinedBrave = false):
     if (inst.asSpiritThisTurn !== undefined) return true
     if (!excludeCombinedBrave && inst.hasCombinedBraveEffects === true) return false
     return isVanillaCard(card(inst.cardId))
+}
+
+// F46-18（BS46-060）：【アクセル】以外の効果を持たないスピリットか（Q7500：効果の記述を持たないスピリットも対象。
+// 効果の記述を持つブレイヴと合体していたら対象外。別効果によるキーワード付与は影響しない）
+export function instHasNoEffectsExceptAccel(inst: CardInstance): boolean {
+    if (instIsVanilla(inst)) return true
+    if (inst.hasCombinedBraveEffects === true) return false
+    const c = card(inst.cardId)
+    if (c.effects.length === 0) return true
+    return c.effects.every((e) => e.kind === "handActivated" && "pay" in e.cost && e.action.type !== "change")
 }
 
 // この個体が「持つ効果すべてを発揮しない」状態か。判定軸は2つ:

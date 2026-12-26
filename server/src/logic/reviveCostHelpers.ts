@@ -7,12 +7,13 @@ import type { CardInstance, EffectDef, GameState, PlayerId } from "../type"
 import { getCard, instMinLevelCores, log, opponentOf, summonMinCores } from "./GameState"
 import { resolveAction, summonFreeFromHandIndex } from "./EffectModules"
 import { ownHandDiscardModFor } from "./actions/drawDiscard"
-import { coreGainAllowance, coreGainBlocked, takeCoreGainAllowance } from "./coreGainCap"
+import { coreGainAllowance, coreGainBlocked, lifeNonSoulCoreBlockedByEffect, takeCoreGainAllowance } from "./coreGainCap"
 import { fireFieldEventTriggers, queueHandReduced } from "./fieldEventTriggers"
 import { summonPayPlan } from "./summonCores"
 import { summonDenial } from "./summonGate"
 import { canPayFreeSummonSurcharge } from "./summonSurcharge"
 import { availableReplacedLifeCores, finishReplacedLifeLoss, hasVoidCoreFromLife, takeReplacedVoidCores } from "./voidCoreReplace"
+import { normalTrashOf } from "./soulCore"
 import { trashUnderCards } from "./zones/underCards"
 
 // cost.discardUnderOne の支払い可否と支払い本体（revive.ts と bounceStayChoice.ts で共用）
@@ -29,7 +30,7 @@ export function canPayVoidOneToSelf(state: GameState, ownerPid: PlayerId, inst: 
     const src = source ?? inst
     const srcType = getCard(src.cardId).type
     if (hasVoidCoreFromLife(state)) return availableReplacedLifeCores(state, ownerPid, src, srcType, 1) < 1 ? "ライフからコアを置けない" : null
-    return coreGainBlocked(state, "void", "field", instColors(src)) || coreGainAllowance(state, ownerPid, srcType, "void", "field") < 1 ? "ボイドからコアを置けない" : null
+    return coreGainBlocked(state, "void", "field", instColors(src), ownerPid) || coreGainAllowance(state, ownerPid, srcType, "void", "field") < 1 ? "ボイドからコアを置けない" : null
 }
 
 export function payVoidOneToSelf(state: GameState, ownerPid: PlayerId, inst: CardInstance, source?: CardInstance, soulFromLife?: boolean): boolean {
@@ -44,7 +45,7 @@ export function payVoidOneToSelf(state: GameState, ownerPid: PlayerId, inst: Car
         finishReplacedLifeLoss(state, ownerPid, 1)
         return true
     }
-    if (coreGainBlocked(state, "void", "field", instColors(src))) return false
+    if (coreGainBlocked(state, "void", "field", instColors(src), ownerPid)) return false
     if (takeCoreGainAllowance(state, ownerPid, srcType, "void", "field", 1) < 1) return false
     inst.cores += 1
     log(state, `${getCard(inst.cardId).name}：ボイドからコア1個を置いた。`)
@@ -56,18 +57,37 @@ export function canPayVoidOneToLife(state: GameState, ownerPid: PlayerId, inst: 
     const src = source ?? inst
     const srcType = getCard(src.cardId).type
     if (hasVoidCoreFromLife(state)) return "ライフからライフにコアを置けない"
-    return coreGainBlocked(state, "void", "life", instColors(src)) || coreGainAllowance(state, ownerPid, srcType, "void", "life") < 1 ? "ボイドからライフにコアを置けない" : null
+    const blocked = coreGainBlocked(state, "void", "life", instColors(src), ownerPid)
+    if (blocked !== null) return blocked
+    return coreGainAllowance(state, ownerPid, srcType, "void", "life") < 1 ? "ボイドからライフにコアを置けない" : null
 }
 
 export function payVoidOneToLife(state: GameState, ownerPid: PlayerId, inst: CardInstance, source?: CardInstance): boolean {
     const src = source ?? inst
     const srcType = getCard(src.cardId).type
     if (hasVoidCoreFromLife(state)) return false
-    if (coreGainBlocked(state, "void", "life", instColors(src))) return false
+    if (coreGainBlocked(state, "void", "life", instColors(src), ownerPid)) return false
     if (takeCoreGainAllowance(state, ownerPid, srcType, "void", "life", 1) < 1) return false
     state.players[ownerPid].life += 1
     log(state, `${getCard(inst.cardId).name}：ボイドからコア1個を自分のライフに置いた。`)
     fireFieldEventTriggers(state, opponentOf(ownerPid), "opponentLifeCoreFromVoid", undefined, undefined, undefined, 1)
+    return true
+}
+
+// cost.trashNonSoulOneToLife の支払い可否と支払い本体（F46-8・BS46-018-2）
+export function canPayTrashNonSoulOneToLife(state: GameState, ownerPid: PlayerId): string | null {
+    const blocked = lifeNonSoulCoreBlockedByEffect(state, ownerPid)
+    if (blocked !== null) return blocked
+    return normalTrashOf(state.players[ownerPid]) < 1 ? "トラッシュに[ソウルコア]以外のコアがない" : null
+}
+
+export function payTrashNonSoulOneToLife(state: GameState, ownerPid: PlayerId, inst: CardInstance): boolean {
+    if (lifeNonSoulCoreBlockedByEffect(state, ownerPid) !== null) return false
+    const player = state.players[ownerPid]
+    if (normalTrashOf(player) < 1) return false
+    player.trashCores -= 1
+    player.life += 1
+    log(state, `${getCard(inst.cardId).name}：自分のトラッシュの[ソウルコア]以外のコア1個を自分のライフに置いた。`)
     return true
 }
 
@@ -123,7 +143,8 @@ export function applyHandDiscardMany(
     return { status: "done" }
 }
 
-// reviveOnDestroy の then 解決。thenOnlyIfSourceOnField が true のときは発生源がまだフィールドに残っている場合のみ実行する（BSC31-045 / Q12200）
+// reviveOnDestroy の then 解決。thenOnlyIfSourceOnField は発生源が場に残っているときだけ（BSC31-045 / Q12200）、
+// thenOnlyIfSourceSelf は復活・手札戻しの対象が発生源自身であるときだけ実行する（BS46-077）
 export function runReviveThen(
     state: GameState,
     ownerPid: PlayerId,
@@ -133,6 +154,7 @@ export function runReviveThen(
 ): void {
     if (!effect?.then) return
     if (effect.thenOnlyIfSourceOnField && (!sourceInstanceId || !isOnFieldAnyZone(state.players[ownerPid], sourceInstanceId))) return
+    if (effect.thenOnlyIfSourceSelf && (!sourceInstanceId || inst.instanceId !== sourceInstanceId)) return
     resolveAction(state, ownerPid, inst, effect.then)
 }
 

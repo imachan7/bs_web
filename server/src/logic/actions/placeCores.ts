@@ -256,7 +256,7 @@ function placeCoresSpread(ctx: ActionCtx, action: PlaceCoresAction): void {
     const { state, owner, self, sourceName, targetInstanceId } = ctx
     const player = state.players[owner]
     if (action.spreadRemaining === undefined) recordTargets(state, [])
-    const blocked = coreGainBlocked(state, action.from, gainTo(action.to), ctx.srcColors)
+    const blocked = coreGainBlocked(state, action.from, gainTo(action.to), ctx.srcColors, owner)
     if (blocked) {
         log(state, `${sourceName}：${blocked}ため発動しなかった。`)
         return
@@ -494,7 +494,7 @@ function placeCoresLegacy(ctx: ActionCtx, inAction: PlaceCoresAction): void {
         return
     }
 
-    const blocked = coreGainBlocked(state, action.from, gainTo(action.to), ctx.srcColors)
+    const blocked = coreGainBlocked(state, action.from, gainTo(action.to), ctx.srcColors, owner)
     if (blocked) {
         log(state, `${sourceName}：${blocked}ため発動しなかった。`)
         return
