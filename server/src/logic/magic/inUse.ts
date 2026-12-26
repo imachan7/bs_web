@@ -42,7 +42,7 @@ function finishMagicUse(state: GameState, magicUseId?: string): void {
     if (list.length === 0) delete state.magicsInUse
     if (!entry) return
     const player = state.players[entry.pid]
-    if (entry.dest === "field" || entry.dest === "tegamoto" || entry.dest === "summoned") return
+    if (entry.dest === "field" || entry.dest === "tegamoto" || entry.dest === "summoned" || entry.dest === "burstSet") return
     if (entry.dest === "hand") {
         player.hand.push(entry.cardId)
         log(state, `${getCard(entry.cardId).name}は手札に戻った。`)

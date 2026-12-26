@@ -34,6 +34,14 @@ export type UsedMagicDestAction =
           magicUseId?: Runtime<string>
       }
     | {
+          // F47-39（BSC32-036）：使用中のこのマジック自身をバーストとしてセットする。
+          // ターン1回のセット制限（burstSetThisTurn）は消費しない（Q26201）。
+          // バーストの thenPay 経由では magicUseId が無く、カードはバーストエリアに残っている
+          type: "redirectUsedMagic"
+          to: "burstSet"
+          magicUseId?: Runtime<string>
+      }
+    | {
           type: "redirectUsedMagic"
           to: "summonFree"
           includeFieldPlaced?: true

@@ -29,7 +29,7 @@ export type CardPick = {
     maxCostCounter?: EffectCounter
     hasBurst?: true
     hasSBurst?: true
-    hasAccel?: true
+    hasAccel?: boolean // true＝【アクセル】を持つ／false＝持たない（BSC32-031-2）。判定は cardHasAccel 1か所
     burstEvent?: BurstEvent
     differentNameFromSelf?: true
     distinctColors?: true
