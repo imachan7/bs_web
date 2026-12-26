@@ -8,7 +8,7 @@ import {
 } from "../../public/src/deck/logic/cardPoolLink"
 import { cardPoolMark, cardPoolProblems, type CardPoolRule } from "../../shared/rules/cardPool"
 import { NO_REGULATION, setBanlists } from "../../shared/rules/regulation"
-import { assert, getCard } from "./helpers"
+import { assert, asyncPart, getCard } from "./helpers"
 
 setBanlists(loadAllBanlists())
 
@@ -127,4 +127,4 @@ async function main(): Promise<void> {
     console.log("すべてのチェックに合格しました 🎉（part2031）")
 }
 
-void main()
+asyncPart(main())
