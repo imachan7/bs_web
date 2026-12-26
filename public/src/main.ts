@@ -25,7 +25,7 @@ import { installCardDock } from "./ui/cardDock"
 import { cancelCardPickSend, driveCardPick, onCardPickClick } from "./ui/cardPickPanel"
 import { installStatusMenu } from "./ui/statusMenu"
 import { installSpiritLayout } from "./ui/spiritLayout"
-import { confirmExtraCost, sendCoreRemove, sendSoulCoreRemove, tryPlay, proceedHandSummon, executeHandUsageOption, startTrashSummon, onBurstSetClick, onHandAbilityClick, onTrashAccelClick, onHandBurstEffectClick, onHandClick, onTegamotoClick, startMagic, tryResolveChoice, onMySpiritClick, sendAttack, onOppSpiritClick } from "./ui/play"
+import { confirmExtraCost, sendCoreRemove, sendSoulCoreRemove, tryPlay, chooseBraveSummon, proceedHandSummon, executeHandUsageOption, startTrashSummon, onBurstSetClick, onHandAbilityClick, onTrashAccelClick, onHandBurstEffectClick, onHandClick, onTegamotoClick, startMagic, tryResolveChoice, onMySpiritClick, sendAttack, onOppSpiritClick } from "./ui/play"
 import { installPcThemeSwitcher } from "./ui/pcThemeSwitcher"
 import { installLobbyDeckShowcase, refreshLobbyDeckShowcase, pickRandomAiDeckValue, setShowcaseCards } from "./ui/deckShowcase"
 import { installVfxTestPanel } from "./ui/battleVfx"
@@ -1277,6 +1277,12 @@ async function init(): Promise<void> {
         }
         if (cardButtonAction(e.target as HTMLElement)) return
         // 《煌臨》の対象選択中：候補のスピリットをクリックすると煌臨する
+        // ブレイヴの召喚方法の選択中：枠の付いた合体先を押すのは「〇〇に合体」のボタンと同じ
+        const braveHostId = ui.braveSummonSelect ? closestData(e, "data-instance-id")?.dataset.instanceId : undefined
+        if (braveHostId !== undefined && ui.braveSummonSelect?.candidateIds.includes(braveHostId)) {
+            chooseBraveSummon(braveHostId)
+            return
+        }
         if (ui.kourinSelect !== null) {
             const card = closestData(e, "data-instance-id")
             const targetInstanceId = card ? String(card.dataset.instanceId) : ""
@@ -1706,13 +1712,7 @@ async function init(): Promise<void> {
         }
         const braveEl = closestData(e, "data-brave-summon")
         if (braveEl && ui.braveSummonSelect) {
-            const choice = braveEl.dataset.braveSummon
-            const { handIndex, cardId, mode } = ui.braveSummonSelect
-            ui.braveSummonSelect = null
-            // "single"＝スピリット状態で単体召喚（通常の召喚フロー）。
-            // それ以外は合体先スピリットの instanceId＝ダイレクトブレイヴ
-            tryPlay(handIndex, master(cardId), undefined, undefined, undefined,
-                choice === "single" ? undefined : choice, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, mode)
+            chooseBraveSummon(braveEl.dataset.braveSummon!)
             return
         }
         const confirmOptEl = closestData(e, "data-magic-confirm-option")
@@ -1734,8 +1734,7 @@ async function init(): Promise<void> {
             }
             const card = master(cardId)
             if (action === "summon") {
-                if (fromTegamoto) tryPlay(handIndex, card, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, fromTegamoto)
-                else proceedHandSummon(handIndex, card)
+                proceedHandSummon(handIndex, card, undefined, undefined, fromTegamoto)
             } else if (action === "main" || action === "flash") {
                 startMagic(handIndex, card, action, true, fromTegamoto)
             } else {
