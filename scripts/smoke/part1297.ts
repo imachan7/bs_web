@@ -104,7 +104,7 @@ function finishBlockedBattle(s: GameState): void {
     }
     assert(!s.battle, "ブロックされたバトルが終わった")
 }
-// ライフ置換の確認だけ指定どおりに答え、バトルを最後まで進める（accept=true で「発動する」、false で断る）
+// ライフ置換の確認だけ指定どおりに答え、バトルを最後まで進める（accept=true で承認、false で断る）
 function finishBattleWithReplace(s: GameState, defender: PlayerId, accept: boolean): void {
     let sawConfirm = false
     for (let guard = 0; guard < 60 && s.battle; guard++) {
@@ -112,7 +112,7 @@ function finishBattleWithReplace(s: GameState, defender: PlayerId, accept: boole
             const pc = s.pendingChoice
             if (pc.lifeDamageReplace) {
                 sawConfirm = true
-                if (accept) act(s, pc.pid, { type: "resolveChoice", option: "発動する"})
+                if (accept) act(s, pc.pid, { type: "resolveChoice", option: pc.options?.[0] ?? ""})
                 else act(s, pc.pid, { type: "resolveChoice"})
             } else if (pc.kind === "target") act(s, pc.pid, { type: "resolveChoice", instanceId: pc.candidates[0]!})
             else if (pc.kind === "option") act(s, pc.pid, { type: "resolveChoice", option: pc.options?.[0]?? ""})

@@ -1313,7 +1313,7 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
             kind: "option",
             prompt: `${sourceName}：${destVerb(action.dest, action.from).endsWith("する") ? `${destVerb(action.dest, action.from).slice(0, -2)}しますか` : `${destVerb(action.dest, action.from)}か`}？`,
             candidates: [],
-            options: ["発動する"],
+            options: [destVerb(action.dest, action.from)],
             optional: true,
             confirm: true,
             action: confirmed,

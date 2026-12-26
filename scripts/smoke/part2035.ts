@@ -787,6 +787,8 @@ function passFlash(state: GameState): void {
     state.interactiveTargets = true
     ok(handleAction(state, "p1", { type: "summon", handIndex: 0, cores: 1 }), "グリフォンX召喚(対話)")
     assert(state.pendingChoice?.kind === "option" && state.pendingChoice.confirm === true && state.pendingChoice.optional === true, `SD44-X02-e1 創界神コア配置の任意確認が出る (got ${state.pendingChoice?.kind}, confirm=${state.pendingChoice?.confirm})`)
+    // #2185：ボタンは「置く／置かない」。「発動する／発動しない」だと召喚時効果全体を断るように読める
+    assert(JSON.stringify(state.pendingChoice?.options) === JSON.stringify(["置く"]), `SD44-X02-e1 確認の選択肢は「置く」(got ${JSON.stringify(state.pendingChoice?.options)})`)
     ok(handleAction(state, "p1", { type: "resolveChoice" }), "コア配置を拒否")
     assert(whiteGw.cores === 0, "SD44-X02-e1 任意配置を拒否したのでコア0のまま")
     assert(!state.players.p2.burstSet, "SD44-X02-e1 拒否しても後続の相手バースト破棄は発揮")

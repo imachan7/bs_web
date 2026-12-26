@@ -1628,7 +1628,21 @@ const payHandler: ActionHandler<"pay"> = (ctx, action) => {
             : action.then.type === "redirectUsedMagic" && action.then.to === "hand" && action.cost.type === "removeCores" && typeof action.cost.count === "number"
             ? `${sourceName}：${action.cost.count}コスト支払って手札に戻しますか？`
             : `${sourceName}：コストを支払って効果を発揮しますか？`
-        requestActivationConfirm(state, owner, prompt, resume, self, action.onceRevert, { sourceCardId })
+        // ボタンの動詞はプロンプトの動詞に合わせる（「オープンしますか？」に「発動する／発動しない」だと効果全体を断るように読める。#2185）
+        const accept = action.tax
+            ? action.tax.verb === "破棄し"
+                ? "破棄する"
+                : action.tax.verb === "置き"
+                    ? "置く"
+                    : "支払う"
+            : action.cost.type === "revealOpen"
+                ? "オープンする"
+                : action.cost.type === "discard" && action.cost.from === "hand" && action.cost.side === "opponent" && action.cost.count === "all"
+                    ? "破棄する"
+                    : action.then.type === "redirectUsedMagic" && action.then.to === "hand" && action.cost.type === "removeCores" && typeof action.cost.count === "number"
+                        ? "戻す"
+                        : "発動する"
+        requestActivationConfirm(state, owner, prompt, resume, self, action.onceRevert, { sourceCardId }, accept)
         return
     }
     const verdict = judge()

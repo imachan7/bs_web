@@ -120,7 +120,12 @@ export function startLifeDamageReplace(
                 ? `${getCard(source.cardId).name}：ライフを減らす代わりに、デッキから${typeof effect.action.count === "number" ? effect.action.count : 1}枚ドローしますか？`
                 : `${getCard(source.cardId).name}：ライフを減らす代わりに、この効果を発揮しますか？`
             : `${getCard(source.cardId).name}：ライフを減らす代わりに、相手のライフのコアをリザーブに置きますか？`
-        requestActivationConfirm(state, attackerPid, prompt, withLifeTriggersByCaller(effect.action), source)
+        const accept = effect.noLifeReduction
+            ? effect.action.type === "draw"
+                ? "ドローする"
+                : "発動する"
+            : "置く"
+        requestActivationConfirm(state, attackerPid, prompt, withLifeTriggersByCaller(effect.action), source, undefined, undefined, accept)
         // 確認の答え（実行したか）を締めが読めるよう、確認そのものに印を付ける（choice.ts が settle.executed へ載せる）
         if (effect.noLifeReduction && state.pendingChoice?.confirm === true && state.pendingChoice.selfInstanceId === source.instanceId) {
             state.pendingChoice.lifeDamageReplace = true

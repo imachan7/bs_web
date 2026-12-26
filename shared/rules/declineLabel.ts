@@ -7,6 +7,7 @@ export function declineLabelOf(pc: { confirm?: boolean; options?: string[] } | n
     if (only.endsWith("する")) return only.slice(0, -2) + "しない"
     if (only.endsWith("く")) return only.slice(0, -1) + "かない"
     if (only.endsWith("す")) return only.slice(0, -1) + "さない"
+    if (only.endsWith("う")) return only.slice(0, -1) + "わない"
     if (only.endsWith("る")) return only.slice(0, -1) + "ない"
     return "選ばない"
 }

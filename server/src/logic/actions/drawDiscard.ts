@@ -111,6 +111,7 @@ const drawHandler: ActionHandler<"draw"> = (ctx, action) => {
                 self,
                 undefined,
                 { sourceCardId: ctx.sourceCardId, sourceType: srcType, sourceColors: srcColors },
+                "ドローする",
             )
             return
         }
