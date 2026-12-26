@@ -3,7 +3,7 @@ import type { ActionHandler, ActionRegistry } from "./types"
 import type { EffectAction, EffectDef, GameState, OptionCard, PlayerId } from "../../type"
 import { getCard, log, opponentOf } from "../GameState"
 import { emitEvent, requestCardChoice, requestChoice, resolveMagic } from "../EffectModules"
-import { cardHasFamily, handCardBanned, handCardSelfImmune, handImmuneFor, instColors, isMagicCard, magicEffectsOf } from "../../../../shared/rules"
+import { cardHasFamily, handCardBanned, handCardSelfImmune, handImmuneFor, instColors, isMagicCard, magicEffectsOf, tegamotoCardsBanned } from "../../../../shared/rules"
 import { queueHandReduced } from "../fieldEventTriggers"
 import { effectMagicUseDenial, useMagicByEffect } from "../magic/effectUse"
 import { resolveMagicBurstEffect } from "../handBurstEffect"
@@ -55,7 +55,7 @@ export function magicFreeUseCandidates(
             ? []
             : player.tegamoto
                   .map((id, i) => ({ id, i, zone: "tegamoto" as const }))
-                  .filter(({ id }) => matchesFilter(id, false))
+                  .filter(({ id }) => matchesFilter(id, false) && tegamotoCardsBanned(state, owner, id) === null)
     return { hand, tegamoto, all: [...hand, ...tegamoto] }
 }
 
@@ -178,6 +178,7 @@ const fireMagicFlashFromTegamotoHandler: ActionHandler<"fireMagicFlashFromTegamo
     if (!self) return
     const player = state.players[owner]
     const candidates = player.tegamoto.filter((id) => {
+        if (tegamotoCardsBanned(state, owner, id) !== null) return false
         const card = getCard(id)
         return isMagicCard(card, "tegamoto", state, owner) && card.cost === action.cost && magicEffectsOf(card, state, owner).some((e) => e.timing === "flash")
     })

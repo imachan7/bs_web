@@ -29,7 +29,7 @@ export type UsedMagicDestAction =
           includeFieldPlaced?: true
           after: {
               kind: "summonInstead"
-              require: "none"
+              require: "none" | { payLifeCoreToTrash: 1 }
           }
           magicUseId?: Runtime<string>
       }
