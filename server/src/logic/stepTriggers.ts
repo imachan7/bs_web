@@ -380,7 +380,7 @@ export function fireStepTriggers(
 // atEndStep＝このターンのエンドステップに解決する記録（BS01-124。発生源が場を離れていても解決する）
 type StepFiring =
     | { kind: "field"; pid: PlayerId; inst: CardInstance; self: CardInstance; effect: Extract<EffectDef, { kind: "step" }> }
-    | { kind: "trashReturn"; pid: PlayerId; cardId: string; step: "end" | "attack"; onceEffectId?: string; matchByName?: true; optional?: true; then?: EffectAction }
+    | { kind: "trashReturn"; pid: PlayerId; cardId: string; step: "end" | "attack"; onceEffectId?: string; matchByName?: true; optional?: true; then?: EffectAction; cost?: EffectAction }
     | { kind: "trashSummon"; pid: PlayerId; cardId: string }
     | { kind: "handDrawBonus"; pid: PlayerId; cardId: string }
     | { kind: "opponentAttackStartMagic"; pid: PlayerId; cardId: string }
@@ -463,6 +463,7 @@ function collectTrashReturns(state: GameState, step: "end" | "attack"): TrashRet
         const extra = {
             ...(eff.optional ? { optional: true as const } : {}),
             ...(eff.then !== undefined ? { then: eff.then } : {}),
+            ...(eff.cost !== undefined ? { cost: eff.cost } : {}),
         }
         if (eff.oncePerTurnByName === true) {
             if (isOnceNameUsed(state, pid, cardId, eff.id)) continue
@@ -489,6 +490,18 @@ function trashReturnAction(e: TrashReturn): EffectAction {
             type: "pay",
             cost: { type: "moveCards", from: "trash", dest: "hand", count: 1, pick: { name: card.name } },
             then: e.then,
+        }
+    }
+    if (e.cost !== undefined) {
+        return {
+            type: "pay",
+            cost: e.cost,
+            then: {
+                type: "trashReturnToHandInternal",
+                cardId: e.cardId,
+                ...(e.onceEffectId !== undefined ? { onceEffectId: e.onceEffectId } : {}),
+                ...(e.matchByName ? { matchByName: true as const } : {}),
+            },
         }
     }
     return {

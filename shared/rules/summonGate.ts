@@ -300,7 +300,7 @@ export function summonDenial(board: Board, a: SummonAttempt, effectSource?: Effe
         const needs = card.effects.find((e) => e.kind === "summonNeedsCost")
         if (needs) {
             noteCoverage(needs, "summonNeedsCost")
-            return "1コスト以上支払わなければ召喚できません"
+            return `${needs.minCost}コスト以上支払わなければ召喚できません`
         }
     }
 

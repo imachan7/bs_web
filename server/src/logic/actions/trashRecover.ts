@@ -48,6 +48,7 @@ const trashReturnToHandInternalHandler: ActionHandler<"trashReturnToHandInternal
                 optional: false,
                 action,
                 selfInstanceId: null,
+                sourceCardId: action.cardId,
             })
             return
         } else {
