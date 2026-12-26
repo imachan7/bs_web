@@ -3718,7 +3718,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/types/timedContent.ts
 
-- `TimedContent`（型）：期間つき継続効果（timedEffect）の内容。bp の amountCounter は、全体ルールでは計算のたびに数え直す（ダークパワーの Q&A）。
+- `TimedContent`（型）
 
 ## server/src/types/usedMagicDest.ts
 
