@@ -237,7 +237,11 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
             const at = Math.max(deckAt, 0)
             deck.splice(at, 0, cardId)
             onDeckInsertAt(state.players[action.srcPid], at, 1, deckWasFaceUp)
-        } else zone?.cardIds.push(cardId)
+        } else if (zone) {
+            zone.cardIds.push(cardId)
+            if (zone.taken?.at(-1)?.cardId === cardId) zone.taken.pop()
+            if (zone.taken?.length === 0) delete zone.taken
+        }
     }
     const takeOut = (): void => {
         if (deck) {
@@ -250,7 +254,11 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
             return
         }
         const at = zone ? zone.cardIds.lastIndexOf(cardId) : -1
-        if (zone && at >= 0) zone.cardIds.splice(at, 1)
+        if (zone && at >= 0) {
+            zone.cardIds.splice(at, 1)
+            const d = action.dest === "summonOrPlace" ? (card.type === "nexus" ? "placeNexus" : "summon") : (action.dest ?? "hand")
+            ;(zone.taken ??= []).push({ cardId, to: d === "hand" || d === "summon" || d === "cast" ? d : d === "placeNexus" ? "place" : "other" })
+        }
     }
     const askCores = (cost: number, resume: typeof action, surcharge = false): boolean => {
         putBack()
@@ -682,6 +690,7 @@ const revealRestHandler: ActionHandler<"revealRest"> = (ctx, action) => {
         notifyCardsPutToTrashByEffect(state, action.destPid, immuneDeck.map((cardId) => ({ cardId, from: "revealed" as const })))
     }
     // 選択待ちの間は表示のために公開中へ戻しているので、再開時も必ず消す（残すとエンジンの後始末が同じカードをもう一度戻す）
+    const { taken, noMatch } = state.revealedCards ?? {}
     delete state.revealedCards
     if (chosenOrder !== undefined) {
         const ids = chosenOrder.map((k) => pool[Number(k)]).filter((id): id is string => id !== undefined)
@@ -697,12 +706,12 @@ const revealRestHandler: ActionHandler<"revealRest"> = (ctx, action) => {
     }
     if (pool.length === 0) return
     if (state.interactiveTargets && pool.length >= 2) {
-        state.revealedCards = { pid: action.destPid, cardIds: pool }
+        state.revealedCards = { pid: action.destPid, cardIds: pool, ...(taken ? { taken } : {}) }
         const chooser = action.orderBy === "deckOwner" ? action.destPid : owner
         suspend(state, {
             pid: chooser,
             kind: "card",
-            prompt: `${sourceName}：${destPlayer.name}のデッキの${toTop ? "上" : "下"}に戻す順番（${pool.length}枚。先に選んだカードが${toTop ? "上" : "下寄り"}）`,
+            prompt: `${sourceName}：${noMatch && !taken ? "該当なし。" : ""}${destPlayer.name}のデッキの${toTop ? "上" : "下"}に戻す順番（${pool.length}枚。先に選んだカードが${toTop ? "上" : "下寄り"}）`,
             candidates: [],
             cardZone: "reveal",
             cardOwner: chooser,

@@ -341,6 +341,7 @@ function eventBannerText(ev: GameEvent, you: PlayerId): string | null {
         case "braveRemained":
             return tr`${trMessage(ev.cardName)}を残した`
         case "coreFlow":
+        case "exhaust":
             return null
         case "kourin":
             return null
@@ -432,6 +433,11 @@ function holdLeavingCard(instanceId: string, kind: "vanish" | "destroy" | "bounc
     const timer = window.setTimeout(() => onLeaveVfx(instanceId), HOLD_LEAVE_MAX_MS)
     heldLeaves.set(instanceId, { ghost, kind, timer })
     window.setTimeout(() => onVfxQueueIdle(() => onLeaveVfx(instanceId)), 0)
+}
+
+// 止めて残しているカードを疲労の向きにする（同じ更新で疲労してから離れるとき。vfx/sync.ts から呼ぶ）
+export function restHeldLeave(instanceId: string): void {
+    heldLeaves.get(instanceId)?.ghost.classList.add("rested")
 }
 
 // 場を離れる演出が始まった（vfx/sync.ts から呼ぶ）
