@@ -1,6 +1,7 @@
 // 概念: 手札からの召喚コストを「このターン1枚だけ」変える期間つき効果の使い切り（BS23-003・084）。コストの計算側は shared/cost.ts・shared/rules/activation.ts
 import { noteCoverage } from "../../../shared/coverage"
 import { canDiscardHand } from "../../../shared/rules"
+import { extraExcludeCountSum, extraExcludeHasChoice, extraExcludeSatisfies, pickAutoSummonExtraExclude } from "../../../shared/rules/summonExtraExclude"
 import type { CardData, EffectAction, GameState, PlayerId, PlayerRuleDef } from "../type"
 import { getCard, log, suspend } from "./GameState"
 import { matchesPick } from "./actions/revealAction"
@@ -73,7 +74,7 @@ export function summonExtraExcludeCandidates(
 }
 
 // summonExtraExclude（CB06-041 Q13349・Q13350）：召喚の追加コストとしてトラッシュからゲームから除外するカードのインデックス。
-// indices 省略時（AI・候補がちょうど必要枚数のとき・非対話テスト）は条件に合うトラッシュの末尾から自動で選ぶ
+// indices 省略時（AI・候補がちょうど必要枚数のとき・非対話テスト）は2枚分扱いを優先して少ない枚数で自動で選ぶ
 export function summonExtraExcludePlan(
     state: GameState,
     pid: PlayerId,
@@ -84,14 +85,24 @@ export function summonExtraExcludePlan(
     const cand = summonExtraExcludeCandidates(state, pid, card, reservedTrashIndices)
     if (cand === null) return { indices: [] }
     const eligibleSet = new Set(cand.eligible)
-    const picked = indices ?? cand.eligible.slice(-cand.count)
-    if (picked.length !== cand.count || new Set(picked).size !== picked.length || !picked.every((i) => eligibleSet.has(i))) {
+    if (indices === undefined) {
+        const auto = pickAutoSummonExtraExclude(state, pid, card, cand.eligible, cand.count)
+        if (auto === null) {
+            return { error: `トラッシュのカード${cand.count}枚をゲームから除外しなければ召喚できません` }
+        }
+        return { indices: auto }
+    }
+    if (
+        new Set(indices).size !== indices.length ||
+        !indices.every((i) => eligibleSet.has(i)) ||
+        !extraExcludeSatisfies(state, pid, card, indices, cand.count)
+    ) {
         return { error: `トラッシュのカード${cand.count}枚をゲームから除外しなければ召喚できません` }
     }
-    return { indices: picked }
+    return { indices }
 }
 
-// 効果による召喚で summonExtraExclude を持つカードを出すとき、対話ありで候補が必要枚数より多ければ1枚ずつ選ばせる
+// 効果による召喚で summonExtraExclude を持つカードを出すとき、対話ありで候補に選ぶ余地があれば1枚ずつ選ばせる
 export function askSummonExtraExcludeChoice(
     state: GameState,
     pid: PlayerId,
@@ -105,14 +116,16 @@ export function askSummonExtraExcludeChoice(
     if (cand === null) return { status: "ready", indices: [] }
     const chosen = [...(picked ?? [])]
     if (!state.interactiveTargets) {
-        const plan = summonExtraExcludePlan(state, pid, card, chosen.length === cand.count ? chosen : undefined, reservedTrashIndices)
+        const satisfied = extraExcludeSatisfies(state, pid, card, chosen, cand.count)
+        const plan = summonExtraExcludePlan(state, pid, card, satisfied ? chosen : undefined, reservedTrashIndices)
         return { status: "ready", indices: "indices" in plan ? plan.indices : [] }
     }
-    if (chosen.length >= cand.count) return { status: "ready", indices: chosen.slice(0, cand.count) }
+    if (extraExcludeSatisfies(state, pid, card, chosen, cand.count)) return { status: "ready", indices: chosen }
     const chosenSet = new Set(chosen)
     const remaining = cand.eligible.filter((i) => !chosenSet.has(i))
-    const needMore = cand.count - chosen.length
-    if (remaining.length <= needMore) {
+    const chosenCount = extraExcludeCountSum(state, pid, card, chosen)
+    const needMore = cand.count - chosenCount
+    if (!extraExcludeHasChoice(state, pid, card, remaining, needMore)) {
         return { status: "ready", indices: [...chosen, ...remaining] }
     }
     suspend(state, {
@@ -120,7 +133,7 @@ export function askSummonExtraExcludeChoice(
         kind: "card",
         cardZone: "trash",
         candidates: [],
-        prompt: `${card.name}の召喚：ゲームから除外するトラッシュのカードを選んでください（${chosen.length + 1}/${cand.count}枚目）`,
+        prompt: `${card.name}の召喚：ゲームから除外するトラッシュのカードを選んでください（${chosenCount}/${cand.count}枚分）`,
         cardIndices: remaining,
         optional: false,
         action: buildResume(chosen),

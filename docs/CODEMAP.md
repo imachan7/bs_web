@@ -1018,6 +1018,16 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `SummonExhaustChoice`（型）
 - `summonExhaustChoice`（fn）：手札・手元の cardId を召喚するとき、疲労状態での召喚を選べる効果（発生源つき）。無ければ null
 
+## shared/rules/summonExtraExclude.ts
+
+- `trashExcludeWeight`（fn）：sourceCard の効果で targetCardId をトラッシュから除外するとき、最大何枚分として扱えるか（通常は1、CB08-021 がトラッシュにあれば対象は2）
+- `weightsReachTarget`（fn）：各カードは1枚分または weight 枚分として数えられる（「2枚分としても扱う」：CB08-021）。
+- `extraExcludeCountSum`（fn）：選んだトラッシュのカード群を、最大枚数分（2枚分扱い込み）で数えた合計
+- `extraExcludeSatisfies`（fn）：選んだトラッシュのカード群が、requiredCount 枚分の除外を満たすか
+- `extraExcludeDisplayCount`（fn）：画面表示用の「X/13枚」の数（2枚分扱い込みで数え、必要枚数をちょうど満たしていれば上限の requiredCount に丸める）
+- `extraExcludeHasChoice`（fn）：候補すべてを除外せずに済む（選ぶ余地がある）か。どの1枚を外しても必要枚数に届かないときは false（全除外が確定）
+- `pickAutoSummonExtraExclude`（fn）：AI・非対話用の自動選択：2枚分扱いのカードを優先して少ない枚数で済ませる（同じ重みならトラッシュ末尾から）
+
 ## shared/rules/summonGate.ts
 
 - `summonConditionCounterSupported`（fn）
@@ -3319,7 +3329,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `noteSummonExtraDiscard`（fn）
 - `summonExtraExcludeCandidates`（fn）：summonExtraExclude（CB06-041 Q13349・Q13350）：召喚の追加コストとしてトラッシュからゲームから除外できる候補のインデックス
 - `summonExtraExcludePlan`（fn）：summonExtraExclude（CB06-041 Q13349・Q13350）：召喚の追加コストとしてトラッシュからゲームから除外するカードのインデックス。
-- `askSummonExtraExcludeChoice`（fn）：効果による召喚で summonExtraExclude を持つカードを出すとき、対話ありで候補が必要枚数より多ければ1枚ずつ選ばせる
+- `askSummonExtraExcludeChoice`（fn）：効果による召喚で summonExtraExclude を持つカードを出すとき、対話ありで候補に選ぶ余地があれば1枚ずつ選ばせる
 - `noteSummonExtraExclude`（fn）
 - `applySummonExtraExclude`（fn）：summonExtraExclude の実行：降順のインデックス列に従ってトラッシュから除外し、ログを残す
 - `applyAutoSummonExtraExclude`（fn）

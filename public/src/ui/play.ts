@@ -10,6 +10,7 @@ import { canDirectAttack, effectiveCost, master, matchesDirectedAttackFilter, sh
 import { summonPayOffOptions } from "../../../shared/summonPayOff"
 import { summonPreludeSpecs, type SummonPreludeTarget } from "../../../shared/rules/summonPrelude"
 import { exReductionSymbolsFor, type ExReductionGroup, payableFieldCores, payingMillDeckCountAffordable, payingStageNeeds, summonExtraDiscardPlan, summonExtraExcludePlan } from "./paying"
+import { extraExcludeHasChoice, pickAutoSummonExtraExclude } from "../../../shared/rules/summonExtraExclude"
 import { canAltSummonFromHand, flashHandSummonKind, isSokuHandSummon, isSoulSokuSummon, attackTollTotal, attackHandDiscardRequirement, attackSelfCoreToll, blockSelfCoreToll, attackPayTollCount, instMinLevelCores, payAssistCandidates, placedCoresForSummon, summonLevelCostBonus, summonLv1Lock, summonLevels, summonMinCores, timedContentsOn } from "../../../shared/rules"
 import { canCastMagicBySoulCoreOnly, canPayNexusCostByMill, canPayNexusCostByReserveOneCore, canPaySummonCostByHandDiscard, exTrashReductionCandidateIndices, handAbilityEffectiveCost, hasSummonSoulCoreAsTwo, onSummonMovesReserveSoulCore, selfMillDeckSpec, soulCorePaymentChoosable, summonSurcharge } from "../../../shared/cost"
 import { braveCombineCandidates, canBattleSwapSummon, isSummonableCardType } from "../../../shared/summon"
@@ -249,9 +250,9 @@ export function startTrashSummon(trashIndex: number, extraDiscard?: number[], ex
         rerender()
         return
     }
-    // kind:"summonExtraExclude"（CB06-041）：トラッシュからゲームから除外するカードを選ぶ（候補がちょうど必要枚数なら選ばずに進む）
+    // kind:"summonExtraExclude"（CB06-041）：トラッシュからゲームから除外するカードを選ぶ（選ぶ余地が無ければ選ばずに進む）
     const excludePlan = summonExtraExcludePlan(view, card, [trashIndex])
-    if (excludePlan !== null && extraExclude === undefined && excludePlan.eligible.length > excludePlan.count) {
+    if (excludePlan !== null && extraExclude === undefined && extraExcludeHasChoice(view, view.you, card, excludePlan.eligible, excludePlan.count)) {
         ui.exReductionSelect = {
             kind: "extraExclude",
             handIndex: -1,
@@ -267,7 +268,7 @@ export function startTrashSummon(trashIndex: number, extraDiscard?: number[], ex
         handIndex: trashIndex,
         fromTrash: true,
         ...(discardPlan !== null ? { extraDiscardHandIndices: extraDiscard ?? discardPlan.eligible.slice(0, discardPlan.count) } : {}),
-        ...(excludePlan !== null ? { extraExcludeTrashIndices: extraExclude ?? excludePlan.eligible.slice(0, excludePlan.count) } : {}),
+        ...(excludePlan !== null ? { extraExcludeTrashIndices: extraExclude ?? (pickAutoSummonExtraExclude(view, view.you, card, excludePlan.eligible, excludePlan.count) ?? excludePlan.eligible) } : {}),
         ...(reserveOnlyTrash ? { reserveOnlySummon: true as const } : isFreeFlashTrash ? {} : { requiresSoulCore: true as const }),
         assigned: {},
         discardHandIndices: [],
@@ -492,9 +493,9 @@ export function tryPlay(handIndex: number, card: CardData, targetInstanceId: str
             return
         }
     }
-    // kind:"summonExtraExclude"（CB06-041）：トラッシュからゲームから除外するカードを選ぶ（候補がちょうど必要枚数なら選ばずに進む）
+    // kind:"summonExtraExclude"（CB06-041）：トラッシュからゲームから除外するカードを選ぶ（選ぶ余地が無ければ選ばずに進む）
     const excludePlan = actAsMagic ? null : summonExtraExcludePlan(view, card, exReductionTrashIndices)
-    if (excludePlan !== null && extraExclude === undefined && excludePlan.eligible.length > excludePlan.count) {
+    if (excludePlan !== null && extraExclude === undefined && extraExcludeHasChoice(view, view.you, card, excludePlan.eligible, excludePlan.count)) {
         ui.targeting = null
         ui.braveSummonSelect = null
         ui.altSummonSelect = null
@@ -543,7 +544,7 @@ export function tryPlay(handIndex: number, card: CardData, targetInstanceId: str
         assigned: {}, 
         discardHandIndices: discardPay ?? [],
         ...(discardPlan !== null ? { extraDiscardHandIndices: extraDiscard ?? discardPlan.eligible.slice(0, discardPlan.count) } : {}),
-        ...(excludePlan !== null ? { extraExcludeTrashIndices: extraExclude ?? excludePlan.eligible.slice(0, excludePlan.count) } : {}),
+        ...(excludePlan !== null ? { extraExcludeTrashIndices: extraExclude ?? (pickAutoSummonExtraExclude(view, view.you, card, excludePlan.eligible, excludePlan.count) ?? excludePlan.eligible) } : {}),
         millPay: 0,
         shinsokuAssistInstanceIds: [],
         ...(exReductionTrashIndices && exReductionTrashIndices.length > 0 ? { exReductionTrashIndices } : {}),

@@ -210,6 +210,15 @@ export type EffectDefCost =
       }
     | {
           id: string
+          kind: "trashExcludeCountAs" // トラッシュにある間、自分の指定カード名の効果でpickに合うカードをゲームから除外するとき、そのカードをcountAs枚分としても扱う（CB08-021）
+          levels: null
+          zone: "trash"
+          sourceName: string
+          pick: CardPick
+          countAs: number
+      }
+    | {
+          id: string
           kind: "summonCostHandDiscardPay" // 発生源が場（このターンの仮想発生源）にある間、持ち主はスピリットの召喚コストを「コスト1につき手札1枚破棄」で支払える
           levels: null // 貸与専用（マジックがlendSelfThisTurnで自分を貸す）。仮想発生源はLv0なのでnull固定
       }
