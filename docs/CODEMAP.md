@@ -1772,6 +1772,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `EachKindReturnAction`（型）
 - `returnEachKindToDeck`（fn）
 
+## server/src/logic/actions/returnTegamotoOrField.ts
+
+- `returnFromTegamotoOrField`（fn）
+
 ## server/src/logic/actions/revealAction.ts
 
 - `grantedZoneNames`（fn）：nameAsGrant includeZones（BS29-068 翡翠の老木 Lv2）／selfInZones（F32。BSC19-014-1）：ゾーンにあるスピリットカードに付…
