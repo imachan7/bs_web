@@ -55,6 +55,7 @@ import {
     nexusEffectsStopped,
     refreshBlockedByRule,
     spiritHasKeywordOrLabel,
+    timedContentsOn,
     timedKeywords,
     triggerStopped,
 } from "../../../shared/rules"
@@ -459,7 +460,9 @@ export function computeGuaranteedDamage(
         }
         if (!deckMillBlocked) {
             if (spiritHasKeywordOrLabel(view, attackerPid, a, "funsai")) {
-                millTotal += (currentLevel(a).level + funsaiBonus) * totalAttacks
+                // 期間つき付与（BSC32-039）は指定された個体だけ。シンボル数は今の盤面で数える
+                const timedBonus = timedContentsOn(view, a).reduce((n, c) => (c.type === "funsaiMillBonusPerSymbol" ? n + countSymbols(view.players[attackerPid], [c.color]) : n), 0)
+                millTotal += (currentLevel(a).level + funsaiBonus + timedBonus) * totalAttacks
             }
             millTotal += onAttackMillCount(view, attackerPid, a, totalAttacks)
         }

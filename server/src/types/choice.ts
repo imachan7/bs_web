@@ -512,6 +512,7 @@ export interface PendingChoice {
         cardId: string
         ref: SummonEffectRef
         original: Extract<ResumeFrame, { kind: "action" }>
+        payAllByOption?: Record<string, number> // F47-33：選択肢の文言→「その額で召喚コストすべてを支払う」の額
     }
     blockLifeSoulPick?: {
         // ブロックの追加コスト（blockCost lifeCoreToReserve。BS26-016）でライフの[ソウルコア]を含めるかの選択待ち。

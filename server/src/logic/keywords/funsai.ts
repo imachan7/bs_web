@@ -5,7 +5,7 @@ import { noteCoverage } from "../../../../shared/coverage"
 import type { CardInstance, GameState, PlayerId } from "../../type"
 import { currentLevel, getCard, opponentOf } from "../GameState"
 import { fireFieldEventTriggers } from "../fieldEventTriggers"
-import { deckMillBlockedByRule, countSymbols, effectActiveAtLevel, effectSources, isMagicCard, isVirtualSource, noteHeldKeyword, spiritHasKeyword, battlers } from "../../../../shared/rules"
+import { deckMillBlockedByRule, countSymbols, effectActiveAtLevel, effectSources, isMagicCard, isVirtualSource, noteHeldKeyword, spiritHasKeyword, battlers, timedContentsOn } from "../../../../shared/rules"
 import { millDeck } from "../zones/mill"
 import { isDeckMillConvertedToExclude, opponentDeckMillBonus } from "../deckMillBonus"
 import { tryOfferMillInterruptForFunsai } from "../millInterrupt"
@@ -14,6 +14,10 @@ import { tryOfferMillInterruptForFunsai } from "../millInterrupt"
 // effectSources() でこのターンだけの仮想発生源（マジックが貸した継続効果。lentOnly。BS06デモリッシュ）も含める
 export function funsaiBonusTotal(state: GameState, ownerPid: PlayerId, spirit: CardInstance): number {
     let total = 0
+    // 期間つき付与（BSC32-039）：指定された個体だけに付き、シンボル数は発揮のたびに今の盤面で数える
+    for (const c of timedContentsOn(state, spirit)) {
+        if (c.type === "funsaiMillBonusPerSymbol") total += countSymbols(state.players[ownerPid], [c.color])
+    }
     for (const source of effectSources(state, ownerPid)) {
         const level = currentLevel(source).level
         for (const effect of getCard(source.cardId).effects) {

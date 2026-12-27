@@ -37,6 +37,7 @@ import { fireFieldEventTriggers, fireQueuedHandGained, fireQueuedHandReduced, no
 import type { FieldEventExtraItem } from "./fieldEventTriggers"
 import type { KeywordInfo } from "../../../shared/rules"
 import { detachBravesOnLeave, flushBraveKeeps } from "./brave"
+import { destroyedVanishedDestination, placeCardsExcludedByDestroyedVanished } from "./destroyedExcluded"
 import { matchesPick } from "./actions/revealAction"
 import { separateBravesOverLimit } from "./braveConditionGate"
 import { settleRuleProcessing } from "./ruleProcessing"
@@ -1199,6 +1200,7 @@ export function commitPendingDestruction(
             : undefined
     const handRedirectDenied = handRedirectSource !== undefined && handGainDenial(state, { pid: ownerPid, from: "field", cause: "effect" }) !== null
     const toHand = handRedirectSource !== undefined && !handRedirectDenied
+    const { excludedSources, toExcluded, braveToExcluded } = destroyedVanishedDestination(state, ownerPid, inst, { token, toDeckBottom, toHand })
     const vanishW = inst.waiting?.kind === "vanish" ? inst.waiting : undefined
     const leaveLevel = vanishW?.levelAtVanish ?? currentLevel(inst).level
     const isVanish = vanishW !== undefined
@@ -1207,7 +1209,8 @@ export function commitPendingDestruction(
         (vanishW.byOpponent === true ||
             (vanishW.coreRemoval !== undefined && vanishW.coreRemoval.actorPid !== ownerPid) ||
             burstInfo?.byOpponentEffect === true)
-    if (!token && !toDeckBottom && !toHand && (!isVanish || vanishedByOpponent)) (state.pendingBurstDestroyQueue ??= []).push({
+    // 除外される破壊もトラッシュに置かれないので、デッキの下・手札行きと同じく破壊後バーストは発動しない
+    if (!token && !toDeckBottom && !toHand && !(toExcluded && inst.bunshinOf === undefined) && (!isVanish || vanishedByOpponent)) (state.pendingBurstDestroyQueue ??= []).push({
         pid: ownerPid,
         groupKey: inst.waiting?.event ?? state.destroyGroup?.id ?? inst.instanceId,
         cardId: inst.cardId,
@@ -1242,6 +1245,8 @@ export function commitPendingDestruction(
             player.hand.push(inst.bunshinOf)
             queueHandGained(state, ownerPid, { causePid: ownerPid, causeType: getCard(bunshinHandSource.cardId).type, causeColors: instColors(bunshinHandSource) })
             log(state, `${player.name}の破壊された分身スピリットは、元のカード（${getCard(inst.bunshinOf).name}）が手札に加わった。`)
+        } else if (toExcluded) {
+            placeCardsExcludedByDestroyedVanished(state, ownerPid, [inst.bunshinOf], excludedSources)
         } else {
             player.trashCards.push(inst.bunshinOf) // Q787：元のカードが表向きでトラッシュへ（BP0でもデッキ下へは行かない）
             if (commitContext) commitContext.trashedCount = (commitContext.trashedCount ?? 0) + 1
@@ -1255,6 +1260,9 @@ export function commitPendingDestruction(
             player.hand.push(inst.cardId, ...kourinOrigins)
             queueHandGained(state, ownerPid, { causePid: ownerPid, causeType: getCard(handRedirectSource.cardId).type, causeColors: instColors(handRedirectSource) })
             log(state, `${player.name}の${getCard(inst.cardId).name}はトラッシュではなく手札に戻った。`)
+        } else if (toExcluded) {
+            // 煌臨元カードもホストの行き先に追随して除外され、本来のコストは1枚ずつ見る（Q26196）
+            placeCardsExcludedByDestroyedVanished(state, ownerPid, [...kourinOrigins, inst.cardId], excludedSources)
         } else {
             player.trashCards.push(...kourinOrigins, inst.cardId)
             if (commitContext) commitContext.trashedCount = (commitContext.trashedCount ?? 0) + 1
@@ -1347,7 +1355,7 @@ export function commitPendingDestruction(
     delete inst.waiting
     // 合体していたブレイヴを外す（§6.1.1）。**コアを移した後**に呼ぶ：
     // ホストのコアがリザーブに入ってからブレイヴに置くのが正しい順（§6.3.1）
-    detachBravesOnLeave(state, ownerPid, inst, deferKeeps, toHand ? "hand" : "trash", braveCantRemain, commitContext?.braveRemainedAction, vanishedByOpponent || leftByOpponent(ownerPid, commitContext))
+    detachBravesOnLeave(state, ownerPid, inst, deferKeeps, toHand ? "hand" : braveToExcluded ? "excluded" : "trash", braveCantRemain, commitContext?.braveRemainedAction, vanishedByOpponent || leftByOpponent(ownerPid, commitContext))
     if (soulTrashed) {
         if (state.pendingChoice && !state.winner) {
             pushResumeFrames(state, [{ kind: "action", selfInstanceId: null, action: { type: "resolveSoulCoreTrashedAfterEffect", trashedPids: [ownerPid], effectId: commitContext?.effectId ?? "" } }])

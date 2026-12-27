@@ -59,6 +59,7 @@ export function validateSummonPreludeAndCost(
         payOffInstanceId: string | undefined
         payOffBlocked: boolean
         summoningHandIndex?: number
+        payAllCost?: number // F47-33：この額で召喚コストすべてを支払う（余分コストも上乗せしない）
     },
 ): { error: string } | { destroyIds: Set<string>; returned: { normal: number; soul: boolean }; costBeforeAssist: number } {
     const payOffCheck = validateSummonPayOff(state, pid, cardId, opts.payOffInstanceId, opts.payOffBlocked)
@@ -72,13 +73,15 @@ export function validateSummonPreludeAndCost(
     }, opts.summoningHandIndex)
     if ("error" in check) return check
     const card = getCard(cardId)
-    const costBeforeAssist = opts.sokuFree
-        ? 0
-        : opts.useSurchargeOnly
-          ? summonSurcharge(state, pid, card, false, [], undefined)
-          : payOffCheck.payOff !== undefined
-            ? summonCostWithPayOff(state, pid, cardId, payOffCheck.payOff, opts.exReductionSymbols)
-            : check.cost
+    const costBeforeAssist = opts.payAllCost !== undefined
+        ? opts.payAllCost
+        : opts.sokuFree
+          ? 0
+          : opts.useSurchargeOnly
+            ? summonSurcharge(state, pid, card, false, [], undefined)
+            : payOffCheck.payOff !== undefined
+              ? summonCostWithPayOff(state, pid, cardId, payOffCheck.payOff, opts.exReductionSymbols)
+              : check.cost
     return { destroyIds: check.destroyIds, returned: check.returned, costBeforeAssist }
 }
 
