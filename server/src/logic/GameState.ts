@@ -1542,6 +1542,6 @@ export function viewFor(state: GameState, viewer: Viewer): GameView {
         ...cardPickOf(state, viewer),
         events: [...state.events],
         // 公開ゾーンは「オープンする」効果で両者に見える情報のためマスクしない
-        ...(state.revealedCards ? { revealedCards: { ...state.revealedCards, cardIds: [...state.revealedCards.cardIds] } } : {}),
+        ...(state.revealedCards ? { revealedCards: { pid: state.revealedCards.pid, cardIds: [...state.revealedCards.cardIds] } } : {}),
     }
 }

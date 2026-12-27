@@ -59,7 +59,7 @@ function reset(key: string): void {
 }
 
 function maxOf(cp: CardPickView): number {
-    return cp.mode.kind === "one" ? 1 : cp.mode.kind === "many" ? cp.mode.max : cp.cards.length
+    return cp.mode.kind === "one" ? 1 : cp.mode.kind === "many" ? cp.mode.max : cp.cards.filter((c) => c.enabled).length
 }
 
 function minOf(cp: CardPickView): number {
@@ -179,7 +179,7 @@ function tileEl(cp: CardPickView, tile: { card: PickCard; count: number }, chose
         b.classList.add("is-picked")
         b.append(el("span", "card-pick-mark", cp.mode.kind === "order" ? String(at + 1) : "✓"))
     }
-    if (!card.enabled) b.classList.add("is-off")
+    if (!card.enabled) b.classList.add(card.key.startsWith("taken:") ? "is-taken" : "is-off")
     if (focus === card.key) b.classList.add("is-focus")
     if (count > 1) b.append(el("span", "card-pick-count", `×${count}`))
     if (card.note !== undefined || zones) b.append(el("span", "card-pick-zone", card.note !== undefined ? trMessage(card.note) : zoneLabel(card.zone)))

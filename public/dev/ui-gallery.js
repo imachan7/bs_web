@@ -4679,6 +4679,25 @@ const SCENES = [
       },
     ]
   })(),
+  // 【アクセル】だけ払えて召喚は払えないとき、必要コアがアクセルのもので、召喚できない理由も出る（2026-12-27 ユーザー指摘）
+  {
+    id: "accelOnlyPayable",
+    name: "31b 【アクセル】SD47-004 ヤツギョリュウ（コア3つ：アクセルだけ払える）",
+    board: () => ({ me: base({ reserve: 3, hand: ["SD47-004", GRIP], field: { spirits: [], nexuses: [] } }), opp: base() }),
+    run: async (c) => {
+      const card = c.A.querySelector('#hand .card[data-card-id="SD47-004"]')
+      const info = card?.dataset.payInfo ?? ""
+      if (!info.includes("アクセル") || !info.includes("必要 3")) throw new Error(`必要コアがアクセルのものでない: ${info}`)
+      await clickSel(c.A, '#hand .card[data-card-id="SD47-004"]', 600)
+      if (isMobile(c)) {
+        await waitSel(c.A, "#card-dock-buttons button")
+        const btns = [...c.A.querySelectorAll("#card-dock-buttons button")].filter(vis)
+        if (!btns.some((b) => !b.disabled && b.textContent.includes("アクセルを使う"))) throw new Error("「アクセルを使う」が押せない")
+        if (!btns.some((b) => b.disabled && b.textContent.includes("コアがあと2個"))) throw new Error("召喚できない理由が出ていない")
+      } else if (!c.A.body.textContent.includes("アクセル：ヤツギョリュウ")) throw new Error("支払いの見出しがアクセルでない")
+      c.notes.push(info)
+    },
+  },
   // 【アクセル】メインステップで召喚とアクセルの両方ができるとき、カードを押すと両方選べる（PC 確認欄／スマホ下ドック >= 44px）
   {
     id: "accelHand",
@@ -8924,6 +8943,74 @@ SCENES.push({
     await driveBsc33(c, () => onMyField(c, "BSC33-X05"))
     if (!onMyField(c, "BSC33-X05")) throw new Error("X05が重なっていない")
     c.notes.push("X05神煌臨→煌臨時対象選択まで完走 OK")
+  },
+})
+
+SCENES.push({
+  id: "exhaustThenReturn",
+  name: "47 CB04-074 2体を疲労させ、その後手札に戻す：最後に選んだ1体も疲労してから戻る",
+  board: () => ({
+    me: base({ reserve: 8, hand: ["CB04-074"], field: { spirits: [{ cardId: "CB04-002", cores: 1 }], nexuses: [] } }),
+    opp: base({ field: { spirits: [{ cardId: "BS01-002", cores: 1 }, { cardId: "BS01-002", cores: 1 }, { cardId: "BS01-002", cores: 1 }], nexuses: [] } }),
+  }),
+  run: async (c) => {
+    await play(c, "CB04-074", "使用")
+    for (let i = 0; i < 12 && c.A.querySelectorAll("#opp-spirits .card.targetable").length === 0; i++) await sleep(500)
+    const pick = async () => { const el = [...c.A.querySelectorAll("#opp-spirits .card.targetable")].find(vis); if (!el) throw new Error("疲労させる相手を選べない"); const id = el.dataset.instanceId; el.click(); return id }
+    await pick(); await sleep(2500)
+    const last = await pick()
+    let restedAt = -1, leftAt = -1
+    for (let t = 0; t < 60; t++) {
+      const el = c.A.querySelector(`.card[data-instance-id="${last}"]`)
+      if (restedAt < 0 && el && el.classList.contains("rested")) restedAt = t
+      if (leftAt < 0 && !el) { leftAt = t; break }
+      await sleep(100)
+    }
+    if (restedAt < 0 || leftAt < restedAt + 4) throw new Error(`最後に選んだカードの疲労が見えない（疲労 ${restedAt} 離れる ${leftAt}）`)
+    c.notes.push(`最後に選んだカード：疲労して ${(leftAt - restedAt) / 10} 秒後に手札へ`)
+  },
+})
+SCENES.push({
+  id: "reviveSourceCard",
+  name: "48 SD27-003 ほかのスピリットをフィールドに残す確認：残す効果を持つカードの効果文が出る",
+  board: () => ({
+    me: base({ field: { spirits: [{ cardId: "SD27-003", cores: 1 }, { cardId: "BS01-002", cores: 1 }], nexuses: [] } }),
+    opp: base({ field: { spirits: [{ cardId: "BS32-X01", cores: 3 }], nexuses: [] } }),
+  }),
+  phase: "attack",
+  turn: "opp",
+  run: async (c) => {
+    await clickSel(c.B, '#my-spirits .card[data-card-id="BS32-X01"].clickable', 1500)
+    for (let i = 0; i < 20 && !c.A.querySelector('.choice-ctx-source[data-card-id="SD27-003"]'); i++) {
+      const t = [...c.B.querySelectorAll('#opp-spirits .card[data-card-id="BS01-002"].targetable')].find(vis); if (t && !t.classList.contains("selected")) t.click()
+      await sleep(400); await pressOpt(c.B, "決定", 400)
+    }
+    const chip = c.A.querySelector(".choice-ctx-source")
+    if (!chip || chip.dataset.cardId !== "SD27-003") throw new Error(`残す効果のカードが出ていない（${chip && chip.dataset.cardId}）`)
+    c.notes.push(`案内：${c.A.querySelector(".choice-ctx-prompt")?.textContent}`)
+  },
+})
+
+for (const hit of [true, false]) SCENES.push({
+  id: hit ? "revealTaken" : "revealNoMatch",
+  name: hit ? "49 SD47-004 アクセル：手札に加えたカードも「手札へ」の印つきで並ぶ" : "50 SD47-004 アクセル：条件に合うカードが無いとき、そう伝える",
+  board: () => ({
+    me: base({ reserve: 3, hand: ["SD47-004"], deck: hit ? ["BS01-002", "SD47-002", "BS01-030", "BS17-010", GRIP] : ["BS01-002", "BS01-030", "BS17-010", "BS17-019", GRIP], field: { spirits: [], nexuses: [] } }),
+    opp: base({ field: { spirits: [], nexuses: [] } }),
+  }),
+  run: async (c) => {
+    await clickSel(c.A, '#hand .card[data-card-id="SD47-004"]', 800)
+    if (isMobile(c)) await press(c.A, "アクセルを使う", 900)
+    await pressOpt(c.A, "決定", 900)
+    const orderShown = () => /戻す順番/.test(c.A.querySelector(".card-pick-ask")?.textContent || "")
+    for (let i = 0; i < 12 && !orderShown(); i++) if (!(await acceptChoice(c.A))) await sleep(500)
+    if (!orderShown()) throw new Error("戻す順番の欄が出ない")
+    await sleep(1500)
+    const taken = [...c.A.querySelectorAll(".card-pick-card.is-taken")]
+    const ask = c.A.querySelector(".card-pick-ask").textContent
+    if (hit && !(taken.length === 1 && /手札へ/.test(taken[0].textContent))) throw new Error("手札に加えたカードが並んでいない")
+    if (!hit && !/該当なし/.test(ask)) throw new Error("該当なしが出ていない")
+    c.notes.push(ask)
   },
 })
 
