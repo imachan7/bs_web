@@ -69,7 +69,7 @@ interface RuleDef {
 
 // 括弧内の定型注釈（例: (この効果は手札から使用できる)）を落とす
 function stripReminderParens(text: string): string {
-    return text.replace(/[（(][^）)\n]*(?:手札から使用できる|この効果はターンに|シンボルがあるとき|トラッシュに置く|ライフが減ったとき|発動できる)[^）)\n]*[）)]/g, (m) =>
+    return text.replace(/[（(][^）)\n]*(?:手札から使用できる|この効果はターンに|シンボルがあるとき|トラッシュに置く|ライフが減ったとき|発動できる|フィールドを離れるとき破棄する)[^）)\n]*[）)]/g, (m) =>
         m.includes("この効果はターンに1回しか使えない") ? m : ""
     )
 }
@@ -645,6 +645,21 @@ const RULES: RuleDef[] = [
                 const kinds = (e.subjectKinds as string[] | undefined) ?? []
                 if (e.kind === "burst" && e.event === "anySpiritAttacked" && !(kinds.includes("spirit") && kinds.includes("ultimate"))) {
                     return { entryId: e.id, detail: "アルティメットのアタック後にも発動するのに subjectKinds が無い（省くとスピリットだけ）" }
+                }
+            }
+            return null
+        },
+    },
+    {
+        name: "also-on-return-scope",
+        label: "「フィールドを離れるとき」は alsoOnReturn:\"leave\"（手元も含む。Q17032）、「手札かデッキに戻るとき」は \"handOrDeck\"（手元を含まない）",
+        pattern: /フィールドを離れるとき|手札かデッキに戻るとき/,
+        check: (_block, sentence, entries) => {
+            const expected = sentence.includes("フィールドを離れるとき") ? "leave" : "handOrDeck"
+            for (const e of entries) {
+                if (e.kind !== "reviveOnDestroy" || !("alsoOnReturn" in e)) continue
+                if (e.alsoOnReturn !== expected) {
+                    return { entryId: e.id, detail: `「${expected === "leave" ? "フィールドを離れるとき" : "手札かデッキに戻るとき"}」なのに alsoOnReturn が ${JSON.stringify(e.alsoOnReturn)}（"${expected}" のはず）` }
                 }
             }
             return null

@@ -83,6 +83,7 @@ import {
     viableModeIndexesShared,
     type PayJudgeContext,
 } from "../../../../shared/rules/payResolve"
+import { canActivateBurstIgnoringConditionShared } from "../../../../shared/rules/payBurst"
 import { isImajinBrave } from "../../../../shared/rules/imajin"
 import { effectSources } from "../../../../shared/rules/level"
 import { destroyDenial } from "../../../../shared/rules/targetCandidates"
@@ -276,21 +277,9 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     },
     // バースト条件を無視して発動：セット中のバーストが、filter の盤面に依らない軸（種類・名前など）に合うこと。
     // 払ったスピリットとの関係（maxCostAsPaid・sameColorAsPaid）は、pay が払う個体を選んで値に置き換えてから見る（payHandler）
-    activateBurstIgnoringCondition: (state, owner, _self, action) => {
-        if (action.type !== "activateBurstIgnoringCondition") return false
-        const { maxCostAsPaid: _mc, sameColorAsPaid: _sc, ...rest } = action.filter ?? {}
-        const handOk = state.players[owner].hand.some((id) => getCard(id).effects.some((e) => e.kind === "burst") && matchesPick(id, { ...rest, hasBurst: true }, zoneCardCostAs(state, owner, getCard(id), "hand"), undefined, state, owner, undefined, "hand"))
-        if (action.from === "hand") return handOk
-        if (action.from !== "set" && action.from !== "handOrSet") return false
-        const burstId = state.players[owner].burst
-        const setOk =
-            burstId !== null &&
-            getCard(burstId).effects.some((e) => e.kind === "burst") &&
-            // 「バーストを発動できない」・発動費用が払えないときは、コストだけ払ってしまわないよう成立判定で止める（BS32 N1④）
-            matchesPick(burstId, rest) &&
-            !burstActivationBlockedFor(state, owner, burstId)
-        return action.from === "handOrSet" ? handOk || setOk : setOk
-    },
+    activateBurstIgnoringCondition: (state, owner, _self, action) =>
+        action.type === "activateBurstIgnoringCondition" &&
+        canActivateBurstIgnoringConditionShared(state, owner, action, (burstCardId) => burstActivationBlockedFor(state, owner, burstCardId)),
     // 【マイユニット】：発生源がフィールドにいて、並べられる自分のスピリットが count 体いること
     lineUp: (state, owner, self, action) => action.type === "lineUp" && canLineUp(state, owner, self, action),
     lendSelfThisTurn: () => true,
@@ -893,6 +882,7 @@ function payJudgeCtx(state: GameState, owner: PlayerId, srcType: CardType | unde
         refreshContinuous: (board: Board) => refreshLevelAsOverrides(board as GameState),
         counted: (counter, self, base, countMax) => countedAmount(state, owner, self, base, counter, srcType, countMax),
         movedProbe: (max, fn) => withMovedProbe(max, fn),
+        burstBlocked: (burstCardId) => burstActivationBlockedFor(state, owner, burstCardId),
     }
 }
 

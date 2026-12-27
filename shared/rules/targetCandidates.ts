@@ -31,6 +31,7 @@ export interface PayJudgeContext {
     refreshContinuous?: (board: Board) => void
     counted?: (counter: import("../../server/src/type").EffectCounter, self: CardInstance | null, base: number, countMax?: number) => number
     movedProbe?: (max: number, fn: () => boolean) => boolean
+    burstBlocked?: (burstCardId: string) => boolean // サーバーが渡す「このバーストを発動できないか」（期間つきの禁止・発動の費用も見る）。画面には無く、場の禁止だけを見る
     // 起動 pay で cost により場を離れる個体（return self）。then の回復対象から外す（BS32-027）
     excludedInstanceId?: string
 }

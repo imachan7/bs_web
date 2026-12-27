@@ -393,6 +393,7 @@ function sendOne(ctx: ActionCtx, action: MoveCards, pid: PlayerId, j: number, ho
             // 合体先を聞いたあとなら、その答えを入口のゲートへ渡して二重に聞かない（#1476）
             ...(hostAsked ? { braveChoice: hostId !== undefined ? { hostId } : ("spirit" as const) } : {}),
             ...(action.keywordResolvedRecord !== undefined ? { keywordResolvedRecord: action.keywordResolvedRecord } : {}),
+            ...(action.ignoreSummonCondition ? { ignoreSummonCondition: true as const } : {}),
             ...(action.atEndStep !== undefined ? { atEndStep: action.atEndStep, ...(ctx.sourceCardId !== undefined ? { sourceCardId: ctx.sourceCardId } : {}) } : {}),
         })
         return zone.length < before || state.pendingChoice !== null
@@ -417,6 +418,7 @@ function sendOne(ctx: ActionCtx, action: MoveCards, pid: PlayerId, j: number, ho
             ...declinableOf(action),
             ...(hostId !== undefined ? { braveTargetInstanceId: hostId } : {}),
             ...(hostAsked ? { braveChoice: hostId !== undefined ? { hostId } : ("spirit" as const) } : {}),
+            ...(action.ignoreSummonCondition ? { ignoreSummonCondition: true as const } : {}),
         })
         return zone.length < before || state.pendingChoice !== null
     }

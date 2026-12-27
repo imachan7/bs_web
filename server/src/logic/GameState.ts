@@ -1223,6 +1223,11 @@ function forView(inst: CardInstance, hideOwn: boolean): CardInstance {
         delete base.underCards
     }
     if (hideOwn) delete base.bunshinOf
+    // 消滅の原因（発生源のカードなど）はサーバーの誘発だけが読む。手札などの非公開のカードのこともあるので送らない
+    if (base.waiting?.kind === "vanish" && base.waiting.coreRemoval !== undefined) {
+        const { coreRemoval: _cause, ...waiting } = base.waiting
+        base.waiting = waiting
+    }
     if (!inst.levelAsEffectsOnly) return base
     const { levelAsContinuous: _lv, levelAsEffectsOnly: _flag, ...rest } = base
     return rest

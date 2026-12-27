@@ -147,6 +147,7 @@ export const ACTIVATED_PAY_TYPES = [
     "returnLastUsedMagicToHand",
     "revealOpen",
     "setBurstFromHand",
+    "skipBpCompare",
     "trashReturnToHandInternal",
 ] as const
 
@@ -184,6 +185,7 @@ function hasCounter(action: EffectAction): boolean {
 // フックで渡す場合だけ true（クライアント・起動 pay の validate では false）
 export function payActionSupportedForShared(action: EffectAction, hasCounted = false): boolean {
     if (!ACTIVATED_PAY_TYPE_SET.has(action.type)) return false
+    if (needsPaidSpirit(action)) return false // 払ったスピリットの値を見る形は、サーバーだけが判定する（X13-17）
     if (!hasCounted && hasCounter(action)) return false
     const filter = (action as { filter?: TargetFilter }).filter
     if (filterHasRecordAxis(filter)) return false
@@ -195,7 +197,7 @@ export function payActionSupportedForShared(action: EffectAction, hasCounted = f
             return head.every((a, i) => {
                 // 同じ sequence の前の処理が記録した対象だけを見る形。候補の有無は前の処理で判定できる
                 if (i > 0 && (a.type === "destroy" || a.type === "placeCores") && a.filter?.lastTarget === true) return true
-                if (i > 0 && a.type === "if" && a.cond !== undefined && "lastTargetMatches" in a.cond) return true
+                if (i > 0 && a.type === "if" && a.cond !== undefined && ("lastTargetMatches" in a.cond || ("count" in a.cond && (a.cond.count === "lastMoved" || a.cond.count === "lastDestroyedCount")))) return true
                 return payActionSupportedForShared(a, hasCounted)
             })
         }
@@ -211,8 +213,7 @@ export function payActionSupportedForShared(action: EffectAction, hasCounted = f
             return "trigger" in action && action.ofSelf === true && action.filter === undefined && action.count === undefined
         case "discard":
             if (action.from === "deck") return action.asMany === true && action.countCounter === undefined
-            // discardPayableShared は pick を見ない。絞り込みつきの破棄は moveCards（hand→trash）で書く
-            if ("pick" in action && action.pick !== undefined) return false
+            if ("pick" in action && action.pick !== undefined && (action.side !== "own" || pickUnsupported(action.pick))) return false
             if (action.side === "either") return true
             if (action.downToOrLess !== undefined) return action.forcedTargetPid === undefined
             // 相手の手札内容を読む形は Board に無い
@@ -436,9 +437,11 @@ function discardPayableShared(
             if (pid !== owner && visibleHand !== null && visibleHand.some((id) => handCardSelfImmune(board, pid, id))) return false
             return handSizeOf(p) >= 1 && canDiscardHand(board, pid)
         }
+        const pick = "pick" in action ? action.pick : undefined
         const n = visibleHand !== null
             ? visibleHand.filter((id) =>
                 (action.cardTypeFilter === undefined || cardIsType(board, pid, card(id), action.cardTypeFilter)) &&
+                (pick === undefined || matchesPick(id, pick, undefined, undefined, board, owner)) &&
                 !(pid !== owner && !action.random && handCardSelfImmune(board, pid, id)),
             ).length
             : action.cardTypeFilter
@@ -1161,7 +1164,7 @@ export function canPayResolveShared(
             const head = open < 0 ? action.actions : action.actions.slice(0, open + 1)
             return head.every((a, i) => {
                 if (i > 0 && (a.type === "destroy" || a.type === "placeCores") && a.filter?.lastTarget === true) return true
-                if (i > 0 && a.type === "if" && a.cond !== undefined && "lastTargetMatches" in a.cond) return true
+                if (i > 0 && a.type === "if" && a.cond !== undefined && ("lastTargetMatches" in a.cond || ("count" in a.cond && (a.cond.count === "lastMoved" || a.cond.count === "lastDestroyedCount")))) return true
                 if (
                     i > 0 &&
                     a.type === "discard" &&
@@ -1432,6 +1435,7 @@ export function canPayResolveShared(
             return moveCardsPayableShared(board, owner, self, action, srcType, srcColors, ctx)
         case "moveCoresFromSpirit":
             return moveCoresFromSpiritPayableShared(board, owner, self, action, srcColors, srcType, ctx)
+        case "skipBpCompare":
         case "endBattle":
             return board.battle !== null
         case "extraTurnAfterThis":
@@ -1442,7 +1446,7 @@ export function canPayResolveShared(
         case "mirrorNextOpponentSteps":
             return true
         case "activateBurstIgnoringCondition":
-            return canActivateBurstIgnoringConditionShared(board, owner, action)
+            return canActivateBurstIgnoringConditionShared(board, owner, action, ctx?.burstBlocked)
         case "negateOpponentEffectsOnOwnOne":
             return board.players[owner].field.spirits.length + board.players[owner].field.ultimates.length > 0
         case "magicFreeUseFromHandOrTegamoto":
@@ -1464,6 +1468,7 @@ export function canPayResolveShared(
 const UNPAYABLE_REASONS_SHARED: Partial<Record<EffectAction["type"], string>> = {
     draw: "ドローできるデッキの枚数がない",
     discard: "破棄できるカードが足りない",
+    skipBpCompare: "バトル中ではない",
     moveKourinOrigin: "煌臨元カードが足りない",
     timedEffect: "指定できるスピリットがいない",
     destroy: "破壊するスピリットがいない",

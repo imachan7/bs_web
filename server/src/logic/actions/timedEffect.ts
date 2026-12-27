@@ -183,6 +183,9 @@ export function timedEffectComboError(action: {
     all?: boolean
     side?: string
     filter?: unknown
+    count?: unknown
+    countCounter?: unknown
+    grandwalkerTarget?: unknown
     content: { type: string; lock?: string; rule?: { type: string }; set?: unknown; max?: unknown; min?: unknown; up?: unknown; upCounter?: unknown; color?: unknown; declared?: unknown }[]
 }): string | null {
     const types = action.content.map((c) => c.type)
@@ -198,6 +201,19 @@ export function timedEffectComboError(action: {
         return bad(`duration:"${action.duration}"＋content:${types.join("・")}`)
     }
     if (action.duration === "step" && !every("symbolLoss", "symbolAdd", "playerRule")) return bad(`duration:"step"＋content:${types.join("・")}`)
+    const ownOne = action.content.some((c) =>
+        ["canBlockWhileRested", "grantTrigger", "untargetableByOpponentMagic", "immune"].includes(c.type) ||
+        (c.type === "colorless" && action.side === "own") ||
+        (c.type === "noBpCompareDestroy" && action.target !== "self") ||
+        (c.type === "blockCost" && action.side === "own"))
+    if (action.count !== undefined || action.countCounter !== undefined) {
+        const multiCount = action.countCounter !== undefined || (action.count !== undefined && action.count !== 1)
+        if (action.all || action.grandwalkerTarget !== undefined || action.target !== undefined) return bad(`all/target＋count/countCounter`)
+        if (has("braveBpBonusZero", "braveCostAs", "destroyedCoresTo", "lifeDamageCoresTo", "trashCoreReturnCap", "lifeLossDeckExcludeGuard", "triggerSwap", "symbolAddFromOwn", "compareBy", "swapBattleBp", "invertBattleWinner", "restedNexusEffectsDisabled", "coresProtected", "battleLock", "playerRule")) return bad(`count/countCounter＋content:${types.join("・")}`)
+        if (multiCount && (has("countAs", "color", "level", "keyword") || ownOne)) return bad(`複数 count/countCounter＋content:${types.join("・")}`)
+        if (!has("bp") && has("symbolAdd", "symbolSet", "cost", "symbolLoss") && (action.countCounter !== undefined || action.count === "any")) return bad(`count:"any"/countCounter＋content:${types.join("・")}`)
+        if (has("bp", "unblockable") && action.count === "any") return bad(`count:"any"＋content:${types.join("・")}`)
+    }
     if (has("braveBpBonusZero", "braveCostAs")) {
         return ["turn", "battle", "effect"].includes(action.duration) ? null : bad(`duration:"${action.duration}"＋ブレイヴ値の content`)
     }
@@ -219,14 +235,9 @@ export function timedEffectComboError(action: {
     if (action.all && has("grantTrigger")) {
         return action.duration === "turn" && action.side === "own" ? null : bad(`all＋content:grantTrigger は duration:"turn"・side:"own" だけ`)
     }
-    const ownOne = action.content.some((c) =>
-        ["canBlockWhileRested", "grantTrigger", "untargetableByOpponentMagic", "immune"].includes(c.type) ||
-        (c.type === "colorless" && action.side === "own") ||
-        (c.type === "noBpCompareDestroy" && action.target !== "self") ||
-        (c.type === "blockCost" && action.side === "own"))
     if (!action.all && action.target !== "lastTargets" && ownOne) {
         if (action.target === "self") {
-            return ["turn", "battle", "nextOwnStart", "nextOpponentEndStep", "nextOwnEndStep", "nextRefresh"].includes(action.duration) ? null : bad(`target:"self"＋duration:"${action.duration}"＋content:${types.join("・")}`)
+            return ["turn", "battle", "nextOwnStart", "nextOpponentEndStep", "nextOwnEndStep"].includes(action.duration) ? null : bad(`target:"self"＋duration:"${action.duration}"＋content:${types.join("・")}`)
         }
         if (action.target === "event" && every("immune") && ["turn", "battle", "nextRefresh"].includes(action.duration)) return null
         const enemy = action.side === undefined && every("canBlockWhileRested", "mustBlock")
@@ -953,57 +964,56 @@ function placeUnblockable(ctx: Parameters<ActionHandler<"timedEffect">>[0], acti
         log(state, `${sourceName}：${period}、${whoAll}は${fromLabel}にブロックされない。`)
         return
     }
-    let target: CardInstance | undefined
     if (action.target === "braveHost") {
-        if (!self) {
-            log(state, `${sourceName}：対象がいなかった。`)
-            return
-        }
+        if (!self) return log(state, `${sourceName}：対象がいなかった。`)
         const record = { content: contents, target: { kind: "braveHost" as const, braveInstanceId: self.instanceId }, until, ownerPid: owner }
         if (typeof action.whileEntry === "object") recordWhileEntry(ctx, { ...record, whileEntry: action.whileEntry })
         else recordFrom(ctx, record)
-        log(state, `${sourceName}：${period}、このブレイヴと合体しているスピリットは${fromLabel}にブロックされない。`)
+        return log(state, `${sourceName}：${period}、このブレイヴと合体しているスピリットは${fromLabel}にブロックされない。`)
+    }
+    const putOne = (t: CardInstance): void => {
+        const record = { content: contents, target: { kind: "instance" as const, instanceId: t.instanceId }, until, ownerPid: owner }
+        if (typeof action.whileEntry === "object") recordWhileEntry(ctx, { ...record, whileEntry: action.whileEntry })
+        else recordFrom(ctx, record)
+        log(state, `${sourceName}：${getCard(t.cardId).name}は、${period}${fromLabel}にブロックされない。`)
+    }
+    if (action.target === "self") return self ? putOne(self) : undefined
+    const count = action.countCounter !== undefined ? countedAmount(state, owner, self, typeof action.count === "number" ? action.count : 1, action.countCounter, ctx.srcType) : typeof action.count === "number" ? action.count : 1
+    if (count <= 0) return log(state, `${sourceName}：対象がいなかった。`)
+    const chosen = action.chosenIds ?? []
+    const allCandidates = action.side === "both"
+        ? pickAnySideCandidates(state, owner, (s) => matchesTarget(state, owner, s, filter, self?.instanceId), ctx.srcColors, ctx.srcType, "other", filter)
+        : targetableSpirits(state, owner, (s) => matchesTarget(state, owner, s, filter, self?.instanceId), filter)
+    const candidates = allCandidates.filter((s) => !chosen.includes(s.instanceId))
+    if (candidates.length === 0) return chosen.length === 0 ? log(state, `${sourceName}：条件に合うスピリットがいなかった。`) : undefined
+    const remaining = count - chosen.length
+    if (remaining <= 0) return
+    const applyOne = (t: CardInstance): boolean => {
+        let target = t
+        if (!state.players[owner].field.spirits.includes(target)) {
+            const moved = settleOneTimed(ctx, action, target, () => true)
+            if (moved === null) return false
+            target = moved ?? target
+        }
+        putOne(target)
+        return true
+    }
+    if (targetInstanceId === undefined && state.interactiveTargets && candidates.length > remaining) {
+        return requestChoice(state, owner, `${sourceName}：ブロックされないスピリットを選んでください${count > 1 ? `（残り${remaining}体）` : ""}`, candidates.map((s) => s.instanceId), false, action, self)
+    }
+    if (targetInstanceId !== undefined) {
+        const picked = candidates.find((s) => s.instanceId === targetInstanceId)
+        if (!picked) return log(state, `${sourceName}：指定されたスピリットは条件を満たさなかった。`)
+        if (applyOne(picked) && chosen.length + 1 < count && candidates.length > 1) ctx.resolve({ ...action, chosenIds: [...chosen, picked.instanceId] })
         return
     }
-    if (action.target === "self") {
-        if (!self) return
-        target = self
-    } else {
-        const candidates =
-            action.side === "both"
-                ? pickAnySideCandidates(state, owner, (s) => matchesTarget(state, owner, s, filter, self?.instanceId), ctx.srcColors, ctx.srcType, "other", filter)
-                : targetableSpirits(state, owner, (s) => matchesTarget(state, owner, s, filter, self?.instanceId), filter)
-        if (candidates.length === 0) {
-            log(state, `${sourceName}：条件に合うスピリットがいなかった。`)
-            return
-        }
-        if (targetInstanceId === undefined && state.interactiveTargets && candidates.length >= 2) {
-            requestChoice(state, owner, `${sourceName}：ブロックされないスピリットを選んでください`, candidates.map((s) => s.instanceId), false, action, self)
-            return
-        }
-        target =
-            targetInstanceId !== undefined
-                ? candidates.find((s) => s.instanceId === targetInstanceId)
-                : (() => {
-                      // 非対話の既定：自分のスピリットを優先し、実効BP最大
-                      const mine = candidates.filter((s) => state.players[owner].field.spirits.includes(s))
-                      const pid = mine.length > 0 ? owner : ctx.opp
-                      return (mine.length > 0 ? mine : candidates).reduce((best, s) => (effectiveBp(state, pid, s) > effectiveBp(state, pid, best) ? s : best))
-                  })()
-        if (!target) {
-            log(state, `${sourceName}：指定されたスピリットは条件を満たさなかった。`)
-            return
-        }
-    }
-    if (action.target !== "self" && !state.players[owner].field.spirits.includes(target)) {
-        const moved = settleOneTimed(ctx, action, target, () => true)
-        if (moved === null) return
-        target = moved ?? target
-    }
-    const record = { content: contents, target: { kind: "instance" as const, instanceId: target.instanceId }, until, ownerPid: owner }
-    if (typeof action.whileEntry === "object") recordWhileEntry(ctx, { ...record, whileEntry: action.whileEntry })
-    else recordFrom(ctx, record)
-    log(state, `${sourceName}：${getCard(target.cardId).name}は、${period}${fromLabel}にブロックされない。`)
+    // 非対話（または候補数が残り必要数以下）：自分のスピリットを優先し、実効BP降順で remaining 体
+    const sorted = [...candidates].sort((a, b) => {
+        const aOwn = state.players[owner].field.spirits.includes(a) ? 0 : 1
+        const bOwn = state.players[owner].field.spirits.includes(b) ? 0 : 1
+        return aOwn !== bOwn ? aOwn - bOwn : effectiveBp(state, bOwn === 0 ? owner : ctx.opp, b) - effectiveBp(state, aOwn === 0 ? owner : ctx.opp, a)
+    })
+    for (const t of sorted.slice(0, remaining)) if (!applyOne(t)) return
 }
 
 // 指定ではなく「そのスピリット」で渡る対象（BS12-037 のアタッカー）なので範囲扱い。【装甲】などで防げる（2026-10-08 ユーザー確認）
