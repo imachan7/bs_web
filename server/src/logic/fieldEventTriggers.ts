@@ -8,6 +8,7 @@ import { unknownCondition } from "../../../shared/unknownCondition"
 import { noSummonTriggerByCost } from "../../../shared/rules/constraints"
 import { checkSummonEffectLifeToll } from "./lifeToll"
 import { lifeReducedHandItems, opponentKourinEffectResolvedHandItems, ownNexusDeployedHandItems } from "./handFreeSummon"
+import { anyChangeResolvedHandItems } from "./changeFreeSummon"
 import { handDiscardedOpponentEffectItems } from "./handDiscardedAction"
 import { notifyCardsPutToTrashByEffect } from "./zones/putToTrash"
 import { collectOracle, oracleDeployItems } from "./grandwalker/oracle"
@@ -256,6 +257,8 @@ export function fireFieldEventTriggers(
         byAttack?: boolean
         // event: "coresGainedFromVoid" | "lifeCorePlaced" | "anyHandAdded" 限定：コア／手札が増えた側（subjectSide はこの陣営で判定する）
         gainerPid?: PlayerId
+        // event: "anyChangeResolved" 限定：【チェンジ】を使った側（subjectSide はこの陣営で判定する）
+        changeUserPid?: PlayerId
         // event: "coresGainedFromVoid" 限定：《神託》によってコアが増えたときの印（alsoOracle: true を持つ誘発だけ発火する）
         byOracle?: true
         // event: "ownNexusDeployed" 限定：配置されたネクサスの種類（nexusKind:"grandwalker" の絞り込みに使う）
@@ -574,10 +577,10 @@ export function fireFieldEventTriggers(
                 const partner = findSpiritAny(state, targetInstanceId)
                 if (!partner || !battlePartnerMatchesKinds(partner.inst)) continue
             }
-            // コア／手札増加イベントの主体は「増えた側」（selfOverride を持たない）
-            const gainerEvent = event === "coresGainedFromVoid" || event === "lifeCorePlaced" || event === "soulCorePlaced" || event === "anyHandAdded"
+            // コア／手札増加イベントの主体は「増えた側」、【チェンジ】は「使った側」（selfOverride を持たない）
+            const gainerEvent = event === "coresGainedFromVoid" || event === "lifeCorePlaced" || event === "soulCorePlaced" || event === "anyHandAdded" || event === "anyChangeResolved"
             if (gainerEvent) {
-                const subjectPid = event === "soulCorePlaced" ? eventInfo?.soulCoreOwnerPid : eventInfo?.gainerPid
+                const subjectPid = event === "soulCorePlaced" ? eventInfo?.soulCoreOwnerPid : event === "anyChangeResolved" ? eventInfo?.changeUserPid : eventInfo?.gainerPid
                 if (effect.subjectSide === "own" && subjectPid !== pid) continue
                 if (effect.subjectSide === "opponent" && subjectPid === pid) continue
             } else if (effect.subjectSide === "own" && selfOverride?.pid !== pid) continue
@@ -1129,7 +1132,9 @@ export function fireFieldEventTriggers(
             ? [...(extraItems ?? []), ...lifeReducedHandItems(state, pid, eventInfo?.lifeLossCause)]
             : event === "opponentSummonEffectResolved" && eventInfo?.fromKourin === true && eventInfo?.summonSourceType === "spirit"
               ? [...(extraItems ?? []), ...opponentKourinEffectResolvedHandItems(state, pid)]
-              : (extraItems ?? [])
+              : event === "anyChangeResolved"
+                ? [...(extraItems ?? []), ...anyChangeResolvedHandItems(state, pid)]
+                : (extraItems ?? [])
     // 「ゲーム中に1回」（oncePerGameByName）の枠は、解決に入れるこの入口1か所で取る。
     // 使用済みの同名は入れない（同名2体が同時に集まっても2体目は入らない）。
     // 不発・発動確認の断り・後で飛ばされても戻さない（triggered の entryFrame が

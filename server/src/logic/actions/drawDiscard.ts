@@ -1233,6 +1233,12 @@ const simultaneousHandDiscardHandler: ActionHandler<"simultaneousHandDiscard"> =
 const addDrawStepCountHandler: ActionHandler<"addDrawStepCount"> = (ctx, action) => {
     const { state, sourceName } = ctx
     state.drawStepExtraCount = (state.drawStepExtraCount ?? 0) + action.amount
+    if (action.discardAfter !== undefined && action.discardAfter > 0) {
+        ;(state.drawStepPendingDiscards ??= []).push({
+            count: action.discardAfter,
+            ...(action.discardMinHand !== undefined ? { minHandAfterDraw: action.discardMinHand } : {}),
+        })
+    }
     log(state, `${sourceName}：このドローステップのドロー枚数を+${action.amount}枚する。`)
 }
 

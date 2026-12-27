@@ -247,6 +247,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `burstFixedActivationFee`（const）
 - `magicFixedActivationFee`（const）
 
+## shared/rules/allFieldCards.ts
+
+- `countAllFieldCards`（fn）
+
 ## shared/rules/armor.ts
 
 - `hasArmorAgainst`（fn）：untargetableByOpponentと異なり範囲効果（destroy{all}/exhaust{all}等）にも効く「効果を受けない」判定。
@@ -802,6 +806,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `instAllCosts`（fn）：インスタンスが「扱われている」コストの一覧（本来のコスト＋tempAlsoCosts＋alsoCostsContinuous）。
 - `cardHasColor`（fn）：カード（手札・デッキ・トラッシュ＝インスタンスが無い経路）の色判定。
 - `cardColorsInZone`（fn）
+- `hasAtLeastColors`（fn）：色数の下限（「N色以上」）と1色だけ（「赤1色」）の述語。場の個体（instColors）・
+- `isOnlyColor`（fn）
 - `cardMatchesSummonPick`（fn）：召喚するカードが pick（種別・系統・コスト・色・名前・チーム等）に合うか（カード静的な判定）。
 - `instHasColor`（fn）：状態を考慮した色判定：master色 ‖ 一時付与された色（timedColors。アディショナルカラー） ‖
 - `instColors`（fn）：状態を考慮した色の一覧。「発生源の色」を装甲判定などへまとめて渡すときに使う
@@ -1026,6 +1032,16 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `SummonExhaustChoice`（型）
 - `summonExhaustChoice`（fn）：手札・手元の cardId を召喚するとき、疲労状態での召喚を選べる効果（発生源つき）。無ければ null
 
+## shared/rules/summonExtraExclude.ts
+
+- `trashExcludeWeight`（fn）：sourceCard の効果で targetCardId をトラッシュから除外するとき、最大何枚分として扱えるか（通常は1、CB08-021 がトラッシュにあれば対象は2）
+- `weightsReachTarget`（fn）：各カードは1枚分または weight 枚分として数えられる（「2枚分としても扱う」：CB08-021）。
+- `extraExcludeCountSum`（fn）：選んだトラッシュのカード群を、最大枚数分（2枚分扱い込み）で数えた合計
+- `extraExcludeSatisfies`（fn）：選んだトラッシュのカード群が、requiredCount 枚分の除外を満たすか
+- `extraExcludeDisplayCount`（fn）：画面表示用の「X/13枚」の数（2枚分扱い込みで数え、必要枚数をちょうど満たしていれば上限の requiredCount に丸める）
+- `extraExcludeHasChoice`（fn）：候補すべてを除外せずに済む（選ぶ余地がある）か。どの1枚を外しても必要枚数に届かないときは false（全除外が確定）
+- `pickAutoSummonExtraExclude`（fn）：AI・非対話用の自動選択：2枚分扱いのカードを優先して少ない枚数で済ませる（同じ重みならトラッシュ末尾から）
+
 ## shared/rules/summonGate.ts
 
 - `summonConditionCounterSupported`（fn）
@@ -1150,6 +1166,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `destroyCostThresholdBonusFor`（fn）
 - `destroyBpIgnoresSuperArmor`（fn）
 - `ownSideDestroyCandidates`（fn）
+- `budgetDestroyHasTargetShared`（fn）：budget 破壊（「コスト合計Nまで好きなだけ破壊」。PB18-U05）の共有成立判定。
 - `destroyCandidateCountForPay`（fn）
 - `DestroyDenialQuery`（型）
 - `destroyDenial`（fn）
@@ -1186,6 +1203,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## shared/rules/targetKindsGrant.ts
 
 - `grantedTargetKinds`（fn）：kidoBurstOnly（BS38-005）：自分の【起導】で発動したバースト効果の解決中（inKidoBurst）だけ効く。
+
+## shared/rules/tegamotoUseGrant.ts
+
+- `tegamotoGrantedAllows`（fn）
 
 ## shared/rules/triggerCounterFree.ts
 
@@ -1548,6 +1569,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `revertAttackStepNexusAsSpirit`（fn）：applyAttackStepNexusAsSpirit の戻し。asSpiritAttackStepScoped が付いた個体だけを field.nexuses へ戻す
 - `AfterExtraStep`（型）
 - `driveTurnStart`（fn）：ターン開始処理のステップ列を fromIndex から順に実行する。
+- `firstSegmentOf`（fn）：ステップを途中で終えたときに、どの区間から続けるか。
 - `EXTRA_STEP_OPTIONS`（const）
 - `runExtraStep`（fn）：BS15-X04 Lv2・BSC23-024・BSC23-025：選んだステップを通常どおり丸ごと行う（そのステップの効果もすべて発揮する）
 - `extraStepKey`（fn）
@@ -2040,6 +2062,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `cardPickViewFor`（fn）：viewer＝null は観戦者。pc は発生源を補ったもの（withChoiceSourceCard）。null＝この欄では出さない（はい・いいえ、数、場や手札をそのまま押す選択…
 
+## server/src/logic/changeFreeSummon.ts
+
+- `anyChangeResolvedHandItems`（fn）：お互いの【チェンジ】の効果発揮後（finishMagicUse 完了時）。
+
 ## server/src/logic/choice.ts
 
 - `doResolveChoice`（fn）：pendingChoice（効果解決中のプレイヤー選択）への応答を処理する。
@@ -2321,6 +2347,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/grandwalker/skill.ts
 
+- `pruneSkillActionForTreatedCount`（fn）：「コアN個をボイドに置いたものとして」（treatedCount=N）で発揮できる形へ【神技】の action を絞る。
 - `usableGrandwalkerSkills`（fn）：創界神ネクサス gw のコアが coresDelta 個減った状態で、useGrandwalkerSkill（paidBy:"treatedAsPaid"）により発揮できる【神技】…
 - `withSkillActivated`（fn）：【神技】の効果と派生効果を解決し終えてから、発揮したことを知らせる。【神技】でない支払いは then をそのまま返す
 
@@ -2351,6 +2378,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/handFreeSummon.ts
 
 - `effectPayLabel`（fn）
+- `handSummonMinMaintain`（fn）
+- `canPayHandSummon`（fn）
 - `coresGainedFromVoidHandItems`（fn）：相手の効果（または own:true なら自分の効果・《神託》）でボイドからコアが増えたとき、手札の「召喚できる」すべて（Q5531・Q5537・Q27214・G46-8）
 - `awakenVanishHandItems`（fn）：【覚醒】で自分のスピリットが消滅したとき、手札の「コストを支払わずに召喚できる」すべて（Q5512）
 - `opponentVanishedByOwnEffectHandItems`（fn）：自分のスピリットの効果で相手のスピリット/アルティメットが消滅したとき、
@@ -2535,7 +2564,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `ChangeUseMode`（型）
 - `ChangeUseInput`（型）
 - `runChangeUse`（fn）
-- `changeFreeCandidates`（fn）：コストを支払わずに使用できる【チェンジ】の位置（手札・オープンしたカード・煌臨元カードの中）
+- `changeFreeCandidates`（fn）：コストを支払わずに（または fixedCost を支払って）使用できる【チェンジ】の位置（手札・オープンしたカード・煌臨元カードの中）
 
 ## server/src/logic/keywords/chimei.ts
 
@@ -3336,7 +3365,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `noteSummonExtraDiscard`（fn）
 - `summonExtraExcludeCandidates`（fn）：summonExtraExclude（CB06-041 Q13349・Q13350）：召喚の追加コストとしてトラッシュからゲームから除外できる候補のインデックス
 - `summonExtraExcludePlan`（fn）：summonExtraExclude（CB06-041 Q13349・Q13350）：召喚の追加コストとしてトラッシュからゲームから除外するカードのインデックス。
-- `askSummonExtraExcludeChoice`（fn）：効果による召喚で summonExtraExclude を持つカードを出すとき、対話ありで候補が必要枚数より多ければ1枚ずつ選ばせる
+- `askSummonExtraExcludeChoice`（fn）：効果による召喚で summonExtraExclude を持つカードを出すとき、対話ありで候補に選ぶ余地があれば1枚ずつ選ばせる
 - `noteSummonExtraExclude`（fn）
 - `applySummonExtraExclude`（fn）：summonExtraExclude の実行：降順のインデックス列に従ってトラッシュから除外し、ログを残す
 - `applyAutoSummonExtraExclude`（fn）
@@ -3816,8 +3845,9 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/types/effectActionChange.ts
 
+- `ChangeFromZone`（型）：使う【チェンジ】のある場所。kourinOrigin＝煌臨元からデッキの下に戻して使う（FCB06-22）
 - `ChangeSwapMode`（型）：効果発揮後の入れ替えの扱い。"summonInsteadOfSwap"＝入れ替えられるスピリットがいるときだけ、
-- `UseChangeFreeAction`（型）：【チェンジ】1枚をコストを支払わずに使用する（CB04-050・069・X03）。optional＝使用しないことを選べる
+- `UseChangeFreeAction`（型）：【チェンジ】1枚をコストを支払わずに（または fixedCost を支払って）使用する（CB04-050・069・X03／FCB08-26・CB08-XX01）。
 
 ## server/src/types/effectActionDeckSide.ts
 

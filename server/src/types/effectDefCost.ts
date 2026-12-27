@@ -1,5 +1,5 @@
 // 効果の定義のうち、コスト・軽減・支払い方を変えるもの
-import type { CardPick, CardType, Color, EffectAction, EffectCounter, FamilyFilter, Keyword, Phase, TargetFilter, WhileCombined } from "../type"
+import type { CardPick, CardType, Color, EffectAction, EffectCounter, FamilyFilter, Keyword, Phase, ResolvedTargetFilter, TargetFilter, WhileCombined } from "../type"
 import type { GrandwalkerPick } from "./grandwalkerAction"
 import type { SoulCoreZoneCond } from "./soulCoreCond"
 
@@ -207,6 +207,15 @@ export type EffectDefCost =
           from: "trash"
           pick: CardPick
           count: number
+      }
+    | {
+          id: string
+          kind: "trashExcludeCountAs" // トラッシュにある間、自分の指定カード名の効果でpickに合うカードをゲームから除外するとき、そのカードをcountAs枚分としても扱う（CB08-021）
+          levels: null
+          zone: "trash"
+          sourceName: string
+          pick: CardPick
+          countAs: number
       }
     | {
           id: string
@@ -433,7 +442,8 @@ export type EffectDefCost =
           levels: null
           // setCost＝総コストを setTo にする（そこから軽減できる）。oncePerTurnName＝同じカード名でターンに1回（この注記で setTo になった状態で召喚したら1回。2026-10-10 ユーザー確認）
           // soulCoreToTrash＝フィールド／リザーブの[ソウルコア]をトラッシュに置くことでコストを支払わずに召喚できる（F47-12。BS47-050。Q7608：通常召喚）
-          mode: "fullReduction" | "trashSymbols" | "perOppReserveCore" | "perOwnFamilySpirit" | "setCost" | "millDeckUpTo" | "soulCoreToTrash"
+          mode: "fullReduction" | "trashSymbols" | "perOppReserveCore" | "perOwnFamilySpirit" | "perAllFieldCards" | "setCost" | "millDeckUpTo" | "soulCoreToTrash"
+          side?: "own" | "both" // perAllFieldCards 用："both"＝お互いのフィールドにあるカードすべて（FCB08-24・CB08-XX01-1）
           from?: "hand" | "tegamoto" // 指定時はその領域から召喚するときだけ有効（BS37-023：手元／BS47-060：手札）
           effectSummonOnly?: true // 効果で召喚するときだけ有効（BS47-060「手札にあるこのカードを効果で召喚するとき、コスト2にする」。通常召喚・対象選択のコスト判定には効かない Q7620）
           viaSoryo?: true // 【操霊】で召喚する時だけ有効
@@ -491,7 +501,7 @@ export type EffectDefCost =
           kind: "costDelta" // 発生源が場にありレベル有効の間、対象スピリットのコストをamountだけ増減する（継続）。
           // ⚠️ 増減は置き換えであって追加ではない（tempCostDeltaと同じ。「コスト+3」したスピリットは「コスト3以下を破壊」にもう当たらない）。BS11-017 Lv2-3＝『自分のアタックステップ』コスト+3
           levels: number[] | null
-          target: "self" | "braveHost" | "ownAll" | "opponentAll" // braveHost＝合体中のブレイヴから合体先のスピリット/アルティメット全体へ（BS46-085。既存ブレイヴの target:"self" はブレイヴ自身のコスト上書きのまま変えない）／opponentAll＝相手の場の対象（BS26-X01-2「相手のアルティメットすべてのコストを-2」。kinds と併用）
+
           amount?: number // 増減量（setTo を書くときは省略）
           amountPerUnderCard?: number // 対象個体の下にあるカード1枚につきの増減量（BS27-009。amount の代わりに書く。コストは0未満にならない）
           amountCounter?: EffectCounter // 量を数で決める（amount × カウンタ値。発生源の持ち主基準で数え、対象ごとに変わる軸は使わない。刻印は continuous.ts。BS30-032-1・BS30-049-3）
@@ -505,7 +515,19 @@ export type EffectDefCost =
           uncombinedOnly?: true // 対象を合体していない個体だけに絞る（BS30-X08-4。continuous.ts の costDelta 適用ループが見る）
           combinedOnly?: true // 対象を合体している個体だけに絞る（BS38-064-2。uncombinedOnly と併用しない）
           lentOnly?: true // 仮想発生源（lendSelfThisTurn でこのターンだけ貸したもの）からのみ有効。実在する発生源からは適用しない（BS25-010『このターンの間』。発生源が場を離れても残り、後から出た個体にも効く）
-      }
+      } & (
+          | {
+                target: "ownAll" | "opponentAll"
+                filter?: ResolvedTargetFilter
+            }
+          | {
+                target: "self" | "braveHost"
+                filter?: never
+            }
+      )
+      // target: braveHost＝合体中のブレイヴから合体先全体へ（BS46-085）／opponentAll＝相手の場（BS26-X01-2）。
+      // filter＝aura.filter と同名・同判定（matchesTarget）の対象絞り込み（「カード名に「ウルトラマン」を含む」。PB18-U04）。
+      // self/braveHost は対象が決まっているので filter は書けない
     | {
           id: string
           kind: "triggerCounterFree" // 発生源の持ち主は、【トリガーカウンター】で使うカードをコストを支払わずに召喚・使用できる（通常の召喚・使用には効かない）

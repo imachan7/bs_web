@@ -34,6 +34,8 @@ export type EffectCounter =
     | "selfBp" // このスピリット（self）自身の実効BP（selfがnullなら0。26RBS02-012「このスピリットのBP10000につき」は div と組む）
     | { keishoExcludedFamily: string[] } // 直近の《継召》で除外したカードのうち、系統のどれかが配列に含まれる枚数（カードデータの静的な系統で判定。26RBS03-X01「系統：「紅雲」/「煉翼」を持つカードのEXシンボル1つにつき」。EXシンボル持ちはシンボル1つなので枚数＝EXシンボル数）
     | "ownNexuses" // 自分のネクサス数
+    | "ownAllFieldCards" // 自分のフィールドにあるカードの総枚数（FCB08-24・Q13642。煌臨元・セット中バースト除く）
+    | "bothAllFieldCards" // お互いのフィールドにあるカードの総枚数（FCB08-24・Q13658。煌臨元・セット中バースト除く）
     | "restedEnemyNexuses" // 持ち主から見た相手フィールドの疲労状態のネクサス数（BS09-080エグゾーストネクサス）
     | "ownRestedNexuses" // 自分の疲労状態のネクサス数（【強襲】がネクサスを疲労させるため。BS07ネクサスアタック）
     | "allNexuses" // 両者のネクサス数の合計
@@ -41,6 +43,7 @@ export type EffectCounter =
     | "allExhausted" // 両陣営の疲労スピリット数の合計（ownExhausted + exhaustedEnemies。BS05大甲帝デスタウロス）
     | "selfCoresAtDestruction" // 破壊時点でこのスピリット上に置かれていたコア数（destroySpiritが破壊直前に記録。漆黒鳥ヤタグロス）
     | "lastBattleDestroyedCores" // 直前のバトル解決でBP比較により破壊されたブロッカーが持っていたコア数（GameEngine.resolveBattleが記録、次のバトル解決の冒頭でリセット。魔界七将デストロード）
+    | "ownTrashCores" // 自分のトラッシュに置かれているコア数（PlayerState.trashCores。P18-06）
     | "opponentTrashCores" // 相手のトラッシュに置かれているコア数（PlayerState.trashCores。BS04吸血鬼ダンピール）
     | "opponentTrashCards" // 相手のトラッシュにあるカードの枚数（PlayerState.trashCards.length）
     | { opponentTrashCards: CardPick } // 相手のトラッシュで pick に合うカードの枚数（BSC32-029）

@@ -116,7 +116,7 @@ export function removeCoresKyokaBonus(
 function resolvedCount(ctx: ActionCtx, action: RemoveCoresAction, targetPid?: PlayerId): CountSpec {
     if (action.count === "any") return 0 // removeCoresHandler が数を決めてから入れ直すので、ここには来ない
     if (typeof action.count !== "number") return action.count
-    const base = action.countCounter === undefined ? action.count : countedAmount(ctx.state, ctx.owner, ctx.self, action.count, action.countCounter, ctx.srcType)
+    const base = action.countCounter === undefined ? action.count : countedAmount(ctx.state, ctx.owner, ctx.self, action.count, action.countCounter, ctx.srcType, action.countMax)
     return base + removeCoresKyokaBonus(ctx.state, ctx.owner, action, ctx.srcType, targetPid, ctx.self, ctx.sourceCardId)
 }
 
@@ -508,7 +508,7 @@ export function removeCoresAchievableCountForPay(
         action.count === "any"
             ? "all"
             : typeof action.count === "number" && action.countCounter !== undefined
-            ? countedAmount(state, owner, self, action.count, action.countCounter, srcType)
+            ? countedAmount(state, owner, self, action.count, action.countCounter, srcType, action.countMax)
             : action.count
 
     if (action.from.includes("life")) {

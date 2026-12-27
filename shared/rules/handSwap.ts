@@ -127,9 +127,29 @@ export function changeSwapCandidates(
     sourceCardId: string,
     filter: ResolvedTargetFilter,
 ): CardInstance[] {
-    return board.players[pid].field.spirits.filter((s) =>
+    const spirits = board.players[pid].field.spirits.filter((s) =>
         canSwapWithFieldSpirit(board, pid, s, filter, { sourceCardId, isChange: true, oldDest: "hand" }),
     )
+    const nexuses = board.players[pid].field.nexuses.filter((n) => {
+        if (isWaiting(n) || cardSelfCantReturnOrSwap(n.cardId, "field", "swap")) return false
+        if (bounceDenial(board, pid, n, "hand", true) !== null) return false
+        const level = currentLevel(n).level
+        for (const eff of card(n.cardId).effects) {
+            if (eff.kind !== "allowChangeSwapAsNexus") continue
+            if (!entryActive(board, pid, n, eff, level)) continue
+            if (eff.phaseTurn) {
+                if (board.phase !== eff.phaseTurn.phase) continue
+                if (eff.phaseTurn.turn === "own" && pid !== board.turnPlayer) continue
+                if (eff.phaseTurn.turn === "opponent" && pid === board.turnPlayer) continue
+            }
+            if (n.cores < eff.minCores) continue
+            if (!matchesPick(sourceCardId, eff.changeCardPick, undefined, n.cardId, board, pid)) continue
+            noteCoverage(eff, "allowChangeSwapAsNexus")
+            return true
+        }
+        return false
+    })
+    return [...spirits, ...nexuses]
 }
 
 export function handSwapCheck(

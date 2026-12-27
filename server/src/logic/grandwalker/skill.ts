@@ -29,6 +29,44 @@ function hasExactPrintedGrandwalkerCores(action: EffectAction): boolean {
     return false
 }
 
+// 「コアN個をボイドに置いたものとして」（treatedCount=N）で発揮できる形へ【神技】の action を絞る。
+// 印刷個数がちょうどNの支払いを含むモードだけを残す（【神技：3/5】は3個側だけ。LM18-01・Q19005）。
+// 個数指定なし（null）は従来どおり exactPrintedCount を含む【神技】を丸ごと外す（Q22913）
+export function pruneSkillActionForTreatedCount(action: EffectAction, treatedCount: number | null): EffectAction | null {
+    if (treatedCount === null) return hasExactPrintedGrandwalkerCores(action) ? null : action
+    if (action.type === "chooseActionMode") {
+        const modes = action.modes.filter((m) => m.actions.some((a) => printedSkillCount(a) === treatedCount))
+        if (modes.length === 0) return null
+        if (modes.length === 1) {
+            const acts = modes[0]!.actions
+            return acts.length === 1 ? acts[0]! : { type: "sequence", actions: acts }
+        }
+        return { ...action, modes }
+    }
+    if (action.type === "sequence") {
+        const acts: EffectAction[] = []
+        let matched = false
+        for (const a of action.actions) {
+            if (!hasExactPrintedGrandwalkerCores(a) && printedSkillCount(a) === null && a.type !== "chooseActionMode") {
+                acts.push(a)
+                continue
+            }
+            const pruned = pruneSkillActionForTreatedCount(a, treatedCount)
+            if (pruned === null) return null
+            matched = true
+            acts.push(pruned)
+        }
+        if (!matched) return null
+        return { ...action, actions: acts }
+    }
+    if (action.type === "pay") {
+        if (paysGrandwalkerCores(action.cost)) return printedSkillCount(action.cost) === treatedCount ? action : null
+        const then = pruneSkillActionForTreatedCount(action.then, treatedCount)
+        return then === null ? null : { ...action, then }
+    }
+    return printedSkillCount(action) === treatedCount ? action : null
+}
+
 // 【神技】の action から grandwalkerCores の支払いだけを外し、後半（then）の成立判定に渡せる形にする
 function skillBodyWithoutCoreCost(action: EffectAction): EffectAction {
     if (action.type === "pay" && paysGrandwalkerCores(action.cost)) return action.then
@@ -44,6 +82,7 @@ export function usableGrandwalkerSkills(
     gw: CardInstance,
     coresDelta: number,
     canResolve: (state: GameState, owner: PlayerId, self: CardInstance | null, action: EffectAction, srcColors: Color[] | undefined, srcType: CardType | undefined) => boolean,
+    treatedCount: number | null,
 ): ActivatedSkill[] {
     const afterGw: CardInstance = coresDelta === 0 ? gw : { ...gw, cores: Math.max(0, gw.cores - coresDelta) }
     const lv = currentLevel(afterGw).level
@@ -71,8 +110,9 @@ export function usableGrandwalkerSkills(
         }
         if (e.oncePerBattle && isOncePerBattleUsed(state, gw, e.id)) continue
         if (e.oncePerGameByKeyword !== undefined && state.players[pid].usedOncePerGameKeywords?.includes(e.oncePerGameByKeyword)) continue
-        if (hasExactPrintedGrandwalkerCores(e.action)) continue
-        if (!canResolve(state, pid, afterGw, skillBodyWithoutCoreCost(e.action), gwColors, "nexus")) continue
+        const pruned = pruneSkillActionForTreatedCount(e.action, treatedCount)
+        if (pruned === null) continue
+        if (!canResolve(state, pid, afterGw, skillBodyWithoutCoreCost(pruned), gwColors, "nexus")) continue
         out.push(e)
     }
     return out
@@ -135,14 +175,14 @@ const useGrandwalkerSkillHandler: ActionHandler<"useGrandwalkerSkill"> = (ctx, a
         state.effectFizzled = true
         return
     }
-    const skills = usableGrandwalkerSkills(state, owner, gw, 0, canPayResolve)
+    const skills = usableGrandwalkerSkills(state, owner, gw, 0, canPayResolve, action.treatedCount)
     if (skills.length === 0) {
         log(state, `${sourceName}：${getCard(gw.cardId).name}に発揮できる【神技】がなかった。`)
         state.effectFizzled = true
         return
     }
     const labelOf = (e: ActivatedSkill): string => {
-        const printed = printedSkillCount(e.action)
+        const printed = action.treatedCount ?? printedSkillCount(e.action)
         const lvText = e.levels === null ? "" : `Lv${e.levels.join("・")}`
         return `${lvText}【神技${printed !== null ? `：${printed}` : ""}】`
     }
@@ -171,8 +211,13 @@ const useGrandwalkerSkillHandler: ActionHandler<"useGrandwalkerSkill"> = (ctx, a
         state.effectFizzled = true
         return
     }
-    log(state, `${state.players[owner].name}は${getCard(gw.cardId).name}の${labelOf(chosen)}をコアをボイドに置いたものとして発揮した。`)
-    executeActivatedEffect(state, owner, gw, gw, chosen, { grandwalkerCoresTreatedAsPaid: true })
+    const pruned = pruneSkillActionForTreatedCount(chosen.action, action.treatedCount)
+    if (pruned === null) {
+        state.effectFizzled = true
+        return
+    }
+    log(state, `${state.players[owner].name}は${getCard(gw.cardId).name}の${labelOf(chosen)}をコア${action.treatedCount !== null ? `${action.treatedCount}個` : ""}をボイドに置いたものとして発揮した。`)
+    executeActivatedEffect(state, owner, gw, gw, { ...chosen, action: pruned }, { grandwalkerCoresTreatedAsPaid: true })
 }
 
 // BS46-X10 創界神ヘラ【神技：4】：手札から対象カードを任意で破棄し（Q22915）、そのカードの

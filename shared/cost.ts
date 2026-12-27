@@ -1,4 +1,5 @@
 // サーバー／クライアント共有のコスト計算層。
+import { countAllFieldCards } from "./rules/allFieldCards"
 import { matchingGrandwalkers, nexusInstances, referencedNexuses } from "./rules/grandwalker"
 import { handIgnoresBan } from "./rules/handImmunity"
 import { cardSelfImmuneInZone } from "./rules/cardSelfImmunity"
@@ -1526,6 +1527,11 @@ function ownFamilySpiritCostAdjust(board: Board, pid: PlayerId, cardData: CardDa
     let total = 0
     for (const e of selfSummonCostNotes(board, pid, cardData, "perOwnFamilySpirit", viaSoryo)) {
         const n = board.players[pid].field.spirits.filter((s) => matchesFamilyFilter(board, pid, s, e.family!)).length
+        const raw = (e.per ?? 0) * n
+        total += e.maxTotal === undefined ? raw : Math.sign(raw) * Math.min(Math.abs(raw), e.maxTotal)
+    }
+    for (const e of selfSummonCostNotes(board, pid, cardData, "perAllFieldCards", viaSoryo)) {
+        const n = e.side === "both" ? countAllFieldCards(board, "p1") + countAllFieldCards(board, "p2") : countAllFieldCards(board, pid)
         const raw = (e.per ?? 0) * n
         total += e.maxTotal === undefined ? raw : Math.sign(raw) * Math.min(Math.abs(raw), e.maxTotal)
     }

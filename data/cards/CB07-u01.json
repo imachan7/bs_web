@@ -1936,6 +1936,7 @@
         "optional": false,
         "action": {
           "type": "heavyExhaust",
+          "pierce": null,
           "count": 2,
           "filter": {
             "kinds": [
@@ -1958,6 +1959,7 @@
         "optional": false,
         "action": {
           "type": "heavyExhaust",
+          "pierce": null,
           "count": 2,
           "filter": {
             "kinds": [

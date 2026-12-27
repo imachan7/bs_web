@@ -487,6 +487,21 @@ export type EffectDefContinuous =
       }
     | {
           id: string
+          kind: "allowChangeSwapAsNexus" // FCB08-19（CB08-072-2）：このネクサスを changeCardPick に合う【チェンジ】の入れ替え対象にできる（Q23793）
+          levels: number[] | null
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
+          changeCardPick: CardPick
+          minCores: number
+      }
+    | {
+          id: string
+          kind: "tegamotoUseGrant" // FCB08-20（CB08-074-1）：手元の pick に合うカードに【チェンジ】／《煌臨》の使用を許可する
+          levels: number[] | null
+          pick: CardPick
+          allow: ("change" | "kourin")[]
+      }
+    | {
+          id: string
           kind: "coreStepBonus" // 持ち主のコアステップで得られるコア
           levels: number[] | null
           amount: number
@@ -1661,5 +1676,12 @@ export type EffectDefContinuous =
           whileCombined: WhileCombined
           keyword: Keyword
           refreshOnFollow?: true
+          optional: true
+      }
+    | {
+          id: string
+          kind: "changeDiscardToTegamoto" // 自分の手札から使用した【チェンジ】のカードを破棄せずに、オープンして手元に置ける（CB08-048・FCB08-13）
+          levels: number[] | null
+          fromHandOnly: true
           optional: true
       }

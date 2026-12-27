@@ -3,7 +3,7 @@ import { TargetFilter } from "./targetFilter";
 import { Keyword } from "./keyword";
 import type { GrandwalkerPick } from "./grandwalkerAction";
 import type { SoulCoreZoneCond } from "./soulCoreCond";
-import { Color, FamilyFilter, ResolvedTargetFilter, SelfRelativeBpFilter, SymbolMark } from "../type";
+import { AuraCounter, Color, FamilyFilter, ResolvedTargetFilter, SelfRelativeBpFilter, SymbolMark } from "../type";
 
 // 常時BP修正（オーラ）の発動条件。満たすときのみ amount を適用する。
 export type AuraCondition =
@@ -19,6 +19,7 @@ export type AuraCondition =
     | { selfBpAtLeast: number } // 発生源自身の実効BPがこの値以上の間（kind:"constraint" の condition だけが発生源を渡す。BS34-059-2「このスピリットがBP20000以上のとき」）
     | { selfNotCombined: true } // 発生源自身が合体していない間（合体したらその場で外れる。auraAmount だけが発生源を渡す）
     | { selfRested: boolean } // 発生源自身が疲労状態(true)／回復状態(false)の間（auraAmount だけが発生源を渡す。それ以外の呼び出しでは不成立。26RBS03-035）
+    | { otherOwnRefreshedSpirit: true } // FCB08-20（CB08-074-2）：対象スピリット以外に回復状態の自分のスピリットがいる間
     | "opponentAttackerRefreshed" // アタックしている相手のスピリットが回復状態（疲労していない）のとき（バトル中のアタッカーが相手側の場合のみ。26RBS03-043）
     | { ownAttackerMatches: TargetFilter } // 自分のスピリット（filter.kinds 指定時はその種別）のうち絞り込みに合うものがアタックしている間（BS36-052 バビレーサー等）
     | { ownInBattleMatches: TargetFilter } // 自分のスピリット（filter.kinds 指定時はその種別）のうち絞り込みに合うものがバトルしている間（アタック中・ブロック中。CB08-046）
@@ -75,3 +76,5 @@ export type AuraCondition =
     | { keywordSpirit: { side: "own" | "opponent" | "both"; keyword: Keyword } } // 指定陣営のフィールドに指定キーワードを持つスピリットがいる間（「《煌臨》を持つスピリットがいる間」＝both、「自分の〜」＝own）
     | { opponentHasArmorNamed: true } // 相手のフィールドに効果名に「装甲」を含む効果（【装甲】【重装甲】【超装甲】【超重装甲】）を持つスピリット/アルティメットがいる間（G45-4・BS45-027）
     | { selfAttacking: true } // 発生源自身がアタックしている間（G45-5・BS45-072）
+    | { count: AuraCounter; atLeast: number; atMost?: never } // 数えた値が atLeast 以上の間（if の count 条件と同形。カウンタは共有層で数え直せる AuraCounter に限る。P18-06「自分のトラッシュのコアが5個以上の間」）
+    | { count: AuraCounter; atMost: number; atLeast?: number }

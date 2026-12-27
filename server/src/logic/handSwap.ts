@@ -35,6 +35,12 @@ export function swapCardWithFieldSpirit(
 ): { oldCardId: string } {
     const player = state.players[pid]
     const oldCardId = target.cardId
+    // FCB08-19（CB08-072-2）：ネクサスを【チェンジ】の入れ替え対象にしたときはネクサス領域からスピリット領域へ移す（コア・ソウルコアは個体ごと引き継ぐ）
+    const nexusIdx = player.field.nexuses.findIndex((n) => n.instanceId === target.instanceId)
+    if (nexusIdx !== -1) {
+        player.field.nexuses.splice(nexusIdx, 1)
+        player.field.spirits.push(target)
+    }
     if (oldDest === "hand") {
         player.hand.push(oldCardId)
         moveKourinOriginsTo(state, pid, target, "hand")

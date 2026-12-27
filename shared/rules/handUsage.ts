@@ -29,6 +29,7 @@ import { presentHandAbilityDenial } from "./presentHandAbility"
 import { KEYWORD_REGISTRY } from "../keywords"
 import { isChangeEntry } from "./targetFilter"
 import { kourinCheck } from "./kourin"
+import { tegamotoGrantedAllows } from "./tegamotoUseGrant"
 import { oppReservePayAllowance } from "./oppReservePay"
 import { changeOppReservePayAllowance } from "./handAbilityCost"
 import { minCostWithSummonPrelude, summonPreludeSpecs } from "./summonPrelude"
@@ -671,10 +672,10 @@ export function tegamotoUsageOptions(
         )
     }
 
-    // 3. 手元からの《煌臨》（F-R6。BS42-013-2：from に "tegamoto" を持つカードだけ）
+    // 3. 手元からの《煌臨》（F-R6。BS42-013-2：from に "tegamoto" を持つカード、または FCB08-20：tegamotoUseGrant 付与）
     const kourinEff = zoneSpiritEffectsDisabled(board, cardId)
         ? undefined
-        : m.effects.find((e) => e.kind === "kourin" && e.from.includes("tegamoto"))
+        : m.effects.find((e) => e.kind === "kourin" && (e.from.includes("tegamoto") || tegamotoGrantedAllows(board, pid, cardId, "kourin")))
     if (kourinEff && kourinEff.kind === "kourin") {
         const checked = kourinCheck(board, pid, tegamotoIndex, undefined, "tegamoto")
         const denial = pendingDenial ?? (typeof checked === "string" ? checked : null)
@@ -691,6 +692,48 @@ export function tegamotoUsageOptions(
             candidateIds,
             action: { type: "kourin", handIndex: tegamotoIndex, targetInstanceId: candidateIds[0] ?? "", fromTegamoto: true },
         })
+    }
+
+    // 4. 手元からの【チェンジ】（FCB08-20・CB08-074 BOARD：tegamotoUseGrant 付与）
+    if (!zoneSpiritEffectsDisabled(board, cardId) && tegamotoGrantedAllows(board, pid, cardId, "change")) {
+        const reserve = player.reserve
+        for (const handAbility of m.effects) {
+            if (handAbility.kind !== "handActivated" || !isChangeEntry(handAbility) || !("pay" in handAbility.cost)) continue
+            const banDenial = tegamotoCardsBanned(board, pid, cardId)
+            const phaseDenial = handAbility.phase !== undefined && board.phase !== handAbility.phase ? "このステップでは使用できません" : null
+            const turnDenial =
+                (handAbility.turn === "own" && board.turnPlayer !== pid) ||
+                (handAbility.turn === "opponent" && board.turnPlayer === pid)
+                    ? "このターンでは使用できません"
+                    : null
+            const onceDenial = handAbility.oncePerTurnByName ? oncePerTurnByNameDenial(board, pid, m.name, handAbility.timing) : null
+            const timingDenial = handAbilityTimingError(board, pid, handAbility.timing, m.type, cardId)
+            const denial = pendingDenial ?? banDenial ?? phaseDenial ?? turnDenial ?? onceDenial ?? timingDenial
+            const abilityCost = handAbilityEffectiveCost(
+                board,
+                pid,
+                handAbility.cost.pay,
+                handAbility.cost.reduction,
+                m,
+                "tegamoto",
+                "change",
+            )
+            const oppPayMax = Math.min(abilityCost, changeOppReservePayAllowance(board, pid, m))
+            const usable = denial === null && reserve + oppPayMax >= abilityCost
+            const usableField = denial === null && !usable && reserve + fieldCores + oppPayMax >= abilityCost
+            options.push({
+                kind: "handAbility",
+                effectId: handAbility.id,
+                label: "チェンジ",
+                denial,
+                usable,
+                usableField,
+                cost: abilityCost,
+                need: abilityCost,
+                minNeed: abilityCost,
+                action: { type: "useHandAbility", handIndex: tegamotoIndex, effectId: handAbility.id, fromTegamoto: true },
+            })
+        }
     }
 
     return options

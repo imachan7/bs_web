@@ -1170,6 +1170,16 @@ function placeSymbolOrCost(ctx: Parameters<ActionHandler<"timedEffect">>[0], act
         return
     }
     if (content.type === "cost") {
+        // target:"self"（【輝石封印】「このバトルの間、このスピリットをコスト6として扱う」。SJ18-02・03）は選ばず自身へ、期間も action どおり
+        if (action.target === "self") {
+            if (!self) {
+                log(state, `${sourceName}：対象のスピリットがいなかった。`)
+                return
+            }
+            recordFrom(ctx, { content: [content], target: { kind: "instance", instanceId: self.instanceId }, until: action.duration, ownerPid: owner })
+            log(state, `${getCard(self.cardId).name}は、${action.duration === "battle" ? "このバトルの間" : "このターンの間"}コスト${content.setTo ?? instBaseCost(self)}として扱う。`)
+            return
+        }
         // setTo（コストNとして扱う）は filter に合う自分のスピリット/アルティメットから使用時に1体選ぶ
         const own = state.players[owner].field
         const pool = content.setTo !== undefined ? [...own.spirits, ...own.ultimates].filter((s) => matchesTarget(state, owner, s, filter, self?.instanceId)) : own.spirits

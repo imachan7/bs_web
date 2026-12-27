@@ -984,6 +984,7 @@
         "id": "SD35-013-e1",
         "kind": "trashReturnAtStep",
         "step": "end",
+        "turn": "own",
         "maxCount": 1,
         "oncePerTurnByName": true
       },

@@ -736,17 +736,17 @@ const heavyExhaustHandler: ActionHandler<"heavyExhaust"> = (ctx, action) => {
         for (const s of fieldCandidates(state.players[opp], filter)) {
             if (s.heavyRested) continue
             if (!matchesTarget(state, opp, s, filter, self?.instanceId)) continue
-            if (isResisted(state, opp, s, attemptOf(ctx, "exhaust", "area"))) continue
+            if (isResisted(state, opp, s, attemptOf(ctx, "exhaust", "area", action.pierce === "all" ? { pierce: "all" } : undefined))) continue
             list.push({ pid: opp, inst: s, instanceId: s.instanceId })
         }
-        const settled = settleList(ctx, action, list, attemptOf(ctx, "exhaust", "area"))
+        const settled = settleList(ctx, action, list, attemptOf(ctx, "exhaust", "area", action.pierce === "all" ? { pierce: "all" } : undefined))
         if (settled === null) return
         const hitIds: string[] = []
         for (const t of settled) {
             if (action.escalate && !t.inst.isRested) {
-                if (exhaustSpirit(state, t.pid, t.inst, exhaustCauseOf(ctx, "area"))) hitIds.push(t.inst.instanceId)
+                if (exhaustSpirit(state, t.pid, t.inst, exhaustCauseOf(ctx, "area", { pierce: action.pierce }))) hitIds.push(t.inst.instanceId)
             } else {
-                heavyExhaustSpirit(state, t.pid, t.inst, exhaustCauseOf(ctx, "area"))
+                heavyExhaustSpirit(state, t.pid, t.inst, exhaustCauseOf(ctx, "area", { pierce: action.pierce }))
                 if (t.inst.heavyRested) hitIds.push(t.inst.instanceId)
             }
         }
@@ -756,22 +756,27 @@ const heavyExhaustHandler: ActionHandler<"heavyExhaust"> = (ctx, action) => {
     }
     const count = action.count ?? 1
     const candidates = (): CardInstance[] =>
-        pickEnemyCandidates(state, opp, Infinity, (s) => !s.heavyRested && matchesTarget(state, opp, s, filter, self?.instanceId), srcColors, srcType, "exhaust", filter)
+        pickEnemyCandidates(state, opp, Infinity, (s) => !s.heavyRested && matchesTarget(state, opp, s, filter, self?.instanceId), srcColors, srcType, "exhaust", filter, action.pierce === "all" ? "pierceAll" : undefined)
     // false＝付け替えの確認を出した（呼び出し側は中断する）
     const apply = (from: CardInstance): boolean => {
-        const target = settleOne(ctx, action, from, candidates().map((s) => s.instanceId), attemptOf(ctx, "exhaust", "targeted"))
+        const target = settleOne(ctx, action, from, candidates().map((s) => s.instanceId), attemptOf(ctx, "exhaust", "targeted", action.pierce === "all" ? { pierce: "all" } : undefined))
         if (target === null) return false
-        const resisted = resistanceAgainst(state, opp, target, attemptOf(ctx, "exhaust", "targeted"))
+        // 付け替え先が絞り込みの外なら重疲労しない（LM18-G07・Q26776。destroy と同じ再判定）
+        if (target.heavyRested || !matchesTarget(state, opp, target, filter, self?.instanceId)) {
+            log(state, `${getCard(target.cardId).name}は${sourceName}の重疲労の条件に合わなかった。`)
+            return true
+        }
+        const resisted = resistanceAgainst(state, opp, target, attemptOf(ctx, "exhaust", "targeted", action.pierce === "all" ? { pierce: "all" } : undefined))
         if (resisted) {
             log(state, `${getCard(target.cardId).name}は${sourceName}の効果を受けなかった（${resisted.label}）。`)
             return true
         }
         if (action.escalate && !target.isRested) {
-            exhaustSpirit(state, opp, target, exhaustCauseOf(ctx, "targeted"))
+            exhaustSpirit(state, opp, target, exhaustCauseOf(ctx, "targeted", { pierce: action.pierce }))
             log(state, exhaustLog(sourceName, getCard(target.cardId).name, false))
             return true
         }
-        heavyExhaustSpirit(state, opp, target, exhaustCauseOf(ctx, "targeted"))
+        heavyExhaustSpirit(state, opp, target, exhaustCauseOf(ctx, "targeted", { pierce: action.pierce }))
         if (target.heavyRested) {
             log(state, `${sourceName}の効果で、${getCard(target.cardId).name}は重疲労した。`)
             recordTargets(state, [...lastTargetsOf(state), target.instanceId])

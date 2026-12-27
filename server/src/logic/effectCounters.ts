@@ -1,5 +1,6 @@
 // 効果文の「〜1つにつき」「〜の数」を数える（EffectModules.ts から切り出し。使う側は従来どおり EffectModules から import できる）
 import { matchingGrandwalkers, referencedNexuses } from "../../../shared/rules/grandwalker"
+import { countAllFieldCards } from "../../../shared/rules/allFieldCards"
 import { isTrashWaiting } from "../../../shared/rules/waiting"
 import { noteCoverage } from "../../../shared/coverage"
 import { chimeiBase, chimeiBonus } from "./keywords/chimei"
@@ -82,6 +83,8 @@ export function countEffectCounter(
     if (counter === "boundCount") return 0
     if (counter === "selfBraveCount") return self?.braveRefs?.length ?? 0
     if (counter === "ownNexuses") return countNexusesWeighted(state, owner, undefined, sourceType)
+    if (counter === "ownAllFieldCards") return countAllFieldCards(state, owner)
+    if (counter === "bothAllFieldCards") return countAllFieldCards(state, "p1") + countAllFieldCards(state, "p2")
     if (typeof counter === "object" && "waitingEventSubjects" in counter) {
         if (!Array.isArray(counter.waitingEventSubjects)) return 0
         if (counter.vanished === true) return counter.waitingEventSubjects.length
@@ -124,6 +127,7 @@ export function countEffectCounter(
         if (entry && bofuCount > 0) noteCoverage(entry, "keyword")
         return bofuCount
     }
+    if (counter === "ownTrashCores") return state.players[owner].trashCores
     if (counter === "opponentTrashCores") return state.players[opp].trashCores
     if (counter === "opponentTrashCards") return state.players[opp].trashCards.length
     if (counter === "selfSymbols") {

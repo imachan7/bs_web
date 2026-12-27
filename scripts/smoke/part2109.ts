@@ -209,6 +209,16 @@ console.log("=== 3. CB06-XX01 檀黎斗神 ===")
     assert(gw.cores === 1, `XX01-e1: チェンジ解決終了後にボイドからコア1個置かれる（実測=${gw.cores}）`)
 }
 {
+    // 「自分の【チェンジ】」なので、相手の檀黎斗神には置かれない（同じ出来事が両者に届く）
+    const s = game("xx01-e1-opp", true)
+    const gw = put(s, "p2", DAN_GOD, 0)
+    const sp = put(s, "p1", KIVA_CH, 1)
+    s.players.p1.hand = [KIVA_CH]
+    handleAction(s, "p1", { type: "useHandAbility", handIndex: 0, effectId: "CB06-020-e1" })
+    assert(handleAction(s, "p1", { type: "resolveChoice", instanceId: sp.instanceId }) === null, "XX01-e1: 相手が入れ替えを選ぶ")
+    assert(sp.cardId === KIVA_CH && gw.cores === 0, `XX01-e1: 相手の【チェンジ】ではコアは置かれない（実測=${gw.cores}）`)
+}
+{
     // 3b. e2（FCB06-24）: 【神技：5】4枚オープンし、1枚ずつ「召喚する／手札に加える／破棄する」を選べる（Q23779）。《神託》は発揮されない
     const s = game("xx01-e2", true)
     const gw = put(s, "p1", DAN_GOD, 5)
@@ -278,7 +288,7 @@ console.log("=== 4. CB06-X06 仮面ライダービルド ジーニアスフォ�
     assert(!sp.isRested, "X06-e2b: 追加したのでアタック中に回復した")
 }
 {
-    // 4c. e3（FCB06-22）：Lv2フラッシュで【チェンジ】持ち煌臨元をデッキの下に戻し、入れ替えず効果発揮（Q13424/Q13428/Q13430）＋檀黎斗神のownChangeUsed誘発
+    // 4c. e3（FCB06-22）：Lv2フラッシュで【チェンジ】持ち煌臨元をデッキの下に戻し、入れ替えず効果発揮（Q13424/Q13428/Q13430）＋檀黎斗神の e1 誘発
     const s = game("x06-e3")
     const gw = put(s, "p1", DAN_GOD, 0)
     const sp = put(s, "p1", GENIUS, 2) // Lv2

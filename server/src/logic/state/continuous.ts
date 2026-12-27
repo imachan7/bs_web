@@ -1252,6 +1252,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                         if (effect.combinedOnly === true && !instIsCombined(spirit)) continue
                         if (effect.familyFilter !== undefined && !matchesFamilyFilter(state, pid, spirit, effect.familyFilter)) continue
                         if (effect.colorFilter !== undefined && !instHasColor(spirit, effect.colorFilter)) continue
+                        if (effect.filter !== undefined && !matchesTarget(state, effect.target === "opponentAll" ? opponentOf(pid) : pid, spirit, { ...effect.filter, kinds: effect.filter.kinds ?? kindList.filter((k): k is "spirit" | "ultimate" => k !== "nexus") }, source.instanceId)) continue
                         noteCoverage(effect, "costDelta")
                         if (effect.setTo !== undefined) {
                             spirit.costAsContinuous = effect.setTo

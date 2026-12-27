@@ -81,7 +81,7 @@ export interface LevelDef {
 
 // ブレイヴの合体条件（docs/design/BRAVE.md §2.2）。読点区切りの複数条件は配列＝OR。
 // TargetFilter と軸が似ているが「対象は合体先スピリット1体」で意味が違うため共用しない
-export interface BraveConditionTerm {
+export type BraveConditionTerm = {
     kind?: "spirit" | "ultimate" | ("spirit" | "ultimate")[] // 合体先の種類。省略はスピリットだけ（ULTIMATE.md §8・B13）
     family?: string // 系統
     familyAll?: string[] // すべての系統を持つ（AND。CB08-070「仮面＆四道」）
@@ -89,7 +89,7 @@ export interface BraveConditionTerm {
     maxCost?: number // コスト◯以下
     minSymbols?: number // 合体先の場のシンボル数（instanceSymbolCount）がこれ以上
     symbolColor?: Color // 合体先がこの色のシンボルを持つ（instanceSymbolColors。合体中ブレイヴのシンボルも含む）
-    color?: Color // 合体先がこの色を持つ（instColors。無色化中は不可。BSC30-019）
+} & ({ color?: Color; onlyColor?: never } | { onlyColor: Color; color?: never }) & { // color＝その色を持つ（BSC30-019）、onlyColor＝ちょうどその1色だけ（「赤1色」。P18-07。TargetFilter.onlyColor と同判定）
     cardName?: string // カード名指定
     vanilla?: true // **効果の記述を持たない**（BS10 の18枚中6枚。判定は instIsVanilla＝継続付与の「バニラとしても扱う」も見る）
     keyword?: Keyword // このキーワードを持つ（spiritHasKeywordで判定＝一時付与・継続付与も見る。BS15-057カメン・フクロウ：「コスト4以上/【暴風】を持つ」の後半）
@@ -258,7 +258,7 @@ export interface DestroyContext {
     braveCantRemain?: true // 合体スピリットが破壊されるとき、ブレイヴを残す確認を出さずトラッシュへ（BS22-016）
     braveRemainedAction?: { actorPid: PlayerId; action: EffectAction; sourceType?: CardType; sourceCardId?: string } // 合体スピリットの破壊でブレイヴがフィールドに残ったときにだけ解決するアクション（destroy の ifBraveRemained。破壊の確定とブレイヴを残すかの確認は効果の出口（derivedSettle）なので、破壊アクションの直後には解決できない）。sourceType／sourceCardId＝発生源（BS25-074 のドローをマジックのドローとして扱い、BS24-094 の倍ドロー確認が出るように。#869）
     forbidOpponentDestroyBurst?: true // この破壊では、効果の持ち主（sourcePid）以外のプレイヤーは破壊後バーストを発動できない（BS24-099）
-    destroyRedirect?: { kind: "coresToVoidByLevel" } | { kind: "toDeckBottom" } | { kind: "coresToTrash" } // この破壊に結び付いた確定時の行き先変更（F60：coresToVoidByLevel＝破壊された個体のLv分だけ通常コアをボイドへ、toDeckBottom＝最終行き先をデッキ下へ変更し破壊後バースト記録なし、coresToTrash＝コアすべてをリザーブではなくトラッシュへ）
+    destroyRedirect?: { kind: "coresToVoidByLevel" } | { kind: "toDeckBottom" } | { kind: "coresToTrash" } | { kind: "voidNonSoulCoreIfOpponent"; count: number; actorPid: PlayerId } // この破壊に結び付いた確定時の行き先変更（F60：coresToVoidByLevel＝破壊された個体のLv分だけ通常コアをボイドへ、toDeckBottom＝最終行き先をデッキ下へ変更し破壊後バースト記録なし、coresToTrash＝コアすべてをリザーブではなくトラッシュへ、FCB08-24：voidNonSoulCoreIfOpponent＝破壊した相手のスピリットのソウルコア以外のコアN個をボイドへ）
     summonBottomKourinOriginOnLeave?: { cardType: CardType; skipOnSummon: boolean } // この効果で破壊された【煌臨中】スピリットが場を離れるとき、一番下の煌臨元カードが cardType なら無償召喚する（BS40-093。KOURIN.md §5）
     byBpZero?: true // BP0を条件に破壊する効果による破壊（G46-23・BS46-X05 Lv3・Q7536）
     remainRestedIfFilter?: ResolvedTargetFilter // 破壊解決時（確定前）に条件一致の破壊待機個体を疲労状態でフィールドに残す（BS39-068-1）

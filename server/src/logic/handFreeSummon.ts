@@ -55,12 +55,12 @@ export function effectPayLabel(cardId: string, zone: "hand" | "trash" | "tegamot
     return `${getCard(cardId).name}（${zoneLabel}からの${payText}）`
 }
 
-function handSummonMinMaintain(state: GameState, pid: PlayerId, card: CardData): number {
+export function handSummonMinMaintain(state: GameState, pid: PlayerId, card: CardData): number {
     if (card.type === "brave" && braveCombineCandidates(state, pid, card.cardId).length > 0) return 0
     return summonMinCores(state, pid, card)
 }
 
-function canPayHandSummon(
+export function canPayHandSummon(
     state: GameState,
     pid: PlayerId,
     card: CardData,

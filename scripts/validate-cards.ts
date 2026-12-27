@@ -1977,6 +1977,16 @@ function checkPickObject(
             }
         }
     }
+    const minColors = pick["minColors"]
+    if (minColors !== undefined) {
+        if (typeof minColors !== "number" || !Number.isInteger(minColors) || minColors < 2 || minColors > 6) {
+            add(cardId, `${effectId} の ${field}.minColors は2〜6の整数のみ（"${String(minColors)}" は色数下限として読めない）`)
+        }
+        if (pick["onlyColor"] !== undefined) add(cardId, `${effectId} の ${field} に minColors と onlyColor が両方ある（1色だけと2色以上は両立しない）`)
+        if (Array.isArray(pick["allColors"]) && typeof minColors === "number" && minColors <= pick["allColors"].length) {
+            add(cardId, `${effectId} の ${field}.minColors が allColors の色数以下で冗長（allColors だけで決まる）`)
+        }
+    }
     const anyOf = pick["anyOf"]
     if (Array.isArray(anyOf)) {
         for (const el of anyOf) {
@@ -2313,6 +2323,63 @@ function checkKeywordHeadings(c: CardData, add: (cardId: string, message: string
     }
 }
 
+// PROMO18-u02 で足した軸の組み合わせ検査（型で書けない組み合わせの JSON 側の鏡）
+function checkNewPartAxes(c: CardData, add: (cardId: string, message: string) => void): void {
+    const ifKeys = new Map<string, { effectId: string; then: string }[]>()
+    const walk = (node: unknown, effectId: string): void => {
+        if (!node || typeof node !== "object") return
+        if (Array.isArray(node)) {
+            for (const x of node) walk(x, effectId)
+            return
+        }
+        const o = node as Record<string, unknown>
+        if (typeof o["id"] === "string" && typeof o["kind"] === "string") effectId = o["id"]
+        if (o["type"] === "useGrandwalkerSkill") {
+            const tc = o["treatedCount"]
+            if (tc !== null && (typeof tc !== "number" || !Number.isInteger(tc) || tc < 1)) {
+                add(c.cardId, `${effectId} の useGrandwalkerSkill.treatedCount は正の整数か null のみ（省略不可。FP18-2）`)
+            }
+        }
+        if (o["type"] === "heavyExhaust" && o["pierce"] !== "all" && o["pierce"] !== null) {
+            add(c.cardId, `${effectId} の heavyExhaust.pierce は "all" か null のみ（省略不可。FP18-5）`)
+        }
+        if (o["type"] === "removeCores" && o["countMax"] !== undefined) {
+            if (typeof o["count"] !== "number" || o["countCounter"] === undefined || typeof o["countMax"] !== "number" || !Number.isInteger(o["countMax"]) || (o["countMax"] as number) < 1) {
+                add(c.cardId, `${effectId} の removeCores.countMax は数値 count＋countCounter と併用し1以上の整数のみ（FP18-17）`)
+            }
+        }
+        if (o["kind"] === "costDelta" && o["filter"] !== undefined) {
+            const f = o["filter"] as Record<string, unknown>
+            if (o["target"] === "self" || o["target"] === "braveHost") add(c.cardId, `${effectId} の costDelta.filter は target:"ownAll"/"opponentAll" のときだけ（FP18-10）`)
+            if (f["family"] !== undefined && o["familyFilter"] !== undefined) add(c.cardId, `${effectId} の costDelta に filter.family と familyFilter が両方ある（二重表記）`)
+            if (f["color"] !== undefined && o["colorFilter"] !== undefined) add(c.cardId, `${effectId} の costDelta に filter.color と colorFilter が両方ある（二重表記）`)
+            if (f["kinds"] !== undefined && o["kinds"] !== undefined) add(c.cardId, `${effectId} の costDelta に filter.kinds と kinds が両方ある（二重表記）`)
+            if (f["cost"] !== undefined || f["minCost"] !== undefined || f["maxCost"] !== undefined) add(c.cardId, `${effectId} の costDelta.filter にコスト軸がある（自分のコスト変更を自分で参照する）`)
+        }
+        if (o["kind"] === "trashReturnAtStep" && o["turn"] !== "own" && o["turn"] !== "both") {
+            add(c.cardId, `${effectId} の trashReturnAtStep.turn は "own" か "both" のみ（省略不可。FP18-11）`)
+        }
+        if (o["type"] === "if" && typeof o["oncePerTurn"] === "string") {
+            const list = ifKeys.get(o["oncePerTurn"]) ?? []
+            list.push({ effectId, then: JSON.stringify(o["then"]) })
+            ifKeys.set(o["oncePerTurn"], list)
+        }
+        for (const v of Object.values(o)) walk(v, effectId)
+    }
+    walk(c.effects, "")
+    for (const [key, list] of ifKeys) {
+        if (list.length >= 2 && new Set(list.map((x) => x.then)).size > 1) {
+            add(c.cardId, `if の共有キー "${key}" を使うエントリ同士で then が違う（『アタック/破壊時』共有は同じ中身のはず。FP18-3）`)
+        }
+    }
+    for (const e of c.effects as unknown as Record<string, unknown>[]) {
+        const action = e["action"] as Record<string, unknown> | undefined
+        if (e["oncePerTurn"] === true && action?.["type"] === "if" && typeof action["oncePerTurn"] === "string") {
+            add(c.cardId, `${String(e["id"])} にエントリの oncePerTurn と if の共有キーが両方ある（二重のターン1回）`)
+        }
+    }
+}
+
 // 創界神ネクサスの必須の欄を、効果文の《神託》〔…〕と「最大N個」に照らす（取り込み元に欄が無く、手で書き写すため）
 function checkGrandwalker(id: string, c: Extract<CardData, { nexusKind: "grandwalker" }>, add: (cardId: string, message: string) => void): void {
     const effect = String(c.effect ?? "").normalize("NFKC")
@@ -2451,7 +2518,7 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
                     const keys = Object.keys(t as Record<string, unknown>)
                     if (keys.length === 0) add(id, `${label} の項が空`)
                     for (const k of keys) {
-                        if (!["family", "familyAll", "kind", "minCost", "maxCost", "minSymbols", "symbolColor", "color", "cardName", "vanilla", "keyword"].includes(k)) add(id, `${label} に未知のキー: ${k}`)
+                        if (!["family", "familyAll", "kind", "minCost", "maxCost", "minSymbols", "symbolColor", "color", "onlyColor", "cardName", "vanilla", "keyword"].includes(k)) add(id, `${label} に未知のキー: ${k}`)
                     }
                 }
             }
@@ -2485,6 +2552,12 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
                 }
                 const min = /^コスト(\d+)以上$/.exec(m[2]!.trim().normalize("NFKC"))?.[1]
                 if (min !== undefined && JSON.stringify([got].flat()) !== JSON.stringify([{ minCost: Number(min) }])) add(id, `「${label}：コスト${min}以上」とデータの合体条件が違う（${JSON.stringify(got)}）`)
+                const only = /^(赤|紫|緑|白|黄|青)1色(?:＆コスト(\d+)以上)?$/.exec(m[2]!.trim().normalize("NFKC"))
+                if (only) {
+                    const colorOf: Record<string, string> = { 赤: "red", 紫: "purple", 緑: "green", 白: "white", 黄: "yellow", 青: "blue" }
+                    const want = [{ onlyColor: colorOf[only[1]!], ...(only[2] !== undefined ? { minCost: Number(only[2]) } : {}) }]
+                    if (JSON.stringify([got].flat()) !== JSON.stringify(want)) add(id, `「${label}：${m[2]!.trim()}」とデータの合体条件が違う（${JSON.stringify(got)}）`)
+                }
             }
         } else if (c.braveKind !== undefined || c.braveLevels !== undefined || c.braveCondition !== undefined || c.braveSlots !== undefined) {
             add(id, "ブレイヴでないのに braveKind/braveLevels/braveCondition/braveSlots を持つ")
@@ -2649,7 +2722,7 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
             if (e.kind === "freeSummonFromHand" && e.event === "ownFieldMagicPlaced" && (typeof (e as { typeTag?: unknown }).typeTag !== "string" || !Array.isArray((e as { zones?: unknown }).zones) || (e as { uniqueByName?: unknown }).uniqueByName !== true)) {
                 add(id, `freeSummonFromHand event:"ownFieldMagicPlaced" の typeTag / zones / uniqueByName:true が未指定: ${String(e.id)}`)
             }
-            if (e.kind === "freeSummonFromHand" && e.event !== "ownLifeLost" && e.event !== "ownSpiritDestroyed" && (e.cause !== undefined || e.condition !== undefined || (e.phaseTurn !== undefined && e.event !== "opponentBattlerSummonedOrKourined"))) {
+            if (e.kind === "freeSummonFromHand" && e.event !== "ownLifeLost" && e.event !== "ownSpiritDestroyed" && (e.cause !== undefined || e.condition !== undefined || (e.phaseTurn !== undefined && e.event !== "opponentBattlerSummonedOrKourined" && e.event !== "anyChangeResolved"))) {
                 add(id, `freeSummonFromHand の cause / phaseTurn / condition は対応 event 限定: ${String(e.id)}`)
             }
             if (e.kind === "freeSummonFromHand" && e.event === "ownSpiritDestroyed" && (e.phaseTurn !== undefined || e.condition !== undefined)) {
@@ -2780,6 +2853,7 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
         checkInnerDiscriminators(c, add)
         checkKeywordLabels(c, add)
         checkKeywordHeadings(c, add)
+        checkNewPartAxes(c, add)
         checkKourinText(c, add)
         checkEffectPayText(c, add)
         checkKeywordEntryAxes(c, add)

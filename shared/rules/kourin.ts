@@ -16,6 +16,7 @@ import { noteCoverage } from "../coverage"
 import { card } from "../cardDb"
 import { checkHandFlashTimingError, checkMainTimingError } from "../magicTiming"
 import { handCardBanned, tegamotoCardsBanned, timedPlayerRules, trashCardEffectsDisabled, zoneSpiritEffectsDisabled } from "./constraints"
+import { tegamotoGrantedAllows } from "./tegamotoUseGrant"
 import { coreIntakeRefused } from "./coreIntake"
 import { grandwalkerTakeableCores } from "./grandwalker"
 import { coreRemovalAllowed } from "./coreGate"
@@ -434,7 +435,7 @@ export function kourinCheckCard(
         if (mode.from === "hand" && !effect.from.includes("hand")) {
             return "このカードは手札から煌臨できません"
         }
-        if (mode.from === "tegamoto" && !effect.from.includes("tegamoto")) {
+        if (mode.from === "tegamoto" && !effect.from.includes("tegamoto") && !tegamotoGrantedAllows(board, pid, cardId, "kourin")) {
             return "このカードは手元から煌臨できません"
         }
         if (mode.from === "trash" && !effect.from.includes("trash")) {
