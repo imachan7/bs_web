@@ -720,6 +720,42 @@ console.log("=== 6. BSC32-020 硯 秀斗 ===")
     assert(gw.cores === 0 && !gw.isRested, `020-e2: 4コア支払い＆自身回復: cores=${gw.cores}, rested=${gw.isRested}`)
     assert(s.players.p2.deck.length === deckBefore - 5, `020-e2: 相手デッキ5枚破棄: ${deckBefore}→${s.players.p2.deck.length}`)
 }
+{
+    // (c) e2（対話）：5枚までから2枚を選んで破棄
+    const s = game("c020-upTo-pick2", true)
+    const gw = put(s, "p1", C020, 4)
+    gw.isRested = true
+    const atk = put(s, "p1", VANILLA, 1)
+    toAttackPhase(s)
+    assert(handleAction(s, "p1", { type: "attack", instanceId: atk.instanceId }) === null, "アタック")
+    passTo(s, "p1")
+    const deckBefore = s.players.p2.deck.length
+    assert(handleAction(s, "p1", { type: "activateAbility", instanceId: gw.instanceId, effectId: "BSC32-020-e2" }) === null, "020-e2(対話) 発動")
+    assert(
+        s.pendingChoice !== null && s.pendingChoice.kind === "option" && JSON.stringify(s.pendingChoice.options) === JSON.stringify(["1枚", "2枚", "3枚", "4枚", "5枚"]),
+        `020-e2(対話): 1〜5枚の選択肢が出る: ${JSON.stringify(s.pendingChoice?.options)}`,
+    )
+    assert(handleAction(s, "p1", { type: "resolveChoice", option: "2枚" }) === null, "020-e2(対話): 2枚を選ぶ")
+    assert(s.players.p2.deck.length === deckBefore - 2, `020-e2(対話): 選んだ2枚だけ破棄: ${deckBefore}→${s.players.p2.deck.length}`)
+}
+{
+    // (d) e2（対話）：相手デッキが3枚のとき選択肢が3枚までになる
+    const s = game("c020-upTo-deck3", true)
+    const gw = put(s, "p1", C020, 4)
+    gw.isRested = true
+    const atk = put(s, "p1", VANILLA, 1)
+    s.players.p2.deck = s.players.p2.deck.slice(0, 3)
+    toAttackPhase(s)
+    assert(handleAction(s, "p1", { type: "attack", instanceId: atk.instanceId }) === null, "アタック")
+    passTo(s, "p1")
+    assert(handleAction(s, "p1", { type: "activateAbility", instanceId: gw.instanceId, effectId: "BSC32-020-e2" }) === null, "020-e2(残3枚) 発動")
+    assert(
+        s.pendingChoice !== null && s.pendingChoice.kind === "option" && JSON.stringify(s.pendingChoice.options) === JSON.stringify(["1枚", "2枚", "3枚"]),
+        `020-e2(残3枚): 選択肢が3枚までになる: ${JSON.stringify(s.pendingChoice?.options)}`,
+    )
+    assert(handleAction(s, "p1", { type: "resolveChoice", option: "3枚" }) === null, "020-e2(残3枚): 3枚を選ぶ")
+    assert(s.players.p2.deck.length === 0, `020-e2(残3枚): 3枚すべて破棄: ${s.players.p2.deck.length}`)
+}
 
 console.log("=== 7. BSC32-025 日下 チヒロ ===")
 {

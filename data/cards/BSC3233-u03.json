@@ -799,7 +799,7 @@
             "from": "deck",
             "side": "opponent",
             "count": 5,
-            "asMany": true
+            "upTo": true
           }
         }
       }
