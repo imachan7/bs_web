@@ -7,6 +7,7 @@
 import { noteCoverage } from "../../../../shared/coverage"
 import { unknownCondition } from "../../../../shared/unknownCondition"
 import { entryActive } from "../../../../shared/rules/effectStop"
+import { handCardUseTaxDenial } from "../../../../shared/rules/handCardTax"
 import { timedPlayerRules } from "../../../../shared/rules/constraints"
 import { canMoveKourinSoulFromField, godKourinDestSpirits, godKourinSourceGrandwalkers, instIsKourin, kourinCheck, kourinCheckCard, kourinSoulByHandDiscardEffect, kourinSoulToLifeEffect } from "../../../../shared/rules/kourin"
 import { judgeKourinSoul } from "../../../../shared/rules/kourinSoul"
@@ -15,6 +16,7 @@ import { instKind } from "../../../../shared/rules/level"
 import { matchesPick } from "../actions/revealAction"
 import { applyFuuin, fuuinDenial } from "./fuuinGate"
 import { tryOfferHandUseNegate } from "../magic/negate"
+import { payHandCardUseTax } from "../effectTax"
 import { emitEvent, eventBurstsFrame, fireEventBursts, resolveAction } from "../EffectModules"
 import { KOURIN_MODE_AS_PRINTED } from "../../types/kourin"
 import type { CardInstance, EventBurstCheck, GameState, KourinMode, PlayerId, ResumeFrame, StackedOntoInfo, SummonTail } from "../../type"
@@ -29,7 +31,7 @@ import { opponentBattlerSummonedOrKourinedHandExtraItems, ownKourinStackedHandIt
 import { ownKourinStackedHandStackItems } from "./kourinHandStack"
 import { kourinOriginPositioned, type KourinOriginCandidate } from "../../../../shared/rules/kourinOrigin"
 import { boardResistanceAgainst } from "../../../../shared/rules/resistance"
-import { battlers, bravesOf, currentLevel, instColors } from "../../../../shared/rules/level"
+import { battlers, bravesOf, currentLevel, instBaseCost, instColors } from "../../../../shared/rules/level"
 import { finishSummonEffect } from "./burst"
 import { opponentOf } from "../../../../shared/rules/targetCandidates"
 import type { CardType, MoveKourinOriginFromOriginAction } from "../../type"
@@ -131,6 +133,7 @@ function clearOldCardFields(target: CardInstance): void {
     delete target.stepUsedTurn
     delete target.magicNegateUsedTurn
     delete target.reviveOnDestroyUsedTurn
+    delete target.reviveOnDestroyUsedCount
     delete target.sokuFreeSummonUsedTurn
     delete target.magicFreeUseTurn
     delete target.magicFreeUseCount
@@ -324,6 +327,12 @@ export function doKourin(
 ): string | null {
     const checked = kourinCheck(state, pid, handIndex, targetInstanceId, from)
     if (typeof checked === "string") return checked
+    if (from === "hand") {
+        const reserveUsed = state.players[pid].soulCore?.zone === "reserve" ? 1 : 0
+        const handTaxErr = handCardUseTaxDenial(state, pid, reserveUsed)
+        if (handTaxErr) return handTaxErr
+        payHandCardUseTax(state, pid)
+    }
     const kourinCardId =
         from === "tegamoto"
             ? state.players[pid].tegamoto[handIndex]!
@@ -398,7 +407,7 @@ export function doKourinByMode(
     // kourinStackInternal で重ねる手順を再開する（その回の重ね方も一緒に運ぶ）
     fireFieldEventTriggers(state, pid, "ownKourinStacking", { pid, inst: target }, undefined, undefined, undefined, {
         kourinCardId,
-        kourinKind: checked.effect.kourinKind === "normal" ? "normal" : "god",
+        kourinKind: checked.effect.kourinKind !== "normal" && checked.effect.kourinKind.type === "god" ? "god" : "normal",
     })
     if (state.winner) return "done"
     if (state.pendingChoice) {
@@ -552,8 +561,10 @@ function stackKourin(
     let paidByGodCore = false
     if (checked.effect.kourinKind !== "normal" && mode.soul === "asPrinted") {
         const coreTo = checked.effect.kourinKind.coreTo
+        const nexusNameContains = checked.effect.kourinKind.type === "kuroto" ? checked.effect.kourinKind.nexusNameContains : undefined
+        const kourinLabel = checked.effect.kourinKind.type === "kuroto" ? "《檀黎斗神煌臨》" : "《神煌臨》"
         if (typeof soulChoice === "object" && "godUseCore" in soulChoice) {
-            const godSources = godKourinSourceGrandwalkers(state, pid)
+            const godSources = godKourinSourceGrandwalkers(state, pid, nexusNameContains)
             if (godSources.length === 0) {
                 log(state, `${player.name}の${getCard(kourinCardId).name}は創界神ネクサスのコアを置けなくなったため、重ねなかった。`)
                 passFlash(state, pid)
@@ -623,7 +634,7 @@ function stackKourin(
             const soulCoreKourinBanned = timedPlayerRules(state, pid).some((r) => r.type === "forbidSoulCoreKourin")
             const place = player.soulCore?.zone === "instance" ? "field" : player.soulCore?.zone
             const canSoulBase = !soulCoreKourinBanned && place !== undefined && judgeKourinSoul(place, checked.effect.soul).ok
-            const canGod = godKourinSourceGrandwalkers(state, pid).length > 0 && godKourinDestSpirits(state, pid, kourinCardId, coreTo).length > 0
+            const canGod = godKourinSourceGrandwalkers(state, pid, nexusNameContains).length > 0 && godKourinDestSpirits(state, pid, kourinCardId, coreTo).length > 0
             if (canGod && !canSoulBase) {
                 return stackKourin(state, pid, kourinCardId, targetInstanceId, mode, passFlash, { godUseCore: true })
             }
@@ -631,7 +642,7 @@ function stackKourin(
                 suspend(state, {
                     pid,
                     kind: "option",
-                    prompt: `${getCard(kourinCardId).name}：《神煌臨》の支払い方を選んでください`,
+                    prompt: `${getCard(kourinCardId).name}：${kourinLabel}の支払い方を選んでください`,
                     candidates: [],
                     optional: false,
                     action: { type: "kourinSoulChoiceInternal", cardId: kourinCardId, targetInstanceId, mode, godStage: "payMethod" },
@@ -792,6 +803,7 @@ function stackKourin(
         families: grantedFamilies(state, pid, target),
         names: [target.nameReplacedContinuous ?? getCard(target.cardId).name, ...(target.namesAsContinuous ?? [])],
         colors: instColors(target),
+        cost: instBaseCost(target),
         kourin: instIsKourin(target),
     }
     // 重ねる直前のLv・アタック中・ステップ・重ねるカード条件で kourinOriginFreeSummon（BS42-X01-2・BS45-030-3）の成立を捕捉する
@@ -1009,7 +1021,11 @@ export function applyMoveKourinOrigin(params: MoveKourinOriginParams): { status:
         (count.kind === "any" || count.kind === "upTo" || candidates.length > need)
     if (mustChoose) {
         if (params.askExternally) return { status: "pending", candidates }
-        const chooser = candidates[0]!.hostOwnerPid
+        const chooser = action.source.host === "anyField" ? owner : candidates[0]!.hostOwnerPid
+        const hostNote = (c: KourinOriginCandidate): string =>
+            action.source.host === "anyField" && c.hostOwnerPid !== owner
+                ? `相手の${getCard(c.hostCardId).name}の下`
+                : `${getCard(c.hostCardId).name}の下`
         const internal = {
             type: "moveKourinOriginInternal" as const,
             action,
@@ -1023,8 +1039,8 @@ export function applyMoveKourinOrigin(params: MoveKourinOriginParams): { status:
             kind: "option",
             prompt: `${sourceName}：${destVerb(action.dest.to)}煌臨元カードを選んでください`,
             candidates: [],
-            options: candidates.map((c, i) => `${i + 1}. ${getCard(c.cardId).name}（${getCard(c.hostCardId).name}の下）`),
-            optionCards: candidates.map((c) => ({ cardId: c.cardId, zone: "kourinOrigin" as const, note: `${getCard(c.hostCardId).name}の下` })),
+            options: candidates.map((c, i) => `${i + 1}. ${getCard(c.cardId).name}（${hostNote(c)}）`),
+            optionCards: candidates.map((c) => ({ cardId: c.cardId, zone: "kourinOrigin" as const, note: hostNote(c) })),
             optional: count.kind === "any" || count.kind === "upTo",
             ...(count.kind === "any" || count.kind === "upTo" ? { resolveOnSkip: true as const, skipLabel: "これで決める" } : {}),
             action: internal,

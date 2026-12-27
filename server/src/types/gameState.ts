@@ -50,7 +50,7 @@ export interface GameState {
     endStepLocks: EndStepLock[] // エンドステップを数える封印（BS10-108 ルナティックシール）。**ターン終了でリセットしない**
     effectHandBans?: { ownerPid: PlayerId; targetPid: PlayerId; rootEffectId: string; sourceType: CardType }[] // 解決中の効果が終わるまで相手の手札使用を禁じる記録（CB05-056-e2 Q23760）
     turnEndActions?: { ownerPid: PlayerId; action: EffectAction; sourceCardId?: string; atEndStep?: true; selfInstanceId?: string }[] // atTurnEnd（atEndStep の印つきはエンドステップで解決し、atTurnEnd の処理では飛ばす。selfInstanceId があれば生存中のその個体を self として解決し、離れていたら空振り）
-    battleEndActions?: { ownerPid: PlayerId; action: EffectAction; sourceCardId?: string; selfInstanceId?: string; onlyIfBlocked?: true; grantSource?: { instanceId: string; effectId: string }; deferredKey?: string }[] // atBattleEnd の予約。バトル終了時の段（resolveBattleEndActions）が解決して空にする（BS24-103）。deferredKey＝発生源個体と効果エントリの組。バトル途中で参加者のカードが変わったときの集め直し（#2245）で、宣言時に予約済みのものを二重に出さないために使う
+    battleEndActions?: { ownerPid: PlayerId; action: EffectAction; sourceCardId?: string; selfInstanceId?: string; onlyIfBlocked?: true; grantSource?: { instanceId: string; effectId: string }; selfEntrySource?: { instanceId: string; cardId: string; effectId: string }; deferredKey?: string }[] // atBattleEnd の予約。バトル終了時の段（resolveBattleEndActions）が解決して空にする（BS24-103）。deferredKey＝発生源個体と効果エントリの組。バトル途中で参加者のカードが変わったときの集め直し（#2245）で、宣言時に予約済みのものを二重に出さないために使う
     battleResolveActions?: { ownerPid: PlayerId; action: EffectAction; sourceCardId?: string; deferredKey?: string }[] // atBattleResolve の予約。バトル解決の先頭（resolveBattleResolveActions）が解決して空にする。バトル解決を待たずにバトルが終わったときは clearBattle が捨てる（BS25-X05）
     blocksThisTurn: number // このターンのブロック宣言の回数（「このターンの最初のブロック」＝何回目のアタックかに関わらず1回目。Q4528）
     attacksThisTurn: number // このターンに宣言されたアタックの回数（doAttackで加算・ターン終了でリセット）。「ターンの最初のアタック」判定に使う（BS04ダックル／燃えさかる戦場Lv2）
@@ -204,7 +204,7 @@ export interface GameState {
     // mayTegamoto＝行き先のかわりに手元に置ける（braveLeaveReplace）。
     // dest＝残さないときの行き先（合体していたスピリットと同じ領域。省略はトラッシュ。BRAVE.md §6.3.2）。picked＝持ち主が「これから決める」と選んだ項目
     // 使用中のマジック（効果と派生効果を解決し終えるまで、手札にもトラッシュにも無い。logic/magic/inUse.ts）。dest＝トラッシュ以外の行き先。id＝各使用の一意ID（同名2連発や割り込み使用を取り違えないため）。fieldInstanceId＝場に置かれたマジックの個体ID
-    magicsInUse?: { id: string; pid: PlayerId; cardId: string; dest?: "hand" | "field" | "tegamoto" | "summoned" | "deckBottom" | "burstSet"; fieldInstanceId?: string }[]
+    magicsInUse?: { id: string; pid: PlayerId; cardId: string; dest?: "hand" | "field" | "tegamoto" | "summoned" | "deckBottom" | "burstSet"; fieldInstanceId?: string; isChange?: true }[]
     pendingBraveKeeps?: { pid: PlayerId; brave: CardInstance; wasAttacker: boolean; wasBlocker: boolean; wasCoBlocker?: boolean; forced?: true; noKeep?: true; mayTegamoto?: true; dest?: BraveLeaveDest; picked?: true; remainedAction?: NonNullable<DestroyContext["braveRemainedAction"]>; hostInstanceId?: string; keptIds?: string[] }[]
     // 破壊されたスピリットのコアの行き先待ち（destroyedCoresToSelf。BS20-X01）。ブレイヴを残す確認より先に決着させる。
     // options＝行き先の instanceId か "trash"/"void"/"reserve"。chooser＝選ぶプレイヤー（候補のみなら持ち主、トラッシュ/ボイド行きとの衝突ならターンプレイヤー）
@@ -234,6 +234,7 @@ export interface GameState {
     // 立てっぱなしにしないよう、見た側が毎回落とす
     drawStepSkipped: boolean // このターンのドローステップのドローを、効果のコストとして放棄したか（BS07常闇の聖堂Lv2「ドローしないことで」）。ドローの前に発火する step.beforeStepAction の効果が立て、ドロー区間がこれを見て引かずに進む。ターン開始処理の先頭で false に戻す
     drawStepExtraCount?: number // F44-21：このターンのドローステップ開始時効果（「ドローの枚数を+N枚する」。BS44-083 等）で加算された追加ドロー枚数。ドローステップ①の先頭で 0 に戻す
+    drawStepPendingDiscards?: { count: number; minHandAfterDraw?: number }[] // FCB08-18（CB08-X01-1）：ドローステップのドロー前に予約されたドロー後手札破棄（複数枚ぶんは合算して同時に破棄：Q13636）
     coreStepSkipped: boolean // このターンのコアステップの「ボイドからリザーブへコアを置く」を、効果のコストとして放棄したか（BS10-087戦場に息づく命「ボイドからコアを自分のリザーブに置かないことで」）。drawStepSkipped と同型で、コア置きの前に発火する step.beforeStepAction の効果が立てる
     interactiveTargets: boolean // trueなら誘発効果の対象選択候補2件以上でpendingChoiceを要求する（既定false。実対戦では server/src/index.ts が true に設定。smokeは既定のfalseのまま自動選択を使う）
     events: GameEvent[] // クライアント演出用の一時イベント列（handleAction冒頭でクリア）
@@ -300,6 +301,8 @@ export interface GameState {
     magicUsedVia?: string // いま解決中のマジックの使用経路（"majutsu"=【魔述】による無償使用。resolveMagicが書き、action "if" の magicUsedVia 条件が読む。通常の使用はundefinedで上書きされる）
     kidoBurstRemovedCounts?: Record<string, number> // 起導で発動したバースト効果で消滅/破壊が確定した相手スピリット数（trackId -> 体数。then 解決後に消す。BSC21-X01-2）
     mirrorOpponentSteps?: Partial<Record<PlayerId, { core: boolean; draw: boolean; refresh: boolean }>> // G47-22（BS47-X04）：次の相手のコア/ドロー/リフレッシュステップに自分も同じステップを行う予約
+    nextOwnStepsReplaced?: Partial<Record<PlayerId, Partial<Record<"core" | "main" | "attack", "draw">>>> // FP18-16（PX18-02）：次の自分のターンの指定ステップを別ステップに変更する予約（発生源が離れても残る。Q18547）
+    stepsReplacedThisTurn?: Partial<Record<"core" | "main" | "attack", "draw">> // このターン中に有効なステップ変更表（runTurnStart で消費し、endTurn で消す）
     extraAttackStepAfterStartPending?: true // G47-25（BS47-X08）：スタートステップ終了後に追加でアタックステップを1回だけ行う予約
     afterAttackResumeCore?: true // G47-25（BS47-X08）：スタートステップ直後の追加アタックステップを終えたらコアステップへ戻る印
     startStepEndPending?: true // スタートステップ開始時誘発で選択待ちになったとき、再開後にスタートステップ終了時誘発を走らせる印

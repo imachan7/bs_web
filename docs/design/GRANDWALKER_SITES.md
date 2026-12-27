@@ -89,6 +89,8 @@
 | `server/src/logic/brave.ts` | 2 |
 | `server/src/logic/debugBoard.ts` | 3 |
 | `server/src/logic/exhaustGate.ts` | 1 |
+| `server/src/logic/handSwap.ts` | 2 |
+| `server/src/logic/keywords/change.ts` | 1 |
 | `server/src/logic/keywords/fuuinGate.ts` | 1 |
 | `server/src/logic/keywords/kourin.ts` | 3 |
 | `server/src/logic/keywords/kourinAdd.ts` | 7 |
@@ -107,11 +109,13 @@
 | `server/src/logic/targeting.ts` | 1 |
 | `server/src/logic/triggeredCondition.ts` | 1 |
 | `shared/rules/activation.ts` | 6 |
+| `shared/rules/allFieldCards.ts` | 1 |
 | `shared/rules/constraints.ts` | 2 |
 | `shared/rules/coreGate.ts` | 4 |
 | `shared/rules/effectStop.ts` | 1 |
 | `shared/rules/filterNormalize.ts` | 1 |
 | `shared/rules/grandwalker.ts` | 2 |
+| `shared/rules/handSwap.ts` | 2 |
 | `shared/rules/handUsage.ts` | 3 |
 | `shared/rules/kourin.ts` | 1 |
 | `shared/rules/level.ts` | 3 |

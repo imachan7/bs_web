@@ -5,8 +5,9 @@ import { grandwalkerCorePlacementBlocked, lifeLossAllowed } from "../../../../sh
 import { coreRemovalAllowed, normalCoresOn, normalTrashOf } from "../../../../shared/rules/coreGate"
 import { coreIntakeRefused } from "../../../../shared/rules/coreIntake"
 import { grandwalkerCoreRoom, grandwalkerTakeableCores, matchingGrandwalkers } from "../../../../shared/rules/grandwalker"
+import { matchesTarget } from "../../../../shared/rules/targetFilter"
 import type { ActionHandler, ActionRegistry } from "../actions/types"
-import type { CardInstance, CardType, GameState, GrandwalkerCoreTo, PendingChoice, PlayerId } from "../../type"
+import type { CardInstance, CardType, GameState, GrandwalkerCoreTo, PendingChoice, PlayerId, ResolvedTargetFilter } from "../../type"
 import { takeCoresFromSpirit } from "../coreRemoval"
 import { countedAmount } from "../counted"
 import { emitEvent, placeCoresOnSpirit } from "../EffectModules"
@@ -113,7 +114,12 @@ const takeGrandwalkerCoresHandler: ActionHandler<"takeGrandwalkerCores"> = (ctx,
             return
         }
     } else if (action.to === "ownSpirit") {
-        const spirits = targetableSpirits(state, owner, (s) => !coreIntakeRefused(s, self?.instanceId))
+        const destFilter = action.destFilter as ResolvedTargetFilter | undefined
+        const spirits = targetableSpirits(
+            state,
+            owner,
+            (s) => !coreIntakeRefused(s, self?.instanceId) && (destFilter === undefined || matchesTarget(state, owner, s, destFilter, self?.instanceId)),
+        )
         if (action.destSpiritId !== undefined) {
             destInst = spirits.find((s) => s.instanceId === action.destSpiritId) ?? null
         } else if (action.spreadRemaining === undefined && targetInstanceId !== undefined && spirits.some((s) => s.instanceId === targetInstanceId)) {

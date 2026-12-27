@@ -374,7 +374,7 @@ console.log("=== 3. SD46-CP01 茂上 駿太 & P-4 ===")
     const opp15 = putSpirit(sSkill, "p2", D_RED_BP15K, 1)
     sSkill.phase = "attack"
     // 非封印中：usableGrandwalkerSkills に SD46-CP01-e3 は入らない
-    const skillsUnsealed = usableGrandwalkerSkills(sSkill, "p1", gw2, 0, canPayResolve)
+    const skillsUnsealed = usableGrandwalkerSkills(sSkill, "p1", gw2, 0, canPayResolve, null)
     assert(!skillsUnsealed.some((e) => e.id === "SD46-CP01-e3"), "P-4: 非封印中は usableGrandwalkerSkills に e3 が入らない（Q24235）")
     // 通常起動も不可
     const att = putSpirit(sSkill, "p1", VANILLA_RED, 1)
@@ -385,7 +385,7 @@ console.log("=== 3. SD46-CP01 茂上 駿太 & P-4 ===")
 
     // 封印中：usableGrandwalkerSkills に e3 が入り、通常起動でBP15000以下を破壊できる
     sealSoul(sSkill, "p1")
-    const skillsSealed = usableGrandwalkerSkills(sSkill, "p1", gw2, 0, canPayResolve)
+    const skillsSealed = usableGrandwalkerSkills(sSkill, "p1", gw2, 0, canPayResolve, null)
     assert(skillsSealed.some((e) => e.id === "SD46-CP01-e3"), "P-4: 封印中Lv2なら usableGrandwalkerSkills に e3 が入る")
     const rSealed = handleAction(sSkill, "p1", { type: "activateAbility", instanceId: gw2.instanceId, effectId: "SD46-CP01-e3" })
     assert(rSealed === null, `SD46-CP01-e3: 封印中Lv2フラッシュで起動成功（err=${rSealed}）`)

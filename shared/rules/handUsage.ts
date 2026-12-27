@@ -22,13 +22,17 @@ import {
     summonSurcharge,
 } from "../cost"
 import { handBurstEffectDenial } from "../handBurstEffect"
+import { handCardUseTax, handCardUseTaxDenial } from "./handCardTax"
+import { oncePerTurnByNameDenial } from "./magicUse"
 import { summonModesFor, type SummonMode, type SummonModeDef } from "./summonModes"
 import { handSwapCheck } from "./handSwap"
 import { presentHandAbilityDenial } from "./presentHandAbility"
 import { KEYWORD_REGISTRY } from "../keywords"
 import { isChangeEntry } from "./targetFilter"
 import { kourinCheck } from "./kourin"
+import { tegamotoGrantedAllows } from "./tegamotoUseGrant"
 import { oppReservePayAllowance } from "./oppReservePay"
+import { changeOppReservePayAllowance } from "./handAbilityCost"
 import { minCostWithSummonPrelude, summonPreludeSpecs } from "./summonPrelude"
 import {
     checkHandFlashTimingError,
@@ -500,6 +504,7 @@ export function handUsageOptions(
             (handAbility.turn === "opponent" && board.turnPlayer === pid)
                 ? "このターンでは使用できません"
                 : null
+        const onceDenial = handAbility.oncePerTurnByName ? oncePerTurnByNameDenial(board, pid, m.name, handAbility.timing) : null
         const timingDenial = handAbilityTimingError(board, pid, handAbility.timing, m.type, cardId)
         const discardDenial =
             "discardSelf" in handAbility.cost && !canDiscardHand(board, pid) ? "手札を破棄できません" : null
@@ -513,6 +518,7 @@ export function handUsageOptions(
             accelDenial ??
             phaseDenial ??
             turnDenial ??
+            onceDenial ??
             timingDenial ??
             discardDenial ??
             presentDenial ??
@@ -525,6 +531,7 @@ export function handUsageOptions(
                 ? KEYWORD_REGISTRY[handAbility.keyword].label
                 : "効果を使う"
         if ("pay" in handAbility.cost) {
+            const isChange = isChangeEntry(handAbility)
             const abilityCost = handAbilityEffectiveCost(
                 board,
                 pid,
@@ -532,11 +539,13 @@ export function handUsageOptions(
                 handAbility.cost.reduction,
                 m,
                 "hand",
+                isChange ? "change" : "accel",
             )
-            const costDenial = !isChangeEntry(handAbility) ? accelNeedsCostDenial(m, abilityCost) : null
+            const costDenial = !isChange ? accelNeedsCostDenial(m, abilityCost) : null
             const finalDenial = denial ?? costDenial
-            const usable = finalDenial === null && reserve >= abilityCost
-            const usableField = finalDenial === null && !usable && reserve + fieldCores >= abilityCost
+            const oppPayMax = isChange ? Math.min(abilityCost, changeOppReservePayAllowance(board, pid, m)) : 0
+            const usable = finalDenial === null && reserve + oppPayMax >= abilityCost
+            const usableField = finalDenial === null && !usable && reserve + fieldCores + oppPayMax >= abilityCost
             options.push({
                 kind: "handAbility",
                 effectId: handAbility.id,
@@ -626,6 +635,31 @@ export function handUsageOptions(
         })
     }
 
+    // 手札のカード使用税（effectTax on:"handCard", blocksUse:true。FP18-12・PB18-U06）。
+    // 召喚・配置・マジック・【アクセル】・【チェンジ】・《煌臨》・手札効果のすべてに1か所で共通判定を掛ける
+    const { total: handTax } = handCardUseTax(board, pid)
+    if (handTax > 0) {
+        for (const opt of options) {
+            if (opt.denial !== null || (!opt.usable && !opt.usableField)) continue
+            // 【チェンジ】のコストを相手のリザーブから払えるぶん（CB08）は、自分の負担に数えない
+            const oppPay = opt.label === "チェンジ" ? Math.min(opt.need, changeOppReservePayAllowance(board, pid, card(cardId))) : 0
+            const extraReserveUsed =
+                opt.kind === "kourin" && player.soulCore?.zone === "reserve"
+                    ? 1
+                    : Math.max(0, opt.minNeed - oppPay - fieldCores)
+            const taxDenial = handCardUseTaxDenial(board, pid, extraReserveUsed)
+            if (taxDenial !== null) {
+                opt.denial = taxDenial
+                opt.usable = false
+                opt.usableField = false
+            } else {
+                const needWithTax = opt.need - oppPay + handTax
+                opt.usable = reserve >= needWithTax
+                opt.usableField = !opt.usable && reserve - extraReserveUsed >= handTax && reserve + fieldCores >= needWithTax
+            }
+        }
+    }
+
     return options
 }
 
@@ -664,10 +698,10 @@ export function tegamotoUsageOptions(
         )
     }
 
-    // 3. 手元からの《煌臨》（F-R6。BS42-013-2：from に "tegamoto" を持つカードだけ）
+    // 3. 手元からの《煌臨》（F-R6。BS42-013-2：from に "tegamoto" を持つカード、または FCB08-20：tegamotoUseGrant 付与）
     const kourinEff = zoneSpiritEffectsDisabled(board, cardId)
         ? undefined
-        : m.effects.find((e) => e.kind === "kourin" && e.from.includes("tegamoto"))
+        : m.effects.find((e) => e.kind === "kourin" && (e.from.includes("tegamoto") || tegamotoGrantedAllows(board, pid, cardId, "kourin")))
     if (kourinEff && kourinEff.kind === "kourin") {
         const checked = kourinCheck(board, pid, tegamotoIndex, undefined, "tegamoto")
         const denial = pendingDenial ?? (typeof checked === "string" ? checked : null)
@@ -684,6 +718,48 @@ export function tegamotoUsageOptions(
             candidateIds,
             action: { type: "kourin", handIndex: tegamotoIndex, targetInstanceId: candidateIds[0] ?? "", fromTegamoto: true },
         })
+    }
+
+    // 4. 手元からの【チェンジ】（FCB08-20・CB08-074 BOARD：tegamotoUseGrant 付与）
+    if (!zoneSpiritEffectsDisabled(board, cardId) && tegamotoGrantedAllows(board, pid, cardId, "change")) {
+        const reserve = player.reserve
+        for (const handAbility of m.effects) {
+            if (handAbility.kind !== "handActivated" || !isChangeEntry(handAbility) || !("pay" in handAbility.cost)) continue
+            const banDenial = tegamotoCardsBanned(board, pid, cardId)
+            const phaseDenial = handAbility.phase !== undefined && board.phase !== handAbility.phase ? "このステップでは使用できません" : null
+            const turnDenial =
+                (handAbility.turn === "own" && board.turnPlayer !== pid) ||
+                (handAbility.turn === "opponent" && board.turnPlayer === pid)
+                    ? "このターンでは使用できません"
+                    : null
+            const onceDenial = handAbility.oncePerTurnByName ? oncePerTurnByNameDenial(board, pid, m.name, handAbility.timing) : null
+            const timingDenial = handAbilityTimingError(board, pid, handAbility.timing, m.type, cardId)
+            const denial = pendingDenial ?? banDenial ?? phaseDenial ?? turnDenial ?? onceDenial ?? timingDenial
+            const abilityCost = handAbilityEffectiveCost(
+                board,
+                pid,
+                handAbility.cost.pay,
+                handAbility.cost.reduction,
+                m,
+                "tegamoto",
+                "change",
+            )
+            const oppPayMax = Math.min(abilityCost, changeOppReservePayAllowance(board, pid, m))
+            const usable = denial === null && reserve + oppPayMax >= abilityCost
+            const usableField = denial === null && !usable && reserve + fieldCores + oppPayMax >= abilityCost
+            options.push({
+                kind: "handAbility",
+                effectId: handAbility.id,
+                label: "チェンジ",
+                denial,
+                usable,
+                usableField,
+                cost: abilityCost,
+                need: abilityCost,
+                minNeed: abilityCost,
+                action: { type: "useHandAbility", handIndex: tegamotoIndex, effectId: handAbility.id, fromTegamoto: true },
+            })
+        }
     }
 
     return options
@@ -719,10 +795,11 @@ export function trashAccelOptions(
             (handAbility.turn === "opponent" && board.turnPlayer === pid)
                 ? "このターンでは使用できません"
                 : null
+        const onceDenial = handAbility.oncePerTurnByName ? oncePerTurnByNameDenial(board, pid, m.name, handAbility.timing) : null
         const timingDenial = handAbilityTimingError(board, pid, handAbility.timing, m.type, cardId)
         const serverDenial =
             board.handUseDenials?.[handUseDenialKey("trash", trashIndex, { kind: "handAbility", effectId: handAbility.id })] ?? null
-        const denial = pendingDenial ?? accelDenial ?? phaseDenial ?? turnDenial ?? timingDenial ?? serverDenial
+        const denial = pendingDenial ?? accelDenial ?? phaseDenial ?? turnDenial ?? onceDenial ?? timingDenial ?? serverDenial
         const abilityCost = handAbilityEffectiveCost(
             board,
             pid,

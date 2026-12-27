@@ -6764,6 +6764,7 @@
       {
         "id": "BS37-077-e2",
         "kind": "accelCostMod",
+        "keyword": "accel",
         "levels": null,
         "mode": "delta",
         "delta": -1,

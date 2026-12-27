@@ -15,6 +15,10 @@ import { summonMinCores } from "./summonLevelCost"
 import { suppressionContextFromEffect } from "./summonSuppression"
 import { summonVoidToll } from "./summonToll"
 import { ownSideBounceCandidates } from "./targetCandidates"
+import { cantBounceActive } from "./constraints"
+import { boardResistanceAgainst } from "./resistance"
+import { fieldCandidates, matchesTarget } from "./targetFilter"
+import { isTrashWaiting } from "./waiting"
 
 // 「自分のスピリットを手札に戻して召喚する」（【アーマー進化】・【ジョグレス進化】等）について、
 // コアが足りるかの計算を1か所にまとめる（presentHandAbilityDenial と tryArmorShinkaSubstitute が共通で読む）
@@ -142,6 +146,53 @@ export function presentHandAbilityDenial(
         const found = moveCardCandidatesShared(board, pid, cost, undefined, cardId).length
         if (found < cost.minCount) return "トラッシュから手札に戻せるカードが足りません"
         if (minTrashReturnCountForSummon(board, pid, cardId, cost, thenAct) === null) return "召喚に必要なコアが足りません"
+        return null
+    }
+
+    if (cost.type === "return" && cost.to === "hand" && cost.side === undefined) {
+        const opp: PlayerId = pid === "p1" ? "p2" : "p1"
+        const returnCount = typeof cost.count === "number" ? cost.count : 1
+        const filter = (cost.filter ?? {}) as unknown as ResolvedTargetFilter
+        const candidates = fieldCandidates(board.players[opp], filter).filter(
+            (s) =>
+                !isTrashWaiting(s) &&
+                matchesTarget(board, opp, s, filter) &&
+                !cantBounceActive(board, opp, s, "hand", true) &&
+                boardResistanceAgainst(board, opp, s, {
+                    op: "bounce",
+                    scope: "targeted",
+                    actorPid: pid,
+                    sourceType: "spirit",
+                    sourceColors: card.colors,
+                    sourceCardId: cardId,
+                }) === null,
+        )
+        if (candidates.length < returnCount) return "手札に戻せる相手のスピリットが足りません"
+        const deny = summonDenial(
+            board,
+            {
+                pid,
+                cardId,
+                from: "hand",
+                cause: "effect",
+                ...(paid ? { paid: true as const } : {}),
+                ...(thenAct.summonedBy !== undefined ? { summonedBy: thenAct.summonedBy } : {}),
+                ...("ignoreSummonCondition" in thenAct && thenAct.ignoreSummonCondition ? { ignoreCondition: true as const } : {}),
+            },
+            { pid, colors: card.colors, type: "spirit" },
+        )
+        if (deny) return deny
+        const suppCtx = suppressionContextFromEffect(pid, paid, card, thenAct.summonedBy, { pid, colors: card.colors, type: "spirit" })
+        const minCores = summonMinCores(board, pid, card)
+        const payRes = resolveEffectPay(board, pid, card, thenAct.pay, {
+            fromHand: true,
+            effectSummon: true,
+            effectSourceColors: card.colors,
+            summonSuppression: suppCtx,
+        })
+        const voidToll = summonVoidToll(board, card, pid, suppCtx)
+        const baseAvailable = board.players[pid].reserve + costSpendableField(board, pid)
+        if (baseAvailable < minCores + payRes.cost + voidToll) return "召喚に必要なコアが足りません"
         return null
     }
 

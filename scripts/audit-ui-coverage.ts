@@ -117,7 +117,7 @@ const CHOICE_FIELD_KINDS: Record<string, ChoiceFieldKind> = {
     activateCostPick: "generic", reviveLifeDistribute: "generic", reviveCostPick: "generic", reviveDestination: "generic",
     bounceStayChoice: "generic", coreCapSoulPick: "generic", bounceRedirectChoice: "generic", bounceRedirectOrder: "generic", returnMoveOrder: "generic",
     reviveConfirm: "generic", meisaiPay: "client", effectCostPay: "client",
-    braveKeep: "client", braveKeepOrder: "generic", braveBattleContinue: "generic",
+    braveKeep: "client", braveKeepOrder: "generic", braveOverLimitDetach: "generic", braveBattleContinue: "generic",
     coreDestination: "generic", blockBattlePick: "generic", renjinSecondBlocker: "client",
     blockerDesignate: "client", blockExhaustPick: "generic", blockLifeSoulPick: "generic", blockDiscardPick: "generic", attackDiscardPick: "generic", summonConditionExhaustPick: "generic", summonLifeTollConfirm: "generic", summonTakeover: "generic",
     attackEffectsToll: "generic", fushiSummon: "generic", spiritMillFreeSummon: "generic",
@@ -127,7 +127,7 @@ const CHOICE_FIELD_KINDS: Record<string, ChoiceFieldKind> = {
     magicEntryChoice: "generic", sokuFreeChoice: "generic", burstActivate: "generic", burstSetSummon: "generic",
     burstNegate: "generic", burstNegateChecked: "internal", burstThenPay: "client",
     revertTriggered: "internal", revertActivated: "internal", action: "internal",
-    kagemusha: "internal", coreRemoveRedirect: "internal", zeroCounter: "internal", actorPid: "client", selfInstanceId: "client",
+    kagemusha: "internal", coreRemoveRedirect: "internal", targetProtect: "internal", zeroCounter: "internal", actorPid: "client", selfInstanceId: "client",
 }
 
 const cardPickSource = readFileSync(join(ROOT, "server/src/logic/cardPickView.ts"), "utf8")

@@ -43,8 +43,9 @@ export type EffectDefTrigger =
       }
     | {
           id: string
-          kind: "trashReturnAtStep" // トラッシュにある間、持ち主の指定ステップ開始時に自動で手札へ戻る
-          step: "start" | "end" | "attack" // 戻るステップ（"start"＝自分のスタートステップ、"end"＝自分のエンドステップ、"attack"＝自分のアタックステップ開始時）
+          kind: "trashReturnAtStep" // トラッシュにある間、指定ステップ開始時に自動で手札へ戻る（ステップ開始時点でトラッシュにあるものだけ。Q18393）
+          step: "start" | "end" | "attack" // 戻るステップ
+          turn: "own" | "both" // 必須："own"＝持ち主の『自分の〜ステップ』、"both"＝『お互いの〜ステップ』（PB18-U05）
           maxCount?: number // cardIdごとの1ターンの上限枚数
           oncePerTurnByName?: true // カード名ごとにターン1回（同名別版も候補に含め、複数枚あれば持ち主が1枚選ぶ。Q26143）
           condition?: { soulCoreIn: SoulCoreZoneCond } | { ownSpiritMatches: ResolvedTargetFilter } // あれば集める時点で条件を満たすときだけ戻る（BS34-080-1・BS35-094-1）
@@ -54,11 +55,26 @@ export type EffectDefTrigger =
       }
     | {
           id: string
-          kind: "trashSummonAtEndStep" // トラッシュにあるこのカードは、持ち主の『自分のエンドステップ』に通常のコストを払って召喚できる（任意。Q4749・Q4750：エンドステップ開始時点でトラッシュに無いものは発揮しない。枚数ぶんそれぞれ）
+          kind: "trashSummonAtEndStep" // トラッシュにあるこのカードは、指定ターンのエンドステップに召喚できる（任意。Q4749・Q4750：エンドステップ開始時点でトラッシュに無いものは発揮しない。枚数ぶんそれぞれ）
+          turn: "own" | "both" // 必須："own"＝持ち主の『自分のエンドステップ』、"both"＝『お互いのエンドステップ』（CB06-065）
+          pay?: EffectPay // 省略時は "cost"（通常コスト支払い）。"free" で無償召喚（CB06-065）
       }
     | {
           id: string
-          kind: "handDrawStepBonus" // 手札にあるこのカードは、持ち主のドローステップのドローの前にこのカードを破棄することでドローを1枚増やせる（任意。枚数ぶんそれぞれ。Q4758・Q4763：ドローの後には破棄できない）
+          kind: "tegamotoStepSummon" // FCB08-23（CB08-X01-2）：手元にある間、指定ステップ開始時に条件を満たせば無償召喚できる
+          levels: null
+          step: "start" | "attack" | "end"
+          turn: "own" | "opponent" | "both"
+          condition?: { anySpiritMatches: ResolvedTargetFilter }
+          optional: true
+      }
+    | {
+          id: string
+          kind: "handDrawStepBonus" // 手札にあるこのカードは、持ち主のドローステップのドローの前にこのカードを破棄（または手元に置く：dest:"tegamoto"）することでドローを1枚増やせる（任意。枚数ぶんそれぞれ。Q4758・Q4763・Q13633〜Q13636）
+          dest?: "trash" | "tegamoto" // 省略時は "trash"（既存動作）
+          asDrawStepBonus?: true // true のとき効果ドローではなくドローステップのドロー枚数を +1 する（Q13634）
+          discardAfter?: number // ドロー後に破棄する手札枚数（asDrawStepBonus と併用：Q13636）
+          discardMinHand?: number // ドロー後の手札がこの枚数以上のときだけ discardAfter を適用する（CB08-X01-1：4枚以上）
       }
     | {
           id: string
@@ -119,6 +135,7 @@ export type EffectDefTrigger =
               | { selfDestroyedByOpponent: true } // onDestroy 限定。バトルのBP比較も含む
               | { selfDestroyedByOpponent: true; soulCoreIn: SoulCoreZoneCond } // 同上＋【封印時】（P16-14-3）
               | { selfVanishedByOpponent: true } // onVanish 限定。相手の効果でコアが0個になった消滅のときだけ（waiting.byOpponent）
+              | { selfLeftByOpponentEffect: true } // onLeaveField 限定。相手の効果で破壊・消滅してトラッシュに置かれるか、手札・デッキに戻るときだけ（バトル破壊・自分の効果は含まない。PX18-01 Q18543）
               | { ownNexusNameKindsAtLeast: { nameContains: string; count: number } } // 枚数でなく異なるカード名の種類数
               | { ownFieldNameIncludes: { nameContains: string; kinds: ("spirit" | "ultimate" | "brave" | "nexus")[] } } // F46-5：自分のフィールドにカード名に nameContains を含む指定種別の個体があるとき（BS46-RV002）
               | { ownFamilyNameKindsAtLeast: { family: string; count: number } } // 指定系統の自分のスピリットの異なるカード名の種類数（F14。BSC16-X01-3）
@@ -764,14 +781,14 @@ export type EffectDefTrigger =
                   }
             ))
       ))
-    | {
+    | ({
           id: string
           kind: "reviveOnDestroy" // 破壊される代わりに場に留まる
           levels: number[] | null
           scope: "self" | "ownAll" | "opponentAll" | "ownNexus" | "chosenInstance" // opponentAll＝発生源の持ち主の相手のスピリットが破壊されるとき（PB12-03。コスト・optional は持たせない）。 self＝このスピリット自身／ownAll＝発生源の持ち主のスピリットすべて／ownNexus＝発生源の持ち主のネクサスが破壊されるとき、そのネクサスを場に残す（発生源はネクサス。発生源自身が破壊されたときは発揮できない＝破壊待機状態では疲労できずコストが払えない。STARTER_PLAN §2.2 の2）／chosenInstance＝targetChoiceLendThisTurn で選んだ1体だけ（発生源は仮想発生源）
           perDestroyed?: true // scope:"ownAll" 限定。同時破壊でも破壊された体数ぶん確認する（省略時は同時破壊グループにつき1回。Q22359）
           pickMany?: true // scope:"ownAll" 限定。同時に破壊された対象のうち**戻す体を持ち主が複数選ぶ**（トグル選択）。誘発は同時破壊グループにつき1回（Q22359）。cost（handDiscardOne）は選んだ体数ぶん払う（「破棄した1枚につき1体」。BS13-038・BS10-046。2026-11-10）。perDestroyed とは併用しない
-          reviveGroupAll?: true // scope:"ownAll" 限定。同時に破壊された該当スピリットすべてを1回のコストで復活させる（Q5323。BS31-065-1）。pickMany・perDestroyed とは併用しない
+          reviveGroupAll?: true | "allOwnSpirits" // scope:"ownAll" 限定。同時に破壊された該当スピリットすべてを1回のコストで復活させる（Q5323。BS31-065-1）。"allOwnSpirits" は該当スピリットが1体でも含まれれば同時に離れる自分のスピリットすべてを残す（FP18-13。PB18-U07。Q24462）。pickMany・perDestroyed とは併用しない
           whileCombined?: WhileCombined // scope:"self" 専用
           whileKourin?: true
           lentOnly?: boolean // 仮想発生源（lendSelfThisTurn でこのターンだけ貸した効果）からのみ有効
@@ -834,6 +851,7 @@ export type EffectDefTrigger =
               opponentHandDiscardRandomOne?: true // 相手の手札1枚を内容を見ないで選んで破棄する（BS30-035）。相手の手札が無い・破棄できない・手札が効果を受けないなら支払い不可＝不発
               exhaustOwnSameFamilyOne?: true // このスピリット自身の系統と一致する、自身以外の持ち主のフィールドの回復状態スピリット1体
               opponentLifeOneToTrash?: true // 相手のライフが0なら不発。結果0になれば持ち主の勝利が決まる
+              opponentLifeOneToVoid?: true // 相手のライフの通常コア1個をボイドに置く（[ソウルコア]はボイドに置けないため対象外。CB06-041 Q13351）
               discardOwnBurst?: true // 自分のバースト1つを破棄することがコスト
               discardOpponentBurst?: true // 相手のバースト1つを破棄することがコスト（破棄できないバーストなら払えない。BSC30-012）
               discardUnderOne?: true // このスピリットの下のカード1枚を破棄することがコスト（BS19-X02）。無ければ不発
@@ -847,9 +865,9 @@ export type EffectDefTrigger =
               ownLifeOneToSelf?: true // F29（BS33-046-1）：自分のライフのコア1個をこのスピリット自身に置くことがコスト。ライフ0なら不発
               coresToLeaving?: {
                   from: "ownLife" | "ownReserve" | { grandwalker: GrandwalkerPick }
-                  perTarget: "any" | 1
+                  perTarget: "any" | number
                   stayKinds: ("spirit" | "ultimate" | "brave" | "nexus")[]
-              } // FC2-5b（CB02-X06-2）・BS46-056・G47-5（BS47-032-2）・F47-7（BS47-038）：ライフ・リザーブまたは創界神ネクサスから今回フィールドを離れる対象群へコアを配分し、コアを置いたうち stayKinds に合う個体だけを revived 状態で残す
+              } // FC2-5b（CB02-X06-2）・BS46-056・G47-5（BS47-032-2）・F47-7（BS47-038）・FCB07-16（CB07-CP02）：ライフ・リザーブまたは創界神ネクサスから今回フィールドを離れる対象群へコアを配分し、コアを置いたうち stayKinds に合う個体だけを revived 状態で残す
               noOwnBurst?: true // F29：ライフを減らすコストによる減少で、自分のバーストを発動できない
               revealHandCard?: CardPick // 手札の条件に合うカード1枚を相手に見せる（Q5553：見せ続けず手札のまま）
               summonBraveFromHand?: { family: FamilyFilter } // 自分の手札にある指定系統のブレイヴカード1枚をコストを支払わずに召喚することがコスト（破壊待機中の対象への直接合体も可。対象が消滅するコア移動は不可。F6・BS39-RV002・Q6316・Q6317）
@@ -858,8 +876,6 @@ export type EffectDefTrigger =
               kourinStack?: KourinMode & { pick?: CardPick } // このスピリットに《煌臨》でカードを重ねることがコスト（N5・BS40-052、BS42-025-2）。その回の重ね方を全部書く（KOURIN.md §4.5）。pick は重ねるカードへの絞り込み（省略時は制限なし）。残ったあと『煌臨時』も「《煌臨》したとき」も起きる
               drawOwn?: number // 自分のデッキからN枚ドローすることがコスト（BS41-073-2）。デッキがN枚未満またはドローできない効果を受けているときは払えない
           }
-          oncePerTurn?: boolean // 発生源1つにつきターン1回
-          onceScope?: "name" // oncePerTurn と併用。プレイヤー・カード名ごとにターン1回（BS43-X05-3 Q7062）
           condition?: { soulCoreIn: SoulCoreZoneCond } | { opponentFieldSymbolColorsAtMost: number } | { ownBurstSet: boolean } | { ownFieldOnlyColor: Color; spiritsOnly?: true } | { ownHandAtLeast: number } | { ownLifeAtMost: number } | { ownSpiritMatches: ResolvedTargetFilter } | { selfHasSoulCore: boolean } | { selfLinedUp: true } | { dateRange: DateRange } | { count: EffectCounter; atLeast?: number; atMost?: number } // selfLinedUp＝発生源自身がマイユニットで並べられている間（N9・BSC23-030-2）。AtMost＝相手シンボル色数（重複除く）がこの値以下／ownBurstSet＝セット中(true)/未(false)／ownLifeAtMost＝破壊された時点で自分のライフがこの値以下（BSC22-X01-3）／selfHasSoulCore＝発生源自身に[ソウルコア]が置かれている間(true)／置かれていない間(false)（F28・F26）／count＝if の count 条件と同型（BS41-025-2）
           alsoVoidCoreToReserve?: number // 復活の成立とセットで、ボイドからリザーブに置くコアの数
           alsoVoidCoreToSelf?: number // F45-17（BS45-X04）：復活の成立とセットで、ボイドからこのスピリット自身に置くコアの数（置けない制限下でも破壊・バウンスなら残れるが消滅は残れない。Q7429・Q7431）
@@ -869,7 +885,18 @@ export type EffectDefTrigger =
           onVanishByOpponent?: true // F4（BSC15-007-2）：破壊ではなく、相手の効果による消滅（消滅待機）のときにだけ場に残る。破壊待機では発揮しない（when は使わない）
           alsoOnVanishByOpponent?: true // F17（BS39-037-2）：when に一致する破壊に加えて、相手の効果による消滅（消滅待機）のときも発動する（onVanishByOpponent・thenOnlyOnVanishByOpponent とは併用しない）
           thenOnlyOnVanishByOpponent?: true // BS41-RV009-3（Q6619）：相手の効果による消滅（消滅待機）のとき、場には残さず then だけを解決する（alsoOnVanishByOpponent・onVanishByOpponent とは併用しない。排他は validate-cards.ts が検査）
-      }
+      } & (
+          | {
+                oncePerTurn?: boolean // 発生源1つにつきターン1回
+                onceScope?: "name" // oncePerTurn と併用。プレイヤー・カード名ごとにターン1回（BS43-X05-3 Q7062）
+                limit?: never
+            }
+          | {
+                limit: { per: "turn" | "game"; count: number } // 発生源1つにつきターンに count 回まで（CB06-019・CB06-041）、またはゲーム中に count 回まで（CB06-CP02）
+                oncePerTurn?: never
+                onceScope?: never
+            }
+      ))
     | {
           id: string
           kind: "trashReturnOnOwnHeavyExhaust" // トラッシュにあるこのカード自身の効果：『自分のターン』に自分の効果で相手のスピリットが重疲労した時、familyFilter の系統を持つ自分のスピリット/ネクサスがあれば手札に戻る
@@ -1018,6 +1045,15 @@ export type EffectDefTrigger =
       }
     | {
           id: string
+          kind: "trashReturnOnFieldMagicPlaced" // トラッシュにあるこのカード自身の効果：自分のフィールドに placedPick に合うマジックカードが置かれたとき手札に戻せる（任意。FCB08-16・CB08-064-e1。Q13616：同名複数あってもターン1）
+          levels: null
+          placedPick: CardPick
+          optional: true
+          oncePerTurn: true
+          onceScope: "name"
+      }
+    | {
+          id: string
           kind: "summonKourinOriginsOnLeave" // 場を離れるとき（待機中の誘発と「残る」が全部終わり、カードを動かす直前）に煌臨元カードを無償召喚する（BS40-X02。KOURIN.md §5）
           scope: "host"
           levels: number[]
@@ -1036,12 +1072,39 @@ export type EffectDefTrigger =
       }
     | {
           id: string
+          kind: "onChangeSwapOut" // FCB06-21（CB06-X05-2）：【チェンジ】の入れ替え対象に選ばれたとき、入れ替えの直前に持ち主へ確認して自身の上で解決する
+          levels: number[] | null
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
+          optional: true
+          action: EffectAction
+      }
+    | {
+          id: string
+          kind: "onSelfChangeSwapTarget" // FCB08-8（CB08-036-1・CB08-037-1）：【チェンジ】の入れ替え対象に指定されたとき、手札に戻る前に割り込んで解決する（Q13566・Q13567）
+          levels: number[]
+          changeCardPick: CardPick
+          action: EffectAction
+          altAction?: { whenChangeCard: CardPick; action: EffectAction }
+      }
+    | {
+          id: string
           kind: "beforeOnKourinOpen" // 『このスピリットの煌臨時』効果を発揮するとき、その効果発揮前に自分のデッキを上から openCount 枚オープンし、その『煌臨時』効果が指定するカード（revealHandGroups.groups）を各1枚ずつ手札に加え、残りを破棄できる（FC1-6。CB01-055。Q23717・Q23718）
           levels: number[] | null
           phaseTurn: { phase: Phase; turn: "own" | "opponent" | "both" }
           subjectFilter: ResolvedTargetFilter
           openCount: number
           optional: true
+      }
+    | {
+          id: string
+          kind: "targetProtectSummon" // 自分のスピリットが相手の効果の対象になるとき、手札のこのカードをコストを支払って召喚することで、このターンの間そのスピリット1体に耐性を付与する（対象の変更はしない。FCB07-11・CB07-050 グラニ・Q21003〜Q21009）
+          levels: null
+          targetFilter: ResolvedTargetFilter
+          pay: { fixed: number }
+          grant: (
+              | { type: "effectIndestructible"; by: "opponent" | "any" }
+              | { type: "effectUnbounceable"; by: "opponent" | "any"; to: ("hand" | "deck")[] }
+          )[]
       }
 
 // ── reviveOnDestroy の scope×軸 許可表（#1268 項目10）──────────────────
@@ -1057,19 +1120,19 @@ export const REVIVE_ON_DESTROY_SCOPE_AXES: Record<ReviveOnDestroyScope, readonly
     // 自身の経路：keywordFilter/minFamilies/perDestroyed/pickMany/reviveGroupAll/lentOnly は読まれない
     self: [
         "whileCombined", "whileKourin", "optional", "filter", "requireOwnFieldHasName", "phaseTurn", "then", "thenOnlyIfSourceOnField",
-        "oncePerTurn", "onceScope", "condition", "alsoVoidCoreToReserve", "alsoVoidCoreToSelf", "alsoOnReturn", "returnOnly", "onVanishByOpponent", "alsoOnVanishByOpponent", "thenOnlyOnVanishByOpponent",
+        "oncePerTurn", "onceScope", "limit", "condition", "alsoVoidCoreToReserve", "alsoVoidCoreToSelf", "alsoOnReturn", "returnOnly", "onVanishByOpponent", "alsoOnVanishByOpponent", "thenOnlyOnVanishByOpponent",
     ],
     // 他の発生源の経路：requireOwnFieldHasName/returnOnly は読まれない
     // （alsoOnReturn は bounceStayChoice が scope:"ownAll" も見る）
     ownAll: [
         "ability", "perDestroyed", "pickMany", "reviveGroupAll", "whileCombined", "whileKourin", "lentOnly", "optional", "filter", "includeSelf",
-        "keywordFilter", "minFamilies", "phaseTurn", "then", "thenOnlyIfSourceOnField", "thenOnlyIfSourceSelf", "oncePerTurn", "condition",
+        "keywordFilter", "minFamilies", "phaseTurn", "then", "thenOnlyIfSourceOnField", "thenOnlyIfSourceSelf", "oncePerTurn", "limit", "condition",
         "alsoVoidCoreToReserve", "alsoVoidCoreToRevived", "alsoOnReturn", "onVanishByOpponent", "alsoOnVanishByOpponent",
     ],
     // ownAll と同じ経路だが対象は選んだ1体だけ（戻し経路 bounceStayChoice は chosenInstance を見ない）
     chosenInstance: [
         "perDestroyed", "pickMany", "reviveGroupAll", "whileCombined", "whileKourin", "lentOnly", "optional", "filter",
-        "keywordFilter", "minFamilies", "phaseTurn", "then", "thenOnlyIfSourceOnField", "thenOnlyIfSourceSelf", "oncePerTurn", "condition",
+        "keywordFilter", "minFamilies", "phaseTurn", "then", "thenOnlyIfSourceOnField", "thenOnlyIfSourceSelf", "oncePerTurn", "limit", "condition",
         "alsoVoidCoreToReserve", "alsoVoidCoreToRevived", "onVanishByOpponent", "alsoOnVanishByOpponent",
     ],
     // 相手側の発生源の経路。確認・コスト支払い・then・alsoVoidCoreToReserve は
@@ -1100,7 +1163,7 @@ export const REVIVE_ON_DESTROY_COST_AXES = [
     "fieldOrReserveOneToTrash", "handDiscardOne", "handDiscardMany", "millOneMatching", "exhaustOwnFamilyOne",
     "exhaustOwnOne", "exhaustOpponentOne", "exhaustAnyOne", "returnOpponentOne", "destroyOwnNexusOne", "ownLifeOneToVoid",
     "ownLifeOneToReserve", "millSelfCount", "opponentMillCount", "opponentUltimateCoreOneToReserve",
-    "opponentHandDiscardRandomOne", "exhaustOwnSameFamilyOne", "opponentLifeOneToTrash",
+    "opponentHandDiscardRandomOne", "exhaustOwnSameFamilyOne", "opponentLifeOneToTrash", "opponentLifeOneToVoid",
     "discardOwnBurst", "discardOpponentBurst", "discardUnderOne", "moveKourinOrigin", "trashCardsToHand", "destroySelf",
     "exhaustOwnNexusOne", "voidOneToSelf", "voidOneToLife", "trashNonSoulOneToLife", "ownLifeOneToSelf", "coresToLeaving", "revealHandCard", "summonBraveFromHand", "summonSpiritFromHand",
     "action", "kourinStack", "drawOwn",

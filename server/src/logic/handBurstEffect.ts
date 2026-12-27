@@ -1,6 +1,8 @@
 // 手札のマジックのバースト効果を発揮する操作（kind:"handBurstEffectGrant"）
 import { effectiveCost, magicEffectiveColors } from "../../../shared/cost"
 import { handBurstEffectDenial, noteHandBurstEffectUsed } from "../../../shared/handBurstEffect"
+import { handCardUseTaxDenial } from "../../../shared/rules/handCardTax"
+import { payHandCardUseTax } from "./effectTax"
 import type { EffectAction, EffectDef, GameState, PaySource, PlayerId } from "../type"
 import { getCard, log } from "./GameState"
 import { markPayConfirmed } from "./actions/pay"
@@ -67,11 +69,15 @@ export function doUseHandBurstEffect(
     const cost = effectiveCost(state, pid, card)
     const payError = validatePaySources(state, pid, cost, paySources, paySoulCoreFromReserve)
     if (payError) return payError
+    const fieldPaid = (paySources ?? []).reduce((sum, s) => sum + s.count, 0)
+    const handTaxErr = handCardUseTaxDenial(state, pid, Math.max(0, cost - fieldPaid))
+    if (handTaxErr) return handTaxErr
     const entry = card.effects.find((e): e is BurstEntry => e.kind === "burst")
     if (!entry) return "バースト効果を持つマジックカードではありません"
     noteHandBurstEffectUsed(state, pid)
 
     payCost(state, pid, cost, paySources, 0, paySoulCoreFromReserve)
+    payHandCardUseTax(state, pid)
     player.hand.splice(handIndex, 1)
     log(state, `${player.name}は手札の${card.name}のバースト効果を発揮した。（コスト${cost}）`)
     resolveMagicBurstEffect(state, pid, cardId)

@@ -107,7 +107,7 @@ console.log("=== 5. 守りの価値はライフで上がる／アタックを終
         const s = scene([])
         s.players.p2.field.spirits.push(createInstance(VANILLA, s.turn, 1))
         s.players.p2.field.spirits[0]!.isRested = !oppReady
-        s.pendingChoice = { pid: "p1", kind: "option", prompt: "", candidates: [], options: ["発動する"], optional: true, confirm: true, action: flash!.kind === "magic" ? flash.action : { type: "noop" }, selfInstanceId: null, burstThenPay: { pid: "p1", cost: 1, cardId: GUARD } } as never
+        s.pendingChoice = { pid: "p1", kind: "option", prompt: "", candidates: [], options: ["発動する"], optional: true, confirm: true, action: flash?.kind === "magic" ? flash.action : { type: "noop" }, selfInstanceId: null, burstThenPay: { pid: "p1", cost: 1, cardId: GUARD } } as never
         return (decideAiAction(s, "p1", new Set(), BURST_POLICY)?.action as { option?: string }).option !== undefined
     }
     assert(pay(true), "相手に回復スピリットがいれば払う")

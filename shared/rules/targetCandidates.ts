@@ -13,13 +13,16 @@ import { activeConstraints, hasDestroyImmunity, hasGlobalConstraint, hasTimedEff
 import { autoPayPlan } from "./coreGate"
 import { entryActive } from "./effectStop"
 import { kyokaBonus } from "./kyoka"
-import { battlers, bravesOf, currentLevel, displayLevel, effectSources, instHasColor } from "./level"
+import { battlers, bravesOf, currentLevel, displayLevel, effectSources, instBaseCost, instCostWithoutBraves, instHasColor } from "./level"
+import { instanceSymbolCount } from "./symbols"
 import { matchesFamilyFilter } from "./keywordState"
 import { boardResistanceAgainst, effectSourceTypeMatches, hasNexusEffectImmunity, type EffectAttempt, type Resistance } from "./resistance"
 import { effectiveBp } from "./bp"
 import { cardNameContains, fieldCandidates, matchesTarget, type KindsFilter } from "./targetFilter"
 import { canBeTargeted, isTrashWaiting } from "./waiting"
 import { bounceDenial } from "./bounceGate"
+import { grantedZoneNames } from "./cardPick"
+import { cardSelfCantReturnOrSwap, cardSelfImmuneInZone } from "./cardSelfImmunity"
 
 export const opponentOf = (pid: PlayerId): PlayerId => (pid === "p1" ? "p2" : "p1")
 
@@ -364,6 +367,57 @@ function applyDestroyFilterBonuses(
 
 type DestroyAction = Extract<EffectAction, { type: "destroy" }>
 
+// budget 破壊（「コスト合計Nまで好きなだけ破壊」。PB18-U05）の共有成立判定。
+// 数値 amount の形だけ（counter・atLeast・fromPaidBp 等は共有判定の範囲外＝payActionSupportedForShared で落とす）。
+// 予算への【強化】・閾値ボーナス加算はサーバー budgetOf と同じ
+export function budgetDestroyHasTargetShared(
+    board: Board,
+    owner: PlayerId,
+    selfInstanceId: string | undefined,
+    action: DestroyAction,
+    srcColors: Color[] | undefined,
+    srcType: CardType | undefined,
+    ctx?: PayJudgeContext,
+): boolean {
+    const b = action.budget
+    if (b === undefined || b.amount === undefined) return false
+    const opp = opponentOf(owner)
+    const srcInst = findSourceOnBoard(board, selfInstanceId)
+    const byBp = b.by === "bp" || b.by === "bpIgnoringBraves"
+    const budget =
+        b.amount +
+        (byBp ? kyokaBonus(board, owner, "bpDestroy", srcType) * 1000 + destroyBpThresholdBonusFor(board, owner, srcType, true, srcInst?.cardId, srcInst, ctx) : 0) +
+        (b.by === "cost" || b.by === "costIgnoringBraves" ? destroyCostThresholdBonusFor(board, owner, srcType, true, srcInst?.cardId, srcInst, ctx) : 0)
+    if (budget <= 0) return false
+    const weightOf = (sp: CardInstance): number =>
+        b.by === "bp"
+            ? effectiveBp(board, opp, sp)
+            : b.by === "bpIgnoringBraves"
+              ? effectiveBp(board, opp, sp, { ignoreBraveBp: true })
+              : b.by === "cost"
+                ? instBaseCost(sp)
+                : b.by === "costIgnoringBraves"
+                  ? instCostWithoutBraves(sp)
+                  : instanceSymbolCount(sp)
+    const filter = (action.filter ?? {}) as unknown as ResolvedTargetFilter
+    const ignoreSuperArmor = byBp ? destroyBpIgnoresSuperArmor(board, owner, srcType, true, srcInst?.cardId, srcInst, ctx) : false
+    const armorIgnore = action.pierce === "all" ? ("pierceAll" as const) : action.ignoresArmor ? ("allArmor" as const) : ignoreSuperArmor
+    return (
+        pickEnemyCandidates(
+            board,
+            opp,
+            Infinity,
+            (s) => !isTrashWaiting(s) && matchesTarget(board, opp, s, filter, selfInstanceId) && weightOf(s) <= budget,
+            srcColors,
+            srcType,
+            "other",
+            filter,
+            armorIgnore,
+            ctx,
+        ).length >= 1
+    )
+}
+
 export function destroyCandidateCountForPay(
     board: Board,
     owner: PlayerId,
@@ -423,6 +477,9 @@ export interface DestroyDenialQuery {
     sourceType?: CardType
     extraSourceTypes?: CardType[]
     sourceColors?: Color[]
+    sourceInstanceId?: string
+    sourceCardId?: string
+    sourceCost?: number
 }
 
 function hasIndestructibleConstraint(board: Board, ownerPid: PlayerId, inst: CardInstance): boolean {
@@ -456,6 +513,7 @@ export function destroyDenial(board: Board, q: DestroyDenialQuery, ctx?: PayJudg
         const guarded =
             hasGlobalConstraint(board, "noBpCompareDestroy") ||
             timedContentsOn(board, q.target).some((c) => c.type === "noBpCompareDestroy" || c.type === "indestructible") ||
+            activeConstraints(board, q.ownerPid, q.target).some((c) => c.type === "noBpCompareDestroy") ||
             hasIndestructibleConstraint(board, q.ownerPid, q.target) ||
             // 「相手によって破壊されない」（alsoBattle）はバトルのBP比較でも防ぐ（F47-34・BSC32-008）
             hasDestroyImmunity(board, q.ownerPid, q.target, undefined, q.ownerPid === "p1" ? "p2" : "p1", { battleOnly: true })
@@ -464,7 +522,17 @@ export function destroyDenial(board: Board, q: DestroyDenialQuery, ctx?: PayJudg
     if (q.cause === "effect" && timedContentsOn(board, q.target).some((c) => c.type === "indestructible")) return "破壊されない"
     if (q.cause === "effect" && hasTimedEffectDestroyImmunity(board, q.ownerPid, q.target, q.actorPid)) return "破壊されない"
     if (hasIndestructibleConstraint(board, q.ownerPid, q.target)) return "破壊されない"
-    if (q.cause === "effect" && q.actorPid !== undefined && hasDestroyImmunity(board, q.ownerPid, q.target, q.sourceType, q.actorPid)) {
+    const srcInstId = q.sourceInstanceId ?? ctx?.effectSource?.instanceId
+    const srcCardId = q.sourceCardId ?? ctx?.effectSource?.cardId
+    if (
+        q.cause === "effect" &&
+        q.actorPid !== undefined &&
+        hasDestroyImmunity(board, q.ownerPid, q.target, q.sourceType, q.actorPid, {
+            ...(q.sourceCost !== undefined ? { sourceCost: q.sourceCost } : {}),
+            ...(srcInstId !== undefined ? { sourceInstanceId: srcInstId } : {}),
+            ...(srcCardId !== undefined ? { sourceCardId: srcCardId } : {}),
+        })
+    ) {
         return "破壊耐性"
     }
     if (card(q.target.cardId).type !== "nexus" || !nexusKindRules(q.target.cardId).takesNexusEffects) return null
@@ -505,10 +573,52 @@ export function returnToHandCandidateCountForPay(
 ): number {
     const opp = opponentOf(owner)
     const filter = (action.filter ?? {}) as unknown as ResolvedTargetFilter
-    if (action.side === "own") return ownSideBounceCandidates(board, owner, selfInstanceId, filter, "hand", ctx).length
+    if ("side" in action && action.side === "own") return ownSideBounceCandidates(board, owner, selfInstanceId, filter, "hand", ctx).length
     const matches = (s: CardInstance) => matchesTarget(board, opp, s, filter, selfInstanceId)
     if (action.anySide) return pickAnySideCandidates(board, owner, matches, srcColors, srcType, "bounce", undefined, undefined, ctx).length
     return pickEnemyCandidates(board, opp, Infinity, matches, srcColors, srcType, "bounce", filter, undefined, ctx).length
+}
+
+// FCB07-5（CB07-034 Q13479）：return to:"deckBottom" alsoFrom:"tegamoto" の手元候補を列挙する。
+// 共有の payResolve（画面の起動ボタン判定）とサーバーの bounce.ts の両方から使う
+export function tegamotoReturnToDeckBottomCandidates(
+    board: Board,
+    owner: PlayerId,
+    action: Extract<EffectAction, { type: "return"; to: "deckBottom" }>,
+): { pid: PlayerId; index: number; cardId: string }[] {
+    if (action.alsoFrom !== "tegamoto") return []
+    const opp = opponentOf(owner)
+    const pids: PlayerId[] = action.side === "own" ? [owner] : action.anySide ? [owner, opp] : [opp]
+    const filter = (action.filter ?? {}) as unknown as ResolvedTargetFilter
+    const out: { pid: PlayerId; index: number; cardId: string }[] = []
+    for (const pid of pids) {
+        const tegamoto = board.players[pid].tegamoto
+        for (let index = 0; index < tegamoto.length; index++) {
+            const cardId = tegamoto[index]!
+            if (cardSelfImmuneInZone(board, pid, cardId, "tegamoto", owner)) continue
+            if (cardSelfCantReturnOrSwap(cardId, "tegamoto", "deck")) continue
+            const c = card(cardId)
+            if (filter.nameIs !== undefined) {
+                const granted = grantedZoneNames(board, pid, cardId)
+                if (c.name !== filter.nameIs && !granted.includes(filter.nameIs)) continue
+            }
+            if (filter.nameContains !== undefined) {
+                const needles = Array.isArray(filter.nameContains) ? filter.nameContains : [filter.nameContains]
+                const granted = grantedZoneNames(board, pid, cardId)
+                if (!needles.some((n) => c.name.includes(n) || granted.some((g) => g.includes(n)))) continue
+            }
+            if (filter.family !== undefined) {
+                const fams = Array.isArray(filter.family) ? filter.family : [filter.family]
+                if (!fams.some((f) => c.family.includes(f))) continue
+            }
+            if (filter.color !== undefined) {
+                const cols = Array.isArray(filter.color) ? filter.color : [filter.color]
+                if (!cols.some((col) => c.colors.includes(col))) continue
+            }
+            out.push({ pid, index, cardId })
+        }
+    }
+    return out
 }
 
 export function returnToDeckTopCandidateCountForPay(
@@ -522,11 +632,14 @@ export function returnToDeckTopCandidateCountForPay(
 ): number {
     const opp = opponentOf(owner)
     const filter = (action.filter ?? {}) as unknown as ResolvedTargetFilter
-    if ("side" in action && action.side === "own") return ownSideBounceCandidates(board, owner, selfInstanceId, filter, "deckTop", ctx).length
+    const tegamotoCount = action.to === "deckBottom" && action.alsoFrom === "tegamoto" ? tegamotoReturnToDeckBottomCandidates(board, owner, action).length : 0
+    if ("side" in action && action.side === "own") return ownSideBounceCandidates(board, owner, selfInstanceId, filter, "deckTop", ctx).length + tegamotoCount
     const matches = (s: CardInstance) => matchesTarget(board, opp, s, filter, selfInstanceId)
-    return "anySide" in action && action.anySide
-        ? pickAnySideCandidates(board, owner, matches, srcColors, srcType, "bounce", filter, undefined, ctx).length
-        : pickEnemyCandidates(board, opp, Infinity, matches, srcColors, srcType, "bounce", filter, undefined, ctx).length
+    return (
+        ("anySide" in action && action.anySide
+            ? pickAnySideCandidates(board, owner, matches, srcColors, srcType, "bounce", filter, undefined, ctx).length
+            : pickEnemyCandidates(board, opp, Infinity, matches, srcColors, srcType, "bounce", filter, undefined, ctx).length) + tegamotoCount
+    )
 }
 
 export function ownBraveCandidates(board: Board, owner: PlayerId, self: CardInstance | null | undefined, filter: TargetFilter | undefined): { host: CardInstance; brave: CardInstance }[] {

@@ -591,6 +591,14 @@ function tryMatch(): void {
     }
 }
 
+// ---- メモリの記録 ----
+// 1分ごとに内訳を出す（heap＝対戦やカードなど Node の中、ほか＝画像の作業用など Node の外）。本番が固まったとき、外からは何が増えたか分からなかった（2026-12-27）
+setInterval(() => {
+    const m = process.memoryUsage()
+    const mb = (n: number): number => Math.round(n / 1048576)
+    console.log(`#MEMORY\trss=${mb(m.rss)}\theap=${mb(m.heapUsed)}/${mb(m.heapTotal)}\texternal=${mb(m.external)}\trooms=${roomManager.list().length}\tsockets=${io.sockets.sockets.size}`)
+}, 60_000).unref()
+
 // ---- 放置接続の切断 ----
 // Cloud Run は WebSocket が1本でも張られている間ずっと課金されるので、ロビーや結果画面の
 // タブ放置で無料枠が尽きる（docs/ops/DEPLOY_CLOUDRUN.md §5）。対戦していない状態が続いた接続を切る。

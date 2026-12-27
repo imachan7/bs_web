@@ -41,6 +41,7 @@
    {
     "id": "SD25-001-e1",
     "kind": "symbolWhenSummoning",
+    "on": ["summon"],
     "levels": [
      1,
      2,
@@ -323,6 +324,7 @@
    {
     "id": "SD25-004-e3",
     "kind": "symbolWhenSummoning",
+    "on": ["summon"],
     "levels": [
      1,
      2,

@@ -75,6 +75,7 @@ export function applyExhaustAnyCost(
             sourceCardId: (source ?? inst).cardId,
             extraSourceTypes: undefined,
             scope: "targeted",
+            pierce: null,
         },
     })
 }

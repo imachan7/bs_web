@@ -7,13 +7,18 @@
 import { noteCoverage } from "../../../shared/coverage"
 import { matchesPick } from "../../../shared/rules/cardPick"
 import { canSwapWithFieldSpirit, handSwapCheck, swapWithHandCheck, type HandSwapEffect, type SwapWithHandEffect } from "../../../shared/rules/handSwap"
+import { handCardUseTaxDenial } from "../../../shared/rules/handCardTax"
+import { payHandCardUseTax } from "./effectTax"
 import { cardSelfCantReturnOrSwap } from "../../../shared/rules/cardSelfImmunity"
+import { matchesTarget } from "../../../shared/rules/targetFilter"
+import { handCardBanned, trashCardEffectsDisabled, zoneSpiritEffectsDisabled } from "../../../shared/rules"
 import { unknownCondition } from "../../../shared/unknownCondition"
 import type { CardInstance, EffectAction, GameState, PlayerId } from "../type"
 import type { ActionHandler } from "./actions/types"
 import type { CollectedTrigger } from "./blockDeclared"
 import { COST_PAYMENT, heldEffectId, holdDerived } from "./derivedSettle"
 import { fireFieldEventTriggers } from "./fieldEventTriggers"
+import { effectPayLabel, isFreeSummonByNameUsed, resolveHandFreeSummon } from "./handFreeSummon"
 import { getCard, log, opponentOf, suspend } from "./GameState"
 import { moveKourinOriginsTo } from "./keywords/kourin"
 import { refreshLevelAsOverrides } from "./state/continuous"
@@ -28,17 +33,23 @@ export function swapCardWithFieldSpirit(
     incomingCardId: string,
     target: CardInstance,
     posture: "keep" | "refreshed",
-    oldDest: "hand" | "trash",
+    oldDest: "hand" | "trash" | "stayForCombine",
 ): { oldCardId: string } {
     const player = state.players[pid]
     const oldCardId = target.cardId
+    // FCB08-19（CB08-072-2）：ネクサスを【チェンジ】の入れ替え対象にしたときはネクサス領域からスピリット領域へ移す（コア・ソウルコアは個体ごと引き継ぐ）
+    const nexusIdx = player.field.nexuses.findIndex((n) => n.instanceId === target.instanceId)
+    if (nexusIdx !== -1) {
+        player.field.nexuses.splice(nexusIdx, 1)
+        player.field.spirits.push(target)
+    }
     if (oldDest === "hand") {
         player.hand.push(oldCardId)
         moveKourinOriginsTo(state, pid, target, "hand")
     } else if (oldDest === "trash") {
         player.trashCards.push(oldCardId)
         moveKourinOriginsTo(state, pid, target, "trash")
-    } else {
+    } else if (oldDest !== "stayForCombine") {
         unknownCondition("swapCardWithFieldSpirit.oldDest", oldDest)
     }
     target.cardId = incomingCardId
@@ -57,6 +68,7 @@ export function swapCardWithFieldSpirit(
     delete target.stepUsedTurn
     delete target.magicNegateUsedTurn
     delete target.reviveOnDestroyUsedTurn
+    delete target.reviveOnDestroyUsedCount
     delete target.sokuFreeSummonUsedTurn
     delete target.magicFreeUseTurn
     delete target.magicFreeUseCount
@@ -65,15 +77,56 @@ export function swapCardWithFieldSpirit(
     delete target.deckSideCores
 
     refreshLevelAsOverrides(state)
-    notifySwapped(state, pid, target)
+    notifySwapped(state, pid, target, oldDest === "trash" ? "trash" : "hand")
     return { oldCardId }
+}
+
+// 自分のスピリットが入れ替わって場に出たとき、手札/トラッシュ/手元の「召喚/配置できる」すべて（CB07-051・FCB07-12・CB06-074）
+export function ownSpiritSwappedInHandItems(state: GameState, pid: PlayerId, swappedInst: CardInstance, fromZone: "hand" | "trash" = "hand"): CollectedTrigger[] {
+    const items: CollectedTrigger[] = []
+    const queuedUniqueNames = new Set<string>()
+    const scanZone = (zone: "hand" | "trash" | "tegamoto", cards: readonly string[]) => {
+        for (const cardId of cards) {
+            if (zoneSpiritEffectsDisabled(state, cardId)) continue
+            if (zone === "hand" && handCardBanned(state, pid, cardId) !== null) continue
+            if (zone === "trash" && trashCardEffectsDisabled(state, cardId, pid)) continue
+            const effect = getCard(cardId).effects.find((e) => e.kind === "freeSummonFromHand" && e.event === "ownSpiritSwappedIn")
+            if (!effect || effect.kind !== "freeSummonFromHand" || effect.event !== "ownSpiritSwappedIn") continue
+            if (!effect.zones.includes(zone)) continue
+            if (effect.fromZone !== undefined && effect.fromZone !== fromZone) continue
+            if (!matchesTarget(state, pid, swappedInst, effect.subjectFilter)) continue
+            if (effect.oncePerTurnByName && isFreeSummonByNameUsed(state, pid, cardId)) continue
+            if (effect.uniqueByName) {
+                const name = getCard(cardId).name
+                if (queuedUniqueNames.has(name)) continue
+                queuedUniqueNames.add(name)
+            }
+            noteCoverage(effect, "freeSummonFromHand")
+            items.push({
+                key: `handFreeSummonOn:ownSpiritSwappedIn:${zone}:${pid}:${cardId}`,
+                label: effectPayLabel(cardId, zone, effect.pay),
+                frame: {
+                    kind: "action",
+                    selfInstanceId: null,
+                    actorPid: pid,
+                    action: { type: "resolveHandFreeSummon", pid, cardId, zone, pay: effect.pay, ...(effect.oncePerTurnByName ? { oncePerTurnByName: true } : {}) },
+                },
+                run: () => resolveHandFreeSummon(state, pid, cardId, effect.pay, undefined, undefined, zone, undefined, undefined, undefined, effect.oncePerTurnByName),
+            })
+        }
+    }
+    scanZone("hand", state.players[pid].hand)
+    scanZone("trash", state.players[pid].trashCards)
+    scanZone("tegamoto", state.players[pid].tegamoto)
+    return items
 }
 
 // 「相手のスピリットが入れ替わったとき」（CB04-031-1）。入れ替えの途中では解決せず、入れ替えた効果（「〜その後」の続きも含む）を
 // 解決し終えてから解決する。手札からの操作・起動の入れ替えは効果の外で起きるので、行動の終わりに流れる列へ積む
-function notifySwapped(state: GameState, pid: PlayerId, target: CardInstance): void {
+function notifySwapped(state: GameState, pid: PlayerId, target: CardInstance, fromZone: "hand" | "trash"): void {
     const items: CollectedTrigger[] = []
     fireFieldEventTriggers(state, opponentOf(pid), "opponentSpiritSwapped", { pid, inst: target }, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, items)
+    items.push(...ownSpiritSwappedInHandItems(state, pid, target, fromZone))
     if (items.length > 0) holdDerived(state, heldEffectId(state) ?? COST_PAYMENT, items)
 }
 
@@ -108,6 +161,9 @@ export function doHandSwapWithField(
 ): string | null {
     const checked = handSwapCheck(state, pid, handIndex, effectId, targetInstanceId)
     if (typeof checked === "string") return checked
+    const handTaxErr = handCardUseTaxDenial(state, pid, 0)
+    if (handTaxErr) return handTaxErr
+    payHandCardUseTax(state, pid)
 
     const player = state.players[pid]
     const cardId = player.hand[handIndex]!

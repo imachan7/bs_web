@@ -12,7 +12,9 @@ export type CardPick = {
     familyExclude?: FamilyFilter
     color?: Color | Color[]
     allColors?: Color[] // 配列内の色をすべて持つ（多色・6色。CB05-057 Q26265・CB05-059）
+    exactColors?: Color[] // 配列内の色と完全一致する（集合として一致。6色なら6色のみ。CB07-062 Q26286）
     onlyColor?: Color[]
+    minColors?: number // 色数の下限（「2色以上のスピリットカード」。6色も含む。P18-04・Q18109。TargetFilter.minColors と同名・同判定）
     anyOf?: CardPick[]
     noBurst?: true
     hasWhileCombined?: true
@@ -48,6 +50,8 @@ export type CardPick = {
     atLeastTaxedCost?: true
     costVsEventTarget?: "lower" | "higher"
     maxCostAsPaid?: true
+    costEqualsLastDestroyedPlus?: number // 直前の破壊で破壊されたスピリットの合計コスト + この値と等しいコスト（moveCards が cost に置き換える。CB06-028 Q13328）
     sameColorAsPaid?: true
+    exactColorAsPaid?: true // 払ったスピリットの色（合体中はブレイヴ込み）と完全一致する（pay が exactColors へ置き換える。CB07-062 Q26286）
     sameColorAsSelfSymbols?: true
 }

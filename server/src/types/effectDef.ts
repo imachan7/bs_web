@@ -1,7 +1,7 @@
 // カード効果の定義（いつ・どんな条件で・何をするか）。type.ts の肥大化を避けるため 2026-09-12 に切り出した（type.tsがre-export）。
 
 import type {
-    CardPick, Color, EffectAction, EffectPay, FamilyFilter, GrandwalkerPick, Keyword, Phase, ResolvedTargetFilter, SymbolMark, TargetFilter, WhileCombined
+    AuraCondition, CardPick, Color, EffectAction, EffectPay, FamilyFilter, GrandwalkerPick, Keyword, Phase, ResolvedTargetFilter, SymbolMark, TargetFilter, WhileCombined
 } from "../type"
 import type { EffectDefTrigger } from "./effectDefTrigger"
 import type { EffectDefContinuous } from "./effectDefContinuous"
@@ -99,6 +99,7 @@ export type EffectDef =
           from: "any" | "opponent" // 必須。"any"＝一切の効果（BS43-071）、"opponent"＝相手の効果（BS44-012 等）
           condition?: CardPick // 省略時は無条件。指定時は自分のトラッシュに条件に合うカードがある間だけ有効（Q7171：参照のみのため trashFrozen 中も有効）
           grandwalkers?: GrandwalkerPick // 指定時は条件に合う創界神ネクサスがある間だけ有効（G46-17・BS46-10thX01）
+          ownDeckAtLeast?: number // 指定時は自分のデッキが指定枚数以上の間だけ有効（CB08-011）
       }
     | {
           id: string
@@ -129,7 +130,7 @@ export type EffectDef =
           condition?: MagicCondition // 「〜とき、〜する」：使うことはでき、解決の時点で満たさなければこのエントリは発揮しない
           useCondition?: MagicCondition // 「この効果は〜ないと使えない」：使う前に見て、満たさなければ使用できない（解決の時点でも見る。2026-09-26 ユーザー確認）
           requiresSoulCorePayment?: true // 「コストの支払いに[ソウルコア]を使用していたら〜」：ソウルコアを使わない支払いでは何も起きないので、その支払い方では使用できない（BS31-101-2。判定は shared/cost.ts の soulCorePaymentError 1か所。#1138）
-          colorless?: true // このマジックカードの色を無いものとして扱う（BS41-086・Q25536。shared/cost.ts の magicEffectiveColors の1か所だけで読む。軽減やコストの計算には効かない）
+          colorless?: true | { condition: AuraCondition } // このマジックカードの色を無いものとして扱う（BS41-086・Q25536／条件付きは CB07-059・FCB07-14。shared/cost.ts の magicEffectiveColors の1か所だけで読む。軽減やコストの計算には効かない）
       }
     | {
           id: string
@@ -141,6 +142,8 @@ export type EffectDef =
           cost: { discardSelf: true } | { pay: number; reduction: SymbolMark[] } | { present: true } // pay＝【アクセル：コストN(軽減)】のNと軽減（神シンボル "god" も含む）／present＝手札のこのカードを提示して手札に残したまま解決（【アーマー進化】・【ジョグレス進化】）
           alsoFromTrash?: true // トラッシュからでも使用できる（BS42-XX01-1）
           asSpiritEffect?: true // resolveActionにsrcColors=このカードの色／srcType="spirit"を渡す印
+          colorless?: true // この効果（【チェンジ】等）を解決している間だけこのカードの色を無色として扱う（FCB06-4・CB06-011 Q13292・Q13294）
+          oncePerTurnByName?: true // 「この効果はターンに1回しか使えない」（カード名単位。CB07-014・FCB07-2。magicEffectsUsedByName を共用）
           action: EffectAction
       }
     | {
@@ -236,7 +239,10 @@ export type EffectDef =
           id: string
           kind: "kourin" // 《煌臨》／《神煌臨》：手札にあるこのカードを、条件に合う自分のスピリット／アルティメットに同じ状態で重ねる（KOURIN.md §4.5。kourinKind・soul・onto・filter・window は全部必須で、省略時の既定は無い）
           levels: null
-          kourinKind: "normal" | { type: "god"; coreTo: "ownSpirit" | "anySpirit" } // "normal"＝《煌臨》、{ type:"god", coreTo }＝《神煌臨》（自分の創界神ネクサスのコア1個をスピリットに置くことでも重ねられる。BS46-X01 は自他不問 anySpirit、BS46-X05 は自分のみ ownSpirit）
+          kourinKind:
+              | "normal"
+              | { type: "god"; coreTo: "ownSpirit" | "anySpirit" }
+              | { type: "kuroto"; coreTo: "ownSpirit" | "anySpirit"; nexusNameContains: string } // "normal"＝《煌臨》、{ type:"god", coreTo }＝《神煌臨》（BS46-X01 は anySpirit、BS46-X05 は ownSpirit）、{ type:"kuroto", coreTo, nexusNameContains }＝《檀黎斗神煌臨》（CB08-045・Q13576：《神煌臨》としては扱わない）
           soul: KourinSoulPrinted // [ソウルコア]の払い方（トラッシュに置く／ゲームから除外する）
           onto: KourinOnto // 重ねる先の種類。filter.kinds で重ねる先を決める書き方はしない
           filter: TargetFilter // 条件（色・系統・コスト等）

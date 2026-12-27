@@ -570,6 +570,7 @@
         "id": "BS47-RV003-e1",
         "kind": "trashReturnAtStep",
         "step": "end",
+        "turn": "own",
         "maxCount": 1,
         "oncePerTurnByName": true
       },
@@ -588,6 +589,7 @@
           "actions": [
             {
               "type": "heavyExhaust",
+              "pierce": null,
               "count": 1,
               "filter": {
                 "kinds": [

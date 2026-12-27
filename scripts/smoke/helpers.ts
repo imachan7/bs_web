@@ -337,6 +337,11 @@ export function reportMutationAfterSuspend(label: string): void {
     }
 }
 
+// part を1本だけ動かしたときも、落ちたら終了コードを 1 にする（0 のままだと、終了コードで見た確認が素通りする。2026-12-28 に part1908 を見逃した）
+process.on("exit", () => {
+    if (failed > 0 && !(INTERACTIVE)) process.exitCode = 1
+})
+
 // part を1本だけ動かしたときは、上のランナーの報告が無いので、終わるときに残りを出す（全体を回したときは空）
 if (process.env.BS_DEBUG_CHECKS === "1") {
     process.on("exit", () => {
@@ -490,6 +495,7 @@ export function noteHarnessError(partName: string, e: Error): void {
 }
 
 // 全パート実行後にランナー（scripts/smoke.ts）から呼ぶ最終集計。
+// 末尾で呼ぶ part もあるので、落ちていてもここで process.exit しない（残りの part が回らず、CI 1回で失敗が1つずつしか分からなかった。2026-12-28）
 // 対話モードでは合否の基準が変わる（アサーション失敗は想定内。異常だけを落とす）
 export function summary(): void {
     reportLostLookups("最終集計")
@@ -507,18 +513,21 @@ export function summary(): void {
             console.error(
                 `[対話モード] 異常${interactiveAnomalies}件（例外・再開不能・応答拒否）／保存則違反${invariantViolations}件`,
             )
-            process.exit(1)
+            process.exitCode = 1
+            return
         }
         console.log("[対話モード] 異常0件（例外なし・すべての選択待ちが解消・保存則を維持）")
         return
     }
     if (invariantViolations > 0) {
         console.error(`保存則違反が${invariantViolations}件あります（合格${passed}件／失敗${failed}件）`)
-        process.exit(1)
+        process.exitCode = 1
+        return
     }
     if (failed > 0) {
         console.error(`${failed}件の失敗があります（合格${passed}件）`)
-        process.exit(1)
+        process.exitCode = 1
+        return
     }
     console.log(`すべてのチェックに合格しました 🎉（${passed}件）`)
 }

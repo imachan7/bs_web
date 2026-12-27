@@ -2,18 +2,21 @@
 import { nexusKindRules } from "../../../shared/rules/grandwalker"
 import type { CardData, GameAction, GameView, PaySource } from "../../../server/src/type"
 import { accelOf, battlers, ownHandKeyword, onlyColors, magicEffectsOf } from "../../../shared/rules"
+import { isChangeEntry } from "../../../shared/rules/targetFilter"
 import { handUsageOptions, handUseDenialReason, tegamotoUsageOptions, trashKourinOptions, type HandUsageOption } from "../../../shared/rules/handUsage"
 import type { SummonMode } from "../../../shared/rules/summonModes"
 import { magicUseTiming } from "../../../shared/magicTiming"
 import { canDirectAttack, effectiveCost, master, matchesDirectedAttackFilter, showToast } from "../renderer"
 import { summonPayOffOptions } from "../../../shared/summonPayOff"
 import { summonPreludeSpecs, type SummonPreludeTarget } from "../../../shared/rules/summonPrelude"
-import { exReductionSymbolsFor, type ExReductionGroup, payableFieldCores, payingMillDeckCountAffordable, payingStageNeeds, summonExtraDiscardPlan } from "./paying"
+import { exReductionSymbolsFor, type ExReductionGroup, payableFieldCores, payingMillDeckCountAffordable, payingStageNeeds, summonExtraDiscardPlan, summonExtraExcludePlan } from "./paying"
+import { extraExcludeHasChoice, pickAutoSummonExtraExclude } from "../../../shared/rules/summonExtraExclude"
 import { canAltSummonFromHand, flashHandSummonKind, isSokuHandSummon, isSoulSokuSummon, attackTollTotal, attackHandDiscardRequirement, attackSelfCoreToll, blockSelfCoreToll, attackPayTollCount, instMinLevelCores, payAssistCandidates, placedCoresForSummon, summonLevelCostBonus, summonLv1Lock, summonLevels, summonMinCores, timedContentsOn } from "../../../shared/rules"
 import { canCastMagicBySoulCoreOnly, canPayNexusCostByMill, canPayNexusCostByReserveOneCore, canPaySummonCostByHandDiscard, exTrashReductionCandidateIndices, handAbilityEffectiveCost, hasSummonSoulCoreAsTwo, onSummonMovesReserveSoulCore, selfMillDeckSpec, soulCorePaymentChoosable, summonSurcharge } from "../../../shared/cost"
 import { braveCombineCandidates, canBattleSwapSummon, isSummonableCardType } from "../../../shared/summon"
 import { blockFieldCoreTollCount, blockPayCost } from "../../../shared/block"
 import { oppReservePayAllowance } from "../../../shared/rules/oppReservePay"
+import { changeOppReservePayAllowance } from "../../../shared/rules/handAbilityCost"
 import { startChoicePaying, assignPayCore } from "./payInput"
 import { fillFromReserve, fillReserve, initStagedPay, togglePayPreludeByInstance } from "./payStages"
 import { stepCoreAlloc } from "./coreAllocSheet"
@@ -134,6 +137,7 @@ export function sendPlay(
     extraDiscardHandIndices?: number[], // kind:"summonExtraDiscard"（X13-12）：召喚の追加コストで破棄する手札
     reserveOneCorePay?: boolean, // BS42-095：リザーブのコア1個をトラッシュに置いて配置
     payAllCost?: number, // F47-33：「payAllCostコストで召喚コストすべてを支払う」を選んだときの額
+    extraExcludeTrashIndices?: number[], // kind:"summonExtraExclude"（CB06-041）：召喚の追加コストでゲームから除外するトラッシュのカード
 ): void {
     const tg = fromTegamoto === true ? { fromTegamoto: true as const } : {}
     const effectiveType: CardData["type"] = asMagic === true ? "magic" : cardType
@@ -150,6 +154,7 @@ export function sendPlay(
             ...(substituteInstanceId ? { substituteInstanceId } : {}),
             ...(discardHandIndices ? { discardHandIndices } : {}),
             ...(extraDiscardHandIndices && extraDiscardHandIndices.length > 0 ? { extraDiscardHandIndices } : {}),
+            ...(extraExcludeTrashIndices && extraExcludeTrashIndices.length > 0 ? { extraExcludeTrashIndices } : {}),
             ...(braveTargetInstanceId ? { braveTargetInstanceId } : {}),
             ...(altSummonNexusInstanceIds ? { altSummonNexusInstanceIds } : {}),
             ...(shinsokuAssistInstanceIds && shinsokuAssistInstanceIds.length > 0 ? { shinsokuAssistInstanceIds } : {}),
@@ -198,8 +203,20 @@ export function magicRequiresSoulCore(v: GameView, card: CardData, requestedTimi
     return magicEffectsOf(card, v, v.you).some((e) => e.timing === timing && e.requiresSoulCorePayment === true)
 }
 
+// トラッシュ一覧の候補インデックスを同一カード単位のグループにまとめる（《継召》・summonExtraExclude 共用）
+function groupTrashIndices(trash: readonly string[], indices: readonly number[]): ExReductionGroup[] {
+    const groups: ExReductionGroup[] = []
+    for (const idx of indices) {
+        const trashCardId = trash[idx]!
+        const group = groups.find((g) => g.trashCardId === trashCardId)
+        if (group) group.indices.push(idx)
+        else groups.push({ trashCardId, indices: [idx], count: 0 })
+    }
+    return groups
+}
+
 // トラッシュ一覧の「召喚」ボタンから支払い画面を開く（F8：BS31-088-2 の summonFromTrash）
-export function startTrashSummon(trashIndex: number, extraDiscard?: number[]): void {
+export function startTrashSummon(trashIndex: number, extraDiscard?: number[], extraExclude?: number[]): void {
     if (!view || view.pendingChoice) return
     if (!view.trashSummonable?.includes(trashIndex)) return
     const cardId = view.players[view.you].trashCards[trashIndex]
@@ -229,7 +246,21 @@ export function startTrashSummon(trashIndex: number, extraDiscard?: number[]): v
             eligible: discardPlan.eligible,
             count: discardPlan.count,
             picked: [],
-            resume: (picked) => startTrashSummon(trashIndex, picked),
+            resume: (picked) => startTrashSummon(trashIndex, picked, extraExclude),
+        }
+        rerender()
+        return
+    }
+    // kind:"summonExtraExclude"（CB06-041）：トラッシュからゲームから除外するカードを選ぶ（選ぶ余地が無ければ選ばずに進む）
+    const excludePlan = summonExtraExcludePlan(view, card, [trashIndex])
+    if (excludePlan !== null && extraExclude === undefined && extraExcludeHasChoice(view, view.you, card, excludePlan.eligible, excludePlan.count)) {
+        ui.exReductionSelect = {
+            kind: "extraExclude",
+            handIndex: -1,
+            cardId,
+            requiredCount: excludePlan.count,
+            groups: groupTrashIndices(view.players[view.you].trashCards, excludePlan.eligible),
+            resume: (picked) => startTrashSummon(trashIndex, extraDiscard, picked),
         }
         rerender()
         return
@@ -238,6 +269,7 @@ export function startTrashSummon(trashIndex: number, extraDiscard?: number[]): v
         handIndex: trashIndex,
         fromTrash: true,
         ...(discardPlan !== null ? { extraDiscardHandIndices: extraDiscard ?? discardPlan.eligible.slice(0, discardPlan.count) } : {}),
+        ...(excludePlan !== null ? { extraExcludeTrashIndices: extraExclude ?? (pickAutoSummonExtraExclude(view, view.you, card, excludePlan.eligible, excludePlan.count) ?? excludePlan.eligible) } : {}),
         ...(reserveOnlyTrash ? { reserveOnlySummon: true as const } : isFreeFlashTrash ? {} : { requiresSoulCore: true as const }),
         assigned: {},
         discardHandIndices: [],
@@ -253,7 +285,7 @@ export function startTrashSummon(trashIndex: number, extraDiscard?: number[]): v
 }
 
 // 軽減後コスト（+維持コア）がリザーブで足りるなら即送信、足りなければ支払いモードを開始する
-export function tryPlay(handIndex: number, card: CardData, targetInstanceId: string | undefined, level?: number, substituteInstanceId?: string, braveTargetInstanceId?: string, altSummonNexusInstanceIds?: string[], exReductionTrashIndices?: number[], soulOnlyDeclined?: boolean, soulWaiver?: boolean, fromTegamoto?: boolean, cores?: number, asMagic?: boolean, useOptionalCost?: number, mode?: SummonMode, extraDiscard?: number[], discardPay?: number[], payAllCost?: number): void {
+export function tryPlay(handIndex: number, card: CardData, targetInstanceId: string | undefined, level?: number, substituteInstanceId?: string, braveTargetInstanceId?: string, altSummonNexusInstanceIds?: string[], exReductionTrashIndices?: number[], soulOnlyDeclined?: boolean, soulWaiver?: boolean, fromTegamoto?: boolean, cores?: number, asMagic?: boolean, useOptionalCost?: number, mode?: SummonMode, extraDiscard?: number[], discardPay?: number[], payAllCost?: number, extraExclude?: number[]): void {
     if (!view) return
     const reserveOnlySummon = (mode?.kind === "soku" || mode?.kind === "flashSummon") && !view.isFlashTiming ? true : undefined
     const actAsMagic = asMagic === true || card.type === "magic"
@@ -304,13 +336,7 @@ export function tryPlay(handIndex: number, card: CardData, targetInstanceId: str
             onlyColors(master(trash[i]!).symbol).some((c) => card.reduction.includes(c)),
         )
         if (useful.length > 0) {
-            const groups: ExReductionGroup[] = []
-            for (const idx of useful) {
-                const trashCardId = trash[idx]!
-                const group = groups.find((g) => g.trashCardId === trashCardId)
-                if (group) group.indices.push(idx)
-                else groups.push({ trashCardId, indices: [idx], count: 0 })
-            }
+            const groups = groupTrashIndices(trash, useful)
             ui.targeting = null
             ui.awakenTarget = null
             ui.paying = null
@@ -318,7 +344,7 @@ export function tryPlay(handIndex: number, card: CardData, targetInstanceId: str
             ui.battleSwapSummon = null
             ui.braveSummonSelect = null
             ui.altSummonSelect = null
-            ui.exReductionSelect = { handIndex, ...tg, cardId: card.cardId, ...(targetInstanceId ? { targetInstanceId } : {}), phase: "ask", groups }
+            ui.exReductionSelect = { kind: "exReduction", handIndex, ...tg, cardId: card.cardId, ...(targetInstanceId ? { targetInstanceId } : {}), phase: "ask", groups }
             rerender()
             return
         }
@@ -468,13 +494,34 @@ export function tryPlay(handIndex: number, card: CardData, targetInstanceId: str
             return
         }
     }
+    // kind:"summonExtraExclude"（CB06-041）：トラッシュからゲームから除外するカードを選ぶ（選ぶ余地が無ければ選ばずに進む）
+    const excludePlan = actAsMagic ? null : summonExtraExcludePlan(view, card, exReductionTrashIndices)
+    if (excludePlan !== null && extraExclude === undefined && extraExcludeHasChoice(view, view.you, card, excludePlan.eligible, excludePlan.count)) {
+        ui.targeting = null
+        ui.braveSummonSelect = null
+        ui.altSummonSelect = null
+        ui.soulCoreOnlySelect = null
+        ui.magicConfirm = null
+        ui.extraDiscardPick = null
+        ui.exReductionSelect = {
+            kind: "extraExclude",
+            handIndex,
+            ...tg,
+            cardId: card.cardId,
+            requiredCount: excludePlan.count,
+            groups: groupTrashIndices(view.players[view.you].trashCards, excludePlan.eligible),
+            resume: (picked) => tryPlay(handIndex, card, targetInstanceId, level, substituteInstanceId, braveTargetInstanceId, altSummonNexusInstanceIds, exReductionTrashIndices, soulOnlyDeclined, soulWaiver, fromTegamoto, cores, asMagic, useOptionalCost, mode, extraDiscard, discardPay, payAllCost, picked),
+        }
+        rerender()
+        return
+    }
     // waiver配置は維持コア1個を[ソウルコア]が担うため、通常コアはコストぶんだけで足りる
     if (soulWaiver === true && !soulPaymentChoosable && extraDiscard === undefined && discardPay === undefined && oppReserveAllowance === 0 && ui.payMode === "auto" && !altAvailable && soulInReserve && reserve - 1 >= cost) {
-        sendPlay(card.type, handIndex, targetInstanceId, undefined, undefined, substituteInstanceId, undefined, undefined, braveTargetInstanceId, altSummonNexusInstanceIds, undefined, exReductionTrashIndices, undefined, true, undefined, fromTegamoto, undefined, asMagic, undefined, useOptionalCost, undefined, mode, undefined, undefined, undefined, payAllCost)
+        sendPlay(card.type, handIndex, targetInstanceId, undefined, undefined, substituteInstanceId, undefined, undefined, braveTargetInstanceId, altSummonNexusInstanceIds, undefined, exReductionTrashIndices, undefined, true, undefined, fromTegamoto, undefined, asMagic, undefined, useOptionalCost, undefined, mode, undefined, undefined, undefined, payAllCost, extraExclude)
         return
     }
     if (!chooseInSheet && ui.payMode === "auto" && !altAvailable && !requiresSoulCore && !soulPaymentChoosable && extraDiscard === undefined && discardPay === undefined && oppReserveAllowance === 0 && soulWaiver !== true && (!isSoulSoku || soulInReserve) && reserve - (soulInReserve ? 1 : 0) >= (isSoulSoku ? cost - 1 : cost) + maintain) {
-        sendPlay(card.type, handIndex, targetInstanceId, reserveOnlySummon === true ? [] : undefined, level, substituteInstanceId, undefined, undefined, braveTargetInstanceId, altSummonNexusInstanceIds, undefined, undefined, isSoulSoku ? true : undefined, reserveOnlySummon === true ? false : undefined, undefined, fromTegamoto, cores, asMagic, undefined, useOptionalCost, undefined, mode, undefined, undefined, undefined, payAllCost)
+        sendPlay(card.type, handIndex, targetInstanceId, reserveOnlySummon === true ? [] : undefined, level, substituteInstanceId, undefined, undefined, braveTargetInstanceId, altSummonNexusInstanceIds, undefined, undefined, isSoulSoku ? true : undefined, reserveOnlySummon === true ? false : undefined, undefined, fromTegamoto, cores, asMagic, undefined, useOptionalCost, undefined, mode, undefined, undefined, undefined, payAllCost, extraExclude)
         return
     }
     // コアが足りない、または代替コストを選べる → 支払いモードを開始（他のモードは排他的に解除する）
@@ -498,6 +545,7 @@ export function tryPlay(handIndex: number, card: CardData, targetInstanceId: str
         assigned: {}, 
         discardHandIndices: discardPay ?? [],
         ...(discardPlan !== null ? { extraDiscardHandIndices: extraDiscard ?? discardPlan.eligible.slice(0, discardPlan.count) } : {}),
+        ...(excludePlan !== null ? { extraExcludeTrashIndices: extraExclude ?? (pickAutoSummonExtraExclude(view, view.you, card, excludePlan.eligible, excludePlan.count) ?? excludePlan.eligible) } : {}),
         millPay: 0,
         shinsokuAssistInstanceIds: [],
         ...(exReductionTrashIndices && exReductionTrashIndices.length > 0 ? { exReductionTrashIndices } : {}),
@@ -591,7 +639,7 @@ export function onHandAbilityClick(handIndex: number, effectId: string): void {
         accelOf(view, view.you, cardId, "hand").find((e) => e.id === effectId) ??
         card.effects.find((e) => e.kind === "handActivated" && e.id === effectId)
     if (effect && effect.kind === "handActivated" && "pay" in effect.cost) {
-        const cost = handAbilityEffectiveCost(view, view.you, effect.cost.pay, effect.cost.reduction, card, "hand")
+        const cost = handAbilityEffectiveCost(view, view.you, effect.cost.pay, effect.cost.reduction, card, "hand", isChangeEntry(effect) ? "change" : "accel")
         ui.targeting = null
         ui.awakenTarget = null
         ui.battleSwapSummon = null
@@ -603,6 +651,12 @@ export function onHandAbilityClick(handIndex: number, effectId: string): void {
         ui.soulSwapSelect = null
         ui.combineBrave = null
         ui.paying = { handIndex, forHandAbility: { effectId, need: cost }, assigned: {}, discardHandIndices: [], millPay: 0, shinsokuAssistInstanceIds: [] }
+        const oppAllowance = isChangeEntry(effect) ? changeOppReservePayAllowance(view, view.you, card) : 0
+        if (oppAllowance > 0) {
+            const me = view.players[view.you]
+            const ownReserve = me.reserve - (me.soulCore?.zone === "reserve" ? 1 : 0)
+            ui.paying.oppReserveCores = Math.min(oppAllowance, cost, Math.max(0, cost - ownReserve))
+        }
         initStagedPay(view, ui.paying, { forceCostStage: true })
         rerender()
         return

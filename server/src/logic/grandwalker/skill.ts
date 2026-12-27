@@ -13,11 +13,64 @@ import { resolveAction } from "../EffectModules"
 import { findInstanceAnywhere, getCard, log, opponentOf, pushResumeFrames } from "../GameState"
 import { fireFieldEventTriggers, notifyHandDiscardedByEffect, queueHandReduced } from "../fieldEventTriggers"
 import { tryFreeSummonOnHandDiscard } from "../handFreeSummon"
-import { claimOnce, isOncePerBattleUsed } from "../oncePerTurn"
+import { claimOnce, isOncePerBattleUsed, isOnceUsed, markOnceUsed } from "../oncePerTurn"
 import { refreshLevelAsOverrides } from "../state/continuous"
 import { requestCardChoice, requestChoice } from "../targeting"
 
 type ActivatedSkill = Extract<CardData["effects"][number], { kind: "activated" }>
+type FieldEventDomain = Extract<CardData["effects"][number], { kind: "fieldEvent" }>
+
+// 【神域】の action から自身（創界神ネクサス）のコアをボイドに置く支払いだけを外し、本体（then）を取り出す（FP18-1）
+function domainBodyWithoutCoreCost(action: EffectAction): EffectAction | null {
+    if (
+        action.type === "pay" &&
+        action.cost.type === "takeGrandwalkerCores" &&
+        action.cost.pick.self === true &&
+        action.cost.to === "void"
+    ) {
+        return action.then
+    }
+    return null
+}
+
+// 創界神ネクサス gw のコアが coresDelta 個減った状態で、useGrandwalkerDomain（paidBy:"treatedAsPaid"）により発揮できる【神域】の一覧。
+// 元の【神域】のターン1回記録（triggeredUsedTurn）と Lv・無効化・後半の成立を通常と同じ判定で見る（FP18-1・Q19012）
+export function usableGrandwalkerDomains(
+    state: GameState,
+    pid: PlayerId,
+    gw: CardInstance,
+    coresDelta: number,
+    domainAction: Extract<EffectAction, { type: "useGrandwalkerDomain" }>,
+    eventTargetId: string | undefined,
+    canResolve: (
+        state: GameState,
+        owner: PlayerId,
+        self: CardInstance | null,
+        action: EffectAction,
+        srcColors: Color[] | undefined,
+        srcType: CardType | undefined,
+        eventTargetId?: string,
+    ) => boolean,
+): FieldEventDomain[] {
+    const afterGw: CardInstance = coresDelta === 0 ? gw : { ...gw, cores: Math.max(0, gw.cores - coresDelta) }
+    const lv = currentLevel(afterGw).level
+    const gwCard = getCard(gw.cardId)
+    if (effectStoppedFor(state, pid, gwCard, afterGw) || afterGw.effectsDisabledContinuous) return []
+    const gwColors = instColors(gw)
+    const out: FieldEventDomain[] = []
+    for (const e of gwCard.effects) {
+        if (e.kind !== "fieldEvent" || (e as GrandwalkerEffectDef).ability !== "domain") continue
+        if (!effectActiveAtLevel(e.levels, lv)) continue
+        if (e.oncePerTurn && isOnceUsed(state, pid, gw, e, "triggeredUsedTurn")) continue
+        const body = domainBodyWithoutCoreCost(e.action)
+        if (body === null) continue
+        // 「アルティメット」を「スピリット」に読み替えて発揮する指定（LM18-04）のときは、対象にアルティメットを含む【神域】のみ
+        if (domainAction.replaceUltimateWithSpirit === true && !e.subjectFilter?.kinds?.includes("ultimate")) continue
+        if (!canResolve(state, pid, afterGw, body, gwColors, "nexus", eventTargetId)) continue
+        out.push(e)
+    }
+    return out
+}
 
 // exactPrintedCount=true の支払いを含む【神技】（BS46-X09【神技：3/5】）は、実際にコアを置かないと
 // どちらの数値かが決まらないため、BS44-CP01 の「置いたものとして発揮する」では発揮できない（Q22913）
@@ -27,6 +80,44 @@ function hasExactPrintedGrandwalkerCores(action: EffectAction): boolean {
     if (action.type === "sequence") return action.actions.some(hasExactPrintedGrandwalkerCores)
     if (action.type === "chooseActionMode") return action.modes.some((m) => m.actions.some(hasExactPrintedGrandwalkerCores))
     return false
+}
+
+// 「コアN個をボイドに置いたものとして」（treatedCount=N）で発揮できる形へ【神技】の action を絞る。
+// 印刷個数がちょうどNの支払いを含むモードだけを残す（【神技：3/5】は3個側だけ。LM18-01・Q19005）。
+// 個数指定なし（null）は従来どおり exactPrintedCount を含む【神技】を丸ごと外す（Q22913）
+export function pruneSkillActionForTreatedCount(action: EffectAction, treatedCount: number | null): EffectAction | null {
+    if (treatedCount === null) return hasExactPrintedGrandwalkerCores(action) ? null : action
+    if (action.type === "chooseActionMode") {
+        const modes = action.modes.filter((m) => m.actions.some((a) => printedSkillCount(a) === treatedCount))
+        if (modes.length === 0) return null
+        if (modes.length === 1) {
+            const acts = modes[0]!.actions
+            return acts.length === 1 ? acts[0]! : { type: "sequence", actions: acts }
+        }
+        return { ...action, modes }
+    }
+    if (action.type === "sequence") {
+        const acts: EffectAction[] = []
+        let matched = false
+        for (const a of action.actions) {
+            if (!hasExactPrintedGrandwalkerCores(a) && printedSkillCount(a) === null && a.type !== "chooseActionMode") {
+                acts.push(a)
+                continue
+            }
+            const pruned = pruneSkillActionForTreatedCount(a, treatedCount)
+            if (pruned === null) return null
+            matched = true
+            acts.push(pruned)
+        }
+        if (!matched) return null
+        return { ...action, actions: acts }
+    }
+    if (action.type === "pay") {
+        if (paysGrandwalkerCores(action.cost)) return printedSkillCount(action.cost) === treatedCount ? action : null
+        const then = pruneSkillActionForTreatedCount(action.then, treatedCount)
+        return then === null ? null : { ...action, then }
+    }
+    return printedSkillCount(action) === treatedCount ? action : null
 }
 
 // 【神技】の action から grandwalkerCores の支払いだけを外し、後半（then）の成立判定に渡せる形にする
@@ -44,6 +135,7 @@ export function usableGrandwalkerSkills(
     gw: CardInstance,
     coresDelta: number,
     canResolve: (state: GameState, owner: PlayerId, self: CardInstance | null, action: EffectAction, srcColors: Color[] | undefined, srcType: CardType | undefined) => boolean,
+    treatedCount: number | null,
 ): ActivatedSkill[] {
     const afterGw: CardInstance = coresDelta === 0 ? gw : { ...gw, cores: Math.max(0, gw.cores - coresDelta) }
     const lv = currentLevel(afterGw).level
@@ -71,8 +163,9 @@ export function usableGrandwalkerSkills(
         }
         if (e.oncePerBattle && isOncePerBattleUsed(state, gw, e.id)) continue
         if (e.oncePerGameByKeyword !== undefined && state.players[pid].usedOncePerGameKeywords?.includes(e.oncePerGameByKeyword)) continue
-        if (hasExactPrintedGrandwalkerCores(e.action)) continue
-        if (!canResolve(state, pid, afterGw, skillBodyWithoutCoreCost(e.action), gwColors, "nexus")) continue
+        const pruned = pruneSkillActionForTreatedCount(e.action, treatedCount)
+        if (pruned === null) continue
+        if (!canResolve(state, pid, afterGw, skillBodyWithoutCoreCost(pruned), gwColors, "nexus")) continue
         out.push(e)
     }
     return out
@@ -135,14 +228,14 @@ const useGrandwalkerSkillHandler: ActionHandler<"useGrandwalkerSkill"> = (ctx, a
         state.effectFizzled = true
         return
     }
-    const skills = usableGrandwalkerSkills(state, owner, gw, 0, canPayResolve)
+    const skills = usableGrandwalkerSkills(state, owner, gw, 0, canPayResolve, action.treatedCount)
     if (skills.length === 0) {
         log(state, `${sourceName}：${getCard(gw.cardId).name}に発揮できる【神技】がなかった。`)
         state.effectFizzled = true
         return
     }
     const labelOf = (e: ActivatedSkill): string => {
-        const printed = printedSkillCount(e.action)
+        const printed = action.treatedCount ?? printedSkillCount(e.action)
         const lvText = e.levels === null ? "" : `Lv${e.levels.join("・")}`
         return `${lvText}【神技${printed !== null ? `：${printed}` : ""}】`
     }
@@ -171,8 +264,72 @@ const useGrandwalkerSkillHandler: ActionHandler<"useGrandwalkerSkill"> = (ctx, a
         state.effectFizzled = true
         return
     }
+    const pruned = pruneSkillActionForTreatedCount(chosen.action, action.treatedCount)
+    if (pruned === null) {
+        state.effectFizzled = true
+        return
+    }
+    log(state, `${state.players[owner].name}は${getCard(gw.cardId).name}の${labelOf(chosen)}をコア${action.treatedCount !== null ? `${action.treatedCount}個` : ""}をボイドに置いたものとして発揮した。`)
+    executeActivatedEffect(state, owner, gw, gw, { ...chosen, action: pruned }, { grandwalkerCoresTreatedAsPaid: true })
+}
+
+const useGrandwalkerDomainHandler: ActionHandler<"useGrandwalkerDomain"> = (ctx, action) => {
+    const { state, owner, self, sourceName, chosenOption } = ctx
+    if (action.paidBy !== "treatedAsPaid") {
+        throw new Error(`useGrandwalkerDomain: 未対応の paidBy (${String(action.paidBy)})`)
+    }
+    const gw =
+        action.targetGrandwalkerId !== undefined
+            ? state.players[owner].field.grandwalkers.find((g) => g.instanceId === action.targetGrandwalkerId)
+            : undefined
+    if (gw === undefined) {
+        log(state, `${sourceName}：対象の創界神ネクサスが場になかった。`)
+        state.effectFizzled = true
+        return
+    }
+    const domains = usableGrandwalkerDomains(state, owner, gw, 0, action, ctx.targetInstanceId, canPayResolve)
+    if (domains.length === 0) {
+        log(state, `${sourceName}：${getCard(gw.cardId).name}に発揮できる【神域】がなかった。`)
+        state.effectFizzled = true
+        return
+    }
+    const labelOf = (e: FieldEventDomain): string => {
+        const lvText = e.levels === null ? "" : `Lv${e.levels.join("・")}`
+        return `${lvText}【神域】`
+    }
+    let chosen: FieldEventDomain | undefined
+    if (domains.length === 1) {
+        chosen = domains[0]
+    } else if (chosenOption !== undefined) {
+        chosen = domains.find((e) => labelOf(e) === chosenOption || e.id === chosenOption)
+    } else if (state.interactiveTargets) {
+        requestChoice(
+            state,
+            owner,
+            `${sourceName}：${getCard(gw.cardId).name}のどの【神域】を発揮しますか？`,
+            [],
+            false,
+            action,
+            self,
+            "option",
+            domains.map(labelOf),
+        )
+        return
+    } else {
+        chosen = domains[0]
+    }
+    if (chosen === undefined) {
+        state.effectFizzled = true
+        return
+    }
+    const body = domainBodyWithoutCoreCost(chosen.action)
+    if (body === null) {
+        state.effectFizzled = true
+        return
+    }
+    if (chosen.oncePerTurn) markOnceUsed(state, owner, gw, chosen, "triggeredUsedTurn")
     log(state, `${state.players[owner].name}は${getCard(gw.cardId).name}の${labelOf(chosen)}をコアをボイドに置いたものとして発揮した。`)
-    executeActivatedEffect(state, owner, gw, gw, chosen, { grandwalkerCoresTreatedAsPaid: true })
+    resolveAction(state, owner, gw, body, ctx.targetInstanceId, instColors(gw), "nexus", undefined, undefined, gw.cardId, undefined, undefined, gw.instanceId)
 }
 
 // BS46-X10 創界神ヘラ【神技：4】：手札から対象カードを任意で破棄し（Q22915）、そのカードの
@@ -443,6 +600,7 @@ const handlers = {
     grandwalkerCores: grandwalkerCoresHandler,
     grandwalkerSkillActivated: grandwalkerSkillActivatedHandler,
     useGrandwalkerSkill: useGrandwalkerSkillHandler,
+    useGrandwalkerDomain: useGrandwalkerDomainHandler,
     discardAndFireSummonAsSkill: discardAndFireSummonAsSkillHandler,
     finishHandDiscardNotifyInternal: finishHandDiscardNotifyInternalHandler,
     negateActiveMagicOrAccel: negateActiveMagicOrAccelHandler,

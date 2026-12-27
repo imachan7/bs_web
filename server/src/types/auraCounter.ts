@@ -35,6 +35,7 @@ export type AuraCounter =
     | "ownRestedNexuses" // AuraCounter版＝継続オーラ用。EffectCounterの同名軸と同じ判定（自分の疲労状態のネクサス数）
     | "targetSameFamilyOwn" // AuraCounter版＝継続オーラ用。対象（targetInst）と系統を1つ以上共有する自分のスピリット数（対象自身も数える）
     | "readyEnemies" // AuraCounter版＝継続オーラ用。EffectCounterの同名軸と同じ判定（相手フィールドの回復状態スピリット数）
+    | "ownTrashCores" // AuraCounter版＝継続オーラ用。EffectCounterの同名軸と同じ判定（自分のトラッシュのコア数。P18-06）
     | "opponentTrashCores" // AuraCounter版＝継続オーラ用。EffectCounterの同名軸と同じ判定（相手のトラッシュのコア数。selfBuff由来はowner基準で対象に依らない）
     | "opponentReserveTrashCores" // 相手のリザーブとトラッシュのコア数の合計（BS24-X04「相手のリザーブ/トラッシュのコア1個につき」）
     | "ownBraveSpirits" // AuraCounter版＝継続オーラ用。EffectCounterの同名軸と同じ判定（自分フィールドのスピリット状態のブレイヴ数）
@@ -50,4 +51,5 @@ export type AuraCounter =
     | { ownKeyword: Keyword | Keyword[] } // 自分フィールドで指定キーワードを持つスピリット数（EffectCounterの同名軸と同じ判定）
     | { ownFieldMagics: { typeTag?: string } } // 自分フィールドに残っているマジック（field.magics）で条件に合う枚数（BSC23-048-2）
     | { ownTegamotoCards: CardPick } // 自分の手元で pick に合うカードの枚数（EffectCounterの同名軸と同じ判定。BS37-065）
+    | { ownDistinctNameSpirits: TargetFilter } // 絞り込みに合う自分のスピリットの異なるカード名数（EffectCounterの同名軸と同じ判定。CB08-049）
     | { enemyCost: { max?: number; min?: number } }

@@ -49,8 +49,11 @@ export type MoveCardsSummonAction = MoveCardsCommon & MoveCardsCount & {
     pendingZone?: Runtime<"hand" | "trash" | "fieldMagic" | "tegamoto" | "burst"> // 内部用。alsoFrom のゾーン決定後に付ける
     dest: "summon" | "summonOrPlace"
     slotPicked?: Runtime<(number | null)[]>
+    slotZones?: Runtime<("hand" | "trash" | "tegamoto" | "revealed" | null)[]> // 内部用。alsoFrom つき picks で各枠を選んだ置き場
+    slotZonePending?: Runtime<"hand" | "trash" | "tegamoto"> // 内部用。alsoFrom つき picks で置き場確認後に絞る置き場
     slotAsking?: Runtime<true> // 内部用。枠の選択待ちからの再開（スキップ＝chosenCardIndex 無しを、最初の入口と区別する）
     picksQueue?: Runtime<string[]>
+    picksQueueZones?: Runtime<("hand" | "trash" | "tegamoto" | "revealed")[]> // 内部用。picksQueue の各カードを取り出す置き場
     askAll?: true
     ignoreSummonCondition?: true
     tensho?: "asIfDone" | "none"
@@ -78,6 +81,8 @@ export type MoveCardsSummonAction = MoveCardsCommon & MoveCardsCount & {
     revealCostModAsking?: Runtime<true> // 内部用。keywordRevealCostMod の選択待ちからの再開を示す
     revealCostModDone?: Runtime<true> // 内部用。keywordRevealCostMod の割り込みを終えたことを示す
     keywordPayRewriteDecided?: Runtime<true> // 内部用。【フレンド】の「コストを支払わずに」を有償に変更するかを決めた印（BSC33-052-1。変更したときは pay が有償の支払いに差し替わり、変更しなかったときは pay:"free" のままこの印だけ付く。未設定＝まだ決めていないので解決の入口で選ぶ前に聞く）
+    perCardDests?: ("summon" | "hand" | "trash")[] // FCB06-24（CB06-XX01・Q23779）：オープンした該当カードを1枚ずつ「召喚する／手札に加える／破棄する」から選ぶ
+    perCardPicked?: Runtime<{ index: number; dest: "summon" | "hand" | "trash" }[]> // 内部用。perCardDests で選び終わったカードと行き先の組
 } & (
     // 召喚の枝では pay を必須にする（省略による無償召喚への既定フォールバックを型で塞ぐ）。
     // 無償召喚を「本来のコストを支払ったものとして」扱う欄（BS36-X01・Q5935）は
@@ -87,9 +92,11 @@ export type MoveCardsSummonAction = MoveCardsCommon & MoveCardsCount & {
 ) & (
     // picks＝枠ごとに異なる絞り込みで1枚ずつ選ぶ。picksOptional＝枠ごとに「選ばない」も選べる
     // （「〜1枚ずつを〜召喚できる」は「できる」が1枚ずつにかかる。BS38-CP08、2026-12-19 ユーザー確認 #1544）。
-    // picks 無しの picksOptional は読まれず無言で消える組み合わせなので書けなくする
-    | { picks?: CardPick[]; picksOptional?: never }
-    | { picks: CardPick[]; picksOptional: true }
+    // requireAllPicks＝すべての枠に重複なく対象が揃わなければ発揮・支払い自体できない（FCB08-9・CB08-039 Q13568）。
+    // picks 無しの picksOptional / requireAllPicks は読まれず無言で消える組み合わせなので書けなくする
+    | { picks?: CardPick[]; picksOptional?: never; requireAllPicks?: never }
+    | { picks: CardPick[]; picksOptional: true; requireAllPicks?: never }
+    | { picks: CardPick[]; picksOptional?: never; requireAllPicks: true }
 )
 
 export type MoveCardsOtherAction = MoveCardsCommon & MoveCardsCount & {

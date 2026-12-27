@@ -6,7 +6,7 @@ import { card } from "../cardDb"
 import { noteCoverage } from "../coverage"
 import { currentLevel, effectSources } from "./level"
 import { entryActive } from "./effectStop"
-import { cardColorsInZone, cardHasTeam, hasKeyword, isVanillaCard } from "./level"
+import { cardColorsInZone, cardHasTeam, hasAtLeastColors, hasKeyword, isOnlyColor, isVanillaCard } from "./level"
 import { cardFamilies, cardHasFamily } from "./keywordState"
 import { isMagicCard } from "./magicAs"
 import { isImajinBrave } from "./imajin"
@@ -84,10 +84,14 @@ export function matchesPick(id: string, pick: CardPick | undefined, costOverride
         const cols = cardColorsInZone(c, zone)
         if (!pick.allColors.every((col) => cols.includes(col))) return false
     }
-    if (pick.onlyColor !== undefined) {
+    if (pick.exactColors !== undefined) {
         const cols = cardColorsInZone(c, zone)
-        if (cols.length !== 1 || !pick.onlyColor.includes(cols[0]!)) return false
+        const want = [...new Set(pick.exactColors)]
+        if (cols.length !== want.length || !want.every((col) => cols.includes(col))) return false
     }
+    if (pick.onlyColor !== undefined && !isOnlyColor(cardColorsInZone(c, zone), pick.onlyColor)) return false
+    // minColors は印刷色数で見る（手札で無色として扱う6色カードも「2色以上」に当たる。P18-04・Q18109）
+    if (pick.minColors !== undefined && !hasAtLeastColors(c.colors, pick.minColors)) return false
     if (pick.anyOf !== undefined && !pick.anyOf.some((p) => matchesPick(id, p, costOverride, selfCardId, board, pid, zone))) return false
     if (pick.noBurst === true && c.effects.some((e) => e.kind === "burst")) return false
     if (pick.hasWhileCombined === true && !c.effects.some((e) => "whileCombined" in e && e.whileCombined !== undefined)) return false

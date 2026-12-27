@@ -14,7 +14,8 @@ import { cantSummonByCostDenial, effectiveCost, zoneCardCostAs } from "../cost"
 import { braveCombinableWithHost, braveCombineCandidates } from "../summon"
 import { countSpiritsWeighted } from "./bp"
 import { isSpiritCard, matchesPick } from "./cardPick"
-import { canExhaustNexus, costExhaustLocked, tegamotoCardsBanned, timedPlayerRules, trashFrozen } from "./constraints"
+import { canExhaustNexus, costExhaustLocked, tegamotoCardsBanned, timedPlayerRules, timedPlayerRulesWithOwner, trashFrozen } from "./constraints"
+import { boardResistanceAgainst, hasNexusEffectImmunity } from "./resistance"
 import { isWaiting } from "./waiting"
 import { costSpendableField } from "./coreGate"
 import { entryActive } from "./effectStop"
@@ -275,6 +276,78 @@ export function summonConditionIgnoreNeedsSoulCore(
     return summonConditionIgnoreMatches(board, pid, card, from, "soul")
 }
 
+// FCB07-13（CB07-057 レッドカード・Q26277）：召喚/《煌臨》を止める発生源（banOwnerPid / banInst）が、
+// 相手の「相手の『召喚/《煌臨》できない』効果は発揮されない」によって発揮を止められているか。
+// 止める側の発生源が耐性を持つ場合は発揮される（Q26277）
+export function isCantSummonOrKourinSuppressed(
+    board: Board,
+    banOwnerPid: PlayerId,
+    banInst?: CardInstance,
+): boolean {
+    const opp: PlayerId = banOwnerPid === "p1" ? "p2" : "p1"
+    for (const { effect, inst: supInst } of globalConstraintsOf(board, opp, "suppressOpponentCantSummonOrKourin", true)) {
+        if (effect.phase !== undefined && board.phase !== effect.phase) continue
+        if (effect.turn !== undefined && effect.turn !== "both" && (effect.turn === "own") !== (board.turnPlayer === opp)) continue
+        if (banInst !== undefined) {
+            const supCard = cardDataOf(supInst.cardId)
+            const banType = cardDataOf(banInst.cardId).type
+            const attempt = {
+                op: "other" as const,
+                scope: "area" as const,
+                actorPid: opp,
+                sourceColors: supCard.colors,
+                sourceType: supCard.type,
+                sourceCardId: supInst.cardId,
+            }
+            if (banType === "nexus") {
+                if (hasNexusEffectImmunity(board, opp, supCard.type)) continue
+            } else if (banType === "spirit" || banType === "ultimate" || banType === "brave") {
+                if (boardResistanceAgainst(board, banOwnerPid, banInst, attempt) !== null) continue
+            }
+        }
+        noteCoverage(effect, "globalConstraint")
+        return true
+    }
+    return false
+}
+
+// FCB07-13（CB07-057 レッドカード・Q26276）：トラッシュにあるカードすべてがデッキに戻せない状態か。
+// トラッシュのカードと戻す効果の発生源の両方が「効果を受けない」等の耐性を持つ場合のみ戻せる
+export function isTrashReturnToDeckBlocked(
+    board: Board,
+    zonePid: PlayerId,
+    cardId: string,
+    actorPid: PlayerId,
+    sourceInst?: CardInstance | null,
+): boolean {
+    for (const p of ["p1", "p2"] as const) {
+        for (const { effect, inst: blockInst } of globalConstraintsOf(board, p, "noReturnAllTrashToDeck", true)) {
+            if (effect.phase !== undefined && board.phase !== effect.phase) continue
+            if (effect.turn !== undefined && effect.turn !== "both" && (effect.turn === "own") !== (board.turnPlayer === p)) continue
+            const cardImmune = cardSelfImmuneInZone(board, zonePid, cardId, "trash", p)
+            let sourceImmune = false
+            if (sourceInst !== null && sourceInst !== undefined) {
+                const blockCard = cardDataOf(blockInst.cardId)
+                const srcType = cardDataOf(sourceInst.cardId).type
+                const attempt = {
+                    op: "other" as const,
+                    scope: "area" as const,
+                    actorPid: p,
+                    sourceColors: blockCard.colors,
+                    sourceType: blockCard.type,
+                    sourceCardId: blockInst.cardId,
+                }
+                if (srcType === "nexus") sourceImmune = hasNexusEffectImmunity(board, p, blockCard.type)
+                else if (srcType === "spirit" || srcType === "ultimate" || srcType === "brave") sourceImmune = boardResistanceAgainst(board, actorPid, sourceInst, attempt) !== null
+            }
+            if (cardImmune && sourceImmune) continue
+            noteCoverage(effect, "globalConstraint")
+            return true
+        }
+    }
+    return false
+}
+
 export function summonDenial(board: Board, a: SummonAttempt, effectSource?: EffectSourceContext, counted?: (counter: EffectCounter) => number): string | null {
     const card = cardDataOf(a.cardId)
     const both: PlayerId[] = ["p1", "p2"]
@@ -298,6 +371,7 @@ export function summonDenial(board: Board, a: SummonAttempt, effectSource?: Effe
         // BS12-072：効果による召喚が両陣営で禁じられている間
         for (const p of both) {
             for (const { effect, inst } of globalConstraintsOf(board, p, "noSummonByEffect", true)) {
+                if (isCantSummonOrKourinSuppressed(board, p, inst)) continue
                 if (isOpponentSpiritSuppressedDuringSummon(board, a.pid, card, p, inst, suppCtx, "beforeDeclaration")) continue
                 if (effect.phase !== undefined && board.phase !== effect.phase) continue
                 if (effect.constraint.spiritOnly && card.type !== "spirit") continue
@@ -306,7 +380,7 @@ export function summonDenial(board: Board, a: SummonAttempt, effectSource?: Effe
         }
         const ultTollDenial = effectUltimateSummonTollDenial(board, a.pid, card)
         if (ultTollDenial) return ultTollDenial
-        if (timedPlayerRules(board, a.pid).some((r) => r.type === "noSummonByEffectForPid" && r.cardTypes.includes(card.type))) {
+        if (timedPlayerRulesWithOwner(board, a.pid).some(({ rule: r, ownerPid }) => r.type === "noSummonByEffectForPid" && r.cardTypes.includes(card.type) && !isCantSummonOrKourinSuppressed(board, ownerPid))) {
             return "このターンの間、効果で召喚できません"
         }
     }
@@ -340,6 +414,7 @@ export function summonDenial(board: Board, a: SummonAttempt, effectSource?: Effe
         ]
         for (const p of both) {
             for (const { effect, inst } of globalConstraintsOf(board, p, "noFreeSummonByEffect", true)) {
+                if (isCantSummonOrKourinSuppressed(board, p, inst)) continue
                 if (isOpponentSpiritSuppressedDuringSummon(board, a.pid, card, p, inst, suppCtx, "beforeDeclaration")) continue
                 if (effect.phase !== undefined && board.phase !== effect.phase) continue
                 if (effect.turn !== undefined && effect.turn !== "both" && (effect.turn === "own") !== (board.turnPlayer === p)) continue
@@ -357,7 +432,7 @@ export function summonDenial(board: Board, a: SummonAttempt, effectSource?: Effe
     }
 
     // BS16-058サテライド・バード（ブレイヴは対象外）
-    if (card.type === "spirit" && (a.viaBurstAction || effectSource?.burst) && timedPlayerRules(board, a.pid).some((c) => c.type === "noBurstSpiritSummonForPid")) {
+    if (card.type === "spirit" && (a.viaBurstAction || effectSource?.burst) && timedPlayerRulesWithOwner(board, a.pid).some(({ rule: c, ownerPid }) => c.type === "noBurstSpiritSummonForPid" && !isCantSummonOrKourinSuppressed(board, ownerPid))) {
         return "このターンの間バースト効果でスピリットを召喚できません"
     }
 
@@ -368,6 +443,7 @@ export function summonDenial(board: Board, a: SummonAttempt, effectSource?: Effe
     // CardPick で絞る召喚禁止（BS41-081-1 系統「異魔神」ブレイヴカード等）。通常・効果の召喚とも止める
     for (const p of both) {
         for (const { effect, inst } of globalConstraintsOf(board, p, "cantSummonPick", true)) {
+            if (isCantSummonOrKourinSuppressed(board, p, inst)) continue
             if (isOpponentSpiritSuppressedDuringSummon(board, a.pid, card, p, inst, suppCtx, "beforeDeclaration")) continue
             if (effect.phase !== undefined && board.phase !== effect.phase) continue
             if (effect.turn !== undefined && effect.turn !== "both" && (effect.turn === "own") !== (board.turnPlayer === p)) continue
@@ -391,6 +467,7 @@ export function summonDenial(board: Board, a: SummonAttempt, effectSource?: Effe
             a.cause === "effect" && effectSource?.cardId !== undefined && nexusKindRules(effectSource.cardId).zone === "grandwalkers"
         for (const p of both) {
             for (const { effect, inst } of globalConstraintsOf(board, p, "spiritSummonSourceOnly", true)) {
+                if (isCantSummonOrKourinSuppressed(board, p, inst)) continue
                 if (isOpponentSpiritSuppressedDuringSummon(board, a.pid, card, p, inst, suppCtx, "beforeDeclaration")) continue
                 if (effect.phase !== undefined && board.phase !== effect.phase) continue
                 if (effect.turn !== undefined && effect.turn !== "both" && (effect.turn === "own") !== (board.turnPlayer === p)) continue
@@ -421,7 +498,8 @@ export function summonDenial(board: Board, a: SummonAttempt, effectSource?: Effe
     if (board.phase === "main" && !combinesDirectly) {
         let cap: number | null = null
         for (const p of both) {
-            for (const { effect } of globalConstraintsOf(board, p, "maxSpiritsOnField")) {
+            for (const { effect, inst } of globalConstraintsOf(board, p, "maxSpiritsOnField")) {
+                if (isCantSummonOrKourinSuppressed(board, p, inst)) continue
                 noteCoverage(effect, "globalConstraint")
                 cap = cap === null ? effect.constraint.max : Math.min(cap, effect.constraint.max)
             }
@@ -432,7 +510,8 @@ export function summonDenial(board: Board, a: SummonAttempt, effectSource?: Effe
     // 発生源の持ち主から見た相手（召喚する側）への制限。数えるのはこのターンに出た体数（通常・効果を合算）
     const mine = board.players[a.pid].field.spirits
     const opp = (a.pid === "p1" ? "p2" : "p1")
-    for (const { effect } of globalConstraintsOf(board, opp, "summonLimitByCostForOpponent")) {
+    for (const { effect, inst } of globalConstraintsOf(board, opp, "summonLimitByCostForOpponent")) {
+        if (isCantSummonOrKourinSuppressed(board, opp, inst)) continue
         const { maxCost, limit } = effect.constraint
         if (card.cost > maxCost) continue
         if (countSummonsThisTurn(board, a.pid, (c) => c.type === "spirit" && c.cost <= maxCost) >= limit) {
@@ -440,13 +519,15 @@ export function summonDenial(board: Board, a: SummonAttempt, effectSource?: Effe
         }
     }
     if (card.type === "spirit" || card.type === "ultimate") {
-        for (const { effect } of globalConstraintsOf(board, opp, "opponentSpiritFieldCap")) {
+        for (const { effect, inst } of globalConstraintsOf(board, opp, "opponentSpiritFieldCap")) {
+            if (isCantSummonOrKourinSuppressed(board, opp, inst)) continue
             noteCoverage(effect, "globalConstraint")
             if (mine.length >= effect.constraint.max) return `効果により、スピリット/アルティメットは${effect.constraint.max}体までしか召喚できません`
         }
     }
     if ((a.from === "hand" || a.from === "tegamoto") && (card.type === "spirit" || card.type === "ultimate")) {
-        for (const { effect } of globalConstraintsOf(board, opp, "summonLimitByEffectForOpponent")) {
+        for (const { effect, inst } of globalConstraintsOf(board, opp, "summonLimitByEffectForOpponent")) {
+            if (isCantSummonOrKourinSuppressed(board, opp, inst)) continue
             if (effect.phase !== undefined && board.phase !== effect.phase) continue
             if (effect.turn !== undefined && effect.turn !== "both" && (effect.turn === "own") !== (board.turnPlayer === opp)) continue
             if (!effect.constraint.from.includes(a.from)) continue
@@ -603,8 +684,9 @@ export function summonZoneCards(board: Board, owner: PlayerId, zone: SummonZone)
 // F30-2（BSC30-002-1）：期間つきの「コストを支払わずに召喚できない」（noFreeSummonForPid）の判定。
 // shared/rules/summonGate.ts と server/src/logic/summonGate.ts の両方から呼ぶ
 export function noFreeSummonForPidDenial(board: Board, pid: PlayerId, cardType: "spirit" | "brave", isBurst: boolean): string | null {
-    for (const rule of timedPlayerRules(board, pid)) {
+    for (const { rule, ownerPid } of timedPlayerRulesWithOwner(board, pid)) {
         if (rule.type !== "noFreeSummonForPid") continue
+        if (isCantSummonOrKourinSuppressed(board, ownerPid)) continue
         if (!rule.kinds.includes(cardType)) continue
         if (rule.burst === "allowed" && isBurst) continue
         return cardType === "brave" ? "コストを支払わなければブレイヴを召喚できません" : "コストを支払わなければスピリットを召喚できません"

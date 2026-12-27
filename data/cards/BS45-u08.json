@@ -515,6 +515,7 @@
       {
         "id": "BS45-057-e1",
         "kind": "symbolWhenSummoning",
+        "on": ["summon"],
         "levels": [
           1,
           2
@@ -1166,6 +1167,7 @@
               "actions": [
                 {
                   "type": "heavyExhaust",
+                  "pierce": null,
                   "count": 1,
                   "filter": {
                     "kinds": [

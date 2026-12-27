@@ -305,6 +305,7 @@
         "timing": "flash",
         "action": {
           "type": "heavyExhaust",
+          "pierce": null,
           "count": 2,
           "chooserIsTarget": true
         }
@@ -510,6 +511,7 @@
       {
         "id": "BS44-079-e3",
         "kind": "symbolWhenSummoning",
+        "on": ["summon"],
         "levels": [
           2
         ],

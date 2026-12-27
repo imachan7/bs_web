@@ -707,6 +707,7 @@
         "count": 3,
         "color": "white",
         "summonReductionOnly": true,
+        "on": ["summon"],
         "phaseTurn": {
           "phase": "main",
           "turn": "own"

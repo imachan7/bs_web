@@ -66,6 +66,7 @@ import {
     applyBraveKeep,
     declineBraveKeep,
     pickBraveKeepOrder,
+    detachBraveByOwnerChoice,
     requestActivationConfirm,
     autoPayPlan,
     costPayPlan,
@@ -87,6 +88,7 @@ import { resumeBattleCompare, resumeBattleResolution, resumeLifeDamageResolution
 import { newRecordScope, recordTargets } from "./record"
 import { levelStillMet, sourceAtLevels } from "./levelRecheck"
 import { resolveKagemushaChoice, runKagemushaStep } from "./kagemusha"
+import { resolveTargetProtectChoice, runTargetProtectStep } from "./targetProtectSummon"
 import { resolveCoreRemoveRedirectChoice, runCoreRemoveRedirectStep } from "./coreRemoveRedirect"
 import { resolveZeroCounterChoice } from "./zeroCounter"
 import { applyActionTaxNegateChoice, declineActionTaxNegateChoice } from "./actionTaxNegate"
@@ -805,6 +807,13 @@ function resolveChoiceInner(
         return finishChoiceResolution(state, pending.pid)
     }
 
+    if (pending.targetProtect) {
+        const err = resolveTargetProtectChoice(state, pending, option, instanceId)
+        if (err) return err
+        if (state.winner) return null
+        return finishChoiceResolution(state, pending.pid)
+    }
+
     // 【迷彩：N】の支払い（26系）。払ってから指定を含む元の効果を解決し直す。
     // 支払い元の指定が無いとき（AI・自動応答）は autoPayPlan で払う
     if (pending.meisaiPay) {
@@ -904,6 +913,21 @@ function resolveChoiceInner(
         state.pendingChoice = null
         pickBraveKeepOrder(state, id)
         flushBraveKeeps(state)
+        if (state.winner) return null
+        return finishChoiceResolution(state, pending.pid)
+    }
+
+    // 合体数の上限を超えたとき、持ち主がどのブレイヴを分離するか選ぶ（FP18-20・Q18782）
+    if (pending.braveOverLimitDetach) {
+        const at = option === undefined ? -1 : (pending.options ?? []).indexOf(option)
+        const id = pending.braveOverLimitDetach.braveInstanceIds[at]
+        if (id === undefined) return "選択できない候補です"
+        const hostId = pending.braveOverLimitDetach.hostInstanceId
+        state.pendingChoice = null
+        const player = state.players[pending.pid]
+        const host = [...player.field.spirits, ...player.field.ultimates].find((h) => h.instanceId === hostId)
+        const brave = player.field.combinedBraves.find((b) => b.instanceId === id)
+        if (host && brave) detachBraveByOwnerChoice(state, pending.pid, host, brave)
         if (state.winner) return null
         return finishChoiceResolution(state, pending.pid)
     }
@@ -1652,6 +1676,10 @@ function drainResumeStack(state: GameState, pid: PlayerId): string | null {
         }
         if (frame.kind === "coreRemoveRedirectStep") {
             runCoreRemoveRedirectStep(state, frame)
+            continue
+        }
+        if (frame.kind === "targetProtectStep") {
+            runTargetProtectStep(state, frame)
             continue
         }
         // ターンやステップを先へ進める前に、宣言されたバーストを適用する（誘発が選択待ちで止まった後の続き。

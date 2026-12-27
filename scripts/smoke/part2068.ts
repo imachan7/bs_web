@@ -813,7 +813,7 @@ console.log("--- 10. BS46-X09 創界神ゼウス ---")
         stateCp.players.p1.field.grandwalkers.push(zeusCp)
         stateCp.players.p2.field.spirits.push(createInstance(VANILLA_RED, 1))
         refreshLevelAsOverrides(stateCp)
-        assert(usableGrandwalkerSkills(stateCp, "p1", zeusCp, 0, canPayResolve).length === 0, "Q22913・Q22914: BS44-CP01はゼウスの【神技：3/5】も【神技：6】も発揮できない")
+        assert(usableGrandwalkerSkills(stateCp, "p1", zeusCp, 0, canPayResolve, null).length === 0, "Q22913・Q22914: BS44-CP01はゼウスの【神技：3/5】も【神技：6】も発揮できない")
     }
 
     // 10c. 【神技：6】 Q29695（アタック時効果でLv2到達して発揮）＋追加ターンはメインステップのみスキップ、次の通常ターンはメインあり

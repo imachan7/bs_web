@@ -943,23 +943,29 @@ function finishFlashAndBattle(state: ReturnType<typeof createGame>) {
     assert(state.players.p1.hand.includes(FINAL_ELYSION), "ギルモンでオープンされたファイナル・エリシオンが手札に加わること")
     assert(gw.cores === 2, "手札に加えたとき自分の創界神ネクサスにコア+1されること")
 
-    // 19a-2: 「松田 啓人」の効果でトラッシュに置かれたとき。本人（CB07-CP01）はまだ入っていないので、発生源の名前だけを一時的に借りる
-    const borrowed = getCard(GW)
-    const realName = borrowed.name
-    for (const [sourceName, returns] of [["松田 啓人", true], [realName, false]] as const) {
-        borrowed.name = sourceName
+    // 19a-2: 本物の「松田 啓人」（CB07-CP01）の配置時《神託》でデッキからトラッシュに置かれたときに手札に加わり、自分の創界神ネクサスにコア+1されること。別の創界神ネクサス（GW）の《神託》では反応しないこと
+    {
         const s3 = createGame()
         s3.interactiveTargets = true
-        const tamer = inst(GW, 1)
-        s3.players.p1.field.grandwalkers.push(tamer)
-        s3.players.p1.hand = []
-        s3.players.p1.trashCards = [FINAL_ELYSION]
-        offerMilledSourceToHand(s3, "p1", [FINAL_ELYSION], { actorPid: "p1", instance: tamer, cardId: GW }, true, "deck")
+        s3.players.p1.reserve = 6
+        s3.players.p1.hand = ["CB07-CP01"]
+        s3.players.p1.deck = [VANILLA, VANILLA, FINAL_ELYSION]
+        assert(handleAction(s3, "p1", { type: "setNexus", handIndex: 0 }) === null, "松田 啓人の配置")
         resolveAll(s3)
-        assert(s3.players.p1.hand.includes(FINAL_ELYSION) === returns, `${sourceName}の効果でトラッシュに置かれたとき：手札に加わる＝${returns}`)
-        assert(tamer.cores === (returns ? 2 : 1), `${sourceName}：手札に加えたときだけ創界神ネクサスにコア+1`)
+        const takato = s3.players.p1.field.grandwalkers.find((g) => g.cardId === "CB07-CP01")
+        assert(takato !== undefined, "松田 啓人がフィールドに配置されていること")
+        assert(s3.players.p1.hand.includes(FINAL_ELYSION), "松田 啓人の《神託》でトラッシュに置かれたファイナル・エリシオンが手札に加わること")
+        if (takato !== undefined) assert(takato.cores === 1, "ファイナル・エリシオンを手札に加えたことで松田 啓人にコア+1されること")
+
+        const s4 = createGame()
+        s4.interactiveTargets = true
+        s4.players.p1.reserve = 6
+        s4.players.p1.hand = [GW]
+        s4.players.p1.deck = [VANILLA, VANILLA, FINAL_ELYSION]
+        assert(handleAction(s4, "p1", { type: "setNexus", handIndex: 0 }) === null, "別の創界神ネクサスの配置")
+        resolveAll(s4)
+        assert(!s4.players.p1.hand.includes(FINAL_ELYSION), "松田 啓人以外の創界神ネクサスの《神託》ではファイナル・エリシオンは手札に加わらないこと")
     }
-    borrowed.name = realName
 
     // 19b: フラッシュ（シンボル1つの相手破壊→次の自スタートまで相手はコスト3/4/5のスピリットを手札から召喚できない）
     const s2 = createGame()

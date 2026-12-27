@@ -20,10 +20,10 @@ import { spiritHasFamily } from "./keywordState"
 // 手元にある「シンボルをフィールドにあるものとしても扱う」（kind:"tegamotoSymbolAsField"）カードのシンボル列（1シンボル＝満たせる色の集合）。
 // BS37-060・061（Q6046・Q6047・Q6049・Q6050）・BS43-062（alsoColors、Q6991・Q6992）：
 // 他のカード・自身の手元召喚の軽減やフィールドシンボル参照に含める
-export function tegamotoFieldSymbolUnits(player: BoardPlayer, forSummon = false, summonedCard?: CardData): SymbolMark[][] {
+export function tegamotoFieldSymbolUnits(player: BoardPlayer, forSummon: boolean | "change" = false, summonedCard?: CardData): SymbolMark[][] {
     const units: SymbolMark[][] = []
     const summonEff =
-        forSummon && summonedCard !== undefined
+        forSummon === true && summonedCard !== undefined
             ? summonedCard.effects.find((e): e is Extract<typeof e, { kind: "summonTegamotoSymbolAsField" }> => e.kind === "summonTegamotoSymbolAsField")
             : undefined
     const summonFamilies = summonEff === undefined ? undefined : Array.isArray(summonEff.family) ? summonEff.family : [summonEff.family]
@@ -33,6 +33,9 @@ export function tegamotoFieldSymbolUnits(player: BoardPlayer, forSummon = false,
         const data = card(cardId)
         const effect = data.effects.find((e) => e.kind === "tegamotoSymbolAsField")
         if (effect !== undefined) {
+            if (effect.summonedPick !== undefined && (!forSummon || summonedCard === undefined || !cardMatchesSummonPick(summonedCard, effect.summonedPick))) {
+                continue
+            }
             noteCoverage(effect, "tegamotoSymbolAsField")
             const also = effect.alsoColors ?? []
             for (const sym of data.symbol) {
@@ -100,16 +103,16 @@ function designatedSymbolColor(summonedCard: CardData): Color {
     return best
 }
 
-function fixedSymbolsOf(inst: CardInstance, forSummon: boolean, summonedCard?: CardData): (SymbolMark | { anyOf: Color[] })[] | undefined {
-    // 召喚の軽減計算の間だけの刻印（symbolFix summonReductionOnly）。
-    // pick がある刻印は召喚中のカードが pick に合うときだけ固定する（BS30-068-1。召喚中のカードは
-    // 軽減計算から引数で渡る）。pick が無い既存の刻印は従来どおりスピリットカードの召喚でのみ読む
-    // （summonedCard を渡さない直接の呼び出しは従来の forSummon の意味のまま）
-    const stamp = forSummon ? inst.symbolsForSummonReduction : undefined
+function fixedSymbolsOf(inst: CardInstance, forSummon: boolean | "change", summonedCard?: CardData): (SymbolMark | { anyOf: Color[] })[] | undefined {
+    // 召喚・【チェンジ】の軽減計算の間だけの刻印（symbolFix summonReductionOnly）。
+    // pick がある刻印は対象のカードが pick に合うときだけ固定する（BS30-068-1）。
+    // on（"summon" / "change"）に一致する場面だけで読む（FCB06-5・CB06-014）
+    const stampMode: "summon" | "change" | null = forSummon === "change" ? "change" : forSummon === true ? "summon" : null
+    const stamp = stampMode !== null && inst.symbolsForSummonReduction?.on.includes(stampMode) ? inst.symbolsForSummonReduction : undefined
     if (stamp !== undefined) {
         const applies = stamp.pick !== undefined
             ? summonedCard !== undefined && cardMatchesSummonPick(summonedCard, stamp.pick)
-            : summonedCard === undefined || summonedCard.type === "spirit"
+            : stampMode === "change" || summonedCard === undefined || summonedCard.type === "spirit"
         if (applies) {
             if (!("designatedCount" in stamp)) return stamp.symbols
             // 指定色（BSC29-014）：召喚中のカードの軽減に最も効く色を指定したものとして数える。
@@ -124,11 +127,11 @@ function fixedSymbolsOf(inst: CardInstance, forSummon: boolean, summonedCard?: C
 // 個体が持つシンボルの列（1シンボル＝満たせる色の集合。{ anyOf } の継続追加シンボルも1単位として扱う）。
 // timedSymbolLoss（指定色を1つ失う）は持っている色だけ減る（持たなければ無変化）。
 // ダブルハートの timedExtraSymbols は色を持たない数だけの加算なので、呼び出し側で足す
-function symbolUnitsOf(inst: CardInstance, forSummon = false, summonedCard?: CardData): { units: SymbolMark[][]; fixed: boolean } {
+function symbolUnitsOf(inst: CardInstance, forSummon: boolean | "change" = false, summonedCard?: CardData): { units: SymbolMark[][]; fixed: boolean } {
     const fixed = fixedSymbolsOf(inst, forSummon, summonedCard)
     const ov = effectiveColorOverride(inst)
     // 究極シンボルだけの固定（SJ16-13）。他の色は残し、後から究極シンボルを追加しても増えない（Q19942）
-    const ultimateFix = !forSummon ? inst.timedUltimateSymbolCount : undefined
+    const ultimateFix = forSummon === false ? inst.timedUltimateSymbolCount : undefined
     const applyUltimateFix = (units: SymbolMark[][]): SymbolMark[][] =>
         ultimateFix === undefined
             ? units
@@ -140,7 +143,7 @@ function symbolUnitsOf(inst: CardInstance, forSummon = false, summonedCard?: Car
                 : fixed.map((s): SymbolMark[] => (typeof s === "string" ? [s] : [...s.anyOf]))
         return { units: applyUltimateFix(units), fixed: true }
     }
-    const summonAdded: SymbolMark[][] = forSummon && inst.symbolsAddedForSummonReduction !== undefined
+    const summonAdded: SymbolMark[][] = forSummon === true && inst.symbolsAddedForSummonReduction !== undefined
         ? inst.symbolsAddedForSummonReduction
               .filter((s) =>
                   s.pick !== undefined
@@ -362,10 +365,10 @@ export function instanceSymbolCount(inst: CardInstance): number {
     return units.length + (fixed ? 0 : inst.timedExtraSymbols ?? 0)
 }
 
-// 1つのシンボル単位に granted / ultimateAs / alsoUltimate を合成した「満たせる色の集合」（重複除去済み）
-function expandSymbolUnit(u: SymbolMark[], granted: Color[], ultimateAs: Color[], alsoUltimate = false): SymbolMark[] {
+// 1つのシンボル単位に granted / ultimateAs / alsoUltimate / alsoGod を合成した「満たせる色の集合」（重複除去済み）
+function expandSymbolUnit(u: SymbolMark[], granted: Color[], ultimateAs: Color[], alsoUltimate = false, alsoGod = false): SymbolMark[] {
     if (u.length === 1 && u[0] === "ultimate") return ultimateAs.length > 0 ? [...new Set<SymbolMark>(["ultimate", ...ultimateAs])] : ["ultimate"]
-    const extra: SymbolMark[] = alsoUltimate ? [...granted, "ultimate"] : granted
+    const extra: SymbolMark[] = [...granted, ...(alsoUltimate ? ["ultimate" as const] : []), ...(alsoGod ? ["god" as const] : [])]
     return extra.length > 0 ? [...new Set<SymbolMark>([...u, ...extra])] : [...new Set<SymbolMark>(u)]
 }
 
@@ -376,7 +379,7 @@ function expandSymbolUnit(u: SymbolMark[], granted: Color[], ultimateAs: Color[]
 // symbolsForSummonReduction（BS11-039 天使ティアエル＝召喚の軽減の間だけ黄3つ）を使う。
 // summonedCard は召喚中のカード（pick つきの刻印の照合用。BS30-068-1）
 // excludeInstanceIds は symbolWhenSummoning の mode:"replace"／"alsoColors" で別途数える個体（BS42-038・081）
-export function countSymbols(player: BoardPlayer, colors: SymbolMark[], forSummon = false, skipGranted = false, summonedCard?: CardData, excludeInstanceIds?: ReadonlySet<string>): number {
+export function countSymbols(player: BoardPlayer, colors: SymbolMark[], forSummon: boolean | "change" = false, skipGranted = false, summonedCard?: CardData, excludeInstanceIds?: ReadonlySet<string>): number {
     let count = 0
     const all = [...player.field.spirits, ...player.field.ultimates, ...referencedNexuses(player)]
     for (const inst of all) {
@@ -393,9 +396,10 @@ export function countSymbols(player: BoardPlayer, colors: SymbolMark[], forSummo
         const grantedColors = grantedColorsOf(inst)
         const ultimateAs = effectiveColorOverride(inst) !== undefined ? [] : (inst.ultimateSymbolAsContinuous ?? [])
         const alsoUltimate = effectiveColorOverride(inst) === undefined && inst.alsoUltimateSymbolContinuous === true
+        const alsoGod = effectiveColorOverride(inst) === undefined && inst.alsoGodSymbolContinuous === true
         let matched = false
         for (const u of units) {
-            const eff = expandSymbolUnit(u, grantedColors, ultimateAs, alsoUltimate)
+            const eff = expandSymbolUnit(u, grantedColors, ultimateAs, alsoUltimate, alsoGod)
             if (skipGranted && eff.length > 1) continue
             if (eff.some((sym) => colors.includes(sym))) {
                 count++
@@ -403,7 +407,7 @@ export function countSymbols(player: BoardPlayer, colors: SymbolMark[], forSummo
             }
         }
         if (matched && !fixed && inst.timedExtraSymbols) {
-            const firstEff = units[0] !== undefined ? expandSymbolUnit(units[0], grantedColors, ultimateAs, alsoUltimate) : []
+            const firstEff = units[0] !== undefined ? expandSymbolUnit(units[0], grantedColors, ultimateAs, alsoUltimate, alsoGod) : []
             if (!(skipGranted && firstEff.length > 1)) count += inst.timedExtraSymbols
         }
     }
@@ -419,14 +423,15 @@ export function countSymbols(player: BoardPlayer, colors: SymbolMark[], forSummo
 }
 
 // 1個体が持つシンボルを1つずつ「満たせる色の集合」にして返す（symbolWhenSummoning の alsoColors 用。BS42-081）
-export function symbolUnitsForInstance(inst: CardInstance, forSummon = false, summonedCard?: CardData): SymbolMark[][] {
+export function symbolUnitsForInstance(inst: CardInstance, forSummon: boolean | "change" = false, summonedCard?: CardData): SymbolMark[][] {
     if (inst.colorless) return []
     const granted = grantedColorsOf(inst)
     const ultimateAs = effectiveColorOverride(inst) !== undefined ? [] : (inst.ultimateSymbolAsContinuous ?? [])
     const alsoUltimate = effectiveColorOverride(inst) === undefined && inst.alsoUltimateSymbolContinuous === true
+    const alsoGod = effectiveColorOverride(inst) === undefined && inst.alsoGodSymbolContinuous === true
     const { units: rawUnits, fixed } = symbolUnitsOf(inst, forSummon, summonedCard)
     const extra = fixed ? 0 : inst.timedExtraSymbols ?? 0
-    const units: SymbolMark[][] = rawUnits.map((u) => expandSymbolUnit(u, granted, ultimateAs, alsoUltimate))
+    const units: SymbolMark[][] = rawUnits.map((u) => expandSymbolUnit(u, granted, ultimateAs, alsoUltimate, alsoGod))
     if (units.length > 0) for (let i = 0; i < extra; i++) units.push(units[0]!)
     return units
 }
@@ -441,7 +446,7 @@ export function symbolUnitToEntry(unit: readonly SymbolMark[]): SymbolMark | { a
 
 // 軽減計算用：2色以上として扱うシンボル（colorAs・ultimateSymbolAs・{ anyOf }）を、1つずつ「満たせる色の集合」にして返す。
 // 1つのシンボルで軽減シンボル複数は満たせないので、countSymbols(skipGranted) と対にして、どの色に当てるかは呼び出し側が最適に割り当てる
-export function flexibleSymbolUnits(player: BoardPlayer, forSummon = false, summonedCard?: CardData, excludeInstanceIds?: ReadonlySet<string>): SymbolMark[][] {
+export function flexibleSymbolUnits(player: BoardPlayer, forSummon: boolean | "change" = false, summonedCard?: CardData, excludeInstanceIds?: ReadonlySet<string>): SymbolMark[][] {
     const units: SymbolMark[][] = []
     for (const inst of [...player.field.spirits, ...player.field.ultimates, ...referencedNexuses(player)]) {
         if (excludeInstanceIds?.has(inst.instanceId)) continue

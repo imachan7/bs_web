@@ -5,6 +5,7 @@
 // 誰の効果かは解決中の効果の記録（EffectSourceContext）で見る。Board には無い一時状態なので引数で渡す（#1529）
 import { entryActive } from "./effectStop"
 import { cantBounceActive, hasBounceImmunity } from "./constraints"
+import { hasTimedEffectBounceImmunity } from "./immunity"
 import { cardSelfCantReturnOrSwap } from "./cardSelfImmunity"
 import { effectSources, currentLevel } from "./level"
 import { noteCoverage } from "../coverage"
@@ -26,6 +27,9 @@ export function bounceDenial(board: Board, ownerPid: PlayerId, target: CardInsta
     }
     if (to !== "hand" && to !== "deckTop" && to !== "deckBottom") return null
     if (src && src.pid !== ownerPid && hasBounceImmunity(board, ownerPid, target, src.type, to === "hand" ? "hand" : "deck")) {
+        return to === "hand" ? "相手の効果では手札に戻らない" : "相手の効果では手札/デッキに戻らない"
+    }
+    if (byEffect && hasTimedEffectBounceImmunity(board, ownerPid, target, to === "hand" ? "hand" : "deck", src?.pid)) {
         return to === "hand" ? "相手の効果では手札に戻らない" : "相手の効果では手札/デッキに戻らない"
     }
     return null

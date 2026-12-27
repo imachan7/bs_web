@@ -222,12 +222,19 @@ function applyTimedCopies(state: GameState): void {
         if (r.target.kind !== "rule") continue
         const t = r.target
         for (const c of r.content) {
-            if (c.type !== "immune") continue
+            if (c.type !== "immune" && c.type !== "noLifeDamage") continue
             for (const pid of ["p1", "p2"] as PlayerId[]) {
                 if (t.pid !== undefined && t.pid !== pid) continue
                 for (const inst of battlers(state.players[pid])) {
                     if (r.negatedFor?.some((n) => n.instanceId === inst.instanceId && n.untilTurn === state.turn)) continue // N10
-                    if (matchesTarget(state, pid, inst, t.filter, t.selfInstanceId)) grantImmune(state, inst, c)
+                    if (!matchesTarget(state, pid, inst, t.filter, t.selfInstanceId)) continue
+                    if (c.type === "immune") {
+                        grantImmune(state, inst, c)
+                    } else {
+                        const protectedPid = c.forOpponent ? opponentOf(r.ownerPid) : r.ownerPid
+                        inst.lifeDamageNegatedFor = protectedPid
+                        if (c.includeEffects) inst.lifeDamageEffectsNegatedFor = protectedPid
+                    }
                 }
             }
         }
@@ -519,6 +526,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
             delete inst.teamsAsContinuous
             delete inst.ultimateSymbolAsContinuous
             delete inst.alsoUltimateSymbolContinuous
+            delete inst.alsoGodSymbolContinuous
             delete inst.symbolsOverrideContinuous
             delete inst.symbolsZeroContinuous
             delete inst.symbolsBorrowedAwayContinuous
@@ -939,6 +947,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                         for (const gw of state.players[gwOwner].field.grandwalkers) {
                             if (effect.name !== undefined && !cardNameIs(gw, effect.name)) continue
                             if (effect.nameContains !== undefined && !cardNameContains(gw, effect.nameContains)) continue
+                            if (effect.nameExcludes !== undefined && effect.nameExcludes.some((n) => cardNameIs(gw, n))) continue
                             if (effect.color !== undefined && !instHasColor(gw, effect.color)) continue
                             if (effect.familyFilter && !matchesFamilyFilter(state, gwOwner, gw, effect.familyFilter)) continue
                             if (!levelCostModCostIn(effect.costIn, instAllCosts(gw))) continue
@@ -972,6 +981,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                         if (effect.color !== undefined && !instHasColor(spirit, effect.color)) continue
                         if (effect.name !== undefined && !cardNameIs(spirit, effect.name)) continue
                         if (effect.nameContains !== undefined && !cardNameContains(spirit, effect.nameContains)) continue
+                        if (effect.nameExcludes !== undefined && effect.nameExcludes.some((n) => cardNameIs(spirit, n))) continue
                         // costIn（BS32-X02-2）：場の個体は「コストとしても扱う」・合体ブレイヴ分を含む instAllCosts で見る
                         if (!levelCostModCostIn(effect.costIn, instAllCosts(spirit))) continue
                         if (!reaches(targetPid, spirit)) continue
@@ -1140,6 +1150,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                             if (!target.colorsAsContinuous.includes(c)) target.colorsAsContinuous.push(c)
                         }
                         if (effect.alsoUltimateSymbol === true) target.alsoUltimateSymbolContinuous = true
+                        if (effect.alsoGodSymbol === true) target.alsoGodSymbolContinuous = true
                     }
                     continue
                 }
@@ -1241,6 +1252,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                         if (effect.combinedOnly === true && !instIsCombined(spirit)) continue
                         if (effect.familyFilter !== undefined && !matchesFamilyFilter(state, pid, spirit, effect.familyFilter)) continue
                         if (effect.colorFilter !== undefined && !instHasColor(spirit, effect.colorFilter)) continue
+                        if (effect.filter !== undefined && !matchesTarget(state, effect.target === "opponentAll" ? opponentOf(pid) : pid, spirit, { ...effect.filter, kinds: effect.filter.kinds ?? kindList.filter((k): k is "spirit" | "ultimate" => k !== "nexus") }, source.instanceId)) continue
                         noteCoverage(effect, "costDelta")
                         if (effect.setTo !== undefined) {
                             spirit.costAsContinuous = effect.setTo
@@ -1275,13 +1287,13 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                         // designatedColorOnSummon（BSC29-014）：召喚の軽減計算の間だけ、指定した色 count 個にする。
                         // 指定色は召喚中のカードを引数で受け取る読み側（shared/rules/symbols.ts）が決める
                         if (effect.designatedColorOnSummon && effect.summonedPick !== undefined) {
-                            spirit.symbolsForSummonReduction = { designatedCount: effect.count ?? 0, pick: effect.summonedPick }
+                            spirit.symbolsForSummonReduction = { designatedCount: effect.count ?? 0, pick: effect.summonedPick, on: effect.summonReductionOnly ? effect.on : ["summon"] }
                             continue
                         }
                         // symbols（BS35 F12）：複数色配列への固定（例：6色1つずつ）
                         if (effect.symbols !== undefined) {
                             const fixed = [...effect.symbols]
-                            if (effect.summonReductionOnly) spirit.symbolsForSummonReduction = { symbols: fixed, ...(effect.summonedPick !== undefined ? { pick: effect.summonedPick } : {}) }
+                            if (effect.summonReductionOnly) spirit.symbolsForSummonReduction = { symbols: fixed, ...(effect.summonedPick !== undefined ? { pick: effect.summonedPick } : {}), on: effect.on }
                             else spirit.symbolsOverrideContinuous = fixed
                             continue
                         }
@@ -1291,7 +1303,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                         const fixed = new Array<Color>(effect.count ?? 0).fill(baseColor)
                         // summonReductionOnly：召喚の軽減計算のあいだだけ使う置き場へ入れる。
                         // summonedPick（BS30-068-1）は刻印に一緒に持たせ、読み側が召喚中のカードと照合する
-                        if (effect.summonReductionOnly) spirit.symbolsForSummonReduction = { symbols: fixed, ...(effect.summonedPick !== undefined ? { pick: effect.summonedPick } : {}) }
+                        if (effect.summonReductionOnly) spirit.symbolsForSummonReduction = { symbols: fixed, ...(effect.summonedPick !== undefined ? { pick: effect.summonedPick } : {}), on: effect.on }
                         else spirit.symbolsOverrideContinuous = fixed
                     }
                     continue

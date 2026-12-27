@@ -58,6 +58,7 @@ export function exhaustCauseOf(
         // 【暴風】のように実行者・発生源種別が ctx と違う経路だけ上書きする
         actorPid?: import("../../type").PlayerId
         sourceType?: import("../../type").CardType
+        pierce?: "all" | null
     },
 ): ExhaustCause {
     return {
@@ -70,6 +71,7 @@ export function exhaustCauseOf(
             sourceCardId: ctx.sourceCardId,
             extraSourceTypes: ctx.srcExtraTypes,
             scope,
+            pierce: extra?.pierce ?? null,
         },
         ...(extra?.bofu !== undefined ? { bofu: extra.bofu } : {}),
     }
@@ -111,7 +113,7 @@ export function normalizeFilter(
     const spec: TargetFilter = action.filter ?? {}
     // exactOptionalPropertyTypes 対応：BP系は下で条件付きに代入するため、いったん除いて展開する
     // バトル敗者参照の軸も、ここで既存の color / family 軸へ畳んでから matchesTarget に渡す
-    const { maxBp, minBp, exactBp, excludeBattleLoser, onlyBattleLoser, sameColorAsBattleLoser, sameFamilyAsBattleLoser, sameFamilyAsDestroyed, sameFamilyAsLastDestroyed, sameFamilyAsHitCard, sameLevelAsBattleLoser, sameLevelAsSource, sameBpAsBattleLoser, lowerBpThanBattleLoser, sameCostAsEventTarget, maxCostAsEventTarget, sameCostAsLastTarget, sameNameAsLastTarget, maxBpOfPaidDestination, maxCostOfPaidSource, paidDestination, maxBpOfInstance, sameCostAsLast, sameCostAsAnyLast, maxCostAsLast, maxCostAsOpenedTotal, maxCostAsBurstEvent, sameCostAsSelf, costNotSameAsSelf, costSameAsOwn, maxCostAsSelf, maxCostAsSelfIgnoringBraves, lowerCostThanSelf, maxCostLastMagic, maxLv1BpOfSelf, maxLv1BpOfLastTarget, sameIceWallColorAs, sameColorAsSelf, maxBpPerOwn, maxBpPer, maxCostPer, maxCostPerOwn, ...rest } = spec
+    const { maxBp, minBp, exactBp, excludeBattleLoser, onlyBattleLoser, sameColorAsBattleLoser, sameFamilyAsBattleLoser, sameFamilyAsDestroyed, sameFamilyAsLastDestroyed, sameFamilyAsHitCard, sameLevelAsBattleLoser, sameLevelAsSource, sameBpAsBattleLoser, lowerBpThanBattleLoser, sameCostAsEventTarget, maxCostAsEventTarget, sameCostAsLastTarget, sameNameAsLastTarget, maxBpOfPaidDestination, maxCostOfPaidSource, paidDestination, maxBpOfInstance, sameCostAsLast, sameCostAsAnyLast, maxCostAsLast, maxLv1BpOfLast, sameFamilyAsLast, maxCostAsOpenedTotal, maxCostAsBurstEvent, sameCostAsSelf, costNotSameAsSelf, costSameAsOwn, maxCostAsSelf, maxCostAsSelfIgnoringBraves, lowerCostThanSelf, maxCostLastMagic, maxLv1BpOfSelf, maxLv1BpOfLastTarget, sameIceWallColorAs, sameColorAsSelf, maxBpPerOwn, maxBpPer, maxCostPer, maxCostPerOwn, ...rest } = spec
     const resolved: ResolvedTargetFilter = { ...rest }
 
     // ソウルコアの置き先／移し元への参照は pay が束縛してから解決する。束縛されずに来たものは対象なし
@@ -216,6 +218,20 @@ export function normalizeFilter(
         const first = lastMovedOf(ctx.state)[0]
         if (first === undefined) return SELF_REQUIRED
         resolved.cost = { ...resolved.cost, max: getCard(first).cost }
+    }
+
+    if (maxLv1BpOfLast) {
+        const first = lastMovedOf(ctx.state)[0]
+        const lv1 = first !== undefined ? getCard(first).levels.find((l) => l.level === 1) : undefined
+        if (!lv1) return SELF_REQUIRED
+        resolved.maxBp = lv1.bp
+    }
+
+    if (sameFamilyAsLast) {
+        const first = lastMovedOf(ctx.state)[0]
+        const families = first !== undefined ? getCard(first).family : []
+        if (families.length === 0) return SELF_REQUIRED
+        resolved.family = families
     }
 
     if (costSameAsOwn !== undefined) {
