@@ -1299,8 +1299,9 @@ export function canPayResolveShared(
             }
             if (action.costBudget !== undefined) return true
             if (action.target === "self") {
+                if (self === null) return false
+                if (board.players[owner].field.nexuses.some((n) => n.instanceId === self.instanceId)) return true
                 return (
-                    self !== null &&
                     battlers(board.players[owner]).some((s) => s.instanceId === self.instanceId) &&
                     bounceDenial(board, owner, self, "hand", true, ctx?.effectSource) === null
                 )

@@ -521,12 +521,23 @@ const lendSelfThisBattleHandler: ActionHandler<"lendSelfThisBattle"> = (ctx) => 
 // カード側がステータスを全部明記しているため、上書きの中身は effects データから受け取る。
 // 対象は解決時点のネクサスに固定される（このあと置かれたネクサスは変換されない）
 const treatOwnNexusesAsSpiritsThisTurnHandler: ActionHandler<"treatOwnNexusesAsSpiritsThisTurn"> = (ctx, action) => {
-    const { state, owner, sourceName } = ctx
+    const { state, owner, self, sourceName } = ctx
     const player = state.players[owner]
-    const minCores = action.minCores ?? 1
-    const targets = targetableNexuses(state, owner, (n) => n.cores >= minCores)
-    if (targets.length === 0) {
-        log(state, `${sourceName}：コアが${minCores}個以上置かれた自分のネクサスがなかった。`)
+    let targets: CardInstance[]
+    if (action.target === "self") {
+        targets = self && player.field.nexuses.includes(self) ? [self] : []
+        if (targets.length === 0) {
+            log(state, `${sourceName}：スピリットとして扱う対象のネクサスがフィールドにいなかった。`)
+            return
+        }
+    } else if (action.minCores !== undefined) {
+        targets = targetableNexuses(state, owner, (n) => n.cores >= action.minCores)
+        if (targets.length === 0) {
+            log(state, `${sourceName}：コアが${action.minCores}個以上置かれた自分のネクサスがなかった。`)
+            return
+        }
+    } else {
+        unknownCondition("treatOwnNexusesAsSpiritsThisTurn", action as never)
         return
     }
     for (const nexus of targets) {

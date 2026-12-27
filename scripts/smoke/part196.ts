@@ -118,8 +118,9 @@ console.log("=== パート196：effectGrant で付与された効果が、付与
             const wantColors = typeof colorFilter === "string" ? [colorFilter] : Array.isArray(colorFilter) ? (colorFilter as string[]) : []
             const wantKeyword = entry["keywordFilter"] as string | undefined
             // filter（TargetFilter。BS22-X06）は系統・コスト下限だけ読む（合体していないことは、ここでは合体させないので常に満たす）
-            const flt = entry["filter"] as { family?: string | string[]; cost?: { min?: number }; hasSpiritSoul?: boolean; team?: string } | undefined
+            const flt = entry["filter"] as { family?: string | string[]; cost?: { min?: number }; hasSpiritSoul?: boolean; team?: string; nameContains?: string | string[] } | undefined
             const fltFams = typeof flt?.family === "string" ? [flt.family] : (flt?.family ?? [])
+            const fltNames = typeof flt?.nameContains === "string" ? [flt.nameContains] : (flt?.nameContains ?? [])
             const grantee = CARDS.find(
                 (c) =>
                     c.type === "spirit" &&
@@ -131,6 +132,7 @@ console.log("=== パート196：effectGrant で付与された効果が、付与
                     (wantName === undefined || c.name.includes(wantName)) &&
                     (wantColors.length === 0 || wantColors.some((col) => (c.colors ?? []).includes(col))) &&
                     fltFams.every((f) => (c.family ?? []).includes(f)) &&
+                    (fltNames.length === 0 || (fltNames.some((n) => c.name.includes(n)) && !(c.effects ?? []).some((e2) => e2["trigger"] === trigger))) &&
                     (c.cost ?? 0) >= (flt?.cost?.min ?? 0) &&
                     // keywordBody の付与は、そのキーワードを元から持つ個体には付かない（仕様）ので、持たない個体を選ぶ
                     (keywordBody === undefined ||
