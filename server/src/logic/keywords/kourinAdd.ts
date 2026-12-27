@@ -259,6 +259,7 @@ function finishAdd(state: GameState, movedCardIds: string[], destHostIds: string
 
 function requiredCount(source: MoveKourinOriginAddAction["source"]): { kind: "exact" | "upTo" | "all" | "any"; max: number; min: number } {
     if (source.from === "self" || source.from === "eventTarget") return { kind: "exact", max: 1, min: 1 }
+    if (source.from === "deckTop") return { kind: "exact", max: source.fillTo, min: 0 }
     const c = source.count
     if (c.kind === "exact") return { kind: "exact", max: c.count, min: c.count }
     if (c.kind === "upTo") return { kind: "upTo", max: c.count, min: 0 }
@@ -295,6 +296,9 @@ function hasAnySourceBeforeHost(ctx: ActionCtx, action: MoveKourinOriginAddActio
     if (source.from === "milled") {
         const cands = milledSourceCandidates(ctx, source, remainingMilledIds ?? [])
         return source.count.kind === "exact" ? cands.length >= source.count.count : cands.length > 0
+    }
+    if (source.from === "deckTop") {
+        return ctx.state.players[ctx.owner].deck.length > 0
     }
     const cands = zoneSourceCandidates(ctx, source)
     return source.count.kind === "exact" ? cands.length >= source.count.count : cands.length > 0
@@ -364,6 +368,26 @@ function stepAdd(step: AddStepState): void {
             finishAdd(state, movedCardIds, destHostIds, doneCount === 0 && (req.kind === "exact" || action.asCost === true))
             return
         }
+    }
+
+    if (action.source.from === "deckTop") {
+        if (!fixedHost) {
+            finishAdd(state, [], [], false)
+            return
+        }
+        const player = state.players[owner]
+        const currentCount = fixedHost.kourinOrigins?.length ?? 0
+        const toAdd = Math.min(Math.max(0, action.source.fillTo - currentCount), player.deck.length)
+        if (toAdd === 0) {
+            finishAdd(state, [], [], false)
+            log(state, `${sourceName}：追加できるカードがなかった。`)
+            return
+        }
+        const added = player.deck.splice(0, toAdd)
+        fixedHost.kourinOrigins = [...(fixedHost.kourinOrigins ?? []), ...added]
+        log(state, `${player.name}は${sourceName}の効果で、デッキの上から${added.length}枚を${getCard(fixedHost.cardId).name}の煌臨元カードに追加した。`)
+        finishAdd(state, added, [fixedHost.instanceId], false)
+        return
     }
 
     // 2. 取り元の選択

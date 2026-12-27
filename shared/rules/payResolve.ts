@@ -273,7 +273,7 @@ export function payActionSupportedForShared(action: EffectAction, hasCounted = f
             if (action.from === "deck" || action.from === "revealed") return false
             if (action.side === "opponent") return false
             if (action.fromEvent || action.lastMovedOnly || action.onlyEventCard || action.onlyCardIds !== undefined || action.hitCardOnly) return false
-            if ("picks" in action && action.picks !== undefined) return action.picksOptional === true && action.dest === "summon" && !action.picks.some(pickUnsupported)
+            if ("picks" in action && action.picks !== undefined) return action.dest === "summon" && (action.picksOptional === true || ("requireAllPicks" in action && action.requireAllPicks === true)) && !action.picks.some(pickUnsupported)
             return !pickUnsupported(action.pick)
         }
         case "moveSoulCore":
@@ -379,6 +379,7 @@ function moveKourinOriginAddPayableShared(
         return source.count.kind === "exact" ? cands.length >= source.count.count : cands.length > 0
     }
     if (source.from === "revealed" || source.from === "milled") return false
+    if (source.from === "deckTop") return deckCountOf(player) > 0
     const cands = source.from.flatMap((zone) =>
         (zone === "hand" ? player.hand ?? [] : player.trashCards)
             .filter((cardId) => matchesPick(cardId, source.pick, undefined, self?.cardId, board, owner)))
