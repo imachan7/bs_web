@@ -19,7 +19,8 @@ Cloud Run を選んだのは、無料枠に収まる見込みがあり、かつ 
 
 無料枠は月あたり 180,000 vCPU秒 / 360,000 GiB秒 / 200万リクエスト。
 **課金されるのは「インスタンスが生きている時間」で、WebSocket が張られている間はずっと生きている。**
-`--cpu=1 --memory=512Mi` で**月およそ50時間**の接続時間まで無料。
+`--cpu=1 --memory=1Gi` で**月およそ50時間**の接続時間まで無料（先に切れるのは CPU の枠。メモリの枠は1GiBなら100時間）。
+2026-12-27 に512Miから上げた。普段190〜330MB＋共有画像の作成中に約200MBで、512MBでは満杯になり「Rate exceeded」のまま固まった。
 
 ⚠️ **`--cpu` を1未満にはできない。** 0.5 を指定すると
 `Total cpu < 1 is not supported with concurrency > 1` で弾かれる（2026-09-11 に実際に踏んだ）。
@@ -132,7 +133,7 @@ gcloud run deploy bs-web \
   --min-instances=0 \
   --max-instances=1 \
   --cpu=1 \
-  --memory=512Mi \
+  --memory=1Gi \
   --cpu-boost \
   --timeout=3600 \
   --concurrency=80
