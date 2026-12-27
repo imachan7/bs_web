@@ -1,0 +1,90 @@
+[
+  {
+    "cardId": "BSC33-042",
+    "name": "［冬の装い］トリックスター",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 8,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "制服",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "【チーム：レジェンドール】\nセットしているこのカードは相手の効果を受けない。\n【バースト：自分のライフ減少後】\nこのカードと自分の手札にあるカード名に「冬の装い」を含むスピリットカードを、コストを支払わずに好きなだけ召喚する。\nこの効果発揮後、この効果で召喚したスピリット1体につき、カード名に「プロデューサー」を含む自分の創界神ネクサスのコア1個をこのスピリットに置く。",
+    "team": [
+      "レジェンドール"
+    ],
+    "effects": [
+      {
+        "id": "BSC33-042-0",
+        "kind": "burstSetImmunity",
+        "from": "opponent"
+      },
+      {
+        "id": "BSC33-042-1",
+        "kind": "burst",
+        "event": "ownLifeDamaged",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "moveCards",
+              "from": "hand",
+              "alsoFrom": "burst",
+              "pick": {
+                "cardType": "spirit",
+                "nameIncludes": "冬の装い"
+              },
+              "count": "all",
+              "upTo": true,
+              "dest": "summon",
+              "pay": "free"
+            },
+            {
+              "type": "takeGrandwalkerCores",
+              "pick": {
+                "side": "own",
+                "nameIncludes": "プロデューサー"
+              },
+              "to": "lastSummonedBurstSelf",
+              "count": 1,
+              "countCounter": "lastSummonedCount",
+              "share": "spread"
+            }
+          ]
+        }
+      }
+    ]
+  }
+]

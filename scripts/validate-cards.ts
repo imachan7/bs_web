@@ -2069,6 +2069,13 @@ function checkInnerDiscriminators(c: CardData, add: (cardId: string, message: st
                 add(c.cardId, `${effectId} の leavingCoresPartial.kinds は ["spirit"] か ["spirit","ultimate"]`)
             }
         }
+        // C-16：alsoFrom:"burst" は発動中バースト自身＋手札の同時無償召喚だけ
+        if (obj["type"] === "moveCards" && obj["alsoFrom"] === "burst" && !(obj["from"] === "hand" && obj["dest"] === "summon" && obj["count"] === "all" && obj["upTo"] === true && obj["pay"] === "free")) {
+            add(c.cardId, `${effectId} の moveCards alsoFrom:"burst" は from:"hand"・dest:"summon"・count:"all"・upTo:true・pay:"free" の組み合わせだけ書ける`)
+        }
+        if (obj["type"] === "takeGrandwalkerCores" && obj["to"] === "lastSummonedBurstSelf" && obj["countCounter"] !== "lastSummonedCount") {
+            add(c.cardId, `${effectId} の takeGrandwalkerCores to:"lastSummonedBurstSelf" には countCounter:"lastSummonedCount" が要る（C-16）`)
+        }
         if (obj["type"] === "timedEffect" && Array.isArray(obj["content"])) {
             for (const x of obj["content"]) {
                 if (!x || typeof x !== "object") continue

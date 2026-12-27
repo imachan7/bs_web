@@ -427,6 +427,8 @@ export function flushSummonBatch(state: GameState, pid: PlayerId): void {
     const entries = state.summonBatch
     delete state.summonBatch
     if (!entries || entries.length === 0) return
+    // 同時召喚した全員を lastSummoned に残す（C-16。settleDerived の派生で枠が変わっても、この効果の枠に残る）
+    recordSummoned(state, entries.filter((e) => e.only !== "deploy").map((e) => e.instanceId))
     const player = state.players[pid]
     const together = entries.length >= 2 || entries[0]!.only === "oracle"
     const deployed = entries.filter((e) => e.only === "deploy").map((e) => e.instanceId)

@@ -281,6 +281,7 @@ export interface GameState {
     lastDrawn?: Record<string, number> // 枠ごとの直前のドローで引いた枚数（logic/record.ts）
     lastTargets?: Record<string, string[]>
     lastSummoned?: Record<string, string[]> // 枠ごとの直前に効果で召喚した個体の instanceId（logic/record.ts。kourinByEffect target:"lastSummoned" が読む。BS41-CP08）
+    lastBurstSummoned?: Record<string, string> // 枠ごとの、同じ効果で召喚した発動中バーストのカード自身の instanceId（C-16。takeGrandwalkerCores to:"lastSummonedBurstSelf" が読む）
     deferredMilled?: Record<string, { pid: PlayerId; cardIds: string[]; byOpponent: boolean; sourceType?: CardType; extraSourceTypes?: CardType[] }> // 枠ごとの、deferMilledTriggers で後回しにした『デッキから破棄されたとき』の対象（logic/record.ts。resolveDeferredMilled が読んで消す）
     enemyExhaustNotifiedPid?: PlayerId // opponentSpiritExhaustedByOwnSpiritEffect をその効果の持ち主についてすでに発火したか（効果1回の解決につき1回の印。選択待ちをまたいでも1回に数えるため ActionCtx でなく state に置く。一番外側の効果を解決し終えた時点で消す）
     coresEmptiedNotifiedPid?: PlayerId // opponentSpiritCoresEmptied の同じ印

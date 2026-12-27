@@ -219,6 +219,15 @@ export function lastSummonedOf(state: GameState): string[] {
     return state.lastSummoned?.[currentRecordScope(state)] ?? []
 }
 
+// 同じ効果で召喚した発動中バーストのカード自身（C-16）。召喚しなかった効果では記録が無い
+export function recordBurstSummoned(state: GameState, instanceId: string, scope: string = currentRecordScope(state)): void {
+    state.lastBurstSummoned = { ...(state.lastBurstSummoned ?? {}), [scope]: instanceId }
+}
+
+export function lastBurstSummonedOf(state: GameState): string | undefined {
+    return state.lastBurstSummoned?.[currentRecordScope(state)]
+}
+
 export function recordLifeLost(state: GameState, pid: PlayerId, amount: number): void {
     if (amount > 0) state.lifeLostThisTurn = { ...(state.lifeLostThisTurn ?? {}), [pid]: true }
 }

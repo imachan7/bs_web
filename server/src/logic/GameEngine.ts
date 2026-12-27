@@ -239,6 +239,7 @@ function settleAfterResolution(state: GameState): void {
         delete state.lastDrawn
         delete state.lastTargets
         delete state.lastSummoned
+        delete state.lastBurstSummoned
         delete state.recordScope
         delete state.waitingEvent
         // 枠の無い効果（枠 ""）どうしで、前の効果のコストを読まないように一緒に消す
