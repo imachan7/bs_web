@@ -11,6 +11,7 @@ export type CardPick = {
     familyAll?: string[]
     familyExclude?: FamilyFilter
     color?: Color | Color[]
+    allColors?: Color[] // 配列内の色をすべて持つ（多色・6色。CB05-057 Q26265・CB05-059）
     onlyColor?: Color[]
     anyOf?: CardPick[]
     noBurst?: true

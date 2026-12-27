@@ -80,6 +80,10 @@ export function matchesPick(id: string, pick: CardPick | undefined, costOverride
         if (pick.familyExclude !== undefined && ([] as string[]).concat(pick.familyExclude).some((f) => fams.includes(f))) return false
     }
     if (pick.color !== undefined && !(Array.isArray(pick.color) ? pick.color : [pick.color]).some((col) => cardColorsInZone(c, zone).includes(col))) return false
+    if (pick.allColors !== undefined) {
+        const cols = cardColorsInZone(c, zone)
+        if (!pick.allColors.every((col) => cols.includes(col))) return false
+    }
     if (pick.onlyColor !== undefined) {
         const cols = cardColorsInZone(c, zone)
         if (cols.length !== 1 || !pick.onlyColor.includes(cols[0]!)) return false

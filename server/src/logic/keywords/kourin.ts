@@ -790,6 +790,7 @@ function stackKourin(
         cardId: target.cardId,
         families: grantedFamilies(state, pid, target),
         names: [target.nameReplacedContinuous ?? getCard(target.cardId).name, ...(target.namesAsContinuous ?? [])],
+        colors: instColors(target),
         kourin: instIsKourin(target),
     }
     // 重ねる直前のLv・アタック中・ステップ・重ねるカード条件で kourinOriginFreeSummon（BS42-X01-2・BS45-030-3）の成立を捕捉する

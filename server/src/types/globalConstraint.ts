@@ -214,3 +214,4 @@ export type GlobalConstraintDef =
     | { type: "spiritSummonSourceOnly"; allowed: ("burst" | "accel" | "grandwalker")[] } // G46-9（BS46-044 Lv2）：お互い、allowed に含まれる発生源の効果以外でスピリットカードを召喚できない（ブレイヴ・アルティメット・《煌臨》は止めない。phase/turn はエントリ直下）
     | { type: "grandwalkerCoreFloorByOpponent"; name: string; floor: number } // G47-3（BS47-029 Lv2 floor:4「3個以下にならない」／BS47-082 Lv5 floor:5「4個以下にならない」）：自分のカード名 name の創界神ネクサスすべては、相手の効果でコアが floor 個より少なくならない。grandwalkerTakeableCores の1か所だけで読む
     | { type: "noCoresToGrandwalker" } // G47-12（BS47-055 Lv1-2）：お互い、創界神ネクサスにコアを置けない（《神託》・効果ともに不可。phase/turn/condition はエントリ直下で指定）
+    | { type: "noKourin"; side: "both" | "opponent" } // FC5-6（CB05-055 Lv1-2 ダークタワー）：お互い（または相手）は《煌臨》（《神煌臨》含む：BSC33 Q12310）できない。手札側と《煌臨》対象の両方がこの効果を受けない場合のみ通過（Q23751）。判定は shared/rules/kourin.ts の canKourinOnto 1か所
