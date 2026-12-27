@@ -403,7 +403,7 @@ export function runChangeUse(
         costText = "コストを支払わずに使用した。"
     } else if (typeof mode.pay === "object" && "fixed" in mode.pay) {
         // 効果で使うときは支払い元の指定が無いので、足りない分は自動でフィールドから払う（候補を出す側と同じ計画）
-        const plan = autoPayPlan(state, pid, mode.pay.fixed)
+        const plan = autoPayPlan(state, pid, mode.pay.fixed, false, undefined, undefined, false)
         if (plan !== null) payAutoPlan(state, pid, mode.pay.fixed, 0, plan)
         costText = `使用した。（コスト${mode.pay.fixed}）`
     } else {
@@ -534,7 +534,7 @@ const changeEntryOf = (cardId: string): HandActivatedDef | undefined =>
 // コストを支払わずに（または fixedCost を支払って）使用できる【チェンジ】の位置（手札・オープンしたカード・煌臨元カードの中）
 export function changeFreeCandidates(state: GameState, owner: PlayerId, self: CardInstance | null, action: UseChangeFreeAction): number[] {
     if (action.fixedCost !== undefined && action.fixedCost > 0) {
-        if (autoPayPlan(state, owner, action.fixedCost) === null) return []
+        if (autoPayPlan(state, owner, action.fixedCost, false, undefined, undefined, false) === null) return []
     }
     const cards =
         action.from === "hand"

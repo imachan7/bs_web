@@ -128,6 +128,7 @@ export function planSummonPayment(
         soulSokuBase + cost - discardPaid - soulDiscount - oppPaid + maintain,
         paySources,
         reserveSoulUsed,
+        maintain,
     )
     if (!millPay.ok) return { ok: false }
 

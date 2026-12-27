@@ -169,6 +169,8 @@ export function matchesTarget(
     // 場のスピリット/ネクサスのコストを条件にする判定なので、道化師クランの付与コストも見る
     // （instMatchesCostFilter。以前はcard本来のコストのみを見ており、汎用ターゲットフィルタ経由の
     // destroy/exhaust/refresh等すべてが付与コストを無視していた）
+    if (filter.minPrintedCost !== undefined && card(inst.cardId).cost < filter.minPrintedCost) return false
+    if (filter.maxPrintedCost !== undefined && card(inst.cardId).cost > filter.maxPrintedCost) return false
     if (filter.cost !== undefined && !instMatchesCostFilter(inst, filter.cost)) return false
     if (filter.cost?.notIn !== undefined && instAllCosts(inst).some((c) => filter.cost!.notIn!.includes(c))) return false
     // 合体ブレイヴのコストを0として数えたコストへの絞り込み（cost 軸とは独立の AND。F13①・F23）

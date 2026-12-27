@@ -58,6 +58,7 @@ import { takeCoresFromGrandwalker } from "../grandwalker/cores"
 import { grandwalkerTakeableCores, matchingGrandwalkers } from "../../../../shared/rules/grandwalker"
 import { askCoreRemoveRedirect, coreRemoveRedirectEffectOf, coreRemoveRedirectHandCandidates } from "../coreRemoveRedirect"
 import { boardResistanceAgainst } from "../../../../shared/rules/resistance"
+import { soulCoreToTrashBlocked } from "../../../../shared/rules/constraints"
 
 type RemoveCoresAction = Extract<EffectAction, { type: "removeCores" }>
 type SoulCoreHandling = NonNullable<RemoveCoresAction["soulCore"]>
@@ -235,6 +236,7 @@ function soulForSource(
     const resume = continueWith(ctx, resume0)
     if (resume0.soulCore !== undefined && "exclude" in resume0.soulCore) return false // [ソウルコア]以外だけ（BS39-RV006）。聞かない
     if (to !== "reserve" && to !== "trash") return false
+    if (to === "trash" && soulCoreToTrashBlocked(ctx.state, pid)) return false
     const player = ctx.state.players[pid]
     if (target.kind === to) return false
     if (target.kind === "instance" && !battlers(player).includes(target.inst) && !player.field.nexuses.includes(target.inst)) return false
@@ -533,7 +535,7 @@ export function removeCoresAchievableCountForPay(
         const own = state.players[owner]
         if (!battlers(own).includes(self) && !own.field.nexuses.includes(self)) return 0
         const amount = amountFor(self, countSpec, action.leaveAtLeast)
-        return toVoidOrLife ? Math.min(amount, normalCoresOn(own, self)) : amount
+        return toVoidOrLife || (action.to === "trash" && soulCoreToTrashBlocked(state, owner)) ? Math.min(amount, normalCoresOn(own, self)) : amount
     }
 
     const from = action.from
@@ -556,14 +558,15 @@ export function removeCoresAchievableCountForPay(
     let zones = 0
     for (const pid of pids) {
         const player = state.players[pid]
-        if (from.includes("reserve")) zones += toVoidOrLife ? normalReserveOf(player) : player.reserve
-        if (from.includes("trash")) zones += toVoidOrLife ? normalTrashOf(player) : player.trashCores
+        const normalOnly = toVoidOrLife || (action.to === "trash" && soulCoreToTrashBlocked(state, pid))
+        if (from.includes("reserve")) zones += normalOnly ? normalReserveOf(player) : player.reserve
+        if (from.includes("trash")) zones += normalOnly ? normalTrashOf(player) : player.trashCores
         if (takesSpirits(from)) {
             for (const s of spiritsIn(player, from, filter)) {
                 if (!matchesTarget(state, pid, s, filter, self?.instanceId)) continue
                 if (!canTakeCoresFrom(state, pid, s, effActor, effColors, effType)) continue
                 const allowed = coreRemovalAllowed(state, { ownerPid: pid, target: s, amount: s.cores, cause: "effect", actorPid: effActor, sourceType: effType, ...(action.to === "trash" || action.to === "void" || action.to === "life" ? {} : { toReserve: true as const }) })
-                perInst.push(Math.max(0, Math.min(allowed, s.cores - (action.leaveAtLeast ?? 0), ...(toVoidOrLife ? [normalCoresOn(player, s)] : []))))
+                perInst.push(Math.max(0, Math.min(allowed, s.cores - (action.leaveAtLeast ?? 0), ...(normalOnly ? [normalCoresOn(player, s)] : []))))
             }
         }
         if (takesNexusCandidates(from, filter)) {
@@ -571,7 +574,7 @@ export function removeCoresAchievableCountForPay(
             for (const n of player.field.nexuses) {
                 if (!matchesTarget(state, pid, n, nf, self?.instanceId)) continue
                 if (!canTakeCoresFrom(state, pid, n, owner, srcColors, srcType)) continue
-                perInst.push(toVoidOrLife ? normalCoresOn(player, n) : n.cores)
+                perInst.push(normalOnly ? normalCoresOn(player, n) : n.cores)
             }
         }
     }

@@ -65,7 +65,8 @@ import { destroyEachOwnSymbolColor } from "./destroyByOwnSymbols"
 import { gatePickedTargets, pickTargets } from "../pickTargets"
 import { settleList, settleOne } from "../designation"
 import { destroyDenial } from "../destroyGate"
-import { soulCoreLeavesField, wouldDeplete } from "../soulCore"
+import { normalCoresOn, normalReserveOf, soulCoreLeavesField, wouldDeplete } from "../soulCore"
+import { soulCoreToTrashBlocked } from "../../../../shared/rules/constraints"
 import { currentRecordScope, lastDestroyedLevelOf, lastMovedOf, recordDestroyedCount, recordDestroyedFamilies, recordDestroyedLevel, recordDestroyedSymbols, recordLeftCombined, recordLeftCost, recordMoved, recordNexusCost } from "../record"
 
 // このファイルの候補集めはすべて「破壊する対象」。破壊待機状態のスピリットはそこからさらに破壊されない（TIMING_CHART §1.5）ので外す
@@ -1456,13 +1457,15 @@ export function reviveLastDestroyedNexusBlockReason(
     const last = state.lastDestroyedNexus
     const requiredCost = action.coreCost
     const fromFieldOrReserve = action.costFrom === "ownFieldOrReserve"
-    if (!fromFieldOrReserve && (!self || self.cores <= 0 || (requiredCost !== undefined && self.cores < requiredCost))) return "支払えるコアがない"
+    const selfPayable = self && soulCoreToTrashBlocked(state, owner) ? normalCoresOn(state.players[owner], self) : self?.cores ?? 0
+    if (!fromFieldOrReserve && (!self || selfPayable <= 0 || (requiredCost !== undefined && selfPayable < requiredCost))) return "支払えるコアがない"
     if (!fromFieldOrReserve && self && coreRemovalAllowed(state, { ownerPid: owner, target: self, amount: requiredCost ?? self.cores, cause: "cost", actorPid: owner }) < (requiredCost ?? self.cores)) return "支払えるコアがない"
     if (!last || last.pid !== owner) return "戻せるネクサスがない"
     if (placeDenial(last.cardId, false) !== null) return "コストを支払わなければ配置できない"
     const player = state.players[owner]
     if (!player.field.nexuses.some((n) => isTrashWaiting(n)) && player.trashCards.lastIndexOf(last.cardId) === -1) return "戻せるネクサスがない"
-    if (fromFieldOrReserve && player.reserve + battlers(player).reduce((n, sp) => n + coreRemovalAllowed(state, { ownerPid: owner, target: sp, amount: sp.cores, cause: "cost", actorPid: owner }), 0) < (requiredCost ?? 1)) return "支払えるコアがない"
+    const blocked = soulCoreToTrashBlocked(state, owner)
+    if (fromFieldOrReserve && (blocked ? normalReserveOf(player) : player.reserve) + battlers(player).reduce((n, sp) => n + Math.min(coreRemovalAllowed(state, { ownerPid: owner, target: sp, amount: sp.cores, cause: "cost", actorPid: owner }), blocked ? normalCoresOn(player, sp) : sp.cores), 0) < (requiredCost ?? 1)) return "支払えるコアがない"
     return null
 }
 
@@ -1494,7 +1497,7 @@ const reviveLastDestroyedNexusHandler: ActionHandler<"reviveLastDestroyedNexus">
             // 掃除が拾っていて、共通処理は destroySpirit を明示的に呼ぶだけの違い）
             paid = payCoresFromFieldOrReserveToTrash(state, owner, requiredCost ?? 1)
         } else {
-            paid = requiredCost ?? self!.cores
+            paid = requiredCost ?? (soulCoreToTrashBlocked(state, owner) ? normalCoresOn(player, self!) : self!.cores)
             self!.cores -= paid
             player.trashCores += paid
         }

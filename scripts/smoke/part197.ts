@@ -461,6 +461,13 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
                 }
             }
 
+            // action 内の opponentTegamotoCards／ownTegamotoCards（BS48-033）は、条件を満たす枚数のスピリットカードを手元に置く
+            if (entryActJson.includes('"opponentTegamotoCards"')) {
+                while (s.players.p2.tegamoto.filter((id) => getCard(id).type === "spirit").length < 2) s.players.p2.tegamoto.push(foe.cardId)
+            }
+            if (entryActJson.includes('"ownTegamotoCards"')) {
+                while (s.players.p1.tegamoto.filter((id) => getCard(id).type === "spirit").length < 2) s.players.p1.tegamoto.push(foe.cardId)
+            }
             const before = snapshot(s)
             // 「自分の効果で相手のスピリットを疲労させたとき」は、疲労させた効果の種別（sourceTypes。省略はスピリット）を渡す
             // opponentUTriggerPlaced は、placedPick に合う札が自分のトラッシュに置かれた場面を組む（BS30-021-2）
@@ -713,7 +720,8 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
                     gwDeployInfo = { nexusKind: "grandwalker", eventTargetIds: [gw.instanceId] }
                 }
                 const changeInfo = event === "anyChangeResolved" ? { changeUserPid: (entry["subjectSide"] === "opponent" ? "p2" : "p1") as PlayerId } : undefined
-                const causeInfo8 = { ...causeInfo7, ...(changeInfo ?? {}), ...(fromHandInfo ?? {}), ...(summonedFromInfo ?? {}), ...(vanishInfo ?? {}), ...(waitingNexusInfo ?? {}), ...(byAnyEffectInfo ?? {}), ...(byEffectInfo ?? {}), ...(bySelfSummonInfo ?? {}), ...(summonedTargetInfo ?? {}), ...(anyHandInfo ?? {}), ...(kourinInfo ?? {}), ...(soutenInfo ?? {}), ...(coresGainedInfo ?? {}), ...(gwDeployInfo ?? {}) }
+                const byAttackInfo = event === "ownSpiritReducedLife" && entry["byAttackOnly"] === true ? { byAttack: true as const } : undefined
+                const causeInfo8 = { ...causeInfo7, ...(byAttackInfo ?? {}), ...(changeInfo ?? {}), ...(fromHandInfo ?? {}), ...(summonedFromInfo ?? {}), ...(vanishInfo ?? {}), ...(waitingNexusInfo ?? {}), ...(byAnyEffectInfo ?? {}), ...(byEffectInfo ?? {}), ...(bySelfSummonInfo ?? {}), ...(summonedTargetInfo ?? {}), ...(anyHandInfo ?? {}), ...(kourinInfo ?? {}), ...(soutenInfo ?? {}), ...(coresGainedInfo ?? {}), ...(gwDeployInfo ?? {}) }
                 if (event === "opponentHandAdded" && entry["sourceTypes"] !== undefined) {
                     const st = (entry["sourceTypes"] as string[])[0] ?? "spirit"
                     s.currentEffectSource = { pid: "p2", colors: ["red"], type: st as never, cardId: "BS01-002" }

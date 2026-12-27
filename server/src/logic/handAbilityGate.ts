@@ -74,14 +74,14 @@ export function validateUseHandAbility(
             if (oppReserveCores !== undefined && oppReserveCores !== 0) return "相手のリザーブのコアでコストを支払える効果がありません"
             const needsCostError = accelNeedsCostDenial(card, cost)
             if (needsCostError) return needsCostError
-            const payError = validatePaySources(state, pid, cost, paySources, paySoulCoreFromReserve)
+            const payError = validatePaySources(state, pid, cost, paySources, paySoulCoreFromReserve, undefined, undefined, paySoulCoreFromReserve === true)
             return accelUseTaxDenial(state, pid, !fromTrash) ?? payError ?? reserveTaxPayDenial(state, pid, "accel", !fromTrash, cost, paySources)
         }
         // 【チェンジ】は【アクセル】ではないので、アクセル限定の代価は掛からない（CB04 Q13063）。手札全体の使用税は掛かる（FP18-12）
         const oppErr = validateChangeOppReserve(state, pid, card, cost, oppReserveCores)
         if (oppErr) return oppErr
         const oppPaid = changeOppReservePayAmount(state, pid, card, cost, paySources, paySoulCoreFromReserve === true, oppReserveCores)
-        const payError = validatePaySources(state, pid, cost - oppPaid, paySources, paySoulCoreFromReserve)
+        const payError = validatePaySources(state, pid, cost - oppPaid, paySources, paySoulCoreFromReserve, undefined, undefined, paySoulCoreFromReserve === true)
         if (payError !== null || zone !== "hand") return payError
         const fieldPaid = (paySources ?? []).reduce((sum, src) => sum + src.count, 0)
         return handCardUseTaxDenial(state, pid, Math.max(0, cost - oppPaid - fieldPaid))

@@ -7,7 +7,7 @@ import type { SoulCoreZoneCond } from "../../server/src/types/soulCoreCond"
 import type { Board } from "../board"
 import { card } from "../cardDb"
 import { cardHasTeam, hostsOf } from "./level"
-import { activeConstraints } from "./constraints"
+import { activeConstraints, soulCoreToTrashBlocked } from "./constraints"
 import { unknownCondition } from "../unknownCondition"
 
 // この個体（合体中のブレイヴならホスト）に実物の[ソウルコア]が置かれているか（支払い・コア除去の計算用。F46-27 の「置かれているものとして扱う」は含めない）
@@ -105,7 +105,8 @@ export function removableCoresAt(
     to: "reserve" | "trash" | "void" | "life",
 ): number {
     const player = board.players[pid]
-    const toVoidOrLife = to === "void" || to === "life"
+    // opponentNoSoulCoreToTrash（BS49-073・BS51-075）：トラッシュ行きでも[ソウルコア]は数えない
+    const toVoidOrLife = to === "void" || to === "life" || (to === "trash" && soulCoreToTrashBlocked(board, pid))
     if (source.kind === "reserve") {
         const hasSoul = player.soulCore?.zone === "reserve"
         return Math.max(0, player.reserve - (toVoidOrLife && hasSoul ? 1 : 0))
