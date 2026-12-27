@@ -14,7 +14,7 @@ import type { ActionCtx } from "../actions/types"
 import { currentLevel, getCard, log, pushSameEffectContinuation, resolveInOrder, summonMinCores, suspend } from "../GameState"
 import { notifyHandGained, requestChoice, resolveAction } from "../EffectModules"
 import { placeDenial } from "../summonGate"
-import { handGainDenial } from "../handGate"
+import { handGainDenial, recordEffectHandGain } from "../handGate"
 import { checkNexusDeplete } from "../nexusVanish"
 import { moveSoulCoreAllowed, normalReserveOf, soulCoreOnInstance } from "../soulCore"
 import { resolveEffectPay } from "../../../../shared/rules/effectPay"
@@ -448,6 +448,7 @@ export function stepAnyDeckOpenToHand(
         const zonePlayer = state.players[item.pid]
         const card = getCard(item.cardId)
         zonePlayer.hand.push(item.cardId)
+        recordEffectHandGain(state, item.pid, 1)
         if (isFromRevealed) recordRevealedAddedToHand(state, true)
         notifyHandGained(state, item.pid, 1, owner)
         log(state, `${zonePlayer.name}はオープンされた${card.name}を手札に加えた。`)

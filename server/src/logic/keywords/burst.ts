@@ -112,6 +112,8 @@ export function continueBurstActivation(state: GameState, frame: BurstFinishFram
             drawn = state.effectDrawnByUse?.drawnByEffect?.[frame.burstEffectId]?.[frame.pid] ?? 0
             delete state.effectDrawnByUse?.drawnByEffect?.[frame.burstEffectId]
             if (state.effectDrawnByUse !== undefined && Object.keys(state.effectDrawnByUse.drawnByEffect).length === 0) delete state.effectDrawnByUse
+            delete state.effectHandGainedByUse?.gainedByEffect?.[frame.burstEffectId]
+            if (state.effectHandGainedByUse !== undefined && Object.keys(state.effectHandGainedByUse.gainedByEffect).length === 0) delete state.effectHandGainedByUse
         } else {
             drawn = frame.drawBaseline !== undefined ? (state.drawCount?.[frame.pid] ?? 0) - frame.drawBaseline : undefined
         }

@@ -1,0 +1,92 @@
+[
+  {
+    "cardId": "BS51-022",
+    "name": "十式戦鬼・影小次郎",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 4,
+    "reduction": [
+      "purple",
+      "purple",
+      "yellow"
+    ],
+    "family": [
+      "天渡",
+      "剣使",
+      "魔影"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\n系統：「魔影」/「妖戒」を持つ自分のスピリット1体につき、相手の手札/手元にあるマジックカードすべてのコストを+1する。\nLv2･Lv3\n自分のトラッシュにある紫/黄のカード2枚につき、このスピリットをBP+1000する。",
+    "effects": [
+      {
+        "id": "BS51-022-e1",
+        "kind": "costMod",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "whileAttacking": true,
+        "side": "opponent",
+        "cardType": "magic",
+        "zones": [
+          "hand",
+          "tegamoto"
+        ],
+        "amount": 1,
+        "amountCounter": {
+          "ownFamily": [
+            "魔影",
+            "妖戒"
+          ]
+        }
+      },
+      {
+        "id": "BS51-022-e2",
+        "kind": "aura",
+        "levels": [
+          2,
+          3
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "self",
+          "amountPer": 1000,
+          "counter": {
+            "ownTrashCards": {
+              "color": [
+                "purple",
+                "yellow"
+              ]
+            },
+            "per": 2
+          }
+        }
+      }
+    ]
+  }
+]
