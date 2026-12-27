@@ -47,6 +47,7 @@ const EXPECTED: Record<string, PlayerId | "both"> = {
     noFreeSummonForPid: "p2",
     noSummonByEffectForPid: "p2",
     deckMillBonus: "p1",
+    deckMillToExclude: "p1",
 }
 
 function collect(): { cardId: string; entryId: string; action: Extract<EffectAction, { type: "timedEffect" }> }[] {

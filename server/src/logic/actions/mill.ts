@@ -13,7 +13,7 @@ import { countedAmount } from "../counted"
 import { currentRecordScope, recordMoved, takeDeferredMilled } from "../record"
 import { chimeiBonus } from "../keywords/chimei"
 import { daikyoshuMillBonusTotal } from "../keywords/kyoshu"
-import { opponentDeckMillBonus, type DeckMillSource } from "../deckMillBonus"
+import { isDeckMillConvertedToExclude, opponentDeckMillBonus, type DeckMillSource } from "../deckMillBonus"
 import { hasDeckMillTax, withDeckMillTax } from "../effectTax"
 
 export type DeckDiscard = Extract<EffectAction, { type: "discard"; from: "deck" }>
@@ -47,8 +47,12 @@ export function discardFromDeck(ctx: ActionCtx, action: DeckDiscard): void {
             log(state, `${sourceName}：カウントが0のため粉砕しなかった。`)
             return
         }
-        // デッキ破棄への税（effectTax on:"deckMill"）：破棄する側が払えなければ破棄ごと不発。再入印が無いときだけ包む
-        if (action.side === "opponent" && action.deckMillTaxed !== true && hasDeckMillTax(state, owner)) {
+        const millSource: DeckMillSource = {
+            ...(ctx.sourceCardId !== undefined ? { cardId: ctx.sourceCardId } : self ? { cardId: self.cardId } : {}),
+            ...(self ? { inst: self } : {}),
+        }
+        // デッキ破棄への税（effectTax on:"deckMill"）：破棄する側が払えなければ破棄ごと不発。再入印が無いときだけ包む（デッキ除外へ変換時は対象外）
+        if (action.side === "opponent" && action.deckMillTaxed !== true && !isDeckMillConvertedToExclude(state, owner, millSource) && hasDeckMillTax(state, owner)) {
             ctx.resolve(withDeckMillTax(state, owner, state.players[opponentOf(owner)].name, { ...action, deckMillTaxed: true }))
             return
         }
@@ -58,10 +62,6 @@ export function discardFromDeck(ctx: ActionCtx, action: DeckDiscard): void {
         const until = action.until
         // 【大強襲】の破棄（BS43-RV031-3）：このスピリットの daikyoshuMillBonus 分を足す
         const daikyoshuBonus = action.daikyoshuMill === true && self ? daikyoshuMillBonusTotal(state, owner, self) : 0
-        const millSource: DeckMillSource = {
-            ...(ctx.sourceCardId !== undefined ? { cardId: ctx.sourceCardId } : self ? { cardId: self.cardId } : {}),
-            ...(self ? { inst: self } : {}),
-        }
         const millCount = action.downTo !== undefined ? Math.max(0, state.players[targetPid].deck.length - action.downTo) : deckDiscardKyokaCount(state, owner, action, count + daikyoshuBonus, srcType, millSource)
         const actual = millDeck(state, targetPid, millCount, owner, { ...(srcType !== undefined ? { sourceType: srcType } : {}), ...(ctx.srcExtraTypes !== undefined ? { extraSourceTypes: ctx.srcExtraTypes } : {}), ...(self ? { sourceInstanceId: self.instanceId } : {}), ...(ctx.sourceCardId !== undefined ? { sourceCardId: ctx.sourceCardId } : self ? { sourceCardId: self.cardId } : {}), ...(ctx.srcColors !== undefined ? { sourceColors: ctx.srcColors } : {}), ...(action.fromUTriggerHit === true ? { uTriggerHit: true } : {}), ...(action.fromOnAttack === true ? { onAttackEffect: true as const } : {}) }, { ...(until ? { until: (id: string) => matchesPick(id, until) } : {}), ...(action.deferMilledTriggers === true ? { deferMilledTriggers: true as const } : {}) })
         recordMoved(state, state.players[targetPid].trashCards.slice(beforeLen, beforeLen + actual), scope)

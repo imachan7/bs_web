@@ -53,6 +53,7 @@ BSC32-002-2（kind `onSelfPutToTrashByEffect`、#2125 F47-28）。通知入口�
 | `server/src/logic/keywords/kourinOriginMagic.ts` | 1 | 0 | 煌臨元マジックを破棄してフラッシュ発揮（場の下） |
 | `server/src/logic/keywords/revealedAccel.ts` | 1 | 0 | 宣言済みオープン【アクセル】が発揮されず破棄される分（決定：発動・宣言したカードなので呼ばない。2026-12-27） |
 | `server/src/logic/magic/inUse.ts` | 1 | 0 | 使用し終わったマジックの行き先 |
+| `server/src/logic/magic/negate.ts` | 1 | 0 | 手札から使用宣言して無効化されたカード（`burstNegate.ts` と同じく発動・宣言したカードなので呼ばない） |
 | `server/src/logic/millInterrupt.ts` | 1 | 1 | — |
 | `server/src/logic/nexusVanish.ts` | 1 | 0 | フィールドのネクサス消滅 |
 | `server/src/logic/removal.ts` | 3 | 0 | フィールド個体の破壊・消滅（分身/煌臨元含む） |
