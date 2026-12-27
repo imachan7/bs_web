@@ -300,12 +300,12 @@ export interface PendingChoice {
         effectId: string
     }
     revivePickMany?: {
-        // reviveOnDestroy.pickMany の選択待ち（action は解決しない）。bodies＝戻す体のトグル、cards＝破棄する手札のトグル。
+        // reviveOnDestroy.pickMany の選択待ち（action は解決しない）。bodies＝戻す体のトグル、cards＝破棄する手札のトグル、core＝支払うコア1個。
         // bodies を確定したあと cards の chosenIds に選んだ体を持ち越す
         pid: PlayerId
         sourceInstanceId: string
         effectId: string
-        phase: "bodies" | "cards" | "confirm"
+        phase: "bodies" | "cards" | "confirm" | "core"
         chosenIds?: string[]
         context?: DestroyContext
     }

@@ -498,7 +498,7 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         if (p.burstSet && ownBurstDiscardBlocked(state, owner)) return false
         // 「バーストをセットできない」記録（F11。BS40-CP03）では効果によるセットもできない
         if (timedPlayerRules(state, owner).some((r) => r.type === "noBurstSetForPid")) return false
-        const cards = action.from === "tegamoto" ? p.tegamoto : action.from === "trash" ? p.trashCards : action.from === "handAndTegamoto" ? [...p.hand, ...p.tegamoto] : p.hand
+        const cards = action.from === "revealed" ? (state.revealedCards?.cardIds ?? []) : action.from === "tegamoto" ? p.tegamoto : action.from === "trash" ? p.trashCards : action.from === "handAndTegamoto" ? [...p.hand, ...p.tegamoto] : p.hand
         return cards.some((cardId) =>
             getCard(cardId).effects.some((e) => e.kind === "burst") &&
             matchesPick(cardId, action.pick, undefined, self?.cardId, state, owner),
@@ -518,7 +518,7 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         }
         // target:"event"（BS29-080-1）：解決中の出来事の主語がいること。主語が渡されていない経路では確かめられないので成立とする
         if (action.target === "event") return eventTarget !== undefined ? findSpiritAny(state, eventTarget) !== null : true
-        if (action.content.every((c) => c.type === "playerRule" || c.type === "battleLock" || c.type === "braveBpBonusZero" || c.type === "braveCostAs" || c.type === "trashCoreReturnCap")) return true
+        if (action.content.every((c) => c.type === "playerRule" || c.type === "battleLock" || c.type === "braveBpBonusZero" || c.type === "braveCostAs" || c.type === "trashCoreReturnCap" || c.type === "trashCoreReturnMinus")) return true
         const filter = { ...(action.filter ?? {}) } as unknown as ResolvedTargetFilter
         const inKidoBurst = (action as { kidoBurst?: true }).kidoBurst === true
         if (filter.kinds === undefined) {
@@ -647,7 +647,8 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         if (action.nexusOnly) {
             const filter = action.filter as unknown as ResolvedTargetFilter | undefined
             const player = state.players[owner]
-            const pool = action.grandwalkerOnly ? player.field.grandwalkers : action.includeGrandwalker ? [...player.field.nexuses, ...player.field.grandwalkers] : player.field.nexuses
+            const gws = action.excludeGrandwalkerIds ? player.field.grandwalkers.filter((n) => !action.excludeGrandwalkerIds!.includes(n.instanceId)) : player.field.grandwalkers
+            const pool = action.grandwalkerOnly ? gws : action.includeGrandwalker ? [...player.field.nexuses, ...gws] : player.field.nexuses
             return (
                 !hasNexusEffectImmunity(state, owner, srcType, state.currentEffectSource?.extraSourceTypes, state.currentEffectSource?.burst) &&
                 canExhaustNexus(state, owner) &&
@@ -690,8 +691,8 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
             self ? { cardId: self.cardId, inst: self } : {},
         )
         const targetPid = action.side === "own" ? owner : opponentOf(owner)
-        // asMany（「可能な限り」）：1枚以上破棄できれば成立する（Q5327。BS31-070-2）
-        if (action.asMany) return state.players[targetPid].deck.length >= 1 && millAllowed(state, { pid: targetPid, count: 1, actorPid: owner, sourceType: srcType }) >= 1
+        // asMany（「可能な限り」）・upTo（「N枚まで」）：1枚以上破棄できれば成立する（Q5327。BS31-070-2・BSC32-020）
+        if (action.asMany || action.upTo) return state.players[targetPid].deck.length >= 1 && millAllowed(state, { pid: targetPid, count: 1, actorPid: owner, sourceType: srcType }) >= 1
         return state.players[targetPid].deck.length >= count && millAllowed(state, { pid: targetPid, count, actorPid: owner, sourceType: srcType }) >= count
     },
     // refresh：self は疲労状態で回復できるとき（refreshByEffectDenial）。それ以外は条件に合う自分のスピリットが1体以上（回復状態も選べる。確定規則298行目。exhaustRefresh.ts の既定経路のみ。
@@ -897,7 +898,7 @@ export const canPayResolve = (
     srcType: CardType | undefined,
     eventTarget?: string,
 ): boolean => {
-    if (payActionSupportedForShared(action, true)) {
+    if (payActionSupportedForShared(action, true) && !(action.type === "discard" && action.from === "deck")) {
         return canPayResolveShared(state, owner, self, action, srcColors, srcType, payJudgeCtx(state, owner, srcType, eventTarget))
     }
     const checker = CHECKERS[action.type]
@@ -956,7 +957,7 @@ export function unpayableReason(
     state: GameState, owner: PlayerId, self: CardInstance | null, action: EffectAction,
     srcColors: Color[] | undefined, srcType: CardType | undefined, eventTarget?: string,
 ): string | null {
-    if (payActionSupportedForShared(action, true)) {
+    if (payActionSupportedForShared(action, true) && !(action.type === "discard" && action.from === "deck")) {
         return unpayableReasonShared(state, owner, self, action, srcColors, srcType, payJudgeCtx(state, owner, srcType, eventTarget))
     }
     if (canPayResolve(state, owner, self, action, srcColors, srcType, eventTarget)) return null
@@ -1128,8 +1129,11 @@ function judgePay(
     if (action.costOnly) skipThen = true
     // revealOpen をコストにするとき、then はオープンした中身で決まるため事前判定しない（skipThen と同じ扱い。BS28-034-1）
     if (action.cost.type === "revealOpen") skipThen = true
-    if (isKyoshuNexusPay(action) && self !== null && c.type === "exhaust" && c.nexusOnly && kyoshuIncludesGrandwalker(state, owner, self)) {
-        c = { ...c, includeGrandwalker: true }
+    if (isKyoshuNexusPay(action) && self !== null && c.type === "exhaust" && c.nexusOnly) {
+        const gwInc = kyoshuIncludesGrandwalker(state, owner, self, action.limitByKeyword)
+        if (gwInc !== null) {
+            c = gwInc.excludeIds.length > 0 ? { ...c, includeGrandwalker: true, excludeGrandwalkerIds: gwInc.excludeIds } : { ...c, includeGrandwalker: true }
+        }
     }
     const soulPaidAsIf = soulCoreToTrashTreatedAsPaid(state, owner, self, c)
     const gwSkillPaidAsIf = action.grandwalkerCoresTreatedAsPaid === true && c.type === "grandwalkerCores"

@@ -3249,6 +3249,7 @@
       {
         "id": "CB01-038-e2",
         "kind": "freeSummonFromHand",
+        "zones": ["hand"],
         "pay": "free",
         "levels": null,
         "event": "ownSpiritDestroyed",

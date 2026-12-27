@@ -1,6 +1,7 @@
 // デッキ破棄（mill）の上限とデッキ破棄の実行
 import { placeNexusOnField } from "../nexusZone"
 import { placeDenial, summonDenial } from "../summonGate"
+import { normalReserveOf } from "../soulCore"
 import { summonPayPlan } from "../summonCores"
 import { resolveEffectPay } from "../../../../shared/rules/effectPay"
 import { summonMinCores } from "../../../../shared/rules/summonLevelCost"
@@ -778,8 +779,19 @@ function trashSummonFixedAvailable(state: GameState, pid: PlayerId, cardId: stri
     return summonPayPlan(state, pid, cost + maintain + toll, false, false) !== null
 }
 
+function trashPlaceFixedAvailable(state: GameState, pid: PlayerId, cardId: string, fixed: number): boolean {
+    if (trashFrozen(state) || trashCardEffectsDisabled(state, cardId, pid)) return false
+    if (!state.players[pid].trashCards.includes(cardId)) return false
+    const card = getCard(cardId)
+    if (card.type !== "nexus" || placeDenial(cardId, true) !== null) return false
+    const { cost } = resolveEffectPay(state, pid, card, { fixed }, { fromHand: false, origin: "trash", effectSummon: false })
+    const maintain = summonMinCores(state, pid, card)
+    const toll = summonVoidToll(state, card, pid)
+    return normalReserveOf(state.players[pid]) >= toll && summonPayPlan(state, pid, cost + maintain + toll) !== null
+}
+
 // 自分の◯◯の効果（《神託》の配置時含む）でトラッシュに置かれたカードのうち、
-// onMilledFromDeck (by:"source") に合うものを集めて任意の手札回収・自己召喚へ渡す（BS44-086/088/092・BS45-034・BS46-091等。Q614・Q7353・Q25559・Q25600）
+// onMilledFromDeck (by:"source") に合うものを集めて任意の手札回収・自己召喚・強制回収/配置へ渡す（BS44-086/088/092・BS45-034・BS46-091・BSC32-009等。Q614・Q7353・Q25559・Q25600・Q28146）
 // fromZone:"revealed"（オープン後の破棄）は alsoFromRevealed:true を持つ効果だけを候補にする（確定規則 Q256）
 export function offerMilledSourceToHand(
     state: GameState,
@@ -800,6 +812,11 @@ export function offerMilledSourceToHand(
             if (effect.then === "summonThis") {
                 if (!trashSummonFixedAvailable(state, pid, cardId, effect.pay.fixed)) continue
                 items.push({ pid, cardId, effectId: effect.id, summonPayFixed: effect.pay.fixed })
+                break
+            }
+            if ("placePay" in effect && effect.placePay) {
+                if (!trashToHandAvailable(state, pid, cardId) && !trashPlaceFixedAvailable(state, pid, cardId, effect.placePay.fixed)) continue
+                items.push({ pid, cardId, effectId: effect.id, placePayFixed: effect.placePay.fixed })
                 break
             }
             if (!trashToHandAvailable(state, pid, cardId)) continue
@@ -830,20 +847,36 @@ export function stepOfferTrashToHand(
     const itemAvailable = (item: OfferTrashToHandAction["items"][number]): boolean =>
         item.summonPayFixed !== undefined
             ? trashSummonFixedAvailable(state, item.pid, item.cardId, item.summonPayFixed)
-            : trashToHandAvailable(state, item.pid, item.cardId)
+            : item.placePayFixed !== undefined
+              ? trashToHandAvailable(state, item.pid, item.cardId) || trashPlaceFixedAvailable(state, item.pid, item.cardId, item.placePayFixed)
+              : trashToHandAvailable(state, item.pid, item.cardId)
 
-    const moveOne = (item: OfferTrashToHandAction["items"][number]): void => {
-        if (!itemAvailable(item)) return
+    const moveOne = (item: OfferTrashToHandAction["items"][number], mode?: "hand" | "placeNexus"): void => {
         const player = state.players[item.pid]
         const idx = player.trashCards.lastIndexOf(item.cardId)
         if (idx === -1) return
         const card = getCard(item.cardId)
         const entry = card.effects.find((e) => e.kind === "onMilledFromDeck" && e.id === item.effectId)
         if (item.summonPayFixed !== undefined) {
+            if (!trashSummonFixedAvailable(state, item.pid, item.cardId, item.summonPayFixed)) return
             if (entry !== undefined) noteCoverage(entry, "onMilledFromDeck")
             summonFreeFromTrashIndex(state, item.pid, card.name, idx, { effectPay: { fixed: item.summonPayFixed }, effectSourceColors: card.colors })
             return
         }
+        if (item.placePayFixed !== undefined && mode === "placeNexus") {
+            if (!trashPlaceFixedAvailable(state, item.pid, item.cardId, item.placePayFixed)) return
+            if (takeFromTrash(state, item.pid, idx, { effectOf: item.pid }) === null) return
+            if (entry !== undefined) noteCoverage(entry, "onMilledFromDeck")
+            resolveAction(state, item.pid, null, {
+                type: "revealApplyOne",
+                cardId: item.cardId,
+                srcPid: item.pid,
+                dest: "placeNexus",
+                pay: { fixed: item.placePayFixed },
+            })
+            return
+        }
+        if (!trashToHandAvailable(state, item.pid, item.cardId)) return
         if (takeFromTrash(state, item.pid, idx, { effectOf: item.pid }) === null) return
         if (entry !== undefined) noteCoverage(entry, "onMilledFromDeck")
         player.hand.push(item.cardId)
@@ -856,19 +889,43 @@ export function stepOfferTrashToHand(
 
     if (action.cursor > 0) {
         const prev = action.items[action.cursor - 1]
-        const accept = prev !== undefined && (prev.summonPayFixed !== undefined ? chosenOption === "召喚する" : chosenOption === "手札に加える")
-        if (prev !== undefined && accept) {
-            moveOne(prev)
-            if (state.pendingChoice) {
-                if (action.cursor < action.items.length) {
-                    pushSameEffectContinuation(state, [{
-                        kind: "action",
-                        selfInstanceId: null,
-                        actorPid: owner,
-                        action: { type: "offerTrashToHand", items: action.items, cursor: action.cursor },
-                    }])
+        if (prev !== undefined) {
+            if (prev.placePayFixed !== undefined) {
+                const mode = chosenOption === "手札に加える"
+                    ? "hand"
+                    : chosenOption === `${prev.placePayFixed}コスト支払って配置する`
+                      ? "placeNexus"
+                      : null
+                if (mode !== null) {
+                    moveOne(prev, mode)
+                    if (state.pendingChoice) {
+                        if (action.cursor < action.items.length) {
+                            pushSameEffectContinuation(state, [{
+                                kind: "action",
+                                selfInstanceId: null,
+                                actorPid: owner,
+                                action: { type: "offerTrashToHand", items: action.items, cursor: action.cursor },
+                            }])
+                        }
+                        return
+                    }
                 }
-                return
+            } else {
+                const accept = prev.summonPayFixed !== undefined ? chosenOption === "召喚する" : chosenOption === "手札に加える"
+                if (accept) {
+                    moveOne(prev)
+                    if (state.pendingChoice) {
+                        if (action.cursor < action.items.length) {
+                            pushSameEffectContinuation(state, [{
+                                kind: "action",
+                                selfInstanceId: null,
+                                actorPid: owner,
+                                action: { type: "offerTrashToHand", items: action.items, cursor: action.cursor },
+                            }])
+                        }
+                        return
+                    }
+                }
             }
         }
     }
@@ -876,6 +933,57 @@ export function stepOfferTrashToHand(
     for (let i = action.cursor; i < action.items.length; i++) {
         const item = action.items[i]!
         if (!itemAvailable(item)) continue
+        if (item.placePayFixed !== undefined) {
+            const handOk = trashToHandAvailable(state, item.pid, item.cardId)
+            const placeOk = trashPlaceFixedAvailable(state, item.pid, item.cardId, item.placePayFixed)
+            // Q28146：2コスト支払って配置できないときは強制で手札に加える
+            if (!placeOk) {
+                if (handOk) moveOne(item, "hand")
+                if (state.pendingChoice) {
+                    if (i + 1 < action.items.length) {
+                        pushSameEffectContinuation(state, [{
+                            kind: "action",
+                            selfInstanceId: null,
+                            actorPid: owner,
+                            action: { type: "offerTrashToHand", items: action.items, cursor: i + 1 },
+                        }])
+                    }
+                    return
+                }
+                continue
+            }
+            if (state.interactiveTargets) {
+                const payLabel = `${item.placePayFixed}コスト支払って配置する`
+                requestChoice(
+                    state,
+                    item.pid,
+                    `${getCard(item.cardId).name}：トラッシュに置かれたこのカードを${item.placePayFixed}コスト支払って配置しますか？${handOk ? "（配置しない場合は手札に加えます）" : ""}`,
+                    [],
+                    false,
+                    { type: "offerTrashToHand", items: action.items, cursor: i + 1 },
+                    null,
+                    "option",
+                    handOk ? [payLabel, "手札に加える"] : [payLabel, "配置しない"],
+                    item.pid,
+                    undefined,
+                    { sourceCardId: item.cardId },
+                )
+                return
+            }
+            moveOne(item, "placeNexus")
+            if (state.pendingChoice) {
+                if (i + 1 < action.items.length) {
+                    pushSameEffectContinuation(state, [{
+                        kind: "action",
+                        selfInstanceId: null,
+                        actorPid: owner,
+                        action: { type: "offerTrashToHand", items: action.items, cursor: i + 1 },
+                    }])
+                }
+                return
+            }
+            continue
+        }
         if (state.interactiveTargets) {
             const isSummon = item.summonPayFixed !== undefined
             requestChoice(

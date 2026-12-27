@@ -7683,6 +7683,7 @@
       {
         "id": "BS43-077-e1",
         "kind": "freeSummonFromHand",
+        "zones": ["hand"],
         "pay": "free",
         "levels": null,
         "event": "ownKeywordActivated",

@@ -6015,6 +6015,7 @@
       {
         "id": "SJ14-02-e1",
         "kind": "freeSummonFromHand",
+        "zones": ["hand"],
         "pay": "free",
         "event": "ownSpiritDestroyed",
         "levels": null,
@@ -7433,6 +7434,7 @@
       {
         "id": "SJ14-16-e1",
         "kind": "freeSummonFromHand",
+        "zones": ["hand"],
         "pay": "free",
         "event": "ownSpiritDestroyed",
         "levels": null,

@@ -411,7 +411,9 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `isBeforeBlockWindow`（fn）：ブロック宣言前のフラッシュタイミングか。ブロックされずにライフで受ける場合はその場でバトルが終わるので、
 - `handCardBanned`（fn）：手札のカードを使えない制約（cantUseHandCardsForPid・battleLockWhileBattling の lock:"handCards"）に掛かるか。
 - `tegamotoCardsBanned`（fn）：手元のカードを使用できず、効果も発揮されない制約（G45-32・BS45-X03・Q7426）に掛かるか。
-- `magicUseWindowDenial`（fn）：useWindow:"beforeBlock" のマジックを、いまの場面で使えるか。使えないなら理由
+- `magicCastRestrictionDenial`（fn）：kind:"castRestriction" の使用時間帯制限（F47-35：BSC32-010・BSC32-040 等）。手札使用・効果使用のどちらからも呼ぶ
+- `magicMustPayOriginalCost`（fn）：「本来のコストを支払わなければ使用できない」（F47-35：BSC32-010・BSC32-040）。無償化・ソウルコア1個支払い・効果による無償使用を止める（通常の軽減は可）
+- `magicUseWindowDenial`（fn）：useWindow:"beforeBlock" および castRestriction のマジックを、いまの場面で使えるか。使えないなら理由
 - `timedPlayerRules`（fn）：このプレイヤーに掛かっている「このターンの間」の制約
 - `timedPlayerRulesWithOwner`（fn）：ownerPid＝その制約を掛けた側（「相手の〜効果を受けない」の判定に使う）
 - `timedBattleContents`（fn）：このバトルの解決方法（比べるもの・勝敗の逆転）
@@ -2292,7 +2294,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `resolveAttackEndedZoneFreeSummonInternal`（fn）：再開フレーム attackEndedZoneFreeSummonInternal の解決（actions/destroy.ts のハンドラから呼ぶ）
 - `tryAttackEndedZoneFreeSummon`（fn）：自分のスピリットのアタック終了時（生存しているアタッカー）、手札/トラッシュの「アタック終了時〜召喚する」を確認する（BS34-XX02-1）
 - `ownSummonedHandItems`（fn）：自分の召喚をきっかけにした、手札/トラッシュの「召喚できる」すべて（1枚ずつ列に並ぶ。Q19150・Q11953・Q11959）。
-- `ownKourinStackedHandItems`（fn）：自分のスピリットが《煌臨》したとき、手札/トラッシュの「コストを支払わずに召喚できる」すべて（1枚ずつ列に並ぶ。BS41-060・Q6593）。
+- `ownKourinStackedHandItems`（fn）：自分のスピリットが《煌臨》したとき、手札/トラッシュ/手元の「コストを支払わずに召喚できる」すべて（1枚ずつ列に並ぶ。BS41-060・Q6593・BSC32-006）。
 - `ownBraveSummonedHandKourinItems`（fn）：相手がブレイヴを召喚したとき、手札の「コストを支払わずに召喚できる」すべて（1枚ずつ列に並ぶ。BS41-XX01・Q6643〜Q6647）。
 - `resolveHandKourin`（fn）
 - `resolveHandKourinHandler`（const）
@@ -2596,7 +2598,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `setKyoshuUsed`（fn）
 - `kyoshuAlternativePays`（fn）：【強襲】のコストの代替支払い（kind:"kyoshuAlternativePayGrant"）のうち今有効な付与。
 - `daikyoshuMillBonusTotal`（fn）：このスピリットの【大強襲】で破棄する枚数への加算（kind:"daikyoshuMillBonus"。BS43-RV031-3）。
-- `kyoshuIncludesGrandwalker`（fn）：このスピリットの【強襲】で疲労させる対象に自分の創界神ネクサスも含めるか（kind:"kyoshuIncludeGrandwalker"。BS45-061 Lv2）
+- `kyoshuIncludesGrandwalker`（fn）：このスピリットの【強襲】/【大強襲】/【超強襲】で疲労させる対象に自分の創界神ネクサスも含めるか（kind:"kyoshuIncludeGrandwalker"。BS45-061 …
 
 ## server/src/logic/keywords/myUnit.ts
 
@@ -2722,7 +2724,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/leaveField.ts
 
 - `removeFromField`（fn）：場にいなければ false（何も動かさない）
-- `leaveField`（fn）：抜く → 下のカードを破棄 → [ソウルコア]退避 → 乗っていたコアをリザーブ（coreDest:"trash" ならトラッシュ）へ。この順は既存の各所と同じ。
+- `leaveField`（fn）：抜く → 下のカードを破棄 → [ソウルコア]退避 → 乗っていたコアをリザーブ（coreDest:"trash" ならトラッシュ、オブジェクトなら trashCount 個をトラ…
 
 ## server/src/logic/levelRecheck.ts
 

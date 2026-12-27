@@ -344,9 +344,11 @@ const placeGrandwalkerCoresHandler: ActionHandler<"placeGrandwalkerCores"> = (ct
     let wanted =
         action.chosenAmount !== undefined
             ? action.chosenAmount
-            : action.countCounter !== undefined
-              ? countedAmount(state, owner, self, action.count, action.countCounter, ctx.srcType)
-              : action.count
+            : action.count === "all"
+              ? Infinity
+              : action.countCounter !== undefined
+                ? countedAmount(state, owner, self, action.count, action.countCounter, ctx.srcType)
+                : action.count
     if (wanted <= 0) {
         recordGrandwalkerCores(state, action.movedSoFar ?? 0)
         return

@@ -20,7 +20,7 @@ import { matchingGrandwalkers } from "../../../../shared/rules/grandwalker"
 type TimedEffect = Extract<EffectAction, { type: "timedEffect" }>
 
 // 期間 nextRefresh は ONLY_NEXT_REFRESH の内容にしか書けない（ハンドラの入口で落とす）
-const ONLY_NEXT_REFRESH = ["cantRefresh", "trashCoreReturnCap"] as const
+const ONLY_NEXT_REFRESH = ["cantRefresh", "trashCoreReturnCap", "trashCoreReturnMinus"] as const
 const bpUntil = (action: TimedEffect): "turn" | "battle" => (action.duration === "battle" ? "battle" : "turn")
 type Content = TimedEffect["content"][number]
 
@@ -1531,10 +1531,10 @@ function placeDestroyedCoresTo(ctx: Parameters<ActionHandler<"timedEffect">>[0],
     }
 }
 
-// 「次の相手のリフレッシュステップで、トラッシュのコアを◯個しか戻せない」：そのプレイヤーに掛かる記録
+// 「次の相手のリフレッシュステップで、トラッシュのコアを◯個しか戻せない／◯個戻せない」：そのプレイヤーに掛かる記録
 function placeTrashCoreReturnCap(ctx: Parameters<ActionHandler<"timedEffect">>[0], action: TimedEffect): void {
     const { state, owner, opp, sourceName } = ctx
-    const content = action.content.find((c): c is Extract<Content, { type: "trashCoreReturnCap" }> => c.type === "trashCoreReturnCap")
+    const content = action.content.find((c): c is Extract<Content, { type: "trashCoreReturnCap" | "trashCoreReturnMinus" }> => c.type === "trashCoreReturnCap" || c.type === "trashCoreReturnMinus")
     if (!content) return
     if (action.duration !== "nextRefresh") {
         log(state, `${sourceName}：この期間の指定は未対応のため発揮しなかった。`)
@@ -1543,7 +1543,9 @@ function placeTrashCoreReturnCap(ctx: Parameters<ActionHandler<"timedEffect">>[0
     const pids: PlayerId[] = action.side === "both" ? bothSidesPids(state, ctx.srcType) : [action.side === "own" ? owner : opp]
     for (const pid of pids) {
         recordFrom(ctx, { content: [content], target: { kind: "player", pid }, until: "nextRefresh", ownerPid: owner })
-        log(state, `${sourceName}：次の${state.players[pid].name}のリフレッシュステップでは、トラッシュのコアは${content.max}個までしかリザーブに戻せない。`)
+        log(state, content.type === "trashCoreReturnCap"
+            ? `${sourceName}：次の${state.players[pid].name}のリフレッシュステップでは、トラッシュのコアは${content.max}個までしかリザーブに戻せない。`
+            : `${sourceName}：次の${state.players[pid].name}のリフレッシュステップでは、トラッシュのコアを${content.amount}個リザーブに戻せない。`)
     }
 }
 
@@ -1679,7 +1681,7 @@ const placeTimedEffect: ActionHandler<"timedEffect"> = (ctx, action) => {
         placeDestroyedCoresTo(ctx, action)
         return
     }
-    if (action.content.some((c) => c.type === "trashCoreReturnCap")) {
+    if (action.content.some((c) => c.type === "trashCoreReturnCap" || c.type === "trashCoreReturnMinus")) {
         placeTrashCoreReturnCap(ctx, action)
         return
     }

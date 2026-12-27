@@ -91,6 +91,8 @@ export const KEYWORD_REGISTRY = {
     fuuin: { label: "封印", grant: "labelOnly", labeled: true, vfx: { caption: "ソウルコアをライフに置く", color: "#E6A635", style: "soul" } },
     // 挙動は triggered（onAttack/onBlock）の godatsu（keywords/godatsu.ts。Q6299〜Q6304）
     godatsu: { label: "強奪", grant: "labelOnly", labeled: true, vfx: { caption: "相手の手札のマジックを奪って発揮", color: "#2F80C7", style: "ambush" } },
+    // BSC33。挙動は triggered（onAttack）の pay（自身を手札に戻す）→ moveCards（系統「神衣装」指定名を1コスト召喚。Q12277・Q12278）
+    grandstage: { label: "グランステージ", grant: "labelOnly", labeled: true, vfx: { caption: "神衣装と入れ替えて召喚", color: "#E6A635", style: "speed" } },
     // BS12。【装甲】とは別枠（KEYWORD_INCLUDES に入れない。2026-09-03 ユーザー確認）。ブレイヴ効果も防ぐ
     heavyArmor: { label: "重装甲", grant: "engine", vfx: { caption: "指定色の効果完全無効", color: "#DCE6EF", style: "shield" } },
     // 封印中のアタック時に blockableWhileRested 付与＋バトル終了時に1コスト支払いで回復（Q5829・Q5830）
@@ -115,6 +117,8 @@ export const KEYWORD_REGISTRY = {
     kaihou: { label: "界放", grant: "labelOnly", labeled: true, vfx: { caption: "創界神のコアを置いて発揮", color: "#E6A635", style: "awaken" } },
     // BS32。挙動は triggered の pay→activateBurstIgnoringCondition
     kido: { label: "起導", grant: "paired", labeled: true, vfx: { caption: "Sバーストをただちに発動", color: "#D9432F", style: "clash" } },
+    // BSC33-039。挙動は triggered（onSummon・oncePerGameByName）の placeGrandwalkerCores（all:true・count:2。Q12282）
+    kiganka: { label: "祈願歌", grant: "labelOnly", labeled: true, vfx: { caption: "プロデューサー創界神すべてにコア追加", color: "#E6A635", style: "radiance" } },
     // BS42-CP04〜09。挙動は step（attack/own・selfHasSoulCore）の kourinByEffect（soul:"asPrinted"・condition:"asPrinted"。Q6855〜Q6875）
     kiseki: { label: "輝跡", grant: "labelOnly", labeled: true, vfx: { caption: "ソウルコアがあれば手札から煌臨", color: "#E6A635", style: "radiance" } },
     // BS41-CP02。挙動は triggered（onAttack）の keyword ラベル。条件は ownTrashOnlySymbolColor＋ownTrashColorSymbolsAtLeast（Q6662）

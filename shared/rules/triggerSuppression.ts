@@ -1,5 +1,5 @@
 // 「『〜時』効果は発揮されない」の判定。誘発（triggers.ts）と、見出しつきの常時効果（bp.ts の heading）が同じ照合を使う
-import { nexusInstances } from "./grandwalker"
+import { matchingGrandwalkers, nexusInstances } from "./grandwalker"
 import { noteCoverage } from "../coverage"
 import type { CardInstance, PlayerId, TriggerEvent } from "../../server/src/type"
 import type { Board } from "../board"
@@ -36,6 +36,7 @@ export function isTriggerSuppressed(board: Board, ownerPid: PlayerId, event: Tri
                 if (effect.turn === "own" && sourcePid !== board.turnPlayer) continue
                 if (effect.turn === "opponent" && sourcePid === board.turnPlayer) continue
                 if (effect.condition && "ownColorSymbolsAtLeast" in effect.condition && !ownColorSymbolsMet(board, sourcePid, inst, effect, effect.condition.ownColorSymbolsAtLeast)) continue
+                if (effect.condition && "grandwalkers" in effect.condition && matchingGrandwalkers(board, sourcePid, effect.condition.grandwalkers, inst).length === 0) continue
                 noteCoverage(effect, "triggerSuppression")
                 return true
             }

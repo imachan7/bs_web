@@ -16,7 +16,10 @@ import { notifyHandGained, requestChoice, resolveAction } from "../EffectModules
 import { placeDenial } from "../summonGate"
 import { handGainDenial } from "../handGate"
 import { checkNexusDeplete } from "../nexusVanish"
-import { moveSoulCoreAllowed, soulCoreOnInstance } from "../soulCore"
+import { moveSoulCoreAllowed, normalReserveOf, soulCoreOnInstance } from "../soulCore"
+import { resolveEffectPay } from "../../../../shared/rules/effectPay"
+import { summonVoidToll } from "../../../../shared/rules/summonToll"
+import { summonPayPlan } from "../summonCores"
 import { moveSoulCoreWithTrigger } from "../soulCorePlaced"
 import { checkExhaustOnCoreChange } from "../state/exhaust"
 import { matchesDeckEffectSource, type DeckEffectSourceInfo } from "../deckSourceMatch"
@@ -343,12 +346,24 @@ export function offerAnyDeckOpenToHand(
     return stepAnyDeckOpenToHand(ctx, { type: "addOpenedToHand", items, cursor: 0, ...(after !== undefined ? { after } : {}) })
 }
 
-// いまその行き先へ移せるか（手札＝手札を増やせるか、配置＝無償配置の禁止と維持コア）
+function anyDeckOpenPlaceAvailable(state: GameState, pid: PlayerId, cardId: string, placePayFixed?: number): boolean {
+    const card = getCard(cardId)
+    const isPaid = placePayFixed !== undefined
+    if (card.type !== "nexus" || placeDenial(cardId, isPaid) !== null) return false
+    const maintain = summonMinCores(state, pid, card)
+    const toll = summonVoidToll(state, card, pid)
+    if (!isPaid) return state.players[pid].reserve >= maintain + toll
+    const { cost } = resolveEffectPay(state, pid, card, { fixed: placePayFixed }, { fromHand: false, origin: "deck", effectSummon: false })
+    return normalReserveOf(state.players[pid]) >= toll && summonPayPlan(state, pid, cost + maintain + toll) !== null
+}
+
+// いまその行き先へ移せるか（手札＝手札を増やせるか、配置＝無償/固定コスト配置の禁止と維持コア）
 function anyDeckOpenDestAvailable(state: GameState, item: AnyDeckOpenItem): boolean {
+    if (Array.isArray(item.dest)) {
+        return handGainDenial(state, { pid: item.pid, from: "deck", cause: "effect" }) === null || anyDeckOpenPlaceAvailable(state, item.pid, item.cardId, item.placePayFixed)
+    }
     if (item.dest === "hand") return handGainDenial(state, { pid: item.pid, from: "deck", cause: "effect" }) === null
-    const card = getCard(item.cardId)
-    if (card.type !== "nexus" || placeDenial(item.cardId, false) !== null) return false
-    return state.players[item.pid].reserve >= summonMinCores(state, item.pid, card)
+    return anyDeckOpenPlaceAvailable(state, item.pid, item.cardId, item.placePayFixed)
 }
 
 // オープンしたカードのうち、この節を持ち、いま行き先へ移せるものだけ。addOpenedToHand の items は必ずこれで作る
@@ -367,7 +382,12 @@ export function anyDeckOpenItems(
                     ("by" in e && e.by === "sourceDeckOpen" && matchesDeckEffectSource(state, item.pid, e.source, source))),
         )
         if (entry === undefined) continue
-        const withDest: AnyDeckOpenItem = { ...item, dest: entry.dest, effectId: entry.id }
+        const withDest: AnyDeckOpenItem = {
+            ...item,
+            dest: entry.dest,
+            ...("placePay" in entry && entry.placePay !== undefined ? { placePayFixed: entry.placePay.fixed } : {}),
+            effectId: entry.id,
+        }
         if (anyDeckOpenDestAvailable(state, withDest)) items.push(withDest)
     }
     return items
@@ -382,9 +402,13 @@ export function stepAnyDeckOpenToHand(
     const zone = state.revealedCards
     const isFromRevealed = action.after === undefined
 
-    const moveOne = (item: AnyDeckOpenItem): { moved: boolean; pendingThen?: { pid: PlayerId; cardId: string; action: EffectAction } } => {
-        if (!anyDeckOpenDestAvailable(state, item)) {
-            log(state, `${getCard(item.cardId).name}：${item.dest === "hand" ? "手札を増やせない" : "配置できない"}ため、オープンされたまま残った。`)
+    const moveOne = (item: AnyDeckOpenItem, chosenDest?: "hand" | "placeNexus"): { moved: boolean; pendingThen?: { pid: PlayerId; cardId: string; action: EffectAction } } => {
+        const dest: "hand" | "placeNexus" = chosenDest ?? (Array.isArray(item.dest) ? "hand" : item.dest)
+        const ok = dest === "hand"
+            ? handGainDenial(state, { pid: item.pid, from: "deck", cause: "effect" }) === null
+            : anyDeckOpenPlaceAvailable(state, item.pid, item.cardId, item.placePayFixed)
+        if (!ok) {
+            log(state, `${getCard(item.cardId).name}：${dest === "hand" ? "手札を増やせない" : "配置できない"}ため、オープンされたまま残った。`)
             return { moved: false }
         }
         const entry =
@@ -396,14 +420,15 @@ export function stepAnyDeckOpenToHand(
             entry !== undefined && entry.kind === "openedBy" && "by" in entry && entry.by === "sourceDeckOpen"
                 ? entry.thenIfAdded
                 : undefined
-        if (item.dest === "placeNexus") {
-            // 配置の手順（置くコアの選択・配置時誘発）は revealApplyOne の placeNexus に任せる。
+        if (dest === "placeNexus") {
+            // 配置の手順（コスト支払い・置くコアの選択・配置時誘発）は revealApplyOne の placeNexus に任せる。
             // 持ち主の場へ置くので owner はカードの持ち主にする
             resolveAction(state, item.pid, null, {
                 type: "revealApplyOne",
                 cardId: item.cardId,
                 srcPid: item.pid,
                 dest: "placeNexus",
+                ...(item.placePayFixed !== undefined ? { pay: { fixed: item.placePayFixed } } : {}),
                 ...(isFromRevealed ? { fromRevealed: true as const } : {}),
             })
             added.push({ pid: item.pid, cardId: item.cardId })
@@ -467,12 +492,23 @@ export function stepAnyDeckOpenToHand(
 
     if (action.cursor > 0 && action.skipPrev !== true) {
         const prev = action.items[action.cursor - 1]
-        if (prev !== undefined && chosenOption === (prev.dest === "hand" ? "手札に加える" : "配置する")) {
-            const res = moveOne(prev)
-            if (state.pendingChoice) {
-                // 配置や thenIfAdded で選択待ちになったら、残りの確認はその後に回す
-                pushAfterSuspend(action.cursor, res.pendingThen)
-                return { suspended: true, added }
+        if (prev !== undefined) {
+            const chosenDest: "hand" | "placeNexus" | null = Array.isArray(prev.dest)
+                ? chosenOption === "手札に加える"
+                    ? "hand"
+                    : chosenOption === `${prev.placePayFixed}コスト支払って配置する`
+                      ? "placeNexus"
+                      : null
+                : chosenOption === (prev.dest === "hand" ? "手札に加える" : "配置する")
+                  ? prev.dest
+                  : null
+            if (chosenDest !== null) {
+                const res = moveOne(prev, chosenDest)
+                if (state.pendingChoice) {
+                    // 配置や thenIfAdded で選択待ちになったら、残りの確認はその後に回す
+                    pushAfterSuspend(action.cursor, res.pendingThen)
+                    return { suspended: true, added }
+                }
             }
         }
     }
@@ -480,6 +516,53 @@ export function stepAnyDeckOpenToHand(
     for (let i = action.cursor; i < action.items.length; i++) {
         const item = action.items[i]!
         if (isFromRevealed && (!zone || !zone.cardIds.includes(item.cardId))) continue
+        if (Array.isArray(item.dest)) {
+            const handOk = handGainDenial(state, { pid: item.pid, from: "deck", cause: "effect" }) === null
+            const placeOk = anyDeckOpenPlaceAvailable(state, item.pid, item.cardId, item.placePayFixed)
+            if (!handOk && !placeOk) {
+                log(state, `${getCard(item.cardId).name}：手札を増やせず配置もできないため、オープンされたまま残った。`)
+                continue
+            }
+            // Q28146：2コスト支払って配置できないときは強制で手札に加える（選択肢を出さない）
+            if (!placeOk) {
+                const res = moveOne(item, "hand")
+                if (state.pendingChoice) {
+                    pushAfterSuspend(i + 1, res.pendingThen)
+                    return { suspended: true, added }
+                }
+                continue
+            }
+            if (state.interactiveTargets) {
+                const payLabel = `${item.placePayFixed}コスト支払って配置する`
+                requestChoice(
+                    state,
+                    owner,
+                    `${getCard(item.cardId).name}：オープンされたこのカードを${item.placePayFixed}コスト支払って配置しますか？${handOk ? "（配置しない場合は手札に加えます）" : ""}`,
+                    [],
+                    false,
+                    {
+                        type: "addOpenedToHand",
+                        items: action.items,
+                        cursor: i + 1,
+                        ...(added.length > 0 ? { added } : {}),
+                        ...(action.after !== undefined ? { after: action.after } : {}),
+                    },
+                    self ?? null,
+                    "option",
+                    handOk ? [payLabel, "手札に加える"] : [payLabel, "配置しない"],
+                    item.pid,
+                    undefined,
+                    action.after === undefined ? { sourceCardId: item.cardId } : undefined,
+                )
+                return { suspended: true, added }
+            }
+            const res = moveOne(item, "placeNexus")
+            if (state.pendingChoice) {
+                pushAfterSuspend(i + 1, res.pendingThen)
+                return { suspended: true, added }
+            }
+            continue
+        }
         // 移せない間は聞かずにオープンされたまま元の効果の続きへ進む
         if (!anyDeckOpenDestAvailable(state, item)) {
             log(state, `${getCard(item.cardId).name}：${item.dest === "hand" ? "手札を増やせない" : "配置できない"}ため、オープンされたまま残った。`)
