@@ -219,6 +219,38 @@ export function lastSummonedOf(state: GameState): string[] {
     return state.lastSummoned?.[currentRecordScope(state)] ?? []
 }
 
+// 同じ効果で召喚した発動中バーストのカード自身（C-16）。召喚しなかった効果では記録が無い
+export function recordBurstSummoned(state: GameState, instanceId: string, scope: string = currentRecordScope(state)): void {
+    state.lastBurstSummoned = { ...(state.lastBurstSummoned ?? {}), [scope]: instanceId }
+}
+
+export function lastBurstSummonedOf(state: GameState): string | undefined {
+    return state.lastBurstSummoned?.[currentRecordScope(state)]
+}
+
+// 同時召喚した全員を lastSummoned に残す（C-16。配置だけの個体は召喚ではないので除く）
+export function recordSummonedBatch(state: GameState, entries: { instanceId: string; only?: string }[]): void {
+    recordSummoned(state, entries.filter((e) => e.only !== "deploy").map((e) => e.instanceId))
+}
+
+// 効果が解決しきったときに、直前効果の記録をまとめて消す（枠の無い効果どうしで読み合わないため）
+export function clearEffectRecords(state: GameState): void {
+    delete state.lastMoved
+    delete state.lastCores
+    delete state.lastDrawn
+    delete state.lastTargets
+    delete state.lastSummoned
+    delete state.lastBurstSummoned
+    delete state.recordScope
+    delete state.waitingEvent
+    delete state.lastLeftCosts
+    delete state.lastLeftCombined
+    // 解決順の確認を挟んで再開スタックから解決した効果は、読み終えた不発の目印を消す所を通らない
+    delete state.effectFizzled
+    // 「自分のスピリットの効果で相手のスピリットを疲労させたとき」の効果1回につき1回の印もここで消す
+    delete state.enemyExhaustNotifiedPid
+}
+
 export function recordLifeLost(state: GameState, pid: PlayerId, amount: number): void {
     if (amount > 0) state.lifeLostThisTurn = { ...(state.lifeLostThisTurn ?? {}), [pid]: true }
 }
