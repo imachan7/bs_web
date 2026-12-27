@@ -4,6 +4,7 @@ import { canFireWhileWaiting, isDestroyWaiting, isLeaveRelatedTrigger, isReturnW
 import { levelStillMet } from "./levelRecheck"
 import { instKind, battlers, effectSourceTypeMatches, timedContentsOn } from "../../../shared/rules"
 import { noteCoverage } from "../../../shared/coverage"
+import { unknownCondition } from "../../../shared/unknownCondition"
 import { noSummonTriggerByCost } from "../../../shared/rules/constraints"
 import { checkSummonEffectLifeToll } from "./lifeToll"
 import { lifeReducedHandItems, opponentKourinEffectResolvedHandItems, ownNexusDeployedHandItems } from "./handFreeSummon"
@@ -642,6 +643,20 @@ export function fireFieldEventTriggers(
                 const host = inst.braveCombined === true ? (hostsOf(player, inst)[0] ?? inst) : inst
                 const ownEffectIds = new Set([host.instanceId, ...bravesOf(player, host).map((b) => b.instanceId)])
                 if (!ownEffectIds.has(causeId)) continue
+            }
+            if (effect.event === "opponentSpiritReturned") {
+                if (effect.source.kind === "self") {
+                    const causeId = eventInfo?.sourceInstanceId
+                    if (causeId === undefined) continue
+                    const host = inst.braveCombined === true ? (hostsOf(player, inst)[0] ?? inst) : inst
+                    const ownEffectIds = new Set([host.instanceId, ...bravesOf(player, host).map((b) => b.instanceId)])
+                    if (!ownEffectIds.has(causeId)) continue
+                } else if (effect.source.kind === "ownSpirit") {
+                    if (!effectSourceTypeMatches(["spirit"], eventInfo?.returnSourceType, eventInfo?.returnExtraSourceTypes)) continue
+                } else {
+                    unknownCondition("fieldEventTriggers.opponentSpiritReturned.source", effect.source)
+                    continue
+                }
             }
             if (effect.byOwnEffectOnly && eventInfo?.byOwnEffect !== true) continue
             if (effect.millSourceOnAttackOnly && eventInfo?.byOnAttackEffect !== true) continue
