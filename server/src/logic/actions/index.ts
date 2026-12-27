@@ -11,6 +11,7 @@ import { useMagicCardHandler } from "../magic/effectUse"
 import { resolveSoulCoreTrashedAfterEffectHandler } from "../handFreeSummon"
 import { onHandDiscardedByOpponentEffectInternalHandler } from "../handDiscardedAction"
 import { onSelfPutToTrashByEffectInternalHandler } from "../zones/putToTrash"
+import { onExcludedByDestroyedVanishedInternalHandler } from "../destroyedExcluded"
 import { stackFromHandOnOwnKourinInternalHandler } from "../keywords/kourinHandStack"
 import { offerDeckBottomToTegamotoHandler } from "../zones/deckBottomToTegamoto"
 import { grandwalkerSkillOpenSummonHandler } from "../grandwalkerSkillOpenSummon"
@@ -217,6 +218,7 @@ const ACTION_HANDLERS: ActionRegistry = {
     kourinOriginRedirectSummonInternal: kourinOriginRedirectSummonInternalHandler,
     onHandDiscardedByOpponentEffectInternal: onHandDiscardedByOpponentEffectInternalHandler,
     onSelfPutToTrashByEffectInternal: onSelfPutToTrashByEffectInternalHandler,
+    onExcludedByDestroyedVanishedInternal: onExcludedByDestroyedVanishedInternalHandler,
     stackFromHandOnOwnKourinInternal: stackFromHandOnOwnKourinInternalHandler,
     offerDeckBottomToTegamoto: offerDeckBottomToTegamotoHandler,
     grandwalkerSkillOpenSummon: grandwalkerSkillOpenSummonHandler,

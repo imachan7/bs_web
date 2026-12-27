@@ -34,6 +34,7 @@ import { redirectedTargetId, settleList } from "../designation"
 import { endBattleNow } from "../battleResolve"
 import { destroyNexus } from "../removal"
 import { exhaustSpirit, refreshSpirit } from "../state/exhaust"
+import { payOpponentSpiritExhaust } from "../targetNegate"
 import { refreshOneOwnCandidates } from "./exhaustRefresh"
 import { endTurn, toAttackPhase } from "../PhaseManager"
 import { nextStep } from "../../../../shared/rules/stepOrder"
@@ -1522,8 +1523,9 @@ const payNegateDecideHandler: ActionHandler<"payNegateDecide"> = (ctx, action) =
     return
 }
 
-// kind:"targetNegateByExhaust"（BS39-RV019）の確認応答。
-// 「疲労させる」なら自身を疲労させて payNegateDecision に paid:true を置き、「効果を受ける」なら paid:false にして resume を解決し直す
+// kind:"targetNegateByExhaust" の確認応答。払い方は payKind で分かれる（self＝BS39-RV019、
+// opponentSpirit＝BSC32-003）。払えたら payNegateDecision に paid:true を置き、
+// 「効果を受ける」なら paid:false にして resume を解決し直す
 const exhaustNegateDecideHandler: ActionHandler<"exhaustNegateDecide"> = (ctx, action) => {
     const { state, chosenOption } = ctx
     const found = findSpiritAny(state, action.targetInstanceId)
@@ -1532,21 +1534,41 @@ const exhaustNegateDecideHandler: ActionHandler<"exhaustNegateDecide"> = (ctx, a
         return
     }
     const defender = state.players[found.pid]
-    const exhaustSrc = findSpiritAny(state, action.exhaustSourceInstanceId)
-    if (
-        chosenOption === "疲労させる" &&
-        exhaustSrc !== null &&
-        exhaustSrc.pid === found.pid &&
-        exhaustSpirit(state, exhaustSrc.pid, exhaustSrc.inst, {
-            kind: "cost",
-            actorPid: exhaustSrc.pid,
-            sourceType: getCard(exhaustSrc.inst.cardId).type,
-            sourceInstanceId: exhaustSrc.inst.instanceId,
-        })
-    ) {
+    let paidName: string | null = null
+    if (action.payKind === "self") {
+        const exhaustSrc = findSpiritAny(state, action.exhaustSourceInstanceId)
+        if (
+            chosenOption === "疲労させる" &&
+            exhaustSrc !== null &&
+            exhaustSrc.pid === found.pid &&
+            exhaustSpirit(state, exhaustSrc.pid, exhaustSrc.inst, {
+                kind: "cost",
+                actorPid: exhaustSrc.pid,
+                sourceType: getCard(exhaustSrc.inst.cardId).type,
+                sourceInstanceId: exhaustSrc.inst.instanceId,
+            })
+        ) {
+            paidName = getCard(exhaustSrc.inst.cardId).name
+        }
+    } else {
+        const index = chosenOption === undefined ? -1 : action.optionLabels.indexOf(chosenOption)
+        const candidateId = index >= 0 ? action.candidateInstanceIds[index] : undefined
+        const source = findSpiritAny(state, action.sourceInstanceId)
+        const candidate = candidateId !== undefined ? findSpiritAny(state, candidateId) : null
+        if (
+            source !== null &&
+            source.pid === found.pid &&
+            candidate !== null &&
+            candidate.pid !== found.pid &&
+            payOpponentSpiritExhaust(state, found.pid, source.inst, candidate.inst)
+        ) {
+            paidName = `相手の${getCard(candidate.inst.cardId).name}`
+        }
+    }
+    if (paidName !== null) {
         log(
             state,
-            `${action.sourceName}：${defender.name}は${getCard(exhaustSrc.inst.cardId).name}を疲労させ、${getCard(found.inst.cardId).name}は効果を受けなかった。`,
+            `${action.sourceName}：${defender.name}は${paidName}を疲労させ、${getCard(found.inst.cardId).name}は効果を受けなかった。`,
         )
         state.payNegateDecision = { targetInstanceId: action.targetInstanceId, paid: true, label: "疲労して効果を受けなかった" }
     } else {

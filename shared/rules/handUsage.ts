@@ -66,6 +66,7 @@ import {
 } from "../rules"
 import { canBattleSwapSummon } from "../summon"
 import { flashSummonCostAs, flashSummonFixedCost, isFlashFreeSummon } from "./flashSummon"
+import { summonCostAllOptions } from "./summonCostAll"
 
 export type HandUsageOption =
     | {
@@ -148,7 +149,7 @@ export interface HandUsageContext {
 }
 
 export type HandUseDenialOp =
-    | { kind: "summon"; mode: SummonMode; optionalCost?: number }
+    | { kind: "summon"; mode: SummonMode; optionalCost?: number; payAllCost?: number }
     | { kind: "magic"; timing: "main" | "flash" }
     | { kind: "handAbility"; effectId: string }
 
@@ -157,7 +158,7 @@ export function handUseDenialKey(zone: "hand" | "tegamoto" | "trash", index: num
     if (op.kind === "magic") return `${zone}:${index}:magic:${op.timing}`
     if (op.kind === "handAbility") return `${zone}:${index}:handAbility:${op.effectId}`
     const modePart = op.mode.kind === "flashSummon" ? `flashSummon:${op.mode.effectId}` : op.mode.kind
-    return `${zone}:${index}:summon:${modePart}${op.optionalCost !== undefined ? `:opt:${op.optionalCost}` : ""}`
+    return `${zone}:${index}:summon:${modePart}${op.optionalCost !== undefined ? `:opt:${op.optionalCost}` : ""}${op.payAllCost !== undefined ? `:all:${op.payAllCost}` : ""}`
 }
 
 // 「コストNとして召喚できる」を一緒に選べる召喚の方式。コストを払う方式だけで、通常の召喚はこの外で扱う
@@ -211,6 +212,7 @@ function buildSummonOption(
     extras: HandOnlySummonExtras,
     optionalCost?: number,
     modeDef?: SummonModeDef,
+    payAllCost?: number,
 ): Extract<HandUsageOption, { kind: "summon" }> {
     const player = board.players[pid]
     const cardId = m.cardId
@@ -239,12 +241,12 @@ function buildSummonOption(
     const soulCoreToTrashReady = isSoulCoreToTrash && (soulInReserve || player.soulCore?.zone === "instance")
     const flashSummonable = mode.kind !== "normal" && mode.kind !== "soulCoreToTrash"
 
-    const cost = isSoulSoku || isSoulCoreToTrash ? 1 + soulSokuSurcharge : effectiveCost(board, pid, m, false, [], false, true, false, costOrigin, optionalCost)
+    const cost = payAllCost ?? (isSoulSoku || isSoulCoreToTrash ? 1 + soulSokuSurcharge : effectiveCost(board, pid, m, false, [], false, true, false, costOrigin, optionalCost))
     const minLvCores = minLevelCores(m)
     const need = cost + minLvCores
-    const millSpec = reserveOnlyLabel === undefined && !isSoulCoreToTrash && (m.type === "spirit" || m.type === "brave" || m.type === "ultimate") ? selfMillDeckSpec(board, pid, m, false, zone) : null
+    const millSpec = payAllCost === undefined && reserveOnlyLabel === undefined && !isSoulCoreToTrash && (m.type === "spirit" || m.type === "brave" || m.type === "ultimate") ? selfMillDeckSpec(board, pid, m, false, zone) : null
     const maxMill = millSpec ? Math.min(millSpec.maxCount, deckCountOf(player)) : 0
-    const hasPrelude = !isSoulSoku && !isSoulCoreToTrash && (m.type === "spirit" || m.type === "brave" || m.type === "ultimate") && summonPreludeSpecs(board, pid, cardId).length > 0
+    const hasPrelude = payAllCost === undefined && !isSoulSoku && !isSoulCoreToTrash && (m.type === "spirit" || m.type === "brave" || m.type === "ultimate") && summonPreludeSpecs(board, pid, cardId).length > 0
     const minCostWithMill = hasPrelude
         ? minCostWithSummonPrelude(board, pid, cardId, { fromHand: true, ...(costOrigin !== undefined ? { origin: costOrigin } : {}), ...(optionalCost !== undefined ? { costOverride: optionalCost } : {}), ...(maxMill > 0 ? { millDeckCount: maxMill } : {}) })
         : maxMill > 0
@@ -261,7 +263,7 @@ function buildSummonOption(
         myMainFree || (inFlash && !flashLocked && (flashSummonable || extras.swapReady))
             ? null
             : (checkMainTimingError(board, pid) ?? "召喚できるタイミングではありません")
-    const serverDenial = board.handUseDenials?.[handUseDenialKey(zone, index, { kind: "summon", mode, ...(optionalCost !== undefined ? { optionalCost } : {}) })] ?? null
+    const serverDenial = board.handUseDenials?.[handUseDenialKey(zone, index, { kind: "summon", mode, ...(optionalCost !== undefined ? { optionalCost } : {}), ...(payAllCost !== undefined ? { payAllCost } : {}) })] ?? null
     const denial =
         pendingDenial ??
         onlyUsableDenial(board, pid, cardId) ??
@@ -269,9 +271,9 @@ function buildSummonOption(
         timingDenial ??
         serverDenial
 
-    const oppPayMax = reserveOnlyLabel === undefined && !isSoulSoku && !isSoulCoreToTrash ? Math.min(minCostWithMill, oppReservePayAllowance(board, pid, m)) : 0
+    const oppPayMax = payAllCost === undefined && reserveOnlyLabel === undefined && !isSoulSoku && !isSoulCoreToTrash ? Math.min(minCostWithMill, oppReservePayAllowance(board, pid, m)) : 0
     const handDiscardMax =
-        reserveOnlyLabel === undefined && !isSoulSoku && !isSoulCoreToTrash && m.type === "spirit" && canPaySummonCostByHandDiscard(board, pid)
+        payAllCost === undefined && reserveOnlyLabel === undefined && !isSoulSoku && !isSoulCoreToTrash && m.type === "spirit" && canPaySummonCostByHandDiscard(board, pid)
             ? Math.min(minCostWithMill, Math.max(0, handSizeOf(player) - (isHand ? 1 : 0)))
             : 0
     const nexusMillMax =
@@ -283,7 +285,7 @@ function buildSummonOption(
             ? Math.max(0, minCostWithMill - 1)
             : 0
     const assistMax =
-        reserveOnlyLabel === undefined && !isSoulSoku && !isSoulCoreToTrash
+        payAllCost === undefined && reserveOnlyLabel === undefined && !isSoulSoku && !isSoulCoreToTrash
             ? Math.min(minCostWithMill, payAssistCandidates(board, pid, { cardId, flash: mode.kind === "soku" }).reduce((s, c) => s + c.discount, 0))
             : 0
     const altCostReduction = Math.min(minCostWithMill, oppPayMax + handDiscardMax + Math.max(nexusMillMax, nexusReserveOneCoreMax) + assistMax)
@@ -311,7 +313,7 @@ function buildSummonOption(
 
     return {
         kind: "summon",
-        label: optionalCost !== undefined ? (modeDef !== undefined ? `${modeDef.label}（コスト${optionalCost}）` : `コスト${optionalCost}として召喚する`) : m.type === "nexus" ? "配置する" : (modeDef?.label ?? "召喚する"),
+        label: payAllCost !== undefined ? `${payAllCost}コストで召喚コストすべてを支払って召喚する` : optionalCost !== undefined ? (modeDef !== undefined ? `${modeDef.label}（コスト${optionalCost}）` : `コスト${optionalCost}として召喚する`) : m.type === "nexus" ? "配置する" : (modeDef?.label ?? "召喚する"),
         denial,
         usable,
         usableField,
@@ -327,6 +329,7 @@ function buildSummonOption(
             ...(reserveOnlyLabel !== undefined ? { paySources: [], placeSoulCoreFromReserve: false } : {}),
             ...(!isHand ? { fromTegamoto: true as const } : {}),
             ...(optionalCost !== undefined ? { useOptionalCost: optionalCost } : {}),
+            ...(payAllCost !== undefined ? { payAllCost } : {}),
         },
     }
 }
@@ -463,6 +466,12 @@ export function handUsageOptions(
                     buildSummonOption(board, pid, handIndex, m, "hand", fieldCores, ctx, NO_HAND_SUMMON_EXTRAS, optCost, modeDef),
                 )
             }
+        }
+        // F47-33：通常召喚で「payコストで召喚コストすべてを支払う」任意の支払い方
+        for (const opt of summonCostAllOptions(board, pid, m)) {
+            options.push(
+                buildSummonOption(board, pid, handIndex, m, "hand", fieldCores, ctx, NO_HAND_SUMMON_EXTRAS, undefined, undefined, opt.pay),
+            )
         }
     }
 

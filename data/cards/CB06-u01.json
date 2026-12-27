@@ -1601,7 +1601,7 @@
                 "spirit"
               ],
               "to": "reserve",
-              "target": "spread",
+              "target": "one",
               "count": 1
             },
             {

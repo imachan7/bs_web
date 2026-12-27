@@ -1721,7 +1721,7 @@
               "type": "removeCores",
               "side": "opponent",
               "from": [
-                "spirit"
+                "field"
               ],
               "filter": {
                 "kinds": [
@@ -11278,6 +11278,9 @@
               }
             },
             {
+              "type": "settleDerived"
+            },
+            {
               "type": "summon",
               "from": "burst"
             }
@@ -13875,6 +13878,9 @@
               "filter": {
                 "lastTarget": true
               }
+            },
+            {
+              "type": "settleDerived"
             },
             {
               "type": "redirectUsedMagic",

@@ -119,6 +119,7 @@ function kourinOriginPayPhrase(pay: EffectPay): string {
     if (pay === "cost") return "コストを支払って"
     if (pay === "fieldCoresOnly") return "フィールドのコアだけでコストを支払って"
     if ("fixed" in pay) return `${pay.fixed}コスト支払って`
+    if ("allFor" in pay) return `${pay.allFor}コストで召喚コストすべてを支払って`
     if ("fromGrandwalker" in pay) return `創界神ネクサスから${pay.fromGrandwalker.count}コストをボイドに支払って`
     if ("minusPerLastMoved" in pay) return `戻した枚数×-${pay.minusPerLastMoved}コストで`
     return `コスト${pay.as}として`

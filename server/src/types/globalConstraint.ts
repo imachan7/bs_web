@@ -81,7 +81,9 @@ export type GlobalConstraintDef =
       // bothSides 指定時は、mutual と違い自分の効果によるミルは含めない（相手の効果によるミルだけを見る既定判定のまま）。
       // 発生源がどちらの陣営にあっても、発生源の持ち主から見た相手と、発生源の持ち主自身のデッキの両方を同じ maxCount で守る。
       // millCapPerTurnRemaining が perTurn とあわせて両陣営の effectSources を走査する
-    | ({ type: "coresProtected"; side?: "own" | "opponent" | "both"; filter?: ResolvedTargetFilter; battle?: "participants" } & CoresProtectedRule) // side＝発生源から見てどちらのスピリットのコアか（既定 both）。battle:"participants"＝バトル中の両者だけ。判定は coreGate の coreProtectedBy
+    | ({ type: "coresProtected"; side?: "own" | "opponent" | "both"; filter?: ResolvedTargetFilter; battle?: "participants" } & CoresProtectedRule & { onlyOpponentOfSource?: never; armorChecked?: never }) // side＝発生源から見てどちらのスピリットのコアか（既定 both）。battle:"participants"＝バトル中の両者だけ。判定は coreGate の coreProtectedBy
+    | ({ type: "coresProtected"; side: "both"; filter: ResolvedTargetFilter; battle?: never } & Omit<CoresProtectedRule, "by" | "exceptOwnerEffects" | "leaveAtLeast" | "exceptSoulCore"> & { onlyOpponentOfSource: true; armorChecked: true; exceptSoulCore: true; by?: never; exceptOwnerEffects?: never; leaveAtLeast?: never }) // 「相手は、疲労状態のスピリットすべての[ソウルコア]以外のコアを取り除けない」（BSC32-003。Q12218〜Q12223）。取り除く側が発生源の持ち主の相手のときだけ止め（メイン移動・コスト支払い・[ソウルコア]入替も）、対象がこの効果を受けない（【重装甲：緑】等）なら止めない。onlyOpponentOfSource と armorChecked は片方だけ書けない（判別共用体＋validate-cards）
+    | { type: "opponentSpiritExhaustBecomesHeavy" } // 「自分の効果で疲労する相手のスピリットすべてを、重疲労させる」（BSC32-003。Q12224〜Q12228）。疲労の入口 exhaustSpirit で置き換え、重疲労化は発生源の効果として装甲判定する（shared/rules/exhaustGate の heavyExhaustConversionSource）。既疲労・疲労状態で残す/召喚・ブロック宣言は入口を通らない／原因が違うので置換しない
     | { type: "battlingEffectImmune" } // 現在バトルをしている両陣営のスピリットは、お互いのスピリット/マジックの効果を受けない（ネクサスの効果は通る。EffectModules.isEffectBlocked が参照）
     | { type: "coresToOpponentReserveGoToTrash"; source?: "self" | { side: "own"; type: "spirit"; family: string } } // 発生源の持ち主から見た相手のリザーブへ、スピリット/ブレイヴ/マジックの効果で置かれるコアはその相手のトラッシュへ振り替えられる（source 省略時は両陣営の発生源が効く＝主語なし。source 指定時はその陣営・種別・系統の効果のみ＝BS42-018-1）。ネクサスの効果・ルール処理は対象外。removeCores〈removal.ts〉の共通フックで判定
       // （removeCores/removeCoresToTrash/removeCoresToVoid の共通フックで判定。coreSqueezeAll/One・coreDrainAllOthers・coreToVoidOwn など
@@ -110,6 +112,19 @@ export type GlobalConstraintDef =
     | { type: "noReductionBySummonCost"; maxCost: number; side?: "both" | "opponent"; cardTypes: CardType[] } // お互い（side:"opponent" で相手のみ）、本来のコストが maxCost 以下の cardTypes のカードを召喚するとき、軽減シンボルによるコスト軽減ができない（カード静的なコスト＝軽減前の値で判定）
     | { type: "bp0DestroyedToDeckBottom"; maxCost: number } // 発生源の持ち主の相手のスピリットが、破壊直前の実効BPが0でコストが maxCost 以下のまま破壊されたとき、トラッシュに置くかわりに持ち主のデッキの下へ戻す（commitPendingDestruction が読む）。複数体の「好きな順」は選ばせず破壊順
     | { type: "ownDestroyedBunshinToHand" } // 発生源の持ち主の分身スピリットが破壊されたとき、元のカードをトラッシュではなく持ち主の手札に加える（BS33-028。2026-12-14 ユーザー確認。消滅・バウンスは対象外。commitPendingDestruction が読む）
+    | {
+          type: "destroyedVanishedToExcluded"
+          kinds: ("spirit" | "ultimate" | "brave")[] // 消滅/破壊された個体の種別（合体ブレイヴ・スピリット状態ブレイヴは "brave"、煌臨元はホストの行き先に追随する）
+          side: "both" | "own" | "opponent" // 発生源の持ち主から見て、どちらの消滅/破壊に効くか（省略で意味が変わるので必須）
+          // この効果で除外したカード1枚ごとの誘発。null＝誘発なし（省略と区別するため明示する）。
+          // side＝除外されたカードの持ち主が、発生源の持ち主から見てどちらか。
+          // minPrintedCost＝本来のコスト（カードに書かれているコスト。合体・煌臨元は1枚ずつ見る。Q26195・Q26196）。
+          // 「〜できる」の任意は action 側（moveCards の optional 等）で表す。発生源が複数あればそれぞれで発揮する（Q26197）
+          onExcluded: { side: "both" | "own" | "opponent"; minPrintedCost: number; action: EffectAction } | null
+      } // F47-37・F47-38（BSC32-034-1）：消滅/破壊されてトラッシュに置かれるはずの個体を、かわりにゲームから除外する。
+    // 行き先の判定と除外の通知は logic/destroyedExcluded.ts の1か所。読むのは破壊・消滅の確定
+    // （removal.ts commitPendingDestruction／brave.ts の合体ブレイヴだけの破壊と残さないブレイヴ）だけで、
+    // バウンス・復活の振り替え・ネクサスの破壊/消滅・下のカードの破棄は対象外
     | { type: "coreFloorWhileBlockingKeyword"; keyword: Keyword; floor: number } // 発生源の持ち主の、keyword を持つスピリットをブロックしている相手のスピリット上のコアは、効果で floor 個より少なくならない（コアの動かし方を問わない。coreFloorFor が読む）
     | { type: "coreFloorOwnNamedByOpponent"; nameContains: string; floor: number } // 発生源自身と、持ち主のカード名に nameContains を含むスピリットのコアは、相手の効果では floor 個より少なくならない（actorPid が相手のときだけ床を張る。coreFloorFor が読む）
     | ({ type: "coreFloorByCost"; floor?: number; ownOnly?: true; selfOnly?: true; filter?: ResolvedTargetFilter } & (
@@ -200,3 +215,4 @@ export type GlobalConstraintDef =
     | { type: "spiritSummonSourceOnly"; allowed: ("burst" | "accel" | "grandwalker")[] } // G46-9（BS46-044 Lv2）：お互い、allowed に含まれる発生源の効果以外でスピリットカードを召喚できない（ブレイヴ・アルティメット・《煌臨》は止めない。phase/turn はエントリ直下）
     | { type: "grandwalkerCoreFloorByOpponent"; name: string; floor: number } // G47-3（BS47-029 Lv2 floor:4「3個以下にならない」／BS47-082 Lv5 floor:5「4個以下にならない」）：自分のカード名 name の創界神ネクサスすべては、相手の効果でコアが floor 個より少なくならない。grandwalkerTakeableCores の1か所だけで読む
     | { type: "noCoresToGrandwalker" } // G47-12（BS47-055 Lv1-2）：お互い、創界神ネクサスにコアを置けない（《神託》・効果ともに不可。phase/turn/condition はエントリ直下で指定）
+    | { type: "noKourin"; side: "both" | "opponent" } // FC5-6（CB05-055 Lv1-2 ダークタワー）：お互い（または相手）は《煌臨》（《神煌臨》含む：BSC33 Q12310）できない。手札側と《煌臨》対象の両方がこの効果を受けない場合のみ通過（Q23751）。判定は shared/rules/kourin.ts の canKourinOnto 1か所
