@@ -6480,6 +6480,7 @@
       {
         "id": "CB02-061-e2",
         "kind": "symbolWhenSummoning",
+        "on": ["summon"],
         "levels": [
           1,
           2
@@ -6564,6 +6565,7 @@
       {
         "id": "CB02-062-e1",
         "kind": "symbolWhenSummoning",
+        "on": ["summon"],
         "levels": [
           1,
           2

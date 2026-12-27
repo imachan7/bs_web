@@ -10,6 +10,7 @@ import { grantedBpDestroySwitch, KIND_SWITCH_ULTIMATE } from "../exhaustKindSwit
 import { targetableSpirits, targetableNexuses } from "../targeting"
 import { canBeTargeted, destroyContextOf, isDestroyWaiting, isTrashWaiting } from "../../../../shared/rules/waiting"
 import { boardResistanceAgainst, hasNexusEffectImmunity, isMagicCard } from "../../../../shared/rules"
+import { instKind } from "../../../../shared/rules/level"
 import { instanceSymbolCount } from "../../../../shared/rules/symbols"
 import { takeFromTrash } from "../zones/trash"
 import { coreRemovalAllowed } from "../coreGate"
@@ -1378,12 +1379,20 @@ function destroyAtLeastCost(ctx: ActionCtx, action: DestroyAction): void {
     })
 }
 
-const destroySelfHandler = (ctx: ActionCtx): void => {
+const destroySelfHandler = (ctx: ActionCtx, action: Extract<EffectAction, { type: "destroy" }>): void => {
     const { state, owner, opp, self, sourceName, srcColors, srcType, destroyContext, targetInstanceId, chosenOption, chosenCardIndex } = ctx
         // このスピリット（self）を破壊する（onDestroy誘発あり。selfがnull/不在ならno-op。コリスタル）
         if (!self) {
             log(state, `${sourceName}：selfが不在のため何も起こらなかった。`)
             return
+        }
+        // 破壊対象の種別指定があるとき（CB06-009 Q13283：アルティメットになっていたら破壊されない）
+        if (action.filter?.kinds !== undefined) {
+            const kind = instKind(self)
+            if (kind !== "spirit" && kind !== "ultimate" || !action.filter.kinds.includes(kind)) {
+                log(state, `${getCard(self.cardId).name}は対象外のため破壊されなかった。`)
+                return
+            }
         }
         // 自分のネクサス自身（26RSD02-010「このネクサスを破壊する▶」）
         if (nexusInstances(state.players[owner]).some((n) => n.instanceId === self.instanceId)) {
@@ -1803,7 +1812,12 @@ const destroyRecordedHandler: ActionHandler<"destroy"> = (ctx, action) => {
         // ただし直前の破壊の系統を読む destroy（sameFamilyAsLastDestroyed）は消す前に読むので消さない
         if (!action.filter?.sameFamilyAsLastDestroyed) recordDestroyedFamilies(ctx.state, [], scope)
     }
-    const dCtx = action.summonBottomKourinOriginOnLeave ? { ...ctx.destroyContext, summonBottomKourinOriginOnLeave: action.summonBottomKourinOriginOnLeave } : ctx.destroyContext
+    const extraMarks: Partial<DestroyContext> = {
+        ...(action.summonBottomKourinOriginOnLeave ? { summonBottomKourinOriginOnLeave: action.summonBottomKourinOriginOnLeave } : {}),
+        ...(action.suppressOnDestroy || action.suppressOwnEffects ? { suppressOnDestroy: true as const } : {}),
+        ...(action.suppressOwnEffects ? { suppressOwnEffects: true as const } : {}),
+    }
+    const dCtx = Object.keys(extraMarks).length > 0 ? { ...ctx.destroyContext, ...extraMarks } : ctx.destroyContext
     const dActionCtx = dCtx === ctx.destroyContext ? ctx : { ...ctx, destroyContext: dCtx }
     const ids = recordDestroysOf(dCtx, () =>
         action.keepOne
@@ -1819,7 +1833,7 @@ const destroyRecordedHandler: ActionHandler<"destroy"> = (ctx, action) => {
 
 // ネクサス・自分自身は lastMoved を書く経路が旧ハンドラごとに違うので、記録の包みの外で振り分ける
 const destroyEntryHandler: ActionHandler<"destroy"> = (ctx, action) => {
-    if (action.target === "self") return destroySelfHandler(ctx)
+    if (action.target === "self") return destroySelfHandler(ctx, action)
     if (action.budget?.atLeast !== undefined) return destroyAtLeastCost(ctx, action)
     if (action.budget) {
         // 合計の範囲で選ぶ形も破壊したカードを lastMoved に残す（「そうしたなら」が読む）。

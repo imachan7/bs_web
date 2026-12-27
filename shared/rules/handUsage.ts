@@ -535,6 +535,7 @@ export function handUsageOptions(
                 handAbility.cost.reduction,
                 m,
                 "hand",
+                isChangeEntry(handAbility) ? "change" : "accel",
             )
             const costDenial = !isChangeEntry(handAbility) ? accelNeedsCostDenial(m, abilityCost) : null
             const finalDenial = denial ?? costDenial

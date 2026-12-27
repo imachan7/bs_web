@@ -60,7 +60,7 @@ import { ownFieldSymbolColors } from "../../../shared/cost"
 import { cardHasColor, cardHasFamily, cardIsType, canDiscardHand, handImmuneFor, hostsOf, effectActiveAtLevel, effectiveBp, effectSources, hasArmorAgainst, hasHeavyArmorAgainst, spiritHasKeyword, isVirtualSource, matchesFamilyFilter, ownFieldOnlyColor, activeConstraintsWithSource, battlers, instColors, isMagicCard, effectSourceTypeMatches, boardResistanceAgainst, timedPlayerRules } from "../../../shared/rules"
 import { canExhaustNexus, exhaustSpirit, summonFreeFromHandIndex, countEffectCounter } from "./EffectModules"
 import { unpayableReason } from "./actions/pay"
-import { applyHandDiscardMany, canPayDiscardUnderOne, canPayHandDiscardMany, canPayTrashNonSoulOneToLife, canPayVoidOneToLife, canPayVoidOneToSelf, payDiscardUnderOne, payTrashNonSoulOneToLife, payVoidOneToLife, payVoidOneToSelf, placeVoidCoresOnRevived, runReviveThen, startRevivePayAction, startReviveSummonSpiritFromHand, summonSpiritFromHandCandidates } from "./reviveCostHelpers"
+import { applyHandDiscardMany, canPayDiscardUnderOne, canPayHandDiscardMany, canPayOpponentLifeOneToVoid, canPayTrashNonSoulOneToLife, canPayVoidOneToLife, canPayVoidOneToSelf, markReviveLimitUsed, payDiscardUnderOne, payOpponentLifeOneToVoid, payTrashNonSoulOneToLife, payVoidOneToLife, payVoidOneToSelf, placeVoidCoresOnRevived, reviveLimitBlocked, runReviveThen, startRevivePayAction, startReviveSummonSpiritFromHand, summonSpiritFromHandCandidates } from "./reviveCostHelpers"
 
 // 「破壊される代わりに復活**できる**」の確認を保留リストへ積む。
 // 破壊はこの時点では行わない（対象は場に残ったまま）。承認・拒否は handleAction の末尾で確認したあと、
@@ -452,10 +452,7 @@ export function finishReviveAfterSummon(
     const effect = source
         ? getCard(source.cardId).effects.find((e): e is Extract<EffectDef, { kind: "reviveOnDestroy" }> => e.kind === "reviveOnDestroy" && e.id === action.effectId)
         : undefined
-    if (effect?.oncePerTurn && source) {
-        if (effect.onceScope === "name") markOnceNameUsed(state, ownerPid, source.cardId, effect.id)
-        else source.reviveOnDestroyUsedTurn = state.turn
-    }
+    if (effect && source) markReviveLimitUsed(state, ownerPid, effect, source)
     if (effect) noteCoverage(effect, "reviveOnDestroy")
     if (effect && "toHand" in effect.revived) {
         delete inst.waiting
@@ -1321,6 +1318,9 @@ function tryReviveOnDestroy(
             }
             return payVoidOneToSelf(state, ownerPid, inst, source, chosen?.soulFromLife)
         }
+        if (effect.cost?.opponentLifeOneToVoid) {
+            return payOpponentLifeOneToVoid(state, ownerPid, inst)
+        }
         if (effect.cost?.voidOneToLife) {
             return payVoidOneToLife(state, ownerPid, inst, source)
         }
@@ -1514,6 +1514,7 @@ function tryReviveOnDestroy(
         if (cost.ownLifeOneToVoid || cost.ownLifeOneToReserve || cost.ownLifeOneToSelf) return player.life <= 0 || !canPayLife(state, lifeCostQuery(ownerPid, 1, inst)) ? "ライフを減らせない" : null
         if (cost.coresToLeaving) return canPayCoresToLeaving(state, ownerPid, source ?? inst, cost.coresToLeaving) ? null : "置けるコアがない"
         if (cost.opponentLifeOneToTrash) return state.players[opponentOf(ownerPid)].life <= 0 || !canPayLife(state, lifeCostQuery(opponentOf(ownerPid), 1, inst, ownerPid)) ? "相手のライフを減らせない" : null
+        if (cost.opponentLifeOneToVoid) return canPayOpponentLifeOneToVoid(state, ownerPid, inst)
         if (cost.discardOwnBurst) return player.burst === null ? "破棄できるバーストがセットされていない" : null
         if (cost.discardOpponentBurst) return canDiscardBurstOf(state, opponentOf(ownerPid), ownerPid) ? null : "破棄できる相手のバーストがない"
         if (cost.opponentHandDiscardRandomOne) {
@@ -1584,19 +1585,11 @@ function tryReviveOnDestroy(
     const oncePerTurnBlocked = (
         effect: Extract<EffectDef, { kind: "reviveOnDestroy" }>,
         sourceInst: CardInstance,
-    ): boolean => {
-        if (effect.oncePerTurn !== true) return false
-        if (effect.onceScope === "name") return isOnceNameUsed(state, ownerPid, sourceInst.cardId, effect.id)
-        return sourceInst.reviveOnDestroyUsedTurn === state.turn
-    }
+    ): boolean => reviveLimitBlocked(state, ownerPid, effect, sourceInst)
     const markOncePerTurn = (
         effect: Extract<EffectDef, { kind: "reviveOnDestroy" }>,
         sourceInst: CardInstance,
-    ): void => {
-        if (!effect.oncePerTurn) return
-        if (effect.onceScope === "name") markOnceNameUsed(state, ownerPid, sourceInst.cardId, effect.id)
-        else sourceInst.reviveOnDestroyUsedTurn = state.turn
-    }
+    ): void => markReviveLimitUsed(state, ownerPid, effect, sourceInst)
 
     // 復活時の状態反映：{rested}は場に留まったまま状態を変更、{toHand}は場から除去して手札へ戻す
     // （コアは持ち主のリザーブへ。トラッシュは経由しない。深緑の樹海Lv2）

@@ -1,5 +1,5 @@
 // 創界神ネクサスのアクション：【神技】の支払い、《神託》の誘発の種類、コアを置く／取る部品（GRANDWALKER_PARTS.md §2.1・§2.2）
-import type { Color, EffectCounter, Oracle } from "../type"
+import type { Color, EffectCounter, Oracle, TargetFilter } from "../type"
 import type { CardPick } from "./cardPick"
 import type { Runtime } from "./effectAction"
 
@@ -57,10 +57,9 @@ export type GrandwalkerAction =
           spreadRemaining?: Runtime<number>
           movedSoFar?: Runtime<number>
       }
-    | {
+    | ({
           type: "takeGrandwalkerCores"
           pick: GrandwalkerPick
-          to: GrandwalkerCoreTo
           count: number | "all"
           countCounter?: EffectCounter
           share: GrandwalkerCoreShare
@@ -71,7 +70,10 @@ export type GrandwalkerAction =
           spreadPicked?: Runtime<Record<string, number>>
           movedSoFar?: Runtime<number>
           destSpiritId?: Runtime<string>
-      }
+      } & (
+          | { to: "ownSpirit"; destFilter?: TargetFilter } // destFilter＝コアを置く自分のスピリットの絞り込み（FCB07-16・CB07-CP01/CP03）
+          | { to: Exclude<GrandwalkerCoreTo, "ownSpirit">; destFilter?: never }
+      ))
     | {
           type: "useGrandwalkerSkill"
           paidBy: "treatedAsPaid" // コアをボイドに置いたものとして発揮する（BS44-CP01・LM18）

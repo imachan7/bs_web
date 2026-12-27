@@ -414,6 +414,7 @@ export interface BattleState {
     directedOpponentLeftEffectId?: string // 指定アタックがブロック成立したときに battleOpponentLeftTrigger へ渡す効果ID
     directedByEffectIds?: string[] // 指定アタックを付与した canDirectAttack の効果ID一覧（BS42-RV002-2：その効果による指定アタックのバトル終了時のみ発火）
     directedOpponents?: string[] // 指定アタックで成立したバトル相手（スワップがあれば後継も含む）
+    directedBlockerIds?: string[] // 指定アタックでブロックが成立した個体の instanceId 列（FCB06-8 designatedBlockerOnly 用）
     battleOpponentLeftTrigger?: { sourceInstanceId: string; effectId: string } // このバトルで消滅/破壊されたバトル相手1体につき解決する効果の発生源と効果ID
     skipBpCompare?: true // 器AV：バトル解決時にBP比較（とその結果の破壊）自体を飛ばす。outcomeが"none"になり、勝敗判定・onBattleWin/onBattleLose・fireBattleWonTriggersは発火しない。【呪撃】・endBattleDestroy等のBP比較に依らない処理はそのまま動く（BS13-082ペガサスフラップ）
     battleEndedFired?: 1 | 2 // fieldEvent:"battleEnded" の1バトル1回ガード（1＝ターン側発火済み、2＝両者発火済み）

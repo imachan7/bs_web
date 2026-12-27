@@ -5459,6 +5459,7 @@
    {
     "id": "BS26-064-e2",
     "kind": "symbolWhenSummoning",
+    "on": ["summon"],
     "levels": [
      2
     ],

@@ -41,10 +41,12 @@ import {
     costExhaustLocked,
     deckMillBlockedByRule,
     grandwalkerCorePlacementBlocked,
+    handCardBanned,
     hasGlobalConstraint,
     lifeLossAllowed,
     ownBurstDiscardBlocked,
     timedPlayerRules,
+    zoneSpiritEffectsDisabled,
 } from "./constraints"
 import { coreIntakeRefused } from "./coreIntake"
 import {
@@ -101,7 +103,7 @@ import {
     targetableSpirits,
     type PayJudgeContext,
 } from "./targetCandidates"
-import { cardNameIs, fieldCandidates, matchesTarget, trashCardNameMatches } from "./targetFilter"
+import { cardNameIs, fieldCandidates, isChangeEntry, matchesTarget, trashCardNameMatches } from "./targetFilter"
 import { grantedTargetKinds } from "./targetKindsGrant"
 import { canPayGrandwalkerSkill, grandwalkerCoreRoom, grandwalkerTakeableCores, matchingGrandwalkers } from "./grandwalker"
 import { isImajinBrave } from "./imajin"
@@ -130,6 +132,7 @@ export const ACTIVATED_PAY_TYPES = [
     "removeOneOfAnyType",
     "bpMinus",
     "magicFreeUseFromHandOrTegamoto",
+    "useChangeFree",
     "endBattle",
     "extraTurnAfterThis",
     "swapOpponentSteps",
@@ -168,6 +171,7 @@ const PICK_UNSUPPORTED_AXES = [
     "costVsEventTarget",
     "maxCostAsPaid",
     "sameColorAsPaid",
+    "costEqualsLastDestroyedPlus",
 ] as const
 
 function pickUnsupported(pick: CardPick | undefined): boolean {
@@ -199,7 +203,8 @@ export function payActionSupportedForShared(action: EffectAction, hasCounted = f
             return head.every((a, i) => {
                 // 同じ sequence の前の処理が記録した対象だけを見る形。候補の有無は前の処理で判定できる
                 if (i > 0 && (a.type === "destroy" || a.type === "placeCores") && a.filter?.lastTarget === true) return true
-                if (i > 0 && a.type === "if" && a.cond !== undefined && ("lastTargetMatches" in a.cond || ("count" in a.cond && (a.cond.count === "lastMoved" || a.cond.count === "lastDestroyedCount")))) return true
+                if (i > 0 && a.type === "timedEffect" && (a.target === "lastTargets" || a.filter?.lastBpBuffTarget === true)) return true
+                if (i > 0 && a.type === "if" && a.cond !== undefined && ("lastTargetMatches" in a.cond || "lastBuffed" in a.cond || ("count" in a.cond && (a.cond.count === "lastMoved" || a.cond.count === "lastDestroyedCount")))) return true
                 return payActionSupportedForShared(a, hasCounted)
             })
         }
@@ -238,6 +243,8 @@ export function payActionSupportedForShared(action: EffectAction, hasCounted = f
             return action.target === undefined || action.target === "self" || action.target === "braveHost" || action.target === "event"
         case "bpMinus":
             return true
+        case "useChangeFree":
+            return action.from === "hand" && !pickUnsupported(action.pick)
         case "destroy":
             if (action.budget !== undefined || action.countPerOpponentTrashMagicColors) return false
             if (action.eachFilter !== undefined && action.eachFilter.some((f) => filterHasRecordAxis(f as unknown as TargetFilter))) return false
@@ -972,7 +979,10 @@ export function canPayResolveShared(
             return self !== null && canPayGrandwalkerSkill(board, owner, self, action.count, action.discount, action.exactPrintedCount)
         case "takeGrandwalkerCores": {
             if (action.to === "self" && (self === null || coreIntakeRefused(self))) return false
-            if (action.to === "ownSpirit" && !board.players[owner].field.spirits.some((s) => !isWaiting(s) && !coreIntakeRefused(s, self?.instanceId))) return false
+            if (action.to === "ownSpirit") {
+                const destFilter = action.destFilter as ResolvedTargetFilter | undefined
+                if (!board.players[owner].field.spirits.some((s) => !isWaiting(s) && !coreIntakeRefused(s, self?.instanceId) && (destFilter === undefined || matchesTarget(board, owner, s, destFilter, self?.instanceId)))) return false
+            }
             const matches = matchingGrandwalkers(board, owner, action.pick, self)
             if (matches.length === 0) return false
             const takeables = matches.map((m) => grandwalkerTakeableCores(board, m.pid, m.inst, action.to, owner))
@@ -1168,7 +1178,8 @@ export function canPayResolveShared(
             const head = open < 0 ? action.actions : action.actions.slice(0, open + 1)
             return head.every((a, i) => {
                 if (i > 0 && (a.type === "destroy" || a.type === "placeCores") && a.filter?.lastTarget === true) return true
-                if (i > 0 && a.type === "if" && a.cond !== undefined && ("lastTargetMatches" in a.cond || ("count" in a.cond && (a.cond.count === "lastMoved" || a.cond.count === "lastDestroyedCount")))) return true
+                if (i > 0 && a.type === "timedEffect" && (a.target === "lastTargets" || a.filter?.lastBpBuffTarget === true)) return true
+                if (i > 0 && a.type === "if" && a.cond !== undefined && ("lastTargetMatches" in a.cond || "lastBuffed" in a.cond || ("count" in a.cond && (a.cond.count === "lastMoved" || a.cond.count === "lastDestroyedCount")))) return true
                 if (
                     i > 0 &&
                     a.type === "discard" &&
@@ -1449,6 +1460,15 @@ export function canPayResolveShared(
             return board.players[owner].field.spirits.length + board.players[owner].field.ultimates.length > 0
         case "magicFreeUseFromHandOrTegamoto":
             return magicFreeUseCandidates(board, owner, action).all.length > 0
+        case "useChangeFree": {
+            const cards = action.from === "hand" ? (board.players[owner].hand ?? []) : []
+            return cards.some((id) => {
+                if (zoneSpiritEffectsDisabled(board, id)) return false
+                if (!card(id).effects.some((e) => e.kind === "handActivated" && isChangeEntry(e))) return false
+                if (handCardBanned(board, owner, id) !== null) return false
+                return matchesPick(id, action.pick, undefined, self?.cardId, board, owner)
+            })
+        }
         case "excludeDeckAndTrash":
             return deckCountOf(board.players[owner]) >= action.deckRemaining
         case "returnLastUsedMagicToHand":
@@ -1522,6 +1542,7 @@ const UNPAYABLE_REASONS_SHARED: Partial<Record<EffectAction["type"], string>> = 
     destroyBrave: "破壊できる合体中のブレイヴがいない",
     removeOneOfAnyType: "破壊できる相手のブレイヴがいない",
     magicFreeUseFromHandOrTegamoto: "コストを支払わずに使用できるマジックカードがない",
+    useChangeFree: "使用できる【チェンジ】がない",
     bpMinus: "指定できるスピリットがいない",
     endBattle: "バトル中ではない",
     negateOpponentEffectsOnOwnOne: "指定できるスピリットがいない",

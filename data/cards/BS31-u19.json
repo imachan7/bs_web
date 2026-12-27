@@ -102,6 +102,7 @@
    {
     "id": "BS31-062-e1",
     "kind": "symbolWhenSummoning",
+    "on": ["summon"],
     "levels": [
      1,
      2

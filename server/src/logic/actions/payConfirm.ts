@@ -24,6 +24,12 @@ export function payConfirmText(
             accept: "発動する",
         }
     }
+    if (action.chooser === "opponent") {
+        if (action.cost.type === "moveCards" && action.cost.from === "hand" && action.cost.dest === "trash") {
+            return { prompt: `${sourceName}：手札を${action.cost.count ?? 1}枚破棄しますか？`, accept: "破棄する" }
+        }
+        return { prompt: `${sourceName}：コストを支払いますか？`, accept: "支払う" }
+    }
     if (action.cost.type === "discard" && action.cost.from === "hand" && action.cost.side === "opponent" && action.cost.count === "all") {
         return { prompt: `${sourceName}：相手の手札をすべて破棄しますか？`, accept: "破棄する" }
     }

@@ -76,6 +76,7 @@ export interface PlayerState {
     pendingExtraTurnSkipMain?: boolean[] // pendingExtraTurns と対になるキュー。true の追加ターンだけメインステップを飛ばす（BS46-X09【神技：6】）
     extraTurnOnceUsedTurn?: number // extraTurnAfterThis（sameTurn:"once"）で追加ターンを積んだターン番号（state.turn）。同じターンに2回目以降は増やさない（Q6626・Q6627）
     usedOncePerGameNames?: string[] // 〔ゲームに1回：同名〕で発揮済みのカード名（プレイヤーごと）
+    reviveOnDestroyGameCounts?: Record<string, number> // kind:"reviveOnDestroy" の limit(per:"game") 用。effect.id -> ゲーム中に復活を成立させた回数（CB06-CP02）
     usedOncePerGameKeywords?: Keyword[] // ゲーム中に1回しか使えないキーワード能力で発揮済みのキーワード（プレイヤーごと。【EXドライブ】Q18059・Q18060）
     burst: string | null // バーストエリアに伏せているカードのcardId（非公開。docs/design/BURST.md）
     // 「セットしているか」の公開情報版（burst !== null と常に一致するよう mutation 側で同期する）。

@@ -695,6 +695,7 @@
    {
     "id": "SD24-007-e3",
     "kind": "symbolWhenSummoning",
+    "on": ["summon"],
     "levels": [
      1,
      2,

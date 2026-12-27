@@ -53,7 +53,7 @@ export function validateUseHandAbility(
     if ("discardSelf" in effect.cost) return canDiscardHand(state, pid) ? null : "手札を破棄できません"
     if ("present" in effect.cost) return presentHandAbilityDenial(state, pid, cardId, effect)
     if ("pay" in effect.cost) {
-        const cost = handAbilityEffectiveCost(state, pid, effect.cost.pay, effect.cost.reduction, card, zone)
+        const cost = handAbilityEffectiveCost(state, pid, effect.cost.pay, effect.cost.reduction, card, zone, isChangeEntry(effect) ? "change" : "accel")
         if (!isChangeEntry(effect)) {
             const needsCostError = accelNeedsCostDenial(card, cost)
             if (needsCostError) return needsCostError

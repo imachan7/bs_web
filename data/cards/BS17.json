@@ -4600,6 +4600,7 @@
     "count": 2,
     "color": "white",
     "summonReductionOnly": true,
+    "on": ["summon"],
     "summonedPick": {
      "cardType": "brave"
     },

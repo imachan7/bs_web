@@ -5102,6 +5102,7 @@
     "count": 3,
     "color": "yellow",
     "summonReductionOnly": true,
+    "on": ["summon"],
     "summonedPick": {
      "cardType": "spirit",
      "cost": {
