@@ -10,6 +10,7 @@ import { grantedBpDestroySwitch, KIND_SWITCH_ULTIMATE } from "../exhaustKindSwit
 import { targetableSpirits, targetableNexuses } from "../targeting"
 import { canBeTargeted, destroyContextOf, isDestroyWaiting, isTrashWaiting } from "../../../../shared/rules/waiting"
 import { boardResistanceAgainst, hasNexusEffectImmunity, isMagicCard } from "../../../../shared/rules"
+import { instanceSymbolCount } from "../../../../shared/rules/symbols"
 import { takeFromTrash } from "../zones/trash"
 import { coreRemovalAllowed } from "../coreGate"
 import { kyokaBonus } from "../keywords/kyoka"
@@ -1233,12 +1234,13 @@ function budgetToggleDestroy(
     return true
 }
 
-// budget の重み（BP／合体ブレイヴのBP+を除いたBP／コスト／合体ブレイヴのコストを除いたコスト）。想定外の値は止める
+// budget の重み（BP／合体ブレイヴのBP+を除いたBP／コスト／合体ブレイヴのコストを除いたコスト／シンボル数）。想定外の値は止める
 function budgetWeightOf(state: GameState, ownerPid: PlayerId, sp: CardInstance, by: NonNullable<DestroyAction["budget"]>["by"]): number {
     if (by === "bp") return effectiveBp(state, ownerPid, sp)
     if (by === "bpIgnoringBraves") return effectiveBp(state, ownerPid, sp, { ignoreBraveBp: true })
     if (by === "cost") return instBaseCost(sp)
     if (by === "costIgnoringBraves") return instCostWithoutBraves(sp)
+    if (by === "symbols") return instanceSymbolCount(sp)
     const msg = `想定外の destroy.budget.by: ${String(by)}`
     if (process.env.NODE_ENV === "production") {
         log(state, msg)
@@ -1300,12 +1302,12 @@ export function destroyWithinBudget(ctx: ActionCtx, action: DestroyAction): void
     const budget = budgetOf(state, owner, self, action, srcType)
     const ignoreSuperArmor = byBp ? destroyBpIgnoresSuperArmor(state, owner, srcType, b.counter === undefined && b.amount !== undefined, self?.cardId, self) : false
     const weightOf = (sp: CardInstance): number => budgetWeightOf(state, opp, sp, b.by)
-    const unit = byBp ? "BP" : "コスト"
+    const unit = byBp ? "BP" : b.by === "symbols" ? "シンボル" : "コスト"
     if (budgetToggleDestroy(ctx, action, budget, unit, weightOf)) return
     let remaining = budget
     const chosenIds: string[] = []
     const names: string[] = []
-    while (remaining > 0) {
+    while (budget > 0 && remaining >= 0) {
         const armorIgnore = action.pierce === "all" ? ("pierceAll" as const) : action.ignoresArmor ? ("allArmor" as const) : ignoreSuperArmor
         const candidates = pickEnemyCandidates(state, opp, Infinity, (s) => weightOf(s) <= remaining && !chosenIds.includes(s.instanceId), srcColors, srcType, "other", action.filter, armorIgnore)
         if (candidates.length === 0) break

@@ -27,13 +27,14 @@ interface ReservedCostItem {
 function requiredCoresForOne(state: GameState, owner: PlayerId, item: ReservedCostItem): number {
     const card = getCard(item.cardId)
     const minCores = summonMinCores(state, owner, card)
-    const voidToll = summonVoidToll(state, card, owner)
+    const voidToll = summonVoidToll(state, card, owner, undefined)
     if (!isEffectPayPaid(item.pay)) return minCores + voidToll
     const { cost } = resolveEffectPay(state, owner, card, item.pay, {
         fromHand: false,
         origin: "deck",
         effectSummon: true,
         effectSourceColors: item.sourceColors,
+        summonSuppression: undefined,
     })
     return minCores + cost + voidToll
 }

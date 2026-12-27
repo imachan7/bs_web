@@ -7,6 +7,7 @@ import type { CardPick, GameState, MoveCardsOtherAction, MoveCardsSummonAction, 
 import { getCard, log, opponentOf, pushSameEffectContinuation, resolveInOrder, suspend } from "../GameState"
 import { flushSummonBatch, startSummonBatch } from "../summon"
 import { canPayFreeSummonSurcharge } from "../summonSurcharge"
+import { suppressionContextFromEffect } from "../../../../shared/rules/summonSuppression"
 import { notifyHandGained, summonFreeFromHandIndex, summonFreeFromTrashIndex } from "../EffectModules"
 import { recordMoved } from "../record"
 import { summonExhaustedAfterMods } from "../keywords/keywordReveal"
@@ -53,7 +54,7 @@ export function moveCardsPicksCandidates(picks: CardPick[], candsForPick: PickCa
 export function moveWithPicks(ctx: ActionCtx, action: MoveCards, candsForPick: PickCandidateFn): void {
     const { state, owner, self, sourceName, chosenCardIndex } = ctx
     const pid = action.side === "opponent" ? opponentOf(owner) : owner
-    const from = action.pendingZone !== undefined ? action.pendingZone : action.from
+    const from = action.pendingZone !== undefined && action.pendingZone !== "burst" ? action.pendingZone : action.from
     const zonePid = from === "revealed" ? (state.revealedCards?.pid ?? owner) : pid
     const zone = zoneOf(state, zonePid, from)
 
@@ -119,7 +120,7 @@ export function moveWithPicks(ctx: ActionCtx, action: MoveCards, candsForPick: P
     const picks = action.picks ?? []
     const srcColors = ctx.srcColors ?? (self ? getCard(self.cardId).colors : ctx.sourceCardId !== undefined ? getCard(ctx.sourceCardId).colors : [])
     const slotCands = picks.map((p) =>
-        candsForPick(p).filter((j) => action.dest !== "summon" || canPayFreeSummonSurcharge(state, pid, getCard(zone[j]!), 0, true, false, undefined, srcColors)),
+        candsForPick(p).filter((j) => action.dest !== "summon" || canPayFreeSummonSurcharge(state, pid, getCard(zone[j]!), 0, true, false, undefined, srcColors, suppressionContextFromEffect(pid, false, getCard(zone[j]!), undefined, state.currentEffectSource))),
     )
     if (from === "revealed" && state.revealedCards && slotCands.every((c) => c.length === 0)) state.revealedCards.noMatch = true
     const slotOptional = action.picksOptional === true

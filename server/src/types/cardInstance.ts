@@ -20,6 +20,18 @@ export interface KourinThisTurnRecord {
     cardId: string // 重ねたカード
 }
 
+// まるごと置き換え（kind:"profileAsGrant"。BSC32-027 ライラ・エイプリル Lv2）の写し。
+// 欄は全部必須。変えないもの（効果の記述・チーム・バースト状態・braveKind の制限・手札とトラッシュ）はここに入れない
+export interface ProfileAs {
+    kind: CardType
+    colors: Color[]
+    cost: number
+    name: string
+    families: string[]
+    levels: LevelDef[]
+    symbols: SymbolMark[]
+}
+
 // 盤面インスタンス（可変）。data.md 6.2 に対応
 export interface CardInstance {
     instanceId: string
@@ -194,6 +206,7 @@ export interface CardInstance {
     treatedAsVanillaContinuous?: boolean // 継続付与された「カードに効果の記述を持たないスピリットとしても扱う」（kind:"vanillaAsGrant"）。
     // EffectModules.refreshLevelAsOverrides が毎回全消去→再構築し、instIsVanilla が参照する（BS04スイッチヒッター）
     hasCombinedBraveEffects?: true // 効果の記述を持つブレイヴと合体している（同上。matchesWithout で自ブレイヴ分を一時除外する）
+    profileAsContinuous?: ProfileAs // まるごと置き換えの写し（kind:"profileAsGrant"）。refreshLevelAsOverrides が毎回全消去→再構築し、instKind・instFamilies・instLevels が読む。色・名前・シンボル・コスト・BP・効果無効は既存の写し（colorOverrideContinuous 等）にも同じ値を書く
     effectsDisabledContinuous?: boolean // このスピリットが持つ効果すべてを発揮させない（kind:"spiritEffectsDisabledGrant"）。
     // EffectModules.refreshLevelAsOverrides が毎回全消去→再構築し、shared/rules の effectSources・activeConstraints・
     // spiritHasKeyword と EffectModules.fireTrigger が参照する（BS07ルナースラッシュ）
@@ -261,7 +274,7 @@ export type WaitingState =
     | { kind: "vanish"; event: string; byOpponent?: true; burstInfo?: DestroyBurstInfo; effectId?: string; derived?: DerivedDestroy; coreRemoval?: { actorPid: PlayerId; srcType?: CardType; extraSourceTypes?: CardType[]; usedVia?: string; sourceInstanceId?: string; sourceCardId?: string; sourceFamilies?: string[] }; ownerAction?: true; byAwaken?: true; levelAtVanish?: number; soulCoreAtLeave?: true; burstTrackId?: string; byOpponentBurst?: true; firedOpponentLeaveTrigger?: true; kourinLeaveDone?: true; leaveCause?: LeaveCause } // levelAtVanish＝取り除き直前のLv。消滅待機の解決は直前のLvで行う（PENDING_STATE §1）。firedOpponentLeaveTrigger＝待機中に相手起因の消滅時効果を発揮した（SD34-011 Lv2）
     // resolving＝誘発の列を始めた（flushBounces が付ける）。列が選択待ちで止まっている間に flushBounces がもう一度呼ばれても、列を始め直さない
     // rank：効果の中で控えた「移す順番」（好きな順にデッキへ戻す）。出口で流すときに order へ戻す
-    | { kind: "return"; event: string; to: "hand" | "deckTop" | "deckBottom" | "burst" | "tegamoto" | "excluded"; byOpponent?: true; byOpponentBurst?: true; sourcePid?: PlayerId; sourceType?: CardType; extraSourceTypes?: CardType[]; sourceCardId?: string; sourceEffectDefId?: string; braveCantRemain?: true; coresToTrash?: true | number; coresToTrashSoul?: boolean; resolving?: true; rank?: number; bounceRedirect?: true; bounceRedirectAsked?: true; bounceOrderChooser?: PlayerId; orderAfterTriggers?: true; orderChooser?: PlayerId; skipDeckOrderPick?: true; kourinLeaveDone?: true; depleted?: true } // bounceRedirect＝手札行きがデッキの上/下/除外へ振り替わった（順番選択と、合体ブレイヴの行き先を手札のままにする判定が読む）。bounceRedirectAsked＝任意の振り替え確認を済ませた印（断った後に聞き直さない）。bounceOrderChooser＝振り替え分の順番を選ぶ人（戻す効果の使用者）。orderAfterTriggers＝待機時誘発の解決後に orderChooser が戻す順番を選ぶ（Q29480）。skipDeckOrderPick＝戻す順を既にまとめて決定済みなので煌臨元込みの個別順番選択を挟まない（BS43-X04）。coresToTrash＝手札に戻ったときにコアすべてを持ち主のトラッシュへ送る（SD32-X01-1）。depleted＝戻す待機中に維持コア割れで消滅した印（Q1120・Q1123・CB02_PARTS 決まったこと #1）
+    | { kind: "return"; event: string; to: "hand" | "deckTop" | "deckBottom" | "burst" | "tegamoto" | "excluded"; byOpponent?: true; byOpponentBurst?: true; sourcePid?: PlayerId; sourceType?: CardType; extraSourceTypes?: CardType[]; sourceInstanceId?: string; sourceCardId?: string; sourceEffectDefId?: string; braveCantRemain?: true; coresToTrash?: true | number; coresToTrashSoul?: boolean; resolving?: true; rank?: number; bounceRedirect?: true; bounceRedirectAsked?: true; bounceOrderChooser?: PlayerId; orderAfterTriggers?: true; orderChooser?: PlayerId; skipDeckOrderPick?: true; kourinLeaveDone?: true; depleted?: true } // bounceRedirect＝手札行きがデッキの上/下/除外へ振り替わった（順番選択と、合体ブレイヴの行き先を手札のままにする判定が読む）。bounceRedirectAsked＝任意の振り替え確認を済ませた印（断った後に聞き直さない）。bounceOrderChooser＝振り替え分の順番を選ぶ人（戻す効果の使用者）。orderAfterTriggers＝待機時誘発の解決後に orderChooser が戻す順番を選ぶ（Q29480）。skipDeckOrderPick＝戻す順を既にまとめて決定済みなので煌臨元込みの個別順番選択を挟まない（BS43-X04）。coresToTrash＝手札に戻ったときにコアすべてを持ち主のトラッシュへ送る（SD32-X01-1）。depleted＝戻す待機中に維持コア割れで消滅した印（Q1120・Q1123・CB02_PARTS 決まったこと #1）
 
 // 効果の中で待機に入った破壊・消滅が、効果の出口（derivedSettle）で列を集めるために持つ控え。effectId は出口で集めたら消す
 export type DerivedDestroy = {

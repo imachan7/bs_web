@@ -2,7 +2,7 @@
 import type { CardInstance, PlayerId } from "../../server/src/type"
 import type { Board } from "../board"
 import { card } from "../cardDb"
-import { currentLevel, effectSources, instAllCosts } from "./level"
+import { instKind, currentLevel, effectSources, instAllCosts } from "./level"
 import { entryActive } from "./effectStop"
 import { instanceSymbolCount } from "./symbols"
 
@@ -12,7 +12,7 @@ import { instanceSymbolCount } from "./symbols"
 export function attackOncePerTurnLimitApplies(board: Board, inst: CardInstance): boolean {
     if (!inst.attackedThisTurn) return false
     const count = instanceSymbolCount(inst)
-    const instKind = card(inst.cardId).type === "ultimate" ? "ultimate" : "spirit"
+    const kind = instKind(inst) === "ultimate" ? "ultimate" : "spirit"
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         for (const source of effectSources(board, pid)) {
             const level = currentLevel(source).level
@@ -20,7 +20,7 @@ export function attackOncePerTurnLimitApplies(board: Board, inst: CardInstance):
                 if (effect.kind !== "globalConstraint" || effect.constraint.type !== "attackOncePerTurnBySymbolCount") continue
                 if (!entryActive(board, pid, source, effect, level)) continue
                 const c = effect.constraint
-                if (!c.kinds.includes(instKind)) continue
+                if (!c.kinds.includes(kind)) continue
                 if (c.compare === "exact" ? count === c.symbolCount : count >= c.symbolCount) return true
             }
         }

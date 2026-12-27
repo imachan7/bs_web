@@ -8,17 +8,18 @@ import { effectMagicUseDenial, useMagicByEffect } from "../magic/effectUse"
 import { coreRemovalAllowed } from "../coreGate"
 import type { ActionCtx, ActionHandler, ActionRegistry, ResolveOpts } from "./types"
 import type { CardInstance, CardPick, CardType, Color, EffectAction, GameState, MoveCardsAction, MoveCardsSummonAction, PlayerId, PlayerState } from "../../type"
-import { createInstance, getCard, log, noteBraveHostChoice, summonMinCores, opponentOf, pushResumeFrames, pushSameEffectContinuation, resolveInOrder, shuffle, suspend } from "../GameState"
+import { createInstance, getCard, log, noteBraveHostChoice, summonMinCores, opponentOf, pushResumeFrames, pushSameEffectContinuation, resolveInOrder, suspend } from "../GameState"
 import { braveCombineCandidates } from "../../../../shared/summon"
 import { tryGrandwalkerSkillOpenSummon } from "../grandwalkerSkillOpenSummon"
 import { sourceKeepOf, summonPayPlan } from "../summonCores"
 import { fchangeCostAs, flushSummonBatch, startSummonBatch } from "../summon"
 import { canPayFreeSummonSurcharge } from "../summonSurcharge"
 import { checkNexusDeplete } from "../removal"
-import { clearDeckFaceUp, onDeckInsertAt, onDeckRemoveAt } from "../zones/deckFaceUp"
+import { onDeckInsertAt, onDeckRemoveAt } from "../zones/deckFaceUp"
 import { canPayMagicCost, payMagicCostThenResolve } from "../magic/payThenResolve"
 import { beginMagicUse } from "../magic/inUse"
 import { summonVoidToll } from "../../../../shared/rules/summonToll"
+import { suppressionContextFromEffect } from "../../../../shared/rules/summonSuppression"
 import { placeDenial, summonDenial } from "../summonGate"
 import { notifyHandDiscardedByEffect, notifyHandGained, queueHandReduced, payCost, recordTimed, summonFreeFromHandIndex, summonFreeFromTegamotoIndex, summonFreeFromTrashIndex } from "../EffectModules"
 import { notifyOwnFieldMagicPlaced, tryFreeSummonOnHandDiscard } from "../handFreeSummon"
@@ -39,7 +40,7 @@ import { noteCoverage } from "../../../../shared/coverage"
 import { ownHandDiscardModFor } from "./drawDiscard"
 import { cardNameIs, matchesTarget } from "../../../../shared/rules/targetFilter"
 import type { ResolvedTargetFilter } from "../../type"
-import { lastMovedOf, recordMoved } from "../record"
+import { lastMovedCount, lastMovedOf, recordMoved } from "../record"
 import { fieldMagicCandidates, moveFromFieldMagic } from "../zones/fieldMagic"
 import { moveCardsPicksCandidates, moveWithPicks } from "./moveCardsPicks"
 import { keywordRevealRestMod, summonExhaustedAfterMods } from "../keywords/keywordReveal"
@@ -47,7 +48,7 @@ import { noteKeywordThenRepeat } from "../keywords/keywordSummonReport"
 import { grandwalkerPaySources, isEffectPayPaid, isEffectPayReducible, isValidEffectPay, resolveEffectPay } from "../../../../shared/rules/effectPay"
 import { pushDeckBottomWithTegamotoOffer } from "../zones/deckBottomToTegamoto"
 import { keywordSummonPayRewrite } from "../../../../shared/rules/keywordSummonPayRewrite"
-import { askKeywordSummonPayRewrite } from "../keywords/keywordSummonPayRewrite"
+import { askKeywordSummonPayRewrite, shinkaPayRewrite } from "../keywords/keywordSummonPayRewrite"
 
 type MoveCards = MoveCardsAction
 // 召喚の枝か（dest で絞って召喚だけの欄を読む。#1466）
@@ -98,12 +99,12 @@ function sameCostViableCosts(ids: string[], need: number): Set<number> {
     return viable
 }
 
-function zoneOf(player: PlayerState, from: MoveCards["from"]): string[] {
-    return from === "hand" ? player.hand : from === "deck" ? player.deck : from === "tegamoto" ? player.tegamoto : player.trashCards
+function zoneOf(player: PlayerState, from: MoveCards["from"] | "burst"): string[] {
+    return from === "hand" ? player.hand : from === "deck" ? player.deck : from === "tegamoto" ? player.tegamoto : from === "burst" ? (player.burst === null ? [] : [player.burst]) : player.trashCards
 }
 
-function zoneLabel(from: MoveCards["from"]): string {
-    return from === "hand" ? "手札" : from === "deck" ? "デッキ" : from === "tegamoto" ? "手元" : "トラッシュ"
+function zoneLabel(from: MoveCards["from"] | "burst"): string {
+    return from === "hand" ? "手札" : from === "deck" ? "デッキ" : from === "tegamoto" ? "手元" : from === "burst" ? "バースト" : "トラッシュ"
 }
 
 // 読み替え・再入で、きっかけのカード・発生源の色と種別・選択結果をそのまま渡す（ctx.resolve は省略した値を引き継がない）
@@ -155,7 +156,7 @@ function skipLabelOf(action: MoveCards): { skipLabel?: string } {
 
 
 // alsoFrom のゾーン選択が済んでいればそちら、まだなら from（deployNexus の pendingZone と同じ形）
-function effectiveFrom(action: MoveCards): MoveCards["from"] {
+function effectiveFrom(action: MoveCards): MoveCards["from"] | "burst" {
     return action.pendingZone ?? action.from
 }
 
@@ -168,7 +169,7 @@ function zoneCardCost(state: GameState, action: MoveCards, zonePid: PlayerId, id
 
 // カード選択の中断でクライアントへ見せるゾーン（effectiveFrom を cardZone の型へ畳む。
 // "revealed" は表示上 "reveal"）
-function cardPickZone(action: MoveCards): "hand" | "deck" | "trash" | "tegamoto" | "reveal" {
+function cardPickZone(action: MoveCards): "hand" | "deck" | "trash" | "tegamoto" | "reveal" | "burst" {
     const z = effectiveFrom(action)
     // fieldMagic は moveFromFieldOrTrash が先に引き取るのでここへは来ない
     return z === "revealed" ? "reveal" : z === "fieldMagic" ? "trash" : z
@@ -209,10 +210,12 @@ export function moveCardCandidates(state: GameState, owner: PlayerId, action: Mo
         .map((id, j) => ({ id, j }))
         .filter(
             ({ id, j }) =>
-                (matchesPick(id, pickRest, effectiveFrom(action) === "hand" || effectiveFrom(action) === "trash" || effectiveFrom(action) === "deck" || effectiveFrom(action) === "tegamoto" ? zoneCardCost(state, action, zonePid, id) : undefined, selfCardId, state, zonePid, selfInstance, effectiveFrom(action) === "hand" ? "hand" : undefined) || fchangeAsCostMatches(state, zonePid, action, id, pickRest, selfCardId, selfInstance)) &&
-                nameOk(id) &&
+                (effectiveFrom(action) === "burst"
+                    ? id === selfCardId
+                    : (matchesPick(id, pickRest, effectiveFrom(action) === "hand" || effectiveFrom(action) === "trash" || effectiveFrom(action) === "deck" || effectiveFrom(action) === "tegamoto" ? zoneCardCost(state, action, zonePid, id) : undefined, selfCardId, state, zonePid, selfInstance, effectiveFrom(action) === "hand" ? "hand" : undefined) || fchangeAsCostMatches(state, zonePid, action, id, pickRest, selfCardId, selfInstance)) &&
+                      nameOk(id)) &&
                 (!action.unlessSameNameOnField || !sameNameOnField(state, zonePid, id)) &&
-                (action.dest !== "summon" || !summonDenial(state, { pid: zonePid, cardId: id, from: effectiveFrom(action) === "hand" ? "hand" : effectiveFrom(action) === "deck" ? "deck" : effectiveFrom(action) === "tegamoto" ? "tegamoto" : "trash", cause: "effect", mayCombine: true, ...(isEffectPayPaid(action.pay) ? { paid: true as const } : {}), ...(action.ignoreSummonCondition ? { ignoreCondition: true as const } : {}) })) &&
+                (action.dest !== "summon" || !summonDenial(state, { pid: zonePid, cardId: id, from: effectiveFrom(action) === "hand" ? "hand" : effectiveFrom(action) === "deck" ? "deck" : effectiveFrom(action) === "tegamoto" ? "tegamoto" : effectiveFrom(action) === "burst" ? "burst" : "trash", cause: "effect", mayCombine: true, ...(effectiveFrom(action) === "burst" ? { viaBurstAction: true as const } : {}), ...(isEffectPayPaid(action.pay) ? { paid: true as const } : {}), ...(action.summonedBy !== undefined ? { summonedBy: action.summonedBy } : {}), ...(state.currentEffectSource === undefined && selfInstance ? { effectSource: { pid: owner, type: getCard(selfInstance.cardId).type, cardId: selfInstance.cardId, instanceId: selfInstance.instanceId } } : {}), ...(action.ignoreSummonCondition ? { ignoreCondition: true as const } : {}) })) &&
                 (action.dest !== "placeNexus" || placeDenial(id, isPaidMove(action)) === null) &&
                 (onlyIdx !== undefined ? onlyIdx.has(j) : !action.onlyEventCard || id === targetInstanceId) &&
                 (effectiveFrom(action) !== "trash" || !isTrashCardProtected(id, state, zonePid, owner)) &&
@@ -245,7 +248,8 @@ export function moveCardsPayable(state: GameState, owner: PlayerId, self: CardIn
     // 召喚・配置・使用の「できる」(upTo) は、候補が1枚でもあれば成り立つ（払ったあとで選ばずに終えることはできる。26RSD07-001）
     // 「手札N枚までを破棄することで」（BS18-012）：N 以下の任意枚数を払えるので 0 枚でも成り立つ
     if (action.upTo && typeof action.count === "number" && action.from === "hand" && action.dest === "trash") return true
-    if (action.upTo && (action.count === "all" || !(action.dest === "summon" || action.dest === "placeNexus" || action.dest === "cast"))) return action.count === "all"
+    const hasMinCount = !isSummonMove(action) && action.minCount !== undefined
+    if (action.upTo && !hasMinCount && (action.count === "all" || !(action.dest === "summon" || action.dest === "placeNexus" || action.dest === "cast"))) return action.count === "all"
     if (action.from === "hand" && action.dest === "trash" && action.alsoFrom === undefined && !canDiscardHand(state, action.side === "opponent" ? opponentOf(owner) : owner)) return false
     if ((action.from === "trash" || action.from === "deck" || action.from === "tegamoto" || action.from === "fieldMagic") && action.dest === "hand" && action.alsoFrom === undefined && handGainDenial(state, { pid: owner, from: action.from, cause: "effect", srcColors })) return false
     const zonePid = action.side === "opponent" ? opponentOf(owner) : owner
@@ -256,7 +260,7 @@ export function moveCardsPayable(state: GameState, owner: PlayerId, self: CardIn
           ? moveCardCandidates(state, owner, action, undefined, self?.cardId, self)
           : []
     const alsoCands = action.alsoFrom !== undefined && action.from !== "fieldMagic"
-        ? moveCardCandidates(state, owner, { ...action, pendingZone: action.alsoFrom }, undefined, self?.cardId, self)
+        ? moveCardCandidates(state, owner, { ...action, pendingZone: action.alsoFrom } as MoveCards, undefined, self?.cardId, self)
         : []
     // from:"fieldMagic"（F19）は候補が field.magics 側にある（moveCardCandidates はトラッシュを見てしまう）。
     // alsoFrom:"trash" ならトラッシュ側の候補も数える。pay のコストとして書くときの成立判定（BSC18-028-3・032-2）
@@ -264,9 +268,12 @@ export function moveCardsPayable(state: GameState, owner: PlayerId, self: CardIn
         ? fieldMagicCandidates(state, owner, action, self?.cardId).length +
           (action.alsoFrom === "trash" ? moveCardCandidates(state, owner, { ...action, from: "trash" }, undefined, self?.cardId, self).length : 0)
         : primaryCands.length + alsoCands.length
-    // 召喚・配置・使用は1枚でもあれば成り立つ（旧 summonFromTrashFree と同じ）
-    if (action.count === "all" || action.costBudget !== undefined || action.dest === "summon" || action.dest === "placeNexus" || action.dest === "cast") return found >= 1
-    const need = action.countCounter !== undefined ? countedAmount(state, owner, self, typeof action.count === "number" ? action.count : 1, action.countCounter, srcType) : (typeof action.count === "number" ? action.count : 1)
+    if (action.count === "all" || action.costBudget !== undefined || action.dest === "summon" || action.dest === "placeNexus" || action.dest === "cast") {
+        if (found >= 1) return true
+        const rw = action.from === "hand" ? shinkaPayRewrite(state, owner, action) : null
+        return rw !== null && moveCardCandidates(state, owner, rw.rewritten, undefined, self?.cardId, self).some((j) => affordable(state, zonePid, rw.rewritten, zoneOf(state.players[zonePid], "hand")[j]!, viaSoryo(rw.rewritten), self, srcColors))
+    }
+    const need = action.upTo && hasMinCount ? (action as { minCount: number }).minCount : action.countCounter !== undefined ? countedAmount(state, owner, self, typeof action.count === "number" ? action.count : 1, action.countCounter, srcType) : (typeof action.count === "number" ? action.count : 1)
     // ownHandDiscardMod（BS28-071-2）：手札→トラッシュの枚数は count − 減算で、0 以下なら払えない（Q22641）。count:"all"・downTo は減らさない。
     // 破棄される側が効果の持ち主のときだけ適用する（「自分の手札」）
     const effectiveNeed =
@@ -298,7 +305,8 @@ function affordable(state: GameState, pid: PlayerId, action: MoveCards, cardId: 
         const sourceKeep = sourceKeepOf(self, action.sourceKeepLevel)
         const minCores = action.lv1CostZeroThisTurn ? 0 : summonMinCores(state, pid, card)
         const srcColors = effectSourceColors ?? (self ? getCard(self.cardId).colors : [])
-        if (action.pay === "free") return canPayFreeSummonSurcharge(state, pid, card, minCores, true, false, sourceKeep, srcColors)
+        const suppCtx = suppressionContextFromEffect(pid, isEffectPayPaid(action.pay), card, action.summonedBy, state.currentEffectSource)
+        if (action.pay === "free") return canPayFreeSummonSurcharge(state, pid, card, minCores, true, false, sourceKeep, srcColors, suppCtx)
         if (!isEffectPayPaid(action.pay) || action.pay === "fieldCoresOnly") return false
         const gwSources = grandwalkerPaySources(state, pid, action.pay)
         if (gwSources !== null && gwSources.length === 0) return false
@@ -314,9 +322,11 @@ function affordable(state: GameState, pid: PlayerId, action: MoveCards, cardId: 
             ...(origin !== undefined ? { origin } : {}),
             effectSummon: true,
             millDeckCount: maxMill,
+            lastMovedCount: lastMovedCount(state),
+            summonSuppression: suppCtx,
             effectSourceColors: srcColors,
         })
-        const totalNeed = minCores + cost + summonVoidToll(state, card, pid)
+        const totalNeed = minCores + cost + summonVoidToll(state, card, pid, suppCtx)
         if (action.payRequirement === "soulCore") {
             return cost >= 1 && summonPayPlan(state, pid, totalNeed, action.reserveOnly === true, true, sourceKeep) !== null
         }
@@ -325,14 +335,14 @@ function affordable(state: GameState, pid: PlayerId, action: MoveCards, cardId: 
     }
     if (action.dest === "cast") return action.pay === "cost" ? canPayMagicCost(state, pid, effectiveCost(state, pid, card, false, [], false, true, false, effectiveFrom(action) === "trash" ? "trash" : undefined)) : true
     if (action.pay === "fieldCoresOnly") {
-        const { cost } = resolveEffectPay(state, pid, card, "fieldCoresOnly", { fromHand: true, ...(effectiveFrom(action) === "trash" ? { origin: "trash" as const } : {}) })
+        const { cost } = resolveEffectPay(state, pid, card, "fieldCoresOnly", { fromHand: true, ...(effectiveFrom(action) === "trash" ? { origin: "trash" as const } : {}), summonSuppression: undefined })
         return fieldCoresSpendable(state, pid).reduce((sum, x) => sum + x.max, 0) >= cost
     }
     if (action.dest === "placeNexus" && isEffectPayPaid(action.pay)) {
         const srcFrom = effectiveFrom(action)
         const origin = srcFrom === "deck" || srcFrom === "revealed" ? "deck" : srcFrom === "trash" ? "trash" : srcFrom === "tegamoto" ? "tegamoto" : undefined
-        const { cost } = resolveEffectPay(state, pid, card, action.pay, { fromHand: srcFrom === "hand", ...(origin !== undefined ? { origin } : {}), effectSummon: false })
-        return summonPayPlan(state, pid, summonMinCores(state, pid, card) + cost + summonVoidToll(state, card, pid)) !== null
+        const { cost } = resolveEffectPay(state, pid, card, action.pay, { fromHand: srcFrom === "hand", ...(origin !== undefined ? { origin } : {}), effectSummon: false, summonSuppression: undefined })
+        return summonPayPlan(state, pid, summonMinCores(state, pid, card) + cost + summonVoidToll(state, card, pid, undefined)) !== null
     }
     return player.reserve >= summonMinCores(state, pid, card)
 }
@@ -370,6 +380,10 @@ function sendOne(ctx: ActionCtx, action: MoveCards, pid: PlayerId, j: number, ho
         player.excludedCards.push(cardId)
         log(state, `${state.players[ctx.owner].name}は${player.name}の${zoneLabel(effectiveFrom(action))}の${card.name}をゲームから除外した。`)
         return true
+    }
+    if (action.dest === "summon" && effectiveFrom(action) === "burst") {
+        ctx.resolve({ type: "summon", from: "burst" }, { ...carry(ctx), sourceCardId: ctx.sourceCardId ?? cardId, chosenCardIndex: undefined, chosenOption: undefined })
+        return player.burst !== cardId || state.pendingChoice !== null
     }
     // summonOrPlace（BS42-X06-2）：ブレイヴは召喚、ネクサスは下の配置分岐へ
     if ((action.dest === "summon" || (action.dest === "summonOrPlace" && card.type !== "nexus")) && effectiveFrom(action) === "hand") {
@@ -668,10 +682,12 @@ function moveOneAtATime(ctx: ActionCtx, action: MoveCards, cands: number[]): voi
             ? sameCostViableCosts(cands.map((k) => zone[k]!), action.count)
             : null
     const srcColors = ctx.srcColors ?? (self ? getCard(self.cardId).colors : ctx.sourceCardId !== undefined ? getCard(ctx.sourceCardId).colors : [])
+    const shinkaRw = state.interactiveTargets && done.length === 0 && effectiveFrom(action) === "hand" && isSummonMove(action) && action.keywordPayRewriteDecided === undefined ? shinkaPayRewrite(state, owner, action) : null
+    if (shinkaRw !== null && moveCardCandidates(state, owner, shinkaRw.rewritten, ctx.targetInstanceId, ctx.sourceCardId ?? self?.cardId, self).some((j) => (action.costBudget === undefined || zoneCardCost(state, shinkaRw.rewritten, pid, zone[j]!) <= action.costBudget) && affordable(state, pid, shinkaRw.rewritten, zone[j]!, viaSoryo(shinkaRw.rewritten), self, srcColors)) && askKeywordSummonPayRewrite(state, owner, self, shinkaRw.key, shinkaRw.rewritten, { ...action, keywordPayRewriteDecided: true as const } as MoveCards)) return
     const choosable = cands.filter(
         (j) =>
             (action.costBudget === undefined || zoneCardCost(state, action, pid, zone[j]!) <= action.costBudget) &&
-            (action.dest !== "summon" || (action.pay === "free" ? canPayFreeSummonSurcharge(state, pid, getCard(zone[j]!), 0, true, false, sourceKeepOf(self, isSummonMove(action) ? action.sourceKeepLevel : undefined), srcColors) : isEffectPayPaid(action.pay) && action.pay !== "fieldCoresOnly" ? affordable(state, pid, action, zone[j]!, viaSoryo(action), self, srcColors) : false)) &&
+            (action.dest !== "summon" || (action.pay === "free" ? canPayFreeSummonSurcharge(state, pid, getCard(zone[j]!), 0, true, false, sourceKeepOf(self, isSummonMove(action) ? action.sourceKeepLevel : undefined), srcColors, suppressionContextFromEffect(pid, false, getCard(zone[j]!), action.summonedBy, state.currentEffectSource)) : isEffectPayPaid(action.pay) && action.pay !== "fieldCoresOnly" ? affordable(state, pid, action, zone[j]!, viaSoryo(action), self, srcColors) : false)) &&
             (!(action.dest === "placeNexus" && isPaidMove(action)) || affordable(state, pid, action, zone[j]!, false, self)) &&
             (!(action.dest === "cast" && action.pay === "cost") || affordable(state, pid, action, zone[j]!)) &&
             // F1：既に送ったカードと合わせて色の割り当てが存在する候補だけ（担当は保存しない）
@@ -912,8 +928,9 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
         if (!isEffectPayPaid(pay)) return true
         const card = getCard(id)
         const srcColors = ctx.srcColors ?? (self ? getCard(self.cardId).colors : ctx.sourceCardId !== undefined ? getCard(ctx.sourceCardId).colors : [])
-        const { cost } = resolveEffectPay(state, owner, card, pay, card.type !== "nexus" ? { fromHand: false, origin: "deck", effectSummon: true, effectSourceColors: srcColors } : { fromHand: false, origin: "deck", effectSummon: false })
-        return summonPayPlan(state, owner, summonMinCores(state, owner, card) + cost + summonVoidToll(state, card, owner)) !== null
+        const deckSupp = card.type !== "nexus" ? suppressionContextFromEffect(owner, isEffectPayPaid(pay), card, undefined, state.currentEffectSource) : undefined
+        const { cost } = resolveEffectPay(state, owner, card, pay, card.type !== "nexus" ? { fromHand: false, origin: "deck", effectSummon: true, effectSourceColors: srcColors, summonSuppression: deckSupp } : { fromHand: false, origin: "deck", effectSummon: false, summonSuppression: undefined })
+        return summonPayPlan(state, owner, summonMinCores(state, owner, card) + cost + summonVoidToll(state, card, owner, deckSupp)) !== null
     }
     // 召喚を禁じられているカード（コストを支払わなければ召喚できない等）は対象にできない＝候補に入れず、残りのカードとして後の手順へ回る
     // F46-4（Q22903・Q25602・Q25604）：ブレイヴカードとしても扱うネクサス/マジックは、本来の種別で召喚・配置可否を判定する
@@ -1484,10 +1501,10 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
     // 対象なしログへ（pendingZone を from にして下へ進む）。対話＋両方ありはゾーンを先に聞く。
     // 片方だけならそのゾーン。非対話は from 優先・なければ alsoFrom
     if (action.alsoFrom !== undefined && action.pendingZone === undefined) {
-        const zones = [action.from, action.alsoFrom] as readonly ["hand" | "trash" | "tegamoto", "hand" | "trash" | "tegamoto"]
+        const zones = [action.from, action.alsoFrom] as readonly ["hand" | "trash" | "tegamoto" | "burst", "hand" | "trash" | "tegamoto" | "burst"]
         // 手元を含む召喚・破棄（BS42-021-2「手元/トラッシュにある〜を召喚できる」・BS42-X05-3「手札/手元にある〜を破棄」）は、
         // ゾーンを先に聞かず、置き場名つきの同じ候補一覧で1枚選ばせる。既存の alsoFrom は従来どおりゾーン先行
-        if (zones.includes("tegamoto") && (action.dest === "summon" || action.dest === "trash") && !action.asked) {
+        if ((zones.includes("tegamoto") || zones.includes("burst")) && (action.dest === "summon" || action.dest === "trash") && (!action.asked || chosenOption !== undefined)) {
             if (chosenOption !== undefined && action.alsoFromCandidateKeys !== undefined) {
                 const n = Number(/^(\d+)\./.exec(chosenOption)?.[1] ?? "0")
                 const key = action.alsoFromCandidateKeys[n - 1]
@@ -1508,11 +1525,11 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
             const rawEntries = zones.flatMap((z) =>
                 z === "hand" && action.dest === "trash" && !canDiscardHand(state, zonePid)
                     ? []
-                    : moveCardCandidates(state, owner, { ...action, pendingZone: z }, ctx.targetInstanceId, ctx.sourceCardId ?? self?.cardId, self)
+                    : moveCardCandidates(state, owner, { ...action, pendingZone: z } as MoveCards, ctx.targetInstanceId, ctx.sourceCardId ?? self?.cardId, self)
                           .filter((j) => {
                               const id = zoneOf(state.players[zonePid], z)[j]!
                               return (
-                                  (action.costBudget === undefined || zoneCardCost(state, { ...action, pendingZone: z }, zonePid, id) <= action.costBudget) &&
+                                  (action.costBudget === undefined || zoneCardCost(state, { ...action, pendingZone: z } as MoveCards, zonePid, id) <= action.costBudget) &&
                                   (action.pick?.distinctColors !== true || distinctColorsAssignable([...done, id])) &&
                                   (action.pick?.distinctNames !== true || !done.some((d) => getCard(d).name === getCard(id).name)) &&
                                   (action.pick?.sameCost !== true || done.length === 0 || getCard(id).cost === getCard(done[0]!).cost)
@@ -1526,18 +1543,18 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
                     : null
             const entries = viableCosts === null ? rawEntries : rawEntries.filter((e) => viableCosts.has(getCard(e.cardId).cost))
             if (entries.length === 0 || (action.count !== "all" && action.count !== undefined && action.count <= 0)) {
-                ctx.resolve({ ...action, pendingZone: zones[0] }, carry(ctx))
+                ctx.resolve({ ...action, pendingZone: zones[0] } as MoveCards, carry(ctx))
                 return
             }
             if (state.interactiveTargets) {
-                const canStop = done.length > 0 && (action.upTo === true || action.optional === true)
+                const canStop = (done.length > 0 || action.count === "all") && (action.upTo === true || action.optional === true)
                 suspend(state, {
                     pid: owner,
                     kind: "option",
                     prompt: `${sourceName}：${destVerb(action.dest, action.from)}カードを選んでください${canStop ? "（選ばない場合は終了します）" : ""}`,
                     candidates: [],
                     options: entries.map((e, i) => `${i + 1}. ${getCard(e.cardId).name}（${zoneLabel(e.zone)}）`),
-                    optionCards: entries.map((e) => (e.zone === "hand" || e.zone === "trash" || e.zone === "tegamoto" ? { cardId: e.cardId, zone: e.zone } : null)),
+                    optionCards: entries.map((e) => (e.zone === "hand" || e.zone === "trash" || e.zone === "tegamoto" || e.zone === "burst" ? { cardId: e.cardId, zone: e.zone } : null)),
                     optional: canStop || action.optional === true,
                     ...(canStop ? { resolveOnSkip: true as const } : {}),
                     action: { ...action, alsoFromCandidateKeys: entries.map((e) => `${e.zone}:${e.index}:${e.cardId}`), ...(canStop ? { asked: true as const } : {}) },
@@ -1555,8 +1572,8 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
             // 非対話：両ゾーンを通してコスト最大（同コストは from 側優先）。払えない候補は避ける
             const pool = entries.filter((e) =>
                 action.pay === "free"
-                    ? canPayFreeSummonSurcharge(state, zonePid, getCard(e.cardId), 0, true, false, sourceKeepOf(self, isSummonMove(action) ? action.sourceKeepLevel : undefined), ctx.srcColors ?? (self ? getCard(self.cardId).colors : ctx.sourceCardId !== undefined ? getCard(ctx.sourceCardId).colors : []))
-                    : affordable(state, zonePid, { ...action, pendingZone: e.zone }, e.cardId, viaSoryo(action), self, ctx.srcColors),
+                    ? canPayFreeSummonSurcharge(state, zonePid, getCard(e.cardId), 0, true, false, sourceKeepOf(self, isSummonMove(action) ? action.sourceKeepLevel : undefined), ctx.srcColors ?? (self ? getCard(self.cardId).colors : ctx.sourceCardId !== undefined ? getCard(ctx.sourceCardId).colors : []), suppressionContextFromEffect(zonePid, false, getCard(e.cardId), isSummonMove(action) ? action.summonedBy : undefined, state.currentEffectSource))
+                    : affordable(state, zonePid, { ...action, pendingZone: e.zone } as MoveCards, e.cardId, viaSoryo(action), self, ctx.srcColors),
             )
             const best = (pool.length > 0 ? pool : entries).reduce((b, e) => (getCard(e.cardId).cost > getCard(b.cardId).cost ? e : b))
             const { asked: _a, alsoFromCandidateKeys: _k, ...rest } = action
@@ -1571,12 +1588,12 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
         }
         // 2枚目以降の場所選びをスキップした：asked のまま下へ送り、moveOneAtATime に終わりの処理をさせる
         if (action.asked) {
-            ctx.resolve({ ...action, pendingZone: zones[0] }, carry(ctx))
+            ctx.resolve({ ...action, pendingZone: zones[0] } as MoveCards, carry(ctx))
             return
         }
-        const cands = zones.map((z) => moveCardCandidates(state, owner, { ...action, pendingZone: z }, ctx.targetInstanceId, ctx.sourceCardId ?? self?.cardId, self))
+        const cands = zones.map((z) => moveCardCandidates(state, owner, { ...action, pendingZone: z } as MoveCards, ctx.targetInstanceId, ctx.sourceCardId ?? self?.cardId, self))
         if (cands[0]!.length === 0 && cands[1]!.length === 0) {
-            ctx.resolve({ ...action, pendingZone: zones[0] }, carry(ctx))
+            ctx.resolve({ ...action, pendingZone: zones[0] } as MoveCards, carry(ctx))
             return
         }
         if (state.interactiveTargets && cands[0]!.length > 0 && cands[1]!.length > 0 && (action.count === undefined || action.count === "all" || action.count > 0)) {
@@ -1594,7 +1611,7 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
             })
             return
         }
-        ctx.resolve({ ...action, pendingZone: cands[0]!.length > 0 ? zones[0] : zones[1] }, carry(ctx))
+        ctx.resolve({ ...action, pendingZone: cands[0]!.length > 0 ? zones[0] : zones[1] } as MoveCards, carry(ctx))
         return
     }
     // 相手の手札を動かす効果は、手札が「相手の効果を受けない」なら発揮しない（drawDiscard の手札破棄と同じ判定。2026-11-11 監査で発見）
@@ -1888,8 +1905,9 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
     // upTo：候補があるかぎり1枚ずつ聞き直し、スキップ（resolveOnSkip）でその時点の枚数を確定する
     const askUpTo = (soFar: number[]): void => {
         const candidates = choosable(soFar)
+        const minCount = !isSummonMove(action) && action.minCount !== undefined ? action.minCount : 0
         if (candidates.length === 0 || soFar.length >= count) finish(soFar)
-        else ask(soFar, candidates, true)
+        else ask(soFar, candidates, soFar.length >= minCount)
     }
 
     if (chosenCardIndex !== undefined) {
@@ -1956,33 +1974,8 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
     finish([...picked, ...candidates.reverse().slice(0, count - picked.length)])
 }
 
-const shuffleDeckHandler: ActionHandler<"shuffleDeck"> = (ctx) => {
-    const { state, owner, sourceName } = ctx
-    shuffle(state.players[owner].deck)
-    clearDeckFaceUp(state.players[owner])
-    delete state.players[ctx.opp].peekedOpponentDeckTop
-    log(state, `${sourceName}：${state.players[owner].name}はデッキをシャッフルした。`)
-}
-
-const removeDeckFromGameHandler: ActionHandler<"removeDeckFromGame"> = (ctx) => {
-    const { state, owner, sourceName } = ctx
-    const player = state.players[owner]
-    const n = player.deck.length
-    player.excludedCards.push(...player.deck)
-    player.deck = []
-    clearDeckFaceUp(player)
-    log(state, `${sourceName}：${player.name}はデッキ${n}枚をゲームから取り除いた。`)
-}
-
-const skipDrawStepHandler: ActionHandler<"skipDrawStep"> = (ctx) => {
-    ctx.state.drawStepSkipped = true
-}
-
 const handlers = {
     moveCards: moveCardsHandler,
-    skipDrawStep: skipDrawStepHandler,
-    shuffleDeck: shuffleDeckHandler,
-    removeDeckFromGame: removeDeckFromGameHandler,
 } satisfies Partial<ActionRegistry>
 
 export default handlers

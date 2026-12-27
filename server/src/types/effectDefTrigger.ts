@@ -202,6 +202,7 @@ export type EffectDefTrigger =
           turn: "own" | "opponent" | "both" // own=持ち主がturnPlayerの時、opponent=非turnPlayerの時、both=常に
           timing?: "end" // 省略時＝開始時。発火点があるのは attack のみ
           whileCombined?: WhileCombined
+          whileKourin?: true // 【煌臨中】：煌臨元カードが1枚以上ある間だけ発火（entryActive が判定。CB07-028）
           hostKinds?: ("spirit" | "ultimate")[] // triggered の同名欄と同じ（ブレイヴ側のエントリ用。#882）
           oncePerTurn?: true // 発生源1体につきターン1回（同名複数体はそれぞれ1回）
           onceScope?: "name" // oncePerTurn と併用。個体でなくプレイヤー・カード名ごとに1回
@@ -278,10 +279,9 @@ export type EffectDefTrigger =
           perBattleOpponentLeft?: true // 指定アタックで成立したバトル相手がバトル中に消滅/破壊された1体につき action を解決する（BS34-X01-e4）。通常の fireBattleWonTriggers では集めず、BattleState.battleOpponentLeftTrigger 経由で消滅/破壊待機の列から集める
           onBattleOpponentLeft?: true // 通常バトル（指定アタック含む）でバトルしている相手（loserKinds 省略時はスピリットのみ）が手段を問わず消滅/破壊されたとき、消滅/破壊待機の列で action を解決する（BSC22-071-1・BSC22-X03-2）。通常の fireBattleWonTriggers では集めず、collectNormalBattleOpponentLeftTriggers が集める
       } & BattleWinnerName
-    | {
+    | ({
           id: string
           kind: "fieldEvent"
-          event: FieldEvent // 既存のFieldEventを流用
           keyword?: Keyword // 【連鎖】等のラベル（spiritHasLabeledKeyword が読む。BS30-017-2）
           levels: number[] | null
           vanishedBy?: "ownerAction" | "awaken" | "opponentEffect" // anySpiritVanished 限定。ownerAction＝消滅した個体の持ち主自身の行動（コストの支払い・自分の効果によるコア除去）による消滅だけ。awaken＝【覚醒】による消滅だけ（BSC20-001-2・003-3）。opponentEffect＝相手の効果による消滅だけ（SD33-011）
@@ -424,7 +424,6 @@ export type EffectDefTrigger =
           placedMagicPick?: CardPick // ownFieldMagicPlaced 限定。置かれたマジックカードが pick に合うときだけ発揮（【歌】は typeTag:"歌"。F47-41）
           stackedPick?: CardPick // ownKourinStacking／ownKourinStacked 限定。《煌臨》で重ねる／重ねたカードの絞り込み（色・系統・コスト。eventInfo.kourinCardId で判定。BS40-018-2・030-2・061-2。#1914）
           kourinKind?: "god" // ownKourinStacking／ownKourinStacked 限定。《神煌臨》のときだけ発火（C-15・BSC33-040。Q12283）
-          paidCostOnly?: true // ownMagicUsed／anyBraveSummoned／ownSpiritSummoned 限定（召喚は state.summoningPaid）。「コストを支払わずに使用/召喚」経由だけが除外される（2026-09-07確認）
           byEffectOnly?: true // anyBraveSummoned 限定。効果によって召喚されたときだけ発火（手札からの通常召喚は除く。eventInfo.byEffect で判定。F7・BS39-RV002）
           magicFreeUseMaxPerTurn?: number // ownMagicUsed 限定。発生源が実際に無償使用を行った回数（CardInstance.magicFreeUseCount）がこの値未満のときのみ
           // 確認で「使わない」を選んだ・候補が無く不発だったときは消費しない（2026-09-07確認）
@@ -449,7 +448,25 @@ export type EffectDefTrigger =
           directedByEffectId?: string // ownSpiritBattleEnded 限定：この効果IDによる指定アタックのバトル終了時のみ発火（BS42-RV002-2）
           optional?: true // 「〜できる」＝任意
           uniqueByName?: true // 「この効果は重複しない」（BS21_PLAN §2 の3）。battleWon の同名軸と同じ意味
-      }
+      } & (
+          | {
+                paidCostOnly?: true // paidCostOnly＝ownMagicUsed／anyBraveSummoned／ownSpiritSummoned 限定（召喚は state.summoningPaid）。「コストを支払わずに使用/召喚」経由だけが除外される（2026-09-07確認）
+                freeSummonOnly?: never
+            }
+          | {
+                paidCostOnly?: never
+                freeSummonOnly: true // freeSummonOnly＝anySpiritSummoned／ownSpiritSummoned 限定。コストを支払わない召喚だけ（バーストの召喚も含む。FC5-12・CB05-030-2）。paidCostOnly と併用不可
+            }
+      ) & (
+          | {
+                event: "opponentSpiritReturned"
+                source: { kind: "self" } | { kind: "ownSpirit" } // 発生源の絞り（必須）：self＝このスピリット自身の効果、ownSpirit＝自分のスピリットの効果
+            }
+          | {
+                event: Exclude<FieldEvent, "opponentSpiritReturned">
+                source?: never
+            }
+      ))
     | {
           id: string
           kind: "kourinFromHandOnEvent" // 手札にあるこのカード自身の効果：特定の出来事で条件を満たす対象に《煌臨》で重ねられる（BS42-X03-2。Q6803・Q6812）

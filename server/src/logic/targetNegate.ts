@@ -1,9 +1,12 @@
 // 対象になるときコストを払って効果を受けない耐性（kind:"targetNegateByHandDiscard"・kind:"targetNegateByExhaust"）の判定と確認。
 // probing（候補列挙）では払わない＝対象にはなる。実際に適用する1点だけ守る側へ確認して防ぐ。
+import { instKind } from "../../../shared/rules/level"
 import type { CardInstance, CardType, EffectAction, EffectDef, GameState, PlayerId } from "../type"
 import type { EffectAttempt, Resistance } from "../../../shared/rules"
-import { canDiscardHand, costExhaustLocked, effectSources, matchesFamilyFilter, matchesTarget } from "../../../shared/rules"
+import { battlers, canDiscardHand, costExhaustLocked, effectSources, instColors, matchesFamilyFilter, matchesTarget } from "../../../shared/rules"
 import { cardHasFamily } from "../../../shared/rules/keywordState"
+import { effectSourceTypeMatches } from "../../../shared/rules/resistance"
+import { exhaustBoardResistance, exhaustDenial, type ExhaustCause } from "./exhaustGate"
 import { entryActive } from "../../../shared/rules/effectStop"
 import { isTrashWaiting } from "../../../shared/rules/waiting"
 import { noteCoverage } from "../../../shared/coverage"
@@ -39,9 +42,67 @@ function negateEntryMatches(
     return true
 }
 
-// kind:"targetNegateByExhaust"：回復状態の発生源自身を疲労させて相手の効果を受けないコストを払えるか
+// kind:"targetNegateByExhaust" pay.kind:"self"：回復状態の発生源自身を疲労させて相手の効果を受けないコストを払えるか
 function canPayExhaustNegate(state: GameState, targetOwnerPid: PlayerId, source: CardInstance): boolean {
     return !source.isRested && !isTrashWaiting(source) && !costExhaustLocked(state, targetOwnerPid, source)
+}
+
+type ExhaustNegateEffect = Extract<EffectDef, { kind: "targetNegateByExhaust" }>
+
+// pay.kind:"opponentSpirit" の候補：カード名 excludeName 以外の、回復状態で疲労させられる相手のスピリット。
+// 疲労させられるかは発生源の効果として疲労させる場合の判定（装甲・疲労不可）で見る（BSC32-003。Q12229）。
+// すでに疲労状態の相手は候補にならない
+export function opponentSpiritExhaustCandidates(
+    state: GameState,
+    targetOwnerPid: PlayerId,
+    source: CardInstance,
+    excludeName: string,
+): CardInstance[] {
+    const opponentPid: PlayerId = targetOwnerPid === "p1" ? "p2" : "p1"
+    const cause: ExhaustCause = {
+        kind: "effect",
+        source: {
+            actorPid: targetOwnerPid,
+            sourceType: getCard(source.cardId).type,
+            sourceColors: instColors(source),
+            sourceInstanceId: source.instanceId,
+            sourceCardId: source.cardId,
+            extraSourceTypes: undefined,
+            scope: "targeted",
+        },
+    }
+    return battlers(state.players[opponentPid]).filter(
+        (inst) =>
+            instKind(inst) === "spirit" &&
+            getCard(inst.cardId).name !== excludeName &&
+            !inst.isRested &&
+            !isTrashWaiting(inst) &&
+            exhaustDenial(state, { ownerPid: opponentPid, target: inst, cause }) === null &&
+            exhaustBoardResistance(state, opponentPid, inst, cause) === null,
+    )
+}
+
+// pay.kind:"opponentSpirit" の支払い実行。コストとして疲労させるが、発生源自身の効果のコストなので
+// opponentSpiritExhaustBecomesHeavy があれば重疲労する（exhaustSpirit の入口が見る）
+export function payOpponentSpiritExhaust(
+    state: GameState,
+    targetOwnerPid: PlayerId,
+    source: CardInstance,
+    candidate: CardInstance,
+): boolean {
+    const opponentPid: PlayerId = targetOwnerPid === "p1" ? "p2" : "p1"
+    return exhaustSpirit(state, opponentPid, candidate, {
+        kind: "cost",
+        actorPid: targetOwnerPid,
+        sourceType: getCard(source.cardId).type,
+        sourceInstanceId: source.instanceId,
+    })
+}
+
+// targetNegateByExhaust の1エントリが、この対象化に効くか（払えるかは見ない）
+function exhaustNegateEntryMatches(effect: ExhaustNegateEffect, attempt: EffectAttempt): boolean {
+    if (effect.pay.kind === "self") return true
+    return effectSourceTypeMatches(effect.bySourceTypes, attempt.sourceType, attempt.extraSourceTypes)
 }
 
 // コスト払い耐性（手札破棄／自身疲労）の適用判定。対話中は事前に聞いた答え（state.payNegateDecision）を読むだけ
@@ -68,17 +129,32 @@ export function tryPayableTargetNegate(
                 if (attempt.scope !== "targeted") continue
                 if (!entryActive(state, targetOwnerPid, source, effect, level)) continue
                 if (effect.target === "self" && target.instanceId !== source.instanceId) continue
-                if (!canPayExhaustNegate(state, targetOwnerPid, source)) continue
+                if (!exhaustNegateEntryMatches(effect, attempt)) continue
+                const candidates =
+                    effect.pay.kind === "opponentSpirit"
+                        ? opponentSpiritExhaustCandidates(state, targetOwnerPid, source, effect.pay.excludeName)
+                        : []
+                if (effect.pay.kind === "self" && !canPayExhaustNegate(state, targetOwnerPid, source)) continue
+                if (effect.pay.kind === "opponentSpirit" && candidates.length === 0) continue
                 if (state.interactiveTargets) {
                     noteMissedPayAsk(`${getCard(source.cardId).name}：${getCard(target.cardId).name}を対象にする効果（${attempt.op}）が払う確認を通らず適用された`)
                     continue
                 }
                 noteCoverage(effect, "targetNegateByExhaust")
-                if (!exhaustSpirit(state, targetOwnerPid, source, { kind: "cost", actorPid: targetOwnerPid, sourceType: getCard(source.cardId).type, sourceInstanceId: source.instanceId })) continue
-                log(
-                    state,
-                    `${getCard(source.cardId).name}：${player.name}は${getCard(source.cardId).name}を疲労させ、${getCard(target.cardId).name}は効果を受けなかった。`,
-                )
+                if (effect.pay.kind === "self") {
+                    if (!exhaustSpirit(state, targetOwnerPid, source, { kind: "cost", actorPid: targetOwnerPid, sourceType: getCard(source.cardId).type, sourceInstanceId: source.instanceId })) continue
+                    log(
+                        state,
+                        `${getCard(source.cardId).name}：${player.name}は${getCard(source.cardId).name}を疲労させ、${getCard(target.cardId).name}は効果を受けなかった。`,
+                    )
+                } else {
+                    const candidate = candidates.find((c) => payOpponentSpiritExhaust(state, targetOwnerPid, source, c))
+                    if (candidate === undefined) continue
+                    log(
+                        state,
+                        `${getCard(source.cardId).name}：${player.name}は相手の${getCard(candidate.cardId).name}を疲労させ、${getCard(target.cardId).name}は効果を受けなかった。`,
+                    )
+                }
                 return { category: "paidNegate", label: "疲労して効果を受けなかった" }
             }
             if (effect.kind === "targetNegateByTegamotoToHand") {
@@ -154,25 +230,63 @@ export function askTargetNegateIfNeeded(
                 if (attempt.scope !== "targeted" || attempt.pierce !== undefined) continue
                 if (!entryActive(state, targetOwnerPid, source, effect, level)) continue
                 if (effect.target === "self" && target.instanceId !== source.instanceId) continue
-                if (!canPayExhaustNegate(state, targetOwnerPid, source)) continue
+                if (!exhaustNegateEntryMatches(effect, attempt)) continue
+                if (effect.pay.kind === "self") {
+                    if (!canPayExhaustNegate(state, targetOwnerPid, source)) continue
+                    noteCoverage(effect, "targetNegateByExhaust")
+                    requestChoice(
+                        state,
+                        attempt.actorPid,
+                        `${sourceName}の効果から${getCard(target.cardId).name}を守るために${getCard(source.cardId).name}を疲労させますか？`,
+                        [],
+                        false,
+                        {
+                            type: "exhaustNegateDecide",
+                            payKind: "self",
+                            targetInstanceId: target.instanceId,
+                            exhaustSourceInstanceId: source.instanceId,
+                            sourceName: getCard(source.cardId).name,
+                            resume,
+                        },
+                        self,
+                        "option",
+                        ["疲労させる", "効果を受ける"],
+                        targetOwnerPid,
+                    )
+                    return true
+                }
+                const candidates = opponentSpiritExhaustCandidates(state, targetOwnerPid, source, effect.pay.excludeName)
+                if (candidates.length === 0) continue
                 noteCoverage(effect, "targetNegateByExhaust")
+                // 同名が複数いるときは番号で区別する（選択肢の文言で候補を特定するため）
+                const names = candidates.map((c) => getCard(c.cardId).name)
+                const optionLabels = candidates.map((c, i) =>
+                    names.filter((n) => n === names[i]).length > 1
+                        ? `疲労させる：${names[i]}（${names.slice(0, i + 1).filter((n) => n === names[i]).length}体目）`
+                        : `疲労させる：${names[i]}`,
+                )
                 requestChoice(
                     state,
                     attempt.actorPid,
-                    `${sourceName}の効果から${getCard(target.cardId).name}を守るために${getCard(source.cardId).name}を疲労させますか？`,
+                    `${sourceName}の効果から${getCard(target.cardId).name}を守るために疲労させる相手のスピリットを選んでください`,
                     [],
                     false,
                     {
                         type: "exhaustNegateDecide",
+                        payKind: "opponentSpirit",
                         targetInstanceId: target.instanceId,
-                        exhaustSourceInstanceId: source.instanceId,
+                        sourceInstanceId: source.instanceId,
+                        candidateInstanceIds: candidates.map((c) => c.instanceId),
+                        optionLabels,
                         sourceName: getCard(source.cardId).name,
                         resume,
                     },
                     self,
                     "option",
-                    ["疲労させる", "効果を受ける"],
+                    [...optionLabels, "効果を受ける"],
                     targetOwnerPid,
+                    undefined,
+                    { optionCards: [...candidates.map((c) => ({ cardId: c.cardId, zone: "field" as const, note: "疲労させる" })), null] },
                 )
                 return true
             }

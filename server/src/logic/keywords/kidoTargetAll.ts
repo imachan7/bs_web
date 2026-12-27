@@ -40,7 +40,7 @@ function rewriteAction(action: EffectAction): EffectAction {
                 modes: action.modes.map((m) => ({ ...m, actions: m.actions.map(rewriteAction) })),
             }
         case "bpMinus": {
-            if (action.all || action.countCounter !== undefined || hasLastTargetFilter(action)) return action
+            if (action.all || action.countCounter !== undefined || action.onResult !== undefined || hasLastTargetFilter(action)) return action
             if ((action.count ?? 1) !== 1) return action
             const copy = { ...action, all: true as const }
             delete copy.count
@@ -65,7 +65,7 @@ function rewriteAction(action: EffectAction): EffectAction {
             return { ...action, all: true as const }
         }
         case "return": {
-            if (action.to === "tegamoto") return action
+            if (action.to === "tegamoto" || action.to === "deckTopOrBottom") return action
             if (action.all || action.target !== undefined || hasLastTargetFilter(action)) return action
             if ("nexus" in action && action.nexus === "only") return action
             if ("countCounter" in action && action.countCounter !== undefined) return action

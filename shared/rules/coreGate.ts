@@ -11,9 +11,9 @@ import { noteCoverage } from "../coverage"
 import { checkAuraCondition } from "./bp"
 import { activeConstraints, hasGlobalConstraint, timedBattleContents } from "./constraints"
 import { entryActive } from "./effectStop"
-import { battlers, currentLevel, effectSources, instLevels, instMinLevelCores } from "./level"
+import { instKind, battlers, currentLevel, effectSources, instColors, instLevels, instMinLevelCores } from "./level"
 import { spiritHasKeywordOrLabel } from "./keywordState"
-import { effectSourceTypeMatches } from "./resistance"
+import { continuousEffectReaches, effectSourceTypeMatches } from "./resistance"
 import { matchesTarget } from "./targetFilter"
 import { isTrashWaiting } from "./waiting"
 
@@ -94,7 +94,7 @@ function coreFloorBlockingKeywordFor(board: Board, inst: CardInstance): number {
 }
 
 function coreFloorByCostFor(board: Board, inst: CardInstance, ownerPid?: PlayerId, actorPid?: PlayerId): number {
-    const isUltimate = card(inst.cardId).type === "ultimate"
+    const isUltimate = instKind(inst) === "ultimate"
     let floor = 0
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         for (const source of effectSources(board, pid)) {
@@ -182,6 +182,20 @@ function protectionFloors(board: Board, a: CoreRemovalAttempt, numericOnly: bool
                 if (c.side === "own" && ownerPid !== sourcePid) continue
                 if (c.side === "opponent" && ownerPid === sourcePid) continue
                 if (c.battle === "participants" && !isInCurrentBattle(board, target)) continue
+                // BSC32-003：取り除く側が発生源の持ち主の相手のときだけ止め、対象がこの効果を受けない
+                // （【重装甲：緑】等。Q12221）なら止めない。破壊時コアのリザーブ行きはこの入口を通らない（Q12223）
+                if (c.onlyOpponentOfSource === true && a.actorPid === sourcePid) continue
+                if (
+                    c.armorChecked === true &&
+                    !continuousEffectReaches(board, ownerPid, target, {
+                        pid: sourcePid,
+                        type: card(inst.cardId).type,
+                        colors: instColors(inst),
+                        instanceId: inst.instanceId,
+                        cardId: inst.cardId,
+                    })
+                )
+                    continue
                 if (c.filter !== undefined && !matchesTarget(board, sourcePid, target, c.filter, inst.instanceId)) continue
                 if (numericOnly && c.leaveAtLeast === undefined) continue
                 if (!ruleBlocks(c, a)) continue
@@ -224,7 +238,7 @@ function coreRemovalBounds(board: Board, a: CoreRemovalAttempt, effectSource?: E
     let totalCap = Math.max(0, Math.min(have, target.cores - coreFloorFor(board, target, ownerPid, actorPid)))
     const { allFloor, normalFloor } = protectionFloors(board, a, false)
     if (allFloor !== null) totalCap = Math.min(totalCap, Math.max(0, target.cores - allFloor))
-    if (cause !== "effect" && card(target.cardId).type === "spirit" && hasGlobalConstraint(board, "noCoreZeroOutsideEffect")) {
+    if (cause !== "effect" && instKind(target) === "spirit" && hasGlobalConstraint(board, "noCoreZeroOutsideEffect")) {
         totalCap = Math.min(totalCap, Math.max(0, target.cores - 1))
     }
     const normalCapByRule = normalFloor !== null ? Math.max(0, normalHave - normalFloor) : normalHave

@@ -2,7 +2,7 @@
 import { matchingGrandwalkers, nexusInstances, referencedNexuses } from "./rules/grandwalker"
 import { handIgnoresBan } from "./rules/handImmunity"
 import { cardSelfImmuneInZone } from "./rules/cardSelfImmunity"
-import { instColors } from "./rules/level"
+import { instKind, instColors } from "./rules/level"
 import { noteCoverage } from "./coverage"
 import { unknownCondition } from "./unknownCondition"
 // 軽減シンボル・コスト修正・マジック使用制約・無償化の判定を一本化する。
@@ -20,7 +20,7 @@ import { checkAuraCondition } from "./rules/bp"
 import { matchesPick } from "./rules/cardPick"
 import { resolveSelfCostAs } from "./rules/selfCostAs"
 import { selfHasSoulCore, soulCoreInZone } from "./rules/soulCore"
-import { isOpponentSpiritSuppressedDuringSummon } from "./rules/summonSuppression"
+import { isOpponentSpiritSuppressedDuringSummon, type SummonSuppressionContext } from "./rules/summonSuppression"
 import { cardHasFamily, cardIsType, isMagicCard, magicFixedActivationFee, magicMustPayOriginalCost, noReductionGrantFrom, trashFrozen, zoneSpiritEffectsDisabled, deckMillBlockedByRule, hasGlobalConstraint, cardHasTeam, cardMatchesSummonPick, canDiscardHand, timedPlayerRules, cardHasColor, onlyColors, countSymbols, countNexusesWeighted, grantedColorsOf, instanceSymbolUnits, flexibleSymbolUnits, symbolUnitsForInstance, countTrashSymbols, tegamotoFieldSymbols, currentLevel, effectActiveAtLevel, effectSources, hasKeyword, instHasColor, instBaseCost, isVirtualSource, matchesCostFilter, matchesFamilyFilter, noReductionBySummonCost, handReductionVoidFor, opponentFieldColorCount, spiritHasKeyword, grantedSpiritSoulColors, instIsCombined, instMatchesCostFilter, isVanillaCard, battlers, cardNameContains, cardNameIs, cardHasAccel, accelOf, type AccelZone } from "./rules"
 import { countAuraCounter } from "./rules/bp"
 import { countTrashColorSymbols, ownTrashOnlySymbolColor } from "./rules/symbols"
@@ -41,14 +41,15 @@ export function costModTotal(
     zone: "hand" | "tegamoto" | "deck" | "trash" | "other" = "hand",
     isMagicUse = cardData.type === "magic",
     effectSummon = false,
+    suppCtx: SummonSuppressionContext | undefined = undefined,
 ): number {
-    return costModSum(board, usingPid, cardData, beforeReduction, false, zone, isMagicUse, effectSummon)
+    return costModSum(board, usingPid, cardData, beforeReduction, false, zone, isMagicUse, effectSummon, suppCtx)
 }
 
 // asSurcharge の costMod（余分のコスト）だけの合計。summonSurcharge 経由で、無償召喚でも払う余分として扱う（COST_MODEL §11）
 // 出どころはこの経路では分からないため手札として扱う（fromHandOnly と asSurcharge の併用カードは無い）
-function costModSurcharge(board: Board, usingPid: PlayerId, cardData: CardData, isMagicUse = cardData.type === "magic", effectSummon = false): number {
-    return costModSum(board, usingPid, cardData, false, true, "hand", isMagicUse, effectSummon)
+function costModSurcharge(board: Board, usingPid: PlayerId, cardData: CardData, isMagicUse: boolean, effectSummon: boolean, suppCtx: SummonSuppressionContext | undefined): number {
+    return costModSum(board, usingPid, cardData, false, true, "hand", isMagicUse, effectSummon, suppCtx)
 }
 
 function countCostModCounter(board: Board, pid: PlayerId, counter: EffectCounter): number {
@@ -75,7 +76,8 @@ function costModSum(
     surchargeOnly: boolean,
     zone: "hand" | "tegamoto" | "deck" | "trash" | "other",
     isMagicUse: boolean,
-    effectSummon = false,
+    effectSummon: boolean,
+    suppCtx: SummonSuppressionContext | undefined,
 ): number {
     // 「召喚するとき」「マジックの効果を使用するとき」は、いまどちらとして使うかで見る。
     // 余分でない「マジックカードすべてのコスト」は、マジックとしても扱うスピリットカードなら召喚でも掛かる（Q5431）
@@ -126,7 +128,7 @@ function costModSum(
     let total = 0
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         for (const source of effectSources(board, pid)) {
-            if (!isMagicUse && isOpponentSpiritSuppressedDuringSummon(board, usingPid, cardData, pid, source)) continue
+            if (!isMagicUse && isOpponentSpiritSuppressedDuringSummon(board, usingPid, cardData, pid, source, suppCtx)) continue
             const sourceLevel = currentLevel(source).level
             for (const effect of card(source.cardId).effects) {
                 if (effect.kind !== "costMod") continue
@@ -1486,7 +1488,7 @@ function activeSummoningSymbolEffects(board: Board, pid: PlayerId, cardData: Car
         const level = currentLevel(source).level
         for (const effect of card(source.cardId).effects) {
             if (effect.kind !== "symbolWhenSummoning") continue
-            if (suppressMax !== undefined && card(source.cardId).type === "spirit" && instBaseCost(source) <= suppressMax) continue
+            if (suppressMax !== undefined && instKind(source) === "spirit" && instBaseCost(source) <= suppressMax) continue
             if (!entryActive(board, pid, source, effect, level)) continue
             if (effect.fromHandOnly && !fromHand) continue
             if (effect.ownMainStepOnly && (board.phase !== "main" || board.turnPlayer !== pid)) continue
@@ -1587,6 +1589,7 @@ export function effectiveCost(
     effectSummon = false,
     millDeckCount = 0,
     effectSourceColors?: readonly Color[],
+    suppCtx?: SummonSuppressionContext,
 ): number {
     const isMagicUse = asMagic ?? cardData.type === "magic"
     // マジック無償化（薔薇人バロッサ）：相手フィールドに noFreeCastOpponent（力奪う凱旋門Lv2）が
@@ -1611,11 +1614,11 @@ export function effectiveCost(
     const flashZone = origin === "tegamoto" ? "tegamoto" : "hand"
     // flashSummonFromHand payment:"free"（BS35-033）：召喚コストは0だが余分コスト（螺旋の塔等）は払う（確定規則133行）
     if (fromHand && !isMagicUse && (origin === undefined || origin === "tegamoto") && isFlashFreeSummon(board, pid, cardData.cardId, flashZone)) {
-        return summonSurcharge(board, pid, cardData, false, [])
+        return summonSurcharge(board, pid, cardData, false, [], suppCtx)
     }
     const flashFixedCost = fromHand && !isMagicUse && (origin === undefined || origin === "tegamoto") ? flashSummonFixedCost(board, pid, cardData.cardId, flashZone) : undefined
     if (flashFixedCost !== undefined) {
-        return flashFixedCost + summonSurcharge(board, pid, cardData, false, [])
+        return flashFixedCost + summonSurcharge(board, pid, cardData, false, [], suppCtx)
     }
     const flashCostAs = fromHand && !isMagicUse && (origin === undefined || origin === "tegamoto") ? flashSummonCostAs(board, pid, cardData, flashZone) : undefined
     const replaceOverride = costReplaceOverride(board, pid, cardData, fromHand, setOrigin)
@@ -1653,7 +1656,7 @@ export function effectiveCost(
         // 該当カードの軽減シンボルを無いものとして扱う。印刷だけでなく、効果で付与された軽減シンボルも
         // 対象（2026-12-09 ユーザー確認）。どちらも手札のカードだけに効くので fromHand のときだけ。
         // handReductionVoid は excludeSymbols にある色だけを残す（白/青は残る）。両方掛かれば両方落とす
-        const voidKept = fromHand ? handReductionVoidFor(board, cardData, pid) : null
+        const voidKept = fromHand ? handReductionVoidFor(board, cardData, pid, suppCtx) : null
         const reductionColors = (handVoid ? [] : [...baseReduction, ...grantedReduction.extra]).filter(
             (s) => voidKept === null || voidKept.includes(s),
         )
@@ -1670,7 +1673,7 @@ export function effectiveCost(
         // noReductionBySummonCost（BS08超時空重力炉）：コストがmaxCost以下のスピリットカードを
         // 召喚するとき、軽減シンボルによる軽減が一切できなくなる（**カード静的なコスト**で判定）
         const reductionBlockedBySummonCost =
-            !isMagicUse && noReductionBySummonCost(board, cardData.cost, pid, cardData)
+            !isMagicUse && noReductionBySummonCost(board, cardData.cost, pid, cardData, suppCtx)
         let reduction = 0
         if (!reductionBlocked && !reductionBlockedBySummonCost) {
             // BS10-092／BS10-X05：フィールドのシンボルに加え、自分のトラッシュにあるカードのシンボルでも
@@ -1718,8 +1721,8 @@ base = Math.max(totalCost - reduction, 0)
     // 追加コストを課す（「1コスト余分に支払わなければならない」）。軽減の後に足す
     return Math.max(
         base +
-            costModTotal(board, pid, cardData, false, zone, isMagicUse, effectSummon) +
-            (isMagicUse ? costModSurcharge(board, pid, cardData, true, effectSummon) : summonSurcharge(board, pid, cardData, effectSummon, effectSourceColors ?? [])) +
+            costModTotal(board, pid, cardData, false, zone, isMagicUse, effectSummon, suppCtx) +
+            (isMagicUse ? costModSurcharge(board, pid, cardData, true, effectSummon, suppCtx) : summonSurcharge(board, pid, cardData, effectSummon, effectSourceColors ?? [], suppCtx)) +
             opponentMagicCostIncrease(board, pid, cardData, isMagicUse),
         0,
     )
@@ -1864,25 +1867,26 @@ function opponentMagicCostIncrease(board: Board, usingPid: PlayerId, cardData: C
 // 条件は**カード静的な**コストとキーワードで見る（場に出る前の判定のため）
 // 「コストを支払わずに」マジックを使っても払う余分（Q20060：ペリュトーンでも螺旋の塔の余分が掛かる。COST_MODEL §11 の召喚と同じ）
 export function magicFreeUseSurcharge(board: Board, usingPid: PlayerId, cardData: CardData): number {
-    return costModSurcharge(board, usingPid, cardData, true) + opponentMagicCostIncrease(board, usingPid, cardData, true)
+    return costModSurcharge(board, usingPid, cardData, true, false, undefined) + opponentMagicCostIncrease(board, usingPid, cardData, true)
 }
 
-export function summonSurcharge(board: Board, usingPid: PlayerId, cardData: CardData, effectSummon: boolean, effectSourceColors: readonly Color[]): number {
+export function summonSurcharge(board: Board, usingPid: PlayerId, cardData: CardData, effectSummon: boolean, effectSourceColors: readonly Color[], suppCtx: SummonSuppressionContext | undefined): number {
     return (
-        opponentSummonCostIncrease(board, usingPid, cardData) +
-        costModSurcharge(board, usingPid, cardData, false, effectSummon) +
+        opponentSummonCostIncrease(board, usingPid, cardData, suppCtx) +
+        costModSurcharge(board, usingPid, cardData, false, effectSummon, suppCtx) +
         (effectSummon && effectSourceColors.length > 0
-            ? effectSummonSurcharge(board, cardData, effectSourceColors)
+            ? effectSummonSurcharge(board, usingPid, cardData, effectSourceColors, suppCtx)
             : 0)
     )
 }
 
 // G46-3（BS46-020 Lv1-2）：指定色を含む効果で対象種別のカードを召喚するときの余分コスト合計（お互い）。
 // 発生源の色は state の一時欄ではなく呼び出しの引数 effectSourceColors から受け取る
-function effectSummonSurcharge(board: Board, cardData: CardData, effectSourceColors: readonly Color[]): number {
+function effectSummonSurcharge(board: Board, usingPid: PlayerId, cardData: CardData, effectSourceColors: readonly Color[], suppCtx: SummonSuppressionContext | undefined): number {
     let total = 0
     for (const ownerPid of ["p1", "p2"] as PlayerId[]) {
         for (const source of effectSources(board, ownerPid)) {
+            if (isOpponentSpiritSuppressedDuringSummon(board, usingPid, cardData, ownerPid, source, suppCtx)) continue
             const level = currentLevel(source).level
             for (const effect of card(source.cardId).effects) {
                 if (effect.kind !== "globalConstraint") continue
@@ -1903,7 +1907,7 @@ function effectSummonSurcharge(board: Board, cardData: CardData, effectSourceCol
 
 // マジック使用時の余分コスト（asSurcharge:true。ソウルコア1個でコスト全額を払うときも余分コストは別に払う）
 export function magicSurcharge(board: Board, usingPid: PlayerId, cardData: CardData): number {
-    return costModSurcharge(board, usingPid, cardData, true, false)
+    return costModSurcharge(board, usingPid, cardData, true, false, undefined)
 }
 
 // 場の発生源から持ち主のマジック使用へ「自分の[ソウルコア]1個でコストすべてを支払える」を付与する（PX15-05）
@@ -1966,13 +1970,13 @@ export function summonSoulCoreDiscount(
     return hasSummonSoulCoreAsTwo(board, pid, cardData) ? 1 : 0
 }
 
-function opponentSummonCostIncrease(board: Board, usingPid: PlayerId, cardData: CardData): number {
+function opponentSummonCostIncrease(board: Board, usingPid: PlayerId, cardData: CardData, suppCtx: SummonSuppressionContext | undefined): number {
     if (cardData.type !== "spirit") return 0
     let total = 0
     for (const ownerPid of ["p1", "p2"] as PlayerId[]) {
         if (ownerPid === usingPid) continue
         for (const source of effectSources(board, ownerPid)) {
-            if (isOpponentSpiritSuppressedDuringSummon(board, usingPid, cardData, ownerPid, source)) continue
+            if (isOpponentSpiritSuppressedDuringSummon(board, usingPid, cardData, ownerPid, source, suppCtx)) continue
             const level = currentLevel(source).level
             for (const effect of card(source.cardId).effects) {
                 if (effect.kind !== "globalConstraint") continue

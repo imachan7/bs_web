@@ -9,7 +9,7 @@ import { noteCoverage } from "../coverage"
 import type { CardInstance, EffectDef, PlayerId, TriggerEvent, WhileCombined } from "../../server/src/type"
 import type { Board } from "../board"
 import { card } from "../cardDb"
-import { effectSources, currentLevel, instColors, instIsCombined } from "./level"
+import { instKind, effectSources, currentLevel, instColors, instIsCombined } from "./level"
 import { cardNameContains } from "./targetFilter"
 import { entryActive } from "./effectStop"
 import { matchesFamilyFilter, spiritHasKeyword } from "./keywordState"
@@ -88,7 +88,7 @@ export function headingRewritesOn(board: Board, ownerPid: PlayerId, inst: CardIn
 
 // kind:"summonTriggersAsAttackGrant"（発生源の持ち主の、指定色のスピリットに効く。SD36-004）
 function summonTriggersAsAttack(board: Board, ownerPid: PlayerId, inst: CardInstance): boolean {
-    if (card(inst.cardId).type !== "spirit") return false
+    if (instKind(inst) !== "spirit") return false
     const colors = instColors(inst)
     for (const source of effectSources(board, ownerPid)) {
         const level = currentLevel(source).level
@@ -107,7 +107,7 @@ function summonTriggersAsAttack(board: Board, ownerPid: PlayerId, inst: CardInst
 
 // kind:"blockTriggersAsAttackGrant"（発生源の持ち主のスピリットに効く。kinds に "ultimate" を含む発生源があるときだけアルティメットにも効く。BS29-069）
 function blockTriggersAsAttack(board: Board, ownerPid: PlayerId, inst: CardInstance): boolean {
-    const instKind = card(inst.cardId).type === "ultimate" ? "ultimate" : "spirit"
+    const kind = instKind(inst) === "ultimate" ? "ultimate" : "spirit"
     for (const source of effectSources(board, ownerPid)) {
         const level = currentLevel(source).level
         for (const effect of card(source.cardId).effects) {
@@ -123,7 +123,7 @@ function blockTriggersAsAttack(board: Board, ownerPid: PlayerId, inst: CardInsta
             }
             if (effect.familyFilter && !matchesFamilyFilter(board, ownerPid, inst, effect.familyFilter)) continue
             // kinds 省略時はスピリットだけ（現行どおり。「スピリット」の効果なのでアルティメットの『ブロック時』は書き換えない。ULTIMATE_PLAN B1。BS25-X01-2）
-            if (effect.kinds !== undefined ? !effect.kinds.includes(instKind) : instKind === "ultimate") continue
+            if (effect.kinds !== undefined ? !effect.kinds.includes(kind) : kind === "ultimate") continue
             noteCoverage(effect, "blockTriggersAsAttackGrant")
             return true
         }
@@ -139,7 +139,7 @@ function attackTriggersAsBlock(board: Board, ownerPid: PlayerId, inst: CardInsta
             const level = currentLevel(source).level
             for (const effect of card(source.cardId).effects) {
                 if (effect.kind !== "attackTriggersAsBlockGrant" || (effect.combinedOnly === true) !== combinedOnly) continue
-                if (combinedOnly && (card(inst.cardId).type !== "spirit" || !instIsCombined(inst))) continue
+                if (combinedOnly && (instKind(inst) !== "spirit" || !instIsCombined(inst))) continue
                 if (effect.nameContains !== undefined && !cardNameContains(inst, effect.nameContains)) continue
                 if (!entryActive(board, sourcePid, source, effect, level)) continue
                 if (effect.target === "ownAll" && sourcePid !== ownerPid) continue

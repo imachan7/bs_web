@@ -9,7 +9,7 @@ import { suspendBounceRedirectChoiceIfNeeded } from "./bounceRedirectChoice"
 import { suspendBounceRedirectOrder } from "./bounceRedirectOrder"
 import { moveReturnedNexusIfNexus, returnBurstToDeckBottom, suspendReturnMoveOrderIfNeeded } from "./returnMoveOrder"
 import { entryActive } from "../../../shared/rules/effectStop"
-import { battlerKind, battlers, cardNameIs, effectSourceTypeMatches, hostsOf, instIsCombined, trashCardEffectsDisabled } from "../../../shared/rules"
+import { instKind, battlerKind, battlers, cardNameIs, effectSourceTypeMatches, hostsOf, instIsCombined, trashCardEffectsDisabled } from "../../../shared/rules"
 import { finishReplacedLifeLoss, takeVoidOrLifeCores } from "./voidCoreReplace"
 import { millDeck } from "./zones/mill"
 import { onDeckInsertAt } from "./zones/deckFaceUp"
@@ -37,6 +37,7 @@ import { fireFieldEventTriggers, fireQueuedHandGained, fireQueuedHandReduced, no
 import type { FieldEventExtraItem } from "./fieldEventTriggers"
 import type { KeywordInfo } from "../../../shared/rules"
 import { detachBravesOnLeave, flushBraveKeeps } from "./brave"
+import { destroyedVanishedDestination, placeCardsExcludedByDestroyedVanished } from "./destroyedExcluded"
 import { matchesPick } from "./actions/revealAction"
 import { separateBravesOverLimit } from "./braveConditionGate"
 import { settleRuleProcessing } from "./ruleProcessing"
@@ -304,7 +305,7 @@ function enterDestroyWaiting(
         hasGlobalConstraint(state, "destroyedByOwnEffectSuppressed", (effect, sourcePid, sourceInst) => {
             if (effect.constraint.type !== "destroyedByOwnEffectSuppressed") return false
             if (sourcePid !== destroyerPid || !globalConstraintWindowOpen(state, effect, sourcePid)) return false
-            const targetKind: "spirit" | "ultimate" = master.type === "ultimate" ? "ultimate" : "spirit"
+            const targetKind: "spirit" | "ultimate" = instKind(inst) === "ultimate" ? "ultimate" : "spirit"
             if (!effect.constraint.targetKinds.includes(targetKind)) return false
             if (isBattleDestroy && effect.constraint.by === "effect") return false
             if (!isBattleDestroy && effect.constraint.by === "battle") return false
@@ -382,7 +383,7 @@ function enterDestroyWaiting(
         rawTrackId !== undefined &&
         trackActor !== undefined &&
         trackActor !== ownerPid &&
-        master.type !== "ultimate" &&
+        instKind(inst) !== "ultimate" &&
         context?.battle === undefined &&
         context?.bpCompare === undefined
             ? rawTrackId
@@ -974,7 +975,7 @@ function fireOwnSpiritDestroyed(
     const byOpponentForTrash = isVanish
         ? vanishW.byOpponent === true || (vanishW.coreRemoval !== undefined && vanishW.coreRemoval.actorPid !== ownerPid)
         : byOpponentEffect || byBattle
-    returnTrashOnOwnSpiritDestroyed(state, ownerPid, grantedFamilies(state, ownerPid, inst), { isVanish, byOpponent: byOpponentForTrash, subjectIsSpirit: getCard(inst.cardId).type !== "ultimate" })
+    returnTrashOnOwnSpiritDestroyed(state, ownerPid, grantedFamilies(state, ownerPid, inst), { isVanish, byOpponent: byOpponentForTrash, subjectIsSpirit: instKind(inst) !== "ultimate" })
     if (!isVanishWaiting(inst)) returnTrashOnOwnKeywordSpiritDestroyed(state, ownerPid, inst, byOpponentEffect || byBattle)
 }
 
@@ -1173,7 +1174,7 @@ export function commitPendingDestruction(
         return
     }
     const levelAtDestroy = currentLevel(inst).level
-    if (burstTrackId !== undefined && getCard(inst.cardId).type !== "ultimate") {
+    if (burstTrackId !== undefined && instKind(inst) !== "ultimate") {
         const counts = (state.kidoBurstRemovedCounts ??= {})
         counts[burstTrackId] = (counts[burstTrackId] ?? 0) + 1
     }
@@ -1192,13 +1193,14 @@ export function commitPendingDestruction(
         !token &&
         !toDeckBottom &&
         inst.bunshinOf === undefined &&
-        getCard(inst.cardId).type !== "ultimate" &&
+        instKind(inst) !== "ultimate" &&
         (inst.waiting?.kind === "destroy" || inst.waiting?.kind === "vanish") &&
         inst.waiting.firedOpponentLeaveTrigger === true
             ? ownOpponentLeaveTriggerGoesToHand(state, ownerPid)
             : undefined
     const handRedirectDenied = handRedirectSource !== undefined && handGainDenial(state, { pid: ownerPid, from: "field", cause: "effect" }) !== null
     const toHand = handRedirectSource !== undefined && !handRedirectDenied
+    const { excludedSources, toExcluded, braveToExcluded } = destroyedVanishedDestination(state, ownerPid, inst, { token, toDeckBottom, toHand })
     const vanishW = inst.waiting?.kind === "vanish" ? inst.waiting : undefined
     const leaveLevel = vanishW?.levelAtVanish ?? currentLevel(inst).level
     const isVanish = vanishW !== undefined
@@ -1207,7 +1209,8 @@ export function commitPendingDestruction(
         (vanishW.byOpponent === true ||
             (vanishW.coreRemoval !== undefined && vanishW.coreRemoval.actorPid !== ownerPid) ||
             burstInfo?.byOpponentEffect === true)
-    if (!token && !toDeckBottom && !toHand && (!isVanish || vanishedByOpponent)) (state.pendingBurstDestroyQueue ??= []).push({
+    // 除外される破壊もトラッシュに置かれないので、デッキの下・手札行きと同じく破壊後バーストは発動しない
+    if (!token && !toDeckBottom && !toHand && !(toExcluded && inst.bunshinOf === undefined) && (!isVanish || vanishedByOpponent)) (state.pendingBurstDestroyQueue ??= []).push({
         pid: ownerPid,
         groupKey: inst.waiting?.event ?? state.destroyGroup?.id ?? inst.instanceId,
         cardId: inst.cardId,
@@ -1232,7 +1235,7 @@ export function commitPendingDestruction(
     trashUnderCards(state, ownerPid, inst) // 下のカードは場を離れるとき破棄（BS19-X02。トラッシュでは下のカードが先）
     const isDestroyedToTrash =
         inst.waiting?.kind === "destroy" &&
-        (inst.bunshinOf !== undefined || getCard(inst.cardId).type === "spirit" || getCard(inst.cardId).type === "ultimate")
+        (inst.bunshinOf !== undefined || instKind(inst) === "spirit" || instKind(inst) === "ultimate")
     let trashed = false
     if (inst.bunshinOf !== undefined) {
         // BS33-028-2（2026-12-14 ユーザー確認）：破壊（消滅ではない）の処理の中で、元のカードだけを手札へ。
@@ -1242,6 +1245,8 @@ export function commitPendingDestruction(
             player.hand.push(inst.bunshinOf)
             queueHandGained(state, ownerPid, { causePid: ownerPid, causeType: getCard(bunshinHandSource.cardId).type, causeColors: instColors(bunshinHandSource) })
             log(state, `${player.name}の破壊された分身スピリットは、元のカード（${getCard(inst.bunshinOf).name}）が手札に加わった。`)
+        } else if (toExcluded) {
+            placeCardsExcludedByDestroyedVanished(state, ownerPid, [inst.bunshinOf], excludedSources)
         } else {
             player.trashCards.push(inst.bunshinOf) // Q787：元のカードが表向きでトラッシュへ（BP0でもデッキ下へは行かない）
             if (commitContext) commitContext.trashedCount = (commitContext.trashedCount ?? 0) + 1
@@ -1255,6 +1260,9 @@ export function commitPendingDestruction(
             player.hand.push(inst.cardId, ...kourinOrigins)
             queueHandGained(state, ownerPid, { causePid: ownerPid, causeType: getCard(handRedirectSource.cardId).type, causeColors: instColors(handRedirectSource) })
             log(state, `${player.name}の${getCard(inst.cardId).name}はトラッシュではなく手札に戻った。`)
+        } else if (toExcluded) {
+            // 煌臨元カードもホストの行き先に追随して除外され、本来のコストは1枚ずつ見る（Q26196）
+            placeCardsExcludedByDestroyedVanished(state, ownerPid, [...kourinOrigins, inst.cardId], excludedSources)
         } else {
             player.trashCards.push(...kourinOrigins, inst.cardId)
             if (commitContext) commitContext.trashedCount = (commitContext.trashedCount ?? 0) + 1
@@ -1347,7 +1355,7 @@ export function commitPendingDestruction(
     delete inst.waiting
     // 合体していたブレイヴを外す（§6.1.1）。**コアを移した後**に呼ぶ：
     // ホストのコアがリザーブに入ってからブレイヴに置くのが正しい順（§6.3.1）
-    detachBravesOnLeave(state, ownerPid, inst, deferKeeps, toHand ? "hand" : "trash", braveCantRemain, commitContext?.braveRemainedAction, vanishedByOpponent || leftByOpponent(ownerPid, commitContext))
+    detachBravesOnLeave(state, ownerPid, inst, deferKeeps, toHand ? "hand" : braveToExcluded ? "excluded" : "trash", braveCantRemain, commitContext?.braveRemainedAction, vanishedByOpponent || leftByOpponent(ownerPid, commitContext))
     if (soulTrashed) {
         if (state.pendingChoice && !state.winner) {
             pushResumeFrames(state, [{ kind: "action", selfInstanceId: null, action: { type: "resolveSoulCoreTrashedAfterEffect", trashedPids: [ownerPid], effectId: commitContext?.effectId ?? "" } }])
@@ -1579,7 +1587,7 @@ export function runDestroyQueue(state: GameState, frame: DestroyBatchFrame, entr
         const byOpponentForTrash = isVanish
             ? vanishW.byOpponent === true || (vanishW.coreRemoval !== undefined && vanishW.coreRemoval.actorPid !== e.pid)
             : e.byOpponentEffect || e.byBattle
-        returnTrashOnOwnSpiritDestroyed(state, e.pid, grantedFamilies(state, e.pid, e.inst), { isVanish, byOpponent: byOpponentForTrash, subjectIsSpirit: getCard(e.inst.cardId).type !== "ultimate" })
+        returnTrashOnOwnSpiritDestroyed(state, e.pid, grantedFamilies(state, e.pid, e.inst), { isVanish, byOpponent: byOpponentForTrash, subjectIsSpirit: instKind(e.inst) !== "ultimate" })
     }
     for (const e of entries) returnTrashOnOwnKeywordSpiritDestroyed(state, e.pid, e.inst, e.byOpponentEffect || e.byBattle)
     if (state.pendingChoice && !state.winner) {

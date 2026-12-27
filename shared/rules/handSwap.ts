@@ -11,7 +11,7 @@ import { cardSelfCantReturnOrSwap } from "./cardSelfImmunity"
 import { matchesPick } from "./cardPick"
 import { activeConstraints, braveCostAsFor, handCardBanned, timedAllFlashLocked, zoneSpiritEffectsDisabled } from "./constraints"
 import { entryActive } from "./effectStop"
-import { bravesOf, currentLevel, instBaseCost } from "./level"
+import { instKind, bravesOf, currentLevel, instBaseCost } from "./level"
 import { boardResistanceAgainst } from "./resistance"
 import { matchesCostFilter, matchesTarget } from "./targetFilter"
 import { isWaiting } from "./waiting"
@@ -77,7 +77,7 @@ export function canSwapWithFieldSpirit(
     if (target.bunshinOf !== undefined) return false
     if (target.asSpiritThisTurn !== undefined) return false
     const allowedAsBrave = opts.isChange && allowsChangeSwapAsBrave(board, pid, target, opts.sourceCardId)
-    if (card(target.cardId).type !== "spirit" && !allowedAsBrave) return false
+    if (instKind(target) !== "spirit" && !allowedAsBrave) return false
     if (cardSelfCantReturnOrSwap(target.cardId, "field", "swap")) return false
     if (opts.oldDest === "hand") {
         if (bounceDenial(board, pid, target, "hand", true) !== null) return false

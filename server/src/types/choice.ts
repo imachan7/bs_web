@@ -178,7 +178,7 @@ export interface PendingChoice {
     options?: string[] // kind:"option" のとき選択肢ラベル一覧（表示ラベル＝そのまま値として使う）
     leadOptions?: number // kind:"option" で候補が多いとき、最初に出す先頭の件数（残りは「ほかの候補から選ぶ」で絞り込み一覧に切り替える）。相手視点ではマスクする
     optionCards?: (OptionCard | null)[] // 選択肢がカードのときは必ず付ける（名前だけでは効果が分からない）。options と同じ並び・同じ数で、カードの付かない選択肢（「配置しない」など）は null（相手視点ではマスクする）
-    cardZone?: "hand" | "trash" | "tegamoto" | "reveal" | "deck" // kind:"card" のとき必須：どのゾーンから選ぶか（reveal=GameState.revealedCards の公開ゾーン）
+    cardZone?: "hand" | "trash" | "tegamoto" | "reveal" | "deck" | "burst" // kind:"card" のとき必須：どのゾーンから選ぶか（reveal=GameState.revealedCards の公開ゾーン）
     cardOwner?: PlayerId // kind:"card" のとき必須：ゾーンの持ち主（今回は常に pid 自身のゾーン＝pidと同値）
     cardIndices?: number[] // kind:"card" のとき必須：cardZone配列内の選択可能インデックス
     // （cardZone:"reveal" のときは GameState.revealedCards.cardIds のインデックス）
@@ -512,6 +512,7 @@ export interface PendingChoice {
         cardId: string
         ref: SummonEffectRef
         original: Extract<ResumeFrame, { kind: "action" }>
+        payAllByOption?: Record<string, number> // F47-33：選択肢の文言→「その額で召喚コストすべてを支払う」の額
     }
     blockLifeSoulPick?: {
         // ブロックの追加コスト（blockCost lifeCoreToReserve。BS26-016）でライフの[ソウルコア]を含めるかの選択待ち。

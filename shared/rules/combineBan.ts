@@ -6,7 +6,7 @@ import { card } from "../cardDb"
 import { matchesPick } from "./cardPick"
 import { entryActive } from "./effectStop"
 import { handIgnoresBan } from "./handImmunity"
-import { currentLevel, effectSources, instColors } from "./level"
+import { instKind, currentLevel, effectSources, instColors } from "./level"
 import { continuousEffectReaches } from "./resistance"
 
 type CombineBanConstraint = Extract<GlobalConstraintDef, { type: "combineBan" }>
@@ -48,7 +48,7 @@ function matchesCombineBanTarget(
             const exhaustive: never = constraint.scope.host
             throw new Error(`未対応の combineBan.scope.host: ${String(exhaustive)}`)
         }
-        return srcPid !== targetPid && card(host.cardId).type === "spirit"
+        return srcPid !== targetPid && instKind(host) === "spirit"
     }
     return matchesPick(braveCardId, constraint.scope.brave, undefined, undefined, board, targetPid)
 }

@@ -34,11 +34,13 @@ import { redirectedTargetId, settleList } from "../designation"
 import { endBattleNow } from "../battleResolve"
 import { destroyNexus } from "../removal"
 import { exhaustSpirit, refreshSpirit } from "../state/exhaust"
+import { payOpponentSpiritExhaust } from "../targetNegate"
 import { refreshOneOwnCandidates } from "./exhaustRefresh"
 import { endTurn, toAttackPhase } from "../PhaseManager"
 import { nextStep } from "../../../../shared/rules/stepOrder"
 import { magicEffectiveColors } from "../../../../shared/cost"
 import { askCostPay, canPayFreeSummonSurcharge } from "../summonSurcharge"
+import { suppressionContextFromEffect } from "../../../../shared/rules/summonSuppression"
 import { finishReviveAfterSummon, stayOnFieldRevived } from "../revive"
 import { attackStepSkippedFor, battlers, effectiveBp, iceWallColorsOf, matchesTarget, ownBurstDiscardBlocked, spiritHasKeyword, timedPlayerRules } from "../../../../shared/rules"
 import { COLOR_LABELS } from "../../../../data/constants"
@@ -162,6 +164,14 @@ const chooseActionModeHandler: ActionHandler<"chooseActionMode"> = (ctx, action)
         }
         if (!state.interactiveTargets) {
             // 非対話では、先頭が空振りになる「スピリットか、ネクサスか」の2択（P049）だけ、対象のあるモードへ寄せる。対話側は従来どおり全部出す
+            // 先頭が払えない「〜することで」なら、払えるモードか、無ければ「ことで」でないモードを選ぶ（CB04-048。払えない方を選ぶと【チェンジ】の入れ替えもできない）
+            if (action.modes[0]!.actions[0]?.type === "pay") {
+                const payable = viableModeIndexes(state, owner, self, { ...action, viableOnly: true }, srcColors, srcType) ?? [0]
+                if (!payable.includes(0)) {
+                    runMode(payable[0] ?? Math.max(action.modes.findIndex((m) => m.actions.every((x) => x.type !== "pay")), 0))
+                    return
+                }
+            }
             const viable = action.modes.findIndex((m) => modeHasDestroyTarget(ctx, m.actions[0]))
             runMode(viable === -1 ? 0 : viable)
             return
@@ -774,7 +784,7 @@ const simultaneousMoveSummonHandler: ActionHandler<"simultaneous"> = (ctx, actio
         const zone = zoneOf(from)
         const srcColors = ctx.srcColors ?? (self ? getCard(self.cardId).colors : ctx.sourceCardId !== undefined ? getCard(ctx.sourceCardId).colors : [])
         const valid = moveCardCandidates(state, owner, m, ctx.targetInstanceId, ctx.sourceCardId ?? self?.cardId).filter(
-            (j) => !usedByZone[from].has(j) && canPayFreeSummonSurcharge(state, owner, getCard(zone[j]!), 0, true, false, undefined, srcColors),
+            (j) => !usedByZone[from].has(j) && canPayFreeSummonSurcharge(state, owner, getCard(zone[j]!), 0, true, false, undefined, srcColors, suppressionContextFromEffect(owner, false, getCard(zone[j]!), undefined, state.currentEffectSource)),
         )
         if (valid.length === 0) {
             memberChosen.push([])
@@ -1521,8 +1531,9 @@ const payNegateDecideHandler: ActionHandler<"payNegateDecide"> = (ctx, action) =
     return
 }
 
-// kind:"targetNegateByExhaust"（BS39-RV019）の確認応答。
-// 「疲労させる」なら自身を疲労させて payNegateDecision に paid:true を置き、「効果を受ける」なら paid:false にして resume を解決し直す
+// kind:"targetNegateByExhaust" の確認応答。払い方は payKind で分かれる（self＝BS39-RV019、
+// opponentSpirit＝BSC32-003）。払えたら payNegateDecision に paid:true を置き、
+// 「効果を受ける」なら paid:false にして resume を解決し直す
 const exhaustNegateDecideHandler: ActionHandler<"exhaustNegateDecide"> = (ctx, action) => {
     const { state, chosenOption } = ctx
     const found = findSpiritAny(state, action.targetInstanceId)
@@ -1531,21 +1542,41 @@ const exhaustNegateDecideHandler: ActionHandler<"exhaustNegateDecide"> = (ctx, a
         return
     }
     const defender = state.players[found.pid]
-    const exhaustSrc = findSpiritAny(state, action.exhaustSourceInstanceId)
-    if (
-        chosenOption === "疲労させる" &&
-        exhaustSrc !== null &&
-        exhaustSrc.pid === found.pid &&
-        exhaustSpirit(state, exhaustSrc.pid, exhaustSrc.inst, {
-            kind: "cost",
-            actorPid: exhaustSrc.pid,
-            sourceType: getCard(exhaustSrc.inst.cardId).type,
-            sourceInstanceId: exhaustSrc.inst.instanceId,
-        })
-    ) {
+    let paidName: string | null = null
+    if (action.payKind === "self") {
+        const exhaustSrc = findSpiritAny(state, action.exhaustSourceInstanceId)
+        if (
+            chosenOption === "疲労させる" &&
+            exhaustSrc !== null &&
+            exhaustSrc.pid === found.pid &&
+            exhaustSpirit(state, exhaustSrc.pid, exhaustSrc.inst, {
+                kind: "cost",
+                actorPid: exhaustSrc.pid,
+                sourceType: getCard(exhaustSrc.inst.cardId).type,
+                sourceInstanceId: exhaustSrc.inst.instanceId,
+            })
+        ) {
+            paidName = getCard(exhaustSrc.inst.cardId).name
+        }
+    } else {
+        const index = chosenOption === undefined ? -1 : action.optionLabels.indexOf(chosenOption)
+        const candidateId = index >= 0 ? action.candidateInstanceIds[index] : undefined
+        const source = findSpiritAny(state, action.sourceInstanceId)
+        const candidate = candidateId !== undefined ? findSpiritAny(state, candidateId) : null
+        if (
+            source !== null &&
+            source.pid === found.pid &&
+            candidate !== null &&
+            candidate.pid !== found.pid &&
+            payOpponentSpiritExhaust(state, found.pid, source.inst, candidate.inst)
+        ) {
+            paidName = `相手の${getCard(candidate.inst.cardId).name}`
+        }
+    }
+    if (paidName !== null) {
         log(
             state,
-            `${action.sourceName}：${defender.name}は${getCard(exhaustSrc.inst.cardId).name}を疲労させ、${getCard(found.inst.cardId).name}は効果を受けなかった。`,
+            `${action.sourceName}：${defender.name}は${paidName}を疲労させ、${getCard(found.inst.cardId).name}は効果を受けなかった。`,
         )
         state.payNegateDecision = { targetInstanceId: action.targetInstanceId, paid: true, label: "疲労して効果を受けなかった" }
     } else {

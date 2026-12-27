@@ -34,6 +34,9 @@ export function bindMagicUseId(a: EffectAction, magicUseId: string | undefined, 
     if (a.type === "chooseActionMode") {
         return { ...a, modes: a.modes.map((m) => ({ ...m, actions: m.actions.map((x) => bindMagicUseId(x, magicUseId, summonInsteadOfTegamoto)) })) }
     }
+    if (a.type === "bpMinus" && a.onResult !== undefined) {
+        return { ...a, onResult: { newlyZero: bindMagicUseId(a.onResult.newlyZero, magicUseId, summonInsteadOfTegamoto), notZero: bindMagicUseId(a.onResult.notZero, magicUseId, summonInsteadOfTegamoto) } }
+    }
     return a
 }
 

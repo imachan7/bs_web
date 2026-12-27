@@ -99,7 +99,7 @@ function pickCards(state: GameState, pc: PendingChoice): { cards: Cards; mode: C
     }
     const owner = state.players[pc.cardOwner ?? pc.pid]
     if (pc.cardZone === "hand" && owner === state.players[pc.pid]) return null // ④ 自分の手札はそのまま押す
-    const zoneCards = { trash: owner.trashCards, tegamoto: owner.tegamoto, deck: owner.deck, hand: owner.hand }[pc.cardZone]
+    const zoneCards = { trash: owner.trashCards, tegamoto: owner.tegamoto, deck: owner.deck, hand: owner.hand, burst: owner.burst === null ? [] : [owner.burst] }[pc.cardZone]
     const zone = pc.cardZone === "hand" ? ("oppHandSeen" as const) : pc.cardZone
     return { cards: indices.map((i) => ({ key: String(i), cardId: zoneCards[i]!, zone, enabled: true })), mode: { kind: "one" } }
 }

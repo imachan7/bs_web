@@ -493,7 +493,7 @@ export type TimedRecord = {
 // プレイヤーに掛かる「このターンの間」の制約（期間つき効果の一覧に target.kind:"player" で記録する。効くプレイヤーは timedEffect の side）
 export type PlayerRuleDef =
     | CantRefreshDef
-    | { type: "cantUseHandCardsForPid"; allowedColor?: Color; bannedColors?: Color[] | "last"; cardType?: CardType; minCost?: number } // minCost＝印刷コストがこれ以上のカードだけ使えない。手札のカードを使えない（召喚・配置・マジック）。allowedColor＝その色だけ使える、bannedColors＝その色だけ使えない（配列）、cardType＝その種別だけ使えない。"last"は置く時点で直前に動いたカードの色の和集合に解決する（timedEffect.ts）
+    | ({ type: "cantUseHandCardsForPid"; allowedColor?: Color; bannedColors?: Color[] | "last"; cardType?: CardType } & ({ minCost?: number; costs?: never } | { minCost?: never; costs: number[] })) // minCost＝印刷コストがこれ以上のカードだけ使えない。costs＝指定コストのいずれかのカードだけ使えない（minCost と併用不可。CB05-X05）。手札のカードを使えない（召喚・配置・マジック）。allowedColor＝その色だけ使える、bannedColors＝その色だけ使えない（配列）、cardType＝その種別だけ使えない。"last"は置く時点で直前に動いたカードの色の和集合に解決する（timedEffect.ts）
     | { type: "cantUseTegamotoCardsForPid" } // 手元のカードを使用できず、手元のカードの効果も発揮されない（G45-32。BS45-X03。Q7426）
     | { type: "skipSteps"; steps: ("core" | "draw" | "refresh" | "main")[] } // 寿命 nextRefresh 専用：行わないステップは開始・終了の誘発も発揮されない。リフレッシュを飛ばす場合も含め、メインステップの冒頭で使い切る
     | { type: "skipMainStep" } // 寿命 nextRefresh 専用：次の自分のターンのメインステップを行わずアタックステップへ進む（リフレッシュステップで使い切り、そのターンのメインステップ区間で消費）

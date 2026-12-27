@@ -6,7 +6,7 @@ import { findBattler, getCard, log, opponentOf, pushResumeFrames, recollectNewTr
 import { eventBurstsFrame, fireEventBursts, fireFieldEventTriggers, fireTrigger, instColors } from "./EffectModules"
 import { consumeNextAttackTimedEffects } from "./state/continuous"
 import { exhaustedEvents } from "./state/exhaust"
-import { attackEffectsTollActive, instAllCosts } from "../../../shared/rules"
+import { instKind, attackEffectsTollActive, instAllCosts } from "../../../shared/rules"
 import { presentAtDeclare } from "./blockDeclared"
 import type { CollectedTrigger } from "./blockDeclared"
 import { offerImmediateBurst } from "./keywords/burstImmediate"
@@ -33,13 +33,13 @@ export function collectAttackTriggers(
     if (!directed) fireTrigger(state, pid, inst, "onBattleStart", "attacker", undefined, undefined, undefined, undefined, undefined, items)
     const colors = instColors(inst)
     // 自分のアルティメットがバトルしたとき（BS24-053）。『バトル時』と同じ地点・同じ条件で発火する
-    if (!directed && getCard(inst.cardId).type === "ultimate") {
+    if (!directed && instKind(inst) === "ultimate") {
         fireFieldEventTriggers(state, pid, "ownUltimateBattled", { pid, inst }, colors, undefined, undefined, undefined, undefined, undefined, undefined, undefined, items)
     }
     // instAllCosts：本来のコストに加え、道化師クランの付与コストも含める（costFilter で絞る効果のため）
     const attacked = { costs: instAllCosts(inst) }
     // 相手のアルティメットがアタックしたとき（BS24-X03）。アタックした側から見た相手のフィールドで発火する
-    if (getCard(inst.cardId).type === "ultimate") {
+    if (instKind(inst) === "ultimate") {
         fireFieldEventTriggers(state, opponentOf(pid), "opponentUltimateAttacked", { pid, inst }, colors, undefined, undefined, attacked, undefined, undefined, undefined, undefined, items)
         // 自分のアルティメットがアタックしたとき（BS24-039）。アタックした側のフィールドで発火する
         fireFieldEventTriggers(state, pid, "ownUltimateAttacked", { pid, inst }, colors, undefined, undefined, attacked, undefined, undefined, undefined, undefined, items)

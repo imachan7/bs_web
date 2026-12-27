@@ -54,6 +54,7 @@ export type EffectCounter =
     | "lastDestroyedSymbols" // 直前の destroy（まとめて破壊する経路）で実際に破壊できた個体のシンボル数合計（合体ブレイヴ・究極シンボル込み。BS34-X06-2）
     | "lastDestroyedLevel" // 直前の destroy（まとめて破壊する経路）で実際に破壊できた個体の破壊直前のLv合計（BS38-069-1）
     | "lastMoved" // 直前に動いたカードの枚数（logic/record.ts）
+    | "lastSummonedCount" // 直前にこの効果で召喚したスピリットの体数（同時召喚は全員。logic/record.ts の lastSummoned。C-16）
     | "lastNexusCost" // 直前に破壊した自分のネクサスの印刷コスト（26RSD06-013「破壊したネクサスのコスト1につき」。lastCost は続く破壊で lastMoved が書き換わるので別に持つ）
     | "lastDrawn" // 直前のドローで引いた枚数（logic/record.ts。26RBS02-X17「ドローしたカード1枚につき」）
     | "lastCores" // 直前の removeCores が取り除いたコアの数（logic/record.ts）
@@ -100,6 +101,7 @@ export type EffectCounter =
     | { waitingEventSubjects: true | string[]; vanished?: true } // 同時に破壊／消滅した対象（eventTargetIds）のうち、解決時点でまだ破壊待機中の個数（vanished:true なら消滅した個数）。bindEventTargets が true を配列へ束縛し、mergeKey 統合時に widenEventTargets が配列を広げる（BS32-046-1）
     | { ownFieldCards: TargetFilter } // 絞り込みに合う自分のスピリットとネクサスの数
     | { ownSpirits: TargetFilter } // 絞り込みに合う自分のスピリットの数（declare の then の中なら declared を書ける）
+    | { ownNexuses: TargetFilter } // 絞り込みに合う自分のネクサスの数（CB05-027-2「緑1色/紫1色のネクサス」等。付与色込みの instColors を matchesTarget で判定）
     | { distinctNameSpirits: TargetFilter } // 両方の場のスピリットのうち、絞り込みに合うもののカード名の種類数（同名は場をまたいでも1種類）。持ち主の書かれていない範囲は両陣営（CONFIRMED_RULES 88行）
     | { ownDistinctNameSpirits: TargetFilter } // 自分の場のスピリットのうち、絞り込みに合うもののカード名の種類数（同名は1種類。BS38-012-2）
     | { ownFamily: string | string[] } // 配列＝いずれかの系統でOR（BS10-X02双魚賊神ピスケガレオン：「光導」/「星魂」）

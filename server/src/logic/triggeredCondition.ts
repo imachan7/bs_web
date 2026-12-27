@@ -9,6 +9,8 @@ import { currentLevel, findInstanceAnywhere, getCard, opponentOf } from "./GameS
 import { destroyContextOf } from "../../../shared/rules/waiting"
 import { unknownCondition } from "../../../shared/unknownCondition"
 import {
+    instKind,
+    battlers,
     braveBothSlotsMet,
     bravesOf,
     cardNameContains,
@@ -181,7 +183,14 @@ export function triggeredConditionMet(
         if (!otherId) return false
         const other = findSpiritAny(state, otherId)
         if (!other) return false
-        return matchesTarget(state, other.pid, other.inst, cond.battleOpponentMatches, src.instanceId)
+        if (!matchesTarget(state, other.pid, other.inst, cond.battleOpponentMatches, src.instanceId)) return false
+        if (cond.battleOpponentMatches.highestBp) {
+            const pool = state.players[other.pid].field.spirits
+            if (pool.length === 0) return false
+            const maxBp = Math.max(...pool.map((s) => effectiveBp(state, other.pid, s)))
+            if (effectiveBp(state, other.pid, other.inst) < maxBp) return false
+        }
+        return true
     } else if ("requirePrevAttackerCombined" in cond) {
         // BS10-047赤ずきん妖精ルージュLv3：直前のアタック宣言が発生源の持ち主自身の
         // 合体スピリットによるものだったときのみ発火（doAttackがスライドさせるprevAttackerCombinedPid）
@@ -256,7 +265,7 @@ export function triggeredConditionMet(
     } else if ("ownCardsOnlyColor" in cond) {
         // 【闇奥義・天獄】（BS42-X02-3）：指定ゾーンのカードがすべて指定色のみで合計 minCount 枚以上。
         // BS44-053 Lv3（ignoreYamiOugiCondition）が場にあれば自分のスピリットの【闇奥義】の条件だけを無視する（Q7232・Q7233）
-        if (selfInstance !== null && getCard(selfInstance.cardId).type === "spirit" && isYamiOugiKeyword(ctx.keyword) && yamiOugiConditionIgnored(state, owner)) return true
+        if (selfInstance !== null && instKind(selfInstance) === "spirit" && isYamiOugiKeyword(ctx.keyword) && yamiOugiConditionIgnored(state, owner)) return true
         return ownCardsOnlyColor(state, owner, cond.ownCardsOnlyColor)
     } else if ("ownFieldOnlySymbolColor" in cond) {
         // 【輝石奥義・天】（F10）：シンボルが指定色だけ＋その色が count 個以上（Q6468・Q6469）

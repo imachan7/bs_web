@@ -8860,6 +8860,74 @@ SCENES.push({
   },
 })
 
+SCENES.push({
+  id: "cb05ArmorShinkaFlow",
+  name: "58a CB05-005 ホルスモン【アーマー進化】手札から押して戻すスピリットを選ぶ→召喚",
+  phase: "attack",
+  board: () => ({
+    me: base({
+      reserve: 2,
+      hand: ["CB05-005"],
+      field: {
+        spirits: [
+          { cardId: "CB05-001", cores: 1 },
+          { cardId: "CB05-002", cores: 1 },
+        ],
+        nexuses: [],
+      },
+    }),
+    opp: base({ field: { spirits: [{ cardId: FILL[0], cores: 1 }], nexuses: [] } }),
+  }),
+  run: async (c) => {
+    await clickSel(c.A, '#my-spirits .card[data-card-id="CB05-001"]', 600)
+    if (isMobile(c)) await pressOpt(c.A, "アタック", 500)
+    await press(c.B, "パス", 600)
+    await clickSel(c.A, '#hand .card[data-card-id="CB05-005"]', 600)
+    await pressOpt(c.A, "アーマー進化", 600)
+    await waitSel(c.A, "#my-spirits .card.targetable")
+    await clickSel(c.A, "#my-spirits .card.targetable", 700)
+    for (let i = 0; i < 10 && ![...c.A.querySelectorAll('#my-spirits .card[data-card-id="CB05-005"]')].some(vis); i++) {
+      const handTarget = [...c.A.querySelectorAll("#hand .card.targetable")].find(vis)
+      if (handTarget) { handTarget.click(); await sleep(600); continue }
+      const nextBtn = [...c.A.querySelectorAll('#choice-options .pay-sheet [data-ps="next"]')].find((b) => vis(b) && !b.disabled)
+      if (nextBtn) { nextBtn.click(); await sleep(600); continue }
+      const sub = [...c.A.querySelectorAll('#choice-options .pay-sheet [data-ps="submit"], #choice-options .pay-sheet button[data-btn-role="primary"]')].find((b) => vis(b) && !b.disabled)
+      if (sub) { sub.click(); await sleep(600); continue }
+      const lvBtn = [...c.A.querySelectorAll("#choice-options button")].find((b) => vis(b) && !b.disabled && /^(Lv1|次へ|決定|召喚)/.test((b.textContent || "").trim()))
+      if (lvBtn) { lvBtn.click(); await sleep(600); continue }
+      await sleep(300)
+    }
+    await waitSel(c.A, '#my-spirits .card[data-card-id="CB05-005"]')
+    c.notes.push("CB05-005 ホルスモン：【アーマー進化】戻すスピリット選択→召喚完了 OK")
+  },
+})
+
+SCENES.push({
+  id: "cb05D3ArmorSub",
+  name: "58b CB05-056 D-3（Lv2）の疲労で【アーマー進化】の手札戻しを代替する選択",
+  phase: "attack",
+  board: () => ({
+    me: base({
+      reserve: 2,
+      hand: ["CB05-005"],
+      field: {
+        spirits: [{ cardId: "CB05-001", cores: 1 }],
+        nexuses: [{ cardId: "CB05-056", cores: 2 }],
+      },
+    }),
+    opp: base({ field: { spirits: [{ cardId: FILL[0], cores: 1 }], nexuses: [] } }),
+  }),
+  run: async (c) => {
+    await clickSel(c.A, '#my-spirits .card[data-card-id="CB05-001"]', 600)
+    if (isMobile(c)) await pressOpt(c.A, "アタック", 500)
+    await press(c.B, "パス", 600)
+    await clickSel(c.A, '#hand .card[data-card-id="CB05-005"]', 600)
+    await pressOpt(c.A, "アーマー進化", 600)
+    await waitSel(c.A, "#choice-options button")
+    c.notes.push("CB05-056 D-3：疲労代替／手札戻しの2択が表示される OK")
+  },
+})
+
 // BSC33-X03/X04/X05（#2125 C-18/C-19/C-20）の点検場面
 // 召喚の支払いシート→対象選択→確認までを押し切る共通ドライバ。
 // declare があれば支払い個数の宣言でそのボタンを押す（X04）
@@ -8946,6 +9014,117 @@ SCENES.push({
   },
 })
 
+SCENES.push({
+  id: "bsc33042Trickster",
+  name: "47 BSC33-042 トリックスター：ライフ減少後のバーストで自身＋手札の冬の装いを同時召喚",
+  turn: "opp",
+  phase: "attack",
+  board: () => ({
+    me: base({ reserve: 10, burst: "BSC33-042", hand: ["BSC33-001"], field: { spirits: [], nexuses: [], grandwalkers: [{ cardId: "BSC33-CP01", cores: 5 }] } }),
+    opp: base({ field: { spirits: [{ cardId: "BS01-002", cores: 1 }], nexuses: [] } }),
+  }),
+  run: async (c) => {
+    await clickSel(c.B, '#my-spirits .card[data-card-id="BS01-002"]', 700)
+    if (isMobile(c)) await pressOpt(c.B, "アタック", 500)
+    await press(c.A, "パス", 700)
+    await press(c.B, "パス", 700)
+    await press(c.A, "ライフで受ける", 900)
+    await press(c.A, "発動する", 900)
+    // 候補一覧（手札／バースト）から両方選び、置くコアは最小で確定する
+    for (let i = 0; i < 24; i++) {
+      if (onMyField(c, "BSC33-042") && onMyField(c, "BSC33-001") && ![...c.A.querySelectorAll("#choice-options button")].some(vis)) break
+      const btns = [...c.A.querySelectorAll("#choice-options button")].filter((b) => vis(b) && !b.disabled)
+      const cand = btns.find((b) => /トリックスター（バースト）|エマ・ジーン（手札）/.test(b.textContent || ""))
+      if (cand) { cand.click(); await sleep(700); continue }
+      const core = btns.find((b) => (b.textContent || "").trim() === "コア1個（Lv1）")
+      if (core) { core.click(); await sleep(700); continue }
+      // PC の置くコアの段は支払いシート（＋で1個置いてから召喚）
+      const sheet = btns.filter((b) => b.closest(".pay-sheet"))
+      const summonBtn = sheet.find((b) => (b.textContent || "").trim() === "召喚")
+      if (summonBtn) { summonBtn.click(); await sleep(700); continue }
+      const plus = sheet.find((b) => (b.textContent || "").trim() === "＋")
+      if (plus) { plus.click(); await sleep(500); continue }
+      if (!(await acceptChoice(c.A))) await sleep(400)
+    }
+    if (!onMyField(c, "BSC33-042") || !onMyField(c, "BSC33-001")) throw new Error("トリックスター＋エマ・ジーンが場に出ていない")
+    c.notes.push("BSC33-042：候補一覧（バースト／手札）→両方召喚→プロデューサーからコア移動まで完走 OK")
+  },
+})
+
+// BSC32-027 ライラ・エイプリル（#2125 C-8）の点検場面
+SCENES.push({
+  id: "bsc32027Layla",
+  name: "48 BSC32-027 ライラ Lv2：相手のスピリット/アルティメットがペンタンとして表示される",
+  board: () => ({
+    me: base({ reserve: 10, field: { spirits: [{ cardId: "BSC22-052", cores: 1 }], nexuses: [], grandwalkers: [{ cardId: "BSC32-027", cores: 10 }] } }),
+    opp: base({ field: { spirits: [{ cardId: "BS01-002", cores: 3 }], ultimates: [{ cardId: "BS30-043", cores: 5 }], nexuses: [] } }),
+  }),
+  run: async (c) => {
+    await sleep(800)
+    const text = c.A.body.textContent || ""
+    if (!text.includes("ペンタン")) throw new Error("相手の場にペンタン表示が無い")
+    c.notes.push("BSC32-027：Lv2で相手のスピリット/アルティメットがペンタン表示 OK")
+  },
+})
+
+// BSC32残り4枚（#2125）の点検場面
+SCENES.push({
+  id: "bsc32003Koganehime",
+  name: "47 BSC32-003 コガネヒメ召喚（疲労スピリットのコア除去不可・重疲労置換）",
+  board: () => ({
+    me: base({ reserve: 12, hand: ["BSC32-003"], field: { spirits: [{ cardId: "BS01-002", cores: 2 }], nexuses: [] } }),
+    opp: base({ field: { spirits: [{ cardId: "BS01-002", cores: 3, isRested: true }], nexuses: [] } }),
+  }),
+  run: async (c) => {
+    await play(c, "BSC32-003", "召喚")
+    await driveBsc33(c, () => onMyField(c, "BSC32-003"))
+    if (!onMyField(c, "BSC32-003")) throw new Error("コガネヒメが場に出ていない")
+    c.notes.push("コガネヒメ召喚まで完走 OK")
+  },
+})
+SCENES.push({
+  id: "bsc32007Kankuu",
+  name: "48 BSC32-007 カンクウ召喚（ドロー→破棄→オープン）",
+  board: () => ({
+    me: base({ reserve: 12, hand: ["BSC32-007", "BS01-002"], field: { spirits: [{ cardId: "BS01-002", cores: 2 }], nexuses: [] } }),
+    opp: base({ field: { spirits: [{ cardId: "BS01-002", cores: 2 }], nexuses: [] } }),
+  }),
+  run: async (c) => {
+    await play(c, "BSC32-007", "召喚")
+    await driveBsc33(c, () => onMyField(c, "BSC32-007"))
+    if (!onMyField(c, "BSC32-007")) throw new Error("カンクウが場に出ていない")
+    c.notes.push("カンクウ召喚→破棄・オープン選択まで完走 OK")
+  },
+})
+SCENES.push({
+  id: "bsc32034Haisha",
+  name: "49 BSC32-034 敗者必滅をメインで使ってフィールドに置く",
+  board: () => ({
+    me: base({ reserve: 12, hand: ["BSC32-034"], field: { spirits: [{ cardId: "BS01-002", cores: 2 }], nexuses: [] } }),
+    opp: base({ field: { spirits: [{ cardId: "BS03-068", cores: 1 }], nexuses: [] } }),
+  }),
+  run: async (c) => {
+    await play(c, "BSC32-034", "使用")
+    await pressOpt(c.A, "メイン効果を使う", 600)
+    await driveBsc33(c, () => c.A.querySelector('#my-field-magic .card[data-card-id="BSC32-034"], .card[data-card-id="BSC32-034"]') !== null)
+    c.notes.push("敗者必滅の使用まで完走 OK")
+  },
+})
+SCENES.push({
+  id: "bsc32039Ikeike",
+  name: "50 BSC32-039 いけいけスピリットやってちょーだいで【粉砕】持ちを指定",
+  board: () => ({
+    me: base({ reserve: 12, hand: ["BSC32-039"], field: { spirits: [{ cardId: "BS03-080", cores: 2 }], nexuses: [] } }),
+    opp: base({ field: { spirits: [{ cardId: "BS01-002", cores: 2 }], nexuses: [] } }),
+  }),
+  run: async (c) => {
+    await play(c, "BSC32-039", "使用")
+    await pressOpt(c.A, "メイン効果を使う", 600)
+    await driveBsc33(c, () => ![...c.A.querySelectorAll('#hand .card[data-card-id="BSC32-039"]')].some(vis))
+    if ([...c.A.querySelectorAll('#hand .card[data-card-id="BSC32-039"]')].some(vis)) throw new Error("039を使えていない")
+    c.notes.push("039使用→指定先選択まで完走 OK")
+  },
+})
 SCENES.push({
   id: "exhaustThenReturn",
   name: "47 CB04-074 2体を疲労させ、その後手札に戻す：最後に選んだ1体も疲労してから戻る",

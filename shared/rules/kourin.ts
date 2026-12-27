@@ -23,7 +23,7 @@ import { handIgnoresBan } from "./handImmunity"
 import { judgeKourinSoul, kourinSoulPlace, kourinSoulTreatment } from "./kourinSoul"
 import { entryActive } from "./effectStop"
 import { matchesPick } from "./cardPick"
-import { battlers, cardHasColor, currentLevel, effectSources, instBaseCost, instColors } from "./level"
+import { instKind, battlers, cardHasColor, currentLevel, effectSources, instBaseCost, instColors } from "./level"
 import { boardResistanceAgainst } from "./resistance"
 import { globalConstraintsOf, printedSummonConditionMet } from "./summonGate"
 import { matchesCostFilter, matchesTarget } from "./targetFilter"
@@ -123,7 +123,7 @@ export function kourinTargetCostOptions(
             if (e.kind !== "kourinTargetCostAs") continue
             if (!entryActive(board, pid, source, e, level)) continue
             if (e.costAs.target === "self" && source.instanceId !== target.instanceId) continue
-            if (e.costAs.target === "ownAll" && (card(target.cardId).type !== "spirit" || !matchesTarget(board, pid, target, e.costAs.targetFilter as unknown as ResolvedTargetFilter))) continue
+            if (e.costAs.target === "ownAll" && (instKind(target) !== "spirit" || !matchesTarget(board, pid, target, e.costAs.targetFilter as unknown as ResolvedTargetFilter))) continue
             if (e.costAs.phaseTurn !== null && !phaseTurnMatches(board, pid, e.costAs.phaseTurn)) continue
             if (e.costAs.whileAttacking && board.battle?.attackerInstanceId !== source.instanceId) continue
             if (!kourinCardMatches(kourinCardId, e.costAs.kourinCardFilter)) continue
@@ -279,6 +279,30 @@ export function canKourinOnto(
             if ((ontoKind !== "spirit" && ontoKind !== "nexus") || !gc.constraint.allowedOnto.includes(ontoKind)) return false
             if (!exactColorsMatch(kourinCard.colors, instColors(target))) return false
             if (gc.constraint.ignoreBraveCost) restrictIgnoreBraveCost = true
+        }
+    }
+    // FC5-6（CB05-055 Lv1-2 ダークタワー）：《煌臨》禁止（《神煌臨》も《煌臨》として止まる：BSC33 Q12310）。
+    // 手札・トラッシュ・効果による《煌臨》すべてが canKourinOnto を通るため1か所で止まる。
+    // 手札と《煌臨》対象の両方がこの効果を受けない場合のみ通過（Q23751）
+    for (const p of ["p1", "p2"] as const) {
+        for (const { effect: gc, inst: gcInst } of globalConstraintsOf(board, p, "noKourin", true)) {
+            if (gc.phase !== undefined && board.phase !== gc.phase) continue
+            if (gc.turn !== undefined && gc.turn !== "both" && (gc.turn === "own") !== (board.turnPlayer === p)) continue
+            if (gc.constraint.side === "opponent" && p === pid) continue
+            const gcCard = card(gcInst.cardId)
+            const cardImmune = handIgnoresBan(board, pid, mode.from === "hand", p, gcCard.type, kourinCardId)
+            const targetImmune =
+                boardResistanceAgainst(board, pid, target, {
+                    op: "other",
+                    scope: "area",
+                    actorPid: p,
+                    sourceColors: gcCard.colors,
+                    sourceType: gcCard.type,
+                    sourceCardId: gcInst.cardId,
+                }) !== null
+            if (cardImmune && targetImmune) continue
+            noteCoverage(gc, "globalConstraint")
+            return false
         }
     }
 
