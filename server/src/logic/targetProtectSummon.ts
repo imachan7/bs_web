@@ -41,10 +41,14 @@ export function protectSummonHandCandidates(
     ids: string[],
     attempt: EffectAttempt,
 ): ProtectSummonOffer[] {
+    // どの効果の対象指定でも通るので、該当カードが無ければ何も調べない。
+    // 調べるだけなので probing：本番の判定は「払う／払わない」の答え（payNegateDecision）を使い切り、ほかのカードの確認が壊れる
+    if (!state.players[holder].hand.some((id) => getCard(id).effects.some((e) => e.kind === "targetProtectSummon"))) return []
+    const probe: EffectAttempt = { ...attempt, probing: true }
     const targetSpirits = targetableSpirits(
         state,
         holder,
-        (s) => ids.includes(s.instanceId) && !isResisted(state, holder, s, attempt),
+        (s) => ids.includes(s.instanceId) && !isResisted(state, holder, s, probe),
     )
     if (targetSpirits.length === 0) return []
     const seen = new Set<string>()
