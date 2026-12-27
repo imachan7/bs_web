@@ -165,7 +165,11 @@ const chooseActionModeHandler: ActionHandler<"chooseActionMode"> = (ctx, action)
         if (!state.interactiveTargets) {
             // 非対話では、先頭が空振りになる「スピリットか、ネクサスか」の2択（P049）だけ、対象のあるモードへ寄せる。対話側は従来どおり全部出す
             const viable = action.modes.findIndex((m) => modeHasDestroyTarget(ctx, m.actions[0]))
-            runMode(viable === -1 ? 0 : viable)
+            if (viable !== -1) return runMode(viable)
+            // 先頭が払えない「〜することで」なら、払えるモードか、無ければ「ことで」でないモードを選ぶ（CB04-048。払えない方を選ぶと【チェンジ】の入れ替えもできない）
+            const payable = viableModeIndexes(state, owner, self, { ...action, viableOnly: true }, srcColors, srcType) ?? [0]
+            const noPay = action.modes.findIndex((m) => m.actions.every((x) => x.type !== "pay"))
+            runMode(action.modes[0]!.actions[0]?.type !== "pay" || payable.includes(0) ? 0 : (payable[0] ?? Math.max(noPay, 0)))
             return
         }
         requestChoice(
