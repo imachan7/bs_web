@@ -167,7 +167,7 @@ function summonCardPayableWithoutVanish(state: GameState, pid: PlayerId, choice:
     if (!cardId) return true
     const card = getCard(cardId)
     if (card.type !== "spirit" && card.type !== "brave" && card.type !== "ultimate" && card.type !== "nexus") return true
-    const toll = summonVoidToll(state, card, pid)
+    const toll = summonVoidToll(state, card, pid, undefined)
     if (normalReserveOf(state.players[pid]) < toll) return false
     const self =
         choice.selfInstanceId === null
@@ -177,8 +177,8 @@ function summonCardPayableWithoutVanish(state: GameState, pid: PlayerId, choice:
               ) ?? null)
     const srcColors = choice.effectSource?.colors ?? (self ? getCard(self.cardId).colors : choice.sourceCardId ? getCard(choice.sourceCardId).colors : [])
     const paySpec = effectPay ?? (act.payCost === true ? "cost" : "free")
-    const resolved = resolveEffectPay(state, pid, card, paySpec, { fromHand: choice.cardZone === "hand", effectSummon: true, effectSourceColors: srcColors })
-    const surcharge = resolved.paid || state.summonSurchargePaid === pid ? 0 : summonSurcharge(state, pid, card, true, srcColors)
+    const resolved = resolveEffectPay(state, pid, card, paySpec, { fromHand: choice.cardZone === "hand", effectSummon: true, effectSourceColors: srcColors, summonSuppression: undefined })
+    const surcharge = resolved.paid || state.summonSurchargePaid === pid ? 0 : summonSurcharge(state, pid, card, true, srcColors, undefined)
     const need = summonMinCores(state, pid, card) + surcharge + toll + resolved.cost
     if (need <= 0) return true
     // 発生源の Lv を保つ召喚（sourceKeepLevel。BSC18-028）は、配置の待ちでも

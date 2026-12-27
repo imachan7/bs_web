@@ -39,6 +39,7 @@ function effectPayPhrase(pay: EffectPay): string {
     if (pay === "fieldCoresOnly") return "フィールドのコアだけでコストを支払って"
     if ("fixed" in pay) return `${pay.fixed}コスト支払って`
     if ("fromGrandwalker" in pay) return `創界神ネクサスから${pay.fromGrandwalker.count}コストをボイドに支払って`
+    if ("minusPerLastMoved" in pay) return `戻した枚数×-${pay.minusPerLastMoved}コストで`
     return `コスト${pay.as}として`
 }
 
@@ -61,15 +62,16 @@ function canPayHandSummon(
     pay: EffectPay,
     minMaintain: number,
 ): boolean {
-    if (!isEffectPayPaid(pay)) return canPayFreeSummonSurcharge(state, pid, card, minMaintain, false, false, undefined, card.colors)
+    if (!isEffectPayPaid(pay)) return canPayFreeSummonSurcharge(state, pid, card, minMaintain, false, false, undefined, card.colors, undefined)
     const origin = zone === "trash" ? "trash" : zone === "tegamoto" ? "tegamoto" : undefined
     const { cost } = resolveEffectPay(state, pid, card, pay, {
         fromHand: zone === "hand",
         ...(origin !== undefined ? { origin } : {}),
         effectSummon: true,
         effectSourceColors: card.colors,
+        summonSuppression: undefined,
     })
-    const need = cost + minMaintain + summonVoidToll(state, card, pid)
+    const need = cost + minMaintain + summonVoidToll(state, card, pid, undefined)
     return summonPayPlan(state, pid, need) !== null
 }
 

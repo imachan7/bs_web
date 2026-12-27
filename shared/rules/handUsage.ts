@@ -176,7 +176,7 @@ export function handUseDenialReason(board: Board, zone: "hand" | "tegamoto", ind
 function defaultFieldCores(board: Board, pid: PlayerId, cardData: CardData, zone: "hand" | "tegamoto"): number {
     const player = board.players[pid]
     const flashKind = flashHandSummonKind(board, pid, cardData.cardId, zone)
-    if (flashKind === "soulSoku" && summonSurcharge(board, pid, cardData, false, []) === 0) {
+    if (flashKind === "soulSoku" && summonSurcharge(board, pid, cardData, false, [], undefined) === 0) {
         const aliasIds = sokuPayableInstanceIds(board, pid, "shinsokuName")
         if (aliasIds.size === 0) return 0
         return [...battlers(player), ...player.field.nexuses]
@@ -227,7 +227,7 @@ function buildSummonOption(
     const reserveOnlyLabel = modeDef !== undefined && modeDef.payment === "reserveOnly" && !board.isFlashTiming ? modeDef.label : undefined
     const isSoulSoku = mode.kind === "soulSoku"
     const isSoulCoreToTrash = mode.kind === "soulCoreToTrash"
-    const soulSokuSurcharge = isSoulSoku || isSoulCoreToTrash ? summonSurcharge(board, pid, m, false, []) : 0
+    const soulSokuSurcharge = isSoulSoku || isSoulCoreToTrash ? summonSurcharge(board, pid, m, false, [], undefined) : 0
     const shinsokuAliasIds = isSoulSoku ? sokuPayableInstanceIds(board, pid, "shinsokuName") : null
     const soulOnAlias = isSoulSoku && player.soulCore?.zone === "instance" && shinsokuAliasIds!.has(player.soulCore.instanceId)
     const soulSokuAliasCores = isSoulSoku

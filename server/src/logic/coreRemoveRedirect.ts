@@ -52,7 +52,7 @@ function canSummonRedirect(state: GameState, holder: PlayerId, cardId: string, e
     if (card.type !== "spirit" && card.type !== "ultimate" && card.type !== "brave") return false
     if (summonDenial(state, { pid: holder, cardId, from: "hand", cause: "effect", mayCombine: true, paid: true }) !== null) return false
     const maintain = card.type === "brave" && braveCombineCandidates(state, holder, cardId).length > 0 ? 0 : summonMinCores(state, holder, card)
-    const cost = resolveEffectPay(state, holder, card, effect.pay, { fromHand: true, effectSummon: true, effectSourceColors: card.colors }).cost
+    const cost = resolveEffectPay(state, holder, card, effect.pay, { fromHand: true, effectSummon: true, effectSourceColors: card.colors, summonSuppression: undefined }).cost
     return summonPayPlan(state, holder, cost + maintain) !== null
 }
 

@@ -16,7 +16,7 @@ export function payableFieldCores(view: GameView, cardId: string, zone: "hand" |
     const card = master(cardId)
     const flashKind = flashHandSummonKind(view, view.you, cardId, zone)
     const allowed =
-        flashKind === "soulSoku" && summonSurcharge(view, view.you, card, false, []) === 0
+        flashKind === "soulSoku" && summonSurcharge(view, view.you, card, false, [], undefined) === 0
             ? sokuPayableInstanceIds(view, view.you, "shinsokuName")
             : flashSummonPayableInstanceIds(view, view.you, cardId, zone)
     if (allowed !== null && allowed.size === 0) return 0
@@ -79,7 +79,7 @@ export function payingStageNeeds(view: GameView, paying: PayingState): { cost: n
     const cost = paying.altSummonNexusInstanceIds || isFreeFlashTrash
         ? 0
         : isSoulSoku || isSoulCoreToTrash
-          ? 1 + summonSurcharge(view, view.you, card, false, [])
+          ? 1 + summonSurcharge(view, view.you, card, false, [], undefined)
           : payOff !== undefined
             ? summonCostWithPayOff(view, view.you, cardId, payOff, exSymbols)
             : canPrelude

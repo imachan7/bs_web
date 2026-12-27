@@ -701,7 +701,7 @@ const redirectUsedMagicHandler: ActionHandler<"redirectUsedMagic"> = (ctx, actio
     const canSummonInstead = (pay?: Exclude<EffectPay, "free">): boolean => {
         const minCores = summonMinCores(state, owner, card)
         const availCores = player.reserve + battlers(player).reduce((s, sp) => s + sp.cores, 0)
-        const payCost = pay !== undefined ? resolveEffectPay(state, owner, card, pay, { fromHand: false, origin: "trash", effectSummon: true, effectSourceColors: srcColors }).cost : 0
+        const payCost = pay !== undefined ? resolveEffectPay(state, owner, card, pay, { fromHand: false, origin: "trash", effectSummon: true, effectSourceColors: srcColors, summonSuppression: undefined }).cost : 0
         return (
             summonDenial(state, { pid: owner, cardId: entry.cardId, from: "trash", cause: "effect", ...(pay !== undefined ? { paid: true as const } : {}) }) === null &&
             availCores >= minCores + payCost
@@ -797,7 +797,7 @@ const redirectUsedMagicHandler: ActionHandler<"redirectUsedMagic"> = (ctx, actio
             // F47-27（SD47-006）：手元に置かずに pay（固定額1）を支払って召喚できる。
             // 召喚条件・維持コア＋支払い分が足りない・断ったときは通常どおり手元に置く
             const pay = action.after.pay
-            const payCost = resolveEffectPay(state, owner, card, pay, { fromHand: false, origin: "trash", effectSummon: true, effectSourceColors: card.colors }).cost
+            const payCost = resolveEffectPay(state, owner, card, pay, { fromHand: false, origin: "trash", effectSummon: true, effectSourceColors: card.colors, summonSuppression: undefined }).cost
             const canSummon = canSummonInstead(pay)
             if (chosenOption === undefined && canSummon && state.interactiveTargets) {
                 requestChoice(

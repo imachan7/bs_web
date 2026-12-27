@@ -332,11 +332,11 @@ function drive(state: GameState, ds: DriveState): boolean {
             placeCores = undefined
             placeSoulCore = undefined
             stage = "origin"
-            if (player.reserve < maintain - (soul ? 1 : 0) + summonVoidToll(state, card, pid)) {
+            if (player.reserve < maintain - (soul ? 1 : 0) + summonVoidToll(state, card, pid, undefined)) {
                 log(state, `${getCard(inst.cardId).name}：リザーブが足りず${card.name}を配置できなかった。`)
                 continue
             }
-            payVoidToll(state, pid, card)
+            payVoidToll(state, pid, card, undefined)
             const origins = inst.kourinOrigins ?? []
             origins.splice(origins.indexOf(cardId), 1)
             player.reserve -= maintain - (soul ? 1 : 0)

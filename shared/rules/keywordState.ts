@@ -582,6 +582,13 @@ export function flashSummonFromHandConditionMet(
     if (c.ownAllHaveTeam !== undefined && !ownAllHaveTeam(board, pid, c.ownAllHaveTeam)) return false
     if (c.soulCoreIn && !soulCoreInZone(board, pid, c.soulCoreIn)) return false
     if (c.grandwalkers !== undefined && matchingGrandwalkers(board, pid, c.grandwalkers).length === 0) return false
+    if (c.opponentAttacker !== undefined) {
+        const opp: PlayerId = pid === "p1" ? "p2" : "p1"
+        const attackerId = board.battle?.attackerInstanceId
+        if (!attackerId) return false
+        const attacker = battlers(board.players[opp]).find((s) => s.instanceId === attackerId)
+        if (!attacker || !matchesTarget(board, opp, attacker, c.opponentAttacker)) return false
+    }
     if (c.count !== undefined) {
         const n = countFlashSummonCounter(board, pid, c.count)
         if (n === null || n < c.atLeast) return false

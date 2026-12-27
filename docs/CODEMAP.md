@@ -17,9 +17,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `blockPayCost`（fn）：このアタッカーをブロックするのに払うコスト（制約 blockPayCost の合計）。
 - `blockReserveToTrashCount`（fn）：このアタッカーをブロックするのにトラッシュへ置くリザーブのコアの数（制約 blockReserveToTrash の合計）
 - `blockFieldCoreTollCount`（fn）：blockCost fieldCoreToTrash（BS25-015）の合計個数。ブロックの追加コストなので、義務ブロックの判定でも
-- `blockDestroyTolls`（fn）：blockCost destroyOwnSpirit の「破壊1体ぶん」を、記録の count だけ並べたもの。発生源ごとに別の破壊として1体ずつ払う
-- `blockDestroyCostOf`（fn）
-- `blockDestroyCandidates`（fn）：blockCost destroyOwnSpirit で破壊できるスピリット。破壊はアタッカー側の効果なので、【装甲】などで効果を受けない個体は選べず、
+- `BlockDestroyToll`（型）：ブロック時の「自分のスピリット1体破壊」の1体ぶんの明細（期間つき timedContent blockCost destroyOwnSpirit と
+- `blockDestroyTolls`（fn）：blockCost destroyOwnSpirit／常在制約 blockDestroyOwnSpirit の「破壊1体ぶん」を count だけ並べたもの。
+- `blockDestroyCostOf`（fn）：破壊コストの明細から combinedOnly / includeUltimates を読む
+- `blockDestroyCandidates`（fn）：blockCost destroyOwnSpirit／blockDestroyOwnSpirit で破壊できるスピリット。破壊はアタッカー側の効果なので、【装甲】などで効果を受けな…
 - `blockHeavyExhaustTolls`（fn）：blockCost heavyExhaustOwnSpirit の「重疲労1体ぶん」を、記録の count だけ並べたもの（destroyOwnSpirit と同じ形。BS42-0…
 - `blockHeavyExhaustRequired`（fn）
 - `blockHeavyExhaustCandidates`（fn）：blockCost heavyExhaustOwnSpirit で重疲労させられるスピリット。ブロックするスピリット自身は除き、
@@ -871,6 +872,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `attackInsteadDenial`（fn）：公式にこの枠の条件を定めた記録は無い。アタック宣言のかわりに使うので、アタックを宣言できない個体には使わせない読み（2026-12-04 実装役。要確認）。
 - `onstageSubstituteOptions`（fn）：【オンステージ】の戻しを疲労で代えられる発生源（globalConstraint "onstageReturnSubstitute"。BSC18-039-1・BSC23-X02-2…
+- `armorShinkaSubstituteSources`（fn）：【アーマー進化】の「自分のスピリット1体を手札に戻す」を疲労で代えられる発生源（globalConstraint "armorShinkaReturnSubstitute"。CB0…
 - `onstageSubstituteSource`（fn）
 
 ## shared/rules/oppReservePay.ts
@@ -909,6 +911,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## shared/rules/presentHandAbility.ts
 
+- `returnSummonAffordability`（fn）：「自分のスピリットを手札に戻して召喚する」（【アーマー進化】・【ジョグレス進化】等）について、
+- `minTrashReturnCountForSummon`（fn）：「トラッシュの〜を N 枚まで手札に戻すことで、戻した枚数×K コスト軽減して召喚する」（CB05-054-e1）について、
 - `presentHandAbilityDenial`（fn）
 
 ## shared/rules/regulation.ts
@@ -1059,7 +1063,12 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## shared/rules/summonSuppression.ts
 
+- `SummonSuppressionStage`（型）
+- `SummonSuppressionContext`（型）
+- `suppressionContextFromEffect`（fn）
 - `suppressesOpponentSpiritsDuringSummon`（fn）
+- `fieldSuppressesOpponentSpirits`（fn）：場の発生源型（D-3・プロデューサーリリ）がこの召喚に対して相手スピリットの効果を止めているか
+- `hasFieldHandBanForKeyword`（fn）：場の発生源が、このキーワード効果の解決中に相手の手札使用を禁じているか（CB05-056-e2 Q23760）
 - `isOpponentSpiritSuppressedDuringSummon`（fn）：summonerPid が cardData を召喚する手続き中、sourceOwnerPid の source が効果を失う相手スピリットか
 
 ## shared/rules/summonToll.ts
@@ -1423,6 +1432,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `drawDoubleMultiplier`（fn）：効果ドロー倍化：owner のフィールドにレベル有効かつ phaseTurn 一致の kind:"drawDouble" があれば2を返す（複数あっても2倍まで）。
 - `drawEffectBonusFor`（fn）：効果ドロー加算（kind:"drawEffectBonus"。BS42-020-2・Q6709）：
 - `drawDoubleCostSource`（fn）：drawDouble の払い（BS24-094「このネクサスを疲労させることで」）：ドローの直前に持ち主が払うかを聞く。
+- `pruneEffectHandBans`（fn）：効果解決とその派生効果の完了後に、終了済みの effectHandBans を片付ける（CB05-056-e2 Q23760）
 - `resolveAction`（fn）
 
 ## server/src/logic/GameEngine.ts
@@ -2614,7 +2624,9 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `ONSTAGE_SUBSTITUTE_REST`（const）：選択肢ラベル。再開ハンドラと共有する（転召の TENSHO_SUBSTITUTE_* と同じ形）
 - `ONSTAGE_SUBSTITUTE_REST_SUBJECT`（const）
 - `ONSTAGE_SUBSTITUTE_RETURN`（const）
+- `ARMOR_SHINKA_SUBSTITUTE_RETURN`（const）
 - `tryOnstageSubstitute`（fn）：【オンステージ】の起動能力の解決入口（doActivateAbility から）。
+- `tryArmorShinkaSubstitute`（fn）：【アーマー進化】の「自分のスピリット1体を手札に戻す」を疲労で代える入口（doUseHandAbility から。CB05-056-e3 Q23761）。
 
 ## server/src/logic/keywords/openedBy.ts
 

@@ -214,9 +214,9 @@ export function summonSpiritFromHandCandidates(
             const maintain = summonMinCores(state, ownerPid, card)
             const srcColors = instColors(source ?? inst)
             if (!isPaid) {
-                return canPayFreeSummonSurcharge(state, ownerPid, card, maintain, false, false, keep, srcColors) ? [i] : []
+                return canPayFreeSummonSurcharge(state, ownerPid, card, maintain, false, false, keep, srcColors, undefined) ? [i] : []
             }
-            const cost = resolveEffectPay(state, ownerPid, card, spec.pay, { fromHand: true, effectSummon: true, effectSourceColors: srcColors }).cost
+            const cost = resolveEffectPay(state, ownerPid, card, spec.pay, { fromHand: true, effectSummon: true, effectSourceColors: srcColors, summonSuppression: undefined }).cost
             return summonPayPlan(state, ownerPid, cost + maintain, false, false, keep) !== null ? [i] : []
         })
     } finally {

@@ -71,6 +71,7 @@ import {
     costPayPlan,
     payAutoPlan,
     payCost,
+    pruneEffectHandBans,
 } from "./EffectModules"
 import { blockerDesignateCandidates, validatePaySources } from "./RuleValidator"
 import { doCastMagic } from "./magic/cast"
@@ -1757,5 +1758,6 @@ function drainResumeStack(state: GameState, pid: PlayerId): string | null {
         runActionFrame(state, pid, frame)
     }
     setWaitingEvent(state, undefined)
+    pruneEffectHandBans(state)
     return null
 }

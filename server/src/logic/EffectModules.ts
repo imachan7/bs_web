@@ -12,7 +12,7 @@ import { autoPayPlan, costPayPlan } from "../../../shared/rules/coreGate"
 export { autoPayPlan, costPayPlan }
 import { entryActive } from "../../../shared/rules/effectStop"
 import { destroyBonusSourceColorOk } from "../../../shared/rules/targetCandidates"
-import { isOpponentSpiritSuppressedDuringSummon } from "../../../shared/rules/summonSuppression"
+import { hasFieldHandBanForKeyword, isOpponentSpiritSuppressedDuringSummon, type SummonSuppressionContext } from "../../../shared/rules/summonSuppression"
 import { unknownCondition } from "../../../shared/unknownCondition"
 import { noteAction, noteCoverage } from "../../../shared/coverage"
 
@@ -23,7 +23,7 @@ import { offerSummonEffectTakeover } from "./summonEffectTakeover"
 import { consumeVoidCoreWrapSnapshotCapture, hasVoidCoreEffectRepeatCard, maybeWrapVoidCoreEffectRepeat, noteVoidCoreGained } from "./voidCoreEffectRepeat"
 import { requestCardChoice } from "./targeting"
 import { finishReplacedLifeLoss, hasVoidCoreFromLife, takeReplacedVoidCores } from "./voidCoreReplace"
-import type { CardInstance, CardType, Color, DestroyContext, EffectAction, EffectDef, GameEvent, GameState, PaySource, PlayerId } from "../type"
+import type { CardInstance, CardType, Color, DestroyContext, EffectAction, EffectDef, GameEvent, GameState, Keyword, PaySource, PlayerId } from "../type"
 import { cardIsType, effectSourceTypeMatches, battlers, ownFieldOnlySymbolColor } from "../../../shared/rules"
 import { CARD_DB, currentLevel, drawActionDenied, getCard, log, instMinLevelCores, opponentOf, pushResumeFrames, suspend } from "./GameState"
 // shared/ の純粋述語。外部が EffectModules 経由で import しているため、再エクスポートで名前を残す
@@ -580,9 +580,9 @@ export function tryOwnLifeFloorByCost(state: GameState, pid: PlayerId): boolean 
 
 // kind:"summonedExhaustGrant"：「相手のスピリットは召喚されたとき疲労する」を持つ有効な発生源（無ければ null。
 // condition.selfRested は発生源自身が疲労状態のときのみ）。疲労の入口へ発生源を渡すため個体を返す（#1641）
-export function summonedExhaustGrantSource(state: GameState, ownerPid: PlayerId, summoned: CardInstance): CardInstance | null {
+export function summonedExhaustGrantSource(state: GameState, ownerPid: PlayerId, summoned: CardInstance, suppCtx: SummonSuppressionContext | undefined): CardInstance | null {
     for (const source of effectSources(state, ownerPid)) {
-        if (isOpponentSpiritSuppressedDuringSummon(state, opponentOf(ownerPid), getCard(summoned.cardId), ownerPid, source)) continue
+        if (isOpponentSpiritSuppressedDuringSummon(state, opponentOf(ownerPid), getCard(summoned.cardId), ownerPid, source, suppCtx)) continue
         const level = currentLevel(source).level
         for (const effect of getCard(source.cardId).effects) {
             if (effect.kind !== "summonedExhaustGrant") continue
@@ -1185,6 +1185,32 @@ function fireCoreGainEvents(state: GameState, before: CorePlaces): void {
 
 const SUMMON_MARK_BY_INNER = new Set<EffectAction["type"]>(["pay", "summonSequence", "if", "sequence", "simultaneous"])
 
+// 解決中の効果から「その効果発揮後まで相手の手札使用禁止」（CB05-056-e2 Q23760）に該当するキーワードを引く
+function actionSummonedByKeyword(action: EffectAction): Keyword | undefined {
+    if (action.type === "moveCards" && (action.dest === "summon" || action.dest === "summonOrPlace") && action.summonedBy !== undefined) {
+        return action.summonedBy as Keyword
+    }
+    if (action.type === "pay") return actionSummonedByKeyword(action.then)
+    if (action.type === "sequence") {
+        for (const a of action.actions) {
+            const kw = actionSummonedByKeyword(a)
+            if (kw !== undefined) return kw
+        }
+    }
+    return undefined
+}
+
+// 効果解決とその派生効果の完了後に、終了済みの effectHandBans を片付ける（CB05-056-e2 Q23760）
+export function pruneEffectHandBans(state: GameState): void {
+    if (!state.effectHandBans || state.effectHandBans.length === 0) return
+    if (state.pendingChoice) return
+    const next = state.effectHandBans.filter(
+        (b) => state.currentEffectSource?.effectId === b.rootEffectId || hasPendingFramesOfEffect(state, b.rootEffectId),
+    )
+    if (next.length === 0) delete state.effectHandBans
+    else state.effectHandBans = next
+}
+
 export function resolveAction(
     state: GameState,
     owner: PlayerId,
@@ -1416,6 +1442,13 @@ export function resolveAction(
         },
     }
     noteAction(action)
+    const handBanKw = isOutermostEffect ? actionSummonedByKeyword(action) : undefined
+    if (handBanKw !== undefined && hasFieldHandBanForKeyword(state, owner, handBanKw)) {
+        state.effectHandBans = [
+            ...(state.effectHandBans ?? []),
+            { ownerPid: owner, targetPid: opponentOf(owner), rootEffectId: effectId, sourceType: "nexus" },
+        ]
+    }
     const handler = ACTION_HANDLERS[action.type] as (c: ActionCtx, a: EffectAction) => void
     state.currentEffectSource = {
         effectId,
@@ -1522,6 +1555,9 @@ export function resolveAction(
         }
     } else if (isOutermostEffect && onSoulCoreTrashed === undefined && trashedPids.size > 0 && state.holdDerivedFor !== effectId && !state.winner) {
         queueSoulCoreTrashedAfterEffect(state, effectId, [...trashedPids])
+    }
+    if (isOutermostEffect && state.holdDerivedFor !== effectId) {
+        pruneEffectHandBans(state)
     }
 
 }

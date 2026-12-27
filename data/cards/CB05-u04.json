@@ -1,0 +1,354 @@
+[
+  {
+    "cardId": "CB05-054",
+    "name": "アーマゲモン",
+    "type": "spirit",
+    "colors": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "cost": 12,
+    "reduction": [],
+    "family": [
+      "究極体",
+      "冥主"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 13000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 16000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 22000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "フラッシュ『お互いのアタックステップ』\n手札にあるこのカードは、自分のトラッシュにあるカード名：「クラモン」/「ディアボロモン」4枚までを手札に戻すことで、戻したカード1枚につき、このカードのコストを-3して召喚する。\nLv1･Lv2･Lv3『このスピリットの召喚/アタック時』\nシンボル2つ以上の相手のスピリット1体を破壊する。\nLv2･Lv3『自分のアタックステップ』\nコスト10以上の自分のスピリットがアタックしている間、相手は、相手のスピリット1体を破壊しなければブロックできない。",
+    "effects": [
+      {
+        "id": "CB05-054-e1",
+        "kind": "handActivated",
+        "timing": "flash",
+        "phase": "attack",
+        "turn": "both",
+        "cost": {
+          "present": true
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveCards",
+            "from": "trash",
+            "dest": "hand",
+            "count": 4,
+            "upTo": true,
+            "minCount": 1,
+            "pick": {
+              "anyOf": [
+                {
+                  "name": "クラモン"
+                },
+                {
+                  "name": "ディアボロモン"
+                }
+              ]
+            }
+          },
+          "then": {
+            "type": "moveCards",
+            "from": "hand",
+            "dest": "summon",
+            "pay": {
+              "minusPerLastMoved": 3
+            },
+            "count": 1,
+            "onlySelfCard": true
+          }
+        }
+      },
+      {
+        "id": "CB05-054-e2a",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "minSymbols": 2
+          }
+        }
+      },
+      {
+        "id": "CB05-054-e2b",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "minSymbols": 2
+          }
+        }
+      },
+      {
+        "id": "CB05-054-e3",
+        "kind": "constraintGrant",
+        "levels": [
+          2,
+          3
+        ],
+        "target": "ownAll",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "filter": {
+          "cost": {
+            "min": 10
+          }
+        },
+        "constraint": {
+          "type": "blockDestroyOwnSpirit",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB05-056",
+    "name": "D-3",
+    "type": "nexus",
+    "colors": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "nexusKind": "normal",
+    "effect": "デッキからオープンされたこのカードは、手札に加えられる。\nLv1･Lv2『自分のターン』\n自分が【進化】/【超進化】/【ジョグレス進化】するとき、相手のスピリットすべての効果は発揮されず、その効果発揮後まで、相手は手札のカードを使用できない。\nLv2『自分のアタックステップ』\n自分が【アーマー進化】するとき、このネクサスを疲労させることで、自分のスピリットを手札に戻したものとして扱う。",
+    "effects": [
+      {
+        "id": "CB05-056-e1",
+        "kind": "openedBy",
+        "levels": null,
+        "by": "anyDeckOpen",
+        "timing": "immediate",
+        "dest": "hand",
+        "optional": true
+      },
+      {
+        "id": "CB05-056-e2",
+        "kind": "suppressOpponentSpiritsDuringSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "turn": "own",
+        "scope": {
+          "byKeywords": [
+            "shinka",
+            "choshinka",
+            "jogressShinka"
+          ]
+        },
+        "banOpponentHandUntilEffectEnd": true
+      },
+      {
+        "id": "CB05-056-e3",
+        "kind": "globalConstraint",
+        "levels": [
+          2
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "constraint": {
+          "type": "armorShinkaReturnSubstitute"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB05-X01",
+    "name": "ブラックウォーグレイモン",
+    "type": "spirit",
+    "colors": [
+      "red",
+      "purple"
+    ],
+    "cost": 9,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "red",
+      "purple"
+    ],
+    "family": [
+      "究極体",
+      "竜人",
+      "地竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 9000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 15000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "フラッシュ『相手のアタックステップ』\n手札にあるこのカードは、BP8000以上の相手のスピリット/アルティメットがアタックしているとき、1コスト支払って召喚できる。\nLv1･Lv2･Lv3『このスピリットの召喚時』\nBP12000以下の相手のスピリット/アルティメット1体を破壊する。\nLv2･Lv3『このスピリットのアタック時』\n相手のスピリット1体を指定してアタックできる。\nこの効果で最もBPの高い相手のスピリットにブロックされたとき、このスピリットは回復する。",
+    "effects": [
+      {
+        "id": "CB05-X01-e1",
+        "kind": "flashSummonFromHand",
+        "levels": null,
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "opponent"
+        },
+        "payment": "normal",
+        "fixedCost": 1,
+        "condition": {
+          "opponentAttacker": {
+            "minBp": 8000,
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      },
+      {
+        "id": "CB05-X01-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "maxBp": 12000,
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      },
+      {
+        "id": "CB05-X01-e3",
+        "kind": "constraint",
+        "levels": [
+          2,
+          3
+        ],
+        "constraint": {
+          "type": "canDirectAttack",
+          "targetFilter": "any"
+        }
+      },
+      {
+        "id": "CB05-X01-e4",
+        "kind": "triggered",
+        "trigger": "onBlocked",
+        "heading": "attack",
+        "eventTarget": "ignore",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "condition": {
+          "blockedByDirectedTarget": true,
+          "battleOpponentMatches": {
+            "highestBp": true
+          }
+        },
+        "action": {
+          "type": "refresh",
+          "target": "self"
+        }
+      }
+    ]
+  }
+]

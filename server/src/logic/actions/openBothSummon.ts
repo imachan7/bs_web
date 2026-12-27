@@ -14,6 +14,7 @@ import { askSummonCores } from "../summonCores"
 import { askSurchargePay, canPayFreeSummonSurcharge, payFreeSummonSurchargeKeeping, surchargeOwed } from "../summonSurcharge"
 import { placeSoulCoreOnSummoned } from "../soulCore"
 import { summonVoidToll } from "../../../../shared/rules/summonToll"
+import { suppressionContextFromEffect } from "../../../../shared/rules/summonSuppression"
 import { isOnFieldAnyZone } from "../../../../shared/rules"
 import { heldEffectId } from "../derivedSettle"
 import { settleRuleProcessing } from "../ruleProcessing"
@@ -167,12 +168,13 @@ const openBothSummonStepHandler: ActionHandler<"openBothSummonStep"> = (ctx, act
     const maintain = braveHostId !== undefined ? 0 : action.placeCores ?? summonMinCores(state, actorPid, card)
     // 合体すれば維持コア0で召喚できる場合があるので、候補があるブレイヴは合体前提でも払えるか見る
     const srcColors = ctx.srcColors ?? (self ? getCard(self.cardId).colors : ctx.sourceCardId !== undefined ? getCard(ctx.sourceCardId).colors : [])
+    const suppCtx = suppressionContextFromEffect(actorPid, false, card, undefined, state.currentEffectSource)
     const combinePossible =
         card.type === "brave" && braveChoice === undefined && braveCombineCandidates(state, actorPid, cardId).length > 0
     if (
         action.placeCores === undefined &&
-        !canPayFreeSummonSurcharge(state, actorPid, card, maintain, true, false, undefined, srcColors) &&
-        !(combinePossible && canPayFreeSummonSurcharge(state, actorPid, card, 0, true, false, undefined, srcColors))
+        !canPayFreeSummonSurcharge(state, actorPid, card, maintain, true, false, undefined, srcColors, suppCtx) &&
+        !(combinePossible && canPayFreeSummonSurcharge(state, actorPid, card, 0, true, false, undefined, srcColors, suppCtx))
     ) {
         log(state, `${sourceName}：コアが足りず${card.name}を召喚できなかった。`)
         returnToDeckBottom()
@@ -196,7 +198,7 @@ const openBothSummonStepHandler: ActionHandler<"openBothSummonStep"> = (ctx, act
     // 合体先選択の共通ゲート（#1476）：召喚する確認の後、置くコア・余分の選択の前に聞く。
     // 現行データの pick はスピリット限定だが、ブレイヴが選ばれる形になっても聞き漏らさない
     if (braveChoice === undefined && action.placeCores === undefined && !action.surchargePrepaid) {
-        const canSpiritState = canPayFreeSummonSurcharge(state, actorPid, card, summonMinCores(state, actorPid, card), true, false, undefined, srcColors)
+        const canSpiritState = canPayFreeSummonSurcharge(state, actorPid, card, summonMinCores(state, actorPid, card), true, false, undefined, srcColors, suppCtx)
         const asked = askBraveCombineChoice(
             state,
             actorPid,
@@ -235,19 +237,19 @@ const openBothSummonStepHandler: ActionHandler<"openBothSummonStep"> = (ctx, act
     }
 
     if (action.surchargePrepaid) state.summonSurchargePaid = actorPid
-    const owed = surchargeOwed(state, actorPid, card, true, true, srcColors)
+    const owed = surchargeOwed(state, actorPid, card, true, true, srcColors, suppCtx)
     const surchargeOnly = owed > 0
     const resumeBase: OpenBothStep = { ...action, asked: true, ...(braveChoice !== undefined ? { braveChoice } : {}), ...(conditionExhaustChoice !== undefined ? { conditionExhaustChoice } : {}), ...(ultimateTollChoice !== undefined ? { ultimateTollChoice } : {}), ...(surchargeOnly ? { surchargePrepaid: true as const } : {}) }
     if (action.placeCores === undefined && askSummonCores(state, actorPid, card, owed, resumeBase, surchargeOnly, false, false)) return
-    if (action.placeCores !== undefined && player.reserve < maintain + summonVoidToll(state, card, actorPid)) {
+    if (action.placeCores !== undefined && player.reserve < maintain + summonVoidToll(state, card, actorPid, suppCtx)) {
         log(state, `${sourceName}：コアが足りず${card.name}を召喚できなかった。`)
         returnToDeckBottom()
         return
     }
-    if (action.placeCores === undefined && askSurchargePay(state, actorPid, card, true, maintain, { ...action, asked: true, ...(braveChoice !== undefined ? { braveChoice } : {}), ...(conditionExhaustChoice !== undefined ? { conditionExhaustChoice } : {}), ...(ultimateTollChoice !== undefined ? { ultimateTollChoice } : {}), surchargePrepaid: true }, { effectSourceColors: srcColors })) return
+    if (action.placeCores === undefined && askSurchargePay(state, actorPid, card, true, maintain, { ...action, asked: true, ...(braveChoice !== undefined ? { braveChoice } : {}), ...(conditionExhaustChoice !== undefined ? { conditionExhaustChoice } : {}), ...(ultimateTollChoice !== undefined ? { ultimateTollChoice } : {}), surchargePrepaid: true }, { effectSourceColors: srcColors, summonSuppression: suppCtx })) return
 
     const placeSoul = action.placeSoulCore === true && maintain >= 1 && player.soulCore?.zone === "reserve"
-    const paid = payFreeSummonSurchargeKeeping(state, actorPid, card, true, maintain - (placeSoul ? 1 : 0), false, undefined, srcColors)
+    const paid = payFreeSummonSurchargeKeeping(state, actorPid, card, true, maintain - (placeSoul ? 1 : 0), false, undefined, srcColors, suppCtx)
     const placedFromField = paid?.placedFromField ?? 0
     const soulMaintain = placeSoul || (paid?.soulMaintain ?? false)
     player.reserve -= maintain - placedFromField - (soulMaintain ? 1 : 0)
