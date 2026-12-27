@@ -1975,6 +1975,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `returnSpiritToHand`（fn）：**その場では移さず、バウンス待機状態にするだけ**（バトスピ Wiki「バウンスについて」）。
 - `withBounceBraveCantRemain`（fn）
+- `withBounceSuppressLeaveEffects`（fn）
 - `markBounce`（fn）
 - `forgetBounceSource`（fn）：戻す待機のカードが破壊の待機に変わったとき、戻す効果の発生源名を捨てる（removal.ts の destroySpirit から呼ぶ）
 - `flushBounces`（fn）：戻す待機のカードについて、誘発を1本の列で解決してから、まとめて移す（PENDING_STATE §3 C3。破壊の待機と違うのは行き先だけ）。

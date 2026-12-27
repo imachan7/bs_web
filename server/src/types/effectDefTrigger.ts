@@ -479,11 +479,15 @@ export type EffectDefTrigger =
       ) & (
           | {
                 event: "opponentSpiritReturned"
-                source: { kind: "self" } | { kind: "ownSpirit" } // 発生源の絞り（必須）：self＝このスピリット自身の効果、ownSpirit＝自分のスピリットの効果
+                source: { kind: "self" } | { kind: "ownSpirit" } | { kind: "any" } // 発生源（必須）。any＝不問（F49-18・Q7813）
+                to?: "hand" // hand＝手札戻し限定（F49-18）
+                whileBlocking?: true // ブロック中限定（F49-18）
             }
           | {
                 event: Exclude<FieldEvent, "opponentSpiritReturned">
                 source?: never
+                to?: never
+                whileBlocking?: never
             }
       ))
     | {
