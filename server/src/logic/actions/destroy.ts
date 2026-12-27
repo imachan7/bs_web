@@ -295,7 +295,7 @@ const destroyHandler = (ctx: ActionCtx, action: Counted<DestroyAction>): void =>
         ...(action.suppressOwnEffects ? { suppressOwnEffects: true as const } : {}),
         ...(action.braveCantRemain ? { braveCantRemain: true as const } : {}),
         ...(action.forbidOpponentDestroyBurst ? { forbidOpponentDestroyBurst: true as const } : {}),
-        ...(action.destroyRedirect ? { destroyRedirect: action.destroyRedirect } : {}),
+        ...(action.destroyRedirect ? { destroyRedirect: action.destroyRedirect } : action.voidNonSoulCoreIfOpponent !== undefined ? { destroyRedirect: { kind: "voidNonSoulCoreIfOpponent" as const, count: action.voidNonSoulCoreIfOpponent, actorPid: owner } } : {}),
         ...(action.summonBottomKourinOriginOnLeave ? { summonBottomKourinOriginOnLeave: action.summonBottomKourinOriginOnLeave } : {}),
         ...(action.bpZeroDestroy || action.filter?.maxBp === 0 ? { byBpZero: true as const } : {}),
         ...(action.remainRestedIfFilter ? { remainRestedIfFilter: action.remainRestedIfFilter } : {}),
@@ -444,7 +444,18 @@ const destroyHandler = (ctx: ActionCtx, action: Counted<DestroyAction>): void =>
             const highest = filter.highestCost === true
             delete filter.highestCost
             delete filter.lowestCost
-            const pool = pickEnemyCandidates(state, opp, Infinity, (s) => !isTrashWaiting(s) && matchesTarget(state, opp, s, filter, self?.instanceId), srcColors, srcType, "other", filter)
+            const pool = action.anySide
+                ? pickAnySideCandidates(
+                      state,
+                      owner,
+                      (s) => !isTrashWaiting(s) && matchesTarget(state, state.players[owner].field.spirits.includes(s) ? owner : opp, s, filter, self?.instanceId),
+                      srcColors,
+                      srcType,
+                      "other",
+                      filter,
+                      armorIgnore,
+                  )
+                : pickEnemyCandidates(state, opp, Infinity, (s) => !isTrashWaiting(s) && matchesTarget(state, opp, s, filter, self?.instanceId), srcColors, srcType, "other", filter)
             const edge = costEdge(pool, highest)
             if (edge !== undefined) filter.cost = { ...(filter.cost ?? {}), min: edge, max: edge }
         }

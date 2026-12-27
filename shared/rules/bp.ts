@@ -27,7 +27,7 @@ import { braveBothSlotsMet } from "./imajin"
 import { firesAs, headingRewritesOn } from "./effectHeading"
 import { triggerStopped } from "./triggerSuppression"
 import { grantReaches } from "./lend"
-import { bravesOf, braveBpBonus, instColors, currentLevel, effectActiveAtLevel, effectSources, instAllCosts, instFamilies, instHasColor, instHasCost, instIsCombined, instIsVanilla, instTeams, isSpiritOnField, isVirtualSource, opponentFieldColorCount, ownAllHaveFamily, ownAllNexusesHaveFamily, ownAllHaveTeam, ownAllSpiritsHaveFamily, ownDistinctTeamSpiritCount, ownFamilyNameKindsAtLeast, ownFieldOnlyColor, ownTeamAtLeast, battlerOwnerOf, spiritCountWeight } from "./level"
+import { bravesOf, braveBpBonus, instColors, currentLevel, effectActiveAtLevel, effectSources, instAllCosts, instFamilies, instHasColor, instHasCost, instIsCombined, instIsVanilla, instKind, instTeams, isSpiritOnField, isVirtualSource, opponentFieldColorCount, ownAllHaveFamily, ownAllNexusesHaveFamily, ownAllHaveTeam, ownAllSpiritsHaveFamily, ownDistinctTeamSpiritCount, ownFamilyNameKindsAtLeast, ownFieldOnlyColor, ownTeamAtLeast, battlerOwnerOf, spiritCountWeight } from "./level"
 import { countSymbols, handSizeOf, instanceSymbolCount, ownCardsOnlyColor, ownFieldOnlySymbolColor, ownSymbolColorCount } from "./symbols"
 import { selfHasSoulCore, soulCoreInZone } from "./soulCore"
 import { cardNameContains, cardNameIs, fieldCandidates, instMatchesCostFilter, isCombinedWithSymbollessBrave, matchesTarget } from "./targetFilter"
@@ -302,7 +302,7 @@ export function checkAuraCondition(
     condition: AuraCondition,
     sourceInst?: CardInstance,
     countingSourceType?: CardType, // F25：条件の数え方に重みを通すときの発生源種別（sourceInst があればそちら）
-    opts?: { duringIkkidachi?: true; duringBattleCompare?: true; keyword?: string | undefined }, // 一騎打／バトルのBP比べの中だけ true、keyword は【闇奥義】条件無視の判定用（呼び出し側が明示する）
+    opts?: { duringIkkidachi?: true; duringBattleCompare?: true; keyword?: string | undefined; targetInst?: CardInstance | undefined }, // 一騎打／バトルのBP比べの中だけ true、keyword は【闇奥義】条件無視の判定用（呼び出し側が明示する）、targetInst はオーラ適用先個体
 ): boolean {
     const srcType = countingSourceType ?? (sourceInst ? card(sourceInst.cardId).type : undefined)
     const player = board.players[sourcePid]
@@ -317,6 +317,9 @@ export function checkAuraCondition(
     if (typeof condition === "object" && "not" in condition) return !checkAuraCondition(board, sourcePid, condition.not, sourceInst, countingSourceType, opts)
     if (typeof condition === "object" && "selfNotCombined" in condition) return sourceInst !== undefined && !instIsCombined(sourceInst)
     if (typeof condition === "object" && "selfRested" in condition) return sourceInst !== undefined && sourceInst.isRested === condition.selfRested
+    if (typeof condition === "object" && "otherOwnRefreshedSpirit" in condition) {
+        return player.field.spirits.some((s) => !s.isRested && s.instanceId !== opts?.targetInst?.instanceId && instKind(s) === "spirit")
+    }
     if (typeof condition === "object" && "selfBpAtMost" in condition) return sourceInst !== undefined && effectiveBp(board, sourcePid, sourceInst) <= condition.selfBpAtMost
     if (typeof condition === "object" && "selfBpAtLeast" in condition) return sourceInst !== undefined && effectiveBp(board, sourcePid, sourceInst) >= condition.selfBpAtLeast
     if (condition === "ownReserveNotEmpty") return player.reserve >= 1
@@ -623,7 +626,7 @@ export function auraAmount(
     sourceInst?: CardInstance,
     opts?: { duringIkkidachi?: true; duringBattleCompare?: true },
 ): number {
-    if (aura.condition && !checkAuraCondition(board, sourcePid, aura.condition, sourceInst, undefined, opts)) {
+    if (aura.condition && !checkAuraCondition(board, sourcePid, aura.condition, sourceInst, undefined, { ...opts, targetInst })) {
         return 0
     }
     let amount = 0

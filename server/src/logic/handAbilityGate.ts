@@ -4,7 +4,8 @@ import { presentHandAbilityDenial } from "../../../shared/rules/presentHandAbili
 import { accelUseTaxDenial, reserveTaxPayDenial } from "./effectTax"
 import type { GameState, PaySource, PlayerId } from "../type"
 import { getCard } from "./GameState"
-import { accelNeedsCostDenial, accelOf, canDiscardHand, handAccelUseDenial, handCardBanned, zoneSpiritEffectsDisabled } from "../../../shared/rules"
+import { accelNeedsCostDenial, accelOf, canDiscardHand, handAccelUseDenial, handCardBanned, tegamotoCardsBanned, zoneSpiritEffectsDisabled } from "../../../shared/rules"
+import { tegamotoGrantedAllows } from "../../../shared/rules/tegamotoUseGrant"
 import { oncePerTurnByNameDenial } from "../../../shared/rules/magicUse"
 import { handAbilityEffectiveCost } from "../../../shared/cost"
 import { changeOppReservePayAmount, validateChangeOppReserve } from "../../../shared/rules/handAbilityCost"
@@ -21,23 +22,30 @@ export function validateUseHandAbility(
     paySoulCoreFromReserve?: boolean,
     fromTrash?: boolean,
     oppReserveCores?: number,
+    fromTegamoto?: boolean,
 ): string | null {
     const player = state.players[pid]
-    const zone = fromTrash ? "trash" : "hand"
-    const cardId = fromTrash ? player.trashCards[handIndex] : player.hand[handIndex]
-    if (cardId === undefined) return fromTrash ? "トラッシュにカードがありません" : "手札にカードがありません"
-    if (!fromTrash) {
+    const zone = fromTrash ? "trash" : fromTegamoto ? "tegamoto" : "hand"
+    const cardId = fromTrash ? player.trashCards[handIndex] : fromTegamoto ? player.tegamoto[handIndex] : player.hand[handIndex]
+    if (cardId === undefined) return fromTrash ? "トラッシュにカードがありません" : fromTegamoto ? "手元にカードがありません" : "手札にカードがありません"
+    if (fromTegamoto) {
+        const banned = tegamotoCardsBanned(state, pid, cardId)
+        if (banned) return banned
+    } else if (!fromTrash) {
         const banned = handCardBanned(state, pid, cardId)
         if (banned) return banned
     }
     const card = getCard(cardId)
-    const accelDenial = handAccelUseDenial(state, pid, card, zone)
+    const accelDenial = fromTegamoto ? null : handAccelUseDenial(state, pid, card, zone)
     if (accelDenial) return accelDenial
-    const effect =
-        accelOf(state, pid, cardId, zone).find((e) => e.id === effectId) ??
-        (!fromTrash && !zoneSpiritEffectsDisabled(state, cardId)
-            ? card.effects.find((e) => e.kind === "handActivated" && (!("pay" in e.cost) || isChangeEntry(e)) && e.id === effectId)
-            : undefined)
+    const effect = fromTegamoto
+        ? !zoneSpiritEffectsDisabled(state, cardId) && tegamotoGrantedAllows(state, pid, cardId, "change")
+            ? card.effects.find((e) => e.kind === "handActivated" && isChangeEntry(e) && e.id === effectId)
+            : undefined
+        : accelOf(state, pid, cardId, zone).find((e) => e.id === effectId) ??
+          (!fromTrash && !zoneSpiritEffectsDisabled(state, cardId)
+              ? card.effects.find((e) => e.kind === "handActivated" && (!("pay" in e.cost) || isChangeEntry(e)) && e.id === effectId)
+              : undefined)
     if (!effect || effect.kind !== "handActivated") return "その効果は使用できません"
     if (effect.phase !== undefined && state.phase !== effect.phase) return "このステップでは使用できません"
     if ((effect.turn === "own" && state.turnPlayer !== pid) || (effect.turn === "opponent" && state.turnPlayer === pid)) return "このターンでは使用できません"

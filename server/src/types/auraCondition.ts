@@ -19,6 +19,7 @@ export type AuraCondition =
     | { selfBpAtLeast: number } // 発生源自身の実効BPがこの値以上の間（kind:"constraint" の condition だけが発生源を渡す。BS34-059-2「このスピリットがBP20000以上のとき」）
     | { selfNotCombined: true } // 発生源自身が合体していない間（合体したらその場で外れる。auraAmount だけが発生源を渡す）
     | { selfRested: boolean } // 発生源自身が疲労状態(true)／回復状態(false)の間（auraAmount だけが発生源を渡す。それ以外の呼び出しでは不成立。26RBS03-035）
+    | { otherOwnRefreshedSpirit: true } // FCB08-20（CB08-074-2）：対象スピリット以外に回復状態の自分のスピリットがいる間
     | "opponentAttackerRefreshed" // アタックしている相手のスピリットが回復状態（疲労していない）のとき（バトル中のアタッカーが相手側の場合のみ。26RBS03-043）
     | { ownAttackerMatches: TargetFilter } // 自分のスピリット（filter.kinds 指定時はその種別）のうち絞り込みに合うものがアタックしている間（BS36-052 バビレーサー等）
     | { ownHasKeyword: Keyword } // 自分フィールドに指定キーワードを持つスピリットがいる（spiritHasKeywordで判定、付与キーワードも考慮。ブロントライデント）
