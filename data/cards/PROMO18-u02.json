@@ -138,7 +138,7 @@
           2,
           3
         ],
-        "optional": true,
+        "optional": false,
         "action": {
           "type": "if",
           "oncePerTurn": "LM18-05-e1",
@@ -172,7 +172,7 @@
           2,
           3
         ],
-        "optional": true,
+        "optional": false,
         "action": {
           "type": "if",
           "oncePerTurn": "LM18-05-e1",
@@ -1056,43 +1056,35 @@
         ],
         "optional": true,
         "action": {
-          "type": "sequence",
-          "actions": [
-            {
-              "type": "takeGrandwalkerCores",
-              "pick": {
-                "side": "own",
-                "color": "purple"
-              },
-              "to": "void",
-              "count": 4,
-              "share": "spread"
+          "type": "pay",
+          "costOnly": true,
+          "cost": {
+            "type": "takeGrandwalkerCores",
+            "pick": {
+              "side": "own",
+              "color": "purple"
             },
-            {
-              "type": "if",
-              "cond": {
-                "count": "lastGrandwalkerCores",
-                "atLeast": 4
-              },
-              "then": {
-                "type": "removeCores",
-                "side": "opponent",
-                "from": [
-                  "spirit"
-                ],
-                "to": "void",
-                "target": "spread",
-                "count": 1,
-                "countCounter": {
-                  "ownFamily": [
-                    "界渡",
-                    "化神"
-                  ]
-                },
-                "countMax": 5
-              }
-            }
-          ]
+            "to": "void",
+            "count": 4,
+            "share": "spread"
+          },
+          "then": {
+            "type": "removeCores",
+            "side": "opponent",
+            "from": [
+              "spirit"
+            ],
+            "to": "void",
+            "target": "spread",
+            "count": 1,
+            "countCounter": {
+              "ownFamily": [
+                "界渡",
+                "化神"
+              ]
+            },
+            "countMax": 5
+          }
         }
       }
     ]
