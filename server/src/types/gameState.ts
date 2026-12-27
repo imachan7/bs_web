@@ -32,6 +32,8 @@ export interface GameState {
     extraMainStep?: true // BS15-X04 Lv2 で行っている追加のメインステップ中。アタックステップへは進めず、ターン終了でエンドステップへ（ターン終了でリセット）
     secondMainStep?: true // 第2メインステップ中（アタックステップの後にもう一度行うメインステップ。先攻1ターン目を除く全ターンに存在。2026-10-06）。アタックステップへは進めず、ターン終了でエンドステップへ（ターン終了でリセット）
     skipMainStepNow?: true // リフレッシュステップで skipMainStep を使い切った＝このターンのメインステップ区間を飛ばす（区間が消費する）
+    extraTurns?: { pid: PlayerId; skipMainStep?: true }[] // このターンの後に行う追加ターンの列（積んだ順。extraTurnAfterThis が積み、advanceTurnPlayer が先頭から消費）
+    lastRegularTurnPlayer?: PlayerId // 追加ではないターンを最後に行った人（追加ターンに入るときに書き、列が空になって次のふつうのターンへ進むときに消す。Q19560）
     oweSecondMain?: true // このターンにアタックステップを経由した＝第2メインステップがまだ残っている（toAttackPhase で立て、第2メインステップへ入るときに消す）
     secondMainDone?: true // このターンに第2メインステップを既に行った（BS10-008 の追加アタックステップの後には第2メインをもう行わない。ターン終了でリセット）
     gameRestartCount?: number // restartGame の実行回数。0超＝使用済み（どちらのプレイヤーが使っても）。再開で消さない。stepTriggers・endTurn が「この誘発の解決中に再開したか」を前後の比較で見る

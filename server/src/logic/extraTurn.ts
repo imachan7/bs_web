@@ -1,8 +1,10 @@
-// 追加ターン（「このターン終了後、自分のターンを行う」。BS24-X01）。数をプレイヤー状態に積み、
-// ターンを渡す直前（PhaseManager.endTurn の末尾）に1つ消費して同じプレイヤーのターンをもう1回始める
+// 追加ターン（「このターン終了後、自分のターンを行う」。BS24-X01・BS41-X01・BS46-X09・BS48-067）。
+// 行う人ごと GameState.extraTurns の列に積み、ターンを渡す直前（PhaseManager.endTurn の末尾）に
+// advanceTurnPlayer が先頭から1つ消費して次のターンプレイヤーを決める
+import { hasGlobalConstraint } from "../../../shared/rules"
 import type { ActionHandler, ActionRegistry } from "./actions/types"
 import type { GameState } from "../type"
-import { log } from "./GameState"
+import { log, opponentOf } from "./GameState"
 
 const extraTurnAfterThisHandler: ActionHandler<"extraTurnAfterThis"> = (ctx, action) => {
     const { state, owner } = ctx
@@ -17,15 +19,28 @@ const extraTurnAfterThisHandler: ActionHandler<"extraTurnAfterThis"> = (ctx, act
     } else if (action.sameTurn !== "stack") {
         throw new Error(`extraTurnAfterThis: 想定外の sameTurn=${String(action.sameTurn)}`)
     }
-    player.pendingExtraTurns = (player.pendingExtraTurns ?? 0) + 1
-    if (!player.pendingExtraTurnSkipMain) player.pendingExtraTurnSkipMain = []
-    player.pendingExtraTurnSkipMain.push(action.skipMainStep === true)
-    log(
-        state,
-        action.skipMainStep === true
-            ? `${player.name}は、このターン終了後にもう1回自分のターンを行う（追加ターンでメインステップは行えない）。`
-            : `${player.name}は、このターン終了後にもう1回自分のターンを行う。`,
-    )
+    const opponent = opponentOf(owner)
+    // 積む時点で1回だけ見る（「発揮するとき、変更する」。積んだ後に発生源が場を離れても変わらない）
+    const taken = hasGlobalConstraint(state, "takeOpponentExtraTurn", (_effect, sourcePid) => sourcePid === opponent)
+    const targetPid = taken ? opponent : owner
+    if (!state.extraTurns) state.extraTurns = []
+    state.extraTurns.push(action.skipMainStep === true ? { pid: targetPid, skipMainStep: true } : { pid: targetPid })
+    const targetName = state.players[targetPid].name
+    if (taken) {
+        log(
+            state,
+            action.skipMainStep === true
+                ? `効果の変更により、${targetName}はこのターン終了後に追加ターンを行う（追加ターンでメインステップは行えない）。`
+                : `効果の変更により、${targetName}はこのターン終了後に追加ターンを行う。`,
+        )
+    } else {
+        log(
+            state,
+            action.skipMainStep === true
+                ? `${targetName}は、このターン終了後にもう1回自分のターンを行う（追加ターンでメインステップは行えない）。`
+                : `${targetName}は、このターン終了後にもう1回自分のターンを行う。`,
+        )
+    }
 }
 
 const handlers = {
@@ -34,17 +49,20 @@ const handlers = {
 
 export default handlers
 
-// endTurn のターン交代の直前で呼ぶ。積みがあれば1減らして true（呼び出し側はターンプレイヤーを変えずに
-// もう1回ターンを始める）。積みが無ければ false（通常どおり相手へ渡す）
-export function consumePendingExtraTurn(state: GameState): boolean {
-    const pid = state.turnPlayer
-    const player = state.players[pid]
-    const pending = player.pendingExtraTurns ?? 0
-    if (pending <= 0) return false
-    player.pendingExtraTurns = pending - 1
-    const skipMain = player.pendingExtraTurnSkipMain?.shift() === true
-    if (player.pendingExtraTurnSkipMain && player.pendingExtraTurnSkipMain.length === 0) delete player.pendingExtraTurnSkipMain
-    if (skipMain) state.skipMainStepNow = true
-    log(state, `${player.name}は追加ターンを行う。`)
-    return true
+// ターン終了時に次のターンプレイヤーを決める（endTurn の末尾から呼ぶ。ターンを渡す所はここ1か所）。
+// 追加ターンの列に積みがあれば先頭を1つ消費してその pid のターンにし、無ければ
+// 最後のふつうのターン（lastRegularTurnPlayer、無ければ今のターンプレイヤー）の反対へ渡す（Q19560）
+export function advanceTurnPlayer(state: GameState): void {
+    const nextExtra = state.extraTurns?.shift()
+    if (state.extraTurns && state.extraTurns.length === 0) delete state.extraTurns
+    if (nextExtra !== undefined) {
+        state.lastRegularTurnPlayer ??= state.turnPlayer
+        state.turnPlayer = nextExtra.pid
+        if (nextExtra.skipMainStep === true) state.skipMainStepNow = true
+        log(state, `${state.players[nextExtra.pid].name}は追加ターンを行う。`)
+        return
+    }
+    const regular = state.lastRegularTurnPlayer ?? state.turnPlayer
+    delete state.lastRegularTurnPlayer
+    state.turnPlayer = opponentOf(regular)
 }
