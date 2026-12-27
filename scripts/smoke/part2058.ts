@@ -165,7 +165,7 @@ console.log("=== 5. プロデューサーのコアが足りなければ、ある
     drive(s, pickByName(["トリックスター", "エマ・ジーン", "ドーラ・クルセイル"]))
     const trick = fieldCard(s, "p1", TRICK)
     assert(trick !== undefined, "自身が召喚された")
-    assert(gw.cores === 1 && trick!.cores === 2, `ある1個だけ置かれ、《神託》で1個戻る（GW残り${gw.cores}・自身${trick?.cores}）`)
+    assert(gw.cores === 0 && trick!.cores === 3, `召喚による《神託》の1個が先に置かれ（「この効果発揮後」）、ある2個だけ置く（GW残り${gw.cores}・自身${trick?.cores}）`)
 }
 
 console.log("=== 6. 自分のライフ減少後で実際に発動できる ===")
