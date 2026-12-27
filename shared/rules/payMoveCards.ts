@@ -11,7 +11,7 @@ import { grandwalkerPaySources, isEffectPayPaid } from "./effectPay"
 import { handGainDenial, ownHandDiscardModFor } from "./handGate"
 import { keywordSummonPayRewrite, keywordSummonPayRewriteKeyword } from "./keywordSummonPayRewrite"
 import { battlers, isTrashCardProtected } from "./level"
-import { fchangeCostAs, placeDenial, summonDenial } from "./summonGate"
+import { fchangeCostAs, isTrashReturnToDeckBlocked, placeDenial, summonDenial } from "./summonGate"
 import { opponentOf, type PayJudgeContext } from "./targetCandidates"
 import { cardNameIs, trashCardNameMatches } from "./targetFilter"
 
@@ -105,6 +105,7 @@ export function moveCardCandidatesShared(
                 (!action.onlySelfCard || id === selfCardId) &&
                 (!action.onlyCardIds || action.onlyCardIds.includes(id)) &&
                 (from !== "trash" || !isTrashCardProtected(id, board, zonePid, owner)) &&
+                (from !== "trash" || (action.dest !== "deckTop" && action.dest !== "deckBottom") || !isTrashReturnToDeckBlocked(board, zonePid, id, owner)) &&
                 (from !== "tegamoto" || !cardSelfImmuneInZone(board, zonePid, id, "tegamoto", owner)),
         )
         .map(({ j }) => j)

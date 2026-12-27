@@ -1,0 +1,1013 @@
+[
+  {
+    "cardId": "CB07-025",
+    "name": "メイルドラモン",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 6,
+    "reduction": [
+      "white",
+      "white",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "アーマー体",
+      "甲竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 9000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "フラッシュ【アーマー進化：成長期/成熟期】\n手札にあるこのカードは、系統：「成長期」/「成熟期」を持つ自分のスピリット1体を手札に戻すことで、1コスト支払って召喚する。\nLv1･Lv2･Lv3『このスピリットの召喚/アタック時』\n自分のデッキを上から1枚破棄できる。\nその破棄したカードのコスト以下の相手のスピリット1体を手札に戻すことで、破棄したカードを手札にする。\nLv2･Lv3【重装甲：紫/白】\nこのスピリットは、相手の紫/白のスピリット/ブレイヴ/ネクサス/マジックの効果を受けない。",
+    "effects": [
+      {
+        "id": "CB07-025-e1",
+        "kind": "handActivated",
+        "keyword": "armorShinka",
+        "timing": "flash",
+        "cost": {
+          "present": true
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "return",
+            "to": "hand",
+            "side": "own",
+            "count": 1,
+            "filter": {
+              "family": [
+                "成長期",
+                "成熟期"
+              ]
+            }
+          },
+          "then": {
+            "type": "moveCards",
+            "from": "hand",
+            "dest": "summon",
+            "pay": {
+              "fixed": 1
+            },
+            "count": 1,
+            "onlySelfCard": true,
+            "summonedBy": "armorShinka"
+          }
+        }
+      },
+      {
+        "id": "CB07-025-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "discard",
+              "from": "deck",
+              "side": "own",
+              "count": 1
+            },
+            {
+              "type": "pay",
+              "confirmAtResolve": true,
+              "cost": {
+                "type": "return",
+                "to": "hand",
+                "count": 1,
+                "filter": {
+                  "maxCostAsLast": true
+                }
+              },
+              "then": {
+                "type": "moveCards",
+                "from": "trash",
+                "dest": "hand",
+                "count": 1,
+                "lastMovedOnly": true
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB07-025-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "discard",
+              "from": "deck",
+              "side": "own",
+              "count": 1
+            },
+            {
+              "type": "pay",
+              "confirmAtResolve": true,
+              "cost": {
+                "type": "return",
+                "to": "hand",
+                "count": 1,
+                "filter": {
+                  "maxCostAsLast": true
+                }
+              },
+              "then": {
+                "type": "moveCards",
+                "from": "trash",
+                "dest": "hand",
+                "count": 1,
+                "lastMovedOnly": true
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB07-025-e4",
+        "kind": "keyword",
+        "keyword": "heavyArmor",
+        "levels": [
+          2,
+          3
+        ],
+        "colors": [
+          "purple",
+          "white"
+        ]
+      }
+    ]
+  },
+  {
+    "cardId": "CB07-034",
+    "name": "マクラモン",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "完全体",
+      "神皇",
+      "想獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\n系統：「完全体」を持つ自分のスピリット1体につき、自分はデッキから1枚ドローする。\nこの効果はターンに1回しか使えない。\nLv2\nフラッシュ『お互いのアタックステップ』\n手元/フィールドのカード名：「クルモン」1体をデッキの下に戻すことで、自分の手札の系統：「完全体」/「究極体」を持つスピリットカード1枚を、コストを支払わずに召喚する。",
+    "effects": [
+      {
+        "id": "CB07-034-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "oncePerTurn": true,
+        "onceScope": "name",
+        "action": {
+          "type": "draw",
+          "count": 1,
+          "countCounter": {
+            "ownSpirits": {
+              "family": "完全体"
+            }
+          }
+        }
+      },
+      {
+        "id": "CB07-034-e2",
+        "kind": "activated",
+        "timing": "flash",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "levels": [
+          2
+        ],
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "return",
+            "to": "deckBottom",
+            "anySide": true,
+            "count": 1,
+            "alsoFrom": "tegamoto",
+            "filter": {
+              "nameIs": "クルモン"
+            }
+          },
+          "then": {
+            "type": "moveCards",
+            "from": "hand",
+            "dest": "summon",
+            "pay": "free",
+            "count": 1,
+            "pick": {
+              "cardType": "spirit",
+              "family": [
+                "完全体",
+                "究極体"
+              ]
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB07-040",
+    "name": "チャツラモン",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 5,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "完全体",
+      "神皇",
+      "異合"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットのアタック時』\n相手が相手の手札1枚を破棄しなければ、自分はデッキから1枚ドローする。\nLv2『お互いのアタックステップ』\nターンに1回、相手の手札が減ったとき、系統：「完全体」/「究極体」を持つ自分のスピリット1体を回復させる。",
+    "effects": [
+      {
+        "id": "CB07-040-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "pay",
+          "chooser": "opponent",
+          "cost": {
+            "type": "moveCards",
+            "from": "hand",
+            "side": "opponent",
+            "dest": "trash",
+            "count": 1,
+            "chooserIsTarget": true
+          },
+          "then": {
+            "type": "sequence",
+            "actions": []
+          },
+          "else": {
+            "type": "draw",
+            "count": 1
+          }
+        }
+      },
+      {
+        "id": "CB07-040-e2",
+        "kind": "fieldEvent",
+        "event": "opponentHandReduced",
+        "levels": [
+          2
+        ],
+        "phase": "attack",
+        "oncePerTurn": true,
+        "selfMode": "source",
+        "action": {
+          "type": "refresh",
+          "count": 1,
+          "filter": {
+            "family": [
+              "完全体",
+              "究極体"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB07-049",
+    "name": "デジノーム",
+    "type": "spirit",
+    "colors": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "cost": 2,
+    "reduction": [],
+    "family": [
+      "漂精"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 4,
+        "bp": 2000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "自分の手元にあるこのカードのシンボルは、自分が系統：「成長期」を持つカードを召喚するとき、赤/紫/緑/白/青としても扱い、フィールドにあるものとしても扱う。\nメイン【アクセル：コスト2(神1)】\n(この効果は手札から使用できる)\n自分のデッキを上から5枚オープンする。\nその中の系統：「テイマー」を持つネクサスカード1枚と、カード名：「ディーアーク」1枚を手札に加える。\n残ったカードは好きな順番でデッキの下に戻す。\nこの効果発揮後、このカードはオープンして手元に置く。",
+    "effects": [
+      {
+        "id": "CB07-049-e1",
+        "kind": "tegamotoSymbolAsField",
+        "alsoColors": [
+          "red",
+          "purple",
+          "green",
+          "white",
+          "blue"
+        ],
+        "summonedPick": {
+          "family": "成長期"
+        }
+      },
+      {
+        "id": "CB07-049-e2",
+        "kind": "handActivated",
+        "asSpiritEffect": true,
+        "timing": "main",
+        "cost": {
+          "pay": 2,
+          "reduction": [
+            "god"
+          ]
+        },
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 5
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "hand",
+              "count": 1,
+              "pick": {
+                "cardType": "nexus",
+                "family": "テイマー"
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "hand",
+              "count": 1,
+              "pick": {
+                "name": "ディーアーク"
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "deckBottom",
+              "count": "all"
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "redirectUsedMagic",
+              "to": "tegamoto"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB07-057",
+    "name": "レッドカード",
+    "type": "magic",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "white",
+      "yellow",
+      "god"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "メイン：\nお互い、効果でライフに[ソウルコア]以外のコアを置けず、トラッシュにあるカードすべてはデッキに戻せない。\nさらに、相手の「召喚/《煌臨》できない」効果は発揮されない。\nこのカードは、自分のフィールドに置かれ、その間、効果を発揮し続ける。\n『自分のエンドステップ』に系統：「成長期」/「成熟期」/「完全体」/「究極体」を持つ自分のスピリットがいないとき、このカードを破棄する。\nフラッシュ：\nこのターンの間、スピリット1体をBP+3000する。",
+    "effects": [
+      {
+        "id": "CB07-057-e1",
+        "kind": "magic",
+        "timing": "main",
+        "action": {
+          "type": "placeSelfOnField"
+        }
+      },
+      {
+        "id": "CB07-057-e2",
+        "kind": "globalConstraint",
+        "levels": null,
+        "constraint": {
+          "type": "noNonSoulCoreToLifeByEffect",
+          "side": "both"
+        }
+      },
+      {
+        "id": "CB07-057-e3",
+        "kind": "globalConstraint",
+        "levels": null,
+        "constraint": {
+          "type": "noReturnAllTrashToDeck"
+        }
+      },
+      {
+        "id": "CB07-057-e4",
+        "kind": "globalConstraint",
+        "levels": null,
+        "constraint": {
+          "type": "suppressOpponentCantSummonOrKourin"
+        }
+      },
+      {
+        "id": "CB07-057-e5",
+        "kind": "step",
+        "step": "end",
+        "turn": "own",
+        "levels": null,
+        "action": {
+          "type": "if",
+          "cond": {
+            "count": {
+              "ownSpirits": {
+                "family": [
+                  "成長期",
+                  "成熟期",
+                  "完全体",
+                  "究極体"
+                ]
+              }
+            },
+            "atMost": 0
+          },
+          "then": {
+            "type": "trashSelfFromField"
+          }
+        }
+      },
+      {
+        "id": "CB07-057-e6",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "timedEffect",
+          "duration": "turn",
+          "side": "both",
+          "count": 1,
+          "content": [
+            {
+              "type": "bp",
+              "amount": 3000
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB07-CP01",
+    "name": "松田 啓人",
+    "type": "nexus",
+    "colors": [
+      "red"
+    ],
+    "cost": 2,
+    "reduction": [
+      "red"
+    ],
+    "family": [
+      "創界神",
+      "テイマー"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 5,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "god"
+    ],
+    "flash": true,
+    "rarity": "CP",
+    "limited": false,
+    "effect": "このネクサスは創界神ネクサス対象の効果しか受けない。\nこのネクサスには神託と創界神ネクサス対象の効果でしかコアを置けず、そのコアは創界神ネクサス対象の効果しか受けず移動できない。\n《神託》〔赤＆成長期/成熟期/完全体/究極体〕〔機竜/天霊＆ブレイヴ〕\n◆対象の自分のスピリット/ブレイヴを召喚/煌臨したとき、ボイドからコア1個をこのネクサスに置く。\n◆このネクサスを配置したとき、同じカード名の自分の創界神ネクサスがなければ、自分のデッキの上から3枚をトラッシュに置ける。\nその中の対象カード1枚につき、ボイドからコア1個をこのネクサスに置く。\n【神技：2】\nLv1･Lv2\nフラッシュ：\n〔このネクサスのコア2個をボイドに置く〕このターンの間、自分のスピリット1体をBP+3000する。\nその後、そのスピリットがBP10000以上のとき、自分はデッキから1枚ドローできる。\n【神域】\nLv2\nフラッシュ『自分のアタックステップ』\nターンに1回、このネクサスのコア5個をアタックしているカード名に「デュークモン」を含むスピリットに置くことで、相手のライフのコア2個までを相手のリザーブに置く。",
+    "nexusKind": "grandwalker",
+    "oracle": {
+      "targets": [
+        {
+          "cardType": "spirit",
+          "color": "red",
+          "family": [
+            "成長期",
+            "成熟期",
+            "完全体",
+            "究極体"
+          ]
+        },
+        {
+          "cardType": "brave",
+          "family": [
+            "機竜",
+            "天霊"
+          ]
+        }
+      ],
+      "limit": null
+    },
+    "coreLimit": null,
+    "effects": [
+      {
+        "id": "CB07-CP01-e1",
+        "kind": "activated",
+        "ability": "skill",
+        "timing": "flash",
+        "levels": [
+          1,
+          2
+        ],
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "grandwalkerCores",
+            "count": 2
+          },
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "timedEffect",
+                "duration": "turn",
+                "side": "own",
+                "count": 1,
+                "content": [
+                  {
+                    "type": "bp",
+                    "amount": 3000
+                  }
+                ]
+              },
+              {
+                "type": "if",
+                "cond": {
+                  "lastTargetMatches": {
+                    "minBp": 10000
+                  }
+                },
+                "then": {
+                  "type": "draw",
+                  "count": 1,
+                  "optional": true
+                }
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "CB07-CP01-e2",
+        "kind": "activated",
+        "ability": "domain",
+        "timing": "flash",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "levels": [
+          2
+        ],
+        "oncePerTurn": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "takeGrandwalkerCores",
+            "pick": {
+              "side": "own",
+              "self": true
+            },
+            "to": "ownSpirit",
+            "destFilter": {
+              "attackingOnly": true,
+              "nameContains": "デュークモン"
+            },
+            "count": 5,
+            "share": "one"
+          },
+          "then": {
+            "type": "lifeCrush",
+            "count": 2,
+            "upTo": true,
+            "dest": "reserve"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB07-CP02",
+    "name": "李 健良",
+    "type": "nexus",
+    "colors": [
+      "white"
+    ],
+    "cost": 2,
+    "reduction": [
+      "white",
+      "god"
+    ],
+    "family": [
+      "創界神",
+      "テイマー"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 5,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "god"
+    ],
+    "flash": true,
+    "rarity": "CP",
+    "limited": false,
+    "effect": "このネクサスは創界神ネクサス対象の効果しか受けない。\nこのネクサスには神託と創界神ネクサス対象の効果でしかコアを置けず、そのコアは創界神ネクサス対象の効果しか受けず移動できない。\n《神託》〔白＆成長期/成熟期/完全体/究極体〕\n◆対象の自分のスピリットを召喚/煌臨したとき、ボイドからコア1個をこのネクサスに置く。\n◆このネクサスを配置したとき、同じカード名の自分の創界神ネクサスがなければ、自分のデッキの上から3枚をトラッシュに置ける。\nその中の対象カード1枚につき、ボイドからコア1個をこのネクサスに置く。\n【神技：2】\nLv1･Lv2\nフラッシュ：\n〔このネクサスのコア2個をボイドに置く〕このターンの間、自分のスピリット1体をBP+3000する。\nその後、そのスピリットがBP10000以上のとき、ターンに1回ずつ、そのスピリットを回復させる。\n【神域】\nLv2\nカード名に「セントガルゴモン」を含む自分のスピリット1体は、相手によってフィールドを離れるとき、このネクサスのコア3個をそのスピリットに置くことで、回復状態でフィールドに残る。",
+    "nexusKind": "grandwalker",
+    "oracle": {
+      "targets": [
+        {
+          "cardType": "spirit",
+          "color": "white",
+          "family": [
+            "成長期",
+            "成熟期",
+            "完全体",
+            "究極体"
+          ]
+        }
+      ],
+      "limit": null
+    },
+    "coreLimit": null,
+    "effects": [
+      {
+        "id": "CB07-CP02-e1",
+        "kind": "activated",
+        "ability": "skill",
+        "timing": "flash",
+        "levels": [
+          1,
+          2
+        ],
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "grandwalkerCores",
+            "count": 2
+          },
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "timedEffect",
+                "duration": "turn",
+                "side": "own",
+                "count": 1,
+                "content": [
+                  {
+                    "type": "bp",
+                    "amount": 3000
+                  }
+                ]
+              },
+              {
+                "type": "if",
+                "cond": {
+                  "lastTargetMatches": {
+                    "minBp": 10000
+                  }
+                },
+                "then": {
+                  "type": "refresh",
+                  "count": 1,
+                  "filter": {
+                    "lastTarget": true
+                  },
+                  "oncePerTargetPerTurn": true
+                }
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "CB07-CP02-e2",
+        "kind": "reviveOnDestroy",
+        "ability": "domain",
+        "levels": [
+          2
+        ],
+        "scope": "ownAll",
+        "filter": {
+          "nameContains": "セントガルゴモン"
+        },
+        "when": {
+          "byOpponent": true
+        },
+        "alsoOnReturn": "leave",
+        "alsoOnVanishByOpponent": true,
+        "optional": true,
+        "cost": {
+          "coresToLeaving": {
+            "from": {
+              "grandwalker": {
+                "side": "own",
+                "self": true
+              }
+            },
+            "perTarget": 3,
+            "stayKinds": [
+              "spirit"
+            ]
+          }
+        },
+        "revived": {
+          "rested": false
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB07-CP03",
+    "name": "牧野 留姫",
+    "type": "nexus",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 2,
+    "reduction": [
+      "yellow",
+      "god"
+    ],
+    "family": [
+      "創界神",
+      "テイマー"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 5,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "god"
+    ],
+    "flash": true,
+    "rarity": "CP",
+    "limited": false,
+    "effect": "このネクサスは創界神ネクサス対象の効果しか受けない。\nこのネクサスには神託と創界神ネクサス対象の効果でしかコアを置けず、そのコアは創界神ネクサス対象の効果しか受けず移動できない。\n《神託》〔黄＆成長期/成熟期/完全体/究極体〕\n◆対象の自分のスピリットを召喚/煌臨したとき、ボイドからコア1個をこのネクサスに置く。\n◆このネクサスを配置したとき、同じカード名の自分の創界神ネクサスがなければ、自分のデッキの上から3枚をトラッシュに置ける。\nその中の対象カード1枚につき、ボイドからコア1個をこのネクサスに置く。\n【神技：2】\nLv1･Lv2\nフラッシュ：\n〔このネクサスのコア2個をボイドに置く〕このターンの間、自分のスピリット1体は、BP+3000され、BP10000以上の間、Lv2/Lv3の相手のスピリットからブロックされない。\n【神域】\nLv2\nフラッシュ『お互いのアタックステップ』\nこのネクサスのコア2個をカード名に「サクヤモン」を含む自分のスピリット1体に置くことで、Lv1の相手のスピリット1体をデッキの下に戻す。",
+    "nexusKind": "grandwalker",
+    "oracle": {
+      "targets": [
+        {
+          "cardType": "spirit",
+          "color": "yellow",
+          "family": [
+            "成長期",
+            "成熟期",
+            "完全体",
+            "究極体"
+          ]
+        }
+      ],
+      "limit": null
+    },
+    "coreLimit": null,
+    "effects": [
+      {
+        "id": "CB07-CP03-e1",
+        "kind": "activated",
+        "ability": "skill",
+        "timing": "flash",
+        "levels": [
+          1,
+          2
+        ],
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "grandwalkerCores",
+            "count": 2
+          },
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "timedEffect",
+                "duration": "turn",
+                "side": "own",
+                "count": 1,
+                "content": [
+                  {
+                    "type": "bp",
+                    "amount": 3000
+                  }
+                ]
+              },
+              {
+                "type": "timedEffect",
+                "duration": "turn",
+                "target": "lastTargets",
+                "whileTargetMatches": {
+                  "minBp": 10000
+                },
+                "content": [
+                  {
+                    "type": "unblockable",
+                    "from": {
+                      "level": [
+                        2,
+                        3
+                      ],
+                      "kinds": [
+                        "spirit"
+                      ]
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "CB07-CP03-e2",
+        "kind": "activated",
+        "ability": "domain",
+        "timing": "flash",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "levels": [
+          2
+        ],
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "takeGrandwalkerCores",
+            "pick": {
+              "side": "own",
+              "self": true
+            },
+            "to": "ownSpirit",
+            "destFilter": {
+              "nameContains": "サクヤモン"
+            },
+            "count": 2,
+            "share": "one"
+          },
+          "then": {
+            "type": "return",
+            "to": "deckBottom",
+            "count": 1,
+            "filter": {
+              "level": [
+                1
+              ],
+              "kinds": [
+                "spirit"
+              ]
+            }
+          }
+        }
+      }
+    ]
+  }
+]

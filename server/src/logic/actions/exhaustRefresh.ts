@@ -10,6 +10,7 @@ import type { CardInstance, CardType, Color, EffectAction, GameState, Keyword, P
 import { currentLevel, getCard, log } from "../GameState"
 import { resolveInOrder } from "../GameState"
 import { currentRecordScope, lastMovedOf, lastTargetsOf, recordMoved, recordTargets } from "../record"
+import { isOnceUsed, markOnceUsed } from "../oncePerTurn"
 import {
     canExhaustNexus,
     bothSidesPids,
@@ -867,7 +868,12 @@ const refreshOneHandler = (ctx: ActionCtx, action: Extract<EffectAction, { type:
             log(state, refreshed === 0 ? `${sourceName}の回復：対象がいなかった。` : `${sourceName}：条件を満たすスピリット${refreshed}体を回復させた。`)
             return
         }
-        const candidates = refreshOneOwnCandidates(state, owner, self, filter).filter((c) => !action.excludeIds?.includes(c.instanceId))
+        const refreshOnceKey = action.oncePerTargetPerTurn === true ? `refreshOnce:${self?.instanceId ?? ctx.sourceCardId ?? "effect"}` : undefined
+        const candidates = refreshOneOwnCandidates(state, owner, self, filter).filter(
+            (c) =>
+                !action.excludeIds?.includes(c.instanceId) &&
+                (refreshOnceKey === undefined || !isOnceUsed(state, owner, c, { id: refreshOnceKey }, "triggeredUsedTurn")),
+        )
         if (candidates.length === 0) {
             // recordOnlyRefreshed のときは空を記録し、前の記録を「この効果で回復した」と誤読させない
             if (action.recordOnlyRefreshed) recordTargets(state, [])
@@ -878,6 +884,7 @@ const refreshOneHandler = (ctx: ActionCtx, action: Extract<EffectAction, { type:
         const applyOne = (chosen: CardInstance): boolean => {
             const wasRested = chosen.isRested
             const wasHeavy = chosen.heavyRested === true
+            if (refreshOnceKey !== undefined) markOnceUsed(state, owner, chosen, { id: refreshOnceKey }, "triggeredUsedTurn")
             refreshSpirit(state, owner, chosen, srcType)
             if (action.thenLevelUpThisTurn) applyLevelUpThisTurn(state, chosen)
             applyBpIfCombined(state, owner, chosen, action.thenBpIfCombined)

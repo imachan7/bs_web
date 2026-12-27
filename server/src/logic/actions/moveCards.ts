@@ -21,6 +21,7 @@ import { beginMagicUse } from "../magic/inUse"
 import { summonVoidToll } from "../../../../shared/rules/summonToll"
 import { suppressionContextFromEffect } from "../../../../shared/rules/summonSuppression"
 import { placeDenial, summonDenial } from "../summonGate"
+import { isTrashReturnToDeckBlocked } from "../../../../shared/rules/summonGate"
 import { notifyHandDiscardedByEffect, notifyHandGained, queueHandReduced, payCost, recordTimed, summonFreeFromHandIndex, summonFreeFromTegamotoIndex, summonFreeFromTrashIndex } from "../EffectModules"
 import { notifyOwnFieldMagicPlaced, tryFreeSummonOnHandDiscard } from "../handFreeSummon"
 import { notifyCardsPutToTrashByEffect } from "../zones/putToTrash"
@@ -223,6 +224,9 @@ export function moveCardCandidates(state: GameState, owner: PlayerId, action: Mo
                 ((effectiveFrom(action) !== "trash" && effectiveFrom(action) !== "tegamoto") ||
                     (action.dest !== "hand" && action.dest !== "deckTop" && action.dest !== "deckBottom") ||
                     !cardSelfCantReturnOrSwap(id, effectiveFrom(action) as "trash" | "tegamoto", action.dest === "hand" ? "hand" : "deck")) &&
+                (effectiveFrom(action) !== "trash" ||
+                    (action.dest !== "deckTop" && action.dest !== "deckBottom") ||
+                    !isTrashReturnToDeckBlocked(state, zonePid, id, owner, selfInstance)) &&
                 (fromEventIdx === undefined || fromEventIdx.has(j)) &&
                 (lastMoved === undefined || lastMoved.includes(id)),
         )
