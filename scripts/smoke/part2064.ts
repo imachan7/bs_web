@@ -300,7 +300,7 @@ regSp(D_STAY_ON_BOUNCE, "テストバウンス残存", "white", 3, 3000, ["武�
         levels: [1, 2],
         scope: "self",
         when: { byOpponent: true },
-        alsoOnReturn: true,
+        alsoOnReturn: "handOrDeck",
         optional: true,
         revived: { rested: true },
     },

@@ -1752,6 +1752,20 @@ function checkReviveOnDestroyAxes(c: CardData, add: (cardId: string, message: st
                     const unpaid = Object.keys((obj.cost ?? {}) as Record<string, unknown>).filter((k) => k !== "opponentMillCount" && k !== "handDiscardOne")
                     if (unpaid.length > 0) add(c.cardId, `${where} の reviveGroupAll は cost の ${unpaid.join("・")} を払わない（revivePickMany.ts に支払いを足してから使う）`)
                 }
+                // alsoOnReturn は行き先の範囲を必須の値で書く（leave＝手札・手元・デッキ、handOrDeck＝手札・デッキ。Q17032）
+                if ("alsoOnReturn" in obj && obj.alsoOnReturn !== "leave" && obj.alsoOnReturn !== "handOrDeck") {
+                    add(c.cardId, `${where} の alsoOnReturn は "leave" / "handOrDeck" で書くこと（${JSON.stringify(obj.alsoOnReturn)}）`)
+                }
+                // F47-25：alsoVoidCoreToRevived は場に残る形だけ（手札・手元・バーストへ行く形では置く先が無い）
+                if ("alsoVoidCoreToRevived" in obj) {
+                    const revivedKeys = Object.keys((obj.revived ?? {}) as Record<string, unknown>)
+                    if (!(revivedKeys.length === 1 && (revivedKeys[0] === "rested" || revivedKeys[0] === "keepState"))) {
+                        add(c.cardId, `${where} の alsoVoidCoreToRevived は revived が {rested} / {keepState} のときだけ書ける`)
+                    }
+                    if (typeof obj.alsoVoidCoreToRevived !== "number" || obj.alsoVoidCoreToRevived < 1) {
+                        add(c.cardId, `${where} の alsoVoidCoreToRevived は1以上の数で書くこと`)
+                    }
+                }
                 if ("returnOnly" in obj && !("alsoOnReturn" in obj)) {
                     add(c.cardId, `${where} の returnOnly は alsoOnReturn と併用しないと読まれない（死に軸）`)
                 }

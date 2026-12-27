@@ -841,7 +841,7 @@
           "byOpponentEffect": true
         },
         "alsoOnVanishByOpponent": true,
-        "alsoOnReturn": true,
+        "alsoOnReturn": "leave",
         "optional": true,
         "cost": {
           "voidOneToSelf": true
