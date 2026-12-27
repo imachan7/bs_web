@@ -800,14 +800,18 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
     assert(fired > 0, "fieldEvent のエントリが1件以上発揮した")
     // 動かなかったエントリは基準と比べ、増えたら落とす。組めない場面を黙って飛ばすと、
     // データの移行で発火しなくなっても smoke が全緑のままになる（2026-10-31 に実際に28件）。
-    // 基準の更新は FIRE_BASELINE_UPDATE=1 npx tsx scripts/smoke/part197.ts
+    // 基準に足すのは FIRE_BASELINE_UPDATE=1 npx tsx scripts/smoke/part197.ts
     const baselinePath = path.join(__dirname, "..", "..", "data", "fieldevent-fire-baseline.json")
     // 山札・手札の中身で動くかが変わる（createGame のシャッフルは Math.random）ので基準の比較から外す
     const DECK_DEPENDENT = new Set(["BS09-064-e1", "BS12-072-e2"])
     const now = [...new Set(notFired)].filter((id) => !DECK_DEPENDENT.has(id)).sort()
     if (process.env["FIRE_BASELINE_UPDATE"] === "1") {
-        fs.writeFileSync(baselinePath, JSON.stringify(now, null, 2) + "\n")
-        console.log(`  基準を更新しました（${now.length}件）`)
+        // 足すだけにする。1回の実行で「動いた」効果も、手札・山札しだいで次は動かないことがあり、減らすと CI がときどき落ちる
+        // （12-16・12-27 に作り直して100件以上消えた）。減らすのは、直したカードの行を手で消す
+        const base = [...new Set<string>(JSON.parse(fs.readFileSync(baselinePath, "utf8")))]
+        const added = now.filter((id) => !base.includes(id))
+        fs.writeFileSync(baselinePath, JSON.stringify([...base, ...added], null, 2) + "\n")
+        console.log(`  基準に${added.length}件を足しました（${added.join(" ")}）`)
     } else {
         const base = new Set<string>(JSON.parse(fs.readFileSync(baselinePath, "utf8")))
         const added = now.filter((id) => !base.has(id))
