@@ -20,6 +20,7 @@ import { findInstanceAnywhere, getCard, log, opponentOf, pushSameEffectContinuat
 import { gatePickedTargets, pickTargets } from "../pickTargets"
 import { costPayPlan, countEffectCounter, destroyCombinedBraves, payAutoPlan, recordTimed, findSpiritAny, flushBounces, markBounce, placeBurst, requestChoice, resistanceAgainst, resolveAction, summonFreeFromHandIndex, summonFreeFromTrashIndex, tryInteractiveCardChoice, requestCardChoice } from "../EffectModules"
 import { moveCardCandidates } from "./moveCards"
+import { handGainDenial } from "../handGate"
 import { flushSummonBatch, startSummonBatch } from "../summon"
 import { summonExhaustedAfterMods } from "../keywords/keywordReveal"
 import { destroyBraveHostCandidates, destroyableBravesOfHost, gateBraveTargets } from "../braveTargetGate"
@@ -1563,7 +1564,7 @@ const tegamotoNegateDecideHandler: ActionHandler<"tegamotoNegateDecide"> = (ctx,
         return
     }
     const defender = state.players[found.pid]
-    if (chosenCardIndex !== undefined && chosenCardIndex < defender.tegamoto.length) {
+    if (chosenCardIndex !== undefined && chosenCardIndex < defender.tegamoto.length && !handGainDenial(state, { pid: found.pid, from: "tegamoto", cause: "effect" })) {
         const [cardId] = defender.tegamoto.splice(chosenCardIndex, 1)
         if (cardId !== undefined) {
             defender.hand.push(cardId)
