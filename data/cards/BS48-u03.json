@@ -1,0 +1,960 @@
+[
+  {
+    "cardId": "BS48-047",
+    "name": "セフェル",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 2,
+    "reduction": [
+      "yellow"
+    ],
+    "family": [
+      "想獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 3000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分のデッキを上から1枚オープンできる。\nそのカードが系統：「想獣」を持つとき、手札に加える。\nそれ以外はデッキの上か下に戻す。\nその後、このスピリットが効果で召喚されていたら、自分はデッキから1枚ドローする。",
+    "effects": [
+      {
+        "id": "BS48-047-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "if",
+              "optional": true,
+              "then": {
+                "type": "sequence",
+                "keepScope": true,
+                "actions": [
+                  {
+                    "type": "revealOpen",
+                    "count": 1
+                  },
+                  {
+                    "type": "moveCards",
+                    "from": "revealed",
+                    "dest": "hand",
+                    "count": 1,
+                    "pick": {
+                      "family": "想獣"
+                    }
+                  },
+                  {
+                    "type": "moveCards",
+                    "from": "revealed",
+                    "dest": "deckTopOrBottom",
+                    "count": "all"
+                  }
+                ]
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "selfSummonedByEffect": "any"
+              },
+              "then": {
+                "type": "draw",
+                "count": 1
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS48-050",
+    "name": "神華の妖精シロツメ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "god"
+    ],
+    "family": [
+      "楽族"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2\n自分のフィールドにあるマジックカード1枚につき、系統：「楽族」を持つ自分のスピリットすべてをBP+1000する。\nLv2『このスピリットのアタック時』\nBP0の相手のスピリット/アルティメット1体をデッキの下に戻す。",
+    "effects": [
+      {
+        "id": "BS48-050-e1",
+        "kind": "aura",
+        "levels": [
+          1,
+          2
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "ownAll",
+          "filter": {
+            "family": "楽族"
+          },
+          "amountPer": 1000,
+          "counter": {
+            "ownFieldMagics": {}
+          }
+        }
+      },
+      {
+        "id": "BS48-050-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "return",
+          "to": "deckBottom",
+          "count": 1,
+          "filter": {
+            "maxBp": 0,
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS48-051",
+    "name": "神華の妖精ベラドンナ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "god"
+    ],
+    "family": [
+      "天渡",
+      "楽族"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\nこのターンの間、相手のスピリット2体をBP-5000する。\nこの効果でBP0になったとき破壊する。\nこの効果で破壊したとき、自分のフィールドにあるマジックカード1枚を手札に戻せる。\nLv2･Lv3『お互いのアタックステップ』\n自分のフィールドにマジックカードが置かれたとき、ボイドからコア1個を自分のライフに置く。\nこの効果はターンに1回しか使えない。",
+    "effects": [
+      {
+        "id": "BS48-051-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "bpMinus",
+              "amount": 5000,
+              "count": 2,
+              "onlyRecordNewlyZero": true,
+              "filter": {
+                "kinds": [
+                  "spirit"
+                ]
+              }
+            },
+            {
+              "type": "destroy",
+              "count": 1,
+              "all": true,
+              "filter": {
+                "lastTarget": true,
+                "kinds": [
+                  "spirit"
+                ]
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastDestroyedCount",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "moveCards",
+                "from": "fieldMagic",
+                "dest": "hand",
+                "count": 1,
+                "optional": true
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS48-051-e2",
+        "kind": "fieldEvent",
+        "event": "ownFieldMagicPlaced",
+        "levels": [
+          2,
+          3
+        ],
+        "phase": "attack",
+        "oncePerTurn": true,
+        "onceScope": "name",
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "life",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS48-052",
+    "name": "幻翼獣アケク",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "god"
+    ],
+    "family": [
+      "想獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2\nコスト2/4/6/8の自分のスピリットが相手によってフィールドを離れるとき、自分の手札にある系統：「想獣」を持つスピリットカード1枚を、1コスト支払って召喚できる。\nLv2『自分のアタックステップ』\nコスト2/4/8の自分のスピリットがアタックしているとき、相手は、Lv1のスピリットか、Lv3のアルティメットでしかブロックできない。",
+    "effects": [
+      {
+        "id": "BS48-052-e1",
+        "kind": "fieldEvent",
+        "event": "ownSpiritDestroyed",
+        "levels": [
+          1,
+          2
+        ],
+        "byOpponentOnly": true,
+        "alsoOnVanishByOpponent": true,
+        "alsoOnReturnByOpponent": true,
+        "subjectFilter": {
+          "kinds": [
+            "spirit"
+          ],
+          "cost": {
+            "in": [
+              2,
+              4,
+              6,
+              8
+            ]
+          }
+        },
+        "optional": true,
+        "action": {
+          "type": "moveCards",
+          "from": "hand",
+          "dest": "summon",
+          "pay": {
+            "fixed": 1
+          },
+          "count": 1,
+          "pick": {
+            "cardType": "spirit",
+            "family": "想獣"
+          }
+        }
+      },
+      {
+        "id": "BS48-052-e2a",
+        "kind": "constraintGrant",
+        "levels": [
+          2
+        ],
+        "target": "ownAll",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "filter": {
+          "kinds": [
+            "spirit"
+          ],
+          "cost": {
+            "in": [
+              2,
+              4,
+              8
+            ]
+          }
+        },
+        "constraint": {
+          "type": "unblockableBy",
+          "filter": {
+            "kinds": [
+              "spirit"
+            ],
+            "minLevel": 2
+          }
+        }
+      },
+      {
+        "id": "BS48-052-e2b",
+        "kind": "constraintGrant",
+        "levels": [
+          2
+        ],
+        "target": "ownAll",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "filter": {
+          "kinds": [
+            "spirit"
+          ],
+          "cost": {
+            "in": [
+              2,
+              4,
+              8
+            ]
+          }
+        },
+        "constraint": {
+          "type": "unblockableBy",
+          "filter": {
+            "kinds": [
+              "ultimate"
+            ],
+            "minLevel": 4
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS48-057",
+    "name": "太陽獣セグ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 8,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "god"
+    ],
+    "family": [
+      "界渡",
+      "想獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【バースト：相手の『このスピリット/アルティメットの召喚時』発揮後】\nこのターンの間、Lv1/Lv2の相手のスピリットすべてと、Lv3/Lv4の相手のアルティメットすべてはアタックできない。\nこの効果発揮後、このカードをコストを支払わずに召喚する。\nLv2･Lv3『このスピリットのアタック/ブロック時』\n自分のデッキを上から1枚オープンできる。\nそのカードがコスト2/4のとき、相手のスピリット/アルティメット1体をデッキの下に戻す。\nオープンしたカードは手札に加える。",
+    "effects": [
+      {
+        "id": "BS48-057-e1",
+        "kind": "burst",
+        "event": "opponentSummonEffectResolved",
+        "summonSourceTypes": [
+          "spirit",
+          "ultimate"
+        ],
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "timedEffect",
+              "duration": "turn",
+              "all": true,
+              "side": "opponent",
+              "filter": {
+                "kinds": [
+                  "spirit"
+                ],
+                "level": [
+                  1,
+                  2
+                ]
+              },
+              "content": [
+                {
+                  "type": "cantAttack"
+                }
+              ]
+            },
+            {
+              "type": "timedEffect",
+              "duration": "turn",
+              "all": true,
+              "side": "opponent",
+              "filter": {
+                "kinds": [
+                  "ultimate"
+                ],
+                "level": [
+                  3,
+                  4
+                ]
+              },
+              "content": [
+                {
+                  "type": "cantAttack"
+                }
+              ]
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "summon",
+              "from": "burst"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS48-057-e2a",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": {
+                  "revealed": {
+                    "costIn": [
+                      2,
+                      4
+                    ]
+                  }
+                },
+                "atLeast": 1
+              },
+              "then": {
+                "type": "return",
+                "to": "deckBottom",
+                "count": 1,
+                "filter": {
+                  "kinds": [
+                    "spirit",
+                    "ultimate"
+                  ]
+                }
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "hand",
+              "count": "all"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS48-057-e2b",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "eventTarget": "ignore",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": {
+                  "revealed": {
+                    "costIn": [
+                      2,
+                      4
+                    ]
+                  }
+                },
+                "atLeast": 1
+              },
+              "then": {
+                "type": "return",
+                "to": "deckBottom",
+                "count": 1,
+                "filter": {
+                  "kinds": [
+                    "spirit",
+                    "ultimate"
+                  ]
+                }
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "hand",
+              "count": "all"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS48-070",
+    "name": "エジットの天使長ソプディエル",
+    "type": "ultimate",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 6,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "ultimate"
+    ],
+    "family": [
+      "界渡",
+      "天霊"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 10000
+      },
+      {
+        "level": 4,
+        "cores": 2,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "【召喚条件：自分のライフ6以下】\nLv3･Lv4\nこのアルティメットが相手の効果でフィールドを離れるとき、自分のライフのコア1個をこのアルティメットに置くことで、このアルティメットは同じ状態でフィールドに残る。\n【合体中】Lv4『このアルティメットのアタック時』\n自分のライフのコア1個をこのアルティメットに置くことで、このターンの間、このアルティメットはブロックされない。",
+    "summonConditionText": "自分のライフ6以下",
+    "summonCondition": {
+      "count": "ownLife",
+      "atMost": 6
+    },
+    "effects": [
+      {
+        "id": "BS48-070-e1",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          3,
+          4
+        ],
+        "scope": "self",
+        "when": {
+          "byOpponentEffect": true
+        },
+        "alsoOnVanishByOpponent": true,
+        "alsoOnReturn": "leave",
+        "optional": true,
+        "cost": {
+          "ownLifeOneToSelf": true
+        },
+        "revived": {
+          "keepState": true
+        }
+      },
+      {
+        "id": "BS48-070-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          4
+        ],
+        "whileCombined": true,
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "placeCores",
+            "from": "life",
+            "to": "self",
+            "count": 1
+          },
+          "then": {
+            "type": "timedEffect",
+            "duration": "turn",
+            "target": "self",
+            "content": [
+              {
+                "type": "unblockable"
+              }
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS48-087",
+    "name": "アプロディーテの神華神殿",
+    "type": "nexus",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 1,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "このカードは系統：「天渡」を持つ。\nLv1･Lv2\nフラッシュ『お互いのアタックステップ』\nこのネクサスを疲労させることで、BP0の相手のスピリット/アルティメット1体をデッキの下に戻す。\nLv2『お互いのアタックステップ』\n系統：「楽族」を持つマジックカードを使用したとき、自分はデッキから1枚ドローする。\nこの効果は重複しない。",
+    "nexusKind": "normal",
+    "effects": [
+      {
+        "id": "BS48-087-e1",
+        "kind": "familyGrant",
+        "levels": null,
+        "target": "self",
+        "alsoOutsideField": true,
+        "family": "天渡"
+      },
+      {
+        "id": "BS48-087-e2",
+        "kind": "activated",
+        "levels": [
+          1,
+          2
+        ],
+        "timing": "flash",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "exhaust",
+            "target": "self"
+          },
+          "then": {
+            "type": "return",
+            "to": "deckBottom",
+            "count": 1,
+            "filter": {
+              "maxBp": 0,
+              "kinds": [
+                "spirit",
+                "ultimate"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "id": "BS48-087-e3",
+        "kind": "fieldEvent",
+        "event": "ownMagicUsed",
+        "levels": [
+          2
+        ],
+        "phase": "attack",
+        "magicPick": {
+          "family": "楽族"
+        },
+        "uniqueByName": true,
+        "action": {
+          "type": "draw",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS48-RV005",
+    "name": "幻獣神姫エキドゥナ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 6,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "god"
+    ],
+    "family": [
+      "天渡",
+      "楽族",
+      "想獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 11000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3【神聖命】『このスピリットのアタック時』\nボイドからコア1個を自分のライフに置く。\nその後、自分のライフが3以下のとき、ターンに1回、このスピリットは回復する。\nLv2･Lv3『お互いのアタックステップ』\n系統：「楽族」/「想獣」を持つ自分のスピリットすべては、相手の効果で破壊されたとき、疲労状態でフィールドに残ることができる。\nLv3『お互いのアタックステップ』\nターンに1回、自分の手札にある系統：「楽族」を持つマジックカード1枚を、コストを支払わずに使用できる。",
+    "effects": [
+      {
+        "id": "BS48-RV005-e1",
+        "kind": "triggered",
+        "keyword": "shinseimei",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "placeCores",
+              "from": "void",
+              "to": "life",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "ownLife",
+                "atMost": 3
+              },
+              "oncePerTurn": "BS48-RV005-e1",
+              "then": {
+                "type": "refresh",
+                "target": "self"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS48-RV005-e2",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          2,
+          3
+        ],
+        "scope": "ownAll",
+        "perDestroyed": true,
+        "filter": {
+          "kinds": [
+            "spirit"
+          ],
+          "family": [
+            "楽族",
+            "想獣"
+          ]
+        },
+        "when": {
+          "byOpponentEffect": true
+        },
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "revived": {
+          "rested": true
+        },
+        "optional": true
+      },
+      {
+        "id": "BS48-RV005-e3",
+        "kind": "activated",
+        "levels": [
+          3
+        ],
+        "timing": "flash",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "oncePerTurn": true,
+        "action": {
+          "type": "magicFreeUseFromHandOrTegamoto",
+          "handOnly": true,
+          "familyFilter": "楽族"
+        }
+      }
+    ]
+  }
+]
