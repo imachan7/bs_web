@@ -20,6 +20,18 @@ export interface KourinThisTurnRecord {
     cardId: string // 重ねたカード
 }
 
+// まるごと置き換え（kind:"profileAsGrant"。BSC32-027 ライラ・エイプリル Lv2）の写し。
+// 欄は全部必須。変えないもの（効果の記述・チーム・バースト状態・braveKind の制限・手札とトラッシュ）はここに入れない
+export interface ProfileAs {
+    kind: CardType
+    colors: Color[]
+    cost: number
+    name: string
+    families: string[]
+    levels: LevelDef[]
+    symbols: SymbolMark[]
+}
+
 // 盤面インスタンス（可変）。data.md 6.2 に対応
 export interface CardInstance {
     instanceId: string
@@ -194,6 +206,7 @@ export interface CardInstance {
     treatedAsVanillaContinuous?: boolean // 継続付与された「カードに効果の記述を持たないスピリットとしても扱う」（kind:"vanillaAsGrant"）。
     // EffectModules.refreshLevelAsOverrides が毎回全消去→再構築し、instIsVanilla が参照する（BS04スイッチヒッター）
     hasCombinedBraveEffects?: true // 効果の記述を持つブレイヴと合体している（同上。matchesWithout で自ブレイヴ分を一時除外する）
+    profileAsContinuous?: ProfileAs // まるごと置き換えの写し（kind:"profileAsGrant"）。refreshLevelAsOverrides が毎回全消去→再構築し、instKind・instFamilies・instLevels が読む。色・名前・シンボル・コスト・BP・効果無効は既存の写し（colorOverrideContinuous 等）にも同じ値を書く
     effectsDisabledContinuous?: boolean // このスピリットが持つ効果すべてを発揮させない（kind:"spiritEffectsDisabledGrant"）。
     // EffectModules.refreshLevelAsOverrides が毎回全消去→再構築し、shared/rules の effectSources・activeConstraints・
     // spiritHasKeyword と EffectModules.fireTrigger が参照する（BS07ルナースラッシュ）
