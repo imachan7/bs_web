@@ -7772,7 +7772,7 @@
      "discardUnderOne": true
     },
     "optional": true,
-    "alsoOnReturn": true
+    "alsoOnReturn": "handOrDeck"
    },
    {
     "id": "BS19-X02-e3",

@@ -4,10 +4,11 @@
 // ここは解決中の効果の記録（currentEffectSource）を渡す薄い包みと、場に残る処理（副作用）だけ
 import { restedByKind } from "../../../shared/rules/braveKind"
 import { bounceDenial as sharedBounceDenial, type BounceTo } from "../../../shared/rules/bounceGate"
+import { effectSources, matchesTarget } from "../../../shared/rules"
 import { entryActive } from "../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../shared/coverage"
 import { trashUnderCards } from "./zones/underCards"
-import type { CardInstance, GameState, PlayerId } from "../type"
+import type { CardInstance, EffectDef, GameState, PlayerId } from "../type"
 import { currentLevel, getCard, log } from "./GameState"
 import { resolveAction } from "./EffectModules"
 
@@ -19,14 +20,33 @@ export function bounceDenial(state: GameState, ownerPid: PlayerId, target: CardI
     return sharedBounceDenial(state, ownerPid, target, to, asEffect, state.currentEffectSource)
 }
 
-// kind:"reviveOnDestroy".alsoOnReturn（PX13-01〜05）：相手の効果で手札・デッキに戻るとき、
-// 無償・強制（optional でない）のものは markBounce で即座に場に残す。
+type ReviveEffect = Extract<EffectDef, { kind: "reviveOnDestroy" }>
+
+// alsoOnReturn の値が行き先を含むか（leave＝手札・手元・デッキ、handOrDeck＝手札・デッキだけ。Q17032）
+export function alsoOnReturnCovers(effect: ReviveEffect, to: string): boolean {
+    if (effect.alsoOnReturn === undefined) return false
+    return to !== "tegamoto" || effect.alsoOnReturn === "leave"
+}
+
+// kind:"reviveOnDestroy".alsoOnReturn：相手の効果で戻るとき、無償・強制（optional でない）のものは
+// markBounce で即座に場に残す（PX13-01〜05・BS41-RV009・BS47-057）。
+// 行き先は alsoOnReturn の値で決まる（leave＝手札・手元・デッキ、handOrDeck＝手札・デッキ。Q17032）。
 // optional:true のもの（BS19-X02・BS41-030）はいったん戻る待機に入れ、flushBounces の先頭で bounceStayChoice.ts が持ち主に確認する
-export function reviveOnReturnStay(state: GameState, ownerPid: PlayerId, target: CardInstance): boolean {
-    const level = currentLevel(target).level
+export function reviveOnReturnStay(state: GameState, ownerPid: PlayerId, target: CardInstance, to: string): boolean {
+    const candidates: { source: CardInstance; effect: ReviveEffect }[] = []
     for (const effect of getCard(target.cardId).effects) {
-        if (effect.kind !== "reviveOnDestroy" || effect.alsoOnReturn !== true || effect.optional === true || effect.scope !== "self") continue
-        if (!entryActive(state, ownerPid, target, effect, level)) continue
+        if (effect.kind === "reviveOnDestroy" && effect.scope === "self") candidates.push({ source: target, effect })
+    }
+    for (const source of effectSources(state, ownerPid)) {
+        for (const effect of getCard(source.cardId).effects) {
+            if (effect.kind === "reviveOnDestroy" && effect.scope === "ownAll") candidates.push({ source, effect })
+        }
+    }
+    for (const { source, effect } of candidates) {
+        if (effect.optional === true || !alsoOnReturnCovers(effect, to)) continue
+        if (!entryActive(state, ownerPid, source, effect, currentLevel(source).level)) continue
+        const isIncludedSelf = effect.includeSelf === true && source.instanceId === target.instanceId
+        if (effect.scope === "ownAll" && !isIncludedSelf && !matchesTarget(state, ownerPid, target, effect.filter, source.instanceId)) continue
         // cost が無い形（PX13 共通）は無償で残る。discardUnderOne 以外のコスト形は戻しでは払えないので不発
         if (effect.cost !== undefined && effect.cost.discardUnderOne !== true) continue
         if (effect.cost?.discardUnderOne === true && (target.underCards?.length ?? 0) < 1) continue
@@ -34,9 +54,10 @@ export function reviveOnReturnStay(state: GameState, ownerPid: PlayerId, target:
         if (effect.cost?.discardUnderOne === true) trashUnderCards(state, ownerPid, target, 1)
         if ("rested" in effect.revived) target.isRested = restedByKind(target.cardId, effect.revived.rested)
         const stayed = "rested" in effect.revived ? (effect.revived.rested ? "疲労" : "回復") + "状態でフィールドに残った" : "フィールドに残った"
-        log(state, `${state.players[ownerPid].name}の${getCard(target.cardId).name}は、手札/デッキに戻る代わりに${stayed}。`)
+        const dest = to === "tegamoto" ? "手元に置かれる" : "手札/デッキに戻る"
+        log(state, `${state.players[ownerPid].name}の${getCard(target.cardId).name}は、${dest}代わりに${stayed}。`)
         // BS41-RV009-3：破壊のときと同じく、残った直後に then を解決する
-        if (effect.then) resolveAction(state, ownerPid, target, effect.then)
+        if (effect.then) resolveAction(state, ownerPid, source, effect.then)
         return true
     }
     return false

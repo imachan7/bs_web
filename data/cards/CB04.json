@@ -6812,7 +6812,7 @@
         "when": {
           "byOpponent": true
         },
-        "alsoOnReturn": true,
+        "alsoOnReturn": "leave",
         "alsoOnVanishByOpponent": true,
         "optional": true,
         "revived": {

@@ -211,7 +211,7 @@
           "byOpponentEffect": true
         },
         "alsoOnVanishByOpponent": true,
-        "alsoOnReturn": true,
+        "alsoOnReturn": "leave",
         "revived": {
           "rested": true
         }
