@@ -166,7 +166,15 @@ export function runReviveThen(
     if (!effect?.then) return
     if (effect.thenOnlyIfSourceOnField && (!sourceInstanceId || !isOnFieldAnyZone(state.players[ownerPid], sourceInstanceId))) return
     if (effect.thenOnlyIfSourceSelf && (!sourceInstanceId || inst.instanceId !== sourceInstanceId)) return
-    resolveAction(state, ownerPid, inst, effect.then)
+    const p = state.players[ownerPid]
+    const source =
+        sourceInstanceId !== undefined
+            ? p.field.spirits.find((s) => s.instanceId === sourceInstanceId) ??
+              p.field.ultimates.find((s) => s.instanceId === sourceInstanceId) ??
+              p.field.nexuses.find((s) => s.instanceId === sourceInstanceId) ??
+              p.field.grandwalkers.find((s) => s.instanceId === sourceInstanceId)
+            : undefined
+    resolveAction(state, ownerPid, source ?? inst, effect.then)
 }
 
 // F45-17（BS45-X04）・G45-8（BS45-035）：reviveOnDestroy.cost.summonSpiritFromHand で召喚できる手札スピリットの添字一覧。
