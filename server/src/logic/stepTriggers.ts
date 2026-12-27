@@ -231,7 +231,8 @@ export function fireStepTriggers(
     for (const pid of order) {
         const player = state.players[pid]
         const instances = [...battlers(player), ...nexusInstances(player)]
-        const lentSources = effectSources(state, pid).filter((inst) => isVirtualSource(inst))
+        // フィールドに置いたマジック（CB07-057「『自分のエンドステップ』に〜このカードを破棄する」）も発生源
+        const lentSources = effectSources(state, pid).filter((inst) => isVirtualSource(inst) || player.field.magics.includes(inst))
         // 合体中のブレイヴの【合体時】ステップ効果・マジックの貸し出しステップ効果（BS44-092 等）も発火させる
         for (const inst of [...instances, ...player.field.combinedBraves, ...lentSources]) {
             const card = getCard(inst.cardId)

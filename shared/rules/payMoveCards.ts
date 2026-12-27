@@ -9,6 +9,7 @@ import { cardSelfImmuneInZone } from "./cardSelfImmunity"
 import { canDiscardHand } from "./constraints"
 import { grandwalkerPaySources, isEffectPayPaid } from "./effectPay"
 import { handGainDenial, ownHandDiscardModFor } from "./handGate"
+import { handImmuneFor } from "./handImmunity"
 import { keywordSummonPayRewrite, keywordSummonPayRewriteKeyword } from "./keywordSummonPayRewrite"
 import { battlers, isTrashCardProtected } from "./level"
 import { fchangeCostAs, isTrashReturnToDeckBlocked, placeDenial, summonDenial } from "./summonGate"
@@ -130,6 +131,8 @@ export function moveCardsPayableShared(
     if (action.upTo && !hasMinCount && (action.count === "all" || !(action.dest === "summon" || action.dest === "placeNexus" || action.dest === "cast"))) {
         return action.count === "all"
     }
+    // 相手の手札が効果を受けない間は払えない（CB07-040 Q13494：破棄できず、else のドローになる）
+    if (action.from === "hand" && action.side === "opponent" && handImmuneFor(board, opponentOf(owner), srcType)) return false
     if (action.from === "hand" && action.dest === "trash" && action.alsoFrom === undefined && !canDiscardHand(board, action.side === "opponent" ? opponentOf(owner) : owner)) return false
     const gwPay = grandwalkerPaySources(board, owner, action.pay)
     if (gwPay !== null && gwPay.length === 0) return false

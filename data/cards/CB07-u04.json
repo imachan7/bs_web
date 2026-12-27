@@ -664,7 +664,7 @@
               {
                 "type": "if",
                 "cond": {
-                  "lastTargetMatches": {
+                  "lastBuffed": {
                     "minBp": 10000
                   }
                 },
@@ -803,7 +803,7 @@
               {
                 "type": "if",
                 "cond": {
-                  "lastTargetMatches": {
+                  "lastBuffed": {
                     "minBp": 10000
                   }
                 },
@@ -811,7 +811,7 @@
                   "type": "refresh",
                   "count": 1,
                   "filter": {
-                    "lastTarget": true
+                    "lastBpBuffTarget": true
                   },
                   "oncePerTargetPerTurn": true
                 }
@@ -943,7 +943,6 @@
               {
                 "type": "timedEffect",
                 "duration": "turn",
-                "target": "lastTargets",
                 "whileTargetMatches": {
                   "minBp": 10000
                 },
@@ -960,7 +959,12 @@
                       ]
                     }
                   }
-                ]
+                ],
+                "side": "own",
+                "count": 1,
+                "filter": {
+                  "lastBpBuffTarget": true
+                }
               }
             ]
           }

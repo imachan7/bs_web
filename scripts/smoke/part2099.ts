@@ -5,13 +5,15 @@ import {
     createGame as rawCreateGame,
     createInstance as rawCreateInstance,
     effectiveBp,
+    enableSoulCore,
     getCard,
     handleAction,
+    resolveAction,
 } from "./helpers"
-import { toAttackPhase, advancePhase } from "../../server/src/logic/PhaseManager"
+import { endTurn, toAttackPhase } from "../../server/src/logic/PhaseManager"
 import { canBlock } from "../../shared/block"
 import { handUsageOptions } from "../../shared/rules/handUsage"
-import { canKourinOnto } from "../../shared/rules/kourin"
+import { kourinCheckCard } from "../../shared/rules/kourin"
 import { summonDenial as sharedSummonDenial } from "../../shared/rules/summonGate"
 import { summonDenial as serverSummonDenial } from "../../server/src/logic/summonGate"
 import { effectiveCost } from "../../shared/cost"
@@ -41,7 +43,8 @@ const POISON_SHOOT = "BS01-129" // 紫マジック（コア1個リザーブへ�
 const TRASH_TO_DECK = "BS04-105" // トラッシュのスピリット5枚をデッキ下に戻すマジック
 const BUSTER_DRAGON = "BS10-061" // 機竜ブレイヴ
 const NO_SUMMON_NEXUS = "SD03-014" // スピリット/ネクサス/マジックの効果でスピリット召喚不可
-const NO_KOURIN_SP = "CB05-055" // 相手ターン中お互い《煌臨》不可
+const NO_KOURIN_SP = "CB05-055" // ダークタワー：『相手のターン』お互い《煌臨》不可
+const OTAMAMON = "CB02-044" // オタマモン Lv2：『相手のメインステップ』相手は効果でコストを支払わずにスピリットを召喚できない
 
 function createGame() {
     const s = rawCreateGame("g2099", { p1: "P1", p2: "P2" }, { p1: { [VANILLA]: 30 }, p2: { [VANILLA]: 30 } })
@@ -108,7 +111,7 @@ function declineChoice(state: ReturnType<typeof createGame>) {
         return
     }
     assert(ch!.optional === true, `辞退できる選択待ちであること（options=${JSON.stringify(ch!.options)}）`)
-    const err = handleAction(state, ch!.pid, { type: "resolveChoice", skip: true })
+    const err = handleAction(state, ch!.pid, { type: "resolveChoice" })
     assert(err === null, `スキップ辞退が通ること: ${err}`)
 }
 
@@ -307,7 +310,7 @@ function testCaturamon() {
         const s = createGame()
         const catura = inst(CATURAMON, 3) // Lv2
         const mihira = inst(MIHIRAMON, 1)
-        mihira.rested = true
+        mihira.isRested = true
         s.players.p1.field.spirits.push(catura, mihira)
         s.players.p1.hand = []
         s.players.p2.hand = [VANILLA, GROWMON]
@@ -319,7 +322,7 @@ function testCaturamon() {
         resolveAll(s)
         assert(s.players.p2.hand.length === 1, "相手の手札が1枚破棄されていること")
         assert(s.players.p1.hand.length === 0, "相手が破棄したので自分はドローしないこと")
-        assert(!catura.rested || !mihira.rested, "相手の手札が減少したことでLv2効果により完全体スピリットが回復すること")
+        assert(!catura.isRested || !mihira.isRested, "相手の手札が減少したことでLv2効果により完全体スピリットが回復すること")
     }
 
     // 3b: アタック時：相手が破棄を辞退→相手手札変わらず、自分が1ドロー
@@ -358,15 +361,7 @@ function testCaturamon() {
         s.players.p1.field.spirits.push(catura)
         s.players.p1.hand = []
         s.players.p2.hand = [VANILLA]
-        s.timedEffects.push({
-            id: "test-hand-immune",
-            owner: "p2",
-            target: { kind: "player", pid: "p2" },
-            content: [{ type: "playerRule", rule: "handImmune" }],
-            duration: "turn",
-            createdTurn: s.turn,
-            createdPhase: s.phase,
-        })
+        s.players.p2.field.nexuses.push(inst("BS20-070", 0)) // 鏡面世界への入口：手札は相手の効果を受けない
         toAttackPhase(s)
         assert(handleAction(s, "p1", { type: "attack", instanceId: catura.instanceId }) === null, "チャツラモンアタック(相手手札保護)")
         resolveAll(s)
@@ -429,7 +424,7 @@ function testRedCard() {
         assert(s.players.p1.field.magics.some((m) => m.cardId === RED_CARD), "レッドカードがフィールドに置かれていること")
         // 成長期〜究極体がいない状態でエンドステップへ
         s.phase = "attack"
-        advancePhase(s) // end
+        endTurn(s)
         resolveAll(s)
         assert(!s.players.p1.field.magics.some((m) => m.cardId === RED_CARD), "成長期〜究極体がいなければ自エンドステップに破棄されること")
         assert(s.players.p1.trashCards.includes(RED_CARD), "破棄されたレッドカードがトラッシュにあること")
@@ -442,7 +437,7 @@ function testRedCard() {
         assert(handleAction(s, "p1", { type: "castMagic", handIndex: 0 }) === null, "レッドカードメイン使用(成長期あり)")
         resolveAll(s)
         s.phase = "attack"
-        advancePhase(s) // end
+        endTurn(s)
         resolveAll(s)
         assert(s.players.p1.field.magics.some((m) => m.cardId === RED_CARD), "成長期がいれば自エンドステップでもフィールドに残ること")
     }
@@ -467,37 +462,42 @@ function testRedCard() {
         s.players.p1.field.magics.push(inst(RED_CARD, 0))
         // 相手の「効果でスピリットを召喚できない」(SD03-014) と「《煌臨》できない」(CB05-055)
         s.players.p2.field.nexuses.push(inst(NO_SUMMON_NEXUS, 1))
-        s.players.p2.field.spirits.push(inst(NO_KOURIN_SP, 1))
-        // 相手の「コスト3/4/5を手札から召喚できない」(CB07-058 相当の timedEffect)
-        s.timedEffects.push({
-            id: "test-cant-summon-cost",
-            owner: "p2",
-            target: { kind: "player", pid: "p1" },
-            content: [{ type: "playerRule", rule: "cantSummonByCost", costs: [3, 4, 5] }],
-            duration: "untilOwnerNextStart",
-            createdTurn: s.turn,
-            createdPhase: s.phase,
-            sourceType: "magic",
-            sourceColors: ["red"],
-        })
-        assert(sharedSummonDenial(s, "p1", getCard(GUILMON), { byEffect: true, free: false }) === null, "共有summonDenial: レッドカードにより相手の召喚不可が無効化されること")
-        assert(serverSummonDenial(s, "p1", getCard(GUILMON), { byEffect: true, free: false }) === null, "サーバーsummonDenial: レッドカードにより相手の召喚不可が無効化されること")
+        s.players.p2.field.nexuses.push(inst(NO_KOURIN_SP, 1))
+        assert(sharedSummonDenial(s, { pid: "p1", cardId: GUILMON, from: "hand", cause: "effect" }, { instanceId: null, type: "spirit", colors: ["red"], ownerPid: "p1" } as never) === null, "共有summonDenial: レッドカードにより相手の召喚不可が無効化されること")
+        assert(serverSummonDenial(s, { pid: "p1", cardId: GUILMON, from: "hand", cause: "effect", effectSource: { instanceId: null, type: "spirit", colors: ["red"], ownerPid: "p1" } as never }) === null, "サーバーsummonDenial: レッドカードにより相手の召喚不可が無効化されること")
         const target = inst(MIHIRAMON, 1) // コスト5
         s.players.p1.field.spirits.push(target)
-        assert(canKourinOnto(s, "p1", getCard(DUKEMON), target), "共有canKourinOnto: レッドカードにより相手の《煌臨》不可が無効化されること")
+        enableSoulCore(s)
+        // 使えるタイミングはこの節の対象ではないので見ない形で渡す
+        const mode = { from: "hand", soul: "asPrinted", condition: "asPrinted", timing: "byEffect" } as const
+        assert(typeof kourinCheckCard(s, "p1", DUKEMON, mode, target.instanceId) !== "string", "共有kourinCheckCard: レッドカードにより相手の《煌臨》不可が無効化されること")
 
-        // Q26277: マジック耐性を持つ相手スピリットの《煌臨》不可は依然として効く
-        const oppNoKourin = s.players.p2.field.spirits[0]!
-        s.timedEffects.push({
-            id: "test-magic-immune",
-            owner: "p2",
-            target: { kind: "instance", instanceId: oppNoKourin.instanceId },
-            content: [{ type: "immune", from: ["magic"] }],
-            duration: "turn",
-            createdTurn: s.turn,
-            createdPhase: s.phase,
-        })
-        assert(!canKourinOnto(s, "p1", getCard(DUKEMON), target), "Q26277: マジック耐性を持つ相手スピリットの《煌臨》不可はレッドカードでも防げないこと")
+        // 動かない場面：レッドカードが無ければ、どちらも止まる
+        s.players.p1.field.magics = []
+        assert(typeof kourinCheckCard(s, "p1", DUKEMON, mode, target.instanceId) === "string", "レッドカードが無ければ《煌臨》できないこと")
+        assert(serverSummonDenial(s, { pid: "p1", cardId: GUILMON, from: "hand", cause: "effect", effectSource: { instanceId: null, type: "spirit", colors: ["red"], ownerPid: "p1" } as never }) !== null, "レッドカードが無ければ効果で召喚できないこと")
+    }
+
+    // 5c-2: Q26277 このマジックの効果を受けない相手のスピリットの「召喚できない」は止められない
+    for (const immune of [false, true]) {
+        const s = createGame()
+        s.players.p1.field.magics.push(inst(RED_CARD, 0))
+        const ota = inst(OTAMAMON, 3)
+        s.players.p2.field.spirits.push(ota)
+        if (immune) resolveAction(s, "p2", ota, { type: "timedEffect", target: "self", duration: "turn", content: [{ type: "immune", against: ["magic"] }] })
+        const denial = serverSummonDenial(s, { pid: "p1", cardId: GUILMON, from: "hand", cause: "effect", effectSource: { instanceId: null, type: "spirit", colors: ["red"], ownerPid: "p1" } as never })
+        assert((denial !== null) === immune, `Q26277: 相手のオタマモンが${immune ? "マジックの効果を受けないなら召喚できないまま" : "普通なら召喚できる"}（${denial ?? "なし"}）`)
+    }
+
+    // 5b-2: お互い、効果でライフに[ソウルコア]以外のコアを置けない。レッドカードが無ければ置ける
+    for (const withCard of [true, false]) {
+        const s = createGame()
+        if (withCard) s.players.p1.field.magics.push(inst(RED_CARD, 0))
+        for (const pid of ["p1", "p2"] as const) {
+            const before = s.players[pid].life
+            resolveAction(s, pid, null, { type: "placeCores", from: "void", to: "life", count: 1 })
+            assert(s.players[pid].life === before + (withCard ? 0 : 1), `レッドカード${withCard ? "あり：ライフは増えない" : "なし：ライフが増える"}（${pid}）`)
+        }
     }
 
     // 5d: フラッシュ：BP+3000
@@ -543,7 +543,7 @@ function testTakato() {
     {
         const s = createGame()
         const gw = inst(TAKATO, 4)
-        const duke = inst(DUKEMON, 1) // Lv1 BP7000 -> +3000 = 10000
+        const duke = inst(DUKEMON, 1) // Lv1 BP9000 -> +3000 = 12000
         const small = inst(VANILLA, 1) // Lv1 BP1000 -> +3000 = 4000
         s.players.p1.field.grandwalkers.push(gw)
         s.players.p1.field.spirits.push(duke, small)
@@ -551,12 +551,12 @@ function testTakato() {
         toAttackPhase(s)
         assert(handleAction(s, "p1", { type: "attack", instanceId: small.instanceId }) === null, "アタック宣言")
         assert(handleAction(s, "p2", { type: "pass" }) === null, "p2パス")
-        // 1回目: デュークモン(BP7000→10000)対象 → 1ドロー
+        // 1回目: デュークモン(BP9000→12000)対象 → 1ドロー
         assert(handleAction(s, "p1", { type: "activateAbility", instanceId: gw.instanceId, effectId: "CB07-CP01-e1" }) === null, "神技起動(デュークモン)")
         assert(s.pendingChoice?.kind === "target", "対象選択が出ること")
         assert(handleAction(s, "p1", { type: "resolveChoice", instanceId: duke.instanceId }) === null, "デュークモンを選択")
         resolveAll(s)
-        assert(effectiveBp(s, "p1", duke) === 10000, "デュークモンのBPが10000になること")
+        assert(effectiveBp(s, "p1", duke) === 12000, "デュークモンのBPが12000になること")
         assert(s.players.p1.hand.length === 1, "BP10000以上で1ドローすること")
         assert(gw.cores === 2, "創界神コアが2減っていること")
         // 2回目: バニラ(BP1000→4000)対象 → ドローなし
@@ -581,14 +581,14 @@ function testTakato() {
         assert(handleAction(s, "p2", { type: "pass" }) === null, "p2パス")
         assert(handleAction(s, "p1", { type: "activateAbility", instanceId: gw.instanceId, effectId: "CB07-CP01-e2" }) !== null, "アタック中のデュークモンがいなければ神域は起動不可")
         assert(handleAction(s, "p1", { type: "pass" }) === null, "p1パス")
-        assert(handleAction(s, "p2", { type: "block", blockerInstanceId: null }) === null, "ライフで受ける")
+        assert(handleAction(s, "p2", { type: "takeLife" }) === null, "ライフで受ける")
         // デュークモンでアタック → 神域起動成功
         assert(handleAction(s, "p1", { type: "attack", instanceId: duke.instanceId }) === null, "デュークモンアタック")
         resolveAll(s)
         assert(handleAction(s, "p2", { type: "pass" }) === null, "p2パス")
         const lifeBefore = s.players.p2.life
         assert(handleAction(s, "p1", { type: "activateAbility", instanceId: gw.instanceId, effectId: "CB07-CP01-e2" }) === null, "松田 啓人の神域起動")
-        resolveAll(s)
+        resolveAll(s, (opts) => opts.at(-1)!) // ライフは最大の2個
         assert(gw.cores === 5, "松田 啓人からコア5個が移動していること")
         assert(duke.cores === 6, "アタック中のデュークモンにコア5個が置かれていること")
         assert(s.players.p2.life === lifeBefore - 2, "相手ライフ2個がリザーブへ置かれていること")
@@ -606,10 +606,10 @@ function testJenrya() {
     {
         const s = createGame()
         const gw = inst(JENRYA, 6)
-        const sp1 = inst(DUKEMON, 1) // BP7000
-        const sp2 = inst(DUKEMON, 1) // BP7000
-        sp1.rested = true
-        sp2.rested = true
+        const sp1 = inst(DUKEMON, 1) // BP9000
+        const sp2 = inst(DUKEMON, 1) // BP9000
+        sp1.isRested = true
+        sp2.isRested = true
         const attacker = inst(VANILLA, 1)
         s.players.p1.field.grandwalkers.push(gw)
         s.players.p1.field.spirits.push(sp1, sp2, attacker)
@@ -620,20 +620,20 @@ function testJenrya() {
         assert(handleAction(s, "p1", { type: "activateAbility", instanceId: gw.instanceId, effectId: "CB07-CP02-e1" }) === null, "神技1回目(sp1)")
         assert(handleAction(s, "p1", { type: "resolveChoice", instanceId: sp1.instanceId }) === null, "sp1選択")
         resolveAll(s)
-        assert(!sp1.rested, "1回目はsp1が回復すること")
+        assert(!sp1.isRested, "1回目はsp1が回復すること")
         // sp1 を再度疲労させ、もう一度 sp1 に神技 → 同一対象はターン1回なので回復しない
-        sp1.rested = true
+        sp1.isRested = true
         assert(handleAction(s, "p2", { type: "pass" }) === null, "p2パス")
         assert(handleAction(s, "p1", { type: "activateAbility", instanceId: gw.instanceId, effectId: "CB07-CP02-e1" }) === null, "神技2回目(sp1再)")
         assert(handleAction(s, "p1", { type: "resolveChoice", instanceId: sp1.instanceId }) === null, "sp1再選択")
         resolveAll(s)
-        assert(sp1.rested, "同じ対象(sp1)は同じターンに2回目は回復しないこと")
+        assert(sp1.isRested, "同じ対象(sp1)は同じターンに2回目は回復しないこと")
         // 3回目: 別対象 sp2 → 回復する
         assert(handleAction(s, "p2", { type: "pass" }) === null, "p2パス")
         assert(handleAction(s, "p1", { type: "activateAbility", instanceId: gw.instanceId, effectId: "CB07-CP02-e1" }) === null, "神技3回目(sp2)")
         assert(handleAction(s, "p1", { type: "resolveChoice", instanceId: sp2.instanceId }) === null, "sp2選択")
         resolveAll(s)
-        assert(!sp2.rested, "別の対象(sp2)は同じターンでも回復すること")
+        assert(!sp2.isRested, "別の対象(sp2)は同じターンでも回復すること")
     }
 
     // 7b: 【神域】Lv2 セントガルゴモンが相手によってフィールドを離れるとき、コア3個をそのスピリットに置いて回復状態で残る
@@ -645,7 +645,7 @@ function testJenrya() {
         try {
             const gw = inst(JENRYA, 5) // Lv2
             const saint = inst(VANILLA, 1) // BP1000
-            saint.rested = true
+            saint.isRested = true
             s.players.p1.field.grandwalkers.push(gw)
             s.players.p1.field.spirits.push(saint)
             s.players.p2.hand = [FLAME_TEMP]
@@ -654,7 +654,7 @@ function testJenrya() {
             assert(handleAction(s, "p2", { type: "castMagic", handIndex: 0 }) === null, "相手がフレイムテンペスト使用")
             resolveAll(s)
             assert(s.players.p1.field.spirits.some((sp) => sp.instanceId === saint.instanceId), "セントガルゴモンがフィールドに残ること")
-            assert(!saint.rested, "回復状態で残ること")
+            assert(!saint.isRested, "回復状態で残ること")
             assert(saint.cores === 4, `李 健良のコア3個がセントガルゴモンに置かれていること (actual=${saint.cores})`)
             assert(gw.cores === 2, `李 健良のコアが3減っていること (actual=${gw.cores})`)
         } finally {
@@ -671,7 +671,7 @@ function testRuki() {
     {
         const s = createGame()
         const gw = inst(RUKI, 4)
-        const duke = inst(DUKEMON, 1) // BP7000 -> +3000 = 10000
+        const duke = inst(DUKEMON, 1) // BP9000 -> +3000 = 12000
         const oppLv2 = inst(GROWMON, 3) // Lv2
         const oppLv1 = inst(VANILLA, 1) // Lv1
         s.players.p1.field.grandwalkers.push(gw)
@@ -683,9 +683,9 @@ function testRuki() {
         assert(handleAction(s, "p2", { type: "pass" }) === null, "p2パス")
         assert(handleAction(s, "p1", { type: "activateAbility", instanceId: gw.instanceId, effectId: "CB07-CP03-e1" }) === null, "牧野 留姫の神技起動")
         resolveAll(s)
-        assert(effectiveBp(s, "p1", duke) === 10000, "BP+3000で10000になること")
-        assert(!canBlock(s, "p2", oppLv2, duke), "BP10000以上の間、Lv2の相手スピリットからブロックされないこと")
-        assert(canBlock(s, "p2", oppLv1, duke), "Lv1の相手スピリットからはブロックできること")
+        assert(effectiveBp(s, "p1", duke) === 12000, "BP+3000で12000になること")
+        assert(canBlock(s, "p2", oppLv2, "p1", duke) !== null, "BP10000以上の間、Lv2の相手スピリットからブロックされないこと")
+        assert(canBlock(s, "p2", oppLv1, "p1", duke) === null, "Lv1の相手スピリットからはブロックできること")
     }
 
     // 8b: 【神域】Lv2 お互いのアタックステップフラッシュ：コア2個をサクヤモンに置くことで、相手のLv1スピリット1体をデッキ下へ
