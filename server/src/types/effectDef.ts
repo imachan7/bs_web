@@ -141,11 +141,8 @@ export type EffectDef =
           cost: { discardSelf: true } | { pay: number; reduction: SymbolMark[] } | { present: true } // pay＝【アクセル：コストN(軽減)】のNと軽減（神シンボル "god" も含む）／present＝手札のこのカードを提示して手札に残したまま解決（【アーマー進化】・【ジョグレス進化】）
           alsoFromTrash?: true // トラッシュからでも使用できる（BS42-XX01-1）
           asSpiritEffect?: true // resolveActionにsrcColors=このカードの色／srcType="spirit"を渡す印
-<<<<<<< HEAD
           colorless?: true // この効果（【チェンジ】等）を解決している間だけこのカードの色を無色として扱う（FCB06-4・CB06-011 Q13292・Q13294）
-=======
           oncePerTurnByName?: true // 「この効果はターンに1回しか使えない」（カード名単位。CB07-014・FCB07-2。magicEffectsUsedByName を共用）
->>>>>>> origin/feat/shinkourin-cards
           action: EffectAction
       }
     | {

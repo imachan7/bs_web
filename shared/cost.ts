@@ -818,11 +818,10 @@ function ownColorlessActive(board: Board, pid: PlayerId, cardData: CardData, tar
 // viaBurst：バーストの発動（「使用」ではない。Q17877）から呼ぶとき true。useOnly の継続効果はそこでは働かない
 export function magicEffectiveColors(board: Board, pid: PlayerId, cardData: CardData, viaBurst?: true): Color[] {
     if (!isMagicCard(cardData, "hand", board, pid)) return cardData.colors
-<<<<<<< HEAD
-    if (effectResolutionColors(cardData, !viaBurst && cardData.effects.some((e) => e.kind === "magic" && e.colorless) ? true : undefined).length === 0) return []
-=======
-    if (!viaBurst && cardData.effects.some((e) => e.kind === "magic" && (e.colorless === true || (typeof e.colorless === "object" && checkAuraCondition(board, pid, e.colorless.condition))))) return []
->>>>>>> origin/feat/shinkourin-cards
+    const colorless =
+        !viaBurst &&
+        cardData.effects.some((e) => e.kind === "magic" && (e.colorless === true || (typeof e.colorless === "object" && checkAuraCondition(board, pid, e.colorless.condition))))
+    if (effectResolutionColors(cardData, colorless ? true : undefined).length === 0) return []
     return ownColorlessActive(board, pid, cardData, "magic", viaBurst) ? [] : cardData.colors
 }
 
