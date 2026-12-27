@@ -14,28 +14,12 @@ import { fireFieldEventTriggers, resolveAction, spiritHasKeyword } from "../../s
 import { beginMagicUse } from "../../server/src/logic/magic/inUse"
 import { decideMagicUsedTriggers, runMagicUsedTriggers } from "../../server/src/logic/magic/usedTriggers"
 import { getCard } from "../../server/src/logic/GameState"
-import { loadAllCards } from "../../data/loadCards"
 import type { Color, Phase } from "../../server/src/type"
 import * as fs from "node:fs"
 import * as path from "node:path"
-import { LABELED_KEYWORDS } from "../../shared/rules/keywordState"
-import type { Keyword } from "../../server/src/type"
 import { matchDateFor } from "./matchDateFor"
+import { CARDS, pickSubjectCard, type CardRow } from "./subjectCard"
 
-interface CardRow {
-    cardId: string
-    name: string
-    type?: string
-    nexusKind?: string
-    cost?: number
-    colors?: string[]
-    family?: string[]
-    team?: string[]
-    effects?: Record<string, unknown>[]
-    levels?: { level?: number; cores: number; bp: number }[]
-    braveCondition?: { minCost?: number }
-}
-const CARDS = loadAllCards() as unknown as CardRow[]
 const coresFor = (c: CardRow, level: number): number =>
     (c.levels?.find((l) => l.level === level) ?? c.levels?.[level - 1])?.cores ?? 1
 const topLevel = (c: CardRow): number => c.levels?.[c.levels.length - 1]?.level ?? c.levels?.length ?? 1
@@ -97,56 +81,6 @@ function snapshot(s: GameState): string {
     parts.push(JSON.stringify(s.timedEffects))
     parts.push(String(s.endAttackStepAfterBattle))
     return parts.join("|")
-}
-
-// 誘発の**主体**（「自分のスピリットが召喚されたとき」のその1体）を、条件を満たすカードから選ぶ
-function pickSubjectCard(entry: Record<string, unknown>, exclude: string): CardRow | undefined {
-    const sf = (entry["subjectFilter"] ?? {}) as Record<string, unknown>
-    const fam = sf["family"] ?? entry["familyFilter"]
-    const wantFams = typeof fam === "string" ? [fam] : Array.isArray(fam) ? (fam as string[]) : []
-    const nm = sf["nameContains"] ?? entry["nameIncludes"]
-    const wantNames = typeof nm === "string" ? [nm] : Array.isArray(nm) ? (nm as string[]) : []
-    const wantExactName = sf["nameIs"] as string | undefined
-    const col = sf["color"] ?? entry["colorFilter"]
-    const wantColors = typeof col === "string" ? [col] : Array.isArray(col) ? (col as string[]) : []
-    const rawKw = sf["keyword"] ?? entry["keywordFilter"]
-    const kw = (Array.isArray(rawKw) ? rawKw[0] : rawKw) as string | undefined
-    const costFilter = (sf["cost"] ?? entry["costFilter"]) as Record<string, unknown> | undefined
-    const maxCost = costFilter?.["max"] as number | undefined
-    const actJson = JSON.stringify(entry["action"] ?? {})
-    // ブレイヴ合体（combineOwnBrave）や合体ブレイヴ数参照（selfBraveCount）は合体条件を満たすコストの主体を選ぶ
-    const minCost = (costFilter?.["min"] as number | undefined) ?? (actJson.includes('"type":"combineOwnBrave"') || actJson.includes('"selfBraveCount"') ? 4 : undefined)
-    const inCosts = costFilter?.["in"] as number[] | undefined
-    // team は直下か anyOf の枝（BSC28-037-e3「プリティアニマルズかアブソリューツ」）
-    const wantTeams = [
-        sf["team"] as string | undefined,
-        ...((sf["anyOf"] as Record<string, unknown>[] | undefined) ?? []).map((b) => b["team"] as string | undefined),
-    ].filter((x): x is string => x !== undefined)
-    // subjectFilter.kinds がスピリットを含まないときは、その種別の札を主体にする（BS30-023-1 はアルティメット限定）
-    const kinds = sf["kinds"] as string[] | undefined
-    const imajinOnly = sf["imajinOnly"] === true
-    const wantTypes = imajinOnly ? ["brave"] : kinds !== undefined && !kinds.includes("spirit") ? kinds : ["spirit"]
-    // subjectFilter.maxBp があるときは Lv1 の BP がそれ以下の札を主体にする（置くコア数も Lv1 に合わせる）
-    const maxBp = sf["maxBp"] as number | undefined
-    const minColors = sf["minColors"] as number | undefined
-    return CARDS.find(
-        (c) =>
-            wantTypes.includes(c.type ?? "") &&
-            (!imajinOnly || (c as { braveSlots?: unknown }).braveSlots !== undefined) &&
-            (maxBp === undefined || (c.levels?.[0]?.bp ?? 999999) <= maxBp) &&
-            (minColors === undefined || (c.colors ?? []).length >= minColors) &&
-            c.cardId !== exclude &&
-            (wantFams.length === 0 || wantFams.some((f) => (c.family ?? []).includes(f))) &&
-            (wantNames.length === 0 || wantNames.some((n) => c.name.includes(n))) &&
-            (wantExactName === undefined || c.name === wantExactName) &&
-            (wantColors.length === 0 || wantColors.some((x) => (c.colors ?? []).includes(x))) &&
-            // ラベルだけのキーワード（【連鎖】など）は、宣言でなく効果エントリの keyword ラベルで持つ
-            (kw === undefined || (c.effects ?? []).some((e) => e["keyword"] === kw && (e["kind"] === "keyword" || LABELED_KEYWORDS.has(kw as Keyword)))) &&
-            (maxCost === undefined || (c.cost ?? 99) <= maxCost) &&
-            (minCost === undefined || (c.cost ?? 0) >= minCost) &&
-            (inCosts === undefined || inCosts.includes(c.cost ?? -1)) &&
-            (wantTeams.length === 0 || wantTeams.some((x) => (c.team ?? []).includes(x))),
-    )
 }
 
 console.log("=== パート197：fieldEvent が、条件を満たした盤面で実際に発揮する ===")
@@ -368,7 +302,7 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
             if (coresNeeded !== undefined) s.players.p1.reserve = Math.max(s.players.p1.reserve, coresNeeded)
             // condition ownFieldNameIncludes（カード名に〜を含む自分の〜がある間。BS46-069-2）は、名前と種別の合うアルティメットを置く
             const nameCond = (entry["condition"] as { ownFieldNameIncludes?: { nameContains: string; kinds: string[] } } | undefined)?.ownFieldNameIncludes
-            const nameHolder = nameCond === undefined ? undefined : loadAllCards().find((c) => c.type === "ultimate" && nameCond.kinds.includes("ultimate") && c.name.includes(nameCond.nameContains))
+            const nameHolder = nameCond === undefined ? undefined : CARDS.find((c) => c.type === "ultimate" && nameCond.kinds.includes("ultimate") && c.name.includes(nameCond.nameContains))
             if (nameHolder) s.players.p1.field.ultimates.push(createInstance(nameHolder.cardId, 1, 3))
             // placeCores from:"trash"（BS33-060-1）はトラッシュにコアが無いと何も動かない
             if (JSON.stringify(entry["action"] ?? {}).includes('"type":"placeCores"') && JSON.stringify(entry["action"] ?? {}).includes('"from":"trash"')) {
@@ -800,14 +734,18 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
     assert(fired > 0, "fieldEvent のエントリが1件以上発揮した")
     // 動かなかったエントリは基準と比べ、増えたら落とす。組めない場面を黙って飛ばすと、
     // データの移行で発火しなくなっても smoke が全緑のままになる（2026-10-31 に実際に28件）。
-    // 基準の更新は FIRE_BASELINE_UPDATE=1 npx tsx scripts/smoke/part197.ts
+    // 基準に足すのは FIRE_BASELINE_UPDATE=1 npx tsx scripts/smoke/part197.ts
     const baselinePath = path.join(__dirname, "..", "..", "data", "fieldevent-fire-baseline.json")
     // 山札・手札の中身で動くかが変わる（createGame のシャッフルは Math.random）ので基準の比較から外す
     const DECK_DEPENDENT = new Set(["BS09-064-e1", "BS12-072-e2"])
     const now = [...new Set(notFired)].filter((id) => !DECK_DEPENDENT.has(id)).sort()
     if (process.env["FIRE_BASELINE_UPDATE"] === "1") {
-        fs.writeFileSync(baselinePath, JSON.stringify(now, null, 2) + "\n")
-        console.log(`  基準を更新しました（${now.length}件）`)
+        // 足すだけにする。1回の実行で「動いた」効果も、手札・山札しだいで次は動かないことがあり、減らすと CI がときどき落ちる
+        // （12-16・12-27 に作り直して100件以上消えた）。減らすのは、直したカードの行を手で消す
+        const base = [...new Set<string>(JSON.parse(fs.readFileSync(baselinePath, "utf8")))]
+        const added = now.filter((id) => !base.includes(id))
+        fs.writeFileSync(baselinePath, JSON.stringify([...base, ...added], null, 2) + "\n")
+        console.log(`  基準に${added.length}件を足しました（${added.join(" ")}）`)
     } else {
         const base = new Set<string>(JSON.parse(fs.readFileSync(baselinePath, "utf8")))
         const added = now.filter((id) => !base.has(id))

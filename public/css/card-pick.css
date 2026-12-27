@@ -89,6 +89,9 @@
 #game .card-pick-card > .card-pick-back { display: block; width: 100%; height: 100%; padding: 4px; text-align: left; cursor: inherit; }
 #game .card-pick-card > .card-pick-back { padding: 0; border-radius: 6px; }
 #game .card-pick-card.is-off > :is(.reveal-card, .card-pick-back) { opacity: 0.38; }
+/* オープンした中から動かし終えたカード。行き先の印を金で出し、選べる残りと見分ける */
+#game .card-pick-card.is-taken > .reveal-card { opacity: 0.6; }
+#game .card-pick-card.is-taken > .card-pick-zone { background: #d9a441; color: #14110a; font-size: 12px; line-height: 18px; }
 #game :is(#choice-options, #card-pick-watch) .card-pick-card.is-focus { outline: 2px solid #4fb3d9; }
 #game :is(#choice-options, #card-pick-watch) .card-pick-card.is-picked { outline: 3px solid #fff; }
 #game .card-pick-mark {
