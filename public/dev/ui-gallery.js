@@ -8909,6 +8909,92 @@ SCENES.push({
   },
 })
 
+// BSC33-X03/X04/X05（#2125 C-18/C-19/C-20）の点検場面
+// 召喚の支払いシート→対象選択→確認までを押し切る共通ドライバ。
+// declare があれば支払い個数の宣言でそのボタンを押す（X04）
+async function driveBsc33(c, done, declare) {
+  let declared = !declare
+  for (let i = 0; i < 28; i++) {
+    if (done() && ![...c.A.querySelectorAll("#choice-options button")].some(vis)) return declared
+    if (!declared) {
+      const btn = [...c.A.querySelectorAll("#choice-options button")].find((e) => vis(e) && (e.textContent || "").trim() === declare)
+      if (btn) { btn.click(); await sleep(700); declared = true; continue }
+    }
+    // 置くコアの段（−／＋と召喚）では、先に＋で1個置いてから召喚を押す
+    if (!c.__bsc33plus && [...c.A.querySelectorAll("#choice-options .pay-sheet button")].some((b) => vis(b) && (b.textContent || "").trim() === "召喚")) {
+      c.__bsc33plus = true
+      if (await pressOpt(c.A, "＋", 400)) continue
+    }
+    const sheetBtns = [...c.A.querySelectorAll("#choice-options .pay-sheet button")].filter((b) => vis(b) && !b.disabled)
+    const primary = sheetBtns.find((b) => ["召喚", "確定", "次へ", "この支払いで確定", "決定"].includes((b.textContent || "").trim()))
+    if (primary) { await press(c.A, (primary.textContent || "").trim(), 900); continue }
+    if (c.A.querySelector("#choice-options .pay-sheet")) { if (await pressOpt(c.A, "＋", 300)) continue }
+    const target = [...c.A.querySelectorAll("#opp-spirits .card.targetable, #my-spirits .card.targetable, #my-grandwalkers .card.targetable")].find(vis)
+    if (target && !c.A.querySelector("#choice-options .pay-sheet")) { target.click(); await sleep(700); continue }
+    if (!(await acceptChoice(c.A))) await sleep(400)
+  }
+  return declared
+}
+const onMyField = (c, cardId) => [...c.A.querySelectorAll("#my-spirits .card")].some((e) => e.dataset.cardId === cardId || (e.textContent || "").includes(cardId))
+SCENES.push({
+  id: "bsc33x03NoHandGain",
+  name: "44 BSC33-X03 召喚時：デッキ上へ戻し、プロデューサー創界神のコア3個を払う確認",
+  board: () => ({
+    // プロデューサー創界神（BSC33-CP01/CP02）は未実装のため、画像のある黄創界神の cardId を借りて名前だけ差し替える
+    debugCards: [{
+      cardId: "BSC32-028", name: "プロデューサーアレックス", type: "nexus", nexusKind: "grandwalker",
+      colors: ["yellow"], cost: 0, reduction: [], symbol: ["yellow"], family: ["創界神"],
+      levels: [{ level: 1, cores: 0, bp: 0 }, { level: 2, cores: 3, bp: 0 }], effects: [],
+      oracle: { targets: [{ cardType: "spirit", family: ["想獣", "十冠", "神皇"] }], limit: { per: "turn", on: ["summonOrKourin"] } },
+    }],
+    me: base({ reserve: 12, hand: ["BSC33-X03"], field: { spirits: [{ cardId: FILL[0], cores: 2 }], nexuses: [], grandwalkers: [{ cardId: "BSC32-028", cores: 3 }] } }),
+    opp: base({ field: { spirits: [{ cardId: "BS01-002", cores: 2 }], nexuses: [] } }),
+  }),
+  run: async (c) => {
+    await play(c, "BSC33-X03", "召喚")
+    await driveBsc33(c, () => onMyField(c, "BSC33-X03"))
+    if (!onMyField(c, "BSC33-X03")) throw new Error("X03が場に出ていない")
+    c.notes.push("X03召喚→戻す対象選択→支払い確認まで完走 OK（noHandGain の状態表示は無い）")
+  },
+})
+SCENES.push({
+  id: "bsc33x04RepeatPay",
+  name: "45 BSC33-X04 召喚時：黄創界神のコア支払い個数の宣言と配分",
+  board: () => ({
+    me: base({ reserve: 12, hand: ["BSC33-X04"], field: { spirits: [{ cardId: FILL[0], cores: 2 }], nexuses: [], grandwalkers: [{ cardId: "BSC32-028", cores: 3 }] } }),
+    opp: base({ field: { spirits: [{ cardId: "BS01-002", cores: 6 }], nexuses: [] } }),
+  }),
+  run: async (c) => {
+    await play(c, "BSC33-X04", "召喚")
+    const declared = await driveBsc33(c, () => onMyField(c, "BSC33-X04"), "1個")
+    if (!declared) throw new Error("支払い個数の宣言（1個）が出ていない")
+    if (!onMyField(c, "BSC33-X04")) throw new Error("X04が場に出ていない")
+    c.notes.push("X04召喚→1個宣言→配分まで完走 OK")
+  },
+})
+SCENES.push({
+  id: "bsc33x05GodKourin",
+  name: "46 BSC33-X05 《神煌臨》：セイクレア・メトゥームに重ねて煌臨時でデッキの下へ",
+  phase: "attack",
+  board: () => ({
+    me: base({ reserve: 6, soulCore: "reserve", hand: ["BSC33-X05"], field: { spirits: [{ cardId: "BSC33-037", cores: 1 }], nexuses: [] } }),
+    opp: base({ field: { spirits: [{ cardId: "BS01-002", cores: 3 }], nexuses: [] } }),
+  }),
+  run: async (c) => {
+    await clickSel(c.A, '#my-spirits .card[data-card-id="BSC33-037"].clickable', 1200)
+    await pressOpt(c.B, "パス", 900)
+    await waitSel(c.A, '#hand .card[data-card-id="BSC33-X05"].usable')
+    await clickSel(c.A, '#hand .card[data-card-id="BSC33-X05"]', 800)
+    if (isMobile(c)) await press(c.A, "煌臨", 900)
+    await sleep(800)
+    const hostTarget = [...c.A.querySelectorAll('#my-spirits .card[data-card-id="BSC33-037"].targetable')].find(vis)
+    if (hostTarget) { hostTarget.click(); await sleep(900) }
+    await driveBsc33(c, () => onMyField(c, "BSC33-X05"))
+    if (!onMyField(c, "BSC33-X05")) throw new Error("X05が重なっていない")
+    c.notes.push("X05神煌臨→煌臨時対象選択まで完走 OK")
+  },
+})
+
 // ---- 画面 ----
 if (window.registerFieldOpsScenes) window.registerFieldOpsScenes(SCENES, { SIZES, sleep, vis, isMobile, find, waitSel, press, pressOpt, clickSel, base, spirits, post })
 const grid = document.getElementById("grid")

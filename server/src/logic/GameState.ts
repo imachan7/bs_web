@@ -1228,6 +1228,11 @@ function forView(inst: CardInstance, hideOwn: boolean): CardInstance {
         const { coreRemoval: _cause, ...waiting } = base.waiting
         base.waiting = waiting
     }
+    if (base.waiting !== undefined && "sourceCardId" in base.waiting) {
+        const waiting = { ...base.waiting }
+        delete waiting.sourceCardId
+        base.waiting = waiting
+    }
     if (!inst.levelAsEffectsOnly) return base
     const { levelAsContinuous: _lv, levelAsEffectsOnly: _flag, ...rest } = base
     return rest

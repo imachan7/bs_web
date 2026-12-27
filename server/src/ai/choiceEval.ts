@@ -310,6 +310,14 @@ function scoreOptionChoice(view: GameView, me: PlayerId, choice: PendingChoice, 
     if (choice.zeroCounter) return 75 - Math.max(0, index)
 
     const act = choice.action as Record<string, any> | undefined
+    // C-19（BSC33-X04）：支払い個数の宣言。追加で取り除ける有用分から創界神コアの価値を引く（先頭の0個に倒れない）
+    if (act?.type === "removeCores" && act.repeatByGrandwalkerPay !== undefined && /^\d+個$/.test(option)) {
+        const paid = Number(option.slice(0, -1))
+        const base = typeof act.count === "number" ? act.count : 0
+        const oppCores = battlers(theirs).reduce((n, s) => n + s.cores, 0)
+        const usefulExtra = Math.min(paid * base, Math.max(0, oppCores - base))
+        return 50 + usefulExtra * 6 - paid * 4
+    }
     if (act?.type === "uTrigger" || choice.prompt.includes("トリガーカウンター")) {
         return option === "使わない" ? 20 : 75 - Math.max(0, index)
     }

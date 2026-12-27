@@ -1,5 +1,5 @@
 // smoke パート1528（BSC20_24 u11：F15 placeCores のソウルコア含め選択＋ifSoulCorePlaced、
-// F16 drawStepBonus の ownLifeAtMost、F17 costMod の colorFilter 配列、F18 destroyedCoresPartialToVoid）
+// F16 drawStepBonus の ownLifeAtMost、F17 costMod の colorFilter 配列、F18 leavingCoresPartial）
 import {
     assert,
     assertSoulCoreConsistent,
@@ -254,7 +254,7 @@ console.log("=== 7. F17: costMod の colorFilter 配列（BSC22-100 ルビーの
     assert(effectiveCost(s, "p1", greenCard) === greenCard.cost, "自分の緑カードは+0コスト")
 }
 
-console.log("=== 8. F18: destroyedCoresPartialToVoid（BSC22-101 古龍の縄張り） ===")
+console.log("=== 8. F18: leavingCoresPartial（BSC22-101 古龍の縄張り） ===")
 {
     // 動く1：自分のターンに相手スピリット（通常2＋ソウル1＝3個）を破壊 → 通常1個ボイド、残り2個（ソウル含む）リザーブ
     const s = game("f18-basic", false)

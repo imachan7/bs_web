@@ -40,6 +40,9 @@ export interface DeclaredSpreadOps {
     soulFor: (resume: RemoveCoresAction, pid: PlayerId, inst: CardInstance, to: Dest, amount: number) => boolean | "asked"
     soulForZone: (resume: RemoveCoresAction, pid: PlayerId, kind: "reserve" | "trash", choiceId: string, to: Dest, amount: number) => boolean | "asked"
     takesNexus: boolean
+    // 第3段（適用）の直前に1回だけ呼ぶ。配分宣言と同時解決する支払い（C-19 repeatByGrandwalkerPay）の計画収集と適用に使う。
+    // "asked"＝選択待ちを立てたので抜ける（再入でまた呼ばれる。済んだ分は action の印で二重にしないこと）
+    beforeApply?: (action: RemoveCoresAction) => RemoveCoresAction | "asked"
 }
 
 function parseCoreZoneChoiceId(id: string): { zone: "reserve" | "trash"; pid: PlayerId } | null {
@@ -198,6 +201,11 @@ export function resolveDeclaredSpread(ctx: ActionCtx, action0: RemoveCoresAction
     }
 
     // 第3段：確定した実行一覧を順に適用する
+    if (ops.beforeApply !== undefined) {
+        const prepared = ops.beforeApply(action)
+        if (prepared === "asked") return
+        action = prepared
+    }
     const execList = action.spreadExec ?? []
     for (let i = 0; i < execList.length; i++) {
         if (state.winner) return

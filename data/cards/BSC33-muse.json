@@ -1,0 +1,378 @@
+[
+  {
+    "cardId": "BSC33-X03",
+    "name": "［学園の四魔女～冬の装い～］フラム・サンドリア",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 6,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "god"
+    ],
+    "family": [
+      "詩姫",
+      "制服",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 11000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "【チーム：トワイライトゴシック】\nLv1･Lv2･Lv3『このスピリットの召喚時』\n相手のスピリット1体をデッキの上に戻す。\nさらに、カード名に「プロデューサー」を含む自分の創界神ネクサスのコア3個をボイドに置くことで、次の相手のターンで相手は手札を増やせない。\nLv3『このスピリットのアタック時』\n自分のフィールドにある【歌】を持つマジックカード1枚につき、相手のスピリット1体のコア1個をトラッシュに置く。",
+    "team": [
+      "トワイライトゴシック"
+    ],
+    "effects": [
+      {
+        "id": "BSC33-X03-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "return",
+              "to": "deckTop",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit"
+                ]
+              }
+            },
+            {
+              "type": "pay",
+              "confirmAtResolve": true,
+              "cost": {
+                "type": "takeGrandwalkerCores",
+                "pick": {
+                  "side": "own",
+                  "nameIncludes": "プロデューサー"
+                },
+                "to": "void",
+                "count": 3,
+                "share": "spread"
+              },
+              "then": {
+                "type": "timedEffect",
+                "duration": "nextOpponentTurn",
+                "side": "opponent",
+                "content": [
+                  {
+                    "type": "playerRule",
+                    "rule": {
+                      "type": "noHandGain"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BSC33-X03-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "removeCores",
+          "side": "opponent",
+          "from": [
+            "spirit"
+          ],
+          "to": "trash",
+          "target": "one",
+          "count": 1,
+          "countCounter": {
+            "ownFieldMagics": {
+              "typeTag": "歌"
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC33-X04",
+    "name": "［冬の装い］リアス・ウロヴォルン",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 7,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "god"
+    ],
+    "family": [
+      "詩姫",
+      "制服",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "【チーム：プリティアニマルズ/トワイライトゴシック】\nLv1･Lv2･Lv3『このスピリットの召喚時』\n相手のスピリットのコア2個を相手のリザーブに置く。\nさらに、自分の黄1色の創界神ネクサスのコア3個までをボイドに置くことで、ボイドに置いたコア1個につき、この効果を1回発揮する。\nLv2･Lv3『自分のターン』\nカード名に「冬の装い」を含む自分のスピリットが相手の効果でフィールドを離れるとき、相手のライフのコア1個をボイドに置く。",
+    "team": [
+      "プリティアニマルズ",
+      "トワイライトゴシック"
+    ],
+    "effects": [
+      {
+        "id": "BSC33-X04-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "removeCores",
+          "side": "opponent",
+          "from": [
+            "spirit"
+          ],
+          "to": "reserve",
+          "target": "spread",
+          "count": 2,
+          "repeatByGrandwalkerPay": {
+            "pick": {
+              "side": "own",
+              "onlyColor": [
+                "yellow"
+              ]
+            },
+            "to": "void",
+            "max": 3,
+            "share": "spread"
+          }
+        }
+      },
+      {
+        "id": "BSC33-X04-e2",
+        "kind": "fieldEvent",
+        "event": "ownSpiritDestroyed",
+        "levels": [
+          2,
+          3
+        ],
+        "turn": "own",
+        "subjectFilter": {
+          "nameContains": "冬の装い"
+        },
+        "byOpponentEffectOnly": true,
+        "alsoOnVanishByOpponent": true,
+        "alsoOnReturnByOpponent": true,
+        "action": {
+          "type": "lifeCrush",
+          "count": 1,
+          "dest": "void"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC33-X05",
+    "name": "［太陽女王］セイクレア・メトゥーム",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 8,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "god",
+      "god"
+    ],
+    "family": [
+      "詩姫",
+      "神衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 14000
+      }
+    ],
+    "symbol": [
+      "yellow",
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "フラッシュ《神煌臨：「セイクレア・メトゥーム」》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くか、自分の創界神ネクサスのコア1個をスピリットに置くことで、対象の自分のスピリットに手札から重ねる。\n【チーム：グランシエスタ/アブソリューツ】\nLv1･Lv2･Lv3『このスピリットの召喚/煌臨時』\n【グランシエスタ】を持つ自分のスピリット1体につき、相手のスピリット/アルティメット1体をデッキの下に戻す。\nLv3『自分のアタックステップ』\nデッキの下に戻る相手のスピリット/アルティメットのコア合計3個は、リザーブではなくトラッシュに置かれる。",
+    "team": [
+      "グランシエスタ",
+      "アブソリューツ"
+    ],
+    "effects": [
+      {
+        "id": "BSC33-X05-e1",
+        "kind": "kourin",
+        "from": [
+          "hand"
+        ],
+        "kourinKind": {
+          "type": "god",
+          "coreTo": "anySpirit"
+        },
+        "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "nameContains": "セイクレア・メトゥーム"
+        },
+        "window": {
+          "phase": "attack",
+          "turn": "both",
+          "timing": "flash"
+        }
+      },
+      {
+        "id": "BSC33-X05-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "return",
+          "to": "deckBottom",
+          "count": 1,
+          "countCounter": {
+            "ownSpirits": {
+              "team": "グランシエスタ"
+            }
+          },
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      },
+      {
+        "id": "BSC33-X05-e3",
+        "kind": "triggered",
+        "trigger": "onKourin",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "return",
+          "to": "deckBottom",
+          "count": 1,
+          "countCounter": {
+            "ownSpirits": {
+              "team": "グランシエスタ"
+            }
+          },
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      },
+      {
+        "id": "BSC33-X05-e4",
+        "kind": "leavingCoresPartial",
+        "levels": [
+          3
+        ],
+        "side": "opponent",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "kinds": [
+          "spirit",
+          "ultimate"
+        ],
+        "scope": "perBatch",
+        "count": 3,
+        "leave": "deckBottom",
+        "dest": "trash",
+        "soulCore": "countedLast"
+      }
+    ]
+  }
+]

@@ -326,36 +326,38 @@ export function destroyedCoresGoToTrash(state: GameState): boolean {
     return false
 }
 
-// 破壊されたスピリット／アルティメットの通常コアのうちボイドへ送る個数（kind: "destroyedCoresPartialToVoid"、BSC22-101 古龍の縄張り・BS46-X05 セクメトゥーム）。
-// perSpirit＝個体ごとにボイドへ送る個数（BSC22-101）、perBatch＝同時破壊バッチ全体での上限（BS46-X05・Q7534・2体あれば合算 Q7535）
-export function destroyedCoresPartialVoidCount(
+// 場を離れる相手のスピリット／アルティメットのコアのうち、リザーブではなく dest へ置く個数
+// （kind: "leavingCoresPartial"、C-20。破壊→ボイド＝BSC22-101・BS46-X05／デッキの下→トラッシュ＝BSC33-X05）。
+// perSpirit＝個体ごとに置く個数、perBatch＝同時に離れた個体全体での上限（呼び出し側が予算として配分する）。
+// soulCore はデッキの下側だけの読み（countedLast が1つでもあれば countedLast）
+export function leavingCoresPartialCount(
     state: GameState,
-    destroyedOwnerPid: PlayerId,
+    leavingOwnerPid: PlayerId,
     inst: CardInstance,
-    byBpZero: boolean,
-): { perSpirit: number; perBatch: number } {
+    leave: { kind: "destroyed"; byBpZero: boolean } | { kind: "deckBottom" },
+): { perSpirit: number; perBatch: number; soulCore: "countedLast" | "reserve" } {
     const cardType = getCard(inst.cardId).type
-    if (cardType !== "spirit" && cardType !== "ultimate") return { perSpirit: 0, perBatch: 0 }
-    const pid = opponentOf(destroyedOwnerPid)
+    if (cardType !== "spirit" && cardType !== "ultimate") return { perSpirit: 0, perBatch: 0, soulCore: "reserve" }
+    const pid = opponentOf(leavingOwnerPid)
     let perSpirit = 0
     let perBatch = 0
+    let soulCore: "countedLast" | "reserve" = "reserve"
     for (const source of effectSources(state, pid)) {
         const level = currentLevel(source).level
         for (const effect of getCard(source.cardId).effects) {
-            if (effect.kind !== "destroyedCoresPartialToVoid") continue
+            if (effect.kind !== "leavingCoresPartial") continue
             if (effect.side !== "opponent") continue
-            if (cardType === "ultimate" && effect.includeUltimates !== true) continue
+            if (effect.leave !== leave.kind) continue
+            if (!(effect.kinds as readonly string[]).includes(cardType)) continue
             if (!entryActive(state, pid, source, effect, level)) continue
-            if (effect.turn === "own" && pid !== state.turnPlayer) continue
-            if (effect.turn === "opponent" && pid === state.turnPlayer) continue
-            if (effect.phase !== undefined && state.phase !== effect.phase) continue
-            if (effect.onlyByBpZeroDestroy === true && !byBpZero) continue
-            noteCoverage(effect, "destroyedCoresPartialToVoid")
-            if (effect.perBatch === true) perBatch += effect.count
+            if (effect.leave === "destroyed" && effect.byBpZeroOnly === true && !(leave.kind === "destroyed" && leave.byBpZero)) continue
+            noteCoverage(effect, "leavingCoresPartial")
+            if (effect.scope === "perBatch") perBatch += effect.count
             else perSpirit += effect.count
+            if (effect.leave === "deckBottom" && effect.soulCore === "countedLast") soulCore = "countedLast"
         }
     }
-    return { perSpirit, perBatch }
+    return { perSpirit, perBatch, soulCore }
 }
 
 // summonCostHandDiscardPay：「スピリットカード**1枚**の召喚に」なので、手札破棄で支払った時点で貸与を使い切る（仮想発生源を1つ取り除く）。

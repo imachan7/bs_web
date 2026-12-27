@@ -32,7 +32,7 @@ export function hasJugekiOnBlockReplace(state: GameState, ownerPid: PlayerId): b
 // GameEngine の呪撃解決が destroySpirit の**直前**に呼ぶ（破壊後だとコアは持ち主のリザーブへ
 // 移っており「そのスピリット上のコア」を取れないため）。ボイド行きなのでリザーブには戻らない。
 // 破壊されたスピリットのコアの行き先を変える効果はスピリットではなくコアへの効果なので、
-// 【装甲】等の効果耐性では防げない（Q2916。destroyedCoresTo・destroyedCoresPartialToVoid 等と同じ分類）。
+// 【装甲】等の効果耐性では防げない（Q2916。destroyedCoresTo・leavingCoresPartial 等と同じ分類）。
 // ただし「コアを取り除けない」（coresProtected・コア下限）は別軸で、coreRemovalAllowed が見る
 // （魔影街のボイド置きは効果のコア除去として扱う。2026-10-30 ユーザー確認・EFFECT_GATE 5c）
 export function applyJugekiCoreToVoid(
