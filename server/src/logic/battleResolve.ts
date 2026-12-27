@@ -20,7 +20,7 @@ import { tryShoraiOnBattleEnd } from "./keywords/shorai"
 import { tryTosshinChainBlock } from "./keywords/tosshin"
 import { matchesPick } from "./actions/revealAction"
 import type { EffectAttempt } from "../../../shared/rules"
-import { battlers, blockPaymentRequired, cantBlockReason, directAttackFilter, effectSources, spiritHasKeywordOrLabel, hasGlobalConstraint, timedBattleContents, timedContentsFor, timedContentsOn, timedPlayerRules, boardResistanceAgainst, instEffectsSuppressed, instIsCombined, lifeDamageLimit, bravesOf, effectiveBp, instAllCosts } from "../../../shared/rules"
+import { instKind, battlers, blockPaymentRequired, cantBlockReason, directAttackFilter, effectSources, spiritHasKeywordOrLabel, hasGlobalConstraint, timedBattleContents, timedContentsFor, timedContentsOn, timedPlayerRules, boardResistanceAgainst, instEffectsSuppressed, instIsCombined, lifeDamageLimit, bravesOf, effectiveBp, instAllCosts } from "../../../shared/rules"
 import { recordTimed } from "./state/continuous"
 import { unblockableReason } from "../../../shared/block"
 import {
@@ -197,7 +197,7 @@ function attackPlannedDamage(state: GameState, attackerPid: PlayerId, attacker: 
 
 // BS42-092 コープバリア：シンボル数一致のブレイヴと合体したスピリットのアタックによるライフ減少を相手（アタッカー側）へ肩代わりさせる
 function redirectAttackLifeDamageToAttacker(state: GameState, defenderPid: PlayerId, attackerPid: PlayerId, attacker: CardInstance): boolean {
-    if (getCard(attacker.cardId).type !== "spirit") return false
+    if (instKind(attacker) !== "spirit") return false
     const rules = timedPlayerRules(state, defenderPid)
     if (!rules.some((r) => r.type === "redirectAttackLifeDamageToOpponent")) return false
     const braves = bravesOf(state.players[attackerPid], attacker)
@@ -592,7 +592,7 @@ export function resolveDirectedBlock(state: GameState): void {
     if (!state.winner && state.battle && attacker) {
         fireTrigger(state, state.turnPlayer, attacker, "onBattleStart", "attacker")
         // 自分のアルティメットがバトルしたとき（BS24-053）。指定アタックも『バトル時』と同じ地点で発火する
-        if (getCard(attacker.cardId).type === "ultimate") {
+        if (instKind(attacker) === "ultimate") {
             fireFieldEventTriggers(state, state.turnPlayer, "ownUltimateBattled", { pid: state.turnPlayer, inst: attacker }, instColors(attacker))
         }
     }
@@ -902,8 +902,8 @@ function compareBattle(state: GameState): void {
         const outcome: BattleOutcome = (() => {
             if (!invert || rawOutcome === "none") return rawOutcome
             if (invertSpiritsOnly) {
-                const destroyAttacker = attackerValue >= blockerValue && getCard(attacker.cardId).type !== "ultimate"
-                const destroyBlocker = blockerValue >= attackerValue && getCard(b.cardId).type !== "ultimate"
+                const destroyAttacker = attackerValue >= blockerValue && instKind(attacker) !== "ultimate"
+                const destroyBlocker = blockerValue >= attackerValue && instKind(b) !== "ultimate"
                 return destroyAttacker && destroyBlocker
                     ? "mutual"
                     : destroyBlocker
@@ -1033,7 +1033,7 @@ function runBattleStep(state: GameState, f: BattleResolveFrame, step: number): v
             attackerColors: f.attackerColors,
             attackerLevel: f.attackerLevel,
             attackerBp: f.attackerBp,
-            ...(getCard(attacker.cardId).type === "ultimate" ? { byUltimate: true as const } : {}),
+            ...(instKind(attacker) === "ultimate" ? { byUltimate: true as const } : {}),
             ...(f.renjin ? { renjin: true as const } : {}),
         },
     }
@@ -1044,7 +1044,7 @@ function runBattleStep(state: GameState, f: BattleResolveFrame, step: number): v
             attackerColors: f.blockerColors,
             attackerLevel: f.blockerLevel,
             attackerBp: f.blockerBp,
-            ...(getCard(blocker.cardId).type === "ultimate" ? { byUltimate: true as const } : {}),
+            ...(instKind(blocker) === "ultimate" ? { byUltimate: true as const } : {}),
         },
     }
     // 【連刃】のペア（アタッカー対ブロッカー）。2体目が無ければ1ペアで現行どおり
@@ -1067,7 +1067,7 @@ function runBattleStep(state: GameState, f: BattleResolveFrame, step: number): v
                           attackerColors: f.coBlockerColors ?? [],
                           ...(f.coBlockerLevel !== undefined ? { attackerLevel: f.coBlockerLevel } : {}),
                           ...(f.coBlockerBp !== undefined ? { attackerBp: f.coBlockerBp } : {}),
-                          ...(getCard(coBlocker.cardId).type === "ultimate" ? { byUltimate: true as const } : {}),
+                          ...(instKind(coBlocker) === "ultimate" ? { byUltimate: true as const } : {}),
                       },
                   } satisfies DestroyContext,
               }]
@@ -1097,7 +1097,7 @@ function runBattleStep(state: GameState, f: BattleResolveFrame, step: number): v
             const beatingBlocker = pairs.find((pair) => pair.outcome === "blockerWins" || pair.outcome === "mutual")
             // 【連刃】で破壊した相手スピリット（X01-3 の集計。アルティメットは数えない）
             const renjinDestroyedIds = destroyedBlockers
-                .filter((pair) => getCard(pair.inst.cardId).type === "spirit")
+                .filter((pair) => instKind(pair.inst) === "spirit")
                 .map((pair) => pair.instanceId)
             const batch: { pid: PlayerId; instanceId: string; context: DestroyContext }[] = destroyedBlockers.map((pair) => ({
                 pid: blockerPid,
@@ -1182,7 +1182,7 @@ function runBattleStep(state: GameState, f: BattleResolveFrame, step: number): v
             // （確定規則94行・155行。アルティメットがブロックしたときはその体には発揮しない。#981 確定、BSC15-002）
             const targets = pairs.flatMap((pair) => {
                 const stillOnField = findBattler(state.players[blockerPid], pair.instanceId)
-                if (!stillOnField || getCard(stillOnField.cardId).type === "ultimate") return []
+                if (!stillOnField || instKind(stillOnField) === "ultimate") return []
                 if (hasArmorAgainst(state, stillOnField, f.attackerColors)) {
                     log(state, `${getCard(pair.inst.cardId).name}は装甲によって【呪撃】を防いだ。`)
                     return []
@@ -1224,7 +1224,7 @@ function runBattleStep(state: GameState, f: BattleResolveFrame, step: number): v
             if (sameSide || !hasJugekiOnBlockReplace(state, defenderPid)) return
             const attackerStill = findBattler(state.players[attackerPid], f.attackerInstanceId)
             if (!attackerStill) return
-            if (getCard(attackerStill.cardId).type === "ultimate") return // 対象はスピリットのみ（上と同じ）
+            if (instKind(attackerStill) === "ultimate") return // 対象はスピリットのみ（上と同じ）
             // 【連刃】ではブロッカーごとに判定し、どれか1体の【呪撃】が通ればアタッカーを破壊する
             for (const pair of pairs) {
                 if (!spiritHasKeywordOrLabel(state, blockerPid, pair.inst, "jugeki")) continue
@@ -1415,7 +1415,7 @@ export function applyDirectAttackTargetBonus(
     const card = getCard(inst.cardId)
     const daFilter = directAttackFilter(state, pid, inst)
     // F2（BS39-004）：この効果でアルティメットを指定したとき、バトル中 BP+数値（通常のアルティメットによるブロックでは発動しない）
-    const bonus = getCard(target.cardId).type === "ultimate" ? daFilter?.bpBonusOnUltimateTarget : undefined
+    const bonus = instKind(target) === "ultimate" ? daFilter?.bpBonusOnUltimateTarget : undefined
     if (bonus !== undefined && bonus > 0) {
         recordTimed(state, {
             content: [{ type: "bp", amount: bonus }],

@@ -1,5 +1,5 @@
 // 手札のカード自身が誘発してコストを支払わずに召喚できる効果（kind:"freeSummonFromHand"）の監視
-import { cardNameIs, handCardBanned, hostsOf, magicEffectsOf, matchesTarget, zoneSpiritEffectsDisabled } from "../../../shared/rules"
+import { instKind, cardNameIs, handCardBanned, hostsOf, magicEffectsOf, matchesTarget, zoneSpiritEffectsDisabled } from "../../../shared/rules"
 import { hasMagicRestriction } from "../../../shared/cost"
 import { bounceDenial as sharedBounceDenial } from "../../../shared/rules/bounceGate"
 import { trashCardEffectsDisabled } from "../../../shared/rules/constraints"
@@ -140,8 +140,8 @@ export function opponentVanishedByOwnEffectHandItems(
     if (sourceInstanceId === undefined) return []
     const oppPid = opponentOf(victimPid)
     const src = findBattler(state.players[oppPid], sourceInstanceId)
-    if (!src || getCard(src.cardId).type !== "spirit") return []
-    const vanishedType = getCard(vanished.cardId).type === "ultimate" ? "ultimate" : "spirit"
+    if (!src || instKind(src) !== "spirit") return []
+    const vanishedType = instKind(vanished) === "ultimate" ? "ultimate" : "spirit"
     const items: FieldEventExtraItem[] = []
     const seen: Record<string, number> = {}
     for (const cardId of state.players[oppPid].hand) {

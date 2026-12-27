@@ -25,7 +25,7 @@ import { normalCoresOn, normalReserveOf, soulCoreInReserve, soulCoreOnInstance }
 import { activatedConditionsDenial } from "../../../shared/rules/activatedCondition"
 import { setBurstDenial } from "../../../shared/rules/setBurst"
 import { committedSummonReserve, coresForLevel, currentLevel, findNexus, findSpirit, getCard, instMinLevelCores, summonMinCores, opponentOf, placedCoresForSummon, findBattler } from "./GameState"
-import { mustAttackOnceBlocksEnd, mustBeAttackTargetIds, mandatoryAttackTargets, activatedActionResolvable, braveCombineOntoSelfCandidates, cardHasColor, altSummonFromHandCheck, attackOncePerTurnLimitApplies, attackOncePerTurnByCostLimitApplies, attackTotalOncePerTurnLimitApplies, attackTotalBySymbolLimitApplies, instCantAttack, cantActByTimed, directAttackFilter, instCostCantAct, instSingleCoreCantAct, instCantAttackByOpponentCost, instCantAttackByCost, timedCantAttackByCost, attackTollTotal, attackPayTollCount, attackHandDiscardRequirement, attackSelfCoreTollCheck, blockSelfCoreToll, selfCoreToVoidToll, instCantAttackByFewOwnSpirits, isImajinBrave, mustAttackThisTurn, summonLevelCostBonus, summonLv1Lock, hostsForWhileCombined, hostAvailableImajinSlots, matchingImajinSlots, payAssistCandidates, magicPayAssistCandidates, mustAttackFirst, battlers } from "../../../shared/rules"
+import { instKind, mustAttackOnceBlocksEnd, mustBeAttackTargetIds, mandatoryAttackTargets, activatedActionResolvable, braveCombineOntoSelfCandidates, cardHasColor, altSummonFromHandCheck, attackOncePerTurnLimitApplies, attackOncePerTurnByCostLimitApplies, attackTotalOncePerTurnLimitApplies, attackTotalBySymbolLimitApplies, instCantAttack, cantActByTimed, directAttackFilter, instCostCantAct, instSingleCoreCantAct, instCantAttackByOpponentCost, instCantAttackByCost, timedCantAttackByCost, attackTollTotal, attackPayTollCount, attackHandDiscardRequirement, attackSelfCoreTollCheck, blockSelfCoreToll, selfCoreToVoidToll, instCantAttackByFewOwnSpirits, isImajinBrave, mustAttackThisTurn, summonLevelCostBonus, summonLv1Lock, hostsForWhileCombined, hostAvailableImajinSlots, matchingImajinSlots, payAssistCandidates, magicPayAssistCandidates, mustAttackFirst, battlers } from "../../../shared/rules"
 import type { AltSummonFromHandOption } from "../../../shared/rules"
 import { attackInsteadDenial } from "../../../shared/rules/onstage"
 import { isCombineBanned } from "../../../shared/rules/combineBan"
@@ -1495,7 +1495,7 @@ export function validateBlock(
             timedReserveToll += c.count
             continue
         }
-        if ((c.cost === "lifeCoreToReserve" || c.cost === "lifeCoreToVoid") && (!c.ultimateOnly || getCard(inst.cardId).type === "ultimate")) {
+        if ((c.cost === "lifeCoreToReserve" || c.cost === "lifeCoreToVoid") && (!c.ultimateOnly || instKind(inst) === "ultimate")) {
             const availLife = c.cost === "lifeCoreToVoid" ? normalLifeOf(state, pid) : state.players[pid].life
             if (availLife < c.count || !canPayLife(state, lifeCostQuery(pid, c.count, null, opponentOf(pid)))) return "ライフのコアが足りないためブロックできません"
         }
@@ -1560,7 +1560,7 @@ export function validateBlock(
         }
     }
     // 義務があり、ブロックできるスピリットがいるなら、アルティメットで済ませて義務を逃れることはできない（2026-11-29 ユーザー確認）
-    if (!checkingDuty && getCard(inst.cardId).type === "ultimate" && !(state.battle.designatedBlockerIds ?? []).includes(instanceId)) {
+    if (!checkingDuty && instKind(inst) === "ultimate" && !(state.battle.designatedBlockerIds ?? []).includes(instanceId)) {
         const duty = blockDuty(state, pid)
         if (duty !== null && !duty.includeUltimate) return "可能ならばスピリットでブロックしなければなりません"
     }
@@ -1604,7 +1604,7 @@ export function validateBlock(
     // （1体だけ宣言して止まると「1体でブロックできた」ことになってしまう）
     const required = blockRequiredCount(state, attackerPid, attacker, inst)
     const declared = state.battle.pendingBlockerIds ?? []
-    const isUltimate = (sp: CardInstance): boolean => getCard(sp.cardId).type === "ultimate"
+    const isUltimate = (sp: CardInstance): boolean => instKind(sp) === "ultimate"
     // スピリットとアルティメットは混ぜてそろえられない。強制ブロックの個体はアタッカー側の場にいる
     // 【連刃】はスピリット/アルティメットを混ぜて2体でブロックできる（BS31-X01 の文言）
     // Lv合計の形（BSC23-014-3）はスピリットとアルティメットを混ぜてよい
@@ -1728,7 +1728,7 @@ function hasLegalBlocker(
 ): boolean {
     return battlers(state.players[pid]).some((s) => {
         // 義務は既定でスピリットにだけ掛かる（ULTIMATE_PLAN B4。2026-11-29 ユーザー確認）。includeUltimate の効果だけ両方を見る
-        if (forcedBy && !forcedBy.includeUltimate && getCard(s.cardId).type === "ultimate") return false
+        if (forcedBy && !forcedBy.includeUltimate && instKind(s) === "ultimate") return false
         if (maxBp !== undefined && effectiveBp(state, pid, s) > maxBp) return false
         if (validateBlock(state, pid, s.instanceId, undefined, undefined, true) !== null) return false
         // コストの支払いは任意なので、支払いが要るブロックは強制できない
@@ -1874,7 +1874,7 @@ export function blockerDesignateOffer(
     const attackerPid = state.turnPlayer
     const defenderPid = opponentOf(attackerPid)
     const attacker = findBattler(state.players[attackerPid], battle.attackerInstanceId)
-    if (!attacker || getCard(attacker.cardId).type !== "spirit") return null
+    if (!attacker || instKind(attacker) !== "spirit") return null
     const renjin = renjinActive(state)
     if (!renjin && hasMustBlockAgainst(state, attackerPid, attacker)?.shinGekitotsu !== true) return null
     // 強制ブロック（mustBlock の指定個体）・複数体ブロック（blockRequiresCount）と重なると
