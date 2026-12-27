@@ -9014,6 +9014,22 @@ for (const hit of [true, false]) SCENES.push({
   },
 })
 
+for (const cores of [6, 5]) SCENES.push({
+  id: `horusSkill${cores}`, name: `51 創界神ホルス（コア${cores}個）：Lv2 なら【神技：1】、Lv1 なら【神技：4】`, phase: "attack",
+  board: () => ({ me: base({ reserve: 5, deck: ["SD47-002", "BS01-002", "BS01-030", GRIP, GRIP], field: { spirits: [{ cardId: "BS01-002", cores: 1 }], nexuses: [], grandwalkers: [{ cardId: "BS47-X07", cores }] } }), opp: base() }),
+  run: async (c) => {
+    await clickSel(c.A, '#my-spirits .card[data-card-id="BS01-002"]', 900)
+    if (isMobile(c)) await pressOpt(c.A, "アタック", 900)
+    await pressOpt(c.B, "パス", 900)
+    await sleep(1500)
+    if (isMobile(c)) await clickSel(c.A, '#my-nexuses .card[data-card-id="BS47-X07"]', 900)
+    const b = [...c.A.querySelectorAll("button")].filter((x) => vis(x) && x.textContent.includes("神技"))
+    c.notes.push(`ボタン：${b.map((x) => x.textContent.trim() + (x.disabled ? "（押せない）" : "")).join("｜") || "無い"}`)
+    const use = b.find((x) => !x.disabled)
+    if (use) { use.click(); await sleep(1500); c.notes.push(`使ったあと：${c.A.querySelector('#my-nexuses .card[data-card-id="BS47-X07"]')?.textContent.trim().slice(0, 60)}`) }
+  },
+})
+
 // ---- 画面 ----
 if (window.registerFieldOpsScenes) window.registerFieldOpsScenes(SCENES, { SIZES, sleep, vis, isMobile, find, waitSel, press, pressOpt, clickSel, base, spirits, post })
 const grid = document.getElementById("grid")
