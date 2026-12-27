@@ -74,7 +74,8 @@
           },
           "then": {
             "type": "useGrandwalkerSkill",
-            "paidBy": "treatedAsPaid"
+            "paidBy": "treatedAsPaid",
+            "treatedCount": null
           }
         }
       }
@@ -158,7 +159,8 @@
           },
           "then": {
             "type": "useGrandwalkerSkill",
-            "paidBy": "treatedAsPaid"
+            "paidBy": "treatedAsPaid",
+            "treatedCount": null
           }
         }
       }
@@ -1539,6 +1541,7 @@
         "optional": false,
         "action": {
           "type": "heavyExhaust",
+          "pierce": null,
           "count": 1,
           "filter": {
             "kinds": [
@@ -1561,6 +1564,7 @@
         "optional": false,
         "action": {
           "type": "heavyExhaust",
+          "pierce": null,
           "count": 1,
           "filter": {
             "kinds": [
@@ -3052,6 +3056,7 @@
         "optional": false,
         "action": {
           "type": "heavyExhaust",
+          "pierce": null,
           "count": 2,
           "filter": {
             "kinds": [
@@ -3074,6 +3079,7 @@
         "optional": false,
         "action": {
           "type": "heavyExhaust",
+          "pierce": null,
           "count": 2,
           "filter": {
             "kinds": [
