@@ -22,6 +22,7 @@ export type TimedContent =
     | { type: "blockableWhileRested" } // この個体のアタックを、相手は疲労状態のスピリット/アルティメットでもブロックできる（BS35-X03【飛翔】・Q5829・Q5830。「回復状態でないとブロックできない」ルールを変更する効果のため耐性を見ない。期間は battle）
     | { type: "opponentMustBlock"; includeUltimate?: true; shinGekitotsu?: true } // このスピリットのアタックに対し、相手は可能ならば必ずブロックする（アタックする側に掛ける。【激突】を与えるのではないので「【激突】を持つ」には数えない）。includeUltimate＝アルティメットにもブロック義務が掛かる。shinGekitotsu＝真・激突由来（BS31-004-1 の指定はこの印のある記録と連刃だけに付く。「相手は可能ならブロックする」だけの効果には付けない）
     | { type: "mustBlock" } // 可能ならばブロックしなければならない（期間は battle。その個体でブロックできるなら、ライフで受ける・ほかの個体でブロックは検証で拒否する。26RSD03-007）
+    | { type: "onDestroyWhileBlocking"; action: EffectAction } // ブロックしているこのスピリット/アルティメットが破壊されたとき（消滅除く）、記録を出した側が action を発揮する。複数回掛かれば重複する（FCB06-20・CB06-076・Q26274〜Q26296）
     | { type: "grantTrigger"; trigger: Exclude<TriggerEvent, BattleResultTrigger>; action: EffectAction; battleRole?: "attacker" | "blocker"; targetFilter?: TargetFilter; optional?: true; oncePerTurn?: true } // 誘発効果を与える（期間は turn、または自分1体に限り battle。1体は自分のスピリットから選ぶ）。targetFilter＝イベントの相手役（onBlocked ならブロッカー）が合うときだけ発火。optional＝「〜できる」：発火したとき持ち主に発動するかを聞く（2026-11-06 ユーザー確認：任意効果の聞き方に揃える）。oncePerTurn＝付与された誘発をターンに1回に制限（G47-20・BS47-CP07）
     // BP比較の結果で働く誘発を与えるときは、相手の種類（スピリットだけか、アルティメットも含むか）を必ず書く。省くとアルティメットに勝ったときも働いていた（2026-12-26、メテオストームなど10枚）
     | { type: "grantTrigger"; trigger: BattleResultTrigger; action: EffectAction; battleRole?: "attacker" | "blocker"; targetFilter: TargetFilter & { kinds: ("spirit" | "ultimate")[] }; optional?: true; oncePerTurn?: true }

@@ -1746,6 +1746,7 @@ function fireFieldEvents(
         }
         if (e.magicCostEquals !== undefined) eventInfo.magicCost = e.magicCostEquals
         if (e.magicTiming !== undefined) eventInfo.magicTiming = e.magicTiming
+        if (e.event === "anyChangeResolved") eventInfo.changeUserPid = subjectPid
         if (e.event === "coresGainedFromVoid" || e.event === "lifeCorePlaced") {
             eventInfo.gainerPid = subjectPid
             if (e.causedByOwnEffect) eventInfo.causePid = "p1"

@@ -57,9 +57,24 @@ function instMatchesChangeCostFilter(
     return hit
 }
 
+function matchesAllowChangeSwapAsBrave(
+    c: ReturnType<typeof activeConstraints>[number],
+    changeCardId: string,
+): c is Extract<ReturnType<typeof activeConstraints>[number], { type: "allowChangeSwapAsBrave" }> {
+    if (c.type !== "allowChangeSwapAsBrave") return false
+    const name = card(changeCardId).name
+    if (c.cardName !== undefined) return c.cardName === name
+    return name.includes(c.nameContains)
+}
+
 function allowsChangeSwapAsBrave(board: Board, pid: PlayerId, target: CardInstance, changeCardId: string): boolean {
     if (card(target.cardId).type !== "brave") return false
-    return activeConstraints(board, pid, target).some((c) => c.type === "allowChangeSwapAsBrave" && c.cardName === card(changeCardId).name)
+    return activeConstraints(board, pid, target).some((c) => matchesAllowChangeSwapAsBrave(c, changeCardId))
+}
+
+export function shouldCombineAfterChangeSwapAsBrave(board: Board, pid: PlayerId, target: CardInstance, changeCardId: string): boolean {
+    if (card(target.cardId).type !== "brave") return false
+    return activeConstraints(board, pid, target).some((c) => matchesAllowChangeSwapAsBrave(c, changeCardId) && c.combineAfterSwap === true)
 }
 
 // 場のスピリット1体が入れ替え対象になれるかの共通判定（BS35-XX02・【チェンジ】共通）。

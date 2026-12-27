@@ -81,6 +81,8 @@ export type MoveCardsSummonAction = MoveCardsCommon & MoveCardsCount & {
     revealCostModAsking?: Runtime<true> // 内部用。keywordRevealCostMod の選択待ちからの再開を示す
     revealCostModDone?: Runtime<true> // 内部用。keywordRevealCostMod の割り込みを終えたことを示す
     keywordPayRewriteDecided?: Runtime<true> // 内部用。【フレンド】の「コストを支払わずに」を有償に変更するかを決めた印（BSC33-052-1。変更したときは pay が有償の支払いに差し替わり、変更しなかったときは pay:"free" のままこの印だけ付く。未設定＝まだ決めていないので解決の入口で選ぶ前に聞く）
+    perCardDests?: ("summon" | "hand" | "trash")[] // FCB06-24（CB06-XX01・Q23779）：オープンした該当カードを1枚ずつ「召喚する／手札に加える／破棄する」から選ぶ
+    perCardPicked?: Runtime<{ index: number; dest: "summon" | "hand" | "trash" }[]> // 内部用。perCardDests で選び終わったカードと行き先の組
 } & (
     // 召喚の枝では pay を必須にする（省略による無償召喚への既定フォールバックを型で塞ぐ）。
     // 無償召喚を「本来のコストを支払ったものとして」扱う欄（BS36-X01・Q5935）は

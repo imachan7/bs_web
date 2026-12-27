@@ -1932,7 +1932,7 @@ const PICK_FIELD_NAMES = new Set([
     "pick", "picks", "milledPick", "magicPick", "hitCardPick", "placedPick", "placedMagicPick", "stackedPick",
     "guardIfHitCard", "summonedPick", "destroySelfIf", "until",
     "last", "lastAll", "ownMagicUsedThisTurn", "uTriggerHitCard",
-    "lastMilled", "ownTrashCards", "ownTegamotoCards", "ownFieldMagics", "ownTrash", "selfKourinOrigins",
+    "lastMilled", "ownTrashCards", "ownTegamotoCards", "ownFieldMagics", "ownTrash", "selfKourinOrigins", "allFieldKourinOrigins",
 ])
 
 function checkPickObject(

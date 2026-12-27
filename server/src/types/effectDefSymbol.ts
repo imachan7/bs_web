@@ -1,5 +1,5 @@
 // 効果の定義のうち、シンボルを足す・決める・別の色や場のものとして扱う継続効果
-import type { CardPick, Color, EffectCounter, FamilyFilter, GrandwalkerPick, Keyword, Phase, ResolvedTargetFilter, TargetFilter, WhileCombined } from "../type"
+import type { CardPick, Color, EffectCounter, FamilyFilter, GrandwalkerPick, Keyword, Phase, ResolvedTargetFilter, SymbolMark, TargetFilter, WhileCombined } from "../type"
 import type { SoulCoreZoneCond } from "./soulCoreCond"
 
 export type EffectDefSymbol =
@@ -25,7 +25,7 @@ export type EffectDefSymbol =
           target: "self" | "ownAll" // self=発生源自身／ownAll=持ち主のスピリットすべて
           filter?: TargetFilter // ownAll・self（合体中ブレイヴのホスト含む）の絞り込み
           alsoGrandwalkers?: GrandwalkerPick // target に加えてこの条件に合う創界神ネクサスすべてにもシンボルを追加する（G47-7・BS47-039）
-          color: Color | { anyOf: Color[] } // anyOf は1つのシンボルが持つ色の候補（P17-06。省略時の既定は作らない）
+          color: SymbolMark | { anyOf: Color[] } // anyOf は1つのシンボルが持つ色の候補（P17-06。省略時の既定は作らない）。"god"（神シンボル）対応は FCB06-25（CB06-XX01）
           count?: number // 省略時1
           counter?: EffectCounter // 指定時はcountを無視（0なら追加しない）
           summonReductionOnly?: true // 召喚の軽減計算の間だけ追加（G47-7・BS47-039）。ライフダメージ等の他のシンボル参照には効かない

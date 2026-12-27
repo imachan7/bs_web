@@ -110,7 +110,7 @@ export const FIELD_EVENTS = [
     "beforeKeywordPay", // キーワード付き pay 効果のコスト実行直前に割り込む（相手陣営の発生源も拾う。self は発揮したスピリット。FC2-1b。CB02-057-4 Q12996・Q12997）
     "opponentSpiritLeftByOwnBurst", // G47-28（BS47-XX02 Lv2）：自分のバースト効果で相手のスピリット/アルティメットがフィールドを離れたとき（破壊・消滅・手札/デッキ戻し・除外。同時離脱グループにつき1回）
     "opponentSpiritReturned", // 相手のスピリットが手札/デッキに戻ったとき（CB06-070）。発生源の絞り（source: { kind: "self" } | { kind: "ownSpirit" }）は必須。同じ効果で複数体戻しても1回
-    "anyChangeResolved", // お互いの【チェンジ】の効果発揮後（入れ替え・破棄・手元置きを含め finishMagicUse 完了時。FCB08-2・CB08-014）
+    "anyChangeResolved", // お互いの【チェンジ】の効果発揮後（入れ替え・破棄・手元置きを含め finishMagicUse 完了時。FCB08-2・CB08-014）。「自分の」は subjectSide:"own"（CB06-XX01・Q23778）
 ] as const
 export type FieldEvent = (typeof FIELD_EVENTS)[number]
 
