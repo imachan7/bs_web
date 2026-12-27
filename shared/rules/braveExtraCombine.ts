@@ -40,10 +40,13 @@ function extraBraveOf(board: Board, pid: PlayerId, host: CardInstance): CardInst
 // 追加枠を除いた、通常の合体数。上限との比較はこちらで行う
 // ponytail: 056 が先に通常枠で合体し、あとから 055 が合体した場合も追加枠として数える（X01 など上限2以上のホストだけで差が出る）
 export function braveSlotsUsed(board: Board, pid: PlayerId, host: CardInstance): number {
-    const braves = combinedBravesOf(board, pid, host)
+    return (host.braveRefs ?? []).length - uncountedBraves(board, pid, host).length
+}
+
+// 合体数に数えないブレイヴ（追加枠・hostName 型）
+export function uncountedBraves(board: Board, pid: PlayerId, host: CardInstance): CardInstance[] {
     const extraByBrave = extraBraveOf(board, pid, host)?.instanceId
-    const excluded = braves.filter((b) => b.instanceId === extraByBrave || hostNameMatches(b.cardId, host)).length
-    return (host.braveRefs ?? []).length - excluded
+    return combinedBravesOf(board, pid, host).filter((b) => b.instanceId === extraByBrave || hostNameMatches(b.cardId, host))
 }
 
 // このブレイヴを、合体条件・数の両方を無視した追加の合体として受けられるホストか（requireHostBraveName 型のみ）

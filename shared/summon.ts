@@ -9,7 +9,7 @@ import type { CardData, CardInstance, FamilyFilter, PlayerId } from "../server/s
 import type { Board } from "./board"
 import { card } from "./cardDb"
 import { effectiveCost } from "./cost"
-import { braveSlotsUsed, extraCombineCountAllowed } from "./rules/braveExtraCombine"
+import { braveSlotsUsed, uncountedBraves, extraCombineCountAllowed } from "./rules/braveExtraCombine"
 import { isCombineBanned } from "./rules/combineBan"
 import { activeConstraints, cantSpiritStateBrave, timedContentsOn, zoneSpiritEffectsDisabled, handCardBanned, isFlashLockedFor, matchesBraveCondition, matchingImajinSlots, imajinFreeSlots, hostAvailableImajinSlots, isImajinBrave, summonMinCores, battlers, hostKindOf } from "./rules"
 
@@ -285,7 +285,8 @@ function heldBravesFitLimit(heldCardIds: string[], usedSlots: number, c: Combine
 export function isHostBravesOverLimit(board: Board, pid: PlayerId, host: CardInstance): boolean {
     const usedSlots = braveSlotsUsed(board, pid, host)
     if (usedSlots <= 1) return false
-    const heldIds = (host.braveRefs ?? []).map((r) => r.instanceId)
+    const uncounted = uncountedBraves(board, pid, host).map((b) => b.instanceId)
+    const heldIds = (host.braveRefs ?? []).map((r) => r.instanceId).filter((id) => !uncounted.includes(id))
     const heldCardIds = board.players[pid].field.combinedBraves.filter((b) => heldIds.includes(b.instanceId)).map((b) => b.cardId)
     const limits = activeConstraints(board, pid, host).filter((c): c is CombineLimitConstraint => c.type === "combineLimit")
     const bonus = timedContentsOn(board, host).reduce((n, t) => (t.type === "combineLimitBonus" ? n + t.amount : n), 0)
