@@ -19,6 +19,7 @@ import { clearDeckFaceUp, onDeckInsertAt, onDeckRemoveAt } from "../zones/deckFa
 import { canPayMagicCost, payMagicCostThenResolve } from "../magic/payThenResolve"
 import { beginMagicUse } from "../magic/inUse"
 import { summonVoidToll } from "../../../../shared/rules/summonToll"
+import { suppressionContextFromEffect } from "../../../../shared/rules/summonSuppression"
 import { placeDenial, summonDenial } from "../summonGate"
 import { notifyHandDiscardedByEffect, notifyHandGained, queueHandReduced, payCost, recordTimed, summonFreeFromHandIndex, summonFreeFromTegamotoIndex, summonFreeFromTrashIndex } from "../EffectModules"
 import { notifyOwnFieldMagicPlaced, tryFreeSummonOnHandDiscard } from "../handFreeSummon"
@@ -39,7 +40,7 @@ import { noteCoverage } from "../../../../shared/coverage"
 import { ownHandDiscardModFor } from "./drawDiscard"
 import { cardNameIs, matchesTarget } from "../../../../shared/rules/targetFilter"
 import type { ResolvedTargetFilter } from "../../type"
-import { lastMovedOf, recordMoved } from "../record"
+import { lastMovedCount, lastMovedOf, recordMoved } from "../record"
 import { fieldMagicCandidates, moveFromFieldMagic } from "../zones/fieldMagic"
 import { moveCardsPicksCandidates, moveWithPicks } from "./moveCardsPicks"
 import { keywordRevealRestMod, summonExhaustedAfterMods } from "../keywords/keywordReveal"
@@ -212,7 +213,7 @@ export function moveCardCandidates(state: GameState, owner: PlayerId, action: Mo
                 (matchesPick(id, pickRest, effectiveFrom(action) === "hand" || effectiveFrom(action) === "trash" || effectiveFrom(action) === "deck" || effectiveFrom(action) === "tegamoto" ? zoneCardCost(state, action, zonePid, id) : undefined, selfCardId, state, zonePid, selfInstance, effectiveFrom(action) === "hand" ? "hand" : undefined) || fchangeAsCostMatches(state, zonePid, action, id, pickRest, selfCardId, selfInstance)) &&
                 nameOk(id) &&
                 (!action.unlessSameNameOnField || !sameNameOnField(state, zonePid, id)) &&
-                (action.dest !== "summon" || !summonDenial(state, { pid: zonePid, cardId: id, from: effectiveFrom(action) === "hand" ? "hand" : effectiveFrom(action) === "deck" ? "deck" : effectiveFrom(action) === "tegamoto" ? "tegamoto" : "trash", cause: "effect", mayCombine: true, ...(isEffectPayPaid(action.pay) ? { paid: true as const } : {}), ...(action.ignoreSummonCondition ? { ignoreCondition: true as const } : {}) })) &&
+                (action.dest !== "summon" || !summonDenial(state, { pid: zonePid, cardId: id, from: effectiveFrom(action) === "hand" ? "hand" : effectiveFrom(action) === "deck" ? "deck" : effectiveFrom(action) === "tegamoto" ? "tegamoto" : "trash", cause: "effect", mayCombine: true, ...(isEffectPayPaid(action.pay) ? { paid: true as const } : {}), ...(action.summonedBy !== undefined ? { summonedBy: action.summonedBy } : {}), ...(state.currentEffectSource === undefined && selfInstance ? { effectSource: { pid: owner, type: getCard(selfInstance.cardId).type, cardId: selfInstance.cardId, instanceId: selfInstance.instanceId } } : {}), ...(action.ignoreSummonCondition ? { ignoreCondition: true as const } : {}) })) &&
                 (action.dest !== "placeNexus" || placeDenial(id, isPaidMove(action)) === null) &&
                 (onlyIdx !== undefined ? onlyIdx.has(j) : !action.onlyEventCard || id === targetInstanceId) &&
                 (effectiveFrom(action) !== "trash" || !isTrashCardProtected(id, state, zonePid, owner)) &&
@@ -245,7 +246,8 @@ export function moveCardsPayable(state: GameState, owner: PlayerId, self: CardIn
     // 召喚・配置・使用の「できる」(upTo) は、候補が1枚でもあれば成り立つ（払ったあとで選ばずに終えることはできる。26RSD07-001）
     // 「手札N枚までを破棄することで」（BS18-012）：N 以下の任意枚数を払えるので 0 枚でも成り立つ
     if (action.upTo && typeof action.count === "number" && action.from === "hand" && action.dest === "trash") return true
-    if (action.upTo && (action.count === "all" || !(action.dest === "summon" || action.dest === "placeNexus" || action.dest === "cast"))) return action.count === "all"
+    const hasMinCount = !isSummonMove(action) && action.minCount !== undefined
+    if (action.upTo && !hasMinCount && (action.count === "all" || !(action.dest === "summon" || action.dest === "placeNexus" || action.dest === "cast"))) return action.count === "all"
     if (action.from === "hand" && action.dest === "trash" && action.alsoFrom === undefined && !canDiscardHand(state, action.side === "opponent" ? opponentOf(owner) : owner)) return false
     if ((action.from === "trash" || action.from === "deck" || action.from === "tegamoto" || action.from === "fieldMagic") && action.dest === "hand" && action.alsoFrom === undefined && handGainDenial(state, { pid: owner, from: action.from, cause: "effect", srcColors })) return false
     const zonePid = action.side === "opponent" ? opponentOf(owner) : owner
@@ -266,7 +268,7 @@ export function moveCardsPayable(state: GameState, owner: PlayerId, self: CardIn
         : primaryCands.length + alsoCands.length
     // 召喚・配置・使用は1枚でもあれば成り立つ（旧 summonFromTrashFree と同じ）
     if (action.count === "all" || action.costBudget !== undefined || action.dest === "summon" || action.dest === "placeNexus" || action.dest === "cast") return found >= 1
-    const need = action.countCounter !== undefined ? countedAmount(state, owner, self, typeof action.count === "number" ? action.count : 1, action.countCounter, srcType) : (typeof action.count === "number" ? action.count : 1)
+    const need = action.upTo && hasMinCount ? (action as { minCount: number }).minCount : action.countCounter !== undefined ? countedAmount(state, owner, self, typeof action.count === "number" ? action.count : 1, action.countCounter, srcType) : (typeof action.count === "number" ? action.count : 1)
     // ownHandDiscardMod（BS28-071-2）：手札→トラッシュの枚数は count − 減算で、0 以下なら払えない（Q22641）。count:"all"・downTo は減らさない。
     // 破棄される側が効果の持ち主のときだけ適用する（「自分の手札」）
     const effectiveNeed =
@@ -298,7 +300,8 @@ function affordable(state: GameState, pid: PlayerId, action: MoveCards, cardId: 
         const sourceKeep = sourceKeepOf(self, action.sourceKeepLevel)
         const minCores = action.lv1CostZeroThisTurn ? 0 : summonMinCores(state, pid, card)
         const srcColors = effectSourceColors ?? (self ? getCard(self.cardId).colors : [])
-        if (action.pay === "free") return canPayFreeSummonSurcharge(state, pid, card, minCores, true, false, sourceKeep, srcColors)
+        const suppCtx = suppressionContextFromEffect(pid, isEffectPayPaid(action.pay), card, action.summonedBy, state.currentEffectSource)
+        if (action.pay === "free") return canPayFreeSummonSurcharge(state, pid, card, minCores, true, false, sourceKeep, srcColors, suppCtx)
         if (!isEffectPayPaid(action.pay) || action.pay === "fieldCoresOnly") return false
         const gwSources = grandwalkerPaySources(state, pid, action.pay)
         if (gwSources !== null && gwSources.length === 0) return false
@@ -314,9 +317,11 @@ function affordable(state: GameState, pid: PlayerId, action: MoveCards, cardId: 
             ...(origin !== undefined ? { origin } : {}),
             effectSummon: true,
             millDeckCount: maxMill,
+            lastMovedCount: lastMovedCount(state),
+            summonSuppression: suppCtx,
             effectSourceColors: srcColors,
         })
-        const totalNeed = minCores + cost + summonVoidToll(state, card, pid)
+        const totalNeed = minCores + cost + summonVoidToll(state, card, pid, suppCtx)
         if (action.payRequirement === "soulCore") {
             return cost >= 1 && summonPayPlan(state, pid, totalNeed, action.reserveOnly === true, true, sourceKeep) !== null
         }
@@ -325,14 +330,14 @@ function affordable(state: GameState, pid: PlayerId, action: MoveCards, cardId: 
     }
     if (action.dest === "cast") return action.pay === "cost" ? canPayMagicCost(state, pid, effectiveCost(state, pid, card, false, [], false, true, false, effectiveFrom(action) === "trash" ? "trash" : undefined)) : true
     if (action.pay === "fieldCoresOnly") {
-        const { cost } = resolveEffectPay(state, pid, card, "fieldCoresOnly", { fromHand: true, ...(effectiveFrom(action) === "trash" ? { origin: "trash" as const } : {}) })
+        const { cost } = resolveEffectPay(state, pid, card, "fieldCoresOnly", { fromHand: true, ...(effectiveFrom(action) === "trash" ? { origin: "trash" as const } : {}), summonSuppression: undefined })
         return fieldCoresSpendable(state, pid).reduce((sum, x) => sum + x.max, 0) >= cost
     }
     if (action.dest === "placeNexus" && isEffectPayPaid(action.pay)) {
         const srcFrom = effectiveFrom(action)
         const origin = srcFrom === "deck" || srcFrom === "revealed" ? "deck" : srcFrom === "trash" ? "trash" : srcFrom === "tegamoto" ? "tegamoto" : undefined
-        const { cost } = resolveEffectPay(state, pid, card, action.pay, { fromHand: srcFrom === "hand", ...(origin !== undefined ? { origin } : {}), effectSummon: false })
-        return summonPayPlan(state, pid, summonMinCores(state, pid, card) + cost + summonVoidToll(state, card, pid)) !== null
+        const { cost } = resolveEffectPay(state, pid, card, action.pay, { fromHand: srcFrom === "hand", ...(origin !== undefined ? { origin } : {}), effectSummon: false, summonSuppression: undefined })
+        return summonPayPlan(state, pid, summonMinCores(state, pid, card) + cost + summonVoidToll(state, card, pid, undefined)) !== null
     }
     return player.reserve >= summonMinCores(state, pid, card)
 }
@@ -671,7 +676,7 @@ function moveOneAtATime(ctx: ActionCtx, action: MoveCards, cands: number[]): voi
     const choosable = cands.filter(
         (j) =>
             (action.costBudget === undefined || zoneCardCost(state, action, pid, zone[j]!) <= action.costBudget) &&
-            (action.dest !== "summon" || (action.pay === "free" ? canPayFreeSummonSurcharge(state, pid, getCard(zone[j]!), 0, true, false, sourceKeepOf(self, isSummonMove(action) ? action.sourceKeepLevel : undefined), srcColors) : isEffectPayPaid(action.pay) && action.pay !== "fieldCoresOnly" ? affordable(state, pid, action, zone[j]!, viaSoryo(action), self, srcColors) : false)) &&
+            (action.dest !== "summon" || (action.pay === "free" ? canPayFreeSummonSurcharge(state, pid, getCard(zone[j]!), 0, true, false, sourceKeepOf(self, isSummonMove(action) ? action.sourceKeepLevel : undefined), srcColors, suppressionContextFromEffect(pid, false, getCard(zone[j]!), action.summonedBy, state.currentEffectSource)) : isEffectPayPaid(action.pay) && action.pay !== "fieldCoresOnly" ? affordable(state, pid, action, zone[j]!, viaSoryo(action), self, srcColors) : false)) &&
             (!(action.dest === "placeNexus" && isPaidMove(action)) || affordable(state, pid, action, zone[j]!, false, self)) &&
             (!(action.dest === "cast" && action.pay === "cost") || affordable(state, pid, action, zone[j]!)) &&
             // F1：既に送ったカードと合わせて色の割り当てが存在する候補だけ（担当は保存しない）
@@ -912,8 +917,9 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
         if (!isEffectPayPaid(pay)) return true
         const card = getCard(id)
         const srcColors = ctx.srcColors ?? (self ? getCard(self.cardId).colors : ctx.sourceCardId !== undefined ? getCard(ctx.sourceCardId).colors : [])
-        const { cost } = resolveEffectPay(state, owner, card, pay, card.type !== "nexus" ? { fromHand: false, origin: "deck", effectSummon: true, effectSourceColors: srcColors } : { fromHand: false, origin: "deck", effectSummon: false })
-        return summonPayPlan(state, owner, summonMinCores(state, owner, card) + cost + summonVoidToll(state, card, owner)) !== null
+        const deckSupp = card.type !== "nexus" ? suppressionContextFromEffect(owner, isEffectPayPaid(pay), card, undefined, state.currentEffectSource) : undefined
+        const { cost } = resolveEffectPay(state, owner, card, pay, card.type !== "nexus" ? { fromHand: false, origin: "deck", effectSummon: true, effectSourceColors: srcColors, summonSuppression: deckSupp } : { fromHand: false, origin: "deck", effectSummon: false, summonSuppression: undefined })
+        return summonPayPlan(state, owner, summonMinCores(state, owner, card) + cost + summonVoidToll(state, card, owner, deckSupp)) !== null
     }
     // 召喚を禁じられているカード（コストを支払わなければ召喚できない等）は対象にできない＝候補に入れず、残りのカードとして後の手順へ回る
     // F46-4（Q22903・Q25602・Q25604）：ブレイヴカードとしても扱うネクサス/マジックは、本来の種別で召喚・配置可否を判定する
@@ -1554,7 +1560,7 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
             // 非対話：両ゾーンを通してコスト最大（同コストは from 側優先）。払えない候補は避ける
             const pool = entries.filter((e) =>
                 action.pay === "free"
-                    ? canPayFreeSummonSurcharge(state, zonePid, getCard(e.cardId), 0, true, false, sourceKeepOf(self, isSummonMove(action) ? action.sourceKeepLevel : undefined), ctx.srcColors ?? (self ? getCard(self.cardId).colors : ctx.sourceCardId !== undefined ? getCard(ctx.sourceCardId).colors : []))
+                    ? canPayFreeSummonSurcharge(state, zonePid, getCard(e.cardId), 0, true, false, sourceKeepOf(self, isSummonMove(action) ? action.sourceKeepLevel : undefined), ctx.srcColors ?? (self ? getCard(self.cardId).colors : ctx.sourceCardId !== undefined ? getCard(ctx.sourceCardId).colors : []), suppressionContextFromEffect(zonePid, false, getCard(e.cardId), isSummonMove(action) ? action.summonedBy : undefined, state.currentEffectSource))
                     : affordable(state, zonePid, { ...action, pendingZone: e.zone }, e.cardId, viaSoryo(action), self, ctx.srcColors),
             )
             const best = (pool.length > 0 ? pool : entries).reduce((b, e) => (getCard(e.cardId).cost > getCard(b.cardId).cost ? e : b))
@@ -1887,8 +1893,9 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
     // upTo：候補があるかぎり1枚ずつ聞き直し、スキップ（resolveOnSkip）でその時点の枚数を確定する
     const askUpTo = (soFar: number[]): void => {
         const candidates = choosable(soFar)
+        const minCount = !isSummonMove(action) && action.minCount !== undefined ? action.minCount : 0
         if (candidates.length === 0 || soFar.length >= count) finish(soFar)
-        else ask(soFar, candidates, true)
+        else ask(soFar, candidates, soFar.length >= minCount)
     }
 
     if (chosenCardIndex !== undefined) {

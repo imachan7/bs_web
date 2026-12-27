@@ -4,6 +4,7 @@
 import type { Board } from "../board"
 import { effectiveCost, summonSurcharge } from "../cost"
 import { matchingGrandwalkers } from "./grandwalker"
+import type { SummonSuppressionContext } from "./summonSuppression"
 import type { CardData, CardInstance, Color, PlayerId } from "../../server/src/type"
 import type { EffectPay } from "../../server/src/types/effectPay"
 
@@ -23,6 +24,8 @@ type EffectPayCommonOpts = {
     origin?: "deck" | "trash" | "tegamoto"
     millDeckCount?: number
     paidAsIf?: number
+    lastMovedCount?: number
+    summonSuppression: SummonSuppressionContext | undefined
 }
 
 export type EffectPayOpts =
@@ -37,6 +40,7 @@ export function isValidEffectPay(pay: unknown): pay is EffectPay {
     if (keys.length !== 1) return false
     if (keys[0] === "fixed") return typeof rec.fixed === "number" && Number.isFinite(rec.fixed) && rec.fixed >= 0
     if (keys[0] === "as") return typeof rec.as === "number" && Number.isFinite(rec.as) && rec.as >= 0
+    if (keys[0] === "minusPerLastMoved") return typeof rec.minusPerLastMoved === "number" && Number.isFinite(rec.minusPerLastMoved) && rec.minusPerLastMoved >= 0
     if (keys[0] === "fromGrandwalker") {
         const fg = rec.fromGrandwalker as Record<string, unknown> | null | undefined
         return typeof fg === "object" && fg !== null && typeof fg.count === "number" && Number.isFinite(fg.count) && fg.count >= 0 && fg.to === "void" && typeof fg.pick === "object" && fg.pick !== null
@@ -59,6 +63,7 @@ export function isEffectPayReducible(pay: EffectPay | undefined): boolean {
     if (pay === "cost" || pay === "fieldCoresOnly") return true
     if (typeof pay === "object" && "fixed" in pay) return false
     if (typeof pay === "object" && "as" in pay) return true
+    if (typeof pay === "object" && "minusPerLastMoved" in pay) return true
     if (typeof pay === "object" && "fromGrandwalker" in pay) return false
     throw new Error(`isEffectPayReducible: 想定外の EffectPay (${JSON.stringify(pay)})`)
 }
@@ -75,7 +80,7 @@ export function resolveEffectPay(
     pid: PlayerId,
     cardData: CardData,
     pay: EffectPay,
-    opts: EffectPayOpts = {},
+    opts: EffectPayOpts = { summonSuppression: undefined },
 ): EffectPayResult {
     if (pay === "free") {
         return { cost: 0, reducible: false, paid: false }
@@ -96,6 +101,7 @@ export function resolveEffectPay(
             opts.effectSummon ?? false,
             opts.millDeckCount ?? 0,
             opts.effectSourceColors,
+            opts.summonSuppression,
         )
         return {
             cost: Math.max(0, base - (opts.paidAsIf ?? 0)),
@@ -114,12 +120,18 @@ export function resolveEffectPay(
             opts.fromHand ?? true,
             false,
             opts.origin,
+            undefined,
+            false,
+            false,
+            0,
+            undefined,
+            opts.summonSuppression,
         )
         return { cost: base, reducible: true, paid: true }
     }
     if (typeof pay === "object" && pay !== null && "fixed" in pay && !("as" in pay)) {
         // 「Nコスト支払って」：軽減シンボル・コスト減は効かず、余分コスト（summonSurcharge）だけが後に乗る（Q1822・CONFIRMED_RULES）
-        const surcharge = summonSurcharge(board, pid, cardData, opts.effectSummon ?? false, opts.effectSummon ? opts.effectSourceColors : [])
+        const surcharge = summonSurcharge(board, pid, cardData, opts.effectSummon ?? false, opts.effectSummon ? opts.effectSourceColors : [], opts.summonSuppression)
         return {
             cost: Math.max(0, pay.fixed) + surcharge,
             reducible: false,
@@ -143,6 +155,7 @@ export function resolveEffectPay(
             opts.effectSummon ?? false,
             opts.millDeckCount ?? 0,
             opts.effectSourceColors,
+            opts.summonSuppression,
         )
         return {
             cost: Math.max(0, base - (opts.paidAsIf ?? 0)),
@@ -151,9 +164,36 @@ export function resolveEffectPay(
             costOverride: pay.as,
         }
     }
+    if (typeof pay === "object" && pay !== null && "minusPerLastMoved" in pay) {
+        // 「戻したカード1枚につき、このカードのコストを-Nして召喚する」（CB05-054-e1）
+        const reduced = Math.max(0, cardData.cost - pay.minusPerLastMoved * (opts.lastMovedCount ?? 0))
+        const base = effectiveCost(
+            board,
+            pid,
+            cardData,
+            false,
+            [],
+            opts.viaSoryo === true,
+            opts.fromHand ?? true,
+            opts.fullReduction === true,
+            opts.origin,
+            reduced,
+            false,
+            opts.effectSummon ?? false,
+            opts.millDeckCount ?? 0,
+            opts.effectSourceColors,
+            opts.summonSuppression,
+        )
+        return {
+            cost: Math.max(0, base - (opts.paidAsIf ?? 0)),
+            reducible: true,
+            paid: true,
+            costOverride: reduced,
+        }
+    }
     if (typeof pay === "object" && pay !== null && "fromGrandwalker" in pay) {
         // 召喚コスト自体は創界神ネクサスのコアからボイドへ払うため、リザーブ・通常フィールド側のコストは余分コストのみ（BS45-092）
-        const surcharge = summonSurcharge(board, pid, cardData, opts.effectSummon ?? false, opts.effectSummon ? opts.effectSourceColors : [])
+        const surcharge = summonSurcharge(board, pid, cardData, opts.effectSummon ?? false, opts.effectSummon ? opts.effectSourceColors : [], opts.summonSuppression)
         return {
             cost: surcharge,
             reducible: false,

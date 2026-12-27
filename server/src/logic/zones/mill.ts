@@ -780,9 +780,9 @@ function trashSummonFixedAvailable(state: GameState, pid: PlayerId, cardId: stri
     if (!state.players[pid].trashCards.includes(cardId)) return false
     if (summonDenial(state, { pid, cardId, from: "trash", cause: "effect", paid: true }) !== null) return false
     const card = getCard(cardId)
-    const { cost } = resolveEffectPay(state, pid, card, { fixed }, { fromHand: false, origin: "trash", effectSummon: true, effectSourceColors: card.colors })
+    const { cost } = resolveEffectPay(state, pid, card, { fixed }, { fromHand: false, origin: "trash", effectSummon: true, effectSourceColors: card.colors, summonSuppression: undefined })
     const maintain = summonMinCores(state, pid, card)
-    const toll = summonVoidToll(state, card, pid)
+    const toll = summonVoidToll(state, card, pid, undefined)
     return summonPayPlan(state, pid, cost + maintain + toll, false, false) !== null
 }
 
@@ -791,9 +791,9 @@ function trashPlaceFixedAvailable(state: GameState, pid: PlayerId, cardId: strin
     if (!state.players[pid].trashCards.includes(cardId)) return false
     const card = getCard(cardId)
     if (card.type !== "nexus" || placeDenial(cardId, true) !== null) return false
-    const { cost } = resolveEffectPay(state, pid, card, { fixed }, { fromHand: false, origin: "trash", effectSummon: false })
+    const { cost } = resolveEffectPay(state, pid, card, { fixed }, { fromHand: false, origin: "trash", effectSummon: false, summonSuppression: undefined })
     const maintain = summonMinCores(state, pid, card)
-    const toll = summonVoidToll(state, card, pid)
+    const toll = summonVoidToll(state, card, pid, undefined)
     return normalReserveOf(state.players[pid]) >= toll && summonPayPlan(state, pid, cost + maintain + toll) !== null
 }
 

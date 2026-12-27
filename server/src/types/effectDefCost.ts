@@ -570,3 +570,11 @@ export type EffectDefCost =
           kind: "suppressOpponentSpiritsDuringSummon" // このスピリットカードが召喚されるとき（召喚宣言〜召喚完了）、相手のスピリットすべては効果すべてを失う（N6。BS36-041・Q5913）
           levels: null
       }
+    | {
+          id: string
+          kind: "suppressOpponentSpiritsDuringSummon" // 場の発生源による召喚時相手スピリット効果封じ（宣言時〜召喚完了まで。召喚完了後の召喚時効果封じ等は止めない：CB05-056-e2 Q23758〜Q23760・BSC33-CP02-e3 Q23684〜Q23687）
+          levels: number[]
+          turn?: "own" | "opponent" | "both"
+          scope: { byKeywords: Keyword[] } | { byOwnSpiritFamilyFree: string }
+          banOpponentHandUntilEffectEnd?: true // Q23760：その効果発揮後まで、相手は手札のカードを使用できない（CB05-056-e2）
+      }

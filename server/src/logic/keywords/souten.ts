@@ -120,15 +120,16 @@ function kourinOriginPayPhrase(pay: EffectPay): string {
     if (pay === "fieldCoresOnly") return "フィールドのコアだけでコストを支払って"
     if ("fixed" in pay) return `${pay.fixed}コスト支払って`
     if ("fromGrandwalker" in pay) return `創界神ネクサスから${pay.fromGrandwalker.count}コストをボイドに支払って`
+    if ("minusPerLastMoved" in pay) return `戻した枚数×-${pay.minusPerLastMoved}コストで`
     return `コスト${pay.as}として`
 }
 
 function canPayKourinOriginSummon(state: GameState, pid: PlayerId, cardId: string, pay: EffectPay): boolean {
     const card = getCard(cardId)
     const minMaintain = card.type === "brave" && braveCombineCandidates(state, pid, cardId).length > 0 ? 0 : summonMinCores(state, pid, card)
-    if (!isEffectPayPaid(pay)) return canPayFreeSummonSurcharge(state, pid, card, minMaintain, false, false, undefined, card.colors)
-    const { cost } = resolveEffectPay(state, pid, card, pay, { fromHand: false, effectSummon: true, effectSourceColors: card.colors })
-    const voidToll = summonVoidToll(state, card, pid)
+    if (!isEffectPayPaid(pay)) return canPayFreeSummonSurcharge(state, pid, card, minMaintain, false, false, undefined, card.colors, undefined)
+    const { cost } = resolveEffectPay(state, pid, card, pay, { fromHand: false, effectSummon: true, effectSourceColors: card.colors, summonSuppression: undefined })
+    const voidToll = summonVoidToll(state, card, pid, undefined)
     return summonPayPlan(state, pid, cost + minMaintain + voidToll, false, false) !== null
 }
 
