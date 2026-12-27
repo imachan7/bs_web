@@ -422,7 +422,7 @@ function nexusImmuneToOpponentEffect(board: Board, pid: PlayerId, sourceType: Ca
             if (effect.kind !== "constraintGrant" || effect.target !== "ownAllNexuses") continue
             if (effect.constraint.type !== "immuneToEffects") continue
             if (effect.constraint.from === "own") continue
-            if (effect.constraint.sourceTeam !== undefined) continue
+            if (effect.constraint.sourceTeam !== undefined || effect.constraint.sourceFamily !== undefined) continue
             const against = effect.constraint.against
             if (against !== undefined && !(Array.isArray(against) ? against.includes(sourceType) : against === sourceType)) continue
             if (!effectActiveOnBoard(board, pid, source, effect, level)) continue
