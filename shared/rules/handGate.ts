@@ -6,7 +6,7 @@ import type { Board, EffectSourceContext } from "../board"
 import { handSizeOf } from "./symbols"
 import { card } from "../cardDb"
 import { noteCoverage } from "../coverage"
-import { hasGlobalConstraint, opponentCantReturnFromTrashToHand, trashFrozen } from "./constraints"
+import { hasGlobalConstraint, opponentCantReturnFromTrashToHand, timedPlayerRules, trashFrozen } from "./constraints"
 import { entryActive } from "./effectStop"
 import { battlers, currentLevel } from "./level"
 import { effectSourceTypeMatches } from "./resistance"
@@ -38,6 +38,9 @@ export function handGainDenial(
     effectSource?: EffectSourceContext,
 ): string | null {
     const oppPid: PlayerId = q.pid === "p1" ? "p2" : "p1"
+    // C-18（BSC33-X03）：期間つき playerRule「手札を増やせない」。通常ドロー（cause:"rule"）も含めて止める。
+    // 入れ替え（チェンジ等）はここを通らない＝手札が増えないので Q12302 どおりできる
+    if (timedPlayerRules(board, q.pid).some((r) => r.type === "noHandGain")) return "手札を増やせない"
     const handLimit = opponentHandLimitFor(board, q.pid)
     if (handLimit !== null && handSizeOf(board.players[q.pid]) >= handLimit.max) {
         noteCoverage(handLimit.effect, "globalConstraint")

@@ -679,6 +679,54 @@ const RULES: RuleDef[] = [
             return null
         },
     },
+    {
+        name: "no-hand-gain",
+        label: "「手札を増やせない」に playerRule noHandGain があるか（C-18・BSC33-X03）",
+        pattern: /手札を増やせない/,
+        check: (_block, _sentence, entries) => {
+            if (entries.some((e) => hasKeyVal(e, "type", "noHandGain"))) return null
+            return { entryId: entries[0]?.id ?? "?", detail: "「手札を増やせない」の文言なのに playerRule noHandGain が無い" }
+        },
+    },
+    {
+        name: "repeat-by-grandwalker-pay",
+        label: "「コアN個までをボイドに置くことで、ボイドに置いたコア1個につき、この効果を1回発揮する」に repeatByGrandwalkerPay（max=N）があるか（C-19・BSC33-X04）",
+        pattern: /コア(\d+)個までをボイドに置くことで、ボイドに置いたコア1個につき、この効果を1回発揮する/,
+        check: (_block, sentence, entries) => {
+            const m = sentence.match(/コア(\d+)個までをボイドに置くことで/)
+            const max = m ? Number(m[1]) : NaN
+            const nodes = entries.flatMap((e) => collectNodes(e, (n) => n.type === "removeCores" && n.repeatByGrandwalkerPay !== undefined))
+            if (nodes.length === 0) {
+                return { entryId: entries[0]?.id ?? "?", detail: "支払い連動の追加発揮の文言なのに removeCores.repeatByGrandwalkerPay が無い" }
+            }
+            const repeat = nodes[0]!.repeatByGrandwalkerPay as Record<string, unknown>
+            if (repeat.max !== max || repeat.to !== "void") {
+                return { entryId: entries[0]?.id ?? "?", detail: `repeatByGrandwalkerPay が max:${max}・to:"void" でない（max:${String(repeat.max)}・to:${String(repeat.to)}）` }
+            }
+            return null
+        },
+    },
+    {
+        name: "leaving-cores-partial",
+        label: "「コア（合計）N個は、リザーブではなくトラッシュ/ボイドに置かれる」に leavingCoresPartial（count・dest・scope）があるか（C-20）",
+        pattern: /コア(合計)?(\d+)個は、リザーブではなく(トラッシュ|ボイド)に置かれる/,
+        check: (_block, sentence, entries) => {
+            // 「この効果で戻した〜」は戻す効果そのものの指定（return の coresToTrash:N。BSC33-013）
+            const m = /この効果で戻した/.test(sentence) ? null : sentence.match(/コア(合計)?(\d+)個は、リザーブではなく(トラッシュ|ボイド)に置かれる/)
+            if (!m) return null
+            const scope = m[1] ? "perBatch" : "perSpirit"
+            const count = Number(m[2])
+            const dest = m[3] === "トラッシュ" ? "trash" : "void"
+            const entry = entries.find((e) => e.kind === "leavingCoresPartial")
+            if (!entry) {
+                return { entryId: entries[0]?.id ?? "?", detail: "リザーブではなく置かれるコアの文言なのに leavingCoresPartial が無い" }
+            }
+            if (entry.count !== count || entry.dest !== dest || entry.scope !== scope) {
+                return { entryId: entry.id, detail: `leavingCoresPartial が count:${count}・dest:"${dest}"・scope:"${scope}" でない（count:${String(entry.count)}・dest:${String(entry.dest)}・scope:${String(entry.scope)}）` }
+            }
+            return null
+        },
+    },
 ]
 
 // ---- 走査 ----

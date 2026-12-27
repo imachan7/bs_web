@@ -555,17 +555,24 @@
       },
       {
         "id": "BS46-X05-e3",
-        "kind": "destroyedCoresPartialToVoid",
+        "kind": "leavingCoresPartial",
         "levels": [
           3
         ],
         "side": "opponent",
-        "turn": "own",
-        "phase": "attack",
-        "onlyByBpZeroDestroy": true,
-        "includeUltimates": true,
-        "perBatch": true,
-        "count": 3
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "kinds": [
+          "spirit",
+          "ultimate"
+        ],
+        "scope": "perBatch",
+        "count": 3,
+        "leave": "destroyed",
+        "dest": "void",
+        "byBpZeroOnly": true
       }
     ]
   },

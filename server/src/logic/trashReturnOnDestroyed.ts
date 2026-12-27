@@ -6,6 +6,7 @@ import { noteCoverage } from "../../../shared/coverage"
 import type { CardInstance, GameState, PlayerId } from "../type"
 import { getCard, log } from "./GameState"
 import { takeFromTrash } from "./zones/trash"
+import { handGainDenial } from "./handGate"
 
 export function returnTrashOnOwnKeywordSpiritDestroyed(state: GameState, pid: PlayerId, destroyed: CardInstance, byOpponent: boolean): void {
     if (!byOpponent) return
@@ -16,6 +17,7 @@ export function returnTrashOnOwnKeywordSpiritDestroyed(state: GameState, pid: Pl
         const card = getCard(cardId)
         const hit = card.effects.find((e) => e.kind === "trashReturnOnOwnKeywordSpiritDestroyed" && spiritHasKeywordOrLabel(state, pid, destroyed, e.keyword))
         if (!hit) continue
+        if (handGainDenial(state, { pid, from: "trash", cause: "effect" })) continue
         noteCoverage(hit, "trashReturnOnOwnKeywordSpiritDestroyed")
         if (takeFromTrash(state, pid, i, { effectOf: pid }) === null) continue
         player.hand.push(cardId)

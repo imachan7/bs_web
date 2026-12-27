@@ -24,7 +24,8 @@ import { returnCardsToDeckWithOrder, takeKourinOrigins } from "./keywords/kourin
 import { runKourinLeaveSummon } from "./keywords/kourinLeaveSummon"
 import { instAllCosts, instBaseCost, instColors, timedPlayerRules } from "../../../shared/rules"
 import { randomId } from "../../../shared/randomId"
-import { emitEvent, requestChoice } from "./EffectModules"
+import { emitEvent, leavingCoresPartialCount, requestChoice } from "./EffectModules"
+import { soulCoreOnInstance } from "./soulCore"
 import { returnByOpponentHandItems } from "./handFreeSummon"
 import { grantedFamilies } from "./removal"
 
@@ -355,6 +356,16 @@ export function moveReturned(state: GameState, event: string, order?: string[]):
             entries.push({ kind: "burst", r: bw.rank, ...(bw.sourceName !== undefined ? { sourceName: bw.sourceName } : {}) })
         }
         entries.sort((a, b) => a.r - b.r)
+        // C-20（BSC33-X05）：デッキの下に戻る相手スピリット/アルティメットのコア合計N個をトラッシュへ。
+        // 1回の戻し（この event）ごとに予算を先に確定し、移す順に配分する（Q12311・Q12313。別効果の戻しは別 event で再度N個）
+        let deckBottomTrashBudget = 0
+        for (const entry of entries) {
+            if (entry.kind !== "card" || entry.inst.bunshinOf !== undefined) continue
+            const w = entry.inst.waiting
+            if (w?.kind !== "return" || w.to !== "deckBottom") continue
+            const { perBatch } = leavingCoresPartialCount(state, pid, entry.inst, { kind: "deckBottom" })
+            deckBottomTrashBudget = Math.max(deckBottomTrashBudget, perBatch)
+        }
         for (const entry of entries) {
             if (entry.kind === "burst") {
                 delete player.burstWaiting
@@ -381,12 +392,25 @@ export function moveReturned(state: GameState, event: string, order?: string[]):
             }
 
             // 実際に手札へ戻ったときだけ coresToTrash を効かせる（デッキへ振り替えられた個体は通常どおりリザーブへ。SD32-X01-1・BSC33-013）
-            const coreDest: "reserve" | "trash" | { trashCount: number; soulToTrash: boolean } =
+            let coreDest: "reserve" | "trash" | { trashCount: number; soulToTrash: boolean } =
                 pb.to !== "hand" || pb.coresToTrash === undefined
                     ? "reserve"
                     : pb.coresToTrash === true || inst.cores <= pb.coresToTrash
                       ? "trash"
                       : { trashCount: pb.coresToTrash, soulToTrash: pb.coresToTrashSoul === true }
+            // C-20：デッキの下に戻る個体のコアの一部をリザーブではなくトラッシュへ（予算は上の配分）。
+            // [ソウルコア]は通常コアを優先して数え、足りない分だけ一緒にトラッシュへ（soulCore:"countedLast" の読み）
+            if (pb.to === "deckBottom" && inst.bunshinOf === undefined && inst.cores > 0) {
+                const partial = leavingCoresPartialCount(state, pid, inst, { kind: "deckBottom" })
+                const want = partial.perSpirit + Math.min(deckBottomTrashBudget, partial.perBatch)
+                const normal = inst.cores - (soulCoreOnInstance(player, inst.instanceId) ? 1 : 0)
+                const trashCount = Math.min(want, partial.soulCore === "countedLast" ? inst.cores : normal)
+                if (trashCount > 0) {
+                    coreDest = trashCount >= inst.cores ? "trash" : { trashCount, soulToTrash: false }
+                    deckBottomTrashBudget = Math.max(0, deckBottomTrashBudget - Math.max(0, trashCount - partial.perSpirit))
+                    log(state, `デッキの下に戻る${getCard(inst.cardId).name}のコア${trashCount}個は、リザーブではなくトラッシュに置かれた。`)
+                }
+            }
             if (!leaveField(state, pid, inst, true, coreDest)) continue // 下のカードの破棄（BS19-X02）・[ソウルコア]退避を含む
             // 合体していたブレイヴを外す（§6.1.1。コアを移した後。§6.3.1）。残すかの確認は全員を移し終えてから出す
             // （途中で確認の中断を立てると、その後の移動で盤面が変わる。smoke part778 の場面25）

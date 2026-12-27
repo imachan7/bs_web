@@ -91,6 +91,7 @@ function rewriteAction(action: EffectAction): EffectAction {
             return copy
         }
         case "removeCores": {
+            if (action.repeatByGrandwalkerPay !== undefined) return action // C-19 の同時繰り返しは all 化しない
             if (action.target === "all" || action.target === "self" || action.target === "event" || hasLastTargetFilter(action)) return action
             if (action.targetsCounter !== undefined) return action
             if (action.from !== undefined && !action.from.includes("spirit") && !action.from.includes("field")) return action
