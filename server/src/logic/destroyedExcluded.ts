@@ -65,6 +65,26 @@ export function destroyedVanishedExcludedSources(
     return sources
 }
 
+// 消滅/破壊の確定（removal.ts）で、ホスト本体と合体ブレイヴの行き先が除外になるか。
+// デッキの下・手札への振り替えが既に決まっている個体はトラッシュに置かれないので対象外
+// （振り替え同士の優先は既存の toDeckBottom ＞ toHand の並びに除外を最後に足した形）。
+// 合体ブレイヴはホストと別に見る（ホストがデッキの下へ行っても、残さないブレイヴは
+// トラッシュ行きなので除外される。Q26195）
+export function destroyedVanishedDestination(
+    state: GameState,
+    ownerPid: PlayerId,
+    inst: CardInstance,
+    opts: { token: boolean; toDeckBottom: boolean; toHand: boolean },
+): { excludedSources: DestroyedExcludedSource[]; toExcluded: boolean; braveToExcluded: boolean } {
+    const hostKind: DestroyedVanishedKind = getCard(inst.cardId).type === "brave" ? "brave" : getCard(inst.cardId).type === "ultimate" ? "ultimate" : "spirit"
+    const excludedSources = !opts.token && !opts.toDeckBottom && !opts.toHand ? destroyedVanishedExcludedSources(state, ownerPid, hostKind) : []
+    return {
+        excludedSources,
+        toExcluded: excludedSources.length > 0,
+        braveToExcluded: !opts.toHand && destroyedVanishedExcludedSources(state, ownerPid, "brave").length > 0,
+    }
+}
+
 // 消滅/破壊の確定でトラッシュに置かれるはずだったカードを除外置き場へ置き、
 // カード1枚ごとに、条件に合う発生源の誘発を派生の束へ積む。
 // sources が空でも除外へ置く（ブレイヴの行き先は「残す」確認の前に決まっており、

@@ -68,7 +68,7 @@ import { executeSummonPreludes, prepareSummonPreludeBeforeMove, resolvePreludeDi
 import { decideSummonSoulMaintain, executeSummonCorePay, planSummonPayment } from "./summonPayPlanning"
 import { payOffDestroy } from "./summonPayOff"
 import { summonCostWithPrelude, summonPreludeReduction, type SummonPreludeTarget } from "../../../shared/rules/summonPrelude"
-import { summonCostAllOptions } from "../../../shared/rules/summonCostAll"
+import { noteSummonCostAllCoverage } from "../../../shared/rules/summonCostAll"
 import { wouldDepleteOf, moveSoulCore, placeSoulCoreOnSummoned, soulCoreInReserve, soulCoreInTrash, soulCoreOnInstance, normalCoresOn, normalReserveOf } from "./soulCore"
 import { fireSoulCorePlaced } from "./soulCorePlaced"
 import { resolveAttackDeclared } from "./attackDeclared"
@@ -791,27 +791,22 @@ export function doSummon(
     if (useOptionalCost !== undefined) {
         noteCoverage(card.effects.find((e) => e.kind === "optionalSummonCost" && e.setTo === useOptionalCost), "optionalSummonCost")
     }
-    if (payAllCost !== undefined) {
-        const opt = summonCostAllOptions(state, pid, card).find((o) => o.pay === payAllCost)
-        if (opt) noteCoverage(getCard(opt.sourceCardId).effects.find((e) => e.id === opt.effectId), "summonCostAllFor")
-    }
+    noteSummonCostAllCoverage(state, pid, card, payAllCost)
     const preludeDiscount = summonPreludeReduction(state, pid, cardId, preludeTargets, preludePreventedKeys)
     const baseCost = Math.max(
         0,
-        (payAllCost !== undefined
-            ? payAllCost
-            : altSummonNexusInstanceIds !== undefined || isSoulSoku || isSoulCoreToTrash
-              ? summonSurcharge(state, pid, card, false, [])
-              : payOff !== undefined
-                ? summonCostWithPayOff(state, pid, cardId, payOff, exReductionSymbols)
-                : summonCostWithPrelude(state, pid, cardId, preludeTargets, {
-                      exReductionSymbols,
-                      fromHand: true,
-                      ...(fromTegamoto === true ? { origin: "tegamoto" as const } : {}),
-                      ...(useOptionalCost !== undefined ? { costOverride: useOptionalCost } : {}),
-                      ...(actualMilled > 0 ? { millDeckCount: actualMilled } : {}),
-                      ...(preludePreventedKeys !== undefined ? { preventedKeys: preludePreventedKeys } : {}),
-                  })) - shinsokuDiscount,
+        (payAllCost ?? (altSummonNexusInstanceIds !== undefined || isSoulSoku || isSoulCoreToTrash
+            ? summonSurcharge(state, pid, card, false, [])
+            : payOff !== undefined
+              ? summonCostWithPayOff(state, pid, cardId, payOff, exReductionSymbols)
+              : summonCostWithPrelude(state, pid, cardId, preludeTargets, {
+                    exReductionSymbols,
+                    fromHand: true,
+                    ...(fromTegamoto === true ? { origin: "tegamoto" as const } : {}),
+                    ...(useOptionalCost !== undefined ? { costOverride: useOptionalCost } : {}),
+                    ...(actualMilled > 0 ? { millDeckCount: actualMilled } : {}),
+                    ...(preludePreventedKeys !== undefined ? { preventedKeys: preludePreventedKeys } : {}),
+                }))) - shinsokuDiscount,
     )
     if (preludeRepaid === undefined && sokuFreeChoice === undefined && sokuFree && baseCost > 0 && state.interactiveTargets && player.reserve >= baseCost) {
         suspend(state, {

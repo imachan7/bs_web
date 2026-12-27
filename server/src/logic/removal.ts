@@ -37,7 +37,7 @@ import { fireFieldEventTriggers, fireQueuedHandGained, fireQueuedHandReduced, no
 import type { FieldEventExtraItem } from "./fieldEventTriggers"
 import type { KeywordInfo } from "../../../shared/rules"
 import { detachBravesOnLeave, flushBraveKeeps } from "./brave"
-import { destroyedVanishedExcludedSources, placeCardsExcludedByDestroyedVanished } from "./destroyedExcluded"
+import { destroyedVanishedDestination, placeCardsExcludedByDestroyedVanished } from "./destroyedExcluded"
 import { matchesPick } from "./actions/revealAction"
 import { separateBravesOverLimit } from "./braveConditionGate"
 import { settleRuleProcessing } from "./ruleProcessing"
@@ -1200,15 +1200,7 @@ export function commitPendingDestruction(
             : undefined
     const handRedirectDenied = handRedirectSource !== undefined && handGainDenial(state, { pid: ownerPid, from: "field", cause: "effect" }) !== null
     const toHand = handRedirectSource !== undefined && !handRedirectDenied
-    // F47-37（BSC32-034-1）：トラッシュに置かれるはずの消滅/破壊は、かわりにゲームから除外する。
-    // デッキの下・手札への振り替えが既に決まっている個体はトラッシュに置かれないので対象外
-    // （振り替え同士の優先は既存の toDeckBottom ＞ toHand の並びに除外を最後に足した形）。
-    // 合体ブレイヴはホストと別に見る（ホストがデッキの下へ行っても、残さないブレイヴは
-    // トラッシュ行きなので除外される。Q26195）
-    const hostKind = getCard(inst.cardId).type === "brave" ? "brave" : getCard(inst.cardId).type === "ultimate" ? "ultimate" : "spirit"
-    const excludedSources = !token && !toDeckBottom && !toHand ? destroyedVanishedExcludedSources(state, ownerPid, hostKind) : []
-    const toExcluded = excludedSources.length > 0
-    const braveToExcluded = !toHand && destroyedVanishedExcludedSources(state, ownerPid, "brave").length > 0
+    const { excludedSources, toExcluded, braveToExcluded } = destroyedVanishedDestination(state, ownerPid, inst, { token, toDeckBottom, toHand })
     const vanishW = inst.waiting?.kind === "vanish" ? inst.waiting : undefined
     const leaveLevel = vanishW?.levelAtVanish ?? currentLevel(inst).level
     const isVanish = vanishW !== undefined

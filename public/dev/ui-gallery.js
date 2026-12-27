@@ -8927,6 +8927,66 @@ SCENES.push({
   },
 })
 
+
+// BSC32残り4枚（#2125）の点検場面
+SCENES.push({
+  id: "bsc32003Koganehime",
+  name: "47 BSC32-003 コガネヒメ召喚（疲労スピリットのコア除去不可・重疲労置換）",
+  board: () => ({
+    me: base({ reserve: 12, hand: ["BSC32-003"], field: { spirits: [{ cardId: "BS01-002", cores: 2 }], nexuses: [] } }),
+    opp: base({ field: { spirits: [{ cardId: "BS01-002", cores: 3, isRested: true }], nexuses: [] } }),
+  }),
+  run: async (c) => {
+    await play(c, "BSC32-003", "召喚")
+    await driveBsc33(c, () => onMyField(c, "BSC32-003"))
+    if (!onMyField(c, "BSC32-003")) throw new Error("コガネヒメが場に出ていない")
+    c.notes.push("コガネヒメ召喚まで完走 OK")
+  },
+})
+SCENES.push({
+  id: "bsc32007Kankuu",
+  name: "48 BSC32-007 カンクウ召喚（ドロー→破棄→オープン）",
+  board: () => ({
+    me: base({ reserve: 12, hand: ["BSC32-007", "BS01-002"], field: { spirits: [{ cardId: "BS01-002", cores: 2 }], nexuses: [] } }),
+    opp: base({ field: { spirits: [{ cardId: "BS01-002", cores: 2 }], nexuses: [] } }),
+  }),
+  run: async (c) => {
+    await play(c, "BSC32-007", "召喚")
+    await driveBsc33(c, () => onMyField(c, "BSC32-007"))
+    if (!onMyField(c, "BSC32-007")) throw new Error("カンクウが場に出ていない")
+    c.notes.push("カンクウ召喚→破棄・オープン選択まで完走 OK")
+  },
+})
+SCENES.push({
+  id: "bsc32034Haisha",
+  name: "49 BSC32-034 敗者必滅をメインで使ってフィールドに置く",
+  board: () => ({
+    me: base({ reserve: 12, hand: ["BSC32-034"], field: { spirits: [{ cardId: "BS01-002", cores: 2 }], nexuses: [] } }),
+    opp: base({ field: { spirits: [{ cardId: "BS03-068", cores: 1 }], nexuses: [] } }),
+  }),
+  run: async (c) => {
+    await play(c, "BSC32-034", "使用")
+    await pressOpt(c.A, "メイン効果を使う", 600)
+    await driveBsc33(c, () => c.A.querySelector('#my-field-magic .card[data-card-id="BSC32-034"], .card[data-card-id="BSC32-034"]') !== null)
+    c.notes.push("敗者必滅の使用まで完走 OK")
+  },
+})
+SCENES.push({
+  id: "bsc32039Ikeike",
+  name: "50 BSC32-039 いけいけスピリットやってちょーだいで【粉砕】持ちを指定",
+  board: () => ({
+    me: base({ reserve: 12, hand: ["BSC32-039"], field: { spirits: [{ cardId: "BS03-080", cores: 2 }], nexuses: [] } }),
+    opp: base({ field: { spirits: [{ cardId: "BS01-002", cores: 2 }], nexuses: [] } }),
+  }),
+  run: async (c) => {
+    await play(c, "BSC32-039", "使用")
+    await pressOpt(c.A, "メイン効果を使う", 600)
+    await driveBsc33(c, () => ![...c.A.querySelectorAll('#hand .card[data-card-id="BSC32-039"]')].some(vis))
+    if ([...c.A.querySelectorAll('#hand .card[data-card-id="BSC32-039"]')].some(vis)) throw new Error("039を使えていない")
+    c.notes.push("039使用→指定先選択まで完走 OK")
+  },
+})
+
 // ---- 画面 ----
 if (window.registerFieldOpsScenes) window.registerFieldOpsScenes(SCENES, { SIZES, sleep, vis, isMobile, find, waitSel, press, pressOpt, clickSel, base, spirits, post })
 const grid = document.getElementById("grid")

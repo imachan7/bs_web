@@ -998,6 +998,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `SummonCostAllOption`（型）
 - `summonCostAllOptions`（fn）：手札の cardData を召喚するときに選べる「pay コストで召喚コストすべてを支払う」の一覧。
 - `summonCostAllPayment`（fn）：選んだ pay で召喚コストすべてを支払えるなら、実際に払う額（＝pay そのもの。余分コストは
+- `noteSummonCostAllCoverage`（fn）：選んだ pay の発生源エントリを発火として記録する（通常召喚の入口から呼ぶ）
 
 ## shared/rules/summonExhaustChoice.ts
 
@@ -1785,7 +1786,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `MagicFreeUseCandidate`（型）
 - `magicFreeUseCandidates`（fn）：手札/手元からコストを支払わずに使用できるマジックカードの候補（pay.ts の成立判定と共用）
 
-## server/src/logic/actions/timedEffect.ts
+## server/src/logic/actions/timedEffectCombo.ts
 
 - `isAllowedRuleCounter`（fn）
 - `timedEffectComboError`（fn）：ハンドラの振り分け（placeTimedEffect と各 place* の入口）が受けられない duration・target・all・side と
@@ -2135,6 +2136,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `DestroyedVanishedKind`（型）
 - `DestroyedExcludedSource`（型）
 - `destroyedVanishedExcludedSources`（fn）：ownerPid の kind の個体が消滅/破壊されてトラッシュに置かれる場面で、
+- `destroyedVanishedDestination`（fn）：消滅/破壊の確定（removal.ts）で、ホスト本体と合体ブレイヴの行き先が除外になるか。
 - `placeCardsExcludedByDestroyedVanished`（fn）：消滅/破壊の確定でトラッシュに置かれるはずだったカードを除外置き場へ置き、
 - `onExcludedByDestroyedVanishedInternalHandler`（const）
 

@@ -9,6 +9,7 @@ import type { Board } from "../board"
 import { card } from "../cardDb"
 import { entryActive } from "./effectStop"
 import { currentLevel, effectSources } from "./level"
+import { noteCoverage } from "../coverage"
 
 export type SummonCostAllOption = {
     pay: number // この額で召喚コストすべてを支払う
@@ -37,4 +38,11 @@ export function summonCostAllOptions(board: Board, pid: PlayerId, cardData: Card
 // 上乗せしない）。選べない額なら null（判定側はこれで弾く）
 export function summonCostAllPayment(board: Board, pid: PlayerId, cardData: CardData, pay: number): number | null {
     return summonCostAllOptions(board, pid, cardData).some((o) => o.pay === pay) ? pay : null
+}
+
+// 選んだ pay の発生源エントリを発火として記録する（通常召喚の入口から呼ぶ）
+export function noteSummonCostAllCoverage(board: Board, pid: PlayerId, cardData: CardData, pay: number | undefined): void {
+    if (pay === undefined) return
+    const opt = summonCostAllOptions(board, pid, cardData).find((o) => o.pay === pay)
+    if (opt) noteCoverage(card(opt.sourceCardId).effects.find((e) => e.id === opt.effectId), "summonCostAllFor")
 }
