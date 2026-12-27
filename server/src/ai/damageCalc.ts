@@ -747,6 +747,7 @@ function analyzeHandFlashSupport(view: GameView, me: PlayerId): { maxReserveBpBo
                         if (x.budget.by === "bpIgnoringBraves" && effectiveBp(view, opp, t, { ignoreBraveBp: true }) > x.budget.amount) return false
                         if (x.budget.by === "cost" && instBaseCost(t) > x.budget.amount) return false
                         if (x.budget.by === "costIgnoringBraves" && instCostWithoutBraves(t) > x.budget.amount) return false
+                        if (x.budget.by === "symbols" && instanceSymbolCount(t) > x.budget.amount) return false
                     }
                     try {
                         return matchesTarget(view, opp, t, x.filter as ResolvedTargetFilter | undefined)

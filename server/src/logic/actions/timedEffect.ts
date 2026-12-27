@@ -210,7 +210,7 @@ export function timedEffectComboError(action: {
         const multiCount = action.countCounter !== undefined || (action.count !== undefined && action.count !== 1)
         if (action.all || action.grandwalkerTarget !== undefined || action.target !== undefined) return bad(`all/target＋count/countCounter`)
         if (has("braveBpBonusZero", "braveCostAs", "destroyedCoresTo", "lifeDamageCoresTo", "trashCoreReturnCap", "lifeLossDeckExcludeGuard", "triggerSwap", "symbolAddFromOwn", "compareBy", "swapBattleBp", "invertBattleWinner", "restedNexusEffectsDisabled", "coresProtected", "battleLock", "playerRule")) return bad(`count/countCounter＋content:${types.join("・")}`)
-        if (multiCount && (has("countAs", "color", "level", "keyword") || ownOne)) return bad(`複数 count/countCounter＋content:${types.join("・")}`)
+        if (multiCount && (has("countAs", "color", "keyword") || ownOne)) return bad(`複数 count/countCounter＋content:${types.join("・")}`)
         if (!has("bp") && has("symbolAdd", "symbolSet", "cost", "symbolLoss") && (action.countCounter !== undefined || action.count === "any")) return bad(`count:"any"/countCounter＋content:${types.join("・")}`)
         if (has("bp", "unblockable") && action.count === "any") return bad(`count:"any"＋content:${types.join("・")}`)
     }
@@ -760,32 +760,20 @@ function placeLevel(ctx: Parameters<ActionHandler<"timedEffect">>[0], action: Ti
         }
     }
     if (content.set !== undefined || content.max === true || content.min === true) {
-        // max／min＝そのスピリットのカードの最高／最低Lv（個体ごとに違うので、選んだ個体で決める）
+        // max／min＝そのスピリットのカードの最高／最低Lv。複数体（CB07-X06＝4体）は chosenIds で1体ずつ選ぶ
+        const totalCount = action.countCounter !== undefined ? countedAmount(state, owner, self, typeof action.count === "number" ? action.count : 1, action.countCounter, srcType) : (typeof action.count === "number" ? action.count : 1)
+        const chosen = action.chosenIds ?? []
+        const remaining = totalCount - chosen.length
+        if (remaining <= 0) return
         const levelOf = (s: CardInstance) => content.max ? maxLevelOf(s) : content.min ? minLevelOf(s) : content.set!
         const pids: PlayerId[] = action.side === "own" ? [owner] : action.side === "both" ? [owner, opp] : [opp]
-        const passes = (s: CardInstance, sPid: PlayerId) =>
-            canBeTargeted(state, s) &&
-            resistanceAgainst(state, sPid, s, { ...attemptOf(ctx, "other", "targeted"), probing: true as const }) === null &&
-            matchesTarget(state, sPid, s, filter, self?.instanceId) &&
-            (!content.requireLevelExists || getCard(s.cardId).levels.some((l) => l.level === levelOf(s)))
+        const passes = (s: CardInstance, sPid: PlayerId) => !chosen.includes(s.instanceId) && canBeTargeted(state, s) && resistanceAgainst(state, sPid, s, { ...attemptOf(ctx, "other", "targeted"), probing: true as const }) === null && matchesTarget(state, sPid, s, filter, self?.instanceId) && (!content.requireLevelExists || getCard(s.cardId).levels.some((l) => l.level === levelOf(s)))
         const candidates = pids.flatMap((p) => targetableSpirits(state, p, (s) => passes(s, p)))
         const reentry = action.picked?.settled === true
-        if (
-            !reentry &&
-            targetInstanceId === undefined &&
-            tryInteractiveTargetChoice(state, owner, self, `${sourceName}：${content.max ? "最高Lv" : content.min ? "最低Lv" : `Lv${content.set}`}として扱うスピリットを選んでください`, candidates, action, null)
-        ) {
-            return
-        }
+        if (!reentry && targetInstanceId === undefined && candidates.length > remaining && tryInteractiveTargetChoice(state, owner, self, `${sourceName}：${content.max ? "最高Lv" : content.min ? "最低Lv" : `Lv${content.set}`}として扱うスピリットを選んでください${totalCount > 1 ? `（残り${remaining}体）` : ""}`, candidates, action, null)) return
         let found = findSpiritAny(state, reentry ? action.picked!.ids[0]! : targetInstanceId ?? candidates[0]?.instanceId ?? "")
-        if (!found) {
-            log(state, `${sourceName}：対象がいなかった。`)
-            return
-        }
-        if (!passes(found.inst, found.pid)) {
-            log(state, `${sourceName}：対象が条件を満たさなかった。`)
-            return
-        }
+        if (!found) { if (chosen.length === 0) log(state, `${sourceName}：対象がいなかった。`); return }
+        if (!passes(found.inst, found.pid)) { if (chosen.length === 0) log(state, `${sourceName}：対象が条件を満たさなかった。`); return }
         const moved = settleOneTimed(ctx, action, found.inst, (s) => passes(s, opp))
         if (moved === null) return
         found = (moved ? findSpiritAny(state, moved.instanceId) : undefined) ?? found
@@ -793,6 +781,7 @@ function placeLevel(ctx: Parameters<ActionHandler<"timedEffect">>[0], action: Ti
         const level = levelOf(found.inst)
         recordFrom(ctx, { content: [{ type: "level", set: level }], target: { kind: "instance", instanceId: found.inst.instanceId }, until, ownerPid: owner })
         log(state, `${sourceName}：${getCard(found.inst.cardId).name}はこの${until === "battle" ? "バトル" : "ターン"}の間Lv${level}として扱われる。`)
+        if (chosen.length + 1 < totalCount) { const { picked: _p, ...rest } = action; ctx.resolve({ ...rest, chosenIds: [...chosen, found.inst.instanceId] }) }
         return
     }
     let target: CardInstance | undefined
