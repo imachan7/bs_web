@@ -1,4 +1,5 @@
 // smoke パート2087（CB07-u02：CB07-029〜CB07-XX01 の24枚）
+import { offerMilledSourceToHand } from "../../server/src/logic/zones/mill"
 import {
     assert,
     createGame as rawCreateGame,
@@ -941,6 +942,24 @@ function finishFlashAndBattle(state: ReturnType<typeof createGame>) {
     resolveAll(state)
     assert(state.players.p1.hand.includes(FINAL_ELYSION), "ギルモンでオープンされたファイナル・エリシオンが手札に加わること")
     assert(gw.cores === 2, "手札に加えたとき自分の創界神ネクサスにコア+1されること")
+
+    // 19a-2: 「松田 啓人」の効果でトラッシュに置かれたとき。本人（CB07-CP01）はまだ入っていないので、発生源の名前だけを一時的に借りる
+    const borrowed = getCard(GW)
+    const realName = borrowed.name
+    for (const [sourceName, returns] of [["松田 啓人", true], [realName, false]] as const) {
+        borrowed.name = sourceName
+        const s3 = createGame()
+        s3.interactiveTargets = true
+        const tamer = inst(GW, 1)
+        s3.players.p1.field.grandwalkers.push(tamer)
+        s3.players.p1.hand = []
+        s3.players.p1.trashCards = [FINAL_ELYSION]
+        offerMilledSourceToHand(s3, "p1", [FINAL_ELYSION], { actorPid: "p1", instance: tamer, cardId: GW }, true, "deck")
+        resolveAll(s3)
+        assert(s3.players.p1.hand.includes(FINAL_ELYSION) === returns, `${sourceName}の効果でトラッシュに置かれたとき：手札に加わる＝${returns}`)
+        assert(tamer.cores === (returns ? 2 : 1), `${sourceName}：手札に加えたときだけ創界神ネクサスにコア+1`)
+    }
+    borrowed.name = realName
 
     // 19b: フラッシュ（シンボル1つの相手破壊→次の自スタートまで相手はコスト3/4/5のスピリットを手札から召喚できない）
     const s2 = createGame()
