@@ -384,10 +384,10 @@ function testDigignome() {
         const s = createGame()
         s.players.p1.tegamoto.push(DIGIGNOME)
         // ギルモン（赤・成長期・コスト3・軽減赤1）→ 軽減1が効いてコスト2
-        const guilCost = effectiveSummonCost(s, "p1", getCard(GUILMON))
+        const guilCost = effectiveCost(s, "p1", getCard(GUILMON))
         assert(guilCost === 2, `手元のデジノームで赤・成長期ギルモンのコストが2に軽減されること (actual=${guilCost})`)
         // グラウモン（赤・成熟期・コスト4・軽減赤2）→ 非成長期なので軽減なし(コスト4)
-        const growCost = effectiveSummonCost(s, "p1", getCard(GROWMON))
+        const growCost = effectiveCost(s, "p1", getCard(GROWMON))
         assert(growCost === 4, `非成長期(成熟期)の召喚にはデジノームの軽減が効かないこと (actual=${growCost})`)
     }
 

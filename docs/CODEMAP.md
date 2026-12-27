@@ -1024,6 +1024,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `summonConditionMet`（fn）：召喚条件の判定。支払いでコアが尽きて条件のスピリットが消えても、宣言時に満たしていれば召喚できる（Q487）ので、
 - `printedSummonConditionMet`（fn）：召喚条件を無視する効果を見ない、印刷された条件だけの判定（【召喚/煌臨条件】の《煌臨》側も使う）
 - `summonConditionIgnoreNeedsSoulCore`（fn）：通常の召喚条件を満たさず、支払いに[ソウルコア]を含める summonConditionIgnore（BS34-002-1 等）でだけ
+- `isCantSummonOrKourinSuppressed`（fn）：FCB07-13（CB07-057 レッドカード・Q26277）：召喚/《煌臨》を止める発生源（banOwnerPid / banInst）が、
+- `isTrashReturnToDeckBlocked`（fn）：FCB07-13（CB07-057 レッドカード・Q26276）：トラッシュにあるカードすべてがデッキに戻せない状態か。
 - `summonDenial`（fn）
 - `SummonZone`（型）
 - `fchangeCostAs`（fn）
@@ -1141,6 +1143,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `destroyNexusCandidateCountForPay`（fn）
 - `ownSideBounceCandidates`（fn）
 - `returnToHandCandidateCountForPay`（fn）
+- `tegamotoReturnToDeckBottomCandidates`（fn）：FCB07-5（CB07-034 Q13479）：return to:"deckBottom" alsoFrom:"tegamoto" の手元候補を列挙する。
 - `returnToDeckTopCandidateCountForPay`（fn）
 - `ownBraveCandidates`（fn）
 - `canTakeCoresFrom`（fn）
@@ -1578,7 +1581,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `ownSideBounceCandidates`（fn）：side:"own"（return の to:"hand"／"deckTop" の自分側対象）の候補列挙。ハンドラ本体とpayの判定表
 - `returnToHandCandidateCountForPay`（fn）：ponytail: self相対フィルタ（maxBp:"selfBp"等）は解決せずに比べる。pay で使うカードが出たら normalizeFilter を通す
-- `returnToDeckTopCandidateCountForPay`（fn）：pay の判定表（return の to:"deckTop"／"deckBottom"）が使う候補数
+- `returnToDeckTopCandidateCountForPay`（fn）：pay の判定表（return の to:"deckTop"／"deckBottom"／"deckTopOrBottom"）が使う候補数
 - `ownBraveCandidates`（fn）：自分の合体スピリットのブレイヴのうち絞り込みに合うもの（host と組で返す）。pay の候補判定と共用（BS26-025・BS26-X08-3）
 - `opponentBraveHosts`（fn）：opponentBrave のホスト列挙。hostKinds 省略時はスピリットだけ（destroyBrave と同形。
 - `returnWaitingSpiritToHand`（fn）：破壊待機中の発生源を手札に戻す（reviveOnDestroy の cost.returnSelfToHand。同時破壊の発生源。Q2814）。
@@ -3087,6 +3090,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/revive.ts
 
+- `reviveConfirmSource`（fn）：確認の文と、画面が効果文を出すカード。残す効果を持つカードを頭に置く（残される側の名前と効果文を出していて、
 - `wouldAskReviveConfirm`（fn）：この個体を今このコンテキストで破壊しようとしたとき、
 - `collectReviveEntries`（fn）：この破壊で成立しうる「フィールドに残る／戻る」のエントリを集める。
 - `applyReviveEntry`（fn）：集めておいた「フィールドに残る／戻る」エントリを1つだけ適用する（列から選ばれたときに呼ぶ）。
@@ -4273,6 +4277,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `canDirectAttack`（fn）：指定アタック（canDirectAttack）を現在レベルで持っていれば対象条件を返す（共有実装）
 - `matchesDirectedAttackFilter`（fn）：指定アタックの対象条件に相手スピリットが合致するか（判定はサーバーと同一の共有実装）。
 - `escapeHtml`（fn）：innerHTML に差し込む文字列のエスケープ（ツールチップの効果テキスト強調表示で使用）
+- `restHeldLeave`（fn）：止めて残しているカードを疲労の向きにする（同じ更新で疲労してから離れるとき。vfx/sync.ts から呼ぶ）
 - `onLeaveVfx`（fn）：場を離れる演出が始まった（vfx/sync.ts から呼ぶ）
 - `revealCardEl`（fn）：オープン・破棄で見せるカード1枚（名前・種別・コスト。絵があれば重ねる。カーソルで効果文）
 - `render`（fn）

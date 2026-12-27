@@ -6992,7 +6992,6 @@
     z-index: 73;
     background: radial-gradient(circle, var(--vfx-flow-color, #E8C252) 0%, transparent 72%);
     box-shadow: none;
-    filter: drop-shadow(0 0 6px var(--vfx-flow-color, #E8C252)) drop-shadow(0 0 12px var(--vfx-flow-color, #E8C252));
 }
 .pc-vfx-coreflow-core-img {
     width: 100%;
@@ -7015,7 +7014,6 @@
 .pc-vfx-coreflow-trail {
     opacity: 0;
     pointer-events: none;
-    filter: drop-shadow(0 0 4px var(--vfx-flow-color, #E8C252));
     animation: pcVfxCoreFlowTrail var(--vfx-flow-ms, 400ms) ease-out forwards;
 }
 
@@ -7038,7 +7036,7 @@
     z-index: 71;
     border-radius: 6px;
     border: 2.5px solid var(--vfx-flow-color, #E8C252);
-    box-shadow: 0 0 14px var(--vfx-flow-color, #E8C252), inset 0 0 10px var(--vfx-flow-color, #E8C252);
+    box-shadow: 0 0 14px var(--vfx-flow-color, #E8C252);
     opacity: 0;
     pointer-events: none;
     will-change: transform, opacity;

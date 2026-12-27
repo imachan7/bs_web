@@ -4,6 +4,7 @@ import { canFireWhileWaiting, isDestroyWaiting, isLeaveRelatedTrigger, isReturnW
 import { levelStillMet } from "./levelRecheck"
 import { instKind, battlers, effectSourceTypeMatches, timedContentsOn } from "../../../shared/rules"
 import { noteCoverage } from "../../../shared/coverage"
+import { unknownCondition } from "../../../shared/unknownCondition"
 import { noSummonTriggerByCost } from "../../../shared/rules/constraints"
 import { checkSummonEffectLifeToll } from "./lifeToll"
 import { lifeReducedHandItems, opponentKourinEffectResolvedHandItems, ownNexusDeployedHandItems } from "./handFreeSummon"
@@ -203,6 +204,17 @@ export function claimGroupOnce(state: GameState, key: string | undefined): void 
 
 // 個体が場に出た（重ねた）ことを見る誘発
 const ARRIVAL_EVENTS: ReadonlySet<FieldEvent> = new Set<FieldEvent>(["ownSpiritSummoned", "anySpiritSummoned", "anyBraveSummoned", "ownKourinStacked"])
+
+// 「消滅/破壊されたとき」（または消滅だけ）と書いてある fieldEvent か
+function firesOnVanish(effect: Extract<EffectDef, { kind: "fieldEvent" }>): boolean {
+    return (
+        effect.alsoOnVanish === true ||
+        effect.alsoOnVanishByOpponent === true ||
+        effect.byOpponentVanishOnly === true ||
+        effect.removedByEffectSourceTypes !== undefined ||
+        effect.byKagemushaEffect === true
+    )
+}
 
 export function fireFieldEventTriggers(
     state: GameState,
@@ -632,6 +644,20 @@ export function fireFieldEventTriggers(
                 const ownEffectIds = new Set([host.instanceId, ...bravesOf(player, host).map((b) => b.instanceId)])
                 if (!ownEffectIds.has(causeId)) continue
             }
+            if (effect.event === "opponentSpiritReturned") {
+                if (effect.source.kind === "self") {
+                    const causeId = eventInfo?.sourceInstanceId
+                    if (causeId === undefined) continue
+                    const host = inst.braveCombined === true ? (hostsOf(player, inst)[0] ?? inst) : inst
+                    const ownEffectIds = new Set([host.instanceId, ...bravesOf(player, host).map((b) => b.instanceId)])
+                    if (!ownEffectIds.has(causeId)) continue
+                } else if (effect.source.kind === "ownSpirit") {
+                    if (!effectSourceTypeMatches(["spirit"], eventInfo?.returnSourceType, eventInfo?.returnExtraSourceTypes)) continue
+                } else {
+                    unknownCondition("fieldEventTriggers.opponentSpiritReturned.source", effect.source)
+                    continue
+                }
+            }
             if (effect.byOwnEffectOnly && eventInfo?.byOwnEffect !== true) continue
             if (effect.millSourceOnAttackOnly && eventInfo?.byOnAttackEffect !== true) continue
             if (effect.milledPick !== undefined && !(eventInfo?.milledCardIds ?? []).some((id) => matchesPick(id, effect.milledPick!, undefined, inst.cardId, state, pid))) continue
@@ -668,6 +694,9 @@ export function fireFieldEventTriggers(
             if (effect.subjectTeamFilter !== undefined) {
                 if (selfOverride === undefined || !(getCard(selfOverride.inst.cardId).team ?? []).includes(effect.subjectTeamFilter)) continue
             }
+            // この2つの出来事は消滅でも届く。「破壊されたとき」だけの効果が、コアを取り除いた消滅で働いていた（2026-12-27）。
+            // 消滅は破壊ではないので、「消滅」と書いてある効果（消滅の欄を持つもの）だけを通す
+            if ((event === "ownSpiritDestroyed" || event === "opponentSpiritDestroyed") && selfOverride !== undefined && isVanishWaiting(selfOverride.inst) && !firesOnVanish(effect)) continue
             if (effect.destroyedByOwnEffect) {
                 const want = effect.destroyedByOwnEffect
                 if (eventInfo === undefined) continue

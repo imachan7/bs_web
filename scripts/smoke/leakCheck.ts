@@ -43,6 +43,7 @@ export const ALLOWED_LEAK_PATHS: readonly AllowedLeakRule[] = [
     { role: "選ぶ人", path: "pendingChoice.effectCostPay.sourceCardId", actionType: "openBothSummonStep", reason: "openBothSummonStep で公開済みカードの支払い対象" },
     { role: "選ぶ人", path: "pendingChoice.action.cardId", actionType: "revealApplyOne", reason: "配置・召喚が決まったカードのコア数を選ぶ待ちで、選ぶ本人にだけ渡る（BS42-063 の手札ネクサス配置。相手視点は maskPendingChoiceForOpponent で action ごと落とす）" },
     { role: "選ぶ人", path: "pendingChoice.effectCostPay.sourceCardId", actionType: "revealApplyOne", reason: "同上（配置・召喚するカードの支払い対象。相手視点には effectCostPay ごと届かない）" },
+    { role: "選ぶ人", path: "pendingChoice.action.done[]", actionType: "moveCards", reason: "オープンした（両者に見えた）カードから1枚ずつデッキの下へ戻している途中の記録（CB06-058）。選ぶ本人にだけ渡り、相手視点は action ごと落とす" },
     { role: "選ぶ人", path: "pendingChoice.orderPick.cardIds[]", actionType: "keepAndReturnRest", reason: "keepAndReturnRest（BS43-X04・Q7044）でデッキの下に戻すことが確定した相手手札の内容を確認しながら順番を選ぶ待ちで、選ぶ本人にだけ渡る" },
 ]
 
@@ -68,6 +69,8 @@ function hiddenFor(s: GameState, v: PlayerId): Set<string> {
         ...me.excludedCards,
         ...op.excludedCards,
         ...(s.revealedCards?.cardIds ?? []),
+        // この選択の間にオープンされ、手札などへ動いたカード。二人とも見ているので、行き先の印つきで両方に見せる（part2090）
+        ...(s.revealedCards?.taken ?? []).map((t) => t.cardId),
         me.burst ?? "",
     ]
     for (const p of [me, op]) {
