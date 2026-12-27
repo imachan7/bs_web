@@ -950,6 +950,7 @@
         "keyword": "senpu",
         "action": {
           "type": "heavyExhaust",
+          "pierce": null,
           "count": 1,
           "filter": {
             "kinds": [
@@ -971,6 +972,7 @@
         "keyword": "senpu",
         "action": {
           "type": "heavyExhaust",
+          "pierce": null,
           "count": 1,
           "filter": {
             "kinds": [

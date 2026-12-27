@@ -6663,6 +6663,7 @@
         "id": "BS39-070-e1",
         "kind": "trashReturnAtStep",
         "step": "end",
+        "turn": "own",
         "maxCount": 1,
         "oncePerTurnByName": true
       },
@@ -6854,6 +6855,7 @@
         "id": "BS39-073-e1",
         "kind": "trashReturnAtStep",
         "step": "end",
+        "turn": "own",
         "optional": true,
         "then": {
           "type": "moveCards",

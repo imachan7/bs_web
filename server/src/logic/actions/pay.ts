@@ -352,7 +352,7 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     useGrandwalkerSkill: (state, owner, _self, action) => {
         if (action.type !== "useGrandwalkerSkill" || action.targetGrandwalkerId === undefined) return false
         const gw = state.players[owner].field.grandwalkers.find((g) => g.instanceId === action.targetGrandwalkerId)
-        return gw !== undefined && usableGrandwalkerSkills(state, owner, gw, 0, canPayResolve).length > 0
+        return gw !== undefined && usableGrandwalkerSkills(state, owner, gw, 0, canPayResolve, action.treatedCount).length > 0
     },
     // applyAttackLifeDamageInternal：アタックによるライフ減少の[ソウルコア]選択の再開専用（battleResolve.ts）
     applyAttackLifeDamageInternal: () => true,
@@ -623,7 +623,7 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
             const spirits = state.players[action.side === "own" ? owner : opponentOf(owner)].field.spirits.length
             return achievable >= min && (action.targets === undefined || spirits >= action.targets)
         }
-        const need = (action.countCounter !== undefined ? countedAmount(state, owner, self, action.count, action.countCounter, srcType) : action.count) + removeCoresKyokaBonus(state, owner, action, srcType, undefined, self, self?.cardId)
+        const need = (action.countCounter !== undefined ? countedAmount(state, owner, self, action.count, action.countCounter, srcType, action.countMax) : action.count) + removeCoresKyokaBonus(state, owner, action, srcType, undefined, self, self?.cardId)
         return achievable >= need
     },
     treatAsUnblocked: (state) => (state.battle?.blockerInstanceId ?? null) !== null,
@@ -711,7 +711,7 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         const filter = normalizeFilter(ctx, action)
         if (filter === SELF_REQUIRED) return false
         const opp = opponentOf(owner)
-        return pickEnemyCandidates(state, opp, Infinity, (s) => !s.heavyRested && matchesTarget(state, opp, s, filter, self?.instanceId), srcColors, srcType, "exhaust", filter).length >= 1
+        return pickEnemyCandidates(state, opp, Infinity, (s) => !s.heavyRested && matchesTarget(state, opp, s, filter, self?.instanceId), srcColors, srcType, "exhaust", filter, action.pierce === "all" ? "pierceAll" : undefined).length >= 1
     },
     // 回復禁止（cantRefresh）で回復できない個体は数えない（BS23-X04。Q4606「回復できなければバーストも破棄できない」）
     refresh: (state, owner, self, action, _srcColors, srcType, eventTarget) => {
@@ -1228,7 +1228,7 @@ function judgePay(
     }
     // takeGrandwalkerCores(share:"one") → useGrandwalkerSkill：コア移動後の Lv で発揮できる【神技】がある創界神が1つ以上あれば成立
     if (c.type === "takeGrandwalkerCores" && c.share === "one" && action.then.type === "useGrandwalkerSkill" && !skipThen) {
-        const ok = grandwalkerSkillCandidates(state, owner, self, c, srcType).length > 0
+        const ok = grandwalkerSkillCandidates(state, owner, self, c, srcType, action.then.treatedCount).length > 0
         return { cost: c, reason: ok ? null : "【神技】を発揮できる創界神ネクサスがいない" }
     }
     // cost の moveCards(trash→hand, upTo+minCount) → then の summon(minusPerLastMoved)（CB05-054-e1）：
@@ -1305,6 +1305,15 @@ export function viableModeIndexes(
 // 任意（optional）の誘発が出す「発動しますか？」の前に呼ぶ。最上位が pay で成立しないなら、確認を出さずに理由つきで不発にして true を返す
 // （2026-10-02 ユーザー確認）。イベント対象を then に使う書き方は対象がここでは分からないので、cost だけを見る
 export function skipUnpayablePay(state: GameState, owner: PlayerId, self: CardInstance | null, action: EffectAction, sourceName: string): boolean {
+    // if（cond なし＝oncePerTurn の枠だけ）で包んだ pay（LM18-05・FP18-3）：使用済み・払えないなら確認を出さない
+    if (action.type === "if" && action.cond === undefined) {
+        if (action.oncePerTurn !== undefined && self !== null && isOnceUsed(state, owner, self, { id: action.oncePerTurn, ...(action.onceScope ? { onceScope: action.onceScope } : {}) }, "triggeredUsedTurn")) {
+            log(state, `${sourceName}：このターンはすでに使っている。`)
+            state.effectFizzled = true
+            return true
+        }
+        return skipUnpayablePay(state, owner, self, action.then, sourceName)
+    }
     // コストを中で払う action（pay に移していないもの）も、払えないなら確認を出さない
     if (action.type === "reviveLastDestroyedNexus") {
         const reason = reviveLastDestroyedNexusBlockReason(state, owner, self, action)
@@ -1421,6 +1430,7 @@ function grandwalkerSkillCandidates(
     self: CardInstance | null,
     cost: Extract<EffectAction, { type: "takeGrandwalkerCores" }>,
     srcType?: CardType,
+    treatedCount: number | null = null,
 ): CardInstance[] {
     if (cost.to === "self" && (self === null || coreIntakeRefused(self))) return []
     const need = cost.count === "all" ? 1 : cost.countCounter !== undefined ? countedAmount(state, owner, self, cost.count, cost.countCounter, srcType) : cost.count
@@ -1430,7 +1440,7 @@ function grandwalkerSkillCandidates(
         .filter((m) => {
             const takeable = grandwalkerTakeableCores(state, m.pid, m.inst, cost.to, owner)
             const delta = cost.count === "all" ? takeable : need
-            return takeable >= need && usableGrandwalkerSkills(state, owner, m.inst, delta, canPayResolve).length > 0
+            return takeable >= need && usableGrandwalkerSkills(state, owner, m.inst, delta, canPayResolve, treatedCount).length > 0
         })
         .map((m) => m.inst)
 }
@@ -1825,7 +1835,7 @@ const payHandler: ActionHandler<"pay"> = (ctx, action) => {
         then = bindPaidSourceCost(action.then, instBaseCost(src))
     }
     if (grandwalkerSkillMode && cost.type === "takeGrandwalkerCores" && action.then.type === "useGrandwalkerSkill") {
-        const cands = grandwalkerSkillCandidates(state, owner, self, cost, srcType)
+        const cands = grandwalkerSkillCandidates(state, owner, self, cost, srcType, action.then.treatedCount)
         const chosen = action.paidChoosing === true ? cands.find((i) => i.instanceId === ctx.targetInstanceId) : undefined
         if (chosen === undefined && cands.length >= 2 && state.interactiveTargets) {
             requestChoice(state, owner, `${sourceName}：コアを使う創界神ネクサスを選んでください`, cands.map((i) => i.instanceId), false, { ...action, confirmed: true, paidChoosing: true }, self)

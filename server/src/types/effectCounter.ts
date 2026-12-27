@@ -41,6 +41,7 @@ export type EffectCounter =
     | "allExhausted" // 両陣営の疲労スピリット数の合計（ownExhausted + exhaustedEnemies。BS05大甲帝デスタウロス）
     | "selfCoresAtDestruction" // 破壊時点でこのスピリット上に置かれていたコア数（destroySpiritが破壊直前に記録。漆黒鳥ヤタグロス）
     | "lastBattleDestroyedCores" // 直前のバトル解決でBP比較により破壊されたブロッカーが持っていたコア数（GameEngine.resolveBattleが記録、次のバトル解決の冒頭でリセット。魔界七将デストロード）
+    | "ownTrashCores" // 自分のトラッシュに置かれているコア数（PlayerState.trashCores。P18-06）
     | "opponentTrashCores" // 相手のトラッシュに置かれているコア数（PlayerState.trashCores。BS04吸血鬼ダンピール）
     | "opponentTrashCards" // 相手のトラッシュにあるカードの枚数（PlayerState.trashCards.length）
     | { opponentTrashCards: CardPick } // 相手のトラッシュで pick に合うカードの枚数（BSC32-029）

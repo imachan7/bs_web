@@ -58,6 +58,7 @@ const purpleExhaust = (scope: "targeted" | "area"): ExhaustCause => ({
         sourceCardId: undefined,
         extraSourceTypes: undefined,
         scope,
+        pierce: null,
     },
 })
 

@@ -801,6 +801,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `instAllCosts`（fn）：インスタンスが「扱われている」コストの一覧（本来のコスト＋tempAlsoCosts＋alsoCostsContinuous）。
 - `cardHasColor`（fn）：カード（手札・デッキ・トラッシュ＝インスタンスが無い経路）の色判定。
 - `cardColorsInZone`（fn）
+- `hasAtLeastColors`（fn）：色数の下限（「N色以上」）と1色だけ（「赤1色」）の述語。場の個体（instColors）・
+- `isOnlyColor`（fn）
 - `cardMatchesSummonPick`（fn）：召喚するカードが pick（種別・系統・コスト・色・名前・チーム等）に合うか（カード静的な判定）。
 - `instHasColor`（fn）：状態を考慮した色判定：master色 ‖ 一時付与された色（timedColors。アディショナルカラー） ‖
 - `instColors`（fn）：状態を考慮した色の一覧。「発生源の色」を装甲判定などへまとめて渡すときに使う
@@ -1149,6 +1151,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `destroyCostThresholdBonusFor`（fn）
 - `destroyBpIgnoresSuperArmor`（fn）
 - `ownSideDestroyCandidates`（fn）
+- `budgetDestroyHasTargetShared`（fn）：budget 破壊（「コスト合計Nまで好きなだけ破壊」。PB18-U05）の共有成立判定。
 - `destroyCandidateCountForPay`（fn）
 - `DestroyDenialQuery`（型）
 - `destroyDenial`（fn）
@@ -2312,6 +2315,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/grandwalker/skill.ts
 
+- `pruneSkillActionForTreatedCount`（fn）：「コアN個をボイドに置いたものとして」（treatedCount=N）で発揮できる形へ【神技】の action を絞る。
 - `usableGrandwalkerSkills`（fn）：創界神ネクサス gw のコアが coresDelta 個減った状態で、useGrandwalkerSkill（paidBy:"treatedAsPaid"）により発揮できる【神技】…
 - `withSkillActivated`（fn）：【神技】の効果と派生効果を解決し終えてから、発揮したことを知らせる。【神技】でない支払いは then をそのまま返す
 
