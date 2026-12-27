@@ -10,6 +10,7 @@ import { noteCoverage } from "../coverage"
 import type {
     ConstraintDef,
     EffectAction,
+    EffectDef,
     CardData,
     CardInstance,
     CardType,
@@ -37,7 +38,7 @@ import { kourinOriginFlashMagicCandidates } from "./kourinOriginMagic"
 import { costPayPlan, normalCoresOn } from "./coreGate"
 import { effectCostDiscountNexusShared, judgePayShared, moveCardCandidatesShared, type PayJudgeContext } from "./payResolve"
 import { summonFromHandFreeCandidateMatches, summonZoneCards, summonZones } from "./summonGate"
-import { bravesOf, cardHasColor, cardMatchesSummonPick, currentLevel, effectActiveAtLevel, effectActiveOn, effectSources, hasKeyword, instHasColor, keywordMatches, matchesBraveCondition } from "./level"
+import { bravesOf, cardHasColor, cardMatchesSummonPick, currentLevel, effectActiveAtLevel, effectActiveOn, effectSources, hasKeyword, instEffectsSuppressed, instHasColor, keywordMatches, matchesBraveCondition } from "./level"
 
 // ---- 覚醒・起動能力・指定アタック（UIハイライトとサーバー検証で共有する判定） ----
 
@@ -396,6 +397,27 @@ export function canAwaken(board: Board, ownerPid: PlayerId, inst: CardInstance):
 // 「ボタンが出るのにサーバーが弾く」ズレが出る（過去に実際に起きている）
 // 発動可能な起動能力を**すべて**列挙する（合体ブレイヴのぶん＋ホスト自身のぶん）。
 // 以前は1つしか返さず、合体ブレイヴに起動能力があるとホスト自身の起動能力が列挙されなかった（#772）
+// FCB08-14（CB08-051・CB08-X06：Q13587・Q13655）：借りたフラッシュ『このスピリットのアタック時』起動能力の参照
+export function borrowedFlashAttackEntry(
+    board: Board,
+    inst: CardInstance,
+    effectId: string,
+): { cardId: string; effect: Extract<EffectDef, { kind: "activated" }> } | undefined {
+    if (!effectId.startsWith("borrowed:")) return undefined
+    for (const r of board.timedEffects) {
+        if (r.target.kind !== "instance" || r.target.instanceId !== inst.instanceId) continue
+        for (const c of r.content) {
+            if (c.type !== "borrowedFlashAttack") continue
+            if (`borrowed:${c.cardId}:${c.effectId}` !== effectId) continue
+            const found = card(c.cardId).effects.find(
+                (e): e is Extract<EffectDef, { kind: "activated" }> => e.kind === "activated" && e.id === c.effectId,
+            )
+            if (found) return { cardId: c.cardId, effect: found }
+        }
+    }
+    return undefined
+}
+
 export function activatableAbilities(
     board: Board,
     pid: PlayerId,
@@ -415,6 +437,26 @@ export function activatableAbilities(
         if (e.kind !== "swapWithHand") continue
         if (typeof swapWithHandCheck(board, pid, inst, e.id) !== "string") {
             out.push({ effectId: e.id, costLabel: "手札のカードと入れ替える" })
+        }
+    }
+    // FCB08-14：このバトル中、借りたフラッシュ『このスピリットのアタック時』効果（Lv無視・何回でも起動可）
+    if (board.battle !== null && board.isFlashTiming && board.priorityPlayer === pid && !timedAllFlashLocked(board, pid) && !instEffectsSuppressed(inst)) {
+        const seen = new Set<string>()
+        for (const r of board.timedEffects) {
+            if (r.target.kind !== "instance" || r.target.instanceId !== inst.instanceId) continue
+            for (const c of r.content) {
+                if (c.type !== "borrowedFlashAttack") continue
+                const bid = `borrowed:${c.cardId}:${c.effectId}`
+                if (seen.has(bid)) continue
+                seen.add(bid)
+                const found = card(c.cardId).effects.find(
+                    (e): e is Extract<EffectDef, { kind: "activated" }> => e.kind === "activated" && e.id === c.effectId,
+                )
+                if (!found) continue
+                if (activatedConditionsDenial(board, pid, inst, inst, found.condition) !== null) continue
+                if ((found.cost !== undefined || found.action.type === "pay") && !activatedActionResolvable(board, pid, inst, found.action)) continue
+                out.push({ effectId: bid, costLabel: `${card(c.cardId).name}の効果` })
+            }
         }
     }
     return out

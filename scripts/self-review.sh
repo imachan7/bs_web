@@ -52,12 +52,16 @@ h=$(printf '%s\n' "$D" | awk '/^\+\+\+ /{code=($0 ~ /\.(ts|js|mjs|py|sh)$/ && $0
 h=$(printf '%s\n' "$D" | awk '/^\+\+\+ b\/(server\/src\/types\/|shared\/)/{f=1;next} /^\+\+\+ /{f=0} f&&/^\+[^+]/' | grep -E '^\+\s+[a-zA-Z]+\?:')
 [ -n "$h" ] && warn "型に optional の軸が増えた。判別共用体で書けない組み合わせを塞げないか。塞げないなら理由を報告に書く（#1268）" "$h"
 
+# 8b. 候補を調べるだけの所で、払う耐性まで動かす判定を呼んだ（「払う／払わない」の答えを使い切り、ほかのカードの確認が壊れる。12-27 CB07-050）
+h=$(printf '%s\n' "$D" | awk '/^\+\+\+ b\/server\/src\/logic\//{f=1;next} /^\+\+\+ /{f=0} f&&/^\+[^+]/' | grep -E '=>.*(isResisted|resistanceAgainst)\(' | grep -viE 'prob|boardResistanceAgainst')
+[ -n "$h" ] && warn "候補の絞り込みで isResisted／resistanceAgainst を呼んでいる。調べるだけなら probing: true を渡すか boardResistanceAgainst を使う" "$h"
+
 # 9. 分岐の想定外を無言で素通りさせる（ルニヘル型。想定内を列挙し、それ以外は止める）
 h=$(printf '%s\n' "$D" | awk '/^\+\+\+ b\/(server|shared)\//{f=1;next} /^\+\+\+ /{f=0} f&&/^\+[^+]/' | grep -E 'default:\s*(break|return|continue)\b')
 [ -n "$h" ] && warn "default で無言に抜けている。想定外の組み合わせなら止める形（テスト・開発は例外、本番はログ＋不発）にできないか。正常な不発なら理由を報告に書く" "$h"
 
 # 10. 頼まれていない共通の処理を変えた（全カードの解決順に効く。12-18 Gemini が【アクセル】のために sequence と choice.ts を変えた）
-h=$(printf '%s\n' "$D" | grep -oE '^\+\+\+ b/server/src/logic/(actions/control|choice|derivedSettle|triggers|fieldEventTriggers|stepTriggers|resolveOrder|GameState)\.ts' | sed 's|^+++ b/||')
+h=$(printf '%s\n' "$D" | grep -oE '^\+\+\+ b/server/src/logic/(actions/control|choice|designation|derivedSettle|triggers|fieldEventTriggers|stepTriggers|resolveOrder|GameState)\.ts' | sed 's|^+++ b/||')
 [ -n "$h" ] && warn "全カードに効く共通の処理を変えた。依頼に書いていなければ戻し、既存の部品（pay・if・sequence の組み合わせ）で書けないかを先に見る" "$h"
 
 # 11. 画面がログの文面を読んで判断している（文面を変えるだけで壊れる。12-18 残したブレイヴの演出）

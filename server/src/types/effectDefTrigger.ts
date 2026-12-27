@@ -1072,6 +1072,17 @@ export type EffectDefTrigger =
           openCount: number
           optional: true
       }
+    | {
+          id: string
+          kind: "targetProtectSummon" // 自分のスピリットが相手の効果の対象になるとき、手札のこのカードをコストを支払って召喚することで、このターンの間そのスピリット1体に耐性を付与する（対象の変更はしない。FCB07-11・CB07-050 グラニ・Q21003〜Q21009）
+          levels: null
+          targetFilter: ResolvedTargetFilter
+          pay: { fixed: number }
+          grant: (
+              | { type: "effectIndestructible"; by: "opponent" | "any" }
+              | { type: "effectUnbounceable"; by: "opponent" | "any"; to: ("hand" | "deck")[] }
+          )[]
+      }
 
 // ── reviveOnDestroy の scope×軸 許可表（#1268 項目10）──────────────────
 // 読み手（logic/revive.ts）は scope ごとに経路が分かれ、読む軸集合が違う。

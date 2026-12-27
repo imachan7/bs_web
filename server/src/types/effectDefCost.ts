@@ -631,6 +631,14 @@ export type EffectDefCost =
       }
     | {
           id: string
+          kind: "changePayFromOppReserve" // このカードの【チェンジ】を phaseTurn に使用するとき、相手のリザーブの[ソウルコア]以外のコアでもコストを支払える（自分のコアと混在可・使った相手コアは相手のトラッシュへ。CB07-X03・Q13526・Q13527）
+          levels: null
+          phaseTurn: { phase: Phase; turn: "own" | "opponent" | "both" }
+          oncePerTurn: true
+          onceScope: "name"
+      }
+    | {
+          id: string
           kind: "suppressOpponentSpiritsDuringSummon" // このスピリットカードが召喚されるとき（召喚宣言〜召喚完了）、相手のスピリットすべては効果すべてを失う（N6。BS36-041・Q5913）
           levels: null
       }

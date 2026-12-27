@@ -16,6 +16,7 @@ import { canCastMagicBySoulCoreOnly, canPayNexusCostByMill, canPayNexusCostByRes
 import { braveCombineCandidates, canBattleSwapSummon, isSummonableCardType } from "../../../shared/summon"
 import { blockFieldCoreTollCount, blockPayCost } from "../../../shared/block"
 import { oppReservePayAllowance } from "../../../shared/rules/oppReservePay"
+import { changeOppReservePayAllowance } from "../../../shared/rules/handAbilityCost"
 import { startChoicePaying, assignPayCore } from "./payInput"
 import { fillFromReserve, fillReserve, initStagedPay, togglePayPreludeByInstance } from "./payStages"
 import { stepCoreAlloc } from "./coreAllocSheet"
@@ -650,6 +651,12 @@ export function onHandAbilityClick(handIndex: number, effectId: string): void {
         ui.soulSwapSelect = null
         ui.combineBrave = null
         ui.paying = { handIndex, forHandAbility: { effectId, need: cost }, assigned: {}, discardHandIndices: [], millPay: 0, shinsokuAssistInstanceIds: [] }
+        const oppAllowance = isChangeEntry(effect) ? changeOppReservePayAllowance(view, view.you, card) : 0
+        if (oppAllowance > 0) {
+            const me = view.players[view.you]
+            const ownReserve = me.reserve - (me.soulCore?.zone === "reserve" ? 1 : 0)
+            ui.paying.oppReserveCores = Math.min(oppAllowance, cost, Math.max(0, cost - ownReserve))
+        }
         initStagedPay(view, ui.paying, { forceCostStage: true })
         rerender()
         return
