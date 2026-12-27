@@ -2212,6 +2212,9 @@
       {
         "id": "PB18-U01-e3",
         "kind": "symbolWhenSummoning",
+        "on": [
+          "summon"
+        ],
         "levels": [
           1,
           2,
