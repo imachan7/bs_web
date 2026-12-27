@@ -9193,6 +9193,33 @@ for (const hit of [true, false]) SCENES.push({
   },
 })
 
+SCENES.push({
+  id: "cb06041ExtraExclude",
+  name: "51 CB06-041：除外するトラッシュのスピリットカード13枚を選ぶ画面",
+  board: () => ({
+    me: base({
+      reserve: 20,
+      hand: ["CB06-041"],
+      trashCards: [...Array(8).fill("BS01-002"), ...Array(7).fill("BS01-030")],
+      field: { spirits: [], nexuses: [] },
+    }),
+    opp: base({ field: { spirits: [], nexuses: [] } }),
+  }),
+  run: async (c) => {
+    await clickSel(c.A, '#hand .card[data-card-id="CB06-041"]', 900)
+    if (isMobile(c)) await press(c.A, "召喚する", 900)
+    await waitSel(c.A, '#choice-options button[data-ex-group]', 2000)
+    for (let i = 0; i < 4; i++) { c.A.querySelector('#choice-options button[data-ex-group="0"]')?.click(); await sleep(80) }
+    for (let i = 0; i < 3; i++) { c.A.querySelector('#choice-options button[data-ex-group="1"]')?.click(); await sleep(80) }
+    await sleep(300)
+    const confirm = c.A.querySelector('#choice-options button[data-ex-confirm]')
+    const ask = c.A.querySelector('#targeting-info')?.textContent || ""
+    if (!confirm || !/7\/13枚/.test(confirm.textContent || "")) throw new Error(`進捗表示が合わない（${confirm && confirm.textContent}）`)
+    if (!confirm.disabled) throw new Error("13枚未満なのに決定ボタンが押せる状態になっている")
+    c.notes.push(`${ask} / ${confirm.textContent}`)
+  },
+})
+
 // ---- 画面 ----
 if (window.registerFieldOpsScenes) window.registerFieldOpsScenes(SCENES, { SIZES, sleep, vis, isMobile, find, waitSel, press, pressOpt, clickSel, base, spirits, post })
 const grid = document.getElementById("grid")

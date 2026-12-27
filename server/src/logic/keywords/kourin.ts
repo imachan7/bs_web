@@ -29,7 +29,7 @@ import { opponentBattlerSummonedOrKourinedHandExtraItems, ownKourinStackedHandIt
 import { ownKourinStackedHandStackItems } from "./kourinHandStack"
 import { kourinOriginPositioned, type KourinOriginCandidate } from "../../../../shared/rules/kourinOrigin"
 import { boardResistanceAgainst } from "../../../../shared/rules/resistance"
-import { battlers, bravesOf, currentLevel, instColors } from "../../../../shared/rules/level"
+import { battlers, bravesOf, currentLevel, instBaseCost, instColors } from "../../../../shared/rules/level"
 import { finishSummonEffect } from "./burst"
 import { opponentOf } from "../../../../shared/rules/targetCandidates"
 import type { CardType, MoveKourinOriginFromOriginAction } from "../../type"
@@ -795,6 +795,7 @@ function stackKourin(
         families: grantedFamilies(state, pid, target),
         names: [target.nameReplacedContinuous ?? getCard(target.cardId).name, ...(target.namesAsContinuous ?? [])],
         colors: instColors(target),
+        cost: instBaseCost(target),
         kourin: instIsKourin(target),
     }
     // 重ねる直前のLv・アタック中・ステップ・重ねるカード条件で kourinOriginFreeSummon（BS42-X01-2・BS45-030-3）の成立を捕捉する
@@ -1012,7 +1013,11 @@ export function applyMoveKourinOrigin(params: MoveKourinOriginParams): { status:
         (count.kind === "any" || count.kind === "upTo" || candidates.length > need)
     if (mustChoose) {
         if (params.askExternally) return { status: "pending", candidates }
-        const chooser = candidates[0]!.hostOwnerPid
+        const chooser = action.source.host === "anyField" ? owner : candidates[0]!.hostOwnerPid
+        const hostNote = (c: KourinOriginCandidate): string =>
+            action.source.host === "anyField" && c.hostOwnerPid !== owner
+                ? `相手の${getCard(c.hostCardId).name}の下`
+                : `${getCard(c.hostCardId).name}の下`
         const internal = {
             type: "moveKourinOriginInternal" as const,
             action,
@@ -1026,8 +1031,8 @@ export function applyMoveKourinOrigin(params: MoveKourinOriginParams): { status:
             kind: "option",
             prompt: `${sourceName}：${destVerb(action.dest.to)}煌臨元カードを選んでください`,
             candidates: [],
-            options: candidates.map((c, i) => `${i + 1}. ${getCard(c.cardId).name}（${getCard(c.hostCardId).name}の下）`),
-            optionCards: candidates.map((c) => ({ cardId: c.cardId, zone: "kourinOrigin" as const, note: `${getCard(c.hostCardId).name}の下` })),
+            options: candidates.map((c, i) => `${i + 1}. ${getCard(c.cardId).name}（${hostNote(c)}）`),
+            optionCards: candidates.map((c) => ({ cardId: c.cardId, zone: "kourinOrigin" as const, note: hostNote(c) })),
             optional: count.kind === "any" || count.kind === "upTo",
             ...(count.kind === "any" || count.kind === "upTo" ? { resolveOnSkip: true as const, skipLabel: "これで決める" } : {}),
             action: internal,

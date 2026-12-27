@@ -204,10 +204,11 @@ export interface UiState extends ChoiceFilterUi {
     paying: PayingState | null
     // 指定アタックモード：対象選択中のアタッカーと、選べる相手の条件
     directedAttack: { attackerInstanceId: string; filter: DirectAttackFilter } | null
-    // 《継召》(kind:"exTrashReduction")の除外カード選択モード。手札のスピリット/ブレイヴが効果を持ち、
-    // トラッシュにEXシンボル持ちカードがあるとき、コストを支払う通常の召喚の前に開く。
-    // candidateIndices/selected はどちらも自分の trashCards 内インデックス
-    exReductionSelect: { handIndex: number; fromTegamoto?: true; cardId: string; targetInstanceId?: string; phase: "ask" | "select"; groups: ExReductionGroup[] } | null // 《継召》の「する／しない」→ 対象選択（同一カードはグループまとめ）
+    // 《継召》(kind:"exTrashReduction") と、召喚の追加コスト除外(kind:"summonExtraExclude"：CB06-041)で共用するトラッシュ除外カード選択モード
+    exReductionSelect:
+        | { kind: "exReduction"; handIndex: number; fromTegamoto?: true; cardId: string; targetInstanceId?: string; phase: "ask" | "select"; groups: ExReductionGroup[] }
+        | { kind: "extraExclude"; handIndex: number; fromTegamoto?: true; cardId: string; requiredCount: number; groups: ExReductionGroup[]; resume: (picked: number[]) => void }
+        | null
     // 《ソウルマジック》（kind:"soulCoreOnlyCast"）の選択モード:「自分の◯シンボルがあれば[ソウルコア]だけで使用できる」
     // 召喚の追加コスト（summonExtraDiscard）で破棄する手札を選ぶ段。選び終えると resume で支払いへ進む
     extraDiscardPick: { handIndex: number; fromTegamoto?: true; cardId: string; eligible: number[]; count: number; picked: number[]; optional?: true; resume: (picked: number[]) => void } | null
@@ -1277,26 +1278,48 @@ export function render(view: GameView, ui: UiState): void {
         choiceOptionsEl.append(yes, no)
         show("choice-options", true)
     } else if (ui.exReductionSelect) {
-        // 《継召》：まず「する／しない」の2択。するなら対象をカード単位で選ぶ。
-        // 同一カードは1ボタンにまとめ、クリックで選ぶ枚数を 0→1→2→…→0 と回す
-        const card = master(ui.exReductionSelect.cardId)
-        const base = effectiveCost(view, view.you, card)
-        if (ui.exReductionSelect.phase === "ask") {
-            const yes = document.createElement("button")
-            yes.dataset.exAsk = "yes"
-            yes.textContent = tr`《継召》で軽減する`
-            const no = document.createElement("button")
-            no.dataset.exAsk = "no"
-            no.textContent = tr`使わない（通常どおりコスト${base}）`
-            choiceOptionsEl.append(yes, no)
+        const sel = ui.exReductionSelect
+        const card = master(sel.cardId)
+        if (sel.kind === "exReduction") {
+            // 《継召》：まず「する／しない」の2択。するなら対象をカード単位で選ぶ。
+            // 同一カードは1ボタンにまとめ、クリックで選ぶ枚数を 0→1→2→…→0 と回す
+            const base = effectiveCost(view, view.you, card)
+            if (sel.phase === "ask") {
+                const yes = document.createElement("button")
+                yes.dataset.exAsk = "yes"
+                yes.textContent = tr`《継召》で軽減する`
+                const no = document.createElement("button")
+                no.dataset.exAsk = "no"
+                no.textContent = tr`使わない（通常どおりコスト${base}）`
+                choiceOptionsEl.append(yes, no)
+            } else {
+                const picked = exReductionPickedIndices(sel.groups)
+                const reduced = effectiveCost(view, view.you, card, false, exReductionSymbolsFor(view, picked))
+                for (const [i, g] of sel.groups.entries()) {
+                    const b = document.createElement("button")
+                    b.dataset.exGroup = String(i)
+                    b.textContent = `${cardName(master(g.trashCardId))} `
+                    // 選択枚数/トラッシュ内の枚数（手札の枚数バッジと同じ黄色の数字）
+                    const countSpan = document.createElement("span")
+                    countSpan.className = "ex-trash-count"
+                    countSpan.textContent = `${String(g.count)}/${String(g.indices.length)}`
+                    b.appendChild(countSpan)
+                    if (g.count > 0) b.classList.add("selected")
+                    choiceOptionsEl.appendChild(b)
+                }
+                const confirmEx = document.createElement("button")
+                confirmEx.dataset.exConfirm = "1"
+                confirmEx.textContent =
+                    picked.length > 0 ? tr`決定（コスト${base}→${reduced}）` : tr`使わない（コスト${base}）`
+                choiceOptionsEl.appendChild(confirmEx)
+            }
         } else {
-            const picked = exReductionPickedIndices(ui.exReductionSelect.groups)
-            const reduced = effectiveCost(view, view.you, card, false, exReductionSymbolsFor(view, picked))
-            for (const [i, g] of ui.exReductionSelect.groups.entries()) {
+            // 召喚の追加コスト除外（kind:"summonExtraExclude"：CB06-041）
+            const picked = exReductionPickedIndices(sel.groups)
+            for (const [i, g] of sel.groups.entries()) {
                 const b = document.createElement("button")
                 b.dataset.exGroup = String(i)
                 b.textContent = `${cardName(master(g.trashCardId))} `
-                // 選択枚数/トラッシュ内の枚数（手札の枚数バッジと同じ黄色の数字）
                 const countSpan = document.createElement("span")
                 countSpan.className = "ex-trash-count"
                 countSpan.textContent = `${String(g.count)}/${String(g.indices.length)}`
@@ -1306,8 +1329,8 @@ export function render(view: GameView, ui: UiState): void {
             }
             const confirmEx = document.createElement("button")
             confirmEx.dataset.exConfirm = "1"
-            confirmEx.textContent =
-                picked.length > 0 ? tr`決定（コスト${base}→${reduced}）` : tr`使わない（コスト${base}）`
+            confirmEx.disabled = picked.length !== sel.requiredCount
+            confirmEx.textContent = tr`決定（${picked.length}/${sel.requiredCount}枚）`
             choiceOptionsEl.appendChild(confirmEx)
         }
         show("choice-options", true)
@@ -1533,10 +1556,16 @@ export function render(view: GameView, ui: UiState): void {
     } else if (ui.soulCoreOnlySelect) {
         $("targeting-info").textContent = tr`《ソウルマジック》：自分のフィールドに該当色のシンボルがあれば、[ソウルコア]1個だけで使用できます（リザーブ・自分のスピリット/ネクサスの上のどちらでも）`
     } else if (ui.exReductionSelect) {
-        $("targeting-info").textContent =
-            ui.exReductionSelect.phase === "ask"
-                ? tr`《継召》：トラッシュのEXシンボルを除外して、コスト${effectiveCost(view, view.you, master(ui.exReductionSelect.cardId))}を軽減できます`
-                : tr`《継召》：除外するトラッシュのカードを選んでください（同じカードはまとめて1枚のボタンです）`
+        const sel = ui.exReductionSelect
+        if (sel.kind === "exReduction") {
+            $("targeting-info").textContent =
+                sel.phase === "ask"
+                    ? tr`《継召》：トラッシュのEXシンボルを除外して、コスト${effectiveCost(view, view.you, master(sel.cardId))}を軽減できます`
+                    : tr`《継召》：除外するトラッシュのカードを選んでください（同じカードはまとめて1枚のボタンです）`
+        } else {
+            const pickedCount = exReductionPickedIndices(sel.groups).length
+            $("targeting-info").textContent = tr`${cardName(master(sel.cardId))}の召喚：ゲームから除外するトラッシュのカードを選んでください（${pickedCount}/${sel.requiredCount}枚・押し直すと外せます）`
+        }
     } else if (ui.battleSwapSummon) {
         $("targeting-info").textContent = tr`入れ替え召喚：手札に戻す自分のスピリットを選んでください`
     } else if (ui.braveSummonSelect) {

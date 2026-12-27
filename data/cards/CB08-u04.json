@@ -232,7 +232,8 @@
           "hand",
           "trash"
         ],
-        "uniqueByName": true
+        "uniqueByName": true,
+        "fromZone": "hand"
       },
       {
         "id": "CB08-034-e2",
@@ -756,7 +757,8 @@
         },
         "zones": [
           "trash"
-        ]
+        ],
+        "fromZone": "hand"
       },
       {
         "id": "CB08-069-e2",

@@ -1673,6 +1673,20 @@
               "target": "self",
               "count": 1,
               "countCounter": "lastDestroyedCount"
+            },
+            {
+              "type": "atEndStep",
+              "withSelf": true,
+              "action": {
+                "type": "destroy",
+                "target": "self",
+                "count": 1,
+                "filter": {
+                  "kinds": [
+                    "spirit"
+                  ]
+                }
+              }
             }
           ]
         }
@@ -1709,6 +1723,20 @@
               "target": "self",
               "count": 1,
               "countCounter": "lastDestroyedCount"
+            },
+            {
+              "type": "atEndStep",
+              "withSelf": true,
+              "action": {
+                "type": "destroy",
+                "target": "self",
+                "count": 1,
+                "filter": {
+                  "kinds": [
+                    "spirit"
+                  ]
+                }
+              }
             }
           ]
         }
