@@ -510,7 +510,8 @@ export function matchesDirectedAttackFilter(
     // （2026-09-06 ユーザー確認：指定アタックは【装甲】/【重装甲】で防がれ、指定できない）
     attacker?: { pid: PlayerId; inst: CardInstance },
 ): string | null {
-    if (attacker) {
+    // 守る側の効果で指定させている個体（onlyInstanceIds）は、アタッカーの効果で指定されるのではないので耐性を見ない（CB07-024・BSC21-008）
+    if (attacker && !filter.onlyInstanceIds?.includes(target.instanceId)) {
         const resisted = boardResistanceAgainst(board, targetPid, target, {
             actorPid: attacker.pid,
             op: "other",
