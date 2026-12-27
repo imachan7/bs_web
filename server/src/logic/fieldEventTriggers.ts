@@ -204,6 +204,17 @@ export function claimGroupOnce(state: GameState, key: string | undefined): void 
 // 個体が場に出た（重ねた）ことを見る誘発
 const ARRIVAL_EVENTS: ReadonlySet<FieldEvent> = new Set<FieldEvent>(["ownSpiritSummoned", "anySpiritSummoned", "anyBraveSummoned", "ownKourinStacked"])
 
+// 「消滅/破壊されたとき」（または消滅だけ）と書いてある fieldEvent か
+function firesOnVanish(effect: Extract<EffectDef, { kind: "fieldEvent" }>): boolean {
+    return (
+        effect.alsoOnVanish === true ||
+        effect.alsoOnVanishByOpponent === true ||
+        effect.byOpponentVanishOnly === true ||
+        effect.removedByEffectSourceTypes !== undefined ||
+        effect.byKagemushaEffect === true
+    )
+}
+
 export function fireFieldEventTriggers(
     state: GameState,
     pid: PlayerId,
@@ -668,8 +679,9 @@ export function fireFieldEventTriggers(
             if (effect.subjectTeamFilter !== undefined) {
                 if (selfOverride === undefined || !(getCard(selfOverride.inst.cardId).team ?? []).includes(effect.subjectTeamFilter)) continue
             }
-            // この出来事は消滅でも届く。「破壊されたとき」だけの効果が、コアを取り除いた消滅で働いていた（2026-12-27）
-            if (event === "opponentSpiritDestroyed" && effect.alsoOnVanish !== true && selfOverride !== undefined && isVanishWaiting(selfOverride.inst)) continue
+            // この2つの出来事は消滅でも届く。「破壊されたとき」だけの効果が、コアを取り除いた消滅で働いていた（2026-12-27）。
+            // 消滅は破壊ではないので、「消滅」と書いてある効果（消滅の欄を持つもの）だけを通す
+            if ((event === "ownSpiritDestroyed" || event === "opponentSpiritDestroyed") && selfOverride !== undefined && isVanishWaiting(selfOverride.inst) && !firesOnVanish(effect)) continue
             if (effect.destroyedByOwnEffect) {
                 const want = effect.destroyedByOwnEffect
                 if (eventInfo === undefined) continue

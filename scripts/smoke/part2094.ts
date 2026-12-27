@@ -46,4 +46,21 @@ for (const how of ["破壊", "消滅"] as const) {
     resolveAction(s, "p1", me, HOW[how], foe.instanceId)
     assert(s.players.p2.life === life - 1, `${getCard(BERIARDO).name}：「消滅/破壊されたとき」は${how}で働く`)
 }
+// 自分側：「自分のスピリットが破壊されたとき」も破壊だけ。「消滅/破壊されたとき」は両方
+for (const [src, onVanish] of [["BS06-076", false], ["BS10-091", false], ["BS34-068", true]] as const) {
+    for (const how of ["破壊", "消滅"] as const) {
+        const s = field(`own${src}${how}`)
+        s.turnPlayer = "p2"
+        s.players.p1.field.nexuses.push(createInstance(src, 1, 6))
+        const own = createInstance(src === "BS34-068" ? "" : VANILLA, 1, 1)
+        const foe = createInstance(VANILLA, 1, 2)
+        s.players.p1.field.spirits.push(own)
+        s.players.p2.field.spirits.push(foe)
+        refreshLevelAsOverrides(s)
+        resolveAction(s, "p2", foe, HOW[how], own.instanceId)
+        assert(!s.players.p1.field.spirits.includes(own), `${how}で自分のスピリットがいなくなる`)
+        const drew = how === "破壊" || onVanish
+        assert(s.players.p1.hand.length === (drew ? 1 : 0), `${getCard(src).name}：${how}では${drew ? "ドローする" : "ドローしない"}（実際${s.players.p1.hand.length}枚）`)
+    }
+}
 console.log("すべてのチェックに合格しました 🎉（part2094）")
