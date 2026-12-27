@@ -43,6 +43,7 @@ export type EffectCounter =
     | "allExhausted" // 両陣営の疲労スピリット数の合計（ownExhausted + exhaustedEnemies。BS05大甲帝デスタウロス）
     | "selfCoresAtDestruction" // 破壊時点でこのスピリット上に置かれていたコア数（destroySpiritが破壊直前に記録。漆黒鳥ヤタグロス）
     | "lastBattleDestroyedCores" // 直前のバトル解決でBP比較により破壊されたブロッカーが持っていたコア数（GameEngine.resolveBattleが記録、次のバトル解決の冒頭でリセット。魔界七将デストロード）
+    | "ownTrashCores" // 自分のトラッシュに置かれているコア数（PlayerState.trashCores。P18-06）
     | "opponentTrashCores" // 相手のトラッシュに置かれているコア数（PlayerState.trashCores。BS04吸血鬼ダンピール）
     | "opponentTrashCards" // 相手のトラッシュにあるカードの枚数（PlayerState.trashCards.length）
     | { opponentTrashCards: CardPick } // 相手のトラッシュで pick に合うカードの枚数（BSC32-029）
@@ -89,7 +90,7 @@ export type EffectCounter =
     | "ownCombinedSpirits" // 自分のフィールドの合体スピリット数（braveRefsを持つホストの数。instIsCombinedで判定。BS10-029木星神龍ノブナガード・ゼウシスLv2-3＝「自分の合体スピリット1体につき」）
     | "ownBraveSpirits" // 自分のフィールドで**スピリット状態のブレイヴ**数（card.type==="brave"かつfield.spiritsにいる個体。合体中はfield.combinedBravesなので対象外。BS12-004ドラゴン・フェゼント：「自分のスピリット状態のブレイヴ1体につき」）
     | "ownCombinedBraves" // 自分の合体スピリットに合体しているブレイヴの合計数（braveRefs の長さの総和。スピリット状態のブレイヴは数えない）
-    | { ownBraves: { symbolCount?: number; family?: FamilyFilter } } // 自分のブレイヴすべて（スピリット状態＋合体中。合体先がスピリットでもアルティメットでも数える＝Q22643・Q5123・Q5124）。symbolCount はブレイヴ個体自身の実効シンボル数との完全一致（ホストのシンボルは含まない）。family はブレイヴの系統の絞り（BS29-066・012）
+    | { ownBraves: { symbolCount?: number; family?: FamilyFilter; color?: Color } } // 自分のブレイヴすべて（スピリット状態＋合体中。合体先がスピリットでもアルティメットでも数える＝Q22643・Q5123・Q5124）。symbolCount はブレイヴ個体自身の実効シンボル数との完全一致（ホストのシンボルは含まない）。family はブレイヴの系統の絞り（BS29-066・012）。color はブレイヴ個体自身の色（合体先の色は含まない＝FCB08-25・CB08-X05 Q13646）
     | "ownLife" // 自分のライフのコア数（player.life）。BS13-061戴冠する活火山Lv2：「自分のライフのコア1個につき」
     | "opponentLife" // 相手のライフのコア数（発生源の持ち主から見て）
     | "selfBraveCount" // このスピリット（self）に合体しているブレイヴの数（self.braveRefs?.length。BS13-X01光龍騎神サジット・アポロドラゴン【合体中】Lv3：「このスピリットのブレイヴ1つにつき」）

@@ -127,6 +127,7 @@ export function countEffectCounter(
         if (entry && bofuCount > 0) noteCoverage(entry, "keyword")
         return bofuCount
     }
+    if (counter === "ownTrashCores") return state.players[owner].trashCores
     if (counter === "opponentTrashCores") return state.players[opp].trashCores
     if (counter === "opponentTrashCards") return state.players[opp].trashCards.length
     if (counter === "selfSymbols") {
@@ -277,7 +278,8 @@ export function countEffectCounter(
         return braves.filter(
             (b) =>
                 (spec.symbolCount === undefined || instanceSymbolCount(b) === spec.symbolCount) &&
-                (spec.family === undefined || [spec.family].flat().some((f) => getCard(b.cardId).family.includes(f))),
+                (spec.family === undefined || [spec.family].flat().some((f) => getCard(b.cardId).family.includes(f))) &&
+                (spec.color === undefined || instColors(b).includes(spec.color)),
         ).length
     }
     // battlingOpponentCombinedSymbols：self が参加しているバトルの相手側が合体スピリットのときだけそのシンボル数

@@ -49,8 +49,11 @@ export type MoveCardsSummonAction = MoveCardsCommon & MoveCardsCount & {
     pendingZone?: Runtime<"hand" | "trash" | "fieldMagic" | "tegamoto" | "burst"> // 内部用。alsoFrom のゾーン決定後に付ける
     dest: "summon" | "summonOrPlace"
     slotPicked?: Runtime<(number | null)[]>
+    slotZones?: Runtime<("hand" | "trash" | "tegamoto" | "revealed" | null)[]> // 内部用。alsoFrom つき picks で各枠を選んだ置き場
+    slotZonePending?: Runtime<"hand" | "trash" | "tegamoto"> // 内部用。alsoFrom つき picks で置き場確認後に絞る置き場
     slotAsking?: Runtime<true> // 内部用。枠の選択待ちからの再開（スキップ＝chosenCardIndex 無しを、最初の入口と区別する）
     picksQueue?: Runtime<string[]>
+    picksQueueZones?: Runtime<("hand" | "trash" | "tegamoto" | "revealed")[]> // 内部用。picksQueue の各カードを取り出す置き場
     askAll?: true
     ignoreSummonCondition?: true
     tensho?: "asIfDone" | "none"
@@ -87,9 +90,11 @@ export type MoveCardsSummonAction = MoveCardsCommon & MoveCardsCount & {
 ) & (
     // picks＝枠ごとに異なる絞り込みで1枚ずつ選ぶ。picksOptional＝枠ごとに「選ばない」も選べる
     // （「〜1枚ずつを〜召喚できる」は「できる」が1枚ずつにかかる。BS38-CP08、2026-12-19 ユーザー確認 #1544）。
-    // picks 無しの picksOptional は読まれず無言で消える組み合わせなので書けなくする
-    | { picks?: CardPick[]; picksOptional?: never }
-    | { picks: CardPick[]; picksOptional: true }
+    // requireAllPicks＝すべての枠に重複なく対象が揃わなければ発揮・支払い自体できない（FCB08-9・CB08-039 Q13568）。
+    // picks 無しの picksOptional / requireAllPicks は読まれず無言で消える組み合わせなので書けなくする
+    | { picks?: CardPick[]; picksOptional?: never; requireAllPicks?: never }
+    | { picks: CardPick[]; picksOptional: true; requireAllPicks?: never }
+    | { picks: CardPick[]; picksOptional?: never; requireAllPicks: true }
 )
 
 export type MoveCardsOtherAction = MoveCardsCommon & MoveCardsCount & {

@@ -20,7 +20,7 @@ import { activeConstraints, cantBlockEffectReason, hasTimedUnblockable, trashCar
 import { isImajinBrave } from "./imajin"
 import { isTrashWaiting } from "./waiting"
 import { familiesSuppressed, grantedSpiritSoulColors, matchesFamilyFilter, spiritHasFamily, spiritHasKeyword, spiritHasKeywordOrLabel, spiritHasKeywordNameContaining } from "./keywordState"
-import { bravesOf, cardHasTeam, currentLevel, effectActiveAtLevel, hostsOf, instAllCosts, instBaseCost, instCostWithoutBraves, instColors, instHasColor, instFamilies, instHasNoEffectsExceptAccel, instHasTriggerEffect, instInShinkaihoState, instIsCombined, instIsVanilla, instKind, instTeams, staticKeywordCount } from "./level"
+import { bravesOf, cardHasTeam, currentLevel, effectActiveAtLevel, hostsOf, instAllCosts, instBaseCost, instCostWithoutBraves, instColors, hasAtLeastColors, isOnlyColor, instHasColor, instFamilies, instHasNoEffectsExceptAccel, instHasTriggerEffect, instInShinkaihoState, instIsCombined, instIsVanilla, instKind, instTeams, staticKeywordCount } from "./level"
 import { instanceSymbolCount, reductionColorCount } from "./symbols"
 import { headingRewritesOn } from "./effectHeading"
 
@@ -142,12 +142,8 @@ export function matchesTarget(
     }
     if (filter.color !== undefined && !(Array.isArray(filter.color) ? filter.color : [filter.color]).some((c) => instColors(inst).includes(c))) return false
     if (filter.colorExclude !== undefined && instColors(inst).includes(filter.colorExclude)) return false
-    if (filter.onlyColor !== undefined) {
-        const cols = instColors(inst)
-        const allowed = Array.isArray(filter.onlyColor) ? filter.onlyColor : [filter.onlyColor]
-        if (cols.length !== 1 || !allowed.includes(cols[0]!)) return false
-    }
-    if (filter.minColors !== undefined && instColors(inst).length < filter.minColors) return false
+    if (filter.onlyColor !== undefined && !isOnlyColor(instColors(inst), filter.onlyColor)) return false
+    if (filter.minColors !== undefined && !hasAtLeastColors(instColors(inst), filter.minColors)) return false
     if (filter.reductionColorsAtLeast !== undefined && reductionColorCount(inst.cardId) < filter.reductionColorsAtLeast) return false
     if (filter.minCores !== undefined && inst.cores < filter.minCores) return false
     if (filter.originallyNexus && card(inst.cardId).type !== "nexus") return false

@@ -58,6 +58,7 @@ export function exhaustCauseOf(
         // 【暴風】のように実行者・発生源種別が ctx と違う経路だけ上書きする
         actorPid?: import("../../type").PlayerId
         sourceType?: import("../../type").CardType
+        pierce?: "all" | null
     },
 ): ExhaustCause {
     return {
@@ -70,6 +71,7 @@ export function exhaustCauseOf(
             sourceCardId: ctx.sourceCardId,
             extraSourceTypes: ctx.srcExtraTypes,
             scope,
+            pierce: extra?.pierce ?? null,
         },
         ...(extra?.bofu !== undefined ? { bofu: extra.bofu } : {}),
     }

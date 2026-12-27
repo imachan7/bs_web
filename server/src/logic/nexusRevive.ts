@@ -142,7 +142,7 @@ function applyNexusRevive(state: GameState, ownerPid: PlayerId, inst: CardInstan
     if (effect.cost?.drawOwn !== undefined) {
         if (!payDrawOwnCost(state, ownerPid, effect.cost.drawOwn, source)) return
     } else if (effect.cost?.exhaustSelf === true) {
-        const src = { actorPid: ownerPid, sourceType: getCard(source.cardId).type, sourceColors: instColors(source), sourceInstanceId: source.instanceId, sourceCardId: source.cardId, extraSourceTypes: undefined, scope: "area" as const }
+        const src = { actorPid: ownerPid, sourceType: getCard(source.cardId).type, sourceColors: instColors(source), sourceInstanceId: source.instanceId, sourceCardId: source.cardId, extraSourceTypes: undefined, scope: "area" as const, pierce: null }
         if (!exhaustNexus(state, ownerPid, source, { kind: "effect", source: src })) return
     } else if (effect.cost !== undefined) return
     delete inst.waiting

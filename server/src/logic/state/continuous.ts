@@ -526,6 +526,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
             delete inst.teamsAsContinuous
             delete inst.ultimateSymbolAsContinuous
             delete inst.alsoUltimateSymbolContinuous
+            delete inst.alsoGodSymbolContinuous
             delete inst.symbolsOverrideContinuous
             delete inst.symbolsZeroContinuous
             delete inst.symbolsBorrowedAwayContinuous
@@ -1149,6 +1150,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                             if (!target.colorsAsContinuous.includes(c)) target.colorsAsContinuous.push(c)
                         }
                         if (effect.alsoUltimateSymbol === true) target.alsoUltimateSymbolContinuous = true
+                        if (effect.alsoGodSymbol === true) target.alsoGodSymbolContinuous = true
                     }
                     continue
                 }
@@ -1250,6 +1252,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                         if (effect.combinedOnly === true && !instIsCombined(spirit)) continue
                         if (effect.familyFilter !== undefined && !matchesFamilyFilter(state, pid, spirit, effect.familyFilter)) continue
                         if (effect.colorFilter !== undefined && !instHasColor(spirit, effect.colorFilter)) continue
+                        if (effect.filter !== undefined && !matchesTarget(state, effect.target === "opponentAll" ? opponentOf(pid) : pid, spirit, { ...effect.filter, kinds: effect.filter.kinds ?? kindList.filter((k): k is "spirit" | "ultimate" => k !== "nexus") }, source.instanceId)) continue
                         noteCoverage(effect, "costDelta")
                         if (effect.setTo !== undefined) {
                             spirit.costAsContinuous = effect.setTo

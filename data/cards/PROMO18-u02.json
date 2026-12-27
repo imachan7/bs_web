@@ -1,0 +1,1332 @@
+[
+  {
+    "cardId": "LM18-01",
+    "name": "サンダー・Z・コレオン",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [
+      "界渡",
+      "皇獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "LM",
+    "limited": false,
+    "effect": "【小界放：1】\nLv1･Lv2･Lv3『このスピリットのアタック時』\nターンに1回、自分のカード名：「創界神ゼウス」のコア1個を自分のトラッシュに置くことで、その創界神ネクサスのLv1・Lv2【神技】を、コア3個をボイドに置いたものとしてただちに発揮する。\nLv2･Lv3『このスピリットのアタック時』\n自分はデッキから1枚ドローする。",
+    "effects": [
+      {
+        "id": "LM18-01-e1",
+        "kind": "triggered",
+        "keyword": "shoKaihou",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "oncePerTurn": true,
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "takeGrandwalkerCores",
+            "pick": {
+              "side": "own",
+              "name": "創界神ゼウス"
+            },
+            "to": "ownTrash",
+            "count": 1,
+            "share": "one"
+          },
+          "then": {
+            "type": "useGrandwalkerSkill",
+            "paidBy": "treatedAsPaid",
+            "treatedCount": 3
+          }
+        }
+      },
+      {
+        "id": "LM18-01-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "draw",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "LM18-05",
+    "name": "太陽獣姫セクメ・エミーラ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 2,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "界渡",
+      "想獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 2000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "LM",
+    "limited": false,
+    "effect": "【小界放：1】\nLv1･Lv2･Lv3『このスピリットのアタック/破壊時』\nターンに1回、自分のカード名：「創界神ラー」のコア1個を自分のトラッシュに置くことで、その創界神ネクサスのLv1・Lv2【神技】を、コアをボイドに置いたものとしてただちに発揮する。",
+    "effects": [
+      {
+        "id": "LM18-05-e1a",
+        "kind": "triggered",
+        "keyword": "shoKaihou",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "oncePerTurn": "LM18-05-e1",
+          "then": {
+            "type": "pay",
+            "cost": {
+              "type": "takeGrandwalkerCores",
+              "pick": {
+                "side": "own",
+                "name": "創界神ラー"
+              },
+              "to": "ownTrash",
+              "count": 1,
+              "share": "one"
+            },
+            "then": {
+              "type": "useGrandwalkerSkill",
+              "paidBy": "treatedAsPaid",
+              "treatedCount": null
+            }
+          }
+        }
+      },
+      {
+        "id": "LM18-05-e1b",
+        "kind": "triggered",
+        "keyword": "shoKaihou",
+        "trigger": "onDestroy",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "oncePerTurn": "LM18-05-e1",
+          "then": {
+            "type": "pay",
+            "cost": {
+              "type": "takeGrandwalkerCores",
+              "pick": {
+                "side": "own",
+                "name": "創界神ラー"
+              },
+              "to": "ownTrash",
+              "count": 1,
+              "share": "one"
+            },
+            "then": {
+              "type": "useGrandwalkerSkill",
+              "paidBy": "treatedAsPaid",
+              "treatedCount": null
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "LM18-G07",
+    "name": "無人在来線爆弾",
+    "type": "magic",
+    "colors": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "green"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "LM",
+    "limited": false,
+    "effect": "フラッシュ：\nBP合計12000まで相手のスピリット/アルティメットを好きなだけ破壊する。\nまたは、カード名に「シン・ゴジラ」を含む相手のスピリット1体を重疲労させる。\nこの効果の重疲労は一切の効果で防げない。\n(重疲労状態のカードは逆向きにし、1回の回復で疲労状態になる)",
+    "effects": [
+      {
+        "id": "LM18-G07-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "chooseActionMode",
+          "modes": [
+            {
+              "label": "BP合計12000まで相手のスピリット/アルティメットを好きなだけ破壊する",
+              "actions": [
+                {
+                  "type": "destroy",
+                  "count": "any",
+                  "budget": {
+                    "by": "bp",
+                    "amount": 12000
+                  },
+                  "filter": {
+                    "kinds": [
+                      "spirit",
+                      "ultimate"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "label": "カード名に「シン・ゴジラ」を含む相手のスピリット1体を重疲労させる",
+              "actions": [
+                {
+                  "type": "heavyExhaust",
+                  "pierce": "all",
+                  "count": 1,
+                  "filter": {
+                    "kinds": [
+                      "spirit"
+                    ],
+                    "nameContains": "シン・ゴジラ"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P18-04",
+    "name": "メイクーモン",
+    "type": "spirit",
+    "colors": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "family": [
+      "成熟期",
+      "漂精"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C,P",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分のデッキを上から1枚オープンできる。\nそのカードが、系統：「完全体」/「究極体」を持つスピリットカードのとき、手札に加える。\n残ったカードは破棄する。\nLv2･Lv3【超進化：2色以上】『このスピリットのアタック時』\nこのスピリットを手札に戻すことで、手札にある系統：「完全体」を持つ2色以上のスピリットカード1枚を、コストを支払わずに召喚する。",
+    "effects": [
+      {
+        "id": "P18-04-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 1
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "hand",
+              "count": 1,
+              "pick": {
+                "cardType": "spirit",
+                "family": [
+                  "完全体",
+                  "究極体"
+                ]
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "trash",
+              "count": "all"
+            }
+          ]
+        }
+      },
+      {
+        "id": "P18-04-e2",
+        "kind": "triggered",
+        "keyword": "choshinka",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "return",
+            "to": "hand",
+            "target": "self"
+          },
+          "then": {
+            "type": "moveCards",
+            "from": "hand",
+            "dest": "summon",
+            "pay": "free",
+            "count": 1,
+            "pick": {
+              "cardType": "spirit",
+              "family": "完全体",
+              "minColors": 2
+            },
+            "summonedBy": "choshinka"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P18-06",
+    "name": "仮面ライダージオウ エグゼイドアーマー",
+    "type": "spirit",
+    "colors": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "cost": 4,
+    "reduction": [
+      "white",
+      "white"
+    ],
+    "family": [
+      "仮面"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": true,
+    "rarity": "P",
+    "limited": false,
+    "effect": "このカード/スピリットはカード名に「ゲーマー」を含むものとしても扱う。\nフラッシュ：\n【チェンジ：コスト4[白][白]】\n(この効果は手札から使用できる)\nボイドからコア1個を自分のトラッシュに置く。\nこの効果発揮後、このカードを破棄するか、系統：「仮面」を持つコスト6以下の自分のスピリットと回復状態で入れ替える。\nバトル中ならバトルを続ける。\nLv2･Lv3『このスピリットのアタック時』\n自分のトラッシュのコアが5個以上の間、このスピリットはブロックされない。",
+    "effects": [
+      {
+        "id": "P18-06-e1",
+        "kind": "nameAsGrant",
+        "levels": null,
+        "target": "self",
+        "nameIncludes": "ゲーマー",
+        "selfInZones": true
+      },
+      {
+        "id": "P18-06-e2",
+        "kind": "handActivated",
+        "keyword": "change",
+        "timing": "flash",
+        "cost": {
+          "pay": 4,
+          "reduction": [
+            "white",
+            "white"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "change",
+          "then": {
+            "type": "placeCores",
+            "from": "void",
+            "to": "trash",
+            "count": 1
+          },
+          "swap": {
+            "filter": {
+              "family": "仮面",
+              "cost": {
+                "max": 6
+              }
+            },
+            "state": "refreshed"
+          }
+        }
+      },
+      {
+        "id": "P18-06-e3",
+        "kind": "constraint",
+        "levels": [
+          2,
+          3
+        ],
+        "condition": {
+          "allOf": [
+            {
+              "selfAttacking": true
+            },
+            {
+              "count": "ownTrashCores",
+              "atLeast": 5
+            }
+          ]
+        },
+        "constraint": {
+          "type": "unblockableBy"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P18-07",
+    "name": "鎧皇虎神ブレイヴ・タイガー",
+    "type": "brave",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red",
+      "god"
+    ],
+    "family": [
+      "界渡",
+      "剣刃",
+      "皇獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "合体条件：赤1色＆コスト4以上\n【合体中】\nお互い、効果でボイドからコアを増やせない。\n【合体中】『このスピリットのアタック時』\nこのスピリットのBP以下の相手のスピリット/アルティメット1体を破壊でき、破壊したスピリット/アルティメットの効果を発揮させない。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 5000
+      }
+    ],
+    "braveConditionText": "赤1色＆コスト4以上",
+    "braveCondition": {
+      "onlyColor": "red",
+      "minCost": 4
+    },
+    "braveKind": "normal",
+    "effects": [
+      {
+        "id": "P18-07-e1",
+        "kind": "globalConstraint",
+        "levels": null,
+        "whileCombined": true,
+        "constraint": {
+          "type": "noVoidCoreGainByEffect"
+        }
+      },
+      {
+        "id": "P18-07-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "whileCombined": true,
+        "optional": true,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ],
+            "maxBp": "selfBp"
+          },
+          "suppressOnDestroy": true,
+          "suppressOwnEffects": true
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "PB18-U04",
+    "name": "ウルトラマンダイナ",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 5,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "闘神"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\nコスト2/4/6の相手のスピリット1体を破壊する。\nこの効果で破壊したとき、ボイドからコア2個をこのスピリットに置く。\nLv2･Lv3『お互いのアタックステップ』\nカード名に「ウルトラマン」を含む自分のスピリットすべてをBP+5000し、コスト+2する。",
+    "effects": [
+      {
+        "id": "PB18-U04-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit"
+                ],
+                "cost": {
+                  "in": [
+                    2,
+                    4,
+                    6
+                  ]
+                }
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastMoved",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "placeCores",
+                "from": "void",
+                "to": "spirit",
+                "target": "self",
+                "count": 2
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "PB18-U04-e2",
+        "kind": "aura",
+        "levels": [
+          2,
+          3
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "ownAll",
+          "amount": 5000,
+          "filter": {
+            "nameContains": "ウルトラマン"
+          },
+          "phaseTurn": {
+            "phase": "attack",
+            "turn": "both"
+          }
+        }
+      },
+      {
+        "id": "PB18-U04-e3",
+        "kind": "costDelta",
+        "levels": [
+          2,
+          3
+        ],
+        "target": "ownAll",
+        "amount": 2,
+        "filter": {
+          "nameContains": "ウルトラマン"
+        },
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "PB18-U05",
+    "name": "ウルトラマンタロウ",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "red",
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "闘神",
+      "勇傑"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 9000
+      },
+      {
+        "level": 3,
+        "cores": 6,
+        "bp": 14000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "トラッシュにあるこのカードは、『お互いのエンドステップ』に自分の[ソウルコア]をトラッシュに置くことで、手札に戻る。\n【バースト：自分のライフ減少後】\nコスト8以下の相手のスピリット/アルティメット1体を破壊する。\nこの効果で破壊したとき、自分はデッキから1枚ドローする。\nこの効果発揮後、このカードをコストを支払わずに召喚する。\nLv2･Lv3\nフラッシュ『お互いのアタックステップ』\nこのスピリットを破壊することで、コスト合計8まで相手のスピリットを好きなだけ破壊する。",
+    "effects": [
+      {
+        "id": "PB18-U05-e1",
+        "kind": "trashReturnAtStep",
+        "step": "end",
+        "turn": "both",
+        "cost": {
+          "type": "moveSoulCore",
+          "from": [
+            "reserve",
+            "field",
+            "life"
+          ],
+          "to": "trash"
+        }
+      },
+      {
+        "id": "PB18-U05-e2",
+        "kind": "burst",
+        "event": "ownLifeDamaged",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ],
+                "cost": {
+                  "max": 8
+                }
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastMoved",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "draw",
+                "count": 1
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "summon",
+              "from": "burst"
+            }
+          ]
+        }
+      },
+      {
+        "id": "PB18-U05-e3",
+        "kind": "activated",
+        "timing": "flash",
+        "levels": [
+          2,
+          3
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "destroy",
+            "target": "self",
+            "count": 1
+          },
+          "then": {
+            "type": "destroy",
+            "count": "any",
+            "budget": {
+              "by": "cost",
+              "amount": 8
+            },
+            "filter": {
+              "kinds": [
+                "spirit"
+              ]
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "PB18-X02",
+    "name": "［学園祭プリンセス］ディアナ・フルール",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 5,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "制服",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "【チーム：トワイライトゴシック】\nLv1･Lv2･Lv3『このスピリットの召喚時』\n自分のデッキを上から3枚オープンできる。\nその中の「ディアナ・フルール」と【歌】を持つマジックカードすべてを手札に加える。\n残ったカードは破棄する。\nLv2･Lv3\nフラッシュ『このスピリットのアタック時』\nターンに1回、自分の手札にある【歌】を持つマジックカード1枚を、コストを支払わずに使用することで、このターンの間、自分の「ディアナ・フルール」1体はブロックされない。",
+    "team": [
+      "トワイライトゴシック"
+    ],
+    "effects": [
+      {
+        "id": "PB18-X02-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 3
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "hand",
+              "count": "all",
+              "pick": {
+                "anyOf": [
+                  {
+                    "nameIncludes": "ディアナ・フルール"
+                  },
+                  {
+                    "cardType": "magic",
+                    "typeTag": "歌"
+                  }
+                ]
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "trash",
+              "count": "all"
+            }
+          ]
+        }
+      },
+      {
+        "id": "PB18-X02-e2",
+        "kind": "activated",
+        "timing": "flash",
+        "levels": [
+          2,
+          3
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "condition": "selfAttacking",
+        "oncePerTurn": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "magicFreeUseFromHandOrTegamoto",
+            "handOnly": true,
+            "typeTag": "歌"
+          },
+          "then": {
+            "type": "timedEffect",
+            "duration": "turn",
+            "side": "own",
+            "count": 1,
+            "filter": {
+              "nameContains": "ディアナ・フルール"
+            },
+            "content": [
+              {
+                "type": "unblockable"
+              }
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "PX18-04",
+    "name": "崩界神王クロノ・レクス",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 7,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple",
+      "god",
+      "god"
+    ],
+    "family": [
+      "化神",
+      "呪鬼"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 11000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 15000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "PX",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『相手によるこのスピリットの破壊時』\n自分のトラッシュにある、カード名：「崩界神王クロノ・レクス」以外の紫のスピリットカード1枚を、1コスト支払って召喚できる。\nLv2･Lv3『このスピリットのアタック時』\n自分の紫の創界神ネクサスのコア4個をボイドに置ける。\nそうしたとき、系統：「界渡」/「化神」を持つ自分のスピリット1体につき、相手のスピリットのコア1個をボイドに置く(最大5個)。",
+    "effects": [
+      {
+        "id": "PX18-04-e1",
+        "kind": "triggered",
+        "trigger": "onDestroy",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "condition": {
+          "selfDestroyedByOpponent": true
+        },
+        "optional": true,
+        "action": {
+          "type": "moveCards",
+          "from": "trash",
+          "dest": "summon",
+          "pay": {
+            "fixed": 1
+          },
+          "count": 1,
+          "pick": {
+            "cardType": "spirit",
+            "color": "purple",
+            "nameExcludes": "崩界神王クロノ・レクス"
+          }
+        }
+      },
+      {
+        "id": "PX18-04-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "costOnly": true,
+          "cost": {
+            "type": "takeGrandwalkerCores",
+            "pick": {
+              "side": "own",
+              "color": "purple"
+            },
+            "to": "void",
+            "count": 4,
+            "share": "spread"
+          },
+          "then": {
+            "type": "removeCores",
+            "side": "opponent",
+            "from": [
+              "spirit"
+            ],
+            "to": "void",
+            "target": "spread",
+            "count": 1,
+            "countCounter": {
+              "ownFamily": [
+                "界渡",
+                "化神"
+              ]
+            },
+            "countMax": 5
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SJ18-02",
+    "name": "エグゼシード・ビレフト",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [
+      "十冠",
+      "皇獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "SJ",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\n自分はデッキから1枚ドローする。\nLv2･Lv3『このスピリットのアタック時』\n相手のスピリット1体を指定してアタックできる。\nそうしたとき、ブロックされたバトルの終了時、相手のライフのコア1個を相手のリザーブに置く。\nLv3【輝石封印】『このスピリットのアタック時』\nこのスピリットの[ソウルコア]を自分のライフに置くことで、このバトルの間、このスピリットをコスト6として扱う。",
+    "effects": [
+      {
+        "id": "SJ18-02-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "draw",
+          "count": 1
+        }
+      },
+      {
+        "id": "SJ18-02-e2",
+        "kind": "constraint",
+        "levels": [
+          2,
+          3
+        ],
+        "constraint": {
+          "type": "canDirectAttack",
+          "targetFilter": "any"
+        }
+      },
+      {
+        "id": "SJ18-02-e3",
+        "kind": "triggered",
+        "trigger": "onBattleEnd",
+        "heading": "attack",
+        "eventTarget": "ignore",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "condition": {
+          "blockedByDirectedTarget": true
+        },
+        "action": {
+          "type": "lifeCrush",
+          "count": 1,
+          "dest": "reserve"
+        }
+      },
+      {
+        "id": "SJ18-02-e4",
+        "kind": "triggered",
+        "keyword": "kisekiFuuin",
+        "trigger": "onAttack",
+        "levels": [
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveSoulCore",
+            "from": "self",
+            "to": "life"
+          },
+          "then": {
+            "type": "timedEffect",
+            "target": "self",
+            "duration": "battle",
+            "content": [
+              {
+                "type": "cost",
+                "amount": 0,
+                "setTo": 6
+              }
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SJ18-03",
+    "name": "ゲイル・フェニックス・ビレフト",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 4,
+    "reduction": [
+      "green",
+      "green"
+    ],
+    "family": [
+      "十冠",
+      "爪鳥"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "SJ",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\nボイドからコア1個をこのスピリットに置く。\nLv2･Lv3『このスピリットのアタック時』\nターンに1回、2コスト支払うことで、このスピリットは回復する。\nLv3【輝石封印】『このスピリットのアタック時』\nこのスピリットの[ソウルコア]を自分のライフに置くことで、このバトルの間、このスピリットをコスト6として扱う。",
+    "effects": [
+      {
+        "id": "SJ18-03-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "target": "self",
+          "count": 1
+        }
+      },
+      {
+        "id": "SJ18-03-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "oncePerTurn": true,
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "removeCores",
+            "side": "own",
+            "from": [
+              "field",
+              "reserve"
+            ],
+            "to": "trash",
+            "target": "spread",
+            "count": 2
+          },
+          "then": {
+            "type": "refresh",
+            "target": "self"
+          }
+        }
+      },
+      {
+        "id": "SJ18-03-e3",
+        "kind": "triggered",
+        "keyword": "kisekiFuuin",
+        "trigger": "onAttack",
+        "levels": [
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveSoulCore",
+            "from": "self",
+            "to": "life"
+          },
+          "then": {
+            "type": "timedEffect",
+            "target": "self",
+            "duration": "battle",
+            "content": [
+              {
+                "type": "cost",
+                "amount": 0,
+                "setTo": 6
+              }
+            ]
+          }
+        }
+      }
+    ]
+  }
+]

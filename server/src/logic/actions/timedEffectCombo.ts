@@ -19,6 +19,7 @@ const RULE_COUNTERS = [
     "ownReserve",
     "ownNexuses",
     "allNexuses",
+    "ownTrashCores",
     "opponentTrashCores",
     "ownBraveSpirits",
     "selfCores",
@@ -100,7 +101,7 @@ export function timedEffectComboError(action: {
         if (action.all && has("symbolSet")) return ["battle", "step", "turn", "nextOpponentStart"].includes(action.duration) ? null : bad(`duration:"${action.duration}"＋all＋content:symbolSet`)
         if (action.all) return null // placeRule（下の all の判定へは進まない経路だが、記録は duration どおり置かれる）
         const c = action.content.find((x) => ["symbolAdd", "symbolSet", "cost"].includes(x.type))
-        if (c?.type === "cost") return action.duration === "turn" ? null : bad(`duration:"${action.duration}"＋content:cost（期間はターン固定）`)
+        if (c?.type === "cost") return action.duration === "turn" || (action.target === "self" && action.duration === "battle") ? null : bad(`duration:"${action.duration}"＋content:cost（期間はターン固定。target:"self" のバトル中だけ可。SJ18-02・03）`)
         if (c?.type === "symbolAdd" && c.color === undefined && c.declared === undefined) return action.duration === "turn" ? null : bad(`duration:"${action.duration}"＋色なし content:symbolAdd（期間はターン固定）`)
         if (c?.type === "symbolSet") return ["turn", "battle"].includes(action.duration) ? null : bad(`duration:"${action.duration}"＋content:symbolSet`)
         return null

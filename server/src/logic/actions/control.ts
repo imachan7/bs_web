@@ -29,7 +29,7 @@ import { withBoundCount } from "../eventCards"
 import { destroyAllTargetList, destroyTargetList, ownSideDestroyCandidates } from "./destroy"
 import { returnToHandCandidateCountForPay } from "./bounce"
 import { attemptOf, exhaustCauseOf, normalizeFilter, SELF_REQUIRED } from "./filter"
-import { viableModeIndexes, unpayableLine } from "./pay"
+import { markPays, viableModeIndexes, unpayableLine } from "./pay"
 import { redirectedTargetId, settleList } from "../designation"
 import { endBattleNow } from "../battleResolve"
 import { destroyNexus } from "../removal"
@@ -1253,7 +1253,11 @@ const ifHandler: ActionHandler<"if"> = (ctx, action) => {
         log(state, `${sourceName}：このターンはすでに使っている。`)
         return
     }
-    const branch = met ? action.then : action.else
+    // 共有キーの枠を取ったあと pay が不発になったら枠を戻す（LM18-05・FP18-3）
+    const rawBranch = met ? action.then : action.else
+    const branch = met && onceSpec !== undefined && self !== null && rawBranch !== undefined
+        ? markPays(rawBranch, { onceRevert: { instanceId: self.instanceId, effectId: onceSpec.id } })
+        : rawBranch
     if (branch === undefined) {
         log(state, `${sourceName}：条件を満たさなかった。`)
         return

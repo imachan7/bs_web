@@ -7780,6 +7780,7 @@
         "id": "BS35-094-e1",
         "kind": "trashReturnAtStep",
         "step": "end",
+        "turn": "own",
         "maxCount": 1,
         "oncePerTurnByName": true,
         "condition": {

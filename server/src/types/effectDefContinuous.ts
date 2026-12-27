@@ -987,6 +987,7 @@ export type EffectDefContinuous =
           levels: number[] | null
           colors: Color[]
           alsoUltimateSymbol?: true // シンボルを究極シンボルとしても扱う（カードの色には加えない。G45-35・BS45-X09）
+          alsoGodSymbol?: true // シンボルを神シンボルとしても扱う（カードの色には加えない。FCB08-10・CB08-044）
           target?: "self" | "ownAll" | "ownNexusesAll" | "bothAllFields" | "ownGrandwalkers" // 省略時は"self"
           familyFilter?: FamilyFilter // target:"ownGrandwalkers" 等で系統を絞る（G46-25・BS46-X09/X12）
           replace?: true // true は元の色とシンボルを置き換え（colorOverrideContinuous）。省略時は追加（colorsAsContinuous）

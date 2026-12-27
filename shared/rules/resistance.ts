@@ -371,6 +371,13 @@ export function hasFullEffectImmunity(
         ) {
             return false
         }
+        if (c.exceptSourceFilter !== undefined && isBurst !== true && sourceInstanceId !== undefined) {
+            const actorPid: PlayerId = actor === "own" ? pid : pid === "p1" ? "p2" : "p1"
+            const sourceInst = battlers(board.players[actorPid]).find((s) => s.instanceId === sourceInstanceId)
+            if (sourceInst !== undefined && matchesTarget(board, actorPid, sourceInst, c.exceptSourceFilter)) {
+                return false
+            }
+        }
         if (c.from !== "opponent" && c.against === undefined && c.againstColored === undefined) return true
         if (
             c.againstColored !== undefined &&

@@ -39,6 +39,7 @@
         "id": "BS45-002-e1",
         "kind": "trashReturnAtStep",
         "step": "start",
+        "turn": "own",
         "oncePerTurnByName": true,
         "cost": {
           "type": "takeGrandwalkerCores",

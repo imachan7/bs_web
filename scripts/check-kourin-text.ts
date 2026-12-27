@@ -2,8 +2,8 @@
 // 型は「書き忘れ」を落とすが、「書いた値が効果文と違う」「条件が空」は通すので、ここで落とす（2026-12-24）
 import type { CardData } from "../server/src/type"
 
-// 《煌臨》／《神煌臨》する側の文だけを拾う（「《煌臨》でカードを重ねるとき」は重ねられる側の別の効果）
-const PRINTED = /(メイン|フラッシュ)?《(神)?煌臨[：:]([^》]+)》(『[^』]*』)?\s*([^\n]*手札(?:から|にあるこのカードを)[^\n]*重ねる)/g
+// 《煌臨》／《神煌臨》／《檀黎斗神煌臨》する側の文だけを拾う（「《煌臨》でカードを重ねるとき」は重ねられる側の別の効果）
+const PRINTED = /(メイン|フラッシュ)?《(檀黎斗神|神)?煌臨[：:]([^》]+)》(『[^』]*』)?\s*([^\n]*手札(?:から|にあるこのカードを)[^\n]*重ねる)/g
 
 export function checkKourinText(c: CardData, add: (cardId: string, message: string) => void): void {
     const entries = c.effects.filter((e) => e.kind === "kourin")
@@ -25,10 +25,19 @@ export function checkKourinText(c: CardData, add: (cardId: string, message: stri
         for (const k of ["soul", "onto", "turn", "phase", "timing"] as const) {
             if (want[k] !== have[k]) add(c.cardId, `${e.id}：《煌臨》の ${k} が効果文と違う（効果文 ${want[k]}・データ ${have[k]}）`)
         }
-        if (godMark === "神") {
+        if (godMark === "檀黎斗神") {
             const wantCoreTo = body.includes("自分のスピリットに置く") ? "ownSpirit" : body.includes("スピリットに置く") ? "anySpirit" : null
-            if (e.kourinKind === "normal") {
-                add(c.cardId, `${e.id}：効果文は《神煌臨》だが kourinKind が "normal"`)
+            if (e.kourinKind === "normal" || e.kourinKind.type !== "kuroto") {
+                add(c.cardId, `${e.id}：効果文は《檀黎斗神煌臨》だが kourinKind.type が "kuroto" ではない`)
+            } else if (wantCoreTo === null) {
+                add(c.cardId, `${e.id}：《檀黎斗神煌臨》の効果文からコア置き先（スピリットに置く／自分のスピリットに置く）を読み取れない`)
+            } else if (e.kourinKind.coreTo !== wantCoreTo) {
+                add(c.cardId, `${e.id}：《檀黎斗神煌臨》の coreTo が効果文と違う（効果文 ${wantCoreTo}・データ ${e.kourinKind.coreTo}）`)
+            }
+        } else if (godMark === "神") {
+            const wantCoreTo = body.includes("自分のスピリットに置く") ? "ownSpirit" : body.includes("スピリットに置く") ? "anySpirit" : null
+            if (e.kourinKind === "normal" || e.kourinKind.type !== "god") {
+                add(c.cardId, `${e.id}：効果文は《神煌臨》だが kourinKind.type が "god" ではない`)
             } else if (wantCoreTo === null) {
                 add(c.cardId, `${e.id}：《神煌臨》の効果文からコア置き先（スピリットに置く／自分のスピリットに置く）を読み取れない`)
             } else if (e.kourinKind.coreTo !== wantCoreTo) {

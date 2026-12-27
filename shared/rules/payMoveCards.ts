@@ -154,6 +154,30 @@ export function moveCardsPayableShared(
         const { picks, picksOptional: _po, ...rest } = action
         return picks.some((p) => moveCardCandidatesShared(board, owner, { ...rest, pick: p }, undefined, self?.cardId, ctx).length >= 1 || (action.alsoFrom !== undefined && moveCardCandidatesShared(board, owner, { ...rest, pick: p, pendingZone: action.alsoFrom } as MoveCardsAction, undefined, self?.cardId, ctx).length >= 1))
     }
+    if ("picks" in action && action.picks !== undefined && "requireAllPicks" in action && action.requireAllPicks === true && action.dest === "summon") {
+        const { picks, requireAllPicks: _rap, ...rest } = action
+        const slotKeys = picks.map((p) => {
+            const primary = moveCardCandidatesShared(board, owner, { ...rest, pick: p }, undefined, self?.cardId, ctx).map((i) => `p:${i}`)
+            const also = action.alsoFrom !== undefined
+                ? moveCardCandidatesShared(board, owner, { ...rest, pick: p, pendingZone: action.alsoFrom } as MoveCardsAction, undefined, self?.cardId, ctx).map((i) => `a:${i}`)
+                : []
+            return [...primary, ...also]
+        })
+        const matchAll = (start: number, used: Set<string>): boolean => {
+            if (start >= slotKeys.length) return true
+            for (const key of slotKeys[start]!) {
+                if (used.has(key)) continue
+                used.add(key)
+                if (matchAll(start + 1, used)) {
+                    used.delete(key)
+                    return true
+                }
+                used.delete(key)
+            }
+            return false
+        }
+        return matchAll(0, new Set())
+    }
     const primaryCands =
         action.from === "fieldMagic"
             ? []

@@ -23,8 +23,8 @@ function candidatesAfterTake(state: GameState, owner: PlayerId, self: CardInstan
 }
 
 // 発揮できる【神技】が1つ以上ある（BS44-CP01・Q7301〜Q7304）
-export function grandwalkerSkillCandidates(state: GameState, owner: PlayerId, self: CardInstance | null, cost: TakeCores, srcType?: CardType): CardInstance[] {
-    return candidatesAfterTake(state, owner, self, cost, srcType, (gw, delta) => usableGrandwalkerSkills(state, owner, gw, delta, canPayResolve).length > 0)
+export function grandwalkerSkillCandidates(state: GameState, owner: PlayerId, self: CardInstance | null, cost: TakeCores, srcType?: CardType, treatedCount: number | null = null): CardInstance[] {
+    return candidatesAfterTake(state, owner, self, cost, srcType, (gw, delta) => usableGrandwalkerSkills(state, owner, gw, delta, canPayResolve, treatedCount).length > 0)
 }
 
 // 発揮できる【神域】がある（FP18-1）

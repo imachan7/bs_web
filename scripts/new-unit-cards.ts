@@ -47,9 +47,16 @@ for (const id of ids) {
     if (card.type === "brave") {
         const condOf = (label: string): unknown => {
             const text = effect.match(new RegExp(`^${label}合体条件[：:](.*)$`, "m"))?.[1]?.trim()
-            const minCost = text?.normalize("NFKC").match(/^コスト(\d+)以上$/)
-            if (!minCost) leftForImplementer.push(`${id}: ${label}合体条件「${text ?? "（文が見つからない）"}」`)
-            return minCost ? { minCost: Number(minCost[1]) } : undefined
+            const norm = text?.normalize("NFKC")
+            const minCost = norm?.match(/^コスト(\d+)以上$/)
+            if (minCost) return { minCost: Number(minCost[1]) }
+            const only = norm?.match(/^(赤|紫|緑|白|黄|青)1色(?:＆コスト(\d+)以上)?$/)
+            if (only) {
+                const colorOf: Record<string, string> = { 赤: "red", 紫: "purple", 緑: "green", 白: "white", 黄: "yellow", 青: "blue" }
+                return { onlyColor: colorOf[only[1]!], ...(only[2] !== undefined ? { minCost: Number(only[2]) } : {}) }
+            }
+            leftForImplementer.push(`${id}: ${label}合体条件「${text ?? "（文が見つからない）"}」`)
+            return undefined
         }
         const both = /^左右合体条件/m.test(effect)
         if (both || /^右合体条件/m.test(effect)) {

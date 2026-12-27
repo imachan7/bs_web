@@ -8,7 +8,7 @@ import { matchesPick } from "./cardPick"
 import { normalCoresOn } from "./coreGate"
 import { entryActive } from "./effectStop"
 import { matchesFamilyFilter } from "./keywordState"
-import { currentLevel, effectSources, instColors } from "./level"
+import { currentLevel, effectSources, hasAtLeastColors, instColors, isOnlyColor } from "./level"
 import { cardNameContains, cardNameIs } from "./targetFilter"
 import { isWaiting } from "./waiting"
 
@@ -231,8 +231,8 @@ export function matchesGrandwalker(board: Board, gwPid: PlayerId, inst: CardInst
     if (pick.instanceIn !== undefined && !pick.instanceIn.includes(inst.instanceId)) return false
     const colors = instColors(inst)
     if (pick.color !== undefined && !colors.includes(pick.color)) return false
-    if (pick.onlyColor !== undefined && (colors.length !== 1 || !pick.onlyColor.includes(colors[0]!))) return false
-    if (pick.minColors !== undefined && colors.length < pick.minColors) return false
+    if (pick.onlyColor !== undefined && !isOnlyColor(colors, pick.onlyColor)) return false
+    if (pick.minColors !== undefined && !hasAtLeastColors(colors, pick.minColors)) return false
     if (pick.family !== undefined && !matchesFamilyFilter(board, gwPid, inst, pick.family)) return false
     if (pick.name !== undefined && !cardNameIs(inst, pick.name)) return false
     if (pick.nameIncludes !== undefined && !cardNameContains(inst, pick.nameIncludes)) return false

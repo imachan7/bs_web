@@ -456,35 +456,36 @@ function collectKourinStepStarts(state: GameState, step: Phase): StepFiring[] {
 // 同じカードは maxCount（無ければ無制限）枚まで（BS13-077 ブリーズライドは1枚まで）。
 // oncePerTurnByName はカード名ごとにターン1回（BSC22-123・Q26143）
 function collectTrashReturns(state: GameState, step: "start" | "end" | "attack"): TrashReturn[] {
-    const pid = state.turnPlayer
-    const trash = state.players[pid].trashCards
-    const counts = new Map<string, number>()
-    const nameSeen = new Set<string>()
     const out: TrashReturn[] = []
-    for (let i = trash.length - 1; i >= 0; i--) {
-        const cardId = trash[i]
-        if (cardId === undefined || !isTrashReturnAtStep(cardId, step) || trashCardEffectsDisabled(state, cardId, pid)) continue
-        const card = getCard(cardId)
-        const eff = card.effects.find((x) => x.kind === "trashReturnAtStep" && x.step === step)
-        if (eff?.kind !== "trashReturnAtStep") continue
-        if (eff.condition !== undefined && !trashReturnConditionMet(state, pid, eff.condition)) continue
-        const extra = {
-            ...(eff.optional ? { optional: true as const } : {}),
-            ...(eff.then !== undefined ? { then: eff.then } : {}),
-            ...(eff.cost !== undefined ? { cost: eff.cost } : {}),
+    for (const pid of [state.turnPlayer, opponentOf(state.turnPlayer)] as PlayerId[]) {
+        const trash = state.players[pid].trashCards
+        const counts = new Map<string, number>()
+        const nameSeen = new Set<string>()
+        for (let i = trash.length - 1; i >= 0; i--) {
+            const cardId = trash[i]
+            if (cardId === undefined || !isTrashReturnAtStep(cardId, step, pid === state.turnPlayer) || trashCardEffectsDisabled(state, cardId, pid)) continue
+            const card = getCard(cardId)
+            const eff = card.effects.find((x) => x.kind === "trashReturnAtStep" && x.step === step)
+            if (eff?.kind !== "trashReturnAtStep") continue
+            if (eff.condition !== undefined && !trashReturnConditionMet(state, pid, eff.condition)) continue
+            const extra = {
+                ...(eff.optional ? { optional: true as const } : {}),
+                ...(eff.then !== undefined ? { then: eff.then } : {}),
+                ...(eff.cost !== undefined ? { cost: eff.cost } : {}),
+            }
+            if (eff.oncePerTurnByName === true) {
+                if (isOnceNameUsed(state, pid, cardId, eff.id)) continue
+                if (nameSeen.has(card.name)) continue
+                nameSeen.add(card.name)
+                out.push({ kind: "trashReturn", pid, cardId, step, onceEffectId: eff.id, matchByName: true, ...extra })
+                continue
+            }
+            const max = eff.maxCount ?? Infinity
+            const n = counts.get(cardId) ?? 0
+            if (n >= max) continue
+            counts.set(cardId, n + 1)
+            out.push({ kind: "trashReturn", pid, cardId, step, ...extra })
         }
-        if (eff.oncePerTurnByName === true) {
-            if (isOnceNameUsed(state, pid, cardId, eff.id)) continue
-            if (nameSeen.has(card.name)) continue
-            nameSeen.add(card.name)
-            out.push({ kind: "trashReturn", pid, cardId, step, onceEffectId: eff.id, matchByName: true, ...extra })
-            continue
-        }
-        const max = eff.maxCount ?? Infinity
-        const n = counts.get(cardId) ?? 0
-        if (n >= max) continue
-        counts.set(cardId, n + 1)
-        out.push({ kind: "trashReturn", pid, cardId, step, ...extra })
     }
     return out
 }

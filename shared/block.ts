@@ -234,6 +234,7 @@ export function blockHeavyExhaustCandidates(board: Board, blockerPid: PlayerId, 
             sourceCardId: rec.sourceCardId,
             extraSourceTypes: undefined,
             scope: "area",
+            pierce: null,
         },
     }
     return board.players[blockerPid].field.spirits.filter(
@@ -382,6 +383,7 @@ export function blockExhaustSpiritCandidates(
                     sourceCardId: source?.cardId,
                     extraSourceTypes: undefined,
                     scope: "area",
+                    pierce: null,
                 },
             }
             return spiritExhaustDenial(board, blockerPid, sp, cause) === null && exhaustBoardResistance(board, blockerPid, sp, cause) === null
