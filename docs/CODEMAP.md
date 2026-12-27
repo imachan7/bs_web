@@ -541,6 +541,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `exhaustCauseActor`（fn）：原因から疲労イベント・判定が読む実行者と発生源種別を取り出す
 - `spiritExhaustDenial`（fn）：スピリット／アルティメット／ブレイヴの疲労禁止判定（盤面のみで完結する共通部）
 - `exhaustBoardResistance`（fn）：効果による疲労が盤面耐性（装甲系統・効果耐性・対象にならない等）で防がれるなら理由を返す
+- `heavyExhaustConversionSource`（fn）：「自分の効果で疲労する相手のスピリットすべてを、重疲労させる」（BSC32-003。Q12224〜Q12228）の置換元。
 
 ## shared/rules/filterNormalize.ts
 
@@ -995,6 +996,13 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `stepOrderFor`（fn）：そのターンのステップ順を返す
 - `nextStep`（fn）：現在の状態から、次に進むべきステップを返す（エンドステップの次は null）。
 - `stepOrderIndex`（fn）：画面の通知キュー等でステップの前後比較に使う順番値
+
+## shared/rules/summonCostAll.ts
+
+- `SummonCostAllOption`（型）
+- `summonCostAllOptions`（fn）：手札の cardData を召喚するときに選べる「pay コストで召喚コストすべてを支払う」の一覧。
+- `summonCostAllPayment`（fn）：選んだ pay で召喚コストすべてを支払えるなら、実際に払う額（＝pay そのもの。余分コストは
+- `noteSummonCostAllCoverage`（fn）：選んだ pay の発生源エントリを発火として記録する（通常召喚の入口から呼ぶ）
 
 ## shared/rules/summonExhaustChoice.ts
 
@@ -1788,7 +1796,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `MagicFreeUseCandidate`（型）
 - `magicFreeUseCandidates`（fn）：手札/手元からコストを支払わずに使用できるマジックカードの候補（pay.ts の成立判定と共用）
 
-## server/src/logic/actions/timedEffect.ts
+## server/src/logic/actions/timedEffectCombo.ts
 
 - `isAllowedRuleCounter`（fn）
 - `timedEffectComboError`（fn）：ハンドラの振り分け（placeTimedEffect と各 place* の入口）が受けられない duration・target・all・side と
@@ -2132,6 +2140,15 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `hasIndestructibleConstraint`（fn）：kind:"constraint" の indestructible（「このスピリットは破壊されない」。相手の効果に限らない）
 - `DestroyDenialQuery`（型）
 - `destroyDenial`（fn）：破壊を止める理由（ログ用）。止められないなら null。スピリットに効く禁止は bpCompare だけ
+
+## server/src/logic/destroyedExcluded.ts
+
+- `DestroyedVanishedKind`（型）
+- `DestroyedExcludedSource`（型）
+- `destroyedVanishedExcludedSources`（fn）：ownerPid の kind の個体が消滅/破壊されてトラッシュに置かれる場面で、
+- `destroyedVanishedDestination`（fn）：消滅/破壊の確定（removal.ts）で、ホスト本体と合体ブレイヴの行き先が除外になるか。
+- `placeCardsExcludedByDestroyedVanished`（fn）：消滅/破壊の確定でトラッシュに置かれるはずだったカードを除外置き場へ置き、
+- `onExcludedByDestroyedVanishedInternalHandler`（const）
 
 ## server/src/logic/effectCounters.ts
 
@@ -3336,6 +3353,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/targetNegate.ts
 
+- `opponentSpiritExhaustCandidates`（fn）：pay.kind:"opponentSpirit" の候補：カード名 excludeName 以外の、回復状態で疲労させられる相手のスピリット。
+- `payOpponentSpiritExhaust`（fn）：pay.kind:"opponentSpirit" の支払い実行。コストとして疲労させるが、発生源自身の効果のコストなので
 - `tryPayableTargetNegate`（fn）：コスト払い耐性（手札破棄／自身疲労）の適用判定。対話中は事前に聞いた答え（state.payNegateDecision）を読むだけ
 - `askTargetNegateIfNeeded`（fn）：対話中に守る側へ「コストを払って効果を受けないか」を聞く。聞いて中断したら true
 

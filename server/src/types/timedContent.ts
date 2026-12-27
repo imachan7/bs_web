@@ -27,6 +27,7 @@ export type TimedContent =
     | { type: "grantTrigger"; trigger: BattleResultTrigger; action: EffectAction; battleRole?: "attacker" | "blocker"; targetFilter: TargetFilter & { kinds: ("spirit" | "ultimate")[] }; optional?: true; oncePerTurn?: true }
     | { type: "grantEntry"; cardId: string; effectId: string } // 別カードの誘発エントリ1つを、この個体の効果として持つ（条件・eventTarget・optional ごと。イリテバンが借りた結果連動型。#505）
     | { type: "grantEntry"; entry: Extract<EffectDef, { kind: "fieldEvent" }> } // 実行時に絞り込みを束縛した fieldEvent エントリを、この個体の効果として持つ
+    | { type: "funsaiMillBonusPerSymbol"; color: Color } // この個体の【粉砕】で破棄するカードを、持ち主の color のシンボル1つにつき+1枚する（BSC32-039。シンボル数は【粉砕】の発揮のたびに数え直す。判定は logic/keywords/funsai.ts の funsaiBonusTotal。期間は turn だけ）
     | { type: "uTriggerDestroyBpBonus"; amount: number } // そのアルティメット（BS26-004 はスピリット）自身の効果による「BP◯以下を破壊する」（数値の上限）の上限を足す（destroyBpThresholdBonus の期間つき版。SJ14-27-3。アルティメットの破壊効果はUトリガーのヒット効果だけなので、Uトリガーに絞らず self の数値上限の破壊すべてに乗る）
     | { type: "kindSwitch"; effect: "exhaust" | "bpDestroy" } // このスピリット（合体中のブレイヴ含む）の「相手への疲労効果」「BP破壊効果」の対象をアルティメットに変えられる期間（BS26-053・057。効果ごとの確認は exhaustKindSwitch.ts。「最もBPが高いもの」を破壊する効果は BP破壊効果に入らない：Q20385）
     | { type: "uTriggerHitReversed" } // そのアルティメットのヒット効果に書かれた「相手」を「自分」と読む（BS26-080）

@@ -39,6 +39,7 @@ export function isValidEffectPay(pay: unknown): pay is EffectPay {
     const keys = Object.keys(rec).filter((k) => k !== "__eid") // __eid は coverage:effects が足す計測用の印
     if (keys.length !== 1) return false
     if (keys[0] === "fixed") return typeof rec.fixed === "number" && Number.isFinite(rec.fixed) && rec.fixed >= 0
+    if (keys[0] === "allFor") return typeof rec.allFor === "number" && Number.isFinite(rec.allFor) && rec.allFor >= 0
     if (keys[0] === "as") return typeof rec.as === "number" && Number.isFinite(rec.as) && rec.as >= 0
     if (keys[0] === "minusPerLastMoved") return typeof rec.minusPerLastMoved === "number" && Number.isFinite(rec.minusPerLastMoved) && rec.minusPerLastMoved >= 0
     if (keys[0] === "fromGrandwalker") {
@@ -62,6 +63,7 @@ export function isEffectPayReducible(pay: EffectPay | undefined): boolean {
     if (pay === undefined || pay === "free") return false
     if (pay === "cost" || pay === "fieldCoresOnly") return true
     if (typeof pay === "object" && "fixed" in pay) return false
+    if (typeof pay === "object" && "allFor" in pay) return false
     if (typeof pay === "object" && "as" in pay) return true
     if (typeof pay === "object" && "minusPerLastMoved" in pay) return true
     if (typeof pay === "object" && "fromGrandwalker" in pay) return false
@@ -129,7 +131,15 @@ export function resolveEffectPay(
         )
         return { cost: base, reducible: true, paid: true }
     }
-    if (typeof pay === "object" && pay !== null && "fixed" in pay && !("as" in pay)) {
+    if (typeof pay === "object" && pay !== null && "allFor" in pay && !("fixed" in pay) && !("as" in pay)) {
+        // 「Nコストで召喚コストすべてを支払う」：余分コストも含めて N で払い切る（F47-33。BSC32-007-2）
+        return {
+            cost: Math.max(0, pay.allFor),
+            reducible: false,
+            paid: true,
+        }
+    }
+    if (typeof pay === "object" && pay !== null && "fixed" in pay && !("as" in pay) && !("allFor" in pay)) {
         // 「Nコスト支払って」：軽減シンボル・コスト減は効かず、余分コスト（summonSurcharge）だけが後に乗る（Q1822・CONFIRMED_RULES）
         const surcharge = summonSurcharge(board, pid, cardData, opts.effectSummon ?? false, opts.effectSummon ? opts.effectSourceColors : [], opts.summonSuppression)
         return {
@@ -138,7 +148,7 @@ export function resolveEffectPay(
             paid: true,
         }
     }
-    if (typeof pay === "object" && pay !== null && "as" in pay && !("fixed" in pay)) {
+    if (typeof pay === "object" && pay !== null && "as" in pay && !("fixed" in pay) && !("allFor" in pay)) {
         // 「コストNとして」：総コストを N に置き換え、軽減は効く（Q7158・Q7324）
         const base = effectiveCost(
             board,

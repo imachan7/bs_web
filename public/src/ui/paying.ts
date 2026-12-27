@@ -76,21 +76,23 @@ export function payingStageNeeds(view: GameView, paying: PayingState): { cost: n
         fromTrash &&
         view.isFlashTiming &&
         card.effects.some((e) => e.kind === "flashSummonFromHand" && e.from === "handOrTrash" && e.payment === "free")
-    const cost = paying.altSummonNexusInstanceIds || isFreeFlashTrash
-        ? 0
-        : isSoulSoku || isSoulCoreToTrash
-          ? 1 + summonSurcharge(view, view.you, card, false, [], undefined)
-          : payOff !== undefined
-            ? summonCostWithPayOff(view, view.you, cardId, payOff, exSymbols)
-            : canPrelude
-              ? summonCostWithPrelude(view, view.you, cardId, paying.preludeTargets, {
-                    exReductionSymbols: exSymbols,
-                    fromHand,
-                    ...(costOrigin !== undefined ? { origin: costOrigin } : {}),
-                    ...(paying.useOptionalCost !== undefined ? { costOverride: paying.useOptionalCost } : {}),
-                    ...(millDeckCount > 0 ? { millDeckCount } : {}),
-                })
-              : effectiveCost(view, view.you, card, false, exSymbols, false, fromHand, false, costOrigin, isMagicUse ? undefined : paying.useOptionalCost, isMagicUse, false, millDeckCount)
+    const cost = paying.payAllCost !== undefined
+        ? paying.payAllCost
+        : paying.altSummonNexusInstanceIds || isFreeFlashTrash
+          ? 0
+          : isSoulSoku || isSoulCoreToTrash
+            ? 1 + summonSurcharge(view, view.you, card, false, [], undefined)
+            : payOff !== undefined
+              ? summonCostWithPayOff(view, view.you, cardId, payOff, exSymbols)
+              : canPrelude
+                ? summonCostWithPrelude(view, view.you, cardId, paying.preludeTargets, {
+                      exReductionSymbols: exSymbols,
+                      fromHand,
+                      ...(costOrigin !== undefined ? { origin: costOrigin } : {}),
+                      ...(paying.useOptionalCost !== undefined ? { costOverride: paying.useOptionalCost } : {}),
+                      ...(millDeckCount > 0 ? { millDeckCount } : {}),
+                  })
+                : effectiveCost(view, view.you, card, false, exSymbols, false, fromHand, false, costOrigin, isMagicUse ? undefined : paying.useOptionalCost, isMagicUse, false, millDeckCount)
     // 置くコア数。サーバー（placedCoresForSummon）と同じ計算。《真界放》マーカー付きで
     // [ソウルコア]を維持コアに使う選択ならwaiver配置（1コア）になる
     const maintain =
@@ -250,6 +252,7 @@ export interface PayingState {
     exReductionTrashIndices?: number[]
     millDeckCount?: number // F12（BS33-019-1）：召喚時にデッキ上から破棄する枚数（0〜maxCount）
     useOptionalCost?: number // N1（BS36 五賢龍帝）：任意コスト変更（コスト5として召喚等）で選んだコスト値
+    payAllCost?: number // F47-33：「payAllCostコストで召喚コストすべてを支払う」を選んだときの額
     reserveOnlySummon?: true // メインステップの神速・神速封印召喚（#1756）、トラッシュからリザーブだけで払う召喚（CB04-034）。フィールドのコアを選ばせない
     mode?: SummonMode // 召喚の方式（#1756）
     oppReserveCores?: number // kind:"summonPayFromOppReserve"（BS36-016-2）：相手リザーブの通常コアから召喚コストに充当する個数（①のみ。0＝使わない明示。省略だとサーバーが不足分を自動充当する）
@@ -340,7 +343,7 @@ export function payingSoulCoreError(view: GameView, paying: PayingState): string
 }
 
 export function payingAltPay(view: GameView, paying: PayingState): AltPayInfo {
-    if (paying.fromTrash === true) return { kind: null, used: 0, max: 0 }
+    if (paying.fromTrash === true || paying.payAllCost !== undefined) return { kind: null, used: 0, max: 0 }
     const player = view.players[view.you]
     const cardId = payingCardId(view, paying)
     if (cardId === undefined) return { kind: null, used: 0, max: 0 }
@@ -365,7 +368,7 @@ export function payingAltPay(view: GameView, paying: PayingState): AltPayInfo {
 
 // kind:"payAssistByExhaust"：この支払いで選べる肩代わり候補
 export function payingShinsokuAssistCandidates(view: GameView, paying: PayingState): { instanceId: string; discount: number }[] {
-    if (paying.fromTrash === true) return []
+    if (paying.fromTrash === true || paying.payAllCost !== undefined) return []
     const card = payingCardId(view, paying)
     if (card === undefined) return []
     return payAssistCandidates(view, view.you, { cardId: card, flash: isSokuHandSummon(view, view.you, card) })
@@ -392,7 +395,8 @@ export function payingOppReserveMax(view: GameView, paying: PayingState): number
         paying.forDetachBraveInstanceId !== undefined ||
         paying.forHandBurst === true ||
         paying.forHandAbility !== undefined ||
-        paying.altSummonNexusInstanceIds !== undefined
+        paying.altSummonNexusInstanceIds !== undefined ||
+        paying.payAllCost !== undefined
     ) return 0
     const cardId = payingCardId(view, paying)
     if (cardId === undefined) return 0
@@ -424,7 +428,8 @@ export function payingMillDeckMax(view: GameView, paying: PayingState): number {
         paying.forBraveKeep !== undefined ||
         paying.forDetachBraveInstanceId !== undefined ||
         paying.forHandBurst === true ||
-        paying.forHandAbility !== undefined
+        paying.forHandAbility !== undefined ||
+        paying.payAllCost !== undefined
     ) return 0
     const cardId = payingCardId(view, paying)
     if (cardId === undefined) return 0
@@ -464,7 +469,8 @@ export function payingPreludeSpecs(view: GameView, paying: PayingState): SummonP
         paying.forBraveKeep !== undefined ||
         paying.forDetachBraveInstanceId !== undefined ||
         paying.forHandBurst === true ||
-        paying.forHandAbility !== undefined
+        paying.forHandAbility !== undefined ||
+        paying.payAllCost !== undefined
     ) return []
     const cardId = payingCardId(view, paying)
     if (cardId === undefined) return []
