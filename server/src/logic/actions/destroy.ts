@@ -136,9 +136,12 @@ export function enemyDestroyCandidatesForPay(
     const srcInst = selfInstanceId ? (findInstanceAnywhere(state, selfInstanceId) ?? undefined) : undefined
     const srcCardId = srcInst?.cardId
     const filter = { ...(action.filter ?? {}) } as unknown as ResolvedTargetFilter
-    // 使用可否の判定でも解決時と同じく maxCostPer を cost.max に足す（足さないと対象なし扱いになる。BS18-083）
+    // 使用可否の判定でも解決時と同じく maxCostPer・maxBpPer を上限に足す（足さないと対象なし扱いになる。BS18-083・CB08-076）
     if (action.filter?.maxCostPer && filter.cost?.max !== undefined) {
         filter.cost = { ...filter.cost, max: filter.cost.max + action.filter.maxCostPer.amount * countEffectCounter(state, owner, null, action.filter.maxCostPer.counter, srcType) }
+    }
+    if (action.filter?.maxBpPer && filter.maxBp !== undefined) {
+        filter.maxBp += action.filter.maxBpPer.amount * countEffectCounter(state, owner, srcInst ?? null, action.filter.maxBpPer.counter, srcType)
     }
     if (action.filter?.sameLevelAsSource) {
         const src = selfInstanceId ? [...state.players.p1.field.spirits, ...state.players.p2.field.spirits].find((s) => s.instanceId === selfInstanceId) : undefined
@@ -1816,6 +1819,7 @@ const destroyRecordedHandler: ActionHandler<"destroy"> = (ctx, action) => {
         ...(action.summonBottomKourinOriginOnLeave ? { summonBottomKourinOriginOnLeave: action.summonBottomKourinOriginOnLeave } : {}),
         ...(action.suppressOnDestroy || action.suppressOwnEffects ? { suppressOnDestroy: true as const } : {}),
         ...(action.suppressOwnEffects ? { suppressOwnEffects: true as const } : {}),
+        ...(action.bpZeroDestroy || action.filter?.maxBp === 0 ? { byBpZero: true as const } : {}),
     }
     const dCtx = Object.keys(extraMarks).length > 0 ? { ...ctx.destroyContext, ...extraMarks } : ctx.destroyContext
     const dActionCtx = dCtx === ctx.destroyContext ? ctx : { ...ctx, destroyContext: dCtx }

@@ -1,0 +1,1007 @@
+[
+  {
+    "cardId": "CB08-010",
+    "name": "仮面ライダージオウ クウガアーマー",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "仮面"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": true,
+    "rarity": "R",
+    "limited": false,
+    "effect": "フラッシュ：\n【チェンジ：コスト4[赤][赤]】\n(この効果は手札から使用できる)\nこのバトルの間、系統：「仮面」を持つ自分のスピリット1体のシンボルを赤のシンボル2つにする。\nこの効果発揮後、このカードを破棄するか、系統：「仮面」を持つコスト6以下の自分のスピリットと回復状態で入れ替える。\nバトル中ならバトルを続ける。\nLv2･Lv3『このスピリットのアタック時』\n自分のデッキが20枚以上のとき、シンボル1つの相手のスピリット1体を破壊できる。",
+    "effects": [
+      {
+        "id": "CB08-010-e1",
+        "kind": "handActivated",
+        "keyword": "change",
+        "timing": "flash",
+        "cost": {
+          "pay": 4,
+          "reduction": [
+            "red",
+            "red"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "change",
+          "then": {
+            "type": "timedEffect",
+            "side": "own",
+            "count": 1,
+            "filter": {
+              "family": "仮面"
+            },
+            "duration": "battle",
+            "content": [
+              {
+                "type": "symbolSet",
+                "scope": "all",
+                "color": "red",
+                "count": 2
+              }
+            ]
+          },
+          "swap": {
+            "filter": {
+              "family": "仮面",
+              "cost": {
+                "max": 6
+              }
+            },
+            "state": "refreshed"
+          }
+        }
+      },
+      {
+        "id": "CB08-010-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "cond": {
+            "count": "ownDeck",
+            "atLeast": 20
+          },
+          "optional": true,
+          "then": {
+            "type": "destroy",
+            "count": 1,
+            "filter": {
+              "symbolCount": 1
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB08-011",
+    "name": "仮面ライダージオウ ディケイドアーマー",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "仮面"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "自分のデッキが10枚以上の間、セットしているこのカードは相手の効果を受けない。\n【バースト：相手の効果によって相手の手札が増えた後】\n自分の手札1枚につき、BP10000以下の相手のスピリット1体を破壊する。\nこの効果発揮後、このカードをコストを支払わずに召喚する。\nLv2『このスピリットのアタック時』\nBP9000以下の相手のスピリット1体を破壊できる。\nLv3『このスピリットのアタック時』\nBP12000以上の相手のスピリット1体を破壊できる。",
+    "effects": [
+      {
+        "id": "CB08-011-e1",
+        "kind": "burstSetImmunity",
+        "from": "opponent",
+        "ownDeckAtLeast": 10
+      },
+      {
+        "id": "CB08-011-e2",
+        "kind": "burst",
+        "event": "opponentHandAdded",
+        "byOpponentEffectOnly": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "countCounter": "ownHand",
+              "filter": {
+                "maxBp": 10000
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "summon",
+              "from": "burst"
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB08-011-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "maxBp": 9000
+          }
+        }
+      },
+      {
+        "id": "CB08-011-e4",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "minBp": 12000
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB08-046",
+    "name": "仮面ライダーギャレン",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow"
+    ],
+    "family": [
+      "仮面",
+      "四道"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 3000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分の手札にある系統：「四道」を持つスピリットカード1枚を手元に置ける。\nそうしたとき、自分はデッキから1枚ドローする。\nLv2･Lv3『お互いのアタックステップ』\n自分のスピリットの「ブレイド」がバトルしている間、このスピリットは、相手のスピリットの効果を受けない。\nLv3『このスピリットのアタック時』\nこのターンの間、相手のスピリット1体をBP-10000し、BP0になったとき破壊する。",
+    "effects": [
+      {
+        "id": "CB08-046-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "moveCards",
+              "from": "hand",
+              "dest": "tegamoto",
+              "count": 1,
+              "optional": true,
+              "pick": {
+                "cardType": "spirit",
+                "family": "四道"
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastMoved",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "draw",
+                "count": 1
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB08-046-e2",
+        "kind": "constraint",
+        "levels": [
+          2,
+          3
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "condition": {
+          "ownInBattleMatches": {
+            "nameContains": "ブレイド"
+          }
+        },
+        "constraint": {
+          "type": "immuneToEffects",
+          "from": "opponent",
+          "against": "spirit"
+        }
+      },
+      {
+        "id": "CB08-046-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "bpMinus",
+              "amount": 10000,
+              "count": 1,
+              "onlyRecordNewlyZero": true
+            },
+            {
+              "type": "destroy",
+              "all": true,
+              "bpZeroDestroy": true,
+              "filter": {
+                "lastTarget": true
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB08-051",
+    "name": "仮面ライダーブレイド ［2］",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "仮面",
+      "四道"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分の手札にある系統：「四道」を持つスピリットカード1枚を手元に置ける。\nそうしたとき、自分はデッキから1枚ドローする。\nLv2･Lv3『このスピリットのアタック時』\n自分の手元にある系統：「四道」を持つスピリットカードに書かれた『このスピリットのアタック時』を含む効果1つを、Lvを無視してこのスピリットの効果として発揮できる。",
+    "effects": [
+      {
+        "id": "CB08-051-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "moveCards",
+              "from": "hand",
+              "dest": "tegamoto",
+              "count": 1,
+              "upTo": true,
+              "pick": {
+                "cardType": "spirit",
+                "family": "四道"
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "last": {}
+              },
+              "then": {
+                "type": "draw",
+                "count": 1
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB08-051-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "fireLastMovedTrigger",
+          "trigger": "onAttack",
+          "source": "tegamoto",
+          "pick": {
+            "cardType": "spirit",
+            "family": "四道"
+          },
+          "asSelf": true,
+          "includeCompoundTriggers": true,
+          "allowFlashAttack": true,
+          "optional": true
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB08-053",
+    "name": "仮面ライダーブレイド ジャックフォーム",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 5,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "仮面",
+      "四道"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": true,
+    "rarity": "M",
+    "limited": false,
+    "effect": "フラッシュ：\n【チェンジ：コスト5[黄][黄][黄]】\n(この効果は手札から使用できる)\nこのターンの間、相手のスピリット1体をBP-10000する。\nこの効果でBP0になったスピリットを破壊し、そのスピリットに書かれた『このスピリットの召喚時』効果1つを、このカードの【チェンジ】の効果として発揮できる。\nこの効果発揮後、このカードを破棄するか、系統：「仮面」を持つコスト6以下の自分のスピリットと回復状態で入れ替える。\nバトル中ならバトルを続ける。\nLv2･Lv3『このスピリットのアタック時』\nLv2/Lv3の相手のスピリットすべてはブロックできない。",
+    "effects": [
+      {
+        "id": "CB08-053-e1",
+        "kind": "handActivated",
+        "keyword": "change",
+        "timing": "flash",
+        "cost": {
+          "pay": 5,
+          "reduction": [
+            "yellow",
+            "yellow",
+            "yellow"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "change",
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "bpMinus",
+                "amount": 10000,
+                "count": 1,
+                "onlyRecordNewlyZero": true
+              },
+              {
+                "type": "destroy",
+                "all": true,
+                "bpZeroDestroy": true,
+                "filter": {
+                  "lastTarget": true
+                }
+              },
+              {
+                "type": "if",
+                "cond": {
+                  "count": "lastDestroyedCount",
+                  "atLeast": 1
+                },
+                "then": {
+                  "type": "fireLastMovedTrigger",
+                  "trigger": "onSummon",
+                  "source": "lastDestroyed",
+                  "asSelf": true,
+                  "includeCompoundTriggers": true,
+                  "optional": true
+                }
+              }
+            ]
+          },
+          "swap": {
+            "filter": {
+              "family": "仮面",
+              "cost": {
+                "max": 6
+              }
+            },
+            "state": "refreshed"
+          }
+        }
+      },
+      {
+        "id": "CB08-053-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "timedEffect",
+          "target": "self",
+          "duration": "battle",
+          "content": [
+            {
+              "type": "unblockable",
+              "from": {
+                "level": [
+                  2,
+                  3
+                ]
+              },
+              "opponentOnly": true
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB08-070",
+    "name": "醒剣ブレイラウザー",
+    "type": "brave",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "剣刃",
+      "四道"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "合体条件：仮面＆四道\n【合体中】\n自分の【チェンジ】で入れ替えるとき、このブレイヴをコスト0にする。\n【合体中】『このスピリットのアタック時』\nこのターンの間、相手のスピリット1体をBP-5000する。\nこの効果でBP0になったスピリットを破壊する。\nこの効果で破壊したスピリットに書かれた『このスピリットのアタック時』を含む効果1つを、Lvを無視してこのスピリットの効果として発揮できる。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 4000
+      }
+    ],
+    "braveConditionText": "仮面＆四道",
+    "braveCondition": {
+      "familyAll": [
+        "仮面",
+        "四道"
+      ]
+    },
+    "braveKind": "normal",
+    "effects": [
+      {
+        "id": "CB08-070-e1",
+        "kind": "globalConstraint",
+        "levels": null,
+        "whileCombined": true,
+        "constraint": {
+          "type": "changeSwapBraveCostZero"
+        }
+      },
+      {
+        "id": "CB08-070-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "whileCombined": true,
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "bpMinus",
+              "amount": 5000,
+              "count": 1,
+              "onlyRecordNewlyZero": true
+            },
+            {
+              "type": "destroy",
+              "all": true,
+              "bpZeroDestroy": true,
+              "filter": {
+                "lastTarget": true
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastDestroyedCount",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "fireLastMovedTrigger",
+                "trigger": "onAttack",
+                "source": "lastDestroyed",
+                "asSelf": true,
+                "includeCompoundTriggers": true,
+                "allowFlashAttack": true,
+                "optional": true
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB08-076",
+    "name": "タイムブレーク",
+    "type": "magic",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "自分の効果でデッキからオープンされたか、トラッシュにあるこのカードは、系統：「仮面」を持つスピリットカードとしても扱う。\nフラッシュ：\nBP6000以下の相手のスピリット/アルティメット1体を破壊する。\nカード名に「ジオウ」を含む自分のスピリットがアタックしているとき、この「BP破壊効果」の上限を+(そのスピリット1体のBP)する。",
+    "effects": [
+      {
+        "id": "CB08-076-e1",
+        "kind": "revealedAs",
+        "alsoInTrash": true,
+        "cardType": "spirit",
+        "addFamily": "仮面"
+      },
+      {
+        "id": "CB08-076-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ],
+            "maxBp": 6000,
+            "maxBpPer": {
+              "counter": {
+                "ownAttackerBp": {
+                  "nameContains": "ジオウ"
+                }
+              },
+              "amount": 1
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB08-X02",
+    "name": "仮面ライダージオウII",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 7,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "仮面"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 13000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：赤＆コスト5以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3『このスピリットの煌臨時』\n自分の手札/トラッシュにある系統：「仮面」を持つカード20枚までを好きな順番でデッキの下に戻す。\n戻したカード2枚につき、BP15000以下の相手のスピリット/アルティメット1体を破壊する。\nLv2･Lv3『このスピリットのアタック時』\n自分のデッキ10枚につき、このスピリットに赤のシンボル1つを追加する。",
+    "effects": [
+      {
+        "id": "CB08-X02-e1",
+        "kind": "kourin",
+        "levels": null,
+        "kourinKind": "normal",
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "color": "red",
+          "cost": {
+            "min": 5
+          }
+        },
+        "window": {
+          "phase": "attack",
+          "turn": "both",
+          "timing": "flash"
+        },
+        "from": [
+          "hand"
+        ]
+      },
+      {
+        "id": "CB08-X02-e2",
+        "kind": "triggered",
+        "trigger": "onKourin",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "moveCards",
+              "from": "hand",
+              "alsoFrom": "trash",
+              "dest": "deckBottom",
+              "count": 20,
+              "upTo": true,
+              "pick": {
+                "family": "仮面"
+              }
+            },
+            {
+              "type": "destroy",
+              "count": 1,
+              "countCounter": {
+                "div": [
+                  "lastMoved",
+                  2
+                ]
+              },
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ],
+                "maxBp": 15000
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB08-X02-e3",
+        "kind": "symbolAddGrant",
+        "levels": [
+          2,
+          3
+        ],
+        "target": "self",
+        "filter": {
+          "attackingOnly": true
+        },
+        "color": "red",
+        "counter": {
+          "div": [
+            "ownDeck",
+            10
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB08-X06",
+    "name": "ジョーカー",
+    "type": "spirit",
+    "colors": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "cost": 8,
+    "reduction": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "family": [
+      "冥主",
+      "四道"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 8000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 12000
+      },
+      {
+        "level": 3,
+        "cores": 13,
+        "bp": 26000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "【バースト：自分のライフ減少後】\nこのバースト発動時に減ったライフのコア1個につき、相手のスピリット/アルティメット1体の[ソウルコア]以外のコア1個をボイドに置く。\nこの効果で消滅したとき、自分はデッキから2枚ドローする。\nこの効果発揮後、このカードをコストを支払わずに召喚する。\nLv2･Lv3『このスピリットのアタック時』\n疲労状態の相手のスピリット1体を破壊する。\nこの効果で破壊したスピリットに書かれた『このスピリットのアタック時』を含む効果1つを、Lvを無視してこのスピリットの効果として発揮できる。",
+    "effects": [
+      {
+        "id": "CB08-X06-e1",
+        "kind": "burst",
+        "event": "ownLifeDamaged",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "removeCores",
+              "from": [
+                "field"
+              ],
+              "to": "void",
+              "target": "spread",
+              "count": 1,
+              "countCounter": "lifeReducedThisEvent",
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              },
+              "soulCore": {
+                "exclude": true
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastEmptiedSpirits",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "draw",
+                "count": 2
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "summon",
+              "from": "burst"
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB08-X06-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "rested": true
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastDestroyedCount",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "fireLastMovedTrigger",
+                "trigger": "onAttack",
+                "source": "lastDestroyed",
+                "asSelf": true,
+                "includeCompoundTriggers": true,
+                "allowFlashAttack": true,
+                "optional": true
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+]

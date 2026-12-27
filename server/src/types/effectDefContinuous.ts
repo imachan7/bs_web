@@ -406,8 +406,9 @@ export type EffectDefContinuous =
       }
     | {
           id: string
-          kind: "revealedAs" // F46-4（BS46-087・090・RV009〜RV012）：自分の指定色の効果でデッキからオープンされたこのカードは、指定種別・指定系統のカードとしても扱う（召喚・配置可否は本来の種別で判定：Q22903・Q25602・Q25604）
-          byOwnColor: Color
+          kind: "revealedAs" // F46-4（BS46-087・090・RV009〜RV012）・FCB08-21（CB08-076）：自分の（指定色の／省略時は任意色の）効果でデッキからオープンされたとき（alsoInTrash:true ならトラッシュにある間も）、指定種別・指定系統のカードとしても扱う（召喚・配置可否は本来の種別で判定：Q22903・Q25602・Q25604・Q26287）
+          byOwnColor?: Color
+          alsoInTrash?: true
           cardType: CardType
           addFamily: string
       }
@@ -756,6 +757,7 @@ export type EffectDefContinuous =
                 against: "destroy"
                 by: "opponent" | "any"
                 alsoBattle?: true // F47-34：相手の効果だけでなく、バトルのBP比較による破壊も防ぐ（by:"opponent" 専用。「相手によって破壊されない」）
+                sourceMaxCost?: number // 発生源のコストがこの値以下の効果による破壊だけを防ぐ（合体スピリットは合体後のコストで見る。CB08-059）
             }
           | {
                 against: "magic" | "bounce"

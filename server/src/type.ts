@@ -84,6 +84,7 @@ export interface LevelDef {
 export type BraveConditionTerm = {
     kind?: "spirit" | "ultimate" | ("spirit" | "ultimate")[] // 合体先の種類。省略はスピリットだけ（ULTIMATE.md §8・B13）
     family?: string // 系統
+    familyAll?: string[] // すべての系統を持つ（AND。CB08-070「仮面＆四道」）
     minCost?: number // コスト◯以上（BS10 の18枚中12枚）
     maxCost?: number // コスト◯以下
     minSymbols?: number // 合体先の場のシンボル数（instanceSymbolCount）がこれ以上

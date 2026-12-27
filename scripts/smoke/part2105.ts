@@ -567,7 +567,7 @@ for (const [id, key] of [["BS37-045", "BS37-045-e2"], ["BS38-031", "BS38-031-e2"
         const foe = put(s, "p1", VANILLA, 1)
         if (id === "BS37-045") {
             // 【合体中】の効果
-            const brave = createInstance("BS10-061", 1, 0)
+            const brave = rawCreateInstance("BS10-062", 1, 0)
             brave.braveCombined = true
             s.players.p2.field.combinedBraves.push(brave)
             me.braveRefs = [{ slot: "single", instanceId: brave.instanceId }]
