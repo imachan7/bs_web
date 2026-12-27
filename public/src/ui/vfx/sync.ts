@@ -5,7 +5,7 @@ import { CARD_TYPE_LABELS } from "../../../../data/constants"
 import { cardName as displayCardName, tr, trMessage, trText } from "../../../../shared/i18n"
 import { effectiveBp, instColors, instanceSymbolUnits, KEYWORDS, spiritHasKeyword } from "../../../../shared/rules"
 import { cardImageUrl } from "../../cardArt"
-import { master, onLeaveVfx } from "../../renderer"
+import { master, onLeaveVfx, restHeldLeave } from "../../renderer"
 import { holdDeferredStat, notifyDeferredStats, releaseDeferredStat } from "../deferredStats"
 import { getAllDeckCoverIds, SYMBOL_IMG } from "../deckVisuals"
 import { blockObligationReason } from "../infoPanels"
@@ -1035,6 +1035,35 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[], choiceActi
                             run: () => { onLeaveVfx(ev.instanceId); playReturnToDeckVfx(origin, name, isMine, ev.position) },
                         })
                     }
+                    break
+                }
+                case "exhaust": {
+                    // 場に残っているカードの疲労は下の 5.5 が出す。同じ更新のうちに場を離れたカードは、離れる演出の前に疲労を見せる
+                    // （疲労させてから手札に戻す効果で、最後に選んだ1体だけ疲労を飛ばして戻っていた。2026-12-27 ユーザー指摘）
+                    const batch: Array<Extract<GameEvent, { type: "exhaust" }>> = []
+                    let j = evIdx
+                    for (; j < newEvents.length && newEvents[j]!.type === "exhaust"; j++) {
+                        const cur = newEvents[j] as Extract<GameEvent, { type: "exhaust" }>
+                        const leaves = newEvents.slice(j + 1).some((e) => (e.type === "destroy" || e.type === "returnToHand" || e.type === "returnToDeck") && e.instanceId === cur.instanceId)
+                        if (leaves && !currentFieldIds.has(cur.instanceId)) batch.push(cur)
+                    }
+                    evIdx = j - 1
+                    if (batch.length === 0) break
+                    const name = trMessage(batch[0]!.cardName)
+                    queue.push({
+                        badge: tr`疲労`,
+                        label: batch.length === 1 ? name : tr`${name} ほか${batch.length - 1}体`,
+                        tone: "neutral",
+                        holdMs: 700,
+                        noStretch: true,
+                        derived: markDerived(),
+                        run: () => {
+                            for (const e of batch) {
+                                playCardStateChangeVfx(e.instanceId, { rested: true })
+                                restHeldLeave(e.instanceId)
+                            }
+                        },
+                    })
                     break
                 }
                 case "braveRemained": {

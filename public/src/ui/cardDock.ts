@@ -116,14 +116,18 @@ function entriesOf(sel: Selection, card: HTMLElement): Entry[] {
           })
         : []
     const available = options.filter((o) => o.usable || o.usableField)
+    // ほかの使い方だけ払えるとき、召喚がなぜ並ばないのかを足りないコアの数で出す（SD47-004。2026-12-27 ユーザー指摘）
+    const summon = options.find((o) => o.kind === "summon" && o.denial === null && !o.usable && !o.usableField)
+    const lack = view && summon ? summon.minNeed - view.players[view.you].reserve - payableFieldCores(view, sel.id) : 0
+    const summonShort: Entry[] = lack > 0 ? [{ els: [card], title: "", disabled: true, label: tr`${verb}できない（コアがあと${lack}個）` }] : []
     const play: Entry[] = available.length > 0
-        ? available.map((option) => ({
+        ? [...available.map((option) => ({
               els: [card],
               title: "",
               disabled: false,
               label: trMessage(option.label),
               usageOption: { handIndex, cardId: sel.id, option, chosen: available.length >= 2 },
-          }))
+          })), ...summonShort]
         : short !== undefined
           ? [{ els: [card], title: "", disabled: true, label: tr`${verb}できない（コアがあと${short}個）` }]
           : []
