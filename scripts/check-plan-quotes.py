@@ -11,6 +11,7 @@
 import glob, json, re, sys
 def norm(s):
     s = re.sub(r"\[?ソウルコア\]?", "ソウルコア", s)
+    s = re.sub(r"\s/\s", "", s)  # 改行を「 / 」でつないだ引用
     return re.sub(r"[\s　【】《》\[\]（）()：:、。・･]", "", s.replace("／", "/"))
 effect = {}
 for f in glob.glob("data/staging/*.json") + glob.glob("data/cards/*.json"):
