@@ -90,7 +90,11 @@
           "phase": "attack",
           "turn": "own"
         },
-        "ignoreSuperArmor": true
+        "pierce": {
+          "notStoppedBy": [
+            "superArmor"
+          ]
+        }
       }
     ]
   },

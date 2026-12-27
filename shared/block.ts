@@ -10,6 +10,7 @@ import { coreRemovalAllowed, normalCoresOn } from "./rules/coreGate"
 import { blockSelfCoreTollCheck, selfCoreToVoidToll } from "./rules/constraints"
 import { exhaustBoardResistance, spiritExhaustDenial, type ExhaustCause } from "./rules/exhaustGate"
 import { instKind, instMinLevelCores } from "./rules/level"
+import { ALL_ARMOR_NAMES } from "./rules/pierce"
 import { card } from "./cardDb"
 import { COLOR_LABELS } from "../data/constants"
 import {
@@ -602,7 +603,7 @@ export function matchesDirectedAttackFilter(
                 scope: "targeted",
                 sourceType: card(attacker.inst.cardId).type,
                 sourceColors: colorlessWhenAttacking(board, attacker.pid, attacker.inst) ? [] : instColors(attacker.inst),
-                ...(filter.ignoresArmor ? { ignoreAllArmor: true as const } : {}),
+                ...(filter.ignoresArmor ? { pierce: { notStoppedBy: ALL_ARMOR_NAMES } } : {}),
             })
             if (resisted) return "このスピリットは効果を受けないため指定できません"
         }

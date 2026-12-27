@@ -13,6 +13,8 @@ import { activeConstraints, hasGlobalConstraint, timedBattleContents, timedConte
 import { entryActive } from "./effectStop"
 import { instKind, battlers, currentLevel, effectSources, instColors, instLevels, instMinLevelCores } from "./level"
 import { spiritHasKeywordOrLabel } from "./keywordState"
+import type { Pierce } from "./pierce"
+import { pierces } from "./pierce"
 import { continuousEffectReaches, effectSourceTypeMatches } from "./resistance"
 import { matchesTarget } from "./targetFilter"
 import { isTrashWaiting } from "./waiting"
@@ -25,7 +27,7 @@ export type CoreRemovalAttempt = {
     actorPid: PlayerId
     sourceType?: CardType | undefined
     extraSourceTypes?: CardType[] | undefined
-    pierce?: "all"
+    pierce?: Pierce
     toReserve?: true
     soulMode?: "normalOnly" | "soulOnly" | "any"
 }
@@ -235,7 +237,7 @@ function coreRemovalBounds(board: Board, a: CoreRemovalAttempt, effectSource?: E
     const normalHave = normalCoresOn(player, target)
     const have = Math.max(0, Math.min(a.amount, target.cores))
     if (have === 0 || !nexusKindRules(target.cardId).coresMovable) return { normal: 0, soul: false, total: 0 }
-    if (a.pierce === "all" && cause === "effect") {
+    if (pierces(a.pierce, null) && cause === "effect") {
         return { normal: Math.min(have, normalHave), soul: hasSoul, total: have }
     }
     let totalCap = Math.max(0, Math.min(have, target.cores - coreFloorFor(board, target, ownerPid, actorPid)))

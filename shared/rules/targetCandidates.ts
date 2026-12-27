@@ -16,7 +16,9 @@ import { kyokaBonus } from "./kyoka"
 import { battlers, bravesOf, currentLevel, displayLevel, effectSources, instBaseCost, instCostWithoutBraves, instHasColor } from "./level"
 import { instanceSymbolCount } from "./symbols"
 import { matchesFamilyFilter } from "./keywordState"
-import { boardResistanceAgainst, effectSourceTypeMatches, hasNexusEffectImmunity, type EffectAttempt, type Resistance } from "./resistance"
+import type { Pierce } from "./pierce"
+import { pierces } from "./pierce"
+import { boardResistanceAgainst, combinePierce, effectSourceTypeMatches, hasNexusEffectImmunity, type EffectAttempt, type Resistance } from "./resistance"
 import { effectiveBp } from "./bp"
 import { cardNameContains, fieldCandidates, matchesTarget, type KindsFilter } from "./targetFilter"
 import { canBeTargeted, isTrashWaiting } from "./waiting"
@@ -69,7 +71,7 @@ export function probingResistanceAgainst(board: Board, targetOwnerPid: PlayerId,
     const aware = withEffectSource(attempt, ctx)
     const summonPid = board.resolvingSummonTriggerPid
     if (
-        aware.pierce === undefined &&
+        !pierces(aware.pierce, null) &&
         summonPid !== undefined &&
         aware.sourceType === "spirit" &&
         summonPid !== targetOwnerPid &&
@@ -117,7 +119,7 @@ export function pickEnemyCandidates(
     sourceType?: CardType,
     op: EffectAttempt["op"] = "other",
     filter?: KindsFilter,
-    ignoreSuperArmor?: boolean | "allArmor" | "pierceAll", // "allArmor"＝効果名に「装甲」を含む効果すべてを無視（F47-23）
+    pierce?: Pierce,
     ctx?: PayJudgeContext,
 ): CardInstance[] {
     const attempt: EffectAttempt = {
@@ -127,7 +129,7 @@ export function pickEnemyCandidates(
         probing: true,
         ...(sourceType !== undefined ? { sourceType } : {}),
         ...(sourceColors !== undefined ? { sourceColors } : {}),
-        ...(ignoreSuperArmor === "pierceAll" ? { pierce: "all" as const } : ignoreSuperArmor === "allArmor" ? { ignoreAllArmor: true as const } : ignoreSuperArmor ? { ignoreSuperArmor: true as const } : {}),
+        ...(pierce !== undefined ? { pierce } : {}),
     }
     return targetableSpirits(
         board,
@@ -193,12 +195,12 @@ export function pickAnySideCandidates(
     sourceType?: CardType,
     op: EffectAttempt["op"] = "other",
     filter?: KindsFilter,
-    ignoreSuperArmor?: boolean | "allArmor" | "pierceAll", // "allArmor"＝効果名に「装甲」を含む効果すべてを無視（F47-23）
+    pierce?: Pierce,
     ctx?: PayJudgeContext,
 ): CardInstance[] {
     const opp = opponentOf(owner)
     return applyBothSidesRedirectToCandidates(board, sourceType, [
-        ...pickEnemyCandidates(board, opp, Infinity, matches, sourceColors, sourceType, op, filter, ignoreSuperArmor, ctx),
+        ...pickEnemyCandidates(board, opp, Infinity, matches, sourceColors, sourceType, op, filter, pierce, ctx),
         ...targetableSpirits(board, owner, matches, filter, ctx),
     ])
 }
@@ -280,10 +282,10 @@ function destroyBpBonusEntryMatches(
                             effect.sourceTypes.filter((t): t is CardType => t !== "grandwalker"),
                             srcType,
                             extra,
-                        )) && (numeric || effect.ignoreAllArmor === true)
+                        )) && (numeric || (effect.pierce !== undefined && effect.amount === 0))
               )
             : effect.forUltimate
-                ? !(srcType === "ultimate" && (numeric || effect.ignoreAllArmor === true))
+                ? !(srcType === "ultimate" && (numeric || (effect.pierce !== undefined && effect.amount === 0)))
                 : !(srcType === "spirit" || srcType === "magic")
     ) {
         return false
@@ -319,19 +321,18 @@ export function destroyCostThresholdBonusFor(board: Board, ownerPid: PlayerId, s
     return total
 }
 
-export function destroyBpIgnoresSuperArmor(board: Board, ownerPid: PlayerId, srcType: CardType | undefined, numeric: boolean, sourceCardId?: string, sourceInst?: CardInstance | null, ctx?: PayJudgeContext): boolean | "allArmor" {
-    let superOnly = false
+export function destroyBpIgnoresSuperArmor(board: Board, ownerPid: PlayerId, srcType: CardType | undefined, numeric: boolean, sourceCardId?: string, sourceInst?: CardInstance | null, ctx?: PayJudgeContext): Pierce | undefined {
+    let result: Pierce | undefined
     for (const source of effectSources(board, ownerPid)) {
         const level = currentLevel(source).level
         for (const effect of card(source.cardId).effects) {
-            if (effect.kind !== "destroyBpThresholdBonus" || (effect.ignoreSuperArmor !== true && effect.ignoreAllArmor !== true)) continue
+            if (effect.kind !== "destroyBpThresholdBonus" || effect.pierce === undefined) continue
             if (!destroyBpBonusEntryMatches(board, ownerPid, source, effect, level, "bp", srcType, numeric, sourceCardId, sourceInst, ctx)) continue
             noteCoverage(effect, "destroyBpThresholdBonus")
-            if (effect.ignoreAllArmor === true) return "allArmor"
-            superOnly = true
+            result = combinePierce(result, effect.pierce)
         }
     }
-    return superOnly
+    return result
 }
 
 export function ownSideDestroyCandidates(board: Board, owner: PlayerId, selfInstanceId: string | undefined, filter: ResolvedTargetFilter, ctx?: PayJudgeContext): CardInstance[] {
@@ -346,10 +347,10 @@ function applyDestroyFilterBonuses(
     srcInst: CardInstance | undefined,
     raw: ResolvedTargetFilter,
     ctx?: PayJudgeContext,
-): { filter: ResolvedTargetFilter; ignoreSuperArmor: boolean | "allArmor" } {
+): { filter: ResolvedTargetFilter; pierce: Pierce | undefined } {
     const filter: ResolvedTargetFilter = { ...raw }
     const numericMaxBp = typeof raw.maxBp === "number"
-    const ignoreSuperArmor = filter.maxBp !== undefined && destroyBpIgnoresSuperArmor(board, owner, srcType, numericMaxBp, srcCardId, srcInst, ctx)
+    const pierce = filter.maxBp !== undefined ? destroyBpIgnoresSuperArmor(board, owner, srcType, numericMaxBp, srcCardId, srcInst, ctx) : undefined
     if (filter.maxBp !== undefined && numericMaxBp) {
         filter.maxBp += destroyBpThresholdBonusFor(board, owner, srcType, numericMaxBp, srcCardId, srcInst, ctx)
         if ((srcType === "ultimate" || srcType === "spirit") && numericMaxBp) {
@@ -362,7 +363,7 @@ function applyDestroyFilterBonuses(
         const costBonus = destroyCostThresholdBonusFor(board, owner, srcType, numericMaxCost, srcCardId, srcInst, ctx)
         if (costBonus > 0) filter.cost = { ...filter.cost, max: filter.cost.max + costBonus }
     }
-    return { filter, ignoreSuperArmor }
+    return { filter, pierce }
 }
 
 type DestroyAction = Extract<EffectAction, { type: "destroy" }>
@@ -400,8 +401,8 @@ export function budgetDestroyHasTargetShared(
                   ? instCostWithoutBraves(sp)
                   : instanceSymbolCount(sp)
     const filter = (action.filter ?? {}) as unknown as ResolvedTargetFilter
-    const ignoreSuperArmor = byBp ? destroyBpIgnoresSuperArmor(board, owner, srcType, true, srcInst?.cardId, srcInst, ctx) : false
-    const armorIgnore = action.pierce === "all" ? ("pierceAll" as const) : action.ignoresArmor ? ("allArmor" as const) : ignoreSuperArmor
+    const bpPierce = byBp ? destroyBpIgnoresSuperArmor(board, owner, srcType, true, srcInst?.cardId, srcInst, ctx) : undefined
+    const pierce = combinePierce(action.pierce, bpPierce)
     return (
         pickEnemyCandidates(
             board,
@@ -412,7 +413,7 @@ export function budgetDestroyHasTargetShared(
             srcType,
             "other",
             filter,
-            armorIgnore,
+            pierce,
             ctx,
         ).length >= 1
     )
@@ -433,12 +434,12 @@ export function destroyCandidateCountForPay(
     if (action.eachFilter) {
         const ids = new Set<string>()
         for (const rawF of action.eachFilter) {
-            const { filter: rf, ignoreSuperArmor } = applyDestroyFilterBonuses(board, owner, srcType, srcCardId, srcInst, rawF, ctx)
+            const { filter: rf, pierce: bpPierce } = applyDestroyFilterBonuses(board, owner, srcType, srcCardId, srcInst, rawF, ctx)
             const ok = (s: CardInstance): boolean => !isTrashWaiting(s) && matchesTarget(board, findBattlerOnBoard(board, s.instanceId)?.pid ?? opp, s, rf, selfInstanceId)
-            const armorIgnore = action.pierce === "all" ? ("pierceAll" as const) : action.ignoresArmor ? ("allArmor" as const) : ignoreSuperArmor
+            const pierce = combinePierce(action.pierce, bpPierce)
             const list = action.anySide
-                ? pickAnySideCandidates(board, owner, ok, srcColors, srcType, "other", rf, armorIgnore, ctx)
-                : pickEnemyCandidates(board, opp, Infinity, ok, srcColors, srcType, "other", rf, armorIgnore, ctx).filter((s) => !isTrashWaiting(s))
+                ? pickAnySideCandidates(board, owner, ok, srcColors, srcType, "other", rf, pierce, ctx)
+                : pickEnemyCandidates(board, opp, Infinity, ok, srcColors, srcType, "other", rf, pierce, ctx).filter((s) => !isTrashWaiting(s))
             for (const s of list) ids.add(s.instanceId)
         }
         return ids.size
@@ -462,11 +463,11 @@ export function destroyCandidateCountForPay(
         delete filter.maxBpOfInstance
     }
     if (action.side === "own") return ownSideDestroyCandidates(board, owner, selfInstanceId, filter, ctx).length
-    const { filter: bonused, ignoreSuperArmor } = applyDestroyFilterBonuses(board, owner, srcType, srcCardId, srcInst, filter, ctx)
+    const { filter: bonused, pierce: bpPierce } = applyDestroyFilterBonuses(board, owner, srcType, srcCardId, srcInst, filter, ctx)
     const matches = (s: CardInstance) => matchesTarget(board, opp, s, bonused, selfInstanceId)
-    const armorIgnore = action.pierce === "all" ? ("pierceAll" as const) : action.ignoresArmor ? ("allArmor" as const) : ignoreSuperArmor
-    if (action.anySide) return pickAnySideCandidates(board, owner, matches, srcColors, srcType, "other", bonused, armorIgnore, ctx).length
-    return pickEnemyCandidates(board, opp, Infinity, (s) => !isTrashWaiting(s) && matches(s), srcColors, srcType, "other", bonused, armorIgnore, ctx).length
+    const pierce = combinePierce(action.pierce, bpPierce)
+    if (action.anySide) return pickAnySideCandidates(board, owner, matches, srcColors, srcType, "other", bonused, pierce, ctx).length
+    return pickEnemyCandidates(board, opp, Infinity, (s) => !isTrashWaiting(s) && matches(s), srcColors, srcType, "other", bonused, pierce, ctx).length
 }
 
 export interface DestroyDenialQuery {
