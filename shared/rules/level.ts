@@ -1192,13 +1192,12 @@ export function isSpiritOnField(board: Board, pid: PlayerId, instanceId: string)
 // field.spirits だけを見ると、合体中のブレイヴの効果が丸ごと無言で消える
 // （2026-08-25 に fireSummonSequence と fireFieldEventTriggers で実際に踏んだ）
 export function isOnFieldAnyZone(player: BoardPlayer, instanceId: string): boolean {
-    return (
-        player.field.spirits.some((x) => x.instanceId === instanceId) ||
-        player.field.ultimates.some((x) => x.instanceId === instanceId) ||
-        nexusInstances(player).some((x) => x.instanceId === instanceId) ||
-        player.field.combinedBraves.some((x) => x.instanceId === instanceId) ||
-        player.field.magics.some((x) => x.instanceId === instanceId)
-    )
+    return fieldInstanceAnyZone(player, instanceId) !== undefined
+}
+
+export function fieldInstanceAnyZone(player: BoardPlayer, instanceId: string): CardInstance | undefined {
+    const f = player.field
+    return [...f.spirits, ...f.ultimates, ...nexusInstances(player), ...f.combinedBraves, ...f.magics].find((x) => x.instanceId === instanceId)
 }
 
 // 自分のフィールド（スピリット・アルティメット・ネクサス・合体中ブレイヴの上）＋リザーブ＋トラッシュのコア合計。
