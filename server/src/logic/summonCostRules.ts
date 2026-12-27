@@ -4,6 +4,7 @@ import { canDiscardHand } from "../../../shared/rules"
 import type { CardData, GameState, PlayerId, PlayerRuleDef } from "../type"
 import { getCard, log } from "./GameState"
 import { matchesPick } from "./actions/revealAction"
+import { takeFromTrash, trashTakeableByEffect } from "./zones/trash"
 
 function consumeRule(state: GameState, pid: PlayerId, match: (rule: PlayerRuleDef) => boolean): void {
     const at = state.timedEffects.findIndex((r) => r.target.kind === "player" && r.target.pid === pid && r.content.some((c) => c.type === "playerRule" && match(c.rule)))
@@ -60,7 +61,7 @@ export function summonExtraExcludePlan(state: GameState, pid: PlayerId, card: Ca
     const extra = card.effects.find((e) => e.kind === "summonExtraExclude")
     if (extra === undefined || extra.kind !== "summonExtraExclude") return { indices: [] }
     const trash = state.players[pid].trashCards
-    const ok = (i: number) => trash[i] !== undefined && matchesPick(trash[i]!, extra.pick, undefined, card.cardId, state, pid)
+    const ok = (i: number) => trash[i] !== undefined && trashTakeableByEffect(state, trash[i]!, pid, pid) && matchesPick(trash[i]!, extra.pick, undefined, card.cardId, state, pid)
     const picked = indices ?? trash.map((_, i) => i).filter(ok).slice(-extra.count)
     if (picked.length !== extra.count || new Set(picked).size !== picked.length || !picked.every(ok)) {
         return { error: `トラッシュのカード${extra.count}枚をゲームから除外しなければ召喚できません` }
@@ -79,8 +80,8 @@ export function applySummonExtraExclude(state: GameState, pid: PlayerId, card: C
     noteSummonExtraExclude(card)
     const excludedIds: string[] = []
     for (const i of excludeIndices) {
-        const removed = player.trashCards.splice(i, 1)[0]
-        if (removed !== undefined) {
+        const removed = takeFromTrash(state, pid, i, { effectOf: pid })
+        if (removed !== null) {
             player.excludedCards.push(removed)
             excludedIds.push(removed)
         }
