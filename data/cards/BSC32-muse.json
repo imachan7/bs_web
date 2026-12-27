@@ -1,0 +1,94 @@
+[
+  {
+    "cardId": "BSC32-003",
+    "name": "［五穀豊穣］コガネヒメ",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 5,
+    "reduction": [
+      "green",
+      "green",
+      "green"
+    ],
+    "family": [
+      "殻人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3\n相手は、疲労状態のスピリットすべての、[ソウルコア]以外のコアを取り除けない。\nLv2･Lv3\n自分の効果で疲労する相手のスピリットすべてを、重疲労させる。\n(重疲労状態のカードは逆向きにし、1回の回復で疲労状態になる)\nLv3\nこのスピリットが相手のスピリット/マジックの効果の対象になるとき、カード名：「［五穀豊穣］コガネヒメ」以外の相手のスピリット1体を疲労させることで、このスピリットは、その効果を受けない。",
+    "effects": [
+      {
+        "id": "BSC32-003-e1",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "constraint": {
+          "type": "coresProtected",
+          "side": "both",
+          "filter": {
+            "rested": true,
+            "kinds": [
+              "spirit"
+            ]
+          },
+          "onlyOpponentOfSource": true,
+          "armorChecked": true,
+          "exceptSoulCore": true
+        }
+      },
+      {
+        "id": "BSC32-003-e2",
+        "kind": "globalConstraint",
+        "levels": [
+          2,
+          3
+        ],
+        "constraint": {
+          "type": "opponentSpiritExhaustBecomesHeavy"
+        }
+      },
+      {
+        "id": "BSC32-003-e3",
+        "kind": "targetNegateByExhaust",
+        "levels": [
+          3
+        ],
+        "target": "self",
+        "pay": {
+          "kind": "opponentSpirit",
+          "excludeName": "［五穀豊穣］コガネヒメ"
+        },
+        "bySourceTypes": [
+          "spirit",
+          "magic"
+        ]
+      }
+    ]
+  }
+]

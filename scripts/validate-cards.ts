@@ -2007,6 +2007,23 @@ function checkInnerDiscriminators(c: CardData, add: (cardId: string, message: st
             // keywordSummonPayRewrite（BSC33-052-1）：keywords は無償召喚の経路を持つ
             // onstage／friend だけ（それ以外は読み手が無く無言で不発になる）、
             // pay は有償の EffectPay（"free" への書き換えは意味が無い）
+            // coresProtected の onlyOpponentOfSource／armorChecked（BSC32-003）：片方だけでは
+            // 意味が変わるので、両方そろい、side:"both"・filter.rested・exceptSoulCore と組む形だけ許す
+            if (constraint["type"] === "coresProtected" && (constraint["onlyOpponentOfSource"] !== undefined || constraint["armorChecked"] !== undefined)) {
+                const filter = constraint["filter"] as Record<string, unknown> | undefined
+                if (
+                    constraint["onlyOpponentOfSource"] !== true ||
+                    constraint["armorChecked"] !== true ||
+                    constraint["side"] !== "both" ||
+                    constraint["exceptSoulCore"] !== true ||
+                    filter?.["rested"] !== true ||
+                    constraint["battle"] !== undefined ||
+                    constraint["by"] !== undefined ||
+                    constraint["leaveAtLeast"] !== undefined
+                ) {
+                    add(c.cardId, `${effectId} の coresProtected.onlyOpponentOfSource／armorChecked は両方 true で、side:"both"・filter.rested:true・exceptSoulCore:true と組み、battle／by／leaveAtLeast は書けない`)
+                }
+            }
             if (constraint["type"] === "keywordSummonPayRewrite") {
                 const keywords = constraint["keywords"]
                 if (!Array.isArray(keywords) || keywords.length === 0 || keywords.some((k) => k !== "onstage" && k !== "friend") || new Set(keywords).size !== keywords.length) {
@@ -2015,6 +2032,30 @@ function checkInnerDiscriminators(c: CardData, add: (cardId: string, message: st
                 if (!isValidEffectPay(constraint["pay"]) || constraint["pay"] === "free") {
                     add(c.cardId, `${effectId} の keywordSummonPayRewrite.pay は有償の EffectPay でなければならない（${JSON.stringify(constraint["pay"])}）`)
                 }
+            }
+        }
+        // targetNegateByExhaust の pay（必須の区別）：self は bySourceTypes を書けず、
+        // opponentSpirit は excludeName と bySourceTypes（重複なし1件以上）が必須
+        if (kind === "targetNegateByExhaust") {
+            const pay = obj["pay"] as Record<string, unknown> | undefined
+            if (pay?.["kind"] === "self") {
+                if (obj["bySourceTypes"] !== undefined || pay["excludeName"] !== undefined) {
+                    add(c.cardId, `${effectId} の targetNegateByExhaust pay.kind:"self" には bySourceTypes／excludeName を書けない`)
+                }
+            } else if (pay?.["kind"] === "opponentSpirit") {
+                const types = obj["bySourceTypes"]
+                if (
+                    typeof pay["excludeName"] !== "string" ||
+                    pay["excludeName"] === "" ||
+                    !Array.isArray(types) ||
+                    types.length === 0 ||
+                    types.some((t) => !["spirit", "ultimate", "brave", "nexus", "magic"].includes(t as string)) ||
+                    new Set(types).size !== types.length
+                ) {
+                    add(c.cardId, `${effectId} の targetNegateByExhaust pay.kind:"opponentSpirit" には excludeName（空でない文字列）と bySourceTypes（カード種別の重複なし1件以上）が必須`)
+                }
+            } else {
+                add(c.cardId, `${effectId} の targetNegateByExhaust.pay.kind は "self"／"opponentSpirit" のどちらかが必須（${JSON.stringify(pay)}）`)
             }
         }
         if (kind === "constraintSuppression") {

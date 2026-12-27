@@ -8855,7 +8855,10 @@
         "levels": [
           2
         ],
-        "target": "self"
+        "target": "self",
+        "pay": {
+          "kind": "self"
+        }
       }
     ]
   },

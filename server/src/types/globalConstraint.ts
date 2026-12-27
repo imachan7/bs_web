@@ -81,7 +81,9 @@ export type GlobalConstraintDef =
       // bothSides 指定時は、mutual と違い自分の効果によるミルは含めない（相手の効果によるミルだけを見る既定判定のまま）。
       // 発生源がどちらの陣営にあっても、発生源の持ち主から見た相手と、発生源の持ち主自身のデッキの両方を同じ maxCount で守る。
       // millCapPerTurnRemaining が perTurn とあわせて両陣営の effectSources を走査する
-    | ({ type: "coresProtected"; side?: "own" | "opponent" | "both"; filter?: ResolvedTargetFilter; battle?: "participants" } & CoresProtectedRule) // side＝発生源から見てどちらのスピリットのコアか（既定 both）。battle:"participants"＝バトル中の両者だけ。判定は coreGate の coreProtectedBy
+    | ({ type: "coresProtected"; side?: "own" | "opponent" | "both"; filter?: ResolvedTargetFilter; battle?: "participants" } & CoresProtectedRule & { onlyOpponentOfSource?: never; armorChecked?: never }) // side＝発生源から見てどちらのスピリットのコアか（既定 both）。battle:"participants"＝バトル中の両者だけ。判定は coreGate の coreProtectedBy
+    | ({ type: "coresProtected"; side: "both"; filter: ResolvedTargetFilter; battle?: never } & Omit<CoresProtectedRule, "by" | "exceptOwnerEffects" | "leaveAtLeast" | "exceptSoulCore"> & { onlyOpponentOfSource: true; armorChecked: true; exceptSoulCore: true; by?: never; exceptOwnerEffects?: never; leaveAtLeast?: never }) // 「相手は、疲労状態のスピリットすべての[ソウルコア]以外のコアを取り除けない」（BSC32-003。Q12218〜Q12223）。取り除く側が発生源の持ち主の相手のときだけ止め（メイン移動・コスト支払い・[ソウルコア]入替も）、対象がこの効果を受けない（【重装甲：緑】等）なら止めない。onlyOpponentOfSource と armorChecked は片方だけ書けない（判別共用体＋validate-cards）
+    | { type: "opponentSpiritExhaustBecomesHeavy" } // 「自分の効果で疲労する相手のスピリットすべてを、重疲労させる」（BSC32-003。Q12224〜Q12228）。疲労の入口 exhaustSpirit で置き換え、重疲労化は発生源の効果として装甲判定する（shared/rules/exhaustGate の heavyExhaustConversionSource）。既疲労・疲労状態で残す/召喚・ブロック宣言は入口を通らない／原因が違うので置換しない
     | { type: "battlingEffectImmune" } // 現在バトルをしている両陣営のスピリットは、お互いのスピリット/マジックの効果を受けない（ネクサスの効果は通る。EffectModules.isEffectBlocked が参照）
     | { type: "coresToOpponentReserveGoToTrash"; source?: "self" | { side: "own"; type: "spirit"; family: string } } // 発生源の持ち主から見た相手のリザーブへ、スピリット/ブレイヴ/マジックの効果で置かれるコアはその相手のトラッシュへ振り替えられる（source 省略時は両陣営の発生源が効く＝主語なし。source 指定時はその陣営・種別・系統の効果のみ＝BS42-018-1）。ネクサスの効果・ルール処理は対象外。removeCores〈removal.ts〉の共通フックで判定
       // （removeCores/removeCoresToTrash/removeCoresToVoid の共通フックで判定。coreSqueezeAll/One・coreDrainAllOthers・coreToVoidOwn など
