@@ -1,0 +1,1327 @@
+[
+  {
+    "cardId": "BS51-005",
+    "name": "呪術武者シキョウ",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "white"
+    ],
+    "family": [
+      "天渡",
+      "家臣",
+      "武竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n相手のネクサス1つを破壊する。\nLv1･Lv2･Lv3『このスピリットのアタック時』\n自分はデッキから1枚ドローする。\nその後、このスピリットの[ソウルコア]を自分のトラッシュに置くことで、自分はデッキから1枚ドローする。\n【連鎖：条件《白シンボル》】\n(自分の白シンボルがあるとき、下の効果を続けて発揮する)\n[白]：相手のバースト1つを破棄する。",
+    "effects": [
+      {
+        "id": "BS51-005-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "nexus": "only",
+          "count": 1
+        }
+      },
+      {
+        "id": "BS51-005-e2",
+        "kind": "triggered",
+        "keyword": "rensa",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "draw",
+              "count": 1
+            },
+            {
+              "type": "pay",
+              "cost": {
+                "type": "moveSoulCore",
+                "from": "self",
+                "to": "trash"
+              },
+              "then": {
+                "type": "draw",
+                "count": 1
+              }
+            },
+            {
+              "type": "if",
+              "rensa": true,
+              "cond": {
+                "count": {
+                  "ownColorSymbols": "white"
+                },
+                "atLeast": 1
+              },
+              "then": {
+                "type": "discard",
+                "from": "burst",
+                "side": "opponent"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS51-007",
+    "name": "ギョウフウドラゴン",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red",
+      "white"
+    ],
+    "family": [
+      "家臣",
+      "武竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\n自分はデッキから1枚ドローする。\nその後、BP5000以下の相手のスピリット1体を破壊する。\n【連鎖：条件《白シンボル》】\n(自分の白シンボルがあるとき、下の効果を続けて発揮する)\n[白]：ターンに1回、このスピリットは回復する。",
+    "effects": [
+      {
+        "id": "BS51-007-e1",
+        "kind": "triggered",
+        "keyword": "rensa",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "draw",
+              "count": 1
+            },
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "maxBp": 5000
+              }
+            },
+            {
+              "type": "if",
+              "rensa": true,
+              "cond": {
+                "count": {
+                  "ownColorSymbols": "white"
+                },
+                "atLeast": 1
+              },
+              "then": {
+                "type": "if",
+                "oncePerTurn": "BS51-007-e1-refresh",
+                "then": {
+                  "type": "refresh",
+                  "target": "self"
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS51-011",
+    "name": "火武輝龍ケイジ・ドラゴン",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "red",
+      "white",
+      "white"
+    ],
+    "family": [
+      "天渡",
+      "主君",
+      "武竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：武竜/機巧＆コスト4以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2『このスピリットの召喚/煌臨時』\n相手のネクサス2つを破壊する。\nさらに、このスピリットが《煌臨》していたとき、このスピリットの煌臨元カード1枚を、1コスト支払って召喚できる。\nLv2\n相手の手札1枚につき、このスピリットをBP+5000する。",
+    "effects": [
+      {
+        "id": "BS51-011-e1",
+        "kind": "kourin",
+        "from": [
+          "hand"
+        ],
+        "kourinKind": "normal",
+        "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "family": [
+            "武竜",
+            "機巧"
+          ],
+          "cost": {
+            "min": 4
+          }
+        },
+        "window": {
+          "phase": "attack",
+          "turn": "both",
+          "timing": "flash"
+        }
+      },
+      {
+        "id": "BS51-011-e2a",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "nexus": "only",
+              "count": 2
+            },
+            {
+              "type": "if",
+              "cond": {
+                "self": {
+                  "kourin": true
+                }
+              },
+              "then": {
+                "type": "moveKourinOrigin",
+                "source": {
+                  "from": "kourinOrigin",
+                  "host": "self",
+                  "pick": {},
+                  "count": {
+                    "kind": "upTo",
+                    "count": 1
+                  },
+                  "position": "choose"
+                },
+                "dest": {
+                  "to": "summon",
+                  "pay": {
+                    "fixed": 1
+                  },
+                  "exhausted": false,
+                  "skipOnSummon": false
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS51-011-e2b",
+        "kind": "triggered",
+        "trigger": "onKourin",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "nexus": "only",
+              "count": 2
+            },
+            {
+              "type": "if",
+              "cond": {
+                "self": {
+                  "kourin": true
+                }
+              },
+              "then": {
+                "type": "moveKourinOrigin",
+                "source": {
+                  "from": "kourinOrigin",
+                  "host": "self",
+                  "pick": {},
+                  "count": {
+                    "kind": "upTo",
+                    "count": 1
+                  },
+                  "position": "choose"
+                },
+                "dest": {
+                  "to": "summon",
+                  "pay": {
+                    "fixed": 1
+                  },
+                  "exhausted": false,
+                  "skipOnSummon": false
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS51-011-e3",
+        "kind": "aura",
+        "levels": [
+          2
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "self",
+          "amountPer": 5000,
+          "counter": "opponentHand"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS51-012",
+    "name": "51代目戦国龍ソウルドラゴン",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "red",
+      "white",
+      "white"
+    ],
+    "family": [
+      "天渡",
+      "主君",
+      "武竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 13000
+      },
+      {
+        "level": 4,
+        "cores": 6,
+        "bp": 20000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "【Sバースト：相手による自分のスピリット破壊後】\nこのカードをコストを支払わずに召喚する。\nLv1･Lv2･Lv3･Lv4『このスピリットの召喚時』\n自分のトラッシュにある、カード名：「51代目戦国龍ソウルドラゴン」以外の系統：「武竜」/「機巧」を持つカード1枚を手札に戻せる。\nLv2･Lv3･Lv4『このスピリットのアタック時』\nこのスピリットのBP以下の相手のスピリット/アルティメット2体を破壊し、破壊したとき、相手のライフのコア1個をトラッシュに置く。",
+    "effects": [
+      {
+        "id": "BS51-012-e1",
+        "kind": "burst",
+        "event": "ownSpiritDestroyed",
+        "subjectSide": "own",
+        "byOpponentEffectOnly": true,
+        "sBurst": true,
+        "action": {
+          "type": "summon",
+          "from": "burst"
+        }
+      },
+      {
+        "id": "BS51-012-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "optional": true,
+        "action": {
+          "type": "moveCards",
+          "from": "trash",
+          "dest": "hand",
+          "count": 1,
+          "pick": {
+            "family": [
+              "武竜",
+              "機巧"
+            ],
+            "nameExcludes": "51代目戦国龍ソウルドラゴン"
+          }
+        }
+      },
+      {
+        "id": "BS51-012-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3,
+          4
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 2,
+              "filter": {
+                "maxBp": "selfBp",
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastDestroyedCount",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "lifeCrush",
+                "count": 1,
+                "dest": "trash"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS51-014",
+    "name": "爆心龍マ・オン -人態-",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 8,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "天渡",
+      "古竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 10000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 16000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：「爆心龍マ・オン -龍態-」》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2『このスピリットの煌臨時』\n系統：「古竜」を持つ自分のスピリットすべてを回復させる。\nさらに、相手のアタックステップなら、このターンの間、このスピリットは相手の効果を受けない。\n【煌臨中】\nLv2『このスピリットのアタック/ブロック時』\nBP30000以下の相手のスピリット/アルティメットすべてを破壊できる。\nこの効果は ゲーム中に1回しか使えない。",
+    "effects": [
+      {
+        "id": "BS51-014-e1",
+        "kind": "kourin",
+        "from": [
+          "hand"
+        ],
+        "kourinKind": "normal",
+        "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "nameIs": "爆心龍マ・オン -龍態-"
+        },
+        "window": {
+          "phase": "attack",
+          "turn": "both",
+          "timing": "flash"
+        }
+      },
+      {
+        "id": "BS51-014-e2",
+        "kind": "triggered",
+        "trigger": "onKourin",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "refresh",
+              "all": true,
+              "filter": {
+                "family": "古竜"
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "opponentAttackStepNow": true
+              },
+              "then": {
+                "type": "timedEffect",
+                "target": "self",
+                "duration": "turn",
+                "content": [
+                  {
+                    "type": "immune"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS51-014-e3a",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "whileKourin": true,
+        "optional": true,
+        "oncePerGameByName": true,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "all": true,
+          "filter": {
+            "maxBp": 30000,
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS51-014-e3b",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "eventTarget": "ignore",
+        "levels": [
+          2
+        ],
+        "whileKourin": true,
+        "optional": true,
+        "oncePerGameByName": true,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "all": true,
+          "filter": {
+            "maxBp": 30000,
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS51-RV010",
+    "name": "ヴィクトリーファイア",
+    "type": "magic",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red",
+      "god"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "【ゼロカウンター】\n手札にあるこのカードは、相手がバースト効果以外でコストを支払わずにスピリット/ブレイヴを召喚したとき、コストを支払わずに次の効果をただちに使用できる。\n■相手のスピリット1体をデッキの下に戻す。\nその後、1コスト支払うことで、このカードは手札に戻る。\nフラッシュ：\nBP5000以下の相手のスピリット2体を破壊する。\nまたは、BP5000以下の相手のスピリット1体と相手のネクサス1つを破壊する。",
+    "effects": [
+      {
+        "id": "BS51-RV010-e1",
+        "kind": "magic",
+        "keyword": "zeroCounter",
+        "timing": "zeroCounter",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "return",
+              "to": "deckBottom",
+              "count": 1
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "pay",
+              "confirmAtResolve": true,
+              "cost": {
+                "type": "removeCores",
+                "side": "own",
+                "from": [
+                  "field",
+                  "reserve"
+                ],
+                "to": "trash",
+                "target": "spread",
+                "count": 1
+              },
+              "then": {
+                "type": "redirectUsedMagic",
+                "to": "hand"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS51-RV010-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "chooseActionMode",
+          "modes": [
+            {
+              "label": "BP5000以下の相手のスピリット2体を破壊する",
+              "actions": [
+                {
+                  "type": "destroy",
+                  "count": 2,
+                  "filter": {
+                    "maxBp": 5000
+                  }
+                }
+              ]
+            },
+            {
+              "label": "BP5000以下の相手のスピリット1体と相手のネクサス1つを破壊する",
+              "actions": [
+                {
+                  "type": "simultaneous",
+                  "actions": [
+                    {
+                      "type": "destroy",
+                      "count": 1,
+                      "filter": {
+                        "maxBp": 5000
+                      }
+                    },
+                    {
+                      "type": "destroy",
+                      "nexus": "only",
+                      "count": 1
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS51-017",
+    "name": "式鬼槍武者",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 3,
+    "reduction": [
+      "purple",
+      "yellow"
+    ],
+    "family": [
+      "魔影"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\n疲労状態の相手のスピリット1体を指定してアタックできる。\n【連鎖：条件《黄シンボル》】\n(自分の黄シンボルがあるとき、下の効果を続けて発揮する)\n[黄]：このターンの間、相手のスピリット1体はブロックできない。",
+    "effects": [
+      {
+        "id": "BS51-017-e1",
+        "kind": "constraint",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "constraint": {
+          "type": "canDirectAttack",
+          "targetFilter": "rested"
+        }
+      },
+      {
+        "id": "BS51-017-e2",
+        "kind": "triggered",
+        "keyword": "rensa",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "rensa": true,
+          "cond": {
+            "count": {
+              "ownColorSymbols": "yellow"
+            },
+            "atLeast": 1
+          },
+          "then": {
+            "type": "timedEffect",
+            "content": [
+              {
+                "type": "cantBlock"
+              }
+            ],
+            "duration": "turn",
+            "count": 1
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS51-029",
+    "name": "冥府骸導師オー・ブリオン",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 7,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "天渡",
+      "無魔"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 11000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：無魔＆コスト5以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3『このスピリットの召喚/煌臨時』\n自分の手札/トラッシュにある、カード名に「冥府」を含むコスト8以上のスピリットカード3枚までを、1コストずつ支払って召喚できる。\nこの効果で召喚したスピリット1体につき、自分はデッキから1枚ドローする。",
+    "effects": [
+      {
+        "id": "BS51-029-e1",
+        "kind": "kourin",
+        "from": [
+          "hand"
+        ],
+        "kourinKind": "normal",
+        "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "family": "無魔",
+          "cost": {
+            "min": 5
+          }
+        },
+        "window": {
+          "phase": "attack",
+          "turn": "both",
+          "timing": "flash"
+        }
+      },
+      {
+        "id": "BS51-029-e2a",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "moveCards",
+              "from": "hand",
+              "alsoFrom": "trash",
+              "dest": "summon",
+              "pay": {
+                "fixed": 1
+              },
+              "count": 3,
+              "upTo": true,
+              "optional": true,
+              "pick": {
+                "cardType": "spirit",
+                "nameIncludes": "冥府",
+                "cost": {
+                  "min": 8
+                }
+              }
+            },
+            {
+              "type": "draw",
+              "count": 1,
+              "countCounter": "lastMoved"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS51-029-e2b",
+        "kind": "triggered",
+        "trigger": "onKourin",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "moveCards",
+              "from": "hand",
+              "alsoFrom": "trash",
+              "dest": "summon",
+              "pay": {
+                "fixed": 1
+              },
+              "count": 3,
+              "upTo": true,
+              "optional": true,
+              "pick": {
+                "cardType": "spirit",
+                "nameIncludes": "冥府",
+                "cost": {
+                  "min": 8
+                }
+              }
+            },
+            {
+              "type": "draw",
+              "count": 1,
+              "countCounter": "lastMoved"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS51-CP02",
+    "name": "紫電の霊剣ライトニング・シオン",
+    "type": "brave",
+    "colors": [
+      "purple"
+    ],
+    "cost": 6,
+    "reduction": [
+      "purple",
+      "purple",
+      "god"
+    ],
+    "family": [
+      "剣刃",
+      "天渡"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": true,
+    "rarity": "CP",
+    "limited": false,
+    "effect": "フラッシュ：\n【アクセル：コスト5(2)】\n(この効果は手札から使用できる)\n相手のフィールドのコア2個を相手のリザーブに置き、自分はデッキから1枚ドローする。\nこの効果発揮後、このカードはオープンして手元に置く。\n合体条件：コスト5以上\n【合体中】『このスピリットのアタック時』\nこのスピリットの色とシンボルを無色として扱う。\nさらに、相手のフィールドのコア1個を相手のリザーブに置く。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 5000
+      }
+    ],
+    "braveConditionText": "コスト5以上",
+    "braveKind": "normal",
+    "braveCondition": {
+      "minCost": 5
+    },
+    "effects": [
+      {
+        "id": "BS51-CP02-e1",
+        "kind": "handActivated",
+        "timing": "flash",
+        "cost": {
+          "pay": 5,
+          "reduction": [
+            "purple",
+            "purple"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "removeCores",
+              "side": "opponent",
+              "from": [
+                "field"
+              ],
+              "to": "reserve",
+              "target": "spread",
+              "count": 2
+            },
+            {
+              "type": "draw",
+              "count": 1
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "redirectUsedMagic",
+              "to": "tegamoto"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS51-CP02-e2a",
+        "kind": "colorlessGrant",
+        "levels": null,
+        "whileCombined": true,
+        "whileAttacking": true,
+        "target": "self"
+      },
+      {
+        "id": "BS51-CP02-e2b",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "whileCombined": true,
+        "optional": false,
+        "action": {
+          "type": "removeCores",
+          "side": "opponent",
+          "from": [
+            "field"
+          ],
+          "to": "reserve",
+          "target": "spread",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS51-RV002",
+    "name": "冥府三巨頭ザンデ・ミリオン",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 8,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple",
+      "purple",
+      "god",
+      "god"
+    ],
+    "family": [
+      "天渡",
+      "無魔"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 6,
+        "bp": 14000
+      }
+    ],
+    "symbol": [
+      "purple",
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『自分のアタックステップ』\n系統：「無魔」を持つ自分のスピリットがアタックしたとき、相手は、相手のスピリット1体を破壊しなければブロックできない。\nLv2･Lv3『自分のアタックステップ』\n系統：「無魔」を持つ自分のスピリットが相手によって破壊されたとき、自分のトラッシュにある、破壊されたスピリットよりコストの低いスピリットカード1枚を、1コスト支払って召喚できる。",
+    "effects": [
+      {
+        "id": "BS51-RV002-e1",
+        "kind": "fieldEvent",
+        "event": "anySpiritAttacked",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "ownOnly": true,
+        "subjectFilter": {
+          "family": "無魔"
+        },
+        "phase": "attack",
+        "turn": "own",
+        "action": {
+          "type": "timedEffect",
+          "target": "self",
+          "duration": "battle",
+          "content": [
+            {
+              "type": "blockCost",
+              "cost": "destroyOwnSpirit",
+              "count": 1
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS51-RV002-e2",
+        "kind": "fieldEvent",
+        "event": "ownSpiritDestroyed",
+        "levels": [
+          2,
+          3
+        ],
+        "subjectFilter": {
+          "family": "無魔"
+        },
+        "byOpponentOnly": true,
+        "phase": "attack",
+        "turn": "own",
+        "optional": true,
+        "action": {
+          "type": "moveCards",
+          "declinable": true,
+          "from": "trash",
+          "dest": "summon",
+          "pay": {
+            "fixed": 1
+          },
+          "pick": {
+            "cardType": "spirit",
+            "costVsEventTarget": "lower"
+          },
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS51-RV003",
+    "name": "冥府三巨頭バロック・ボルドー",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 8,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple",
+      "purple",
+      "god",
+      "god"
+    ],
+    "family": [
+      "天渡",
+      "魔神",
+      "無魔"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 13000
+      }
+    ],
+    "symbol": [
+      "purple",
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分のデッキの上から3枚を裏向きでこのスピリットの下に置く。\n(下のカードは、このスピリットがフィールドを離れたとき破棄する)\nLv1･Lv2･Lv3\nこのスピリットは、相手によってフィールドを離れるとき、このスピリットの下のカード1枚を破棄することで、回復状態でフィールドに残る。\nLv2･Lv3『このスピリットのアタック時』\nこのスピリットの下のカード1枚を破棄することで、相手のスピリット1体を破壊し、相手のライフの[ソウルコア]以外のコア1個をボイドに置く。",
+    "effects": [
+      {
+        "id": "BS51-RV003-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "placeUnderSelf",
+          "from": "deck",
+          "upTo": 3
+        }
+      },
+      {
+        "id": "BS51-RV003-e2",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "scope": "self",
+        "when": {
+          "byOpponent": true
+        },
+        "revived": {
+          "rested": false
+        },
+        "cost": {
+          "discardUnderOne": true
+        },
+        "optional": true,
+        "alsoOnReturn": "leave"
+      },
+      {
+        "id": "BS51-RV003-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "discardUnder",
+            "count": 1
+          },
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "destroy",
+                "count": 1
+              },
+              {
+                "type": "lifeCrush",
+                "count": 1,
+                "dest": "void"
+              }
+            ]
+          }
+        }
+      }
+    ]
+  }
+]
