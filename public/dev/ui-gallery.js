@@ -8972,6 +8972,29 @@ SCENES.push({
   },
 })
 
+for (const hit of [true, false]) SCENES.push({
+  id: hit ? "revealTaken" : "revealNoMatch",
+  name: hit ? "49 SD47-004 アクセル：手札に加えたカードも「手札へ」の印つきで並ぶ" : "50 SD47-004 アクセル：条件に合うカードが無いとき、そう伝える",
+  board: () => ({
+    me: base({ reserve: 3, hand: ["SD47-004"], deck: hit ? ["BS01-002", "SD47-002", "BS01-030", "BS17-010", GRIP] : ["BS01-002", "BS01-030", "BS17-010", "BS17-019", GRIP], field: { spirits: [], nexuses: [] } }),
+    opp: base({ field: { spirits: [], nexuses: [] } }),
+  }),
+  run: async (c) => {
+    await clickSel(c.A, '#hand .card[data-card-id="SD47-004"]', 800)
+    if (isMobile(c)) await press(c.A, "アクセルを使う", 900)
+    await pressOpt(c.A, "決定", 900)
+    const orderShown = () => /戻す順番/.test(c.A.querySelector(".card-pick-ask")?.textContent || "")
+    for (let i = 0; i < 12 && !orderShown(); i++) if (!(await acceptChoice(c.A))) await sleep(500)
+    if (!orderShown()) throw new Error("戻す順番の欄が出ない")
+    await sleep(1500)
+    const taken = [...c.A.querySelectorAll(".card-pick-card.is-taken")]
+    const ask = c.A.querySelector(".card-pick-ask").textContent
+    if (hit && !(taken.length === 1 && /手札へ/.test(taken[0].textContent))) throw new Error("手札に加えたカードが並んでいない")
+    if (!hit && !/該当なし/.test(ask)) throw new Error("該当なしが出ていない")
+    c.notes.push(ask)
+  },
+})
+
 // ---- 画面 ----
 if (window.registerFieldOpsScenes) window.registerFieldOpsScenes(SCENES, { SIZES, sleep, vis, isMobile, find, waitSel, press, pressOpt, clickSel, base, spirits, post })
 const grid = document.getElementById("grid")

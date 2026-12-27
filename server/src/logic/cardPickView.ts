@@ -20,6 +20,13 @@ const ZONE_AUDIENCE: Record<CardPickZone, CardPickAudience> = {
 
 type Cards = CardPickView["cards"]
 
+const TAKEN_NOTE = { hand: "手札へ", summon: "召喚した", place: "配置した", cast: "使用した", other: "選んだ" } as const
+
+// オープンした中から動かし終えたカード。残りだけを並べると、何がオープンされて何を加えたのかが分からない（2026-12-27 ユーザー指摘）
+function takenCards(state: GameState): Cards {
+    return (state.revealedCards?.taken ?? []).map((t, i) => ({ key: `taken:${i}`, cardId: t.cardId, zone: "reveal" as const, enabled: false, note: TAKEN_NOTE[t.to] }))
+}
+
 // 欄の印は、混ざっているときは見えている人が一番少ない置き場に合わせる
 function audienceOf(cards: Cards): CardPickAudience {
     const seen = cards.map((c) => ZONE_AUDIENCE[c.zone])
@@ -56,7 +63,7 @@ function pickCards(state: GameState, pc: PendingChoice): { cards: Cards; mode: C
         const zone = pc.cardZone
         if (zone !== "reveal" && zone !== "deck") return null
         const { keys, cardIds } = pc.orderPick
-        return { cards: keys.map((key, i) => ({ key, cardId: cardIds[i]!, zone, enabled: true })), mode: { kind: "order" } }
+        return { cards: [...keys.map((key, i) => ({ key, cardId: cardIds[i]!, zone, enabled: true })), ...(zone === "reveal" ? takenCards(state) : [])], mode: { kind: "order" } }
     }
     if (pc.keepZonePick && pc.action.type === "keepAndReturnRest") {
         const kz = pc.keepZonePick
@@ -88,7 +95,7 @@ function pickCards(state: GameState, pc: PendingChoice): { cards: Cards; mode: C
     if (pc.cardZone === "reveal") {
         const zone = state.revealedCards?.fromHand ? ("handOpen" as const) : ("reveal" as const)
         const cards = (state.revealedCards?.cardIds ?? []).map((cardId, i) => ({ key: String(i), cardId, zone, enabled: indices.includes(i) }))
-        return { cards, mode: { kind: "one" } }
+        return { cards: [...cards, ...takenCards(state)], mode: { kind: "one" } }
     }
     const owner = state.players[pc.cardOwner ?? pc.pid]
     if (pc.cardZone === "hand" && owner === state.players[pc.pid]) return null // ④ 自分の手札はそのまま押す
@@ -108,6 +115,7 @@ export function cardPickViewFor(state: GameState, viewer: PlayerId | null, pc: P
         return { source, ask: askOf(pc, source), audience, cards, others, mode, decline: pc.optional ? pc.skipLabel ?? declineLabelOf(pc) : null }
     }
     // 見ているだけの人には、全部が二人に見えているときだけ送る。案内の文は選ぶ人だけの情報を含みうるので差し替える
-    if (audience !== "both" || cards.every((c) => c.zone === "field") || source === null || !isPublic(source.cardId)) return null
-    return { source, ask: `${state.players[pc.pid].name}がカードを選んでいます`, audience, cards, others: [], mode, decline: null }
+    if (audience !== "both" || cards.every((c) => c.zone === "field") || source === null) return null
+    // 使っている途中の【アクセル】などは、発生源がまだ公開の場所に無い。カードは二人に見えているので、発生源だけ伏せて送る
+    return { source: isPublic(source.cardId) ? source : null, ask: `${state.players[pc.pid].name}がカードを選んでいます`, audience, cards, others: [], mode, decline: null }
 }
