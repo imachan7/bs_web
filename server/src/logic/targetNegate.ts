@@ -1,5 +1,6 @@
 // 対象になるときコストを払って効果を受けない耐性（kind:"targetNegateByHandDiscard"・kind:"targetNegateByExhaust"）の判定と確認。
 // probing（候補列挙）では払わない＝対象にはなる。実際に適用する1点だけ守る側へ確認して防ぐ。
+import { instKind } from "../../../shared/rules/level"
 import type { CardInstance, CardType, EffectAction, EffectDef, GameState, PlayerId } from "../type"
 import type { EffectAttempt, Resistance } from "../../../shared/rules"
 import { battlers, canDiscardHand, costExhaustLocked, effectSources, instColors, matchesFamilyFilter, matchesTarget } from "../../../shared/rules"
@@ -72,7 +73,7 @@ export function opponentSpiritExhaustCandidates(
     }
     return battlers(state.players[opponentPid]).filter(
         (inst) =>
-            getCard(inst.cardId).type === "spirit" &&
+            instKind(inst) === "spirit" &&
             getCard(inst.cardId).name !== excludeName &&
             !inst.isRested &&
             !isTrashWaiting(inst) &&

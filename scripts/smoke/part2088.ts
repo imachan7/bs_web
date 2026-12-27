@@ -933,6 +933,35 @@ console.log("=== 30. 手札・手元・トラッシュからの1コスト召喚�
     assert(!s.players.p1.hand.includes("CB06-070"), "CB06-070 「電王」の《煌臨》でも召喚できる")
 }
 
+console.log("=== 31. ブロック時の付与と、「ブロックされない」の条件 ===")
+{
+    const b = setup({ phase: "attack", turn: "p2" })
+    addSpirit(b, "p1", "CB06-051", 3)
+    const exaid = addSpirit(b, "p1", D_EXAID, 1)
+    const foe = addSpirit(b, "p2", D_OPP_C3, 1)
+    const base = effectiveBp(b, "p1", exaid)
+    act(b, "p2", { type: "attack", instanceId: foe.instanceId })
+    passBothFlash(b)
+    act(b, "p1", { type: "block", instanceId: exaid.instanceId })
+    assert(effectiveBp(b, "p1", exaid) === base + 3000, "CB06-051 Lv2で付与したブロック時BP+3000が効く")
+
+    const blocked = (cardId: string, prep: (s: GameState, me: ReturnType<typeof addSpirit>) => void): boolean => {
+        const s = setup({ phase: "attack" })
+        const me = addSpirit(s, "p1", cardId, cardId === "CB06-062" ? 3 : 1)
+        prep(s, me)
+        const guard = addSpirit(s, "p2", D_OPP_C8, 1)
+        act(s, "p1", { type: "attack", instanceId: me.instanceId })
+        passBothFlash(s)
+        return handleAction(s, "p2", { type: "block", instanceId: guard.instanceId }) === null
+    }
+    assert(!blocked("CB06-062", (s) => setBurst(s, "p1", D_OPP_BURST)), "CB06-062 自分のバーストがセットされている間はブロックされない")
+    assert(blocked("CB06-062", () => {}), "CB06-062 バーストが無ければブロックできる")
+    const braves = [D_WHITE_BRAVE1, D_WHITE_BRAVE2, D_WHITE_BRAVE3, D_WHITE_BRAVE4, D_WHITE_BRAVE5]
+    const attachAll = (n: number) => (s: GameState, me: ReturnType<typeof addSpirit>) => { for (const id of braves.slice(0, n)) attachBrave(s, "p1", me, createInstance(id, s.turn, 0)) }
+    assert(!blocked("CB06-063", attachAll(5)), "CB06-063 シンボル5つ以上ならブロックされない")
+    assert(blocked("CB06-063", attachAll(1)), "CB06-063 シンボルが5つ未満ならブロックできる")
+}
+
 console.log("=== 29. CB06-X04 ===")
 {
     const s = setup({ phase: "attack", soulCore: true })

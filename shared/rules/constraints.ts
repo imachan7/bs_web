@@ -15,7 +15,7 @@ import { checkAuraCondition, countSpiritsWeighted, effectiveBp } from "./bp"
 import { hostsForWhileCombined } from "./imajin"
 import { braveKindRules } from "./braveKind"
 import { hasFamilyOtherThan, matchesFamilyFilter, spiritHasFamily, spiritHasKeyword } from "./keywordState"
-import { hostsOf, hasKeyword, instColors, bravesOf, cardHasColor, colorlessWhenAttacking, combinedBraveColorsOk, currentLevel, effectSources, instAllCosts, instEffectsSuppressed, instHasColor, instHasCost, instIsCombined, instIsVanilla, isVirtualSource, battlerOwnerOf, battlers } from "./level"
+import { instKind, hostsOf, hasKeyword, instColors, bravesOf, cardHasColor, colorlessWhenAttacking, combinedBraveColorsOk, currentLevel, effectSources, instAllCosts, instEffectsSuppressed, instHasColor, instHasCost, instIsCombined, instIsVanilla, isVirtualSource, battlerOwnerOf, battlers } from "./level"
 import { continuousNegatedFor, effectActiveOnBoard, entryActive, whileEntryHolds } from "./effectStop"
 import { handIgnoresBan, opponentCantUseHandCardsActive } from "./handImmunity"
 import { cardSelfImmuneInZone } from "./cardSelfImmunity"
@@ -462,7 +462,7 @@ const hostHasActiveXU = (board: Board, pid: PlayerId, host: CardInstance): boole
 // combinedBraveEntryOk がそのエントリを不発にして値を見失う（SD26-X02 の合体コストが
 // 5→10 になり Uトリガーの当たりが変わる）。外してはいけない
 export function braveCostAsFor(board: Board, hostPid: PlayerId, brave?: { instanceId: string }, host?: CardInstance): number | undefined {
-    const hostIsUltimate = host !== undefined && card(host.cardId).type === "ultimate"
+    const hostIsUltimate = host !== undefined && instKind(host) === "ultimate"
     let value: number | undefined
     if (!hostIsUltimate) {
         for (const r of board.timedEffects) {
@@ -717,7 +717,7 @@ export function instCostCantAct(board: Board, inst: CardInstance): boolean {
 
 // 「スピリットはアタックできない」と書いた効果はアルティメットに当たらない（ULTIMATE_PLAN B1）。minCost はコスト○以上。includeUltimate が真のときだけアルティメットも制限対象（kinds に "ultimate" を含む発生源。BS29-038）
 function costBlocksAttack(inst: CardInstance, costs: number[], minCost: number | undefined, includeUltimate = false): boolean {
-    if (card(inst.cardId).type === "ultimate" && !includeUltimate) return false
+    if (instKind(inst) === "ultimate" && !includeUltimate) return false
     return instAllCosts(inst).some((cost) => costs.includes(cost) || (minCost !== undefined && cost >= minCost))
 }
 
@@ -898,7 +898,7 @@ export const blockSelfCoreToll = (board: Board, blockerPid: PlayerId, inst: Card
 // 期間つきプレイヤールール attackBlockSelfCoreToVoidToll。
 // プレイヤーと個体の両方を対象にし、効果を受けない個体はコアをボイドに置けないため宣言不可（Q25451）
 export function selfCoreToVoidToll(board: Board, actorPid: PlayerId, inst: CardInstance): { count: number; blocked: boolean } {
-    const kind = card(inst.cardId).type === "ultimate" ? "ultimate" : "spirit"
+    const kind = instKind(inst) === "ultimate" ? "ultimate" : "spirit"
     let count = 0
     for (const r of board.timedEffects) {
         if (r.target.kind !== "player" || r.target.pid !== actorPid) continue
@@ -1062,7 +1062,7 @@ export function lifeLossAllowed(board: Board, q: LifeLossQuery): number {
     if (q.cause === "cost") floor = Math.max(floor, ownLifeFloorByCostSelfToTrash(board, pid))
     if (floor > 0) allowed = Math.min(allowed, Math.max(0, board.players[pid].life - floor))
     // 期間つきの「自分のライフはそれから N しか減らされない」（26RBS03-079）。lifeGuard の per:"spirit" と同じ lifeDealtThisTurn で数える
-    const spirit = q.sourceInstance && card(q.sourceInstance.cardId).type === "spirit" ? q.sourceInstance : undefined
+    const spirit = q.sourceInstance && instKind(q.sourceInstance) === "spirit" ? q.sourceInstance : undefined
     if (spirit?.lifeCapThisTurn !== undefined) allowed = Math.min(allowed, Math.max(0, spirit.lifeCapThisTurn - (spirit.lifeDealtThisTurn?.[pid] ?? 0)))
     return allowed
 }
@@ -1171,7 +1171,7 @@ export function noOpponentTriggerByColor(
 export function noSummonTriggerByCost(board: Board, inst: CardInstance, instOwnerPid?: PlayerId, nexusDeploy = false): boolean {
     // 器AU：endStepLock("summonTrigger")（BS13-081）
     if (!nexusDeploy && isEndStepLocked(board, "summonTrigger")) return true
-    const isUltimate = card(inst.cardId).type === "ultimate"
+    const isUltimate = instKind(inst) === "ultimate"
     const isBrave = card(inst.cardId).type === "brave"
     const costs = instAllCosts(inst)
     for (const pid of ["p1", "p2"] as PlayerId[]) {
@@ -1193,7 +1193,7 @@ export function noSummonTriggerByCost(board: Board, inst: CardInstance, instOwne
                     const targets = isBrave && inst.braveCombined ? hostsOf(board.players[instOwnerPid], inst) : [inst]
                     if (targets.length > 0 && targets.every((t) => !continuousEffectReaches(board, instOwnerPid, t, src))) continue
                 }
-                if (c.hasFamilyOtherThan !== undefined && (nexusDeploy || card(inst.cardId).type !== "spirit" || instOwnerPid === undefined || !hasFamilyOtherThan(board, instOwnerPid, inst, c.hasFamilyOtherThan))) continue
+                if (c.hasFamilyOtherThan !== undefined && (nexusDeploy || instKind(inst) !== "spirit" || instOwnerPid === undefined || !hasFamilyOtherThan(board, instOwnerPid, inst, c.hasFamilyOtherThan))) continue
                 const cap = nexusDeploy ? c.nexusMaxCost : c.maxCost
                 if (cap === undefined || costs.some((cost) => cost <= cap)) return true
             }
@@ -1731,7 +1731,7 @@ export function blockersMustBeRestedActive(
     attackerInst: CardInstance | undefined,
 ): boolean {
     if (!attackerInst || blockerPid === attackerPid) return false
-    if (card(blockerInst.cardId).type === "ultimate") return false
+    if (instKind(blockerInst) === "ultimate") return false
     return activeConstraints(board, attackerPid, attackerInst).some((c) => c.type === "blockersMustBeRested")
 }
 
@@ -1809,7 +1809,7 @@ export function cantBlockReason(
     }
     // 自分のスピリットすべての『ブロックできない』効果を無効にする（BSC22-119。アルティメットは対象外）
     const negatedAll =
-        card(blockerInst.cardId).type !== "ultimate" &&
+        instKind(blockerInst) !== "ultimate" &&
         timedPlayerRules(board, blockerPid).some((r) => r.type === "negateOwnBlockConstraintForPid")
     if (!negatedAll) {
         const reason = cantBlockEffectReason(board, blockerPid, blockerInst, attackerPid, attackerInst, {
@@ -1833,7 +1833,7 @@ export function blockPaymentRequired(
 ): boolean {
     for (const c of timedContentsOn(board, attackerInst)) {
         if (c.type !== "blockCost") continue
-        if ((c.cost === "lifeCoreToReserve" || c.cost === "lifeCoreToVoid") && c.ultimateOnly && card(blockerInst.cardId).type !== "ultimate") continue
+        if ((c.cost === "lifeCoreToReserve" || c.cost === "lifeCoreToVoid") && c.ultimateOnly && instKind(blockerInst) !== "ultimate") continue
         return true
     }
     return activeConstraints(board, attackerPid, attackerInst).some(
@@ -1849,7 +1849,7 @@ function mustBeAttackTargets(
     attacker: CardInstance,
 ): { source: CardInstance; constraint: Extract<ConstraintDef, { type: "mustBeAttackTarget" }> }[] {
     const opp: PlayerId = attackerPid === "p1" ? "p2" : "p1"
-    const attackerKind = card(attacker.cardId).type === "ultimate" ? "ultimate" : "spirit"
+    const attackerKind = instKind(attacker) === "ultimate" ? "ultimate" : "spirit"
     const out: { source: CardInstance; constraint: Extract<ConstraintDef, { type: "mustBeAttackTarget" }> }[] = []
     for (const s of board.players[opp].field.spirits) {
         // 発生源がブロックできない／ブロックに支払いが要って指定できない間は、その縛りを数えない
@@ -1871,7 +1871,8 @@ function mustBeAttackTargets(
 }
 
 // timedEffect の内容 mustAttack（targetInstanceId 付き。BSC21-008-1）：「可能なら指定先へアタックしなければならない」。
-// 指定先が場を離れた・アタックの対象にできない（待機中・耐性・ブロック不可・ブロック支払い要）ときは強制が消える（2026-12-17 確定）
+// 指定先が場を離れた・アタックの対象にできない（待機中・ブロック不可・ブロック支払い要）ときは強制が消える（2026-12-17 確定）。
+// 指定先の耐性は見ない：指定させているのは指定先自身の効果で、アタックする側の効果ではない（CB07-024 は「相手のスピリットの効果を受けない」と一緒に持つ）
 function timedMustAttackTargetIds(board: Board, attackerPid: PlayerId, attacker: CardInstance): string[] {
     const opp: PlayerId = attackerPid === "p1" ? "p2" : "p1"
     const ids: string[] = []
@@ -1881,17 +1882,6 @@ function timedMustAttackTargetIds(board: Board, attackerPid: PlayerId, attacker:
         if (!s || isWaiting(s)) continue
         if (cantBlockReason(board, opp, s, attackerPid, attacker, { ignoreRested: true }) !== null) continue
         if (blockPaymentRequired(board, attackerPid, attacker, s)) continue
-        if (
-            boardResistanceAgainst(board, opp, s, {
-                actorPid: attackerPid,
-                op: "other",
-                scope: "targeted",
-                sourceType: card(attacker.cardId).type,
-                sourceColors: colorlessWhenAttacking(board, attackerPid, attacker) ? [] : instColors(attacker),
-            })
-        ) {
-            continue
-        }
         if (!ids.includes(s.instanceId)) ids.push(s.instanceId)
     }
     return ids

@@ -2,7 +2,7 @@
 import { emitEffectNoticeFor } from "./effectNotice"
 import { canFireWhileWaiting, isDestroyWaiting, isLeaveRelatedTrigger, isReturnWaiting, isTrashWaiting, isVanishWaiting, waitingEventFor, frameWaitingEvent } from "../../../shared/rules/waiting"
 import { levelStillMet } from "./levelRecheck"
-import { battlers, effectSourceTypeMatches, timedContentsOn } from "../../../shared/rules"
+import { instKind, battlers, effectSourceTypeMatches, timedContentsOn } from "../../../shared/rules"
 import { noteCoverage } from "../../../shared/coverage"
 import { unknownCondition } from "../../../shared/unknownCondition"
 import { noSummonTriggerByCost } from "../../../shared/rules/constraints"
@@ -534,7 +534,7 @@ export function fireFieldEventTriggers(
             // 主体の陣営だけを条件にしたいときに使う（SD01-028 呪われし神殿Lv2）
             // 主体・相手役の絞り込み。判定は matchesTarget に一本化（色・系統・バニラ・コストは付与込みで、場を離れる直前の個体を見る）
             // 主体の種別の既定はスピリット（ULTIMATE_PLAN B1・B9）。アルティメットを含めるなら subjectFilter.kinds に書く
-            if (effect.subjectFilter === undefined && !ULTIMATE_SUBJECT_EVENTS.has(event) && selfOverride !== undefined && getCard(selfOverride.inst.cardId).type === "ultimate") continue
+            if (effect.subjectFilter === undefined && !ULTIMATE_SUBJECT_EVENTS.has(event) && selfOverride !== undefined && instKind(selfOverride.inst) === "ultimate") continue
             if (effect.subjectFilter !== undefined) {
                 if (selfOverride === undefined) continue
                 if (!matchesTarget(state, selfOverride.pid, selfOverride.inst, effect.subjectFilter, inst.instanceId)) continue

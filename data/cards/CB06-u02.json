@@ -3023,7 +3023,13 @@
           ],
           "to": "trash",
           "count": 2,
-          "spread": true
+          "spread": true,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
         }
       }
     ]

@@ -28,7 +28,7 @@ import { canPayLife, lifeCostQuery, lifeLossAllowed } from "../lifeGate"
 import { normalLifeOf } from "../lifeCores"
 import { grandwalkerTakeableCores, matchingGrandwalkers } from "../../../../shared/rules/grandwalker"
 import { coreIntakeRefused } from "../../../../shared/rules/coreIntake"
-import { cardIsType, canDiscardHand, hasNexusEffectImmunity, instBaseCost, instColors, matchesTarget, noteHeldKeyword, bravesOf, hostsOf, refreshBlockedByRule, refreshByEffectDenial, battlers, timedPlayerRules, directAttackFilterOf, mustBeAttackTargetIds, ownBurstDiscardBlocked } from "../../../../shared/rules"
+import { instKind, cardIsType, canDiscardHand, hasNexusEffectImmunity, instBaseCost, instColors, matchesTarget, noteHeldKeyword, bravesOf, hostsOf, refreshBlockedByRule, refreshByEffectDenial, battlers, timedPlayerRules, directAttackFilterOf, mustBeAttackTargetIds, ownBurstDiscardBlocked } from "../../../../shared/rules"
 import { matchesDirectedAttackFilter } from "../../../../shared/block"
 import { budgetDestroyHasTarget, destroyCandidateCountForPay, destroyNexusCandidateCountForPay, ownSideDestroyCandidates, reviveLastDestroyedNexusBlockReason } from "./destroy"
 import { ownBraveCandidates, ownSideBounceCandidates, returnToDeckTopCandidateCountForPay, returnToHandCandidateCountForPay } from "./bounce"
@@ -1103,7 +1103,7 @@ function coreCostVanishesSelf(
 function soulCoreToTrashTreatedAsPaid(state: GameState, owner: PlayerId, self: CardInstance | null, cost: EffectAction): boolean {
     if (cost.type !== "moveSoulCore" || cost.to !== "trash" || self === null) return false
     const card = getCard(self.cardId)
-    if (card.type !== "spirit") return false
+    if (instKind(self) !== "spirit") return false
     return timedPlayerRules(state, owner).some((r) => r.type === "treatSoulCorePaidToTrashForPid" && card.name.includes(r.nameContains))
 }
 

@@ -5,6 +5,7 @@ import { getCard } from "../logic/GameState"
 import { effectiveCost } from "../../../shared/cost"
 import { canBlock } from "../../../shared/block"
 import {
+    instKind,
     activeConstraints,
     battlers,
     bravesOf,
@@ -225,7 +226,7 @@ export function classifyInstanceRole(view: GameView, me: PlayerId, inst: CardIns
     const isAttackSpecialist =
         instanceSymbolCount(inst) >= 2 ||
         instIsCombined(inst) ||
-        card.type === "ultimate" ||
+        instKind(inst) === "ultimate" ||
         (!suppressed &&
             (hasAttackTrig ||
                 hasUTrig ||
@@ -335,7 +336,7 @@ function braveHostAptitudeBonus(view: GameView, me: PlayerId, host: CardInstance
         bonus += 12
     }
     const role = classifyInstanceRole(view, me, host)
-    if (!host.isRested && (role === "attacker" || getCard(host.cardId).type === "ultimate")) {
+    if (!host.isRested && (role === "attacker" || instKind(host) === "ultimate")) {
         bonus += 10
     } else if (role === "system") {
         bonus -= 8

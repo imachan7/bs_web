@@ -63,6 +63,7 @@ import { cardSelfImmuneInZone } from "./cardSelfImmunity"
 import { bofuCountFor } from "./keywordState"
 import { kyokaBonus } from "./kyoka"
 import {
+    instKind,
     battlers,
     bravesOf,
     currentLevel,
@@ -1753,7 +1754,7 @@ function coreCostVanishesSelfShared(
 function soulCoreToTrashTreatedAsPaidShared(board: Board, owner: PlayerId, self: CardInstance | null, cost: EffectAction): boolean {
     if (cost.type !== "moveSoulCore" || cost.to !== "trash" || self === null) return false
     const c = card(self.cardId)
-    if (c.type !== "spirit") return false
+    if (instKind(self) !== "spirit") return false
     return timedPlayerRules(board, owner).some((r) => r.type === "treatSoulCorePaidToTrashForPid" && c.name.includes(r.nameContains))
 }
 

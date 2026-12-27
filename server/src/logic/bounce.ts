@@ -7,7 +7,7 @@ import { suspendBounceRedirectChoiceIfNeeded } from "./bounceRedirectChoice"
 import { suspendBounceStayChoiceIfNeeded } from "./bounceStayChoice"
 import { suspendBounceRedirectOrder } from "./bounceRedirectOrder"
 import { moveReturnedNexusIfNexus, returnBurstToDeckBottom, suspendReturnMoveOrderIfNeeded } from "./returnMoveOrder"
-import { battlers } from "../../../shared/rules"
+import { instKind, battlers } from "../../../shared/rules"
 import { onDeckInsertAt } from "./zones/deckFaceUp"
 import { pushDeckBottomWithTegamotoOffer } from "./zones/deckBottomToTegamoto"
 import type { CardInstance, CardType, GameState, PlayerId, ResumeFrame } from "../type"
@@ -228,7 +228,7 @@ export function flushBouncesAfterOrder(state: GameState, fresh: { pid: PlayerId;
         // 分身は手札に入らないので「手札に戻ったとき」は誘発しない（Q788）
         if (w?.kind !== "return" || m.inst.bunshinOf !== undefined || getCard(m.inst.cardId).type === "nexus") continue
         // 同時に複数体戻っても、手札の1枚につき誘発は1回（BS37-047-1）
-        const handItems = w.byOpponent === true && w.to !== "burst" && w.to !== "tegamoto" && w.to !== "excluded" && getCard(m.inst.cardId).type === "spirit"
+        const handItems = w.byOpponent === true && w.to !== "burst" && w.to !== "tegamoto" && w.to !== "excluded" && instKind(m.inst) === "spirit"
             ? returnByOpponentHandItems(state, m.pid, m.inst, event).filter((i) => !handItemKeys.has(i.groupOnce ?? i.key) && (handItemKeys.add(i.groupOnce ?? i.key), true))
             : undefined
         if (w.to !== "burst" && w.to !== "tegamoto" && w.to !== "excluded") fireFieldEventTriggers(state, m.pid, "ownSpiritReturned", { pid: m.pid, inst: m.inst }, instColors(m.inst), undefined, undefined, { byOpponentEffect: w.byOpponent === true, ...(w.sourceType !== undefined ? { returnSourceType: w.sourceType } : {}), ...(w.extraSourceTypes !== undefined ? { returnExtraSourceTypes: w.extraSourceTypes } : {}) }, undefined, handItems, undefined, true, items)
@@ -277,7 +277,7 @@ export function flushBouncesAfterOrder(state: GameState, fresh: { pid: PlayerId;
     for (const m of fresh) {
         const w = m.inst.waiting
         if (w?.kind !== "return" || (w.to !== "hand" && w.to !== "deckTop" && w.to !== "deckBottom") || w.byOpponent !== true) continue
-        if (getCard(m.inst.cardId).type !== "spirit" && m.inst.asSpiritThisTurn === undefined) continue
+        if (instKind(m.inst) !== "spirit" && m.inst.asSpiritThisTurn === undefined) continue
         const actor = opponentOf(m.pid)
         const key = `${actor}:${w.sourceInstanceId ?? ""}:${w.sourceType ?? ""}`
         if (!oppSpiritReturnSources.has(key)) {
