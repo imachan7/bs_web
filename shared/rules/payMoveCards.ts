@@ -26,12 +26,12 @@ function countedAmountShared(
     return ctx?.counted ? ctx.counted(counter, self, base, countMax) : base
 }
 
-function effectiveFrom(action: MoveCardsAction): MoveCardsAction["from"] | "tegamoto" {
+function effectiveFrom(action: MoveCardsAction): MoveCardsAction["from"] | "tegamoto" | "burst" {
     return action.pendingZone ?? action.from
 }
 
-function zoneCardsOf(player: BoardPlayer, from: string): string[] {
-    return from === "hand" ? (player.hand ?? []) : from === "tegamoto" ? player.tegamoto : player.trashCards
+function zoneCardsOf(player: BoardPlayer, from: string, selfCardId?: string): string[] {
+    return from === "hand" ? (player.hand ?? []) : from === "tegamoto" ? player.tegamoto : from === "burst" ? (player.burstSet && selfCardId !== undefined ? [selfCardId] : []) : player.trashCards
 }
 
 function sameNameOnFieldShared(board: Board, pid: PlayerId, id: string): boolean {
@@ -50,7 +50,7 @@ export function moveCardCandidatesShared(
     const zonePid = action.side === "opponent" ? opponentOf(owner) : owner
     const player = board.players[zonePid]
     const from = effectiveFrom(action)
-    const zone = zoneCardsOf(player, from)
+    const zone = zoneCardsOf(player, from, selfCardId)
     const { name, nameIncludes, ...pickRest } = action.pick ?? {}
     const nameNeedles = nameIncludes === undefined ? undefined : Array.isArray(nameIncludes) ? nameIncludes : [nameIncludes]
     const nameOk = (id: string): boolean => {
@@ -77,9 +77,11 @@ export function moveCardCandidatesShared(
         .map((id, j) => ({ id, j }))
         .filter(
             ({ id }) =>
-                (matchesPick(id, pickRest, from === "hand" || from === "trash" || from === "tegamoto" ? zoneCardCost(id) : undefined, selfCardId, board, zonePid, from === "hand" ? "hand" : undefined) ||
-                    fchangeAsCostMatches(id)) &&
-                nameOk(id) &&
+                (from === "burst"
+                    ? id === selfCardId
+                    : (matchesPick(id, pickRest, from === "hand" || from === "trash" || from === "tegamoto" ? zoneCardCost(id) : undefined, selfCardId, board, zonePid, from === "hand" ? "hand" : undefined) ||
+                          fchangeAsCostMatches(id)) &&
+                      nameOk(id)) &&
                 (!action.unlessSameNameOnField || !sameNameOnFieldShared(board, owner, id)) &&
                 (action.dest !== "summon" ||
                     !summonDenial(
@@ -87,7 +89,7 @@ export function moveCardCandidatesShared(
                         {
                             pid: owner,
                             cardId: id,
-                            from: from === "hand" ? "hand" : from === "deck" ? "deck" : from === "tegamoto" ? "tegamoto" : "trash",
+                            from: from === "hand" ? "hand" : from === "deck" ? "deck" : from === "tegamoto" ? "tegamoto" : from === "burst" ? "burst" : "trash", ...(from === "burst" ? { viaBurstAction: true as const } : {}),
                             cause: "effect",
                             mayCombine: true,
                             ...(isEffectPayPaid(action.pay) ? { paid: true as const } : {}),
@@ -145,7 +147,7 @@ export function moveCardsPayableShared(
     const handAllowed = !(action.from === "hand" && action.dest === "trash" && !canDiscardHand(board, zonePid))
     if ("picks" in action && action.picks !== undefined && action.picksOptional === true && action.dest === "summon") {
         const { picks, picksOptional: _po, ...rest } = action
-        return picks.some((p) => moveCardCandidatesShared(board, owner, { ...rest, pick: p }, undefined, self?.cardId, ctx).length >= 1 || (action.alsoFrom !== undefined && moveCardCandidatesShared(board, owner, { ...rest, pick: p, pendingZone: action.alsoFrom }, undefined, self?.cardId, ctx).length >= 1))
+        return picks.some((p) => moveCardCandidatesShared(board, owner, { ...rest, pick: p }, undefined, self?.cardId, ctx).length >= 1 || (action.alsoFrom !== undefined && moveCardCandidatesShared(board, owner, { ...rest, pick: p, pendingZone: action.alsoFrom } as MoveCardsAction, undefined, self?.cardId, ctx).length >= 1))
     }
     const primaryCands =
         action.from === "fieldMagic"
@@ -155,7 +157,7 @@ export function moveCardsPayableShared(
               : []
     const alsoCands =
         action.alsoFrom !== undefined && action.from !== "fieldMagic"
-            ? moveCardCandidatesShared(board, owner, { ...action, pendingZone: action.alsoFrom }, undefined, self?.cardId, ctx)
+            ? moveCardCandidatesShared(board, owner, { ...action, pendingZone: action.alsoFrom } as MoveCardsAction, undefined, self?.cardId, ctx)
             : []
     const found =
         action.from === "fieldMagic"
@@ -181,7 +183,7 @@ export function moveCardsPayableShared(
     if (action.pick?.sameCost === true && action.from !== "fieldMagic") {
         const p = board.players[zonePid]
         const primaryZone = zoneCardsOf(p, effectiveFrom(action))
-        const alsoZone = action.alsoFrom !== undefined ? zoneCardsOf(p, action.alsoFrom) : []
+        const alsoZone = action.alsoFrom !== undefined ? zoneCardsOf(p, action.alsoFrom, self?.cardId) : []
         const counts = new Map<number, number>()
         for (const j of primaryCands) {
             const c = card(primaryZone[j]!).cost

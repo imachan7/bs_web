@@ -54,7 +54,7 @@ export function moveCardsPicksCandidates(picks: CardPick[], candsForPick: PickCa
 export function moveWithPicks(ctx: ActionCtx, action: MoveCards, candsForPick: PickCandidateFn): void {
     const { state, owner, self, sourceName, chosenCardIndex } = ctx
     const pid = action.side === "opponent" ? opponentOf(owner) : owner
-    const from = action.pendingZone !== undefined ? action.pendingZone : action.from
+    const from = action.pendingZone !== undefined && action.pendingZone !== "burst" ? action.pendingZone : action.from
     const zonePid = from === "revealed" ? (state.revealedCards?.pid ?? owner) : pid
     const zone = zoneOf(state, zonePid, from)
 
