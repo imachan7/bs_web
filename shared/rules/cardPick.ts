@@ -84,6 +84,11 @@ export function matchesPick(id: string, pick: CardPick | undefined, costOverride
         const cols = cardColorsInZone(c, zone)
         if (!pick.allColors.every((col) => cols.includes(col))) return false
     }
+    if (pick.exactColors !== undefined) {
+        const cols = cardColorsInZone(c, zone)
+        const want = [...new Set(pick.exactColors)]
+        if (cols.length !== want.length || !want.every((col) => cols.includes(col))) return false
+    }
     if (pick.onlyColor !== undefined && !isOnlyColor(cardColorsInZone(c, zone), pick.onlyColor)) return false
     // minColors は印刷色数で見る（手札で無色として扱う6色カードも「2色以上」に当たる。P18-04・Q18109）
     if (pick.minColors !== undefined && !hasAtLeastColors(c.colors, pick.minColors)) return false

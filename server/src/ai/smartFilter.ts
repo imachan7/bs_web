@@ -94,6 +94,8 @@ const DYNAMIC_FILTER_KEYS = new Set([
     "sameCostAsLast",
     "sameCostAsAnyLast",
     "maxCostAsLast",
+    "maxLv1BpOfLast",
+    "sameFamilyAsLast",
     "maxCostAsPaid",
     "sameColorAsPaid",
     "maxCostAsEventTarget",

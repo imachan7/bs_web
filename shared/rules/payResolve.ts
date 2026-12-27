@@ -1649,7 +1649,8 @@ function needsPaidSpirit(then: EffectAction): boolean {
     return (
         (then.type === "destroy" && then.budget?.atLeast === "paidCost") ||
         (then.type === "placeCores" && then.from === "paidSpirit") ||
-        (then.type === "activateBurstIgnoringCondition" && (then.filter?.maxCostAsPaid === true || then.filter?.sameColorAsPaid === true))
+        (then.type === "activateBurstIgnoringCondition" && (then.filter?.maxCostAsPaid === true || then.filter?.sameColorAsPaid === true)) ||
+        (then.type === "moveCards" && then.pick?.exactColorAsPaid === true)
     )
 }
 

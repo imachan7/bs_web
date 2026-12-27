@@ -145,6 +145,10 @@ export function matchesPick(id: string, pick: CardPick | undefined, costOverride
     const colors = cardColorsInZone(card, zone === "revealed" || zone === "trash" ? "other" : zone)
     if (pick.color !== undefined && !(Array.isArray(pick.color) ? pick.color : [pick.color]).some((c) => colors.includes(c))) return false
     if (pick.allColors !== undefined && !pick.allColors.every((c) => colors.includes(c))) return false
+    if (pick.exactColors !== undefined) {
+        const want = [...new Set(pick.exactColors)]
+        if (colors.length !== want.length || !want.every((c) => colors.includes(c))) return false
+    }
     if (pick.onlyColor !== undefined && !isOnlyColor(colors, pick.onlyColor)) return false
     // minColors は印刷色数で見る（P18-04・Q18109。shared/rules/cardPick.ts と同じ）
     if (pick.minColors !== undefined && !hasAtLeastColors(card.colors, pick.minColors)) return false
