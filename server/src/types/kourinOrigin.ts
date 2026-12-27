@@ -44,6 +44,7 @@ export type KourinOriginAddSource =
     | { from: ("hand" | "trash")[]; pick: CardPick; count: KourinOriginCount }
     | { from: "revealed"; pick: CardPick; count: KourinOriginCount } // オープンしたカードから（BS41-033）
     | { from: "milled"; pick: CardPick; count: KourinOriginCount } // 直前にデッキから破棄したカードから（SD39-008-2）
+    | { from: "deckTop"; fillTo: number } // デッキの上から煌臨元カードが fillTo 枚になるように不足分を追加（途中止め不可。FCB08-25・CB08-X05 Q13645）
 
 export type KourinOriginDest =
     | { to: "trash" } // トラッシュへ破棄

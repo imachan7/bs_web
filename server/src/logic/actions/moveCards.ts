@@ -1491,7 +1491,7 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
     }
     if ((isSummonMove(action) || action.dest === "hand") && (("picks" in action && action.picks !== undefined) || ("picksQueue" in action && action.picksQueue !== undefined))) {
         const { picks: _p, picksOptional: _po, ...rest } = action
-        const candsForPick = (p: CardPick): number[] => {
+        const candsForPick = (p: CardPick, pendingZone?: "hand" | "trash" | "tegamoto"): number[] => {
             if (action.from === "revealed") {
                 const zone = state.revealedCards
                 if (!zone) return []
@@ -1500,7 +1500,7 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
                     .filter((x) => matchesPick(x.id, p, zoneCardCostAs(state, zone.pid, getCard(x.id), "deck"), ctx.sourceCardId, state, zone.pid, self, "revealed"))
                     .map((x) => x.i)
             }
-            return moveCardCandidates(state, owner, { ...rest, pick: p } as MoveCards, ctx.targetInstanceId, ctx.sourceCardId ?? self?.cardId, self)
+            return moveCardCandidates(state, owner, { ...rest, pick: p, ...(pendingZone !== undefined ? { pendingZone } : {}) } as MoveCards, ctx.targetInstanceId, ctx.sourceCardId ?? self?.cardId, self)
         }
         moveWithPicks(ctx, action, candsForPick)
         return

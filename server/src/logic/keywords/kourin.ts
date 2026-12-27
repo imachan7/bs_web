@@ -399,7 +399,7 @@ export function doKourinByMode(
     // kourinStackInternal で重ねる手順を再開する（その回の重ね方も一緒に運ぶ）
     fireFieldEventTriggers(state, pid, "ownKourinStacking", { pid, inst: target }, undefined, undefined, undefined, {
         kourinCardId,
-        kourinKind: checked.effect.kourinKind === "normal" ? "normal" : "god",
+        kourinKind: checked.effect.kourinKind !== "normal" && checked.effect.kourinKind.type === "god" ? "god" : "normal",
     })
     if (state.winner) return "done"
     if (state.pendingChoice) {
@@ -553,8 +553,10 @@ function stackKourin(
     let paidByGodCore = false
     if (checked.effect.kourinKind !== "normal" && mode.soul === "asPrinted") {
         const coreTo = checked.effect.kourinKind.coreTo
+        const nexusNameContains = checked.effect.kourinKind.type === "kuroto" ? checked.effect.kourinKind.nexusNameContains : undefined
+        const kourinLabel = checked.effect.kourinKind.type === "kuroto" ? "《檀黎斗神煌臨》" : "《神煌臨》"
         if (typeof soulChoice === "object" && "godUseCore" in soulChoice) {
-            const godSources = godKourinSourceGrandwalkers(state, pid)
+            const godSources = godKourinSourceGrandwalkers(state, pid, nexusNameContains)
             if (godSources.length === 0) {
                 log(state, `${player.name}の${getCard(kourinCardId).name}は創界神ネクサスのコアを置けなくなったため、重ねなかった。`)
                 passFlash(state, pid)
@@ -624,7 +626,7 @@ function stackKourin(
             const soulCoreKourinBanned = timedPlayerRules(state, pid).some((r) => r.type === "forbidSoulCoreKourin")
             const place = player.soulCore?.zone === "instance" ? "field" : player.soulCore?.zone
             const canSoulBase = !soulCoreKourinBanned && place !== undefined && judgeKourinSoul(place, checked.effect.soul).ok
-            const canGod = godKourinSourceGrandwalkers(state, pid).length > 0 && godKourinDestSpirits(state, pid, kourinCardId, coreTo).length > 0
+            const canGod = godKourinSourceGrandwalkers(state, pid, nexusNameContains).length > 0 && godKourinDestSpirits(state, pid, kourinCardId, coreTo).length > 0
             if (canGod && !canSoulBase) {
                 return stackKourin(state, pid, kourinCardId, targetInstanceId, mode, passFlash, { godUseCore: true })
             }
@@ -632,7 +634,7 @@ function stackKourin(
                 suspend(state, {
                     pid,
                     kind: "option",
-                    prompt: `${getCard(kourinCardId).name}：《神煌臨》の支払い方を選んでください`,
+                    prompt: `${getCard(kourinCardId).name}：${kourinLabel}の支払い方を選んでください`,
                     candidates: [],
                     optional: false,
                     action: { type: "kourinSoulChoiceInternal", cardId: kourinCardId, targetInstanceId, mode, godStage: "payMethod" },
