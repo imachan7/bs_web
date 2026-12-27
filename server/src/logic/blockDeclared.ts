@@ -1,6 +1,7 @@
 // ブロック宣言の後に誘発する効果を1つの列にして同時発揮として解決する
 // （TIMING_CHART ＞３-2B・§0-3。2026-10-08 ユーザー確認：解決順はターンプレイヤーが選ぶ）。
 // ブロッカーの疲労による「疲労したとき」も同じ列に入れる（2026-11-03 ユーザー確認。アタック側と同じ）
+import { instKind } from "../../../shared/rules"
 import type { CardInstance, EventBurstCheck, GameState, PlayerId, ResumeFrame, TriggerRecollect } from "../type"
 import { fieldInstanceIdsOf, findBattler, getCard, opponentOf, pushResumeFrames, recollectNewTriggers, resolveInOrder } from "./GameState"
 import {
@@ -82,7 +83,7 @@ export function collectBlockTriggers(
         fieldEvent(opponentOf(pid), "anySpiritDeclaredBlock", blocker, pid, attackerId)
         fireTrigger(state, pid, blocker, "onBattleStart", "blocker", attackerId, undefined, undefined, undefined, undefined, items)
         // 自分のアルティメットがバトルしたとき（BS24-053）。ブロック側も『バトル時』と同じ地点で発火する
-        if (getCard(blocker.cardId).type === "ultimate") {
+        if (instKind(blocker) === "ultimate") {
             fireFieldEventTriggers(state, pid, "ownUltimateBattled", { pid, inst: blocker }, instColors(blocker), undefined, undefined, undefined, undefined, undefined, undefined, undefined, items)
         }
         if (hasFunsaiOnBlock(state, pid)) {

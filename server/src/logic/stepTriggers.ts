@@ -9,7 +9,7 @@ import { markPays, unpayablePayReason } from "./actions/pay"
 import type { CardInstance, EffectAction, EffectDef, GameState, KourinMode, Phase, PlayerId, ResumeFrame } from "../type"
 import { currentLevel, getCard, log, opponentOf, resolveInOrder, withWaitingEvent } from "./GameState"
 import { isWaiting, waitingEventFor } from "../../../shared/rules/waiting"
-import { effectiveBp, effectSources, fieldCandidates, hostsForWhileCombined, hostsOf, instColors, matchesTarget, nexusEffectsStopped, instHasColor, instIsVanilla, isVirtualSource, cardNameContains, cardNameIs, matchesFamilyFilter, spiritHasKeyword, instIsCombined, ownFieldOnlyColor, isTrashReturnAtStep, trashCardEffectsDisabled, zoneSpiritEffectsDisabled, battlers, battlePartnerMatchesKinds, braveHostKindMatches } from "../../../shared/rules"
+import { instKind, effectiveBp, effectSources, fieldCandidates, hostsForWhileCombined, hostsOf, instColors, matchesTarget, nexusEffectsStopped, instHasColor, instIsVanilla, isVirtualSource, cardNameContains, cardNameIs, matchesFamilyFilter, spiritHasKeyword, instIsCombined, ownFieldOnlyColor, isTrashReturnAtStep, trashCardEffectsDisabled, zoneSpiritEffectsDisabled, battlers, battlePartnerMatchesKinds, braveHostKindMatches } from "../../../shared/rules"
 import { unknownCondition } from "../../../shared/unknownCondition"
 import { canUseOpponentAttackStartMagic, offerOpponentAttackStartMagic } from "./magic/cast"
 import { applyDeclaredBursts, requestActivationConfirm, resolveAction } from "./EffectModules"
@@ -698,7 +698,7 @@ export function fireBpReachedTriggers(state: GameState): void {
 export function battleBp(state: GameState, pid: PlayerId, inst: CardInstance): number {
     const base = effectiveBp(state, pid, inst, { duringBattleCompare: true })
     // battleBpAsLevel の文面は全件「スピリット」なので、アルティメットには効かせない（#1751 BS17-023）
-    if (getCard(inst.cardId).type !== "spirit") return base
+    if (instKind(inst) !== "spirit") return base
     const level = currentLevel(inst).level
     // side:"both"（BS09-073オンザエッジ＝「スピリットすべては」）は相手の発生源からも効くので、
     // 対象の持ち主だけでなく両陣営の発生源を走査する

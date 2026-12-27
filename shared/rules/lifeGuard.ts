@@ -6,7 +6,7 @@ import type { CardInstance, EffectDef, LifeGuardDef, PlayerId } from "../../serv
 import type { Board } from "../board"
 import { card } from "../cardDb"
 import { entryActive } from "./effectStop"
-import { currentLevel, effectSources } from "./level"
+import { instKind, currentLevel, effectSources } from "./level"
 import { checkAuraCondition } from "./bp"
 import { matchesTarget } from "./targetFilter"
 import { timedPlayerRules } from "./constraints"
@@ -63,7 +63,7 @@ function appliesTo(board: Board, g: LifeGuardDef, q: LifeLossQuery): boolean {
     if (g.effectSource?.sourceTypes && !effectSourceTypeMatches(g.effectSource.sourceTypes, q.sourceType, q.extraSourceTypes)) return false
     if ((g.per === "spirit" || g.per === "spiritOrNexus") && !guardIndividual(g, q.sourceInstance)) return false
     // spiritPerAttack：バトル中だけ。減らすのがスピリット（アルティメットは対象外）でなければ当たらない
-    if (g.per === "spiritPerAttack" && (!board.battle || !q.sourceInstance || card(q.sourceInstance.cardId).type !== "spirit")) return false
+    if (g.per === "spiritPerAttack" && (!board.battle || !q.sourceInstance || instKind(q.sourceInstance) !== "spirit")) return false
     if (g.per === "sourceWhileActive" && !q.sourceInstance) return false
     // 持ち主の引き方：付与キーワード（keywordExclude）は持ち主基準で見るので、減らす側（actorPid）を渡す
     if (g.source && !(q.sourceInstance && matchesTarget(board, q.actorPid, q.sourceInstance, g.source))) return false
