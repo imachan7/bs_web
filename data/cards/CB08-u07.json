@@ -1,0 +1,96 @@
+[
+  {
+    "cardId": "CB08-021",
+    "name": "バガモンバグスター",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 3,
+    "reduction": [
+      "purple",
+      "purple",
+      "white"
+    ],
+    "family": [
+      "動玩"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 3000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "このカードがトラッシュにある間、自分のカード名：「ゲムデウスバグスター」の効果でカード名に「バグスター」/「パラド」/「ポッピー」を含むカードを ゲームから除外するとき、そのカードは2枚分としても扱う。\nLv1･Lv2･Lv3『相手によるこのスピリットの破壊時』\n自分はデッキから1枚ドローする。\nLv2･Lv3『相手によるこのスピリットの破壊時』\n自分はデッキから1枚ドローする。",
+    "effects": [
+      {
+        "id": "CB08-021-e1",
+        "kind": "trashExcludeCountAs",
+        "levels": null,
+        "zone": "trash",
+        "sourceName": "ゲムデウスバグスター",
+        "pick": {
+          "nameIncludes": [
+            "バグスター",
+            "パラド",
+            "ポッピー"
+          ]
+        },
+        "countAs": 2
+      },
+      {
+        "id": "CB08-021-e2",
+        "kind": "triggered",
+        "trigger": "onDestroy",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "condition": {
+          "selfDestroyedByOpponent": true
+        },
+        "action": {
+          "type": "draw",
+          "count": 1
+        }
+      },
+      {
+        "id": "CB08-021-e3",
+        "kind": "triggered",
+        "trigger": "onDestroy",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "separateEffect": true,
+        "condition": {
+          "selfDestroyedByOpponent": true
+        },
+        "action": {
+          "type": "draw",
+          "count": 1
+        }
+      }
+    ]
+  }
+]
