@@ -243,6 +243,7 @@ export interface PendingChoice {
                   placeSoulCoreFromReserve?: boolean
                   sokuFreeChoice?: boolean
                   extraDiscardHandIndices?: number[]
+                  extraExcludeTrashIndices?: number[]
                   payOffInstanceId?: string
                   fromTegamoto?: boolean
                   cores?: number
