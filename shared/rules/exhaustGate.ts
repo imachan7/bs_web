@@ -6,7 +6,7 @@ import { noteCoverage } from "../coverage"
 import { hasGlobalConstraint } from "./constraints"
 import { braveKindRules } from "./braveKind"
 import { entryActive } from "./effectStop"
-import { currentLevel, effectSources, instColors } from "./level"
+import { instKind, currentLevel, effectSources, instColors } from "./level"
 import { boardResistanceAgainst, continuousEffectReaches, isExhaustImmuneOnBoard } from "./resistance"
 
 // 効果による疲労の発生源。色・種別が不明な経路（無色マジック等）も undefined を明示して書く
@@ -88,7 +88,7 @@ export function heavyExhaustConversionSource(
     target: CardInstance,
     cause: ExhaustCause,
 ): CardInstance | null {
-    if (card(target.cardId).type !== "spirit") return null
+    if (instKind(target) !== "spirit") return null
     const actorPid = cause.kind === "effect" ? cause.source.actorPid : cause.kind === "cost" ? cause.actorPid : null
     if (actorPid === null || actorPid === ownerPid) return null
     for (const source of effectSources(board, actorPid)) {

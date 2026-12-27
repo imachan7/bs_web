@@ -2,7 +2,7 @@
 // （2026-10-29 ユーザー確認。docs/design/EFFECT_GATE.md §4 PR 2a）。新しい禁止はここへ足す
 import { nexusInstances, nexusKindRules } from "../../../shared/rules/grandwalker"
 import { noteCoverage } from "../../../shared/coverage"
-import { canExhaustNexus, cardHasFamily, costExhaustLocked, onlyUsableDenial, effectSources, isVanillaCard, timedPlayerRules, trashFrozen, countSpiritsWeighted, instMatchesCostFilter, matchesTarget } from "../../../shared/rules"
+import { instKind, canExhaustNexus, cardHasFamily, costExhaustLocked, onlyUsableDenial, effectSources, isVanillaCard, timedPlayerRules, trashFrozen, countSpiritsWeighted, instMatchesCostFilter, matchesTarget } from "../../../shared/rules"
 import { matchesPick } from "../../../shared/rules/cardPick"
 import { isWaiting } from "../../../shared/rules/waiting"
 import { countSummonsThisTurn, noFreeSummonForPidDenial } from "../../../shared/rules/summonGate"
@@ -290,8 +290,8 @@ export function summonConditionMet(state: GameState, pid: PlayerId, card: CardDa
                 (s) =>
                     matchesTarget(state, pid, s, filter) &&
                     // selfOnly の発生源以外のアルティメットは、全体を数える効果が無い限り数えない
-                    (countOwnUltimatesAsSpirits || getCard(s.cardId).type !== "ultimate" || selfOnlyUltimateIds.has(s.instanceId) || baseKinds.includes("ultimate")) &&
-                    (minSpiritCost === undefined || getCard(s.cardId).type === "ultimate" || instMatchesCostFilter(s, { min: minSpiritCost })),
+                    (countOwnUltimatesAsSpirits || instKind(s) !== "ultimate" || selfOnlyUltimateIds.has(s.instanceId) || baseKinds.includes("ultimate")) &&
+                    (minSpiritCost === undefined || instKind(s) === "ultimate" || instMatchesCostFilter(s, { min: minSpiritCost })),
                 undefined,
                 filter,
             )

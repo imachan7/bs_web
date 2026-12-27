@@ -17,7 +17,7 @@
 // 答えが出ればその行き先（除外）へ置かれる。勝敗決定で確認ごと消えた場合はゲーム終了が先。
 import { noteCoverage } from "../../../shared/coverage"
 import { randomId } from "../../../shared/randomId"
-import { effectSources } from "../../../shared/rules/level"
+import { instKind, effectSources } from "../../../shared/rules/level"
 import { entryActive } from "../../../shared/rules/effectStop"
 import type { CardInstance, EffectDef, GameState, PlayerId } from "../type"
 import type { ActionHandler } from "./actions/types"
@@ -76,7 +76,7 @@ export function destroyedVanishedDestination(
     inst: CardInstance,
     opts: { token: boolean; toDeckBottom: boolean; toHand: boolean },
 ): { excludedSources: DestroyedExcludedSource[]; toExcluded: boolean; braveToExcluded: boolean } {
-    const hostKind: DestroyedVanishedKind = getCard(inst.cardId).type === "brave" ? "brave" : getCard(inst.cardId).type === "ultimate" ? "ultimate" : "spirit"
+    const hostKind: DestroyedVanishedKind = getCard(inst.cardId).type === "brave" ? "brave" : instKind(inst) === "ultimate" ? "ultimate" : "spirit"
     const excludedSources = !opts.token && !opts.toDeckBottom && !opts.toHand ? destroyedVanishedExcludedSources(state, ownerPid, hostKind) : []
     return {
         excludedSources,

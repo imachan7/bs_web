@@ -2,7 +2,7 @@
 import { matchingGrandwalkers, nexusInstances, referencedNexuses } from "./rules/grandwalker"
 import { handIgnoresBan } from "./rules/handImmunity"
 import { cardSelfImmuneInZone } from "./rules/cardSelfImmunity"
-import { instColors } from "./rules/level"
+import { instKind, instColors } from "./rules/level"
 import { noteCoverage } from "./coverage"
 import { unknownCondition } from "./unknownCondition"
 // 軽減シンボル・コスト修正・マジック使用制約・無償化の判定を一本化する。
@@ -1488,7 +1488,7 @@ function activeSummoningSymbolEffects(board: Board, pid: PlayerId, cardData: Car
         const level = currentLevel(source).level
         for (const effect of card(source.cardId).effects) {
             if (effect.kind !== "symbolWhenSummoning") continue
-            if (suppressMax !== undefined && card(source.cardId).type === "spirit" && instBaseCost(source) <= suppressMax) continue
+            if (suppressMax !== undefined && instKind(source) === "spirit" && instBaseCost(source) <= suppressMax) continue
             if (!entryActive(board, pid, source, effect, level)) continue
             if (effect.fromHandOnly && !fromHand) continue
             if (effect.ownMainStepOnly && (board.phase !== "main" || board.turnPlayer !== pid)) continue

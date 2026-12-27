@@ -18,7 +18,7 @@ import {
     requestChoice,
     voidCoreToOwnTrash,
 } from "../EffectModules"
-import { coreIntakeRefused, effectiveBp, hasGlobalConstraint, isEndStepLocked, noteHeldKeyword, spiritHasKeyword, battlers, currentLevel } from "../../../../shared/rules"
+import { instKind, coreIntakeRefused, effectiveBp, hasGlobalConstraint, isEndStepLocked, noteHeldKeyword, spiritHasKeyword, battlers, currentLevel } from "../../../../shared/rules"
 import { coreRemovalAllowed } from "../../../../shared/rules/coreGate"
 import { entryActive } from "../../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../../shared/coverage"
@@ -723,7 +723,7 @@ function placeCoresLegacy(ctx: ActionCtx, inAction: PlaceCoresAction): void {
             return
         }
     }
-    if (action.to === "life" && action.from === "void" && self && getCard(self.cardId).type !== "ultimate" && spiritHasKeyword(state, owner, self, "seimei")) {
+    if (action.to === "life" && action.from === "void" && self && instKind(self) !== "ultimate" && spiritHasKeyword(state, owner, self, "seimei")) {
         const override = seimeiCoreCountOverride(state, owner)
         if (override !== null) perTarget = override
     }

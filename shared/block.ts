@@ -8,7 +8,7 @@ import type { CardInstance, CardType, Color, PlayerId } from "../server/src/type
 import type { Board } from "./board"
 import { coreRemovalAllowed, normalCoresOn } from "./rules/coreGate"
 import { exhaustBoardResistance, spiritExhaustDenial, type ExhaustCause } from "./rules/exhaustGate"
-import { instMinLevelCores } from "./rules/level"
+import { instKind, instMinLevelCores } from "./rules/level"
 import { card } from "./cardDb"
 import { COLOR_LABELS } from "../data/constants"
 import {
@@ -58,7 +58,7 @@ export function blockRequiredCount(
 ): number {
     if (!attackerInst) return 1
     let required = 1
-    const isUltimate = blocker !== undefined && card(blocker.cardId).type === "ultimate"
+    const isUltimate = blocker !== undefined && instKind(blocker) === "ultimate"
     for (const c of activeConstraints(board, attackerPid, attackerInst)) {
         if (c.type !== "blockRequiresCount") continue
         // Lv合計の形は体数が固定でない。宣言を貯める経路に入るよう2を返し、成立は blockMinLevelSum で判定する
@@ -474,7 +474,7 @@ export function canBlock(
             : null) ??
         // blockRequiresCount ultimateForbidden:true（BS46-X03・Q7524）：アルティメットでは何体いてもブロックできない
         (attackerInst !== undefined &&
-        card(blockerInst.cardId).type === "ultimate" &&
+        instKind(blockerInst) === "ultimate" &&
         activeConstraints(board, attackerPid, attackerInst).some((c) => c.type === "blockRequiresCount" && c.ultimateForbidden === true)
             ? "アルティメットではブロックできません"
             : null)
@@ -524,7 +524,7 @@ export function unblockableReason(
             }
             if (c.exceptHighestBpSpirit) {
                 // Q22724・Q22726：相手のアルティメットは不可。疲労した最高BPスピリットも母数に含める
-                if (card(blockerInst.cardId).type === "ultimate") {
+                if (instKind(blockerInst) === "ultimate") {
                     return "このスピリットは最もBPの高い相手のスピリットにしかブロックされません"
                 }
                 const oppSpirits = board.players[blockerPid].field.spirits
@@ -574,8 +574,8 @@ export function matchesDirectedAttackFilter(
     if (attacker && blockPaymentRequired(board, attacker.pid, attacker.inst, target)) {
         return "このアタッカーはブロックに支払いが必要なため指定できません"
     }
-    if (card(target.cardId).type === "ultimate" && !filter.includeUltimate) return "アルティメットは指定できません"
-    if (filter.ultimateOnly && card(target.cardId).type !== "ultimate") return "アルティメットしか指定できません"
+    if (instKind(target) === "ultimate" && !filter.includeUltimate) return "アルティメットは指定できません"
+    if (filter.ultimateOnly && instKind(target) !== "ultimate") return "アルティメットしか指定できません"
     if (filter.onlyInstanceIds && !filter.onlyInstanceIds.includes(target.instanceId)) {
         return "相手の効果により、指定されたスピリットしか指定できません"
     }

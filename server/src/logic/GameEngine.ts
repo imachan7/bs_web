@@ -82,7 +82,7 @@ import { doUseHandBurstEffect } from "./handBurstEffect"
 import { blockDestroyCandidates, blockDestroyCostOf, blockDestroyTolls, type BlockDestroyToll, blockExhaustSpiritCandidates, blockExhaustSpiritRequired, blockFieldCoreTollCount, blockMinLevelSum, blockPayCost, blockReserveToTrashCount, blockRequiredCount } from "../../../shared/block"
 import { directedAttackEffectIds } from "../../../shared/rules/attack"
 import {
-    AWAKEN_FROM_RESERVE,
+    instKind, AWAKEN_FROM_RESERVE,
     timedContentsOn,
     activeConstraintsWithSource,
     instAllCosts,
@@ -1780,7 +1780,7 @@ export function finishBlockDeclaration(
             const costAttacker = findBattler(state.players[opponentOf(pid)], state.battle.attackerInstanceId)
             for (const c of costAttacker ? timedContentsOn(state, costAttacker) : []) {
                 if (c.type !== "blockCost" || c.cost !== "lifeCoreToReserve") continue
-                if (c.ultimateOnly && getCard(declared.cardId).type !== "ultimate") continue
+                if (c.ultimateOnly && instKind(declared) !== "ultimate") continue
                 if (ansIdx < answers.length) {
                     if (answers[ansIdx] === true) soulUsed = true
                     ansIdx++
@@ -1858,7 +1858,7 @@ export function finishBlockDeclaration(
                 continue
             }
             if (c.cost === "lifeCoreToReserve" || c.cost === "lifeCoreToVoid") {
-                if (c.ultimateOnly && getCard(declared.cardId).type !== "ultimate") continue
+                if (c.ultimateOnly && instKind(declared) !== "ultimate") continue
                 const toVoid = c.cost === "lifeCoreToVoid"
                 const soulFromLife = toVoid ? false : lifeSoulAnswers?.[lifeSoulAnswerIdx++] === true
                 const { taken } = takeLifeCores(state, pid, c.count, toVoid ? "void" : "reserve", { ...(soulFromLife ? { soulFromLife: true } : {}) })

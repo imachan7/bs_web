@@ -3,7 +3,7 @@ import { matchingGrandwalkers, nexusInstances } from "../../../../shared/rules/g
 import { handGainDenial } from "../handGate"
 import { noteCoverage } from "../../../../shared/coverage"
 import { unknownCondition } from "../../../../shared/unknownCondition"
-import { battlers, hasBurstReturnToHandOnSelfDiscard, isBurstSetImmune, ownCoresTotal } from "../../../../shared/rules/level"
+import { instKind, battlers, hasBurstReturnToHandOnSelfDiscard, isBurstSetImmune, ownCoresTotal } from "../../../../shared/rules/level"
 import { requestActivationConfirm } from "../targeting"
 import { markPayConfirmed, unpayableLine } from "../actions/pay"
 import { negateBurstActivation } from "../burstNegate"
@@ -909,7 +909,7 @@ const ALL_COLORS: Color[] = ["red", "purple", "green", "white", "yellow", "blue"
 export function uHandColors(state: GameState, pid: PlayerId): Color[] {
     const colors = new Set<Color>()
     for (const source of effectSources(state, pid)) {
-        if (getCard(source.cardId).type !== "ultimate") continue
+        if (instKind(source) !== "ultimate") continue
         for (const effect of getCard(source.cardId).effects) {
             if (effect.kind !== "keyword" || effect.keyword !== "uHand" || effect.color === undefined) continue
             if (!entryActive(state, pid, source, effect, currentLevel(source).level)) continue
@@ -1116,7 +1116,7 @@ export function declareBurst(state: GameState, record: DeclaredBurst): void {
         const player = state.players[record.pid]
         const burstColors = getCard(record.cardId).colors
         for (const source of effectSources(state, record.pid)) {
-            if (getCard(source.cardId).type !== "ultimate") continue
+            if (instKind(source) !== "ultimate") continue
             for (const effect of getCard(source.cardId).effects) {
                 if (effect.kind !== "keyword" || effect.keyword !== "uHand" || effect.color === undefined) continue
                 if (effect.color !== "all" && !burstColors.includes(effect.color)) continue

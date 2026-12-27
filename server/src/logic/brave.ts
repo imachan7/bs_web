@@ -17,6 +17,7 @@ import { fireFieldEventTriggers } from "./fieldEventTriggers"
 import { resolveAction } from "./EffectModules"
 
 import {
+    instKind,
     activeConstraints,
     activeConstraintsWithSource,
     braveKeepCores,
@@ -226,7 +227,7 @@ export function separateBravesCantCombine(state: GameState): void {
             // 待機状態の合体スピリットは合体したまま（separateBravesLostCondition と同じ）
             if (isWaiting(host)) continue
             // スピリットだけ（アルティメットは対象外。B1）
-            if (getCard(host.cardId).type !== "spirit") continue
+            if (instKind(host) !== "spirit") continue
             if ((host.underCards?.length ?? 0) < 1) continue
             const cant = activeConstraintsWithSource(state, pid, host).find((e) => e.constraint.type === "cantCombine")
             if (!cant) continue
