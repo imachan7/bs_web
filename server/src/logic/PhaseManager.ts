@@ -4,7 +4,7 @@ import { clearAttacker } from "./battler"
 import { noteCoverage } from "../../../shared/coverage"
 import { unknownCondition } from "../../../shared/unknownCondition"
 import type { CardInstance, Color, EffectDefTrigger, GameState, Phase, PlayerId, TimedRecord } from "../type"
-import { consumePendingExtraTurn } from "./extraTurn"
+import { advanceTurnPlayer } from "./extraTurn"
 import { moveSoulCore, soulCoreInTrash } from "./soulCore"
 import { clearBattle, currentLevel, draw, getCard, log, opponentOf, pushResumeFrames, resolveInOrder, suspend } from "./GameState"
 import { attackStepSkippedFor, attackStepUnavailable, cardNameContains, effectActiveOn, effectSources, instColors, instIsCombined, matchesTarget, refreshBlockedByRule, refreshRestrictionsFor, refreshTrashCoreReturnBlocked, battlers } from "../../../shared/rules"
@@ -1200,8 +1200,8 @@ export function endTurn(state: GameState, from: EndTurnStage = "start"): void {
     }
 
     log(state, `${state.players[state.turnPlayer].name}はターンを終了した。`)
-    // 追加ターンの積み（extraTurnAfterThis）があれば、ターンプレイヤーは変えずに同じプレイヤーのターンをもう1回
-    if (!consumePendingExtraTurn(state)) state.turnPlayer = state.turnPlayer === "p1" ? "p2" : "p1"
+    // 追加ターンの列に積みがあれば先頭の人、無ければ最後の通常ターンプレイヤーの反対へ渡す
+    advanceTurnPlayer(state)
     state.turn += 1
     runTurnStart(state)
 }

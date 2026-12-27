@@ -2309,7 +2309,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/extraTurn.ts
 
-- `consumePendingExtraTurn`（fn）：endTurn のターン交代の直前で呼ぶ。積みがあれば1減らして true（呼び出し側はターンプレイヤーを変えずに
+- `advanceTurnPlayer`（fn）：ターン終了時に次のターンプレイヤーを決める（endTurn の末尾から呼ぶ。ターンを渡す所はここ1か所）。
 
 ## server/src/logic/fieldEventCondition.ts
 

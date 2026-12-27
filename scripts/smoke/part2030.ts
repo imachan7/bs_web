@@ -216,7 +216,7 @@ function ok(err: string | null, label: string): void {
     attachBrave(s2, "p1", host, brave)
     s2.phase = "attack"
     ok(handleAction(s2, "p1", { type: "attack", instanceId: host.instanceId }), "10thX01-e2: 合体アタックで追加ターン予約")
-    assert((s2.players.p1.pendingExtraTurns ?? 0) >= 1, "10thX01-e2: 追加ターンが予約された")
+    assert((s2.extraTurns ?? []).filter((t) => t.pid === "p1").length >= 1, "10thX01-e2: 追加ターンが予約された")
 }
 
 // 4. BS44-CP01 世界幼竜グラン・ロロ・ドラゴン（e1・P5）

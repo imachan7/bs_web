@@ -860,7 +860,7 @@ console.log("--- 10. BS46-X09 創界神ゼウス ---")
 
         assert(handleAction(state, "p1", { type: "attack", instanceId: koju.instanceId }) === null, "10c 皇獣アタック")
         assert(zeus.cores === 0, `Q29695: アタック時効果でLv2到達→ゼウス【神技：6】が発揮され6コア消費（残=${zeus.cores}）`)
-        assert(state.players.p1.pendingExtraTurns === 1, "追加ターンが1回積まれた")
+        assert((state.extraTurns ?? []).filter((t) => t.pid === "p1").length === 1, "追加ターンが1回積まれた")
         // バトル終了→エンド→追加ターン開始：メインを飛ばして直接アタックステップへ
         assert(handleAction(state, "p2", { type: "pass" }) === null, "10c p2パス")
         assert(handleAction(state, "p1", { type: "pass" }) === null, "10c p1パス")

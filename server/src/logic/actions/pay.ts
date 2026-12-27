@@ -107,8 +107,8 @@ function discardPayable(state: GameState, owner: PlayerId, action: Extract<Effec
         const p = state.players[pid]
         if (action.from === "burst") return p.burst !== null
         if (action.from === "tegamoto") {
-            if (action.count === "all" && p.tegamoto.some((id) => cardSelfImmuneInZone(state, pid, id, "tegamoto", owner))) return false
-            const tegN = p.tegamoto.filter((id) => !cardSelfImmuneInZone(state, pid, id, "tegamoto", owner)).length
+            if (action.count === "all" && p.tegamoto.some((id) => (action.pick === undefined || matchesPick(id, action.pick, undefined, undefined, state, pid)) && cardSelfImmuneInZone(state, pid, id, "tegamoto", owner))) return false
+            const tegN = p.tegamoto.filter((id) => !cardSelfImmuneInZone(state, pid, id, "tegamoto", owner) && (action.pick === undefined || matchesPick(id, action.pick, undefined, undefined, state, pid))).length
             return tegN >= (typeof action.count === "number" ? action.count : 1)
         }
         // 相手の手札が効果を受けない状態なら手札は破棄できないので「ことで」が成立しない（BS30-083-1。#968）。
