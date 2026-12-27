@@ -334,6 +334,7 @@ export function millDeck(
     // 「相手のデッキを一度に◯枚以上破棄したとき」（アリゲイド）：破棄された側の相手のフィールドから発火する。
     // eventCount には実破棄枚数を渡し、minEventCount で閾値判定する
     if (actual > 0 && !state.winner) {
+        state.lastDeckMill = { pid, cardIds: [...milled] }
         const millCauseId = cause?.sourceInstanceId ?? state.currentEffectSource?.instanceId
         fireFieldEventTriggers(state, opponentOf(pid), "opponentDeckMilled", undefined, undefined, undefined, actual, {
             byOwnEffect: byOpponent,
@@ -353,7 +354,6 @@ export function millDeck(
         }
         // ownDeckMilledの鏡：破棄された側（pid）のフィールドから発火。byOpponentSpiritEffectOnlyの判定は
         // 既存のbySpiritEffect（相手のスピリットの効果による破棄か）をそのまま使う（BS16-039）
-        state.lastDeckMill = { pid, cardIds: [...milled] }
         fireFieldEventTriggers(state, pid, "ownDeckMilled", undefined, undefined, undefined, actual, {
             bySpiritEffect: byOpponent && effectSourceTypeMatches(["spirit"], cause?.sourceType, cause?.extraSourceTypes),
             byOpponentEffect: byOpponent,

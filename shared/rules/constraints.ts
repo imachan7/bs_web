@@ -861,8 +861,9 @@ export function instAttackRequiresCoreToll(board: Board, attackerPid: PlayerId, 
 // アタック／ブロックの宣言で、その個体自身のコアをトラッシュに置く個数（attackRequiresCoreToll from:"self"・blockRequiresSelfCoreToll）。
 // 効果ごとに数える（Q4928）。既定は【装甲】などで効果が届かない個体は0（Q4927）。
 // blockIfImmune:true のときは効果を受けない個体はコアを置けないため宣言不可（blocked:true、BSC22-105・Q23613）
-function selfCoreTollCheck(board: Board, actorPid: PlayerId, inst: CardInstance, act: "attack" | "block"): { count: number; blocked: boolean } {
+function selfCoreTollCheck(board: Board, actorPid: PlayerId, inst: CardInstance, act: "attack" | "block"): { count: number; voidCount: number; blocked: boolean } {
     let count = 0
+    let voidCount = 0
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         for (const source of effectSources(board, pid)) {
             const level = currentLevel(source).level
@@ -880,20 +881,32 @@ function selfCoreTollCheck(board: Board, actorPid: PlayerId, inst: CardInstance,
                 if (!reaches) {
                     if (c.type === "attackRequiresCoreToll" && c.blockIfImmune === true) {
                         noteCoverage(effect, "globalConstraint")
-                        return { count: 0, blocked: true }
+                        return { count: 0, voidCount: 0, blocked: true }
                     }
                     continue
                 }
                 noteCoverage(effect, "globalConstraint")
-                count += c.count ?? 1
+                const n = c.count ?? 1
+                if (c.nonSoulToVoidWhen !== undefined && board.players[pid].trashCards.some((cid) => card(cid).name === c.nonSoulToVoidWhen!.ownTrashHasName)) {
+                    voidCount += n
+                } else {
+                    count += n
+                }
             }
         }
     }
-    return { count, blocked: false }
+    return { count, voidCount, blocked: false }
 }
-export const attackSelfCoreTollCheck = (board: Board, attackerPid: PlayerId, inst: CardInstance): { count: number; blocked: boolean } => selfCoreTollCheck(board, attackerPid, inst, "attack")
-export const attackSelfCoreToll = (board: Board, attackerPid: PlayerId, inst: CardInstance): number => selfCoreTollCheck(board, attackerPid, inst, "attack").count
-export const blockSelfCoreToll = (board: Board, blockerPid: PlayerId, inst: CardInstance): number => selfCoreTollCheck(board, blockerPid, inst, "block").count
+export const attackSelfCoreTollCheck = (board: Board, attackerPid: PlayerId, inst: CardInstance): { count: number; voidCount: number; blocked: boolean } => selfCoreTollCheck(board, attackerPid, inst, "attack")
+export const blockSelfCoreTollCheck = (board: Board, blockerPid: PlayerId, inst: CardInstance): { count: number; voidCount: number; blocked: boolean } => selfCoreTollCheck(board, blockerPid, inst, "block")
+export const attackSelfCoreToll = (board: Board, attackerPid: PlayerId, inst: CardInstance): number => {
+    const r = selfCoreTollCheck(board, attackerPid, inst, "attack")
+    return r.count + r.voidCount
+}
+export const blockSelfCoreToll = (board: Board, blockerPid: PlayerId, inst: CardInstance): number => {
+    const r = selfCoreTollCheck(board, blockerPid, inst, "block")
+    return r.count + r.voidCount
+}
 
 // 期間つきプレイヤールール attackBlockSelfCoreToVoidToll。
 // プレイヤーと個体の両方を対象にし、効果を受けない個体はコアをボイドに置けないため宣言不可（Q25451）

@@ -1,0 +1,1249 @@
+[
+  {
+    "cardId": "CB07-014",
+    "name": "ドーベルモン",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 4,
+    "reduction": [
+      "purple",
+      "purple",
+      "god"
+    ],
+    "family": [
+      "成熟期",
+      "剣獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "フラッシュ：\n【アクセル：コスト3(神1)】\n(この効果は手札から使用できる)\n自分の手札にある《煌臨》と系統：「究極体」を持つスピリットカード1枚を、[ソウルコア]をトラッシュに置いたものとして自分のスピリットに《煌臨》できる。\nこの効果はターンに1回しか使えず、『自分のアタックステップ』でしか使えない。\nこの効果発揮後、このカードはオープンして手元に置く。\nLv2【超進化：紫】『このスピリットのアタック時』\nこのスピリットを手札に戻すことで、手札にある系統：「完全体」を持つ紫のスピリットカード1枚を、コストを支払わずに召喚する。",
+    "effects": [
+      {
+        "id": "CB07-014-e1",
+        "kind": "handActivated",
+        "asSpiritEffect": true,
+        "timing": "flash",
+        "phase": "attack",
+        "turn": "own",
+        "cost": {
+          "pay": 3,
+          "reduction": [
+            "god"
+          ]
+        },
+        "oncePerTurnByName": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "kourinByEffect",
+              "optional": true,
+              "card": {
+                "from": [
+                  "hand"
+                ],
+                "pick": {
+                  "cardType": "spirit",
+                  "family": "究極体"
+                }
+              },
+              "target": {
+                "choose": {
+                  "kinds": [
+                    "spirit"
+                  ]
+                }
+              },
+              "soul": "treatAsPlaced",
+              "condition": "asPrinted"
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "redirectUsedMagic",
+              "to": "tegamoto"
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB07-014-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "keyword": "choshinka",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "return",
+            "to": "hand",
+            "target": "self"
+          },
+          "then": {
+            "type": "moveCards",
+            "from": "hand",
+            "dest": "summon",
+            "pay": "free",
+            "count": 1,
+            "pick": {
+              "cardType": "spirit",
+              "color": "purple",
+              "family": "完全体"
+            },
+            "summonedBy": "choshinka"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB07-016",
+    "name": "メフィスモン",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 6,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "完全体",
+      "呪鬼"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 9000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\n疲労状態の相手のスピリット1体を破壊できる。\nLv2『お互いのアタックステップ』\n相手のスピリットすべては、そのスピリットのコア1個を相手のトラッシュに置かなければ、アタック/ブロックできない。\n自分のトラッシュにカード名：「アポカリモン」がある間、この効果でトラッシュに置く、[ソウルコア]以外のコアはボイドに置かれる。",
+    "effects": [
+      {
+        "id": "CB07-016-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "rested": true
+          }
+        }
+      },
+      {
+        "id": "CB07-016-e2",
+        "kind": "globalConstraint",
+        "levels": [
+          2
+        ],
+        "phase": "attack",
+        "turn": "both",
+        "constraint": {
+          "type": "attackRequiresCoreToll",
+          "count": 1,
+          "side": "opponent",
+          "from": "self",
+          "nonSoulToVoidWhen": {
+            "ownTrashHasName": "アポカリモン"
+          }
+        }
+      },
+      {
+        "id": "CB07-016-e3",
+        "kind": "globalConstraint",
+        "levels": [
+          2
+        ],
+        "phase": "attack",
+        "turn": "both",
+        "constraint": {
+          "type": "blockRequiresSelfCoreToll",
+          "count": 1,
+          "side": "opponent",
+          "nonSoulToVoidWhen": {
+            "ownTrashHasName": "アポカリモン"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB07-042",
+    "name": "マリンエンジェモン",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 8,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue",
+      "blue",
+      "god"
+    ],
+    "family": [
+      "究極体",
+      "異合",
+      "楽族"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 9000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "自分のトラッシュに系統：「成長期」/「究極体」を持つカードがある間、セットしているこのカードは相手の効果を受けない。\n【バースト：自分のライフ減少後】\nこのターンの間、ブレイヴのコストを無視して、コスト9以下の相手のスピリットのアタックでは、自分のライフは減らない。\nこの効果発揮後、このカードをコストを支払わずに召喚する。\nLv2･Lv3『このスピリットのアタック時』\n自分のトラッシュにあるネクサスカード1枚を、コストを支払わずに配置できる。",
+    "effects": [
+      {
+        "id": "CB07-042-e1",
+        "kind": "burstSetImmunity",
+        "from": "opponent",
+        "condition": {
+          "family": [
+            "成長期",
+            "究極体"
+          ]
+        }
+      },
+      {
+        "id": "CB07-042-e2",
+        "kind": "burst",
+        "event": "ownLifeDamaged",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "timedEffect",
+              "duration": "turn",
+              "side": "opponent",
+              "all": true,
+              "filter": {
+                "kinds": [
+                  "spirit"
+                ],
+                "costIgnoringBraves": {
+                  "max": 9
+                }
+              },
+              "content": [
+                {
+                  "type": "noLifeDamage"
+                }
+              ]
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "summon",
+              "from": "burst"
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB07-042-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "moveCards",
+          "from": "trash",
+          "dest": "placeNexus",
+          "count": 1,
+          "pick": {
+            "cardType": "nexus"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB07-044",
+    "name": "デ・リーパーADR-01 ジュリ",
+    "type": "spirit",
+    "colors": [
+      "blue",
+      "purple"
+    ],
+    "cost": 3,
+    "reduction": [
+      "purple",
+      "blue"
+    ],
+    "family": [
+      "異合",
+      "冥主"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 10,
+        "bp": 17000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3\nこのスピリットは、系統：「成長期」/「成熟期」/「完全体」/「究極体」を持つ相手のスピリットの効果を受けない。\nLv2･Lv3『自分のターン』\nカード名に「リーパー」を含む自分のスピリットの「相手へのデッキ破棄効果」でスピリットカードが破棄されたとき、自分はデッキから2枚ドローする。\nその後、自分は手札1枚を破棄する。\nLv3『このスピリットのアタック時』\n相手のデッキを上から5枚破棄する。",
+    "effects": [
+      {
+        "id": "CB07-044-e1",
+        "kind": "constraint",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "constraint": {
+          "type": "immuneToEffects",
+          "from": "opponent",
+          "against": "spirit",
+          "sourceFamily": [
+            "成長期",
+            "成熟期",
+            "完全体",
+            "究極体"
+          ]
+        }
+      },
+      {
+        "id": "CB07-044-e2",
+        "kind": "fieldEvent",
+        "event": "opponentDeckMilled",
+        "levels": [
+          2,
+          3
+        ],
+        "turn": "own",
+        "byOwnEffectOnly": true,
+        "millSourceFilter": {
+          "kinds": [
+            "spirit"
+          ],
+          "nameContains": "リーパー"
+        },
+        "milledPick": {
+          "cardType": "spirit"
+        },
+        "selfMode": "source",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "draw",
+              "count": 2
+            },
+            {
+              "type": "discard",
+              "from": "hand",
+              "side": "own",
+              "count": 1
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB07-044-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "discard",
+          "from": "deck",
+          "side": "opponent",
+          "count": 5
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB07-046",
+    "name": "リーパー",
+    "type": "spirit",
+    "colors": [
+      "blue",
+      "purple"
+    ],
+    "cost": 7,
+    "reduction": [
+      "purple",
+      "blue",
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "異合",
+      "冥主"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 13000
+      },
+      {
+        "level": 3,
+        "cores": 6,
+        "bp": 16000
+      }
+    ],
+    "symbol": [
+      "blue",
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\n相手のデッキを上から8枚破棄する。\nLv2･Lv3『自分のターン』\nカード名に「リーパー」を含む自分のスピリットの「相手へのデッキ破棄効果」でカードが破棄されたとき、その中にスピリットカードがあれば、ボイドからコア2個を自分のスピリットに置く。\nブレイヴカード/ネクサスカードがあれば、相手のスピリット3体を疲労させる。\nマジックカードがあれば、その後、コスト8以下の相手のスピリット1体を破壊する。",
+    "effects": [
+      {
+        "id": "CB07-046-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "discard",
+          "from": "deck",
+          "side": "opponent",
+          "count": 8
+        }
+      },
+      {
+        "id": "CB07-046-e2",
+        "kind": "fieldEvent",
+        "event": "opponentDeckMilled",
+        "levels": [
+          2,
+          3
+        ],
+        "turn": "own",
+        "byOwnEffectOnly": true,
+        "millSourceFilter": {
+          "kinds": [
+            "spirit"
+          ],
+          "nameContains": "リーパー"
+        },
+        "selfMode": "source",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "if",
+              "cond": {
+                "count": {
+                  "lastMilled": {
+                    "cardType": "spirit"
+                  }
+                },
+                "atLeast": 1
+              },
+              "then": {
+                "type": "placeCores",
+                "from": "void",
+                "to": "spirit",
+                "count": 2
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "anyOf": [
+                  {
+                    "count": {
+                      "lastMilled": {
+                        "cardType": "brave"
+                      }
+                    },
+                    "atLeast": 1
+                  },
+                  {
+                    "count": {
+                      "lastMilled": {
+                        "cardType": "nexus"
+                      }
+                    },
+                    "atLeast": 1
+                  }
+                ]
+              },
+              "then": {
+                "type": "exhaust",
+                "count": 3
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": {
+                  "lastMilled": {
+                    "cardType": "magic"
+                  }
+                },
+                "atLeast": 1
+              },
+              "then": {
+                "type": "sequence",
+                "actions": [
+                  {
+                    "type": "settleDerived"
+                  },
+                  {
+                    "type": "destroy",
+                    "count": 1,
+                    "filter": {
+                      "cost": {
+                        "max": 8
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB07-047",
+    "name": "マザー デ・リーパー",
+    "type": "spirit",
+    "colors": [
+      "blue",
+      "purple"
+    ],
+    "cost": 10,
+    "reduction": [
+      "purple",
+      "blue",
+      "blue",
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "異合",
+      "冥主"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 13000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 16000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 20000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "相手のデッキが20枚以下の間、手札にあるこのカードをコスト1にする。\nLv1･Lv2･Lv3『自分のアタックステップ』\n自分のスピリットがブロックされたとき、お互いのデッキを上から1枚破棄する。\nその後、自分のトラッシュにあるカード名に「リーパー」を含むコスト9以下のスピリットカード1枚を、1コスト支払って召喚できる。\nLv2･Lv3『お互いのアタックステップ』\nカード名に「リーパー」を含む自分のスピリットすべてはBP比べでは破壊されず、そのスピリットが持つ最高Lvとして扱う。",
+    "effects": [
+      {
+        "id": "CB07-047-e1",
+        "kind": "costMod",
+        "levels": null,
+        "mode": "set",
+        "setTo": 1,
+        "scope": "self",
+        "condition": {
+          "deckCount": {
+            "whose": "opponent",
+            "atMost": 20
+          }
+        }
+      },
+      {
+        "id": "CB07-047-e2",
+        "kind": "fieldEvent",
+        "event": "ownSpiritBlocked",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "selfMode": "source",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "discard",
+              "from": "deck",
+              "side": "own",
+              "count": 1
+            },
+            {
+              "type": "discard",
+              "from": "deck",
+              "side": "opponent",
+              "count": 1
+            },
+            {
+              "type": "moveCards",
+              "from": "trash",
+              "dest": "summon",
+              "pay": {
+                "fixed": 1
+              },
+              "count": 1,
+              "optional": true,
+              "pick": {
+                "cardType": "spirit",
+                "nameIncludes": "リーパー",
+                "cost": {
+                  "max": 9
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB07-047-e3",
+        "kind": "constraintGrant",
+        "levels": [
+          2,
+          3
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "target": "ownAll",
+        "filter": {
+          "nameContains": "リーパー"
+        },
+        "constraint": {
+          "type": "noBpCompareDestroy"
+        }
+      },
+      {
+        "id": "CB07-047-e4",
+        "kind": "levelAs",
+        "levels": [
+          2,
+          3
+        ],
+        "phase": "attack",
+        "target": "ownSpiritsAll",
+        "nameContains": "リーパー",
+        "treatAs": "max"
+      }
+    ]
+  },
+  {
+    "cardId": "CB07-051",
+    "name": "ベヒーモス",
+    "type": "brave",
+    "colors": [
+      "purple"
+    ],
+    "cost": 5,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "魔影"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "トラッシュにあるこのカードは、系統：「究極体」を持つ自分の紫1色のスピリットが召喚されたか、入れ替わったとき、コストを支払わずに召喚できる。\nこの効果はターンに1回しか使えない。\nLv1『自分のアタックステップ』\nスピリット状態のこのブレイヴは可能なら必ずアタックする。\n合体条件：コスト6以上\n【合体中】『このスピリットのアタック時』\n相手のスピリットすべては、相手のスピリット1体を破壊しなければ、ブロックできない。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 6000
+      }
+    ],
+    "braveConditionText": "コスト6以上",
+    "braveKind": "normal",
+    "braveCondition": [
+      {
+        "minCost": 6
+      }
+    ],
+    "effects": [
+      {
+        "id": "CB07-051-e1",
+        "kind": "freeSummonFromHand",
+        "levels": null,
+        "event": "ownSpiritSummoned",
+        "pay": "free",
+        "subjectFilter": {
+          "kinds": [
+            "spirit"
+          ],
+          "family": "究極体",
+          "onlyColor": "purple"
+        },
+        "summonedBy": "any",
+        "zones": [
+          "trash"
+        ],
+        "oncePerTurnByName": true
+      },
+      {
+        "id": "CB07-051-e2",
+        "kind": "freeSummonFromHand",
+        "levels": null,
+        "event": "ownSpiritSwappedIn",
+        "pay": "free",
+        "subjectFilter": {
+          "kinds": [
+            "spirit"
+          ],
+          "family": "究極体",
+          "onlyColor": "purple"
+        },
+        "zones": [
+          "trash"
+        ],
+        "oncePerTurnByName": true
+      },
+      {
+        "id": "CB07-051-e3",
+        "kind": "constraint",
+        "levels": [
+          1
+        ],
+        "whileSpirit": true,
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "constraint": {
+          "type": "mustAttack"
+        }
+      },
+      {
+        "id": "CB07-051-e4",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1
+        ],
+        "whileCombined": true,
+        "optional": false,
+        "action": {
+          "type": "timedEffect",
+          "target": "battleAttacker",
+          "duration": "battle",
+          "content": [
+            {
+              "type": "blockCost",
+              "cost": "destroyOwnSpirit",
+              "count": 1
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB07-059",
+    "name": "ダークネスクロウ",
+    "type": "magic",
+    "colors": [
+      "purple"
+    ],
+    "cost": 5,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "系統：「究極体」を持つ自分の紫のスピリットがアタックしている間、手札にあるこのカードをコスト3にする。\nフラッシュ：\n疲労状態の相手のスピリット1体を破壊する。\nさらに、系統：「究極体」を持つ自分の紫のスピリットがいるとき、このマジックの色を無色として扱う。",
+    "effects": [
+      {
+        "id": "CB07-059-e1",
+        "kind": "costMod",
+        "levels": null,
+        "mode": "set",
+        "setTo": 3,
+        "scope": "self",
+        "condition": {
+          "ownAttackerMatches": {
+            "kinds": [
+              "spirit"
+            ],
+            "color": "purple",
+            "family": "究極体"
+          }
+        }
+      },
+      {
+        "id": "CB07-059-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "colorless": {
+          "condition": {
+            "ownSpiritMatches": {
+              "kinds": [
+                "spirit"
+              ],
+              "color": "purple",
+              "family": "究極体"
+            }
+          }
+        },
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "rested": true
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB07-X02",
+    "name": "ベルゼブモン",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 7,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "究極体",
+      "冥主",
+      "呪鬼"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 11000
+      },
+      {
+        "level": 3,
+        "cores": 7,
+        "bp": 16000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "手札にあるこのカードは、コスト3以下の自分の紫のスピリットが破壊されたとき、1コスト支払って召喚できる。\nLv1･Lv2･Lv3『このスピリットの召喚/アタック時』\n相手のスピリット/アルティメット1体のコア2個を相手のリザーブに置ける。\nこの効果で消滅したとき、自分はデッキから1枚ドローする。\nLv2･Lv3『お互いのアタックステップ』\n自分のトラッシュにある系統：「成長期」/「成熟期」/「完全体」/「究極体」を持つカード1枚につき、このスピリットの効果でリザーブに置くコアを+1個する。",
+    "effects": [
+      {
+        "id": "CB07-X02-e1",
+        "kind": "freeSummonFromHand",
+        "levels": null,
+        "event": "ownSpiritDestroyed",
+        "pay": {
+          "fixed": 1
+        },
+        "cause": {
+          "destroyed": "any",
+          "vanished": "none"
+        },
+        "zones": [
+          "hand"
+        ],
+        "filter": {
+          "kinds": [
+            "spirit"
+          ],
+          "color": "purple",
+          "cost": {
+            "max": 3
+          }
+        }
+      },
+      {
+        "id": "CB07-X02-e2a",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "removeCores",
+              "count": 2,
+              "from": [
+                "field"
+              ],
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastEmptiedSpirits",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "draw",
+                "count": 1
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB07-X02-e2b",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "removeCores",
+              "count": 2,
+              "from": [
+                "field"
+              ],
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastEmptiedSpirits",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "draw",
+                "count": 1
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB07-X02-e3",
+        "kind": "coreReturnBonus",
+        "levels": [
+          2,
+          3
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "selfOnly": true,
+        "amountCounter": {
+          "ownTrashCards": {
+            "family": [
+              "成長期",
+              "成熟期",
+              "完全体",
+              "究極体"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB07-X05",
+    "name": "ジャスティモン",
+    "type": "spirit",
+    "colors": [
+      "white",
+      "blue"
+    ],
+    "cost": 8,
+    "reduction": [
+      "white",
+      "white",
+      "blue",
+      "blue",
+      "god"
+    ],
+    "family": [
+      "究極体",
+      "機人",
+      "闘神"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 16000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": true,
+    "rarity": "X",
+    "limited": false,
+    "effect": "フラッシュ：\n【アクセル：コスト6(白3青1)】\n(この効果は手札から使用できる)\n相手のスピリット1体をデッキの下に戻す。\nさらに、『自分のアタックステップ』なら、この効果で戻したスピリットのコスト1につき、相手のデッキを上から1枚破棄する。\nこの効果発揮後、このカードはオープンして手元に置く。\n系統：「完全体」/「究極体」を持つ自分のスピリットがいるとき、手元に置かずに、1コスト支払って召喚できる。\nLv2･Lv3『このスピリットのアタック/ブロック時』\nターンに1回、このスピリットは回復する。",
+    "effects": [
+      {
+        "id": "CB07-X05-e1",
+        "kind": "handActivated",
+        "asSpiritEffect": true,
+        "timing": "flash",
+        "cost": {
+          "pay": 6,
+          "reduction": [
+            "white",
+            "white",
+            "white",
+            "blue"
+          ]
+        },
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "return",
+              "to": "deckBottom",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit"
+                ]
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "ownAttackStepNow": true
+              },
+              "then": {
+                "type": "discard",
+                "from": "deck",
+                "side": "opponent",
+                "count": 1,
+                "countCounter": "lastCost"
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "redirectUsedMagic",
+              "to": "tegamoto",
+              "after": {
+                "kind": "summonInstead",
+                "require": {
+                  "ownFieldHas": {
+                    "kinds": [
+                      "spirit"
+                    ],
+                    "family": [
+                      "完全体",
+                      "究極体"
+                    ]
+                  }
+                },
+                "pay": {
+                  "fixed": 1
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB07-X05-e2a",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "oncePerTurn": "CB07-X05-e2",
+          "then": {
+            "type": "refresh",
+            "target": "self"
+          }
+        }
+      },
+      {
+        "id": "CB07-X05-e2b",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "eventTarget": "ignore",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "oncePerTurn": "CB07-X05-e2",
+          "then": {
+            "type": "refresh",
+            "target": "self"
+          }
+        }
+      }
+    ]
+  }
+]
