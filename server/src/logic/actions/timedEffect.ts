@@ -1087,18 +1087,19 @@ function placeSymbolOrCost(ctx: Parameters<ActionHandler<"timedEffect">>[0], act
     const content = action.content.find((c): c is Extract<Content, { type: "symbolAdd" | "symbolSet" | "cost" }> =>
         c.type === "symbolAdd" || c.type === "symbolSet" || c.type === "cost")
     if (!content) return
-    if (content.type === "symbolAdd" && content.color && action.target === "self") {
-        // 発生源自身（ネクサスでもよい。26RBS01-105「このターン中、このネクサスに黄シンボル1つを追加する」）
-        if (!self) {
+    if (content.type === "symbolAdd" && content.color && (action.target === "self" || action.target === "battleAttacker")) {
+        // 発生源自身（26RBS01-105）またはアタック中の自分のスピリット/アルティメット（CB06-036-e2）
+        const fixed = action.target === "self" ? self : state.battle?.attackerInstanceId !== undefined ? battlers(state.players[owner]).find((s) => s.instanceId === state.battle?.attackerInstanceId) : undefined
+        if (!fixed) {
             log(state, `${sourceName}：シンボルを追加する対象がいなかった。`)
             return
         }
         const untilText = action.duration === "battle" ? "このバトルの間" : action.duration === "step" ? "このステップの間" : "このターンの間"
         if (content.liveCounter !== undefined) {
-            const record = { content: [content], target: { kind: "instance" as const, instanceId: self.instanceId }, until: action.duration, ownerPid: owner }
+            const record = { content: [content], target: { kind: "instance" as const, instanceId: fixed.instanceId }, until: action.duration, ownerPid: owner }
             if (typeof action.whileEntry === "object") recordWhileEntry(ctx, { ...record, whileEntry: action.whileEntry })
             else recordFrom(ctx, record)
-            log(state, `${sourceName}：${getCard(self.cardId).name}に、${untilText}${symbolLabel(content.color)}シンボルを追加する効果を付与した。`)
+            log(state, `${sourceName}：${getCard(fixed.cardId).name}に、${untilText}${symbolLabel(content.color)}シンボルを追加する効果を付与した。`)
             return
         }
         const count =
@@ -1109,10 +1110,10 @@ function placeSymbolOrCost(ctx: Parameters<ActionHandler<"timedEffect">>[0], act
             log(state, `${sourceName}：シンボルを追加しなかった。`)
             return
         }
-        const record = { content: [{ type: "symbolAdd" as const, color: content.color, count }], target: { kind: "instance" as const, instanceId: self.instanceId }, until: action.duration, ownerPid: owner }
+        const record = { content: [{ type: "symbolAdd" as const, color: content.color, count }], target: { kind: "instance" as const, instanceId: fixed.instanceId }, until: action.duration, ownerPid: owner }
         if (typeof action.whileEntry === "object") recordWhileEntry(ctx, { ...record, whileEntry: action.whileEntry })
         else recordFrom(ctx, record)
-        log(state, `${sourceName}：${getCard(self.cardId).name}に、${untilText}${symbolLabel(content.color)}シンボル${count}つを追加した。`)
+        log(state, `${sourceName}：${getCard(fixed.cardId).name}に、${untilText}${symbolLabel(content.color)}シンボル${count}つを追加した。`)
         return
     }
     if (content.type === "symbolAdd" && content.color) {
