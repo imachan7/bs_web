@@ -284,6 +284,8 @@ export function askTargetNegateIfNeeded(
                     "option",
                     [...optionLabels, "効果を受ける"],
                     targetOwnerPid,
+                    undefined,
+                    { optionCards: [...candidates.map((c) => ({ cardId: c.cardId, zone: "field" as const, note: "疲労させる" })), null] },
                 )
                 return true
             }

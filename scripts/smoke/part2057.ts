@@ -225,6 +225,7 @@ import { timedEffectComboError } from "../../server/src/logic/actions/timedEffec
         assert(s.pendingChoice?.pid === "p1", "対話：選ぶのは守る側（p1）")
         assert(s.pendingChoice?.options?.includes("効果を受ける") === true, "対話：効果を受ける選択肢もある")
         assert(s.pendingChoice?.options?.some((o) => o.includes("機人フォルセティ")) !== true, "対話：【重装甲：緑】持ちは候補に出ない")
+        assert(s.pendingChoice?.optionCards?.length === s.pendingChoice?.options?.length && s.pendingChoice?.optionCards?.[0]?.cardId === foeA.cardId && s.pendingChoice?.optionCards?.[0]?.zone === "field", "対話：候補のカードが optionCards で届く（カード名だけの選択肢にしない）")
         handleAction(s, "p1", { type: "resolveChoice", option: "疲労させる：ロクケラトプス" })
         assert(s.pendingChoice === null, "対話：再開が完了する")
         assert(s.players.p1.field.spirits.some((i) => i.instanceId === kogane.instanceId), "対話：選んだ相手を疲労させて破壊を受けない")
