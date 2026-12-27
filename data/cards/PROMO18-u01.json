@@ -2668,56 +2668,47 @@
         "levels": [
           2
         ],
-        "optional": false,
+        "optional": true,
         "action": {
-          "type": "sequence",
-          "actions": [
-            {
-              "type": "takeGrandwalkerCores",
-              "pick": {
-                "side": "own",
-                "color": "green"
-              },
-              "to": "void",
-              "count": 4,
-              "share": "spread",
-              "upTo": true
+          "type": "pay",
+          "costOnly": true,
+          "cost": {
+            "type": "takeGrandwalkerCores",
+            "pick": {
+              "side": "own",
+              "color": "green"
             },
-            {
-              "type": "if",
-              "cond": {
-                "count": "lastGrandwalkerCores",
-                "atLeast": 4
+            "to": "void",
+            "count": 4,
+            "share": "spread"
+          },
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "return",
+                "to": "hand",
+                "count": 4,
+                "filter": {
+                  "kinds": [
+                    "spirit",
+                    "ultimate"
+                  ],
+                  "rested": true
+                }
               },
-              "then": {
-                "type": "sequence",
-                "actions": [
-                  {
-                    "type": "return",
-                    "to": "hand",
-                    "count": 4,
-                    "filter": {
-                      "kinds": [
-                        "spirit",
-                        "ultimate"
-                      ],
-                      "rested": true
-                    }
-                  },
-                  {
-                    "type": "refresh",
-                    "countCounter": "lastMoved",
-                    "filter": {
-                      "kinds": [
-                        "spirit"
-                      ],
-                      "color": "green"
-                    }
-                  }
-                ]
+              {
+                "type": "refresh",
+                "countCounter": "lastMoved",
+                "filter": {
+                  "kinds": [
+                    "spirit"
+                  ],
+                  "color": "green"
+                }
               }
-            }
-          ]
+            ]
+          }
         }
       }
     ]
@@ -2818,53 +2809,44 @@
           3
         ],
         "action": {
-          "type": "sequence",
-          "actions": [
-            {
-              "type": "takeGrandwalkerCores",
-              "pick": {
-                "side": "own",
-                "color": "yellow"
-              },
-              "to": "void",
-              "count": 4,
-              "share": "spread",
-              "upTo": true
+          "type": "pay",
+          "costOnly": true,
+          "cost": {
+            "type": "takeGrandwalkerCores",
+            "pick": {
+              "side": "own",
+              "color": "yellow"
             },
-            {
-              "type": "if",
-              "cond": {
-                "count": "lastGrandwalkerCores",
-                "atLeast": 4
-              },
-              "then": {
-                "type": "timedEffect",
-                "duration": "turn",
-                "all": true,
-                "side": "opponent",
-                "content": [
-                  {
-                    "type": "bpAs",
-                    "levels": [
-                      1,
-                      2,
-                      3,
-                      4,
-                      5,
-                      6
-                    ],
-                    "amount": 1000
-                  }
+            "to": "void",
+            "count": 4,
+            "share": "spread"
+          },
+          "then": {
+            "type": "timedEffect",
+            "duration": "turn",
+            "all": true,
+            "side": "opponent",
+            "content": [
+              {
+                "type": "bpAs",
+                "levels": [
+                  1,
+                  2,
+                  3,
+                  4,
+                  5,
+                  6
                 ],
-                "filter": {
-                  "kinds": [
-                    "spirit",
-                    "ultimate"
-                  ]
-                }
+                "amount": 1000
               }
+            ],
+            "filter": {
+              "kinds": [
+                "spirit",
+                "ultimate"
+              ]
             }
-          ]
+          }
         }
       }
     ]
@@ -2916,62 +2898,53 @@
           1,
           2
         ],
-        "optional": false,
+        "optional": true,
         "action": {
-          "type": "sequence",
-          "actions": [
-            {
-              "type": "takeGrandwalkerCores",
-              "pick": {
-                "side": "own",
-                "color": "blue"
-              },
-              "to": "void",
-              "count": 4,
-              "share": "spread",
-              "upTo": true
+          "type": "pay",
+          "costOnly": true,
+          "cost": {
+            "type": "takeGrandwalkerCores",
+            "pick": {
+              "side": "own",
+              "color": "blue"
             },
-            {
-              "type": "if",
-              "cond": {
-                "count": "lastGrandwalkerCores",
-                "atLeast": 4
+            "to": "void",
+            "count": 4,
+            "share": "spread"
+          },
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "discard",
+                "from": "deck",
+                "side": "opponent",
+                "count": 10
               },
-              "then": {
-                "type": "sequence",
-                "actions": [
-                  {
+              {
+                "type": "if",
+                "cond": {
+                  "count": "opponentHand",
+                  "atLeast": 5
+                },
+                "then": {
+                  "type": "pay",
+                  "cost": {
                     "type": "discard",
-                    "from": "deck",
+                    "from": "hand",
                     "side": "opponent",
-                    "count": 10
+                    "count": "all"
                   },
-                  {
-                    "type": "if",
-                    "cond": {
-                      "count": "opponentHand",
-                      "atLeast": 5
-                    },
-                    "then": {
-                      "type": "pay",
-                      "cost": {
-                        "type": "discard",
-                        "from": "hand",
-                        "side": "opponent",
-                        "count": "all"
-                      },
-                      "then": {
-                        "type": "draw",
-                        "count": 2,
-                        "side": "opponent"
-                      },
-                      "confirmAtResolve": true
-                    }
-                  }
-                ]
+                  "then": {
+                    "type": "draw",
+                    "count": 2,
+                    "side": "opponent"
+                  },
+                  "confirmAtResolve": true
+                }
               }
-            }
-          ]
+            ]
+          }
         }
       },
       {
@@ -3765,24 +3738,21 @@
         ],
         "optional": false,
         "action": {
-          "type": "sequence",
-          "actions": [
-            {
-              "type": "moveSoulCore",
-              "from": "trash",
-              "to": "instance",
-              "target": "self"
-            },
-            {
-              "type": "directAttack",
-              "optional": true,
-              "constraint": {
-                "type": "canDirectAttack",
-                "targetFilter": "any",
-                "includeUltimate": true
-              }
+          "type": "pay",
+          "cost": {
+            "type": "moveSoulCore",
+            "from": "trash",
+            "to": "instance",
+            "target": "self"
+          },
+          "then": {
+            "type": "directAttack",
+            "constraint": {
+              "type": "canDirectAttack",
+              "targetFilter": "any",
+              "includeUltimate": true
             }
-          ]
+          }
         }
       },
       {

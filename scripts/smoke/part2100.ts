@@ -1,6 +1,6 @@
 // smoke パート2100（プロモなど30枚：LM18・P18・PB18・PX18・SJ18 の今ある部品で書ける分。docs/design/PROMO18_PLAN.md）
 // カードごとに動く場面と動かない場面を1つずつ置き、全 effects を1回は発火させる
-import { act, assert, createGame, createInstance, effectiveBp, fireFieldEventTriggers, fireSummonTrigger, fireTrigger, getCard, handleAction, placeBurst, refreshLevelAsOverrides, resolveAction, runTurnStart, summary } from "./helpers"
+import { act, assert, createGame, createInstance, effectiveBp, enableSoulCore, fireFieldEventTriggers, fireSummonTrigger, fireTrigger, getCard, handleAction, placeBurst, refreshLevelAsOverrides, resolveAction, runTurnStart, summary } from "./helpers"
 import type { CardInstance, GameState, PlayerId } from "./helpers"
 import { placeNexusOnField } from "../../server/src/logic/nexusZone"
 import { attachBrave } from "../../server/src/logic/brave"
@@ -49,6 +49,15 @@ const onField = (s: GameState, pid: PlayerId, cardId: string) =>
     [...s.players[pid].field.spirits, ...s.players[pid].field.ultimates].some((x) => x.cardId === cardId)
 const find = (s: GameState, pid: PlayerId, cardId: string) =>
     [...s.players[pid].field.spirits, ...s.players[pid].field.ultimates, ...s.players[pid].field.grandwalkers].find((x) => x.cardId === cardId)
+// 対話ありで出ている確認を全部断る。断った回数を返す（前提確認に使う）
+function declineAll(s: GameState, pid: PlayerId): number {
+    let n = 0
+    while (s.pendingChoice !== null && s.pendingChoice.pid === pid && n < 8) {
+        assert(act(s, pid, { type: "resolveChoice" }) === null, "確認を断れる")
+        n++
+    }
+    return n
+}
 
 // LM18-02 少女ドール†ジェラ・レディ†：召喚時ドロー／小界放（ヘラ）
 {
@@ -293,6 +302,14 @@ const find = (s: GameState, pid: PlayerId, cardId: string) =>
     const me2 = put(s2, "p1", "P18-03", 3, true)
     fireTrigger(s2, "p1", me2, "onAttack")
     assert(me2.isRested === true, "P18-03 重ねる相手がいなければ回復しない")
+    // P18-03-2（Q18100）：煌臨元に重ねたスピリットに置かれていたコアはリザーブへ行く
+    const s3 = game("p03-cores")
+    const me3 = put(s3, "p1", "P18-03", 3, true)
+    put(s3, "p1", VANILLA, 3)
+    const reserve0 = s3.players.p1.reserve
+    fireTrigger(s3, "p1", me3, "onAttack")
+    assert(me3.isRested === false, "P18-03-2 前提：煌臨元に重ねて回復した")
+    assert(s3.players.p1.reserve === reserve0 + 3, "P18-03-2 重ねたスピリットのコア3個がリザーブへ行く（Q18100）")
     assert(getCard("P18-03").effects.some((e) => e.kind === "kourin"), "P18-03 煌臨エントリがある")
 }
 // P18-09 夜月の歌姫リリナ：底ドロー／手札へ戻る／紫としても扱う
@@ -374,10 +391,20 @@ const find = (s: GameState, pid: PlayerId, cardId: string) =>
     assert(s.players.p2.field.spirits.length === 0 && gw.cores === 0, "PX18-03 緑創界神のコア4個をボイドへ置き疲労を手札へ")
     const s2 = game("px03-no")
     const me2 = put(s2, "p1", "PX18-03", 4)
-    put(s2, "p1", "BS45-X07", 2) // コア不足
+    const gw2 = put(s2, "p1", "BS45-X07", 2) // コア不足
     put(s2, "p2", VANILLA, 1, true)
     fireTrigger(s2, "p1", me2, "onAttack")
     assert(s2.players.p2.field.spirits.length === 1, "PX18-03 コア4個置けなければ戻さない")
+    assert(gw2.cores === 2, "PX18-03 4個置けないときは1個も置かない")
+    // 断る場面：確認を断ればコアは減らず、疲労も戻らない
+    const s3 = game("px03-decline")
+    s3.interactiveTargets = true
+    const me3 = put(s3, "p1", "PX18-03", 4)
+    const gw3 = put(s3, "p1", "BS45-X07", 4)
+    put(s3, "p2", VANILLA, 1, true)
+    fireTrigger(s3, "p1", me3, "onAttack")
+    assert(declineAll(s3, "p1") >= 1, "PX18-03 前提：払う確認が出た")
+    assert(gw3.cores === 4 && s3.players.p2.field.spirits.length === 1, "PX18-03 断ればコアを置かず戻しもしない")
 }
 // PX18-05：BP-5000×黄の数／創界神コア4個でBP1000扱い
 {
@@ -391,6 +418,30 @@ const find = (s: GameState, pid: PlayerId, cardId: string) =>
     put(s2, "p2", "LM18-G06", 1) // BP15000
     fireTrigger(s2, "p1", me2, "onAttack")
     assert(onField(s2, "p2", "LM18-G06"), "PX18-05 BP0にならなければ破壊しない")
+    // Lv2フラッシュ：黄創界神のコア4個で相手すべてのBPを1000にする／払えない・断る
+    const flashScene = (seed: string, gwCores: number, interactive: boolean) => {
+        const sc = game(seed)
+        sc.interactiveTargets = interactive
+        const m = put(sc, "p1", "PX18-05", 2) // Lv2
+        const g = put(sc, "p1", "BS46-X12", gwCores) // 創界神ラー（黄）
+        assert(getCard("BS46-X12").colors.includes("yellow"), "BS46-X12 は黄の創界神")
+        const foe = put(sc, "p2", "LM18-G06", 1) // BP15000
+        sc.phase = "attack"
+        assert(act(sc, "p1", { type: "attack", instanceId: m.instanceId }) === null, "PX18-05 起動の前提アタック")
+        if (sc.priorityPlayer === "p2") handleAction(sc, "p2", { type: "pass" })
+        return { sc, m, g, foe }
+    }
+    const ok = flashScene("px05-flash", 4, false)
+    assert(handleAction(ok.sc, "p1", { type: "activateAbility", instanceId: ok.m.instanceId, effectId: "PX18-05-e2" }) === null, "PX18-05 Lv2フラッシュを起動できる")
+    assert(ok.g.cores === 0 && effectiveBp(ok.sc, "p2", ok.foe) < 1000, "PX18-05 コア4個をボイドへ置き相手のBPを1000にする")
+    const poor = flashScene("px05-poor", 3, false)
+    handleAction(poor.sc, "p1", { type: "activateAbility", instanceId: poor.m.instanceId, effectId: "PX18-05-e2" })
+    assert(poor.g.cores === 3 && effectiveBp(poor.sc, "p2", poor.foe) === 10000, "PX18-05 4個置けないときは1個も置かずBPも変えない")
+    // 断る場面：起動は任意なので、フラッシュで起動せずパスすれば何も起きない（上の ok と同じ盤面で起動できることが前提）
+    const dec = flashScene("px05-decline", 4, false)
+    assert(dec.g.cores === 4 && effectiveBp(dec.sc, "p2", dec.foe) === 10000, "PX18-05 前提：コア4個を払える盤面")
+    assert(handleAction(dec.sc, "p1", { type: "pass" }) === null, "PX18-05 起動せずパスできる")
+    assert(dec.g.cores === 4 && effectiveBp(dec.sc, "p2", dec.foe) === 10000, "PX18-05 断れば（起動しなければ）コアを置かずBPも変えない")
 }
 // PX18-06：創界神コア4個で破棄＋手札破棄／ブレイヴ込みコスト5以下2体破壊
 {
@@ -411,6 +462,20 @@ const find = (s: GameState, pid: PlayerId, cardId: string) =>
     put(s2, "p2", VANILLA, 1)
     fireTrigger(s2, "p1", me2, "onAttack")
     assert(s2.players.p2.field.spirits.length === 1, "PX18-06 Lv1では破壊効果は発揮しない")
+    // 払えない場面：青創界神のコアが3個では1個も置かず破棄もしない
+    const s3 = game("px06-poor")
+    const me3 = put(s3, "p1", "PX18-06", 1) // Lv1（破壊効果と分ける）
+    const gw3 = put(s3, "p1", "BS45-X09", 3)
+    fireTrigger(s3, "p1", me3, "onAttack")
+    assert(gw3.cores === 3 && s3.players.p2.trashCards.length === 0, "PX18-06 4個置けないときは1個も置かず破棄もしない")
+    // 断る場面
+    const s4 = game("px06-decline")
+    s4.interactiveTargets = true
+    const me4 = put(s4, "p1", "PX18-06", 1)
+    const gw4 = put(s4, "p1", "BS45-X09", 4)
+    fireTrigger(s4, "p1", me4, "onAttack")
+    assert(declineAll(s4, "p1") >= 1, "PX18-06 前提：払う確認が出た")
+    assert(gw4.cores === 4 && s4.players.p2.trashCards.length === 0, "PX18-06 断ればコアを置かず破棄もしない")
 }
 // SJ18-04：煌臨／旋風／バトル終了時コア払って回復＋ライフ
 {
@@ -471,9 +536,27 @@ const find = (s: GameState, pid: PlayerId, cardId: string) =>
 {
     const s = game("sj10")
     const me = put(s, "p1", "SJ18-10", 1)
+    put(s, "p2", VANILLA, 1)
+    enableSoulCore(s)
     fireTrigger(s, "p1", me, "onAttack")
-    assert(me.cores === 1, "SJ18-10 トラッシュにソウルコアが無ければ移動しない")
+    assert(me.cores === 1 && s.pendingChoice === null, "SJ18-10 トラッシュにソウルコアが無ければ移動も指定もしない")
     assert(getCard("SJ18-10").effects.some((e) => e.kind === "kourin"), "SJ18-10 煌臨エントリがある")
+    // 両方行う場面：トラッシュのソウルコアがこのスピリットへ移る
+    const s2 = game("sj10-pay")
+    const me2 = put(s2, "p1", "SJ18-10", 1)
+    put(s2, "p2", VANILLA, 1)
+    enableSoulCore(s2, { zone: "trash" })
+    fireTrigger(s2, "p1", me2, "onAttack")
+    assert(me2.soulCoreOn === true, "SJ18-10 トラッシュのソウルコアをこのスピリットに置く")
+    // 断る場面：断ればソウルコアはトラッシュのまま
+    const s3 = game("sj10-decline")
+    s3.interactiveTargets = true
+    const me3 = put(s3, "p1", "SJ18-10", 1)
+    put(s3, "p2", VANILLA, 1)
+    enableSoulCore(s3, { zone: "trash" })
+    fireTrigger(s3, "p1", me3, "onAttack")
+    assert(declineAll(s3, "p1") >= 1, "SJ18-10 前提：払う確認が出た")
+    assert(me3.soulCoreOn !== true && (s3.players.p1.soulCore as { zone: string }).zone === "trash", "SJ18-10 断ればソウルコアも動かず指定もしない")
 }
 // fieldEvent 3件（神域・ライフ減少・ダブルヒット）を実際に発火させる
 {
@@ -527,7 +610,7 @@ const find = (s: GameState, pid: PlayerId, cardId: string) =>
     for (const [cardId, hostId, phase] of cases) {
         const s = game(`kourin-${cardId}`)
         s.phase = phase
-        s.players.p1.soulCore = { zone: "reserve" }
+        enableSoulCore(s)
         const host = put(s, "p1", hostId, 3)
         s.players.p1.hand = [cardId]
         if (phase === "attack") {
@@ -539,7 +622,7 @@ const find = (s: GameState, pid: PlayerId, cardId: string) =>
     }
     const s = game("kourin-no")
     s.phase = "attack"
-    s.players.p1.soulCore = { zone: "reserve" }
+    enableSoulCore(s)
     const host = put(s, "p1", VANILLA, 1)
     s.players.p1.hand = ["SJ18-01"] // 皇獣コスト6以上が必要
     assert(handleAction(s, "p1", { type: "kourin", handIndex: 0, targetInstanceId: host.instanceId }) !== null, "SJ18-01 条件に合わない相手には煌臨できない")
