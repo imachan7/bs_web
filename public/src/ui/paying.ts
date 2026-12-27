@@ -7,6 +7,10 @@ import { canPayNexusCostByMill, canPayNexusCostByReserveOneCore, canPaySummonCos
 import { battlers, flashHandSummonKind, flashSummonPayableInstanceIds, isSokuHandSummon, isSoulSokuSummon, hasKeyword, minLevelCores, placedCoresForSummon, sokuPayableInstanceIds, summonLevelCostBonus, summonLv1Lock, summonMinCores, handSizeOf, payAssistCandidates } from "../../../shared/rules"
 import { master } from "../renderer"
 import { oppReservePayAllowance } from "../../../shared/rules/oppReservePay"
+import { changeOppReservePayAllowance } from "../../../shared/rules/handAbilityCost"
+import { isChangeEntry } from "../../../shared/rules/targetFilter"
+import { matchesPick } from "../../../shared/rules/cardPick"
+import { isTrashCardProtected } from "../../../shared/rules/level"
 
 // 支払いに使える自分のフィールドのコア総数（スピリット/ネクサス上）。
 // 【神速】召喚のときは基礎ルールでリザーブのみのため、sokuPaySourceGrant が許可した対象だけ数える
@@ -227,6 +231,7 @@ export interface PayingState {
     // 代替コスト（コア以外での支払い）。1つにつきコスト1が減る
     discardHandIndices: number[] // 破棄する手札のindex（BS08ビクティム。スピリット召喚のみ）
     extraDiscardHandIndices?: number[] // kind:"summonExtraDiscard"（X13-12）の追加コストで破棄する手札のindex
+    extraExcludeTrashIndices?: number[] // kind:"summonExtraExclude"（CB06-041）の追加コストでゲームから除外するトラッシュのindex
     millPay: number // デッキ破棄で払う枚数（BS04栄光の表彰台。ネクサス配置のみ）
     reserveOneCorePay?: boolean // BS42-095：リザーブのコア1個をトラッシュに置いて配置（ネクサス配置のみ）
     // kind:"payAssistByExhaust"（BS16-021）：疲労させて召喚コストの一部を肩代わりする自分のスピリット
@@ -394,13 +399,17 @@ export function payingOppReserveMax(view: GameView, paying: PayingState): number
         paying.forBraveKeep !== undefined ||
         paying.forDetachBraveInstanceId !== undefined ||
         paying.forHandBurst === true ||
-        paying.forHandAbility !== undefined ||
         paying.altSummonNexusInstanceIds !== undefined ||
         paying.payAllCost !== undefined
     ) return 0
     const cardId = payingCardId(view, paying)
     if (cardId === undefined) return 0
     const card = master(cardId)
+    if (paying.forHandAbility !== undefined) {
+        const eff = card.effects.find((e) => e.kind === "handActivated" && e.id === paying.forHandAbility!.effectId)
+        if (!eff || eff.kind !== "handActivated" || !isChangeEntry(eff)) return 0
+        return Math.min(changeOppReservePayAllowance(view, view.you, card), payingStageNeeds(view, paying).cost)
+    }
     if (card.type !== "spirit" && card.type !== "brave" && card.type !== "ultimate") return 0
     if (isSoulSokuSummon(view, view.you, cardId)) return 0
     return Math.min(oppReservePayAllowance(view, view.you, card), payingStageNeeds(view, paying).cost)
@@ -513,4 +522,15 @@ export function summonExtraDiscardPlan(view: GameView, card: CardData, exceptInd
     const eligible = (view.players[view.you].hand ?? []).flatMap((id, i) =>
         i !== exceptIndex && (cardType === undefined || master(id).type === cardType) ? [i] : [])
     return { count, eligible }
+}
+
+// 召喚の追加コストでトラッシュからゲームから除外するカード（kind:"summonExtraExclude"：CB06-041）
+export function summonExtraExcludePlan(view: GameView, card: CardData, reservedTrashIndices?: readonly number[]): { count: number; eligible: number[] } | null {
+    const extra = card.effects.find((e) => e.kind === "summonExtraExclude")
+    if (extra === undefined || extra.kind !== "summonExtraExclude") return null
+    const reserved = new Set(reservedTrashIndices ?? [])
+    const trash = view.players[view.you].trashCards
+    const eligible = trash.flatMap((id, i) =>
+        !reserved.has(i) && !isTrashCardProtected(id, view, view.you, view.you) && matchesPick(id, extra.pick, undefined, card.cardId, view, view.you) ? [i] : [])
+    return { count: extra.count, eligible }
 }

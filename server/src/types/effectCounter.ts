@@ -17,6 +17,7 @@ export type EffectCounter =
     | "ownSpiritsCostTotal" // 自分のスピリット/アルティメットの印刷コストの合計（合体中のブレイヴは含まない）
     | { ownFieldCostTotal: TargetFilter } // 絞り込みに合う自分のスピリット/アルティメットの今のコスト合計（Q5587）
     | "ownHand" // 自分の手札枚数（IfCond count「自分の手札が4枚以下なら」。26RBS01-107 ほか）
+    | "ownDeck" // 自分のデッキの残枚数（state.players[owner].deck.length。CB08-010・CB08-X02）
     | "ownSetBursts" // 自分のセットしているバーストの枚数（0 か 1。召喚条件「自分のバーストがセットされている」用。BS38-049）
     | "topKourinOriginCost" // このスピリット（self）の1番上の煌臨元カードのコスト（無ければ0。G46-22・BS46-X05）
     | "lastDestroyedChimei" // 直前に破壊したカードの【地鳴】で指定された枚数（効果で増えたぶん込み。26RBS01-125）
@@ -33,6 +34,8 @@ export type EffectCounter =
     | "selfBp" // このスピリット（self）自身の実効BP（selfがnullなら0。26RBS02-012「このスピリットのBP10000につき」は div と組む）
     | { keishoExcludedFamily: string[] } // 直近の《継召》で除外したカードのうち、系統のどれかが配列に含まれる枚数（カードデータの静的な系統で判定。26RBS03-X01「系統：「紅雲」/「煉翼」を持つカードのEXシンボル1つにつき」。EXシンボル持ちはシンボル1つなので枚数＝EXシンボル数）
     | "ownNexuses" // 自分のネクサス数
+    | "ownAllFieldCards" // 自分のフィールドにあるカードの総枚数（FCB08-24・Q13642。煌臨元・セット中バースト除く）
+    | "bothAllFieldCards" // お互いのフィールドにあるカードの総枚数（FCB08-24・Q13658。煌臨元・セット中バースト除く）
     | "restedEnemyNexuses" // 持ち主から見た相手フィールドの疲労状態のネクサス数（BS09-080エグゾーストネクサス）
     | "ownRestedNexuses" // 自分の疲労状態のネクサス数（【強襲】がネクサスを疲労させるため。BS07ネクサスアタック）
     | "allNexuses" // 両者のネクサス数の合計
@@ -64,6 +67,7 @@ export type EffectCounter =
     | { grandwalkerCores: GrandwalkerPick } // 条件に合う創界神ネクサス上のコアの合計数（G46-2・BS46-010）
     | "lastEmptiedSpirits" // 直前の removeCores の解決でコアが0個になった体数（logic/record.ts）
     | { lastTargetBp: true } // 直前に指定（designate）した個体の今の BP。bp の amountCounter として置くとき、指定した個体の instanceId を { bpOfInstance } に束縛し直す（timedEffect の target:"self"）
+    | { ownAttackerBp: TargetFilter } // アタック中の自分の個体で filter に合うものがあればその実効BP、なければ0（CB08-076）
     | "imajinPartnerBp" // 異魔神ブレイヴのもう片方の枠に合体しているスピリットの今の実効 BP（PB16-DD01 光魔神。timedEffect の target:"self" で { bpOfInstance } に束縛し直す）
     | { bpOfInstance: string } // 指定した個体の今の実効 BP（計算のたびに数え直す。場を離れたら 0）。AuraCounter と同じ
     | "lastBp" // 直前に疲労させた個体の実効BP（logic/record.ts）

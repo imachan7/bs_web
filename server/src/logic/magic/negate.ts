@@ -616,6 +616,8 @@ function resumeHandUseAfterDecline(state: GameState, casterPid: PlayerId, cardId
                 undefined,
                 undefined,
                 true,
+                undefined,
+                handUse.extraExcludeTrashIndices,
             )
             return
         }

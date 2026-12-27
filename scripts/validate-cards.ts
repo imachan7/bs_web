@@ -669,7 +669,8 @@ function checkCostSetEffects(
                     "ownAttackerMatches" in e.condition ||
                     "grandwalkers" in e.condition ||
                     "keywordSpirit" in e.condition ||
-                    "deckCount" in e.condition)
+                    "deckCount" in e.condition ||
+                    "ownFieldMagics" in e.condition)
             )
         ) {
             add(
@@ -948,7 +949,7 @@ function checkFilterAxes(
             if (src && dest) {
                 if (src["from"] === "kourinOrigin") {
                     bad =
-                        !["self", "ownAll", "eventTarget"].includes(String(src["host"])) ||
+                        !["self", "ownAll", "anyField", "eventTarget"].includes(String(src["host"])) ||
                         typeof src["pick"] !== "object" || src["pick"] === null ||
                         !["choose", "top", "bottom"].includes(String(src["position"])) ||
                         !validCount(src["count"] as Record<string, unknown> | undefined) ||
@@ -2446,7 +2447,7 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
                     const keys = Object.keys(t as Record<string, unknown>)
                     if (keys.length === 0) add(id, `${label} の項が空`)
                     for (const k of keys) {
-                        if (!["family", "kind", "minCost", "maxCost", "minSymbols", "symbolColor", "color", "cardName", "vanilla", "keyword"].includes(k)) add(id, `${label} に未知のキー: ${k}`)
+                        if (!["family", "familyAll", "kind", "minCost", "maxCost", "minSymbols", "symbolColor", "color", "cardName", "vanilla", "keyword"].includes(k)) add(id, `${label} に未知のキー: ${k}`)
                     }
                 }
             }
@@ -2644,7 +2645,7 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
             if (e.kind === "freeSummonFromHand" && e.event === "ownFieldMagicPlaced" && (typeof (e as { typeTag?: unknown }).typeTag !== "string" || !Array.isArray((e as { zones?: unknown }).zones) || (e as { uniqueByName?: unknown }).uniqueByName !== true)) {
                 add(id, `freeSummonFromHand event:"ownFieldMagicPlaced" の typeTag / zones / uniqueByName:true が未指定: ${String(e.id)}`)
             }
-            if (e.kind === "freeSummonFromHand" && e.event !== "ownLifeLost" && e.event !== "ownSpiritDestroyed" && (e.cause !== undefined || e.condition !== undefined || (e.phaseTurn !== undefined && e.event !== "opponentBattlerSummonedOrKourined"))) {
+            if (e.kind === "freeSummonFromHand" && e.event !== "ownLifeLost" && e.event !== "ownSpiritDestroyed" && (e.cause !== undefined || e.condition !== undefined || (e.phaseTurn !== undefined && e.event !== "opponentBattlerSummonedOrKourined" && e.event !== "anyChangeResolved"))) {
                 add(id, `freeSummonFromHand の cause / phaseTurn / condition は対応 event 限定: ${String(e.id)}`)
             }
             if (e.kind === "freeSummonFromHand" && e.event === "ownSpiritDestroyed" && (e.phaseTurn !== undefined || e.condition !== undefined)) {

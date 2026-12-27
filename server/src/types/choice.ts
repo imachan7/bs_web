@@ -243,6 +243,7 @@ export interface PendingChoice {
                   placeSoulCoreFromReserve?: boolean
                   sokuFreeChoice?: boolean
                   extraDiscardHandIndices?: number[]
+                  extraExcludeTrashIndices?: number[]
                   payOffInstanceId?: string
                   fromTegamoto?: boolean
                   cores?: number
@@ -814,6 +815,7 @@ export interface PendingChoice {
     }
     kagemusha?: KagemushaResume // 場の付け替え＋手札の【影武者】の確認・追加提示・順番決定の選択待ち（action は解決しない）
     coreRemoveRedirect?: CoreRemoveRedirectResume // コア除去の対象指定し直し（targetRedirect to:"summonedAndRedesignate"。BS47-033 F47-4）の召喚確認・指定し直しの選択待ち（action は解決しない）
+    targetProtect?: TargetProtectResume // 対象保護召喚（kind:"targetProtectSummon"。FCB07-11・CB07-050 グラニ）の召喚確認・保護対象選択の選択待ち（action は解決しない）
     actorPid?: PlayerId // action を「誰の効果として」解決するか。省略時は pid（選択者自身）。
     // **選択者と実行者が別**のケースで使う（BS02-012 ケンドラゴス：相手に色を選ばせて、破壊は発生源の持ち主の効果として行う）
     selfInstanceId: string | null // 発生源スピリット（self の復元用）
@@ -1131,6 +1133,14 @@ export type ResumeFrame =
           beforeSpiritIds: string[] // 召喚前の holder の field.spirits の instanceId 一覧（召喚した個体を見つけるため）
           summonedCardId: string
       }
+    | {
+          // 対象保護召喚（FCB07-11・CB07-050 グラニ）：手札からの召喚が終わったら、守るスピリット1体を選んで耐性を付与し元の効果へ再入する
+          kind: "targetProtectStep"
+          resume: TargetProtectResume
+          cardId: string
+          effectId: string
+          beforeFieldCount: number // 召喚前の holder の spirits+combinedBraves 数（召喚が成立したかを確認する）
+      }
 
 // 場の付け替え＋手札の【影武者】の選択待ち（TARGET_REDIRECT.md §1・Q959）。
 // choose＝場の付け替えと手札の影武者を1回の確認に並べて選ぶ／addMore＝影武者の追加提示／order＝複数枚提示時のターンプレイヤーによる順番決定／freePay＝天守ドッグ等の疲労による無償召喚の確認。
@@ -1214,3 +1224,32 @@ export type CoreRemoveRedirectProgress =
           summonedId?: string
       }
     | { offered: true; allSide?: PlayerId; summonedId?: string }
+
+// 対象保護召喚（kind:"targetProtectSummon"。FCB07-11・CB07-050 グラニ・Q21003〜Q21009）の選択待ち
+export type TargetProtectResume = {
+    holder: PlayerId
+    actorPid: PlayerId
+    selfInstanceId: string | null
+    originalIds: string[]
+    originalTargetInstanceId?: string
+    action: EffectAction
+    effectId?: string
+    effectDefId?: string
+    burst?: { pid: PlayerId; cardId: string }
+    flashEffect?: true
+    sourceCardId?: string
+    effectSource?: PendingChoice["effectSource"]
+    recordScope?: string
+    waitingEvent?: string
+} & (
+    | {
+          stage: "offer"
+          offers: { label: string; cardId: string; effectId: string; matchingTargetIds: string[] }[]
+      }
+    | {
+          stage: "pickTarget"
+          cardId: string
+          effectId: string
+          matchingTargetIds: string[]
+      }
+)

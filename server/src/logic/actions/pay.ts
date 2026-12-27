@@ -48,6 +48,7 @@ import { fieldCoresSpendable, moveCardCandidates, moveCardsPayable } from "./mov
 import { moveSoulCoreDestinationCandidates, moveSoulCoreFromFilterOk, swapLifeSoulCoreWithSelfCoreAllowed } from "./soulCoreEffects"
 import { fuuinDenial } from "../keywords/fuuinGate"
 import { usableGrandwalkerDomains, usableGrandwalkerSkills, withSkillActivated } from "../grandwalker/skill"
+import { grandwalkerDomainCandidates, grandwalkerSkillCandidates } from "../grandwalker/payCandidates"
 import { canPayFreeSummonSurcharge } from "../summonSurcharge"
 import { payConfirmText } from "./payConfirm"
 import { combineOwnBraveFilteredCandidates, combineOwnBraveHostIds } from "./braveActions"
@@ -1435,50 +1436,6 @@ export function markPayConfirmed(action: EffectAction): EffectAction {
 
 export function markGrandwalkerCoresTreatedAsPaid(action: EffectAction): EffectAction {
     return markPays(action, { confirmed: true, grandwalkerCoresTreatedAsPaid: true }, true)
-}
-
-// takeGrandwalkerCores(share:"one") → useGrandwalkerSkill の組で、コアを移動した**あと**の Lv で発揮できる【神技】が1つ以上ある創界神ネクサス（BS44-CP01・Q7301〜Q7304）
-function grandwalkerSkillCandidates(
-    state: GameState,
-    owner: PlayerId,
-    self: CardInstance | null,
-    cost: Extract<EffectAction, { type: "takeGrandwalkerCores" }>,
-    srcType?: CardType,
-): CardInstance[] {
-    if (cost.to === "self" && (self === null || coreIntakeRefused(self))) return []
-    const need = cost.count === "all" ? 1 : cost.countCounter !== undefined ? countedAmount(state, owner, self, cost.count, cost.countCounter, srcType) : cost.count
-    if (need <= 0) return []
-    return matchingGrandwalkers(state, owner, cost.pick)
-        .filter((m) => m.pid === owner)
-        .filter((m) => {
-            const takeable = grandwalkerTakeableCores(state, m.pid, m.inst, cost.to, owner)
-            const delta = cost.count === "all" ? takeable : need
-            return takeable >= need && usableGrandwalkerSkills(state, owner, m.inst, delta, canPayResolve).length > 0
-        })
-        .map((m) => m.inst)
-}
-
-// takeGrandwalkerCores(share:"one") → useGrandwalkerDomain の組で、コアを移動したあとの Lv で発揮できる【神域】がある創界神ネクサス（FP18-1）
-function grandwalkerDomainCandidates(
-    state: GameState,
-    owner: PlayerId,
-    self: CardInstance | null,
-    cost: Extract<EffectAction, { type: "takeGrandwalkerCores" }>,
-    domainAction: Extract<EffectAction, { type: "useGrandwalkerDomain" }>,
-    eventTargetId: string | undefined,
-    srcType?: CardType,
-): CardInstance[] {
-    if (cost.to === "self" && (self === null || coreIntakeRefused(self))) return []
-    const need = cost.count === "all" ? 1 : cost.countCounter !== undefined ? countedAmount(state, owner, self, cost.count, cost.countCounter, srcType) : cost.count
-    if (need <= 0) return []
-    return matchingGrandwalkers(state, owner, cost.pick)
-        .filter((m) => m.pid === owner)
-        .filter((m) => {
-            const takeable = grandwalkerTakeableCores(state, m.pid, m.inst, cost.to, owner)
-            const delta = cost.count === "all" ? takeable : need
-            return takeable >= need && usableGrandwalkerDomains(state, owner, m.inst, delta, domainAction, eventTargetId, canPayResolve).length > 0
-        })
-        .map((m) => m.inst)
 }
 
 // 発生源（sourceCardId）が team を持つ効果の「Nコスト支払う」を、疲労して肩代わりできるネクサス（〔重複不可〕なので回復状態の先頭の1つだけ）

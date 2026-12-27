@@ -1,5 +1,6 @@
 // 効果文の「〜1つにつき」「〜の数」を数える（EffectModules.ts から切り出し。使う側は従来どおり EffectModules から import できる）
 import { matchingGrandwalkers, referencedNexuses } from "../../../shared/rules/grandwalker"
+import { countAllFieldCards } from "../../../shared/rules/allFieldCards"
 import { isTrashWaiting } from "../../../shared/rules/waiting"
 import { noteCoverage } from "../../../shared/coverage"
 import { chimeiBase, chimeiBonus } from "./keywords/chimei"
@@ -36,6 +37,7 @@ export function countEffectCounter(
     if (counter === "opponentHandPlusTegamoto") return state.players[opp].hand.length + state.players[opp].tegamoto.length
     if (counter === "opponentTegamoto") return state.players[opp].tegamoto.length
     if (counter === "ownHand") return state.players[owner].hand.length
+    if (counter === "ownDeck") return state.players[owner].deck.length
     if (counter === "ownSetBursts") return state.players[owner].burstSet ? 1 : 0
     if (counter === "topKourinOriginCost") return self?.kourinOrigins?.[0] ? getCard(self.kourinOrigins[0]).cost : 0
     if (counter === "ownSpiritsCostTotal") return battlers(state.players[owner]).reduce((n, s) => n + getCard(s.cardId).cost, 0)
@@ -81,6 +83,8 @@ export function countEffectCounter(
     if (counter === "boundCount") return 0
     if (counter === "selfBraveCount") return self?.braveRefs?.length ?? 0
     if (counter === "ownNexuses") return countNexusesWeighted(state, owner, undefined, sourceType)
+    if (counter === "ownAllFieldCards") return countAllFieldCards(state, owner)
+    if (counter === "bothAllFieldCards") return countAllFieldCards(state, "p1") + countAllFieldCards(state, "p2")
     if (typeof counter === "object" && "waitingEventSubjects" in counter) {
         if (!Array.isArray(counter.waitingEventSubjects)) return 0
         if (counter.vanished === true) return counter.waitingEventSubjects.length
@@ -399,6 +403,13 @@ export function countEffectCounter(
     }
     // timedEffect の target:"self" は置くときに束縛するので、ここへ来るのは解決時に1回だけ数える経路（countOnce など）
     if ("lastTargetBp" in counter) return countEffectCounter(state, owner, self, "lastBp", sourceType)
+    if ("ownAttackerBp" in counter) {
+        const atkId = state.battle?.attackerInstanceId
+        if (atkId === undefined) return 0
+        const filter = counter.ownAttackerBp as unknown as ResolvedTargetFilter
+        const atk = fieldCandidates(state.players[owner], filter).find((s) => s.instanceId === atkId)
+        return atk !== undefined && matchesTarget(state, owner, atk, filter, self?.instanceId) ? effectiveBp(state, owner, atk) : 0
+    }
     if ("bpOfInstance" in counter) return countAuraCounter(state, owner, counter)
     if ("kidoBurstRemovedOpponentSpirits" in counter) {
         const id = counter.kidoBurstRemovedOpponentSpirits

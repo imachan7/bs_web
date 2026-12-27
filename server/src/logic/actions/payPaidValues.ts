@@ -15,6 +15,7 @@ export function needsPaidSpirit(then: EffectAction): boolean {
     return (then.type === "destroy" && (then.budget?.atLeast === "paidCost" || (then.budget?.by === "bp" && then.budget.fromPaidBp === true))) ||
         (then.type === "placeCores" && then.from === "paidSpirit") ||
         (then.type === "activateBurstIgnoringCondition" && (then.filter?.maxCostAsPaid === true || then.filter?.sameColorAsPaid === true)) ||
+        (then.type === "moveCards" && then.pick?.exactColorAsPaid === true) ||
         (then.type === "timedEffect" && then.content.some((c) => c.type === "playerRule" && c.rule.type === "cantUseMagicForPid" && c.rule.colors === "paid"))
 }
 
@@ -40,6 +41,10 @@ export function bindPaidValues(then: EffectAction, paid: { cost: number; bp: num
                 ...(sameColorAsPaid === true ? { color: paid.colors } : {}),
             },
         }
+    }
+    if (then.type === "moveCards" && then.pick?.exactColorAsPaid === true) {
+        const { exactColorAsPaid: _e, ...rest } = then.pick
+        return { ...then, pick: { ...rest, exactColors: [...paid.colors] } }
     }
     if (then.type === "timedEffect" && then.content.some((c) => c.type === "playerRule" && c.rule.type === "cantUseMagicForPid" && c.rule.colors === "paid")) {
         return {

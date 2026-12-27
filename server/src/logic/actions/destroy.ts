@@ -136,9 +136,12 @@ export function enemyDestroyCandidatesForPay(
     const srcInst = selfInstanceId ? (findInstanceAnywhere(state, selfInstanceId) ?? undefined) : undefined
     const srcCardId = srcInst?.cardId
     const filter = { ...(action.filter ?? {}) } as unknown as ResolvedTargetFilter
-    // 使用可否の判定でも解決時と同じく maxCostPer を cost.max に足す（足さないと対象なし扱いになる。BS18-083）
+    // 使用可否の判定でも解決時と同じく maxCostPer・maxBpPer を上限に足す（足さないと対象なし扱いになる。BS18-083・CB08-076）
     if (action.filter?.maxCostPer && filter.cost?.max !== undefined) {
         filter.cost = { ...filter.cost, max: filter.cost.max + action.filter.maxCostPer.amount * countEffectCounter(state, owner, null, action.filter.maxCostPer.counter, srcType) }
+    }
+    if (action.filter?.maxBpPer && filter.maxBp !== undefined) {
+        filter.maxBp += action.filter.maxBpPer.amount * countEffectCounter(state, owner, srcInst ?? null, action.filter.maxBpPer.counter, srcType)
     }
     if (action.filter?.sameLevelAsSource) {
         const src = selfInstanceId ? [...state.players.p1.field.spirits, ...state.players.p2.field.spirits].find((s) => s.instanceId === selfInstanceId) : undefined
@@ -267,11 +270,27 @@ function addToSelfAfter(ctx: ActionCtx, action: DestroyAction, targetPid: Player
 
 const destroyHandler = (ctx: ActionCtx, action: Counted<DestroyAction>): void => {
     const { state, owner, opp, self, sourceName, srcColors, srcType, targetInstanceId, chosenOption } = ctx
-    // maxCostAsLast は最初の入りで数値に解く。1体ずつ選ぶ再入では先に破壊したカードが lastMoved を書き換えるため（BS23-075）
-    const firstMoved = action.filter?.maxCostAsLast ? lastMovedOf(state)[0] : undefined
+    // maxCostAsLast・maxLv1BpOfLast・sameFamilyAsLast は最初の入りで値に解く。1体ずつ選ぶ再入では先に破壊したカードが lastMoved を書き換えるため（BS23-075・CB07-056・CB07-050）
+    const firstMoved = (action.filter?.maxCostAsLast || action.filter?.maxLv1BpOfLast || action.filter?.sameFamilyAsLast) ? lastMovedOf(state)[0] : undefined
     if (firstMoved !== undefined) {
-        const { maxCostAsLast: _m, ...f } = action.filter!
-        action = { ...action, filter: { ...f, cost: { ...f.cost, max: getCard(firstMoved).cost } } }
+        const card = getCard(firstMoved)
+        const f = { ...action.filter! }
+        if (f.maxCostAsLast) {
+            delete f.maxCostAsLast
+            f.cost = { ...f.cost, max: card.cost }
+        }
+        if (f.maxLv1BpOfLast) {
+            const lv1 = card.levels.find((l) => l.level === 1)
+            if (lv1) {
+                delete f.maxLv1BpOfLast
+                f.maxBp = lv1.bp
+            }
+        }
+        if (f.sameFamilyAsLast && card.family.length > 0) {
+            delete f.sameFamilyAsLast
+            f.family = card.family
+        }
+        action = { ...action, filter: f }
     }
     // 後続の動作へ印を持ち越さないよう、この破壊だけのコピーに付ける
     const marks: Partial<DestroyContext> = {
@@ -279,7 +298,7 @@ const destroyHandler = (ctx: ActionCtx, action: Counted<DestroyAction>): void =>
         ...(action.suppressOwnEffects ? { suppressOwnEffects: true as const } : {}),
         ...(action.braveCantRemain ? { braveCantRemain: true as const } : {}),
         ...(action.forbidOpponentDestroyBurst ? { forbidOpponentDestroyBurst: true as const } : {}),
-        ...(action.destroyRedirect ? { destroyRedirect: action.destroyRedirect } : {}),
+        ...(action.destroyRedirect ? { destroyRedirect: action.destroyRedirect } : action.voidNonSoulCoreIfOpponent !== undefined ? { destroyRedirect: { kind: "voidNonSoulCoreIfOpponent" as const, count: action.voidNonSoulCoreIfOpponent, actorPid: owner } } : {}),
         ...(action.summonBottomKourinOriginOnLeave ? { summonBottomKourinOriginOnLeave: action.summonBottomKourinOriginOnLeave } : {}),
         ...(action.bpZeroDestroy || action.filter?.maxBp === 0 ? { byBpZero: true as const } : {}),
         ...(action.remainRestedIfFilter ? { remainRestedIfFilter: action.remainRestedIfFilter } : {}),
@@ -428,7 +447,9 @@ const destroyHandler = (ctx: ActionCtx, action: Counted<DestroyAction>): void =>
             const highest = filter.highestCost === true
             delete filter.highestCost
             delete filter.lowestCost
-            const pool = pickEnemyCandidates(state, opp, Infinity, (s) => !isTrashWaiting(s) && matchesTarget(state, opp, s, filter, self?.instanceId), srcColors, srcType, "other", filter)
+            const pool = action.anySide
+                ? pickAnySideCandidates(state, owner, (s) => !isTrashWaiting(s) && matchesTarget(state, state.players[owner].field.spirits.includes(s) ? owner : opp, s, filter, self?.instanceId), srcColors, srcType, "other", filter, armorIgnore)
+                : pickEnemyCandidates(state, opp, Infinity, (s) => !isTrashWaiting(s) && matchesTarget(state, opp, s, filter, self?.instanceId), srcColors, srcType, "other", filter)
             const edge = costEdge(pool, highest)
             if (edge !== undefined) filter.cost = { ...(filter.cost ?? {}), min: edge, max: edge }
         }
@@ -1816,6 +1837,7 @@ const destroyRecordedHandler: ActionHandler<"destroy"> = (ctx, action) => {
         ...(action.summonBottomKourinOriginOnLeave ? { summonBottomKourinOriginOnLeave: action.summonBottomKourinOriginOnLeave } : {}),
         ...(action.suppressOnDestroy || action.suppressOwnEffects ? { suppressOnDestroy: true as const } : {}),
         ...(action.suppressOwnEffects ? { suppressOwnEffects: true as const } : {}),
+        ...(action.bpZeroDestroy || action.filter?.maxBp === 0 ? { byBpZero: true as const } : {}),
     }
     const dCtx = Object.keys(extraMarks).length > 0 ? { ...ctx.destroyContext, ...extraMarks } : ctx.destroyContext
     const dActionCtx = dCtx === ctx.destroyContext ? ctx : { ...ctx, destroyContext: dCtx }

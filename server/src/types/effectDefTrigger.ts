@@ -60,7 +60,20 @@ export type EffectDefTrigger =
       }
     | {
           id: string
-          kind: "handDrawStepBonus" // 手札にあるこのカードは、持ち主のドローステップのドローの前にこのカードを破棄することでドローを1枚増やせる（任意。枚数ぶんそれぞれ。Q4758・Q4763：ドローの後には破棄できない）
+          kind: "tegamotoStepSummon" // FCB08-23（CB08-X01-2）：手元にある間、指定ステップ開始時に条件を満たせば無償召喚できる
+          levels: null
+          step: "start" | "attack" | "end"
+          turn: "own" | "opponent" | "both"
+          condition?: { anySpiritMatches: ResolvedTargetFilter }
+          optional: true
+      }
+    | {
+          id: string
+          kind: "handDrawStepBonus" // 手札にあるこのカードは、持ち主のドローステップのドローの前にこのカードを破棄（または手元に置く：dest:"tegamoto"）することでドローを1枚増やせる（任意。枚数ぶんそれぞれ。Q4758・Q4763・Q13633〜Q13636）
+          dest?: "trash" | "tegamoto" // 省略時は "trash"（既存動作）
+          asDrawStepBonus?: true // true のとき効果ドローではなくドローステップのドロー枚数を +1 する（Q13634）
+          discardAfter?: number // ドロー後に破棄する手札枚数（asDrawStepBonus と併用：Q13636）
+          discardMinHand?: number // ドロー後の手札がこの枚数以上のときだけ discardAfter を適用する（CB08-X01-1：4枚以上）
       }
     | {
           id: string
@@ -1031,6 +1044,15 @@ export type EffectDefTrigger =
       }
     | {
           id: string
+          kind: "trashReturnOnFieldMagicPlaced" // トラッシュにあるこのカード自身の効果：自分のフィールドに placedPick に合うマジックカードが置かれたとき手札に戻せる（任意。FCB08-16・CB08-064-e1。Q13616：同名複数あってもターン1）
+          levels: null
+          placedPick: CardPick
+          optional: true
+          oncePerTurn: true
+          onceScope: "name"
+      }
+    | {
+          id: string
           kind: "summonKourinOriginsOnLeave" // 場を離れるとき（待機中の誘発と「残る」が全部終わり、カードを動かす直前）に煌臨元カードを無償召喚する（BS40-X02。KOURIN.md §5）
           scope: "host"
           levels: number[]
@@ -1057,12 +1079,31 @@ export type EffectDefTrigger =
       }
     | {
           id: string
+          kind: "onSelfChangeSwapTarget" // FCB08-8（CB08-036-1・CB08-037-1）：【チェンジ】の入れ替え対象に指定されたとき、手札に戻る前に割り込んで解決する（Q13566・Q13567）
+          levels: number[]
+          changeCardPick: CardPick
+          action: EffectAction
+          altAction?: { whenChangeCard: CardPick; action: EffectAction }
+      }
+    | {
+          id: string
           kind: "beforeOnKourinOpen" // 『このスピリットの煌臨時』効果を発揮するとき、その効果発揮前に自分のデッキを上から openCount 枚オープンし、その『煌臨時』効果が指定するカード（revealHandGroups.groups）を各1枚ずつ手札に加え、残りを破棄できる（FC1-6。CB01-055。Q23717・Q23718）
           levels: number[] | null
           phaseTurn: { phase: Phase; turn: "own" | "opponent" | "both" }
           subjectFilter: ResolvedTargetFilter
           openCount: number
           optional: true
+      }
+    | {
+          id: string
+          kind: "targetProtectSummon" // 自分のスピリットが相手の効果の対象になるとき、手札のこのカードをコストを支払って召喚することで、このターンの間そのスピリット1体に耐性を付与する（対象の変更はしない。FCB07-11・CB07-050 グラニ・Q21003〜Q21009）
+          levels: null
+          targetFilter: ResolvedTargetFilter
+          pay: { fixed: number }
+          grant: (
+              | { type: "effectIndestructible"; by: "opponent" | "any" }
+              | { type: "effectUnbounceable"; by: "opponent" | "any"; to: ("hand" | "deck")[] }
+          )[]
       }
 
 // ── reviveOnDestroy の scope×軸 許可表（#1268 項目10）──────────────────

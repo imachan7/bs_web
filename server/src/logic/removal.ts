@@ -1160,7 +1160,7 @@ export function commitPendingDestruction(
     const rawDestroyRedirect = commitContext?.destroyRedirect
     let destroyRedirect: typeof rawDestroyRedirect
     if (rawDestroyRedirect !== undefined) {
-        if (rawDestroyRedirect.kind === "coresToVoidByLevel" || rawDestroyRedirect.kind === "toDeckBottom" || rawDestroyRedirect.kind === "coresToTrash") {
+        if (rawDestroyRedirect.kind === "coresToVoidByLevel" || rawDestroyRedirect.kind === "toDeckBottom" || rawDestroyRedirect.kind === "coresToTrash" || rawDestroyRedirect.kind === "voidNonSoulCoreIfOpponent") {
             destroyRedirect = rawDestroyRedirect
         } else {
             const msg = `想定外の destroyRedirect: ${String((rawDestroyRedirect as { kind?: unknown }).kind)}`
@@ -1320,6 +1320,12 @@ export function commitPendingDestruction(
     // F60（BSC24-X03-2）：破壊されたスピリットのLvと同じ数だけ通常コアをボイドへ。ソウルコアは上でリザーブ等へ退避済み
     if (destroyRedirect?.kind === "coresToVoidByLevel" && inst.cores > 0) {
         const voidCores = Math.min(inst.cores, levelAtDestroy)
+        inst.cores -= voidCores
+        if (voidCores > 0) log(state, `破壊された${getCard(inst.cardId).name}のコア${voidCores}個はボイドに置かれた。`)
+    }
+    // FCB08-24（CB08-X04-2）：破壊した相手のスピリットのソウルコア以外のコアN個をボイドへ。ソウルコアは上で退避済み
+    if (destroyRedirect?.kind === "voidNonSoulCoreIfOpponent" && ownerPid !== destroyRedirect.actorPid && inst.cores > 0) {
+        const voidCores = Math.min(inst.cores, destroyRedirect.count)
         inst.cores -= voidCores
         if (voidCores > 0) log(state, `破壊された${getCard(inst.cardId).name}のコア${voidCores}個はボイドに置かれた。`)
     }

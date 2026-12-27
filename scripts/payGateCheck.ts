@@ -47,6 +47,7 @@ const GATE_KINDS = new Set([
     "oracleDeployReplace", // grandwalker/oracle.ts が対話ありで「トラッシュに置かずコア2個を置く／トラッシュに置く／置かない」の3択を必ず出す（BS45-088）
     "lifeDamageDeckMillGuard", // tegamotoLifeGuard.ts がデッキ枚数不足なら聞かず、払えるときだけ確認を必ず出し、断れる（BS35-X04）
     "keywordRevealCostMod", // openedBy.ts（resolveKeywordRevealCostMod）がソウルコアありのときだけ対話で確認を必ず出し、断れる（BSC28-051）
+    "targetProtectSummon", // targetProtectSummon.ts が手札から1コスト支払って召喚するかを対話で必ず聞き、召喚成功時だけ耐性を与える（FCB07-11・CB07-050 グラニ）
     "kourin",
     "kourinSoulByHandDiscard", // stackKourin が払い方（通常／手札破棄）と破棄する手札を対話で必ず聞く（BS43-002）
     "summonPrelude", // 召喚前の選択は支払いシートで対象を選んだ時点が確認（0個も選べる。BSC26-018） // 《煌臨》はプレイヤーが手札のカードと煌臨元を選んで実行する操作そのものが支払い確認になる
@@ -61,7 +62,6 @@ const GATE_PARAMS = ["payCost", "costDestroyOwnSpiritSameCost", "costSkipCoreSte
 // 確認を出さないのが正しいもの・「ことで」がコストの意味でないもの
 const VERIFIED: Record<string, string> = {
     "BS44-X07": "「ことで」は【神技：2】の中。【神技】はまだ作っていない（card-notes.json に未実装と書いてある）。作ったらこの行を消す",
-    "CB08-075": "1つ目の「ことで」は Lv1･Lv2 フラッシュの peekOpponentBurst。起動 pay の共有判定（#1529）未対応のため未実装（card-notes.json に記載）。対応したらこの行を消す",
     "BS42-060": "「ことで」は煌臨時・アタック時の moveKourinOrigin（optional:true。トラッシュの天霊を煌臨元カードとして追加するか対話では必ず聞き、断ればブロック不可は付かない）。pay の moveKourinOrigin は煌臨元から動かす形専用で、追加する形は sequence＋if lastMoved で書く",
     "BS31-088": "2つ目の「ことで」は trashSummonGrant（トラッシュからの召喚の付与）で、払うかは summonFromTrash アクションを選んだ時点で決まる（F8。#1138）",
     "BSC20-006": "「ことで」は flashSummonFromTrash（トラッシュにあるカード自身のフラッシュ召喚）で、払うかは summonFromTrash アクションを選んだ時点で決まる（N1。BS31-088 と同じ）",

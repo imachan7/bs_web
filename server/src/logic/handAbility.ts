@@ -32,28 +32,34 @@ export function doUseHandAbility(
     paySources?: PaySource[],
     paySoulCoreFromReserve?: boolean,
     fromTrash?: boolean,
+    oppReserveCores?: number,
+    fromTegamoto?: boolean,
 ): string | null {
-    const error = validateUseHandAbility(state, pid, handIndex, effectId, paySources, paySoulCoreFromReserve, fromTrash)
+    const error = validateUseHandAbility(state, pid, handIndex, effectId, paySources, paySoulCoreFromReserve, fromTrash, oppReserveCores, fromTegamoto)
     if (error) return error
 
     const player = state.players[pid]
-    const zone = fromTrash ? "trash" : "hand"
-    const cardId = fromTrash ? player.trashCards[handIndex] : player.hand[handIndex]
-    if (cardId === undefined) return fromTrash ? "トラッシュにカードがありません" : "手札にカードがありません"
+    const zone = fromTrash ? "trash" : fromTegamoto ? "tegamoto" : "hand"
+    const cardId = fromTrash ? player.trashCards[handIndex] : fromTegamoto ? player.tegamoto[handIndex] : player.hand[handIndex]
+    if (cardId === undefined) return fromTrash ? "トラッシュにカードがありません" : fromTegamoto ? "手元にカードがありません" : "手札にカードがありません"
     const card = getCard(cardId)
-    const effect =
-        accelOf(state, pid, cardId, zone).find((e) => e.id === effectId) ??
-        (!fromTrash
-            ? card.effects.find(
-                  (e): e is Extract<EffectDef, { kind: "handActivated" }> =>
-                      e.kind === "handActivated" && (!("pay" in e.cost) || isChangeEntry(e)) && e.id === effectId,
-              )
-            : undefined)
+    const effect = fromTegamoto
+        ? card.effects.find(
+              (e): e is Extract<EffectDef, { kind: "handActivated" }> =>
+                  e.kind === "handActivated" && isChangeEntry(e) && e.id === effectId,
+          )
+        : accelOf(state, pid, cardId, zone).find((e) => e.id === effectId) ??
+          (!fromTrash
+              ? card.effects.find(
+                    (e): e is Extract<EffectDef, { kind: "handActivated" }> =>
+                        e.kind === "handActivated" && (!("pay" in e.cost) || isChangeEntry(e)) && e.id === effectId,
+                )
+              : undefined)
     if (!effect) return "効果が見つかりません"
     noteCoverage(effect, "handActivated")
 
     if ("discardSelf" in effect.cost) {
-        if (!fromTrash) payHandCardUseTax(state, pid)
+        if (zone === "hand") payHandCardUseTax(state, pid)
         if (effect.oncePerTurnByName) recordOncePerTurnByName(state, pid, card.name, effect.timing)
         player.hand.splice(handIndex, 1)
         player.trashCards.push(cardId)
@@ -66,7 +72,7 @@ export function doUseHandAbility(
     }
 
     if ("present" in effect.cost) {
-        if (!fromTrash) payHandCardUseTax(state, pid)
+        if (zone === "hand") payHandCardUseTax(state, pid)
         if (effect.oncePerTurnByName) recordOncePerTurnByName(state, pid, card.name, effect.timing)
         const kw = effect.keyword !== undefined ? `【${KEYWORD_REGISTRY[effect.keyword].label}】` : "効果"
         log(state, `${player.name}は手札の${card.name}を提示し、${kw}を発揮した。`)
@@ -80,13 +86,13 @@ export function doUseHandAbility(
 
     if ("pay" in effect.cost) {
         if (effect.action.type === "change") {
-            if (!fromTrash) payHandCardUseTax(state, pid)
+            if (zone === "hand") payHandCardUseTax(state, pid)
             if (effect.oncePerTurnByName) recordOncePerTurnByName(state, pid, card.name, effect.timing)
             runChangeUse(
                 state,
                 pid,
-                { from: "hand", pay: "printed", swapMode: "normal" },
-                { cardId, effect, index: handIndex, paySources, paySoulCoreFromReserve, passFlash },
+                { from: fromTegamoto ? "tegamoto" : "hand", pay: "printed", swapMode: "normal" },
+                { cardId, effect, index: handIndex, paySources, paySoulCoreFromReserve, oppReserveCores, passFlash },
             )
             return null
         }

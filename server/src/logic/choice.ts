@@ -88,6 +88,7 @@ import { resumeBattleCompare, resumeBattleResolution, resumeLifeDamageResolution
 import { newRecordScope, recordTargets } from "./record"
 import { levelStillMet, sourceAtLevels } from "./levelRecheck"
 import { resolveKagemushaChoice, runKagemushaStep } from "./kagemusha"
+import { resolveTargetProtectChoice, runTargetProtectStep } from "./targetProtectSummon"
 import { resolveCoreRemoveRedirectChoice, runCoreRemoveRedirectStep } from "./coreRemoveRedirect"
 import { resolveZeroCounterChoice } from "./zeroCounter"
 import { applyActionTaxNegateChoice, declineActionTaxNegateChoice } from "./actionTaxNegate"
@@ -801,6 +802,13 @@ function resolveChoiceInner(
 
     if (pending.kagemusha) {
         const err = resolveKagemushaChoice(state, pending, option)
+        if (err) return err
+        if (state.winner) return null
+        return finishChoiceResolution(state, pending.pid)
+    }
+
+    if (pending.targetProtect) {
+        const err = resolveTargetProtectChoice(state, pending, option, instanceId)
         if (err) return err
         if (state.winner) return null
         return finishChoiceResolution(state, pending.pid)
@@ -1668,6 +1676,10 @@ function drainResumeStack(state: GameState, pid: PlayerId): string | null {
         }
         if (frame.kind === "coreRemoveRedirectStep") {
             runCoreRemoveRedirectStep(state, frame)
+            continue
+        }
+        if (frame.kind === "targetProtectStep") {
+            runTargetProtectStep(state, frame)
             continue
         }
         // ターンやステップを先へ進める前に、宣言されたバーストを適用する（誘発が選択待ちで止まった後の続き。

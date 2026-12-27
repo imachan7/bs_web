@@ -134,6 +134,7 @@ export function submitPaying(): void {
             placeSoulCoreFromReserve: pay.placeSoulCore === true,
             ...(pay.exReductionTrashIndices && pay.exReductionTrashIndices.length > 0 ? { exReductionTrashIndices: pay.exReductionTrashIndices } : {}),
             ...(pay.extraDiscardHandIndices && pay.extraDiscardHandIndices.length > 0 ? { extraDiscardHandIndices: pay.extraDiscardHandIndices } : {}),
+            ...(pay.extraExcludeTrashIndices && pay.extraExcludeTrashIndices.length > 0 ? { extraExcludeTrashIndices: pay.extraExcludeTrashIndices } : {}),
         })
         ui.paying = null
         return
@@ -163,6 +164,7 @@ export function submitPaying(): void {
             effectId: pay.forHandAbility.effectId,
             ...(paySources.length > 0 ? { paySources } : {}),
             ...(pay.useSoulCore === true ? { paySoulCoreFromReserve: true } : {}),
+            ...(payingOppReserveMax(view, pay) > 0 || (pay.oppReserveCores ?? 0) > 0 ? { oppReserveCores: pay.oppReserveCores ?? 0 } : {}),
         })
         ui.paying = null
         return
@@ -204,6 +206,7 @@ export function submitPaying(): void {
         pay.extraDiscardHandIndices && pay.extraDiscardHandIndices.length > 0 ? pay.extraDiscardHandIndices : undefined,
         pay.reserveOneCorePay === true ? true : undefined,
         pay.payAllCost,
+        pay.extraExcludeTrashIndices && pay.extraExcludeTrashIndices.length > 0 ? pay.extraExcludeTrashIndices : undefined,
     )
     ui.paying = null
 }

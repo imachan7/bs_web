@@ -215,6 +215,7 @@ export type EffectDefSelfSummon =
           pay: EffectPay
           subjectFilter: ResolvedTargetFilter
           zones: ("hand" | "trash" | "tegamoto")[]
+          fromZone?: "hand" // 「手札から入れ替わったとき」の絞り込み（CB06-074）。省略時は手札/トラッシュどちらの入れ替えでも誘発
           uniqueByName?: true
           oncePerTurnByName?: true // 「この効果はターンに1回しか使えない」（同名カード単位。ownSpiritSummoned と枠を共有。CB07-051・Q21010）
           keywordActivatedFilter?: never
@@ -373,6 +374,31 @@ export type EffectDefSelfSummon =
           event: "opponentKourinEffectResolved"
           pay: EffectPay
           cost: { kind: "returnOpponentSpiritToHand" }
+          keywordActivatedFilter?: never
+          zones?: never
+          attackerFilter?: never
+          returnAttackerAsCost?: never
+          oncePerEvent?: never
+          filter?: never
+          byOpponent?: never
+          alsoOnReturnByOpponent?: never
+          byOpponentSpirit?: never
+          phase?: never
+          turn?: never
+          magicPick?: never
+          then?: never
+          reviveDestroyedIfName?: never
+          reviveAllDestroyedOwn?: never
+          uniqueByName?: never
+      }
+    | {
+          // FCB08-2（CB08-014）：お互いのアタックステップに、お互いの【チェンジ】の効果発揮後、手札から召喚できる
+          id: string
+          kind: "freeSummonFromHand"
+          levels: null
+          event: "anyChangeResolved"
+          phaseTurn: { phase: Phase; turn: "own" | "opponent" | "both" }
+          pay: EffectPay
           keywordActivatedFilter?: never
           zones?: never
           attackerFilter?: never

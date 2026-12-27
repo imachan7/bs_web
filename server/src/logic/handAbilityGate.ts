@@ -5,9 +5,11 @@ import { presentHandAbilityDenial } from "../../../shared/rules/presentHandAbili
 import { accelUseTaxDenial, reserveTaxPayDenial } from "./effectTax"
 import type { GameState, PaySource, PlayerId } from "../type"
 import { getCard } from "./GameState"
-import { accelNeedsCostDenial, accelOf, canDiscardHand, handAccelUseDenial, handCardBanned, zoneSpiritEffectsDisabled } from "../../../shared/rules"
+import { accelNeedsCostDenial, accelOf, canDiscardHand, handAccelUseDenial, handCardBanned, tegamotoCardsBanned, zoneSpiritEffectsDisabled } from "../../../shared/rules"
+import { tegamotoGrantedAllows } from "../../../shared/rules/tegamotoUseGrant"
 import { oncePerTurnByNameDenial } from "../../../shared/rules/magicUse"
 import { handAbilityEffectiveCost } from "../../../shared/cost"
+import { changeOppReservePayAmount, validateChangeOppReserve } from "../../../shared/rules/handAbilityCost"
 import { handAbilityTimingError } from "../../../shared/magicTiming"
 import { validatePaySources } from "./RuleValidator"
 
@@ -20,23 +22,31 @@ export function validateUseHandAbility(
     paySources?: PaySource[],
     paySoulCoreFromReserve?: boolean,
     fromTrash?: boolean,
+    oppReserveCores?: number,
+    fromTegamoto?: boolean,
 ): string | null {
     const player = state.players[pid]
-    const zone = fromTrash ? "trash" : "hand"
-    const cardId = fromTrash ? player.trashCards[handIndex] : player.hand[handIndex]
-    if (cardId === undefined) return fromTrash ? "トラッシュにカードがありません" : "手札にカードがありません"
-    if (!fromTrash) {
+    const zone = fromTrash ? "trash" : fromTegamoto ? "tegamoto" : "hand"
+    const cardId = fromTrash ? player.trashCards[handIndex] : fromTegamoto ? player.tegamoto[handIndex] : player.hand[handIndex]
+    if (cardId === undefined) return fromTrash ? "トラッシュにカードがありません" : fromTegamoto ? "手元にカードがありません" : "手札にカードがありません"
+    if (fromTegamoto) {
+        const banned = tegamotoCardsBanned(state, pid, cardId)
+        if (banned) return banned
+    } else if (!fromTrash) {
         const banned = handCardBanned(state, pid, cardId)
         if (banned) return banned
     }
     const card = getCard(cardId)
-    const accelDenial = handAccelUseDenial(state, pid, card, zone)
+    const accelDenial = fromTegamoto ? null : handAccelUseDenial(state, pid, card, zone)
     if (accelDenial) return accelDenial
-    const effect =
-        accelOf(state, pid, cardId, zone).find((e) => e.id === effectId) ??
-        (!fromTrash && !zoneSpiritEffectsDisabled(state, cardId)
-            ? card.effects.find((e) => e.kind === "handActivated" && (!("pay" in e.cost) || isChangeEntry(e)) && e.id === effectId)
-            : undefined)
+    const effect = fromTegamoto
+        ? !zoneSpiritEffectsDisabled(state, cardId) && tegamotoGrantedAllows(state, pid, cardId, "change")
+            ? card.effects.find((e) => e.kind === "handActivated" && isChangeEntry(e) && e.id === effectId)
+            : undefined
+        : accelOf(state, pid, cardId, zone).find((e) => e.id === effectId) ??
+          (!fromTrash && !zoneSpiritEffectsDisabled(state, cardId)
+              ? card.effects.find((e) => e.kind === "handActivated" && (!("pay" in e.cost) || isChangeEntry(e)) && e.id === effectId)
+              : undefined)
     if (!effect || effect.kind !== "handActivated") return "その効果は使用できません"
     if (effect.phase !== undefined && state.phase !== effect.phase) return "このステップでは使用できません"
     if ((effect.turn === "own" && state.turnPlayer !== pid) || (effect.turn === "opponent" && state.turnPlayer === pid)) return "このターンでは使用できません"
@@ -53,26 +63,28 @@ export function validateUseHandAbility(
     if (timingError) return timingError
     if ("discardSelf" in effect.cost) {
         if (!canDiscardHand(state, pid)) return "手札を破棄できません"
-        return fromTrash ? null : handCardUseTaxDenial(state, pid, 0)
+        return zone !== "hand" ? null : handCardUseTaxDenial(state, pid, 0)
     }
     if ("present" in effect.cost) {
-        return presentHandAbilityDenial(state, pid, cardId, effect) ?? (fromTrash ? null : handCardUseTaxDenial(state, pid, 0))
+        return presentHandAbilityDenial(state, pid, cardId, effect) ?? (zone !== "hand" ? null : handCardUseTaxDenial(state, pid, 0))
     }
     if ("pay" in effect.cost) {
         const cost = handAbilityEffectiveCost(state, pid, effect.cost.pay, effect.cost.reduction, card, zone, isChangeEntry(effect) ? "change" : "accel")
         if (!isChangeEntry(effect)) {
+            if (oppReserveCores !== undefined && oppReserveCores !== 0) return "相手のリザーブのコアでコストを支払える効果がありません"
             const needsCostError = accelNeedsCostDenial(card, cost)
             if (needsCostError) return needsCostError
+            const payError = validatePaySources(state, pid, cost, paySources, paySoulCoreFromReserve)
+            return accelUseTaxDenial(state, pid, !fromTrash) ?? payError ?? reserveTaxPayDenial(state, pid, "accel", !fromTrash, cost, paySources)
         }
-        const payError = validatePaySources(state, pid, cost, paySources, paySoulCoreFromReserve)
         // 【チェンジ】は【アクセル】ではないので、アクセル限定の代価は掛からない（CB04 Q13063）。手札全体の使用税は掛かる（FP18-12）
-        if (isChangeEntry(effect)) {
-            if (payError) return payError
-            if (fromTrash) return null
-            const fieldPaid = (paySources ?? []).reduce((sum, s) => sum + s.count, 0)
-            return handCardUseTaxDenial(state, pid, Math.max(0, cost - fieldPaid))
-        }
-        return accelUseTaxDenial(state, pid, !fromTrash) ?? payError ?? reserveTaxPayDenial(state, pid, "accel", !fromTrash, cost, paySources)
+        const oppErr = validateChangeOppReserve(state, pid, card, cost, oppReserveCores)
+        if (oppErr) return oppErr
+        const oppPaid = changeOppReservePayAmount(state, pid, card, cost, paySources, paySoulCoreFromReserve === true, oppReserveCores)
+        const payError = validatePaySources(state, pid, cost - oppPaid, paySources, paySoulCoreFromReserve)
+        if (payError !== null || zone !== "hand") return payError
+        const fieldPaid = (paySources ?? []).reduce((sum, src) => sum + src.count, 0)
+        return handCardUseTaxDenial(state, pid, Math.max(0, cost - oppPaid - fieldPaid))
     }
     const exhaustive: never = effect.cost
     throw new Error(`未対応の handActivated cost: ${String(exhaustive)}`)
