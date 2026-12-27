@@ -16,6 +16,7 @@ import { suppressionContextFromEffect } from "./summonSuppression"
 import { summonVoidToll } from "./summonToll"
 import { ownSideBounceCandidates } from "./targetCandidates"
 import { cantBounceActive } from "./constraints"
+import { pierces } from "./pierce"
 import { boardResistanceAgainst } from "./resistance"
 import { fieldCandidates, matchesTarget } from "./targetFilter"
 import { isTrashWaiting } from "./waiting"
@@ -157,7 +158,7 @@ export function presentHandAbilityDenial(
             (s) =>
                 !isTrashWaiting(s) &&
                 matchesTarget(board, opp, s, filter) &&
-                !cantBounceActive(board, opp, s, "hand", true) &&
+                (pierces(cost.pierce, null) || !cantBounceActive(board, opp, s, "hand", true)) &&
                 boardResistanceAgainst(board, opp, s, {
                     op: "bounce",
                     scope: "targeted",
@@ -165,6 +166,7 @@ export function presentHandAbilityDenial(
                     sourceType: "spirit",
                     sourceColors: card.colors,
                     sourceCardId: cardId,
+                    ...(cost.pierce !== undefined ? { pierce: cost.pierce } : {}),
                 }) === null,
         )
         if (candidates.length < returnCount) return "手札に戻せる相手のスピリットが足りません"

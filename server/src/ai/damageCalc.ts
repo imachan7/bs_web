@@ -37,6 +37,8 @@ import {
     hasBounceImmunity,
     hasDestroyImmunity,
     hasTimedEffectDestroyImmunity,
+    pierces,
+    type Pierce,
     hostKindOf,
     instanceSymbolCount,
     instAllCosts,
@@ -739,13 +741,14 @@ function analyzeHandFlashSupport(view: GameView, me: PlayerId): { maxReserveBpBo
                 const op = x.type === "destroy" ? "destroy" : x.type === "return" ? "bounce" : "exhaust"
                 const scope: "targeted" | "area" = x.all === true ? "area" : "targeted"
                 const bounceTo = x.to === "deckTop" || x.to === "deckBottom" ? "deck" : "hand"
+                const pierce = (x.pierce as Pierce | null | undefined) ?? null
                 const cands = fieldCandidates(theirs, x.filter as { kinds?: ("spirit" | "ultimate")[] } | undefined).filter((t) => {
                     if (isTrashWaiting(t)) return false
                     if (op === "exhaust" && (x.type === "heavyExhaust" ? t.heavyRested : t.isRested)) return false
-                    if (boardResistanceAgainst(view, opp, t, { op, scope, actorPid: me, sourceType: "magic", sourceColors: srcColors }) !== null) return false
-                    if (op === "destroy" && (hasDestroyImmunity(view, opp, t, "magic", me) || hasTimedEffectDestroyImmunity(view, opp, t, me))) return false
-                    if (op === "bounce" && hasBounceImmunity(view, opp, t, "magic", bounceTo)) return false
-                    if (op === "exhaust" && isExhaustImmuneOnBoard(view, opp, t, "magic")) return false
+                    if (boardResistanceAgainst(view, opp, t, { op, scope, actorPid: me, sourceType: "magic", sourceColors: srcColors, ...(pierce !== null ? { pierce } : {}) }) !== null) return false
+                    if (op === "destroy" && !pierces(pierce, null) && (hasDestroyImmunity(view, opp, t, "magic", me) || hasTimedEffectDestroyImmunity(view, opp, t, me))) return false
+                    if (op === "bounce" && !pierces(pierce, null) && hasBounceImmunity(view, opp, t, "magic", bounceTo)) return false
+                    if (op === "exhaust" && !pierces(pierce, null) && isExhaustImmuneOnBoard(view, opp, t, "magic")) return false
                     if (x.budget && typeof x.budget.amount === "number" && x.budget.counter === undefined) {
                         if (x.budget.by === "bp" && effectiveBp(view, opp, t) > x.budget.amount) return false
                         if (x.budget.by === "bpIgnoringBraves" && effectiveBp(view, opp, t, { ignoreBraveBp: true }) > x.budget.amount) return false

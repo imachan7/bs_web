@@ -14,7 +14,7 @@ import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
 import type { CardInstance, CardType, Color, EffectAction, GameState, PlayerId, ResolvedTargetFilter, TargetFilter } from "../../type"
 import { findNexus, getCard, log, opponentOf, pushSameEffectContinuation, suspend } from "../GameState"
 import { applyBothSidesRedirectToCandidates, returnNexusToDeckBottom, returnNexusToDeckTop, voidCoreToOwnTrash, bothSidesPids, askPayToNegateIfNeeded, gateTargetedApply, resistanceAgainst, detachBravesOnLeave, findSpiritAny, isResisted, notifyHandGained, pickAnySideByBp, pickAnySideCandidates, pickEnemyByBp, pickEnemyCandidates, requestActivationConfirm, requestChoice, requestUpToChoice, returnNexusToHand, returnSpiritToDeckBottom, markBounce, flushBounces, returnSpiritToDeckTop, returnSpiritToHand, tryInteractiveTargetChoice } from "../EffectModules"
-import { boardResistanceAgainst, bravesOf, burstZoneChoiceId, countNexusesWeighted, effectiveBp, fieldCandidates, hasBounceImmunity, heavyArmorColorsOf, instColors, hasGlobalConstraint, hasNexusEffectImmunity, instMatchesCostFilter, matchesTarget, battlers } from "../../../../shared/rules"
+import { boardResistanceAgainst, bravesOf, burstZoneChoiceId, countNexusesWeighted, effectiveBp, fieldCandidates, hasBounceImmunity, heavyArmorColorsOf, instColors, hasGlobalConstraint, hasNexusEffectImmunity, instMatchesCostFilter, matchesTarget, battlers, pierces } from "../../../../shared/rules"
 import { markNexusBounce } from "../returnMoveOrder"
 import { burstCardIgnoresEffects } from "../keywords/burst"
 import { instBaseCost, instCostWithoutBraves } from "../../../../shared/rules/level"
@@ -62,8 +62,8 @@ export function returnToHandCandidateCountForPay(
     if (filter === SELF_REQUIRED) return 0
     if ("side" in action && action.side === "own") return ownSideBounceCandidates(state, owner, selfInstanceId, filter, "hand").length
     const matches = (s: CardInstance) => matchesTarget(state, opp, s, filter, selfInstanceId)
-    if (action.anySide) return pickAnySideCandidates(state, owner, matches, srcColors, srcType, "bounce").length
-    return pickEnemyCandidates(state, opp, Infinity, matches, srcColors, srcType, "bounce", filter).length
+    if (action.anySide) return pickAnySideCandidates(state, owner, matches, srcColors, srcType, "bounce", undefined, action.pierce).length
+    return pickEnemyCandidates(state, opp, Infinity, matches, srcColors, srcType, "bounce", filter, action.pierce).length
 }
 
 // pay の判定表（return の to:"deckTop"／"deckBottom"／"deckTopOrBottom"）が使う候補数
@@ -83,8 +83,8 @@ export function returnToDeckTopCandidateCountForPay(
     // filter を渡さないと kinds:["ultimate"] が候補から落ちる（BS30-050-2）
     return (
         ("anySide" in action && action.anySide
-            ? pickAnySideCandidates(state, owner, matches, srcColors, srcType, "bounce", filter).length
-            : pickEnemyCandidates(state, opp, Infinity, matches, srcColors, srcType, "bounce", filter).length) + tegamotoCount
+            ? pickAnySideCandidates(state, owner, matches, srcColors, srcType, "bounce", filter, action.pierce).length
+            : pickEnemyCandidates(state, opp, Infinity, matches, srcColors, srcType, "bounce", filter, action.pierce).length) + tegamotoCount
     )
 }
 
@@ -133,6 +133,7 @@ function returnToHandByBudget(ctx: ActionCtx, action: HandReturn): void {
         srcType,
         "bounce",
         filter,
+        action.pierce,
     ).filter((s) => weightOf(s) <= remaining)
     if (candidates.length === 0) return
     let picked = targetInstanceId !== undefined ? candidates.find((s) => s.instanceId === targetInstanceId) : undefined
@@ -151,7 +152,7 @@ function returnToHandByBudget(ctx: ActionCtx, action: HandReturn): void {
         }
         picked = candidates.reduce((best, s) => (weightOf(s) > weightOf(best) ? s : best))
     }
-    returnSpiritToHand(state, opp, picked, sourceName, action.coresToTrash)
+    returnSpiritToHand(state, opp, picked, sourceName, action.coresToTrash, action.pierce)
     recordMoved(state, [...lastMovedOf(state), picked.cardId])
     if (state.winner) return
     ctx.resolve({ ...action, budgetLeft: remaining - weightOf(picked) })
@@ -244,7 +245,7 @@ function returnOpponentBrave(ctx: ActionCtx, action: HandReturn): void {
     const scope = action.all ? "area" : "targeted"
     const pairs = opponentBraveHosts(oppPlayer, action.hostKinds)
         .filter((sp) => !action.battlingOnly || battlingIds.includes(sp.instanceId))
-        .flatMap((host) => affectableBraves(ctx, opp, host, "bounce", scope).map((brave) => ({ host, brave })))
+        .flatMap((host) => affectableBraves(ctx, opp, host, "bounce", scope, undefined, action.pierce).map((brave) => ({ host, brave })))
     if (pairs.length === 0) {
         log(state, `${sourceName}：手札に戻せる相手のブレイヴがいなかった。`)
         return
@@ -252,10 +253,10 @@ function returnOpponentBrave(ctx: ActionCtx, action: HandReturn): void {
     if (action.all) {
         const moved: string[] = []
         for (const { host, brave } of pairs) {
-            const passed = gateBraveTargets(ctx, opp, host, [brave], "bounce", scope, action)
+            const passed = gateBraveTargets(ctx, opp, host, [brave], "bounce", scope, action, action.pierce)
             if (passed === null) return
             if (passed.length === 0) continue
-            const denied = bounceDenial(state, opp, brave, "hand")
+            const denied = bounceDenial(state, opp, brave, "hand", false, action.pierce)
             if (denied) {
                 log(state, `${sourceName}：${getCard(brave.cardId).name}は${denied}ため手札に戻らなかった。`)
                 continue
@@ -274,9 +275,9 @@ function returnOpponentBrave(ctx: ActionCtx, action: HandReturn): void {
         }
         chosen = pairs[0]!
     }
-    const passed = gateBraveTargets(ctx, opp, chosen.host, [chosen.brave], "bounce", scope, action)
+    const passed = gateBraveTargets(ctx, opp, chosen.host, [chosen.brave], "bounce", scope, action, action.pierce)
     if (passed === null || passed.length === 0) return
-    const denied = bounceDenial(state, opp, chosen.brave, "hand")
+    const denied = bounceDenial(state, opp, chosen.brave, "hand", false, action.pierce)
     if (denied) {
         log(state, `${sourceName}：${getCard(chosen.brave.cardId).name}は${denied}ため手札に戻らなかった。`)
         return
@@ -295,7 +296,7 @@ function returnOpponentBraveToDeck(ctx: ActionCtx, action: Extract<EffectAction,
     const hostFilter = action.to === "deckBottom" ? action.hostFilter : undefined
     const pairs = opponentBraveHosts(oppPlayer, hostKinds)
         .filter((host) => hostFilter === undefined || matchesTarget(state, opp, host, hostFilter, self?.instanceId))
-        .flatMap((host) => affectableBraves(ctx, opp, host, "bounce", "targeted").map((brave) => ({ host, brave })))
+        .flatMap((host) => affectableBraves(ctx, opp, host, "bounce", "targeted", undefined, action.pierce).map((brave) => ({ host, brave })))
     if (pairs.length === 0) {
         log(state, `${sourceName}：デッキの${posLabel}に戻せる相手のブレイヴがいなかった。`)
         return
@@ -308,9 +309,9 @@ function returnOpponentBraveToDeck(ctx: ActionCtx, action: Extract<EffectAction,
         }
         chosen = pairs[0]!
     }
-    const passed = gateBraveTargets(ctx, opp, chosen.host, [chosen.brave], "bounce", "targeted", action)
+    const passed = gateBraveTargets(ctx, opp, chosen.host, [chosen.brave], "bounce", "targeted", action, action.pierce)
     if (passed === null || passed.length === 0) return
-    const denied = bounceDenial(state, opp, chosen.brave, action.to)
+    const denied = bounceDenial(state, opp, chosen.brave, action.to, false, action.pierce)
     if (denied) {
         log(state, `${sourceName}：${getCard(chosen.brave.cardId).name}は${denied}ためデッキの${posLabel}に戻らなかった。`)
         return
@@ -415,6 +416,8 @@ const returnToHandBody = (ctx: ActionCtx, action: HandReturn, deferFlush: boolea
         // excludeTarget（BSC22-093）：誘発から渡ってくる targetInstanceId（＝ブロッカー）は
         // 戻す対象ではなく除外する対象。destroy／exhaust の excludeTarget と同じ考え方
         const excludedId = action.excludeTarget ? targetInstanceId : undefined
+        const pierceOpt = action.pierce !== undefined ? { pierce: action.pierce } : undefined
+        const bounceOpts = action.coresToTrash !== undefined || action.pierce !== undefined ? { ...(action.coresToTrash !== undefined ? { coresToTrash: action.coresToTrash } : {}), ...(action.pierce !== undefined ? { pierce: action.pierce } : {}) } : undefined
         // 対象指定時はその1体のみ手札へ戻す
         if (targetInstanceId && !action.excludeTarget && !action.choosing && !action.picked) {
             const found0 = findSpiritAny(state, targetInstanceId)
@@ -431,9 +434,9 @@ const returnToHandBody = (ctx: ActionCtx, action: HandReturn, deferFlush: boolea
                 recordMoved(state, [found0.inst.cardId])
                 return
             }
-            const bounceAttempt = attemptOf(ctx, "bounce", "targeted")
+            const bounceAttempt = attemptOf(ctx, "bounce", "targeted", pierceOpt)
             // 付け替えの答えで再入すると picked が立つので、この分岐には来ない（汎用の選択経路が picked を読む）
-            const poolIds = pickEnemyCandidates(state, opp, Infinity, (s) => matchesTarget(state, opp, s, filter, self?.instanceId), srcColors, srcType, "bounce", filter).map((s) => s.instanceId)
+            const poolIds = pickEnemyCandidates(state, opp, Infinity, (s) => matchesTarget(state, opp, s, filter, self?.instanceId), srcColors, srcType, "bounce", filter, action.pierce).map((s) => s.instanceId)
             const moved = settleOne(ctx, action, found0.inst, poolIds, bounceAttempt)
             if (moved === null) return
             const found = findSpiritAny(state, moved.instanceId) ?? found0
@@ -449,9 +452,9 @@ const returnToHandBody = (ctx: ActionCtx, action: HandReturn, deferFlush: boolea
                 return
             }
             if (deferFlush) {
-                markBounce(state, found.pid, found.inst, "hand", sourceName, action.coresToTrash !== undefined ? { coresToTrash: action.coresToTrash } : undefined)
+                markBounce(state, found.pid, found.inst, "hand", sourceName, bounceOpts)
             } else {
-                returnSpiritToHand(state, found.pid, found.inst, sourceName, action.coresToTrash)
+                returnSpiritToHand(state, found.pid, found.inst, sourceName, action.coresToTrash, action.pierce)
             }
             recordMoved(state, [found.inst.cardId])
             return
@@ -488,8 +491,8 @@ const returnToHandBody = (ctx: ActionCtx, action: HandReturn, deferFlush: boolea
         const rawPool = own
             ? targetableSpirits(state, owner, ownMatchesBp)
             : action.anySide
-              ? pickAnySideCandidates(state, owner, matchesBp, srcColors, srcType, "bounce")
-              : pickEnemyCandidates(state, opp, limitBp, matchesFilter, srcColors, srcType, "bounce", filter)
+              ? pickAnySideCandidates(state, owner, matchesBp, srcColors, srcType, "bounce", filter, action.pierce)
+              : pickEnemyCandidates(state, opp, limitBp, matchesFilter, srcColors, srcType, "bounce", filter, action.pierce)
         const roomFiltered = handLimit !== null ? rawPool.filter((s) => handCardsOf(s) <= handRoom) : rawPool
         const pool = (() => {
             if (!action.lowestCost || roomFiltered.length === 0) return roomFiltered
@@ -545,8 +548,8 @@ const returnToHandBody = (ctx: ActionCtx, action: HandReturn, deferFlush: boolea
                     : own || action.lowestCost
                     ? pool.filter(fresh).reduce<CardInstance | null>((b, s) => (b === null || effectiveBp(state, own ? owner : opp, s) > effectiveBp(state, own ? owner : opp, b) ? s : b), null)
                     : action.anySide
-                      ? pickAnySideByBp(state, owner, limitBp, (s) => matchesBp(s) && fresh(s), srcColors, srcType, "bounce", true)?.inst ?? null
-                      : pickEnemyByBp(state, opp, limitBp, (s) => matchesFilter(s) && fresh(s), srcColors, srcType, "bounce", filter)
+                      ? pickAnySideByBp(state, owner, limitBp, (s) => matchesBp(s) && fresh(s), srcColors, srcType, "bounce", true, action.pierce, filter)?.inst ?? null
+                      : pickEnemyByBp(state, opp, limitBp, (s) => matchesFilter(s) && fresh(s), srcColors, srcType, "bounce", filter, action.pierce)
                 if (!target) break
                 ids.push(target.instanceId)
                 if (handLimit !== null) usedRoom += handCardsOf(target)
@@ -558,7 +561,7 @@ const returnToHandBody = (ctx: ActionCtx, action: HandReturn, deferFlush: boolea
             ids,
             pool.map((sp) => sp.instanceId),
             (id) => findSpiritAny(state, id) ?? undefined,
-            attemptOf(ctx, "bounce", "targeted"),
+            attemptOf(ctx, "bounce", "targeted", pierceOpt),
             (inst, r) => log(state, `${getCard(inst.cardId).name}は${sourceName}の効果を受けなかった（${r.label}）。`),
             (pid) => pid === owner && (own || action.anySide === true),
         )
@@ -568,7 +571,7 @@ const returnToHandBody = (ctx: ActionCtx, action: HandReturn, deferFlush: boolea
         for (const id of passed) {
             const found = findSpiritAny(state, id)
             if (!found) continue
-            markBounce(state, found.pid, found.inst, "hand", sourceName, action.coresToTrash !== undefined ? { coresToTrash: action.coresToTrash } : undefined)
+            markBounce(state, found.pid, found.inst, "hand", sourceName, bounceOpts)
             moved.push(found.inst.cardId)
         }
         if (!deferFlush) flushBounces(state)
@@ -586,7 +589,7 @@ function bounceNexusOnly(ctx: ActionCtx, action: NexusBounceAction): void {
         if (action.bounceProgress === undefined) recordMoved(state, []) // 戻したカードの記録（「ネクサスを戻したなら」が読む）。何も戻せなかった道筋でも空にする
         // voidCoreToOwnTrashIfOpponent は「戻したカードが相手のもの」を if で書けないので軸のまま持つ
         const voidCore = action.to === "hand" ? action.voidCoreToOwnTrashIfOpponent : undefined
-        const nexusImmune = hasNexusEffectImmunity(state, owner, srcType, state.currentEffectSource?.extraSourceTypes, state.currentEffectSource?.burst)
+        const nexusImmune = !pierces(action.pierce, null) && hasNexusEffectImmunity(state, owner, srcType, state.currentEffectSource?.extraSourceTypes, state.currentEffectSource?.burst)
         const bounceOne = (pid: PlayerId, nexus: CardInstance): void => {
             const srcId = self?.instanceId ?? state.currentEffectSource?.instanceId
             if (
@@ -599,6 +602,7 @@ function bounceNexusOnly(ctx: ActionCtx, action: NexusBounceAction): void {
                     ...(state.currentEffectSource?.extraSourceTypes !== undefined ? { extraSourceTypes: state.currentEffectSource.extraSourceTypes } : {}),
                     ...(srcId !== undefined ? { sourceInstanceId: srcId } : {}),
                     ...(state.currentEffectSource?.burst === true ? { burst: true } : {}),
+                    ...(action.pierce !== undefined ? { pierce: action.pierce } : {}),
                 }) !== null
             ) {
                 log(state, `${getCard(nexus.cardId).name}は${sourceName}の効果を受けなかった（効果を受けない状態）。`)
@@ -608,8 +612,9 @@ function bounceNexusOnly(ctx: ActionCtx, action: NexusBounceAction): void {
             // ネクサスの戻しは markBounce を通らないので、戻す時点でここで止める
             const bounceDest = toDeck ? "deck" : "hand"
             if (
-                hasOwnNexusBounceProtection(state, pid, nexus, { sourcePid: owner, ...(srcType !== undefined ? { sourceType: srcType } : {}), ...(srcColors !== undefined ? { sourceColors: srcColors } : {}) }, bounceDest) ||
-                (pid !== owner && hasBounceImmunity(state, pid, nexus, srcType, bounceDest))
+                !pierces(action.pierce, null) &&
+                (hasOwnNexusBounceProtection(state, pid, nexus, { sourcePid: owner, ...(srcType !== undefined ? { sourceType: srcType } : {}), ...(srcColors !== undefined ? { sourceColors: srcColors } : {}) }, bounceDest) ||
+                    (pid !== owner && hasBounceImmunity(state, pid, nexus, srcType, bounceDest)))
             ) {
                 log(state, `${getCard(nexus.cardId).name}は${sourceName}の効果で${toDeck ? "デッキ" : "手札"}に戻らなかった。`)
                 return
@@ -761,10 +766,12 @@ function returnToHandNexusOrSpirit(ctx: ActionCtx, action: HandReturn): void {
         return
     }
     const oppField = state.players[opp].field
+    const pierceOpt = action.pierce !== undefined ? { pierce: action.pierce } : undefined
+    const bounceOpts = action.coresToTrash !== undefined || action.pierce !== undefined ? { ...(action.coresToTrash !== undefined ? { coresToTrash: action.coresToTrash } : {}), ...(action.pierce !== undefined ? { pierce: action.pierce } : {}) } : undefined
     const spirits = action.nexus === "also"
-        ? pickEnemyCandidates(state, opp, Infinity, (s) => matchesTarget(state, opp, s, filter, self?.instanceId), srcColors, srcType, "bounce")
+        ? pickEnemyCandidates(state, opp, Infinity, (s) => matchesTarget(state, opp, s, filter, self?.instanceId), srcColors, srcType, "bounce", filter, action.pierce)
         : []
-    const nexuses = hasNexusEffectImmunity(state, ctx.owner, srcType, state.currentEffectSource?.extraSourceTypes, state.currentEffectSource?.burst)
+    const nexuses = !pierces(action.pierce, null) && hasNexusEffectImmunity(state, ctx.owner, srcType, state.currentEffectSource?.extraSourceTypes, state.currentEffectSource?.burst)
         ? []
         : [...oppField.nexuses]
     const count = action.count ?? 1
@@ -792,7 +799,7 @@ function returnToHandNexusOrSpirit(ctx: ActionCtx, action: HandReturn): void {
             const n = nexusOf(id)
             return n ? { pid: opp, inst: n } : findSpiritAny(state, id) ?? undefined
         },
-        attemptOf(ctx, "bounce", "targeted"),
+        attemptOf(ctx, "bounce", "targeted", pierceOpt),
         (inst, r) => log(state, `${getCard(inst.cardId).name}は${sourceName}の効果を受けなかった（${r.label}）。`),
         (_pid, inst) => nexusOf(inst.instanceId) !== undefined,
     )
@@ -806,15 +813,16 @@ function returnToHandNexusOrSpirit(ctx: ActionCtx, action: HandReturn): void {
         const n = nexusOf(id)
         if (n) continue
         const found = findSpiritAny(state, id)
-        if (found && markBounce(state, found.pid, found.inst, "hand", sourceName, action.coresToTrash !== undefined ? { coresToTrash: action.coresToTrash } : undefined)) moved.push(found.inst.cardId)
+        if (found && markBounce(state, found.pid, found.inst, "hand", sourceName, bounceOpts)) moved.push(found.inst.cardId)
     }
     for (const id of passed) {
         const n = nexusOf(id)
         if (!n) continue
         // ownNexusIndestructible の alsoBounce（BS28-068）・immunityGrant against:"bounce"（G45-5・BS45-087）：相手の効果では手札に戻らない（戻す時点で止める）
         if (
-            hasOwnNexusBounceProtection(state, opp, n, { sourcePid: ctx.owner, ...(srcType !== undefined ? { sourceType: srcType } : {}), ...(srcColors !== undefined ? { sourceColors: srcColors } : {}) }) ||
-            hasBounceImmunity(state, opp, n, srcType, "hand")
+            !pierces(action.pierce, null) &&
+            (hasOwnNexusBounceProtection(state, opp, n, { sourcePid: ctx.owner, ...(srcType !== undefined ? { sourceType: srcType } : {}), ...(srcColors !== undefined ? { sourceColors: srcColors } : {}) }) ||
+                hasBounceImmunity(state, opp, n, srcType, "hand"))
         ) {
             log(state, `${getCard(n.cardId).name}は${sourceName}の効果で手札に戻らなかった。`)
             continue
@@ -878,6 +886,8 @@ function returnAllTargetsToHand(
         }
         // 指定側のスピリットのうちコスト条件を満たすものすべてを各持ち主の手札へ戻す（相手側のみ装甲・免疫を尊重）
         const sides: PlayerId[] = action.side === "both" ? bothSidesPids(state, srcType) : [opp]
+        const pierceOpt = source.pierce !== undefined ? { pierce: source.pierce } : undefined
+        const bounceOpts = source.coresToTrash !== undefined || source.pierce !== undefined ? { ...(source.coresToTrash !== undefined ? { coresToTrash: source.coresToTrash } : {}), ...(source.pierce !== undefined ? { pierce: source.pierce } : {}) } : undefined
         let returned = 0
         const moved: string[] = []
         const list: { pid: PlayerId; s: CardInstance; instanceId: string }[] = []
@@ -886,21 +896,21 @@ function returnAllTargetsToHand(
                 // 場のスピリットのコストを条件にする判定なので、道化師クランの付与コストも見る
                 if (!instMatchesCostFilter(s, action.costFilter)) return false
                 if (!matchesTarget(state, pid, s, filter, self?.instanceId)) return false
-                if (isResisted(state, pid, s, attemptOf(ctx, "bounce", "area"))) return false
+                if (isResisted(state, pid, s, attemptOf(ctx, "bounce", "area", pierceOpt))) return false
                 return true
             }, filter)) list.push({ pid, s, instanceId: s.instanceId })
         }
-        const settled = settleList(ctx, source, list, attemptOf(ctx, "bounce", "area"))
+        const settled = settleList(ctx, source, list, attemptOf(ctx, "bounce", "area", pierceOpt))
         if (settled === null) return
         // markBounce は待機させるだけで場を変えないので、一覧のまま順に待機させてよい
         for (const t of settled) {
-            if (markBounce(state, t.pid, t.s, "hand", sourceName, source.coresToTrash !== undefined ? { coresToTrash: source.coresToTrash } : undefined)) {
+            if (markBounce(state, t.pid, t.s, "hand", sourceName, bounceOpts)) {
                 moved.push(t.s.cardId)
                 returned++
             }
         }
         if (action.nexusAlso) {
-            const nexusImmune = hasNexusEffectImmunity(state, owner, srcType, state.currentEffectSource?.extraSourceTypes, state.currentEffectSource?.burst)
+            const nexusImmune = !pierces(source.pierce, null) && hasNexusEffectImmunity(state, owner, srcType, state.currentEffectSource?.extraSourceTypes, state.currentEffectSource?.burst)
             const nexusFilter = filter ? (({ kinds: _k, ...rest }) => (Object.keys(rest).length > 0 ? rest : undefined))(filter) : undefined
             for (const pid of sides) {
                 for (const nexus of state.players[pid].field.nexuses) {
@@ -918,16 +928,17 @@ function returnAllTargetsToHand(
                             ...(state.currentEffectSource?.extraSourceTypes !== undefined ? { extraSourceTypes: state.currentEffectSource.extraSourceTypes } : {}),
                             ...(srcId !== undefined ? { sourceInstanceId: srcId } : {}),
                             ...(state.currentEffectSource?.burst === true ? { burst: true } : {}),
+                            ...(source.pierce !== undefined ? { pierce: source.pierce } : {}),
                         }) !== null
                     ) {
                         log(state, `${getCard(nexus.cardId).name}は${sourceName}の効果を受けなかった（効果を受けない状態）。`)
                         continue
                     }
-                    if (hasOwnNexusBounceProtection(state, pid, nexus, { sourcePid: owner, ...(srcType !== undefined ? { sourceType: srcType } : {}), ...(srcColors !== undefined ? { sourceColors: srcColors } : {}) }, "hand")) {
+                    if (!pierces(source.pierce, null) && hasOwnNexusBounceProtection(state, pid, nexus, { sourcePid: owner, ...(srcType !== undefined ? { sourceType: srcType } : {}), ...(srcColors !== undefined ? { sourceColors: srcColors } : {}) }, "hand")) {
                         log(state, `${getCard(nexus.cardId).name}は${sourceName}の効果で手札に戻らなかった。`)
                         continue
                     }
-                    if (markNexusBounce(state, pid, nexus, "hand")) {
+                    if (markNexusBounce(state, pid, nexus, "hand", pierceOpt)) {
                         moved.push(nexus.cardId)
                         returned++
                     }
@@ -966,12 +977,13 @@ function returnAllMatchingToDeck(ctx: ActionCtx, action: DeckReturnAction, posit
         const firstPass = action.orderedIds === undefined
         // 付け替えの答えが出た後（picked がある）は、同じログを重ねない
         const logResisted = firstPass && action.picked === undefined
+        const pierceOpt = action.pierce !== undefined ? { pierce: action.pierce } : undefined
         const remaining: CardInstance[] = []
         for (const s of pool) {
             if (ordered.includes(s.instanceId)) continue
             // 付け替えで絞られた後は、絞った一覧だけを順番の対象にする
             if (action.picked !== undefined && !firstPass && !action.picked.ids.includes(s.instanceId)) continue
-            const resisted = resistanceAgainst(state, targetPid, s, attemptOf(ctx, "bounce", "area"))
+            const resisted = resistanceAgainst(state, targetPid, s, attemptOf(ctx, "bounce", "area", pierceOpt))
             if (resisted) {
                 if (logResisted) {
                     log(state, `${getCard(s.cardId).name}は${sourceName}の効果を受けなかった（${resisted.label}）。`)
@@ -982,7 +994,7 @@ function returnAllMatchingToDeck(ctx: ActionCtx, action: DeckReturnAction, posit
         }
         // 付け替えの確認は最初の1回だけ。絞った結果は picked に持たせる
         if (firstPass) {
-            const settled = settleList(ctx, action, remaining, attemptOf(ctx, "bounce", "area"))
+            const settled = settleList(ctx, action, remaining, attemptOf(ctx, "bounce", "area", pierceOpt))
             if (settled === null) return
             remaining.splice(0, remaining.length, ...settled)
             action = { ...action, picked: { ids: settled.map((s) => s.instanceId), passed: [], failed: [], settled: true } }
@@ -1003,12 +1015,13 @@ function returnAllMatchingToDeck(ctx: ActionCtx, action: DeckReturnAction, posit
                     ...(state.currentEffectSource?.extraSourceTypes !== undefined ? { extraSourceTypes: state.currentEffectSource.extraSourceTypes } : {}),
                     ...(srcId !== undefined ? { sourceInstanceId: srcId } : {}),
                     ...(state.currentEffectSource?.burst === true ? { burst: true } : {}),
+                    ...(action.pierce !== undefined ? { pierce: action.pierce } : {}),
                 })
                 if (resisted !== null) {
                     if (logResisted) log(state, `${getCard(n.cardId).name}は${sourceName}の効果を受けなかった（${resisted.label}）。`)
                     continue
                 }
-                const denied = bounceDenial(state, targetPid, n, "deckBottom")
+                const denied = bounceDenial(state, targetPid, n, "deckBottom", false, action.pierce)
                 if (denied) {
                     if (logResisted) log(state, `${getCard(n.cardId).name}は${sourceName}の効果でデッキの下に戻らなかった（${denied}）。`)
                     continue
@@ -1019,7 +1032,7 @@ function returnAllMatchingToDeck(ctx: ActionCtx, action: DeckReturnAction, posit
         if (includeBurst && !ordered.includes(burstId)) {
             const burstCardId = state.players[targetPid].burst
             if (burstCardId !== null) {
-                if (burstCardIgnoresEffects(state, targetPid, burstCardId, owner)) {
+                if (!pierces(action.pierce, null) && burstCardIgnoresEffects(state, targetPid, burstCardId, owner)) {
                     if (logResisted) log(state, `${sourceName}：${state.players[targetPid].name}のバースト「${getCard(burstCardId).name}」は効果を受けないためデッキの下に戻らなかった。`)
                 } else {
                     remainingIds.push(burstId)
@@ -1068,7 +1081,7 @@ function returnAllMatchingToDeck(ctx: ActionCtx, action: DeckReturnAction, posit
             }
             const found = findSpiritAny(state, id)
             if (found) {
-                if (markBounce(state, found.pid, found.inst, position === "top" ? "deckTop" : "deckBottom", sourceName)) {
+                if (markBounce(state, found.pid, found.inst, position === "top" ? "deckTop" : "deckBottom", sourceName, pierceOpt)) {
                     if (found.inst.waiting?.kind === "return") found.inst.waiting.rank = i
                     returned += 1
                 }
@@ -1076,7 +1089,7 @@ function returnAllMatchingToDeck(ctx: ActionCtx, action: DeckReturnAction, posit
             }
             if (includeNexus) {
                 const nexus = findNexus(state.players[targetPid], id)
-                if (nexus && markNexusBounce(state, targetPid, nexus, "deckBottom")) {
+                if (nexus && markNexusBounce(state, targetPid, nexus, "deckBottom", pierceOpt)) {
                     if (nexus.waiting?.kind === "return") nexus.waiting.rank = i
                     returned += 1
                 }
@@ -1105,14 +1118,14 @@ function returnSelfToDeckBottomAsCost(ctx: ActionCtx): void {
 const returnToDeckTopHandler = (ctx: ActionCtx, action: Extract<EffectAction, { type: "return"; to: "deckTop" }>): void =>
     action.eachKinds !== undefined ? returnEachKindToDeck(ctx, { ...action, eachKinds: action.eachKinds }) : action.nexus === "only" ? bounceNexusOnly(ctx, action) : action.target === "self" ? returnDestroyedSelfToDeckTop(ctx) : action.target === "opponentBrave" ? returnOpponentBraveToDeck(ctx, action) : action.all ? returnAllMatchingToDeck(ctx, action, "top") : returnToDeck(ctx, action, "top")
 // 相手のセット中バースト1つをデッキの下に戻す（BS43-CP02-4）。戻す前に内容を公開する（Q7148）
-function returnOpponentBurstToDeckBottom(ctx: ActionCtx): void {
+function returnOpponentBurstToDeckBottom(ctx: ActionCtx, action: DeckReturnAction): void {
     const { state, owner, opp, sourceName } = ctx
     const burstCardId = state.players[opp].burst
     if (burstCardId === null) {
         log(state, `${sourceName}：相手のバーストがセットされていなかった。`)
         return
     }
-    if (burstCardIgnoresEffects(state, opp, burstCardId, owner)) {
+    if (!pierces(action.pierce, null) && burstCardIgnoresEffects(state, opp, burstCardId, owner)) {
         log(state, `${sourceName}：${state.players[opp].name}のバーストは相手の効果を受けないためデッキの下に戻らなかった。`)
         return
     }
@@ -1123,7 +1136,7 @@ function returnOpponentBurstToDeckBottom(ctx: ActionCtx): void {
 }
 
 const returnToDeckBottomHandler = (ctx: ActionCtx, action: DeckReturnAction): void =>
-    action.to === "deckBottom" && action.eachKinds !== undefined ? returnEachKindToDeck(ctx, { ...action, eachKinds: action.eachKinds }) : action.nexus === "only" ? bounceNexusOnly(ctx, action) : action.target === "self" ? returnSelfToDeckBottomAsCost(ctx) : action.target === "opponentBurst" ? returnOpponentBurstToDeckBottom(ctx) : action.target === "opponentBrave" ? returnOpponentBraveToDeck(ctx, action) : action.to === "deckBottom" && action.budget !== undefined ? returnToDeckBottomByBudget(ctx, action) : action.all ? returnAllMatchingToDeck(ctx, action, "bottom") : returnToDeck(ctx, action, "bottom")
+    action.to === "deckBottom" && action.eachKinds !== undefined ? returnEachKindToDeck(ctx, { ...action, eachKinds: action.eachKinds }) : action.nexus === "only" ? bounceNexusOnly(ctx, action) : action.target === "self" ? returnSelfToDeckBottomAsCost(ctx) : action.target === "opponentBurst" ? returnOpponentBurstToDeckBottom(ctx, action) : action.target === "opponentBrave" ? returnOpponentBraveToDeck(ctx, action) : action.to === "deckBottom" && action.budget !== undefined ? returnToDeckBottomByBudget(ctx, action) : action.all ? returnAllMatchingToDeck(ctx, action, "bottom") : returnToDeck(ctx, action, "bottom")
 
 type DeckBottomReturn = Extract<EffectAction, { type: "return"; to: "deckBottom" }>
 
@@ -1156,6 +1169,7 @@ function returnToDeckBottomByBudget(ctx: ActionCtx, action: DeckBottomReturn): v
         srcType,
         "bounce",
         filter,
+        action.pierce,
     ).filter((s) => weightOf(s) <= remaining)
     if (candidates.length === 0) return
     let picked = targetInstanceId !== undefined ? candidates.find((s) => s.instanceId === targetInstanceId) : undefined
@@ -1175,7 +1189,7 @@ function returnToDeckBottomByBudget(ctx: ActionCtx, action: DeckBottomReturn): v
         picked = candidates.reduce((best, s) => (weightOf(s) > weightOf(best) ? s : best))
     }
     const orderedIds = [...(action.orderedIds ?? []), picked.instanceId]
-    markBounce(state, opp, picked, "deckBottom", sourceName)
+    markBounce(state, opp, picked, "deckBottom", sourceName, action.pierce !== undefined ? { pierce: action.pierce } : undefined)
     flushBounces(state, orderedIds)
     recordMoved(state, [...lastMovedOf(state), picked.cardId])
     if (state.winner) return
@@ -1213,15 +1227,16 @@ function returnToDeck(ctx: ActionCtx, action: DeckReturnAction, position: "top" 
             (resolvedFilter === undefined ||
                 (resolvedFilter !== SELF_REQUIRED && matchesTarget(state, pid, s, resolvedFilter, self?.instanceId)))
         // 明示された1体（誘発が渡す対象・クライアントが先に選んだ対象）
+        const pierceOpt = action.pierce !== undefined ? { pierce: action.pierce } : undefined
         if (targetInstanceId !== undefined && !(action.to === "deckBottom" && action.excludeTarget) && !action.choosing && !action.picked) {
             const found0 = findSpiritAny(state, targetInstanceId)
             if (!found0) {
                 log(state, `${sourceName}のデッキ戻し：対象がいなかった。`)
                 return
             }
-            const deckAttempt = attemptOf(ctx, "bounce", "targeted")
+            const deckAttempt = attemptOf(ctx, "bounce", "targeted", pierceOpt)
             // 付け替えの答えで再入すると picked が立つので、この分岐には来ない（汎用の選択経路が picked を読む）
-            const poolIds = pickEnemyCandidates(state, opp, Infinity, (s) => filterOk(opp, s), srcColors, srcType, "bounce", poolFilter).map((s) => s.instanceId)
+            const poolIds = pickEnemyCandidates(state, opp, Infinity, (s) => filterOk(opp, s), srcColors, srcType, "bounce", poolFilter, action.pierce).map((s) => s.instanceId)
             const moved = settleOne(ctx, action, found0.inst, poolIds, deckAttempt)
             if (moved === null) return
             const found = findSpiritAny(state, moved.instanceId) ?? found0
@@ -1231,8 +1246,8 @@ function returnToDeck(ctx: ActionCtx, action: DeckReturnAction, position: "top" 
                 log(state, `${getCard(found.inst.cardId).name}は${sourceName}の効果を受けなかった（${r.label}）。`)
                 return
             }
-            if (position === "top") returnSpiritToDeckTop(state, found.pid, found.inst, sourceName)
-            else returnSpiritToDeckBottom(state, found.pid, found.inst, sourceName)
+            if (position === "top") returnSpiritToDeckTop(state, found.pid, found.inst, sourceName, action.pierce)
+            else returnSpiritToDeckBottom(state, found.pid, found.inst, sourceName, action.pierce)
             recordMoved(state, [found.inst.cardId])
             return
         }
@@ -1246,12 +1261,12 @@ function returnToDeck(ctx: ActionCtx, action: DeckReturnAction, position: "top" 
             s.instanceId !== excludedId &&
             action.excludeIds?.includes(s.instanceId) !== true &&
             matchesTarget(state, pid, s, basePoolFilter, self?.instanceId) &&
-            bounceDenial(state, pid, s, position === "top" ? "deckTop" : "deckBottom", own) === null
+            bounceDenial(state, pid, s, position === "top" ? "deckTop" : "deckBottom", own, action.pierce) === null
         let pool = own
             ? targetableSpirits(state, owner, (s) => baseFilterOk(owner, s), basePoolFilter)
             : (action.anySide
-                  ? pickAnySideCandidates(state, owner, (s) => action.excludeIds?.includes(s.instanceId) !== true, srcColors, srcType, "bounce", basePoolFilter)
-                  : pickEnemyCandidates(state, opp, Infinity, (s) => baseFilterOk(opp, s), srcColors, srcType, "bounce", basePoolFilter)
+                  ? pickAnySideCandidates(state, owner, (s) => action.excludeIds?.includes(s.instanceId) !== true, srcColors, srcType, "bounce", basePoolFilter, action.pierce)
+                  : pickEnemyCandidates(state, opp, Infinity, (s) => baseFilterOk(opp, s), srcColors, srcType, "bounce", basePoolFilter, action.pierce)
               ).filter((s) => action.anySide === undefined || baseFilterOk(findSpiritAny(state, s.instanceId)?.pid ?? opp, s))
         if (wantHighestCores && pool.length > 0) {
             const maxCores = Math.max(...pool.map((s) => s.cores))
@@ -1309,8 +1324,8 @@ function returnToDeck(ctx: ActionCtx, action: DeckReturnAction, position: "top" 
                 const t = own
                     ? pool.filter(fresh).reduce<CardInstance | null>((b, s) => (b === null || effectiveBp(state, owner, s) > effectiveBp(state, owner, b) ? s : b), null)
                     : action.anySide
-                      ? pickAnySideByBp(state, owner, Infinity, fresh, srcColors, srcType, "bounce", true)?.inst ?? null
-                      : pickEnemyByBp(state, opp, Infinity, fresh, srcColors, srcType, "bounce", basePoolFilter)
+                      ? pickAnySideByBp(state, owner, Infinity, fresh, srcColors, srcType, "bounce", true, action.pierce, basePoolFilter)?.inst ?? null
+                      : pickEnemyByBp(state, opp, Infinity, fresh, srcColors, srcType, "bounce", basePoolFilter, action.pierce)
                 if (!t) break
                 ids.push(t.instanceId)
             }
@@ -1327,7 +1342,7 @@ function returnToDeck(ctx: ActionCtx, action: DeckReturnAction, position: "top" 
             ids,
             pool.map((sp) => sp.instanceId),
             (id) => findSpiritAny(state, id) ?? undefined,
-            attemptOf(ctx, "bounce", "targeted"),
+            attemptOf(ctx, "bounce", "targeted", pierceOpt),
             (inst, r) => log(state, `${getCard(inst.cardId).name}は${sourceName}の効果を受けなかった（${r.label}）。`),
             (pid) => pid === owner,
         )
@@ -1336,7 +1351,7 @@ function returnToDeck(ctx: ActionCtx, action: DeckReturnAction, position: "top" 
         for (const id of passed) {
             const found = findSpiritAny(state, id)
             if (!found) continue
-            if (markBounce(state, found.pid, found.inst, position === "top" ? "deckTop" : "deckBottom", sourceName)) {
+            if (markBounce(state, found.pid, found.inst, position === "top" ? "deckTop" : "deckBottom", sourceName, pierceOpt)) {
                 moved.push(found.inst.cardId)
             }
         }
@@ -1606,11 +1621,12 @@ function returnToTegamotoHandler(
     const { state, owner, opp, self, sourceName, srcColors, srcType } = ctx
     const resolvedFilter = action.filter === undefined ? undefined : normalizeFilter(ctx, { filter: action.filter })
     const poolFilter = resolvedFilter !== undefined && resolvedFilter !== SELF_REQUIRED ? resolvedFilter : undefined
+    const pierceOpt = action.pierce !== undefined ? { pierce: action.pierce } : undefined
     const filterOk = (pid: PlayerId, s: CardInstance): boolean =>
         (resolvedFilter === undefined ||
             (resolvedFilter !== SELF_REQUIRED && matchesTarget(state, pid, s, resolvedFilter, self?.instanceId))) &&
-        bounceDenial(state, pid, s, "tegamoto", false) === null
-    const pool = pickEnemyCandidates(state, opp, Infinity, (s) => filterOk(opp, s), srcColors, srcType, "bounce", poolFilter)
+        bounceDenial(state, pid, s, "tegamoto", false, action.pierce) === null
+    const pool = pickEnemyCandidates(state, opp, Infinity, (s) => filterOk(opp, s), srcColors, srcType, "bounce", poolFilter, action.pierce)
     const count = action.count
     let ids: string[] | null
     if (state.interactiveTargets) {
@@ -1627,7 +1643,7 @@ function returnToTegamotoHandler(
         ids = []
         for (let i = 0; i < count; i++) {
             const fresh = (s: CardInstance) => poolIds.has(s.instanceId) && !ids!.includes(s.instanceId)
-            const t = pickEnemyByBp(state, opp, Infinity, fresh, srcColors, srcType, "bounce", poolFilter)
+            const t = pickEnemyByBp(state, opp, Infinity, fresh, srcColors, srcType, "bounce", poolFilter, action.pierce)
             if (!t) break
             ids.push(t.instanceId)
         }
@@ -1643,7 +1659,7 @@ function returnToTegamotoHandler(
         ids,
         pool.map((sp) => sp.instanceId),
         (id) => findSpiritAny(state, id) ?? undefined,
-        attemptOf(ctx, "bounce", "targeted"),
+        attemptOf(ctx, "bounce", "targeted", pierceOpt),
         (inst, r) => log(state, `${getCard(inst.cardId).name}は${sourceName}の効果を受けなかった（${r.label}）。`),
         (pid) => pid === owner,
     )
@@ -1652,7 +1668,7 @@ function returnToTegamotoHandler(
     for (const id of passed) {
         const found = findSpiritAny(state, id)
         if (!found) continue
-        if (markBounce(state, found.pid, found.inst, "tegamoto", sourceName)) {
+        if (markBounce(state, found.pid, found.inst, "tegamoto", sourceName, pierceOpt)) {
             moved.push(found.inst.cardId)
         }
     }
@@ -1775,6 +1791,7 @@ const returnToDeckTopOrBottomHandler = (
     action: Extract<EffectAction, { type: "return"; to: "deckTopOrBottom" }>,
 ): void => {
     const { state, owner, opp, self, sourceName, srcColors, srcType, chosenOption } = ctx
+    const pierceOpt = action.pierce !== undefined ? { pierce: action.pierce } : undefined
     let ids: string[]
     let dests: ("deckTop" | "deckBottom")[]
     if (action.deckDestIds !== undefined) {
@@ -1801,11 +1818,12 @@ const returnToDeckTopOrBottomHandler = (
             Infinity,
             (s) =>
                 matchesTarget(state, opp, s, poolFilter, self?.instanceId) &&
-                (bounceDenial(state, opp, s, "deckTop", false) === null || bounceDenial(state, opp, s, "deckBottom", false) === null),
+                (bounceDenial(state, opp, s, "deckTop", false, action.pierce) === null || bounceDenial(state, opp, s, "deckBottom", false, action.pierce) === null),
             srcColors,
             srcType,
             "bounce",
             poolFilter,
+            action.pierce,
         )
         const count = Math.min(rawCount, pool.length)
         let pickedIds: string[] | null
@@ -1824,7 +1842,7 @@ const returnToDeckTopOrBottomHandler = (
             pickedIds = []
             for (let i = 0; i < count; i++) {
                 const fresh = (s: CardInstance) => poolIds.has(s.instanceId) && !pickedIds!.includes(s.instanceId)
-                const t = pickEnemyByBp(state, opp, Infinity, fresh, srcColors, srcType, "bounce", poolFilter)
+                const t = pickEnemyByBp(state, opp, Infinity, fresh, srcColors, srcType, "bounce", poolFilter, action.pierce)
                 if (!t) break
                 pickedIds.push(t.instanceId)
             }
@@ -1840,7 +1858,7 @@ const returnToDeckTopOrBottomHandler = (
             pickedIds,
             pool.map((sp) => sp.instanceId),
             (id) => findSpiritAny(state, id) ?? undefined,
-            attemptOf(ctx, "bounce", "targeted"),
+            attemptOf(ctx, "bounce", "targeted", pierceOpt),
             (inst, r) => log(state, `${getCard(inst.cardId).name}は${sourceName}の効果を受けなかった（${r.label}）。`),
             (pid) => pid === owner,
         )
@@ -1859,8 +1877,8 @@ const returnToDeckTopOrBottomHandler = (
             dests.push("deckBottom")
             continue
         }
-        const topOk = bounceDenial(state, found.pid, found.inst, "deckTop", false) === null
-        const botOk = bounceDenial(state, found.pid, found.inst, "deckBottom", false) === null
+        const topOk = bounceDenial(state, found.pid, found.inst, "deckTop", false, action.pierce) === null
+        const botOk = bounceDenial(state, found.pid, found.inst, "deckBottom", false, action.pierce) === null
         if (topOk && !botOk) {
             dests.push("deckTop")
             continue
@@ -1891,7 +1909,7 @@ const returnToDeckTopOrBottomHandler = (
     for (let i = 0; i < ids.length; i++) {
         const found = findSpiritAny(state, ids[i]!)
         if (!found) continue
-        if (markBounce(state, found.pid, found.inst, dests[i]!, sourceName)) {
+        if (markBounce(state, found.pid, found.inst, dests[i]!, sourceName, pierceOpt)) {
             moved.push(found.inst.cardId)
         }
     }

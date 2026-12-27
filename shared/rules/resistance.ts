@@ -330,9 +330,10 @@ export function isExhaustImmuneOnBoard(board: Board, targetOwnerPid: PlayerId, i
 // 相手の継続効果（相手に与える制約・常時のBP増減・期間つきの範囲効果・指定アタック）が、この個体に届くか。
 // こちらのスピリットに向けた効果は、継続していても【装甲】などで防げる（Q682・Q683・Q686・【装甲】の項「途中で装甲が付けば受けていた効果は消える」。2026-11-12 ユーザー確認）。
 // 自分のアタッカーに付く「ブロックされない」のような、相手のスピリットを受け手にしない効果はここを通さない（Q689）
-export function continuousEffectReaches(board: Board, targetPid: PlayerId, target: CardInstance, source: { pid: PlayerId; type?: CardType | undefined; colors?: Color[] | undefined; instanceId?: string | undefined; cardId?: string | undefined }): boolean {
+export function continuousEffectReaches(board: Board, targetPid: PlayerId, target: CardInstance, source: { pid: PlayerId; type?: CardType | undefined; colors?: Color[] | undefined; instanceId?: string | undefined; cardId?: string | undefined; pierce?: Pierce | undefined }): boolean {
     // 自分側の継続効果は通る。ただし immuneToEffects from:"own"/"any" は自分のほかの発生源のものを止める（発生源が自分自身なら自身の定義なので通す）
     if (source.pid === targetPid) {
+        if (pierces(source.pierce, null)) return true
         // Q6457（BS40-X05）：exceptGrantSource は付与元の効果だけを通し、付与先自身の継続効果も止める
         const blockedByGrantOnly = activeConstraintsWithSource(board, targetPid, target, false).some(
             ({ constraint: c, sourceInstanceId: grantSourceId }) =>
@@ -350,6 +351,7 @@ export function continuousEffectReaches(board: Board, targetPid: PlayerId, targe
             ...(source.cardId !== undefined ? { sourceCardId: source.cardId } : {}),
             ...(source.type !== undefined ? { sourceType: source.type } : {}),
             ...(source.colors !== undefined ? { sourceColors: source.colors } : {}),
+            ...(source.pierce !== undefined ? { pierce: source.pierce } : {}),
         }) === null
     )
 }
