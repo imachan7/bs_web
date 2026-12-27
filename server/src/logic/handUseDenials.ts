@@ -6,6 +6,7 @@ import { accelOf, activeFlashSummonFromHand, cantSpiritStateBrave, isMagicCard, 
 import { isFlashFreeSummon } from "../../../shared/rules/flashSummon"
 import { handUseDenialKey, modeTakesOptionalCost } from "../../../shared/rules/handUsage"
 import { summonModesFor, type SummonMode } from "../../../shared/rules/summonModes"
+import { summonCostAllOptions } from "../../../shared/rules/summonCostAll"
 import { braveCombineCandidates, canBattleSwapSummon } from "../../../shared/summon"
 import type { CardData, GameState, PlayerId } from "../type"
 import { getCard } from "./GameState"
@@ -93,6 +94,15 @@ function collectZoneDenials(
                         const reason = summonNonPaymentDenial(state, pid, zone, index, card, mode, optCost)
                         if (reason !== null) {
                             out[handUseDenialKey(zone, index, { kind: "summon", mode, optionalCost: optCost })] = reason
+                        }
+                    }
+                }
+                // F47-33：「payコストで召喚コストすべてを支払う」通常召喚の理由（コスト自体は変わらない）
+                if (myMainFree) {
+                    for (const opt of summonCostAllOptions(state, pid, card)) {
+                        const reason = summonNonPaymentDenial(state, pid, zone, index, card, { kind: "normal" })
+                        if (reason !== null) {
+                            out[handUseDenialKey(zone, index, { kind: "summon", mode: { kind: "normal" }, payAllCost: opt.pay })] = reason
                         }
                     }
                 }

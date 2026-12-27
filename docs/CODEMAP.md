@@ -993,6 +993,12 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `nextStep`（fn）：現在の状態から、次に進むべきステップを返す（エンドステップの次は null）。
 - `stepOrderIndex`（fn）：画面の通知キュー等でステップの前後比較に使う順番値
 
+## shared/rules/summonCostAll.ts
+
+- `SummonCostAllOption`（型）
+- `summonCostAllOptions`（fn）：手札の cardData を召喚するときに選べる「pay コストで召喚コストすべてを支払う」の一覧。
+- `summonCostAllPayment`（fn）：選んだ pay で召喚コストすべてを支払えるなら、実際に払う額（＝pay そのもの。余分コストは
+
 ## shared/rules/summonExhaustChoice.ts
 
 - `SummonExhaustChoice`（型）

@@ -208,6 +208,23 @@ const RULES: RuleDef[] = [
         },
     },
     {
+        name: "summon-cost-all-for",
+        label: "「Nコストで召喚コストすべてを支払う」は summonCostAllFor（pay=N・対象名の完全一致）",
+        pattern: /(\d+)コストで召喚コストすべて/,
+        check: (_block, sentence, entries) => {
+            const pay = Number(sentence.match(/(\d+)コストで召喚コストすべて/)![1])
+            const names = [...sentence.matchAll(/\[([^\]\n]{2,})\]/g)].map((m) => m[1]!)
+            const hit = entries.find((e) => e.kind === "summonCostAllFor")
+            if (!hit) return { entryId: entries[0]?.id ?? "?", detail: `summonCostAllFor のエントリが無い` }
+            const rec = hit as unknown as Record<string, unknown>
+            if (rec.pay !== pay) return { entryId: hit.id, detail: `summonCostAllFor.pay が文の${pay}と違う（${String(rec.pay)}）` }
+            if (names.length > 0 && !names.includes(rec.cardName as string)) {
+                return { entryId: hit.id, detail: `summonCostAllFor.cardName が文の対象名と違う（${String(rec.cardName)}）` }
+            }
+            return null
+        },
+    },
+    {
         name: "exact-card-name",
         label: "角括弧 [カード名] の完全一致指定に nameIncludes を使っていないか",
         pattern: /\[([^\]\n]{2,})\]/,
@@ -355,6 +372,8 @@ const RULES: RuleDef[] = [
                 if (wantsReveal) {
                     const opens = collectNodes(e, (n) => n.type === "revealOpen")
                     const wrappedAsOptional =
+                        // if optional:true で包んだオープン（BSC32-007-1：破棄と同時だが任意）も任意として扱う
+                        collectNodes(e, (n) => n.type === "if" && n.optional === true && collectNodes(n.then, (x) => x.type === "revealOpen").length > 0).length > 0 ||
                         collectNodes(e, (n) => n.type === "pay" && (n.cost as Record<string, unknown> | undefined)?.type === "revealOpen").length > 0 ||
                         collectNodes(
                             e,

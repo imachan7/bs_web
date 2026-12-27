@@ -445,6 +445,13 @@ export type EffectDefCost =
       }
     | {
           id: string
+          kind: "summonCostAllFor" // 発生源が場にありレベル有効の間、持ち主の手札にある cardName（完全一致）のカードを召喚するとき、任意で pay コストで召喚コストすべて（軽減・余分コスト込み）を支払える（F47-33。BSC32-007-2、Q12239：通常召喚でもそのカード自身の効果による召喚でも使える）。読みは shared/rules/summonCostAll.ts の1か所。方式は召喚操作の payAllCost で明示する
+          levels: number[] | null
+          cardName: string // 対象カードのカード名（完全一致。必須）
+          pay: number // 召喚コストすべてとして支払う額（必須）
+      }
+    | {
+          id: string
           kind: "soulCoreOnlyCast" // 「自分の◯シンボルがあれば[ソウルコア]だけで使用できる」（26系マジック32枚。2026-10-05ユーザー確定）: 自分のフィールドに color のシンボルが1つ以上あるなら、使用コスト全額をリザーブの[ソウルコア]1個だけで支払って使用できる（軽減シンボルは無関係。ソウルコアは支払いとしてトラッシュへ。リザーブに[ソウルコア]がなければこの道は使えない）。castMagic の useSoulCoreOnly で指定
           levels: null // 使用コストの性質でレベルの概念が無いため常にnull
           color: Color // 「自分の◯シンボル」の色
