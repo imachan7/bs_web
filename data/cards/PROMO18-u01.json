@@ -2708,6 +2708,9 @@
                     "type": "refresh",
                     "countCounter": "lastMoved",
                     "filter": {
+                      "kinds": [
+                        "spirit"
+                      ],
                       "color": "green"
                     }
                   }
@@ -2852,7 +2855,13 @@
                     ],
                     "amount": 1000
                   }
-                ]
+                ],
+                "filter": {
+                  "kinds": [
+                    "spirit",
+                    "ultimate"
+                  ]
+                }
               }
             }
           ]
@@ -2955,7 +2964,8 @@
                         "type": "draw",
                         "count": 2,
                         "side": "opponent"
-                      }
+                      },
+                      "confirmAtResolve": true
                     }
                   }
                 ]
@@ -3416,7 +3426,10 @@
               "type": "if",
               "cond": {
                 "last": {
-                  "cost": 0
+                  "cost": {
+                    "min": 0,
+                    "max": 0
+                  }
                 }
               },
               "then": {
@@ -3474,7 +3487,6 @@
       {
         "id": "SJ18-06-e1",
         "kind": "handActivated",
-        "keyword": "accel",
         "timing": "flash",
         "cost": {
           "pay": 2,
