@@ -51,7 +51,7 @@ import { DECK_RECIPES, TEST_DECK_RECIPES } from "../../../data/constants"
 // 反映されている）で安全に動作する。fireFieldEventTriggers（相手ドロー時の誘発）を draw() から
 // 呼ぶために必要
 import { revertAttackStepNexusAsSpirit } from "./PhaseManager"
-import { emitEvent, fireFieldEventTriggers, notifyHandGained, refreshLevelAsOverrides, resolveAction } from "./EffectModules"
+import { emitEvent, fireFieldEventTriggers, fireTrigger, notifyHandGained, refreshLevelAsOverrides, resolveAction } from "./EffectModules"
 // アタック時・ブロック時の集め直し（#1090）で、宣言時の収集をそのまま呼び直すため。
 // 双方とも関数宣言のみの相互参照（EffectModules と同じ理由で安全）
 import { collectAttackTriggers } from "./attackDeclared"
@@ -66,7 +66,7 @@ import { opponentHandLimitFor } from "../../../shared/rules/handGate"
 import { isOnceNameUsed, markOnceNameUsed } from "./oncePerTurn"
 // 共有ルール層（shared/）へ移設。currentLevel / countSymbols は本ファイル経由で多数 import されているため
 // 再エクスポートで名前を残す
-import { battlers, countSymbols, currentLevel, effectDrawCapFor, hasGlobalConstraint, timedPlayerRules } from "../../../shared/rules"
+import { battlers, bravesOf, countSymbols, currentLevel, effectDrawCapFor, hasGlobalConstraint, timedPlayerRules } from "../../../shared/rules"
 export { countSymbols, currentLevel }
 
 // ---- カードマスターデータの読み込み ----
@@ -809,6 +809,73 @@ export function resumeTriggerBatch(
     pushResumeFrames(state, [...picked.frames, ...rest])
 }
 
+// 予約した効果エントリの識別子（発生源個体:効果エントリ）。atBattleEnd／atBattleResolve の
+// 予約に持たせ、集め直し（collectMidBattleDeferred）が宣言時に予約済みのものを二重に出さないために読む
+export function deferredKeyField(ctx: { state: GameState; self: CardInstance | null }): { deferredKey: string } | Record<string, never> {
+    const src = ctx.state.currentEffectSource
+    const instanceId = src?.instanceId ?? ctx.self?.instanceId
+    if (instanceId === undefined || src?.effectDefId === undefined) return {}
+    return { deferredKey: `${instanceId}:${src.effectDefId}` }
+}
+
+// 『このスピリットのアタック時』『ブロック時』で、バトル解決時／終了時という別のタイミングに
+// 発揮する効果（CONFIRMED_RULES の③。公式Q&A《煌臨》編 Q38）は、アタック／ブロック宣言の
+// あとに《煌臨》・入れ替え・合体などで参加者のカードが変わっても、そのタイミングで発揮する。
+// 予約（atBattleEnd／atBattleResolve）は宣言時の誘発でしか作られないため、解決時／終了時の段で
+// いまの参加者から、action が丸ごと予約だけのエントリを集め直して発揮させる（#2245）。
+// 瞬間的な効果と混ざった形（指定アタックの then・【Uトリガー】の追加分・sequence 内の予約）は
+// 宣言時にしか起きない部分と結び付いているので集めない。宣言時に予約済みのものと、
+// 集め直しで一度出したものは deferredKey／deferredCollectedKeys で二重に出さない
+function collectMidBattleDeferred(state: GameState, timing: "atBattleEnd" | "atBattleResolve"): void {
+    const battle = state.battle
+    if (!battle || state.winner || state.pendingChoice) return
+    const collected = battle.deferredCollectedKeys ?? (battle.deferredCollectedKeys = [])
+    const reservedKeys = new Set(
+        [...(state.battleEndActions ?? []), ...(state.battleResolveActions ?? [])].flatMap((r) =>
+            r.deferredKey !== undefined ? [r.deferredKey] : [],
+        ),
+    )
+    const attackerPid = state.turnPlayer
+    const blockerPid = battle.blockerPid ?? opponentOf(attackerPid)
+    const participants: { pid: PlayerId; inst: CardInstance | undefined; role: "attacker" | "blocker" }[] = [
+        { pid: attackerPid, inst: findBattler(state.players[attackerPid], battle.attackerInstanceId), role: "attacker" },
+        ...[battle.blockerInstanceId, battle.coBlockerInstanceId]
+            .filter((id): id is string => id !== null && id !== undefined)
+            .map((id) => ({ pid: blockerPid, inst: findBattler(state.players[blockerPid], id), role: "blocker" as const })),
+    ]
+    for (const { pid, inst, role } of participants) {
+        if (!inst) continue
+        // 『アタック時』効果すべてが抑止されているアタッカー（BS20-072）は集め直しでも出さない
+        if (role === "attacker" && battle.attackEffectsSuppressed === true) continue
+        const ids: string[] = []
+        for (const src of [inst, ...bravesOf(state.players[pid], inst)]) {
+            for (const effect of getCard(src.cardId).effects) {
+                if (effect.kind !== "triggered") continue
+                if (effect.trigger !== "onAttack" && effect.trigger !== "onBlock") continue
+                if (effect.action.type !== timing) continue
+                const key = `${src.instanceId}:${effect.id}`
+                if (collected.includes(key)) continue
+                collected.push(key)
+                if (!reservedKeys.has(key)) ids.push(effect.id)
+            }
+        }
+        if (ids.length === 0) continue
+        fireTrigger(
+            state,
+            pid,
+            inst,
+            role === "attacker" ? "onAttack" : "onBlock",
+            role,
+            role === "blocker" ? battle.attackerInstanceId : undefined,
+            undefined,
+            undefined,
+            undefined,
+            ids,
+        )
+        if (state.pendingChoice || state.winner) return
+    }
+}
+
 // atBattleEnd の予約（BS24-103）を解決する。バトル終了時の効果は固定の順番
 // （アタッカー→ブロッカー→この予約→印の破壊→【光芒】）。同時の列にしてターンプレイヤーが選ぶ形は未対応（別の作業）
 export function resolveBattleEndActions(state: GameState): void {
@@ -827,6 +894,9 @@ export function resolveBattleEndActions(state: GameState): void {
             if (state.pendingChoice || state.winner) return
         }
     }
+    // バトル途中で参加者のカードが変わった場合の『アタック時』バトル終了時効果の集め直し（#2245）
+    collectMidBattleDeferred(state, "atBattleEnd")
+    if (state.pendingChoice || state.winner) return
     const reserved = state.battleEndActions ?? []
     if (reserved.length === 0) return
     state.battleEndActions = []
@@ -847,6 +917,9 @@ export function resolveBattleEndActions(state: GameState): void {
 
 // atBattleResolve の予約（BS25-X05）を解決する。バトル解決の先頭（BP を比べる前・ライフを減らす前）に呼ぶ
 export function resolveBattleResolveActions(state: GameState): void {
+    // バトル途中で参加者のカードが変わった場合の『アタック時』バトル解決時効果の集め直し（#2245）
+    collectMidBattleDeferred(state, "atBattleResolve")
+    if (state.pendingChoice || state.winner) return
     const reserved = state.battleResolveActions ?? []
     if (reserved.length === 0) return
     state.battleResolveActions = []
