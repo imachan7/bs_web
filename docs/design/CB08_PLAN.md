@@ -130,7 +130,7 @@ Q&A 出典：`docs/design/CB08_QA.md`
 
 | # | 読み（処理順） | 実装 | 根拠 |
 |---|---|---|---|
-| 1 | 「手札/トラッシュにあるこのカードは、自分のカード名：「ウヴァ」が召喚されたとき、1コスト支���って召喚できる。」：自分の「ウヴァ」召喚時に手札またはトラッシュから1コスト支払って召喚できる。 | `freeSummonFromHandOnOwnSummoned`（`when: "spiritSummoned"`, `spiritName: "ウヴァ"`, `zones: ["hand","trash"]`, `pay: { kind: "fixed", cost: 1 }`） | 既存と同文 |
+| 1 | 「手札/トラッシュにあるこのカードは、自分のカード名：「ウヴァ」が召喚されたとき、1コスト支払って召喚できる。」：自分の「ウヴァ」召喚時に手札またはトラッシュから1コスト支払って召喚できる。 | `freeSummonFromHandOnOwnSummoned`（`when: "spiritSummoned"`, `spiritName: "ウヴァ"`, `zones: ["hand","trash"]`, `pay: { kind: "fixed", cost: 1 }`） | 既存と同文 |
 | 2 | 「Lv1･Lv2『このスピリットの破壊時』 / 自分のデッキを上から3枚破棄できる。 / その後、自分のトラッシュにあるカード名：「セルメダル」3枚までを手札に戻す。」：破壊時に自分のデッキ上から3枚任意破棄し、その後自トラッシュの「セルメダル」3枚までを手札に戻す。 | `triggered`（`trigger: "onDestroy"`, `levels: [1,2]`）：`sequence`（`discard(from: "deck", side: "own", count: 3, optional: true)`, `moveCards(from: "trash", pick: { name: "セルメダル" }, dest: "hand", count: 3, upTo: true)`） | 既存と同文 |
 | 3 | 「Lv2『このスピリットのアタック時』 / 相手のスピリットのコア1個を相手のリザーブに置くことで、自分はデッキから1枚ドローする。」：Lv2アタック時に相手スピリットのコア1個を相手リザーブへ置く（任意コスト）ことで1枚ドローする。 | `triggered`（`trigger: "onAttack"`, `levels: [2]`）：`pay`（`cost: removeCores(side: "opponent", from: ["spirit"], to: "reserve", target: "spread", count: 1)`, `then: draw(1)`） | 既存と同文 |
 
