@@ -5,7 +5,7 @@ import { handCardSelfImmune, handImmuneFor } from "../../../../shared/rules/hand
 import { cardSelfImmuneInZone } from "../../../../shared/rules/cardSelfImmunity"
 import { discardFromDeck } from "./mill"
 import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
-import type { CardInstance, CardType, Color, EffectAction, GameState, PlayerId } from "../../type"
+import type { CardInstance, CardPick, CardType, Color, EffectAction, GameState, PlayerId } from "../../type"
 import { battlers, currentLevel, isBurstSetDiscardImmune } from "../../../../shared/rules/level"
 import { entryActive } from "../../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../../shared/coverage"
@@ -396,12 +396,16 @@ export function discardBurstOf(state: GameState, pid: PlayerId, sourceName: stri
     fireDiscardedBurstCheck(state, pid, cardId)
 }
 
-function discardTegamotoOf(state: GameState, pid: PlayerId, sourceName: string, effectOwnerPid: PlayerId): void {
+function tegamotoDiscardable(state: GameState, pid: PlayerId, cardId: string, effectOwnerPid: PlayerId, pick?: CardPick): boolean {
+    return !cardSelfImmuneInZone(state, pid, cardId, "tegamoto", effectOwnerPid) && (pick === undefined || matchesPick(cardId, pick, undefined, undefined, state, pid))
+}
+
+function discardTegamotoOf(state: GameState, pid: PlayerId, sourceName: string, effectOwnerPid: PlayerId, pick?: CardPick): void {
     const target = state.players[pid]
     const kept: string[] = []
     const ids: string[] = []
     for (const id of target.tegamoto) {
-        if (cardSelfImmuneInZone(state, pid, id, "tegamoto", effectOwnerPid)) kept.push(id)
+        if (!tegamotoDiscardable(state, pid, id, effectOwnerPid, pick)) kept.push(id)
         else ids.push(id)
     }
     recordMoved(state, ids)
@@ -420,12 +424,12 @@ function discardTegamotoCount(ctx: ActionCtx, action: Extract<DiscardAction, { d
     const { state, owner, self, sourceName } = ctx
     const target = state.players[pid]
     if (action.count === "all") {
-        discardTegamotoOf(state, pid, sourceName, owner)
+        discardTegamotoOf(state, pid, sourceName, owner, action.pick)
         return
     }
     // 選択の再入：直前に選ばれた1枚（targetInstanceId）をトラッシュへ移して残り枚数を数える
     if (ctx.targetInstanceId !== undefined) {
-        const i = target.tegamoto.findIndex((id) => id === ctx.targetInstanceId && !cardSelfImmuneInZone(state, pid, id, "tegamoto", owner))
+        const i = target.tegamoto.findIndex((id) => id === ctx.targetInstanceId && tegamotoDiscardable(state, pid, id, owner, action.pick))
         if (i >= 0) {
             const [cardId] = target.tegamoto.splice(i, 1)
             if (cardId !== undefined) {
@@ -439,7 +443,7 @@ function discardTegamotoCount(ctx: ActionCtx, action: Extract<DiscardAction, { d
     const count = action.count ?? 1
     const eligibleIndices = target.tegamoto
         .map((id, i) => ({ id, i }))
-        .filter(({ id }) => !cardSelfImmuneInZone(state, pid, id, "tegamoto", owner))
+        .filter(({ id }) => tegamotoDiscardable(state, pid, id, owner, action.pick))
     if (count <= 0 || eligibleIndices.length === 0) {
         if (ctx.targetInstanceId === undefined) {
             recordMoved(state, [])
@@ -448,7 +452,7 @@ function discardTegamotoCount(ctx: ActionCtx, action: Extract<DiscardAction, { d
         return
     }
     if (eligibleIndices.length <= count) {
-        discardTegamotoOf(state, pid, sourceName, owner)
+        discardTegamotoOf(state, pid, sourceName, owner, action.pick)
         return
     }
     if (state.interactiveTargets) {
@@ -566,7 +570,7 @@ const discardHandler: ActionHandler<"discard"> = (ctx, action) => {
     for (const pid of [owner, opp]) {
         if (!sides.includes(pid)) continue
         if (action.from === "burst") discardBurstOf(state, pid, sourceName, owner, action.dest, ctx.self)
-        else if (action.count === "all") discardTegamotoOf(state, pid, sourceName, owner)
+        else if (action.count === "all") discardTegamotoOf(state, pid, sourceName, owner, action.pick)
         else discardTegamotoCount(ctx, action, pid)
     }
 }

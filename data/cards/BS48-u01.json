@@ -1,0 +1,1353 @@
+[
+  {
+    "cardId": "BS48-006",
+    "name": "獅子竜トゥリバンガ",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red",
+      "god"
+    ],
+    "family": [
+      "古竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『自分のアタックステップ』\n系統：「古竜」を持つ自分のスピリットすべてをBP+3000する。\nLv2『このスピリットのアタック時』\nBP6000以下の相手のスピリット1体を破壊する。",
+    "effects": [
+      {
+        "id": "BS48-006-e1",
+        "kind": "aura",
+        "levels": [
+          1,
+          2
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "ownAll",
+          "filter": {
+            "family": [
+              "古竜"
+            ]
+          },
+          "amount": 3000,
+          "phaseTurn": {
+            "phase": "attack",
+            "turn": "own"
+          }
+        }
+      },
+      {
+        "id": "BS48-006-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "maxBp": 6000
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS48-007",
+    "name": "星獣竜キュパリッソス",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red",
+      "god"
+    ],
+    "family": [
+      "星竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『お互いのアタックステップ』\nこのスピリットに系統：「星竜」を持つスピリットカードを《煌臨》するとき、自分のトラッシュのコア2個をこのスピリットに置ける。",
+    "effects": [
+      {
+        "id": "BS48-007-e1",
+        "kind": "fieldEvent",
+        "event": "ownKourinStacking",
+        "levels": [
+          1,
+          2
+        ],
+        "phase": "attack",
+        "selfOnly": true,
+        "optional": true,
+        "stackedPick": {
+          "cardType": "spirit",
+          "family": "星竜"
+        },
+        "action": {
+          "type": "placeCores",
+          "from": "trash",
+          "to": "self",
+          "count": 2
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS48-009",
+    "name": "爆焔龍マ・ゼーガ -人態-",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "red",
+      "god"
+    ],
+    "family": [
+      "天渡",
+      "古竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：赤＆コスト3以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3『このスピリットの煌臨/アタック時』\nBP10000以下の相手のスピリット1体を破壊し、自分はデッキから1枚ドローする。\nその後、このスピリットの系統：「古竜」を持つ煌臨元カード1枚を召喚できる。\nLv2･Lv3\nフラッシュ『お互いのアタックステップ』\nターンに1回、自分の手札/手元にある系統：「創造」を持つカード1枚を召喚できる。",
+    "effects": [
+      {
+        "id": "BS48-009-e1",
+        "kind": "kourin",
+        "from": [
+          "hand"
+        ],
+        "kourinKind": "normal",
+        "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "color": "red",
+          "cost": {
+            "min": 3
+          }
+        },
+        "window": {
+          "phase": "attack",
+          "turn": "both",
+          "timing": "flash"
+        }
+      },
+      {
+        "id": "BS48-009-e2",
+        "kind": "triggered",
+        "trigger": "onKourin",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "maxBp": 10000
+              }
+            },
+            {
+              "type": "draw",
+              "count": 1
+            },
+            {
+              "type": "moveKourinOrigin",
+              "source": {
+                "from": "kourinOrigin",
+                "host": "self",
+                "pick": {
+                  "family": "古竜"
+                },
+                "count": {
+                  "kind": "upTo",
+                  "count": 1
+                },
+                "position": "choose"
+              },
+              "dest": {
+                "to": "summon",
+                "pay": "cost",
+                "exhausted": false,
+                "skipOnSummon": false
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS48-009-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "maxBp": 10000
+              }
+            },
+            {
+              "type": "draw",
+              "count": 1
+            },
+            {
+              "type": "moveKourinOrigin",
+              "source": {
+                "from": "kourinOrigin",
+                "host": "self",
+                "pick": {
+                  "family": "古竜"
+                },
+                "count": {
+                  "kind": "upTo",
+                  "count": 1
+                },
+                "position": "choose"
+              },
+              "dest": {
+                "to": "summon",
+                "pay": "cost",
+                "exhausted": false,
+                "skipOnSummon": false
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS48-009-e4",
+        "kind": "activated",
+        "timing": "flash",
+        "levels": [
+          2,
+          3
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "oncePerTurn": true,
+        "action": {
+          "type": "moveCards",
+          "from": "hand",
+          "alsoFrom": "tegamoto",
+          "dest": "summon",
+          "pay": "cost",
+          "count": 1,
+          "pick": {
+            "family": "創造"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS48-013",
+    "name": "海星龍デルピニオス",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 7,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "god"
+    ],
+    "family": [
+      "界渡",
+      "星竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：赤＆コスト5以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3『このスピリットの煌臨/アタック時』\nBP10000以下の相手のスピリット1体を破壊することで、このスピリットは回復する。\nLv2･Lv3『自分のアタックステップ』\n自分のスピリットの効果で相手のスピリットを破壊したとき、自分はデッキから1枚ドローする。",
+    "effects": [
+      {
+        "id": "BS48-013-e1",
+        "kind": "kourin",
+        "from": [
+          "hand"
+        ],
+        "kourinKind": "normal",
+        "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "color": "red",
+          "cost": {
+            "min": 5
+          }
+        },
+        "window": {
+          "phase": "attack",
+          "turn": "both",
+          "timing": "flash"
+        }
+      },
+      {
+        "id": "BS48-013-e2",
+        "kind": "triggered",
+        "trigger": "onKourin",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "destroy",
+            "count": 1,
+            "filter": {
+              "maxBp": 10000
+            }
+          },
+          "then": {
+            "type": "refresh",
+            "target": "self"
+          }
+        }
+      },
+      {
+        "id": "BS48-013-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "destroy",
+            "count": 1,
+            "filter": {
+              "maxBp": 10000
+            }
+          },
+          "then": {
+            "type": "refresh",
+            "target": "self"
+          }
+        }
+      },
+      {
+        "id": "BS48-013-e4",
+        "kind": "fieldEvent",
+        "event": "opponentSpiritDestroyed",
+        "levels": [
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "destroyedByOwnEffect": {
+          "sourceType": "spirit"
+        },
+        "action": {
+          "type": "draw",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS48-014",
+    "name": "爆心龍マ・オン -龍態-",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 8,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "天渡",
+      "古竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "自分のトラッシュに系統：「古竜」を持つスピリットカードがある間、セットしているこのカードは相手の効果を受けない。\n【バースト：相手のスピリット/アルティメットのアタック後】\nこのカードをコストを支払わずに召喚する。\nその後、自分はデッキから1枚ドローし、このターンの間、系統：「古竜」を持つ自分のスピリットすべてをBP+5000する。\nLv2『自分のアタックステップ』\n系統：「古竜」を持つ自分のスピリットがアタックしたとき、そのスピリットのBP以下の相手のスピリット1体を破壊する。",
+    "effects": [
+      {
+        "id": "BS48-014-e1",
+        "kind": "burstSetImmunity",
+        "from": "opponent",
+        "condition": {
+          "cardType": "spirit",
+          "family": "古竜"
+        }
+      },
+      {
+        "id": "BS48-014-e2",
+        "kind": "burst",
+        "event": "anySpiritAttacked",
+        "subjectSide": "opponent",
+        "subjectKinds": [
+          "spirit",
+          "ultimate"
+        ],
+        "action": {
+          "type": "summon",
+          "from": "burst",
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "draw",
+                "count": 1
+              },
+              {
+                "type": "timedEffect",
+                "duration": "turn",
+                "side": "own",
+                "all": true,
+                "filter": {
+                  "family": "古竜"
+                },
+                "content": [
+                  {
+                    "type": "bp",
+                    "amount": 5000
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS48-014-e3",
+        "kind": "fieldEvent",
+        "event": "anySpiritAttacked",
+        "levels": [
+          2
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "ownOnly": true,
+        "subjectFilter": {
+          "family": "古竜"
+        },
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "maxBp": "subjectBp"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS48-016",
+    "name": "ベビーエイリゴン",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 3,
+    "reduction": [
+      "purple"
+    ],
+    "family": [
+      "死竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 3000
+      },
+      {
+        "level": 3,
+        "cores": 6,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "トラッシュにあるこのカードは、自分のエンドステップに召喚できる。\nLv1･Lv2･Lv3『このスピリットの召喚時』\nトラッシュから召喚されたとき、自分はデッキから1枚ドローする。",
+    "effects": [
+      {
+        "id": "BS48-016-e1",
+        "kind": "trashSummonAtEndStep",
+        "turn": "own"
+      },
+      {
+        "id": "BS48-016-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "condition": {
+          "selfSummonedFrom": "trash"
+        },
+        "action": {
+          "type": "draw",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS48-018",
+    "name": "侍女ドール†ソノラ†",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 3,
+    "reduction": [
+      "purple",
+      "god"
+    ],
+    "family": [
+      "界渡",
+      "呪鬼",
+      "魔影"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分のデッキを上から3枚オープンできる。\nその中のカード名：「侍女ドール†ソノラ†」以外のスピリットカードの「ドール」1枚を手札に加える。\n残ったカードは破棄する。\nLv1･Lv2『自分のターン』\nこのスピリット以外の系統：「呪鬼」を持つ自分のスピリットが召喚されたとき、相手の手元にある緑/白/青のカード1枚を破棄できる。",
+    "effects": [
+      {
+        "id": "BS48-018-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 3
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "hand",
+              "count": 1,
+              "pick": {
+                "cardType": "spirit",
+                "nameIncludes": "ドール",
+                "nameExcludes": "侍女ドール†ソノラ†"
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "trash",
+              "count": "all"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS48-018-e2",
+        "kind": "fieldEvent",
+        "event": "ownSpiritSummoned",
+        "levels": [
+          1,
+          2
+        ],
+        "turn": "own",
+        "optional": true,
+        "subjectFilter": {
+          "family": "呪鬼",
+          "excludeSelf": true
+        },
+        "action": {
+          "type": "discard",
+          "from": "tegamoto",
+          "side": "opponent",
+          "count": 1,
+          "pick": {
+            "color": [
+              "green",
+              "white",
+              "blue"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS48-020",
+    "name": "ガラフィンスネーク",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 3,
+    "reduction": [
+      "purple",
+      "purple",
+      "god"
+    ],
+    "family": [
+      "妖蛇"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットのアタック時』\n自分のトラッシュにあるカード名：「ガラフィンスネーク」以外の系統：「妖蛇」を持つコスト3以下のスピリットカード1枚を召喚できる。",
+    "effects": [
+      {
+        "id": "BS48-020-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "moveCards",
+          "from": "trash",
+          "dest": "summon",
+          "pay": "cost",
+          "count": 1,
+          "pick": {
+            "cardType": "spirit",
+            "family": "妖蛇",
+            "cost": {
+              "max": 3
+            },
+            "nameExcludes": "ガラフィンスネーク"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS48-021",
+    "name": "エイリゴン",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 4,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "死竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分はデッキから1枚ドローする。\nLv1･Lv2『自分のアタックステップ』\n系統：「死竜」を持つ自分のスピリットがアタックしたとき、相手の手元にある緑/白/青のカード1枚を破棄できる。",
+    "effects": [
+      {
+        "id": "BS48-021-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "draw",
+          "count": 1
+        }
+      },
+      {
+        "id": "BS48-021-e2",
+        "kind": "fieldEvent",
+        "event": "anySpiritAttacked",
+        "levels": [
+          1,
+          2
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "ownOnly": true,
+        "optional": true,
+        "subjectFilter": {
+          "family": "死竜"
+        },
+        "action": {
+          "type": "discard",
+          "from": "tegamoto",
+          "side": "opponent",
+          "count": 1,
+          "pick": {
+            "color": [
+              "green",
+              "white",
+              "blue"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS48-024",
+    "name": "蛇王妃ネフェルーラ",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 5,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple",
+      "god"
+    ],
+    "family": [
+      "妖蛇"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分の手札にある系統：「妖蛇」を持つカード1枚を破棄することで、自分はデッキから2枚ドローする。\nLv2『このスピリットのアタック時』\n相手のスピリット/アルティメット1体のコア2個を相手のリザーブに置く。",
+    "effects": [
+      {
+        "id": "BS48-024-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "discard",
+            "from": "hand",
+            "side": "own",
+            "count": 1,
+            "pick": {
+              "family": "妖蛇"
+            }
+          },
+          "then": {
+            "type": "draw",
+            "count": 2
+          }
+        }
+      },
+      {
+        "id": "BS48-024-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "removeCores",
+          "side": "opponent",
+          "from": [
+            "field"
+          ],
+          "to": "reserve",
+          "target": "one",
+          "count": 2,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS48-028",
+    "name": "マザーエイリゴン",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 6,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "死竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分のトラッシュにあるカード名に「エイリゴン」を含むコスト5以下のスピリットカードを、コストを支払わずに好きなだけ召喚する。\nLv1･Lv2\nフラッシュ『自分のアタックステップ』\n自分の紫のスピリット1体を破壊することで、自分はデッキから1枚ドローする。\nLv2『自分のアタックステップ』\n自分の紫のスピリットが破壊されたとき、相手のスピリット/アルティメットのコア2個を相手のトラッシュに置く。",
+    "effects": [
+      {
+        "id": "BS48-028-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "moveCards",
+          "from": "trash",
+          "dest": "summon",
+          "pay": "free",
+          "count": "all",
+          "upTo": true,
+          "pick": {
+            "cardType": "spirit",
+            "nameIncludes": "エイリゴン",
+            "cost": {
+              "max": 5
+            }
+          }
+        }
+      },
+      {
+        "id": "BS48-028-e2",
+        "kind": "activated",
+        "timing": "flash",
+        "levels": [
+          1,
+          2
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "destroy",
+            "side": "own",
+            "count": 1,
+            "filter": {
+              "color": "purple"
+            }
+          },
+          "then": {
+            "type": "draw",
+            "count": 1
+          }
+        }
+      },
+      {
+        "id": "BS48-028-e3",
+        "kind": "fieldEvent",
+        "event": "ownSpiritDestroyed",
+        "levels": [
+          2
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "subjectFilter": {
+          "color": "purple"
+        },
+        "action": {
+          "type": "removeCores",
+          "side": "opponent",
+          "from": [
+            "field"
+          ],
+          "to": "trash",
+          "target": "spread",
+          "count": 2,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS48-031",
+    "name": "原初蛇皇アモン・ケマテラ",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 7,
+    "reduction": [
+      "purple",
+      "purple",
+      "god",
+      "god"
+    ],
+    "family": [
+      "界渡",
+      "妖蛇"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：妖蛇＆コスト5以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3『このスピリットの召喚/煌臨時』\n〔ターンに1回：同名〕自分の手札/トラッシュにある系統：「妖蛇」を持つスピリットカードをコスト合計12まで、1コストずつ支払って好きなだけ召喚できる。\nLv3『自分のアタックステップ』\n系統：「妖蛇」を持つ自分のスピリットが相手によって破壊されたとき、相手のライフのコア1個をリザーブに置く。",
+    "effects": [
+      {
+        "id": "BS48-031-e1",
+        "kind": "kourin",
+        "from": [
+          "hand"
+        ],
+        "kourinKind": "normal",
+        "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "family": "妖蛇",
+          "cost": {
+            "min": 5
+          }
+        },
+        "window": {
+          "phase": "attack",
+          "turn": "both",
+          "timing": "flash"
+        }
+      },
+      {
+        "id": "BS48-031-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "if",
+          "oncePerTurn": "BS48-031-e2",
+          "onceScope": "name",
+          "then": {
+            "type": "moveCards",
+            "from": "hand",
+            "alsoFrom": "trash",
+            "dest": "summon",
+            "pay": {
+              "fixed": 1
+            },
+            "costBudget": 12,
+            "upTo": true,
+            "pick": {
+              "cardType": "spirit",
+              "family": "妖蛇"
+            }
+          }
+        }
+      },
+      {
+        "id": "BS48-031-e3",
+        "kind": "triggered",
+        "trigger": "onKourin",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "if",
+          "oncePerTurn": "BS48-031-e2",
+          "onceScope": "name",
+          "then": {
+            "type": "moveCards",
+            "from": "hand",
+            "alsoFrom": "trash",
+            "dest": "summon",
+            "pay": {
+              "fixed": 1
+            },
+            "costBudget": 12,
+            "upTo": true,
+            "pick": {
+              "cardType": "spirit",
+              "family": "妖蛇"
+            }
+          }
+        }
+      },
+      {
+        "id": "BS48-031-e4",
+        "kind": "fieldEvent",
+        "event": "ownSpiritDestroyed",
+        "levels": [
+          3
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "byOpponentOnly": true,
+        "subjectFilter": {
+          "family": "妖蛇"
+        },
+        "action": {
+          "type": "lifeCrush",
+          "count": 1,
+          "dest": "reserve"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS48-RV002",
+    "name": "闇騎士ランスロット",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 5,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple",
+      "god"
+    ],
+    "family": [
+      "天渡",
+      "覇皇",
+      "魔影"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "トラッシュにあるこのカードは、コスト3/6の自分のスピリットが破壊されたとき、1コスト支払って召喚できる。\n【バースト：相手による自分のスピリット破壊後】\n自分のトラッシュにある紫のスピリットカード1枚を手札に戻す。\nこの効果発揮後、このカードをコストを支払わずに召喚する。\nLv1･Lv2『このスピリットの召喚時』\n疲労状態の相手のスピリット/アルティメット1体を破壊する。",
+    "effects": [
+      {
+        "id": "BS48-RV002-e1",
+        "kind": "freeSummonFromHand",
+        "levels": null,
+        "event": "ownSpiritDestroyed",
+        "zones": [
+          "trash"
+        ],
+        "cause": {
+          "destroyed": "any",
+          "vanished": "none"
+        },
+        "pay": {
+          "fixed": 1
+        },
+        "filter": {
+          "cost": {
+            "in": [
+              3,
+              6
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS48-RV002-e2",
+        "kind": "burst",
+        "event": "ownSpiritDestroyed",
+        "byOpponentEffectOnly": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "moveCards",
+              "from": "trash",
+              "dest": "hand",
+              "count": 1,
+              "pick": {
+                "cardType": "spirit",
+                "color": "purple"
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "summon",
+              "from": "burst"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS48-RV002-e3",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "rested": true,
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      }
+    ]
+  }
+]
