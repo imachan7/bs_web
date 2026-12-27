@@ -13,6 +13,7 @@ import { ownFieldSymbolColors } from "../../../../shared/cost"
 import { combinedGateOk, continuousNegatedFor, effectActiveOnBoard, entryActive, entryConditionMet, whileEntryHolds } from "../../../../shared/rules/effectStop"
 import { boardResistanceAgainst, continuousEffectReaches } from "../../../../shared/rules/resistance"
 import { applyColorOverrides } from "./colorOverride"
+import { applyProfileAsGrant } from "./profileAs"
 import { levelCostModCostIn } from "../../../../shared/rules/summonLevelCost"
 import { keywordGrantTargetMatches } from "../../../../shared/rules/keywordState"
 import { matchesPick } from "../actions/revealAction"
@@ -1041,26 +1042,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                     continue
                 }
                 if (effect.kind === "profileAsGrant") {
-                    // まるごと置き換え（BSC32-027 Lv2・C-8）：相手のスピリット/アルティメットすべてを
-                    // 効果を発揮せず profile のスピリットとして扱う。耐性は継続効果の到達判定で見る
-                    // （黄の創界神ネクサスの効果なので【重装甲：黄】等で防げる。Q23677）
-                    if (!entryActive(state, pid, source, effect, currentLevel(source).level)) continue
-                    const targetPid = opponentOf(pid)
-                    for (const spirit of battlers(state.players[targetPid])) {
-                        if (continuousNegatedFor(state, spirit, source.instanceId, effect.id)) continue
-                        if (!continuousEffectReaches(state, targetPid, spirit, { pid, type: getCard(source.cardId).type, colors: instColors(source), instanceId: source.instanceId, cardId: source.cardId })) continue
-                        noteCoverage(effect, "profileAsGrant")
-                        const profile = effect.profile
-                        spirit.profileAsContinuous = profile
-                        // 既存の読み出し入口が見る写しにも同じ値を書く（呼び出し側を増やさない）
-                        spirit.effectsDisabledContinuous = true
-                        spirit.colorOverrideContinuous = [...profile.colors]
-                        spirit.nameReplacedContinuous = profile.name
-                        spirit.symbolsOverrideContinuous = [...profile.symbols]
-                        spirit.costAsContinuous = profile.cost
-                        spirit.costAsIncludesBravesContinuous = true
-                        spirit.bpAsContinuous = { amount: profile.levels[0]?.bp ?? 0, levels: profile.levels.map((l) => l.level) }
-                    }
+                    applyProfileAsGrant(state, pid, source, effect)
                     continue
                 }
                 if (effect.kind === "effectStop") {

@@ -3216,6 +3216,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `ExhaustPreventCause`（型）：疲労させる効果の発生源（確認をまたいで再開するときも入口の耐性判定に同じ情報が要る。#1641）
 - `preventExhaustByPay`（fn）：true＝この疲労は呼び出し元では進めない（防いだ、または答えが出るまで保留した）。
 
+## server/src/logic/state/profileAs.ts
+
+- `applyProfileAsGrant`（fn）
+
 ## server/src/logic/state/vanishSave.ts
 
 - `vanishSaveApplicable`（fn）：この個体へのこの除去に効く vanishSaveByPay（この除去で維持コアを割り、払えるもの）。removeCores アクションの確認に使う
