@@ -329,15 +329,16 @@ export function requestActivationConfirm(
     // 断ったときに「ターンに1回」の消費を戻す対象（oncePerTurn を持つ triggered / fieldEvent。2026-09-16）
     revertTriggered?: { instanceId: string; effectId: string },
     // 承認後の解決に渡す対象と発生源（確認を挟むと失われるため。BS13-053 モクバオー）
-    carry?: { targetInstanceId?: string | undefined; sourceColors?: Color[] | undefined; sourceType?: CardType | undefined; sourceCardId?: string | undefined; sourceInstanceId?: string | undefined; paidWithSoulCore?: true | undefined; soulCoreAtLeave?: true | undefined; treatOwnLifeAs?: number | undefined; burstTrackId?: string | undefined; fromGrandwalkerSkill?: string | undefined },
+    carry?: { targetInstanceId?: string | undefined; sourceColors?: Color[] | undefined; sourceType?: CardType | undefined; sourceCardId?: string | undefined; sourceInstanceId?: string | undefined; paidWithSoulCore?: true | undefined; soulCoreAtLeave?: true | undefined; treatOwnLifeAs?: number | undefined; burstTrackId?: string | undefined; fromGrandwalkerSkill?: string | undefined; chooserPid?: PlayerId | undefined; declineAction?: EffectAction | undefined },
     // 断るボタンの文字は、画面がこの動詞の打ち消しにする（declineLabel.ts）
     accept = "発動する",
 ): void {
     checkConfirmVerb(prompt, accept)
     // 発生源が分からない呼び出し（マジック・バースト）は名前を出せないので従来どおり確認する
-    if (self && skipUnpayablePay(state, pid, self, revertTriggered ? { ...action, onceRevert: revertTriggered } as EffectAction : action, getCard(self.cardId).name)) return
+    if (self && carry?.declineAction === undefined && skipUnpayablePay(state, pid, self, revertTriggered ? { ...action, onceRevert: revertTriggered } as EffectAction : action, getCard(self.cardId).name)) return
     suspend(state, {
-        pid,
+        pid: carry?.chooserPid ?? pid,
+        ...(carry?.chooserPid !== undefined && carry.chooserPid !== pid ? { actorPid: pid } : {}),
         kind: "option",
         prompt,
         candidates: [],
@@ -345,6 +346,7 @@ export function requestActivationConfirm(
         optional: true,
         confirm: true,
         action: markPays(action, { confirmed: true, ...(revertTriggered ? { onceRevert: revertTriggered } : {}) }),
+        ...(carry?.declineAction !== undefined ? { declineAction: carry.declineAction } : {}),
         selfInstanceId: self ? self.instanceId : null,
         ...(revertTriggered ? { revertTriggered } : {}),
         ...(carry?.targetInstanceId !== undefined ? { confirmTargetInstanceId: carry.targetInstanceId } : {}),

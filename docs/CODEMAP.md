@@ -1031,6 +1031,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `summonConditionMet`（fn）：召喚条件の判定。支払いでコアが尽きて条件のスピリットが消えても、宣言時に満たしていれば召喚できる（Q487）ので、
 - `printedSummonConditionMet`（fn）：召喚条件を無視する効果を見ない、印刷された条件だけの判定（【召喚/煌臨条件】の《煌臨》側も使う）
 - `summonConditionIgnoreNeedsSoulCore`（fn）：通常の召喚条件を満たさず、支払いに[ソウルコア]を含める summonConditionIgnore（BS34-002-1 等）でだけ
+- `isCantSummonOrKourinSuppressed`（fn）：FCB07-13（CB07-057 レッドカード・Q26277）：召喚/《煌臨》を止める発生源（banOwnerPid / banInst）が、
+- `isTrashReturnToDeckBlocked`（fn）：FCB07-13（CB07-057 レッドカード・Q26276）：トラッシュにあるカードすべてがデッキに戻せない状態か。
 - `summonDenial`（fn）
 - `SummonZone`（型）
 - `fchangeCostAs`（fn）
@@ -1148,6 +1150,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `destroyNexusCandidateCountForPay`（fn）
 - `ownSideBounceCandidates`（fn）
 - `returnToHandCandidateCountForPay`（fn）
+- `tegamotoReturnToDeckBottomCandidates`（fn）：FCB07-5（CB07-034 Q13479）：return to:"deckBottom" alsoFrom:"tegamoto" の手元候補を列挙する。
 - `returnToDeckTopCandidateCountForPay`（fn）
 - `ownBraveCandidates`（fn）
 - `canTakeCoresFrom`（fn）
@@ -1775,6 +1778,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `EachKindReturnAction`（型）
 - `returnEachKindToDeck`（fn）
+
+## server/src/logic/actions/returnTegamotoOrField.ts
+
+- `returnFromTegamotoOrField`（fn）
 
 ## server/src/logic/actions/revealAction.ts
 

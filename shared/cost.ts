@@ -21,7 +21,7 @@ import { matchesPick } from "./rules/cardPick"
 import { resolveSelfCostAs } from "./rules/selfCostAs"
 import { selfHasSoulCore, soulCoreInZone } from "./rules/soulCore"
 import { isOpponentSpiritSuppressedDuringSummon, type SummonSuppressionContext } from "./rules/summonSuppression"
-import { cardHasFamily, cardIsType, isMagicCard, magicFixedActivationFee, magicMustPayOriginalCost, noReductionGrantFrom, trashFrozen, zoneSpiritEffectsDisabled, deckMillBlockedByRule, hasGlobalConstraint, cardHasTeam, cardMatchesSummonPick, canDiscardHand, timedPlayerRules, cardHasColor, onlyColors, countSymbols, countNexusesWeighted, grantedColorsOf, instanceSymbolUnits, flexibleSymbolUnits, symbolUnitsForInstance, countTrashSymbols, tegamotoFieldSymbols, currentLevel, effectActiveAtLevel, effectSources, hasKeyword, instHasColor, instBaseCost, isVirtualSource, matchesCostFilter, matchesFamilyFilter, noReductionBySummonCost, handReductionVoidFor, opponentFieldColorCount, spiritHasKeyword, grantedSpiritSoulColors, instIsCombined, instMatchesCostFilter, isVanillaCard, battlers, cardNameContains, cardNameIs, cardHasAccel, accelOf, type AccelZone } from "./rules"
+import { cardHasFamily, cardIsType, isMagicCard, magicFixedActivationFee, magicMustPayOriginalCost, noReductionGrantFrom, trashFrozen, zoneSpiritEffectsDisabled, deckMillBlockedByRule, hasGlobalConstraint, cardHasTeam, cardMatchesSummonPick, canDiscardHand, timedPlayerRules, timedPlayerRulesWithOwner, cardHasColor, onlyColors, countSymbols, countNexusesWeighted, grantedColorsOf, instanceSymbolUnits, flexibleSymbolUnits, symbolUnitsForInstance, countTrashSymbols, tegamotoFieldSymbols, currentLevel, effectActiveAtLevel, effectSources, hasKeyword, instHasColor, instBaseCost, isVirtualSource, matchesCostFilter, matchesFamilyFilter, noReductionBySummonCost, handReductionVoidFor, opponentFieldColorCount, spiritHasKeyword, grantedSpiritSoulColors, instIsCombined, instMatchesCostFilter, isVanillaCard, battlers, cardNameContains, cardNameIs, cardHasAccel, accelOf, type AccelZone } from "./rules"
 import { countAuraCounter } from "./rules/bp"
 import { countTrashColorSymbols, ownTrashOnlySymbolColor } from "./rules/symbols"
 import { effectResolutionColors, hasHandAbilityFullReduction, selfHandAbilityCostReplace, type HandAbilityKeyword } from "./rules/handAbilityCost"
@@ -1823,8 +1823,9 @@ export function cantSummonByCostDenial(
     from: "hand" | "trash" | "deck" | "burst" | "other" = "hand",
     chosenCost?: number,
 ): string | null {
-    for (const r of timedPlayerRules(board, pid, from === "hand")) {
+    for (const { rule: r, ownerPid } of timedPlayerRulesWithOwner(board, pid, from === "hand")) {
         if (r.type !== "cantSummonByCostForPid") continue
+        if (hasGlobalConstraint(board, "suppressOpponentCantSummonOrKourin", (_e, srcPid) => srcPid !== ownerPid)) continue
         if (r.from === "hand" && from !== "hand") continue
         // F47-2（BS47-X01・Q7636）：バースト効果でそのカード自身を召喚する場合の例外
         if (r.exceptBurstSelf === true && from === "burst") continue

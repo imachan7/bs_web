@@ -5,7 +5,8 @@ import { noteCoverage } from "../../../shared/coverage"
 import { instKind, canExhaustNexus, cardHasFamily, costExhaustLocked, onlyUsableDenial, effectSources, isVanillaCard, timedPlayerRules, trashFrozen, countSpiritsWeighted, instMatchesCostFilter, matchesTarget } from "../../../shared/rules"
 import { matchesPick } from "../../../shared/rules/cardPick"
 import { isWaiting } from "../../../shared/rules/waiting"
-import { countSummonsThisTurn, noFreeSummonForPidDenial } from "../../../shared/rules/summonGate"
+import { countSummonsThisTurn, isCantSummonOrKourinSuppressed, noFreeSummonForPidDenial } from "../../../shared/rules/summonGate"
+import { timedPlayerRulesWithOwner } from "../../../shared/rules/constraints"
 import { isOpponentSpiritSuppressedDuringSummon, suppressionContextFromEffect } from "../../../shared/rules/summonSuppression"
 import type { EffectSourceContext } from "../../../shared/board"
 import { entryActive } from "../../../shared/rules/effectStop"
@@ -343,6 +344,7 @@ export function summonDenial(state: GameState, a: SummonAttempt): string | null 
         // BS12-072：効果による召喚が両陣営で禁じられている間
         for (const p of both) {
             for (const { effect, inst } of globalConstraintsOf(state, p, "noSummonByEffect", true)) {
+                if (isCantSummonOrKourinSuppressed(state, p, inst)) continue
                 if (isOpponentSpiritSuppressedDuringSummon(state, a.pid, card, p, inst, suppCtx, "beforeDeclaration")) continue
                 if (effect.phase !== undefined && state.phase !== effect.phase) continue
                 if (effect.constraint.spiritOnly && card.type !== "spirit") continue
@@ -351,7 +353,7 @@ export function summonDenial(state: GameState, a: SummonAttempt): string | null 
         }
         const ultTollDenial = effectUltimateSummonTollDenial(state, a.pid, card)
         if (ultTollDenial) return ultTollDenial
-        if (timedPlayerRules(state, a.pid).some((r) => r.type === "noSummonByEffectForPid" && r.cardTypes.includes(card.type))) {
+        if (timedPlayerRulesWithOwner(state, a.pid).some(({ rule: r, ownerPid }) => r.type === "noSummonByEffectForPid" && r.cardTypes.includes(card.type) && !isCantSummonOrKourinSuppressed(state, ownerPid))) {
             return "このターンの間、効果で召喚できません"
         }
     }
@@ -385,6 +387,7 @@ export function summonDenial(state: GameState, a: SummonAttempt): string | null 
         ]
         for (const p of both) {
             for (const { effect, inst } of globalConstraintsOf(state, p, "noFreeSummonByEffect", true)) {
+                if (isCantSummonOrKourinSuppressed(state, p, inst)) continue
                 if (isOpponentSpiritSuppressedDuringSummon(state, a.pid, card, p, inst, suppCtx, "beforeDeclaration")) continue
                 if (effect.phase !== undefined && state.phase !== effect.phase) continue
                 if (effect.turn !== undefined && effect.turn !== "both" && (effect.turn === "own") !== (state.turnPlayer === p)) continue
@@ -402,7 +405,7 @@ export function summonDenial(state: GameState, a: SummonAttempt): string | null 
     }
 
     // BS16-058サテライド・バード（ブレイヴは対象外）
-    if (card.type === "spirit" && (a.viaBurstAction || effSrc?.burst) && timedPlayerRules(state, a.pid).some((c) => c.type === "noBurstSpiritSummonForPid")) {
+    if (card.type === "spirit" && (a.viaBurstAction || effSrc?.burst) && timedPlayerRulesWithOwner(state, a.pid).some(({ rule: c, ownerPid }) => c.type === "noBurstSpiritSummonForPid" && !isCantSummonOrKourinSuppressed(state, ownerPid))) {
         return "このターンの間バースト効果でスピリットを召喚できません"
     }
 
@@ -413,6 +416,7 @@ export function summonDenial(state: GameState, a: SummonAttempt): string | null 
     // CardPick で絞る召喚禁止（BS41-081-1 系統「異魔神」ブレイヴカード等）。通常・効果の召喚とも止める
     for (const p of both) {
         for (const { effect, inst } of globalConstraintsOf(state, p, "cantSummonPick", true)) {
+            if (isCantSummonOrKourinSuppressed(state, p, inst)) continue
             if (isOpponentSpiritSuppressedDuringSummon(state, a.pid, card, p, inst, suppCtx, "beforeDeclaration")) continue
             if (effect.phase !== undefined && state.phase !== effect.phase) continue
             if (effect.turn !== undefined && effect.turn !== "both" && (effect.turn === "own") !== (state.turnPlayer === p)) continue
@@ -436,6 +440,7 @@ export function summonDenial(state: GameState, a: SummonAttempt): string | null 
         const isGrandwalker = a.cause === "effect" && src?.cardId !== undefined && nexusKindRules(src.cardId).zone === "grandwalkers"
         for (const p of both) {
             for (const { effect, inst } of globalConstraintsOf(state, p, "spiritSummonSourceOnly", true)) {
+                if (isCantSummonOrKourinSuppressed(state, p, inst)) continue
                 if (isOpponentSpiritSuppressedDuringSummon(state, a.pid, card, p, inst, suppCtx, "beforeDeclaration")) continue
                 if (effect.phase !== undefined && state.phase !== effect.phase) continue
                 if (effect.turn !== undefined && effect.turn !== "both" && (effect.turn === "own") !== (state.turnPlayer === p)) continue
@@ -459,7 +464,8 @@ export function summonDenial(state: GameState, a: SummonAttempt): string | null 
     if (state.phase === "main" && !combinesDirectly) {
         let cap: number | null = null
         for (const p of both) {
-            for (const { effect } of globalConstraintsOf(state, p, "maxSpiritsOnField")) {
+            for (const { effect, inst } of globalConstraintsOf(state, p, "maxSpiritsOnField")) {
+                if (isCantSummonOrKourinSuppressed(state, p, inst)) continue
                 noteCoverage(effect, "globalConstraint")
                 cap = cap === null ? effect.constraint.max : Math.min(cap, effect.constraint.max)
             }
@@ -470,7 +476,8 @@ export function summonDenial(state: GameState, a: SummonAttempt): string | null 
     // 発生源の持ち主から見た相手（召喚する側）への制限。数えるのはこのターンに出た体数（通常・効果を合算）
     const mine = state.players[a.pid].field.spirits
     const opp = opponentOf(a.pid)
-    for (const { effect } of globalConstraintsOf(state, opp, "summonLimitByCostForOpponent")) {
+    for (const { effect, inst } of globalConstraintsOf(state, opp, "summonLimitByCostForOpponent")) {
+        if (isCantSummonOrKourinSuppressed(state, opp, inst)) continue
         const { maxCost, limit } = effect.constraint
         if (card.cost > maxCost) continue
         if (countSummonsThisTurn(state, a.pid, (c) => c.type === "spirit" && c.cost <= maxCost) >= limit) {
@@ -478,13 +485,15 @@ export function summonDenial(state: GameState, a: SummonAttempt): string | null 
         }
     }
     if (card.type === "spirit" || card.type === "ultimate") {
-        for (const { effect } of globalConstraintsOf(state, opp, "opponentSpiritFieldCap")) {
+        for (const { effect, inst } of globalConstraintsOf(state, opp, "opponentSpiritFieldCap")) {
+            if (isCantSummonOrKourinSuppressed(state, opp, inst)) continue
             noteCoverage(effect, "globalConstraint")
             if (mine.length >= effect.constraint.max) return `効果により、スピリット/アルティメットは${effect.constraint.max}体までしか召喚できません`
         }
     }
     if ((a.from === "hand" || a.from === "tegamoto") && (card.type === "spirit" || card.type === "ultimate")) {
-        for (const { effect } of globalConstraintsOf(state, opp, "summonLimitByEffectForOpponent")) {
+        for (const { effect, inst } of globalConstraintsOf(state, opp, "summonLimitByEffectForOpponent")) {
+            if (isCantSummonOrKourinSuppressed(state, opp, inst)) continue
             if (effect.phase !== undefined && state.phase !== effect.phase) continue
             if (effect.turn !== undefined && effect.turn !== "both" && (effect.turn === "own") !== (state.turnPlayer === opp)) continue
             if (!effect.constraint.from.includes(a.from)) continue

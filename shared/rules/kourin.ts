@@ -25,7 +25,7 @@ import { entryActive } from "./effectStop"
 import { matchesPick } from "./cardPick"
 import { instKind, battlers, cardHasColor, currentLevel, effectSources, instBaseCost, instColors } from "./level"
 import { boardResistanceAgainst } from "./resistance"
-import { globalConstraintsOf, printedSummonConditionMet } from "./summonGate"
+import { globalConstraintsOf, isCantSummonOrKourinSuppressed, printedSummonConditionMet } from "./summonGate"
 import { matchesCostFilter, matchesTarget } from "./targetFilter"
 import { isWaiting } from "./waiting"
 
@@ -259,6 +259,7 @@ export function canKourinOnto(
     let restrictIgnoreBraveCost = false
     for (const p of ["p1", "p2"] as const) {
         for (const { effect: gc, inst: gcInst } of globalConstraintsOf(board, p, "kourinRestrict", true)) {
+            if (isCantSummonOrKourinSuppressed(board, p, gcInst)) continue
             if (gc.phase !== undefined && board.phase !== gc.phase) continue
             if (gc.turn !== undefined && gc.turn !== "both" && (gc.turn === "own") !== (board.turnPlayer === p)) continue
             const gcCard = card(gcInst.cardId)
@@ -286,6 +287,7 @@ export function canKourinOnto(
     // 手札と《煌臨》対象の両方がこの効果を受けない場合のみ通過（Q23751）
     for (const p of ["p1", "p2"] as const) {
         for (const { effect: gc, inst: gcInst } of globalConstraintsOf(board, p, "noKourin", true)) {
+            if (isCantSummonOrKourinSuppressed(board, p, gcInst)) continue
             if (gc.phase !== undefined && board.phase !== gc.phase) continue
             if (gc.turn !== undefined && gc.turn !== "both" && (gc.turn === "own") !== (board.turnPlayer === p)) continue
             if (gc.constraint.side === "opponent" && p === pid) continue

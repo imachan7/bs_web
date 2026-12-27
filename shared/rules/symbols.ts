@@ -33,6 +33,9 @@ export function tegamotoFieldSymbolUnits(player: BoardPlayer, forSummon: boolean
         const data = card(cardId)
         const effect = data.effects.find((e) => e.kind === "tegamotoSymbolAsField")
         if (effect !== undefined) {
+            if (effect.summonedPick !== undefined && (!forSummon || summonedCard === undefined || !cardMatchesSummonPick(summonedCard, effect.summonedPick))) {
+                continue
+            }
             noteCoverage(effect, "tegamotoSymbolAsField")
             const also = effect.alsoColors ?? []
             for (const sym of data.symbol) {
