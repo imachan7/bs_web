@@ -10,10 +10,11 @@
 //
 // 画面のコード（public/src）は直さない。見つかったものは issue に貼って別PRで直す。
 // CI にはまだ入れない（手元で5分以内が目安）。
-import { spawn, spawnSync, type ChildProcess } from "node:child_process"
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
-import { homedir, tmpdir } from "node:os"
+import { spawn, spawnSync } from "node:child_process"
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
 import { join } from "node:path"
+import { startBrowserEnv } from "../lib/headless-chrome.mjs"
 import { collectScenes, type ReachScene } from "./collect"
 import { PRESS_SCRIPT, type PressResult, type ReverseResult } from "./press"
 
@@ -84,24 +85,6 @@ window.io = () => ({
 // カード画像は中身を見ないので1pxの絵で済ませる（配信元へ取りに行かない）
 const TINY_PNG =
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8Xw8AAwMCAO+ip1sAAAAASUVORK5CYII="
-
-function findChrome(): string | null {
-    if (process.env.CHROME_PATH) return process.env.CHROME_PATH
-    const roots = [join(homedir(), ".cache/puppeteer/chrome-headless-shell"), join(homedir(), ".cache/puppeteer/chrome")]
-    for (const root of roots) {
-        if (!existsSync(root)) continue
-        for (const v of readdirSync(root).sort().reverse()) {
-            for (const rel of ["chrome-headless-shell-linux64/chrome-headless-shell", "chrome-linux64/chrome"]) {
-                const p = join(root, v, rel)
-                if (existsSync(p)) return p
-            }
-        }
-    }
-    for (const p of ["/usr/bin/chromium", "/usr/bin/chromium-browser", "/usr/bin/google-chrome", "/usr/bin/google-chrome-stable", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"]) {
-        if (existsSync(p)) return p
-    }
-    return null
-}
 
 type Collected = Awaited<ReturnType<typeof collectScenes>>
 
@@ -219,72 +202,17 @@ async function main(): Promise<number> {
         if (b.status !== 0) throw new Error("build:client に失敗")
     }
 
-    // ---- 開発サーバー（カードデータと画面の配信だけ使う。対戦はしない） ----
-    const port = 3300 + Math.floor(Math.random() * 400)
-    const tsx = existsSync("node_modules/.bin/tsx") ? "node_modules/.bin/tsx" : "npx"
-    const server: ChildProcess = spawn(tsx, tsx === "npx" ? ["tsx", "server/src/index.ts"] : ["server/src/index.ts"], {
-        env: { ...process.env, HOST: "127.0.0.1", PORT: String(port) },
-        stdio: ["ignore", "pipe", "pipe"],
+    // ---- 開発サーバー（カードデータと画面の配信だけ使う。対戦はしない）と Chrome ----
+    const env = await startBrowserEnv({
+        profilePrefix: "ui-reach-",
+        portEnv: process.env.AUDIT_REACH_PORT,
+        serverCheckPath: "/",
+        serverEnv: {},
+        target: "browser",
     })
-    let serverLog = ""
-    server.stdout?.on("data", (d) => { serverLog += d })
-    server.stderr?.on("data", (d) => { serverLog += d })
-    const base = `http://127.0.0.1:${port}`
-    const chromePath = findChrome()
-    if (!chromePath) throw new Error("Chrome が見つからない（CHROME_PATH で指定できる）")
-    const profile = mkdtempSync(join(tmpdir(), "ui-reach-"))
-    const chrome = spawn(chromePath, [
-        "--headless", "--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu",
-        `--user-data-dir=${profile}`, "--remote-debugging-port=0", "about:blank",
-    ], { stdio: ["ignore", "pipe", "pipe"] })
 
     try {
-        for (let t = 0; ; t += 300) {
-            try {
-                if ((await fetch(`${base}/`)).ok) break
-            } catch { /* まだ */ }
-            if (t > 30000) throw new Error(`開発サーバーが立たない\n${serverLog}`)
-            await sleep(300)
-        }
-        let wsUrl: string | null = null
-        for (let t = 0; t < 30000 && !wsUrl; t += 200) {
-            const f = join(profile, "DevToolsActivePort")
-            if (existsSync(f)) {
-                const [p, path] = readFileSync(f, "utf8").trim().split("\n")
-                wsUrl = `ws://127.0.0.1:${p}${path}`
-            } else await sleep(200)
-        }
-        if (!wsUrl) throw new Error("Chrome の DevTools ポートが開かない")
-
-        // ---- CDP（Node 標準 WebSocket。scripts/ui-sheet.mjs と同じやり方） ----
-        const ws = new WebSocket(wsUrl)
-        await new Promise<void>((res, rej) => { ws.onopen = () => res(); ws.onerror = () => rej(new Error("CDP 接続失敗")) })
-        let seq = 0
-        const pending = new Map<number, { res: (v: never) => void; rej: (e: Error) => void }>()
-        const handlers = new Map<string, ((params: never, sessionId?: string) => void)[]>()
-        ws.onmessage = (ev) => {
-            const m = JSON.parse(String(ev.data)) as { id?: number; method?: string; params?: never; sessionId?: string; result?: never; error?: unknown }
-            if (m.id !== undefined) {
-                const p = pending.get(m.id)
-                if (p) {
-                    pending.delete(m.id)
-                    if (m.error) p.rej(new Error(JSON.stringify(m.error)))
-                    else p.res(m.result as never)
-                }
-            } else if (m.method && handlers.has(m.method)) {
-                for (const h of handlers.get(m.method)!) h(m.params as never, m.sessionId)
-            }
-        }
-        const cdp = <T,>(method: string, params: Record<string, unknown> = {}, sessionId?: string): Promise<T> =>
-            new Promise<T>((res, rej) => {
-                const id = ++seq
-                pending.set(id, { res: res as (v: never) => void, rej })
-                ws.send(JSON.stringify({ id, method, params, ...(sessionId ? { sessionId } : {}) }))
-            })
-        const on = (method: string, h: (params: never, sessionId?: string) => void): void => {
-            if (!handlers.has(method)) handlers.set(method, [])
-            handlers.get(method)!.push(h)
-        }
+        const { base, cdp, on } = env
 
         // HTTP は Node 経由でリレーする（socket.io の実物は差し替え、画像は1pxで済ませる）
         on("Fetch.requestPaused", async (p: { requestId: string; request: { url: string; method: string; headers: Record<string, string>; postData?: string } }, sessionId) => {
@@ -422,7 +350,6 @@ async function main(): Promise<number> {
         for (let i = 0; i < jobs; i++) workers.push(worker(SIZES[i % SIZES.length]!))
         await Promise.all(workers)
         console.log(`押した ${pressed} 件中 ${okCount} 件送信できた`)
-        ws.close()
 
         findings.sort((a, b) => findingKey(a).localeCompare(findingKey(b)) || a.answer.localeCompare(b.answer))
         // ---- 出力と baseline 照合 ----
@@ -465,10 +392,7 @@ async function main(): Promise<number> {
         for (const b of stale) console.log(`  古い baseline（もう起きていない）: ${b.size}｜${b.answerKey}｜${b.kind}｜${b.sig}`)
         return fresh.length > 0 || stale.length > 0 ? 1 : 0
     } finally {
-        chrome.kill()
-        server.kill()
-        // 閉じかけの Chrome がまだ書いていることがある
-        rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 })
+        await env.close()
     }
 }
 
