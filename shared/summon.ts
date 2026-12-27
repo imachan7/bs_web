@@ -249,18 +249,17 @@ function combineLimitAllows(
         )
         if (card(braveCardId).colors.some((col) => heldColors.has(col))) limit = Math.min(limit, n)
     }
-    return n < limit
+    // 追加枠は方式ごとに見る。上の「異魔神とは併用できない」などで断ったものを、追加枠で通さない（Q21637）
+    return n < limit || extraCombineCountAllowed(board, pid, host, braveCardId)
 }
 
 export function canCombineBraveCount(board: Board, pid: PlayerId, host: CardInstance, braveCardId: string): boolean {
     const limits = activeConstraints(board, pid, host).filter((c): c is CombineLimitConstraint => c.type === "combineLimit")
     const bonus = timedContentsOn(board, host).reduce((n, t) => (t.type === "combineLimitBonus" ? n + t.amount : n), 0)
     // FP18-20（SJ18-09・Q18778）：合体上限の方式が複数あるときは、いずれか1つを満たせば合体できる（合計はしない）
-    const allowedByLimit =
-        limits.length === 0
-            ? combineLimitAllows(board, pid, host, braveCardId, undefined, bonus)
-            : limits.some((c) => combineLimitAllows(board, pid, host, braveCardId, c, bonus))
-    return allowedByLimit || extraCombineCountAllowed(board, pid, host, braveCardId)
+    return limits.length === 0
+        ? combineLimitAllows(board, pid, host, braveCardId, undefined, bonus)
+        : limits.some((c) => combineLimitAllows(board, pid, host, braveCardId, c, bonus))
 }
 
 export function combineLimitFor(board: Board, pid: PlayerId, host: CardInstance): number {
