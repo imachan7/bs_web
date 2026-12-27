@@ -4679,6 +4679,25 @@ const SCENES = [
       },
     ]
   })(),
+  // 【アクセル】だけ払えて召喚は払えないとき、必要コアがアクセルのもので、召喚できない理由も出る（2026-12-27 ユーザー指摘）
+  {
+    id: "accelOnlyPayable",
+    name: "31b 【アクセル】SD47-004 ヤツギョリュウ（コア3つ：アクセルだけ払える）",
+    board: () => ({ me: base({ reserve: 3, hand: ["SD47-004", GRIP], field: { spirits: [], nexuses: [] } }), opp: base() }),
+    run: async (c) => {
+      const card = c.A.querySelector('#hand .card[data-card-id="SD47-004"]')
+      const info = card?.dataset.payInfo ?? ""
+      if (!info.includes("アクセル") || !info.includes("必要 3")) throw new Error(`必要コアがアクセルのものでない: ${info}`)
+      await clickSel(c.A, '#hand .card[data-card-id="SD47-004"]', 600)
+      if (isMobile(c)) {
+        await waitSel(c.A, "#card-dock-buttons button")
+        const btns = [...c.A.querySelectorAll("#card-dock-buttons button")].filter(vis)
+        if (!btns.some((b) => !b.disabled && b.textContent.includes("アクセルを使う"))) throw new Error("「アクセルを使う」が押せない")
+        if (!btns.some((b) => b.disabled && b.textContent.includes("コアがあと2個"))) throw new Error("召喚できない理由が出ていない")
+      } else if (!c.A.body.textContent.includes("アクセル：ヤツギョリュウ")) throw new Error("支払いの見出しがアクセルでない")
+      c.notes.push(info)
+    },
+  },
   // 【アクセル】メインステップで召喚とアクセルの両方ができるとき、カードを押すと両方選べる（PC 確認欄／スマホ下ドック >= 44px）
   {
     id: "accelHand",

@@ -95,7 +95,9 @@ export function handCardEl(
         const isUsableState = okOpts.length > 0
         const usable = usageOpts.some((o) => o.usable)
         const usableField = !usable && usageOpts.some((o) => o.usableField)
-        const primaryOpt = okOpts.find((o) => o.kind === "summon") ?? okOpts[0]
+        // 必要コアは、いま払える使い方のものを出す。召喚は払えずアクセルだけ使えるのに、召喚の必要コアが出ていた（SD47-004。2026-12-27 ユーザー指摘）
+        const payable = okOpts.filter((o) => o.usable || o.usableField)
+        const primaryOpt = payable.find((o) => o.kind === "summon") ?? payable[0] ?? okOpts.find((o) => o.kind === "summon") ?? okOpts[0]
         const summonOpt = usageOpts.find((o) => o.kind === "summon")
         const cost = summonOpt?.cost ?? usageOpts[0]?.cost ?? m.cost
         const summonPrimary = primaryOpt?.kind === "summon"
@@ -133,7 +135,8 @@ export function handCardEl(
                 // 場のコアは、リザーブで足りないときだけ出す（足りるときに場の合計を出しても見比べに要らない）
                 const fieldPart = reserve >= dispMinNeed ? "" : usableField ? tr` → 場から${fromField}` : tr`・場 ${fieldCores}`
                 const millPart = summonPrimary && minCostWithMill < dispCost ? tr`（破棄で最大コスト${minCostWithMill}）` : ""
-                el.dataset.payInfo = tr`必要 ${dispNeed}（コスト${dispCost}${lvPart}）${millPart}／ リザーブ ${reserve}${fieldPart}`
+                const usePart = abilityPayOnly && primaryOpt !== undefined ? `${trMessage(primaryOpt.label)}：` : ""
+                el.dataset.payInfo = usePart + tr`必要 ${dispNeed}（コスト${dispCost}${lvPart}）${millPart}／ リザーブ ${reserve}${fieldPart}`
             }
         }
         if (usable) el.classList.add("usable", "clickable")

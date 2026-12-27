@@ -6,6 +6,7 @@ import type { CardInstance, GameView } from "../../../server/src/type"
 import { battlers, flashHandSummonKind, flashSummonPayableInstanceIds, isSoulSokuSummon, minLevelCores, sokuPayableInstanceIds, summonLevels, summonMinCores } from "../../../shared/rules"
 import { payAssistCandidates } from "../../../shared/rules/activation"
 import { instBaseCost } from "../../../shared/rules/level"
+import { isChangeEntry } from "../../../shared/rules/targetFilter"
 import { preludeTargetOf } from "../../../shared/rules/summonPrelude"
 import { summonPayOffOptions } from "../../../shared/summonPayOff"
 import { soulCorePaymentChoosable, summonSurcharge } from "../../../shared/cost"
@@ -937,7 +938,10 @@ export function payStageHeading(v: GameView, pay: PayingState): string {
     if (pay.forBlock !== undefined) return tr`ブロックのコスト：${name}`
     if (pay.forAttack !== undefined) return tr`アタックのコスト：${name}`
     if (pay.forHandBurst === true) return tr`バースト効果のコスト：${name}`
-    if (pay.forHandAbility !== undefined) return tr`効果使用：${name}`
+    if (pay.forHandAbility !== undefined) {
+        const effectId = pay.forHandAbility.effectId
+        return master(id).effects.some((e) => e.id === effectId && isChangeEntry(e)) ? tr`チェンジ：${name}` : tr`アクセル：${name}`
+    }
     if (pay.forMeisai !== undefined && pay.forMeisai.placing !== true) return pay.forMeisai.effectCost ? tr`効果のコスト：${name}` : tr`【迷彩】のコスト：${name}`
     if (pay.fromTrash === true) return tr`トラッシュから召喚：${name}`
     if (pay.asMagic === true || master(id).type === "magic") return tr`マジック使用：${name}`
