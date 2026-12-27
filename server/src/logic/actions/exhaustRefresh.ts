@@ -723,13 +723,36 @@ const heavyExhaustHandler: ActionHandler<"heavyExhaust"> = (ctx, action) => {
         heavyExhaustHandler(ctx, { ...rest, count: n, started: true })
         return
     }
-    // 【強化】（緑）：重疲労も疲労効果の体数に含める（Q770）
-    if (action.kyokaSettled !== true) {
+    // 【強化】（緑）：重疲労も疲労効果の体数に含める（Q770）。「すべて」は対象を選ばないので加算しない
+    if (!action.all && action.kyokaSettled !== true) {
         const n = kyokaBonus(state, owner, "exhaust", srcType)
         if (n > 0) action = { ...action, count: (action.count ?? 1) + n, kyokaSettled: true }
     }
     const filter = normalizeFilter(ctx, action)
     if (filter === SELF_REQUIRED) return
+    if (action.all) {
+        const list: { pid: PlayerId; inst: CardInstance; instanceId: string }[] = []
+        for (const s of fieldCandidates(state.players[opp], filter)) {
+            if (s.heavyRested) continue
+            if (!matchesTarget(state, opp, s, filter, self?.instanceId)) continue
+            if (isResisted(state, opp, s, attemptOf(ctx, "exhaust", "area"))) continue
+            list.push({ pid: opp, inst: s, instanceId: s.instanceId })
+        }
+        const settled = settleList(ctx, action, list, attemptOf(ctx, "exhaust", "area"))
+        if (settled === null) return
+        const hitIds: string[] = []
+        for (const t of settled) {
+            if (action.escalate && !t.inst.isRested) {
+                if (exhaustSpirit(state, t.pid, t.inst, exhaustCauseOf(ctx, "area"))) hitIds.push(t.inst.instanceId)
+            } else {
+                heavyExhaustSpirit(state, t.pid, t.inst, exhaustCauseOf(ctx, "area"))
+                if (t.inst.heavyRested) hitIds.push(t.inst.instanceId)
+            }
+        }
+        recordTargets(state, hitIds)
+        log(state, `${sourceName}：条件を満たす${hitIds.length}体を重疲労させた。`)
+        return
+    }
     const count = action.count ?? 1
     const candidates = (): CardInstance[] =>
         pickEnemyCandidates(state, opp, Infinity, (s) => !s.heavyRested && matchesTarget(state, opp, s, filter, self?.instanceId), srcColors, srcType, "exhaust", filter)

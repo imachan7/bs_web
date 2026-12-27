@@ -850,6 +850,11 @@ function collectDestroyTriggers(
     const ownEffect = !byBattle && dctx?.bpCompare === undefined && dctx?.sourcePid !== undefined && dctx.sourcePid !== ownerPid ? dctx : undefined
     const killerPid = byBattle ? dctx?.battleOpponent?.pid : dctx?.sourcePid
     const killerInstanceId = byBattle ? dctx?.battleOpponent?.instanceId : dctx?.sourceInstanceId
+    const ownEffectSourceInfo = (src: { sourceCardId?: string; sourceFamilies?: string[]; sourceInstanceId?: string } | undefined) => ({
+        ...(src?.sourceCardId !== undefined ? { ownEffectSourceCardId: src.sourceCardId } : {}),
+        ...(src?.sourceFamilies !== undefined ? { ownEffectSourceFamilies: src.sourceFamilies } : {}),
+        ...(src?.sourceInstanceId !== undefined ? { ownEffectSourceInstanceId: src.sourceInstanceId } : {}),
+    })
     fireFieldEventTriggers(state, opponentOf(ownerPid), "opponentSpiritDestroyed", { pid: ownerPid, inst }, colors, undefined, undefined, {
         byBattle,
         byBpCompare: dctx?.bpCompare === true,
@@ -861,9 +866,7 @@ function collectDestroyTriggers(
         ...(ownEffect?.sourceType !== undefined ? { ownEffectSourceType: ownEffect.sourceType } : {}),
         ...(ownEffect?.extraSourceTypes !== undefined ? { ownEffectExtraSourceTypes: ownEffect.extraSourceTypes } : {}),
         ...(ownEffect?.usedVia !== undefined ? { ownEffectUsedVia: ownEffect.usedVia } : {}),
-        ...(ownEffect?.sourceCardId !== undefined ? { ownEffectSourceCardId: ownEffect.sourceCardId } : {}),
-        ...(ownEffect?.sourceFamilies !== undefined ? { ownEffectSourceFamilies: ownEffect.sourceFamilies } : {}),
-        ...(ownEffect?.sourceInstanceId !== undefined ? { ownEffectSourceInstanceId: ownEffect.sourceInstanceId } : {}),
+        ...ownEffectSourceInfo(ownEffect),
         ...(state.destroyGroup ? { destroyedGroupIds: [...state.destroyGroup.memberIds] } : {}),
         families,
         costs: instAllCosts(inst),
@@ -880,6 +883,7 @@ function collectDestroyTriggers(
             ...(vanishWaiting.coreRemoval.srcType !== undefined ? { causeType: vanishWaiting.coreRemoval.srcType } : {}),
             ...(vanishWaiting.coreRemoval.extraSourceTypes !== undefined ? { causeExtraTypes: vanishWaiting.coreRemoval.extraSourceTypes } : {}),
             ...(vanishWaiting.coreRemoval.usedVia !== undefined ? { causeUsedVia: vanishWaiting.coreRemoval.usedVia } : {}),
+            ...ownEffectSourceInfo(vanishWaiting.coreRemoval),
             vanishEvent: vanishWaiting.event,
             eventTargetIds: [inst.instanceId],
             ...(vanishWaiting.coreRemoval.sourceInstanceId !== undefined ? { sourceInstanceId: vanishWaiting.coreRemoval.sourceInstanceId } : {}),

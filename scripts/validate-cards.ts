@@ -1706,7 +1706,8 @@ function checkKeywordEntryAxes(c: CardData, add: (cardId: string, message: strin
         if (obj.kind === "keywordGrant" && typeof obj.keyword === "string") {
             // 付与の形（ラベルだけで効くか）は KEYWORD_GRANT_FORMS の検査が見る。ここは軸だけ
             const spec = KEYWORD_GRANT_AXES[obj.keyword as keyof typeof KEYWORD_GRANT_AXES]
-            checkAxes(`${String(obj.id ?? "keywordGrant")}（kind:"keywordGrant"）`, obj.keyword, obj, KEYWORD_GRANT_COMMON_AXES, spec, true)
+            const common = c.nexusKind === "grandwalker" ? [...KEYWORD_GRANT_COMMON_AXES, "ability"] : KEYWORD_GRANT_COMMON_AXES
+            checkAxes(`${String(obj.id ?? "keywordGrant")}（kind:"keywordGrant"）`, obj.keyword, obj, common, spec, true)
         }
         if (obj.type === "keyword" && typeof obj.keyword === "string") {
             const spec = TIMED_KEYWORD_AXES[obj.keyword as keyof typeof TIMED_KEYWORD_AXES]

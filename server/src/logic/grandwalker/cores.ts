@@ -444,7 +444,7 @@ const placeGrandwalkerCoresHandler: ActionHandler<"placeGrandwalkerCores"> = (ct
     const destinations = (): PlaceDest[] => [
         ...(selfEligible() && availableFrom(true) > 0 ? [{ pid: owner, inst: self!, isSelf: true }] : []),
         ...(availableFrom(false) > 0 && !grandwalkerCorePlacementBlocked(state)
-            ? matchingGrandwalkers(state, owner, action.pick)
+            ? matchingGrandwalkers(state, owner, action.pick, self?.instanceId)
                   .filter((m) => grandwalkerCoreRoom(m.inst) > 0)
                   .map((m) => ({ ...m, isSelf: false }))
             : []),
