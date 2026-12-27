@@ -216,6 +216,18 @@ console.log("=== 3. X03 Lv3アタック時：フィールドの歌マジック1�
     s3.phase = "attack"
     assert(act(s3, "p1", { type: "attack", instanceId: x03c.instanceId }) === null, "歌なしでアタック")
     assert(d.cores === 3 && s3.players.p2.trashCores === 0, "歌0枚では0個")
+
+    // 歌2枚でも、取るのは選んだ1体だけから（Q24625）
+    const s4 = game("x03-attack-one-body", true)
+    const x03d = put(s4, "p1", X03, 4)
+    put(s4, "p1", UTA, 0)
+    put(s4, "p1", UTA, 0)
+    const e = put(s4, "p2", VANILLA, 4)
+    const f = put(s4, "p2", VANILLA, 4)
+    s4.phase = "attack"
+    assert(act(s4, "p1", { type: "attack", instanceId: x03d.instanceId }) === null, "歌2枚でアタック")
+    assert(act(s4, "p1", { type: "resolveChoice", instanceId: f.instanceId }) === null, "fを選ぶ")
+    assert(f.cores === 2 && e.cores === 4 && s4.pendingChoice?.kind !== "target", `選んだ1体から2個取り、もう1体からは取らない（e=${e.cores} f=${f.cores}）`)
 }
 
 console.log("=== 4. Q12302：手札を増やせない間も【チェンジ】の入れ替えはできる ===")

@@ -113,7 +113,7 @@
             "spirit"
           ],
           "to": "trash",
-          "target": "spread",
+          "target": "one",
           "count": 1,
           "countCounter": {
             "ownFieldMagics": {
