@@ -206,7 +206,7 @@ function tryMeisaiToll(
         delete state.meisaiPaidFor
         return null
     }
-    const plan = autoPayPlan(state, attempt.actorPid, toll.cost)
+    const plan = autoPayPlan(state, attempt.actorPid, toll.cost, false, undefined, undefined, false)
     if (plan === null) return { category: "meisai", label: "【迷彩】のコストが払えない" }
     if (attempt.probing) return null
     // 非対話（テスト・AI）は通常コアのリザーブ→フィールドの順に自動で払い、足りなければ[ソウルコア]も使う
@@ -239,7 +239,7 @@ function askMeisaiPayIfNeeded(
     const need = meisaiTollOf(target)
     if (need === undefined) return false
     if (boardResistanceAgainst(state, targetOwnerPid, target, attempt)) return false
-    if (autoPayPlan(state, attempt.actorPid, need) === null) return false
+    if (autoPayPlan(state, attempt.actorPid, need, false, undefined, undefined, false) === null) return false
     suspend(state, {
         pid: attempt.actorPid,
         kind: "option",

@@ -73,6 +73,7 @@ import { payOffDestroy } from "./summonPayOff"
 import { summonCostWithPrelude, summonPreludeReduction, type SummonPreludeTarget } from "../../../shared/rules/summonPrelude"
 import { noteSummonCostAllCoverage } from "../../../shared/rules/summonCostAll"
 import { wouldDepleteOf, moveSoulCore, placeSoulCoreOnSummoned, soulCoreInReserve, soulCoreInTrash, soulCoreOnInstance, normalCoresOn, normalReserveOf } from "./soulCore"
+import { soulCoreToTrashBlocked } from "../../../shared/rules/constraints"
 import { fireSoulCorePlaced } from "./soulCorePlaced"
 import { resolveAttackDeclared } from "./attackDeclared"
 import { resolveBlockDeclared } from "./blockDeclared"
@@ -1850,7 +1851,7 @@ export function finishBlockDeclaration(
         }
         if (!forced) paySelfCoreToVoidToll(state, pid, declared, "ブロック")
         const moveReserveToTrash = (p: GameState["players"]["p1"], count: number): void => {
-            const soulMoves = soulCoreInReserve(p) && count > normalReserveOf(p)
+            const soulMoves = !soulCoreToTrashBlocked(state, pid) && soulCoreInReserve(p) && count > normalReserveOf(p)
             if (soulMoves) moveSoulCore(p, { zone: "trash" })
             const rest = count - (soulMoves ? 1 : 0)
             p.reserve -= rest

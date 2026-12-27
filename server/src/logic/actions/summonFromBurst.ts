@@ -234,7 +234,7 @@ export function summonBurstCardFreeHandler(ctx: ActionCtx, action0: Extract<Effe
     if (combineHostId === undefined && action.placeCores === undefined && askSummonCores(state, owner, card, owed, surchargeOnly ? { ...resumeAction, surchargePrepaid: true } : resumeAction, surchargeOnly, false, action.optional === true || surchargeOnly, false, undefined, surchargeOnly)) return
     // pay（EffectPay）はフィールド＋リザーブから払える（「Nコスト支払って」。payCost のリザーブのみとは別）。
     // 対話では askSummonCores の支払い待ちで払い済み（placeCores あり）になる。非対話は summonPayPlan で自動で払う
-    const payPlan = paidByPay && action.placeCores === undefined ? summonPayPlan(state, owner, cost + maintain + summonVoidToll(state, card, owner, undefined)) : undefined
+    const payPlan = paidByPay && action.placeCores === undefined ? summonPayPlan(state, owner, cost + maintain + summonVoidToll(state, card, owner, undefined), false, false, undefined, maintain) : undefined
     if (
         paidByPay
             ? action.placeCores === undefined && payPlan === null

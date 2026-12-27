@@ -12,6 +12,7 @@ export type EffectCounter =
     | "exhaustedEnemies" // 相手フィールドの疲労状態スピリット数
     | "opponentHand" // 相手の手札枚数
     | { opponentHandCards: CardPick } // 相手の手札のうち pick に合う枚数。内容を見た効果（peekOpponentHand count:"all"）の続きでだけ使う
+    | "ownHandPlusTegamoto" // 自分の手札と手元のカードの合計枚数（opponentHandPlusTegamoto の自分版。BS50-041・043「相手と同じか少ない」は { minus: ["ownHandPlusTegamoto", "opponentHandPlusTegamoto"] } の atMost: 0 で書く）
     | "opponentHandPlusTegamoto" // 相手の手札と手元のカードの合計枚数（BS24-112「手札にある/手元に置いてあるカードが合計5枚以上」）
     | "opponentTegamoto" // 相手の手元にあるカードの枚数（BS45-X03）
     | "ownSpiritsCostTotal" // 自分のスピリット/アルティメットの印刷コストの合計（合体中のブレイヴは含まない）
@@ -101,7 +102,8 @@ export type EffectCounter =
     | { lastVanished: TargetFilter & { hadSoulCore?: boolean } } // 直前の removeCores で消滅待機になった個体のうち絞り込みに合う数（「この効果で消滅したアルティメット1体につき」。今の状態で絞る。hadSoulCore は消滅時点の待機控え waiting.soulCoreAtLeave で判定。BSC20-X02-1）
     | { opponentSpirits: TargetFilter } // 絞り込みに合う相手のスピリットの数
     | { ownTrashCards: CardPick } // 自分のトラッシュで pick に合うカードの枚数（26系「自分のトラッシュに系統：「瞳剣」を持つマジックカードが2枚以上あるなら」）
-    | { ownTegamotoCards: CardPick } // 自分の手元で pick に合うカードの枚数（ownTrashCards の手元版。「自分の手元のアクセルを持つスピリットカード1枚につき」BS37-015・020。#1514）
+    | { ownTegamotoCards: CardPick }
+    | { opponentTegamotoCards: CardPick } // 相手の手元で pick に合うカードの枚数（ownTegamotoCards の相手版。BS48-033） // 自分の手元で pick に合うカードの枚数（ownTrashCards の手元版。「自分の手元のアクセルを持つスピリットカード1枚につき」BS37-015・020。#1514）
     | { ownFieldMagics: CardPick } // 自分のフィールドに残っているマジック（field.magics）で pick に合う枚数（「【歌】を持つマジックカードが自分のフィールドにあるとき」。BSC18-025-3）
     | { waitingEventSubjects: true | string[]; vanished?: true } // 同時に破壊／消滅した対象（eventTargetIds）のうち、解決時点でまだ破壊待機中の個数（vanished:true なら消滅した個数）。bindEventTargets が true を配列へ束縛し、mergeKey 統合時に widenEventTargets が配列を広げる（BS32-046-1）
     | { ownFieldCards: TargetFilter } // 絞り込みに合う自分のスピリットとネクサスの数

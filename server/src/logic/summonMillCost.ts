@@ -75,10 +75,11 @@ export function checkMillSummonPayable(
     need: number,
     paySources: PaySource[] | undefined,
     reserveSoulUsed: boolean,
+    maintain: number,
 ): { ok: true; fallbackPlan: ReturnType<typeof summonPayPlan> } | { ok: false } {
     if (millDeckCount === undefined || millDeckCount <= 0) return { ok: true, fallbackPlan: null }
     if (validatePaySources(state, pid, need, paySources, reserveSoulUsed) === null) return { ok: true, fallbackPlan: null }
-    const fallbackPlan = summonPayPlan(state, pid, need)
+    const fallbackPlan = summonPayPlan(state, pid, need, false, false, undefined, maintain)
     if (fallbackPlan === null) {
         log(state, `${state.players[pid].name}はコストを支払えず、${card.name}の召喚を中止した。`)
         return { ok: false }

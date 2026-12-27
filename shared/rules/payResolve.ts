@@ -45,6 +45,7 @@ import {
     hasGlobalConstraint,
     lifeLossAllowed,
     ownBurstDiscardBlocked,
+    soulCoreToTrashBlocked,
     timedPlayerRules,
     zoneSpiritEffectsDisabled,
 } from "./constraints"
@@ -523,7 +524,8 @@ function gainToShared(to: PlaceCoresActionShared["to"]): string {
     return to === "spirit" || to === "nexus" ? "field" : to
 }
 
-function canMoveSoulFromZoneShared(action: PlaceCoresActionShared): boolean {
+function canMoveSoulFromZoneShared(action: PlaceCoresActionShared, board?: Board, owner?: PlayerId): boolean {
+    if (action.to === "trash" && board !== undefined && owner !== undefined && soulCoreToTrashBlocked(board, owner)) return false
     if ("excludeSoulCore" in action && action.excludeSoulCore === true) return false
     return (action.from === "reserve" || action.from === "trash") && action.to !== "life" && action.to !== "deckSide" && action.to !== action.from
 }
@@ -581,7 +583,7 @@ function availableFromSourceShared(
         case "destroyed":
             return self ? normalCoresOn(player, self) : 0
         case "field":
-            return player.field.nexuses.reduce((sum, n) => sum + n.cores, 0) + battlers(player).reduce((sum, s) => sum + s.cores, 0)
+            return player.field.nexuses.reduce((sum, n) => sum + normalCoresOn(player, n), 0) + battlers(player).reduce((sum, s) => sum + normalCoresOn(player, s), 0)
         default:
             return 0
     }
@@ -777,7 +779,7 @@ export function removeCoresAchievableCountForPayShared(
         const own = board.players[owner]
         if (![...battlers(own), ...own.field.nexuses].some((s) => s.instanceId === self.instanceId)) return 0
         const amount = amountForShared(self, countSpec, action.leaveAtLeast)
-        return toVoidOrLife ? Math.min(amount, normalCoresOn(own, self)) : amount
+        return toVoidOrLife || (action.to === "trash" && soulCoreToTrashBlocked(board, owner)) ? Math.min(amount, normalCoresOn(own, self)) : amount
     }
     const from = action.from
     const filter = { ...(action.filter ?? {}) } as unknown as ResolvedTargetFilter
@@ -791,8 +793,9 @@ export function removeCoresAchievableCountForPayShared(
     let zones = 0
     for (const pid of pids) {
         const player = board.players[pid]
-        if (from.includes("reserve")) zones += toVoidOrLife ? normalReserveOf(player) : player.reserve
-        if (from.includes("trash")) zones += toVoidOrLife ? normalTrashOf(player) : player.trashCores
+        const normalOnly = toVoidOrLife || (action.to === "trash" && soulCoreToTrashBlocked(board, pid))
+        if (from.includes("reserve")) zones += normalOnly ? normalReserveOf(player) : player.reserve
+        if (from.includes("trash")) zones += normalOnly ? normalTrashOf(player) : player.trashCores
         if (takesSpiritsShared(from)) {
             const effActor = action.taxSource ? opp : owner
             const effColors = action.taxSource ? action.taxSource.colors : srcColors
@@ -814,13 +817,13 @@ export function removeCoresAchievableCountForPayShared(
                     },
                     ctx?.effectSource,
                 )
-                perInst.push(Math.max(0, Math.min(allowed, s.cores - (action.leaveAtLeast ?? 0), ...(toVoidOrLife ? [normalCoresOn(player, s)] : []))))
+                perInst.push(Math.max(0, Math.min(allowed, s.cores - (action.leaveAtLeast ?? 0), ...(normalOnly ? [normalCoresOn(player, s)] : []))))
             }
         }
         if (takesNexusCandidatesShared(from, filter)) {
             for (const n of player.field.nexuses) {
                 if (!matchesTarget(board, pid, n, nexusFilterForShared(from, filter), self?.instanceId)) continue
-                perInst.push(toVoidOrLife ? normalCoresOn(player, n) : n.cores)
+                perInst.push(normalOnly ? normalCoresOn(player, n) : n.cores)
             }
         }
     }
@@ -1200,6 +1203,7 @@ export function canPayResolveShared(
         case "moveSoulCore": {
             const player = board.players[owner]
             if (!moveSoulCoreAllowedShared(player.soulCore, action.from, action.to, self?.instanceId)) return false
+            if (action.to === "trash" && soulCoreToTrashBlocked(board, owner)) return false
             if (player.soulCore?.zone === "life" && (player.life < 1 || !canPayLifeShared(board, owner, 1, self))) return false
             const soul = player.soulCore
             if (soul?.zone === "instance") {
@@ -1436,7 +1440,7 @@ export function canPayResolveShared(
                 if (need > 0 && (board.players[owner].life < need || !canPayLifeShared(board, owner, need, self))) return false
             }
             if (action.from === "reserve" || action.from === "trash" || action.from === "self" || action.from === "field") {
-                if (need > 0 && typeof action.count === "number" && availableFromSourceShared(board, owner, action.from, self, srcType, undefined, canMoveSoulFromZoneShared(action)) < action.count) {
+                if (need > 0 && typeof action.count === "number" && availableFromSourceShared(board, owner, action.from, self, srcType, undefined, canMoveSoulFromZoneShared(action, board, owner)) < action.count) {
                     return false
                 }
             }
@@ -1842,7 +1846,7 @@ export function judgePayShared(
         // ソウルコアをトラッシュに置いたものとして扱うのでコストの成立判定は不要
     } else if (isReserveTollShared(c)) {
         const assist = effectCostDiscountNexusShared(board, owner, self?.cardId)
-        if (costPayPlan(board, owner, Math.max(0, c.count - (assist?.amount ?? 0))) === null) {
+        if (costPayPlan(board, owner, Math.max(0, c.count - (assist?.amount ?? 0)), undefined, false) === null) {
             return { cost: c, reason: UNPAYABLE_REASONS_SHARED.removeCores ?? "コアが足りない" }
         }
     } else {

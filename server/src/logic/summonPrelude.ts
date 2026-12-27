@@ -256,7 +256,7 @@ export function prepareSummonPreludeBeforeMove(
     }
     const first = options[0]!
     const toll = summonVoidToll(state, card, pid, undefined)
-    const plan = summonPayPlan(state, pid, newCost + first.cores + toll, reserveOnly, requireSoulForCost)!
+    const plan = summonPayPlan(state, pid, newCost + first.cores + toll, reserveOnly, requireSoulForCost, undefined, first.cores)!
     const { placedFromField, soulMaintain, soulTrashed } = payAutoPlan(state, pid, newCost, first.cores + toll, plan, requireSoulForCost)
     state.players[pid].reserve += placedFromField
     return {

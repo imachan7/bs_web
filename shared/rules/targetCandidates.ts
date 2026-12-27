@@ -62,7 +62,7 @@ function meisaiTollResistance(board: Board, targetOwnerPid: PlayerId, target: Ca
     if (toll === undefined) return null
     // 候補列挙（probing）と、実際に適用する前の成立判定では払わない。
     // 払えなければ指定できないので候補から外し、払えれば候補に残す。
-    return autoPayPlan(board, attempt.actorPid, toll.cost) === null ? { category: "meisai", label: "のコストが払えない" } : null
+    return autoPayPlan(board, attempt.actorPid, toll.cost, false, undefined, undefined, false) === null ? { category: "meisai", label: "のコストが払えない" } : null
 }
 
 export function probingResistanceAgainst(board: Board, targetOwnerPid: PlayerId, target: CardInstance, attempt: EffectAttempt, ctx?: PayJudgeContext): Resistance | null {

@@ -42,8 +42,12 @@ function requiredCoresForOne(state: GameState, owner: PlayerId, item: ReservedCo
 // 予約した全員分（コスト＋置くコア＋ボイド通行料）を合わせた支払い検算
 function canPayCombined(state: GameState, owner: PlayerId, items: ReservedCostItem[]): boolean {
     let totalNeed = 0
-    for (const item of items) totalNeed += requiredCoresForOne(state, owner, item)
-    return summonPayPlan(state, owner, totalNeed) !== null
+    let totalMaintain = 0
+    for (const item of items) {
+        totalNeed += requiredCoresForOne(state, owner, item)
+        totalMaintain += summonMinCores(state, owner, getCard(item.cardId))
+    }
+    return summonPayPlan(state, owner, totalNeed, false, false, undefined, totalMaintain) !== null
 }
 
 function skillSourceColors(ctx: ActionCtx): readonly Color[] {

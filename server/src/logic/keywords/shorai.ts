@@ -15,7 +15,8 @@ import { claimOnce, isOnceUsed, revertOnceUsed } from "../oncePerTurn"
 import { entryActive } from "../../../../shared/rules/effectStop"
 import { isTrashWaiting } from "../../../../shared/rules/waiting"
 import { battlers, cardHasFamily, effectActiveAtLevel, effectSources, instColors, noteHeldKeyword } from "../../../../shared/rules"
-import { trashCardEffectsDisabled } from "../../../../shared/rules/constraints"
+import { soulCoreToTrashBlocked, trashCardEffectsDisabled } from "../../../../shared/rules/constraints"
+import { normalCoresOn } from "../soulCore"
 import { noteCoverage } from "../../../../shared/coverage"
 import { trashCardCostAs, zoneCardCostAs } from "../../../../shared/cost"
 
@@ -262,7 +263,7 @@ function askShoraiTrashReturn(state: GameState, pid: PlayerId, cardId: string): 
 function applyShoraiTrashReturn(state: GameState, pid: PlayerId, cardId: string): void {
     const player = state.players[pid]
     const removable = (i: CardInstance): boolean =>
-        i.cores > 0 && coreRemovalAllowed(state, { ownerPid: pid, target: i, amount: 1, cause: "cost", actorPid: pid }) >= 1
+        (soulCoreToTrashBlocked(state, pid) ? normalCoresOn(player, i) : i.cores) > 0 && coreRemovalAllowed(state, { ownerPid: pid, target: i, amount: 1, cause: "cost", actorPid: pid }) >= 1
     const candidates = [...battlers(player), ...player.field.nexuses].filter(removable)
     if (candidates.length === 0) {
         log(state, `${getCard(cardId).name}：フィールドにコアが無いため手札に戻らない。`)

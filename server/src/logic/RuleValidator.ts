@@ -47,6 +47,7 @@ import { summonCostAllPayment } from "../../../shared/rules/summonCostAll"
 export { effectiveCost }
 import { boardResistanceAgainst, timedAllFlashLocked, timedContentsOn, magicUseBanKind, cantSpiritStateBrave, instColors, matchesBraveCondition, timedMagicLocked, spiritHasKeyword, noteHeldKeyword, mustBlockGrantMatches } from "../../../shared/rules"
 import { activeConstraints, effectiveBp, effectSources, hasGlobalConstraint, hasKeyword, isResisted, matchesFamilyFilter, tenshoCandidates, tenshoSpecOf, costPayPlan, refreshLevelAsOverrides } from "./EffectModules"
+import { soulCoreToTrashBlocked } from "../../../shared/rules/constraints"
 
 import { magicConditionFailure } from "../../../shared/magicCondition"
 import { isOnceUsed, isOncePerBattleUsed, onceNameKey, usedCountThisTurn, usedNameCountThisTurn } from "./oncePerTurn"
@@ -70,11 +71,20 @@ export function validatePaySources(
     paySoulCoreFromReserve?: boolean,
     sourceKeep?: { instanceId: string; keepCores: number },
     extraReserve?: { normal: number; soul: boolean },
+    // paySoulCoreFromReserve がコスト（トラッシュ行き）のときだけ true。維持コア行き（placeSoulCoreFromReserve）と区別する
+    soulReserveToTrash = false,
+    // 自動計画（autoPayPlan/summonPayPlan）の includeSoulCore が維持コア行きに変換される支払いだけ true。
+    // 手動指定の includeSoulCore（コスト行き）と区別する
+    soulFieldAsMaintain = false,
 ): string | null {
     const player = state.players[pid]
     const extraNormal = extraReserve?.normal ?? 0
     const extraSoul = extraReserve?.soul === true
     const soulFromReserve = paySoulCoreFromReserve === true
+    // opponentNoSoulCoreToTrash（BS49-073・BS51-075）：[ソウルコア]をコストとしてトラッシュに置く支払いはできない（維持コア行きは可）
+    if (soulCoreToTrashBlocked(state, pid) && (soulReserveToTrash || (!soulFieldAsMaintain && (paySources ?? []).some((src) => src.includeSoulCore === true)))) {
+        return "[ソウルコア]をトラッシュに置けません"
+    }
     if (soulFromReserve && !soulCoreInReserve(player) && !extraSoul) return "リザーブに[ソウルコア]がありません"
     // 案B-inside: reserve の数値には[ソウルコア]が含まれる。使わないなら通常コアぶんを差し引く
     // 召喚中の維持コアとして確保済みのぶんも、まだ引かれていないだけで使えない（#771）
@@ -141,6 +151,9 @@ function validateFieldCoreBlockToll(
         if (!inst) return "支払い元が見つかりません"
         if (src.count < 1) return "支払うコア数が不正です"
         if (src.count > inst.cores) return "支払い元のコアが足りません"
+        // ブロックの支払いに維持コア行きは無い。soulCoreToMaintain 指定でも実際はトラッシュ行きになるため、
+        // opponentNoSoulCoreToTrash 中は includeSoulCore と同じく弾く
+        if (soulCoreToTrashBlocked(state, pid) && src.soulCoreToMaintain === true) return "[ソウルコア]をトラッシュに置けません"
         if (src.instanceId === blockerInstanceId && inst.cores - src.count < instMinLevelCores(inst)) {
             return "ブロックするスピリットの維持コアを支払いに使うことはできません"
         }
@@ -548,6 +561,9 @@ export function validateSummon(
     if (paySoulCoreFromReserve === true && placeSoulCoreFromReserve === true) {
         return "[ソウルコア]をコストと維持コアの両方に使うことはできません"
     }
+    if ((isSoulSoku || isSoulCoreToTrash || paySoulCoreFromReserve === true) && soulCoreToTrashBlocked(state, pid)) {
+        return "[ソウルコア]をトラッシュに置けません"
+    }
     if (placeSoulCoreFromReserve === true) {
         if (!soulCoreInReserve(player) && !preludeReturned.soul) return "リザーブに[ソウルコア]がありません"
         if (maintain < 1) return "このカードはコアを置かないため[ソウルコア]を維持コアにできません"
@@ -725,6 +741,9 @@ export function validateSetNexus(
     // [ソウルコア]の使い方の排他と維持コアとして置けるか（2026-10-06）
     if (paySoulCoreFromReserve === true && placeSoulCoreFromReserve === true) {
         return "[ソウルコア]をコストと維持コアの両方に使うことはできません"
+    }
+    if (paySoulCoreFromReserve === true && soulCoreToTrashBlocked(state, pid)) {
+        return "[ソウルコア]をトラッシュに置けません"
     }
     if (placeSoulCoreFromReserve === true) {
         if (!soulCoreInReserve(player)) return "リザーブに[ソウルコア]がありません"
@@ -1043,6 +1062,7 @@ export function validateCastMagic(
         exReductionSymbols = exReductionTrashIndices.flatMap((idx) => exSymbolsOfTrashCard(state, pid, idx))
     }
     if (useSoulCoreOnly) {
+        if (soulCoreToTrashBlocked(state, pid)) return "[ソウルコア]をトラッシュに置けません"
         if (!canCastMagicBySoulCoreOnly(state, pid, card)) return "このマジックは[ソウルコア]だけで使用できません"
         // [ソウルコア]の所在はリザーブか自分のフィールド（スピリット・ネクサスの上）。トラッシュは不可（2026-10-06・2026-12-16 ユーザー確認）
         if (player.soulCore === null || player.soulCore.zone === "trash" || player.soulCore.zone === "removed") return "[ソウルコア]がありません"
@@ -1078,7 +1098,7 @@ export function validateCastMagic(
     }
     const payError = useSoulCoreOnly
         ? null // [ソウルコア]だけで使用するとき通常コアの支払い検証は不要（コスト0として扱う）
-        : validatePaySources(state, pid, magicCost, paySources, paySoulCoreFromReserve)
+        : validatePaySources(state, pid, magicCost, paySources, paySoulCoreFromReserve, undefined, undefined, paySoulCoreFromReserve === true)
     if (payError) return payError
     return reserveTaxPayDenial(state, pid, "magic", !fromTegamoto, magicCost, paySources, useSoulCoreOnly)
 }
@@ -1257,7 +1277,8 @@ export function validateActivateAbility(
             if (host.isRested) return "すでに疲労しています"
             if (costExhaustLocked(state, pid, host)) return "効果では疲労しない"
         } else if ("selfCoresToTrash" in effect.cost) {
-            if (host.cores < effect.cost.selfCoresToTrash) return "コアが足りません"
+            const selfTrashPayable = soulCoreToTrashBlocked(state, pid) ? normalCoresOn(state.players[pid], host) : host.cores
+            if (selfTrashPayable < effect.cost.selfCoresToTrash) return "コアが足りません"
             if (coreRemovalAllowed(state, { ownerPid: pid, target: host, amount: effect.cost.selfCoresToTrash, cause: "cost", actorPid: pid }) < effect.cost.selfCoresToTrash) return "コアを取り除けません"
         } else if ("discardHandFamily" in effect.cost) {
             if (!canDiscardHand(state, pid)) return "手札を破棄できません"
@@ -1291,8 +1312,9 @@ export function validateActivateAbility(
             if (!hasCard) return "破棄できるカードが手札にありません"
         } else if (effect.cost.reserveOnly === true) {
             // 「自分のリザーブのコアN個をトラッシュに置くことで」はリザーブからだけ（「Nコスト支払う」と違いフィールドのコアは使えない）
-            if (state.players[pid].reserve < effect.cost.reserveToTrash) return "リザーブのコアが足りません"
-        } else if (costPayPlan(state, pid, Math.max(0, effect.cost.reserveToTrash - (effectCostDiscountNexus(state, pid, inst.cardId)?.amount ?? 0))) === null) {
+            const reserveTrashPayable = soulCoreToTrashBlocked(state, pid) ? normalReserveOf(state.players[pid]) : state.players[pid].reserve
+            if (reserveTrashPayable < effect.cost.reserveToTrash) return "リザーブのコアが足りません"
+        } else if (costPayPlan(state, pid, Math.max(0, effect.cost.reserveToTrash - (effectCostDiscountNexus(state, pid, inst.cardId)?.amount ?? 0)), undefined, false) === null) {
             return "コアが足りません"
         }
     }
@@ -1412,7 +1434,7 @@ export function validateAttack(
         if (!paySources || paySources.length === 0) {
             if (state.players[pid].reserve < toll) return `リザーブのコアが${String(toll)}個ないためアタックできません`
         } else {
-            const payError = validatePaySources(state, pid, payToll, paySources, paySoulCoreFromReserve)
+            const payError = validatePaySources(state, pid, payToll, paySources, paySoulCoreFromReserve, undefined, undefined, paySoulCoreFromReserve === true)
             if (payError) return `アタックするには${String(payToll)}コスト必要です（${payError}）`
             const fromSelf = paySources.find((s) => s.instanceId === instanceId)
             if (fromSelf && inst.cores - fromSelf.count < instMinLevelCores(inst)) {
@@ -1550,8 +1572,10 @@ export function validateBlock(
     const selfTollReason = blockSelfCoreTollReason(state, pid, inst)
     if (selfTollReason !== null) return selfTollReason
     const reserveToll = timedReserveToll + blockReserveToTrashCount(state, opponentOf(pid), costAttacker)
-    // リザーブ→トラッシュの支払いにはリザーブのソウルコアも含められる（SOULCORE.md §1・2026-12-16 確認）
-    if (reserveToll > 0 && state.players[pid].reserve < reserveToll) return `リザーブのコアが${String(reserveToll)}個ないためブロックできません`
+    // リザーブ→トラッシュの支払いにはリザーブのソウルコアも含められる（SOULCORE.md §1・2026-12-16 確認）。
+    // opponentNoSoulCoreToTrash 中は通常コアだけで数える
+    const reserveTollPayable = soulCoreToTrashBlocked(state, pid) ? normalReserveOf(state.players[pid]) : state.players[pid].reserve
+    if (reserveToll > 0 && reserveTollPayable < reserveToll) return `リザーブのコアが${String(reserveToll)}個ないためブロックできません`
     if (blockExhaustSpiritRequired(state, opponentOf(pid), costAttacker) && blockExhaustSpiritCandidates(state, pid, instanceId, opponentOf(pid), costAttacker).length === 0) {
         return "疲労させるスピリットがいないためブロックできません"
     }
@@ -1587,7 +1611,7 @@ export function validateBlock(
             const tollError = validateFieldCoreBlockToll(state, pid, instanceId, fieldCoreToll, paySources)
             if (tollError) return tollError
         }
-        const payError = validatePaySources(state, pid, payNeed + fieldCoreToll, paySources, paySoulCoreFromReserve)
+        const payError = validatePaySources(state, pid, payNeed + fieldCoreToll, paySources, paySoulCoreFromReserve, undefined, undefined, paySoulCoreFromReserve === true)
         if (payError) return `ブロックするには${String(payNeed + fieldCoreToll)}コスト必要です（${payError}）`
         // ブロックするスピリット自身から払って維持コアを割ると、宣言と同時に消滅してしまう
         const fromSelf = paySources?.find((s) => s.instanceId === instanceId)

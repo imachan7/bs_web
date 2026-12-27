@@ -9,7 +9,7 @@ import type { Board, BoardPlayer, EffectSourceContext } from "../board"
 import { card, isTokenCard } from "../cardDb"
 import { noteCoverage } from "../coverage"
 import { checkAuraCondition } from "./bp"
-import { activeConstraints, hasGlobalConstraint, timedBattleContents, timedContentsOn } from "./constraints"
+import { activeConstraints, hasGlobalConstraint, soulCoreToTrashBlocked, timedBattleContents, timedContentsOn } from "./constraints"
 import { entryActive } from "./effectStop"
 import { instKind, battlers, currentLevel, effectSources, instColors, instLevels, instMinLevelCores } from "./level"
 import { spiritHasKeywordOrLabel } from "./keywordState"
@@ -280,7 +280,7 @@ export function costSpendableField(board: Board, pid: PlayerId): number {
 // 同時解決で、発生源の Lv が効果の必要 Lv を下回る取り方をしない。BSC18-028・2026-12-19 ユーザー裁定）
 export type SourceCoreKeep = { instanceId: string; keepCores: number }
 
-export function autoPayPlan(board: Board, pid: PlayerId, need: number, keepLevel1 = false, keepAlive?: "current" | "lv1", sourceKeep?: SourceCoreKeep): { paySources: PaySource[]; soulFromReserve: boolean } | null {
+export function autoPayPlan(board: Board, pid: PlayerId, need: number, keepLevel1 = false, keepAlive?: "current" | "lv1", sourceKeep?: SourceCoreKeep, soulAsMaintain = false): { paySources: PaySource[]; soulFromReserve: boolean } | null {
     const player = board.players[pid]
     let rest = need - Math.max(0, normalReserveOf(player))
     const paySources: PaySource[] = []
@@ -297,12 +297,15 @@ export function autoPayPlan(board: Board, pid: PlayerId, need: number, keepLevel
         paySources.push({ instanceId: inst.instanceId, count: take })
         rest -= take
     }
+    // opponentNoSoulCoreToTrash（BS49-073・BS51-075）：[ソウルコア]がトラッシュ行きになる計画は作らない。
+    // soulAsMaintain（置くコアに回る計画）のときだけ使える
+    const soulUsable = soulAsMaintain || !soulCoreToTrashBlocked(board, pid)
     let soulFromReserve = false
-    if (rest > 0 && soulCoreInReserve(player)) {
+    if (rest > 0 && soulUsable && soulCoreInReserve(player)) {
         soulFromReserve = true
         rest -= 1
     }
-    if (rest > 0 && player.soulCore?.zone === "instance") {
+    if (rest > 0 && soulUsable && player.soulCore?.zone === "instance") {
         const hostId = player.soulCore.instanceId
         const host = fieldInsts.find((i) => i.instanceId === hostId)
         if (host) {
@@ -325,16 +328,18 @@ export function autoPayPlan(board: Board, pid: PlayerId, need: number, keepLevel
     return rest > 0 ? null : { paySources, soulFromReserve }
 }
 
-export function costPayPlan(board: Board, pid: PlayerId, need: number, sourceKeep?: SourceCoreKeep): { paySources: PaySource[]; soulFromReserve: boolean } | null {
-    return autoPayPlan(board, pid, need, true, undefined, sourceKeep) ?? autoPayPlan(board, pid, need, false, undefined, sourceKeep)
+export function costPayPlan(board: Board, pid: PlayerId, need: number, sourceKeep?: SourceCoreKeep, soulAsMaintain = false): { paySources: PaySource[]; soulFromReserve: boolean } | null {
+    return autoPayPlan(board, pid, need, true, undefined, sourceKeep, soulAsMaintain) ?? autoPayPlan(board, pid, need, false, undefined, sourceKeep, soulAsMaintain)
 }
 
-export function summonPayPlan(board: Board, pid: PlayerId, need: number, reserveOnly = false, requireSoulForCost = false, sourceKeep?: SourceCoreKeep): { paySources: PaySource[]; soulFromReserve: boolean } | null {
+export function summonPayPlan(board: Board, pid: PlayerId, need: number, reserveOnly = false, requireSoulForCost = false, sourceKeep?: SourceCoreKeep, maintainCores = 0): { paySources: PaySource[]; soulFromReserve: boolean } | null {
     if (requireSoulForCost) {
+        // [ソウルコア]をコストとしてトラッシュに置く召喚は opponentNoSoulCoreToTrash で止まる
+        if (soulCoreToTrashBlocked(board, pid)) return null
         if (need < 1) return null
         const player = board.players[pid]
         if (soulCoreInReserve(player)) {
-            const rest = summonPayPlan(board, pid, need - 1, reserveOnly, false, sourceKeep)
+            const rest = summonPayPlan(board, pid, need - 1, reserveOnly, false, sourceKeep, 0)
             return rest ? { paySources: rest.paySources, soulFromReserve: true } : null
         }
         if (reserveOnly || player.soulCore === null || player.soulCore === undefined || player.soulCore.zone !== "instance") return null
@@ -343,13 +348,13 @@ export function summonPayPlan(board: Board, pid: PlayerId, need: number, reserve
         const scInst = [...battlers(player), ...player.field.nexuses].find((i) => i.instanceId === scId)
         if (!scInst || !coreRemovalCapacity(board, { ownerPid: pid, target: scInst, amount: 1, cause: "cost", actorPid: pid }).soul) return null
         if (sourceKeep !== undefined && scId === sourceKeep.instanceId && scInst.cores - 1 < sourceKeep.keepCores) return null
-        const base = costPayPlan(board, pid, need, sourceKeep)
+        const base = costPayPlan(board, pid, need, sourceKeep, false)
         if (!base) return null
         const hit = base.paySources.find((p) => p.instanceId === scId)
         if (hit) {
             return { paySources: base.paySources.map((p) => (p.instanceId === scId ? { ...p, includeSoulCore: true } : p)), soulFromReserve: false }
         }
-        const rest = costPayPlan(board, pid, need - 1, sourceKeep !== undefined && scId === sourceKeep.instanceId ? { ...sourceKeep, keepCores: sourceKeep.keepCores + 1 } : sourceKeep)
+        const rest = costPayPlan(board, pid, need - 1, sourceKeep !== undefined && scId === sourceKeep.instanceId ? { ...sourceKeep, keepCores: sourceKeep.keepCores + 1 } : sourceKeep, false)
         if (!rest) return null
         const exist = rest.paySources.find((p) => p.instanceId === scId)
         const paySources = exist
@@ -358,6 +363,6 @@ export function summonPayPlan(board: Board, pid: PlayerId, need: number, reserve
         return { paySources, soulFromReserve: false }
     }
     if (reserveOnly) return normalReserveOf(board.players[pid]) >= need ? { paySources: [], soulFromReserve: false } : null
-    return costPayPlan(board, pid, need, sourceKeep)
+    return costPayPlan(board, pid, need, sourceKeep, maintainCores >= 1)
 }
 
