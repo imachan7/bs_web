@@ -1,4 +1,5 @@
 // 効果の定義のうち、場にある間ずっと効く継続効果と付与（〜Grant・〜As・抑制など）
+import type { ProfileAs } from "./cardInstance"
 import type { AuraCondition, AuraCounter, AuraDef, CardPick, CardType, Color, ConstraintDef, EffectAction, EffectCounter, EffectPay, FamilyFilter, GlobalConstraintDef, GrandwalkerPick, GrantableKeyword, Keyword, LevelDef, Phase, ResolvedTargetFilter, SymbolMark, TargetFilter, TriggerEvent, WhileCombined } from "../type"
 import type { EffectDef } from "./effectDef"
 import type { MoveKourinOriginAction } from "./kourinOrigin"
@@ -1085,6 +1086,17 @@ export type EffectDefContinuous =
           lentOnly?: boolean
           phaseTurn?: { phase?: Phase; turn: "own" | "opponent" | "both" } // 指定時はその時間帯だけ（phase省略＝そのターンの間ずっと。BS28-015・BS36-070）
           condition?: { selfHasSoulCore: true } // 発生源自身に[ソウルコア]が置かれている間だけ（BS36-070。entryActive が判定）
+      }
+    | {
+          id: string
+          kind: "profileAsGrant"
+          // 対象すべてを、効果を発揮せず profile のスピリットとして扱う（BSC32-027 Lv2・C-8）。
+          // profile の欄は全部必須。効果無効は spiritEffectsDisabledGrant と同じ目印に乗せる
+          levels: number[] | null
+          target: "opponentAll"
+          kinds: ["spirit", "ultimate"]
+          profile: ProfileAs
+          effectsDisabled: true
       }
     | {
           id: string

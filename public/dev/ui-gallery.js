@@ -9032,6 +9032,22 @@ SCENES.push({
   },
 })
 
+// BSC32-027 ライラ・エイプリル（#2125 C-8）の点検場面
+SCENES.push({
+  id: "bsc32027Layla",
+  name: "48 BSC32-027 ライラ Lv2：相手のスピリット/アルティメットがペンタンとして表示される",
+  board: () => ({
+    me: base({ reserve: 10, field: { spirits: [{ cardId: "BSC22-052", cores: 1 }], nexuses: [], grandwalkers: [{ cardId: "BSC32-027", cores: 10 }] } }),
+    opp: base({ field: { spirits: [{ cardId: "BS01-002", cores: 3 }], ultimates: [{ cardId: "BS30-043", cores: 5 }], nexuses: [] } }),
+  }),
+  run: async (c) => {
+    await sleep(800)
+    const text = c.A.body.textContent || ""
+    if (!text.includes("ペンタン")) throw new Error("相手の場にペンタン表示が無い")
+    c.notes.push("BSC32-027：Lv2で相手のスピリット/アルティメットがペンタン表示 OK")
+  },
+})
+
 // BSC32残り4枚（#2125）の点検場面
 SCENES.push({
   id: "bsc32003Koganehime",
