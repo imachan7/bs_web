@@ -72,17 +72,22 @@ export function cardIsType(board: Board, ownerPid: PlayerId, cardData: CardData,
     return cardData.type === type || (type === "magic" && isMagicCard(cardData, zone, board, ownerPid))
 }
 
-// F46-4（BS46-087・090・RV009〜RV012）：自分の指定色の効果でデッキからオープンされたとき、
-// 指定種別・指定系統のカードとしても扱う。オープン中（zone === "revealed"）かつ持ち主と色が一致したときだけ返す
+// F46-4（BS46-087・090・RV009〜RV012）・FCB08-21（CB08-076）：自分の（指定色の／省略時は任意色の）効果でデッキからオープンされたとき
+// （alsoInTrash:true ならトラッシュにある間も）、指定種別・指定系統のカードとしても扱う
 export function revealedAsEffect(
     cardData: CardData,
     ownerPid: PlayerId,
     effectSource?: EffectSourceContext,
+    zone: "revealed" | "trash" = "revealed",
 ): Extract<EffectDef, { kind: "revealedAs" }> | undefined {
-    if (effectSource === undefined || effectSource.pid !== ownerPid) return undefined
+    if (zone === "revealed" && (effectSource === undefined || effectSource.pid !== ownerPid)) return undefined
     for (const e of cardData.effects) {
         if (e.kind !== "revealedAs") continue
-        if (!effectSource.colors?.includes(e.byOwnColor)) continue
+        if (zone === "trash") {
+            if (!e.alsoInTrash) continue
+        } else {
+            if (e.byOwnColor !== undefined && !effectSource!.colors?.includes(e.byOwnColor)) continue
+        }
         noteCoverage(e, "revealedAs")
         return e
     }

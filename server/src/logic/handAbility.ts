@@ -31,8 +31,9 @@ export function doUseHandAbility(
     paySources?: PaySource[],
     paySoulCoreFromReserve?: boolean,
     fromTrash?: boolean,
+    oppReserveCores?: number,
 ): string | null {
-    const error = validateUseHandAbility(state, pid, handIndex, effectId, paySources, paySoulCoreFromReserve, fromTrash)
+    const error = validateUseHandAbility(state, pid, handIndex, effectId, paySources, paySoulCoreFromReserve, fromTrash, oppReserveCores)
     if (error) return error
 
     const player = state.players[pid]
@@ -82,7 +83,7 @@ export function doUseHandAbility(
                 state,
                 pid,
                 { from: "hand", pay: "printed", swapMode: "normal" },
-                { cardId, effect, index: handIndex, paySources, paySoulCoreFromReserve, passFlash },
+                { cardId, effect, index: handIndex, paySources, paySoulCoreFromReserve, oppReserveCores, passFlash },
             )
             return null
         }
