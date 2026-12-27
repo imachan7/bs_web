@@ -10,13 +10,15 @@ const listed = new Set<string>()
 for (const c of cards) for (const k of ownedKeywordsOf(c)) listed.add(keywordFilterLabel(k))
 
 // キーワードではない見出し（【星座封印】は【封印】として出る。ほかは合体の状態・条件・シンボル・チーム名など）
-const NOT_KEYWORD = /^(左|右)?合体(時|中)|条件|^チーム|^タイプ|封印(時|中)|^星座封印$|シンボル|^WU|^XU|煌臨中|^シャイニーハーツ|^アブソリューツ|^トワイライトゴシック|^プリティアニマルズ|^セイクリッドソーズ|^歌$/
+const NOT_KEYWORD = /^(左|右)?合体(時|中)|条件|^チーム|^タイプ|封印(時|中)|^星座封印$|シンボル|^WU|^XU|煌臨中|^歌$/
+// 「【チーム：A/B】」に出てくる名前は、「【A】を持つ」と書かれていてもキーワードではない
+const TEAMS = new Set(cards.flatMap((c) => [...(c.effect ?? "").matchAll(/【チーム：([^】]+)】/g)].flatMap((m) => m[1]!.split("/"))))
 const count = new Map<string, number>()
 for (const c of cards) {
     const heads = new Set([...(c.effect ?? "").matchAll(/^(?:フラッシュ|Lv[\d･Lv]+)?\s*[【《]([^】》：:]+)[：】》]/gm)].map((m) => m[1]!))
     for (const h of heads) count.set(h, (count.get(h) ?? 0) + 1)
 }
-const missing = [...count].filter(([h, n]) => n >= 3 && !listed.has(h) && !NOT_KEYWORD.test(h))
+const missing = [...count].filter(([h, n]) => n >= 3 && !listed.has(h) && !NOT_KEYWORD.test(h) && !TEAMS.has(h))
 assert.deepEqual(missing, [], "3枚以上が持つのに、絞り込みに出ないキーワードがある（keywords.ts の TEXT_KEYWORDS か shared/keywords.ts に足す）")
 console.log("✅ 3枚以上が持つキーワードは、ビルダーの絞り込みに全部出る")
 

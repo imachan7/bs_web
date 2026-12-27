@@ -1112,21 +1112,36 @@ export type EffectDefContinuous =
           kind: "destroyedCoresToSelf"
           levels: number[] | null
       }
-    | {
+    | ({
           id: string
-          // 破壊されたスピリットの通常コアのうち count 個をリザーブではなくボイドへ送る（BSC22-101 古龍の縄張り Lv1-2）。
-          // ソウルコアはボイドへ行けない。2つ以上あればそれぞれの count を合算してボイドへ送り、
-          // 残りのコアは他の効果（destroyedCoresToSelf・destroyedCoresTo・destroyedCoresToTrash）の行き先、無ければリザーブへ
-          kind: "destroyedCoresPartialToVoid"
+          // 場を離れる相手のスピリット/アルティメットのコアのうち count 個を、リザーブではなく dest へ置く（C-20）。
+          // 離れ方（leave）と行き先（dest）は判別子で結ぶ：破壊→ボイド（BSC22-101 古龍の縄張り・BS46-X05 セクメトゥーム。
+          // ソウルコアはボイドへ行けない）、デッキの下→トラッシュ（BSC33-X05。Q12311〜Q12315）。
+          // scope: perSpirit＝個体ごとに count 個／perBatch＝同時に離れた個体全体から合計 count 個
+          // （2体いれば合算。Q7534・Q7535・Q12314）。残りのコアは通常の行き先（リザーブ等）へ。
+          // 対象のスピリット/アルティメットを対象にした効果ではないので、【重装甲】・コア除去耐性では防げない（Q12312）。
+          // デッキの下側は待機戻し経路（bounce.ts moveReturned）だけが対象で、復活の振り替え等の迂回経路では効かない
+          kind: "leavingCoresPartial"
           levels: number[] | null
           side: "opponent"
-          turn?: "own" | "opponent"
-          phase?: Phase // 指定ステップ中のみ有効（G46-23・BS46-X05 Lv3『自分のアタックステップ』）
-          onlyByBpZeroDestroy?: true // BP0を条件に破壊する効果で破壊されたときのみ（Q7536）
-          includeUltimates?: true // アルティメットも対象に含める（BS46-X05 Lv3）
-          perBatch?: true // 同時破壊された個体全体から合計 count 個（Q7534・2体あれば合算 Q7535）
+          phaseTurn?: { phase?: Phase; turn: "own" | "opponent" | "both" } // entryActive が見る（『自分のアタックステップ』等）
+          kinds: ["spirit"] | ["spirit", "ultimate"]
+          scope: "perSpirit" | "perBatch"
           count: number
-      }
+      } & (
+          | {
+                leave: "destroyed"
+                dest: "void"
+                byBpZeroOnly?: true // BP0を条件に破壊する効果で破壊されたときのみ（Q7536）
+            }
+          | {
+                leave: "deckBottom"
+                dest: "trash"
+                // countedLast＝通常コアを優先して数え、足りない分だけ[ソウルコア]もトラッシュへ／
+                // reserve＝[ソウルコア]は数えずリザーブへ（Q&Aなし。BSC33-X05 は countedLast の読み）
+                soulCore: "countedLast" | "reserve"
+            }
+      ))
     | {
           id: string
           kind: "exhaustOnManualCoreAdd" // スピリット/ネクサス/マジックの効果以外（moveCore/awaken）でコアが増えたとき

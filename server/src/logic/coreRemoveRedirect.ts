@@ -125,7 +125,7 @@ function finish(state: GameState, resume: CoreRemoveRedirectResume): void {
         return
     }
     const base = resume.action as RemoveCoresAction
-    const action: RemoveCoresAction =
+    const action = (
         resume.mode === "spread"
             ? {
                   ...base,
@@ -164,13 +164,14 @@ function finish(state: GameState, resume: CoreRemoveRedirectResume): void {
                       ...(resume.summonedInstanceId !== undefined ? { summonedId: resume.summonedInstanceId } : {}),
                   },
               }
+    ) as RemoveCoresAction // 内部再開用。repeatByGrandwalkerPay 枝でも付け替え再入では declareBeforeRedirect を立てる（データ側の併用禁止は型と validate-cards）
     reenterOriginal(state, resume, action)
 }
 
 // 同じ確認で場の付け替え（魔王城・サンク系）が選ばれた：対象はその1体だけになる
 function finishFieldPick(state: GameState, resume: CoreRemoveRedirectResume, pickId: string): void {
     const base = resume.action as RemoveCoresAction
-    const action: RemoveCoresAction =
+    const action = (
         resume.mode === "spread"
             ? {
                   ...base,
@@ -191,6 +192,7 @@ function finishFieldPick(state: GameState, resume: CoreRemoveRedirectResume, pic
                   picked: { ids: [pickId], passed: [pickId], failed: [], settled: true as const },
                   coreRedirect: { offered: true as const },
               }
+    ) as RemoveCoresAction
     reenterOriginal(state, resume, action)
 }
 
@@ -198,7 +200,7 @@ function finishFieldPick(state: GameState, resume: CoreRemoveRedirectResume, pic
 // coreRedirect を載せ、removeCores 側が付け替え先（picked.redirectedTo）だけを適用する
 function kagemushaInfoOf(resume: CoreRemoveRedirectResume): KagemushaResume {
     const base = resume.action as RemoveCoresAction
-    const action: RemoveCoresAction =
+    const action = (
         resume.mode === "spread"
             ? {
                   ...base,
@@ -215,6 +217,7 @@ function kagemushaInfoOf(resume: CoreRemoveRedirectResume): KagemushaResume {
                   },
               }
             : { ...base, coreRedirect: { offered: true as const } }
+    ) as RemoveCoresAction
     return {
         holder: resume.holder,
         actorPid: resume.actorPid,

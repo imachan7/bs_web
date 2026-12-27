@@ -186,7 +186,7 @@ function targetMissing(state: GameState, pid: PlayerId, action: EffectAction, ca
             // side:"both" は陣営ごとに解決するので、どちらか一方でも候補がいれば何か起きる
             const sides = action.side === "both" ? (["own", "opponent"] as const) : [action.side]
             const candidates = sides.reduce(
-                (sum, side) => sum + removeCoresTargetCandidateCount(state, pid, side === undefined ? action : { ...action, side }, card.colors, "magic"),
+                (sum, side) => sum + removeCoresTargetCandidateCount(state, pid, side === undefined ? action : ({ ...action, side } as typeof action), card.colors, "magic"),
                 0,
             )
             return candidates === 0
