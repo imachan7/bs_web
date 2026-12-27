@@ -23,6 +23,64 @@ const summonFreeFromTrashIndexInternalHandler: ActionHandler<"summonFreeFromTras
 // 「手札に戻せる」の確認（ask）に「戻す」と答えたとき／再開スタックから確認を出すときの解決（内部専用）
 const trashReturnToHandInternalHandler: ActionHandler<"trashReturnToHandInternal"> = (ctx, action) => {
     const { state, owner } = ctx
+    if (action.includeFieldMagics) {
+        const card = getCard(action.cardId)
+        if (action.onceEffectId !== undefined && isOnceNameUsed(state, owner, action.cardId, action.onceEffectId)) return
+        const player = state.players[owner]
+        const matches = (id: string): boolean => (action.matchByName ? getCard(id).name === card.name : id === action.cardId)
+        const fieldIndices = player.field.magics.map((m, i) => (matches(m.cardId) ? i : -1)).filter((i) => i !== -1)
+        const trashIndices = player.trashCards.map((id, i) => (matches(id) ? i : -1)).filter((i) => i !== -1)
+        const fieldDenied = fieldIndices.length > 0 && handGainDenial(state, { pid: owner, from: "fieldMagic", cause: "effect" }) !== null
+        const trashDenied = trashIndices.length > 0 && handGainDenial(state, { pid: owner, from: "trash", cause: "effect" }) !== null
+        const usableField = fieldDenied ? [] : fieldIndices
+        const usableTrash = trashDenied ? [] : trashIndices
+        if (usableField.length === 0 && usableTrash.length === 0) {
+            if (fieldDenied || trashDenied) log(state, `${card.name}は、効果によって手札が増やせないため戻らなかった。`)
+            return
+        }
+        let zone: "field" | "trash"
+        if (ctx.chosenOption === "フィールドから戻す" && usableField.length > 0) {
+            zone = "field"
+        } else if (ctx.chosenOption === "トラッシュから戻す" && usableTrash.length > 0) {
+            zone = "trash"
+        } else if (state.interactiveTargets && usableField.length > 0 && usableTrash.length > 0) {
+            suspend(state, {
+                pid: owner,
+                kind: "option",
+                prompt: `手札に戻す「${card.name}」の場所を選んでください`,
+                candidates: [],
+                options: ["フィールドから戻す", "トラッシュから戻す"],
+                optional: false,
+                action,
+                selfInstanceId: null,
+                sourceCardId: action.cardId,
+            })
+            return
+        } else if (usableField.some((i) => player.field.magics[i]?.cardId === action.cardId)) {
+            zone = "field"
+        } else if (usableTrash.some((i) => player.trashCards[i] === action.cardId)) {
+            zone = "trash"
+        } else {
+            zone = usableField.length > 0 ? "field" : "trash"
+        }
+        if (zone === "field") {
+            const pickIdx = usableField.find((i) => player.field.magics[i]?.cardId === action.cardId) ?? usableField[0]!
+            const picked = player.field.magics.splice(pickIdx, 1)[0]!
+            if (action.onceEffectId !== undefined) markOnceNameUsed(state, owner, action.cardId, action.onceEffectId)
+            player.hand.push(picked.cardId)
+            log(state, `${getCard(picked.cardId).name}はフィールドから手札に戻った。`)
+            notifyHandGained(state, owner, 1)
+            return
+        }
+        const pickIdx = usableTrash.find((i) => player.trashCards[i] === action.cardId) ?? usableTrash[0]!
+        const pickedId = player.trashCards[pickIdx]!
+        if (action.onceEffectId !== undefined) markOnceNameUsed(state, owner, action.cardId, action.onceEffectId)
+        if (takeFromTrash(state, owner, pickIdx, { effectOf: owner }) === null) return
+        player.hand.push(pickedId)
+        log(state, `${getCard(pickedId).name}はトラッシュから手札に戻った。`)
+        notifyHandGained(state, owner, 1)
+        return
+    }
     if (action.matchByName) {
         const card = getCard(action.cardId)
         if (action.onceEffectId !== undefined && isOnceNameUsed(state, owner, action.cardId, action.onceEffectId)) return

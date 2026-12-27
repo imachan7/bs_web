@@ -3547,6 +3547,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `returnTrashOnOwnKeywordSpiritDestroyed`（fn）
 
+## server/src/logic/trashReturnOnEvent.ts
+
+- `TrashReturnEvent`（型）
+- `collectTrashReturnOnEvent`（fn）
+
 ## server/src/logic/trashSummon.ts
 
 - `TrashSummonOptions`（型）

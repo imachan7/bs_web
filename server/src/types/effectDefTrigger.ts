@@ -53,6 +53,7 @@ export type EffectDefTrigger =
           optional?: true // 任意（「手札に戻すことで〜」など。BS39-073）
           then?: EffectAction // 手札に戻したあとに続けて解決する効果（pay の cost として使う。A も B も完全に解決できるときだけ発揮可。BS39-073）
           cost?: EffectAction // 手札に戻すための支払いコスト（「〇〇することで、手札に戻る」。BS44-CP03。pay の cost として解決し、then で手札に戻す）
+          includeFieldMagics?: true // 自分のフィールドに置かれているマジック（field.magics）も候補に含める（BS48-RV011。Q25637）
       }
     | {
           id: string
@@ -832,7 +833,7 @@ export type EffectDefTrigger =
           levels: null
           familyFilter: string
           subject?: never
-          byOpponentOnly: boolean // true＝「相手によって」（バトル・相手の効果のみ。BS44-089）／false＝原因を問わない（BS41-RV004）
+          by: "any" | "opponent" | "opponentEffect" // "any"＝原因不問（BS41-RV004）／"opponent"＝相手によって（バトル込み。BS44-089）／"opponentEffect"＝相手の効果で（バトル破壊を除く。BS51-023）
           includeVanish: boolean // true＝「消滅/破壊されたとき」（F44-14・BS44-089）／false＝破壊のみ（BS41-RV004）
           oncePerTurn: boolean // true＝同名ターン1回（Q25560・BS44-089）／false＝複数枚あれば1枚ずつ戻せる（BS41-RV004）
       }
@@ -844,9 +845,36 @@ export type EffectDefTrigger =
           levels: null
           familyFilter?: never
           subject: "anySpirit"
-          byOpponentOnly: boolean
+          by: "any" | "opponent" | "opponentEffect"
           includeVanish: boolean
           oncePerTurn: boolean
+      }
+    | {
+          // F51-3（BS51-013・BS51-015・BS51-093）：トラッシュにあるこのカード自身の効果。
+          // 出来事が起きた時点でトラッシュにあった札だけを同時発揮の列へ並べる（Q8044）。発火は logic/trashReturnOnEvent.ts
+          id: string
+          kind: "trashReturnOnEvent"
+          levels: null
+          on:
+              | { event: "ownSpiritAttack"; subject: ResolvedTargetFilter }
+              | { event: "opponentSpiritVanished" }
+              | { event: "opponentSummoned"; subject: ResolvedTargetFilter }
+          optional: true
+          oncePerTurn: true
+          onceScope: "name"
+      }
+    | {
+          // F51-3：ターン1回なし版（複数枚あれば1枚ずつ聞く。BS51-015）。oncePerTurn＋onceScope:"name" と排他
+          id: string
+          kind: "trashReturnOnEvent"
+          levels: null
+          on:
+              | { event: "ownSpiritAttack"; subject: ResolvedTargetFilter }
+              | { event: "opponentSpiritVanished" }
+              | { event: "opponentSummoned"; subject: ResolvedTargetFilter }
+          optional: true
+          oncePerTurn?: never
+          onceScope?: never
       }
     | {
           id: string

@@ -44,6 +44,7 @@ import { isSpiritCard, matchesPick } from "./actions/revealAction"
 import { resolveTensho } from "./keywords/tensho"
 import { placeSoulCoreOnSummoned, soulCoreInReserve } from "./soulCore"
 import { tryTrashReturnOnShoraiSummon } from "./keywords/shorai"
+import { collectTrashReturnOnEvent } from "./trashReturnOnEvent"
 import { exhaustSpirit } from "./state/exhaust"
 import { askSurchargePay, canPayFreeSummonSurcharge, payFreeSummonSurchargeKeeping, payVoidToll, surchargeOwed } from "./summonSurcharge"
 import { askSummonCores, summonCoreOptions, summonPayPlan } from "./summonCores"
@@ -880,6 +881,7 @@ export function collectSummonTriggerItems(
             fireFieldEventTriggers(state, ev.pid, ev.event, { pid, inst }, colors, undefined, undefined, summonedInfo, undefined, undefined, undefined, undefined, items)
             checks.push({ pid: ev.pid, event: ev.event, subject: { pid, cardId: inst.cardId }, colors, info: summonedInfo })
         }
+        collectTrashReturnOnEvent(state, { event: "opponentSummoned", pid: opponentOf(pid), subject: inst }, items)
     }
     if (!state.winner && stillOnField() && instKind(inst) === "ultimate") {
         items.push(...ownSummonedHandItems(state, pid, "ultimateSummoned"))
