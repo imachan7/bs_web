@@ -3,10 +3,10 @@
 // 旧カードの絵も出す。応答には X-Robots-Tag: noindex を付ける（#989 追記でも維持が決まっている）。
 // 対戦画面・デッキビルダーの表示は変えない。payload は #d= と同じ encodeDeckString の出力で、
 // サーバーには何も保存しない（同じ payload は同じ絵なので immutable キャッシュ＋メモリに数十件）
+import { spawn } from "node:child_process"
 import * as fs from "node:fs"
 import * as path from "node:path"
 import type express from "express"
-import sharp from "sharp"
 import { decodeDeckString } from "../../public/src/deck/logic/deckLink"
 import { ALL_CARDS } from "./logic/GameState"
 import type { CardData, CardType, Color } from "./type"
@@ -312,6 +312,33 @@ function resolveCardImageFile(cardId: string, imageDir: string, fallbackImageDir
     return null
 }
 
+interface ComposeJob {
+    format: "jpeg" | "png"
+    baseHead: string
+    baseTail: string
+    overlay: string
+    cards: { file: string | null; width: number; height: number; left: number; top: number; tile: string }[]
+}
+
+const COMPOSE_TIMEOUT_MS = 30_000
+const COMPOSE_CHILD = path.join(__dirname, "deckImageChild.mjs")
+
+// 貼り合わせは別プログラムにさせる（理由は deckImageChild.mjs）
+function composeInChild(job: ComposeJob): Promise<Buffer> {
+    return new Promise((resolve, reject) => {
+        const child = spawn(process.execPath, [COMPOSE_CHILD], { stdio: ["pipe", "pipe", "inherit"], timeout: COMPOSE_TIMEOUT_MS, killSignal: "SIGKILL" })
+        const out: Buffer[] = []
+        child.stdout.on("data", (c: Buffer) => out.push(c))
+        child.stdin.on("error", () => undefined) // 途中で落ちたときは close が拾う
+        child.on("error", reject)
+        child.on("close", (code, signal) => {
+            if (code === 0 && out.length > 0) resolve(Buffer.concat(out))
+            else reject(new Error(`画像の貼り合わせに失敗しました（code=${code} signal=${signal}）`))
+        })
+        child.stdin.end(JSON.stringify(job))
+    })
+}
+
 // OG画像（#989・JPEG）と共有画像（#917・PNG）の共通レンダラー。論理座標（baseW×baseH）を scale 倍で描く
 async function renderDeckImage(
     payload: string,
@@ -335,24 +362,14 @@ async function renderDeckImage(
     const placed = columns.flatMap((c) => c.cards)
 
     // 下地：背景・黒帯・色帯・灰色タイル・（共有画像のみ）下部グラフ（画像があるカードは後から重ねる）
-    const tiles: string[] = []
-    const overlays: { input: Buffer; left: number; top: number }[] = []
-    for (const card of placed) {
-        const file = card.known ? resolveCardImageFile(card.cardId, imageDir, fallbackImageDir) : null
-        let art: Buffer | null = null
-        if (file) {
-            try {
-                art = await sharp(file)
-                    .resize(cardW * scale, cardH * scale, { fit: "cover" })
-                    .png()
-                    .toBuffer()
-            } catch {
-                art = null // 壊れた画像は灰色タイルに落とす
-            }
-        }
-        if (art) overlays.push({ input: art, left: card.x * scale, top: card.y * scale })
-        else tiles.push(grayTile(card, cardW, cardH))
-    }
+    const cards = placed.map((card) => ({
+        file: card.known ? resolveCardImageFile(card.cardId, imageDir, fallbackImageDir) : null,
+        width: cardW * scale,
+        height: cardH * scale,
+        left: card.x * scale,
+        top: card.y * scale,
+        tile: grayTile(card, cardW, cardH), // 絵が無い・壊れているときだけ使う
+    }))
     const bands = columns
         .map((col) => {
             const band = TYPE_BAND[col.type]
@@ -367,17 +384,13 @@ async function renderDeckImage(
         })
         .join("")
     const footer = footerHeight > 0 ? buildStatsFooterSvg(deck.cards, deck.total, baseW, baseH - footerHeight - 4) : ""
-    const base = Buffer.from(
+    const baseHead =
         `<svg xmlns="http://www.w3.org/2000/svg" width="${outW}" height="${outH}" viewBox="0 0 ${baseW} ${baseH}">` +
             `<rect width="${baseW}" height="${baseH}" fill="${background}"/>` +
             `<rect width="${baseW}" height="54" fill="#161616"/>` +
             `<text x="20" y="27" font-family="${FONT}" font-size="28" font-weight="bold" fill="#ffffff" dominant-baseline="middle">メインデッキ ${deck.total}</text>` +
             `<text x="${baseW - 20}" y="27" font-family="${FONT}" font-size="20" fill="#cccccc" text-anchor="end" dominant-baseline="middle">${escapeXml(truncate(deck.name, 560, 20))}</text>` +
-            bands +
-            tiles.join("") +
-            footer +
-            `</svg>`,
-    )
+            bands
     // 上乗せ：枚数の黒丸とカード下の ID
     const badgeR = cardW >= 70 ? 14 : 11
     const marks = placed
@@ -392,13 +405,9 @@ async function renderDeckImage(
             )
         })
         .join("")
-    const overlay = Buffer.from(
-        `<svg xmlns="http://www.w3.org/2000/svg" width="${outW}" height="${outH}" viewBox="0 0 ${baseW} ${baseH}">${marks}</svg>`,
-    )
-    const composed = sharp(base).composite([...overlays, { input: overlay, left: 0, top: 0 }])
-    return format === "jpeg"
-        ? composed.jpeg({ quality: 85 }).toBuffer()
-        : composed.png({ compressionLevel: 9 }).toBuffer()
+    const overlay =
+        `<svg xmlns="http://www.w3.org/2000/svg" width="${outW}" height="${outH}" viewBox="0 0 ${baseW} ${baseH}">${marks}</svg>`
+    return composeInChild({ format, baseHead, baseTail: `${footer}</svg>`, overlay, cards })
 }
 
 // payload から OG画像（JPEG 品質85・3600×1890）を作る。読めない payload は null
@@ -434,6 +443,23 @@ export async function renderDeckSharePng(
         format: "png",
         fallbackImageDir,
     })
+}
+
+// 1枚ずつ順番に作る。同時に10枚作ると手元で1GBを超えた。並びが MAX_WAITING を超えたら作らずに断る（呼び出し側は 503）
+const MAX_WAITING = 8
+export class ImageQueueFullError extends Error {}
+export function createImageQueue<T>(maxWaiting = MAX_WAITING): (key: string, job: () => Promise<T>) => Promise<T> {
+    const waiting = new Map<string, Promise<T>>()
+    let tail: Promise<unknown> = Promise.resolve()
+    return (key, job) => {
+        const same = waiting.get(key)
+        if (same) return same
+        if (waiting.size >= maxWaiting) return Promise.reject(new ImageQueueFullError("画像の生成が混み合っています"))
+        const run = tail.then(job).finally(() => waiting.delete(key))
+        tail = run.catch(() => undefined)
+        waiting.set(key, run)
+        return run
+    }
 }
 
 function escapeHtmlAttr(text: string): string {
@@ -473,6 +499,7 @@ export function registerDeckOgRoutes(
     // 2倍解像度ではカード1枚が最大232px幅になるため lg（360px）を優先し、無ければ md（144px）へ落とす
     const lgDir = path.join(opts.publicDir, "imgs", "cards", "lg")
     const mdDir = path.join(opts.publicDir, "imgs", "cards", "md")
+    const enqueue = createImageQueue<Buffer | null>()
     // 同じ payload は同じ絵。最近の数十件だけメモリに覚える
     const registerImageRoute = (
         pattern: RegExp,
@@ -491,8 +518,12 @@ export function registerDeckOgRoutes(
             }
             let buf: Buffer | null
             try {
-                buf = await render(payload, lgDir, mdDir)
+                buf = await enqueue(`${label}:${payload}`, () => render(payload, lgDir, mdDir))
             } catch (e) {
+                if (e instanceof ImageQueueFullError) {
+                    res.set("Retry-After", "10").status(503).end()
+                    return
+                }
                 console.error(`${label}の生成に失敗しました`, e)
                 res.status(500).end()
                 return
