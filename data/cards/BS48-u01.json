@@ -952,7 +952,7 @@
           "type": "removeCores",
           "side": "opponent",
           "from": [
-            "spirit"
+            "field"
           ],
           "to": "reserve",
           "target": "one",
@@ -1073,7 +1073,7 @@
           "type": "removeCores",
           "side": "opponent",
           "from": [
-            "spirit"
+            "field"
           ],
           "to": "trash",
           "target": "spread",
