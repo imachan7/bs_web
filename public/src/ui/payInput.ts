@@ -163,6 +163,7 @@ export function submitPaying(): void {
             effectId: pay.forHandAbility.effectId,
             ...(paySources.length > 0 ? { paySources } : {}),
             ...(pay.useSoulCore === true ? { paySoulCoreFromReserve: true } : {}),
+            ...(payingOppReserveMax(view, pay) > 0 || (pay.oppReserveCores ?? 0) > 0 ? { oppReserveCores: pay.oppReserveCores ?? 0 } : {}),
         })
         ui.paying = null
         return

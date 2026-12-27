@@ -7,6 +7,8 @@ import { canPayNexusCostByMill, canPayNexusCostByReserveOneCore, canPaySummonCos
 import { battlers, flashHandSummonKind, flashSummonPayableInstanceIds, isSokuHandSummon, isSoulSokuSummon, hasKeyword, minLevelCores, placedCoresForSummon, sokuPayableInstanceIds, summonLevelCostBonus, summonLv1Lock, summonMinCores, handSizeOf, payAssistCandidates } from "../../../shared/rules"
 import { master } from "../renderer"
 import { oppReservePayAllowance } from "../../../shared/rules/oppReservePay"
+import { changeOppReservePayAllowance } from "../../../shared/rules/handAbilityCost"
+import { isChangeEntry } from "../../../shared/rules/targetFilter"
 
 // 支払いに使える自分のフィールドのコア総数（スピリット/ネクサス上）。
 // 【神速】召喚のときは基礎ルールでリザーブのみのため、sokuPaySourceGrant が許可した対象だけ数える
@@ -394,13 +396,17 @@ export function payingOppReserveMax(view: GameView, paying: PayingState): number
         paying.forBraveKeep !== undefined ||
         paying.forDetachBraveInstanceId !== undefined ||
         paying.forHandBurst === true ||
-        paying.forHandAbility !== undefined ||
         paying.altSummonNexusInstanceIds !== undefined ||
         paying.payAllCost !== undefined
     ) return 0
     const cardId = payingCardId(view, paying)
     if (cardId === undefined) return 0
     const card = master(cardId)
+    if (paying.forHandAbility !== undefined) {
+        const eff = card.effects.find((e) => e.kind === "handActivated" && e.id === paying.forHandAbility!.effectId)
+        if (!eff || eff.kind !== "handActivated" || !isChangeEntry(eff)) return 0
+        return Math.min(changeOppReservePayAllowance(view, view.you, card), payingStageNeeds(view, paying).cost)
+    }
     if (card.type !== "spirit" && card.type !== "brave" && card.type !== "ultimate") return 0
     if (isSoulSokuSummon(view, view.you, cardId)) return 0
     return Math.min(oppReservePayAllowance(view, view.you, card), payingStageNeeds(view, paying).cost)

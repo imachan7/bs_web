@@ -267,11 +267,27 @@ function addToSelfAfter(ctx: ActionCtx, action: DestroyAction, targetPid: Player
 
 const destroyHandler = (ctx: ActionCtx, action: Counted<DestroyAction>): void => {
     const { state, owner, opp, self, sourceName, srcColors, srcType, targetInstanceId, chosenOption } = ctx
-    // maxCostAsLast は最初の入りで数値に解く。1体ずつ選ぶ再入では先に破壊したカードが lastMoved を書き換えるため（BS23-075）
-    const firstMoved = action.filter?.maxCostAsLast ? lastMovedOf(state)[0] : undefined
+    // maxCostAsLast・maxLv1BpOfLast・sameFamilyAsLast は最初の入りで値に解く。1体ずつ選ぶ再入では先に破壊したカードが lastMoved を書き換えるため（BS23-075・CB07-056・CB07-050）
+    const firstMoved = (action.filter?.maxCostAsLast || action.filter?.maxLv1BpOfLast || action.filter?.sameFamilyAsLast) ? lastMovedOf(state)[0] : undefined
     if (firstMoved !== undefined) {
-        const { maxCostAsLast: _m, ...f } = action.filter!
-        action = { ...action, filter: { ...f, cost: { ...f.cost, max: getCard(firstMoved).cost } } }
+        const card = getCard(firstMoved)
+        const f = { ...action.filter! }
+        if (f.maxCostAsLast) {
+            delete f.maxCostAsLast
+            f.cost = { ...f.cost, max: card.cost }
+        }
+        if (f.maxLv1BpOfLast) {
+            const lv1 = card.levels.find((l) => l.level === 1)
+            if (lv1) {
+                delete f.maxLv1BpOfLast
+                f.maxBp = lv1.bp
+            }
+        }
+        if (f.sameFamilyAsLast && card.family.length > 0) {
+            delete f.sameFamilyAsLast
+            f.family = card.family
+        }
+        action = { ...action, filter: f }
     }
     // 後続の動作へ印を持ち越さないよう、この破壊だけのコピーに付ける
     const marks: Partial<DestroyContext> = {

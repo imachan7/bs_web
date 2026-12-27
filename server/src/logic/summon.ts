@@ -1163,8 +1163,8 @@ export function summonFreeFromHandIndex(
     if (opts?.braveTargetInstanceId === undefined && braveChoiceHost !== undefined) {
         opts = { ...opts, braveTargetInstanceId: braveChoiceHost }
     }
-    // ダイレクトブレイヴは**維持コアを置かない**（合体状態のLv1が0コア。doSummonと同じ規則）
-    const maintain = opts?.braveTargetInstanceId !== undefined ? 0 : opts?.placeCores ?? summonMinCores(state, owner, card)
+    // ダイレクトブレイヴは維持コア0（placeCores明示時は任意に置いてホストへ移す：Q21005）
+    const isDirectBrave = opts?.braveTargetInstanceId !== undefined, maintain = opts?.placeCores ?? (isDirectBrave ? 0 : summonMinCores(state, owner, card))
     const payCostActive = isPaid && !isTriggerCounterFree(state, owner, opts?.summonedBy)
     const reducible = isEffectPayReducible(effectPay)
     const srcColors: readonly Color[] = opts?.effectSourceColors ?? (opts?.sourceCardId !== undefined ? getCard(opts.sourceCardId).colors : [])
@@ -1239,7 +1239,7 @@ export function summonFreeFromHandIndex(
         log(state, `${sourceName}：コストが0のため[ソウルコア]を支払いに使えず、${card.name}を召喚できなかった。`)
         return
     }
-    const askCores = isPaid && !opts?.costPaid && opts?.placeCores === undefined && opts?.paySources === undefined && opts?.braveTargetInstanceId === undefined && state.interactiveTargets
+    const askCores = isPaid && !opts?.costPaid && opts?.placeCores === undefined && opts?.paySources === undefined && state.interactiveTargets
     const fromField = (opts?.paySources ?? []).reduce((sum, s) => sum + s.count, 0)
     // ボイドの通行料はリザーブからだけ払う（BS22-012）。払える見込みは通行料を引いたリザーブで見る
     const voidToll = isPaid ? summonVoidToll(state, card, owner, suppCtx) : 0 // 無償の経路は canPay…/payFree… が通行料も扱う
@@ -1247,7 +1247,7 @@ export function summonFreeFromHandIndex(
     let short = voidToll > player.reserve
     if (!short) {
         player.reserve -= voidToll
-        short = askCores ? summonCoreOptions(state, owner, card, cost, opts?.reserveOnly === true, requireSoul, opts?.sourceKeep).length === 0 : !summonPayable(state, owner, card, cost, maintain, 0, fromField, payOpts, requireSoul)
+        short = askCores ? summonCoreOptions(state, owner, card, cost, opts?.reserveOnly === true, requireSoul, opts?.sourceKeep, isDirectBrave).length === 0 : !summonPayable(state, owner, card, cost, maintain, 0, fromField, payOpts, requireSoul)
         player.reserve += voidToll
     }
     if (short) {
@@ -1288,7 +1288,7 @@ export function summonFreeFromHandIndex(
         ...(millDeckCount > 0 || opts?.millDeckCount !== undefined ? { millDeckCount } : {}),
         ...(opts?.keywordResolvedRecord !== undefined ? { keywordResolvedRecord: opts.keywordResolvedRecord } : {}),
     }
-    if (askCores && askSummonCores(state, owner, card, cost, resume, false, opts?.reserveOnly === true, opts?.declinable === true, requireSoul, opts?.sourceKeep)) return
+    if (askCores && askSummonCores(state, owner, card, cost, resume, false, opts?.reserveOnly === true, opts?.declinable === true, requireSoul, opts?.sourceKeep, false, isDirectBrave)) return
     if (!isPaid && opts?.placeCores === undefined && opts?.braveTargetInstanceId === undefined && voidToll === 0) {
         const owed = surchargeOwed(state, owner, card, opts?.surchargeBatch === true, true, srcColors, suppCtx)
         if (askSummonCores(state, owner, card, owed, resume, owed > 0, opts?.reserveOnly === true, opts?.declinable === true, false, opts?.sourceKeep)) return

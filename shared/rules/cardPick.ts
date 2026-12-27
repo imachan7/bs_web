@@ -84,6 +84,11 @@ export function matchesPick(id: string, pick: CardPick | undefined, costOverride
         const cols = cardColorsInZone(c, zone)
         if (!pick.allColors.every((col) => cols.includes(col))) return false
     }
+    if (pick.exactColors !== undefined) {
+        const cols = cardColorsInZone(c, zone)
+        const want = [...new Set(pick.exactColors)]
+        if (cols.length !== want.length || !want.every((col) => cols.includes(col))) return false
+    }
     if (pick.onlyColor !== undefined) {
         const cols = cardColorsInZone(c, zone)
         if (cols.length !== 1 || !pick.onlyColor.includes(cols[0]!)) return false

@@ -9,6 +9,7 @@ import type { PickProgress } from "./pickTargets"
 import { currentLevel, getCard, log, opponentOf, suspend, findBattler } from "./GameState"
 import { isResisted } from "./EffectModules"
 import { askRedirectOrKagemusha, kagemushaHandCandidates, kourinOriginRedirectCandidates } from "./kagemusha"
+import { askTargetProtectSummon, protectSummonHandCandidates } from "./targetProtectSummon"
 
 type RedirectEffect = Extract<NonNullable<ReturnType<typeof getCard>["effects"]>[number], { kind: "targetRedirect" }>
 interface RedirectOffer { source: CardInstance; effect: RedirectEffect; options: string[] }
@@ -81,6 +82,13 @@ export function settleTargets(
     }
     if (action.picked !== undefined || owner === holder) return ids
     if (!ids.some((id) => holderSpirit(id) !== undefined)) return ids
+    if (!action.protectChecked && state.interactiveTargets) {
+        const protectOffers = protectSummonHandCandidates(state, holder, ids, attempt)
+        if (protectOffers.length > 0) {
+            askTargetProtectSummon(ctx, action, ids, protectOffers)
+            return null
+        }
+    }
     const offers = redirectOffers(state, holder, srcType, ids, candidates, attempt, action.rensa, ctx.srcExtraTypes)
     const handKagemusha = state.interactiveTargets ? kagemushaHandCandidates(state, holder, srcType, ids, [], ctx.srcExtraTypes) : []
     const kourinRedirects = state.interactiveTargets ? kourinOriginRedirectCandidates(state, holder, srcType, ids, ctx.srcExtraTypes) : []
@@ -150,7 +158,10 @@ export function settleOne(
     candidates: string[],
     attempt: EffectAttempt,
 ): CardInstance | null {
-    const settled = settleTargets(ctx, action, [target.instanceId], candidates, attempt)
+    // 1体が自動選択等で決まった直後は ctx.targetInstanceId が無いことがある。
+    // 対象保護召喚（targetProtectSummon）で中断→再入したとき同じ1体へ戻せるよう補う（picked 再入時は上書きしない）
+    const settleCtx = action.picked === undefined && ctx.targetInstanceId === undefined ? { ...ctx, targetInstanceId: target.instanceId } : ctx
+    const settled = settleTargets(settleCtx, action, [target.instanceId], candidates, attempt)
     if (settled === null) return null
     const id = settled[0]
     if (id === undefined) return action.picked?.redirectedTo !== undefined ? null : target
