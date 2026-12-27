@@ -2097,6 +2097,30 @@
     "nexusKind": "normal",
     "effects": [
       {
+        "id": "CB08-075-e1",
+        "kind": "activated",
+        "timing": "flash",
+        "levels": [
+          1,
+          2
+        ],
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveCards",
+            "from": "fieldMagic",
+            "dest": "trash",
+            "count": 1,
+            "pick": {
+              "name": "セルメダル"
+            }
+          },
+          "then": {
+            "type": "peekOpponentBurst"
+          }
+        }
+      },
+      {
         "id": "CB08-075-e2",
         "kind": "activated",
         "timing": "flash",

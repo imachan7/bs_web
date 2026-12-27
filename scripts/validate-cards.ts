@@ -669,7 +669,8 @@ function checkCostSetEffects(
                     "ownAttackerMatches" in e.condition ||
                     "grandwalkers" in e.condition ||
                     "keywordSpirit" in e.condition ||
-                    "deckCount" in e.condition)
+                    "deckCount" in e.condition ||
+                    "ownFieldMagics" in e.condition)
             )
         ) {
             add(
