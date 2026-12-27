@@ -1299,20 +1299,16 @@ const resolveSpread = (ctx: ActionCtx, action: RemoveCoresAction): void => {
             )
             return
         } else {
-            const base = typeof action.count === "number" ? action.count : 0
+            const base = count as number
             const removableTotal = spreadCandidatesFor(ctx, pids, from, filter, action.leaveAtLeast, to, action.taxSource)
                 .reduce((n, c) => n + spreadSourceRemovable(ctx, c, action.leaveAtLeast, to, action.taxSource), 0)
-            const useful = base > 0 ? Math.max(0, Math.ceil((removableTotal - (count as number)) / base)) : 0
+            const useful = base > 0 ? Math.max(0, Math.ceil((removableTotal - base) / base)) : 0
             action = { ...action, repeatPaid: Math.min(cap, useful) }
         }
         if ((action.repeatPaid ?? 0) > 0) log(state, `${sourceName}：創界神ネクサスのコア${action.repeatPaid}個をボイドに置くことを宣言し、この効果を${action.repeatPaid}回追加で発揮する。`)
     }
-    // 【強化】の+1は総量へ一度だけ（読み。PR質問）。基本量は count、追加は count × 支払い個数
-    const totalWanted = count === "all"
-        ? Number.POSITIVE_INFINITY
-        : action.repeatByGrandwalkerPay !== undefined && typeof action.count === "number"
-          ? action.count * (1 + (action.repeatPaid ?? 0)) + ((count as number) - action.count)
-          : (count as number)
+    // 発揮が1＋支払い個数の回数になるので、【強化】の+1（count に含まれている）も発揮のたびに乗る（Q12305・Q12307「複数発揮する」）
+    const totalWanted = count === "all" ? Number.POSITIVE_INFINITY : (count as number) * (1 + (action.repeatPaid ?? 0))
 
     // BS47-033（F47-4）：手札に指定し直しのカードがあり剣獣が候補に入る spread は、配分を宣言してから提示する
     const medeiaSpread =

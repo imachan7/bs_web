@@ -510,6 +510,16 @@ console.log("=== 13. X04召喚時（対話）：宣言0個／1個／同じスピ
     assert(act(s3, "p1", { type: "summon", handIndex: 0 }) === null, "X04召喚")
     answerX04(s3, "3個")
     assert(s3.pendingChoice === null && gwA.cores + gwB.cores === 1 && c.cores === 0, `3個を2つの創界神から払って合計8個（gw=${gwA.cores}+${gwB.cores} c=${c.cores}）`)
+
+    // 【強化】（BS19-017 Lv2）の+1は発揮のたびに乗る：（2+1）×2＝6個（Q12307「複数発揮する」）
+    const s4 = game("x04-kyoka", true)
+    const gw4 = put(s4, "p1", GW_YELLOW, 3)
+    put(s4, "p1", "BS19-017", 3)
+    const d = put(s4, "p2", VANILLA, 8)
+    s4.players.p1.hand = [X04]
+    assert(act(s4, "p1", { type: "summon", handIndex: 0 }) === null, "X04召喚")
+    answerX04(s4, "1個")
+    assert(s4.pendingChoice === null && gw4.cores === 2 && d.cores === 2, `強化ありで1個払うと合計6個（gw=${gw4.cores} d=${d.cores}）`)
 }
 
 console.log("=== 14. X04 Lv2-3『自分のターン』：冬の装いが相手の効果で場を離れたら相手ライフのコア1個をボイドへ ===")
