@@ -80,6 +80,12 @@ export type GrandwalkerAction =
           targetGrandwalkerId?: Runtime<string> // 直前の pay（takeGrandwalkerCores share:"one"）で選んだ創界神ネクサス（内部専用）
       }
     | {
+          type: "useGrandwalkerDomain"
+          paidBy: "treatedAsPaid" // コアをボイドに置いたものとして【神域】を発揮する（FP18-1・LM18-04）
+          replaceUltimateWithSpirit?: true // 【神域】の文の「アルティメット」を「スピリット」に読み替えて発揮する（LM18-04）
+          targetGrandwalkerId?: Runtime<string> // 直前の pay（takeGrandwalkerCores share:"one"）で選んだ創界神ネクサス（内部専用）
+      }
+    | {
           type: "destroyGrandwalker"
           side: "opponent" | "own" | "any" // 対象にする陣営（BS46-023: "opponent"）
           keepPerName: number // 同名の創界神ネクサスごとに残す個数（残す個体は効果を使った側が選ぶ。BS46-023: 1）

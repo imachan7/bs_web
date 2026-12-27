@@ -7,6 +7,7 @@
 import { noteCoverage } from "../../../../shared/coverage"
 import { unknownCondition } from "../../../../shared/unknownCondition"
 import { entryActive } from "../../../../shared/rules/effectStop"
+import { handCardUseTaxDenial } from "../../../../shared/rules/handCardTax"
 import { timedPlayerRules } from "../../../../shared/rules/constraints"
 import { canMoveKourinSoulFromField, godKourinDestSpirits, godKourinSourceGrandwalkers, instIsKourin, kourinCheck, kourinCheckCard, kourinSoulByHandDiscardEffect, kourinSoulToLifeEffect } from "../../../../shared/rules/kourin"
 import { judgeKourinSoul } from "../../../../shared/rules/kourinSoul"
@@ -15,6 +16,7 @@ import { instKind } from "../../../../shared/rules/level"
 import { matchesPick } from "../actions/revealAction"
 import { applyFuuin, fuuinDenial } from "./fuuinGate"
 import { tryOfferHandUseNegate } from "../magic/negate"
+import { payHandCardUseTax } from "../effectTax"
 import { emitEvent, eventBurstsFrame, fireEventBursts, resolveAction } from "../EffectModules"
 import { KOURIN_MODE_AS_PRINTED } from "../../types/kourin"
 import type { CardInstance, EventBurstCheck, GameState, KourinMode, PlayerId, ResumeFrame, StackedOntoInfo, SummonTail } from "../../type"
@@ -325,6 +327,12 @@ export function doKourin(
 ): string | null {
     const checked = kourinCheck(state, pid, handIndex, targetInstanceId, from)
     if (typeof checked === "string") return checked
+    if (from === "hand") {
+        const reserveUsed = state.players[pid].soulCore?.zone === "reserve" ? 1 : 0
+        const handTaxErr = handCardUseTaxDenial(state, pid, reserveUsed)
+        if (handTaxErr) return handTaxErr
+        payHandCardUseTax(state, pid)
+    }
     const kourinCardId =
         from === "tegamoto"
             ? state.players[pid].tegamoto[handIndex]!

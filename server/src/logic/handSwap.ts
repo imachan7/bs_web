@@ -7,6 +7,8 @@
 import { noteCoverage } from "../../../shared/coverage"
 import { matchesPick } from "../../../shared/rules/cardPick"
 import { canSwapWithFieldSpirit, handSwapCheck, swapWithHandCheck, type HandSwapEffect, type SwapWithHandEffect } from "../../../shared/rules/handSwap"
+import { handCardUseTaxDenial } from "../../../shared/rules/handCardTax"
+import { payHandCardUseTax } from "./effectTax"
 import { cardSelfCantReturnOrSwap } from "../../../shared/rules/cardSelfImmunity"
 import { matchesTarget } from "../../../shared/rules/targetFilter"
 import { handCardBanned, trashCardEffectsDisabled, zoneSpiritEffectsDisabled } from "../../../shared/rules"
@@ -152,6 +154,9 @@ export function doHandSwapWithField(
 ): string | null {
     const checked = handSwapCheck(state, pid, handIndex, effectId, targetInstanceId)
     if (typeof checked === "string") return checked
+    const handTaxErr = handCardUseTaxDenial(state, pid, 0)
+    if (handTaxErr) return handTaxErr
+    payHandCardUseTax(state, pid)
 
     const player = state.players[pid]
     const cardId = player.hand[handIndex]!

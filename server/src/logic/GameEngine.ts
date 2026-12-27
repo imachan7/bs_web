@@ -39,6 +39,7 @@ import { bindMagicUseId } from "./magic/usedTriggers"
 import type { CardInstance, Color, EffectAction, EffectDef, GameAction, GameState, PaySource, PlayerId } from "../type"
 import { settleAllDerived } from "./derivedSettle"
 import { queueHandReduced } from "./fieldEventTriggers"
+import { payHandCardUseTax } from "./effectTax"
 import {
     clearBattle,
     coresForLevel,
@@ -565,6 +566,7 @@ function doBattleSwapSummon(
     returnSpiritToHand(state, pid, substitute)
     const maintain = summonMinCores(state, pid, card)
     payVoidToll(state, pid, card, undefined)
+    payHandCardUseTax(state, pid)
     const placedFromField = payCost(state, pid, cost, paySources, maintain)
     player.reserve -= maintain - placedFromField
     player.hand.splice(handIndex, 1)
@@ -906,6 +908,7 @@ export function doSummon(
             ? mode.effectId
             : undefined
     payVoidToll(state, pid, card, undefined)
+    payHandCardUseTax(state, pid)
     // 破壊（payOff）は召喚コストの支払いより先（2026-11-08 ユーザー確認）。戻ったコアは支払い元に使えるので、
     // 破壊する個体を指していた支払い元はリザーブ払いに読み替える（リザーブ払いは不足分の残りとして払われる）
     if (payOff !== undefined) {
@@ -984,6 +987,7 @@ export type ResshinsokuInfo = { handIndex: number; cardId: string; remaining: nu
 export function doResshinsokuSummon(state: GameState, pid: PlayerId, handIndex: number): string | null {
     const error = validateResshinsokuSummon(state, pid, handIndex)
     if (error) return error
+    payHandCardUseTax(state, pid)
     const player = state.players[pid]
     const cardId = player.hand[handIndex]!
     // 案B-inside: trashCoresには[ソウルコア]が含まれる。トラッシュを空にするときは

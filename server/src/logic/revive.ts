@@ -1870,10 +1870,11 @@ function tryReviveOnDestroy(
             // chosenInstance（BS21-077）：targetChoiceLendThisTurn で選んだ1体だけ
             if (effect.scope === "chosenInstance" && source.lentChoiceInstanceId !== inst.instanceId) continue
             if (!entryActive(state, sourcePid, source, effect, sourceLevel)) continue
-            const isIncludedSelf = effect.scope === "ownAll" && effect.includeSelf === true && source.instanceId === inst.instanceId
-            if (!isIncludedSelf && !matchesTarget(state, ownerPid, inst, effect.filter, source.instanceId)) continue
             // pickMany / reviveGroupAll：グループの先頭で戻す体が決まっていれば、選ばれた体だけが確認・コストなしで戻る
             const pickedBodies = effect.pickMany || effect.reviveGroupAll ? state.destroyGroup?.pickMany?.[`${source.instanceId}:${effect.id}`] : undefined
+            const isIncludedSelf = effect.scope === "ownAll" && effect.includeSelf === true && source.instanceId === inst.instanceId
+            const skipFilterForAllOwn = effect.reviveGroupAll === "allOwnSpirits" && pickedBodies !== undefined && pickedBodies.includes(inst.instanceId)
+            if (!isIncludedSelf && !skipFilterForAllOwn && !matchesTarget(state, ownerPid, inst, effect.filter, source.instanceId)) continue
             if (pickedBodies !== undefined && !pickedBodies.includes(inst.instanceId)) continue
             if (effect.keywordFilter && ![effect.keywordFilter].flat().some((k) => spiritHasKeyword(state, ownerPid, inst, k))) continue
             // BS03エスケープルート：カード静的な family 配列の要素数が指定数以上のスピリットのみ対象

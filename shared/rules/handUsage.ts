@@ -22,6 +22,7 @@ import {
     summonSurcharge,
 } from "../cost"
 import { handBurstEffectDenial } from "../handBurstEffect"
+import { handCardUseTax, handCardUseTaxDenial } from "./handCardTax"
 import { oncePerTurnByNameDenial } from "./magicUse"
 import { summonModesFor, type SummonMode, type SummonModeDef } from "./summonModes"
 import { handSwapCheck } from "./handSwap"
@@ -628,6 +629,29 @@ export function handUsageOptions(
             candidateIds,
             action: { type: "kourin", handIndex, targetInstanceId: candidateIds[0] ?? "" },
         })
+    }
+
+    // 手札のカード使用税（effectTax on:"handCard", blocksUse:true。FP18-12・PB18-U06）。
+    // 召喚・配置・マジック・【アクセル】・【チェンジ】・《煌臨》・手札効果のすべてに1か所で共通判定を掛ける
+    const { total: handTax } = handCardUseTax(board, pid)
+    if (handTax > 0) {
+        for (const opt of options) {
+            if (opt.denial !== null) continue
+            const extraReserveUsed =
+                opt.kind === "kourin" && player.soulCore?.zone === "reserve"
+                    ? 1
+                    : Math.max(0, opt.minNeed - fieldCores)
+            const taxDenial = handCardUseTaxDenial(board, pid, extraReserveUsed)
+            if (taxDenial !== null) {
+                opt.denial = taxDenial
+                opt.usable = false
+                opt.usableField = false
+            } else {
+                const needWithTax = opt.need + handTax
+                opt.usable = reserve >= needWithTax
+                opt.usableField = !opt.usable && reserve - extraReserveUsed >= handTax && reserve + fieldCores >= needWithTax
+            }
+        }
     }
 
     return options

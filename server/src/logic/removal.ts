@@ -1346,6 +1346,12 @@ export function commitPendingDestruction(
     } else if (baseDest === "reserve") {
         player.reserve += inst.cores
     }
+    // Q18543（PX18-01）：相手の効果による破壊・消滅（除外は除く）のときだけ true。バトル破壊・自分の効果は false
+    const leftByOpponentEffect =
+        !toExcluded &&
+        (isVanish
+            ? vanishedByOpponent
+            : commitContext?.battle === undefined && commitContext?.bpCompare !== true && byOpponentEffectOf(commitContext, ownerPid))
     delete inst.waiting
     // 合体していたブレイヴを外す（§6.1.1）。**コアを移した後**に呼ぶ：
     // ホストのコアがリザーブに入ってからブレイヴに置くのが正しい順（§6.3.1）
@@ -1361,10 +1367,10 @@ export function commitPendingDestruction(
         const asCard = { cardId: inst.cardId, level: leaveLevel }
         if (state.pendingChoice) {
             const leaveItems: CollectedTrigger[] = []
-            fireTrigger(state, ownerPid, inst, "onLeaveField", undefined, undefined, undefined, undefined, undefined, undefined, leaveItems, asCard)
+            fireTrigger(state, ownerPid, inst, "onLeaveField", undefined, undefined, undefined, leftByOpponentEffect, undefined, undefined, leaveItems, asCard)
             if (leaveItems.length > 0) pushResumeFrames(state, leaveItems.map((x) => x.frame))
         } else {
-            fireTrigger(state, ownerPid, inst, "onLeaveField", undefined, undefined, undefined, undefined, undefined, undefined, undefined, asCard)
+            fireTrigger(state, ownerPid, inst, "onLeaveField", undefined, undefined, undefined, leftByOpponentEffect, undefined, undefined, undefined, asCard)
         }
     }
     // deferKeeps の間は上限超過の分離も見送る（handleAction の出口の settleAfterResolution が呼ぶ）。

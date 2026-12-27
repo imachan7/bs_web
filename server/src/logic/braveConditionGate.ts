@@ -1,10 +1,9 @@
 // 合体条件が後から厳しくなったときの強制分離（BS21-X06「合体条件をコスト7以上にする」。2026-11-06 ユーザー確認）
 import { isWaiting } from "../../../shared/rules/waiting"
 import type { CardInstance, GameState, PlayerId } from "../type"
-import { boardResistanceAgainst, braveExtraMinCostFor, bravesOf, instEffectsSuppressed, isVanillaCard, matchesBraveCondition, battlers } from "../../../shared/rules"
+import { activeConstraints, boardResistanceAgainst, braveExtraMinCostFor, bravesOf, instEffectsSuppressed, isVanillaCard, matchesBraveCondition, battlers } from "../../../shared/rules"
 import { braveCompositeOf, refreshLevelAsOverrides } from "./state/continuous"
-import { braveSlotsUsed } from "../../../shared/rules/braveExtraCombine"
-import { combineLimitFor } from "../../../shared/summon"
+import { isHostBravesOverLimit } from "../../../shared/summon"
 import { detachBraveByOwnerChoice } from "./brave"
 import { isExistingCombineBanned } from "../../../shared/rules/combineBan"
 import { cantSpiritStateBrave } from "../../../shared/rules/constraints"
@@ -79,20 +78,47 @@ function matchesWithout(state: GameState, pid: PlayerId, host: CardInstance, bra
     }
 }
 
-// 合体数の上限を上げていた効果（BS23-X01 など）が消えて、上限を超えたホストの分離（Q4588）。
-// 持ち主が選ぶのは残すかトラッシュかの確認だけで、**どのブレイヴを外すかは最後に合体したものに固定する簡略化**
+// 合体数の上限を上げていた効果（BS23-X01・SJ18-09 など）が消えて、上限を超えたホストの分離（Q4588・Q18782）。
+// 対話モードでブレイヴが2つ以上あるときは、どのブレイヴを分離するか持ち主に選ばせる（FP18-20）
 export function separateBravesOverLimit(state: GameState): void {
     if (state.pendingChoice || state.winner) return
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         const player = state.players[pid]
         for (const host of battlers(player)) {
             if (isWaiting(host)) continue
-            while (braveSlotsUsed(state, pid, host) > combineLimitFor(state, pid, host)) {
-                const last = (host.braveRefs ?? []).at(-1)
-                const brave = last && player.field.combinedBraves.find((b) => b.instanceId === last.instanceId)
-                if (!brave) break
-                const before = (host.braveRefs ?? []).length
-                detachBraveByOwnerChoice(state, pid, host, brave)
+            if (activeConstraints(state, pid, host).some((c) => c.type === "cantSeparate")) continue
+            while (isHostBravesOverLimit(state, pid, host)) {
+                const refs = host.braveRefs ?? []
+                const braves = refs
+                    .map((r) => ({ ref: r, brave: player.field.combinedBraves.find((b) => b.instanceId === r.instanceId) }))
+                    .filter((x): x is { ref: (typeof refs)[number]; brave: CardInstance } => x.brave !== undefined)
+                if (braves.length === 0) break
+                if (braves.length >= 2 && state.interactiveTargets) {
+                    const labels = braves.map((x, idx) => {
+                        const base = getCard(x.brave.cardId).name
+                        const side = x.ref.slot === "left" ? "（左）" : x.ref.slot === "right" ? "（右）" : ""
+                        const dup = braves.filter((y) => getCard(y.brave.cardId).name === base).length > 1
+                        return `${base}${side}${dup && !side ? `（${idx + 1}）` : ""}`
+                    })
+                    state.pendingChoice = {
+                        pid,
+                        kind: "option",
+                        prompt: `${getCard(host.cardId).name}の合体上限を超えています。分離するブレイヴを選んでください`,
+                        candidates: [],
+                        options: labels,
+                        optional: false,
+                        action: { type: "noop" },
+                        selfInstanceId: host.instanceId,
+                        braveOverLimitDetach: {
+                            hostInstanceId: host.instanceId,
+                            braveInstanceIds: braves.map((x) => x.brave.instanceId),
+                        },
+                    }
+                    return
+                }
+                const target = braves.at(-1)!.brave
+                const before = refs.length
+                detachBraveByOwnerChoice(state, pid, host, target)
                 if (state.pendingChoice || (host.braveRefs ?? []).length === before) return
             }
         }

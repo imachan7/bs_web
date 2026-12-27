@@ -440,6 +440,12 @@ export interface PendingChoice {
         pid: PlayerId
         instanceIds: string[]
     }
+    braveOverLimitDetach?: {
+        // 合体数の上限を超えたとき、どのブレイヴを分離するか持ち主に選ばせる（FP18-20・Q18782）。
+        // options[i] が braveInstanceIds[i] に対応する。**action は解決しない**
+        hostInstanceId: string
+        braveInstanceIds: string[]
+    }
     braveBattleContinue?: {
         // 合体中のホストがバトル中に破壊され、ブレイヴを2つ以上残したとき、どれでバトルを継続するかを聞く（#869。Q19351・Q19352）。
         // options[i] が instanceIds[i] に対応する。**action は解決しない**。
@@ -953,7 +959,7 @@ export type ResumeFrame =
           // ステップ誘発が選択待ちを立てたときに、次のステップ番号を積む
           step: number
           until?: number // 指定時はこの区間までで止める（BS15-X04 のアタックステップ後に行う1ステップ）
-          afterExtraStep?: { mode: "attack" } | { mode: "continueExtraStep"; excludedKeys: string[] }
+          afterExtraStep?: { mode: "attack" } | { mode: "continueExtraStep"; excludedKeys: string[] } | { mode: "resumeTurnStep"; nextStep: "start" | "core" | "draw" | "refresh" | "main" | "attack" | "end" }
       }
     | {
           // 複数体をまとめて破壊する処理の続き。1体ごとに「破壊される代わりに復活**できる**」の

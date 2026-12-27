@@ -577,12 +577,14 @@ export function fireBounceTriggers(
         }
         if (!state.winner && getCard(m.inst.cardId).effects.some((e) => e.kind === "triggered" && e.trigger === "onLeaveField")) {
             const asCard = { cardId: m.inst.cardId, level: currentLevel(m.inst).level }
+            // Q18543（PX18-01）：相手の効果で手札・デッキに戻るときだけ true
+            const leftByOpponentEffect = m.byOpponent === true && (m.to === "hand" || m.to === "deckTop" || m.to === "deckBottom")
             if (state.pendingChoice) {
                 const leaveItems: CollectedTrigger[] = []
-                fireTrigger(state, m.pid, m.inst, "onLeaveField", undefined, undefined, undefined, undefined, undefined, undefined, leaveItems, asCard)
+                fireTrigger(state, m.pid, m.inst, "onLeaveField", undefined, undefined, undefined, leftByOpponentEffect, undefined, undefined, leaveItems, asCard)
                 if (leaveItems.length > 0) pushResumeFrames(state, leaveItems.map((x) => x.frame))
             } else {
-                fireTrigger(state, m.pid, m.inst, "onLeaveField", undefined, undefined, undefined, undefined, undefined, undefined, undefined, asCard)
+                fireTrigger(state, m.pid, m.inst, "onLeaveField", undefined, undefined, undefined, leftByOpponentEffect, undefined, undefined, undefined, asCard)
             }
         }
         if (state.pendingChoice) {

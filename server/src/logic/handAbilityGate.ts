@@ -1,5 +1,6 @@
 // 手札（XX01 はトラッシュ）から使う効果（【アクセル】・【チェンジ】・破棄して使う効果）が使えるかの判定
 import { isChangeEntry } from "../../../shared/rules/targetFilter"
+import { handCardUseTaxDenial } from "../../../shared/rules/handCardTax"
 import { presentHandAbilityDenial } from "../../../shared/rules/presentHandAbility"
 import { accelUseTaxDenial, reserveTaxPayDenial } from "./effectTax"
 import type { GameState, PaySource, PlayerId } from "../type"
@@ -50,8 +51,13 @@ export function validateUseHandAbility(
     // Q999：スピリットカードの【アクセル】はスピリットの効果。cardType を渡してマジック限定のフラッシュ制限は掛けない
     const timingError = handAbilityTimingError(state, pid, effect.timing, card.type, cardId)
     if (timingError) return timingError
-    if ("discardSelf" in effect.cost) return canDiscardHand(state, pid) ? null : "手札を破棄できません"
-    if ("present" in effect.cost) return presentHandAbilityDenial(state, pid, cardId, effect)
+    if ("discardSelf" in effect.cost) {
+        if (!canDiscardHand(state, pid)) return "手札を破棄できません"
+        return fromTrash ? null : handCardUseTaxDenial(state, pid, 0)
+    }
+    if ("present" in effect.cost) {
+        return presentHandAbilityDenial(state, pid, cardId, effect) ?? (fromTrash ? null : handCardUseTaxDenial(state, pid, 0))
+    }
     if ("pay" in effect.cost) {
         const cost = handAbilityEffectiveCost(state, pid, effect.cost.pay, effect.cost.reduction, card, zone, isChangeEntry(effect) ? "change" : "accel")
         if (!isChangeEntry(effect)) {
@@ -59,8 +65,13 @@ export function validateUseHandAbility(
             if (needsCostError) return needsCostError
         }
         const payError = validatePaySources(state, pid, cost, paySources, paySoulCoreFromReserve)
-        // 【チェンジ】は【アクセル】ではないので、使用の代価は掛からない（CB04 Q13063）
-        if (isChangeEntry(effect)) return payError
+        // 【チェンジ】は【アクセル】ではないので、アクセル限定の代価は掛からない（CB04 Q13063）。手札全体の使用税は掛かる（FP18-12）
+        if (isChangeEntry(effect)) {
+            if (payError) return payError
+            if (fromTrash) return null
+            const fieldPaid = (paySources ?? []).reduce((sum, s) => sum + s.count, 0)
+            return handCardUseTaxDenial(state, pid, Math.max(0, cost - fieldPaid))
+        }
         return accelUseTaxDenial(state, pid, !fromTrash) ?? payError ?? reserveTaxPayDenial(state, pid, "accel", !fromTrash, cost, paySources)
     }
     const exhaustive: never = effect.cost

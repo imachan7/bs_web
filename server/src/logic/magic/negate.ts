@@ -6,7 +6,7 @@ import { costExhaustLocked } from "../../../../shared/rules/constraints"
 import { coreRemovalAllowed } from "../coreGate"
 import { entryActive } from "../../../../shared/rules/effectStop"
 import { noteCoverage, noteKeyword } from "../../../../shared/coverage"
-import type { CardData, CardInstance, PendingChoice, EffectDef, GameState, PlayerId } from "../../type"
+import type { CardData, CardInstance, PendingChoice, EffectDef, GameState, GrandwalkerEffectDef, PlayerId } from "../../type"
 import { currentLevel, findInstanceAnywhere, getCard, log, opponentOf, pushResumeFrames, suspend } from "../GameState"
 import { grandwalkerTakeableCores, nexusKindRules } from "../../../../shared/rules/grandwalker"
 import { accelEffectiveColors, findAccelFreeGrant, handAbilityEffectiveCost, magicEffectiveColors } from "../../../../shared/cost"
@@ -80,13 +80,61 @@ export function magicNegateExhaustCandidates(
     )
 }
 
+export type GrandwalkerDomainNegateCandidate = {
+    gw: CardInstance
+    gwEffect: Extract<EffectDef, { kind: "magicNegate" }>
+}
+
+// cost:{grandwalkerDomainCoresToTrash}（LM18-06・Q19012）：指定名の自分の創界神ネクサスからコアをトラッシュに置いたあとの Lv で、
+// その創界神ネクサスの【神域】（magicNegate）がまだ未使用（元の magicNegateUsedTurn を共有）で発揮できるもの
+function grandwalkerDomainNegateCandidates(
+    state: GameState,
+    defenderPid: PlayerId,
+    name: string,
+    count: number,
+    handUseKind: HandUseNegateKind | "burst",
+    fromHand: boolean,
+): GrandwalkerDomainNegateCandidate[] {
+    const out: GrandwalkerDomainNegateCandidate[] = []
+    for (const gw of state.players[defenderPid].field.grandwalkers) {
+        const gwCard = getCard(gw.cardId)
+        if (gwCard.name !== name) continue
+        if (grandwalkerTakeableCores(state, defenderPid, gw, "ownTrash", defenderPid) < count) continue
+        const afterGw: CardInstance = { ...gw, cores: Math.max(0, gw.cores - count) }
+        const afterLv = currentLevel(afterGw).level
+        for (const e of gwCard.effects) {
+            if (e.kind !== "magicNegate" || (e as GrandwalkerEffectDef).ability !== "domain") continue
+            if (e.anyHandCardUse === true) {
+                if (!fromHand || handUseKind === "burst") continue
+            } else {
+                if (handUseKind === "burst" && !e.alsoBurst) continue
+                if (handUseKind === "accel" && !e.alsoAccel) continue
+                if (handUseKind !== "magic" && handUseKind !== "burst" && handUseKind !== "accel") continue
+            }
+            if (!entryActive(state, defenderPid, afterGw, e, afterLv)) continue
+            if (e.phase !== undefined && state.phase !== e.phase) continue
+            if (e.turn === "own" && defenderPid !== state.turnPlayer) continue
+            if (e.turn === "opponent" && defenderPid === state.turnPlayer) continue
+            // Q19012：元の【神域】のターン1回記録を共有する
+            if (e.oncePerTurn && isOnceUsed(state, defenderPid, gw, e, "magicNegateUsedTurn")) continue
+            out.push({ gw, gwEffect: e })
+            break
+        }
+    }
+    return out
+}
+
 // 確認の選択肢。exhaustOwn のときは疲労させる1体ごとに分ける（持ち主が選ぶ）
 export function magicNegateOptions(found: {
     effect: Extract<EffectDef, { kind: "magicNegate" }>
     exhaustCandidates?: CardInstance[]
+    domainCandidates?: GrandwalkerDomainNegateCandidate[]
 }): string[] {
     if ("exhaustOwn" in found.effect.cost && found.exhaustCandidates !== undefined) {
         return found.exhaustCandidates.map((c, i) => `${i + 1}. ${getCard(c.cardId).name}を疲労させて無効にする`)
+    }
+    if ("grandwalkerDomainCoresToTrash" in found.effect.cost && found.domainCandidates !== undefined && found.domainCandidates.length >= 2) {
+        return found.domainCandidates.map((c, i) => `${i + 1}. ${getCard(c.gw.cardId).name}（コア${c.gw.cores}）のコアを使って無効にする`)
     }
     return ["無効にする"]
 }
@@ -104,6 +152,7 @@ export function findMagicNegateSource(
     effect: Extract<EffectDef, { kind: "magicNegate" }>
     nexusPayer?: CardInstance
     exhaustCandidates?: CardInstance[]
+    domainCandidates?: GrandwalkerDomainNegateCandidate[]
 } | null {
     const handUseKind: HandUseNegateKind | "burst" = opts?.forBurst ? "burst" : opts?.forHandUse ?? (opts?.forAccel ? "accel" : "magic")
     // マジック効果自体が相手の効果を受けないカード（BS45-051・Q7371）は無効化されない
@@ -154,9 +203,14 @@ export function findMagicNegateSource(
             // スピリットを回復状態のまま残す（プレイヤー選択の決定的簡略化）
             const payer = isHyoheki && nexusPayer ? nexusPayer : null
             let exhaustCandidates: CardInstance[] | undefined
+            let domainCandidates: GrandwalkerDomainNegateCandidate[] | undefined
             if ("exhaustOwn" in effect.cost) {
                 exhaustCandidates = magicNegateExhaustCandidates(state, defenderPid, effect, inst.instanceId)
                 if (exhaustCandidates.length === 0) continue
+            } else if ("grandwalkerDomainCoresToTrash" in effect.cost) {
+                const { name, count } = effect.cost.grandwalkerDomainCoresToTrash
+                domainCandidates = grandwalkerDomainNegateCandidates(state, defenderPid, name, count, handUseKind, opts?.fromHand === true)
+                if (domainCandidates.length === 0) continue
             } else if ("exhaustSelf" in effect.cost) {
                 if (!payer && (inst.isRested || costExhaustLocked(state, defenderPid, inst))) continue
             } else if ("selfCoresToVoid" in effect.cost) {
@@ -193,7 +247,13 @@ export function findMagicNegateSource(
             if (isHyoheki) noteKeyword(getCard(inst.cardId).effects, "hyoheki")
             return payer && "exhaustSelf" in effect.cost
                 ? { pid: defenderPid, inst, effect, nexusPayer: payer }
-                : { pid: defenderPid, inst, effect, ...(exhaustCandidates !== undefined ? { exhaustCandidates } : {}) }
+                : {
+                      pid: defenderPid,
+                      inst,
+                      effect,
+                      ...(exhaustCandidates !== undefined ? { exhaustCandidates } : {}),
+                      ...(domainCandidates !== undefined ? { domainCandidates } : {}),
+                  }
         }
     }
     return null
@@ -208,6 +268,7 @@ export function payMagicNegate(
         effect: Extract<EffectDef, { kind: "magicNegate" }>
         nexusPayer?: CardInstance
         exhaustCandidates?: CardInstance[]
+        domainCandidates?: GrandwalkerDomainNegateCandidate[]
     },
     card: CardData,
     exhaustPayerInstanceId?: string,
@@ -220,6 +281,17 @@ export function payMagicNegate(
         if (payer) {
             exhaustSpirit(state, pid, payer, { kind: "cost", actorPid: pid, sourceType: undefined })
             log(state, `${getCard(inst.cardId).name}：${getCard(payer.cardId).name}を疲労させた。`)
+        }
+    } else if ("grandwalkerDomainCoresToTrash" in effect.cost) {
+        const { name, count } = effect.cost.grandwalkerDomainCoresToTrash
+        const candidates = found.domainCandidates ?? []
+        const picked = candidates.find((c) => c.gw.instanceId === exhaustPayerInstanceId) ?? candidates[0]
+        if (picked) {
+            picked.gw.cores -= count
+            state.players[pid].trashCores += count
+            // Q19012：元の創界神ネクサスの【神域】のターン1回記録を消費する
+            if (picked.gwEffect.oncePerTurn) markOnceUsed(state, pid, picked.gw, picked.gwEffect, "magicNegateUsedTurn")
+            log(state, `${getCard(inst.cardId).name}：${name}のコア${count}個をトラッシュに置き、【神域】をコアをボイドに置いたものとして発揮した。`)
         }
     } else if ("exhaustSelf" in effect.cost) {
         if (found.nexusPayer) {
@@ -455,9 +527,20 @@ function resumeAccelEffect(state: GameState, info: NonNullable<PendingChoice["ma
 // 確認の答えから、exhaustOwn で疲労させる個体を引く。exhaustOwn でなければ undefined、
 // 選んだ個体がもう候補に無ければ null（無効化せず通常どおり解決する）
 export function chosenExhaustPayer(
-    found: { effect: Extract<EffectDef, { kind: "magicNegate" }>; exhaustCandidates?: CardInstance[] },
+    found: {
+        effect: Extract<EffectDef, { kind: "magicNegate" }>
+        exhaustCandidates?: CardInstance[]
+        domainCandidates?: GrandwalkerDomainNegateCandidate[]
+    },
     chosenOption?: string,
 ): string | undefined | null {
+    if ("grandwalkerDomainCoresToTrash" in found.effect.cost) {
+        const cands = found.domainCandidates ?? []
+        if (cands.length === 0) return null
+        if (cands.length === 1) return cands[0]?.gw.instanceId ?? null
+        const picked = chosenOption !== undefined ? cands[parseInt(chosenOption, 10) - 1] : undefined
+        return picked?.gw.instanceId ?? null
+    }
     if (!("exhaustOwn" in found.effect.cost)) return undefined
     const picked = chosenOption !== undefined ? found.exhaustCandidates?.[parseInt(chosenOption, 10) - 1] : undefined
     return picked?.instanceId ?? null

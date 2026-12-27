@@ -1763,7 +1763,7 @@ function checkReviveOnDestroyAxes(c: CardData, add: (cardId: string, message: st
                 }
                 // まとめて残すときの支払いは revivePickMany.ts だけが払う。書けるコストはそこにあるものだけ（12-25 に手札の破棄が払われていなかった）
                 if ("reviveGroupAll" in obj) {
-                    const unpaid = Object.keys((obj.cost ?? {}) as Record<string, unknown>).filter((k) => k !== "opponentMillCount" && k !== "handDiscardOne" && k !== "fieldOrReserveOneToTrash")
+                    const unpaid = Object.keys((obj.cost ?? {}) as Record<string, unknown>).filter((k) => k !== "opponentMillCount" && k !== "handDiscardOne" && k !== "fieldOrReserveOneToTrash" && k !== "exhaustSelf")
                     if (unpaid.length > 0) add(c.cardId, `${where} の reviveGroupAll は cost の ${unpaid.join("・")} を払わない（revivePickMany.ts に支払いを足してから使う）`)
                 }
                 // alsoOnReturn は行き先の範囲を必須の値で書く（leave＝手札・手元・デッキ、handOrDeck＝手札・デッキ。Q17032）
@@ -2334,7 +2334,7 @@ function checkGrandwalker(id: string, c: Extract<CardData, { nexusKind: "grandwa
     for (const e of c.effects as GrandwalkerEffectDef[]) {
         const counts = [...JSON.stringify(e).matchAll(/"type":"grandwalkerCores","count":(\d+)/g)].map((m) => Number(m[1]))
         if (e.ability === undefined) add(id, `${e.id} に ability が無い`)
-        if ((e.ability === "skill") !== counts.length > 0) add(id, `${e.id} の ability は ${String(e.ability)} だが、grandwalkerCores の支払いは${counts.length}個`)
+        if ((e.ability === "skill") !== (counts.length > 0 || e.kind === "soulDriveAltPay")) add(id, `${e.id} の ability は ${String(e.ability)} だが、grandwalkerCores の支払いは${counts.length}個`)
         for (const n of counts) if (!printed.has(n)) add(id, `${e.id} はコア${n}個を払うが、効果文に【神技：${n}】が無い`)
         if (e.ability === "domain" && !effect.includes("【神域】")) add(id, `${e.id} は ability:"domain" だが、効果文に【神域】が無い`)
     }

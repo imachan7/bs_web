@@ -3,7 +3,7 @@ import { nexusInstances, referencedNexuses } from "../../../shared/rules/grandwa
 import { clearAttacker } from "./battler"
 import { noteCoverage } from "../../../shared/coverage"
 import { unknownCondition } from "../../../shared/unknownCondition"
-import type { CardInstance, Color, EffectDefTrigger, GameState, PlayerId, TimedRecord } from "../type"
+import type { CardInstance, Color, EffectDefTrigger, GameState, Phase, PlayerId, TimedRecord } from "../type"
 import { consumePendingExtraTurn } from "./extraTurn"
 import { moveSoulCore, soulCoreInTrash } from "./soulCore"
 import { clearBattle, currentLevel, draw, getCard, log, opponentOf, pushResumeFrames, resolveInOrder, suspend } from "./GameState"
@@ -401,7 +401,7 @@ function turnStartSegments(state: GameState): (() => void)[] {
     ]
 }
 
-export type AfterExtraStep = { mode: "attack" } | { mode: "continueExtraStep"; excludedKeys: string[] }
+export type AfterExtraStep = { mode: "attack" } | { mode: "continueExtraStep"; excludedKeys: string[] } | { mode: "resumeTurnStep"; nextStep: Phase }
 
 // ターン開始処理のステップ列を fromIndex から順に実行する。
 // ステップ処理後に pendingChoice が立っていたら（ステップ誘発が選択待ちを要求したら）、
@@ -494,6 +494,22 @@ export function driveTurnStart(state: GameState, fromIndex: number, until?: numb
         let step: TurnStartStep = stepOfSegment(fromIndex)
         let startIdx = fromIndex
         for (;;) {
+            // FP18-16（PX18-02）：次の自分のターンのコア/メインステップがドローステップに変更されている場合、
+            // 元のステップの代わりに通常のドローステップを丸ごと1回行い、終了後に本来の次ステップへ進む（Q18547/Q18549）
+            if (startIdx === STEP_SEGMENT_RANGE[step][0]) {
+                if (step === "core" && state.turn > 1 && state.stepsReplacedThisTurn?.core === "draw") {
+                    const after = nextStep({ ...state, phase: "core" }) ?? "end"
+                    log(state, `${state.players[state.turnPlayer].name}のコアステップはドローステップに変更された。`)
+                    driveTurnStart(state, DRAW_BEFORE_SEGMENT, DRAW_GAIN_SEGMENT, { mode: "resumeTurnStep", nextStep: after })
+                    return
+                }
+                if (step === "main" && state.stepsReplacedThisTurn?.main === "draw") {
+                    const after = nextStep({ ...state, phase: "main" }) ?? "end"
+                    log(state, `${state.players[state.turnPlayer].name}のメインステップはドローステップに変更された。`)
+                    driveTurnStart(state, DRAW_BEFORE_SEGMENT, DRAW_GAIN_SEGMENT, { mode: "resumeTurnStep", nextStep: after })
+                    return
+                }
+            }
             const [, stepEnd] = STEP_SEGMENT_RANGE[step]
             for (let i = startIdx; i <= stepEnd; i++) {
                 if (
@@ -522,6 +538,12 @@ export function driveTurnStart(state: GameState, fromIndex: number, until?: numb
                 startIdx = STEP_SEGMENT_RANGE[next][0]
                 continue
             }
+            if (next === "attack" && state.stepsReplacedThisTurn?.attack === "draw") {
+                const afterAttack = nextStep({ ...state, phase: "attack" }) ?? "end"
+                log(state, `${state.players[state.turnPlayer].name}のアタックステップはドローステップに変更された。`)
+                driveTurnStart(state, DRAW_BEFORE_SEGMENT, DRAW_GAIN_SEGMENT, { mode: "resumeTurnStep", nextStep: afterAttack })
+                return
+            }
             if (next === "attack" && attackStepUnavailable(state, state.turnPlayer)) {
                 log(state, `${state.players[state.turnPlayer].name}は効果によりアタックステップを行えない。`)
                 step = "main"
@@ -546,6 +568,31 @@ export function driveTurnStart(state: GameState, fromIndex: number, until?: numb
     if (afterExtraStep?.mode === "continueExtraStep") {
         continueExtraStepAfterAttack(state, afterExtraStep.excludedKeys)
         return
+    }
+    if (afterExtraStep?.mode === "resumeTurnStep") {
+        const next = afterExtraStep.nextStep
+        if (next === "core" || next === "draw" || next === "refresh" || next === "main") {
+            driveTurnStart(state, STEP_SEGMENT_RANGE[next][0])
+            return
+        }
+        if (next === "attack") {
+            if (state.stepsReplacedThisTurn?.attack === "draw") {
+                const afterAttack = nextStep({ ...state, phase: "attack" }) ?? "end"
+                log(state, `${state.players[state.turnPlayer].name}のアタックステップはドローステップに変更された。`)
+                driveTurnStart(state, DRAW_BEFORE_SEGMENT, DRAW_GAIN_SEGMENT, { mode: "resumeTurnStep", nextStep: afterAttack })
+                return
+            }
+            if (attackStepUnavailable(state, state.turnPlayer)) {
+                endTurn(state, "afterAttackEnd")
+                return
+            }
+            toAttackPhase(state)
+            return
+        }
+        if (next === "end") {
+            endTurn(state, "afterAttackEnd")
+            return
+        }
     }
     // 追加のメインステップはプレイヤーに返す（ターン終了ボタンでエンドステップへ）
     if (until !== undefined && until !== MAIN_SEGMENT) endTurn(state)
@@ -799,6 +846,12 @@ export function continueExtraStepAfterAttack(state: GameState, excludedKeys: rea
 // 途中のステップ誘発が pendingChoice を立てた場合はそこで中断し、
 // 再開フレーム（kind:"turnStart"）として再開スタックに載る
 export function runTurnStart(state: GameState): void {
+    const replaced = state.nextOwnStepsReplaced?.[state.turnPlayer]
+    if (replaced) {
+        state.stepsReplacedThisTurn = replaced
+        delete state.nextOwnStepsReplaced![state.turnPlayer]
+        if (Object.keys(state.nextOwnStepsReplaced!).length === 0) delete state.nextOwnStepsReplaced
+    }
     driveTurnStart(state, 0)
 }
 
@@ -859,6 +912,13 @@ export function endTurn(state: GameState, from: EndTurnStage = "start"): void {
         // 終了時の誘発へ進む。「アタックステップは行えず」（BS10-108 ルナティックシール）のときだけ経由しない。
         // 開始時の誘発が選択待ちになったら、選択の解決後にこの関数をやり直す（そのときは phase が "attack"）
         // 第2メインステップ中と先攻1ターン目はアタックステップを経由しない（第2メイン→エンド、1ターン目はメイン→エンド）
+        if (state.phase === "main" && nextStep(state) === "attack" && state.stepsReplacedThisTurn?.attack === "draw") {
+            endStepScoped(state)
+            const afterAttack = nextStep({ ...state, phase: "attack" }) ?? "end"
+            log(state, `${state.players[state.turnPlayer].name}のアタックステップはドローステップに変更された。`)
+            driveTurnStart(state, DRAW_BEFORE_SEGMENT, DRAW_GAIN_SEGMENT, { mode: "resumeTurnStep", nextStep: afterAttack })
+            return
+        }
         if (state.phase === "main" && nextStep(state) === "attack" && !attackStepUnavailable(state, state.turnPlayer)) {
             toAttackPhase(state)
             if (state.winner) return
@@ -1057,6 +1117,7 @@ export function endTurn(state: GameState, from: EndTurnStage = "start"): void {
     state.timedEffects = state.timedEffects.filter((r) => !isSkipStepsRecord(r, state.turnPlayer) && (r.until === "game" || r.until === "nextRefresh" || r.until === "nextOpponentRefreshEnd" || r.until === "nextOpponentAttackStep" || r.until === "nextOwnStart" || r.until === "nextOpponentStart" || ((r.until === "nextOpponentTurn" || r.until === "nextOpponentEndStep") && r.ownerPid === state.turnPlayer) || (r.until === "nextOwnEndStep" && r.ownerPid !== state.turnPlayer)))
     refreshLevelAsOverrides(state)
     delete state.extraStepAfterAttackUsed
+    delete state.stepsReplacedThisTurn
     delete state.extraDrawStepDoneThisTurn
     delete state.extraMainStep
     delete state.gx08ExtraMain
