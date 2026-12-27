@@ -6,6 +6,8 @@ import { canExhaustNexus, cardHasFamily, costExhaustLocked, onlyUsableDenial, ef
 import { matchesPick } from "../../../shared/rules/cardPick"
 import { isWaiting } from "../../../shared/rules/waiting"
 import { countSummonsThisTurn, noFreeSummonForPidDenial } from "../../../shared/rules/summonGate"
+import { isOpponentSpiritSuppressedDuringSummon, suppressionContextFromEffect } from "../../../shared/rules/summonSuppression"
+import type { EffectSourceContext } from "../../../shared/board"
 import { entryActive } from "../../../shared/rules/effectStop"
 import { handIgnoresBan } from "../../../shared/rules/handImmunity"
 import { cardSelfImmuneInZone } from "../../../shared/rules/cardSelfImmunity"
@@ -31,6 +33,8 @@ export interface SummonAttempt {
     ignoreCondition?: true // 効果文に「召喚条件を無視して」と書かれた召喚（アルティメットの【召喚条件】を見ない）
     mayCombine?: true // 合体先をまだ決めていない段階（候補判定・バーストの自動合体）。ブレイヴは合体先があれば体数が増えずに出られる
     currentCost?: number // 召喚時に選んで下げたコスト（BS33-019 の破棄で-1等）。cantSummonByCostForPid はこの値で比べる（Q5501）
+    summonedBy?: string // 召喚を行うキーワード（【進化】・【超進化】・【ジョグレス進化】・【オンステージ】等）
+    effectSource?: EffectSourceContext // 起動判定時など currentEffectSource 未設定時に渡す発生源
 }
 
 // ネクサスを場へ出す入口の禁止の問い合わせ（コストを支払わずに配置する効果が、配置の前に呼ぶ）。
@@ -318,6 +322,8 @@ export function summonConditionIgnoreNeedsSoulCore(
 export function summonDenial(state: GameState, a: SummonAttempt): string | null {
     const card = getCard(a.cardId)
     const both: PlayerId[] = ["p1", "p2"]
+    const effSrc = a.effectSource ?? state.currentEffectSource
+    const suppCtx = a.cause === "effect" ? suppressionContextFromEffect(a.pid, a.paid === true, card, a.summonedBy, effSrc) : undefined
 
     // 効果による召喚でも条件が要る（Q445）。満たさない召喚は呼び出し側で不発になり、カードは元の場所に残る
     if (
@@ -336,7 +342,8 @@ export function summonDenial(state: GameState, a: SummonAttempt): string | null 
     if (a.cause === "effect") {
         // BS12-072：効果による召喚が両陣営で禁じられている間
         for (const p of both) {
-            for (const { effect } of globalConstraintsOf(state, p, "noSummonByEffect", true)) {
+            for (const { effect, inst } of globalConstraintsOf(state, p, "noSummonByEffect", true)) {
+                if (isOpponentSpiritSuppressedDuringSummon(state, a.pid, card, p, inst, suppCtx, "beforeDeclaration")) continue
                 if (effect.phase !== undefined && state.phase !== effect.phase) continue
                 if (effect.constraint.spiritOnly && card.type !== "spirit") continue
                 return "効果による召喚が禁じられています"
@@ -370,14 +377,15 @@ export function summonDenial(state: GameState, a: SummonAttempt): string | null 
     if (a.cause === "effect" && a.from === "trash" && trashFrozen(state, a.pid, a.cardId)) return "トラッシュのカードは効果を受けない"
 
     if (a.cause === "effect" && !a.paid && (card.type === "brave" || card.type === "spirit")) {
-        const isBurst = a.viaBurstAction === true || state.currentEffectSource?.burst === true
+        const isBurst = a.viaBurstAction === true || effSrc?.burst === true
         const currentCost = a.currentCost ?? card.cost
         const srcTypes = [
-            ...(state.currentEffectSource?.type !== undefined ? [state.currentEffectSource.type] : []),
-            ...(state.currentEffectSource?.extraSourceTypes ?? []),
+            ...(effSrc?.type !== undefined ? [effSrc.type] : []),
+            ...(effSrc?.extraSourceTypes ?? []),
         ]
         for (const p of both) {
-            for (const { effect } of globalConstraintsOf(state, p, "noFreeSummonByEffect", true)) {
+            for (const { effect, inst } of globalConstraintsOf(state, p, "noFreeSummonByEffect", true)) {
+                if (isOpponentSpiritSuppressedDuringSummon(state, a.pid, card, p, inst, suppCtx, "beforeDeclaration")) continue
                 if (effect.phase !== undefined && state.phase !== effect.phase) continue
                 if (effect.turn !== undefined && effect.turn !== "both" && (effect.turn === "own") !== (state.turnPlayer === p)) continue
                 if (effect.constraint.opponentOnly === true && p === a.pid) continue
@@ -394,7 +402,7 @@ export function summonDenial(state: GameState, a: SummonAttempt): string | null 
     }
 
     // BS16-058サテライド・バード（ブレイヴは対象外）
-    if (card.type === "spirit" && (a.viaBurstAction || state.currentEffectSource?.burst) && timedPlayerRules(state, a.pid).some((c) => c.type === "noBurstSpiritSummonForPid")) {
+    if (card.type === "spirit" && (a.viaBurstAction || effSrc?.burst) && timedPlayerRules(state, a.pid).some((c) => c.type === "noBurstSpiritSummonForPid")) {
         return "このターンの間バースト効果でスピリットを召喚できません"
     }
 
@@ -405,6 +413,7 @@ export function summonDenial(state: GameState, a: SummonAttempt): string | null 
     // CardPick で絞る召喚禁止（BS41-081-1 系統「異魔神」ブレイヴカード等）。通常・効果の召喚とも止める
     for (const p of both) {
         for (const { effect, inst } of globalConstraintsOf(state, p, "cantSummonPick", true)) {
+            if (isOpponentSpiritSuppressedDuringSummon(state, a.pid, card, p, inst, suppCtx, "beforeDeclaration")) continue
             if (effect.phase !== undefined && state.phase !== effect.phase) continue
             if (effect.turn !== undefined && effect.turn !== "both" && (effect.turn === "own") !== (state.turnPlayer === p)) continue
             if (effect.constraint.side === "opponent" && p === a.pid) continue
@@ -421,12 +430,13 @@ export function summonDenial(state: GameState, a: SummonAttempt): string | null 
     // G46-9（BS46-044 Lv2）：お互い、指定発生源（バースト/【アクセル】/創界神ネクサス）の効果以外でスピリットカードを召喚できない。
     // ブレイヴ・アルティメット・《煌臨》は止めない
     if (card.type === "spirit") {
-        const src = state.currentEffectSource
+        const src = effSrc
         const isBurst = a.cause === "effect" && (a.viaBurstAction === true || src?.burst === true)
         const isAccel = a.cause === "effect" && src?.usedVia === "accel"
         const isGrandwalker = a.cause === "effect" && src?.cardId !== undefined && nexusKindRules(src.cardId).zone === "grandwalkers"
         for (const p of both) {
-            for (const { effect } of globalConstraintsOf(state, p, "spiritSummonSourceOnly", true)) {
+            for (const { effect, inst } of globalConstraintsOf(state, p, "spiritSummonSourceOnly", true)) {
+                if (isOpponentSpiritSuppressedDuringSummon(state, a.pid, card, p, inst, suppCtx, "beforeDeclaration")) continue
                 if (effect.phase !== undefined && state.phase !== effect.phase) continue
                 if (effect.turn !== undefined && effect.turn !== "both" && (effect.turn === "own") !== (state.turnPlayer === p)) continue
                 const ok =

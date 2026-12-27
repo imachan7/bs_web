@@ -46,12 +46,12 @@ export function resolveSummonRepeatPaid(ctx: ActionCtx, action: Repeat, matches:
     const srcColors = ctx.srcColors ?? (ctx.self ? getCard(ctx.self.cardId).colors : ctx.sourceCardId !== undefined ? getCard(ctx.sourceCardId).colors : [])
     // 余分を除いたコスト（余分は全体で1回だけ払うので、カードごとには数えない）。
     // 破壊待機の発動元のシンボルは、破壊時効果の軽減に使える（RULES_BATSPI_WIKI §破壊待機）
-    const baseCost = (c: CardData): number => Math.max(0, effectiveCost(state, owner, c, false, [], false, true, false, undefined, undefined, undefined, true, 0, srcColors) - summonSurcharge(state, owner, c, true, srcColors))
+    const baseCost = (c: CardData): number => Math.max(0, effectiveCost(state, owner, c, false, [], false, true, false, undefined, undefined, undefined, true, 0, srcColors) - summonSurcharge(state, owner, c, true, srcColors, undefined))
     // lv＝体ごとに選んだ置くコアの数（idx と同じ並び。未選択の体は最小レベルの数）
     const totals = (idx: number[], lv: number[] = []): { cost: number; keep: number; toll: number } => {
         const cards = idx.map((i) => getCard(player.hand[i]!))
-        const surcharge = Math.max(0, ...cards.map((c) => summonSurcharge(state, owner, c, true, srcColors)))
-        return { cost: cards.reduce((sum, c) => sum + baseCost(c), 0) + surcharge, keep: cards.reduce((sum, c, k) => sum + (lv[k] ?? summonMinCores(state, owner, c)), 0), toll: cards.reduce((sum, c) => sum + summonVoidToll(state, c, owner), 0) }
+        const surcharge = Math.max(0, ...cards.map((c) => summonSurcharge(state, owner, c, true, srcColors, undefined)))
+        return { cost: cards.reduce((sum, c) => sum + baseCost(c), 0) + surcharge, keep: cards.reduce((sum, c, k) => sum + (lv[k] ?? summonMinCores(state, owner, c)), 0), toll: cards.reduce((sum, c) => sum + summonVoidToll(state, c, owner, undefined), 0) }
     }
     const affordable = (idx: number[]): boolean => {
         const t = totals(idx)
@@ -70,7 +70,7 @@ export function resolveSummonRepeatPaid(ctx: ActionCtx, action: Repeat, matches:
                 log(state, `${sourceName}：ボイドにコアを置けず召喚できなかった。`)
                 return
             }
-            for (const c of cards) payVoidToll(state, owner, getCard(c))
+            for (const c of cards) payVoidToll(state, owner, getCard(c), undefined)
             const plan = summonPayPlan(state, owner, t.cost + t.keep)
             if (plan === null) {
                 log(state, `${sourceName}：コアが足りず召喚できなかった。`)
@@ -152,7 +152,7 @@ export function resolveSummonRepeatPaid(ctx: ActionCtx, action: Repeat, matches:
         const done = lv.reduce((sum, n) => sum + n, 0)
         const card = getCard(player.hand[idx[lv.length]!]!)
         // 味方を消滅させる払い方も含めて選べる Lv を出す（単体の召喚と同じ。summonCores.ts）
-        const options = summonCoreOptions(state, owner, card, t.cost + t.toll - summonVoidToll(state, card, owner) + done + rest)
+        const options = summonCoreOptions(state, owner, card, t.cost + t.toll - summonVoidToll(state, card, owner, undefined) + done + rest)
         if (options.length < 2) {
             lv.push(options[0]?.cores ?? summonMinCores(state, owner, card))
             return false

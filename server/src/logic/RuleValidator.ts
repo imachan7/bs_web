@@ -230,7 +230,7 @@ export function validateSummon(
         if (typeof swap === "string") return swap
         // 召喚コスト＋維持コアを通常どおり支払えるか。支払い元の妥当性はサーバー専用なので共有層に置かない。
         // フィールドのコアも支払い元にできる（【神速】のリザーブ限定は掛からない）
-        if (summonVoidToll(state, card, pid) > player.reserve) return "リザーブのコアが足りず、ボイドに置けません"
+        if (summonVoidToll(state, card, pid, undefined) > player.reserve) return "リザーブのコアが足りず、ボイドに置けません"
         const swapPayError = validatePaySources(state, pid, swap.totalCores, paySources)
         if (swapPayError) {
             return swapPayError === "コアが足りません"
@@ -486,7 +486,7 @@ export function validateSummon(
     // kind:"summonNeedsCost"：肩代わり（ネクサスの疲労）は払ったものとして数えるが、軽減でminCost未満になるコスト・無償化・余分コストは払ったことにならない（Q20363・Q20364・Q20641・Q20642・Q20647）
     const needsCost = card.effects.find((e) => e.kind === "summonNeedsCost")
     if (needsCost) {
-        const surcharge = summonSurcharge(state, pid, card, false, [])
+        const surcharge = summonSurcharge(state, pid, card, false, [], undefined)
         const printedPaid =
             payAllCost !== undefined
                 ? payAllCost
@@ -575,7 +575,7 @@ export function validateSummon(
             : payError
     }
     // ボイドの通行料はリザーブからだけ払う。支払いのあとに残るリザーブで賄えなければ召喚できない
-    const toll = summonVoidToll(state, card, pid)
+    const toll = summonVoidToll(state, card, pid, undefined)
     if (toll > 0) {
         const fromField = (effectivePaySources ?? []).reduce((sum, src) => sum + src.count, 0)
         const reserveAfterDestroy = player.reserve + preludeReturned.normal + (preludeReturned.soul ? 1 : 0)
@@ -624,7 +624,7 @@ export function validateResshinsokuSummon(state: GameState, pid: PlayerId, handI
     if (player.trashCores < 5) return "自分のトラッシュのコアが5個以上必要です"
     // 【烈神速】は召喚するカードの効果なので、黒き聖杯の上限が掛かる（Q22409。アルティメットも対象）
     if (coreGainAllowed(state, { pid, from: "trash", to: "reserve", count: player.trashCores, srcType: card.type, srcColors: card.colors }) < player.trashCores) return "効果により、トラッシュのコアすべてを置けません"
-    if (!canPayFreeSummonSurcharge(state, pid, card, 0, false, false, undefined, card.colors)) return "相手の効果による召喚の追加コストを払えません"
+    if (!canPayFreeSummonSurcharge(state, pid, card, 0, false, false, undefined, card.colors, undefined)) return "相手の効果による召喚の追加コストを払えません"
     return summonDenial(state, { pid, cardId, from: "hand", cause: "normal", flash: true })
 }
 

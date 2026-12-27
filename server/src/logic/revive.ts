@@ -1428,12 +1428,12 @@ function tryReviveOnDestroy(
             if (!cardHasFamily(state, ownerPid, card, family)) return []
             const canSpirit =
                 summonDenial(state, { pid: ownerPid, cardId: id, from: "hand", cause: "effect" }) === null &&
-                canPayFreeSummonSurcharge(state, ownerPid, card, summonMinCores(state, ownerPid, card), false, false, keep, srcColors)
+                canPayFreeSummonSurcharge(state, ownerPid, card, summonMinCores(state, ownerPid, card), false, false, keep, srcColors, undefined)
             const canCombine =
                 braveCombineCandidates(state, ownerPid, id).some(
                     (hostId) => summonDenial(state, { pid: ownerPid, cardId: id, from: "hand", cause: "effect", braveTargetInstanceId: hostId }) === null,
                 ) &&
-                canPayFreeSummonSurcharge(state, ownerPid, card, 0, false, false, keep, srcColors)
+                canPayFreeSummonSurcharge(state, ownerPid, card, 0, false, false, keep, srcColors, undefined)
             return canSpirit || canCombine ? [i] : []
         })
     }

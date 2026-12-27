@@ -612,7 +612,7 @@ const RULES: RuleDef[] = [
     {
         name: "burst-summon-after-effect",
         label: "【バースト】「この効果発揮後、このカードを…召喚する」の召喚の前に settleDerived があるか（無いと、破壊時効果などより先に召喚される）",
-        pattern: /この効果発揮後、このカードをコストを支払わずに召喚する/,
+        pattern: /この効果発揮後、この(スピリット)?カードをコストを支払わずに召喚する/,
         check: (_block, _sentence, entries) => {
             for (const e of entries) {
                 if (e.kind !== "burst") continue
@@ -620,6 +620,38 @@ const RULES: RuleDef[] = [
                     const actions = seq.actions as Record<string, unknown>[]
                     const at = actions.findIndex((x) => x.type === "summon" && x.from === "burst")
                     if (at > 0 && actions[at - 1]!.type !== "settleDerived") return { entryId: e.id, detail: "召喚の直前に settleDerived が無い" }
+                }
+            }
+            return null
+        },
+    },
+    {
+        name: "after-effect-settle",
+        label: "「（破壊・戻す・コア除去）。この効果発揮後、〜」のデータに settleDerived があるか（無いと、破壊時効果などより先に後半が起きる。CONFIRMED_RULES「この効果発揮後」）",
+        pattern: /^この効果発揮後、/,
+        check: (_block, _sentence, entries) => {
+            for (const e of entries) {
+                // 同じ節に結びつくほかの効果（起動・貸与の誘発）は対象外。【チェンジ】・thenPay・割り込みは、区切りを部品が持つ
+                if (!["burst", "magic", "handActivated", "handBurstEffect"].includes(String(e.kind))) continue
+                if (e.thenPay !== undefined || e.timing === "onOpponentMagicUse") continue
+                const moves = collectNodes(e, (n) => (n.type === "destroy" || n.type === "return" || n.type === "removeCores") && n.target !== "self" && n.side !== "own")
+                const settles = collectNodes(e, (n) => n.type === "settleDerived" || n.type === "change")
+                if (moves.length > 0 && settles.length === 0) return { entryId: e.id, detail: "「この効果発揮後」の前に settleDerived が無い" }
+            }
+            return null
+        },
+    },
+    {
+        name: "accel-tegamoto-after-effect",
+        label: "【アクセル】の「この効果発揮後、このカードはオープンして手元に置く」の前に settleDerived があるか（無いと、破壊時効果などより先に手元へ置かれる）",
+        pattern: /この効果発揮後、このカードはオープンして手元に置く/,
+        check: (_block, _sentence, entries) => {
+            for (const e of entries) {
+                if (e.kind !== "handActivated" || e.timing === "onOpponentMagicUse") continue // マジックを無効にする割り込み（BS37-X03）は派生が起きない
+                for (const seq of collectNodes(e, (n) => n.type === "sequence" && Array.isArray(n.actions))) {
+                    const actions = seq.actions as Record<string, unknown>[]
+                    const at = actions.findIndex((x) => x.type === "redirectUsedMagic" && x.to === "tegamoto")
+                    if (at > 0 && actions[at - 1]!.type !== "settleDerived") return { entryId: e.id, detail: "手元に置く直前に settleDerived が無い" }
                 }
             }
             return null
@@ -759,8 +791,10 @@ export function runCheck(cardFilter: string | null = null): Hit[] {
         if (!card.effect || !Array.isArray(card.effects) || card.effects.length === 0) continue
 
         const sections = parseEffectSections(card.effect)
-        for (const section of sections) {
-            const block: TextBlock = { header: section.heading || null, levels: section.levels, body: section.body }
+        for (const [i, section] of sections.entries()) {
+            // 「フラッシュ：」の次の行が【アクセル：】【チェンジ：】の見出しだと、効果は中身の無い「フラッシュ：」の節に結びつく。本文は次の節にある
+            const body = section.body === "" && sections[i + 1] !== undefined ? sections[i + 1]!.body : section.body
+            const block: TextBlock = { header: section.heading || null, levels: section.levels, body }
             const entries = card.effects.filter((e) =>
                 matchEffectSections(card as unknown as CardData, e as unknown as EffectDef).some((m) => m.index === section.index),
             )

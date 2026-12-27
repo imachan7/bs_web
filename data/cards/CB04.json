@@ -2326,6 +2326,9 @@
               "count": 2
             },
             {
+              "type": "settleDerived"
+            },
+            {
               "type": "summon",
               "from": "burst"
             }

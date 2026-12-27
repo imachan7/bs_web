@@ -97,6 +97,7 @@ export type MoveCardsOtherAction = MoveCardsCommon & MoveCardsCount & {
     alsoFrom?: "trash" | "tegamoto"
     pendingZone?: Runtime<"hand" | "trash" | "fieldMagic" | "tegamoto">
     exact?: true
+    minCount?: number // upTo:true と併用して最小枚数を指定する（CB05-054-e1。0枚では払えない upTo）
     exColor?: Color
     downTo?: number
     handDiscardModApplied?: Runtime<true>

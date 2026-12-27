@@ -351,9 +351,9 @@ function anyDeckOpenPlaceAvailable(state: GameState, pid: PlayerId, cardId: stri
     const isPaid = placePayFixed !== undefined
     if (card.type !== "nexus" || placeDenial(cardId, isPaid) !== null) return false
     const maintain = summonMinCores(state, pid, card)
-    const toll = summonVoidToll(state, card, pid)
+    const toll = summonVoidToll(state, card, pid, undefined)
     if (!isPaid) return state.players[pid].reserve >= maintain + toll
-    const { cost } = resolveEffectPay(state, pid, card, { fixed: placePayFixed }, { fromHand: false, origin: "deck", effectSummon: false })
+    const { cost } = resolveEffectPay(state, pid, card, { fixed: placePayFixed }, { fromHand: false, origin: "deck", effectSummon: false, summonSuppression: undefined })
     return normalReserveOf(state.players[pid]) >= toll && summonPayPlan(state, pid, cost + maintain + toll) !== null
 }
 

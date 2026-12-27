@@ -8841,6 +8841,74 @@ SCENES.push({
   },
 })
 
+SCENES.push({
+  id: "cb05ArmorShinkaFlow",
+  name: "58a CB05-005 ホルスモン【アーマー進化】手札から押して戻すスピリットを選ぶ→召喚",
+  phase: "attack",
+  board: () => ({
+    me: base({
+      reserve: 2,
+      hand: ["CB05-005"],
+      field: {
+        spirits: [
+          { cardId: "CB05-001", cores: 1 },
+          { cardId: "CB05-002", cores: 1 },
+        ],
+        nexuses: [],
+      },
+    }),
+    opp: base({ field: { spirits: [{ cardId: FILL[0], cores: 1 }], nexuses: [] } }),
+  }),
+  run: async (c) => {
+    await clickSel(c.A, '#my-spirits .card[data-card-id="CB05-001"]', 600)
+    if (isMobile(c)) await pressOpt(c.A, "アタック", 500)
+    await press(c.B, "パス", 600)
+    await clickSel(c.A, '#hand .card[data-card-id="CB05-005"]', 600)
+    await pressOpt(c.A, "アーマー進化", 600)
+    await waitSel(c.A, "#my-spirits .card.targetable")
+    await clickSel(c.A, "#my-spirits .card.targetable", 700)
+    for (let i = 0; i < 10 && ![...c.A.querySelectorAll('#my-spirits .card[data-card-id="CB05-005"]')].some(vis); i++) {
+      const handTarget = [...c.A.querySelectorAll("#hand .card.targetable")].find(vis)
+      if (handTarget) { handTarget.click(); await sleep(600); continue }
+      const nextBtn = [...c.A.querySelectorAll('#choice-options .pay-sheet [data-ps="next"]')].find((b) => vis(b) && !b.disabled)
+      if (nextBtn) { nextBtn.click(); await sleep(600); continue }
+      const sub = [...c.A.querySelectorAll('#choice-options .pay-sheet [data-ps="submit"], #choice-options .pay-sheet button[data-btn-role="primary"]')].find((b) => vis(b) && !b.disabled)
+      if (sub) { sub.click(); await sleep(600); continue }
+      const lvBtn = [...c.A.querySelectorAll("#choice-options button")].find((b) => vis(b) && !b.disabled && /^(Lv1|次へ|決定|召喚)/.test((b.textContent || "").trim()))
+      if (lvBtn) { lvBtn.click(); await sleep(600); continue }
+      await sleep(300)
+    }
+    await waitSel(c.A, '#my-spirits .card[data-card-id="CB05-005"]')
+    c.notes.push("CB05-005 ホルスモン：【アーマー進化】戻すスピリット選択→召喚完了 OK")
+  },
+})
+
+SCENES.push({
+  id: "cb05D3ArmorSub",
+  name: "58b CB05-056 D-3（Lv2）の疲労で【アーマー進化】の手札戻しを代替する選択",
+  phase: "attack",
+  board: () => ({
+    me: base({
+      reserve: 2,
+      hand: ["CB05-005"],
+      field: {
+        spirits: [{ cardId: "CB05-001", cores: 1 }],
+        nexuses: [{ cardId: "CB05-056", cores: 2 }],
+      },
+    }),
+    opp: base({ field: { spirits: [{ cardId: FILL[0], cores: 1 }], nexuses: [] } }),
+  }),
+  run: async (c) => {
+    await clickSel(c.A, '#my-spirits .card[data-card-id="CB05-001"]', 600)
+    if (isMobile(c)) await pressOpt(c.A, "アタック", 500)
+    await press(c.B, "パス", 600)
+    await clickSel(c.A, '#hand .card[data-card-id="CB05-005"]', 600)
+    await pressOpt(c.A, "アーマー進化", 600)
+    await waitSel(c.A, "#choice-options button")
+    c.notes.push("CB05-056 D-3：疲労代替／手札戻しの2択が表示される OK")
+  },
+})
+
 // BSC33-X03/X04/X05（#2125 C-18/C-19/C-20）の点検場面
 // 召喚の支払いシート→対象選択→確認までを押し切る共通ドライバ。
 // declare があれば支払い個数の宣言でそのボタンを押す（X04）

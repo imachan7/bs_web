@@ -7,6 +7,7 @@ import type { CardPick, GameState, MoveCardsOtherAction, MoveCardsSummonAction, 
 import { getCard, log, opponentOf, pushSameEffectContinuation, resolveInOrder, suspend } from "../GameState"
 import { flushSummonBatch, startSummonBatch } from "../summon"
 import { canPayFreeSummonSurcharge } from "../summonSurcharge"
+import { suppressionContextFromEffect } from "../../../../shared/rules/summonSuppression"
 import { notifyHandGained, summonFreeFromHandIndex, summonFreeFromTrashIndex } from "../EffectModules"
 import { recordMoved } from "../record"
 import { summonExhaustedAfterMods } from "../keywords/keywordReveal"
@@ -119,7 +120,7 @@ export function moveWithPicks(ctx: ActionCtx, action: MoveCards, candsForPick: P
     const picks = action.picks ?? []
     const srcColors = ctx.srcColors ?? (self ? getCard(self.cardId).colors : ctx.sourceCardId !== undefined ? getCard(ctx.sourceCardId).colors : [])
     const slotCands = picks.map((p) =>
-        candsForPick(p).filter((j) => action.dest !== "summon" || canPayFreeSummonSurcharge(state, pid, getCard(zone[j]!), 0, true, false, undefined, srcColors)),
+        candsForPick(p).filter((j) => action.dest !== "summon" || canPayFreeSummonSurcharge(state, pid, getCard(zone[j]!), 0, true, false, undefined, srcColors, suppressionContextFromEffect(pid, false, getCard(zone[j]!), undefined, state.currentEffectSource))),
     )
     const slotOptional = action.picksOptional === true
     let picked = action.slotPicked ?? []

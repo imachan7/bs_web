@@ -49,10 +49,10 @@ function canSummonKourinOriginRedirect(state: GameState, holder: PlayerId, cardI
     const card = getCard(cardId)
     if (card.type !== "spirit" && card.type !== "ultimate" && card.type !== "brave") return false
     if (summonDenial(state, { pid: holder, cardId, from: "kourinOrigin", cause: "effect" }) !== null) return false
-    if (card.type === "brave" && braveCombineCandidates(state, holder, cardId).length > 0 && canPayFreeSummonSurcharge(state, holder, card, 0, false, false, undefined, sourceColors)) {
+    if (card.type === "brave" && braveCombineCandidates(state, holder, cardId).length > 0 && canPayFreeSummonSurcharge(state, holder, card, 0, false, false, undefined, sourceColors, undefined)) {
         return true
     }
-    return canPayFreeSummonSurcharge(state, holder, card, summonMinCores(state, holder, card), false, false, undefined, sourceColors)
+    return canPayFreeSummonSurcharge(state, holder, card, summonMinCores(state, holder, card), false, false, undefined, sourceColors, undefined)
 }
 
 // 場の【煌空蝉】（to:"summoned", summonFrom:"kourinOrigin"）で召喚できる煌臨元カード候補を収集する（BS43_PARTS.md §7.3）
