@@ -31,7 +31,7 @@ export function swapCardWithFieldSpirit(
     incomingCardId: string,
     target: CardInstance,
     posture: "keep" | "refreshed",
-    oldDest: "hand" | "trash",
+    oldDest: "hand" | "trash" | "stayForCombine",
 ): { oldCardId: string } {
     const player = state.players[pid]
     const oldCardId = target.cardId
@@ -41,7 +41,7 @@ export function swapCardWithFieldSpirit(
     } else if (oldDest === "trash") {
         player.trashCards.push(oldCardId)
         moveKourinOriginsTo(state, pid, target, "trash")
-    } else {
+    } else if (oldDest !== "stayForCombine") {
         unknownCondition("swapCardWithFieldSpirit.oldDest", oldDest)
     }
     target.cardId = incomingCardId
@@ -69,7 +69,7 @@ export function swapCardWithFieldSpirit(
     delete target.deckSideCores
 
     refreshLevelAsOverrides(state)
-    notifySwapped(state, pid, target, oldDest)
+    notifySwapped(state, pid, target, oldDest === "trash" ? "trash" : "hand")
     return { oldCardId }
 }
 

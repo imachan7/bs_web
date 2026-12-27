@@ -88,6 +88,7 @@ export const FIELD_EVENTS = [
     "opponentBurstSet", // 相手がバーストをセットしたとき
     "ownBurstDiscardedByOpponent", // セットしている自分のバーストが相手によって破棄されたとき（discardBurstOf から発火。self には破棄されたカードの仮想発生源が渡り、破棄された札は eventInfo.discardedCardIds。BS28-040・BS28-043）
     "ownBurstActivated", // 自分のバーストの解決がすべて終わった後。eventInfo.burstCost に発動したカードのコストを載せる
+    "ownChangeUsed", // 自分の【チェンジ】の効果の解決（入れ替え・破棄含む）がすべて終わった後（FCB06-23・CB06-XX01・Q23778）
     "opponentBurstActivated", // 相手のバーストの解決がすべて終わった後（ownBurstActivated の鏡。バーストを発動した側の相手のフィールドへ発火。eventInfo.burstCost に発動したカードのコストを載せる。BS24-095）
     "ownKeywordActivated",
     "anyFuuin", // 自分か相手の《封印》で[ソウルコア]がライフに置かれた後、両者のバースト判定へ渡す（PX16-01〜06。発火は keywords/fuuin.ts）

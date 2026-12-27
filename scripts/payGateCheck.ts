@@ -95,6 +95,7 @@ const VERIFIED: Record<string, string> = {
     "BS43-CP03": "「ことで」は magicFreeGrant の onUse（アタック中にマジックを無償使用することでブロックされない。Q7153）。無償で使うかコストを払って使うかはマジック使用時に必ず聞き、払って使えば onUse は解決しない",
     "SD41-002": "flashSummonFromHand の discardHandCost: 2 はプレイヤーがフラッシュ召喚を選んだときに手札2枚破棄を検証・実行する（summonExtraDiscardPlan / validateTrashSummon）",
     "BSC31-021": "「ことで」は flashSummonFromHand（payment: reserveOnly）の召喚コストと置くコアをリザーブから使う手順の言い直しで、払うかはフラッシュ召喚を選んだ時点で決まる",
+    "CB06-X06": "2つ目の「ことで」は Lv2･Lv3 フラッシュの useChangeFree（from: kourinOrigin）。戻す煌臨元カードと発揮する【チェンジ】が同一カードのため pay に分けると選び直しになる。起動可否は payResolve.ts が検証し、対話時は戻すカードを1回だけ選ぶ",
 }
 
 function countGates(node: unknown): number {

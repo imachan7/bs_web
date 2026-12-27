@@ -616,6 +616,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `HandSwapEffect`（型）
 - `SwapWithHandEffect`（型）
 - `HandSwapCheckOk`（型）
+- `shouldCombineAfterChangeSwapAsBrave`（fn）
 - `canSwapWithFieldSpirit`（fn）：場のスピリット1体が入れ替え対象になれるかの共通判定（BS35-XX02・【チェンジ】共通）。
 - `changeSwapCandidates`（fn）
 - `handSwapCheck`（fn）
@@ -1693,6 +1694,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `moveCardsPayable`（fn）：pay の then に置けるか（「書いてある数どおり」動かせるか）。upTo は0枚でも成り立つので扱わない
 - `fieldCoresSpendable`（fn）：フィールドから取り出せるコア（維持コアぶんは残す。案B-inside：[ソウルコア]は動かさない）
 
+## server/src/logic/actions/moveCardsPerCard.ts
+
+- `runMoveFromRevealedPerCardDests`（fn）
+
 ## server/src/logic/actions/moveCardsPicks.ts
 
 - `moveCardsPicksCandidates`（fn）
@@ -2164,6 +2169,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `destroyDenial`（fn）：破壊を止める理由（ログ用）。止められないなら null。スピリットに効く禁止は bpCompare だけ
 - `matchesDestroyedCoresRedirect`（fn）：期間つき destroyedCoresTo の各条件（byBattle / renjinOnly / designatedBlockerOnly）がこの破壊個体に合うか
 
+## server/src/logic/destroyWhileBlocking.ts
+
+- `collectDestroyWhileBlockingTriggers`（fn）
+
 ## server/src/logic/destroyedExcluded.ts
 
 - `DestroyedVanishedKind`（型）
@@ -2518,7 +2527,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `ChangeUseMode`（型）
 - `ChangeUseInput`（型）
 - `runChangeUse`（fn）
-- `changeFreeCandidates`（fn）：コストを支払わずに使用できる【チェンジ】の位置（手札またはオープンしたカードの中）
+- `changeFreeCandidates`（fn）：コストを支払わずに使用できる【チェンジ】の位置（手札・オープンしたカード・煌臨元カードの中）
 
 ## server/src/logic/keywords/chimei.ts
 

@@ -41,6 +41,7 @@ import { noteCoverage } from "../../../../shared/coverage"
 import { ownHandDiscardModFor } from "./drawDiscard"
 import { cardNameIs, matchesTarget } from "../../../../shared/rules/targetFilter"
 import type { ResolvedTargetFilter } from "../../type"
+import { runMoveFromRevealedPerCardDests } from "./moveCardsPerCard"
 import { lastLeftCostOf, lastMovedCount, lastMovedOf, recordMoved } from "../record"
 import { fieldMagicCandidates, moveFromFieldMagic } from "../zones/fieldMagic"
 import { moveCardsPicksCandidates, moveWithPicks } from "./moveCardsPicks"
@@ -896,7 +897,7 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
         revealCostDeltas = mod.action.revealCostDeltas
         if (mod.consumedOption) chosenOptionForMove = undefined
     }
-    const applyOne = (cardId: string, hostId?: string, hostAsked?: true, override?: { dest: "hand" | "summon" | "placeNexus"; exhausted?: true }): EffectAction => ({
+    const applyOne = (cardId: string, hostId?: string, hostAsked?: true, override?: { dest: "hand" | "summon" | "placeNexus" | "trash"; exhausted?: true }): EffectAction => ({
         type: "revealApplyOne",
         cardId,
         srcPid: zone.pid,
@@ -1025,6 +1026,10 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
             const original = { ...action, keywordPayRewriteDecided: true as const } as MoveCards
             if (askKeywordSummonPayRewrite(state, owner, self, "friend", rewritten, original)) return
         }
+    }
+    if (isSummonMove(action) && action.perCardDests !== undefined) {
+        runMoveFromRevealedPerCardDests(ctx, { ...action, perCardDests: action.perCardDests }, zone, chosenOptionForMove, revealCardCost, summonable, payable, applyOne)
+        return
     }
     const cands = candidates()
     if (cands.length === 0 && zone.taken === undefined) zone.noMatch = true

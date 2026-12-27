@@ -52,7 +52,8 @@ export type ConstraintDef =
     | { type: "blockersMustBeRested" } // アタッカー側に付けるブロックのルール変更（BS32-018-2。Q5392「ブロックのルールを変更する効果。重装甲：紫では防げず、ブロックした疲労状態のスピリットは回復する」）。相手のスピリットは回復状態ではブロックできず、疲労状態でブロックでき、ブロック成立時に回復する。判定は shared/rules/constraints.ts の cantBlockReason 1か所（指定アタックの指定可否もそこを通る。Q320）。アルティメットには効かない
     | { type: "invertBattleWinner"; spiritsOnly?: true } // アタッカー側のバトル解決の逆転（BSC22-044-2。Q11739〜Q11741：超装甲では防げず、BP比べ時点で発生源と条件を見直す。spiritsOnly＝スピリットだけを破壊しアルティメットは破壊しない）
     | { type: "noExhaustOnAttack"; firstAttackOfTurnOnly?: true; oncePerTurn?: true } // アタック宣言時に疲労せずにアタックできる（BS39-032 癸の獣戦艦キングオックス5世・BS46-CP02 烈火 幸村）。firstAttackOfTurnOnly＝そのターンの最初のアタックのときだけ（Q6249・Q6324）。oncePerTurn＝発生源ごとにターン1回（G46-19）
-    | { type: "allowChangeSwapAsBrave"; cardName: string } // スピリット状態のこのブレイヴは、カード名が cardName（完全一致）のカードの【チェンジ】で入れ替えられる。入れ替えの系統・コストの条件は見ない（Q20992・Q20994〜Q20997）。判定は shared/rules/handSwap.ts の canSwapWithFieldSpirit
+    | { type: "allowChangeSwapAsBrave"; cardName: string; nameContains?: never; combineAfterSwap?: true } // スピリット状態のこのブレイヴは、カード名が cardName（完全一致）のカードの【チェンジ】で入れ替えられる。入れ替えの系統・コストの条件は見ない（Q20992・Q20994〜Q20997）。判定は shared/rules/handSwap.ts の canSwapWithFieldSpirit
+    | { type: "allowChangeSwapAsBrave"; nameContains: string; cardName?: never; combineAfterSwap?: true } // FCB06-18（CB06-069）：カード名に nameContains を含むカードの【チェンジ】で入れ替えられる。combineAfterSwap＝入れ替えたとき手札に戻らず入れ替えたスピリットに合体できる（Q20999〜Q21001）
     | { type: "allowImajinAttack"; oncePerTurn?: true } // スピリット状態の異魔神ブレイヴがアタックできる（shared/rules/attack.ts の instCantAttack が読む。oncePerTurn＝その個体がこのターン1回まで。BS38-RVX06）
     | { type: "treatedAsHavingSoulCore" } // F46-27（BS46-10thX02）：[ソウルコア]が置かれているものとして扱う（コアの数・Lv・支払いには数えない。Q7542・Q7543。判定は shared/rules/soulCore.ts の instanceHasSoulCore のみ）
 

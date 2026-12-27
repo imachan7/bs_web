@@ -244,7 +244,7 @@ export function payActionSupportedForShared(action: EffectAction, hasCounted = f
         case "bpMinus":
             return true
         case "useChangeFree":
-            return action.from === "hand" && !pickUnsupported(action.pick)
+            return (action.from === "hand" || action.from === "kourinOrigin") && !pickUnsupported(action.pick)
         case "destroy":
             if (action.budget !== undefined || action.countPerOpponentTrashMagicColors) return false
             if (action.eachFilter !== undefined && action.eachFilter.some((f) => filterHasRecordAxis(f as unknown as TargetFilter))) return false
@@ -1461,11 +1461,11 @@ export function canPayResolveShared(
         case "magicFreeUseFromHandOrTegamoto":
             return magicFreeUseCandidates(board, owner, action).all.length > 0
         case "useChangeFree": {
-            const cards = action.from === "hand" ? (board.players[owner].hand ?? []) : []
+            const cards = action.from === "hand" ? (board.players[owner].hand ?? []) : action.from === "kourinOrigin" ? (self?.kourinOrigins ?? []) : []
             return cards.some((id) => {
                 if (zoneSpiritEffectsDisabled(board, id)) return false
                 if (!card(id).effects.some((e) => e.kind === "handActivated" && isChangeEntry(e))) return false
-                if (handCardBanned(board, owner, id) !== null) return false
+                if (action.from === "hand" && handCardBanned(board, owner, id) !== null) return false
                 return matchesPick(id, action.pick, undefined, self?.cardId, board, owner)
             })
         }
