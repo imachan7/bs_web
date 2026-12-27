@@ -557,4 +557,30 @@ console.log("=== SJ18-02 / SJ18-03（FP18-18 kisekiFuuin）===")
     assert(me.isRested === false, "2コスト支払って回復したこと")
 }
 
+console.log("=== 『アタック/ブロック時』ターンに1回：使っていなければブロックで働き、アタックで使ったあとは働かない ===")
+for (const [id, key] of [["BS37-045", "BS37-045-e2"], ["BS38-031", "BS38-031-e2"], ["BS38-RV010", "BS38-RV010-e2"], ["BS39-RVX03", "BS39-RVX03-e2"], ["BS45-031", "BS45-031-ab"]] as const) {
+    const e = getCard(id).effects.find((x) => x.kind === "triggered" && x.trigger === "onBlock")
+    if (e?.kind !== "triggered") throw new Error(`${id} にブロック時の効果が無い`)
+    for (const used of [false, true]) {
+        const s = game(false)
+        const me = put(s, "p2", id, 6)
+        const foe = put(s, "p1", VANILLA, 1)
+        if (id === "BS37-045") {
+            // 【合体中】の効果
+            const brave = createInstance("BS10-061", 1, 0)
+            brave.braveCombined = true
+            s.players.p2.field.combinedBraves.push(brave)
+            me.braveRefs = [{ slot: "single", instanceId: brave.instanceId }]
+        }
+        if (id === "BS39-RVX03") s.players.p2.soulCore = { zone: "life" }
+        if (used) me.triggeredUsedTurn = { [key]: s.turn }
+        toAttackPhase(s)
+        handleAction(s, "p1", { type: "attack", instanceId: foe.instanceId })
+        handleAction(s, "p2", { type: "pass" })
+        handleAction(s, "p1", { type: "pass" })
+        assert(handleAction(s, "p2", { type: "block", instanceId: me.instanceId }) === null, `${id}：ブロックできる`)
+        assert(me.isRested === used, `${id}：${used ? "使用済みなら回復しない" : "未使用なら回復する"}`)
+    }
+}
+
 console.log("すべてのチェックに合格しました 🎉（part2105）")
