@@ -23,7 +23,7 @@ import { handIgnoresBan } from "./handImmunity"
 import { judgeKourinSoul, kourinSoulPlace, kourinSoulTreatment } from "./kourinSoul"
 import { entryActive } from "./effectStop"
 import { matchesPick } from "./cardPick"
-import { battlers, cardHasColor, currentLevel, effectSources, instBaseCost, instColors } from "./level"
+import { instKind, battlers, cardHasColor, currentLevel, effectSources, instBaseCost, instColors } from "./level"
 import { boardResistanceAgainst } from "./resistance"
 import { globalConstraintsOf, printedSummonConditionMet } from "./summonGate"
 import { matchesCostFilter, matchesTarget } from "./targetFilter"
@@ -123,7 +123,7 @@ export function kourinTargetCostOptions(
             if (e.kind !== "kourinTargetCostAs") continue
             if (!entryActive(board, pid, source, e, level)) continue
             if (e.costAs.target === "self" && source.instanceId !== target.instanceId) continue
-            if (e.costAs.target === "ownAll" && (card(target.cardId).type !== "spirit" || !matchesTarget(board, pid, target, e.costAs.targetFilter as unknown as ResolvedTargetFilter))) continue
+            if (e.costAs.target === "ownAll" && (instKind(target) !== "spirit" || !matchesTarget(board, pid, target, e.costAs.targetFilter as unknown as ResolvedTargetFilter))) continue
             if (e.costAs.phaseTurn !== null && !phaseTurnMatches(board, pid, e.costAs.phaseTurn)) continue
             if (e.costAs.whileAttacking && board.battle?.attackerInstanceId !== source.instanceId) continue
             if (!kourinCardMatches(kourinCardId, e.costAs.kourinCardFilter)) continue

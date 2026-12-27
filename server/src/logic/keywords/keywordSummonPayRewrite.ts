@@ -5,9 +5,9 @@
 // 非対話（AI・テスト）は変更しない（任意の支払いなので払わない側が既定。#2125 設計の読み）。
 // 待つ間、召喚するカードは元の置き場（手札/手元/公開ゾーン）に残るので、
 // 待ちが捨てられても（ステップ終了・勝敗決着）カードは消えず、召喚だけが起きない。
-import type { CardInstance, EffectAction, EffectPay, GameState, Keyword, PlayerId } from "../../type"
+import type { CardInstance, EffectAction, EffectPay, GameState, Keyword, MoveCardsAction, PlayerId } from "../../type"
 import type { ActionHandler, ActionRegistry } from "../actions/types"
-import { keywordSummonPayRewrite } from "../../../../shared/rules/keywordSummonPayRewrite"
+import { keywordSummonPayRewrite, keywordSummonPayRewriteKeyword } from "../../../../shared/rules/keywordSummonPayRewrite"
 import { getCard, log } from "../GameState"
 import { requestChoice } from "../EffectModules"
 
@@ -16,6 +16,8 @@ const PAY_REWRITE_NO = "コストを支払わずに召喚する"
 const KEYWORD_LABEL: Partial<Record<Keyword, string>> = {
     onstage: "【オンステージ】",
     friend: "【フレンド】",
+    shinka: "【進化】",
+    choshinka: "【超進化】",
 }
 
 function payLabel(pay: Exclude<EffectPay, "free">): string {
@@ -51,6 +53,20 @@ export function askKeywordSummonPayRewrite(
         [`${payLabel(found.pay)}支払って召喚する`, PAY_REWRITE_NO],
     )
     return true
+}
+
+// 手札からの【進化】/【超進化】無償召喚を書き換える対象なら { key, rewritten } を返す（CB07-048）
+export function shinkaPayRewrite(
+    state: GameState,
+    owner: PlayerId,
+    action: MoveCardsAction,
+): { key: "shinka" | "choshinka"; rewritten: MoveCardsAction } | null {
+    if (action.dest !== "summon" || action.pay !== "free") return null
+    const key = keywordSummonPayRewriteKeyword(action.summonedBy)
+    if (key !== "shinka" && key !== "choshinka") return null
+    const rw = keywordSummonPayRewrite(state, owner, key)
+    if (rw === null) return null
+    return { key, rewritten: { ...action, pay: rw.pay, keywordPayRewriteDecided: true as const } as MoveCardsAction }
 }
 
 const keywordSummonPayRewriteChoiceHandler: ActionHandler<"keywordSummonPayRewriteChoice"> = (ctx, action) => {

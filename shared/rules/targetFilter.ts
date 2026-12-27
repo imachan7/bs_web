@@ -20,7 +20,7 @@ import { activeConstraints, cantBlockEffectReason, hasTimedUnblockable, trashCar
 import { isImajinBrave } from "./imajin"
 import { isTrashWaiting } from "./waiting"
 import { familiesSuppressed, grantedSpiritSoulColors, matchesFamilyFilter, spiritHasFamily, spiritHasKeyword, spiritHasKeywordOrLabel, spiritHasKeywordNameContaining } from "./keywordState"
-import { bravesOf, cardHasTeam, currentLevel, effectActiveAtLevel, hostsOf, instAllCosts, instBaseCost, instCostWithoutBraves, instColors, instHasColor, instFamilies, instHasNoEffectsExceptAccel, instHasTriggerEffect, instInShinkaihoState, instIsCombined, instIsVanilla, instTeams, staticKeywordCount } from "./level"
+import { bravesOf, cardHasTeam, currentLevel, effectActiveAtLevel, hostsOf, instAllCosts, instBaseCost, instCostWithoutBraves, instColors, instHasColor, instFamilies, instHasNoEffectsExceptAccel, instHasTriggerEffect, instInShinkaihoState, instIsCombined, instIsVanilla, instKind, instTeams, staticKeywordCount } from "./level"
 import { instanceSymbolCount, reductionColorCount } from "./symbols"
 import { headingRewritesOn } from "./effectHeading"
 
@@ -76,7 +76,7 @@ export function cardHasChange(cardData: CardData): boolean {
 
 // バトルの相手（勝者から見た敗者／敗者から見た勝者）の種別。カードの種別で判定する（matchesTarget の kinds と同じ読み）
 export function battlerKind(inst: CardInstance): "spirit" | "ultimate" {
-    return card(inst.cardId).type === "ultimate" ? "ultimate" : "spirit"
+    return instKind(inst) === "ultimate" ? "ultimate" : "spirit"
 }
 
 // 「BPを比べ相手のスピリットだけを破壊したとき」系の既定判定（ULTIMATE_PLAN B1）：
@@ -117,7 +117,7 @@ export function matchesTarget(
     selfInstanceId?: string,
 ): boolean {
     if (!filter) return true
-    if (!filterKinds(filter, ownerPid).includes(card(inst.cardId).type === "ultimate" ? "ultimate" : "spirit")) return false
+    if (!filterKinds(filter, ownerPid).includes(instKind(inst) === "ultimate" ? "ultimate" : "spirit")) return false
     if (filter.maxBp !== undefined) {
         const limit = resolveBpBound(board, filter.maxBp, selfInstanceId)
         const bp = effectiveBp(board, ownerPid, inst, filter.bpIgnoresBraves ? { ignoreBraveBp: true } : undefined)

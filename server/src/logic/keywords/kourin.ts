@@ -11,6 +11,7 @@ import { timedPlayerRules } from "../../../../shared/rules/constraints"
 import { canMoveKourinSoulFromField, godKourinDestSpirits, godKourinSourceGrandwalkers, instIsKourin, kourinCheck, kourinCheckCard, kourinSoulByHandDiscardEffect, kourinSoulToLifeEffect } from "../../../../shared/rules/kourin"
 import { judgeKourinSoul } from "../../../../shared/rules/kourinSoul"
 import { matchesTarget } from "../../../../shared/rules/targetFilter"
+import { instKind } from "../../../../shared/rules/level"
 import { matchesPick } from "../actions/revealAction"
 import { applyFuuin, fuuinDenial } from "./fuuinGate"
 import { tryOfferHandUseNegate } from "../magic/negate"
@@ -195,8 +196,8 @@ function finishKourinTriggers(
                   actorPid: pid,
               }]
             : []),
-        ...(getCard(t.cardId).type === "spirit" || getCard(t.cardId).type === "ultimate"
-            ? opponentBattlerSummonedOrKourinedHandExtraItems(state, opponentOf(pid), getCard(t.cardId).type === "ultimate" ? "ultimate" : "spirit")
+        ...(instKind(t) === "spirit" || instKind(t) === "ultimate"
+            ? opponentBattlerSummonedOrKourinedHandExtraItems(state, opponentOf(pid), instKind(t) === "ultimate" ? "ultimate" : "spirit")
             : []),
         ...oracleArrivalItems(state, pid, [t], "summonOrKourin", []),
     ]

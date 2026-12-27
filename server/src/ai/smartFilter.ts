@@ -312,6 +312,7 @@ function withinBudget(view: GameView, opp: PlayerId, target: CardInstance, budge
     if (b.by === "bpIgnoringBraves") return effectiveBp(view, opp, target, { ignoreBraveBp: true }) <= b.amount
     if (b.by === "cost") return (ignoreBraveCost ? instCostWithoutBraves(target) : instBaseCost(target)) <= b.amount
     if (b.by === "costIgnoringBraves") return instCostWithoutBraves(target) <= b.amount
+    if (b.by === "symbols") return instanceSymbolCount(target) <= b.amount
     return true
 }
 

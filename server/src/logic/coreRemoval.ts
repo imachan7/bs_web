@@ -2,7 +2,7 @@
 import type { CardInstance, CardType, Color, GameState, PlayerId } from "../type"
 import { currentLevel, findBattler, getCard, log, instMinLevelCores } from "./GameState"
 import { wouldDeplete, soulCoreOnInstance, moveSoulCore, normalCoresOn } from "./soulCore"
-import { battlers, coresToOpponentReserveGoToTrash, effectSources, matchesTarget, spiritHasKeywordOrLabel } from "../../../shared/rules"
+import { instKind, battlers, coresToOpponentReserveGoToTrash, effectSources, matchesTarget, spiritHasKeywordOrLabel } from "../../../shared/rules"
 import { entryActive } from "../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../shared/coverage"
 import { isResisted, checkExhaustOnCoreChange } from "./EffectModules"
@@ -426,7 +426,7 @@ function coreFloorBlockingKeywordFor(state: GameState, inst: CardInstance): numb
 
 function coreFloorByCostFor(state: GameState, inst: CardInstance, ownerPid?: PlayerId, actorPid?: PlayerId): number {
     // ownOnly は発生源の持ち主のスピリットだけを守るので、どちらの発生源から来た制約かを見る必要がある
-    const isUltimate = getCard(inst.cardId).type === "ultimate"
+    const isUltimate = instKind(inst) === "ultimate"
     let floor = 0
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         for (const source of effectSources(state, pid)) {

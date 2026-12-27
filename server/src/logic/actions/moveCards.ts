@@ -8,14 +8,14 @@ import { effectMagicUseDenial, useMagicByEffect } from "../magic/effectUse"
 import { coreRemovalAllowed } from "../coreGate"
 import type { ActionCtx, ActionHandler, ActionRegistry, ResolveOpts } from "./types"
 import type { CardInstance, CardPick, CardType, Color, EffectAction, GameState, MoveCardsAction, MoveCardsSummonAction, PlayerId, PlayerState } from "../../type"
-import { createInstance, getCard, log, noteBraveHostChoice, summonMinCores, opponentOf, pushResumeFrames, pushSameEffectContinuation, resolveInOrder, shuffle, suspend } from "../GameState"
+import { createInstance, getCard, log, noteBraveHostChoice, summonMinCores, opponentOf, pushResumeFrames, pushSameEffectContinuation, resolveInOrder, suspend } from "../GameState"
 import { braveCombineCandidates } from "../../../../shared/summon"
 import { tryGrandwalkerSkillOpenSummon } from "../grandwalkerSkillOpenSummon"
 import { sourceKeepOf, summonPayPlan } from "../summonCores"
 import { fchangeCostAs, flushSummonBatch, startSummonBatch } from "../summon"
 import { canPayFreeSummonSurcharge } from "../summonSurcharge"
 import { checkNexusDeplete } from "../removal"
-import { clearDeckFaceUp, onDeckInsertAt, onDeckRemoveAt } from "../zones/deckFaceUp"
+import { onDeckInsertAt, onDeckRemoveAt } from "../zones/deckFaceUp"
 import { canPayMagicCost, payMagicCostThenResolve } from "../magic/payThenResolve"
 import { beginMagicUse } from "../magic/inUse"
 import { summonVoidToll } from "../../../../shared/rules/summonToll"
@@ -48,7 +48,7 @@ import { noteKeywordThenRepeat } from "../keywords/keywordSummonReport"
 import { grandwalkerPaySources, isEffectPayPaid, isEffectPayReducible, isValidEffectPay, resolveEffectPay } from "../../../../shared/rules/effectPay"
 import { pushDeckBottomWithTegamotoOffer } from "../zones/deckBottomToTegamoto"
 import { keywordSummonPayRewrite } from "../../../../shared/rules/keywordSummonPayRewrite"
-import { askKeywordSummonPayRewrite } from "../keywords/keywordSummonPayRewrite"
+import { askKeywordSummonPayRewrite, shinkaPayRewrite } from "../keywords/keywordSummonPayRewrite"
 
 type MoveCards = MoveCardsAction
 // 召喚の枝か（dest で絞って召喚だけの欄を読む。#1466）
@@ -268,8 +268,11 @@ export function moveCardsPayable(state: GameState, owner: PlayerId, self: CardIn
         ? fieldMagicCandidates(state, owner, action, self?.cardId).length +
           (action.alsoFrom === "trash" ? moveCardCandidates(state, owner, { ...action, from: "trash" }, undefined, self?.cardId, self).length : 0)
         : primaryCands.length + alsoCands.length
-    // 召喚・配置・使用は1枚でもあれば成り立つ（旧 summonFromTrashFree と同じ）
-    if (action.count === "all" || action.costBudget !== undefined || action.dest === "summon" || action.dest === "placeNexus" || action.dest === "cast") return found >= 1
+    if (action.count === "all" || action.costBudget !== undefined || action.dest === "summon" || action.dest === "placeNexus" || action.dest === "cast") {
+        if (found >= 1) return true
+        const rw = action.from === "hand" ? shinkaPayRewrite(state, owner, action) : null
+        return rw !== null && moveCardCandidates(state, owner, rw.rewritten, undefined, self?.cardId, self).some((j) => affordable(state, zonePid, rw.rewritten, zoneOf(state.players[zonePid], "hand")[j]!, viaSoryo(rw.rewritten), self, srcColors))
+    }
     const need = action.upTo && hasMinCount ? (action as { minCount: number }).minCount : action.countCounter !== undefined ? countedAmount(state, owner, self, typeof action.count === "number" ? action.count : 1, action.countCounter, srcType) : (typeof action.count === "number" ? action.count : 1)
     // ownHandDiscardMod（BS28-071-2）：手札→トラッシュの枚数は count − 減算で、0 以下なら払えない（Q22641）。count:"all"・downTo は減らさない。
     // 破棄される側が効果の持ち主のときだけ適用する（「自分の手札」）
@@ -679,6 +682,8 @@ function moveOneAtATime(ctx: ActionCtx, action: MoveCards, cands: number[]): voi
             ? sameCostViableCosts(cands.map((k) => zone[k]!), action.count)
             : null
     const srcColors = ctx.srcColors ?? (self ? getCard(self.cardId).colors : ctx.sourceCardId !== undefined ? getCard(ctx.sourceCardId).colors : [])
+    const shinkaRw = state.interactiveTargets && done.length === 0 && effectiveFrom(action) === "hand" && isSummonMove(action) && action.keywordPayRewriteDecided === undefined ? shinkaPayRewrite(state, owner, action) : null
+    if (shinkaRw !== null && moveCardCandidates(state, owner, shinkaRw.rewritten, ctx.targetInstanceId, ctx.sourceCardId ?? self?.cardId, self).some((j) => (action.costBudget === undefined || zoneCardCost(state, shinkaRw.rewritten, pid, zone[j]!) <= action.costBudget) && affordable(state, pid, shinkaRw.rewritten, zone[j]!, viaSoryo(shinkaRw.rewritten), self, srcColors)) && askKeywordSummonPayRewrite(state, owner, self, shinkaRw.key, shinkaRw.rewritten, { ...action, keywordPayRewriteDecided: true as const } as MoveCards)) return
     const choosable = cands.filter(
         (j) =>
             (action.costBudget === undefined || zoneCardCost(state, action, pid, zone[j]!) <= action.costBudget) &&
@@ -1968,33 +1973,8 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
     finish([...picked, ...candidates.reverse().slice(0, count - picked.length)])
 }
 
-const shuffleDeckHandler: ActionHandler<"shuffleDeck"> = (ctx) => {
-    const { state, owner, sourceName } = ctx
-    shuffle(state.players[owner].deck)
-    clearDeckFaceUp(state.players[owner])
-    delete state.players[ctx.opp].peekedOpponentDeckTop
-    log(state, `${sourceName}：${state.players[owner].name}はデッキをシャッフルした。`)
-}
-
-const removeDeckFromGameHandler: ActionHandler<"removeDeckFromGame"> = (ctx) => {
-    const { state, owner, sourceName } = ctx
-    const player = state.players[owner]
-    const n = player.deck.length
-    player.excludedCards.push(...player.deck)
-    player.deck = []
-    clearDeckFaceUp(player)
-    log(state, `${sourceName}：${player.name}はデッキ${n}枚をゲームから取り除いた。`)
-}
-
-const skipDrawStepHandler: ActionHandler<"skipDrawStep"> = (ctx) => {
-    ctx.state.drawStepSkipped = true
-}
-
 const handlers = {
     moveCards: moveCardsHandler,
-    skipDrawStep: skipDrawStepHandler,
-    shuffleDeck: shuffleDeckHandler,
-    removeDeckFromGame: removeDeckFromGameHandler,
 } satisfies Partial<ActionRegistry>
 
 export default handlers

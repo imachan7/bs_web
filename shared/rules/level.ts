@@ -311,6 +311,13 @@ export function battlers(player: BoardPlayer): CardInstance[] {
     return [...player.field.spirits, ...player.field.ultimates]
 }
 
+// 場の個体の種別を読む唯一の入口（#2125 C-8 の前段）。
+// 場の個体について「スピリットか／アルティメットか」を聞く所は、印刷種別を直接読まずここを通す。
+// まるごと置き換え（profileAsGrant）が入ったら、置換はここだけで見る
+export function instKind(inst: CardInstance): CardType {
+    return card(inst.cardId).type
+}
+
 const whileInTegamotoCache = new Map<string, boolean>()
 
 function hasWhileInTegamotoEffect(cardId: string): boolean {

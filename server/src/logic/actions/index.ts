@@ -64,6 +64,7 @@ import tensho from "./tensho"
 import timedEffect from "./timedEffect"
 import trashRecover from "./trashRecover"
 import surchargePay from "./surchargePay"
+import deckActions from "./deckActions"
 import moveCards from "./moveCards"
 import designate from "./designate"
 import token from "./token"
@@ -167,6 +168,7 @@ const ACTION_HANDLERS: ActionRegistry = {
     ...timedEffect,
     ...trashRecover,
     ...surchargePay,
+    ...deckActions,
     ...moveCards,
     ...designate,
     ...token,

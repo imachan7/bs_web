@@ -4,7 +4,7 @@
 // - when:"discardedByHost"：破棄された後に派生効果として解決する（CONFIRMED_RULES §2）
 import { noteCoverage } from "../../../../shared/coverage"
 import { randomId } from "../../../../shared/randomId"
-import { instColors } from "../../../../shared/rules"
+import { instKind, instColors } from "../../../../shared/rules"
 import type { CardInstance, CardType, Color, EffectDef, GameState, PlayerId } from "../../type"
 import type { CollectedTrigger } from "../blockDeclared"
 import { runActionFrame } from "../choice"
@@ -20,7 +20,7 @@ function isHostSpiritEffect(host: CardInstance, self: CardInstance | null, srcTy
         srcType === "spirit" &&
         self !== null &&
         self.instanceId === host.instanceId &&
-        getCard(host.cardId).type === "spirit"
+        instKind(host) === "spirit"
     )
 }
 

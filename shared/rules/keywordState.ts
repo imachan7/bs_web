@@ -1,4 +1,5 @@
 // 盤面の付与効果を考慮したキーワード・系統の判定（shared/rules.ts から分割。判定の規約は shared/rules.ts 冒頭）
+import { instKind } from "./level"
 import { matchingGrandwalkers, referencedNexuses } from "./grandwalker"
 import { KEYWORD_REGISTRY } from "../keywords"
 import { noteCoverage, noteKeyword } from "../coverage"
@@ -156,7 +157,7 @@ export function mustBlockGrantMatches(
     if (effect.phase !== undefined && board.phase !== effect.phase) return false
     if (effect.turn === "own" && ownerPid !== board.turnPlayer) return false
     if (effect.turn === "opponent" && ownerPid === board.turnPlayer) return false
-    if (effect.kinds !== undefined && !effect.kinds.includes(card(target.cardId).type === "ultimate" ? "ultimate" : "spirit")) return false
+    if (effect.kinds !== undefined && !effect.kinds.includes(instKind(target) === "ultimate" ? "ultimate" : "spirit")) return false
     if (effect.combinedBraveColors !== undefined && !combinedBraveColorsOk(board.players[ownerPid], target, effect.combinedBraveColors)) return false
     if (effect.firstAttackOnly && attacksThisTurn !== undefined && attacksThisTurn !== 1) return false
     if (effect.selfOnly === true && source.instanceId !== target.instanceId) return false

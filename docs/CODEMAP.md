@@ -774,6 +774,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `instEffectsSuppressed`（fn）：この個体が「持つ効果すべてを発揮しない」状態か。判定軸は2つ:
 - `instNonContinuousEffectsSuppressed`（fn）：この個体が「誘発・起動・Uトリガーだけを発揮しない」状態か（TimedContent effectsDisabled の exceptContinuous：BS28-082）。
 - `battlers`（fn）：「効果の発生源」をすべて返す器。**フィールドに実在する発生源＋実在しないが効果を出す発生源**の両方を返す。
+- `instKind`（fn）：場の個体の種別を読む唯一の入口（#2125 C-8 の前段）。
 - `effectSources`（fn）
 - `nexusEffectsStopped`（fn）：場のネクサス1つの効果が止められているか。常在効果は effectSources が外すが、誘発・ステップ効果は
 - `nexusEffectsDisabledFor`（fn）
@@ -2558,6 +2559,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/keywords/keywordSummonPayRewrite.ts
 
 - `askKeywordSummonPayRewrite`（fn）：書き換えを聞くべき場面なら確認を出して true（呼び出し側は解決を止める）。
+- `shinkaPayRewrite`（fn）：手札からの【進化】/【超進化】無償召喚を書き換える対象なら { key, rewritten } を返す（CB07-048）
 
 ## server/src/logic/keywords/keywordSummonReport.ts
 
