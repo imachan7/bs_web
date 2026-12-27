@@ -526,6 +526,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
             delete inst.teamsAsContinuous
             delete inst.ultimateSymbolAsContinuous
             delete inst.alsoUltimateSymbolContinuous
+            delete inst.alsoGodSymbolContinuous
             delete inst.symbolsOverrideContinuous
             delete inst.symbolsZeroContinuous
             delete inst.symbolsBorrowedAwayContinuous
@@ -1149,6 +1150,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                             if (!target.colorsAsContinuous.includes(c)) target.colorsAsContinuous.push(c)
                         }
                         if (effect.alsoUltimateSymbol === true) target.alsoUltimateSymbolContinuous = true
+                        if (effect.alsoGodSymbol === true) target.alsoGodSymbolContinuous = true
                     }
                     continue
                 }

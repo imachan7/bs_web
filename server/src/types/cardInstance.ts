@@ -159,6 +159,7 @@ export interface CardInstance {
     nameReplacedContinuous?: string // 継続的な「このスピリットのカード名は〜として扱う」置換（F45-7・BS45-014 Lv2）。元の印刷名ではなくこの名前として扱う
     ultimateSymbolAsContinuous?: Color[] // 究極シンボルを色のシンボルとしても数える（ultimateSymbolAs）。colorsAsContinuous と違い極のシンボルにだけ効く
     alsoUltimateSymbolContinuous?: true // この個体のシンボルを究極シンボルとしても扱う（colorAs.alsoUltimateSymbol。G45-35・BS45-X09）
+    alsoGodSymbolContinuous?: true // この個体のシンボルを神シンボルとしても扱う（colorAs.alsoGodSymbol。FCB08-10・CB08-044）
     colorsAsContinuous?: Color[] // 継続的な「〜の色としても扱う」上書き。EffectModules.refreshLevelAsOverridesが毎回再計算する（百面相のフラットフェイス／妖精ティングリー）
     colorOnlyAsContinuous?: Color[] // 継続的な「色のみ得る」上書き（シンボル色は変えない。colorFromTegamotoBraves・BS39-X04 Q6294）
     colorOverrideContinuous?: Color[] // 継続的な「色とシンボルは◯として扱う」置き換え（colorAs replace:true）。元の色・シンボルを置き換える（BS34-036）

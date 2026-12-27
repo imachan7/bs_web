@@ -365,10 +365,10 @@ export function instanceSymbolCount(inst: CardInstance): number {
     return units.length + (fixed ? 0 : inst.timedExtraSymbols ?? 0)
 }
 
-// 1つのシンボル単位に granted / ultimateAs / alsoUltimate を合成した「満たせる色の集合」（重複除去済み）
-function expandSymbolUnit(u: SymbolMark[], granted: Color[], ultimateAs: Color[], alsoUltimate = false): SymbolMark[] {
+// 1つのシンボル単位に granted / ultimateAs / alsoUltimate / alsoGod を合成した「満たせる色の集合」（重複除去済み）
+function expandSymbolUnit(u: SymbolMark[], granted: Color[], ultimateAs: Color[], alsoUltimate = false, alsoGod = false): SymbolMark[] {
     if (u.length === 1 && u[0] === "ultimate") return ultimateAs.length > 0 ? [...new Set<SymbolMark>(["ultimate", ...ultimateAs])] : ["ultimate"]
-    const extra: SymbolMark[] = alsoUltimate ? [...granted, "ultimate"] : granted
+    const extra: SymbolMark[] = [...granted, ...(alsoUltimate ? ["ultimate" as const] : []), ...(alsoGod ? ["god" as const] : [])]
     return extra.length > 0 ? [...new Set<SymbolMark>([...u, ...extra])] : [...new Set<SymbolMark>(u)]
 }
 
@@ -396,9 +396,10 @@ export function countSymbols(player: BoardPlayer, colors: SymbolMark[], forSummo
         const grantedColors = grantedColorsOf(inst)
         const ultimateAs = effectiveColorOverride(inst) !== undefined ? [] : (inst.ultimateSymbolAsContinuous ?? [])
         const alsoUltimate = effectiveColorOverride(inst) === undefined && inst.alsoUltimateSymbolContinuous === true
+        const alsoGod = effectiveColorOverride(inst) === undefined && inst.alsoGodSymbolContinuous === true
         let matched = false
         for (const u of units) {
-            const eff = expandSymbolUnit(u, grantedColors, ultimateAs, alsoUltimate)
+            const eff = expandSymbolUnit(u, grantedColors, ultimateAs, alsoUltimate, alsoGod)
             if (skipGranted && eff.length > 1) continue
             if (eff.some((sym) => colors.includes(sym))) {
                 count++
@@ -406,7 +407,7 @@ export function countSymbols(player: BoardPlayer, colors: SymbolMark[], forSummo
             }
         }
         if (matched && !fixed && inst.timedExtraSymbols) {
-            const firstEff = units[0] !== undefined ? expandSymbolUnit(units[0], grantedColors, ultimateAs, alsoUltimate) : []
+            const firstEff = units[0] !== undefined ? expandSymbolUnit(units[0], grantedColors, ultimateAs, alsoUltimate, alsoGod) : []
             if (!(skipGranted && firstEff.length > 1)) count += inst.timedExtraSymbols
         }
     }
@@ -427,9 +428,10 @@ export function symbolUnitsForInstance(inst: CardInstance, forSummon: boolean | 
     const granted = grantedColorsOf(inst)
     const ultimateAs = effectiveColorOverride(inst) !== undefined ? [] : (inst.ultimateSymbolAsContinuous ?? [])
     const alsoUltimate = effectiveColorOverride(inst) === undefined && inst.alsoUltimateSymbolContinuous === true
+    const alsoGod = effectiveColorOverride(inst) === undefined && inst.alsoGodSymbolContinuous === true
     const { units: rawUnits, fixed } = symbolUnitsOf(inst, forSummon, summonedCard)
     const extra = fixed ? 0 : inst.timedExtraSymbols ?? 0
-    const units: SymbolMark[][] = rawUnits.map((u) => expandSymbolUnit(u, granted, ultimateAs, alsoUltimate))
+    const units: SymbolMark[][] = rawUnits.map((u) => expandSymbolUnit(u, granted, ultimateAs, alsoUltimate, alsoGod))
     if (units.length > 0) for (let i = 0; i < extra; i++) units.push(units[0]!)
     return units
 }

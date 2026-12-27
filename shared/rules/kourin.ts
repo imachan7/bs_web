@@ -499,13 +499,14 @@ export function kourinCheckCard(
         if (!e || handAvailable < e.discardCount) return false
         return judgeKourinSoul(place, "treatAsPlaced").ok
     }
-    // G46-20：《神煌臨》の創界神コア支払い。
+    // G46-20：《神煌臨》／《檀黎斗神煌臨》（FCB08-11）の創界神コア支払い。
     // 効果で「[ソウルコア]を置かずに／置いたものとして」《煌臨》するときは創界神コアは動かせない（Q1082）。
     // 「[ソウルコア]を使って《煌臨》できない」（BS46-XX01）の間も創界神コアでの《神煌臨》はできる（Q19523）
+    const godNexusName = effect.kourinKind !== "normal" && effect.kourinKind.type === "kuroto" ? effect.kourinKind.nexusNameContains : undefined
     const canGodCore =
         effect.kourinKind !== "normal" &&
         mode.soul === "asPrinted" &&
-        canGodKourinPay(board, pid, cardId, effect.kourinKind.coreTo)
+        canGodKourinPay(board, pid, cardId, effect.kourinKind.coreTo, godNexusName)
 
     const candidates = kourinCandidatePool(board, pid).filter((s) =>
         canKourinOnto(board, pid, cardId, effect, mode, s, opts) &&
@@ -513,7 +514,9 @@ export function kourinCheckCard(
     )
     if (!baseSoul.ok && !canGodCore && candidates.length === 0) {
         return effect.kourinKind !== "normal"
-            ? "[ソウルコア]または創界神ネクサスのコアの条件を満たさないため神煌臨できません"
+            ? effect.kourinKind.type === "kuroto"
+                ? "[ソウルコア]または対象の創界神ネクサスのコアの条件を満たさないため檀黎斗神煌臨できません"
+                : "[ソウルコア]または創界神ネクサスのコアの条件を満たさないため神煌臨できません"
             : "[ソウルコア]の扱いの条件を満たさないため煌臨できません"
     }
     if (targetInstanceId !== undefined) {
@@ -574,10 +577,15 @@ export function kourinCheck(
     }, targetInstanceId)
 }
 
-// 《神煌臨》（G46-20）：コア1個を取れる自分の創界神ネクサス一覧
-export function godKourinSourceGrandwalkers(board: Board, pid: PlayerId): CardInstance[] {
+// 《神煌臨》（G46-20）／《檀黎斗神煌臨》（FCB08-11）：コア1個を取れる自分の創界神ネクサス一覧
+export function godKourinSourceGrandwalkers(board: Board, pid: PlayerId, nexusNameContains?: string): CardInstance[] {
     const player = board.players[pid]
-    return (player.field.grandwalkers ?? []).filter((g) => !isWaiting(g) && grandwalkerTakeableCores(board, pid, g, "ownSpirit", pid) >= 1)
+    return (player.field.grandwalkers ?? []).filter(
+        (g) =>
+            !isWaiting(g) &&
+            (nexusNameContains === undefined || card(g.cardId).name.includes(nexusNameContains)) &&
+            grandwalkerTakeableCores(board, pid, g, "ownSpirit", pid) >= 1,
+    )
 }
 
 // 《神煌臨》（G46-20）：創界神ネクサスのコア1個を置けるスピリット一覧。
@@ -622,8 +630,9 @@ export function canGodKourinPay(
     pid: PlayerId,
     kourinCardId: string,
     coreTo: "ownSpirit" | "anySpirit",
+    nexusNameContains?: string,
 ): boolean {
-    return godKourinSourceGrandwalkers(board, pid).length > 0 && godKourinDestSpirits(board, pid, kourinCardId, coreTo).length > 0
+    return godKourinSourceGrandwalkers(board, pid, nexusNameContains).length > 0 && godKourinDestSpirits(board, pid, kourinCardId, coreTo).length > 0
 }
 
 // 【煌臨中】：煌臨元カードが1枚以上ある間（Q1041）
