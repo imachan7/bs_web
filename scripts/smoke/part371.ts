@@ -36,6 +36,7 @@ const EXPECTED: Record<string, PlayerId | "both"> = {
     attackStepEndPrevented: "p1",
     negateOwnBlockConstraintForPid: "p1",
     noDraw: "p2",
+    noHandGain: "p2", // BSC33-X03（C-18。次の相手ターン）
     noEffectDraw: "p2",
     skipAttackStepNextTurn: "p2",
     noBurstSetForPid: "p2",

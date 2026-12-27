@@ -12,6 +12,7 @@ import { isOnceUsed, markOnceUsed } from "./oncePerTurn"
 import { exhaustSpirit } from "./state/exhaust"
 import { requestCardChoice, requestChoice } from "./targeting"
 import { notifyCardsPutToTrashByEffect } from "./zones/putToTrash"
+import { handGainDenial } from "./handGate"
 
 // targetNegateByHandDiscard の1エントリが、この対象化に効くか（払えるかは見ない）。bySourceType(s) を省くと相手の全種別の効果
 function negateEntryMatches(
@@ -88,6 +89,8 @@ export function tryPayableTargetNegate(
                     .filter(({ id }) => effect.familyFilter === undefined || cardHasFamily(state, targetOwnerPid, getCard(id), effect.familyFilter))
                     .map(({ i }) => i)
                 if (matchingIndices.length < effect.count) continue
+                // 手札を増やせない間は手元を手札に戻して払えない（C-18。対話側の提示も同じ判定で止める）
+                if (handGainDenial(state, { pid: targetOwnerPid, from: "tegamoto", cause: "effect" })) continue
                 if (state.interactiveTargets) {
                     noteMissedPayAsk(`${getCard(source.cardId).name}：${getCard(target.cardId).name}を対象にする効果（${attempt.op}）が払う確認を通らず適用された`)
                     continue
@@ -181,6 +184,7 @@ export function askTargetNegateIfNeeded(
                     .filter(({ id }) => effect.familyFilter === undefined || cardHasFamily(state, targetOwnerPid, getCard(id), effect.familyFilter))
                     .map(({ i }) => i)
                 if (matchingIndices.length < effect.count) continue
+                if (handGainDenial(state, { pid: targetOwnerPid, from: "tegamoto", cause: "effect" })) continue
                 noteCoverage(effect, "targetNegateByTegamotoToHand")
                 requestCardChoice(
                     state,

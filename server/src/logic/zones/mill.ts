@@ -242,7 +242,12 @@ export function millDeck(
             )
             if (intercept && intercept.kind === "onMilledFromDeck" && "interceptBeforeTrash" in intercept) {
                 noteCoverage(intercept, "onMilledFromDeck")
-                if (intercept.toHand) {
+                if (intercept.toHand && handGainDenial(state, { pid, from: "deck", cause: "effect" })) {
+                    // 手札を増やせない間は加えられず、破棄される（C-18）
+                    player.trashCards.push(cardId)
+                    milled.push(cardId)
+                    log(state, `${player.name}は手札を増やせないため、${getCard(cardId).name}を手札に加えられなかった。`)
+                } else if (intercept.toHand) {
                     player.hand.push(cardId)
                     notifyHandGained(state, pid, 1, pid)
                     log(state, `${player.name}は${getCard(cardId).name}の効果で、破棄されずに手札に加えた。`)
@@ -696,7 +701,9 @@ export function resolveMilledFromDeck(
             // （onlyAlsoByUTrigger）でも同じ形で解決する
             if (effect.then === "returnThisToHand") {
                 noteCoverage(effect, "onMilledFromDeck")
-                if (takeFromTrash(state, pid, idx, { effectOf: pid }) !== null) {
+                if (handGainDenial(state, { pid, from: "trash", cause: "effect" })) {
+                    log(state, `${player.name}は手札を増やせないため、${getCard(cardId).name}はトラッシュに残った。`)
+                } else if (takeFromTrash(state, pid, idx, { effectOf: pid }) !== null) {
                     const name = getCard(cardId).name
                     player.hand.push(cardId)
                     log(state, `${player.name}の${name}は、デッキからトラッシュに置かれたため手札に戻った。`)

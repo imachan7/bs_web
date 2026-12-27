@@ -19,6 +19,7 @@ import { attachBrave } from "./brave"
 import { applyFollowBraveOnKeywordSummon } from "./actions/braveActions"
 import { askSummonConditionExhaustChoice, paySummonConditionIgnoreByExhaust, summonConditionExhaustChosenId, summonConditionIgnoreNeedsSoulCore, summonDenial } from "./summonGate"
 import { askEffectUltimateSummonTollChoice, payEffectUltimateSummonToll, type EffectUltimateSummonTollChoice } from "./effectUltimateSummonToll"
+import { handGainDenial } from "./handGate"
 import { askEffectSummonLifeTollChoice, paySummonLifeToll } from "./lifeToll"
 import { fireSummonTrigger, hasGrantedSummonTrigger, summonedByBurst } from "./triggers"
 import type { SummonEffectRef } from "../types/summonEffectRef"
@@ -262,6 +263,7 @@ export function returnTrashOnNameSummoned(
                 trashReturnOnNameSummonedMatches(state, pid, e, summoned, paidCost, event),
         )
         if (!hit) continue
+        if (handGainDenial(state, { pid, from: "trash", cause: "effect" })) continue
         noteCoverage(hit, "trashReturnOnNameSummoned")
         if (hit.optional) {
             optionalEntries.push({ cardId, ...(hit.oncePerTurn ? { onceEffectId: hit.id } : {}) })

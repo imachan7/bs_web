@@ -40,7 +40,7 @@ import { fieldCandidates } from "../../../../shared/rules/targetFilter"
 import { attemptOf, coreCauseOf, normalizeFilter, SELF_REQUIRED } from "./filter"
 import { countedAmount } from "../counted"
 import { redirectReentryId, settleList, settleOne } from "../designation"
-import { recordCores, recordEmptiedSpirits, recordLeftCost, recordMoved, recordMovedSoulCoreToTrash, lastEmptiedSpiritsOf, lastMovedSoulCoreToTrashOf, lastVanishedOf, recordVanished, lastTargetsOf, recordTargets } from "../record"
+import { recordCores, recordEmptiedSpirits, recordGrandwalkerCores, recordLeftCost, recordMoved, recordMovedSoulCoreToTrash, lastEmptiedSpiritsOf, lastMovedSoulCoreToTrashOf, lastVanishedOf, recordVanished, lastTargetsOf, recordTargets } from "../record"
 import { canPayLife, lifeCostQuery, lifeLossAllowed, recordLifeLoss, settleLifeZero } from "../lifeGate"
 import { lifeCoresRedirectDest, lifeSoulInclusionDecision, needsLifeSoulChoice, normalLifeOf, spiritEffectLifeLossBonus, spiritLifeSource, takeLifeCores } from "../lifeCores"
 import { finishHandLifeGuardThenPay, tegamotoLifeDamageGuardDecision, withoutGuardDecided } from "../tegamotoLifeGuard"
@@ -55,7 +55,7 @@ import { zoneCardCostAs } from "../../../../shared/cost"
 import { requestCardChoice } from "../targeting"
 import { resolveDeclaredSpread } from "./removeCoresDeclaredSpread"
 import { takeCoresFromGrandwalker } from "../grandwalker/cores"
-import { grandwalkerTakeableCores } from "../../../../shared/rules/grandwalker"
+import { grandwalkerTakeableCores, matchingGrandwalkers } from "../../../../shared/rules/grandwalker"
 import { askCoreRemoveRedirect, coreRemoveRedirectEffectOf, coreRemoveRedirectHandCandidates } from "../coreRemoveRedirect"
 import { boardResistanceAgainst } from "../../../../shared/rules/resistance"
 
@@ -903,7 +903,7 @@ const resolveOneTarget = (ctx: ActionCtx, action: RemoveCoresAction): void => {
                     queue: rest,
                 },
                 targets: 1,
-            }
+            } as RemoveCoresAction // 内部再開用（repeatByGrandwalkerPay 枝はこの経路に来ない。データ側の併用禁止は型と validate-cards）
             if (applyOne(cur.pid, cur.inst, resume, action.coreRedirect !== undefined && "mode" in action.coreRedirect && action.coreRedirect.mode === "redesignated")) return
             cur = undefined
         }
@@ -970,7 +970,7 @@ const resolveOneTarget = (ctx: ActionCtx, action: RemoveCoresAction): void => {
         if (applyOne(found.pid, found.inst)) return
         if (picks > 1) {
             const { soulChoiceTarget: _answered, floorPayTarget: _answeredFloor, vanishPayTarget: _answeredVanish, ...withoutAnsweredTarget } = action
-            ctx.resolve(continueWith(ctx, { ...withoutAnsweredTarget, targets: picks - 1, excludeIds: [...excludeIds, found.inst.instanceId] }))
+            ctx.resolve(continueWith(ctx, { ...withoutAnsweredTarget, targets: picks - 1, excludeIds: [...excludeIds, found.inst.instanceId] } as RemoveCoresAction))
         }
         return
     }
@@ -1017,7 +1017,7 @@ const resolveOneTarget = (ctx: ActionCtx, action: RemoveCoresAction): void => {
         // 聞いて中断したら、この1体の続きと残りの体数は再開側（targetInstanceId の経路）が引き継ぐ。
         // 先に処理した個体は excludeIds で持ち越して選び直さない
         processed.push(best.inst.instanceId)
-        const resume = { ...action, targets: picks - i, excludeIds: [...excludeIds, ...processed.slice(0, -1)] }
+        const resume = { ...action, targets: picks - i, excludeIds: [...excludeIds, ...processed.slice(0, -1)] } as RemoveCoresAction
         if (applyOne(best.pid, best.inst, resume)) return
     }
 }
@@ -1191,10 +1191,70 @@ function takeOneFromSpirit(ctx: ActionCtx, pid: PlayerId, sp: CardInstance, to: 
     return removeCores(state, pid, sp, 1, cause, includeSoul, undefined, floorPayAnswer, vanishPayAnswer, byKagemushaEffect, onSoulCoreTrashedOf(ctx), soulCore)
 }
 
+
+// C-19（BSC33-X04・Q12305〜Q12307）：repeatByGrandwalkerPay の支払い元候補と払える個数
+function repeatPaySources(ctx: ActionCtx, action: RemoveCoresAction): { inst: CardInstance; takeable: number }[] {
+    const repeat = action.repeatByGrandwalkerPay
+    if (repeat === undefined) return []
+    return matchingGrandwalkers(ctx.state, ctx.owner, repeat.pick).map(({ pid, inst }) => ({
+        inst,
+        takeable: grandwalkerTakeableCores(ctx.state, pid, inst, repeat.to, ctx.owner),
+    }))
+}
+
+// 配分宣言（declared spread 第3段）の直前に、支払い元の配分計画だけを集めてから支払いを適用する。
+// 除去の適用はこの直後に同じ解決の中で続くので、支払いと除去は誘発を挟まず同時になる（Q12305）
+function prepareRepeatPayment(ctx: ActionCtx, action: RemoveCoresAction): RemoveCoresAction | "asked" {
+    const { state, owner, self, sourceName, targetInstanceId } = ctx
+    const repeat = action.repeatByGrandwalkerPay
+    if (repeat === undefined || action.repeatPayApplied === true) return action
+    const paid = action.repeatPaid ?? 0
+    if (paid <= 0) return { ...action, repeatPayApplied: true }
+    const plan: Record<string, number> = { ...(action.repeatPayPlan ?? {}) }
+    // 対話で支払い元を選んだ再入（repeatPayRemaining があるときだけ、選ばれた創界神を1個分として数える）
+    if (action.repeatPayRemaining !== undefined && targetInstanceId !== undefined) {
+        const src = repeatPaySources(ctx, action).find((s) => s.inst.instanceId === targetInstanceId)
+        if (src !== undefined && (plan[targetInstanceId] ?? 0) < src.takeable) {
+            plan[targetInstanceId] = (plan[targetInstanceId] ?? 0) + 1
+        }
+    }
+    let remaining = paid - Object.values(plan).reduce((n, v) => n + v, 0)
+    while (remaining > 0) {
+        const candidates = repeatPaySources(ctx, action).filter((s) => s.takeable - (plan[s.inst.instanceId] ?? 0) > 0)
+        if (candidates.length === 0) break // 宣言後に払えなくなった分は払わず、除去の配分はそのまま解決する（読み。PR質問）
+        if (state.interactiveTargets && candidates.length > 1) {
+            requestChoice(
+                state,
+                owner,
+                `${sourceName}：ボイドに置くコアの支払い元の創界神ネクサスを選んでください（あと${remaining}個）`,
+                candidates.map((s) => s.inst.instanceId),
+                false,
+                continueWith(ctx, { ...action, repeatPayPlan: plan, repeatPayRemaining: remaining }),
+                self,
+                "target",
+            )
+            return "asked"
+        }
+        const picked = candidates[0]!
+        const take = Math.min(remaining, picked.takeable - (plan[picked.inst.instanceId] ?? 0))
+        plan[picked.inst.instanceId] = (plan[picked.inst.instanceId] ?? 0) + take
+        remaining -= take
+    }
+    let moved = 0
+    for (const [instanceId, n] of Object.entries(plan)) {
+        if (n <= 0) continue
+        const gw = state.players[owner].field.grandwalkers.find((g) => g.instanceId === instanceId)
+        if (gw !== undefined) moved += takeCoresFromGrandwalker(state, owner, gw, n, repeat.to, owner, null, sourceName)
+    }
+    recordGrandwalkerCores(state, moved)
+    const { repeatPayRemaining: _r, ...rest } = action
+    return { ...rest, repeatPayPlan: plan, repeatPayApplied: true }
+}
+
 // target:"spread" と downTo（1個ずつ委譲された結果）の共通解決。pids/from/to/filter/leaveAtLeast/chooserは
 // すべて action から都度導出するので、requestChoiceの再入（spreadRemaining/excludeIds）はaction一つで完結する。
 const resolveSpread = (ctx: ActionCtx, action: RemoveCoresAction): void => {
-    const { state, owner, opp, self, sourceName, targetInstanceId } = ctx
+    const { state, owner, opp, self, sourceName, targetInstanceId, chosenOption } = ctx
     const to = action.to ?? "reserve"
     const from = action.from
     const filter = normalizeFilter(ctx, action)
@@ -1213,7 +1273,46 @@ const resolveSpread = (ctx: ActionCtx, action: RemoveCoresAction): void => {
         log(state, `${sourceName}のコア除去：カウントが0のため発動しなかった。`)
         return
     }
-    const totalWanted = count === "all" ? Number.POSITIVE_INFINITY : (count as number)
+    // C-19（BSC33-X04）：支払い個数を先に宣言する（Q12305。対象の配分指定と同時に行う宣言）。
+    // 上限0（払える創界神コアが無い）なら聞かずに0。非対話は、追加で取り除ける分がある範囲だけ自動で払う（読み。PR質問）
+    if (action.repeatByGrandwalkerPay !== undefined && action.repeatPaid === undefined) {
+        const repeat = action.repeatByGrandwalkerPay
+        const payable = repeatPaySources(ctx, action).reduce((n, s) => n + s.takeable, 0)
+        const cap = Math.min(repeat.max, payable)
+        const declared = chosenOption !== undefined && /^\d+個$/.test(chosenOption) ? Number(chosenOption.slice(0, -1)) : undefined
+        if (declared !== undefined) {
+            action = { ...action, repeatPaid: Math.max(0, Math.min(cap, declared)) }
+        } else if (cap <= 0 || spreadCandidatesFor(ctx, pids, from, filter, action.leaveAtLeast, to, action.taxSource).length === 0) {
+            // 払えない／取り除く対象がいないときは宣言を聞かない（対象なし時の読み。PR質問）
+            action = { ...action, repeatPaid: 0 }
+        } else if (state.interactiveTargets) {
+            requestChoice(
+                state,
+                owner,
+                `${sourceName}：創界神ネクサスのコアを何個ボイドに置きますか（置いた1個につき、この効果を1回追加で発揮します）`,
+                [],
+                false,
+                continueWith(ctx, action),
+                self,
+                "option",
+                Array.from({ length: cap + 1 }, (_, i) => `${i}個`),
+            )
+            return
+        } else {
+            const base = typeof action.count === "number" ? action.count : 0
+            const removableTotal = spreadCandidatesFor(ctx, pids, from, filter, action.leaveAtLeast, to, action.taxSource)
+                .reduce((n, c) => n + spreadSourceRemovable(ctx, c, action.leaveAtLeast, to, action.taxSource), 0)
+            const useful = base > 0 ? Math.max(0, Math.ceil((removableTotal - (count as number)) / base)) : 0
+            action = { ...action, repeatPaid: Math.min(cap, useful) }
+        }
+        if ((action.repeatPaid ?? 0) > 0) log(state, `${sourceName}：創界神ネクサスのコア${action.repeatPaid}個をボイドに置くことを宣言し、この効果を${action.repeatPaid}回追加で発揮する。`)
+    }
+    // 【強化】の+1は総量へ一度だけ（読み。PR質問）。基本量は count、追加は count × 支払い個数
+    const totalWanted = count === "all"
+        ? Number.POSITIVE_INFINITY
+        : action.repeatByGrandwalkerPay !== undefined && typeof action.count === "number"
+          ? action.count * (1 + (action.repeatPaid ?? 0)) + ((count as number) - action.count)
+          : (count as number)
 
     // BS47-033（F47-4）：手札に指定し直しのカードがあり剣獣が候補に入る spread は、配分を宣言してから提示する
     const medeiaSpread =
@@ -1228,7 +1327,7 @@ const resolveSpread = (ctx: ActionCtx, action: RemoveCoresAction): void => {
                 .filter((c) => c.pid === opp && c.inst !== undefined)
                 .map((c) => c.inst!.instanceId),
         ).length > 0
-    if (action.declareBeforeRedirect === true || medeiaSpread) {
+    if (action.declareBeforeRedirect === true || medeiaSpread || action.repeatByGrandwalkerPay !== undefined) {
         const removableOf = (c: RemoveSource): number => spreadSourceRemovable(ctx, c, action.leaveAtLeast, to, action.taxSource)
         resolveDeclaredSpread(ctx, action, {
             pids,
@@ -1251,6 +1350,7 @@ const resolveSpread = (ctx: ActionCtx, action: RemoveCoresAction): void => {
             soulFor: (resume, pid, inst, d, amount) => soulFor(ctx, resume, pid, inst, d, amount),
             soulForZone: (resume, pid, kind, choiceId, d, amount) => soulForSource(ctx, resume, pid, { kind, choiceId }, d, amount),
             takesNexus: takesNexusCandidates(from, filter),
+            beforeApply: (a) => prepareRepeatPayment(ctx, a),
         })
         return
     }
@@ -1440,14 +1540,14 @@ const resolveDownTo = (ctx: ActionCtx, action: RemoveCoresAction): void => {
         return
     }
     const { downTo: _downTo, minCount: _minCount, ...rest } = action
-    const spreadAction: RemoveCoresAction = {
+    const spreadAction = {
         ...rest,
         side: pid === owner ? "own" : "opponent",
         target: "spread",
         count: excess,
         chooser: action.chooser ?? "owner",
         kyokaSettled: true, // 余剰分はこの場で算出済み。【強化】の加算対象にしない
-    }
+    } as RemoveCoresAction // downTo 枝に repeatByGrandwalkerPay は書けない（型の never）ので、ここでは通常枝として扱う
     resolveSpread(ctx, spreadAction)
 }
 

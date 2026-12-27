@@ -336,14 +336,22 @@
     "effects": [
       {
         "id": "BSC22-101-e1",
-        "kind": "destroyedCoresPartialToVoid",
+        "kind": "leavingCoresPartial",
         "levels": [
           1,
           2
         ],
         "side": "opponent",
-        "turn": "own",
-        "count": 1
+        "phaseTurn": {
+          "turn": "own"
+        },
+        "kinds": [
+          "spirit"
+        ],
+        "scope": "perSpirit",
+        "count": 1,
+        "leave": "destroyed",
+        "dest": "void"
       },
       {
         "id": "BSC22-101-e2",

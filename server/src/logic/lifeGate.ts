@@ -13,6 +13,8 @@ import { tryOwnLifeFloorByCost } from "./EffectModules"
 import { refreshLevelAsOverrides } from "./state/continuous"
 import { notifyHandGained } from "./fieldEventTriggers"
 import { onDeckRemoveTop } from "./zones/deckFaceUp"
+import { handGainDenial } from "./handGate"
+import { notifyCardsPutToTrashByEffect } from "./zones/putToTrash"
 
 export { lifeLossAllowed }
 export type { LifeLossQuery }
@@ -122,8 +124,18 @@ export function tryLifeLossRevealGuard(state: GameState, targetPid: PlayerId, ac
             onDeckRemoveTop(player, 1)
             const revealedCard = getCard(revealedId)
             const matched = matchesPick(revealedId, effect.pick, zoneCardCostAs(state, targetPid, revealedCard, "deck"), source.cardId, state, targetPid)
-            player.hand.push(revealedId)
             const srcCard = getCard(source.cardId)
+            // 手札を増やせない間はオープンしても加えられず、残ったカードとして破棄する（C-18・Q12304 の読み）
+            if (handGainDenial(state, { pid: targetPid, from: "revealed", cause: "effect", srcColors: srcCard.colors })) {
+                player.trashCards.push(revealedId)
+                notifyCardsPutToTrashByEffect(state, targetPid, [{ cardId: revealedId, from: "revealed" }])
+                log(
+                    state,
+                    `${srcCard.name}：デッキの上から「${revealedCard.name}」をオープンしたが、手札を増やせないため破棄した。${matched ? `${player.name}のライフは減らない。` : ""}`,
+                )
+                return matched
+            }
+            player.hand.push(revealedId)
             log(
                 state,
                 `${srcCard.name}：デッキの上から「${revealedCard.name}」をオープンし手札に加えた。${matched ? `${player.name}のライフは減らない。` : ""}`,
