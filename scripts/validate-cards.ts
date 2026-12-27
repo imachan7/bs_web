@@ -2131,6 +2131,19 @@ function checkInnerDiscriminators(c: CardData, add: (cardId: string, message: st
                 add(c.cardId, `${effectId} の leavingCoresPartial.kinds は ["spirit"] か ["spirit","ultimate"]`)
             }
         }
+        // C-8：profileAsGrant は欄を全部必須にする（欠けた欄が印刷値のまま残る形を書けなくする）
+        if (kind === "profileAsGrant") {
+            const profile = obj["profile"] as Record<string, unknown> | undefined
+            if (obj["target"] !== "opponentAll" || JSON.stringify(obj["kinds"]) !== JSON.stringify(["spirit", "ultimate"]) || obj["effectsDisabled"] !== true) {
+                add(c.cardId, `${effectId} の profileAsGrant は target:"opponentAll"・kinds:["spirit","ultimate"]・effectsDisabled:true が要る（C-8）`)
+            }
+            for (const field of ["kind", "colors", "cost", "name", "families", "levels", "symbols"]) {
+                if (profile?.[field] === undefined) add(c.cardId, `${effectId} の profileAsGrant.profile.${field} が無い（C-8。欄は全部必須）`)
+            }
+            if (!Array.isArray(profile?.["levels"]) || (profile["levels"] as unknown[]).length === 0) {
+                add(c.cardId, `${effectId} の profileAsGrant.profile.levels は1つ以上要る（C-8）`)
+            }
+        }
         // C-16：alsoFrom:"burst" は発動中バースト自身＋手札の同時無償召喚だけ。
         // picks・side 等を併用するとバースト候補だけ無言で範囲がずれるので書けなくする
         if (obj["type"] === "moveCards" && obj["alsoFrom"] === "burst") {
