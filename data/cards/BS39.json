@@ -1678,6 +1678,7 @@
       {
         "id": "BS39-017-e1",
         "kind": "symbolWhenSummoning",
+        "on": ["summon"],
         "levels": [
           1,
           2
@@ -6184,6 +6185,7 @@
           "selfHasSoulCore": true
         },
         "summonReductionOnly": true,
+        "on": ["summon"],
         "summonedPick": {
           "cardType": [
             "spirit",

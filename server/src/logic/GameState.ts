@@ -5,6 +5,7 @@ import { deckFaceUpEntries, onDeckRemoveAt, onDeckRemoveTop } from "./zones/deck
 import { recordEffectDraw } from "./effectDrawStreak"
 import { keepSlotOnChoice, keepSlotOnFrame } from "./magic/slot"
 import { isGrantedEffectStillActive } from "./keywords/souha"
+import { isSelfEntryStillActive } from "./entryBinding"
 import { currentRecordScope } from "./record"
 import { costRemovalAllowedOn, costSpendableOn } from "./coreGate"
 import { summonConditionIgnoreNeedsSoulCore, summonConditionMet } from "./summonGate"
@@ -835,6 +836,7 @@ export function resolveBattleEndActions(state: GameState): void {
         if (state.winner) break
         if (r.onlyIfBlocked && state.battle?.blockerInstanceId == null) continue
         if (r.grantSource !== undefined && !isGrantedEffectStillActive(state, r.ownerPid, r.selfInstanceId, r.grantSource)) continue
+        if (r.selfEntrySource !== undefined && !isSelfEntryStillActive(state, r.ownerPid, r.selfEntrySource)) continue
         resolveAction(state, r.ownerPid, (r.selfInstanceId !== undefined ? findInstanceAnywhere(state, r.selfInstanceId) : undefined) ?? null, r.action, undefined, undefined, undefined, undefined, undefined, r.sourceCardId)
         // 予約の解決が選択待ちで止まったら（分離した分身にコアを置く選ぶなど）、残りは同じ段の続きで解決する
         if (state.pendingChoice) {

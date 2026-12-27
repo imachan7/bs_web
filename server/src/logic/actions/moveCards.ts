@@ -40,7 +40,7 @@ import { noteCoverage } from "../../../../shared/coverage"
 import { ownHandDiscardModFor } from "./drawDiscard"
 import { cardNameIs, matchesTarget } from "../../../../shared/rules/targetFilter"
 import type { ResolvedTargetFilter } from "../../type"
-import { lastMovedCount, lastMovedOf, recordMoved } from "../record"
+import { lastLeftCostOf, lastMovedCount, lastMovedOf, recordMoved } from "../record"
 import { fieldMagicCandidates, moveFromFieldMagic } from "../zones/fieldMagic"
 import { moveCardsPicksCandidates, moveWithPicks } from "./moveCardsPicks"
 import { keywordRevealRestMod, summonExhaustedAfterMods } from "../keywords/keywordReveal"
@@ -194,7 +194,15 @@ export function moveCardCandidates(state: GameState, owner: PlayerId, action: Mo
     // トラッシュのカード名は trashNameAs の別名でも一致する。
     // ゾーンにあるスピリットカードに付いた「カード名に『◯◯』が入っているものとして扱う」
     // （BS29-068 の nameAsGrant includeZones）でも一致する
-    const { name, nameIncludes, ...pickRest } = action.pick ?? {}
+    const { name, nameIncludes, costEqualsLastDestroyedPlus, ...pickBase } = action.pick ?? {}
+    let pickRest: CardPick = pickBase
+    if (costEqualsLastDestroyedPlus !== undefined) {
+        const lastDestroyedIds = lastMovedOf(state)
+        const lastId = lastDestroyedIds[lastDestroyedIds.length - 1]
+        if (lastId === undefined) return []
+        const lastCost = lastLeftCostOf(state, lastId) ?? getCard(lastId).cost
+        pickRest = { ...pickBase, cost: lastCost + costEqualsLastDestroyedPlus }
+    }
     const nameNeedles = nameIncludes === undefined ? undefined : Array.isArray(nameIncludes) ? nameIncludes : [nameIncludes]
     const nameOk = (id: string): boolean => {
         if (name !== undefined) {

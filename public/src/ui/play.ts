@@ -2,6 +2,7 @@
 import { nexusKindRules } from "../../../shared/rules/grandwalker"
 import type { CardData, GameAction, GameView, PaySource } from "../../../server/src/type"
 import { accelOf, battlers, ownHandKeyword, onlyColors, magicEffectsOf } from "../../../shared/rules"
+import { isChangeEntry } from "../../../shared/rules/targetFilter"
 import { handUsageOptions, handUseDenialReason, tegamotoUsageOptions, trashKourinOptions, type HandUsageOption } from "../../../shared/rules/handUsage"
 import type { SummonMode } from "../../../shared/rules/summonModes"
 import { magicUseTiming } from "../../../shared/magicTiming"
@@ -591,7 +592,7 @@ export function onHandAbilityClick(handIndex: number, effectId: string): void {
         accelOf(view, view.you, cardId, "hand").find((e) => e.id === effectId) ??
         card.effects.find((e) => e.kind === "handActivated" && e.id === effectId)
     if (effect && effect.kind === "handActivated" && "pay" in effect.cost) {
-        const cost = handAbilityEffectiveCost(view, view.you, effect.cost.pay, effect.cost.reduction, card, "hand")
+        const cost = handAbilityEffectiveCost(view, view.you, effect.cost.pay, effect.cost.reduction, card, "hand", isChangeEntry(effect) ? "change" : "accel")
         ui.targeting = null
         ui.awakenTarget = null
         ui.battleSwapSummon = null

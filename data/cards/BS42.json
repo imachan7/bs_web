@@ -3594,6 +3594,7 @@
       {
         "id": "BS42-038-e1",
         "kind": "symbolWhenSummoning",
+        "on": ["summon"],
         "levels": [
           1,
           2
@@ -7948,6 +7949,7 @@
       {
         "id": "BS42-081-e1",
         "kind": "symbolWhenSummoning",
+        "on": ["summon"],
         "levels": [
           1,
           2
@@ -11437,6 +11439,7 @@
       {
         "id": "BS42-X02-e2",
         "kind": "accelCostMod",
+        "keyword": "accel",
         "levels": [
           1,
           2,

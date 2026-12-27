@@ -636,6 +636,7 @@
       {
         "id": "BS44-023-e1",
         "kind": "symbolWhenSummoning",
+        "on": ["summon"],
         "levels": [
           1,
           2,

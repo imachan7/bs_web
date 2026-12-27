@@ -17,6 +17,69 @@ import { canPayFreeSummonSurcharge } from "./summonSurcharge"
 import { availableReplacedLifeCores, finishReplacedLifeLoss, hasVoidCoreFromLife, takeReplacedVoidCores } from "./voidCoreReplace"
 import { normalTrashOf } from "./soulCore"
 import { trashUnderCards } from "./zones/underCards"
+import { isOnceNameUsed, markOnceNameUsed } from "./oncePerTurn"
+import { canPayLife, lifeCostQuery, recordLifeLoss, settleLifeZero } from "./lifeGate"
+import { fireLifeLostTriggers } from "./lifeReducedTriggers"
+import { normalLifeOf, takeLifeCores } from "./lifeCores"
+
+type ReviveDef = Extract<EffectDef, { kind: "reviveOnDestroy" }>
+
+// oncePerTurn（BS06）／onceScope:"name"（BS43-X05）／limit(per:"turn"|"game")（CB06-019・041・CP02）の上限判定と加算
+export function reviveLimitBlocked(state: GameState, ownerPid: PlayerId, effect: ReviveDef, sourceInst: CardInstance): boolean {
+    if (effect.oncePerTurn === true) {
+        if (effect.onceScope === "name") return isOnceNameUsed(state, ownerPid, sourceInst.cardId, effect.id)
+        return sourceInst.reviveOnDestroyUsedTurn === state.turn
+    }
+    if (effect.limit !== undefined) {
+        if (effect.limit.per === "turn") {
+            const rec = sourceInst.reviveOnDestroyUsedCount
+            return rec !== undefined && rec.turn === state.turn && rec.count >= effect.limit.count
+        }
+        return (state.players[ownerPid].reviveOnDestroyGameCounts?.[effect.id] ?? 0) >= effect.limit.count
+    }
+    return false
+}
+
+export function markReviveLimitUsed(state: GameState, ownerPid: PlayerId, effect: ReviveDef, sourceInst: CardInstance): void {
+    if (effect.oncePerTurn === true) {
+        if (effect.onceScope === "name") markOnceNameUsed(state, ownerPid, sourceInst.cardId, effect.id)
+        else sourceInst.reviveOnDestroyUsedTurn = state.turn
+        return
+    }
+    if (effect.limit !== undefined) {
+        if (effect.limit.per === "turn") {
+            const rec = sourceInst.reviveOnDestroyUsedCount
+            sourceInst.reviveOnDestroyUsedCount = rec !== undefined && rec.turn === state.turn ? { turn: state.turn, count: rec.count + 1 } : { turn: state.turn, count: 1 }
+        } else {
+            const player = state.players[ownerPid]
+            const prev = player.reviveOnDestroyGameCounts?.[effect.id] ?? 0
+            player.reviveOnDestroyGameCounts = { ...(player.reviveOnDestroyGameCounts ?? {}), [effect.id]: prev + 1 }
+        }
+    }
+}
+
+// cost.opponentLifeOneToVoid の支払い可否と支払い本体（CB06-041 Q13351。[ソウルコア]はボイドに置けないため通常コアのみ）
+export function canPayOpponentLifeOneToVoid(state: GameState, ownerPid: PlayerId, inst: CardInstance): string | null {
+    const oppPid = opponentOf(ownerPid)
+    if (normalLifeOf(state, oppPid) < 1) return "相手のライフにボイドへ置けるコアがない"
+    if (!canPayLife(state, lifeCostQuery(oppPid, 1, inst, ownerPid))) return "相手のライフを減らせない"
+    return null
+}
+
+export function payOpponentLifeOneToVoid(state: GameState, ownerPid: PlayerId, inst: CardInstance): boolean {
+    const oppPid = opponentOf(ownerPid)
+    const oppPlayer = state.players[oppPid]
+    if (normalLifeOf(state, oppPid) < 1) return false
+    if (!canPayLife(state, lifeCostQuery(oppPid, 1, inst, ownerPid))) return false
+    const { taken } = takeLifeCores(state, oppPid, 1, "void")
+    if (taken < 1) return false
+    recordLifeLoss(state, oppPid, taken, inst, "cost")
+    log(state, `${oppPlayer.name}はライフのコア${taken}個をボイドに置いた。（残りライフ${oppPlayer.life}）`)
+    if (settleLifeZero(state, oppPid) !== "lost") {
+        fireLifeLostTriggers(state, oppPid, { lifeReduced: taken, lifeLossCause: { pid: ownerPid, kind: "effect", sourceType: getCard(inst.cardId).type } }, "ownFirst")
+    }
+    return true
+}
 
 // cost.discardUnderOne の支払い可否と支払い本体（revive.ts と bounceStayChoice.ts で共用）
 export function canPayDiscardUnderOne(inst: CardInstance): string | null {

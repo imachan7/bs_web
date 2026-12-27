@@ -26,7 +26,7 @@ import { currentLevel, draw, findInstanceAnywhere, getCard, log, opponentOf, pus
 import { soulCoreOnInstance, moveSoulCore, wouldDeplete } from "./soulCore"
 import { instanceHasSoulCore } from "../../../shared/rules/soulCore"
 import { getAllFamilies, resolveAction } from "./EffectModules"
-import { destroyDenial, hasIndestructibleConstraint } from "./destroyGate"
+import { destroyDenial, hasIndestructibleConstraint, matchesDestroyedCoresRedirect } from "./destroyGate"
 
 import { eventBurstsFrame, fireBurstsForCheck, fireEventBursts } from "./keywords/burst"
 import type { CollectedTrigger } from "./blockDeclared"
@@ -1282,13 +1282,7 @@ export function commitPendingDestruction(
     // 行き先を変える一時の効果が複数あれば、最後に発揮したものが優先（矛盾する効果は後から発揮した効果が優先。issue #571・公式回答）
     const redirectEntry = timedRecordsFor(state, ownerPid)
         .flatMap((r) =>
-            r.content.flatMap((c) =>
-                c.type === "destroyedCoresTo" &&
-                (!c.byBattle || commitContext?.battle !== undefined) &&
-                (!c.renjinOnly || (commitContext?.battle?.renjin === true && r.sourceInstanceId !== undefined && commitContext?.battleOpponent?.instanceId === r.sourceInstanceId))
-                    ? [c]
-                    : [],
-            ),
+            r.content.flatMap((c) => (c.type === "destroyedCoresTo" && matchesDestroyedCoresRedirect(state, inst, isVanish, commitContext, r.sourceInstanceId, c) ? [c] : [])),
         )
         .at(-1)
     // soleOnly：効果の持ち主側のバトル中のスピリットが同じ破壊バッチにいる（または既に場にいない）なら相打ちなので適用しない

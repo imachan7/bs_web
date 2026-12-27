@@ -538,29 +538,46 @@ function trashReturnFrame(state: GameState, e: TrashReturn): ResumeFrame {
     }
 }
 
-// ターンプレイヤーのトラッシュから、『自分のエンドステップ』に召喚できるカードを集める（kind:"trashSummonAtEndStep"）。
+// トラッシュから、エンドステップに召喚できるカードを集める（kind:"trashSummonAtEndStep"）。
+// turn:"own" はターンプレイヤーのみ、turn:"both" は両陣営（CB06-065）。
 // ステップ開始時点でトラッシュにある枚数ぶん（Q4750：エンドステップの途中でトラッシュに来たものは集まらない）
 function collectTrashSummons(state: GameState): StepFiring[] {
-    const pid = state.turnPlayer
-    return state.players[pid].trashCards
-        .map((cardId) => (cardId !== undefined && !trashCardEffectsDisabled(state, cardId, pid) && getCard(cardId).effects.some((x) => x.kind === "trashSummonAtEndStep") ? { kind: "trashSummon" as const, pid, cardId } : null))
-        .filter((x): x is TrashSummon => x !== null)
+    const out: TrashSummon[] = []
+    for (const pid of [state.turnPlayer, opponentOf(state.turnPlayer)] as PlayerId[]) {
+        for (const cardId of state.players[pid].trashCards) {
+            if (cardId === undefined || trashCardEffectsDisabled(state, cardId, pid)) continue
+            if (getCard(cardId).effects.some((x) => x.kind === "trashSummonAtEndStep" && (x.turn === "both" || pid === state.turnPlayer))) {
+                out.push({ kind: "trashSummon", pid, cardId })
+            }
+        }
+    }
+    return out
 }
 
-// 召喚の発生源はトラッシュのカード自身（sourceCardId）。通常のコストを払う（Q4749）ので moveCards pay:"cost" に任せる
+// 召喚の発生源はトラッシュのカード自身（sourceCardId）。pay 未指定は通常のコストを払う（Q4749）
+function trashSummonAction(cardName: string, pay: import("../type").EffectPay): EffectAction {
+    return pay === "free"
+        ? { type: "moveCards", from: "trash", dest: "summon", pay: "free", count: 1, pick: { nameIncludes: cardName } }
+        : { type: "moveCards", from: "trash", dest: "summon", pay, count: 1, pick: { nameIncludes: cardName } }
+}
+
 function resolveTrashSummon(state: GameState, e: TrashSummon): void {
     const card = getCard(e.cardId)
-    noteCoverage(card.effects.find((x) => x.kind === "trashSummonAtEndStep"), "trashSummonAtEndStep")
+    const def = card.effects.find((x) => x.kind === "trashSummonAtEndStep")
+    noteCoverage(def, "trashSummonAtEndStep")
+    const pay = def?.kind === "trashSummonAtEndStep" && def.pay !== undefined ? def.pay : "cost"
     log(state, `${state.players[e.pid].name}の${card.name}の効果が発動した。（${STEP_LABELS.end}）`)
-    resolveAction(state, e.pid, null, { type: "moveCards", from: "trash", dest: "summon", pay: "cost", count: 1, pick: { nameIncludes: card.name } }, undefined, card.colors, card.type, undefined, undefined, e.cardId)
+    resolveAction(state, e.pid, null, trashSummonAction(card.name, pay), undefined, card.colors, card.type, undefined, undefined, e.cardId)
 }
 
 function trashSummonFrame(state: GameState, e: TrashSummon): ResumeFrame {
     const card = getCard(e.cardId)
+    const def = card.effects.find((x) => x.kind === "trashSummonAtEndStep")
+    const pay = def?.kind === "trashSummonAtEndStep" && def.pay !== undefined ? def.pay : "cost"
     return {
         kind: "action",
         selfInstanceId: null,
-        action: { type: "moveCards", from: "trash", dest: "summon", pay: "cost", count: 1, pick: { nameIncludes: card.name } },
+        action: trashSummonAction(card.name, pay),
         actorPid: e.pid,
         waitingEvent: null,
         sourceType: card.type,

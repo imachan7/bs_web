@@ -36,6 +36,7 @@
    {
     "id": "BS29-022-e1",
     "kind": "symbolWhenSummoning",
+    "on": ["summon"],
     "levels": [
      1,
      2
@@ -96,6 +97,7 @@
    {
     "id": "BS29-029-e1",
     "kind": "symbolWhenSummoning",
+    "on": ["summon"],
     "levels": [
      1,
      2
@@ -168,6 +170,7 @@
    {
     "id": "BS29-056-e1",
     "kind": "symbolWhenSummoning",
+    "on": ["summon"],
     "levels": [
      1
     ],
@@ -366,6 +369,7 @@
    {
     "id": "BS29-058-e1",
     "kind": "symbolWhenSummoning",
+    "on": ["summon"],
     "levels": [
      1
     ],

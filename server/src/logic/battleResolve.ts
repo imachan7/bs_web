@@ -572,6 +572,7 @@ export function resolveDirectedBlock(state: GameState): void {
     }
     const validIds = [id, coId].filter(isTargetValid)
     if (validIds.length > 0 && attacker && !instEffectsSuppressed(attacker) && levelOk) {
+        if (state.battle) state.battle.directedBlockerIds = [...validIds]
         // ブロックが成立した時点（ブロック宣言時の誘発より前）で記録する。誘発の中で指定先が
         // 破壊・消滅しても、バトル相手として数えられるように（#1343）
         if (leftEffectId !== undefined && state.battle) {

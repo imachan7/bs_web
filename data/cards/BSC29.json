@@ -1246,6 +1246,7 @@
         "target": "self",
         "count": 2,
         "summonReductionOnly": true,
+        "on": ["summon"],
         "designatedColorOnSummon": true,
         "summonedPick": {
           "cardType": "spirit",

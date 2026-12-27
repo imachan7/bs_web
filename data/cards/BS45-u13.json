@@ -617,6 +617,7 @@
       {
         "id": "BS45-RV005-e2",
         "kind": "symbolWhenSummoning",
+        "on": ["summon"],
         "levels": [
           1,
           2
