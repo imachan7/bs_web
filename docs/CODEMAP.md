@@ -3032,6 +3032,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `lastTargetsOf`（fn）
 - `recordSummoned`（fn）：直前に効果で召喚した個体（instanceId。kourinByEffect target:"lastSummoned" 用。BS41-CP08）
 - `lastSummonedOf`（fn）
+- `recordBurstSummoned`（fn）：同じ効果で召喚した発動中バーストのカード自身（C-16）。召喚しなかった効果では記録が無い
+- `lastBurstSummonedOf`（fn）
+- `recordSummonedBatch`（fn）：同時召喚した全員を lastSummoned に残す（C-16。配置だけの個体は召喚ではないので除く）
+- `clearEffectRecords`（fn）：効果が解決しきったときに、直前効果の記録をまとめて消す（枠の無い効果どうしで読み合わないため）
 - `recordLifeLost`（fn）
 - `recordDeferredMilled`（fn）：deferMilledTriggers（SD39-X01 Q16872）：破棄されたカード自身の効果を後続アクションまで後回しにする記録
 - `takeDeferredMilled`（fn）

@@ -11,7 +11,7 @@ import { summonVoidToll } from "../../../shared/rules/summonToll"
 import { grandwalkerPaySources, isEffectPayPaid, isEffectPayReducible, resolveEffectPay } from "../../../shared/rules/effectPay"
 import { suppressionContextFromEffect } from "../../../shared/rules/summonSuppression"
 import { recordTimed, refreshLevelAsOverrides } from "./state/continuous"
-import { currentRecordScope, lastMovedCount, recordSummoned } from "./record"
+import { currentRecordScope, lastMovedCount, recordSummoned, recordSummonedBatch } from "./record"
 import { settleRuleProcessing } from "./ruleProcessing"
 import type { BraveCombineChoice, SummonConditionExhaustChoice, CardData, CardInstance, Color, EffectAction, EffectDefTrigger, EffectPay, GameState, KeywordResolvedRecord, PaySource, PlayerId } from "../type"
 import { askBraveCombineChoice, braveChoiceHostId } from "./braveCombineChoice"
@@ -422,14 +422,12 @@ function resolveFreeSummonWindowItems(state: GameState, items: CollectedTrigger[
     }
 }
 
-// 全員を場に出し終えたら、それぞれの召喚時効果をターンプレイヤーが選んだ順に発揮する。
-// 2体以上なら《神託》はここで1回だけ集め、各体の手順には集めさせない（Q627）
+// 全員を場に出し終えたら召喚時効果をターンプレイヤーが選んだ順に発揮する。2体以上なら《神託》はここで1回だけ集める（Q627）
 export function flushSummonBatch(state: GameState, pid: PlayerId): void {
     const entries = state.summonBatch
     delete state.summonBatch
     if (!entries || entries.length === 0) return
-    // 同時召喚した全員を lastSummoned に残す（C-16。settleDerived の派生で枠が変わっても、この効果の枠に残る）
-    recordSummoned(state, entries.filter((e) => e.only !== "deploy").map((e) => e.instanceId))
+    recordSummonedBatch(state, entries) // 同時召喚の全員を記録（C-16）
     const player = state.players[pid]
     const together = entries.length >= 2 || entries[0]!.only === "oracle"
     const deployed = entries.filter((e) => e.only === "deploy").map((e) => e.instanceId)
