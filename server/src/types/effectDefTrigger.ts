@@ -43,8 +43,9 @@ export type EffectDefTrigger =
       }
     | {
           id: string
-          kind: "trashReturnAtStep" // トラッシュにある間、持ち主の指定ステップ開始時に自動で手札へ戻る
-          step: "start" | "end" | "attack" // 戻るステップ（"start"＝自分のスタートステップ、"end"＝自分のエンドステップ、"attack"＝自分のアタックステップ開始時）
+          kind: "trashReturnAtStep" // トラッシュにある間、指定ステップ開始時に自動で手札へ戻る（ステップ開始時点でトラッシュにあるものだけ。Q18393）
+          step: "start" | "end" | "attack" // 戻るステップ
+          turn: "own" | "both" // 必須："own"＝持ち主の『自分の〜ステップ』、"both"＝『お互いの〜ステップ』（PB18-U05）
           maxCount?: number // cardIdごとの1ターンの上限枚数
           oncePerTurnByName?: true // カード名ごとにターン1回（同名別版も候補に含め、複数枚あれば持ち主が1枚選ぶ。Q26143）
           condition?: { soulCoreIn: SoulCoreZoneCond } | { ownSpiritMatches: ResolvedTargetFilter } // あれば集める時点で条件を満たすときだけ戻る（BS34-080-1・BS35-094-1）

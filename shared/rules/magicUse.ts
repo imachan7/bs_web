@@ -133,7 +133,8 @@ export function magicFreeUseCandidates(
             effectMagicUseDenial(board, owner, cardData, timing, undefined, fromHand) === null &&
             canPayMagicFreeUseSurcharge(board, owner, cardData) &&
             (action.colorFilter === undefined || cardData.colors.includes(action.colorFilter)) &&
-            (action.familyFilter === undefined || cardHasFamily(board, owner, cardData, action.familyFilter))
+            (action.familyFilter === undefined || cardHasFamily(board, owner, cardData, action.familyFilter)) &&
+            (action.typeTag === undefined || (cardData.typeTags ?? []).includes(action.typeTag))
         )
     }
     const hand = (player.hand ?? [])

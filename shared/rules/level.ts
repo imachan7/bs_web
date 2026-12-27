@@ -252,8 +252,8 @@ export function hasBurstReturnToHandOnSelfDiscard(cardId: string): boolean {
     return true
 }
 
-export function isTrashReturnAtStep(cardId: string, step: "start" | "end" | "attack" = "end"): boolean {
-    return card(cardId).effects.some((e) => e.kind === "trashReturnAtStep" && e.step === step)
+export function isTrashReturnAtStep(cardId: string, step: "start" | "end" | "attack" = "end", isTurnPlayer = true): boolean {
+    return card(cardId).effects.some((e) => e.kind === "trashReturnAtStep" && e.step === step && (e.turn === "both" || isTurnPlayer))
 }
 
 // インスタンス単位のバニラ判定：カード静的（効果テキストが空）‖ 継続付与された「バニラとしても扱う」
@@ -596,6 +596,17 @@ export function cardColorsInZone(cardData: CardData, zone?: "hand" | "other"): C
     return cardData.colors
 }
 
+// 色数の下限（「N色以上」）と1色だけ（「赤1色」）の述語。場の個体（instColors）・
+// ゾーンのカード（cardColorsInZone）・合体条件で同じ判定を使う（FP18-6・FP18-8）
+export function hasAtLeastColors(colors: Color[], min: number): boolean {
+    return colors.length >= min
+}
+
+export function isOnlyColor(colors: Color[], allowed: Color | Color[]): boolean {
+    const list = Array.isArray(allowed) ? allowed : [allowed]
+    return colors.length === 1 && list.includes(colors[0]!)
+}
+
 // 召喚するカードが pick（種別・系統・コスト・色・名前・チーム等）に合うか（カード静的な判定）。
 // symbolWhenSummoning の pick（shared/cost.ts）と symbolFix の summonedPick（shared/rules/symbols.ts の
 // 刻印の照合。BS30-068-1）が共用する。symbols.ts が既にこのファイルを読むので、ここに置いても
@@ -609,6 +620,9 @@ export function cardMatchesSummonPick(c: CardData, pick: CardPick, board?: Board
     }
     if (pick.cost !== undefined && !matchesCostFilter(c.cost, typeof pick.cost === "number" ? { min: pick.cost, max: pick.cost } : pick.cost)) return false
     if (pick.color !== undefined && !([] as Color[]).concat(pick.color).some((col) => cardHasColor(c, col))) return false
+    if (pick.minColors !== undefined && !hasAtLeastColors(cardColorsInZone(c), pick.minColors)) return false
+    if (pick.onlyColor !== undefined && !isOnlyColor(cardColorsInZone(c), pick.onlyColor)) return false
+    if (pick.allColors !== undefined && !pick.allColors.every((col) => cardColorsInZone(c).includes(col))) return false
     if (pick.name !== undefined && c.name !== pick.name) return false
     if (pick.nameIncludes !== undefined && !([] as string[]).concat(pick.nameIncludes).some((n) => c.name.includes(n))) return false
     if (pick.team !== undefined && !([] as string[]).concat(pick.team).some((t) => cardHasTeam(c, t))) return false
@@ -1071,6 +1085,7 @@ function matchesBraveConditionDef(
         if (t.minSymbols !== undefined && instanceSymbolCount(host) < t.minSymbols) return false
         if (t.symbolColor !== undefined && !instanceSymbolUnits(host).some((u) => u.includes(t.symbolColor!))) return false
         if (t.color !== undefined && !instColors(host).includes(t.color)) return false
+        if (t.onlyColor !== undefined && !isOnlyColor(instColors(host), t.onlyColor)) return false
         if (t.cardName !== undefined && !cardNameContains(host, t.cardName)) return false
         // 「合体条件：効果の記述を持たない」（BS10 の18枚中6枚）。
         // 継続付与の「バニラとしても扱う」（BS04スイッチヒッター）も見る instIsVanilla を通す

@@ -13,6 +13,7 @@ export type CardPick = {
     color?: Color | Color[]
     allColors?: Color[] // 配列内の色をすべて持つ（多色・6色。CB05-057 Q26265・CB05-059）
     onlyColor?: Color[]
+    minColors?: number // 色数の下限（「2色以上のスピリットカード」。6色も含む。P18-04・Q18109。TargetFilter.minColors と同名・同判定）
     anyOf?: CardPick[]
     noBurst?: true
     hasWhileCombined?: true

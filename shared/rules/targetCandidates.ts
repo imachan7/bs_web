@@ -13,7 +13,8 @@ import { activeConstraints, hasDestroyImmunity, hasGlobalConstraint, hasTimedEff
 import { autoPayPlan } from "./coreGate"
 import { entryActive } from "./effectStop"
 import { kyokaBonus } from "./kyoka"
-import { battlers, bravesOf, currentLevel, displayLevel, effectSources, instHasColor } from "./level"
+import { battlers, bravesOf, currentLevel, displayLevel, effectSources, instBaseCost, instCostWithoutBraves, instHasColor } from "./level"
+import { instanceSymbolCount } from "./symbols"
 import { matchesFamilyFilter } from "./keywordState"
 import { boardResistanceAgainst, effectSourceTypeMatches, hasNexusEffectImmunity, type EffectAttempt, type Resistance } from "./resistance"
 import { effectiveBp } from "./bp"
@@ -365,6 +366,57 @@ function applyDestroyFilterBonuses(
 }
 
 type DestroyAction = Extract<EffectAction, { type: "destroy" }>
+
+// budget 破壊（「コスト合計Nまで好きなだけ破壊」。PB18-U05）の共有成立判定。
+// 数値 amount の形だけ（counter・atLeast・fromPaidBp 等は共有判定の範囲外＝payActionSupportedForShared で落とす）。
+// 予算への【強化】・閾値ボーナス加算はサーバー budgetOf と同じ
+export function budgetDestroyHasTargetShared(
+    board: Board,
+    owner: PlayerId,
+    selfInstanceId: string | undefined,
+    action: DestroyAction,
+    srcColors: Color[] | undefined,
+    srcType: CardType | undefined,
+    ctx?: PayJudgeContext,
+): boolean {
+    const b = action.budget
+    if (b === undefined || b.amount === undefined) return false
+    const opp = opponentOf(owner)
+    const srcInst = findSourceOnBoard(board, selfInstanceId)
+    const byBp = b.by === "bp" || b.by === "bpIgnoringBraves"
+    const budget =
+        b.amount +
+        (byBp ? kyokaBonus(board, owner, "bpDestroy", srcType) * 1000 + destroyBpThresholdBonusFor(board, owner, srcType, true, srcInst?.cardId, srcInst, ctx) : 0) +
+        (b.by === "cost" || b.by === "costIgnoringBraves" ? destroyCostThresholdBonusFor(board, owner, srcType, true, srcInst?.cardId, srcInst, ctx) : 0)
+    if (budget <= 0) return false
+    const weightOf = (sp: CardInstance): number =>
+        b.by === "bp"
+            ? effectiveBp(board, opp, sp)
+            : b.by === "bpIgnoringBraves"
+              ? effectiveBp(board, opp, sp, { ignoreBraveBp: true })
+              : b.by === "cost"
+                ? instBaseCost(sp)
+                : b.by === "costIgnoringBraves"
+                  ? instCostWithoutBraves(sp)
+                  : instanceSymbolCount(sp)
+    const filter = (action.filter ?? {}) as unknown as ResolvedTargetFilter
+    const ignoreSuperArmor = byBp ? destroyBpIgnoresSuperArmor(board, owner, srcType, true, srcInst?.cardId, srcInst, ctx) : false
+    const armorIgnore = action.pierce === "all" ? ("pierceAll" as const) : action.ignoresArmor ? ("allArmor" as const) : ignoreSuperArmor
+    return (
+        pickEnemyCandidates(
+            board,
+            opp,
+            Infinity,
+            (s) => !isTrashWaiting(s) && matchesTarget(board, opp, s, filter, selfInstanceId) && weightOf(s) <= budget,
+            srcColors,
+            srcType,
+            "other",
+            filter,
+            armorIgnore,
+            ctx,
+        ).length >= 1
+    )
+}
 
 export function destroyCandidateCountForPay(
     board: Board,

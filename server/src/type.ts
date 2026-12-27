@@ -81,14 +81,14 @@ export interface LevelDef {
 
 // ブレイヴの合体条件（docs/design/BRAVE.md §2.2）。読点区切りの複数条件は配列＝OR。
 // TargetFilter と軸が似ているが「対象は合体先スピリット1体」で意味が違うため共用しない
-export interface BraveConditionTerm {
+export type BraveConditionTerm = {
     kind?: "spirit" | "ultimate" | ("spirit" | "ultimate")[] // 合体先の種類。省略はスピリットだけ（ULTIMATE.md §8・B13）
     family?: string // 系統
     minCost?: number // コスト◯以上（BS10 の18枚中12枚）
     maxCost?: number // コスト◯以下
     minSymbols?: number // 合体先の場のシンボル数（instanceSymbolCount）がこれ以上
     symbolColor?: Color // 合体先がこの色のシンボルを持つ（instanceSymbolColors。合体中ブレイヴのシンボルも含む）
-    color?: Color // 合体先がこの色を持つ（instColors。無色化中は不可。BSC30-019）
+} & ({ color?: Color; onlyColor?: never } | { onlyColor: Color; color?: never }) & { // color＝その色を持つ（BSC30-019）、onlyColor＝ちょうどその1色だけ（「赤1色」。P18-07。TargetFilter.onlyColor と同判定）
     cardName?: string // カード名指定
     vanilla?: true // **効果の記述を持たない**（BS10 の18枚中6枚。判定は instIsVanilla＝継続付与の「バニラとしても扱う」も見る）
     keyword?: Keyword // このキーワードを持つ（spiritHasKeywordで判定＝一時付与・継続付与も見る。BS15-057カメン・フクロウ：「コスト4以上/【暴風】を持つ」の後半）

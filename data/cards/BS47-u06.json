@@ -148,7 +148,8 @@
           },
           "then": {
             "type": "useGrandwalkerSkill",
-            "paidBy": "treatedAsPaid"
+            "paidBy": "treatedAsPaid",
+            "treatedCount": null
           }
         }
       },
@@ -741,7 +742,8 @@
           },
           "then": {
             "type": "useGrandwalkerSkill",
-            "paidBy": "treatedAsPaid"
+            "paidBy": "treatedAsPaid",
+            "treatedCount": null
           }
         }
       },

@@ -305,6 +305,7 @@
         "timing": "flash",
         "action": {
           "type": "heavyExhaust",
+          "pierce": null,
           "count": 2,
           "chooserIsTarget": true
         }

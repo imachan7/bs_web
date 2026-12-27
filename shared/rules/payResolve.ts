@@ -88,6 +88,7 @@ import {
 import { summonMinCores } from "./summonLevelCost"
 import {
     canTakeCoresFrom,
+    budgetDestroyHasTargetShared,
     destroyCandidateCountForPay,
     destroyDenial,
     destroyNexusCandidateCountForPay,
@@ -246,7 +247,9 @@ export function payActionSupportedForShared(action: EffectAction, hasCounted = f
         case "useChangeFree":
             return action.from === "hand" && !pickUnsupported(action.pick)
         case "destroy":
-            if (action.budget !== undefined || action.countPerOpponentTrashMagicColors) return false
+            // 数値 amount の budget（PB18-U05）は共有判定で読める。counter・atLeast・fromPaidBp 等は範囲外
+            if (action.budget !== undefined && (action.budget.amount === undefined || action.budget.counter !== undefined || action.budget.atLeast !== undefined || action.budget.fromPaidBp !== undefined || action.budget.fromFamilyBpSum !== undefined)) return false
+            if (action.countPerOpponentTrashMagicColors) return false
             if (action.eachFilter !== undefined && action.eachFilter.some((f) => filterHasRecordAxis(f as unknown as TargetFilter))) return false
             return true
         case "return":
@@ -749,7 +752,7 @@ export function removeCoresAchievableCountForPayShared(
         action.count === "any"
             ? "all"
             : typeof action.count === "number" && action.countCounter !== undefined
-              ? countedAmountShared(board, owner, self, action.count, action.countCounter, ctx)
+              ? countedAmountShared(board, owner, self, action.count, action.countCounter, ctx, action.countMax)
               : action.count
     if (action.from.includes("life")) {
         if (action.side === "opponent") {
@@ -1277,7 +1280,7 @@ export function canPayResolveShared(
             )
         }
         case "destroy": {
-            if (action.budget) return false
+            if (action.budget) return budgetDestroyHasTargetShared(board, owner, self?.instanceId, action, srcColors, srcType, ctx)
             if (action.target === "self") {
                 return self !== null && [...battlers(board.players[owner]), ...nexusInstances(board.players[owner])].some((s) => s.instanceId === self.instanceId)
             }
@@ -1347,7 +1350,7 @@ export function canPayResolveShared(
                 return achievable >= min && (action.targets === undefined || spirits >= action.targets)
             }
             const need =
-                (action.countCounter !== undefined ? countedAmountShared(board, owner, self, action.count, action.countCounter, ctx) : action.count) +
+                (action.countCounter !== undefined ? countedAmountShared(board, owner, self, action.count, action.countCounter, ctx, action.countMax) : action.count) +
                 removeCoresKyokaBonusShared(board, owner, action, srcType, self)
             return achievable >= need
         }
@@ -1514,12 +1517,13 @@ function canPayEnemyExhaustShared(
     const filter = heavy ? normalizeFilterForPay(board, owner, self, action) : ((action.filter ?? {}) as unknown as ResolvedTargetFilter)
     if (filter === SELF_REQUIRED) return false
     const opp = opponentOf(owner)
+    const pierceAll = action.type === "heavyExhaust" && action.pierce === "all"
     const pred = (s: CardInstance) =>
-        (!heavy || (!s.heavyRested && !isExhaustImmuneOnBoard(board, opp, s, srcType))) &&
+        (!heavy || (!s.heavyRested && (pierceAll || !isExhaustImmuneOnBoard(board, opp, s, srcType)))) &&
         !costExhaustLocked(board, opp, s) &&
         matchesTarget(board, opp, s, filter, self?.instanceId)
     const candidates = heavy
-        ? pickEnemyCandidates(board, opp, Number.POSITIVE_INFINITY, pred, srcColors, srcType, "exhaust", filter, undefined, ctx)
+        ? pickEnemyCandidates(board, opp, Number.POSITIVE_INFINITY, pred, srcColors, srcType, "exhaust", filter, pierceAll ? "pierceAll" : undefined, ctx)
         : fieldCandidates(board.players[opp], filter).filter(pred)
     return candidates.length >= need
 }

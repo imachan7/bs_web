@@ -107,6 +107,9 @@ export function countAuraCounter(
         const opp: PlayerId = sourcePid === "p1" ? "p2" : "p1"
         return countSpiritsWeighted(board, sourcePid, opp, (s) => !s.isRested, countingSourceType)
     }
+    if (counter === "ownTrashCores") {
+        return board.players[sourcePid].trashCores
+    }
     if (counter === "opponentTrashCores") {
         const opp: PlayerId = sourcePid === "p1" ? "p2" : "p1"
         return board.players[opp].trashCores
@@ -535,6 +538,10 @@ export function checkAuraCondition(
     }
     if ("selfAttacking" in condition) {
         return sourceInst !== undefined && board.battle?.attackerInstanceId === sourceInst.instanceId
+    }
+    if ("count" in condition) {
+        const n = countAuraCounter(board, sourcePid, condition.count, sourceInst, srcType)
+        return (condition.atLeast === undefined || n >= condition.atLeast) && (condition.atMost === undefined || n <= condition.atMost)
     }
     const _exhaustive: never = condition
     return unknownCondition("aura", _exhaustive)

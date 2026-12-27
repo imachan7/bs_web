@@ -274,6 +274,8 @@ function matchesBraveHostStatic(host: CardData, brave: CardData): boolean {
         if (t.maxCost !== undefined && host.cost > t.maxCost) return false
         if (t.minSymbols !== undefined && host.symbol.length < t.minSymbols) return false
         if (t.symbolColor !== undefined && !host.symbol.includes(t.symbolColor)) return false
+        if (t.color !== undefined && !host.colors.includes(t.color)) return false
+        if (t.onlyColor !== undefined && !(host.colors.length === 1 && host.colors[0] === t.onlyColor)) return false
         if (t.cardName !== undefined && !host.name.includes(t.cardName)) return false
         if (t.vanilla === true && !isVanillaCard(host)) return false
         if (t.keyword !== undefined && !hasKeyword(host.cardId, t.keyword)) return false

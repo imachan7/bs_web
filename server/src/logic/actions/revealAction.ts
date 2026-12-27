@@ -30,7 +30,7 @@ import { notifyCardsPutToTrashByEffect } from "../zones/putToTrash"
 import { countEffectCounter, emitEvent, payAutoPlan, payCost, payCostWithSoul, fireSummonSequence, countSummonThisTurn, fireSummonTrigger, notifyHandGained, requestChoice, resolveTensho } from "../EffectModules"
 import { fireNexusDeployed } from "../fieldEventTriggers"
 import { deployWithSummonBatch, fireOracleOnSummon } from "../summon"
-import { cardColorsInZone, cardHasTeam, isVanillaCard } from "../../../../shared/rules/level"
+import { cardColorsInZone, cardHasTeam, hasAtLeastColors, isOnlyColor, isVanillaCard } from "../../../../shared/rules/level"
 import { askSummonConditionExhaustChoice, paySummonConditionIgnoreByExhaust, placeDenial, resolveAskedSummonConditionExhaustChoice, summonConditionExhaustChosenId, summonDenial } from "../summonGate"
 import { askEffectUltimateSummonTollChoice, payEffectUltimateSummonToll, resolveAskedEffectUltimateSummonTollChoice } from "../effectUltimateSummonToll"
 import { askEffectSummonLifeTollChoice, paySummonLifeToll } from "../lifeToll"
@@ -145,7 +145,9 @@ export function matchesPick(id: string, pick: CardPick | undefined, costOverride
     const colors = cardColorsInZone(card, zone === "revealed" ? "other" : zone)
     if (pick.color !== undefined && !(Array.isArray(pick.color) ? pick.color : [pick.color]).some((c) => colors.includes(c))) return false
     if (pick.allColors !== undefined && !pick.allColors.every((c) => colors.includes(c))) return false
-    if (pick.onlyColor !== undefined && (colors.length !== 1 || !pick.onlyColor.includes(colors[0]!))) return false
+    if (pick.onlyColor !== undefined && !isOnlyColor(colors, pick.onlyColor)) return false
+    // minColors は印刷色数で見る（P18-04・Q18109。shared/rules/cardPick.ts と同じ）
+    if (pick.minColors !== undefined && !hasAtLeastColors(card.colors, pick.minColors)) return false
     // F19（BS35-071-3）：発生源（合体スピリットならブレイヴ込み）が現在持つシンボルの色のいずれかと同じ色
     if (pick.sameColorAsSelfSymbols === true) {
         if (!selfInstance) return false
