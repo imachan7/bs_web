@@ -639,6 +639,19 @@ const RULES: RuleDef[] = [
         },
     },
     {
+        name: "armor-keyword",
+        label: "【装甲】【重装甲】【超装甲】のキーワードが、効果文の見出しと同じか（超装甲はアルティメットの効果も受けない。取り違えると効きすぎる）",
+        pattern: /./,
+        matchHeader: true,
+        check: (_block, header, entries) => {
+            const m = header.match(/【(重装甲|超装甲|装甲)：/)
+            if (!m) return null
+            const want = { 装甲: "armor", 重装甲: "heavyArmor", 超装甲: "superArmor" }[m[1] as "装甲" | "重装甲" | "超装甲"]
+            const wrong = entries.find((e) => e.kind === "keyword" && ["armor", "heavyArmor", "superArmor"].includes(String(e.keyword)) && e.keyword !== want)
+            return wrong ? { entryId: wrong.id, detail: `見出しは【${m[1]}】なのに keyword が "${String(wrong.keyword)}"` } : null
+        },
+    },
+    {
         name: "burst-summon-source-spirit",
         label: "【バースト：相手の『このスピリットの召喚…時』発揮後】に summonSourceTypes:[\"spirit\"] があるか（省くとブレイヴの召喚時でも発動する）",
         pattern: /バースト：相手の『このスピリットの召喚/,
