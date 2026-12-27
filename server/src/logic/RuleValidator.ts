@@ -190,6 +190,7 @@ export function validateSummon(
     modeArg?: SummonMode,
     preludeTargets?: SummonPreludeTarget[],
     payAllCost?: number, // F47-33：「payAllCostコストで召喚コストすべてを支払う」を選んだときの額
+    extraExcludeTrashIndices?: number[], // kind:"summonExtraExclude" の追加コストでトラッシュから除外するカード（CB06-041）
 ): string | null {
     const player = state.players[pid]
     const cardId = player.hand[handIndex]
@@ -508,7 +509,7 @@ export function validateSummon(
     const flashDiscardCount = flashEntryForDiscard?.payment === "free" ? flashEntryForDiscard.discardHandCost : undefined
     const extraPlan = summonExtraDiscardPlan(state, pid, handIndex, card, extraDiscardHandIndices, discardHandIndices, flashDiscardCount)
     if ("error" in extraPlan) return extraPlan.error
-    const excludePlan = summonExtraExcludePlan(state, pid, card)
+    const excludePlan = summonExtraExcludePlan(state, pid, card, extraExcludeTrashIndices, exReductionTrashIndices)
     if ("error" in excludePlan) return excludePlan.error
     // レベル指定時はそのレベルのコア数を置く（省略時はLv1）。
     // ダイレクトブレイヴは合体状態のLv1が0コアなので、置くコアの検証も要らない（§5.3）

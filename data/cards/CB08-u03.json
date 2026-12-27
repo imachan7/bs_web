@@ -1,0 +1,1155 @@
+[
+  {
+    "cardId": "CB08-017",
+    "name": "スネークオルフェノク",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 3,
+    "reduction": [
+      "purple"
+    ],
+    "family": [
+      "冥主",
+      "妖蛇"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 2000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分はデッキから1枚ドローする。\nLv1･Lv2\n自分が、カード名に「ホースオルフェノク」/「クレインオルフェノク」/「ファイズ」を含むスピリットを召喚するか、カード名に「ファイズ」を含むカードの【チェンジ】を使用するとき、このスピリットに赤と紫のシンボル1つずつを追加する。",
+    "effects": [
+      {
+        "id": "CB08-017-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "draw",
+          "count": 1
+        }
+      },
+      {
+        "id": "CB08-017-e2",
+        "kind": "symbolWhenSummoning",
+        "levels": [
+          1,
+          2
+        ],
+        "on": [
+          "summon",
+          "change"
+        ],
+        "pick": {
+          "cardType": "spirit",
+          "nameIncludes": [
+            "ホースオルフェノク",
+            "クレインオルフェノク",
+            "ファイズ"
+          ]
+        },
+        "changePick": {
+          "nameIncludes": "ファイズ"
+        },
+        "addColors": [
+          "red",
+          "purple"
+        ]
+      }
+    ]
+  },
+  {
+    "cardId": "CB08-022",
+    "name": "メズール",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 4,
+    "reduction": [
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "冥主",
+      "空魚"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "自分のフィールドにカード名：「セルメダル」がある間、手札/トラッシュにあるこのカードをコスト3にする。\nLv1･Lv2･Lv3『このスピリットの召喚時』\n自分のデッキを上から3枚オープンできる。\nその中のカード名：「セルメダル」1枚と、系統：「冥主」を持つスピリットカード1枚を手札に加える。\n残ったカードは破棄する。\nLv2･Lv3『このスピリットのアタック時』\n自分のフィールドにあるカード名：「セルメダル」1枚を破棄することで、疲労状態の相手のスピリット1体を破壊する。",
+    "effects": [
+      {
+        "id": "CB08-022-e1",
+        "kind": "costMod",
+        "mode": "set",
+        "levels": null,
+        "scope": "self",
+        "zones": [
+          "hand",
+          "trash"
+        ],
+        "setTo": 3,
+        "condition": {
+          "ownFieldMagics": {
+            "name": "セルメダル"
+          }
+        }
+      },
+      {
+        "id": "CB08-022-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 3
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "hand",
+              "count": 1,
+              "picks": [
+                {
+                  "name": "セルメダル"
+                },
+                {
+                  "cardType": "spirit",
+                  "family": "冥主"
+                }
+              ]
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "trash",
+              "count": "all"
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB08-022-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveCards",
+            "from": "fieldMagic",
+            "dest": "trash",
+            "count": 1,
+            "pick": {
+              "name": "セルメダル"
+            }
+          },
+          "then": {
+            "type": "destroy",
+            "count": 1,
+            "filter": {
+              "rested": true
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB08-023",
+    "name": "ガメル",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 5,
+    "reduction": [
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "冥主",
+      "皇獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "自分のフィールドにカード名：「セルメダル」がある間、手札/トラッシュにあるこのカードをコスト3にする。\nLv1･Lv2･Lv3\n自分のカード名：「メズール」がいる間、このスピリットをBP+10000する。\nLv2･Lv3『このスピリットのアタック時』\nこのスピリットのBP10000につき、このスピリットに紫のシンボル1つを追加する。",
+    "effects": [
+      {
+        "id": "CB08-023-e1",
+        "kind": "costMod",
+        "mode": "set",
+        "levels": null,
+        "scope": "self",
+        "zones": [
+          "hand",
+          "trash"
+        ],
+        "setTo": 3,
+        "condition": {
+          "ownFieldMagics": {
+            "name": "セルメダル"
+          }
+        }
+      },
+      {
+        "id": "CB08-023-e2",
+        "kind": "aura",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "self",
+          "amount": 10000,
+          "condition": {
+            "ownFieldNameAtLeast": {
+              "nameIs": "メズール",
+              "count": 1
+            }
+          }
+        }
+      },
+      {
+        "id": "CB08-023-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "timedEffect",
+          "duration": "battle",
+          "whileEntry": true,
+          "target": "self",
+          "content": [
+            {
+              "type": "symbolAdd",
+              "color": "purple",
+              "liveCounter": {
+                "div": [
+                  "selfBp",
+                  10000
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB08-024",
+    "name": "カザリ",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 5,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "冥主",
+      "剣獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "自分のフィールドにカード名：「セルメダル」がある間、手札/トラッシュにあるこのカードをコスト3にする。\nLv1･Lv2･Lv3『このスピリットの召喚時』\nこのスピリット以外の自分のスピリット1体を破壊できる。\nこの効果で破壊したとき、相手のスピリット1体を相手が破壊する。\nLv2･Lv3『このスピリットのアタック時』\n自分のトラッシュにある系統：「冥主」を持つスピリットカード1枚を手札に戻せる。",
+    "effects": [
+      {
+        "id": "CB08-024-e1",
+        "kind": "costMod",
+        "mode": "set",
+        "levels": null,
+        "scope": "self",
+        "zones": [
+          "hand",
+          "trash"
+        ],
+        "setTo": 3,
+        "condition": {
+          "ownFieldMagics": {
+            "name": "セルメダル"
+          }
+        }
+      },
+      {
+        "id": "CB08-024-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "destroy",
+              "side": "own",
+              "count": 1,
+              "filter": {
+                "excludeSelf": true
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "last": {}
+              },
+              "then": {
+                "type": "destroy",
+                "count": 1,
+                "chooserIsTarget": true
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB08-024-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "moveCards",
+          "from": "trash",
+          "dest": "hand",
+          "count": 1,
+          "pick": {
+            "cardType": "spirit",
+            "family": "冥主"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB08-028",
+    "name": "ウヴァ",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 6,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "冥主",
+      "殻人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "自分のフィールドにカード名：「セルメダル」がある間、手札/トラッシュにあるこのカードをコスト4にする。\nLv1･Lv2･Lv3『このスピリットの召喚時』\n自分はデッキから2枚ドローする。\nLv2･Lv3『このスピリットのアタック時』\n相手のスピリットのコア1個を相手のリザーブに置く。\n自分のフィールドにあるカード名：「セルメダル」1枚につき、この効果でリザーブに置くコアを+1個する。",
+    "effects": [
+      {
+        "id": "CB08-028-e1",
+        "kind": "costMod",
+        "mode": "set",
+        "levels": null,
+        "scope": "self",
+        "zones": [
+          "hand",
+          "trash"
+        ],
+        "setTo": 4,
+        "condition": {
+          "ownFieldMagics": {
+            "name": "セルメダル"
+          }
+        }
+      },
+      {
+        "id": "CB08-028-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "draw",
+          "count": 2
+        }
+      },
+      {
+        "id": "CB08-028-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "removeCores",
+          "side": "opponent",
+          "from": [
+            "spirit"
+          ],
+          "to": "reserve",
+          "target": "spread",
+          "count": 1,
+          "countCounter": {
+            "plus": [
+              {
+                "ownFieldMagics": {
+                  "name": "セルメダル"
+                }
+              },
+              1
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB08-030",
+    "name": "恐竜グリード",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 8,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "冥主",
+      "地竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 8000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 11000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 14000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "自分のフィールドにカード名：「セルメダル」がある間、手札/トラッシュにあるこのカードをコスト5にする。\nLv1･Lv2･Lv3『このスピリットの召喚時』\n相手のスピリットのコア2個を相手のリザーブに置ける。\n自分のフィールドにあるカード名：「セルメダル」1枚につき、この効果でリザーブに置くコアを+2個する。\nLv2･Lv3『このスピリットのアタック時』\n自分のフィールドにあるカード名：「セルメダル」3枚を破棄することで、このスピリットのシンボルを紫のシンボル3つにする。",
+    "effects": [
+      {
+        "id": "CB08-030-e1",
+        "kind": "costMod",
+        "mode": "set",
+        "levels": null,
+        "scope": "self",
+        "zones": [
+          "hand",
+          "trash"
+        ],
+        "setTo": 5,
+        "condition": {
+          "ownFieldMagics": {
+            "name": "セルメダル"
+          }
+        }
+      },
+      {
+        "id": "CB08-030-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "removeCores",
+          "side": "opponent",
+          "from": [
+            "spirit"
+          ],
+          "to": "reserve",
+          "target": "spread",
+          "count": 2,
+          "countCounter": {
+            "plus": [
+              {
+                "ownFieldMagics": {
+                  "name": "セルメダル"
+                }
+              },
+              1
+            ]
+          }
+        }
+      },
+      {
+        "id": "CB08-030-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveCards",
+            "from": "fieldMagic",
+            "dest": "trash",
+            "count": 3,
+            "pick": {
+              "name": "セルメダル"
+            }
+          },
+          "then": {
+            "type": "timedEffect",
+            "duration": "battle",
+            "whileEntry": true,
+            "target": "self",
+            "content": [
+              {
+                "type": "symbolSet",
+                "scope": "all",
+                "color": "purple",
+                "count": 3
+              }
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB08-064",
+    "name": "バース・デイ",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 6,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "仮面"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "トラッシュにあるこのカードは、自分のフィールドにカード名：「セルメダル」が置かれたとき、手札に戻せる。\nこの効果はターンに1回しか使えない。\n【バースト：相手による自分のスピリット消滅/破壊後】\nブレイヴのコストを無視して、コスト6以下の相手のスピリット/アルティメット2体を破壊する。\nまたは、自分のフィールドにあるカード名：「セルメダル」6枚を破棄することで、ブレイヴのコストを無視して、コスト9以下の相手のスピリット/アルティメットすべてを破壊する。\nこの効果発揮後、このカードをコストを支払わずに召喚する。",
+    "effects": [
+      {
+        "id": "CB08-064-e1",
+        "kind": "trashReturnOnFieldMagicPlaced",
+        "levels": null,
+        "placedPick": {
+          "name": "セルメダル"
+        },
+        "optional": true,
+        "oncePerTurn": true,
+        "onceScope": "name"
+      },
+      {
+        "id": "CB08-064-e2",
+        "kind": "burst",
+        "event": "ownSpiritDestroyed",
+        "byOpponentEffectOnly": true,
+        "alsoOnVanishByOpponent": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "chooseActionMode",
+              "modes": [
+                {
+                  "label": "コスト6以下の相手のスピリット/アルティメット2体を破壊する",
+                  "actions": [
+                    {
+                      "type": "destroy",
+                      "count": 2,
+                      "filter": {
+                        "kinds": [
+                          "spirit",
+                          "ultimate"
+                        ],
+                        "costIgnoringBraves": {
+                          "max": 6
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "label": "「セルメダル」6枚を破棄し、コスト9以下の相手のスピリット/アルティメットすべてを破壊する",
+                  "actions": [
+                    {
+                      "type": "pay",
+                      "cost": {
+                        "type": "moveCards",
+                        "from": "fieldMagic",
+                        "dest": "trash",
+                        "count": 6,
+                        "pick": {
+                          "name": "セルメダル"
+                        }
+                      },
+                      "then": {
+                        "type": "destroy",
+                        "all": true,
+                        "filter": {
+                          "kinds": [
+                            "spirit",
+                            "ultimate"
+                          ],
+                          "costIgnoringBraves": {
+                            "max": 9
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "summon",
+              "from": "burst"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB08-065",
+    "name": "仮面ライダーオーズ タジャドル コンボ",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 6,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "仮面",
+      "異合"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "フラッシュ：\n【チェンジ：コスト3[青]】\n(この効果は手札から使用できる)\n自分のトラッシュにあるカード名：「アンク」1枚を召喚する。\nこの効果発揮後、このカードを破棄するか、系統：「仮面」を持つコスト6以下の自分のスピリットと回復状態で入れ替える。\nバトル中ならバトルを続ける。\nLv2･Lv3『このスピリットのアタック時』\n最もコストの低い相手のスピリット1体を指定してアタックできる。\nそうしたとき、ブロックされたこのスピリットは回復する。",
+    "effects": [
+      {
+        "id": "CB08-065-e1",
+        "kind": "handActivated",
+        "keyword": "change",
+        "timing": "flash",
+        "cost": {
+          "pay": 3,
+          "reduction": [
+            "blue"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "change",
+          "then": {
+            "type": "moveCards",
+            "from": "trash",
+            "dest": "summon",
+            "pay": "cost",
+            "count": 1,
+            "pick": {
+              "name": "アンク"
+            }
+          },
+          "swap": {
+            "filter": {
+              "family": "仮面",
+              "cost": {
+                "max": 6
+              }
+            },
+            "state": "refreshed"
+          }
+        }
+      },
+      {
+        "id": "CB08-065-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "directAttack",
+          "constraint": {
+            "type": "canDirectAttack",
+            "targetFilter": "any",
+            "targetLowestCost": true
+          },
+          "then": [
+            {
+              "type": "timedEffect",
+              "target": "self",
+              "duration": "battle",
+              "content": [
+                {
+                  "type": "grantTrigger",
+                  "trigger": "onBlocked",
+                  "action": {
+                    "type": "refresh",
+                    "target": "self"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB08-067",
+    "name": "アンク グリード態",
+    "type": "spirit",
+    "colors": [
+      "blue",
+      "purple"
+    ],
+    "cost": 8,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple",
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "冥主",
+      "爪鳥"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 9000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "自分のフィールドにカード名：「セルメダル」がある間、手札/トラッシュにあるこのカードをコスト5にする。\nLv1･Lv2･Lv3『このスピリットの召喚時』\nコスト合計8まで相手のスピリット/アルティメットを好きなだけ破壊する。\nこの効果で破壊したとき、自分はデッキから2枚ドローする。\nLv2･Lv3『このスピリットのアタック時』\n自分のリザーブの[ソウルコア]以外のコア1個を自分のライフに置く。\nその後、自分のライフが4以上のとき、相手のスピリット/アルティメット1体のコア2個を相手のリザーブに置く。",
+    "effects": [
+      {
+        "id": "CB08-067-e1",
+        "kind": "costMod",
+        "mode": "set",
+        "levels": null,
+        "scope": "self",
+        "zones": [
+          "hand",
+          "trash"
+        ],
+        "setTo": 5,
+        "condition": {
+          "ownFieldMagics": {
+            "name": "セルメダル"
+          }
+        }
+      },
+      {
+        "id": "CB08-067-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "destroy",
+              "count": "any",
+              "budget": {
+                "by": "cost",
+                "amount": 8
+              },
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "last": {}
+              },
+              "then": {
+                "type": "draw",
+                "count": 2
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB08-067-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "placeCores",
+              "from": "reserve",
+              "to": "life",
+              "count": 1,
+              "excludeSoulCore": true
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "ownLife",
+                "atLeast": 4
+              },
+              "then": {
+                "type": "removeCores",
+                "side": "opponent",
+                "from": [
+                  "field"
+                ],
+                "to": "reserve",
+                "target": "one",
+                "count": 2,
+                "filter": {
+                  "kinds": [
+                    "spirit",
+                    "ultimate"
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB08-077",
+    "name": "セルメダル",
+    "type": "magic",
+    "colors": [
+      "purple",
+      "blue"
+    ],
+    "cost": 1,
+    "reduction": [
+      "purple",
+      "blue"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "このカードはデッキに何枚でも入れることができる。\nメイン：\nこのカードを自分のフィールドに置く。\nその後、系統：「冥主」を持つ自分のスピリットか、カード名に「オーズ」/「バース」を含む自分のスピリットのコア1個をトラッシュに置くことで、自分はデッキから1枚ドローする。\nフラッシュ：\nこのカードを自分のフィールドに置く。\nその後、このターンの間、スピリット1体をBP+2000する。",
+    "effects": [
+      {
+        "id": "CB08-077-e1",
+        "kind": "deckRule",
+        "rule": "anyCopies"
+      },
+      {
+        "id": "CB08-077-e2",
+        "kind": "magic",
+        "timing": "main",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "placeSelfOnField"
+            },
+            {
+              "type": "pay",
+              "cost": {
+                "type": "removeCores",
+                "side": "own",
+                "from": [
+                  "spirit"
+                ],
+                "to": "trash",
+                "target": "one",
+                "count": 1,
+                "filter": {
+                  "anyOf": [
+                    {
+                      "family": "冥主"
+                    },
+                    {
+                      "nameContains": [
+                        "オーズ",
+                        "バース"
+                      ]
+                    }
+                  ]
+                }
+              },
+              "then": {
+                "type": "draw",
+                "count": 1
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB08-077-e3",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "placeSelfOnField"
+            },
+            {
+              "type": "timedEffect",
+              "duration": "turn",
+              "side": "both",
+              "count": 1,
+              "content": [
+                {
+                  "type": "bp",
+                  "amount": 2000
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  }
+]

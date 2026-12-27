@@ -1030,6 +1030,15 @@ export type EffectDefTrigger =
       }
     | {
           id: string
+          kind: "trashReturnOnFieldMagicPlaced" // トラッシュにあるこのカード自身の効果：自分のフィールドに placedPick に合うマジックカードが置かれたとき手札に戻せる（任意。FCB08-16・CB08-064-e1。Q13616：同名複数あってもターン1）
+          levels: null
+          placedPick: CardPick
+          optional: true
+          oncePerTurn: true
+          onceScope: "name"
+      }
+    | {
+          id: string
           kind: "summonKourinOriginsOnLeave" // 場を離れるとき（待機中の誘発と「残る」が全部終わり、カードを動かす直前）に煌臨元カードを無償召喚する（BS40-X02。KOURIN.md §5）
           scope: "host"
           levels: number[]

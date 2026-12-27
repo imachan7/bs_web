@@ -1714,6 +1714,20 @@
               "target": "self",
               "count": 1,
               "countCounter": "lastDestroyedCount"
+            },
+            {
+              "type": "atEndStep",
+              "withSelf": true,
+              "action": {
+                "type": "destroy",
+                "target": "self",
+                "count": 1,
+                "filter": {
+                  "kinds": [
+                    "spirit"
+                  ]
+                }
+              }
             }
           ]
         }
@@ -1750,6 +1764,20 @@
               "target": "self",
               "count": 1,
               "countCounter": "lastDestroyedCount"
+            },
+            {
+              "type": "atEndStep",
+              "withSelf": true,
+              "action": {
+                "type": "destroy",
+                "target": "self",
+                "count": 1,
+                "filter": {
+                  "kinds": [
+                    "spirit"
+                  ]
+                }
+              }
             }
           ]
         }
@@ -2137,6 +2165,30 @@
     "effect": "Lv1･Lv2\nフラッシュ：\n自分のフィールドにあるカード名：「セルメダル」1枚を破棄することで、相手のバースト1つの内容を見る。\nLv2\nフラッシュ『自分のアタックステップ』\n自分のフィールドにあるカード名：「セルメダル」1枚を破棄することで、このターンの間、カード名に「オーズ」/「バース」を含む自分のスピリット1体に青のシンボル1つを追加する。\nこの効果はターンに1回しか使えない。",
     "nexusKind": "normal",
     "effects": [
+      {
+        "id": "CB08-075-e1",
+        "kind": "activated",
+        "timing": "flash",
+        "levels": [
+          1,
+          2
+        ],
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveCards",
+            "from": "fieldMagic",
+            "dest": "trash",
+            "count": 1,
+            "pick": {
+              "name": "セルメダル"
+            }
+          },
+          "then": {
+            "type": "peekOpponentBurst"
+          }
+        }
+      },
       {
         "id": "CB08-075-e2",
         "kind": "activated",

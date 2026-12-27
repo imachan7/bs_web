@@ -36,6 +36,10 @@ const summonFreeIndexInternalHandler: ActionHandler<"summonFreeIndexInternal"> =
             : action.ultimateTollChoice
     if (action.lifeTollChoice === "asked" && ctx.chosenOption !== LIFE_TOLL_OPT_PAY) return
     const lifeTollChoice = action.lifeTollChoice === "asked" ? ("paid" as const) : action.lifeTollChoice
+    const extraExcludeTrashIndices =
+        action.askingExtraExclude === true && ctx.chosenCardIndex !== undefined
+            ? [...(action.extraExcludeTrashIndices ?? []), ctx.chosenCardIndex]
+            : action.extraExcludeTrashIndices
     const grandwalkerPaySourceId = action.grandwalkerPaySourceId === "asked" ? ctx.targetInstanceId : action.grandwalkerPaySourceId
     const opts = {
         surchargeBatch: true as const,
@@ -43,6 +47,7 @@ const summonFreeIndexInternalHandler: ActionHandler<"summonFreeIndexInternal"> =
         ...(conditionExhaustChoice !== undefined ? { conditionExhaustChoice } : {}),
         ...(ultimateTollChoice !== undefined ? { ultimateTollChoice } : {}),
         ...(lifeTollChoice !== undefined ? { lifeTollChoice } : {}),
+        ...(extraExcludeTrashIndices !== undefined ? { extraExcludeTrashIndices } : {}),
         ...(grandwalkerPaySourceId !== undefined ? { grandwalkerPaySourceId } : {}),
         ...(action.paidAsIf !== undefined ? { paidAsIf: action.paidAsIf } : {}),
         ...(action.reserveOnly ? { reserveOnly: true as const } : {}),

@@ -813,6 +813,7 @@ export interface DirectAttackFilter {
     onlyInstanceIds?: string[] // 指定時はこの個体しか指定できない（constraint mustBeAttackTarget。canDirectAttack を持たないアタッカーにも付く）
     targetHighestBp?: true // 指定時は相手のフィールドで**実効BPが最大**のスピリットしか指定できない（同値が複数なら全部が候補。BS12-008 グランド・ドラグキャッスル）
     targetHighestCost?: true // 指定時は相手のフィールドで**コストが最大**のスピリットしか指定できない（同値が複数なら全部が候補。CB07-041 ヴィカラーラモン）
+    targetLowestCost?: true // 指定時はブロックできない・効果を受けないスピリットを除いて**コストが最小**のスピリットしか指定できない（同値が複数なら全部が候補。FCB08-17・CB08-065・Q13619）
     targetMinBp?: number // 指定時は相手スピリットの実効BPがこれ以上のもののみ指定できる（BS05シンクロニシティ：BP4000以上）
     targetMaxBp?: number // 指定時は相手スピリットの実効BPがこれ以下のもののみ指定できる（targetMinBpの鏡。BS24-079）
     targetMinCores?: number // 指定時は相手スピリットのコアがこれ以上のもののみ指定できる（BS35-016：コア2個以上）
@@ -844,6 +845,7 @@ export function directAttackFilterOf(
     if (constraint.targetCombinedOnly) filter.targetCombinedOnly = true
     if (constraint.targetHighestBp) filter.targetHighestBp = true
     if (constraint.targetHighestCost) filter.targetHighestCost = true
+    if (constraint.targetLowestCost) filter.targetLowestCost = true
     if (constraint.mandatory) filter.mandatory = true
     if (constraint.includeUltimate || constraint.ultimateOnly) filter.includeUltimate = true
     if (constraint.ultimateOnly) filter.ultimateOnly = true

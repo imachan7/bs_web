@@ -21,6 +21,7 @@ import type { IfCond } from "../types/effectAction"
 import { countEffectCounter } from "./EffectModules"
 import { currentLevel, getCard, log, opponentOf, suspend } from "./GameState"
 import { exhaustNexus, exhaustSpirit } from "./state/exhaust"
+import { summonExtraExcludePlan } from "./summonCostRules"
 
 export interface SummonAttempt {
     pid: PlayerId
@@ -365,6 +366,13 @@ export function summonDenial(state: GameState, a: SummonAttempt): string | null 
             noteCoverage(needs, "summonNeedsCost")
             return `${needs.minCost}コスト以上支払わなければ召喚できません`
         }
+    }
+
+    // 効果による召喚でも「このカードを召喚するとき、〜除外しなければ召喚できない」（CB06-041）の条件を満たす必要がある
+    if (a.cause === "effect") {
+        const selfTrashIdx = a.from === "trash" ? state.players[a.pid].trashCards.indexOf(a.cardId) : -1
+        const excludePlan = summonExtraExcludePlan(state, a.pid, card, undefined, selfTrashIdx >= 0 ? [selfTrashIdx] : undefined)
+        if ("error" in excludePlan) return excludePlan.error
     }
 
     // 効果による召喚はコストを支払うものだけが成り立つ（0コストを払う通常の召喚は止めない）。ネクサスの配置の入口は別（placeDenial）

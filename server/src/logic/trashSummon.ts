@@ -23,6 +23,7 @@ import { fireSummonSequence} from "./summon"
 import { askSummonConditionExhaustPick, paySummonConditionIgnoreByExhaust, summonDenial } from "./summonGate"
 import { askPlayerSummonLifeToll, paySummonLifeToll } from "./lifeToll"
 import { createSummoned} from "./summonInstance"
+import { applySummonExtraExclude, summonExtraExcludePlan } from "./summonCostRules"
 import { payVoidToll} from "./summonSurcharge"
 import { takeFromTrash} from "./zones/trash"
 
@@ -38,6 +39,7 @@ export interface TrashSummonOptions {
     placeSoulCoreFromReserve?: boolean | undefined
     exReductionTrashIndices?: number[] | undefined
     extraDiscardHandIndices?: number[] | undefined
+    extraExcludeTrashIndices?: number[] | undefined
     conditionExhaustSourceId?: string | undefined // 召喚条件を疲労で無視する発生源の選択の答え（SD36-005）
 }
 
@@ -165,6 +167,8 @@ export function validateTrashSummon(state: GameState, pid: PlayerId, trashIndex:
     }
     const exSymbols = isFree ? [] : exReductionSymbolsOf(state, pid, card, trashIndex, opts.exReductionTrashIndices)
     if (typeof exSymbols === "string") return exSymbols
+    const excludePlan = summonExtraExcludePlan(state, pid, card, opts.extraExcludeTrashIndices, [trashIndex, ...(opts.exReductionTrashIndices ?? [])])
+    if ("error" in excludePlan) return excludePlan.error
     const cost = isFree ? 0 : trashSummonCost(state, pid, card, exSymbols)
     if (!isFree && !reserveOnly) {
         const soulError = soulCorePaymentError({ cost, paySoulCoreFromReserve: opts.paySoulCoreFromReserve, paySources: opts.paySources, soulCore: player.soulCore})
@@ -327,14 +331,17 @@ export function doTrashSummon(state: GameState, pid: PlayerId, action: Extract<G
             notifyCardsPutToTrashByEffect(state, pid, discarded.map((cardId) => ({ cardId, from: "hand" as const })))
         }
     }
+    const excludePlan = summonExtraExcludePlan(state, pid, card, opts.extraExcludeTrashIndices, [trashIndex, ...(opts.exReductionTrashIndices ?? [])])
+    const excludeBeforeEx = "indices" in excludePlan ? [...excludePlan.indices] : []
     // 《継召》：除外は召喚するカードを取り出す前に、インデックスの大きい順に抜く
     const exSymbols = isFree ? [] : exReductionSymbolsOf(state, pid, card, trashIndex, opts.exReductionTrashIndices)
     const symbols = typeof exSymbols === "string"? []: exSymbols
     state.keishoExcludedCardIds = []
     let summonIndex = trashIndex
-    if (!isFree && opts.exReductionTrashIndices && opts.exReductionTrashIndices.length > 0) {
+    const exRemovedSorted = !isFree && opts.exReductionTrashIndices && opts.exReductionTrashIndices.length > 0 ? [...opts.exReductionTrashIndices].sort((a, b) => b - a) : []
+    if (exRemovedSorted.length > 0) {
         const excluded: string[] = []
-        for (const idx of [...opts.exReductionTrashIndices].sort((a, b) => b - a)) {
+        for (const idx of exRemovedSorted) {
             const id = takeFromTrash(state, pid, idx, "rule")
             if (id !== null) excluded.unshift(id)
             if (idx < summonIndex) summonIndex -= 1
@@ -342,6 +349,13 @@ export function doTrashSummon(state: GameState, pid: PlayerId, action: Extract<G
         player.excludedCards.push(...excluded)
         state.keishoExcludedCardIds = excluded
         log(state, `${player.name}はトラッシュのEXシンボル${excluded.length}枚を除外し、《継召》で召喚コストを軽減した。`)
+    }
+    if (excludeBeforeEx.length > 0) {
+        const adjusted = excludeBeforeEx.map((i) => i - exRemovedSorted.filter((r) => r < i).length)
+        for (const idx of adjusted) {
+            if (idx < summonIndex) summonIndex -= 1
+        }
+        applySummonExtraExclude(state, pid, card, adjusted)
     }
     const cost = isFree ? 0 : trashSummonCost(state, pid, card, symbols)
     const paidOriginalCost = !isFree && isOriginalSummonCost(state, pid, card, { fromHand: false, origin: "trash", exReductionSymbols: symbols })
