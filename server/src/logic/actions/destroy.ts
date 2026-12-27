@@ -1823,7 +1823,10 @@ const destroyEntryHandler: ActionHandler<"destroy"> = (ctx, action) => {
         // 合計の範囲で選ぶ形も破壊したカードを lastMoved に残す（「そうしたなら」が読む）。
         // 選択待ちで抜けた回は書かない：予算を lastMoved から引く形（maxCostAsLast 等）が、選び直しの再入で読むため
         const scope = currentRecordScope(ctx.state)
-        const ids = recordDestroysOf(ctx.destroyContext, () => destroyWithinBudget(ctx, action))
+        const budgetCtx = action.suppressOnDestroy || action.suppressOwnEffects
+            ? { ...ctx, destroyContext: { ...ctx.destroyContext, suppressOnDestroy: true as const, ...(action.suppressOwnEffects ? { suppressOwnEffects: true as const } : {}) } }
+            : ctx
+        const ids = recordDestroysOf(budgetCtx.destroyContext, () => destroyWithinBudget(budgetCtx, action))
         if (ids.length > 0 || !ctx.state.pendingChoice) recordMoved(ctx.state, ids, scope)
         return
     }

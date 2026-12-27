@@ -1866,7 +1866,8 @@ function mustBeAttackTargets(
 }
 
 // timedEffect の内容 mustAttack（targetInstanceId 付き。BSC21-008-1）：「可能なら指定先へアタックしなければならない」。
-// 指定先が場を離れた・アタックの対象にできない（待機中・耐性・ブロック不可・ブロック支払い要）ときは強制が消える（2026-12-17 確定）
+// 指定先が場を離れた・アタックの対象にできない（待機中・ブロック不可・ブロック支払い要）ときは強制が消える（2026-12-17 確定）。
+// 指定先の耐性は見ない：指定させているのは指定先自身の効果で、アタックする側の効果ではない（CB07-024 は「相手のスピリットの効果を受けない」と一緒に持つ）
 function timedMustAttackTargetIds(board: Board, attackerPid: PlayerId, attacker: CardInstance): string[] {
     const opp: PlayerId = attackerPid === "p1" ? "p2" : "p1"
     const ids: string[] = []
@@ -1876,17 +1877,6 @@ function timedMustAttackTargetIds(board: Board, attackerPid: PlayerId, attacker:
         if (!s || isWaiting(s)) continue
         if (cantBlockReason(board, opp, s, attackerPid, attacker, { ignoreRested: true }) !== null) continue
         if (blockPaymentRequired(board, attackerPid, attacker, s)) continue
-        if (
-            boardResistanceAgainst(board, opp, s, {
-                actorPid: attackerPid,
-                op: "other",
-                scope: "targeted",
-                sourceType: card(attacker.cardId).type,
-                sourceColors: colorlessWhenAttacking(board, attackerPid, attacker) ? [] : instColors(attacker),
-            })
-        ) {
-            continue
-        }
         if (!ids.includes(s.instanceId)) ids.push(s.instanceId)
     }
     return ids
