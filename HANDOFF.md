@@ -23,7 +23,7 @@
 
 ### 次の一手：超煌臨編の取り込み（2026-12-28 更新）
 
-- **進行中（12-28 夜〜）**：1018枚を `data/staging/` に読み込んだ。計画と枚数の内訳は [CHOUKOURIN_ERA.md](./docs/design/CHOUKOURIN_ERA.md)。まとめ用ブランチは `feat/choukourin-cards`。順番は「基本の536枚の表 → 単位で実装」、並行して神話ブレイヴ・【転神】の設計書（ユーザーの OK まで実装しない）
+- **進行中（12-28 夜〜）**：1018枚を `data/staging/` に読み込んだ。計画と枚数の内訳は [CHOUKOURIN_ERA.md](./docs/design/CHOUKOURIN_ERA.md)。まとめ用ブランチは `feat/choukourin-cards`。順番は「基本の536枚の表 → 単位で実装」、神話ブレイヴ・【転神】は設計書 [SAGA_BRAVE.md](./docs/design/SAGA_BRAVE.md) の確認待ち（問いは QUESTIONS.md の先頭。OK まで実装しない）。基本の表は Muse に #2285（BS48）・#2287（BS49）で依頼中。次は BS50・BS51 の表の依頼
 
 - **神煌臨編1,053枚は全部 main に入れて公開した**（#2277）。まとめ用ブランチ `feat/shinkourin-cards` は役目を終えた。次の編は最新の main から新しいまとめ用ブランチを切る
 - 転醒編より後の元データも `~/Downloads/` にある。`scripts/parse_wiki_saved_list.py` は**契約系の種類と「全」色の軽減をまだ読めない**（超煌臨編には出ない）ので、転醒編の前に直す
