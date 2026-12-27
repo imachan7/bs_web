@@ -1519,11 +1519,11 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
             const rawEntries = zones.flatMap((z) =>
                 z === "hand" && action.dest === "trash" && !canDiscardHand(state, zonePid)
                     ? []
-                    : moveCardCandidates(state, owner, { ...action, pendingZone: z }, ctx.targetInstanceId, ctx.sourceCardId ?? self?.cardId, self)
+                    : moveCardCandidates(state, owner, { ...action, pendingZone: z } as MoveCards, ctx.targetInstanceId, ctx.sourceCardId ?? self?.cardId, self)
                           .filter((j) => {
                               const id = zoneOf(state.players[zonePid], z)[j]!
                               return (
-                                  (action.costBudget === undefined || zoneCardCost(state, { ...action, pendingZone: z }, zonePid, id) <= action.costBudget) &&
+                                  (action.costBudget === undefined || zoneCardCost(state, { ...action, pendingZone: z } as MoveCards, zonePid, id) <= action.costBudget) &&
                                   (action.pick?.distinctColors !== true || distinctColorsAssignable([...done, id])) &&
                                   (action.pick?.distinctNames !== true || !done.some((d) => getCard(d).name === getCard(id).name)) &&
                                   (action.pick?.sameCost !== true || done.length === 0 || getCard(id).cost === getCard(done[0]!).cost)
@@ -1537,7 +1537,7 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
                     : null
             const entries = viableCosts === null ? rawEntries : rawEntries.filter((e) => viableCosts.has(getCard(e.cardId).cost))
             if (entries.length === 0 || (action.count !== "all" && action.count !== undefined && action.count <= 0)) {
-                ctx.resolve({ ...action, pendingZone: zones[0] }, carry(ctx))
+                ctx.resolve({ ...action, pendingZone: zones[0] } as MoveCards, carry(ctx))
                 return
             }
             if (state.interactiveTargets) {
@@ -1567,7 +1567,7 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
             const pool = entries.filter((e) =>
                 action.pay === "free"
                     ? canPayFreeSummonSurcharge(state, zonePid, getCard(e.cardId), 0, true, false, sourceKeepOf(self, isSummonMove(action) ? action.sourceKeepLevel : undefined), ctx.srcColors ?? (self ? getCard(self.cardId).colors : ctx.sourceCardId !== undefined ? getCard(ctx.sourceCardId).colors : []), suppressionContextFromEffect(zonePid, false, getCard(e.cardId), isSummonMove(action) ? action.summonedBy : undefined, state.currentEffectSource))
-                    : affordable(state, zonePid, { ...action, pendingZone: e.zone }, e.cardId, viaSoryo(action), self, ctx.srcColors),
+                    : affordable(state, zonePid, { ...action, pendingZone: e.zone } as MoveCards, e.cardId, viaSoryo(action), self, ctx.srcColors),
             )
             const best = (pool.length > 0 ? pool : entries).reduce((b, e) => (getCard(e.cardId).cost > getCard(b.cardId).cost ? e : b))
             const { asked: _a, alsoFromCandidateKeys: _k, ...rest } = action
@@ -1582,12 +1582,12 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
         }
         // 2枚目以降の場所選びをスキップした：asked のまま下へ送り、moveOneAtATime に終わりの処理をさせる
         if (action.asked) {
-            ctx.resolve({ ...action, pendingZone: zones[0] }, carry(ctx))
+            ctx.resolve({ ...action, pendingZone: zones[0] } as MoveCards, carry(ctx))
             return
         }
-        const cands = zones.map((z) => moveCardCandidates(state, owner, { ...action, pendingZone: z }, ctx.targetInstanceId, ctx.sourceCardId ?? self?.cardId, self))
+        const cands = zones.map((z) => moveCardCandidates(state, owner, { ...action, pendingZone: z } as MoveCards, ctx.targetInstanceId, ctx.sourceCardId ?? self?.cardId, self))
         if (cands[0]!.length === 0 && cands[1]!.length === 0) {
-            ctx.resolve({ ...action, pendingZone: zones[0] }, carry(ctx))
+            ctx.resolve({ ...action, pendingZone: zones[0] } as MoveCards, carry(ctx))
             return
         }
         if (state.interactiveTargets && cands[0]!.length > 0 && cands[1]!.length > 0 && (action.count === undefined || action.count === "all" || action.count > 0)) {
@@ -1605,7 +1605,7 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
             })
             return
         }
-        ctx.resolve({ ...action, pendingZone: cands[0]!.length > 0 ? zones[0] : zones[1] }, carry(ctx))
+        ctx.resolve({ ...action, pendingZone: cands[0]!.length > 0 ? zones[0] : zones[1] } as MoveCards, carry(ctx))
         return
     }
     // 相手の手札を動かす効果は、手札が「相手の効果を受けない」なら発揮しない（drawDiscard の手札破棄と同じ判定。2026-11-11 監査で発見）
