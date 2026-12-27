@@ -6,6 +6,7 @@ import { CardType, Color, FamilyFilter, ImmuneSource, Keyword, ResolvedTargetFil
 export type ConstraintDef =
     | { type: "cantBlock" } // このスピリットはブロックできない
     | { type: "indestructible" } // このスピリット／アルティメットは原因を問わず破壊されない（BP比べ・相手の効果・自分の効果・コストのどれでも）。消滅・手札に戻す・除外は防がない（Q17914・Q19859）。判定は destroyGate.hasIndestructibleConstraint
+    | { type: "noBpCompareDestroy" } // このスピリットはBP比べでは破壊されない（効果による破壊は通常どおり。CB06-033-e1）
     | { type: "canBlockUnblockable" } // このスピリットは、「ブロックされない」効果を持つ相手のスピリットもブロックできる（継続的な制約・ターン限定の印の**どちらも**乗り越える。2026-08-14 ユーザー確認。BS09-049炎蜥蜴クトゥグマ）
     | { type: "cantBlockLowerBp" } // 自分より実効BPが低いアタッカーをブロックできない
     | { type: "unblockableBy"; opponentOnly?: true; filter?: ResolvedTargetFilter; fromMaxBpSelf?: true; exceptHighestBpSpirit?: true; requireOwnFieldColorNexus?: Color; requireOwnCostCountAtLeast?: { cost: number; count: number } } // このスピリットのアタックが、filter に合うスピリットにブロックされない（filter 省略＝すべてにブロックされない）。filter は AND で、self＝アタッカー（maxCostAsSelf 等）。fromMaxBpSelf＝このスピリット（アタッカー）自身の実効BP以下の相手からだけブロックされない（判定のたびにBPを引き直す継続効果用。期間つき unblockable の fromMaxBpSelf とは違い値を固定しない）。filter と併記したら両方に合う相手だけを止める（AND。BSC24-029-2「BP以下の相手のスピリットから」は filter kinds [spirit] との併記）。exceptHighestBpSpirit＝最もBPの高い相手のスピリット以外からブロックされない（アルティメット不可・疲労した最高BPスピリットも含めて比較。Q22724〜Q22726）。require* は持ち主の盤面が条件を満たす間だけ有効（activeConstraints が外す）

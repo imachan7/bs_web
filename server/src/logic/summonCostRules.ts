@@ -2,7 +2,8 @@
 import { noteCoverage } from "../../../shared/coverage"
 import { canDiscardHand } from "../../../shared/rules"
 import type { CardData, GameState, PlayerId, PlayerRuleDef } from "../type"
-import { getCard } from "./GameState"
+import { getCard, log } from "./GameState"
+import { matchesPick } from "./actions/revealAction"
 
 function consumeRule(state: GameState, pid: PlayerId, match: (rule: PlayerRuleDef) => boolean): void {
     const at = state.timedEffects.findIndex((r) => r.target.kind === "player" && r.target.pid === pid && r.content.some((c) => c.type === "playerRule" && match(c.rule)))
@@ -51,4 +52,38 @@ export function summonExtraDiscardPlan(state: GameState, pid: PlayerId, handInde
 
 export function noteSummonExtraDiscard(card: CardData): void {
     noteCoverage(card.effects.find((e) => e.kind === "summonExtraDiscard"), "summonExtraDiscard")
+}
+
+// summonExtraExclude（CB06-041 Q13349・Q13350）：召喚の追加コストとしてトラッシュからゲームから除外するカードのインデックス。
+// indices 省略時は条件に合うトラッシュの末尾から自動で選ぶ（簡略化）
+export function summonExtraExcludePlan(state: GameState, pid: PlayerId, card: CardData, indices?: number[]): { error: string } | { indices: number[] } {
+    const extra = card.effects.find((e) => e.kind === "summonExtraExclude")
+    if (extra === undefined || extra.kind !== "summonExtraExclude") return { indices: [] }
+    const trash = state.players[pid].trashCards
+    const ok = (i: number) => trash[i] !== undefined && matchesPick(trash[i]!, extra.pick, undefined, card.cardId, state, pid)
+    const picked = indices ?? trash.map((_, i) => i).filter(ok).slice(-extra.count)
+    if (picked.length !== extra.count || new Set(picked).size !== picked.length || !picked.every(ok)) {
+        return { error: `トラッシュのカード${extra.count}枚をゲームから除外しなければ召喚できません` }
+    }
+    return { indices: picked }
+}
+
+export function noteSummonExtraExclude(card: CardData): void {
+    noteCoverage(card.effects.find((e) => e.kind === "summonExtraExclude"), "summonExtraExclude")
+}
+
+// summonExtraExclude の実行：降順のインデックス列に従ってトラッシュから除外し、ログを残す
+export function applySummonExtraExclude(state: GameState, pid: PlayerId, card: CardData, excludeIndices: number[]): void {
+    if (excludeIndices.length === 0) return
+    const player = state.players[pid]
+    noteSummonExtraExclude(card)
+    const excludedIds: string[] = []
+    for (const i of excludeIndices) {
+        const removed = player.trashCards.splice(i, 1)[0]
+        if (removed !== undefined) {
+            player.excludedCards.push(removed)
+            excludedIds.push(removed)
+        }
+    }
+    log(state, `${player.name}は召喚の追加コストとしてトラッシュのカード${excludedIds.length}枚をゲームから除外した。`)
 }

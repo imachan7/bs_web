@@ -2148,6 +2148,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `hasIndestructibleConstraint`（fn）：kind:"constraint" の indestructible（「このスピリットは破壊されない」。相手の効果に限らない）
 - `DestroyDenialQuery`（型）
 - `destroyDenial`（fn）：破壊を止める理由（ログ用）。止められないなら null。スピリットに効く禁止は bpCompare だけ
+- `matchesDestroyedCoresRedirect`（fn）：期間つき destroyedCoresTo の各条件（byBattle / renjinOnly / designatedBlockerOnly）がこの破壊個体に合うか
 
 ## server/src/logic/destroyedExcluded.ts
 
@@ -2198,6 +2199,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/entryBinding.ts
 
+- `isSelfEntryStillActive`（fn）：atBattleEnd.requireSelfEntryActive（CB06-010 Q13287・Q13288）：
 - `bindEntry`（fn）
 
 ## server/src/logic/eventCards.ts
@@ -3111,6 +3113,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/reviveCostHelpers.ts
 
+- `reviveLimitBlocked`（fn）：oncePerTurn（BS06）／onceScope:"name"（BS43-X05）／limit(per:"turn"|"game")（CB06-019・041・CP02）の上…
+- `markReviveLimitUsed`（fn）
+- `canPayOpponentLifeOneToVoid`（fn）：cost.opponentLifeOneToVoid の支払い可否と支払い本体（CB06-041 Q13351。[ソウルコア]はボイドに置けないため通常コアのみ）
+- `payOpponentLifeOneToVoid`（fn）
 - `canPayDiscardUnderOne`（fn）：cost.discardUnderOne の支払い可否と支払い本体（revive.ts と bounceStayChoice.ts で共用）
 - `payDiscardUnderOne`（fn）
 - `canPayVoidOneToSelf`（fn）：cost.voidOneToSelf の支払い可否と支払い本体（revive.ts と bounceStayChoice.ts で共用）
@@ -3292,6 +3298,9 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `consumeHandCostDelta`（fn）
 - `summonExtraDiscardPlan`（fn）：summonExtraDiscard／flashSummonFromHand(discardHandCost)：破棄する手札のインデックス（召喚するカード自身・コストの手札破棄で使…
 - `noteSummonExtraDiscard`（fn）
+- `summonExtraExcludePlan`（fn）：summonExtraExclude（CB06-041 Q13349・Q13350）：召喚の追加コストとしてトラッシュからゲームから除外するカードのインデックス。
+- `noteSummonExtraExclude`（fn）
+- `applySummonExtraExclude`（fn）：summonExtraExclude の実行：降順のインデックス列に従ってトラッシュから除外し、ログを残す
 
 ## server/src/logic/summonEffectTakeover.ts
 

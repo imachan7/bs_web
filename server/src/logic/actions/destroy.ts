@@ -1812,7 +1812,12 @@ const destroyRecordedHandler: ActionHandler<"destroy"> = (ctx, action) => {
         // ただし直前の破壊の系統を読む destroy（sameFamilyAsLastDestroyed）は消す前に読むので消さない
         if (!action.filter?.sameFamilyAsLastDestroyed) recordDestroyedFamilies(ctx.state, [], scope)
     }
-    const dCtx = action.summonBottomKourinOriginOnLeave ? { ...ctx.destroyContext, summonBottomKourinOriginOnLeave: action.summonBottomKourinOriginOnLeave } : ctx.destroyContext
+    const extraMarks: Partial<DestroyContext> = {
+        ...(action.summonBottomKourinOriginOnLeave ? { summonBottomKourinOriginOnLeave: action.summonBottomKourinOriginOnLeave } : {}),
+        ...(action.suppressOnDestroy || action.suppressOwnEffects ? { suppressOnDestroy: true as const } : {}),
+        ...(action.suppressOwnEffects ? { suppressOwnEffects: true as const } : {}),
+    }
+    const dCtx = Object.keys(extraMarks).length > 0 ? { ...ctx.destroyContext, ...extraMarks } : ctx.destroyContext
     const dActionCtx = dCtx === ctx.destroyContext ? ctx : { ...ctx, destroyContext: dCtx }
     const ids = recordDestroysOf(dCtx, () =>
         action.keepOne

@@ -939,6 +939,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                         for (const gw of state.players[gwOwner].field.grandwalkers) {
                             if (effect.name !== undefined && !cardNameIs(gw, effect.name)) continue
                             if (effect.nameContains !== undefined && !cardNameContains(gw, effect.nameContains)) continue
+                            if (effect.nameExcludes !== undefined && effect.nameExcludes.some((n) => cardNameIs(gw, n))) continue
                             if (effect.color !== undefined && !instHasColor(gw, effect.color)) continue
                             if (effect.familyFilter && !matchesFamilyFilter(state, gwOwner, gw, effect.familyFilter)) continue
                             if (!levelCostModCostIn(effect.costIn, instAllCosts(gw))) continue
@@ -972,6 +973,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                         if (effect.color !== undefined && !instHasColor(spirit, effect.color)) continue
                         if (effect.name !== undefined && !cardNameIs(spirit, effect.name)) continue
                         if (effect.nameContains !== undefined && !cardNameContains(spirit, effect.nameContains)) continue
+                        if (effect.nameExcludes !== undefined && effect.nameExcludes.some((n) => cardNameIs(spirit, n))) continue
                         // costIn（BS32-X02-2）：場の個体は「コストとしても扱う」・合体ブレイヴ分を含む instAllCosts で見る
                         if (!levelCostModCostIn(effect.costIn, instAllCosts(spirit))) continue
                         if (!reaches(targetPid, spirit)) continue

@@ -192,6 +192,14 @@ export type EffectDefCost =
       }
     | {
           id: string
+          kind: "summonExtraExclude" // このカード自身の召喚の追加コスト：トラッシュのpickに合うカードcount枚をゲームから除外しなければ召喚できない（CB06-041 Q13349・Q13350）
+          levels: null
+          from: "trash"
+          pick: CardPick
+          count: number
+      }
+    | {
+          id: string
           kind: "summonCostHandDiscardPay" // 発生源が場（このターンの仮想発生源）にある間、持ち主はスピリットの召喚コストを「コスト1につき手札1枚破棄」で支払える
           levels: null // 貸与専用（マジックがlendSelfThisTurnで自分を貸す）。仮想発生源はLv0なのでnull固定
       }
@@ -289,6 +297,7 @@ export type EffectDefCost =
           color?: Color // 指定時はこの色を持つスピリットのみ（P16-06-2・BS40-068-2）
           name?: string // 指定時はこのカード名と完全一致する対象のみ（BS44-073「カード名：「創界神アポローン」」。Q636）
           nameContains?: string // 指定時はこの文字列をカード名に含む（nameAsGrant 込み）スピリットのみ（CB01 FC1-5e・CB01-054-2）
+          nameExcludes?: string[] // 指定時はこれらとカード名が一致する（nameAsGrant 込み）対象を除く（CB06-039「『アークオルフェノク』以外の」）
           costIn?: number[] // 対象をこのコストのスピリットに限る（BS32-X02-2 の 0/2/4/7）。場の個体は instAllCosts、召喚・配置で置くコア数は印刷コストで見る（述語は shared/rules/summonLevelCost.ts の levelCostModCostIn 1か所）
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" } // 指定時はそのステップ・ターン中のみ有効（BS45-089 Lv2）
           condition?: { soulCoreIn: SoulCoreZoneCond } | { selfHasSoulCore: true } // [ソウルコア]が指定の場所にある間だけ（F5。BS31-017-2）／発生源に[ソウルコア]が置かれている間だけ（BS32-X02-2）。読みはどちらも entryActive 1か所

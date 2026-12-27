@@ -24,7 +24,7 @@ import { fireLifeLostTriggers } from "./lifeReducedTriggers"
 import { needsLifeSoulChoice, takeLifeCores } from "./lifeCores"
 import { noteCoverage, noteKeyword } from "../../../shared/coverage"
 import { askSurchargePay, payFreeSummonSurcharge, payVoidToll } from "./summonSurcharge"
-import { consumeHandCostDelta, consumeSummonCostSetOnce, consumeSummonPayByNexusExhaust, noteSummonExtraDiscard, summonExtraDiscardPlan } from "./summonCostRules"
+import { applySummonExtraExclude, consumeHandCostDelta, consumeSummonCostSetOnce, consumeSummonPayByNexusExhaust, noteSummonExtraDiscard, summonExtraDiscardPlan, summonExtraExcludePlan } from "./summonCostRules"
 import { doUseHandAbility } from "./handAbility"
 import { doHandSwapWithField } from "./handSwap"
 import { doSetNexus } from "./setNexus"
@@ -841,6 +841,8 @@ export function doSummon(
     const flashDiscardCount = flashEntryForDiscard?.payment === "free" ? flashEntryForDiscard.discardHandCost : undefined
     const extraPlan = summonExtraDiscardPlan(state, pid, handIndex, card, extraDiscardHandIndices, discardHandIndices, flashDiscardCount)
     const extraIds = "indices" in extraPlan ? extraPlan.indices.map((i) => player.hand[i]!) : []
+    const excludePlan = summonExtraExcludePlan(state, pid, card)
+    const excludeIndices = "indices" in excludePlan ? [...excludePlan.indices].sort((a, b) => b - a) : []
     const payPlan = planSummonPayment(state, pid, {
         card,
         handIndex,
@@ -881,6 +883,7 @@ export function doSummon(
         // 効果文に書かれた「召喚するとき、手札を破棄する」は効果による破棄（「〜を破棄することで」と同じ。#2196）
         notifyCardsPutToTrashByEffect(state, pid, extraIds.map((cardId) => ({ cardId, from: "hand" as const })))
     }
+    applySummonExtraExclude(state, pid, card, excludeIndices)
     if (discardPaid > 0) {
         for (const id of discardIds) {
             const at = player.hand.indexOf(id)

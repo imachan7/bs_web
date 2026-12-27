@@ -12,7 +12,7 @@ import type { CardData, GameState, PlayerId } from "../type"
 import { getCard } from "./GameState"
 import { accelUseTaxDenial } from "./effectTax"
 import { castMagicNonPaymentDenial, tenshoCandidateDenial, validateResshinsokuSummon } from "./RuleValidator"
-import { summonExtraDiscardPlan } from "./summonCostRules"
+import { summonExtraDiscardPlan, summonExtraExcludePlan } from "./summonCostRules"
 import { summonConditionIgnoreNeedsSoulCore, summonDenial } from "./summonGate"
 
 function summonNonPaymentDenial(
@@ -58,6 +58,8 @@ function summonNonPaymentDenial(
         const extra = summonExtraDiscardPlan(state, pid, index, card, undefined, undefined, flashDiscardCount)
         if ("error" in extra) return extra.error
     }
+    const excludePlan = summonExtraExcludePlan(state, pid, card)
+    if ("error" in excludePlan) return excludePlan.error
     return tenshoCandidateDenial(state, pid, card, 1)
 }
 

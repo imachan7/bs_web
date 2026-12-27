@@ -1,0 +1,1134 @@
+[
+  {
+    "cardId": "CB06-010",
+    "name": "仮面ライダーファイズ アクセルフォーム ［2］",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "purple"
+    ],
+    "family": [
+      "仮面"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 9000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "フラッシュ：\n【チェンジ：コスト4[赤][紫]】\n(この効果は手札から使用できる)\nBP合計7000まで相手のスピリットを好きなだけ破壊する。\nこの効果発揮後、このカードを破棄するか、カード名に「ファイズ」/「ウルフオルフェノク」/「ホースオルフェノク」を含む自分のスピリットと回復状態で入れ替える。\nバトル中ならバトルを続ける。\nLv2･Lv3\nフラッシュ『このスピリットのアタック時』\n1コスト支払うことで、このスピリットはBP20000以下の相手のスピリットからブロックされない。\nそうしたとき、バトル終了時、このスピリットは手札に戻る。",
+    "effects": [
+      {
+        "id": "CB06-010-e1",
+        "kind": "handActivated",
+        "keyword": "change",
+        "timing": "flash",
+        "cost": {
+          "pay": 4,
+          "reduction": [
+            "red",
+            "purple"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "change",
+          "then": {
+            "type": "destroy",
+            "count": "any",
+            "budget": {
+              "by": "bp",
+              "amount": 7000
+            }
+          },
+          "swap": {
+            "filter": {
+              "nameContains": [
+                "ファイズ",
+                "ウルフオルフェノク",
+                "ホースオルフェノク"
+              ]
+            },
+            "state": "refreshed"
+          }
+        }
+      },
+      {
+        "id": "CB06-010-e2",
+        "kind": "activated",
+        "timing": "flashBattle",
+        "levels": [
+          2,
+          3
+        ],
+        "condition": "selfAttacking",
+        "cost": {
+          "reserveToTrash": 1
+        },
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "timedEffect",
+              "duration": "battle",
+              "target": "self",
+              "whileEntry": true,
+              "content": [
+                {
+                  "type": "unblockable",
+                  "from": {
+                    "maxBp": 20000,
+                    "kinds": [
+                      "spirit"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "type": "atBattleEnd",
+              "withSelf": true,
+              "requireSelfEntryActive": true,
+              "action": {
+                "type": "return",
+                "target": "self",
+                "to": "hand"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB06-019",
+    "name": "クロコダイルオルフェノク 凶暴態",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "purple"
+    ],
+    "family": [
+      "冥主",
+      "爬獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 6,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3\n自分の手札は相手の効果を受けない。\nLv1･Lv2･Lv3『相手によるこのスピリットの破壊時』\nターンに2回、このスピリットは同じ状態でフィールドに残ることができる。\nそうしたとき、このターンの間、このスピリットのLvを1つ上のものとして扱う。",
+    "effects": [
+      {
+        "id": "CB06-019-e1",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "constraint": {
+          "type": "handImmuneForPid",
+          "includeNexus": true
+        }
+      },
+      {
+        "id": "CB06-019-e2",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "scope": "self",
+        "limit": {
+          "per": "turn",
+          "count": 2
+        },
+        "optional": true,
+        "when": {
+          "byOpponent": true
+        },
+        "revived": {
+          "keepState": true
+        },
+        "then": {
+          "type": "timedEffect",
+          "duration": "turn",
+          "target": "self",
+          "content": [
+            {
+              "type": "level",
+              "up": 1
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB06-028",
+    "name": "ナイトローグ",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 5,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "冥主"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\nこのスピリット以外の自分の合体していないスピリット1体を破壊できる。\nこの効果で破壊したスピリットのコストよりコストが1高い、自分のトラッシュにあるスピリットカード1枚を、コストを支払わずに召喚できる。\nLv2『このスピリットのアタック時』\n疲労状態の相手のスピリット1体を破壊する。",
+    "effects": [
+      {
+        "id": "CB06-028-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "side": "own",
+              "count": 1,
+              "filter": {
+                "excludeSelf": true,
+                "combined": false
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "last": {}
+              },
+              "then": {
+                "type": "moveCards",
+                "from": "trash",
+                "dest": "summon",
+                "pay": "free",
+                "count": 1,
+                "optional": true,
+                "pick": {
+                  "cardType": "spirit",
+                  "costEqualsLastDestroyedPlus": 1
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB06-028-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "rested": true
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB06-033",
+    "name": "仮面ライダーローグ",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "family": [
+      "仮面"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『お互いのアタックステップ』\nこのスピリットはBP比べでは破壊されず、相手の効果で疲労しない。\nLv2･Lv3『このスピリットのアタック時』\n疲労状態の相手のスピリット1体を指定してアタックできる。\nバトルしているそのスピリットが破壊されたとき、そのスピリットの[ソウルコア]以外のコアはリザーブではなくボイドに置かれる。",
+    "effects": [
+      {
+        "id": "CB06-033-e1",
+        "kind": "constraint",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "constraint": {
+          "type": "noBpCompareDestroy"
+        }
+      },
+      {
+        "id": "CB06-033-e2",
+        "kind": "exhaustImmunityGrant",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "scope": "self",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        }
+      },
+      {
+        "id": "CB06-033-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "directAttack",
+          "constraint": {
+            "type": "canDirectAttack",
+            "targetFilter": "rested"
+          },
+          "then": [
+            {
+              "type": "timedEffect",
+              "duration": "battle",
+              "side": "opponent",
+              "content": [
+                {
+                  "type": "destroyedCoresTo",
+                  "to": "void",
+                  "designatedBlockerOnly": true
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB06-039",
+    "name": "アークオルフェノク",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 7,
+    "reduction": [
+      "red",
+      "red",
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "冥主",
+      "殻人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 7,
+        "bp": 18000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：「オルフェノク」》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3『このスピリットの煌臨時』\n相手のスピリットすべてのコア1個ずつを相手のトラッシュに置く。\nこの効果で消滅したスピリット1体につき、自分はデッキから1枚ドローする。\nLv1･Lv2･Lv3\nカード名：「アークオルフェノク」以外のカード名に「オルフェノク」を含む自分のスピリットすべてのLv1コストを0にする。",
+    "effects": [
+      {
+        "id": "CB06-039-e1",
+        "kind": "kourin",
+        "levels": null,
+        "kourinKind": "normal",
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "nameContains": "オルフェノク"
+        },
+        "window": {
+          "phase": "attack",
+          "turn": "both",
+          "timing": "flash"
+        },
+        "from": [
+          "hand"
+        ]
+      },
+      {
+        "id": "CB06-039-e2",
+        "kind": "triggered",
+        "trigger": "onKourin",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "removeCores",
+              "side": "opponent",
+              "from": [
+                "field"
+              ],
+              "to": "trash",
+              "target": "all",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit"
+                ]
+              }
+            },
+            {
+              "type": "draw",
+              "count": 1,
+              "countCounter": {
+                "lastVanished": {}
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB06-039-e3",
+        "kind": "levelCostMod",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "target": "ownAll",
+        "nameContains": "オルフェノク",
+        "nameExcludes": [
+          "アークオルフェノク"
+        ],
+        "setLevel": {
+          "level": 1,
+          "value": 0
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB06-040",
+    "name": "仮面ライダークロノス クロニクルゲーマー",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 7,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple",
+      "green",
+      "green"
+    ],
+    "family": [
+      "仮面",
+      "動玩"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 6,
+        "bp": 14000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n相手のスピリットすべてを疲労させる。\nこの効果で疲労したスピリットは次の『相手のリフレッシュステップ』で回復できず、次の『自分のスタートステップ』まで、コアを取り除けない。\nLv2･Lv3『このスピリットのアタック時』\n疲労状態の相手のスピリット1体を破壊できる。\nこの効果で破壊したとき、このスピリットは回復する。\nこの効果で破壊したスピリットの効果は発揮されない。",
+    "effects": [
+      {
+        "id": "CB06-040-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "exhaust",
+              "all": true
+            },
+            {
+              "type": "timedEffect",
+              "duration": "nextRefresh",
+              "target": "lastTargets",
+              "content": [
+                {
+                  "type": "cantRefresh",
+                  "by": "step"
+                }
+              ]
+            },
+            {
+              "type": "timedEffect",
+              "duration": "nextOwnStart",
+              "target": "lastTargets",
+              "content": [
+                {
+                  "type": "coresProtected",
+                  "by": "any"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB06-040-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "suppressOwnEffects": true,
+              "filter": {
+                "rested": true
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "last": {}
+              },
+              "then": {
+                "type": "refresh",
+                "target": "self"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB06-041",
+    "name": "ゲムデウスバグスター",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 12,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple",
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "動玩",
+      "魔神"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 15000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 20000
+      }
+    ],
+    "symbol": [
+      "purple",
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "このカードを召喚するとき、自分のトラッシュにあるスピリットカード13枚を ゲームから除外しなければ召喚できない。\nLv1･Lv2\nこのスピリットが相手によってフィールドを離れるとき、相手のライフのコア1個をボイドに置くことで、疲労状態でフィールドに残る。\nLv2『このスピリットのアタック時』\n相手のスピリット1体のコアすべてをトラッシュに置く。\nまたは、相手のスピリットすべてのコアすべてを相手のリザーブに置く。",
+    "effects": [
+      {
+        "id": "CB06-041-e1",
+        "kind": "summonExtraExclude",
+        "levels": null,
+        "from": "trash",
+        "pick": {
+          "cardType": "spirit"
+        },
+        "count": 13
+      },
+      {
+        "id": "CB06-041-e2",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          1,
+          2
+        ],
+        "scope": "self",
+        "optional": true,
+        "when": {
+          "byOpponent": true
+        },
+        "alsoOnReturn": "leave",
+        "cost": {
+          "opponentLifeOneToVoid": true
+        },
+        "revived": {
+          "rested": true
+        }
+      },
+      {
+        "id": "CB06-041-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "chooseActionMode",
+          "modes": [
+            {
+              "label": "相手のスピリット1体のコアすべてをトラッシュに置く",
+              "actions": [
+                {
+                  "type": "removeCores",
+                  "side": "opponent",
+                  "from": [
+                    "field"
+                  ],
+                  "to": "trash",
+                  "target": "one",
+                  "count": "all",
+                  "filter": {
+                    "kinds": [
+                      "spirit"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "label": "相手のスピリットすべてのコアすべてを相手のリザーブに置く",
+              "actions": [
+                {
+                  "type": "removeCores",
+                  "side": "opponent",
+                  "from": [
+                    "field"
+                  ],
+                  "to": "reserve",
+                  "target": "all",
+                  "count": "all",
+                  "filter": {
+                    "kinds": [
+                      "spirit"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB06-043",
+    "name": "仮面ライダーエボル ブラックホールフォーム",
+    "type": "spirit",
+    "colors": [
+      "purple",
+      "white"
+    ],
+    "cost": 8,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple",
+      "white",
+      "white"
+    ],
+    "family": [
+      "仮面",
+      "冥主"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 6,
+        "bp": 13000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "フラッシュ『お互いのアタックステップ』\n手札にあるこのカードは、コスト8以下の相手のスピリット1体を手札に戻すことで、2コスト支払って召喚できる。\nLv2･Lv3『このスピリットのアタック/ブロック時』\n相手のスピリット/アルティメット1体のコア2個を相手のリザーブに置く。\nこの効果で消滅したスピリット/アルティメットはトラッシュに置くかわりに、 ゲームから除外する。",
+    "effects": [
+      {
+        "id": "CB06-043-e1",
+        "kind": "handActivated",
+        "timing": "flash",
+        "phase": "attack",
+        "turn": "both",
+        "cost": {
+          "present": true
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "return",
+            "to": "hand",
+            "count": 1,
+            "filter": {
+              "cost": {
+                "max": 8
+              },
+              "kinds": [
+                "spirit"
+              ]
+            }
+          },
+          "then": {
+            "type": "moveCards",
+            "from": "hand",
+            "dest": "summon",
+            "pay": {
+              "fixed": 2
+            },
+            "count": 1,
+            "onlySelfCard": true
+          }
+        }
+      },
+      {
+        "id": "CB06-043-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "removeCores",
+          "side": "opponent",
+          "from": [
+            "field"
+          ],
+          "to": "reserve",
+          "target": "one",
+          "count": 2,
+          "vanishTo": "excluded",
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      },
+      {
+        "id": "CB06-043-e3",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "eventTarget": "ignore",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "removeCores",
+          "side": "opponent",
+          "from": [
+            "field"
+          ],
+          "to": "reserve",
+          "target": "one",
+          "count": 2,
+          "vanishTo": "excluded",
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB06-065",
+    "name": "仮面ライダーゲンム ゾンビアクションゲーマー レベルX-0",
+    "type": "spirit",
+    "colors": [
+      "white",
+      "purple"
+    ],
+    "cost": 7,
+    "reduction": [
+      "purple",
+      "white",
+      "white",
+      "white",
+      "god"
+    ],
+    "family": [
+      "仮面",
+      "無魔",
+      "動玩"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "自分のトラッシュにあるこのカードは、『お互いのエンドステップ』に3コスト支払って召喚できる。\nフラッシュ：\n【チェンジ：コスト4[白][紫]】\n(この効果は手札から使用できる)\nコスト6以下の疲労状態の相手のスピリット1体を破壊する。\nこの効果発揮後、このカードを破棄するか、系統：「仮面」を持つコスト6以下の自分のスピリットと回復状態で入れ替える。\nバトル中ならバトルを続ける。",
+    "effects": [
+      {
+        "id": "CB06-065-e1",
+        "kind": "trashSummonAtEndStep",
+        "turn": "both",
+        "pay": {
+          "fixed": 3
+        }
+      },
+      {
+        "id": "CB06-065-e2",
+        "kind": "handActivated",
+        "keyword": "change",
+        "timing": "flash",
+        "cost": {
+          "pay": 4,
+          "reduction": [
+            "white",
+            "purple"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "change",
+          "then": {
+            "type": "destroy",
+            "count": 1,
+            "filter": {
+              "cost": {
+                "max": 6
+              },
+              "rested": true
+            }
+          },
+          "swap": {
+            "filter": {
+              "family": "仮面",
+              "cost": {
+                "max": 6
+              }
+            },
+            "state": "refreshed"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB06-CP02",
+    "name": "新檀黎斗",
+    "type": "nexus",
+    "colors": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "cost": 2,
+    "reduction": [
+      "white",
+      "god"
+    ],
+    "family": [
+      "創界神"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "god"
+    ],
+    "flash": false,
+    "rarity": "CP",
+    "limited": false,
+    "nexusKind": "grandwalker",
+    "oracle": {
+      "targets": [
+        {
+          "cardType": "spirit",
+          "family": "仮面"
+        }
+      ],
+      "limit": null
+    },
+    "coreLimit": null,
+    "effect": "このネクサスは創界神ネクサス対象の効果しか受けない。\nこのネクサスには神託と創界神ネクサス対象の効果でしかコアを置けず、そのコアは創界神ネクサス対象の効果しか受けず移動できない。\n《神託》〔仮面〕\n◆対象の自分のスピリットを召喚/煌臨したとき、ボイドからコア1個をこのネクサスに置く。\n◆このネクサスを配置したとき、同じカード名の自分の創界神ネクサスがなければ、自分のデッキの上から3枚をトラッシュに置ける。\nその中の対象カード1枚につき、ボイドからコア1個をこのネクサスに置く。\n【神域】\nLv1･Lv2\n系統：「仮面」を持つ自分のスピリットが破壊されたとき、このネクサスのコア2個をボイドに置くことで、そのスピリット1体を疲労状態でフィールドに残す。\nこの効果は ゲーム中に99回しか使えない。\n【神技：3】\nLv2\nフラッシュ『お互いのアタックステップ』\n〔ターンに1回、このネクサスのコア3個をボイドに置く〕自分の手札にある【チェンジ】1枚を、コストを支払わずに使用できる。",
+    "effects": [
+      {
+        "id": "CB06-CP02-e1",
+        "kind": "reviveOnDestroy",
+        "ability": "domain",
+        "levels": [
+          1,
+          2
+        ],
+        "scope": "ownAll",
+        "filter": {
+          "family": "仮面"
+        },
+        "limit": {
+          "per": "game",
+          "count": 99
+        },
+        "optional": true,
+        "when": {
+          "byOpponent": false
+        },
+        "cost": {
+          "action": {
+            "type": "takeGrandwalkerCores",
+            "pick": {
+              "side": "own",
+              "self": true
+            },
+            "to": "void",
+            "count": 2,
+            "share": "one"
+          }
+        },
+        "revived": {
+          "rested": true
+        }
+      },
+      {
+        "id": "CB06-CP02-e2",
+        "kind": "activated",
+        "ability": "skill",
+        "timing": "flash",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "levels": [
+          2
+        ],
+        "oncePerTurn": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "grandwalkerCores",
+            "count": 3
+          },
+          "then": {
+            "type": "useChangeFree",
+            "from": "hand",
+            "pick": {},
+            "optional": true,
+            "swapMode": "normal"
+          }
+        }
+      }
+    ]
+  }
+]

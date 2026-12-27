@@ -978,7 +978,8 @@
   "effects": [
    {
     "id": "BS25-012-e1",
-    "kind": "trashSummonAtEndStep"
+    "kind": "trashSummonAtEndStep",
+    "turn": "own"
    },
    {
     "id": "BS25-012-e2",

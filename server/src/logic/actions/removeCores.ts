@@ -1811,6 +1811,23 @@ function resolveOpponentLifeDownTo(ctx: ActionCtx, action: RemoveCoresAction): v
 }
 
 function dispatchByTarget(ctx: ActionCtx, action: RemoveCoresAction): void {
+    const alreadyVanished =
+        action.vanishTo === "excluded"
+            ? new Set((["p1", "p2"] as PlayerId[]).flatMap((p) => battlers(ctx.state.players[p]).filter((s) => s.waiting?.kind === "vanish").map((s) => s.instanceId)))
+            : undefined
+    dispatchByTargetCore(ctx, action)
+    if (alreadyVanished !== undefined) {
+        for (const p of ["p1", "p2"] as PlayerId[]) {
+            for (const s of battlers(ctx.state.players[p])) {
+                if (s.waiting?.kind === "vanish" && !alreadyVanished.has(s.instanceId)) {
+                    s.waiting.vanishTo = "excluded"
+                }
+            }
+        }
+    }
+}
+
+function dispatchByTargetCore(ctx: ActionCtx, action: RemoveCoresAction): void {
     if (action.to === "life") {
         const blocked = lifeNonSoulCoreBlockedByEffect(ctx.state, ctx.owner)
         if (blocked !== null) {
