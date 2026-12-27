@@ -20,11 +20,11 @@ export function countZoneCards(state: GameState, owner: PlayerId, self: CardInst
     }
     if ("opponentTrashCards" in counter) {
         const opp = opponentOf(owner)
-        return state.players[opp].trashCards.filter((id) => matchesPick(id, counter.opponentTrashCards, trashCardCostAs(state, opp, getCard(id)), undefined, state, opp)).length
+        return state.players[opp].trashCards.filter((id) => matchesPick(id, counter.opponentTrashCards, trashCardCostAs(state, opp, getCard(id)), undefined, state, opp, undefined, "trash")).length
     }
     if ("ownTrashCards" in counter) {
         // F6：トラッシュにある間のコスト置換（trashCardCostAs）でコストの絞り込みを見る
-        return player.trashCards.filter((id) => matchesPick(id, counter.ownTrashCards, trashCardCostAs(state, owner, getCard(id)), undefined, state, owner)).length
+        return player.trashCards.filter((id) => matchesPick(id, counter.ownTrashCards, trashCardCostAs(state, owner, getCard(id)), undefined, state, owner, undefined, "trash")).length
     }
     if ("ownTegamotoCards" in counter) {
         return player.tegamoto.filter((id) => matchesPick(id, counter.ownTegamotoCards, undefined, undefined, state, owner)).length

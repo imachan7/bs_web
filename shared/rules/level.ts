@@ -17,7 +17,7 @@ import type {
     TriggerEvent,
     WhileCombined,
 } from "../../server/src/type"
-import type { Board, BoardPlayer } from "../board"
+import { deckCountOf, type Board, type BoardPlayer } from "../board"
 import type { CardPick } from "../../server/src/types/effectAction"
 import { card } from "../cardDb"
 import { minLevelCoresOf } from "./activation"
@@ -228,6 +228,7 @@ export function isBurstSetImmune(
         if (!viewed.some((cid) => matchesPick(cid, found.condition!, undefined, undefined, board, holderPid, "other"))) return false
     }
     if (found.grandwalkers !== undefined && matchingGrandwalkers(board, holderPid, found.grandwalkers).length === 0) return false
+    if (found.ownDeckAtLeast !== undefined && deckCountOf(board.players[holderPid]) < found.ownDeckAtLeast) return false
     noteCoverage(found, "burstSetImmunity")
     return true
 }
@@ -1066,6 +1067,7 @@ function matchesBraveConditionDef(
     return terms.some((t) => {
         if (!braveTermKinds(t).includes(hostIsUltimate ? "ultimate" : "spirit")) return false
         if (t.family !== undefined && !spiritHasFamily(board, hostOwnerPid, host, t.family)) return false
+        if (t.familyAll !== undefined && !t.familyAll.every((f) => spiritHasFamily(board, hostOwnerPid, host, f))) return false
         if (t.minCost !== undefined && hostCost < t.minCost) return false
         if (t.maxCost !== undefined && hostCost > t.maxCost) return false
         if (t.minSymbols !== undefined && instanceSymbolCount(host) < t.minSymbols) return false

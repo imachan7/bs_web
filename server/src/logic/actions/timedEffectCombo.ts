@@ -30,7 +30,7 @@ const RULE_COUNTERS = [
 ] as const satisfies readonly (AuraCounter & EffectCounter)[]
 
 // RULE_COUNTERS は文字列軸だけなので、オブジェクト形の軸（{ownFamily}等）はキー名で許可する
-const RULE_COUNTER_KEYS = ["bpOfInstance", "ownFamily", "ownNameIncludes", "anyNameIncludes", "ownColor", "ownNexusColor", "ownKeyword", "enemyCost", "opponentSpirits"] as const
+const RULE_COUNTER_KEYS = ["bpOfInstance", "ownFamily", "ownNameIncludes", "anyNameIncludes", "ownColor", "ownNexusColor", "ownKeyword", "enemyCost", "opponentSpirits", "ownDistinctNameSpirits"] as const
 
 export function isAllowedRuleCounter(counter: EffectCounter): boolean {
     if (typeof counter === "string") return (RULE_COUNTERS as readonly string[]).includes(counter)
