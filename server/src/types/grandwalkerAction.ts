@@ -21,7 +21,7 @@ export interface GrandwalkerPick {
 }
 
 export type GrandwalkerCoreFrom = "void" | "ownTrash" | "ownLife" | "self"
-export type GrandwalkerCoreTo = "void" | "ownTrash" | "ownerReserve" | "self" | "ownSpirit"
+export type GrandwalkerCoreTo = "void" | "ownTrash" | "ownerReserve" | "self" | "ownSpirit" | "lastSummonedBurstSelf" // lastSummonedBurstSelf＝同じ効果で召喚した発動中バーストのカード自身（C-16。召喚しなかったら置かない）
 export type GrandwalkerCoreShare = "one" | "spread" | "each"
 
 // 【神技】自身の割引（G46-29・BS46-X11：手元の系統「機人」1枚につき-1個、最大-3個）

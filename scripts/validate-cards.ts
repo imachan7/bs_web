@@ -2131,6 +2131,21 @@ function checkInnerDiscriminators(c: CardData, add: (cardId: string, message: st
                 add(c.cardId, `${effectId} の leavingCoresPartial.kinds は ["spirit"] か ["spirit","ultimate"]`)
             }
         }
+        // C-16：alsoFrom:"burst" は発動中バースト自身＋手札の同時無償召喚だけ。
+        // picks・side 等を併用するとバースト候補だけ無言で範囲がずれるので書けなくする
+        if (obj["type"] === "moveCards" && obj["alsoFrom"] === "burst") {
+            if (!(obj["from"] === "hand" && obj["dest"] === "summon" && obj["count"] === "all" && obj["upTo"] === true && obj["pay"] === "free")) {
+                add(c.cardId, `${effectId} の moveCards alsoFrom:"burst" は from:"hand"・dest:"summon"・count:"all"・upTo:true・pay:"free" の組み合わせだけ書ける`)
+            }
+            for (const banned of ["side", "chooserIsTarget", "onlyEventCard", "onlySelfCard", "hitCardOnly", "optional", "ask", "orHand", "requireCandidate", "lastMovedOnly", "fromEvent", "picks", "picksOptional", "askAll", "countCounter", "costBudget", "combineToEach"]) {
+                if (obj[banned] !== undefined) add(c.cardId, `${effectId} の moveCards alsoFrom:"burst" と ${banned} は併用できない（C-16）`)
+            }
+            const pick = obj["pick"] as Record<string, unknown> | undefined
+            if (pick?.["cardType"] !== "spirit") add(c.cardId, `${effectId} の moveCards alsoFrom:"burst" は pick.cardType:"spirit" が要る（C-16）`)
+        }
+        if (obj["type"] === "takeGrandwalkerCores" && obj["to"] === "lastSummonedBurstSelf" && obj["countCounter"] !== "lastSummonedCount") {
+            add(c.cardId, `${effectId} の takeGrandwalkerCores to:"lastSummonedBurstSelf" には countCounter:"lastSummonedCount" が要る（C-16）`)
+        }
         if (obj["type"] === "timedEffect" && Array.isArray(obj["content"])) {
             for (const x of obj["content"]) {
                 if (!x || typeof x !== "object") continue

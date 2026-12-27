@@ -15,7 +15,7 @@ import { findInstanceAnywhere, getCard, log, opponentOf } from "../GameState"
 import { normalLifeOf, takeLifeCores } from "../lifeCores"
 import { fireFieldEventTriggers } from "../fieldEventTriggers"
 import { fireLifeLostTriggers } from "../lifeReducedTriggers"
-import { recordGrandwalkerCores } from "../record"
+import { lastBurstSummonedOf, recordGrandwalkerCores } from "../record"
 import { requestActivationConfirm, requestChoice, targetableSpirits } from "../targeting"
 import { addGrandwalkerCores } from "./oracle"
 import { coreGainAllowance, takeCoreGainAllowance } from "../coreGainCap"
@@ -30,6 +30,7 @@ function destLabelOf(to: GrandwalkerCoreTo, destInst: CardInstance | null): stri
             return "リザーブ"
         case "self":
         case "ownSpirit":
+        case "lastSummonedBurstSelf":
             return destInst !== null ? getCard(destInst.cardId).name : "スピリット"
     }
 }
@@ -67,6 +68,7 @@ export function takeCoresFromGrandwalker(
             break
         case "self":
         case "ownSpirit":
+        case "lastSummonedBurstSelf":
             if (destInst === null) throw new Error(`takeCoresFromGrandwalker: to="${to}" なのに置き先が無い`)
             if (movesSoul && gwOwner === actorPid) gwPlayer.soulCore = { zone: "instance", instanceId: destInst.instanceId }
             placeCoresOnSpirit(state, destInst, actual, destOwner, {
@@ -103,6 +105,13 @@ const takeGrandwalkerCoresHandler: ActionHandler<"takeGrandwalkerCores"> = (ctx,
             return
         }
         destInst = self
+    } else if (action.to === "lastSummonedBurstSelf") {
+        const burstSummonedId = lastBurstSummonedOf(state)
+        destInst = burstSummonedId === undefined ? null : (targetableSpirits(state, owner, (s) => s.instanceId === burstSummonedId && !coreIntakeRefused(s, self?.instanceId))[0] ?? null)
+        if (destInst === null) {
+            recordGrandwalkerCores(state, action.movedSoFar ?? 0)
+            return
+        }
     } else if (action.to === "ownSpirit") {
         const spirits = targetableSpirits(state, owner, (s) => !coreIntakeRefused(s, self?.instanceId))
         if (action.destSpiritId !== undefined) {
