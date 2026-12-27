@@ -22,6 +22,7 @@ import {
     summonSurcharge,
 } from "../cost"
 import { handBurstEffectDenial } from "../handBurstEffect"
+import { oncePerTurnByNameDenial } from "./magicUse"
 import { summonModesFor, type SummonMode, type SummonModeDef } from "./summonModes"
 import { handSwapCheck } from "./handSwap"
 import { presentHandAbilityDenial } from "./presentHandAbility"
@@ -500,6 +501,7 @@ export function handUsageOptions(
             (handAbility.turn === "opponent" && board.turnPlayer === pid)
                 ? "このターンでは使用できません"
                 : null
+        const onceDenial = handAbility.oncePerTurnByName ? oncePerTurnByNameDenial(board, pid, m.name, handAbility.timing) : null
         const timingDenial = handAbilityTimingError(board, pid, handAbility.timing, m.type, cardId)
         const discardDenial =
             "discardSelf" in handAbility.cost && !canDiscardHand(board, pid) ? "手札を破棄できません" : null
@@ -513,6 +515,7 @@ export function handUsageOptions(
             accelDenial ??
             phaseDenial ??
             turnDenial ??
+            onceDenial ??
             timingDenial ??
             discardDenial ??
             presentDenial ??
@@ -719,10 +722,11 @@ export function trashAccelOptions(
             (handAbility.turn === "opponent" && board.turnPlayer === pid)
                 ? "このターンでは使用できません"
                 : null
+        const onceDenial = handAbility.oncePerTurnByName ? oncePerTurnByNameDenial(board, pid, m.name, handAbility.timing) : null
         const timingDenial = handAbilityTimingError(board, pid, handAbility.timing, m.type, cardId)
         const serverDenial =
             board.handUseDenials?.[handUseDenialKey("trash", trashIndex, { kind: "handAbility", effectId: handAbility.id })] ?? null
-        const denial = pendingDenial ?? accelDenial ?? phaseDenial ?? turnDenial ?? timingDenial ?? serverDenial
+        const denial = pendingDenial ?? accelDenial ?? phaseDenial ?? turnDenial ?? onceDenial ?? timingDenial ?? serverDenial
         const abilityCost = handAbilityEffectiveCost(
             board,
             pid,

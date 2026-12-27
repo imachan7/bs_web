@@ -36,6 +36,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `blockSpiritCoreTolls`（fn）：制約 blockSpiritAllCoresToTrash の「支払い1回ぶん」を、効いている制約の数だけ並べたもの（発生源・個数つき）。
 - `blockSpiritCoreRequired`（fn）
 - `blockSpiritCoreCandidates`（fn）：blockSpiritAllCoresToTrash でコアをトラッシュに置けるスピリット。
+- `blockSelfCoreTollReason`（fn）：ブロック自身のコア代償（blockRequiresSelfCoreToll・selfCoreToVoidToll・Q13447 消滅不可）の共有判定。
 - `canBlock`（fn）
 - `unblockableReason`（fn）：「ブロックされない」で blockerInst が attackerInst をブロックできない理由（無ければ null）。
 - `matchesDirectedAttackFilter`（fn）：指定アタック（canDirectAttack）の対象条件に、指定された相手スピリットが合致するか。
@@ -382,6 +383,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `instCantBlockByCost`（fn）：globalConstraint "cantBlockByCost"（両陣営）：コストが配列のいずれかと完全一致するスピリットは
 - `instAttackRequiresCoreToll`（fn）：器BM：globalConstraint "attackRequiresCoreToll"（両陣営）：コストがmaxCost以下のスピリットが
 - `attackSelfCoreTollCheck`（const）
+- `blockSelfCoreTollCheck`（const）
 - `attackSelfCoreToll`（const）
 - `blockSelfCoreToll`（const）
 - `selfCoreToVoidToll`（fn）：期間つきプレイヤールール attackBlockSelfCoreToVoidToll。
@@ -855,6 +857,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## shared/rules/magicUse.ts
 
+- `oncePerTurnByNameDenial`（fn）：同名カードの効果をターンに1回しか使えない（magic・handActivated で共用。Board.magicEffectsUsedByName に記録）
 - `magicUseRestriction`（fn）
 - `effectMagicUseDenial`（fn）
 - `canPayMagicFreeUseSurcharge`（fn）
@@ -2310,6 +2313,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/handFreeSummon.ts
 
+- `effectPayLabel`（fn）
 - `coresGainedFromVoidHandItems`（fn）：相手の効果（または own:true なら自分の効果・《神託》）でボイドからコアが増えたとき、手札の「召喚できる」すべて（Q5531・Q5537・Q27214・G46-8）
 - `awakenVanishHandItems`（fn）：【覚醒】で自分のスピリットが消滅したとき、手札の「コストを支払わずに召喚できる」すべて（Q5512）
 - `opponentVanishedByOwnEffectHandItems`（fn）：自分のスピリットの効果で相手のスピリット/アルティメットが消滅したとき、
@@ -2326,6 +2330,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `declineHandFreeSummon`（fn）
 - `resolveAttackEndedZoneFreeSummonInternal`（fn）：再開フレーム attackEndedZoneFreeSummonInternal の解決（actions/destroy.ts のハンドラから呼ぶ）
 - `tryAttackEndedZoneFreeSummon`（fn）：自分のスピリットのアタック終了時（生存しているアタッカー）、手札/トラッシュの「アタック終了時〜召喚する」を確認する（BS34-XX02-1）
+- `isFreeSummonByNameUsed`（fn）
 - `ownSummonedHandItems`（fn）：自分の召喚をきっかけにした、手札/トラッシュの「召喚できる」すべて（1枚ずつ列に並ぶ。Q19150・Q11953・Q11959）。
 - `ownKourinStackedHandItems`（fn）：自分のスピリットが《煌臨》したとき、手札/トラッシュ/手元の「コストを支払わずに召喚できる」すべて（1枚ずつ列に並ぶ。BS41-060・Q6593・BSC32-006）。
 - `ownBraveSummonedHandKourinItems`（fn）：相手がブレイヴを召喚したとき、手札の「コストを支払わずに召喚できる」すべて（1枚ずつ列に並ぶ。BS41-XX01・Q6643〜Q6647）。
@@ -2373,6 +2378,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/handSwap.ts
 
 - `swapCardWithFieldSpirit`（fn）：場のスピリット target の cardId を incomingCardId へ差し替え、元のカードと煌臨元カードを oldDest（取り元と同じ置き場）へ移す。
+- `ownSpiritSwappedInHandItems`（fn）：自分のスピリットが入れ替わって場に出たとき、手札/トラッシュ/手元の「召喚できる」すべて（CB07-051・FCB07-12）
 - `doHandSwapWithField`（fn）
 - `handSwapWithFieldInternalHandler`（const）
 - `SwapWithHandResult`（型）：場のスピリットから始める入れ替え（kind:"swapWithHand"・F31-1）。
@@ -3027,7 +3033,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `lastDrawnCount`（fn）
 - `lastCoresCount`（fn）
 - `recordTargets`（fn）：直前に疲労させた個体（カードは動かないので lastMoved とは別に instanceId で持つ）
-- `recordMagicUse`（fn）：このターンのマジック使用（回数は magicRestriction 用、カードIDは26系「このターンに【X】を持つマジックカードを使用していたなら」用）
+- `recordOncePerTurnByName`（fn）：このターンのマジック使用（回数は magicRestriction 用、カードIDは26系「このターンに【X】を持つマジックカードを使用していたなら」用）
+- `recordMagicUse`（fn）
 - `recordMagicUsed`（fn）
 - `recordAccelUsed`（fn）：このターンの手札【アクセル】使用回数（F15。BS40-064 Lv2「お互い、ターンに1回しか手札の【アクセル】を使用できない」用）
 - `recordMagicBurstUsed`（fn）：マジックのバースト効果の発揮を countsBurst:true の発生源に記録する（Q3029・Q3030）
