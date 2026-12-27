@@ -57,7 +57,7 @@ const watcher = (id: string, name: string, action: Record<string, unknown>): str
     CARD_DB.set(id, {
         ...getCard(VAN), cardId: id, name,
         effect: "（テスト用）相手のスピリットが消滅/破壊されたとき、そのスピリットを手札に戻す。",
-        effects: [{ id: `${id}-e1`, kind: "fieldEvent", event: "opponentSpiritDestroyed", levels: [1], optional: true,
+        effects: [{ id: `${id}-e1`, kind: "fieldEvent", event: "opponentSpiritDestroyed", alsoOnVanish: true, levels: [1], optional: true,
             action: action as any }],
     })
     return id

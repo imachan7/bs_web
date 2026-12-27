@@ -3080,6 +3080,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/revive.ts
 
+- `reviveConfirmSource`（fn）：確認の文と、画面が効果文を出すカード。残す効果を持つカードを頭に置く（残される側の名前と効果文を出していて、
 - `wouldAskReviveConfirm`（fn）：この個体を今このコンテキストで破壊しようとしたとき、
 - `collectReviveEntries`（fn）：この破壊で成立しうる「フィールドに残る／戻る」のエントリを集める。
 - `applyReviveEntry`（fn）：集めておいた「フィールドに残る／戻る」エントリを1つだけ適用する（列から選ばれたときに呼ぶ）。
@@ -4266,6 +4267,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `canDirectAttack`（fn）：指定アタック（canDirectAttack）を現在レベルで持っていれば対象条件を返す（共有実装）
 - `matchesDirectedAttackFilter`（fn）：指定アタックの対象条件に相手スピリットが合致するか（判定はサーバーと同一の共有実装）。
 - `escapeHtml`（fn）：innerHTML に差し込む文字列のエスケープ（ツールチップの効果テキスト強調表示で使用）
+- `restHeldLeave`（fn）：止めて残しているカードを疲労の向きにする（同じ更新で疲労してから離れるとき。vfx/sync.ts から呼ぶ）
 - `onLeaveVfx`（fn）：場を離れる演出が始まった（vfx/sync.ts から呼ぶ）
 - `revealCardEl`（fn）：オープン・破棄で見せるカード1枚（名前・種別・コスト。絵があれば重ねる。カーソルで効果文）
 - `render`（fn）

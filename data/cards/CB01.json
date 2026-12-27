@@ -498,6 +498,7 @@
         "id": "CB01-008-e1",
         "kind": "fieldEvent",
         "event": "ownSpiritDestroyed",
+        "alsoOnVanish": true,
         "levels": [
           1,
           2
@@ -520,6 +521,7 @@
         "id": "CB01-008-e2",
         "kind": "fieldEvent",
         "event": "ownSpiritDestroyed",
+        "alsoOnVanish": true,
         "levels": [
           2
         ],
