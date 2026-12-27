@@ -13,6 +13,7 @@ import { moveCardCandidates } from "../actions/moveCards"
 import { fireEffectHasCandidate } from "../actions/fireEffect"
 import { stripRevealedColor } from "../actions/peekHand"
 import { magicEffectsOf, matchesTarget } from "../../../../shared/rules"
+import { magicEffectiveColors } from "../../../../shared/cost"
 import { kourinOriginPositioned } from "../../../../shared/rules/kourinOrigin"
 import { kourinOriginFlashMagicCandidates } from "../../../../shared/rules/kourinOriginMagic"
 import { ifCondMet } from "../ifCond"
@@ -27,6 +28,7 @@ const ONE_TARGET_TYPES = new Set<EffectAction["type"]>([
 
 // true＝対象を取る効果で候補が0、false＝候補がいる、null＝対象を取らない（または判定できない）部分がある
 function targetMissing(state: GameState, pid: PlayerId, action: EffectAction, card: CardData, paidWithSoulCore?: boolean): boolean | null {
+    const colors = magicEffectiveColors(state, pid, card)
     if (action.type === "sequence" || action.type === "simultaneous") {
         if (action.actions.length === 0) return null
         // 「そのスピリット」（直前に BP を上げた個体）を受ける後半は、前半が対象を取れないなら後半も何も起きないので前半の結果に従う
@@ -59,7 +61,7 @@ function targetMissing(state: GameState, pid: PlayerId, action: EffectAction, ca
             if (a.type === "peekOpponentHand" && next?.type === "destroy" && next.filter?.maxCostAsLast === true) {
                 const { maxCostAsLast: _m, ...filter } = next.filter
                 const probe = { ...next, filter } as EffectAction
-                peekDestroy = targetMissing(state, pid, a, card, paidWithSoulCore) === true || !canPayResolve(state, pid, null, probe, card.colors, "magic")
+                peekDestroy = targetMissing(state, pid, a, card, paidWithSoulCore) === true || !canPayResolve(state, pid, null, probe, colors, "magic")
                 results.push(peekDestroy)
                 return
             }
@@ -71,7 +73,7 @@ function targetMissing(state: GameState, pid: PlayerId, action: EffectAction, ca
     if (action.type === "chooseActionMode") {
         // viableOnly（BSC16-036・038）：成立するモードが1つも無ければ使用できない
         if (action.viableOnly) {
-            const viable = viableModeIndexes(state, pid, null, action, card.colors, "magic")
+            const viable = viableModeIndexes(state, pid, null, action, colors, "magic")
             return viable !== null && viable.length === 0
         }
         const modeResults = action.modes.map((m) => targetMissing(state, pid, { type: "sequence", actions: m.actions }, card, paidWithSoulCore))
@@ -96,7 +98,7 @@ function targetMissing(state: GameState, pid: PlayerId, action: EffectAction, ca
         // 相手にアルティメットしかいなければ対象が無く使用できない。issue #1037。
         // ミストバラッジ BS28-078 も同形。else 付きのマジックは全カードで9枚だけ）
         if (action.else !== undefined) {
-            const ctx = { state, owner: pid, opp: opponentOf(pid), self: null, sourceName: "", srcColors: card.colors, srcType: "magic" as const, srcExtraTypes: card.type !== "magic" ? [card.type] : undefined, sourceCardId: card.cardId, srcInstanceId: undefined, destroyContext: {}, targetInstanceId: undefined, chosenOption: undefined, chosenCardIndex: undefined, paySources: undefined, usedVia: undefined, paidWithSoulCore, soulCoreAtLeave: undefined, resolve: () => {} }
+            const ctx = { state, owner: pid, opp: opponentOf(pid), self: null, sourceName: "", srcColors: colors, srcType: "magic" as const, srcExtraTypes: card.type !== "magic" ? [card.type] : undefined, sourceCardId: card.cardId, srcInstanceId: undefined, destroyContext: {}, targetInstanceId: undefined, chosenOption: undefined, chosenCardIndex: undefined, paySources: undefined, usedVia: undefined, paidWithSoulCore, soulCoreAtLeave: undefined, resolve: () => {} }
             return targetMissing(state, pid, ifCondMet(ctx, action.cond) ? action.then : action.else, card, paidWithSoulCore)
         }
         // else が無い if は cond の真偽を見ず、then の中の対象を見る
@@ -105,7 +107,7 @@ function targetMissing(state: GameState, pid: PlayerId, action: EffectAction, ca
     }
     if (action.type === "destroyBrave") {
         if (action.side === "own" || action.allHosts) return null
-        const ctx = { state, owner: pid, opp: opponentOf(pid), self: null, srcColors: card.colors, srcType: "magic" as const }
+        const ctx = { state, owner: pid, opp: opponentOf(pid), self: null, srcColors: colors, srcType: "magic" as const }
         const filter = action.filter === undefined ? undefined : normalizeFilter(ctx as ActionCtx, { filter: action.filter })
         if (filter === SELF_REQUIRED) return true
         return destroyBraveHostCandidates(ctx, "targeted", filter, undefined, action.hostKinds).length === 0
@@ -129,7 +131,7 @@ function targetMissing(state: GameState, pid: PlayerId, action: EffectAction, ca
         if (action.side !== "opponent") return null
         const opp = opponentOf(pid)
         const filter = (action.filter ?? {}) as never
-        return pickEnemyCandidates(state, opp, Infinity, (s) => matchesTarget(state, opp, s, filter), card.colors, "magic", "other", filter).length === 0
+        return pickEnemyCandidates(state, opp, Infinity, (s) => matchesTarget(state, opp, s, filter), colors, "magic", "other", filter).length === 0
     }
     if (action.type === "moveUnder") return true
     // トラッシュなどから選んで動かすマジックは、動かせるカードが無ければ使用できない（CONFIRMED_RULES 2026-11-26。requireCandidate を書いたものだけ）
@@ -159,7 +161,7 @@ function targetMissing(state: GameState, pid: PlayerId, action: EffectAction, ca
         const opp = opponentOf(pid)
         const attacker = state.battle?.attackerInstanceId
         const matches = (s: CardInstance) => s.instanceId !== attacker && matchesTarget(state, opp, s, (action.filter ?? {}) as never)
-        return pickEnemyCandidates(state, opp, Infinity, matches, card.colors, "magic", "exhaust").length === 0
+        return pickEnemyCandidates(state, opp, Infinity, matches, colors, "magic", "exhaust").length === 0
     }
     if (action.type === "bpMinus") {
         // 相手のスピリット1体を選ぶ形だけ（「すべて」は対象を取らない）。
@@ -167,7 +169,7 @@ function targetMissing(state: GameState, pid: PlayerId, action: EffectAction, ca
         if (action.all || action.filter?.lastTarget || action.countCounter !== undefined) return null
         const opp = opponentOf(pid)
         const filter = (action.filter ?? {}) as never
-        return pickEnemyCandidates(state, opp, Infinity, (s) => matchesTarget(state, opp, s, filter), card.colors, "magic", "other", filter).length === 0
+        return pickEnemyCandidates(state, opp, Infinity, (s) => matchesTarget(state, opp, s, filter), colors, "magic", "other", filter).length === 0
     }
     if (action.type === "removeCores") {
         // 「すべて」から取る形と合計N個を分けて取る形は、候補が1つも無ければ何も起きないので使用できない
@@ -186,7 +188,7 @@ function targetMissing(state: GameState, pid: PlayerId, action: EffectAction, ca
             // side:"both" は陣営ごとに解決するので、どちらか一方でも候補がいれば何か起きる
             const sides = action.side === "both" ? (["own", "opponent"] as const) : [action.side]
             const candidates = sides.reduce(
-                (sum, side) => sum + removeCoresTargetCandidateCount(state, pid, side === undefined ? action : ({ ...action, side } as typeof action), card.colors, "magic"),
+                (sum, side) => sum + removeCoresTargetCandidateCount(state, pid, side === undefined ? action : ({ ...action, side } as typeof action), colors, "magic"),
                 0,
             )
             return candidates === 0
@@ -197,7 +199,7 @@ function targetMissing(state: GameState, pid: PlayerId, action: EffectAction, ca
         if (action.from !== undefined && !(action.from.length === 1 && action.from[0] === "spirit")) return null
         const opp = opponentOf(pid)
         const filter = (action.filter ?? {}) as never
-        return pickEnemyCandidates(state, opp, Infinity, (s) => matchesTarget(state, opp, s, filter), card.colors, "magic", "other").length === 0
+        return pickEnemyCandidates(state, opp, Infinity, (s) => matchesTarget(state, opp, s, filter), colors, "magic", "other").length === 0
     }
     if (action.type === "lendSelfThisTurn") {
         // 自身の他の節が対象に作用したときしか発火しない見張り（bySelfEffectOnly）だけを貸す節は、単独では対象を取らない効果にならない
@@ -209,13 +211,13 @@ function targetMissing(state: GameState, pid: PlayerId, action: EffectAction, ca
         // 1体しかいなくても使える（入れ替える相手がいないため何も起きない。2026-12-16 ユーザー確認）。0体なら使用不可
         const opp = opponentOf(pid)
         const filter = (action.filter ?? {}) as never
-        return pickEnemyCandidates(state, opp, Infinity, (s) => matchesTarget(state, opp, s, filter), card.colors, "magic", "coreRemove", filter).length === 0
+        return pickEnemyCandidates(state, opp, Infinity, (s) => matchesTarget(state, opp, s, filter), colors, "magic", "coreRemove", filter).length === 0
     }
     if (action.type === "moveCoresFromSpirit") {
         const opp = opponentOf(pid)
         const pool = action.anySide
-            ? pickAnySideCandidates(state, pid, () => true, card.colors, "magic", "coreRemove")
-            : pickEnemyCandidates(state, opp, Infinity, () => true, card.colors, "magic", "coreRemove")
+            ? pickAnySideCandidates(state, pid, () => true, colors, "magic", "coreRemove")
+            : pickEnemyCandidates(state, opp, Infinity, () => true, colors, "magic", "coreRemove")
         return pool.length === 0
     }
     if (action.type === "exhaust" || (action.type === "refresh" && action.target !== "self") || action.type === "placeCores") return anyStateMissing(state, pid, action, card)
@@ -238,12 +240,13 @@ function targetMissing(state: GameState, pid: PlayerId, action: EffectAction, ca
     // 「コスト合計○○まで好きなだけ破壊する」は0体も選べるので、選べる相手がいなくても使用できる（0体を選んだ扱い。CONFIRMED_RULES §11、2026-11-28 ユーザー確認）
     if (action.type === "destroy" && action.budget !== undefined) return null
     const one = "count" in action && typeof action.count === "number" ? ({ ...action, count: 1 } as EffectAction) : action
-    return !canPayResolve(state, pid, null, one, card.colors, "magic")
+    return !canPayResolve(state, pid, null, one, colors, "magic")
 }
 
 // 疲労済みのスピリットも「疲労させる」の対象に選べる（回復も同じ。コアを置くは置くコアの数を問わない）（2026-10-22 ユーザー確認）
 function anyStateMissing(state: GameState, pid: PlayerId, action: Extract<EffectAction, { type: "exhaust" | "refresh" | "placeCores" }>, card: CardData): boolean | null {
     const opp = opponentOf(pid)
+    const colors = magicEffectiveColors(state, pid, card)
     let pids: PlayerId[]
     if (action.type === "exhaust") {
         if (action.all || action.target === "self" || action.nexus || action.nexusOnly || action.countFromBofu) return null
@@ -262,7 +265,7 @@ function anyStateMissing(state: GameState, pid: PlayerId, action: Extract<Effect
     const found = pids.some((side) =>
         side === pid
             ? state.players[side].field.spirits.some(matches(side))
-            : pickEnemyCandidates(state, side, Infinity, matches(side), card.colors, "magic", action.type === "exhaust" ? "exhaust" : "other").length > 0,
+            : pickEnemyCandidates(state, side, Infinity, matches(side), colors, "magic", action.type === "exhaust" ? "exhaust" : "other").length > 0,
     )
     return !found
 }
@@ -272,7 +275,7 @@ export function magicTargetMissing(state: GameState, pid: PlayerId, card: CardDa
     if (entries.length === 0) return false
     const prev = state.currentEffectSource
     if (card.type !== "magic" && prev === undefined) {
-        state.currentEffectSource = { pid, type: "magic", extraSourceTypes: [card.type], colors: card.colors, cardId: card.cardId }
+        state.currentEffectSource = { pid, type: "magic", extraSourceTypes: [card.type], colors: magicEffectiveColors(state, pid, card), cardId: card.cardId }
     }
     try {
         return entries.every((e) => targetMissing(state, pid, e.action, card, paidWithSoulCore) === true)

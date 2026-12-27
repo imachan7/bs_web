@@ -668,7 +668,8 @@ function checkCostSetEffects(
                     "ownFieldHasNames" in e.condition ||
                     "ownAttackerMatches" in e.condition ||
                     "grandwalkers" in e.condition ||
-                    "keywordSpirit" in e.condition)
+                    "keywordSpirit" in e.condition ||
+                    "deckCount" in e.condition)
             )
         ) {
             add(

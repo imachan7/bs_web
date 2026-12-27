@@ -11,7 +11,7 @@ import { unknownCondition } from "./unknownCondition"
 import type { CardData, CardInstance, CardType, Color, EffectCounter, Keyword, PaySource, PlayerId, SoulCoreLocation, SymbolMark } from "../server/src/type"
 import type { EffectDef } from "../server/src/types/effectDef"
 import type { CardPick } from "../server/src/types/effectAction"
-import type { Board } from "./board"
+import { deckCountOf, type Board } from "./board"
 import { card } from "./cardDb"
 import { entryActive } from "./rules/effectStop"
 import { hostsForWhileCombined } from "./rules/imajin"
@@ -824,7 +824,7 @@ function ownColorlessActive(board: Board, pid: PlayerId, cardData: CardData, tar
 // viaBurst：バーストの発動（「使用」ではない。Q17877）から呼ぶとき true。useOnly の継続効果はそこでは働かない
 export function magicEffectiveColors(board: Board, pid: PlayerId, cardData: CardData, viaBurst?: true): Color[] {
     if (!isMagicCard(cardData, "hand", board, pid)) return cardData.colors
-    if (!viaBurst && cardData.effects.some((e) => e.kind === "magic" && e.colorless)) return []
+    if (!viaBurst && cardData.effects.some((e) => e.kind === "magic" && (e.colorless === true || (typeof e.colorless === "object" && checkAuraCondition(board, pid, e.colorless.condition))))) return []
     return ownColorlessActive(board, pid, cardData, "magic", viaBurst) ? [] : cardData.colors
 }
 
@@ -955,10 +955,11 @@ function costModSetConditionMet(
         return ownFieldNameAtLeastMet(board, pid, cond.ownFieldNameAtLeast)
     } else if ("ownFieldHasNames" in cond) {
         return ownFieldHasNamesMet(board, pid, cond.ownFieldHasNames)
-    } else if ("ownAttackerMatches" in cond) {
+    } else if ("ownAttackerMatches" in cond || "keywordSpirit" in cond) {
         return checkAuraCondition(board, pid, cond)
-    } else if ("keywordSpirit" in cond) {
-        return checkAuraCondition(board, pid, cond)
+    } else if ("deckCount" in cond) {
+        const n = deckCountOf(board.players[cond.deckCount.whose === "own" ? pid : pid === "p1" ? "p2" : "p1"])
+        return (cond.deckCount.atMost === undefined || n <= cond.deckCount.atMost) && (cond.deckCount.atLeast === undefined || n >= cond.deckCount.atLeast)
     }
     const _exhaustive: never = cond
     return unknownCondition("costMod set", _exhaustive)

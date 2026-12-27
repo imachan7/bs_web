@@ -136,6 +136,7 @@ export function destroyDenial(state: GameState, q: DestroyDenialQuery): string |
         const guarded =
             hasGlobalConstraint(state, "noBpCompareDestroy") ||
             timedContentsOn(state, q.target).some((c) => c.type === "noBpCompareDestroy" || c.type === "indestructible") ||
+            activeConstraints(state, q.ownerPid, q.target).some((c) => c.type === "noBpCompareDestroy") ||
             hasIndestructibleConstraint(state, q.ownerPid, q.target) ||
             // 「相手によって破壊されない」（alsoBattle）はバトルのBP比較でも防ぐ（F47-34・BSC32-008）
             hasDestroyImmunity(state, q.ownerPid, q.target, undefined, q.ownerPid === "p1" ? "p2" : "p1", { battleOnly: true })

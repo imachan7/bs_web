@@ -457,10 +457,23 @@ export type EffectDefContinuous =
           id: string
           kind: "coreReturnBonus" // お互いのスピリットから効果でリザーブへ置かれるコアの数を+amountする
           levels: number[] | null
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
           amount: number
           targetSide?: "opponent" // 相手のスピリットから取り除くときだけ
           includeTrash?: true
           ownBurstOnly?: true // 持ち主のバースト効果を解決している間だけ
+          selfOnly?: true // この発生源（合体中のブレイヴを含む）の効果で取り除くときだけ（CB07-X02・FCB07-17）
+      }
+    | {
+          id: string
+          kind: "coreReturnBonus" // お互いのスピリットから効果でリザーブへ置かれるコアの数を+amountCounterする（CB07-X02・FCB07-17）
+          levels: number[] | null
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
+          amountCounter: EffectCounter
+          targetSide?: "opponent"
+          includeTrash?: true
+          ownBurstOnly?: true
+          selfOnly?: true
       }
     | {
           id: string

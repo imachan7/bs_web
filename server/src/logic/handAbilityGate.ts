@@ -5,6 +5,7 @@ import { accelUseTaxDenial, reserveTaxPayDenial } from "./effectTax"
 import type { GameState, PaySource, PlayerId } from "../type"
 import { getCard } from "./GameState"
 import { accelNeedsCostDenial, accelOf, canDiscardHand, handAccelUseDenial, handCardBanned, zoneSpiritEffectsDisabled } from "../../../shared/rules"
+import { oncePerTurnByNameDenial } from "../../../shared/rules/magicUse"
 import { handAbilityEffectiveCost } from "../../../shared/cost"
 import { handAbilityTimingError } from "../../../shared/magicTiming"
 import { validatePaySources } from "./RuleValidator"
@@ -38,6 +39,10 @@ export function validateUseHandAbility(
     if (!effect || effect.kind !== "handActivated") return "その効果は使用できません"
     if (effect.phase !== undefined && state.phase !== effect.phase) return "このステップでは使用できません"
     if ((effect.turn === "own" && state.turnPlayer !== pid) || (effect.turn === "opponent" && state.turnPlayer === pid)) return "このターンでは使用できません"
+    if (effect.oncePerTurnByName) {
+        const onceError = oncePerTurnByNameDenial(state, pid, card.name, effect.timing)
+        if (onceError) return onceError
+    }
     if (effect.timing !== "flash" && effect.timing !== "main" && effect.timing !== "onOpponentMagicUse") {
         const exhaustive: never = effect.timing
         throw new Error(`未対応の handActivated timing: ${String(exhaustive)}`)

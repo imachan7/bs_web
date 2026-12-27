@@ -88,8 +88,8 @@ import {
     instAllCosts,
     instanceSymbolCount,
     attackTollTotal,
-    attackSelfCoreToll,
-    blockSelfCoreToll,
+    attackSelfCoreTollCheck,
+    blockSelfCoreTollCheck,
     attackPayTollCount,
     instIsCombined,
     spiritHasKeyword,
@@ -1477,10 +1477,14 @@ export function doAttack(
         player.trashCores += toll
         log(state, `${player.name}はアタックのためリザーブのコア${toll}個をトラッシュに置いた。`)
     }
-    const selfToll = attackSelfCoreToll(state, pid, inst)
-    if (selfToll > 0) {
-        payCost(state, pid, selfToll, [{ instanceId, count: selfToll }], 0)
-        log(state, `${player.name}はアタックのため${card.name}のコア${String(selfToll)}個をトラッシュに置いた。`)
+    const selfToll = attackSelfCoreTollCheck(state, pid, inst)
+    if (selfToll.count > 0) {
+        payCost(state, pid, selfToll.count, [{ instanceId, count: selfToll.count }], 0)
+        log(state, `${player.name}はアタックのため${card.name}のコア${String(selfToll.count)}個をトラッシュに置いた。`)
+    }
+    if (selfToll.voidCount > 0) {
+        inst.cores -= selfToll.voidCount
+        log(state, `${player.name}はアタックのため${card.name}のコア${String(selfToll.voidCount)}個をボイドに置いた。`)
     }
     paySelfCoreToVoidToll(state, pid, inst, "アタック")
     // attackPayToll は、フィールドのコアも含めて払える（2026-10-11 ユーザー確認）
@@ -1830,10 +1834,14 @@ export function finishBlockDeclaration(
     let lifeSoulAnswerIdx = 0
     for (const declared of declaredBlockers) {
         const costAttacker = findBattler(state.players[opponentOf(pid)], state.battle.attackerInstanceId)
-        const selfToll = forced ? 0 : blockSelfCoreToll(state, pid, declared)
-        if (selfToll > 0) {
-            payCost(state, pid, selfToll, [{ instanceId: declared.instanceId, count: selfToll }], 0)
-            log(state, `${state.players[pid].name}はブロックのため${getCard(declared.cardId).name}のコア${String(selfToll)}個をトラッシュに置いた。`)
+        const selfToll = forced ? { count: 0, voidCount: 0, blocked: false } : blockSelfCoreTollCheck(state, pid, declared)
+        if (selfToll.count > 0) {
+            payCost(state, pid, selfToll.count, [{ instanceId: declared.instanceId, count: selfToll.count }], 0)
+            log(state, `${state.players[pid].name}はブロックのため${getCard(declared.cardId).name}のコア${String(selfToll.count)}個をトラッシュに置いた。`)
+        }
+        if (selfToll.voidCount > 0) {
+            declared.cores -= selfToll.voidCount
+            log(state, `${state.players[pid].name}はブロックのため${getCard(declared.cardId).name}のコア${String(selfToll.voidCount)}個をボイドに置いた。`)
         }
         if (!forced) paySelfCoreToVoidToll(state, pid, declared, "ブロック")
         const moveReserveToTrash = (p: GameState["players"]["p1"], count: number): void => {

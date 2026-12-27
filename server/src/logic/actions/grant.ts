@@ -792,33 +792,11 @@ const redirectUsedMagicHandler: ActionHandler<"redirectUsedMagic"> = (ctx, actio
             }
         }
         // BS43-049・074（F43-16）：【アクセル】発揮後、条件（ownFieldHas）またはコスト（discardHand）を満たせば
-        // 手元に置くかわりにコストを支払わずに召喚できる（条件を満たさない・断ったときは通常どおり手元に置く）
-        if (action.after?.kind === "summonInstead" && cardHasAccel(card) && !fromField && "pay" in action.after) {
-            // F47-27（SD47-006）：手元に置かずに pay（固定額1）を支払って召喚できる。
-            // 召喚条件・維持コア＋支払い分が足りない・断ったときは通常どおり手元に置く
-            const pay = action.after.pay
-            const payCost = resolveEffectPay(state, owner, card, pay, { fromHand: false, origin: "trash", effectSummon: true, effectSourceColors: card.colors, summonSuppression: undefined }).cost
-            const canSummon = canSummonInstead(pay)
-            if (chosenOption === undefined && canSummon && state.interactiveTargets) {
-                requestChoice(
-                    state,
-                    owner,
-                    `${sourceName}：${card.name}を手元に置かずに、${payCost}コスト支払って召喚しますか？`,
-                    [],
-                    false,
-                    action,
-                    self,
-                    "option",
-                    ["召喚する", "手元に置く"],
-                )
-                return
-            }
-            if (chosenOption === "召喚する" || (chosenOption === undefined && canSummon)) {
-                summonInstead(pay)
-                return
-            }
-        } else if (action.after?.kind === "summonInstead" && "require" in action.after && cardHasAccel(card) && !fromField) {
+        // 手元に置くかわりに召喚できる（pay 省略時は無償、pay 指定時は条件＋有償＝CB07-X05・FCB07-20）。
+        // 条件を満たさない・払えない・断ったときは通常どおり手元に置く
+        if (action.after?.kind === "summonInstead" && "require" in action.after && cardHasAccel(card) && !fromField) {
             const req = action.after.require
+            const pay = action.after.pay
             if ("ownFieldHas" in req) {
                 const filter = normalizeFilter(ctx, { filter: req.ownFieldHas })
                 const condMet =
@@ -827,12 +805,16 @@ const redirectUsedMagicHandler: ActionHandler<"redirectUsedMagic"> = (ctx, actio
                         ...((filter.kinds ?? ["spirit"]).includes("spirit") ? player.field.spirits : []),
                         ...((filter.kinds ?? ["spirit"]).includes("ultimate") ? player.field.ultimates : []),
                     ].some((inst) => matchesTarget(state, owner, inst, filter))
-                const canSummon = condMet && canSummonInstead()
+                const canSummon = condMet && canSummonInstead(pay)
                 if (chosenOption === undefined && canSummon && state.interactiveTargets) {
+                    const payText =
+                        pay !== undefined
+                            ? `${resolveEffectPay(state, owner, card, pay, { fromHand: false, origin: "trash", effectSummon: true, effectSourceColors: card.colors, summonSuppression: undefined }).cost}コスト支払って`
+                            : "コストを支払わずに"
                     requestChoice(
                         state,
                         owner,
-                        `${sourceName}：${card.name}を手元に置かずに、コストを支払わずに召喚しますか？`,
+                        `${sourceName}：${card.name}を手元に置かずに、${payText}召喚しますか？`,
                         [],
                         false,
                         action,
@@ -843,7 +825,7 @@ const redirectUsedMagicHandler: ActionHandler<"redirectUsedMagic"> = (ctx, actio
                     return
                 }
                 if (chosenOption === "召喚する" || (chosenOption === undefined && canSummon)) {
-                    summonInstead()
+                    summonInstead(pay)
                     return
                 }
             } else if ("discardHand" in req) {
@@ -865,7 +847,7 @@ const redirectUsedMagicHandler: ActionHandler<"redirectUsedMagic"> = (ctx, actio
                         ])
                         return
                     }
-                    summonInstead()
+                    summonInstead(pay)
                 }
                 if (action.discardConfirmed === true) {
                     if (chosenCardIndex !== undefined && player.hand[chosenCardIndex] !== undefined) {
@@ -914,6 +896,30 @@ const redirectUsedMagicHandler: ActionHandler<"redirectUsedMagic"> = (ctx, actio
                 }
             } else {
                 unknownCondition("redirectUsedMagic.after.require", req as never)
+            }
+        } else if (action.after?.kind === "summonInstead" && cardHasAccel(card) && !fromField && "pay" in action.after) {
+            // F47-27（SD47-006）：手元に置かずに pay（固定額1）を支払って召喚できる。
+            // 召喚条件・維持コア＋支払い分が足りない・断ったときは通常どおり手元に置く
+            const pay = action.after.pay
+            const payCost = resolveEffectPay(state, owner, card, pay, { fromHand: false, origin: "trash", effectSummon: true, effectSourceColors: card.colors, summonSuppression: undefined }).cost
+            const canSummon = canSummonInstead(pay)
+            if (chosenOption === undefined && canSummon && state.interactiveTargets) {
+                requestChoice(
+                    state,
+                    owner,
+                    `${sourceName}：${card.name}を手元に置かずに、${payCost}コスト支払って召喚しますか？`,
+                    [],
+                    false,
+                    action,
+                    self,
+                    "option",
+                    ["召喚する", "手元に置く"],
+                )
+                return
+            }
+            if (chosenOption === "召喚する" || (chosenOption === undefined && canSummon)) {
+                summonInstead(pay)
+                return
             }
         }
         // F44-3（BS44-008）：【アクセル】発揮後、手元に置くかわりに条件に合う自分のスピリット等の下に煌臨元カードとして追加できる

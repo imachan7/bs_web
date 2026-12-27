@@ -7,6 +7,7 @@
 import type { CardInstance, CardType, Color, PlayerId } from "../server/src/type"
 import type { Board } from "./board"
 import { coreRemovalAllowed, normalCoresOn } from "./rules/coreGate"
+import { blockSelfCoreTollCheck, selfCoreToVoidToll } from "./rules/constraints"
 import { exhaustBoardResistance, spiritExhaustDenial, type ExhaustCause } from "./rules/exhaustGate"
 import { instKind, instMinLevelCores } from "./rules/level"
 import { card } from "./cardDb"
@@ -445,6 +446,41 @@ export function blockSpiritCoreCandidates(
     })
 }
 
+// ブロック自身のコア代償（blockRequiresSelfCoreToll・selfCoreToVoidToll・Q13447 消滅不可）の共有判定。
+// 画面（canBlock）とサーバー（RuleValidator.validateBlock）が同じ関数を読む
+export function blockSelfCoreTollReason(
+    board: Board,
+    blockerPid: PlayerId,
+    blockerInst: CardInstance,
+): string | null {
+    const selfToll = blockSelfCoreTollCheck(board, blockerPid, blockerInst)
+    if (
+        selfToll.count > 0 &&
+        (blockerInst.cores <= selfToll.count ||
+            coreRemovalAllowed(board, { ownerPid: blockerPid, target: blockerInst, amount: selfToll.count, cause: "cost", actorPid: blockerPid }) < selfToll.count)
+    ) {
+        return `自分のコアが${String(selfToll.count)}個置けないためブロックできません`
+    }
+    const voidToll = selfCoreToVoidToll(board, blockerPid, blockerInst)
+    if (voidToll.blocked) {
+        return "効果を受けないためコアをボイドに置けずブロックできません"
+    }
+    const totalVoidToll = selfToll.voidCount + voidToll.count
+    if (
+        totalVoidToll > 0 &&
+        (normalCoresOn(board.players[blockerPid], blockerInst) < totalVoidToll ||
+            blockerInst.cores < selfToll.count + totalVoidToll ||
+            coreRemovalAllowed(board, { ownerPid: blockerPid, target: blockerInst, amount: totalVoidToll, cause: "cost", actorPid: blockerPid, soulMode: "normalOnly" }) < totalVoidToll)
+    ) {
+        return `ボイドに置けるコアが${String(totalVoidToll)}個ないためブロックできません`
+    }
+    // Q13447：コアを置くと消滅するスピリットではブロックできない
+    if ((selfToll.count > 0 || selfToll.voidCount > 0) && blockerInst.cores - selfToll.count - totalVoidToll < 1) {
+        return "コアを置くと消滅するためブロックできません"
+    }
+    return null
+}
+
 export function canBlock(
     board: Board,
     blockerPid: PlayerId,
@@ -456,6 +492,8 @@ export function canBlock(
 ): string | null {
     return (
         cantBlockReason(board, blockerPid, blockerInst, attackerPid, attackerInst, opts) ??
+        // ブロック自身のコア代償（CB07-016・Q13447 等。RuleValidator と画面で共有）
+        blockSelfCoreTollReason(board, blockerPid, blockerInst) ??
         // アタッカー側の制約（unblockableBy）
         unblockableReason(board, blockerPid, blockerInst, attackerPid, attackerInst) ??
         // 制約 blockExhaustSpirit：発生源の効果で疲労させられる回復スピリットが他にいなければブロックできない（RuleValidator と画面で共有。Q11955）
