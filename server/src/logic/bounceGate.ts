@@ -43,6 +43,7 @@ export function reviveOnReturnStay(state: GameState, ownerPid: PlayerId, target:
         }
     }
     for (const { source, effect } of candidates) {
+        if ("toHand" in effect.revived) continue
         if (effect.optional === true || !alsoOnReturnCovers(effect, to)) continue
         if (!entryActive(state, ownerPid, source, effect, currentLevel(source).level)) continue
         const isIncludedSelf = effect.includeSelf === true && source.instanceId === target.instanceId
@@ -58,6 +59,33 @@ export function reviveOnReturnStay(state: GameState, ownerPid: PlayerId, target:
         log(state, `${state.players[ownerPid].name}の${getCard(target.cardId).name}は、${dest}代わりに${stayed}。`)
         // BS41-RV009-3：破壊のときと同じく、残った直後に then を解決する
         if (effect.then) resolveAction(state, ownerPid, source, effect.then)
+        return true
+    }
+    return false
+}
+
+// kind:"reviveOnDestroy".alsoOnReturn + revived.toHand（BSC33-CP01）：相手の効果でフィールドを離れる（デッキ・手元等へ戻る）とき、行き先を手札へ振り替える
+export function reviveOnReturnToHand(state: GameState, ownerPid: PlayerId, target: CardInstance, to: string): boolean {
+    const candidates: { source: CardInstance; effect: ReviveEffect }[] = []
+    for (const effect of getCard(target.cardId).effects) {
+        if (effect.kind === "reviveOnDestroy" && effect.scope === "self") candidates.push({ source: target, effect })
+    }
+    for (const source of effectSources(state, ownerPid)) {
+        for (const effect of getCard(source.cardId).effects) {
+            if (effect.kind === "reviveOnDestroy" && effect.scope === "ownAll") candidates.push({ source, effect })
+        }
+    }
+    for (const { source, effect } of candidates) {
+        if (!("toHand" in effect.revived) || effect.revived.toHand !== true) continue
+        if (effect.optional === true || !alsoOnReturnCovers(effect, to)) continue
+        if (!entryActive(state, ownerPid, source, effect, currentLevel(source).level)) continue
+        const isIncludedSelf = effect.includeSelf === true && source.instanceId === target.instanceId
+        if (effect.scope === "ownAll" && !isIncludedSelf && !matchesTarget(state, ownerPid, target, effect.filter, source.instanceId)) continue
+        if (effect.cost !== undefined) continue
+        noteCoverage(effect, "reviveOnDestroy")
+        if (to !== "hand") {
+            log(state, `${state.players[ownerPid].name}の${getCard(target.cardId).name}は、${getCard(source.cardId).name}の効果で手札に戻る。`)
+        }
         return true
     }
     return false
