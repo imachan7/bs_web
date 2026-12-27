@@ -2,6 +2,7 @@
 import { nexusInstances } from "../../../shared/rules/grandwalker"
 import { restedByKind } from "../../../shared/rules/braveKind"
 import { ownBurstDiscardBlocked } from "../../../shared/rules/constraints"
+import { matchesOwnHeavyArmorColor } from "../../../shared/rules/armor"
 import { canPayDrawOwnCost, payDrawOwnCost } from "./reviveDrawCost"
 import { canPayCoresToLeaving, startCoresToLeavingForDestroy } from "./reviveCoreDistribute"
 import { applyExhaustAnyCost, exhaustAnyCostCandidates } from "./reviveExhaustAny"
@@ -57,7 +58,7 @@ import { handGainDenial } from "./handGate"
 import { returnOpponentCostCandidates } from "./reviveReturnOpponent"
 import { bounceRedirectToDeckBottom } from "./bounceGate"
 import { ownFieldSymbolColors } from "../../../shared/cost"
-import { cardHasColor, cardHasFamily, cardIsType, canDiscardHand, handImmuneFor, hostsOf, effectActiveAtLevel, effectiveBp, effectSources, hasArmorAgainst, hasHeavyArmorAgainst, spiritHasKeyword, isVirtualSource, matchesFamilyFilter, ownFieldOnlyColor, activeConstraintsWithSource, battlers, instColors, isMagicCard, effectSourceTypeMatches, boardResistanceAgainst, timedPlayerRules } from "../../../shared/rules"
+import { cardHasColor, cardHasFamily, cardIsType, canDiscardHand, handImmuneFor, hostsOf, effectActiveAtLevel, effectiveBp, effectSources, hasArmorAgainst, spiritHasKeyword, isVirtualSource, matchesFamilyFilter, ownFieldOnlyColor, activeConstraintsWithSource, battlers, instColors, isMagicCard, effectSourceTypeMatches, boardResistanceAgainst, timedPlayerRules } from "../../../shared/rules"
 import { canExhaustNexus, exhaustSpirit, summonFreeFromHandIndex, countEffectCounter } from "./EffectModules"
 import { unpayableReason } from "./actions/pay"
 import { applyHandDiscardMany, canPayDiscardUnderOne, canPayHandDiscardMany, canPayOpponentLifeOneToVoid, canPayTrashNonSoulOneToLife, canPayVoidOneToLife, canPayVoidOneToSelf, markReviveLimitUsed, payDiscardUnderOne, payOpponentLifeOneToVoid, payTrashNonSoulOneToLife, payVoidOneToLife, payVoidOneToSelf, placeVoidCoresOnRevived, reviveLimitBlocked, runReviveThen, startRevivePayAction, startReviveSummonSpiritFromHand, summonSpiritFromHandCandidates } from "./reviveCostHelpers"
@@ -600,8 +601,7 @@ function tryReviveOnDestroy(
         }
         // 器AI：byBattleVsArmorColorの【重装甲】版（BS13-067光導く巨塔）
         if (when.byBattleVsHeavyArmorColor) {
-            const attackerColors = context?.battle?.attackerColors
-            if (attackerColors === undefined || !hasHeavyArmorAgainst(inst, attackerColors, state)) return false
+            if (!matchesOwnHeavyArmorColor(state, inst, context?.battle?.attackerColors)) return false
         }
         if (when.byBattle && context?.battle === undefined) return false
         if (

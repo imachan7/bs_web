@@ -1,0 +1,272 @@
+[
+  {
+    "cardId": "BS51-019",
+    "name": "ボーン・ジェヴォーダン",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 3,
+    "reduction": [
+      "purple",
+      "god"
+    ],
+    "family": [
+      "無魔"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『自分のアタックステップ』\n系統：「無魔」を持つ自分のスピリットがアタックしたとき、自分の手札が5枚以下なら、自分はデッキから1枚ドローする。\nLv1･Lv2･Lv3『このスピリットのアタック時』\n自分の手札が3枚以下のとき、このスピリットは回復し、このスピリットのシンボルを0にする。",
+    "effects": [
+      {
+        "id": "BS51-019-e1",
+        "kind": "fieldEvent",
+        "event": "anySpiritAttacked",
+        "subjectSide": "own",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "subjectFilter": {
+          "family": "無魔"
+        },
+        "action": {
+          "type": "if",
+          "cond": {
+            "count": "ownHand",
+            "atMost": 5
+          },
+          "then": {
+            "type": "draw",
+            "count": 1
+          }
+        }
+      },
+      {
+        "id": "BS51-019-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "condition": {
+          "ownHandAtMost": 3
+        },
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "refresh",
+              "target": "self"
+            },
+            {
+              "type": "timedEffect",
+              "duration": "battle",
+              "target": "self",
+              "endsOnCardSwap": true,
+              "content": [
+                {
+                  "type": "symbolSet",
+                  "scope": "all",
+                  "count": 0
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS51-054",
+    "name": "ヴィシュナーガ・ヌリシンハ",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 5,
+    "reduction": [
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "甲竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2【重装甲：紫/黄】\nこのスピリットは、相手の紫/黄のスピリット/ブレイヴ/ネクサス/マジックの効果を受けない。\nLv2『自分のアタックステップ』\n【重装甲】を持つ自分のスピリットすべては、そのスピリットの【重装甲】で指定された色の相手のスピリットにブロックされたとき、回復できる。",
+    "effects": [
+      {
+        "id": "BS51-054-e1",
+        "kind": "keyword",
+        "keyword": "heavyArmor",
+        "colors": [
+          "purple",
+          "yellow"
+        ],
+        "levels": [
+          1,
+          2
+        ]
+      },
+      {
+        "id": "BS51-054-e2",
+        "kind": "fieldEvent",
+        "event": "ownSpiritBlocked",
+        "levels": [
+          2
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "optional": true,
+        "subjectFilter": {
+          "keyword": "heavyArmor"
+        },
+        "blockerMatchesOwnHeavyArmor": true,
+        "action": {
+          "type": "refresh",
+          "target": "self"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS51-072",
+    "name": "ダーク・スクアーロX",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 4,
+    "reduction": [
+      "blue",
+      "blue",
+      "god"
+    ],
+    "family": [
+      "異合"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\n相手のデッキを上から2枚破棄する。\nさらに、このスピリットのシンボルを0にする。\nLv2･Lv3『このスピリットのアタック時』\nボイドからコア1個をこのスピリットに置く。",
+    "effects": [
+      {
+        "id": "BS51-072-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "discard",
+              "from": "deck",
+              "side": "opponent",
+              "count": 2
+            },
+            {
+              "type": "timedEffect",
+              "duration": "battle",
+              "target": "self",
+              "endsOnCardSwap": true,
+              "content": [
+                {
+                  "type": "symbolSet",
+                  "scope": "all",
+                  "count": 0
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS51-072-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "target": "self",
+          "count": 1
+        }
+      }
+    ]
+  }
+]

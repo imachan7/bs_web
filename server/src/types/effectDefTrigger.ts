@@ -336,6 +336,7 @@ export type EffectDefTrigger =
           selfMode?: "source" // self にイベント対象でなく発生源インスタンス自身を渡す
           bpReachedAt?: number // ownSpiritBpReached 限定。前回BP < この値 <= 今回BP のときだけ
           blockerMaxBp?: number // ownSpiritBlocked 限定。ブロック宣言の時点の実効BP
+          blockerMatchesOwnHeavyArmor?: true // ownSpiritBlocked：重装甲色一致（F51-19）
           subjectMinBp?: number // イベントの主体の実効BP
           subjectRefreshed?: true // そのイベントの時点の状態
           subjectReceivesBpPlus?: true // 期間つき・常時・自身の効果を問わない（receivesBpPlus）
