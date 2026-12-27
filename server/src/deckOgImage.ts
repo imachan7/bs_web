@@ -2,7 +2,7 @@
 // Discord 等に貼られたとき、紹介文の代わりにカード画像を並べた絵（1200×630）が出るようにする。
 // 旧カードの絵も出す。応答には X-Robots-Tag: noindex を付ける（#989 追記でも維持が決まっている）。
 // 対戦画面・デッキビルダーの表示は変えない。payload は #d= と同じ encodeDeckString の出力で、
-// サーバーには何も保存しない（同じ payload は同じ絵なので immutable キャッシュ＋メモリに数十件）
+// サーバーには何も保存しない（同じ payload は同じ絵なので immutable キャッシュ）
 import { spawn } from "node:child_process"
 import * as fs from "node:fs"
 import * as path from "node:path"
@@ -500,22 +500,16 @@ export function registerDeckOgRoutes(
     const lgDir = path.join(opts.publicDir, "imgs", "cards", "lg")
     const mdDir = path.join(opts.publicDir, "imgs", "cards", "md")
     const enqueue = createImageQueue<Buffer | null>()
-    // 同じ payload は同じ絵。最近の数十件だけメモリに覚える
+    // できた絵は手元に残さない（JPEG 1枚1MB・PNG はその数倍で、数十枚覚えると100MBを超える。作り直しても0.5秒で、受け取った側が immutable で持つ）
     const registerImageRoute = (
         pattern: RegExp,
         render: (payload: string, dir: string, fallbackDir?: string) => Promise<Buffer | null>,
         mime: "jpeg" | "png",
         label: string,
     ): void => {
-        const cache = new Map<string, Buffer>()
         app.get(pattern, async (req, res) => {
             const payload = req.params[0] ?? ""
             res.set("X-Robots-Tag", "noindex")
-            const cached = cache.get(payload)
-            if (cached) {
-                res.set("Cache-Control", "public, max-age=31536000, immutable").type(mime).send(cached)
-                return
-            }
             let buf: Buffer | null
             try {
                 buf = await enqueue(`${label}:${payload}`, () => render(payload, lgDir, mdDir))
@@ -532,8 +526,6 @@ export function registerDeckOgRoutes(
                 res.status(404).end()
                 return
             }
-            if (cache.size >= 32) cache.delete(cache.keys().next().value as string)
-            cache.set(payload, buf)
             res.set("Cache-Control", "public, max-age=31536000, immutable").type(mime).send(buf)
         })
     }
