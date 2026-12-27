@@ -3250,7 +3250,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `startSummonBatch`（fn）：効果で複数体を同時に召喚するあいだは、召喚時効果を後回しにする（RESUME_STACK §6.2）
 - `deployWithSummonBatch`（fn）：まとめて召喚している途中に、効果で同時に配置した創界神ネクサス。配置の誘発を全員が出そろうまで待たせ、同時に召喚したカードでは《神託》で置けないようにする（Q626）
 - `fireOracleOnSummon`（fn）：召喚の誘発を起こさない召喚（noSummonEffects・tensho:"asIfDone"）でも、《神託》は召喚時効果ではないので発揮する
-- `flushSummonBatch`（fn）：全員を場に出し終えたら、それぞれの召喚時効果をターンプレイヤーが選んだ順に発揮する。
+- `flushSummonBatch`（fn）：全員を場に出し終えたら召喚時効果をターンプレイヤーが選んだ順に発揮する。2体以上なら《神託》はここで1回だけ集める（Q627）
 - `resolveSummonBatchSequences`（fn）
 - `countSummonThisTurn`（fn）：このターンの召喚回数を1つ進め、その召喚が何回目かを返す（BS31-091-1。スピリット・アルティメット・
 - `fireSummonSequence`（fn）
