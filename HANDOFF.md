@@ -56,7 +56,7 @@
 ### 開発する場所：Mac と自宅の Ubuntu（minipc。2026-12-22）
 
 - どちらからでも進められる。**同じブランチを両方で触らない**（始める前に `git fetch` し、開いている PR と issue を見る）。minipc はスマホの Claude アプリの Code から指示する
-- **Gemini は Mac だけ**（アプリを画面操作で動かしているため）。minipc からは Muse（issue。`Muse` ラベル）に頼む。gemini.google.com の「カスタムアプリ」で minipc から使えるかは未確認（ユーザーが設定に出るかを見る）
+- **Gemini は minipc からも頼める**（12-28。#2187 → #2280 で PR まで通した）。gemini.google.com の「カスタムアプリ」が minipc の道具で直接ファイルを直す。送るのは `~/.claude/gemini-send.sh <a|b> <依頼文>`、指摘は `--continue`、待つのは `~/.claude/gemini-watch.sh`。全 smoke は CI に任せる（minipc では15分で終わらない）
 - minipc の確認用の画面は Tailscale の 3150 番。`bs-start.service` が起動時に画面と Claude を立ち上げる
 
 ### 進行中：不具合の見直し（2026-12-22 ユーザー「バグを機に見直す」）
