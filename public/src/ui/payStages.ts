@@ -1209,6 +1209,9 @@ export function renderPayStageSheet(v: GameView, pay: PayingState, host: HTMLEle
 
         const discardNames = (pay.extraDiscardHandIndices ?? []).flatMap((i) => v.players[v.you].hand?.[i] ?? []).map((id) => cardName(master(id)))
         if (discardNames.length > 0) sheet.append(div("pay-hint pay-reason", tr`追加コスト：${discardNames.join("・")}を破棄`))
+        if ((pay.extraExcludeTrashIndices ?? []).length > 0) {
+            sheet.append(div("pay-hint pay-reason", tr`追加コスト：トラッシュのカード${pay.extraExcludeTrashIndices!.length}枚をゲームから除外`))
+        }
         const payDiscardNames = pay.discardHandIndices.flatMap((i) => v.players[v.you].hand?.[i] ?? []).map((id) => cardName(master(id)))
         if (payDiscardNames.length > 0) sheet.append(div("pay-hint pay-reason", tr`手札破棄で支払い：${payDiscardNames.join("・")}を破棄（-${payDiscardNames.length}）`))
 
