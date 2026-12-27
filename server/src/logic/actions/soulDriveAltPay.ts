@@ -1,5 +1,6 @@
 // FP18-4（LM18-10 大牙 和巳）：【ソウルドライブ】の[ソウルコア]除外を代替支払いできる自分の場の効果（Q24483〜Q24485）
 import type { CardData, CardInstance, EffectAction, GameState, PlayerId } from "../../type"
+import { noteCoverage } from "../../../../shared/coverage"
 import { effectSources, matchesTarget } from "../../../../shared/rules"
 import { entryActive } from "../../../../shared/rules/effectStop"
 import { currentLevel, getCard, log } from "../GameState"
@@ -73,6 +74,7 @@ export function resolveSoulDriveAltPay(
     const viaId = sdVia.instanceId
     const alt = sdAlts.find((a) => a.source.instanceId === viaId)
     if (alt === undefined) return { status: "fizzle", reason: "ソウルドライブの代替支払いが使えない" }
+    noteCoverage(alt.effect, "soulDriveAltPay")
     const paid = alt.source.cores
     alt.source.cores = 0
     const skillSource = "ability" in alt.effect && alt.effect.ability === "skill" ? structuredClone(alt.source) : undefined

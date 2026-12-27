@@ -135,12 +135,16 @@ for (const interactive of [true, false]) {
     resolveAction(s, "p1", host, seq)
     if (interactive) {
         assert(s.players.p1.hand.length === hand0 + 2, "対話：3つ目の手は 2 枚合体中として扱われ、2 枚ドローした")
-        assert(s.pendingChoice?.braveKeep?.instanceId === eagle2.instanceId, "対話：効果の後に、後に合体したブレイヴの残すかを聞く")
+        // どちらを分離するかはスピリットの持ち主が選ぶ（Q18782。先に合体した方も選べる）
+        const over = s.pendingChoice?.braveOverLimitDetach
+        assert(s.pendingChoice?.pid === "p1" && over?.braveInstanceIds.join() === [eagle1.instanceId, eagle2.instanceId].join(), "対話：効果の後に、どのブレイヴを分離するかを持ち主に聞く")
+        act(s, "p1", { type: "resolveChoice", option: s.pendingChoice!.options![1]! })
+        assert(s.pendingChoice?.braveKeep?.instanceId === eagle2.instanceId, "対話：選んだブレイヴの残すかを聞く")
         act(s, "p1", { type: "resolveChoice", option: "残す" })
     } else {
         assert(s.players.p1.hand.length === hand0 + 2, "非対話：3つ目の手は 2 枚合体中として扱われ、2 枚ドローした")
     }
-    assert(holds(host) === 1 && s.players.p1.field.spirits.some((x) => x.instanceId === eagle2.instanceId), `${interactive ? "対話" : "非対話"}：後に合体したブレイヴだけが分離してスピリット状態で残る`)
+    assert(holds(host) === 1 && s.players.p1.field.spirits.some((x) => x.instanceId === eagle2.instanceId), `${interactive ? "対話" : "非対話"}：選んだブレイヴ（非対話は後に合体した方）だけが分離してスピリット状態で残る`)
     assert((host.braveRefs ?? []).some((r) => r.instanceId === eagle1.instanceId), `${interactive ? "対話" : "非対話"}：先に合体したブレイヴは残る`)
 }
 

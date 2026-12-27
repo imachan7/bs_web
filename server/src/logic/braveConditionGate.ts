@@ -8,7 +8,7 @@ import { detachBraveByOwnerChoice } from "./brave"
 import { isExistingCombineBanned } from "../../../shared/rules/combineBan"
 import { cantSpiritStateBrave } from "../../../shared/rules/constraints"
 import { leaveField } from "./leaveField"
-import { getCard, log } from "./GameState"
+import { getCard, log, suspend } from "./GameState"
 
 // 一番外側の効果の出口（EffectModules・magic/resolve）と handleAction の後始末（安全網）で呼ぶ（#885）。
 // 合体条件（系統・コスト・シンボル・キーワードなど）を、**そのブレイヴ自身の寄与を除いたホスト**で確かめ直し、
@@ -100,7 +100,7 @@ export function separateBravesOverLimit(state: GameState): void {
                         const dup = braves.filter((y) => getCard(y.brave.cardId).name === base).length > 1
                         return `${base}${side}${dup && !side ? `（${idx + 1}）` : ""}`
                     })
-                    state.pendingChoice = {
+                    suspend(state, {
                         pid,
                         kind: "option",
                         prompt: `${getCard(host.cardId).name}の合体上限を超えています。分離するブレイヴを選んでください`,
@@ -113,7 +113,7 @@ export function separateBravesOverLimit(state: GameState): void {
                             hostInstanceId: host.instanceId,
                             braveInstanceIds: braves.map((x) => x.brave.instanceId),
                         },
-                    }
+                    })
                     return
                 }
                 const target = braves.at(-1)!.brave
