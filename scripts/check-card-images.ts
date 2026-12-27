@@ -1,11 +1,12 @@
 // カード画像の配信漏れ検査（npm run validate:images）。
-// loadAllCards() の全 cardId について、本番配信先（GCS バケット）の md 画像が HTTP 200 を返すかを
+// 本番で見える弾（data/released-sets.json）の全 cardId について、本番配信先（GCS バケット）の md 画像が HTTP 200 を返すかを
 // HEAD で確認し、抜けがあれば終了コード 1 で止める。
+// 公開前の弾は見ない：画像は弾の公開と一緒に上げるため（2026-12-19 ユーザー決定）。弾を一覧に足す PR で必ず検査に掛かる。
 // 公式に画像が無いと分かっているカードは data/card-images-missing.json に理由つきで登録して除外する。
 import fs from "node:fs"
 import path from "node:path"
 import { setTimeout } from "node:timers/promises"
-import { loadAllCards } from "../data/loadCards"
+import { loadAllCards, loadReleasedCards } from "../data/loadCards"
 import { cardSetDir } from "../public/src/cardArt"
 
 const BASE_URL = "https://storage.googleapis.com/bs-web-card-images/md"
@@ -68,7 +69,9 @@ async function headImage(url: string): Promise<CheckOutcome> {
 
 async function main(): Promise<void> {
     const startedAt = Date.now()
-    const cards = loadAllCards()
+    const cards = loadReleasedCards(true)
+    const hidden = loadAllCards().length - cards.length
+    if (hidden > 0) console.log(`公開前の弾の ${hidden} 枚は検査していません（data/released-sets.json に足すと検査します）`)
     const excludedMap = loadMissingList()
     const missing: { cardId: string; name: string; url: string }[] = []
     const staleExcluded: { cardId: string; name: string; reason: string; url: string }[] = []
