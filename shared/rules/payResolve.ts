@@ -27,6 +27,7 @@ import { noteCoverage } from "../coverage"
 import { zoneCardCostAs } from "../cost"
 import { isEndStepLocked } from "./endStepLock"
 import { isEffectPayPaid, grandwalkerPaySources } from "./effectPay"
+import { pierces } from "./pierce"
 import { kourinOriginPayable } from "./kourinOrigin"
 import { bounceDenial } from "./bounceGate"
 import { grantedZoneNames, matchesPick } from "./cardPick"
@@ -1521,13 +1522,13 @@ function canPayEnemyExhaustShared(
     const filter = heavy ? normalizeFilterForPay(board, owner, self, action) : ((action.filter ?? {}) as unknown as ResolvedTargetFilter)
     if (filter === SELF_REQUIRED) return false
     const opp = opponentOf(owner)
-    const pierceAll = action.type === "heavyExhaust" && action.pierce === "all"
+    const pierce = action.type === "heavyExhaust" ? (action.pierce ?? undefined) : undefined
     const pred = (s: CardInstance) =>
-        (!heavy || (!s.heavyRested && (pierceAll || !isExhaustImmuneOnBoard(board, opp, s, srcType)))) &&
+        (!heavy || (!s.heavyRested && (pierces(pierce, null) || !isExhaustImmuneOnBoard(board, opp, s, srcType)))) &&
         !costExhaustLocked(board, opp, s) &&
         matchesTarget(board, opp, s, filter, self?.instanceId)
     const candidates = heavy
-        ? pickEnemyCandidates(board, opp, Number.POSITIVE_INFINITY, pred, srcColors, srcType, "exhaust", filter, pierceAll ? "pierceAll" : undefined, ctx)
+        ? pickEnemyCandidates(board, opp, Number.POSITIVE_INFINITY, pred, srcColors, srcType, "exhaust", filter, pierce, ctx)
         : fieldCandidates(board.players[opp], filter).filter(pred)
     return candidates.length >= need
 }

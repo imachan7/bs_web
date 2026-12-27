@@ -18,6 +18,8 @@ import { card } from "../cardDb"
 import { activeConstraints, activeConstraintsWithSource, hasArmorAgainst, hasBraveImmuneAgainst, hasGlobalConstraint, hasHeavyArmorAgainst, hasMagicImmunity, hasSuperArmorAgainst, hasSuperHeavyArmorAgainst, timedPlayerRules } from "./constraints"
 import { spiritHasFamily } from "./keywordState"
 import { KEYWORDS, cardHasKourin, currentLevel, effectActiveAtLevel, instHasColor, instTeams } from "./level"
+import type { ArmorName, Pierce } from "./pierce"
+import { pierces } from "./pierce"
 import { cardNameContains, matchesTarget } from "./targetFilter"
 
 // ---- 効果耐性の一本化（2026-08-10） ----
@@ -67,8 +69,6 @@ export interface EffectAttempt {
     sourceCardId?: string // 発生源カードID。発生源が場にいないときもカード名例外を判定するため、サーバーの resistanceAgainst が currentEffectSource から補う
     sourceColors?: Color[] // 装甲の判定に必要。**渡さないと装甲を判定できない**（不明時は防がない側に倒す）
     burst?: true // バースト効果の解決中（against:"burst"の一時耐性が読む。発生源の種別とは別の軸）。サーバーの resistanceAgainst が currentEffectSource から入れる
-    ignoreSuperArmor?: true // 【超装甲】でのみ防げない効果（BS34-002-2・Q5627・Q5628。ほかの「効果を受けない」は防ぐ）
-    ignoreAllArmor?: true // S5（BS45-004・BS46-006）：「装甲」を含む効果（【装甲】【重装甲】【超装甲】【超重装甲】）では防げない。それ以外の耐性（「効果を受けない」等）は通常どおり防ぐ
     // 「候補を数えているだけで、まだ適用しない」問い合わせ。**候補列挙（pickEnemy* / pickAnySide*）だけが立てる。**
     //
     // コストを払って防ぐ耐性（kind:"targetNegateByHandDiscard"。BS08竜騎集う円卓Lv2）のためにある。
@@ -80,9 +80,23 @@ export interface EffectAttempt {
     // 立て忘れると「払いすぎる」＝テストで見える失敗になる。
     // 逆向き（既定が probing）だと、立て忘れが「耐性が無言で効かない」になり検出できない
     probing?: true
-    // 「一切の効果で防げない」（BS45-X01【龍射撃】。Q7409）。防ぐ耐性はすべて無視し、対象の変更と「対象にならない」だけは効く
-    // （Q7415・2026-10-29 ユーザー確認。EFFECT_GATE §2.5）。発生源の属性で絞る貫通は、該当カードを取り込むときに足す
-    pierce?: "all"
+    // 耐性の貫通（S1）。判定は pierces(attempt.pierce, 耐性名 | null) に一本化。対象の変更と「対象にならない」は貫通しない
+    pierce?: Pierce
+}
+
+// 複数の貫通条件（アクション自身と継続効果など）を合成する
+export function combinePierce(a: Pierce | undefined, b: Pierce | undefined): Pierce | undefined {
+    if (a === undefined) return b
+    if (b === undefined) return a
+    if ("stoppedOnlyBy" in a && "stoppedOnlyBy" in b) {
+        return { stoppedOnlyBy: a.stoppedOnlyBy.filter((x) => b.stoppedOnlyBy.includes(x)) }
+    }
+    if ("notStoppedBy" in a && "notStoppedBy" in b) {
+        return { notStoppedBy: [...new Set<ArmorName>([...a.notStoppedBy, ...b.notStoppedBy])] }
+    }
+    const stopped = "stoppedOnlyBy" in a ? a.stoppedOnlyBy : (b as { stoppedOnlyBy: ArmorName[] }).stoppedOnlyBy
+    const pierced = "notStoppedBy" in a ? a.notStoppedBy : (b as { notStoppedBy: ArmorName[] }).notStoppedBy
+    return { stoppedOnlyBy: stopped.filter((x) => !pierced.includes(x)) }
 }
 
 // 「スピリットの効果で」「マジックの効果で」等の発生源種別の条件判定の集約（BS32-X05 C）。
@@ -125,22 +139,24 @@ function boardResistanceAgainstOne(
     target: CardInstance,
     attempt: EffectAttempt,
 ): Resistance | null {
-    if (attempt.pierce === "all") return untargetableAgainst(board, targetOwnerPid, target, attempt)
+    const pierceUnnamed = pierces(attempt.pierce, null)
     // お互いのネクサスすべてへの相手スピリット／アルティメット効果免疫（BSC22-X04-2・Q11778・Q11779）：
     // 発生源の持ち主から見た相手のスピリット／アルティメットの効果は、その相手自身のネクサス（【強襲】等）にも届かないため、
     // actorPid === targetOwnerPid の分岐より先に見る
     if (
+        !pierceUnnamed &&
         board.players[targetOwnerPid].field.nexuses.includes(target) &&
         hasNexusEffectImmunity(board, attempt.actorPid, attempt.sourceType, attempt.extraSourceTypes, attempt.burst)
     ) {
         return { category: "fullImmune", label: "効果を受けない状態" }
     }
     // このターンの間、相手のカード効果を受けない（フェザーバリア）。**範囲効果も防ぐ**ので scope を問わない
-    if (target.immuneToOpponentThisTurn && attempt.actorPid !== targetOwnerPid) {
+    if (!pierceUnnamed && target.immuneToOpponentThisTurn && attempt.actorPid !== targetOwnerPid) {
         return { category: "fullImmune", label: "相手の効果を受けない状態" }
     }
     // against指定の一時免疫（BS17-058：スピリットの効果だけ受けない。マジックは通す）
     if (
+        !pierceUnnamed &&
         attempt.actorPid !== targetOwnerPid &&
         attempt.sourceType !== undefined &&
         attempt.sourceType !== "nexus" &&
@@ -150,6 +166,7 @@ function boardResistanceAgainstOne(
     }
     // バトル中の効果免疫だけは**自分の効果も止める**（既存の isEffectBlocked と同じ範囲を保つ）
     if (
+        !pierceUnnamed &&
         (attempt.sourceType === "spirit" || attempt.sourceType === "magic") &&
         isInBattle(board, target) &&
         hasGlobalConstraint(board, "battlingEffectImmune")
@@ -158,7 +175,7 @@ function boardResistanceAgainstOne(
     }
     // 自分側の効果も止める耐性（immuneToEffects from:"own"/"any"）。これ以外の耐性は相手の効果限定
     if (attempt.actorPid === targetOwnerPid) {
-        return hasFullEffectImmunity(board, targetOwnerPid, target, attempt.sourceType, "own", attempt.sourceInstanceId, attempt.sourceCardId, attempt.burst, attempt.sourceColors)
+        return !pierceUnnamed && hasFullEffectImmunity(board, targetOwnerPid, target, attempt.sourceType, "own", attempt.sourceInstanceId, attempt.sourceCardId, attempt.burst, attempt.sourceColors)
             ? { category: "fullImmune", label: "自分の効果も受けない状態" }
             : null
     }
@@ -192,31 +209,30 @@ function boardResistanceAgainstOne(
     // 重装甲は装甲と別枠と確定したため（BS12_PLAN.md §1 の1）、「装甲」を名指しする効果は届かない
     // 第3の耐性軸：相手のブレイヴの効果を受けない（kind:"braveImmuneGrant"。BS12初出）。
     // 実際に防ぐのは attempt.sourceType==="brave" のときだけ
-    if (attempt.sourceType === "brave" && hasBraveImmuneAgainst(target, attempt.sourceColors, board)) {
+    if (!pierceUnnamed && attempt.sourceType === "brave" && hasBraveImmuneAgainst(target, attempt.sourceColors, board)) {
         return { category: "braveImmune", label: "相手のブレイヴの効果を受けない状態" }
     }
     // 【超重装甲】（BS36。Q5950）。相手の指定色の全カード種別（スピリット/アルティメット/ブレイヴ/ネクサス/マジック）の
-    // 効果を受けない。【装甲】【重装甲】【超装甲】とは別枠のため armorDisabled・ignoreSuperArmor の影響を受けない
-    if (!attempt.ignoreAllArmor) {
-        if (hasSuperHeavyArmorAgainst(board, target, attempt.sourceColors)) {
-            return { category: "armor", label: `【${KEYWORDS.superHeavyArmor.label}】` }
-        }
-        if (attempt.sourceType !== "ultimate" && hasHeavyArmorAgainst(target, attempt.sourceColors, board)) {
-            return { category: "armor", label: `【${KEYWORDS.heavyArmor.label}】` }
-        }
-        // 【超装甲】（BS25）。装甲との差は**アルティメットの効果も防ぐ**ことだけ。ブレイヴの効果は
-        // 装甲と同じく防がない（確定規則：ブレイヴの効果は【装甲】で防げない。合体中のブレイヴがホストへ
-        // 付与している効果は合体スピリット扱いで防げる）。「装甲」を名指しする効果（アーマーパージ）は届かない
-        // （重装甲と同じ扱い）
-        if (!attempt.ignoreSuperArmor && attempt.sourceType !== "brave" && hasSuperArmorAgainst(board, target, attempt.sourceColors)) {
-            return { category: "armor", label: `【${KEYWORDS.superArmor.label}】` }
-        }
-        // アルティメットの効果も【装甲】では防げない（ULTIMATE_PLAN B10・Q490・Q492。【重装甲】も防げない＝上）
-        if (!armorDisabled && attempt.sourceType !== "brave" && attempt.sourceType !== "ultimate" && hasArmorAgainst(board, target, attempt.sourceColors)) {
-            return { category: "armor", label: `【${KEYWORDS.armor.label}】` }
-        }
+    // 効果を受けない。【装甲】【重装甲】【超装甲】とは別枠のため armorDisabled の影響を受けない
+    if (!pierces(attempt.pierce, "superHeavyArmor") && hasSuperHeavyArmorAgainst(board, target, attempt.sourceColors)) {
+        return { category: "armor", label: `【${KEYWORDS.superHeavyArmor.label}】` }
+    }
+    if (!pierces(attempt.pierce, "heavyArmor") && attempt.sourceType !== "ultimate" && hasHeavyArmorAgainst(target, attempt.sourceColors, board)) {
+        return { category: "armor", label: `【${KEYWORDS.heavyArmor.label}】` }
+    }
+    // 【超装甲】（BS25）。装甲との差は**アルティメットの効果も防ぐ**ことだけ。ブレイヴの効果は
+    // 装甲と同じく防がない（確定規則：ブレイヴの効果は【装甲】で防げない。合体中のブレイヴがホストへ
+    // 付与している効果は合体スピリット扱いで防げる）。「装甲」を名指しする効果（アーマーパージ）は届かない
+    // （重装甲と同じ扱い）
+    if (!pierces(attempt.pierce, "superArmor") && attempt.sourceType !== "brave" && hasSuperArmorAgainst(board, target, attempt.sourceColors)) {
+        return { category: "armor", label: `【${KEYWORDS.superArmor.label}】` }
+    }
+    // アルティメットの効果も【装甲】では防げない（ULTIMATE_PLAN B10・Q490・Q492。【重装甲】も防げない＝上）
+    if (!pierces(attempt.pierce, "armor") && !armorDisabled && attempt.sourceType !== "brave" && attempt.sourceType !== "ultimate" && hasArmorAgainst(board, target, attempt.sourceColors)) {
+        return { category: "armor", label: `【${KEYWORDS.armor.label}】` }
     }
     if (
+        !pierceUnnamed &&
         attempt.burst === true &&
         activeConstraints(board, targetOwnerPid, target, false).some(
             (c) =>
@@ -228,10 +244,10 @@ function boardResistanceAgainstOne(
     ) {
         return { category: "fullImmune", label: "相手のバースト効果を受けない" }
     }
-    if (hasFullEffectImmunity(board, targetOwnerPid, target, attempt.sourceType, "opponent", attempt.sourceInstanceId, attempt.sourceCardId, attempt.burst, attempt.sourceColors)) {
+    if (!pierceUnnamed && hasFullEffectImmunity(board, targetOwnerPid, target, attempt.sourceType, "opponent", attempt.sourceInstanceId, attempt.sourceCardId, attempt.burst, attempt.sourceColors)) {
         return { category: "fullImmune", label: "相手の効果を受けない" }
     }
-    if (attempt.sourceType === "magic" && hasMagicImmunity(board, targetOwnerPid, target)) {
+    if (!pierceUnnamed && attempt.sourceType === "magic" && hasMagicImmunity(board, targetOwnerPid, target)) {
         return { category: "magicImmune", label: "相手のマジックの効果を受けない" }
     }
     return untargetableAgainst(board, targetOwnerPid, target, attempt)

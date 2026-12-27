@@ -98,7 +98,7 @@ console.log("=== 2. N5【超重装甲：紫】動く場面：Lv3で相手の紫�
         actorPid: "p2",
         sourceType: "spirit",
         sourceColors: ["purple"],
-        ignoreSuperArmor: true,
+        pierce: { notStoppedBy: ["superArmor"] },
     })
     assert(resIgnoreSuper !== null && resIgnoreSuper.label === "【超重装甲】", "ignoreSuperArmorでは【超重装甲】を貫通できない")
 

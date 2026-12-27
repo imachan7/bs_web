@@ -26,7 +26,7 @@ function put(seed: string, cardId: string): { s: GameState; t: ReturnType<typeof
     return { s, t }
 }
 const attempt = (scope: EffectAttempt["scope"], pierce: boolean): EffectAttempt => ({
-    op: "destroy", scope, actorPid: "p1", sourceType: "spirit", sourceColors: ["red"], ...(pierce ? { pierce: "all" as const } : {}),
+    op: "destroy", scope, actorPid: "p1", sourceType: "spirit", sourceColors: ["red"], ...(pierce ? { pierce: { stoppedOnlyBy: [] } } : {}),
 })
 const pid: PlayerId = "p2"
 
