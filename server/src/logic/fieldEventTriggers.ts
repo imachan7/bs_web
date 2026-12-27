@@ -934,6 +934,7 @@ export function fireFieldEventTriggers(
             // 「コストを支払って」使用されたときのみ（BS11-X05 魔導双神ジェミナイズLv2-3）。
             // このカード自身の無償使用（paidCost:false）からは連鎖しない
             if (effect.paidCostOnly && eventInfo?.paidCost !== true) continue
+            if (effect.freeSummonOnly && eventInfo?.paidCost !== false) continue
             if (effect.byEffectOnly && eventInfo?.byEffect !== true) continue
             if (effect.hitCardPick && !eventInfo?.uTriggerHitCardIds?.some((id) => matchesPick(id, effect.hitCardPick!))) continue
             if (effect.placedPick && !(eventInfo?.uTriggerPlacedCardIds ?? eventInfo?.oraclePlacedCardIds)?.some((id) => matchesPick(id, effect.placedPick!, undefined, undefined, state, pid))) continue

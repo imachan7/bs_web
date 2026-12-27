@@ -18,7 +18,7 @@ export interface TargetFilter {
     exactBp?: "selfBp" // 発生源と実効BPが同じものだけ（BS01プテラトマホーク）
     color?: Color | Color[] // この色を持つ（多色カードはOR判定。instHasColor/cardHasColor 経由）。配列＝いずれかの色を持てばよい（OR）
     colorExclude?: Color // この色を持つものを除外
-    onlyColor?: Color // 今の色がちょうどこの1色だけ（合体ブレイヴの色・付与された色込みの instColors で判定。BS32-056-3「赤1色」。Q20554）
+    onlyColor?: Color | Color[] // 今の色がちょうどこの1色だけ（配列＝そのいずれか1色だけ。合体ブレイヴの色・付与された色込みの instColors で判定。BS32-056-3「赤1色」Q20554・CB05-027-2「緑1色/紫1色」）
     minColors?: number // 今の色の種類数がこれ以上（colorAs や合体ブレイヴの色込みの instColors で判定。Q16779）
     reductionColorsAtLeast?: number // 軽減シンボルの色数（6色のみ、究極シンボル等は数えない：Q22719）がこれ以上（BS34-068-2）
     colorNotIn?: Color[] // 並べた色以外の色を1つでも持つ（「指定されなかった色のスピリット」）
