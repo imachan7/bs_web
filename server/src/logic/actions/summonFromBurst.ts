@@ -21,7 +21,7 @@ import { braveCombineCandidates } from "../../../../shared/summon"
 import { placeDenial, summonDenial } from "../summonGate"
 import { askEffectUltimateSummonTollChoice, payEffectUltimateSummonToll, resolveAskedEffectUltimateSummonTollChoice } from "../effectUltimateSummonToll"
 import { askEffectSummonLifeTollChoice, paySummonLifeToll } from "../lifeToll"
-import { currentRecordScope, recordMoved, recordTargets } from "../record"
+import { currentRecordScope, recordBurstSummoned, recordMoved, recordSummoned, recordTargets } from "../record"
 
 // バースト専用（docs/design/BURST.md）：発動中のバーストのカード自身をコストを支払わずに召喚する。
 // スピリット/ネクサスのみ（マジックには書かない。validate:cardsが検査する）。
@@ -262,6 +262,8 @@ export function summonBurstCardFreeHandler(ctx: ActionCtx, action0: Extract<Effe
     if (!paySummonLifeToll(state, owner, cardId, { from: "burst", cause: "effect" })) return
     payEffectUltimateSummonToll(state, owner, card, action.ultimateTollChoice)()
     const inst = createSummoned(state, owner, cardId, maintain, "burst", undefined, action.exhausted, owner)
+    recordBurstSummoned(state, inst.instanceId, scope)
+    if (state.summonBatch === undefined) recordSummoned(state, [inst.instanceId], scope)
     // immediate 節の召喚はキーワードの召喚ではないので arrived だけ書く（発生源から除く分。Q5952）
     action.keywordResolvedRecord?.arrivedInstanceIds.push(inst.instanceId)
     if (soulMaintain) placeSoulCoreOnSummoned(player, inst)
@@ -309,6 +311,9 @@ export function summonBurstCardFreeHandler(ctx: ActionCtx, action0: Extract<Effe
                 else fireSeqNow = true
             }
         }
+    } else if (state.summonBatch !== undefined) {
+        // moveCards alsoFrom:"burst" の同時召喚（C-16）：手札分と一緒に flushSummonBatch で召喚時を発揮する
+        state.summonBatch.push({ instanceId: inst.instanceId, ownerPid: owner, actorPid: owner, burst: true })
     } else if (state.pendingChoice) {
         pushResumeFrames(state, [seqFrame])
     } else if (!state.winner) {

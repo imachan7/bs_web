@@ -3032,6 +3032,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `lastTargetsOf`（fn）
 - `recordSummoned`（fn）：直前に効果で召喚した個体（instanceId。kourinByEffect target:"lastSummoned" 用。BS41-CP08）
 - `lastSummonedOf`（fn）
+- `recordBurstSummoned`（fn）：同じ効果で召喚した発動中バーストのカード自身（C-16）。召喚しなかった効果では記録が無い
+- `lastBurstSummonedOf`（fn）
+- `recordSummonedBatch`（fn）：同時召喚した全員を lastSummoned に残す（C-16。配置だけの個体は召喚ではないので除く）
+- `clearEffectRecords`（fn）：効果が解決しきったときに、直前効果の記録をまとめて消す（枠の無い効果どうしで読み合わないため）
 - `recordLifeLost`（fn）
 - `recordDeferredMilled`（fn）：deferMilledTriggers（SD39-X01 Q16872）：破棄されたカード自身の効果を後続アクションまで後回しにする記録
 - `takeDeferredMilled`（fn）
@@ -3246,7 +3250,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `startSummonBatch`（fn）：効果で複数体を同時に召喚するあいだは、召喚時効果を後回しにする（RESUME_STACK §6.2）
 - `deployWithSummonBatch`（fn）：まとめて召喚している途中に、効果で同時に配置した創界神ネクサス。配置の誘発を全員が出そろうまで待たせ、同時に召喚したカードでは《神託》で置けないようにする（Q626）
 - `fireOracleOnSummon`（fn）：召喚の誘発を起こさない召喚（noSummonEffects・tensho:"asIfDone"）でも、《神託》は召喚時効果ではないので発揮する
-- `flushSummonBatch`（fn）：全員を場に出し終えたら、それぞれの召喚時効果をターンプレイヤーが選んだ順に発揮する。
+- `flushSummonBatch`（fn）：全員を場に出し終えたら召喚時効果をターンプレイヤーが選んだ順に発揮する。2体以上なら《神託》はここで1回だけ集める（Q627）
 - `resolveSummonBatchSequences`（fn）
 - `countSummonThisTurn`（fn）：このターンの召喚回数を1つ進め、その召喚が何回目かを返す（BS31-091-1。スピリット・アルティメット・
 - `fireSummonSequence`（fn）

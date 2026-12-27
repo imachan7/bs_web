@@ -11,6 +11,7 @@ import type { SummonMode } from "../../../shared/rules/summonModes"
 import { summonExhaustChoice } from "../../../shared/rules/summonExhaustChoice"
 import type { SummonExhaustAnswer } from "../../../shared/rules/summonMode"
 import { summonFreeFromHandIndex } from "./summon"
+import { clearEffectRecords } from "./record"
 import { tryOfferHandUseNegate, type HandUseResume } from "./magic/negate"
 import { braveExchangePlan } from "../../../shared/summon"
 import { isTrashWaiting } from "../../../shared/rules/waiting"
@@ -235,20 +236,7 @@ function settleAfterResolution(state: GameState): void {
         while (!state.pendingChoice && (state.summonEffectSources?.length ?? 0) > 0) finishSummonEffect(state)
     }
     if (!state.pendingChoice && state.resumeStack.length === 0) {
-        delete state.lastMoved
-        delete state.lastCores
-        delete state.lastDrawn
-        delete state.lastTargets
-        delete state.lastSummoned
-        delete state.recordScope
-        delete state.waitingEvent
-        // 枠の無い効果（枠 ""）どうしで、前の効果のコストを読まないように一緒に消す
-        delete state.lastLeftCosts
-        delete state.lastLeftCombined
-        // 解決順の確認を挟んで再開スタックから解決した効果は、読み終えた不発の目印を消す所を通らない
-        delete state.effectFizzled
-        // 「自分のスピリットの効果で相手のスピリットを疲労させたとき」の効果1回につき1回の印もここで消す
-        delete state.enemyExhaustNotifiedPid
+        clearEffectRecords(state)
     }
     // 「破壊される代わりに復活できる」の確認は破壊処理の途中では中断できないので、解決しきったここで1件ずつ出す
     requestPendingReviveConfirm(state)
