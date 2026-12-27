@@ -101,7 +101,9 @@ export function costEdge(pool: CardInstance[], highest: boolean): number | undef
 
 export function fieldCandidates(player: Board["players"][PlayerId], filter: KindsFilter | undefined): CardInstance[] {
     const kinds = filterKinds(filter, player.id)
-    return [...(kinds.includes("spirit") ? player.field.spirits : []), ...(kinds.includes("ultimate") ? player.field.ultimates : [])]
+    // 置き場でなく扱われている種別で集める（profileAsGrant でスピリット扱いのアルティメットは
+    // スピリット対象に入り、アルティメット対象に入らない。置き場所 field.ultimates は動かさない）
+    return [...player.field.spirits, ...player.field.ultimates].filter((inst) => kinds.includes(battlerKind(inst)))
 }
 
 // ホストに現在シンボル数0のブレイヴが1つ以上合体しているか（BS36 F1。TargetFilter・AuraCondition・triggered・symbolAddGrant で共用）
