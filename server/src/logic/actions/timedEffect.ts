@@ -13,7 +13,7 @@ import { redirectedTargetId, redirectReentryId, settleList, settleOne, settleTar
 import { pickTargets } from "../pickTargets"
 import { COLOR_LABELS } from "../../../../data/constants"
 import { lastLeftCostOf, lastMovedOf, lastTargetsOf, recordTargets } from "../record"
-import { kyokaBonus } from "../keywords/kyoka"
+import { bpMinusBonusTotal } from "../../../../shared/rules/kyoka"
 import { canBeTargeted } from "../../../../shared/rules/waiting"
 import { matchingGrandwalkers } from "../../../../shared/rules/grandwalker"
 import { isAllowedRuleCounter } from "./timedEffectCombo"
@@ -1455,13 +1455,15 @@ function placeBraveZero(ctx: Parameters<ActionHandler<"timedEffect">>[0], action
 const timedEffectHandler: ActionHandler<"timedEffect"> = (ctx, action) => {
     const filter = action.whileTargetMatches
     const condition = action.whileCondition
-    if (filter === undefined && condition === undefined) return placeTimedEffect(ctx, action)
+    const endsOnCardSwap = action.endsOnCardSwap
+    if (filter === undefined && condition === undefined && endsOnCardSwap === undefined) return placeTimedEffect(ctx, action)
     const before = new Set(ctx.state.timedEffects)
     placeTimedEffect(ctx, action)
     const placed = ctx.state.timedEffects.filter((r) => !before.has(r))
     for (const r of placed) {
         if (filter !== undefined && r.target.kind === "instance") r.whileTargetMatches = filter
         if (condition !== undefined) r.whileCondition = condition
+        if (endsOnCardSwap === true) r.endsOnCardSwap = true
     }
     if (placed.length > 0) refreshLevelAsOverrides(ctx.state)
 }
@@ -1471,7 +1473,7 @@ const placeTimedEffect: ActionHandler<"timedEffect"> = (ctx, action) => {
     // 【強化】（黄）：負の BP（BP-効果）は -1000×n だけ深くする（可変量の amountCounter には足さない）。
     // 置き方（指定・すべて・ルール）は下流の placement がそのまま使う
     if (action.kyokaSettled !== true) {
-        const kyoka = kyokaBonus(state, owner, "bpMinus", srcType) * 1000
+        const kyoka = bpMinusBonusTotal(state, owner, srcType)
         if (kyoka > 0 && action.content.some((c) => c.type === "bp" && c.amount < 0 && c.amountCounter === undefined)) {
             action = {
                 ...action,

@@ -1500,6 +1500,30 @@ export function battleLockedByConstraint(board: Board, holderPid: PlayerId, lock
     return false
 }
 
+// globalConstraint "opponentNoSoulCoreToTrash"（BS49-073・BS51-075）：pid が[ソウルコア]を
+// pid 自身のトラッシュに置けない状態か。発生源は pid の相手側で、whileOwnBattler に合う
+// 相手のアタッカーがアタックしている間だけ（excludeSelf は発生源自身を外す）。
+// 支払い・《煌臨》・効果移動の各経路はこの判定1か所を読む。維持コア・リザーブ・ライフ・
+// 個体への移動は対象外（呼び出し側がトラッシュ行きのときだけ聞く）
+export function soulCoreToTrashBlocked(board: Board, pid: PlayerId): boolean {
+    if (!board.battle) return false
+    const opp: PlayerId = pid === "p1" ? "p2" : "p1"
+    const attacker = battlers(board.players[opp]).find((b) => b.instanceId === board.battle!.attackerInstanceId)
+    if (!attacker) return false
+    for (const source of effectSources(board, opp)) {
+        const level = currentLevel(source).level
+        for (const effect of card(source.cardId).effects) {
+            if (effect.kind !== "globalConstraint" || effect.constraint.type !== "opponentNoSoulCoreToTrash") continue
+            if (!entryActive(board, opp, source, effect, level)) continue
+            if (!globalConstraintWindowOpen(board, effect, opp)) continue
+            if (!matchesTarget(board, opp, attacker, effect.constraint.whileOwnBattler, source.instanceId)) continue
+            noteCoverage(effect, "globalConstraint")
+            return true
+        }
+    }
+    return false
+}
+
 // プレイヤーを対象に「このバトルの間、フラッシュ効果を使えない」が掛かっているか（BSC22-X03-2・Q11775〜Q11777）。
 // プレイヤー対象なので手札が相手の効果を受けない耐性を貫通する（handIgnoresBan を通さない）
 export function timedAllFlashLocked(board: Board, pid: PlayerId): boolean {

@@ -733,13 +733,14 @@ const heavyExhaustHandler: ActionHandler<"heavyExhaust"> = (ctx, action) => {
     if (filter === SELF_REQUIRED) return
     if (action.all) {
         const list: { pid: PlayerId; inst: CardInstance; instanceId: string }[] = []
+        const extraAttempt = action.pierce !== null ? { pierce: action.pierce } : undefined
         for (const s of fieldCandidates(state.players[opp], filter)) {
             if (s.heavyRested) continue
             if (!matchesTarget(state, opp, s, filter, self?.instanceId)) continue
-            if (isResisted(state, opp, s, attemptOf(ctx, "exhaust", "area", action.pierce === "all" ? { pierce: "all" } : undefined))) continue
+            if (isResisted(state, opp, s, attemptOf(ctx, "exhaust", "area", extraAttempt))) continue
             list.push({ pid: opp, inst: s, instanceId: s.instanceId })
         }
-        const settled = settleList(ctx, action, list, attemptOf(ctx, "exhaust", "area", action.pierce === "all" ? { pierce: "all" } : undefined))
+        const settled = settleList(ctx, action, list, attemptOf(ctx, "exhaust", "area", extraAttempt))
         if (settled === null) return
         const hitIds: string[] = []
         for (const t of settled) {
@@ -755,18 +756,19 @@ const heavyExhaustHandler: ActionHandler<"heavyExhaust"> = (ctx, action) => {
         return
     }
     const count = action.count ?? 1
+    const extraAttempt = action.pierce !== null ? { pierce: action.pierce } : undefined
     const candidates = (): CardInstance[] =>
-        pickEnemyCandidates(state, opp, Infinity, (s) => !s.heavyRested && matchesTarget(state, opp, s, filter, self?.instanceId), srcColors, srcType, "exhaust", filter, action.pierce === "all" ? "pierceAll" : undefined)
+        pickEnemyCandidates(state, opp, Infinity, (s) => !s.heavyRested && matchesTarget(state, opp, s, filter, self?.instanceId), srcColors, srcType, "exhaust", filter, action.pierce ?? undefined)
     // false＝付け替えの確認を出した（呼び出し側は中断する）
     const apply = (from: CardInstance): boolean => {
-        const target = settleOne(ctx, action, from, candidates().map((s) => s.instanceId), attemptOf(ctx, "exhaust", "targeted", action.pierce === "all" ? { pierce: "all" } : undefined))
+        const target = settleOne(ctx, action, from, candidates().map((s) => s.instanceId), attemptOf(ctx, "exhaust", "targeted", extraAttempt))
         if (target === null) return false
         // 付け替え先が絞り込みの外なら重疲労しない（LM18-G07・Q26776。destroy と同じ再判定）
         if (target.heavyRested || !matchesTarget(state, opp, target, filter, self?.instanceId)) {
             log(state, `${getCard(target.cardId).name}は${sourceName}の重疲労の条件に合わなかった。`)
             return true
         }
-        const resisted = resistanceAgainst(state, opp, target, attemptOf(ctx, "exhaust", "targeted", action.pierce === "all" ? { pierce: "all" } : undefined))
+        const resisted = resistanceAgainst(state, opp, target, attemptOf(ctx, "exhaust", "targeted", extraAttempt))
         if (resisted) {
             log(state, `${getCard(target.cardId).name}は${sourceName}の効果を受けなかった（${resisted.label}）。`)
             return true

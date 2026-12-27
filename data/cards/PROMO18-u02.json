@@ -256,7 +256,9 @@
               "actions": [
                 {
                   "type": "heavyExhaust",
-                  "pierce": "all",
+                  "pierce": {
+                    "stoppedOnlyBy": []
+                  },
                   "count": 1,
                   "filter": {
                     "kinds": [

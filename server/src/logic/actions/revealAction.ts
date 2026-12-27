@@ -351,7 +351,7 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
             if (action.placeCores === undefined && askCores(fullCost, action)) return
             const toll = summonVoidToll(state, card, owner, undefined)
             const cannotPay = isPaid
-                ? (action.placeCores !== undefined ? player.reserve < maintain + toll : normalReserveOf(player) < toll || summonPayPlan(state, owner, cost + maintain + toll) === null)
+                ? (action.placeCores !== undefined ? player.reserve < maintain + toll : normalReserveOf(player) < toll || summonPayPlan(state, owner, cost + maintain + toll, false, false, undefined, maintain) === null)
                 : player.reserve < maintain + toll
             if (cannotPay) {
                 log(state, `${sourceName}：リザーブが足りず${card.name}を配置できなかった。`)
@@ -361,7 +361,7 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
                 return
             }
             payVoidToll(state, owner, card, undefined)
-            const autoPlan = isPaid && action.placeCores === undefined && ctx.paySources === undefined ? summonPayPlan(state, owner, cost + maintain) : undefined
+            const autoPlan = isPaid && action.placeCores === undefined && ctx.paySources === undefined ? summonPayPlan(state, owner, cost + maintain, false, false, undefined, maintain) : undefined
             let placedFromField = 0
             let soulMaintain = action.placeSoulCore === true && maintain >= 1 && player.soulCore?.zone === "reserve"
             if (autoPlan) {
@@ -503,7 +503,7 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
                     resume: action,
                     from: "other",
                     declinable: action.declinable === true,
-                    ...(hostId !== undefined ? { payableAt: (c: number) => normalReserveOf(player) >= summonVoidToll(state, card, owner, suppCtx) && summonPayPlan(state, owner, c + summonVoidToll(state, card, owner, suppCtx)) !== null } : {}),
+                    ...(hostId !== undefined ? { payableAt: (c: number) => normalReserveOf(player) >= summonVoidToll(state, card, owner, suppCtx) && summonPayPlan(state, owner, c + summonVoidToll(state, card, owner, suppCtx), false, false, undefined, 0) !== null } : {}),
                 })
                 if (millRes.status === "suspended") return
                 if (millRes.status === "unpayable") {
@@ -523,7 +523,7 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
             // 支払いは手札・トラッシュからの召喚と同じ（リザーブとフィールドのコア。summonPayPlan。ユーザー決定 2026-11-20）。
             // placeCores 付きはコストを置くコアの待ちで払い済みなので、置くコアだけを見る
             const toll = summonVoidToll(state, card, owner, suppCtx)
-            const cannotPay = isPaid ? (action.placeCores !== undefined ? player.reserve < maintain + toll : normalReserveOf(player) < toll || summonPayPlan(state, owner, cost + maintain + toll) === null) : !canPayFreeSummonSurcharge(state, owner, card, maintain, true, false, undefined, srcColors, suppCtx)
+            const cannotPay = isPaid ? (action.placeCores !== undefined ? player.reserve < maintain + toll : normalReserveOf(player) < toll || summonPayPlan(state, owner, cost + maintain + toll, false, false, undefined, maintain) === null) : !canPayFreeSummonSurcharge(state, owner, card, maintain, true, false, undefined, srcColors, suppCtx)
             if (cannotPay) {
                 log(state, `${sourceName}：コアが足りず${card.name}を召喚できなかった。`)
                 failDest(ctx, action.orHand, cardId, action.fromDeck, action.keywordResolvedRecord)
@@ -531,7 +531,7 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
             }
             if (!isPaid && action.placeCores === undefined && hostId === undefined && askSurchargePay(state, owner, card, true, maintain, { ...action, surchargePrepaid: true }, { declinable: action.declinable === true, effectSourceColors: srcColors, summonSuppression: suppCtx })) return
             if (isPaid) payVoidToll(state, owner, card, suppCtx)
-            const autoPlan = isPaid && action.placeCores === undefined && ctx.paySources === undefined ? summonPayPlan(state, owner, cost + maintain) : undefined
+            const autoPlan = isPaid && action.placeCores === undefined && ctx.paySources === undefined ? summonPayPlan(state, owner, cost + maintain, false, false, undefined, maintain) : undefined
             let placedFromField = 0
             // 置くコアにリザーブの[ソウルコア]を選んだ分は、通常コアの支払いから外す（#1428）
             let soulMaintain = action.placeSoulCore === true && maintain >= 1 && player.soulCore?.zone === "reserve"

@@ -24,7 +24,7 @@ import { consumeVoidCoreWrapSnapshotCapture, hasVoidCoreEffectRepeatCard, maybeW
 import { requestCardChoice } from "./targeting"
 import { finishReplacedLifeLoss, hasVoidCoreFromLife, takeReplacedVoidCores } from "./voidCoreReplace"
 import type { CardInstance, CardType, Color, DestroyContext, EffectAction, EffectDef, GameEvent, GameState, Keyword, PaySource, PlayerId } from "../type"
-import { cardIsType, effectSourceTypeMatches, battlers, ownFieldOnlySymbolColor } from "../../../shared/rules"
+import { cardIsType, combinePierce, effectSourceTypeMatches, battlers, ownFieldOnlySymbolColor, pierces, type Pierce } from "../../../shared/rules"
 import { CARD_DB, currentLevel, drawActionDenied, getCard, log, instMinLevelCores, opponentOf, pushResumeFrames, suspend } from "./GameState"
 // shared/ の純粋述語。外部が EffectModules 経由で import しているため、再エクスポートで名前を残す
 // triggers.ts とは相互 import になる（CommonJS の循環 require で安全）
@@ -151,7 +151,7 @@ export function resistanceAgainst(
     // ② 発生源がスピリットで、いま召喚時効果を解決中、かつその持ち主が対象の持ち主と異なるときだけ効く
     const summonPid = state.resolvingSummonTriggerPid
     if (
-        attempt.pierce === undefined &&
+        !pierces(attempt.pierce, null) &&
         summonPid !== undefined &&
         attempt.sourceType === "spirit" &&
         summonPid !== targetOwnerPid &&
@@ -173,8 +173,8 @@ export function resistanceAgainst(
     const meisaiToll = tryMeisaiToll(state, targetOwnerPid, target, burstAware)
     if (meisaiToll) return meisaiToll
     // ④ コストを払って受けない耐性（円卓）。③同様、盤面の耐性を全部見たあとに判定する（先に払うと、元々防げていた対象化にまで手札を使ってしまう）。
-    // 「一切の効果で防げない」なら防げない（Q7603：対話で手元戻しコストを払った場合も decision を消費しつつ貫通させる）。【迷彩】は防ぐ効果ではなくコスト要求なので上で残す
-    if (attempt.pierce !== undefined) {
+    // 名前の無い耐性を貫通するなら防げない（Q7603：対話で手元戻しコストを払った場合も decision を消費しつつ貫通させる）。【迷彩】は防ぐ効果ではなくコスト要求なので上で残す
+    if (pierces(attempt.pierce, null)) {
         if (state.payNegateDecision?.targetInstanceId === target.instanceId) delete state.payNegateDecision
         return null
     }
@@ -206,7 +206,7 @@ function tryMeisaiToll(
         delete state.meisaiPaidFor
         return null
     }
-    const plan = autoPayPlan(state, attempt.actorPid, toll.cost)
+    const plan = autoPayPlan(state, attempt.actorPid, toll.cost, false, undefined, undefined, false)
     if (plan === null) return { category: "meisai", label: "【迷彩】のコストが払えない" }
     if (attempt.probing) return null
     // 非対話（テスト・AI）は通常コアのリザーブ→フィールドの順に自動で払い、足りなければ[ソウルコア]も使う
@@ -239,7 +239,7 @@ function askMeisaiPayIfNeeded(
     const need = meisaiTollOf(target)
     if (need === undefined) return false
     if (boardResistanceAgainst(state, targetOwnerPid, target, attempt)) return false
-    if (autoPayPlan(state, attempt.actorPid, need) === null) return false
+    if (autoPayPlan(state, attempt.actorPid, need, false, undefined, undefined, false) === null) return false
     suspend(state, {
         pid: attempt.actorPid,
         kind: "option",
@@ -412,9 +412,10 @@ function destroyBpBonusEntryMatches(
     const resolvedCid = sourceInst?.cardId ?? sourceCardId ?? state.currentEffectSource?.cardId
     const isGwSource = srcType === "nexus" && resolvedCid !== undefined && getCard(resolvedCid).nexusKind === "grandwalker"
     const extraTypes = srcType !== undefined && state.currentEffectSource?.type === srcType ? state.currentEffectSource.extraSourceTypes : undefined
+    // 上限を足さず貫通だけを持つエントリ（amount 0）は、上限が数値でない効果にも働く（BS45-003・Q7310〜Q7312）
     const typeOk = effect.sourceTypes !== undefined
-        ? (isGwSource ? effect.sourceTypes.includes("grandwalker") : effectSourceTypeMatches(effect.sourceTypes.filter((t): t is CardType => t !== "grandwalker"), srcType, extraTypes)) && (numeric || effect.ignoreAllArmor === true)
-        : effect.forUltimate ? srcType === "ultimate" && (numeric || effect.ignoreAllArmor === true) : srcType === "spirit" || srcType === "magic"
+        ? (isGwSource ? effect.sourceTypes.includes("grandwalker") : effectSourceTypeMatches(effect.sourceTypes.filter((t): t is CardType => t !== "grandwalker"), srcType, extraTypes)) && (numeric || (effect.pierce !== undefined && effect.amount === 0))
+        : effect.forUltimate ? srcType === "ultimate" && (numeric || (effect.pierce !== undefined && effect.amount === 0)) : srcType === "spirit" || srcType === "magic"
     if (!typeOk) return false
     return entryActive(state, ownerPid, source, effect, level)
 }
@@ -469,7 +470,7 @@ export function destroyCostThresholdBonusFor(
     return total
 }
 
-// 発生源の持ち主の「BP破壊効果」が装甲系で防げないか（kind:"destroyBpThresholdBonus" の ignoreSuperArmor / ignoreAllArmor。BS34-002-2・BS45-003・Q7310〜Q7312）
+// 発生源の持ち主の「BP破壊効果」が防げない耐性（kind:"destroyBpThresholdBonus" の pierce。BS34-002-2・BS45-003・Q7310〜Q7312）
 export function destroyBpIgnoresSuperArmor(
     state: GameState,
     ownerPid: PlayerId,
@@ -477,19 +478,18 @@ export function destroyBpIgnoresSuperArmor(
     numeric: boolean,
     sourceCardId?: string,
     sourceInst?: CardInstance | null,
-): boolean | "allArmor" {
-    let superOnly = false
+): Pierce | undefined {
+    let result: Pierce | undefined
     for (const source of effectSources(state, ownerPid)) {
         const level = currentLevel(source).level
         for (const effect of getCard(source.cardId).effects) {
-            if (effect.kind !== "destroyBpThresholdBonus" || (effect.ignoreSuperArmor !== true && effect.ignoreAllArmor !== true)) continue
+            if (effect.kind !== "destroyBpThresholdBonus" || effect.pierce === undefined) continue
             if (!destroyBpBonusEntryMatches(state, ownerPid, source, effect, level, "bp", srcType, numeric, sourceCardId, sourceInst)) continue
             noteCoverage(effect, "destroyBpThresholdBonus")
-            if (effect.ignoreAllArmor === true) return "allArmor"
-            superOnly = true
+            result = combinePierce(result, effect.pierce)
         }
     }
-    return superOnly
+    return result
 }
 
 // kind:"lifeDamageMillGuard"：defenderPid のライフが減る直前に呼ぶ。発生源が有効なら持ち主のデッキを上から1枚破棄し、そのカードが match に一致していれば true（ライフを守る）。

@@ -2,7 +2,8 @@
 import { takeNexusOffField } from "../nexusZone"
 import { repeatAccelAfter, takeAccelGrants } from "../keywords/accel"
 import { resolveAccelBody } from "../keywords/accelUse"
-import { costExhaustLocked } from "../../../../shared/rules/constraints"
+import { costExhaustLocked, soulCoreToTrashBlocked } from "../../../../shared/rules/constraints"
+import { normalCoresOn } from "../soulCore"
 import { coreRemovalAllowed } from "../coreGate"
 import { entryActive } from "../../../../shared/rules/effectStop"
 import { noteCoverage, noteKeyword } from "../../../../shared/coverage"
@@ -220,9 +221,11 @@ export function findMagicNegateSource(
                     : grandwalkerTakeableCores(state, defenderPid, inst, "void", defenderPid)
                 if (payable < need) continue
             } else if ("selfCoresToTrash" in effect.cost) {
-                if (inst.cores < effect.cost.selfCoresToTrash || coreRemovalAllowed(state, { ownerPid: defenderPid, target: inst, amount: effect.cost.selfCoresToTrash, cause: "cost", actorPid: defenderPid }) < effect.cost.selfCoresToTrash) continue
+                const payable = soulCoreToTrashBlocked(state, defenderPid) ? normalCoresOn(state.players[defenderPid], inst) : inst.cores
+                if (payable < effect.cost.selfCoresToTrash || coreRemovalAllowed(state, { ownerPid: defenderPid, target: inst, amount: effect.cost.selfCoresToTrash, cause: "cost", actorPid: defenderPid }) < effect.cost.selfCoresToTrash) continue
             } else if ("moveSoulCore" in effect.cost) {
                 const { from, to } = effect.cost.moveSoulCore
+                if (to === "trash" && soulCoreToTrashBlocked(state, defenderPid)) continue
                 const player = state.players[defenderPid]
                 if (!moveSoulCoreAllowed(player.soulCore, from === "self" ? "self" : "field", to, inst.instanceId)) continue
                 const soulInst =
@@ -416,7 +419,7 @@ export function findHandAccelMagicNegate(
             if (effect.turn === "own" && defenderPid !== state.turnPlayer) continue
             if (effect.turn === "opponent" && defenderPid === state.turnPlayer) continue
             const cost = handAbilityEffectiveCost(state, defenderPid, effect.cost.pay, effect.cost.reduction, card)
-            const plan = autoPayPlan(state, defenderPid, cost)
+            const plan = autoPayPlan(state, defenderPid, cost, false, undefined, undefined, false)
             if (plan === null) continue
             return { pid: defenderPid, handIndex, cardId, card, effect, cost, plan }
         }

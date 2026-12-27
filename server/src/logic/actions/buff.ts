@@ -25,7 +25,7 @@ import { globalConstraintsOf } from "../../../../shared/rules/summonGate"
 import { noteCoverage } from "../../../../shared/coverage"
 import { unknownCondition } from "../../../../shared/unknownCondition"
 import { attemptOf, normalizeFilter, SELF_REQUIRED } from "./filter"
-import { kyokaBonus } from "../keywords/kyoka"
+import { bpMinusBonusTotal } from "../../../../shared/rules/kyoka"
 import { redirectReentryId, settleList, settleOne } from "../designation"
 
 
@@ -55,7 +55,7 @@ const bpBuffAll: ActionHandler<"bpBuffAll"> = (ctx, action) => {
 const bpMinus: ActionHandler<"bpMinus"> = (ctx, action) => {
     const { state, owner, opp, self, sourceName, srcColors, srcType, targetInstanceId, chosenOption } = ctx
     delete state.lastBpBuffTargetId
-    const amount = action.amount + (action.per ? countEffectCounter(state, owner, self, action.per.counter, srcType) * action.per.amount : 0) + kyokaBonus(state, owner, "bpMinus", srcType) * 1000
+    const amount = action.amount + (action.per ? countEffectCounter(state, owner, self, action.per.counter, srcType) * action.per.amount : 0) + bpMinusBonusTotal(state, owner, srcType)
     // F30（BS40-RV010-1）：1回目のBP-後に「もう1度だけ発揮できる」の確認待ちから再開
     if (action.repeatStage === "confirm") {
         const accumulated = action.newlyZeroSoFar ?? []

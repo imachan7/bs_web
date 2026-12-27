@@ -112,7 +112,14 @@
         "sourceTypes": [
           "grandwalker"
         ],
-        "ignoreAllArmor": true
+        "pierce": {
+          "notStoppedBy": [
+            "armor",
+            "heavyArmor",
+            "superArmor",
+            "superHeavyArmor"
+          ]
+        }
       },
       {
         "id": "BS45-003-e4",
@@ -133,7 +140,14 @@
           "界渡",
           "化神"
         ],
-        "ignoreAllArmor": true
+        "pierce": {
+          "notStoppedBy": [
+            "armor",
+            "heavyArmor",
+            "superArmor",
+            "superHeavyArmor"
+          ]
+        }
       }
     ]
   },
@@ -711,7 +725,9 @@
         "action": {
           "type": "destroy",
           "count": 1,
-          "pierce": "all",
+          "pierce": {
+            "stoppedOnlyBy": []
+          },
           "filter": {
             "kinds": [
               "spirit",

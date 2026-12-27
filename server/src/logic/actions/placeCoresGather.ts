@@ -13,7 +13,8 @@ import { matchesTarget } from "../../../../shared/rules"
 import { coreRemovalAllowed } from "../../../../shared/rules/coreGate"
 import { normalizeFilter, SELF_REQUIRED } from "./filter"
 import { canPayLife, lifeCostQuery, recordLifeLoss, settleLifeZero } from "../lifeGate"
-import { needsLifeSoulChoice, takeLifeCores } from "../lifeCores"
+import { needsLifeSoulChoice, normalLifeOf, takeLifeCores } from "../lifeCores"
+import { soulCoreToTrashBlocked } from "../../../../shared/rules/constraints"
 import { minLevelCores, battlers } from "../../../../shared/rules"
 import { lastTargetsOf, recordPlacedCores } from "../record"
 import { coreGainAllowance, lifeNonSoulCoreBlockedByEffect, takeCoreGainAllowance } from "../coreGainCap"
@@ -67,7 +68,7 @@ function sourcesOf(ctx: ActionCtx, action: WidePlaceCores): Src[] {
             const cap = Math.min(rawCap, coreGainAllowance(state, owner, ctx.srcType, "trash", toZone, ctx.srcColors))
             if (cap > 0) out.push({ key: "trash", label: "トラッシュ", cap, spare: Infinity })
         }
-        else if (f === "life" && player.life > 0 && canPayLife(state, lifeCostQuery(owner, 1, self))) out.push({ key: "life", label: "ライフ", cap: player.life, spare: 0 })
+        else if (f === "life" && player.life > 0 && canPayLife(state, lifeCostQuery(owner, 1, self))) out.push({ key: "life", label: "ライフ", cap: action.to === "trash" && soulCoreToTrashBlocked(state, owner) ? normalLifeOf(state, owner) : player.life, spare: 0 })
         else if (f === "self" && self) addInst(self, `${getCard(self.cardId).name}`)
         else if (f === "ownSpirits") for (const s of player.field.spirits) addInst(s, getCard(s.cardId).name)
         else if (f === "field") for (const i of [...player.field.nexuses, ...(action.excludeUltimate ? player.field.spirits : battlers(player))]) addInst(i, getCard(i.cardId).name)
@@ -100,7 +101,7 @@ function take(ctx: ActionCtx, action: WidePlaceCores, src: Src, n: number, soulF
         return t
     }
     if (src.key === "life") {
-        const want = Math.min(n, player.life)
+        const want = Math.min(n, action.to === "trash" && soulCoreToTrashBlocked(state, owner) ? normalLifeOf(state, owner) : player.life)
         // 払えばライフが0になる分は、床の効果があれば払えない（COST_MODEL §9）
         if (want <= 0 || !canPayLife(state, lifeCostQuery(owner, want, ctx.self))) return 0
         // ライフからライフへはデータに無い組み合わせなので触らない（#1498）。行き先は gatherPayable で self/reserve/trash/life に限られる
@@ -196,7 +197,7 @@ export function placeCoresGather(inCtx: ActionCtx, action: WidePlaceCores): void
     const takeOrAskLife = (src: Src, want: number): "asked" | number => {
         if (src.key === "life" && action.to !== "life") {
             const dest = action.to === "self" ? "instance" : action.to === "trash" ? "trash" : "reserve"
-            if (needsLifeSoulChoice(state, owner, want, dest)) {
+            if (!(action.to === "trash" && soulCoreToTrashBlocked(state, owner)) && needsLifeSoulChoice(state, owner, want, dest)) {
                 requestChoice(
                     state,
                     owner,

@@ -26,8 +26,10 @@ import { effectiveCost } from "../cost"
 import { braveCombineCandidates, combineOwnBraveCandidates } from "../summon"
 import { summonVoidToll } from "./summonToll"
 import { summonMinCores } from "./summonLevelCost"
-import { uTriggerDestroyBpBonusOn, activeConstraints, activeConstraintsWithSource, canDiscardHand, canExhaustNexus, cantBounceActive, costExhaustLocked, handCardBanned, hasGlobalConstraint, zoneSpiritEffectsDisabled, mustBeAttackTargetIds, timedAllFlashLocked, timedFlashLocked, timedKeywords, timedPlayerRules } from "./constraints"
+import { uTriggerDestroyBpBonusOn, activeConstraints, activeConstraintsWithSource, canDiscardHand, canExhaustNexus, cantBounceActive, costExhaustLocked, handCardBanned, soulCoreToTrashBlocked, hasGlobalConstraint, zoneSpiritEffectsDisabled, mustBeAttackTargetIds, timedAllFlashLocked, timedFlashLocked, timedKeywords, timedPlayerRules } from "./constraints"
 import { cardFamilies, cardHasFamily, hasContinuousKeywordGrant, matchesFamilyFilter, spiritHasKeyword } from "./keywordState"
+import type { Pierce } from "./pierce"
+import { combinePierce } from "./resistance"
 import { fieldCandidates, matchesTarget } from "./targetFilter"
 import { destroyBonusSourceColorOk } from "./targetCandidates"
 import { instanceSymbolCount } from "./symbols"
@@ -566,7 +568,7 @@ export function activatedActionResolvable(board: Board, pid: PlayerId, source: C
     if (filter.maxBpOfPaidDestination || filter.paidDestination || filter.maxBpOfInstance !== undefined) return true
     const srcKind = card(source.cardId).type
     const isGwSource = srcKind === "nexus" && card(source.cardId).nexusKind === "grandwalker"
-    let ignoreSuperArmor = false
+    let pierce: Pierce | undefined
     if (filter.maxBp !== undefined && (srcKind === "spirit" || srcKind === "ultimate" || srcKind === "nexus")) {
         // forUltimate の欄はアルティメットの効果で数値の上限のときだけ。destroyBpThresholdBonusFor と同じ条件
         const numeric = typeof action.filter?.maxBp === "number"
@@ -589,7 +591,7 @@ export function activatedActionResolvable(board: Board, pid: PlayerId, source: C
                           : srcKind === "spirit"
                 ) {
                     filter.maxBp += e.amount
-                    if (e.ignoreSuperArmor === true) ignoreSuperArmor = true
+                    if (e.pierce !== undefined) pierce = combinePierce(pierce, e.pierce)
                 }
             }
         }
@@ -618,7 +620,7 @@ export function activatedActionResolvable(board: Board, pid: PlayerId, source: C
     }
     const opp: PlayerId = pid === "p1" ? "p2" : "p1"
     const src = card(source.cardId)
-    const attempt: EffectAttempt = { op: "destroy", scope: "targeted", actorPid: pid, sourceType: src.type, sourceColors: src.colors, probing: true, ...(ignoreSuperArmor ? { ignoreSuperArmor: true as const } : {}) }
+    const attempt: EffectAttempt = { op: "destroy", scope: "targeted", actorPid: pid, sourceType: src.type, sourceColors: src.colors, probing: true, ...(pierce !== undefined ? { pierce } : {}) }
     const n = fieldCandidates(board.players[opp], filter).filter((s) => matchesTarget(board, opp, s, filter, source.instanceId) && boardResistanceAgainst(board, opp, s, attempt) === null).length
     return n >= (action.keepOne ? 2 : action.upTo || action.count === "any" ? 1 : action.count)
 }
@@ -743,8 +745,9 @@ function activatableAbilitiesOf(
             continue
         }
         if ("selfCoresToTrash" in e.cost) {
-            // 発生源自身の上のコアを払う（BS11-067 白き楯の長城Lv2）
-            if (host.cores < e.cost.selfCoresToTrash) continue
+            // 発生源自身の上のコアを払う（BS11-067 白き楯の長城Lv2）。opponentNoSoulCoreToTrash 中は通常コアだけ
+            const payable = soulCoreToTrashBlocked(board, pid) ? normalCoresOn(board.players[pid], host) : host.cores
+            if (payable < e.cost.selfCoresToTrash) continue
             out.push({ effectId: e.id, costLabel: `このカードの上のコア${e.cost.selfCoresToTrash}個を払って効果を発動` })
             continue
         }
@@ -800,7 +803,7 @@ function activatableAbilitiesOf(
         if (!("reserveToTrash" in e.cost)) continue
         if (e.cost.reserveOnly === true) {
             if (board.players[pid].reserve < e.cost.reserveToTrash) continue
-        } else if (costPayPlan(board, pid, Math.max(0, e.cost.reserveToTrash - (effectCostDiscountNexusShared(board, pid, source.cardId)?.amount ?? 0))) === null) continue
+        } else if (costPayPlan(board, pid, Math.max(0, e.cost.reserveToTrash - (effectCostDiscountNexusShared(board, pid, source.cardId)?.amount ?? 0)), undefined, false) === null) continue
         out.push({ effectId: e.id, costLabel: `コア${e.cost.reserveToTrash}個を払って効果を発動` })
     }
     return out

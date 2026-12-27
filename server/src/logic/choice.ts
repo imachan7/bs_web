@@ -823,9 +823,9 @@ function resolveChoiceInner(
         if (option === undefined || !(pending.options ?? []).includes(option)) return "支払ってください"
         const info = pending.meisaiPay
         const soul = paySoulCoreFromReserve === true
-        const plan = paySources === undefined && !soul ? autoPayPlan(state, info.pid, info.need) : { paySources: paySources ?? [], soulFromReserve: soul }
+        const plan = paySources === undefined && !soul ? autoPayPlan(state, info.pid, info.need, false, undefined, undefined, false) : { paySources: paySources ?? [], soulFromReserve: soul }
         if (plan === null) return "コアが足りません"
-        const invalid = validatePaySources(state, info.pid, info.need, plan.paySources, plan.soulFromReserve)
+        const invalid = validatePaySources(state, info.pid, info.need, plan.paySources, plan.soulFromReserve, undefined, undefined, plan.soulFromReserve)
         if (invalid) return invalid
         state.pendingChoice = null
         if (paySources === undefined && !soul) payAutoPlan(state, info.pid, info.need, 0, plan)
@@ -869,7 +869,7 @@ function resolveChoiceInner(
         // 選択が消えるため、手動の支払いとして扱い、再開アクションへ placeSoulCore で運ぶ（#1428）
         const placeSoulFromReserve = placeSoulCoreFromReserve === true && keep >= 1 && state.players[info.pid].soulCore?.zone === "reserve"
         if (placeSoulCoreFromReserve === true && soul) return "[ソウルコア]はコストと置くコアの両方には使えません"
-        const auto = paySources === undefined && !soul && !placeSoulFromReserve && placeSoulCoreFromReserve !== false ? (info.keep !== undefined ? summonPayPlan(state, info.pid, info.need + keep, info.reserveOnly === true, requireSoul, info.sourceKeep) : costPayPlan(state, info.pid, info.need + keep, info.sourceKeep)) : null
+        const auto = paySources === undefined && !soul && !placeSoulFromReserve && placeSoulCoreFromReserve !== false ? (info.keep !== undefined ? summonPayPlan(state, info.pid, info.need + keep, info.reserveOnly === true, requireSoul, info.sourceKeep, placeCores ?? info.keep ?? 0) : costPayPlan(state, info.pid, info.need + keep, info.sourceKeep, (placeCores ?? info.keep ?? 0) >= 1)) : null
         if (paySources === undefined && !soul && !placeSoulFromReserve && placeSoulCoreFromReserve !== false && auto === null) return "コアが足りません"
         const plan = auto ?? { paySources: paySources ?? [], soulFromReserve: soul }
         if (requireSoul) {
@@ -881,7 +881,7 @@ function resolveChoiceInner(
             })
             if (soulErr) return soulErr
         }
-        const invalid = validatePaySources(state, info.pid, info.need + keep, plan.paySources, plan.soulFromReserve || placeSoulFromReserve, info.sourceKeep)
+        const invalid = validatePaySources(state, info.pid, info.need + keep, plan.paySources, plan.soulFromReserve || placeSoulFromReserve, info.sourceKeep, undefined, auto === null && plan.soulFromReserve, auto !== null && keep >= 1)
         if (invalid) return invalid
         state.pendingChoice = null
         // 自動の計画（summonPayPlan）で払うときは、リザーブの[ソウルコア]をコストに使わず

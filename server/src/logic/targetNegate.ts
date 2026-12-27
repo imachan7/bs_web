@@ -3,7 +3,7 @@
 import { instKind } from "../../../shared/rules/level"
 import type { CardInstance, CardType, EffectAction, EffectDef, GameState, PlayerId } from "../type"
 import type { EffectAttempt, Resistance } from "../../../shared/rules"
-import { battlers, canDiscardHand, costExhaustLocked, effectSources, instColors, matchesFamilyFilter, matchesTarget } from "../../../shared/rules"
+import { battlers, canDiscardHand, costExhaustLocked, effectSources, instColors, matchesFamilyFilter, matchesTarget, pierces } from "../../../shared/rules"
 import { cardHasFamily } from "../../../shared/rules/keywordState"
 import { effectSourceTypeMatches } from "../../../shared/rules/resistance"
 import { exhaustBoardResistance, exhaustDenial, type ExhaustCause } from "./exhaustGate"
@@ -228,7 +228,7 @@ export function askTargetNegateIfNeeded(
         const level = currentLevel(source).level
         for (const effect of getCard(source.cardId).effects) {
             if (effect.kind === "targetNegateByExhaust") {
-                if (attempt.scope !== "targeted" || attempt.pierce !== undefined) continue
+                if (attempt.scope !== "targeted" || pierces(attempt.pierce, null)) continue
                 if (!entryActive(state, targetOwnerPid, source, effect, level)) continue
                 if (effect.target === "self" && target.instanceId !== source.instanceId) continue
                 if (!exhaustNegateEntryMatches(effect, attempt)) continue
@@ -323,7 +323,7 @@ export function askTargetNegateIfNeeded(
                 return true
             }
             if (effect.kind !== "targetNegateByHandDiscard") continue
-            if (attempt.scope !== "targeted" || attempt.pierce !== undefined) continue
+            if (attempt.scope !== "targeted" || pierces(attempt.pierce, null)) continue
             if (!entryActive(state, targetOwnerPid, source, effect, level)) continue
             if (!negateEntryMatches(state, targetOwnerPid, source, effect, target, attempt)) continue
             if (player.hand.length < effect.discardCount || !canDiscardHand(state, targetOwnerPid)) continue

@@ -1,5 +1,6 @@
 // 効果の定義のうち、事象で起きる誘発（召喚時・ステップ・盤面の出来事・破壊時の復活など）
 import type { EffectDefSelfSummon } from "./effectDefSelfSummon"
+import type { EffectDefOpenedBy } from "./effectDefOpenedBy"
 import type { LeaveCause } from "./leaveCause"
 import type { EffectPay } from "./effectPay"
 import type { BurstDestroyedCond, BurstEvent, CardPick, CardType, Color, EffectAction, EffectCounter, FamilyFilter, FieldEvent, Keyword, Phase, ResolvedTargetFilter, SelfRelativeBpFilter, TargetFilter, TriggerEvent, WhileCombined } from "../type"
@@ -335,6 +336,7 @@ export type EffectDefTrigger =
           selfMode?: "source" // self にイベント対象でなく発生源インスタンス自身を渡す
           bpReachedAt?: number // ownSpiritBpReached 限定。前回BP < この値 <= 今回BP のときだけ
           blockerMaxBp?: number // ownSpiritBlocked 限定。ブロック宣言の時点の実効BP
+          blockerMatchesOwnHeavyArmor?: true // ownSpiritBlocked：重装甲色一致（F51-19）
           subjectMinBp?: number // イベントの主体の実効BP
           subjectRefreshed?: true // そのイベントの時点の状態
           subjectReceivesBpPlus?: true // 期間つき・常時・自身の効果を問わない（receivesBpPlus）
@@ -700,87 +702,7 @@ export type EffectDefTrigger =
           kind: "accelUseWhenRevealed" // F47-27（SD47-006）：デッキからオープンされたとき、このカードの【アクセル】（同じカードの handActivated）を使用できる。宣言はオープン直後（召喚対象の指定と同時。Q19783）、発揮はオープンした効果の派生の束（「この効果発揮後」の区切りがあればその前、無ければ効果の出口）で召喚時効果などと並びターンプレイヤーが順を決める。欄は無い（指す先は同じカードの handActivated 1つ。判定は logic/keywords/revealedAccel.ts）
           levels: null // オープン中のカードにレベルは無い
       }
-    | ({
-          id: string
-          kind: "openedBy" // 【フレンド】/【増食】・特定カード名の効果でオープンされたこのカード自身の節（TWELVE_GODS.md §4.2 A。#1563・BS38-002/006）。
-          // 判定は revealOpen が keyword つきのエントリ／特定カード名から呼ばれたときと、
-          // キーワードの召喚の選択（moveCards summonedBy が keyword と一致するとき）・手札回収時（timing:"onHandReturn"）だけ。
-          // keyword 欄は「このキーワードを持つ」のラベルではない（hasKeyword 等のラベル判定から除外する）
-          levels: null // オープン中のカードにレベルは無い
-      } & (
-          | ({
-                keyword: Keyword // どのキーワードでオープンされたときの節か
-                ownKeywordOnly?: true // 「自分の【フレンド】」＝キーワードの持ち主がこのカードの持ち主と同じときだけ
-                sameTeam?: true // 「同じチームの【フレンド】」＝発揮したスピリットとこのカードがチームを1つ以上共有するときだけ
-            } & (
-                | {
-                      timing: "immediate" // オープンした直後、キーワードの選択より先に解決（「ただちに」。Sバーストは activateBurstIgnoringCondition from:"revealed" で書く）
-                      action: EffectAction
-                  }
-                | {
-                      timing: "option" // キーワードの選択と同じ場面の選択肢（手札に加える／無償召喚／無償配置。条件を満たさなくても選べる）
-                      dest: "hand" | "summon" | "placeNexus"
-                      exhausted?: true // dest:"summon" 限定。疲労状態で召喚する（記載が無ければ回復状態）
-                  }
-                | {
-                      timing: "costAs" // キーワードの条件の判定でだけ、このカードのコストを cost として扱う
-                      cost: number
-                      alsoOriginalCost?: never
-                  }
-                | {
-                      timing: "costAs" // 「コストNとしても扱う」：印刷コストと cost の両方で条件に一致する（P16-25。Q18002）
-                      cost: number
-                      alsoOriginalCost: true
-                  }
-            ))
-          | {
-                sourceName: string // 特定カード名の効果でオープンされたときの節（BS38-002・006。Q6095・Q6105）
-                ownSourceOnly?: true // 「自分の[〜]の効果で」＝発生源の持ち主がこのカードの持ち主と同じときだけ
-                timing: "onHandReturn" // オープン時に召喚を宣言し、【砲撃】等で手札に加えるタイミングで無償召喚する
-                dest: "summon"
-                exhausted?: true // 疲労状態で召喚する（記載が無ければ回復状態）
-            }
-          | {
-                keywordLabelContains: string // 効果名に指定文字列を含むキーワード効果でオープンされたときの節（F23。BS40-005「効果名に「砲撃」を含む効果」。Q6362・Q6363）
-                timing: "withLifeCrush" // その効果のライフ減少と同時に解決する（ライフ減少が無い経路では公開ゾーンの移動直前に解決）
-                action: EffectAction
-            }
-          | {
-                by: "anyDeckOpen" // お互いのどの効果でデッキからオープンされたときでも（F-SD2。SD40-004-1・SD40-X03-1。Q16887・Q16906。dest:"placeNexus"＝ネクサスをコストを支払わずに配置できる。BS43-083-1）
-                timing: "immediate"
-                dest: "hand" | "placeNexus"
-                optional: true
-            }
-          | {
-                by: "sourceDeckOpen" // 発生源絞り込みオープン（BS44-077/086/088/092・BS46-091/092/094/095）
-                source: DeckEffectSourceFilter
-                timing: "immediate"
-                dest: "hand" | "placeNexus"
-                optional: true
-                thenIfAdded?: EffectAction // 手札に加えた／配置した直後に解決する追加アクション（G46-15。BS46-091/092/094/095）
-            }
-          | {
-                by: "sourceDeckOpen" // 発生源絞り込みオープン・強制手札回収か固定コスト配置（BSC32-009・Q28146）
-                source: DeckEffectSourceFilter
-                timing: "immediate"
-                dest: ["hand", "placeNexus"]
-                placePay: { fixed: number }
-                optional: false
-                thenIfAdded?: never
-            }
-          | ({
-                ownGrandwalkerSkill: string // 自分の指定名の創界神ネクサスの【神技】でデッキからオープンされたときの節（G47-4・G47-6。BS47-030/032/034）
-            } & (
-                | {
-                      timing: "immediate" // オープンした直後に解決する効果（G47-6。BS47-034）
-                      action: EffectAction
-                  }
-                | {
-                      timing: "withSkillSummon" // 【神技】の召喚対象指定と同時に宣言し同時召喚する（G47-4。BS47-030/032。Q7575）
-                      pay: Exclude<EffectPay, "free">
-                  }
-            ))
-      ))
+    | EffectDefOpenedBy
     | ({
           id: string
           kind: "reviveOnDestroy" // 破壊される代わりに場に留まる

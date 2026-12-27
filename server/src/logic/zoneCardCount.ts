@@ -9,6 +9,7 @@ export type ZoneCardCounter =
     | { opponentTrashCards: CardPick }
     | { ownTrashCards: CardPick }
     | { ownTegamotoCards: CardPick }
+    | { opponentTegamotoCards: CardPick }
     | { selfKourinOrigins: CardPick }
     | { allFieldKourinOrigins: CardPick }
     | { ownFieldMagics: CardPick }
@@ -27,6 +28,10 @@ export function countZoneCards(state: GameState, owner: PlayerId, self: CardInst
     }
     if ("ownTegamotoCards" in counter) {
         return player.tegamoto.filter((id) => matchesPick(id, counter.ownTegamotoCards, undefined, undefined, state, owner)).length
+    }
+    if ("opponentTegamotoCards" in counter) {
+        const opp = opponentOf(owner)
+        return state.players[opp].tegamoto.filter((id) => matchesPick(id, counter.opponentTegamotoCards, undefined, undefined, state, opp)).length
     }
     if ("selfKourinOrigins" in counter) {
         return (self?.kourinOrigins ?? []).filter((id) => matchesPick(id, counter.selfKourinOrigins, undefined, self?.cardId, state, owner)).length

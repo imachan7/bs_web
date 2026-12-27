@@ -343,9 +343,9 @@ function affordable(state: GameState, pid: PlayerId, action: MoveCards, cardId: 
         })
         const totalNeed = minCores + cost + summonVoidToll(state, card, pid, suppCtx)
         if (action.payRequirement === "soulCore") {
-            return cost >= 1 && summonPayPlan(state, pid, totalNeed, action.reserveOnly === true, true, sourceKeep) !== null
+            return cost >= 1 && summonPayPlan(state, pid, totalNeed, action.reserveOnly === true, true, sourceKeep, minCores) !== null
         }
-        if (sourceKeep !== undefined) return summonPayPlan(state, pid, totalNeed, action.reserveOnly === true, false, sourceKeep) !== null
+        if (sourceKeep !== undefined) return summonPayPlan(state, pid, totalNeed, action.reserveOnly === true, false, sourceKeep, minCores) !== null
         return player.reserve + fieldCores >= totalNeed
     }
     if (action.dest === "cast") return action.pay === "cost" ? canPayMagicCost(state, pid, effectiveCost(state, pid, card, false, [], false, true, false, effectiveFrom(action) === "trash" ? "trash" : undefined)) : true
@@ -357,7 +357,7 @@ function affordable(state: GameState, pid: PlayerId, action: MoveCards, cardId: 
         const srcFrom = effectiveFrom(action)
         const origin = srcFrom === "deck" || srcFrom === "revealed" ? "deck" : srcFrom === "trash" ? "trash" : srcFrom === "tegamoto" ? "tegamoto" : undefined
         const { cost } = resolveEffectPay(state, pid, card, action.pay, { fromHand: srcFrom === "hand", ...(origin !== undefined ? { origin } : {}), effectSummon: false, summonSuppression: undefined })
-        return summonPayPlan(state, pid, summonMinCores(state, pid, card) + cost + summonVoidToll(state, card, pid, undefined)) !== null
+        return summonPayPlan(state, pid, summonMinCores(state, pid, card) + cost + summonVoidToll(state, card, pid, undefined), false, false, undefined, summonMinCores(state, pid, card)) !== null
     }
     return player.reserve >= summonMinCores(state, pid, card)
 }
@@ -575,7 +575,7 @@ function castWithCost(ctx: ActionCtx, pid: PlayerId, zone: string[], j: number, 
         payMagicCostThenResolve(state, pid, cardId, cost, { type: "useMagicCard", cardId, timing, paidCost: true, inUse: true }, { decline: { magicReturn: { cardId, to: "trash" } } })
         return true
     }
-    const payError = validatePaySources(state, pid, cost, ctx.paySources, ctx.paySoulCoreFromReserve)
+    const payError = validatePaySources(state, pid, cost, ctx.paySources, ctx.paySoulCoreFromReserve, undefined, undefined, ctx.paySoulCoreFromReserve === true)
     if (payError !== null) {
         log(state, `${sourceName}：${card.name}のコストを支払えないため発動しなかった（${payError}）。`)
         return false
@@ -945,7 +945,7 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
         const srcColors = ctx.srcColors ?? (self ? getCard(self.cardId).colors : ctx.sourceCardId !== undefined ? getCard(ctx.sourceCardId).colors : [])
         const deckSupp = card.type !== "nexus" ? suppressionContextFromEffect(owner, isEffectPayPaid(pay), card, undefined, state.currentEffectSource) : undefined
         const { cost } = resolveEffectPay(state, owner, card, pay, card.type !== "nexus" ? { fromHand: false, origin: "deck", effectSummon: true, effectSourceColors: srcColors, summonSuppression: deckSupp } : { fromHand: false, origin: "deck", effectSummon: false, summonSuppression: undefined })
-        return summonPayPlan(state, owner, summonMinCores(state, owner, card) + cost + summonVoidToll(state, card, owner, deckSupp)) !== null
+        return summonPayPlan(state, owner, summonMinCores(state, owner, card) + cost + summonVoidToll(state, card, owner, deckSupp), false, false, undefined, summonMinCores(state, owner, card)) !== null
     }
     // 召喚を禁じられているカード（コストを支払わなければ召喚できない等）は対象にできない＝候補に入れず、残りのカードとして後の手順へ回る
     // F46-4（Q22903・Q25602・Q25604）：ブレイヴカードとしても扱うネクサス/マジックは、本来の種別で召喚・配置可否を判定する

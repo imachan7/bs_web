@@ -105,7 +105,7 @@ export function canPayMagicFreeUseSurcharge(board: Board, pid: PlayerId, cardDat
     const n = magicFreeUseSurcharge(board, pid, cardData)
     if (n === 0) return true
     const reserveOnly = hasMagicRestriction(board, pid, "reserveOnlyOpponent")
-    return summonPayPlan(board, pid, n, reserveOnly) !== null
+    return summonPayPlan(board, pid, n, reserveOnly, false, undefined, 0) !== null
 }
 
 export function magicFreeUseTimingOf(board: Board, owner: PlayerId, cardId: string): "main" | "flash" {

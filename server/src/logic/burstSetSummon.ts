@@ -50,7 +50,7 @@ export function burstSetSummonCandidate(
     }
     const { cost } = resolveEffectPay(state, pid, card, effect.pay, { fromHand: false, effectSummon: true, effectSourceColors: card.colors, summonSuppression: undefined })
     const need = cost + minMaintain + summonVoidToll(state, card, pid, undefined)
-    return summonPayPlan(state, pid, need) !== null ? { cardId, effect } : null
+    return summonPayPlan(state, pid, need, false, false, undefined, minMaintain) !== null ? { cardId, effect } : null
 }
 
 // 「使う」宣言でオープンする。ここから先はカード名・番号を相手に見せてよい

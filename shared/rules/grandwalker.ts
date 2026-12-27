@@ -6,6 +6,7 @@ import { card } from "../cardDb"
 import { noteCoverage } from "../coverage"
 import { matchesPick } from "./cardPick"
 import { normalCoresOn } from "./coreGate"
+import { soulCoreToTrashBlocked } from "./constraints"
 import { entryActive } from "./effectStop"
 import { matchesFamilyFilter } from "./keywordState"
 import { currentLevel, effectSources, hasAtLeastColors, instColors, isOnlyColor } from "./level"
@@ -217,7 +218,7 @@ function grandwalkerCoreFloorByOpponent(board: Board, gwOwner: PlayerId, gw: Car
 // 相手の効果による除去では grandwalkerCoreFloorByOpponent の下限を下回る分は取れない（G47-3）
 export function grandwalkerTakeableCores(board: Board, gwOwner: PlayerId, gw: CardInstance, to: GrandwalkerCoreTo, actorPid: PlayerId): number {
     const player = board.players[gwOwner]
-    const base = to === "void" ? normalCoresOn(player, gw) : gw.cores
+    const base = to === "void" || (to === "ownTrash" && soulCoreToTrashBlocked(board, gwOwner)) ? normalCoresOn(player, gw) : gw.cores
     const floor = grandwalkerCoreFloorByOpponent(board, gwOwner, gw, actorPid)
     return floor > 0 ? Math.max(0, Math.min(base, gw.cores - floor)) : base
 }

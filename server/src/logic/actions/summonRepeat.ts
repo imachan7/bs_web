@@ -55,7 +55,7 @@ export function resolveSummonRepeatPaid(ctx: ActionCtx, action: Repeat, matches:
     }
     const affordable = (idx: number[]): boolean => {
         const t = totals(idx)
-        return summonPayPlan(state, owner, t.cost + t.keep + t.toll) !== null
+        return summonPayPlan(state, owner, t.cost + t.keep + t.toll, false, false, undefined, t.keep) !== null
     }
     const matching = (): number[] => player.hand.map((_, i) => i).filter((i) => matches(player.hand[i]!))
 
@@ -71,7 +71,7 @@ export function resolveSummonRepeatPaid(ctx: ActionCtx, action: Repeat, matches:
                 return
             }
             for (const c of cards) payVoidToll(state, owner, getCard(c), undefined)
-            const plan = summonPayPlan(state, owner, t.cost + t.keep)
+            const plan = summonPayPlan(state, owner, t.cost + t.keep, false, false, undefined, t.keep)
             if (plan === null) {
                 log(state, `${sourceName}：コアが足りず召喚できなかった。`)
                 return

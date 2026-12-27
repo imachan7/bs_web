@@ -6,7 +6,7 @@ import type { CardInstance, CardType, Color, EffectAction, GameState, PendingCho
 import { getCard, log, opponentOf, pushSameEffectContinuation, suspend } from "./GameState"
 import { applyBothSidesRedirectToCandidates, bothSidesRedirectKeepPid } from "./triggers"
 import { markPays, skipUnpayablePay } from "./actions/pay"
-import type { EffectAttempt } from "../../../shared/rules"
+import type { EffectAttempt, Pierce } from "../../../shared/rules"
 import { battlers, boardResistanceAgainst, effectiveBp, fieldCandidates } from "../../../shared/rules"
 
 // 効果の解決中、自分側の候補から「自分の効果も受けない」（immuneToEffects from:"own"/"any"）を除く。
@@ -54,7 +54,7 @@ export function pickEnemyCandidates(
     sourceType?: CardType,
     op: EffectAttempt["op"] = "other",
     filter?: { kinds?: ("spirit" | "ultimate")[] },
-    ignoreSuperArmor?: boolean | "allArmor" | "pierceAll", // "allArmor"＝効果名に「装甲」を含む効果すべてを無視（F47-23）。"pierceAll"＝相手の効果で防げない（BS45-X01）
+    pierce?: Pierce,
 ): CardInstance[] {
     const attempt: EffectAttempt = {
         // 「手札に戻らない」(bounceImmune)は対象に選べて解決で戻らないだけ（2026-10-23 ユーザー確認）なので、候補の列挙では bounce を渡さない。
@@ -67,7 +67,7 @@ export function pickEnemyCandidates(
         probing: true,
         ...(sourceType !== undefined ? { sourceType } : {}),
         ...(sourceColors !== undefined ? { sourceColors } : {}),
-        ...(ignoreSuperArmor === "pierceAll" ? { pierce: "all" as const } : ignoreSuperArmor === "allArmor" ? { ignoreAllArmor: true as const } : ignoreSuperArmor ? { ignoreSuperArmor: true as const } : {}),
+        ...(pierce !== undefined ? { pierce } : {}),
     }
     return targetableSpirits(
         state,
@@ -92,12 +92,12 @@ export function pickAnySideCandidates(
     sourceType?: CardType,
     op: EffectAttempt["op"] = "other",
     filter?: { kinds?: ("spirit" | "ultimate")[] },
-    ignoreSuperArmor?: boolean | "allArmor" | "pierceAll", // "allArmor"＝効果名に「装甲」を含む効果すべてを無視（F47-23）
+    pierce?: Pierce,
 ): CardInstance[] {
     const opp = opponentOf(owner)
     // 封印された魔導書Lv1：マジックの効果なら、片側だけに変更する選択が済んでいる場合がある
     return applyBothSidesRedirectToCandidates(state, sourceType, [
-        ...pickEnemyCandidates(state, opp, Infinity, matches, sourceColors, sourceType, op, filter, ignoreSuperArmor),
+        ...pickEnemyCandidates(state, opp, Infinity, matches, sourceColors, sourceType, op, filter, pierce),
         // 自分側も待機状態は同じ判定
         ...targetableSpirits(state, owner, matches, filter),
     ])
@@ -116,7 +116,7 @@ export function pickAnySideByBp(
     op: EffectAttempt["op"] = "other",
     // 除去（破壊・手札に戻す・コアを取り除く）の自動選択は、BPに関わらず相手のスピリットを先に選ぶ
     preferOpponent = false,
-    ignoreSuperArmor?: boolean | "allArmor" | "pierceAll", // "allArmor"＝効果名に「装甲」を含む効果すべてを無視（F47-23）
+    pierce?: Pierce,
     filter?: { kinds?: ("spirit" | "ultimate")[] },
 ): { pid: PlayerId; inst: CardInstance } | null {
     const opp = opponentOf(owner)
@@ -125,7 +125,7 @@ export function pickAnySideByBp(
     const oppCandidate =
         keepPid !== null && keepPid !== opp
             ? null
-            : pickEnemyByBp(state, opp, maxBp, matches, sourceColors, sourceType, op, filter, ignoreSuperArmor)
+            : pickEnemyByBp(state, opp, maxBp, matches, sourceColors, sourceType, op, filter, pierce)
     const ownCandidates =
         keepPid !== null && keepPid !== owner
             ? []
@@ -158,9 +158,9 @@ export function pickEnemyByBp(
     sourceType?: CardType,
     op: EffectAttempt["op"] = "other",
     filter?: { kinds?: ("spirit" | "ultimate")[] },
-    ignoreSuperArmor?: boolean | "allArmor" | "pierceAll", // "allArmor"＝効果名に「装甲」を含む効果すべてを無視（F47-23）
+    pierce?: Pierce,
 ): CardInstance | null {
-    const all = pickEnemyCandidates(state, targetPid, maxBp, extraPredicate, sourceColors, sourceType, op, filter, ignoreSuperArmor)
+    const all = pickEnemyCandidates(state, targetPid, maxBp, extraPredicate, sourceColors, sourceType, op, filter, pierce)
     // 破壊待機状態の体も対象に取れるが、自動選択（AI・非対話）では、ほかに候補がいれば選ばない
     // （破壊した相手を手札に戻して助ける手になる。勝敗の誘発を破壊待機の列で解決するので、敗者がまだ場にいる。#554）
     const live = all.filter((s) => !isTrashWaiting(s))

@@ -151,7 +151,7 @@ console.log("=== 1. BS47-045 鋼鉄聖機士ステファノス（F47-10） ===")
     s1e.players.p1.tegamoto.push(KIJIN)
     const oppSpE = put(s1e, "p2", VANILLA, 1)
     s1e.currentEffectSource = { pid: "p2", cardId: VANILLA, instanceId: oppSpE.instanceId, colors: ["red"], type: "spirit" }
-    resolveAction(s1e, "p2", oppSpE, { type: "destroy", count: 1, pierce: "all", filter: { kinds: ["spirit"] } })
+    resolveAction(s1e, "p2", oppSpE, { type: "destroy", count: 1, pierce: { stoppedOnlyBy: [] }, filter: { kinds: ["spirit"] } })
     assert(s1e.pendingChoice?.kind === "card", "045貫通(Q7603): 対話ありで手元戻し確認が出る")
     handleAction(s1e, "p1", { type: "resolveChoice", cardIndex: 0 })
     assert(s1e.players.p1.hand.includes(KIJIN), "045貫通(Q7603): 手元の機人は手札に戻った")
