@@ -2,10 +2,10 @@
 import type { CardInstance, CardType, Color, GameState, PlayerId } from "../type"
 import { currentLevel, findBattler, getCard, log, instMinLevelCores } from "./GameState"
 import { wouldDeplete, soulCoreOnInstance, moveSoulCore, normalCoresOn } from "./soulCore"
-import { instKind, battlers, coresToOpponentReserveGoToTrash, effectSources, matchesTarget, spiritHasKeywordOrLabel } from "../../../shared/rules"
+import { instKind, battlers, bravesOf, coresToOpponentReserveGoToTrash, effectSources, matchesTarget, spiritHasKeywordOrLabel } from "../../../shared/rules"
 import { entryActive } from "../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../shared/coverage"
-import { isResisted, checkExhaustOnCoreChange } from "./EffectModules"
+import { isResisted, checkExhaustOnCoreChange, countEffectCounter } from "./EffectModules"
 import { boardResistanceAgainst } from "../../../shared/rules/resistance"
 import { coreRemovalAllowed, planCoreRemovalTake } from "./coreGate"
 import { coreFloorPayFor } from "./state/coreFloorPay"
@@ -119,7 +119,7 @@ export function removeCores(
     const player = state.players[ownerPid]
     const levelBefore = currentLevel(inst).level
     // coreReturnBonus：効果でリザーブへ置かれるコアの数を+する（両陣営の発生源が効く）。元のコア数を超えては取れないので inst.cores で頭打ちにする
-    const bonus = coreReturnBonusFor(state, ownerPid)
+    const bonus = coreReturnBonusFor(state, ownerPid, false, cause)
     if (bonus > 0 && inst.cores > count) {
         log(state, `リザーブに置かれるコアが${Math.min(bonus, inst.cores - count)}個追加された。`)
     }
@@ -218,7 +218,7 @@ export function removeCoresToTrash(
     const player = state.players[ownerPid]
     const levelBefore = currentLevel(inst).level
     // coreReturnBonus の includeTrash 版：トラッシュ行きにも加算する
-    const bonus = coreReturnBonusFor(state, ownerPid, true)
+    const bonus = coreReturnBonusFor(state, ownerPid, true, cause)
     if (bonus > 0 && inst.cores > count) {
         log(state, `トラッシュに置かれるコアが${Math.min(bonus, inst.cores - count)}個追加された。`)
     }
@@ -457,8 +457,10 @@ function coreFloorByCostFor(state: GameState, inst: CardInstance, ownerPid?: Pla
 // 効果文が「お互いのスピリット上に置かれたコアが」と陣営を限定していないため、**両陣営の発生源**を見る。
 // 走査は effectSources 経由＝このターンだけの仮想発生源（マジックが貸した継続効果）も含む
 // targetOwnerPid＝コアを取り除かれるスピリットの持ち主。toTrash＝行き先がトラッシュか（既定はリザーブ）
-function coreReturnBonusFor(state: GameState, targetOwnerPid: PlayerId, toTrash = false): number {
+function coreReturnBonusFor(state: GameState, targetOwnerPid: PlayerId, toTrash = false, cause?: CoreRemovalCause): number {
     let bonus = 0
+    const causeSrcId = cause?.kind === "effect" ? cause.sourceInstanceId ?? state.currentEffectSource?.instanceId : undefined
+    const causeActorPid = cause?.kind === "effect" ? cause.actorPid : undefined
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         for (const source of effectSources(state, pid)) {
             const level = currentLevel(source).level
@@ -471,8 +473,18 @@ function coreReturnBonusFor(state: GameState, targetOwnerPid: PlayerId, toTrash 
                 if (e.targetSide === "opponent" && targetOwnerPid === pid) continue
                 // ownBurstOnly＝発生源の持ち主のバースト効果を解決している間だけ
                 if (e.ownBurstOnly && !(state.currentEffectSource?.burst && state.currentEffectSource.pid === pid)) continue
+                // selfOnly＝この発生源（合体中のブレイヴを含む）の効果で取り除くときだけ（CB07-X02・FCB07-17）
+                if (e.selfOnly) {
+                    if (causeActorPid !== pid || causeSrcId === undefined) continue
+                    const host =
+                        source.instanceId === causeSrcId ||
+                        bravesOf(state.players[pid], source).some((b) => b.instanceId === causeSrcId)
+                    if (!host) continue
+                }
                 noteCoverage(e, "coreReturnBonus")
-                bonus += e.amount
+                bonus += "amountCounter" in e
+                    ? countEffectCounter(state, pid, source, e.amountCounter, getCard(source.cardId).type)
+                    : e.amount
             }
         }
     }
