@@ -133,7 +133,11 @@ export function matchesTarget(
     }
     if (filter.color !== undefined && !(Array.isArray(filter.color) ? filter.color : [filter.color]).some((c) => instColors(inst).includes(c))) return false
     if (filter.colorExclude !== undefined && instColors(inst).includes(filter.colorExclude)) return false
-    if (filter.onlyColor !== undefined && !(instColors(inst).length === 1 && instColors(inst)[0] === filter.onlyColor)) return false
+    if (filter.onlyColor !== undefined) {
+        const cols = instColors(inst)
+        const allowed = Array.isArray(filter.onlyColor) ? filter.onlyColor : [filter.onlyColor]
+        if (cols.length !== 1 || !allowed.includes(cols[0]!)) return false
+    }
     if (filter.minColors !== undefined && instColors(inst).length < filter.minColors) return false
     if (filter.reductionColorsAtLeast !== undefined && reductionColorCount(inst.cardId) < filter.reductionColorsAtLeast) return false
     if (filter.minCores !== undefined && inst.cores < filter.minCores) return false
