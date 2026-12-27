@@ -413,7 +413,7 @@
           "then": {
             "type": "removeCores",
             "from": [
-              "spirit"
+              "field"
             ],
             "to": "reserve",
             "target": "one",
