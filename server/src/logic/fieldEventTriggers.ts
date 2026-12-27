@@ -668,6 +668,8 @@ export function fireFieldEventTriggers(
             if (effect.subjectTeamFilter !== undefined) {
                 if (selfOverride === undefined || !(getCard(selfOverride.inst.cardId).team ?? []).includes(effect.subjectTeamFilter)) continue
             }
+            // この出来事は消滅でも届く。「破壊されたとき」だけの効果が、コアを取り除いた消滅で働いていた（2026-12-27）
+            if (event === "opponentSpiritDestroyed" && effect.alsoOnVanish !== true && selfOverride !== undefined && isVanishWaiting(selfOverride.inst)) continue
             if (effect.destroyedByOwnEffect) {
                 const want = effect.destroyedByOwnEffect
                 if (eventInfo === undefined) continue
