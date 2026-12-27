@@ -456,7 +456,7 @@ export function blockSelfCoreTollReason(
     const selfToll = blockSelfCoreTollCheck(board, blockerPid, blockerInst)
     if (
         selfToll.count > 0 &&
-        (blockerInst.cores <= selfToll.count ||
+        (blockerInst.cores < selfToll.count ||
             coreRemovalAllowed(board, { ownerPid: blockerPid, target: blockerInst, amount: selfToll.count, cause: "cost", actorPid: blockerPid }) < selfToll.count)
     ) {
         return `自分のコアが${String(selfToll.count)}個置けないためブロックできません`
@@ -475,7 +475,7 @@ export function blockSelfCoreTollReason(
         return `ボイドに置けるコアが${String(totalVoidToll)}個ないためブロックできません`
     }
     // Q13447：コアを置くと消滅するスピリットではブロックできない
-    if ((selfToll.count > 0 || selfToll.voidCount > 0) && blockerInst.cores - selfToll.count - totalVoidToll < 1) {
+    if ((selfToll.count > 0 || selfToll.voidCount > 0) && blockerInst.cores - selfToll.count - totalVoidToll < instMinLevelCores(blockerInst)) {
         return "コアを置くと消滅するためブロックできません"
     }
     return null
