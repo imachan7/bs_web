@@ -57,7 +57,7 @@ import { pickEnemyByBp, pickEnemyCandidates, requestActivationConfirm, requestCh
 import { countedAmount } from "../counted"
 import { normalizeFilter, SELF_REQUIRED } from "./filter"
 import { fireEffectHasCandidate } from "./fireEffect"
-import { currentRecordScope, lastDestroyedCountOf, lastTargetsOf, newRecordScope, recordDestroyedCount, recordTargets, withMovedProbe } from "../record"
+import { currentRecordScope, lastDestroyedCountOf, lastMovedOf, lastTargetsOf, newRecordScope, recordDestroyedCount, recordMoved, recordTargets, withMovedProbe } from "../record"
 import { matchesPick } from "./revealAction"
 import { needsPaidSpirit, paidValuesOf, bindPaidValues, paidSpiritCandidates, needsPaidSource, bindPaidSourceCost, paidSourceInstance, needsPaidDestination, bindPaidDestination, paidDestinationCandidates } from "./payPaidValues"
 import { zoneCardCostAs } from "../../../../shared/cost"
@@ -1392,7 +1392,7 @@ export function markPays(
                 // modes は選んだこと自体が払う決定なので、中の先頭は確認済みにする（BSC30-X04）
                 out[k] = k === "actions" && Array.isArray(x) ? x.map((a, i) => walk(a, lead && i === 0)) : walk(x, k === "modes" || (lead && !(isPay && k === "then")))
             }
-            if (isPay && ((out.tax === undefined && out.confirmAtResolve !== true) || out.confirmed === true)) {
+            if (isPay && ((out.tax === undefined && out.confirmAtResolve !== true && out.chooser !== "opponent") || out.confirmed === true)) {
                 const cost = out.cost as { type?: string; count?: unknown } | undefined
                 const { confirmed, ...rest } = fields
                 // 「好きなだけ」は0個を選べば払わずに済むので、重ねて聞かない
@@ -1571,17 +1571,38 @@ const payHandler: ActionHandler<"pay"> = (ctx, action) => {
     if (state.interactiveTargets && !action.confirmed) {
         const pre = judge()
         if (pre.reason !== null) {
+            if (action.else !== undefined) {
+                ctx.resolve(action.else)
+                return
+            }
             fizzle(unpaidLine(pre.reason))
             return
         }
-        // 税・confirmAtResolve は外側の markPays では確認済みにならないので、ここで自分に印を付ける（対象つきのマジックでも同じ）
-        const resume = { ...action, ...(eventTargetId !== undefined ? { eventTargetId } : {}), ...(action.tax || action.confirmAtResolve ? { confirmed: true as const } : {}) }
+        // 税・confirmAtResolve・chooser:"opponent" は外側の markPays では確認済みにならないので、ここで自分に印を付ける（対象つきのマジックでも同じ）
+        const resume = { ...action, ...(eventTargetId !== undefined ? { eventTargetId } : {}), ...(action.tax || action.confirmAtResolve || action.chooser === "opponent" ? { confirmed: true as const } : {}) }
         const { prompt, accept } = payConfirmText(state, owner, sourceName, action, soulCoreToTrashTreatedAsPaid(state, owner, self, action.cost))
-        requestActivationConfirm(state, owner, prompt, resume, self, action.onceRevert, { sourceCardId }, accept)
+        requestActivationConfirm(
+            state,
+            owner,
+            prompt,
+            resume,
+            self,
+            action.onceRevert,
+            {
+                sourceCardId,
+                ...(action.chooser === "opponent" ? { chooserPid: opponentOf(owner) } : {}),
+                ...(action.else !== undefined ? { declineAction: action.else } : {}),
+            },
+            accept,
+        )
         return
     }
     const verdict = judge()
     if (verdict.reason !== null) {
+        if (action.else !== undefined) {
+            ctx.resolve(action.else)
+            return
+        }
         fizzle(unpaidLine(verdict.reason))
         return
     }
@@ -1838,8 +1859,14 @@ const payHandler: ActionHandler<"pay"> = (ctx, action) => {
     if (action.oncePerTurn === true && self && payOnceKey !== undefined) markOnceUsed(state, owner, self, { id: payOnceKey }, "triggeredUsedTurn")
     const outerTargets = lastTargetsOf(state)
     const outerDestroyedCount = lastDestroyedCountOf(state)
+    const outerMoved = lastMovedOf(state)
     const scope = newRecordScope()
     if (outerDestroyedCount > 0) recordDestroyedCount(state, outerDestroyedCount, scope)
+    if (outerMoved.length > 0) recordMoved(state, outerMoved, scope)
+    if (then.type === "moveCards" && then.lastMovedOnly === true && then.onlyCardIds === undefined) {
+        const { lastMovedOnly: _lm, ...thenRest } = then
+        then = { ...thenRest, onlyCardIds: outerMoved } as EffectAction
+    }
     const resolvedCost: EffectAction =
         cost.type === "combineOwnBrave" && cost.braveFromLastTarget === true && cost.braveFromLastTargetIds === undefined
             ? { ...cost, braveFromLastTargetIds: outerTargets }

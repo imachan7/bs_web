@@ -21,10 +21,10 @@ import { matchesPick } from "./rules/cardPick"
 import { resolveSelfCostAs } from "./rules/selfCostAs"
 import { selfHasSoulCore, soulCoreInZone } from "./rules/soulCore"
 import { isOpponentSpiritSuppressedDuringSummon, type SummonSuppressionContext } from "./rules/summonSuppression"
-import { cardHasFamily, cardIsType, isMagicCard, magicFixedActivationFee, magicMustPayOriginalCost, noReductionGrantFrom, trashFrozen, zoneSpiritEffectsDisabled, deckMillBlockedByRule, hasGlobalConstraint, cardHasTeam, cardMatchesSummonPick, canDiscardHand, timedPlayerRules, cardHasColor, onlyColors, countSymbols, countNexusesWeighted, grantedColorsOf, instanceSymbolUnits, flexibleSymbolUnits, symbolUnitsForInstance, countTrashSymbols, tegamotoFieldSymbols, currentLevel, effectActiveAtLevel, effectSources, hasKeyword, instHasColor, instBaseCost, isVirtualSource, matchesCostFilter, matchesFamilyFilter, noReductionBySummonCost, handReductionVoidFor, opponentFieldColorCount, spiritHasKeyword, grantedSpiritSoulColors, instIsCombined, instMatchesCostFilter, isVanillaCard, battlers, cardNameContains, cardNameIs, cardHasAccel, accelOf, type AccelZone } from "./rules"
+import { cardHasFamily, cardIsType, isMagicCard, magicFixedActivationFee, magicMustPayOriginalCost, noReductionGrantFrom, trashFrozen, zoneSpiritEffectsDisabled, deckMillBlockedByRule, hasGlobalConstraint, cardHasTeam, cardMatchesSummonPick, canDiscardHand, timedPlayerRules, timedPlayerRulesWithOwner, cardHasColor, onlyColors, countSymbols, countNexusesWeighted, grantedColorsOf, instanceSymbolUnits, flexibleSymbolUnits, symbolUnitsForInstance, countTrashSymbols, tegamotoFieldSymbols, currentLevel, effectActiveAtLevel, effectSources, hasKeyword, instHasColor, instBaseCost, isVirtualSource, matchesCostFilter, matchesFamilyFilter, noReductionBySummonCost, handReductionVoidFor, opponentFieldColorCount, spiritHasKeyword, grantedSpiritSoulColors, instIsCombined, instMatchesCostFilter, isVanillaCard, battlers, cardNameContains, cardNameIs, cardHasAccel, accelOf, type AccelZone } from "./rules"
 import { countAuraCounter } from "./rules/bp"
 import { countTrashColorSymbols, ownTrashOnlySymbolColor } from "./rules/symbols"
-import { effectResolutionColors, hasHandAbilityFullReduction, selfHandAbilityCostReplace, type HandAbilityKeyword } from "./rules/handAbilityCost"
+import { hasHandAbilityFullReduction, selfHandAbilityCostReplace, type HandAbilityKeyword } from "./rules/handAbilityCost"
 
 // コスト修正（kind: "costMod"）の合計を求める。両プレイヤーのフィールド（スピリット＋ネクサス）を
 // 走査し、レベル有効な costMod のうち条件（colorFilter・cardType・side・phaseTurn。すべて省略時は
@@ -34,6 +34,7 @@ import { effectResolutionColors, hasHandAbilityFullReduction, selfHandAbilityCos
 //   螺旋の塔：「自分のアタックステップ中、相手のマジックは+1コスト」＝side:"opponent"＋phaseTurn）
 // beforeReduction：省略時は「軽減の後に足す」ものだけ合計する。true 指定時は「軽減の前に足す」ものだけ合計する
 // （effectiveCost が①置換→②beforeReduction加算→③軽減→④通常加算 の順で呼び分ける。BS15共通器：虚神）
+export { accelEffectiveColors, magicEffectiveColors } from "./rules/useColors"
 export function costModTotal(
     board: Board,
     usingPid: PlayerId,
@@ -789,46 +790,6 @@ export function findSokuFreeSummonSource(board: Board, pid: PlayerId): string | 
         }
     }
     return null
-}
-
-function ownColorlessActive(board: Board, pid: PlayerId, cardData: CardData, target: "magic" | "accel", viaBurst?: true): boolean {
-    for (const source of effectSources(board, pid)) {
-        const level = currentLevel(source).level
-        for (const effect of card(source.cardId).effects) {
-            if (effect.kind !== "ownMagicColorless" || effect.target !== target) continue
-            if (!entryActive(board, pid, source, effect, level)) continue
-            if (effect.color !== undefined && !cardData.colors.includes(effect.color)) continue
-            if (effect.whileBattling && !isSelfInBattle(board, source.instanceId)) continue
-            if (effect.useOnly && viaBurst) continue
-            if (effect.phaseTurn) {
-                if (board.phase !== effect.phaseTurn.phase) continue
-                if (effect.phaseTurn.turn === "own" && pid !== board.turnPlayer) continue
-                if (effect.phaseTurn.turn === "opponent" && pid === board.turnPlayer) continue
-            }
-            noteCoverage(effect, "ownMagicColorless")
-            return true
-        }
-    }
-    return false
-}
-
-// kind:"ownMagicColorless"（target:"magic"）：pidが使用する指定色のマジックカードすべての色を無いものとして扱う。
-// 無効化・耐性をすり抜けるのが目的で、軽減やコストの色条件には及ばない（呼び出し側はこの関数を
-// 軽減・コスト計算には使わないこと）。マジックの効果解決時のsrcColorsと【氷壁】の色判定の両方で使う。
-// viaBurst：バーストの発動（「使用」ではない。Q17877）から呼ぶとき true。useOnly の継続効果はそこでは働かない
-export function magicEffectiveColors(board: Board, pid: PlayerId, cardData: CardData, viaBurst?: true): Color[] {
-    if (!isMagicCard(cardData, "hand", board, pid)) return cardData.colors
-    const colorless =
-        !viaBurst &&
-        cardData.effects.some((e) => e.kind === "magic" && (e.colorless === true || (typeof e.colorless === "object" && checkAuraCondition(board, pid, e.colorless.condition))))
-    if (effectResolutionColors(cardData, colorless ? true : undefined).length === 0) return []
-    return ownColorlessActive(board, pid, cardData, "magic", viaBurst) ? [] : cardData.colors
-}
-
-// kind:"ownMagicColorless"（target:"accel"。BS42-026-2）：pidが使用する指定色の【アクセル】すべての色を無いものとして扱う。
-// 「使用」に関する効果のため、as:"use" の経路からのみ呼ぶ（as:"resolve" の効果発揮には掛からない。Q6716）
-export function accelEffectiveColors(board: Board, pid: PlayerId, cardData: CardData): Color[] {
-    return ownColorlessActive(board, pid, cardData, "accel") ? [] : cardData.colors
 }
 
 // pidのフィールド（スピリット＋ネクサス）が持つシンボルの色集合（力奪う凱旋門のcolorLockOpponent判定用。
@@ -1823,8 +1784,9 @@ export function cantSummonByCostDenial(
     from: "hand" | "trash" | "deck" | "burst" | "other" = "hand",
     chosenCost?: number,
 ): string | null {
-    for (const r of timedPlayerRules(board, pid, from === "hand")) {
+    for (const { rule: r, ownerPid } of timedPlayerRulesWithOwner(board, pid, from === "hand")) {
         if (r.type !== "cantSummonByCostForPid") continue
+        if (hasGlobalConstraint(board, "suppressOpponentCantSummonOrKourin", (_e, srcPid) => srcPid !== ownerPid)) continue
         if (r.from === "hand" && from !== "hand") continue
         // F47-2（BS47-X01・Q7636）：バースト効果でそのカード自身を召喚する場合の例外
         if (r.exceptBurstSelf === true && from === "burst") continue

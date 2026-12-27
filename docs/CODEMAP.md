@@ -61,7 +61,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## shared/cost.ts
 
-- `costModTotal`（fn）：コスト修正（kind: "costMod"）の合計を求める。両プレイヤーのフィールド（スピリット＋ネクサス）を
+- `costModTotal`（fn）
 - `reductionGrantSymbols`（fn）
 - `hasMagicRestriction`（fn）：マジック使用制約（kind: "magicRestriction"）の判定。両陣営のフィールドを走査し、
 - `OncePerTurnMagicUseKind`（型）
@@ -81,8 +81,6 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `accelCostModTotal`（fn）：手札の【アクセル】／【チェンジ】の総コスト増減（kind:"accelCostMod" mode:"delta"。BS37-077-2）。
 - `isSelfInBattle`（fn）：発生源自身が現在のバトルの当事者（アタッカー/ブロッカー）か。
 - `findSokuFreeSummonSource`（fn）：【神速】での召喚の無償化（kind: "sokuFreeSummon"）の判定。フラッシュタイミングの手札からの召喚で、
-- `magicEffectiveColors`（fn）：kind:"ownMagicColorless"（target:"magic"）：pidが使用する指定色のマジックカードすべての色を無いものとして扱う。
-- `accelEffectiveColors`（fn）：kind:"ownMagicColorless"（target:"accel"。BS42-026-2）：pidが使用する指定色の【アクセル】すべての色を無いものとして扱う。
 - `ownFieldSymbolColors`（fn）：pidのフィールド（スピリット＋ネクサス）が持つシンボルの色集合（力奪う凱旋門のcolorLockOpponent判定用。
 - `selfCostAsValue`（fn）：F6（BS31-020-1）・BS31-095-2：pid の zone（手札／トラッシュ）にあるカードのコスト置換値
 - `zoneCardCostAs`（fn）：場の形は発生源が有効になった時点と入った時点の遅い方なので、場の形が必ず後か同時。よって
@@ -1031,6 +1029,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `summonConditionMet`（fn）：召喚条件の判定。支払いでコアが尽きて条件のスピリットが消えても、宣言時に満たしていれば召喚できる（Q487）ので、
 - `printedSummonConditionMet`（fn）：召喚条件を無視する効果を見ない、印刷された条件だけの判定（【召喚/煌臨条件】の《煌臨》側も使う）
 - `summonConditionIgnoreNeedsSoulCore`（fn）：通常の召喚条件を満たさず、支払いに[ソウルコア]を含める summonConditionIgnore（BS34-002-1 等）でだけ
+- `isCantSummonOrKourinSuppressed`（fn）：FCB07-13（CB07-057 レッドカード・Q26277）：召喚/《煌臨》を止める発生源（banOwnerPid / banInst）が、
+- `isTrashReturnToDeckBlocked`（fn）：FCB07-13（CB07-057 レッドカード・Q26276）：トラッシュにあるカードすべてがデッキに戻せない状態か。
 - `summonDenial`（fn）
 - `SummonZone`（型）
 - `fchangeCostAs`（fn）
@@ -1148,6 +1148,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `destroyNexusCandidateCountForPay`（fn）
 - `ownSideBounceCandidates`（fn）
 - `returnToHandCandidateCountForPay`（fn）
+- `tegamotoReturnToDeckBottomCandidates`（fn）：FCB07-5（CB07-034 Q13479）：return to:"deckBottom" alsoFrom:"tegamoto" の手元候補を列挙する。
 - `returnToDeckTopCandidateCountForPay`（fn）
 - `ownBraveCandidates`（fn）
 - `canTakeCoresFrom`（fn）
@@ -1199,6 +1200,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `isUTriggerGuard`（fn）：置かれた札が、このアルティメットのUトリガーをガードするか（札側の静的な性質。コスト上限つきはアルティメットの今のコストで見る。C4）
 - `uTriggerHittingNow`（fn）：条件 uTriggerHitting：このバトルでヒットしている pid のアルティメットのうち、絞り込みに合うものがあるか
 - `clearUTriggerHitter`（fn）：段3 の窓でUトリガー全体がガードされたら呼ぶ（窓は未実装なので呼び出し元は uTriggerWindow の印だけ）
+
+## shared/rules/useColors.ts
+
+- `magicEffectiveColors`（fn）：kind:"ownMagicColorless"（target:"magic"）：pidが使用する指定色のマジックカードすべての色を無いものとして扱う。
+- `accelEffectiveColors`（fn）：kind:"ownMagicColorless"（target:"accel"。BS42-026-2）：pidが使用する指定色の【アクセル】すべての色を無いものとして扱う。
 
 ## shared/rules/waiting.ts
 
@@ -1504,6 +1510,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `resolveInOrder`（fn）：複数の効果／アクションを**順に解決する**共通形（docs/design/RESUME_STACK.md §9）。
 - `recollectNewTriggers`（fn）：アタック時・ブロック時の列を集め直し、まだ出ていない効果だけを返す（#1090）。
 - `resumeTriggerBatch`（fn）：誘発バッチの再開：残りが2件以上ならターンプレイヤーに解決順を聞き、
+- `deferredKeyField`（fn）：予約した効果エントリの識別子（発生源個体:効果エントリ）。atBattleEnd／atBattleResolve の
 - `resolveBattleEndActions`（fn）：atBattleEnd の予約（BS24-103）を解決する。バトル終了時の効果は固定の順番
 - `resolveBattleResolveActions`（fn）：atBattleResolve の予約（BS25-X05）を解決する。バトル解決の先頭（BP を比べる前・ライフを減らす前）に呼ぶ
 - `clearBattle`（fn）：バトル状態を終了させる（GameEngine の通常解決・endBattle アクションの双方から使う共有ヘルパー）
@@ -1775,6 +1782,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `EachKindReturnAction`（型）
 - `returnEachKindToDeck`（fn）
+
+## server/src/logic/actions/returnTegamotoOrField.ts
+
+- `returnFromTegamotoOrField`（fn）
 
 ## server/src/logic/actions/revealAction.ts
 
