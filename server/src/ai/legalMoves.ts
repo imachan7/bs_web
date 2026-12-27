@@ -28,6 +28,7 @@ import { counterCandidates, counterCardOf, counterEntryOf, magicCounterCost } fr
 import { cantSummonByCostDenial, currentSummonCost, effectiveCost, selfMillDeckSpec, summonSurcharge } from "../../../shared/cost"
 import { summonMinCores } from "../../../shared/rules/summonLevelCost"
 import { summonVoidToll } from "../../../shared/rules/summonToll"
+import { summonCostAllOptions } from "../../../shared/rules/summonCostAll"
 import { magicTimingChoosable } from "../../../shared/magicTiming"
 import { isMagicCard } from "../../../shared/rules"
 import { isEffectPayPaid, isValidEffectPay, resolveEffectPay } from "../../../shared/rules/effectPay"
@@ -429,6 +430,20 @@ function handMoves(state: GameState, pid: PlayerId): AiMove[] {
                     reason: `${card.name}をLv${o.level}で召喚`,
                     ...(o.added ? { added: true as const } : {}),
                 })
+            }
+            // F47-33：「payコストで召喚コストすべてを支払う」通常召喚（ほかのコスト変更とは重ねない）
+            if (mode === undefined) {
+                for (const opt of summonCostAllOptions(state, pid, card)) {
+                    const check = (lv: number, ps?: PaySource[]) =>
+                        validateSummon(state, pid, handIndex, ps, lv, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, opt.pay)
+                    for (const o of payLevels(state, pid, levelsDesc, true, check)) {
+                        moves.push({
+                            action: { type: "summon", handIndex, level: o.level, ...(o.paySources ? { paySources: o.paySources } : {}), payAllCost: opt.pay },
+                            reason: `${card.name}を${opt.pay}コストで召喚コストすべてを支払ってLv${o.level}で召喚`,
+                            ...(o.added ? { added: true as const } : {}),
+                        })
+                    }
+                }
             }
         } else if (card.type === "brave") {
             const millDeckCount = bestMillDeckCount(state, pid, card)

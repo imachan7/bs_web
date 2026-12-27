@@ -68,6 +68,7 @@ import { executeSummonPreludes, prepareSummonPreludeBeforeMove, resolvePreludeDi
 import { decideSummonSoulMaintain, executeSummonCorePay, planSummonPayment } from "./summonPayPlanning"
 import { payOffDestroy } from "./summonPayOff"
 import { summonCostWithPrelude, summonPreludeReduction, type SummonPreludeTarget } from "../../../shared/rules/summonPrelude"
+import { noteSummonCostAllCoverage } from "../../../shared/rules/summonCostAll"
 import { wouldDepleteOf, moveSoulCore, placeSoulCoreOnSummoned, soulCoreInReserve, soulCoreInTrash, soulCoreOnInstance, normalCoresOn, normalReserveOf } from "./soulCore"
 import { fireSoulCorePlaced } from "./soulCorePlaced"
 import { resolveAttackDeclared } from "./attackDeclared"
@@ -678,9 +679,10 @@ export function doSummon(
     preludeTargets?: SummonPreludeTarget[], // kind:"summonPrelude"（N3：BS39-023-1・BS39-040-1）：召喚前に破壊・疲労させる対象の選択
     preludeResolution?: SummonPreludeResolution, // 召喚前の疲労に対する「コストを払って防ぐ」確認の答えと再支払い結果（action で運ぶ）
     skipHandUseNegate?: true,
+    payAllCost?: number, // F47-33：「payAllCostコストで召喚コストすべてを支払う」を選んだときの額
 ): string | null {
     if (preludeResolution?.repaid === undefined) {
-        const error = validateSummon(state, pid, handIndex, paySources, level, substituteInstanceId, discardHandIndices, braveTargetInstanceId, altSummonNexusInstanceIds, shinsokuAssistInstanceIds, exReductionTrashIndices, paySoulCoreFromReserve, placeSoulCoreFromReserve, sokuFreeChoice, extraDiscardHandIndices, payOffInstanceId, fromTegamoto, cores, millDeckCount, oppReserveCores, useOptionalCost, modeArg, preludeTargets)
+        const error = validateSummon(state, pid, handIndex, paySources, level, substituteInstanceId, discardHandIndices, braveTargetInstanceId, altSummonNexusInstanceIds, shinsokuAssistInstanceIds, exReductionTrashIndices, paySoulCoreFromReserve, placeSoulCoreFromReserve, sokuFreeChoice, extraDiscardHandIndices, payOffInstanceId, fromTegamoto, cores, millDeckCount, oppReserveCores, useOptionalCost, modeArg, preludeTargets, payAllCost)
         if (error) return error
     }
 
@@ -789,10 +791,11 @@ export function doSummon(
     if (useOptionalCost !== undefined) {
         noteCoverage(card.effects.find((e) => e.kind === "optionalSummonCost" && e.setTo === useOptionalCost), "optionalSummonCost")
     }
+    noteSummonCostAllCoverage(state, pid, card, payAllCost)
     const preludeDiscount = summonPreludeReduction(state, pid, cardId, preludeTargets, preludePreventedKeys)
     const baseCost = Math.max(
         0,
-        (altSummonNexusInstanceIds !== undefined || isSoulSoku || isSoulCoreToTrash
+        (payAllCost ?? (altSummonNexusInstanceIds !== undefined || isSoulSoku || isSoulCoreToTrash
             ? summonSurcharge(state, pid, card, false, [], undefined)
             : payOff !== undefined
               ? summonCostWithPayOff(state, pid, cardId, payOff, exReductionSymbols)
@@ -803,7 +806,7 @@ export function doSummon(
                     ...(useOptionalCost !== undefined ? { costOverride: useOptionalCost } : {}),
                     ...(actualMilled > 0 ? { millDeckCount: actualMilled } : {}),
                     ...(preludePreventedKeys !== undefined ? { preventedKeys: preludePreventedKeys } : {}),
-                })) - shinsokuDiscount,
+                }))) - shinsokuDiscount,
     )
     if (preludeRepaid === undefined && sokuFreeChoice === undefined && sokuFree && baseCost > 0 && state.interactiveTargets && player.reserve >= baseCost) {
         suspend(state, {
@@ -869,7 +872,7 @@ export function doSummon(
     })
     if (!payPlan.ok) return null
     const { maintain, discardPaid, discardIds, paidWithSoulCore } = payPlan
-    const paidOriginalCost = !sokuFree && altSummonNexusInstanceIds === undefined && !isSoulSoku && !isSoulCoreToTrash && payOff === undefined && discardPaid === 0 && actualMilled === 0 && preludeDiscount === 0 && isOriginalSummonCost(state, pid, card, { fromHand: true, ...(fromTegamoto === true ? { origin: "tegamoto" as const } : {}), ...(useOptionalCost !== undefined ? { costOverride: useOptionalCost } : {}), exReductionSymbols })
+    const paidOriginalCost = payAllCost === undefined && !sokuFree && altSummonNexusInstanceIds === undefined && !isSoulSoku && !isSoulCoreToTrash && payOff === undefined && discardPaid === 0 && actualMilled === 0 && preludeDiscount === 0 && isOriginalSummonCost(state, pid, card, { fromHand: true, ...(fromTegamoto === true ? { origin: "tegamoto" as const } : {}), ...(useOptionalCost !== undefined ? { costOverride: useOptionalCost } : {}), exReductionSymbols })
     consumeSummonCostSetOnce(state, pid, card); consumeHandCostDelta(state, pid, cardId)
     // summonPrelude の手札破棄対象は handIndex で抜く前に cardId へ解決しておく
     const preludeDiscardCards = resolvePreludeDiscardCardIds(state, pid, cardId, preludeTargets, fromTegamoto !== true ? handIndex : undefined)

@@ -9,6 +9,7 @@ import { currentLevel, getCard, log, opponentOf, requestTrashReturn } from "../G
 import { fireTrigger } from "../triggers"
 import { preventExhaustByPay } from "./exhaustPrevent"
 import { exhaustBoardResistance, exhaustCauseActor, exhaustDenial, type ExhaustCause } from "../exhaustGate"
+import { heavyExhaustConversionSource } from "../../../../shared/rules/exhaustGate"
 import { boardResistanceAgainst } from "../../../../shared/rules/resistance"
 import { fireFieldEventTriggers } from "../fieldEventTriggers"
 import { effectSources, instAllCosts, instColors, instFamilies, instHasColor, refreshBlocked, refreshBlockedByMark } from "../../../../shared/rules"
@@ -169,7 +170,13 @@ export function exhaustSpirit(
     if (inst.isRested) return false
     if (exhaustBlocked(state, ownerPid, inst, cause)) return false
     const bofu = cause.kind === "effect" ? cause.bofu : undefined
+    // 「自分の効果で疲労する相手のスピリットすべてを、重疲労させる」（BSC32-003）の置換はこの入口1か所
+    const heavySource = heavyExhaustConversionSource(state, ownerPid, inst, cause)
     inst.isRested = true
+    if (heavySource !== null) {
+        inst.heavyRested = true
+        log(state, `${getCard(heavySource.cardId).name}の効果で、${getCard(inst.cardId).name}は疲労のかわりに重疲労した。`)
+    }
     if (bofu !== undefined && ownerPid !== bofu.pid) {
         state.bofuExhaustedThisBattle.push({
             pid: ownerPid,

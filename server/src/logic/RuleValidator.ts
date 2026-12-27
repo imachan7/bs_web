@@ -39,6 +39,7 @@ import { blockDestroyCandidates, blockDestroyTolls, blockExhaustSpiritCandidates
 // effectiveCost は多数の箇所から RuleValidator 経由で import されているため再エクスポートで名前を残す
 import { canCastMagicBySoulCoreOnly, canPayNexusCostByMill, canPayNexusCostByReserveOneCore, canPaySummonCostByHandDiscard, effectiveCost, exTrashReductionCandidateIndices, exSymbolsOfTrashCard, findSokuFreeSummonSource, hasMagicCostLock, hasMagicColorBan, hasMagicBanAll, hasMagicRestriction, oncePerTurnMagicLimitReached, magicSurcharge, optionalSummonCosts, ownFieldSymbolColors, cantSummonByCostDenial, currentSummonCost, selfMillDeckSpec, summonSoulCoreDiscount, soulCorePaymentError, summonSurcharge } from "../../../shared/cost"
 import { summonVoidToll } from "../../../shared/rules/summonToll"
+import { summonCostAllPayment } from "../../../shared/rules/summonCostAll"
 export { effectiveCost }
 import { boardResistanceAgainst, timedAllFlashLocked, timedContentsOn, magicUseBanKind, cantSpiritStateBrave, instColors, matchesBraveCondition, timedMagicLocked, spiritHasKeyword, noteHeldKeyword, mustBlockGrantMatches } from "../../../shared/rules"
 import { activeConstraints, effectiveBp, effectSources, hasGlobalConstraint, hasKeyword, isResisted, matchesFamilyFilter, tenshoCandidates, tenshoSpecOf, costPayPlan, refreshLevelAsOverrides } from "./EffectModules"
@@ -185,6 +186,7 @@ export function validateSummon(
     useOptionalCost?: number,
     modeArg?: SummonMode,
     preludeTargets?: SummonPreludeTarget[],
+    payAllCost?: number, // F47-33：「payAllCostコストで召喚コストすべてを支払う」を選んだときの額
 ): string | null {
     const player = state.players[pid]
     const cardId = player.hand[handIndex]
@@ -216,6 +218,9 @@ export function validateSummon(
         if (level !== undefined && level !== 1) return "ダイレクトブレイヴではレベルを指定できません"
     }
 
+    if (payAllCost !== undefined && substituteInstanceId !== undefined) {
+        return "この支払い方では入れ替え召喚できません"
+    }
     // kind:"battleSwapSummon"：バトル中の自分のスピリット1体を手札に戻すことを**追加コスト**として、
     // フラッシュで疲労状態の召喚を行う。「コストを支払わずに」が無いので召喚コストは通常どおり支払う。
     // 判定本体は共有層の battleSwapSummonCheck。クライアントの発動可否表示と同じ実装を通し、
@@ -424,10 +429,30 @@ export function validateSummon(
         const optDenial = cantSummonByCostDenial(state, pid, card, "hand", currentSummonCost(state, pid, card, "hand", useOptionalCost))
         if (optDenial) return optDenial
     }
+    if (payAllCost !== undefined) {
+        // F47-33：通常召喚の手札からのみ。ほかのコスト変更・肩代わりとは重ねない
+        if (fromTegamoto === true) return "手元からの召喚ではこの支払い方を選べません"
+        if (mode.kind !== "normal") return "この支払い方は通常の召喚でだけ選べます"
+        if (summonCostAllPayment(state, pid, card, payAllCost) === null) return "このカードはその額で召喚コストすべてを支払えません"
+        if (
+            useOptionalCost !== undefined ||
+            payOffInstanceId !== undefined ||
+            (millDeckCount !== undefined && millDeckCount !== 0) ||
+            (exReductionTrashIndices !== undefined && exReductionTrashIndices.length > 0) ||
+            (shinsokuAssistInstanceIds !== undefined && shinsokuAssistInstanceIds.length > 0) ||
+            (oppReserveCores !== undefined && oppReserveCores !== 0) ||
+            (discardHandIndices !== undefined && discardHandIndices.length > 0) ||
+            altSummonNexusInstanceIds !== undefined ||
+            (preludeTargets !== undefined && preludeTargets.length > 0)
+        ) {
+            return "この支払い方ではほかのコスト変更・肩代わりを重ねられません"
+        }
+    }
     const preludeCheck = validateSummonPreludeAndCost(state, pid, cardId, {
         preludeTargets, paySources, exReductionSymbols, fromTegamoto, useOptionalCost, millDeckCount,
         sokuFree, useSurchargeOnly: altSummon !== null || isSoulSoku || isSoulCoreToTrash,
         payOffInstanceId, payOffBlocked: altSummon !== null || sokuFree || isSoulSoku || isSoulCoreToTrash || isFlashFree,
+        ...(payAllCost !== undefined ? { payAllCost } : {}),
         ...(fromTegamoto !== true ? { summoningHandIndex: handIndex } : {}),
     })
     if ("error" in preludeCheck) return preludeCheck.error
@@ -463,12 +488,14 @@ export function validateSummon(
     if (needsCost) {
         const surcharge = summonSurcharge(state, pid, card, false, [], undefined)
         const printedPaid =
-            altSummon !== null
-                ? 0
-                : Math.max(
-                      0,
-                      effectiveCost(state, pid, card, false, exReductionSymbols, false, true, false, fromTegamoto === true ? "tegamoto" : undefined, useOptionalCost, undefined, false, millDeckCount ?? 0) - surcharge,
-                  )
+            payAllCost !== undefined
+                ? payAllCost
+                : altSummon !== null
+                  ? 0
+                  : Math.max(
+                        0,
+                        effectiveCost(state, pid, card, false, exReductionSymbols, false, true, false, fromTegamoto === true ? "tegamoto" : undefined, useOptionalCost, undefined, false, millDeckCount ?? 0) - surcharge,
+                    )
         if (sokuFree || isFlashFree || printedPaid < needsCost.minCost) {
             noteCoverage(needsCost, "summonNeedsCost")
             return `${needsCost.minCost}コスト以上支払わなければ召喚できません`
@@ -525,6 +552,7 @@ export function validateSummon(
     const discardError = validateSummonHandDiscard(state, pid, handIndex, cost, discardHandIndices)
     if (discardError) return discardError
     const discardPaid = summonHandDiscardPayAmount(state, pid, cost, maintain, paySources, discardHandIndices)
+    if (payAllCost !== undefined && discardPaid > 0) return "この支払い方では手札の破棄で支払えません"
     // フィールドのコアはコストにも「置くコア」にも充当できる（need = cost + maintain）
     // 維持コアとして置くときもリザーブの[ソウルコア]は支払いに使える（使い方が違うだけ）
     const soulSokuBase = isSoulSoku || isSoulCoreToTrash ? 1 : 0

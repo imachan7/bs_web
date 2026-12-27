@@ -2007,6 +2007,23 @@ function checkInnerDiscriminators(c: CardData, add: (cardId: string, message: st
             // keywordSummonPayRewrite（BSC33-052-1）：keywords は無償召喚の経路を持つ
             // onstage／friend だけ（それ以外は読み手が無く無言で不発になる）、
             // pay は有償の EffectPay（"free" への書き換えは意味が無い）
+            // coresProtected の onlyOpponentOfSource／armorChecked（BSC32-003）：片方だけでは
+            // 意味が変わるので、両方そろい、side:"both"・filter.rested・exceptSoulCore と組む形だけ許す
+            if (constraint["type"] === "coresProtected" && (constraint["onlyOpponentOfSource"] !== undefined || constraint["armorChecked"] !== undefined)) {
+                const filter = constraint["filter"] as Record<string, unknown> | undefined
+                if (
+                    constraint["onlyOpponentOfSource"] !== true ||
+                    constraint["armorChecked"] !== true ||
+                    constraint["side"] !== "both" ||
+                    constraint["exceptSoulCore"] !== true ||
+                    filter?.["rested"] !== true ||
+                    constraint["battle"] !== undefined ||
+                    constraint["by"] !== undefined ||
+                    constraint["leaveAtLeast"] !== undefined
+                ) {
+                    add(c.cardId, `${effectId} の coresProtected.onlyOpponentOfSource／armorChecked は両方 true で、side:"both"・filter.rested:true・exceptSoulCore:true と組み、battle／by／leaveAtLeast は書けない`)
+                }
+            }
             if (constraint["type"] === "keywordSummonPayRewrite") {
                 const keywords = constraint["keywords"]
                 if (!Array.isArray(keywords) || keywords.length === 0 || keywords.some((k) => k !== "onstage" && k !== "friend") || new Set(keywords).size !== keywords.length) {
@@ -2015,6 +2032,51 @@ function checkInnerDiscriminators(c: CardData, add: (cardId: string, message: st
                 if (!isValidEffectPay(constraint["pay"]) || constraint["pay"] === "free") {
                     add(c.cardId, `${effectId} の keywordSummonPayRewrite.pay は有償の EffectPay でなければならない（${JSON.stringify(constraint["pay"])}）`)
                 }
+            }
+            // destroyedVanishedToExcluded（BSC32-034-1）：kinds・side は必須で、onExcluded は
+            // null（誘発なし）か side・minPrintedCost・action を全部書いた形だけ。
+            // 省略すると「どちらの消滅/破壊か」「誘発があるか」が無言で変わる
+            if (constraint["type"] === "destroyedVanishedToExcluded") {
+                const kinds = constraint["kinds"]
+                const validKind = (k: unknown): boolean => k === "spirit" || k === "ultimate" || k === "brave"
+                if (!Array.isArray(kinds) || kinds.length === 0 || !kinds.every(validKind) || new Set(kinds).size !== kinds.length) {
+                    add(c.cardId, `${effectId} の destroyedVanishedToExcluded.kinds は spirit/ultimate/brave の重複なし1件以上でなければならない（${JSON.stringify(kinds)}）`)
+                }
+                const validSide = (s: unknown): boolean => s === "both" || s === "own" || s === "opponent"
+                if (!validSide(constraint["side"])) {
+                    add(c.cardId, `${effectId} の destroyedVanishedToExcluded.side（"both" | "own" | "opponent"）が未指定または不正: ${JSON.stringify(constraint["side"])}`)
+                }
+                const onExcluded = constraint["onExcluded"]
+                if (onExcluded !== null) {
+                    const o = (typeof onExcluded === "object" && onExcluded !== null ? onExcluded : {}) as Record<string, unknown>
+                    if (!validSide(o["side"]) || typeof o["minPrintedCost"] !== "number" || !Number.isInteger(o["minPrintedCost"]) || (o["minPrintedCost"] as number) < 0 || typeof o["action"] !== "object" || o["action"] === null) {
+                        add(c.cardId, `${effectId} の destroyedVanishedToExcluded.onExcluded は null か side・minPrintedCost（0以上の整数）・action を全部書いた形でなければならない（${JSON.stringify(onExcluded)}）`)
+                    }
+                }
+            }
+        }
+        // targetNegateByExhaust の pay（必須の区別）：self は bySourceTypes を書けず、
+        // opponentSpirit は excludeName と bySourceTypes（重複なし1件以上）が必須
+        if (kind === "targetNegateByExhaust") {
+            const pay = obj["pay"] as Record<string, unknown> | undefined
+            if (pay?.["kind"] === "self") {
+                if (obj["bySourceTypes"] !== undefined || pay["excludeName"] !== undefined) {
+                    add(c.cardId, `${effectId} の targetNegateByExhaust pay.kind:"self" には bySourceTypes／excludeName を書けない`)
+                }
+            } else if (pay?.["kind"] === "opponentSpirit") {
+                const types = obj["bySourceTypes"]
+                if (
+                    typeof pay["excludeName"] !== "string" ||
+                    pay["excludeName"] === "" ||
+                    !Array.isArray(types) ||
+                    types.length === 0 ||
+                    types.some((t) => !["spirit", "ultimate", "brave", "nexus", "magic"].includes(t as string)) ||
+                    new Set(types).size !== types.length
+                ) {
+                    add(c.cardId, `${effectId} の targetNegateByExhaust pay.kind:"opponentSpirit" には excludeName（空でない文字列）と bySourceTypes（カード種別の重複なし1件以上）が必須`)
+                }
+            } else {
+                add(c.cardId, `${effectId} の targetNegateByExhaust.pay.kind は "self"／"opponentSpirit" のどちらかが必須（${JSON.stringify(pay)}）`)
             }
         }
         if (kind === "constraintSuppression") {
@@ -2630,6 +2692,9 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
                     }
                     if ((x.type === "level" || x.type === "levelCostUp") && x.nexus === true && te.all !== true) {
                         add(id, `timedEffect の ${String(x.type)} で nexus:true を使うときは all:true が必須`)
+                    }
+                    if (x.type === "funsaiMillBonusPerSymbol" && (typeof (x as { color?: unknown }).color !== "string" || !VALID_COLORS.has((x as { color: string }).color))) {
+                        add(id, `timedEffect の funsaiMillBonusPerSymbol は color が必須`)
                     }
                     if (x.type === "effectIndestructible" && x.by !== "opponent" && x.by !== "any") {
                         add(id, `timedEffect の effectIndestructible は by: "opponent" | "any" が必須（既定値なし）`)
