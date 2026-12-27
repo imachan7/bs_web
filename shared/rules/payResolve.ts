@@ -154,6 +154,7 @@ export const ACTIVATED_PAY_TYPES = [
     "setBurstFromHand",
     "skipBpCompare",
     "trashReturnToHandInternal",
+    "peekOpponentBurst",
 ] as const
 
 const ACTIVATED_PAY_TYPE_SET = new Set<string>(ACTIVATED_PAY_TYPES)
@@ -1473,6 +1474,8 @@ export function canPayResolveShared(
             const cardName = card(action.cardId).name
             return board.players[owner].trashCards.some((id) => (action.matchByName ? card(id).name === cardName : id === action.cardId))
         }
+        case "peekOpponentBurst":
+            return board.players[owner === "p1" ? "p2" : "p1"].burstSet
         default:
             return false
     }
