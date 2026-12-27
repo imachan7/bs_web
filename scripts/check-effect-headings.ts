@@ -23,6 +23,8 @@ const VERIFIED: Record<string, Heading | null> = {
     "BS47-014-e3": "attack", // Lv2-3『このスピリットのアタック時』の onBlocked。本文は「ブロックした相手のスピリット/アルティメットを破壊できる」で triggersOf の「ブロックされたとき」に当たらないため読んで登録
     "BSC33-051-e2a": "attack", // 【合体中】『このスピリットのアタック時』の onBlocked。本文は「ブロックした相手のスピリットをデッキの下に戻す」で triggersOf の「ブロックされたとき」に当たらないため読んで登録
     "CB06-037-e2": "attackOrBlock", // Lv2･Lv3『このスピリットのアタック/ブロック時』の onBlocked。本文は「このスピリットとバトルしているコスト6以下の相手のスピリット1体を破壊する」で triggersOf の「ブロックされたとき」に当たらないため読んで登録
+    "SJ18-01-e4": "attack", // Lv2･Lv3『このスピリットのアタック時』の onBattleEnd。本文は「ブロックされたバトルの終了時」で triggersOf の「バトル終了時」に当たらないため読んで登録
+    "SJ18-08-e4": "attack", // Lv2･Lv3『このスピリットのアタック時』の onBattleEnd。本文は「ブロックされたバトルの終了時」で triggersOf の「バトル終了時」に当たらないため読んで登録
 }
 
 function headingKind(text: string): Heading | "other" {
