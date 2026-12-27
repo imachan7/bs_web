@@ -1,6 +1,6 @@
 // reviveOnDestroy のコスト支払い・可否判定のうち、revive.ts と bounceStayChoice.ts で共用するもの・
 // 今回追加した複数枚手札破棄（handDiscardMany）の本体
-import { canDiscardHand, cardHasFamily, instColors, isOnFieldAnyZone } from "../../../shared/rules"
+import { canDiscardHand, cardHasFamily, fieldInstanceAnyZone, instColors, isOnFieldAnyZone } from "../../../shared/rules"
 import type { SourceCoreKeep } from "../../../shared/rules/coreGate"
 import { isEffectPayPaid, resolveEffectPay } from "../../../shared/rules/effectPay"
 import type { CardInstance, EffectDef, GameState, PlayerId } from "../type"
@@ -166,14 +166,8 @@ export function runReviveThen(
     if (!effect?.then) return
     if (effect.thenOnlyIfSourceOnField && (!sourceInstanceId || !isOnFieldAnyZone(state.players[ownerPid], sourceInstanceId))) return
     if (effect.thenOnlyIfSourceSelf && (!sourceInstanceId || inst.instanceId !== sourceInstanceId)) return
-    const p = state.players[ownerPid]
-    const source =
-        sourceInstanceId !== undefined
-            ? p.field.spirits.find((s) => s.instanceId === sourceInstanceId) ??
-              p.field.ultimates.find((s) => s.instanceId === sourceInstanceId) ??
-              p.field.nexuses.find((s) => s.instanceId === sourceInstanceId) ??
-              p.field.grandwalkers.find((s) => s.instanceId === sourceInstanceId)
-            : undefined
+    // 「このスピリットを〜」は、戻った側でなく効果の発生源を指す（CB05-022）
+    const source = sourceInstanceId !== undefined ? fieldInstanceAnyZone(state.players[ownerPid], sourceInstanceId) : undefined
     resolveAction(state, ownerPid, source ?? inst, effect.then)
 }
 
