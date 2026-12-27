@@ -2033,6 +2033,27 @@ function checkInnerDiscriminators(c: CardData, add: (cardId: string, message: st
                     add(c.cardId, `${effectId} の keywordSummonPayRewrite.pay は有償の EffectPay でなければならない（${JSON.stringify(constraint["pay"])}）`)
                 }
             }
+            // destroyedVanishedToExcluded（BSC32-034-1）：kinds・side は必須で、onExcluded は
+            // null（誘発なし）か side・minPrintedCost・action を全部書いた形だけ。
+            // 省略すると「どちらの消滅/破壊か」「誘発があるか」が無言で変わる
+            if (constraint["type"] === "destroyedVanishedToExcluded") {
+                const kinds = constraint["kinds"]
+                const validKind = (k: unknown): boolean => k === "spirit" || k === "ultimate" || k === "brave"
+                if (!Array.isArray(kinds) || kinds.length === 0 || !kinds.every(validKind) || new Set(kinds).size !== kinds.length) {
+                    add(c.cardId, `${effectId} の destroyedVanishedToExcluded.kinds は spirit/ultimate/brave の重複なし1件以上でなければならない（${JSON.stringify(kinds)}）`)
+                }
+                const validSide = (s: unknown): boolean => s === "both" || s === "own" || s === "opponent"
+                if (!validSide(constraint["side"])) {
+                    add(c.cardId, `${effectId} の destroyedVanishedToExcluded.side（"both" | "own" | "opponent"）が未指定または不正: ${JSON.stringify(constraint["side"])}`)
+                }
+                const onExcluded = constraint["onExcluded"]
+                if (onExcluded !== null) {
+                    const o = (typeof onExcluded === "object" && onExcluded !== null ? onExcluded : {}) as Record<string, unknown>
+                    if (!validSide(o["side"]) || typeof o["minPrintedCost"] !== "number" || !Number.isInteger(o["minPrintedCost"]) || (o["minPrintedCost"] as number) < 0 || typeof o["action"] !== "object" || o["action"] === null) {
+                        add(c.cardId, `${effectId} の destroyedVanishedToExcluded.onExcluded は null か side・minPrintedCost（0以上の整数）・action を全部書いた形でなければならない（${JSON.stringify(onExcluded)}）`)
+                    }
+                }
+            }
         }
         // targetNegateByExhaust の pay（必須の区別）：self は bySourceTypes を書けず、
         // opponentSpirit は excludeName と bySourceTypes（重複なし1件以上）が必須

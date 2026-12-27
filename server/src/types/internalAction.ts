@@ -200,4 +200,5 @@ export type InternalAction =
  | { type: "stackFromHandOnOwnKourinInternal"; cardId: string; effectId: string; targetInstanceId: string; optional: boolean } // 内部専用。F44-4（BS44-011）：自分の《煌臨》時に手札から煌臨元カードとして追加する任意確認・実行
  | { type: "grandwalkerSkillOpenSummon"; skillAction: MoveCardsSummonAction; phase: "pickSkill" | "pickSelf"; skillPicked: number[]; selfCursor: number; selfPicked: { index: number; pay: Exclude<EffectPay, "free">; effectId: string }[]; askingSkill?: true; askingSelf?: true } // 内部専用。G47-4（BS47-030/032・Q7575）：創界神【神技】のオープン召喚と openedBy(withSkillSummon) の同時宣言・同時召喚
  | { type: "onSelfPutToTrashByEffectInternal"; cardId: string; effectId: string; action: EffectAction } // 内部専用。F47-28（BSC32-002-2）：効果によってトラッシュに置かれたカード自身の効果解決（派生の束に並ぶ）
+ | { type: "onExcludedByDestroyedVanishedInternal"; sourceInstanceId: string; sourceCardId: string; effectId: string; action: EffectAction } // 内部専用。F47-38（BSC32-034-1）：消滅/破壊の行き先置き換えで除外したときの、発生源1枚ごとの誘発解決（派生の束に並ぶ）
  | { type: "finishHandDiscardNotifyInternal"; cardId: string } // 内部専用。BS46-X10【神技：4】で破棄したカードの召喚時効果を解決し終えた後に、破棄誘発（BS46-026 の自己召喚等）とトラッシュ移動通知を流す（Q22920）

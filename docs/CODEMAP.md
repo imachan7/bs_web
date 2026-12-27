@@ -2130,6 +2130,14 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `DestroyDenialQuery`（型）
 - `destroyDenial`（fn）：破壊を止める理由（ログ用）。止められないなら null。スピリットに効く禁止は bpCompare だけ
 
+## server/src/logic/destroyedExcluded.ts
+
+- `DestroyedVanishedKind`（型）
+- `DestroyedExcludedSource`（型）
+- `destroyedVanishedExcludedSources`（fn）：ownerPid の kind の個体が消滅/破壊されてトラッシュに置かれる場面で、
+- `placeCardsExcludedByDestroyedVanished`（fn）：消滅/破壊の確定でトラッシュに置かれるはずだったカードを除外置き場へ置き、
+- `onExcludedByDestroyedVanishedInternalHandler`（const）
+
 ## server/src/logic/effectCounters.ts
 
 - `countEffectCounter`（fn）：selfBuff / timedEffect の bp / voidCoreToSelf / draw / coreGain 共通のカウンタ集計。数える側の基準：

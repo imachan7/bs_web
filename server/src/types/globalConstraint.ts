@@ -112,6 +112,19 @@ export type GlobalConstraintDef =
     | { type: "noReductionBySummonCost"; maxCost: number; side?: "both" | "opponent"; cardTypes: CardType[] } // お互い（side:"opponent" で相手のみ）、本来のコストが maxCost 以下の cardTypes のカードを召喚するとき、軽減シンボルによるコスト軽減ができない（カード静的なコスト＝軽減前の値で判定）
     | { type: "bp0DestroyedToDeckBottom"; maxCost: number } // 発生源の持ち主の相手のスピリットが、破壊直前の実効BPが0でコストが maxCost 以下のまま破壊されたとき、トラッシュに置くかわりに持ち主のデッキの下へ戻す（commitPendingDestruction が読む）。複数体の「好きな順」は選ばせず破壊順
     | { type: "ownDestroyedBunshinToHand" } // 発生源の持ち主の分身スピリットが破壊されたとき、元のカードをトラッシュではなく持ち主の手札に加える（BS33-028。2026-12-14 ユーザー確認。消滅・バウンスは対象外。commitPendingDestruction が読む）
+    | {
+          type: "destroyedVanishedToExcluded"
+          kinds: ("spirit" | "ultimate" | "brave")[] // 消滅/破壊された個体の種別（合体ブレイヴ・スピリット状態ブレイヴは "brave"、煌臨元はホストの行き先に追随する）
+          side: "both" | "own" | "opponent" // 発生源の持ち主から見て、どちらの消滅/破壊に効くか（省略で意味が変わるので必須）
+          // この効果で除外したカード1枚ごとの誘発。null＝誘発なし（省略と区別するため明示する）。
+          // side＝除外されたカードの持ち主が、発生源の持ち主から見てどちらか。
+          // minPrintedCost＝本来のコスト（カードに書かれているコスト。合体・煌臨元は1枚ずつ見る。Q26195・Q26196）。
+          // 「〜できる」の任意は action 側（moveCards の optional 等）で表す。発生源が複数あればそれぞれで発揮する（Q26197）
+          onExcluded: { side: "both" | "own" | "opponent"; minPrintedCost: number; action: EffectAction } | null
+      } // F47-37・F47-38（BSC32-034-1）：消滅/破壊されてトラッシュに置かれるはずの個体を、かわりにゲームから除外する。
+    // 行き先の判定と除外の通知は logic/destroyedExcluded.ts の1か所。読むのは破壊・消滅の確定
+    // （removal.ts commitPendingDestruction／brave.ts の合体ブレイヴだけの破壊と残さないブレイヴ）だけで、
+    // バウンス・復活の振り替え・ネクサスの破壊/消滅・下のカードの破棄は対象外
     | { type: "coreFloorWhileBlockingKeyword"; keyword: Keyword; floor: number } // 発生源の持ち主の、keyword を持つスピリットをブロックしている相手のスピリット上のコアは、効果で floor 個より少なくならない（コアの動かし方を問わない。coreFloorFor が読む）
     | { type: "coreFloorOwnNamedByOpponent"; nameContains: string; floor: number } // 発生源自身と、持ち主のカード名に nameContains を含むスピリットのコアは、相手の効果では floor 個より少なくならない（actorPid が相手のときだけ床を張る。coreFloorFor が読む）
     | ({ type: "coreFloorByCost"; floor?: number; ownOnly?: true; selfOnly?: true; filter?: ResolvedTargetFilter } & (
