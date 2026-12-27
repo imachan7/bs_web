@@ -10,7 +10,7 @@ import { findInstanceAnywhere, getCard } from "./GameState"
 import { lastEmptiedSpiritsOf, lastLeftCombinedOf, lastLeftCostOf, lastMovedOf, lastMovedSoulCoreToTrashOf, lastRevealedAddedToHandOf, lastTargetsOf } from "./record"
 import { keishoExcludedTeamAtLeast } from "../../../shared/rules/soulCore"
 import type { EffectAction, GameState, PlayerId, SymbolMark } from "../type"
-import { braveBothSlotsMet, combinedSpiritSymbolColors, effectiveBp, matchesTarget, ownAllHaveFamily, ownAllHaveTeam, ownAllNexusesHaveFamily, ownAllSpiritsHaveFamily, ownFamilyNameKindsAtLeast, ownTeamAtLeast } from "../../../shared/rules"
+import { braveBothSlotsMet, combinedSpiritSymbolColors, effectiveBp, matchesTarget, ownAllBattlersHaveFamily, ownAllHaveFamily, ownAllHaveTeam, ownAllNexusesHaveFamily, ownAllSpiritsHaveFamily, ownFamilyNameKindsAtLeast, ownTeamAtLeast } from "../../../shared/rules"
 import { ownImajinHasTwoSpirits } from "../../../shared/rules/imajin"
 import { matchingGrandwalkers } from "../../../shared/rules/grandwalker"
 import { rensaIgnoresCondition } from "../../../shared/rules/rensa"
@@ -51,6 +51,8 @@ export function ifCondMet(
             ownCardsOnlyColor(state, owner, cond.ownCardsOnlyColor)
           : "ownAllHaveTeam" in cond
           ? ownAllHaveTeam(state, owner, cond.ownAllHaveTeam)
+          : "ownAllBattlersHaveFamily" in cond
+          ? ownAllBattlersHaveFamily(state, owner, cond.ownAllBattlersHaveFamily)
           : "ownAllHaveFamily" in cond
           ? ownAllHaveFamily(state, owner, cond.ownAllHaveFamily)
           : "ownFieldSymbolsOnly" in cond
