@@ -88,6 +88,16 @@ function queueReviveConfirm(
     )
 }
 
+// 確認の文と、画面が効果文を出すカード。残す効果を持つカードを頭に置く（残される側の名前と効果文を出していて、
+// 何の効果か分からなかった。2026-12-27 ユーザー指摘）
+export function reviveConfirmSource(inst: CardInstance, source: CardInstance, vanished: boolean): { prompt: string; sourceCardId: string } {
+    const target = inst.instanceId === source.instanceId ? "" : `${getCard(inst.cardId).name}を、`
+    return {
+        prompt: `${getCard(source.cardId).name}：${target}${vanished ? "ボイドからコア1個を置いて、消滅せず疲労状態でフィールドに残しますか？" : "破壊される代わりに復活させますか？"}`,
+        sourceCardId: source.cardId,
+    }
+}
+
 // 「破壊される代わりに復活**できる**」の確認を**その場で**出す（保留リストに積まない）。
 // 破壊はこの時点では行わない（対象は場に残ったまま）。答えが返ったら
 // applyReviveConfirm / declineReviveConfirm が決着させる。docs/design/RESUME_STACK.md §7
@@ -96,15 +106,13 @@ function suspendReviveConfirm(
     ownerPid: PlayerId,
     inst: CardInstance,
     effectId: string,
-    sourceInstanceId: string,
+    source: CardInstance,
     context?: DestroyContext,
 ): void {
     suspend(state, {
         pid: ownerPid,
         kind: "option",
-        prompt: context?.vanishedByOpponent === true
-            ? `${getCard(inst.cardId).name}：ボイドからコア1個を置いて、消滅せず疲労状態でフィールドに残しますか？`
-            : `${getCard(inst.cardId).name}：破壊される代わりに復活させますか？`,
+        ...reviveConfirmSource(inst, source, context?.vanishedByOpponent === true),
         candidates: [],
         options: ["復活させる"],
         optional: true,
@@ -113,7 +121,7 @@ function suspendReviveConfirm(
             pid: ownerPid,
             instanceId: inst.instanceId,
             effectId,
-            sourceInstanceId,
+            sourceInstanceId: source.instanceId,
             ...(context ? { context } : {}),
         },
         action: { type: "noop" },
@@ -1741,7 +1749,7 @@ function tryReviveOnDestroy(
             if (skipUnpayable(effect, source, sourceName)) return false
             if (probe) return true // 下見：ここで確認が出る
             if (allowSuspend) {
-                suspendReviveConfirm(state, ownerPid, inst, effect.id, source.instanceId, context)
+                suspendReviveConfirm(state, ownerPid, inst, effect.id, source, context)
             } else {
                 queueReviveConfirm(state, ownerPid, inst, effect.id, source.instanceId, context)
             }
@@ -1900,7 +1908,7 @@ function tryReviveOnDestroy(
                 if (skipUnpayable(effect, source, getCard(source.cardId).name)) continue
                 if (probe) return true // 下見：ここで確認が出る
                 if (allowSuspend) {
-                    suspendReviveConfirm(state, ownerPid, inst, effect.id, source.instanceId, context)
+                    suspendReviveConfirm(state, ownerPid, inst, effect.id, source, context)
                 } else {
                     queueReviveConfirm(state, ownerPid, inst, effect.id, source.instanceId, context)
                 }

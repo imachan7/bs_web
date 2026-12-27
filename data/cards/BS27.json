@@ -2509,6 +2509,7 @@
     "id": "BS27-031-e1",
     "kind": "fieldEvent",
     "event": "ownSpiritDestroyed",
+    "alsoOnVanish": true,
     "levels": [
      1,
      2,

@@ -653,12 +653,12 @@ console.log("=== 048 ルナトリガー ===")
     change(two.s, two.base, C("048"), { option: OUT! }, { card: 0 }, { card: 2 })
     swapped(two.s, two.base, C("048"))
     assert(!two.x!.isRested && two.s.players.p1.trashCores === 4 && two.s.players.p2.trashCards.length === 1, "048：選んだ2枚を除外（疲労もコアもなし）")
-    // 疲労させる相手がいなければ除外だけ。どちらもできなくても入れ替えはできる
+    // できなくても選択肢は両方出る（「または」。2026-08-16 ユーザー確認）。「ことで」でない除外を選べば、0枚でも入れ替えはできる
     const three = setup("only-exclude", false, [VANILLA, RED2])
-    change(three.s, three.base, C("048"))
+    change(three.s, three.base, C("048"), { option: OUT! })
     assert(three.s.players.p2.trashCards.length === 0 && three.base.cardId === C("048") && three.s.players.p1.trashCores === 4, "048：疲労させる相手がいなければ除外になる")
     const none = setup("none", false, [])
-    change(none.s, none.base, C("048"))
+    change(none.s, none.base, C("048"), { option: OUT! })
     assert(none.base.cardId === C("048") && none.s.players.p1.trashCores === 4, "048：どちらもできなくても入れ替えはできる")
 
     const g = game("048-e2")

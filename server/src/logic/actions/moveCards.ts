@@ -1021,6 +1021,7 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
         }
     }
     const cands = candidates()
+    if (cands.length === 0 && zone.taken === undefined) zone.noMatch = true
     // 【フレンド】/【増食】でオープンされたカード自身の option 節（#1563）：キーワードの条件を
     // 満たさなくても選べ、使う人がキーワードの召喚とどちらかを選ぶ（Q12073・Q12076）。
     // 【増食】では条件に合うほかのカード1枚と同時に召喚する（Q5951）

@@ -213,6 +213,8 @@ export type GameEvent =
     | { seq: number; type: "returnToHand"; pid: PlayerId; cardName: string; sourceName?: string; instanceId?: string } // フィールドから手札へ戻った（スピリット／ネクサス）
     | { seq: number; type: "returnToDeck"; pid: PlayerId; cardName: string; position: "top" | "bottom"; sourceName?: string; instanceId?: string } // フィールドからデッキへ戻った
     | { seq: number; type: "braveRemained"; pid: PlayerId; cardName: string; instanceId: string } // 合体していたブレイヴをスピリット状態でフィールドに残した（keepBrave）
+    // 効果で疲労した。画面は場を見比べて疲労を出すので、同じ更新のうちに場を離れた個体（疲労させてから手札に戻す、など）だけがこれを読む
+    | { seq: number; type: "exhaust"; pid: PlayerId; cardName: string; instanceId: string }
     | { seq: number; type: "coreFlow"; pid: PlayerId; reason: "oracle" | "kaihou"; fromInstanceIds: string[] | "trash"; toInstanceId: string; count: number } // 《神託》・【界放】のコアの光の粒
     | { seq: number; type: "kourin"; pid: PlayerId; cardId: string; cardName: string; ontoCardId: string; instanceId: string; from: "hand" | "tegamoto" | "trash" | "other" } // 《煌臨》
 

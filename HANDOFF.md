@@ -21,15 +21,17 @@
 
 ## 1. いまの本線と次の一手
 
-### 進行中：神煌臨編（2026-12-25）
+### 進行中：神煌臨編（2026-12-27 更新。この編が終わったらセッションを切り替える＝ユーザー決定）
 
-- 煌臨編1001枚は本番に出した。神煌臨編は1034枚を `data/staging` に読み込み済み（プロモの CP 系列はユーザーが後から足す）。計画は [SHINKOURIN_ERA.md](./docs/design/SHINKOURIN_ERA.md)
-- **創界神ネクサスの設計は確定**：[GRANDWALKER.md](./docs/design/GRANDWALKER.md)（ネクサスの派生の型＋別の置き場 `field.grandwalkers`。《神託》は既定で自動、設定で毎回聞く）。§10 の順に作る。第1段（型・置き場・種類の決まり・神シンボル）から
-- まとめ用ブランチは `feat/shinkourin-cards`。カードの PR はここへ出し、段ごとに main へ
-- 「カードから選ぶ欄」（`feat/card-pick-ui`）は実装済みで、写しの確認待ち
-- 重ねた直後・『煌臨時』の前に働く煌臨元カード自身の効果は `keywords/souten.ts` の `resolvePostStackOriginEffects` が入口
-- **新しい種類は、カードを割り振る前に設計をユーザーに見せる**（CLAUDE.md「設計の3原則」の下）
-- Gemini は Mac の画面がロック中だと動けない。依頼はデーモンが溜めておき、外れたら送る。急ぐものは Muse
+- まとめ用ブランチは `feat/shinkourin-cards`（全1,053枚）。**枚数は書かずに数える**（`data/cards` の件数と `data/staging` の差）。本番に出したのは BS44〜47・SD43〜47・CB01〜04 まで（`data/released-sets.json`）
+- 残り：CB06（部品待ち27枚。[CB06_PARTS](./docs/design/CB06_PARTS.md)）・CB07（部品待ち23枚）・CB08（86枚。表と部品はまとめ用ブランチの `CB08_PLAN`・`CB08_PARTS`）・BSC32-027（Muse。#2125）・**プロモなど52枚**（LM18 17・P18 9・PB18 10・PX18 6・SJ18 10。表はまだ。`released-sets` では番号の頭ごとに出す）
+- **実装の前に設計をユーザーに見せるもの**：CB07-056【カードスラッシュ】、CB08-045《檀黎斗神煌臨》（案は `CB08_PARTS` の末尾）
+- 次の公開は BSC32・BSC33・CB05 から、弾がそろうごとに（released-sets・お知らせ・SD はレシピと切り札）。**デプロイは毎回ユーザーの OK をもらう**
+- 創界神ネクサスの設計は [GRANDWALKER.md](./docs/design/GRANDWALKER.md)、《煌臨》・《神煌臨》は重ねた直後の入口が `keywords/souten.ts` の `resolvePostStackOriginEffects`
+- レビューの手順：表は読む前に `python3 scripts/check-plan-quotes.py <表>`、データは効果文と1枚ずつ並べて読む、`validate:text`、`scripts/check-own-coverage.sh <JSON> <part>`、全テストは `COV_OUT=<ファイル> npm run smoke:quiet`（付けないと CI だけで落ちる part がある）
+- 取り込みの報告は `gh pr view` の state で確かめる（スクリプトが「終了コード0」でも、衝突や PR 無しで止まっていることが続いた）
+- 種別（スピリットかアルティメットか）は `instKind(inst)` で読む（#2238）。直接比べると検査が落ちる
+- 未決：【封印】と同時のアタックで、【封印中】のアタック時が働くか（公式の回答が見つからない。SD47-CP01）
 
 ### 進行中：烈火伝の残り（BS34・SD31・SD32）と「書けない欄を書けなくする」（#1268。2026-12-15）
 

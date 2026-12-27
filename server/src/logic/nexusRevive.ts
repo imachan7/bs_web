@@ -49,21 +49,22 @@ export function findSelfNexusRevive(
 }
 
 export function nexusRevivePrompt(inst: CardInstance, source: CardInstance, effect: ReviveEffect): { prompt: string; optionLabel: string } {
+    const head = `${getCard(source.cardId).name}：${inst.instanceId === source.instanceId ? "" : `${getCard(inst.cardId).name}を、`}`
     const drawN = effect.cost?.drawOwn
     if (drawN !== undefined) {
         return {
-            prompt: `${getCard(inst.cardId).name}：デッキから${drawN}枚ドローして、破壊される代わりに疲労状態でフィールドに残しますか？`,
+            prompt: `${head}デッキから${drawN}枚ドローして、破壊される代わりに疲労状態でフィールドに残しますか？`,
             optionLabel: `${drawN}枚ドローして残す`,
         }
     }
     if (effect.cost?.action !== undefined) {
         return {
-            prompt: `${getCard(inst.cardId).name}：コストを支払って、破壊される代わりに疲労状態でフィールドに残しますか？`,
+            prompt: `${head}コストを支払って、破壊される代わりに疲労状態でフィールドに残しますか？`,
             optionLabel: "コストを支払って残す",
         }
     }
     return {
-        prompt: `${getCard(inst.cardId).name}：${getCard(source.cardId).name}を疲労させて、破壊される代わりに疲労状態でフィールドに残しますか？`,
+        prompt: `${getCard(source.cardId).name}：このカードを疲労させて、${inst.instanceId === source.instanceId ? "" : `${getCard(inst.cardId).name}を、`}破壊される代わりに疲労状態でフィールドに残しますか？`,
         optionLabel: "疲労させて残す",
     }
 }
@@ -110,6 +111,7 @@ export function tryNexusReviveOnDestroy(state: GameState, ownerPid: PlayerId, in
         optional: true,
         confirm: true,
         reviveNexusConfirm: { pid: ownerPid, instanceId: inst.instanceId, sourceInstanceId: source.instanceId, effectId: effect.id },
+        sourceCardId: source.cardId,
         action: { type: "noop" },
         selfInstanceId: inst.instanceId,
     })

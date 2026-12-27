@@ -1,4 +1,5 @@
 // 召喚/アタック等のアクション実行とイベント発火の統括
+import { reviveConfirmSource } from "./revive"
 import { nexusInstances } from "../../../shared/rules/grandwalker"
 import { restedByKind } from "../../../shared/rules/braveKind"
 import { flashFirstPlayer } from "../../../shared/rules/flashOrder"
@@ -323,7 +324,7 @@ function requestPendingReviveConfirm(state: GameState): void {
         suspend(state, {
             pid: entry.pid,
             kind: "option",
-            prompt: `${getCard(inst.cardId).name}：破壊される代わりに復活させますか？`,
+            ...reviveConfirmSource(inst, findInstanceAnywhere(state, entry.sourceInstanceId) ?? inst, false),
             candidates: [],
             options: ["復活させる"],
             optional: true,
