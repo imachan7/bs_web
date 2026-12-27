@@ -907,6 +907,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `unpayablePayReasonShared`（fn）
 - `viableModeIndexesShared`（fn）：chooseActionMode viableOnly の提示絞り（共有版）
 
+## shared/rules/presentHandAbility.ts
+
+- `presentHandAbilityDenial`（fn）
+
 ## shared/rules/regulation.ts
 
 - `Regulation`（型）：banlist:true は to 指定があるときだけ（改定データは to の時代のものを使うため）。

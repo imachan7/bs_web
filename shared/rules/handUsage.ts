@@ -24,6 +24,8 @@ import {
 import { handBurstEffectDenial } from "../handBurstEffect"
 import { summonModesFor, type SummonMode, type SummonModeDef } from "./summonModes"
 import { handSwapCheck } from "./handSwap"
+import { presentHandAbilityDenial } from "./presentHandAbility"
+import { KEYWORD_REGISTRY } from "../keywords"
 import { isChangeEntry } from "./targetFilter"
 import { kourinCheck } from "./kourin"
 import { oppReservePayAllowance } from "./oppReservePay"
@@ -492,10 +494,27 @@ export function handUsageOptions(
         const timingDenial = handAbilityTimingError(board, pid, handAbility.timing, m.type, cardId)
         const discardDenial =
             "discardSelf" in handAbility.cost && !canDiscardHand(board, pid) ? "手札を破棄できません" : null
+        const presentDenial =
+            "present" in handAbility.cost ? presentHandAbilityDenial(board, pid, cardId, handAbility) : null
         const serverDenial =
             board.handUseDenials?.[handUseDenialKey("hand", handIndex, { kind: "handAbility", effectId: handAbility.id })] ?? null
-        const denial = pendingDenial ?? banDenial ?? accelDenial ?? phaseDenial ?? turnDenial ?? timingDenial ?? discardDenial ?? serverDenial
-        const label = isChangeEntry(handAbility) ? "チェンジ" : "pay" in handAbility.cost ? "アクセルを使う" : "効果を使う"
+        const denial =
+            pendingDenial ??
+            banDenial ??
+            accelDenial ??
+            phaseDenial ??
+            turnDenial ??
+            timingDenial ??
+            discardDenial ??
+            presentDenial ??
+            serverDenial
+        const label = isChangeEntry(handAbility)
+            ? "チェンジ"
+            : "pay" in handAbility.cost
+              ? "アクセルを使う"
+              : "present" in handAbility.cost && handAbility.keyword !== undefined
+                ? KEYWORD_REGISTRY[handAbility.keyword].label
+                : "効果を使う"
         if ("pay" in handAbility.cost) {
             const abilityCost = handAbilityEffectiveCost(
                 board,

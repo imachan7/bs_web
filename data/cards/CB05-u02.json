@@ -1,0 +1,1544 @@
+[
+  {
+    "cardId": "CB05-005",
+    "name": "ホルスモン",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "green"
+    ],
+    "family": [
+      "アーマー体",
+      "皇獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "フラッシュ【アーマー進化：成長期】\n手札にあるこのカードは、系統：「成長期」を持つ自分のスピリット1体を手札に戻すことで、1コスト支払って召喚する。\nLv1･Lv2『このスピリットの召喚時』\n相手のネクサス1つを破壊する。\nさらに、【アーマー進化】で召喚されたとき、自分はデッキから1枚ドローする。\nLv2『自分のアタックステップ』\n系統：「完全体」/「究極体」/「アーマー体」を持つ自分のスピリットすべてをBP+3000する。",
+    "effects": [
+      {
+        "id": "CB05-005-e1",
+        "kind": "handActivated",
+        "keyword": "armorShinka",
+        "timing": "flash",
+        "cost": {
+          "present": true
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "return",
+            "to": "hand",
+            "side": "own",
+            "count": 1,
+            "filter": {
+              "family": "成長期"
+            }
+          },
+          "then": {
+            "type": "moveCards",
+            "from": "hand",
+            "dest": "summon",
+            "pay": {
+              "fixed": 1
+            },
+            "count": 1,
+            "onlySelfCard": true,
+            "summonedBy": "armorShinka"
+          }
+        }
+      },
+      {
+        "id": "CB05-005-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "nexus": "only",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "selfSummonedBy": "armorShinka"
+              },
+              "then": {
+                "type": "draw",
+                "count": 1
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB05-005-e3",
+        "kind": "aura",
+        "levels": [
+          2
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "ownAll",
+          "amount": 3000,
+          "phaseTurn": {
+            "phase": "attack",
+            "turn": "own"
+          },
+          "filter": {
+            "family": [
+              "完全体",
+              "究極体",
+              "アーマー体"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB05-006",
+    "name": "フレイドラモン",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "red",
+      "blue"
+    ],
+    "family": [
+      "アーマー体",
+      "竜人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 9000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "フラッシュ【アーマー進化：成長期】\n手札にあるこのカードは、系統：「成長期」を持つ自分のスピリット1体を手札に戻すことで、1コスト支払って召喚する。\nLv1･Lv2『このスピリットの召喚/アタック時』\nBP7000以下の相手のスピリット1体を破壊する。\nこの効果でスピリットを破壊したとき、自分はデッキから1枚ドローする。\nLv2『自分のアタックステップ』\n効果名に「進化」を含む効果を持つ自分のスピリットすべては、アタックするとき相手のスピリット1体を指定してアタックできる。",
+    "effects": [
+      {
+        "id": "CB05-006-e1",
+        "kind": "handActivated",
+        "keyword": "armorShinka",
+        "timing": "flash",
+        "cost": {
+          "present": true
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "return",
+            "to": "hand",
+            "side": "own",
+            "count": 1,
+            "filter": {
+              "family": "成長期"
+            }
+          },
+          "then": {
+            "type": "moveCards",
+            "from": "hand",
+            "dest": "summon",
+            "pay": {
+              "fixed": 1
+            },
+            "count": 1,
+            "onlySelfCard": true,
+            "summonedBy": "armorShinka"
+          }
+        }
+      },
+      {
+        "id": "CB05-006-e2a",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "maxBp": 7000
+          },
+          "thenDrawFixed": 1
+        }
+      },
+      {
+        "id": "CB05-006-e2b",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "maxBp": 7000
+          },
+          "thenDrawFixed": 1
+        }
+      },
+      {
+        "id": "CB05-006-e3",
+        "kind": "constraintGrant",
+        "levels": [
+          2
+        ],
+        "target": "ownAll",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "filter": {
+          "keywordNameContains": "進化"
+        },
+        "constraint": {
+          "type": "canDirectAttack",
+          "targetFilter": "any"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB05-009",
+    "name": "シルフィーモン",
+    "type": "spirit",
+    "colors": [
+      "red",
+      "yellow"
+    ],
+    "cost": 8,
+    "reduction": [
+      "red",
+      "red",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "完全体",
+      "獣頭"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 9000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "フラッシュ【ジョグレス進化】『自分のターン』\n手札にあるこのカードは、系統：「成熟期」を持つ自分のスピリット2体を手札に戻すことで、コストを支払わずに召喚する。\nLv1･Lv2･Lv3『このスピリットの召喚時』\nBP15000以下の相手のスピリット1体を破壊する。\nさらに、【ジョグレス進化】で召喚されたとき、この効果で破壊したスピリットのコアすべては、リザーブではなくトラッシュに置かれる。\nLv2･Lv3『このスピリットのアタック時』\nバトル終了時、ボイドからコア1個を自分のライフに置く。",
+    "effects": [
+      {
+        "id": "CB05-009-e1",
+        "kind": "handActivated",
+        "keyword": "jogressShinka",
+        "timing": "flash",
+        "turn": "own",
+        "cost": {
+          "present": true
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "return",
+            "to": "hand",
+            "side": "own",
+            "count": 2,
+            "filter": {
+              "family": "成熟期"
+            }
+          },
+          "then": {
+            "type": "moveCards",
+            "from": "hand",
+            "dest": "summon",
+            "pay": "free",
+            "count": 1,
+            "onlySelfCard": true,
+            "summonedBy": "jogressShinka"
+          }
+        }
+      },
+      {
+        "id": "CB05-009-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "cond": {
+            "selfSummonedBy": "jogressShinka"
+          },
+          "then": {
+            "type": "destroy",
+            "count": 1,
+            "filter": {
+              "maxBp": 15000
+            },
+            "destroyRedirect": {
+              "kind": "coresToTrash"
+            }
+          },
+          "else": {
+            "type": "destroy",
+            "count": 1,
+            "filter": {
+              "maxBp": 15000
+            }
+          }
+        }
+      },
+      {
+        "id": "CB05-009-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "atBattleEnd",
+          "action": {
+            "type": "placeCores",
+            "from": "void",
+            "to": "life",
+            "count": 1
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB05-025",
+    "name": "シュリモン",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "red",
+      "green",
+      "green"
+    ],
+    "family": [
+      "アーマー体",
+      "忍風"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 9000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "フラッシュ【アーマー進化：成長期】\n手札にあるこのカードは、系統：「成長期」を持つ自分のスピリット1体を手札に戻すことで、1コスト支払って召喚する。\nLv1･Lv2『このスピリットの召喚時』\n疲労状態の相手のスピリット1体を手札に戻す。\nLv2\n系統：「完全体」/「究極体」/「アーマー体」を持つ自分のスピリットがアタックしている間、相手のバーストは発動できない。",
+    "effects": [
+      {
+        "id": "CB05-025-e1",
+        "kind": "handActivated",
+        "keyword": "armorShinka",
+        "timing": "flash",
+        "cost": {
+          "present": true
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "return",
+            "to": "hand",
+            "side": "own",
+            "count": 1,
+            "filter": {
+              "family": "成長期"
+            }
+          },
+          "then": {
+            "type": "moveCards",
+            "from": "hand",
+            "dest": "summon",
+            "pay": {
+              "fixed": 1
+            },
+            "count": 1,
+            "onlySelfCard": true,
+            "summonedBy": "armorShinka"
+          }
+        }
+      },
+      {
+        "id": "CB05-025-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "return",
+          "to": "hand",
+          "count": 1,
+          "filter": {
+            "rested": true
+          }
+        }
+      },
+      {
+        "id": "CB05-025-e3",
+        "kind": "globalConstraint",
+        "levels": [
+          2
+        ],
+        "constraint": {
+          "type": "battleLockWhileBattling",
+          "lock": "burst",
+          "role": "attacker",
+          "ownBattler": {
+            "family": [
+              "完全体",
+              "究極体",
+              "アーマー体"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB05-026",
+    "name": "ライドラモン",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 6,
+    "reduction": [
+      "green",
+      "green",
+      "blue"
+    ],
+    "family": [
+      "アーマー体",
+      "剣獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "フラッシュ【アーマー進化：成長期】\n手札にあるこのカードは、系統：「成長期」を持つ自分のスピリット1体を手札に戻すことで、1コスト支払って召喚する。\nLv1･Lv2･Lv3『このスピリットの召喚時』\nボイドからコア2個を自分のトラッシュに置く。\nLv2･Lv3『自分のアタックステップ』\n系統：「完全体」/「究極体」/「アーマー体」を持つ自分のスピリットのアタックによって相手のライフを減らしたとき、相手のライフのコア1個を相手のリザーブに置く。",
+    "effects": [
+      {
+        "id": "CB05-026-e1",
+        "kind": "handActivated",
+        "keyword": "armorShinka",
+        "timing": "flash",
+        "cost": {
+          "present": true
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "return",
+            "to": "hand",
+            "side": "own",
+            "count": 1,
+            "filter": {
+              "family": "成長期"
+            }
+          },
+          "then": {
+            "type": "moveCards",
+            "from": "hand",
+            "dest": "summon",
+            "pay": {
+              "fixed": 1
+            },
+            "count": 1,
+            "onlySelfCard": true,
+            "summonedBy": "armorShinka"
+          }
+        }
+      },
+      {
+        "id": "CB05-026-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "trash",
+          "count": 2
+        }
+      },
+      {
+        "id": "CB05-026-e3",
+        "kind": "fieldEvent",
+        "event": "ownSpiritDealtLife",
+        "levels": [
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "subjectFilter": {
+          "family": [
+            "完全体",
+            "究極体",
+            "アーマー体"
+          ]
+        },
+        "selfMode": "source",
+        "action": {
+          "type": "lifeCrush",
+          "count": 1,
+          "dest": "reserve"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB05-039",
+    "name": "ディグモン",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 5,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "アーマー体",
+      "殻人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "フラッシュ【アーマー進化：成長期】\n手札にあるこのカードは、系統：「成長期」を持つ自分のスピリット1体を手札に戻すことで、1コスト支払って召喚する。\nLv1･Lv2『このスピリットの召喚/アタック時』\n相手のスピリット1体を指定する。\nこのターンの間、そのスピリットはブロックできない。\nLv2『自分のアタックステップ』\n系統：「完全体」/「究極体」/「アーマー体」を持つ自分のスピリットすべては、相手の効果で破壊されない。",
+    "effects": [
+      {
+        "id": "CB05-039-e1",
+        "kind": "handActivated",
+        "keyword": "armorShinka",
+        "timing": "flash",
+        "cost": {
+          "present": true
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "return",
+            "to": "hand",
+            "side": "own",
+            "count": 1,
+            "filter": {
+              "family": "成長期"
+            }
+          },
+          "then": {
+            "type": "moveCards",
+            "from": "hand",
+            "dest": "summon",
+            "pay": {
+              "fixed": 1
+            },
+            "count": 1,
+            "onlySelfCard": true,
+            "summonedBy": "armorShinka"
+          }
+        }
+      },
+      {
+        "id": "CB05-039-e2a",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "timedEffect",
+          "side": "opponent",
+          "duration": "turn",
+          "count": 1,
+          "content": [
+            {
+              "type": "cantBlock"
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB05-039-e2b",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "timedEffect",
+          "side": "opponent",
+          "duration": "turn",
+          "count": 1,
+          "content": [
+            {
+              "type": "cantBlock"
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB05-039-e3",
+        "kind": "immunityGrant",
+        "levels": [
+          2
+        ],
+        "target": "ownAll",
+        "familyFilter": [
+          "完全体",
+          "究極体",
+          "アーマー体"
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "against": "destroy",
+        "by": "opponent"
+      }
+    ]
+  },
+  {
+    "cardId": "CB05-040",
+    "name": "ネフェルティモン",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 5,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "アーマー体",
+      "想獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "フラッシュ【アーマー進化：成熟期】\n手札にあるこのカードは、系統：「成熟期」を持つ自分のスピリット1体を手札に戻すことで、1コスト支払って召喚する。\nLv1･Lv2『このスピリットの召喚時』\n自分のトラッシュの[ソウルコア]以外のコア1個を自分のライフに置く。\nLv2『自分のアタックステップ』\n系統：「完全体」/「究極体」/「アーマー体」を持つ自分のスピリットすべては、Lv1/Lv2の相手のスピリットからブロックされない。",
+    "effects": [
+      {
+        "id": "CB05-040-e1",
+        "kind": "handActivated",
+        "keyword": "armorShinka",
+        "timing": "flash",
+        "cost": {
+          "present": true
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "return",
+            "to": "hand",
+            "side": "own",
+            "count": 1,
+            "filter": {
+              "family": "成熟期"
+            }
+          },
+          "then": {
+            "type": "moveCards",
+            "from": "hand",
+            "dest": "summon",
+            "pay": {
+              "fixed": 1
+            },
+            "count": 1,
+            "onlySelfCard": true,
+            "summonedBy": "armorShinka"
+          }
+        }
+      },
+      {
+        "id": "CB05-040-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "placeCores",
+          "from": "trash",
+          "to": "life",
+          "count": 1,
+          "excludeSoulCore": true
+        }
+      },
+      {
+        "id": "CB05-040-e3",
+        "kind": "constraintGrant",
+        "levels": [
+          2
+        ],
+        "target": "ownAll",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "filter": {
+          "family": [
+            "完全体",
+            "究極体",
+            "アーマー体"
+          ]
+        },
+        "constraint": {
+          "type": "unblockableBy",
+          "opponentOnly": true,
+          "filter": {
+            "kinds": [
+              "spirit"
+            ],
+            "level": [
+              1,
+              2
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB05-041",
+    "name": "ペガスモン",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 5,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "アーマー体",
+      "想獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "フラッシュ【アーマー進化：成長期】\n手札にあるこのカードは、系統：「成長期」を持つ自分のスピリット1体を手札に戻すことで、1コスト支払って召喚する。\nLv1･Lv2･Lv3『このスピリットの召喚/アタック時』\nこのターンの間、相手のスピリット1体をBP-3000する。\nこの効果でBP0になったスピリットを破壊する。\nLv2･Lv3『自分のアタックステップ』\nコスト6以下の相手のスピリットすべてをLv1として扱う。",
+    "effects": [
+      {
+        "id": "CB05-041-e1",
+        "kind": "handActivated",
+        "keyword": "armorShinka",
+        "timing": "flash",
+        "cost": {
+          "present": true
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "return",
+            "to": "hand",
+            "side": "own",
+            "count": 1,
+            "filter": {
+              "family": "成長期"
+            }
+          },
+          "then": {
+            "type": "moveCards",
+            "from": "hand",
+            "dest": "summon",
+            "pay": {
+              "fixed": 1
+            },
+            "count": 1,
+            "onlySelfCard": true,
+            "summonedBy": "armorShinka"
+          }
+        }
+      },
+      {
+        "id": "CB05-041-e2a",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "bpMinus",
+              "amount": 3000,
+              "count": 1,
+              "onlyRecordNewlyZero": true
+            },
+            {
+              "type": "destroy",
+              "count": 1,
+              "all": true,
+              "filter": {
+                "lastTarget": true
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB05-041-e2b",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "bpMinus",
+              "amount": 3000,
+              "count": 1,
+              "onlyRecordNewlyZero": true
+            },
+            {
+              "type": "destroy",
+              "count": 1,
+              "all": true,
+              "filter": {
+                "lastTarget": true
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB05-041-e3",
+        "kind": "levelAs",
+        "levels": [
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "target": "opponentSpiritsAll",
+        "subjectFilter": {
+          "cost": {
+            "max": 6
+          }
+        },
+        "treatAs": 1
+      }
+    ]
+  },
+  {
+    "cardId": "CB05-044",
+    "name": "シャッコウモン",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 8,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "完全体",
+      "天霊",
+      "動器"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 13000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "フラッシュ【ジョグレス進化】『自分のターン』\n手札にあるこのカードは、系統：「成熟期」を持つ自分のスピリット2体を手札に戻すことで、コストを支払わずに召喚する。\nLv1･Lv2･Lv3『このスピリットの召喚時』\nこのターンの間、相手のスピリットすべてをBP-5000する。\nこの効果でBP0になったスピリットすべてを破壊する。\nさらに、【ジョグレス進化】で召喚されたとき、この「BP-効果」を-15000する。\nLv2･Lv3『このスピリットのアタック時』\nLv2/Lv3の相手のスピリット1体を手札に戻す。",
+    "effects": [
+      {
+        "id": "CB05-044-e1",
+        "kind": "handActivated",
+        "keyword": "jogressShinka",
+        "timing": "flash",
+        "turn": "own",
+        "cost": {
+          "present": true
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "return",
+            "to": "hand",
+            "side": "own",
+            "count": 2,
+            "filter": {
+              "family": "成熟期"
+            }
+          },
+          "then": {
+            "type": "moveCards",
+            "from": "hand",
+            "dest": "summon",
+            "pay": "free",
+            "count": 1,
+            "onlySelfCard": true,
+            "summonedBy": "jogressShinka"
+          }
+        }
+      },
+      {
+        "id": "CB05-044-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "if",
+              "cond": {
+                "selfSummonedBy": "jogressShinka"
+              },
+              "then": {
+                "type": "bpMinus",
+                "amount": 20000,
+                "all": true,
+                "onlyRecordNewlyZero": true
+              },
+              "else": {
+                "type": "bpMinus",
+                "amount": 5000,
+                "all": true,
+                "onlyRecordNewlyZero": true
+              }
+            },
+            {
+              "type": "destroy",
+              "all": true,
+              "filter": {
+                "lastTarget": true
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB05-044-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "return",
+          "to": "hand",
+          "count": 1,
+          "filter": {
+            "level": [
+              2,
+              3
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB05-049",
+    "name": "サブマリモン",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 5,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "アーマー体",
+      "造兵"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "フラッシュ【アーマー進化：成長期】\n手札にあるこのカードは、系統：「成長期」を持つ自分のスピリット1体を手札に戻すことで、1コスト支払って召喚する。\nLv1･Lv2『このスピリットの召喚時』\nコスト4以下の相手のスピリット1体を破壊する。\nLv2『自分のアタックステップ』\n系統：「完全体」/「究極体」/「アーマー体」を持つ自分のスピリットすべてを、そのスピリットが持つ最高Lvとして扱う。",
+    "effects": [
+      {
+        "id": "CB05-049-e1",
+        "kind": "handActivated",
+        "keyword": "armorShinka",
+        "timing": "flash",
+        "cost": {
+          "present": true
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "return",
+            "to": "hand",
+            "side": "own",
+            "count": 1,
+            "filter": {
+              "family": "成長期"
+            }
+          },
+          "then": {
+            "type": "moveCards",
+            "from": "hand",
+            "dest": "summon",
+            "pay": {
+              "fixed": 1
+            },
+            "count": 1,
+            "onlySelfCard": true,
+            "summonedBy": "armorShinka"
+          }
+        }
+      },
+      {
+        "id": "CB05-049-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "cost": {
+              "max": 4
+            }
+          }
+        }
+      },
+      {
+        "id": "CB05-049-e3",
+        "kind": "levelAs",
+        "levels": [
+          2
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "target": "ownSpiritsByFamily",
+        "familyFilter": [
+          "完全体",
+          "究極体",
+          "アーマー体"
+        ],
+        "treatAs": "max"
+      }
+    ]
+  },
+  {
+    "cardId": "CB05-X03",
+    "name": "マグナモン",
+    "type": "spirit",
+    "colors": [
+      "white",
+      "blue"
+    ],
+    "cost": 7,
+    "reduction": [
+      "white",
+      "white",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "アーマー体",
+      "戦騎"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "フラッシュ【アーマー進化：成長期】\n手札にあるこのカードは、系統：「成長期」を持つ自分のスピリット1体を手札に戻すことで、1コスト支払って召喚する。\nLv1･Lv2･Lv3『このスピリットの召喚時』\n最もコストの低い相手のスピリット1体を破壊する。\nLv1･Lv2･Lv3\nこのスピリットは、相手のスピリット/ブレイヴの効果を受けない。\nLv2･Lv3『相手のアタックステップ』\nこのスピリットは疲労状態でブロックできる。",
+    "effects": [
+      {
+        "id": "CB05-X03-e1",
+        "kind": "handActivated",
+        "keyword": "armorShinka",
+        "timing": "flash",
+        "cost": {
+          "present": true
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "return",
+            "to": "hand",
+            "side": "own",
+            "count": 1,
+            "filter": {
+              "family": "成長期"
+            }
+          },
+          "then": {
+            "type": "moveCards",
+            "from": "hand",
+            "dest": "summon",
+            "pay": {
+              "fixed": 1
+            },
+            "count": 1,
+            "onlySelfCard": true,
+            "summonedBy": "armorShinka"
+          }
+        }
+      },
+      {
+        "id": "CB05-X03-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "lowestCost": true
+        }
+      },
+      {
+        "id": "CB05-X03-e3",
+        "kind": "constraint",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "constraint": {
+          "type": "immuneToEffects",
+          "from": "opponent",
+          "against": [
+            "spirit",
+            "brave"
+          ]
+        }
+      },
+      {
+        "id": "CB05-X03-e4",
+        "kind": "constraint",
+        "levels": [
+          2,
+          3
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "opponent"
+        },
+        "constraint": {
+          "type": "canBlockWhileRested"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB05-X04",
+    "name": "パイルドラモン",
+    "type": "spirit",
+    "colors": [
+      "blue",
+      "green"
+    ],
+    "cost": 7,
+    "reduction": [
+      "green",
+      "green",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "完全体",
+      "竜人",
+      "異合"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 13000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "フラッシュ【ジョグレス進化】『自分のターン』\n手札にあるこのカードは、系統：「成熟期」を持つ自分のスピリット2体を手札に戻すことで、コストを支払わずに召喚する。\nLv1･Lv2･Lv3『このスピリットの召喚時』\nコスト7以下の相手のスピリット1体を破壊する。\n【ジョグレス進化】で召喚していたとき、かわりに、コスト7以下の相手のスピリット/アルティメットすべてを破壊する。\nLv2･Lv3『このスピリットのアタック時』\nボイドからコア2個を自分のスピリット1体に置き、ターンに1回、このスピリットは回復する。",
+    "effects": [
+      {
+        "id": "CB05-X04-e1",
+        "kind": "handActivated",
+        "keyword": "jogressShinka",
+        "timing": "flash",
+        "turn": "own",
+        "cost": {
+          "present": true
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "return",
+            "to": "hand",
+            "side": "own",
+            "count": 2,
+            "filter": {
+              "family": "成熟期"
+            }
+          },
+          "then": {
+            "type": "moveCards",
+            "from": "hand",
+            "dest": "summon",
+            "pay": "free",
+            "count": 1,
+            "onlySelfCard": true,
+            "summonedBy": "jogressShinka"
+          }
+        }
+      },
+      {
+        "id": "CB05-X04-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "cond": {
+            "selfSummonedBy": "jogressShinka"
+          },
+          "then": {
+            "type": "destroy",
+            "all": true,
+            "filter": {
+              "kinds": [
+                "spirit",
+                "ultimate"
+              ],
+              "cost": {
+                "max": 7
+              }
+            }
+          },
+          "else": {
+            "type": "destroy",
+            "count": 1,
+            "filter": {
+              "cost": {
+                "max": 7
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "CB05-X04-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "placeCores",
+              "from": "void",
+              "to": "spirit",
+              "count": 2
+            },
+            {
+              "type": "if",
+              "oncePerTurn": "CB05-X04-e3-refresh",
+              "then": {
+                "type": "refresh",
+                "target": "self"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+]

@@ -45,6 +45,8 @@ export const KEYWORD_REGISTRY = {
     // 挙動は handActivated＋redirectUsedMagic to:"tegamoto"。「持つ」判定は hasAccel 軸（#1514）
     accel: { label: "アクセル", grant: "labelOnly", labeled: true, vfx: { caption: "手札から使って手元に置く", color: "#E6A635", style: "speed" } },
     armor: { label: "装甲", grant: "engine", vfx: { caption: "指定色の効果無効", color: "#C6D3DE", style: "shield" } },
+    // CB05（FC5-1）。handActivated（cost:{present:true}）の pay（系統持ち自スピリット1体手札戻し→自身を1コスト召喚）。Q1159〜Q1161
+    armorShinka: { label: "アーマー進化", grant: "labelOnly", labeled: true, vfx: { caption: "手札に戻し1コストで召喚", color: "#E07A2B", style: "awaken" } },
     awaken: { label: "覚醒", grant: "engine", vfx: { caption: "コア集結", color: "#D94A32", style: "awaken" } },
     batto: { label: "抜刀", grant: "labelOnly", labeled: true, vfx: { caption: "一閃・ブレイヴ展開", color: "#E2B857", style: "batto" } },
     bofu: { label: "暴風", grant: "paired", vfx: { caption: "疾風疲労", color: "#2F9E5A", style: "gale" } },
@@ -104,6 +106,8 @@ export const KEYWORD_REGISTRY = {
     hyoheki: { label: "氷壁", grant: "paired", vfx: { caption: "相手マジック無効", color: "#88C5E8", style: "shield" } },
     // 相手のスタートステップの step エントリ＋action:"ikkidachi"（keywords/ikkidachi.ts）
     ikkidachi: { label: "一騎打", grant: "labelOnly", labeled: true, vfx: { caption: "相手が指定してBP比べ", color: "#D9432F", style: "clash" } },
+    // CB05（FC5-1）。handActivated（cost:{present:true}・turn:"own"）の pay（成熟期2体手札戻し→自身を無償召喚）。Q1162〜Q1163
+    jogressShinka: { label: "ジョグレス進化", grant: "labelOnly", labeled: true, vfx: { caption: "2体を手札に戻し無償召喚", color: "#2F80C7", style: "awaken" } },
     // 挙動は step（step:"each", beforeStepAction:true）の removeCores（Q5937〜Q5939）
     jubaku: { label: "呪縛", grant: "labelOnly", labeled: true, vfx: { caption: "各ステップ開始時にコアをトラッシュへ", color: "#8A4FBF", style: "ambush" } },
     jugeki: { label: "呪撃", grant: "engine", vfx: { caption: "バトル後 破壊の呪い", color: "#8F4FC4", style: "curse" } },
