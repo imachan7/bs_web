@@ -4,6 +4,7 @@ import { currentLevel, findBattler, getCard, log, instMinLevelCores } from "./Ga
 import { wouldDeplete, soulCoreOnInstance, moveSoulCore, normalCoresOn } from "./soulCore"
 import { instKind, battlers, bravesOf, coresToOpponentReserveGoToTrash, effectSources, matchesTarget, spiritHasKeywordOrLabel } from "../../../shared/rules"
 import { entryActive } from "../../../shared/rules/effectStop"
+import { soulCoreToTrashBlocked } from "../../../shared/rules/constraints"
 import { noteCoverage } from "../../../shared/coverage"
 import { isResisted, checkExhaustOnCoreChange, countEffectCounter } from "./EffectModules"
 import { boardResistanceAgainst } from "../../../shared/rules/resistance"
@@ -125,11 +126,22 @@ export function removeCores(
     }
     // coreFloorByCost：有効なら、このカードのコストを下回るまでは取り除けない
     const allowed = effectCoreCap(state, ownerPid, inst, actorPid, srcType, !viaLife, count + bonus, floorPayAnswer)
+    // リザーブ行きがトラッシュへ振り替わる場合は、opponentNoSoulCoreToTrash の間[ソウルコア]を除く
+    const redirectSourceEarly =
+        cause.kind === "effect"
+            ? {
+                  pid: cause.actorPid,
+                  ...(cause.sourceInstanceId !== undefined ? { inst: findBattler(state.players[cause.actorPid], cause.sourceInstanceId) ?? null } : {}),
+                  ...(cause.sourceInstanceId !== undefined ? { instanceId: cause.sourceInstanceId } : {}),
+                  ...(cause.sourceCardId !== undefined ? { cardId: cause.sourceCardId } : {}),
+              }
+            : undefined
+    const soulWouldTrash = coresToOpponentReserveGoToTrash(state, ownerPid, srcType, redirectSourceEarly) && soulCoreToTrashBlocked(state, ownerPid)
     // 通常コアの上限と[ソウルコア]の可否を1箇所（planCoreRemovalTake）で決める（BS41-031 の exceptSoulCore 対応）
     const take = planCoreRemovalTake(
         state,
         { ownerPid, target: inst, amount: count + bonus, cause: "effect", actorPid: actorPid ?? ownerPid, sourceType: srcType, ...(!viaLife ? { toReserve: true as const } : {}) },
-        { includeSoul, excludeSoul: soulOpts?.exclude === true || viaLife === true, maxTotal: allowed },
+        { includeSoul, excludeSoul: soulOpts?.exclude === true || viaLife === true || soulWouldTrash, maxTotal: allowed },
     )
     const includeSoulUnit = take.soul
     const soulUnits = includeSoulUnit ? 1 : 0
@@ -226,7 +238,7 @@ export function removeCoresToTrash(
     const take = planCoreRemovalTake(
         state,
         { ownerPid, target: inst, amount: count + bonus, cause: "effect", actorPid: actorPid ?? ownerPid, sourceType: srcType },
-        { includeSoul, excludeSoul: soulOpts?.exclude === true, maxTotal: allowed },
+        { includeSoul, excludeSoul: soulOpts?.exclude === true || soulCoreToTrashBlocked(state, ownerPid), maxTotal: allowed },
     )
     const includeSoulUnit = take.soul
     const soulUnits = includeSoulUnit ? 1 : 0

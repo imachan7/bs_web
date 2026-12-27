@@ -143,7 +143,7 @@ export function fushiSummonOrConfirm(state: GameState, ownerPid: PlayerId, trash
     const maintain = summonMinCores(state, ownerPid, card)
     // 非対話（テスト）の既定：味方のコアを削らずに通常どおり払えるならそちらを優先する（召喚時効果も発揮できて得なため）。
     // そうでなければ、未疲労のLv2魔門があれば無償召喚を使う（BS15-064冥府へ続く魔門）。どちらの道を選ぶかの好みで、払えるかの判定ではない
-    if (autoPayPlan(state, ownerPid, fushiCostOf(state, ownerPid, card) + maintain + summonVoidToll(state, card, ownerPid, undefined), true) === null) {
+    if (autoPayPlan(state, ownerPid, fushiCostOf(state, ownerPid, card) + maintain + summonVoidToll(state, card, ownerPid, undefined), true, undefined, undefined, maintain >= 1) === null) {
         const freeSource = fushiFreeExhaustSource(state, ownerPid, card)
         if (freeSource !== null && canPayFreeSummonSurcharge(state, ownerPid, card, maintain, false, false, undefined, card.colors, undefined)) {
             applyFushiSummon(state, { pid: ownerPid, cardId, trashIndex, freeNexusInstanceId: freeSource }, true)
@@ -191,7 +191,7 @@ export function applyFushiSummon(
         return
     }
     if (!prepaid) {
-        const payable = summonPayPlan(state, info.pid, cost + maintain + voidToll) !== null
+        const payable = summonPayPlan(state, info.pid, cost + maintain + voidToll, false, false, undefined, maintain) !== null
         if (!payable) {
             log(state, `${player.name}は【不死】のコストを支払えず、${card.name}を召喚できなかった。`)
             return
@@ -209,7 +209,7 @@ export function applyFushiSummon(
     let placedFromField = 0
     let soulMaintain = placeSoulCore === true && maintain >= 1 && player.soulCore?.zone === "reserve"
     if (!prepaid) {
-        const plan = summonPayPlan(state, info.pid, cost + maintain)!
+        const plan = summonPayPlan(state, info.pid, cost + maintain, false, false, undefined, maintain)!
         ;({ placedFromField, soulMaintain } = payAutoPlan(state, info.pid, cost, maintain, plan))
     }
     if (freeNexus) {

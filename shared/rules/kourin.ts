@@ -15,7 +15,7 @@ import type { Board } from "../board"
 import { noteCoverage } from "../coverage"
 import { card } from "../cardDb"
 import { checkHandFlashTimingError, checkMainTimingError } from "../magicTiming"
-import { handCardBanned, tegamotoCardsBanned, timedPlayerRules, trashCardEffectsDisabled, zoneSpiritEffectsDisabled } from "./constraints"
+import { handCardBanned, soulCoreToTrashBlocked, tegamotoCardsBanned, timedPlayerRules, trashCardEffectsDisabled, zoneSpiritEffectsDisabled } from "./constraints"
 import { tegamotoGrantedAllows } from "./tegamotoUseGrant"
 import { coreIntakeRefused } from "./coreIntake"
 import { grandwalkerTakeableCores } from "./grandwalker"
@@ -481,7 +481,10 @@ export function kourinCheckCard(
     const baseSoulRaw = judgeKourinSoul(place, baseTreatment)
     // [ソウルコア]を使って煌臨できない（BS46-XX01）／場のコアを取り除けない間は、ソウルコアでは払えない
     const baseSoul =
-        (soulCoreKourinBanned && baseTreatment !== "treatAsPlaced") || (baseSoulRaw.ok && !canMoveKourinSoulFromField(board, pid, baseSoulRaw.moveTo))
+        (soulCoreKourinBanned && baseTreatment !== "treatAsPlaced") ||
+        // opponentNoSoulCoreToTrash（BS49-073・BS51-075）：トラッシュ行きの扱いだけ止める（keep／treatAsPlaced／ライフ／除外／創界神コアは可）
+        (baseSoulRaw.ok && baseSoulRaw.moveTo === "trash" && soulCoreToTrashBlocked(board, pid)) ||
+        (baseSoulRaw.ok && !canMoveKourinSoulFromField(board, pid, baseSoulRaw.moveTo))
             ? { ok: false as const, moveTo: null }
             : baseSoulRaw
     const canKeepOn = (s: CardInstance): boolean =>
@@ -509,9 +512,22 @@ export function kourinCheckCard(
         mode.soul === "asPrinted" &&
         canGodKourinPay(board, pid, cardId, effect.kourinKind.coreTo, godNexusName)
 
+    // 【煌封印】でライフに置く代替（トラッシュに置けない間も重ねられる。fuuinDenial と同じ条件）
+    const canLifeOn = (s: CardInstance): boolean => {
+        if (mode.soul !== "asPrinted" || effect.soul !== "trash") return false
+        if (kourinSoulToLifeEffect(board, pid, s) === null) return false
+        if (!judgeKourinSoul(place, "life").ok) return false
+        if (timedPlayerRules(board, pid).some((r) => r.type === "noFuuinForPid")) return false
+        const soul = board.players[pid].soulCore
+        if (soul?.zone === "instance") {
+            const fromInst = battlers(board.players[pid]).find((x) => x.instanceId === soul.instanceId)
+            if (fromInst !== undefined && coreRemovalAllowed(board, { ownerPid: pid, target: fromInst, amount: 1, cause: "effect", actorPid: pid, soulMode: "soulOnly" }) < 1) return false
+        }
+        return true
+    }
     const candidates = kourinCandidatePool(board, pid).filter((s) =>
         canKourinOnto(board, pid, cardId, effect, mode, s, opts) &&
-        (baseSoul.ok || canKeepOn(s) || canDiscardOn(s) || canGodCore),
+        (baseSoul.ok || canKeepOn(s) || canDiscardOn(s) || canLifeOn(s) || canGodCore),
     )
     if (!baseSoul.ok && !canGodCore && candidates.length === 0) {
         return effect.kourinKind !== "normal"

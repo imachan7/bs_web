@@ -7,6 +7,7 @@ import { noteCoverage } from "../../../../shared/coverage"
 import { KEYWORD_REGISTRY } from "../../../../shared/keywords"
 import { matchesPick } from "../../../../shared/rules/cardPick"
 import { coreRemovalAllowed } from "../../../../shared/rules/coreGate"
+import { soulCoreToTrashBlocked } from "../../../../shared/rules/constraints"
 import { entryActive } from "../../../../shared/rules/effectStop"
 import { battlers, cardHasTeam, effectSources, instTeams } from "../../../../shared/rules/level"
 import type { CardInstance, EffectAction, EffectDef, GameState, Keyword, MoveCardsSummonAction, PlayerId } from "../../type"
@@ -218,6 +219,7 @@ export function resolveKeywordRevealCostMod(
             if (effect.kind !== "keywordRevealCostMod" || effect.keyword !== keyword) continue
             if (!entryActive(state, revealCtx.ownerPid, source, effect, level)) continue
             if (effect.cost !== "selfSoulCoreToTrash") continue
+            if (soulCoreToTrashBlocked(state, revealCtx.ownerPid)) continue
             if (!soulCoreOnInstance(player, source.instanceId) || !moveSoulCoreAllowed(player.soulCore, "self", "trash", source.instanceId)) continue
             if (
                 battlers(player).some((s) => s.instanceId === source.instanceId) &&
@@ -357,7 +359,7 @@ function anyDeckOpenPlaceAvailable(state: GameState, pid: PlayerId, cardId: stri
     const toll = summonVoidToll(state, card, pid, undefined)
     if (!isPaid) return state.players[pid].reserve >= maintain + toll
     const { cost } = resolveEffectPay(state, pid, card, { fixed: placePayFixed }, { fromHand: false, origin: "deck", effectSummon: false, summonSuppression: undefined })
-    return normalReserveOf(state.players[pid]) >= toll && summonPayPlan(state, pid, cost + maintain + toll) !== null
+    return normalReserveOf(state.players[pid]) >= toll && summonPayPlan(state, pid, cost + maintain + toll, false, false, undefined, maintain) !== null
 }
 
 function anyDeckOpenSummonAvailable(state: GameState, pid: PlayerId, cardId: string, summonPay: "cost" | { fixed: number }): boolean {

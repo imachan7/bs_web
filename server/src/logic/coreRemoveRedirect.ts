@@ -53,7 +53,7 @@ function canSummonRedirect(state: GameState, holder: PlayerId, cardId: string, e
     if (summonDenial(state, { pid: holder, cardId, from: "hand", cause: "effect", mayCombine: true, paid: true }) !== null) return false
     const maintain = card.type === "brave" && braveCombineCandidates(state, holder, cardId).length > 0 ? 0 : summonMinCores(state, holder, card)
     const cost = resolveEffectPay(state, holder, card, effect.pay, { fromHand: true, effectSummon: true, effectSourceColors: card.colors, summonSuppression: undefined }).cost
-    return summonPayPlan(state, holder, cost + maintain) !== null
+    return summonPayPlan(state, holder, cost + maintain, false, false, undefined, maintain) !== null
 }
 
 // 手札から今提示できるカードの cardId 一覧（重複は枚数ぶん返す）
