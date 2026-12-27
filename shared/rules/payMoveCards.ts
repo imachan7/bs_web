@@ -9,6 +9,7 @@ import { cardSelfImmuneInZone } from "./cardSelfImmunity"
 import { canDiscardHand } from "./constraints"
 import { grandwalkerPaySources, isEffectPayPaid } from "./effectPay"
 import { handGainDenial, ownHandDiscardModFor } from "./handGate"
+import { keywordSummonPayRewrite, keywordSummonPayRewriteKeyword } from "./keywordSummonPayRewrite"
 import { battlers, isTrashCardProtected } from "./level"
 import { fchangeCostAs, placeDenial, summonDenial } from "./summonGate"
 import { opponentOf, type PayJudgeContext } from "./targetCandidates"
@@ -165,7 +166,10 @@ export function moveCardsPayableShared(
               (action.alsoFrom === "trash" ? moveCardCandidatesShared(board, owner, { ...action, from: "trash" }, undefined, undefined, ctx).length : 0)
             : primaryCands.length + alsoCands.length
     if (action.count === "all" || action.costBudget !== undefined || action.dest === "summon" || action.dest === "placeNexus" || action.dest === "cast") {
-        return found >= 1
+        if (found >= 1) return true
+        const rwKey = action.from === "hand" && action.dest === "summon" && action.pay === "free" ? keywordSummonPayRewriteKeyword(action.summonedBy) : null
+        const rw = rwKey === "shinka" || rwKey === "choshinka" ? keywordSummonPayRewrite(board, owner, rwKey) : null
+        return rw !== null && moveCardCandidatesShared(board, owner, { ...action, pay: rw.pay } as MoveCardsAction, undefined, self?.cardId, ctx).length >= 1
     }
     const need =
         action.upTo && hasMinCount
