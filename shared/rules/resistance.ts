@@ -139,11 +139,10 @@ function boardResistanceAgainstOne(
     if (target.immuneToOpponentThisTurn && attempt.actorPid !== targetOwnerPid) {
         return { category: "fullImmune", label: "相手の効果を受けない状態" }
     }
-    // against指定の一時免疫（BS17-058：スピリットの効果だけ受けない。マジックは通す）
+    // against指定の一時免疫（BS17-058：スピリットの効果だけ受けない。LM18-08・BSC32-018：ネクサスの効果も受けない）
     if (
         attempt.actorPid !== targetOwnerPid &&
         attempt.sourceType !== undefined &&
-        attempt.sourceType !== "nexus" &&
         target.immuneAgainstThisTurn?.includes(attempt.sourceType)
     ) {
         return { category: "fullImmune", label: "相手の効果を受けない状態" }
