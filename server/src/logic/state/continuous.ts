@@ -13,6 +13,7 @@ import { ownFieldSymbolColors } from "../../../../shared/cost"
 import { combinedGateOk, continuousNegatedFor, effectActiveOnBoard, entryActive, entryConditionMet, whileEntryHolds } from "../../../../shared/rules/effectStop"
 import { boardResistanceAgainst, continuousEffectReaches } from "../../../../shared/rules/resistance"
 import { applyColorOverrides } from "./colorOverride"
+import { applyProfileAsGrant } from "./profileAs"
 import { levelCostModCostIn } from "../../../../shared/rules/summonLevelCost"
 import { keywordGrantTargetMatches } from "../../../../shared/rules/keywordState"
 import { matchesPick } from "../actions/revealAction"
@@ -538,6 +539,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
             delete inst.alsoCostsWhenDestroyed
             delete inst.treatedAsVanillaContinuous
             delete inst.effectsDisabledContinuous
+            delete inst.profileAsContinuous
             delete inst.braveComposite
             delete inst.braveStatsAsContinuous
             // 合体中のブレイヴ側の目印。coresOverride は**ここでしか使っていない**ときだけ消す
@@ -1037,6 +1039,10 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                         noteCoverage(effect, "spiritEffectsDisabledGrant")
                         spirit.effectsDisabledContinuous = true
                     }
+                    continue
+                }
+                if (effect.kind === "profileAsGrant") {
+                    applyProfileAsGrant(state, pid, source, effect)
                     continue
                 }
                 if (effect.kind === "effectStop") {

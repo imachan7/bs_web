@@ -4712,7 +4712,6 @@
           "type": "change",
           "then": {
             "type": "chooseActionMode",
-            "viableOnly": true,
             "modes": [
               {
                 "label": "相手のスピリット1体を疲労させて、ボイドからコア1個を自分のトラッシュに置く",

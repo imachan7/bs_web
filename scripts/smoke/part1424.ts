@@ -1,5 +1,6 @@
 // smoke パート1424（BS33 u12：F25 toTegamoto のオープン表示／F27 ネクサス自身の破壊時に手札へ戻る経路）
 import {
+    resolveAction,
     assert,
     createGame,
     createInstance,
@@ -149,6 +150,19 @@ console.log("=== 7. F27 動かない場面③: Lv2でも消滅したときは手
 
     assert(!s.players.p1.hand.includes(FUTSUNOMITAMA), "消滅では手札に戻らない")
     assert(s.players.p1.trashCards.includes(FUTSUNOMITAMA), "消滅時はトラッシュへ行く")
+}
+
+console.log("=== BS33-067 お互い、ボイドからライフにコアを増やせない（専用の場面。ほかの効果の総当たりでたまたま動くのに頼らない） ===")
+for (const withNexus of [true, false]) {
+    const s = createGame("bs33-067", { p1: "アキラ", p2: "ユウキ" }, { p1: "white", p2: "red" })
+    s.interactiveTargets = false
+    if (withNexus) s.players.p1.field.nexuses.push(createInstance("BS33-067", 1, 0))
+    refreshLevelAsOverrides(s)
+    for (const pid of ["p1", "p2"] as const) {
+        s.players[pid].life = 3
+        resolveAction(s, pid, null, { type: "placeCores", from: "void", to: "life", count: 1 })
+        assert(s.players[pid].life === (withNexus ? 3 : 4), `BS33-067：${withNexus ? "いる間は増えない" : "いなければ増える"}（${pid} ライフ${s.players[pid].life}）`)
+    }
 }
 
 console.log("すべてのチェックに合格しました 🎉（part1424）")

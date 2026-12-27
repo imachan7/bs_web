@@ -516,16 +516,21 @@ console.log("=== 9. CB06-055（チェンジ「ことで」） ===")
 // 9c. 本番 CB04-048（仮面ライダーW ルナトリガー）：chooseActionMode の中の pay
 console.log("=== 9c. CB04-048（chooseActionMode 内 pay のチェンジ） ===")
 {
-    // 疲労させられる相手スピリット無し・相手トラッシュ0枚 → どちらも不成立で入れ替わらずトラッシュへ
-    const s1 = setup({ phase: "attack" })
-    const kamen = addSpirit(s1, "p1", D_KAMEN_C4, 2)
-    s1.players.p1.hand = ["CB04-048"]
-    act(s1, "p1", { type: "attack", instanceId: kamen.instanceId })
-    act(s1, "p2", { type: "pass" })
-    act(s1, "p1", { type: "useHandAbility", handIndex: 0, effectId: "CB04-048-e1" })
-    assert(s1.players.p1.field.spirits.some((sp) => sp.instanceId === kamen.instanceId), "CB04-048 疲労対象無し・トラッシュ0枚は入れ替わらない")
-    assert(!s1.players.p1.field.spirits.some((sp) => sp.cardId === "CB04-048"), "CB04-048 場に出ない")
-    assert(s1.players.p1.trashCards.includes("CB04-048"), "CB04-048 トラッシュへ行く")
+    // どちらもできないとき：「または」の選択肢は両方出る（2026-08-16 ユーザー確認）。
+    // 「ことで」の疲労を選べば入れ替えもできず（Q13375 と同じ）、「ことで」でない除外を選べば0枚でも入れ替えられる
+    for (const [mode, swaps] of [[0, false], [1, true]] as const) {
+        const s1 = setup({ phase: "attack", interactive: true })
+        const kamen = addSpirit(s1, "p1", D_KAMEN_C4, 2)
+        s1.players.p1.hand = ["CB04-048"]
+        act(s1, "p1", { type: "attack", instanceId: kamen.instanceId })
+        act(s1, "p2", { type: "pass" })
+        act(s1, "p1", { type: "useHandAbility", handIndex: 0, effectId: "CB04-048-e1" })
+        assert(s1.pendingChoice?.options?.length === 2, `CB04-048 どちらもできなくても選択肢は2つ出る（${s1.pendingChoice?.options?.join("／")}）`)
+        act(s1, "p1", { type: "resolveChoice", option: s1.pendingChoice!.options![mode]! })
+        for (let k = 0; k < 4 && s1.pendingChoice; k++) act(s1, "p1", s1.pendingChoice.options ? { type: "resolveChoice", option: s1.pendingChoice.options[0]! } : { type: "resolveChoice", instanceId: s1.pendingChoice.candidates[0]! })
+        assert(s1.players.p1.field.spirits.some((sp) => sp.cardId === "CB04-048") === swaps, `CB04-048 ${mode === 0 ? "疲労（ことで）" : "除外"}を選ぶと入れ替わる＝${swaps}`)
+        assert(s1.players.p1.trashCards.includes("CB04-048") === !swaps, `CB04-048 入れ替わらなければトラッシュへ（${!swaps}）`)
+    }
 
     // 疲労させられる相手スピリット無し・相手トラッシュ2枚 → 除外側を選んで2枚除外＆入れ替わる
     const s2 = setup({ phase: "attack" })

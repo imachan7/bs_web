@@ -3548,6 +3548,7 @@
     "id": "BS24-046-e1",
     "kind": "fieldEvent",
     "event": "ownSpiritDestroyed",
+    "alsoOnVanish": true,
     "levels": [
      1,
      2,
@@ -3639,6 +3640,7 @@
     "id": "BS24-047-e1",
     "kind": "fieldEvent",
     "event": "ownSpiritDestroyed",
+    "alsoOnVanish": true,
     "levels": [
      1,
      2,
