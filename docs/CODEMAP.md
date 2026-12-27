@@ -411,7 +411,9 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `isBeforeBlockWindow`（fn）：ブロック宣言前のフラッシュタイミングか。ブロックされずにライフで受ける場合はその場でバトルが終わるので、
 - `handCardBanned`（fn）：手札のカードを使えない制約（cantUseHandCardsForPid・battleLockWhileBattling の lock:"handCards"）に掛かるか。
 - `tegamotoCardsBanned`（fn）：手元のカードを使用できず、効果も発揮されない制約（G45-32・BS45-X03・Q7426）に掛かるか。
-- `magicUseWindowDenial`（fn）：useWindow:"beforeBlock" のマジックを、いまの場面で使えるか。使えないなら理由
+- `magicCastRestrictionDenial`（fn）：kind:"castRestriction" の使用時間帯制限（F47-35：BSC32-010・BSC32-040 等）。手札使用・効果使用のどちらからも呼ぶ
+- `magicMustPayOriginalCost`（fn）：「本来のコストを支払わなければ使用できない」（F47-35：BSC32-010・BSC32-040）。無償化・ソウルコア1個支払い・効果による無償使用を止める（通常の軽減は可）
+- `magicUseWindowDenial`（fn）：useWindow:"beforeBlock" および castRestriction のマジックを、いまの場面で使えるか。使えないなら理由
 - `timedPlayerRules`（fn）：このプレイヤーに掛かっている「このターンの間」の制約
 - `timedPlayerRulesWithOwner`（fn）：ownerPid＝その制約を掛けた側（「相手の〜効果を受けない」の判定に使う）
 - `timedBattleContents`（fn）：このバトルの解決方法（比べるもの・勝敗の逆転）
@@ -878,13 +880,20 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `validateSummonOppReserve`（fn）
 - `summonOppReservePayAmount`（fn）：validateSummon と doSummon が同じ値を使う。明示指定があればその値（上限クランプ）、
 
+## shared/rules/payBurst.ts
+
+- `canActivateBurstIgnoringConditionShared`（fn）
+
+## shared/rules/payMoveCards.ts
+
+- `moveCardCandidatesShared`（fn）
+- `moveCardsPayableShared`（fn）
+
 ## shared/rules/payResolve.ts
 
 - `ACTIVATED_PAY_TYPES`（const）：起動能力の pay の cost／then に現れる type（#1529 承認コメントの範囲。sequence は入れ子も含む）
 - `payActionSupportedForShared`（fn）：共有判定でサーバーと同じ答えが出せる形か。hasCounted はサーバーが countEffectCounter を
 - `activatedPayUnsupportedReason`（fn）：起動能力の pay が共有判定の範囲外なら理由を返す（validate の全カード走査用。範囲内なら null）
-- `moveCardCandidatesShared`（fn）
-- `moveCardsPayableShared`（fn）
 - `removeCoresKyokaBonusShared`（fn）
 - `removeCoresAchievableCountForPayShared`（fn）
 - `moveSoulCoreAllowedShared`（fn）
@@ -1874,7 +1883,9 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/bounceGate.ts
 
 - `bounceDenial`（fn）：asEffect：払えるかの判定（pay の CHECKERS）は効果の外で呼ばれるので、「効果による戻し」として聞く
-- `reviveOnReturnStay`（fn）：kind:"reviveOnDestroy".alsoOnReturn（PX13-01〜05）：相手の効果で手札・デッキに戻るとき、
+- `alsoOnReturnCovers`（fn）：alsoOnReturn の値が行き先を含むか（leave＝手札・手元・デッキ、handOrDeck＝手札・デッキだけ。Q17032）
+- `reviveOnReturnStay`（fn）：kind:"reviveOnDestroy".alsoOnReturn：相手の効果で戻るとき、無償・強制（optional でない）のものは
+- `reviveOnReturnToHand`（fn）：kind:"reviveOnDestroy".alsoOnReturn + revived.toHand（BSC33-CP01）：相手の効果でフィールドを離れる（デッキ・手元等へ戻…
 
 ## server/src/logic/bounceRedirectChoice.ts
 
@@ -2053,8 +2064,9 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/deckMillBonus.ts
 
 - `DeckMillSource`（型）
+- `isDeckMillConvertedToExclude`（fn）：G47-23（BS47-X06）：この発生源による相手へのデッキ破棄効果が「相手へのデッキ除外効果」に書き換わるか。
 - `deckMillBonusTotal`（fn）
-- `opponentDeckMillBonus`（fn）：「相手へのデッキ破棄効果」の枚数に足す数の合計（【強化】（青）と deckMillBonus）。相手のデッキを破棄する経路はすべてここを呼ぶ
+- `opponentDeckMillBonus`（fn）：「相手へのデッキ破棄効果」の枚数に足す数の合計（【強化】（青）と deckMillBonus）。相手のデッキを破棄する経路はすべてここを呼ぶ。
 
 ## server/src/logic/deckPolicy.ts
 
@@ -2282,7 +2294,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `resolveAttackEndedZoneFreeSummonInternal`（fn）：再開フレーム attackEndedZoneFreeSummonInternal の解決（actions/destroy.ts のハンドラから呼ぶ）
 - `tryAttackEndedZoneFreeSummon`（fn）：自分のスピリットのアタック終了時（生存しているアタッカー）、手札/トラッシュの「アタック終了時〜召喚する」を確認する（BS34-XX02-1）
 - `ownSummonedHandItems`（fn）：自分の召喚をきっかけにした、手札/トラッシュの「召喚できる」すべて（1枚ずつ列に並ぶ。Q19150・Q11953・Q11959）。
-- `ownKourinStackedHandItems`（fn）：自分のスピリットが《煌臨》したとき、手札/トラッシュの「コストを支払わずに召喚できる」すべて（1枚ずつ列に並ぶ。BS41-060・Q6593）。
+- `ownKourinStackedHandItems`（fn）：自分のスピリットが《煌臨》したとき、手札/トラッシュ/手元の「コストを支払わずに召喚できる」すべて（1枚ずつ列に並ぶ。BS41-060・Q6593・BSC32-006）。
 - `ownBraveSummonedHandKourinItems`（fn）：相手がブレイヴを召喚したとき、手札の「コストを支払わずに召喚できる」すべて（1枚ずつ列に並ぶ。BS41-XX01・Q6643〜Q6647）。
 - `resolveHandKourin`（fn）
 - `resolveHandKourinHandler`（const）
@@ -2586,7 +2598,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `setKyoshuUsed`（fn）
 - `kyoshuAlternativePays`（fn）：【強襲】のコストの代替支払い（kind:"kyoshuAlternativePayGrant"）のうち今有効な付与。
 - `daikyoshuMillBonusTotal`（fn）：このスピリットの【大強襲】で破棄する枚数への加算（kind:"daikyoshuMillBonus"。BS43-RV031-3）。
-- `kyoshuIncludesGrandwalker`（fn）：このスピリットの【強襲】で疲労させる対象に自分の創界神ネクサスも含めるか（kind:"kyoshuIncludeGrandwalker"。BS45-061 Lv2）
+- `kyoshuIncludesGrandwalker`（fn）：このスピリットの【強襲】/【大強襲】/【超強襲】で疲労させる対象に自分の創界神ネクサスも含めるか（kind:"kyoshuIncludeGrandwalker"。BS45-061 …
 
 ## server/src/logic/keywords/myUnit.ts
 
@@ -2712,7 +2724,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/leaveField.ts
 
 - `removeFromField`（fn）：場にいなければ false（何も動かさない）
-- `leaveField`（fn）：抜く → 下のカードを破棄 → [ソウルコア]退避 → 乗っていたコアをリザーブ（coreDest:"trash" ならトラッシュ）へ。この順は既存の各所と同じ。
+- `leaveField`（fn）：抜く → 下のカードを破棄 → [ソウルコア]退避 → 乗っていたコアをリザーブ（coreDest:"trash" ならトラッシュ、オブジェクトなら trashCount 個をトラ…
 
 ## server/src/logic/levelRecheck.ts
 
@@ -2807,6 +2819,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `magicNegateTurnOverride`（fn）：【氷壁】の発揮タイミングの置き換え（BS09-077アイスバーグ）。無ければ undefined
 - `magicNegateExhaustCandidates`（fn）：cost:{exhaustOwn} で疲労させられる自分のスピリット（絞り込みに合い、回復状態で、コスト疲労が止められていないもの）
 - `magicNegateOptions`（fn）：確認の選択肢。exhaustOwn のときは疲労させる1体ごとに分ける（持ち主が選ぶ）
+- `HandUseNegateKind`（型）
 - `findMagicNegateSource`（fn）
 - `payMagicNegate`（fn）：無効化のコストを支払い、ログを残す。呼び出し側はこのあとマジックの効果を解決しない
 - `HandAccelMagicNegate`（型）
@@ -2816,6 +2829,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `findHandKourinMagicNegate`（fn）：相手がマジックカードを使用したとき、効果発揮前に手札から《煌臨》して無効にできるカード（BS43-RVX06-2）を探す。
 - `executeHandKourinMagicNegate`（fn）：手札のカードを重ねてマジックを無効にする。重ねられなければ false（呼び出し側は通常どおり解決する）
 - `chosenExhaustPayer`（fn）：確認の答えから、exhaustOwn で疲労させる個体を引く。exhaustOwn でなければ undefined、
+- `HandUseResume`（型）
+- `tryOfferHandUseNegate`（fn）：G47-26（BS47-X09 Lv1-2）：マジック・【アクセル】以外の手札使用（《煌臨》・【神速】・手札誘発召喚・手札破棄ライフガード）の
 - `applyMagicNegateChoice`（fn）：pendingChoice（無効化の確認）で「無効にする」が選ばれたときの後処理。
 - `declineMagicNegateChoice`（fn）：pendingChoice（無効化の確認）で「無効にしない」が選ばれたときの後処理。中断していた解決を続ける
 
@@ -3053,6 +3068,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `payDiscardUnderOne`（fn）
 - `canPayVoidOneToSelf`（fn）：cost.voidOneToSelf の支払い可否と支払い本体（revive.ts と bounceStayChoice.ts で共用）
 - `payVoidOneToSelf`（fn）
+- `placeVoidCoresOnRevived`（fn）：alsoVoidCoreToRevived（F47-25・SD47-003-2）：残した個体にボイドからコアを置く。
 - `canPayVoidOneToLife`（fn）：cost.voidOneToLife の支払い可否と支払い本体（BS44-052-2）
 - `payVoidOneToLife`（fn）
 - `canPayTrashNonSoulOneToLife`（fn）：cost.trashNonSoulOneToLife の支払い可否と支払い本体（F46-8・BS46-018-2）

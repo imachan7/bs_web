@@ -69,7 +69,7 @@ interface RuleDef {
 
 // 括弧内の定型注釈（例: (この効果は手札から使用できる)）を落とす
 function stripReminderParens(text: string): string {
-    return text.replace(/[（(][^）)\n]*(?:手札から使用できる|この効果はターンに|シンボルがあるとき|トラッシュに置く|ライフが減ったとき|発動できる)[^）)\n]*[）)]/g, (m) =>
+    return text.replace(/[（(][^）)\n]*(?:手札から使用できる|この効果はターンに|シンボルがあるとき|トラッシュに置く|ライフが減ったとき|発動できる|フィールドを離れるとき破棄する)[^）)\n]*[）)]/g, (m) =>
         m.includes("この効果はターンに1回しか使えない") ? m : ""
     )
 }
@@ -651,6 +651,21 @@ const RULES: RuleDef[] = [
         },
     },
     {
+        name: "also-on-return-scope",
+        label: "「フィールドを離れるとき」は alsoOnReturn:\"leave\"（手元も含む。Q17032）、「手札かデッキに戻るとき」は \"handOrDeck\"（手元を含まない）",
+        pattern: /フィールドを離れるとき|手札かデッキに戻るとき/,
+        check: (_block, sentence, entries) => {
+            const expected = sentence.includes("フィールドを離れるとき") ? "leave" : "handOrDeck"
+            for (const e of entries) {
+                if (e.kind !== "reviveOnDestroy" || !("alsoOnReturn" in e)) continue
+                if (e.alsoOnReturn !== expected) {
+                    return { entryId: e.id, detail: `「${expected === "leave" ? "フィールドを離れるとき" : "手札かデッキに戻るとき"}」なのに alsoOnReturn が ${JSON.stringify(e.alsoOnReturn)}（"${expected}" のはず）` }
+                }
+            }
+            return null
+        },
+    },
+    {
         name: "burst-also-on-kourin",
         label: "「召喚/煌臨時』発揮後」のバーストに alsoOnKourin:true があるか",
         pattern: /召喚\/煌臨時』発揮後/,
@@ -696,7 +711,8 @@ const RULES: RuleDef[] = [
         label: "「コア（合計）N個は、リザーブではなくトラッシュ/ボイドに置かれる」に leavingCoresPartial（count・dest・scope）があるか（C-20）",
         pattern: /コア(合計)?(\d+)個は、リザーブではなく(トラッシュ|ボイド)に置かれる/,
         check: (_block, sentence, entries) => {
-            const m = sentence.match(/コア(合計)?(\d+)個は、リザーブではなく(トラッシュ|ボイド)に置かれる/)
+            // 「この効果で戻した〜」は戻す効果そのものの指定（return の coresToTrash:N。BSC33-013）
+            const m = /この効果で戻した/.test(sentence) ? null : sentence.match(/コア(合計)?(\d+)個は、リザーブではなく(トラッシュ|ボイド)に置かれる/)
             if (!m) return null
             const scope = m[1] ? "perBatch" : "perSpirit"
             const count = Number(m[2])

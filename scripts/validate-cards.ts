@@ -1706,7 +1706,8 @@ function checkKeywordEntryAxes(c: CardData, add: (cardId: string, message: strin
         if (obj.kind === "keywordGrant" && typeof obj.keyword === "string") {
             // 付与の形（ラベルだけで効くか）は KEYWORD_GRANT_FORMS の検査が見る。ここは軸だけ
             const spec = KEYWORD_GRANT_AXES[obj.keyword as keyof typeof KEYWORD_GRANT_AXES]
-            checkAxes(`${String(obj.id ?? "keywordGrant")}（kind:"keywordGrant"）`, obj.keyword, obj, KEYWORD_GRANT_COMMON_AXES, spec, true)
+            const common = c.nexusKind === "grandwalker" ? [...KEYWORD_GRANT_COMMON_AXES, "ability"] : KEYWORD_GRANT_COMMON_AXES
+            checkAxes(`${String(obj.id ?? "keywordGrant")}（kind:"keywordGrant"）`, obj.keyword, obj, common, spec, true)
         }
         if (obj.type === "keyword" && typeof obj.keyword === "string") {
             const spec = TIMED_KEYWORD_AXES[obj.keyword as keyof typeof TIMED_KEYWORD_AXES]
@@ -1735,7 +1736,7 @@ function checkReviveOnDestroyAxes(c: CardData, add: (cardId: string, message: st
             if (scopeAxes === undefined) {
                 add(c.cardId, `${where} の scope:"${String(obj.scope)}" は未知の scope（読み手の経路が無い）`)
             } else {
-                const allowed = new Set([...scopeAxes, "id", "kind", "levels", "scope", "when", "cost", "revived"])
+                const allowed = new Set([...scopeAxes, "id", "kind", "ability", "levels", "scope", "when", "cost", "revived"])
                 for (const key of Object.keys(obj)) {
                     if (!allowed.has(key)) {
                         add(c.cardId, `${where} の ${key} は scope:"${scope}" には書けない軸（読み手が読まず、制限が無言で消える／無視される）`)
@@ -1748,8 +1749,22 @@ function checkReviveOnDestroyAxes(c: CardData, add: (cardId: string, message: st
                 }
                 // まとめて残すときの支払いは revivePickMany.ts だけが払う。書けるコストはそこにあるものだけ（12-25 に手札の破棄が払われていなかった）
                 if ("reviveGroupAll" in obj) {
-                    const unpaid = Object.keys((obj.cost ?? {}) as Record<string, unknown>).filter((k) => k !== "opponentMillCount" && k !== "handDiscardOne")
+                    const unpaid = Object.keys((obj.cost ?? {}) as Record<string, unknown>).filter((k) => k !== "opponentMillCount" && k !== "handDiscardOne" && k !== "fieldOrReserveOneToTrash")
                     if (unpaid.length > 0) add(c.cardId, `${where} の reviveGroupAll は cost の ${unpaid.join("・")} を払わない（revivePickMany.ts に支払いを足してから使う）`)
+                }
+                // alsoOnReturn は行き先の範囲を必須の値で書く（leave＝手札・手元・デッキ、handOrDeck＝手札・デッキ。Q17032）
+                if ("alsoOnReturn" in obj && obj.alsoOnReturn !== "leave" && obj.alsoOnReturn !== "handOrDeck") {
+                    add(c.cardId, `${where} の alsoOnReturn は "leave" / "handOrDeck" で書くこと（${JSON.stringify(obj.alsoOnReturn)}）`)
+                }
+                // F47-25：alsoVoidCoreToRevived は場に残る形だけ（手札・手元・バーストへ行く形では置く先が無い）
+                if ("alsoVoidCoreToRevived" in obj) {
+                    const revivedKeys = Object.keys((obj.revived ?? {}) as Record<string, unknown>)
+                    if (!(revivedKeys.length === 1 && (revivedKeys[0] === "rested" || revivedKeys[0] === "keepState"))) {
+                        add(c.cardId, `${where} の alsoVoidCoreToRevived は revived が {rested} / {keepState} のときだけ書ける`)
+                    }
+                    if (typeof obj.alsoVoidCoreToRevived !== "number" || obj.alsoVoidCoreToRevived < 1) {
+                        add(c.cardId, `${where} の alsoVoidCoreToRevived は1以上の数で書くこと`)
+                    }
                 }
                 if ("returnOnly" in obj && !("alsoOnReturn" in obj)) {
                     add(c.cardId, `${where} の returnOnly は alsoOnReturn と併用しないと読まれない（死に軸）`)

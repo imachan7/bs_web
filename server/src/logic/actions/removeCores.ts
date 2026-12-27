@@ -387,7 +387,10 @@ function noteEmptied(ctx: ActionCtx, pid: PlayerId, inst: CardInstance, before: 
     if (pid !== owner && srcType !== undefined && state.coresEmptiedNotifiedPid !== owner) {
         // 効果1回の解決につき1回（印は一番外側の効果を解決し終えた時点で消える。EffectModules の resolveAction）
         state.coresEmptiedNotifiedPid = owner
-        fireFieldEventTriggers(state, owner, "opponentSpiritCoresEmptied", { pid, inst }, undefined, undefined, undefined, { causeType: srcType })
+        fireFieldEventTriggers(state, owner, "opponentSpiritCoresEmptied", { pid, inst }, undefined, undefined, undefined, {
+            causeType: srcType,
+            ...(ctx.srcExtraTypes !== undefined ? { causeExtraTypes: ctx.srcExtraTypes } : {}),
+        })
     }
 }
 

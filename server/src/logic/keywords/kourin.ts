@@ -13,6 +13,7 @@ import { judgeKourinSoul } from "../../../../shared/rules/kourinSoul"
 import { matchesTarget } from "../../../../shared/rules/targetFilter"
 import { matchesPick } from "../actions/revealAction"
 import { applyFuuin, fuuinDenial } from "./fuuinGate"
+import { tryOfferHandUseNegate } from "../magic/negate"
 import { emitEvent, eventBurstsFrame, fireEventBursts, resolveAction } from "../EffectModules"
 import { KOURIN_MODE_AS_PRINTED } from "../../types/kourin"
 import type { CardInstance, EventBurstCheck, GameState, KourinMode, PlayerId, ResumeFrame, StackedOntoInfo, SummonTail } from "../../type"
@@ -370,10 +371,23 @@ export function doKourinByMode(
     targetInstanceId: string,
     mode: KourinMode,
     passFlash: (state: GameState, pid: PlayerId) => void,
+    skipHandUseNegate?: true,
 ): "done" | "pending" | "failed" {
     if (!kourinCardInZone(state, pid, kourinCardId, mode)) return "failed"
     const checked = kourinCheckCard(state, pid, kourinCardId, mode, targetInstanceId)
     if (typeof checked === "string") return "failed"
+
+    // G47-26（BS47-X09 Lv1-2）：手札からの《煌臨》は「《煌臨》するとき」効果・ソウルコア移動より前に無効にできる（Q22950・Q22956）
+    if (mode.from === "hand" && skipHandUseNegate !== true) {
+        const res = tryOfferHandUseNegate(state, pid, kourinCardId, {
+            kind: "kourin",
+            targetInstanceId,
+            mode,
+            passFlash: state.isFlashTiming,
+        })
+        if (res === "asked") return "pending"
+        if (res === "negated") return "done"
+    }
 
     const target = checked.candidates.find((s) => s.instanceId === targetInstanceId)!
     noteCoverage(checked.effect, "kourin")
@@ -381,7 +395,10 @@ export function doKourinByMode(
     // 「《煌臨》で重ねるとき」は対象・条件確認の後、[ソウルコア]を置く前に解決する
     // （Q1086・Q1058・Q6411。BS40-018-2・030-2・061-2）。選択待ちになったら
     // kourinStackInternal で重ねる手順を再開する（その回の重ね方も一緒に運ぶ）
-    fireFieldEventTriggers(state, pid, "ownKourinStacking", { pid, inst: target }, undefined, undefined, undefined, { kourinCardId })
+    fireFieldEventTriggers(state, pid, "ownKourinStacking", { pid, inst: target }, undefined, undefined, undefined, {
+        kourinCardId,
+        kourinKind: checked.effect.kourinKind === "normal" ? "normal" : "god",
+    })
     if (state.winner) return "done"
     if (state.pendingChoice) {
         pushResumeFrames(state, [

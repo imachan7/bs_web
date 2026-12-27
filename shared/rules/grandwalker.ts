@@ -223,8 +223,10 @@ export function grandwalkerTakeableCores(board: Board, gwOwner: PlayerId, gw: Ca
 }
 
 // 創界神ネクサス1つが GrandwalkerPick に合うか。色・系統・カード名・Lv は場の今の値で見る。離れる待機中は外す
-export function matchesGrandwalker(board: Board, gwPid: PlayerId, inst: CardInstance, pick: GrandwalkerPick): boolean {
+export function matchesGrandwalker(board: Board, gwPid: PlayerId, inst: CardInstance, pick: GrandwalkerPick, self?: CardInstance | null): boolean {
     if (isWaiting(inst)) return false
+    if (pick.self === true && (self == null || inst.instanceId !== self.instanceId)) return false
+    if (pick.excludeSelf === true && self != null && inst.instanceId === self.instanceId) return false
     if (pick.eventTarget === true) return false
     if (pick.instanceIn !== undefined && !pick.instanceIn.includes(inst.instanceId)) return false
     const colors = instColors(inst)
@@ -241,13 +243,13 @@ export function matchesGrandwalker(board: Board, gwPid: PlayerId, inst: CardInst
 }
 
 // 置く・使う・数える・いるの全部が読む共通の絞り込み
-export function matchingGrandwalkers(board: Board, pid: PlayerId, pick: GrandwalkerPick): { pid: PlayerId; inst: CardInstance }[] {
+export function matchingGrandwalkers(board: Board, pid: PlayerId, pick: GrandwalkerPick, self?: CardInstance | null): { pid: PlayerId; inst: CardInstance }[] {
     const opp: PlayerId = pid === "p1" ? "p2" : "p1"
     const pids: PlayerId[] = pick.side === "own" ? [pid] : pick.side === "opponent" ? [opp] : [pid, opp]
     const out: { pid: PlayerId; inst: CardInstance }[] = []
     for (const p of pids) {
         for (const inst of board.players[p].field.grandwalkers) {
-            if (matchesGrandwalker(board, p, inst, pick)) out.push({ pid: p, inst })
+            if (matchesGrandwalker(board, p, inst, pick, self)) out.push({ pid: p, inst })
         }
     }
     return out

@@ -7,7 +7,8 @@ import { coreRemovalAllowed } from "../coreGate"
 import { entryActive } from "../../../../shared/rules/effectStop"
 import { noteCoverage, noteKeyword } from "../../../../shared/coverage"
 import type { CardData, CardInstance, PendingChoice, EffectDef, GameState, PlayerId } from "../../type"
-import { currentLevel, findInstanceAnywhere, getCard, log, opponentOf, pushResumeFrames } from "../GameState"
+import { currentLevel, findInstanceAnywhere, getCard, log, opponentOf, pushResumeFrames, suspend } from "../GameState"
+import { grandwalkerTakeableCores, nexusKindRules } from "../../../../shared/rules/grandwalker"
 import { accelEffectiveColors, findAccelFreeGrant, handAbilityEffectiveCost, magicEffectiveColors } from "../../../../shared/cost"
 import { accelOf, effectSources, handCardBanned, instHasStaticKeyword, isVirtualSource, battlers, matchesTarget, zoneSpiritEffectsDisabled } from "../../../../shared/rules"
 import { kourinOriginPayable } from "../../../../shared/rules/kourinOrigin"
@@ -19,7 +20,8 @@ import { kourinCheckCard } from "../../../../shared/rules/kourin"
 import { beginMagicUse, finishMagicUseOrDefer } from "./inUse"
 import { resolveMagicEffects } from "./resolve"
 import { bindMagicUseId, runMagicUsedTriggers } from "./usedTriggers"
-import { passFlashPriority } from "../GameEngine"
+import { doSummon, passFlashPriority } from "../GameEngine"
+import { applyHandFreeSummon } from "../handFreeSummon"
 import { isOnceUsed, markOnceUsed } from "../oncePerTurn"
 import { moveSoulCore, moveSoulCoreAllowed, soulCoreLeavesField, wouldDeplete } from "../soulCore"
 import { checkExhaustOnCoreChange } from "../state/exhaust"
@@ -89,11 +91,13 @@ export function magicNegateOptions(found: {
     return ["無効にする"]
 }
 
+export type HandUseNegateKind = "magic" | "accel" | "kourin" | "shinsoku" | "handFreeSummon" | "handDiscardEffect"
+
 export function findMagicNegateSource(
     state: GameState,
     casterPid: PlayerId,
     card: CardData,
-    opts?: { forBurst?: true; forAccel?: true },
+    opts?: { forBurst?: true; forAccel?: true; fromHand?: boolean; forHandUse?: HandUseNegateKind },
 ): {
     pid: PlayerId
     inst: CardInstance
@@ -101,8 +105,9 @@ export function findMagicNegateSource(
     nexusPayer?: CardInstance
     exhaustCandidates?: CardInstance[]
 } | null {
+    const handUseKind: HandUseNegateKind | "burst" = opts?.forBurst ? "burst" : opts?.forHandUse ?? (opts?.forAccel ? "accel" : "magic")
     // マジック効果自体が相手の効果を受けないカード（BS45-051・Q7371）は無効化されない
-    if (!opts?.forBurst && !opts?.forAccel && cardSelfProtectsMagicUse(card.cardId)) return null
+    if (handUseKind === "magic" && cardSelfProtectsMagicUse(card.cardId)) return null
     const defenderPid = opponentOf(casterPid)
     // 【氷壁】限定の支払い代替・タイミング置換（BS09-062ノルンの泉／BS09-077アイスバーグ）
     const nexusPayer = magicNegateNexusPayer(state, defenderPid)
@@ -119,8 +124,14 @@ export function findMagicNegateSource(
             ...(inst.grantedMagicNegate ?? []),
         ]
         for (const effect of entries) {
-            if (opts?.forBurst && !effect.alsoBurst) continue
-            if (opts?.forAccel && !effect.alsoAccel) continue
+            if (effect.anyHandCardUse === true) {
+                // G47-26（BS47-X09）：相手が手札のカードを使用したときのみ。手元・トラッシュ・バースト/【Uハンド】は対象外（Q22950〜Q22952）
+                if (opts?.fromHand !== true || handUseKind === "burst") continue
+            } else {
+                if (handUseKind === "burst" && !effect.alsoBurst) continue
+                if (handUseKind === "accel" && !effect.alsoAccel) continue
+                if (handUseKind !== "magic" && handUseKind !== "burst" && handUseKind !== "accel") continue
+            }
             if (!entryActive(state, defenderPid, inst, effect, level)) continue
             // 『このスピリットのアタック時』見出しの下（BSC30-003）：このスピリットがアタックしている間だけ
             if (effect.during === "selfAttacking" && state.battle?.attackerInstanceId !== inst.instanceId) continue
@@ -149,7 +160,11 @@ export function findMagicNegateSource(
             } else if ("exhaustSelf" in effect.cost) {
                 if (!payer && (inst.isRested || costExhaustLocked(state, defenderPid, inst))) continue
             } else if ("selfCoresToVoid" in effect.cost) {
-                if (inst.cores < effect.cost.selfCoresToVoid || coreRemovalAllowed(state, { ownerPid: defenderPid, target: inst, amount: effect.cost.selfCoresToVoid, cause: "cost", actorPid: defenderPid }) < effect.cost.selfCoresToVoid) continue
+                const need = effect.cost.selfCoresToVoid
+                const payable = nexusKindRules(inst.cardId).coresMovable
+                    ? Math.min(inst.cores, coreRemovalAllowed(state, { ownerPid: defenderPid, target: inst, amount: need, cause: "cost", actorPid: defenderPid }))
+                    : grandwalkerTakeableCores(state, defenderPid, inst, "void", defenderPid)
+                if (payable < need) continue
             } else if ("selfCoresToTrash" in effect.cost) {
                 if (inst.cores < effect.cost.selfCoresToTrash || coreRemovalAllowed(state, { ownerPid: defenderPid, target: inst, amount: effect.cost.selfCoresToTrash, cause: "cost", actorPid: defenderPid }) < effect.cost.selfCoresToTrash) continue
             } else if ("moveSoulCore" in effect.cost) {
@@ -448,6 +463,170 @@ export function chosenExhaustPayer(
     return picked?.instanceId ?? null
 }
 
+export type HandUseResume = NonNullable<NonNullable<PendingChoice["magicNegate"]>["handUse"]>
+
+function handUseNegateKindOf(handUse: HandUseResume): HandUseNegateKind {
+    switch (handUse.kind) {
+        case "kourin":
+            return "kourin"
+        case "shinsoku":
+            return "shinsoku"
+        case "handFreeSummon":
+            return "handFreeSummon"
+        case "tegamotoLifeGuard":
+            return "handDiscardEffect"
+        default: {
+            const _exhaustive: never = handUse
+            throw new Error(`未知の handUse 種別: ${JSON.stringify(_exhaustive)}`)
+        }
+    }
+}
+
+// Q22949・Q22956：無効にされた手札カードは手札に残らず、効果を発揮せずにトラッシュに置かれる
+function discardNegatedHandCard(state: GameState, casterPid: PlayerId, cardId: string, preferredIndex?: number): void {
+    const player = state.players[casterPid]
+    const idx =
+        preferredIndex !== undefined && player.hand[preferredIndex] === cardId
+            ? preferredIndex
+            : player.hand.indexOf(cardId)
+    if (idx < 0) return
+    player.hand.splice(idx, 1)
+    player.trashCards.push(cardId)
+    queueHandReduced(state, casterPid, 1)
+    log(state, `${player.name}の${getCard(cardId).name}は効果を発揮せずにトラッシュに置かれた。`)
+}
+
+function resumeHandUseAfterDecline(state: GameState, casterPid: PlayerId, cardId: string, handUse: HandUseResume): void {
+    switch (handUse.kind) {
+        case "kourin": {
+            const passFn = handUse.passFlash ? passFlashPriority : () => {}
+            doKourinByMode(state, casterPid, cardId, handUse.targetInstanceId, handUse.mode, passFn, true)
+            return
+        }
+        case "shinsoku": {
+            doSummon(
+                state,
+                casterPid,
+                handUse.handIndex,
+                handUse.paySources,
+                handUse.level,
+                handUse.substituteInstanceId,
+                handUse.discardHandIndices,
+                handUse.braveTargetInstanceId,
+                handUse.altSummonNexusInstanceIds,
+                handUse.shinsokuAssistInstanceIds,
+                handUse.exReductionTrashIndices,
+                handUse.paySoulCoreFromReserve,
+                handUse.placeSoulCoreFromReserve,
+                handUse.sokuFreeChoice,
+                handUse.extraDiscardHandIndices,
+                handUse.payOffInstanceId,
+                handUse.fromTegamoto,
+                handUse.cores,
+                handUse.millDeckCount,
+                undefined,
+                handUse.oppReserveCores,
+                handUse.useOptionalCost,
+                handUse.modeArg,
+                undefined,
+                undefined,
+                undefined,
+                undefined,
+                true,
+            )
+            return
+        }
+        case "handFreeSummon": {
+            applyHandFreeSummon(state, handUse.info, true)
+            return
+        }
+        case "tegamotoLifeGuard": {
+            state.handUseNegateDeclined = { pid: casterPid, cardId, label: handUse.candidateLabel }
+            pushResumeHandLifeGuard(state, handUse)
+            return
+        }
+        default: {
+            const _exhaustive: never = handUse
+            throw new Error(`未知の handUse 種別: ${JSON.stringify(_exhaustive)}`)
+        }
+    }
+}
+
+function pushResumeHandLifeGuard(state: GameState, handUse: Extract<HandUseResume, { kind: "tegamotoLifeGuard" }>): void {
+    if (handUse.cause === "effect" && handUse.effectAction !== undefined && handUse.actorPid !== undefined) {
+        const { tegamotoGuardDecided: _d, ...rest } = handUse.effectAction
+        pushResumeFrames(state, [
+            {
+                kind: "action",
+                actorPid: handUse.actorPid,
+                selfInstanceId: handUse.selfInstanceId ?? null,
+                action: {
+                    ...rest,
+                    ...(handUse.usedExcludeRecordIds.length > 0 ? { lifeGuardUsedExcludeRecordIds: [...handUse.usedExcludeRecordIds] } : {}),
+                } as typeof handUse.effectAction,
+            },
+        ])
+    } else if (handUse.cause === "attack" && handUse.attackerPid !== undefined && handUse.attackerInstanceId !== undefined) {
+        pushResumeFrames(state, [
+            {
+                kind: "action",
+                actorPid: handUse.attackerPid,
+                selfInstanceId: null,
+                action: {
+                    type: "applyAttackLifeDamageGuardInternal",
+                    attackerPid: handUse.attackerPid,
+                    attackerInstanceId: handUse.attackerInstanceId,
+                    ...(handUse.usedExcludeRecordIds.length > 0 ? { usedExcludeRecordIds: [...handUse.usedExcludeRecordIds] } : {}),
+                },
+            },
+        ])
+    }
+}
+
+// G47-26（BS47-X09 Lv1-2）：マジック・【アクセル】以外の手札使用（《煌臨》・【神速】・手札誘発召喚・手札破棄ライフガード）の
+// 効果発揮前／コスト支払い前に割り込む共通入口。既存の magicNegate 確認口をそのまま使う
+export function tryOfferHandUseNegate(
+    state: GameState,
+    casterPid: PlayerId,
+    cardId: string,
+    handUse: HandUseResume,
+    preferredHandIndex?: number,
+): "negated" | "asked" | "none" {
+    const card = getCard(cardId)
+    const negate = findMagicNegateSource(state, casterPid, card, { forHandUse: handUseNegateKindOf(handUse), fromHand: true })
+    if (!negate) return "none"
+    if (state.interactiveTargets) {
+        suspend(state, {
+            pid: negate.pid,
+            kind: "option",
+            prompt: `${getCard(negate.inst.cardId).name}：${card.name}の効果を無効にしますか？`,
+            candidates: [],
+            options: magicNegateOptions(negate),
+            optional: true,
+            confirm: true,
+            magicNegate: {
+                casterPid,
+                cardId,
+                timing: "flash",
+                targetInstanceId: undefined,
+                source: { from: "field", instanceId: negate.inst.instanceId },
+                paidCost: false,
+                triggers: { own: [], opponent: [] },
+                fromHand: true,
+                handUse,
+            },
+            action: { type: "noop" },
+            selfInstanceId: negate.inst.instanceId,
+        })
+        return "asked"
+    }
+    payMagicNegate(state, negate, card)
+    discardNegatedHandCard(state, casterPid, cardId, preferredHandIndex)
+    if (handUse.kind === "shinsoku") passFlashPriority(state, casterPid)
+    if (handUse.kind === "kourin" && handUse.passFlash) passFlashPriority(state, casterPid)
+    return "negated"
+}
+
 // pendingChoice（無効化の確認）で「無効にする」が選ばれたときの後処理。
 // GameEngine.doResolveChoice から呼ぶ
 export function applyMagicNegateChoice(
@@ -456,8 +635,30 @@ export function applyMagicNegateChoice(
     chosenOption?: string,
 ): void {
     const card = getCard(info.cardId)
+    if (info.handUse !== undefined) {
+        const found = findMagicNegateSource(state, info.casterPid, card, {
+            forHandUse: handUseNegateKindOf(info.handUse),
+            fromHand: true,
+        })
+        const exhaustPayer = found ? chosenExhaustPayer(found, chosenOption) : null
+        if (!found || info.source.from !== "field" || found.inst.instanceId !== info.source.instanceId || exhaustPayer === null) {
+            resumeHandUseAfterDecline(state, info.casterPid, info.cardId, info.handUse)
+            return
+        }
+        payMagicNegate(state, found, card, exhaustPayer)
+        discardNegatedHandCard(
+            state,
+            info.casterPid,
+            info.cardId,
+            info.handUse.kind === "shinsoku" ? info.handUse.handIndex : undefined,
+        )
+        if (info.handUse.kind === "shinsoku") passFlashPriority(state, info.casterPid)
+        else if (info.handUse.kind === "kourin" && info.handUse.passFlash) passFlashPriority(state, info.casterPid)
+        else if (info.handUse.kind === "tegamotoLifeGuard") pushResumeHandLifeGuard(state, info.handUse)
+        return
+    }
     if (info.accel !== undefined) {
-        const found = findMagicNegateSource(state, info.casterPid, card, { forAccel: true })
+        const found = findMagicNegateSource(state, info.casterPid, card, { forAccel: true, ...(info.fromHand ? { fromHand: true } : {}) })
         const exhaustPayer = found ? chosenExhaustPayer(found, chosenOption) : null
         if (!found || info.source.from !== "field" || found.inst.instanceId !== info.source.instanceId || exhaustPayer === null) {
             resumeAccelEffect(state, info)
@@ -510,7 +711,7 @@ export function applyMagicNegateChoice(
         runMagicUsedTriggers(state, info.casterPid, card, info.triggers, undefined, info.soulCoreTrashed)
         return
     }
-    const found = findMagicNegateSource(state, info.casterPid, card)
+    const found = findMagicNegateSource(state, info.casterPid, card, { ...(info.fromHand ? { fromHand: true } : {}) })
     const exhaustPayer = found ? chosenExhaustPayer(found, chosenOption) : null
     // 確認を出したあとに盤面が変わってコストを払えなくなった場合は、無効化せず通常どおり解決する
     if (!found || found.inst.instanceId !== info.source.instanceId || exhaustPayer === null) {
@@ -547,6 +748,10 @@ export function declineMagicNegateChoice(
     state: GameState,
     info: NonNullable<PendingChoice["magicNegate"]>,
 ): void {
+    if (info.handUse !== undefined) {
+        resumeHandUseAfterDecline(state, info.casterPid, info.cardId, info.handUse)
+        return
+    }
     if (info.accel !== undefined) {
         resumeAccelEffect(state, info)
         return

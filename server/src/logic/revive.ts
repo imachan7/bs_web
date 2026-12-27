@@ -60,7 +60,7 @@ import { ownFieldSymbolColors } from "../../../shared/cost"
 import { cardHasColor, cardHasFamily, cardIsType, canDiscardHand, handImmuneFor, hostsOf, effectActiveAtLevel, effectiveBp, effectSources, hasArmorAgainst, hasHeavyArmorAgainst, spiritHasKeyword, isVirtualSource, matchesFamilyFilter, ownFieldOnlyColor, activeConstraintsWithSource, battlers, instColors, isMagicCard, effectSourceTypeMatches, boardResistanceAgainst, timedPlayerRules } from "../../../shared/rules"
 import { canExhaustNexus, exhaustSpirit, summonFreeFromHandIndex, countEffectCounter } from "./EffectModules"
 import { unpayableReason } from "./actions/pay"
-import { applyHandDiscardMany, canPayDiscardUnderOne, canPayHandDiscardMany, canPayTrashNonSoulOneToLife, canPayVoidOneToLife, canPayVoidOneToSelf, payDiscardUnderOne, payTrashNonSoulOneToLife, payVoidOneToLife, payVoidOneToSelf, runReviveThen, startRevivePayAction, startReviveSummonSpiritFromHand, summonSpiritFromHandCandidates } from "./reviveCostHelpers"
+import { applyHandDiscardMany, canPayDiscardUnderOne, canPayHandDiscardMany, canPayTrashNonSoulOneToLife, canPayVoidOneToLife, canPayVoidOneToSelf, payDiscardUnderOne, payTrashNonSoulOneToLife, payVoidOneToLife, payVoidOneToSelf, placeVoidCoresOnRevived, runReviveThen, startRevivePayAction, startReviveSummonSpiritFromHand, summonSpiritFromHandCandidates } from "./reviveCostHelpers"
 
 // 「破壊される代わりに復活**できる**」の確認を保留リストへ積む。
 // 破壊はこの時点では行わない（対象は場に残ったまま）。承認・拒否は handleAction の末尾で確認したあと、
@@ -560,6 +560,7 @@ function tryReviveOnDestroy(
               : context?.vanishedByOpponent !== true && inst.waiting?.kind !== "vanish"
 
     const matchesWhen = (when: {
+        byEffect?: boolean
         byOpponentEffect?: boolean
         byOpponent?: boolean
         byBattleVsArmorColor?: boolean
@@ -574,6 +575,11 @@ function tryReviveOnDestroy(
         refreshedAtDestroy?: boolean
     }): boolean => {
         if (when.refreshedAtDestroy && inst.isRested) return false
+        if (when.byEffect) {
+            // バトル／一騎打のBP比べによる破壊は「効果」ではない（C-5・BSC32-017：自分・相手を問わず効果での破壊のみ）
+            if (context?.battle !== undefined || context?.bpCompare === true) return false
+            if (context?.sourcePid === undefined) return false
+        }
         if (when.byOpponentEffect) {
             // バトル／一騎打のBP比べによる破壊は「効果」ではない（BS19-X05・Q972。効果による破壊だけに効く）
             if (context?.battle !== undefined || context?.bpCompare === true) return false
@@ -1457,7 +1463,8 @@ function tryReviveOnDestroy(
         if (cost.oneCoreToTrash) return inst.cores <= 0 ? "コアが足りない" : null
         if (cost.reserveCoresToTrash !== undefined) return player.reserve < cost.reserveCoresToTrash ? "リザーブのコアが足りない" : null
         if (cost.fieldOrReserveOneToTrash) {
-            const any = player.reserve > 0 || inst.cores >= 2 || [...player.field.spirits, ...player.field.nexuses].some((i) => i.instanceId !== inst.instanceId && i.cores > 0)
+            const removable = (i: CardInstance): boolean => coreRemovalAllowed(state, { ownerPid, target: i, amount: 1, cause: "cost", actorPid: ownerPid }) >= 1
+            const any = player.reserve > 0 || (inst.cores >= 2 && removable(inst)) || [...player.field.spirits, ...player.field.nexuses].some((i) => i.instanceId !== inst.instanceId && i.cores > 0 && removable(i))
             return any ? null : "トラッシュへ置けるコアがない"
         }
         if (cost.handDiscardOne) {
@@ -1928,6 +1935,8 @@ function tryReviveOnDestroy(
                     log(state, `${getCard(source.cardId).name}：ボイドからコア${placed}個を${player.name}のリザーブに置いた。`)
                 }
             }
+            // F47-25：残す個体へボイドからコアを置く（消滅では維持コア割れ判定の前に置く）
+            if (effect.alsoVoidCoreToRevived) placeVoidCoresOnRevived(state, ownerPid, inst, source, effect.alsoVoidCoreToRevived)
             // BS07ブラックリチュアル：場に留める（手札へ戻す）前に破壊時効果を先に発揮させる
             noteCoverage(effect, "reviveOnDestroy")
             const redirected = applyRevived(effect.revived)
@@ -1954,6 +1963,7 @@ function tryReviveOnDestroy(
                 vanishGate(effect) &&
                 !("toHand" in effect.revived && handGainDenial(state, { pid: ownerPid, from: "field", cause: "effect" }))
             ) {
+                if (effect.alsoVoidCoreToRevived) placeVoidCoresOnRevived(state, ownerPid, inst, undefined, effect.alsoVoidCoreToRevived)
                 noteCoverage(effect, "reviveOnDestroy")
                 const redirected = applyRevived(effect.revived)
                 log(

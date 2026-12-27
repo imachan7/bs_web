@@ -1379,8 +1379,9 @@ const setBurstFromHandHandler: ActionHandler<"setBurstFromHand"> = (ctx, action)
         return
     }
     const zone = from
-    const zoneCards = zone === "tegamoto" ? player.tegamoto : zone === "trash" ? player.trashCards : player.hand
-    const zoneLabel = zone === "tegamoto" ? "手元" : zone === "trash" ? "トラッシュ" : "手札"
+    const zoneCards = zone === "revealed" ? (state.revealedCards?.cardIds ?? []) : zone === "tegamoto" ? player.tegamoto : zone === "trash" ? player.trashCards : player.hand
+    const cardZone = zone === "revealed" ? "reveal" : zone
+    const zoneLabel = zone === "revealed" ? "オープンしたカード" : zone === "tegamoto" ? "手元" : zone === "trash" ? "トラッシュ" : "手札"
     const nextAction: Extract<EffectAction, { type: "setBurstFromHand" }> = {
         type: "setBurstFromHand",
         ...(zone !== "hand" ? { from: zone } : {}),
@@ -1410,7 +1411,7 @@ const setBurstFromHandHandler: ActionHandler<"setBurstFromHand"> = (ctx, action)
     }
     if (action.ask === true) {
         requestCardChoice(
-            state, owner, `${sourceName}：セットするバーストを選んでください（セットしない場合はスキップ）`, zone,
+            state, owner, `${sourceName}：セットするバーストを選んでください（セットしない場合はスキップ）`, cardZone,
             candidates.map((c) => c.i), true, nextAction, self, true,
         )
         return
@@ -1421,7 +1422,7 @@ const setBurstFromHandHandler: ActionHandler<"setBurstFromHand"> = (ctx, action)
             owner,
             self,
             `${sourceName}：セットするバーストを選んでください`,
-            zone,
+            cardZone,
             candidates.map((c) => c.i),
             nextAction,
             null,

@@ -1064,6 +1064,7 @@ export function summonFreeFromHandIndex(
         asPaidOriginalCost?: true // 無償召喚を「本来のコストを支払ったものとして」扱う（BS36-X01・Q5935）
         keywordResolvedRecord?: KeywordResolvedRecord // 【進化】【超進化】等の解決完了記録（keywordResolved.ts）
         byEffectActorPid?: PlayerId // 召喚効果の持ち主（相手の効果で自分のカードが召喚される場合。省略時は持ち主本人）
+        ignoreSummonCondition?: true // 召喚条件を無視する（BSC32-026 等）
     },
 ): void {
     const player = state.players[owner]
@@ -1076,19 +1077,23 @@ export function summonFreeFromHandIndex(
     }
     const effectPay: EffectPay = opts?.effectPay ?? (opts?.payCost ? (opts.costOverride !== undefined ? { as: opts.costOverride } : "cost") : "free")
     const isPaid = isEffectPayPaid(effectPay)
-    const denial = summonDenial(state, { pid: owner, cardId, from: zone, cause: "effect", braveTargetInstanceId: opts?.braveTargetInstanceId, ...(isPaid ? { paid: true as const } : {}) })
+    const denial = summonDenial(state, { pid: owner, cardId, from: zone, cause: "effect", braveTargetInstanceId: opts?.braveTargetInstanceId, ...(isPaid ? { paid: true as const } : {}), ...(opts?.ignoreSummonCondition ? { ignoreCondition: true as const } : {}) })
     if (denial) {
         log(state, `${sourceName}：${denial}：${getCard(cardId).name}を召喚できなかった。`)
         return
     }
     const card = getCard(cardId)
-    const payConditionExhaust = paySummonConditionIgnoreByExhaust(state, owner, card, zone, summonConditionExhaustChosenId(opts?.conditionExhaustChoice))
+    const payConditionExhaust =
+        opts?.ignoreSummonCondition === true
+            ? () => {}
+            : paySummonConditionIgnoreByExhaust(state, owner, card, zone, summonConditionExhaustChosenId(opts?.conditionExhaustChoice))
     const payUltimateToll = payEffectUltimateSummonToll(state, owner, card, opts?.ultimateTollChoice)
     // 選択待ち（発生源・合体先）から同じ召喚を再開する action の共通部
     const resumeBase = {
         type: "summonFreeIndexInternal" as const,
         zone,
         index: handIndex,
+        ...(opts?.ignoreSummonCondition ? { ignoreSummonCondition: true as const } : {}),
         ...(skipTensho ? { skipTensho } : {}),
         ...(opts?.skipOnSummon ? { skipOnSummon: true as const } : {}),
         ...(opts?.skipOracle ? { skipOracle: true as const } : {}),
@@ -1136,7 +1141,7 @@ export function summonFreeFromHandIndex(
     if (lifeResHand !== "proceed") return
     // 召喚条件を疲労で無視できる発生源が2つ以上あるときはどれを疲労させるか選ばせる
     // （SD36-005。維持コア・コストの判定より前に聞く）
-    if (opts?.conditionExhaustChoice === undefined) {
+    if (opts?.ignoreSummonCondition !== true && opts?.conditionExhaustChoice === undefined) {
         const asked = askSummonConditionExhaustChoice(state, owner, card, zone, { ...resumeBase, conditionExhaustChoice: "asked" }, null)
         if (asked) return
     }
@@ -1177,6 +1182,7 @@ export function summonFreeFromHandIndex(
             type: "summonFreeIndexInternal" as const,
             zone,
             index: handIndex,
+            ...(opts?.ignoreSummonCondition ? { ignoreSummonCondition: true as const } : {}),
             ...(skipTensho ? { skipTensho } : {}),
             ...(opts?.skipOnSummon ? { skipOnSummon: true as const } : {}),
             ...(opts?.destroyAtBattleEnd ? { destroyAtBattleEnd: true as const } : {}),
@@ -1220,7 +1226,7 @@ export function summonFreeFromHandIndex(
     }
     const fullCost = costAt(millDeckCount)
     const cost = opts?.costPaid ? 0 : fullCost
-    const soulForCond = isPaid && !opts?.costPaid && card.type === "ultimate" && summonConditionIgnoreNeedsSoulCore(state, owner, card, zone, true)
+    const soulForCond = opts?.ignoreSummonCondition !== true && isPaid && !opts?.costPaid && card.type === "ultimate" && summonConditionIgnoreNeedsSoulCore(state, owner, card, zone, true)
     const requireSoul = soulForCond || (isPaid && !opts?.costPaid && opts?.payRequirement === "soulCore")
     if (requireSoul && cost < 1) {
         log(state, `${sourceName}：コストが0のため[ソウルコア]を支払いに使えず、${card.name}を召喚できなかった。`)
@@ -1246,6 +1252,7 @@ export function summonFreeFromHandIndex(
         type: "summonFreeIndexInternal" as const,
         zone,
         index: handIndex,
+        ...(opts?.ignoreSummonCondition ? { ignoreSummonCondition: true as const } : {}),
         ...(skipTensho ? { skipTensho } : {}),
         ...(opts?.skipOnSummon ? { skipOnSummon: true as const } : {}),
         ...(opts?.skipOracle ? { skipOracle: true as const } : {}),

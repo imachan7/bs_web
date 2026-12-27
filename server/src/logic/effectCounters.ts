@@ -178,7 +178,10 @@ export function countEffectCounter(
     if (counter === "lastCores") return lastCoresCount(state)
     if (counter === "lastPlacedCores") return lastPlacedCoresOf(state)
     if (counter === "lastGrandwalkerCores") return lastGrandwalkerCoresOf(state)
-    if (typeof counter === "object" && "grandwalkers" in counter) return matchingGrandwalkers(state, owner, counter.grandwalkers).length
+    if (typeof counter === "object" && "grandwalkers" in counter) {
+        const found = matchingGrandwalkers(state, owner, counter.grandwalkers)
+        return counter.distinctByName ? new Set(found.map((m) => getCard(m.inst.cardId).name)).size : found.length
+    }
     if (typeof counter === "object" && "grandwalkerCores" in counter) return matchingGrandwalkers(state, owner, counter.grandwalkerCores).reduce((sum, m) => sum + m.inst.cores, 0)
     if (counter === "lastEmptiedSpirits") return lastEmptiedSpiritsOf(state)
     if (counter === "lastDrawn") return lastDrawnCount(state)
@@ -309,7 +312,7 @@ export function countEffectCounter(
         const filter = counter.opponentSpirits as unknown as ResolvedTargetFilter
         return countSpiritsWeighted(state, owner, opp, (s) => matchesTarget(state, opp, s, filter), sourceType, filter)
     }
-    if ("opponentHandCards" in counter || "ownTrashCards" in counter || "ownTegamotoCards" in counter || "selfKourinOrigins" in counter || "ownFieldMagics" in counter) {
+    if ("opponentHandCards" in counter || "opponentTrashCards" in counter || "ownTrashCards" in counter || "ownTegamotoCards" in counter || "selfKourinOrigins" in counter || "ownFieldMagics" in counter) {
         return countZoneCards(state, owner, self, counter)
     }
     if ("ownFieldCards" in counter) {

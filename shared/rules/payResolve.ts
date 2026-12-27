@@ -31,11 +31,15 @@ import { kourinOriginPayable } from "./kourinOrigin"
 import { bounceDenial } from "./bounceGate"
 import { grantedZoneNames, matchesPick } from "./cardPick"
 import { refreshBlockedByRule, refreshByEffectDenial } from "./cantRefresh"
+import { canActivateBurstIgnoringConditionShared } from "./payBurst"
+import { moveCardCandidatesShared, moveCardsPayableShared } from "./payMoveCards"
+export { moveCardCandidatesShared, moveCardsPayableShared }
 import {
     canDiscardHand,
     canExhaustNexus,
     coresToOpponentReserveGoToTrash,
     costExhaustLocked,
+    deckMillBlockedByRule,
     grandwalkerCorePlacementBlocked,
     hasGlobalConstraint,
     lifeLossAllowed,
@@ -127,6 +131,8 @@ export const ACTIVATED_PAY_TYPES = [
     "endBattle",
     "extraTurnAfterThis",
     "swapOpponentSteps",
+    "mirrorNextOpponentSteps",
+    "activateBurstIgnoringCondition",
     "negateOpponentEffectsOnOwnOne",
     "returnToBurst",
     "sequence",
@@ -141,6 +147,7 @@ export const ACTIVATED_PAY_TYPES = [
     "returnLastUsedMagicToHand",
     "revealOpen",
     "setBurstFromHand",
+    "skipBpCompare",
     "trashReturnToHandInternal",
 ] as const
 
@@ -178,6 +185,7 @@ function hasCounter(action: EffectAction): boolean {
 // フックで渡す場合だけ true（クライアント・起動 pay の validate では false）
 export function payActionSupportedForShared(action: EffectAction, hasCounted = false): boolean {
     if (!ACTIVATED_PAY_TYPE_SET.has(action.type)) return false
+    if (needsPaidSpirit(action)) return false // 払ったスピリットの値を見る形は、サーバーだけが判定する（X13-17）
     if (!hasCounted && hasCounter(action)) return false
     const filter = (action as { filter?: TargetFilter }).filter
     if (filterHasRecordAxis(filter)) return false
@@ -189,7 +197,7 @@ export function payActionSupportedForShared(action: EffectAction, hasCounted = f
             return head.every((a, i) => {
                 // 同じ sequence の前の処理が記録した対象だけを見る形。候補の有無は前の処理で判定できる
                 if (i > 0 && (a.type === "destroy" || a.type === "placeCores") && a.filter?.lastTarget === true) return true
-                if (i > 0 && a.type === "if" && a.cond !== undefined && "lastTargetMatches" in a.cond) return true
+                if (i > 0 && a.type === "if" && a.cond !== undefined && ("lastTargetMatches" in a.cond || ("count" in a.cond && (a.cond.count === "lastMoved" || a.cond.count === "lastDestroyedCount")))) return true
                 return payActionSupportedForShared(a, hasCounted)
             })
         }
@@ -204,9 +212,8 @@ export function payActionSupportedForShared(action: EffectAction, hasCounted = f
             // 自身の『煌臨時』等を発揮させる形だけ共有で判定する（BS43-008）
             return "trigger" in action && action.ofSelf === true && action.filter === undefined && action.count === undefined
         case "discard":
-            if (action.from === "deck") return false
-            // discardPayableShared は pick を見ない。絞り込みつきの破棄は moveCards（hand→trash）で書く
-            if ("pick" in action && action.pick !== undefined) return false
+            if (action.from === "deck") return (action.asMany === true || action.upTo === true) && action.countCounter === undefined
+            if ("pick" in action && action.pick !== undefined && (action.side !== "own" || pickUnsupported(action.pick))) return false
             if (action.side === "either") return true
             if (action.downToOrLess !== undefined) return action.forcedTargetPid === undefined
             // 相手の手札内容を読む形は Board に無い
@@ -430,9 +437,11 @@ function discardPayableShared(
             if (pid !== owner && visibleHand !== null && visibleHand.some((id) => handCardSelfImmune(board, pid, id))) return false
             return handSizeOf(p) >= 1 && canDiscardHand(board, pid)
         }
+        const pick = "pick" in action ? action.pick : undefined
         const n = visibleHand !== null
             ? visibleHand.filter((id) =>
                 (action.cardTypeFilter === undefined || cardIsType(board, pid, card(id), action.cardTypeFilter)) &&
+                (pick === undefined || matchesPick(id, pick, undefined, undefined, board, owner)) &&
                 !(pid !== owner && !action.random && handCardSelfImmune(board, pid, id)),
             ).length
             : action.cardTypeFilter
@@ -473,174 +482,7 @@ function summonFromHandPayableShared(
     return board.players[owner].reserve - n >= maintain
 }
 
-// ---- moveCards ----
-
-function effectiveFrom(action: MoveCardsAction): MoveCardsAction["from"] | "tegamoto" {
-    return action.pendingZone ?? action.from
-}
-
-function zoneCardsOf(player: BoardPlayer, from: string): string[] {
-    return from === "hand" ? (player.hand ?? []) : from === "tegamoto" ? player.tegamoto : player.trashCards
-}
-
-function sameNameOnFieldShared(board: Board, pid: PlayerId, id: string): boolean {
-    const c = card(id)
-    return battlers(board.players[pid]).some((s) => card(s.cardId).type === c.type && cardNameIs(s, c.name))
-}
-
-export function moveCardCandidatesShared(
-    board: Board,
-    owner: PlayerId,
-    action: MoveCardsAction,
-    targetInstanceId?: string,
-    selfCardId?: string,
-    ctx?: PayJudgeContext,
-): number[] {
-    const zonePid = action.side === "opponent" ? opponentOf(owner) : owner
-    const player = board.players[zonePid]
-    const from = effectiveFrom(action)
-    const zone = zoneCardsOf(player, from)
-    const { name, nameIncludes, ...pickRest } = action.pick ?? {}
-    const nameNeedles = nameIncludes === undefined ? undefined : Array.isArray(nameIncludes) ? nameIncludes : [nameIncludes]
-    const nameOk = (id: string): boolean => {
-        if (name !== undefined) {
-            const granted = grantedZoneNames(board, zonePid, id)
-            const exactHit = (from === "trash" ? trashCardNameMatches(id, name, board, true) : card(id).name === name) || granted.includes(name)
-            if (!exactHit) return false
-        }
-        if (nameNeedles === undefined) return true
-        const granted = grantedZoneNames(board, zonePid, id)
-        return nameNeedles.some((n) => (from === "trash" ? trashCardNameMatches(id, n, board) : card(id).name.includes(n)) || granted.includes(n))
-    }
-    const zoneCardCost = (id: string): number =>
-        from === "hand" || from === "trash" || from === "tegamoto" ? zoneCardCostAs(board, zonePid, card(id), from) ?? card(id).cost : card(id).cost
-    const fchangeAsCostMatches = (id: string): boolean => {
-        if (!(action.dest === "summon" || action.dest === "summonOrPlace") || action.summonedBy !== "fchange") return false
-        const asCost = fchangeCostAs(board, zonePid, id)
-        return asCost !== undefined && matchesPick(id, pickRest, asCost, selfCardId, undefined, undefined, from === "hand" ? "hand" : undefined)
-    }
-    const countedForCondition = ctx?.counted
-        ? (counter: Parameters<NonNullable<PayJudgeContext["counted"]>>[0]) => ctx.counted!(counter, null, 1)
-        : undefined
-    return zone
-        .map((id, j) => ({ id, j }))
-        .filter(
-            ({ id }) =>
-                (matchesPick(id, pickRest, from === "hand" || from === "trash" || from === "tegamoto" ? zoneCardCost(id) : undefined, selfCardId, board, zonePid, from === "hand" ? "hand" : undefined) ||
-                    fchangeAsCostMatches(id)) &&
-                nameOk(id) &&
-                (!action.unlessSameNameOnField || !sameNameOnFieldShared(board, owner, id)) &&
-                (action.dest !== "summon" ||
-                    !summonDenial(
-                        board,
-                        {
-                            pid: owner,
-                            cardId: id,
-                            from: from === "hand" ? "hand" : from === "deck" ? "deck" : from === "tegamoto" ? "tegamoto" : "trash",
-                            cause: "effect",
-                            mayCombine: true,
-                            ...(isEffectPayPaid(action.pay) ? { paid: true as const } : {}),
-                            ...("ignoreSummonCondition" in action && action.ignoreSummonCondition ? { ignoreCondition: true as const } : {}),
-                        },
-                        ctx?.effectSource,
-                        countedForCondition,
-                    )) &&
-                (action.dest !== "placeNexus" || placeDenial(id, isEffectPayPaid(action.pay)) === null) &&
-                (!action.onlyEventCard || id === targetInstanceId) &&
-                (from !== "trash" || !isTrashCardProtected(id, board, zonePid, owner)) &&
-                (from !== "tegamoto" || !cardSelfImmuneInZone(board, zonePid, id, "tegamoto", owner)),
-        )
-        .map(({ j }) => j)
-}
-
-function fieldMagicCandidatesShared(board: Board, owner: PlayerId, action: MoveCardsAction, selfCardId?: string): CardInstance[] {
-    const zonePid = action.side === "opponent" ? opponentOf(owner) : owner
-    return board.players[zonePid].field.magics.filter((m) => matchesPick(m.cardId, action.pick, undefined, selfCardId, board, zonePid))
-}
-
-export function moveCardsPayableShared(
-    board: Board,
-    owner: PlayerId,
-    self: CardInstance | null,
-    action: MoveCardsAction,
-    srcType: CardType | undefined,
-    srcColors?: Color[],
-    ctx?: PayJudgeContext,
-): boolean {
-    if (action.upTo && typeof action.count === "number" && action.from === "hand" && action.dest === "trash") return true
-    if (action.upTo && (action.count === "all" || !(action.dest === "summon" || action.dest === "placeNexus" || action.dest === "cast"))) {
-        return action.count === "all"
-    }
-    if (action.from === "hand" && action.dest === "trash" && action.alsoFrom === undefined && !canDiscardHand(board, action.side === "opponent" ? opponentOf(owner) : owner)) return false
-    const gwPay = grandwalkerPaySources(board, owner, action.pay)
-    if (gwPay !== null && gwPay.length === 0) return false
-    if (
-        (action.from === "trash" || action.from === "deck" || action.from === "tegamoto" || action.from === "fieldMagic") &&
-        action.dest === "hand" &&
-        action.alsoFrom === undefined &&
-        handGainDenial(board, { pid: owner, from: action.from, cause: "effect", srcColors }, ctx?.effectSource)
-    ) {
-        return false
-    }
-    const zonePid = action.side === "opponent" ? opponentOf(owner) : owner
-    if (action.from === "deck" && action.dest === "excluded") {
-        const need = typeof action.count === "number" ? action.count : 1
-        return need >= 1 && deckCountOf(board.players[zonePid]) >= need
-    }
-    const handAllowed = !(action.from === "hand" && action.dest === "trash" && !canDiscardHand(board, zonePid))
-    if ("picks" in action && action.picks !== undefined && action.picksOptional === true && action.dest === "summon") {
-        const { picks, picksOptional: _po, ...rest } = action
-        return picks.some((p) => moveCardCandidatesShared(board, owner, { ...rest, pick: p }, undefined, self?.cardId, ctx).length >= 1 || (action.alsoFrom !== undefined && moveCardCandidatesShared(board, owner, { ...rest, pick: p, pendingZone: action.alsoFrom }, undefined, self?.cardId, ctx).length >= 1))
-    }
-    const primaryCands =
-        action.from === "fieldMagic"
-            ? []
-            : handAllowed
-              ? moveCardCandidatesShared(board, owner, action, undefined, self?.cardId, ctx)
-              : []
-    const alsoCands =
-        action.alsoFrom !== undefined && action.from !== "fieldMagic"
-            ? moveCardCandidatesShared(board, owner, { ...action, pendingZone: action.alsoFrom }, undefined, self?.cardId, ctx)
-            : []
-    const found =
-        action.from === "fieldMagic"
-            ? fieldMagicCandidatesShared(board, owner, action, self?.cardId).length +
-              (action.alsoFrom === "trash" ? moveCardCandidatesShared(board, owner, { ...action, from: "trash" }, undefined, undefined, ctx).length : 0)
-            : primaryCands.length + alsoCands.length
-    if (action.count === "all" || action.costBudget !== undefined || action.dest === "summon" || action.dest === "placeNexus" || action.dest === "cast") {
-        return found >= 1
-    }
-    const need =
-        action.countCounter !== undefined
-            ? countedAmountShared(board, owner, self, typeof action.count === "number" ? action.count : 1, action.countCounter, ctx)
-            : typeof action.count === "number"
-              ? action.count
-              : 1
-    const effectiveNeed =
-        action.from === "hand" && action.dest === "trash"
-            ? need - (zonePid === owner ? ownHandDiscardModFor(board, owner, srcColors, srcType, ctx?.effectSource) : 0)
-            : need
-    if (action.from === "hand" && action.dest === "trash" && effectiveNeed <= 0) return false
-    if (action.pick?.sameCost === true && action.from !== "fieldMagic") {
-        const p = board.players[zonePid]
-        const primaryZone = zoneCardsOf(p, effectiveFrom(action))
-        const alsoZone = action.alsoFrom !== undefined ? zoneCardsOf(p, action.alsoFrom) : []
-        const counts = new Map<number, number>()
-        for (const j of primaryCands) {
-            const c = card(primaryZone[j]!).cost
-            counts.set(c, (counts.get(c) ?? 0) + 1)
-        }
-        for (const j of alsoCands) {
-            const c = card(alsoZone[j]!).cost
-            counts.set(c, (counts.get(c) ?? 0) + 1)
-        }
-        for (const n of counts.values()) {
-            if (n >= effectiveNeed) return true
-        }
-        return false
-    }
-    return found >= effectiveNeed
-}
+// ---- moveCards（shared/rules/payMoveCards.ts へ切り出し済み） ----
 
 // ---- placeCores ----
 
@@ -1127,7 +969,7 @@ export function canPayResolveShared(
         case "takeGrandwalkerCores": {
             if (action.to === "self" && (self === null || coreIntakeRefused(self))) return false
             if (action.to === "ownSpirit" && !board.players[owner].field.spirits.some((s) => !isWaiting(s) && !coreIntakeRefused(s, self?.instanceId))) return false
-            const matches = matchingGrandwalkers(board, owner, action.pick)
+            const matches = matchingGrandwalkers(board, owner, action.pick, self)
             if (matches.length === 0) return false
             const takeables = matches.map((m) => grandwalkerTakeableCores(board, m.pid, m.inst, action.to, owner))
             if (action.count === "all" || action.upTo === true) return takeables.some((n) => n >= 1)
@@ -1138,12 +980,12 @@ export function canPayResolveShared(
             return takeables.every((n) => n >= need)
         }
         case "placeGrandwalkerCores": {
-            const need = action.countCounter !== undefined ? countedAmountShared(board, owner, self, action.count, action.countCounter, ctx) : action.count
+            const need = action.count === "all" ? Infinity : action.countCounter !== undefined ? countedAmountShared(board, owner, self, action.count, action.countCounter, ctx) : action.count
             if (need < 1) return false
             const selfOk = action.orSelf === true && self !== null && !coreIntakeRefused(self)
             const matches = grandwalkerCorePlacementBlocked(board)
                 ? []
-                : matchingGrandwalkers(board, owner, action.pick).filter((m) => grandwalkerCoreRoom(m.inst) > 0)
+                : matchingGrandwalkers(board, owner, action.pick, self).filter((m) => grandwalkerCoreRoom(m.inst) > 0)
             if (matches.length === 0 && !selfOk) return false
             if (action.from === "void") return true
             const totalRoom = matches.reduce((sum, m) => sum + grandwalkerCoreRoom(m.inst), 0) + (selfOk ? Infinity : 0)
@@ -1206,12 +1048,19 @@ export function canPayResolveShared(
         case "revealOpen":
             return deckCountOf(board.players[owner]) >= 1
         case "discard":
-            if (action.from === "deck") return false
+            if (action.from === "deck") {
+                if (action.asMany !== true && action.upTo !== true) return false
+                const targetPid = action.side === "own" ? owner : opponentOf(owner)
+                if (isEndStepLocked(board, "deckMill") || deckMillBlockedByRule(board, targetPid, targetPid !== owner)) return false
+                return deckCountOf(board.players[targetPid]) >= 1
+            }
             return discardPayableShared(board, owner, action, srcColors, srcType, ctx)
         case "setBurstFromHand": {
             const p = board.players[owner]
             if (p.burstSet && ownBurstDiscardBlocked(board, owner)) return false
             if (timedPlayerRules(board, owner).some((r) => r.type === "noBurstSetForPid")) return false
+            // from:"revealed" は直前の revealOpen でめくったカードを見るため、事前判定では成立とする
+            if (action.from === "revealed") return true
             const hand = p.hand ?? []
             const cards = action.from === "tegamoto" ? p.tegamoto : action.from === "trash" ? p.trashCards : action.from === "handAndTegamoto" ? [...hand, ...p.tegamoto] : hand
             return cards.some((cardId) =>
@@ -1315,7 +1164,16 @@ export function canPayResolveShared(
             const head = open < 0 ? action.actions : action.actions.slice(0, open + 1)
             return head.every((a, i) => {
                 if (i > 0 && (a.type === "destroy" || a.type === "placeCores") && a.filter?.lastTarget === true) return true
-                if (i > 0 && a.type === "if" && a.cond !== undefined && "lastTargetMatches" in a.cond) return true
+                if (i > 0 && a.type === "if" && a.cond !== undefined && ("lastTargetMatches" in a.cond || ("count" in a.cond && (a.cond.count === "lastMoved" || a.cond.count === "lastDestroyedCount")))) return true
+                if (
+                    i > 0 &&
+                    a.type === "discard" &&
+                    a.from === "hand" &&
+                    a.side === "own" &&
+                    head.slice(0, i).some((prev) => prev.type === "draw" && prev.side !== "opponent")
+                ) {
+                    return canDiscardHand(board, owner)
+                }
                 return canPayResolveShared(board, owner, self, a, srcColors, srcType, ctx)
             })
         }
@@ -1349,7 +1207,7 @@ export function canPayResolveShared(
             if (action.target === "self" || action.target === "braveHost") return self !== null
             if (action.target === "lastBuffed" || action.target === "lastTargets" || action.target === "nextAttack") return false
             if (action.target === "event") return ctx?.eventTarget !== undefined ? findBattlerOnBoard(board, ctx.eventTarget) !== null : true
-            if (action.content.every((c) => c.type === "playerRule" || c.type === "battleLock" || c.type === "braveBpBonusZero" || c.type === "braveCostAs" || c.type === "trashCoreReturnCap")) return true
+            if (action.content.every((c) => c.type === "playerRule" || c.type === "battleLock" || c.type === "braveBpBonusZero" || c.type === "braveCostAs" || c.type === "trashCoreReturnCap" || c.type === "trashCoreReturnMinus")) return true
             const filter = { ...(action.filter ?? {}) } as unknown as ResolvedTargetFilter
             if (filter.kinds === undefined) {
                 const alsoKinds = grantedTargetKinds(board, owner, self)
@@ -1483,7 +1341,8 @@ export function canPayResolveShared(
             if (action.nexusOnly) {
                 const filter = action.filter as unknown as ResolvedTargetFilter | undefined
                 const player = board.players[owner]
-                const pool = action.grandwalkerOnly ? player.field.grandwalkers : action.includeGrandwalker ? [...player.field.nexuses, ...player.field.grandwalkers] : player.field.nexuses
+                const gws = action.excludeGrandwalkerIds ? player.field.grandwalkers.filter((n) => !action.excludeGrandwalkerIds!.includes(n.instanceId)) : player.field.grandwalkers
+                const pool = action.grandwalkerOnly ? gws : action.includeGrandwalker ? [...player.field.nexuses, ...gws] : player.field.nexuses
                 return (
                     !hasNexusEffectImmunity(board, owner, srcType, ctx?.effectSource?.extraSourceTypes, ctx?.effectSource?.burst) &&
                     canExhaustNexus(board, owner) &&
@@ -1576,6 +1435,7 @@ export function canPayResolveShared(
             return moveCardsPayableShared(board, owner, self, action, srcType, srcColors, ctx)
         case "moveCoresFromSpirit":
             return moveCoresFromSpiritPayableShared(board, owner, self, action, srcColors, srcType, ctx)
+        case "skipBpCompare":
         case "endBattle":
             return board.battle !== null
         case "extraTurnAfterThis":
@@ -1583,7 +1443,10 @@ export function canPayResolveShared(
         case "discardAndFireSummonAsSkill":
             return true
         case "swapOpponentSteps":
+        case "mirrorNextOpponentSteps":
             return true
+        case "activateBurstIgnoringCondition":
+            return canActivateBurstIgnoringConditionShared(board, owner, action, ctx?.burstBlocked)
         case "negateOpponentEffectsOnOwnOne":
             return board.players[owner].field.spirits.length + board.players[owner].field.ultimates.length > 0
         case "magicFreeUseFromHandOrTegamoto":
@@ -1605,6 +1468,7 @@ export function canPayResolveShared(
 const UNPAYABLE_REASONS_SHARED: Partial<Record<EffectAction["type"], string>> = {
     draw: "ドローできるデッキの枚数がない",
     discard: "破棄できるカードが足りない",
+    skipBpCompare: "バトル中ではない",
     moveKourinOrigin: "煌臨元カードが足りない",
     timedEffect: "指定できるスピリットがいない",
     destroy: "破壊するスピリットがいない",

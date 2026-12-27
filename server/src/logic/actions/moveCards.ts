@@ -393,6 +393,7 @@ function sendOne(ctx: ActionCtx, action: MoveCards, pid: PlayerId, j: number, ho
             // 合体先を聞いたあとなら、その答えを入口のゲートへ渡して二重に聞かない（#1476）
             ...(hostAsked ? { braveChoice: hostId !== undefined ? { hostId } : ("spirit" as const) } : {}),
             ...(action.keywordResolvedRecord !== undefined ? { keywordResolvedRecord: action.keywordResolvedRecord } : {}),
+            ...(action.ignoreSummonCondition ? { ignoreSummonCondition: true as const } : {}),
             ...(action.atEndStep !== undefined ? { atEndStep: action.atEndStep, ...(ctx.sourceCardId !== undefined ? { sourceCardId: ctx.sourceCardId } : {}) } : {}),
         })
         return zone.length < before || state.pendingChoice !== null
@@ -417,6 +418,7 @@ function sendOne(ctx: ActionCtx, action: MoveCards, pid: PlayerId, j: number, ho
             ...declinableOf(action),
             ...(hostId !== undefined ? { braveTargetInstanceId: hostId } : {}),
             ...(hostAsked ? { braveChoice: hostId !== undefined ? { hostId } : ("spirit" as const) } : {}),
+            ...(action.ignoreSummonCondition ? { ignoreSummonCondition: true as const } : {}),
         })
         return zone.length < before || state.pendingChoice !== null
     }
@@ -526,7 +528,7 @@ function castWithCost(ctx: ActionCtx, pid: PlayerId, zone: string[], j: number, 
     const card = getCard(cardId)
     const hasMain = card.effects.some((e) => e.kind === "magic" && e.timing === "main")
     const timing: "main" | "flash" = state.battle ? "flash" : hasMain ? "main" : "flash"
-    const denial = effectMagicUseDenial(state, pid, card, timing, ctx.paySources)
+    const denial = effectMagicUseDenial(state, pid, card, timing, ctx.paySources, false, true)
     if (denial) {
         log(state, `${sourceName}：${card.name}を使用できなかった（${denial}）。`)
         return false

@@ -966,10 +966,52 @@ function discardHand(ctx: ActionCtx, action: StandardDiscardAction): void {
         if (state.interactiveTargets) {
             const indices = target.hand.map((_, i) => i).filter((i) => matchesType(target.hand[i]!) && !isHandCardSelfImmune(state, owner, targetPid, target.hand[i]!))
             if (indices.length === 0) {
+                recordMoved(state, [])
                 const immuneMatching = target.hand.filter((id) => matchesType(id) && isHandCardSelfImmune(state, owner, targetPid, id))
                 revealSelfImmuneHandCards(state, targetPid, sourceName, immuneMatching)
                 if (immuneMatching.length === 0) log(state, `${sourceName}の手札破棄：対象になるカードがなかった。`)
                 revealAllHandFallback()
+                return
+            }
+            const firstAction: DiscardAction = { type: "discard", from: "hand", side: action.side, count: 1, forcedTargetPid: targetPid }
+            const restAction: DiscardAction | null =
+                count > 1
+                    ? {
+                          type: "discard",
+                          from: "hand",
+                          side: action.side,
+                          count: count - 1,
+                          forcedTargetPid: targetPid,
+                          handDiscardModApplied: true,
+                          ...(action.cardTypeFilter !== undefined ? { cardTypeFilter: action.cardTypeFilter } : {}),
+                          ...(action.pick !== undefined ? { pick: action.pick } : {}),
+                          ...(action.upTo ? { upTo: true as const } : {}),
+                      }
+                    : null
+            if (action.upTo === true) {
+                if (action.handDiscardModApplied !== true) recordMoved(state, [])
+                if (restAction !== null) {
+                    pushResumeFrames(state, [{
+                        kind: "action",
+                        selfInstanceId: self ? self.instanceId : null,
+                        action: restAction,
+                        actorPid: owner,
+                        ...(state.recordScope !== undefined ? { recordScope: state.recordScope } : {}),
+                        ...(srcColors !== undefined ? { sourceColors: srcColors } : {}),
+                        ...(srcType !== undefined ? { sourceType: srcType } : {}),
+                    }])
+                }
+                requestCardChoice(
+                    state,
+                    targetPid,
+                    `${sourceName}の手札破棄：破棄するカードを選んでください（破棄しないことも選べる）`,
+                    "hand",
+                    indices,
+                    true,
+                    firstAction,
+                    self,
+                    true,
+                )
                 return
             }
             if (
@@ -980,18 +1022,8 @@ function discardHand(ctx: ActionCtx, action: StandardDiscardAction): void {
                     `${sourceName}の手札破棄：破棄するカードを選んでください`,
                     "hand",
                     indices,
-                    { type: "discard", from: "hand", side: action.side, count: 1, forcedTargetPid: targetPid },
-                    count > 1
-                        ? {
-                              type: "discard",
-                              from: "hand",
-                              side: action.side,
-                              count: count - 1,
-                              forcedTargetPid: targetPid,
-                              handDiscardModApplied: true,
-                              ...(action.cardTypeFilter !== undefined ? { cardTypeFilter: action.cardTypeFilter } : {}),
-                          }
-                        : null,
+                    firstAction,
+                    restAction,
                 )
             ) {
                 return

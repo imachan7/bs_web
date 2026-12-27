@@ -44,7 +44,7 @@ export type EffectDefSelfSummon =
           event: "ownSpiritDestroyed"
           pay: EffectPay // 支払い方法（必須。無償も "free" と明示する。SHINKOURIN_PARTS §2）
           cause: { destroyed: "any" | "opponent" | "opponentEffect"; vanished: "none" | "opponent" | "opponentEffect" } // 破壊・消滅それぞれの対象範囲（省略不可。opponentEffect＝相手の効果のみ・バトルのBP比べは含まない）
-          zones?: ("hand" | "trash" | "tegamoto")[] // 誘発するゾーン（省略時は ["hand"]）
+          zones: ("hand" | "trash" | "tegamoto")[] // 誘発するゾーン（必須。省略で手札にしない）
           filter?: TargetFilter // 破壊/消滅された自分のスピリットの絞り込み（色・コスト）
           alsoOnReturnByOpponent?: true // 相手の効果で手札かデッキに戻るときも同じ filter で誘発する（BS37-047-1。Q6023）
           byOpponentSpirit?: true // 相手のスピリットの効果または相手のスピリットとのBP比べで破壊されたときだけ（Q11868）
@@ -61,7 +61,7 @@ export type EffectDefSelfSummon =
           event: "ownUTriggerGuarded" | "coresGainedFromVoid" | "ownSpiritVanishedByAwaken" | "ownMagicUsed" | "ownAttackEnded" | "opponentSoulCoreTrashed" | "opponentBurstActivated" | "ownKeywordActivated" | "ownNexusDeployed"
           pay: EffectPay // 支払い方法（必須。無償も "free" と明示する。SHINKOURIN_PARTS §2）
           keywordActivatedFilter?: Keyword // ownKeywordActivated 限定：発揮されたキーワードで絞る（BSC23-043-1：onstage）
-          zones?: ("hand" | "trash")[] // 誘発するゾーン（省略時は ["hand"]）
+          zones: ("hand" | "trash")[] // 誘発するゾーン（必須。省略で手札にしない）
           attackerFilter?: ResolvedTargetFilter // ownAttackEnded 限定：アタック終了した自分のスピリットの絞り込み
           returnAttackerAsCost?: true // ownAttackEnded 限定：アタックしたそのスピリットを手札に戻すことをコストにする（BS34-XX02-1）
           oncePerEvent?: true // ownAttackEnded 限定：1回のアタック終了につき1枚まで召喚する
@@ -188,7 +188,7 @@ export type EffectDefSelfSummon =
           pay: EffectPay
           subjectFilter: ResolvedTargetFilter
           summonedBy: "any" | "onstage" // 使うカードが出たら値を足す（誤字を型で止める）
-          zones: ("hand" | "trash")[]
+          zones: ("hand" | "trash" | "tegamoto")[]
           uniqueByName?: true // 「この効果は重複しない」：同名が複数あっても1回の召喚で聞くのは1枚だけ（P16-22）
           keywordActivatedFilter?: never
           attackerFilter?: never
@@ -213,7 +213,7 @@ export type EffectDefSelfSummon =
           event: "ownKourinStacked"
           pay: EffectPay
           subjectFilter: ResolvedTargetFilter
-          zones: ("hand" | "trash")[]
+          zones: ("hand" | "trash" | "tegamoto")[]
           keywordActivatedFilter?: never
           attackerFilter?: never
           returnAttackerAsCost?: never

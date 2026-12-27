@@ -240,7 +240,7 @@ function enterDestroyWaiting(
     // 破壊待機のカードのコアが0になったら、消滅の待機に切り替わる（CONFIRMED_RULES 19行目・Q26092。『破壊時』は集めない）。
     // N1（SD34-011 Lv2）の firedOpponentLeaveTrigger も切り替わりで落とさず引き継ぐ
     if (cause === "deplete" && inst.waiting?.kind === "destroy") {
-        const { event, burstInfo, effectId, derived, soulCoreAtLeave, burstTrackId, firedOpponentLeaveTrigger } = inst.waiting
+        const { event, burstInfo, effectId, derived, soulCoreAtLeave, burstTrackId, byOpponentBurst, firedOpponentLeaveTrigger } = inst.waiting
         inst.waiting = {
             kind: "vanish",
             event,
@@ -249,6 +249,7 @@ function enterDestroyWaiting(
             ...(derived ? { derived } : {}),
             ...(soulCoreAtLeave === true ? { soulCoreAtLeave: true as const } : {}),
             ...(burstTrackId !== undefined ? { burstTrackId } : {}),
+            ...(byOpponentBurst === true ? { byOpponentBurst: true as const } : {}),
             ...(firedOpponentLeaveTrigger === true ? { firedOpponentLeaveTrigger: true as const } : {}),
         }
         log(state, `${getCard(inst.cardId).name}はコアがなくなり、消滅した。`)
@@ -386,10 +387,11 @@ function enterDestroyWaiting(
         context?.bpCompare === undefined
             ? rawTrackId
             : undefined
+    const byOpponentBurst = state.currentEffectSource?.burst === true && state.currentEffectSource.pid !== ownerPid && context?.bpCompare === undefined
     const waiting: WaitingState =
         cause === "deplete"
-            ? { kind: "vanish", event: waitingEventOf(state, inst), ...((state.currentEffectSource !== undefined && state.currentEffectSource.pid !== ownerPid) || context?.vanishedByOpponent === true ? { byOpponent: true as const } : {}), ...(context?.levelAtVanish !== undefined ? { levelAtVanish: context.levelAtVanish } : {}), ...(context?.ownerAction === true ? { ownerAction: true as const } : {}), ...(context?.byAwaken === true ? { byAwaken: true as const } : {}), ...(soulCoreAtLeave ? { soulCoreAtLeave: true as const } : {}), ...(burstTrackId !== undefined ? { burstTrackId } : {}) }
-            : { kind: "destroy", event: waitingEventOf(state, inst), ...(soulCoreAtLeave ? { soulCoreAtLeave: true as const } : {}), ...(burstTrackId !== undefined ? { burstTrackId } : {}) }
+            ? { kind: "vanish", event: waitingEventOf(state, inst), ...((state.currentEffectSource !== undefined && state.currentEffectSource.pid !== ownerPid) || context?.vanishedByOpponent === true ? { byOpponent: true as const } : {}), ...(context?.levelAtVanish !== undefined ? { levelAtVanish: context.levelAtVanish } : {}), ...(context?.ownerAction === true ? { ownerAction: true as const } : {}), ...(context?.byAwaken === true ? { byAwaken: true as const } : {}), ...(soulCoreAtLeave ? { soulCoreAtLeave: true as const } : {}), ...(burstTrackId !== undefined ? { burstTrackId } : {}), ...(byOpponentBurst ? { byOpponentBurst: true as const } : {}) }
+            : { kind: "destroy", event: waitingEventOf(state, inst), ...(soulCoreAtLeave ? { soulCoreAtLeave: true as const } : {}), ...(burstTrackId !== undefined ? { burstTrackId } : {}), ...(byOpponentBurst ? { byOpponentBurst: true as const } : {}) }
     const leaveCause = leaveCauseOf(state, ownerPid, context)
     if (leaveCause !== undefined) waiting.leaveCause = leaveCause
     inst.waiting = waiting
@@ -851,6 +853,11 @@ function collectDestroyTriggers(
     const ownEffect = !byBattle && dctx?.bpCompare === undefined && dctx?.sourcePid !== undefined && dctx.sourcePid !== ownerPid ? dctx : undefined
     const killerPid = byBattle ? dctx?.battleOpponent?.pid : dctx?.sourcePid
     const killerInstanceId = byBattle ? dctx?.battleOpponent?.instanceId : dctx?.sourceInstanceId
+    const ownEffectSourceInfo = (src: { sourceCardId?: string; sourceFamilies?: string[]; sourceInstanceId?: string } | undefined) => ({
+        ...(src?.sourceCardId !== undefined ? { ownEffectSourceCardId: src.sourceCardId } : {}),
+        ...(src?.sourceFamilies !== undefined ? { ownEffectSourceFamilies: src.sourceFamilies } : {}),
+        ...(src?.sourceInstanceId !== undefined ? { ownEffectSourceInstanceId: src.sourceInstanceId } : {}),
+    })
     fireFieldEventTriggers(state, opponentOf(ownerPid), "opponentSpiritDestroyed", { pid: ownerPid, inst }, colors, undefined, undefined, {
         byBattle,
         byBpCompare: dctx?.bpCompare === true,
@@ -862,9 +869,7 @@ function collectDestroyTriggers(
         ...(ownEffect?.sourceType !== undefined ? { ownEffectSourceType: ownEffect.sourceType } : {}),
         ...(ownEffect?.extraSourceTypes !== undefined ? { ownEffectExtraSourceTypes: ownEffect.extraSourceTypes } : {}),
         ...(ownEffect?.usedVia !== undefined ? { ownEffectUsedVia: ownEffect.usedVia } : {}),
-        ...(ownEffect?.sourceCardId !== undefined ? { ownEffectSourceCardId: ownEffect.sourceCardId } : {}),
-        ...(ownEffect?.sourceFamilies !== undefined ? { ownEffectSourceFamilies: ownEffect.sourceFamilies } : {}),
-        ...(ownEffect?.sourceInstanceId !== undefined ? { ownEffectSourceInstanceId: ownEffect.sourceInstanceId } : {}),
+        ...ownEffectSourceInfo(ownEffect),
         ...(state.destroyGroup ? { destroyedGroupIds: [...state.destroyGroup.memberIds] } : {}),
         families,
         costs: instAllCosts(inst),
@@ -881,12 +886,21 @@ function collectDestroyTriggers(
             ...(vanishWaiting.coreRemoval.srcType !== undefined ? { causeType: vanishWaiting.coreRemoval.srcType } : {}),
             ...(vanishWaiting.coreRemoval.extraSourceTypes !== undefined ? { causeExtraTypes: vanishWaiting.coreRemoval.extraSourceTypes } : {}),
             ...(vanishWaiting.coreRemoval.usedVia !== undefined ? { causeUsedVia: vanishWaiting.coreRemoval.usedVia } : {}),
+            ...ownEffectSourceInfo(vanishWaiting.coreRemoval),
             vanishEvent: vanishWaiting.event,
             eventTargetIds: [inst.instanceId],
             ...(vanishWaiting.coreRemoval.sourceInstanceId !== undefined ? { sourceInstanceId: vanishWaiting.coreRemoval.sourceInstanceId } : {}),
             families,
             costs: instAllCosts(inst),
         }, [inst], undefined, undefined, true, items)
+    }
+    // G47-28（BS47-XX02 Lv2）：自分のバースト効果で相手のスピリット/アルティメットが破壊・消滅でフィールドを離れたとき
+    if (
+        (inst.waiting?.kind === "destroy" || inst.waiting?.kind === "vanish") &&
+        inst.waiting.byOpponentBurst === true &&
+        getCard(inst.cardId).type !== "nexus"
+    ) {
+        fireFieldEventTriggers(state, opponentOf(ownerPid), "opponentSpiritLeftByOwnBurst", { pid: ownerPid, inst }, colors, undefined, undefined, undefined, undefined, undefined, undefined, true, items)
     }
     // 原因を問わない消滅（BS27-063・071）。両陣営の発生源へ、同じ消滅の列の中で集める。
     // 持ち主自身の行動＝コストの支払い（待機の ownerAction）か、自分の効果によるコア除去（coreRemoval.actorPid が持ち主）
@@ -1689,7 +1703,7 @@ export function applyDestroyBatchAfter(
         const { count, sourceCardId, sourceInstanceId } = after.millPerDestroyed
         const inst = sourceInstanceId !== undefined ? findInstanceAnywhere(state, sourceInstanceId) : undefined
         const bonus = opponentDeckMillBonus(state, ownerPid, undefined, { ...(sourceCardId !== undefined ? { cardId: sourceCardId } : {}), ...(inst ? { inst } : {}) })
-        millDeck(state, opponentOf(ownerPid), destroyed * count + bonus, ownerPid)
+        millDeck(state, opponentOf(ownerPid), destroyed * count + bonus, ownerPid, { ...(sourceCardId !== undefined ? { sourceCardId } : {}), ...(sourceInstanceId !== undefined ? { sourceInstanceId } : {}) })
     }
     if (after.addToSelf) {
         // SJ15-09-1・BS39-014-2：破壊した個体のシンボルすべて（bp があれば BP も）を、このバトルの間 self へ追加する。

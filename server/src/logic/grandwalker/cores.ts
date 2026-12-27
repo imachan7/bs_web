@@ -136,7 +136,7 @@ const takeGrandwalkerCoresHandler: ActionHandler<"takeGrandwalkerCores"> = (ctx,
 
     const withDest = destInst !== null && action.to === "ownSpirit" ? { ...action, destSpiritId: destInst.instanceId } : action
     const takeableOf = (m: { pid: PlayerId; inst: CardInstance }): number => grandwalkerTakeableCores(state, m.pid, m.inst, action.to, owner)
-    const matches = matchingGrandwalkers(state, owner, action.pick).filter((m) => takeableOf(m) > 0)
+    const matches = matchingGrandwalkers(state, owner, action.pick, self).filter((m) => takeableOf(m) > 0)
     if (matches.length === 0) {
         recordGrandwalkerCores(state, action.movedSoFar ?? 0)
         return
@@ -264,7 +264,7 @@ const takeGrandwalkerCoresHandler: ActionHandler<"takeGrandwalkerCores"> = (ctx,
             recordGrandwalkerCores(state, movedSoFar)
             return
         }
-        const cands = matchingGrandwalkers(state, owner, action.pick).filter((m) => takeableOf(m) > 0)
+        const cands = matchingGrandwalkers(state, owner, action.pick, self).filter((m) => takeableOf(m) > 0)
         if (cands.length === 0) {
             recordGrandwalkerCores(state, movedSoFar)
             return
@@ -344,9 +344,11 @@ const placeGrandwalkerCoresHandler: ActionHandler<"placeGrandwalkerCores"> = (ct
     let wanted =
         action.chosenAmount !== undefined
             ? action.chosenAmount
-            : action.countCounter !== undefined
-              ? countedAmount(state, owner, self, action.count, action.countCounter, ctx.srcType)
-              : action.count
+            : action.count === "all"
+              ? Infinity
+              : action.countCounter !== undefined
+                ? countedAmount(state, owner, self, action.count, action.countCounter, ctx.srcType)
+                : action.count
     if (wanted <= 0) {
         recordGrandwalkerCores(state, action.movedSoFar ?? 0)
         return
@@ -444,7 +446,7 @@ const placeGrandwalkerCoresHandler: ActionHandler<"placeGrandwalkerCores"> = (ct
     const destinations = (): PlaceDest[] => [
         ...(selfEligible() && availableFrom(true) > 0 ? [{ pid: owner, inst: self!, isSelf: true }] : []),
         ...(availableFrom(false) > 0 && !grandwalkerCorePlacementBlocked(state)
-            ? matchingGrandwalkers(state, owner, action.pick)
+            ? matchingGrandwalkers(state, owner, action.pick, self)
                   .filter((m) => grandwalkerCoreRoom(m.inst) > 0)
                   .map((m) => ({ ...m, isSelf: false }))
             : []),

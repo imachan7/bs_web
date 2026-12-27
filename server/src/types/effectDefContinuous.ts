@@ -18,9 +18,11 @@ export type EffectDefContinuous =
       }
     | {
           id: string
-          kind: "castRestriction" // メインステップ中の使用だけを禁止（フラッシュでもメインステップ中なら不可。2026-10-08 ユーザー確定）
+          kind: "castRestriction" // マジックカードの使用条件の制限（メインステップ不可／指定フェイズ・ターンのみ／本来のコスト支払い必須。2026-10-08・F47-35）
           levels: null
-          notInMainStep: true
+          notInMainStep?: true
+          usablePhaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" } // 「自分のアタックステップでしか使用できず」（BSC32-010・BSC32-040）
+          mustPayOriginalCost?: true // 「本来のコストを支払わなければ使用できない」（無償化・ソウルコア1個支払い・効果による無償使用を不可。通常の軽減は可。BSC32-010・BSC32-040）
       }
     | {
           id: string
@@ -141,6 +143,7 @@ export type EffectDefContinuous =
           during?: "selfAttacking" // このスピリットがアタックしている間だけ無効にできる（『このスピリットのアタック時』見出しの下の誘発。BSC30-003。省略＝場にいる間）
           alsoBurst?: true // 相手のバースト効果（【Uハンド】含む）発揮時にも無効にできる（マジック・バースト間で oncePerTurn を共有。BS36-XX01・Q5970・Q5971）
           alsoAccel?: true // 相手の【アクセル】使用時にも無効にできる（無効にした【アクセル】カードは手元に置かれずトラッシュへ：BS41-RV008-3・Q6617）
+          anyHandCardUse?: true // G47-26（BS47-X09 Lv1-2）：相手が手札のカードを使用したとき（マジック・【アクセル】・《煌臨》・【神速】・手札誘発召喚・手札破棄発揮効果）すべてを無効にできる。手元・トラッシュ・バースト/【Uハンド】は対象外（Q22949〜Q22957）
           colors?: Color[]
           phase?: Phase
           turn?: "own" | "opponent"
@@ -427,7 +430,7 @@ export type EffectDefContinuous =
           affectedSide?: "opponent" | "both" // 止める範囲。省略時は "opponent"（相手だけ）。"both" は両陣営（BS30-015-2）
           kinds?: ("spirit" | "brave" | "ultimate" | "nexus")[] // 止める対象のカテゴリ（『このスピリットの召喚時』は ["spirit"]）。省略時は種別不問（従来どおり）
           keyword?: Keyword // 【連鎖】の印（condition の条件無視が効く）
-          condition?: { ownColorSymbolsAtLeast: { color: SymbolMark; count: number } } | { soulCoreIn: SoulCoreZoneCond } // 【連鎖】の条件は isTriggerSuppressed の中で ownColorSymbolsMet で見る（entryActive は広げない。#935 論点2）。soulCoreIn は entryActive が判定（#1553）
+          condition?: { ownColorSymbolsAtLeast: { color: SymbolMark; count: number } } | { soulCoreIn: SoulCoreZoneCond } | { grandwalkers: GrandwalkerPick } // 【連鎖】の条件は isTriggerSuppressed の中で ownColorSymbolsMet で見る（entryActive は広げない。#935 論点2）。soulCoreIn は entryActive が判定（#1553）。grandwalkers は AuraCondition と同じ型（C-3・BSC32-009）
       }
     | {
           id: string
@@ -1188,9 +1191,12 @@ export type EffectDefContinuous =
       }
     | {
           id: string
-          kind: "kyoshuIncludeGrandwalker" // このスピリットの【強襲】で疲労させる対象に自分の創界神ネクサスも含める（BS45-061 Lv2）
+          kind: "kyoshuIncludeGrandwalker" // このスピリット（scope:"self"）または自分のスピリットすべて（scope:"ownAll"）の指定した強襲系効果で疲労させる対象に自分の創界神ネクサスも含める（BS45-061 Lv2・BSC32-020 神域）
           levels: number[] | null
-          scope: "self"
+          scope: "self" | "ownAll"
+          forKeywords: ("kyoshu" | "daikyoshu" | "chokyoshu")[]
+          excludeSelf?: true // この創界神ネクサス自身は疲労対象に含めない（BSC32-020）
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
       }
     | {
           id: string
@@ -1209,9 +1215,10 @@ export type EffectDefContinuous =
       }
     | {
           id: string
-          kind: "deckMillBonus" // 自分の「相手へのデッキ破棄効果」の破棄枚数を増やす（【粉砕】専用ではなく一般の相手デッキ破棄＋【粉砕】に効く。BS37-064 ナマケル／S8：BS46-079）
+          kind: "deckMillBonus" // 自分の「相手へのデッキ破棄効果」の破棄枚数を増やす（【粉砕】専用ではなく一般の相手デッキ破棄＋【粉砕】に効く。BS37-064 ナマケル／S8：BS46-079／G47-27：BS47-X09）
           levels: number[] | null
-          sourceFilter: "any" | { cardName: string } // S8：どの発生源のデッキ破棄効果に乗るか（必須。"any"＝すべて、{ cardName }＝カード名完全一致）
+          sourceFilter: "any" | { cardName: string } | { fieldSpiritOnly: true; family: string[] } // S8・G47-27：どの発生源のデッキ破棄効果に乗るか（必須。"any"＝すべて、{ cardName }＝カード名完全一致、{ fieldSpiritOnly: true, family }＝フィールドにいる指定系統の自分のスピリットのみ：Q22958）
+          alsoExclude?: true // G47-27（BS47-X09 Lv2）：「相手へのデッキ破棄/除外効果」＝deckMillToExclude 変換後のデッキ除外効果にも加算する
           uniqueByName?: true
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
           whileSelfAttacking?: true // 発生源自身がアタックしている間だけ有効（BS46-X06 Lv2『このスピリットのアタック時』）
@@ -1221,9 +1228,10 @@ export type EffectDefContinuous =
       }
     | {
           id: string
-          kind: "deckMillBonus" // 固定値加算版（BS46-X06 Lv2『このスピリットのアタック時』）
+          kind: "deckMillBonus" // 固定値加算版（BS46-X06 Lv2『このスピリットのアタック時』／G47-27 BS47-X09 Lv2）
           levels: number[] | null
-          sourceFilter: "any" | { cardName: string }
+          sourceFilter: "any" | { cardName: string } | { fieldSpiritOnly: true; family: string[] }
+          alsoExclude?: true
           uniqueByName?: true
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
           whileSelfAttacking?: true

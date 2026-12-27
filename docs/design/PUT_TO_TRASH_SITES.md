@@ -33,6 +33,7 @@ BSC32-002-2（kind `onSelfPutToTrashByEffect`、#2125 F47-28）。通知入口�
 | `server/src/logic/attackDiscardToll.ts` | 1 | 1 | — |
 | `server/src/logic/blockDiscardToll.ts` | 1 | 1 | — |
 | `server/src/logic/bounce.ts` | 5 | 0 | フィールド個体・煌臨元・分身の元カード |
+| `server/src/logic/bounceStayChoice.ts` | 1 | 1 | —（F47-25：戻しで残すコストの手札破棄） |
 | `server/src/logic/brave.ts` | 3 | 0 | フィールドのブレイヴ離脱 |
 | `server/src/logic/braveConditionGate.ts` | 1 | 0 | フィールドのスピリット状態ブレイヴ |
 | `server/src/logic/burstNegate.ts` | 2 | 0 | バーストエリア／【Uハンド】で手札から発動して無効化された分（決定：発動・宣言したカードなので呼ばない。2026-12-27） |
@@ -53,6 +54,7 @@ BSC32-002-2（kind `onSelfPutToTrashByEffect`、#2125 F47-28）。通知入口�
 | `server/src/logic/lifeGate.ts` | 1 | 1 | —（手札を増やせない間のオープン残りの破棄。C-18） |
 | `server/src/logic/keywords/revealedAccel.ts` | 1 | 0 | 宣言済みオープン【アクセル】が発揮されず破棄される分（決定：発動・宣言したカードなので呼ばない。2026-12-27） |
 | `server/src/logic/magic/inUse.ts` | 1 | 0 | 使用し終わったマジックの行き先 |
+| `server/src/logic/magic/negate.ts` | 1 | 0 | 手札から使用宣言して無効化されたカード（`burstNegate.ts` と同じく発動・宣言したカードなので呼ばない） |
 | `server/src/logic/millInterrupt.ts` | 1 | 1 | — |
 | `server/src/logic/nexusVanish.ts` | 1 | 0 | フィールドのネクサス消滅 |
 | `server/src/logic/removal.ts` | 3 | 0 | フィールド個体の破壊・消滅（分身/煌臨元含む） |

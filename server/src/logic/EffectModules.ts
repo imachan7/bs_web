@@ -1427,6 +1427,7 @@ export function resolveAction(
         ...(srcType !== undefined ? { type: srcType } : {}),
         ...(extraSourceTypes !== undefined ? { extraSourceTypes } : {}),
         ...(srcColors !== undefined ? { colors: srcColors } : {}),
+        ...(srcFamilies !== undefined ? { families: srcFamilies } : {}),
         ...(srcInstanceId !== undefined ? { instanceId: srcInstanceId } : {}),
         ...(srcCardId !== undefined ? { cardId: srcCardId } : {}),
         ...(activeUsedVia !== undefined ? { usedVia: activeUsedVia } : {}),
