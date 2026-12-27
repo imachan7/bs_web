@@ -344,6 +344,11 @@ export function discardBurstOf(state: GameState, pid: PlayerId, sourceName: stri
             log(state, `${sourceName}：${player.name}のバースト「${getCard(cardId).name}」は効果を受けないため、表にして確認させた後、再び裏向きでセットした。`)
             return
         }
+        if (handGainDenial(state, { pid, from: "other", cause: "effect" })) {
+            recordMoved(state, [])
+            log(state, `${sourceName}：${player.name}は手札を増やせないため、バーストはセットしたままになった。`)
+            return
+        }
         player.burst = null
         player.burstSet = false
         delete player.burstRevealedCardId

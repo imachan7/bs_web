@@ -51,6 +51,7 @@ BSC32-002-2（kind `onSelfPutToTrashByEffect`、#2125 F47-28）。通知入口�
 | `server/src/logic/keywords/kourin.ts` | 3 | 1 | 煌臨元が本体の行き先に追随・煌臨元破棄（いずれも場の下） |
 | `server/src/logic/keywords/kourinAdd.ts` | 1 | 0 | フィールド個体の下の裏向きカード |
 | `server/src/logic/keywords/kourinOriginMagic.ts` | 1 | 0 | 煌臨元マジックを破棄してフラッシュ発揮（場の下） |
+| `server/src/logic/lifeGate.ts` | 1 | 1 | —（手札を増やせない間のオープン残りの破棄。C-18） |
 | `server/src/logic/keywords/revealedAccel.ts` | 1 | 0 | 宣言済みオープン【アクセル】が発揮されず破棄される分（決定：発動・宣言したカードなので呼ばない。2026-12-27） |
 | `server/src/logic/magic/inUse.ts` | 1 | 0 | 使用し終わったマジックの行き先 |
 | `server/src/logic/magic/negate.ts` | 1 | 0 | 手札から使用宣言して無効化されたカード（`burstNegate.ts` と同じく発動・宣言したカードなので呼ばない） |
@@ -66,5 +67,5 @@ BSC32-002-2（kind `onSelfPutToTrashByEffect`、#2125 F47-28）。通知入口�
 | `server/src/logic/tegamotoLifeGuard.ts` | 2 | 2 | — |
 | `server/src/logic/trashSummon.ts` | 1 | 1 | —（フラッシュ召喚の手札破棄コスト） |
 | `server/src/logic/zones/fieldMagic.ts` | 1 | 0 | フィールドに置かれたマジックの破棄 |
-| `server/src/logic/zones/mill.ts` | 3 | 2 | 破棄時発揮でトラッシュから抜いたマジックの戻し（元のミルは `noteMilled` 済み） |
+| `server/src/logic/zones/mill.ts` | 4 | 3 | 破棄時発揮でトラッシュから抜いたマジックの戻し（元のミルは `noteMilled` 済み） |
 | `server/src/logic/zones/underCards.ts` | 1 | 0 | フィールド個体の下のカード破棄（場離れ・コスト共用） |

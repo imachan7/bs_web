@@ -2023,6 +2023,52 @@ function checkInnerDiscriminators(c: CardData, add: (cardId: string, message: st
         if (obj["type"] === "directAttack" && obj["constraint"] && typeof obj["constraint"] === "object") {
             checkType(effectId, "directAttack.constraint", (obj["constraint"] as Record<string, unknown>)["type"], VALID_CONSTRAINT_TYPES)
         }
+        // C-19（BSC33-X04）：repeatByGrandwalkerPay は型の判別共用体と同じ制限を JSON でも見る。
+        // runtime 欄（repeatPaid 等）はカードデータに書けない。pay の cost 側にも書けない
+        if (obj["type"] === "removeCores") {
+            for (const runtimeKey of ["repeatPaid", "repeatPayPlan", "repeatPayRemaining", "repeatPayApplied", "spreadPlan", "spreadExec", "spreadRemaining"]) {
+                if (obj[runtimeKey] !== undefined) {
+                    add(c.cardId, `${effectId} の removeCores.${runtimeKey} は内部用（Runtime）でカードデータに書けない`)
+                }
+            }
+            if (obj["repeatByGrandwalkerPay"] !== undefined) {
+                const repeat = obj["repeatByGrandwalkerPay"] as Record<string, unknown>
+                const pick = (repeat["pick"] ?? {}) as Record<string, unknown>
+                if (obj["side"] !== "opponent" || JSON.stringify(obj["from"]) !== JSON.stringify(["spirit"]) || obj["to"] !== "reserve" || obj["target"] !== "spread" || typeof obj["count"] !== "number") {
+                    add(c.cardId, `${effectId} の repeatByGrandwalkerPay は side:"opponent"・from:["spirit"]・to:"reserve"・target:"spread"・count:数値 の removeCores にだけ書ける`)
+                }
+                for (const banned of ["countCounter", "targetsCounter", "downTo", "targets", "declareBeforeRedirect", "anyMax", "leaveAtLeast", "chooser"]) {
+                    if (obj[banned] !== undefined) add(c.cardId, `${effectId} の repeatByGrandwalkerPay と ${banned} は併用できない`)
+                }
+                if (pick["side"] !== "own" || !Array.isArray(pick["onlyColor"]) || pick["onlyColor"].length === 0 || repeat["to"] !== "void" || typeof repeat["max"] !== "number" || repeat["share"] !== "spread") {
+                    add(c.cardId, `${effectId} の repeatByGrandwalkerPay は {pick:{side:"own",onlyColor:[色...]},to:"void",max:数値,share:"spread"} の形でなければならない`)
+                }
+            }
+        }
+        if (obj["type"] === "pay" && obj["cost"] && typeof obj["cost"] === "object" && (obj["cost"] as Record<string, unknown>)["repeatByGrandwalkerPay"] !== undefined) {
+            add(c.cardId, `${effectId} の repeatByGrandwalkerPay は pay の cost 側に書けない（除去アクション自体に書く）`)
+        }
+        // C-20：leavingCoresPartial の leave/dest の組み合わせ（型の判別共用体と同じ）
+        if (kind === "leavingCoresPartial") {
+            const leave = obj["leave"]
+            const dest = obj["dest"]
+            if (!((leave === "destroyed" && dest === "void") || (leave === "deckBottom" && dest === "trash"))) {
+                add(c.cardId, `${effectId} の leavingCoresPartial は leave:"destroyed"・dest:"void" か leave:"deckBottom"・dest:"trash" の組み合わせだけ書ける（leave:${String(leave)}・dest:${String(dest)}）`)
+            }
+            if (leave === "deckBottom" && obj["soulCore"] !== "countedLast" && obj["soulCore"] !== "reserve") {
+                add(c.cardId, `${effectId} の leavingCoresPartial（deckBottom）には soulCore:"countedLast"|"reserve" が要る`)
+            }
+            if (leave === "destroyed" && obj["soulCore"] !== undefined) {
+                add(c.cardId, `${effectId} の leavingCoresPartial（destroyed）に soulCore は書けない（ボイドへは行けない）`)
+            }
+            if (obj["scope"] !== "perSpirit" && obj["scope"] !== "perBatch") {
+                add(c.cardId, `${effectId} の leavingCoresPartial.scope は "perSpirit"|"perBatch"（${String(obj["scope"])}）`)
+            }
+            const kinds = obj["kinds"]
+            if (JSON.stringify(kinds) !== JSON.stringify(["spirit"]) && JSON.stringify(kinds) !== JSON.stringify(["spirit", "ultimate"])) {
+                add(c.cardId, `${effectId} の leavingCoresPartial.kinds は ["spirit"] か ["spirit","ultimate"]`)
+            }
+        }
         if (obj["type"] === "timedEffect" && Array.isArray(obj["content"])) {
             for (const x of obj["content"]) {
                 if (!x || typeof x !== "object") continue
@@ -2038,7 +2084,9 @@ function checkInnerDiscriminators(c: CardData, add: (cardId: string, message: st
                 ((obj["type"] === "takeGrandwalkerCores" ||
                     obj["type"] === "placeGrandwalkerCores" ||
                     obj["kind"] === "oracleDeployReplace") ||
-                    (typeof obj["count"] === "number" && obj["to"] === "void")) &&
+                    (typeof obj["count"] === "number" && obj["to"] === "void") ||
+                    // removeCores.repeatByGrandwalkerPay（C-19）：pick は GrandwalkerPick。中身は repeat 枝の検査が見る
+                    (typeof obj["max"] === "number" && obj["to"] === "void" && obj["share"] === "spread")) &&
                 key === "pick"
             const isPickField = (PICK_FIELD_NAMES.has(key) && !isGrandwalkerPick) || (key === "filter" && obj["type"] === "activateBurstIgnoringCondition")
             if (isPickField && value && typeof value === "object") {

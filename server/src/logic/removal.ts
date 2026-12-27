@@ -43,6 +43,7 @@ import { settleRuleProcessing } from "./ruleProcessing"
 import { currentRecordScope, lastDestroyedFamiliesOf, recordDestroyedCount, recordDestroyedFamilies, recordDestroyedLevel, recordDestroyedSymbols, recordLeftCombined, recordLeftCost } from "./record"
 import { returnTrashOnOwnKeywordSpiritDestroyed } from "./trashReturnOnDestroyed"
 import { destroyedBunshinGoesToHand, leavesNothingBehind } from "./keywords/bunshin"
+import { handGainDenial } from "./handGate"
 import { isTokenCard } from "../../../shared/cardDb"
 import { trashUnderCards } from "./zones/underCards"
 import { returnCardsToDeckWithOrder, takeKourinOrigins } from "./keywords/kourin"
@@ -146,7 +147,7 @@ export {
 import {
     summonFreeFromTrashIndex,
     destroyedCoresGoToTrash,
-    destroyedCoresPartialVoidCount,
+    leavingCoresPartialCount,
     emitEvent,
     placeCoresOnSpirit,
     summonFreeFromHandIndex,
@@ -1196,7 +1197,8 @@ export function commitPendingDestruction(
         inst.waiting.firedOpponentLeaveTrigger === true
             ? ownOpponentLeaveTriggerGoesToHand(state, ownerPid)
             : undefined
-    const toHand = handRedirectSource !== undefined
+    const handRedirectDenied = handRedirectSource !== undefined && handGainDenial(state, { pid: ownerPid, from: "field", cause: "effect" }) !== null
+    const toHand = handRedirectSource !== undefined && !handRedirectDenied
     const vanishW = inst.waiting?.kind === "vanish" ? inst.waiting : undefined
     const leaveLevel = vanishW?.levelAtVanish ?? currentLevel(inst).level
     const isVanish = vanishW !== undefined
@@ -1235,7 +1237,7 @@ export function commitPendingDestruction(
     if (inst.bunshinOf !== undefined) {
         // BS33-028-2（2026-12-14 ユーザー確認）：破壊（消滅ではない）の処理の中で、元のカードだけを手札へ。
         // 破壊として数え、コアは通常どおりリザーブへ。「手札が増えたとき」は列へ積み確定後に出す
-        const bunshinHandSource = inst.waiting?.kind === "destroy" ? destroyedBunshinGoesToHand(state, ownerPid) : undefined
+        const bunshinHandSource = inst.waiting?.kind === "destroy" && !handGainDenial(state, { pid: ownerPid, from: "field", cause: "effect" }) ? destroyedBunshinGoesToHand(state, ownerPid) : undefined
         if (bunshinHandSource !== undefined) {
             player.hand.push(inst.bunshinOf)
             queueHandGained(state, ownerPid, { causePid: ownerPid, causeType: getCard(bunshinHandSource.cardId).type, causeColors: instColors(bunshinHandSource) })
@@ -1295,10 +1297,10 @@ export function commitPendingDestruction(
     if (soulCoreOnInstance(player, inst.instanceId)) {
         soulTrashed = moveSoulCore(player, redirect === "trash" || destroyRedirect?.kind === "coresToTrash" || destroyedCoresGoToTrash(state) ? { zone: "trash" } : { zone: "reserve" }, inst)
     }
-    // 破壊によって発揮する部分的ボイド送り（BSC22-101 古龍の縄張り・BS46-X05 セクメトゥーム）。常時効果より後から発揮して優先する（BS20_PLAN 101行目・2026-11-16）。
+    // 破壊によって発揮する部分的ボイド送り（leavingCoresPartial の破壊→ボイド。BSC22-101 古龍の縄張り・BS46-X05 セクメトゥーム）。常時効果より後から発揮して優先する（BS20_PLAN 101行目・2026-11-16）。
     // ソウルコアは上で退避済みなので、ここで動かすのは通常コアのみ。残りは他の効果の行き先、無ければリザーブへ
     if (inst.waiting?.kind === "destroy" && inst.cores > 0) {
-        const { perSpirit, perBatch } = destroyedCoresPartialVoidCount(state, ownerPid, inst, commitContext?.byBpZero === true)
+        const { perSpirit, perBatch } = leavingCoresPartialCount(state, ownerPid, inst, { kind: "destroyed", byBpZero: commitContext?.byBpZero === true })
         const batchUsed = state.destroyGroup?.partialVoidBatchUsed ?? 0
         const batchAvail = Math.max(0, perBatch - batchUsed)
         const partialVoid = perSpirit + batchAvail
