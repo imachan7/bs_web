@@ -3075,6 +3075,7 @@
       {
         "id": "P14-26-e1",
         "kind": "symbolWhenSummoning",
+        "on": ["summon"],
         "levels": [
           1,
           2,
@@ -4170,6 +4171,7 @@
       {
         "id": "P14-38-e2",
         "kind": "symbolWhenSummoning",
+        "on": ["summon"],
         "levels": [
           2
         ],
@@ -7994,6 +7996,7 @@
       {
         "id": "SJ14-23-e2",
         "kind": "symbolWhenSummoning",
+        "on": ["summon"],
         "levels": [
           1,
           2

@@ -39,6 +39,7 @@
    {
     "id": "BS24-001-e1",
     "kind": "symbolWhenSummoning",
+    "on": ["summon"],
     "levels": [
      1,
      2,
@@ -830,6 +831,7 @@
    {
     "id": "BS24-011-e1",
     "kind": "symbolWhenSummoning",
+    "on": ["summon"],
     "levels": [
      1,
      2
@@ -2231,6 +2233,7 @@
    {
     "id": "BS24-030-e1",
     "kind": "symbolWhenSummoning",
+    "on": ["summon"],
     "levels": [
      1,
      2
@@ -6900,6 +6903,7 @@
    {
     "id": "BS24-085-e1",
     "kind": "symbolWhenSummoning",
+    "on": ["summon"],
     "levels": [
      1,
      2
@@ -7534,6 +7538,7 @@
    {
     "id": "BS24-093-e2",
     "kind": "symbolWhenSummoning",
+    "on": ["summon"],
     "levels": [
      2
     ],

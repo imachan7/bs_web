@@ -1586,7 +1586,7 @@ const placeTimedEffect: ActionHandler<"timedEffect"> = (ctx, action) => {
         placeTriggerSuppressionRule(ctx, action)
         return
     }
-    if (action.content.some((c) => c.type === "compareBy" || c.type === "swapBattleBp" || c.type === "invertBattleWinner" || c.type === "restedNexusEffectsDisabled" || c.type === "coresProtected")) {
+    if (action.content.some((c) => c.type === "compareBy" || c.type === "swapBattleBp" || c.type === "invertBattleWinner" || c.type === "restedNexusEffectsDisabled" || (c.type === "coresProtected" && c.battle === "blocker"))) {
         placeBattleCompare(ctx, action)
         return
     }
@@ -1796,7 +1796,13 @@ const atEndStepHandler: ActionHandler<"atEndStep"> = (ctx, action) => {
     const { state, owner, sourceName, sourceCardId } = ctx
     state.turnEndActions = [
         ...(state.turnEndActions ?? []),
-        { ownerPid: owner, action: action.action, atEndStep: true, ...(sourceCardId !== undefined ? { sourceCardId } : {}) },
+        {
+            ownerPid: owner,
+            action: action.action,
+            atEndStep: true,
+            ...(sourceCardId !== undefined ? { sourceCardId } : {}),
+            ...(action.withSelf && ctx.self ? { selfInstanceId: ctx.self.instanceId } : {}),
+        },
     ]
     log(state, `${sourceName}：このターンのエンドステップに効果を発揮する。`)
 }
@@ -1817,6 +1823,7 @@ const atBattleEndHandler: ActionHandler<"atBattleEnd"> = (ctx, action) => {
             ...(action.withSelf && ctx.self ? { selfInstanceId: ctx.self.instanceId } : {}),
             ...(action.onlyIfBlocked ? { onlyIfBlocked: true as const } : {}),
             ...(action.grantSource !== undefined ? { grantSource: action.grantSource } : {}),
+            ...(action.selfEntrySource !== undefined ? { selfEntrySource: action.selfEntrySource } : {}),
         },
     ]
     log(state, `${sourceName}：このバトルの終了時に効果を発揮する。`)

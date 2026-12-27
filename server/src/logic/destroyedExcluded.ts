@@ -78,10 +78,11 @@ export function destroyedVanishedDestination(
 ): { excludedSources: DestroyedExcludedSource[]; toExcluded: boolean; braveToExcluded: boolean } {
     const hostKind: DestroyedVanishedKind = getCard(inst.cardId).type === "brave" ? "brave" : instKind(inst) === "ultimate" ? "ultimate" : "spirit"
     const excludedSources = !opts.token && !opts.toDeckBottom && !opts.toHand ? destroyedVanishedExcludedSources(state, ownerPid, hostKind) : []
+    const vanishToExcluded = !opts.token && !opts.toDeckBottom && !opts.toHand && inst.waiting?.kind === "vanish" && inst.waiting.vanishTo === "excluded"
     return {
         excludedSources,
-        toExcluded: excludedSources.length > 0,
-        braveToExcluded: !opts.toHand && destroyedVanishedExcludedSources(state, ownerPid, "brave").length > 0,
+        toExcluded: excludedSources.length > 0 || vanishToExcluded,
+        braveToExcluded: !opts.toHand && (destroyedVanishedExcludedSources(state, ownerPid, "brave").length > 0 || vanishToExcluded),
     }
 }
 

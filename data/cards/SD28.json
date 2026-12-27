@@ -76,6 +76,7 @@
    {
     "id": "SD28-002-e1",
     "kind": "symbolWhenSummoning",
+    "on": ["summon"],
     "levels": [
      1,
      2

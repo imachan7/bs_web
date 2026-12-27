@@ -1,0 +1,1047 @@
+[
+  {
+    "cardId": "CB06-004",
+    "name": "仮面ライダーゲイツ",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "仮面"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分のトラッシュにある系統：「仮面」を持つスピリットカード1枚を手札に戻す。\nLv2･Lv3『自分のアタックステップ』\n系統：「仮面」を持つカードの【チェンジ】を使用するとき、その軽減すべてを満たしたものとして扱う。",
+    "effects": [
+      {
+        "id": "CB06-004-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "optional": false,
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "action": {
+          "type": "moveCards",
+          "from": "trash",
+          "dest": "hand",
+          "count": 1,
+          "pick": {
+            "cardType": "spirit",
+            "family": "仮面"
+          }
+        }
+      },
+      {
+        "id": "CB06-004-e2",
+        "kind": "accelCostMod",
+        "keyword": "change",
+        "levels": [
+          2,
+          3
+        ],
+        "mode": "fullReduction",
+        "familyFilter": "仮面",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB06-006",
+    "name": "仮面ライダークウガ ライジングタイタン",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "仮面"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 6,
+        "bp": 15000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": true,
+    "rarity": "R",
+    "limited": false,
+    "effect": "自分のカード名：「仮面ライダークウガ タイタンフォーム」がいる間、このカードの【チェンジ】を【コスト4(3)】にする。\nフラッシュ：\n【チェンジ：コスト6[赤][赤]】\n(この効果は手札から使用できる)\n相手のネクサスすべてを破壊する。\nこの効果発揮後、このカードを破棄するか、系統：「仮面」を持つコスト6以下の自分のスピリットと回復状態で入れ替える。\nバトル中ならバトルを続ける。\nLv1･Lv2･Lv3\nこのスピリットは相手の効果で破壊されない。",
+    "effects": [
+      {
+        "id": "CB06-006-e1",
+        "kind": "accelCostMod",
+        "keyword": "change",
+        "levels": null,
+        "mode": "replace",
+        "scope": "self",
+        "cost": 4,
+        "reduction": [
+          "red",
+          "red",
+          "red"
+        ],
+        "condition": {
+          "ownFieldNameAtLeast": {
+            "nameIs": "仮面ライダークウガ タイタンフォーム",
+            "count": 1
+          }
+        }
+      },
+      {
+        "id": "CB06-006-e2",
+        "kind": "handActivated",
+        "keyword": "change",
+        "timing": "flash",
+        "cost": {
+          "pay": 6,
+          "reduction": [
+            "red",
+            "red"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "change",
+          "then": {
+            "type": "destroy",
+            "nexus": "only",
+            "all": true
+          },
+          "swap": {
+            "filter": {
+              "family": "仮面",
+              "cost": {
+                "max": 6
+              }
+            },
+            "state": "refreshed"
+          }
+        }
+      },
+      {
+        "id": "CB06-006-e3",
+        "kind": "immunityGrant",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "target": "self",
+        "against": "destroy",
+        "by": "opponent"
+      }
+    ]
+  },
+  {
+    "cardId": "CB06-007",
+    "name": "仮面ライダークウガ ライジングドラゴン",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "仮面"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "自分のカード名：「仮面ライダークウガ ドラゴンフォーム」がいる間、このカードの【チェンジ】を【コスト4(3)】にする。\nフラッシュ：\n【チェンジ：コスト6[赤][赤]】\n(この効果は手札から使用できる)\nシンボル2つ以上の相手のスピリットすべてを破壊する。\nこの効果発揮後、このカードを破棄するか、系統：「仮面」を持つコスト6以下の自分のスピリットと回復状態で入れ替える。\nバトル中ならバトルを続ける。\nLv2『このスピリットのアタック時』\n相手のブレイヴ1つを破壊する。",
+    "effects": [
+      {
+        "id": "CB06-007-e1",
+        "kind": "accelCostMod",
+        "keyword": "change",
+        "levels": null,
+        "mode": "replace",
+        "scope": "self",
+        "cost": 4,
+        "reduction": [
+          "red",
+          "red",
+          "red"
+        ],
+        "condition": {
+          "ownFieldNameAtLeast": {
+            "nameIs": "仮面ライダークウガ ドラゴンフォーム",
+            "count": 1
+          }
+        }
+      },
+      {
+        "id": "CB06-007-e2",
+        "kind": "handActivated",
+        "keyword": "change",
+        "timing": "flash",
+        "cost": {
+          "pay": 6,
+          "reduction": [
+            "red",
+            "red"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "change",
+          "then": {
+            "type": "destroy",
+            "all": true,
+            "filter": {
+              "minSymbols": 2
+            }
+          },
+          "swap": {
+            "filter": {
+              "family": "仮面",
+              "cost": {
+                "max": 6
+              }
+            },
+            "state": "refreshed"
+          }
+        }
+      },
+      {
+        "id": "CB06-007-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "optional": false,
+        "levels": [
+          2
+        ],
+        "action": {
+          "type": "removeOneOfAnyType",
+          "mode": "destroy",
+          "types": [
+            "brave"
+          ],
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB06-008",
+    "name": "仮面ライダークウガ ライジングペガサス",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "仮面"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 9000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "自分のカード名：「仮面ライダークウガ ペガサスフォーム」がいる間、このカードの【チェンジ】を【コスト4(3)】にする。\nフラッシュ：\n【チェンジ：コスト6[赤][赤][赤]】\n(この効果は手札から使用できる)\nBP合計10000まで相手のスピリットを好きなだけ破壊する。\nこの効果で破壊したスピリットの効果は発揮されない。\nこの効果発揮後、このカードを破棄するか、系統：「仮面」を持つコスト6以下の自分のスピリットと回復状態で入れ替える。\nバトル中ならバトルを続ける。",
+    "effects": [
+      {
+        "id": "CB06-008-e1",
+        "kind": "accelCostMod",
+        "keyword": "change",
+        "levels": null,
+        "mode": "replace",
+        "scope": "self",
+        "cost": 4,
+        "reduction": [
+          "red",
+          "red",
+          "red"
+        ],
+        "condition": {
+          "ownFieldNameAtLeast": {
+            "nameIs": "仮面ライダークウガ ペガサスフォーム",
+            "count": 1
+          }
+        }
+      },
+      {
+        "id": "CB06-008-e2",
+        "kind": "handActivated",
+        "keyword": "change",
+        "timing": "flash",
+        "cost": {
+          "pay": 6,
+          "reduction": [
+            "red",
+            "red",
+            "red"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "change",
+          "then": {
+            "type": "destroy",
+            "count": "any",
+            "budget": {
+              "by": "bp",
+              "amount": 10000
+            },
+            "suppressOnDestroy": true,
+            "suppressOwnEffects": true
+          },
+          "swap": {
+            "filter": {
+              "family": "仮面",
+              "cost": {
+                "max": 6
+              }
+            },
+            "state": "refreshed"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB06-009",
+    "name": "仮面ライダーカイザ",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "purple"
+    ],
+    "family": [
+      "仮面"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 9000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": true,
+    "rarity": "R",
+    "limited": false,
+    "effect": "フラッシュ：\n【チェンジ：コスト6[赤][赤][赤][紫]】\n(この効果は手札から使用できる)\nBP9000以下の相手のスピリットすべてを破壊する。\nこの効果発揮後、このカードを破棄するか、系統：「仮面」/「冥主」を持つ自分のスピリットと回復状態で入れ替える。\nバトル中ならバトルを続ける。\nコスト4以下のスピリットと入れ替わっていたとき、このターンのエンドステップにこのスピリットを破壊する。\nLv2･Lv3『このスピリットのアタック時』\n相手のスピリット1体を指定してアタックできる。\nそうしたとき、自分はデッキから1枚ドローする。",
+    "effects": [
+      {
+        "id": "CB06-009-e1",
+        "kind": "handActivated",
+        "keyword": "change",
+        "timing": "flash",
+        "cost": {
+          "pay": 6,
+          "reduction": [
+            "red",
+            "red",
+            "red",
+            "purple"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "change",
+          "then": {
+            "type": "destroy",
+            "all": true,
+            "filter": {
+              "maxBp": 9000
+            }
+          },
+          "swap": {
+            "filter": {
+              "family": [
+                "仮面",
+                "冥主"
+              ]
+            },
+            "state": "refreshed"
+          },
+          "afterSwap": {
+            "replacedFilter": {
+              "cost": {
+                "max": 4
+              }
+            },
+            "action": {
+              "type": "atEndStep",
+              "withSelf": true,
+              "action": {
+                "type": "destroy",
+                "target": "self",
+                "count": 1,
+                "filter": {
+                  "kinds": [
+                    "spirit"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "CB06-009-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "directAttack",
+          "constraint": {
+            "type": "canDirectAttack",
+            "targetFilter": "any"
+          },
+          "then": [
+            {
+              "type": "draw",
+              "count": 1
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB06-011",
+    "name": "仮面ライダーデルタ",
+    "type": "spirit",
+    "colors": [
+      "red",
+      "purple"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "red",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "仮面"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": true,
+    "rarity": "R",
+    "limited": false,
+    "effect": "フラッシュ：\n【チェンジ：コスト4[赤][紫]】\n(この効果は手札から使用できる)\nこのカードの色を無色として扱い、相手のブレイヴ1つを破壊する。\nこの効果発揮後、このカードを破棄するか、系統：「仮面」/「冥主」を持つ自分のスピリットと回復状態で入れ替える。\nLv2『このスピリットのアタック時』\nBP6000以下の相手のスピリット1体を破壊する。",
+    "effects": [
+      {
+        "id": "CB06-011-e1",
+        "kind": "handActivated",
+        "keyword": "change",
+        "timing": "flash",
+        "colorless": true,
+        "cost": {
+          "pay": 4,
+          "reduction": [
+            "red",
+            "purple"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "change",
+          "then": {
+            "type": "removeOneOfAnyType",
+            "mode": "destroy",
+            "types": [
+              "brave"
+            ],
+            "count": 1
+          },
+          "swap": {
+            "filter": {
+              "family": [
+                "仮面",
+                "冥主"
+              ]
+            },
+            "state": "refreshed"
+          }
+        }
+      },
+      {
+        "id": "CB06-011-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "optional": false,
+        "levels": [
+          2
+        ],
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "maxBp": 6000
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB06-014",
+    "name": "仮面ライダービルド ラビットタンクフォーム ［3］",
+    "type": "spirit",
+    "colors": [
+      "red",
+      "blue"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "blue"
+    ],
+    "family": [
+      "仮面",
+      "異合"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分のデッキを上から2枚オープンできる。\nその中のカード名に「ビルド」/「クローズ」/「グリス」/「ローグ」を含むスピリットカード1枚ずつを手札に加える。\n残ったカードは破棄する。\nLv2『自分のアタックステップ』\n自分が【チェンジ】を使用するとき、このスピリットのシンボルを赤のシンボル2つと青のシンボル2つにする。",
+    "effects": [
+      {
+        "id": "CB06-014-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 2
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "hand",
+              "count": 1,
+              "picks": [
+                {
+                  "cardType": "spirit",
+                  "nameIncludes": "ビルド"
+                },
+                {
+                  "cardType": "spirit",
+                  "nameIncludes": "クローズ"
+                },
+                {
+                  "cardType": "spirit",
+                  "nameIncludes": "グリス"
+                },
+                {
+                  "cardType": "spirit",
+                  "nameIncludes": "ローグ"
+                }
+              ]
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "trash",
+              "count": "all"
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB06-014-e2",
+        "kind": "symbolFix",
+        "levels": [
+          2
+        ],
+        "target": "self",
+        "symbols": [
+          "red",
+          "red",
+          "blue",
+          "blue"
+        ],
+        "summonReductionOnly": true,
+        "on": [
+          "change"
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB06-035",
+    "name": "仮面ライダーライジングイクサ",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 6,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "仮面"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 9000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "フラッシュ：\n【チェンジ：コスト4[紫][紫]】\n(この効果は手札から使用できる)\n相手のスピリット1体のコアを1個になるように相手のリザーブに置く。\nこの効果発揮後、このカードを破棄するか、系統：「仮面」を持つコスト6以下の自分のスピリットと回復状態で入れ替える。\nバトル中ならバトルを続ける。\nカード名に「イクサ」を含むスピリットと入れ替わっていたとき、相手のスピリットすべてのコアをそれぞれ1個になるように相手のリザーブに置く。\nLv2･Lv3『このスピリットのアタック時』\n相手のスピリットのコア1個を相手のリザーブに置く。",
+    "effects": [
+      {
+        "id": "CB06-035-e1",
+        "kind": "handActivated",
+        "keyword": "change",
+        "timing": "flash",
+        "cost": {
+          "pay": 4,
+          "reduction": [
+            "purple",
+            "purple"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "change",
+          "then": {
+            "type": "removeCores",
+            "side": "opponent",
+            "from": [
+              "spirit"
+            ],
+            "to": "reserve",
+            "target": "one",
+            "count": "all",
+            "leaveAtLeast": 1
+          },
+          "swap": {
+            "filter": {
+              "family": "仮面",
+              "cost": {
+                "max": 6
+              }
+            },
+            "state": "refreshed"
+          },
+          "afterSwap": {
+            "replacedFilter": {
+              "nameContains": "イクサ"
+            },
+            "action": {
+              "type": "removeCores",
+              "side": "opponent",
+              "from": [
+                "spirit"
+              ],
+              "to": "reserve",
+              "target": "all",
+              "count": "all",
+              "leaveAtLeast": 1
+            }
+          }
+        }
+      },
+      {
+        "id": "CB06-035-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "optional": false,
+        "levels": [
+          2,
+          3
+        ],
+        "action": {
+          "type": "removeCores",
+          "side": "opponent",
+          "from": [
+            "spirit"
+          ],
+          "to": "reserve",
+          "target": "spread",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB06-075",
+    "name": "パンドラボックス",
+    "type": "nexus",
+    "nexusKind": "normal",
+    "colors": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 1,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2\n自分が系統：「仮面」を持つスピリットを召喚/系統：「仮面」を持つカードの【チェンジ】を使用するとき、このネクサスのシンボルは赤/紫/緑/黄/青としても扱う。\nLv2『相手によるこのネクサスの破壊時』\n自分はデッキから3枚ドローする。\nその後、『相手のターン』なら、そのターンを終了させる。",
+    "effects": [
+      {
+        "id": "CB06-075-e1",
+        "kind": "symbolWhenSummoning",
+        "on": [
+          "summon",
+          "change"
+        ],
+        "levels": [
+          1,
+          2
+        ],
+        "mode": "alsoColors",
+        "color": [
+          "red",
+          "purple",
+          "green",
+          "yellow",
+          "blue"
+        ],
+        "pick": {
+          "cardType": "spirit",
+          "family": "仮面"
+        }
+      },
+      {
+        "id": "CB06-075-e2",
+        "kind": "triggered",
+        "trigger": "onDestroy",
+        "optional": false,
+        "condition": {
+          "selfDestroyedByOpponent": true
+        },
+        "levels": [
+          2
+        ],
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "draw",
+              "count": 3
+            },
+            {
+              "type": "endTurn",
+              "onlyOpponentTurn": true
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB06-X05",
+    "name": "仮面ライダージオウ",
+    "type": "spirit",
+    "colors": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "仮面"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 8,
+        "bp": 15000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "このカードの軽減シンボルは紫/緑/白/黄/青としても扱う。\nLv1･Lv2･Lv3『お互いのアタックステップ』\nこのスピリットを【チェンジ】で入れ替えるとき、自分のトラッシュの[ソウルコア]以外のコアすべてをこのスピリットに置ける。\nLv1･Lv2･Lv3『このスピリットのアタック時』\n自分はデッキから1枚ドローする。\nLv2･Lv3『自分のアタックステップ』\n系統：「仮面」を持つ自分のスピリットがアタックしている間、自分はフラッシュタイミングを先に行う。",
+    "effects": [
+      {
+        "id": "CB06-X05-e1",
+        "kind": "reductionAlsoColor",
+        "levels": null,
+        "scope": "self",
+        "colors": [
+          "purple",
+          "green",
+          "white",
+          "yellow",
+          "blue"
+        ]
+      },
+      {
+        "id": "CB06-X05-e2",
+        "kind": "onChangeSwapOut",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "optional": true,
+        "action": {
+          "type": "placeCores",
+          "from": "trash",
+          "to": "spirit",
+          "target": "self",
+          "count": "all",
+          "excludeSoulCore": true
+        }
+      },
+      {
+        "id": "CB06-X05-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "optional": false,
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "action": {
+          "type": "draw",
+          "count": 1
+        }
+      },
+      {
+        "id": "CB06-X05-e4",
+        "kind": "globalConstraint",
+        "levels": [
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "condition": {
+          "ownAttackerMatches": {
+            "family": "仮面"
+          }
+        },
+        "constraint": {
+          "type": "ownFlashFirst"
+        }
+      }
+    ]
+  }
+]

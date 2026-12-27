@@ -48,6 +48,7 @@ export type CardPick = {
     atLeastTaxedCost?: true
     costVsEventTarget?: "lower" | "higher"
     maxCostAsPaid?: true
+    costEqualsLastDestroyedPlus?: number // 直前の破壊で破壊されたスピリットの合計コスト + この値と等しいコスト（moveCards が cost に置き換える。CB06-028 Q13328）
     sameColorAsPaid?: true
     sameColorAsSelfSymbols?: true
 }

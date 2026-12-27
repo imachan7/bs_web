@@ -504,6 +504,7 @@
         "count": 2,
         "color": "purple",
         "summonReductionOnly": true,
+        "on": ["summon"],
         "phaseTurn": {
           "phase": "main",
           "turn": "own"

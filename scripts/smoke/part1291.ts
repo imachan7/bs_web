@@ -32,7 +32,7 @@ const QUEUE_SPIRIT = "TEST-U02-QUEUE" // 【分散】持ち＋バトル開始時
 CARD_DB.set(DRAW_MAGIC, { ...getCard("BS03-142"), cardId: DRAW_MAGIC, name: "テストドロー", cost: 0, reduction: [], effects: [{ id: "TEST-U02-DRAW-e1", kind: "magic", timing: "flash", action: { type: "draw", count: 1 } }] } as never)
 CARD_DB.set(MAIN_MAGIC, { ...getCard("BS03-142"), cardId: MAIN_MAGIC, name: "テストメイン", cost: 0, reduction: [], effects: [{ id: "TEST-U02-MAIN-e1", kind: "magic", timing: "main", action: { type: "draw", count: 1 } }] } as never)
 CARD_DB.set(DESTROY2, { ...getCard(GOBLET), cardId: DESTROY2, name: "テスト2体破壊", cost: 0, reduction: [], effects: [{ id: "TEST-U02-D2-e1", kind: "magic", timing: "flash", action: { type: "destroy", count: 2 } }] } as never)
-const soulBase = (id: string, cost: number) => ({ ...getCard(WIZEL), cardId: id, name: id, cost, levels: [{ level: 1, cores: 1, bp: 2000 }], effects: [{ id: `${id}-e1`, kind: "symbolWhenSummoning", levels: [1], color: "yellow", count: 1, pick: { cardType: "ultimate" } }] })
+const soulBase = (id: string, cost: number) => ({ ...getCard(WIZEL), cardId: id, name: id, cost, levels: [{ level: 1, cores: 1, bp: 2000 }], effects: [{ id: `${id}-e1`, kind: "symbolWhenSummoning", on: ["summon"], levels: [1], color: "yellow", count: 1, pick: { cardType: "ultimate" } }] })
 CARD_DB.set(SOUL3, soulBase(SOUL3, 3) as never)
 CARD_DB.set(SOUL4, soulBase(SOUL4, 4) as never)
 CARD_DB.set(ULT6, { ...getCard("BS24-068"), cardId: ULT6, name: "テストアルティメット", cost: 8, reduction: ["yellow", "yellow", "yellow", "yellow"] } as never)

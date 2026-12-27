@@ -131,6 +131,7 @@ function clearOldCardFields(target: CardInstance): void {
     delete target.stepUsedTurn
     delete target.magicNegateUsedTurn
     delete target.reviveOnDestroyUsedTurn
+    delete target.reviveOnDestroyUsedCount
     delete target.sokuFreeSummonUsedTurn
     delete target.magicFreeUseTurn
     delete target.magicFreeUseCount

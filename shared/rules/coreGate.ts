@@ -9,7 +9,7 @@ import type { Board, BoardPlayer, EffectSourceContext } from "../board"
 import { card, isTokenCard } from "../cardDb"
 import { noteCoverage } from "../coverage"
 import { checkAuraCondition } from "./bp"
-import { activeConstraints, hasGlobalConstraint, timedBattleContents } from "./constraints"
+import { activeConstraints, hasGlobalConstraint, timedBattleContents, timedContentsOn } from "./constraints"
 import { entryActive } from "./effectStop"
 import { instKind, battlers, currentLevel, effectSources, instColors, instLevels, instMinLevelCores } from "./level"
 import { spiritHasKeywordOrLabel } from "./keywordState"
@@ -159,6 +159,9 @@ function protectionFloors(board: Board, a: CoreRemovalAttempt, numericOnly: bool
     }
     for (const c of activeConstraints(board, ownerPid, target)) {
         if (c.type === "coresProtected") see(c)
+    }
+    for (const c of timedContentsOn(board, target)) {
+        if (c.type === "coresProtected" && c.battle === undefined) see(c)
     }
     if (board.battle?.blockerInstanceId === target.instanceId) {
         for (const c of timedBattleContents(board)) {
