@@ -2693,6 +2693,9 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
                     if ((x.type === "level" || x.type === "levelCostUp") && x.nexus === true && te.all !== true) {
                         add(id, `timedEffect の ${String(x.type)} で nexus:true を使うときは all:true が必須`)
                     }
+                    if (x.type === "funsaiMillBonusPerSymbol" && (typeof (x as { color?: unknown }).color !== "string" || !VALID_COLORS.has((x as { color: string }).color))) {
+                        add(id, `timedEffect の funsaiMillBonusPerSymbol は color が必須`)
+                    }
                     if (x.type === "effectIndestructible" && x.by !== "opponent" && x.by !== "any") {
                         add(id, `timedEffect の effectIndestructible は by: "opponent" | "any" が必須（既定値なし）`)
                     }
