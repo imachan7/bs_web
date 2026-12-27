@@ -397,6 +397,8 @@ export type EffectAction =
  | { type: "swapSelfWithZone"; zones: ("hand" | "trash")[]; pick: CardPick } // このスピリット（self）を、自分の zones（手札・トラッシュ。必須）にある pick に合うカード1枚と非召喚で同じ状態のまま入れ替える。元のスピリット（と煌臨元）は取り元のゾーンへ移る（手札→手札、トラッシュ→トラッシュ。FC4-10・CB04-057。2026-12-25 ユーザー確認）
  | { type: "placeDeckTopToTrash"; side: "opponent" | "own"; count: number } // デッキの上から count 枚をトラッシュに置く（デッキ破棄ではない＝millDeck を通さず【強化】・デッキ破棄無効・破棄時誘発は関係しない。BS45-X06）
  | { type: "stayEventSubjectsOnField"; rested: boolean; instanceIn?: Runtime<string[]> } // G46-24（BS46-X08）：待機中（破壊・戻し等）の出来事の主体（bindEventTargets が instanceIn へ束縛）を、最低Lv維持コアを満たすものだけ指定状態でフィールドに残す（消滅など維持コア不足は残れない：Q19527）
+ | { type: "mirrorNextOpponentSteps"; steps: ("core" | "draw" | "refresh")[] } // G47-22（BS47-X04）：次の相手の指定ステップに自分も同じステップを行う予約（Q19553/Q19554）
+ | { type: "extraAttackStepAfterStart" } // G47-25（BS47-X08）：スタートステップ終了後に追加でアタックステップを1回だけ行う予約（Q22947/Q22948）
  | AccelAction
  | UseChangeFreeAction
  | BorrowedEffectAction

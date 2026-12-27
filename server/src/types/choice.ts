@@ -223,7 +223,45 @@ export interface PendingChoice {
         hitCardId?: string // 【トリガーカウンター】が参照するヒットしたカード
         isUse?: true // 【分散】の印（「使用」から来たときだけ立つ）。確認を挟んでも失わないよう、再開側へこの欄で運ぶ
         magicEntries?: MagicEntryDef[] // 使用決定時点で捕捉した効果エントリの一覧（選んだ側だけ。BS32-X05-1・#1213）
+        fromHand?: true // 手札からの使用か（G47-26 BS47-X09 anyHandCardUse 用）
         accel?: { effectId: string; magicUseId: string; summonInsteadOfTegamoto?: true; repeatSourceId?: string; passFlash?: true } // 【アクセル】使用への割り込み無効化（BS41-RV008-3。Q6617）
+        handUse?:
+            | { kind: "kourin"; targetInstanceId: string; mode: import("../type").KourinMode; passFlash: boolean }
+            | {
+                  kind: "shinsoku"
+                  handIndex: number
+                  paySources?: PaySource[]
+                  level?: number
+                  substituteInstanceId?: string
+                  discardHandIndices?: number[]
+                  braveTargetInstanceId?: string
+                  altSummonNexusInstanceIds?: string[]
+                  shinsokuAssistInstanceIds?: string[]
+                  exReductionTrashIndices?: number[]
+                  paySoulCoreFromReserve?: boolean
+                  placeSoulCoreFromReserve?: boolean
+                  sokuFreeChoice?: boolean
+                  extraDiscardHandIndices?: number[]
+                  payOffInstanceId?: string
+                  fromTegamoto?: boolean
+                  cores?: number
+                  millDeckCount?: number
+                  oppReserveCores?: number
+                  useOptionalCost?: number
+                  modeArg?: import("../../../shared/rules/summonMode").SummonMode
+              }
+            | { kind: "handFreeSummon"; info: HandFreeSummonInfo }
+            | {
+                  kind: "tegamotoLifeGuard"
+                  cause: "effect" | "attack"
+                  effectAction?: Extract<EffectAction, { tegamotoGuardDecided?: true }>
+                  actorPid?: PlayerId
+                  selfInstanceId?: string | null
+                  attackerPid?: PlayerId
+                  attackerInstanceId?: string
+                  usedExcludeRecordIds: number[]
+                  candidateLabel: string
+              }
     }
     actionTaxNegate?: {
         // 特定動作への割り込み税・無効化（kind:"actionTaxNegate"）の確認待ち。action は解決しない（N4）

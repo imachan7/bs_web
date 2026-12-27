@@ -116,7 +116,9 @@ export function ifCondMet(
           : "magicUsedVia" in cond
           ? (ctx.usedVia ?? state.magicUsedVia) === cond.magicUsedVia
           : "fromGrandwalkerSkill" in cond
-          ? ctx.fromGrandwalkerSkill === cond.fromGrandwalkerSkill
+          ? cond.fromGrandwalkerSkill === true
+              ? ctx.fromGrandwalkerSkill !== undefined
+              : ctx.fromGrandwalkerSkill === cond.fromGrandwalkerSkill
           : "firstBlockOfTurn" in cond
           ? state.blocksThisTurn === 1
           : "firstBattleOfTurn" in cond

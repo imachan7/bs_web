@@ -135,6 +135,24 @@ function isSkipMainStepRecord(r: TimedRecord, pid: PlayerId): boolean {
     return r.until === "nextRefresh" && r.target.kind === "player" && r.target.pid === pid && r.content.some((c) => c.type === "playerRule" && c.rule.type === "skipMainStep")
 }
 
+// ドローステップのドロー本体（ターンプレイヤーと G47-22 の追加ドローステップで共有）
+function runDrawStepGain(state: GameState, pid: PlayerId, extraCount = 0): void {
+    draw(state, pid, 1 + drawStepBonusFor(state, pid) + extraCount, true)
+}
+
+// G47-22（BS47-X04）：予約済みの相手ステップ再現を1ステップぶん消費する
+function consumeMirrorOpponentStep(state: GameState, pid: PlayerId, step: "core" | "draw" | "refresh"): void {
+    const entry = state.mirrorOpponentSteps?.[pid]
+    if (!entry) return
+    entry[step] = false
+    if (!entry.core && !entry.draw && !entry.refresh) {
+        delete state.mirrorOpponentSteps?.[pid]
+        if (state.mirrorOpponentSteps && Object.keys(state.mirrorOpponentSteps).length === 0) {
+            delete state.mirrorOpponentSteps
+        }
+    }
+}
+
 // リフレッシュステップの本体（N4・BS25-033-3）。ターンプレイヤーの通常の回復と、
 // 「相手のリフレッシュステップに自分も行う」の追加の回復（BS25-033-3）で共有する。
 // withStepRecords=false の追加の回復では「次のリフレッシュステップで」の記録（寿命 nextRefresh）を
@@ -244,10 +262,24 @@ function turnStartSegments(state: GameState): (() => void)[] {
             } else {
                 runCoreStepGainOrReplace(state, pid)
             }
+            // G47-22（BS47-X04）：次の相手のコアステップに自分も同じステップを行う（Q19553/Q19554）
+            const other = opponentOf(pid)
+            if (!state.pendingChoice && !state.winner && state.mirrorOpponentSteps?.[other]?.core) {
+                consumeMirrorOpponentStep(state, other, "core")
+                log(state, `${state.players[other].name}もコアステップを行った。`)
+                runCoreStepGainOrReplace(state, other)
+            }
         },
         // コアステップ③：コアを置いた後（または置き換えた後）に発火する効果
         () => {
             if (state.turn === 1 || stepSkippedByRule(state, pid, "core")) return
+            const other = opponentOf(pid)
+            if (state.mirrorOpponentSteps?.[other]?.core) {
+                consumeMirrorOpponentStep(state, other, "core")
+                log(state, `${state.players[other].name}もコアステップを行った。`)
+                runCoreStepGainOrReplace(state, other)
+                if (state.winner || state.pendingChoice) return
+            }
             fireStepTriggers(state, "core", undefined, "enter", "after")
         },
         // コアステップ④：2回目のコアステップの判定点（driveTurnStart が CORE_REPEAT_SEGMENT で処理）
@@ -272,9 +304,17 @@ function turnStartSegments(state: GameState): (() => void)[] {
             if (state.drawStepSkipped) {
                 log(state, `${player.name}は効果のコストとしてドローしなかった。`)
             } else {
-                draw(state, pid, 1 + drawStepBonusFor(state, pid) + (state.drawStepExtraCount ?? 0), true)
+                runDrawStepGain(state, pid, state.drawStepExtraCount ?? 0)
             }
             if (state.winner) return // デッキ切れ敗北時はステップ誘発を発火させない
+            // G47-22（BS47-X04）：次の相手のドローステップに自分も同じステップを行う（Q19553/Q19554）
+            const other = opponentOf(pid)
+            if (state.mirrorOpponentSteps?.[other]?.draw) {
+                consumeMirrorOpponentStep(state, other, "draw")
+                log(state, `${state.players[other].name}もドローステップを行った。`)
+                runDrawStepGain(state, other)
+                if (state.winner) return
+            }
             fireStepTriggers(state, "draw", undefined, "enter", "after")
         },
         // ドローステップ③：追加ドローステップの判定点（driveTurnStart が DRAW_REPEAT_SEGMENT で処理。F47-8・BS47-038）
@@ -294,10 +334,12 @@ function turnStartSegments(state: GameState): (() => void)[] {
             }
             const refreshedInstanceIds = new Set<string>()
             refreshStepCore(state, pid, true, refreshedInstanceIds)
-            // BS25-033-3（N4）：『相手のリフレッシュステップ』自分もリフレッシュステップを行う。
+            // BS25-033-3（N4）・G47-22（BS47-X04）：『相手のリフレッシュステップ』自分もリフレッシュステップを行う。
             // お互いの回復を済ませてからステップ誘発を1回だけ出す（2026-12-03 ユーザー確認の処理順）
             const other = opponentOf(pid)
-            if (effectSources(state, other).some((source) => {
+            const mirroredRefresh = state.mirrorOpponentSteps?.[other]?.refresh === true
+            if (mirroredRefresh) consumeMirrorOpponentStep(state, other, "refresh")
+            const alsoRefresh = effectSources(state, other).some((source) => {
                 const level = currentLevel(source).level
                 return getCard(source.cardId).effects.some((effect) => {
                     if (effect.kind !== "alsoRefreshAtOpponentRefreshStep") return false
@@ -305,7 +347,8 @@ function turnStartSegments(state: GameState): (() => void)[] {
                     noteCoverage(effect, "alsoRefreshAtOpponentRefreshStep")
                     return true
                 })
-            })) {
+            })
+            if (mirroredRefresh || alsoRefresh) {
                 log(state, `${state.players[other].name}もリフレッシュステップを行った。`)
                 refreshStepCore(state, other, false, refreshedInstanceIds)
             }
@@ -377,6 +420,7 @@ export function driveTurnStart(state: GameState, fromIndex: number, until?: numb
         while (!state.winner && !state.pendingChoice && applyDeclaredBursts(state) > 0) {}
         if (state.winner) return false
         if (state.pendingChoice) {
+            if (index === 0) state.startStepEndPending = true
             pushResumeFrames(state, [
                 {
                     kind: "turnStart",
@@ -392,6 +436,37 @@ export function driveTurnStart(state: GameState, fromIndex: number, until?: numb
             return false
         }
         return true
+    }
+    // スタートステップ終了時の誘発と G47-25（BS47-X08）の追加アタックステップ移行。
+    // 継続なら true、中断／勝敗／追加アタック移行なら false を返す
+    const runStartStepEnd = (): boolean => {
+        if (state.startStepEndPending === true || state.phase === "start") {
+            delete state.startStepEndPending
+            fireStepTriggers(state, "start", undefined, "end")
+            while (!state.winner && !state.pendingChoice && applyDeclaredBursts(state) > 0) {}
+            if (state.winner) return false
+            if (state.pendingChoice) {
+                pushResumeFrames(state, [{ kind: "turnStart", step: CORE_BEFORE_SEGMENT }])
+                return false
+            }
+            if (canEndTurnNow()) {
+                endTurnSkippingEndStep(state)
+                return false
+            }
+        }
+        if (state.extraAttackStepAfterStartPending === true) {
+            delete state.extraAttackStepAfterStartPending
+            if (state.turn > 1 && !attackStepUnavailable(state, state.turnPlayer)) {
+                state.afterAttackResumeCore = true
+                refreshLevelAsOverrides(state)
+                toAttackPhase(state)
+                return false
+            }
+        }
+        return true
+    }
+    if (until === undefined && fromIndex === CORE_BEFORE_SEGMENT && (state.startStepEndPending === true || state.extraAttackStepAfterStartPending === true)) {
+        if (!runStartStepEnd()) return
     }
     if (until !== undefined) {
         for (let i = fromIndex; i <= until; i++) {
@@ -437,6 +512,7 @@ export function driveTurnStart(state: GameState, fromIndex: number, until?: numb
                 }
                 if (!runSegment(i)) return
             }
+            if (step === "start" && !runStartStepEnd()) return
             if (step === "main") break
             const next = nextStep({ ...state, phase: step })
             if (next === "core" || next === "draw" || next === "refresh" || next === "main") {
@@ -744,6 +820,7 @@ export function toAttackPhase(state: GameState): void {
     state.attackStepSeq = (state.attackStepSeq ?? 0) + 1
     // 「次の『相手のアタックステップ』開始時まで」は、記録を置いた側の相手がアタックステップに入った時点で切れる
     state.timedEffects = state.timedEffects.filter((r) => !(r.until === "nextOpponentAttackStep" && r.ownerPid !== state.turnPlayer))
+    refreshLevelAsOverrides(state)
     log(state, `${state.players[state.turnPlayer].name}はアタックステップに移行した。`)
     // 器BJ：アタックステップ開始時に、対象のネクサスをスピリットとして扱う（BS13-048古代戦艦アルゴ・ゴレムLv2）
     applyAttackStepNexusAsSpirit(state)
@@ -837,6 +914,17 @@ export function endTurn(state: GameState, from: EndTurnStage = "start"): void {
         // 複数候補があればターンプレイヤーが解決順を選び、1つを断ったりリフレッシュ後に戻ったときも残り候補を確認する
         if (fromAttack) {
             if (runExtraStepAfterAttack(state, [])) return
+        }
+
+        // G47-25（BS47-X08）：スタートステップ直後の追加アタックステップを終えたらコアステップへ進む
+        if (state.afterAttackResumeCore === true) {
+            delete state.afterAttackResumeCore
+            state.endAttackStepAfterBattle = false
+            delete state.endAttackStepCondCheck
+            delete state.oweSecondMain
+            refreshLevelAsOverrides(state)
+            driveTurnStart(state, CORE_BEFORE_SEGMENT)
+            return
         }
 
         // 入れ替わりターンのアタックステップ（および直後の追加ステップ）を終えたら本来のメインステップへ進む
@@ -972,6 +1060,9 @@ export function endTurn(state: GameState, from: EndTurnStage = "start"): void {
     delete state.gx08ExtraMain
     delete state.inExtraAttackStep
     delete state.afterAttackResumeMain
+    delete state.extraAttackStepAfterStartPending
+    delete state.afterAttackResumeCore
+    delete state.startStepEndPending
     delete state.secondMainStep
     delete state.oweSecondMain
     delete state.extraTurnStepsPending

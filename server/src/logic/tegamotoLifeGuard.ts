@@ -28,6 +28,7 @@ import { summonDenial } from "./summonGate"
 import { requestChoice } from "./targeting"
 import { millAllowed, millDeck } from "./zones/mill"
 import { tryLifeLossRevealGuard } from "./lifeGate"
+import { tryOfferHandUseNegate } from "./magic/negate"
 
 const DECLINE_DISCARD = "破棄しない（ライフを減らす）"
 const DECLINE_USE = "使わない（ライフを減らす）"
@@ -267,11 +268,23 @@ function usableGuards(
     return list
 }
 
+type HandLifeGuardNegateCtx = {
+    kind: "tegamotoLifeGuard"
+    cause: "effect" | "attack"
+    effectAction?: Extract<EffectAction, { tegamotoGuardDecided?: true }>
+    actorPid?: PlayerId
+    selfInstanceId?: string | null
+    attackerPid?: PlayerId
+    attackerInstanceId?: string
+    usedExcludeRecordIds: number[]
+}
+
 function applyGuardCandidate(
     state: GameState,
     targetPid: PlayerId,
     c: GuardCandidate,
-): { kind: "none" } | { kind: "guarded" } | { kind: "proceed" } | { kind: "usedMagic" } | { kind: "capped"; maxDamage: number; thenPay?: HandLifeGuardThenPay } {
+    negateCtx?: HandLifeGuardNegateCtx,
+): ApplyGuardResult {
     const player = state.players[targetPid]
     if (c.kind === "freeMagic") {
         const cardId = player.hand[c.index]
@@ -297,6 +310,11 @@ function applyGuardCandidate(
     if (c.kind === "handSummon") {
         const cardId = (c.zone === "hand" ? player.hand : player.tegamoto)[c.index]
         if (cardId === undefined) return { kind: "none" }
+        if (c.zone === "hand" && negateCtx !== undefined) {
+            const res = tryOfferHandUseNegate(state, targetPid, cardId, { ...negateCtx, candidateLabel: c.label }, c.index)
+            if (res === "asked") return { kind: "asked" }
+            if (res === "negated") return { kind: "proceed" }
+        }
         noteCoverage(c.effect, "beforeOwnLifeDamagedFromHand")
         log(state, `${player.name}は${c.zone === "hand" ? "手札" : "手元"}の${c.name}を召喚してライフの減少を防いだ。`)
         if (c.zone === "hand") summonFreeFromHandIndex(state, targetPid, c.name, c.index, undefined, { effectPay: c.effect.pay, effectSourceColors: getCard(cardId).colors })
@@ -324,6 +342,11 @@ function applyGuardCandidate(
     if (c.kind === "handDiscard") {
         const cardId = player.hand[c.index]
         if (cardId === undefined) return { kind: "none" }
+        if (negateCtx !== undefined) {
+            const res = tryOfferHandUseNegate(state, targetPid, cardId, { ...negateCtx, candidateLabel: c.label }, c.index)
+            if (res === "asked") return { kind: "asked" }
+            if (res === "negated") return { kind: "proceed" }
+        }
         noteCoverage(c.effect, "beforeOwnLifeDamagedFromHand")
         player.hand.splice(c.index, 1)
         player.trashCards.push(cardId)
@@ -442,6 +465,7 @@ type ApplyGuardResult =
     | { kind: "none" }
     | { kind: "guarded" }
     | { kind: "proceed" }
+    | { kind: "asked" }
     | { kind: "usedMagic" }
     | { kind: "capped"; maxDamage: number; thenPay?: HandLifeGuardThenPay }
 
@@ -465,8 +489,12 @@ function applyFirstGuard(
         const candidates = usableGuards(state, targetPid, cause, plannedLoss, byOpponent, used)
         if (candidates.length === 0) return { res: { kind: "proceed" }, usedExcludeRecordIds: used }
         const hit = candidates[0]!
-        const res = applyGuardCandidate(state, targetPid, hit)
-        if (res.kind !== "proceed" || hit.kind !== "deckExclude") return { res, usedExcludeRecordIds: used }
+        const res = applyGuardCandidate(state, targetPid, hit, {
+            kind: "tegamotoLifeGuard",
+            cause,
+            usedExcludeRecordIds: [...used],
+        })
+        if (res.kind !== "proceed" || (hit.kind !== "deckExclude" && hit.kind !== "handDiscard" && hit.kind !== "handSummon")) return { res, usedExcludeRecordIds: used }
         used = usedAfterFailure(used, hit)
     }
 }
@@ -539,11 +567,26 @@ export function tegamotoLifeDamageGuardDecision(
     const used = action.lifeGuardUsedExcludeRecordIds ?? []
     const candidates = usableGuards(state, targetPid, "effect", plannedLoss, actorPid !== targetPid, used)
     if (candidates.length === 0) return { kind: "proceed" }
+    // G47-26（BS47-X09）：手札ガードへの無効化確認を断られた直後は、同じガード候補を聞き直さずにそのまま適用する
+    if (state.handUseNegateDeclined?.pid === targetPid) {
+        const declined = state.handUseNegateDeclined
+        delete state.handUseNegateDeclined
+        const hit = candidates.find((c) => c.label === declined.label)
+        if (hit) return toEffectGuardResult(state, actorPid, action, self, applyGuardCandidate(state, targetPid, hit))
+    }
     if (action.tegamotoGuardDecided === true) {
         if (isDeclineOption(chosenOption)) return { kind: "proceed" }
         const hit = candidates.find((c) => chosenOption === c.label)
         if (!hit) return { kind: "proceed" }
-        const res = applyGuardCandidate(state, targetPid, hit)
+        const res = applyGuardCandidate(state, targetPid, hit, {
+            kind: "tegamotoLifeGuard",
+            cause: "effect",
+            effectAction: action,
+            actorPid,
+            selfInstanceId: self ? self.instanceId : null,
+            usedExcludeRecordIds: [...used],
+        })
+        if (res.kind === "asked") return { kind: "asked" }
         if (res.kind === "proceed") {
             // 除外判定に失敗した。使った記録を除いて候補を作り直し、残っていればもう一度聞く（Q26214）
             const usedAfter = usedAfterFailure(used, hit)
@@ -575,7 +618,7 @@ export function tryTegamotoLifeDamageGuard(
 ): { kind: "guarded" } | { kind: "usedMagic" } | { kind: "proceed" } | { kind: "capped"; maxDamage: number; thenPay?: HandLifeGuardThenPay } {
     if (actorPid !== targetPid && tryLifeLossRevealGuard(state, targetPid, actorPid)) return { kind: "guarded" }
     const { res } = applyFirstGuard(state, targetPid, "effect", plannedLoss, actorPid !== targetPid)
-    return res.kind === "none" ? { kind: "proceed" } : res
+    return res.kind === "none" || res.kind === "asked" ? { kind: "proceed" } : res
 }
 
 export type AttackLifeGuardResult = {
@@ -650,11 +693,30 @@ export function resolveAttackLifeDamageGuardChoice(
     usedExcludeRecordIds: readonly number[] = [],
 ): AttackLifeGuardResult {
     const used = [...usedExcludeRecordIds]
-    if (isDeclineOption(chosenOption)) return { kind: "proceed", usedExcludeRecordIds: used }
     const candidates = guardCandidates(state, defenderPid, "attack", plannedLoss, true, [], used)
+    // G47-26（BS47-X09）：手札ガードへの無効化確認を断られた直後は、同じガード候補を聞き直さずにそのまま適用する
+    if (state.handUseNegateDeclined?.pid === defenderPid) {
+        const declined = state.handUseNegateDeclined
+        delete state.handUseNegateDeclined
+        const hit = candidates.find((c) => c.label === declined.label)
+        if (hit) {
+            const res = applyGuardCandidate(state, defenderPid, hit)
+            if (res.kind === "guarded") return { kind: "guarded", usedExcludeRecordIds: used }
+            if (res.kind === "usedMagic") return { kind: "usedMagic", usedExcludeRecordIds: used }
+        }
+        return { kind: "proceed", usedExcludeRecordIds: used }
+    }
+    if (isDeclineOption(chosenOption)) return { kind: "proceed", usedExcludeRecordIds: used }
     const hit = candidates.find((c) => chosenOption === c.label)
     if (!hit) return { kind: "proceed", usedExcludeRecordIds: used }
-    const res = applyGuardCandidate(state, defenderPid, hit)
+    const res = applyGuardCandidate(state, defenderPid, hit, {
+        kind: "tegamotoLifeGuard",
+        cause: "attack",
+        attackerPid,
+        attackerInstanceId: attacker.instanceId,
+        usedExcludeRecordIds: used,
+    })
+    if (res.kind === "asked") return { kind: "asked", usedExcludeRecordIds: used }
     if (res.kind === "guarded") return { kind: "guarded", usedExcludeRecordIds: used }
     if (res.kind === "usedMagic") return { kind: "usedMagic", usedExcludeRecordIds: used }
     if (res.kind === "proceed") {

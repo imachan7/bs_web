@@ -28,6 +28,7 @@ export function withEventTarget(a: EffectAction, targetInstanceId?: string): Eff
     if (a.type === "sequence" || a.type === "simultaneous") return { ...a, actions: a.actions.map((x) => withEventTarget(x, targetInstanceId)) }
     if (a.type === "if") return { ...a, then: withEventTarget(a.then, targetInstanceId), ...(a.else !== undefined ? { else: withEventTarget(a.else, targetInstanceId) } : {}) }
     if (a.type === "chooseActionMode") return { ...a, modes: a.modes.map((m) => ({ ...m, actions: m.actions.map((x) => withEventTarget(x, targetInstanceId)) })) }
+    if (a.type === "pay") return { ...a, cost: withEventTarget(a.cost, targetInstanceId), then: withEventTarget(a.then, targetInstanceId) }
     if (a.type === "timedEffect" && a.target === "event") return { ...a, eventTargetInstanceId: targetInstanceId }
     return a
 }

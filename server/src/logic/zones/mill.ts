@@ -26,6 +26,7 @@ import { matchesDeckEffectSource, type DeckEffectSourceInfo } from "../deckSourc
 import { effectSourceTypeMatches, effectSources, deckMillBlockedByRule, isEndStepLocked, isMagicCard, timedPlayerRules, trashCardEffectsDisabled, trashFrozen } from "../../../../shared/rules"
 import { exhaustSpirit } from "../state/exhaust"
 import { emitEvent, recordPlayerRule, requestChoice, resolveAction, summonFreeFromTrashIndex } from "../EffectModules"
+import { isDeckMillConvertedToExclude } from "../deckMillBonus"
 
 // デッキの上から count 枚をトラッシュに置く（デッキ破棄ではないので millDeck を通さない。Q614・BS45-X06・Uトリガー・《神託》共通）
 // デッキ破棄でなくても「効果によってデッキからトラッシュに置かれた」ことにはなる（Q22870《神託》・Q12216【Uトリガー】）ので、
@@ -211,6 +212,27 @@ export function millDeck(
     // 破棄できずに抜ける経路でも「破棄したなら」が前の効果の記録を拾わないよう、先に空にする
     recordMoved(state, [])
     const byOpponent = actorPid !== undefined && actorPid !== pid
+    // G47-23（BS47-X06）：「相手へのデッキ破棄効果」を「相手へのデッキ除外効果」へ切り替える1か所の入口。
+    // デッキ破棄耐性・破棄無効・破棄上限・破棄時誘発はすべて通さない（Q7651〜Q7656）
+    if (byOpponent && actorPid !== undefined) {
+        const srcInst = cause?.sourceInstanceId !== undefined ? findInstanceAnywhere(state, cause.sourceInstanceId) : undefined
+        const millSource = {
+            ...(cause?.sourceCardId !== undefined ? { cardId: cause.sourceCardId } : srcInst ? { cardId: srcInst.cardId } : {}),
+            ...(srcInst ? { inst: srcInst } : {}),
+        }
+        if (isDeckMillConvertedToExclude(state, actorPid, millSource)) {
+            const player = state.players[pid]
+            const excludeCount = Math.min(Math.max(0, count), player.deck.length)
+            const excluded = excludeCount > 0 ? player.deck.splice(0, excludeCount) : []
+            if (excluded.length > 0) {
+                onDeckRemoveTop(player, excluded.length)
+                player.excludedCards.push(...excluded)
+            }
+            state.lastDeckMill = { pid, cardIds: [] }
+            log(state, `${player.name}のデッキの上から${excluded.length}枚をゲームから除外した。`)
+            return 0
+        }
+    }
     const blocked = millBlockReason(state, pid, byOpponent)
     if (blocked) {
         // 破棄が0枚でも直前の破棄の記録を空で上書きする（F7。lastMilledMagic・{ lastMilled } が
