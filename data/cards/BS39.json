@@ -11972,6 +11972,9 @@
               }
             },
             {
+              "type": "settleDerived"
+            },
+            {
               "type": "redirectUsedMagic",
               "to": "tegamoto"
             }

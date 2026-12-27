@@ -5771,6 +5771,9 @@
               "dest": "trash"
             },
             {
+              "type": "settleDerived"
+            },
+            {
               "type": "summon",
               "from": "burst"
             }
@@ -12104,7 +12107,7 @@
               "type": "removeCores",
               "side": "opponent",
               "from": [
-                "spirit"
+                "field"
               ],
               "filter": {
                 "kinds": [
@@ -12113,7 +12116,7 @@
                 ]
               },
               "to": "reserve",
-              "target": "one",
+              "target": "spread",
               "count": 1
             },
             {
