@@ -68,6 +68,7 @@ const summonFreeIndexInternalHandler: ActionHandler<"summonFreeIndexInternal"> =
         ...(action.millDeckCount !== undefined ? { millDeckCount: action.millDeckCount } : {}),
         ...(action.keywordResolvedRecord !== undefined ? { keywordResolvedRecord: action.keywordResolvedRecord } : {}),
         ...(action.byEffectActorPid !== undefined ? { byEffectActorPid: action.byEffectActorPid } : {}),
+        ...(action.ignoreSummonCondition ? { ignoreSummonCondition: true as const } : {}),
     }
     if (action.zone === "hand" || action.zone === "tegamoto") {
         const summonFromZone = action.zone === "hand" ? summonFreeFromHandIndex : summonFreeFromTegamotoIndex

@@ -183,7 +183,11 @@ export function removeCores(
     }
     // 取られたスピリットごとに発火する（1回の効果で複数体でも体数ぶん。「その相手のスピリットすべて」を疲労させるため）
     if (actorPid !== undefined && actorPid !== ownerPid && removed > 0 && !redirectToTrash && !viaLife && srcType !== undefined) {
-        fireFieldEventTriggers(state, actorPid, "opponentSpiritCoresToReserve", { pid: ownerPid, inst }, undefined, undefined, undefined, { causeType: srcType })
+        const extraSourceTypes = state.currentEffectSource?.pid === actorPid ? state.currentEffectSource.extraSourceTypes : undefined
+        fireFieldEventTriggers(state, actorPid, "opponentSpiritCoresToReserve", { pid: ownerPid, inst }, undefined, undefined, undefined, {
+            causeType: srcType,
+            ...(extraSourceTypes !== undefined ? { causeExtraTypes: extraSourceTypes } : {}),
+        })
     }
     return removed
 }
@@ -266,10 +270,21 @@ function markVanishByCoreRemoval(state: GameState, inst: CardInstance, actorPid:
     if (actorPid === undefined) return
     const w = inst.waiting
     if (w?.kind !== "vanish" || w.coreRemoval !== undefined) return
-    const sourceInstanceId = state.currentEffectSource?.pid === actorPid ? state.currentEffectSource.instanceId : undefined
-    const extraSourceTypes = state.currentEffectSource?.pid === actorPid ? state.currentEffectSource.extraSourceTypes : undefined
-    const usedVia = state.currentEffectSource?.pid === actorPid ? state.currentEffectSource.usedVia : undefined
-    w.coreRemoval = { actorPid, ...(srcType !== undefined ? { srcType } : {}), ...(extraSourceTypes !== undefined ? { extraSourceTypes } : {}), ...(usedVia !== undefined ? { usedVia } : {}), ...(sourceInstanceId !== undefined ? { sourceInstanceId } : {}) }
+    const src = state.currentEffectSource?.pid === actorPid ? state.currentEffectSource : undefined
+    const sourceInstanceId = src?.instanceId
+    const extraSourceTypes = src?.extraSourceTypes
+    const usedVia = src?.usedVia
+    const sourceCardId = src?.cardId
+    const sourceFamilies = src?.families
+    w.coreRemoval = {
+        actorPid,
+        ...(srcType !== undefined ? { srcType } : {}),
+        ...(extraSourceTypes !== undefined ? { extraSourceTypes } : {}),
+        ...(usedVia !== undefined ? { usedVia } : {}),
+        ...(sourceInstanceId !== undefined ? { sourceInstanceId } : {}),
+        ...(sourceCardId !== undefined ? { sourceCardId } : {}),
+        ...(sourceFamilies !== undefined ? { sourceFamilies } : {}),
+    }
     w.levelAtVanish = levelBefore
     recordVanished(state, [...lastVanishedOf(state), inst.instanceId])
 }
