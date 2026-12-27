@@ -215,6 +215,7 @@ export type EffectDefSelfSummon =
           pay: EffectPay
           subjectFilter: ResolvedTargetFilter
           zones: ("hand" | "trash" | "tegamoto")[]
+          fromZone?: "hand" // 「手札から入れ替わったとき」の絞り込み（CB06-074）。省略時は手札/トラッシュどちらの入れ替えでも誘発
           uniqueByName?: true
           oncePerTurnByName?: true // 「この効果はターンに1回しか使えない」（同名カード単位。ownSpiritSummoned と枠を共有。CB07-051・Q21010）
           keywordActivatedFilter?: never
