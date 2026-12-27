@@ -431,7 +431,7 @@ function resolveChoiceInner(
         if (option !== undefined && !(pending.options ?? []).includes(option)) return "選択できない候補です"
         const { cardId, ref, original } = pending.summonTakeover
         state.pendingChoice = null
-        if (option !== undefined) applySummonEffectTakeover(state, pending.pid, cardId, ref)
+        if (option !== undefined) applySummonEffectTakeover(state, pending.pid, cardId, ref, pending.summonTakeover.payAllByOption?.[option])
         else runActionFrame(state, pending.pid, original)
         if (state.winner) return null
         return finishChoiceResolution(state, pending.pid)

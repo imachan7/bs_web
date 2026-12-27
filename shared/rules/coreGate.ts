@@ -11,9 +11,9 @@ import { noteCoverage } from "../coverage"
 import { checkAuraCondition } from "./bp"
 import { activeConstraints, hasGlobalConstraint, timedBattleContents } from "./constraints"
 import { entryActive } from "./effectStop"
-import { battlers, currentLevel, effectSources, instLevels, instMinLevelCores } from "./level"
+import { battlers, currentLevel, effectSources, instColors, instLevels, instMinLevelCores } from "./level"
 import { spiritHasKeywordOrLabel } from "./keywordState"
-import { effectSourceTypeMatches } from "./resistance"
+import { continuousEffectReaches, effectSourceTypeMatches } from "./resistance"
 import { matchesTarget } from "./targetFilter"
 import { isTrashWaiting } from "./waiting"
 
@@ -182,6 +182,20 @@ function protectionFloors(board: Board, a: CoreRemovalAttempt, numericOnly: bool
                 if (c.side === "own" && ownerPid !== sourcePid) continue
                 if (c.side === "opponent" && ownerPid === sourcePid) continue
                 if (c.battle === "participants" && !isInCurrentBattle(board, target)) continue
+                // BSC32-003：取り除く側が発生源の持ち主の相手のときだけ止め、対象がこの効果を受けない
+                // （【重装甲：緑】等。Q12221）なら止めない。破壊時コアのリザーブ行きはこの入口を通らない（Q12223）
+                if (c.onlyOpponentOfSource === true && a.actorPid === sourcePid) continue
+                if (
+                    c.armorChecked === true &&
+                    !continuousEffectReaches(board, ownerPid, target, {
+                        pid: sourcePid,
+                        type: card(inst.cardId).type,
+                        colors: instColors(inst),
+                        instanceId: inst.instanceId,
+                        cardId: inst.cardId,
+                    })
+                )
+                    continue
                 if (c.filter !== undefined && !matchesTarget(board, sourcePid, target, c.filter, inst.instanceId)) continue
                 if (numericOnly && c.leaveAtLeast === undefined) continue
                 if (!ruleBlocks(c, a)) continue

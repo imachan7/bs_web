@@ -1212,7 +1212,7 @@ export function renderPayStageSheet(v: GameView, pay: PayingState, host: HTMLEle
         if (mobile && stage === "cost") {
             const shinsokuCandidates = payingShinsokuAssistCandidates(v, pay)
             const payingCardIdNow = payingCardId(v, pay)
-            const payOffOptions = payingCardIdNow === undefined ? [] : summonPayOffOptions(v, v.you, payingCardIdNow)
+            const payOffOptions = payingCardIdNow === undefined || pay.payAllCost !== undefined ? [] : summonPayOffOptions(v, v.you, payingCardIdNow)
             if (shinsokuCandidates.length > 0 || payOffOptions.length > 0) {
                 const assistList = div("pay-assist-list")
                 const p = v.players[v.you]
