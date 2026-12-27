@@ -51,6 +51,7 @@ function handDiscardIndices(state: GameState, ownerPid: PlayerId, source: CardIn
 function canPayBounceStayCost(state: GameState, ownerPid: PlayerId, inst: CardInstance, source: CardInstance, effect: ReviveEffect): boolean {
     const cost = effect.cost
     if (cost === undefined) return true
+    if (cost.exhaustSelf === true) return !source.isRested && source.waiting === undefined
     if (cost.handDiscardOne === true) return handDiscardIndices(state, ownerPid, source, effect).length > 0
     if (cost.discardUnderOne === true) return canPayDiscardUnderOne(inst) === null
     if (cost.voidOneToSelf === true) return canPayVoidOneToSelf(state, ownerPid, inst, source) === null
@@ -65,6 +66,11 @@ function canPayBounceStayCost(state: GameState, ownerPid: PlayerId, inst: CardIn
 function payBounceStayCost(state: GameState, ownerPid: PlayerId, inst: CardInstance, source: CardInstance, effect: ReviveEffect, chosenCardIndex?: number): boolean {
     const cost = effect.cost
     if (cost === undefined) return true
+    if (cost.exhaustSelf === true) {
+        if (source.isRested || source.waiting !== undefined) return false
+        source.isRested = true
+        return true
+    }
     if (cost.handDiscardOne === true) {
         const indices = handDiscardIndices(state, ownerPid, source, effect)
         const index = chosenCardIndex !== undefined && indices.includes(chosenCardIndex) ? chosenCardIndex : chosenCardIndex === undefined ? indices[indices.length - 1] : undefined
@@ -100,6 +106,18 @@ function applyBounceStay(state: GameState, ownerPid: PlayerId, inst: CardInstanc
     if ("rested" in effect.revived) inst.isRested = restedByKind(inst.cardId, effect.revived.rested)
     const stayed = "rested" in effect.revived ? (effect.revived.rested ? "疲労" : "回復") + "状態でフィールドに残った" : "フィールドに残った"
     log(state, `${state.players[ownerPid].name}の${getCard(inst.cardId).name}は、${getCard(source.cardId).name}の効果で手札/デッキに戻る代わりに${stayed}。`)
+    // FP18-13（PB18-U07・Q24462）：同時に離れる自分のスピリットすべてを残す
+    if (effect.reviveGroupAll === "allOwnSpirits") {
+        for (const other of state.players[ownerPid].field.spirits) {
+            if (other.instanceId === inst.instanceId) continue
+            const ow = other.waiting
+            if (ow?.kind !== "return" || ow.resolving === true || ow.to === "burst" || ow.byOpponent !== true) continue
+            if (!alsoOnReturnCovers(effect, ow.to)) continue
+            delete other.waiting
+            if ("rested" in effect.revived) other.isRested = restedByKind(other.cardId, effect.revived.rested)
+            log(state, `${state.players[ownerPid].name}の${getCard(other.cardId).name}は、${getCard(source.cardId).name}の効果で手札/デッキに戻る代わりに${stayed}。`)
+        }
+    }
     return true
 }
 

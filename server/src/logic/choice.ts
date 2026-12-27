@@ -66,6 +66,7 @@ import {
     applyBraveKeep,
     declineBraveKeep,
     pickBraveKeepOrder,
+    detachBraveByOwnerChoice,
     requestActivationConfirm,
     autoPayPlan,
     costPayPlan,
@@ -912,6 +913,21 @@ function resolveChoiceInner(
         state.pendingChoice = null
         pickBraveKeepOrder(state, id)
         flushBraveKeeps(state)
+        if (state.winner) return null
+        return finishChoiceResolution(state, pending.pid)
+    }
+
+    // 合体数の上限を超えたとき、持ち主がどのブレイヴを分離するか選ぶ（FP18-20・Q18782）
+    if (pending.braveOverLimitDetach) {
+        const at = option === undefined ? -1 : (pending.options ?? []).indexOf(option)
+        const id = pending.braveOverLimitDetach.braveInstanceIds[at]
+        if (id === undefined) return "選択できない候補です"
+        const hostId = pending.braveOverLimitDetach.hostInstanceId
+        state.pendingChoice = null
+        const player = state.players[pending.pid]
+        const host = [...player.field.spirits, ...player.field.ultimates].find((h) => h.instanceId === hostId)
+        const brave = player.field.combinedBraves.find((b) => b.instanceId === id)
+        if (host && brave) detachBraveByOwnerChoice(state, pending.pid, host, brave)
         if (state.winner) return null
         return finishChoiceResolution(state, pending.pid)
     }

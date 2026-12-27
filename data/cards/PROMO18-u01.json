@@ -1431,7 +1431,8 @@
                     }
                   ],
                   "duration": "battle",
-                  "target": "self"
+                  "target": "self",
+                  "whileEntry": true
                 }
               ]
             }

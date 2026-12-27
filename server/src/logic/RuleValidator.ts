@@ -9,6 +9,7 @@ import { attackStepUnavailable } from "../../../shared/rules/attackStepGate"
 import { nextStep } from "../../../shared/rules/stepOrder"
 import { canPayLife, lifeCostQuery } from "./lifeGate"
 import { magicUseTaxDenial, reserveTaxPayDenial } from "./effectTax"
+import { handCardUseTaxDenial } from "../../../shared/rules/handCardTax"
 import { normalLifeOf } from "./lifeCores"
 import type { SummonPreludeTarget } from "../../../shared/rules/summonPrelude"
 import { validateSummonPreludeAndCost } from "./summonPrelude"
@@ -582,11 +583,14 @@ export function validateSummon(
     }
     // ボイドの通行料はリザーブからだけ払う。支払いのあとに残るリザーブで賄えなければ召喚できない
     const toll = summonVoidToll(state, card, pid, undefined)
+    const fromFieldForTax = (effectivePaySources ?? []).reduce((sum, src) => sum + src.count, 0)
+    const reserveAfterDestroyForTax = player.reserve + preludeReturned.normal + (preludeReturned.soul ? 1 : 0)
+    const reserveUsedForTax = Math.max(0, soulSokuBase + cost - discardPaid - soulDiscount - oppPaid + maintain - fromFieldForTax)
     if (toll > 0) {
-        const fromField = (effectivePaySources ?? []).reduce((sum, src) => sum + src.count, 0)
-        const reserveAfterDestroy = player.reserve + preludeReturned.normal + (preludeReturned.soul ? 1 : 0)
-        if (reserveAfterDestroy - Math.max(0, soulSokuBase + cost - discardPaid - soulDiscount - oppPaid + maintain - fromField) < toll) return `リザーブのコアが足りず、ボイドに${toll}個置けません`
+        if (reserveAfterDestroyForTax - reserveUsedForTax < toll) return `リザーブのコアが足りず、ボイドに${toll}個置けません`
     }
+    const handTaxErr = handCardUseTaxDenial(state, pid, reserveUsedForTax + toll)
+    if (handTaxErr) return handTaxErr
     return null
 }
 
@@ -631,6 +635,8 @@ export function validateResshinsokuSummon(state: GameState, pid: PlayerId, handI
     // 【烈神速】は召喚するカードの効果なので、黒き聖杯の上限が掛かる（Q22409。アルティメットも対象）
     if (coreGainAllowed(state, { pid, from: "trash", to: "reserve", count: player.trashCores, srcType: card.type, srcColors: card.colors }) < player.trashCores) return "効果により、トラッシュのコアすべてを置けません"
     if (!canPayFreeSummonSurcharge(state, pid, card, 0, false, false, undefined, card.colors, undefined)) return "相手の効果による召喚の追加コストを払えません"
+    const handTaxErr = handCardUseTaxDenial(state, pid, 0)
+    if (handTaxErr) return handTaxErr
     return summonDenial(state, { pid, cardId, from: "hand", cause: "normal", flash: true })
 }
 
@@ -734,6 +740,9 @@ export function validateSetNexus(
         const label = millPaid > 0 ? "置くコア" : "コスト+置くコア"
         return payError === "コアが足りません" ? `コアが足りません（${label}で${costNeed + maintain}個必要）` : payError
     }
+    const fromField = (paySources ?? []).reduce((sum, s) => sum + s.count, 0)
+    const handTaxErr = handCardUseTaxDenial(state, pid, Math.max(0, costNeed + maintain - fromField))
+    if (handTaxErr) return handTaxErr
     return null
 }
 

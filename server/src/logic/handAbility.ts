@@ -8,6 +8,7 @@ import type { EffectAction, EffectDef, GameState, PaySource, PlayerId } from "..
 import { getCard, log } from "./GameState"
 import { notifyCardsPutToTrashByEffect } from "./zones/putToTrash"
 import { validateUseHandAbility } from "./handAbilityGate"
+import { payHandCardUseTax } from "./effectTax"
 import { markPayConfirmed } from "./actions/pay"
 import { resolveAction } from "./EffectModules"
 import { queueHandReduced } from "./fieldEventTriggers"
@@ -58,6 +59,7 @@ export function doUseHandAbility(
     noteCoverage(effect, "handActivated")
 
     if ("discardSelf" in effect.cost) {
+        if (zone === "hand") payHandCardUseTax(state, pid)
         if (effect.oncePerTurnByName) recordOncePerTurnByName(state, pid, card.name, effect.timing)
         player.hand.splice(handIndex, 1)
         player.trashCards.push(cardId)
@@ -70,6 +72,7 @@ export function doUseHandAbility(
     }
 
     if ("present" in effect.cost) {
+        if (zone === "hand") payHandCardUseTax(state, pid)
         if (effect.oncePerTurnByName) recordOncePerTurnByName(state, pid, card.name, effect.timing)
         const kw = effect.keyword !== undefined ? `【${KEYWORD_REGISTRY[effect.keyword].label}】` : "効果"
         log(state, `${player.name}は手札の${card.name}を提示し、${kw}を発揮した。`)
@@ -83,6 +86,7 @@ export function doUseHandAbility(
 
     if ("pay" in effect.cost) {
         if (effect.action.type === "change") {
+            if (zone === "hand") payHandCardUseTax(state, pid)
             if (effect.oncePerTurnByName) recordOncePerTurnByName(state, pid, card.name, effect.timing)
             runChangeUse(
                 state,

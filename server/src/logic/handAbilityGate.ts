@@ -1,5 +1,6 @@
 // 手札（XX01 はトラッシュ）から使う効果（【アクセル】・【チェンジ】・破棄して使う効果）が使えるかの判定
 import { isChangeEntry } from "../../../shared/rules/targetFilter"
+import { handCardUseTaxDenial } from "../../../shared/rules/handCardTax"
 import { presentHandAbilityDenial } from "../../../shared/rules/presentHandAbility"
 import { accelUseTaxDenial, reserveTaxPayDenial } from "./effectTax"
 import type { GameState, PaySource, PlayerId } from "../type"
@@ -60,8 +61,13 @@ export function validateUseHandAbility(
     // Q999：スピリットカードの【アクセル】はスピリットの効果。cardType を渡してマジック限定のフラッシュ制限は掛けない
     const timingError = handAbilityTimingError(state, pid, effect.timing, card.type, cardId)
     if (timingError) return timingError
-    if ("discardSelf" in effect.cost) return canDiscardHand(state, pid) ? null : "手札を破棄できません"
-    if ("present" in effect.cost) return presentHandAbilityDenial(state, pid, cardId, effect)
+    if ("discardSelf" in effect.cost) {
+        if (!canDiscardHand(state, pid)) return "手札を破棄できません"
+        return zone !== "hand" ? null : handCardUseTaxDenial(state, pid, 0)
+    }
+    if ("present" in effect.cost) {
+        return presentHandAbilityDenial(state, pid, cardId, effect) ?? (zone !== "hand" ? null : handCardUseTaxDenial(state, pid, 0))
+    }
     if ("pay" in effect.cost) {
         const cost = handAbilityEffectiveCost(state, pid, effect.cost.pay, effect.cost.reduction, card, zone, isChangeEntry(effect) ? "change" : "accel")
         if (!isChangeEntry(effect)) {
@@ -71,11 +77,14 @@ export function validateUseHandAbility(
             const payError = validatePaySources(state, pid, cost, paySources, paySoulCoreFromReserve)
             return accelUseTaxDenial(state, pid, !fromTrash) ?? payError ?? reserveTaxPayDenial(state, pid, "accel", !fromTrash, cost, paySources)
         }
-        // 【チェンジ】は【アクセル】ではないので、使用の代価は掛からない（CB04 Q13063）
+        // 【チェンジ】は【アクセル】ではないので、アクセル限定の代価は掛からない（CB04 Q13063）。手札全体の使用税は掛かる（FP18-12）
         const oppErr = validateChangeOppReserve(state, pid, card, cost, oppReserveCores)
         if (oppErr) return oppErr
         const oppPaid = changeOppReservePayAmount(state, pid, card, cost, paySources, paySoulCoreFromReserve === true, oppReserveCores)
-        return validatePaySources(state, pid, cost - oppPaid, paySources, paySoulCoreFromReserve)
+        const payError = validatePaySources(state, pid, cost - oppPaid, paySources, paySoulCoreFromReserve)
+        if (payError !== null || zone !== "hand") return payError
+        const fieldPaid = (paySources ?? []).reduce((sum, src) => sum + src.count, 0)
+        return handCardUseTaxDenial(state, pid, Math.max(0, cost - oppPaid - fieldPaid))
     }
     const exhaustive: never = effect.cost
     throw new Error(`未対応の handActivated cost: ${String(exhaustive)}`)
