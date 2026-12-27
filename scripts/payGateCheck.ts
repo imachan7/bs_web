@@ -47,6 +47,7 @@ const GATE_KINDS = new Set([
     "oracleDeployReplace", // grandwalker/oracle.ts が対話ありで「トラッシュに置かずコア2個を置く／トラッシュに置く／置かない」の3択を必ず出す（BS45-088）
     "lifeDamageDeckMillGuard", // tegamotoLifeGuard.ts がデッキ枚数不足なら聞かず、払えるときだけ確認を必ず出し、断れる（BS35-X04）
     "keywordRevealCostMod", // openedBy.ts（resolveKeywordRevealCostMod）がソウルコアありのときだけ対話で確認を必ず出し、断れる（BSC28-051）
+    "targetProtectSummon", // targetProtectSummon.ts が手札から1コスト支払って召喚するかを対話で必ず聞き、召喚成功時だけ耐性を与える（FCB07-11・CB07-050 グラニ）
     "kourin",
     "kourinSoulByHandDiscard", // stackKourin が払い方（通常／手札破棄）と破棄する手札を対話で必ず聞く（BS43-002）
     "summonPrelude", // 召喚前の選択は支払いシートで対象を選んだ時点が確認（0個も選べる。BSC26-018） // 《煌臨》はプレイヤーが手札のカードと煌臨元を選んで実行する操作そのものが支払い確認になる

@@ -27,7 +27,7 @@ const bpUntil = (action: TimedEffect): "turn" | "battle" => (action.duration ===
 type Content = TimedEffect["content"][number]
 
 // 一覧 state.timedEffects に記録する内容（docs/design/TIMED_EFFECTS.md。移し終えたものから増やす）
-const RECORDED = ["cantAttack", "cantBlock", "mustAttack", "mustBlock", "onDestroyWhileBlocking", "opponentMustBlock", "canBlockWhileRested", "blockableWhileRested", "suppressTrigger", "uTriggerSuppressed", "uTriggerHitReversed", "uTriggerDestroyBpBonus", "funsaiMillBonusPerSymbol", "kindSwitch", "attackStepEffectsDisabled", "effectsDisabled", "vanillaAs", "grantTrigger", "grantEntry", "keyword", "color", "level", "symbolAdd", "symbolSet", "symbolLoss", "cost", "alsoCost", "unblockable", "triggerSwap", "compareBy", "swapBattleBp", "invertBattleWinner", "noBpCompareDestroy", "battleLock", "playerRule", "bp", "blockCost", "bpAs", "bpSet", "immune", "cantRefresh", "untargetableByOpponentMagic", "colorless", "blockRequiresCount", "indestructible", "effectIndestructible", "levelCostUp", "grandwalkerDomainTargetCount"] as const
+const RECORDED = ["cantAttack", "cantBlock", "mustAttack", "mustBlock", "onDestroyWhileBlocking", "opponentMustBlock", "canBlockWhileRested", "blockableWhileRested", "suppressTrigger", "uTriggerSuppressed", "uTriggerHitReversed", "uTriggerDestroyBpBonus", "funsaiMillBonusPerSymbol", "kindSwitch", "attackStepEffectsDisabled", "effectsDisabled", "vanillaAs", "grantTrigger", "grantEntry", "keyword", "color", "level", "symbolAdd", "symbolSet", "symbolLoss", "cost", "alsoCost", "unblockable", "triggerSwap", "compareBy", "swapBattleBp", "invertBattleWinner", "noBpCompareDestroy", "battleLock", "playerRule", "bp", "blockCost", "bpAs", "bpSet", "immune", "cantRefresh", "untargetableByOpponentMagic", "colorless", "blockRequiresCount", "indestructible", "effectIndestructible", "effectUnbounceable", "levelCostUp", "grandwalkerDomainTargetCount"] as const
 const isRecorded = (c: Content): boolean => (RECORDED as readonly string[]).includes(c.type)
 const symbolLabel = (s: SymbolMark | { anyOf: Color[] }): string =>
     typeof s !== "string"
@@ -144,12 +144,13 @@ function contentLabel(action: TimedEffect): string {
     const untargetable = action.content.some((c) => c.type === "untargetableByOpponentMagic") ? ["相手のマジックの効果では指定されない"] : []
     const indestructible = action.content.some((c) => c.type === "indestructible") ? ["破壊されない"] : []
     const effectIndestructible = action.content.flatMap((c) => (c.type === "effectIndestructible" ? [c.by === "any" ? "効果で破壊されない" : "相手の効果で破壊されない"] : []))
+    const effectUnbounceable = action.content.flatMap((c) => (c.type === "effectUnbounceable" ? [c.by === "any" ? "効果で手札/デッキに戻らない" : "相手の効果で手札/デッキに戻らない"] : []))
     const levelCostUp = action.content.flatMap((c) => (c.type === "levelCostUp" ? [`${c.nexus ? "ネクサスの" : ""}Lvコストが+${c.amount}される`] : []))
     const symbolAdd = action.content.flatMap((c) => (c.type === "symbolAdd" ? [c.liveCounter !== undefined ? `${symbolLabel(c.color)}のシンボルを追加する` : `${c.color !== undefined ? `${symbolLabel(c.color)}の` : ""}シンボルを${c.count ?? 1}つ追加する`] : c.type === "symbolAddFromOwn" ? ["自分のスピリットすべてのシンボルを得る"] : []))
     const reversed = action.content.some((c) => c.type === "uTriggerHitReversed") ? ["ヒット効果の「相手」が「自分」になる"] : []
     const funsaiBonus = action.content.flatMap((c) => (c.type === "funsaiMillBonusPerSymbol" ? [`【粉砕】で破棄するカードが${COLOR_LABELS[c.color]}のシンボル1つにつき+1枚される`] : []))
     const levelAs = action.content.flatMap((c) => (c.type === "level" ? [c.max ? "最高Lvとして扱われる" : c.min ? "最低Lvとして扱われる" : c.set !== undefined ? `Lv${c.set}として扱われる` : "Lvが上げられる"] : []))
-    return [...bp, ...bpSet, ...reversed, ...untargetable, ...indestructible, ...effectIndestructible, ...levelCostUp, ...(cant.length > 0 ? [`${cant.join("と")}ができない`] : []), ...must, ...suppress, ...disabled, ...vanilla, ...stepOff, ...rested, ...blockableRested, ...mustBlock, ...granted, ...keywords, ...bpAs, ...blockCost, ...blockCount, ...skipRefresh, ...kindSwitch, ...symbolAdd, ...colorless, ...funsaiBonus, ...levelAs].join("、")
+    return [...bp, ...bpSet, ...reversed, ...untargetable, ...indestructible, ...effectIndestructible, ...effectUnbounceable, ...levelCostUp, ...(cant.length > 0 ? [`${cant.join("と")}ができない`] : []), ...must, ...suppress, ...disabled, ...vanilla, ...stepOff, ...rested, ...blockableRested, ...mustBlock, ...granted, ...keywords, ...bpAs, ...blockCost, ...blockCount, ...skipRefresh, ...kindSwitch, ...symbolAdd, ...colorless, ...funsaiBonus, ...levelAs].join("、")
 }
 
 // 1体指定モードの対象選択：battle中は対象を持つ battling 個体を優先し、無ければ先頭（旧 pickBpBuffTarget と同じ順序）

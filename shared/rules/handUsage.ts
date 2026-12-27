@@ -30,6 +30,7 @@ import { KEYWORD_REGISTRY } from "../keywords"
 import { isChangeEntry } from "./targetFilter"
 import { kourinCheck } from "./kourin"
 import { oppReservePayAllowance } from "./oppReservePay"
+import { changeOppReservePayAllowance } from "./handAbilityCost"
 import { minCostWithSummonPrelude, summonPreludeSpecs } from "./summonPrelude"
 import {
     checkHandFlashTimingError,
@@ -528,6 +529,7 @@ export function handUsageOptions(
                 ? KEYWORD_REGISTRY[handAbility.keyword].label
                 : "効果を使う"
         if ("pay" in handAbility.cost) {
+            const isChange = isChangeEntry(handAbility)
             const abilityCost = handAbilityEffectiveCost(
                 board,
                 pid,
@@ -535,12 +537,13 @@ export function handUsageOptions(
                 handAbility.cost.reduction,
                 m,
                 "hand",
-                isChangeEntry(handAbility) ? "change" : "accel",
+                isChange ? "change" : "accel",
             )
-            const costDenial = !isChangeEntry(handAbility) ? accelNeedsCostDenial(m, abilityCost) : null
+            const costDenial = !isChange ? accelNeedsCostDenial(m, abilityCost) : null
             const finalDenial = denial ?? costDenial
-            const usable = finalDenial === null && reserve >= abilityCost
-            const usableField = finalDenial === null && !usable && reserve + fieldCores >= abilityCost
+            const oppPayMax = isChange ? Math.min(abilityCost, changeOppReservePayAllowance(board, pid, m)) : 0
+            const usable = finalDenial === null && reserve + oppPayMax >= abilityCost
+            const usableField = finalDenial === null && !usable && reserve + fieldCores + oppPayMax >= abilityCost
             options.push({
                 kind: "handAbility",
                 effectId: handAbility.id,

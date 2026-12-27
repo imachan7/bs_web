@@ -104,6 +104,8 @@ export interface TargetFilter {
     sameCostAsLast?: true // 直前に動いたカード（logic/record.ts）の先頭と同じコスト。記録が空なら対象なし
     sameCostAsAnyLast?: true // 直前に動いたカード群（logic/record.ts）のどれかと同じコスト（normalizeFilter が cost.in に畳む。BSC24-040-1）。記録が空なら対象なし
     maxCostAsLast?: true // 直前に動いたカードの先頭のコスト以下（sameCostAsLast の以下版）。記録が空なら対象なし
+    maxLv1BpOfLast?: true // 直前に動いたカードの先頭の印刷Lv1BP以下（CB07-056【カードスラッシュ】）。記録が空またはLv1が無ければ対象なし
+    sameFamilyAsLast?: true // 直前に動いたカードの先頭と同じ系統（いずれかOR。CB07-050）。記録が空または系統が無ければ対象なし
     maxCostAsOpenedTotal?: true // その【フレンド】【増食】の解決でオープンしたカードのコスト合計以下（BS36-047。Q5919）。ownKeywordResolved の発火時に bindEventAction が cost.max へ束縛する。束縛されずに normalizeFilter へ来たら対象なし（#1567）
     maxCostAsBurstEvent?: true // 発動したバーストのカードのコスト以下（BS38-044-2。F17）。ownBurstActivated の発火時に bindEventAction が eventInfo.burstCost を cost.max へ束縛する。束縛されずに normalizeFilter へ来たら対象なし
     maxCostAsPaid?: true // 払ったスピリットの合計コスト以下（pay が払う個体の値へ置き換えてから読む。bindPaidValues）。CardPick 側も同名で読む（activateBurstIgnoringCondition の filter）

@@ -2,7 +2,7 @@
 // 【アクセル】とは別枠（CB04 Q13063）：手元には置かず、本文と派生効果を解決し終えた後に
 // 破棄するか条件に合う自分のスピリットと回復状態で入れ替える。
 import { handAbilityEffectiveCost } from "../../../../shared/cost"
-import { effectResolutionColors } from "../../../../shared/rules/handAbilityCost"
+import { changeOppReservePayAmount, changePayFromOppReserveEffect, changePayFromOppReserveKey, effectResolutionColors } from "../../../../shared/rules/handAbilityCost"
 import { noteCoverage } from "../../../../shared/coverage"
 import { handCardBanned, zoneSpiritEffectsDisabled } from "../../../../shared/rules"
 import { matchesPick } from "../../../../shared/rules/cardPick"
@@ -38,6 +38,7 @@ export interface ChangeUseInput {
     index: number // from の置き場での位置
     paySources?: PaySource[] | undefined
     paySoulCoreFromReserve?: boolean | undefined
+    oppReserveCores?: number | undefined
     passFlash?: ((state: GameState, pid: PlayerId) => void) | undefined
 }
 
@@ -265,7 +266,22 @@ export function runChangeUse(
     let costText: string
     if (mode.pay === "printed") {
         const cost = handAbilityEffectiveCost(state, pid, effect.cost.pay, effect.cost.reduction, card, mode.from === "hand" ? "hand" : "revealed", "change")
-        payCostWithSoul(state, pid, cost, input.paySources, 0, input.paySoulCoreFromReserve)
+        const oppPaid =
+            mode.from === "hand"
+                ? changeOppReservePayAmount(state, pid, card, cost, input.paySources, input.paySoulCoreFromReserve === true, input.oppReserveCores)
+                : 0
+        if (oppPaid > 0) {
+            const opp = state.players[pid === "p1" ? "p2" : "p1"]
+            opp.reserve -= oppPaid
+            opp.trashCores += oppPaid
+            const oppEff = changePayFromOppReserveEffect(state, pid, card)
+            if (oppEff) {
+                noteCoverage(oppEff, "changePayFromOppReserve")
+                ;(player.onceByNameUsed ??= {})[changePayFromOppReserveKey(card, oppEff.id)] = state.turn
+            }
+            log(state, `${player.name}は【チェンジ】のコストのうち${oppPaid}を相手のリザーブのコアから支払い、相手のトラッシュに置いた。`)
+        }
+        payCostWithSoul(state, pid, cost - oppPaid, input.paySources, 0, input.paySoulCoreFromReserve)
         costText = `使用した。（コスト${cost}）`
     } else if (mode.pay === "free") {
         costText = "コストを支払わずに使用した。"
