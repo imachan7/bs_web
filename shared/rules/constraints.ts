@@ -3,7 +3,7 @@ import { nexusInstances, referencedNexuses } from "./grandwalker"
 import { cardIsType } from "./magicAs"
 import { countNexusesWeighted } from "./nexusCount"
 import { noteCoverage } from "../coverage"
-import { isOpponentSpiritSuppressedDuringSummon } from "./summonSuppression"
+import { isOpponentSpiritSuppressedDuringSummon, type SummonSuppressionContext } from "./summonSuppression"
 
 import type { ConstraintDef, EffectDef, PlayerRuleDef, GlobalConstraintDef, CardData, CardInstance, CardType, Color, BurstEvent, Keyword, PlayerId, SymbolMark, TimedContent, TimedRecord, TriggerEvent, ResolvedTargetFilter } from "../../server/src/type"
 import { battleBlockerIds } from "../../server/src/type"
@@ -1176,7 +1176,7 @@ export function noSummonTriggerByCost(board: Board, inst: CardInstance, instOwne
     const costs = instAllCosts(inst)
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         for (const source of effectSources(board, pid)) {
-            if (!nexusDeploy && instOwnerPid !== undefined && isOpponentSpiritSuppressedDuringSummon(board, instOwnerPid, card(inst.cardId), pid, source)) continue
+            if (!nexusDeploy && instOwnerPid !== undefined && isOpponentSpiritSuppressedDuringSummon(board, instOwnerPid, card(inst.cardId), pid, source, undefined, "afterSummon")) continue
             const level = currentLevel(source).level
             for (const effect of card(source.cardId).effects) {
                 if (effect.kind !== "globalConstraint" || effect.constraint.type !== "noSummonTriggerByCost") continue
@@ -1206,10 +1206,10 @@ export function noSummonTriggerByCost(board: Board, inst: CardInstance, instOwne
 // 召喚するとき、軽減シンボルによるコスト軽減ができなくなる（BS08超時空重力炉・BS32-034ハクドウトカゲ）。
 // side:"opponent" なら発生源の持ち主から見た相手だけ、省略・"both" なら両陣営。
 // **カード静的なコスト**（軽減前の値）で判定する。effectiveCost（shared/cost.ts）から呼ぶ
-export function noReductionBySummonCost(board: Board, staticCost: number, summonerPid?: PlayerId, cardData?: CardData): boolean {
+export function noReductionBySummonCost(board: Board, staticCost: number, summonerPid: PlayerId | undefined, cardData: CardData | undefined, suppCtx: SummonSuppressionContext | undefined): boolean {
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         for (const source of effectSources(board, pid)) {
-            if (summonerPid !== undefined && cardData !== undefined && isOpponentSpiritSuppressedDuringSummon(board, summonerPid, cardData, pid, source)) continue
+            if (summonerPid !== undefined && cardData !== undefined && isOpponentSpiritSuppressedDuringSummon(board, summonerPid, cardData, pid, source, suppCtx)) continue
             const level = currentLevel(source).level
             for (const effect of card(source.cardId).effects) {
                 if (effect.kind !== "globalConstraint") continue
@@ -1228,11 +1228,11 @@ export function noReductionBySummonCost(board: Board, staticCost: number, summon
 // 印刷の軽減シンボルだけでなく、効果で付与された軽減シンボルも対象（2026-12-09 ユーザー確認。BS29-069・BS19-078）。
 // 対象のカードについて、すべての発生源の excludeSymbols に共通して含まれるシンボルだけを返す。
 // 対象外のときは null を返す（呼び出し側はそのまま通す）。effectiveCost（shared/cost.ts）から呼ぶ
-export function handReductionVoidFor(board: Board, cardData: CardData, summonerPid?: PlayerId): SymbolMark[] | null {
+export function handReductionVoidFor(board: Board, cardData: CardData, summonerPid: PlayerId | undefined, suppCtx: SummonSuppressionContext | undefined): SymbolMark[] | null {
     let kept: SymbolMark[] | null = null
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         for (const source of effectSources(board, pid)) {
-            if (summonerPid !== undefined && isOpponentSpiritSuppressedDuringSummon(board, summonerPid, cardData, pid, source)) continue
+            if (summonerPid !== undefined && isOpponentSpiritSuppressedDuringSummon(board, summonerPid, cardData, pid, source, suppCtx)) continue
             const level = currentLevel(source).level
             for (const effect of card(source.cardId).effects) {
                 if (effect.kind !== "globalConstraint") continue
@@ -1346,7 +1346,11 @@ export function handCardBanned(board: Board, pid: PlayerId, cardId: string): str
     const immuneEntry = zoneSpiritEffectsDisabled(board, cardId)
         ? undefined
         : data.effects.find((e) => e.kind === "handUseBanImmune")
-    if (battleLockedByConstraint(board, pid, "handCards", cardId, true) || opponentCantUseHandCardsActive(board, pid, cardId)) {
+    if (
+        battleLockedByConstraint(board, pid, "handCards", cardId, true) ||
+        opponentCantUseHandCardsActive(board, pid, cardId) ||
+        board.effectHandBans?.some((b) => b.targetPid === pid && !handIgnoresBan(board, pid, true, b.ownerPid, b.sourceType, cardId)) === true
+    ) {
         if (immuneEntry !== undefined) {
             noteCoverage(immuneEntry, "handUseBanImmune")
         } else {

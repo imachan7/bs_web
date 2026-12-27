@@ -40,6 +40,7 @@ import { endTurn, toAttackPhase } from "../PhaseManager"
 import { nextStep } from "../../../../shared/rules/stepOrder"
 import { magicEffectiveColors } from "../../../../shared/cost"
 import { askCostPay, canPayFreeSummonSurcharge } from "../summonSurcharge"
+import { suppressionContextFromEffect } from "../../../../shared/rules/summonSuppression"
 import { finishReviveAfterSummon, stayOnFieldRevived } from "../revive"
 import { attackStepSkippedFor, battlers, effectiveBp, iceWallColorsOf, matchesTarget, ownBurstDiscardBlocked, spiritHasKeyword, timedPlayerRules } from "../../../../shared/rules"
 import { COLOR_LABELS } from "../../../../data/constants"
@@ -775,7 +776,7 @@ const simultaneousMoveSummonHandler: ActionHandler<"simultaneous"> = (ctx, actio
         const zone = zoneOf(from)
         const srcColors = ctx.srcColors ?? (self ? getCard(self.cardId).colors : ctx.sourceCardId !== undefined ? getCard(ctx.sourceCardId).colors : [])
         const valid = moveCardCandidates(state, owner, m, ctx.targetInstanceId, ctx.sourceCardId ?? self?.cardId).filter(
-            (j) => !usedByZone[from].has(j) && canPayFreeSummonSurcharge(state, owner, getCard(zone[j]!), 0, true, false, undefined, srcColors),
+            (j) => !usedByZone[from].has(j) && canPayFreeSummonSurcharge(state, owner, getCard(zone[j]!), 0, true, false, undefined, srcColors, suppressionContextFromEffect(owner, false, getCard(zone[j]!), undefined, state.currentEffectSource)),
         )
         if (valid.length === 0) {
             memberChosen.push([])

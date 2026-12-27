@@ -42,6 +42,7 @@ export type FlashSummonCondition = {
     ownAllHaveTeam?: string
     soulCoreIn?: SoulCoreZoneCond
     grandwalkers?: GrandwalkerPick // 条件に合う創界神ネクサスがあるとき（G45-6・BS45-031）
+    opponentAttacker?: ResolvedTargetFilter // アタックしている相手のスピリット/アルティメットが絞り込みに合うとき（FC5-2・CB05-X01-e1）
 } & ({ count?: undefined; atLeast?: undefined } | { count: FlashSummonCounter; atLeast: number })
 
 export type EffectDef =

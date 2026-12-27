@@ -13,6 +13,7 @@ export type ConstraintDef =
     | { type: "blockPayCost"; count: number; noStackId?: string } // このスピリットをブロックする時、相手はcountコスト支払わなければブロックできない（リザーブ＋フィールドのコアから選んで払う。2026-10-08 ユーザー確認。26RDB01-X06）。noStackId＝〔重複不可〕：同じ値の制約は何体から受けても1回分（2026-10-08 ユーザー確認）
     | { type: "blockReserveToTrash"; count: number } // このスピリットがアタックしている間、相手はブロックする時にリザーブのコアcount個をトラッシュに置かなければブロックできない（リザーブからだけ払う。26RCB01-050）
     | { type: "blockExhaustSpirit" } // このスピリットがアタックしている間、相手はブロックする時にブロックするスピリット以外の自分の回復状態のスピリット1体を疲労させなければブロックできない（疲労させる個体はブロックする側が選ぶ。いなければブロックできない。26RSD06-X01）
+    | { type: "blockDestroyOwnSpirit"; count: number } // このスピリットがアタックしている間、相手はブロックする時に相手のスピリット count 体を破壊しなければブロックできない（CB05-054-e3 Q13232〜Q13236）。期間つき timedContent blockCost destroyOwnSpirit と同じ支払い経路（shared/block.ts の blockDestroyTolls）に統合する
     | { type: "blockSpiritAllCoresToTrash"; count?: number } // このスピリットがアタックしている間、相手はブロックする時に相手のスピリット1体のコアすべて（count 指定時は count 個）を相手のトラッシュに置かなければブロックできない（置く個体はブロックする側が選ぶ。発生源の効果を受けない個体・必要数を取り除けない個体は選べず、選べる個体がいなければブロックできない。BS37-X02 Q6065・Q6066／SD34-010 Q16810・Q16811）
     | { type: "blockRequiresCount"; count: number; ultimateCount?: number; ultimateForbidden?: true; minLevelSum?: number } // minLevelSum 指定時は体数でなく、宣言したスピリット/アルティメット（混在可）のLv合計がその数以上になるまで宣言を貯める（BSC23-014-3。count は1と書く） // このスピリットのアタックは、相手がスピリットをcount体そろえてブロック宣言しないとブロックできない（BS10-X03巨蟹武神キャンサード＝2体）。
     // ultimateForbidden:true 指定時は、アルティメットでは何体いてもブロックできない（BS46-X03・Q7524）。省略時は従来どおり ultimateCount（省略時1）体でブロックできる（Q494）。

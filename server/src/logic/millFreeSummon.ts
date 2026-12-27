@@ -20,7 +20,7 @@ export function spiritMillFreeSummonOrConfirm(state: GameState, ownerPid: Player
     const cardId = state.players[ownerPid].trashCards[trashIndex]
     if (cardId === undefined) return
     const millCard = getCard(cardId)
-    if (!canPayFreeSummonSurcharge(state, ownerPid, millCard, 0, false, false, undefined, millCard.colors)) {
+    if (!canPayFreeSummonSurcharge(state, ownerPid, millCard, 0, false, false, undefined, millCard.colors, undefined)) {
         log(state, `${getCard(cardId).name}：転召の祭壇などの余分のコストを払えず、召喚できなかった。`)
         return
     }
@@ -82,13 +82,13 @@ export function applySpiritMillFreeSummon(
         ...(braveChoice !== undefined ? { braveChoice } : {}),
     } as const
     if (!prepaid) {
-        const owed = surchargeOwed(state, info.pid, card, false, true, card.colors)
+        const owed = surchargeOwed(state, info.pid, card, false, true, card.colors, undefined)
         if (braveHostId === undefined && askSummonCores(state, info.pid, card, owed, resume, owed > 0, false, true)) return
-        if (askSurchargePay(state, info.pid, card, false, maintain + summonVoidToll(state, card, info.pid), resume, { declinable: true, effectSourceColors: card.colors })) return
+        if (askSurchargePay(state, info.pid, card, false, maintain + summonVoidToll(state, card, info.pid, undefined), resume, { declinable: true, effectSourceColors: card.colors, summonSuppression: undefined })) return
     }
     // 待ちで払い済みのときも、通行料はここでリザーブから払う（待ちが置くコアと一緒に取り置いてある）
-    if (prepaid) payVoidToll(state, info.pid, card)
-    const paid = prepaid ? { placedFromField: 0, soulMaintain: placeSoulCore === true && maintain >= 1 && player.soulCore?.zone === "reserve" } : payFreeSummonSurchargeKeeping(state, info.pid, card, false, maintain, false, undefined, card.colors)
+    if (prepaid) payVoidToll(state, info.pid, card, undefined)
+    const paid = prepaid ? { placedFromField: 0, soulMaintain: placeSoulCore === true && maintain >= 1 && player.soulCore?.zone === "reserve" } : payFreeSummonSurchargeKeeping(state, info.pid, card, false, maintain, false, undefined, card.colors, undefined)
     if (paid === null) {
         log(state, `${card.name}：転召の祭壇などの余分のコストを払えず、召喚できなかった。`)
         return

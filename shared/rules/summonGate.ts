@@ -31,6 +31,7 @@ import { instMatchesCostFilter, matchesCostFilter, matchesTarget } from "./targe
 import { triggerCounterFree } from "./triggerCounterFree"
 import { keywordSummonPayRewrite, keywordSummonPayRewriteKeyword } from "./keywordSummonPayRewrite"
 import { resolveEffectPay } from "./effectPay"
+import { isOpponentSpiritSuppressedDuringSummon, suppressionContextFromEffect } from "./summonSuppression"
 
 const card = cardDataOf
 
@@ -71,6 +72,7 @@ export interface SummonAttempt {
     ignoreCondition?: true // 効果文に「召喚条件を無視して」と書かれた召喚（アルティメットの【召喚条件】を見ない）
     mayCombine?: true // 合体先をまだ決めていない段階（候補判定・バーストの自動合体）。ブレイヴは合体先があれば体数が増えずに出られる
     currentCost?: number // 召喚時に選んで下げたコスト（BS33-019 の破棄で-1等）。cantSummonByCostForPid はこの値で比べる（Q5501）
+    summonedBy?: string // 【進化】/【超進化】/【ジョグレス進化】等のキーワード識別子（場の suppressOpponentSpiritsDuringSummon が宣言時から効くかを判定する）
 }
 
 // このターンに召喚したカードの記録のうち、条件に合うものの数（#1812）。
@@ -276,6 +278,7 @@ export function summonConditionIgnoreNeedsSoulCore(
 export function summonDenial(board: Board, a: SummonAttempt, effectSource?: EffectSourceContext, counted?: (counter: EffectCounter) => number): string | null {
     const card = cardDataOf(a.cardId)
     const both: PlayerId[] = ["p1", "p2"]
+    const suppCtx = a.cause === "effect" ? suppressionContextFromEffect(a.pid, a.paid === true, card, a.summonedBy, effectSource) : undefined
 
     // 効果による召喚でも条件が要る（Q445）。満たさない召喚は呼び出し側で不発になり、カードは元の場所に残る
     if (
@@ -294,7 +297,8 @@ export function summonDenial(board: Board, a: SummonAttempt, effectSource?: Effe
     if (a.cause === "effect") {
         // BS12-072：効果による召喚が両陣営で禁じられている間
         for (const p of both) {
-            for (const { effect } of globalConstraintsOf(board, p, "noSummonByEffect", true)) {
+            for (const { effect, inst } of globalConstraintsOf(board, p, "noSummonByEffect", true)) {
+                if (isOpponentSpiritSuppressedDuringSummon(board, a.pid, card, p, inst, suppCtx, "beforeDeclaration")) continue
                 if (effect.phase !== undefined && board.phase !== effect.phase) continue
                 if (effect.constraint.spiritOnly && card.type !== "spirit") continue
                 return "効果による召喚が禁じられています"
@@ -335,7 +339,8 @@ export function summonDenial(board: Board, a: SummonAttempt, effectSource?: Effe
             ...(effectSource?.extraSourceTypes ?? []),
         ]
         for (const p of both) {
-            for (const { effect } of globalConstraintsOf(board, p, "noFreeSummonByEffect", true)) {
+            for (const { effect, inst } of globalConstraintsOf(board, p, "noFreeSummonByEffect", true)) {
+                if (isOpponentSpiritSuppressedDuringSummon(board, a.pid, card, p, inst, suppCtx, "beforeDeclaration")) continue
                 if (effect.phase !== undefined && board.phase !== effect.phase) continue
                 if (effect.turn !== undefined && effect.turn !== "both" && (effect.turn === "own") !== (board.turnPlayer === p)) continue
                 if (effect.constraint.opponentOnly === true && p === a.pid) continue
@@ -363,6 +368,7 @@ export function summonDenial(board: Board, a: SummonAttempt, effectSource?: Effe
     // CardPick で絞る召喚禁止（BS41-081-1 系統「異魔神」ブレイヴカード等）。通常・効果の召喚とも止める
     for (const p of both) {
         for (const { effect, inst } of globalConstraintsOf(board, p, "cantSummonPick", true)) {
+            if (isOpponentSpiritSuppressedDuringSummon(board, a.pid, card, p, inst, suppCtx, "beforeDeclaration")) continue
             if (effect.phase !== undefined && board.phase !== effect.phase) continue
             if (effect.turn !== undefined && effect.turn !== "both" && (effect.turn === "own") !== (board.turnPlayer === p)) continue
             if (effect.constraint.side === "opponent" && p === a.pid) continue
@@ -384,7 +390,8 @@ export function summonDenial(board: Board, a: SummonAttempt, effectSource?: Effe
         const isGrandwalker =
             a.cause === "effect" && effectSource?.cardId !== undefined && nexusKindRules(effectSource.cardId).zone === "grandwalkers"
         for (const p of both) {
-            for (const { effect } of globalConstraintsOf(board, p, "spiritSummonSourceOnly", true)) {
+            for (const { effect, inst } of globalConstraintsOf(board, p, "spiritSummonSourceOnly", true)) {
+                if (isOpponentSpiritSuppressedDuringSummon(board, a.pid, card, p, inst, suppCtx, "beforeDeclaration")) continue
                 if (effect.phase !== undefined && board.phase !== effect.phase) continue
                 if (effect.turn !== undefined && effect.turn !== "both" && (effect.turn === "own") !== (board.turnPlayer === p)) continue
                 const ok =
@@ -482,7 +489,7 @@ export interface SummonCandidateContext {
 
 function handSummonCostPayableForPay(board: Board, pid: PlayerId, cardData: CardData, paid: number, fullReduction: boolean): boolean {
     const p = board.players[pid]
-    return p.reserve + costSpendableField(board, pid) >= summonMinCores(board, pid, cardData) + Math.max(0, effectiveCost(board, pid, cardData, false, [], false, true, fullReduction, undefined, undefined, undefined, true) - paid) + summonVoidToll(board, cardData, pid)
+    return p.reserve + costSpendableField(board, pid) >= summonMinCores(board, pid, cardData) + Math.max(0, effectiveCost(board, pid, cardData, false, [], false, true, fullReduction, undefined, undefined, undefined, true) - paid) + summonVoidToll(board, cardData, pid, undefined)
 }
 
 export function summonFromHandFreeCandidateMatches(
@@ -507,8 +514,22 @@ export function summonFromHandFreeCandidateMatches(
         ? keywordSummonPayRewrite(board, owner, rewriteKeyword)
         : null
     const rewrittenPay = typeof action.keywordPayRewrite === "object" ? action.keywordPayRewrite.pay : null
+    const effSrc = ctx?.effectSource ?? (self ? { pid: owner, type: card(self.cardId).type, cardId: self.cardId, instanceId: self.instanceId } : undefined)
     const denialFor = (paid: boolean): string | null =>
-        summonDenial(board, { pid: owner, cardId: candidateId, from: zone, cause: "effect", mayCombine: true, ...(paid ? { paid: true as const } : {}) }, ctx?.effectSource, countedForCondition)
+        summonDenial(
+            board,
+            {
+                pid: owner,
+                cardId: candidateId,
+                from: zone,
+                cause: "effect",
+                mayCombine: true,
+                ...(paid ? { paid: true as const } : {}),
+                ...(action.summonedBy !== undefined ? { summonedBy: action.summonedBy } : {}),
+            },
+            effSrc,
+            countedForCondition,
+        )
     if (action.payCost || rewrittenPay !== null) {
         if (denialFor(true)) return false
     } else if (rewrite !== null) {
@@ -560,11 +581,12 @@ function keywordRewritePayable(
         fromHand: zone === "hand",
         effectSummon: true,
         effectSourceColors: self ? card(self.cardId).colors : [],
+        summonSuppression: undefined,
     })
     const maintain = candidate.type === "brave" && braveCombineCandidates(board, owner, candidate.cardId).length > 0
         ? 0
         : summonMinCores(board, owner, candidate)
-    return board.players[owner].reserve + costSpendableField(board, owner) >= cost + maintain + summonVoidToll(board, candidate, owner)
+    return board.players[owner].reserve + costSpendableField(board, owner) >= cost + maintain + summonVoidToll(board, candidate, owner, undefined)
 }
 
 export function summonZones(action: Extract<EffectAction, { type: "summon"; from: "hand" }>): SummonZone[] {

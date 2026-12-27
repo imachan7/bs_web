@@ -91,6 +91,7 @@ export function moveCardCandidatesShared(
                             cause: "effect",
                             mayCombine: true,
                             ...(isEffectPayPaid(action.pay) ? { paid: true as const } : {}),
+                            ...(action.summonedBy !== undefined ? { summonedBy: action.summonedBy } : {}),
                             ...("ignoreSummonCondition" in action && action.ignoreSummonCondition ? { ignoreCondition: true as const } : {}),
                         },
                         ctx?.effectSource,
@@ -121,7 +122,8 @@ export function moveCardsPayableShared(
     ctx?: PayJudgeContext,
 ): boolean {
     if (action.upTo && typeof action.count === "number" && action.from === "hand" && action.dest === "trash") return true
-    if (action.upTo && (action.count === "all" || !(action.dest === "summon" || action.dest === "placeNexus" || action.dest === "cast"))) {
+    const hasMinCount = "minCount" in action && action.minCount !== undefined
+    if (action.upTo && !hasMinCount && (action.count === "all" || !(action.dest === "summon" || action.dest === "placeNexus" || action.dest === "cast"))) {
         return action.count === "all"
     }
     if (action.from === "hand" && action.dest === "trash" && action.alsoFrom === undefined && !canDiscardHand(board, action.side === "opponent" ? opponentOf(owner) : owner)) return false
@@ -164,11 +166,13 @@ export function moveCardsPayableShared(
         return found >= 1
     }
     const need =
-        action.countCounter !== undefined
-            ? countedAmountShared(board, owner, self, typeof action.count === "number" ? action.count : 1, action.countCounter, ctx)
-            : typeof action.count === "number"
-              ? action.count
-              : 1
+        action.upTo && hasMinCount
+            ? (action as { minCount: number }).minCount
+            : action.countCounter !== undefined
+              ? countedAmountShared(board, owner, self, typeof action.count === "number" ? action.count : 1, action.countCounter, ctx)
+              : typeof action.count === "number"
+                ? action.count
+                : 1
     const effectiveNeed =
         action.from === "hand" && action.dest === "trash"
             ? need - (zonePid === owner ? ownHandDiscardModFor(board, owner, srcColors, srcType, ctx?.effectSource) : 0)

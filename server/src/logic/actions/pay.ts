@@ -87,6 +87,7 @@ import { canActivateBurstIgnoringConditionShared } from "../../../../shared/rule
 import { isImajinBrave } from "../../../../shared/rules/imajin"
 import { effectSources } from "../../../../shared/rules/level"
 import { destroyDenial } from "../../../../shared/rules/targetCandidates"
+import { minTrashReturnCountForSummon } from "../../../../shared/rules/presentHandAbility"
 import { isWaiting } from "../../../../shared/rules/waiting"
 import type { Board } from "../../../../shared/board"
 
@@ -773,7 +774,7 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         return (
             summonDenial(state, { pid: owner, cardId, from: "burst", cause: "effect", viaBurstAction: true, mayCombine: true }) === null &&
             !burstTenshoUnpayable(state, owner, card) &&
-            canPayFreeSummonSurcharge(state, owner, card, summonMinCores(state, owner, card), true, false, undefined, card.colors)
+            canPayFreeSummonSurcharge(state, owner, card, summonMinCores(state, owner, card), true, false, undefined, card.colors, undefined)
         )
     },
     resetSelfBurst: (state, owner, _self, action) => {
@@ -1223,6 +1224,27 @@ function judgePay(
     if (c.type === "takeGrandwalkerCores" && c.share === "one" && action.then.type === "useGrandwalkerSkill" && !skipThen) {
         const ok = grandwalkerSkillCandidates(state, owner, self, c, srcType).length > 0
         return { cost: c, reason: ok ? null : "【神技】を発揮できる創界神ネクサスがいない" }
+    }
+    // cost の moveCards(trash→hand, upTo+minCount) → then の summon(minusPerLastMoved)（CB05-054-e1）：
+    // 召喚コストを払える最小の戻し枚数を求め、対話時にそれ未満で打ち切れないよう minCount を引き上げる
+    if (
+        !skipThen &&
+        c.type === "moveCards" &&
+        c.from === "trash" &&
+        c.dest === "hand" &&
+        c.upTo === true &&
+        "minCount" in c &&
+        c.minCount !== undefined &&
+        action.then.type === "moveCards" &&
+        (action.then.dest === "summon" || action.then.dest === "summonOrPlace") &&
+        typeof action.then.pay === "object" &&
+        "minusPerLastMoved" in action.then.pay
+    ) {
+        const targetCardId = action.then.onlyCardIds?.[0] ?? self?.cardId
+        if (targetCardId === undefined) return { cost: c, reason: "条件を満たさない" }
+        const minNeeded = minTrashReturnCountForSummon(state, owner, targetCardId, c, action.then)
+        if (minNeeded === null) return { cost: c, reason: "召喚に必要なコアが足りません" }
+        return { cost: { ...c, minCount: Math.max(c.minCount, minNeeded) }, reason: null }
     }
     // cost の moveSoulCore(to:"instance") でソウルコアを置いたスピリットに then の timedEffect(target:"lastTargets") を掛ける形（BS46-CP02-e2）
     if (

@@ -67,6 +67,7 @@ const VERIFIED: Record<string, string> = {
     "CB04-034": "BSC20-006 と同じ（トラッシュにあるカード自身のフラッシュ召喚。こちらは支払いがリザーブだけ）",
     "BSC18-039": "「ことで」は globalConstraint onstageReturnSubstitute で、払う時点で「ネクサスを疲労させて戻したものとして扱う／デッキの下に戻す」を必ず聞く（keywords/onstage.ts）。断れば通常の【オンステージ】",
     "BSC23-X02": "「ことで」は globalConstraint onstageReturnSubstitute（restTarget:subject）で、払う時点で「このスピリットを疲労させて戻したものとして扱う／デッキの下に戻す」を必ず聞く（keywords/onstage.ts）。断れば通常の【オンステージ】",
+    "CB05-056": "「ことで」は globalConstraint armorShinkaReturnSubstitute で、払う時点で「D-3を疲労させて手札に戻したものとして扱う／自分のスピリットを手札に戻す」を必ず聞く（keywords/onstage.ts）。断れば通常の【アーマー進化】",
     "GX25": "「ことで」はバースト側（冗談の効果で実装しない）にあり、実装済みのフラッシュ側には無い",
     "BS23-X05": "braveFreeSummonByCoreTrash は召喚時に「コアをトラッシュに置いて無償で召喚するか」を対話では必ず聞く（braveFreeSummon.ts）。断れば通常の召喚",
     "BS23-084": "疲労させるネクサスは召喚アクションで1つずつ指定する（0個でもよい）。指定した時点が確認",

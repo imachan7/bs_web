@@ -1,0 +1,115 @@
+[
+  {
+    "cardId": "BSC33-CP02",
+    "name": "プロデューサーリリ",
+    "type": "nexus",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow"
+    ],
+    "family": [
+      "創界神"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 1,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "god"
+    ],
+    "flash": false,
+    "rarity": "CP",
+    "limited": false,
+    "effect": "《神託》〔詩姫〕(召喚/煌臨での神託はステップに1回)\n◆対象の自分のスピリットを召喚/煌臨したとき、このネクサスにコア+1できる。\n◆このネクサスを配置したとき、同じカード名の自分の創界神ネクサスがなければ、自分のデッキの上から3枚をトラッシュに置ける。\nその中の対象カード1枚につき、このネクサスにコア+1する。\nLv1･Lv2\nこのネクサスのシンボルは黄としても扱う。\n【神技：2】\nLv1･Lv2\nフラッシュ『自分のアタックステップ』\n〔ターンに1回、このネクサスのコア2個をボイドに置く〕自分はデッキから1枚ドローする。\nその後、系統：「詩姫」を持つ自分のスピリット1体を回復させる。\n【神域】\nLv2\n系統：「詩姫」を持つ自分のスピリットがコストを支払わずにスピリットカードを召喚するとき、相手のスピリットすべての効果を発揮させない。",
+    "nexusKind": "grandwalker",
+    "coreLimit": null,
+    "oracle": {
+      "targets": [
+        {
+          "cardType": "spirit",
+          "family": "詩姫"
+        }
+      ],
+      "limit": {
+        "per": "step",
+        "on": [
+          "summonOrKourin"
+        ]
+      }
+    },
+    "effects": [
+      {
+        "id": "BSC33-CP02-e1",
+        "kind": "colorAs",
+        "ability": null,
+        "levels": [
+          1,
+          2
+        ],
+        "colors": [
+          "yellow"
+        ]
+      },
+      {
+        "id": "BSC33-CP02-e2",
+        "kind": "activated",
+        "ability": "skill",
+        "timing": "flash",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "levels": [
+          1,
+          2
+        ],
+        "oncePerTurn": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "grandwalkerCores",
+            "count": 2
+          },
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "draw",
+                "count": 1
+              },
+              {
+                "type": "refresh",
+                "count": 1,
+                "filter": {
+                  "family": "詩姫"
+                }
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "BSC33-CP02-e3",
+        "kind": "suppressOpponentSpiritsDuringSummon",
+        "ability": "domain",
+        "levels": [
+          2
+        ],
+        "scope": {
+          "byOwnSpiritFamilyFree": "詩姫"
+        }
+      }
+    ]
+  }
+]

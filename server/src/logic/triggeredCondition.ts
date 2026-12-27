@@ -9,6 +9,7 @@ import { currentLevel, findInstanceAnywhere, getCard, opponentOf } from "./GameS
 import { destroyContextOf } from "../../../shared/rules/waiting"
 import { unknownCondition } from "../../../shared/unknownCondition"
 import {
+    battlers,
     braveBothSlotsMet,
     bravesOf,
     cardNameContains,
@@ -181,7 +182,14 @@ export function triggeredConditionMet(
         if (!otherId) return false
         const other = findSpiritAny(state, otherId)
         if (!other) return false
-        return matchesTarget(state, other.pid, other.inst, cond.battleOpponentMatches, src.instanceId)
+        if (!matchesTarget(state, other.pid, other.inst, cond.battleOpponentMatches, src.instanceId)) return false
+        if (cond.battleOpponentMatches.highestBp) {
+            const pool = state.players[other.pid].field.spirits
+            if (pool.length === 0) return false
+            const maxBp = Math.max(...pool.map((s) => effectiveBp(state, other.pid, s)))
+            if (effectiveBp(state, other.pid, other.inst) < maxBp) return false
+        }
+        return true
     } else if ("requirePrevAttackerCombined" in cond) {
         // BS10-047赤ずきん妖精ルージュLv3：直前のアタック宣言が発生源の持ち主自身の
         // 合体スピリットによるものだったときのみ発火（doAttackがスライドさせるprevAttackerCombinedPid）
