@@ -315,7 +315,7 @@ export function battlers(player: BoardPlayer): CardInstance[] {
 // 場の個体について「スピリットか／アルティメットか」を聞く所は、印刷種別を直接読まずここを通す。
 // まるごと置き換え（profileAsGrant）が入ったら、置換はここだけで見る
 export function instKind(inst: CardInstance): CardType {
-    return card(inst.cardId).type
+    return inst.profileAsContinuous?.kind ?? card(inst.cardId).type
 }
 
 const whileInTegamotoCache = new Map<string, boolean>()
@@ -566,7 +566,7 @@ export function instCostWithoutBraves(inst: CardInstance): number {
 // このインスタンスの「カード側の系統」。braveStatsAsContinuous / asSpiritThisTurn があればその系統で置き換わる
 // （付与効果による系統は含まない。それらは spiritHasFamily が別途見る）
 export function instFamilies(inst: CardInstance): string[] {
-    return inst.braveStatsAsContinuous?.family ?? inst.asSpiritThisTurn?.family ?? card(inst.cardId).family
+    return inst.profileAsContinuous?.families ?? inst.braveStatsAsContinuous?.family ?? inst.asSpiritThisTurn?.family ?? card(inst.cardId).family
 }
 
 // インスタンスが「扱われている」コストの一覧（本来のコスト＋tempAlsoCosts＋alsoCostsContinuous）。
@@ -1122,9 +1122,10 @@ export function instLevels(inst: CardInstance): LevelDef[] {
     // コアを持たなくても Lv1 が成立する）。判定に使うコア数は coresOverride に写した**ホストのコア数**
     // 合体していないときは braveStatsAsContinuous（kind:"braveStatsAs"。BS10-X06）→ asSpiritThisTurn の順に見る
     const levels =
-        inst.braveCombined === true
+        inst.profileAsContinuous?.levels ??
+        (inst.braveCombined === true
             ? (card(inst.cardId).braveLevels ?? card(inst.cardId).levels)
-            : (inst.braveStatsAsContinuous?.braveLevels ?? inst.asSpiritThisTurn?.levels ?? card(inst.cardId).levels)
+            : (inst.braveStatsAsContinuous?.braveLevels ?? inst.asSpiritThisTurn?.levels ?? card(inst.cardId).levels))
     return adjustedLevels(levels, {
         bonus: inst.levelCostBonusContinuous ?? 0,
         lv1Lock: inst.levelCostLv1LockContinuous,

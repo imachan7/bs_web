@@ -122,6 +122,7 @@ export function moveWithPicks(ctx: ActionCtx, action: MoveCards, candsForPick: P
     const slotCands = picks.map((p) =>
         candsForPick(p).filter((j) => action.dest !== "summon" || canPayFreeSummonSurcharge(state, pid, getCard(zone[j]!), 0, true, false, undefined, srcColors, suppressionContextFromEffect(pid, false, getCard(zone[j]!), undefined, state.currentEffectSource))),
     )
+    if (from === "revealed" && state.revealedCards && slotCands.every((c) => c.length === 0)) state.revealedCards.noMatch = true
     const slotOptional = action.picksOptional === true
     let picked = action.slotPicked ?? []
     // slotAsking からの再開は、答えが無ければその枠を「選ばない」で確定する
