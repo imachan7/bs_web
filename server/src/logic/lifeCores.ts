@@ -1,6 +1,7 @@
 // ライフのコアの出入り（#1498。十二神皇編【封印】の準備）
 // ライフからコアを外す入口はここ1つ。ライフに[ソウルコア]があるときの扱いは
 // 公式 Q988（【封印】で自分の[ソウルコア]を自分のライフに置く）・Q990・Q991・Q22727・Q22728 で決まる。
+import { noteCoverage } from "../../../shared/coverage"
 import { nexusInstances } from "../../../shared/rules/grandwalker"
 import type { CardInstance, CardType, EffectAction, GameState, PlayerId } from "../type"
 import { activeConstraints, hasGlobalConstraint, hostsOf, timedPlayerRules } from "../../../shared/rules"
@@ -34,6 +35,7 @@ export function opponentLifeDamageRedirectDest(state: GameState, victimPid: Play
         }
         if (effect.constraint.dest === "trash") {
             dest = "trash"
+            noteCoverage(effect, "globalConstraint") // 真を返さない（ボイド行きが優先）ので、共通の記録に乗らない
             return false
         }
         unknownCondition("opponentLifeDamageToVoid.dest", effect.constraint.dest)
