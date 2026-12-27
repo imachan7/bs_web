@@ -13,6 +13,7 @@ import { ownFieldSymbolColors } from "../../../../shared/cost"
 import { combinedGateOk, continuousNegatedFor, effectActiveOnBoard, entryActive, entryConditionMet, whileEntryHolds } from "../../../../shared/rules/effectStop"
 import { boardResistanceAgainst, continuousEffectReaches } from "../../../../shared/rules/resistance"
 import { applyColorOverrides } from "./colorOverride"
+import { applyProfileAsGrant } from "./profileAs"
 import { levelCostModCostIn } from "../../../../shared/rules/summonLevelCost"
 import { keywordGrantTargetMatches } from "../../../../shared/rules/keywordState"
 import { matchesPick } from "../actions/revealAction"
@@ -252,7 +253,11 @@ function applyTimedCopies(state: GameState): void {
     // シンボル喪失は、BP の写しができたあとにもう一度照合する（「BP1000以下の相手のスピリットすべては〜」が、このターンのBP増減でも入れ替わるように。
     // 他の「すべて」は写しを空にして照合するので BP の増減は見えない。2026-10-11 ユーザー確認）
     for (const inst of all) {
-        for (const c of timedContentsOn(state, inst)) if (c.type === "symbolLoss" && (c.symbol ?? c.color) !== undefined) (inst.timedSymbolLoss ??= []).push(c.symbol ?? c.color!)
+        for (const c of timedContentsOn(state, inst)) {
+            if (c.type === "symbolLoss" && (c.symbol ?? c.color) !== undefined) (inst.timedSymbolLoss ??= []).push(c.symbol ?? c.color!)
+            if (c.type === "effectsDisabled" && c.exceptContinuous === true) inst.timedEffectsDisabledExceptContinuous = true
+            else if (c.type === "effectsDisabled") inst.timedEffectsDisabled = true
+        }
     }
 }
 
@@ -534,6 +539,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
             delete inst.alsoCostsWhenDestroyed
             delete inst.treatedAsVanillaContinuous
             delete inst.effectsDisabledContinuous
+            delete inst.profileAsContinuous
             delete inst.braveComposite
             delete inst.braveStatsAsContinuous
             // 合体中のブレイヴ側の目印。coresOverride は**ここでしか使っていない**ときだけ消す
@@ -1033,6 +1039,10 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                         noteCoverage(effect, "spiritEffectsDisabledGrant")
                         spirit.effectsDisabledContinuous = true
                     }
+                    continue
+                }
+                if (effect.kind === "profileAsGrant") {
+                    applyProfileAsGrant(state, pid, source, effect)
                     continue
                 }
                 if (effect.kind === "effectStop") {

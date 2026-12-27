@@ -13,6 +13,7 @@ import { resolveAction } from "../EffectModules"
 import { finishBlockDeclaration } from "../GameEngine"
 import { isTrashWaiting } from "../../../../shared/rules/waiting"
 import {
+    instKind,
     blockPaymentRequired,
     boardResistanceAgainst,
     cantBlockReason,
@@ -32,7 +33,7 @@ export function isTosshinTargetValid(
     sourceColors: Color[],
     target: CardInstance,
 ): boolean {
-    if (getCard(target.cardId).type !== "spirit") return false
+    if (instKind(target) !== "spirit") return false
     if (target.waiting !== undefined) return false
     const resisted = boardResistanceAgainst(state, defenderPid, target, {
         actorPid: attackerPid,

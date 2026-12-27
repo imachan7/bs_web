@@ -9,7 +9,7 @@ import { suspendBounceRedirectChoiceIfNeeded } from "./bounceRedirectChoice"
 import { suspendBounceRedirectOrder } from "./bounceRedirectOrder"
 import { moveReturnedNexusIfNexus, returnBurstToDeckBottom, suspendReturnMoveOrderIfNeeded } from "./returnMoveOrder"
 import { entryActive } from "../../../shared/rules/effectStop"
-import { battlerKind, battlers, cardNameIs, effectSourceTypeMatches, hostsOf, instIsCombined, trashCardEffectsDisabled } from "../../../shared/rules"
+import { instKind, battlerKind, battlers, cardNameIs, effectSourceTypeMatches, hostsOf, instIsCombined, trashCardEffectsDisabled } from "../../../shared/rules"
 import { finishReplacedLifeLoss, takeVoidOrLifeCores } from "./voidCoreReplace"
 import { millDeck } from "./zones/mill"
 import { onDeckInsertAt } from "./zones/deckFaceUp"
@@ -305,7 +305,7 @@ function enterDestroyWaiting(
         hasGlobalConstraint(state, "destroyedByOwnEffectSuppressed", (effect, sourcePid, sourceInst) => {
             if (effect.constraint.type !== "destroyedByOwnEffectSuppressed") return false
             if (sourcePid !== destroyerPid || !globalConstraintWindowOpen(state, effect, sourcePid)) return false
-            const targetKind: "spirit" | "ultimate" = master.type === "ultimate" ? "ultimate" : "spirit"
+            const targetKind: "spirit" | "ultimate" = instKind(inst) === "ultimate" ? "ultimate" : "spirit"
             if (!effect.constraint.targetKinds.includes(targetKind)) return false
             if (isBattleDestroy && effect.constraint.by === "effect") return false
             if (!isBattleDestroy && effect.constraint.by === "battle") return false
@@ -383,7 +383,7 @@ function enterDestroyWaiting(
         rawTrackId !== undefined &&
         trackActor !== undefined &&
         trackActor !== ownerPid &&
-        master.type !== "ultimate" &&
+        instKind(inst) !== "ultimate" &&
         context?.battle === undefined &&
         context?.bpCompare === undefined
             ? rawTrackId
@@ -975,7 +975,7 @@ function fireOwnSpiritDestroyed(
     const byOpponentForTrash = isVanish
         ? vanishW.byOpponent === true || (vanishW.coreRemoval !== undefined && vanishW.coreRemoval.actorPid !== ownerPid)
         : byOpponentEffect || byBattle
-    returnTrashOnOwnSpiritDestroyed(state, ownerPid, grantedFamilies(state, ownerPid, inst), { isVanish, byOpponent: byOpponentForTrash, subjectIsSpirit: getCard(inst.cardId).type !== "ultimate" })
+    returnTrashOnOwnSpiritDestroyed(state, ownerPid, grantedFamilies(state, ownerPid, inst), { isVanish, byOpponent: byOpponentForTrash, subjectIsSpirit: instKind(inst) !== "ultimate" })
     if (!isVanishWaiting(inst)) returnTrashOnOwnKeywordSpiritDestroyed(state, ownerPid, inst, byOpponentEffect || byBattle)
 }
 
@@ -1174,7 +1174,7 @@ export function commitPendingDestruction(
         return
     }
     const levelAtDestroy = currentLevel(inst).level
-    if (burstTrackId !== undefined && getCard(inst.cardId).type !== "ultimate") {
+    if (burstTrackId !== undefined && instKind(inst) !== "ultimate") {
         const counts = (state.kidoBurstRemovedCounts ??= {})
         counts[burstTrackId] = (counts[burstTrackId] ?? 0) + 1
     }
@@ -1193,7 +1193,7 @@ export function commitPendingDestruction(
         !token &&
         !toDeckBottom &&
         inst.bunshinOf === undefined &&
-        getCard(inst.cardId).type !== "ultimate" &&
+        instKind(inst) !== "ultimate" &&
         (inst.waiting?.kind === "destroy" || inst.waiting?.kind === "vanish") &&
         inst.waiting.firedOpponentLeaveTrigger === true
             ? ownOpponentLeaveTriggerGoesToHand(state, ownerPid)
@@ -1235,7 +1235,7 @@ export function commitPendingDestruction(
     trashUnderCards(state, ownerPid, inst) // 下のカードは場を離れるとき破棄（BS19-X02。トラッシュでは下のカードが先）
     const isDestroyedToTrash =
         inst.waiting?.kind === "destroy" &&
-        (inst.bunshinOf !== undefined || getCard(inst.cardId).type === "spirit" || getCard(inst.cardId).type === "ultimate")
+        (inst.bunshinOf !== undefined || instKind(inst) === "spirit" || instKind(inst) === "ultimate")
     let trashed = false
     if (inst.bunshinOf !== undefined) {
         // BS33-028-2（2026-12-14 ユーザー確認）：破壊（消滅ではない）の処理の中で、元のカードだけを手札へ。
@@ -1587,7 +1587,7 @@ export function runDestroyQueue(state: GameState, frame: DestroyBatchFrame, entr
         const byOpponentForTrash = isVanish
             ? vanishW.byOpponent === true || (vanishW.coreRemoval !== undefined && vanishW.coreRemoval.actorPid !== e.pid)
             : e.byOpponentEffect || e.byBattle
-        returnTrashOnOwnSpiritDestroyed(state, e.pid, grantedFamilies(state, e.pid, e.inst), { isVanish, byOpponent: byOpponentForTrash, subjectIsSpirit: getCard(e.inst.cardId).type !== "ultimate" })
+        returnTrashOnOwnSpiritDestroyed(state, e.pid, grantedFamilies(state, e.pid, e.inst), { isVanish, byOpponent: byOpponentForTrash, subjectIsSpirit: instKind(e.inst) !== "ultimate" })
     }
     for (const e of entries) returnTrashOnOwnKeywordSpiritDestroyed(state, e.pid, e.inst, e.byOpponentEffect || e.byBattle)
     if (state.pendingChoice && !state.winner) {

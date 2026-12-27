@@ -1,5 +1,6 @@
 // if アクションの条件（IfCond）の判定。actions/control.ts から切り出した（#1523）。
 // 末尾の網羅検査で、型に軸を足して判定を書き忘れると型検査が落ちる
+import { instKind } from "../../../shared/rules/level"
 import { zoneCardCostAs } from "../../../shared/cost"
 import type { ActionCtx } from "./actions/types"
 import { normalizeFilter, SELF_REQUIRED } from "./actions/filter"
@@ -46,7 +47,7 @@ export function ifCondMet(
         : "lastAll" in cond
           ? lastMovedOf(state).length > 0 && lastMovedOf(state).every((id) => matchesPick(id, cond.lastAll, lastLeftCostOf(state, id))) // 0枚は不成立
           : "ownCardsOnlyColor" in cond
-          ? (self !== null && getCard(self.cardId).type === "spirit" && isYamiOugiKeyword(cond.keyword) && yamiOugiConditionIgnored(state, owner)) ||
+          ? (self !== null && instKind(self) === "spirit" && isYamiOugiKeyword(cond.keyword) && yamiOugiConditionIgnored(state, owner)) ||
             ownCardsOnlyColor(state, owner, cond.ownCardsOnlyColor)
           : "ownAllHaveTeam" in cond
           ? ownAllHaveTeam(state, owner, cond.ownAllHaveTeam)

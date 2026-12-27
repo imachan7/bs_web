@@ -20,7 +20,7 @@ import { activeConstraints, cantBlockEffectReason, hasTimedUnblockable, trashCar
 import { isImajinBrave } from "./imajin"
 import { isTrashWaiting } from "./waiting"
 import { familiesSuppressed, grantedSpiritSoulColors, matchesFamilyFilter, spiritHasFamily, spiritHasKeyword, spiritHasKeywordOrLabel, spiritHasKeywordNameContaining } from "./keywordState"
-import { bravesOf, cardHasTeam, currentLevel, effectActiveAtLevel, hostsOf, instAllCosts, instBaseCost, instCostWithoutBraves, instColors, instHasColor, instFamilies, instHasNoEffectsExceptAccel, instHasTriggerEffect, instInShinkaihoState, instIsCombined, instIsVanilla, instTeams, staticKeywordCount } from "./level"
+import { bravesOf, cardHasTeam, currentLevel, effectActiveAtLevel, hostsOf, instAllCosts, instBaseCost, instCostWithoutBraves, instColors, instHasColor, instFamilies, instHasNoEffectsExceptAccel, instHasTriggerEffect, instInShinkaihoState, instIsCombined, instIsVanilla, instKind, instTeams, staticKeywordCount } from "./level"
 import { instanceSymbolCount, reductionColorCount } from "./symbols"
 import { headingRewritesOn } from "./effectHeading"
 
@@ -76,7 +76,7 @@ export function cardHasChange(cardData: CardData): boolean {
 
 // バトルの相手（勝者から見た敗者／敗者から見た勝者）の種別。カードの種別で判定する（matchesTarget の kinds と同じ読み）
 export function battlerKind(inst: CardInstance): "spirit" | "ultimate" {
-    return card(inst.cardId).type === "ultimate" ? "ultimate" : "spirit"
+    return instKind(inst) === "ultimate" ? "ultimate" : "spirit"
 }
 
 // 「BPを比べ相手のスピリットだけを破壊したとき」系の既定判定（ULTIMATE_PLAN B1）：
@@ -101,7 +101,16 @@ export function costEdge(pool: CardInstance[], highest: boolean): number | undef
 
 export function fieldCandidates(player: Board["players"][PlayerId], filter: KindsFilter | undefined): CardInstance[] {
     const kinds = filterKinds(filter, player.id)
-    return [...(kinds.includes("spirit") ? player.field.spirits : []), ...(kinds.includes("ultimate") ? player.field.ultimates : [])]
+    // 基本は置き場で集める。profileAsGrant で扱われている種別が変わった個体だけ、
+    // 置き場所（field.ultimates は動かさない）でなく扱われている種別で入れる・外す
+    const pool = [...(kinds.includes("spirit") ? player.field.spirits : []), ...(kinds.includes("ultimate") ? player.field.ultimates : [])]
+    for (const inst of [...player.field.spirits, ...player.field.ultimates]) {
+        if (inst.profileAsContinuous === undefined) continue
+        const included = pool.includes(inst)
+        if (kinds.includes(battlerKind(inst)) && !included) pool.push(inst)
+        if (!kinds.includes(battlerKind(inst)) && included) pool.splice(pool.indexOf(inst), 1)
+    }
+    return pool
 }
 
 // ホストに現在シンボル数0のブレイヴが1つ以上合体しているか（BS36 F1。TargetFilter・AuraCondition・triggered・symbolAddGrant で共用）
@@ -117,7 +126,7 @@ export function matchesTarget(
     selfInstanceId?: string,
 ): boolean {
     if (!filter) return true
-    if (!filterKinds(filter, ownerPid).includes(card(inst.cardId).type === "ultimate" ? "ultimate" : "spirit")) return false
+    if (!filterKinds(filter, ownerPid).includes(instKind(inst) === "ultimate" ? "ultimate" : "spirit")) return false
     if (filter.maxBp !== undefined) {
         const limit = resolveBpBound(board, filter.maxBp, selfInstanceId)
         const bp = effectiveBp(board, ownerPid, inst, filter.bpIgnoresBraves ? { ignoreBraveBp: true } : undefined)

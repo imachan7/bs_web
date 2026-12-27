@@ -1,4 +1,5 @@
 // 召喚/アタック等のアクション実行とイベント発火の統括
+import { reviveConfirmSource } from "./revive"
 import { nexusInstances } from "../../../shared/rules/grandwalker"
 import { restedByKind } from "../../../shared/rules/braveKind"
 import { flashFirstPlayer } from "../../../shared/rules/flashOrder"
@@ -82,7 +83,7 @@ import { doUseHandBurstEffect } from "./handBurstEffect"
 import { blockDestroyCandidates, blockDestroyCostOf, blockDestroyTolls, type BlockDestroyToll, blockExhaustSpiritCandidates, blockExhaustSpiritRequired, blockFieldCoreTollCount, blockMinLevelSum, blockPayCost, blockReserveToTrashCount, blockRequiredCount } from "../../../shared/block"
 import { directedAttackEffectIds } from "../../../shared/rules/attack"
 import {
-    AWAKEN_FROM_RESERVE,
+    instKind, AWAKEN_FROM_RESERVE,
     timedContentsOn,
     activeConstraintsWithSource,
     instAllCosts,
@@ -323,7 +324,7 @@ function requestPendingReviveConfirm(state: GameState): void {
         suspend(state, {
             pid: entry.pid,
             kind: "option",
-            prompt: `${getCard(inst.cardId).name}：破壊される代わりに復活させますか？`,
+            ...reviveConfirmSource(inst, findInstanceAnywhere(state, entry.sourceInstanceId) ?? inst, false),
             candidates: [],
             options: ["復活させる"],
             optional: true,
@@ -1780,7 +1781,7 @@ export function finishBlockDeclaration(
             const costAttacker = findBattler(state.players[opponentOf(pid)], state.battle.attackerInstanceId)
             for (const c of costAttacker ? timedContentsOn(state, costAttacker) : []) {
                 if (c.type !== "blockCost" || c.cost !== "lifeCoreToReserve") continue
-                if (c.ultimateOnly && getCard(declared.cardId).type !== "ultimate") continue
+                if (c.ultimateOnly && instKind(declared) !== "ultimate") continue
                 if (ansIdx < answers.length) {
                     if (answers[ansIdx] === true) soulUsed = true
                     ansIdx++
@@ -1858,7 +1859,7 @@ export function finishBlockDeclaration(
                 continue
             }
             if (c.cost === "lifeCoreToReserve" || c.cost === "lifeCoreToVoid") {
-                if (c.ultimateOnly && getCard(declared.cardId).type !== "ultimate") continue
+                if (c.ultimateOnly && instKind(declared) !== "ultimate") continue
                 const toVoid = c.cost === "lifeCoreToVoid"
                 const soulFromLife = toVoid ? false : lifeSoulAnswers?.[lifeSoulAnswerIdx++] === true
                 const { taken } = takeLifeCores(state, pid, c.count, toVoid ? "void" : "reserve", { ...(soulFromLife ? { soulFromLife: true } : {}) })

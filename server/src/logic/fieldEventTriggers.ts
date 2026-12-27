@@ -2,7 +2,7 @@
 import { emitEffectNoticeFor } from "./effectNotice"
 import { canFireWhileWaiting, isDestroyWaiting, isLeaveRelatedTrigger, isReturnWaiting, isTrashWaiting, isVanishWaiting, waitingEventFor, frameWaitingEvent } from "../../../shared/rules/waiting"
 import { levelStillMet } from "./levelRecheck"
-import { battlers, effectSourceTypeMatches, timedContentsOn } from "../../../shared/rules"
+import { instKind, battlers, effectSourceTypeMatches, timedContentsOn } from "../../../shared/rules"
 import { noteCoverage } from "../../../shared/coverage"
 import { noSummonTriggerByCost } from "../../../shared/rules/constraints"
 import { checkSummonEffectLifeToll } from "./lifeToll"
@@ -203,6 +203,17 @@ export function claimGroupOnce(state: GameState, key: string | undefined): void 
 
 // 個体が場に出た（重ねた）ことを見る誘発
 const ARRIVAL_EVENTS: ReadonlySet<FieldEvent> = new Set<FieldEvent>(["ownSpiritSummoned", "anySpiritSummoned", "anyBraveSummoned", "ownKourinStacked"])
+
+// 「消滅/破壊されたとき」（または消滅だけ）と書いてある fieldEvent か
+function firesOnVanish(effect: Extract<EffectDef, { kind: "fieldEvent" }>): boolean {
+    return (
+        effect.alsoOnVanish === true ||
+        effect.alsoOnVanishByOpponent === true ||
+        effect.byOpponentVanishOnly === true ||
+        effect.removedByEffectSourceTypes !== undefined ||
+        effect.byKagemushaEffect === true
+    )
+}
 
 export function fireFieldEventTriggers(
     state: GameState,
@@ -533,7 +544,7 @@ export function fireFieldEventTriggers(
             // 主体の陣営だけを条件にしたいときに使う（SD01-028 呪われし神殿Lv2）
             // 主体・相手役の絞り込み。判定は matchesTarget に一本化（色・系統・バニラ・コストは付与込みで、場を離れる直前の個体を見る）
             // 主体の種別の既定はスピリット（ULTIMATE_PLAN B1・B9）。アルティメットを含めるなら subjectFilter.kinds に書く
-            if (effect.subjectFilter === undefined && !ULTIMATE_SUBJECT_EVENTS.has(event) && selfOverride !== undefined && getCard(selfOverride.inst.cardId).type === "ultimate") continue
+            if (effect.subjectFilter === undefined && !ULTIMATE_SUBJECT_EVENTS.has(event) && selfOverride !== undefined && instKind(selfOverride.inst) === "ultimate") continue
             if (effect.subjectFilter !== undefined) {
                 if (selfOverride === undefined) continue
                 if (!matchesTarget(state, selfOverride.pid, selfOverride.inst, effect.subjectFilter, inst.instanceId)) continue
@@ -668,6 +679,9 @@ export function fireFieldEventTriggers(
             if (effect.subjectTeamFilter !== undefined) {
                 if (selfOverride === undefined || !(getCard(selfOverride.inst.cardId).team ?? []).includes(effect.subjectTeamFilter)) continue
             }
+            // この2つの出来事は消滅でも届く。「破壊されたとき」だけの効果が、コアを取り除いた消滅で働いていた（2026-12-27）。
+            // 消滅は破壊ではないので、「消滅」と書いてある効果（消滅の欄を持つもの）だけを通す
+            if ((event === "ownSpiritDestroyed" || event === "opponentSpiritDestroyed") && selfOverride !== undefined && isVanishWaiting(selfOverride.inst) && !firesOnVanish(effect)) continue
             if (effect.destroyedByOwnEffect) {
                 const want = effect.destroyedByOwnEffect
                 if (eventInfo === undefined) continue

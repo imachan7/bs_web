@@ -11,7 +11,7 @@ import { noteCoverage } from "../coverage"
 import { checkAuraCondition } from "./bp"
 import { activeConstraints, hasGlobalConstraint, timedBattleContents } from "./constraints"
 import { entryActive } from "./effectStop"
-import { battlers, currentLevel, effectSources, instColors, instLevels, instMinLevelCores } from "./level"
+import { instKind, battlers, currentLevel, effectSources, instColors, instLevels, instMinLevelCores } from "./level"
 import { spiritHasKeywordOrLabel } from "./keywordState"
 import { continuousEffectReaches, effectSourceTypeMatches } from "./resistance"
 import { matchesTarget } from "./targetFilter"
@@ -94,7 +94,7 @@ function coreFloorBlockingKeywordFor(board: Board, inst: CardInstance): number {
 }
 
 function coreFloorByCostFor(board: Board, inst: CardInstance, ownerPid?: PlayerId, actorPid?: PlayerId): number {
-    const isUltimate = card(inst.cardId).type === "ultimate"
+    const isUltimate = instKind(inst) === "ultimate"
     let floor = 0
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         for (const source of effectSources(board, pid)) {
@@ -238,7 +238,7 @@ function coreRemovalBounds(board: Board, a: CoreRemovalAttempt, effectSource?: E
     let totalCap = Math.max(0, Math.min(have, target.cores - coreFloorFor(board, target, ownerPid, actorPid)))
     const { allFloor, normalFloor } = protectionFloors(board, a, false)
     if (allFloor !== null) totalCap = Math.min(totalCap, Math.max(0, target.cores - allFloor))
-    if (cause !== "effect" && card(target.cardId).type === "spirit" && hasGlobalConstraint(board, "noCoreZeroOutsideEffect")) {
+    if (cause !== "effect" && instKind(target) === "spirit" && hasGlobalConstraint(board, "noCoreZeroOutsideEffect")) {
         totalCap = Math.min(totalCap, Math.max(0, target.cores - 1))
     }
     const normalCapByRule = normalFloor !== null ? Math.max(0, normalHave - normalFloor) : normalHave

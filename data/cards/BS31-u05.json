@@ -375,6 +375,7 @@
         "id": "SD29-X01-e3",
         "kind": "fieldEvent",
         "event": "opponentSpiritDestroyed",
+        "alsoOnVanish": true,
         "levels": [
           2,
           3

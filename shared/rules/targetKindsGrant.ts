@@ -8,7 +8,7 @@ import type { CardInstance, PlayerId, ResolvedTargetFilter } from "../../server/
 import type { Board } from "../board"
 import { noteCoverage } from "../coverage"
 import { card } from "../cardDb"
-import { currentLevel, effectSources } from "./level"
+import { instKind, currentLevel, effectSources } from "./level"
 import { matchesFamilyFilter } from "./keywordState"
 import { matchesTarget } from "./targetFilter"
 import { entryActive } from "./effectStop"
@@ -31,7 +31,7 @@ export function grantedTargetKinds(board: Board, actorPid: PlayerId, self: CardI
                 if (effect.sourceFilter !== undefined) {
                     if (!matchesTarget(board, actorPid, self, effect.sourceFilter)) continue
                 } else {
-                    if (card(self.cardId).type !== "spirit") continue
+                    if (instKind(self) !== "spirit") continue
                     if (effect.sourceFamily === undefined || !matchesFamilyFilter(board, actorPid, self, effect.sourceFamily)) continue
                 }
             }

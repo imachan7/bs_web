@@ -2,7 +2,7 @@
 import { createSummoned } from "./summonInstance"
 import { takeFromTrash } from "./zones/trash"
 import { costSpendableField } from "./coreGate"
-import { cardHasFamily, cardHasTeam, cardNameContains, cardNameIs, hasGlobalConstraint, instTeams, trashCardEffectsDisabled, zoneSpiritEffectsDisabled } from "../../../shared/rules"
+import { instKind, cardHasFamily, cardHasTeam, cardNameContains, cardNameIs, hasGlobalConstraint, instTeams, trashCardEffectsDisabled, zoneSpiritEffectsDisabled } from "../../../shared/rules"
 import { isOnceNameUsed, markOnceNameUsed } from "./oncePerTurn"
 import { braveCombinableWithHost, braveCombineCandidates } from "../../../shared/summon"
 import { noteCoverage } from "../../../shared/coverage"
@@ -104,8 +104,8 @@ function tryTrashSummonOnNameSummoned(state: GameState, pid: PlayerId, summoned:
                 e.kind === "trashSummonOnNameSummoned" &&
                 ((e.name !== undefined && cardNameIs(summoned, e.name)) ||
                     (e.nameIncludes !== undefined && summonedName.includes(e.nameIncludes)) ||
-                    (e.family !== undefined && getCard(summoned.cardId).type === "spirit" && matchesFamilyFilter(state, pid, summoned, e.family)) ||
-                    (e.colors !== undefined && getCard(summoned.cardId).type === "spirit" && e.colors.some((c) => instColors(summoned).includes(c)))),
+                    (e.family !== undefined && instKind(summoned) === "spirit" && matchesFamilyFilter(state, pid, summoned, e.family)) ||
+                    (e.colors !== undefined && instKind(summoned) === "spirit" && e.colors.some((c) => instColors(summoned).includes(c)))),
         )
         if (!hit) continue
         noteCoverage(hit, "trashSummonOnNameSummoned")
@@ -225,8 +225,8 @@ function hasTrashSummonTrigger(state: GameState, pid: PlayerId, summoned: CardIn
             return (
                 (e.name !== undefined && cardNameIs(summoned, e.name)) ||
                 (e.nameIncludes !== undefined && name.includes(e.nameIncludes)) ||
-                (e.family !== undefined && getCard(summoned.cardId).type === "spirit" && matchesFamilyFilter(state, pid, summoned, e.family)) ||
-                (e.colors !== undefined && getCard(summoned.cardId).type === "spirit" && e.colors.some((c) => instColors(summoned).includes(c)))
+                (e.family !== undefined && instKind(summoned) === "spirit" && matchesFamilyFilter(state, pid, summoned, e.family)) ||
+                (e.colors !== undefined && instKind(summoned) === "spirit" && e.colors.some((c) => instColors(summoned).includes(c)))
             )
         }),
     )
@@ -677,7 +677,7 @@ export function fireSummonSequence(state: GameState, pid: PlayerId, inst: CardIn
         oppFreeSummonChecked !== true &&
         !state.winner &&
         isOnFieldAnyZone(state.players[pid], inst.instanceId) &&
-        (getCard(inst.cardId).type === "spirit" || getCard(inst.cardId).type === "brave") &&
+        (instKind(inst) === "spirit" || getCard(inst.cardId).type === "brave") &&
         summonedByEffect(inst)
     ) {
         const subjects = freeSummonSubjects(state, [{ instanceId: inst.instanceId, ownerPid: pid }])
@@ -880,12 +880,12 @@ export function collectSummonTriggerItems(
             checks.push({ pid: ev.pid, event: ev.event, subject: { pid, cardId: inst.cardId }, colors, info: summonedInfo })
         }
     }
-    if (!state.winner && stillOnField() && getCard(inst.cardId).type === "ultimate") {
+    if (!state.winner && stillOnField() && instKind(inst) === "ultimate") {
         items.push(...ownSummonedHandItems(state, pid, "ultimateSummoned"))
         items.push(...opponentBattlerSummonedOrKourinedHandItems(state, opponentOf(pid), "ultimate"))
     }
     // 特定のカード名の自分のスピリットが召喚されたとき（BSC25-028・Q11953）
-    if (!state.winner && stillOnField() && getCard(inst.cardId).type === "spirit") {
+    if (!state.winner && stillOnField() && instKind(inst) === "spirit") {
         items.push(...ownSummonedHandItems(state, pid, "spiritSummoned", undefined, inst.cardId, inst))
         items.push(...opponentBattlerSummonedOrKourinedHandItems(state, opponentOf(pid), "spirit"))
     }
@@ -900,14 +900,14 @@ export function collectSummonTriggerItems(
         items.push(...opponentBraveSummonedHandItems(state, opponentOf(pid), inst, families))
     }
     // 自分の効果でスピリット/ブレイヴが召喚されたとき（手札からの通常の召喚だけ除く。F25・BS34-044-1）
-    if (!state.winner && isOnFieldAnyZone(player, inst.instanceId) && (getCard(inst.cardId).type === "spirit" || getCard(inst.cardId).type === "brave") && summonedByEffect(inst)) {
+    if (!state.winner && isOnFieldAnyZone(player, inst.instanceId) && (instKind(inst) === "spirit" || getCard(inst.cardId).type === "brave") && summonedByEffect(inst)) {
         items.push(...ownSummonedHandItems(state, pid, "ownEffectSpiritOrBraveSummoned"))
         // 相手の効果によってスピリット/ブレイヴが召喚された後（N1・BS39-009）。
         // 召喚された個体はバースト判定の引数（info）で運び、state の一時欄に置かない（原則3）
         const effectActorPid = state.currentEffectSource?.pid ?? pid
         const summonedByEffectId = state.currentEffectSource?.effectId
         // 相手の効果でスピリットが召喚されたとき、手札の無償使用マジック（BS43-090-1）も『召喚時』と同じ列に並ぶ（Q25554）。【神速】も「効果で召喚」（Q270）
-        if (getCard(inst.cardId).type === "spirit") {
+        if (instKind(inst) === "spirit") {
             items.push(...opponentEffectSpiritSummonedHandMagicItems(state, opponentOf(effectActorPid)))
         }
         // フィールドの「相手のスピリットが相手の効果で召喚されたとき」（CB04-031-1）。合体した状態で出たブレイヴはスピリットの召喚ではない

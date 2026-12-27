@@ -15,6 +15,7 @@ import { getCard } from "../logic/GameState"
 import { blockFieldCoreTollCount, blockPayCost, blockRequiredCount, blockReserveToTrashCount, canBlock } from "../../../shared/block"
 import { effectiveCost, magicEffectiveColors } from "../../../shared/cost"
 import {
+    instKind,
     activeConstraints,
     auraAmount,
     auraAppliesTo,
@@ -750,6 +751,7 @@ function analyzeHandFlashSupport(view: GameView, me: PlayerId): { maxReserveBpBo
                         if (x.budget.by === "bpIgnoringBraves" && effectiveBp(view, opp, t, { ignoreBraveBp: true }) > x.budget.amount) return false
                         if (x.budget.by === "cost" && instBaseCost(t) > x.budget.amount) return false
                         if (x.budget.by === "costIgnoringBraves" && instCostWithoutBraves(t) > x.budget.amount) return false
+                        if (x.budget.by === "symbols" && instanceSymbolCount(t) > x.budget.amount) return false
                     }
                     try {
                         return matchesTarget(view, opp, t, x.filter as ResolvedTargetFilter | undefined)
@@ -947,13 +949,13 @@ export function planTacticalAttacks(view: GameView, me: PlayerId, attackerIds: s
         )
         const wallCount = oppWalls.length
         const cheapFodderCount = hitting.filter(
-            (a) => !hasContinuousSupportEffect(a) && !instIsCombined(a) && getCard(a.cardId).type !== "ultimate" && getCard(a.cardId).cost <= 4,
+            (a) => !hasContinuousSupportEffect(a) && !instIsCombined(a) && instKind(a) !== "ultimate" && getCard(a.cardId).cost <= 4,
         ).length
         if (wallCount >= 1 && wallCount <= 2 && cheapFodderCount >= wallCount && hitting.length >= wallCount + 3) {
             const expendableSorted = [...hitting].sort((a, b) => {
                 const sysDiff = Number(hasContinuousSupportEffect(a)) - Number(hasContinuousSupportEffect(b))
                 if (sysDiff !== 0) return sysDiff
-                const ultDiff = Number(getCard(a.cardId).type === "ultimate") - Number(getCard(b.cardId).type === "ultimate")
+                const ultDiff = Number(instKind(a) === "ultimate") - Number(instKind(b) === "ultimate")
                 if (ultDiff !== 0) return ultDiff
                 const combDiff = Number(instIsCombined(a)) - Number(instIsCombined(b))
                 if (combDiff !== 0) return combDiff
@@ -961,7 +963,7 @@ export function planTacticalAttacks(view: GameView, me: PlayerId, attackerIds: s
             })
             const wave = new Set<string>()
             for (const cand of expendableSorted) {
-                if ((hasContinuousSupportEffect(cand) || getCard(cand.cardId).type === "ultimate") && wave.size < wallCount) continue
+                if ((hasContinuousSupportEffect(cand) || instKind(cand) === "ultimate") && wave.size < wallCount) continue
                 const nextWave = new Set(wave)
                 nextWave.add(cand.instanceId)
                 const fedCores = Math.max(
@@ -1076,7 +1078,7 @@ export function pickTacticalBlock(view: GameView, me: PlayerId, moves: AiMove[])
     const oppIsBigFinisher =
         instanceSymbolCount(attacker) >= 2 ||
         instIsCombined(attacker) ||
-        getCard(attacker.cardId).type === "ultimate" ||
+        instKind(attacker) === "ultimate" ||
         getCard(attacker.cardId).cost >= 6
     if (oppIsBigFinisher || remLife <= restDmg.guaranteedDamage + 1) {
         const { maxReserveBpBonus } = analyzeHandFlashSupport(view, me)
