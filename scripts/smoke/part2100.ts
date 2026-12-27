@@ -593,7 +593,7 @@ const find = (s: GameState, pid: PlayerId, cardId: string) =>
     s.players.p2.hand = ["BSC22-131"] // ワイルドパワー（フラッシュ）
     s.players.p2.soulCore = { zone: "reserve" }
     const err = handleAction(s, "p2", { type: "castMagic", handIndex: 0, timing: "flash" })
-    assert(err === null && s.players.p2.soulCore?.zone === "trash", "LM18-09 相手はソウルコアをトラッシュに置いてマジックを使用")
+    assert(err === null && (s.players.p2.soulCore as { zone: string } | undefined)?.zone === "trash", "LM18-09 相手はソウルコアをトラッシュに置いてマジックを使用")
 }
 // LM18-G03 指定アタック付与（ゴジラ）
 {
@@ -604,7 +604,7 @@ const find = (s: GameState, pid: PlayerId, cardId: string) =>
     s.phase = "attack"
     placeBurst(s, "p1", "LM18-G03")
     s.players.p1.trashCards.push("LM18-G01")
-    assert(isBurstSetImmune(s, "p1", "LM18-G03"), "LM18-G03 トラッシュにゴジラがある間セットバーストは相手効果を受けない")
+    assert(isBurstSetImmune(s, "p1", "LM18-G03", "p2"), "LM18-G03 トラッシュにゴジラがある間セットバーストは相手効果を受けない")
     const err = act(s, "p1", { type: "attack", instanceId: atk.instanceId })
     assert(err === null, "LM18-G03 ゴジラがアタックできる（指定アタック付与）")
 }
