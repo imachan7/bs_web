@@ -1,0 +1,2702 @@
+[
+ {
+  "cardId": "BSC35-001",
+  "name": "［スターフェス］ラビィ・ダーリン",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 4,
+  "reduction": [
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "星麗",
+   "詩姫",
+   "衣装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 4000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "【チーム：シャイニーハーツ】\nLv1･Lv2『このスピリットの召喚時』\n自分のデッキを上から1枚オープンできる。\nそのカードが、系統：「星麗」を持つカードか、黄1色の創界神ネクサスカードのとき手札に加える。\n残ったカードはデッキの上に戻す。\nこの効果でカードを手札に加えたとき、ボイドからコア1個をこのスピリットに置く。"
+ },
+ {
+  "cardId": "BSC35-002",
+  "name": "［スターフェス］バンリ・ソラ",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 6,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "星麗",
+   "詩姫",
+   "衣装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 8000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 11000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "【チーム：シャイニーハーツ】\nLv1･Lv2･Lv3『このスピリットの召喚時』\n自分のバースト1つをオープンできる。\nそのカードが系統：「衣装」を持つとき、自分のトラッシュのコア4個を自分のリザーブに置く。\nオープンしたカードは手札に戻す。\nLv2･Lv3【ソロパート】\nこのスピリットに[ソウルコア]が置かれている間、自分の「バンリ・ソラ」すべては、相手の効果で破壊されない。"
+ },
+ {
+  "cardId": "BSC35-003",
+  "name": "［スターフェス］フォンニーナ",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 4,
+  "reduction": [
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "星麗",
+   "詩姫",
+   "衣装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 5000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "【チーム：アブソリューツ】\nLv1･Lv2･Lv3【ソロパート】\nこのスピリットに[ソウルコア]が置かれている間、自分の「フォンニーナ」すべては、相手の効果で破壊されない。\nLv2･Lv3『このスピリットのアタック時』\nターンに1回、相手の創界神ネクサスのコア1個をボイドに置くことで、このスピリットは回復する。"
+ },
+ {
+  "cardId": "BSC35-004",
+  "name": "［スターフェス］リューネ・マト",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 7,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "星麗",
+   "詩姫",
+   "衣装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 8000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 11000
+   },
+   {
+    "level": 4,
+    "cores": 4,
+    "bp": 14000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "【チーム：アブソリューツ】\n【バースト：相手による自分のスピリット破壊後】\nこのカードをコストを支払わずに召喚する。\nLv1･Lv2･Lv3･Lv4『このスピリットの召喚時』\n相手のスピリット1体をデッキの下に戻す。\nLv2･Lv3･Lv4【ソロパート】\nこのスピリットに[ソウルコア]が置かれている間、自分の「リューネ・マト」すべては、相手の効果で破壊されない。"
+ },
+ {
+  "cardId": "BSC35-005",
+  "name": "［スターフェス］ローズ・ベリィ",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 8,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "星麗",
+   "詩姫",
+   "衣装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 10000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 15000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "フラッシュ《煌臨：黄＆コスト6以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\n【チーム：アブソリューツ】\nLv1･Lv2･Lv3『このスピリットの召喚/煌臨時』\n疲労状態の相手のスピリット2体をデッキの下に戻す。\nさらに、【アブソリューツ】か系統：「星麗」を持つスピリットに《煌臨》していたとき、ボイドからコア3個を自分のスピリットに置く。\nLv2･Lv3『このスピリットのアタック/ブロック時』\nターンに1回、このスピリットは回復する。"
+ },
+ {
+  "cardId": "BSC35-006",
+  "name": "［スターフェス］ネイ・ランテイル",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 3,
+  "reduction": [
+   "yellow"
+  ],
+  "family": [
+   "星麗",
+   "詩姫",
+   "衣装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 3000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 4000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "【チーム：トワイライトゴシック】\nLv1･Lv2･Lv3『このスピリットの召喚時』\n自分のデッキを上から3枚オープンできる。\nその中の黄1色の創界神ネクサスカード1枚か、黄1色のマジックカード1枚を手札に加える。\n残ったカードはデッキの上か下だけに戻す。\nLv2･Lv3【ソロパート】\nこのスピリットに[ソウルコア]が置かれている間、自分の「ネイ・ランテイル」すべては、相手の効果で破壊されない。"
+ },
+ {
+  "cardId": "BSC35-007",
+  "name": "［スターフェスの四魔女］フラム・サンドリア",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 4,
+  "reduction": [
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "星麗",
+   "詩姫",
+   "衣装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 5000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "【チーム：トワイライトゴシック】\nLv1･Lv2･Lv3『このスピリットの召喚時』\n相手の手札が5枚以上のとき、自分は、相手の手札1枚を内容を見ないでデッキの上に戻す。\nLv2･Lv3【ソロパート】\nこのスピリットに[ソウルコア]が置かれている間、自分の「フラム・サンドリア」すべては、相手の効果で破壊されない。"
+ },
+ {
+  "cardId": "BSC35-008",
+  "name": "［スターフェス］ジャンヌ・ドラニエス",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 9,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow",
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "星麗",
+   "詩姫",
+   "衣装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 6000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 8000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 13000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "【チーム：トワイライトゴシック】\n【バースト：相手の効果によって相手の手札が増えた後】\n相手の手札が5枚以上のとき、相手の手札1枚につきコア1個を、相手のスピリット1体からトラッシュに置く。\nこの効果発揮後、このカードをコストを支払わずに召喚する。\nLv2･Lv3【デュエットパート】\nこのスピリットに[ソウルコア]が置かれている間、自分の「レイ・オーバ」/「ジャンヌ・ドラニエス」すべては、相手の効果で破壊されない。"
+ },
+ {
+  "cardId": "BSC35-009",
+  "name": "［スターフェス］リアス・ウロヴォルン",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 2,
+  "reduction": [
+   "yellow"
+  ],
+  "family": [
+   "星麗",
+   "詩姫",
+   "衣装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 3000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 4000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "【チーム：プリティアニマルズ/トワイライトゴシック】\nLv1･Lv2･Lv3【デュエットパート】\nこのスピリットに[ソウルコア]が置かれている間、自分の「リオル・ティーダ」/「リアス・ウロヴォルン」すべては、相手の効果で破壊されない。\nLv3\n〔重複不可〕【プリティアニマルズ】か系統：「星麗」を持つ自分のスピリットが召喚されたとき、相手のスピリットのコア1個をリザーブに置く。"
+ },
+ {
+  "cardId": "BSC35-010",
+  "name": "［スターフェス］リオル・ティーダ",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 2,
+  "reduction": [
+   "yellow"
+  ],
+  "family": [
+   "星麗",
+   "詩姫",
+   "衣装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 3000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 4000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "【チーム：プリティアニマルズ/シャイニーハーツ】\nLv1･Lv2･Lv3【デュエットパート】\nこのスピリットに[ソウルコア]が置かれている間、自分の「リオル・ティーダ」/「リアス・ウロヴォルン」すべては、相手の効果で破壊されない。\nLv2･Lv3『自分のメインステップ』\nこのスピリット以外の系統：「星麗」を持つ自分のスピリット1体を疲労させることで、自分はデッキから1枚ドローする。\nこの効果はターンに1回しか使えない。"
+ },
+ {
+  "cardId": "BSC35-011",
+  "name": "［スターフェス］フォーミュリア・エグゼシータ",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 5,
+  "reduction": [
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "星麗",
+   "詩姫",
+   "衣装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 6000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 9000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "【チーム：ダブルビビッド/シャイニーハーツ】\nLv1･Lv2･Lv3『このスピリットの召喚時』\n自分の手札にある「ゲイル・フェニーク」1枚を、コストを支払わずに召喚できる。\nLv2･Lv3『このスピリットのアタック時』\n自分のフィールドに「ゲイル・フェニーク」がいるとき、ターンに1回、このスピリットは回復する。"
+ },
+ {
+  "cardId": "BSC35-012",
+  "name": "［スターフェス］ゲイル・フェニーク",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 5,
+  "reduction": [
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "星麗",
+   "詩姫",
+   "衣装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 8000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "【チーム：ダブルビビッド/アブソリューツ】\nLv1･Lv2『このスピリットの召喚時』\nボイドからコア2個ずつをこのスピリットと自分の「フォーミュリア・エグゼシータ」1体に置く。\nLv2『このスピリットのアタック時』\n自分のフィールドに「フォーミュリア・エグゼシータ」がいるとき、ターンに1回、このスピリットは回復する。"
+ },
+ {
+  "cardId": "BSC35-013",
+  "name": "［スターフェス］ネガズボッ子",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 3,
+  "reduction": [
+   "yellow",
+   "god"
+  ],
+  "family": [
+   "星麗",
+   "詩姫",
+   "衣装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "【チーム：グランシエスタ】\nLv1･Lv2『このスピリットの召喚時』\n自分のデッキを上から3枚オープンできる。\nその中のカード名：「プロデューサーアルテミス」1枚か、【グランシエスタ】を持つスピリットカード1枚を手札に加える。\n残ったカードはデッキの下に戻す。\nLv2\nお互いの創界神ネクサスの「アルテミス」1つにつき、このスピリットをBP+5000する。"
+ },
+ {
+  "cardId": "BSC35-014",
+  "name": "［スターフェス］サンディ・Z・レオノーラ",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 5,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow",
+   "god"
+  ],
+  "family": [
+   "星麗",
+   "詩姫",
+   "神衣装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 6000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 8000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "【チーム：グランシエスタ/シャイニーハーツ】\nLv1･Lv2･Lv3『このスピリットのアタック時』\n自分のトラッシュの[ソウルコア]を系統：「星麗」を持つ自分のスピリットに置ける。\nそうしたとき、このスピリットは回復する。\nLv2･Lv3『自分のアタックステップ開始時』\nこのターンの間、自分の「サンディ・Z・レオノーラ」すべてはブロックされない。"
+ },
+ {
+  "cardId": "BSC35-015",
+  "name": "［スターフェス］セイクレア・メトゥーム",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 6,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow",
+   "god"
+  ],
+  "family": [
+   "星麗",
+   "詩姫",
+   "神衣装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 7000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 10000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "【チーム：グランシエスタ/アブソリューツ】\nLv1･Lv2･Lv3『このスピリットの召喚時』\n自分のデッキを下から1枚オープンできる。\nそのカードが系統：「詩姫」を持つスピリットカードのとき、コストを支払わずに召喚できる。\nただし、『このスピリットの召喚時』効果は発揮されない。\n残ったカードは手札に加える。\nLv2･Lv3『このスピリットのアタック時』\nこのターンの間、相手のスピリット1体をBP-5000する。\nこの効果でBP0になったとき破壊する。"
+ },
+ {
+  "cardId": "BSC35-016",
+  "name": "［学園制服］アシュタリア・インボルフィード・ラグランツェルミ",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 3,
+  "reduction": [
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "詩姫",
+   "制服",
+   "衣装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 4000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "【チーム：CoZ12/トワイライトゴシック】\nこのカード/スピリットはカード名：「ボル美」としても扱う。\nLv1･Lv2『このスピリットの召喚時』\n自分のデッキを上から3枚オープンできる。\nその中のカード名に「プロデューサー」を含む創界神ネクサスカード1枚を手札に加える。\n残ったカードは好きな順番でデッキの上か下だけに戻す。\nLv2『相手によるこのスピリットの破壊時』\nこのスピリットを手札に戻すことで、自分の手札にある系統：「制服」を持たない「ボル美」1枚を、コストを支払わずに召喚する。"
+ },
+ {
+  "cardId": "BSC35-017",
+  "name": "［学園制服］ドラゴモニカ・タウラス",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 4,
+  "reduction": [
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "詩姫",
+   "制服",
+   "衣装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 4000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "【チーム：CoZ12/アブソリューツ】\nLv1･Lv2･Lv3『このスピリットのアタック時』\n自分はデッキから1枚ドローする。\nLv3『このスピリットのアタック時』\nこのスピリットを手札に戻すことで、自分の手札にある系統：「制服」を持たない「ドラゴモニカ・タウラス」1枚を、コストを支払わずに召喚する。"
+ },
+ {
+  "cardId": "BSC35-018",
+  "name": "［スターフェス］ドラゴモニカ・タウラス",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 8,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "星麗",
+   "詩姫",
+   "衣装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 6000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 9000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 15000
+   }
+  ],
+  "symbol": [
+   "yellow",
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "【チーム：CoZ12/アブソリューツ】\nLv1･Lv2･Lv3『このスピリットの召喚時』\n自分はデッキの下から2枚ドローする。\nLv2･Lv3『自分のアタックステップ』\n系統：「衣装」を持つ自分のスピリットすべては、相手のスピリット1体を指定してアタックできる。"
+ },
+ {
+  "cardId": "BSC35-019",
+  "name": "［スターフェス］ヴィエルジェ",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 6,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "星麗",
+   "詩姫",
+   "衣装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 6000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 8000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "【チーム：CoZ12/レジェンドール】\nLv1･Lv2･Lv3『相手のアタックステップ』\nコスト2/3/5/7/11/13の相手のスピリットはアタックできない。\nLv2･Lv3『自分のアタックステップ』\n【CoZ12】を持つ自分のスピリットがアタックしたとき、自分のライフのコア1個を自分のリザーブに置くことで、そのバトルの間、そのスピリットはブロックされない。\nこの効果で自分のバーストは発動できない。"
+ },
+ {
+  "cardId": "BSC35-020",
+  "name": "［スターフェス］セフィ・アリエス",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 6,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "星麗",
+   "詩姫",
+   "衣装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 5000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 7000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "【チーム：CoZ12/プリティアニマルズ】\n【バースト：相手による自分のスピリット破壊後】\n疲労状態の相手のスピリット2体を好きな順番でデッキの下に戻す。\nまたは、系統：「衣装」を持つ自分のスピリット2体を回復させる。\nこの効果発揮後、このカードをコストを支払わずに召喚する。\nLv3『自分のアタックステップ』\nお互い、スピリット/アルティメット/ネクサスすべての[ソウルコア]以外のコアを取り除けない。"
+ },
+ {
+  "cardId": "BSC35-021",
+  "name": "［スターフェス］レオナ・ライクブーム",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 6,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "星麗",
+   "詩姫",
+   "衣装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 7000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 9000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "【チーム：CoZ12/プリティアニマルズ】\n【バースト：自分のライフ減少後】\n自分のデッキを上から2枚オープンする。\nその中の【CoZ12】か【プリティアニマルズ】を持つスピリットカード1枚を、コストを支払わずに召喚できる。\n残ったカードはデッキの上か下だけに戻す。\nこの効果発揮後、このカードをコストを支払わずに召喚する。\nLv2･Lv3『このスピリットのブロック時』\nターンに1回、このスピリットは回復する。"
+ },
+ {
+  "cardId": "BSC35-022",
+  "name": "［スターフェス］キャンディ・サード",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 7,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "星麗",
+   "詩姫",
+   "衣装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 7000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 9000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "【チーム：CoZ12/アブソリューツ】\nLv1･Lv2『このスピリットの召喚時』\nボイドからコア1個をこのスピリットに置く。\nさらに、ボイドからコア2個をこのスピリット以外の【CoZ12】を持つ自分のスピリットに置く。\nLv2『自分のアタックステップ』\n【CoZ12】か系統：「星麗」を持つ自分のスピリットのアタックによって相手のライフを減らしたとき、相手のライフのコア1個を相手のトラッシュに置く。"
+ },
+ {
+  "cardId": "BSC35-023",
+  "name": "［スターフェス］ポロン・サジータ",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 7,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "星麗",
+   "詩姫",
+   "衣装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 6000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 9000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 12000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "【チーム：CoZ12/シャイニーハーツ】\nLv1･Lv2･Lv3『このスピリットの召喚時』\nこのターンの間、相手のスピリット1体をBP-5000する。\nこの効果を系統：「詩姫」を持つ自分のスピリットの体数と同じ数発揮し、BP0になったスピリットすべてを破壊する。\nLv2･Lv3『このスピリットのアタック時』\nカード名の異なる【CoZ12】を持つ自分のスピリットが12体以上いるとき、相手のライフのコア12個までを相手のリザーブに置く。"
+ },
+ {
+  "cardId": "BSC35-024",
+  "name": "［学園制服］ジェミナ＆ナイズル",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 3,
+  "reduction": [
+   "yellow"
+  ],
+  "family": [
+   "詩姫",
+   "制服",
+   "衣装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 3000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "【チーム：CoZ12】\nLv1･Lv2『相手によるこのスピリットの破壊時』\n自分の手札にある【CoZ12】を持つコスト5以下のスピリットカード1枚を、コストを支払わずに召喚できる。\nLv2『このスピリットのアタック/ブロック時』\nこのスピリットを手札に戻すことで、自分の手札にある系統：「制服」を持たない「ジェミナ＆ナイズル」1枚を、コストを支払わずに召喚する。"
+ },
+ {
+  "cardId": "BSC35-025",
+  "name": "［双星歌姫］ジェミナ＆ナイズル",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 5,
+  "reduction": [
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "詩姫",
+   "衣装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 7000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "【チーム：CoZ12】\nLv1･Lv2『このスピリットの召喚時』\n自分の手札にある【CoZ12】を持つスピリットカード1枚を、コストを支払わずに召喚できる。\nこの効果でコスト5のスピリットを召喚したとき、自分はデッキから1枚ドローできる。\nLv2\n自分のスピリットの効果でスピリットの数を数えるとき、このスピリットをスピリット2体として数える。"
+ },
+ {
+  "cardId": "BSC35-026",
+  "name": "［学園制服］アクアエール・シオン",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 3,
+  "reduction": [
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "詩姫",
+   "制服",
+   "衣装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 3000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 4000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "【チーム：CoZ12】\nLv1･Lv2･Lv3\n【CoZ12】を持つコスト4以下の自分のスピリットすべては、相手の効果でフィールドから手札/デッキに戻らない。\nLv2･Lv3『このスピリットのアタック/ブロック時』\nこのスピリットを手札に戻すことで、自分の手札にある系統：「制服」を持たない「アクアエール・シオン」1枚を、コストを支払わずに召喚する。"
+ },
+ {
+  "cardId": "BSC35-027",
+  "name": "［水瓶の踊り子］アクアエール・シオン",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 5,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "詩姫",
+   "衣装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 6000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 8000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "【チーム：CoZ12】\nLv1･Lv2･Lv3\n【CoZ12】を持つコスト5以上の自分のスピリットすべては、相手の効果でフィールドから手札/デッキに戻らない。\nLv3『相手のリフレッシュステップ』\n【CoZ12】を持つ自分のスピリット1体につき、相手は、相手のトラッシュのコア1個を相手のリザーブに戻せない(最大4個)。"
+ },
+ {
+  "cardId": "BSC35-028",
+  "name": "［学園制服］ピスティナ・ガレオン",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 3,
+  "reduction": [
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "詩姫",
+   "制服",
+   "衣装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 4000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "【チーム：CoZ12】\nLv1･Lv2･Lv3『相手によるこのスピリットの破壊時』\n相手のスピリットのコア1個を相手のリザーブに置くことで、このスピリットは手札に戻る。\nLv2･Lv3『このスピリットのアタック/ブロック時』\nこのスピリットを手札に戻すことで、自分の手札にある系統：「制服」を持たない「ピスティナ・ガレオン」1枚を、コストを支払わずに召喚する。"
+ },
+ {
+  "cardId": "BSC35-029",
+  "name": "［片翼の双魚］ピスティナ・ガレオン",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 6,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "詩姫",
+   "衣装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 7000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 9000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "【チーム：CoZ12】\nLv1･Lv2･Lv3『このスピリットの召喚時』\n【CoZ12】を持つ自分のスピリット1体につき、相手のスピリットのコア1個を相手のリザーブに置く。\nこの効果で消滅したスピリット1体につき、自分はデッキから1枚ドローする。\nLv2･Lv3\n【CoZ12】を持つ自分のスピリットが相手の効果でフィールドを離れたとき、相手は、相手の手札1枚を破棄する。\nこの効果は重複しない。"
+ },
+ {
+  "cardId": "BSC35-030",
+  "name": "［学園制服］スピニア・スコール",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 4,
+  "reduction": [
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "詩姫",
+   "制服",
+   "衣装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 4000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "【チーム：CoZ12】\nLv1･Lv2･Lv3『このスピリットの召喚時』\nコスト4の相手のスピリット1体を破壊する。\nこの効果で破壊したとき、ボイドからコア1個をこのスピリットに置く。\nLv2･Lv3『このスピリットのアタック/ブロック時』\nこのスピリットを手札に戻すことで、自分の手札にある系統：「制服」を持たない「スピニア・スコール」1枚を、コストを支払わずに召喚する。"
+ },
+ {
+  "cardId": "BSC35-031",
+  "name": "［蠍座の歌姫］スピニア・スコール",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 5,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "詩姫",
+   "衣装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 7000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 9000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "【チーム：CoZ12】\nLv1･Lv2･Lv3『自分のアタックステップ』\n【CoZ12】を持つ自分のスピリットがアタックしたとき、このターンの間、相手のスピリット1体をBP-3000し、BP0になったとき破壊する。\nLv3『自分のアタックステップ』\nカード名の異なる「プロデューサー」を含む自分の創界神ネクサス1つにつき、このスピリットに黄シンボル1つを追加する。"
+ },
+ {
+  "cardId": "BSC35-032",
+  "name": "［学園制服］リヴィー・ラ・フォーレム",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 6,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "詩姫",
+   "制服",
+   "衣装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 7000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 9000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "【チーム：CoZ12】\nLv1･Lv2･Lv3『このスピリットの召喚時』\n〔 ゲームに1回：同名〕自分のデッキを上から6枚オープンできる。\nその中の【CoZ12】を持つスピリットカードすべてを手札に加える。\n残ったカードはデッキの下に戻す。\nLv2･Lv3『このスピリットのアタック時』\nこのスピリットを手札に戻すことで、自分の手札にある系統：「制服」を持たない「リヴィー・ラ・フォーレム」1枚を、コストを支払わずに召喚する。"
+ },
+ {
+  "cardId": "BSC35-033",
+  "name": "スターフェス リストバンド",
+  "type": "brave",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 3,
+  "reduction": [
+   "yellow"
+  ],
+  "family": [
+   "星麗",
+   "心具"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 1000
+   }
+  ],
+  "symbol": [],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1『このブレイヴの召喚時』\n自分のデッキを上から1枚オープンできる。\nそのカードが黄1色のとき、手札に加える。\n残ったカードはデッキの下に戻す。\n合体条件：星麗\n【合体中】『このスピリットのアタック時』\nこのスピリットは、コスト5以下の相手のスピリットからブロックされない。",
+  "braveLevels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 1000
+   }
+  ],
+  "braveConditionText": "星麗"
+ },
+ {
+  "cardId": "BSC35-034",
+  "name": "コンサートライト",
+  "type": "brave",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 3,
+  "reduction": [
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "星麗",
+   "心具"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   }
+  ],
+  "symbol": [],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "合体条件：詩姫\n【合体中】\nフラッシュ『お互いのアタックステップ』\nターンに1回、このスピリットを疲労させることで、そのバトルの間、バトルしている自分のスピリットをBP+5000する。\nそのバトル終了時、このスピリットは回復できる。",
+  "braveLevels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 3000
+   }
+  ],
+  "braveConditionText": "詩姫"
+ },
+ {
+  "cardId": "BSC35-035",
+  "name": "スターフェス会場",
+  "type": "nexus",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 3,
+  "reduction": [
+   "yellow",
+   "yellow"
+  ],
+  "family": [],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 1,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2『自分のアタックステップ』\n系統：「星麗」を持つ自分のスピリットがアタックしている間、相手のマジックカードすべてのコストを+1する。\nLv2【ソロパート】/【デュエットパート】の効果を受けている自分のスピリットすべては、相手の効果でフィールドから手札/デッキに戻らない。"
+ },
+ {
+  "cardId": "BSC35-036",
+  "name": "プロデューサーアルテミス",
+  "type": "nexus",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 3,
+  "reduction": [
+   "yellow"
+  ],
+  "family": [
+   "創界神"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 1,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "このネクサスは創界神ネクサス対象の効果しか受けない。\nこのネクサスには神託と創界神ネクサス対象の効果でしかコアを置けず、そのコアは創界神ネクサス対象の効果しか受けず移動できない。\n《神託》〔詩姫〕(召喚/煌臨での神託はステップに1回)\n◆対象の自分のスピリットを召喚/煌臨したとき、ボイドからコア1個をこのネクサスに置ける。\n◆このネクサスを配置したとき、同じカード名の自分の創界神ネクサスがなければ、自分のデッキの上から3枚をトラッシュに置ける。\nその中の対象カード1枚につき、ボイドからコア1個をこのネクサスに置く。\n【神技：4】\nLv1･Lv2\nフラッシュ『相手のアタックステップ』\n〔このネクサスのコア4個をボイドに置く〕このバトルの間、自分のライフは相手によって減らない。\nこの効果はターンに1回しか使えない。\n【神域】\nLv2『自分のアタックステップ』\n系統：「詩姫」を持つ自分のスピリットが、効果でスピリットカードを召喚するとき、相手のスピリットすべての効果を発揮させない。"
+ },
+ {
+  "cardId": "BSC35-037",
+  "name": "プロデューサーヘラ",
+  "type": "nexus",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 3,
+  "reduction": [
+   "yellow"
+  ],
+  "family": [
+   "創界神"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "《神託》〔詩姫〕(召喚/煌臨での神託はステップに1回)\n◆対象の自分のスピリットを召喚/煌臨したとき、このネクサスにコア+1できる。\n◆このネクサスを配置したとき、同じカード名の自分の創界神ネクサスがなければ、自分のデッキの上から3枚をトラッシュに置ける。\nその中の対象カード1枚につき、このネクサスにコア+1する。\n【神技：2】\nLv1･Lv2\nフラッシュ『お互いのアタックステップ』\n〔このネクサスのコア2個をボイドに置く〕このターンの間、相手のスピリット/アルティメット1体をBP-3000し、BP0になったとき破壊する。\n【神域】\nLv2『相手のメインステップ』\n相手の創界神ネクサスすべてのシンボルを0に固定する。"
+ },
+ {
+  "cardId": "BSC35-038",
+  "name": "ピザシュート",
+  "type": "magic",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 3,
+  "reduction": [
+   "yellow",
+   "yellow"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "C",
+  "limited": false,
+  "effect": "【タイプ：歌】\nフラッシュ：\nこのターンの間、相手のスピリット1体をBP-3000する。\nこの効果でBP0になったとき破壊する。\nさらに、自分の創界神ネクサスのコア1個をボイドに置くことで、このターンの間、相手のスピリットすべての「相手の効果でフィールドから手札/デッキに戻らない」効果を無効にする。\nその後、このカードを自分のフィールドに置ける。"
+ },
+ {
+  "cardId": "BSC35-039",
+  "name": "ハイファイブ",
+  "type": "magic",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 8,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "C",
+  "limited": false,
+  "effect": "【タイプ：歌】\nフラッシュ：\nこのターンの間、系統：「詩姫」を持つ自分のスピリット4体はブロックされない。\nさらに、自分の創界神ネクサスのコア1個をボイドに置くことで、このターンの間、相手の創界神ネクサスすべては【神技】を発揮できない。\nその後、このカードを自分のフィールドに置ける。"
+ },
+ {
+  "cardId": "BSC35-A001",
+  "name": "［ピオニーマーチングコーデ］七倉小春",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 3,
+  "reduction": [
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "星麗",
+   "詩姫",
+   "衣装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 4000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分のデッキを上から3枚オープンできる。\nその中のカード名：「［ピオニーマーチングコーデ］七倉小春」以外の、系統：「星麗」と「衣装」を持つスピリットカード1枚を手札に加える。\n残ったカードは破棄する。\nLv2\nカード名に「マーチング」/「虹野ゆめ」を含む自分のスピリットすべてのコアは、相手の効果で3個より少なくならない。"
+ },
+ {
+  "cardId": "BSC35-A002",
+  "name": "［ブルーマーチングコーデ］桜庭ローラ",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 3,
+  "reduction": [
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "星麗",
+   "詩姫",
+   "衣装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2\nこのスピリットは、相手の効果でフィールドを離れるとき、自分のリザーブからコア1個をこのスピリットに置くことで、疲労状態でフィールドに残る。\nLv2\nカード名に「マーチング」/「虹野ゆめ」を含む自分のスピリットすべては、相手の効果でフィールドから手札/デッキに戻らない。"
+ },
+ {
+  "cardId": "BSC35-A003",
+  "name": "［ライムマーチングコーデ］早乙女あこ",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 3,
+  "reduction": [
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "星麗",
+   "詩姫",
+   "衣装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分のトラッシュにある、カード名：「［ライムマーチングコーデ］早乙女あこ」以外の、カード名に「マーチング」/「虹野ゆめ」を含むスピリットカード1枚を手札に戻す。\nLv2『相手のターン』\n系統：「星麗」を持つ自分のスピリットすべてをBP+2000する。"
+ },
+ {
+  "cardId": "BSC35-A004",
+  "name": "［ライラックマーチングコーデ］香澄真昼",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 3,
+  "reduction": [
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "星麗",
+   "詩姫",
+   "衣装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2\nカード名に「マーチング」/「虹野ゆめ」を含む自分のスピリット1体につき、このスピリットをBP+2000する。\nLv2『自分のメインステップ』\nターンに1回、自分のデッキを上から1枚破棄することで、相手のスピリットのコア1個を相手のリザーブに置く。"
+ },
+ {
+  "cardId": "BSC35-A005",
+  "name": "［ライラックプリズムコーデ］氷上スミレ",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 4,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "星麗",
+   "詩姫",
+   "衣装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 4000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "【チーム：ルミナス】\nLv1･Lv2･Lv3『このスピリットのアタック時』\n自分のデッキを上から2枚オープンできる。\nその中の【ルミナス】を持つスピリットカード1枚か、系統：「星麗」を持つマジックカード1枚を手札に加える。\n残ったカードはデッキの上か下だけに戻す。\nLv2･Lv3『このスピリットのアタック時』\n自分のターンの最初のアタックのとき、このスピリットは回復する。"
+ },
+ {
+  "cardId": "BSC35-A006",
+  "name": "［アルメリアプリズムコーデ］大空あかり",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 4,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "星麗",
+   "詩姫",
+   "衣装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 4000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "【チーム：ルミナス】\nLv1･Lv2･Lv3『自分のアタックステップ』\n〔重複不可〕自分の「星宮いちご」/【ルミナス】を持つスピリットがアタックしたとき、ボイドからコア1個をそのスピリットに置く。\nLv3【アピール】『このスピリットのアタック時』\n自分のフィールドにコスト4以上の「大空あかり」と「氷上スミレ」と「新条ひなき」がいるとき、このスピリットの[ソウルコア]を自分のトラッシュに置ける。\nそうしたとき、【ルミナス】を持つ自分のスピリットすべてを回復させる。"
+ },
+ {
+  "cardId": "BSC35-A007",
+  "name": "［マーガレットプリズムコーデ］新条ひなき",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 4,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "星麗",
+   "詩姫",
+   "衣装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 5000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "【チーム：ルミナス】\nLv1･Lv2･Lv3『このスピリットの召喚時』\n自分の手札にある、【ルミナス】を持つ「大空あかり」/「氷上スミレ」1枚ずつを、コストを支払わずに好きなように召喚できる。\nLv2･Lv3『自分のアタックステップ』\n【ルミナス】を持つ自分のスピリットすべては、BP比べで破壊されない。"
+ },
+ {
+  "cardId": "BSC35-A008",
+  "name": "［サンライズコーデ］霧矢あおい",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 5,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "星麗",
+   "詩姫",
+   "衣装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 7000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 8000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "【チーム：ソレイユ】\nLv1･Lv2･Lv3『このスピリットの召喚時』\n自分の手札にある、コスト5以下の「星宮いちご」/「紫吹 蘭」1枚ずつを、コストを支払わずに好きなように召喚できる。\nLv2･Lv3『自分のアタックステップ』\n〔重複不可〕【ソレイユ】を持つ自分のスピリットがアタックしたとき、自分はデッキから1枚ドローする。"
+ },
+ {
+  "cardId": "BSC35-A009",
+  "name": "［サンシャインコーデ］星宮いちご",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 5,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "星麗",
+   "詩姫",
+   "衣装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 6000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 9000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "【チーム：ソレイユ】\nLv1･Lv2･Lv3\nフラッシュ【アピール】『自分のアタックステップ』\n自分のフィールドに「星宮いちご」と「霧矢あおい」と「紫吹 蘭」がいるとき、このスピリットの[ソウルコア]をトラッシュに置ける。\nそうしたとき、このターンの間、【ソレイユ】を持つ自分のスピリットすべては、ブロックされない。\nLv2･Lv3『このスピリットのアタック時』\nターンに1回、【ソレイユ】を持つ自分のスピリット3体を回復させる。"
+ },
+ {
+  "cardId": "BSC35-A010",
+  "name": "［サンセットコーデ］紫吹 蘭",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 5,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "星麗",
+   "詩姫",
+   "衣装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 6000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 8000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "【チーム：ソレイユ】\nLv1･Lv2･Lv3『自分のアタックステップ』\n自分のフィールドにコスト5以上の「星宮いちご」と「霧矢あおい」と「紫吹 蘭」がいる間、相手は効果でアタックステップを終了できない。\nLv2･Lv3『自分のアタックステップ』\n【ソレイユ】を持つ自分のスピリットがアタックしたとき、このターンの間、相手のスピリット1体をBP-5000し、BP0になったとき破壊する。"
+ },
+ {
+  "cardId": "BSC35-A011",
+  "name": "［サマーナイトミラクルコーデ］夏樹みくる",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 6,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "星麗",
+   "詩姫",
+   "衣装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 8000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 11000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "【チーム：WM】\n【バースト：相手による自分のスピリット破壊後】\n相手のスピリット1体を手札に戻す。\nさらに、自分の手札にある「神崎美月」1枚を、コストを支払わずに召喚できる。\nこの効果発揮後、このカードをコストを支払わずに召喚する。\nLv2･Lv3\nフラッシュ【アピール】『お互いのアタックステップ』\n自分のフィールドに「神崎美月」がいるとき、このスピリットの[ソウルコア]を自分のトラッシュに置ける。\nそうしたとき、このターンの間、相手のスピリットすべてはアタック/ブロックできない。"
+ },
+ {
+  "cardId": "BSC35-A012",
+  "name": "［サマーナイトムーンコーデ］神崎美月",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 6,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "星麗",
+   "詩姫",
+   "衣装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 8000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 11000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "【チーム：WM】\n【バースト：相手の『このスピリットの召喚時』発揮後】\nこのターンの間、Lv1/Lv2の相手のスピリットすべてはアタックできない。\nこの効果発揮後、このカードをコストを支払わずに召喚する。\nLv1･Lv2･Lv3『このスピリットの召喚時』\n相手のスピリットすべてのコア1個ずつを相手のリザーブに置く。\nLv2･Lv3『このスピリットのアタック/ブロック時』\n自分のトラッシュの[ソウルコア]を自分の「夏樹みくる」に置く。"
+ },
+ {
+  "cardId": "BSC35-A013",
+  "name": "［ヘヴンリールビーコーデ］天翔ひびき",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 7,
+  "reduction": [
+   "red",
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "星麗",
+   "詩姫",
+   "衣装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 7000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 10000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 13000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "【チーム：アイビリーブ】\nLv1･Lv2･Lv3『このスピリットの召喚時』\nBP12000以下の相手のスピリット1体を破壊する。\nLv1･Lv2･Lv3『自分のアタックステップ開始時』\n自分のトラッシュの[ソウルコア]以外のコア5個を自分の「アリシア シャーロット」に置く。\nLv2･Lv3『自分のアタックステップ』\n【アイビリーブ】を持つ自分のスピリットすべては、相手のスピリット1体を指定してアタックできる。"
+ },
+ {
+  "cardId": "BSC35-A014",
+  "name": "［グロリアスエメラルドコーデ］アリシア シャーロット",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 7,
+  "reduction": [
+   "green",
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "星麗",
+   "詩姫",
+   "衣装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 6000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 9000
+   },
+   {
+    "level": 3,
+    "cores": 6,
+    "bp": 14000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "【チーム：アイビリーブ】\nLv1･Lv2･Lv3『このスピリットの召喚時』\nボイドからコア3個をこのスピリット以外の系統：「星麗」を持つ自分のスピリットに置く。\nLv1･Lv2･Lv3『自分のエンドステップ』\n【アイビリーブ】を持つ自分のスピリットすべてを回復させる。\nLv2･Lv3『このスピリットのアタック/ブロック時』\nボイドからコア1個を自分のスピリットに置く。"
+ },
+ {
+  "cardId": "BSC35-A015",
+  "name": "［ラブデスティニーコーデ］神城カレン",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 8,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "星麗",
+   "詩姫",
+   "衣装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 7000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 10000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 13000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "【チーム：ラブミーティア】\n【バースト：自分のライフ減少後】\nボイドからコア1個を自分のライフに置く。\nまたは、自分の手札にある「明日香ミライ」1枚を、コストを支払わずに召喚できる。\nこの効果発揮後、このカードをコストを支払わずに召喚する。\nLv2･Lv3【ラブミーゾーン】『このスピリットのアタック/ブロック時』\n自分の「神城カレン」/「明日香ミライ」すべては相手の効果を受けない。\nさらに、ターンに1回、自分の「明日香ミライ」1体を回復できる。"
+ },
+ {
+  "cardId": "BSC35-A016",
+  "name": "［ソウルデスティニーコーデ］明日香ミライ",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 8,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "星麗",
+   "詩姫",
+   "衣装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 8000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 11000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 15000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "【チーム：ラブミーティア】\n【バースト：相手のスピリットのアタック後】\nこのバトルの間、自分のライフは1しか減らない。\nこの効果発揮後、このカードをコストを支払わずに召喚し、自分の手札にあるバースト効果を持つカード1枚をセットできる。\nLv2･Lv3【ラブミーゾーン】『このスピリットのアタック/ブロック時』\n自分の「神城カレン」/「明日香ミライ」すべては相手の効果を受けない。\nさらに、ターンに1回、自分の「神城カレン」1体を回復できる。"
+ },
+ {
+  "cardId": "BSC35-A017",
+  "name": "クリスマスの斧",
+  "type": "brave",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 4,
+  "reduction": [
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "星麗",
+   "心具"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 1000
+   }
+  ],
+  "symbol": [],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "合体条件：制服＆コスト3以上\n【合体中】『このスピリットのアタック時』\n自分のデッキを上から1枚オープンできる。\nそのカードが、コスト5以下のとき、このスピリットをBP+3000する。\nコスト6以上のとき、自分のトラッシュの[ソウルコア]を系統：「星麗」を持つ自分のスピリットに置く。\nオープンしたカードは手札に加える。",
+  "braveLevels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 2000
+   }
+  ],
+  "braveConditionText": "制服＆コスト3以上"
+ },
+ {
+  "cardId": "BSC35-A018",
+  "name": "アイカツ！システム",
+  "type": "nexus",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 4,
+  "reduction": [
+   "yellow",
+   "yellow"
+  ],
+  "family": [],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 1,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "このカードは系統：「星麗」を持つ。\nLv1･Lv2『自分のアタックステップ開始時』\n自分の手札にある系統：「衣装」を持つカード3枚をオープンして手元に置ける。\n3枚置いたとき、系統：「星麗」を持つ自分のスピリット1体をただちにアタックさせる。\nそのバトルの間、そのスピリットはブロックされない。\nLv2『自分のエンドステップ』\n自分の手元にある系統：「衣装」を持つカード2枚を手札に戻せる。"
+ },
+ {
+  "cardId": "BSC35-A019",
+  "name": "アイドル活動！オンパレード！ver.",
+  "type": "magic",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 4,
+  "reduction": [
+   "yellow",
+   "yellow"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "C",
+  "limited": false,
+  "effect": "【タイプ：歌】\nこのカードは系統：「星麗」を持つ。\nメイン：\n自分のデッキを上から4枚オープンする。\nその中の、カード名に「アイドル活動！」を含まない、系統：「星麗」を持つカード2枚を手札に加える。\n残ったカードは好きな順番でデッキの下に戻す。\nフラッシュ：\nこのターンの間、系統：「星麗」を持つ自分のスピリットすべてをBP+2000する。"
+ },
+ {
+  "cardId": "BSC35-X01",
+  "name": "［スターフェス］レイ・オーバ",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 7,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "星麗",
+   "詩姫",
+   "衣装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 7000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 11000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 13000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "【チーム：シャイニーハーツ】\nLv1･Lv2･Lv3【ソロステージ】\nこのスピリットに[ソウルコア]が置かれている間、自分の「レイ・オーバ」すべては、相手の効果で、破壊されず、フィールドから手札/デッキに戻らない。\nLv2･Lv3『このスピリットのアタック時』\n相手は効果でアタックステップを終了できない。\nバトル終了時、このスピリットの[ソウルコア]をトラッシュに置くことで、相手のライフのコア2個までをトラッシュに置く。"
+ },
+ {
+  "cardId": "BSC35-X02",
+  "name": "［スターフェス］リゼ・クロムウェル",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 6,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "星麗",
+   "詩姫",
+   "衣装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 9000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 12000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "【チーム：アブソリューツ】\nLv1･Lv2･Lv3『お互いのアタックステップ』\nこのスピリットと[ソウルコア]が置かれている自分のスピリットすべては、相手の効果で、コア0個にならず、フィールドから手札/デッキに戻らない。\nLv2･Lv3『お互いのアタックステップ』\n系統：「詩姫」を持つ自分のスピリットの「このスピリットの[ソウルコア]をトラッシュに置く」効果を、「1コスト支払う」効果に変更できる。"
+ },
+ {
+  "cardId": "BSC35-X03",
+  "name": "［スターフェスの四魔女］マグノリリア・マイザー",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 5,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "星麗",
+   "詩姫",
+   "衣装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 7000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 11000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "【チーム：トワイライトゴシック】\nLv1･Lv2･Lv3『このスピリットの召喚時』\n相手の創界神ネクサスのコア4個をボイドに置く。\nさらに、このメインステップの間、相手のバーストが発動するとき、相手のスピリット/トラッシュのコア4個をボイドに置く。\nLv2･Lv3\nフラッシュ『自分のアタックステップ』\nターンに1回、自分のトラッシュにある系統：「詩姫」を持つコスト4以下のスピリットカード1枚を、コストを支払わずに召喚できる。"
+ },
+ {
+  "cardId": "BSC35-X04",
+  "name": "［天秤女王］リヴィー・ラ・フォーレム",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 8,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "詩姫",
+   "衣装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 6000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 13000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 16000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "【チーム：CoZ12】\nLv1･Lv2･Lv3『自分のアタックステップ』\n【CoZ12】を持つ自分のスピリットがアタックしたとき、相手のデッキを上から2枚オープンできる。\nその中にスピリットカードがあるとき、アタックしているスピリット1体を回復させる。\nオープンしたカードはデッキの下に戻す。\nLv2･Lv3『自分のアタックステップ』\n【CoZ12】を持つ自分のスピリットがアタックしている間、相手は、スピリットカードのバースト効果を発揮できない。"
+ },
+ {
+  "cardId": "BSC35-XA01",
+  "name": "［パステルパープルラインコーデ］姫石らき",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 4,
+  "reduction": [
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "星麗",
+   "詩姫",
+   "衣装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 5000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 7000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットの召喚/アタック時』\nターンに1回、自分の手札が5枚以下のとき、自分のデッキを上から3枚オープンできる。\nその中の、系統：「星麗」を持つカード1枚を手札に加え、系統：「制服」を持つカード1枚を、コストを支払わずに召喚できる。\n残ったカードはデッキの下に戻す。\nLv2･Lv3『自分のアタックステップ』\n自分の【アイカツオンステージ】で手元に置くカードを、系統：「星麗」と「衣装」を持つスピリットカード1枚に変更できる。"
+ },
+ {
+  "cardId": "BSC35-XA02",
+  "name": "［メロディダイヤモンドコーデ］友希あいね",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 6,
+  "reduction": [
+   "white",
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "星麗",
+   "詩姫",
+   "衣装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 8000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 12000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "【チーム：ピュアパレット】\nLv1･Lv2･Lv3\n自分の「友希あいね」/「湊 みお」すべては、相手のスピリット/マジックの効果を受けない。\nLv2･Lv3【トモダチカラ】『このスピリットのアタック時』\n系統：「星麗」を持つ自分のスピリット2体につき、このスピリットに黄シンボル1つを追加する。\nさらに、自分のフィールドに「湊 みお」がいるとき、相手のバースト1つを破棄する。"
+ },
+ {
+  "cardId": "BSC35-XA03",
+  "name": "［マテリアルサファイアコーデ］湊 みお",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 6,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow",
+   "blue"
+  ],
+  "family": [
+   "星麗",
+   "詩姫",
+   "衣装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 9000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 13000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "【チーム：ピュアパレット】\nLv1･Lv2･Lv3『自分のアタックステップ』\nコスト6の自分の「友希あいね」/「湊 みお」すべてはブロックされない。\nLv2･Lv3『このスピリットのアタック時』\n相手は手札/手元のカードを使用できない。\nさらに、自分のフィールドに「友希あいね」がいるとき、相手のライフのコア1個をリザーブに置く。"
+ },
+ {
+  "cardId": "BSC35-XA04",
+  "name": "［レインボーエトワールコーデ］虹野ゆめ",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 7,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "星麗",
+   "詩姫",
+   "衣装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 10000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 13000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "自分のフィールドに「七倉小春」/「桜庭ローラ」がいる間、セットしているこのカードは相手の効果を受けない。\n【バースト：相手のスピリットのアタック後】\nこのカードをコストを支払わずに召喚する。\nその後、このバースト発動時にアタックしたスピリットがコスト5以上なら、BP12000以下の相手のスピリット3体を破壊する。\nLv3『自分のアタックステップ』\n系統：「星麗」を持つコスト3/5/7の自分のスピリットすべてに黄シンボル1つを追加する。"
+ },
+ {
+  "cardId": "BSC35-XXA01",
+  "name": "マスカレード",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 10,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow",
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "星麗",
+   "詩姫",
+   "衣装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 11000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 14000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 17000
+   }
+  ],
+  "symbol": [
+   "yellow",
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "XX",
+  "limited": false,
+  "effect": "【チーム：マスカレード】\nトラッシュにあるこのカードは、一切の効果を受けない。\n手札にあるこのカードは、「マスカレード」以外の系統：「星麗」と「衣装」を持つ自分のスピリットが相手の効果でフィールドを離れるとき、コストを支払わずに召喚できる。\nそうしたとき、フィールドを離れる「マスカレード」以外のスピリット1体を手札に戻す。\nLv2･Lv3『このスピリットのブロック時』\nこのスピリットの効果で召喚されたターンのとき、ただちに相手のアタックステップを終了させる。"
+ }
+]
