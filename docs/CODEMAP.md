@@ -3370,9 +3370,6 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `summonZones`（fn）
 - `summonZoneCards`（fn）
 - `SUMMON_ZONE_LABEL`（const）
-- `resolveTrashSummonNameTrigger`（fn）
-- `hasTrashKourinReturnTrigger`（fn）：《煌臨》したときに戻るトラッシュのカード（kind:"trashReturnOnNameSummoned"、on に "kourin" を含む）があるか
-- `returnTrashOnNameSummoned`（fn）：トラッシュにあるカード自身の効果（kind:"trashReturnOnNameSummoned"）。既定はすべて強制で戻り、optional:true は1枚ずつ確認する（Q20…
 - `startSummonBatch`（fn）：効果で複数体を同時に召喚するあいだは、召喚時効果を後回しにする（RESUME_STACK §6.2）
 - `deployWithSummonBatch`（fn）：まとめて召喚している途中に、効果で同時に配置した創界神ネクサス。配置の誘発を全員が出そろうまで待たせ、同時に召喚したカードでは《神託》で置けないようにする（Q626）
 - `fireOracleOnSummon`（fn）：召喚の誘発を起こさない召喚（noSummonEffects・tensho:"asIfDone"）でも、《神託》は召喚時効果ではないので発揮する
@@ -3387,6 +3384,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `summonFreeFromTrashIndex`（fn）：summonFromTrashFree 共通の召喚実行部：summonFreeFromHandIndexのトラッシュ版。
 - `fchangeCostAs`（fn）：summon{from:"hand"} の候補判定（色・系統・コスト等の絞り込み＋payCost指定時の支払い可否）。
 - `summonFromHandFreeCandidateMatches`（fn）
+- `summonPayable`（fn）：効果による召喚を、置くコアの数を聞かずに払えるか（支払い元の指定があればそれで、無ければ summonPayPlan のおまかせで）。
 - `canPayKourinOriginSummon`（fn）：煌臨元カードを有償（EffectPay）で召喚できるか（候補の絞り込み用。S1・BS46-036）
 - `summonFreeFromKourinOrigin`（fn）：煌臨元カードを召喚する（N1 dest:"summonFree"／S1 dest:"summon"）。
 
@@ -3540,6 +3538,14 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/trashFieldMagicReturn.ts
 
 - `notifyOwnFieldMagicPlacedTrashReturn`（fn）
+
+## server/src/logic/trashOnNameSummoned.ts
+
+- `tryTrashSummonOnNameSummoned`（fn）：トラッシュにあるカード自身の効果（kind:"trashSummonOnNameSummoned"）。
+- `resolveTrashSummonNameTrigger`（fn）
+- `hasTrashSummonTrigger`（fn）：段2〜3の誘発元がトラッシュにあるか（無いのに列へ積むと、順番を聞く件数が増えるため）
+- `hasTrashKourinReturnTrigger`（fn）：《煌臨》したときに戻るトラッシュのカード（kind:"trashReturnOnNameSummoned"、on に "kourin" を含む）があるか
+- `returnTrashOnNameSummoned`（fn）：トラッシュにあるカード自身の効果（kind:"trashReturnOnNameSummoned"）。既定はすべて強制で戻り、optional:true は1枚ずつ確認する（Q20…
 
 ## server/src/logic/trashReturnOnBattleWon.ts
 

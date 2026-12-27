@@ -137,7 +137,7 @@ export type EffectDefTrigger =
               | { selfDestroyedByOpponent: true } // onDestroy 限定。バトルのBP比較も含む
               | { selfDestroyedByOpponent: true; soulCoreIn: SoulCoreZoneCond } // 同上＋【封印時】（P16-14-3）
               | { selfVanishedByOpponent: true } // onVanish 限定。相手の効果でコアが0個になった消滅のときだけ（waiting.byOpponent）
-              | { selfLeftByOpponentEffect: true } // onLeaveField 限定。相手の効果で破壊・消滅してトラッシュに置かれるか、手札・デッキに戻るときだけ（バトル破壊・自分の効果は含まない。PX18-01 Q18543）
+              | { selfLeftByOpponentEffect: true } // onLeaveField 限定。相手の効果で消滅・破壊・手札/手元/デッキ戻し・除外でフィールドを離れるときだけ（バトル破壊・自分の効果は含まない。PX18-01 Q18543・BS51-023 Q8055）
               | { ownNexusNameKindsAtLeast: { nameContains: string; count: number } } // 枚数でなく異なるカード名の種類数
               | { ownFieldNameIncludes: { nameContains: string; kinds: ("spirit" | "ultimate" | "brave" | "nexus")[] } } // F46-5：自分のフィールドにカード名に nameContains を含む指定種別の個体があるとき（BS46-RV002）
               | { ownFamilyNameKindsAtLeast: { family: string; count: number } } // 指定系統の自分のスピリットの異なるカード名の種類数（F14。BSC16-X01-3）
@@ -375,7 +375,7 @@ export type EffectDefTrigger =
           // バトルのBP比較での破壊は含まない（「相手によって」は byOpponentOnly。バースト条件の同名欄はバトルも含むので混同しない）。ownSpiritExhausted はネクサスの効果を含まない。
           // destroyNexus に渡された DestroyContext で判定し、発生源不明のときは発火しない側に倒す（文脈不明時に限定を緩める方が誤りが大きいため）
           alsoOnVanishByOpponent?: true // ownNexusDestroyed／ownSpiritDestroyed 限定。相手の効果による消滅でも発火し、同時の破壊／消滅を mergeKey＋subjectIds で1項目に束ねる（BS32-046-1・BS34-068-1）
-          alsoOnReturnByOpponent?: true // ownSpiritDestroyed 限定。相手の効果で手札・デッキに戻るときも発火し、同時に複数体離れても1回だけ発揮する（BS41-074-1・BS41-RV003-3。freeSummonFromHand の同名欄と同じ意味）
+          alsoOnReturnByOpponent?: true // ownSpiritDestroyed 限定。相手の効果で手札・手元・デッキに戻る／除外されるときも発火し、同時に複数体離れても1回だけ発揮する（BS41-074-1・BS41-RV003-3・BS51-020 Q8051）
           causedByOwnEffect?: true | "spirit" // 疲労イベント・soulCorePlaced 限定。"spirit"＝スピリットの効果のみ
           soulCorePlacedTo?: "instance" | "reserve" | "trash" // soulCorePlaced 限定。[ソウルコア]の置き先（instance＝スピリット・ネクサスの上。種別は subjectFilter.kinds で絞る）
           soulCorePlacedBy?: "awaken" | "effect" | "manual" // soulCorePlaced 限定。原因（【覚醒】／効果／操作（手動のコア移動・交換））。支払いでは出来事を出さない。効果の持ち主・種別は causedByOwnEffect・causedByOpponent で絞る

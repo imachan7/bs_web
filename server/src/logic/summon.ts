@@ -2,8 +2,7 @@
 import { createSummoned } from "./summonInstance"
 import { takeFromTrash } from "./zones/trash"
 import { costSpendableField } from "./coreGate"
-import { instKind, cardHasFamily, cardHasTeam, cardNameContains, cardNameIs, hasGlobalConstraint, instTeams, trashCardEffectsDisabled, zoneSpiritEffectsDisabled } from "../../../shared/rules"
-import { isOnceNameUsed, markOnceNameUsed } from "./oncePerTurn"
+import { instKind, cardHasFamily, hasGlobalConstraint, zoneSpiritEffectsDisabled } from "../../../shared/rules"
 import { braveCombinableWithHost, braveCombineCandidates } from "../../../shared/summon"
 import { noteCoverage } from "../../../shared/coverage"
 import { countEffectCounter, getAllFamilies, summonedExhaustGrantSource, payAutoPlan, payCostWithSoul, resolveAction, spiritHasFamily } from "./EffectModules"
@@ -13,15 +12,14 @@ import { suppressionContextFromEffect } from "../../../shared/rules/summonSuppre
 import { recordTimed, refreshLevelAsOverrides } from "./state/continuous"
 import { currentRecordScope, lastMovedCount, recordSummoned, recordSummonedBatch } from "./record"
 import { settleRuleProcessing } from "./ruleProcessing"
-import type { BraveCombineChoice, SummonConditionExhaustChoice, CardData, CardInstance, Color, EffectAction, EffectDefTrigger, EffectPay, GameState, KeywordResolvedRecord, PaySource, PlayerId } from "../type"
+import type { BraveCombineChoice, SummonConditionExhaustChoice, CardData, CardInstance, Color, EffectAction, EffectPay, GameState, KeywordResolvedRecord, PaySource, PlayerId } from "../type"
 import { askBraveCombineChoice, braveChoiceHostId } from "./braveCombineChoice"
-import { findInstanceAnywhere, getCard, log, summonMinCores, opponentOf, pushResumeFrames, pushSameEffectContinuation, requestTrashReturn, resolveInOrder, suspend } from "./GameState"
+import { findInstanceAnywhere, getCard, log, summonMinCores, opponentOf, pushResumeFrames, pushSameEffectContinuation, resolveInOrder, suspend } from "./GameState"
 import { attachBrave } from "./brave"
 import { applyFollowBraveOnKeywordSummon } from "./actions/braveActions"
 import { askSummonConditionExhaustChoice, paySummonConditionIgnoreByExhaust, summonConditionExhaustChosenId, summonConditionIgnoreNeedsSoulCore, summonDenial } from "./summonGate"
 import { applyAutoSummonExtraExclude, applySummonExtraExclude, askSummonExtraExcludeChoice } from "./summonCostRules"
 import { askEffectUltimateSummonTollChoice, payEffectUltimateSummonToll, type EffectUltimateSummonTollChoice } from "./effectUltimateSummonToll"
-import { handGainDenial } from "./handGate"
 import { askEffectSummonLifeTollChoice, paySummonLifeToll } from "./lifeToll"
 import { fireSummonTrigger, hasGrantedSummonTrigger, summonedByBurst } from "./triggers"
 import type { SummonEffectRef } from "../types/summonEffectRef"
@@ -39,11 +37,12 @@ import { effectiveCost, isOriginalSummonCost, zoneCardCostAs } from "../../../sh
 import { askSummonMillCount } from "./summonMillCost"
 import { triggerCounterFree } from "../../../shared/rules/triggerCounterFree"
 import { keywordSummonPayRewrite, keywordSummonPayRewriteKeyword } from "../../../shared/rules/keywordSummonPayRewrite"
-import { cardHasColor, handSummonCostPayable, hasKeyword, instColors, instIsVanilla, instMatchesCostFilter, isOnFieldAnyZone, matchesCostFilter } from "../../../shared/rules"
+import { cardHasColor, handSummonCostPayable, hasKeyword, instColors, instIsVanilla, isOnFieldAnyZone, matchesCostFilter } from "../../../shared/rules"
 import { isSpiritCard, matchesPick } from "./actions/revealAction"
 import { resolveTensho } from "./keywords/tensho"
 import { placeSoulCoreOnSummoned, soulCoreInReserve } from "./soulCore"
 import { tryTrashReturnOnShoraiSummon } from "./keywords/shorai"
+import { hasTrashSummonTrigger, returnTrashOnNameSummoned, tryTrashSummonOnNameSummoned } from "./trashOnNameSummoned"
 import { collectTrashReturnOnEvent } from "./trashReturnOnEvent"
 import { exhaustSpirit } from "./state/exhaust"
 import { askSurchargePay, canPayFreeSummonSurcharge, payFreeSummonSurchargeKeeping, payVoidToll, surchargeOwed } from "./summonSurcharge"
@@ -69,220 +68,6 @@ export function summonZoneCards(state: GameState, owner: PlayerId, zone: SummonZ
     return zone === "hand" ? player.hand : zone === "trash" ? player.trashCards : player.tegamoto
 }
 export const SUMMON_ZONE_LABEL: Record<SummonZone, string> = { hand: "手札", trash: "トラッシュ", tegamoto: "手元" }
-
-// 召喚が済んだ後にまとめて走る処理：『このスピリットの召喚時』効果 →「自分のスピリットが
-// 召喚されたとき」のフィールド誘発 → 天使長ファニムの疲労付与、の順。
-//
-// **【転召】より後に呼ぶこと**（2026-08-13 修正）。以前は召喚時効果が転召より先に発揮されていた。
-// 正しい順序は「召喚できるかの判定 → 転召の対象選択 → 対象の消滅 → 召喚 → 召喚時効果」。
-// 転召の対象選択で中断した場合は、GameEngine が action:"summonSequence" として
-// pendingChoice.queue に積み直すので、選択の解決後にここへ合流する
-// トラッシュにあるカード自身の効果（kind:"trashSummonOnNameSummoned"）。
-// いま召喚されたスピリットのカード名が nameIncludes を含むとき、そのカードを
-function trashSummonPayPhrase(pay: EffectPay): string {
-    if (pay === "free") return "コストを支払わずに"
-    if (pay === "cost") return "コストを支払って"
-    if (pay === "fieldCoresOnly") return "フィールドのコアだけでコストを支払って"
-    if ("fixed" in pay) return `${pay.fixed}コスト支払って`
-    if ("allFor" in pay) return `${pay.allFor}コストで召喚コストすべてを支払って`
-    if ("fromGrandwalker" in pay) return `創界神ネクサスから${pay.fromGrandwalker.count}コストをボイドに支払って`
-    if ("minusPerLastMoved" in pay) return `戻した枚数×-${pay.minusPerLastMoved}コストで`
-    return `コスト${pay.as}として`
-}
-
-// コストを支払わずに召喚できる（任意）。【不死】と同じく**トラッシュが発生源**なので、
-// effectSources では拾えず、ここで持ち主のトラッシュを直接走査する（BS11-004 プロミネンスワイバーン）
-function tryTrashSummonOnNameSummoned(state: GameState, pid: PlayerId, summoned: CardInstance): void {
-    const player = state.players[pid]
-    const summonedName = getCard(summoned.cardId).name
-    const matches: { cardId: string; pay: EffectPay }[] = []
-    for (let i = 0; i < player.trashCards.length; i++) {
-        const cardId = player.trashCards[i]
-        if (cardId === undefined) continue
-        if (trashCardEffectsDisabled(state, cardId, pid)) continue
-        const card = getCard(cardId)
-        const hit = card.effects.find(
-            (e): e is Extract<EffectDefTrigger, { kind: "trashSummonOnNameSummoned" }> =>
-                e.kind === "trashSummonOnNameSummoned" &&
-                ((e.name !== undefined && cardNameIs(summoned, e.name)) ||
-                    (e.nameIncludes !== undefined && summonedName.includes(e.nameIncludes)) ||
-                    (e.family !== undefined && instKind(summoned) === "spirit" && matchesFamilyFilter(state, pid, summoned, e.family)) ||
-                    (e.colors !== undefined && instKind(summoned) === "spirit" && e.colors.some((c) => instColors(summoned).includes(c)))),
-        )
-        if (!hit) continue
-        noteCoverage(hit, "trashSummonOnNameSummoned")
-        matches.push({ cardId, pay: hit.pay })
-    }
-    for (let k = 0; k < matches.length; k++) {
-        const m = matches[k]!
-        const idx = player.trashCards.indexOf(m.cardId)
-        if (idx === -1 || trashCardEffectsDisabled(state, m.cardId, pid)) continue
-        const card = getCard(m.cardId)
-        // 召喚コスト・維持コアを払えないなら確認自体を出さない（【不死】と同じ方針）
-        const isPaid = isEffectPayPaid(m.pay)
-        const maintain = summonMinCores(state, pid, card)
-        const cost = isPaid ? resolveEffectPay(state, pid, card, m.pay, { fromHand: false, origin: "trash", effectSummon: true, effectSourceColors: card.colors, summonSuppression: undefined }).cost : 0
-        const toll = isPaid ? summonVoidToll(state, card, pid, undefined) : 0
-        if (!summonPayable(state, pid, card, cost, maintain, toll, 0, { ...(isPaid ? { payCost: true as const } : {}), effectSourceColors: card.colors })) continue
-        const restFrames = matches.slice(k + 1).map((r) => ({
-            kind: "action" as const,
-            selfInstanceId: null,
-            actorPid: pid,
-            action: { type: "summonFreeFromTrashIndexInternal" as const, trashIndex: -1, cardId: r.cardId, pay: r.pay, ask: true as const },
-        }))
-        if (state.interactiveTargets) {
-            suspend(state, {
-                pid,
-                kind: "option",
-                prompt: `トラッシュの${card.name}を、${trashSummonPayPhrase(m.pay)}召喚しますか？`,
-                candidates: [],
-                options: ["召喚する"],
-                optional: true,
-                confirm: true,
-                action: { type: "summonFreeFromTrashIndexInternal", trashIndex: idx, cardId: m.cardId, pay: m.pay },
-                selfInstanceId: null,
-            })
-            if (restFrames.length > 0) pushResumeFrames(state, restFrames)
-            return
-        }
-        summonFreeFromTrashIndex(state, pid, card.name, idx, { ...(isEffectPayPaid(m.pay) ? { effectPay: m.pay } : {}), effectSourceColors: card.colors })
-        if (state.pendingChoice) {
-            if (restFrames.length > 0) pushResumeFrames(state, restFrames)
-            return
-        }
-    }
-}
-
-export function resolveTrashSummonNameTrigger(
-    state: GameState,
-    owner: PlayerId,
-    action: { trashIndex: number; pay: EffectPay; cardId?: string; ask?: true },
-): void {
-    const player = state.players[owner]
-    const idx = action.cardId !== undefined ? player.trashCards.indexOf(action.cardId) : action.trashIndex
-    const cardId = idx >= 0 ? player.trashCards[idx] : undefined
-    if (cardId === undefined) return
-    const isPaid = isEffectPayPaid(action.pay)
-    if (action.ask) {
-        if (trashCardEffectsDisabled(state, cardId, owner)) return
-        const card = getCard(cardId)
-        const maintain = summonMinCores(state, owner, card)
-        const cost = isPaid ? resolveEffectPay(state, owner, card, action.pay, { fromHand: false, origin: "trash", effectSummon: true, effectSourceColors: card.colors, summonSuppression: undefined }).cost : 0
-        const toll = isPaid ? summonVoidToll(state, card, owner, undefined) : 0
-        if (!summonPayable(state, owner, card, cost, maintain, toll, 0, { ...(isPaid ? { payCost: true as const } : {}), effectSourceColors: card.colors })) return
-        if (state.interactiveTargets) {
-            suspend(state, {
-                pid: owner,
-                kind: "option",
-                prompt: `トラッシュの${card.name}を、${trashSummonPayPhrase(action.pay)}召喚しますか？`,
-                candidates: [],
-                options: ["召喚する"],
-                optional: true,
-                confirm: true,
-                action: { type: "summonFreeFromTrashIndexInternal", trashIndex: idx, cardId, pay: action.pay },
-                selfInstanceId: null,
-            })
-            return
-        }
-    }
-    const card = getCard(cardId)
-    summonFreeFromTrashIndex(state, owner, card.name, idx, { ...(isEffectPayPaid(action.pay) ? { effectPay: action.pay } : {}), effectSourceColors: card.colors })
-}
-
-// trashReturnOnNameSummoned の当たり判定（returnTrashOnNameSummoned と hasTrashSummonTrigger で共有）。
-// kinds が無ければ ["spirit"]（既存の挙動）。nameIncludes と family はどちらかが当たればよい
-// （trashSummonOnNameSummoned の既存の形にそろえる。spiritHasFamily は種別を見ないのでアルティメットにも効く）
-function trashReturnOnNameSummonedMatches(
-    state: GameState,
-    pid: PlayerId,
-    e: Extract<EffectDefTrigger, { kind: "trashReturnOnNameSummoned" }>,
-    summoned: CardInstance,
-    paidCost: boolean,
-    event: "summoned" | "kourin",
-): boolean {
-    if (!e.on.includes(event)) return false
-    const summonedCard = getCard(summoned.cardId)
-    const kinds = e.kinds ?? ["spirit"]
-    if (!kinds.includes(summonedCard.type as "spirit" | "ultimate")) return false
-    if (e.paidCostOnly === true && !paidCost) return false
-    if (e.cost !== undefined && !instMatchesCostFilter(summoned, e.cost)) return false
-    if (e.team !== undefined && !instTeams(state, pid, summoned).includes(e.team) && !cardHasTeam(summonedCard, e.team)) return false
-    if (e.nameIncludes === undefined && e.family === undefined) return e.cost !== undefined || e.team !== undefined
-    return (
-        (e.nameIncludes !== undefined && cardNameContains(summoned, e.nameIncludes)) ||
-        (e.family !== undefined && matchesFamilyFilter(state, pid, summoned, e.family))
-    )
-}
-
-// 段2〜3の誘発元がトラッシュにあるか（無いのに列へ積むと、順番を聞く件数が増えるため）
-function hasTrashSummonTrigger(state: GameState, pid: PlayerId, summoned: CardInstance, paidCost: boolean): boolean {
-    const name = getCard(summoned.cardId).name
-    return state.players[pid].trashCards.some((cardId) =>
-        getCard(cardId).effects.some((e) => {
-            if (e.kind === "trashReturnOnNameSummoned") {
-                if (e.oncePerTurn && isOnceNameUsed(state, pid, cardId, e.id)) return false
-                return trashReturnOnNameSummonedMatches(state, pid, e, summoned, paidCost, "summoned")
-            }
-            if (e.kind !== "trashSummonOnNameSummoned") return false
-            return (
-                (e.name !== undefined && cardNameIs(summoned, e.name)) ||
-                (e.nameIncludes !== undefined && name.includes(e.nameIncludes)) ||
-                (e.family !== undefined && instKind(summoned) === "spirit" && matchesFamilyFilter(state, pid, summoned, e.family)) ||
-                (e.colors !== undefined && instKind(summoned) === "spirit" && e.colors.some((c) => instColors(summoned).includes(c)))
-            )
-        }),
-    )
-}
-
-// 《煌臨》したときに戻るトラッシュのカード（kind:"trashReturnOnNameSummoned"、on に "kourin" を含む）があるか
-export function hasTrashKourinReturnTrigger(state: GameState, pid: PlayerId, kourined: CardInstance): boolean {
-    return state.players[pid].trashCards.some((cardId) => {
-        if (trashCardEffectsDisabled(state, cardId, pid)) return false
-        return getCard(cardId).effects.some(
-            (e) =>
-                e.kind === "trashReturnOnNameSummoned" &&
-                !(e.oncePerTurn && isOnceNameUsed(state, pid, cardId, e.id)) &&
-                trashReturnOnNameSummonedMatches(state, pid, e, kourined, false, "kourin"),
-        )
-    })
-}
-
-// トラッシュにあるカード自身の効果（kind:"trashReturnOnNameSummoned"）。既定はすべて強制で戻り、optional:true は1枚ずつ確認する（Q20609）
-export function returnTrashOnNameSummoned(
-    state: GameState,
-    pid: PlayerId,
-    summoned: CardInstance,
-    paidCost: boolean,
-    event: "summoned" | "kourin",
-): void {
-    const player = state.players[pid]
-    const optionalEntries: { cardId: string; onceEffectId?: string }[] = []
-    for (let i = player.trashCards.length - 1; i >= 0; i--) {
-        const cardId = player.trashCards[i]
-        if (cardId === undefined || trashCardEffectsDisabled(state, cardId, pid)) continue
-        const card = getCard(cardId)
-        const hit = card.effects.find(
-            (e): e is Extract<EffectDefTrigger, { kind: "trashReturnOnNameSummoned" }> =>
-                e.kind === "trashReturnOnNameSummoned" &&
-                !(e.oncePerTurn && isOnceNameUsed(state, pid, cardId, e.id)) &&
-                trashReturnOnNameSummonedMatches(state, pid, e, summoned, paidCost, event),
-        )
-        if (!hit) continue
-        if (handGainDenial(state, { pid, from: "trash", cause: "effect" })) continue
-        noteCoverage(hit, "trashReturnOnNameSummoned")
-        if (hit.optional) {
-            optionalEntries.push({ cardId, ...(hit.oncePerTurn ? { onceEffectId: hit.id } : {}) })
-            continue
-        }
-        if (takeFromTrash(state, pid, i, { effectOf: pid }) === null) continue
-        if (hit.oncePerTurn) markOnceNameUsed(state, pid, cardId, hit.id)
-        player.hand.push(cardId)
-        log(state, `トラッシュの${card.name}は手札に戻った。`)
-    }
-    for (const entry of optionalEntries) {
-        requestTrashReturn(state, pid, entry.cardId, entry.onceEffectId)
-    }
-}
 
 // 効果で複数体を同時に召喚するあいだは、召喚時効果を後回しにする（RESUME_STACK §6.2）
 export function startSummonBatch(state: GameState): void {
@@ -1864,7 +1649,7 @@ const isTriggerCounterFree = (state: GameState, owner: PlayerId, summonedBy: str
 
 // 効果による召喚を、置くコアの数を聞かずに払えるか（支払い元の指定があればそれで、無ければ summonPayPlan のおまかせで）。
 // toll は呼び出し時点でまだリザーブに残っているボイドの通行料
-function summonPayable(state: GameState, owner: PlayerId, card: CardData, cost: number, maintain: number, toll: number, fromField: number, opts?: { payCost?: true; paySources?: PaySource[]; surchargeBatch?: true; reserveOnly?: true; sourceKeep?: SourceCoreKeep; effectSourceColors?: readonly Color[]; summonedBy?: string }, requireSoulForCost = false): boolean {
+export function summonPayable(state: GameState, owner: PlayerId, card: CardData, cost: number, maintain: number, toll: number, fromField: number, opts?: { payCost?: true; paySources?: PaySource[]; surchargeBatch?: true; reserveOnly?: true; sourceKeep?: SourceCoreKeep; effectSourceColors?: readonly Color[]; summonedBy?: string }, requireSoulForCost = false): boolean {
     if (!opts?.payCost) return canPayFreeSummonSurcharge(state, owner, card, maintain, opts?.surchargeBatch === true, opts?.reserveOnly === true, opts?.sourceKeep, opts?.effectSourceColors ?? [], suppressionContextFromEffect(owner, false, card, opts?.summonedBy, state.currentEffectSource))
     if (opts.paySources !== undefined) return state.players[owner].reserve - toll + fromField >= maintain + cost
     return summonPayPlan(state, owner, cost + maintain + toll, opts.reserveOnly === true, requireSoulForCost, opts.sourceKeep, maintain) !== null

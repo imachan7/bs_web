@@ -1369,7 +1369,7 @@ export function commitPendingDestruction(
     } else if (baseDest === "reserve") {
         player.reserve += inst.cores
     }
-    const leftByOpponentEffect = !toExcluded && (isVanish ? vanishedByOpponent : commitContext?.battle === undefined && commitContext?.bpCompare !== true && byOpponentEffectOf(commitContext, ownerPid)) // Q18543：相手の効果による破壊・消滅のときだけ true（バトル・自分の効果・除外は false）
+    const leftByOpponentEffect = isVanish ? vanishedByOpponent : commitContext?.battle === undefined && commitContext?.bpCompare !== true && byOpponentEffectOf(commitContext, ownerPid) // Q8051・Q8055：相手の効果による破壊・消滅（除外への振り替えを含む）のときだけ true（バトル・自分の効果は false）
     delete inst.waiting
     // 合体していたブレイヴを外す（§6.1.1）。**コアを移した後**に呼ぶ：
     // ホストのコアがリザーブに入ってからブレイヴに置くのが正しい順（§6.3.1）

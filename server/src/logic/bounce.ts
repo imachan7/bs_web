@@ -232,9 +232,9 @@ export function flushBouncesAfterOrder(state: GameState, fresh: { pid: PlayerId;
             ? returnByOpponentHandItems(state, m.pid, m.inst, event).filter((i) => !handItemKeys.has(i.groupOnce ?? i.key) && (handItemKeys.add(i.groupOnce ?? i.key), true))
             : undefined
         if (w.to !== "burst" && w.to !== "tegamoto" && w.to !== "excluded") fireFieldEventTriggers(state, m.pid, "ownSpiritReturned", { pid: m.pid, inst: m.inst }, instColors(m.inst), undefined, undefined, { byOpponentEffect: w.byOpponent === true, ...(w.sourceType !== undefined ? { returnSourceType: w.sourceType } : {}), ...(w.extraSourceTypes !== undefined ? { returnExtraSourceTypes: w.extraSourceTypes } : {}) }, undefined, handItems, undefined, true, items)
-        // 「相手によって／相手の効果でフィールドを離れるとき」（fieldEvent.alsoOnReturnByOpponent。BS41-074-1・BS41-RV003-3・BS46-X08 Q19515）を戻りの誘発と同じ列に並べる
+        // 「相手によって／相手の効果でフィールドを離れるとき」（fieldEvent.alsoOnReturnByOpponent。BS41-074-1・BS41-RV003-3・BS46-X08 Q19515・BS51-020 Q8051）を戻りの誘発と同じ列に並べる
         const cardType = getCard(m.inst.cardId).type
-        if (w.byOpponent === true && w.to !== "burst" && w.to !== "excluded" && (cardType === "spirit" || cardType === "ultimate")) {
+        if (w.byOpponent === true && w.to !== "burst" && (cardType === "spirit" || cardType === "ultimate")) {
             const leaveItems: CollectedTrigger[] = []
             fireFieldEventTriggers(state, m.pid, "ownSpiritDestroyed", { pid: m.pid, inst: m.inst }, instColors(m.inst), undefined, undefined, {
                 byOpponentEffect: true,
@@ -577,8 +577,8 @@ export function fireBounceTriggers(
         }
         if (!state.winner && getCard(m.inst.cardId).effects.some((e) => e.kind === "triggered" && e.trigger === "onLeaveField")) {
             const asCard = { cardId: m.inst.cardId, level: currentLevel(m.inst).level }
-            // Q18543（PX18-01）：相手の効果で手札・デッキに戻るときだけ true
-            const leftByOpponentEffect = m.byOpponent === true && (m.to === "hand" || m.to === "deckTop" || m.to === "deckBottom")
+            // Q8051・Q8055（BS51-020・023）：相手の効果で手札・手元・デッキに戻るか、除外されるとき true
+            const leftByOpponentEffect = m.byOpponent === true && (m.to === "hand" || m.to === "tegamoto" || m.to === "deckTop" || m.to === "deckBottom" || m.to === "excluded")
             if (state.pendingChoice) {
                 const leaveItems: CollectedTrigger[] = []
                 fireTrigger(state, m.pid, m.inst, "onLeaveField", undefined, undefined, undefined, leftByOpponentEffect, undefined, undefined, leaveItems, asCard)
