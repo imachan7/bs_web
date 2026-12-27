@@ -12,6 +12,7 @@ import type { SummonMode } from "../../../shared/rules/summonModes"
 import { summonExhaustChoice } from "../../../shared/rules/summonExhaustChoice"
 import type { SummonExhaustAnswer } from "../../../shared/rules/summonMode"
 import { summonFreeFromHandIndex } from "./summon"
+import { clearEffectRecords } from "./record"
 import { tryOfferHandUseNegate, type HandUseResume } from "./magic/negate"
 import { braveExchangePlan } from "../../../shared/summon"
 import { isTrashWaiting } from "../../../shared/rules/waiting"
@@ -69,6 +70,7 @@ import { executeSummonPreludes, prepareSummonPreludeBeforeMove, resolvePreludeDi
 import { decideSummonSoulMaintain, executeSummonCorePay, planSummonPayment } from "./summonPayPlanning"
 import { payOffDestroy } from "./summonPayOff"
 import { summonCostWithPrelude, summonPreludeReduction, type SummonPreludeTarget } from "../../../shared/rules/summonPrelude"
+import { noteSummonCostAllCoverage } from "../../../shared/rules/summonCostAll"
 import { wouldDepleteOf, moveSoulCore, placeSoulCoreOnSummoned, soulCoreInReserve, soulCoreInTrash, soulCoreOnInstance, normalCoresOn, normalReserveOf } from "./soulCore"
 import { fireSoulCorePlaced } from "./soulCorePlaced"
 import { resolveAttackDeclared } from "./attackDeclared"
@@ -78,10 +80,10 @@ import { markPayConfirmed } from "./actions/pay"
 import { ifCondMet } from "./ifCond"
 import type { ActionCtx } from "./actions/types"
 import { doUseHandBurstEffect } from "./handBurstEffect"
-import { blockDestroyCandidates, blockDestroyCostOf, blockDestroyTolls, blockExhaustSpiritCandidates, blockExhaustSpiritRequired, blockFieldCoreTollCount, blockMinLevelSum, blockPayCost, blockReserveToTrashCount, blockRequiredCount } from "../../../shared/block"
+import { blockDestroyCandidates, blockDestroyCostOf, blockDestroyTolls, type BlockDestroyToll, blockExhaustSpiritCandidates, blockExhaustSpiritRequired, blockFieldCoreTollCount, blockMinLevelSum, blockPayCost, blockReserveToTrashCount, blockRequiredCount } from "../../../shared/block"
 import { directedAttackEffectIds } from "../../../shared/rules/attack"
 import {
-    AWAKEN_FROM_RESERVE,
+    instKind, AWAKEN_FROM_RESERVE,
     timedContentsOn,
     activeConstraintsWithSource,
     instAllCosts,
@@ -235,20 +237,7 @@ function settleAfterResolution(state: GameState): void {
         while (!state.pendingChoice && (state.summonEffectSources?.length ?? 0) > 0) finishSummonEffect(state)
     }
     if (!state.pendingChoice && state.resumeStack.length === 0) {
-        delete state.lastMoved
-        delete state.lastCores
-        delete state.lastDrawn
-        delete state.lastTargets
-        delete state.lastSummoned
-        delete state.recordScope
-        delete state.waitingEvent
-        // 枠の無い効果（枠 ""）どうしで、前の効果のコストを読まないように一緒に消す
-        delete state.lastLeftCosts
-        delete state.lastLeftCombined
-        // 解決順の確認を挟んで再開スタックから解決した効果は、読み終えた不発の目印を消す所を通らない
-        delete state.effectFizzled
-        // 「自分のスピリットの効果で相手のスピリットを疲労させたとき」の効果1回につき1回の印もここで消す
-        delete state.enemyExhaustNotifiedPid
+        clearEffectRecords(state)
     }
     // 「破壊される代わりに復活できる」の確認は破壊処理の途中では中断できないので、解決しきったここで1件ずつ出す
     requestPendingReviveConfirm(state)
@@ -575,7 +564,7 @@ function doBattleSwapSummon(
     const cost = effectiveCost(state, pid, card)
     returnSpiritToHand(state, pid, substitute)
     const maintain = summonMinCores(state, pid, card)
-    payVoidToll(state, pid, card)
+    payVoidToll(state, pid, card, undefined)
     const placedFromField = payCost(state, pid, cost, paySources, maintain)
     player.reserve -= maintain - placedFromField
     player.hand.splice(handIndex, 1)
@@ -679,9 +668,10 @@ export function doSummon(
     preludeTargets?: SummonPreludeTarget[], // kind:"summonPrelude"（N3：BS39-023-1・BS39-040-1）：召喚前に破壊・疲労させる対象の選択
     preludeResolution?: SummonPreludeResolution, // 召喚前の疲労に対する「コストを払って防ぐ」確認の答えと再支払い結果（action で運ぶ）
     skipHandUseNegate?: true,
+    payAllCost?: number, // F47-33：「payAllCostコストで召喚コストすべてを支払う」を選んだときの額
 ): string | null {
     if (preludeResolution?.repaid === undefined) {
-        const error = validateSummon(state, pid, handIndex, paySources, level, substituteInstanceId, discardHandIndices, braveTargetInstanceId, altSummonNexusInstanceIds, shinsokuAssistInstanceIds, exReductionTrashIndices, paySoulCoreFromReserve, placeSoulCoreFromReserve, sokuFreeChoice, extraDiscardHandIndices, payOffInstanceId, fromTegamoto, cores, millDeckCount, oppReserveCores, useOptionalCost, modeArg, preludeTargets)
+        const error = validateSummon(state, pid, handIndex, paySources, level, substituteInstanceId, discardHandIndices, braveTargetInstanceId, altSummonNexusInstanceIds, shinsokuAssistInstanceIds, exReductionTrashIndices, paySoulCoreFromReserve, placeSoulCoreFromReserve, sokuFreeChoice, extraDiscardHandIndices, payOffInstanceId, fromTegamoto, cores, millDeckCount, oppReserveCores, useOptionalCost, modeArg, preludeTargets, payAllCost)
         if (error) return error
     }
 
@@ -790,11 +780,12 @@ export function doSummon(
     if (useOptionalCost !== undefined) {
         noteCoverage(card.effects.find((e) => e.kind === "optionalSummonCost" && e.setTo === useOptionalCost), "optionalSummonCost")
     }
+    noteSummonCostAllCoverage(state, pid, card, payAllCost)
     const preludeDiscount = summonPreludeReduction(state, pid, cardId, preludeTargets, preludePreventedKeys)
     const baseCost = Math.max(
         0,
-        (altSummonNexusInstanceIds !== undefined || isSoulSoku || isSoulCoreToTrash
-            ? summonSurcharge(state, pid, card, false, [])
+        (payAllCost ?? (altSummonNexusInstanceIds !== undefined || isSoulSoku || isSoulCoreToTrash
+            ? summonSurcharge(state, pid, card, false, [], undefined)
             : payOff !== undefined
               ? summonCostWithPayOff(state, pid, cardId, payOff, exReductionSymbols)
               : summonCostWithPrelude(state, pid, cardId, preludeTargets, {
@@ -804,7 +795,7 @@ export function doSummon(
                     ...(useOptionalCost !== undefined ? { costOverride: useOptionalCost } : {}),
                     ...(actualMilled > 0 ? { millDeckCount: actualMilled } : {}),
                     ...(preludePreventedKeys !== undefined ? { preventedKeys: preludePreventedKeys } : {}),
-                })) - shinsokuDiscount,
+                }))) - shinsokuDiscount,
     )
     if (preludeRepaid === undefined && sokuFreeChoice === undefined && sokuFree && baseCost > 0 && state.interactiveTargets && player.reserve >= baseCost) {
         suspend(state, {
@@ -870,7 +861,7 @@ export function doSummon(
     })
     if (!payPlan.ok) return null
     const { maintain, discardPaid, discardIds, paidWithSoulCore } = payPlan
-    const paidOriginalCost = !sokuFree && altSummonNexusInstanceIds === undefined && !isSoulSoku && !isSoulCoreToTrash && payOff === undefined && discardPaid === 0 && actualMilled === 0 && preludeDiscount === 0 && isOriginalSummonCost(state, pid, card, { fromHand: true, ...(fromTegamoto === true ? { origin: "tegamoto" as const } : {}), ...(useOptionalCost !== undefined ? { costOverride: useOptionalCost } : {}), exReductionSymbols })
+    const paidOriginalCost = payAllCost === undefined && !sokuFree && altSummonNexusInstanceIds === undefined && !isSoulSoku && !isSoulCoreToTrash && payOff === undefined && discardPaid === 0 && actualMilled === 0 && preludeDiscount === 0 && isOriginalSummonCost(state, pid, card, { fromHand: true, ...(fromTegamoto === true ? { origin: "tegamoto" as const } : {}), ...(useOptionalCost !== undefined ? { costOverride: useOptionalCost } : {}), exReductionSymbols })
     consumeSummonCostSetOnce(state, pid, card); consumeHandCostDelta(state, pid, cardId)
     // summonPrelude の手札破棄対象は handIndex で抜く前に cardId へ解決しておく
     const preludeDiscardCards = resolvePreludeDiscardCardIds(state, pid, cardId, preludeTargets, fromTegamoto !== true ? handIndex : undefined)
@@ -911,7 +902,7 @@ export function doSummon(
         card.effects.some((e) => e.id === mode.effectId && e.kind === "flashSummonFromHand" && (e.then !== undefined || (e.payment === "normal" && e.skipOracle === true)))
             ? mode.effectId
             : undefined
-    payVoidToll(state, pid, card)
+    payVoidToll(state, pid, card, undefined)
     // 破壊（payOff）は召喚コストの支払いより先（2026-11-08 ユーザー確認）。戻ったコアは支払い元に使えるので、
     // 破壊する個体を指していた支払い元はリザーブ払いに読み替える（リザーブ払いは不足分の残りとして払われる）
     if (payOff !== undefined) {
@@ -1605,7 +1596,7 @@ export function payBlockDestroyTolls(state: GameState, pid: PlayerId, blockerIns
 }
 
 // 破壊はアタッカー側の効果（相手によって破壊された扱い。Q4429 で破壊時効果も発揮する）。帰属は rec（その破壊を求めた記録）の発生源
-export function destroyBlockToll(state: GameState, pid: PlayerId, sp: CardInstance, rec: GameState["timedEffects"][number]): void {
+export function destroyBlockToll(state: GameState, pid: PlayerId, sp: CardInstance, rec: BlockDestroyToll): void {
     log(state, `${state.players[pid].name}はブロックのため${getCard(sp.cardId).name}を破壊した。`)
     destroySpirit(state, pid, sp.instanceId, "destroy", {
         sourcePid: opponentOf(pid),
@@ -1790,7 +1781,7 @@ export function finishBlockDeclaration(
             const costAttacker = findBattler(state.players[opponentOf(pid)], state.battle.attackerInstanceId)
             for (const c of costAttacker ? timedContentsOn(state, costAttacker) : []) {
                 if (c.type !== "blockCost" || c.cost !== "lifeCoreToReserve") continue
-                if (c.ultimateOnly && getCard(declared.cardId).type !== "ultimate") continue
+                if (c.ultimateOnly && instKind(declared) !== "ultimate") continue
                 if (ansIdx < answers.length) {
                     if (answers[ansIdx] === true) soulUsed = true
                     ansIdx++
@@ -1868,7 +1859,7 @@ export function finishBlockDeclaration(
                 continue
             }
             if (c.cost === "lifeCoreToReserve" || c.cost === "lifeCoreToVoid") {
-                if (c.ultimateOnly && getCard(declared.cardId).type !== "ultimate") continue
+                if (c.ultimateOnly && instKind(declared) !== "ultimate") continue
                 const toVoid = c.cost === "lifeCoreToVoid"
                 const soulFromLife = toVoid ? false : lifeSoulAnswers?.[lifeSoulAnswerIdx++] === true
                 const { taken } = takeLifeCores(state, pid, c.count, toVoid ? "void" : "reserve", { ...(soulFromLife ? { soulFromLife: true } : {}) })

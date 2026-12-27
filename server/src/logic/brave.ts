@@ -17,6 +17,7 @@ import { fireFieldEventTriggers } from "./fieldEventTriggers"
 import { resolveAction } from "./EffectModules"
 
 import {
+    instKind,
     activeConstraints,
     activeConstraintsWithSource,
     braveKeepCores,
@@ -43,6 +44,7 @@ import { noteCoverage } from "../../../shared/coverage"
 import { currentLevel } from "./GameState"
 import { recordDestroyedCount } from "./record"
 import { braveMayGoToTegamoto } from "./braveLeaveReplace"
+import { destroyedVanishedExcludedSources, placeCardsExcludedByDestroyedVanished } from "./destroyedExcluded"
 import { leftByOpponent } from "./leaveCause"
 
 import {
@@ -225,7 +227,7 @@ export function separateBravesCantCombine(state: GameState): void {
             // 待機状態の合体スピリットは合体したまま（separateBravesLostCondition と同じ）
             if (isWaiting(host)) continue
             // スピリットだけ（アルティメットは対象外。B1）
-            if (getCard(host.cardId).type !== "spirit") continue
+            if (instKind(host) !== "spirit") continue
             if ((host.underCards?.length ?? 0) < 1) continue
             const cant = activeConstraintsWithSource(state, pid, host).find((e) => e.constraint.type === "cantCombine")
             if (!cant) continue
@@ -368,9 +370,14 @@ export function resumeBraveDestroy(state: GameState, frame: BraveDestroyFrame): 
         player.field.combinedBraves.splice(player.field.combinedBraves.indexOf(b), 1)
         const context = b.waiting?.kind === "destroy" ? b.waiting.context : undefined
         delete b.waiting
+        // F47-37（BSC32-034-1）：合体ブレイヴだけの破壊も、トラッシュではなく除外へ。
+        // 手元に置く振り替え（braveLeaveReplace）があるときは、行き先の選択肢として除外を運ぶ
+        const excludedSources = destroyedVanishedExcludedSources(state, ownerPid, "brave")
         if (leftByOpponent(ownerPid, context) && braveMayGoToTegamoto(state, ownerPid, b)) {
-            queueBraveOnlyLeave(state, ownerPid, b, "trash")
+            queueBraveOnlyLeave(state, ownerPid, b, excludedSources.length > 0 ? "excluded" : "trash")
             queued = true
+        } else if (excludedSources.length > 0) {
+            placeCardsExcludedByDestroyedVanished(state, ownerPid, [b.cardId], excludedSources)
         } else player.trashCards.push(b.cardId)
     }
     refreshLevelAsOverrides(state)
@@ -779,7 +786,7 @@ export function applyBraveToTegamoto(state: GameState, info: { pid: PlayerId; in
 
 export const BRAVE_TO_TEGAMOTO = "手元に置く"
 
-const DEST_LABEL: Record<Exclude<BraveLeaveDest, object>, string> = { trash: "トラッシュ", hand: "手札", deckTop: "デッキの上", deckBottom: "デッキの下", tegamoto: "手元" }
+const DEST_LABEL: Record<Exclude<BraveLeaveDest, object>, string> = { trash: "トラッシュ", hand: "手札", deckTop: "デッキの上", deckBottom: "デッキの下", tegamoto: "手元", excluded: "除外" }
 
 // 残さないブレイヴを、合体していたスピリットと同じ領域へ置く（デッキならホストのすぐ隣。BRAVE.md §6.3.2）
 function sendUnkeptBrave(state: GameState, entry: { pid: PlayerId; brave: CardInstance; dest?: BraveLeaveDest; wasAttacker?: boolean; wasBlocker?: boolean; hostInstanceId?: string; keptIds?: string[] }, how: string): void {
@@ -811,6 +818,9 @@ function sendUnkeptBrave(state: GameState, entry: { pid: PlayerId; brave: CardIn
     } else if (dest === "deckBottom") {
         player.deck.push(cardId)
         log(state, `${player.name}の${getCard(cardId).name}は、${how}${DEST_LABEL[dest]}に置かれた。`)
+    } else if (dest === "excluded") {
+        // 行き先は「残す」確認の前に決まっている。誘発の発生源は置く時点で数え直す
+        placeCardsExcludedByDestroyedVanished(state, entry.pid, [cardId], destroyedVanishedExcludedSources(state, entry.pid, "brave"))
     } else {
         player.trashCards.push(cardId)
         log(state, `${player.name}の${getCard(cardId).name}は、${how}トラッシュに置かれた。`)

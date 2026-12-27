@@ -28,7 +28,7 @@ export type MoveCardsCommon = {
     lastMovedOnly?: true
     fromEvent?: true
     done?: Runtime<string[]>
-    doneFrom?: Runtime<("hand" | "trash" | "revealed" | "deck" | "fieldMagic" | "tegamoto")[]> // 内部用。done と同じ並びの出所（alsoFrom で手札/手元が混ざる破棄の通知分け。#2196）
+    doneFrom?: Runtime<("hand" | "trash" | "revealed" | "deck" | "fieldMagic" | "tegamoto" | "burst")[]> // 内部用。done と同じ並びの出所（alsoFrom で手札/手元が混ざる破棄の通知分け。#2196）
     asked?: Runtime<true>
     alsoFromCandidateKeys?: Runtime<string[]> // 内部用。alsoFrom に手元を含む召喚の統一候補一覧（置き場名つき）の選択再開用（zone:index:cardId）
     keywordResolvedRecord?: Runtime<KeywordResolvedRecord> // 内部用。【フレンド】【増食】の包みが付け、残りをトラッシュに置いた札と召喚した個体を revealRest／revealApplyOne が書く（§4.2 F）
@@ -45,8 +45,8 @@ export type MoveCardsSummonAction = MoveCardsCommon & MoveCardsCount & {
     // 候補は置き場名つきの同じ一覧で出す
     from: "trash" | "hand" | "revealed" | "deck" | "fieldMagic" | "tegamoto"
     orderBy?: never // 戻す順番を決める人は、オープンしたカードをデッキへ戻す枝だけ（下の MoveCardsOtherAction）
-    alsoFrom?: "trash" | "tegamoto"
-    pendingZone?: Runtime<"hand" | "trash" | "fieldMagic" | "tegamoto"> // 内部用。alsoFrom のゾーン決定後に付ける
+    alsoFrom?: "trash" | "tegamoto" | "burst" // burst＝発動中のバーストのカード自身も候補に含める（C-16。手札の候補と1回の同時召喚。pendingZone:"burst" の候補は発生源カード1枚だけ）
+    pendingZone?: Runtime<"hand" | "trash" | "fieldMagic" | "tegamoto" | "burst"> // 内部用。alsoFrom のゾーン決定後に付ける
     dest: "summon" | "summonOrPlace"
     slotPicked?: Runtime<(number | null)[]>
     slotAsking?: Runtime<true> // 内部用。枠の選択待ちからの再開（スキップ＝chosenCardIndex 無しを、最初の入口と区別する）
@@ -97,6 +97,7 @@ export type MoveCardsOtherAction = MoveCardsCommon & MoveCardsCount & {
     alsoFrom?: "trash" | "tegamoto"
     pendingZone?: Runtime<"hand" | "trash" | "fieldMagic" | "tegamoto">
     exact?: true
+    minCount?: number // upTo:true と併用して最小枚数を指定する（CB05-054-e1。0枚では払えない upTo）
     exColor?: Color
     downTo?: number
     handDiscardModApplied?: Runtime<true>

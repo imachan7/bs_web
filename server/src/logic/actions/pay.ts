@@ -28,7 +28,7 @@ import { canPayLife, lifeCostQuery, lifeLossAllowed } from "../lifeGate"
 import { normalLifeOf } from "../lifeCores"
 import { grandwalkerTakeableCores, matchingGrandwalkers } from "../../../../shared/rules/grandwalker"
 import { coreIntakeRefused } from "../../../../shared/rules/coreIntake"
-import { cardIsType, canDiscardHand, hasNexusEffectImmunity, instBaseCost, instColors, matchesTarget, noteHeldKeyword, bravesOf, hostsOf, refreshBlockedByRule, refreshByEffectDenial, battlers, timedPlayerRules, directAttackFilterOf, mustBeAttackTargetIds, ownBurstDiscardBlocked } from "../../../../shared/rules"
+import { instKind, cardIsType, canDiscardHand, hasNexusEffectImmunity, instBaseCost, instColors, matchesTarget, noteHeldKeyword, bravesOf, hostsOf, refreshBlockedByRule, refreshByEffectDenial, battlers, timedPlayerRules, directAttackFilterOf, mustBeAttackTargetIds, ownBurstDiscardBlocked } from "../../../../shared/rules"
 import { matchesDirectedAttackFilter } from "../../../../shared/block"
 import { budgetDestroyHasTarget, destroyCandidateCountForPay, destroyNexusCandidateCountForPay, ownSideDestroyCandidates, reviveLastDestroyedNexusBlockReason } from "./destroy"
 import { ownBraveCandidates, ownSideBounceCandidates, returnToDeckTopCandidateCountForPay, returnToHandCandidateCountForPay } from "./bounce"
@@ -87,6 +87,7 @@ import { canActivateBurstIgnoringConditionShared } from "../../../../shared/rule
 import { isImajinBrave } from "../../../../shared/rules/imajin"
 import { effectSources } from "../../../../shared/rules/level"
 import { destroyDenial } from "../../../../shared/rules/targetCandidates"
+import { minTrashReturnCountForSummon } from "../../../../shared/rules/presentHandAbility"
 import { isWaiting } from "../../../../shared/rules/waiting"
 import type { Board } from "../../../../shared/board"
 
@@ -331,6 +332,8 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     loseGame: () => true,
     // settleDerived：区切り自体はいつでも置ける（BS28-034/083 の pay の then に含む。判定表に無いと canPayResolve が偽になる）
     settleDerived: () => true,
+    // changeSwapInternal：【チェンジ】の「ことで」で pay.then の後ろに載せる入れ替え（CB06-055・CB04-048）
+    changeSwapInternal: () => true,
     // この効果発揮後の行き先なので、払えるかの判定には関わらない（COST_MODEL の A と B は効果の本体）
     redirectUsedMagic: (state, owner, _self, action) => {
         if (action.type !== "redirectUsedMagic") return false
@@ -592,7 +595,11 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         }
         if (action.costBudget !== undefined) return true
         // 戻らないスピリットは戻すコストの候補から外す（cantBounce）。この表はマジックの対象の有無にも使うので、相手を戻す形には掛けない
-        if (action.target === "self") return self !== null && battlers(state.players[owner]).some((s) => s.instanceId === self.instanceId) && bounceDenial(state, owner, self, "hand", true) === null
+        if (action.target === "self") {
+            if (self === null) return false
+            if (state.players[owner].field.nexuses.some((n) => n.instanceId === self.instanceId)) return true
+            return battlers(state.players[owner]).some((s) => s.instanceId === self.instanceId) && bounceDenial(state, owner, self, "hand", true) === null
+        }
         if (action.target === "selfBrave") return self !== null && (self.braveRefs?.length ?? 0) >= 1
         if (action.target === "ownBrave") return ownBraveCandidates(state, owner, self, action.filter).length >= (action.count ?? 1)
         // countCounter（PB13-02 の lastDestroyedCount 等）は数えた体数どおり戻せること。
@@ -773,7 +780,7 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         return (
             summonDenial(state, { pid: owner, cardId, from: "burst", cause: "effect", viaBurstAction: true, mayCombine: true }) === null &&
             !burstTenshoUnpayable(state, owner, card) &&
-            canPayFreeSummonSurcharge(state, owner, card, summonMinCores(state, owner, card), true, false, undefined, card.colors)
+            canPayFreeSummonSurcharge(state, owner, card, summonMinCores(state, owner, card), true, false, undefined, card.colors, undefined)
         )
     },
     resetSelfBurst: (state, owner, _self, action) => {
@@ -1096,7 +1103,7 @@ function coreCostVanishesSelf(
 function soulCoreToTrashTreatedAsPaid(state: GameState, owner: PlayerId, self: CardInstance | null, cost: EffectAction): boolean {
     if (cost.type !== "moveSoulCore" || cost.to !== "trash" || self === null) return false
     const card = getCard(self.cardId)
-    if (card.type !== "spirit") return false
+    if (instKind(self) !== "spirit") return false
     return timedPlayerRules(state, owner).some((r) => r.type === "treatSoulCorePaidToTrashForPid" && card.name.includes(r.nameContains))
 }
 
@@ -1223,6 +1230,27 @@ function judgePay(
     if (c.type === "takeGrandwalkerCores" && c.share === "one" && action.then.type === "useGrandwalkerSkill" && !skipThen) {
         const ok = grandwalkerSkillCandidates(state, owner, self, c, srcType).length > 0
         return { cost: c, reason: ok ? null : "【神技】を発揮できる創界神ネクサスがいない" }
+    }
+    // cost の moveCards(trash→hand, upTo+minCount) → then の summon(minusPerLastMoved)（CB05-054-e1）：
+    // 召喚コストを払える最小の戻し枚数を求め、対話時にそれ未満で打ち切れないよう minCount を引き上げる
+    if (
+        !skipThen &&
+        c.type === "moveCards" &&
+        c.from === "trash" &&
+        c.dest === "hand" &&
+        c.upTo === true &&
+        "minCount" in c &&
+        c.minCount !== undefined &&
+        action.then.type === "moveCards" &&
+        (action.then.dest === "summon" || action.then.dest === "summonOrPlace") &&
+        typeof action.then.pay === "object" &&
+        "minusPerLastMoved" in action.then.pay
+    ) {
+        const targetCardId = action.then.onlyCardIds?.[0] ?? self?.cardId
+        if (targetCardId === undefined) return { cost: c, reason: "条件を満たさない" }
+        const minNeeded = minTrashReturnCountForSummon(state, owner, targetCardId, c, action.then)
+        if (minNeeded === null) return { cost: c, reason: "召喚に必要なコアが足りません" }
+        return { cost: { ...c, minCount: Math.max(c.minCount, minNeeded) }, reason: null }
     }
     // cost の moveSoulCore(to:"instance") でソウルコアを置いたスピリットに then の timedEffect(target:"lastTargets") を掛ける形（BS46-CP02-e2）
     if (

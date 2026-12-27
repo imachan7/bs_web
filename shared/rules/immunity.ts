@@ -6,7 +6,7 @@ import type { Board } from "../board"
 import { card } from "../cardDb"
 import { hostsForWhileCombined } from "./imajin"
 import { matchesFamilyFilter, spiritHasKeyword } from "./keywordState"
-import { battlers, currentLevel, effectSources, instHasColor, instIsCombined, instIsVanilla } from "./level"
+import { instKind, battlers, currentLevel, effectSources, instHasColor, instIsCombined, instIsVanilla } from "./level"
 import { entryActive } from "./effectStop"
 import { immunityGrantConditionMet } from "./immunityCondition"
 import { cardNameContains, matchesTarget } from "./targetFilter"
@@ -126,7 +126,7 @@ function hasImmunityAgainst(
                     : [source]
                 if (!selfTargets.some((t) => t.instanceId === inst.instanceId)) continue
             }
-            if (effect.target === "ownAll" && !(effect.kinds ?? ["spirit"]).includes(card(inst.cardId).type === "ultimate" ? "ultimate" : "spirit")) continue
+            if (effect.target === "ownAll" && !(effect.kinds ?? ["spirit"]).includes(instKind(inst) === "ultimate" ? "ultimate" : "spirit")) continue
             // familyFilter一致（配列＝OR。matchesFamilyFilterで判定） ‖ includeSelf指定時は発生源自身も対象
             // （BS05白亜の竜使いアルブス：自身は対象系統を持たないが対象に含む）
             if (effect.familyFilter !== undefined) {

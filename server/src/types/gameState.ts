@@ -6,7 +6,7 @@ import type { MonthDay } from "../../../shared/rules/dateRange"
 import { PlayerId, Phase, Color, CardType, Keyword, GameEvent, EndStepLock, DestroyContext, CardInstance, PlayerState, BattleState, TimedRecord, KourinThisTurnRecord, SummonThisTurnRecord } from "../type"
 
 // 合体スピリットが場を離れたとき、残さないブレイヴの行き先（合体していたスピリットと同じ領域）
-export type BraveLeaveDest = "trash" | "hand" | "deckTop" | "deckBottom" | "tegamoto" | { kind: "kourinOrigin"; hostInstanceId: string }
+export type BraveLeaveDest = "trash" | "hand" | "deckTop" | "deckBottom" | "tegamoto" | "excluded" | { kind: "kourinOrigin"; hostInstanceId: string }
 
 // ゲーム全体の状態（サーバーで一元管理）
 export interface GameState {
@@ -48,6 +48,7 @@ export interface GameState {
     // 分岐はリセット群より前でなければならない
     timedEffects: TimedRecord[] // 期間つき効果の記録（docs/design/TIMED_EFFECTS.md）。ターン終了・バトル終了で until に応じて消える
     endStepLocks: EndStepLock[] // エンドステップを数える封印（BS10-108 ルナティックシール）。**ターン終了でリセットしない**
+    effectHandBans?: { ownerPid: PlayerId; targetPid: PlayerId; rootEffectId: string; sourceType: CardType }[] // 解決中の効果が終わるまで相手の手札使用を禁じる記録（CB05-056-e2 Q23760）
     turnEndActions?: { ownerPid: PlayerId; action: EffectAction; sourceCardId?: string; atEndStep?: true; selfInstanceId?: string }[] // atTurnEnd（atEndStep の印つきはエンドステップで解決し、atTurnEnd の処理では飛ばす。selfInstanceId があれば生存中のその個体を self として解決し、離れていたら空振り）
     battleEndActions?: { ownerPid: PlayerId; action: EffectAction; sourceCardId?: string; selfInstanceId?: string; onlyIfBlocked?: true; grantSource?: { instanceId: string; effectId: string }; deferredKey?: string }[] // atBattleEnd の予約。バトル終了時の段（resolveBattleEndActions）が解決して空にする（BS24-103）。deferredKey＝発生源個体と効果エントリの組。バトル途中で参加者のカードが変わったときの集め直し（#2245）で、宣言時に予約済みのものを二重に出さないために使う
     battleResolveActions?: { ownerPid: PlayerId; action: EffectAction; sourceCardId?: string; deferredKey?: string }[] // atBattleResolve の予約。バトル解決の先頭（resolveBattleResolveActions）が解決して空にする。バトル解決を待たずにバトルが終わったときは clearBattle が捨てる（BS25-X05）
@@ -281,6 +282,7 @@ export interface GameState {
     lastDrawn?: Record<string, number> // 枠ごとの直前のドローで引いた枚数（logic/record.ts）
     lastTargets?: Record<string, string[]>
     lastSummoned?: Record<string, string[]> // 枠ごとの直前に効果で召喚した個体の instanceId（logic/record.ts。kourinByEffect target:"lastSummoned" が読む。BS41-CP08）
+    lastBurstSummoned?: Record<string, string> // 枠ごとの、同じ効果で召喚した発動中バーストのカード自身の instanceId（C-16。takeGrandwalkerCores to:"lastSummonedBurstSelf" が読む）
     deferredMilled?: Record<string, { pid: PlayerId; cardIds: string[]; byOpponent: boolean; sourceType?: CardType; extraSourceTypes?: CardType[] }> // 枠ごとの、deferMilledTriggers で後回しにした『デッキから破棄されたとき』の対象（logic/record.ts。resolveDeferredMilled が読んで消す）
     enemyExhaustNotifiedPid?: PlayerId // opponentSpiritExhaustedByOwnSpiritEffect をその効果の持ち主についてすでに発火したか（効果1回の解決につき1回の印。選択待ちをまたいでも1回に数えるため ActionCtx でなく state に置く。一番外側の効果を解決し終えた時点で消す）
     coresEmptiedNotifiedPid?: PlayerId // opponentSpiritCoresEmptied の同じ印

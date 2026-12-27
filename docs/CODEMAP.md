@@ -17,9 +17,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `blockPayCost`（fn）：このアタッカーをブロックするのに払うコスト（制約 blockPayCost の合計）。
 - `blockReserveToTrashCount`（fn）：このアタッカーをブロックするのにトラッシュへ置くリザーブのコアの数（制約 blockReserveToTrash の合計）
 - `blockFieldCoreTollCount`（fn）：blockCost fieldCoreToTrash（BS25-015）の合計個数。ブロックの追加コストなので、義務ブロックの判定でも
-- `blockDestroyTolls`（fn）：blockCost destroyOwnSpirit の「破壊1体ぶん」を、記録の count だけ並べたもの。発生源ごとに別の破壊として1体ずつ払う
-- `blockDestroyCostOf`（fn）
-- `blockDestroyCandidates`（fn）：blockCost destroyOwnSpirit で破壊できるスピリット。破壊はアタッカー側の効果なので、【装甲】などで効果を受けない個体は選べず、
+- `BlockDestroyToll`（型）：ブロック時の「自分のスピリット1体破壊」の1体ぶんの明細（期間つき timedContent blockCost destroyOwnSpirit と
+- `blockDestroyTolls`（fn）：blockCost destroyOwnSpirit／常在制約 blockDestroyOwnSpirit の「破壊1体ぶん」を count だけ並べたもの。
+- `blockDestroyCostOf`（fn）：破壊コストの明細から combinedOnly / includeUltimates を読む
+- `blockDestroyCandidates`（fn）：blockCost destroyOwnSpirit／blockDestroyOwnSpirit で破壊できるスピリット。破壊はアタッカー側の効果なので、【装甲】などで効果を受けな…
 - `blockHeavyExhaustTolls`（fn）：blockCost heavyExhaustOwnSpirit の「重疲労1体ぶん」を、記録の count だけ並べたもの（destroyOwnSpirit と同じ形。BS42-0…
 - `blockHeavyExhaustRequired`（fn）
 - `blockHeavyExhaustCandidates`（fn）：blockCost heavyExhaustOwnSpirit で重疲労させられるスピリット。ブロックするスピリット自身は除き、
@@ -540,6 +541,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `exhaustCauseActor`（fn）：原因から疲労イベント・判定が読む実行者と発生源種別を取り出す
 - `spiritExhaustDenial`（fn）：スピリット／アルティメット／ブレイヴの疲労禁止判定（盤面のみで完結する共通部）
 - `exhaustBoardResistance`（fn）：効果による疲労が盤面耐性（装甲系統・効果耐性・対象にならない等）で防がれるなら理由を返す
+- `heavyExhaustConversionSource`（fn）：「自分の効果で疲労する相手のスピリットすべてを、重疲労させる」（BSC32-003。Q12224〜Q12228）の置換元。
 
 ## shared/rules/filterNormalize.ts
 
@@ -772,6 +774,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `instEffectsSuppressed`（fn）：この個体が「持つ効果すべてを発揮しない」状態か。判定軸は2つ:
 - `instNonContinuousEffectsSuppressed`（fn）：この個体が「誘発・起動・Uトリガーだけを発揮しない」状態か（TimedContent effectsDisabled の exceptContinuous：BS28-082）。
 - `battlers`（fn）：「効果の発生源」をすべて返す器。**フィールドに実在する発生源＋実在しないが効果を出す発生源**の両方を返す。
+- `instKind`（fn）：場の個体の種別を読む唯一の入口（#2125 C-8 の前段）。
 - `effectSources`（fn）
 - `nexusEffectsStopped`（fn）：場のネクサス1つの効果が止められているか。常在効果は effectSources が外すが、誘発・ステップ効果は
 - `nexusEffectsDisabledFor`（fn）
@@ -872,6 +875,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `attackInsteadDenial`（fn）：公式にこの枠の条件を定めた記録は無い。アタック宣言のかわりに使うので、アタックを宣言できない個体には使わせない読み（2026-12-04 実装役。要確認）。
 - `onstageSubstituteOptions`（fn）：【オンステージ】の戻しを疲労で代えられる発生源（globalConstraint "onstageReturnSubstitute"。BSC18-039-1・BSC23-X02-2…
+- `armorShinkaSubstituteSources`（fn）：【アーマー進化】の「自分のスピリット1体を手札に戻す」を疲労で代えられる発生源（globalConstraint "armorShinkaReturnSubstitute"。CB0…
 - `onstageSubstituteSource`（fn）
 
 ## shared/rules/oppReservePay.ts
@@ -910,6 +914,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## shared/rules/presentHandAbility.ts
 
+- `returnSummonAffordability`（fn）：「自分のスピリットを手札に戻して召喚する」（【アーマー進化】・【ジョグレス進化】等）について、
+- `minTrashReturnCountForSummon`（fn）：「トラッシュの〜を N 枚まで手札に戻すことで、戻した枚数×K コスト軽減して召喚する」（CB05-054-e1）について、
 - `presentHandAbilityDenial`（fn）
 
 ## shared/rules/regulation.ts
@@ -992,6 +998,13 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `nextStep`（fn）：現在の状態から、次に進むべきステップを返す（エンドステップの次は null）。
 - `stepOrderIndex`（fn）：画面の通知キュー等でステップの前後比較に使う順番値
 
+## shared/rules/summonCostAll.ts
+
+- `SummonCostAllOption`（型）
+- `summonCostAllOptions`（fn）：手札の cardData を召喚するときに選べる「pay コストで召喚コストすべてを支払う」の一覧。
+- `summonCostAllPayment`（fn）：選んだ pay で召喚コストすべてを支払えるなら、実際に払う額（＝pay そのもの。余分コストは
+- `noteSummonCostAllCoverage`（fn）：選んだ pay の発生源エントリを発火として記録する（通常召喚の入口から呼ぶ）
+
 ## shared/rules/summonExhaustChoice.ts
 
 - `SummonExhaustChoice`（型）
@@ -1060,7 +1073,12 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## shared/rules/summonSuppression.ts
 
+- `SummonSuppressionStage`（型）
+- `SummonSuppressionContext`（型）
+- `suppressionContextFromEffect`（fn）
 - `suppressesOpponentSpiritsDuringSummon`（fn）
+- `fieldSuppressesOpponentSpirits`（fn）：場の発生源型（D-3・プロデューサーリリ）がこの召喚に対して相手スピリットの効果を止めているか
+- `hasFieldHandBanForKeyword`（fn）：場の発生源が、このキーワード効果の解決中に相手の手札使用を禁じているか（CB05-056-e2 Q23760）
 - `isOpponentSpiritSuppressedDuringSummon`（fn）：summonerPid が cardData を召喚する手続き中、sourceOwnerPid の source が効果を失う相手スピリットか
 
 ## shared/rules/summonToll.ts
@@ -1424,6 +1442,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `drawDoubleMultiplier`（fn）：効果ドロー倍化：owner のフィールドにレベル有効かつ phaseTurn 一致の kind:"drawDouble" があれば2を返す（複数あっても2倍まで）。
 - `drawEffectBonusFor`（fn）：効果ドロー加算（kind:"drawEffectBonus"。BS42-020-2・Q6709）：
 - `drawDoubleCostSource`（fn）：drawDouble の払い（BS24-094「このネクサスを疲労させることで」）：ドローの直前に持ち主が払うかを聞く。
+- `pruneEffectHandBans`（fn）：効果解決とその派生効果の完了後に、終了済みの effectHandBans を片付ける（CB05-056-e2 Q23760）
 - `resolveAction`（fn）
 
 ## server/src/logic/GameEngine.ts
@@ -1557,7 +1576,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `ownSideBounceCandidates`（fn）：side:"own"（return の to:"hand"／"deckTop" の自分側対象）の候補列挙。ハンドラ本体とpayの判定表
 - `returnToHandCandidateCountForPay`（fn）：ponytail: self相対フィルタ（maxBp:"selfBp"等）は解決せずに比べる。pay で使うカードが出たら normalizeFilter を通す
-- `returnToDeckTopCandidateCountForPay`（fn）：pay の判定表（return の to:"deckTop"／"deckBottom"）が使う候補数
+- `returnToDeckTopCandidateCountForPay`（fn）：pay の判定表（return の to:"deckTop"／"deckBottom"／"deckTopOrBottom"）が使う候補数
 - `ownBraveCandidates`（fn）：自分の合体スピリットのブレイヴのうち絞り込みに合うもの（host と組で返す）。pay の候補判定と共用（BS26-025・BS26-X08-3）
 - `opponentBraveHosts`（fn）：opponentBrave のホスト列挙。hostKinds 省略時はスピリットだけ（destroyBrave と同形。
 - `returnWaitingSpiritToHand`（fn）：破壊待機中の発生源を手札に戻す（reviveOnDestroy の cost.returnSelfToHand。同時破壊の発生源。Q2814）。
@@ -1779,7 +1798,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `MagicFreeUseCandidate`（型）
 - `magicFreeUseCandidates`（fn）：手札/手元からコストを支払わずに使用できるマジックカードの候補（pay.ts の成立判定と共用）
 
-## server/src/logic/actions/timedEffect.ts
+## server/src/logic/actions/timedEffectCombo.ts
 
 - `isAllowedRuleCounter`（fn）
 - `timedEffectComboError`（fn）：ハンドラの振り分け（placeTimedEffect と各 place* の入口）が受けられない duration・target・all・side と
@@ -2123,6 +2142,15 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `hasIndestructibleConstraint`（fn）：kind:"constraint" の indestructible（「このスピリットは破壊されない」。相手の効果に限らない）
 - `DestroyDenialQuery`（型）
 - `destroyDenial`（fn）：破壊を止める理由（ログ用）。止められないなら null。スピリットに効く禁止は bpCompare だけ
+
+## server/src/logic/destroyedExcluded.ts
+
+- `DestroyedVanishedKind`（型）
+- `DestroyedExcludedSource`（型）
+- `destroyedVanishedExcludedSources`（fn）：ownerPid の kind の個体が消滅/破壊されてトラッシュに置かれる場面で、
+- `destroyedVanishedDestination`（fn）：消滅/破壊の確定（removal.ts）で、ホスト本体と合体ブレイヴの行き先が除外になるか。
+- `placeCardsExcludedByDestroyedVanished`（fn）：消滅/破壊の確定でトラッシュに置かれるはずだったカードを除外置き場へ置き、
+- `onExcludedByDestroyedVanishedInternalHandler`（const）
 
 ## server/src/logic/effectCounters.ts
 
@@ -2532,6 +2560,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/keywords/keywordSummonPayRewrite.ts
 
 - `askKeywordSummonPayRewrite`（fn）：書き換えを聞くべき場面なら確認を出して true（呼び出し側は解決を止める）。
+- `shinkaPayRewrite`（fn）：手札からの【進化】/【超進化】無償召喚を書き換える対象なら { key, rewritten } を返す（CB07-048）
 
 ## server/src/logic/keywords/keywordSummonReport.ts
 
@@ -2616,7 +2645,9 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `ONSTAGE_SUBSTITUTE_REST`（const）：選択肢ラベル。再開ハンドラと共有する（転召の TENSHO_SUBSTITUTE_* と同じ形）
 - `ONSTAGE_SUBSTITUTE_REST_SUBJECT`（const）
 - `ONSTAGE_SUBSTITUTE_RETURN`（const）
+- `ARMOR_SHINKA_SUBSTITUTE_RETURN`（const）
 - `tryOnstageSubstitute`（fn）：【オンステージ】の起動能力の解決入口（doActivateAbility から）。
+- `tryArmorShinkaSubstitute`（fn）：【アーマー進化】の「自分のスピリット1体を手札に戻す」を疲労で代える入口（doUseHandAbility から。CB05-056-e3 Q23761）。
 
 ## server/src/logic/keywords/openedBy.ts
 
@@ -3004,6 +3035,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `lastTargetsOf`（fn）
 - `recordSummoned`（fn）：直前に効果で召喚した個体（instanceId。kourinByEffect target:"lastSummoned" 用。BS41-CP08）
 - `lastSummonedOf`（fn）
+- `recordBurstSummoned`（fn）：同じ効果で召喚した発動中バーストのカード自身（C-16）。召喚しなかった効果では記録が無い
+- `lastBurstSummonedOf`（fn）
+- `recordSummonedBatch`（fn）：同時召喚した全員を lastSummoned に残す（C-16。配置だけの個体は召喚ではないので除く）
+- `clearEffectRecords`（fn）：効果が解決しきったときに、直前効果の記録をまとめて消す（枠の無い効果どうしで読み合わないため）
 - `recordLifeLost`（fn）
 - `recordDeferredMilled`（fn）：deferMilledTriggers（SD39-X01 Q16872）：破棄されたカード自身の効果を後続アクションまで後回しにする記録
 - `takeDeferredMilled`（fn）
@@ -3183,6 +3218,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `ExhaustPreventCause`（型）：疲労させる効果の発生源（確認をまたいで再開するときも入口の耐性判定に同じ情報が要る。#1641）
 - `preventExhaustByPay`（fn）：true＝この疲労は呼び出し元では進めない（防いだ、または答えが出るまで保留した）。
 
+## server/src/logic/state/profileAs.ts
+
+- `applyProfileAsGrant`（fn）
+
 ## server/src/logic/state/vanishSave.ts
 
 - `vanishSaveApplicable`（fn）：この個体へのこの除去に効く vanishSaveByPay（この除去で維持コアを割り、払えるもの）。removeCores アクションの確認に使う
@@ -3219,7 +3258,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `startSummonBatch`（fn）：効果で複数体を同時に召喚するあいだは、召喚時効果を後回しにする（RESUME_STACK §6.2）
 - `deployWithSummonBatch`（fn）：まとめて召喚している途中に、効果で同時に配置した創界神ネクサス。配置の誘発を全員が出そろうまで待たせ、同時に召喚したカードでは《神託》で置けないようにする（Q626）
 - `fireOracleOnSummon`（fn）：召喚の誘発を起こさない召喚（noSummonEffects・tensho:"asIfDone"）でも、《神託》は召喚時効果ではないので発揮する
-- `flushSummonBatch`（fn）：全員を場に出し終えたら、それぞれの召喚時効果をターンプレイヤーが選んだ順に発揮する。
+- `flushSummonBatch`（fn）：全員を場に出し終えたら召喚時効果をターンプレイヤーが選んだ順に発揮する。2体以上なら《神託》はここで1回だけ集める（Q627）
 - `resolveSummonBatchSequences`（fn）
 - `countSummonThisTurn`（fn）：このターンの召喚回数を1つ進め、その召喚が何回目かを返す（BS31-091-1。スピリット・アルティメット・
 - `fireSummonSequence`（fn）
@@ -3326,6 +3365,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/targetNegate.ts
 
+- `opponentSpiritExhaustCandidates`（fn）：pay.kind:"opponentSpirit" の候補：カード名 excludeName 以外の、回復状態で疲労させられる相手のスピリット。
+- `payOpponentSpiritExhaust`（fn）：pay.kind:"opponentSpirit" の支払い実行。コストとして疲労させるが、発生源自身の効果のコストなので
 - `tryPayableTargetNegate`（fn）：コスト払い耐性（手札破棄／自身疲労）の適用判定。対話中は事前に聞いた答え（state.payNegateDecision）を読むだけ
 - `askTargetNegateIfNeeded`（fn）：対話中に守る側へ「コストを払って効果を受けないか」を聞く。聞いて中断したら true
 
@@ -3630,6 +3671,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `SummonedFrom`（型）
 - `SummonThisTurnRecord`（型）：このターンに召喚したカード1枚の記録（#1812）。場を離れても残るので、
 - `KourinThisTurnRecord`（型）：このターンに《煌臨》で重ねたカード1枚の記録（#1914）。重ねた時点で積み、
+- `ProfileAs`（型）：まるごと置き換え（kind:"profileAsGrant"。BSC32-027 ライラ・エイプリル Lv2）の写し。
 - `CardInstance`（型）：盤面インスタンス（可変）。data.md 6.2 に対応
 - `WaitingState`（型）：kind は「何を待っているか」。destroy・vanish（維持コア割れ）はトラッシュ、return は to の場所へ移る。
 - `DerivedDestroy`（型）：効果の中で待機に入った破壊・消滅が、効果の出口（derivedSettle）で列を集めるために持つ控え。effectId は出口で集めたら消す

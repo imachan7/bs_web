@@ -44,7 +44,8 @@ for f in sys.argv[1:]:
         if "足りない部品：" not in impl and not re.search(r"\*\*[A-Z]+\d*-", impl):
             for w in dict.fromkeys(re.findall(r"[A-Za-z][A-Za-z0-9]{3,}", " ".join(re.findall(r"`([^`]*)`", impl)))):
                 if w not in names: ghost += 1; print(f"❌ {m[1]} {card} 実在しない部品名：{w}")
-        q = re.match(r"[^「]{0,12}「(.+?)」(?=[：:（(]|$|は|が)", cols[0])
+        # 引用の中の「カード名」が…」で切らないよう、読みとの境目（」：）を先に探す
+        q = re.match(r"[^「]{0,12}「(.+?)」(?=[：:（(])", cols[0]) or re.match(r"[^「]{0,12}「(.+?)」(?=$|は|が)", cols[0])
         if q:
             text = norm(effect.get(card, ""))
             parts = [p for p in re.split(r"…|〜|\.\.\.", q[1]) if len(norm(p)) > 3]

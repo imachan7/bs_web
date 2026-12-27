@@ -203,7 +203,7 @@ export function validateTrashSummon(state: GameState, pid: PlayerId, trashIndex:
     if (payError) {
         return payError === "コアが足りません"? `コアが足りません（コスト+置くコアで${cost - soulDiscount + maintain}個必要）`: payError
     }
-    const toll = summonVoidToll(state, card, pid)
+    const toll = summonVoidToll(state, card, pid, undefined)
     if (toll > 0) {
         const fromField = (opts.paySources?? []).reduce((sum, src) => sum + src.count, 0)
         if (player.reserve - Math.max(0, cost - soulDiscount + maintain - fromField) < toll) return `リザーブのコアが足りず、ボイドに${toll}個置けません`
@@ -355,7 +355,7 @@ export function doTrashSummon(state: GameState, pid: PlayerId, action: Extract<G
     if (taken === null) return "トラッシュにカードがありません"
     const paidWithSoulCore = !isFree && (opts.paySoulCoreFromReserve === true || opts.paySources?.some((src) => src.includeSoulCore === true))
     const soulDiscount = isFree ? 0 : summonSoulCoreDiscount(state, pid, card, cost, paidWithSoulCore === true)
-    payVoidToll(state, pid, card)
+    payVoidToll(state, pid, card, undefined)
     const { placedFromField, soulTrashed } = payCostWithSoul(state, pid, cost - soulDiscount, opts.paySources, maintain, isFree ? false : opts.paySoulCoreFromReserve)
     if (!paySummonLifeToll(state, pid, card.cardId, { from: "trash", cause: "normal" })) return null
     paySummonConditionIgnoreByExhaust(state, pid, card, "trash", opts.conditionExhaustSourceId)()

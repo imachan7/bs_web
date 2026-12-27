@@ -208,6 +208,23 @@ const RULES: RuleDef[] = [
         },
     },
     {
+        name: "summon-cost-all-for",
+        label: "「Nコストで召喚コストすべてを支払う」は summonCostAllFor（pay=N・対象名の完全一致）",
+        pattern: /(\d+)コストで召喚コストすべて/,
+        check: (_block, sentence, entries) => {
+            const pay = Number(sentence.match(/(\d+)コストで召喚コストすべて/)![1])
+            const names = [...sentence.matchAll(/\[([^\]\n]{2,})\]/g)].map((m) => m[1]!)
+            const hit = entries.find((e) => e.kind === "summonCostAllFor")
+            if (!hit) return { entryId: entries[0]?.id ?? "?", detail: `summonCostAllFor のエントリが無い` }
+            const rec = hit as unknown as Record<string, unknown>
+            if (rec.pay !== pay) return { entryId: hit.id, detail: `summonCostAllFor.pay が文の${pay}と違う（${String(rec.pay)}）` }
+            if (names.length > 0 && !names.includes(rec.cardName as string)) {
+                return { entryId: hit.id, detail: `summonCostAllFor.cardName が文の対象名と違う（${String(rec.cardName)}）` }
+            }
+            return null
+        },
+    },
+    {
         name: "exact-card-name",
         label: "角括弧 [カード名] の完全一致指定に nameIncludes を使っていないか",
         pattern: /\[([^\]\n]{2,})\]/,
@@ -355,6 +372,8 @@ const RULES: RuleDef[] = [
                 if (wantsReveal) {
                     const opens = collectNodes(e, (n) => n.type === "revealOpen")
                     const wrappedAsOptional =
+                        // if optional:true で包んだオープン（BSC32-007-1：破棄と同時だが任意）も任意として扱う
+                        collectNodes(e, (n) => n.type === "if" && n.optional === true && collectNodes(n.then, (x) => x.type === "revealOpen").length > 0).length > 0 ||
                         collectNodes(e, (n) => n.type === "pay" && (n.cost as Record<string, unknown> | undefined)?.type === "revealOpen").length > 0 ||
                         collectNodes(
                             e,
@@ -608,14 +627,14 @@ const RULES: RuleDef[] = [
     },
     {
         name: "after-effect-settle",
-        label: "「（破壊・戻す・コア除去）。この効果発揮後、〜」のデータに settleDerived があるか（無いと、破壊時効果などより先に後半が起きる。CONFIRMED_RULES「この効果発揮後」）",
+        label: "「（破壊・戻す・コア除去・召喚）。この効果発揮後、〜」のデータに settleDerived があるか（無いと、破壊時効果などより先に後半が起きる。CONFIRMED_RULES「この効果発揮後」）",
         pattern: /^この効果発揮後、/,
         check: (_block, _sentence, entries) => {
             for (const e of entries) {
                 // 同じ節に結びつくほかの効果（起動・貸与の誘発）は対象外。【チェンジ】・thenPay・割り込みは、区切りを部品が持つ
                 if (!["burst", "magic", "handActivated", "handBurstEffect"].includes(String(e.kind))) continue
                 if (e.thenPay !== undefined || e.timing === "onOpponentMagicUse") continue
-                const moves = collectNodes(e, (n) => (n.type === "destroy" || n.type === "return" || n.type === "removeCores") && n.target !== "self" && n.side !== "own")
+                const moves = collectNodes(e, (n) => (n.type === "destroy" || n.type === "return" || n.type === "removeCores" || (n.type === "moveCards" && n.dest === "summon")) && n.target !== "self" && n.side !== "own")
                 const settles = collectNodes(e, (n) => n.type === "settleDerived" || n.type === "change")
                 if (moves.length > 0 && settles.length === 0) return { entryId: e.id, detail: "「この効果発揮後」の前に settleDerived が無い" }
             }

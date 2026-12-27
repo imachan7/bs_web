@@ -1,4 +1,5 @@
 // 効果の定義のうち、場にある間ずっと効く継続効果と付与（〜Grant・〜As・抑制など）
+import type { ProfileAs } from "./cardInstance"
 import type { AuraCondition, AuraCounter, AuraDef, CardPick, CardType, Color, ConstraintDef, EffectAction, EffectCounter, EffectPay, FamilyFilter, GlobalConstraintDef, GrandwalkerPick, GrantableKeyword, Keyword, LevelDef, Phase, ResolvedTargetFilter, SymbolMark, TargetFilter, TriggerEvent, WhileCombined } from "../type"
 import type { EffectDef } from "./effectDef"
 import type { MoveKourinOriginAction } from "./kourinOrigin"
@@ -254,13 +255,26 @@ export type EffectDefContinuous =
           oncePerTurn?: true // ターンに1回（個体ごと）。払って防いだときだけ消費する
           target?: "self" // 発生源自身が対象になるときだけ
       }
-    | {
+    | ({
           id: string
-          kind: "targetNegateByExhaust" // 持ち主のスピリットが、相手の効果の対象になるとき、回復状態の発生源自身を疲労させることでその効果を受けない（BS39-RV019）
-          // 払うかは対象1体ごとに守る側へ確認する（askPayToNegateIfNeeded）。probing（候補列挙）では払わない＝対象にはなる。非対話（テスト・自動解決）だけ払える限り自動で払う
+          kind: "targetNegateByExhaust" // 発生源自身が相手の効果の対象になるとき、疲労のコストを払ってその効果を受けない
+          // 払うかは対象1体ごとに守る側へ確認する（askTargetNegateIfNeeded）。probing（候補列挙）では払わない＝対象にはなる。非対話（テスト・自動解決）だけ払える限り自動で払う
           levels: number[] | null
           target: "self" // 省略不可（発生源自身が対象になるときだけ）
-      }
+      } & (
+          // 回復状態の発生源自身を疲労させる（BS39-RV019）。発生源の種別は問わない
+          | {
+                pay: { kind: "self" }
+                bySourceTypes?: never
+            }
+          // カード名 excludeName 以外の相手のスピリット1体を疲労させる（BSC32-003。Q12229）。
+          // 対象になる効果の発生源種別（スピリット/マジック）の絞りは必須。疲労させた相手は
+          // opponentSpiritExhaustBecomesHeavy があれば重疲労する
+          | {
+                pay: { kind: "opponentSpirit"; excludeName: string }
+                bySourceTypes: CardType[]
+            }
+      ))
     | {
           id: string
           kind: "targetNegateByTegamotoToHand" // 発生源自身が相手の効果を受けるとき、自分の手元の指定系統カードを手札に戻すことでその効果を受けない（F47-10。BS47-045。Q7598-Q7603）
@@ -1072,6 +1086,17 @@ export type EffectDefContinuous =
           lentOnly?: boolean
           phaseTurn?: { phase?: Phase; turn: "own" | "opponent" | "both" } // 指定時はその時間帯だけ（phase省略＝そのターンの間ずっと。BS28-015・BS36-070）
           condition?: { selfHasSoulCore: true } // 発生源自身に[ソウルコア]が置かれている間だけ（BS36-070。entryActive が判定）
+      }
+    | {
+          id: string
+          kind: "profileAsGrant"
+          // 対象すべてを、効果を発揮せず profile のスピリットとして扱う（BSC32-027 Lv2・C-8）。
+          // profile の欄は全部必須。効果無効は spiritEffectsDisabledGrant と同じ目印に乗せる
+          levels: number[] | null
+          target: "opponentAll"
+          kinds: ["spirit", "ultimate"]
+          profile: ProfileAs
+          effectsDisabled: true
       }
     | {
           id: string

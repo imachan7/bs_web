@@ -39,7 +39,7 @@ export function tryBraveFreeSummon(state: GameState, pid: PlayerId, action: Summ
     if (summonDenial(state, { pid, cardId, from: "hand", cause: "effect", braveTargetInstanceId: action.braveTargetInstanceId }) !== null) return undefined
     const maintain = action.braveTargetInstanceId !== undefined ? 0 : summonMinCores(state, pid, card)
     player.reserve -= 1
-    const affordable = player.reserve >= maintain && canPayFreeSummonSurcharge(state, pid, card, maintain, false, false, undefined, instColors(source))
+    const affordable = player.reserve >= maintain && canPayFreeSummonSurcharge(state, pid, card, maintain, false, false, undefined, instColors(source), undefined)
     player.reserve += 1
     if (!affordable) return undefined
 

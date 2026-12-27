@@ -130,15 +130,22 @@ for (const f of files) {
         `export const cards = [\n${body.join(",\n")}\n] satisfies CardDataSource[]\n`)
 }
 
+// 型の間違いの説明を省略なしで書き出す指定（--noErrorTruncation）は付けない。型が大きいので、間違いがあると何時間も終わらず、
+// 「時間切れ＝未確認」のまま21枚の書き間違いが通りかけた（2026-12-27 CB06）。それでも終わらないときは落とす
+const TIME_LIMIT_MS = 8 * 60_000
+
 let out = ""
 try {
     execFileSync(join(root, "node_modules/.bin/tsc"), [
         "--ignoreConfig", "--noEmit", "--pretty", "false", "--strict", "--exactOptionalPropertyTypes", "--skipLibCheck",
         "--target", "esnext", "--module", "nodenext", "--allowImportingTsExtensions", "--types", "node",
-        "--noErrorTruncation",
         ...[...lines.keys()].map(n => join(tmp, n)),
-    ], { encoding: "utf8", maxBuffer: 256 * 1024 * 1024 })
+    ], { encoding: "utf8", maxBuffer: 256 * 1024 * 1024, timeout: TIME_LIMIT_MS, killSignal: "SIGKILL" })
 } catch (e: any) {
+    if (e.code === "ETIMEDOUT" || e.signal === "SIGKILL") {
+        console.error(`❌ 型検査が${TIME_LIMIT_MS / 60000}分で終わらない（${scope}）。どこかのカードが型に大きく合っていない疑い。ファイルを指定して絞り込む`)
+        process.exit(1)
+    }
     out = String(e.stdout ?? "") + String(e.stderr ?? "")
     if (!/error TS\d+/.test(out)) { console.error(out); process.exit(2) }
 } finally {

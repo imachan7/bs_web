@@ -61,6 +61,30 @@ export function onstageSubstituteOptions(
     return out
 }
 
+// 【アーマー進化】の「自分のスピリット1体を手札に戻す」を疲労で代えられる発生源（globalConstraint "armorShinkaReturnSubstitute"。CB05-056-e3 Q23761）。
+// 自分のスピリットが0体でも使える。同じカード名の重複は先頭の1つにまとめる
+export function armorShinkaSubstituteSources(board: Board, pid: PlayerId): CardInstance[] {
+    const out: CardInstance[] = []
+    const seen = new Set<string>()
+    for (const inst of effectSources(board, pid)) {
+        if (inst.isRested) continue
+        const level = currentLevel(inst).level
+        for (const effect of card(inst.cardId).effects) {
+            if (effect.kind !== "globalConstraint") continue
+            if (effect.constraint.type !== "armorShinkaReturnSubstitute") continue
+            if (!entryActive(board, pid, inst, effect, level)) continue
+            if (effect.phase !== undefined && board.phase !== effect.phase) continue
+            if (effect.turn !== undefined && effect.turn !== "both" && (effect.turn === "own") !== (pid === board.turnPlayer)) continue
+            noteCoverage(effect, "globalConstraint")
+            const key = `${card(inst.cardId).type}:${card(inst.cardId).name}`
+            if (seen.has(key)) continue
+            seen.add(key)
+            out.push(inst)
+        }
+    }
+    return out
+}
+
 export function onstageSubstituteSource(board: Board, pid: PlayerId): CardInstance | undefined {
     for (const inst of effectSources(board, pid)) {
         if (inst.isRested) continue

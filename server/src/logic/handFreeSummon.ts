@@ -1,5 +1,5 @@
 // 手札のカード自身が誘発してコストを支払わずに召喚できる効果（kind:"freeSummonFromHand"）の監視
-import { cardNameIs, handCardBanned, hostsOf, magicEffectsOf, matchesTarget, zoneSpiritEffectsDisabled } from "../../../shared/rules"
+import { instKind, cardNameIs, handCardBanned, hostsOf, magicEffectsOf, matchesTarget, zoneSpiritEffectsDisabled } from "../../../shared/rules"
 import { hasMagicRestriction } from "../../../shared/cost"
 import { bounceDenial as sharedBounceDenial } from "../../../shared/rules/bounceGate"
 import { trashCardEffectsDisabled } from "../../../shared/rules/constraints"
@@ -38,7 +38,9 @@ function effectPayPhrase(pay: EffectPay): string {
     if (pay === "cost") return "コストを支払って"
     if (pay === "fieldCoresOnly") return "フィールドのコアだけでコストを支払って"
     if ("fixed" in pay) return `${pay.fixed}コスト支払って`
+    if ("allFor" in pay) return `${pay.allFor}コストで召喚コストすべてを支払って`
     if ("fromGrandwalker" in pay) return `創界神ネクサスから${pay.fromGrandwalker.count}コストをボイドに支払って`
+    if ("minusPerLastMoved" in pay) return `戻した枚数×-${pay.minusPerLastMoved}コストで`
     return `コスト${pay.as}として`
 }
 
@@ -61,15 +63,16 @@ function canPayHandSummon(
     pay: EffectPay,
     minMaintain: number,
 ): boolean {
-    if (!isEffectPayPaid(pay)) return canPayFreeSummonSurcharge(state, pid, card, minMaintain, false, false, undefined, card.colors)
+    if (!isEffectPayPaid(pay)) return canPayFreeSummonSurcharge(state, pid, card, minMaintain, false, false, undefined, card.colors, undefined)
     const origin = zone === "trash" ? "trash" : zone === "tegamoto" ? "tegamoto" : undefined
     const { cost } = resolveEffectPay(state, pid, card, pay, {
         fromHand: zone === "hand",
         ...(origin !== undefined ? { origin } : {}),
         effectSummon: true,
         effectSourceColors: card.colors,
+        summonSuppression: undefined,
     })
-    const need = cost + minMaintain + summonVoidToll(state, card, pid)
+    const need = cost + minMaintain + summonVoidToll(state, card, pid, undefined)
     return summonPayPlan(state, pid, need) !== null
 }
 
@@ -137,8 +140,8 @@ export function opponentVanishedByOwnEffectHandItems(
     if (sourceInstanceId === undefined) return []
     const oppPid = opponentOf(victimPid)
     const src = findBattler(state.players[oppPid], sourceInstanceId)
-    if (!src || getCard(src.cardId).type !== "spirit") return []
-    const vanishedType = getCard(vanished.cardId).type === "ultimate" ? "ultimate" : "spirit"
+    if (!src || instKind(src) !== "spirit") return []
+    const vanishedType = instKind(vanished) === "ultimate" ? "ultimate" : "spirit"
     const items: FieldEventExtraItem[] = []
     const seen: Record<string, number> = {}
     for (const cardId of state.players[oppPid].hand) {

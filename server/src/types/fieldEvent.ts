@@ -109,6 +109,7 @@ export const FIELD_EVENTS = [
     "ownGrandwalkerCoresRemovedByOpponent", // 自分の創界神ネクサスのコアが相手の効果でボイドに置かれたとき（G47-2・BS47-013。takeCoresFromGrandwalker から発火。selfOverride はその創界神ネクサス、eventCount はボイドに置かれたコア数）
     "beforeKeywordPay", // キーワード付き pay 効果のコスト実行直前に割り込む（相手陣営の発生源も拾う。self は発揮したスピリット。FC2-1b。CB02-057-4 Q12996・Q12997）
     "opponentSpiritLeftByOwnBurst", // G47-28（BS47-XX02 Lv2）：自分のバースト効果で相手のスピリット/アルティメットがフィールドを離れたとき（破壊・消滅・手札/デッキ戻し・除外。同時離脱グループにつき1回）
+    "opponentSpiritReturned", // 相手のスピリットが手札/デッキに戻ったとき（CB06-070）。発生源の絞り（source: { kind: "self" } | { kind: "ownSpirit" }）は必須。同じ効果で複数体戻しても1回
 ] as const
 export type FieldEvent = (typeof FIELD_EVENTS)[number]
 

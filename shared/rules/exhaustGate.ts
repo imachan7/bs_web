@@ -1,9 +1,13 @@
 // 疲労の判定（画面とサーバーの共用部）：「疲労しない」「効果で疲労しない」と盤面耐性を1か所に置く
 import type { CardInstance, CardType, Color, PlayerId } from "../../server/src/type"
 import type { Board } from "../board"
+import { card } from "../cardDb"
+import { noteCoverage } from "../coverage"
 import { hasGlobalConstraint } from "./constraints"
 import { braveKindRules } from "./braveKind"
-import { boardResistanceAgainst, isExhaustImmuneOnBoard } from "./resistance"
+import { entryActive } from "./effectStop"
+import { instKind, currentLevel, effectSources, instColors } from "./level"
+import { boardResistanceAgainst, continuousEffectReaches, isExhaustImmuneOnBoard } from "./resistance"
 
 // 効果による疲労の発生源。色・種別が不明な経路（無色マジック等）も undefined を明示して書く
 export interface ExhaustEffectSource {
@@ -71,4 +75,41 @@ export function exhaustBoardResistance(board: Board, ownerPid: PlayerId, target:
         ...(s.sourceCardId !== undefined ? { sourceCardId: s.sourceCardId } : {}),
     })
     return resisted ? resisted.label : null
+}
+
+// 「自分の効果で疲労する相手のスピリットすべてを、重疲労させる」（BSC32-003。Q12224〜Q12228）の置換元。
+// 疲労の入口（exhaustSpirit）が1か所で聞く。重疲労化自体は発生源の効果なので、対象がその効果を受けない
+// （【重装甲：緑】持ちを緑以外の効果で疲労させた場合。Q12225）なら置換しない。
+// 原因は効果のほか、発生源自身の効果のコストとして相手を疲労させる場合（BSC32-003 Lv3 の払い方。Q12229）も含む。
+// 宣言（ブロック。Q12228）・ルール処理は含まない。既疲労は入口で止まるのでここへ来ない（Q12224）
+export function heavyExhaustConversionSource(
+    board: Board,
+    ownerPid: PlayerId,
+    target: CardInstance,
+    cause: ExhaustCause,
+): CardInstance | null {
+    if (instKind(target) !== "spirit") return null
+    const actorPid = cause.kind === "effect" ? cause.source.actorPid : cause.kind === "cost" ? cause.actorPid : null
+    if (actorPid === null || actorPid === ownerPid) return null
+    for (const source of effectSources(board, actorPid)) {
+        if (cause.kind === "cost" && cause.sourceInstanceId !== source.instanceId) continue
+        const level = currentLevel(source).level
+        for (const effect of card(source.cardId).effects) {
+            if (effect.kind !== "globalConstraint" || effect.constraint.type !== "opponentSpiritExhaustBecomesHeavy") continue
+            if (!entryActive(board, actorPid, source, effect, level)) continue
+            if (
+                !continuousEffectReaches(board, ownerPid, target, {
+                    pid: actorPid,
+                    type: card(source.cardId).type,
+                    colors: instColors(source),
+                    instanceId: source.instanceId,
+                    cardId: source.cardId,
+                })
+            )
+                continue
+            noteCoverage(effect, "globalConstraint")
+            return source
+        }
+    }
+    return null
 }

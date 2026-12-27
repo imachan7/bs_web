@@ -2,8 +2,9 @@
 import { emitEffectNoticeFor } from "./effectNotice"
 import { canFireWhileWaiting, isDestroyWaiting, isLeaveRelatedTrigger, isReturnWaiting, isTrashWaiting, isVanishWaiting, waitingEventFor, frameWaitingEvent } from "../../../shared/rules/waiting"
 import { levelStillMet } from "./levelRecheck"
-import { battlers, effectSourceTypeMatches, timedContentsOn } from "../../../shared/rules"
+import { instKind, battlers, effectSourceTypeMatches, timedContentsOn } from "../../../shared/rules"
 import { noteCoverage } from "../../../shared/coverage"
+import { unknownCondition } from "../../../shared/unknownCondition"
 import { noSummonTriggerByCost } from "../../../shared/rules/constraints"
 import { checkSummonEffectLifeToll } from "./lifeToll"
 import { lifeReducedHandItems, opponentKourinEffectResolvedHandItems, ownNexusDeployedHandItems } from "./handFreeSummon"
@@ -544,7 +545,7 @@ export function fireFieldEventTriggers(
             // 主体の陣営だけを条件にしたいときに使う（SD01-028 呪われし神殿Lv2）
             // 主体・相手役の絞り込み。判定は matchesTarget に一本化（色・系統・バニラ・コストは付与込みで、場を離れる直前の個体を見る）
             // 主体の種別の既定はスピリット（ULTIMATE_PLAN B1・B9）。アルティメットを含めるなら subjectFilter.kinds に書く
-            if (effect.subjectFilter === undefined && !ULTIMATE_SUBJECT_EVENTS.has(event) && selfOverride !== undefined && getCard(selfOverride.inst.cardId).type === "ultimate") continue
+            if (effect.subjectFilter === undefined && !ULTIMATE_SUBJECT_EVENTS.has(event) && selfOverride !== undefined && instKind(selfOverride.inst) === "ultimate") continue
             if (effect.subjectFilter !== undefined) {
                 if (selfOverride === undefined) continue
                 if (!matchesTarget(state, selfOverride.pid, selfOverride.inst, effect.subjectFilter, inst.instanceId)) continue
@@ -642,6 +643,20 @@ export function fireFieldEventTriggers(
                 const host = inst.braveCombined === true ? (hostsOf(player, inst)[0] ?? inst) : inst
                 const ownEffectIds = new Set([host.instanceId, ...bravesOf(player, host).map((b) => b.instanceId)])
                 if (!ownEffectIds.has(causeId)) continue
+            }
+            if (effect.event === "opponentSpiritReturned") {
+                if (effect.source.kind === "self") {
+                    const causeId = eventInfo?.sourceInstanceId
+                    if (causeId === undefined) continue
+                    const host = inst.braveCombined === true ? (hostsOf(player, inst)[0] ?? inst) : inst
+                    const ownEffectIds = new Set([host.instanceId, ...bravesOf(player, host).map((b) => b.instanceId)])
+                    if (!ownEffectIds.has(causeId)) continue
+                } else if (effect.source.kind === "ownSpirit") {
+                    if (!effectSourceTypeMatches(["spirit"], eventInfo?.returnSourceType, eventInfo?.returnExtraSourceTypes)) continue
+                } else {
+                    unknownCondition("fieldEventTriggers.opponentSpiritReturned.source", effect.source)
+                    continue
+                }
             }
             if (effect.byOwnEffectOnly && eventInfo?.byOwnEffect !== true) continue
             if (effect.millSourceOnAttackOnly && eventInfo?.byOnAttackEffect !== true) continue
@@ -948,6 +963,7 @@ export function fireFieldEventTriggers(
             // 「コストを支払って」使用されたときのみ（BS11-X05 魔導双神ジェミナイズLv2-3）。
             // このカード自身の無償使用（paidCost:false）からは連鎖しない
             if (effect.paidCostOnly && eventInfo?.paidCost !== true) continue
+            if (effect.freeSummonOnly && eventInfo?.paidCost !== false) continue
             if (effect.byEffectOnly && eventInfo?.byEffect !== true) continue
             if (effect.hitCardPick && !eventInfo?.uTriggerHitCardIds?.some((id) => matchesPick(id, effect.hitCardPick!))) continue
             if (effect.placedPick && !(eventInfo?.uTriggerPlacedCardIds ?? eventInfo?.oraclePlacedCardIds)?.some((id) => matchesPick(id, effect.placedPick!, undefined, undefined, state, pid))) continue

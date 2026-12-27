@@ -4,11 +4,11 @@
 // 進行状態の前提を先に検証してからこの関数を呼び、クライアント（renderer）は
 // ブロック可能ハイライトの判定に同じ関数を使う。
 // エラー理由の文字列を返し、ブロック可能なら null を返す（サーバーはその文字列をそのまま拒否理由に使う）。
-import type { CardInstance, PlayerId } from "../server/src/type"
+import type { CardInstance, CardType, Color, PlayerId } from "../server/src/type"
 import type { Board } from "./board"
 import { coreRemovalAllowed, normalCoresOn } from "./rules/coreGate"
 import { exhaustBoardResistance, spiritExhaustDenial, type ExhaustCause } from "./rules/exhaustGate"
-import { instMinLevelCores } from "./rules/level"
+import { instKind, instMinLevelCores } from "./rules/level"
 import { card } from "./cardDb"
 import { COLOR_LABELS } from "../data/constants"
 import {
@@ -58,7 +58,7 @@ export function blockRequiredCount(
 ): number {
     if (!attackerInst) return 1
     let required = 1
-    const isUltimate = blocker !== undefined && card(blocker.cardId).type === "ultimate"
+    const isUltimate = blocker !== undefined && instKind(blocker) === "ultimate"
     for (const c of activeConstraints(board, attackerPid, attackerInst)) {
         if (c.type !== "blockRequiresCount") continue
         // Lv合計の形は体数が固定でない。宣言を貯める経路に入るよう2を返し、成立は blockMinLevelSum で判定する
@@ -126,34 +126,77 @@ export function blockFieldCoreTollCount(board: Board, attackerInst: CardInstance
 
 type TimedRecord = Board["timedEffects"][number]
 
-// blockCost destroyOwnSpirit の「破壊1体ぶん」を、記録の count だけ並べたもの。発生源ごとに別の破壊として1体ずつ払う
-// （ザンデ・ミリオン2体なら2体。2026-11-24 ユーザー確認・#700）。破壊の帰属はそれぞれの記録の発生源
-export function blockDestroyTolls(board: Board, attackerInst: CardInstance | undefined): TimedRecord[] {
+// ブロック時の「自分のスピリット1体破壊」の1体ぶんの明細（期間つき timedContent blockCost destroyOwnSpirit と
+// 常在制約 blockDestroyOwnSpirit の両方から作る。CB05-054-e3 Q13232〜Q13236）
+export type BlockDestroyToll = {
+    ownerPid: PlayerId
+    sourceType?: CardType
+    sourceColors?: Color[]
+    sourceInstanceId?: string
+    combinedOnly?: true
+    includeUltimates?: true
+}
+
+// blockCost destroyOwnSpirit／常在制約 blockDestroyOwnSpirit の「破壊1体ぶん」を count だけ並べたもの。
+// 発生源ごとに別の破壊として1体ずつ払う（ザンデ・ミリオン2体なら2体。2026-11-24 ユーザー確認・#700）。破壊の帰属はそれぞれの発生源
+export function blockDestroyTolls(board: Board, attackerInst: CardInstance | undefined): BlockDestroyToll[] {
     if (!attackerInst) return []
-    return timedRecordsOn(board, attackerInst).flatMap((r) =>
-        r.content.flatMap((c) => (c.type === "blockCost" && c.cost === "destroyOwnSpirit" ? Array.from({ length: c.count }, () => r) : [])),
+    const fromTimed: BlockDestroyToll[] = timedRecordsOn(board, attackerInst).flatMap((r) =>
+        r.content.flatMap((c) =>
+            c.type === "blockCost" && c.cost === "destroyOwnSpirit"
+                ? Array.from({ length: c.count }, () => ({
+                      ownerPid: r.ownerPid,
+                      ...(r.sourceType !== undefined ? { sourceType: r.sourceType } : {}),
+                      ...(r.sourceColors !== undefined ? { sourceColors: r.sourceColors } : {}),
+                      ...(r.sourceInstanceId !== undefined ? { sourceInstanceId: r.sourceInstanceId } : {}),
+                      ...(c.combinedOnly ? { combinedOnly: true as const } : {}),
+                      ...(c.includeUltimates ? { includeUltimates: true as const } : {}),
+                  }))
+                : [],
+        ),
     )
+    const attackerOwner: PlayerId | undefined =
+        battlers(board.players.p1).some((s) => s.instanceId === attackerInst.instanceId)
+            ? "p1"
+            : battlers(board.players.p2).some((s) => s.instanceId === attackerInst.instanceId)
+              ? "p2"
+              : undefined
+    const fromConstraints: BlockDestroyToll[] =
+        attackerOwner === undefined
+            ? []
+            : activeConstraintsWithSource(board, attackerOwner, attackerInst).flatMap(({ constraint: c, sourceInstanceId }) => {
+                  if (c.type !== "blockDestroyOwnSpirit") return []
+                  const source = effectSources(board, attackerOwner).find((s) => s.instanceId === sourceInstanceId)
+                  return Array.from({ length: c.count }, () => ({
+                      ownerPid: attackerOwner,
+                      ...(source !== undefined ? { sourceType: card(source.cardId).type, sourceColors: instColors(source) } : {}),
+                      sourceInstanceId,
+                  }))
+              })
+    return [...fromTimed, ...fromConstraints]
 }
 
-// 記録の中の blockCost destroyOwnSpirit（combinedOnly / includeUltimates を読む用。無いときは undefined）
-type BlockDestroyCost = Extract<TimedRecord["content"][number], { type: "blockCost" }>
-export function blockDestroyCostOf(rec: TimedRecord): BlockDestroyCost | undefined {
-    return rec.content.find((c): c is BlockDestroyCost => c.type === "blockCost" && c.cost === "destroyOwnSpirit")
+// 破壊コストの明細から combinedOnly / includeUltimates を読む
+export function blockDestroyCostOf(rec: BlockDestroyToll): Pick<BlockDestroyToll, "combinedOnly" | "includeUltimates"> {
+    return {
+        ...(rec.combinedOnly ? { combinedOnly: true as const } : {}),
+        ...(rec.includeUltimates ? { includeUltimates: true as const } : {}),
+    }
 }
 
-// blockCost destroyOwnSpirit で破壊できるスピリット。破壊はアタッカー側の効果なので、【装甲】などで効果を受けない個体は選べず、
-// 1体もいなければブロックできない（BS22-X02 Q4430〜Q4432）。選ぶのは防御側で効果の対象指定ではないので scope は area とした。
+// blockCost destroyOwnSpirit／blockDestroyOwnSpirit で破壊できるスピリット。破壊はアタッカー側の効果なので、【装甲】などで効果を受けない個体は選べず、
+// 1体もいなければブロックできない（BS22-X02 Q4430〜Q4432・CB05-054 Q13233〜Q13236）。選ぶのは防御側で効果の対象指定ではないので scope は area とした。
 // combinedOnly＝合体しているものだけ（X05-2）。includeUltimates＝アルティメットも候補に入れる（X05-2）
-export function blockDestroyCandidates(board: Board, blockerPid: PlayerId, blockerInstanceId: string, rec: TimedRecord): CardInstance[] {
+export function blockDestroyCandidates(board: Board, blockerPid: PlayerId, blockerInstanceId: string, rec: BlockDestroyToll): CardInstance[] {
     const cost = blockDestroyCostOf(rec)
     const pool =
-        cost?.includeUltimates === true
+        cost.includeUltimates === true
             ? [...board.players[blockerPid].field.spirits, ...board.players[blockerPid].field.ultimates]
             : board.players[blockerPid].field.spirits
     return pool.filter(
         (sp) =>
             sp.instanceId !== blockerInstanceId &&
-            (cost?.combinedOnly !== true || instIsCombined(sp)) &&
+            (cost.combinedOnly !== true || instIsCombined(sp)) &&
             boardResistanceAgainst(board, blockerPid, sp, {
                 op: "destroy",
                 scope: "area",
@@ -431,7 +474,7 @@ export function canBlock(
             : null) ??
         // blockRequiresCount ultimateForbidden:true（BS46-X03・Q7524）：アルティメットでは何体いてもブロックできない
         (attackerInst !== undefined &&
-        card(blockerInst.cardId).type === "ultimate" &&
+        instKind(blockerInst) === "ultimate" &&
         activeConstraints(board, attackerPid, attackerInst).some((c) => c.type === "blockRequiresCount" && c.ultimateForbidden === true)
             ? "アルティメットではブロックできません"
             : null)
@@ -481,7 +524,7 @@ export function unblockableReason(
             }
             if (c.exceptHighestBpSpirit) {
                 // Q22724・Q22726：相手のアルティメットは不可。疲労した最高BPスピリットも母数に含める
-                if (card(blockerInst.cardId).type === "ultimate") {
+                if (instKind(blockerInst) === "ultimate") {
                     return "このスピリットは最もBPの高い相手のスピリットにしかブロックされません"
                 }
                 const oppSpirits = board.players[blockerPid].field.spirits
@@ -531,8 +574,8 @@ export function matchesDirectedAttackFilter(
     if (attacker && blockPaymentRequired(board, attacker.pid, attacker.inst, target)) {
         return "このアタッカーはブロックに支払いが必要なため指定できません"
     }
-    if (card(target.cardId).type === "ultimate" && !filter.includeUltimate) return "アルティメットは指定できません"
-    if (filter.ultimateOnly && card(target.cardId).type !== "ultimate") return "アルティメットしか指定できません"
+    if (instKind(target) === "ultimate" && !filter.includeUltimate) return "アルティメットは指定できません"
+    if (filter.ultimateOnly && instKind(target) !== "ultimate") return "アルティメットしか指定できません"
     if (filter.onlyInstanceIds && !filter.onlyInstanceIds.includes(target.instanceId)) {
         return "相手の効果により、指定されたスピリットしか指定できません"
     }
@@ -543,6 +586,15 @@ export function matchesDirectedAttackFilter(
         )
         if (effectiveBp(board, targetPid, target) < maxBp) {
             return "最もBPの高いスピリットしか指定できません"
+        }
+    }
+    // CB07-041 ヴィカラーラモン：相手のフィールドで最もコストの高いスピリットしか指定できない（同値が複数ならどれも指定できる）
+    if (filter.targetHighestCost) {
+        const maxCost = Math.max(
+            ...board.players[targetPid].field.spirits.flatMap((s) => instAllCosts(s)),
+        )
+        if (Math.max(...instAllCosts(target)) < maxCost) {
+            return "最もコストの高いスピリットしか指定できません"
         }
     }
     // BS11-X02 滅神星龍ダークヴルム・ノヴァ：相手の**合体スピリット**しか指定できない

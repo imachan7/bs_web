@@ -770,6 +770,7 @@ export interface DirectAttackFilter {
     targetCombinedOnly?: true // 指定時は相手の合体スピリットしか指定できない（BS11-X02 滅神星龍ダークヴルム・ノヴァ）
     onlyInstanceIds?: string[] // 指定時はこの個体しか指定できない（constraint mustBeAttackTarget。canDirectAttack を持たないアタッカーにも付く）
     targetHighestBp?: true // 指定時は相手のフィールドで**実効BPが最大**のスピリットしか指定できない（同値が複数なら全部が候補。BS12-008 グランド・ドラグキャッスル）
+    targetHighestCost?: true // 指定時は相手のフィールドで**コストが最大**のスピリットしか指定できない（同値が複数なら全部が候補。CB07-041 ヴィカラーラモン）
     targetMinBp?: number // 指定時は相手スピリットの実効BPがこれ以上のもののみ指定できる（BS05シンクロニシティ：BP4000以上）
     targetMaxBp?: number // 指定時は相手スピリットの実効BPがこれ以下のもののみ指定できる（targetMinBpの鏡。BS24-079）
     targetMinCores?: number // 指定時は相手スピリットのコアがこれ以上のもののみ指定できる（BS35-016：コア2個以上）
@@ -800,6 +801,7 @@ export function directAttackFilterOf(
     if (constraint.targetMaxCost !== undefined) filter.targetMaxCost = constraint.targetMaxCost
     if (constraint.targetCombinedOnly) filter.targetCombinedOnly = true
     if (constraint.targetHighestBp) filter.targetHighestBp = true
+    if (constraint.targetHighestCost) filter.targetHighestCost = true
     if (constraint.mandatory) filter.mandatory = true
     if (constraint.includeUltimate || constraint.ultimateOnly) filter.includeUltimate = true
     if (constraint.ultimateOnly) filter.ultimateOnly = true
@@ -864,7 +866,7 @@ export function noExhaustOnAttack(board: Board, pid: PlayerId, inst: CardInstanc
 // fieldCores：払いに使える場のコアの数（コアの下限を除く。#743）。サーバーは coreGate.ts の costSpendableField を渡す。省略時は GameView.costSpendable で数える
 export function handSummonCostPayable(board: Board, pid: PlayerId, cardData: CardData, paid = 0, fieldCores = viewCostSpendableField(board, pid), fullReduction = false): boolean {
     const p = board.players[pid]
-    return p.reserve + fieldCores >= summonMinCores(board, pid, cardData) + Math.max(0, effectiveCost(board, pid, cardData, false, [], false, true, fullReduction, undefined, undefined, undefined, true) - paid) + summonVoidToll(board, cardData, pid)
+    return p.reserve + fieldCores >= summonMinCores(board, pid, cardData) + Math.max(0, effectiveCost(board, pid, cardData, false, [], false, true, fullReduction, undefined, undefined, undefined, true) - paid) + summonVoidToll(board, cardData, pid, undefined)
 }
 
 // 画面側の「払いに使える場のコアの数」。サーバーが GameView.costRemovalAllowed（[ソウルコア]込みの

@@ -7,6 +7,8 @@ import type { CollectedTrigger } from "./blockDeclared"
 import { boardResistanceAgainst, handCardBanned, noSummonTriggerByCost, zoneSpiritEffectsDisabled } from "../../../shared/rules"
 import { lifeTollRequirementsForSummon, lifeTollRequirementsForSummonEffect, lifeTollTotalCount } from "../../../shared/rules/lifeToll"
 import { noteCoverage } from "../../../shared/coverage"
+import { effectiveCost } from "../../../shared/cost"
+import { summonCostAllOptions } from "../../../shared/rules/summonCostAll"
 import { findInstanceAnywhere, getCard, log, opponentOf, stampResumeFrame, suspend } from "./GameState"
 import { normalLifeOf } from "./lifeCores"
 import { skipUnpayablePay } from "./actions/pay"
@@ -34,9 +36,11 @@ function takeoverEntry(cardId: string, sourceType: CardType) {
     return getCard(cardId).effects.find((e) => e.kind === "summonEffectTakeover" && (e.sourceTypes as CardType[]).includes(sourceType))
 }
 
-function summonForTakeover(state: GameState, holder: PlayerId, cardId: string, ref: SummonEffectRef): void {
+function summonForTakeover(state: GameState, holder: PlayerId, cardId: string, ref: SummonEffectRef, payAllCost?: number): void {
     summonFreeFromHandIndex(state, holder, getCard(cardId).name, state.players[holder].hand.indexOf(cardId), undefined, {
         payCost: true,
+        // F47-33：「payAllCostコストで召喚コストすべてを支払う」を選んだとき（Q12239：自身の効果による召喚でも使える）
+        ...(payAllCost !== undefined ? { effectPay: { allFor: payAllCost } } : {}),
         summonedBy: "freeEffect",
         effectSourceColors: getCard(cardId).colors,
         lifeTollChoice: "paid", // ライフの代価は、割り込みの確認文でまとめて聞いている
@@ -49,13 +53,13 @@ const summonLifeToll = (state: GameState, holder: PlayerId, cardId: string): num
 
 // 召喚でき、かつ引き取った効果を自分が発揮できるか（Q18037・Q18044：発揮できないなら召喚もできない）。
 // 盤面の写しで実際に召喚し、本番と同じ発火判定を通して見る。写しの summonBatch は「召喚されたとき」の誘発を止めるため
-function canTakeOver(state: GameState, holder: PlayerId, cardId: string, ref: SummonEffectRef): boolean {
+function canTakeOver(state: GameState, holder: PlayerId, cardId: string, ref: SummonEffectRef, payAllCost?: number): boolean {
     if (handCardBanned(state, holder, cardId) !== null || zoneSpiritEffectsDisabled(state, cardId)) return false
     if (normalLifeOf(state, holder) < summonLifeToll(state, holder, cardId)) return false
     const sim = structuredClone(state)
     sim.interactiveTargets = false
     sim.summonBatch = []
-    summonForTakeover(sim, holder, cardId, ref)
+    summonForTakeover(sim, holder, cardId, ref, payAllCost)
     const summoned = sim.summonBatch[0]
     const inst = summoned && findInstanceAnywhere(sim, summoned.instanceId)
     if (!inst || sim.winner || noSummonTriggerByCost(sim, inst, holder)) return false
@@ -64,6 +68,28 @@ function canTakeOver(state: GameState, holder: PlayerId, cardId: string, ref: Su
     fireTrigger(sim, holder, inst, "onSummon", undefined, undefined, false, undefined, undefined, [ref.effectId], items, ref, false, undefined, undefined, undefined, undefined, undefined, undefined, undefined, summoned.paidOriginalCost)
     const frame = items[0]?.frame
     return frame?.kind === "action" && !skipUnpayablePay(sim, holder, inst, frame.action, getCard(cardId).name)
+}
+
+// 支払い方の候補（通常の支払いと、F47-33 の「payコストで召喚コストすべてを支払う」）。
+// 払えるものだけを返す。cost は非対話（AI・自動応答）が安い方を選ぶための額
+function takeoverPayVariants(
+    state: GameState,
+    holder: PlayerId,
+    cardId: string,
+    ref: SummonEffectRef,
+): { label: string; cost: number; payAllCost?: number }[] {
+    const card = getCard(cardId)
+    const variants: { label: string; cost: number; payAllCost?: number }[] = []
+    for (const opt of summonCostAllOptions(state, holder, card)) {
+        if (canTakeOver(state, holder, cardId, ref, opt.pay)) {
+            variants.push({ label: `発動する（${opt.pay}コストで召喚コストすべてを支払う）`, cost: opt.pay, payAllCost: opt.pay })
+        }
+    }
+    if (canTakeOver(state, holder, cardId, ref)) {
+        const cost = effectiveCost(state, holder, card, false, [], false, true, false, undefined, undefined, false, true, 0, card.colors)
+        variants.push({ label: variants.length > 0 ? "発動する（通常のコストを支払う）" : "発動する", cost })
+    }
+    return variants
 }
 
 export interface TakeoverSource {
@@ -89,16 +115,23 @@ export function offerSummonEffectTakeover(state: GameState, owner: PlayerId, sel
         if (state.interactiveTargets) return stamped
         if (skipUnpayablePay(structuredClone(state), owner, self, action, getCard(ref.cardId).name)) return action
     }
-    const cardId = held.find(
-        (id) =>
-            // 無効にできない相手には使えない（Q18035）。効果の対象を選ぶわけではないので area で見る
-            boardResistanceAgainst(state, owner, self, { op: "other", scope: "area", actorPid: holder, sourceType: getCard(id).type, sourceColors: getCard(id).colors, sourceCardId: id }) === null &&
-            canTakeOver(state, holder, id, ref),
-    )
+    let cardId: string | undefined
+    let variants: ReturnType<typeof takeoverPayVariants> = []
+    for (const id of held) {
+        // 無効にできない相手には使えない（Q18035）。効果の対象を選ぶわけではないので area で見る
+        if (boardResistanceAgainst(state, owner, self, { op: "other", scope: "area", actorPid: holder, sourceType: getCard(id).type, sourceColors: getCard(id).colors, sourceCardId: id }) !== null) continue
+        variants = takeoverPayVariants(state, holder, id, ref)
+        if (variants.length > 0) {
+            cardId = id
+            break
+        }
+    }
     if (cardId === undefined) return action
     noteCoverage(takeoverEntry(cardId, sourceType), "summonEffectTakeover")
     if (!state.interactiveTargets) {
-        applySummonEffectTakeover(state, holder, cardId, ref)
+        // 非対話は一番安い支払い方を選ぶ（同額なら通常の支払い）
+        const best = [...variants].sort((a, b) => a.cost - b.cost || (a.payAllCost === undefined ? -1 : 1))[0]!
+        applySummonEffectTakeover(state, holder, cardId, ref, best.payAllCost)
         return null
     }
     const original: ActionFrame = {
@@ -120,18 +153,29 @@ export function offerSummonEffectTakeover(state: GameState, owner: PlayerId, sel
         // スマホの案内は発生源の名前を出さないので、文にもカード名を入れる
         prompt: `${getCard(cardId).name}：${getCard(self.cardId).name}の『召喚時』効果を、${getCard(cardId).name}の効果として発動しますか？（コストを支払って${toll > 0 ? `、ライフのコア${toll}個もボイドに置いて` : ""}召喚する）`,
         candidates: [],
-        options: ["発動する"], // 断るボタンは画面が「発動しない」にする（declineLabel.ts）
+        options: variants.map((v) => v.label), // 断るボタンは画面が「発動しない」にする（declineLabel.ts）
         optional: true,
         confirm: true,
         action: { type: "noop" },
         selfInstanceId: null,
         sourceCardId: cardId,
-        summonTakeover: { cardId, ref, original: stampResumeFrame(state, original) as ActionFrame },
+        summonTakeover: {
+            cardId,
+            ref,
+            original: stampResumeFrame(state, original) as ActionFrame,
+            ...(variants.some((v) => v.payAllCost !== undefined)
+                ? { payAllByOption: Object.fromEntries(variants.flatMap((v) => (v.payAllCost !== undefined ? [[v.label, v.payAllCost]] : []))) }
+                : {}),
+        },
     })
     return null
 }
 
-export function applySummonEffectTakeover(state: GameState, holder: PlayerId, cardId: string, ref: SummonEffectRef): void {
+export function applySummonEffectTakeover(state: GameState, holder: PlayerId, cardId: string, ref: SummonEffectRef, payAllCost?: number): void {
     log(state, `${state.players[holder].name}は${getCard(cardId).name}の効果で、相手の${getCard(ref.cardId).name}の『召喚時』効果を無効にし、自分の効果として発揮する。`)
-    summonForTakeover(state, holder, cardId, ref)
+    if (payAllCost !== undefined) {
+        const opt = summonCostAllOptions(state, holder, getCard(cardId)).find((o) => o.pay === payAllCost)
+        if (opt) noteCoverage(getCard(opt.sourceCardId).effects.find((e) => e.id === opt.effectId), "summonCostAllFor")
+    }
+    summonForTakeover(state, holder, cardId, ref, payAllCost)
 }

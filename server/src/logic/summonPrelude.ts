@@ -59,6 +59,7 @@ export function validateSummonPreludeAndCost(
         payOffInstanceId: string | undefined
         payOffBlocked: boolean
         summoningHandIndex?: number
+        payAllCost?: number // F47-33：この額で召喚コストすべてを支払う（余分コストも上乗せしない）
     },
 ): { error: string } | { destroyIds: Set<string>; returned: { normal: number; soul: boolean }; costBeforeAssist: number } {
     const payOffCheck = validateSummonPayOff(state, pid, cardId, opts.payOffInstanceId, opts.payOffBlocked)
@@ -72,13 +73,15 @@ export function validateSummonPreludeAndCost(
     }, opts.summoningHandIndex)
     if ("error" in check) return check
     const card = getCard(cardId)
-    const costBeforeAssist = opts.sokuFree
-        ? 0
-        : opts.useSurchargeOnly
-          ? summonSurcharge(state, pid, card, false, [])
-          : payOffCheck.payOff !== undefined
-            ? summonCostWithPayOff(state, pid, cardId, payOffCheck.payOff, opts.exReductionSymbols)
-            : check.cost
+    const costBeforeAssist = opts.payAllCost !== undefined
+        ? opts.payAllCost
+        : opts.sokuFree
+          ? 0
+          : opts.useSurchargeOnly
+            ? summonSurcharge(state, pid, card, false, [], undefined)
+            : payOffCheck.payOff !== undefined
+              ? summonCostWithPayOff(state, pid, cardId, payOffCheck.payOff, opts.exReductionSymbols)
+              : check.cost
     return { destroyIds: check.destroyIds, returned: check.returned, costBeforeAssist }
 }
 
@@ -206,7 +209,7 @@ export function prepareSummonPreludeBeforeMove(
 
     let newCost: number
     if (isSoulSoku) {
-        newCost = 1 + summonSurcharge(state, pid, card, false, [])
+        newCost = 1 + summonSurcharge(state, pid, card, false, [], undefined)
     } else {
         const exReductionSymbols = (resumeAction?.exReductionTrashIndices ?? []).flatMap((idx) => exSymbolsOfTrashCard(state, pid, idx))
         let shinsokuDiscount = 0
@@ -219,7 +222,7 @@ export function prepareSummonPreludeBeforeMove(
         const payOff = resumeAction?.payOffInstanceId === undefined ? undefined : summonPayOffOptions(state, pid, cardId).find((o) => o.targetInstanceId === resumeAction.payOffInstanceId)
         const rawCost =
             resumeAction?.altSummonNexusInstanceIds !== undefined
-                ? summonSurcharge(state, pid, card, false, [])
+                ? summonSurcharge(state, pid, card, false, [], undefined)
                 : payOff !== undefined
                   ? summonCostWithPayOff(state, pid, cardId, payOff, exReductionSymbols)
                   : summonCostWithPrelude(state, pid, cardId, preludeTargets, {
@@ -252,7 +255,7 @@ export function prepareSummonPreludeBeforeMove(
         return { status: "asked" }
     }
     const first = options[0]!
-    const toll = summonVoidToll(state, card, pid)
+    const toll = summonVoidToll(state, card, pid, undefined)
     const plan = summonPayPlan(state, pid, newCost + first.cores + toll, reserveOnly, requireSoulForCost)!
     const { placedFromField, soulMaintain, soulTrashed } = payAutoPlan(state, pid, newCost, first.cores + toll, plan, requireSoulForCost)
     state.players[pid].reserve += placedFromField

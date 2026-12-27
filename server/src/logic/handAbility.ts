@@ -13,6 +13,7 @@ import { resolveAction } from "./EffectModules"
 import { queueHandReduced } from "./fieldEventTriggers"
 import { runAccelUse } from "./keywords/accelUse"
 import { runChangeUse } from "./keywords/change"
+import { tryArmorShinkaSubstitute } from "./keywords/onstage"
 
 function bindSelfCard(action: EffectAction, cardId: string): EffectAction {
     if (action.type === "moveCards" && action.onlySelfCard) return { ...action, onlyCardIds: [cardId] }
@@ -64,7 +65,9 @@ export function doUseHandAbility(
         const kw = effect.keyword !== undefined ? `【${KEYWORD_REGISTRY[effect.keyword].label}】` : "効果"
         log(state, `${player.name}は手札の${card.name}を提示し、${kw}を発揮した。`)
         const action = markPayConfirmed(bindSelfCard(effect.action, cardId))
-        resolveAction(state, pid, null, action, undefined, card.colors, "spirit", undefined, undefined, cardId)
+        if (!tryArmorShinkaSubstitute(state, pid, cardId, effect, action)) {
+            resolveAction(state, pid, null, action, undefined, card.colors, "spirit", undefined, undefined, cardId)
+        }
         if (effect.timing === "flash") passFlash(state, pid)
         return null
     }

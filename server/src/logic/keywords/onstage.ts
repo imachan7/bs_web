@@ -6,6 +6,7 @@
 import type { CardInstance, EffectAction, EffectDef, GameState, PlayerId } from "../../type"
 import type { ActionHandler, ActionRegistry } from "../actions/types"
 import { onstageSubstituteOptions } from "../../../../shared/rules/onstage"
+import { returnSummonAffordability } from "../../../../shared/rules/presentHandAbility"
 import { findNexus, findSpirit, getCard, log } from "../GameState"
 import { requestChoice, resolveAction } from "../EffectModules"
 import { exhaustDenial } from "../exhaustGate"
@@ -14,6 +15,7 @@ import { exhaustDenial } from "../exhaustGate"
 export const ONSTAGE_SUBSTITUTE_REST = "ネクサスを疲労させて、デッキの下に戻したものとして扱う"
 export const ONSTAGE_SUBSTITUTE_REST_SUBJECT = "このスピリットを疲労させて、デッキの下に戻したものとして扱う"
 export const ONSTAGE_SUBSTITUTE_RETURN = "デッキの下に戻す"
+export const ARMOR_SHINKA_SUBSTITUTE_RETURN = "スピリットを手札に戻す"
 
 function labelForSubstitute(source: CardInstance, restTarget: "self" | "subject"): string {
     if (restTarget === "subject") return ONSTAGE_SUBSTITUTE_REST_SUBJECT
@@ -64,7 +66,7 @@ export function tryOnstageSubstitute(
             prompt,
             [],
             false,
-            { type: "onstageSubstituteChoice", choices, then: thenAction, full: fullAction },
+            { type: "onstageSubstituteChoice", choices, then: thenAction, full: fullAction, subject: { kind: "host" } },
             host,
             "option",
             [...choices.map((c) => c.label), ONSTAGE_SUBSTITUTE_RETURN],
@@ -77,7 +79,7 @@ export function tryOnstageSubstitute(
     // 非対話（AI・テスト）は先頭の疲労させる側を選ぶ決定的簡略化（転召の置換と同じ）
     const first = options[0]!
     const target = first.restTarget === "subject" ? host : first.source
-    applyOnstageSubstitute(state, pid, host, target, thenAction)
+    applyOnstageSubstitute(state, pid, target, thenAction, { kind: "host", host })
     return true
 }
 
@@ -86,35 +88,122 @@ export function tryOnstageSubstitute(
 function applyOnstageSubstitute(
     state: GameState,
     pid: PlayerId,
-    host: CardInstance,
     exhaustTarget: CardInstance,
     then: EffectAction,
+    subject: { kind: "host"; host: CardInstance } | { kind: "handCard"; cardId: string },
 ): void {
     exhaustTarget.isRested = true
+    const destLabel = subject.kind === "host" ? "デッキの下" : "手札"
     log(
         state,
-        `${getCard(exhaustTarget.cardId).name}を疲労させ、${getCard(host.cardId).name}をデッキの下に戻したものとして扱った。`,
+        subject.kind === "host"
+            ? `${getCard(exhaustTarget.cardId).name}を疲労させ、${getCard(subject.host.cardId).name}を${destLabel}に戻したものとして扱った。`
+            : `${getCard(exhaustTarget.cardId).name}を疲労させ、自分のスピリットを${destLabel}に戻したものとして扱った。`,
     )
-    resolveAction(state, pid, host, then)
+    if (subject.kind === "host") {
+        resolveAction(state, pid, subject.host, then)
+    } else {
+        const card = getCard(subject.cardId)
+        resolveAction(state, pid, null, then, undefined, card.colors, "spirit", undefined, undefined, subject.cardId)
+    }
+}
+
+// 【アーマー進化】の「自分のスピリット1体を手札に戻す」を疲労で代える入口（doUseHandAbility から。CB05-056-e3 Q23761）。
+// 代えられる発生源が無ければ false（呼び出し側が通常どおり解決する）
+export function tryArmorShinkaSubstitute(
+    state: GameState,
+    pid: PlayerId,
+    cardId: string,
+    effect: Extract<EffectDef, { kind: "handActivated" }>,
+    markedAction: EffectAction,
+): boolean {
+    if (effect.keyword !== "armorShinka") return false
+    if (markedAction.type !== "pay") return false
+    const cost = markedAction.cost
+    const thenAct = markedAction.then
+    if (
+        cost.type !== "return" ||
+        cost.to !== "hand" ||
+        cost.side !== "own" ||
+        thenAct.type !== "moveCards" ||
+        thenAct.from !== "hand" ||
+        thenAct.dest !== "summon"
+    ) {
+        return false
+    }
+    const aff = returnSummonAffordability(state, pid, cardId, cost, thenAct, true)
+    // 疲労で代える側はスピリットを戻さないため、リザーブ＋場から取れるコアだけで召喚できるときだけ選べる
+    if (!aff.subAffordable) return false
+    const sources = aff.sources
+    const card = getCard(cardId)
+    const returnViable = aff.returnAffordable
+
+    if (state.interactiveTargets && (returnViable || sources.length > 1)) {
+        const choices = sources.map((src) => ({
+            label: `${getCard(src.cardId).name}を疲労させて、手札に戻したものとして扱う`,
+            exhaustInstanceId: src.instanceId,
+            restTarget: "self" as const,
+        }))
+        const options = returnViable ? [...choices.map((c) => c.label), ARMOR_SHINKA_SUBSTITUTE_RETURN] : choices.map((c) => c.label)
+        const prompt =
+            sources.length === 1 && returnViable
+                ? `${card.name}：${getCard(sources[0]!.cardId).name}を疲労させて、手札に戻したものとして扱いますか？`
+                : `${card.name}：手札に戻す代わりに疲労させるカードを選んでください`
+        requestChoice(
+            state,
+            pid,
+            prompt,
+            [],
+            false,
+            { type: "onstageSubstituteChoice", choices, then: thenAct, full: markedAction, subject: { kind: "handCard", cardId } },
+            null,
+            "option",
+            options,
+            undefined,
+            undefined,
+            {
+                sourceCardId: sources[0]!.cardId,
+                effectSource: { instanceId: sources[0]!.instanceId },
+                optionCards: [
+                    ...sources.map((src) => ({ cardId: src.cardId, zone: "field" as const })),
+                    ...(returnViable ? [null] : []),
+                ],
+            },
+        )
+        return true
+    }
+    applyOnstageSubstitute(state, pid, sources[0]!, thenAct, { kind: "handCard", cardId })
+    return true
 }
 
 const onstageSubstituteChoiceHandler: ActionHandler<"onstageSubstituteChoice"> = (ctx, action) => {
     const { state, owner, self, chosenOption } = ctx
     // 置換の任意発動のpendingChoice再開専用（cards.jsonには書かない）。
-    // selfには【オンステージ】を発揮したスピリットが渡る
-    if (!self) return
+    // 【オンステージ】は subject.kind === "host"（self に発揮したスピリット）、【アーマー進化】は subject.kind === "handCard"
+    if (action.subject.kind === "host" && !self) return
     const picked = action.choices.find((c) => c.label === chosenOption)
     if (picked) {
         const target = picked.restTarget === "subject"
             ? self
             : (findNexus(state.players[owner], picked.exhaustInstanceId) ?? findSpirit(state.players[owner], picked.exhaustInstanceId))
         if (target && !target.isRested) {
-            applyOnstageSubstitute(state, owner, self, target, action.then)
+            applyOnstageSubstitute(
+                state,
+                owner,
+                target,
+                action.then,
+                action.subject.kind === "host" ? { kind: "host", host: self! } : action.subject,
+            )
             return
         }
     }
-    // 「デッキの下に戻す」側（対象が疲労済み・不在のときも含む）：pay 全体を通常どおり解決する
-    ctx.resolve(action.full)
+    // 「戻す」側（対象が疲労済み・不在のときも含む）：pay 全体を通常どおり解決する
+    if (action.subject.kind === "host") {
+        ctx.resolve(action.full)
+    } else {
+        const card = getCard(action.subject.cardId)
+        resolveAction(state, owner, null, action.full, undefined, card.colors, "spirit", undefined, undefined, action.subject.cardId)
+    }
 }
 
 const handlers = { onstageSubstituteChoice: onstageSubstituteChoiceHandler } satisfies Partial<ActionRegistry>

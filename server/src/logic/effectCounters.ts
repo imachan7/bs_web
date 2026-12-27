@@ -9,7 +9,7 @@ import { currentLevel, findInstanceAnywhere, getCard, opponentOf, findBattler } 
 import { matchesPick } from "./actions/revealAction"
 import { countZoneCards } from "./zoneCardCount"
 import { countAuraCounter, countNexusesWeighted, countSpiritsWeighted, countSymbols, effectActiveAtLevel, effectiveBp, instanceSymbolCount, instBaseCost, instColors, instHasColor, cardNameContains, matchesTarget, instMatchesCostFilter, spiritHasFamily, spiritHasKeywordOrLabel, instIsCombined, opponentFieldColorCount, fieldColorCount, ownSymbolColorCount, ownSpiritSymbolColorCount, ownDistinctTeamSpiritCount } from "../../../shared/rules"
-import { lastCoresCount, lastDestroyedCountOf, lastDestroyedLevelOf, lastDestroyedSymbolsOf, lastGrandwalkerCoresOf, lastPlacedCoresOf, lastDrawnCount, lastEmptiedSpiritsOf, lastVanishedOf, lastLeftCostOf, lastMovedCount, lastMovedOf, lastNexusCostOf, lastTargetsOf } from "./record"
+import { lastCoresCount, lastDestroyedCountOf, lastDestroyedLevelOf, lastDestroyedSymbolsOf, lastGrandwalkerCoresOf, lastPlacedCoresOf, lastSummonedOf, lastDrawnCount, lastEmptiedSpiritsOf, lastVanishedOf, lastLeftCostOf, lastMovedCount, lastMovedOf, lastNexusCostOf, lastTargetsOf } from "./record"
 import { countExhaustedEnemies, findSpiritAny } from "./EffectModules"
 
 // selfBuff / timedEffect の bp / voidCoreToSelf / draw / coreGain 共通のカウンタ集計。数える側の基準：
@@ -171,6 +171,7 @@ export function countEffectCounter(
         return f ? instBaseCost(f.inst) : 0
     }
     if (counter === "lastMoved") return lastMovedCount(state)
+    if (counter === "lastSummonedCount") return lastSummonedOf(state).length
     if (counter === "lastDestroyedCount") return lastDestroyedCountOf(state)
     if (counter === "lastDestroyedSymbols") return lastDestroyedSymbolsOf(state)
     if (counter === "lastDestroyedLevel") return lastDestroyedLevelOf(state)
@@ -342,6 +343,10 @@ export function countEffectCounter(
     if ("ownSpirits" in counter) {
         const filter = counter.ownSpirits as unknown as ResolvedTargetFilter
         return countSpiritsWeighted(state, owner, owner, (s) => matchesTarget(state, owner, s, filter, self?.instanceId), sourceType, filter)
+    }
+    if ("ownNexuses" in counter) {
+        const filter = counter.ownNexuses as unknown as ResolvedTargetFilter
+        return countNexusesWeighted(state, owner, (n) => matchesTarget(state, owner, n, filter, self?.instanceId), sourceType)
     }
     if ("distinctNameSpirits" in counter) {
         const filter = counter.distinctNameSpirits as unknown as ResolvedTargetFilter
