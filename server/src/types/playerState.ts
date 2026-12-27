@@ -72,8 +72,6 @@ export interface PlayerState {
     onceByNameUsed?: Record<string, number> // 「同名で1回」。キー=名前+効果ID末尾
     uHandUsedThisTurn?: number // 【Uハンド】を発動したターン（state.turn）。全個体・全色で1枠を共有する（Q896〜Q898）
     onceByNameUsedCount?: Record<string, { turn: number; count: number }> // 「同名でターンにN回まで」（activated の maxPerTurn＋onceScope:"name"）。キーは onceByNameUsed と同じ
-    pendingExtraTurns?: number // このターン終了後にまだ行う追加ターンの数（extraTurnAfterThis が積み、PhaseManager.endTurn が1減らして消費）
-    pendingExtraTurnSkipMain?: boolean[] // pendingExtraTurns と対になるキュー。true の追加ターンだけメインステップを飛ばす（BS46-X09【神技：6】）
     extraTurnOnceUsedTurn?: number // extraTurnAfterThis（sameTurn:"once"）で追加ターンを積んだターン番号（state.turn）。同じターンに2回目以降は増やさない（Q6626・Q6627）
     usedOncePerGameNames?: string[] // 〔ゲームに1回：同名〕で発揮済みのカード名（プレイヤーごと）
     reviveOnDestroyGameCounts?: Record<string, number> // kind:"reviveOnDestroy" の limit(per:"game") 用。effect.id -> ゲーム中に復活を成立させた回数（CB06-CP02）

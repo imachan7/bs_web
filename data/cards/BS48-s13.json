@@ -1,0 +1,70 @@
+[
+  {
+    "cardId": "BS48-067",
+    "name": "聖刻妃クイン・セシャト",
+    "type": "ultimate",
+    "colors": [
+      "white"
+    ],
+    "cost": 3,
+    "reduction": [
+      "white",
+      "ultimate"
+    ],
+    "family": [
+      "界渡",
+      "武装"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 4,
+        "cores": 2,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【召喚条件：自分のライフ2以上】\nLv3･Lv4\nこのアルティメットが相手の効果で破壊されたとき、疲労状態でフィールドに残る。\nLv4\n相手が追加のターンを行う効果を発揮するとき、その効果に書かれた「自分のターン」を「相手のターン」に変更する。",
+    "summonConditionText": "自分のライフ2以上",
+    "summonCondition": {
+      "count": "ownLife",
+      "atLeast": 2
+    },
+    "effects": [
+      {
+        "id": "BS48-067-e1",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          3,
+          4
+        ],
+        "scope": "self",
+        "when": {
+          "byOpponentEffect": true
+        },
+        "revived": {
+          "rested": true
+        }
+      },
+      {
+        "id": "BS48-067-e2",
+        "kind": "globalConstraint",
+        "levels": [
+          4
+        ],
+        "constraint": {
+          "type": "takeOpponentExtraTurn"
+        }
+      }
+    ]
+  }
+]

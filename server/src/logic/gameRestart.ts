@@ -60,6 +60,7 @@ export function restartGame(state: GameState): void {
         delete p.peekedOpponentCardIds
         delete p.onceByNameUsed
         delete p.onceByNameUsedCount
+        delete p.extraTurnOnceUsedTurn
         p.payAssistUsedThisTurn = []
         p.noRestWhenBlockingUsedThisTurn = []
     }
@@ -73,7 +74,7 @@ export function restartGame(state: GameState): void {
     delete state.endAttackStepCondCheck
     delete state.consecutiveAttackPending
     for (const k of [
-        "extraStepAfterAttackUsed", "extraMainStep", "gx08ExtraMain", "inExtraAttackStep", "afterAttackResumeMain", "secondMainStep", "skipMainStepNow", "oweSecondMain", "secondMainDone",
+        "extraStepAfterAttackUsed", "extraMainStep", "gx08ExtraMain", "inExtraAttackStep", "afterAttackResumeMain", "secondMainStep", "skipMainStepNow", "extraTurns", "lastRegularTurnPlayer", "oweSecondMain", "secondMainDone",
         "extraTurnStepsPending", "extraAttackStepPending", "endTurnPending", "lastAttackerCombinedPid", "prevAttackerCombinedPid", "nextOwnStepsReplaced", "stepsReplacedThisTurn",
         "magicIdsUsedThisTurn", "summonsThisTurn", "kourinsThisTurn", "oncePerStepMagicFreeUsed", "lifeLostThisTurn", "magicEffectsUsedByName", "ownSpiritDestroyedThisTurn",
         "ownSpiritDestroyedByBattleThisTurn", "spiritVanishedThisTurn", "oppSpiritRemovedByEffectThisTurn",

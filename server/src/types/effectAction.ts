@@ -271,7 +271,7 @@ export type EffectAction =
  | { type: "negateActiveMagicOrAccel"; color: Color; count: number } // 効果発揮中の指定色の【アクセル】/マジックの効果1つを無効にする（BS46-030。timedEffects／仮想発生源／endStepLocks／遅延アクションから選ぶ）
  | { type: "lifeCoresBySymbolDiff"; selfBonusCounter?: EffectCounter; dest: "reserve" | "trash" | "void" } // onBlocked（self=アタッカー、targetInstanceId=ブロッカー）で解決。シンボル数の差が正のとき、その数ぶん相手のライフのコアを相手のリザーブへ（dest 指定時は相手のトラッシュ／ボイドへ。lifeCrush.dest へそのまま渡す。BS39-RVX01。内部でlifeCrushへ委譲）。selfBonusCounter＝「この効果でシンボルの数を比べるとき」だけ自分に足すシンボル数（常時のシンボル追加にしない。軽減に効いてしまったため。2026-11-12）
  | { type: "battleLoserCoresToVoid" } // 直前のバトルで破壊された相手のスピリット上のコアすべてを、リザーブでなく**ボイド**へ送る。破壊待機中（コアが乗ったまま）に呼ぶ前提
- | { type: "extraTurnAfterThis"; sameTurn: "once" | "stack"; skipMainStep?: true } // このターン終了後に、発生源の持ち主の追加ターンをもう1回行う（PlayerState.pendingExtraTurns に積み、PhaseManager.endTurn が消費）。sameTurn:"stack"＝同じターンに複数回積める（BS24-X01）／"once"＝同じターンに2回目以降は増えない（BS41-X01【連覇】・Q6626・Q6627）。skipMainStep＝その追加ターンだけメインステップを行えない（BS46-X09【神技：6】）
+ | { type: "extraTurnAfterThis"; sameTurn: "once" | "stack"; skipMainStep?: true } // このターン終了後に、発生源の持ち主（相手の場に takeOpponentExtraTurn があれば相手）の追加ターンをもう1回行う（GameState.extraTurns に積み、advanceTurnPlayer が先頭から消費）。sameTurn:"stack"＝同じターンに複数回積める（BS24-X01）／"once"＝同じターンに2回目以降は増えない（BS41-X01【連覇】・Q6626・Q6627）。skipMainStep＝その追加ターンだけメインステップを行えない（BS46-X09【神技：6】・Q19559）
  | { type: "extraTurnSteps" } // このターンのアタックステップ終了後に、コア・ドロー・リフレッシュ・メイン・アタックの各ステップを1回ずつ行う（GameState.extraTurnStepsPending）。自分のターンでなければ不発
  | { type: "swapOpponentSteps" } // 【煌革命】（BS42-X05）：次の【煌革命】までの間、相手は『リフレッシュステップ』と『アタックステップ』を入れ替えて行う（GameState.swappedStepsPid = opponentOf(owner)。Q6817・Q6818）
  | { type: "extraAttackStep" } // アタックステップとエンドステップを順番にもう1回ずつ行う（GameState.extraAttackStepPending を立てる）。既に立っていれば何もしない
