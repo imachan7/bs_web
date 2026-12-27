@@ -61,7 +61,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## shared/cost.ts
 
-- `costModTotal`（fn）：コスト修正（kind: "costMod"）の合計を求める。両プレイヤーのフィールド（スピリット＋ネクサス）を
+- `costModTotal`（fn）
 - `reductionGrantSymbols`（fn）
 - `hasMagicRestriction`（fn）：マジック使用制約（kind: "magicRestriction"）の判定。両陣営のフィールドを走査し、
 - `OncePerTurnMagicUseKind`（型）
@@ -81,8 +81,6 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `accelCostModTotal`（fn）：手札の【アクセル】／【チェンジ】の総コスト増減（kind:"accelCostMod" mode:"delta"。BS37-077-2）。
 - `isSelfInBattle`（fn）：発生源自身が現在のバトルの当事者（アタッカー/ブロッカー）か。
 - `findSokuFreeSummonSource`（fn）：【神速】での召喚の無償化（kind: "sokuFreeSummon"）の判定。フラッシュタイミングの手札からの召喚で、
-- `magicEffectiveColors`（fn）：kind:"ownMagicColorless"（target:"magic"）：pidが使用する指定色のマジックカードすべての色を無いものとして扱う。
-- `accelEffectiveColors`（fn）：kind:"ownMagicColorless"（target:"accel"。BS42-026-2）：pidが使用する指定色の【アクセル】すべての色を無いものとして扱う。
 - `ownFieldSymbolColors`（fn）：pidのフィールド（スピリット＋ネクサス）が持つシンボルの色集合（力奪う凱旋門のcolorLockOpponent判定用。
 - `selfCostAsValue`（fn）：F6（BS31-020-1）・BS31-095-2：pid の zone（手札／トラッシュ）にあるカードのコスト置換値
 - `zoneCardCostAs`（fn）：場の形は発生源が有効になった時点と入った時点の遅い方なので、場の形が必ず後か同時。よって
@@ -1202,6 +1200,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `isUTriggerGuard`（fn）：置かれた札が、このアルティメットのUトリガーをガードするか（札側の静的な性質。コスト上限つきはアルティメットの今のコストで見る。C4）
 - `uTriggerHittingNow`（fn）：条件 uTriggerHitting：このバトルでヒットしている pid のアルティメットのうち、絞り込みに合うものがあるか
 - `clearUTriggerHitter`（fn）：段3 の窓でUトリガー全体がガードされたら呼ぶ（窓は未実装なので呼び出し元は uTriggerWindow の印だけ）
+
+## shared/rules/useColors.ts
+
+- `magicEffectiveColors`（fn）：kind:"ownMagicColorless"（target:"magic"）：pidが使用する指定色のマジックカードすべての色を無いものとして扱う。
+- `accelEffectiveColors`（fn）：kind:"ownMagicColorless"（target:"accel"。BS42-026-2）：pidが使用する指定色の【アクセル】すべての色を無いものとして扱う。
 
 ## shared/rules/waiting.ts
 
