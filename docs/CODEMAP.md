@@ -247,6 +247,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `burstFixedActivationFee`（const）
 - `magicFixedActivationFee`（const）
 
+## shared/rules/allFieldCards.ts
+
+- `countAllFieldCards`（fn）
+
 ## shared/rules/armor.ts
 
 - `hasArmorAgainst`（fn）：untargetableByOpponentと異なり範囲効果（destroy{all}/exhaust{all}等）にも効く「効果を受けない」判定。
@@ -1189,6 +1193,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `grantedTargetKinds`（fn）：kidoBurstOnly（BS38-005）：自分の【起導】で発動したバースト効果の解決中（inKidoBurst）だけ効く。
 
+## shared/rules/tegamotoUseGrant.ts
+
+- `tegamotoGrantedAllows`（fn）
+
 ## shared/rules/triggerCounterFree.ts
 
 - `triggerCounterFree`（fn）
@@ -1550,6 +1558,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `revertAttackStepNexusAsSpirit`（fn）：applyAttackStepNexusAsSpirit の戻し。asSpiritAttackStepScoped が付いた個体だけを field.nexuses へ戻す
 - `AfterExtraStep`（型）
 - `driveTurnStart`（fn）：ターン開始処理のステップ列を fromIndex から順に実行する。
+- `firstSegmentOf`（fn）：ステップを途中で終えたときに、どの区間から続けるか。
 - `EXTRA_STEP_OPTIONS`（const）
 - `runExtraStep`（fn）：BS15-X04 Lv2・BSC23-024・BSC23-025：選んだステップを通常どおり丸ごと行う（そのステップの効果もすべて発揮する）
 - `extraStepKey`（fn）
@@ -2038,6 +2047,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `cardPickViewFor`（fn）：viewer＝null は観戦者。pc は発生源を補ったもの（withChoiceSourceCard）。null＝この欄では出さない（はい・いいえ、数、場や手札をそのまま押す選択…
 
+## server/src/logic/changeFreeSummon.ts
+
+- `anyChangeResolvedHandItems`（fn）：お互いの【チェンジ】の効果発揮後（finishMagicUse 完了時）。
+
 ## server/src/logic/choice.ts
 
 - `doResolveChoice`（fn）：pendingChoice（効果解決中のプレイヤー選択）への応答を処理する。
@@ -2346,6 +2359,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/handFreeSummon.ts
 
 - `effectPayLabel`（fn）
+- `handSummonMinMaintain`（fn）
+- `canPayHandSummon`（fn）
 - `coresGainedFromVoidHandItems`（fn）：相手の効果（または own:true なら自分の効果・《神託》）でボイドからコアが増えたとき、手札の「召喚できる」すべて（Q5531・Q5537・Q27214・G46-8）
 - `awakenVanishHandItems`（fn）：【覚醒】で自分のスピリットが消滅したとき、手札の「コストを支払わずに召喚できる」すべて（Q5512）
 - `opponentVanishedByOwnEffectHandItems`（fn）：自分のスピリットの効果で相手のスピリット/アルティメットが消滅したとき、
@@ -2530,7 +2545,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `ChangeUseMode`（型）
 - `ChangeUseInput`（型）
 - `runChangeUse`（fn）
-- `changeFreeCandidates`（fn）：コストを支払わずに使用できる【チェンジ】の位置（手札またはオープンしたカードの中）
+- `changeFreeCandidates`（fn）：コストを支払わずに（または fixedCost を支払って）使用できる【チェンジ】の位置（手札またはオープンしたカードの中）
 
 ## server/src/logic/keywords/chimei.ts
 
@@ -3812,7 +3827,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/types/effectActionChange.ts
 
 - `ChangeSwapMode`（型）：効果発揮後の入れ替えの扱い。"summonInsteadOfSwap"＝入れ替えられるスピリットがいるときだけ、
-- `UseChangeFreeAction`（型）：【チェンジ】1枚をコストを支払わずに使用する（CB04-050・069・X03）。optional＝使用しないことを選べる
+- `UseChangeFreeAction`（型）：【チェンジ】1枚をコストを支払わずに（または fixedCost を支払って）使用する（CB04-050・069・X03／FCB08-26・CB08-XX01）。
 
 ## server/src/types/effectActionDeckSide.ts
 

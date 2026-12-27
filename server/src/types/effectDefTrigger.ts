@@ -61,7 +61,20 @@ export type EffectDefTrigger =
       }
     | {
           id: string
-          kind: "handDrawStepBonus" // 手札にあるこのカードは、持ち主のドローステップのドローの前にこのカードを破棄することでドローを1枚増やせる（任意。枚数ぶんそれぞれ。Q4758・Q4763：ドローの後には破棄できない）
+          kind: "tegamotoStepSummon" // FCB08-23（CB08-X01-2）：手元にある間、指定ステップ開始時に条件を満たせば無償召喚できる
+          levels: null
+          step: "start" | "attack" | "end"
+          turn: "own" | "opponent" | "both"
+          condition?: { anySpiritMatches: ResolvedTargetFilter }
+          optional: true
+      }
+    | {
+          id: string
+          kind: "handDrawStepBonus" // 手札にあるこのカードは、持ち主のドローステップのドローの前にこのカードを破棄（または手元に置く：dest:"tegamoto"）することでドローを1枚増やせる（任意。枚数ぶんそれぞれ。Q4758・Q4763・Q13633〜Q13636）
+          dest?: "trash" | "tegamoto" // 省略時は "trash"（既存動作）
+          asDrawStepBonus?: true // true のとき効果ドローではなくドローステップのドロー枚数を +1 する（Q13634）
+          discardAfter?: number // ドロー後に破棄する手札枚数（asDrawStepBonus と併用：Q13636）
+          discardMinHand?: number // ドロー後の手札がこの枚数以上のときだけ discardAfter を適用する（CB08-X01-1：4枚以上）
       }
     | {
           id: string
@@ -1063,6 +1076,14 @@ export type EffectDefTrigger =
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
           optional: true
           action: EffectAction
+      }
+    | {
+          id: string
+          kind: "onSelfChangeSwapTarget" // FCB08-8（CB08-036-1・CB08-037-1）：【チェンジ】の入れ替え対象に指定されたとき、手札に戻る前に割り込んで解決する（Q13566・Q13567）
+          levels: number[]
+          changeCardPick: CardPick
+          action: EffectAction
+          altAction?: { whenChangeCard: CardPick; action: EffectAction }
       }
     | {
           id: string

@@ -2,16 +2,16 @@
 // （Wiki「マジック」の使用手順④〜⑥。2026-11-05 ユーザー確認。RULES_BATSPI_WIKI のマジックの行）
 import type { GameState, PlayerId } from "../../type"
 import type { ActionHandler } from "../actions/types"
-import { getCard, log, pushResumeFrames } from "../GameState"
-import { notifyHandGained } from "../fieldEventTriggers"
+import { getCard, log, opponentOf, pushResumeFrames } from "../GameState"
+import { fireFieldEventTriggers, notifyHandGained } from "../fieldEventTriggers"
 import { claimCostForMagic, settleMagicCost } from "../derivedSettle"
 import { randomId } from "../../../../shared/randomId"
 
 export type MagicInUseEntry = NonNullable<GameState["magicsInUse"]>[number]
 
-export function beginMagicUse(state: GameState, pid: PlayerId, cardId: string): string {
+export function beginMagicUse(state: GameState, pid: PlayerId, cardId: string, opts?: { isChange?: true }): string {
     const id = randomId()
-    ;(state.magicsInUse ??= []).push({ id, pid, cardId })
+    ;(state.magicsInUse ??= []).push({ id, pid, cardId, ...(opts?.isChange === true ? { isChange: true as const } : {}) })
     claimCostForMagic(state)
     return id
 }
@@ -42,19 +42,23 @@ function finishMagicUse(state: GameState, magicUseId?: string): void {
     if (list.length === 0) delete state.magicsInUse
     if (!entry) return
     const player = state.players[entry.pid]
-    if (entry.dest === "field" || entry.dest === "tegamoto" || entry.dest === "summoned" || entry.dest === "burstSet") return
-    if (entry.dest === "hand") {
+    if (entry.dest === "field" || entry.dest === "tegamoto" || entry.dest === "summoned" || entry.dest === "burstSet") {
+        // すでに移動済み
+    } else if (entry.dest === "hand") {
         player.hand.push(entry.cardId)
         log(state, `${getCard(entry.cardId).name}は手札に戻った。`)
         notifyHandGained(state, entry.pid, 1)
-        return
-    }
-    if (entry.dest === "deckBottom") {
+    } else if (entry.dest === "deckBottom") {
         player.deck.push(entry.cardId)
         log(state, `${getCard(entry.cardId).name}はデッキの下に戻った。`)
-        return
+    } else {
+        player.trashCards.push(entry.cardId)
     }
-    player.trashCards.push(entry.cardId)
+    if (entry.isChange === true && !state.winner) {
+        for (const pid of [state.turnPlayer, opponentOf(state.turnPlayer)]) {
+            fireFieldEventTriggers(state, pid, "anyChangeResolved")
+        }
+    }
 }
 
 // このマジックが使用中で、まだ行き先が決まっていないか
