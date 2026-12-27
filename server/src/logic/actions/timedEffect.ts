@@ -2,7 +2,7 @@
 import { targetableSpirits } from "../targeting"
 import type { ActionHandler, ActionRegistry } from "./types"
 import type { AuraCounter, CardInstance, TimedRecord, CardType, Color, EffectAction, EffectCounter, GameState, PlayerId, ResolvedTargetFilter, SymbolMark } from "../../type"
-import { currentLevel, getCard, log, nextInstanceSeq, suspend } from "../GameState"
+import { currentLevel, deferredKeyField, getCard, log, nextInstanceSeq, suspend } from "../GameState"
 import { applyMagicBuffBonus, gateTargetedApply, recordBp, findSpiritAny, pickAnySideByBp, pickAnySideCandidates, resistanceAgainst, pickEnemyByBp, pickEnemyCandidates, pickOwnKeywordTarget, recordTimed, refreshLevelAsOverrides, requestChoice, tryInteractiveTargetChoice } from "../EffectModules"
 import { cardIsType, KEYWORDS, activeBpAuraKeys, battlerOwnerOf, bravesOf, countAuraCounter, effectiveBp, fieldCandidates, imajinPartnerHost, symbolUnitsForInstance, symbolUnitToEntry, instBaseCost, instHasColor, isBpBuffSuppressed, matchesTarget, entryPrintedSides, battlers } from "../../../../shared/rules"
 import { attemptOf, normalizeFilter, SELF_REQUIRED } from "./filter"
@@ -1824,6 +1824,7 @@ const atBattleEndHandler: ActionHandler<"atBattleEnd"> = (ctx, action) => {
             ...(action.onlyIfBlocked ? { onlyIfBlocked: true as const } : {}),
             ...(action.grantSource !== undefined ? { grantSource: action.grantSource } : {}),
             ...(action.selfEntrySource !== undefined ? { selfEntrySource: action.selfEntrySource } : {}),
+            ...deferredKeyField(ctx),
         },
     ]
     log(state, `${sourceName}：このバトルの終了時に効果を発揮する。`)
@@ -1838,7 +1839,7 @@ const atBattleResolveHandler: ActionHandler<"atBattleResolve"> = (ctx, action) =
     }
     state.battleResolveActions = [
         ...(state.battleResolveActions ?? []),
-        { ownerPid: owner, action: action.action, ...(sourceCardId !== undefined ? { sourceCardId } : {}) },
+        { ownerPid: owner, action: action.action, ...(sourceCardId !== undefined ? { sourceCardId } : {}), ...deferredKeyField(ctx) },
     ]
     log(state, `${sourceName}：このバトルの解決時に効果を発揮する。`)
 }

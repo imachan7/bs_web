@@ -20,6 +20,8 @@ import { effectiveBp } from "./bp"
 import { cardNameContains, fieldCandidates, matchesTarget, type KindsFilter } from "./targetFilter"
 import { canBeTargeted, isTrashWaiting } from "./waiting"
 import { bounceDenial } from "./bounceGate"
+import { grantedZoneNames } from "./cardPick"
+import { cardSelfCantReturnOrSwap, cardSelfImmuneInZone } from "./cardSelfImmunity"
 
 export const opponentOf = (pid: PlayerId): PlayerId => (pid === "p1" ? "p2" : "p1")
 
@@ -506,10 +508,52 @@ export function returnToHandCandidateCountForPay(
 ): number {
     const opp = opponentOf(owner)
     const filter = (action.filter ?? {}) as unknown as ResolvedTargetFilter
-    if (action.side === "own") return ownSideBounceCandidates(board, owner, selfInstanceId, filter, "hand", ctx).length
+    if ("side" in action && action.side === "own") return ownSideBounceCandidates(board, owner, selfInstanceId, filter, "hand", ctx).length
     const matches = (s: CardInstance) => matchesTarget(board, opp, s, filter, selfInstanceId)
     if (action.anySide) return pickAnySideCandidates(board, owner, matches, srcColors, srcType, "bounce", undefined, undefined, ctx).length
     return pickEnemyCandidates(board, opp, Infinity, matches, srcColors, srcType, "bounce", filter, undefined, ctx).length
+}
+
+// FCB07-5（CB07-034 Q13479）：return to:"deckBottom" alsoFrom:"tegamoto" の手元候補を列挙する。
+// 共有の payResolve（画面の起動ボタン判定）とサーバーの bounce.ts の両方から使う
+export function tegamotoReturnToDeckBottomCandidates(
+    board: Board,
+    owner: PlayerId,
+    action: Extract<EffectAction, { type: "return"; to: "deckBottom" }>,
+): { pid: PlayerId; index: number; cardId: string }[] {
+    if (action.alsoFrom !== "tegamoto") return []
+    const opp = opponentOf(owner)
+    const pids: PlayerId[] = action.side === "own" ? [owner] : action.anySide ? [owner, opp] : [opp]
+    const filter = (action.filter ?? {}) as unknown as ResolvedTargetFilter
+    const out: { pid: PlayerId; index: number; cardId: string }[] = []
+    for (const pid of pids) {
+        const tegamoto = board.players[pid].tegamoto
+        for (let index = 0; index < tegamoto.length; index++) {
+            const cardId = tegamoto[index]!
+            if (cardSelfImmuneInZone(board, pid, cardId, "tegamoto", owner)) continue
+            if (cardSelfCantReturnOrSwap(cardId, "tegamoto", "deck")) continue
+            const c = card(cardId)
+            if (filter.nameIs !== undefined) {
+                const granted = grantedZoneNames(board, pid, cardId)
+                if (c.name !== filter.nameIs && !granted.includes(filter.nameIs)) continue
+            }
+            if (filter.nameContains !== undefined) {
+                const needles = Array.isArray(filter.nameContains) ? filter.nameContains : [filter.nameContains]
+                const granted = grantedZoneNames(board, pid, cardId)
+                if (!needles.some((n) => c.name.includes(n) || granted.some((g) => g.includes(n)))) continue
+            }
+            if (filter.family !== undefined) {
+                const fams = Array.isArray(filter.family) ? filter.family : [filter.family]
+                if (!fams.some((f) => c.family.includes(f))) continue
+            }
+            if (filter.color !== undefined) {
+                const cols = Array.isArray(filter.color) ? filter.color : [filter.color]
+                if (!cols.some((col) => c.colors.includes(col))) continue
+            }
+            out.push({ pid, index, cardId })
+        }
+    }
+    return out
 }
 
 export function returnToDeckTopCandidateCountForPay(
@@ -523,11 +567,14 @@ export function returnToDeckTopCandidateCountForPay(
 ): number {
     const opp = opponentOf(owner)
     const filter = (action.filter ?? {}) as unknown as ResolvedTargetFilter
-    if ("side" in action && action.side === "own") return ownSideBounceCandidates(board, owner, selfInstanceId, filter, "deckTop", ctx).length
+    const tegamotoCount = action.to === "deckBottom" && action.alsoFrom === "tegamoto" ? tegamotoReturnToDeckBottomCandidates(board, owner, action).length : 0
+    if ("side" in action && action.side === "own") return ownSideBounceCandidates(board, owner, selfInstanceId, filter, "deckTop", ctx).length + tegamotoCount
     const matches = (s: CardInstance) => matchesTarget(board, opp, s, filter, selfInstanceId)
-    return "anySide" in action && action.anySide
-        ? pickAnySideCandidates(board, owner, matches, srcColors, srcType, "bounce", filter, undefined, ctx).length
-        : pickEnemyCandidates(board, opp, Infinity, matches, srcColors, srcType, "bounce", filter, undefined, ctx).length
+    return (
+        ("anySide" in action && action.anySide
+            ? pickAnySideCandidates(board, owner, matches, srcColors, srcType, "bounce", filter, undefined, ctx).length
+            : pickEnemyCandidates(board, opp, Infinity, matches, srcColors, srcType, "bounce", filter, undefined, ctx).length) + tegamotoCount
+    )
 }
 
 export function ownBraveCandidates(board: Board, owner: PlayerId, self: CardInstance | null | undefined, filter: TargetFilter | undefined): { host: CardInstance; brave: CardInstance }[] {

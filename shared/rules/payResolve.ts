@@ -204,7 +204,8 @@ export function payActionSupportedForShared(action: EffectAction, hasCounted = f
             return head.every((a, i) => {
                 // 同じ sequence の前の処理が記録した対象だけを見る形。候補の有無は前の処理で判定できる
                 if (i > 0 && (a.type === "destroy" || a.type === "placeCores") && a.filter?.lastTarget === true) return true
-                if (i > 0 && a.type === "if" && a.cond !== undefined && ("lastTargetMatches" in a.cond || ("count" in a.cond && (a.cond.count === "lastMoved" || a.cond.count === "lastDestroyedCount")))) return true
+                if (i > 0 && a.type === "timedEffect" && (a.target === "lastTargets" || a.filter?.lastBpBuffTarget === true)) return true
+                if (i > 0 && a.type === "if" && a.cond !== undefined && ("lastTargetMatches" in a.cond || "lastBuffed" in a.cond || ("count" in a.cond && (a.cond.count === "lastMoved" || a.cond.count === "lastDestroyedCount")))) return true
                 return payActionSupportedForShared(a, hasCounted)
             })
         }
@@ -979,7 +980,10 @@ export function canPayResolveShared(
             return self !== null && canPayGrandwalkerSkill(board, owner, self, action.count, action.discount, action.exactPrintedCount)
         case "takeGrandwalkerCores": {
             if (action.to === "self" && (self === null || coreIntakeRefused(self))) return false
-            if (action.to === "ownSpirit" && !board.players[owner].field.spirits.some((s) => !isWaiting(s) && !coreIntakeRefused(s, self?.instanceId))) return false
+            if (action.to === "ownSpirit") {
+                const destFilter = action.destFilter as ResolvedTargetFilter | undefined
+                if (!board.players[owner].field.spirits.some((s) => !isWaiting(s) && !coreIntakeRefused(s, self?.instanceId) && (destFilter === undefined || matchesTarget(board, owner, s, destFilter, self?.instanceId)))) return false
+            }
             const matches = matchingGrandwalkers(board, owner, action.pick, self)
             if (matches.length === 0) return false
             const takeables = matches.map((m) => grandwalkerTakeableCores(board, m.pid, m.inst, action.to, owner))
@@ -1175,7 +1179,8 @@ export function canPayResolveShared(
             const head = open < 0 ? action.actions : action.actions.slice(0, open + 1)
             return head.every((a, i) => {
                 if (i > 0 && (a.type === "destroy" || a.type === "placeCores") && a.filter?.lastTarget === true) return true
-                if (i > 0 && a.type === "if" && a.cond !== undefined && ("lastTargetMatches" in a.cond || ("count" in a.cond && (a.cond.count === "lastMoved" || a.cond.count === "lastDestroyedCount")))) return true
+                if (i > 0 && a.type === "timedEffect" && (a.target === "lastTargets" || a.filter?.lastBpBuffTarget === true)) return true
+                if (i > 0 && a.type === "if" && a.cond !== undefined && ("lastTargetMatches" in a.cond || "lastBuffed" in a.cond || ("count" in a.cond && (a.cond.count === "lastMoved" || a.cond.count === "lastDestroyedCount")))) return true
                 if (
                     i > 0 &&
                     a.type === "discard" &&
