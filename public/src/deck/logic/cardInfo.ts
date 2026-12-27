@@ -24,6 +24,7 @@ function braveConditionTermText(term: BraveConditionTerm): string {
         parts.push(kinds.map((k) => trText(k === "ultimate" ? "アルティメット" : "スピリット")).join("/"))
     }
     if (term.family !== undefined) parts.push(tr`系統：「${trText(term.family)}」`)
+    if (term.familyAll !== undefined) parts.push(term.familyAll.map((f) => tr`系統：「${trText(f)}」`).join("＆"))
     if (term.minCost !== undefined) parts.push(tr`コスト${term.minCost}以上`)
     if (term.maxCost !== undefined) parts.push(tr`コスト${term.maxCost}以下`)
     if (term.minSymbols !== undefined) parts.push(tr`シンボル${term.minSymbols}つ以上`)
