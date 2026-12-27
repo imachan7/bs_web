@@ -52,7 +52,7 @@ for (const [src, onVanish] of [["BS06-076", false], ["BS10-091", false], ["BS34-
         const s = field(`own${src}${how}`)
         s.turnPlayer = "p2"
         s.players.p1.field.nexuses.push(createInstance(src, 1, 6))
-        const own = createInstance(src === "BS34-068" ? "" : VANILLA, 1, 1)
+        const own = createInstance(src === "BS34-068" ? "BS02-049" : VANILLA, 1, 1)
         const foe = createInstance(VANILLA, 1, 2)
         s.players.p1.field.spirits.push(own)
         s.players.p2.field.spirits.push(foe)
