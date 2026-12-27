@@ -19,7 +19,7 @@ import { resolveMagic } from "../magic/cast"
 import { beginMagicUse, finishMagicUseOrDefer } from "../magic/inUse"
 import { findMagicNegateSource, magicNegateOptions, payMagicNegate } from "../magic/negate"
 import { bindMagicUseId } from "../magic/usedTriggers"
-import { lastMovedOf, recordAccelUsed } from "../record"
+import { lastMovedOf, recordAccelUsed, recordOncePerTurnByName } from "../record"
 import { repeatAccelAfter, takeAccelGrants } from "./accel"
 
 export type AccelUseFrom = "hand" | "trash" | "revealed" | "opponentTrash" | "field" | "tegamoto"
@@ -279,7 +279,10 @@ export function runAccelUse(
     // after:"asPrinted" のときは解決し終えるまで使用中（手元へ行かなければ finishMagicUseOrDefer でトラッシュへ。Q998・Q1006）。
     // フィールドの個体は場に残したまま解決し、最後に returnFieldAccelToTegamoto で手元へ送る（Q6819）
     const magicUseId = mode.after === "asPrinted" && mode.from !== "field" ? beginMagicUse(state, pid, cardId) : undefined
-    if (mode.as === "use") recordAccelUsed(state, pid)
+    if (mode.as === "use") {
+        recordAccelUsed(state, pid)
+        if (effect.oncePerTurnByName) recordOncePerTurnByName(state, pid, card.name, effect.timing)
+    }
 
     if (mode.from === "hand") {
         if (mode.as === "resolve") {

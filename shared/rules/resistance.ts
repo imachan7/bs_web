@@ -8,6 +8,7 @@ import type {
     CardInstance,
     CardType,
     Color,
+    FamilyFilter,
     ImmuneSource,
     PlayerId,
 } from "../../server/src/type"
@@ -221,7 +222,8 @@ function boardResistanceAgainstOne(
             (c) =>
                 c.type === "immuneToEffects" &&
                 (Array.isArray(c.against) ? c.against.includes("burst") : c.against === "burst") &&
-                (c.sourceTeam === undefined || sourceHasTeam(board, c.sourceTeam, attempt.sourceInstanceId, attempt.sourceCardId)),
+                (c.sourceTeam === undefined || sourceHasTeam(board, c.sourceTeam, attempt.sourceInstanceId, attempt.sourceCardId)) &&
+                (c.sourceFamily === undefined || sourceHasFamily(board, c.sourceFamily, attempt.sourceInstanceId, attempt.sourceCardId)),
         )
     ) {
         return { category: "fullImmune", label: "相手のバースト効果を受けない" }
@@ -362,6 +364,7 @@ export function hasFullEffectImmunity(
             return false
         }
         if (c.sourceTeam !== undefined && !sourceHasTeam(board, c.sourceTeam, sourceInstanceId, sourceCardId)) return false
+        if (c.sourceFamily !== undefined && !sourceHasFamily(board, c.sourceFamily, sourceInstanceId, sourceCardId)) return false
         if (
             c.exceptSourceNameContains !== undefined &&
             sourceMatchesNameException(board, c.exceptSourceNameContains, c.exceptSourceTypes, srcType, sourceInstanceId, sourceCardId, isBurst)
@@ -435,6 +438,25 @@ function sourceHasTeam(
         }
     }
     return sourceCardId !== undefined && (card(sourceCardId).team?.includes(team) ?? false)
+}
+
+function sourceHasFamily(
+    board: Board,
+    family: FamilyFilter,
+    sourceInstanceId: string | undefined,
+    sourceCardId: string | undefined,
+): boolean {
+    const families = Array.isArray(family) ? family : [family]
+    if (sourceInstanceId !== undefined) {
+        for (const pid of ["p1", "p2"] as const) {
+            const p = board.players[pid]
+            const found = [...p.field.spirits, ...p.field.ultimates, ...nexusInstances(p), ...p.field.combinedBraves].find(
+                (s) => s.instanceId === sourceInstanceId,
+            )
+            if (found) return families.some((f) => spiritHasFamily(board, pid, found, f))
+        }
+    }
+    return sourceCardId !== undefined && families.some((f) => card(sourceCardId).family.includes(f))
 }
 
 function sourceMatchesNameException(

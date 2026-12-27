@@ -14,6 +14,7 @@ import { queueHandReduced } from "./fieldEventTriggers"
 import { runAccelUse } from "./keywords/accelUse"
 import { runChangeUse } from "./keywords/change"
 import { tryArmorShinkaSubstitute } from "./keywords/onstage"
+import { recordOncePerTurnByName } from "./record"
 
 function bindSelfCard(action: EffectAction, cardId: string): EffectAction {
     if (action.type === "moveCards" && action.onlySelfCard) return { ...action, onlyCardIds: [cardId] }
@@ -51,6 +52,7 @@ export function doUseHandAbility(
     noteCoverage(effect, "handActivated")
 
     if ("discardSelf" in effect.cost) {
+        if (effect.oncePerTurnByName) recordOncePerTurnByName(state, pid, card.name, effect.timing)
         player.hand.splice(handIndex, 1)
         player.trashCards.push(cardId)
         queueHandReduced(state, pid, 1)
@@ -62,6 +64,7 @@ export function doUseHandAbility(
     }
 
     if ("present" in effect.cost) {
+        if (effect.oncePerTurnByName) recordOncePerTurnByName(state, pid, card.name, effect.timing)
         const kw = effect.keyword !== undefined ? `【${KEYWORD_REGISTRY[effect.keyword].label}】` : "効果"
         log(state, `${player.name}は手札の${card.name}を提示し、${kw}を発揮した。`)
         const action = markPayConfirmed(bindSelfCard(effect.action, cardId))
@@ -74,6 +77,7 @@ export function doUseHandAbility(
 
     if ("pay" in effect.cost) {
         if (effect.action.type === "change") {
+            if (effect.oncePerTurnByName) recordOncePerTurnByName(state, pid, card.name, effect.timing)
             runChangeUse(
                 state,
                 pid,

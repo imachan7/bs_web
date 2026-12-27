@@ -12,6 +12,13 @@ import { cardHasFamily } from "./keywordState"
 import { onlyUsableDenial } from "./onlyUsableBy"
 import { effectStoppedFor } from "./effectStop"
 
+// 同名カードの効果をターンに1回しか使えない（magic・handActivated で共用。Board.magicEffectsUsedByName に記録）
+export function oncePerTurnByNameDenial(board: Board, pid: PlayerId, cardName: string, keySuffix: string): string | null {
+    return board.magicEffectsUsedByName?.[pid]?.includes(`${cardName}|${keySuffix}`)
+        ? "このカードの効果はこのターンすでに使用しています"
+        : null
+}
+
 export function magicUseRestriction(board: Board, pid: PlayerId, cardData: CardData, useTiming: "main" | "flash" | "zeroCounter", paySources?: PaySource[], fromHand = false): string | null {
     const onlyBy = onlyUsableDenial(board, pid, cardData.cardId)
     if (onlyBy) return onlyBy
@@ -78,12 +85,9 @@ export function magicUseRestriction(board: Board, pid: PlayerId, cardData: CardD
     const useEntries = cardData.effects.filter((e) => e.kind === "magic" && e.timing === useTiming)
     const condFailures = useEntries.map((e) => (e.kind === "magic" && e.condition ? magicConditionFailure(board, pid, e.condition) : null))
     if (condFailures.length > 0 && condFailures.every((f) => f !== null)) return `${condFailures[0]}ため、このマジックは使用できません`
-    const usedKey = `${cardData.name}|${useTiming}`
-    if (
-        cardData.effects.some((e) => e.kind === "magic" && e.timing === useTiming && e.oncePerTurnByName) &&
-        board.magicEffectsUsedByName?.[pid]?.includes(usedKey)
-    ) {
-        return "このカードの効果はこのターンすでに使用しています"
+    if (cardData.effects.some((e) => e.kind === "magic" && e.timing === useTiming && e.oncePerTurnByName)) {
+        const onceDenial = oncePerTurnByNameDenial(board, pid, cardData.name, useTiming)
+        if (onceDenial) return onceDenial
     }
     return null
 }
