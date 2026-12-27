@@ -5080,6 +5080,7 @@
         ],
         "action": {
           "type": "pay",
+          "costOnly": true,
           "cost": {
             "type": "discard",
             "from": "hand",
