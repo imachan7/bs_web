@@ -8,6 +8,7 @@ import { Color } from "../type";
 export type AuraCounter =
     | "ownLife" // 自分のライフのコア数
     | "ownReserve" // 自分のリザーブのコア数
+    | "bothReserve" // お互いのリザーブのコア数の合計（CB07-019）
     | "ownNexuses" // 自分のネクサス数
     | "allNexuses" // 両者のネクサス数の合計
     | "ownExhausted" // 自分の疲労スピリット数
