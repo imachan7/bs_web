@@ -1,0 +1,2535 @@
+[
+  {
+    "cardId": "CB05-029",
+    "name": "ハックモン",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 3,
+    "reduction": [
+      "white",
+      "white"
+    ],
+    "family": [
+      "成長期",
+      "甲竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 6,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分のデッキを上から5枚オープンできる。\nその中の系統：「究極体」を持つスピリットカードと、カード名：「ジエスモン」1枚ずつを手札に加える。\n残ったカードは好きな順番でデッキの下に戻す。\nLv2･Lv3『自分のターン』\nこのスピリットに《煌臨》で系統：「究極体」を持つカードを重ねるとき、ボイドからコア3個を自分のスピリットに置く。",
+    "effects": [
+      {
+        "id": "CB05-029-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "chooseActionMode",
+          "modes": [
+            {
+              "label": "デッキを上から5枚オープンする",
+              "actions": [
+                {
+                  "type": "sequence",
+                  "keepScope": true,
+                  "actions": [
+                    {
+                      "type": "revealOpen",
+                      "count": 5
+                    },
+                    {
+                      "type": "moveCards",
+                      "from": "revealed",
+                      "dest": "hand",
+                      "count": 1,
+                      "picks": [
+                        {
+                          "cardType": "spirit",
+                          "family": "究極体"
+                        },
+                        {
+                          "name": "ジエスモン"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "moveCards",
+                      "from": "revealed",
+                      "dest": "deckBottom",
+                      "count": "all"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "label": "オープンしない",
+              "actions": []
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB05-029-e2",
+        "kind": "fieldEvent",
+        "event": "ownKourinStacking",
+        "levels": [
+          2,
+          3
+        ],
+        "turn": "own",
+        "selfOnly": true,
+        "stackedPick": {
+          "family": "究極体"
+        },
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "spread": true,
+          "count": 3
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB05-031",
+    "name": "ゴーレモン",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 4,
+    "reduction": [
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "成熟期",
+      "造兵"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2【重装甲：緑/黄】\nこのスピリットは、相手の緑/黄のスピリット/ブレイヴ/ネクサス/マジックの効果を受けない。\nLv2【超進化：白】『このスピリットのアタック時』\nこのスピリットを手札に戻すことで、手札にある系統：「完全体」を持つ白のスピリットカード1枚を、コストを支払わずに召喚する。",
+    "effects": [
+      {
+        "id": "CB05-031-e1",
+        "kind": "keyword",
+        "keyword": "heavyArmor",
+        "levels": [
+          1,
+          2
+        ],
+        "colors": [
+          "green",
+          "yellow"
+        ]
+      },
+      {
+        "id": "CB05-031-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "keyword": "choshinka",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "return",
+            "to": "hand",
+            "target": "self"
+          },
+          "then": {
+            "type": "moveCards",
+            "from": "hand",
+            "dest": "summon",
+            "pay": "free",
+            "count": 1,
+            "pick": {
+              "cardType": "spirit",
+              "color": "white",
+              "family": "完全体"
+            },
+            "summonedBy": "choshinka"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB05-032",
+    "name": "サンダーボールモン",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 5,
+    "reduction": [
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "成熟期",
+      "動器"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\n相手のスピリット1体を手札に戻す。\nこの効果でスピリットを手札に戻したとき、ボイドからコア1個をこのスピリットに置く。\nLv2【超進化：白】『このスピリットのアタック時』\nこのスピリットを手札に戻すことで、手札にある系統：「完全体」を持つ白のスピリットカード1枚を、コストを支払わずに召喚する。",
+    "effects": [
+      {
+        "id": "CB05-032-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "return",
+              "to": "hand",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastMoved",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "placeCores",
+                "from": "void",
+                "to": "spirit",
+                "target": "self",
+                "count": 1
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB05-032-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "keyword": "choshinka",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "return",
+            "to": "hand",
+            "target": "self"
+          },
+          "then": {
+            "type": "moveCards",
+            "from": "hand",
+            "dest": "summon",
+            "pay": "free",
+            "count": 1,
+            "pick": {
+              "cardType": "spirit",
+              "color": "white",
+              "family": "完全体"
+            },
+            "summonedBy": "choshinka"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB05-033",
+    "name": "ナノモン",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 6,
+    "reduction": [
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "完全体",
+      "動器"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚/アタック時』\n相手のスピリット/アルティメット1体を手札に戻す。\nLv1･Lv2･Lv3『相手によるこのスピリットの破壊時』\nボイドからコア1個をこのスピリットに置ける。\nそうしたとき、このスピリットは疲労状態でフィールドに残る。\nLv2･Lv3『自分のエンドステップ』\n自分のスピリット1体を回復させる。",
+    "effects": [
+      {
+        "id": "CB05-033-e1a",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "return",
+          "to": "hand",
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      },
+      {
+        "id": "CB05-033-e1b",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "return",
+          "to": "hand",
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      },
+      {
+        "id": "CB05-033-e2",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "scope": "self",
+        "when": {
+          "byOpponent": true
+        },
+        "optional": true,
+        "cost": {
+          "voidOneToSelf": true
+        },
+        "revived": {
+          "rested": true
+        }
+      },
+      {
+        "id": "CB05-033-e3",
+        "kind": "step",
+        "step": "end",
+        "turn": "own",
+        "levels": [
+          2,
+          3
+        ],
+        "action": {
+          "type": "refresh",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB05-034",
+    "name": "ナイトモン",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 7,
+    "reduction": [
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "完全体",
+      "機人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 9000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "【バースト：相手の『このスピリット/ブレイヴの召喚時』発揮後】\nこのカードをコストを支払わずに召喚する。\nLv1･Lv2･Lv3『このスピリットの召喚時』\nコスト5以下の相手のスピリット3体を手札に戻す。\nLv2･Lv3『相手のアタックステップ』\nこのスピリットは疲労状態でブロックできる。",
+    "effects": [
+      {
+        "id": "CB05-034-e1",
+        "kind": "burst",
+        "event": "opponentSummonEffectResolved",
+        "action": {
+          "type": "summon",
+          "from": "burst"
+        }
+      },
+      {
+        "id": "CB05-034-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "return",
+          "to": "hand",
+          "count": 3,
+          "filter": {
+            "cost": {
+              "max": 5
+            }
+          }
+        }
+      },
+      {
+        "id": "CB05-034-e3",
+        "kind": "constraint",
+        "levels": [
+          2,
+          3
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "opponent"
+        },
+        "constraint": {
+          "type": "canBlockWhileRested"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB05-035",
+    "name": "エレキモン",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow"
+    ],
+    "family": [
+      "成長期",
+      "漂精"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分のデッキを上から2枚オープンできる。\nその中の系統：「漂精」/「想獣」を持つスピリットカード1枚を手札に加える。\n残ったカードは破棄する。\nLv2【進化：黄】『自分のアタックステップ開始時』\nこのスピリットを手札に戻すことで、手札にある系統：「成熟期」を持つ黄のスピリットカード1枚を、コストを支払わずに召喚する。",
+    "effects": [
+      {
+        "id": "CB05-035-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "chooseActionMode",
+          "modes": [
+            {
+              "label": "デッキを上から2枚オープンする",
+              "actions": [
+                {
+                  "type": "sequence",
+                  "keepScope": true,
+                  "actions": [
+                    {
+                      "type": "revealOpen",
+                      "count": 2
+                    },
+                    {
+                      "type": "moveCards",
+                      "from": "revealed",
+                      "dest": "hand",
+                      "count": 1,
+                      "pick": {
+                        "cardType": "spirit",
+                        "family": [
+                          "漂精",
+                          "想獣"
+                        ]
+                      }
+                    },
+                    {
+                      "type": "moveCards",
+                      "from": "revealed",
+                      "dest": "trash",
+                      "count": "all"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "label": "オープンしない",
+              "actions": []
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB05-035-e2",
+        "kind": "step",
+        "step": "attack",
+        "turn": "own",
+        "keyword": "shinka",
+        "levels": [
+          2
+        ],
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "return",
+            "to": "hand",
+            "target": "self"
+          },
+          "then": {
+            "type": "moveCards",
+            "from": "hand",
+            "dest": "summon",
+            "pay": "free",
+            "count": 1,
+            "pick": {
+              "cardType": "spirit",
+              "color": "yellow",
+              "family": "成熟期"
+            },
+            "summonedBy": "shinka"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB05-036",
+    "name": "アルマジモン",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "成長期",
+      "甲獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分のデッキを上から3枚オープンできる。\nその中の系統：「成熟期」/「アーマー体」を持つスピリットカード1枚ずつを手札に加える。\n残ったカードは破棄する。\nその後、自分の手札にある系統：「成熟期」を持つ黄のスピリットカード1枚を、2コスト支払って召喚できる。\nLv2･Lv3【進化：黄】『自分のアタックステップ開始時』\nこのスピリットを手札に戻すことで、手札にある系統：「成熟期」を持つ黄のスピリットカード1枚を、コストを支払わずに召喚する。",
+    "effects": [
+      {
+        "id": "CB05-036-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "chooseActionMode",
+              "modes": [
+                {
+                  "label": "デッキを上から3枚オープンする",
+                  "actions": [
+                    {
+                      "type": "sequence",
+                      "keepScope": true,
+                      "actions": [
+                        {
+                          "type": "revealOpen",
+                          "count": 3
+                        },
+                        {
+                          "type": "moveCards",
+                          "from": "revealed",
+                          "dest": "hand",
+                          "count": 1,
+                          "picks": [
+                            {
+                              "cardType": "spirit",
+                              "family": "成熟期"
+                            },
+                            {
+                              "cardType": "spirit",
+                              "family": "アーマー体"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "moveCards",
+                          "from": "revealed",
+                          "dest": "trash",
+                          "count": "all"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "label": "オープンしない",
+                  "actions": []
+                }
+              ]
+            },
+            {
+              "type": "moveCards",
+              "from": "hand",
+              "dest": "summon",
+              "pay": {
+                "fixed": 2
+              },
+              "count": 1,
+              "optional": true,
+              "pick": {
+                "cardType": "spirit",
+                "color": "yellow",
+                "family": "成熟期"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB05-036-e2",
+        "kind": "step",
+        "step": "attack",
+        "turn": "own",
+        "keyword": "shinka",
+        "levels": [
+          2,
+          3
+        ],
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "return",
+            "to": "hand",
+            "target": "self"
+          },
+          "then": {
+            "type": "moveCards",
+            "from": "hand",
+            "dest": "summon",
+            "pay": "free",
+            "count": 1,
+            "pick": {
+              "cardType": "spirit",
+              "color": "yellow",
+              "family": "成熟期"
+            },
+            "summonedBy": "shinka"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB05-037",
+    "name": "アンキロモン",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "成熟期",
+      "地竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3\n系統：「成熟期」を持つ自分のスピリットすべては、相手の効果で破壊されない。\nLv2･Lv3【超進化：黄】『このスピリットのアタック時』\nこのスピリットを手札に戻すことで、手札にある系統：「完全体」を持つ黄のスピリットカード1枚を、コストを支払わずに召喚する。",
+    "effects": [
+      {
+        "id": "CB05-037-e1",
+        "kind": "immunityGrant",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "target": "ownAll",
+        "familyFilter": "成熟期",
+        "against": "destroy",
+        "by": "opponent"
+      },
+      {
+        "id": "CB05-037-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "keyword": "choshinka",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "return",
+            "to": "hand",
+            "target": "self"
+          },
+          "then": {
+            "type": "moveCards",
+            "from": "hand",
+            "dest": "summon",
+            "pay": "free",
+            "count": 1,
+            "pick": {
+              "cardType": "spirit",
+              "color": "yellow",
+              "family": "完全体"
+            },
+            "summonedBy": "choshinka"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB05-038",
+    "name": "ケンタルモン",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 5,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "成熟期",
+      "想獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "【バースト：相手による自分のスピリット破壊後】\nこのターンの間、相手のスピリットすべてをBP-5000する。\nこの効果でBP0になったスピリットすべてを破壊する。\nこの効果発揮後、このカードをコストを支払わずに召喚する。\nLv2【超進化：黄】『このスピリットのアタック時』\nこのスピリットを手札に戻すことで、手札にある系統：「完全体」を持つ黄のスピリットカード1枚を、コストを支払わずに召喚する。",
+    "effects": [
+      {
+        "id": "CB05-038-e1",
+        "kind": "burst",
+        "event": "ownSpiritDestroyed",
+        "byOpponentEffectOnly": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "bpMinus",
+              "amount": 5000,
+              "all": true,
+              "onlyRecordNewlyZero": true
+            },
+            {
+              "type": "destroy",
+              "count": 1,
+              "all": true,
+              "filter": {
+                "lastTarget": true
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "summon",
+              "from": "burst"
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB05-038-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "keyword": "choshinka",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "return",
+            "to": "hand",
+            "target": "self"
+          },
+          "then": {
+            "type": "moveCards",
+            "from": "hand",
+            "dest": "summon",
+            "pay": "free",
+            "count": 1,
+            "pick": {
+              "cardType": "spirit",
+              "color": "yellow",
+              "family": "完全体"
+            },
+            "summonedBy": "choshinka"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB05-042",
+    "name": "ヒポグリフォモン",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 6,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "完全体",
+      "想獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 9000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\nこのスピリットは、コア2個以下の相手のスピリットからブロックされない。\nLv2･Lv3【聖命】『このスピリットのアタック時』\nこのスピリットのアタックによって相手のライフを減らしたとき、ボイドからコア1個を自分のライフに置く。",
+    "effects": [
+      {
+        "id": "CB05-042-e1",
+        "kind": "constraint",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "constraint": {
+          "type": "unblockableBy",
+          "filter": {
+            "kinds": [
+              "spirit"
+            ],
+            "maxCores": 2
+          }
+        }
+      },
+      {
+        "id": "CB05-042-e2a",
+        "kind": "keyword",
+        "keyword": "seimei",
+        "levels": [
+          2,
+          3
+        ]
+      },
+      {
+        "id": "CB05-042-e2b",
+        "kind": "triggered",
+        "trigger": "onLifeDealt",
+        "heading": "attack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "life",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB05-045",
+    "name": "ギザモン",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 3,
+    "reduction": [
+      "green",
+      "blue"
+    ],
+    "family": [
+      "成長期",
+      "爬獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2\nこのスピリットの色とシンボルは緑としても扱う。\nLv2【進化：緑/青】『自分のアタックステップ開始時』\nこのスピリットを手札に戻すことで、手札にある系統：「成熟期」を持つ緑/青のスピリットカード1枚を、コストを支払わずに召喚する。",
+    "effects": [
+      {
+        "id": "CB05-045-e1",
+        "kind": "colorAs",
+        "levels": [
+          1,
+          2
+        ],
+        "colors": [
+          "green"
+        ]
+      },
+      {
+        "id": "CB05-045-e2",
+        "kind": "step",
+        "step": "attack",
+        "turn": "own",
+        "keyword": "shinka",
+        "levels": [
+          2
+        ],
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "return",
+            "to": "hand",
+            "target": "self"
+          },
+          "then": {
+            "type": "moveCards",
+            "from": "hand",
+            "dest": "summon",
+            "pay": "free",
+            "count": 1,
+            "pick": {
+              "cardType": "spirit",
+              "color": [
+                "green",
+                "blue"
+              ],
+              "family": "成熟期"
+            },
+            "summonedBy": "shinka"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB05-046",
+    "name": "ブイモン",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 3,
+    "reduction": [
+      "green",
+      "blue"
+    ],
+    "family": [
+      "成長期",
+      "竜人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分のデッキを上から2枚オープンできる。\nその中の系統：「成熟期」/「完全体」/「アーマー体」を持つスピリットカード1枚を手札に加える。\n残ったカードは破棄する。\nその後、自分の手札にある系統：「成熟期」を持つ緑のスピリットカード1枚を、2コスト支払って召喚できる。\nLv2【進化：青】『自分のアタックステップ開始時』\nこのスピリットを手札に戻すことで、手札にある系統：「成熟期」を持つ青のスピリットカード1枚を、コストを支払わずに召喚する。",
+    "effects": [
+      {
+        "id": "CB05-046-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "chooseActionMode",
+              "modes": [
+                {
+                  "label": "デッキを上から2枚オープンする",
+                  "actions": [
+                    {
+                      "type": "sequence",
+                      "keepScope": true,
+                      "actions": [
+                        {
+                          "type": "revealOpen",
+                          "count": 2
+                        },
+                        {
+                          "type": "moveCards",
+                          "from": "revealed",
+                          "dest": "hand",
+                          "count": 1,
+                          "pick": {
+                            "cardType": "spirit",
+                            "family": [
+                              "成熟期",
+                              "完全体",
+                              "アーマー体"
+                            ]
+                          }
+                        },
+                        {
+                          "type": "moveCards",
+                          "from": "revealed",
+                          "dest": "trash",
+                          "count": "all"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "label": "オープンしない",
+                  "actions": []
+                }
+              ]
+            },
+            {
+              "type": "moveCards",
+              "from": "hand",
+              "dest": "summon",
+              "pay": {
+                "fixed": 2
+              },
+              "count": 1,
+              "optional": true,
+              "pick": {
+                "cardType": "spirit",
+                "color": "green",
+                "family": "成熟期"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB05-046-e2",
+        "kind": "step",
+        "step": "attack",
+        "turn": "own",
+        "keyword": "shinka",
+        "levels": [
+          2
+        ],
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "return",
+            "to": "hand",
+            "target": "self"
+          },
+          "then": {
+            "type": "moveCards",
+            "from": "hand",
+            "dest": "summon",
+            "pay": "free",
+            "count": 1,
+            "pick": {
+              "cardType": "spirit",
+              "color": "blue",
+              "family": "成熟期"
+            },
+            "summonedBy": "shinka"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB05-047",
+    "name": "エクスブイモン",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 4,
+    "reduction": [
+      "green",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "成熟期",
+      "竜人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分はデッキから2枚ドローする。\nその後、自分は手札2枚を破棄する。\n【進化】で召喚していたとき、この効果で破棄する自分の手札の枚数を-1枚する。\nLv2･Lv3【超進化：青】『このスピリットのアタック時』\nこのスピリットを手札に戻すことで、手札にある系統：「完全体」を持つ青のスピリットカード1枚を、コストを支払わずに召喚する。",
+    "effects": [
+      {
+        "id": "CB05-047-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "draw",
+              "count": 2
+            },
+            {
+              "type": "if",
+              "cond": {
+                "selfSummonedBy": "shinka"
+              },
+              "then": {
+                "type": "discard",
+                "from": "hand",
+                "side": "own",
+                "count": 1
+              },
+              "else": {
+                "type": "discard",
+                "from": "hand",
+                "side": "own",
+                "count": 2
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB05-047-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "keyword": "choshinka",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "return",
+            "to": "hand",
+            "target": "self"
+          },
+          "then": {
+            "type": "moveCards",
+            "from": "hand",
+            "dest": "summon",
+            "pay": "free",
+            "count": 1,
+            "pick": {
+              "cardType": "spirit",
+              "color": "blue",
+              "family": "完全体"
+            },
+            "summonedBy": "choshinka"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB05-048",
+    "name": "シェルモン",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 4,
+    "reduction": [
+      "green",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "成熟期",
+      "異合"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2【超進化：青】『このスピリットのアタック時』\nこのスピリットを手札に戻すことで、手札にある系統：「完全体」を持つ青のスピリットカード1枚を、コストを支払わずに召喚する。\nLv2『このスピリットのアタック時』\nコスト3以下の相手のスピリット2体を破壊する。",
+    "effects": [
+      {
+        "id": "CB05-048-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "keyword": "choshinka",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "return",
+            "to": "hand",
+            "target": "self"
+          },
+          "then": {
+            "type": "moveCards",
+            "from": "hand",
+            "dest": "summon",
+            "pay": "free",
+            "count": 1,
+            "pick": {
+              "cardType": "spirit",
+              "color": "blue",
+              "family": "完全体"
+            },
+            "summonedBy": "choshinka"
+          }
+        }
+      },
+      {
+        "id": "CB05-048-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 2,
+          "filter": {
+            "cost": {
+              "max": 3
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB05-050",
+    "name": "ダゴモン",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 7,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "完全体",
+      "異合"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【バースト：相手の『このスピリット/ブレイヴの召喚時』発揮後】\nこのカードをコストを支払わずに召喚する。\nLv1･Lv2『このスピリットの召喚時』\n『このスピリットの召喚時』効果を持つ相手のスピリット1体を破壊する。\nLv2『このスピリットのアタック時』\n相手は、相手のリザーブのコア2個を相手のトラッシュに置かなければブロックできない。",
+    "effects": [
+      {
+        "id": "CB05-050-e1",
+        "kind": "burst",
+        "event": "opponentSummonEffectResolved",
+        "action": {
+          "type": "summon",
+          "from": "burst"
+        }
+      },
+      {
+        "id": "CB05-050-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "hasTrigger": "onSummon"
+          }
+        }
+      },
+      {
+        "id": "CB05-050-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "timedEffect",
+          "target": "self",
+          "duration": "battle",
+          "content": [
+            {
+              "type": "blockCost",
+              "cost": "reserveCoreToTrash",
+              "count": 2
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB05-051",
+    "name": "オロチモン",
+    "type": "spirit",
+    "colors": [
+      "blue",
+      "green"
+    ],
+    "cost": 7,
+    "reduction": [
+      "green",
+      "green",
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "完全体",
+      "海首"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 4,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\nブレイヴのコストを無視して、コスト8以下の相手のスピリットすべてを疲労させる。\nLv2『このスピリットのアタック時』\nコスト8以下の相手のスピリット1体を破壊する。",
+    "effects": [
+      {
+        "id": "CB05-051-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "exhaust",
+          "all": true,
+          "filter": {
+            "costIgnoringBraves": {
+              "max": 8
+            }
+          }
+        }
+      },
+      {
+        "id": "CB05-051-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "cost": {
+              "max": 8
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB05-052",
+    "name": "インペリアルドラモン ドラゴンモード",
+    "type": "spirit",
+    "colors": [
+      "blue",
+      "green"
+    ],
+    "cost": 8,
+    "reduction": [
+      "green",
+      "green",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "究極体",
+      "古竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 9000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 13000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": true,
+    "rarity": "R",
+    "limited": false,
+    "effect": "フラッシュ：\n【チェンジ：コスト4[青][緑]】\n(この効果は手札から使用できる)\n相手のスピリット/アルティメット1体を疲労させる。\nこの効果発揮後、このカードを破棄するか、系統：「完全体」/「究極体」を持つ自分のスピリットと回復状態で入れ替える。\nバトル中ならバトルを続ける。\nLv2\nフラッシュ『このスピリットのアタック時』\n1コスト支払うことで、このターンの間、自分の緑/青のスピリットすべてに“『このスピリットのアタック時』相手のバーストは発動できない”を与える。",
+    "effects": [
+      {
+        "id": "CB05-052-e1",
+        "kind": "handActivated",
+        "keyword": "change",
+        "timing": "flash",
+        "cost": {
+          "pay": 4,
+          "reduction": [
+            "blue",
+            "green"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "change",
+          "then": {
+            "type": "exhaust",
+            "count": 1,
+            "filter": {
+              "kinds": [
+                "spirit",
+                "ultimate"
+              ]
+            }
+          },
+          "swap": {
+            "filter": {
+              "family": [
+                "完全体",
+                "究極体"
+              ]
+            },
+            "state": "refreshed"
+          }
+        }
+      },
+      {
+        "id": "CB05-052-e2",
+        "kind": "activated",
+        "timing": "flashBattle",
+        "levels": [
+          2
+        ],
+        "condition": "selfAttacking",
+        "cost": {
+          "reserveToTrash": 1
+        },
+        "action": {
+          "type": "timedEffect",
+          "duration": "turn",
+          "side": "own",
+          "all": true,
+          "filter": {
+            "color": [
+              "green",
+              "blue"
+            ]
+          },
+          "content": [
+            {
+              "type": "grantTrigger",
+              "trigger": "onAttack",
+              "action": {
+                "type": "timedEffect",
+                "duration": "battle",
+                "content": [
+                  {
+                    "type": "battleLock",
+                    "lock": "burst"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB05-053",
+    "name": "クラモン",
+    "type": "spirit",
+    "colors": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "cost": 2,
+    "reduction": [
+      "purple"
+    ],
+    "family": [
+      "幼年期I",
+      "冥主"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 2000
+      },
+      {
+        "level": 3,
+        "cores": 6,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "このカードはデッキに何枚でも入れることができる。\nLv1･Lv2･Lv3『相手によるこのスピリットの消滅/破壊時』\n自分のデッキを上から1枚オープンできる。\nそのカードがカード名：「クラモン」のとき召喚できる。\nカード名：「アーマゲモン」/「ディアボロモン」のとき、手札に加えられる。\n残ったカードは破棄する。\nLv3\n自分がカード名：「ディアボロモン」を《煌臨》するとき、条件を《「インフェルモン」/「クラモン」》にできる。",
+    "effects": [
+      {
+        "id": "CB05-053-e1",
+        "kind": "deckRule",
+        "rule": "anyCopies"
+      },
+      {
+        "id": "CB05-053-e2a",
+        "kind": "triggered",
+        "trigger": "onDestroy",
+        "condition": {
+          "selfDestroyedByOpponent": true
+        },
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "chooseActionMode",
+          "modes": [
+            {
+              "label": "デッキを上から1枚オープンする",
+              "actions": [
+                {
+                  "type": "sequence",
+                  "keepScope": true,
+                  "actions": [
+                    {
+                      "type": "revealOpen",
+                      "count": 1
+                    },
+                    {
+                      "type": "moveCards",
+                      "from": "revealed",
+                      "dest": "summon",
+                      "pay": "cost",
+                      "count": 1,
+                      "optional": true,
+                      "pick": {
+                        "name": "クラモン"
+                      }
+                    },
+                    {
+                      "type": "moveCards",
+                      "from": "revealed",
+                      "dest": "hand",
+                      "count": 1,
+                      "optional": true,
+                      "pick": {
+                        "anyOf": [
+                          {
+                            "name": "アーマゲモン"
+                          },
+                          {
+                            "name": "ディアボロモン"
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "type": "moveCards",
+                      "from": "revealed",
+                      "dest": "trash",
+                      "count": "all"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "label": "オープンしない",
+              "actions": []
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB05-053-e2b",
+        "kind": "triggered",
+        "trigger": "onVanish",
+        "condition": {
+          "selfVanishedByOpponent": true
+        },
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "chooseActionMode",
+          "modes": [
+            {
+              "label": "デッキを上から1枚オープンする",
+              "actions": [
+                {
+                  "type": "sequence",
+                  "keepScope": true,
+                  "actions": [
+                    {
+                      "type": "revealOpen",
+                      "count": 1
+                    },
+                    {
+                      "type": "moveCards",
+                      "from": "revealed",
+                      "dest": "summon",
+                      "pay": "cost",
+                      "count": 1,
+                      "optional": true,
+                      "pick": {
+                        "name": "クラモン"
+                      }
+                    },
+                    {
+                      "type": "moveCards",
+                      "from": "revealed",
+                      "dest": "hand",
+                      "count": 1,
+                      "optional": true,
+                      "pick": {
+                        "anyOf": [
+                          {
+                            "name": "アーマゲモン"
+                          },
+                          {
+                            "name": "ディアボロモン"
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "type": "moveCards",
+                      "from": "revealed",
+                      "dest": "trash",
+                      "count": "all"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "label": "オープンしない",
+              "actions": []
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB05-053-e3a",
+        "kind": "kourinConditionReplace",
+        "levels": [
+          3
+        ],
+        "cardPick": {
+          "name": "ディアボロモン"
+        },
+        "condition": {
+          "nameIs": "インフェルモン"
+        }
+      },
+      {
+        "id": "CB05-053-e3b",
+        "kind": "kourinConditionReplace",
+        "levels": [
+          3
+        ],
+        "cardPick": {
+          "name": "ディアボロモン"
+        },
+        "condition": {
+          "nameIs": "クラモン"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB05-058",
+    "name": "サンクチュアリバインド",
+    "type": "magic",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "フラッシュ：\nこのターンの間、相手のスピリットすべてはアタックできない。\nさらに、系統：「アーマー体」を持つ自分のスピリットがいるとき、このターンの間、相手のスピリット1体をBP-5000する。",
+    "effects": [
+      {
+        "id": "CB05-058-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "timedEffect",
+              "duration": "turn",
+              "side": "opponent",
+              "all": true,
+              "filter": {
+                "kinds": [
+                  "spirit"
+                ]
+              },
+              "content": [
+                {
+                  "type": "cantAttack"
+                }
+              ]
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": {
+                  "ownSpirits": {
+                    "family": "アーマー体"
+                  }
+                },
+                "atLeast": 1
+              },
+              "then": {
+                "type": "bpMinus",
+                "amount": 5000,
+                "count": 1
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB05-X02",
+    "name": "ジエスモン",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 7,
+    "reduction": [
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "究極体",
+      "甲竜",
+      "戦騎"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 8000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 12000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 14000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：白＆コスト3以上》『自分のターン』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3『このスピリットの煌臨時』\n相手のスピリット/ネクサスを合計3つまで手札に戻す。\nLv1･Lv2･Lv3『自分のアタックステップ』\n系統：「戦騎」を持つ自分のスピリットがアタックしたとき、相手のスピリット/アルティメット1体を手札に戻す。\nLv2･Lv3『このスピリットのアタック時』\n相手のバースト1つを破棄し、このスピリットはブロックされない。",
+    "effects": [
+      {
+        "id": "CB05-X02-e1",
+        "kind": "kourin",
+        "from": [
+          "hand"
+        ],
+        "kourinKind": "normal",
+        "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "color": "white",
+          "cost": {
+            "min": 3
+          }
+        },
+        "window": {
+          "phase": "any",
+          "turn": "own",
+          "timing": "flash"
+        }
+      },
+      {
+        "id": "CB05-X02-e2",
+        "kind": "triggered",
+        "trigger": "onKourin",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "return",
+          "to": "hand",
+          "count": 3,
+          "upTo": true,
+          "nexus": "also"
+        }
+      },
+      {
+        "id": "CB05-X02-e3",
+        "kind": "fieldEvent",
+        "event": "anySpiritAttacked",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "ownOnly": true,
+        "subjectFilter": {
+          "family": "戦騎"
+        },
+        "phase": "attack",
+        "turn": "own",
+        "action": {
+          "type": "return",
+          "to": "hand",
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      },
+      {
+        "id": "CB05-X02-e4a",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "discard",
+          "from": "burst",
+          "side": "opponent",
+          "count": 1
+        }
+      },
+      {
+        "id": "CB05-X02-e4b",
+        "kind": "constraint",
+        "levels": [
+          2,
+          3
+        ],
+        "constraint": {
+          "type": "unblockableBy"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB05-X06",
+    "name": "アルファモン",
+    "type": "spirit",
+    "colors": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "cost": 8,
+    "reduction": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "family": [
+      "究極体",
+      "戦騎"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 12000
+      },
+      {
+        "level": 3,
+        "cores": 6,
+        "bp": 20000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "【バースト：自分のライフ減少後】\n相手のスピリット/アルティメット1体をデッキの下に戻し、自分はデッキから、手札が4枚になるまでドローする。\nこの効果発揮後、このカードをコストを支払わずに召喚する。\nLv2･Lv3『このスピリットのアタック時』\n2コスト支払うことで、このスピリットは回復する。\nLv3『このスピリットのアタック/ブロック時』\n相手のスピリットのコア2個を相手のリザーブに置く。",
+    "effects": [
+      {
+        "id": "CB05-X06-e1",
+        "kind": "burst",
+        "event": "ownLifeDamaged",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "return",
+              "to": "deckBottom",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            },
+            {
+              "type": "draw",
+              "count": 0,
+              "fillTo": 4
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "summon",
+              "from": "burst"
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB05-X06-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "removeCores",
+            "side": "own",
+            "from": [
+              "field",
+              "reserve"
+            ],
+            "to": "trash",
+            "target": "spread",
+            "count": 2
+          },
+          "then": {
+            "type": "refresh",
+            "target": "self"
+          }
+        }
+      },
+      {
+        "id": "CB05-X06-e3a",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "removeCores",
+          "side": "opponent",
+          "from": [
+            "spirit"
+          ],
+          "to": "reserve",
+          "target": "spread",
+          "count": 2
+        }
+      },
+      {
+        "id": "CB05-X06-e3b",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "eventTarget": "ignore",
+        "levels": [
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "removeCores",
+          "side": "opponent",
+          "from": [
+            "spirit"
+          ],
+          "to": "reserve",
+          "target": "spread",
+          "count": 2
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB05-XX01",
+    "name": "インペリアルドラモン パラディンモード",
+    "type": "spirit",
+    "colors": [
+      "blue",
+      "green"
+    ],
+    "cost": 10,
+    "reduction": [
+      "green",
+      "green",
+      "green",
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "究極体",
+      "竜人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 12000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 15000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 23000
+      }
+    ],
+    "symbol": [
+      "blue",
+      "green"
+    ],
+    "flash": true,
+    "rarity": "XX",
+    "limited": false,
+    "effect": "フラッシュ：\n【チェンジ：コスト6[青][青][緑][緑]】\n(この効果は手札から使用できる)\n最もコストの高い相手のスピリット1体を破壊する。\nこの効果発揮後、相手のトラッシュにあるカードすべてを ゲームから除外する。\nさらに、このカードを破棄するか、コスト7以上の自分のスピリットと回復状態で入れ替える。\nバトル中ならバトルを続ける。\nLv2･Lv3『このスピリットのアタック/ブロック時』\n自分のトラッシュのコアすべてをこのスピリットに置ける。\nそうしたとき、相手のスピリットすべてを疲労させる。\nこの効果はターンに1回しか使えない。",
+    "limitCount": 1,
+    "effects": [
+      {
+        "id": "CB05-XX01-e1",
+        "kind": "handActivated",
+        "keyword": "change",
+        "timing": "flash",
+        "cost": {
+          "pay": 6,
+          "reduction": [
+            "blue",
+            "blue",
+            "green",
+            "green"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "change",
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "destroy",
+                "count": 1,
+                "filter": {
+                  "highestCost": true
+                }
+              },
+              {
+                "type": "settleDerived"
+              },
+              {
+                "type": "moveCards",
+                "from": "trash",
+                "side": "opponent",
+                "dest": "excluded",
+                "count": "all"
+              }
+            ]
+          },
+          "swap": {
+            "filter": {
+              "cost": {
+                "min": 7
+              }
+            },
+            "state": "refreshed"
+          }
+        }
+      },
+      {
+        "id": "CB05-XX01-e2a",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": true,
+        "oncePerTurn": true,
+        "onceScope": "name",
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "placeCores",
+              "from": "trash",
+              "to": "spirit",
+              "target": "self",
+              "count": "all"
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastCores",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "exhaust",
+                "all": true
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB05-XX01-e2b",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "eventTarget": "ignore",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": true,
+        "oncePerTurn": true,
+        "onceScope": "name",
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "placeCores",
+              "from": "trash",
+              "to": "spirit",
+              "target": "self",
+              "count": "all"
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastCores",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "exhaust",
+                "all": true
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+]
