@@ -24,7 +24,7 @@
 ### 進行中：神煌臨編（2026-12-27 更新。この編が終わったらセッションを切り替える＝ユーザー決定）
 
 - まとめ用ブランチは `feat/shinkourin-cards`（全1,053枚）。**枚数は書かずに数える**（`data/cards` の件数と `data/staging` の差）。本番に出したのは BS44〜47・SD43〜47・CB01〜04 まで（`data/released-sets.json`）
-- 残り：CB06（部品待ち27枚。[CB06_PARTS](./docs/design/CB06_PARTS.md)）・CB07（部品待ち23枚）・CB08（86枚。表と部品はまとめ用ブランチの `CB08_PLAN`・`CB08_PARTS`）・BSC32-027（Muse。#2125）
+- 残り：CB06（部品待ち27枚。[CB06_PARTS](./docs/design/CB06_PARTS.md)）・CB07（部品待ち23枚）・CB08（86枚。表と部品はまとめ用ブランチの `CB08_PLAN`・`CB08_PARTS`）・BSC32-027（Muse。#2125）・**プロモなど52枚**（LM18 17・P18 9・PB18 10・PX18 6・SJ18 10。表はまだ。`released-sets` では番号の頭ごとに出す）
 - **実装の前に設計をユーザーに見せるもの**：CB07-056【カードスラッシュ】、CB08-045《檀黎斗神煌臨》（案は `CB08_PARTS` の末尾）
 - 次の公開は BSC32・BSC33・CB05 から、弾がそろうごとに（released-sets・お知らせ・SD はレシピと切り札）。**デプロイは毎回ユーザーの OK をもらう**
 - 創界神ネクサスの設計は [GRANDWALKER.md](./docs/design/GRANDWALKER.md)、《煌臨》・《神煌臨》は重ねた直後の入口が `keywords/souten.ts` の `resolvePostStackOriginEffects`

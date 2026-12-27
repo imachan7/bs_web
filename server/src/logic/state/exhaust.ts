@@ -6,6 +6,7 @@ import { trashCardEffectsDisabled, battlers } from "../../../../shared/rules"
 import { noteCoverage } from "../../../../shared/coverage"
 import type { CardInstance, CardType, GameState, PlayerId } from "../../type"
 import { currentLevel, getCard, log, opponentOf, requestTrashReturn } from "../GameState"
+import { emitEvent } from "../EffectModules"
 import { fireTrigger } from "../triggers"
 import { preventExhaustByPay } from "./exhaustPrevent"
 import { exhaustBoardResistance, exhaustCauseActor, exhaustDenial, type ExhaustCause } from "../exhaustGate"
@@ -170,6 +171,7 @@ export function exhaustSpirit(
     if (exhaustBlocked(state, ownerPid, inst, cause)) return false
     const bofu = cause.kind === "effect" ? cause.bofu : undefined
     inst.isRested = true
+    if (cause.kind === "effect") emitEvent(state, { type: "exhaust", pid: ownerPid, cardName: getCard(inst.cardId).name, instanceId: inst.instanceId })
     if (bofu !== undefined && ownerPid !== bofu.pid) {
         state.bofuExhaustedThisBattle.push({
             pid: ownerPid,
