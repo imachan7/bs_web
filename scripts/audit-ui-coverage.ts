@@ -124,10 +124,10 @@ const CHOICE_FIELD_KINDS: Record<string, ChoiceFieldKind> = {
     triggerOrder: "client", extraStepChoice: "generic", distributeCores: "client",
     coreSpread: "client", provocationUse: "generic", deckMillNegate: "generic",
     magicSideChoice: "generic", magicRepeat: "generic", magicFreeChoice: "generic",
-    magicEntryChoice: "generic", sokuFreeChoice: "generic", burstActivate: "generic",
+    magicEntryChoice: "generic", sokuFreeChoice: "generic", burstActivate: "generic", burstSetSummon: "generic",
     burstNegate: "generic", burstNegateChecked: "internal", burstThenPay: "client",
     revertTriggered: "internal", revertActivated: "internal", action: "internal",
-    kagemusha: "internal", zeroCounter: "internal", actorPid: "client", selfInstanceId: "client",
+    kagemusha: "internal", coreRemoveRedirect: "internal", zeroCounter: "internal", actorPid: "client", selfInstanceId: "client",
 }
 
 const cardPickSource = readFileSync(join(ROOT, "server/src/logic/cardPickView.ts"), "utf8")
@@ -168,7 +168,7 @@ for (const banned of ["isSokuSummonPayment", "flashSummonThenEffectId"]) {
 if (!wordIn(handUsageSource, "summonModesFor")) {
     problems.push("召喚方式: handUsage.ts が方式一覧（summonModesFor）を回していない。画面の項目が方式に追随しない")
 }
-const SUMMON_MODE_KINDS = ["normal", "soku", "soulSoku", "flashSummon", "resshinsoku"]
+const SUMMON_MODE_KINDS = ["normal", "soku", "soulSoku", "flashSummon", "resshinsoku", "soulCoreToTrash"]
 for (const kind of SUMMON_MODE_KINDS) {
     if (!summonModesSource.includes(`kind: "${kind}"`)) {
         problems.push(`召喚方式: 方式 ${kind} が summonModes.ts の一覧に無い`)

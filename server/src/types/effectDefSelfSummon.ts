@@ -6,7 +6,7 @@ export type EffectDefSelfSummon =
     | {
           id: string
           kind: "freeSummonFromHandOnDiscarded" // 手札にあるこのカード自身の効果（破棄されるとき/されたときに召喚できる）
-          by: "opponentSpirit" | "opponent" | "ownEffect" // opponentSpirit＝相手のスピリットの効果（BS09-025）／opponent＝相手の効果（BS14-040）／ownEffect＝自分の効果（BS36-056）
+          by: "opponentSpirit" | "opponent" | "ownEffect" | "any" | { ownGrandwalkerSkill: string } // opponentSpirit＝相手のスピリットの効果（BS09-025）／opponent＝相手の効果（BS14-040）／ownEffect＝自分の効果（BS36-056）／any＝自分・相手どちらの効果でも（BS46-X02）／{ ownGrandwalkerSkill }＝自分の指定名創界神ネクサスの【神技】（G46-6・BS47-019）
           pay: EffectPay // 支払い方法（必須。無償も "free" と明示する。SHINKOURIN_PARTS §2）
           then?: EffectAction // 召喚に成功したときに続けて解決する効果（BS45-032-1）
           levels: null // 手札のカードにレベルは無いので常にnull
@@ -44,7 +44,7 @@ export type EffectDefSelfSummon =
           event: "ownSpiritDestroyed"
           pay: EffectPay // 支払い方法（必須。無償も "free" と明示する。SHINKOURIN_PARTS §2）
           cause: { destroyed: "any" | "opponent" | "opponentEffect"; vanished: "none" | "opponent" | "opponentEffect" } // 破壊・消滅それぞれの対象範囲（省略不可。opponentEffect＝相手の効果のみ・バトルのBP比べは含まない）
-          zones?: ("hand" | "trash" | "tegamoto")[] // 誘発するゾーン（省略時は ["hand"]）
+          zones: ("hand" | "trash" | "tegamoto")[] // 誘発するゾーン（必須。省略で手札にしない）
           filter?: TargetFilter // 破壊/消滅された自分のスピリットの絞り込み（色・コスト）
           alsoOnReturnByOpponent?: true // 相手の効果で手札かデッキに戻るときも同じ filter で誘発する（BS37-047-1。Q6023）
           byOpponentSpirit?: true // 相手のスピリットの効果または相手のスピリットとのBP比べで破壊されたときだけ（Q11868）
@@ -61,13 +61,15 @@ export type EffectDefSelfSummon =
           event: "ownUTriggerGuarded" | "coresGainedFromVoid" | "ownSpiritVanishedByAwaken" | "ownMagicUsed" | "ownAttackEnded" | "opponentSoulCoreTrashed" | "opponentBurstActivated" | "ownKeywordActivated" | "ownNexusDeployed"
           pay: EffectPay // 支払い方法（必須。無償も "free" と明示する。SHINKOURIN_PARTS §2）
           keywordActivatedFilter?: Keyword // ownKeywordActivated 限定：発揮されたキーワードで絞る（BSC23-043-1：onstage）
-          zones?: ("hand" | "trash")[] // 誘発するゾーン（省略時は ["hand"]）
+          zones: ("hand" | "trash")[] // 誘発するゾーン（必須。省略で手札にしない）
           attackerFilter?: ResolvedTargetFilter // ownAttackEnded 限定：アタック終了した自分のスピリットの絞り込み
           returnAttackerAsCost?: true // ownAttackEnded 限定：アタックしたそのスピリットを手札に戻すことをコストにする（BS34-XX02-1）
           oncePerEvent?: true // ownAttackEnded 限定：1回のアタック終了につき1枚まで召喚する
           phase?: Phase // ownMagicUsed 限定
           turn?: "own" | "opponent" // ownMagicUsed 限定（省略＝お互い）
           magicPick?: CardPick // ownMagicUsed 限定
+          ownerSide?: "own" | "opponent" // coresGainedFromVoid 限定：誰の効果でコアが増えたときか（省略＝相手の効果。"own"＝自分の効果/《神託》。G46-8・BS46-041）
+          alsoOracle?: true // coresGainedFromVoid 限定：《神託》で自分の創界神ネクサスにコアが置かれたときも誘発する（G46-8・BS46-041）
           then?: EffectAction // 召喚に成功したときに続けて解決する効果
           uniqueByName?: never
       }
@@ -186,7 +188,7 @@ export type EffectDefSelfSummon =
           pay: EffectPay
           subjectFilter: ResolvedTargetFilter
           summonedBy: "any" | "onstage" // 使うカードが出たら値を足す（誤字を型で止める）
-          zones: ("hand" | "trash")[]
+          zones: ("hand" | "trash" | "tegamoto")[]
           uniqueByName?: true // 「この効果は重複しない」：同名が複数あっても1回の召喚で聞くのは1枚だけ（P16-22）
           keywordActivatedFilter?: never
           attackerFilter?: never
@@ -211,7 +213,7 @@ export type EffectDefSelfSummon =
           event: "ownKourinStacked"
           pay: EffectPay
           subjectFilter: ResolvedTargetFilter
-          zones: ("hand" | "trash")[]
+          zones: ("hand" | "trash" | "tegamoto")[]
           keywordActivatedFilter?: never
           attackerFilter?: never
           returnAttackerAsCost?: never
@@ -360,4 +362,16 @@ export type EffectDefSelfSummon =
           reviveDestroyedIfName?: never
           reviveAllDestroyedOwn?: never
           uniqueByName?: never
+      }
+    | {
+          // 「セットしているこのカードは、自分の◯◯がアタックしたとき、Nコスト支払って召喚できる。そうしたとき、〜」（SD46-005-1。Q17014〜Q17016）。
+          // 宣言はアタック時効果の解決順を決める前に持ち主だけへ聞き、使うと宣言して初めてオープンする。
+          // 断ればカード名・番号は相手に見せない。解決中に新しくセットした同名は同じアタックでは宣言できない。
+          // アタッカーの絞り込みと支払い方法は、省略すると意味が変わるので必須
+          id: string
+          kind: "burstSetSummonOnAttack"
+          attackerFilter: ResolvedTargetFilter
+          pay: EffectPay
+          then?: EffectAction // 召喚に成功したときに続けて解決する効果（「そうしたとき、〜」）
+          levels: null // セット中のカードにレベルは無いので常にnull
       }

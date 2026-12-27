@@ -1,4 +1,5 @@
-// 自分の「相手へのデッキ破棄効果」の枚数加算（kind: "deckMillBonus"＋期間つき playerRule deckMillBonus。BS37-064・BS38-040・S8 BS46-079・096）
+// 自分の「相手へのデッキ破棄効果」の枚数加算（kind: "deckMillBonus"＋期間つき playerRule deckMillBonus。BS37-064・BS38-040・S8 BS46-079・096・G47-27 BS47-X09）
+// および G47-23（BS47-X06）の「相手へのデッキ破棄効果→相手へのデッキ除外効果」変換判定
 import { noteCoverage } from "../../../shared/coverage"
 import { currentLevel, effectSources, spiritHasFamily, timedPlayerRules } from "../../../shared/rules"
 import { kyokaBonus } from "./keywords/kyoka"
@@ -13,17 +14,55 @@ export interface DeckMillSource {
     inst?: CardInstance
 }
 
-export function deckMillBonusTotal(state: GameState, ownerPid: PlayerId, millSource: DeckMillSource): number {
+// G47-23（BS47-X06）：この発生源による相手へのデッキ破棄効果が「相手へのデッキ除外効果」に書き換わるか。
+// フィールド上のスピリットは付与系統も含めて spiritHasFamily で判定し、
+// 手札の【アクセル】やバーストなど場外のスピリットカード効果は印刷系統で判定する（Q7655）
+export function isDeckMillConvertedToExclude(state: GameState, ownerPid: PlayerId, millSource: DeckMillSource): boolean {
+    const rules = timedPlayerRules(state, ownerPid).filter(
+        (r): r is Extract<typeof r, { type: "deckMillToExclude" }> => r.type === "deckMillToExclude",
+    )
+    if (rules.length === 0) return false
+    const inst = millSource.inst
+    const onFieldSpirit =
+        inst !== undefined && state.players[ownerPid].field.spirits.some((s) => s.instanceId === inst.instanceId)
+    const srcCardId = millSource.cardId ?? inst?.cardId
+    const srcCard = srcCardId !== undefined ? getCard(srcCardId) : undefined
+    for (const rule of rules) {
+        if (onFieldSpirit && inst !== undefined) {
+            if (rule.sourceFilter.family.some((f) => spiritHasFamily(state, ownerPid, inst, f))) return true
+        } else if (srcCard !== undefined && srcCard.type === rule.sourceFilter.cardType) {
+            if (rule.sourceFilter.family.some((f) => srcCard.family.includes(f))) return true
+        }
+    }
+    return false
+}
+
+export function deckMillBonusTotal(
+    state: GameState,
+    ownerPid: PlayerId,
+    millSource: DeckMillSource,
+    excludeOnly = false,
+): number {
     const counted = new Set<string>()
     let total = 0
     for (const source of effectSources(state, ownerPid)) {
         const level = currentLevel(source).level
         for (const effect of getCard(source.cardId).effects) {
             if (effect.kind !== "deckMillBonus") continue
+            if (excludeOnly && effect.alsoExclude !== true) continue
             if (!entryActive(state, ownerPid, source, effect, level)) continue
+            if (effect.whileSelfAttacking === true && state.battle?.attackerInstanceId !== source.instanceId) continue
             if (effect.sourceFilter !== "any") {
-                const srcCardId = millSource.cardId ?? millSource.inst?.cardId
-                if (srcCardId === undefined || getCard(srcCardId).name !== effect.sourceFilter.cardName) continue
+                if ("cardName" in effect.sourceFilter) {
+                    const srcCardId = millSource.cardId ?? millSource.inst?.cardId
+                    if (srcCardId === undefined || getCard(srcCardId).name !== effect.sourceFilter.cardName) continue
+                } else {
+                    // Q22958：フィールドにいる指定系統の自分のスピリットのみ対象（【アクセル】・バースト等は対象外）
+                    const inst = millSource.inst
+                    if (inst === undefined) continue
+                    if (!state.players[ownerPid].field.spirits.some((s) => s.instanceId === inst.instanceId)) continue
+                    if (!effect.sourceFilter.family.some((f) => spiritHasFamily(state, ownerPid, inst, f))) continue
+                }
             }
             if (effect.uniqueByName) {
                 const name = getCard(source.cardId).name
@@ -31,9 +70,12 @@ export function deckMillBonusTotal(state: GameState, ownerPid: PlayerId, millSou
                 counted.add(name)
             }
             noteCoverage(effect, "deckMillBonus")
-            total += effect.amountPer * countEffectCounter(state, ownerPid, source, effect.counter)
+            total += "amount" in effect && effect.amount !== undefined
+                ? effect.amount
+                : effect.amountPer * countEffectCounter(state, ownerPid, source, effect.counter)
         }
     }
+    if (excludeOnly) return total
     const seenTimed = new Set<string>()
     for (const rule of timedPlayerRules(state, ownerPid)) {
         if (rule.type !== "deckMillBonus") continue
@@ -49,7 +91,11 @@ export function deckMillBonusTotal(state: GameState, ownerPid: PlayerId, millSou
     return total
 }
 
-// 「相手へのデッキ破棄効果」の枚数に足す数の合計（【強化】（青）と deckMillBonus）。相手のデッキを破棄する経路はすべてここを呼ぶ
+// 「相手へのデッキ破棄効果」の枚数に足す数の合計（【強化】（青）と deckMillBonus）。相手のデッキを破棄する経路はすべてここを呼ぶ。
+// G47-23 でデッキ除外効果へ変換されているときは、青の【強化】等のデッキ破棄加算は乗らず alsoExclude:true（BS47-X09 Lv2）のみ乗る（Q7652）
 export function opponentDeckMillBonus(state: GameState, ownerPid: PlayerId, srcType: CardType | undefined, millSource: DeckMillSource): number {
-    return kyokaBonus(state, ownerPid, "deckMill", srcType) + deckMillBonusTotal(state, ownerPid, millSource)
+    if (isDeckMillConvertedToExclude(state, ownerPid, millSource)) {
+        return deckMillBonusTotal(state, ownerPid, millSource, true)
+    }
+    return kyokaBonus(state, ownerPid, "deckMill", srcType) + deckMillBonusTotal(state, ownerPid, millSource, false)
 }

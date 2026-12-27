@@ -12,6 +12,7 @@ import type { CardData, Color, EffectDef, GameAction, GameState, PaySource, Play
 import { matchesPick} from "./actions/revealAction"
 import { autoPayPlan, effectSources, payCostWithSoul, tenshoCandidates, tenshoSpecOf} from "./EffectModules"
 import { queueHandReduced } from "./fieldEventTriggers"
+import { notifyCardsPutToTrashByEffect } from "./zones/putToTrash"
 import { currentLevel, getCard, instMinLevelCores, log, pushResumeFrames} from "./GameState"
 import { passFlashPriority, placeSummonedSpirit} from "./GameEngine"
 import { resolveTensho} from "./keywords/tensho"
@@ -322,6 +323,8 @@ export function doTrashSummon(state: GameState, pid: PlayerId, action: Extract<G
         if (discarded.length > 0) {
             log(state, `${player.name}は手札の${discarded.map((id) => getCard(id).name).join("、")}を破棄した。`)
             queueHandReduced(state, pid, discarded.length)
+            // 効果文に書かれた召喚時の手札破棄は効果による破棄（追加コストと同じ。#2196）
+            notifyCardsPutToTrashByEffect(state, pid, discarded.map((cardId) => ({ cardId, from: "hand" as const })))
         }
     }
     // 《継召》：除外は召喚するカードを取り出す前に、インデックスの大きい順に抜く

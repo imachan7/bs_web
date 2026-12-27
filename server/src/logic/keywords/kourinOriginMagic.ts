@@ -93,7 +93,7 @@ function summonAfterCast(
         log(state, `${getCard(cardId).name}は召喚しなかった。`)
         return
     }
-    summonFreeFromTrashIndex(state, owner, sourceName, trashIndex)
+    summonFreeFromTrashIndex(state, owner, sourceName, trashIndex, { effectSourceColors: getCard(cardId).colors })
 }
 
 const castKourinOriginMagicInternalHandler: ActionHandler<"castKourinOriginMagicInternal"> = (ctx, action) => {

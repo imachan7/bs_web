@@ -336,7 +336,7 @@ export function assignPayCore(instanceId: string): void {
     const flashKind = pay.asMagic === true ? null : flashHandSummonKind(view, view.you, cardId, flashZone)
     const payableIds = pay.asMagic === true ? null : flashSummonPayableInstanceIds(view, view.you, cardId, flashZone)
     if (payableIds !== null && !payableIds.has(instanceId)) return
-    if (flashKind === "soulSoku" && summonSurcharge(view, view.you, card) === 0 && !sokuPayableInstanceIds(view, view.you, "shinsokuName").has(instanceId)) return
+    if (flashKind === "soulSoku" && summonSurcharge(view, view.you, card, false, []) === 0 && !sokuPayableInstanceIds(view, view.you, "shinsokuName").has(instanceId)) return
     // payingRemaining（renderer）と同じ計算にすること。
     // 代替召喚は召喚コスト0、ダイレクトブレイヴは維持コアを置かない
     const isMagicUse = pay.asMagic === true || card.type === "magic"

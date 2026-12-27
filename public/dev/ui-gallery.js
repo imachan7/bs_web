@@ -721,6 +721,31 @@ const SCENES = [
       if (!guard) throw new Error("守る選択肢が出ない：" + (options().map((b) => b.textContent).join("｜") || "選択肢なし"))
     },
   },
+  // グロリアスシールド（BSC33-056）：相手アタックのフラッシュで使い、ライフで受けるとデッキ上6枚除外の判定を聞かれ、すべて黄1色なら減らず、その後フィールドに置ける（#2125 F47-44）
+  {
+    id: "lifeGuardDeckExclude", name: "15c ライフ減少時にデッキ除外で判定（グロリアスシールド）", turn: "opp", phase: "attack",
+    board: () => ({
+      me: base({ reserve: 8, hand: ["BSC33-056"], deck: Array.from({ length: 12 }, () => "BSC18-042"), field: { spirits: spirits(1), nexuses: [] } }),
+      opp: base({ field: { spirits: spirits(1), nexuses: [] } }),
+    }),
+    run: async (c) => {
+      await clickSel(c.B, "#my-spirits .card.clickable", 1500)
+      await pressOpt(c.B, "パス", 800)
+      await play(c, "BSC33-056", "使用")
+      for (const t of ["フラッシュ効果を使う", "この支払いで確定", "決定"]) await pressOpt(c.A, t, 800)
+      const options = () => [...c.A.querySelectorAll("#choice-options button")].filter(vis)
+      for (let i = 0; i < 16 && !options().some((b) => b.textContent.includes("ゲームから除外する")); i++) {
+        if (!(await pressOpt(c.A, "ライフで受ける", 500)) && !(await pressOpt(c.B, "パス", 500))) await pressOpt(c.A, "パス", 500)
+      }
+      const guard = options().find((b) => b.textContent.includes("ゲームから除外する"))
+      if (!guard) throw new Error("除外判定の選択肢が出ない：" + (options().map((b) => b.textContent).join("｜") || "選択肢なし"))
+      guard.click(); await sleep(900)
+      await press(c.A, "置く", 900)
+      if (!c.A.querySelector('[data-card-id="BSC33-056"]')) throw new Error("グロリアスシールドがフィールドに置かれていない")
+      if (options().length > 0) throw new Error("選択待ちが残っている：" + options().map((b) => b.textContent).join("｜"))
+      c.notes.push("フラッシュ使用→ライフで受ける→デッキ6枚除外→フィールドに置くまで完走 OK")
+    },
+  },
   // 異魔神を片側だけ合体させたあと、もう片側に合体できるか（操作の欄に「合体」が出る）
   {
     id: "imajinSecond", name: "16h 異魔神の2体目の合体（兜魔神・右だけ合体中）",
@@ -5661,6 +5686,49 @@ const SCENES = [
       await waitSel(c.A, '#my-spirits .card[data-card-id="BS39-XX01"] [data-kourin-origins]')
     },
   },
+  // 《神煌臨》（BS46-X01）：重ねる先 → 支払い方 → 創界神 → コアを置くスピリット（PC・スマホ両方で最後まで進む）
+  {
+    id: "godKourinFlow",
+    name: "35e 《神煌臨》創界神のコアで重ねる流れ（BS46-X01）",
+    turn: "me",
+    phase: "main",
+    board: () => ({
+      me: base({
+        reserve: 4,
+        soulCore: "reserve",
+        hand: ["BS46-X01", GRIP],
+        field: {
+          spirits: [
+            { cardId: "BS46-009", cores: 2 },
+            { cardId: FILL[0], cores: 2 },
+          ],
+          nexuses: [],
+          grandwalkers: [
+            { cardId: "BS44-X07", cores: 3 },
+            { cardId: "BS44-X08", cores: 2 },
+          ],
+        },
+      }),
+      opp: base({
+        field: { spirits: [{ cardId: FILL[1], cores: 2 }], nexuses: [] },
+      }),
+    }),
+    run: async (c) => {
+      await waitSel(c.A, '#hand .card[data-card-id="BS46-X01"].usable')
+      await clickSel(c.A, '#hand .card[data-card-id="BS46-X01"]')
+      await press(c.A, "煌臨")
+      await waitSel(c.A, '#my-spirits .card[data-card-id="BS46-009"].targetable')
+      await clickSel(c.A, '#my-spirits .card[data-card-id="BS46-009"].targetable')
+      await press(c.A, "創界神ネクサスのコア1個をスピリットに置く")
+      await waitSel(c.A, '#my-nexuses .card[data-card-id="BS44-X08"].targetable')
+      await clickSel(c.A, '#my-nexuses .card[data-card-id="BS44-X08"].targetable')
+      await waitSel(c.A, '#my-spirits .card[data-card-id="BS46-009"].targetable')
+      await clickSel(c.A, '#my-spirits .card[data-card-id="BS46-009"].targetable')
+      await acceptChoice(c.A)
+      await waitSel(c.A, '#my-spirits .card[data-card-id="BS46-X01"] [data-kourin-origins]')
+      c.notes.push("《神煌臨》4段選択（重ねる先→支払い方→創界神→スピリット）完了 OK")
+    },
+  },
   {
     id: "kourinUnder",
     name: "35c 煌臨元カード（端が見える）と毒刃（札だけ）の見分け",
@@ -7046,6 +7114,46 @@ const SCENES = [
       if ([...c.A.querySelectorAll("#choice-options button")].some(vis)) throw new Error("選択待ちが残っている")
     },
   },
+  // BSC33-052-1（F47-43）：【オンステージ】で召喚するカードを選ぶ前に
+  // 「コストを支払わずに」を「1コスト支払って」に変更するか聞かれ、変更して召喚まで進む
+  {
+    id: "keywordPayRewriteOnstage", name: "64a 支払い書き換え：オンステージの変更確認→1コストで召喚 BSC33-052", phase: "attack",
+    board: () => ({
+      me: base({
+        reserve: 5,
+        hand: ["BSC33-010"],
+        field: { spirits: [{ cardId: "BSC33-010", cores: 1 }], nexuses: [{ cardId: "BSC33-052", cores: 0 }] },
+      }),
+      opp: base({ field: { spirits: spirits(1), nexuses: [] } }),
+    }),
+    run: async (c) => {
+      if (isMobile(c)) {
+        await clickSel(c.A, '#my-spirits .card[data-card-id="BSC33-010"]', 600)
+        ;(await find(c.A, "起動", "#card-dock-buttons button")).click()
+      } else await clickSel(c.A, '#my-spirits .card[data-card-id="BSC33-010"] .activate-badge', 800)
+      // 召喚するカードの選択より先に、変更の確認が出る
+      await find(c.A, "1コスト支払って召喚する", "#choice-options button", 4000)
+      await find(c.A, "コストを支払わずに召喚する", "#choice-options button")
+      if ([...c.A.querySelectorAll("#choice-options .card-pick-card")].some(vis)) throw new Error("変更の確認より先に召喚するカードの選択が出ている")
+      await press(c.A, "1コスト支払って召喚する", 800)
+      // 候補が1枚だけだと自動で選ばれて支払い画面に進む。候補選択が出たら手札を押す
+      if ([...c.A.querySelectorAll('#hand .card.targetable[data-card-id="BSC33-010"]')].some(vis)) {
+        await clickSel(c.A, '#hand .card.targetable[data-card-id="BSC33-010"]', 800)
+      }
+      for (let i = 0; i < 14; i++) {
+        const summoned = c.A.querySelector('#my-spirits .card[data-card-id="BSC33-010"]')
+        const choices = [...c.A.querySelectorAll("#choice-options button")].some(vis)
+        if (summoned && !choices) break
+        if (await pressOpt(c.A, "召喚", 800)) continue
+        if (await paySpreadFromReserve(c.A)) continue
+        if (await acceptChoice(c.A)) continue
+        await sleep(400)
+      }
+      if (!c.A.querySelector('#my-spirits .card[data-card-id="BSC33-010"]')) throw new Error("変更して召喚したオージェリア・ディーンが場にいない")
+      if ([...c.A.querySelectorAll("#choice-options button")].some(vis)) throw new Error("選択待ちが残っている")
+      c.notes.push("選ぶ前に変更確認→変更して1コストで召喚まで完走 OK")
+    },
+  },
   // CB04-057：合体時アタック時に手札/トラッシュの「仮面ライダーネガ電王 ネガフォーム」を選んで入れ替える
   {
     id: "negatarosSwap", name: "56a 合体時アタック時に手札/トラッシュから入れ替えを選ぶ CB04-057 ネガタロス", phase: "attack",
@@ -7274,6 +7382,41 @@ const SCENES = [
       if (orbs.length > 0) throw new Error(`見えない段の創界神へ粒が出ている: ${orbs.length}個`)
       if (!hasRim) throw new Error("見えない段の創界神に縁の光(vfx-coreflow-rim)が付いていない")
       c.notes.push("見えない段：粒=0個 / 縁の光(vfx-coreflow-rim)=ON OK")
+    },
+  },
+  // トラッシュからの《煌臨》（SD45-CP01 ホウオウモン）。トラッシュを開いて「煌臨」を押し、場のスピリットを選んで完了する
+  {
+    id: "trashKourin",
+    name: "54a SD45-CP01 トラッシュから《煌臨》して重ねる",
+    turn: "opp",
+    phase: "attack",
+    board: () => ({
+      me: base({
+        reserve: 6,
+        soulCore: "reserve",
+        hand: [GRIP, FILL[0]],
+        trashCards: ["SD45-CP01", "BS01-002"],
+        field: {
+          spirits: [
+            { cardId: "SD45-005", cores: 3 },
+            { cardId: FILL[0], cores: 2 },
+          ],
+          nexuses: [],
+        },
+      }),
+      opp: base({
+        field: { spirits: [{ cardId: FILL[1], cores: 2 }], nexuses: [] },
+      }),
+    }),
+    run: async (c) => {
+      await clickSel(c.B, "#my-spirits .card.clickable")
+      await waitSel(c.A, "#mat-trash-self.usable")
+      await clickSel(c.A, "#mat-trash-self", 350)
+      await waitSel(c.A, "#trash-content [data-trash-kourin]")
+      await clickSel(c.A, "#trash-content [data-trash-kourin]", 350)
+      await waitSel(c.A, '#my-spirits .card[data-card-id="SD45-005"].targetable')
+      await clickSel(c.A, '#my-spirits .card[data-card-id="SD45-005"].targetable')
+      await waitSel(c.A, '#my-spirits .card[data-card-id="SD45-CP01"] [data-kourin-origins]')
     },
   },
 ]
@@ -7760,6 +7903,60 @@ SCENES.push(
       checkNoSides(c.W)
     },
   },
+  {
+    // F47-28（BSC32-002-2）：手札破棄でトラッシュに置かれたデンハムの誘発で、
+    // トラッシュの紫コスト1（スカルデビル）を2コスト支払って召喚するまで完走する
+    id: "denhamTrashSummon", name: "42e トラッシュに置かれたときの召喚（BSC32-002）",
+    board: () => ({ me: base({ reserve: 10, hand: ["BS01-138", "BSC32-002"], trashCards: ["BSC22-028"], field: { spirits: spirits(2), nexuses: [] } }), opp: base() }),
+    run: async (c) => {
+      await play(c, "BS01-138", "使用") // ハンドリバース：手札すべてを破棄
+      await pressOpt(c.A, "決定") // 支払いが「手動」のときだけ出る
+      for (let i = 0; i < 20; i++) {
+        if (c.A.querySelector('#my-spirits .card[data-card-id="BSC22-028"]')) break
+        const summonBtn = [...c.A.querySelectorAll("#choice-options button")].find((e) => vis(e) && (e.textContent || "").trim() === "召喚")
+        if (summonBtn) { summonBtn.click(); await sleep(700); continue }
+        if (!(await acceptChoice(c.A))) {
+          if (await paySpreadFromReserve(c.A)) continue
+          await sleep(400)
+        }
+      }
+      if (!c.A.querySelector('#my-spirits .card[data-card-id="BSC22-028"]')) throw new Error("トラッシュからスカルデビルを召喚できていない")
+    },
+  },
+  {
+    // F47-25（SD47-003-2）：相手のダークコフィンで疲労した爪鳥（カモメーヴェ）が破壊されるとき、
+    // 手札1枚を破棄してボイドからコア1個を置き、疲労状態で残すまで完走する
+    id: "ujabatoStay", name: "42f 相手の効果で離れるとき手札破棄で残す（SD47-003）", turn: "opp",
+    board: () => ({
+      me: base({ reserve: 5, hand: ["BS01-002", "BS01-002"], field: { spirits: [{ cardId: "SD47-003", cores: 1 }, { cardId: "BS10-024", cores: 1, isRested: true }], nexuses: [] } }),
+      opp: base({ reserve: 10, hand: ["BS01-131"], field: { spirits: spirits(1), nexuses: [] } }),
+    }),
+    run: async (c) => {
+      await clickSel(c.B, '#hand .card[data-card-id="BS01-131"]')
+      await press(c.B, "メイン効果を使う")
+      for (let i = 0; i < 30; i++) {
+        const hand = [...c.A.querySelectorAll('#hand .card[data-card-id="BS01-002"]')].filter(vis)
+        const discardBtn = [...c.A.querySelectorAll("button")].find((e) => vis(e) && (e.textContent || "").includes("これで破棄する"))
+        const choices = [...c.A.querySelectorAll("#choice-options button, #choice-options .card-pick-card")].some(vis)
+        // 前提確認：手札が1枚減って初めて「残した」とみなす（最初から疲労状態のため）
+        if (hand.length === 1 && !choices && !discardBtn && i > 2) break
+        const target = c.B.querySelector('#opp-spirits .card[data-card-id="BS10-024"].targetable')
+        if (target) { target.click(); await sleep(700); continue }
+        if (discardBtn && hand.length > 0) {
+          hand[0].click(); await sleep(300)
+          const btn = [...c.A.querySelectorAll("button")].find((e) => vis(e) && (e.textContent || "").includes("これで破棄する"))
+          if (btn) { btn.click(); await sleep(700); continue }
+        }
+        if (await acceptChoice(c.A)) continue
+        if (await paySpreadFromReserve(c.B)) continue
+        if (await acceptChoice(c.B)) continue
+        await sleep(400)
+      }
+      if (!c.A.querySelector('#my-spirits .card[data-card-id="BS10-024"].rested')) throw new Error("カモメーヴェが疲労状態で場に残っていない")
+      if ([...c.A.querySelectorAll('#hand .card[data-card-id="BS01-002"]')].filter(vis).length !== 1) throw new Error("手札1枚を破棄できていない")
+      if ([...c.A.querySelectorAll("#choice-options button, button")].some((e) => vis(e) && /これで破棄する|復活させる/.test(e.textContent || ""))) throw new Error("選択待ちが残っている")
+    },
+  },
 )
 
 // ---- 1 場面×大きさを作る ----
@@ -8181,6 +8378,29 @@ function startMotionWatch(frame) {
     },
   }
 }
+
+
+// BS47-033 剣獣女王メーディア（F47-4）：相手のコア除去で剣獣が対象→手札から1コスト召喚→対象を指定し直す
+SCENES.push({
+  id: "medeiaCoreRedirect", name: "43 メーディア：コア除去の対象を指定し直す", turn: "opp",
+  board: () => ({
+    me: base({ reserve: 5, hand: ["BS47-033"], field: { spirits: [{ cardId: "BS01-053", cores: 2 }, { cardId: "BS01-002", cores: 2 }], nexuses: [] } }),
+    opp: base({ reserve: 5, hand: ["BS04-095"], field: { spirits: [{ cardId: "BS01-002", cores: 2 }], nexuses: [] } }),
+  }),
+  run: async (c) => {
+    await clickSel(c.B, '#hand .card[data-card-id="BS04-095"]')
+    await press(c.B, "メイン効果を使う")
+    await pressOpt(c.B, "この支払いで確定")
+    await sleep(400)
+    ;(await find(c.B, "リーヴォルフ", ".targetable")).click(); await sleep(700)
+    await pickCard(c.A, "剣獣女王メーディア")
+    // 召喚で置くコアを1個、リザーブから払う
+    if (isMobile(c)) for (let i = 0; i < 4; i++) { if (!(await acceptChoice(c.A))) break }
+    else { await waitSel(c.A, "#choice-options .pay-sheet"); await press(c.A, "＋"); await press(c.A, "召喚", 900) }
+    ;(await find(c.A, "ロクケラトプス", ".targetable")).click(); await sleep(900)
+    if (![...c.A.querySelectorAll("#my-spirits .card")].some((e) => (e.textContent || "").includes("剣獣女王メーディア"))) throw new Error("メーディアが場に出ていない")
+  },
+})
 
 // 1枚ごとの上限。部屋に入れないまま止まると、後ろの場面が全部作られなかった
 const CELL_LIMIT_MS = 90000
@@ -8604,6 +8824,108 @@ for (const id of ["lampOpen", "orderOpen", "originPickTrash", "accelPickHandOrFi
     },
   )
 }
+
+SCENES.push({
+  id: "tegamotoSoulCoreToTrash",
+  name: "31e 手元の BS47-050 を[ソウルコア]をトラッシュに置いて召喚する（F47-12）",
+  board: () => ({
+    me: base({ reserve: 2, soulCore: "reserve", tegamoto: ["BS47-050"], field: { spirits: [{ cardId: FILL[0], cores: 2 }], nexuses: [] } }),
+    opp: base(),
+  }),
+  run: async (c) => {
+    await clickSel(c.A, isMobile(c) ? "#mat-tegamoto-self" : "#btn-my-tegamoto", 600)
+    await clickSel(c.A, '#tegamoto-panel .card[data-card-id="BS47-050"], #tegamoto-panel [data-card-id="BS47-050"]', 600)
+    await pressOpt(c.A, "[ソウルコア]をトラッシュに置いて召喚する", 600)
+    await waitSel(c.A, "#choice-options .pay-sheet")
+    c.notes.push("手元 BS47-050：ソウルコアをトラッシュに置いて召喚する → 支払いシートが開く OK")
+  },
+})
+
+// BSC33-X03/X04/X05（#2125 C-18/C-19/C-20）の点検場面
+// 召喚の支払いシート→対象選択→確認までを押し切る共通ドライバ。
+// declare があれば支払い個数の宣言でそのボタンを押す（X04）
+async function driveBsc33(c, done, declare) {
+  let declared = !declare
+  for (let i = 0; i < 28; i++) {
+    if (done() && ![...c.A.querySelectorAll("#choice-options button")].some(vis)) return declared
+    if (!declared) {
+      const btn = [...c.A.querySelectorAll("#choice-options button")].find((e) => vis(e) && (e.textContent || "").trim() === declare)
+      if (btn) { btn.click(); await sleep(700); declared = true; continue }
+    }
+    // 置くコアの段（−／＋と召喚）では、先に＋で1個置いてから召喚を押す
+    if (!c.__bsc33plus && [...c.A.querySelectorAll("#choice-options .pay-sheet button")].some((b) => vis(b) && (b.textContent || "").trim() === "召喚")) {
+      c.__bsc33plus = true
+      if (await pressOpt(c.A, "＋", 400)) continue
+    }
+    const sheetBtns = [...c.A.querySelectorAll("#choice-options .pay-sheet button")].filter((b) => vis(b) && !b.disabled)
+    const primary = sheetBtns.find((b) => ["召喚", "確定", "次へ", "この支払いで確定", "決定"].includes((b.textContent || "").trim()))
+    if (primary) { await press(c.A, (primary.textContent || "").trim(), 900); continue }
+    if (c.A.querySelector("#choice-options .pay-sheet")) { if (await pressOpt(c.A, "＋", 300)) continue }
+    const target = [...c.A.querySelectorAll("#opp-spirits .card.targetable, #my-spirits .card.targetable, #my-grandwalkers .card.targetable")].find(vis)
+    if (target && !c.A.querySelector("#choice-options .pay-sheet")) { target.click(); await sleep(700); continue }
+    if (!(await acceptChoice(c.A))) await sleep(400)
+  }
+  return declared
+}
+const onMyField = (c, cardId) => [...c.A.querySelectorAll("#my-spirits .card")].some((e) => e.dataset.cardId === cardId || (e.textContent || "").includes(cardId))
+SCENES.push({
+  id: "bsc33x03NoHandGain",
+  name: "44 BSC33-X03 召喚時：デッキ上へ戻し、プロデューサー創界神のコア3個を払う確認",
+  board: () => ({
+    // プロデューサー創界神（BSC33-CP01/CP02）は未実装のため、画像のある黄創界神の cardId を借りて名前だけ差し替える
+    debugCards: [{
+      cardId: "BSC32-028", name: "プロデューサーアレックス", type: "nexus", nexusKind: "grandwalker",
+      colors: ["yellow"], cost: 0, reduction: [], symbol: ["yellow"], family: ["創界神"],
+      levels: [{ level: 1, cores: 0, bp: 0 }, { level: 2, cores: 3, bp: 0 }], effects: [],
+      oracle: { targets: [{ cardType: "spirit", family: ["想獣", "十冠", "神皇"] }], limit: { per: "turn", on: ["summonOrKourin"] } },
+    }],
+    me: base({ reserve: 12, hand: ["BSC33-X03"], field: { spirits: [{ cardId: FILL[0], cores: 2 }], nexuses: [], grandwalkers: [{ cardId: "BSC32-028", cores: 3 }] } }),
+    opp: base({ field: { spirits: [{ cardId: "BS01-002", cores: 2 }], nexuses: [] } }),
+  }),
+  run: async (c) => {
+    await play(c, "BSC33-X03", "召喚")
+    await driveBsc33(c, () => onMyField(c, "BSC33-X03"))
+    if (!onMyField(c, "BSC33-X03")) throw new Error("X03が場に出ていない")
+    c.notes.push("X03召喚→戻す対象選択→支払い確認まで完走 OK（noHandGain の状態表示は無い）")
+  },
+})
+SCENES.push({
+  id: "bsc33x04RepeatPay",
+  name: "45 BSC33-X04 召喚時：黄創界神のコア支払い個数の宣言と配分",
+  board: () => ({
+    me: base({ reserve: 12, hand: ["BSC33-X04"], field: { spirits: [{ cardId: FILL[0], cores: 2 }], nexuses: [], grandwalkers: [{ cardId: "BSC32-028", cores: 3 }] } }),
+    opp: base({ field: { spirits: [{ cardId: "BS01-002", cores: 6 }], nexuses: [] } }),
+  }),
+  run: async (c) => {
+    await play(c, "BSC33-X04", "召喚")
+    const declared = await driveBsc33(c, () => onMyField(c, "BSC33-X04"), "1個")
+    if (!declared) throw new Error("支払い個数の宣言（1個）が出ていない")
+    if (!onMyField(c, "BSC33-X04")) throw new Error("X04が場に出ていない")
+    c.notes.push("X04召喚→1個宣言→配分まで完走 OK")
+  },
+})
+SCENES.push({
+  id: "bsc33x05GodKourin",
+  name: "46 BSC33-X05 《神煌臨》：セイクレア・メトゥームに重ねて煌臨時でデッキの下へ",
+  phase: "attack",
+  board: () => ({
+    me: base({ reserve: 6, soulCore: "reserve", hand: ["BSC33-X05"], field: { spirits: [{ cardId: "BSC33-037", cores: 1 }], nexuses: [] } }),
+    opp: base({ field: { spirits: [{ cardId: "BS01-002", cores: 3 }], nexuses: [] } }),
+  }),
+  run: async (c) => {
+    await clickSel(c.A, '#my-spirits .card[data-card-id="BSC33-037"].clickable', 1200)
+    await pressOpt(c.B, "パス", 900)
+    await waitSel(c.A, '#hand .card[data-card-id="BSC33-X05"].usable')
+    await clickSel(c.A, '#hand .card[data-card-id="BSC33-X05"]', 800)
+    if (isMobile(c)) await press(c.A, "煌臨", 900)
+    await sleep(800)
+    const hostTarget = [...c.A.querySelectorAll('#my-spirits .card[data-card-id="BSC33-037"].targetable')].find(vis)
+    if (hostTarget) { hostTarget.click(); await sleep(900) }
+    await driveBsc33(c, () => onMyField(c, "BSC33-X05"))
+    if (!onMyField(c, "BSC33-X05")) throw new Error("X05が重なっていない")
+    c.notes.push("X05神煌臨→煌臨時対象選択まで完走 OK")
+  },
+})
 
 // ---- 画面 ----
 if (window.registerFieldOpsScenes) window.registerFieldOpsScenes(SCENES, { SIZES, sleep, vis, isMobile, find, waitSel, press, pressOpt, clickSel, base, spirits, post })

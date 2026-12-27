@@ -45,6 +45,8 @@ export const KEYWORD_REGISTRY = {
     // 挙動は handActivated＋redirectUsedMagic to:"tegamoto"。「持つ」判定は hasAccel 軸（#1514）
     accel: { label: "アクセル", grant: "labelOnly", labeled: true, vfx: { caption: "手札から使って手元に置く", color: "#E6A635", style: "speed" } },
     armor: { label: "装甲", grant: "engine", vfx: { caption: "指定色の効果無効", color: "#C6D3DE", style: "shield" } },
+    // CB05（FC5-1）。handActivated（cost:{present:true}）の pay（系統持ち自スピリット1体手札戻し→自身を1コスト召喚）。Q1159〜Q1161
+    armorShinka: { label: "アーマー進化", grant: "labelOnly", labeled: true, vfx: { caption: "手札に戻し1コストで召喚", color: "#E07A2B", style: "awaken" } },
     awaken: { label: "覚醒", grant: "engine", vfx: { caption: "コア集結", color: "#D94A32", style: "awaken" } },
     batto: { label: "抜刀", grant: "labelOnly", labeled: true, vfx: { caption: "一閃・ブレイヴ展開", color: "#E2B857", style: "batto" } },
     bofu: { label: "暴風", grant: "paired", vfx: { caption: "疾風疲労", color: "#2F9E5A", style: "gale" } },
@@ -91,6 +93,8 @@ export const KEYWORD_REGISTRY = {
     fuuin: { label: "封印", grant: "labelOnly", labeled: true, vfx: { caption: "ソウルコアをライフに置く", color: "#E6A635", style: "soul" } },
     // 挙動は triggered（onAttack/onBlock）の godatsu（keywords/godatsu.ts。Q6299〜Q6304）
     godatsu: { label: "強奪", grant: "labelOnly", labeled: true, vfx: { caption: "相手の手札のマジックを奪って発揮", color: "#2F80C7", style: "ambush" } },
+    // BSC33。挙動は triggered（onAttack）の pay（自身を手札に戻す）→ moveCards（系統「神衣装」指定名を1コスト召喚。Q12277・Q12278）
+    grandstage: { label: "グランステージ", grant: "labelOnly", labeled: true, vfx: { caption: "神衣装と入れ替えて召喚", color: "#E6A635", style: "speed" } },
     // BS12。【装甲】とは別枠（KEYWORD_INCLUDES に入れない。2026-09-03 ユーザー確認）。ブレイヴ効果も防ぐ
     heavyArmor: { label: "重装甲", grant: "engine", vfx: { caption: "指定色の効果完全無効", color: "#DCE6EF", style: "shield" } },
     // 封印中のアタック時に blockableWhileRested 付与＋バトル終了時に1コスト支払いで回復（Q5829・Q5830）
@@ -102,6 +106,8 @@ export const KEYWORD_REGISTRY = {
     hyoheki: { label: "氷壁", grant: "paired", vfx: { caption: "相手マジック無効", color: "#88C5E8", style: "shield" } },
     // 相手のスタートステップの step エントリ＋action:"ikkidachi"（keywords/ikkidachi.ts）
     ikkidachi: { label: "一騎打", grant: "labelOnly", labeled: true, vfx: { caption: "相手が指定してBP比べ", color: "#D9432F", style: "clash" } },
+    // CB05（FC5-1）。handActivated（cost:{present:true}・turn:"own"）の pay（成熟期2体手札戻し→自身を無償召喚）。Q1162〜Q1163
+    jogressShinka: { label: "ジョグレス進化", grant: "labelOnly", labeled: true, vfx: { caption: "2体を手札に戻し無償召喚", color: "#2F80C7", style: "awaken" } },
     // 挙動は step（step:"each", beforeStepAction:true）の removeCores（Q5937〜Q5939）
     jubaku: { label: "呪縛", grant: "labelOnly", labeled: true, vfx: { caption: "各ステップ開始時にコアをトラッシュへ", color: "#8A4FBF", style: "ambush" } },
     jugeki: { label: "呪撃", grant: "engine", vfx: { caption: "バトル後 破壊の呪い", color: "#8F4FC4", style: "curse" } },
@@ -115,6 +121,8 @@ export const KEYWORD_REGISTRY = {
     kaihou: { label: "界放", grant: "labelOnly", labeled: true, vfx: { caption: "創界神のコアを置いて発揮", color: "#E6A635", style: "awaken" } },
     // BS32。挙動は triggered の pay→activateBurstIgnoringCondition
     kido: { label: "起導", grant: "paired", labeled: true, vfx: { caption: "Sバーストをただちに発動", color: "#D9432F", style: "clash" } },
+    // BSC33-039。挙動は triggered（onSummon・oncePerGameByName）の placeGrandwalkerCores（all:true・count:2。Q12282）
+    kiganka: { label: "祈願歌", grant: "labelOnly", labeled: true, vfx: { caption: "プロデューサー創界神すべてにコア追加", color: "#E6A635", style: "radiance" } },
     // BS42-CP04〜09。挙動は step（attack/own・selfHasSoulCore）の kourinByEffect（soul:"asPrinted"・condition:"asPrinted"。Q6855〜Q6875）
     kiseki: { label: "輝跡", grant: "labelOnly", labeled: true, vfx: { caption: "ソウルコアがあれば手札から煌臨", color: "#E6A635", style: "radiance" } },
     // BS41-CP02。挙動は triggered（onAttack）の keyword ラベル。条件は ownTrashOnlySymbolColor＋ownTrashColorSymbolsAtLeast（Q6662）
@@ -171,6 +179,8 @@ export const KEYWORD_REGISTRY = {
     mugenEn: { label: "無限焔", grant: "labelOnly", labeled: true, vfx: { caption: "指定アタック撃破でライフ貫通＆回復", color: "#D9432F", style: "clash" } },
     // 挙動は pay のコスト lineUp＋keywords/myUnit.ts
     myUnit: { label: "マイユニット", grant: "labelOnly", labeled: true, vfx: { caption: "隣に並べて発揮", color: "#E0679A", style: "radiance" } },
+    // SD47-002。挙動は swapReserveSoulCoreWithLifeCore（keywords/fuuinGate.ts の applyNazoFuuin）。《封印》として扱い、ライフ増減・バーストは起きない（Q17030・Q17031）
+    nazofuuin: { label: "謎封印", grant: "labelOnly", labeled: true, vfx: { caption: "リザーブのソウルコアとライフを入れ替える", color: "#E6A635", style: "soul" } },
     // 起動効果（activated の attackInstead）に付ける
     onstage: { label: "オンステージ", grant: "labelOnly", labeled: true, vfx: { caption: "入れ替えて召喚", color: "#D4A64A", style: "speed" } },
     // 挙動は activated（flashBattle・1コスト支払いで神皇1回復＋fromMaxCoresSelf 動的ブロック不可。Q6288〜Q6290）
@@ -189,6 +199,8 @@ export const KEYWORD_REGISTRY = {
     resshinsoku: { label: "烈神速", grant: "labelOnly", vfx: { caption: "手札から烈風急襲", color: "#36C269", style: "ambush" } },
     // 【連鎖】とは別枠（Q16785・Q28126・Q5642）
     rokutenRensha: { label: "六天連鎖", grant: "labelOnly", labeled: true, vfx: { caption: "多色シンボル連鎖", color: "#D4A64A", style: "chain" } },
+    // BS47。挙動は triggered（revealOpen 1→moveCards 光導手札→残りデッキ下→if revealedAddedToHand）
+    seidoku: { label: "星読", grant: "labelOnly", labeled: true, vfx: { caption: "デッキ上1枚をオープンし光導を回収", color: "#E6C14F", style: "radiance" } },
     seimei: { label: "聖命", grant: "paired", vfx: { caption: "ライフ回復", color: "#E0B642", style: "holy" } },
     // BS40。挙動は heavyExhaust（重疲労済みは対象外 Q590・疲労状態は対象可 Q591・【強化】で体数増 Q1110）
     senpu: { label: "旋風", grant: "labelOnly", labeled: true, vfx: { caption: "相手を重疲労させる", color: "#2F9E5A", style: "gale" } },
@@ -200,6 +212,10 @@ export const KEYWORD_REGISTRY = {
     shinGekitotsu: { label: "真・激突", grant: "paired", labeled: true, vfx: { caption: "可能ならば必ずブロック", color: "#E8563A", style: "clash" } },
     // 手札とトラッシュから系統「神皇」のスピリット1枚ずつを無償召喚（Q6285）
     shingun: { label: "神軍", grant: "labelOnly", labeled: true, vfx: { caption: "手札とトラッシュから召喚", color: "#8A4FBF", style: "awaken" } },
+    // SD47-X03。挙動は triggered（onBattleEnd・heading:"attack"）の chooseActionMode（1コスト支払い／自緑創界神1コア移動→回復。Q17042）
+    shinhishou: { label: "神飛翔", grant: "labelOnly", labeled: true, vfx: { caption: "バトル終了時コストか創界神コアで回復", color: "#5EB870", style: "speed" } },
+    // SD46-X02。挙動は triggered（onAttack）の revealOpen 2→placeGrandwalkerCores→lifeCrush→手札回収。【砲撃】としては扱わない（Q17023・Q17024）
+    shinhogeki: { label: "神砲撃", grant: "labelOnly", labeled: true, vfx: { caption: "封印中オープンして創界神コア+1＆ライフ減少", color: "#E05232", style: "crush" } },
     // CB02（FC2-1a）。step（attack開始時）の pay（自身手札戻し→手札無償召喚）。Q1120〜Q1126
     shinka: { label: "進化", grant: "labelOnly", labeled: true, vfx: { caption: "手札に戻し成熟期へ進化", color: "#E07A2B", style: "awaken" } },
     // BSC30-011。【影武者】とは別枠（Q12128）。挙動は targetRedirect（to:"summoned", summonFrom:"hand", keyword:"shinKagemusha"）
@@ -236,6 +252,8 @@ export const KEYWORD_REGISTRY = {
     superAwaken: { label: "超覚醒", grant: "engine", vfx: { caption: "コア集結・回復", color: "#E6A635", style: "awaken" } },
     // BS36（Q5950）。【装甲】【重装甲】【超装甲】とは別枠。相手の指定色の全カード種別（スピリット/アルティメット/ブレイヴ/ネクサス/マジック）の効果を受けない
     superHeavyArmor: { label: "超重装甲", grant: "engine", vfx: { caption: "指定色の全効果無効", color: "#F2F7FB", style: "shield" } },
+    // BS47-094。挙動は fieldEvent（ownSpiritSummoned）の moveSoulCore reserve→life
+    tenkuFuuin: { label: "天空封印", grant: "labelOnly", labeled: true, vfx: { caption: "リザーブのソウルコアをライフに置く", color: "#5EB870", style: "soul" } },
     // 転召の判定はカード静的エントリのみ
     tensho: { label: "転召", grant: "labelOnly", vfx: { caption: "魂の継承召喚", color: "#C78B36", style: "soul" } },
     // 挙動は action:"tosshin"（keywords/tosshin.ts）。最低コスト相手スピリットへの指定アタック＋ブロッカー破壊時の連鎖ブロック（Q5954〜Q5969）

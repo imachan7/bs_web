@@ -489,7 +489,7 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
 
             // ownKourinStacking／ownKourinStacked（#1914）は、stackedPick に合う重ねたカードを渡す。
             // あわせて action の材料（トラッシュから戻す札・コアの置き先の色と体数）を用意する
-            let kourinInfo: { kourinCardId: string } | undefined
+            let kourinInfo: { kourinCardId: string; kourinKind?: "god" } | undefined
             if (event === "ownKourinStacking" || event === "ownKourinStacked") {
                 const sp = (entry["stackedPick"] ?? {}) as Record<string, unknown>
                 const stacked = CARDS.find(
@@ -500,7 +500,8 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
                         (sp["nameIncludes"] === undefined || c.name.includes(sp["nameIncludes"] as string)) &&
                         (sp["keyword"] !== "kourin" || (c.effects ?? []).some((e) => e["kind"] === "kourin")),
                 )
-                if (stacked) kourinInfo = { kourinCardId: stacked.cardId }
+                const kk = entry["kourinKind"] === "god" ? ("god" as const) : undefined
+                if (stacked) kourinInfo = { kourinCardId: stacked.cardId, ...(kk !== undefined ? { kourinKind: kk } : {}) }
                 const act = (entry["action"] ?? {}) as Record<string, unknown>
                 if (act["type"] === "moveCards" && act["from"] === "trash") {
                     const pick = (act["pick"] ?? {}) as Record<string, unknown>
@@ -610,7 +611,10 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
                 : undefined
             // ownBurstActivated／opponentBurstActivated の burstColor（条件・if の両方。BS33-025-2）と
             // burstActivatedVia（BS34-065-1）、maxCostAsBurstEvent（BS38-044-2。F17）は発動したバーストの情報を渡す
-            const burstCond = entry["condition"] as { burstColor?: string; burstActivatedVia?: "kido"; sourceType?: string } | undefined
+            const burstCond = entry["condition"] as { burstColor?: string; burstActivatedVia?: "kido"; sourceType?: string; burstIsSBurst?: true } | undefined
+            if (burstCond?.burstIsSBurst === true) {
+                s.lastBurstActivated = { pid: "p1", cardId: "BS32-007", summoned: false }
+            }
             const actionJson = JSON.stringify(entry["action"] ?? {})
             const burstColorOf = burstCond?.burstColor
                 ?? (actionJson.match(/"burstColor":"(\w+)"/)?.[1])

@@ -1,10 +1,11 @@
 // reviveOnDestroy のコスト支払い・可否判定のうち、revive.ts と bounceStayChoice.ts で共用するもの・
 // 今回追加した複数枚手札破棄（handDiscardMany）の本体
-import { canDiscardHand, cardHasFamily, instColors, isOnFieldAnyZone } from "../../../shared/rules"
+import { canDiscardHand, cardHasFamily, fieldInstanceAnyZone, instColors, isOnFieldAnyZone } from "../../../shared/rules"
 import type { SourceCoreKeep } from "../../../shared/rules/coreGate"
 import { isEffectPayPaid, resolveEffectPay } from "../../../shared/rules/effectPay"
 import type { CardInstance, EffectDef, GameState, PlayerId } from "../type"
 import { getCard, instMinLevelCores, log, opponentOf, summonMinCores } from "./GameState"
+import { notifyCardsPutToTrashByEffect } from "./zones/putToTrash"
 import { resolveAction, summonFreeFromHandIndex } from "./EffectModules"
 import { ownHandDiscardModFor } from "./actions/drawDiscard"
 import { coreGainAllowance, coreGainBlocked, lifeNonSoulCoreBlockedByEffect, takeCoreGainAllowance } from "./coreGainCap"
@@ -51,6 +52,14 @@ export function payVoidOneToSelf(state: GameState, ownerPid: PlayerId, inst: Car
     inst.cores += 1
     log(state, `${getCard(inst.cardId).name}：ボイドからコア1個を置いた。`)
     return true
+}
+
+// alsoVoidCoreToRevived（F47-25・SD47-003-2）：残した個体にボイドからコアを置く。
+// 置けない制限下では置かれずに終わる（消滅で残した個体は維持コア割れで消滅する側に倒れる）
+export function placeVoidCoresOnRevived(state: GameState, ownerPid: PlayerId, inst: CardInstance, source: CardInstance | undefined, count: number): void {
+    for (let i = 0; i < count; i += 1) {
+        if (!payVoidOneToSelf(state, ownerPid, inst, source)) return
+    }
 }
 
 // cost.voidOneToLife の支払い可否と支払い本体（BS44-052-2）
@@ -141,6 +150,7 @@ export function applyHandDiscardMany(
     player.trashCards.push(...discarded)
     log(state, `${player.name}は手札の${discarded.map((id) => getCard(id).name).join("・")}を破棄した。`)
     queueHandReduced(state, ownerPid, discarded.length)
+    notifyCardsPutToTrashByEffect(state, ownerPid, discarded.map((cardId) => ({ cardId, from: "hand" as const })))
     return { status: "done" }
 }
 
@@ -156,7 +166,9 @@ export function runReviveThen(
     if (!effect?.then) return
     if (effect.thenOnlyIfSourceOnField && (!sourceInstanceId || !isOnFieldAnyZone(state.players[ownerPid], sourceInstanceId))) return
     if (effect.thenOnlyIfSourceSelf && (!sourceInstanceId || inst.instanceId !== sourceInstanceId)) return
-    resolveAction(state, ownerPid, inst, effect.then)
+    // 「このスピリットを〜」は、戻った側でなく効果の発生源を指す（CB05-022）
+    const source = sourceInstanceId !== undefined ? fieldInstanceAnyZone(state.players[ownerPid], sourceInstanceId) : undefined
+    resolveAction(state, ownerPid, source ?? inst, effect.then)
 }
 
 // F45-17（BS45-X04）・G45-8（BS45-035）：reviveOnDestroy.cost.summonSpiritFromHand で召喚できる手札スピリットの添字一覧。
@@ -194,10 +206,11 @@ export function summonSpiritFromHandCandidates(
             if (spec.cost !== undefined && card.cost !== spec.cost) return []
             if (summonDenial(state, { pid: ownerPid, cardId: id, from: "hand", cause: "effect", ...(isPaid ? { paid: true as const } : {}) }) !== null) return []
             const maintain = summonMinCores(state, ownerPid, card)
+            const srcColors = instColors(source ?? inst)
             if (!isPaid) {
-                return canPayFreeSummonSurcharge(state, ownerPid, card, maintain, false, false, keep) ? [i] : []
+                return canPayFreeSummonSurcharge(state, ownerPid, card, maintain, false, false, keep, srcColors) ? [i] : []
             }
-            const cost = resolveEffectPay(state, ownerPid, card, spec.pay, { fromHand: true, effectSummon: true }).cost
+            const cost = resolveEffectPay(state, ownerPid, card, spec.pay, { fromHand: true, effectSummon: true, effectSourceColors: srcColors }).cost
             return summonPayPlan(state, ownerPid, cost + maintain, false, false, keep) !== null ? [i] : []
         })
     } finally {
@@ -232,6 +245,7 @@ export function startReviveSummonSpiritFromHand(
     summonFreeFromHandIndex(state, ownerPid, sourceName, handIndex, undefined, {
         ...(spec.pay !== "free" ? { payCost: true as const, effectPay: spec.pay } : {}),
         summonedBy: isPaid ? "effect" : "freeEffect",
+        effectSourceColors: instColors(srcInst),
         ...(keep !== undefined ? { sourceKeep: keep } : {}),
         then: {
             type: "reviveFinishInternal",

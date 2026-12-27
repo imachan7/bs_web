@@ -137,6 +137,7 @@
       {
         "id": "BS40-003-e1",
         "kind": "trashReturnOnNameSummoned",
+        "on": ["summoned"],
         "levels": null,
         "nameIncludes": "輝石十二晶",
         "optional": true
@@ -561,6 +562,8 @@
       {
         "id": "BS40-008-e1",
         "kind": "kourin",
+        "from": ["hand"],
+        "kourinKind": "normal",
         "levels": null,
         "soul": "trash",
         "onto": "spirit",
@@ -645,6 +648,8 @@
       {
         "id": "BS40-009-e1",
         "kind": "kourin",
+        "from": ["hand"],
+        "kourinKind": "normal",
         "levels": null,
         "soul": "trash",
         "onto": "spirit",
@@ -874,6 +879,8 @@
       {
         "id": "BS40-011-e1",
         "kind": "kourin",
+        "from": ["hand"],
+        "kourinKind": "normal",
         "levels": null,
         "soul": "trash",
         "onto": "spirit",
@@ -1465,6 +1472,8 @@
       {
         "id": "BS40-019-e1",
         "kind": "kourin",
+        "from": ["hand"],
+        "kourinKind": "normal",
         "levels": null,
         "soul": "trash",
         "onto": "spirit",
@@ -1603,6 +1612,8 @@
       {
         "id": "BS40-020-e1",
         "kind": "kourin",
+        "from": ["hand"],
+        "kourinKind": "normal",
         "levels": null,
         "soul": "trash",
         "onto": "spirit",
@@ -1719,6 +1730,8 @@
       {
         "id": "BS40-021-e1",
         "kind": "kourin",
+        "from": ["hand"],
+        "kourinKind": "normal",
         "levels": null,
         "soul": "trash",
         "onto": "spirit",
@@ -2393,6 +2406,8 @@
       {
         "id": "BS40-028-e1",
         "kind": "kourin",
+        "from": ["hand"],
+        "kourinKind": "normal",
         "levels": null,
         "soul": "trash",
         "onto": "spirit",
@@ -2718,6 +2733,8 @@
       {
         "id": "BS40-031-e1",
         "kind": "kourin",
+        "from": ["hand"],
+        "kourinKind": "normal",
         "levels": null,
         "soul": "trash",
         "onto": "spirit",
@@ -2825,6 +2842,8 @@
       {
         "id": "BS40-032-e1",
         "kind": "kourin",
+        "from": ["hand"],
+        "kourinKind": "normal",
         "levels": null,
         "soul": "trash",
         "onto": "spirit",
@@ -3447,6 +3466,8 @@
       {
         "id": "BS40-038-e1",
         "kind": "kourin",
+        "from": ["hand"],
+        "kourinKind": "normal",
         "levels": null,
         "soul": "trash",
         "onto": "spirit",
@@ -3784,6 +3805,8 @@
       {
         "id": "BS40-041-e1",
         "kind": "kourin",
+        "from": ["hand"],
+        "kourinKind": "normal",
         "levels": null,
         "soul": "trash",
         "onto": "spirit",
@@ -3965,6 +3988,8 @@
       {
         "id": "BS40-043-e1",
         "kind": "kourin",
+        "from": ["hand"],
+        "kourinKind": "normal",
         "levels": null,
         "soul": "trash",
         "onto": "spirit",
@@ -4160,6 +4185,8 @@
       {
         "id": "BS40-045-e1",
         "kind": "kourin",
+        "from": ["hand"],
+        "kourinKind": "normal",
         "levels": null,
         "soul": "trash",
         "onto": "spirit",
@@ -4999,6 +5026,8 @@
       {
         "id": "BS40-053-e1",
         "kind": "kourin",
+        "from": ["hand"],
+        "kourinKind": "normal",
         "levels": null,
         "soul": "trash",
         "onto": "spirit",
@@ -5130,6 +5159,8 @@
       {
         "id": "BS40-054-e1",
         "kind": "kourin",
+        "from": ["hand"],
+        "kourinKind": "normal",
         "levels": null,
         "soul": "trash",
         "onto": "spirit",
@@ -5629,6 +5660,8 @@
       {
         "id": "BS40-060-e1",
         "kind": "kourin",
+        "from": ["hand"],
+        "kourinKind": "normal",
         "levels": null,
         "soul": "trash",
         "onto": "spirit",
@@ -6063,6 +6096,8 @@
       {
         "id": "BS40-064-e1",
         "kind": "kourin",
+        "from": ["hand"],
+        "kourinKind": "normal",
         "levels": null,
         "soul": "trash",
         "onto": "spirit",
@@ -6158,6 +6193,8 @@
       {
         "id": "BS40-065-e1",
         "kind": "kourin",
+        "from": ["hand"],
+        "kourinKind": "normal",
         "levels": null,
         "soul": "trash",
         "onto": "spirit",
@@ -8664,6 +8701,8 @@
       {
         "id": "BS40-CP04-e1",
         "kind": "kourin",
+        "from": ["hand"],
+        "kourinKind": "normal",
         "levels": null,
         "soul": "trash",
         "onto": "spirit",
@@ -8787,6 +8826,8 @@
       {
         "id": "BS40-CP05-e1",
         "kind": "kourin",
+        "from": ["hand"],
+        "kourinKind": "normal",
         "levels": null,
         "soul": "trash",
         "onto": "spirit",
@@ -8911,6 +8952,8 @@
       {
         "id": "BS40-CP06-e1",
         "kind": "kourin",
+        "from": ["hand"],
+        "kourinKind": "normal",
         "levels": null,
         "soul": "trash",
         "onto": "spirit",
@@ -9037,6 +9080,8 @@
       {
         "id": "BS40-CP07-e1",
         "kind": "kourin",
+        "from": ["hand"],
+        "kourinKind": "normal",
         "levels": null,
         "soul": "trash",
         "onto": "spirit",
@@ -9162,6 +9207,8 @@
       {
         "id": "BS40-CP08-e1",
         "kind": "kourin",
+        "from": ["hand"],
+        "kourinKind": "normal",
         "levels": null,
         "soul": "trash",
         "onto": "spirit",
@@ -9285,6 +9332,8 @@
       {
         "id": "BS40-CP09-e1",
         "kind": "kourin",
+        "from": ["hand"],
+        "kourinKind": "normal",
         "levels": null,
         "soul": "trash",
         "onto": "spirit",
@@ -9906,6 +9955,8 @@
       {
         "id": "BS40-RV006-e1",
         "kind": "kourin",
+        "from": ["hand"],
+        "kourinKind": "normal",
         "levels": null,
         "soul": "trash",
         "onto": "spirit",
@@ -10583,6 +10634,8 @@
       {
         "id": "BS40-X01-e1",
         "kind": "kourin",
+        "from": ["hand"],
+        "kourinKind": "normal",
         "levels": null,
         "soul": "trash",
         "onto": "spirit",
@@ -10746,6 +10799,8 @@
       {
         "id": "BS40-X02-1",
         "kind": "kourin",
+        "from": ["hand"],
+        "kourinKind": "normal",
         "levels": null,
         "soul": "trash",
         "onto": "spirit",
@@ -10855,6 +10910,8 @@
       {
         "id": "BS40-X03-e1",
         "kind": "kourin",
+        "from": ["hand"],
+        "kourinKind": "normal",
         "levels": null,
         "soul": "trash",
         "onto": "spirit",
@@ -10962,6 +11019,8 @@
       {
         "id": "BS40-X04-e1",
         "kind": "kourin",
+        "from": ["hand"],
+        "kourinKind": "normal",
         "levels": null,
         "soul": "trash",
         "onto": "spirit",
@@ -11095,6 +11154,8 @@
       {
         "id": "BS40-X05-e1",
         "kind": "kourin",
+        "from": ["hand"],
+        "kourinKind": "normal",
         "levels": null,
         "soul": "trash",
         "onto": "spirit",
@@ -11219,6 +11280,8 @@
       {
         "id": "BS40-X06-e1",
         "kind": "kourin",
+        "from": ["hand"],
+        "kourinKind": "normal",
         "levels": null,
         "soul": "trash",
         "onto": "spirit",
@@ -11436,6 +11499,8 @@
       {
         "id": "BS40-XX02-e1",
         "kind": "kourin",
+        "from": ["hand"],
+        "kourinKind": "normal",
         "levels": null,
         "soul": "exclude",
         "onto": "ultimate",

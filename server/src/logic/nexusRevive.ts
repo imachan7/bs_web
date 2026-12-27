@@ -8,8 +8,10 @@ import { isTrashWaiting } from "../../../shared/rules/waiting"
 import { instColors } from "../../../shared/rules"
 import type { CardInstance, EffectDef, GameState, PendingChoice, PlayerId } from "../type"
 import { canExhaustNexus, exhaustNexus } from "./EffectModules"
+import { unpayableReason } from "./actions/pay"
 import { currentLevel, getCard, log, suspend } from "./GameState"
 import { canPayDrawOwnCost, payDrawOwnCost } from "./reviveDrawCost"
+import { startRevivePayAction } from "./reviveCostHelpers"
 
 type ReviveEffect = Extract<EffectDef, { kind: "reviveOnDestroy" }>
 
@@ -17,6 +19,9 @@ export function canPayNexusReviveCost(state: GameState, ownerPid: PlayerId, sour
     if (effect.cost === undefined) return true
     if (effect.cost.drawOwn !== undefined) return canPayDrawOwnCost(state, ownerPid, effect.cost.drawOwn, source)
     if (effect.cost.exhaustSelf === true) return !isTrashWaiting(source) && !source.isRested && canExhaustNexus(state, ownerPid)
+    if (effect.cost.action !== undefined) {
+        return unpayableReason(state, ownerPid, source, effect.cost.action, instColors(source), getCard(source.cardId).type) === null
+    }
     return false
 }
 
@@ -49,6 +54,12 @@ export function nexusRevivePrompt(inst: CardInstance, source: CardInstance, effe
         return {
             prompt: `${getCard(inst.cardId).name}：デッキから${drawN}枚ドローして、破壊される代わりに疲労状態でフィールドに残しますか？`,
             optionLabel: `${drawN}枚ドローして残す`,
+        }
+    }
+    if (effect.cost?.action !== undefined) {
+        return {
+            prompt: `${getCard(inst.cardId).name}：コストを支払って、破壊される代わりに疲労状態でフィールドに残しますか？`,
+            optionLabel: "コストを支払って残す",
         }
     }
     return {
@@ -122,6 +133,10 @@ export function applyNexusReviveConfirm(state: GameState, entry: NonNullable<Pen
 }
 
 function applyNexusRevive(state: GameState, ownerPid: PlayerId, inst: CardInstance, source: CardInstance, effect: Extract<EffectDef, { kind: "reviveOnDestroy" }>): void {
+    if (effect.cost?.action !== undefined) {
+        startRevivePayAction(state, ownerPid, inst, source, effect, "destroy")
+        return
+    }
     if (effect.cost?.drawOwn !== undefined) {
         if (!payDrawOwnCost(state, ownerPid, effect.cost.drawOwn, source)) return
     } else if (effect.cost?.exhaustSelf === true) {

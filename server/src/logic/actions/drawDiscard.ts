@@ -18,6 +18,7 @@ import { cardIsType, effectSourceTypeMatches, KEYWORDS, canDiscardHand, instance
 import { countedAmount } from "../counted"
 import { handGainDenial } from "../handGate"
 import { recordDrawn, recordMoved } from "../record"
+import { notifyCardsPutToTrashByEffect } from "../zones/putToTrash"
 
 // ownHandDiscardMod（BS28-071-2 海帝国の秘宝）：持ち主の手札を破棄する枚数の増減。
 // 発生源の色・種別で絞る。entryActive が phaseTurn（『自分のアタックステップ』）を読む。
@@ -209,6 +210,8 @@ function discardHandAndTegamotoDownTo(ctx: ActionCtx, action: StandardDiscardAct
                 if (zone === "hand") {
                     notifyHandDiscardedByEffect(state, targetPid, [cardId], ctx.srcInstanceId)
                     tryFreeSummonOnHandDiscard(state, targetPid, cardId, srcType, owner)
+                } else {
+                    notifyCardsPutToTrashByEffect(state, targetPid, [{ cardId, from: "tegamoto" }])
                 }
             }
         }
@@ -282,6 +285,8 @@ function discardHandAndTegamotoDownTo(ctx: ActionCtx, action: StandardDiscardAct
         if (fromHand) {
             notifyHandDiscardedByEffect(state, targetPid, [cardId], ctx.srcInstanceId)
             tryFreeSummonOnHandDiscard(state, targetPid, cardId, srcType, owner)
+        } else {
+            notifyCardsPutToTrashByEffect(state, targetPid, [{ cardId, from: "tegamoto" }])
         }
         left--
     }
@@ -337,6 +342,11 @@ export function discardBurstOf(state: GameState, pid: PlayerId, sourceName: stri
         if (burstCardIgnoresEffects(state, pid, cardId, discarderPid)) {
             recordMoved(state, [])
             log(state, `${sourceName}：${player.name}のバースト「${getCard(cardId).name}」は効果を受けないため、表にして確認させた後、再び裏向きでセットした。`)
+            return
+        }
+        if (handGainDenial(state, { pid, from: "other", cause: "effect" })) {
+            recordMoved(state, [])
+            log(state, `${sourceName}：${player.name}は手札を増やせないため、バーストはセットしたままになった。`)
             return
         }
         player.burst = null
@@ -402,6 +412,7 @@ function discardTegamotoOf(state: GameState, pid: PlayerId, sourceName: string, 
     target.trashCards.push(...ids)
     target.tegamoto = kept
     log(state, `${sourceName}：${target.name}の手元「${ids.map((id) => getCard(id).name).join("、")}」を破棄した。`)
+    notifyCardsPutToTrashByEffect(state, pid, ids.map((cardId) => ({ cardId, from: "tegamoto" as const })))
 }
 
 // 個数指定の手元破棄（BS24-012）。手元は公開情報なので、破棄するカードは効果の持ち主が選ぶ（Q4646）
@@ -421,6 +432,7 @@ function discardTegamotoCount(ctx: ActionCtx, action: Extract<DiscardAction, { d
                 target.trashCards.push(cardId)
                 recordMoved(state, [cardId])
                 log(state, `${sourceName}：${target.name}の手元「${getCard(cardId).name}」を破棄した。`)
+                notifyCardsPutToTrashByEffect(state, pid, [{ cardId, from: "tegamoto" }])
             }
         }
     }
@@ -458,6 +470,7 @@ function discardTegamotoCount(ctx: ActionCtx, action: Extract<DiscardAction, { d
     target.trashCards.push(...ids)
     recordMoved(state, ids)
     log(state, `${sourceName}：${target.name}の手元「${ids.map((id) => getCard(id).name).join("、")}」を破棄した。`)
+    notifyCardsPutToTrashByEffect(state, pid, ids.map((cardId) => ({ cardId, from: "tegamoto" as const })))
 }
 
 // 自分か相手の手元から1枚を選んで破棄する（BS42-035-2）。選ぶのは常に効果の持ち主
@@ -474,6 +487,7 @@ function discardTegamotoEither(ctx: ActionCtx, action: Extract<DiscardAction, { 
                 target.trashCards.push(cardId)
                 recordMoved(state, [cardId])
                 log(state, `${sourceName}：${target.name}の手元「${getCard(cardId).name}」を破棄した。`)
+                notifyCardsPutToTrashByEffect(state, targetPid, [{ cardId, from: "tegamoto" }])
                 return
             }
         }
@@ -518,6 +532,7 @@ function discardTegamotoEither(ctx: ActionCtx, action: Extract<DiscardAction, { 
     target.trashCards.push(picked.id)
     recordMoved(state, [picked.id])
     log(state, `${sourceName}：${target.name}の手元「${getCard(picked.id).name}」を破棄した。`)
+    notifyCardsPutToTrashByEffect(state, picked.pid, [{ cardId: picked.id, from: "tegamoto" }])
 }
 
 const discardHandler: ActionHandler<"discard"> = (ctx, action) => {
@@ -951,10 +966,52 @@ function discardHand(ctx: ActionCtx, action: StandardDiscardAction): void {
         if (state.interactiveTargets) {
             const indices = target.hand.map((_, i) => i).filter((i) => matchesType(target.hand[i]!) && !isHandCardSelfImmune(state, owner, targetPid, target.hand[i]!))
             if (indices.length === 0) {
+                recordMoved(state, [])
                 const immuneMatching = target.hand.filter((id) => matchesType(id) && isHandCardSelfImmune(state, owner, targetPid, id))
                 revealSelfImmuneHandCards(state, targetPid, sourceName, immuneMatching)
                 if (immuneMatching.length === 0) log(state, `${sourceName}の手札破棄：対象になるカードがなかった。`)
                 revealAllHandFallback()
+                return
+            }
+            const firstAction: DiscardAction = { type: "discard", from: "hand", side: action.side, count: 1, forcedTargetPid: targetPid }
+            const restAction: DiscardAction | null =
+                count > 1
+                    ? {
+                          type: "discard",
+                          from: "hand",
+                          side: action.side,
+                          count: count - 1,
+                          forcedTargetPid: targetPid,
+                          handDiscardModApplied: true,
+                          ...(action.cardTypeFilter !== undefined ? { cardTypeFilter: action.cardTypeFilter } : {}),
+                          ...(action.pick !== undefined ? { pick: action.pick } : {}),
+                          ...(action.upTo ? { upTo: true as const } : {}),
+                      }
+                    : null
+            if (action.upTo === true) {
+                if (action.handDiscardModApplied !== true) recordMoved(state, [])
+                if (restAction !== null) {
+                    pushResumeFrames(state, [{
+                        kind: "action",
+                        selfInstanceId: self ? self.instanceId : null,
+                        action: restAction,
+                        actorPid: owner,
+                        ...(state.recordScope !== undefined ? { recordScope: state.recordScope } : {}),
+                        ...(srcColors !== undefined ? { sourceColors: srcColors } : {}),
+                        ...(srcType !== undefined ? { sourceType: srcType } : {}),
+                    }])
+                }
+                requestCardChoice(
+                    state,
+                    targetPid,
+                    `${sourceName}の手札破棄：破棄するカードを選んでください（破棄しないことも選べる）`,
+                    "hand",
+                    indices,
+                    true,
+                    firstAction,
+                    self,
+                    true,
+                )
                 return
             }
             if (
@@ -965,18 +1022,8 @@ function discardHand(ctx: ActionCtx, action: StandardDiscardAction): void {
                     `${sourceName}の手札破棄：破棄するカードを選んでください`,
                     "hand",
                     indices,
-                    { type: "discard", from: "hand", side: action.side, count: 1, forcedTargetPid: targetPid },
-                    count > 1
-                        ? {
-                              type: "discard",
-                              from: "hand",
-                              side: action.side,
-                              count: count - 1,
-                              forcedTargetPid: targetPid,
-                              handDiscardModApplied: true,
-                              ...(action.cardTypeFilter !== undefined ? { cardTypeFilter: action.cardTypeFilter } : {}),
-                          }
-                        : null,
+                    firstAction,
+                    restAction,
                 )
             ) {
                 return

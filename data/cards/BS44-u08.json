@@ -232,6 +232,8 @@
         "id": "BS44-048-e1",
         "kind": "beforeOwnLifeDamagedFromHand",
         "mode": "summon",
+        "cause": "opponentAny",
+        "from": "hand",
         "minLoss": 2,
         "pay": {
           "fixed": 1

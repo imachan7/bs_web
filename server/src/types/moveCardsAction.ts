@@ -18,6 +18,7 @@ export type MoveCardsCommon = {
     pick?: CardPick
     upTo?: true
     onlyEventCard?: true
+    onlySelfCard?: true // この効果の発生源であるカード自身だけを対象にする（【アーマー進化】・【ジョグレス進化】。doUseHandAbility が onlyCardIds:[cardId] に束縛して解決する）
     onlyCardIds?: Runtime<string[]>
     hitCardOnly?: true
     optional?: true
@@ -27,6 +28,7 @@ export type MoveCardsCommon = {
     lastMovedOnly?: true
     fromEvent?: true
     done?: Runtime<string[]>
+    doneFrom?: Runtime<("hand" | "trash" | "revealed" | "deck" | "fieldMagic" | "tegamoto")[]> // 内部用。done と同じ並びの出所（alsoFrom で手札/手元が混ざる破棄の通知分け。#2196）
     asked?: Runtime<true>
     alsoFromCandidateKeys?: Runtime<string[]> // 内部用。alsoFrom に手元を含む召喚の統一候補一覧（置き場名つき）の選択再開用（zone:index:cardId）
     keywordResolvedRecord?: Runtime<KeywordResolvedRecord> // 内部用。【フレンド】【増食】の包みが付け、残りをトラッシュに置いた札と召喚した個体を revealRest／revealApplyOne が書く（§4.2 F）
@@ -38,10 +40,10 @@ export type MoveCardsCount =
     | { countCounter: EffectCounter; count?: number | "all"; costBudget?: number }
 
 export type MoveCardsSummonAction = MoveCardsCommon & MoveCardsCount & {
-    // from 単独の手元召喚は summon の onlyFrom:"tegamoto" が持つので、こちらの from に手元は書けない。
+    // from:"tegamoto" は pay:{ fixed: N } や skipOracle 等を併用する手元召喚用（G47-10・BS47-048）。
     // alsoFrom:"tegamoto" は「手元/トラッシュにある〜を召喚できる」（BS42-021-2）で、
     // 候補は置き場名つきの同じ一覧で出す
-    from: "trash" | "hand" | "revealed" | "deck" | "fieldMagic"
+    from: "trash" | "hand" | "revealed" | "deck" | "fieldMagic" | "tegamoto"
     orderBy?: never // 戻す順番を決める人は、オープンしたカードをデッキへ戻す枝だけ（下の MoveCardsOtherAction）
     alsoFrom?: "trash" | "tegamoto"
     pendingZone?: Runtime<"hand" | "trash" | "fieldMagic" | "tegamoto"> // 内部用。alsoFrom のゾーン決定後に付ける
@@ -61,6 +63,7 @@ export type MoveCardsSummonAction = MoveCardsCommon & MoveCardsCount & {
     reserveOnly?: true
     sourceKeepLevel?: number // 発生源自身のコアは、この Lv を維持できる数を下回って支払い・置くコアに使えない（「召喚し、このスピリットを戻す」同時解決。BSC18-028）
     skipOnSummon?: true
+    skipOracle?: true // この効果で召喚した個体では《神託》でコアを置けない（G46-4・BS46-021/024/025/076）
     skipTensho?: true
     summonedBy?: string
     exhausted?: true // 疲労状態で召喚する（【フレンド】#1557）。summonedBy と同じ経路で召喚の入口（createSummoned）まで引数で運ぶ。召喚後の exhaust アクションではない（「疲労させられない」と別物）
@@ -74,6 +77,7 @@ export type MoveCardsSummonAction = MoveCardsCommon & MoveCardsCount & {
     revealCostDeltas?: Runtime<Record<number, number>> // 内部用。keywordRevealCostMod（BSC28-051-3）で確定した公開インデックスごとのコスト増減値
     revealCostModAsking?: Runtime<true> // 内部用。keywordRevealCostMod の選択待ちからの再開を示す
     revealCostModDone?: Runtime<true> // 内部用。keywordRevealCostMod の割り込みを終えたことを示す
+    keywordPayRewriteDecided?: Runtime<true> // 内部用。【フレンド】の「コストを支払わずに」を有償に変更するかを決めた印（BSC33-052-1。変更したときは pay が有償の支払いに差し替わり、変更しなかったときは pay:"free" のままこの印だけ付く。未設定＝まだ決めていないので解決の入口で選ぶ前に聞く）
 } & (
     // 召喚の枝では pay を必須にする（省略による無償召喚への既定フォールバックを型で塞ぐ）。
     // 無償召喚を「本来のコストを支払ったものとして」扱う欄（BS36-X01・Q5935）は
@@ -105,7 +109,7 @@ export type MoveCardsOtherAction = MoveCardsCommon & MoveCardsCount & {
     // pay は配置・使用の枝だけ（召喚の枝の "free" は召喚以外の枝に書けない）
     // random は手札→デッキ下の裏向きランダム戻し専用（BS42-X04-2）
     | { from: "revealed"; dest: "trash"; keyword?: Keyword; repeatDone?: Runtime<true>; openedBurstDiscard?: true; pay?: never; random?: never; orderBy?: never } // repeatDone＝もう1度の発揮の中（内部用。keywordRevealRest thenRepeat をさらに起こさない。#1566）。openedBurstDiscard＝オープンした自分のバーストを効果文どおり「破棄する」形（BS14-053。単にトラッシュに置く形では書かない。破棄されたカードが burstReturnToHandOnSelfDiscard を持てば手札に戻せる確認を出す）
-    | { from: "trash" | "hand" | "tegamoto" | "revealed"; dest: "excluded"; keyword?: never; pay?: never; random?: never; orderBy?: never } // トラッシュ/手札/手元/オープン中のカードをゲームから除外（PlayerState.excludedCards。BS36-X03-2・BS43-XX01-2・BS47-021-1 の残り）
+    | { from: "trash" | "hand" | "tegamoto" | "revealed" | "deck"; dest: "excluded"; keyword?: never; pay?: never; random?: never; orderBy?: never } // トラッシュ/手札/手元/オープン中/デッキ上のカードをゲームから除外（PlayerState.excludedCards。BS36-X03-2・BS43-XX01-2・BS47-021-1・G47-19 BS47-CP05）
     | {
         from: "trash" | "hand" | "revealed" | "deck" | "fieldMagic" | "tegamoto"
         dest: "placeNexus"
@@ -161,7 +165,19 @@ export type MoveCardsOtherAction = MoveCardsCommon & MoveCardsCount & {
     }
     | {
         from: "revealed"
+        dest: "tegamoto"
+        fillTo: number // 自分の手元が fillTo 枚になるまで、対象すべてを手元に置ける（Q26796：空き>=対象枚数なら全置き/全断り、空き<対象枚数なら空き枚数だけ選ぶか全断り。G47-10・BS47-048）
+        pay?: never
+        keyword?: never
+        picks?: never
+        picksOptional?: never
+        random?: never
+        orderBy?: never
+    }
+    | {
+        from: "revealed"
         dest: "hand" | "tegamoto" | "activateBurst" | "trash" | "exMark" | "fieldMagic"
+        fillTo?: never
         pay?: never
         keyword?: never
         picks?: never

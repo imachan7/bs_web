@@ -10,6 +10,7 @@ import { findBattler, findNexus, getCard, log } from "../GameState"
 import { recordTargets } from "../record"
 import { fireLifeLostTriggers } from "../lifeReducedTriggers"
 import { fieldCandidates, matchesTarget } from "../../../../shared/rules"
+import { coreRemovalAllowed } from "../../../../shared/rules/coreGate"
 import { requestChoice, requestUpToChoice } from "../targeting"
 import { checkExhaustOnCoreChange, recordCorePlaced } from "../state/exhaust"
 import { moveSoulCore, moveSoulCoreAllowed, wouldDeplete } from "../soulCore"
@@ -17,7 +18,8 @@ import { fireSoulCorePlaced, moveSoulCoreWithTrigger } from "../soulCorePlaced"
 import { checkNexusDeplete, destroySpirit } from "../removal"
 import { canPayLife, lifeCostQuery, recordLifeLoss, settleLifeZero } from "../lifeGate"
 import { fireFieldEventTriggers } from "../fieldEventTriggers"
-import { applyFuuin, fuuinDenial } from "../keywords/fuuinGate"
+import { applyFuuin, applyNazoFuuin, fuuinDenial } from "../keywords/fuuinGate"
+import { takeCoreGainAllowance } from "../coreGainCap"
 
 // [ソウルコア]が載っている場の個体のうち fromFilter（省略時は場のスピリット／アルティメット／ネクサス）に合うものを返す
 export function moveSoulCoreSourceInstance(
@@ -91,6 +93,13 @@ const moveSoulCoreHandler: ActionHandler<"moveSoulCore"> = (ctx, action) => {
         log(state, `${sourceName}：移せる[ソウルコア]がなかった。`)
         return
     }
+    if (soul!.zone === "trash" && (action.to === "reserve" || action.to === "instance" || action.to === "life")) {
+        const toZone = action.to === "instance" ? "field" : action.to
+        if (takeCoreGainAllowance(state, owner, ctx.srcType, "trash", toZone, 1, ctx.srcColors) < 1) {
+            log(state, `${sourceName}：効果によりトラッシュの[ソウルコア]を置けなかった。`)
+            return
+        }
+    }
     const fromLife = soul!.zone === "life"
     if (fromLife && (player.life < 1 || !canPayLife(state, lifeCostQuery(owner, 1, self)))) {
         log(state, `${sourceName}：ライフから[ソウルコア]を移せなかった。`)
@@ -98,6 +107,22 @@ const moveSoulCoreHandler: ActionHandler<"moveSoulCore"> = (ctx, action) => {
     }
     const fromInst =
         soul!.zone === "instance" ? (findBattler(player, soul!.instanceId) ?? findNexus(player, soul!.instanceId)) : undefined
+    if (
+        fromInst !== undefined &&
+        findBattler(player, fromInst.instanceId) !== undefined &&
+        coreRemovalAllowed(state, {
+            ownerPid: owner,
+            target: fromInst,
+            amount: 1,
+            cause: "effect",
+            actorPid: owner,
+            sourceType: ctx.srcType,
+            soulMode: "soulOnly",
+        }) < 1
+    ) {
+        log(state, `${sourceName}：コアを取り除けないため、[ソウルコア]を移せなかった。`)
+        return
+    }
     const afterLeave = (): void => {
         // ライフから移したときはライフ減少として扱う（Q6216：ライフ減少の誘発・バースト可）
         if (fromLife) {
@@ -219,9 +244,38 @@ const swapLifeSoulCoreWithSelfCoreHandler: ActionHandler<"swapLifeSoulCoreWithSe
     })
 }
 
+const swapReserveSoulCoreWithLifeCoreHandler: ActionHandler<"swapReserveSoulCoreWithLifeCore"> = (ctx, action) => {
+    const { state, owner, self, sourceName, chosenOption } = ctx
+    const player = state.players[owner]
+    if (player.soulCore === null || player.soulCore.zone !== "reserve" || player.life < 1) {
+        log(state, `${sourceName}：リザーブの[ソウルコア]と入れ替えられるライフのコアがなかった。`)
+        return
+    }
+    const denial = fuuinDenial(state, owner)
+    if (denial !== null) {
+        log(state, `${sourceName}：${denial}。`)
+        return
+    }
+    if (action.optional === true && state.interactiveTargets) {
+        if (chosenOption === "【謎封印】しない") {
+            log(state, `${sourceName}：[ソウルコア]とライフのコアを入れ替えなかった。`)
+            return
+        }
+        if (chosenOption !== "【謎封印】する") {
+            requestChoice(state, owner, `${sourceName}：自分のリザーブの[ソウルコア]と自分のライフのコア1個を入れ替えますか？`, [], false, action, self, "option", ["【謎封印】する", "【謎封印】しない"])
+            return
+        }
+    }
+    applyNazoFuuin(state, owner, self, sourceName, (a) => ctx.resolve(a), {
+        ...(ctx.srcType !== undefined ? { srcType: ctx.srcType } : {}),
+        ...(ctx.srcInstanceId !== undefined ? { srcInstanceId: ctx.srcInstanceId } : {}),
+    })
+}
+
 const handlers = {
     moveSoulCore: moveSoulCoreHandler,
     swapLifeSoulCoreWithSelfCore: swapLifeSoulCoreWithSelfCoreHandler,
+    swapReserveSoulCoreWithLifeCore: swapReserveSoulCoreWithLifeCoreHandler,
 } satisfies Partial<ActionRegistry>
 
 export default handlers

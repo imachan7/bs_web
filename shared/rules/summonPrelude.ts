@@ -12,6 +12,7 @@ import { untargetableAgainst } from "./resistance"
 import { destroyDenial, ownSideDestroyCandidates, pickEnemyCandidates, targetableSpirits } from "./targetCandidates"
 import { matchesTarget } from "./targetFilter"
 import { handGainDenial } from "./handGate"
+import { canDiscardHand } from "./constraints"
 import { matchesPick } from "./cardPick"
 
 export type { SummonPreludeTarget }
@@ -28,7 +29,7 @@ export type SummonPreludeSpec = {
     sourceInstanceId: string | null
     sourceCardId: string
     sourceName: string
-    op: "destroy" | "exhaust" | "moveCards" | "placeCores"
+    op: "destroy" | "exhaust" | "moveCards" | "placeCores" | "discard"
     side: "own" | "opponent"
     candidateIds: string[]
     minCount: number
@@ -123,7 +124,7 @@ export function summonPreludeExhaustEffective(
 
 // 各 summonPrelude 効果の候補個体・選べる数・案内文を1か所で組み立てる（画面とサーバー共用）
 // 候補が0体の効果は選ぶ必要がないため含めない（BS39-023：相手がいなければ通常どおり）
-export function summonPreludeSpecs(board: Board, pid: PlayerId, cardId: string): SummonPreludeSpec[] {
+export function summonPreludeSpecs(board: Board, pid: PlayerId, cardId: string, summoningHandIndex?: number): SummonPreludeSpec[] {
     const oppPid: PlayerId = pid === "p1" ? "p2" : "p1"
     const specs: SummonPreludeSpec[] = []
     for (const entry of activeSummonPreludes(board, pid, cardId)) {
@@ -272,6 +273,34 @@ export function summonPreludeSpecs(board: Board, pid: PlayerId, cardId: string):
                 effect,
                 prompt: `${sourceName}：自分のライフのコア${action.count}個をトラッシュに置きますか？${amountLabel}`,
             })
+        } else if (action.type === "discard") {
+            // 自分の手札を破棄する形だけ（BS46-10thX03）。召喚するカード自身は候補から外す
+            if (action.from !== "hand" || action.side !== "own") {
+                throw new Error(`未対応の summonPrelude discard: from=${String(action.from)} side=${String(action.side)}`)
+            }
+            if (!canDiscardHand(board, pid)) continue
+            const hand = board.players[pid].hand ?? []
+            const skipIndex = summoningHandIndex ?? hand.indexOf(cardId)
+            const candidates = hand.flatMap((_, i) => (i === skipIndex ? [] : [`hand:${i}`]))
+            if (candidates.length === 0) continue
+            const rawMax = typeof action.count === "number" ? action.count : candidates.length
+            const maxCount = Math.min(rawMax, candidates.length)
+            const optional = "upTo" in action && action.upTo === true
+            specs.push({
+                effectId: effect.id,
+                sourceInstanceId,
+                sourceCardId,
+                sourceName,
+                op: "discard",
+                side: "own",
+                candidateIds: candidates,
+                minCount: optional ? 0 : maxCount,
+                maxCount,
+                optional,
+                reduceBy: effect.reduceBy,
+                effect,
+                prompt: `${sourceName}：破棄する手札を選んでください（${optional ? `${rawMax}枚まで` : `${maxCount}枚`}）`,
+            })
         } else {
             throw new Error(`未対応の summonPrelude action.type: ${action.type}`)
         }
@@ -294,8 +323,9 @@ export function validateSummonPreludeTargets(
     pid: PlayerId,
     cardId: string,
     targets: SummonPreludeTarget[] | undefined,
+    summoningHandIndex?: number,
 ): string | null {
-    const specs = summonPreludeSpecs(board, pid, cardId)
+    const specs = summonPreludeSpecs(board, pid, cardId, summoningHandIndex)
     if (targets !== undefined) {
         const seenKeys = new Set<string>()
         for (const t of targets) {
@@ -309,17 +339,18 @@ export function validateSummonPreludeTargets(
     const ownDestroySeen = new Set<string>()
     for (const spec of specs) {
         const ids = preludeTargetOf(spec, targets)
+        const isCardOp = spec.op === "moveCards" || spec.op === "discard"
         if (ids.length < spec.minCount) {
-            return `${spec.sourceName}：対象を${spec.minCount}${spec.op === "moveCards" ? "枚" : "体"}選んでください`
+            return `${spec.sourceName}：対象を${spec.minCount}${isCardOp ? "枚" : "体"}選んでください`
         }
         if (ids.length > spec.maxCount) {
-            return `${spec.sourceName}：選べる対象は${spec.maxCount}${spec.op === "moveCards" ? "枚" : "体"}までです`
+            return `${spec.sourceName}：選べる対象は${spec.maxCount}${isCardOp ? "枚" : "体"}までです`
         }
         const seen = new Set<string>()
         for (const id of ids) {
-            if (seen.has(id)) return "同じスピリットを重複して指定しています"
+            if (seen.has(id)) return isCardOp ? "同じカードを重複して指定しています" : "同じスピリットを重複して指定しています"
             seen.add(id)
-            if (!spec.candidateIds.includes(id)) return spec.op === "moveCards" ? "指定したカードはこの効果の対象にできません" : "指定したスピリットはこの効果の対象にできません"
+            if (!spec.candidateIds.includes(id)) return isCardOp ? "指定したカードはこの効果の対象にできません" : "指定したスピリットはこの効果の対象にできません"
             if (spec.op === "destroy" && spec.side === "own") {
                 if (ownDestroySeen.has(id)) return "同じスピリットを重複して破壊対象に指定しています"
                 ownDestroySeen.add(id)
@@ -479,7 +510,7 @@ export function summonCostWithPrelude(
     )
     const discount = summonPreludeReduction(board, pid, cardId, targets, opts.preventedKeys)
     if (discount <= 0) return eff
-    const surcharge = summonSurcharge(afterBoard, pid, cardData)
+    const surcharge = summonSurcharge(afterBoard, pid, cardData, false, [])
     return Math.max(surcharge, eff - discount)
 }
 
@@ -539,8 +570,9 @@ export function validateSummonPreludeForSummon(
     targets: SummonPreludeTarget[] | undefined,
     paySources: PaySource[] | undefined,
     costOpts: SummonCostWithPreludeOpts,
+    summoningHandIndex?: number,
 ): { error: string } | { destroyIds: Set<string>; returned: { normal: number; soul: boolean }; cost: number } {
-    const error = validateSummonPreludeTargets(board, pid, cardId, targets)
+    const error = validateSummonPreludeTargets(board, pid, cardId, targets, summoningHandIndex)
     if (error) return { error }
     const destroyIds = summonPreludeDestroyIds(board, pid, cardId, targets)
     if (destroyIds.size > 0 && (paySources ?? []).some((src) => destroyIds.has(src.instanceId))) {

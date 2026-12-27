@@ -40,7 +40,7 @@ import { fieldCandidates } from "../../../../shared/rules/targetFilter"
 import { attemptOf, coreCauseOf, normalizeFilter, SELF_REQUIRED } from "./filter"
 import { countedAmount } from "../counted"
 import { redirectReentryId, settleList, settleOne } from "../designation"
-import { recordCores, recordEmptiedSpirits, recordLeftCost, recordMoved, recordMovedSoulCoreToTrash, lastEmptiedSpiritsOf, lastMovedSoulCoreToTrashOf, lastVanishedOf, recordVanished, lastTargetsOf, recordTargets } from "../record"
+import { recordCores, recordEmptiedSpirits, recordGrandwalkerCores, recordLeftCost, recordMoved, recordMovedSoulCoreToTrash, lastEmptiedSpiritsOf, lastMovedSoulCoreToTrashOf, lastVanishedOf, recordVanished, lastTargetsOf, recordTargets } from "../record"
 import { canPayLife, lifeCostQuery, lifeLossAllowed, recordLifeLoss, settleLifeZero } from "../lifeGate"
 import { lifeCoresRedirectDest, lifeSoulInclusionDecision, needsLifeSoulChoice, normalLifeOf, spiritEffectLifeLossBonus, spiritLifeSource, takeLifeCores } from "../lifeCores"
 import { finishHandLifeGuardThenPay, tegamotoLifeDamageGuardDecision, withoutGuardDecided } from "../tegamotoLifeGuard"
@@ -55,7 +55,9 @@ import { zoneCardCostAs } from "../../../../shared/cost"
 import { requestCardChoice } from "../targeting"
 import { resolveDeclaredSpread } from "./removeCoresDeclaredSpread"
 import { takeCoresFromGrandwalker } from "../grandwalker/cores"
-import { grandwalkerTakeableCores } from "../../../../shared/rules/grandwalker"
+import { grandwalkerTakeableCores, matchingGrandwalkers } from "../../../../shared/rules/grandwalker"
+import { askCoreRemoveRedirect, coreRemoveRedirectEffectOf, coreRemoveRedirectHandCandidates } from "../coreRemoveRedirect"
+import { boardResistanceAgainst } from "../../../../shared/rules/resistance"
 
 type RemoveCoresAction = Extract<EffectAction, { type: "removeCores" }>
 type SoulCoreHandling = NonNullable<RemoveCoresAction["soulCore"]>
@@ -385,7 +387,10 @@ function noteEmptied(ctx: ActionCtx, pid: PlayerId, inst: CardInstance, before: 
     if (pid !== owner && srcType !== undefined && state.coresEmptiedNotifiedPid !== owner) {
         // 効果1回の解決につき1回（印は一番外側の効果を解決し終えた時点で消える。EffectModules の resolveAction）
         state.coresEmptiedNotifiedPid = owner
-        fireFieldEventTriggers(state, owner, "opponentSpiritCoresEmptied", { pid, inst }, undefined, undefined, undefined, { causeType: srcType })
+        fireFieldEventTriggers(state, owner, "opponentSpiritCoresEmptied", { pid, inst }, undefined, undefined, undefined, {
+            causeType: srcType,
+            ...(ctx.srcExtraTypes !== undefined ? { causeExtraTypes: ctx.srcExtraTypes } : {}),
+        })
     }
 }
 
@@ -480,7 +485,7 @@ export function removeCoresTargetCandidateCount(
         if (from.includes("grandwalker")) {
             const gwTo = to === "void" ? "void" : to === "reserve" ? "ownerReserve" : "ownTrash"
             for (const gw of player.field.grandwalkers) {
-                if (grandwalkerTakeableCores(player, gw, gwTo) <= leaveAtLeast) continue
+                if (grandwalkerTakeableCores(state, pid, gw, gwTo, owner) <= leaveAtLeast) continue
                 candidates += 1
             }
         }
@@ -622,6 +627,15 @@ const resolveEventTarget = (ctx: ActionCtx, action: RemoveCoresAction): void => 
     if (count === 0) return
     const amount = amountFor(found.inst, count, action.leaveAtLeast)
     if (amount <= 0) return
+    // BS47-033（F47-4）：「その効果を発揮したスピリットのコアすべて」はコア除去効果に当たるが
+    // 対象は変更できず、召喚だけできる（Q7582 と同じ形）。召喚した個体は対象に入らない
+    if (
+        found.pid === ctx.opp &&
+        !(action.coreRedirect !== undefined && "offered" in action.coreRedirect) &&
+        askCoreRemoveRedirect(ctx, action, "summonOnly", [found.inst.instanceId], [found.inst.instanceId])
+    ) {
+        return
+    }
     const floorPay = floorPayFor(ctx, action, found.pid, found.inst, amount)
     if (floorPay === "asked") return
     const vanishPay = floorPay === true ? undefined : vanishPayFor(ctx, action, found.pid, found.inst, amount)
@@ -648,17 +662,40 @@ const resolveAllTarget = (ctx: ActionCtx, action: RemoveCoresAction): void => {
         return
     }
     const pids = pidsFor(action.side ?? "opponent", owner, ctx.opp)
+    // BS47-033（F47-4）：陣営を指定し直した後はスピリット/アルティメットだけその陣営で作り直す（ネクサス分は元のまま）
+    const spiritPids = action.coreRedirect !== undefined && "allSide" in action.coreRedirect && action.coreRedirect.allSide !== undefined ? [action.coreRedirect.allSide] : pids
+    const summonedForDesignation =
+        action.coreRedirect !== undefined && "allSide" in action.coreRedirect && action.coreRedirect.allSide !== undefined && action.coreRedirect.summonedId !== undefined
+            ? state.players[ctx.opp].field.spirits.find((sp) => sp.instanceId === (action.coreRedirect as { summonedId?: string }).summonedId)
+            : undefined
     const list: { pid: PlayerId; inst: CardInstance }[] = []
-    for (const pid of pids) {
+    for (const pid of spiritPids) {
         if (takesSpirits(from)) {
             for (const s of spiritsIn(state.players[pid], from, filter)) {
                 if (s.cores <= 0) continue
                 if (action.leaveAtLeast !== undefined && s.cores <= action.leaveAtLeast) continue
                 if (!matchesTarget(state, pid, s, filter, self?.instanceId)) continue
                 if (!canTakeCoresFrom(state, pid, s, owner, srcColors, srcType)) continue
+                // 指定し直しは召喚したカードの効果なので、その色の重装甲持ちは指定できない（Q7579）
+                if (
+                    summonedForDesignation &&
+                    boardResistanceAgainst(state, pid, s, {
+                        op: "coreRemove",
+                        scope: "area",
+                        actorPid: ctx.opp,
+                        sourceType: "spirit",
+                        sourceColors: getCard(summonedForDesignation.cardId).colors,
+                        sourceInstanceId: summonedForDesignation.instanceId,
+                        sourceCardId: summonedForDesignation.cardId,
+                    })
+                ) {
+                    continue
+                }
                 list.push({ pid, inst: s })
             }
         }
+    }
+    for (const pid of pids) {
         if (takesNexusCandidates(from, filter) && !hasNexusEffectImmunity(state, owner, srcType, state.currentEffectSource?.extraSourceTypes, state.currentEffectSource?.burst)) {
             for (const n of state.players[pid].field.nexuses) {
                 if (n.cores <= 0) continue
@@ -672,11 +709,25 @@ const resolveAllTarget = (ctx: ActionCtx, action: RemoveCoresAction): void => {
         log(state, `${sourceName}のコア除去：対象がいなかった。`)
         return
     }
-    // 付け替えの確認。決まった後の再入（ソウルコアの質問など）は picked.ids をそのまま使う
+    // BS47-033（F47-4）：「相手のスピリットすべて」は陣営を指定し直せる（Q7581）、
+    // 「スピリットすべて」（side:"any"）は変更できず召喚だけできる（Q7582。side:"both" は分解前に提示する）
+    if (!(action.coreRedirect !== undefined && "offered" in action.coreRedirect) && action.side !== "own" && takesSpirits(from)) {
+        const designatedIds = list.filter((t) => t.pid === ctx.opp).map((t) => t.inst.instanceId)
+        if (askCoreRemoveRedirect(ctx, action, action.side === "any" ? "allBoth" : "allSide", designatedIds, list.map((t) => t.inst.instanceId))) return
+    }
+    // 付け替えの確認。決まった後の再入（ソウルコアの質問など）は picked.ids をそのまま使う。
+    // 指定し直しで召喚した後は、同じ指定で場の付け替え・【影武者】を重ねない
     const decided = action.picked !== undefined && action.picked.settled !== true
-    const settledList = decided
-        ? list.filter((t) => action.picked!.ids.includes(t.inst.instanceId))
-        : settleList(ctx, action, list.map((t) => ({ ...t, instanceId: t.inst.instanceId })), attemptOf(ctx, "coreRemove", "area"))
+    const settledList =
+        action.picked?.redirectedTo !== undefined
+            ? list.filter((t) => t.inst.instanceId === action.picked!.redirectedTo)
+            : action.coreRedirect !== undefined && "offered" in action.coreRedirect && !decided
+              ? action.picked?.settled === true
+                  ? list.filter((t) => action.picked!.ids.includes(t.inst.instanceId))
+                  : list
+              : decided
+                ? list.filter((t) => action.picked!.ids.includes(t.inst.instanceId))
+                : settleList(ctx, action, list.map((t) => ({ ...t, instanceId: t.inst.instanceId })), attemptOf(ctx, "coreRemove", "area"))
     if (settledList === null) return
     if (!decided) {
         const ids = settledList.map((t) => t.inst.instanceId)
@@ -760,7 +811,7 @@ const resolveOneTarget = (ctx: ActionCtx, action: RemoveCoresAction): void => {
                 const gwTo = to === "void" ? "void" : to === "reserve" ? "ownerReserve" : "ownTrash"
                 for (const gw of state.players[pid].field.grandwalkers) {
                     if (excludeIds.includes(gw.instanceId)) continue
-                    if (grandwalkerTakeableCores(state.players[pid], gw, gwTo) <= (action.leaveAtLeast ?? 0)) continue
+                    if (grandwalkerTakeableCores(state, pid, gw, gwTo, owner) <= (action.leaveAtLeast ?? 0)) continue
                     list.push({ pid, inst: gw })
                 }
             }
@@ -768,8 +819,9 @@ const resolveOneTarget = (ctx: ActionCtx, action: RemoveCoresAction): void => {
         return list
     }
 
-    // 払う確認で中断したら true。resume は「この1体の続きから」解決し直すアクション
-    const applyOne = (pid: PlayerId, inst0: CardInstance, resume: typeof action = action): boolean => {
+    // 払う確認で中断したら true。resume は「この1体の続きから」解決し直すアクション。
+    // bypassRedirect＝BS47-033 の指定し直し後の対象（場の付け替え・【影武者】は重ねず、元の効果への耐性だけ見る）
+    const applyOne = (pid: PlayerId, inst0: CardInstance, resume: typeof action = action, bypassRedirect = false): boolean => {
         // 対象が選ばれた後に数える（対象の陣営で Q765 の判定が変わる。選択前に数えた count は使わない）
         const countFor = resolvedCount(ctx, action, pid)
         let inst = inst0
@@ -787,12 +839,15 @@ const resolveOneTarget = (ctx: ActionCtx, action: RemoveCoresAction): void => {
             recordCores(state, taken)
             return false
         }
-        if (pid !== owner) {
+        if (pid !== owner || bypassRedirect) {
             const attempt = attemptOf(ctx, "coreRemove", "targeted")
-            // 付け替えの確認で中断しても残りの体数・除外が失われないよう、再開用の resume を渡す
-            const to = settleOne(ctx, resume, inst, candidatesFor().filter((c) => c.pid === pid).map((c) => c.inst.instanceId), attempt)
-            if (to === null) return true
-            inst = to
+            if (!bypassRedirect) {
+                // 付け替えの確認で中断しても残りの体数・除外が失われないよう、再開用の resume を渡す
+                const to = settleOne(ctx, resume, inst, candidatesFor().filter((c) => c.pid === pid).map((c) => c.inst.instanceId), attempt)
+                // null は確認で中断したか、付け替え先が条件・耐性で受けられなかったか。前者は選択待ちが立っている
+                if (to === null) return state.pendingChoice !== null
+                inst = to
+            }
             if (askPayToNegateIfNeeded(state, pid, inst, attempt, continueWith(ctx, resume), self, sourceName)) return true
             const resisted = resistanceAgainst(state, pid, inst, attempt)
             if (resisted) {
@@ -821,6 +876,94 @@ const resolveOneTarget = (ctx: ActionCtx, action: RemoveCoresAction): void => {
 
     const picks = action.targets ?? 1
 
+    // BS47-033（F47-4）：指定が確定した対象の列を適用する。designated＝提示を断った元の指定
+    // （場の付け替え・【影武者】は各体で通常どおり聞く）、redesignated＝指定し直した対象（付け替えを重ねない）
+    const findAny = (id: string): { pid: PlayerId; inst: CardInstance } | undefined => {
+        for (const pid of ["p1", "p2"] as PlayerId[]) {
+            const inst =
+                battlers(state.players[pid]).find((sp) => sp.instanceId === id) ??
+                state.players[pid].field.nexuses.find((n) => n.instanceId === id) ??
+                state.players[pid].field.grandwalkers.find((g) => g.instanceId === id)
+            if (inst) return { pid, inst }
+        }
+        return undefined
+    }
+    const processQueue = (ids: string[], current?: { pid: PlayerId; inst: CardInstance }): void => {
+        let rest = ids
+        let cur = current
+        for (;;) {
+            if (!cur) {
+                if (rest.length === 0) return
+                cur = findAny(rest[0]!)
+                rest = rest.slice(1)
+                if (!cur) continue
+            }
+            const resume = {
+                ...action,
+                coreRedirect: {
+                    offered: true as const,
+                    mode: action.coreRedirect !== undefined && "mode" in action.coreRedirect ? action.coreRedirect.mode : ("designated" as const),
+                    queue: rest,
+                },
+                targets: 1,
+            } as RemoveCoresAction // 内部再開用（repeatByGrandwalkerPay 枝はこの経路に来ない。データ側の併用禁止は型と validate-cards）
+            if (applyOne(cur.pid, cur.inst, resume, action.coreRedirect !== undefined && "mode" in action.coreRedirect && action.coreRedirect.mode === "redesignated")) return
+            cur = undefined
+        }
+    }
+    if (action.coreRedirect !== undefined && "queue" in action.coreRedirect) {
+        // 【影武者】／【煌空蝉】で付け替えた再入は付け替え先だけを適用する（条件に合わなければ空振り。Q956）
+        if (action.picked?.redirectedTo !== undefined) {
+            const found = findAny(action.picked.redirectedTo)
+            if (found && candidatesFor().some((c) => c.inst.instanceId === found.inst.instanceId)) {
+                processQueue([], found)
+            } else if (found) {
+                log(state, `${sourceName}：${getCard(found.inst.cardId).name}は対象条件を満たさなかった。`)
+            }
+            return
+        }
+        // 中断からの再入（付け替え・円卓・ソウルコア等の答え）は targetInstanceId がいまの1体、queue は残り。
+        // 提示の答えからの再入は targetInstanceId が無く、queue が全対象
+        const current = targetInstanceId !== undefined ? findAny(targetInstanceId) : undefined
+        processQueue(action.coreRedirect.queue, current)
+        return
+    }
+    const holderHasRedirectCard =
+        state.interactiveTargets &&
+        !(action.coreRedirect !== undefined && "offered" in action.coreRedirect) &&
+        state.players[ctx.opp].hand.some((cardId) => coreRemoveRedirectEffectOf(cardId) !== undefined)
+    // 指定を全部集めてから提示する（複数体指定でも召喚1回で全部指定し直せる。Q7577）
+    const offerOrProcess = (designatedIds: string[]): void => {
+        const { coreRedirect: _collecting, ...restAction } = action
+        if (askCoreRemoveRedirect(ctx, restAction, "one", designatedIds, candidatesFor().map((c) => c.inst.instanceId))) return
+        processQueue(designatedIds)
+    }
+
+    if (targetInstanceId !== undefined && holderHasRedirectCard) {
+        const designatedIds = [...(action.coreRedirect !== undefined && "designated" in action.coreRedirect ? action.coreRedirect.designated : []), targetInstanceId]
+        if (designatedIds.length < picks) {
+            const rest = candidatesFor().filter((c) => !designatedIds.includes(c.inst.instanceId))
+            if (rest.length > 0) {
+                const chooserPid = pids.length === 1 && action.chooser === "owner" ? pids[0]! : owner
+                requestChoice(
+                    state,
+                    owner,
+                    `${sourceName}のコア除去：対象を選んでください（あと${String(picks - designatedIds.length)}体）`,
+                    rest.map((c) => c.inst.instanceId),
+                    false,
+                    continueWith(ctx, { ...action, coreRedirect: { designated: designatedIds } }),
+                    self,
+                    "target",
+                    undefined,
+                    chooserPid !== owner ? chooserPid : undefined,
+                )
+                return
+            }
+        }
+        offerOrProcess(designatedIds)
+        return
+    }
+
     if (targetInstanceId !== undefined) {
         const found = candidatesFor().find((c) => c.inst.instanceId === targetInstanceId)
         if (!found) {
@@ -830,7 +973,7 @@ const resolveOneTarget = (ctx: ActionCtx, action: RemoveCoresAction): void => {
         if (applyOne(found.pid, found.inst)) return
         if (picks > 1) {
             const { soulChoiceTarget: _answered, floorPayTarget: _answeredFloor, vanishPayTarget: _answeredVanish, ...withoutAnsweredTarget } = action
-            ctx.resolve(continueWith(ctx, { ...withoutAnsweredTarget, targets: picks - 1, excludeIds: [...excludeIds, found.inst.instanceId] }))
+            ctx.resolve(continueWith(ctx, { ...withoutAnsweredTarget, targets: picks - 1, excludeIds: [...excludeIds, found.inst.instanceId] } as RemoveCoresAction))
         }
         return
     }
@@ -838,6 +981,10 @@ const resolveOneTarget = (ctx: ActionCtx, action: RemoveCoresAction): void => {
     const open = candidatesFor()
     if (open.length === 0) {
         log(state, `${sourceName}のコア除去：対象がいなかった。`)
+        return
+    }
+    if (holderHasRedirectCard && open.length <= picks) {
+        offerOrProcess(open.map((c) => c.inst.instanceId))
         return
     }
     // 「相手は」（chooser owner）はコアを失う側が選ぶ
@@ -873,7 +1020,7 @@ const resolveOneTarget = (ctx: ActionCtx, action: RemoveCoresAction): void => {
         // 聞いて中断したら、この1体の続きと残りの体数は再開側（targetInstanceId の経路）が引き継ぐ。
         // 先に処理した個体は excludeIds で持ち越して選び直さない
         processed.push(best.inst.instanceId)
-        const resume = { ...action, targets: picks - i, excludeIds: [...excludeIds, ...processed.slice(0, -1)] }
+        const resume = { ...action, targets: picks - i, excludeIds: [...excludeIds, ...processed.slice(0, -1)] } as RemoveCoresAction
         if (applyOne(best.pid, best.inst, resume)) return
     }
 }
@@ -1047,10 +1194,70 @@ function takeOneFromSpirit(ctx: ActionCtx, pid: PlayerId, sp: CardInstance, to: 
     return removeCores(state, pid, sp, 1, cause, includeSoul, undefined, floorPayAnswer, vanishPayAnswer, byKagemushaEffect, onSoulCoreTrashedOf(ctx), soulCore)
 }
 
+
+// C-19（BSC33-X04・Q12305〜Q12307）：repeatByGrandwalkerPay の支払い元候補と払える個数
+function repeatPaySources(ctx: ActionCtx, action: RemoveCoresAction): { inst: CardInstance; takeable: number }[] {
+    const repeat = action.repeatByGrandwalkerPay
+    if (repeat === undefined) return []
+    return matchingGrandwalkers(ctx.state, ctx.owner, repeat.pick).map(({ pid, inst }) => ({
+        inst,
+        takeable: grandwalkerTakeableCores(ctx.state, pid, inst, repeat.to, ctx.owner),
+    }))
+}
+
+// 配分宣言（declared spread 第3段）の直前に、支払い元の配分計画だけを集めてから支払いを適用する。
+// 除去の適用はこの直後に同じ解決の中で続くので、支払いと除去は誘発を挟まず同時になる（Q12305）
+function prepareRepeatPayment(ctx: ActionCtx, action: RemoveCoresAction): RemoveCoresAction | "asked" {
+    const { state, owner, self, sourceName, targetInstanceId } = ctx
+    const repeat = action.repeatByGrandwalkerPay
+    if (repeat === undefined || action.repeatPayApplied === true) return action
+    const paid = action.repeatPaid ?? 0
+    if (paid <= 0) return { ...action, repeatPayApplied: true }
+    const plan: Record<string, number> = { ...(action.repeatPayPlan ?? {}) }
+    // 対話で支払い元を選んだ再入（repeatPayRemaining があるときだけ、選ばれた創界神を1個分として数える）
+    if (action.repeatPayRemaining !== undefined && targetInstanceId !== undefined) {
+        const src = repeatPaySources(ctx, action).find((s) => s.inst.instanceId === targetInstanceId)
+        if (src !== undefined && (plan[targetInstanceId] ?? 0) < src.takeable) {
+            plan[targetInstanceId] = (plan[targetInstanceId] ?? 0) + 1
+        }
+    }
+    let remaining = paid - Object.values(plan).reduce((n, v) => n + v, 0)
+    while (remaining > 0) {
+        const candidates = repeatPaySources(ctx, action).filter((s) => s.takeable - (plan[s.inst.instanceId] ?? 0) > 0)
+        if (candidates.length === 0) break // 宣言後に払えなくなった分は払わず、除去の配分はそのまま解決する（読み。PR質問）
+        if (state.interactiveTargets && candidates.length > 1) {
+            requestChoice(
+                state,
+                owner,
+                `${sourceName}：ボイドに置くコアの支払い元の創界神ネクサスを選んでください（あと${remaining}個）`,
+                candidates.map((s) => s.inst.instanceId),
+                false,
+                continueWith(ctx, { ...action, repeatPayPlan: plan, repeatPayRemaining: remaining }),
+                self,
+                "target",
+            )
+            return "asked"
+        }
+        const picked = candidates[0]!
+        const take = Math.min(remaining, picked.takeable - (plan[picked.inst.instanceId] ?? 0))
+        plan[picked.inst.instanceId] = (plan[picked.inst.instanceId] ?? 0) + take
+        remaining -= take
+    }
+    let moved = 0
+    for (const [instanceId, n] of Object.entries(plan)) {
+        if (n <= 0) continue
+        const gw = state.players[owner].field.grandwalkers.find((g) => g.instanceId === instanceId)
+        if (gw !== undefined) moved += takeCoresFromGrandwalker(state, owner, gw, n, repeat.to, owner, null, sourceName)
+    }
+    recordGrandwalkerCores(state, moved)
+    const { repeatPayRemaining: _r, ...rest } = action
+    return { ...rest, repeatPayPlan: plan, repeatPayApplied: true }
+}
+
 // target:"spread" と downTo（1個ずつ委譲された結果）の共通解決。pids/from/to/filter/leaveAtLeast/chooserは
 // すべて action から都度導出するので、requestChoiceの再入（spreadRemaining/excludeIds）はaction一つで完結する。
 const resolveSpread = (ctx: ActionCtx, action: RemoveCoresAction): void => {
-    const { state, owner, opp, self, sourceName, targetInstanceId } = ctx
+    const { state, owner, opp, self, sourceName, targetInstanceId, chosenOption } = ctx
     const to = action.to ?? "reserve"
     const from = action.from
     const filter = normalizeFilter(ctx, action)
@@ -1069,9 +1276,57 @@ const resolveSpread = (ctx: ActionCtx, action: RemoveCoresAction): void => {
         log(state, `${sourceName}のコア除去：カウントが0のため発動しなかった。`)
         return
     }
-    const totalWanted = count === "all" ? Number.POSITIVE_INFINITY : (count as number)
+    // C-19（BSC33-X04）：支払い個数を先に宣言する（Q12305。対象の配分指定と同時に行う宣言）。
+    // 上限0（払える創界神コアが無い）なら聞かずに0。非対話は、追加で取り除ける分がある範囲だけ自動で払う（読み。PR質問）
+    if (action.repeatByGrandwalkerPay !== undefined && action.repeatPaid === undefined) {
+        const repeat = action.repeatByGrandwalkerPay
+        const payable = repeatPaySources(ctx, action).reduce((n, s) => n + s.takeable, 0)
+        const cap = Math.min(repeat.max, payable)
+        const declared = chosenOption !== undefined && /^\d+個$/.test(chosenOption) ? Number(chosenOption.slice(0, -1)) : undefined
+        if (declared !== undefined) {
+            action = { ...action, repeatPaid: Math.max(0, Math.min(cap, declared)) }
+        } else if (cap <= 0 || spreadCandidatesFor(ctx, pids, from, filter, action.leaveAtLeast, to, action.taxSource).length === 0) {
+            // 払えない／取り除く対象がいないときは宣言を聞かない（対象なし時の読み。PR質問）
+            action = { ...action, repeatPaid: 0 }
+        } else if (state.interactiveTargets) {
+            requestChoice(
+                state,
+                owner,
+                `${sourceName}：創界神ネクサスのコアを何個ボイドに置きますか（置いた1個につき、この効果を1回追加で発揮します）`,
+                [],
+                false,
+                continueWith(ctx, action),
+                self,
+                "option",
+                Array.from({ length: cap + 1 }, (_, i) => `${i}個`),
+            )
+            return
+        } else {
+            const base = count as number
+            const removableTotal = spreadCandidatesFor(ctx, pids, from, filter, action.leaveAtLeast, to, action.taxSource)
+                .reduce((n, c) => n + spreadSourceRemovable(ctx, c, action.leaveAtLeast, to, action.taxSource), 0)
+            const useful = base > 0 ? Math.max(0, Math.ceil((removableTotal - base) / base)) : 0
+            action = { ...action, repeatPaid: Math.min(cap, useful) }
+        }
+        if ((action.repeatPaid ?? 0) > 0) log(state, `${sourceName}：創界神ネクサスのコア${action.repeatPaid}個をボイドに置くことを宣言し、この効果を${action.repeatPaid}回追加で発揮する。`)
+    }
+    // 発揮が1＋支払い個数の回数になるので、【強化】の+1（count に含まれている）も発揮のたびに乗る（Q12305・Q12307「複数発揮する」）
+    const totalWanted = count === "all" ? Number.POSITIVE_INFINITY : (count as number) * (1 + (action.repeatPaid ?? 0))
 
-    if (action.declareBeforeRedirect === true) {
+    // BS47-033（F47-4）：手札に指定し直しのカードがあり剣獣が候補に入る spread は、配分を宣言してから提示する
+    const medeiaSpread =
+        state.interactiveTargets &&
+        action.side !== "own" &&
+        takesSpirits(from) &&
+        !(action.coreRedirect !== undefined && "offered" in action.coreRedirect) &&
+        coreRemoveRedirectHandCandidates(
+            state,
+            opp,
+            spreadCandidatesFor(ctx, pids, from, filter, action.leaveAtLeast, to, action.taxSource)
+                .filter((c) => c.pid === opp && c.inst !== undefined)
+                .map((c) => c.inst!.instanceId),
+        ).length > 0
+    if (action.declareBeforeRedirect === true || medeiaSpread || action.repeatByGrandwalkerPay !== undefined) {
         const removableOf = (c: RemoveSource): number => spreadSourceRemovable(ctx, c, action.leaveAtLeast, to, action.taxSource)
         resolveDeclaredSpread(ctx, action, {
             pids,
@@ -1094,6 +1349,7 @@ const resolveSpread = (ctx: ActionCtx, action: RemoveCoresAction): void => {
             soulFor: (resume, pid, inst, d, amount) => soulFor(ctx, resume, pid, inst, d, amount),
             soulForZone: (resume, pid, kind, choiceId, d, amount) => soulForSource(ctx, resume, pid, { kind, choiceId }, d, amount),
             takesNexus: takesNexusCandidates(from, filter),
+            beforeApply: (a) => prepareRepeatPayment(ctx, a),
         })
         return
     }
@@ -1283,14 +1539,14 @@ const resolveDownTo = (ctx: ActionCtx, action: RemoveCoresAction): void => {
         return
     }
     const { downTo: _downTo, minCount: _minCount, ...rest } = action
-    const spreadAction: RemoveCoresAction = {
+    const spreadAction = {
         ...rest,
         side: pid === owner ? "own" : "opponent",
         target: "spread",
         count: excess,
         chooser: action.chooser ?? "owner",
         kyokaSettled: true, // 余剰分はこの場で算出済み。【強化】の加算対象にしない
-    }
+    } as RemoveCoresAction // downTo 枝に repeatByGrandwalkerPay は書けない（型の never）ので、ここでは通常枝として扱う
     resolveSpread(ctx, spreadAction)
 }
 
@@ -1364,6 +1620,23 @@ const removeCoresHandler: ActionHandler<"removeCores"> = (ctx, action0) => {
     if (action.count === "any") {
         resolveAny(ctx, action)
         return
+    }
+    if (
+        action.side === "both" &&
+        defaultTarget(action) === "all" &&
+        !(action.coreRedirect !== undefined && "offered" in action.coreRedirect) &&
+        takesSpirits(action.from)
+    ) {
+        // BS47-033（F47-4）：「スピリットすべて」は対象を変更できないが召喚はできる（Q7582）。
+        // 陣営ごとに分解する前に提示し、召喚後に一覧を作り直して召喚したスピリットも含める
+        const filter = normalizeFilter(ctx, action)
+        if (filter !== SELF_REQUIRED) {
+            const designatedOf = (pid: PlayerId): string[] =>
+                spiritsIn(state.players[pid], action.from, filter)
+                    .filter((sp) => sp.cores > (action.leaveAtLeast ?? 0) && matchesTarget(state, pid, sp, filter, ctx.self?.instanceId))
+                    .map((sp) => sp.instanceId)
+            if (askCoreRemoveRedirect(ctx, action, "allBoth", designatedOf(opp), [...designatedOf(opp), ...designatedOf(owner)])) return
+        }
     }
     if (action.side === "both") {
         // 陣営ごとに順に解決する。選ぶ人はカードの chooser に従う（「お互い、それぞれの」は owner＝各持ち主。
@@ -1474,13 +1747,14 @@ function resolveOpponentLifeDownTo(ctx: ActionCtx, action: RemoveCoresAction): v
     const { state, owner, opp, sourceName, self, srcType } = ctx
     const player = state.players[opp]
     const excludeSoul = action.soulCore !== undefined && "exclude" in action.soulCore
-    // downTo なしの count 個は相手のライフから直接取る（BS22-X05 の聖命の置き換え）
-    const rawWanted = typeof action.downTo === "number" ? player.life - action.downTo : (action.count as number)
+    // downTo なしの count 個は相手のライフから直接取る（BS22-X05 の聖命の置き換え）。countCounter があるときは解決後の数を使う
+    const resolved = resolvedCount(ctx, action)
+    const rawWanted = typeof action.downTo === "number" ? player.life - action.downTo : (typeof resolved === "number" ? resolved : 0)
     const bonus = !action.lifeTriggersByCaller && rawWanted > 0 ? spiritEffectLifeLossBonus(state, owner, srcType) : 0
     const wanted = excludeSoul ? Math.min(rawWanted + bonus, normalLifeOf(state, opp)) : rawWanted + bonus
     const n = lifeLossAllowed(state, { pid: opp, amount: Math.max(0, wanted), cause: "effect", actorPid: owner, sourceType: srcType, sourceInstance: self ?? undefined })
     if (wanted <= 0) {
-        log(state, `${sourceName}：${player.name}のライフ${excludeSoul ? "に[ソウルコア]以外のコアがなかった" : `はすでに${String(action.downTo)}個以下だった`}。`)
+        log(state, `${sourceName}：${player.name}のライフ${excludeSoul ? "に[ソウルコア]以外のコアがなかった" : action.downTo !== undefined ? `はすでに${String(action.downTo)}個以下だった` : "は減らなかった"}。`)
         return
     }
     if (n <= 0) {

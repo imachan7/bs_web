@@ -1,6 +1,7 @@
 // 《神託》（docs/design/GRANDWALKER.md §4）。条件はカードの oracle に書き、いつ・何個置くかはここだけに書く。
 // 誘発は『召喚時』『煌臨時』『配置時』と同じ列に並べ、順番はターンプレイヤーが決める（Q24312）
 import { currentLevel, effectSources, instAllCosts, instEffectsSuppressed, instNonContinuousEffectsSuppressed, nexusEffectsStopped } from "../../../../shared/rules"
+import { grandwalkerCorePlacementBlocked } from "../../../../shared/rules/constraints"
 import { entryActive } from "../../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../../shared/coverage"
 import { matchesGrandwalker } from "../../../../shared/rules/grandwalker"
@@ -11,6 +12,7 @@ import type { OracleArrivalKind } from "../../types/grandwalkerAction"
 import { matchesPick } from "../actions/revealAction"
 import { emitEvent, resolveAction, spiritHasFamily } from "../EffectModules"
 import { fireFieldEventTriggers, type FieldEventExtraItem } from "../fieldEventTriggers"
+import { coresGainedFromVoidHandItems } from "../handFreeSummon"
 import { findInstanceAnywhere, getCard, log } from "../GameState"
 import { claimOnce, isOnceUsed } from "../oncePerTurn"
 import { requestActivationConfirm, requestChoice } from "../targeting"
@@ -37,6 +39,7 @@ function coreRoom(gw: CardInstance): number {
 // 創界神ネクサスの上のコアを増やす所は、《神託》でもほかの効果でも必ずここを通す。実際に増えた数を返す。
 // 上限は《神託》以外にも効く（Q22925）。「ボイドからコアを増やした」ことにはならないので（Q609・Q610・Q623）、増加の記録も誘発も起こさない
 export function addGrandwalkerCores(state: GameState, gw: CardInstance, count: number, sourceName: string): number {
+    if (grandwalkerCorePlacementBlocked(state)) return 0
     const added = Math.min(count, coreRoom(gw))
     if (added <= 0) return 0
     gw.cores += added
@@ -58,7 +61,7 @@ function onceKey(state: GameState, oracle: Oracle, kind: OracleArrivalKind): str
 }
 
 function canReceive(state: GameState, pid: PlayerId, gw: CardInstance, kind: OracleArrivalKind): boolean {
-    if (!oracleActive(state, pid, gw) || coreRoom(gw) <= 0) return false
+    if (!oracleActive(state, pid, gw) || coreRoom(gw) <= 0 || grandwalkerCorePlacementBlocked(state)) return false
     const once = onceKey(state, oracleOf(gw), kind)
     return once === null || !isOnceUsed(state, pid, gw, { id: once }, "triggeredUsedTurn")
 }
@@ -80,7 +83,7 @@ export function oracleArrivalItems(state: GameState, pid: PlayerId, arrived: Car
     for (const gw of state.players[pid].field.grandwalkers) {
         if (placedTogether.includes(gw.instanceId) || !canReceive(state, pid, gw, kind)) continue
         const fromInstanceIds = arrived
-            .filter((inst) => inst.instanceId !== gw.instanceId && oracleOf(gw).targets.some((pick) => instanceMatches(state, pid, inst, pick)))
+            .filter((inst) => inst.instanceId !== gw.instanceId && inst.noOracle !== true && oracleOf(gw).targets.some((pick) => instanceMatches(state, pid, inst, pick)))
             .map((inst) => inst.instanceId)
         if (fromInstanceIds.length === 0) continue
         out.push(itemOf(state, pid, gw, { type: "oracleArrival", kind, fromInstanceIds }))
@@ -128,7 +131,8 @@ const oracleArrivalHandler: ActionHandler<"oracleArrival"> = (ctx, action) => {
     if (added > 0) {
         emitEvent(state, { type: "coreFlow", pid: owner, reason: "oracle", fromInstanceIds: [...action.fromInstanceIds], toInstanceId: self.instanceId, count: added })
         for (const w of ["p1", "p2"] as PlayerId[]) {
-            fireFieldEventTriggers(state, w, "coresGainedFromVoid", undefined, undefined, undefined, added, { gainerPid: owner, causePid: owner, byOracle: true })
+            const extra = w === owner ? coresGainedFromVoidHandItems(state, w, added, "own", true) : undefined
+            fireFieldEventTriggers(state, w, "coresGainedFromVoid", undefined, undefined, undefined, added, { gainerPid: owner, causePid: owner, byOracle: true }, undefined, extra)
         }
     }
 }
@@ -206,16 +210,24 @@ const oracleDeployHandler: ActionHandler<"oracleDeploy"> = (ctx, action) => {
     if (added > 0) {
         emitEvent(state, { type: "coreFlow", pid: owner, reason: "oracle", fromInstanceIds: "trash", toInstanceId: self.instanceId, count: added })
         for (const w of ["p1", "p2"] as PlayerId[]) {
-            fireFieldEventTriggers(state, w, "coresGainedFromVoid", undefined, undefined, undefined, added, { gainerPid: owner, causePid: owner, byOracle: true })
+            const extra = w === owner ? coresGainedFromVoidHandItems(state, w, added, "own", true) : undefined
+            fireFieldEventTriggers(state, w, "coresGainedFromVoid", undefined, undefined, undefined, added, { gainerPid: owner, causePid: owner, byOracle: true }, undefined, extra)
         }
     }
     fireFieldEventTriggers(state, owner, "ownOraclePlaced", { pid: owner, inst: self }, undefined, undefined, undefined, { oraclePlacedCardIds: placed })
-    offerMilledSourceToHand(state, owner, placed, { actorPid: owner, instance: self, cardId: self.cardId, type: "nexus" }, true)
+    offerMilledSourceToHand(state, owner, placed, { actorPid: owner, instance: self, cardId: self.cardId, type: "nexus" }, true, "deck")
 }
 
 const handlers = {
     oracleArrival: oracleArrivalHandler,
     oracleDeploy: oracleDeployHandler,
 } satisfies Partial<ActionRegistry>
+
+// G47-11（BS47-052 フーリンX・Q7610）：自分の創界神ネクサスのいずれかの《神託》対象条件にこの個体が合うか
+export function isOwnOracleTarget(state: GameState, pid: PlayerId, inst: CardInstance): boolean {
+    return state.players[pid].field.grandwalkers.some((gw) =>
+        oracleOf(gw).targets.some((pick) => instanceMatches(state, pid, inst, pick)),
+    )
+}
 
 export default handlers

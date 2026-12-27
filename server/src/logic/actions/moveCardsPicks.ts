@@ -81,6 +81,7 @@ export function moveWithPicks(ctx: ActionCtx, action: MoveCards, candsForPick: P
                     ...(action.tensho !== undefined ? { tensho: action.tensho } : {}),
                     ...(action.noSummonEffects ? { noSummonEffects: true as const } : {}),
                     ...(action.skipOnSummon ? { skipOnSummon: true as const } : {}),
+                    ...(action.skipOracle ? { skipOracle: true as const } : {}),
                     ...(action.returnToDeckBottomAtEndStep ? { returnToDeckBottomAtEndStep: true as const } : {}),
                     ...(action.destroyAtBattleEnd ? { destroyAtBattleEnd: true as const } : {}),
                     ...(action.summonedBy !== undefined ? { summonedBy: action.summonedBy } : {}),
@@ -94,6 +95,7 @@ export function moveWithPicks(ctx: ActionCtx, action: MoveCards, candsForPick: P
                     surchargeBatch: true as const,
                     ...(isEffectPayPaid(action.pay) ? { payCost: true as const, effectPay: action.pay } : {}),
                     ...(action.skipOnSummon ? { skipOnSummon: true as const } : {}),
+                    ...(action.skipOracle ? { skipOracle: true as const } : {}),
                     ...(action.destroyAtBattleEnd ? { destroyAtBattleEnd: true as const } : {}),
                     ...(action.summonedBy !== undefined ? { summonedBy: action.summonedBy } : {}),
                     ...(action.asPaidOriginalCost ? { asPaidOriginalCost: true as const } : {}),
@@ -115,8 +117,9 @@ export function moveWithPicks(ctx: ActionCtx, action: MoveCards, candsForPick: P
     }
 
     const picks = action.picks ?? []
+    const srcColors = ctx.srcColors ?? (self ? getCard(self.cardId).colors : ctx.sourceCardId !== undefined ? getCard(ctx.sourceCardId).colors : [])
     const slotCands = picks.map((p) =>
-        candsForPick(p).filter((j) => action.dest !== "summon" || canPayFreeSummonSurcharge(state, pid, getCard(zone[j]!), 0, true)),
+        candsForPick(p).filter((j) => action.dest !== "summon" || canPayFreeSummonSurcharge(state, pid, getCard(zone[j]!), 0, true, false, undefined, srcColors)),
     )
     const slotOptional = action.picksOptional === true
     let picked = action.slotPicked ?? []

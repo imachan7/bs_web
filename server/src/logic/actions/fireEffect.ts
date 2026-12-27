@@ -67,6 +67,8 @@ function effectGroupsWithLabel(state: GameState, owner: PlayerId, inst: CardInst
             (e): e is Triggered =>
                 e.kind === "triggered" &&
                 e.trigger === action.trigger &&
+                // Q20662：『このスピリットの破壊時』効果には『相手によるこのスピリットの破壊時』は含まない
+                !(action.trigger === "onDestroy" && hasByOpponentDestroyOrVanishCond(e)) &&
                 // dokubaOnly＝【毒刃】の節だけ（soryoOnly の soryoIds と同じ形の絞り込み。BS28-017・074）
                 (action.dokubaOnly !== true || e.keyword === "dokuba") &&
                 (action.effectId === undefined || e.id === action.effectId) &&

@@ -5,8 +5,8 @@
 // 召喚条件のカウンタは Board で数えられる ownSpirits／ownLife／ownNexuses だけを共有で数え、
 // それ以外はサーバーが counted フックで従来の countEffectCounter を渡す。起動 pay の候補に
 // そういう召喚条件のカードが来る形は現行データに無く、validate の全カード走査でも落とす。
-import { matchingGrandwalkers, nexusInstances, referencedNexuses } from "./grandwalker"
-import type { CardData, CardInstance, Color, EffectAction, EffectCounter, EffectDef, IfCond, PlayerId, ResolvedTargetFilter } from "../../server/src/type"
+import { matchingGrandwalkers, nexusInstances, nexusKindRules, referencedNexuses } from "./grandwalker"
+import type { CardData, CardInstance, Color, EffectAction, EffectCounter, EffectDef, EffectPay, IfCond, PlayerId, ResolvedTargetFilter } from "../../server/src/type"
 import type { Board, EffectSourceContext } from "../board"
 import { card as cardDataOf } from "../cardDb"
 import { noteCoverage } from "../coverage"
@@ -29,6 +29,8 @@ import { summonVoidToll } from "./summonToll"
 import { effectUltimateSummonTollDenial } from "./effectUltimateSummonToll"
 import { instMatchesCostFilter, matchesCostFilter, matchesTarget } from "./targetFilter"
 import { triggerCounterFree } from "./triggerCounterFree"
+import { keywordSummonPayRewrite, keywordSummonPayRewriteKeyword } from "./keywordSummonPayRewrite"
+import { resolveEffectPay } from "./effectPay"
 
 const card = cardDataOf
 
@@ -36,13 +38,16 @@ export function summonConditionCounterSupported(counter: EffectCounter): boolean
     return (
         counter === "ownLife" ||
         counter === "ownNexuses" ||
-        (typeof counter === "object" && ("ownSpirits" in counter || "grandwalkers" in counter))
+        (typeof counter === "object" && ("ownSpirits" in counter || "grandwalkers" in counter || "ownNexusNameIncludes" in counter))
     )
 }
 
 function countSummonConditionCounter(board: Board, pid: PlayerId, counter: EffectCounter): number {
     if (counter === "ownLife") return board.players[pid].life
     if (counter === "ownNexuses") return referencedNexuses(board.players[pid]).length
+    if (typeof counter === "object" && "ownNexusNameIncludes" in counter) {
+        return referencedNexuses(board.players[pid]).filter((n) => card(n.cardId).name.includes(counter.ownNexusNameIncludes)).length
+    }
     if (typeof counter === "object" && "ownSpirits" in counter) {
         const filter = counter.ownSpirits as unknown as ResolvedTargetFilter
         return countSpiritsWeighted(board, pid, pid, (s) => matchesTarget(board, pid, s, filter), undefined, filter)
@@ -352,7 +357,7 @@ export function summonDenial(board: Board, a: SummonAttempt, effectSource?: Effe
     }
 
     // コストで絞る召喚禁止（BS33-004-1）。通常・効果・バーストを問わず、現在のコストで判定する
-    const byCost = cantSummonByCostDenial(board, a.pid, card, a.from === "hand" || a.from === "trash" || a.from === "deck" ? a.from : "other", a.currentCost)
+    const byCost = cantSummonByCostDenial(board, a.pid, card, a.from === "hand" || a.from === "trash" || a.from === "deck" || a.from === "burst" ? a.from : "other", a.currentCost)
     if (byCost) return byCost
 
     // CardPick で絞る召喚禁止（BS41-081-1 系統「異魔神」ブレイヴカード等）。通常・効果の召喚とも止める
@@ -371,8 +376,31 @@ export function summonDenial(board: Board, a: SummonAttempt, effectSource?: Effe
         }
     }
 
-    // 手元のカードの使用禁止（G45-32・BS45-X03・Q7426）：通常・効果召喚とも止める
-    if (a.from === "tegamoto") {
+    // G46-9（BS46-044 Lv2）：お互い、指定発生源（バースト/【アクセル】/創界神ネクサス）の効果以外でスピリットカードを召喚できない。
+    // ブレイヴ・アルティメット・《煌臨》は止めない。共有の summonDenial で止めるため画面のボタンも出ない
+    if (card.type === "spirit") {
+        const isBurst = a.cause === "effect" && (a.viaBurstAction === true || effectSource?.burst === true)
+        const isAccel = a.cause === "effect" && effectSource?.usedVia === "accel"
+        const isGrandwalker =
+            a.cause === "effect" && effectSource?.cardId !== undefined && nexusKindRules(effectSource.cardId).zone === "grandwalkers"
+        for (const p of both) {
+            for (const { effect } of globalConstraintsOf(board, p, "spiritSummonSourceOnly", true)) {
+                if (effect.phase !== undefined && board.phase !== effect.phase) continue
+                if (effect.turn !== undefined && effect.turn !== "both" && (effect.turn === "own") !== (board.turnPlayer === p)) continue
+                const ok =
+                    (isBurst && effect.constraint.allowed.includes("burst")) ||
+                    (isAccel && effect.constraint.allowed.includes("accel")) ||
+                    (isGrandwalker && effect.constraint.allowed.includes("grandwalker"))
+                if (ok) continue
+                noteCoverage(effect, "globalConstraint")
+                return "効果により、このスピリットカードは召喚できません"
+            }
+        }
+    }
+
+    // 手元のカードの使用禁止（G45-32・BS45-X03・Q7426）：通常召喚は止める。
+    // フィールドの効果で手元のカードを対象にして召喚するのは手元のカードの効果を使っていないため通る（Q22922：創界神アテナ【神域】）
+    if (a.from === "tegamoto" && a.cause === "normal") {
         const tegamotoBan = tegamotoCardsBanned(board, a.pid, a.cardId)
         if (tegamotoBan) return tegamotoBan
     }
@@ -470,7 +498,22 @@ export function summonFromHandFreeCandidateMatches(
     const selfFamily = action.sameFamilyAsSelf && self ? card(self.cardId).family : null
     const candidate = card(candidateId)
     const countedForCondition = ctx?.counted ? (counter: EffectCounter) => ctx.counted!(counter, self) : undefined
-    if (summonDenial(board, { pid: owner, cardId: candidateId, from: zone, cause: "effect", mayCombine: true, ...(action.payCost ? { paid: true as const } : {}) }, ctx?.effectSource, countedForCondition)) return false
+    // BSC33-052-1：【オンステージ】の「コストを支払わずに」を有償に変更できる間は、
+    // 変更を決める前（keywordPayRewrite 未設定）の候補判定では無償・有償のどちらかで
+    // 召喚できるカードを候補にする（起動可否・画面表示が変更後の候補を消さないため）。
+    // 決めた後は選んだ側だけで判定する
+    const rewriteKeyword = action.payCost ? null : keywordSummonPayRewriteKeyword(action.summonedBy)
+    const rewrite = rewriteKeyword !== null && action.keywordPayRewrite === undefined
+        ? keywordSummonPayRewrite(board, owner, rewriteKeyword)
+        : null
+    const rewrittenPay = typeof action.keywordPayRewrite === "object" ? action.keywordPayRewrite.pay : null
+    const denialFor = (paid: boolean): string | null =>
+        summonDenial(board, { pid: owner, cardId: candidateId, from: zone, cause: "effect", mayCombine: true, ...(paid ? { paid: true as const } : {}) }, ctx?.effectSource, countedForCondition)
+    if (action.payCost || rewrittenPay !== null) {
+        if (denialFor(true)) return false
+    } else if (rewrite !== null) {
+        if (denialFor(false) && (denialFor(true) || !keywordRewritePayable(board, owner, candidate, rewrite.pay, self, zone))) return false
+    } else if (denialFor(false)) return false
     if (action.bravesOnly ? candidate.type !== "brave" : zone !== "hand" ? candidate.type !== "spirit" : !isSpiritCard(candidateId, false)) return false
     if (action.combinableWithSelf && (!self || !braveCombinableWithHost(board, owner, self, candidateId))) return false
     if (action.colorFilter !== undefined) {
@@ -498,7 +541,30 @@ export function summonFromHandFreeCandidateMatches(
     if (action.keywordFilter !== undefined && !hasKeyword(candidateId, action.keywordFilter)) return false
     if (action.pick !== undefined && !matchesPick(candidateId, action.pick, zone === "hand" ? candidateCost : undefined, self?.cardId, board, owner)) return false
     if (action.payCost && !(action.summonedBy === "triggerCounter" && triggerCounterFree(board, owner, "brave")) && !handSummonCostPayableForPay(board, owner, candidate, action.costPaidAsIfCounter === undefined ? 0 : (ctx?.counted ? ctx.counted(action.costPaidAsIfCounter, self) : 0), action.fullReduction === true)) return false
+    // 変更して有償で召喚する側は、支払い＋維持コアをリザーブとフィールドのコアで払える候補だけ
+    if (rewrittenPay !== null && !keywordRewritePayable(board, owner, candidate, rewrittenPay, self, zone)) return false
     return true
+}
+
+// 書き換えた支払い（固定額1等）＋維持コア＋通行料を、リザーブとフィールドのコアで払えるか。
+// 実際の支払い（summonFreeFromHandIndex の effectPay）と同じ財布で見る
+function keywordRewritePayable(
+    board: Board,
+    owner: PlayerId,
+    candidate: CardData,
+    pay: Exclude<EffectPay, "free">,
+    self: CardInstance | null,
+    zone: SummonZone,
+): boolean {
+    const { cost } = resolveEffectPay(board, owner, candidate, pay, {
+        fromHand: zone === "hand",
+        effectSummon: true,
+        effectSourceColors: self ? card(self.cardId).colors : [],
+    })
+    const maintain = candidate.type === "brave" && braveCombineCandidates(board, owner, candidate.cardId).length > 0
+        ? 0
+        : summonMinCores(board, owner, candidate)
+    return board.players[owner].reserve + costSpendableField(board, owner) >= cost + maintain + summonVoidToll(board, candidate, owner)
 }
 
 export function summonZones(action: Extract<EffectAction, { type: "summon"; from: "hand" }>): SummonZone[] {

@@ -1,5 +1,5 @@
 // キーワードの定義・レベルと BP・ブレイヴの合成・盤面の位置（shared/rules.ts から分割。判定の規約は shared/rules.ts 冒頭）
-import { nexusInstances, referencedNexuses } from "./grandwalker"
+import { matchingGrandwalkers, nexusInstances, referencedNexuses } from "./grandwalker"
 import { KEYWORD_REGISTRY, type KeywordGrantForm } from "../keywords"
 import { isTrashWaiting } from "./waiting"
 import { noteCoverage, noteGrantedFrom } from "../coverage"
@@ -227,6 +227,7 @@ export function isBurstSetImmune(
         const viewed = trashCountLimit !== undefined && trashCountLimit < trash.length ? trash.slice(0, trashCountLimit) : trash
         if (!viewed.some((cid) => matchesPick(cid, found.condition!, undefined, undefined, board, holderPid, "other"))) return false
     }
+    if (found.grandwalkers !== undefined && matchingGrandwalkers(board, holderPid, found.grandwalkers).length === 0) return false
     noteCoverage(found, "burstSetImmunity")
     return true
 }
@@ -282,7 +283,7 @@ export function instHasNoEffectsExceptAccel(inst: CardInstance): boolean {
 // **発揮を止める箇所は必ずこの述語を通すこと**（effectSources / activeConstraints / spiritHasKeyword /
 // EffectModules.fireTrigger の4か所。片方だけを直接見ると、もう一方の軸が無言ですり抜ける）
 export function instEffectsSuppressed(inst: CardInstance): boolean {
-    return inst.effectsDisabledContinuous === true || inst.timedEffectsDisabled === true || inst.asSpiritThisTurn !== undefined
+    return inst.effectsDisabledContinuous === true || inst.timedEffectsDisabled === true || inst.negatedDuringAction === true || inst.asSpiritThisTurn !== undefined
 }
 
 // この個体が「誘発・起動・Uトリガーだけを発揮しない」状態か（TimedContent effectsDisabled の exceptContinuous：BS28-082）。
@@ -431,6 +432,19 @@ function nexusImmuneToOpponentEffect(board: Board, pid: PlayerId, sourceType: Ca
     return false
 }
 
+// ネクサス自身が「このネクサス以外の効果を受けない」等の immuneToEffects を持つか（effectSources を呼ばず直接見ることで再帰を避ける。F47-19・BS47-096）
+function nexusSelfImmuneTo(nexus: CardInstance, sourceInstanceId: string, byOpponent: boolean): boolean {
+    const level = currentLevel(nexus).level
+    for (const e of card(nexus.cardId).effects) {
+        if (e.kind !== "constraint" || e.constraint.type !== "immuneToEffects") continue
+        if (!effectActiveAtLevel(e.levels, level)) continue
+        const c = e.constraint
+        if (c.exceptSelf && sourceInstanceId === nexus.instanceId) continue
+        if (c.from === "any" || (c.from === "opponent" && byOpponent)) return true
+    }
+    return false
+}
+
 export function nexusEffectsDisabledFor(
     board: Board,
     pid: PlayerId,
@@ -460,6 +474,7 @@ export function nexusEffectsDisabledFor(
             if (effect.phase !== undefined && effect.phase !== board.phase) continue
             if (effect.coresBelowOpponentUnderCards && (!nexus || (nexus.coresOverride ?? nexus.cores) >= battlers(board.players[pid]).reduce((n, b) => n + (b.underCards?.length ?? b.underCount ?? 0), 0))) continue
             if (nexus !== undefined && nexusImmuneToOpponentEffect(board, pid, card(source.cardId).type)) continue
+            if (nexus !== undefined && nexusSelfImmuneTo(nexus, source.instanceId, true)) continue
             noteCoverage(effect, "nexusEffectsDisabled")
             return true
         }
@@ -479,6 +494,7 @@ export function nexusEffectsDisabledFor(
             if (effect.target !== "bothAll") continue
             if (effect.lentOnly && !isVirtualSource(source)) continue
             if (!effectActiveAtLevel(effect.levels, currentLevel(source).level)) continue
+            if (nexus !== undefined && nexusSelfImmuneTo(nexus, source.instanceId, false)) continue
             if (effect.targetLevels && (!nexus || !effect.targetLevels.includes(currentLevel(nexus).level))) continue
             if (effect.targetEffectLevels && (!entry || (entry.levels !== null && !entry.levels.some((l) => effect.targetEffectLevels!.includes(l))))) continue
             if (effect.phase !== undefined && effect.phase !== board.phase) continue
@@ -832,6 +848,18 @@ export function ownAllHaveFamily(board: Board, pid: PlayerId, family: string): b
     return insts.every((inst) => instFamilies(inst).includes(family))
 }
 
+export function ownAllBattlersHaveFamily(board: Board, pid: PlayerId, family: string): boolean {
+    const insts = battlers(board.players[pid]).filter((inst) => !isTrashWaiting(inst))
+    if (insts.length === 0) return false
+    return insts.every((inst) => instFamilies(inst).includes(family))
+}
+
+export function ownAllBattlersNameIncludes(board: Board, pid: PlayerId, nameContains: string): boolean {
+    const insts = battlers(board.players[pid]).filter((inst) => !isTrashWaiting(inst))
+    if (insts.length === 0) return false
+    return insts.every((inst) => cardNameContains(inst, nameContains))
+}
+
 export function ownAllSpiritsHaveFamily(board: Board, pid: PlayerId, family: string | string[], costIn?: number[]): boolean {
     const insts = board.players[pid].field.spirits.filter((inst) => !isTrashWaiting(inst))
     if (insts.length === 0) return false
@@ -1164,13 +1192,12 @@ export function isSpiritOnField(board: Board, pid: PlayerId, instanceId: string)
 // field.spirits だけを見ると、合体中のブレイヴの効果が丸ごと無言で消える
 // （2026-08-25 に fireSummonSequence と fireFieldEventTriggers で実際に踏んだ）
 export function isOnFieldAnyZone(player: BoardPlayer, instanceId: string): boolean {
-    return (
-        player.field.spirits.some((x) => x.instanceId === instanceId) ||
-        player.field.ultimates.some((x) => x.instanceId === instanceId) ||
-        nexusInstances(player).some((x) => x.instanceId === instanceId) ||
-        player.field.combinedBraves.some((x) => x.instanceId === instanceId) ||
-        player.field.magics.some((x) => x.instanceId === instanceId)
-    )
+    return fieldInstanceAnyZone(player, instanceId) !== undefined
+}
+
+export function fieldInstanceAnyZone(player: BoardPlayer, instanceId: string): CardInstance | undefined {
+    const f = player.field
+    return [...f.spirits, ...f.ultimates, ...nexusInstances(player), ...f.combinedBraves, ...f.magics].find((x) => x.instanceId === instanceId)
 }
 
 // 自分のフィールド（スピリット・アルティメット・ネクサス・合体中ブレイヴの上）＋リザーブ＋トラッシュのコア合計。

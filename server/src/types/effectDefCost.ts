@@ -282,7 +282,7 @@ export type EffectDefCost =
           kind: "levelCostMod" // 発生源が場にありレベル有効の間、対象スピリット／ネクサスすべての「Lvコスト」（各レベルに必要なコア数）を変更する。
           // Lv1のコストも上がるので、コアが足りなくなった個体は維持コア割れで消滅する（2026-08-14確認。BS09-017蛇凰神バァラル）
           levels: number[] | null
-          target: "opponentAll" | "ownAll" | "opponentNexusesAll" | "ownGrandwalkers" | "self" // opponentNexusesAll=対象がスピリットでなく相手のネクサスすべて。ownGrandwalkers=自分の創界神ネクサスすべて（BS44-073・Q636）。self=F44-7（BS44-020）発生源自身のみ（召喚時コア計算には効かない Q7182）
+          target: "opponentAll" | "ownAll" | "opponentNexusesAll" | "ownGrandwalkers" | "opponentGrandwalkers" | "self" // opponentNexusesAll=対象がスピリットでなく相手のネクサスすべて。ownGrandwalkers=自分の創界神ネクサスすべて（BS44-073・Q636）。opponentGrandwalkers=相手の創界神ネクサスすべて（BS46-X08・Q19529）。self=F44-7（BS44-020）発生源自身のみ（召喚時コア計算には効かない Q7182）
           kinds?: ("spirit" | "ultimate")[] // 対象の種類（省くと ["spirit"]。target が opponentNexusesAll のときは無視。BS41-RV004-4 は ["spirit", "ultimate"]）
           familyFilter?: FamilyFilter // 指定時はこの系統（配列＝OR）を持つスピリットのみ（F7。BSC17-X02-3）
           color?: Color // 指定時はこの色を持つスピリットのみ（P16-06-2・BS40-068-2）
@@ -322,13 +322,17 @@ export type EffectDefCost =
           level: number // 対象の【神技】のLv（必須）
           from: number // 変更前の印刷された必要数（必須）
           to: number // 変更後の必要数（必須）
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" } // ステップ限定（省略時は限定なし。G47-24・BS47-X07）
+          oncePerTurn?: true // ターンに1回（そのターン最初の【神技】発揮時に必ず消費。G47-24・BS47-X07・Q22946）
+          selfOnly?: true // 発生源の創界神ネクサス自身だけ（「このネクサスの【神技：4】」。G47-24・BS47-X07）
       }
     | {
           id: string
-          kind: "grandwalkerSkillCostMod" // 自分の創界神ネクサス（合体中の神話ブレイヴ含む）の【神技】のボイドに置くコア数を delta 増減する（下限0。BS45-090 Lv2。Q22876）。読むのは shared/rules/grandwalker.ts の grandwalkerSkillCost 1か所だけ
+          kind: "grandwalkerSkillCostMod" // 自分または相手の創界神ネクサス（合体中の神話ブレイヴ含む）の【神技】のボイドに置くコア数を delta 増減する（下限0。BS45-090 Lv2 Q22876・BS46-X08 Lv4 Q19516〜19528）。読むのは shared/rules/grandwalker.ts の grandwalkerSkillCost 1か所だけ
           levels: number[] | null
-          name: string // 対象の創界神ネクサスのカード名（完全一致。必須）
-          delta: number // 増減値（例: -1。必須）
+          side?: "own" | "opponent" // 省略時は "own"。"opponent" は相手の創界神ネクサスすべて（G45-22・BS46-X08）
+          name?: string // 対象の創界神ネクサスのカード名（完全一致。省略時はすべて）
+          delta: number // 増減値（例: -1, +3。必須）
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" } // ステップ限定（省略時は限定なし）
       }
     | {
@@ -408,7 +412,8 @@ export type EffectDefCost =
           kind: "selfSummonCost"
           levels: null
           // setCost＝総コストを setTo にする（そこから軽減できる）。oncePerTurnName＝同じカード名でターンに1回（この注記で setTo になった状態で召喚したら1回。2026-10-10 ユーザー確認）
-          mode: "fullReduction" | "trashSymbols" | "perOppReserveCore" | "perOwnFamilySpirit" | "setCost" | "millDeckUpTo"
+          // soulCoreToTrash＝フィールド／リザーブの[ソウルコア]をトラッシュに置くことでコストを支払わずに召喚できる（F47-12。BS47-050。Q7608：通常召喚）
+          mode: "fullReduction" | "trashSymbols" | "perOppReserveCore" | "perOwnFamilySpirit" | "setCost" | "millDeckUpTo" | "soulCoreToTrash"
           from?: "hand" | "tegamoto" // 指定時はその領域から召喚するときだけ有効（BS37-023：手元／BS47-060：手札）
           effectSummonOnly?: true // 効果で召喚するときだけ有効（BS47-060「手札にあるこのカードを効果で召喚するとき、コスト2にする」。通常召喚・対象選択のコスト判定には効かない Q7620）
           viaSoryo?: true // 【操霊】で召喚する時だけ有効
@@ -459,7 +464,7 @@ export type EffectDefCost =
           kind: "costDelta" // 発生源が場にありレベル有効の間、対象スピリットのコストをamountだけ増減する（継続）。
           // ⚠️ 増減は置き換えであって追加ではない（tempCostDeltaと同じ。「コスト+3」したスピリットは「コスト3以下を破壊」にもう当たらない）。BS11-017 Lv2-3＝『自分のアタックステップ』コスト+3
           levels: number[] | null
-          target: "self" | "ownAll" | "opponentAll" // opponentAll＝相手の場の対象（BS26-X01-2「相手のアルティメットすべてのコストを-2」。kinds と併用）
+          target: "self" | "braveHost" | "ownAll" | "opponentAll" // braveHost＝合体中のブレイヴから合体先のスピリット/アルティメット全体へ（BS46-085。既存ブレイヴの target:"self" はブレイヴ自身のコスト上書きのまま変えない）／opponentAll＝相手の場の対象（BS26-X01-2「相手のアルティメットすべてのコストを-2」。kinds と併用）
           amount?: number // 増減量（setTo を書くときは省略）
           amountPerUnderCard?: number // 対象個体の下にあるカード1枚につきの増減量（BS27-009。amount の代わりに書く。コストは0未満にならない）
           amountCounter?: EffectCounter // 量を数で決める（amount × カウンタ値。発生源の持ち主基準で数え、対象ごとに変わる軸は使わない。刻印は continuous.ts。BS30-032-1・BS30-049-3）

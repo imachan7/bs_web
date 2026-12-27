@@ -1,7 +1,7 @@
 #!/bin/bash
 # 自分が足したカードの効果に、一度も発火していないものが残っていないかを手元で見る（CI の「発火の基準」と同じ記録を使う）。
 # 使い方: bash scripts/check-own-coverage.sh data/cards/<自分の JSON> <自分の part 番号>...
-# 残っていたら、その効果が動く場面を part に足す。自分の part で足りれば数秒、足りなければ全カードを発火させる part190・197 も回す（約2分）
+# 残っていたら、その効果が動く場面を part に足す。自分の part で足りれば数秒、足りなければ part190（自分のカードだけ発火）・197 も回す（約1分）
 set -e
 json=$1; shift || true
 [ -f "$json" ] || { echo "使い方: bash scripts/check-own-coverage.sh data/cards/<JSON> <part番号>..."; exit 2; }
@@ -18,7 +18,7 @@ left() {
 rest=未実行
 if [ $# -gt 0 ]; then for n in "$@"; do run "$n"; done; left; fi
 if [ -n "$rest" ]; then
-    run 190 & a=$!
+    FIRE_ONLY="$ids" run 190 & a=$!
     run 197 & b=$!
     wait $a; wait $b; left
 fi

@@ -16,7 +16,7 @@ export function payableFieldCores(view: GameView, cardId: string, zone: "hand" |
     const card = master(cardId)
     const flashKind = flashHandSummonKind(view, view.you, cardId, zone)
     const allowed =
-        flashKind === "soulSoku" && summonSurcharge(view, view.you, card) === 0
+        flashKind === "soulSoku" && summonSurcharge(view, view.you, card, false, []) === 0
             ? sokuPayableInstanceIds(view, view.you, "shinsokuName")
             : flashSummonPayableInstanceIds(view, view.you, cardId, zone)
     if (allowed !== null && allowed.size === 0) return 0
@@ -68,17 +68,18 @@ export function payingStageNeeds(view: GameView, paying: PayingState): { cost: n
     const isMagicUse = paying.asMagic === true || card.type === "magic"
     const fromHand = paying.fromTrash !== true && !(isMagicUse && paying.fromTegamoto === true)
     const isSoulSoku = !isMagicUse && !fromTrash && paying.forChoiceCardIndex === undefined && isSoulSokuSummon(view, view.you, cardId)
-    const millDeckCount = !isMagicUse && !fromTrash && !isSoulSoku && paying.forChoiceCardIndex === undefined ? (paying.millDeckCount ?? 0) : 0
+    const isSoulCoreToTrash = !isMagicUse && !fromTrash && paying.forChoiceCardIndex === undefined && paying.mode?.kind === "soulCoreToTrash"
+    const millDeckCount = !isMagicUse && !fromTrash && !isSoulSoku && !isSoulCoreToTrash && paying.forChoiceCardIndex === undefined ? (paying.millDeckCount ?? 0) : 0
     const costOrigin = fromTrash ? "trash" : paying.fromTegamoto === true ? "tegamoto" : undefined
-    const canPrelude = !isMagicUse && !fromTrash && !isSoulSoku && paying.forChoiceCardIndex === undefined && !paying.altSummonNexusInstanceIds && paying.substituteInstanceId === undefined && payOff === undefined
+    const canPrelude = !isMagicUse && !fromTrash && !isSoulSoku && !isSoulCoreToTrash && paying.forChoiceCardIndex === undefined && !paying.altSummonNexusInstanceIds && paying.substituteInstanceId === undefined && payOff === undefined
     const isFreeFlashTrash =
         fromTrash &&
         view.isFlashTiming &&
         card.effects.some((e) => e.kind === "flashSummonFromHand" && e.from === "handOrTrash" && e.payment === "free")
     const cost = paying.altSummonNexusInstanceIds || isFreeFlashTrash
         ? 0
-        : isSoulSoku
-          ? 1 + summonSurcharge(view, view.you, card)
+        : isSoulSoku || isSoulCoreToTrash
+          ? 1 + summonSurcharge(view, view.you, card, false, [])
           : payOff !== undefined
             ? summonCostWithPayOff(view, view.you, cardId, payOff, exSymbols)
             : canPrelude
@@ -103,7 +104,7 @@ export function payingStageNeeds(view: GameView, paying: PayingState): { cost: n
     const shinsokuDiscount = payingShinsokuAssistDiscount(view, paying)
     const baseCost = Math.max(0, cost - Math.min(alt.used, cost) - shinsokuDiscount)
     const soulForCost = paying.useSoulCore === true || (paying.soulPayInstanceId !== undefined && paying.soulPayMode !== "maintain")
-    const soulDiscount = !isMagicUse && !isSoulSoku ? summonSoulCoreDiscount(view, view.you, card, baseCost, soulForCost) : 0
+    const soulDiscount = !isMagicUse && !isSoulSoku && !isSoulCoreToTrash ? summonSoulCoreDiscount(view, view.you, card, baseCost, soulForCost) : 0
     return { cost: baseCost - soulDiscount, place: maintain }
 }
 
@@ -469,14 +470,16 @@ export function payingPreludeSpecs(view: GameView, paying: PayingState): SummonP
     if (cardId === undefined) return []
     const card = master(cardId)
     if (card.type !== "spirit" && card.type !== "brave" && card.type !== "ultimate") return []
-    return summonPreludeSpecs(view, view.you, cardId)
+    const handIndex = paying.fromTegamoto !== true && paying.fromTrash !== true ? paying.handIndex : undefined
+    return summonPreludeSpecs(view, view.you, cardId, handIndex)
 }
 
 export function payingPreludeError(view: GameView, paying: PayingState): string | null {
     if (payingPreludeSpecs(view, paying).length === 0) return null
     const cardId = payingCardId(view, paying)
     if (cardId === undefined) return null
-    return validateSummonPreludeTargets(view, view.you, cardId, paying.preludeTargets)
+    const handIndex = paying.fromTegamoto !== true && paying.fromTrash !== true ? paying.handIndex : undefined
+    return validateSummonPreludeTargets(view, view.you, cardId, paying.preludeTargets, handIndex)
 }
 
 export function payingPreludeDestroyIds(view: GameView, paying: PayingState): Set<string> {

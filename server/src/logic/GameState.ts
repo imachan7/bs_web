@@ -291,6 +291,7 @@ export function createGame(
         accelUsedThisTurn: { p1: 0, p2: 0 },
         millCountThisTurn: { p1: 0, p2: 0 },
         coreGainCountThisTurn: { p1: 0, p2: 0 },
+        coreGainCountByEffect: {},
         millCountThisTurnMutual: { p1: 0, p2: 0 },
     }
     // 生成直後のフィールド（初期状態では通常空だが将来拡張に備えて）にもレベル置換を反映しておく
@@ -344,10 +345,10 @@ export function setWaitingEvent(state: GameState, event: string | null | undefin
 export function suspend(state: GameState, choice: PendingChoice): void {
     const src = state.currentEffectSource
     const withSource: PendingChoice =
-        src !== undefined && choice.effectSource === undefined && (src.type !== undefined || src.colors !== undefined || src.instanceId !== undefined || src.usedVia !== undefined || src.paidWithSoulCore === true || src.soulCoreAtLeave === true || src.treatOwnLifeAs !== undefined || src.burstTrackId !== undefined)
-            ? { ...choice, effectSource: { ...(src.type !== undefined ? { type: src.type } : {}), ...(src.colors !== undefined ? { colors: src.colors } : {}), ...(src.instanceId !== undefined ? { instanceId: src.instanceId } : {}), ...(src.usedVia !== undefined ? { usedVia: src.usedVia } : {}), ...(src.paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}), ...(src.soulCoreAtLeave === true ? { soulCoreAtLeave: true as const } : {}), ...(src.treatOwnLifeAs !== undefined ? { treatOwnLifeAs: src.treatOwnLifeAs } : {}), ...(src.burstTrackId !== undefined ? { burstTrackId: src.burstTrackId } : {}) } }
-            : choice.effectSource !== undefined && ((src?.usedVia !== undefined && choice.effectSource.usedVia === undefined) || (src?.paidWithSoulCore === true && choice.effectSource.paidWithSoulCore === undefined) || (src?.soulCoreAtLeave === true && choice.effectSource.soulCoreAtLeave === undefined) || (src?.treatOwnLifeAs !== undefined && choice.effectSource.treatOwnLifeAs === undefined) || (src?.burstTrackId !== undefined && choice.effectSource.burstTrackId === undefined))
-              ? { ...choice, effectSource: { ...choice.effectSource, ...(src?.usedVia !== undefined && choice.effectSource.usedVia === undefined ? { usedVia: src.usedVia } : {}), ...(src?.paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}), ...(src?.soulCoreAtLeave === true ? { soulCoreAtLeave: true as const } : {}), ...(src?.treatOwnLifeAs !== undefined ? { treatOwnLifeAs: src.treatOwnLifeAs } : {}), ...(src?.burstTrackId !== undefined ? { burstTrackId: src.burstTrackId } : {}) } }
+        src !== undefined && choice.effectSource === undefined && (src.type !== undefined || src.colors !== undefined || src.instanceId !== undefined || src.usedVia !== undefined || src.paidWithSoulCore === true || src.soulCoreAtLeave === true || src.treatOwnLifeAs !== undefined || src.burstTrackId !== undefined || src.fromGrandwalkerSkill !== undefined)
+            ? { ...choice, effectSource: { ...(src.type !== undefined ? { type: src.type } : {}), ...(src.colors !== undefined ? { colors: src.colors } : {}), ...(src.instanceId !== undefined ? { instanceId: src.instanceId } : {}), ...(src.usedVia !== undefined ? { usedVia: src.usedVia } : {}), ...(src.paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}), ...(src.soulCoreAtLeave === true ? { soulCoreAtLeave: true as const } : {}), ...(src.treatOwnLifeAs !== undefined ? { treatOwnLifeAs: src.treatOwnLifeAs } : {}), ...(src.burstTrackId !== undefined ? { burstTrackId: src.burstTrackId } : {}), ...(src.fromGrandwalkerSkill !== undefined ? { fromGrandwalkerSkill: src.fromGrandwalkerSkill } : {}) } }
+            : choice.effectSource !== undefined && ((src?.usedVia !== undefined && choice.effectSource.usedVia === undefined) || (src?.paidWithSoulCore === true && choice.effectSource.paidWithSoulCore === undefined) || (src?.soulCoreAtLeave === true && choice.effectSource.soulCoreAtLeave === undefined) || (src?.treatOwnLifeAs !== undefined && choice.effectSource.treatOwnLifeAs === undefined) || (src?.burstTrackId !== undefined && choice.effectSource.burstTrackId === undefined) || (src?.fromGrandwalkerSkill !== undefined && choice.effectSource.fromGrandwalkerSkill === undefined))
+              ? { ...choice, effectSource: { ...choice.effectSource, ...(src?.usedVia !== undefined && choice.effectSource.usedVia === undefined ? { usedVia: src.usedVia } : {}), ...(src?.paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}), ...(src?.soulCoreAtLeave === true ? { soulCoreAtLeave: true as const } : {}), ...(src?.treatOwnLifeAs !== undefined ? { treatOwnLifeAs: src.treatOwnLifeAs } : {}), ...(src?.burstTrackId !== undefined ? { burstTrackId: src.burstTrackId } : {}), ...(src?.fromGrandwalkerSkill !== undefined && choice.effectSource.fromGrandwalkerSkill === undefined ? { fromGrandwalkerSkill: src.fromGrandwalkerSkill } : {}) } }
               : choice
     const withCard: PendingChoice = src?.cardId !== undefined && withSource.sourceCardId === undefined ? { ...withSource, sourceCardId: src.cardId } : withSource
     const withBurst: PendingChoice = src?.burst && src.cardId !== undefined && withCard.burst === undefined ? { ...withCard, burst: { pid: src.pid, cardId: src.cardId } } : withCard
@@ -435,7 +436,8 @@ export function stampResumeFrame(state: GameState, frame: ResumeFrame): ResumeFr
     const g2 = g1.kind === "action" && g1.paidWithSoulCore === undefined && burst?.paidWithSoulCore === true ? { ...g1, paidWithSoulCore: true as const } : g1
     const g3 = g2.kind === "action" && g2.soulCoreAtLeave === undefined && burst?.soulCoreAtLeave === true ? { ...g2, soulCoreAtLeave: true as const } : g2
     const g4 = g3.kind === "action" && g3.selfInstanceId === null && g3.treatOwnLifeAs === undefined && burst?.treatOwnLifeAs !== undefined ? { ...g3, treatOwnLifeAs: burst.treatOwnLifeAs } : g3
-    const g = g4.kind === "action" && g4.selfInstanceId === null && g4.burstTrackId === undefined && burst?.burstTrackId !== undefined ? { ...g4, burstTrackId: burst.burstTrackId } : g4
+    const g5 = g4.kind === "action" && g4.selfInstanceId === null && g4.burstTrackId === undefined && burst?.burstTrackId !== undefined ? { ...g4, burstTrackId: burst.burstTrackId } : g4
+    const g = g5.kind === "action" && g5.fromGrandwalkerSkill === undefined && burst?.fromGrandwalkerSkill !== undefined ? { ...g5, fromGrandwalkerSkill: burst.fromGrandwalkerSkill } : g5
     return keepSlotOnFrame(state, g.kind === "action" && g.effectDefId === undefined && burst?.effectDefId !== undefined ? { ...g, effectDefId: burst.effectDefId } : g)
 }
 
@@ -660,8 +662,8 @@ function triggerOrderSource(state: GameState, first: Extract<ResumeFrame, { kind
         if (src) return withOwner({ cardId: src.cardId, effectId: first.levelRecheck.effectId })
     }
     // 破壊の列の項目（「フィールドに残る」・【不死】など）は、フレームの持ち主が破壊されたスピリットなので、アクションが持つ効果・カードを先に見る
-    const a = first.action as { effectId?: unknown; cardId?: unknown }
-    const effectId = typeof a.effectId === "string" ? a.effectId : first.effectId
+    const a = first.action as { effectId?: unknown; entryId?: unknown; cardId?: unknown }
+    const effectId = typeof a.effectId === "string" ? a.effectId : typeof a.entryId === "string" ? a.entryId : first.effectId
     if (effectId !== undefined) {
         const m = /^(.+)-e\d+$/.exec(effectId)
         if (m && CARD_DB.has(m[1]!)) return withOwner({ cardId: m[1]!, effectId })
@@ -761,6 +763,8 @@ export function resumeTriggerBatch(
             const hiddenFlags = groups.map((g, i) => {
                 const first = g.frames.find((f): f is Extract<ResumeFrame, { kind: "action" }> => f.kind === "action")
                 if (first?.action.type === "resolveHandFreeSummon" && first.action.pid !== frame.askPid) return true
+                // オープン【アクセル】は宣言時点で公開されている（F47-27）。抜き済みでどのゾーンにも無いが隠さない
+                if (first?.action.type === "resolveRevealedAccel") return false
                 if (first?.action.type === "zeroCounterWindow") return true
                 const src = rawCards[i]
                 return src !== null && src !== undefined && !isCardVisibleTo(state, frame.askPid, src.cardId)
@@ -1219,6 +1223,16 @@ function forView(inst: CardInstance, hideOwn: boolean): CardInstance {
         delete base.underCards
     }
     if (hideOwn) delete base.bunshinOf
+    // 消滅の原因（発生源のカードなど）はサーバーの誘発だけが読む。手札などの非公開のカードのこともあるので送らない
+    if (base.waiting?.kind === "vanish" && base.waiting.coreRemoval !== undefined) {
+        const { coreRemoval: _cause, ...waiting } = base.waiting
+        base.waiting = waiting
+    }
+    if (base.waiting !== undefined && "sourceCardId" in base.waiting) {
+        const waiting = { ...base.waiting }
+        delete waiting.sourceCardId
+        base.waiting = waiting
+    }
     if (!inst.levelAsEffectsOnly) return base
     const { levelAsContinuous: _lv, levelAsEffectsOnly: _flag, ...rest } = base
     return rest
@@ -1357,7 +1371,9 @@ function publicFieldInstanceId(state: GameState, instanceId: string | null | und
 function isHiddenOriginChoice(pc: PendingChoice): boolean {
     return (
         pc.burstActivate !== undefined ||
+        pc.burstSetSummon !== undefined ||
         pc.kagemusha !== undefined ||
+        pc.coreRemoveRedirect !== undefined ||
         (pc.zeroCounter !== undefined && pc.zeroCounter.stage !== "order") ||
         pc.magicEntryChoice !== undefined ||
         pc.provocationUse !== undefined ||
@@ -1402,7 +1418,7 @@ function maskPendingChoiceForOpponent(state: GameState, pc: PendingChoice, who: 
 // 選択待ちを直接立てる経路もあるので、送る時点で発生源のカードを補う
 function withChoiceSourceCard(state: GameState, pc: NonNullable<GameState["pendingChoice"]>): NonNullable<GameState["pendingChoice"]> {
     const self = pc.selfInstanceId ? findInstanceAnywhere(state, pc.selfInstanceId) : undefined
-    const cardId = pc.sourceCardId ?? pc.fushiSummon?.cardId ?? pc.burstActivate?.cardId ?? pc.effectCostPay?.sourceCardId ?? pc.handFreeSummon?.cardId ?? pc.trashFreeSummon?.cardId ?? pc.spiritMillFreeSummon?.cardId ?? pc.braveKeep?.cardId ?? pc.reviveDestination?.cardId ?? EFFECT_CARD.get(pc.effectDefId ?? "") ?? self?.cardId
+    const cardId = pc.sourceCardId ?? pc.fushiSummon?.cardId ?? pc.burstActivate?.cardId ?? pc.burstSetSummon?.cardId ?? pc.effectCostPay?.sourceCardId ?? pc.handFreeSummon?.cardId ?? pc.trashFreeSummon?.cardId ?? pc.spiritMillFreeSummon?.cardId ?? pc.braveKeep?.cardId ?? pc.reviveDestination?.cardId ?? EFFECT_CARD.get(pc.effectDefId ?? "") ?? self?.cardId
     const deck = pc.cardZone === "deck" ? state.players[pc.cardOwner ?? pc.pid].deck : undefined
     const oppHand =
         pc.cardZone === "hand" && pc.cardOwner !== undefined && pc.cardOwner !== pc.pid
@@ -1518,6 +1534,7 @@ export function viewFor(state: GameState, viewer: Viewer): GameView {
         ...(state.magicSideDecision !== undefined ? { magicSideDecision: { ...state.magicSideDecision } } : {}),
         ...(state.magicEffectsUsedByName ? { magicEffectsUsedByName: state.magicEffectsUsedByName } : {}),
         coreGainCountThisTurn: { ...state.coreGainCountThisTurn },
+        coreGainCountByEffect: { ...state.coreGainCountByEffect },
         ...(state.oppSpiritRemovedByEffectThisTurn ? { oppSpiritRemovedByEffectThisTurn: state.oppSpiritRemovedByEffectThisTurn } : {}),
         ...(state.ownSpiritDestroyedByOwnEffectColors ? { ownSpiritDestroyedByOwnEffectColors: state.ownSpiritDestroyedByOwnEffectColors } : {}),
         ...(state.selfSummonCostUsedNames ? { selfSummonCostUsedNames: state.selfSummonCostUsedNames } : {}),

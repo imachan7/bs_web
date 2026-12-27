@@ -200,6 +200,7 @@ const ACTION_BEARING_KINDS = new Set([
     "handActivated", // 手札から使う側のエントリ（BS15-011ミーアバット）。発動側であって貸与対象ではない
     "kourinOriginEffect", // 煌臨元カード自身の節（N2）。貸与対象ではない
     "openedBy", // オープンされたカード自身の節（#1563）。貸与対象ではない
+    "accelUseWhenRevealed", // オープンされたカード自身の【アクセル】宣言（F47-27）。貸与対象ではない
 ])
 
 // lendSelfThisTurn を持つカードの「貸される側」の効果エントリを検査する。
@@ -381,6 +382,24 @@ function recordChildGroups(node: RecordNode): { tag: string; actions: RecordNode
 
 const isRecordBoundary = (node: RecordNode): boolean =>
     (node.type === "sequence" && node.keepScope !== true) || node.type === "pay"
+
+// オープンした中から枚数指定で動かす → 残りを戻す（count:"all"）→ if が直前に動かしたカードを読む、の並びを止める。
+// 残りを戻した記録で上書きされ、動かさなかったカードを「動かした」と読む（BS47-X03。2026-12-27）
+function checkRevealedRestBeforeIf(c: CardData, add: (cardId: string, message: string) => void): void {
+    const visit = (id: string, n: unknown): void => {
+        if (Array.isArray(n)) {
+            const revealed = n.filter(isRecordNode)
+            for (let i = 0; i + 2 < revealed.length; i++) {
+                const [move, rest, cond] = [revealed[i]!, revealed[i + 1]!, revealed[i + 2]!]
+                const fromRevealed = (x: RecordNode): boolean => x.type === "moveCards" && x.from === "revealed"
+                if (fromRevealed(move) && move.count !== "all" && fromRevealed(rest) && rest.count === "all" && cond.type === "if" && /"last"|"lastAll"|"lastMoved"|"lastCost"/.test(JSON.stringify(cond.cond)))
+                    add(c.cardId, `${id}：オープンした残りを戻したあとの if は、動かしたカードを見られない。if を先に置き、残りを戻すのは then と else の両方に入れる`)
+            }
+            for (const x of n) visit(id, x)
+        } else if (n !== null && typeof n === "object") for (const v of Object.values(n)) visit(id, v)
+    }
+    for (const e of c.effects) visit(String((e as { id?: unknown }).id), e)
+}
 
 function checkRecordScopeConsumers(
     c: CardData,
@@ -792,12 +811,29 @@ function checkFilterAxes(
                     : typeof window_["phase"] === "string" &&
                       ["own", "opponent", "both"].includes(String(window_["turn"])) &&
                       ["flash", "stepStart"].includes(String(window_["timing"])))
+            const from = obj["from"]
+            const fromOk =
+                Array.isArray(from) &&
+                from.length > 0 &&
+                from.every((z) => z === "hand" || z === "tegamoto" || z === "trash") &&
+                new Set(from).size === from.length
             const bad =
                 !["trash", "exclude"].includes(String(obj["soul"])) ||
                 !["spirit", "ultimate"].includes(String(obj["onto"])) ||
                 !filter || typeof filter !== "object" || "kinds" in filter ||
-                !windowOk
-            if (bad) add(cardId, `${effectId} の kourin の soul/onto/filter/window の形が不正（全部必須。filter.kinds は書かない。KOURIN.md §4.5）`)
+                !windowOk ||
+                !fromOk ||
+                "alsoFromTegamoto" in obj
+            if (bad) add(cardId, `${effectId} の kourin の soul/onto/filter/window/from の形が不正（全部必須。filter.kinds・alsoFromTegamoto は書かない。KOURIN.md §4.5）`)
+        }
+        if (obj["kind"] === "trashReturnOnNameSummoned") {
+            const on = obj["on"]
+            const onOk =
+                Array.isArray(on) &&
+                on.length > 0 &&
+                on.every((v) => v === "summoned" || v === "kourin") &&
+                new Set(on).size === on.length
+            if (!onOk) add(cardId, `${effectId} の trashReturnOnNameSummoned の on が不正（"summoned" | "kourin" の非空配列が必須）`)
         }
         if (obj["kind"] === "kourinOntoGrant") {
             const grant = obj["grant"] as Record<string, unknown> | undefined
@@ -998,13 +1034,35 @@ function checkFilterAxes(
                 ((obj["kind"] === "openedBy" && obj["by"] === "sourceDeckOpen") ||
                     (obj["kind"] === "onMilledFromDeck" && obj["by"] === "source"))
             if (isDeckSourceFilter && value && typeof value === "object" && !Array.isArray(value)) {
-                const validDeckSourceKeys = new Set(["side", "color", "cardType", "family", "cardName", "grandwalkerNameIncludes", "nexusKind"])
-                for (const k of Object.keys(value as Record<string, unknown>)) {
-                    if (!validDeckSourceKeys.has(k)) {
-                        add(cardId, `${effectId} の source に未知の軸 "${k}" がある（DeckEffectSourceFilter に無いキー）`)
+                const validSingleKeys = new Set(["side", "color", "cardType", "family", "cardName", "grandwalkerNameIncludes", "nexusKind"])
+                const srcObj = value as Record<string, unknown>
+                if ("anyOf" in srcObj) {
+                    for (const k of Object.keys(srcObj)) {
+                        if (k !== "anyOf") add(cardId, `${effectId} の source に anyOf と併用できない軸 "${k}" がある`)
+                    }
+                    if (!Array.isArray(srcObj["anyOf"]) || srcObj["anyOf"].length === 0) {
+                        add(cardId, `${effectId} の source.anyOf は1件以上の配列にする`)
+                    } else {
+                        for (const sub of srcObj["anyOf"]) {
+                            if (!sub || typeof sub !== "object" || Array.isArray(sub)) {
+                                add(cardId, `${effectId} の source.anyOf の要素がオブジェクトではない`)
+                                continue
+                            }
+                            for (const k of Object.keys(sub as Record<string, unknown>)) {
+                                if (!validSingleKeys.has(k)) {
+                                    add(cardId, `${effectId} の source.anyOf に未知の軸 "${k}" がある（DeckEffectSourceFilter に無いキー）`)
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    for (const k of Object.keys(srcObj)) {
+                        if (!validSingleKeys.has(k)) {
+                            add(cardId, `${effectId} の source に未知の軸 "${k}" がある（DeckEffectSourceFilter に無いキー）`)
+                        }
                     }
                 }
-            } else if (FILTER_FIELD_NAMES.has(key) && !(obj["type"] === "activateBurstIgnoringCondition" && key === "filter") && !(obj["type"] === "bpMinus" && key === "per") && !(obj["kind"] === "symbolWhenSummoningSelf" && key === "target")) {
+            } else if (FILTER_FIELD_NAMES.has(key) && !(obj["type"] === "activateBurstIgnoringCondition" && key === "filter") && !(obj["type"] === "bpMinus" && key === "per") && !(obj["kind"] === "symbolWhenSummoningSelf" && key === "target") && !(key === "from" && "perTarget" in obj && "stayKinds" in obj)) {
                 if (value && typeof value === "object" && !Array.isArray(value)) {
                     checkFilterObject(cardId, effectId, key, value as Record<string, unknown>, add)
                 } else if (Array.isArray(value)) {
@@ -1648,7 +1706,8 @@ function checkKeywordEntryAxes(c: CardData, add: (cardId: string, message: strin
         if (obj.kind === "keywordGrant" && typeof obj.keyword === "string") {
             // 付与の形（ラベルだけで効くか）は KEYWORD_GRANT_FORMS の検査が見る。ここは軸だけ
             const spec = KEYWORD_GRANT_AXES[obj.keyword as keyof typeof KEYWORD_GRANT_AXES]
-            checkAxes(`${String(obj.id ?? "keywordGrant")}（kind:"keywordGrant"）`, obj.keyword, obj, KEYWORD_GRANT_COMMON_AXES, spec, true)
+            const common = c.nexusKind === "grandwalker" ? [...KEYWORD_GRANT_COMMON_AXES, "ability"] : KEYWORD_GRANT_COMMON_AXES
+            checkAxes(`${String(obj.id ?? "keywordGrant")}（kind:"keywordGrant"）`, obj.keyword, obj, common, spec, true)
         }
         if (obj.type === "keyword" && typeof obj.keyword === "string") {
             const spec = TIMED_KEYWORD_AXES[obj.keyword as keyof typeof TIMED_KEYWORD_AXES]
@@ -1677,7 +1736,7 @@ function checkReviveOnDestroyAxes(c: CardData, add: (cardId: string, message: st
             if (scopeAxes === undefined) {
                 add(c.cardId, `${where} の scope:"${String(obj.scope)}" は未知の scope（読み手の経路が無い）`)
             } else {
-                const allowed = new Set([...scopeAxes, "id", "kind", "levels", "scope", "when", "cost", "revived"])
+                const allowed = new Set([...scopeAxes, "id", "kind", "ability", "levels", "scope", "when", "cost", "revived"])
                 for (const key of Object.keys(obj)) {
                     if (!allowed.has(key)) {
                         add(c.cardId, `${where} の ${key} は scope:"${scope}" には書けない軸（読み手が読まず、制限が無言で消える／無視される）`)
@@ -1690,8 +1749,22 @@ function checkReviveOnDestroyAxes(c: CardData, add: (cardId: string, message: st
                 }
                 // まとめて残すときの支払いは revivePickMany.ts だけが払う。書けるコストはそこにあるものだけ（12-25 に手札の破棄が払われていなかった）
                 if ("reviveGroupAll" in obj) {
-                    const unpaid = Object.keys((obj.cost ?? {}) as Record<string, unknown>).filter((k) => k !== "opponentMillCount" && k !== "handDiscardOne")
+                    const unpaid = Object.keys((obj.cost ?? {}) as Record<string, unknown>).filter((k) => k !== "opponentMillCount" && k !== "handDiscardOne" && k !== "fieldOrReserveOneToTrash")
                     if (unpaid.length > 0) add(c.cardId, `${where} の reviveGroupAll は cost の ${unpaid.join("・")} を払わない（revivePickMany.ts に支払いを足してから使う）`)
+                }
+                // alsoOnReturn は行き先の範囲を必須の値で書く（leave＝手札・手元・デッキ、handOrDeck＝手札・デッキ。Q17032）
+                if ("alsoOnReturn" in obj && obj.alsoOnReturn !== "leave" && obj.alsoOnReturn !== "handOrDeck") {
+                    add(c.cardId, `${where} の alsoOnReturn は "leave" / "handOrDeck" で書くこと（${JSON.stringify(obj.alsoOnReturn)}）`)
+                }
+                // F47-25：alsoVoidCoreToRevived は場に残る形だけ（手札・手元・バーストへ行く形では置く先が無い）
+                if ("alsoVoidCoreToRevived" in obj) {
+                    const revivedKeys = Object.keys((obj.revived ?? {}) as Record<string, unknown>)
+                    if (!(revivedKeys.length === 1 && (revivedKeys[0] === "rested" || revivedKeys[0] === "keepState"))) {
+                        add(c.cardId, `${where} の alsoVoidCoreToRevived は revived が {rested} / {keepState} のときだけ書ける`)
+                    }
+                    if (typeof obj.alsoVoidCoreToRevived !== "number" || obj.alsoVoidCoreToRevived < 1) {
+                        add(c.cardId, `${where} の alsoVoidCoreToRevived は1以上の数で書くこと`)
+                    }
                 }
                 if ("returnOnly" in obj && !("alsoOnReturn" in obj)) {
                     add(c.cardId, `${where} の returnOnly は alsoOnReturn と併用しないと読まれない（死に軸）`)
@@ -1929,13 +2002,72 @@ function checkInnerDiscriminators(c: CardData, add: (cardId: string, message: st
             checkType(effectId, `${kind}.constraint`, (obj["constraint"] as Record<string, unknown>)["type"], VALID_CONSTRAINT_TYPES)
         }
         if (kind === "globalConstraint" && obj["constraint"] && typeof obj["constraint"] === "object") {
-            checkType(effectId, "globalConstraint.constraint", (obj["constraint"] as Record<string, unknown>)["type"], VALID_GLOBAL_CONSTRAINT_TYPES)
+            const constraint = obj["constraint"] as Record<string, unknown>
+            checkType(effectId, "globalConstraint.constraint", constraint["type"], VALID_GLOBAL_CONSTRAINT_TYPES)
+            // keywordSummonPayRewrite（BSC33-052-1）：keywords は無償召喚の経路を持つ
+            // onstage／friend だけ（それ以外は読み手が無く無言で不発になる）、
+            // pay は有償の EffectPay（"free" への書き換えは意味が無い）
+            if (constraint["type"] === "keywordSummonPayRewrite") {
+                const keywords = constraint["keywords"]
+                if (!Array.isArray(keywords) || keywords.length === 0 || keywords.some((k) => k !== "onstage" && k !== "friend") || new Set(keywords).size !== keywords.length) {
+                    add(c.cardId, `${effectId} の keywordSummonPayRewrite.keywords は "onstage"／"friend" の重複なし1件以上でなければならない（${JSON.stringify(keywords)}）`)
+                }
+                if (!isValidEffectPay(constraint["pay"]) || constraint["pay"] === "free") {
+                    add(c.cardId, `${effectId} の keywordSummonPayRewrite.pay は有償の EffectPay でなければならない（${JSON.stringify(constraint["pay"])}）`)
+                }
+            }
         }
         if (kind === "constraintSuppression") {
             checkType(effectId, "constraintSuppression.constraintType", obj["constraintType"], VALID_CONSTRAINT_TYPES)
         }
         if (obj["type"] === "directAttack" && obj["constraint"] && typeof obj["constraint"] === "object") {
             checkType(effectId, "directAttack.constraint", (obj["constraint"] as Record<string, unknown>)["type"], VALID_CONSTRAINT_TYPES)
+        }
+        // C-19（BSC33-X04）：repeatByGrandwalkerPay は型の判別共用体と同じ制限を JSON でも見る。
+        // runtime 欄（repeatPaid 等）はカードデータに書けない。pay の cost 側にも書けない
+        if (obj["type"] === "removeCores") {
+            for (const runtimeKey of ["repeatPaid", "repeatPayPlan", "repeatPayRemaining", "repeatPayApplied", "spreadPlan", "spreadExec", "spreadRemaining"]) {
+                if (obj[runtimeKey] !== undefined) {
+                    add(c.cardId, `${effectId} の removeCores.${runtimeKey} は内部用（Runtime）でカードデータに書けない`)
+                }
+            }
+            if (obj["repeatByGrandwalkerPay"] !== undefined) {
+                const repeat = obj["repeatByGrandwalkerPay"] as Record<string, unknown>
+                const pick = (repeat["pick"] ?? {}) as Record<string, unknown>
+                if (obj["side"] !== "opponent" || JSON.stringify(obj["from"]) !== JSON.stringify(["spirit"]) || obj["to"] !== "reserve" || obj["target"] !== "spread" || typeof obj["count"] !== "number") {
+                    add(c.cardId, `${effectId} の repeatByGrandwalkerPay は side:"opponent"・from:["spirit"]・to:"reserve"・target:"spread"・count:数値 の removeCores にだけ書ける`)
+                }
+                for (const banned of ["countCounter", "targetsCounter", "downTo", "targets", "declareBeforeRedirect", "anyMax", "leaveAtLeast", "chooser"]) {
+                    if (obj[banned] !== undefined) add(c.cardId, `${effectId} の repeatByGrandwalkerPay と ${banned} は併用できない`)
+                }
+                if (pick["side"] !== "own" || !Array.isArray(pick["onlyColor"]) || pick["onlyColor"].length === 0 || repeat["to"] !== "void" || typeof repeat["max"] !== "number" || repeat["share"] !== "spread") {
+                    add(c.cardId, `${effectId} の repeatByGrandwalkerPay は {pick:{side:"own",onlyColor:[色...]},to:"void",max:数値,share:"spread"} の形でなければならない`)
+                }
+            }
+        }
+        if (obj["type"] === "pay" && obj["cost"] && typeof obj["cost"] === "object" && (obj["cost"] as Record<string, unknown>)["repeatByGrandwalkerPay"] !== undefined) {
+            add(c.cardId, `${effectId} の repeatByGrandwalkerPay は pay の cost 側に書けない（除去アクション自体に書く）`)
+        }
+        // C-20：leavingCoresPartial の leave/dest の組み合わせ（型の判別共用体と同じ）
+        if (kind === "leavingCoresPartial") {
+            const leave = obj["leave"]
+            const dest = obj["dest"]
+            if (!((leave === "destroyed" && dest === "void") || (leave === "deckBottom" && dest === "trash"))) {
+                add(c.cardId, `${effectId} の leavingCoresPartial は leave:"destroyed"・dest:"void" か leave:"deckBottom"・dest:"trash" の組み合わせだけ書ける（leave:${String(leave)}・dest:${String(dest)}）`)
+            }
+            if (leave === "deckBottom" && obj["soulCore"] !== "countedLast" && obj["soulCore"] !== "reserve") {
+                add(c.cardId, `${effectId} の leavingCoresPartial（deckBottom）には soulCore:"countedLast"|"reserve" が要る`)
+            }
+            if (leave === "destroyed" && obj["soulCore"] !== undefined) {
+                add(c.cardId, `${effectId} の leavingCoresPartial（destroyed）に soulCore は書けない（ボイドへは行けない）`)
+            }
+            if (obj["scope"] !== "perSpirit" && obj["scope"] !== "perBatch") {
+                add(c.cardId, `${effectId} の leavingCoresPartial.scope は "perSpirit"|"perBatch"（${String(obj["scope"])}）`)
+            }
+            const kinds = obj["kinds"]
+            if (JSON.stringify(kinds) !== JSON.stringify(["spirit"]) && JSON.stringify(kinds) !== JSON.stringify(["spirit", "ultimate"])) {
+                add(c.cardId, `${effectId} の leavingCoresPartial.kinds は ["spirit"] か ["spirit","ultimate"]`)
+            }
         }
         if (obj["type"] === "timedEffect" && Array.isArray(obj["content"])) {
             for (const x of obj["content"]) {
@@ -1952,7 +2084,9 @@ function checkInnerDiscriminators(c: CardData, add: (cardId: string, message: st
                 ((obj["type"] === "takeGrandwalkerCores" ||
                     obj["type"] === "placeGrandwalkerCores" ||
                     obj["kind"] === "oracleDeployReplace") ||
-                    (typeof obj["count"] === "number" && obj["to"] === "void")) &&
+                    (typeof obj["count"] === "number" && obj["to"] === "void") ||
+                    // removeCores.repeatByGrandwalkerPay（C-19）：pick は GrandwalkerPick。中身は repeat 枝の検査が見る
+                    (typeof obj["max"] === "number" && obj["to"] === "void" && obj["share"] === "spread")) &&
                 key === "pick"
             const isPickField = (PICK_FIELD_NAMES.has(key) && !isGrandwalkerPick) || (key === "filter" && obj["type"] === "activateBurstIgnoringCondition")
             if (isPickField && value && typeof value === "object") {
@@ -2082,7 +2216,7 @@ function checkGrandwalker(id: string, c: Extract<CardData, { nexusKind: "grandwa
         add(id, "創界神ネクサスに oracle か、効果文の《神託》が無い")
         return
     }
-    const terms = [...heading.matchAll(/〔([^〕]*)〕/g)].map((m) => m[1]!)
+    const terms = [...heading.matchAll(/〔([^〕]*)〕/g)].flatMap((m) => m[1]!.split("、").filter((s) => s.length > 0))
     if (terms.length !== c.oracle.targets.length) add(id, `《神託》の〔…〕が${terms.length}個だが、oracle.targets は${c.oracle.targets.length}個`)
     terms.forEach((term, i) => {
         const min = term.match(/コスト(\d+)以上/)?.[1]
@@ -2092,7 +2226,7 @@ function checkGrandwalker(id: string, c: Extract<CardData, { nexusKind: "grandwa
     })
     const per = heading.match(/神託は(ターン|ステップ)に1回/)?.[1]
     if (c.oracle.limit?.per !== (per === undefined ? undefined : per === "ターン" ? "turn" : "step")) add(id, `《神託》の回数の制限と oracle.limit が違う（${JSON.stringify(c.oracle.limit)}）`)
-    const printed = new Set([...effect.matchAll(/【神技:(\d+)】/g)].map((m) => Number(m[1])))
+    const printed = new Set([...effect.matchAll(/【神技:(\d+(?:\/\d+)*)】/g)].flatMap((m) => m[1]!.split("/").map(Number)))
     for (const e of c.effects as GrandwalkerEffectDef[]) {
         const counts = [...JSON.stringify(e).matchAll(/"type":"grandwalkerCores","count":(\d+)/g)].map((m) => Number(m[1]))
         if (e.ability === undefined) add(id, `${e.id} に ability が無い`)
@@ -2266,7 +2400,7 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
         const effectTextNfkc = String(c.effect ?? "").normalize("NFKC")
         const hasOracleCoreGainText = effectTextNfkc.includes("《神託》か効果でボイドからコアが増え")
         const hasAlsoOracleFieldEvent = (c.effects as { kind?: string; event?: string; alsoOracle?: unknown }[]).some(
-            (e) => e.kind === "fieldEvent" && e.event === "coresGainedFromVoid" && e.alsoOracle === true,
+            (e) => (e.kind === "fieldEvent" || e.kind === "freeSummonFromHand") && e.event === "coresGainedFromVoid" && e.alsoOracle === true,
         )
         if (hasOracleCoreGainText && !hasAlsoOracleFieldEvent) {
             add(id, "効果文に「《神託》か効果でボイドからコアが増え」があるが、alsoOracle: true の coresGainedFromVoid が無い")
@@ -2337,6 +2471,7 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
                 e.kind === "freeSummonFromHandOnOwnSummoned" ||
                 e.kind === "freeSummonFromHandOnOwnDeckMill" ||
                 e.kind === "trashSummonOnNameSummoned" ||
+                e.kind === "burstSetSummonOnAttack" ||
                 e.kind === "kourinOriginFreeSummon"
             ) {
                 if (!isValidEffectPay((e as { pay?: unknown }).pay)) {
@@ -2355,6 +2490,33 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
                 }
                 if (raw.from !== "any" && raw.from !== "opponent") {
                     add(id, `cardSelfImmunity の from（"any" | "opponent"）が未指定または不正: ${String(e.id)}`)
+                }
+            }
+            // burstSetSummonOnAttack（SD46-005-1）：アタッカーの絞り込みは必須（省略すると全アタックで聞いてしまう）
+            if (e.kind === "burstSetSummonOnAttack" && (typeof (e as { attackerFilter?: unknown }).attackerFilter !== "object" || (e as { attackerFilter?: unknown }).attackerFilter === null)) {
+                add(id, `burstSetSummonOnAttack の attackerFilter が未指定: ${String(e.id)}`)
+            }
+            if (e.kind === "burstSetSummonOnAttack" && c.type !== "spirit" && c.type !== "brave") {
+                add(id, `burstSetSummonOnAttack はスピリット/ブレイヴのカードにだけ書ける: ${String(e.id)}`)
+            }
+            // onSelfPutToTrashByEffect（F47-28）：出所の限定 from（空配列不可・重複不可）と action は必須
+            if (e.kind === "onSelfPutToTrashByEffect") {
+                const raw = e as { from?: unknown; action?: unknown }
+                const validFrom = (z: unknown): boolean => z === "deck" || z === "revealed" || z === "hand" || z === "tegamoto"
+                if (!Array.isArray(raw.from) || raw.from.length === 0 || !raw.from.every(validFrom) || new Set(raw.from).size !== raw.from.length) {
+                    add(id, `onSelfPutToTrashByEffect の from が未指定または不正: ${String(e.id)}`)
+                }
+                if (typeof raw.action !== "object" || raw.action === null) {
+                    add(id, `onSelfPutToTrashByEffect の action が未指定: ${String(e.id)}`)
+                }
+            }
+            // summon{from:"burst"} の pay（EffectPay）と payCost は併用できない（支払い方が二重になる）
+            for (const m of JSON.stringify(e).matchAll(/\{[^{}]*"type":"summon"[^{}]*"from":"burst"[^{}]*\}/g)) {
+                if (m[0].includes('"pay"') && m[0].includes('"payCost"')) {
+                    add(id, `summon{from:"burst"} に pay と payCost は併用できない: ${String(e.id)}`)
+                }
+                if (m[0].includes('"burstSetEffect"')) {
+                    add(id, `summon{from:"burst"} の burstSetEffect は内部用でカードデータに書けない: ${String(e.id)}`)
                 }
             }
             // freeSummonFromHand の ownLifeLost / ownSpiritDestroyed は原因（cause）が必須で、他の event には書けない（#1868・BS43 u10）
@@ -2387,6 +2549,20 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
             // kind:"keyword" は keyword 欄そのものが必須（値の検査は checkKeywordLabels が全 kind で見る）
             if (e.kind === "keyword" && !e.keyword) {
                 add(id, "kind:\"keyword\" なのに keyword が無い")
+            }
+            // beforeOwnLifeDamagedFromHand の cause/from は召喚枝の必須軸（既定なし）。破棄枝に付けると無言で無視される
+            if (e.kind === "beforeOwnLifeDamagedFromHand") {
+                const g = e as { mode?: unknown; cause?: unknown; from?: unknown }
+                if (g.mode === "summon") {
+                    if (g.cause !== "opponentEffect" && g.cause !== "opponentAny") {
+                        add(id, `beforeOwnLifeDamagedFromHand summon 枝は cause: "opponentEffect" | "opponentAny" が必須: ${String(e.id)}`)
+                    }
+                    if (g.from !== "hand" && g.from !== "handOrTegamoto") {
+                        add(id, `beforeOwnLifeDamagedFromHand summon 枝は from: "hand" | "handOrTegamoto" が必須: ${String(e.id)}`)
+                    }
+                } else if (g.cause !== undefined || g.from !== undefined) {
+                    add(id, `beforeOwnLifeDamagedFromHand 破棄枝に cause/from は書けない（召喚枝専用）: ${String(e.id)}`)
+                }
             }
             // trigger 名の検証（TriggerEvent と突き合わせ。未登録なら一度も発火しない）
             if (e.kind === "triggered" && (!e.trigger || !VALID_TRIGGERS.has(e.trigger))) {
@@ -2458,6 +2634,13 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
                     if (x.type === "effectIndestructible" && x.by !== "opponent" && x.by !== "any") {
                         add(id, `timedEffect の effectIndestructible は by: "opponent" | "any" が必須（既定値なし）`)
                     }
+                    if (x.type === "lifeLossDeckExcludeGuard") {
+                        const g = x as { count?: unknown; color?: unknown; sourceCardId?: unknown; recordId?: unknown }
+                        if (typeof g.count !== "number" || g.count < 1) add(id, `timedEffect の lifeLossDeckExcludeGuard は count（1以上）が必須`)
+                        if (typeof g.color !== "string" || !VALID_COLORS.has(g.color)) add(id, `timedEffect の lifeLossDeckExcludeGuard は color が必須`)
+                        if (g.sourceCardId !== id) add(id, `timedEffect の lifeLossDeckExcludeGuard の sourceCardId はこのカード自身（${id}）が必須`)
+                        if (g.recordId !== undefined) add(id, `timedEffect の lifeLossDeckExcludeGuard の recordId は置く時点で採番するのでカードデータに書かない`)
+                    }
                     if (x.type === "level" && x.nexus === true && (x.up !== undefined || x.upCounter !== undefined)) {
                         add(id, `timedEffect の level（nexus:true）では up／upCounter は使えない`)
                     }
@@ -2475,6 +2658,7 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
         // --- costMod mode:"set"（コスト置換）の検査 ---
         checkPlaceCoresAxes(c, add)
         checkRecordScopeConsumers(c, add)
+        checkRevealedRestBeforeIf(c, add)
         checkRecordScopeWriters(c, add)
         checkCostSetEffects(c, add)
         checkKidoEffects(c, add)

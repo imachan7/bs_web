@@ -2,7 +2,7 @@
 import { targetableSpirits } from "../targeting"
 import type { ActionHandler, ActionRegistry } from "./types"
 import type { AuraCounter, CardInstance, TimedRecord, CardType, Color, EffectAction, EffectCounter, GameState, PlayerId, ResolvedTargetFilter, SymbolMark } from "../../type"
-import { currentLevel, getCard, log, suspend } from "../GameState"
+import { currentLevel, getCard, log, nextInstanceSeq, suspend } from "../GameState"
 import { applyMagicBuffBonus, gateTargetedApply, recordBp, findSpiritAny, pickAnySideByBp, pickAnySideCandidates, resistanceAgainst, pickEnemyByBp, pickEnemyCandidates, pickOwnKeywordTarget, recordTimed, refreshLevelAsOverrides, requestChoice, tryInteractiveTargetChoice } from "../EffectModules"
 import { cardIsType, KEYWORDS, activeBpAuraKeys, battlerOwnerOf, bravesOf, countAuraCounter, effectiveBp, fieldCandidates, imajinPartnerHost, symbolUnitsForInstance, symbolUnitToEntry, instBaseCost, instHasColor, isBpBuffSuppressed, matchesTarget, entryPrintedSides, battlers } from "../../../../shared/rules"
 import { attemptOf, normalizeFilter, SELF_REQUIRED } from "./filter"
@@ -20,7 +20,7 @@ import { matchingGrandwalkers } from "../../../../shared/rules/grandwalker"
 type TimedEffect = Extract<EffectAction, { type: "timedEffect" }>
 
 // 期間 nextRefresh は ONLY_NEXT_REFRESH の内容にしか書けない（ハンドラの入口で落とす）
-const ONLY_NEXT_REFRESH = ["cantRefresh", "trashCoreReturnCap"] as const
+const ONLY_NEXT_REFRESH = ["cantRefresh", "trashCoreReturnCap", "trashCoreReturnMinus"] as const
 const bpUntil = (action: TimedEffect): "turn" | "battle" => (action.duration === "battle" ? "battle" : "turn")
 type Content = TimedEffect["content"][number]
 
@@ -104,6 +104,8 @@ function apply(
     if (action.duration === "nextOpponentRefreshEnd") return `${getCard(inst.cardId).name}は、次の『相手のリフレッシュステップ』が終了するまで${contentLabel(action)}。`
     if (action.duration === "nextOpponentAttackStep") return `${getCard(inst.cardId).name}は、次の相手のアタックステップ開始時まで${contentLabel(action)}。`
     if (action.duration === "nextOpponentEndStep") return `${getCard(inst.cardId).name}は、次の『相手のエンドステップ』まで${contentLabel(action)}。`
+    if (action.duration === "nextOwnEndStep") return `${getCard(inst.cardId).name}は、次の『自分のエンドステップ』まで${contentLabel(action)}。`
+    if (action.duration === "nextOpponentStart") return `${getCard(inst.cardId).name}は、次の『相手のスタートステップ』まで${contentLabel(action)}。`
     if (action.duration === "firstAttack") return `${getCard(inst.cardId).name}は、このステップの最初に${contentLabel(action)}。`
     const period = action.duration === "turn" ? "このターン" : "このバトル"
     return `${getCard(inst.cardId).name}は、${period}の間${contentLabel(action)}。`
@@ -181,6 +183,9 @@ export function timedEffectComboError(action: {
     all?: boolean
     side?: string
     filter?: unknown
+    count?: unknown
+    countCounter?: unknown
+    grandwalkerTarget?: unknown
     content: { type: string; lock?: string; rule?: { type: string }; set?: unknown; max?: unknown; min?: unknown; up?: unknown; upCounter?: unknown; color?: unknown; declared?: unknown }[]
 }): string | null {
     const types = action.content.map((c) => c.type)
@@ -191,17 +196,35 @@ export function timedEffectComboError(action: {
     const nextOnly = (c: { type: string; rule?: { type: string } }) =>
         (ONLY_NEXT_REFRESH as readonly string[]).includes(c.type) &&
         !(c.type === "cantRefresh" && ["turn", "game", "nextOpponentRefreshEnd", "nextOpponentAttackStep"].includes(action.duration))
-    if ((action.duration === "nextRefresh") !== action.content.every((c) => nextOnly(c) || (c.type === "playerRule" && (c.rule?.type === "skipMainStep" || c.rule?.type === "skipSteps")))) {
+    const nextRefreshImmune = action.duration === "nextRefresh" && every("immune")
+    if ((action.duration === "nextRefresh") !== (nextRefreshImmune || action.content.every((c) => nextOnly(c) || (c.type === "playerRule" && (c.rule?.type === "skipMainStep" || c.rule?.type === "skipSteps"))))) {
         return bad(`duration:"${action.duration}"＋content:${types.join("・")}`)
     }
     if (action.duration === "step" && !every("symbolLoss", "symbolAdd", "playerRule")) return bad(`duration:"step"＋content:${types.join("・")}`)
+    const ownOne = action.content.some((c) =>
+        ["canBlockWhileRested", "grantTrigger", "untargetableByOpponentMagic", "immune"].includes(c.type) ||
+        (c.type === "colorless" && action.side === "own") ||
+        (c.type === "noBpCompareDestroy" && action.target !== "self") ||
+        (c.type === "blockCost" && action.side === "own"))
+    if (action.count !== undefined || action.countCounter !== undefined) {
+        const multiCount = action.countCounter !== undefined || (action.count !== undefined && action.count !== 1)
+        if (action.all || action.grandwalkerTarget !== undefined || action.target !== undefined) return bad(`all/target＋count/countCounter`)
+        if (has("braveBpBonusZero", "braveCostAs", "destroyedCoresTo", "lifeDamageCoresTo", "trashCoreReturnCap", "lifeLossDeckExcludeGuard", "triggerSwap", "symbolAddFromOwn", "compareBy", "swapBattleBp", "invertBattleWinner", "restedNexusEffectsDisabled", "coresProtected", "battleLock", "playerRule")) return bad(`count/countCounter＋content:${types.join("・")}`)
+        if (multiCount && (has("countAs", "color", "level", "keyword") || ownOne)) return bad(`複数 count/countCounter＋content:${types.join("・")}`)
+        if (!has("bp") && has("symbolAdd", "symbolSet", "cost", "symbolLoss") && (action.countCounter !== undefined || action.count === "any")) return bad(`count:"any"/countCounter＋content:${types.join("・")}`)
+        if (has("bp", "unblockable") && action.count === "any") return bad(`count:"any"＋content:${types.join("・")}`)
+    }
     if (has("braveBpBonusZero", "braveCostAs")) {
         return ["turn", "battle", "effect"].includes(action.duration) ? null : bad(`duration:"${action.duration}"＋ブレイヴ値の content`)
     }
     if (has("triggerSwap")) return action.duration === "turn" ? null : bad(`duration:"${action.duration}"＋content:triggerSwap（期間はターン固定）`)
+    if (has("lifeLossDeckExcludeGuard")) {
+        const ok = action.duration === "turn" && action.side === "own" && !action.all && action.target === undefined && every("lifeLossDeckExcludeGuard")
+        return ok ? null : bad(`content:lifeLossDeckExcludeGuard は duration:"turn"・side:"own" の単独だけ`)
+    }
     if (action.target !== "lastTargets" && !has("bp") && has("symbolAdd", "symbolSet", "cost", "symbolLoss")) {
         if (action.all && has("symbolLoss")) return ["step", "turn"].includes(action.duration) ? null : bad(`duration:"${action.duration}"＋all＋content:symbolLoss`)
-        if (action.all && has("symbolSet")) return ["battle", "step", "turn"].includes(action.duration) ? null : bad(`duration:"${action.duration}"＋all＋content:symbolSet`)
+        if (action.all && has("symbolSet")) return ["battle", "step", "turn", "nextOpponentStart"].includes(action.duration) ? null : bad(`duration:"${action.duration}"＋all＋content:symbolSet`)
         if (action.all) return null // placeRule（下の all の判定へは進まない経路だが、記録は duration どおり置かれる）
         const c = action.content.find((x) => ["symbolAdd", "symbolSet", "cost"].includes(x.type))
         if (c?.type === "cost") return action.duration === "turn" ? null : bad(`duration:"${action.duration}"＋content:cost（期間はターン固定）`)
@@ -212,15 +235,11 @@ export function timedEffectComboError(action: {
     if (action.all && has("grantTrigger")) {
         return action.duration === "turn" && action.side === "own" ? null : bad(`all＋content:grantTrigger は duration:"turn"・side:"own" だけ`)
     }
-    const ownOne = action.content.some((c) =>
-        ["canBlockWhileRested", "grantTrigger", "untargetableByOpponentMagic", "immune"].includes(c.type) ||
-        (c.type === "colorless" && action.side === "own") ||
-        (c.type === "noBpCompareDestroy" && action.target !== "self") ||
-        (c.type === "blockCost" && action.side === "own"))
     if (!action.all && action.target !== "lastTargets" && ownOne) {
         if (action.target === "self") {
-            return ["turn", "battle", "nextOwnStart", "nextOpponentEndStep"].includes(action.duration) ? null : bad(`target:"self"＋duration:"${action.duration}"＋content:${types.join("・")}`)
+            return ["turn", "battle", "nextOwnStart", "nextOpponentEndStep", "nextOwnEndStep"].includes(action.duration) ? null : bad(`target:"self"＋duration:"${action.duration}"＋content:${types.join("・")}`)
         }
+        if (action.target === "event" && every("immune") && ["turn", "battle", "nextRefresh"].includes(action.duration)) return null
         const enemy = action.side === undefined && every("canBlockWhileRested", "mustBlock")
         const okDuration = action.duration === "turn" ||
             (action.duration === "battle" && (enemy || has("canBlockWhileRested", "grantTrigger", "untargetableByOpponentMagic", "immune", "noBpCompareDestroy", "colorless") ||
@@ -241,7 +260,7 @@ export function timedEffectComboError(action: {
         return ok && action.side !== "both" ? null : bad(`duration:"${action.duration}"・side:"${action.side ?? "なし"}"＋content:battleLock`)
     }
     if (has("playerRule")) {
-        const ok = ["game", "turn", "battle", "step", "beforeBlock", "nextOwnStart", "nextOpponentTurn"].includes(action.duration) ||
+        const ok = ["game", "turn", "battle", "step", "beforeBlock", "nextOwnStart", "nextOpponentTurn", "nextOpponentEndStep"].includes(action.duration) ||
             (action.duration === "nextRefresh" && action.content.every((c) => c.type === "playerRule" && (c.rule?.type === "skipMainStep" || c.rule?.type === "skipSteps")))
         return ok ? null : bad(`duration:"${action.duration}"＋content:playerRule`)
     }
@@ -258,6 +277,7 @@ export function timedEffectComboError(action: {
     if (action.all) {
         if (has("level") && !["turn", "battle"].includes(action.duration)) return bad(`all＋duration:"${action.duration}"＋content:level（期間はターン／バトルに化ける）`)
         const ok = action.duration === "turn" ||
+            action.duration === "nextOpponentStart" ||
             (action.duration === "game" && every("cantRefresh")) ||
             (action.duration === "nextRefresh" && every("cantRefresh")) ||
             (action.duration === "nextOwnStart" && every("immune")) ||
@@ -577,10 +597,11 @@ function placeRule(ctx: Parameters<ActionHandler<"timedEffect">>[0], action: Tim
     }
     const skipOnly = action.duration === "nextRefresh" && action.content.every((c) => c.type === "cantRefresh")
     const nextOwnStartImmune = action.duration === "nextOwnStart" && action.content.every((c) => c.type === "immune")
+    const nextOpponentStart = action.duration === "nextOpponentStart"
     // バトル期間のルールとして置けるのは Lv の置き換えと効果の無効化と BP（ほかの content は期間切れの扱いを確かめていない）。
     // BP は clearBattle が until:"battle" の記録を消し、timedRuleBp がルールを読み、continuous.ts の写しは
     // rule 記録を拾わないので、バトル終了で切れる（BS30-050-4。part1308 で期限切れを確かめる）
-    if (action.duration !== "turn" && !skipOnly && !nextOwnStartImmune && !action.content.some((c) => c.type === "level" || c.type === "effectsDisabled" || c.type === "bp")) {
+    if (action.duration !== "turn" && !skipOnly && !nextOwnStartImmune && !nextOpponentStart && !action.content.some((c) => c.type === "level" || c.type === "effectsDisabled" || c.type === "bp")) {
         log(state, `${sourceName}：「このバトルの間、〜すべて」は未対応のため発揮しなかった。`)
         return
     }
@@ -658,7 +679,7 @@ function placeRule(ctx: Parameters<ActionHandler<"timedEffect">>[0], action: Tim
         log(state, `${sourceName}：${who}スピリットすべては、次のリフレッシュステップで回復できない。`)
         return
     }
-    const period = action.duration === "battle" ? "このバトルの間" : action.duration === "nextOwnStart" ? "次の自分のスタートステップまで" : "このターンの間"
+    const period = action.duration === "battle" ? "このバトルの間" : action.duration === "nextOwnStart" ? "次の自分のスタートステップまで" : action.duration === "nextOpponentStart" ? "次の相手のスタートステップまで" : "このターンの間"
     log(state, `${sourceName}：${period}、条件に合う${who}スピリットすべては${contentLabel(action)}。`)
 }
 
@@ -891,7 +912,7 @@ function resolvePlayerRuleContent(state: GameState, c: Extract<Content, { type: 
 // プレイヤーに掛かる制約を置く（ライフが減らない・手札を使えない など）。効くプレイヤーは side（既定は相手）
 function placePlayerRule(ctx: Parameters<ActionHandler<"timedEffect">>[0], action: TimedEffect): void {
     const { state, owner, opp, sourceName } = ctx
-    if (action.duration !== "game" && action.duration !== "turn" && action.duration !== "battle" && action.duration !== "step" && action.duration !== "beforeBlock" && action.duration !== "nextOwnStart" && action.duration !== "nextOpponentTurn" && !(action.duration === "nextRefresh" && action.content.every((c) => c.type === "playerRule" && (c.rule.type === "skipMainStep" || c.rule.type === "skipSteps")))) {
+    if (action.duration !== "game" && action.duration !== "turn" && action.duration !== "battle" && action.duration !== "step" && action.duration !== "beforeBlock" && action.duration !== "nextOwnStart" && action.duration !== "nextOpponentTurn" && action.duration !== "nextOpponentEndStep" && !(action.duration === "nextRefresh" && action.content.every((c) => c.type === "playerRule" && (c.rule.type === "skipMainStep" || c.rule.type === "skipSteps")))) {
         log(state, `${sourceName}：この期間の制約は未対応のため発揮しなかった。`)
         return
     }
@@ -917,7 +938,7 @@ function placePlayerRule(ctx: Parameters<ActionHandler<"timedEffect">>[0], actio
         if (typeof action.whileEntry === "object") recordWhileEntry(ctx, { ...record, whileEntry: action.whileEntry })
         else recordFrom(ctx, record)
     }
-    const period = action.duration === "game" ? "ゲーム中" : action.duration === "battle" ? "このバトルの間" : action.duration === "step" ? "このステップの間" : action.duration === "beforeBlock" ? "ブロック前のフラッシュタイミングの間" : action.duration === "nextRefresh" ? "次のターンの間" : action.duration === "nextOwnStart" ? "次の自分のスタートステップまで" : action.duration === "nextOpponentTurn" ? "次の相手のターンの間" : "このターンの間"
+    const period = action.duration === "game" ? "ゲーム中" : action.duration === "battle" ? "このバトルの間" : action.duration === "step" ? "このステップの間" : action.duration === "beforeBlock" ? "ブロック前のフラッシュタイミングの間" : action.duration === "nextRefresh" ? "次のターンの間" : action.duration === "nextOwnStart" ? "次の自分のスタートステップまで" : action.duration === "nextOpponentTurn" ? "次の相手のターンの間" : action.duration === "nextOpponentEndStep" ? "次の相手のエンドステップまで" : "このターンの間"
     log(state, `${sourceName}：${period}、${pids.map((p) => state.players[p].name).join("と")}に効果が掛かった。`)
 }
 
@@ -943,57 +964,56 @@ function placeUnblockable(ctx: Parameters<ActionHandler<"timedEffect">>[0], acti
         log(state, `${sourceName}：${period}、${whoAll}は${fromLabel}にブロックされない。`)
         return
     }
-    let target: CardInstance | undefined
     if (action.target === "braveHost") {
-        if (!self) {
-            log(state, `${sourceName}：対象がいなかった。`)
-            return
-        }
+        if (!self) return log(state, `${sourceName}：対象がいなかった。`)
         const record = { content: contents, target: { kind: "braveHost" as const, braveInstanceId: self.instanceId }, until, ownerPid: owner }
         if (typeof action.whileEntry === "object") recordWhileEntry(ctx, { ...record, whileEntry: action.whileEntry })
         else recordFrom(ctx, record)
-        log(state, `${sourceName}：${period}、このブレイヴと合体しているスピリットは${fromLabel}にブロックされない。`)
+        return log(state, `${sourceName}：${period}、このブレイヴと合体しているスピリットは${fromLabel}にブロックされない。`)
+    }
+    const putOne = (t: CardInstance): void => {
+        const record = { content: contents, target: { kind: "instance" as const, instanceId: t.instanceId }, until, ownerPid: owner }
+        if (typeof action.whileEntry === "object") recordWhileEntry(ctx, { ...record, whileEntry: action.whileEntry })
+        else recordFrom(ctx, record)
+        log(state, `${sourceName}：${getCard(t.cardId).name}は、${period}${fromLabel}にブロックされない。`)
+    }
+    if (action.target === "self") return self ? putOne(self) : undefined
+    const count = action.countCounter !== undefined ? countedAmount(state, owner, self, typeof action.count === "number" ? action.count : 1, action.countCounter, ctx.srcType) : typeof action.count === "number" ? action.count : 1
+    if (count <= 0) return log(state, `${sourceName}：対象がいなかった。`)
+    const chosen = action.chosenIds ?? []
+    const allCandidates = action.side === "both"
+        ? pickAnySideCandidates(state, owner, (s) => matchesTarget(state, owner, s, filter, self?.instanceId), ctx.srcColors, ctx.srcType, "other", filter)
+        : targetableSpirits(state, owner, (s) => matchesTarget(state, owner, s, filter, self?.instanceId), filter)
+    const candidates = allCandidates.filter((s) => !chosen.includes(s.instanceId))
+    if (candidates.length === 0) return chosen.length === 0 ? log(state, `${sourceName}：条件に合うスピリットがいなかった。`) : undefined
+    const remaining = count - chosen.length
+    if (remaining <= 0) return
+    const applyOne = (t: CardInstance): boolean => {
+        let target = t
+        if (!state.players[owner].field.spirits.includes(target)) {
+            const moved = settleOneTimed(ctx, action, target, () => true)
+            if (moved === null) return false
+            target = moved ?? target
+        }
+        putOne(target)
+        return true
+    }
+    if (targetInstanceId === undefined && state.interactiveTargets && candidates.length > remaining) {
+        return requestChoice(state, owner, `${sourceName}：ブロックされないスピリットを選んでください${count > 1 ? `（残り${remaining}体）` : ""}`, candidates.map((s) => s.instanceId), false, action, self)
+    }
+    if (targetInstanceId !== undefined) {
+        const picked = candidates.find((s) => s.instanceId === targetInstanceId)
+        if (!picked) return log(state, `${sourceName}：指定されたスピリットは条件を満たさなかった。`)
+        if (applyOne(picked) && chosen.length + 1 < count && candidates.length > 1) ctx.resolve({ ...action, chosenIds: [...chosen, picked.instanceId] })
         return
     }
-    if (action.target === "self") {
-        if (!self) return
-        target = self
-    } else {
-        const candidates =
-            action.side === "both"
-                ? pickAnySideCandidates(state, owner, (s) => matchesTarget(state, owner, s, filter, self?.instanceId), ctx.srcColors, ctx.srcType, "other", filter)
-                : targetableSpirits(state, owner, (s) => matchesTarget(state, owner, s, filter, self?.instanceId), filter)
-        if (candidates.length === 0) {
-            log(state, `${sourceName}：条件に合うスピリットがいなかった。`)
-            return
-        }
-        if (targetInstanceId === undefined && state.interactiveTargets && candidates.length >= 2) {
-            requestChoice(state, owner, `${sourceName}：ブロックされないスピリットを選んでください`, candidates.map((s) => s.instanceId), false, action, self)
-            return
-        }
-        target =
-            targetInstanceId !== undefined
-                ? candidates.find((s) => s.instanceId === targetInstanceId)
-                : (() => {
-                      // 非対話の既定：自分のスピリットを優先し、実効BP最大
-                      const mine = candidates.filter((s) => state.players[owner].field.spirits.includes(s))
-                      const pid = mine.length > 0 ? owner : ctx.opp
-                      return (mine.length > 0 ? mine : candidates).reduce((best, s) => (effectiveBp(state, pid, s) > effectiveBp(state, pid, best) ? s : best))
-                  })()
-        if (!target) {
-            log(state, `${sourceName}：指定されたスピリットは条件を満たさなかった。`)
-            return
-        }
-    }
-    if (action.target !== "self" && !state.players[owner].field.spirits.includes(target)) {
-        const moved = settleOneTimed(ctx, action, target, () => true)
-        if (moved === null) return
-        target = moved ?? target
-    }
-    const record = { content: contents, target: { kind: "instance" as const, instanceId: target.instanceId }, until, ownerPid: owner }
-    if (typeof action.whileEntry === "object") recordWhileEntry(ctx, { ...record, whileEntry: action.whileEntry })
-    else recordFrom(ctx, record)
-    log(state, `${sourceName}：${getCard(target.cardId).name}は、${period}${fromLabel}にブロックされない。`)
+    // 非対話（または候補数が残り必要数以下）：自分のスピリットを優先し、実効BP降順で remaining 体
+    const sorted = [...candidates].sort((a, b) => {
+        const aOwn = state.players[owner].field.spirits.includes(a) ? 0 : 1
+        const bOwn = state.players[owner].field.spirits.includes(b) ? 0 : 1
+        return aOwn !== bOwn ? aOwn - bOwn : effectiveBp(state, bOwn === 0 ? owner : ctx.opp, b) - effectiveBp(state, aOwn === 0 ? owner : ctx.opp, a)
+    })
+    for (const t of sorted.slice(0, remaining)) if (!applyOne(t)) return
 }
 
 // 指定ではなく「そのスピリット」で渡る対象（BS12-037 のアタッカー）なので範囲扱い。【装甲】などで防げる（2026-10-08 ユーザー確認）
@@ -1071,10 +1091,10 @@ function placeBattleLock(ctx: Parameters<ActionHandler<"timedEffect">>[0], actio
 // 自分のスピリット1体に置く（疲労状態でもブロックできる・誘発効果を与える）。対話なら選ばせ、非対話は実効BP最大
 function placeOwnOne(ctx: Parameters<ActionHandler<"timedEffect">>[0], action: TimedEffect, filter: ResolvedTargetFilter): void {
     const { state, owner, self, sourceName, targetInstanceId } = ctx
-    if ((action.duration === "turn" || action.duration === "battle" || action.duration === "nextOwnStart" || action.duration === "nextOpponentEndStep") && action.target === "self") {
+    if ((action.duration === "turn" || action.duration === "battle" || action.duration === "nextOwnStart" || action.duration === "nextOpponentEndStep" || action.duration === "nextOwnEndStep") && action.target === "self") {
         if (!self) return
         pushInstanceRecord(state, owner, self, action.content.filter(isRecorded), action.duration)
-        const periods = { turn: "このターンの間", battle: "このバトルの間", nextOwnStart: "次の自分のスタートステップまで", nextOpponentEndStep: "次の『相手のエンドステップ』まで" }
+        const periods = { turn: "このターンの間", battle: "このバトルの間", nextOwnStart: "次の自分のスタートステップまで", nextOpponentEndStep: "次の『相手のエンドステップ』まで", nextOwnEndStep: "次の『自分のエンドステップ』まで" }
         const period = periods[action.duration]
         log(state, `${sourceName}：${period}、${getCard(self.cardId).name}に効果を付与した。`)
         return
@@ -1415,13 +1435,13 @@ function placeSymbolSetRule(ctx: Parameters<ActionHandler<"timedEffect">>[0], ac
     const now = (pid === undefined ? [owner, opp] : [pid]).flatMap((p) => targetableSpirits(state, p, (s) => matchesTarget(state, p, s, filter, self?.instanceId), filter))
     const settled = settleList(ctx, action, now, attemptOf(ctx, "other", "area"))
     if (settled === null) return
-    const symUntil = action.duration === "battle" ? "battle" : action.duration === "step" ? "step" : "turn"
-    const span = symUntil === "battle" ? "このバトル" : symUntil === "step" ? "このステップ" : "このターン"
+    const symUntil = action.duration === "battle" ? "battle" : action.duration === "step" ? "step" : action.duration === "nextOpponentStart" ? "nextOpponentStart" : "turn"
+    const span = symUntil === "battle" ? "このバトルの間" : symUntil === "step" ? "このステップの間" : symUntil === "nextOpponentStart" ? "次の相手のスタートステップまで" : "このターンの間"
     if (redirectedTargetId(ctx, action) !== undefined) {
         const to = settled[0]
         if (to) {
             recordFrom(ctx, { content: action.content, target: { kind: "instance", instanceId: to.instanceId }, until: symUntil, ownerPid: owner })
-            log(state, `${getCard(to.cardId).name}は、${span}の間シンボルを${content.scope === "ultimate" ? "究極" : content.color ? COLOR_LABELS[content.color] : ""}${content.count}つとして扱う。`)
+            log(state, `${getCard(to.cardId).name}は、${span}シンボルを${content.scope === "ultimate" ? "究極" : content.color ? COLOR_LABELS[content.color] : ""}${content.count}つとして扱う。`)
         }
         return
     }
@@ -1434,7 +1454,7 @@ function placeSymbolSetRule(ctx: Parameters<ActionHandler<"timedEffect">>[0], ac
     })
     const who = pid === undefined ? "お互いの" : `${state.players[pid].name}の`
     const kindLabel = filter.kinds?.includes("ultimate") ? "スピリット／アルティメットすべて" : "スピリットすべて"
-    log(state, `${sourceName}：${span}の間、条件に合う${who}${kindLabel}のシンボルを${content.scope === "ultimate" ? "究極" : content.color ? COLOR_LABELS[content.color] : ""}${content.count}にする。`)
+    log(state, `${sourceName}：${span}、条件に合う${who}${kindLabel}のシンボルを${content.scope === "ultimate" ? "究極" : content.color ? COLOR_LABELS[content.color] : ""}${content.count}にする。`)
 }
 
 // アタック時⇔ブロック時の効果の付け替え。「すべて」は置き場が判定のたびに見られるので後から出たスピリットにも効く
@@ -1511,10 +1531,10 @@ function placeDestroyedCoresTo(ctx: Parameters<ActionHandler<"timedEffect">>[0],
     }
 }
 
-// 「次の相手のリフレッシュステップで、トラッシュのコアを◯個しか戻せない」：そのプレイヤーに掛かる記録
+// 「次の相手のリフレッシュステップで、トラッシュのコアを◯個しか戻せない／◯個戻せない」：そのプレイヤーに掛かる記録
 function placeTrashCoreReturnCap(ctx: Parameters<ActionHandler<"timedEffect">>[0], action: TimedEffect): void {
     const { state, owner, opp, sourceName } = ctx
-    const content = action.content.find((c): c is Extract<Content, { type: "trashCoreReturnCap" }> => c.type === "trashCoreReturnCap")
+    const content = action.content.find((c): c is Extract<Content, { type: "trashCoreReturnCap" | "trashCoreReturnMinus" }> => c.type === "trashCoreReturnCap" || c.type === "trashCoreReturnMinus")
     if (!content) return
     if (action.duration !== "nextRefresh") {
         log(state, `${sourceName}：この期間の指定は未対応のため発揮しなかった。`)
@@ -1523,8 +1543,26 @@ function placeTrashCoreReturnCap(ctx: Parameters<ActionHandler<"timedEffect">>[0
     const pids: PlayerId[] = action.side === "both" ? bothSidesPids(state, ctx.srcType) : [action.side === "own" ? owner : opp]
     for (const pid of pids) {
         recordFrom(ctx, { content: [content], target: { kind: "player", pid }, until: "nextRefresh", ownerPid: owner })
-        log(state, `${sourceName}：次の${state.players[pid].name}のリフレッシュステップでは、トラッシュのコアは${content.max}個までしかリザーブに戻せない。`)
+        log(state, content.type === "trashCoreReturnCap"
+            ? `${sourceName}：次の${state.players[pid].name}のリフレッシュステップでは、トラッシュのコアは${content.max}個までしかリザーブに戻せない。`
+            : `${sourceName}：次の${state.players[pid].name}のリフレッシュステップでは、トラッシュのコアを${content.amount}個リザーブに戻せない。`)
     }
+}
+
+// 「このターンの間、相手によって自分のライフが減るとき、デッキ上を除外して判定できる」記録（BSC33-056）。
+// 持ち主（side:"own"）のプレイヤー記録として置き、候補列挙と判定は tegamotoLifeGuard.ts の1か所。
+// sourceCardId は「その後、このカードをフィールドに置ける」の対象特定用に、置く時点の発生源へ束縛する
+function placeLifeLossDeckExcludeGuard(ctx: Parameters<ActionHandler<"timedEffect">>[0], action: TimedEffect): void {
+    const { state, owner, sourceName, sourceCardId } = ctx
+    const content = action.content.find((c): c is Extract<Content, { type: "lifeLossDeckExcludeGuard" }> => c.type === "lifeLossDeckExcludeGuard")
+    if (!content) return
+    if (action.duration !== "turn" || action.side !== "own") {
+        log(state, `${sourceName}：この期間・陣営の指定は未対応のため発揮しなかった。`)
+        return
+    }
+    const bound = { ...content, sourceCardId: sourceCardId ?? content.sourceCardId, recordId: nextInstanceSeq() }
+    recordFrom(ctx, { content: [bound], target: { kind: "player", pid: owner }, until: "turn", ownerPid: owner })
+    log(state, `${sourceName}：このターンの間、相手によって${state.players[owner].name}のライフが減るとき、デッキ上${content.count}枚をゲームから除外して判定できる。`)
 }
 
 // 合体スピリットのブレイヴ値を指定値として扱う記録。side の既定は相手（braveBpBonusZero）／両陣営（braveCostAs は side:"both"）
@@ -1581,7 +1619,8 @@ const placeTimedEffect: ActionHandler<"timedEffect"> = (ctx, action) => {
     }
     // cantRefresh は「このターンの間」「ゲーム中」等でも書ける（個体に付き、効果による回復も止める）。次のリフレッシュ専用の扱いは nextRefresh だけ
     const nextOnly = (c: Content): boolean => (ONLY_NEXT_REFRESH as readonly string[]).includes(c.type) && !(c.type === "cantRefresh" && (action.duration === "turn" || action.duration === "game" || action.duration === "nextOpponentRefreshEnd" || action.duration === "nextOpponentAttackStep"))
-    if ((action.duration === "nextRefresh") !== action.content.every((c) => nextOnly(c) || (c.type === "playerRule" && (c.rule.type === "skipMainStep" || c.rule.type === "skipSteps")))) {
+    const nextRefreshImmune = action.duration === "nextRefresh" && action.content.every((c) => c.type === "immune")
+    if ((action.duration === "nextRefresh") !== (nextRefreshImmune || action.content.every((c) => nextOnly(c) || (c.type === "playerRule" && (c.rule.type === "skipMainStep" || c.rule.type === "skipSteps"))))) {
         log(state, `${sourceName}：この期間と内容の組み合わせは未対応のため発揮しなかった。`)
         return
     }
@@ -1642,8 +1681,12 @@ const placeTimedEffect: ActionHandler<"timedEffect"> = (ctx, action) => {
         placeDestroyedCoresTo(ctx, action)
         return
     }
-    if (action.content.some((c) => c.type === "trashCoreReturnCap")) {
+    if (action.content.some((c) => c.type === "trashCoreReturnCap" || c.type === "trashCoreReturnMinus")) {
         placeTrashCoreReturnCap(ctx, action)
+        return
+    }
+    if (action.content.some((c) => c.type === "lifeLossDeckExcludeGuard")) {
+        placeLifeLossDeckExcludeGuard(ctx, action)
         return
     }
     if (action.content.some((c) => c.type === "triggerSwap")) {
@@ -1684,7 +1727,7 @@ const placeTimedEffect: ActionHandler<"timedEffect"> = (ctx, action) => {
         log(state, `${sourceName}：このバトルの間、${getCard(self.cardId).name}のアタックに対し、相手は可能ならば必ずブロックする。`)
         return
     }
-    if (!action.all && action.target !== "lastTargets" && action.content.some((c) => c.type === "canBlockWhileRested" || c.type === "grantTrigger" || c.type === "untargetableByOpponentMagic" || c.type === "immune" || (c.type === "colorless" && action.side === "own") || (c.type === "noBpCompareDestroy" && action.target !== "self") || (c.type === "blockCost" && action.side === "own"))) {
+    if (!action.all && action.target !== "lastTargets" && action.target !== "event" && action.content.some((c) => c.type === "canBlockWhileRested" || c.type === "grantTrigger" || c.type === "untargetableByOpponentMagic" || c.type === "immune" || (c.type === "colorless" && action.side === "own") || (c.type === "noBpCompareDestroy" && action.target !== "self") || (c.type === "blockCost" && action.side === "own"))) {
         const filter = normalizeFilter(ctx, action)
         if (filter === SELF_REQUIRED) return
         placeOwnOne(ctx, action, filter)

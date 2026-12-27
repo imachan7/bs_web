@@ -116,7 +116,7 @@ function applySpiritMillInterrupt(state: GameState, holderPid: PlayerId, cardId:
     for (const pid of ["p1", "p2"] as PlayerId[]) recordPlayerRule(state, pid, { type: "noDeckMill", by: "any" })
     if (how === "summon") {
         log(state, `${player.name}は相手のデッキ破棄効果の発揮前に${card.name}をコストを支払わずに召喚した。このターンの間、お互いのデッキは破棄されない。`)
-        summonFreeFromHandIndex(state, holderPid, card.name, handIndex)
+        summonFreeFromHandIndex(state, holderPid, card.name, handIndex, undefined, { effectSourceColors: card.colors })
         return
     }
     player.hand.splice(handIndex, 1)

@@ -1,5 +1,7 @@
 // バトル進行・配置系のアクションハンドラ（旧 resolveAction の switch から移設）。
 // 本体は移設元と同一のロジックで、closure ローカルの参照だけを ctx からの分割代入に置き換えている。
+import { COLOR_LABELS } from "../../../../data/constants"
+import { refreshLevelAsOverrides } from "../state/continuous"
 import { placeNexusOnField } from "../nexusZone"
 import { canTakeBattleRole, setBattler } from "../battler"
 import { hasOwnNexusBounceProtection } from "../destroyGate"
@@ -17,7 +19,7 @@ import { finishHandLifeGuardThenPay, tegamotoLifeDamageGuardDecision, withoutGua
 import { SUMMON_ZONE_LABEL, summonFromHandFreeCandidateMatches, summonFreeFromTegamotoIndex, summonZoneCards, summonZones, type SummonZone } from "../summon"
 import { moveSoulCore, normalReserveOf, placeSoulCoreOnSummoned, soulCoreInReserve, soulCoreLeavesField } from "../soulCore"
 import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
-import { summonBurstCardFreeHandler } from "./control"
+import { summonBurstCardFreeHandler } from "./summonFromBurst"
 import { placeDenial, summonDenial } from "../summonGate"
 import { askSummonCores, sourceKeepOf } from "../summonCores"
 import { resolveFunsai } from "../keywords/funsai"
@@ -41,6 +43,8 @@ import { withDesignatedInstanceIds } from "./braveActions"
 import { endBattleNow } from "../battleResolve"
 import { zoneCardCostAs } from "../../../../shared/cost"
 import { interceptActionTaxNegate } from "../actionTaxNegate"
+import { keywordSummonPayRewrite } from "../../../../shared/rules/keywordSummonPayRewrite"
+import { askKeywordSummonPayRewrite } from "../keywords/keywordSummonPayRewrite"
 
 const funsaiOnBlockHandler: ActionHandler<"funsaiOnBlock"> = (ctx) => {
     const { state, owner, self } = ctx
@@ -317,7 +321,8 @@ const lifeCrushHandler: ActionHandler<"lifeCrush"> = (ctx, action) => {
         // 相手のライフのコアをリザーブへ（doTakeLife と同様の処理）。ライフ0以下で勝敗が決まる
         const player = state.players[opp]
         // countCounter指定時はcount×EffectCounterの値を個数として使う（BS08メテオストーム）
-        const baseCount = action.upToChosen ?? (action.countCounter !== undefined ? countedAmount(state, owner, self, action.count ?? 1, action.countCounter, srcType, action.countMax) : action.count)
+        if (action.count === undefined) throw new Error("lifeCrush: declared が未置換のまま解決された")
+        const baseCount = action.upToChosen ?? (action.countCounter !== undefined ? countedAmount(state, owner, self, action.count || 1, action.countCounter, srcType, action.countMax) : action.count)
         const count = action.upToChosen ?? (baseCount > 0 ? baseCount + spiritEffectLifeLossBonus(state, owner, srcType) : 0)
         const finishNoCrush = (): void => {
             if (resolveOpenedWithLifeCrush(ctx)) {
@@ -831,6 +836,21 @@ function summonFromHandFreeHandler(ctx: ActionCtx, rawAction: Extract<EffectActi
         ctx.resolve({ ...action, count: 1 })
         return
     }
+    // BSC33-052-1：【オンステージ】の「コストを支払わずに」を有償に変更できる間は、
+    // 召喚するカードを選ぶ前に変更するか聞く（#2156 回答）。変更側で召喚できる候補が
+    // 無い（払えない・候補が無い）ときは聞かず無償のまま。非対話（AI）は変更しない
+    if (state.interactiveTargets && action.keywordPayRewrite === undefined && !action.payCost && action.summonedBy === "onstage") {
+        const rewrite = keywordSummonPayRewrite(state, owner, "onstage")
+        if (rewrite !== null) {
+            const rewritten = { ...action, keywordPayRewrite: { pay: rewrite.pay } }
+            const hasPaidCandidate = summonZones(action).some((zone) =>
+                summonZoneCards(state, owner, zone).some((cardId) =>
+                    summonFromHandFreeCandidateMatches(state, owner, self, rewritten, cardId, zone),
+                ),
+            )
+            if (hasPaidCandidate && askKeywordSummonPayRewrite(state, owner, self, "onstage", rewritten, { ...action, keywordPayRewrite: "declined" as const })) return
+        }
+    }
         // 老賢樹トレントン／竜戦車アースガルド：自分の手札にある条件（colorFilter一致／
         // sameFamilyAsSelf=selfと系統1つ以上共通）を満たすスピリットカードのうちコスト最大の1枚
         // （同コストは手札の先頭側）を、コストを支払わずに召喚する（プレイヤー選択の決定的簡略化）。
@@ -851,6 +871,8 @@ function summonFromHandFreeHandler(ctx: ActionCtx, rawAction: Extract<EffectActi
         const sourceKeep = sourceKeepOf(self, action.sourceKeepLevel)
         const summonOpts = {
             ...(action.payCost ? { payCost: action.payCost } : {}),
+            // BSC33-052-1：変更したときは書き換えた支払い（固定額1。リザーブとフィールドのコア）で召喚する
+            ...(typeof action.keywordPayRewrite === "object" ? { effectPay: action.keywordPayRewrite.pay } : {}),
             ...(action.payCost && action.fullReduction ? { fullReduction: true as const } : {}),
             ...(action.payCost && action.costPaidAsIfCounter !== undefined ? { paidAsIf: countEffectCounter(state, owner, self, action.costPaidAsIfCounter) } : {}),
             ...(action.skipOnSummon ? { skipOnSummon: action.skipOnSummon } : {}),

@@ -38,6 +38,7 @@ function summonForTakeover(state: GameState, holder: PlayerId, cardId: string, r
     summonFreeFromHandIndex(state, holder, getCard(cardId).name, state.players[holder].hand.indexOf(cardId), undefined, {
         payCost: true,
         summonedBy: "freeEffect",
+        effectSourceColors: getCard(cardId).colors,
         lifeTollChoice: "paid", // ライフの代価は、割り込みの確認文でまとめて聞いている
         takeover: ref,
     })

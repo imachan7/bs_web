@@ -26,8 +26,10 @@ export function reverseHit(a: EffectAction): EffectAction {
         case "discard":
             return a.side === "opponent" ? { ...a, side: "own" } : a
         case "removeCores":
+            if (a.repeatByGrandwalkerPay !== undefined) return a // C-19 の同時繰り返しは陣営を反転しない
             return a.side === undefined || a.side === "opponent" ? { ...a, side: "own" } : a
         case "lifeCrush":
+            if (a.count === undefined) throw new Error("lifeCrush: declared が未置換のまま解決された")
             return { type: "removeCores", side: "own", from: ["life"], to: a.dest, count: a.count, ...(a.countCounter !== undefined ? { countCounter: a.countCounter } : {}) }
         case "bpMinus":
             return { type: "timedEffect", content: [{ type: "bp", amount: -a.amount }], duration: a.scope === "battle" ? "battle" : "turn", side: "own", count: a.count ?? 1 }

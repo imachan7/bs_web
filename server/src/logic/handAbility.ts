@@ -1,16 +1,24 @@
 // 手札から使う効果（kind:"handActivated"・【アクセル】等）。
 // マジックの使用ではないので「マジックを使用したとき」系の誘発は出さず、【氷壁】の対象にもならない（Q999）。
 import { isChangeEntry } from "../../../shared/rules/targetFilter"
+import { KEYWORD_REGISTRY } from "../../../shared/keywords"
 import { noteCoverage } from "../../../shared/coverage"
 import { accelOf } from "../../../shared/rules"
-import type { EffectDef, GameState, PaySource, PlayerId } from "../type"
+import type { EffectAction, EffectDef, GameState, PaySource, PlayerId } from "../type"
 import { getCard, log } from "./GameState"
+import { notifyCardsPutToTrashByEffect } from "./zones/putToTrash"
 import { validateUseHandAbility } from "./handAbilityGate"
 import { markPayConfirmed } from "./actions/pay"
 import { resolveAction } from "./EffectModules"
 import { queueHandReduced } from "./fieldEventTriggers"
 import { runAccelUse } from "./keywords/accelUse"
 import { runChangeUse } from "./keywords/change"
+
+function bindSelfCard(action: EffectAction, cardId: string): EffectAction {
+    if (action.type === "moveCards" && action.onlySelfCard) return { ...action, onlyCardIds: [cardId] }
+    if (action.type === "pay") return { ...action, then: bindSelfCard(action.then, cardId) }
+    return action
+}
 
 export function doUseHandAbility(
     state: GameState,
@@ -45,8 +53,18 @@ export function doUseHandAbility(
         player.hand.splice(handIndex, 1)
         player.trashCards.push(cardId)
         queueHandReduced(state, pid, 1)
+        notifyCardsPutToTrashByEffect(state, pid, [{ cardId, from: "hand" }])
         log(state, `${player.name}は手札の${card.name}を破棄して効果を発動した。`)
         resolveAction(state, pid, null, markPayConfirmed(effect.action), undefined, card.colors, "spirit", undefined, undefined, cardId)
+        if (effect.timing === "flash") passFlash(state, pid)
+        return null
+    }
+
+    if ("present" in effect.cost) {
+        const kw = effect.keyword !== undefined ? `【${KEYWORD_REGISTRY[effect.keyword].label}】` : "効果"
+        log(state, `${player.name}は手札の${card.name}を提示し、${kw}を発揮した。`)
+        const action = markPayConfirmed(bindSelfCard(effect.action, cardId))
+        resolveAction(state, pid, null, action, undefined, card.colors, "spirit", undefined, undefined, cardId)
         if (effect.timing === "flash") passFlash(state, pid)
         return null
     }

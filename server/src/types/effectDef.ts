@@ -5,11 +5,13 @@ import type {
 } from "../type"
 import type { EffectDefTrigger } from "./effectDefTrigger"
 import type { EffectDefContinuous } from "./effectDefContinuous"
+import type { EffectDefSymbol } from "./effectDefSymbol"
 import type { EffectDefCost } from "./effectDefCost"
 import type { SoulCoreZoneCond } from "./soulCoreCond"
 import type { KourinOnto, KourinOntoGrant, KourinSoulPrinted, KourinTargetCostAs } from "./kourin"
 export type { EffectDefCost } from "./effectDefCost"
 export type { EffectDefContinuous } from "./effectDefContinuous"
+export type { EffectDefSymbol } from "./effectDefSymbol"
 export type { EffectDefTrigger } from "./effectDefTrigger"
 
 export type ActivatedCondition =
@@ -45,6 +47,7 @@ export type FlashSummonCondition = {
 export type EffectDef =
     | EffectDefTrigger
     | EffectDefContinuous
+    | EffectDefSymbol
     | EffectDefCost
     | {
           id: string
@@ -91,9 +94,10 @@ export type EffectDef =
       }
     | {
           id: string
-          kind: "burstSetImmunity" // セットしているこのカードが効果を受けない（BS43-071 Q7010〜Q7016・BS44-012 Q7167〜Q7172。S2）。判定は shared/rules/level.ts の isBurstSetImmune
+          kind: "burstSetImmunity" // セットしているこのカードが効果を受けない（BS43-071 Q7010〜Q7016・BS44-012 Q7167〜Q7172・BS46-10thX01。S2・G46-17）。判定は shared/rules/level.ts の isBurstSetImmune
           from: "any" | "opponent" // 必須。"any"＝一切の効果（BS43-071）、"opponent"＝相手の効果（BS44-012 等）
           condition?: CardPick // 省略時は無条件。指定時は自分のトラッシュに条件に合うカードがある間だけ有効（Q7171：参照のみのため trashFrozen 中も有効）
+          grandwalkers?: GrandwalkerPick // 指定時は条件に合う創界神ネクサスがある間だけ有効（G46-17・BS46-10thX01）
       }
     | {
           id: string
@@ -133,7 +137,7 @@ export type EffectDef =
           timing: "flash" | "main" | "onOpponentMagicUse" // main＝自分のメインステップ・バトル外／onOpponentMagicUse＝相手がマジックを使用した効果発揮前の割り込み（BS37-X03）
           phase?: Phase // 指定時、このステップ中のみ使用できる
           turn?: "own" | "opponent" | "both" // 指定時、そのターン中のみ使用できる（省略時は制限なし）
-          cost: { discardSelf: true } | { pay: number; reduction: SymbolMark[] } // pay＝【アクセル：コストN(軽減)】のNと軽減（神シンボル "god" も含む）
+          cost: { discardSelf: true } | { pay: number; reduction: SymbolMark[] } | { present: true } // pay＝【アクセル：コストN(軽減)】のNと軽減（神シンボル "god" も含む）／present＝手札のこのカードを提示して手札に残したまま解決（【アーマー進化】・【ジョグレス進化】）
           alsoFromTrash?: true // トラッシュからでも使用できる（BS42-XX01-1）
           asSpiritEffect?: true // resolveActionにsrcColors=このカードの色／srcType="spirit"を渡す印
           action: EffectAction
@@ -229,16 +233,18 @@ export type EffectDef =
       }
     | {
           id: string
-          kind: "kourin" // 《煌臨》：手札にあるこのカードを、条件に合う自分のスピリット／アルティメットに同じ状態で重ねる（KOURIN.md §4.5。soul・onto・filter・window は全部必須で、省略時の既定は無い）
+          kind: "kourin" // 《煌臨》／《神煌臨》：手札にあるこのカードを、条件に合う自分のスピリット／アルティメットに同じ状態で重ねる（KOURIN.md §4.5。kourinKind・soul・onto・filter・window は全部必須で、省略時の既定は無い）
           levels: null
+          kourinKind: "normal" | { type: "god"; coreTo: "ownSpirit" | "anySpirit" } // "normal"＝《煌臨》、{ type:"god", coreTo }＝《神煌臨》（自分の創界神ネクサスのコア1個をスピリットに置くことでも重ねられる。BS46-X01 は自他不問 anySpirit、BS46-X05 は自分のみ ownSpirit）
           soul: KourinSoulPrinted // [ソウルコア]の払い方（トラッシュに置く／ゲームから除外する）
           onto: KourinOnto // 重ねる先の種類。filter.kinds で重ねる先を決める書き方はしない
           filter: TargetFilter // 条件（色・系統・コスト等）
           window:
               | { phase: Phase | "any"; turn: "own" | "opponent" | "both"; timing: "flash" | "stepStart" }
               | { phase: "main"; turn: "own"; timing: "main" } // timing はフラッシュ／ステップ開始時（BS43-010）／メイン（P17-06）。phase:"any"＝ステップを問わない（『自分のターン』BS43-X01）。省略しない（#2007 u08）
+          from: ("hand" | "tegamoto" | "trash")[] // どの領域から《煌臨》できるか（必須。通常 ["hand"]、手元可 ["hand", "tegamoto"]、トラッシュ可 ["hand", "trash"]）
           soulWhen?: { onto: ResolvedTargetFilter; soul: "keep" } // 指定条件の重ね先に《煌臨》するとき[ソウルコア]をトラッシュに置かずに重ねられる（SD41-007-2）
-          alsoFromTegamoto?: true // 手元からでも《煌臨》できる（F-R6。BS42-013-2）
+          ignoreConditionOnto?: TargetFilter // F47-1（BS47-012）：対象がこの絞り込みに合うとき、条件（filter）を無視して《煌臨》できる（種類・[ソウルコア]・タイミング・制限は残る。KOURIN.md §4.3）
           requireSummonCondition?: true // 【召喚/煌臨条件】：カードの summonCondition を《煌臨》の条件にも使う。召喚条件を無視する効果は煌臨には効かない（CB04-XX01）
       }
     | {

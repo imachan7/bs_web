@@ -27,6 +27,8 @@ export interface GameState {
     endAttackStepActorPid?: PlayerId // S4：endAttackStepAfterBattle を立てたプレイヤー。forceEndTurnIfFlagged で attackStepEndBlockedByEffect を判定するために持つ（Q7506）
     consecutiveAttackPending?: { pid: PlayerId; instanceId: string } // バトル終了後に続けてアタックする予約。settleAfterResolution が forceEndTurnIfFlagged の直後に読む（Q20593・Q20596）
     extraStepAfterAttackUsed?: true // BS15-X04 Lv2 をこのターンに使った（ターン終了でリセット）
+    extraDrawStepDoneThisTurn?: true // F47-8（BS47-038）：このターンに追加ドローステップを行った（1回限り・再発しない。ターン終了でリセット）
+    attackStepSeq?: number // F47-14（BS47-081）：アタックステップ開始ごとにインクリメントする通し番号（追加アタックステップを区別）
     extraMainStep?: true // BS15-X04 Lv2 で行っている追加のメインステップ中。アタックステップへは進めず、ターン終了でエンドステップへ（ターン終了でリセット）
     secondMainStep?: true // 第2メインステップ中（アタックステップの後にもう一度行うメインステップ。先攻1ターン目を除く全ターンに存在。2026-10-06）。アタックステップへは進めず、ターン終了でエンドステップへ（ターン終了でリセット）
     skipMainStepNow?: true // リフレッシュステップで skipMainStep を使い切った＝このターンのメインステップ区間を飛ばす（区間が消費する）
@@ -63,7 +65,7 @@ export interface GameState {
     lastBattleDestroyedCardId?: string // トラッシュから探す用（インスタンスは破壊後に消える）
     lastBattleDestroyedInstanceId?: string // 直前のバトル解決でBP比較により破壊された側の instanceId
     // （action:"battleLoserCoresToVoid" が読む。破壊待機中＝コアがまだ乗っている間に呼ぶ前提。BS10-065 ヘッジボルグ）
-    revealedCards?: { pid: PlayerId; cardIds: string[]; fromHand?: true; declaredSummons?: { index: number; exhausted?: true }[]; openedKeyword?: Keyword; withLifeCrushDone?: true } // 「デッキを上からN枚オープンする」の公開ゾーン（両者に見える一時領域）。declaredSummons は特定カード名の効果でオープン時に召喚宣言した位置（BS38-002・006。Q6095）。openedKeyword／withLifeCrushDone は効果名部分一致の openedBy（F23。BS40-005）をライフ減少と同時に解決するための控え
+    revealedCards?: { pid: PlayerId; cardIds: string[]; fromHand?: true; declaredSummons?: { index: number; exhausted?: true }[]; openedKeyword?: Keyword; withLifeCrushDone?: true; openedByGrandwalkerSkill?: { ownerPid: PlayerId; name: string } } // 「デッキを上からN枚オープンする」の公開ゾーン（両者に見える一時領域）。declaredSummons は特定カード名の効果でオープン時に召喚宣言した位置（BS38-002・006。Q6095）。openedKeyword／withLifeCrushDone は効果名部分一致の openedBy（F23。BS40-005）をライフ減少と同時に解決するための控え。openedByGrandwalkerSkill は創界神ネクサスの【神技】によるオープン（G47-4・G47-6）
     // deckReveal が積み、手札に加える／デッキの下に戻す処理が終わったら消す。cardZone:"reveal" の選択元になる
     // 「手札1枚を破棄することで、その効果を受けない」（BS08竜騎集う円卓Lv2）の答え。
     // **1回の対象化につき1つ**だけ立ち、resume を解決し終えたら消える。
@@ -94,7 +96,7 @@ export interface GameState {
     // （fieldEvent.sourceColorFilter）。ドローステップのドローやコアステップのコア置きのような
     // **効果によらない**動きでは undefined のままなので、それだけで「効果によるものか」を区別できる。
     // 詳細は docs/design/EFFECT_SOURCE_CONTEXT.md
-    currentEffectSource?: { effectId?: string; effectDefId?: string; pid: PlayerId; type?: CardType; extraSourceTypes?: CardType[]; colors?: Color[]; instanceId?: string; cardId?: string; burst?: true; usedVia?: string; paidWithSoulCore?: true; soulCoreAtLeave?: true; treatOwnLifeAs?: number; burstTrackId?: string; magicSlot?: MagicSlot } // burst：バースト効果そのものを解決している間だけ立つ（バースト効果で召喚されたスピリット自身の効果には引き継がない。EFFECT_GATE.md §4 2b）。instanceIdはresolveActionのself（発生源インスタンス）が確定しているときだけ載る（BS15共通器：BS15-042オリンピアの天使アラトロンLv2「そのスピリットを相手のデッキの下に戻す」＝デッキ破棄を起こしたスピリット自身を特定するために使う）
+    currentEffectSource?: { effectId?: string; effectDefId?: string; pid: PlayerId; type?: CardType; extraSourceTypes?: CardType[]; colors?: Color[]; families?: string[]; instanceId?: string; cardId?: string; burst?: true; usedVia?: string; paidWithSoulCore?: true; soulCoreAtLeave?: true; treatOwnLifeAs?: number; burstTrackId?: string; magicSlot?: MagicSlot; fromGrandwalkerSkill?: string } // burst：バースト効果そのものを解決している間だけ立つ（バースト効果で召喚されたスピリット自身の効果には引き継がない。EFFECT_GATE.md §4 2b）。instanceIdはresolveActionのself（発生源インスタンス）が確定しているときだけ載る（BS15共通器：BS15-042オリンピアの天使アラトロンLv2「そのスピリットを相手のデッキの下に戻す」＝デッキ破棄を起こしたスピリット自身を特定するために使う）
     // 直近の coresGainedFromVoid で増えたコアの置き場所（voidGainedCores が読む）。同じ効果で両陣営に増えたときは後のもの
     lastCoresGained?: { gainerPid: PlayerId; places: { where: "reserve" | "life" | "instance"; instanceId?: string; n: number }[] }
     // 選択待ち・再開フレームから再開した直後の解決だけが読む。バースト効果の文脈を resolveAction に戻すための橋
@@ -137,7 +139,7 @@ export interface GameState {
     // （perDestroyed指定の効果は対象外。公式Q&A Q22359。docs/design/TIMING_CHART.md）。
     // 中断・入れ子の破壊に備え、destroyTargetsBatch/resumeDestroyBatch が退避・復元する
     // pickMany：`${発生源instanceId}:${effectId}` → グループの先頭で持ち主が選んだ「戻す体」（空配列＝戻さない）
-    destroyGroup?: { id: string; memberIds: string[]; used: string[]; familiesByPid: Partial<Record<PlayerId, string[]>>; pickMany?: Record<string, string[]>; deferred?: { pid: PlayerId; instanceId: string }[]; recordScope?: string }
+    destroyGroup?: { id: string; memberIds: string[]; used: string[]; familiesByPid: Partial<Record<PlayerId, string[]>>; pickMany?: Record<string, string[]>; deferred?: { pid: PlayerId; instanceId: string }[]; recordScope?: string; partialVoidBatchUsed?: number }
     // 発動を宣言して、まだ適用していないバースト（keywords/burst.ts の applyDeclaredBursts が、以降に解決する効果が無くなってから適用する）
     declaredBursts?: DeclaredBurst[]
     // 破壊後バースト（kind:"burst".event:"ownSpiritDestroyed"）が発火を待つ列。
@@ -250,6 +252,7 @@ export interface GameState {
     magicUsedThisTurn: Record<PlayerId, number> // このターンに各プレイヤーがマジックを使用した回数（ターン終了でリセット。magicRestriction:"oncePerTurnAll"用。作戦参謀フォクシン）
     accelUsedThisTurn: Record<PlayerId, number> // このターンに各プレイヤーが手札の【アクセル】を使用した回数（ターン終了でリセット。F15。BS40-064）
     coreGainCountThisTurn: Record<PlayerId, number> // このターンに各プレイヤーが相手の発生源の coreGainCap の対象となる配置で置いたコアの累計（サーバー内部のみ）
+    coreGainCountByEffect: Record<string, number> // このターンに1つの効果解決（effectId×プレイヤー）ごとに coreGainCap(perEffect) の対象となる配置で置いたコアの累計（サーバー内部のみ。BS47-095）
     millCountThisTurn: Record<PlayerId, number> // このターンに各プレイヤーが相手の効果でデッキを破棄された累計枚数（ターン終了でリセット。globalConstraint "millCap" の perTurn用。BS04侵されざる聖域Lv2。隠匿情報を含まないがGameViewには含めない＝サーバー内部のみで判定に使う）
     millCountThisTurnBrave?: Record<PlayerId, number> // millCountThisTurn のうちブレイヴの効果によるもの（millCap の sourceTypes 用）
     millCountThisTurnMutual: Record<PlayerId, number> // 器AM：このターンに各プレイヤーが**誰の効果であっても**デッキを破棄された累計枚数（ターン終了でリセット。globalConstraint "millCap" の mutual用。millCountThisTurnとは別集計＝相手効果限定の既存カードを巻き込まない。BS13-026キグナ・スワンMk-II）
@@ -268,6 +271,7 @@ export interface GameState {
     lastVanished?: Record<string, string[]> // 枠ごとの、直前の removeCores の解決で維持コア割れ（消滅待機）になった個体の instanceId（logic/record.ts。filter.lastVanished と EffectCounter {lastVanished} が読む）
     lastEmptiedSpirits?: Record<string, number> // 枠ごとの、直前の removeCores の解決でコアが0個になった体数（logic/record.ts。EffectCounter "lastEmptiedSpirits" が読む）
     lastMovedSoulCoreToTrash?: Record<string, boolean> // 枠ごとの、直前の removeCores の解決で[ソウルコア]をトラッシュに置いたか（logic/record.ts。IfCond.lastMovedSoulCoreToTrash が読む。BSC25-020）
+    lastRevealedAddedToHand?: Record<string, boolean> // 枠ごとの、直前の revealOpen でオープンしたカードが手札に加わったか（openedBy 経由も含む。logic/record.ts。IfCond.revealedAddedToHand が読む。BS47【星読】Q7548）
     lastNexusCost?: Record<string, number> // 枠ごとの、直前に破壊した自分のネクサスの印刷コスト（logic/record.ts。ほかの破壊が lastMoved を書き換えても残る）
     lastDestroyedCount?: Record<string, number> // 枠ごとの直前の破壊で実際に破壊できた体数（logic/record.ts）
     lastDestroyedSymbols?: Record<string, number> // 枠ごとの直前の破壊で実際に破壊できた個体のシンボル数合計（logic/record.ts）
@@ -292,4 +296,9 @@ export interface GameState {
     lastMagicCast?: { pid: PlayerId; cardId: string; timing: "main" | "flash"; targetInstanceId?: string } // 直前にプレイヤー自身が手札/手元から使用したマジック（doCastMagic・castMagicFromTrashByColorが記録。action:"magicMirrorRepeat"が参照する。**フラッシュタイミングが閉じた時点**でクリアされ、それより前の使用は対象にならない＝フラッシュ①で使われたマジックをフラッシュ②で写すことはできない。バトル終了時（clearBattle）にもクリアする。BS08マジックミラー）
     magicUsedVia?: string // いま解決中のマジックの使用経路（"majutsu"=【魔述】による無償使用。resolveMagicが書き、action "if" の magicUsedVia 条件が読む。通常の使用はundefinedで上書きされる）
     kidoBurstRemovedCounts?: Record<string, number> // 起導で発動したバースト効果で消滅/破壊が確定した相手スピリット数（trackId -> 体数。then 解決後に消す。BSC21-X01-2）
+    mirrorOpponentSteps?: Partial<Record<PlayerId, { core: boolean; draw: boolean; refresh: boolean }>> // G47-22（BS47-X04）：次の相手のコア/ドロー/リフレッシュステップに自分も同じステップを行う予約
+    extraAttackStepAfterStartPending?: true // G47-25（BS47-X08）：スタートステップ終了後に追加でアタックステップを1回だけ行う予約
+    afterAttackResumeCore?: true // G47-25（BS47-X08）：スタートステップ直後の追加アタックステップを終えたらコアステップへ戻る印
+    startStepEndPending?: true // スタートステップ開始時誘発で選択待ちになったとき、再開後にスタートステップ終了時誘発を走らせる印
+    handUseNegateDeclined?: { pid: PlayerId; cardId: string; label: string } // G47-26（BS47-X09）：ライフ減少ガードの手札効果への無効化確認を断った直後の再入用
 }

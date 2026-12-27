@@ -411,6 +411,8 @@
       {
         "id": "SD38-006-e1",
         "kind": "kourin",
+        "from": ["hand"],
+        "kourinKind": "normal",
         "levels": null,
         "soul": "trash",
         "onto": "spirit",
@@ -595,6 +597,8 @@
       {
         "id": "SD38-008-e1",
         "kind": "kourin",
+        "from": ["hand"],
+        "kourinKind": "normal",
         "levels": null,
         "soul": "trash",
         "onto": "spirit",
@@ -809,6 +813,8 @@
       {
         "id": "SD38-010-e1",
         "kind": "kourin",
+        "from": ["hand"],
+        "kourinKind": "normal",
         "levels": null,
         "soul": "trash",
         "onto": "spirit",
@@ -1190,6 +1196,8 @@
       {
         "id": "SD38-X01-e1",
         "kind": "kourin",
+        "from": ["hand"],
+        "kourinKind": "normal",
         "levels": null,
         "soul": "trash",
         "onto": "spirit",

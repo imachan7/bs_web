@@ -351,6 +351,12 @@ export function hasGlobalConstraint(
     return false
 }
 
+// globalConstraint "noCoresToGrandwalker"（G47-12・BS47-055）：お互い、創界神ネクサスにコアを置けない状態か。
+// 回復状態・メインステップ・Lv等の条件はすべてエントリ直下の condition/phase/turn/levels で判定する
+export function grandwalkerCorePlacementBlocked(board: Board): boolean {
+    return hasGlobalConstraint(board, "noCoresToGrandwalker", (effect, sourcePid) => globalConstraintWindowOpen(board, effect, sourcePid))
+}
+
 // globalConstraint "noOwnBurstDiscard"（BS33-041・P16-15）：pid のバーストが破棄されない状態か。
 // 破棄アクション（discardBurstOf）だけでなく、自分で上書きセットする経路も同じ判定で止める（Q17994）
 export function ownBurstDiscardBlocked(board: Board, pid: PlayerId): boolean {
@@ -1374,8 +1380,39 @@ export function tegamotoCardsBanned(board: Board, pid: PlayerId, cardId?: string
     return null
 }
 
-// useWindow:"beforeBlock" のマジックを、いまの場面で使えるか。使えないなら理由
+// kind:"castRestriction" の使用時間帯制限（F47-35：BSC32-010・BSC32-040 等）。手札使用・効果使用のどちらからも呼ぶ
+export function magicCastRestrictionDenial(board: Board, pid: PlayerId, cardId: string): string | null {
+    for (const e of card(cardId).effects) {
+        if (e.kind !== "castRestriction") continue
+        if (e.notInMainStep && board.phase === "main") {
+            noteCoverage(e, "castRestriction")
+            return "このカードはメインステップでは使用できない"
+        }
+        if (e.usablePhaseTurn !== undefined) {
+            const pt = e.usablePhaseTurn
+            const turnOk = pt.turn === "both" || (pt.turn === "own" ? board.turnPlayer === pid : board.turnPlayer !== pid)
+            if (board.phase !== pt.phase || !turnOk) {
+                noteCoverage(e, "castRestriction")
+                return "このマジックはいまのステップでは使用できません"
+            }
+        }
+    }
+    return null
+}
+
+// 「本来のコストを支払わなければ使用できない」（F47-35：BSC32-010・BSC32-040）。無償化・ソウルコア1個支払い・効果による無償使用を止める（通常の軽減は可）
+export function magicMustPayOriginalCost(cardData: { effects: readonly { kind: string; mustPayOriginalCost?: true }[] }): boolean {
+    return cardData.effects.some((e) => {
+        if (e.kind !== "castRestriction" || e.mustPayOriginalCost !== true) return false
+        noteCoverage(e, "castRestriction")
+        return true
+    })
+}
+
+// useWindow:"beforeBlock" および castRestriction のマジックを、いまの場面で使えるか。使えないなら理由
 export function magicUseWindowDenial(board: Board, pid: PlayerId, cardId: string, useTiming: "main" | "flash"): string | null {
+    const castDenial = magicCastRestrictionDenial(board, pid, cardId)
+    if (castDenial !== null) return castDenial
     const entries = card(cardId).effects.filter((e) => e.kind === "magic" && e.timing === useTiming)
     if (entries.length === 0 || !entries.every((e) => e.kind === "magic" && e.useWindow === "beforeBlock")) return null
     const attackerId = board.battle?.attackerInstanceId

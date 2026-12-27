@@ -23,6 +23,7 @@ import { effectStoppedFor, entryActive } from "../../../../shared/rules/effectSt
 import { bindEventTargets, fireFieldEventTriggers, notifyHandGained, queueHandReduced } from "../fieldEventTriggers"
 import { opponentBurstActivatedHandItems, ownBurstActivatedHandItems } from "../handFreeSummon"
 import { cardIsType, onlyUsableDenial, burstActivationForbidden, effectSources, hasGlobalConstraint, isMagicCard, matchesTarget, timedAllFlashLocked, timedContentsFor, timedPlayerRules, timedRecordsFor, trashCardEffectsDisabled } from "../../../../shared/rules"
+import { globalConstraintsOf } from "../../../../shared/rules/summonGate"
 import { takeFromTrash } from "../zones/trash"
 import { effectiveCost, magicEffectiveColors, oncePerTurnMagicLimitReached } from "../../../../shared/cost"
 import { recordMagicBurstUsed } from "../record"
@@ -306,12 +307,30 @@ function tryBurstMagicFreeOrThenPay(
     })
 }
 
-// noBurstEffectForPid・oncePerTurnAll(countsBurst:true)：効果の解決だけを飛ばす。宣言は成立済みなのでカードはトラッシュへ行き、発動後の誘発も起きる
+// noBurstEffectForPid・oncePerTurnAll(countsBurst:true)・globalConstraint "noBurstEffect"：効果の解決だけを飛ばす。宣言は成立済みなのでカードはトラッシュへ行き、発動後の誘発も起きる（Q19545-Q19547）
 export function burstEffectBlocked(state: GameState, pid: PlayerId, cardId: string): boolean {
     const card = getCard(cardId)
-    const hit =
+    let hit =
         timedPlayerRules(state, pid).some((r) => r.type === "noBurstEffectForPid" && (r.cost === undefined || (card.cost >= r.cost.min && card.cost <= r.cost.max))) ||
         (isMagicCard(card, "revealed", state, pid) && oncePerTurnMagicLimitReached(state, pid, "magicBurst"))
+    if (!hit) {
+        const opp = opponentOf(pid)
+        for (const { effect, inst: source } of globalConstraintsOf(state, opp, "noBurstEffect", true)) {
+            const gc = effect.constraint
+            if (gc.type !== "noBurstEffect") continue
+            if (card.cost < gc.cost.min || card.cost > gc.cost.max) continue
+            if (gc.whileOwnBattler !== undefined) {
+                const battle = state.battle
+                if (!battle) continue
+                const battleIds = new Set([battle.attackerInstanceId, ...(battle.blockerInstanceId !== undefined ? [battle.blockerInstanceId] : []), ...(battle.coBlockerInstanceId !== undefined ? [battle.coBlockerInstanceId] : [])])
+                const matched = battlers(state.players[opp]).some((b) => battleIds.has(b.instanceId) && matchesTarget(state, opp, b, gc.whileOwnBattler!, source.instanceId))
+                if (!matched) continue
+            }
+            noteCoverage(effect, "globalConstraint")
+            hit = true
+            break
+        }
+    }
     if (hit) log(state, `${card.name}：効果によりバースト効果を発揮できなかった。`)
     return hit
 }
@@ -392,6 +411,7 @@ function returnTrashOnOwnBurstActivated(state: GameState, pid: PlayerId, trashBe
         const card = getCard(cardId)
         const hit = card.effects.find((e) => e.kind === "trashReturnOnOwnBurstActivated")
         if (!hit) continue
+        if (handGainDenial(state, { pid, from: "trash", cause: "effect" })) continue
         noteCoverage(hit, "trashReturnOnOwnBurstActivated")
         if (takeFromTrash(state, pid, i, { effectOf: pid }) === null) continue
         player.hand.push(cardId)

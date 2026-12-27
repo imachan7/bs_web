@@ -5,15 +5,18 @@ import type { ActionRegistry } from "./types"
 import { magicMirrorRepeatHandler, resumeMagicAfterEffectsHandler, resumeMagicEntryHandler } from "../magic/resolve"
 import { finishMagicUseHandler } from "../magic/inUse"
 import { zeroCounterWindowHandler } from "../zeroCounter"
+import { resolveBurstSetSummonHandler } from "../burstSetSummon"
 import { endCurrentStepHandler, endCurrentStepTransitionHandler } from "../stepEnd"
 import { useMagicCardHandler } from "../magic/effectUse"
 import { resolveSoulCoreTrashedAfterEffectHandler } from "../handFreeSummon"
 import { onHandDiscardedByOpponentEffectInternalHandler } from "../handDiscardedAction"
+import { onSelfPutToTrashByEffectInternalHandler } from "../zones/putToTrash"
 import { stackFromHandOnOwnKourinInternalHandler } from "../keywords/kourinHandStack"
 import { offerDeckBottomToTegamotoHandler } from "../zones/deckBottomToTegamoto"
+import { grandwalkerSkillOpenSummonHandler } from "../grandwalkerSkillOpenSummon"
 import { handSwapWithFieldInternalHandler, swapSelfWithZoneHandler, swapSelfWithZoneInternalHandler, swapWithHandInternalHandler } from "../handSwap"
 import { applyAttackLifeDamageGuardInternalHandler, applyAttackLifeDamageInternalHandler } from "../battleResolve"
-import { handLifeGuardThenPayHandler } from "../tegamotoLifeGuard"
+import { handLifeGuardThenPayHandler, lifeGuardPlaceSelfOnFieldHandler } from "../tegamotoLifeGuard"
 import { resolveCoreStepReplaceHandler } from "../coreStepControl"
 import { kourinOriginRedirectSummonInternalHandler } from "../kagemusha"
 import { millInterruptHandlers } from "../millInterrupt"
@@ -77,9 +80,11 @@ import oracle from "../grandwalker/oracle"
 import keywordResolved from "../keywords/keywordResolved"
 import accel from "../keywords/accel"
 import accelUse from "../keywords/accelUse"
+import revealedAccel from "../keywords/revealedAccel"
 import change from "../keywords/change"
 import keywordRepeat from "../keywords/keywordRepeat"
 import onstage from "../keywords/onstage"
+import keywordSummonPayRewrite from "../keywords/keywordSummonPayRewrite"
 import ikkidachi from "../keywords/ikkidachi"
 import tosshin from "../keywords/tosshin"
 import godatsu from "../keywords/godatsu"
@@ -101,6 +106,7 @@ import moveCoresFromSpirit from "./moveCoresFromSpirit"
 import gainTegamotoImajinSide from "./gainTegamotoImajinSide"
 import lifeTollResume from "./lifeTollResume"
 import voidCoreEffectRepeat from "../voidCoreEffectRepeat"
+import mirrorSteps from "./mirrorSteps"
 
 const ACTION_HANDLERS: ActionRegistry = {
     ...voidCoreEffectRepeat,
@@ -127,6 +133,7 @@ const ACTION_HANDLERS: ActionRegistry = {
     ...loseGame,
     ...gameRestart,
     settleDerived: settleDerivedHandler,
+    resolveBurstSetSummon: resolveBurstSetSummonHandler,
     magicMirrorRepeat: magicMirrorRepeatHandler,
     resumeMagicEntry: resumeMagicEntryHandler,
     resumeMagicAfterEffects: resumeMagicAfterEffectsHandler,
@@ -175,9 +182,11 @@ const ACTION_HANDLERS: ActionRegistry = {
     ...keywordResolved,
     ...accel,
     ...accelUse,
+    ...revealedAccel,
     ...change,
     ...keywordRepeat,
     ...onstage,
+    ...keywordSummonPayRewrite,
     ...ikkidachi,
     ...tosshin,
     ...godatsu,
@@ -203,12 +212,16 @@ const ACTION_HANDLERS: ActionRegistry = {
     swapSelfWithZone: swapSelfWithZoneHandler,
     swapSelfWithZoneInternal: swapSelfWithZoneInternalHandler,
     handLifeGuardThenPay: handLifeGuardThenPayHandler,
+    lifeGuardPlaceSelfOnField: lifeGuardPlaceSelfOnFieldHandler,
     resolveCoreStepReplace: resolveCoreStepReplaceHandler,
     kourinOriginRedirectSummonInternal: kourinOriginRedirectSummonInternalHandler,
     onHandDiscardedByOpponentEffectInternal: onHandDiscardedByOpponentEffectInternalHandler,
+    onSelfPutToTrashByEffectInternal: onSelfPutToTrashByEffectInternalHandler,
     stackFromHandOnOwnKourinInternal: stackFromHandOnOwnKourinInternalHandler,
     offerDeckBottomToTegamoto: offerDeckBottomToTegamotoHandler,
+    grandwalkerSkillOpenSummon: grandwalkerSkillOpenSummonHandler,
     ...millInterruptHandlers,
+    ...mirrorSteps,
 }
 
 export default ACTION_HANDLERS

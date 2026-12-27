@@ -1,0 +1,104 @@
+[
+  {
+    "cardId": "BSC33-052",
+    "name": "詩姫学園カードゲーム部 ～冬～",
+    "type": "nexus",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 1,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2\n自分の【オンステージ】/【フレンド】に書かれた「コストを支払わずに」を「1コスト支払って」に変更できる。\nLv2\nフラッシュ『お互いのアタックステップ』\n自分の手札にある系統：「制服」を持つスピリットカード1枚をデッキの下に戻すことで、このターンの間、相手のスピリット1体をBP-4000する。\nこの効果でBP0になったスピリットを破壊する。",
+    "nexusKind": "normal",
+    "effects": [
+      {
+        "id": "BSC33-052-e1",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2
+        ],
+        "constraint": {
+          "type": "keywordSummonPayRewrite",
+          "keywords": [
+            "onstage",
+            "friend"
+          ],
+          "pay": {
+            "fixed": 1
+          }
+        }
+      },
+      {
+        "id": "BSC33-052-e2",
+        "kind": "activated",
+        "timing": "flash",
+        "levels": [
+          2
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveCards",
+            "from": "hand",
+            "dest": "deckBottom",
+            "count": 1,
+            "pick": {
+              "cardType": "spirit",
+              "family": "制服"
+            }
+          },
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "bpMinus",
+                "amount": 4000,
+                "count": 1,
+                "filter": {
+                  "kinds": [
+                    "spirit"
+                  ]
+                },
+                "onlyRecordNewlyZero": true
+              },
+              {
+                "type": "destroy",
+                "count": 1,
+                "filter": {
+                  "lastTarget": true
+                }
+              }
+            ]
+          }
+        }
+      }
+    ]
+  }
+]

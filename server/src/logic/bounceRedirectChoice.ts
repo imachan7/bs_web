@@ -3,6 +3,7 @@
 // 順番選択は既存の bounceRedirectOrder に委ねる
 import { effectSources, instColors } from "../../../shared/rules"
 import { entryActive } from "../../../shared/rules/effectStop"
+import { isGrandwalkerSkillEffect } from "../../../shared/rules/grandwalker"
 import { noteCoverage } from "../../../shared/coverage"
 import type { CardInstance, GameState, PendingChoice, PlayerId, ResumeFrame } from "../type"
 import { currentLevel, findBattler, findNexus, getCard, log, pushResumeFrames, suspend } from "./GameState"
@@ -11,13 +12,16 @@ import { resolveAction } from "./EffectModules"
 
 const PIDS: PlayerId[] = ["p1", "p2"]
 
-function labelOfDest(to: "deckTop" | "deckBottom"): string {
-    return to === "deckTop" ? "デッキの上に戻す" : "デッキの下に戻す"
+function labelOfDest(to: "deckTop" | "deckBottom" | "excluded"): string {
+    if (to === "deckTop") return "デッキの上に戻す"
+    if (to === "deckBottom") return "デッキの下に戻す"
+    return "ゲームから除外する"
 }
 
-function destOfLabel(option: string): "deckTop" | "deckBottom" | null {
+function destOfLabel(option: string): "deckTop" | "deckBottom" | "excluded" | null {
     if (option === "デッキの上に戻す") return "deckTop"
     if (option === "デッキの下に戻す") return "deckBottom"
+    if (option === "ゲームから除外する") return "excluded"
     return null
 }
 
@@ -55,6 +59,7 @@ export function suspendBounceRedirectChoiceIfNeeded(
                     if (w?.kind !== "return" || w.to !== "hand" || w.bounceRedirectAsked === true) return false
                     if (c.subjectSide === "opponent" && ownerPid === pid) return false
                     if (c.byEffectOf === "own" && w.sourcePid !== pid) return false
+                    if (c.byOwnGrandwalkerSkill !== undefined && (w.sourcePid !== pid || !isGrandwalkerSkillEffect(w.sourceCardId, w.sourceEffectDefId, c.byOwnGrandwalkerSkill))) return false
                     const t = getCard(inst.cardId).type
                     return t === "spirit" || t === "ultimate" ? kinds.includes(t) : false
                 })
@@ -148,7 +153,7 @@ export function applyBounceRedirectChoice(
             }
         }
     }
-    log(state, `${srcCard.name}：手札に戻るスピリットをデッキの${dest === "deckTop" ? "上" : "下"}に振り替えた。`)
+    log(state, `${srcCard.name}：手札に戻るスピリットを${dest === "excluded" ? "ゲームから除外する" : `デッキの${dest === "deckTop" ? "上" : "下"}に`}振り替えた。`)
     if (info.cost !== undefined) {
         const payCost = info.cost.type === "moveSoulCore" ? { ...info.cost, asPayment: true as const } : info.cost
         resolveAction(state, info.pid, source, payCost)

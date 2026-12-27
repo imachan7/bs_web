@@ -177,6 +177,7 @@
    {
     "id": "BS28-003-e1",
     "kind": "trashReturnOnNameSummoned",
+    "on": ["summoned"],
     "levels": null,
     "family": [
      "極竜",
@@ -3729,6 +3730,7 @@
    {
     "id": "BS28-046-e1",
     "kind": "trashReturnOnNameSummoned",
+    "on": ["summoned"],
     "levels": null,
     "family": [
      "新生"

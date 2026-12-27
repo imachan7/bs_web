@@ -1688,6 +1688,7 @@
       {
         "id": "BSC31-017-e1",
         "kind": "trashReturnOnNameSummoned",
+        "on": ["summoned"],
         "levels": null,
         "team": "ダブルビビッド",
         "paidCostOnly": true
@@ -4646,6 +4647,8 @@
     "effects": [
       {
         "kind": "kourin",
+        "from": ["hand"],
+        "kourinKind": "normal",
         "levels": null,
         "soul": "trash",
         "onto": "spirit",
@@ -6005,6 +6008,8 @@
       {
         "id": "BSC31-CP04-e1",
         "kind": "kourin",
+        "from": ["hand"],
+        "kourinKind": "normal",
         "levels": null,
         "soul": "trash",
         "onto": "spirit",

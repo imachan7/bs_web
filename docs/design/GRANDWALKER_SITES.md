@@ -63,7 +63,8 @@
 | `server/src/ai/smartFilter.ts` | 12 |
 | `server/src/ai/strategy.ts` | 1 |
 | `server/src/index.ts` | 1 |
-| `server/src/logic/EffectModules.ts` | 5 |
+| `server/src/logic/EffectModules.ts` | 4 |
+| `server/src/logic/effectCounters.ts` | 1 |
 | `server/src/logic/GameEngine.ts` | 1 |
 | `server/src/logic/GameState.ts` | 2 |
 | `server/src/logic/PhaseManager.ts` | 7 |
@@ -80,7 +81,7 @@
 | `server/src/logic/actions/pay.ts` | 4 |
 | `server/src/logic/actions/placeCores.ts` | 10 |
 | `server/src/logic/actions/placeCoresGather.ts` | 1 |
-| `server/src/logic/actions/removeCores.ts` | 10 |
+| `server/src/logic/actions/removeCores.ts` | 11 |
 | `server/src/logic/actions/removeCoresDeclaredSpread.ts` | 2 |
 | `server/src/logic/actions/returnAllToDeckBottom.ts` | 2 |
 | `server/src/logic/actions/soulCoreEffects.ts` | 1 |
@@ -98,8 +99,9 @@
 | `server/src/logic/magic/targetRequirement.ts` | 2 |
 | `server/src/logic/nexusVanish.ts` | 1 |
 | `server/src/logic/revive.ts` | 6 |
+| `server/src/logic/revivePickMany.ts` | 2 |
 | `server/src/logic/state/colorOverride.ts` | 2 |
-| `server/src/logic/state/continuous.ts` | 9 |
+| `server/src/logic/state/continuous.ts` | 10 |
 | `server/src/logic/summonCores.ts` | 1 |
 | `server/src/logic/summonGate.ts` | 1 |
 | `server/src/logic/targeting.ts` | 1 |
@@ -948,6 +950,7 @@
 | `spreadCandidatesFor` | `for (const n of player.field.nexuses) {` | コア | 足さない |
 | `takeOneFromSource` | `const nx = player.field.nexuses.find((n) => n.instanceId === s.inst!.instanceId)` | コア | 足さない |
 | `totalCoresAcross` | `if (takesNexuses(from)) total += player.field.nexuses.reduce((sum, n) => sum + n.cores, 0)` | コア | 足さない |
+| `resolveOneTarget`（findAny、BS47-033） | `state.players[pid].field.nexuses.find((n) => n.instanceId === id)` | 個体を探す | 足す（grandwalkers も別に探す） |
 
 ### server/src/logic/actions/removeCoresDeclaredSpread.ts
 

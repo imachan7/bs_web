@@ -171,7 +171,7 @@ export interface PendingChoice {
     flashEffect?: true // 中断した効果がフラッシュ効果だったか（再開時に GameState.flashEffect へ戻す）
     confirmTargetInstanceId?: string // confirm を承認したら resolveAction に渡す効果の対象（イベント対象）
     sourceCardId?: string // 画面で「どのカードの効果か」を出して効果文を見られるようにするため（選ぶ本人にだけ送る。2026-11-12 ユーザー要望）
-    effectSource?: { type?: CardType; extraSourceTypes?: CardType[]; colors?: Color[]; instanceId?: string; usedVia?: string; paidWithSoulCore?: true; soulCoreAtLeave?: true; treatOwnLifeAs?: number; burstTrackId?: string } // 中断した効果の発生源の種別・色・個体（個体は fieldEvent で self と別になる。#682）。再開時に渡し直す（渡さないとマジックの効果が種別なしで続き、耐性や封印された魔導書が効かない）。usedVia＝バースト thenPay の使用経路（支払い待ちを挟んでも if の magicUsedVia 判定が読めるように運ぶ。BS29-078）
+    effectSource?: { type?: CardType; extraSourceTypes?: CardType[]; colors?: Color[]; instanceId?: string; usedVia?: string; paidWithSoulCore?: true; soulCoreAtLeave?: true; treatOwnLifeAs?: number; burstTrackId?: string; fromGrandwalkerSkill?: string } // 中断した効果の発生源の種別・色・個体（個体は fieldEvent で self と別になる。#682）。再開時に渡し直す（渡さないとマジックの効果が種別なしで続き、耐性や封印された魔導書が効かない）。usedVia＝バースト thenPay の使用経路（支払い待ちを挟んでも if の magicUsedVia 判定が読めるように運ぶ。BS29-078）
     kind: "target" | "option" | "card" // target=フィールド上のインスタンスから選択／option=固定の選択肢ラベルから選択／card=自分の手札かトラッシュのカードから選択
     prompt: string // クライアント表示用の説明文（日本語）
     candidates: string[] // kind:"target" のとき使用する候補instanceId（kind:"option"/"card"のときは空配列）
@@ -223,7 +223,45 @@ export interface PendingChoice {
         hitCardId?: string // 【トリガーカウンター】が参照するヒットしたカード
         isUse?: true // 【分散】の印（「使用」から来たときだけ立つ）。確認を挟んでも失わないよう、再開側へこの欄で運ぶ
         magicEntries?: MagicEntryDef[] // 使用決定時点で捕捉した効果エントリの一覧（選んだ側だけ。BS32-X05-1・#1213）
+        fromHand?: true // 手札からの使用か（G47-26 BS47-X09 anyHandCardUse 用）
         accel?: { effectId: string; magicUseId: string; summonInsteadOfTegamoto?: true; repeatSourceId?: string; passFlash?: true } // 【アクセル】使用への割り込み無効化（BS41-RV008-3。Q6617）
+        handUse?:
+            | { kind: "kourin"; targetInstanceId: string; mode: import("../type").KourinMode; passFlash: boolean }
+            | {
+                  kind: "shinsoku"
+                  handIndex: number
+                  paySources?: PaySource[]
+                  level?: number
+                  substituteInstanceId?: string
+                  discardHandIndices?: number[]
+                  braveTargetInstanceId?: string
+                  altSummonNexusInstanceIds?: string[]
+                  shinsokuAssistInstanceIds?: string[]
+                  exReductionTrashIndices?: number[]
+                  paySoulCoreFromReserve?: boolean
+                  placeSoulCoreFromReserve?: boolean
+                  sokuFreeChoice?: boolean
+                  extraDiscardHandIndices?: number[]
+                  payOffInstanceId?: string
+                  fromTegamoto?: boolean
+                  cores?: number
+                  millDeckCount?: number
+                  oppReserveCores?: number
+                  useOptionalCost?: number
+                  modeArg?: import("../../../shared/rules/summonMode").SummonMode
+              }
+            | { kind: "handFreeSummon"; info: HandFreeSummonInfo }
+            | {
+                  kind: "tegamotoLifeGuard"
+                  cause: "effect" | "attack"
+                  effectAction?: Extract<EffectAction, { tegamotoGuardDecided?: true }>
+                  actorPid?: PlayerId
+                  selfInstanceId?: string | null
+                  attackerPid?: PlayerId
+                  attackerInstanceId?: string
+                  usedExcludeRecordIds: number[]
+                  candidateLabel: string
+              }
     }
     actionTaxNegate?: {
         // 特定動作への割り込み税・無効化（kind:"actionTaxNegate"）の確認待ち。action は解決しない（N4）
@@ -262,12 +300,12 @@ export interface PendingChoice {
         effectId: string
     }
     revivePickMany?: {
-        // reviveOnDestroy.pickMany の選択待ち（action は解決しない）。bodies＝戻す体のトグル、cards＝破棄する手札のトグル。
+        // reviveOnDestroy.pickMany の選択待ち（action は解決しない）。bodies＝戻す体のトグル、cards＝破棄する手札のトグル、core＝支払うコア1個。
         // bodies を確定したあと cards の chosenIds に選んだ体を持ち越す
         pid: PlayerId
         sourceInstanceId: string
         effectId: string
-        phase: "bodies" | "cards" | "confirm"
+        phase: "bodies" | "cards" | "confirm" | "core"
         chosenIds?: string[]
         context?: DestroyContext
     }
@@ -319,13 +357,13 @@ export interface PendingChoice {
         order?: string[]
     }
     bounceRedirectChoice?: {
-        // 手札に戻る予定の個体をコスト支払い等でデッキの上/下へ振り替えるかの確認（globalConstraint bounceRedirect。action は解決しない）
+        // 手札に戻る予定の個体をコスト支払い等でデッキの上/下/除外へ振り替えるかの確認（globalConstraint bounceRedirect。action は解決しない）
         pid: PlayerId
         sourceInstanceId: string
         sourceCardId: string
         effectId: string
         targetIds: string[]
-        to: ("deckTop" | "deckBottom")[]
+        to: ("deckTop" | "deckBottom" | "excluded")[]
         cost?: EffectAction
         order?: string[]
     }
@@ -711,6 +749,14 @@ export interface PendingChoice {
     // バーストの発動（宣言）の確認待ち。承認されたら declareBurst が記録を積む（BURST.md §1.4）。
     // eventCostOptions：同時破壊でコストが割れているとき、発動者が選ぶ候補（pending.options と同じ並び）
     burstActivate?: DeclaredBurst & { eventCostOptions?: number[] }
+    burstSetSummon?: {
+        // セット中カード自身の「アタックしたとき、Nコスト支払って召喚できる」の宣言確認待ち（burstSetSummonOnAttack。SD46-005-1）。
+        // 「使う」と宣言するまでカード名・番号は持ち主のみ（burstActivate と同じ秘匿。sourceCardId は渡さない）。
+        // 答えは再開スタックの attackDeclared フレームの burstSetSummon.declared へ載せる（choice.ts）
+        pid: PlayerId
+        cardId: string
+        effectId: string
+    }
     burstNegate?: {
         // 相手のバーストの発動を無効にするかの待ち（BS21-052 の異合破壊／magicNegate alsoBurst の確認）。action は解決しない。
         // 断ったときは resume で本来の発動を（確認済みとして）続ける。confirm＝承認された発動確認を burstNegateChecked 付きで再入、
@@ -759,6 +805,7 @@ export interface PendingChoice {
         remaining?: string[]
     }
     kagemusha?: KagemushaResume // 場の付け替え＋手札の【影武者】の確認・追加提示・順番決定の選択待ち（action は解決しない）
+    coreRemoveRedirect?: CoreRemoveRedirectResume // コア除去の対象指定し直し（targetRedirect to:"summonedAndRedesignate"。BS47-033 F47-4）の召喚確認・指定し直しの選択待ち（action は解決しない）
     actorPid?: PlayerId // action を「誰の効果として」解決するか。省略時は pid（選択者自身）。
     // **選択者と実行者が別**のケースで使う（BS02-012 ケンドラゴス：相手に色を選ばせて、破壊は発生源の持ち主の効果として行う）
     selfInstanceId: string | null // 発生源スピリット（self の復元用）
@@ -833,6 +880,7 @@ export type ResumeFrame =
           sourceCardId?: string // 発生源のカード（同上。名前と召喚時効果の印・「〜の効果で」の記録に使う）
           paidWithSoulCore?: true // 召喚／マジックのコスト支払いに[ソウルコア]を使った（部品 C。選択待ちをまたいで IfCond が読む）
           soulCoreAtLeave?: true // 破壊／消滅の時点で[ソウルコア]が置かれていた（BS31-021-1。選択待ちをまたいで IfCond の selfHasSoulCore が読む）
+          fromGrandwalkerSkill?: string // 創界神ネクサスの【神技】で解決中（G47-4・G47-6。revealOpen へ運ぶ）
           treatOwnLifeAs?: number // 発動したバーストの解決中だけ自分のライフをこの値として扱う（BS34-006-1。バースト自身のフレームだけ）
           burstTrackId?: string // 起導で発動したバースト効果の追跡 id（バースト自身のフレームだけ）
           clearBurstTrackId?: string // 起導の then フレームに付け、解決後・空振り時に state.kidoBurstRemovedCounts[id] を消す（BSC21-X01-2）
@@ -894,6 +942,9 @@ export type ResumeFrame =
           attackerInstanceId: string
           directed: boolean
           exhausted: boolean
+          // セット中カードの召喚宣言（burstSetSummonOnAttack）の確認を済ませた記録。無い＝まだ聞いていない
+          // （immediateOn の続きではここから聞く）。declared:false＝断った／宣言しなかった
+          burstSetSummon?: { cardId: string; effectId: string; declared: boolean }
       }
     | {
           kind: "turnStart" // ターン開始処理（start→core→draw前→ドロー→refresh→main）の続き。
@@ -958,7 +1009,7 @@ export type ResumeFrame =
     | {
           // 戻す待機のカードを移した後の通知（バーストとしてセットした）の続き。移動はすでに済んでいる
           kind: "bounceFlush"
-          moved: { pid: PlayerId; inst: CardInstance; to: "hand" | "deckTop" | "deckBottom" | "burst" | "tegamoto"; byOpponent?: true }[]
+          moved: { pid: PlayerId; inst: CardInstance; to: "hand" | "deckTop" | "deckBottom" | "burst" | "tegamoto" | "excluded"; byOpponent?: true }[]
           index: number
       }
     | {
@@ -1065,6 +1116,13 @@ export type ResumeFrame =
           recordScope?: string
           waitingEvent?: string
       }
+    | {
+          // コア除去の対象指定し直し（BS47-033 F47-4）：手札のカードの召喚が終わったら、指定し直しの確認へ進む
+          kind: "coreRemoveRedirectStep"
+          resume: CoreRemoveRedirectResume
+          beforeSpiritIds: string[] // 召喚前の holder の field.spirits の instanceId 一覧（召喚した個体を見つけるため）
+          summonedCardId: string
+      }
 
 // 場の付け替え＋手札の【影武者】の選択待ち（TARGET_REDIRECT.md §1・Q959）。
 // choose＝場の付け替えと手札の影武者を1回の確認に並べて選ぶ／addMore＝影武者の追加提示／order＝複数枚提示時のターンプレイヤーによる順番決定／freePay＝天守ドッグ等の疲労による無償召喚の確認。
@@ -1098,3 +1156,53 @@ export type KagemushaResume = {
     recordScope?: string
     waitingEvent?: string
 }
+
+// コア除去の対象指定し直し（targetRedirect to:"summonedAndRedesignate"。BS47-033 F47-4・Q7576〜Q7582）の選択待ち。
+// mode: one＝指定された対象を指定し直す／allSide＝「相手のスピリットすべて」の陣営を指定し直す／
+// allBoth＝「スピリットすべて」は変更できず召喚だけできる。spread＝合計個数の配分宣言後、場の分の配分を指定し直す。
+// summonOnly＝対象は変更できず召喚だけできる（coreDrainAllOthers・removeCores target:"event"。Q7582 と同じ形）。designatedIds は提示時点で固定した元の指定
+// （2枚目の提示条件はこれで見る）。currentIds はいま有効な対象（one のみ。最後の指定が有効）。
+// offer の確認には場の付け替え・【影武者】の選択肢も並べ、使うものを1回の確認で選ぶ（TARGET_REDIRECT.md §1）
+export type CoreRemoveRedirectResume = {
+    holder: PlayerId
+    actorPid: PlayerId
+    selfInstanceId: string | null
+    action: EffectAction
+    mode: "one" | "allSide" | "allBoth" | "spread" | "summonOnly"
+    designatedIds: string[]
+    candidateIds: string[] // その指定で取りえた候補（場の付け替え先の範囲）
+    currentIds: string[]
+    chosenSide?: PlayerId // allSide で最後に指定した陣営
+    summonCount: number // すでに召喚した枚数
+    summonedInstanceId?: string // 直前に召喚した個体（指定し直しの発生源。重装甲の判定に使う。Q7579）
+    targetInstanceId?: string // 元の解決に渡された対象（removeCores target:"event" の対象。再入で渡し直す）
+    effectId?: string
+    effectDefId?: string
+    burst?: { pid: PlayerId; cardId: string }
+    flashEffect?: true
+    sourceCardId?: string
+    effectSource?: PendingChoice["effectSource"]
+    recordScope?: string
+    waitingEvent?: string
+} & (
+    | {
+          stage: "offer"
+          handOptions: { label: string; cardId: string }[]
+          fieldOptions: { label: string; instanceId: string }[]
+          kagemushaOptions: { label: string; cardId: string }[]
+          kourinOptions: { label: string; sourceInstanceId: string; effectId: string; cardId: string; originIndex: number }[]
+      }
+    | { stage: "redesignate"; chosenIds: string[] } // この回の指定し直しで選んだ分
+    | { stage: "side" }
+)
+
+// removeCores アクションに載せる指定し直しの途中経過（内部用。カードデータには書かない）
+export type CoreRemoveRedirectProgress =
+    | { designated: string[] } // 指定を集めている途中（複数体指定）
+    | {
+          offered: true
+          mode: "designated" | "redesignated" // designated＝提示を断った元の指定／redesignated＝指定し直した対象
+          queue: string[] // 適用待ちの対象の列
+          summonedId?: string
+      }
+    | { offered: true; allSide?: PlayerId; summonedId?: string }

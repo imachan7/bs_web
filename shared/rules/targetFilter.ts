@@ -20,7 +20,7 @@ import { activeConstraints, cantBlockEffectReason, hasTimedUnblockable, trashCar
 import { isImajinBrave } from "./imajin"
 import { isTrashWaiting } from "./waiting"
 import { familiesSuppressed, grantedSpiritSoulColors, matchesFamilyFilter, spiritHasFamily, spiritHasKeyword, spiritHasKeywordOrLabel, spiritHasKeywordNameContaining } from "./keywordState"
-import { bravesOf, currentLevel, effectActiveAtLevel, hostsOf, instAllCosts, instBaseCost, instCostWithoutBraves, instColors, instHasColor, instFamilies, instHasNoEffectsExceptAccel, instHasTriggerEffect, instInShinkaihoState, instIsCombined, instIsVanilla, instTeams, staticKeywordCount } from "./level"
+import { bravesOf, cardHasTeam, currentLevel, effectActiveAtLevel, hostsOf, instAllCosts, instBaseCost, instCostWithoutBraves, instColors, instHasColor, instFamilies, instHasNoEffectsExceptAccel, instHasTriggerEffect, instInShinkaihoState, instIsCombined, instIsVanilla, instTeams, staticKeywordCount } from "./level"
 import { instanceSymbolCount, reductionColorCount } from "./symbols"
 import { headingRewritesOn } from "./effectHeading"
 
@@ -147,8 +147,8 @@ export function matchesTarget(
     if (filter.familyAll !== undefined && !filter.familyAll.every((f) => spiritHasFamily(board, ownerPid, inst, f))) return false
     // チーム所属（26系【チーム：X】）。カード静的な team 配列と grantTeams で付与されたチームの両方を見る（instTeams。ゾーンを問わない）
     if (filter.exSymbol !== undefined && !(card(inst.cardId).symbolEx === true && card(inst.cardId).symbol.includes(filter.exSymbol))) return false
-    if (filter.team !== undefined && !instTeams(board, ownerPid, inst).includes(filter.team)) return false
-    if (filter.teamExclude !== undefined && instTeams(board, ownerPid, inst).includes(filter.teamExclude)) return false
+    if (filter.team !== undefined && !instTeams(board, ownerPid, inst).includes(filter.team) && !cardHasTeam(card(inst.cardId), filter.team)) return false
+    if (filter.teamExclude !== undefined && (instTeams(board, ownerPid, inst).includes(filter.teamExclude) || cardHasTeam(card(inst.cardId), filter.teamExclude))) return false
     if (filter.sameTeamAsSelf) {
         const selfRef = resolveSelfOnBoard(board, selfInstanceId)
         if (selfRef === undefined) return false

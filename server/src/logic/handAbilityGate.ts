@@ -1,5 +1,6 @@
 // 手札（XX01 はトラッシュ）から使う効果（【アクセル】・【チェンジ】・破棄して使う効果）が使えるかの判定
 import { isChangeEntry } from "../../../shared/rules/targetFilter"
+import { presentHandAbilityDenial } from "../../../shared/rules/presentHandAbility"
 import { accelUseTaxDenial, reserveTaxPayDenial } from "./effectTax"
 import type { GameState, PaySource, PlayerId } from "../type"
 import { getCard } from "./GameState"
@@ -45,6 +46,7 @@ export function validateUseHandAbility(
     const timingError = handAbilityTimingError(state, pid, effect.timing, card.type, cardId)
     if (timingError) return timingError
     if ("discardSelf" in effect.cost) return canDiscardHand(state, pid) ? null : "手札を破棄できません"
+    if ("present" in effect.cost) return presentHandAbilityDenial(state, pid, cardId, effect)
     if ("pay" in effect.cost) {
         const cost = handAbilityEffectiveCost(state, pid, effect.cost.pay, effect.cost.reduction, card, zone)
         if (!isChangeEntry(effect)) {

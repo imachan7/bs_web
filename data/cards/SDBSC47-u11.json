@@ -1,0 +1,354 @@
+[
+  {
+    "cardId": "SD46-X03",
+    "name": "鋼鉄雷王イグリディオス・Z",
+    "type": "spirit",
+    "colors": [
+      "white",
+      "red"
+    ],
+    "cost": 7,
+    "reduction": [
+      "red",
+      "red",
+      "white",
+      "white",
+      "white",
+      "god"
+    ],
+    "family": [
+      "界渡",
+      "機人",
+      "皇獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": true,
+    "rarity": "X",
+    "limited": false,
+    "effect": "相手の効果で自分のライフが減るとき、手札/手元にあるこのカードを1コスト支払って召喚することで、自分のライフは減らない。\nフラッシュ：\n【アクセル：コスト6(白2赤2)】\n(この効果は手札から使用できる)\n相手のスピリット/アルティメット3体を手札に戻す。\nこの効果発揮後、このカードはオープンして手元に置く。\nLv2･Lv3『このスピリットのアタック/ブロック時』\nBP10000以下の相手のスピリット/アルティメット1体を破壊する。\nさらに、アタックしているこのスピリットは相手のスピリットからブロックされない。",
+    "effects": [
+      {
+        "id": "SD46-X03-e1",
+        "kind": "beforeOwnLifeDamagedFromHand",
+        "mode": "summon",
+        "cause": "opponentEffect",
+        "from": "handOrTegamoto",
+        "minLoss": 1,
+        "pay": {
+          "fixed": 1
+        }
+      },
+      {
+        "id": "SD46-X03-e2",
+        "kind": "handActivated",
+        "timing": "flash",
+        "cost": {
+          "pay": 6,
+          "reduction": [
+            "white",
+            "white",
+            "red",
+            "red"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "return",
+              "to": "hand",
+              "count": 3,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "redirectUsedMagic",
+              "to": "tegamoto"
+            }
+          ]
+        }
+      },
+      {
+        "id": "SD46-X03-e3a",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "maxBp": 10000,
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            },
+            {
+              "type": "timedEffect",
+              "content": [
+                {
+                  "type": "unblockable",
+                  "opponentOnly": true
+                }
+              ],
+              "duration": "battle",
+              "target": "self"
+            }
+          ]
+        }
+      },
+      {
+        "id": "SD46-X03-e3b",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "eventTarget": "ignore",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "maxBp": 10000,
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            },
+            {
+              "type": "timedEffect",
+              "content": [
+                {
+                  "type": "unblockable",
+                  "opponentOnly": true
+                }
+              ],
+              "duration": "battle",
+              "target": "self"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC33-056",
+    "name": "グロリアスシールド",
+    "type": "magic",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 5,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "【タイプ：歌】\nトラッシュにあるこのカードは、一切の効果を受けない。\nフラッシュ：\nこのターンの間、相手によって自分のライフが減るとき、自分のデッキを上から6枚 ゲームから除外できる。\nそれらのカードすべてが黄1色のとき、自分のライフは減らない。\nその後、このカードを自分のフィールドに置ける。",
+    "typeTags": [
+      "歌"
+    ],
+    "effects": [
+      {
+        "id": "BSC33-056-e1",
+        "kind": "cardSelfImmunity",
+        "zones": [
+          "trash"
+        ],
+        "from": "any"
+      },
+      {
+        "id": "BSC33-056-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "timedEffect",
+          "content": [
+            {
+              "type": "lifeLossDeckExcludeGuard",
+              "count": 6,
+              "color": "yellow",
+              "sourceCardId": "BSC33-056"
+            }
+          ],
+          "duration": "turn",
+          "side": "own"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC32-002",
+    "name": "紫炎の賢聖デンハム",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 3,
+    "reduction": [
+      "purple",
+      "god"
+    ],
+    "family": [
+      "妖蛇",
+      "無魔"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 3000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": true,
+    "rarity": "",
+    "limited": false,
+    "effect": "手札/手元にあるこのカードは、自分の紫のスピリットが破壊されたとき召喚できる。\nこのカードが効果によってデッキ/オープン/手札/手元から、トラッシュに置かれたとき、自分のトラッシュにある、カード名：「紫炎の賢聖デンハム」以外のコスト3以下の紫のスピリットカード1枚を、2コスト支払って召喚できる。\nフラッシュ：\n【アクセル：コスト5(3)】\n(この効果は手札から使用できる)\nコア3個以下のスピリット/アルティメット1体を破壊する。\nこの効果発揮後、このカードはオープンして手元に置く。",
+    "effects": [
+      {
+        "id": "BSC32-002-e1",
+        "kind": "freeSummonFromHand",
+        "pay": "cost",
+        "event": "ownSpiritDestroyed",
+        "levels": null,
+        "cause": {
+          "destroyed": "any",
+          "vanished": "none"
+        },
+        "zones": [
+          "hand",
+          "tegamoto"
+        ],
+        "filter": {
+          "color": "purple"
+        }
+      },
+      {
+        "id": "BSC32-002-e2",
+        "kind": "onSelfPutToTrashByEffect",
+        "levels": null,
+        "from": [
+          "deck",
+          "revealed",
+          "hand",
+          "tegamoto"
+        ],
+        "action": {
+          "type": "moveCards",
+          "from": "trash",
+          "dest": "summon",
+          "pay": {
+            "fixed": 2
+          },
+          "pick": {
+            "cardType": "spirit",
+            "color": "purple",
+            "cost": {
+              "max": 3
+            },
+            "nameExcludes": "紫炎の賢聖デンハム"
+          },
+          "count": 1
+        }
+      },
+      {
+        "id": "BSC32-002-e3",
+        "kind": "handActivated",
+        "timing": "flash",
+        "asSpiritEffect": true,
+        "cost": {
+          "pay": 5,
+          "reduction": [
+            "purple",
+            "purple",
+            "purple"
+          ]
+        },
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ],
+                "maxCores": 3
+              },
+              "anySide": true
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "redirectUsedMagic",
+              "to": "tegamoto"
+            }
+          ]
+        }
+      }
+    ]
+  }
+]

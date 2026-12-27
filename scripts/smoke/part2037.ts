@@ -237,6 +237,8 @@ const DUMMIES: CardData[] = [
             {
                 id: `${D_KOURIN_BLUE}-e1`,
                 kind: "kourin",
+                kourinKind: "normal",
+                from: ["hand"],
                 levels: null,
                 soul: "trash",
                 onto: "spirit",
@@ -269,6 +271,8 @@ const DUMMIES: CardData[] = [
             {
                 id: `${D_KOURIN_BLUE_MAIN}-e1`,
                 kind: "kourin",
+                kourinKind: "normal",
+                from: ["hand"],
                 levels: null,
                 soul: "trash",
                 onto: "spirit",
@@ -295,12 +299,13 @@ const DUMMIES: CardData[] = [
             {
                 id: `${D_KOURIN_BLUE_TEG}-e1`,
                 kind: "kourin",
+                kourinKind: "normal",
+                from: ["hand", "tegamoto"],
                 levels: null,
                 soul: "trash",
                 onto: "spirit",
                 filter: { cost: { min: 5 } },
                 window: { phase: "attack", turn: "both", timing: "flash" },
-                alsoFromTegamoto: true,
             },
         ],
     },
@@ -328,6 +333,8 @@ const DUMMIES: CardData[] = [
             {
                 id: `${D_KOURIN_BLUE_IMMUNE}-e2`,
                 kind: "kourin",
+                kourinKind: "normal",
+                from: ["hand"],
                 levels: null,
                 soul: "trash",
                 onto: "spirit",

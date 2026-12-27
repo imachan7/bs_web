@@ -1,5 +1,5 @@
 // 継続効果を個体へ書き戻す再計算（refreshLevelAsOverrides）と、期間つき効果の記録
-import { nexusInstances } from "../../../../shared/rules/grandwalker"
+import { matchingGrandwalkers, nexusInstances } from "../../../../shared/rules/grandwalker"
 import { ownColorSymbolsMet, rensaIgnoresCondition } from "../../../../shared/rules/rensa"
 import { selfHasSoulCore, soulCoreInZone } from "../../../../shared/rules/soulCore"
 import { noteCoverage, noteGrantSource } from "../../../../shared/coverage"
@@ -11,7 +11,7 @@ import { unknownCondition } from "../../../../shared/unknownCondition"
 import { currentLevel, findInstanceAnywhere, getCard, opponentOf, rawLevel } from "../GameState"
 import { ownFieldSymbolColors } from "../../../../shared/cost"
 import { combinedGateOk, continuousNegatedFor, effectActiveOnBoard, entryActive, entryConditionMet, whileEntryHolds } from "../../../../shared/rules/effectStop"
-import { continuousEffectReaches } from "../../../../shared/rules/resistance"
+import { boardResistanceAgainst, continuousEffectReaches } from "../../../../shared/rules/resistance"
 import { applyColorOverrides } from "./colorOverride"
 import { levelCostModCostIn } from "../../../../shared/rules/summonLevelCost"
 import { keywordGrantTargetMatches } from "../../../../shared/rules/keywordState"
@@ -65,7 +65,15 @@ import {
 
 // 期間つき効果を一覧に記録する（docs/design/TIMED_EFFECTS.md）。一覧への追加はここだけにし、記録したら必ず個体の写しを作り直す
 export function recordTimed(state: GameState, record: TimedRecord): void {
-    state.timedEffects.push(record)
+    const src = state.currentEffectSource
+    const stamped: TimedRecord = {
+        ...(src?.cardId !== undefined && record.sourceCardId === undefined ? { sourceCardId: src.cardId } : {}),
+        ...(src?.type !== undefined && record.sourceType === undefined ? { sourceType: src.type } : {}),
+        ...(src?.colors !== undefined && record.sourceColors === undefined ? { sourceColors: src.colors } : {}),
+        ...(src?.usedVia === "accel" && record.fromAccel === undefined ? { fromAccel: true as const } : {}),
+        ...record,
+    }
+    state.timedEffects.push(stamped)
     refreshLevelAsOverrides(state)
 }
 
@@ -510,6 +518,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
             delete inst.symbolsZeroContinuous
             delete inst.symbolsBorrowedAwayContinuous
             delete inst.symbolsAddedContinuous
+            delete inst.symbolsAddedForSummonReduction
             delete inst.symbolsForSummonReduction
             delete inst.armorColorsGranted
             delete inst.heavyArmorColorsGranted
@@ -916,17 +925,20 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                         }
                         continue
                     }
-                    if (effect.target === "ownGrandwalkers") {
-                        // BS44-073：自分の創界神ネクサスすべての指定Lvコストを増減（Q636：カード名指定で対象になる）
-                        for (const gw of state.players[pid].field.grandwalkers) {
+                    if (effect.target === "ownGrandwalkers" || effect.target === "opponentGrandwalkers") {
+                        // BS44-073：自分の創界神ネクサスすべての指定Lvコストを増減（Q636）
+                        // BS46-X08：相手の創界神ネクサスすべてのLv2コストを+3（Q19529）
+                        const gwOwner = effect.target === "opponentGrandwalkers" ? opponentOf(pid) : pid
+                        const isOpp = effect.target === "opponentGrandwalkers"
+                        for (const gw of state.players[gwOwner].field.grandwalkers) {
                             if (effect.name !== undefined && !cardNameIs(gw, effect.name)) continue
                             if (effect.nameContains !== undefined && !cardNameContains(gw, effect.nameContains)) continue
                             if (effect.color !== undefined && !instHasColor(gw, effect.color)) continue
-                            if (effect.familyFilter && !matchesFamilyFilter(state, pid, gw, effect.familyFilter)) continue
+                            if (effect.familyFilter && !matchesFamilyFilter(state, gwOwner, gw, effect.familyFilter)) continue
                             if (!levelCostModCostIn(effect.costIn, instAllCosts(gw))) continue
                             if (continuousNegatedFor(state, gw, source.instanceId, effect.id)) continue
                             noteCoverage(effect, "levelCostMod")
-                            applyAmount(gw, false)
+                            applyAmount(gw, isOpp)
                         }
                         continue
                     }
@@ -1099,12 +1111,20 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                             ? player.field.spirits
                             : effect.target === "ownNexusesAll"
                               ? player.field.nexuses
-                              : [source]
+                              : effect.target === "ownGrandwalkers"
+                                ? player.field.grandwalkers
+                                : [source]
                     if (effect.turn === "own" && pid !== state.turnPlayer) continue
                     if (effect.turn === "opponent" && pid === state.turnPlayer) continue
+                    if (effect.phaseTurn) {
+                        if (effect.phaseTurn.phase !== undefined && state.phase !== effect.phaseTurn.phase) continue
+                        if (effect.phaseTurn.turn === "own" && pid !== state.turnPlayer) continue
+                        if (effect.phaseTurn.turn === "opponent" && pid === state.turnPlayer) continue
+                    }
                     for (const target of targets) {
                         if (effect.name !== undefined && !cardNameIs(target, effect.name)) continue
                         if (effect.nameIncludes !== undefined && !cardNameContains(target, effect.nameIncludes)) continue
+                        if (effect.familyFilter !== undefined && !matchesFamilyFilter(state, pid, target, effect.familyFilter)) continue
                         if (!target.colorsAsContinuous) target.colorsAsContinuous = []
                         for (const c of effect.colors) {
                             if (!target.colorsAsContinuous.includes(c)) target.colorsAsContinuous.push(c)
@@ -1149,7 +1169,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                         if (uniqueSymbolAddSeen.has(key)) continue
                         uniqueSymbolAddSeen.add(key)
                     }
-                    const targets =
+                    const baseTargets =
                         effect.target === "ownAll"
                             ? fieldCandidates(player, effect.filter).filter((sp) => matchesTarget(state, pid, sp, effect.filter as ResolvedTargetFilter | undefined, source.instanceId))
                             : effect.whileCombined !== undefined && player.field.combinedBraves.includes(source)
@@ -1159,10 +1179,22 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                                     ? [source]
                                     : []
                                 : [source]
+                    const gwTargets = effect.alsoGrandwalkers !== undefined ? matchingGrandwalkers(state, pid, effect.alsoGrandwalkers).map((g) => g.inst) : []
+                    const targets = gwTargets.length > 0 ? [...baseTargets, ...gwTargets.filter((g) => !baseTargets.includes(g))] : baseTargets
                     for (const target of targets) {
                         noteCoverage(effect, "symbolAddGrant")
-                        if (!target.symbolsAddedContinuous) target.symbolsAddedContinuous = []
-                        for (let i = 0; i < count; i++) target.symbolsAddedContinuous.push(effect.color)
+                        if (effect.summonReductionOnly === true) {
+                            if (!target.symbolsAddedForSummonReduction) target.symbolsAddedForSummonReduction = []
+                            for (let i = 0; i < count; i++) {
+                                target.symbolsAddedForSummonReduction.push({
+                                    color: effect.color,
+                                    ...(effect.summonedPick !== undefined ? { pick: effect.summonedPick } : {}),
+                                })
+                            }
+                        } else {
+                            if (!target.symbolsAddedContinuous) target.symbolsAddedContinuous = []
+                            for (let i = 0; i < count; i++) target.symbolsAddedContinuous.push(effect.color)
+                        }
                     }
                     continue
                 }
@@ -1180,11 +1212,13 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                     const costDeltaField = effect.target === "opponentAll" ? state.players[opponentOf(pid)].field : player.field
                     const costDeltaTargets = effect.target === "self"
                         ? [source]
-                        : [
-                            ...(kindList.includes("spirit") ? costDeltaField.spirits : []),
-                            ...(kindList.includes("ultimate") ? costDeltaField.ultimates : []),
-                            ...(kindList.includes("nexus") ? costDeltaField.nexuses : []),
-                        ]
+                        : effect.target === "braveHost"
+                          ? (player.field.combinedBraves.includes(source) ? hostsOf(player, source) : [])
+                          : [
+                              ...(kindList.includes("spirit") ? costDeltaField.spirits : []),
+                              ...(kindList.includes("ultimate") ? costDeltaField.ultimates : []),
+                              ...(kindList.includes("nexus") ? costDeltaField.nexuses : []),
+                          ]
                     // amountCounter（BS30-032-1・BS30-049-3）：量は amount × 数。数は発生源の持ち主基準で
                     // 1回だけ数える（対象ごとに変わる軸はこの欄では使わない）
                     const counterValue = effect.amountCounter !== undefined
@@ -1200,7 +1234,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                         noteCoverage(effect, "costDelta")
                         if (effect.setTo !== undefined) {
                             spirit.costAsContinuous = effect.setTo
-                            if (effect.combinedOnly === true) spirit.costAsIncludesBravesContinuous = true
+                            if (effect.combinedOnly === true || effect.target === "braveHost") spirit.costAsIncludesBravesContinuous = true
                         }
                         else spirit.costDeltaContinuous = (spirit.costDeltaContinuous ?? 0) + (effect.amountPerUnderCard !== undefined ? effect.amountPerUnderCard * (spirit.underCards?.length ?? 0) : (effect.amount ?? 0) * counterValue)
                     }
@@ -1379,6 +1413,18 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                 // 欄が無い既存データは素通りする
                 const applyLevelAs = (subject: CardInstance, subjectPid: PlayerId): boolean => {
                     if (continuousNegatedFor(state, subject, source.instanceId, effect.id)) return false // N10
+                    if (
+                        getCard(subject.cardId).type === "nexus" &&
+                        boardResistanceAgainst(state, subjectPid, subject, {
+                            op: "other",
+                            scope: "area",
+                            actorPid: pid,
+                            sourceType: getCard(source.cardId).type,
+                            sourceInstanceId: source.instanceId,
+                        }) !== null
+                    ) {
+                        return false
+                    }
                     if (effect.subjectRawLevels !== undefined && !effect.subjectRawLevels.includes(rawLevel(subject))) return false
                     if (effect.subjectFilter !== undefined && !matchesTarget(state, subjectPid, subject, effect.subjectFilter, source.instanceId)) return false
                     if (effect.subjectCondition !== undefined) {
@@ -1718,6 +1764,43 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                 }
             }
             if (zeroed) inst.symbolsZeroContinuous = true
+        }
+    }
+    // G46-1（BS46-005 Lv3・BS46-056 Lv2-3）：相手のネクサス／創界神ネクサスのシンボルを0にする。
+    // refreshLevelAsOverridesOnce 冒頭で symbolsZeroContinuous を全消去してから再計算するため、発生源が場を離れたら即座に戻る
+    for (const pid of ["p1", "p2"] as PlayerId[]) {
+        const oppPid: PlayerId = pid === "p1" ? "p2" : "p1"
+        const field = state.players[pid].field
+        const normalNexuses = [...field.nexuses, ...field.spirits.filter((s) => getCard(s.cardId).type === "nexus")]
+        for (const source of effectSources(state, oppPid)) {
+            const level = currentLevel(source).level
+            for (const effect of getCard(source.cardId).effects) {
+                if (effect.kind !== "globalConstraint" || effect.constraint.type !== "opponentNexusSymbolsZero") continue
+                if (!entryActive(state, oppPid, source, effect, level)) continue
+                if (effect.phase !== undefined && state.phase !== effect.phase) continue
+                if (effect.turn === "own" && oppPid !== state.turnPlayer) continue
+                if (effect.turn === "opponent" && oppPid === state.turnPlayer) continue
+                const src = {
+                    pid: oppPid,
+                    type: getCard(source.cardId).type,
+                    colors: instColors(source),
+                    instanceId: source.instanceId,
+                    cardId: source.cardId,
+                }
+                if (effect.constraint.target.includes("grandwalker")) {
+                    for (const gw of field.grandwalkers) {
+                        gw.symbolsZeroContinuous = true
+                    }
+                    if (field.grandwalkers.length > 0) noteCoverage(effect, "globalConstraint")
+                }
+                if (effect.constraint.target.includes("nexus")) {
+                    for (const nx of normalNexuses) {
+                        if (!continuousEffectReaches(state, pid, nx, src)) continue
+                        nx.symbolsZeroContinuous = true
+                        noteCoverage(effect, "globalConstraint")
+                    }
+                }
+            }
         }
     }
     // 合体コストの組み直し（2回目）。ブレイヴ自身への costDelta（BS30-058-2「このブレイヴをコスト2として扱う」）

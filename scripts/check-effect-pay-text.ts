@@ -22,11 +22,11 @@ const EFFECT_PAY_ENTRY_KINDS = new Set([
     "freeSummonFromHandOnOwnDeckMill",
     "trashSummonOnNameSummoned",
     "beforeOwnLifeDamagedFromHand",
+    "burstSetSummonOnAttack",
 ])
 
 const UNSUPPORTED_FIXED_ACTION_TYPES = new Set([
     "deployNexus",
-    "redirectUsedMagic",
 ])
 
 function toHalfWidthNumber(raw: string): number {
@@ -80,20 +80,27 @@ function collectFromEffects(effects: unknown): {
                     invalidPays.push(dest.pay)
                 }
             }
-        } else if (
-            rec.type === "redirectUsedMagic" &&
-            rec.after &&
-            typeof rec.after === "object" &&
-            (rec.after as Record<string, unknown>).kind === "summonInstead" &&
-            typeof (rec.after as Record<string, unknown>).require === "object" &&
-            (rec.after as Record<string, unknown>).require !== null &&
-            typeof ((rec.after as Record<string, unknown>).require as Record<string, unknown>).payLifeCoreToTrash === "number"
-        ) {
-            // BS45-051 等：「自分のライフからNコスト支払って召喚できる」（payLifeCoreToTrash: N）
-            entryFixed.push({
-                kind: "redirectUsedMagic",
-                pay: { fixed: ((rec.after as Record<string, unknown>).require as Record<string, unknown>).payLifeCoreToTrash },
-            })
+        } else if (rec.type === "redirectUsedMagic") {
+            const after = rec.after as Record<string, unknown> | undefined
+            if (after !== undefined && after.kind === "summonInstead" && after.pay !== undefined) {
+                // F47-27：after.pay に固定額を書ける
+                moveCards.push({ dest: "summon", pay: after.pay, costOverride: undefined })
+                if (!isValidEffectPay(after.pay)) invalidPays.push(after.pay)
+            } else if (
+                after !== undefined &&
+                after.kind === "summonInstead" &&
+                typeof after.require === "object" &&
+                after.require !== null &&
+                typeof (after.require as Record<string, unknown>).payLifeCoreToTrash === "number"
+            ) {
+                // BS45-051 等：「自分のライフからNコスト支払って召喚できる」（payLifeCoreToTrash: N）
+                entryFixed.push({
+                    kind: "redirectUsedMagic",
+                    pay: { fixed: (after.require as Record<string, unknown>).payLifeCoreToTrash },
+                })
+            } else {
+                unsupportedActions.push(rec.type)
+            }
         } else if (typeof rec.type === "string" && UNSUPPORTED_FIXED_ACTION_TYPES.has(rec.type)) {
             unsupportedActions.push(rec.type)
         }
@@ -110,6 +117,8 @@ function collectFromEffects(effects: unknown): {
             }
             if (rec.pay !== undefined && typeof rec.pay === "object" && rec.pay !== null && "fixed" in rec.pay) {
                 entryFixed.push({ kind, pay: rec.pay })
+            } else if ((kind === "openedBy" || kind === "onMilledFromDeck") && typeof rec.placePay === "object" && rec.placePay !== null && "fixed" in rec.placePay) {
+                entryFixed.push({ kind, pay: rec.placePay })
             } else if (kind === "flashSummonFromHand" && typeof rec.fixedCost === "number") {
                 entryFixed.push({ kind, pay: { fixed: rec.fixedCost } })
             } else if (
@@ -123,6 +132,15 @@ function collectFromEffects(effects: unknown): {
                 "fixed" in (((rec.cost as Record<string, unknown>).summonSpiritFromHand as Record<string, unknown>).pay as object)
             ) {
                 entryFixed.push({ kind, pay: ((rec.cost as Record<string, unknown>).summonSpiritFromHand as Record<string, unknown>).pay })
+            } else if (
+                kind === "beforeOwnLifeDamagedFromHand" &&
+                typeof rec.thenPay === "object" &&
+                rec.thenPay !== null &&
+                typeof (rec.thenPay as Record<string, unknown>).summonSelf === "object" &&
+                (rec.thenPay as Record<string, unknown>).summonSelf !== null &&
+                "fixed" in ((rec.thenPay as Record<string, unknown>).summonSelf as object)
+            ) {
+                entryFixed.push({ kind, pay: (rec.thenPay as Record<string, unknown>).summonSelf })
             } else if (UNSUPPORTED_FIXED_KINDS.has(kind)) {
                 unsupportedKinds.push(kind)
             }

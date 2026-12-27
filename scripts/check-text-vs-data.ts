@@ -69,7 +69,7 @@ interface RuleDef {
 
 // 括弧内の定型注釈（例: (この効果は手札から使用できる)）を落とす
 function stripReminderParens(text: string): string {
-    return text.replace(/[（(][^）)\n]*(?:手札から使用できる|この効果はターンに|シンボルがあるとき|トラッシュに置く|ライフが減ったとき|発動できる)[^）)\n]*[）)]/g, (m) =>
+    return text.replace(/[（(][^）)\n]*(?:手札から使用できる|この効果はターンに|シンボルがあるとき|トラッシュに置く|ライフが減ったとき|発動できる|フィールドを離れるとき破棄する)[^）)\n]*[）)]/g, (m) =>
         m.includes("この効果はターンに1回しか使えない") ? m : ""
     )
 }
@@ -119,7 +119,7 @@ const NON_EFFECT_SUMMON_RE = /【神速】|手札からフラッシュ|召喚条
 const POTENTIAL_VERB_RE = /(?:ける|せる|れる|られる)[」”\)）]*$/
 const NON_POTENTIAL_VERB_RE = /(?:させる|される|置かれる|続ける|くれる|受けられる|与えられる)[」”\)）]*$/
 // 効果自体が任意確認を持つ kind（optional 欄を書かない仕様）
-const INHERENTLY_OPTIONAL_KINDS = new Set(["activated", "seimeiReplace", "lifeDamageReplace", "handSwapWithField", "swapWithHand"])
+const INHERENTLY_OPTIONAL_KINDS = new Set(["activated", "seimeiReplace", "lifeDamageReplace", "handSwapWithField", "swapWithHand", "accelUseWhenRevealed"])
 // 可能動詞の任意確認が漏れていないか検査する対象 kind（継続・キーワードは除く）
 const ACTIONABLE_KINDS = new Set([
     "triggered",
@@ -144,6 +144,10 @@ function entryHasOptionalAction(e: CardEffect): boolean {
                 n.upTo === true ||
                 n.ask === true ||
                 n.type === "pay" ||
+                // lifeLossDeckExcludeGuard（BSC33-056）は守り方の選択で任意確認を出し、「その後フィールドに置ける」も聞く
+                (n.type === "timedEffect" &&
+                    Array.isArray(n.content) &&
+                    n.content.some((c) => (c as Record<string, unknown>).type === "lifeLossDeckExcludeGuard")) ||
                 (n.type === "chooseActionMode" &&
                     Array.isArray(n.modes) &&
                     n.modes.some((m) => Array.isArray((m as Record<string, unknown>).actions) && ((m as Record<string, unknown>).actions as unknown[]).length === 0))
@@ -476,6 +480,21 @@ const RULES: RuleDef[] = [
         },
     },
     {
+        name: "cost-pay-field",
+        label: "「Nコスト支払うことで」は場のコアからも払える（リザーブだけにしていないか。COST_MODEL.md）",
+        pattern: /\dコスト支払(?:うことで|うか)/,
+        check: (_block, _sentence, entries) => {
+            for (const e of entries) {
+                for (const pay of collectNodes(e, (n) => n.type === "pay")) {
+                    if (collectNodes(pay.cost, (n) => n.type === "removeCores" && n.to === "trash" && JSON.stringify(n.from) === '["reserve"]').length > 0) {
+                        return { entryId: e.id, detail: "支払いがリザーブのコアだけになっている（from は [\"field\", \"reserve\"]、target は \"spread\"）" }
+                    }
+                }
+            }
+            return null
+        },
+    },
+    {
         name: "soushitatoki-not-pay",
         label: "「そうしたとき」（ことで無し）を pay で書いていないか",
         pattern: /そうしたとき/,
@@ -483,7 +502,8 @@ const RULES: RuleDef[] = [
             if (/ことで|ことによって/.test(block.body)) return null
             for (const e of entries) {
                 const action = e.action as Record<string, unknown> | undefined
-                if (action && action.type === "pay" && action.costOnly !== true) {
+                // 【神技】の pay は〔コアN個をボイドに置く〕の支払いで、「そうしたとき」の前半ではない（BS46-X11）
+                if (action && action.type === "pay" && action.costOnly !== true && e.ability !== "skill") {
                     return { entryId: e.id, detail: `「そうしたとき」なのに action.type が "pay"（コスト扱い）になっている` }
                 }
             }
@@ -663,15 +683,78 @@ const RULES: RuleDef[] = [
         },
     },
     {
+        name: "also-on-return-scope",
+        label: "「フィールドを離れるとき」は alsoOnReturn:\"leave\"（手元も含む。Q17032）、「手札かデッキに戻るとき」は \"handOrDeck\"（手元を含まない）",
+        pattern: /フィールドを離れるとき|手札かデッキに戻るとき/,
+        check: (_block, sentence, entries) => {
+            const expected = sentence.includes("フィールドを離れるとき") ? "leave" : "handOrDeck"
+            for (const e of entries) {
+                if (e.kind !== "reviveOnDestroy" || !("alsoOnReturn" in e)) continue
+                if (e.alsoOnReturn !== expected) {
+                    return { entryId: e.id, detail: `「${expected === "leave" ? "フィールドを離れるとき" : "手札かデッキに戻るとき"}」なのに alsoOnReturn が ${JSON.stringify(e.alsoOnReturn)}（"${expected}" のはず）` }
+                }
+            }
+            return null
+        },
+    },
+    {
         name: "burst-also-on-kourin",
         label: "「召喚/煌臨時』発揮後」のバーストに alsoOnKourin:true があるか",
         pattern: /召喚\/煌臨時』発揮後/,
         matchHeader: true,
         check: (_block, _sentence, entries) => {
             for (const e of entries) {
-                if (e.kind === "burst" && e.alsoOnKourin !== true) {
+                if (e.kind === "burst" && e.event === "opponentSummonEffectResolved" && e.alsoOnKourin !== true) {
                     return { entryId: e.id, detail: `「召喚/煌臨時』発揮後」のバーストなのに alsoOnKourin:true が無い` }
                 }
+            }
+            return null
+        },
+    },
+    {
+        name: "no-hand-gain",
+        label: "「手札を増やせない」に playerRule noHandGain があるか（C-18・BSC33-X03）",
+        pattern: /手札を増やせない/,
+        check: (_block, _sentence, entries) => {
+            if (entries.some((e) => hasKeyVal(e, "type", "noHandGain"))) return null
+            return { entryId: entries[0]?.id ?? "?", detail: "「手札を増やせない」の文言なのに playerRule noHandGain が無い" }
+        },
+    },
+    {
+        name: "repeat-by-grandwalker-pay",
+        label: "「コアN個までをボイドに置くことで、ボイドに置いたコア1個につき、この効果を1回発揮する」に repeatByGrandwalkerPay（max=N）があるか（C-19・BSC33-X04）",
+        pattern: /コア(\d+)個までをボイドに置くことで、ボイドに置いたコア1個につき、この効果を1回発揮する/,
+        check: (_block, sentence, entries) => {
+            const m = sentence.match(/コア(\d+)個までをボイドに置くことで/)
+            const max = m ? Number(m[1]) : NaN
+            const nodes = entries.flatMap((e) => collectNodes(e, (n) => n.type === "removeCores" && n.repeatByGrandwalkerPay !== undefined))
+            if (nodes.length === 0) {
+                return { entryId: entries[0]?.id ?? "?", detail: "支払い連動の追加発揮の文言なのに removeCores.repeatByGrandwalkerPay が無い" }
+            }
+            const repeat = nodes[0]!.repeatByGrandwalkerPay as Record<string, unknown>
+            if (repeat.max !== max || repeat.to !== "void") {
+                return { entryId: entries[0]?.id ?? "?", detail: `repeatByGrandwalkerPay が max:${max}・to:"void" でない（max:${String(repeat.max)}・to:${String(repeat.to)}）` }
+            }
+            return null
+        },
+    },
+    {
+        name: "leaving-cores-partial",
+        label: "「コア（合計）N個は、リザーブではなくトラッシュ/ボイドに置かれる」に leavingCoresPartial（count・dest・scope）があるか（C-20）",
+        pattern: /コア(合計)?(\d+)個は、リザーブではなく(トラッシュ|ボイド)に置かれる/,
+        check: (_block, sentence, entries) => {
+            // 「この効果で戻した〜」は戻す効果そのものの指定（return の coresToTrash:N。BSC33-013）
+            const m = /この効果で戻した/.test(sentence) ? null : sentence.match(/コア(合計)?(\d+)個は、リザーブではなく(トラッシュ|ボイド)に置かれる/)
+            if (!m) return null
+            const scope = m[1] ? "perBatch" : "perSpirit"
+            const count = Number(m[2])
+            const dest = m[3] === "トラッシュ" ? "trash" : "void"
+            const entry = entries.find((e) => e.kind === "leavingCoresPartial")
+            if (!entry) {
+                return { entryId: entries[0]?.id ?? "?", detail: "リザーブではなく置かれるコアの文言なのに leavingCoresPartial が無い" }
+            }
+            if (entry.count !== count || entry.dest !== dest || entry.scope !== scope) {
+                return { entryId: entry.id, detail: `leavingCoresPartial が count:${count}・dest:"${dest}"・scope:"${scope}" でない（count:${String(entry.count)}・dest:${String(entry.dest)}・scope:${String(entry.scope)}）` }
             }
             return null
         },

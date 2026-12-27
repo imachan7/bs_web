@@ -211,7 +211,7 @@
           "byOpponentEffect": true
         },
         "alsoOnVanishByOpponent": true,
-        "alsoOnReturn": true,
+        "alsoOnReturn": "leave",
         "revived": {
           "rested": true
         }
@@ -1050,6 +1050,8 @@
       {
         "id": "BS47-072-e1",
         "kind": "kourin",
+        "from": ["hand"],
+        "kourinKind": "normal",
         "levels": null,
         "soul": "trash",
         "onto": "spirit",

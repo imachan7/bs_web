@@ -20,17 +20,30 @@ import { spiritHasFamily } from "./keywordState"
 // 手元にある「シンボルをフィールドにあるものとしても扱う」（kind:"tegamotoSymbolAsField"）カードのシンボル列（1シンボル＝満たせる色の集合）。
 // BS37-060・061（Q6046・Q6047・Q6049・Q6050）・BS43-062（alsoColors、Q6991・Q6992）：
 // 他のカード・自身の手元召喚の軽減やフィールドシンボル参照に含める
-export function tegamotoFieldSymbolUnits(player: BoardPlayer): SymbolMark[][] {
+export function tegamotoFieldSymbolUnits(player: BoardPlayer, forSummon = false, summonedCard?: CardData): SymbolMark[][] {
     const units: SymbolMark[][] = []
+    const summonEff =
+        forSummon && summonedCard !== undefined
+            ? summonedCard.effects.find((e): e is Extract<typeof e, { kind: "summonTegamotoSymbolAsField" }> => e.kind === "summonTegamotoSymbolAsField")
+            : undefined
+    const summonFamilies = summonEff === undefined ? undefined : Array.isArray(summonEff.family) ? summonEff.family : [summonEff.family]
+    if (summonEff !== undefined) noteCoverage(summonEff, "summonTegamotoSymbolAsField")
     for (const cardId of player.tegamoto) {
         if (player.tegamotoSymbolBannedIdsContinuous?.includes(cardId)) continue
         const data = card(cardId)
         const effect = data.effects.find((e) => e.kind === "tegamotoSymbolAsField")
-        if (!effect) continue
-        noteCoverage(effect, "tegamotoSymbolAsField")
-        const also = effect.alsoColors ?? []
-        for (const sym of data.symbol) {
-            units.push(also.length > 0 ? [...new Set<SymbolMark>([sym, ...also])] : [sym])
+        if (effect !== undefined) {
+            noteCoverage(effect, "tegamotoSymbolAsField")
+            const also = effect.alsoColors ?? []
+            for (const sym of data.symbol) {
+                units.push(also.length > 0 ? [...new Set<SymbolMark>([sym, ...also])] : [sym])
+            }
+            continue
+        }
+        if (summonFamilies !== undefined && summonFamilies.some((f) => data.family.includes(f))) {
+            for (const sym of data.symbol) {
+                units.push([sym])
+            }
         }
     }
     return units
@@ -127,11 +140,21 @@ function symbolUnitsOf(inst: CardInstance, forSummon = false, summonedCard?: Car
                 : fixed.map((s): SymbolMark[] => (typeof s === "string" ? [s] : [...s.anyOf]))
         return { units: applyUltimateFix(units), fixed: true }
     }
+    const summonAdded: SymbolMark[][] = forSummon && inst.symbolsAddedForSummonReduction !== undefined
+        ? inst.symbolsAddedForSummonReduction
+              .filter((s) =>
+                  s.pick !== undefined
+                      ? summonedCard !== undefined && cardMatchesSummonPick(summonedCard, s.pick)
+                      : summonedCard === undefined || summonedCard.type === "spirit",
+              )
+              .map((s): SymbolMark[] => (typeof s.color === "string" ? [s.color] : [...s.color.anyOf]))
+        : []
     // 合体しているブレイヴのシンボルが加わる（BRAVE.md §3）。混色でも合成するだけ（§12.2）
     const units: SymbolMark[][] = [
         ...card(inst.cardId).symbol.map((s): SymbolMark[] => [s]),
         ...(inst.braveComposite?.symbols ?? []).map((s): SymbolMark[] => [s]),
         ...(inst.symbolsAddedContinuous ?? []).map((s): SymbolMark[] => (typeof s === "string" ? [s] : [...s.anyOf])),
+        ...summonAdded,
         ...(inst.timedSymbolsAdded ?? []).map((s): SymbolMark[] => (typeof s === "string" ? [s] : [...s.anyOf])),
     ]
     for (const c of inst.timedSymbolLoss ?? []) {
@@ -388,7 +411,7 @@ export function countSymbols(player: BoardPlayer, colors: SymbolMark[], forSummo
         if (skipGranted && unit.length > 1) continue
         if (unit.some((sym) => colors.includes(sym))) count++
     }
-    for (const unit of tegamotoFieldSymbolUnits(player)) {
+    for (const unit of tegamotoFieldSymbolUnits(player, forSummon, summonedCard)) {
         if (skipGranted && unit.length > 1) continue
         if (unit.some((sym) => colors.includes(sym))) count++
     }
@@ -430,7 +453,7 @@ export function flexibleSymbolUnits(player: BoardPlayer, forSummon = false, summ
     for (const unit of player.borrowedSymbolsContinuous ?? []) {
         if (unit.length > 1) units.push(unit)
     }
-    for (const unit of tegamotoFieldSymbolUnits(player)) {
+    for (const unit of tegamotoFieldSymbolUnits(player, forSummon, summonedCard)) {
         if (unit.length > 1) units.push(unit)
     }
     return units

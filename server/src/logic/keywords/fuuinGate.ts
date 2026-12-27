@@ -7,6 +7,7 @@
 // [ソウルコア]はそのまま（Q6462）。
 import type { CardInstance, CardType, EffectAction, GameState, PlayerId } from "../../type"
 import { timedPlayerRules } from "../../../../shared/rules/constraints"
+import { coreRemovalAllowed } from "../../../../shared/rules/coreGate"
 import { findBattler, log } from "../GameState"
 import { checkNexusDeplete, destroySpirit } from "../removal"
 import { wouldDeplete } from "../soulCore"
@@ -18,6 +19,23 @@ import { checkExhaustOnCoreChange } from "../state/exhaust"
 export function fuuinDenial(state: GameState, pid: PlayerId): string | null {
     if (timedPlayerRules(state, pid).some((r) => r.type === "noFuuinForPid")) {
         return "《封印》できないため、[ソウルコア]をライフに置かなかった"
+    }
+    const player = state.players[pid]
+    if (player.soulCore?.zone === "instance") {
+        const fromInst = findBattler(player, player.soulCore.instanceId)
+        if (
+            fromInst !== undefined &&
+            coreRemovalAllowed(state, {
+                ownerPid: pid,
+                target: fromInst,
+                amount: 1,
+                cause: "effect",
+                actorPid: pid,
+                soulMode: "soulOnly",
+            }) < 1
+        ) {
+            return "コアを取り除けないため、[ソウルコア]をライフに置かなかった"
+        }
     }
     return null
 }
@@ -63,6 +81,40 @@ export function applyFuuin(
             checkNexusDeplete(state, owner, fromInst, owner)
         }
     }
+    if (moved && subject) resolve({ type: "fuuinActivated", source: structuredClone(subject) })
+    return moved
+}
+
+// 【謎封印】（SD47-002）：自分のリザーブの[ソウルコア]と自分のライフのコア1個を入れ替える。
+// 《封印》として扱うため fuuinDenial と fuuinActivated を通し（Q17030）、
+// ライフ増減の誘発・バーストを起こさない同時交換として行う（Q17031）
+export function applyNazoFuuin(
+    state: GameState,
+    owner: PlayerId,
+    subject: CardInstance | null,
+    sourceName: string,
+    resolve: (action: EffectAction) => void,
+    cause?: { srcType?: CardType; srcInstanceId?: string },
+): boolean {
+    const denial = fuuinDenial(state, owner)
+    if (denial !== null) {
+        log(state, `${sourceName}：${denial}。`)
+        return false
+    }
+    const player = state.players[owner]
+    if (player.soulCore === null || player.soulCore.zone !== "reserve" || player.life < 1) {
+        log(state, `${sourceName}：リザーブの[ソウルコア]と入れ替えられるライフのコアがなかった。`)
+        return false
+    }
+    player.life -= 1
+    player.reserve += 1
+    const moved = moveSoulCoreWithTrigger(state, owner, { zone: "life" }, {
+        by: "effect",
+        effectPid: owner,
+        ...(cause?.srcType !== undefined ? { effectType: cause.srcType } : {}),
+        ...(cause?.srcInstanceId !== undefined ? { effectInstanceId: cause.srcInstanceId } : {}),
+    })
+    log(state, `${sourceName}：自分のリザーブの[ソウルコア]と自分のライフのコア1個を入れ替えた。`)
     if (moved && subject) resolve({ type: "fuuinActivated", source: structuredClone(subject) })
     return moved
 }

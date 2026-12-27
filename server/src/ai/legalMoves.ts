@@ -169,20 +169,21 @@ function summonCardPayableWithoutVanish(state: GameState, pid: PlayerId, choice:
     if (card.type !== "spirit" && card.type !== "brave" && card.type !== "ultimate" && card.type !== "nexus") return true
     const toll = summonVoidToll(state, card, pid)
     if (normalReserveOf(state.players[pid]) < toll) return false
-    const paySpec = effectPay ?? (act.payCost === true ? "cost" : "free")
-    const resolved = resolveEffectPay(state, pid, card, paySpec, { fromHand: choice.cardZone === "hand", effectSummon: true })
-    const surcharge = resolved.paid || state.summonSurchargePaid === pid ? 0 : summonSurcharge(state, pid, card)
-    const need = summonMinCores(state, pid, card) + surcharge + toll + resolved.cost
-    if (need <= 0) return true
-    // 発生源の Lv を保つ召喚（sourceKeepLevel。BSC18-028）は、配置の待ちでも
-    // sourceKeep 付きで kept を作る。ここでも同じ制限で数えないと、
-    // 賄えるつもりで選んで待ちで断る形が残る（#1949）
     const self =
         choice.selfInstanceId === null
             ? null
             : ([...state.players.p1.field.spirits, ...state.players.p1.field.ultimates, ...nexusInstances(state.players.p1), ...state.players.p2.field.spirits, ...state.players.p2.field.ultimates, ...nexusInstances(state.players.p2)].find(
                   (inst) => inst.instanceId === choice.selfInstanceId,
               ) ?? null)
+    const srcColors = choice.effectSource?.colors ?? (self ? getCard(self.cardId).colors : choice.sourceCardId ? getCard(choice.sourceCardId).colors : [])
+    const paySpec = effectPay ?? (act.payCost === true ? "cost" : "free")
+    const resolved = resolveEffectPay(state, pid, card, paySpec, { fromHand: choice.cardZone === "hand", effectSummon: true, effectSourceColors: srcColors })
+    const surcharge = resolved.paid || state.summonSurchargePaid === pid ? 0 : summonSurcharge(state, pid, card, true, srcColors)
+    const need = summonMinCores(state, pid, card) + surcharge + toll + resolved.cost
+    if (need <= 0) return true
+    // 発生源の Lv を保つ召喚（sourceKeepLevel。BSC18-028）は、配置の待ちでも
+    // sourceKeep 付きで kept を作る。ここでも同じ制限で数えないと、
+    // 賄えるつもりで選んで待ちで断る形が残る（#1949）
     const sourceKeep = sourceKeepOf(self, typeof act.sourceKeepLevel === "number" ? act.sourceKeepLevel : undefined)
     const plan = autoPayPlan(state, pid, need, false, "lv1", sourceKeep)
     return plan !== null && !plan.soulFromReserve
@@ -819,12 +820,17 @@ function awakenMoves(state: GameState, pid: PlayerId): AiMove[] {
     return moves
 }
 
-// 《煌臨》の候補を列挙する（手札＋手元）。維持コアが足りなくなって自滅する相手は選ばない
+// 《煌臨》の候補を列挙する（手札＋手元＋トラッシュ）。維持コアが足りなくなって自滅する相手は選ばない
 function kourinMoves(state: GameState, pid: PlayerId): AiMove[] {
     const moves: AiMove[] = []
-    for (const from of ["hand", "tegamoto"] as const) {
+    for (const from of ["hand", "tegamoto", "trash"] as const) {
         const seen = new Set<string>()
-        const zone = from === "tegamoto" ? state.players[pid].tegamoto : state.players[pid].hand
+        const zone =
+            from === "tegamoto"
+                ? state.players[pid].tegamoto
+                : from === "trash"
+                  ? state.players[pid].trashCards
+                  : state.players[pid].hand
         for (let handIndex = 0; handIndex < zone.length; handIndex++) {
             const cardId = zone[handIndex]!
             if (seen.has(cardId)) continue
@@ -835,7 +841,12 @@ function kourinMoves(state: GameState, pid: PlayerId): AiMove[] {
             for (const cand of checked.candidates) {
                 if (kourinWouldDeplete(state, pid, cardId, cand, { from, soul: "asPrinted", condition: "asPrinted", timing: "asPrinted" })) continue
                 moves.push({
-                    action: { type: "kourin", handIndex, targetInstanceId: cand.instanceId, ...(from === "tegamoto" ? { fromTegamoto: true as const } : {}) },
+                    action:
+                        from === "trash"
+                            ? { type: "kourin", handIndex, targetInstanceId: cand.instanceId, fromTrash: true }
+                            : from === "tegamoto"
+                              ? { type: "kourin", handIndex, targetInstanceId: cand.instanceId, fromTegamoto: true }
+                              : { type: "kourin", handIndex, targetInstanceId: cand.instanceId },
                     reason: `${cardName}を${getCard(cand.cardId).name}に煌臨`,
                 })
             }

@@ -1966,7 +1966,9 @@ let fired = 0
 let crashed = 0
 const crashes: string[] = []
 console.log("=== 全効果エントリの火入れ（例外なし・選択待ちが残らない・保存則を維持） ===")
-const targets = shard ? CARDS.filter((_, idx) => idx % shard.total === shard.index - 1) : CARDS
+// FIRE_ONLY（cardId の | 区切り）：自分が足したカードだけを発火させる（scripts/check-own-coverage.sh。全カードは記録つきで15分以上かかる）
+const only = process.env.FIRE_ONLY ? new Set(process.env.FIRE_ONLY.split("|")) : undefined
+const targets = (shard ? CARDS.filter((_, idx) => idx % shard.total === shard.index - 1) : CARDS).filter((c) => only === undefined || only.has(c.cardId))
 for (const card of targets) {
     const effects = (card.effects ?? []) as EffectDef[]
     if (effects.length === 0) continue
@@ -2634,6 +2636,45 @@ for (const card of targets) {
                     fired++
                 }
             }
+            // (6d) accelUseWhenRevealed：デッキからオープンされたときの【アクセル】宣言でしか読まれない（F47-27）。
+            // デッキ上に置いてオープンし、残り破棄の効果で宣言→発揮まで進める（対話ありで宣言に答える）
+            if (effects.some((e) => e.kind === "accelUseWhenRevealed")) {
+                for (const e of effects) {
+                    if (e.kind !== "accelUseWhenRevealed") continue
+                    const rb = buildBoard(card)
+                    hooks.setup?.(rb.s, card)
+                    if (rb.selfInst) {
+                        for (const zone of [rb.s.players.p1.field.spirits, rb.s.players.p1.field.ultimates, rb.s.players.p1.field.nexuses, rb.s.players.p1.field.grandwalkers]) {
+                            const i = zone.findIndex((x) => x.instanceId === rb.selfInst!.instanceId)
+                            if (i >= 0) zone.splice(i, 1)
+                        }
+                    }
+                    for (const inst of [...rb.s.players.p2.field.spirits, ...rb.s.players.p2.field.ultimates]) inst.isRested = true
+                    rb.s.players.p1.reserve = Math.max(rb.s.players.p1.reserve, 20)
+                    rb.s.players.p1.deck.unshift(card.cardId)
+                    rb.s.turnPlayer = "p1"
+                    rb.s.phase = "main"
+                    rb.s.interactiveTargets = true
+                    const rbBefore = totalCards(rb.s)
+                    shoot(
+                        `${card.cardId} accelUseWhenRevealed:${e.id}`,
+                        () =>
+                            resolveAction(rb.s, "p1", null, {
+                                type: "sequence",
+                                keepScope: true,
+                                actions: [
+                                    { type: "revealOpen", count: 1 },
+                                    { type: "moveCards", from: "revealed", count: "all", dest: "trash" },
+                                ],
+                            }),
+                        rb.s,
+                    )
+                    if (totalCards(rb.s) !== rbBefore) {
+                        throw new Error(`カードの総数が変わった（オープンアクセル盤面 ${rbBefore} → ${totalCards(rb.s)}）`)
+                    }
+                    fired++
+                }
+            }
             // (6c) openedBy／keywordRevealCostAs：デッキ上からキーワードでオープンされる場面でしか読まれない。
             // 開く側は同じキーワードの revealOpen＋moveCards{summonedBy} を持つ誘発から欄だけで選ぶ。
             // 非対話だと開く側の条件召喚が option より優先されて計測されない形があるので対話ありで撃つ
@@ -2686,11 +2727,13 @@ for (const card of targets) {
                                 ? findOpener(e.keyword, e.sameTeam === true)
                                 : "keywordLabelContains" in e || "by" in e
                                   ? findOpener("hogeki", false)
-                                  : (() => {
-                                        const c = CARDS.find((x) => x.name === e.sourceName)
-                                        const entry = c?.effects.find((x): x is Extract<EffectDef, { kind: "triggered" }> => x.kind === "triggered" && JSON.stringify(x.action).includes('"revealOpen"'))
-                                        return c && entry ? { card: c, entry } : undefined
-                                    })()
+                                  : "sourceName" in e
+                                    ? (() => {
+                                          const c = CARDS.find((x) => x.name === e.sourceName)
+                                          const entry = c?.effects.find((x): x is Extract<EffectDef, { kind: "triggered" }> => x.kind === "triggered" && JSON.stringify(x.action).includes('"revealOpen"'))
+                                          return c && entry ? { card: c, entry } : undefined
+                                      })()
+                                    : undefined
                         if (!opener) continue
                         const ob = buildBoard(card)
                         hooks.setup?.(ob.s, card)

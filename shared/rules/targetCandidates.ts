@@ -31,6 +31,7 @@ export interface PayJudgeContext {
     refreshContinuous?: (board: Board) => void
     counted?: (counter: import("../../server/src/type").EffectCounter, self: CardInstance | null, base: number, countMax?: number) => number
     movedProbe?: (max: number, fn: () => boolean) => boolean
+    burstBlocked?: (burstCardId: string) => boolean // サーバーが渡す「このバーストを発動できないか」（期間つきの禁止・発動の費用も見る）。画面には無く、場の禁止だけを見る
     // 起動 pay で cost により場を離れる個体（return self）。then の回復対象から外す（BS32-027）
     excludedInstanceId?: string
 }
@@ -138,7 +139,7 @@ function findBothSidesRedirectSource(board: Board): { pid: PlayerId; inst: CardI
     for (const ownerPid of ["p1", "p2"] as PlayerId[]) {
         for (const source of effectSources(board, ownerPid)) {
             for (const effect of card(source.cardId).effects) {
-                if (effect.kind !== "targetRedirect" || effect.includes !== "bothSides") continue
+                if (effect.kind !== "targetRedirect" || effect.includes !== "bothSides" || effect.to === "summonedAndRedesignate") continue
                 if (!entryActive(board, ownerPid, source, effect, currentLevel(source).level)) continue
                 if (effect.turn === "own" && ownerPid !== board.turnPlayer) continue
                 if (effect.turn === "opponent" && ownerPid === board.turnPlayer) continue

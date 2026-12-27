@@ -159,7 +159,8 @@ export function handCardEl(
         // 召喚・配置・マジック使用のために選択されたカードをハイライト
         // 手元から出しているときは、手札の同じ添字のカードを光らせない
         const selectingTegamoto = (ui.paying ?? ui.soulCoreOnlySelect ?? ui.exReductionSelect ?? ui.kourinSelect)?.fromTegamoto === true
-        const selectedHandIndex = !isHand || selectingTegamoto ? null :
+        const selectingTrash = ui.paying?.fromTrash === true || ui.kourinSelect?.fromTrash === true
+        const selectedHandIndex = !isHand || selectingTegamoto || selectingTrash ? null :
             ui.paying?.handIndex ??
             ui.soulCoreOnlySelect?.handIndex ??
             ui.magicConfirm?.handIndex ??

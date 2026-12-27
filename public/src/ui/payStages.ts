@@ -63,7 +63,7 @@ export function usableOn(v: GameView, pay: PayingState, inst: Inst): number {
         const flashKind = flashHandSummonKind(v, v.you, cardId, zone)
         const payableIds = flashSummonPayableInstanceIds(v, v.you, cardId, zone)
         if (payableIds !== null && !payableIds.has(inst.instanceId)) return 0
-        if (flashKind === "soulSoku" && (pay.step === "place" || summonSurcharge(v, v.you, master(cardId)) === 0)) {
+        if (flashKind === "soulSoku" && (pay.step === "place" || summonSurcharge(v, v.you, master(cardId), false, []) === 0)) {
             if (!sokuPayableInstanceIds(v, v.you, "shinsokuName").has(inst.instanceId)) return 0
         }
     }
@@ -85,9 +85,18 @@ export function usableOn(v: GameView, pay: PayingState, inst: Inst): number {
 export function initStagedPay(v: GameView, pay: PayingState, opts: { forceCostStage?: boolean; levelChoosable?: boolean; empty?: boolean } = {}): void {
     const cardId = payingCardId(v, pay)
     const isSoulSoku = pay.forMeisai === undefined && pay.asMagic !== true && pay.forHandAbility === undefined && cardId !== undefined && isSoulSokuSummon(v, v.you, cardId)
+    const isSoulCoreToTrash = pay.forMeisai === undefined && pay.asMagic !== true && pay.forHandAbility === undefined && pay.mode?.kind === "soulCoreToTrash"
     if (isSoulSoku && v.players[v.you].soulCore?.zone === "reserve") pay.useSoulCore = true
+    if (isSoulCoreToTrash) {
+        const soul = v.players[v.you].soulCore
+        if (soul?.zone === "reserve") pay.useSoulCore = true
+        else if (soul?.zone === "instance") {
+            pay.soulPayInstanceId = soul.instanceId
+            pay.soulPayMode = "cost"
+        }
+    }
     const needs = payingStageNeeds(v, pay)
-    pay.step = (isSoulSoku ? needs.cost > 1 : needs.cost > 0) || opts.forceCostStage === true ? "cost" : "place"
+    pay.step = (isSoulSoku || isSoulCoreToTrash ? needs.cost > 1 : needs.cost > 0) || opts.forceCostStage === true ? "cost" : "place"
     pay.costAssigned = {}
     pay.costReserve = 0
     pay.placeReserve = 0
@@ -146,7 +155,7 @@ export function soulCoreSelectableOn(v: GameView, pay: PayingState, source: "res
         const flashKind = flashHandSummonKind(v, v.you, cardId, zone)
         const payableIds = flashSummonPayableInstanceIds(v, v.you, cardId, zone)
         if (payableIds !== null && !payableIds.has(source)) return false
-        if (flashKind === "soulSoku" && (stage === "place" || summonSurcharge(v, v.you, master(cardId)) === 0)) {
+        if (flashKind === "soulSoku" && (stage === "place" || summonSurcharge(v, v.you, master(cardId), false, []) === 0)) {
             if (!sokuPayableInstanceIds(v, v.you, "shinsokuName").has(source)) return false
         }
     }
@@ -1143,14 +1152,17 @@ export function renderPayStageSheet(v: GameView, pay: PayingState, host: HTMLEle
                 for (const cid of spec.candidateIds) {
                     const inst = spirits.find((s) => s.instanceId === cid)
                     const trashCardId = spec.op === "moveCards" ? v.players[v.you].trashCards[Number(cid.slice("trash:".length))] : undefined
+                    const handCardId = spec.op === "discard" ? v.players[v.you].hand?.[Number(cid.slice("hand:".length))] : undefined
                     const action = spec.effect.action
                     const name = inst
                         ? cardName(master(inst.cardId))
                         : trashCardId !== undefined
                           ? cardName(master(trashCardId))
-                          : spec.op === "placeCores" && action.type === "placeCores" && typeof action.count === "number"
-                            ? tr`ライフのコア${action.count}個をトラッシュへ`
-                            : cid
+                          : handCardId !== undefined
+                            ? cardName(master(handCardId))
+                            : spec.op === "placeCores" && action.type === "placeCores" && typeof action.count === "number"
+                              ? tr`ライフのコア${action.count}個をトラッシュへ`
+                              : cid
                     const on = chosen.includes(cid)
                     const detail =
                         spec.reduceBy.kind === "targetCost" && inst

@@ -160,6 +160,7 @@ export function destroyDenial(state: GameState, q: DestroyDenialQuery): string |
                     actorPid: q.actorPid,
                     ...(q.sourceType !== undefined ? { sourceType: q.sourceType } : {}),
                     ...(q.extraSourceTypes !== undefined ? { extraSourceTypes: q.extraSourceTypes } : state.currentEffectSource?.extraSourceTypes !== undefined ? { extraSourceTypes: state.currentEffectSource.extraSourceTypes } : {}),
+                    ...(state.currentEffectSource?.instanceId !== undefined ? { sourceInstanceId: state.currentEffectSource.instanceId } : {}),
                     ...(state.currentEffectSource?.burst === true ? { burst: true } : {}),
                 }) !== null))
     ) {

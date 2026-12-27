@@ -32,6 +32,7 @@ export type IfCond =
     | { ownImajinHasTwoSpirits: true }
     | { lastTargetsShareBrave: true }
     | { lastMovedSoulCoreToTrash: true }
+    | { revealedAddedToHand: true } // 直前の revealOpen でオープンしたカードが手札に加わった（openedBy 経由の回収も含む。BS47【星読】Q7548）
     | { braveBothSlots: TargetFilter }
     | { burstDestroyed: BurstDestroyedCond }
     | { allOf: IfCond[] }
@@ -56,6 +57,7 @@ export type IfCond =
     | { ownKeishoExcludedTeamAtLeast: { team: string; count: number } }
     | { ownAttackStepNow: true }
     | { magicUsedVia: string }
+    | { fromGrandwalkerSkill: string | true } // 自分の指定カード名（true なら任意の創界神ネクサス：G46-7 BS47-X02）の【神技】で発揮された効果か（BS46-030。引数・再開フレームで運ぶ）
     | { firstBattleOfTurn: true }
     | { firstBlockOfTurn: true }
     | { selfSummonedBy: string }

@@ -102,6 +102,9 @@ export function fieldEventConditionMet(
         const last = state.lastBurstActivated
         const wanted = cond.burstEvent
         return last !== undefined && getCard(last.cardId).effects.some((e) => e.kind === "burst" && e.event === wanted)
+    } else if ("burstIsSBurst" in cond) {
+        const last = state.lastBurstActivated
+        return last !== undefined && getCard(last.cardId).effects.some((e) => e.kind === "burst" && e.sBurst === true)
     } else if ("opponentHandAtLeastOwnHand" in cond) {
         // BS13-042ナイト・ゴーンLv2：相手の手札枚数が自分の手札枚数以上のときのみ
         return state.players[opponentOf(pid)].hand.length >= player.hand.length

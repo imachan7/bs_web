@@ -52,6 +52,7 @@ const LEAVE_RELATED_TRIGGERS = new Set<string>([
     "ownSpiritReturnedToHand",
     "ownSpiritReturned",
     "ownTensho",
+    "onLeaveField",
 ])
 
 export function isLeaveRelatedTrigger(trigger: string): boolean {

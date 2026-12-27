@@ -1,9 +1,9 @@
 // 覚醒・起動能力・指定アタック・維持コア・フラッシュのロック・代替召喚（shared/rules.ts から分割。判定の規約は shared/rules.ts 冒頭）
-import { grandwalkerSkillCost, nexusInstances, nexusKindRules, printedSkillCount } from "./grandwalker"
+import { grandwalkerSkillCost, nexusInstances, nexusKindRules, printedSkillCount, printedSkillDiscount } from "./grandwalker"
 import { handIgnoresBan } from "./handImmunity"
 import { isWaiting } from "./waiting"
 import { battlers } from "./level"
-import { activatedConditionDenial } from "./activatedCondition"
+import { activatedConditionsDenial } from "./activatedCondition"
 import { swapWithHandCheck } from "./handSwap"
 import { noteCoverage } from "../coverage"
 
@@ -25,7 +25,7 @@ import { effectiveCost } from "../cost"
 import { braveCombineCandidates, combineOwnBraveCandidates } from "../summon"
 import { summonVoidToll } from "./summonToll"
 import { summonMinCores } from "./summonLevelCost"
-import { uTriggerDestroyBpBonusOn, activeConstraints, canDiscardHand, canExhaustNexus, cantBounceActive, costExhaustLocked, handCardBanned, hasGlobalConstraint, zoneSpiritEffectsDisabled, mustBeAttackTargetIds, timedAllFlashLocked, timedFlashLocked, timedKeywords, timedPlayerRules } from "./constraints"
+import { uTriggerDestroyBpBonusOn, activeConstraints, activeConstraintsWithSource, canDiscardHand, canExhaustNexus, cantBounceActive, costExhaustLocked, handCardBanned, hasGlobalConstraint, zoneSpiritEffectsDisabled, mustBeAttackTargetIds, timedAllFlashLocked, timedFlashLocked, timedKeywords, timedPlayerRules } from "./constraints"
 import { cardFamilies, cardHasFamily, hasContinuousKeywordGrant, matchesFamilyFilter, spiritHasKeyword } from "./keywordState"
 import { fieldCandidates, matchesTarget } from "./targetFilter"
 import { destroyBonusSourceColorOk } from "./targetCandidates"
@@ -429,7 +429,7 @@ export function grandwalkerSkills(board: Board, pid: PlayerId, inst: CardInstanc
         if (e.kind !== "activated") return []
         const printed = printedSkillCount(e.action)
         if (printed === null) return []
-        const cost = grandwalkerSkillCost(board, pid, inst, printed, e.levels)
+        const cost = grandwalkerSkillCost(board, pid, inst, printed, e.levels, printedSkillDiscount(e.action))
         if (usable.some((a) => a.effectId === e.id)) return [{ effectId: e.id, cost, missing: 0 }]
         const levelCores = card(inst.cardId).levels.filter((l) => e.levels === null || e.levels.includes(l.level)).map((l) => l.cores)
         const missing = Math.max(cost - normals, Math.min(...levelCores) - inst.cores)
@@ -469,6 +469,9 @@ export function activatedActionResolvable(board: Board, pid: PlayerId, source: C
     // 「その後」で続く文も、ことで の後半としてすべて解決できなければならない（COST_MODEL）。if の中は条件しだいなので見ない。
     // sequence の中の pay は「払えなければそこだけ不発」で前の文は解決する（ウィンガルのランサー）ので、払えるかを見ない＝最上位の pay だけが起動可否を決める
     if (action.type === "sequence") return action.actions.every((a) => a.type === "pay" || activatedActionResolvable(board, pid, source, a, excludedId, ctx))
+    if (action.type === "chooseActionMode" && action.viableOnly) {
+        return action.modes.some((m) => m.actions.every((a) => activatedActionResolvable(board, pid, source, a, excludedId, ctx)))
+    }
     if (action.type === "pay") {
         const src = card(source.cardId)
         const excludedInstanceId = excludedId ?? (action.cost.type === "return" && action.cost.to === "hand" && action.cost.target === "self" ? source.instanceId : undefined)
@@ -632,10 +635,7 @@ function activatableAbilitiesOf(
         }
         // 発動条件は全12軸をサーバーと同じ判定で見る（#1529 PR3。以前は5軸だけの部分判定で、
         // 残り7軸は素通り＝ボタンが出てサーバーに拒否される形だった）
-        if (e.condition !== undefined) {
-            const conds = typeof e.condition === "object" && "allOf" in e.condition ? e.condition.allOf : [e.condition]
-            if (conds.some((c) => activatedConditionDenial(board, pid, source, host, c) !== null)) continue
-        }
+        if (activatedConditionsDenial(board, pid, source, host, e.condition) !== null) continue
         if (e.action.type === "combineOwnBrave" && e.action.hostSelf && braveCombineOntoSelfCandidates(board, pid, source, e.action).length === 0) continue
         if (
             e.action.type === "combineOwnBrave" &&
@@ -643,7 +643,7 @@ function activatableAbilitiesOf(
             (activeConstraints(board, pid, host).some((c) => c.type === "cantSeparate") ||
                 braveCombineCandidates(board, pid, source.cardId, { hostKinds: e.action.hostKinds, hostUncombinedOnly: e.action.hostUncombinedOnly }).filter((id) => id !== host.instanceId && id !== source.instanceId).length === 0)
         ) continue
-        if ((e.cost !== undefined || e.action.type === "pay" || e.action.type === "castKourinOriginMagic") && !activatedActionResolvable(board, pid, source, e.action)) continue
+        if ((e.cost !== undefined || e.action.type === "pay" || e.action.type === "castKourinOriginMagic" || (e.action.type === "chooseActionMode" && e.action.viableOnly)) && !activatedActionResolvable(board, pid, source, e.action)) continue
         // requireCandidate（validateActivateAbility と同じ深さ。sequence/if の中だけ）
         {
             const deep: EffectAction[] = []
@@ -827,12 +827,28 @@ export function directAttackFilter(
     return filter
 }
 
-// アタック宣言時に疲労せずにアタックできるか（noExhaustOnAttack。BS39-032 癸の獣戦艦キングオックス5世）。
-// 宣言前の判定なので、ターンの最初のアタックは attacksThisTurn === 0（Q6249・Q6324）
+// アタック宣言時に疲労せずにアタックできるか（noExhaustOnAttack。BS39-032 癸の獣戦艦キングオックス5世・BS46-CP02 烈火 幸村）。
+// 宣言前の判定なので、ターンの最初のアタックは attacksThisTurn === 0（Q6249・Q6324）。
+// oncePerTurn:true は発生源ごとにターン1回（triggeredUsedTurn で消費を管理。G46-19）
+export function noExhaustOnAttackSource(board: Board, pid: PlayerId, inst: CardInstance): { sourceInstanceId: string; effectId: string } | "always" | null {
+    const p = board.players[pid]
+    for (const entry of activeConstraintsWithSource(board, pid, inst)) {
+        const c = entry.constraint
+        if (c.type !== "noExhaustOnAttack") continue
+        if (c.firstAttackOfTurnOnly && board.attacksThisTurn > 0) continue
+        if (c.oncePerTurn) {
+            const eid = entry.effectId ?? "noExhaustOnAttack"
+            const src = [...battlers(p), ...nexusInstances(p), ...p.field.combinedBraves].find((x) => x.instanceId === entry.sourceInstanceId)
+            if (src && src.triggeredUsedTurn?.[eid] === board.turn) continue
+            return { sourceInstanceId: entry.sourceInstanceId, effectId: eid }
+        }
+        return "always"
+    }
+    return null
+}
+
 export function noExhaustOnAttack(board: Board, pid: PlayerId, inst: CardInstance): boolean {
-    return activeConstraints(board, pid, inst).some(
-        (c) => c.type === "noExhaustOnAttack" && !(c.firstAttackOfTurnOnly && board.attacksThisTurn > 0),
-    )
+    return noExhaustOnAttackSource(board, pid, inst) !== null
 }
 
 // ---- 維持コア ----

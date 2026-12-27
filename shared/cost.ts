@@ -1,6 +1,7 @@
 // サーバー／クライアント共有のコスト計算層。
 import { matchingGrandwalkers, nexusInstances, referencedNexuses } from "./rules/grandwalker"
 import { handIgnoresBan } from "./rules/handImmunity"
+import { cardSelfImmuneInZone } from "./rules/cardSelfImmunity"
 import { instColors } from "./rules/level"
 import { noteCoverage } from "./coverage"
 import { unknownCondition } from "./unknownCondition"
@@ -20,7 +21,7 @@ import { matchesPick } from "./rules/cardPick"
 import { resolveSelfCostAs } from "./rules/selfCostAs"
 import { selfHasSoulCore, soulCoreInZone } from "./rules/soulCore"
 import { isOpponentSpiritSuppressedDuringSummon } from "./rules/summonSuppression"
-import { cardHasFamily, cardIsType, isMagicCard, magicFixedActivationFee, noReductionGrantFrom, trashFrozen, zoneSpiritEffectsDisabled, deckMillBlockedByRule, hasGlobalConstraint, cardHasTeam, cardMatchesSummonPick, canDiscardHand, timedPlayerRules, cardHasColor, onlyColors, countSymbols, countNexusesWeighted, grantedColorsOf, instanceSymbolUnits, flexibleSymbolUnits, symbolUnitsForInstance, countTrashSymbols, tegamotoFieldSymbols, currentLevel, effectActiveAtLevel, effectSources, hasKeyword, instHasColor, instBaseCost, isVirtualSource, matchesCostFilter, matchesFamilyFilter, noReductionBySummonCost, handReductionVoidFor, opponentFieldColorCount, spiritHasKeyword, grantedSpiritSoulColors, instIsCombined, instMatchesCostFilter, isVanillaCard, battlers, cardNameContains, cardNameIs, cardHasAccel, accelOf, type AccelZone } from "./rules"
+import { cardHasFamily, cardIsType, isMagicCard, magicFixedActivationFee, magicMustPayOriginalCost, noReductionGrantFrom, trashFrozen, zoneSpiritEffectsDisabled, deckMillBlockedByRule, hasGlobalConstraint, cardHasTeam, cardMatchesSummonPick, canDiscardHand, timedPlayerRules, cardHasColor, onlyColors, countSymbols, countNexusesWeighted, grantedColorsOf, instanceSymbolUnits, flexibleSymbolUnits, symbolUnitsForInstance, countTrashSymbols, tegamotoFieldSymbols, currentLevel, effectActiveAtLevel, effectSources, hasKeyword, instHasColor, instBaseCost, isVirtualSource, matchesCostFilter, matchesFamilyFilter, noReductionBySummonCost, handReductionVoidFor, opponentFieldColorCount, spiritHasKeyword, grantedSpiritSoulColors, instIsCombined, instMatchesCostFilter, isVanillaCard, battlers, cardNameContains, cardNameIs, cardHasAccel, accelOf, type AccelZone } from "./rules"
 import { countAuraCounter } from "./rules/bp"
 import { countTrashColorSymbols, ownTrashOnlySymbolColor } from "./rules/symbols"
 
@@ -575,6 +576,7 @@ export function findMagicFreeGrant(
     requireTegamotoScope = false,
     fromHandOnly = !requireTegamotoScope,
 ): { source: CardInstance; effect: Extract<EffectDef, { kind: "magicFreeGrant" }> } | null {
+    if (magicMustPayOriginalCost(cardData)) return null
     const player = board.players[pid]
     const sources = [...battlers(player), ...player.field.combinedBraves, ...nexusInstances(player)]
     for (const source of sources) {
@@ -1584,6 +1586,7 @@ export function effectiveCost(
     asMagic?: boolean, // N3：スピリットカードをマジックとして使用するときのコスト計算なら true（省略時は cardData.type === "magic"）
     effectSummon = false,
     millDeckCount = 0,
+    effectSourceColors?: readonly Color[],
 ): number {
     const isMagicUse = asMagic ?? cardData.type === "magic"
     // マジック無償化（薔薇人バロッサ）：相手フィールドに noFreeCastOpponent（力奪う凱旋門Lv2）が
@@ -1608,11 +1611,11 @@ export function effectiveCost(
     const flashZone = origin === "tegamoto" ? "tegamoto" : "hand"
     // flashSummonFromHand payment:"free"（BS35-033）：召喚コストは0だが余分コスト（螺旋の塔等）は払う（確定規則133行）
     if (fromHand && !isMagicUse && (origin === undefined || origin === "tegamoto") && isFlashFreeSummon(board, pid, cardData.cardId, flashZone)) {
-        return summonSurcharge(board, pid, cardData)
+        return summonSurcharge(board, pid, cardData, false, [])
     }
     const flashFixedCost = fromHand && !isMagicUse && (origin === undefined || origin === "tegamoto") ? flashSummonFixedCost(board, pid, cardData.cardId, flashZone) : undefined
     if (flashFixedCost !== undefined) {
-        return flashFixedCost + summonSurcharge(board, pid, cardData)
+        return flashFixedCost + summonSurcharge(board, pid, cardData, false, [])
     }
     const flashCostAs = fromHand && !isMagicUse && (origin === undefined || origin === "tegamoto") ? flashSummonCostAs(board, pid, cardData, flashZone) : undefined
     const replaceOverride = costReplaceOverride(board, pid, cardData, fromHand, setOrigin)
@@ -1716,7 +1719,7 @@ base = Math.max(totalCost - reduction, 0)
     return Math.max(
         base +
             costModTotal(board, pid, cardData, false, zone, isMagicUse, effectSummon) +
-            (isMagicUse ? costModSurcharge(board, pid, cardData, true, effectSummon) : summonSurcharge(board, pid, cardData, effectSummon)) +
+            (isMagicUse ? costModSurcharge(board, pid, cardData, true, effectSummon) : summonSurcharge(board, pid, cardData, effectSummon, effectSourceColors ?? [])) +
             opponentMagicCostIncrease(board, pid, cardData, isMagicUse),
         0,
     )
@@ -1811,20 +1814,25 @@ export function cantSummonByCostDenial(
     board: Board,
     pid: PlayerId,
     cardData: CardData,
-    from: "hand" | "trash" | "deck" | "other" = "hand",
+    from: "hand" | "trash" | "deck" | "burst" | "other" = "hand",
     chosenCost?: number,
 ): string | null {
     for (const r of timedPlayerRules(board, pid, from === "hand")) {
         if (r.type !== "cantSummonByCostForPid") continue
         if (r.from === "hand" && from !== "hand") continue
+        // F47-2（BS47-X01・Q7636）：バースト効果でそのカード自身を召喚する場合の例外
+        if (r.exceptBurstSelf === true && from === "burst") continue
+        // Q7638：手札/トラッシュにあるカード自身が「相手の効果を受けない」耐性を持つときは、相手によるコスト指定召喚制限を受けない
+        if ((from === "hand" || from === "trash") && cardSelfImmuneInZone(board, pid, cardData.cardId, from, pid === "p1" ? "p2" : "p1")) continue
         if (!r.cardTypes.includes(cardData.type)) continue
+        const costZone = from === "burst" ? "other" : from
         if (r.costs !== undefined) {
-            const cost = chosenCost ?? currentSummonCost(board, pid, cardData, from)
+            const cost = chosenCost ?? currentSummonCost(board, pid, cardData, costZone)
             if (r.costs.includes(cost)) return `効果により、コスト${r.costs.join("/")}のカードは召喚できません`
             continue
         }
         if (r.maxCost === undefined) return "効果により、このカードは召喚できません"
-        const cost = chosenCost ?? currentSummonCost(board, pid, cardData, from)
+        const cost = chosenCost ?? currentSummonCost(board, pid, cardData, costZone)
         if (cost <= r.maxCost) return `効果により、コスト${r.maxCost}以下のカードは召喚できません`
     }
     return null
@@ -1859,8 +1867,38 @@ export function magicFreeUseSurcharge(board: Board, usingPid: PlayerId, cardData
     return costModSurcharge(board, usingPid, cardData, true) + opponentMagicCostIncrease(board, usingPid, cardData, true)
 }
 
-export function summonSurcharge(board: Board, usingPid: PlayerId, cardData: CardData, effectSummon = false): number {
-    return opponentSummonCostIncrease(board, usingPid, cardData) + costModSurcharge(board, usingPid, cardData, false, effectSummon)
+export function summonSurcharge(board: Board, usingPid: PlayerId, cardData: CardData, effectSummon: boolean, effectSourceColors: readonly Color[]): number {
+    return (
+        opponentSummonCostIncrease(board, usingPid, cardData) +
+        costModSurcharge(board, usingPid, cardData, false, effectSummon) +
+        (effectSummon && effectSourceColors.length > 0
+            ? effectSummonSurcharge(board, cardData, effectSourceColors)
+            : 0)
+    )
+}
+
+// G46-3（BS46-020 Lv1-2）：指定色を含む効果で対象種別のカードを召喚するときの余分コスト合計（お互い）。
+// 発生源の色は state の一時欄ではなく呼び出しの引数 effectSourceColors から受け取る
+function effectSummonSurcharge(board: Board, cardData: CardData, effectSourceColors: readonly Color[]): number {
+    let total = 0
+    for (const ownerPid of ["p1", "p2"] as PlayerId[]) {
+        for (const source of effectSources(board, ownerPid)) {
+            const level = currentLevel(source).level
+            for (const effect of card(source.cardId).effects) {
+                if (effect.kind !== "globalConstraint") continue
+                if (effect.constraint.type !== "effectSummonSurcharge") continue
+                if (!entryActive(board, ownerPid, source, effect, level)) continue
+                if (effect.phase !== undefined && board.phase !== effect.phase) continue
+                if (effect.turn === "own" && ownerPid !== board.turnPlayer) continue
+                if (effect.turn === "opponent" && ownerPid === board.turnPlayer) continue
+                if (!effect.constraint.cardTypes.includes(cardData.type as "spirit" | "brave" | "ultimate")) continue
+                if (!effect.constraint.sourceColors.some((c) => effectSourceColors.includes(c))) continue
+                noteCoverage(effect, "globalConstraint")
+                total += effect.constraint.amount
+            }
+        }
+    }
+    return total
 }
 
 // マジック使用時の余分コスト（asSurcharge:true。ソウルコア1個でコスト全額を払うときも余分コストは別に払う）
@@ -1890,6 +1928,7 @@ export function hasMagicSoulCoreOnlyGrant(board: Board, pid: PlayerId): boolean 
 
 // マジックを[ソウルコア]1個でコスト全額支払いできるか（カード自身の soulCoreOnlyCast または場の magicSoulCoreOnlyGrant）
 export function canCastMagicBySoulCoreOnly(board: Board, pid: PlayerId, cardData: CardData): boolean {
+    if (magicMustPayOriginalCost(cardData)) return false
     if (cardData.effects.some((e) => e.kind === "soulCoreOnlyCast" && ownFieldSymbolColors(board, pid, e.symbolAs).has(e.color))) return true
     return hasMagicSoulCoreOnlyGrant(board, pid)
 }

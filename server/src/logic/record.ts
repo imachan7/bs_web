@@ -91,6 +91,14 @@ export function lastMovedSoulCoreToTrashOf(state: GameState, scope: string = cur
     return state.lastMovedSoulCoreToTrash?.[scope] === true
 }
 
+export function recordRevealedAddedToHand(state: GameState, added: boolean, scope: string = currentRecordScope(state)): void {
+    state.lastRevealedAddedToHand = { ...(state.lastRevealedAddedToHand ?? {}), [scope]: added }
+}
+
+export function lastRevealedAddedToHandOf(state: GameState, scope: string = currentRecordScope(state)): boolean {
+    return state.lastRevealedAddedToHand?.[scope] === true
+}
+
 // 直前の removeCores で消滅待機になった個体。待機の間は場に居るので、後続のアクションが今の状態（コスト・種類）で絞り込める
 export function recordVanished(state: GameState, ids: string[], scope: string = currentRecordScope(state)): void {
     state.lastVanished = { ...(state.lastVanished ?? {}), [scope]: ids }

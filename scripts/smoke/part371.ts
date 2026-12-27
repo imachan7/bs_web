@@ -36,16 +36,19 @@ const EXPECTED: Record<string, PlayerId | "both"> = {
     attackStepEndPrevented: "p1",
     negateOwnBlockConstraintForPid: "p1",
     noDraw: "p2",
+    noHandGain: "p2", // BSC33-X03（C-18。次の相手ターン）
     noEffectDraw: "p2",
     skipAttackStepNextTurn: "p2",
     noBurstSetForPid: "p2",
     noFuuinForPid: "p2",
+    forbidSoulCoreKourin: "p2",
     redirectAttackLifeDamageToOpponent: "p1",
     nexusDeployByReserveOneCoreForPid: "p1",
     spiritEffectLifeLossBonusForPid: "p1",
     noFreeSummonForPid: "p2",
     noSummonByEffectForPid: "p2",
     deckMillBonus: "p1",
+    deckMillToExclude: "p1",
 }
 
 function collect(): { cardId: string; entryId: string; action: Extract<EffectAction, { type: "timedEffect" }> }[] {

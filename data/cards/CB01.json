@@ -3249,6 +3249,7 @@
       {
         "id": "CB01-038-e2",
         "kind": "freeSummonFromHand",
+        "zones": ["hand"],
         "pay": "free",
         "levels": null,
         "event": "ownSpiritDestroyed",
@@ -3413,6 +3414,8 @@
       {
         "id": "CB01-040-e1",
         "kind": "kourin",
+        "from": ["hand"],
+        "kourinKind": "normal",
         "levels": null,
         "soul": "trash",
         "onto": "spirit",
@@ -3518,6 +3521,8 @@
       {
         "id": "CB01-041-e1",
         "kind": "kourin",
+        "from": ["hand"],
+        "kourinKind": "normal",
         "levels": null,
         "soul": "trash",
         "onto": "spirit",
@@ -3709,6 +3714,8 @@
       {
         "id": "CB01-043-e1",
         "kind": "kourin",
+        "from": ["hand"],
+        "kourinKind": "normal",
         "levels": null,
         "soul": "trash",
         "onto": "spirit",
@@ -4150,6 +4157,8 @@
       {
         "id": "CB01-047-e1",
         "kind": "kourin",
+        "from": ["hand"],
+        "kourinKind": "normal",
         "levels": null,
         "soul": "trash",
         "onto": "spirit",
@@ -4305,6 +4314,8 @@
       {
         "id": "CB01-049-e1",
         "kind": "kourin",
+        "from": ["hand"],
+        "kourinKind": "normal",
         "levels": null,
         "soul": "trash",
         "onto": "spirit",
@@ -5115,6 +5126,7 @@
       {
         "id": "CB01-060-e1",
         "kind": "trashReturnOnNameSummoned",
+        "on": ["summoned"],
         "levels": null,
         "nameIncludes": "バルタン星人",
         "optional": true,
@@ -5902,6 +5914,8 @@
       {
         "id": "CB01-X06-e1",
         "kind": "kourin",
+        "from": ["hand"],
+        "kourinKind": "normal",
         "levels": null,
         "soul": "trash",
         "onto": "spirit",

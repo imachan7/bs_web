@@ -18,6 +18,7 @@ export type EffectCounter =
     | { ownFieldCostTotal: TargetFilter } // 絞り込みに合う自分のスピリット/アルティメットの今のコスト合計（Q5587）
     | "ownHand" // 自分の手札枚数（IfCond count「自分の手札が4枚以下なら」。26RBS01-107 ほか）
     | "ownSetBursts" // 自分のセットしているバーストの枚数（0 か 1。召喚条件「自分のバーストがセットされている」用。BS38-049）
+    | "topKourinOriginCost" // このスピリット（self）の1番上の煌臨元カードのコスト（無ければ0。G46-22・BS46-X05）
     | "lastDestroyedChimei" // 直前に破壊したカードの【地鳴】で指定された枚数（効果で増えたぶん込み。26RBS01-125）
     | "opponentCoresTotal" // 相手のフィールド・リザーブ・トラッシュのコアの合計（ownCoresTotal の相手版）
     | { div: [EffectCounter, number] } // 1つ目 ÷ 2つ目（切り捨て）。「◯2体につき1体」（26RDB01-052）
@@ -41,6 +42,7 @@ export type EffectCounter =
     | "lastBattleDestroyedCores" // 直前のバトル解決でBP比較により破壊されたブロッカーが持っていたコア数（GameEngine.resolveBattleが記録、次のバトル解決の冒頭でリセット。魔界七将デストロード）
     | "opponentTrashCores" // 相手のトラッシュに置かれているコア数（PlayerState.trashCores。BS04吸血鬼ダンピール）
     | "opponentTrashCards" // 相手のトラッシュにあるカードの枚数（PlayerState.trashCards.length）
+    | { opponentTrashCards: CardPick } // 相手のトラッシュで pick に合うカードの枚数（BSC32-029）
     | "selfLevel" // このスピリット（self）自身の現在のLv（selfがnullなら0。BS09-018暗空の勇者皇ザンバ：「このスピリットのLvと同じ個数」）
     | "selfCost" // このスピリット（self）自身のコスト（instBaseCost＝合体中はホストとブレイヴの合計。selfがnullなら0。BS21-054）
     | "ownCoresTotal" // 自分のフィールド（合体中ブレイヴを含む）・リザーブ・トラッシュのコアの合計
@@ -57,7 +59,8 @@ export type EffectCounter =
     | "lastCores" // 直前の removeCores が取り除いたコアの数（logic/record.ts）
     | "lastPlacedCores" // 直前の placeCores が実際に置いたコアの数（logic/record.ts。「〜に置ける。そうしたとき、〜」に使う）
     | "lastGrandwalkerCores" // 直前の placeGrandwalkerCores／takeGrandwalkerCores が実際に動かしたコアの数（logic/record.ts）
-    | { grandwalkers: GrandwalkerPick } // 条件に合う創界神ネクサスの数（matchingGrandwalkers）
+    | { grandwalkers: GrandwalkerPick; distinctByName?: true } // 条件に合う創界神ネクサスの数（matchingGrandwalkers。distinctByName:true はカード名の種類数。BSC32-040）
+    | { grandwalkerCores: GrandwalkerPick } // 条件に合う創界神ネクサス上のコアの合計数（G46-2・BS46-010）
     | "lastEmptiedSpirits" // 直前の removeCores の解決でコアが0個になった体数（logic/record.ts）
     | { lastTargetBp: true } // 直前に指定（designate）した個体の今の BP。bp の amountCounter として置くとき、指定した個体の instanceId を { bpOfInstance } に束縛し直す（timedEffect の target:"self"）
     | "imajinPartnerBp" // 異魔神ブレイヴのもう片方の枠に合体しているスピリットの今の実効 BP（PB16-DD01 光魔神。timedEffect の target:"self" で { bpOfInstance } に束縛し直す）
@@ -112,6 +115,7 @@ export type EffectCounter =
     | "opponentFieldColorsWithUltimates" // 相手フィールドのスピリット/アルティメット/ネクサスの色の種類数（重複除く。BS32-026）
     | "opponentFieldSpiritColors" // opponentFieldColorsのスピリット限定版（ネクサスを含めない。BS15共通器）
     | "ownFieldSpiritColors" // 自分のフィールドのスピリットの色の種類数（重複除く。多色1体は色の数だけ数える。ネクサスは含めない。fieldColorCount を自分側で使う）
+    | "ownMonoColorSpiritDistinctColors" // G46-30（BS46-XX01）：色が異なる自分の色1色のスピリットの数（多色スピリットは除外し、単色スピリットが持つ色の種類数を数える）
     | "ownSymbolColors" // 自分のフィールドのシンボルから作れる異なる色の最大数（1シンボル1色・究極シンボル除外。ownSymbolColorCount。Q26613・Q16780・Q16781）
     | "ownDistinctTeamSpirits" // チーム名が異なる自分のスピリット数（チーム無しは除外・2チーム持ちは二部マッチングで最大化。ownDistinctTeamSpiritCount。BSC23-039-2・Q11846）
     | { ownSpiritSymbolColors: FamilyFilter } // 系統で絞った自分のスピリットのシンボルの色数（BS34-009-2）

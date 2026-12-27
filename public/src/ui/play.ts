@@ -2,7 +2,7 @@
 import { nexusKindRules } from "../../../shared/rules/grandwalker"
 import type { CardData, GameAction, GameView, PaySource } from "../../../server/src/type"
 import { accelOf, battlers, ownHandKeyword, onlyColors, magicEffectsOf } from "../../../shared/rules"
-import { handUsageOptions, handUseDenialReason, tegamotoUsageOptions, type HandUsageOption } from "../../../shared/rules/handUsage"
+import { handUsageOptions, handUseDenialReason, tegamotoUsageOptions, trashKourinOptions, type HandUsageOption } from "../../../shared/rules/handUsage"
 import type { SummonMode } from "../../../shared/rules/summonModes"
 import { magicUseTiming } from "../../../shared/magicTiming"
 import { canDirectAttack, effectiveCost, master, matchesDirectedAttackFilter, showToast } from "../renderer"
@@ -322,7 +322,7 @@ export function tryPlay(handIndex: number, card: CardData, targetInstanceId: str
     }
     // 代替召喚（kind:"altSummonFromHand"）は召喚コストを支払わない。維持コアは通常どおり必要
     const isSoulSoku = !actAsMagic && isSoulSokuSummon(view, view.you, card.cardId)
-    const cost = altSummonNexusInstanceIds ? 0 : isSoulSoku ? 1 + summonSurcharge(view, view.you, card) : effectiveCost(view, view.you, card, false, exReductionSymbolsFor(view, exReductionTrashIndices), false, !(actAsMagic && fromTegamoto === true), false, fromTegamoto === true ? "tegamoto" : undefined, actAsMagic ? undefined : useOptionalCost, actAsMagic)
+    const cost = altSummonNexusInstanceIds ? 0 : isSoulSoku ? 1 + summonSurcharge(view, view.you, card, false, []) : effectiveCost(view, view.you, card, false, exReductionSymbolsFor(view, exReductionTrashIndices), false, !(actAsMagic && fromTegamoto === true), false, fromTegamoto === true ? "tegamoto" : undefined, actAsMagic ? undefined : useOptionalCost, actAsMagic)
     
     const reserve = view.players[view.you].reserve
     // 栄光の表彰台Lv1：ネクサスの配置コストを、コアの代わりにデッキ破棄で払える。
@@ -686,7 +686,7 @@ export function chooseBraveSummon(choice: string): void {
 }
 
 // 《煌臨》の対象（煌臨元スピリット）を選ばせる
-function openKourinSelect(handIndex: number, cardId: string, candidateIds: string[], fromTegamoto?: true): void {
+function openKourinSelect(handIndex: number, cardId: string, candidateIds: string[], fromTegamoto?: true, fromTrash?: true): void {
     if (!view) return
     ui.targeting = null
     ui.awakenTarget = null
@@ -701,8 +701,23 @@ function openKourinSelect(handIndex: number, cardId: string, candidateIds: strin
     ui.magicConfirm = null
     ui.abilitySelect = null
     ui.burstResetConfirm = null
-    ui.kourinSelect = { handIndex, cardId, candidateIds, ...(fromTegamoto ? { fromTegamoto: true as const } : {}) }
+    ui.kourinSelect = {
+        handIndex,
+        cardId,
+        candidateIds,
+        ...(fromTrash ? { fromTrash: true as const } : fromTegamoto ? { fromTegamoto: true as const } : {}),
+    }
     rerender()
+}
+
+// トラッシュから直接《煌臨》する（SD45-CP01）。手札／手元と同じ対象選択へ入る
+export function onTrashKourinClick(trashIndex: number): void {
+    if (!view) return
+    const cardId = view.players[view.you].trashCards[trashIndex]
+    if (cardId === undefined) return
+    const opt = trashKourinOptions(view, view.you, trashIndex).find((o) => o.usable)
+    if (!opt) return
+    openKourinSelect(trashIndex, cardId, opt.candidateIds, undefined, true)
 }
 
 // 共有の handUsageOptions / tegamotoUsageOptions から選ばれた1項目を実行する（PC 確認欄・スマホドック・単独押下の共通口）

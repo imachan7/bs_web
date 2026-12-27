@@ -11,6 +11,7 @@ import { presentAtDeclare } from "./blockDeclared"
 import type { CollectedTrigger } from "./blockDeclared"
 import { offerImmediateBurst } from "./keywords/burstImmediate"
 import { ownSpiritAttackedHandFreeSummonItems, ownSpiritAttackedHandKourinItems } from "./handFreeSummon"
+import { burstSetSummonItem, offerBurstSetSummon } from "./burstSetSummon"
 
 // アタック宣言の列に入る効果を集める（解決はしない）。宣言時だけでなく、列を1つ解決するたびの
 // 集め直し（#1090）でも同じものを呼ぶ。バースト判定は宣言時に1回だけなので、checks を渡した
@@ -97,15 +98,54 @@ export function resolveAttackDeclared(state: GameState, pid: PlayerId, inst: Car
         pushResumeFrames(state, [{ kind: "attackDeclared", attackerPid: pid, attackerInstanceId: inst.instanceId, directed, exhausted }])
         return
     }
-    resolveAttackTriggers(state, pid, inst.instanceId, directed, exhausted)
+    continueAttackDeclared(state, pid, inst, directed, exhausted)
+}
+
+// 「ただちに」発動するバーストの後、アタック時効果の列を集める前に
+// セット中カード自身の召喚宣言（burstSetSummonOnAttack）を聞く（Q17015）。
+// immediateOn の続き（attackDeclared フレーム）からもここへ来る
+export function continueAttackDeclared(state: GameState, pid: PlayerId, inst: CardInstance, directed: boolean, exhausted: boolean): void {
+    if (state.winner) return
+    const offer = offerBurstSetSummon(state, pid, inst)
+    if (offer.kind === "asked") {
+        pushResumeFrames(state, [{
+            kind: "attackDeclared",
+            attackerPid: pid,
+            attackerInstanceId: inst.instanceId,
+            directed,
+            exhausted,
+            burstSetSummon: { cardId: offer.cardId, effectId: offer.effectId, declared: false },
+        }])
+        return
+    }
+    resolveAttackTriggers(
+        state,
+        pid,
+        inst.instanceId,
+        directed,
+        exhausted,
+        offer.kind === "declared" ? { cardId: offer.cardId, effectId: offer.effectId } : undefined,
+    )
 }
 
 // アタック宣言の列を解決する。ただちに発動したバーストの解決でアタックしたスピリットがいなくなっていたら何もしない
-export function resolveAttackTriggers(state: GameState, pid: PlayerId, attackerInstanceId: string, directed: boolean, exhausted: boolean): void {
+export function resolveAttackTriggers(
+    state: GameState,
+    pid: PlayerId,
+    attackerInstanceId: string,
+    directed: boolean,
+    exhausted: boolean,
+    declaredBurstSetSummon?: { cardId: string; effectId: string },
+): void {
     const inst = findBattler(state.players[pid], attackerInstanceId)
     if (!state.battle || !inst) return
     const checks: EventBurstCheck[] = []
     const items = collectAttackTriggers(state, pid, inst, directed, checks, exhausted)
+    // 宣言済みのセット中カード召喚は列の1項目として並ぶ（順番はターンプレイヤー。Q17015）。
+    // 集め直し（collectAttackTriggers）には入れないので、解決中にセットした同名は出ない（Q17016）
+    if (declaredBurstSetSummon !== undefined) {
+        items.push(burstSetSummonItem(state, pid, declaredBurstSetSummon.cardId, declaredBurstSetSummon.effectId))
+    }
     // 1つ解決するたびに集め直す（#1090）。すでに出た効果は firedKeys で二度出さず、
     // 宣言時点でフィールドに無かったカードの効果は足さない
     const recollect: TriggerRecollect = {
