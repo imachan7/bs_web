@@ -73,7 +73,7 @@ import {
 } from "./level"
 import { magicFreeUseCandidates } from "./magicUse"
 import { cardIsType } from "./magicAs"
-import { boardResistanceAgainst, effectSourceTypeMatches, hasNexusEffectImmunity } from "./resistance"
+import { boardResistanceAgainst, effectSourceTypeMatches, hasNexusEffectImmunity, isExhaustImmuneOnBoard } from "./resistance"
 import {
     fchangeCostAs,
     placeDenial,
@@ -113,6 +113,7 @@ export const ACTIVATED_PAY_TYPES = [
     "return",
     "destroy",
     "exhaust",
+    "heavyExhaust",
     "moveSoulCore",
     "moveCards",
     "removeCores",
@@ -246,6 +247,8 @@ export function payActionSupportedForShared(action: EffectAction, hasCounted = f
             return true
         case "exhaust":
             return action.budget === undefined
+        case "heavyExhaust":
+            return true
         case "refresh":
             return true
         case "placeCores": {
@@ -1356,17 +1359,10 @@ export function canPayResolveShared(
                 ).length
                 return count >= (action.count ?? 1)
             }
-            const need = action.countFromBofu
-                ? self
-                    ? bofuCountFor(board, owner, self)
-                    : 0
-                : (action.countCounter !== undefined ? countedAmountShared(board, owner, self, action.count ?? 1, action.countCounter, ctx) : (action.count ?? 1)) +
-                  (action.anySide || action.nexus || action.all ? 0 : kyokaBonus(board, owner, "exhaust", srcType))
-            if (need <= 0) return false
-            const filter = (action.filter ?? {}) as unknown as ResolvedTargetFilter
-            const opp = opponentOf(owner)
-            return fieldCandidates(board.players[opp], filter).filter((s) => !costExhaustLocked(board, opp, s) && matchesTarget(board, opp, s, filter, self?.instanceId)).length >= need
+            return canPayEnemyExhaustShared(board, owner, self, action, srcColors, srcType, ctx, false)
         }
+        case "heavyExhaust":
+            return canPayEnemyExhaustShared(board, owner, self, action, srcColors, srcType, ctx, true)
         case "refresh": {
             const refreshable = (s: CardInstance) => srcType === undefined || !refreshBlockedByRule(board, owner, s, { by: "effect", sourceType: srcType })
             if (action.filter?.lastTarget === true) return true
@@ -1465,6 +1461,47 @@ export function canPayResolveShared(
     }
 }
 
+// 相手を疲労／重疲労させる pay の共通判定。heavy=true は重疲労（!heavyRested・耐性・疲労しない・疲労禁止をすべて見る。疲労状態の相手も重疲労の対象になる＝server の heavyExhaustHandler と同じ）
+function canPayEnemyExhaustShared(
+    board: Board,
+    owner: PlayerId,
+    self: CardInstance | null,
+    action: Extract<EffectAction, { type: "exhaust" | "heavyExhaust" }>,
+    srcColors: Color[] | undefined,
+    srcType: CardType | undefined,
+    ctx: PayJudgeContext | undefined,
+    heavy: boolean,
+): boolean {
+    let need: number
+    if (action.type === "heavyExhaust") {
+        need = action.all
+            ? 1
+            : action.countCounter !== undefined
+              ? countedAmountShared(board, owner, self, action.count ?? 1, action.countCounter, ctx)
+              : (action.count ?? 1)
+    } else {
+        const baseCount = typeof action.count === "number" ? action.count : 1
+        need = action.countFromBofu
+            ? self
+                ? bofuCountFor(board, owner, self)
+                : 0
+            : (action.countCounter !== undefined ? countedAmountShared(board, owner, self, baseCount, action.countCounter, ctx) : baseCount) +
+              (action.anySide || action.nexus || action.all ? 0 : kyokaBonus(board, owner, "exhaust", srcType))
+    }
+    if (need <= 0) return false
+    const filter = heavy ? normalizeFilterForPay(board, owner, self, action) : ((action.filter ?? {}) as unknown as ResolvedTargetFilter)
+    if (filter === SELF_REQUIRED) return false
+    const opp = opponentOf(owner)
+    const pred = (s: CardInstance) =>
+        (!heavy || (!s.heavyRested && !isExhaustImmuneOnBoard(board, opp, s, srcType))) &&
+        !costExhaustLocked(board, opp, s) &&
+        matchesTarget(board, opp, s, filter, self?.instanceId)
+    const candidates = heavy
+        ? pickEnemyCandidates(board, opp, Number.POSITIVE_INFINITY, pred, srcColors, srcType, "exhaust", filter, undefined, ctx)
+        : fieldCandidates(board.players[opp], filter).filter(pred)
+    return candidates.length >= need
+}
+
 const UNPAYABLE_REASONS_SHARED: Partial<Record<EffectAction["type"], string>> = {
     draw: "ドローできるデッキの枚数がない",
     discard: "破棄できるカードが足りない",
@@ -1472,6 +1509,7 @@ const UNPAYABLE_REASONS_SHARED: Partial<Record<EffectAction["type"], string>> = 
     moveKourinOrigin: "煌臨元カードが足りない",
     timedEffect: "指定できるスピリットがいない",
     destroy: "破壊するスピリットがいない",
+    heavyExhaust: "重疲労させる対象がいない",
     moveSoulCore: "移せる[ソウルコア]がない",
     return: "デッキに戻すカードがない",
     removeCores: "移せるコアが足りない",
