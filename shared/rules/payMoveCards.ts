@@ -98,6 +98,8 @@ export function moveCardCandidatesShared(
                     )) &&
                 (action.dest !== "placeNexus" || placeDenial(id, isEffectPayPaid(action.pay)) === null) &&
                 (!action.onlyEventCard || id === targetInstanceId) &&
+                (!action.onlySelfCard || id === selfCardId) &&
+                (!action.onlyCardIds || action.onlyCardIds.includes(id)) &&
                 (from !== "trash" || !isTrashCardProtected(id, board, zonePid, owner)) &&
                 (from !== "tegamoto" || !cardSelfImmuneInZone(board, zonePid, id, "tegamoto", owner)),
         )

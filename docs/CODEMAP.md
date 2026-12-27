@@ -820,6 +820,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `instMinLevelCores`（fn）：インスタンス単位の維持コア数（最小レベルに必要なコア数）。
 - `isSpiritOnField`（fn）：指定インスタンスがそのプレイヤーのフィールドにスピリットとして存在するか
 - `isOnFieldAnyZone`（fn）：この個体が**まだ場にいるか**（スピリット／ネクサス／**合体中のブレイヴ**）。
+- `fieldInstanceAnyZone`（fn）
 - `ownCoresTotal`（fn）：自分のフィールド（スピリット・アルティメット・ネクサス・合体中ブレイヴの上）＋リザーブ＋トラッシュのコア合計。
 
 ## shared/rules/lifeGuard.ts
@@ -906,6 +907,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `judgePayShared`（fn）
 - `unpayablePayReasonShared`（fn）
 - `viableModeIndexesShared`（fn）：chooseActionMode viableOnly の提示絞り（共有版）
+
+## shared/rules/presentHandAbility.ts
+
+- `presentHandAbilityDenial`（fn）
 
 ## shared/rules/regulation.ts
 

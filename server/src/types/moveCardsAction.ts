@@ -18,6 +18,7 @@ export type MoveCardsCommon = {
     pick?: CardPick
     upTo?: true
     onlyEventCard?: true
+    onlySelfCard?: true // この効果の発生源であるカード自身だけを対象にする（【アーマー進化】・【ジョグレス進化】。doUseHandAbility が onlyCardIds:[cardId] に束縛して解決する）
     onlyCardIds?: Runtime<string[]>
     hitCardOnly?: true
     optional?: true
