@@ -99,6 +99,7 @@ function handleChangeDiscard(
                     sourceCardId: inst.cardId,
                     sourceInstanceId: inst.instanceId,
                 },
+                "置く",
             )
             return
         }

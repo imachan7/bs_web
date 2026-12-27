@@ -448,16 +448,7 @@ const destroyHandler = (ctx: ActionCtx, action: Counted<DestroyAction>): void =>
             delete filter.highestCost
             delete filter.lowestCost
             const pool = action.anySide
-                ? pickAnySideCandidates(
-                      state,
-                      owner,
-                      (s) => !isTrashWaiting(s) && matchesTarget(state, state.players[owner].field.spirits.includes(s) ? owner : opp, s, filter, self?.instanceId),
-                      srcColors,
-                      srcType,
-                      "other",
-                      filter,
-                      armorIgnore,
-                  )
+                ? pickAnySideCandidates(state, owner, (s) => !isTrashWaiting(s) && matchesTarget(state, state.players[owner].field.spirits.includes(s) ? owner : opp, s, filter, self?.instanceId), srcColors, srcType, "other", filter, armorIgnore)
                 : pickEnemyCandidates(state, opp, Infinity, (s) => !isTrashWaiting(s) && matchesTarget(state, opp, s, filter, self?.instanceId), srcColors, srcType, "other", filter)
             const edge = costEdge(pool, highest)
             if (edge !== undefined) filter.cost = { ...(filter.cost ?? {}), min: edge, max: edge }
