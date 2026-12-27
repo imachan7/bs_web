@@ -25,7 +25,8 @@ import { normalCoresOn, normalReserveOf, soulCoreInReserve, soulCoreOnInstance }
 import { activatedConditionsDenial } from "../../../shared/rules/activatedCondition"
 import { setBurstDenial } from "../../../shared/rules/setBurst"
 import { committedSummonReserve, coresForLevel, currentLevel, findNexus, findSpirit, getCard, instMinLevelCores, summonMinCores, opponentOf, placedCoresForSummon, findBattler } from "./GameState"
-import { instKind, mustAttackOnceBlocksEnd, mustBeAttackTargetIds, mandatoryAttackTargets, activatedActionResolvable, braveCombineOntoSelfCandidates, cardHasColor, altSummonFromHandCheck, attackOncePerTurnLimitApplies, attackOncePerTurnByCostLimitApplies, attackTotalOncePerTurnLimitApplies, attackTotalBySymbolLimitApplies, instCantAttack, cantActByTimed, directAttackFilter, instCostCantAct, instSingleCoreCantAct, instCantAttackByOpponentCost, instCantAttackByCost, timedCantAttackByCost, attackTollTotal, attackPayTollCount, attackHandDiscardRequirement, attackSelfCoreTollCheck, blockSelfCoreToll, selfCoreToVoidToll, instCantAttackByFewOwnSpirits, isImajinBrave, mustAttackThisTurn, summonLevelCostBonus, summonLv1Lock, hostsForWhileCombined, hostAvailableImajinSlots, matchingImajinSlots, payAssistCandidates, magicPayAssistCandidates, mustAttackFirst, battlers } from "../../../shared/rules"
+import { instKind, mustAttackOnceBlocksEnd, mustBeAttackTargetIds, mandatoryAttackTargets, activatedActionResolvable, braveCombineOntoSelfCandidates, cardHasColor, altSummonFromHandCheck, attackOncePerTurnLimitApplies, attackOncePerTurnByCostLimitApplies, attackTotalOncePerTurnLimitApplies, attackTotalBySymbolLimitApplies, instCantAttack, cantActByTimed, directAttackFilter, instCostCantAct, instSingleCoreCantAct, instCantAttackByOpponentCost, instCantAttackByCost, timedCantAttackByCost, attackTollTotal, attackPayTollCount, attackHandDiscardRequirement, attackSelfCoreTollCheck, selfCoreToVoidToll, instCantAttackByFewOwnSpirits, isImajinBrave, mustAttackThisTurn, summonLevelCostBonus, summonLv1Lock, hostsForWhileCombined, hostAvailableImajinSlots, matchingImajinSlots, payAssistCandidates, magicPayAssistCandidates, mustAttackFirst, battlers } from "../../../shared/rules"
+import { oncePerTurnByNameDenial } from "../../../shared/rules/magicUse"
 import type { AltSummonFromHandOption } from "../../../shared/rules"
 import { attackInsteadDenial } from "../../../shared/rules/onstage"
 import { isCombineBanned } from "../../../shared/rules/combineBan"
@@ -34,7 +35,7 @@ import { tegamotoUsageOptions } from "../../../shared/rules/handUsage"
 import { swapWithHandCheck } from "../../../shared/rules/handSwap"
 import { summonModeAvailable, type SummonMode } from "../../../shared/rules/summonModes"
 import { battleSwapSummonCheck, canCombineBraveCount, isSummonableCardType } from "../../../shared/summon"
-import { blockDestroyCandidates, blockDestroyTolls, blockExhaustSpiritCandidates, blockExhaustSpiritRequired, blockFieldCoreTollCount, blockHeavyExhaustCandidates, blockHeavyExhaustRequired, blockHeavyExhaustTolls, blockSpiritCoreCandidates, blockSpiritCoreRequired, blockSpiritCoreTolls, blockSpiritCoreMovePayable, blockSpiritCoreMoveRequired, blockMinLevelSum, blockPayCost, blockReserveToTrashCount, blockRequiredCount, canBlock, designatedBlockerIds, matchesDirectedAttackFilter, mandatoryDirectAttackTargetIds, mustBlockDuty } from "../../../shared/block"
+import { blockDestroyCandidates, blockDestroyTolls, blockExhaustSpiritCandidates, blockExhaustSpiritRequired, blockFieldCoreTollCount, blockHeavyExhaustCandidates, blockHeavyExhaustRequired, blockHeavyExhaustTolls, blockSelfCoreTollReason, blockSpiritCoreCandidates, blockSpiritCoreRequired, blockSpiritCoreTolls, blockSpiritCoreMovePayable, blockSpiritCoreMoveRequired, blockMinLevelSum, blockPayCost, blockReserveToTrashCount, blockRequiredCount, canBlock, designatedBlockerIds, matchesDirectedAttackFilter, mandatoryDirectAttackTargetIds, mustBlockDuty } from "../../../shared/block"
 // コスト計算は shared/cost.ts に一本化（クライアントの表示計算と同一実装）。
 // effectiveCost は多数の箇所から RuleValidator 経由で import されているため再エクスポートで名前を残す
 import { canCastMagicBySoulCoreOnly, canPayNexusCostByMill, canPayNexusCostByReserveOneCore, canPaySummonCostByHandDiscard, effectiveCost, exTrashReductionCandidateIndices, exSymbolsOfTrashCard, findSokuFreeSummonSource, hasMagicCostLock, hasMagicColorBan, hasMagicBanAll, hasMagicRestriction, oncePerTurnMagicLimitReached, magicSurcharge, optionalSummonCosts, ownFieldSymbolColors, cantSummonByCostDenial, currentSummonCost, selfMillDeckSpec, summonSoulCoreDiscount, soulCorePaymentError, summonSurcharge } from "../../../shared/cost"
@@ -902,12 +903,9 @@ export function magicUseRestriction(state: GameState, pid: PlayerId, card: CardD
     const useEntries = card.effects.filter((e) => e.kind === "magic" && e.timing === useTiming)
     const condFailures = useEntries.map((e) => (e.kind === "magic" && e.condition ? magicConditionFailure(state, pid, e.condition) : null))
     if (condFailures.length > 0 && condFailures.every((f) => f !== null)) return `${condFailures[0]}ため、このマジックは使用できません`
-    const usedKey = `${card.name}|${useTiming}`
-    if (
-        card.effects.some((e) => e.kind === "magic" && e.timing === useTiming && e.oncePerTurnByName) &&
-        state.magicEffectsUsedByName?.[pid]?.includes(usedKey)
-    ) {
-        return "このカードの効果はこのターンすでに使用しています"
+    if (card.effects.some((e) => e.kind === "magic" && e.timing === useTiming && e.oncePerTurnByName)) {
+        const onceErr = oncePerTurnByNameDenial(state, pid, card.name, useTiming)
+        if (onceErr) return onceErr
     }
     // blocksUse なマジック使用税（BS35-X02-1）：支払えなければマジックカード自体を使用できない（Q5825 の手札耐性は magicUseTaxDenial 内で判定）
     const taxDenial = magicUseTaxDenial(state, pid, fromHand)
@@ -1380,14 +1378,15 @@ export function validateAttack(
     if (voidToll.blocked) {
         return "効果を受けないためコアをボイドに置けずアタックできません"
     }
-    if (voidToll.count > 0 && (normalCoresOn(state.players[pid], inst) < voidToll.count || inst.cores < selfToll.count + voidToll.count || coreRemovalAllowed(state, { ownerPid: pid, target: inst, amount: voidToll.count, cause: "cost", actorPid: pid, soulMode: "normalOnly" }) < voidToll.count)) {
-        return `ボイドに置けるコアが${String(voidToll.count)}個ないためアタックできません`
+    const totalVoidToll = selfToll.voidCount + voidToll.count
+    if (totalVoidToll > 0 && (normalCoresOn(state.players[pid], inst) < totalVoidToll || inst.cores < selfToll.count + totalVoidToll || coreRemovalAllowed(state, { ownerPid: pid, target: inst, amount: totalVoidToll, cause: "cost", actorPid: pid, soulMode: "normalOnly" }) < totalVoidToll)) {
+        return `ボイドに置けるコアが${String(totalVoidToll)}個ないためアタックできません`
     }
-    // 支払い後にコアが0になる個体・コア1になり singleCoreCantAct が届く個体は宣言不可（Q23614・Q23615）
-    if (selfToll.count > 0 && inst.cores - selfToll.count - voidToll.count < 1) {
+    // 支払い後に維持コアを割って消滅する個体・コア1になり singleCoreCantAct が届く個体は宣言不可（Q23614・Q23615）
+    if ((selfToll.count > 0 || selfToll.voidCount > 0) && inst.cores - selfToll.count - totalVoidToll < instMinLevelCores(inst)) {
         return "コアを置くと消滅するためアタックできません"
     }
-    if ((selfToll.count > 0 || voidToll.count > 0) && instSingleCoreCantAct(state, pid, inst, inst.cores - selfToll.count - voidToll.count)) {
+    if ((selfToll.count > 0 || totalVoidToll > 0) && instSingleCoreCantAct(state, pid, inst, inst.cores - selfToll.count - totalVoidToll)) {
         return "コア1個しか置いていないスピリットはアタックできません"
     }
     // attackPayToll（26RSD06-011）はフィールドのコアも含めて払える（2026-10-11 ユーザー確認）。
@@ -1531,17 +1530,8 @@ export function validateBlock(
     if (!blockSpiritCoreMovePayable(state, pid, instanceId, costAttacker)) {
         return "ブロックのために置くスピリットのコアが足りないためブロックできません"
     }
-    const selfToll = blockSelfCoreToll(state, pid, inst)
-    if (selfToll > 0 && (inst.cores < selfToll || coreRemovalAllowed(state, { ownerPid: pid, target: inst, amount: selfToll, cause: "cost", actorPid: pid }) < selfToll)) {
-        return `自分のコアが${String(selfToll)}個ないためブロックできません`
-    }
-    const voidToll = selfCoreToVoidToll(state, pid, inst)
-    if (voidToll.blocked) {
-        return "効果を受けないためコアをボイドに置けずブロックできません"
-    }
-    if (voidToll.count > 0 && (normalCoresOn(state.players[pid], inst) < voidToll.count || inst.cores < selfToll + voidToll.count || coreRemovalAllowed(state, { ownerPid: pid, target: inst, amount: voidToll.count, cause: "cost", actorPid: pid, soulMode: "normalOnly" }) < voidToll.count)) {
-        return `ボイドに置けるコアが${String(voidToll.count)}個ないためブロックできません`
-    }
+    const selfTollReason = blockSelfCoreTollReason(state, pid, inst)
+    if (selfTollReason !== null) return selfTollReason
     const reserveToll = timedReserveToll + blockReserveToTrashCount(state, opponentOf(pid), costAttacker)
     // リザーブ→トラッシュの支払いにはリザーブのソウルコアも含められる（SOULCORE.md §1・2026-12-16 確認）
     if (reserveToll > 0 && state.players[pid].reserve < reserveToll) return `リザーブのコアが${String(reserveToll)}個ないためブロックできません`

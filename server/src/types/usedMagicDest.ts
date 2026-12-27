@@ -11,11 +11,12 @@ export type UsedMagicDestAction =
           includeFieldPlaced?: true
           after?:
               | {
-                    kind: "summonInstead" // 条件を満たせば手元に置かずにコストを支払わずに召喚できる（BS43-049・074）
+                    kind: "summonInstead" // 条件を満たせば手元に置かずに召喚できる（pay 省略時は無償＝BS43-049・074、pay 指定時は条件＋有償＝CB07-X05・FCB07-20）
                     require: { ownFieldHas: TargetFilter } | { discardHand: 1 }
+                    pay?: Exclude<EffectPay, "free">
                 }
               | {
-                    kind: "summonInstead" // 手元に置かずに pay を支払って召喚できる（F47-27。SD47-006「1コスト支払って召喚する」＝{ fixed: 1 }）。条件つき無償（require）とは判別共用体で分け、両方書く形は書けない
+                    kind: "summonInstead" // 手元に置かずに pay を支払って召喚できる（F47-27。SD47-006「1コスト支払って召喚する」＝{ fixed: 1 }）
                     pay: Exclude<EffectPay, "free">
                 }
               | {

@@ -222,12 +222,19 @@ function applyTimedCopies(state: GameState): void {
         if (r.target.kind !== "rule") continue
         const t = r.target
         for (const c of r.content) {
-            if (c.type !== "immune") continue
+            if (c.type !== "immune" && c.type !== "noLifeDamage") continue
             for (const pid of ["p1", "p2"] as PlayerId[]) {
                 if (t.pid !== undefined && t.pid !== pid) continue
                 for (const inst of battlers(state.players[pid])) {
                     if (r.negatedFor?.some((n) => n.instanceId === inst.instanceId && n.untilTurn === state.turn)) continue // N10
-                    if (matchesTarget(state, pid, inst, t.filter, t.selfInstanceId)) grantImmune(state, inst, c)
+                    if (!matchesTarget(state, pid, inst, t.filter, t.selfInstanceId)) continue
+                    if (c.type === "immune") {
+                        grantImmune(state, inst, c)
+                    } else {
+                        const protectedPid = c.forOpponent ? opponentOf(r.ownerPid) : r.ownerPid
+                        inst.lifeDamageNegatedFor = protectedPid
+                        if (c.includeEffects) inst.lifeDamageEffectsNegatedFor = protectedPid
+                    }
                 }
             }
         }
