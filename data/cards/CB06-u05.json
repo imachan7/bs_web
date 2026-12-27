@@ -1,0 +1,274 @@
+[
+  {
+    "cardId": "CB06-068",
+    "name": "仮面ライダーグリスブリザード",
+    "type": "spirit",
+    "colors": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "cost": 8,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "仮面"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 8000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 9000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "yellow",
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：コスト4以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3『このスピリットの煌臨時』\n最もコストの高い相手のスピリット1体を破壊する。\nさらに、コスト6以下のスピリットに《煌臨》していたとき、このターンのエンドステップにこのスピリットを破壊する。\nLv2･Lv3\nフラッシュ『このスピリットのアタック時』\nカード名に「グリス」を含む煌臨元カード1枚を破棄することで、このバトルの間、このスピリットはブロックされない。",
+    "effects": [
+      {
+        "id": "CB06-068-e1",
+        "kind": "kourin",
+        "levels": null,
+        "kourinKind": "normal",
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "cost": {
+            "min": 4
+          }
+        },
+        "window": {
+          "phase": "attack",
+          "turn": "both",
+          "timing": "flash"
+        },
+        "from": [
+          "hand"
+        ]
+      },
+      {
+        "id": "CB06-068-e2",
+        "kind": "triggered",
+        "trigger": "onKourin",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit"
+                ],
+                "highestCost": true
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "stackedOnto": {
+                  "kind": "spirit",
+                  "maxCost": 6
+                }
+              },
+              "then": {
+                "type": "atEndStep",
+                "withSelf": true,
+                "action": {
+                  "type": "destroy",
+                  "target": "self",
+                  "count": 1,
+                  "filter": {
+                    "kinds": [
+                      "spirit"
+                    ]
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB06-068-e3",
+        "kind": "activated",
+        "timing": "flashBattle",
+        "condition": "selfAttacking",
+        "levels": [
+          2,
+          3
+        ],
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveKourinOrigin",
+            "source": {
+              "from": "kourinOrigin",
+              "host": "anyField",
+              "pick": {
+                "nameIncludes": "グリス"
+              },
+              "count": {
+                "kind": "exact",
+                "count": 1
+              },
+              "position": "choose"
+            },
+            "dest": {
+              "to": "trash"
+            }
+          },
+          "then": {
+            "type": "timedEffect",
+            "duration": "battle",
+            "target": "self",
+            "content": [
+              {
+                "type": "unblockable"
+              }
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB06-074",
+    "name": "ゲームエリア",
+    "type": "nexus",
+    "nexusKind": "normal",
+    "colors": [
+      "white"
+    ],
+    "cost": 4,
+    "reduction": [
+      "white",
+      "white"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "手札にあるこのカードは、カード名に「ゲーマー」を含む自分のスピリットが召喚されたか、手札から入れ替わったとき、コストを支払わずに配置できる。\nLv1･Lv2\nカード名に「ゲーマー」を含む自分のスピリットすべてをBP+2000する。\nLv2『お互いのアタックステップ』\n自分がカード名に「ゲーマー」を含むカードを《煌臨》するとき、自分のスピリットすべてのコストを+2する。",
+    "effects": [
+      {
+        "id": "CB06-074-e1a",
+        "kind": "freeSummonFromHand",
+        "levels": null,
+        "event": "ownSpiritSummoned",
+        "pay": "free",
+        "subjectFilter": {
+          "kinds": [
+            "spirit"
+          ],
+          "nameContains": "ゲーマー"
+        },
+        "summonedBy": "any",
+        "zones": [
+          "hand"
+        ]
+      },
+      {
+        "id": "CB06-074-e1b",
+        "kind": "freeSummonFromHand",
+        "levels": null,
+        "event": "ownSpiritSwappedIn",
+        "pay": "free",
+        "subjectFilter": {
+          "kinds": [
+            "spirit"
+          ],
+          "nameContains": "ゲーマー"
+        },
+        "zones": [
+          "hand"
+        ],
+        "fromZone": "hand"
+      },
+      {
+        "id": "CB06-074-e2",
+        "kind": "aura",
+        "levels": [
+          1,
+          2
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "ownAll",
+          "amount": 2000,
+          "filter": {
+            "kinds": [
+              "spirit"
+            ],
+            "nameContains": "ゲーマー"
+          }
+        }
+      },
+      {
+        "id": "CB06-074-e3",
+        "kind": "kourinTargetCostAs",
+        "levels": [
+          2
+        ],
+        "costAs": {
+          "cost": {
+            "add": 2
+          },
+          "target": "ownAll",
+          "targetFilter": {},
+          "kourinCardFilter": {
+            "nameContains": "ゲーマー"
+          },
+          "phaseTurn": {
+            "phase": "attack",
+            "turn": "both"
+          },
+          "whileAttacking": false
+        }
+      }
+    ]
+  }
+]

@@ -22,6 +22,7 @@ export type AuraCondition =
     | { otherOwnRefreshedSpirit: true } // FCB08-20（CB08-074-2）：対象スピリット以外に回復状態の自分のスピリットがいる間
     | "opponentAttackerRefreshed" // アタックしている相手のスピリットが回復状態（疲労していない）のとき（バトル中のアタッカーが相手側の場合のみ。26RBS03-043）
     | { ownAttackerMatches: TargetFilter } // 自分のスピリット（filter.kinds 指定時はその種別）のうち絞り込みに合うものがアタックしている間（BS36-052 バビレーサー等）
+    | { ownInBattleMatches: TargetFilter } // 自分のスピリット（filter.kinds 指定時はその種別）のうち絞り込みに合うものがバトルしている間（アタック中・ブロック中。CB08-046）
     | { ownHasKeyword: Keyword } // 自分フィールドに指定キーワードを持つスピリットがいる（spiritHasKeywordで判定、付与キーワードも考慮。ブロントライデント）
     | { ownLifeAtMost: number } // 自分のライフ（コア数）がこの値以下（BS06鉄拳のカクタスガルー：ライフ3以下の間BP+3000）
     | { ownLifeExactly: number } // 自分のライフがちょうどこの値の間（BS31-XX02-3）

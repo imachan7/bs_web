@@ -949,7 +949,7 @@ function checkFilterAxes(
             if (src && dest) {
                 if (src["from"] === "kourinOrigin") {
                     bad =
-                        !["self", "ownAll", "eventTarget"].includes(String(src["host"])) ||
+                        !["self", "ownAll", "anyField", "eventTarget"].includes(String(src["host"])) ||
                         typeof src["pick"] !== "object" || src["pick"] === null ||
                         !["choose", "top", "bottom"].includes(String(src["position"])) ||
                         !validCount(src["count"] as Record<string, unknown> | undefined) ||
@@ -2447,7 +2447,7 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
                     const keys = Object.keys(t as Record<string, unknown>)
                     if (keys.length === 0) add(id, `${label} の項が空`)
                     for (const k of keys) {
-                        if (!["family", "kind", "minCost", "maxCost", "minSymbols", "symbolColor", "color", "cardName", "vanilla", "keyword"].includes(k)) add(id, `${label} に未知のキー: ${k}`)
+                        if (!["family", "familyAll", "kind", "minCost", "maxCost", "minSymbols", "symbolColor", "color", "cardName", "vanilla", "keyword"].includes(k)) add(id, `${label} に未知のキー: ${k}`)
                     }
                 }
             }

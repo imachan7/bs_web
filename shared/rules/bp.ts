@@ -234,6 +234,15 @@ export function countAuraCounter(
     if ("ownTegamotoCards" in counter) {
         return board.players[sourcePid].tegamoto.filter((id) => matchesPick(id, counter.ownTegamotoCards, undefined, undefined, board, sourcePid)).length
     }
+    if ("ownDistinctNameSpirits" in counter) {
+        const filter = counter.ownDistinctNameSpirits as unknown as ResolvedTargetFilter
+        const names = new Set<string>()
+        for (const s of fieldCandidates(board.players[sourcePid], filter)) {
+            if (!matchesTarget(board, sourcePid, s, filter)) continue
+            names.add(card(s.cardId).name)
+        }
+        return names.size
+    }
     // { enemyCost: {max,min} }：相手フィールドのコスト条件を満たすスピリット数
     if ("enemyCost" in counter) {
         const opp: PlayerId = sourcePid === "p1" ? "p2" : "p1"
@@ -346,6 +355,14 @@ export function checkAuraCondition(
         const filter = condition.ownAttackerMatches as unknown as ResolvedTargetFilter
         const atk = fieldCandidates(player, filter).find((s) => s.instanceId === atkId)
         return atk !== undefined && matchesTarget(board, sourcePid, atk, filter)
+    }
+    if (typeof condition === "object" && "ownInBattleMatches" in condition) {
+        const battle = board.battle
+        if (!battle) return false
+        const filter = condition.ownInBattleMatches as unknown as ResolvedTargetFilter
+        const ids = [battle.attackerInstanceId, battle.blockerInstanceId].filter((id): id is string => id !== undefined)
+        if (ids.length === 0) return false
+        return fieldCandidates(player, filter).some((s) => ids.includes(s.instanceId) && matchesTarget(board, sourcePid, s, filter))
     }
     // "hasOwnBurstSet"：自分がバーストエリアにカードをセットしている間（docs/design/BURST.md）。
     // 文字列リテラル判定は "in" 演算子より前に置く（プリミティブに in を使うと例外になる）

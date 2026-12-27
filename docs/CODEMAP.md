@@ -220,7 +220,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `hasSuperAwaken`（fn）：この個体が【超覚醒】を持つか（＝コアを置いたあと回復するか）。
 - `summonExhausted`（fn）：globalConstraint "summonExhausted"（BS13緑バッチ 器AB）：お互い、条件を満たすカードを召喚するとき、
 - `canAwaken`（fn）
-- `activatableAbilities`（fn）：起動能力（kind: "activated"）が今このスピリットで発動可能なら {effectId, costLabel} を返す。
+- `borrowedFlashAttackEntry`（fn）：起動能力（kind: "activated"）が今このスピリットで発動可能なら {effectId, costLabel} を返す。
+- `activatableAbilities`（fn）
 - `grandwalkerSkills`（fn）：創界神ネクサスの【神技】のうち、今が使えるタイミングのもの。cost は実際に払う数、missing はあと何個コアがあれば使えるか（0 なら今使える）。
 - `activatableAbility`（fn）
 - `braveCombineOntoSelfCandidates`（fn）：activatableAbility の実体。source＝効果を持つカード、host＝レベル/バトル判定に使うカード
@@ -865,7 +866,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `MagicEffectEntry`（型）
 - `isMagicCard`（fn）：対象カードがそのゾーンでマジックカードとして扱われるか。
 - `cardIsType`（fn）：場の外にあるカードがその種別か。マジックとしても扱うスピリットカードは spirit と magic の両方に当たる
-- `revealedAsEffect`（fn）：F46-4（BS46-087・090・RV009〜RV012）：自分の指定色の効果でデッキからオープンされたとき、
+- `revealedAsEffect`（fn）：F46-4（BS46-087・090・RV009〜RV012）・FCB08-21（CB08-076）：自分の（指定色の／省略時は任意色の）効果でデッキからオープンされたとき
 - `MagicEntryCapture`（型）：使用を決めた時点で捕捉するマジック効果エントリの一覧。引数/action で解決まで運ぶ
 - `magicEntryCaptureOf`（fn）
 - `magicEffectsOf`（fn）：そのカードをマジックとして使用するときに使える kind:"magic" エントリ一覧（自身のエントリ＋magicAsGrant の仮想エントリ）
@@ -1461,7 +1462,6 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `hasBurstMagicFreeEffect`（fn）：kind:"burstMagicFreeEffect"：ownerPid のフィールドに、自分のバーストがマジックで発動したときコストを支払わずメイン/フラッシュを発揮できる発生源…
 - `hasLifeDamageNegate`（fn）：kind:"lifeDamageNegate"：ブロックされなかったアタッカーの実効BPが、発生源（defenderPid側）の実効BP以下のとき、ライフダメージそのものを打ち消す…
 - `drawStepBonusFor`（fn）：持ち主のドローステップで引く枚数の追加数（kind: "drawStepBonus"）。uniqueByName は同名の発生源を1回だけ数える
-- `drawStepDiscardAfterFor`（fn）：持ち主のドローステップのドロー直後に破棄する手札枚数（FCB08-18・CB08-072-1。Q23792：複数枚は合算して同時破棄）
 - `coreStepBonusFor`（fn）：持ち主のコアステップで得られるコアの追加数（kind:"coreStepBonus"）。フィールド（スピリット＋ネクサス）の発動条件を満たす発生源をすべて合算する。
 - `coreStepToLifeActive`（fn）：コアステップの「リザーブに置く1個」をライフに置くか（kind:"coreStepBonus".toLife。BS19-092）。
 - `placeCoresOnSpirit`（fn）：対象スピリットへ「効果で」コアを置く共通処理。coreBonus ぶんをボイドから追加する。ownerPid は inst の持ち主
@@ -1555,6 +1555,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `revertAttackStepNexusAsSpirit`（fn）：applyAttackStepNexusAsSpirit の戻し。asSpiritAttackStepScoped が付いた個体だけを field.nexuses へ戻す
 - `AfterExtraStep`（型）
 - `driveTurnStart`（fn）：ターン開始処理のステップ列を fromIndex から順に実行する。
+- `firstSegmentOf`（fn）：ステップを途中で終えたときに、どの区間から続けるか。
 - `EXTRA_STEP_OPTIONS`（const）
 - `runExtraStep`（fn）：BS15-X04 Lv2・BSC23-024・BSC23-025：選んだステップを通常どおり丸ごと行う（そのステップの効果もすべて発揮する）
 - `extraStepKey`（fn）
@@ -2420,7 +2421,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/handSwap.ts
 
 - `swapCardWithFieldSpirit`（fn）：場のスピリット target の cardId を incomingCardId へ差し替え、元のカードと煌臨元カードを oldDest（取り元と同じ置き場）へ移す。
-- `ownSpiritSwappedInHandItems`（fn）：自分のスピリットが入れ替わって場に出たとき、手札/トラッシュ/手元の「召喚できる」すべて（CB07-051・FCB07-12）
+- `ownSpiritSwappedInHandItems`（fn）：自分のスピリットが入れ替わって場に出たとき、手札/トラッシュ/手元の「召喚/配置できる」すべて（CB07-051・FCB07-12・CB06-074）
 - `doHandSwapWithField`（fn）
 - `handSwapWithFieldInternalHandler`（const）
 - `SwapWithHandResult`（型）：場のスピリットから始める入れ替え（kind:"swapWithHand"・F31-1）。
@@ -3339,9 +3340,12 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `consumeHandCostDelta`（fn）
 - `summonExtraDiscardPlan`（fn）：summonExtraDiscard／flashSummonFromHand(discardHandCost)：破棄する手札のインデックス（召喚するカード自身・コストの手札破棄で使…
 - `noteSummonExtraDiscard`（fn）
+- `summonExtraExcludeCandidates`（fn）：summonExtraExclude（CB06-041 Q13349・Q13350）：召喚の追加コストとしてトラッシュからゲームから除外できる候補のインデックス
 - `summonExtraExcludePlan`（fn）：summonExtraExclude（CB06-041 Q13349・Q13350）：召喚の追加コストとしてトラッシュからゲームから除外するカードのインデックス。
+- `askSummonExtraExcludeChoice`（fn）：効果による召喚で summonExtraExclude を持つカードを出すとき、対話ありで候補が必要枚数より多ければ1枚ずつ選ばせる
 - `noteSummonExtraExclude`（fn）
 - `applySummonExtraExclude`（fn）：summonExtraExclude の実行：降順のインデックス列に従ってトラッシュから除外し、ログを残す
+- `applyAutoSummonExtraExclude`（fn）
 
 ## server/src/logic/summonEffectTakeover.ts
 
@@ -4604,6 +4608,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `payingPreludeDestroyIds`（fn）
 - `payingPreludeReturnedCores`（fn）
 - `summonExtraDiscardPlan`（fn）：召喚のために破棄する手札（kind:"summonExtraDiscard"（X13-12）と、手札の破棄で払うフラッシュ召喚（SD41-002））。
+- `summonExtraExcludePlan`（fn）：召喚の追加コストでトラッシュからゲームから除外するカード（kind:"summonExtraExclude"：CB06-041）
 
 ## public/src/ui/pcThemeSwitcher.ts
 

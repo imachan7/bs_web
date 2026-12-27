@@ -1,5 +1,7 @@
 // 行動可否判定（召喚条件、コスト支払い可否など）
 // 各関数はエラー理由の文字列を返し、問題なければ null を返す
+import { borrowedFlashAttackEntry } from "../../../shared/rules/activation"
+import { instEffectsSuppressed } from "../../../shared/rules/level"
 import { nexusInstances, nexusKindRules } from "../../../shared/rules/grandwalker"
 
 import { } from "../../../shared/rules/endStepLock"
@@ -188,6 +190,7 @@ export function validateSummon(
     modeArg?: SummonMode,
     preludeTargets?: SummonPreludeTarget[],
     payAllCost?: number, // F47-33：「payAllCostコストで召喚コストすべてを支払う」を選んだときの額
+    extraExcludeTrashIndices?: number[], // kind:"summonExtraExclude" の追加コストでトラッシュから除外するカード（CB06-041）
 ): string | null {
     const player = state.players[pid]
     const cardId = player.hand[handIndex]
@@ -506,7 +509,7 @@ export function validateSummon(
     const flashDiscardCount = flashEntryForDiscard?.payment === "free" ? flashEntryForDiscard.discardHandCost : undefined
     const extraPlan = summonExtraDiscardPlan(state, pid, handIndex, card, extraDiscardHandIndices, discardHandIndices, flashDiscardCount)
     if ("error" in extraPlan) return extraPlan.error
-    const excludePlan = summonExtraExcludePlan(state, pid, card)
+    const excludePlan = summonExtraExcludePlan(state, pid, card, extraExcludeTrashIndices, exReductionTrashIndices)
     if ("error" in excludePlan) return excludePlan.error
     // レベル指定時はそのレベルのコア数を置く（省略時はLv1）。
     // ダイレクトブレイヴは合体状態のLv1が0コアなので、置くコアの検証も要らない（§5.3）
@@ -1145,15 +1148,20 @@ export function validateActivateAbility(
         const checked = swapWithHandCheck(state, pid, inst, effectId)
         return typeof checked === "string" ? checked : null
     }
-    const effect = getCard(inst.cardId).effects.find(
-        (e) => e.kind === "activated" && e.id === effectId,
-    )
+    const borrowed = borrowedFlashAttackEntry(state, inst, effectId)
+    const effect =
+        borrowed?.effect ??
+        getCard(inst.cardId).effects.find(
+            (e) => e.kind === "activated" && e.id === effectId,
+        )
     if (!effect || effect.kind !== "activated") return "起動能力が見つかりません"
-    const host = brave ? hostsForWhileCombined(state.players[pid], brave, effect.whileCombined)[0] : inst
+    const host = brave && !borrowed ? hostsForWhileCombined(state.players[pid], brave, effect.whileCombined)[0] : inst
     if (!host) return "合体先のスピリットが見つかりません"
     const level = currentLevel(host).level
-    if (effect.whileCombined && !brave && !combinedGateOk(state, pid, inst, effect, host)) return "合体しているときだけ発動できます"
-    if (!effect.whileCombined && brave) return "この効果は合体中のブレイヴからは発動できません"
+    if (!borrowed) {
+        if (effect.whileCombined && !brave && !combinedGateOk(state, pid, inst, effect, host)) return "合体しているときだけ発動できます"
+        if (!effect.whileCombined && brave) return "この効果は合体中のブレイヴからは発動できません"
+    }
     // ステップ・手番の明示（『自分のアタックステップ』等）。timing だけでは絞れないぶんをここで見る（entryActive も見るが、理由の文言を分けるため先に見る）
     if (effect.phaseTurn) {
         if (state.phase !== effect.phaseTurn.phase) return "このステップでは発動できません"
@@ -1162,7 +1170,7 @@ export function validateActivateAbility(
             (effect.phaseTurn.turn === "own") === (state.turnPlayer === pid)
         if (!turnOk) return "このターンでは発動できません"
     }
-    if (!entryActive(state, pid, inst, effect, level, host)) {
+    if (borrowed ? instEffectsSuppressed(host) : !entryActive(state, pid, inst, effect, level, host)) {
         return "現在のレベルでは発動できません"
     }
     if (effect.ownTurnOnly && state.turnPlayer !== pid) return "このターンでは発動できません"

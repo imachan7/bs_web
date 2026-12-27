@@ -52,6 +52,8 @@ export function settleTargets(
     ids: string[],
     candidates: string[],
     attempt: EffectAttempt,
+    // 自動で1体に決まったときの対象。対象保護召喚の確認から戻る先にだけ使う（ctx.targetInstanceId に入れると、ほかの確認が「もう選んだ」と見て飛ばされる）
+    settledOneId?: string,
 ): string[] | null {
     const { state, owner, self, srcType, sourceName } = ctx
     const holder = opponentOf(owner)
@@ -85,7 +87,7 @@ export function settleTargets(
     if (!action.protectChecked && state.interactiveTargets) {
         const protectOffers = protectSummonHandCandidates(state, holder, ids, attempt)
         if (protectOffers.length > 0) {
-            askTargetProtectSummon(ctx, action, ids, protectOffers)
+            askTargetProtectSummon(ctx.targetInstanceId === undefined && settledOneId !== undefined ? { ...ctx, targetInstanceId: settledOneId } : ctx, action, ids, protectOffers)
             return null
         }
     }
@@ -158,10 +160,7 @@ export function settleOne(
     candidates: string[],
     attempt: EffectAttempt,
 ): CardInstance | null {
-    // 1体が自動選択等で決まった直後は ctx.targetInstanceId が無いことがある。
-    // 対象保護召喚（targetProtectSummon）で中断→再入したとき同じ1体へ戻せるよう補う（picked 再入時は上書きしない）
-    const settleCtx = action.picked === undefined && ctx.targetInstanceId === undefined ? { ...ctx, targetInstanceId: target.instanceId } : ctx
-    const settled = settleTargets(settleCtx, action, [target.instanceId], candidates, attempt)
+    const settled = settleTargets(ctx, action, [target.instanceId], candidates, attempt, target.instanceId)
     if (settled === null) return null
     const id = settled[0]
     if (id === undefined) return action.picked?.redirectedTo !== undefined ? null : target

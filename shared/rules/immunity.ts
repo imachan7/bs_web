@@ -6,7 +6,7 @@ import type { Board } from "../board"
 import { card } from "../cardDb"
 import { hostsForWhileCombined } from "./imajin"
 import { matchesFamilyFilter, spiritHasKeyword } from "./keywordState"
-import { instKind, battlers, currentLevel, effectSources, instHasColor, instIsCombined, instIsVanilla } from "./level"
+import { instAllCosts, instKind, battlers, currentLevel, effectSources, instHasColor, instIsCombined, instIsVanilla } from "./level"
 import { entryActive } from "./effectStop"
 import { immunityGrantConditionMet } from "./immunityCondition"
 import { cardNameContains, matchesTarget } from "./targetFilter"
@@ -67,6 +67,29 @@ export function cantBounceActive(
     return false
 }
 
+// 発生源のコスト一覧（場の個体は合体ブレイヴ込みの実効コスト、場外はカード印刷コスト。CB08-059）
+function resolveSourceCosts(
+    board: Board,
+    sourceCost: number | undefined,
+    sourceInstanceId: string | undefined,
+    sourceCardId: string | undefined,
+): number[] | undefined {
+    if (sourceCost !== undefined) return [sourceCost]
+    if (sourceInstanceId !== undefined) {
+        for (const p of [board.players.p1, board.players.p2]) {
+            const onField = [...battlers(p), ...nexusInstances(p)].find((s) => s.instanceId === sourceInstanceId)
+            if (onField) return instAllCosts(onField)
+            const brave = p.field.combinedBraves.find((b) => b.instanceId === sourceInstanceId)
+            if (brave) {
+                const host = battlers(p).find((h) => h.braveRefs?.some((r) => r.instanceId === sourceInstanceId))
+                return instAllCosts(host ?? brave)
+            }
+        }
+    }
+    if (sourceCardId !== undefined) return [card(sourceCardId).cost]
+    return undefined
+}
+
 // actorPid＝破壊する効果の持ち主（by:"opponent" は相手の効果だけ、by:"any" は自分の効果も防ぐ。F17）。
 // opts.battleOnly＝バトルのBP比較の問い合わせで、alsoBattle の免疫だけが防ぐ（F47-34）
 export function hasDestroyImmunity(
@@ -75,9 +98,19 @@ export function hasDestroyImmunity(
     inst: CardInstance,
     sourceType: CardType | undefined,
     actorPid: PlayerId,
-    opts?: { battleOnly?: true },
+    opts?: { battleOnly?: true; sourceCost?: number; sourceInstanceId?: string; sourceCardId?: string },
 ): boolean {
-    return hasImmunityAgainst(board, ownerPid, inst, "destroy", sourceType, undefined, actorPid, opts?.battleOnly)
+    return hasImmunityAgainst(
+        board,
+        ownerPid,
+        inst,
+        "destroy",
+        sourceType,
+        undefined,
+        actorPid,
+        opts?.battleOnly,
+        resolveSourceCosts(board, opts?.sourceCost, opts?.sourceInstanceId, opts?.sourceCardId),
+    )
 }
 
 // 期間つき「効果で破壊されない」（TimedContent effectIndestructible。BS41-067）。
@@ -111,6 +144,7 @@ function hasImmunityAgainst(
     to?: "hand" | "deck",
     actorPid?: PlayerId,
     battleOnly?: true,
+    sourceCosts?: number[],
 ): boolean {
     const player = board.players[ownerPid]
     // 合体中のブレイヴも発生源に含める（whileCombined でないエントリは entryActive の
@@ -123,6 +157,9 @@ function hasImmunityAgainst(
             if (effect.against !== against) continue
             if (effect.against === "destroy" && effect.by === "opponent" && actorPid === ownerPid) continue
             if (battleOnly === true && !(effect.against === "destroy" && effect.alsoBattle === true)) continue
+            if (effect.against === "destroy" && effect.sourceMaxCost !== undefined) {
+                if (sourceCosts === undefined || !sourceCosts.some((c) => c <= effect.sourceMaxCost!)) continue
+            }
             if (to === "deck" && effect.toDeck !== true) continue
             if (effect.sourceTypes !== undefined && sourceType !== undefined && !effect.sourceTypes.includes(sourceType)) continue
             if (!entryActive(board, ownerPid, source, effect, sourceLevel)) continue

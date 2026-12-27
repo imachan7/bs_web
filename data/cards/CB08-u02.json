@@ -512,6 +512,35 @@
             }
           ]
         }
+      },
+      {
+        "id": "CB08-049-e2",
+        "kind": "step",
+        "step": "attack",
+        "turn": "both",
+        "levels": [
+          2
+        ],
+        "action": {
+          "type": "timedEffect",
+          "side": "opponent",
+          "all": true,
+          "duration": "turn",
+          "content": [
+            {
+              "type": "bp",
+              "amount": -1000,
+              "amountCounter": {
+                "ownDistinctNameSpirits": {
+                  "nameContains": [
+                    "グリス",
+                    "ハードスマッシュ"
+                  ]
+                }
+              }
+            }
+          ]
+        }
       }
     ]
   },
@@ -1278,6 +1307,18 @@
     "effect": "Lv1･Lv2\nこのスピリットはコスト6以下の相手の効果で破壊されない。\nLv2\nカード名に「グリス」/「ハードスマッシュ」を含む自分のスピリットすべてを、そのスピリットが持つ最高Lvとして扱う。",
     "effects": [
       {
+        "id": "CB08-059-e1",
+        "kind": "immunityGrant",
+        "levels": [
+          1,
+          2
+        ],
+        "target": "self",
+        "against": "destroy",
+        "by": "opponent",
+        "sourceMaxCost": 6
+      },
+      {
         "id": "CB08-059-e2",
         "kind": "levelAs",
         "levels": [
@@ -1673,6 +1714,20 @@
               "target": "self",
               "count": 1,
               "countCounter": "lastDestroyedCount"
+            },
+            {
+              "type": "atEndStep",
+              "withSelf": true,
+              "action": {
+                "type": "destroy",
+                "target": "self",
+                "count": 1,
+                "filter": {
+                  "kinds": [
+                    "spirit"
+                  ]
+                }
+              }
             }
           ]
         }
@@ -1709,6 +1764,20 @@
               "target": "self",
               "count": 1,
               "countCounter": "lastDestroyedCount"
+            },
+            {
+              "type": "atEndStep",
+              "withSelf": true,
+              "action": {
+                "type": "destroy",
+                "target": "self",
+                "count": 1,
+                "filter": {
+                  "kinds": [
+                    "spirit"
+                  ]
+                }
+              }
             }
           ]
         }

@@ -128,6 +128,9 @@ export interface DestroyDenialQuery {
     sourceType?: CardType
     extraSourceTypes?: CardType[]
     sourceColors?: Color[]
+    sourceInstanceId?: string
+    sourceCardId?: string
+    sourceCost?: number
 }
 
 // 破壊を止める理由（ログ用）。止められないなら null。スピリットに効く禁止は bpCompare だけ
@@ -146,7 +149,17 @@ export function destroyDenial(state: GameState, q: DestroyDenialQuery): string |
     if (q.cause === "effect" && timedContentsOn(state, q.target).some((c) => c.type === "indestructible")) return "破壊されない"
     if (q.cause === "effect" && hasTimedEffectDestroyImmunity(state, q.ownerPid, q.target, q.actorPid)) return "破壊されない"
     if (hasIndestructibleConstraint(state, q.ownerPid, q.target)) return "破壊されない"
-    if (q.cause === "effect" && q.actorPid !== undefined && hasDestroyImmunity(state, q.ownerPid, q.target, q.sourceType, q.actorPid)) {
+    const srcInstId = q.sourceInstanceId ?? state.currentEffectSource?.instanceId
+    const srcCardId = q.sourceCardId ?? state.currentEffectSource?.cardId
+    if (
+        q.cause === "effect" &&
+        q.actorPid !== undefined &&
+        hasDestroyImmunity(state, q.ownerPid, q.target, q.sourceType, q.actorPid, {
+            ...(q.sourceCost !== undefined ? { sourceCost: q.sourceCost } : {}),
+            ...(srcInstId !== undefined ? { sourceInstanceId: srcInstId } : {}),
+            ...(srcCardId !== undefined ? { sourceCardId: srcCardId } : {}),
+        })
+    ) {
         return "破壊耐性"
     }
     if (getCard(q.target.cardId).type !== "nexus" || !nexusKindRules(q.target.cardId).takesNexusEffects) return null
