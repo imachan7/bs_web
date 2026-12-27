@@ -588,6 +588,15 @@ export function matchesDirectedAttackFilter(
             return "最もBPの高いスピリットしか指定できません"
         }
     }
+    // CB07-041 ヴィカラーラモン：相手のフィールドで最もコストの高いスピリットしか指定できない（同値が複数ならどれも指定できる）
+    if (filter.targetHighestCost) {
+        const maxCost = Math.max(
+            ...board.players[targetPid].field.spirits.flatMap((s) => instAllCosts(s)),
+        )
+        if (Math.max(...instAllCosts(target)) < maxCost) {
+            return "最もコストの高いスピリットしか指定できません"
+        }
+    }
     // BS11-X02 滅神星龍ダークヴルム・ノヴァ：相手の**合体スピリット**しか指定できない
     if (filter.targetCombinedOnly && !instIsCombined(target)) {
         return "相手の合体スピリットしか指定できません"
