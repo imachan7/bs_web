@@ -16,8 +16,9 @@ export type KourinOriginCount =
     | { kind: "any" }
 
 // だれの下から。self＝発生源自身／ownAll＝自分の【煌臨中】のスピリットすべて／
+// anyField＝お互いの【煌臨中】のスピリット/アルティメットすべて（CB06-068 Q13407）／
 // eventTarget＝出来事の対象（破壊される個体など。reviveOnDestroy.cost の SD37-007-2）
-export type KourinOriginHost = "self" | "ownAll" | "eventTarget"
+export type KourinOriginHost = "self" | "ownAll" | "anyField" | "eventTarget"
 
 // 煌臨元カードとして足す先。self＝発生源自身／eventTarget＝出来事の対象／
 // choose＝条件に合う自分のスピリット1体を選ぶ／spread＝1枚ごとに足す先を選ぶ（BS41-X06「好きなように」）
@@ -44,6 +45,7 @@ export type KourinOriginAddSource =
     | { from: ("hand" | "trash")[]; pick: CardPick; count: KourinOriginCount }
     | { from: "revealed"; pick: CardPick; count: KourinOriginCount } // オープンしたカードから（BS41-033）
     | { from: "milled"; pick: CardPick; count: KourinOriginCount } // 直前にデッキから破棄したカードから（SD39-008-2）
+    | { from: "deckTop"; fillTo: number } // デッキの上から煌臨元カードが fillTo 枚になるように不足分を追加（途中止め不可。FCB08-25・CB08-X05 Q13645）
 
 export type KourinOriginDest =
     | { to: "trash" } // トラッシュへ破棄

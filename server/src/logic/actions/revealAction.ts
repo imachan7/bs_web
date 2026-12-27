@@ -30,7 +30,7 @@ import { notifyCardsPutToTrashByEffect } from "../zones/putToTrash"
 import { countEffectCounter, emitEvent, payAutoPlan, payCost, payCostWithSoul, fireSummonSequence, countSummonThisTurn, fireSummonTrigger, notifyHandGained, requestChoice, resolveTensho } from "../EffectModules"
 import { fireNexusDeployed } from "../fieldEventTriggers"
 import { deployWithSummonBatch, fireOracleOnSummon } from "../summon"
-import { cardColorsInZone, cardHasTeam, isVanillaCard } from "../../../../shared/rules/level"
+import { cardColorsInZone, cardHasTeam, hasAtLeastColors, isOnlyColor, isVanillaCard } from "../../../../shared/rules/level"
 import { askSummonConditionExhaustChoice, paySummonConditionIgnoreByExhaust, placeDenial, resolveAskedSummonConditionExhaustChoice, summonConditionExhaustChosenId, summonDenial } from "../summonGate"
 import { askEffectUltimateSummonTollChoice, payEffectUltimateSummonToll, resolveAskedEffectUltimateSummonTollChoice } from "../effectUltimateSummonToll"
 import { askEffectSummonLifeTollChoice, paySummonLifeToll } from "../lifeToll"
@@ -111,10 +111,10 @@ export function isSpiritCardInHand(state: GameState, pid: PlayerId, cardId: stri
 // selfCardId＝発生源のカード（differentNameFromSelf の比較相手）
 // state・pid＝ゾーンのカードに対する付与を読むときに渡す（F6① nameAsGrant・F6② handAsSpiritCard）。
 // 渡さない呼び出しは従来どおりカード印刷だけで判定する
-export function matchesPick(id: string, pick: CardPick | undefined, costOverride?: number | number[], selfCardId?: string, state?: GameState, pid?: PlayerId, selfInstance?: CardInstance | null, zone?: "hand" | "other" | "revealed"): boolean {
+export function matchesPick(id: string, pick: CardPick | undefined, costOverride?: number | number[], selfCardId?: string, state?: GameState, pid?: PlayerId, selfInstance?: CardInstance | null, zone?: "hand" | "other" | "revealed" | "trash"): boolean {
     if (!pick) return true
     const card = getCard(id)
-    const revAs = zone === "revealed" && state !== undefined && pid !== undefined ? revealedAsEffect(card, pid, state.currentEffectSource) : undefined
+    const revAs = (zone === "revealed" || zone === "trash") && state !== undefined && pid !== undefined ? revealedAsEffect(card, pid, state.currentEffectSource, zone) : undefined
     if (pick.differentNameFromSelf === true && selfCardId !== undefined && card.name === getCard(selfCardId).name) return false
     if (pick.nameExcludes !== undefined && card.name === pick.nameExcludes) return false
     if (pick.name !== undefined) {
@@ -142,10 +142,16 @@ export function matchesPick(id: string, pick: CardPick | undefined, costOverride
     }
     if (pick.familyAll !== undefined && !pick.familyAll.every((f) => fams.includes(f))) return false
     if (pick.familyExclude !== undefined && ([] as string[]).concat(pick.familyExclude).some((f) => fams.includes(f))) return false
-    const colors = cardColorsInZone(card, zone === "revealed" ? "other" : zone)
+    const colors = cardColorsInZone(card, zone === "revealed" || zone === "trash" ? "other" : zone)
     if (pick.color !== undefined && !(Array.isArray(pick.color) ? pick.color : [pick.color]).some((c) => colors.includes(c))) return false
     if (pick.allColors !== undefined && !pick.allColors.every((c) => colors.includes(c))) return false
-    if (pick.onlyColor !== undefined && (colors.length !== 1 || !pick.onlyColor.includes(colors[0]!))) return false
+    if (pick.exactColors !== undefined) {
+        const want = [...new Set(pick.exactColors)]
+        if (colors.length !== want.length || !want.every((c) => colors.includes(c))) return false
+    }
+    if (pick.onlyColor !== undefined && !isOnlyColor(colors, pick.onlyColor)) return false
+    // minColors は印刷色数で見る（P18-04・Q18109。shared/rules/cardPick.ts と同じ）
+    if (pick.minColors !== undefined && !hasAtLeastColors(card.colors, pick.minColors)) return false
     // F19（BS35-071-3）：発生源（合体スピリットならブレイヴ込み）が現在持つシンボルの色のいずれかと同じ色
     if (pick.sameColorAsSelfSymbols === true) {
         if (!selfInstance) return false

@@ -103,8 +103,8 @@ function infoFor(e: EffectDef): Record<string, unknown> {
     if (f["byOpponentVanishOnly"]) info["vanishedByOpponent"] = true
     if (f["fromHandOnly"]) info["fromHand"] = true
     if (f["paidCostOnly"]) info["paidCost"] = true
-    if (f["subjectSide"] === "own") info["gainerPid"] = "p1"
-    if (f["subjectSide"] === "opponent") info["gainerPid"] = "p2"
+    if (f["subjectSide"] === "own") info["gainerPid"] = info["changeUserPid"] = "p1"
+    if (f["subjectSide"] === "opponent") info["gainerPid"] = info["changeUserPid"] = "p2"
     const cf = f["costFilter"] as { min?: number; max?: number } | undefined
     if (cf) info["costs"] = [cf.min ?? cf.max ?? 0]
     return info

@@ -117,7 +117,7 @@ scenario({
     ignore,
 })
 
-console.log("=== 013-2：コア1個ではアタック宣言不可（払うと0個になるため）、ブロックは払って消滅しバトルが終わる ===")
+console.log("=== 013-2：コア1個ではアタックもブロックもできない（払うと消滅する。同じ文の公式 Q13447・Q7029「消滅するスピリットではブロックできません」） ===")
 scenario({
     name: "u02-013-消滅-attack",
     start: { turn: "opp", phase: "attack", interactive: true, me: { spirits: [{ card: ARIOK, label: "ア", cores: 3 }] }, opp: { spirits: [{ card: VAN, label: "敵S", cores: 1 }] } },
@@ -136,13 +136,11 @@ scenario({
         t.inst("敵S").underCards = [VAN]
         t.act("me", { type: "attack", instanceId: t.id("ア") })
         t.closeFlash()
+        t.actRejected("opp", { type: "block", instanceId: t.id("敵S") })
+        assert(t.state.players[t.opp].field.spirits.length === 1 && t.inst("敵S").cores === 1, "block：宣言できず、コアも減らない")
+        t.inst("敵S").cores = 2
         t.act("opp", { type: "block", instanceId: t.id("敵S") })
-        t.closeFlash()
-        answers(t)
-        t.closeFlash()
-        assert(t.state.players[t.opp].field.spirits.length === 0, "block：消滅する")
-        assert(t.state.players[t.opp].trashCards.length >= 2, "下のカードもトラッシュへ")
-        assert(t.state.players[t.me].life === 5 && t.state.battle === null, "block：ライフは減らず、バトルが終わる")
+        assert(t.inst("敵S").cores === 1, "block：コア2個なら1個払ってブロックできる")
     },
     expect: [],
     ignore,
@@ -150,5 +148,22 @@ scenario({
 
 console.log("=== 012-1・013-1：相手の効果で戻らない／破壊されない（定義の確認） ===")
 assert(getCard(SNAKE).effects.some((e) => e.kind === "immunityGrant" && e.against === "bounce") && getCard(ARIOK).effects.filter((e) => e.kind === "immunityGrant").length === 2, "免疫の定義")
+
+console.log("=== 013-2：Lv1 に2個要るスピリット（BS07-004）は、コア2個でも払うと消滅するので宣言できない。3個ならできる ===")
+for (const cores of [2, 3]) {
+    scenario({
+        name: `u02-013-維持2-コア${cores}`,
+        start: { turn: "opp", phase: "attack", interactive: true, me: { spirits: [{ card: ARIOK, label: "ア", cores: 3 }] }, opp: { spirits: [{ card: "BS07-004", label: "敵S", cores }] } },
+        steps(t) {
+            t.inst("敵S").underCards = [VAN]
+            const go = { type: "attack" as const, instanceId: t.id("敵S") }
+            if (cores === 2) t.actRejected("opp", go)
+            else t.act("opp", go)
+            assert(t.inst("敵S").cores === 2, `コア${cores}個：${cores === 2 ? "宣言できず減らない" : "1個払ってアタックできる"}`)
+        },
+        expect: [],
+        ignore,
+    })
+}
 
 console.log("すべてのチェックに合格しました 🎉（part1231）")

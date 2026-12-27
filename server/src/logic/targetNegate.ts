@@ -69,6 +69,7 @@ export function opponentSpiritExhaustCandidates(
             sourceCardId: source.cardId,
             extraSourceTypes: undefined,
             scope: "targeted",
+            pierce: null,
         },
     }
     return battlers(state.players[opponentPid]).filter(

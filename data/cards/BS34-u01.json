@@ -132,6 +132,7 @@
       {
         "id": "BS34-004-e1",
         "kind": "symbolWhenSummoning",
+        "on": ["summon"],
         "levels": [
           1,
           2

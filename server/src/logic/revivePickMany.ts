@@ -87,11 +87,26 @@ function nextOffer(state: GameState, targets: Target[], context?: DestroyContext
         }
     }
     for (const [key, row] of found) {
-        if (row.candidates.length < 2) continue
         const source = findInstanceAnywhere(state, row.sourceId)
         const effect = source ? getCard(source.cardId).effects.find((x): x is ReviveEffect => x.kind === "reviveOnDestroy" && x.id === row.effectId) : undefined
         if (!source || !effect) continue
+        // FP18-13（PB18-U07・Q24462）：該当スピリットが1体でも含まれれば、同時に離れる自分のスピリットすべてを対象に広げる（消滅待機は除く）
+        const candidates =
+            effect.reviveGroupAll === "allOwnSpirits"
+                ? targets
+                      .filter((t) => {
+                          if (t.pid !== row.pid || taken.has(t.instanceId)) return false
+                          const sp = state.players[t.pid].field.spirits.find((s) => s.instanceId === t.instanceId)
+                          return sp !== undefined && sp.waiting?.kind !== "vanish"
+                      })
+                      .map((t) => t.instanceId)
+                : row.candidates
+        if (candidates.length < 2) continue
         if (effect.reviveGroupAll) {
+            if (effect.cost?.exhaustSelf && (source.isRested || source.waiting?.kind === "destroy" || source.waiting?.kind === "vanish")) {
+                group.pickMany[key] = []
+                continue
+            }
             const n = effect.cost?.opponentMillCount
             if (n !== undefined && !canPayOpponentMillCount(state, row.pid, n, getCard(source.cardId).type)) {
                 group.pickMany[key] = []
@@ -102,18 +117,18 @@ function nextOffer(state: GameState, targets: Target[], context?: DestroyContext
                 group.pickMany[key] = []
                 continue
             }
-            if (effect.cost?.fieldOrReserveOneToTrash && fieldOrReserveCoreCandidates(state, row.pid, row.candidates).length === 0) {
+            if (effect.cost?.fieldOrReserveOneToTrash && fieldOrReserveCoreCandidates(state, row.pid, candidates).length === 0) {
                 group.pickMany[key] = []
                 continue
             }
-            return { pid: row.pid, source, effect, candidates: row.candidates, handIdx: groupHandIdx }
+            return { pid: row.pid, source, effect, candidates, handIdx: groupHandIdx }
         }
         const handIdx = handIndices(state, row.pid, effect)
         if (handIdx.length === 0) {
             group.pickMany[key] = []
             continue
         }
-        return { pid: row.pid, source, effect, candidates: row.candidates, handIdx }
+        return { pid: row.pid, source, effect, candidates, handIdx }
     }
     return null
 }
@@ -201,6 +216,10 @@ export function askNextPickMany(state: GameState, targets: Target[], context?: D
             }
             const n = offer.effect.cost?.opponentMillCount
             let ok = n === undefined || payOpponentMillCount(state, offer.pid, n, getCard(offer.source.cardId).type)
+            if (ok && offer.effect.cost?.exhaustSelf) {
+                if (offer.source.isRested || offer.source.waiting?.kind === "destroy" || offer.source.waiting?.kind === "vanish") ok = false
+                else offer.source.isRested = true
+            }
             if (ok && offer.effect.cost?.handDiscardOne) discardHand(state, offer.pid, offer.handIdx.slice(-1))
             if (ok && offer.effect.cost?.fieldOrReserveOneToTrash) {
                 const cands = fieldOrReserveCoreCandidates(state, offer.pid, offer.candidates)
@@ -260,7 +279,11 @@ export function resolveRevivePickMany(state: GameState, pending: PendingChoice, 
         }
         if (option === "残す") {
             const n = effect.cost?.opponentMillCount
-            const ok = n === undefined || payOpponentMillCount(state, info.pid, n, getCard(source.cardId).type)
+            let ok = n === undefined || payOpponentMillCount(state, info.pid, n, getCard(source.cardId).type)
+            if (ok && effect.cost?.exhaustSelf) {
+                if (source.isRested || source.waiting?.kind === "destroy" || source.waiting?.kind === "vanish") ok = false
+                else source.isRested = true
+            }
             record(state, offer, ok ? pending.candidates : [])
         } else {
             record(state, offer, [])

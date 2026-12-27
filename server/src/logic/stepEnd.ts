@@ -8,7 +8,7 @@ import { attackStepUnavailable, battlers } from "../../../shared/rules"
 import { nexusInstances } from "../../../shared/rules/grandwalker"
 import { nextStep } from "../../../shared/rules/stepOrder"
 import { interceptActionTaxNegate } from "./actionTaxNegate"
-import { driveTurnStart, endTurn, toAttackPhase } from "./PhaseManager"
+import { driveTurnStart, firstSegmentOf, endTurn, toAttackPhase } from "./PhaseManager"
 import { discardPresentedZeroCounters } from "./zeroCounter"
 import { moveReturned } from "./bounce"
 import { flushBraveKeeps } from "./brave"
@@ -84,13 +84,6 @@ function commitWaitingCards(state: GameState): void {
     flushBraveKeeps(state)
 }
 
-const SEGMENT_FOR_NEXT: Partial<Record<Phase, number>> = {
-    core: 1,
-    draw: 5,
-    refresh: 7,
-    main: 10,
-}
-
 export function transitionAfterStepEnd(state: GameState, phase: Phase): void {
     if (state.winner) return
     if (phase === "attack") {
@@ -117,7 +110,7 @@ export function transitionAfterStepEnd(state: GameState, phase: Phase): void {
         return
     }
     if (next === "attack") {
-        if (attackStepUnavailable(state, state.turnPlayer)) driveTurnStart(state, 10)
+        if (attackStepUnavailable(state, state.turnPlayer)) driveTurnStart(state, firstSegmentOf("main"))
         else toAttackPhase(state)
         return
     }
@@ -125,8 +118,7 @@ export function transitionAfterStepEnd(state: GameState, phase: Phase): void {
         endTurn(state, "afterAttackEnd")
         return
     }
-    const segment = SEGMENT_FOR_NEXT[next]
-    if (segment !== undefined) driveTurnStart(state, segment)
+    if (next === "core" || next === "draw" || next === "refresh" || next === "main") driveTurnStart(state, firstSegmentOf(next))
 }
 
 export const endCurrentStepHandler: ActionHandler<"endCurrentStep"> = (ctx: ActionCtx, action: EndCurrentStepAction) => {

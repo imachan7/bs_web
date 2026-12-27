@@ -357,6 +357,8 @@ export function fireTrigger(
         // バトル中だけ手元から借りた異魔神ブレイヴのターン1回は、借り先ホスト（selfInstance）で共有する（BS39-X04 Q6293）
         const onceTarget = src.lentImajinHostId !== undefined ? selfInstance : src
         if (effect.oncePerTurn === true && isOnceUsed(state, owner, onceTarget, effect, "triggeredUsedTurn")) return false
+        // 『アタック/破壊時』ターンに1回を if の共有キーで表す形（LM18-05・FP18-3）：使用済みなら収集しない（確認を出さない）
+        if (effect.action.type === "if" && effect.action.oncePerTurn !== undefined && isOnceUsed(state, owner, onceTarget, { id: effect.action.oncePerTurn, ...(effect.action.onceScope ? { onceScope: effect.action.onceScope } : {}) }, "triggeredUsedTurn")) return false
         if (effect.oncePerAttackStep === true && onceTarget.triggeredUsedAttackStep?.[effect.id] === (state.attackStepSeq ?? 0)) return false
         // 〔ゲームに1回：同名〕（BS24-X01）。プレイヤーごとに、同じカード名で2回目以降は発揮しない
         if (effect.oncePerGameByName === true && (state.players[owner].usedOncePerGameNames ?? []).includes(getCard(src.cardId).name)) return false

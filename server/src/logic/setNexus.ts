@@ -7,6 +7,7 @@ import { createInstance, getCard, log, placedCoresForSummon, pushResumeFrames, s
 import { placeSoulCoreOnSummoned, soulCoreInReserve } from "./soulCore"
 import { fireNexusDeployed, millDeck, payCostWithSoul } from "./EffectModules"
 import { effectiveCost, nexusMillPayAmount, validateSetNexus } from "./RuleValidator"
+import { payHandCardUseTax } from "./effectTax"
 
 export function doSetNexus(
     state: GameState,
@@ -46,6 +47,7 @@ export function doSetNexus(
     const placeSoulOnNexus = (placeSoulCoreFromReserve === true || soulFromFieldToMaintainNexus || autoPlaceSoulNexus) && maintain >= 1 && soulCoreInReserve(player)
     // -1調整はリザーブ由来のときだけ（doSummonと同じ理由）
     player.reserve -= maintain - placedFromField - (placeSoulOnNexus && (placeSoulCoreFromReserve === true || autoPlaceSoulNexus) ? 1 : 0)
+    payHandCardUseTax(state, pid)
     player.hand.splice(handIndex, 1)
     queueHandReduced(state, pid, 1)
 

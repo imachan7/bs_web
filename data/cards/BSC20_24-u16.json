@@ -455,6 +455,7 @@
         "id": "BSC22-123-e1",
         "kind": "trashReturnAtStep",
         "step": "attack",
+        "turn": "own",
         "maxCount": 1,
         "oncePerTurnByName": true
       },

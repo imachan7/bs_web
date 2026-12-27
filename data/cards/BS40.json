@@ -2561,6 +2561,7 @@
         "optional": false,
         "action": {
           "type": "heavyExhaust",
+          "pierce": null,
           "count": 1,
           "filter": {
             "kinds": [
@@ -2581,6 +2582,7 @@
         "optional": false,
         "action": {
           "type": "heavyExhaust",
+          "pierce": null,
           "count": 1,
           "filter": {
             "rested": true,
@@ -2761,6 +2763,7 @@
         "optional": false,
         "action": {
           "type": "heavyExhaust",
+          "pierce": null,
           "count": 1,
           "filter": {
             "kinds": [
@@ -7281,6 +7284,7 @@
         "id": "BS40-078-e1",
         "kind": "trashReturnAtStep",
         "step": "end",
+        "turn": "own",
         "maxCount": 1,
         "oncePerTurnByName": true,
         "condition": {
@@ -7649,6 +7653,7 @@
         "timing": "flash",
         "action": {
           "type": "heavyExhaust",
+          "pierce": null,
           "count": 1,
           "filter": {
             "kinds": [

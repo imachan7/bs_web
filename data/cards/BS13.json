@@ -136,6 +136,7 @@
    {
     "id": "BS13-003-e1",
     "kind": "symbolWhenSummoning",
+    "on": ["summon"],
     "levels": [
      1,
      2
@@ -1651,7 +1652,8 @@
    {
     "id": "BS13-015-e1",
     "kind": "trashReturnAtStep",
-    "step": "end"
+    "step": "end",
+    "turn": "own"
    },
    {
     "id": "BS13-015-e2",
@@ -3262,6 +3264,7 @@
     "id": "BS13-077-e1",
     "kind": "trashReturnAtStep",
     "step": "end",
+    "turn": "own",
     "maxCount": 1,
     "oncePerTurnByName": true
    },

@@ -1,5 +1,5 @@
 // 創界神ネクサスのアクション：【神技】の支払い、《神託》の誘発の種類、コアを置く／取る部品（GRANDWALKER_PARTS.md §2.1・§2.2）
-import type { Color, EffectCounter, Oracle } from "../type"
+import type { Color, EffectCounter, Oracle, TargetFilter } from "../type"
 import type { CardPick } from "./cardPick"
 import type { Runtime } from "./effectAction"
 
@@ -57,10 +57,9 @@ export type GrandwalkerAction =
           spreadRemaining?: Runtime<number>
           movedSoFar?: Runtime<number>
       }
-    | {
+    | ({
           type: "takeGrandwalkerCores"
           pick: GrandwalkerPick
-          to: GrandwalkerCoreTo
           count: number | "all"
           countCounter?: EffectCounter
           share: GrandwalkerCoreShare
@@ -71,10 +70,20 @@ export type GrandwalkerAction =
           spreadPicked?: Runtime<Record<string, number>>
           movedSoFar?: Runtime<number>
           destSpiritId?: Runtime<string>
-      }
+      } & (
+          | { to: "ownSpirit"; destFilter?: TargetFilter } // destFilter＝コアを置く自分のスピリットの絞り込み（FCB07-16・CB07-CP01/CP03）
+          | { to: Exclude<GrandwalkerCoreTo, "ownSpirit">; destFilter?: never }
+      ))
     | {
           type: "useGrandwalkerSkill"
           paidBy: "treatedAsPaid" // コアをボイドに置いたものとして発揮する（BS44-CP01・LM18）
+          treatedCount: number | null // 必須：「コアN個をボイドに置いたものとして」＝N（印刷個数がちょうどNの【神技】／モードだけ発揮。LM18-01・Q19005）。個数の書かれていない形は null（exactPrintedCount の【神技】は発揮できない。Q22913）
+          targetGrandwalkerId?: Runtime<string> // 直前の pay（takeGrandwalkerCores share:"one"）で選んだ創界神ネクサス（内部専用）
+      }
+    | {
+          type: "useGrandwalkerDomain"
+          paidBy: "treatedAsPaid" // コアをボイドに置いたものとして【神域】を発揮する（FP18-1・LM18-04）
+          replaceUltimateWithSpirit?: true // 【神域】の文の「アルティメット」を「スピリット」に読み替えて発揮する（LM18-04）
           targetGrandwalkerId?: Runtime<string> // 直前の pay（takeGrandwalkerCores share:"one"）で選んだ創界神ネクサス（内部専用）
       }
     | {

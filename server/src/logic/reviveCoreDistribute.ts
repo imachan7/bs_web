@@ -17,6 +17,10 @@ import { moveSoulCore, soulCoreInReserve } from "./soulCore"
 type ReviveEffect = Extract<EffectDef, { kind: "reviveOnDestroy" }>
 export type CoresToLeavingSpec = NonNullable<NonNullable<ReviveEffect["cost"]>["coresToLeaving"]>
 
+function perTargetNeed(spec: CoresToLeavingSpec): number {
+    return spec.perTarget === "any" ? 1 : spec.perTarget
+}
+
 function availableCores(state: GameState, pid: PlayerId, source: CardInstance | undefined, spec: CoresToLeavingSpec): number {
     if (spec.from === "ownLife") {
         const player = state.players[pid]
@@ -27,7 +31,7 @@ function availableCores(state: GameState, pid: PlayerId, source: CardInstance | 
     if (spec.from === "ownReserve") {
         return state.players[pid].reserve
     }
-    const gws = matchingGrandwalkers(state, pid, spec.from.grandwalker)
+    const gws = matchingGrandwalkers(state, pid, spec.from.grandwalker, source ?? null)
     let total = 0
     for (const g of gws) {
         total += grandwalkerTakeableCores(state, g.pid, g.inst, "ownSpirit", pid)
@@ -36,21 +40,23 @@ function availableCores(state: GameState, pid: PlayerId, source: CardInstance | 
 }
 
 export function canPayCoresToLeaving(state: GameState, pid: PlayerId, source: CardInstance, spec: CoresToLeavingSpec): boolean {
-    return availableCores(state, pid, source, spec) > 0
+    return availableCores(state, pid, source, spec) >= perTargetNeed(spec)
 }
 
-function takeOneCoreToTarget(
+function takeCoresToTarget(
     state: GameState,
     pid: PlayerId,
     source: CardInstance | undefined,
     sourceName: string,
     spec: CoresToLeavingSpec,
     target: CardInstance,
+    count: number,
 ): number {
+    if (availableCores(state, pid, source, spec) < count) return 0
     const player = state.players[pid]
     if (spec.from === "ownLife") {
-        if (player.life <= 0 || (source && !canPayLife(state, lifeCostQuery(pid, 1, source)))) return 0
-        const { taken } = takeLifeCores(state, pid, 1, "instance", { toInstanceId: target.instanceId })
+        if (player.life < count || (source && !canPayLife(state, lifeCostQuery(pid, count, source)))) return 0
+        const { taken } = takeLifeCores(state, pid, count, "instance", { toInstanceId: target.instanceId })
         if (taken <= 0) return 0
         target.cores += taken
         if (source) recordLifeLoss(state, pid, taken, source, "cost")
@@ -58,22 +64,32 @@ function takeOneCoreToTarget(
         return taken
     }
     if (spec.from === "ownReserve") {
-        if (player.reserve <= 0) return 0
-        const takeSoul = soulCoreInReserve(player) && player.reserve === 1
-        player.reserve -= 1
-        target.cores += 1
+        if (player.reserve < count) return 0
+        const takeSoul = soulCoreInReserve(player) && player.reserve === count
+        player.reserve -= count
+        target.cores += count
         if (takeSoul) moveSoulCore(player, { zone: "instance", instanceId: target.instanceId })
-        log(state, `${player.name}はリザーブのコア1個を${getCard(target.cardId).name}に置いた。（残りリザーブ${player.reserve}）`)
-        return 1
+        log(state, `${player.name}はリザーブのコア${count}個を${getCard(target.cardId).name}に置いた。（残りリザーブ${player.reserve}）`)
+        return count
     }
-    const gws = matchingGrandwalkers(state, pid, spec.from.grandwalker).filter(
-        (g) => grandwalkerTakeableCores(state, g.pid, g.inst, "ownSpirit", pid) > 0,
-    )
-    if (gws.length === 0) return 0
-    const best = gws.reduce((acc, cur) =>
-        grandwalkerTakeableCores(state, cur.pid, cur.inst, "ownSpirit", pid) > grandwalkerTakeableCores(state, acc.pid, acc.inst, "ownSpirit", pid) ? cur : acc,
-    )
-    return takeCoresFromGrandwalker(state, best.pid, best.inst, 1, "ownSpirit", pid, target, sourceName)
+    let remaining = count
+    let totalTaken = 0
+    while (remaining > 0) {
+        const gws = matchingGrandwalkers(state, pid, spec.from.grandwalker, source ?? null).filter(
+            (g) => grandwalkerTakeableCores(state, g.pid, g.inst, "ownSpirit", pid) > 0,
+        )
+        if (gws.length === 0) break
+        const best = gws.reduce((acc, cur) =>
+            grandwalkerTakeableCores(state, cur.pid, cur.inst, "ownSpirit", pid) > grandwalkerTakeableCores(state, acc.pid, acc.inst, "ownSpirit", pid) ? cur : acc,
+        )
+        const avail = grandwalkerTakeableCores(state, best.pid, best.inst, "ownSpirit", pid)
+        const chunk = Math.min(remaining, avail)
+        const moved = takeCoresFromGrandwalker(state, best.pid, best.inst, chunk, "ownSpirit", pid, target, sourceName)
+        if (moved <= 0) break
+        remaining -= moved
+        totalTaken += moved
+    }
+    return totalTaken
 }
 
 function finishCoreDistribute(
@@ -143,7 +159,7 @@ function suspendCoreDistribute(
               : placedTotal === 0
                 ? `${sourceName}：創界神のコアを置く対象を選んでください（残りコア${remCores}）`
                 : `${sourceName}：さらに創界神のコアを置く対象を選んでください（残りコア${remCores}）`
-    const selectable = spec.perTarget === 1 ? candidates.filter((id) => !placedIds.includes(id)) : candidates
+    const selectable = typeof spec.perTarget === "number" ? candidates.filter((id) => !placedIds.includes(id)) : candidates
     suspend(state, {
         pid,
         kind: "target",
@@ -171,10 +187,12 @@ function suspendCoreDistribute(
     })
 }
 
-function destroyedByOpponentEffect(sp: CardInstance, pid: PlayerId): boolean {
+function destroyedByOpponent(sp: CardInstance, pid: PlayerId, includeBattle: boolean): boolean {
     if (sp.waiting?.kind !== "destroy") return false
     const c = sp.waiting.context
-    return c !== undefined && c.sourcePid !== undefined && c.sourcePid !== pid && c.battle === undefined && c.bpCompare === undefined
+    if (c === undefined) return false
+    if (includeBattle && (c.battle !== undefined || c.bpCompare !== undefined)) return true
+    return c.sourcePid !== undefined && c.sourcePid !== pid && c.battle === undefined && c.bpCompare === undefined
 }
 
 function vanishedByOpponentEffect(sp: CardInstance, pid: PlayerId): boolean {
@@ -192,9 +210,10 @@ export function startCoresToLeavingForDestroy(
 ): boolean {
     const spec = effect.cost?.coresToLeaving
     if (!spec) return false
+    const includeBattle = effect.when?.byOpponent === true
     const groupCandidates = battlers(state.players[pid]).filter(
         (sp) =>
-            (destroyedByOpponentEffect(sp, pid) || (effect.alsoOnVanishByOpponent === true && vanishedByOpponentEffect(sp, pid))) &&
+            (destroyedByOpponent(sp, pid, includeBattle) || (effect.alsoOnVanishByOpponent === true && vanishedByOpponentEffect(sp, pid))) &&
             matchesTarget(state, pid, sp, effect.filter, source.instanceId),
     )
     if (!groupCandidates.some((sp) => sp.instanceId === inst.instanceId)) groupCandidates.unshift(inst)
@@ -223,16 +242,17 @@ export function startCoresToLeaving(
         })
         return true
     }
-    // 非対話（AI）：残せる種類（stayKinds）だけに先頭から1個ずつ置く（アルティメットに置いても残らずコアが無駄になるため）
+    // 非対話（AI）：残せる種類（stayKinds）だけに先頭から perTarget 個ずつ置く（アルティメットに置いても残らずコアが無駄になるため）
     const sourceName = getCard(source.cardId).name
+    const need = perTargetNeed(spec)
     const placedIds: string[] = []
     let placedTotal = 0
     for (const target of candidates) {
         const cardType = getCard(target.cardId).type
         if (cardType === "magic" || !spec.stayKinds.includes(cardType)) continue
-        if (availableCores(state, pid, source, spec) <= 0) break
-        const taken = takeOneCoreToTarget(state, pid, source, sourceName, spec, target)
-        if (taken <= 0) break
+        if (availableCores(state, pid, source, spec) < need) break
+        const taken = takeCoresToTarget(state, pid, source, sourceName, spec, target, need)
+        if (taken < need) break
         placedIds.push(target.instanceId)
         placedTotal += taken
     }
@@ -273,16 +293,17 @@ export function resolveReviveCoreDistribute(
     if (!pending.candidates.includes(instanceId)) return "選択できない対象です"
     const target = findBattler(player, instanceId)
     if (!target) return "選択できない対象です"
-    if (availableCores(state, info.pid, source, spec) <= 0) {
+    const need = perTargetNeed(spec)
+    if (availableCores(state, info.pid, source, spec) < need) {
         return finalize(info.placedIds, info.placedTotal)
     }
-    const taken = takeOneCoreToTarget(state, info.pid, source, getCard(info.sourceCardId).name, spec, target)
-    if (taken <= 0) return finalize(info.placedIds, info.placedTotal)
+    const taken = takeCoresToTarget(state, info.pid, source, getCard(info.sourceCardId).name, spec, target, need)
+    if (taken < need) return finalize(info.placedIds, info.placedTotal)
     const nextPlacedIds = info.placedIds.includes(instanceId) ? info.placedIds : [...info.placedIds, instanceId]
     const nextPlacedTotal = info.placedTotal + taken
 
-    const nextSelectable = spec.perTarget === 1 ? pending.candidates.filter((id) => !nextPlacedIds.includes(id)) : pending.candidates
-    if (nextSelectable.length === 0 || availableCores(state, info.pid, source, spec) <= 0) {
+    const nextSelectable = typeof spec.perTarget === "number" ? pending.candidates.filter((id) => !nextPlacedIds.includes(id)) : pending.candidates
+    if (nextSelectable.length === 0 || availableCores(state, info.pid, source, spec) < need) {
         return finalize(nextPlacedIds, nextPlacedTotal)
     }
     suspendCoreDistribute(state, info.pid, info.sourceInstanceId, info.sourceCardId, info.effectId, spec, pending.candidates, nextPlacedIds, nextPlacedTotal, info.mode, {

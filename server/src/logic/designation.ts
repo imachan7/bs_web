@@ -9,6 +9,7 @@ import type { PickProgress } from "./pickTargets"
 import { currentLevel, getCard, log, opponentOf, suspend, findBattler } from "./GameState"
 import { isResisted } from "./EffectModules"
 import { askRedirectOrKagemusha, kagemushaHandCandidates, kourinOriginRedirectCandidates } from "./kagemusha"
+import { askTargetProtectSummon, protectSummonHandCandidates } from "./targetProtectSummon"
 
 type RedirectEffect = Extract<NonNullable<ReturnType<typeof getCard>["effects"]>[number], { kind: "targetRedirect" }>
 interface RedirectOffer { source: CardInstance; effect: RedirectEffect; options: string[] }
@@ -51,6 +52,8 @@ export function settleTargets(
     ids: string[],
     candidates: string[],
     attempt: EffectAttempt,
+    // 自動で1体に決まったときの対象。対象保護召喚の確認から戻る先にだけ使う（ctx.targetInstanceId に入れると、ほかの確認が「もう選んだ」と見て飛ばされる）
+    settledOneId?: string,
 ): string[] | null {
     const { state, owner, self, srcType, sourceName } = ctx
     const holder = opponentOf(owner)
@@ -81,6 +84,13 @@ export function settleTargets(
     }
     if (action.picked !== undefined || owner === holder) return ids
     if (!ids.some((id) => holderSpirit(id) !== undefined)) return ids
+    if (!action.protectChecked && state.interactiveTargets) {
+        const protectOffers = protectSummonHandCandidates(state, holder, ids, attempt)
+        if (protectOffers.length > 0) {
+            askTargetProtectSummon(ctx.targetInstanceId === undefined && settledOneId !== undefined ? { ...ctx, targetInstanceId: settledOneId } : ctx, action, ids, protectOffers)
+            return null
+        }
+    }
     const offers = redirectOffers(state, holder, srcType, ids, candidates, attempt, action.rensa, ctx.srcExtraTypes)
     const handKagemusha = state.interactiveTargets ? kagemushaHandCandidates(state, holder, srcType, ids, [], ctx.srcExtraTypes) : []
     const kourinRedirects = state.interactiveTargets ? kourinOriginRedirectCandidates(state, holder, srcType, ids, ctx.srcExtraTypes) : []
@@ -150,7 +160,7 @@ export function settleOne(
     candidates: string[],
     attempt: EffectAttempt,
 ): CardInstance | null {
-    const settled = settleTargets(ctx, action, [target.instanceId], candidates, attempt)
+    const settled = settleTargets(ctx, action, [target.instanceId], candidates, attempt, target.instanceId)
     if (settled === null) return null
     const id = settled[0]
     if (id === undefined) return action.picked?.redirectedTo !== undefined ? null : target

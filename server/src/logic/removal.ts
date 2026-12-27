@@ -12,7 +12,6 @@ import { entryActive } from "../../../shared/rules/effectStop"
 import { instKind, battlerKind, battlers, cardNameIs, effectSourceTypeMatches, hostsOf, instIsCombined, trashCardEffectsDisabled } from "../../../shared/rules"
 import { finishReplacedLifeLoss, takeVoidOrLifeCores } from "./voidCoreReplace"
 import { millDeck } from "./zones/mill"
-import { onDeckInsertAt } from "./zones/deckFaceUp"
 import { opponentDeckMillBonus } from "./deckMillBonus"
 import { noteCoverage } from "../../../shared/coverage"
 import { surchargeOwed } from "./summonSurcharge"
@@ -26,14 +25,14 @@ import { currentLevel, draw, findInstanceAnywhere, getCard, log, opponentOf, pus
 import { soulCoreOnInstance, moveSoulCore, wouldDeplete } from "./soulCore"
 import { instanceHasSoulCore } from "../../../shared/rules/soulCore"
 import { getAllFamilies, resolveAction } from "./EffectModules"
-import { destroyDenial, hasIndestructibleConstraint } from "./destroyGate"
+import { destroyDenial, hasIndestructibleConstraint, matchesDestroyedCoresRedirect } from "./destroyGate"
 
 import { eventBurstsFrame, fireBurstsForCheck, fireEventBursts } from "./keywords/burst"
 import type { CollectedTrigger } from "./blockDeclared"
 import { COST_PAYMENT, hasPendingEffectFrames, heldEffectId, holdDerived } from "./derivedSettle"
 import { braveCombineCandidates } from "../../../shared/summon"
 import { fireTrigger, hasGrantedTrigger } from "./triggers"
-import { fireFieldEventTriggers, fireQueuedHandGained, fireQueuedHandReduced, notifyHandGained, queueHandGained } from "./fieldEventTriggers"
+import { fireFieldEventTriggers, fireQueuedHandGained, fireQueuedHandReduced, queueHandGained } from "./fieldEventTriggers"
 import type { FieldEventExtraItem } from "./fieldEventTriggers"
 import type { KeywordInfo } from "../../../shared/rules"
 import { detachBravesOnLeave, flushBraveKeeps } from "./brave"
@@ -53,6 +52,7 @@ import { leaveCauseOf, leftByOpponent } from "./leaveCause"
 import { leaveField, removeFromField } from "./leaveField"
 import { collectBattleOutcomeTriggers, collectBattleOpponentLeftTriggers, collectNormalBattleOpponentLeftTriggers, collectRenjinDestroyedTriggers } from "./battleOutcomeTriggers"
 import { collectTosshinTriggers } from "./keywords/tosshin"
+import { collectDestroyWhileBlockingTriggers } from "./destroyWhileBlocking"
 import { awakenVanishHandItems, matchesLeftFieldHandCard, opponentVanishedByOwnEffectHandItems, resolveSoulCoreTrashedHandItems } from "./handFreeSummon"
 export { tryFreeSummonOnHandDiscard, applyHandFreeSummon, declineHandFreeSummon, tryAttackEndedZoneFreeSummon, ownSummonedHandItems, uTriggerGuardedHandItems, deckMillHandItems, resolveHandFreeSummon, resolveAttackEndedZoneFreeSummonInternal } from "./handFreeSummon"
 import type { BattleWinner } from "./battleOutcomeTriggers"
@@ -945,6 +945,7 @@ function collectDestroyTriggers(
     // 【突進】（BS36-X06。Q5954・Q5964）：ブロックしたスピリットが破壊されたとき（消滅除く）、破壊待機の列へ次の対象指定を並べる
     if (vanishWaiting === undefined) {
         collectTosshinTriggers(state, ownerPid, inst, byBattle, byOpponentEffect, items, battleOutcomeSeen)
+        collectDestroyWhileBlockingTriggers(state, inst, items, battleOutcomeSeen)
     }
     return { pid: opponentOf(ownerPid), event: "opponentSpiritDestroyed", subject: { pid: ownerPid, cardId: inst.cardId }, colors, info: { destroyedBp: effectiveBp(state, ownerPid, inst), costs: instAllCosts(inst) } }
 }
@@ -1160,7 +1161,7 @@ export function commitPendingDestruction(
     const rawDestroyRedirect = commitContext?.destroyRedirect
     let destroyRedirect: typeof rawDestroyRedirect
     if (rawDestroyRedirect !== undefined) {
-        if (rawDestroyRedirect.kind === "coresToVoidByLevel" || rawDestroyRedirect.kind === "toDeckBottom" || rawDestroyRedirect.kind === "coresToTrash") {
+        if (rawDestroyRedirect.kind === "coresToVoidByLevel" || rawDestroyRedirect.kind === "toDeckBottom" || rawDestroyRedirect.kind === "coresToTrash" || rawDestroyRedirect.kind === "voidNonSoulCoreIfOpponent") {
             destroyRedirect = rawDestroyRedirect
         } else {
             const msg = `想定外の destroyRedirect: ${String((rawDestroyRedirect as { kind?: unknown }).kind)}`
@@ -1282,13 +1283,7 @@ export function commitPendingDestruction(
     // 行き先を変える一時の効果が複数あれば、最後に発揮したものが優先（矛盾する効果は後から発揮した効果が優先。issue #571・公式回答）
     const redirectEntry = timedRecordsFor(state, ownerPid)
         .flatMap((r) =>
-            r.content.flatMap((c) =>
-                c.type === "destroyedCoresTo" &&
-                (!c.byBattle || commitContext?.battle !== undefined) &&
-                (!c.renjinOnly || (commitContext?.battle?.renjin === true && r.sourceInstanceId !== undefined && commitContext?.battleOpponent?.instanceId === r.sourceInstanceId))
-                    ? [c]
-                    : [],
-            ),
+            r.content.flatMap((c) => (c.type === "destroyedCoresTo" && matchesDestroyedCoresRedirect(state, inst, isVanish, commitContext, r.sourceInstanceId, c) ? [c] : [])),
         )
         .at(-1)
     // soleOnly：効果の持ち主側のバトル中のスピリットが同じ破壊バッチにいる（または既に場にいない）なら相打ちなので適用しない
@@ -1329,6 +1324,12 @@ export function commitPendingDestruction(
         inst.cores -= voidCores
         if (voidCores > 0) log(state, `破壊された${getCard(inst.cardId).name}のコア${voidCores}個はボイドに置かれた。`)
     }
+    // FCB08-24（CB08-X04-2）：破壊した相手のスピリットのソウルコア以外のコアN個をボイドへ。ソウルコアは上で退避済み
+    if (destroyRedirect?.kind === "voidNonSoulCoreIfOpponent" && ownerPid !== destroyRedirect.actorPid && inst.cores > 0) {
+        const voidCores = Math.min(inst.cores, destroyRedirect.count)
+        inst.cores -= voidCores
+        if (voidCores > 0) log(state, `破壊された${getCard(inst.cardId).name}のコア${voidCores}個はボイドに置かれた。`)
+    }
     // トラッシュ／ボイド行きの効果（一時の効果も、破壊で発揮する古龍の縄張りも）は、常時効果の「自身に置く」より後から発揮している。
     // 矛盾する効果は後から発揮した効果が優先なので、行き先がリザーブ以外なら「自身に置く」は見ない（issue #571・公式回答。2026-11-16 ユーザー確認）
     const selfDests = baseDest === "reserve" && inst.cores > 0 ? destroyedCoresToSelfCandidates(state, ownerPid) : []
@@ -1352,6 +1353,7 @@ export function commitPendingDestruction(
     } else if (baseDest === "reserve") {
         player.reserve += inst.cores
     }
+    const leftByOpponentEffect = !toExcluded && (isVanish ? vanishedByOpponent : commitContext?.battle === undefined && commitContext?.bpCompare !== true && byOpponentEffectOf(commitContext, ownerPid)) // Q18543：相手の効果による破壊・消滅のときだけ true（バトル・自分の効果・除外は false）
     delete inst.waiting
     // 合体していたブレイヴを外す（§6.1.1）。**コアを移した後**に呼ぶ：
     // ホストのコアがリザーブに入ってからブレイヴに置くのが正しい順（§6.3.1）
@@ -1367,10 +1369,10 @@ export function commitPendingDestruction(
         const asCard = { cardId: inst.cardId, level: leaveLevel }
         if (state.pendingChoice) {
             const leaveItems: CollectedTrigger[] = []
-            fireTrigger(state, ownerPid, inst, "onLeaveField", undefined, undefined, undefined, undefined, undefined, undefined, leaveItems, asCard)
+            fireTrigger(state, ownerPid, inst, "onLeaveField", undefined, undefined, undefined, leftByOpponentEffect, undefined, undefined, leaveItems, asCard)
             if (leaveItems.length > 0) pushResumeFrames(state, leaveItems.map((x) => x.frame))
         } else {
-            fireTrigger(state, ownerPid, inst, "onLeaveField", undefined, undefined, undefined, undefined, undefined, undefined, undefined, asCard)
+            fireTrigger(state, ownerPid, inst, "onLeaveField", undefined, undefined, undefined, leftByOpponentEffect, undefined, undefined, undefined, asCard)
         }
     }
     // deferKeeps の間は上限超過の分離も見送る（handleAction の出口の settleAfterResolution が呼ぶ）。
@@ -1954,46 +1956,6 @@ export function commitPendingNexusDestruction(
 
 // ネクサスの消滅と維持コア割れ検査は nexusVanish.ts に切り出した（再エクスポートで既存の参照を保つ）
 export { vanishNexus, checkNexusDeplete } from "./nexusVanish"
+export { returnNexusToHand, returnNexusToDeckBottom, returnNexusToDeckTop } from "./nexusReturn"
 
-// ネクサスを持ち主の手札へ戻す（バウンス）。破壊ではないため destroyNexus とは別処理
-export function returnNexusToHand(
-    state: GameState,
-    ownerPid: PlayerId,
-    instanceId: string,
-): void {
-    const player = state.players[ownerPid]
-    const inst = takeNexusOffField(state, ownerPid, instanceId)
-    if (!inst) return
-    player.hand.push(inst.cardId)
-    log(state, `${player.name}の${getCard(inst.cardId).name}（ネクサス）は手札に戻った。`)
-    emitEvent(state, { type: "returnToHand", pid: ownerPid, cardName: getCard(inst.cardId).name, instanceId: inst.instanceId })
-    notifyHandGained(state, ownerPid, 1)
-}
-
-// ネクサスを持ち主のデッキの下（末尾）へ戻す。代替召喚コストの支払い（デッキの下へ戻すことでコスト不要で召喚）に使う。破壊ではないため onDestroy は誘発しない
-export function returnNexusToDeckBottom(
-    state: GameState,
-    ownerPid: PlayerId,
-    instanceId: string,
-): void {
-    const player = state.players[ownerPid]
-    const inst = takeNexusOffField(state, ownerPid, instanceId)
-    if (!inst) return
-    player.deck.push(inst.cardId)
-    log(state, `${player.name}の${getCard(inst.cardId).name}（ネクサス）はデッキの下に戻った。`)
-}
-
-// ネクサスを持ち主のデッキの上へ戻す（returnNexusToDeckBottom のデッキ上版）。破壊ではないため onDestroy は誘発しない
-export function returnNexusToDeckTop(
-    state: GameState,
-    ownerPid: PlayerId,
-    instanceId: string,
-): void {
-    const player = state.players[ownerPid]
-    const inst = takeNexusOffField(state, ownerPid, instanceId)
-    if (!inst) return
-    player.deck.unshift(inst.cardId)
-    onDeckInsertAt(player, 0, 1)
-    log(state, `${player.name}の${getCard(inst.cardId).name}（ネクサス）はデッキの上に戻った。`)
-}
 export { canTakeCoresFrom, removeCores, removeCoresToTrash, takeCoresFromSpirit, removeCoresToVoid, coreFloorFor } from "./coreRemoval"

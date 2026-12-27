@@ -3,8 +3,9 @@
 import { assert, createGame, createInstance, getCard, handleAction, refreshLevelAsOverrides, runTurnStart } from "./helpers"
 import type { GameState } from "./helpers"
 import { destroySpirit } from "../../server/src/logic/EffectModules"
+import { isHostBravesOverLimit } from "../../shared/summon"
 
-const HOST = "BS13-X01" // ブレイヴ2つと合体できる
+const HOST = "PB17-RVX03" // 異魔神ブレイヴ1つと、異魔神でないブレイヴ1つの両方と合体できる（通常の「2つまで」では併用できない。Q577）
 const IMAJIN = "BS35-067"
 const NORMAL = "BS10-063"
 assert(getCard(IMAJIN).braveKind === "imajin" && getCard(NORMAL).braveKind === "normal", "前提：種類")
@@ -36,5 +37,24 @@ for (const order of [[IMAJIN, NORMAL], [NORMAL, IMAJIN]]) {
     assert(braves.every((b) => s.players.p1.field.spirits.some((x) => x.instanceId === b.instanceId)), `${label}：両方残っている`)
     assert(!asked, `${label}：継続できるのは1つだけなので、どちらで継続するかは聞かない`)
     assert(s.battle?.attackerInstanceId === braves.find((b) => b.cardId === NORMAL)!.instanceId, `${label}：普通のブレイヴがアタックを継続する`)
+}
+{
+    // 追加枠のブレイヴ（BS23-056。ブレイヴ数を無視して合体）は上限に数えない
+    const s = createGame("imajin-extra", { p1: "アキラ", p2: "ユウキ" }, { p1: "red", p2: "green" })
+    const over = (hostId: string, ids: string[]): boolean => {
+        const host = createInstance(hostId, 1, 5)
+        const braves = ids.map((id) => createInstance(id, 1, 0))
+        host.braveRefs = braves.map((b) => ({ instanceId: b.instanceId, slot: b.cardId === IMAJIN ? "right" as const : "single" as const }))
+        s.players.p1.field.spirits = [host]
+        s.players.p1.field.combinedBraves = braves
+        refreshLevelAsOverrides(s)
+        return isHostBravesOverLimit(s, "p1", host)
+    }
+    const SUN = "BS23-055"
+    const MOON = "BS23-056"
+    assert(getCard(SUN).name === "太陽剣カーディナル・サン", "前提：カード名")
+    assert(!over(HOST, [IMAJIN, SUN, MOON]), "異魔神＋普通＋追加枠は超過ではない")
+    assert(over(HOST, [IMAJIN, SUN, NORMAL]), "異魔神＋普通2つは超過")
+    assert(over("BS13-X01", [IMAJIN, NORMAL]), "通常の「2つまで」では、異魔神と普通の併用は超過（Q577）")
 }
 console.log("すべてのチェックに合格しました 🎉（part1880）")

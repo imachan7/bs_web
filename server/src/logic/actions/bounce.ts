@@ -30,6 +30,8 @@ import { runKourinLeaveSummon } from "../keywords/kourinLeaveSummon"
 import { hasOwnNexusBounceProtection } from "../destroyGate"
 import { returnEachKindToDeck } from "./returnEachKind"
 import { withOpponentEffectsNegated } from "./negateDuringResolve"
+import { tegamotoReturnToDeckBottomCandidates } from "../../../../shared/rules/targetCandidates"
+import { returnFromTegamotoOrField } from "./returnTegamotoOrField"
 
 type HandReturn = Extract<EffectAction, { type: "return"; to: "hand" }>
 
@@ -55,8 +57,10 @@ export function returnToHandCandidateCountForPay(
     srcType: CardType | undefined,
 ): number {
     const opp = opponentOf(owner)
-    const filter = (action.filter ?? {}) as unknown as ResolvedTargetFilter
-    if (action.side === "own") return ownSideBounceCandidates(state, owner, selfInstanceId, filter, "hand").length
+    const self = selfInstanceId !== undefined ? (findSpiritAny(state, selfInstanceId)?.inst ?? null) : null
+    const filter = normalizeFilter({ state, owner, self } as unknown as ActionCtx, action)
+    if (filter === SELF_REQUIRED) return 0
+    if ("side" in action && action.side === "own") return ownSideBounceCandidates(state, owner, selfInstanceId, filter, "hand").length
     const matches = (s: CardInstance) => matchesTarget(state, opp, s, filter, selfInstanceId)
     if (action.anySide) return pickAnySideCandidates(state, owner, matches, srcColors, srcType, "bounce").length
     return pickEnemyCandidates(state, opp, Infinity, matches, srcColors, srcType, "bounce", filter).length
@@ -73,12 +77,15 @@ export function returnToDeckTopCandidateCountForPay(
 ): number {
     const opp = opponentOf(owner)
     const filter = (action.filter ?? {}) as unknown as ResolvedTargetFilter
-    if ("side" in action && action.side === "own") return ownSideBounceCandidates(state, owner, selfInstanceId, filter, "deckTop").length
+    const tegamotoCount = action.to === "deckBottom" && action.alsoFrom === "tegamoto" ? tegamotoReturnToDeckBottomCandidates(state, owner, action).length : 0
+    if ("side" in action && action.side === "own") return ownSideBounceCandidates(state, owner, selfInstanceId, filter, "deckTop").length + tegamotoCount
     const matches = (s: CardInstance) => matchesTarget(state, opp, s, filter, selfInstanceId)
     // filter を渡さないと kinds:["ultimate"] が候補から落ちる（BS30-050-2）
-    return "anySide" in action && action.anySide
-        ? pickAnySideCandidates(state, owner, matches, srcColors, srcType, "bounce", filter).length
-        : pickEnemyCandidates(state, opp, Infinity, matches, srcColors, srcType, "bounce", filter).length
+    return (
+        ("anySide" in action && action.anySide
+            ? pickAnySideCandidates(state, owner, matches, srcColors, srcType, "bounce", filter).length
+            : pickEnemyCandidates(state, opp, Infinity, matches, srcColors, srcType, "bounce", filter).length) + tegamotoCount
+    )
 }
 
 const RETURN_FIELD_COLORS: Color[] = ["red", "purple", "green", "white", "yellow", "blue"]
@@ -1249,6 +1256,10 @@ function returnToDeck(ctx: ActionCtx, action: DeckReturnAction, position: "top" 
         if (wantHighestCores && pool.length > 0) {
             const maxCores = Math.max(...pool.map((s) => s.cores))
             pool = pool.filter((s) => s.cores === maxCores)
+        }
+        if (action.to === "deckBottom" && action.alsoFrom === "tegamoto") {
+            returnFromTegamotoOrField(ctx, action, pool)
+            return
         }
         // leaveCount（BS25-X06・BS44-048 Q7229）：countは「残す体数」。
         // 相手の場の耐性持ちも含めた対象総数から残す体数を引いたぶん、耐性のない候補（pool）から戻せるだけ戻す

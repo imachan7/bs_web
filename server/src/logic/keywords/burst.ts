@@ -311,7 +311,12 @@ function tryBurstMagicFreeOrThenPay(
 export function burstEffectBlocked(state: GameState, pid: PlayerId, cardId: string): boolean {
     const card = getCard(cardId)
     let hit =
-        timedPlayerRules(state, pid).some((r) => r.type === "noBurstEffectForPid" && (r.cost === undefined || (card.cost >= r.cost.min && card.cost <= r.cost.max))) ||
+        timedPlayerRules(state, pid).some(
+            (r) =>
+                r.type === "noBurstEffectForPid" &&
+                (r.cost === undefined || (card.cost >= r.cost.min && card.cost <= r.cost.max)) &&
+                (r.cardType === undefined || cardIsType(state, pid, card, r.cardType, "revealed")),
+        ) ||
         (isMagicCard(card, "revealed", state, pid) && oncePerTurnMagicLimitReached(state, pid, "magicBurst"))
     if (!hit) {
         const opp = opponentOf(pid)

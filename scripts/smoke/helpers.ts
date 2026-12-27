@@ -337,6 +337,11 @@ export function reportMutationAfterSuspend(label: string): void {
     }
 }
 
+// part を1本だけ動かしたときも、落ちたら終了コードを 1 にする（0 のままだと、終了コードで見た確認が素通りする。2026-12-28 に part1908 を見逃した）
+process.on("exit", () => {
+    if (failed > 0 && !(INTERACTIVE)) process.exitCode = 1
+})
+
 // part を1本だけ動かしたときは、上のランナーの報告が無いので、終わるときに残りを出す（全体を回したときは空）
 if (process.env.BS_DEBUG_CHECKS === "1") {
     process.on("exit", () => {

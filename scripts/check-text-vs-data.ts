@@ -388,7 +388,9 @@ const RULES: RuleDef[] = [
                 }
                 if (wantsDraw && !drawCoveredByLifeReplace && e.kind !== "lifeDamageReplace") {
                     const draws = collectNodes(e, (n) => n.type === "draw")
-                    if (draws.length > 0 && draws.every((d) => d.optional !== true && d.upTo !== true) && !hasKeyVal(e, "type", "pay")) {
+                    // if optional:true で包んだドローも任意（ターンに1回を2つのエントリで共有すると、使用済みのときに聞かないよう if の中に置く。CB07-056）
+                    const wrapped = collectNodes(e, (n) => n.type === "if" && n.optional === true && collectNodes(n.then, (x) => x.type === "draw").length > 0).length > 0
+                    if (draws.length > 0 && !wrapped && draws.every((d) => d.optional !== true && d.upTo !== true) && !hasKeyVal(e, "type", "pay")) {
                         return { entryId: e.id, detail: `draw に optional:true が無い` }
                     }
                 }

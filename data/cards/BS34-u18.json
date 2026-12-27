@@ -470,6 +470,7 @@
         "id": "BS34-080-e1",
         "kind": "trashReturnAtStep",
         "step": "end",
+        "turn": "own",
         "maxCount": 1,
         "condition": {
           "soulCoreIn": {

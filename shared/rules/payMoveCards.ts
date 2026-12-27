@@ -9,9 +9,10 @@ import { cardSelfImmuneInZone } from "./cardSelfImmunity"
 import { canDiscardHand } from "./constraints"
 import { grandwalkerPaySources, isEffectPayPaid } from "./effectPay"
 import { handGainDenial, ownHandDiscardModFor } from "./handGate"
+import { handImmuneFor } from "./handImmunity"
 import { keywordSummonPayRewrite, keywordSummonPayRewriteKeyword } from "./keywordSummonPayRewrite"
 import { battlers, isTrashCardProtected } from "./level"
-import { fchangeCostAs, placeDenial, summonDenial } from "./summonGate"
+import { fchangeCostAs, isTrashReturnToDeckBlocked, placeDenial, summonDenial } from "./summonGate"
 import { opponentOf, type PayJudgeContext } from "./targetCandidates"
 import { cardNameIs, trashCardNameMatches } from "./targetFilter"
 
@@ -105,6 +106,7 @@ export function moveCardCandidatesShared(
                 (!action.onlySelfCard || id === selfCardId) &&
                 (!action.onlyCardIds || action.onlyCardIds.includes(id)) &&
                 (from !== "trash" || !isTrashCardProtected(id, board, zonePid, owner)) &&
+                (from !== "trash" || (action.dest !== "deckTop" && action.dest !== "deckBottom") || !isTrashReturnToDeckBlocked(board, zonePid, id, owner)) &&
                 (from !== "tegamoto" || !cardSelfImmuneInZone(board, zonePid, id, "tegamoto", owner)),
         )
         .map(({ j }) => j)
@@ -129,6 +131,8 @@ export function moveCardsPayableShared(
     if (action.upTo && !hasMinCount && (action.count === "all" || !(action.dest === "summon" || action.dest === "placeNexus" || action.dest === "cast"))) {
         return action.count === "all"
     }
+    // 相手の手札が効果を受けない間は払えない（CB07-040 Q13494：破棄できず、else のドローになる）
+    if (action.from === "hand" && action.side === "opponent" && handImmuneFor(board, opponentOf(owner), srcType)) return false
     if (action.from === "hand" && action.dest === "trash" && action.alsoFrom === undefined && !canDiscardHand(board, action.side === "opponent" ? opponentOf(owner) : owner)) return false
     const gwPay = grandwalkerPaySources(board, owner, action.pay)
     if (gwPay !== null && gwPay.length === 0) return false
@@ -149,6 +153,30 @@ export function moveCardsPayableShared(
     if ("picks" in action && action.picks !== undefined && action.picksOptional === true && action.dest === "summon") {
         const { picks, picksOptional: _po, ...rest } = action
         return picks.some((p) => moveCardCandidatesShared(board, owner, { ...rest, pick: p }, undefined, self?.cardId, ctx).length >= 1 || (action.alsoFrom !== undefined && moveCardCandidatesShared(board, owner, { ...rest, pick: p, pendingZone: action.alsoFrom } as MoveCardsAction, undefined, self?.cardId, ctx).length >= 1))
+    }
+    if ("picks" in action && action.picks !== undefined && "requireAllPicks" in action && action.requireAllPicks === true && action.dest === "summon") {
+        const { picks, requireAllPicks: _rap, ...rest } = action
+        const slotKeys = picks.map((p) => {
+            const primary = moveCardCandidatesShared(board, owner, { ...rest, pick: p }, undefined, self?.cardId, ctx).map((i) => `p:${i}`)
+            const also = action.alsoFrom !== undefined
+                ? moveCardCandidatesShared(board, owner, { ...rest, pick: p, pendingZone: action.alsoFrom } as MoveCardsAction, undefined, self?.cardId, ctx).map((i) => `a:${i}`)
+                : []
+            return [...primary, ...also]
+        })
+        const matchAll = (start: number, used: Set<string>): boolean => {
+            if (start >= slotKeys.length) return true
+            for (const key of slotKeys[start]!) {
+                if (used.has(key)) continue
+                used.add(key)
+                if (matchAll(start + 1, used)) {
+                    used.delete(key)
+                    return true
+                }
+                used.delete(key)
+            }
+            return false
+        }
+        return matchAll(0, new Set())
     }
     const primaryCands =
         action.from === "fieldMagic"

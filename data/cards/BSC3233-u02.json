@@ -599,6 +599,7 @@
             "actions": [
               {
                 "type": "heavyExhaust",
+                "pierce": null,
                 "all": true
               },
               {
@@ -1176,6 +1177,7 @@
       {
         "id": "BSC33-023-e1",
         "kind": "symbolWhenSummoning",
+        "on": ["summon"],
         "levels": [
           1,
           2

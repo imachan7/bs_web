@@ -1,8 +1,11 @@
 // 概念: 手札からの召喚コストを「このターン1枚だけ」変える期間つき効果の使い切り（BS23-003・084）。コストの計算側は shared/cost.ts・shared/rules/activation.ts
 import { noteCoverage } from "../../../shared/coverage"
 import { canDiscardHand } from "../../../shared/rules"
-import type { CardData, GameState, PlayerId, PlayerRuleDef } from "../type"
-import { getCard } from "./GameState"
+import { extraExcludeCountSum, extraExcludeHasChoice, extraExcludeSatisfies, pickAutoSummonExtraExclude } from "../../../shared/rules/summonExtraExclude"
+import type { CardData, EffectAction, GameState, PlayerId, PlayerRuleDef } from "../type"
+import { getCard, log, suspend } from "./GameState"
+import { matchesPick } from "./actions/revealAction"
+import { takeFromTrash, trashTakeableByEffect } from "./zones/trash"
 
 function consumeRule(state: GameState, pid: PlayerId, match: (rule: PlayerRuleDef) => boolean): void {
     const at = state.timedEffects.findIndex((r) => r.target.kind === "player" && r.target.pid === pid && r.content.some((c) => c.type === "playerRule" && match(c.rule)))
@@ -51,4 +54,115 @@ export function summonExtraDiscardPlan(state: GameState, pid: PlayerId, handInde
 
 export function noteSummonExtraDiscard(card: CardData): void {
     noteCoverage(card.effects.find((e) => e.kind === "summonExtraDiscard"), "summonExtraDiscard")
+}
+
+// summonExtraExclude（CB06-041 Q13349・Q13350）：召喚の追加コストとしてトラッシュからゲームから除外できる候補のインデックス
+export function summonExtraExcludeCandidates(
+    state: GameState,
+    pid: PlayerId,
+    card: CardData,
+    reservedTrashIndices?: readonly number[],
+): { count: number; eligible: number[] } | null {
+    const extra = card.effects.find((e) => e.kind === "summonExtraExclude")
+    if (extra === undefined || extra.kind !== "summonExtraExclude") return null
+    const trash = state.players[pid].trashCards
+    const reserved = new Set(reservedTrashIndices ?? [])
+    const eligible = trash
+        .map((_, i) => i)
+        .filter((i) => !reserved.has(i) && trash[i] !== undefined && trashTakeableByEffect(state, trash[i]!, pid, pid) && matchesPick(trash[i]!, extra.pick, undefined, card.cardId, state, pid))
+    return { count: extra.count, eligible }
+}
+
+// summonExtraExclude（CB06-041 Q13349・Q13350）：召喚の追加コストとしてトラッシュからゲームから除外するカードのインデックス。
+// indices 省略時（AI・候補がちょうど必要枚数のとき・非対話テスト）は2枚分扱いを優先して少ない枚数で自動で選ぶ
+export function summonExtraExcludePlan(
+    state: GameState,
+    pid: PlayerId,
+    card: CardData,
+    indices?: number[],
+    reservedTrashIndices?: readonly number[],
+): { error: string } | { indices: number[] } {
+    const cand = summonExtraExcludeCandidates(state, pid, card, reservedTrashIndices)
+    if (cand === null) return { indices: [] }
+    const eligibleSet = new Set(cand.eligible)
+    if (indices === undefined) {
+        const auto = pickAutoSummonExtraExclude(state, pid, card, cand.eligible, cand.count)
+        if (auto === null) {
+            return { error: `トラッシュのカード${cand.count}枚をゲームから除外しなければ召喚できません` }
+        }
+        return { indices: auto }
+    }
+    if (
+        new Set(indices).size !== indices.length ||
+        !indices.every((i) => eligibleSet.has(i)) ||
+        !extraExcludeSatisfies(state, pid, card, indices, cand.count)
+    ) {
+        return { error: `トラッシュのカード${cand.count}枚をゲームから除外しなければ召喚できません` }
+    }
+    return { indices }
+}
+
+// 効果による召喚で summonExtraExclude を持つカードを出すとき、対話ありで候補に選ぶ余地があれば1枚ずつ選ばせる
+export function askSummonExtraExcludeChoice(
+    state: GameState,
+    pid: PlayerId,
+    card: CardData,
+    buildResume: (picked: number[]) => EffectAction,
+    selfInstanceId: string | null,
+    picked?: readonly number[],
+    reservedTrashIndices?: readonly number[],
+): { status: "asked" } | { status: "ready"; indices: number[] } {
+    const cand = summonExtraExcludeCandidates(state, pid, card, reservedTrashIndices)
+    if (cand === null) return { status: "ready", indices: [] }
+    const chosen = [...(picked ?? [])]
+    if (!state.interactiveTargets) {
+        const satisfied = extraExcludeSatisfies(state, pid, card, chosen, cand.count)
+        const plan = summonExtraExcludePlan(state, pid, card, satisfied ? chosen : undefined, reservedTrashIndices)
+        return { status: "ready", indices: "indices" in plan ? plan.indices : [] }
+    }
+    if (extraExcludeSatisfies(state, pid, card, chosen, cand.count)) return { status: "ready", indices: chosen }
+    const chosenSet = new Set(chosen)
+    const remaining = cand.eligible.filter((i) => !chosenSet.has(i))
+    const chosenCount = extraExcludeCountSum(state, pid, card, chosen)
+    const needMore = cand.count - chosenCount
+    if (!extraExcludeHasChoice(state, pid, card, remaining, needMore)) {
+        return { status: "ready", indices: [...chosen, ...remaining] }
+    }
+    suspend(state, {
+        pid,
+        kind: "card",
+        cardZone: "trash",
+        candidates: [],
+        prompt: `${card.name}の召喚：ゲームから除外するトラッシュのカードを選んでください（${chosenCount}/${cand.count}枚分）`,
+        cardIndices: remaining,
+        optional: false,
+        action: buildResume(chosen),
+        selfInstanceId,
+    })
+    return { status: "asked" }
+}
+
+export function noteSummonExtraExclude(card: CardData): void {
+    noteCoverage(card.effects.find((e) => e.kind === "summonExtraExclude"), "summonExtraExclude")
+}
+
+// summonExtraExclude の実行：降順のインデックス列に従ってトラッシュから除外し、ログを残す
+export function applySummonExtraExclude(state: GameState, pid: PlayerId, card: CardData, excludeIndices: number[]): void {
+    if (excludeIndices.length === 0) return
+    const player = state.players[pid]
+    noteSummonExtraExclude(card)
+    const excludedIds: string[] = []
+    for (const i of [...excludeIndices].sort((a, b) => b - a)) {
+        const removed = takeFromTrash(state, pid, i, { effectOf: pid })
+        if (removed !== null) {
+            player.excludedCards.push(removed)
+            excludedIds.push(removed)
+        }
+    }
+    log(state, `${player.name}は召喚の追加コストとしてトラッシュのカード${excludedIds.length}枚をゲームから除外した。`)
+}
+
+export function applyAutoSummonExtraExclude(state: GameState, pid: PlayerId, card: CardData): void {
+    const plan = summonExtraExcludePlan(state, pid, card)
+    if ("indices" in plan && plan.indices.length > 0) applySummonExtraExclude(state, pid, card, plan.indices)
 }

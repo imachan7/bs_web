@@ -84,6 +84,7 @@ export function checkExhaustOnCoreChange(
                         sourceCardId: source.cardId,
                         extraSourceTypes: undefined,
                         scope: "area",
+                        pierce: null,
                     },
                 })
                 return
@@ -113,6 +114,7 @@ function exhaustBlocked(
     const bofu = cause.kind === "effect" ? cause.bofu : undefined
     if (
         cause.kind === "effect" &&
+        cause.source.pierce !== "all" &&
         !cause.skipPrevention &&
         causeType !== undefined &&
         preventExhaustByPay(state, ownerPid, inst, {

@@ -27,7 +27,7 @@ import { braveBothSlotsMet } from "./imajin"
 import { firesAs, headingRewritesOn } from "./effectHeading"
 import { triggerStopped } from "./triggerSuppression"
 import { grantReaches } from "./lend"
-import { bravesOf, braveBpBonus, instColors, currentLevel, effectActiveAtLevel, effectSources, instAllCosts, instFamilies, instHasColor, instHasCost, instIsCombined, instIsVanilla, instTeams, isSpiritOnField, isVirtualSource, opponentFieldColorCount, ownAllHaveFamily, ownAllNexusesHaveFamily, ownAllHaveTeam, ownAllSpiritsHaveFamily, ownDistinctTeamSpiritCount, ownFamilyNameKindsAtLeast, ownFieldOnlyColor, ownTeamAtLeast, battlerOwnerOf, spiritCountWeight } from "./level"
+import { bravesOf, braveBpBonus, instColors, currentLevel, effectActiveAtLevel, effectSources, instAllCosts, instFamilies, instHasColor, instHasCost, instIsCombined, instIsVanilla, instKind, instTeams, isSpiritOnField, isVirtualSource, opponentFieldColorCount, ownAllHaveFamily, ownAllNexusesHaveFamily, ownAllHaveTeam, ownAllSpiritsHaveFamily, ownDistinctTeamSpiritCount, ownFamilyNameKindsAtLeast, ownFieldOnlyColor, ownTeamAtLeast, battlerOwnerOf, spiritCountWeight } from "./level"
 import { countSymbols, handSizeOf, instanceSymbolCount, ownCardsOnlyColor, ownFieldOnlySymbolColor, ownSymbolColorCount } from "./symbols"
 import { selfHasSoulCore, soulCoreInZone } from "./soulCore"
 import { cardNameContains, cardNameIs, fieldCandidates, instMatchesCostFilter, isCombinedWithSymbollessBrave, matchesTarget } from "./targetFilter"
@@ -106,6 +106,9 @@ export function countAuraCounter(
     if (counter === "readyEnemies") {
         const opp: PlayerId = sourcePid === "p1" ? "p2" : "p1"
         return countSpiritsWeighted(board, sourcePid, opp, (s) => !s.isRested, countingSourceType)
+    }
+    if (counter === "ownTrashCores") {
+        return board.players[sourcePid].trashCores
     }
     if (counter === "opponentTrashCores") {
         const opp: PlayerId = sourcePid === "p1" ? "p2" : "p1"
@@ -234,6 +237,15 @@ export function countAuraCounter(
     if ("ownTegamotoCards" in counter) {
         return board.players[sourcePid].tegamoto.filter((id) => matchesPick(id, counter.ownTegamotoCards, undefined, undefined, board, sourcePid)).length
     }
+    if ("ownDistinctNameSpirits" in counter) {
+        const filter = counter.ownDistinctNameSpirits as unknown as ResolvedTargetFilter
+        const names = new Set<string>()
+        for (const s of fieldCandidates(board.players[sourcePid], filter)) {
+            if (!matchesTarget(board, sourcePid, s, filter)) continue
+            names.add(card(s.cardId).name)
+        }
+        return names.size
+    }
     // { enemyCost: {max,min} }：相手フィールドのコスト条件を満たすスピリット数
     if ("enemyCost" in counter) {
         const opp: PlayerId = sourcePid === "p1" ? "p2" : "p1"
@@ -302,7 +314,7 @@ export function checkAuraCondition(
     condition: AuraCondition,
     sourceInst?: CardInstance,
     countingSourceType?: CardType, // F25：条件の数え方に重みを通すときの発生源種別（sourceInst があればそちら）
-    opts?: { duringIkkidachi?: true; duringBattleCompare?: true; keyword?: string | undefined }, // 一騎打／バトルのBP比べの中だけ true、keyword は【闇奥義】条件無視の判定用（呼び出し側が明示する）
+    opts?: { duringIkkidachi?: true; duringBattleCompare?: true; keyword?: string | undefined; targetInst?: CardInstance | undefined }, // 一騎打／バトルのBP比べの中だけ true、keyword は【闇奥義】条件無視の判定用（呼び出し側が明示する）、targetInst はオーラ適用先個体
 ): boolean {
     const srcType = countingSourceType ?? (sourceInst ? card(sourceInst.cardId).type : undefined)
     const player = board.players[sourcePid]
@@ -317,6 +329,9 @@ export function checkAuraCondition(
     if (typeof condition === "object" && "not" in condition) return !checkAuraCondition(board, sourcePid, condition.not, sourceInst, countingSourceType, opts)
     if (typeof condition === "object" && "selfNotCombined" in condition) return sourceInst !== undefined && !instIsCombined(sourceInst)
     if (typeof condition === "object" && "selfRested" in condition) return sourceInst !== undefined && sourceInst.isRested === condition.selfRested
+    if (typeof condition === "object" && "otherOwnRefreshedSpirit" in condition) {
+        return player.field.spirits.some((s) => !s.isRested && s.instanceId !== opts?.targetInst?.instanceId && instKind(s) === "spirit")
+    }
     if (typeof condition === "object" && "selfBpAtMost" in condition) return sourceInst !== undefined && effectiveBp(board, sourcePid, sourceInst) <= condition.selfBpAtMost
     if (typeof condition === "object" && "selfBpAtLeast" in condition) return sourceInst !== undefined && effectiveBp(board, sourcePid, sourceInst) >= condition.selfBpAtLeast
     if (condition === "ownReserveNotEmpty") return player.reserve >= 1
@@ -343,6 +358,14 @@ export function checkAuraCondition(
         const filter = condition.ownAttackerMatches as unknown as ResolvedTargetFilter
         const atk = fieldCandidates(player, filter).find((s) => s.instanceId === atkId)
         return atk !== undefined && matchesTarget(board, sourcePid, atk, filter)
+    }
+    if (typeof condition === "object" && "ownInBattleMatches" in condition) {
+        const battle = board.battle
+        if (!battle) return false
+        const filter = condition.ownInBattleMatches as unknown as ResolvedTargetFilter
+        const ids = [battle.attackerInstanceId, battle.blockerInstanceId].filter((id): id is string => id !== undefined)
+        if (ids.length === 0) return false
+        return fieldCandidates(player, filter).some((s) => ids.includes(s.instanceId) && matchesTarget(board, sourcePid, s, filter))
     }
     // "hasOwnBurstSet"：自分がバーストエリアにカードをセットしている間（docs/design/BURST.md）。
     // 文字列リテラル判定は "in" 演算子より前に置く（プリミティブに in を使うと例外になる）
@@ -536,6 +559,10 @@ export function checkAuraCondition(
     if ("selfAttacking" in condition) {
         return sourceInst !== undefined && board.battle?.attackerInstanceId === sourceInst.instanceId
     }
+    if ("count" in condition) {
+        const n = countAuraCounter(board, sourcePid, condition.count, sourceInst, srcType)
+        return (condition.atLeast === undefined || n >= condition.atLeast) && (condition.atMost === undefined || n <= condition.atMost)
+    }
     const _exhaustive: never = condition
     return unknownCondition("aura", _exhaustive)
 }
@@ -623,7 +650,7 @@ export function auraAmount(
     sourceInst?: CardInstance,
     opts?: { duringIkkidachi?: true; duringBattleCompare?: true },
 ): number {
-    if (aura.condition && !checkAuraCondition(board, sourcePid, aura.condition, sourceInst, undefined, opts)) {
+    if (aura.condition && !checkAuraCondition(board, sourcePid, aura.condition, sourceInst, undefined, { ...opts, targetInst })) {
         return 0
     }
     let amount = 0

@@ -60,6 +60,7 @@
    {
     "id": "BS30-001-e3",
     "kind": "symbolWhenSummoning",
+    "on": ["summon"],
     "levels": [
      2
     ],

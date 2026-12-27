@@ -131,6 +131,7 @@ export type EffectDefContinuous =
           id: string
           kind: "magicNegate" // カード自体は通常どおりトラッシュへ。「マジック使用時」誘発は発揮される
           levels: number[] | null
+          keyword?: "shoKaihou" // 【小界放】の表示用ラベル（LM18-06）
           whileKourin?: true // 【煌臨中】のときだけ無効にできる（BS43-X01-2。entryActive が判定）
           cost:
               | { selfCoresToVoid: number }
@@ -141,6 +142,7 @@ export type EffectDefContinuous =
               | { millSelfDeck: number }
               | { exhaustOwn: ResolvedTargetFilter } // 絞り込みに合う自分のスピリット1体を疲労（発生源自身も候補。対話では持ち主が選ぶ。BSC30-003）
               | { moveKourinOrigin: MoveKourinOriginAction } // exhaustSelf=発生源を疲労（回復状態でなければ使えない）。selfCoresToTrash=selfCoresToVoid と同じ判定・支払いで行き先が持ち主のトラッシュ（BS21-X04 Lv3）。moveSoulCore=ソウルコアそのものをトラッシュへ置く（通常コア不可。from:"self"＝発生源上、"ownSpirit"＝自分のスピリット上）。millSelfDeck=自分のデッキを上からN枚破棄（N枚未満・破棄制限でN枚破棄できないときは不可：COST_MODEL。BS36-XX01）。moveKourinOrigin=このスピリットの煌臨元カードを破棄（BS41-RV008-3）／手札のカードをこのスピリットの煌臨元カードとして追加（BS43-X01-2。判定は moveKourinOriginAddPayable）
+              | { grandwalkerDomainCoresToTrash: { name: string; count: number } } // 指定名の自分の創界神ネクサスのコアをトラッシュに置き、その【神域】をコアをボイドに置いたものとして発揮する（FP18-1・LM18-06・Q19012）
           during?: "selfAttacking" // このスピリットがアタックしている間だけ無効にできる（『このスピリットのアタック時』見出しの下の誘発。BSC30-003。省略＝場にいる間）
           alsoBurst?: true // 相手のバースト効果（【Uハンド】含む）発揮時にも無効にできる（マジック・バースト間で oncePerTurn を共有。BS36-XX01・Q5970・Q5971）
           alsoAccel?: true // 相手の【アクセル】使用時にも無効にできる（無効にした【アクセル】カードは手元に置かれずトラッシュへ：BS41-RV008-3・Q6617）
@@ -171,6 +173,15 @@ export type EffectDefContinuous =
           levels: number[] | null
           turn: "own" | "opponent"
           lentOnly?: boolean
+      }
+    | {
+          id: string
+          kind: "soulDriveAltPay" // 【ソウルドライブ】の[ソウルコア]除外を代替支払いする（FP18-4・LM18-10・Q24483〜Q24485）
+          levels: number[] | null
+          phase?: Phase
+          turn?: "own" | "opponent"
+          attackerFilter: ResolvedTargetFilter // アタック中の発生源の絞り込み（LM18-10: kinds:["ultimate"], family:"邪神"）
+          cost: "allSelfCoresToVoid" // このネクサスのコアすべてをボイドに置く
       }
     | {
           id: string
@@ -406,8 +417,9 @@ export type EffectDefContinuous =
       }
     | {
           id: string
-          kind: "revealedAs" // F46-4（BS46-087・090・RV009〜RV012）：自分の指定色の効果でデッキからオープンされたこのカードは、指定種別・指定系統のカードとしても扱う（召喚・配置可否は本来の種別で判定：Q22903・Q25602・Q25604）
-          byOwnColor: Color
+          kind: "revealedAs" // F46-4（BS46-087・090・RV009〜RV012）・FCB08-21（CB08-076）：自分の（指定色の／省略時は任意色の）効果でデッキからオープンされたとき（alsoInTrash:true ならトラッシュにある間も）、指定種別・指定系統のカードとしても扱う（召喚・配置可否は本来の種別で判定：Q22903・Q25602・Q25604・Q26287）
+          byOwnColor?: Color
+          alsoInTrash?: true
           cardType: CardType
           addFamily: string
       }
@@ -458,10 +470,23 @@ export type EffectDefContinuous =
           id: string
           kind: "coreReturnBonus" // お互いのスピリットから効果でリザーブへ置かれるコアの数を+amountする
           levels: number[] | null
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
           amount: number
           targetSide?: "opponent" // 相手のスピリットから取り除くときだけ
           includeTrash?: true
           ownBurstOnly?: true // 持ち主のバースト効果を解決している間だけ
+          selfOnly?: true // この発生源（合体中のブレイヴを含む）の効果で取り除くときだけ（CB07-X02・FCB07-17）
+      }
+    | {
+          id: string
+          kind: "coreReturnBonus" // お互いのスピリットから効果でリザーブへ置かれるコアの数を+amountCounterする（CB07-X02・FCB07-17）
+          levels: number[] | null
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
+          amountCounter: EffectCounter
+          targetSide?: "opponent"
+          includeTrash?: true
+          ownBurstOnly?: true
+          selfOnly?: true
       }
     | {
           id: string
@@ -470,6 +495,21 @@ export type EffectDefContinuous =
           amount: number
           uniqueByName?: true
           condition?: { ownTrashAtLeast: number } | { ownLifeAtMost: number }
+      }
+    | {
+          id: string
+          kind: "allowChangeSwapAsNexus" // FCB08-19（CB08-072-2）：このネクサスを changeCardPick に合う【チェンジ】の入れ替え対象にできる（Q23793）
+          levels: number[] | null
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
+          changeCardPick: CardPick
+          minCores: number
+      }
+    | {
+          id: string
+          kind: "tegamotoUseGrant" // FCB08-20（CB08-074-1）：手元の pick に合うカードに【チェンジ】／《煌臨》の使用を許可する
+          levels: number[] | null
+          pick: CardPick
+          allow: ("change" | "kourin")[]
       }
     | {
           id: string
@@ -743,6 +783,7 @@ export type EffectDefContinuous =
                 against: "destroy"
                 by: "opponent" | "any"
                 alsoBattle?: true // F47-34：相手の効果だけでなく、バトルのBP比較による破壊も防ぐ（by:"opponent" 専用。「相手によって破壊されない」）
+                sourceMaxCost?: number // 発生源のコストがこの値以下の効果による破壊だけを防ぐ（合体スピリットは合体後のコストで見る。CB08-059）
             }
           | {
                 against: "magic" | "bounce"
@@ -946,6 +987,7 @@ export type EffectDefContinuous =
           levels: number[] | null
           colors: Color[]
           alsoUltimateSymbol?: true // シンボルを究極シンボルとしても扱う（カードの色には加えない。G45-35・BS45-X09）
+          alsoGodSymbol?: true // シンボルを神シンボルとしても扱う（カードの色には加えない。FCB08-10・CB08-044）
           target?: "self" | "ownAll" | "ownNexusesAll" | "bothAllFields" | "ownGrandwalkers" // 省略時は"self"
           familyFilter?: FamilyFilter // target:"ownGrandwalkers" 等で系統を絞る（G46-25・BS46-X09/X12）
           replace?: true // true は元の色とシンボルを置き換え（colorOverrideContinuous）。省略時は追加（colorsAsContinuous）
@@ -1479,7 +1521,7 @@ export type EffectDefContinuous =
           id: string
           kind: "effectTax" // cost（相手視点で解決する）を支払わなければ効果を発揮できない（blocksUse 指定時はカードを使用できない）
           levels: number[] | null
-          on: "magic" | "burst" | "deckMill" | "accel" | "magicOrAccel" // deckMill＝このカードの持ち主のデッキを破棄する効果（破棄する側が払う。084）
+          on: "magic" | "burst" | "deckMill" | "accel" | "magicOrAccel" | "handCard" // deckMill＝このカードの持ち主のデッキを破棄する効果（破棄する側が払う。084）。handCard＝相手の手札のカードの使用すべて（召喚・配置・マジック・アクセル・チェンジ・煌臨・手札効果。FP18-12・PB18-U06）
           cost: EffectAction
           whileKourinCost?: EffectAction // 発生源（合体中はホスト）が【煌臨中】のときに cost の代わりに要求する代価（BS42-077-2）
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" } // turnは発生源の持ち主から見る
@@ -1645,5 +1687,12 @@ export type EffectDefContinuous =
           whileCombined: WhileCombined
           keyword: Keyword
           refreshOnFollow?: true
+          optional: true
+      }
+    | {
+          id: string
+          kind: "changeDiscardToTegamoto" // 自分の手札から使用した【チェンジ】のカードを破棄せずに、オープンして手元に置ける（CB08-048・FCB08-13）
+          levels: number[] | null
+          fromHandOnly: true
           optional: true
       }

@@ -9,7 +9,7 @@ import type { CardData, CardInstance, FamilyFilter, PlayerId } from "../server/s
 import type { Board } from "./board"
 import { card } from "./cardDb"
 import { effectiveCost } from "./cost"
-import { braveSlotsUsed, extraCombineCountAllowed } from "./rules/braveExtraCombine"
+import { braveSlotsUsed, uncountedBraves, extraCombineCountAllowed } from "./rules/braveExtraCombine"
 import { isCombineBanned } from "./rules/combineBan"
 import { activeConstraints, cantSpiritStateBrave, timedContentsOn, zoneSpiritEffectsDisabled, handCardBanned, isFlashLockedFor, matchesBraveCondition, matchingImajinSlots, imajinFreeSlots, hostAvailableImajinSlots, isImajinBrave, summonMinCores, battlers, hostKindOf } from "./rules"
 
@@ -188,12 +188,20 @@ export function braveCombinableWithHost(board: Board, pid: PlayerId, host: CardI
 // 「ブレイヴ2つまでと合体できる」＝ constraint combineLimit で上限を上げる。
 // RuleValidator（ダイレクトブレイヴの召喚検証）とbraveCombineCandidatesの両方がここを読む
 // 上限未満か。extraSlotSymbolless 指定の制約は2体目以降にシンボル0のブレイヴしか受け付けない
-export function canCombineBraveCount(board: Board, pid: PlayerId, host: CardInstance, braveCardId: string): boolean {
-    const c = activeConstraints(board, pid, host).find((c) => c.type === "combineLimit")
-    const imajinLR = c !== undefined && c.type === "combineLimit" && c.imajinLeftAndRight === true
-    const imajinAndNormal = c !== undefined && c.type === "combineLimit" && c.imajinAndNormal === true
+type CombineLimitConstraint = Extract<import("../server/src/type").ConstraintDef, { type: "combineLimit" }>
+
+function combineLimitAllows(
+    board: Board,
+    pid: PlayerId,
+    host: CardInstance,
+    braveCardId: string,
+    c: CombineLimitConstraint | undefined,
+    bonus: number,
+): boolean {
+    const imajinLR = c !== undefined && c.imajinLeftAndRight === true
+    const imajinAndNormal = c !== undefined && c.imajinAndNormal === true
     // 異魔神と合体しているスピリットは他のブレイヴと合体できず、他ブレイヴと合体中も異魔神とは合体できない（Q577）。
-    // ただし imajinLeftAndRight（BS38-RVX01）を持つホストは、異魔神ブレイヴ同士のみ左右1つずつ計2つまで合体できる（2026-12-20 ユーザー確認）
+    // ただし imajinLeftAndRight（BS38-RVX01・SJ18-09）を持つホストは、異魔神ブレイヴ同士のみ左右1つずつ計2つまで合体できる（2026-12-20 ユーザー確認）
     const heldIds = (host.braveRefs ?? []).map((r) => r.instanceId)
     const incomingImajin = isImajinBrave(braveCardId)
     const holdingImajin =
@@ -206,9 +214,9 @@ export function canCombineBraveCount(board: Board, pid: PlayerId, host: CardInst
         if (hostAvailableImajinSlots(host).length === 0) return false
     }
     const n = braveSlotsUsed(board, pid, host)
-    const normalLimit = c && c.type === "combineLimit" && c.imajinLeftAndRight !== true && c.imajinAndNormal !== true ? c : undefined
+    const normalLimit = c && c.imajinLeftAndRight !== true && c.imajinAndNormal !== true ? c : undefined
     if (normalLimit && normalLimit.extraSlotSymbolless && n >= 1 && card(braveCardId).symbol.length > 0) return false
-    let limit = combineLimitFor(board, pid, host)
+    let limit = (c ? c.limit : 1) + bonus
     // imajinLeftAndRight の追加枠は異魔神ブレイヴ専用（通常ブレイヴ同士の2つ目には使えない）
     if (imajinLR && n >= 1 && !incomingImajin) limit -= 1
     // imajinAndNormal は種類ごとに1つ。異魔神の枠が空いていても、異魔神でないブレイヴ同士の2つ目には使えない
@@ -241,13 +249,48 @@ export function canCombineBraveCount(board: Board, pid: PlayerId, host: CardInst
         )
         if (card(braveCardId).colors.some((col) => heldColors.has(col))) limit = Math.min(limit, n)
     }
+    // 追加枠は方式ごとに見る。上の「異魔神とは併用できない」などで断ったものを、追加枠で通さない（Q21637）
     return n < limit || extraCombineCountAllowed(board, pid, host, braveCardId)
 }
 
-export function combineLimitFor(board: Board, pid: PlayerId, host: CardInstance): number {
-    const c = activeConstraints(board, pid, host).find((c) => c.type === "combineLimit")
+export function canCombineBraveCount(board: Board, pid: PlayerId, host: CardInstance, braveCardId: string): boolean {
+    const limits = activeConstraints(board, pid, host).filter((c): c is CombineLimitConstraint => c.type === "combineLimit")
     const bonus = timedContentsOn(board, host).reduce((n, t) => (t.type === "combineLimitBonus" ? n + t.amount : n), 0)
-    return (c && c.type === "combineLimit" ? c.limit : 1) + bonus
+    // FP18-20（SJ18-09・Q18778）：合体上限の方式が複数あるときは、いずれか1つを満たせば合体できる（合計はしない）
+    return limits.length === 0
+        ? combineLimitAllows(board, pid, host, braveCardId, undefined, bonus)
+        : limits.some((c) => combineLimitAllows(board, pid, host, braveCardId, c, bonus))
+}
+
+export function combineLimitFor(board: Board, pid: PlayerId, host: CardInstance): number {
+    const limits = activeConstraints(board, pid, host).filter((c): c is CombineLimitConstraint => c.type === "combineLimit")
+    const bonus = timedContentsOn(board, host).reduce((n, t) => (t.type === "combineLimitBonus" ? n + t.amount : n), 0)
+    const maxLimit = limits.length > 0 ? Math.max(...limits.map((c) => c.limit)) : 1
+    return maxLimit + bonus
+}
+
+function heldBravesFitLimit(heldCardIds: string[], usedSlots: number, c: CombineLimitConstraint | undefined, bonus: number): boolean {
+    if (usedSlots > (c ? c.limit : 1) + bonus) return false
+    if (heldCardIds.length <= 1) return true
+    const imajinCount = heldCardIds.filter((id) => isImajinBrave(id)).length
+    const normalCount = heldCardIds.length - imajinCount
+    if (c?.imajinLeftAndRight === true) return normalCount === 0 && imajinCount <= 2
+    if (c?.imajinAndNormal === true) return imajinCount <= 1 && normalCount <= 1
+    // 通常の上限では異魔神ブレイヴは他ブレイヴと併用できない（Q577・Q18776）
+    return imajinCount === 0
+}
+
+// 現在の合体状態がいずれの有効な合体上限にも収まっていないか（FP18-20・Q18782）
+export function isHostBravesOverLimit(board: Board, pid: PlayerId, host: CardInstance): boolean {
+    const usedSlots = braveSlotsUsed(board, pid, host)
+    if (usedSlots <= 1) return false
+    const uncounted = uncountedBraves(board, pid, host).map((b) => b.instanceId)
+    const heldIds = (host.braveRefs ?? []).map((r) => r.instanceId).filter((id) => !uncounted.includes(id))
+    const heldCardIds = board.players[pid].field.combinedBraves.filter((b) => heldIds.includes(b.instanceId)).map((b) => b.cardId)
+    const limits = activeConstraints(board, pid, host).filter((c): c is CombineLimitConstraint => c.type === "combineLimit")
+    const bonus = timedContentsOn(board, host).reduce((n, t) => (t.type === "combineLimitBonus" ? n + t.amount : n), 0)
+    if (limits.length === 0) return !heldBravesFitLimit(heldCardIds, usedSlots, undefined, bonus)
+    return !limits.some((c) => heldBravesFitLimit(heldCardIds, usedSlots, c, bonus))
 }
 
 // ---- 入れ替え召喚（kind:"battleSwapSummon"。BS07ブラックカラカロッサム） ----

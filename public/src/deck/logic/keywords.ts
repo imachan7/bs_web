@@ -40,6 +40,7 @@ const KEYWORD_LABELS: ReadonlyArray<{ kw: FilterKeyword; label: string }> = [
 const NON_OWNED_KEYWORD_KINDS: ReadonlySet<string> = new Set([
     "keywordGrant",
     "handKeywordGrant",
+    "accelCostMod", // keyword 欄は「どちらのコストを変えるか」（【アクセル】／【チェンジ】）
     "trashReturnOnOwnKeywordSpiritDestroyed",
     "openedBy", // keyword 欄は「どのキーワードでオープンされたか」（#1563）
     "keywordRevealCostAs",

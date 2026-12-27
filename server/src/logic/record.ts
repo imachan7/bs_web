@@ -167,12 +167,16 @@ export function recordTargets(state: GameState, instanceIds: string[], scope: st
 
 // このターンのマジック使用（回数は magicRestriction 用、カードIDは26系「このターンに【X】を持つマジックカードを使用していたなら」用）
 // マジックの使用の記録（手札からの使用と、効果による使用が共有する）。直前の使用・使用回数・カード名ごとのターンに1回
+export function recordOncePerTurnByName(state: GameState, pid: PlayerId, cardName: string, keySuffix: string): void {
+    ;((state.magicEffectsUsedByName ??= {})[pid] ??= []).push(`${cardName}|${keySuffix}`)
+}
+
 export function recordMagicUse(state: GameState, pid: PlayerId, card: CardData, timing: "main" | "flash"): void {
     // 解決中の効果から returnLastUsedMagicToHand がこの使用自身を見えるように、使用の時点で記録する（BS19-102）
     state.lastMagicUsed = { pid, cardId: card.cardId }
     recordMagicUsed(state, pid, card.cardId)
     if (card.effects.some((e) => e.kind === "magic" && e.timing === timing && e.oncePerTurnByName)) {
-        ;((state.magicEffectsUsedByName ??= {})[pid] ??= []).push(`${card.name}|${timing}`)
+        recordOncePerTurnByName(state, pid, card.name, timing)
     }
 }
 

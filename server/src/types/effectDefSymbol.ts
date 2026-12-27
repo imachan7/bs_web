@@ -1,5 +1,5 @@
 // 効果の定義のうち、シンボルを足す・決める・別の色や場のものとして扱う継続効果
-import type { CardPick, Color, EffectCounter, FamilyFilter, GrandwalkerPick, Keyword, Phase, ResolvedTargetFilter, TargetFilter, WhileCombined } from "../type"
+import type { CardPick, Color, EffectCounter, FamilyFilter, GrandwalkerPick, Keyword, Phase, ResolvedTargetFilter, SymbolMark, TargetFilter, WhileCombined } from "../type"
 import type { SoulCoreZoneCond } from "./soulCoreCond"
 
 export type EffectDefSymbol =
@@ -25,7 +25,7 @@ export type EffectDefSymbol =
           target: "self" | "ownAll" // self=発生源自身／ownAll=持ち主のスピリットすべて
           filter?: TargetFilter // ownAll・self（合体中ブレイヴのホスト含む）の絞り込み
           alsoGrandwalkers?: GrandwalkerPick // target に加えてこの条件に合う創界神ネクサスすべてにもシンボルを追加する（G47-7・BS47-039）
-          color: Color | { anyOf: Color[] } // anyOf は1つのシンボルが持つ色の候補（P17-06。省略時の既定は作らない）
+          color: SymbolMark | { anyOf: Color[] } // anyOf は1つのシンボルが持つ色の候補（P17-06。省略時の既定は作らない）。"god"（神シンボル）対応は FCB06-25（CB06-XX01）
           count?: number // 省略時1
           counter?: EffectCounter // 指定時はcountを無視（0なら追加しない）
           summonReductionOnly?: true // 召喚の軽減計算の間だけ追加（G47-7・BS47-039）。ライフダメージ等の他のシンボル参照には効かない
@@ -49,10 +49,18 @@ export type EffectDefSymbol =
           minCores?: number // target:"ownAll" の絞り。載っているコアがこの数以上のスピリットだけ。毎回の再計算で判定するのでコアが減れば外れる
           minBp?: number // target:"ownAll" の絞り。実効BPがこの値以上のスピリットだけ。毎回の再計算で判定するので下がれば外れる
           condition?: { ownBurstSet: true } | { selfHasSoulCore: true } | { soulCoreIn: SoulCoreZoneCond } | { ownSymbolColorsAtLeast: number } | { ownFieldOnlySelfAndNamed: { nameContains: string } } | { ownSpiritNameCountAtLeast: { nameContains: string; count: number } } | { ownSpiritNameAttacking: string } // ownSpiritNameAttacking＝指定カード名（完全一致・名前扱い込み）の自分のスピリットがアタックしている間（BS43-RV026-2）。ownFieldOnlySelfAndNamed＝自分のスピリット/アルティメットが、発生源自身とカード名に nameContains を含むちょうど1体だけの間（発生源が名前に合っても数は変えない。PB16-D04-2）。ownSpiritNameCountAtLeast＝カード名に nameContains を含む自分のスピリットが count 体以上いる間（F29・BS40-074-2）。ownBurstSet＝自分のバーストがセットされている間だけ（BS28-043-3）。selfHasSoulCore＝発生源自身に[ソウルコア]が置かれている間だけ（entryActive が判定）。soulCoreIn も entryActive（#1553）。ownSymbolColorsAtLeast＝自分のフィールドのシンボル色数がこれ以上（1シンボル1色・究極シンボル除外。BS35-XX02-3）
-          summonReductionOnly?: true // 召喚の軽減計算の間だけ。ライフダメージ等の他のシンボル参照には効かない（2026-09-02確認）
           summonedPick?: CardPick // 召喚するカードの絞り込み（BS30-068-1。summonReductionOnly と併用し、pick に合うカードを召喚するときだけ固定する。刻印に pick を持たせ、軽減計算が召喚中のカードを引数で渡して照合する。pick が無い既存 entry は従来どおりスピリットカードの召喚でのみ読む）
           phaseTurn?: { phase?: Phase; turn: "own" | "opponent" | "both" } // phase 省略＝そのターンの間ずっと（BS35-XX02-3）
       } & (
+          | {
+                summonReductionOnly: true // 召喚／【チェンジ】の軽減計算の間だけ。ライフダメージ等の他のシンボル参照には効かない（2026-09-02確認・FCB06-5）
+                on: ("summon" | "change")[] // どのタイミングの軽減計算に効くか（必須。FCB06-5）
+            }
+          | {
+                summonReductionOnly?: never
+                on?: never
+            }
+      ) & (
           | {
                 symbols: [Color | "ultimate", ...(Color | "ultimate")[]] // 複数色・究極シンボル配列への固定（BS35-XX02-3 の6色1つずつ、G45-17・BS45-066 の青1＋究極1等）
                 count?: never
@@ -96,6 +104,7 @@ export type EffectDefSymbol =
           id: string
           kind: "tegamotoSymbolAsField" // 自分の手元にあるこのカードのシンボルを、フィールドにあるものとしても扱う（BS37-060・061。Q6046・Q6047・Q6049・Q6050）
           alsoColors?: Color[] // このカードのシンボルを他の色としても扱う（BS43-062。Q6991・Q6992）
+          summonedPick?: CardPick // 指定時は、この条件に合うカードを召喚するときだけ軽減・フィールドシンボルとして扱う（FCB07-10・CB07-049 Q13523）
       }
     | {
           id: string

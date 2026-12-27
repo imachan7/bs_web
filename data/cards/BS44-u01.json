@@ -1908,6 +1908,7 @@
               "actions": [
                 {
                   "type": "heavyExhaust",
+                  "pierce": null,
                   "count": 4,
                   "filter": {
                     "kinds": [

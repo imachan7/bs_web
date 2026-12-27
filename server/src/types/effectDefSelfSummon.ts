@@ -190,6 +190,34 @@ export type EffectDefSelfSummon =
           summonedBy: "any" | "onstage" // 使うカードが出たら値を足す（誤字を型で止める）
           zones: ("hand" | "trash" | "tegamoto")[]
           uniqueByName?: true // 「この効果は重複しない」：同名が複数あっても1回の召喚で聞くのは1枚だけ（P16-22）
+          oncePerTurnByName?: true // 「この効果はターンに1回しか使えない」（同名カード単位。ownSpiritSwappedIn と枠を共有。CB07-051・Q21010）
+          keywordActivatedFilter?: never
+          attackerFilter?: never
+          returnAttackerAsCost?: never
+          oncePerEvent?: never
+          filter?: never
+          byOpponent?: never
+          alsoOnReturnByOpponent?: never
+          byOpponentSpirit?: never
+          phase?: never
+          turn?: never
+          magicPick?: never
+          then?: never
+          reviveDestroyedIfName?: never
+      }
+    | {
+          // 「手札/トラッシュにあるこのカードは、自分の◯◯と入れ替わったとき、召喚できる」（CB07-051・FCB07-12）。
+          // 入れ替えで場に出た自分のスピリットを subjectFilter で照合する（handSwap.ts の swapCardWithFieldSpirit 1か所から送出）
+          id: string
+          kind: "freeSummonFromHand"
+          levels: null
+          event: "ownSpiritSwappedIn"
+          pay: EffectPay
+          subjectFilter: ResolvedTargetFilter
+          zones: ("hand" | "trash" | "tegamoto")[]
+          fromZone?: "hand" // 「手札から入れ替わったとき」の絞り込み（CB06-074）。省略時は手札/トラッシュどちらの入れ替えでも誘発
+          uniqueByName?: true
+          oncePerTurnByName?: true // 「この効果はターンに1回しか使えない」（同名カード単位。ownSpiritSummoned と枠を共有。CB07-051・Q21010）
           keywordActivatedFilter?: never
           attackerFilter?: never
           returnAttackerAsCost?: never
@@ -346,6 +374,31 @@ export type EffectDefSelfSummon =
           event: "opponentKourinEffectResolved"
           pay: EffectPay
           cost: { kind: "returnOpponentSpiritToHand" }
+          keywordActivatedFilter?: never
+          zones?: never
+          attackerFilter?: never
+          returnAttackerAsCost?: never
+          oncePerEvent?: never
+          filter?: never
+          byOpponent?: never
+          alsoOnReturnByOpponent?: never
+          byOpponentSpirit?: never
+          phase?: never
+          turn?: never
+          magicPick?: never
+          then?: never
+          reviveDestroyedIfName?: never
+          reviveAllDestroyedOwn?: never
+          uniqueByName?: never
+      }
+    | {
+          // FCB08-2（CB08-014）：お互いのアタックステップに、お互いの【チェンジ】の効果発揮後、手札から召喚できる
+          id: string
+          kind: "freeSummonFromHand"
+          levels: null
+          event: "anyChangeResolved"
+          phaseTurn: { phase: Phase; turn: "own" | "opponent" | "both" }
+          pay: EffectPay
           keywordActivatedFilter?: never
           zones?: never
           attackerFilter?: never

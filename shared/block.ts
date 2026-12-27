@@ -7,6 +7,7 @@
 import type { CardInstance, CardType, Color, PlayerId } from "../server/src/type"
 import type { Board } from "./board"
 import { coreRemovalAllowed, normalCoresOn } from "./rules/coreGate"
+import { blockSelfCoreTollCheck, selfCoreToVoidToll } from "./rules/constraints"
 import { exhaustBoardResistance, spiritExhaustDenial, type ExhaustCause } from "./rules/exhaustGate"
 import { instKind, instMinLevelCores } from "./rules/level"
 import { card } from "./cardDb"
@@ -233,6 +234,7 @@ export function blockHeavyExhaustCandidates(board: Board, blockerPid: PlayerId, 
             sourceCardId: rec.sourceCardId,
             extraSourceTypes: undefined,
             scope: "area",
+            pierce: null,
         },
     }
     return board.players[blockerPid].field.spirits.filter(
@@ -381,6 +383,7 @@ export function blockExhaustSpiritCandidates(
                     sourceCardId: source?.cardId,
                     extraSourceTypes: undefined,
                     scope: "area",
+                    pierce: null,
                 },
             }
             return spiritExhaustDenial(board, blockerPid, sp, cause) === null && exhaustBoardResistance(board, blockerPid, sp, cause) === null
@@ -445,6 +448,41 @@ export function blockSpiritCoreCandidates(
     })
 }
 
+// ブロック自身のコア代償（blockRequiresSelfCoreToll・selfCoreToVoidToll・Q13447 消滅不可）の共有判定。
+// 画面（canBlock）とサーバー（RuleValidator.validateBlock）が同じ関数を読む
+export function blockSelfCoreTollReason(
+    board: Board,
+    blockerPid: PlayerId,
+    blockerInst: CardInstance,
+): string | null {
+    const selfToll = blockSelfCoreTollCheck(board, blockerPid, blockerInst)
+    if (
+        selfToll.count > 0 &&
+        (blockerInst.cores < selfToll.count ||
+            coreRemovalAllowed(board, { ownerPid: blockerPid, target: blockerInst, amount: selfToll.count, cause: "cost", actorPid: blockerPid }) < selfToll.count)
+    ) {
+        return `自分のコアが${String(selfToll.count)}個置けないためブロックできません`
+    }
+    const voidToll = selfCoreToVoidToll(board, blockerPid, blockerInst)
+    if (voidToll.blocked) {
+        return "効果を受けないためコアをボイドに置けずブロックできません"
+    }
+    const totalVoidToll = selfToll.voidCount + voidToll.count
+    if (
+        totalVoidToll > 0 &&
+        (normalCoresOn(board.players[blockerPid], blockerInst) < totalVoidToll ||
+            blockerInst.cores < selfToll.count + totalVoidToll ||
+            coreRemovalAllowed(board, { ownerPid: blockerPid, target: blockerInst, amount: totalVoidToll, cause: "cost", actorPid: blockerPid, soulMode: "normalOnly" }) < totalVoidToll)
+    ) {
+        return `ボイドに置けるコアが${String(totalVoidToll)}個ないためブロックできません`
+    }
+    // Q13447：コアを置くと消滅するスピリットではブロックできない
+    if ((selfToll.count > 0 || selfToll.voidCount > 0) && blockerInst.cores - selfToll.count - totalVoidToll < instMinLevelCores(blockerInst)) {
+        return "コアを置くと消滅するためブロックできません"
+    }
+    return null
+}
+
 export function canBlock(
     board: Board,
     blockerPid: PlayerId,
@@ -456,6 +494,8 @@ export function canBlock(
 ): string | null {
     return (
         cantBlockReason(board, blockerPid, blockerInst, attackerPid, attackerInst, opts) ??
+        // ブロック自身のコア代償（CB07-016・Q13447 等。RuleValidator と画面で共有）
+        blockSelfCoreTollReason(board, blockerPid, blockerInst) ??
         // アタッカー側の制約（unblockableBy）
         unblockableReason(board, blockerPid, blockerInst, attackerPid, attackerInst) ??
         // 制約 blockExhaustSpirit：発生源の効果で疲労させられる回復スピリットが他にいなければブロックできない（RuleValidator と画面で共有。Q11955）
@@ -554,26 +594,31 @@ export function matchesDirectedAttackFilter(
     attacker?: { pid: PlayerId; inst: CardInstance },
 ): string | null {
     // 守る側の効果で指定させている個体（onlyInstanceIds）は、アタッカーの効果で指定されるのではないので耐性を見ない（CB07-024・BSC21-008）
-    if (attacker && !filter.onlyInstanceIds?.includes(target.instanceId)) {
-        const resisted = boardResistanceAgainst(board, targetPid, target, {
-            actorPid: attacker.pid,
-            op: "other",
-            scope: "targeted",
-            sourceType: card(attacker.inst.cardId).type,
-            sourceColors: colorlessWhenAttacking(board, attacker.pid, attacker.inst) ? [] : instColors(attacker.inst),
-            ...(filter.ignoresArmor ? { ignoreAllArmor: true as const } : {}),
-        })
-        if (resisted) return "このスピリットは効果を受けないため指定できません"
+    const eligibilityError = (cand: CardInstance): string | null => {
+        if (attacker && !filter.onlyInstanceIds?.includes(cand.instanceId)) {
+            const resisted = boardResistanceAgainst(board, targetPid, cand, {
+                actorPid: attacker.pid,
+                op: "other",
+                scope: "targeted",
+                sourceType: card(attacker.inst.cardId).type,
+                sourceColors: colorlessWhenAttacking(board, attacker.pid, attacker.inst) ? [] : instColors(attacker.inst),
+                ...(filter.ignoresArmor ? { ignoreAllArmor: true as const } : {}),
+            })
+            if (resisted) return "このスピリットは効果を受けないため指定できません"
+        }
+        // 「ブロックできない」スピリットは指定できない（Q320・Q331。「できない」効果が優先）。
+        // 疲労は理由にしない。アタッカー側の「ブロックされない」はここでは見ない（従来どおり指定できる）
+        if (cantBlockReason(board, targetPid, cand, attacker?.pid ?? targetPid, attacker?.inst, { ignoreRested: true }) !== null) {
+            return "このスピリットはブロックできないため指定できません"
+        }
+        // ブロックに支払いが要るアタッカーは指定できない（Q330「相手のスピリットはブロックできない状態なので、指定アタックできません」）
+        if (attacker && blockPaymentRequired(board, attacker.pid, attacker.inst, cand)) {
+            return "このアタッカーはブロックに支払いが必要なため指定できません"
+        }
+        return null
     }
-    // 「ブロックできない」スピリットは指定できない（Q320・Q331。「できない」効果が優先）。
-    // 疲労は理由にしない。アタッカー側の「ブロックされない」はここでは見ない（従来どおり指定できる）
-    if (cantBlockReason(board, targetPid, target, attacker?.pid ?? targetPid, attacker?.inst, { ignoreRested: true }) !== null) {
-        return "このスピリットはブロックできないため指定できません"
-    }
-    // ブロックに支払いが要るアタッカーは指定できない（Q330「相手のスピリットはブロックできない状態なので、指定アタックできません」）
-    if (attacker && blockPaymentRequired(board, attacker.pid, attacker.inst, target)) {
-        return "このアタッカーはブロックに支払いが必要なため指定できません"
-    }
+    const selfErr = eligibilityError(target)
+    if (selfErr !== null) return selfErr
     if (instKind(target) === "ultimate" && !filter.includeUltimate) return "アルティメットは指定できません"
     if (filter.ultimateOnly && instKind(target) !== "ultimate") return "アルティメットしか指定できません"
     if (filter.onlyInstanceIds && !filter.onlyInstanceIds.includes(target.instanceId)) {
@@ -595,6 +640,16 @@ export function matchesDirectedAttackFilter(
         )
         if (Math.max(...instAllCosts(target)) < maxCost) {
             return "最もコストの高いスピリットしか指定できません"
+        }
+    }
+    // FCB08-17（CB08-065・Q13619）：ブロックできない・効果を受けないスピリットを除いて最もコストの低いスピリットのみ指定できる
+    if (filter.targetLowestCost) {
+        const eligible = board.players[targetPid].field.spirits.filter((s) => eligibilityError(s) === null)
+        if (eligible.length > 0) {
+            const minCost = Math.min(...eligible.flatMap((s) => instAllCosts(s)))
+            if (Math.min(...instAllCosts(target)) > minCost) {
+                return "最もコストの低いスピリットしか指定できません"
+            }
         }
     }
     // BS11-X02 滅神星龍ダークヴルム・ノヴァ：相手の**合体スピリット**しか指定できない

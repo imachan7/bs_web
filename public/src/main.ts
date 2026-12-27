@@ -9,6 +9,7 @@ import { assignPayReserve, initStagedPay, onPaySoulCoreToggle, onPayStageClick, 
 import { coreAllocAnswer, stepCoreAlloc } from "./ui/coreAllocSheet"
 import { driveCoreSpread, stepSpreadPlan } from "./ui/coreSpreadDock"
 import { exReductionEffectiveCount, exReductionPickedIndices, exReductionSymbolsFor, payingCardId, payingIsCostOnly, payingRemaining, payingStageNeeds } from "./ui/paying"
+import { extraExcludeCountSum, extraExcludeSatisfies } from "../../shared/rules/summonExtraExclude"
 import { setupEffectTooltip } from "./ui/tooltip"
 import { battlers, AWAKEN_FROM_RESERVE, canAwakenFromReserve, minLevelCores, payAssistCandidates, imajinDualSwapHosts, canSwapImajinSlot } from "../../shared/rules"
 import { trashAccelOptions, trashKourinOptions } from "../../shared/rules/handUsage"
@@ -1763,7 +1764,7 @@ async function init(): Promise<void> {
             return
         }
         const exAskEl = closestData(e, "data-ex-ask")
-        if (exAskEl && ui.exReductionSelect) {
+        if (exAskEl && ui.exReductionSelect?.kind === "exReduction") {
             if (exAskEl.dataset.exAsk === "yes") {
                 ui.exReductionSelect.phase = "select"
                 rerender()
@@ -1780,30 +1781,32 @@ async function init(): Promise<void> {
             const sel = ui.exReductionSelect
             const group = sel.groups[Number(exGroupEl.dataset.exGroup)]
             if (group) {
-                // 1枚増やしても軽減が増えない（軽減シンボル数の上限超え）なら0枚に戻す。
-                // 軽減に効かない枚は対象外のため、上限に達したら次のクリックで選択解除になる
-                const card = master(sel.cardId)
-                const othersPicked = exReductionPickedIndices(sel.groups.filter((g) => g !== group))
-                const current = exReductionEffectiveCount(
-                    card,
-                    exReductionSymbolsFor(view, [...othersPicked, ...group.indices.slice(0, group.count)]),
-                )
-                const trial = exReductionEffectiveCount(
-                    card,
-                    exReductionSymbolsFor(view, [...othersPicked, ...group.indices.slice(0, group.count + 1)]),
-                )
-                group.count = trial > current ? group.count + 1 : 0
+                if (sel.kind === "exReduction") {
+                    const card = master(sel.cardId)
+                    const others = exReductionPickedIndices(sel.groups.filter((g) => g !== group))
+                    const cur = exReductionEffectiveCount(card, exReductionSymbolsFor(view, [...others, ...group.indices.slice(0, group.count)]))
+                    const nxt = exReductionEffectiveCount(card, exReductionSymbolsFor(view, [...others, ...group.indices.slice(0, group.count + 1)]))
+                    group.count = nxt > cur ? group.count + 1 : 0
+                } else {
+                    const total = extraExcludeCountSum(view, view.you, master(sel.cardId), exReductionPickedIndices(sel.groups))
+                    group.count = group.count < group.indices.length && total < sel.requiredCount ? group.count + 1 : 0
+                }
             }
             rerender()
             return
         }
         const exConfirmEl = closestData(e, "data-ex-confirm")
-        if (exConfirmEl && ui.exReductionSelect) {
-            const { handIndex, fromTegamoto, cardId, targetInstanceId, groups } = ui.exReductionSelect
-            const picked = exReductionPickedIndices(groups)
-            ui.exReductionSelect = null
-            // 空配列＝「使わない」を選んだ済み（選択モードへ再入しない）
-            tryPlay(handIndex, master(cardId), targetInstanceId, undefined, undefined, undefined, undefined, picked.length > 0 ? picked : [], undefined, undefined, fromTegamoto)
+        if (exConfirmEl && ui.exReductionSelect && view) {
+            const sel = ui.exReductionSelect
+            const picked = exReductionPickedIndices(sel.groups)
+            if (sel.kind === "exReduction") {
+                const { handIndex, fromTegamoto, cardId, targetInstanceId } = sel
+                ui.exReductionSelect = null
+                tryPlay(handIndex, master(cardId), targetInstanceId, undefined, undefined, undefined, undefined, picked.length > 0 ? picked : [], undefined, undefined, fromTegamoto)
+            } else if (extraExcludeSatisfies(view, view.you, master(sel.cardId), picked, sel.requiredCount)) {
+                ui.exReductionSelect = null
+                sel.resume(picked)
+            }
             return
         }
     })

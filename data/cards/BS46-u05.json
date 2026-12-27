@@ -873,6 +873,7 @@
           "actions": [
             {
               "type": "heavyExhaust",
+              "pierce": null,
               "count": 3,
               "filter": {
                 "kinds": [
@@ -1083,6 +1084,7 @@
         "optional": false,
         "action": {
           "type": "heavyExhaust",
+          "pierce": null,
           "count": 1,
           "filter": {
             "kinds": [
@@ -1103,6 +1105,7 @@
         "optional": false,
         "action": {
           "type": "heavyExhaust",
+          "pierce": null,
           "count": 1,
           "filter": {
             "kinds": [

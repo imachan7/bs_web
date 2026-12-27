@@ -133,11 +133,11 @@ console.log("=== 4. symbolWhenSummoning：pick.cardType:brave でブレイヴの
     const spirit = getCard(SPIRIT)
     const baseBrave = effectiveCost(s, "p1", brave)
     const baseSpirit = effectiveCost(s, "p1", spirit)
-    srcCard.effects = [...saved, { kind: "symbolWhenSummoning", color: "red", levels: null, pick: { cardType: "brave" } } as never]
+    srcCard.effects = [...saved, { kind: "symbolWhenSummoning", on: ["summon"], color: "red", levels: null, pick: { cardType: "brave" } } as never]
     try {
         assert(effectiveCost(s, "p1", brave) === baseBrave - 1, "ブレイヴの召喚コストが1軽くなる")
         assert(effectiveCost(s, "p1", spirit) === baseSpirit, "スピリットの召喚は変わらない")
-        srcCard.effects = [...saved, { kind: "symbolWhenSummoning", color: "red", levels: null } as never]
+        srcCard.effects = [...saved, { kind: "symbolWhenSummoning", on: ["summon"], color: "red", levels: null } as never]
         assert(effectiveCost(s, "p1", brave) === baseBrave, "pick なしのエントリはブレイヴに効かない（従来どおりスピリットのみ）")
         assert(effectiveCost(s, "p1", spirit) === baseSpirit - 1, "pick なしのエントリはスピリットに効く")
     } finally {

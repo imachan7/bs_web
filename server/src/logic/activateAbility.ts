@@ -1,4 +1,5 @@
 // 起動能力（kind:"activated"）の発動：コスト支払い（選択式コストは持ち主に選ばせる。#1269）と効果解決の枠組み
+import { borrowedFlashAttackEntry } from "../../../shared/rules/activation"
 import { nexusInstances } from "../../../shared/rules/grandwalker"
 import { noteCoverage } from "../../../shared/coverage"
 import type { CardData, CardInstance, GameState, GrandwalkerEffectDef, PlayerId } from "../type"
@@ -74,12 +75,15 @@ export function doActivateAbility(
         if (state.battle) passFlashPriority(state, pid)
         return null
     }
-    const effect = getCard(inst.cardId).effects.find(
-        (e) => e.kind === "activated" && e.id === effectId,
-    )
+    const borrowed = borrowedFlashAttackEntry(state, inst, effectId)
+    const effect =
+        borrowed?.effect ??
+        getCard(inst.cardId).effects.find(
+            (e) => e.kind === "activated" && e.id === effectId,
+        )
     if (!effect || effect.kind !== "activated") return "起動能力が見つかりません"
     // 効果文の「このスピリット」は合体スピリット（ホスト）を指すので、self にはホストを渡す
-    const host = brave ? hostsForWhileCombined(player, brave, effect.whileCombined)[0] : inst
+    const host = brave && !borrowed ? hostsForWhileCombined(player, brave, effect.whileCombined)[0] : inst
     if (!host) return "合体先のスピリットが見つかりません"
 
     // F31-9：アタックするかわりの起動能力にも手札破棄が要る（Q26951）。

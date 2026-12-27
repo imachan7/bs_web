@@ -224,6 +224,9 @@ export function triggeredConditionMet(
     } else if ("selfVanishedByOpponent" in cond) {
         // BS25-020フーガ：相手の効果でコアが0個になった消滅のときのみ発火（消滅待機の byOpponent で運ぶ）
         return ctx.byOpponent === true
+    } else if ("selfLeftByOpponentEffect" in cond) {
+        // PX18-01（FP18-15・Q18543）：相手の効果で破壊・消滅・手札/デッキ戻しで離れるときのみ発火
+        return ctx.byOpponent === true
     } else if ("ownNameIncludesCountAtLeast" in cond) {
         // BS07マカロニペンタン：持ち主のフィールドに[皇帝アンプルール]/[女帝ペンプレス]がいるときのみ発火
         const { names, count} = cond.ownNameIncludesCountAtLeast

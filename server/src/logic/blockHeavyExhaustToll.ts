@@ -46,6 +46,7 @@ export function heavyExhaustBlockToll(state: GameState, pid: PlayerId, sp: CardI
             sourceCardId: rec.sourceCardId,
             extraSourceTypes: undefined,
             scope: "area",
+            pierce: null,
         },
     })
 }

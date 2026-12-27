@@ -358,7 +358,8 @@
           },
           "then": {
             "type": "useGrandwalkerSkill",
-            "paidBy": "treatedAsPaid"
+            "paidBy": "treatedAsPaid",
+            "treatedCount": null
           }
         }
       }
@@ -389,6 +390,7 @@
         "id": "BS44-CP03-e1",
         "kind": "trashReturnAtStep",
         "step": "end",
+        "turn": "own",
         "oncePerTurnByName": true,
         "cost": {
           "type": "takeGrandwalkerCores",
