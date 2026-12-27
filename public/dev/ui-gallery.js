@@ -8995,6 +8995,42 @@ SCENES.push({
   },
 })
 
+SCENES.push({
+  id: "bsc33042Trickster",
+  name: "47 BSC33-042 トリックスター：ライフ減少後のバーストで自身＋手札の冬の装いを同時召喚",
+  turn: "opp",
+  phase: "attack",
+  board: () => ({
+    me: base({ reserve: 10, burst: "BSC33-042", hand: ["BSC33-001"], field: { spirits: [], nexuses: [], grandwalkers: [{ cardId: "BSC33-CP01", cores: 5 }] } }),
+    opp: base({ field: { spirits: [{ cardId: "BS01-002", cores: 1 }], nexuses: [] } }),
+  }),
+  run: async (c) => {
+    await clickSel(c.B, '#my-spirits .card[data-card-id="BS01-002"]', 700)
+    if (isMobile(c)) await pressOpt(c.B, "アタック", 500)
+    await press(c.A, "パス", 700)
+    await press(c.B, "パス", 700)
+    await press(c.A, "ライフで受ける", 900)
+    await press(c.A, "発動する", 900)
+    // 候補一覧（手札／バースト）から両方選び、置くコアは最小で確定する
+    for (let i = 0; i < 24; i++) {
+      if (onMyField(c, "BSC33-042") && onMyField(c, "BSC33-001") && ![...c.A.querySelectorAll("#choice-options button")].some(vis)) break
+      const btns = [...c.A.querySelectorAll("#choice-options button")].filter((b) => vis(b) && !b.disabled)
+      const cand = btns.find((b) => /トリックスター（バースト）|エマ・ジーン（手札）/.test(b.textContent || ""))
+      if (cand) { cand.click(); await sleep(700); continue }
+      const core = btns.find((b) => (b.textContent || "").trim() === "コア1個（Lv1）")
+      if (core) { core.click(); await sleep(700); continue }
+      // PC の置くコアの段は支払いシート（＋で1個置いてから召喚）
+      const sheet = btns.filter((b) => b.closest(".pay-sheet"))
+      const summonBtn = sheet.find((b) => (b.textContent || "").trim() === "召喚")
+      if (summonBtn) { summonBtn.click(); await sleep(700); continue }
+      const plus = sheet.find((b) => (b.textContent || "").trim() === "＋")
+      if (plus) { plus.click(); await sleep(500); continue }
+      if (!(await acceptChoice(c.A))) await sleep(400)
+    }
+    if (!onMyField(c, "BSC33-042") || !onMyField(c, "BSC33-001")) throw new Error("トリックスター＋エマ・ジーンが場に出ていない")
+    c.notes.push("BSC33-042：候補一覧（バースト／手札）→両方召喚→プロデューサーからコア移動まで完走 OK")
+  },
+})
 
 // BSC32残り4枚（#2125）の点検場面
 SCENES.push({

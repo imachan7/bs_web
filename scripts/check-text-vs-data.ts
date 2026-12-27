@@ -627,14 +627,14 @@ const RULES: RuleDef[] = [
     },
     {
         name: "after-effect-settle",
-        label: "「（破壊・戻す・コア除去）。この効果発揮後、〜」のデータに settleDerived があるか（無いと、破壊時効果などより先に後半が起きる。CONFIRMED_RULES「この効果発揮後」）",
+        label: "「（破壊・戻す・コア除去・召喚）。この効果発揮後、〜」のデータに settleDerived があるか（無いと、破壊時効果などより先に後半が起きる。CONFIRMED_RULES「この効果発揮後」）",
         pattern: /^この効果発揮後、/,
         check: (_block, _sentence, entries) => {
             for (const e of entries) {
                 // 同じ節に結びつくほかの効果（起動・貸与の誘発）は対象外。【チェンジ】・thenPay・割り込みは、区切りを部品が持つ
                 if (!["burst", "magic", "handActivated", "handBurstEffect"].includes(String(e.kind))) continue
                 if (e.thenPay !== undefined || e.timing === "onOpponentMagicUse") continue
-                const moves = collectNodes(e, (n) => (n.type === "destroy" || n.type === "return" || n.type === "removeCores") && n.target !== "self" && n.side !== "own")
+                const moves = collectNodes(e, (n) => (n.type === "destroy" || n.type === "return" || n.type === "removeCores" || (n.type === "moveCards" && n.dest === "summon")) && n.target !== "self" && n.side !== "own")
                 const settles = collectNodes(e, (n) => n.type === "settleDerived" || n.type === "change")
                 if (moves.length > 0 && settles.length === 0) return { entryId: e.id, detail: "「この効果発揮後」の前に settleDerived が無い" }
             }
