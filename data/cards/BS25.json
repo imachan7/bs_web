@@ -36,6 +36,7 @@
    {
     "id": "BS25-001-e1",
     "kind": "symbolWhenSummoning",
+    "on": ["summon"],
     "levels": [
      1,
      2
@@ -728,6 +729,7 @@
    {
     "id": "BS25-009-e1",
     "kind": "symbolWhenSummoning",
+    "on": ["summon"],
     "levels": [
      1,
      2
@@ -1556,6 +1558,7 @@
    {
     "id": "BS25-018-e2",
     "kind": "symbolWhenSummoning",
+    "on": ["summon"],
     "levels": [
      1,
      2,
@@ -3025,6 +3028,7 @@
    {
     "id": "BS25-035-e1",
     "kind": "symbolWhenSummoning",
+    "on": ["summon"],
     "levels": [
      1,
      2,
@@ -3804,6 +3808,7 @@
    {
     "id": "BS25-043-e1",
     "kind": "symbolWhenSummoning",
+    "on": ["summon"],
     "levels": [
      1,
      2
@@ -8095,6 +8100,7 @@
    {
     "id": "CP14-X03-e2",
     "kind": "symbolWhenSummoning",
+    "on": ["summon"],
     "levels": [
      1,
      2,
@@ -8187,6 +8193,7 @@
    {
     "id": "CP14-X04-e2",
     "kind": "symbolWhenSummoning",
+    "on": ["summon"],
     "levels": [
      1,
      2,
@@ -8273,6 +8280,7 @@
    {
     "id": "CP14-X05-e2",
     "kind": "symbolWhenSummoning",
+    "on": ["summon"],
     "levels": [
      1,
      2
@@ -8358,6 +8366,7 @@
    {
     "id": "CP14-X06-e2",
     "kind": "symbolWhenSummoning",
+    "on": ["summon"],
     "levels": [
      1,
      2
@@ -8449,6 +8458,7 @@
    {
     "id": "CP14-X07-e2",
     "kind": "symbolWhenSummoning",
+    "on": ["summon"],
     "levels": [
      1,
      2,
@@ -8535,6 +8545,7 @@
    {
     "id": "CP14-X08-e2",
     "kind": "symbolWhenSummoning",
+    "on": ["summon"],
     "levels": [
      1,
      2

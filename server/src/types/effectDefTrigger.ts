@@ -1035,6 +1035,14 @@ export type EffectDefTrigger =
       }
     | {
           id: string
+          kind: "onChangeSwapOut" // FCB06-21（CB06-X05-2）：【チェンジ】の入れ替え対象に選ばれたとき、入れ替えの直前に持ち主へ確認して自身の上で解決する
+          levels: number[] | null
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
+          optional: true
+          action: EffectAction
+      }
+    | {
+          id: string
           kind: "beforeOnKourinOpen" // 『このスピリットの煌臨時』効果を発揮するとき、その効果発揮前に自分のデッキを上から openCount 枚オープンし、その『煌臨時』効果が指定するカード（revealHandGroups.groups）を各1枚ずつ手札に加え、残りを破棄できる（FC1-6。CB01-055。Q23717・Q23718）
           levels: number[] | null
           phaseTurn: { phase: Phase; turn: "own" | "opponent" | "both" }

@@ -76,8 +76,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `findMagicFreeGrantSource`（fn）：hasMagicFreeGrant の実体。無償化を成立させている**発生源のinstanceId**を返す（無ければ null）。
 - `findMagicFreeGrant`（fn）：無償化を成立させている発生源と、そのエントリ自体を返す（onUse の解決側が、
 - `findAccelFreeGrant`（fn）：手札の【アクセル】無償化（magicFreeGrant の scope:"allAccelHand"／"allMagicAndAccelHand"。BS37-X05・BS39-X0…
-- `accelCostReplace`（fn）：手札の【アクセル】のコストと軽減シンボルの置換（kind:"accelCostMod" mode:"replace"。BS42-X02-2）
-- `accelCostModTotal`（fn）：手札の【アクセル】の総コスト増減（kind:"accelCostMod" mode:"delta"。BS37-077-2）。
+- `accelCostReplace`（fn）：手札の【アクセル】／【チェンジ】のコストと軽減シンボルの置換（kind:"accelCostMod" mode:"replace"。BS42-X02-2・CB06-006/007/…
+- `accelCostModTotal`（fn）：手札の【アクセル】／【チェンジ】の総コスト増減（kind:"accelCostMod" mode:"delta"。BS37-077-2）。
 - `isSelfInBattle`（fn）：発生源自身が現在のバトルの当事者（アタッカー/ブロッカー）か。
 - `findSokuFreeSummonSource`（fn）：【神速】での召喚の無償化（kind: "sokuFreeSummon"）の判定。フラッシュタイミングの手札からの召喚で、
 - `magicEffectiveColors`（fn）：kind:"ownMagicColorless"（target:"magic"）：pidが使用する指定色のマジックカードすべての色を無いものとして扱う。
@@ -97,7 +97,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `selfMillDeckSpec`（fn）
 - `effectiveCost`（fn）
 - `isOriginalSummonCost`（fn）：本来のコストを支払って召喚するか（BS36 五賢龍帝 Q5864・Q5870・Q5871、BS37-XX01 Q6084）。
-- `handAbilityEffectiveCost`（fn）：【アクセル】など手札からコストを払って使う効果の実効コスト（Q1001・Q1005）。
+- `handAbilityEffectiveCost`（fn）：【アクセル】・【チェンジ】など手札からコストを払って使う効果の実効コスト（Q1001・Q1005・FCB06-1/5）。
 - `currentSummonCost`（fn）：召喚する時点のカードのコスト（軽減シンボルを当てる前の総コスト。effectiveCost の totalCost と同じ段）。
 - `cantSummonByCostDenial`（fn）：cantSummonByCostForPid に掛かるか。掛かるなら理由、掛からなければ null。
 - `magicFreeUseSurcharge`（fn）：globalConstraint "opponentSummonCostIncrease"：発生源の持ち主の**相手**が、条件を満たす
@@ -552,7 +552,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## shared/rules/flashOrder.ts
 
-- `flashFirstPlayer`（fn）：globalConstraint "ownFlashFirst"（BS41-X05-2・Q6635）：
+- `flashFirstPlayer`（fn）：globalConstraint "ownFlashFirst"（BS41-X05-2・Q6635・CB06-X05-4・Q13419）：
 
 ## shared/rules/flashSummon.ts
 
@@ -587,6 +587,13 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `matchesGrandwalker`（fn）：創界神ネクサス1つが GrandwalkerPick に合うか。色・系統・カード名・Lv は場の今の値で見る。離れる待機中は外す
 - `matchingGrandwalkers`（fn）：置く・使う・数える・いるの全部が読む共通の絞り込み
 - `isGrandwalkerSkillEffect`（fn）：解決中の効果が指定名の創界神ネクサスの【神技】か（G46-6・BS47-019／G47-9・BS47-041）
+
+## shared/rules/handAbilityCost.ts
+
+- `HandAbilityKeyword`（型）
+- `effectResolutionColors`（fn）：カード自身の効果解決時無色化（magic.colorless・handActivated.colorless。FCB06-4・CB06-011 Q13292・Q13294）
+- `selfHandAbilityCostReplace`（fn）：カード自身の手札内コスト置換（accelCostMod mode:"replace" scope:"self"。FCB06-1・CB06-006/007/008）
+- `hasHandAbilityFullReduction`（fn）：手札の【アクセル】／【チェンジ】の軽減シンボルをすべて満たしたことにする（accelCostMod mode:"fullReduction"。FCB06-1・CB06-004）
 
 ## shared/rules/handGate.ts
 

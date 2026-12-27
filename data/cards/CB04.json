@@ -6897,6 +6897,7 @@
       {
         "id": "CB04-071-e2",
         "kind": "symbolWhenSummoning",
+        "on": ["summon"],
         "levels": [
           2
         ],

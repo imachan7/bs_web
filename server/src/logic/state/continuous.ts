@@ -1269,13 +1269,13 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                         // designatedColorOnSummon（BSC29-014）：召喚の軽減計算の間だけ、指定した色 count 個にする。
                         // 指定色は召喚中のカードを引数で受け取る読み側（shared/rules/symbols.ts）が決める
                         if (effect.designatedColorOnSummon && effect.summonedPick !== undefined) {
-                            spirit.symbolsForSummonReduction = { designatedCount: effect.count ?? 0, pick: effect.summonedPick }
+                            spirit.symbolsForSummonReduction = { designatedCount: effect.count ?? 0, pick: effect.summonedPick, on: effect.summonReductionOnly ? effect.on : ["summon"] }
                             continue
                         }
                         // symbols（BS35 F12）：複数色配列への固定（例：6色1つずつ）
                         if (effect.symbols !== undefined) {
                             const fixed = [...effect.symbols]
-                            if (effect.summonReductionOnly) spirit.symbolsForSummonReduction = { symbols: fixed, ...(effect.summonedPick !== undefined ? { pick: effect.summonedPick } : {}) }
+                            if (effect.summonReductionOnly) spirit.symbolsForSummonReduction = { symbols: fixed, ...(effect.summonedPick !== undefined ? { pick: effect.summonedPick } : {}), on: effect.on }
                             else spirit.symbolsOverrideContinuous = fixed
                             continue
                         }
@@ -1285,7 +1285,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                         const fixed = new Array<Color>(effect.count ?? 0).fill(baseColor)
                         // summonReductionOnly：召喚の軽減計算のあいだだけ使う置き場へ入れる。
                         // summonedPick（BS30-068-1）は刻印に一緒に持たせ、読み側が召喚中のカードと照合する
-                        if (effect.summonReductionOnly) spirit.symbolsForSummonReduction = { symbols: fixed, ...(effect.summonedPick !== undefined ? { pick: effect.summonedPick } : {}) }
+                        if (effect.summonReductionOnly) spirit.symbolsForSummonReduction = { symbols: fixed, ...(effect.summonedPick !== undefined ? { pick: effect.summonedPick } : {}), on: effect.on }
                         else spirit.symbolsOverrideContinuous = fixed
                     }
                     continue

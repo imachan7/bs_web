@@ -24,6 +24,7 @@ import { isOpponentSpiritSuppressedDuringSummon, type SummonSuppressionContext }
 import { cardHasFamily, cardIsType, isMagicCard, magicFixedActivationFee, magicMustPayOriginalCost, noReductionGrantFrom, trashFrozen, zoneSpiritEffectsDisabled, deckMillBlockedByRule, hasGlobalConstraint, cardHasTeam, cardMatchesSummonPick, canDiscardHand, timedPlayerRules, cardHasColor, onlyColors, countSymbols, countNexusesWeighted, grantedColorsOf, instanceSymbolUnits, flexibleSymbolUnits, symbolUnitsForInstance, countTrashSymbols, tegamotoFieldSymbols, currentLevel, effectActiveAtLevel, effectSources, hasKeyword, instHasColor, instBaseCost, isVirtualSource, matchesCostFilter, matchesFamilyFilter, noReductionBySummonCost, handReductionVoidFor, opponentFieldColorCount, spiritHasKeyword, grantedSpiritSoulColors, instIsCombined, instMatchesCostFilter, isVanillaCard, battlers, cardNameContains, cardNameIs, cardHasAccel, accelOf, type AccelZone } from "./rules"
 import { countAuraCounter } from "./rules/bp"
 import { countTrashColorSymbols, ownTrashOnlySymbolColor } from "./rules/symbols"
+import { effectResolutionColors, hasHandAbilityFullReduction, selfHandAbilityCostReplace, type HandAbilityKeyword } from "./rules/handAbilityCost"
 
 // コスト修正（kind: "costMod"）の合計を求める。両プレイヤーのフィールド（スピリット＋ネクサス）を
 // 走査し、レベル有効な costMod のうち条件（colorFilter・cardType・side・phaseTurn。すべて省略時は
@@ -696,18 +697,19 @@ export function findAccelFreeGrant(
     return fallback
 }
 
-// accelCostMod の共通条件（cardColor・phaseTurn・heading:"attack"）
+// accelCostMod の共通条件（keyword・cardColor・familyFilter・phaseTurn・heading:"attack"）
 function accelCostModMatches(
     board: Board,
     pid: PlayerId,
     source: CardInstance,
-    effect: Extract<EffectDef, { kind: "accelCostMod" }>,
+    effect: Exclude<Extract<EffectDef, { kind: "accelCostMod" }>, { scope: "self" }>,
     level: number,
     cardData: CardData,
+    keyword: HandAbilityKeyword,
 ): boolean {
-    if (!entryActive(board, pid, source, effect, level)) return false
-    // 色を無いものとして扱っていても、コストの条件は印刷の色で見る（無色化は使用の効果にだけ掛かる）
+    if (effect.keyword !== keyword || !entryActive(board, pid, source, effect, level)) return false
     if (effect.cardColor !== undefined && !cardData.colors.includes(effect.cardColor)) return false
+    if (effect.familyFilter !== undefined && !cardHasFamily(board, pid, cardData, effect.familyFilter)) return false
     if (effect.phaseTurn) {
         if (board.phase !== effect.phaseTurn.phase) return false
         if (effect.phaseTurn.turn === "own" && pid !== board.turnPlayer) return false
@@ -715,29 +717,23 @@ function accelCostModMatches(
     }
     if (effect.heading === "attack") {
         const player = board.players[pid]
-        const battleTargets = source.braveCombined === true
-            ? hostsForWhileCombined(player, source, effect.whileCombined)
-            : [source]
+        const battleTargets = source.braveCombined === true ? hostsForWhileCombined(player, source, effect.whileCombined) : [source]
         if (!battleTargets.some((t) => board.battle?.attackerInstanceId === t.instanceId)) return false
     }
     return true
 }
 
-// 手札の【アクセル】のコストと軽減シンボルの置換（kind:"accelCostMod" mode:"replace"。BS42-X02-2）
-export function accelCostReplace(
-    board: Board,
-    pid: PlayerId,
-    cardData: CardData,
-    zone: AccelZone = "hand",
-): { cost: number; reduction: Color[] } | null {
-    if (zone !== "hand" || accelOf(board, pid, cardData.cardId, zone).length === 0) return null
+// 手札の【アクセル】／【チェンジ】のコストと軽減シンボルの置換（kind:"accelCostMod" mode:"replace"。BS42-X02-2・CB06-006/007/008）
+export function accelCostReplace(board: Board, pid: PlayerId, cardData: CardData, zone: AccelZone = "hand", keyword: HandAbilityKeyword = "accel"): { cost: number; reduction: Color[] } | null {
+    if (zone !== "hand" || (keyword === "accel" && accelOf(board, pid, cardData.cardId, zone).length === 0)) return null
+    const selfReplaced = selfHandAbilityCostReplace(board, pid, cardData, keyword)
+    if (selfReplaced !== null) return selfReplaced
     const player = board.players[pid]
-    const sources = [...battlers(player), ...player.field.combinedBraves, ...nexusInstances(player)]
-    for (const source of sources) {
+    for (const source of [...battlers(player), ...player.field.combinedBraves, ...nexusInstances(player)]) {
         const level = currentLevel(source).level
         for (const effect of card(source.cardId).effects) {
-            if (effect.kind !== "accelCostMod" || effect.mode !== "replace") continue
-            if (!accelCostModMatches(board, pid, source, effect, level, cardData)) continue
+            if (effect.kind !== "accelCostMod" || effect.mode !== "replace" || effect.scope === "self") continue
+            if (!accelCostModMatches(board, pid, source, effect, level, cardData, keyword)) continue
             noteCoverage(effect, "accelCostMod")
             return { cost: effect.cost, reduction: effect.reduction }
         }
@@ -745,18 +741,16 @@ export function accelCostReplace(
     return null
 }
 
-// 手札の【アクセル】の総コスト増減（kind:"accelCostMod" mode:"delta"。BS37-077-2）。
-// heading:"attack" は発生源（合体中はホスト）がアタックしている間だけ有効
-export function accelCostModTotal(board: Board, pid: PlayerId, cardData: CardData, zone: AccelZone = "hand"): number {
-    if (zone !== "hand" || accelOf(board, pid, cardData.cardId, zone).length === 0) return 0
+// 手札の【アクセル】／【チェンジ】の総コスト増減（kind:"accelCostMod" mode:"delta"。BS37-077-2）。
+export function accelCostModTotal(board: Board, pid: PlayerId, cardData: CardData, zone: AccelZone = "hand", keyword: HandAbilityKeyword = "accel"): number {
+    if (zone !== "hand" || (keyword === "accel" && accelOf(board, pid, cardData.cardId, zone).length === 0)) return 0
     const player = board.players[pid]
-    const sources = [...battlers(player), ...player.field.combinedBraves, ...nexusInstances(player)]
     let total = 0
-    for (const source of sources) {
+    for (const source of [...battlers(player), ...player.field.combinedBraves, ...nexusInstances(player)]) {
         const level = currentLevel(source).level
         for (const effect of card(source.cardId).effects) {
             if (effect.kind !== "accelCostMod" || effect.mode !== "delta") continue
-            if (!accelCostModMatches(board, pid, source, effect, level, cardData)) continue
+            if (!accelCostModMatches(board, pid, source, effect, level, cardData, keyword)) continue
             noteCoverage(effect, "accelCostMod")
             total += effect.delta
         }
@@ -824,7 +818,7 @@ function ownColorlessActive(board: Board, pid: PlayerId, cardData: CardData, tar
 // viaBurst：バーストの発動（「使用」ではない。Q17877）から呼ぶとき true。useOnly の継続効果はそこでは働かない
 export function magicEffectiveColors(board: Board, pid: PlayerId, cardData: CardData, viaBurst?: true): Color[] {
     if (!isMagicCard(cardData, "hand", board, pid)) return cardData.colors
-    if (!viaBurst && cardData.effects.some((e) => e.kind === "magic" && e.colorless)) return []
+    if (effectResolutionColors(cardData, !viaBurst && cardData.effects.some((e) => e.kind === "magic" && e.colorless) ? true : undefined).length === 0) return []
     return ownColorlessActive(board, pid, cardData, "magic", viaBurst) ? [] : cardData.colors
 }
 
@@ -1466,7 +1460,7 @@ function hasTrashSymbolReduction(board: Board, pid: PlayerId, cardData: CardData
 // kind:"symbolWhenSummoning"（26系RDB01-030「自分がコスト7以上で【イエローライズ】を持つスピリットカードを召喚する時、
 // このスピリットに黄シンボル1つを追加する」）。召喚するカードによって変わるので、盤面のシンボルでなく軽減計算で足す
 // 召喚するカードに対して有効な symbolWhenSummoning エントリ（件数は count×追加先の数）
-function activeSummoningSymbolEffects(board: Board, pid: PlayerId, cardData: CardData, fromHand = true): {
+function activeSummoningSymbolEffects(board: Board, pid: PlayerId, cardData: CardData, fromHand = true, mode: "summon" | "change" = "summon"): {
     bonuses: { color: Color | "ultimate" | "summoned" | Color[]; n: number }[]
     extraUnits: SymbolMark[][]
     excludeIds: Set<string>
@@ -1484,10 +1478,12 @@ function activeSummoningSymbolEffects(board: Board, pid: PlayerId, cardData: Car
         }
         return false
     })
+    const forSummonArg: boolean | "change" = mode === "change" ? "change" : true
     for (const source of effectSources(board, pid)) {
         const level = currentLevel(source).level
         for (const effect of card(source.cardId).effects) {
             if (effect.kind !== "symbolWhenSummoning") continue
+            if (!effect.on.includes(mode)) continue
             if (suppressMax !== undefined && instKind(source) === "spirit" && instBaseCost(source) <= suppressMax) continue
             if (!entryActive(board, pid, source, effect, level)) continue
             if (effect.fromHandOnly && !fromHand) continue
@@ -1500,10 +1496,10 @@ function activeSummoningSymbolEffects(board: Board, pid: PlayerId, cardData: Car
             if (effect.opponentSpiritVanishedThisTurn && board.spiritVanishedThisTurn?.[pid === "p1" ? "p2" : "p1"] !== true) continue
             noteCoverage(effect, "symbolWhenSummoning")
             if (effect.mode === "alsoColors") {
-                // 自身のシンボルを指定色としても扱う（総数は増えない。BS42-081-1）
+                // 自身のシンボルを指定色としても扱う（総数は増えない。BS42-081-1・CB06-075-1）
                 excludeIds.add(source.instanceId)
                 const extra: SymbolMark[] = effect.color === "summoned" ? [...cardData.colors] : Array.isArray(effect.color) ? effect.color : [effect.color]
-                for (const unit of symbolUnitsForInstance(source, true, cardData)) {
+                for (const unit of symbolUnitsForInstance(source, forSummonArg, cardData)) {
                     extraUnits.push([...new Set([...unit, ...extra])])
                 }
                 continue
@@ -1529,7 +1525,7 @@ function activeSummoningSymbolEffects(board: Board, pid: PlayerId, cardData: Car
     }
     // 付与された【スピリットソウル】（keywordGrant keyword:"spiritSoul"。P16-13）：アルティメット召喚時だけ、
     // 付与先スピリット1体につき色ごとにシンボル1つ。無効化（suppressSpiritSoul）は付与先のコストで見る
-    if (cardData.type === "ultimate") {
+    if (mode === "summon" && cardData.type === "ultimate") {
         for (const inst of board.players[pid].field.spirits) {
             if (suppressMax !== undefined && instBaseCost(inst) <= suppressMax) continue
             for (const color of grantedSpiritSoulColors(board, pid, inst)) {
@@ -1765,8 +1761,8 @@ export function isOriginalSummonCost(
     return true
 }
 
-// 【アクセル】など手札からコストを払って使う効果の実効コスト（Q1001・Q1005）。
-// 手札のカードのコストや軽減を変える効果は掛けず、場の自分のシンボルだけで軽減する
+// 【アクセル】・【チェンジ】など手札からコストを払って使う効果の実効コスト（Q1001・Q1005・FCB06-1/5）。
+// 手札のカードのコストや軽減を変える効果は掛けず、場の自分のシンボルと該当キーワード向け効果だけで計算する
 export function handAbilityEffectiveCost(
     board: Board,
     pid: PlayerId,
@@ -1774,23 +1770,26 @@ export function handAbilityEffectiveCost(
     reduction: SymbolMark[],
     cardData: CardData,
     zone: AccelZone = "hand",
+    keyword: HandAbilityKeyword = "accel",
 ): number {
-    if (findAccelFreeGrant(board, pid, cardData, zone) !== null) return 0
-    const replaced = accelCostReplace(board, pid, cardData, zone)
+    if (keyword === "accel" && findAccelFreeGrant(board, pid, cardData, zone) !== null) return 0
+    const replaced = accelCostReplace(board, pid, cardData, zone, keyword)
     if (replaced !== null) {
         pay = replaced.cost
         reduction = replaced.reduction
     }
-    // 総コスト決定段の増減（accelCostMod）は軽減シンボルの前に反映する（BS37-077-2）
-    pay = Math.max(0, pay + accelCostModTotal(board, pid, cardData, zone))
+    pay = Math.max(0, pay + accelCostModTotal(board, pid, cardData, zone, keyword))
     if (reduction.length === 0) return Math.max(0, pay)
-    const units: SymbolMark[][] = [...flexibleSymbolUnits(board.players[pid], true, cardData)]
+    if (hasHandAbilityFullReduction(board, pid, cardData, zone, keyword, accelCostModMatches)) return Math.max(0, pay - reduction.length)
+    const forSummon: boolean | "change" = keyword === "change" ? "change" : true
+    const symFx = keyword === "change" ? activeSummoningSymbolEffects(board, pid, cardData, zone === "hand", "change") : null
+    const excludeIds = symFx && symFx.excludeIds.size > 0 ? symFx.excludeIds : undefined
+    const bonusOf = (c: SymbolMark): number => symFx ? symFx.bonuses.reduce((n, e) => (e.color === c ? n + e.n : n), 0) : 0
+    const units: SymbolMark[][] = [...flexibleSymbolUnits(board.players[pid], forSummon, cardData, excludeIds), ...(symFx?.extraUnits ?? []), ...(symFx ? summonedColorUnitsFrom(symFx.bonuses, cardData) : [])]
     for (const color of new Set(reduction)) {
-        const avail = countSymbols(board.players[pid], [color], true, true, cardData)
-        for (let i = avail; i > 0; i--) units.push([color])
+        for (let i = countSymbols(board.players[pid], [color], forSummon, true, cardData, excludeIds) + bonusOf(color); i > 0; i--) units.push([color])
     }
-    const matched = maxReductionMatch(reduction, () => [], units)
-    return Math.max(0, pay - matched)
+    return Math.max(0, pay - maxReductionMatch(reduction, () => [], units))
 }
 
 // 召喚する時点のカードのコスト（軽減シンボルを当てる前の総コスト。effectiveCost の totalCost と同じ段）。

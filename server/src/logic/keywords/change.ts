@@ -2,11 +2,14 @@
 // 【アクセル】とは別枠（CB04 Q13063）：手元には置かず、本文と派生効果を解決し終えた後に
 // 破棄するか条件に合う自分のスピリットと回復状態で入れ替える。
 import { handAbilityEffectiveCost } from "../../../../shared/cost"
+import { effectResolutionColors } from "../../../../shared/rules/handAbilityCost"
 import { noteCoverage } from "../../../../shared/coverage"
 import { handCardBanned, zoneSpiritEffectsDisabled } from "../../../../shared/rules"
 import { matchesPick } from "../../../../shared/rules/cardPick"
+import { entryActive } from "../../../../shared/rules/effectStop"
 import { changeSwapCandidates } from "../../../../shared/rules/handSwap"
-import { isChangeEntry } from "../../../../shared/rules/targetFilter"
+import { currentLevel, instColors, instKind } from "../../../../shared/rules/level"
+import { isChangeEntry, matchesTarget } from "../../../../shared/rules/targetFilter"
 import { unknownCondition } from "../../../../shared/unknownCondition"
 import type { CardInstance, EffectAction, EffectDef, GameState, PaySource, PlayerId, ResolvedTargetFilter } from "../../type"
 import type { ChangeSwapMode, UseChangeFreeAction } from "../../types/effectActionChange"
@@ -17,6 +20,7 @@ import { getCard, log, pushResumeFrames, suspend } from "../GameState"
 import { queueHandReduced } from "../fieldEventTriggers"
 import { swapCardWithFieldSpirit } from "../handSwap"
 import { beginMagicUse, finishMagicUseOrDefer, redirectMagicInUse } from "../magic/inUse"
+import { requestActivationConfirm } from "../targeting"
 
 export interface ChangeUseMode {
     from: "hand" | "revealed"
@@ -35,11 +39,98 @@ export interface ChangeUseInput {
     passFlash?: ((state: GameState, pid: PlayerId) => void) | undefined
 }
 
+function activeSwapOutTrigger(state: GameState, pid: PlayerId, target: CardInstance): Extract<EffectDef, { kind: "onChangeSwapOut" }> | undefined {
+    const level = currentLevel(target).level
+    for (const eff of getCard(target.cardId).effects) {
+        if (eff.kind !== "onChangeSwapOut") continue
+        if (!entryActive(state, pid, target, eff, level)) continue
+        if (eff.phaseTurn) {
+            if (state.phase !== eff.phaseTurn.phase) continue
+            if (eff.phaseTurn.turn === "own" && pid !== state.turnPlayer) continue
+            if (eff.phaseTurn.turn === "opponent" && pid === state.turnPlayer) continue
+        }
+        return eff
+    }
+    return undefined
+}
+
+function performChangeSwap(
+    state: GameState,
+    pid: PlayerId,
+    cardId: string,
+    swap: { filter: ResolvedTargetFilter; state: "refreshed" },
+    afterSwap: { replacedFilter: ResolvedTargetFilter; action: EffectAction } | undefined,
+    swapMode: ChangeSwapMode,
+    magicUseId: string,
+    target: CardInstance,
+    swapOutDecided: boolean,
+): void {
+    const player = state.players[pid]
+    const card = getCard(cardId)
+    // FCB06-21（CB06-X05）：入れ替えられるスピリット自身の onChangeSwapOut（入れ替え直前。置いたコアは入れ替え先へ引き継がれる）
+    if (!swapOutDecided) {
+        const swapOut = activeSwapOutTrigger(state, pid, target)
+        if (swapOut !== undefined) {
+            noteCoverage(swapOut, "onChangeSwapOut")
+            const resumeAction: EffectAction = {
+                type: "changeSwapInternal",
+                cardId,
+                swap,
+                ...(afterSwap !== undefined ? { afterSwap } : {}),
+                swapMode,
+                magicUseId,
+                decided: true,
+                targetInstanceId: target.instanceId,
+                swapOutDecided: true,
+            }
+            if (state.interactiveTargets && swapOut.optional) {
+                pushResumeFrames(state, [{ kind: "action", selfInstanceId: null, actorPid: pid, action: resumeAction }])
+                requestActivationConfirm(
+                    state,
+                    pid,
+                    `${getCard(target.cardId).name}の効果を発動しますか？`,
+                    swapOut.action,
+                    target,
+                    undefined,
+                    {
+                        sourceColors: instColors(target),
+                        sourceType: instKind(target),
+                        sourceCardId: target.cardId,
+                        sourceInstanceId: target.instanceId,
+                    },
+                )
+                return
+            }
+            resolveAction(state, pid, target, swapOut.action, undefined, instColors(target), instKind(target), undefined, undefined, target.cardId)
+            if (state.pendingChoice) {
+                pushResumeFrames(state, [{ kind: "action", selfInstanceId: null, actorPid: pid, action: resumeAction }])
+                return
+            }
+            if (state.winner) return
+        }
+    }
+    // 入れ替え直前の状態で afterSwap.replacedFilter を判定する（入れ替え後の盤面は読まない。FCB06-2）
+    const afterSwapMatches = afterSwap !== undefined && matchesTarget(state, pid, target, afterSwap.replacedFilter)
+    redirectMagicInUse(state, pid, cardId, "field", target.instanceId)
+    const { oldCardId } = swapCardWithFieldSpirit(state, pid, cardId, target, swap.state, "hand")
+    log(
+        state,
+        `${player.name}は${card.name}を${getCard(oldCardId).name}と回復状態で入れ替え、${getCard(oldCardId).name}を手札に戻した。`,
+    )
+    if (afterSwapMatches && afterSwap !== undefined && !state.winner) {
+        const entry = changeEntryOf(cardId)
+        const srcColors = effectResolutionColors(card, entry?.colorless)
+        const srcType = entry?.asSpiritEffect ? "spirit" : card.type
+        resolveAction(state, pid, target, afterSwap.action, undefined, srcColors, srcType, undefined, undefined, cardId)
+    }
+}
+
 function resolveChangeSwap(
     state: GameState,
     pid: PlayerId,
     cardId: string,
     swap: { filter: ResolvedTargetFilter; state: "refreshed" },
+    afterSwap: { replacedFilter: ResolvedTargetFilter; action: EffectAction } | undefined,
     swapMode: ChangeSwapMode,
     magicUseId: string,
 ): void {
@@ -68,19 +159,13 @@ function resolveChangeSwap(
             optional: true,
             skipLabel: "破棄する",
             resolveOnSkip: true,
-            action: { type: "changeSwapInternal", cardId, swap, swapMode, magicUseId, decided: true },
+            action: { type: "changeSwapInternal", cardId, swap, ...(afterSwap !== undefined ? { afterSwap } : {}), swapMode, magicUseId, decided: true },
             selfInstanceId: null,
             sourceCardId: cardId,
         })
         return
     }
-    const target = candidates[0]!
-    redirectMagicInUse(state, pid, cardId, "field", target.instanceId)
-    const { oldCardId } = swapCardWithFieldSpirit(state, pid, cardId, target, swap.state, "hand")
-    log(
-        state,
-        `${player.name}は${card.name}を${getCard(oldCardId).name}と回復状態で入れ替え、${getCard(oldCardId).name}を手札に戻した。`,
-    )
+    performChangeSwap(state, pid, cardId, swap, afterSwap, swapMode, magicUseId, candidates[0]!, false)
 }
 
 // 本文が pay（または pay を含む chooseActionMode）のとき、入れ替え（とその前の settleDerived）を
@@ -126,7 +211,7 @@ export function runChangeUse(
 
     let costText: string
     if (mode.pay === "printed") {
-        const cost = handAbilityEffectiveCost(state, pid, effect.cost.pay, effect.cost.reduction, card)
+        const cost = handAbilityEffectiveCost(state, pid, effect.cost.pay, effect.cost.reduction, card, mode.from === "hand" ? "hand" : "revealed", "change")
         payCostWithSoul(state, pid, cost, input.paySources, 0, input.paySoulCoreFromReserve)
         costText = `使用した。（コスト${cost}）`
     } else if (mode.pay === "free") {
@@ -151,14 +236,22 @@ export function runChangeUse(
     const magicUseId = beginMagicUse(state, pid, cardId)
     log(state, `${player.name}は${mode.from === "hand" ? "手札の" : "オープンした"}${card.name}の【チェンジ】を${costText}`)
 
+    const srcColors = effectResolutionColors(card, effect.colorless)
     const srcType = effect.asSpiritEffect ? "spirit" : card.type
     // 別の効果の中で使ったとき（useChangeFree）は、入れ替えの前に本文の派生効果をここで解決する。
     // 効果の外で使ったときは、本文の resolveAction の出口が受け持つ
     const outerEffectId = heldEffectId(state)
-    const swapAction: EffectAction = { type: "changeSwapInternal", cardId, swap: effect.action.swap, swapMode: mode.swapMode, magicUseId }
+    const swapAction: EffectAction = {
+        type: "changeSwapInternal",
+        cardId,
+        swap: effect.action.swap,
+        ...(effect.action.afterSwap !== undefined ? { afterSwap: effect.action.afterSwap } : {}),
+        swapMode: mode.swapMode,
+        magicUseId,
+    }
     const wrapped = wrapChangeBodyWithSwap(effect.action.then, [{ type: "settleDerived" }, swapAction])
     if (wrapped !== null) {
-        resolveAction(state, pid, null, wrapped, undefined, card.colors, srcType, undefined, undefined, cardId)
+        resolveAction(state, pid, null, wrapped, undefined, srcColors, srcType, undefined, undefined, cardId)
         finishMagicUseOrDefer(state, magicUseId)
     } else {
         resolveAction(
@@ -167,7 +260,7 @@ export function runChangeUse(
             null,
             effect.action.then,
             undefined,
-            card.colors,
+            srcColors,
             srcType,
             undefined,
             undefined,
@@ -189,7 +282,7 @@ export function runChangeUse(
                 },
             ])
         } else if (!state.winner) {
-            resolveChangeSwap(state, pid, cardId, effect.action.swap, mode.swapMode, magicUseId)
+            resolveChangeSwap(state, pid, cardId, effect.action.swap, effect.action.afterSwap, mode.swapMode, magicUseId)
         }
         finishMagicUseOrDefer(state, magicUseId)
     }
@@ -207,26 +300,22 @@ const changeSwapInternalHandler: ActionHandler<"changeSwapInternal"> = (ctx, act
     const { state, owner, targetInstanceId } = ctx
     if (state.winner) return
     if (action.decided !== true) {
-        resolveChangeSwap(state, owner, action.cardId, action.swap, action.swapMode, action.magicUseId)
+        resolveChangeSwap(state, owner, action.cardId, action.swap, action.afterSwap, action.swapMode, action.magicUseId)
         return
     }
     const player = state.players[owner]
     const card = getCard(action.cardId)
-    if (targetInstanceId === undefined) {
+    const chosenId = action.targetInstanceId ?? targetInstanceId
+    if (chosenId === undefined) {
         log(state, `${player.name}は${card.name}を破棄した。`)
         return
     }
-    const target = player.field.spirits.find((s) => s.instanceId === targetInstanceId)
+    const target = player.field.spirits.find((s) => s.instanceId === chosenId)
     if (!target) {
         log(state, `${player.name}は入れ替えるスピリットがいないため${card.name}を破棄した。`)
         return
     }
-    redirectMagicInUse(state, owner, action.cardId, "field", target.instanceId)
-    const { oldCardId } = swapCardWithFieldSpirit(state, owner, action.cardId, target, action.swap.state, "hand")
-    log(
-        state,
-        `${player.name}は${card.name}を${getCard(oldCardId).name}と回復状態で入れ替え、${getCard(oldCardId).name}を手札に戻した。`,
-    )
+    performChangeSwap(state, owner, action.cardId, action.swap, action.afterSwap, action.swapMode, action.magicUseId, target, action.swapOutDecided === true)
 }
 
 const changeEntryOf = (cardId: string): HandActivatedDef | undefined =>

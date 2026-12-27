@@ -100,6 +100,7 @@
       {
         "id": "CB01-002-e3",
         "kind": "symbolWhenSummoning",
+        "on": ["summon"],
         "levels": [
           1,
           2

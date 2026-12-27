@@ -962,6 +962,27 @@ console.log("=== 31. ブロック時の付与と、「ブロックされない�
     assert(blocked("CB06-063", attachAll(1)), "CB06-063 シンボルが5つ未満ならブロックできる")
 }
 
+console.log("=== 32. コアを取る体数（書き方の間違いで効いていなかった欄） ===")
+{
+    // 「相手のスピリットすべてのコア2個ずつ」（CB06-X02）は、2体いれば4個
+    const s = setup({ phase: "main", p1Reserve: 20 })
+    addSpirit(s, "p1", D_KAMEN_C4, 1)
+    const a = addSpirit(s, "p2", D_OPP_C8, 5)
+    const b = addSpirit(s, "p2", D_OPP_C8, 5)
+    s.players.p1.hand = ["CB06-X02"]
+    act(s, "p1", { type: "useHandAbility", handIndex: 0, effectId: "CB06-X02-e1" })
+    assert(a.cores === 3 && b.cores === 3, `CB06-X02 すべてから2個ずつ（残り${a.cores}・${b.cores}）`)
+    // 「相手のスピリットのコア2個」（CB06-077）は、1個ずつ別の2体からも取れる
+    const t = setup({ phase: "main", p1Reserve: 20, interactive: true })
+    const c = addSpirit(t, "p2", D_OPP_C8, 5)
+    const d = addSpirit(t, "p2", D_OPP_C8, 5)
+    t.players.p1.hand = ["CB06-077"]
+    act(t, "p1", { type: "castMagic", handIndex: 0, timing: "flash" })
+    act(t, "p1", { type: "resolveChoice", instanceId: c.instanceId })
+    act(t, "p1", { type: "resolveChoice", instanceId: d.instanceId })
+    assert(c.cores === 4 && d.cores === 4, `CB06-077 2体から1個ずつ取れる（残り${c.cores}・${d.cores}）`)
+}
+
 console.log("=== 29. CB06-X04 ===")
 {
     const s = setup({ phase: "attack", soulCore: true })
