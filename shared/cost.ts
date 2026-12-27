@@ -918,7 +918,7 @@ function costModSetConditionMet(
     } else if ("deckCount" in cond) {
         const n = deckCountOf(board.players[cond.deckCount.whose === "own" ? pid : pid === "p1" ? "p2" : "p1"])
         return (cond.deckCount.atMost === undefined || n <= cond.deckCount.atMost) && (cond.deckCount.atLeast === undefined || n >= cond.deckCount.atLeast)
-    }
+    } else if ("ownFieldMagics" in cond) return board.players[pid].field.magics.some((m) => cardMatchesSummonPick(card(m.cardId), cond.ownFieldMagics, board, pid))
     const _exhaustive: never = cond
     return unknownCondition("costMod set", _exhaustive)
 }
@@ -1455,9 +1455,10 @@ function activeSummoningSymbolEffects(board: Board, pid: PlayerId, cardData: Car
             if (effect.ownMainStepOnly && (board.phase !== "main" || board.turnPlayer !== pid)) continue
             if (effect.team !== undefined && !cardHasTeam(cardData, effect.team)) continue
             if (effect.minCost !== undefined && cardData.cost < effect.minCost) continue
-            // pick.cardType を書かないエントリは従来どおりスピリットだけ（ブレイヴ・アルティメットへ効かせるには cardType を明示する）
-            if (cardData.type !== "spirit" && !(effect.pick?.cardType !== undefined)) continue
-            if (effect.pick && !cardMatchesSummonPick(cardData, effect.pick, board, pid)) continue
+            // pick.cardType を書かないエントリは従来どおりスピリットだけ（ブレイヴ・アルティメットへ効かせるには cardType を明示する。changePick 指定の【チェンジ】使用時はカード種別を問わない）
+            const activePick = mode === "change" && effect.changePick !== undefined ? effect.changePick : effect.pick
+            if (cardData.type !== "spirit" && !(activePick?.cardType !== undefined) && !(mode === "change" && effect.changePick !== undefined)) continue
+            if (activePick && !cardMatchesSummonPick(cardData, activePick, board, pid)) continue
             if (effect.opponentSpiritVanishedThisTurn && board.spiritVanishedThisTurn?.[pid === "p1" ? "p2" : "p1"] !== true) continue
             noteCoverage(effect, "symbolWhenSummoning")
             if (effect.mode === "alsoColors") {
@@ -1485,7 +1486,7 @@ function activeSummoningSymbolEffects(board: Board, pid: PlayerId, cardData: Car
                 : board.players[pid].field.spirits.filter((s) =>
                     (toCost === undefined || instMatchesCostFilter(s, { in: [toCost] })) &&
                     (toFamily === undefined || matchesFamilyFilter(board, pid, s, toFamily))).length
-            bonuses.push({ color: effect.color, n: (effect.count ?? 1) * targets })
+            for (const c of effect.addColors ?? [effect.color]) bonuses.push({ color: c, n: (effect.count ?? 1) * targets })
         }
     }
     // 付与された【スピリットソウル】（keywordGrant keyword:"spiritSoul"。P16-13）：アルティメット召喚時だけ、
@@ -1748,12 +1749,9 @@ export function handAbilityEffectiveCost(
     if (hasHandAbilityFullReduction(board, pid, cardData, zone, keyword, accelCostModMatches)) return Math.max(0, pay - reduction.length)
     const forSummon: boolean | "change" = keyword === "change" ? "change" : true
     const symFx = keyword === "change" ? activeSummoningSymbolEffects(board, pid, cardData, zone === "hand", "change") : null
-    const excludeIds = symFx && symFx.excludeIds.size > 0 ? symFx.excludeIds : undefined
-    const bonusOf = (c: SymbolMark): number => symFx ? symFx.bonuses.reduce((n, e) => (e.color === c ? n + e.n : n), 0) : 0
-    const units: SymbolMark[][] = [...flexibleSymbolUnits(board.players[pid], forSummon, cardData, excludeIds), ...(symFx?.extraUnits ?? []), ...(symFx ? summonedColorUnitsFrom(symFx.bonuses, cardData) : [])]
-    for (const color of new Set(reduction)) {
-        for (let i = countSymbols(board.players[pid], [color], forSummon, true, cardData, excludeIds) + bonusOf(color); i > 0; i--) units.push([color])
-    }
+    const ex = symFx && symFx.excludeIds.size > 0 ? symFx.excludeIds : undefined
+    const units: SymbolMark[][] = [...flexibleSymbolUnits(board.players[pid], forSummon, cardData, ex), ...(symFx?.extraUnits ?? []), ...(symFx ? summonedColorUnitsFrom(symFx.bonuses, cardData) : [])]
+    for (const color of new Set(reduction)) for (let i = countSymbols(board.players[pid], [color], forSummon, true, cardData, ex) + (symFx ? symFx.bonuses.reduce((n, e) => (e.color === color ? n + e.n : n), 0) : 0); i > 0; i--) units.push([color])
     return Math.max(0, pay - maxReductionMatch(reduction, () => [], units))
 }
 
