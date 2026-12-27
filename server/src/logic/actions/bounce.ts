@@ -62,21 +62,21 @@ export function returnToHandCandidateCountForPay(
     return pickEnemyCandidates(state, opp, Infinity, matches, srcColors, srcType, "bounce", filter).length
 }
 
-// pay の判定表（return の to:"deckTop"／"deckBottom"）が使う候補数
+// pay の判定表（return の to:"deckTop"／"deckBottom"／"deckTopOrBottom"）が使う候補数
 export function returnToDeckTopCandidateCountForPay(
     state: GameState,
     owner: PlayerId,
     selfInstanceId: string | undefined,
-    action: Extract<EffectAction, { type: "return"; to: "deckTop" | "deckBottom" }>,
+    action: Extract<EffectAction, { type: "return"; to: "deckTop" | "deckBottom" | "deckTopOrBottom" }>,
     srcColors: Color[] | undefined,
     srcType: CardType | undefined,
 ): number {
     const opp = opponentOf(owner)
     const filter = (action.filter ?? {}) as unknown as ResolvedTargetFilter
-    if (action.side === "own") return ownSideBounceCandidates(state, owner, selfInstanceId, filter, "deckTop").length
+    if ("side" in action && action.side === "own") return ownSideBounceCandidates(state, owner, selfInstanceId, filter, "deckTop").length
     const matches = (s: CardInstance) => matchesTarget(state, opp, s, filter, selfInstanceId)
     // filter を渡さないと kinds:["ultimate"] が候補から落ちる（BS30-050-2）
-    return action.anySide
+    return "anySide" in action && action.anySide
         ? pickAnySideCandidates(state, owner, matches, srcColors, srcType, "bounce", filter).length
         : pickEnemyCandidates(state, opp, Infinity, matches, srcColors, srcType, "bounce", filter).length
 }
@@ -324,6 +324,12 @@ const returnToHandHandler = (ctx: ActionCtx, action: HandReturn): void => {
 
 const returnToHandBody = (ctx: ActionCtx, action: HandReturn, deferFlush: boolean): void => {
     const { state, owner, opp, self, sourceName, srcColors, srcType, destroyContext, targetInstanceId, chosenOption, chosenCardIndex } = ctx
+        // 自分のネクサス自身を手札に戻すコスト（CB06-071）
+        if (action.target === "self" && self && !isTrashWaiting(self) && state.players[owner].field.nexuses.some((n) => n.instanceId === self.instanceId)) {
+            returnNexusToHand(state, owner, self.instanceId)
+            recordMoved(state, [self.cardId])
+            return
+        }
         // target:"self" の入口は2つ。破壊待機中・場にいない個体は破壊時の誘発（returnDestroyedSelfToHand）、
         // 場に健在な個体は pay のコスト（returnOwnAsCost）。データ側のどちらも onDestroy でしか使われないので状態で見分ける
         if (action.target === "self" && (isTrashWaiting(self) || !self || !battlers(state.players[owner]).some((s) => s.instanceId === self.instanceId))) {
@@ -1752,17 +1758,149 @@ const pickBounceCoresToTrashSoulHandler: ActionHandler<"pickBounceCoresToTrashSo
     moveReturned(ctx.state, action.event, action.order)
 }
 
+// 対象を数だけ同時に選び、1体ごとにデッキの上か下かを効果の持ち主が決めてから同時に戻す（CB06-063）
+const returnToDeckTopOrBottomHandler = (
+    ctx: ActionCtx,
+    action: Extract<EffectAction, { type: "return"; to: "deckTopOrBottom" }>,
+): void => {
+    const { state, owner, opp, self, sourceName, srcColors, srcType, chosenOption } = ctx
+    let ids: string[]
+    let dests: ("deckTop" | "deckBottom")[]
+    if (action.deckDestIds !== undefined) {
+        ids = action.deckDestIds
+        dests = [...(action.deckDests ?? [])]
+        if (chosenOption !== undefined) {
+            dests.push(chosenOption === "デッキの上に戻す" ? "deckTop" : "deckBottom")
+        }
+    } else {
+        const rawCount =
+            action.countCounter !== undefined
+                ? countedAmount(state, owner, self, action.count ?? 1, action.countCounter, srcType)
+                : (action.count ?? 1)
+        if (rawCount <= 0) {
+            if (action.upTo === true) recordMoved(state, [])
+            log(state, `${sourceName}のデッキ戻し：対象がいなかった。`)
+            return
+        }
+        const poolFilter = normalizeFilter(ctx, action)
+        if (poolFilter === SELF_REQUIRED) return
+        const pool = pickEnemyCandidates(
+            state,
+            opp,
+            Infinity,
+            (s) =>
+                matchesTarget(state, opp, s, poolFilter, self?.instanceId) &&
+                (bounceDenial(state, opp, s, "deckTop", false) === null || bounceDenial(state, opp, s, "deckBottom", false) === null),
+            srcColors,
+            srcType,
+            "bounce",
+            poolFilter,
+        )
+        const count = Math.min(rawCount, pool.length)
+        let pickedIds: string[] | null
+        if (state.interactiveTargets) {
+            pickedIds = pickTargets(ctx, action, {
+                candidates: pool.map((sp) => sp.instanceId),
+                count,
+                upTo: action.upTo === true,
+                prompt: `${sourceName}のデッキ戻し：対象を選んでください`,
+                verb: "デッキの上か下に戻す",
+                ordered: true,
+            })
+            if (pickedIds === null) return
+        } else {
+            const poolIds = new Set(pool.map((s) => s.instanceId))
+            pickedIds = []
+            for (let i = 0; i < count; i++) {
+                const fresh = (s: CardInstance) => poolIds.has(s.instanceId) && !pickedIds!.includes(s.instanceId)
+                const t = pickEnemyByBp(state, opp, Infinity, fresh, srcColors, srcType, "bounce", poolFilter)
+                if (!t) break
+                pickedIds.push(t.instanceId)
+            }
+        }
+        if (pickedIds.length === 0) {
+            if (action.upTo === true) recordMoved(state, [])
+            log(state, `${sourceName}のデッキ戻し：対象がいなかった。`)
+            return
+        }
+        const passed = gatePickedTargets(
+            ctx,
+            action,
+            pickedIds,
+            pool.map((sp) => sp.instanceId),
+            (id) => findSpiritAny(state, id) ?? undefined,
+            attemptOf(ctx, "bounce", "targeted"),
+            (inst, r) => log(state, `${getCard(inst.cardId).name}は${sourceName}の効果を受けなかった（${r.label}）。`),
+            (pid) => pid === owner,
+        )
+        if (passed === null) return
+        if (passed.length === 0) {
+            recordMoved(state, [])
+            return
+        }
+        ids = passed
+        dests = []
+    }
+    while (dests.length < ids.length) {
+        const id = ids[dests.length]!
+        const found = findSpiritAny(state, id)
+        if (!found) {
+            dests.push("deckBottom")
+            continue
+        }
+        const topOk = bounceDenial(state, found.pid, found.inst, "deckTop", false) === null
+        const botOk = bounceDenial(state, found.pid, found.inst, "deckBottom", false) === null
+        if (topOk && !botOk) {
+            dests.push("deckTop")
+            continue
+        }
+        if (!topOk && botOk) {
+            dests.push("deckBottom")
+            continue
+        }
+        if (!state.interactiveTargets) {
+            dests.push("deckTop")
+            continue
+        }
+        const { choosing: _ch, chosenIds: _ci, picked: _pk, ...cleanAction } = action
+        requestChoice(
+            state,
+            owner,
+            `${sourceName}：${getCard(found.inst.cardId).name}をどちらに戻しますか`,
+            [],
+            false,
+            { ...cleanAction, deckDestIds: ids, deckDests: dests },
+            self,
+            "option",
+            ["デッキの上に戻す", "デッキの下に戻す"],
+        )
+        return
+    }
+    const moved: string[] = []
+    for (let i = 0; i < ids.length; i++) {
+        const found = findSpiritAny(state, ids[i]!)
+        if (!found) continue
+        if (markBounce(state, found.pid, found.inst, dests[i]!, sourceName)) {
+            moved.push(found.inst.cardId)
+        }
+    }
+    flushBounces(state, ids)
+    recordMoved(state, moved)
+}
+
 const handlers = {
     return: (ctx, action) =>
         action.to === "hand"
             ? withBounceBraveCantRemain(action.braveCantRemain === true, () => returnToHandHandler(ctx, action))
             : action.to === "deckTop"
               ? withBounceBraveCantRemain(action.braveCantRemain === true, () => returnToDeckTopHandler(ctx, action))
-              : action.to === "tegamoto"
-                ? action.target === "self"
-                    ? returnSelfToTegamoto(ctx)
-                    : returnToTegamotoHandler(ctx, action)
-                : returnToDeckBottomHandler(ctx, action),
+              : action.to === "deckTopOrBottom"
+                ? returnToDeckTopOrBottomHandler(ctx, action)
+                : action.to === "tegamoto"
+                  ? action.target === "self"
+                      ? returnSelfToTegamoto(ctx)
+                      : returnToTegamotoHandler(ctx, action)
+                  : returnToDeckBottomHandler(ctx, action),
     returnEach: returnEachHandler,
     returnToHandEachHeavyArmorColor: returnToHandEachHeavyArmorColorHandler,
     returnToBurst: returnToBurstHandler,

@@ -21,7 +21,7 @@ export function reverseHit(a: EffectAction): EffectAction {
             return { ...rest, side: "own" }
         }
         case "return":
-            if (a.to === "tegamoto") return a
+            if (a.to === "tegamoto" || a.to === "deckTopOrBottom") return a
             return a.side === undefined ? { ...a, side: "own" } : a
         case "discard":
             return a.side === "opponent" ? { ...a, side: "own" } : a

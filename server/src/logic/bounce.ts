@@ -98,7 +98,7 @@ export function markBounce(state: GameState, ownerPid: PlayerId, inst: CardInsta
     if (to !== "burst" && srcPid !== undefined && srcPid !== ownerPid && reviveOnReturnToHand(state, ownerPid, inst, to)) {
         dest = "hand"
     }
-    inst.waiting = { kind: "return", event: inst.instanceId, to: dest, ...(srcPid !== undefined && srcPid !== ownerPid ? { byOpponent: true as const } : {}), ...(state.currentEffectSource?.burst === true && srcPid !== undefined && srcPid !== ownerPid ? { byOpponentBurst: true as const } : {}), ...(srcPid !== undefined ? { sourcePid: srcPid } : {}), ...(state.currentEffectSource?.type !== undefined ? { sourceType: state.currentEffectSource.type } : {}), ...(state.currentEffectSource?.extraSourceTypes !== undefined ? { extraSourceTypes: state.currentEffectSource.extraSourceTypes } : {}), ...(state.currentEffectSource?.cardId !== undefined ? { sourceCardId: state.currentEffectSource.cardId } : {}), ...(state.currentEffectSource?.effectDefId !== undefined ? { sourceEffectDefId: state.currentEffectSource.effectDefId } : {}), ...(bounceBraveCantRemain ? { braveCantRemain: true as const } : {}), ...(orderOpts?.coresToTrash !== undefined ? { coresToTrash: orderOpts.coresToTrash } : {}), ...(redirected ? { bounceRedirect: true as const, bounceOrderChooser: srcPid ?? ownerPid } : {}), ...(orderOpts?.orderAfterTriggers ? { orderAfterTriggers: true as const } : {}), ...(orderOpts?.orderChooser !== undefined ? { orderChooser: orderOpts.orderChooser } : {}), ...(orderOpts?.skipDeckOrderPick ? { skipDeckOrderPick: true as const } : {}) }
+    inst.waiting = { kind: "return", event: inst.instanceId, to: dest, ...(srcPid !== undefined && srcPid !== ownerPid ? { byOpponent: true as const } : {}), ...(state.currentEffectSource?.burst === true && srcPid !== undefined && srcPid !== ownerPid ? { byOpponentBurst: true as const } : {}), ...(srcPid !== undefined ? { sourcePid: srcPid } : {}), ...(state.currentEffectSource?.type !== undefined ? { sourceType: state.currentEffectSource.type } : {}), ...(state.currentEffectSource?.extraSourceTypes !== undefined ? { extraSourceTypes: state.currentEffectSource.extraSourceTypes } : {}), ...(state.currentEffectSource?.instanceId !== undefined ? { sourceInstanceId: state.currentEffectSource.instanceId } : {}), ...(state.currentEffectSource?.cardId !== undefined ? { sourceCardId: state.currentEffectSource.cardId } : {}), ...(state.currentEffectSource?.effectDefId !== undefined ? { sourceEffectDefId: state.currentEffectSource.effectDefId } : {}), ...(bounceBraveCantRemain ? { braveCantRemain: true as const } : {}), ...(orderOpts?.coresToTrash !== undefined ? { coresToTrash: orderOpts.coresToTrash } : {}), ...(redirected ? { bounceRedirect: true as const, bounceOrderChooser: srcPid ?? ownerPid } : {}), ...(orderOpts?.orderAfterTriggers ? { orderAfterTriggers: true as const } : {}), ...(orderOpts?.orderChooser !== undefined ? { orderChooser: orderOpts.orderChooser } : {}), ...(orderOpts?.skipDeckOrderPick ? { skipDeckOrderPick: true as const } : {}) }
     recordLeftCost(state, inst.cardId, instBaseCost(inst))
     if (sourceName !== undefined) bounceSourceNames.set(inst.instanceId, sourceName)
     return true
@@ -271,6 +271,44 @@ export function flushBouncesAfterOrder(state: GameState, fresh: { pid: PlayerId;
     }
     for (const pid of magicReturnSides) {
         fireFieldEventTriggers(state, pid, "opponentSpiritReturnedByOwnMagic", undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, true, items)
+    }
+    // 自分の効果で相手のスピリットが手札/デッキに戻ったとき（CB06-070）。同じ効果で複数体戻しても1回だけ（確定規則70行）
+    const oppSpiritReturnSources = new Map<string, { pid: PlayerId; sourceInstanceId?: string; sourceType?: CardType; extraSourceTypes?: CardType[] }>()
+    for (const m of fresh) {
+        const w = m.inst.waiting
+        if (w?.kind !== "return" || (w.to !== "hand" && w.to !== "deckTop" && w.to !== "deckBottom") || w.byOpponent !== true) continue
+        if (instKind(m.inst) !== "spirit" && m.inst.asSpiritThisTurn === undefined) continue
+        const actor = opponentOf(m.pid)
+        const key = `${actor}:${w.sourceInstanceId ?? ""}:${w.sourceType ?? ""}`
+        if (!oppSpiritReturnSources.has(key)) {
+            oppSpiritReturnSources.set(key, {
+                pid: actor,
+                ...(w.sourceInstanceId !== undefined ? { sourceInstanceId: w.sourceInstanceId } : {}),
+                ...(w.sourceType !== undefined ? { sourceType: w.sourceType } : {}),
+                ...(w.extraSourceTypes !== undefined ? { extraSourceTypes: w.extraSourceTypes } : {}),
+            })
+        }
+    }
+    for (const src of oppSpiritReturnSources.values()) {
+        fireFieldEventTriggers(
+            state,
+            src.pid,
+            "opponentSpiritReturned",
+            undefined,
+            undefined,
+            undefined,
+            undefined,
+            {
+                ...(src.sourceInstanceId !== undefined ? { sourceInstanceId: src.sourceInstanceId } : {}),
+                ...(src.sourceType !== undefined ? { returnSourceType: src.sourceType } : {}),
+                ...(src.extraSourceTypes !== undefined ? { returnExtraSourceTypes: src.extraSourceTypes } : {}),
+            },
+            undefined,
+            undefined,
+            undefined,
+            true,
+            items,
+        )
     }
     // G47-28（BS47-XX02 Lv2）：自分のバースト効果で相手のスピリット/アルティメットが手札/デッキ戻し・除外等でフィールドを離れたとき
     const burstLeaveSides = new Set<PlayerId>()
