@@ -68,10 +68,10 @@ export function effectBadgeKind(text: string): Exclude<EffectBadgeKind, "change-
 
 const ACCEL_COST = /^アクセル[：:](コスト\d+)(\(.*\))$/
 
-// 【アクセル：コスト3(黄1青1)】／(赤2神1)／(2) の軽減。数だけの (2) はそのカードの色で数える。色が決まらないものは undefined
+// 【アクセル：コスト3(黄1青1)】／(赤2神1)／(2) の軽減。数だけの (2) はそのカードの色で数える。(0) は色によらず軽減なし。色が決まらないものは undefined
 function accelReduction(paren: string, cardColors: readonly Color[] | undefined): (Color | "god")[] | undefined {
     const inner = paren.slice(1, -1)
-    if (/^\d+$/.test(inner)) return cardColors?.length === 1 ? Array<Color>(Number(inner)).fill(cardColors[0]!) : undefined
+    if (/^\d+$/.test(inner)) return Number(inner) === 0 ? [] : cardColors?.length === 1 ? Array<Color>(Number(inner)).fill(cardColors[0]!) : undefined
     const out: (Color | "god")[] = []
     const rest = inner.replace(/([赤紫緑白黄青神])(\d+)/g, (_, label: string, n: string) => {
         const mark: Color | "god" = label === "神"

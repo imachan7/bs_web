@@ -626,6 +626,7 @@ function activatableAbilitiesOf(
         // **サーバーの validateActivateAbility にはこの判定があり、ここには無かった**ため、
         // 相手のアタックステップや自分のメインステップでもボタンが出て、押すとサーバーに
         // 拒否される状態だった（2026-09-13。SD06-005 ツインブレード・ドラゴンで発覚）
+        if (e.ownTurnOnly === true && board.turnPlayer !== pid) continue
         if (e.phaseTurn) {
             if (board.phase !== e.phaseTurn.phase) continue
             const turnOk =
