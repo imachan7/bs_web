@@ -2482,7 +2482,7 @@
             {
               "type": "if",
               "cond": {
-                "count": "lastCores",
+                "count": "lastPlacedCores",
                 "atLeast": 1
               },
               "then": {
@@ -2519,7 +2519,7 @@
             {
               "type": "if",
               "cond": {
-                "count": "lastCores",
+                "count": "lastPlacedCores",
                 "atLeast": 1
               },
               "then": {
