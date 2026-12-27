@@ -448,7 +448,6 @@ function matchingOpponentTargets(
                 fieldCandidates(theirs, filterOf(x.filter)),
                 "exhaust",
                 (s) => canExhaust(s) && matchesFilterSafe(view, me, opp, s, x.filter, meta.sourceInst) && withinBudget(view, opp, s, x.budget, ignoreBraveCost),
-           ,
                 "hand",
                 x.pierce === "all" ? "all" : null,
             )
