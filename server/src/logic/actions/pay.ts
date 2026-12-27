@@ -332,6 +332,8 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     loseGame: () => true,
     // settleDerived：区切り自体はいつでも置ける（BS28-034/083 の pay の then に含む。判定表に無いと canPayResolve が偽になる）
     settleDerived: () => true,
+    // changeSwapInternal：【チェンジ】の「ことで」で pay.then の後ろに載せる入れ替え（CB06-055・CB04-048）
+    changeSwapInternal: () => true,
     // この効果発揮後の行き先なので、払えるかの判定には関わらない（COST_MODEL の A と B は効果の本体）
     redirectUsedMagic: (state, owner, _self, action) => {
         if (action.type !== "redirectUsedMagic") return false
@@ -593,7 +595,11 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         }
         if (action.costBudget !== undefined) return true
         // 戻らないスピリットは戻すコストの候補から外す（cantBounce）。この表はマジックの対象の有無にも使うので、相手を戻す形には掛けない
-        if (action.target === "self") return self !== null && battlers(state.players[owner]).some((s) => s.instanceId === self.instanceId) && bounceDenial(state, owner, self, "hand", true) === null
+        if (action.target === "self") {
+            if (self === null) return false
+            if (state.players[owner].field.nexuses.some((n) => n.instanceId === self.instanceId)) return true
+            return battlers(state.players[owner]).some((s) => s.instanceId === self.instanceId) && bounceDenial(state, owner, self, "hand", true) === null
+        }
         if (action.target === "selfBrave") return self !== null && (self.braveRefs?.length ?? 0) >= 1
         if (action.target === "ownBrave") return ownBraveCandidates(state, owner, self, action.filter).length >= (action.count ?? 1)
         // countCounter（PB13-02 の lastDestroyedCount 等）は数えた体数どおり戻せること。

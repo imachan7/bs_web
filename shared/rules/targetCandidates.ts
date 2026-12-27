@@ -515,16 +515,16 @@ export function returnToDeckTopCandidateCountForPay(
     board: Board,
     owner: PlayerId,
     selfInstanceId: string | undefined,
-    action: Extract<EffectAction, { type: "return"; to: "deckTop" | "deckBottom" }>,
+    action: Extract<EffectAction, { type: "return"; to: "deckTop" | "deckBottom" | "deckTopOrBottom" }>,
     srcColors: Color[] | undefined,
     srcType: CardType | undefined,
     ctx?: PayJudgeContext,
 ): number {
     const opp = opponentOf(owner)
     const filter = (action.filter ?? {}) as unknown as ResolvedTargetFilter
-    if (action.side === "own") return ownSideBounceCandidates(board, owner, selfInstanceId, filter, "deckTop", ctx).length
+    if ("side" in action && action.side === "own") return ownSideBounceCandidates(board, owner, selfInstanceId, filter, "deckTop", ctx).length
     const matches = (s: CardInstance) => matchesTarget(board, opp, s, filter, selfInstanceId)
-    return action.anySide
+    return "anySide" in action && action.anySide
         ? pickAnySideCandidates(board, owner, matches, srcColors, srcType, "bounce", filter, undefined, ctx).length
         : pickEnemyCandidates(board, opp, Infinity, matches, srcColors, srcType, "bounce", filter, undefined, ctx).length
 }

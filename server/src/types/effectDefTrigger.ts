@@ -281,7 +281,6 @@ export type EffectDefTrigger =
     | ({
           id: string
           kind: "fieldEvent"
-          event: FieldEvent // 既存のFieldEventを流用
           keyword?: Keyword // 【連鎖】等のラベル（spiritHasLabeledKeyword が読む。BS30-017-2）
           levels: number[] | null
           vanishedBy?: "ownerAction" | "awaken" | "opponentEffect" // anySpiritVanished 限定。ownerAction＝消滅した個体の持ち主自身の行動（コストの支払い・自分の効果によるコア除去）による消滅だけ。awaken＝【覚醒】による消滅だけ（BSC20-001-2・003-3）。opponentEffect＝相手の効果による消滅だけ（SD33-011）
@@ -455,6 +454,15 @@ export type EffectDefTrigger =
           | {
                 paidCostOnly?: never
                 freeSummonOnly: true // freeSummonOnly＝anySpiritSummoned／ownSpiritSummoned 限定。コストを支払わない召喚だけ（バーストの召喚も含む。FC5-12・CB05-030-2）。paidCostOnly と併用不可
+            }
+      ) & (
+          | {
+                event: "opponentSpiritReturned"
+                source: { kind: "self" } | { kind: "ownSpirit" } // 発生源の絞り（必須）：self＝このスピリット自身の効果、ownSpirit＝自分のスピリットの効果
+            }
+          | {
+                event: Exclude<FieldEvent, "opponentSpiritReturned">
+                source?: never
             }
       ))
     | {

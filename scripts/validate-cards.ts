@@ -1015,6 +1015,19 @@ function checkFilterAxes(
                 walk(value, effectId)
                 continue
             }
+            // fieldEvent(opponentSpiritReturned) の source は { kind: "self" | "ownSpirit" } の判別共用体なので別枠で照らす
+            if (obj["kind"] === "fieldEvent" && obj["event"] === "opponentSpiritReturned" && key === "source") {
+                if (!value || typeof value !== "object" || Array.isArray(value)) {
+                    add(cardId, `${effectId} の source は { kind: "self" | "ownSpirit" } で書く`)
+                } else {
+                    const srcObj = value as Record<string, unknown>
+                    const keys = Object.keys(srcObj)
+                    if (keys.length !== 1 || keys[0] !== "kind" || (srcObj["kind"] !== "self" && srcObj["kind"] !== "ownSpirit")) {
+                        add(cardId, `${effectId} の source は { kind: "self" } または { kind: "ownSpirit" } のみ`)
+                    }
+                }
+                continue
+            }
             // kourinByEffect の target は "self" | "eventTarget" | "lastSummoned" | { choose: ResolvedTargetFilter }。
             // { choose } の中身だけを TargetFilter として照らす
             if (obj["type"] === "kourinByEffect" && key === "target") {
