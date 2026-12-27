@@ -1195,7 +1195,10 @@ export function noSummonTriggerByCost(board: Board, inst: CardInstance, instOwne
                 }
                 if (c.hasFamilyOtherThan !== undefined && (nexusDeploy || instKind(inst) !== "spirit" || instOwnerPid === undefined || !hasFamilyOtherThan(board, instOwnerPid, inst, c.hasFamilyOtherThan))) continue
                 const cap = nexusDeploy ? c.nexusMaxCost : c.maxCost
-                if (cap === undefined || costs.some((cost) => cost <= cap)) return true
+                if (cap === undefined || costs.some((cost) => cost <= cap)) {
+                    noteCoverage(effect, "globalConstraint")
+                    return true
+                }
             }
         }
     }

@@ -210,8 +210,9 @@ const bpMinus: ActionHandler<"bpMinus"> = (ctx, action) => {
     const list = pickEnemyCandidates(state, opp, Infinity, (s) => !excluded.includes(s.instanceId) && matchesTarget(state, opp, s, filter, self?.instanceId), srcColors, srcType, "other", filter)
     // count 体を1体ずつ、選んだ個体を除いて繰り返す（exhaust と同じ形）
     const next = (t: CardInstance): void => {
+        if (action.onResult !== undefined || totalCount <= 1) return
         const { chosenByPlayer: _c, picked: _p, countCounter: _cc, ...rest } = action
-        if (totalCount > 1) ctx.resolve({ ...rest, count: totalCount - 1, excludeIds: [...excluded, t.instanceId] })
+        ctx.resolve({ ...rest, count: totalCount - 1, excludeIds: [...excluded, t.instanceId] })
     }
     // F30：1回目完了後、repeatOptional なら2回目の確認または実行へ（1回目でBP0になった個体は引数 newlyZeroSoFar で渡す）
     // FC2-7：repeatCount が指定されていれば、残り回数が尽きるまで同じ対象も再選択可で繰り返す（CB02-043-2）
@@ -274,15 +275,22 @@ const bpMinus: ActionHandler<"bpMinus"> = (ctx, action) => {
         return
     }
     // onlyRecordNewlyZero（BS28-044）：この効果で BP0 になったときだけ lastBpBuffTargetId と recordTargets に残す
-    const beforeBp = action.onlyRecordNewlyZero ? effectiveBp(state, opp, target) : 0
+    // onResult（CB07-061・Q26285）：この効果で新たに BP0 になったか（元から BP0 は notZero）で続きを分岐する
+    const trackNewlyZero = action.onlyRecordNewlyZero === true || action.onResult !== undefined
+    const beforeBp = trackNewlyZero ? effectiveBp(state, opp, target) : 0
     recordBp(state, opp, target, -amount, action.scope === "battle" ? "battle" : "turn")
+    const newlyZero = trackNewlyZero && beforeBp > 0 && effectiveBp(state, opp, target) <= 0
     let nextRecorded = baseRecorded
-    if (!action.onlyRecordNewlyZero || (beforeBp > 0 && effectiveBp(state, opp, target) <= 0)) {
+    if (!action.onlyRecordNewlyZero || newlyZero) {
         state.lastBpBuffTargetId = target.instanceId
         nextRecorded = nextRecorded.includes(target.instanceId) ? nextRecorded : [...nextRecorded, target.instanceId]
     }
     recordTargets(state, nextRecorded)
     log(state, `${sourceName}：${getCard(target.cardId).name}はBP-${amount}（${action.scope === "battle" ? "このバトルの間" : "ターン終了時まで"}）。`)
+    if (action.onResult !== undefined) {
+        ctx.resolve(newlyZero ? action.onResult.newlyZero : action.onResult.notZero)
+        return
+    }
     if (totalCount > 1) next(target)
     else finishRound(nextRecorded)
 }

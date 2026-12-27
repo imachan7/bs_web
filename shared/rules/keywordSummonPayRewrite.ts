@@ -35,9 +35,10 @@ export function keywordSummonPayRewrite(board: Board, pid: PlayerId, keyword: Ke
 }
 
 // summonedBy の文字列が書き換え対象のキーワードか。対象は無償召喚の経路を持つ
-// 【オンステージ】（summon from:"hand"）と【フレンド】（moveCards from:"revealed"）だけ。
+// 【オンステージ】（summon from:"hand"）・【フレンド】（moveCards from:"revealed"）・
+// 【進化】/【超進化】（moveCards from:"hand"）だけ。
 // それ以外の summonedBy（他の効果の無償召喚）では書き換えを聞かない
 export function keywordSummonPayRewriteKeyword(summonedBy: string | undefined): Keyword | null {
-    if (summonedBy === "onstage" || summonedBy === "friend") return summonedBy
+    if (summonedBy === "onstage" || summonedBy === "friend" || summonedBy === "shinka" || summonedBy === "choshinka") return summonedBy
     return null
 }

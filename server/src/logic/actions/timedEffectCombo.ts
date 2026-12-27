@@ -83,7 +83,7 @@ export function timedEffectComboError(action: {
         const multiCount = action.countCounter !== undefined || (action.count !== undefined && action.count !== 1)
         if (action.all || action.grandwalkerTarget !== undefined || action.target !== undefined) return bad(`all/target＋count/countCounter`)
         if (has("braveBpBonusZero", "braveCostAs", "destroyedCoresTo", "lifeDamageCoresTo", "trashCoreReturnCap", "lifeLossDeckExcludeGuard", "triggerSwap", "symbolAddFromOwn", "compareBy", "swapBattleBp", "invertBattleWinner", "restedNexusEffectsDisabled", "coresProtected", "battleLock", "playerRule")) return bad(`count/countCounter＋content:${types.join("・")}`)
-        if (multiCount && (has("countAs", "color", "level", "keyword") || ownOne)) return bad(`複数 count/countCounter＋content:${types.join("・")}`)
+        if (multiCount && (has("countAs", "color", "keyword") || ownOne)) return bad(`複数 count/countCounter＋content:${types.join("・")}`)
         if (!has("bp") && has("symbolAdd", "symbolSet", "cost", "symbolLoss") && (action.countCounter !== undefined || action.count === "any")) return bad(`count:"any"/countCounter＋content:${types.join("・")}`)
         if (has("bp", "unblockable") && action.count === "any") return bad(`count:"any"＋content:${types.join("・")}`)
     }

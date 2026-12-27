@@ -2559,6 +2559,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/keywords/keywordSummonPayRewrite.ts
 
 - `askKeywordSummonPayRewrite`（fn）：書き換えを聞くべき場面なら確認を出して true（呼び出し側は解決を止める）。
+- `shinkaPayRewrite`（fn）：手札からの【進化】/【超進化】無償召喚を書き換える対象なら { key, rewritten } を返す（CB07-048）
 
 ## server/src/logic/keywords/keywordSummonReport.ts
 
