@@ -1,0 +1,667 @@
+[
+ {
+  "cardId": "SD52-001",
+  "name": "スカイグラスパー",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 3,
+  "reduction": [
+   "white"
+  ],
+  "family": [
+   "支援機",
+   "連合"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 1000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 3000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "フラッシュ『お互いのアタックステップ』\n手札にあるこのカードは、自分のフィールドに系統：「母艦」を持つネクサスがあるとき召喚できる。\nそうしたとき、このターンの間、自分の【換装：ストライカーパック】を、「【換装】はターンに1回しか使えない」を無視してもう1度だけ使用できる。\nLv1･Lv2『このスピリットの召喚/破壊時』\nボイドからコア1個を系統：「MS」を持つ自分のスピリットか系統：「母艦」を持つ自分のネクサスに置く。"
+ },
+ {
+  "cardId": "SD52-002",
+  "name": "デュエルガンダム",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 3,
+  "reduction": [
+   "white"
+  ],
+  "family": [
+   "MS",
+   "ザフト"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 5000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 7000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『相手のアタックステップ』\nこのスピリットは疲労状態でブロックできる。\nLv1･Lv2･Lv3『このスピリットのアタック/ブロック時』\nこのスピリットをBP+3000する。\nLv2･Lv3【PS装甲：コスト4以下】\nこのスピリットはコスト4以下の相手の効果を受けない。"
+ },
+ {
+  "cardId": "SD52-003",
+  "name": "ブリッツガンダム",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 3,
+  "reduction": [
+   "white",
+   "white"
+  ],
+  "family": [
+   "MS",
+   "ザフト"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 4000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『相手によるこのスピリットの破壊時』\n自分の手札/トラッシュにあるカード名：「イージスガンダム」1枚を、コストを支払わずに召喚できる。\nLv2･Lv3【PS装甲：コスト4以下】\nこのスピリットはコスト4以下の相手の効果を受けない。\nLv3『このスピリットのアタック時』\n2コスト支払うことで、このスピリットは回復し、ブロックされない。"
+ },
+ {
+  "cardId": "SD52-004",
+  "name": "ストライクガンダム［ディアクティブモード］",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 4,
+  "reduction": [
+   "white",
+   "white"
+  ],
+  "family": [
+   "MS",
+   "連合"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 4000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分のデッキを上から4枚オープンできる。\nその中の「ストライクガンダム」すべてを手札に加える。\n残ったカードはデッキの上に戻す。\nLv2『自分のメインステップ』\nこのスピリットの効果でデッキからオープンされた系統：「MS」を持つ白のスピリットカード1枚を手札に加える。"
+ },
+ {
+  "cardId": "SD52-005",
+  "name": "ストライクガンダム",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 4,
+  "reduction": [
+   "white",
+   "white",
+   "white"
+  ],
+  "family": [
+   "MS",
+   "連合"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットの召喚時』\n相手のバースト1つを破棄する。\nLv1･Lv2『このスピリットのアタック/ブロック時』\nボイドからコア1個をこのスピリットに置く。\nLv2【PS装甲：コスト4以下】\nこのスピリットはコスト4以下の相手の効果を受けない。\nLv2\nこのスピリットのコストを+1する。"
+ },
+ {
+  "cardId": "SD52-006",
+  "name": "エールストライクガンダム",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 5,
+  "reduction": [
+   "white",
+   "white",
+   "white"
+  ],
+  "family": [
+   "MS",
+   "連合"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 6000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 7000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "【換装：ストライカーパック】\n手札にあるこのカードは、カード名に「ストライクガンダム」を含む自分のスピリットがアタック/ブロックしたとき、そのスピリットと回復状態で入れ替えられる。\n【換装】はターンに1回しか使えない。\nLv2･Lv3【PS装甲：コスト4以下】\nこのスピリットはコスト4以下の相手の効果を受けない。\nLv3『自分のアタックステップ』\nこのスピリットは、このスピリットのコスト以下の相手のスピリットからブロックされない。"
+ },
+ {
+  "cardId": "SD52-007",
+  "name": "ソードストライクガンダム",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 5,
+  "reduction": [
+   "white",
+   "white",
+   "white"
+  ],
+  "family": [
+   "MS",
+   "連合"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 7000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 8000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "【換装：ストライカーパック】\n手札にあるこのカードは、カード名に「ストライクガンダム」を含む自分のスピリットがアタック/ブロックしたとき、そのスピリットと回復状態で入れ替えられる。\n【換装】はターンに1回しか使えない。\nLv1･Lv2･Lv3\nフラッシュ『お互いのアタックステップ』\nターンに1回、1コスト支払うことで、相手のネクサス1つを破壊する。\nこの効果は【弾幕】では防げない。\nLv2･Lv3【PS装甲：コスト4以下】\nこのスピリットはコスト4以下の相手の効果を受けない。"
+ },
+ {
+  "cardId": "SD52-008",
+  "name": "ランチャーストライクガンダム",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 5,
+  "reduction": [
+   "white",
+   "white",
+   "white"
+  ],
+  "family": [
+   "MS",
+   "連合"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 7000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "【換装：ストライカーパック】\n手札にあるこのカードは、カード名に「ストライクガンダム」を含む自分のスピリットがアタック/ブロックしたとき、そのスピリットと回復状態で入れ替えられる。\n【換装】はターンに1回しか使えない。\nLv1･Lv2\nフラッシュ『お互いのアタックステップ』\nターンに1回、1コスト支払うことで、BP10000以下の相手のスピリット2体を手札に戻す。\nLv2【PS装甲：コスト4以下】\nこのスピリットはコスト4以下の相手の効果を受けない。"
+ },
+ {
+  "cardId": "SD52-009",
+  "name": "イージスガンダム",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 5,
+  "reduction": [
+   "white",
+   "white",
+   "white",
+   "white"
+  ],
+  "family": [
+   "MS",
+   "ザフト"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットの召喚/アタック時』\nブレイヴのコストを無視して、コスト5以下の相手のスピリット1体を手札に戻す。\nLv2【PS装甲：コスト4以下】\nこのスピリットはコスト4以下の相手の効果を受けない。"
+ },
+ {
+  "cardId": "SD52-010",
+  "name": "バスターガンダム",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 5,
+  "reduction": [
+   "white",
+   "white",
+   "white",
+   "white"
+  ],
+  "family": [
+   "MS",
+   "ザフト"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 5000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 7000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n相手のスピリット1体を手札に戻す。\nLv2･Lv3【PS装甲：コスト4以下】\nこのスピリットはコスト4以下の相手の効果を受けない。\nLv2･Lv3\nフラッシュ『お互いのアタックステップ』\nこのスピリットを疲労させることで、コア1個の相手のスピリット2体までを手札に戻す。"
+ },
+ {
+  "cardId": "SD52-011",
+  "name": "アスラン・ザラ",
+  "type": "brave",
+  "colors": [
+   "white"
+  ],
+  "cost": 4,
+  "reduction": [
+   "red",
+   "white",
+   "white"
+  ],
+  "family": [
+   "パイロット"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 1000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "このブレイヴはスピリット状態のとき、アタック/ブロックできない。\n合体条件：MS＆コスト4以上\n【合体中】『このスピリットのアタック時』\n自分のライフが3以下のとき、ターンに1回、自分の白のスピリット1体を回復させる。\n【合体中】\nフラッシュ『このスピリットのアタック時』\nこのスピリットを破壊することで、相手のスピリット1体を破壊する。",
+  "braveLevels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 5000
+   }
+  ],
+  "braveConditionText": "MS＆コスト4以上"
+ },
+ {
+  "cardId": "SD52-012",
+  "name": "キラ・ヤマト",
+  "type": "brave",
+  "colors": [
+   "white"
+  ],
+  "cost": 4,
+  "reduction": [
+   "white",
+   "white",
+   "blue"
+  ],
+  "family": [
+   "パイロット"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 1000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "このブレイヴはスピリット状態のとき、アタック/ブロックできない。\n合体条件：MS＆コスト4以上\n【合体中】『このスピリットのアタック/ブロック時』\nこのスピリットが破壊した相手のスピリットはデッキの下に戻る。\n【合体中】『このスピリットのアタック時』\nこのスピリットのコスト以下の相手のスピリット1体を手札に戻せる。\nこの効果で戻したとき、ボイドからコア1個をこのスピリットに置く。",
+  "braveLevels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 5000
+   }
+  ],
+  "braveConditionText": "MS＆コスト4以上"
+ },
+ {
+  "cardId": "SD52-013",
+  "name": "ハロ",
+  "type": "nexus",
+  "colors": [
+   "white"
+  ],
+  "cost": 3,
+  "reduction": [
+   "white",
+   "white"
+  ],
+  "family": [],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 1,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2『このネクサスの配置時』\n自分のデッキを上から2枚オープンできる。\nその中の系統：「MS」/「MA」/「母艦」/「支援機」/「パイロット」/「艦長」/「クルー」を持つ白のカード1枚を手札に加える。\n残ったカードは破棄する。\nLv2\n相手の効果で相手の手札が増えたとき、増えたカード1枚につき、相手は、相手の手札1枚を破棄する。\nこの効果で手札を破棄したとき、このネクサスは手札に戻る。"
+ },
+ {
+  "cardId": "SD52-014",
+  "name": "アークエンジェル",
+  "type": "nexus",
+  "colors": [
+   "white"
+  ],
+  "cost": 4,
+  "reduction": [
+   "white",
+   "white"
+  ],
+  "family": [
+   "母艦",
+   "連合"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2【弾幕：コスト5以下】\nこのネクサスはコスト5以下の相手の効果を受けない。\nLv1･Lv2\nフラッシュ『お互いのアタックステップ』\nターンに1回、2コスト支払うことで、このネクサスをコスト5として扱い、相手のスピリット1体を手札に戻す。\nLv2『お互いのアタックステップ』\n系統：「MS」を持つ自分のスピリットがアタック/ブロックしたとき、ボイドからコア1個を自分のスピリットに置く。"
+ },
+ {
+  "cardId": "SD52-015",
+  "name": "あなたを守るから",
+  "type": "magic",
+  "colors": [
+   "white"
+  ],
+  "cost": 4,
+  "reduction": [
+   "white",
+   "white"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "C",
+  "limited": false,
+  "effect": "【バースト：相手による自分のスピリット消滅/破壊後】\n自分のデッキを上から2枚オープンできる。\nその中の系統：「MS」を持つコスト5以下のスピリットカード1枚を、コストを支払わずに召喚できる。\n残ったカードは好きな順番でデッキの下に戻す。\nその後コストを支払うことで、このカードのフラッシュ効果を発揮する。\nフラッシュ：\n系統：「MS」を持つ自分のスピリット1体を回復させる。"
+ },
+ {
+  "cardId": "SD52-016",
+  "name": "舞い降りる剣",
+  "type": "magic",
+  "colors": [
+   "white"
+  ],
+  "cost": 5,
+  "reduction": [
+   "white",
+   "white",
+   "white"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "C",
+  "limited": false,
+  "effect": "フラッシュ：\n相手のスピリット1体を手札に戻す。\nその後、自分のトラッシュに系統：「MS」を持つスピリットカードがあるとき、このターンの間、コスト4以上の相手のスピリット/アルティメットのアタックでは、自分のライフは減らない。"
+ },
+ {
+  "cardId": "SD52-X01",
+  "name": "ジャスティスガンダム",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 7,
+  "reduction": [
+   "white",
+   "white",
+   "white",
+   "white"
+  ],
+  "family": [
+   "MS",
+   "オーブ"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 6000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 9000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 13000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "フラッシュ《煌臨：白＆コスト5以上》『自分のターン』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3【PS装甲：コスト7以下】\nこのスピリットはコスト7以下の相手の効果を受けない。\nLv2･Lv3『このスピリットのアタック時』\nブロックした相手のスピリットをデッキの下に戻す。\nその後、ターンに1回、このスピリットは回復できる。"
+ },
+ {
+  "cardId": "SD52-X02",
+  "name": "フリーダムガンダム",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 7,
+  "reduction": [
+   "white",
+   "white",
+   "white",
+   "white"
+  ],
+  "family": [
+   "MS",
+   "オーブ"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 6000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 9000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 13000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "フラッシュ《煌臨：白＆コスト5以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3『このスピリットの召喚/煌臨時』\n相手のスピリットすべての効果を無効にし、相手のスピリット2体を好きな順番でデッキの下に戻す。\nLv1･Lv2･Lv3【PS装甲：コスト7以下】\nこのスピリットはコスト7以下の相手の効果を受けない。\nLv2･Lv3『このスピリットのアタック時』\nバトル終了時、相手のライフのコア1個を相手のトラッシュに置く。"
+ }
+]

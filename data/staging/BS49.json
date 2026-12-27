@@ -1,0 +1,4794 @@
+[
+ {
+  "cardId": "BS49-001",
+  "name": "跳古竜ターンダヴァ",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 3,
+  "reduction": [
+   "red",
+   "red"
+  ],
+  "family": [
+   "古竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "自分の赤のスピリットの効果でデッキからオープンされたこのカードは召喚できる。\nこの効果はターンに1回しか使えない。"
+ },
+ {
+  "cardId": "BS49-002",
+  "name": "ゴッドシーカー パラサノカンナギ",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 3,
+  "reduction": [
+   "red",
+   "blue"
+  ],
+  "family": [
+   "地竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 4000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分のデッキを上から3枚オープンできる。\nその中のカード名：「創界神スサノヲ」1枚と、系統：「天渡」/「化神」を持つ赤/青のカード1枚を手札に加える。\n残ったカードは好きな順番でデッキの上か下だけに戻す。\nLv1･Lv2『自分のメインステップ』\nこのスピリットに青のシンボル2つを追加する。"
+ },
+ {
+  "cardId": "BS49-003",
+  "name": "ディモルフォノスケ",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 3,
+  "reduction": [
+   "red",
+   "blue"
+  ],
+  "family": [
+   "地竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットの召喚時』\n相手のネクサス1つを破壊する。\n【連鎖：条件《青シンボル》】\n(自分の青シンボルがあるとき、下の効果を続けて発揮する)\n[青]：ボイドからコア1個をこのスピリットに置く。\nLv2『このスピリットのアタック時』\n相手の手元にあるカード2枚を破棄することで、このスピリットは回復する。"
+ },
+ {
+  "cardId": "BS49-004",
+  "name": "障壁の仙龍ティッラーナ",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 3,
+  "reduction": [
+   "red",
+   "god"
+  ],
+  "family": [
+   "天渡",
+   "古竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2\nこのスピリットは、相手の効果でフィールドを離れるとき、疲労状態でフィールドに残る。\nLv1･Lv2『お互いのアタックステップ』\nこのターンにアタックしたスピリット/アルティメットが効果で回復したとき、このターンの間、お互いのライフは1しか減らない。\nLv2\n自分の手元にある系統：「創造」を持つカードすべては相手の効果を受けない。"
+ },
+ {
+  "cardId": "BS49-005",
+  "name": "無双龍マ・ブゥ -龍態-",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 3,
+  "reduction": [
+   "red",
+   "god"
+  ],
+  "family": [
+   "天渡",
+   "古竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 4000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\n自分のデッキを上から3枚オープンできる。\nその中の神話ブレイヴカード1枚と、カード名に「無双龍マ・ブゥ」を含むスピリットカード1枚を手札に加える。\n残ったカードは破棄する。\nLv2･Lv3『このスピリットのアタック時』\nこのスピリットを手札に戻すことで、手札にあるカード名：「無双龍マ・ブゥ -人態-」1枚を、コストを支払わずに召喚する。"
+ },
+ {
+  "cardId": "BS49-006",
+  "name": "地爪竜エルリコショウ",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 4,
+  "reduction": [
+   "red",
+   "red",
+   "blue"
+  ],
+  "family": [
+   "地竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 5000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 7000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\n自分はデッキから1枚ドローする。\n【連鎖：条件《青シンボル》】\n(自分の青シンボルがあるとき、下の効果を続けて発揮する)\n[青]：相手は、バースト効果を発揮できない。\nLv2･Lv3『自分のアタックステップ』\n系統：「地竜」/「海首」を持つ自分のスピリットすべてをBP+3000する。"
+ },
+ {
+  "cardId": "BS49-007",
+  "name": "アバタードラゴン・イエロー",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 4,
+  "reduction": [
+   "red",
+   "red",
+   "god"
+  ],
+  "family": [
+   "古竜",
+   "創造"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "自分の赤の効果でデッキからオープンされたこのカードはオープンして手元に置ける。\nこのカードを効果で召喚するとき、《神託》は発揮されない。\nLv1\nこのスピリットが相手によってフィールドを離れるとき、手元に置く。\nこの効果は相手の効果を受けない。\nLv1『このスピリットのアタック時』\nこのスピリットのBP以下の相手のスピリット/アルティメット1体を破壊する。"
+ },
+ {
+  "cardId": "BS49-008",
+  "name": "星弓龍アリギュロスドラゴン",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 5,
+  "reduction": [
+   "red",
+   "red",
+   "god"
+  ],
+  "family": [
+   "星竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットの召喚時』\nBP5000以下の相手のスピリット/アルティメット1体を破壊する。\nその後、相手の創界神ネクサスのコア1個をボイドに置ける。\nコアを置いたとき、相手の手元にあるカード3枚を破棄する。\nLv2\n自分のライフは、ターンごとに、相手のアルティメット1体から1しか減らされない。"
+ },
+ {
+  "cardId": "BS49-009",
+  "name": "聖仙龍マ・リーチ -人態-",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 5,
+  "reduction": [
+   "red",
+   "red",
+   "red",
+   "god"
+  ],
+  "family": [
+   "天渡",
+   "古竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 8000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 10000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3\nこのスピリットは、相手の効果でフィールドを離れるとき、系統：「創造」を持つ自分のスピリット1体を手元に置くことで、同じ状態でフィールドに残る。\nLv2･Lv3\nこのスピリットと系統：「創造」を持つ自分のスピリットすべてに“『このスピリットのアタック時』このスピリットをBP+10000する。\nさらに、ブロックされたバトルの終了時、相手のライフのコア1個を相手のリザーブに置く”を与える。\nこの効果は重複しない。"
+ },
+ {
+  "cardId": "BS49-010",
+  "name": "兜竜パキケロウ",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 5,
+  "reduction": [
+   "red",
+   "red",
+   "blue",
+   "blue"
+  ],
+  "family": [
+   "地竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 7000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 9000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3\n疲労状態のこのスピリットは、相手のスピリット/アルティメット/ネクサスの効果を受けない。\nLv2･Lv3『このスピリットのアタック時』\n自分のデッキを上から1枚オープンできる。\nそのカードが赤のとき、このスピリットをBP+10000する。\nそのカードが青のとき、ボイドからコア2個をこのスピリットに置く。\nオープンしたカードは手札に加える。"
+ },
+ {
+  "cardId": "BS49-011",
+  "name": "刃角竜スティラクロウド",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 5,
+  "reduction": [
+   "red",
+   "red",
+   "blue",
+   "blue"
+  ],
+  "family": [
+   "天渡",
+   "地竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 8000
+   },
+   {
+    "level": 3,
+    "cores": 7,
+    "bp": 15000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\n相手のネクサス1つを破壊する。\n【連鎖：条件《青シンボル》】\n(自分の青シンボルがあるとき、下の効果を続けて発揮する)\n[青]：相手のアルティメットがいるとき、このスピリットは回復し、このターンの間、このスピリットをBP+10000する。\nLv2･Lv3『このスピリットのアタック時』\n自分はデッキから1枚ドローする。"
+ },
+ {
+  "cardId": "BS49-012",
+  "name": "鎧要塞バロザウルノヌシ",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 6,
+  "reduction": [
+   "red",
+   "red",
+   "blue",
+   "blue",
+   "god"
+  ],
+  "family": [
+   "地竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 7000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 12000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "フラッシュ《煌臨：コスト4以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3『このスピリットの煌臨時』\nBP10000以下の相手のスピリット/アルティメット2体を破壊する。\nさらに、青のスピリットに《煌臨》していたとき、ボイドからコア2個をこのスピリットに置く。\nLv2･Lv3\n系統：「地竜」/「海首」を持つ自分のスピリットすべては、相手の効果でフィールドから手札/デッキに戻らない。"
+ },
+ {
+  "cardId": "BS49-013",
+  "name": "サンダー・Z・センザン",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 7,
+  "reduction": [
+   "red",
+   "red",
+   "red",
+   "red",
+   "god"
+  ],
+  "family": [
+   "皇獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 6000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 9000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 12000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "手札にあるこのカードは、相手のアルティメットがアタックしたとき、4コスト支払って召喚できる。\nLv1･Lv2･Lv3『このスピリットの召喚時』\nBP15000以下の相手のスピリット/アルティメット1体を破壊する。\nさらに、相手のアタックステップなら、このバトルの間、自分のライフは相手のアルティメットのアタックでは減らない。"
+ },
+ {
+  "cardId": "BS49-014",
+  "name": "大凶龍ギガノマガツカミ",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 8,
+  "reduction": [
+   "red",
+   "red",
+   "red",
+   "blue",
+   "blue",
+   "blue"
+  ],
+  "family": [
+   "天渡",
+   "地竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 7000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 10000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 13000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "【バースト：自分のライフ減少後】\nBP17000以下の相手のスピリット/アルティメット1体を破壊する。\nこの効果は【重装甲】/【超装甲】以外では防げず、破壊したスピリット/アルティメットの効果は発揮されない。\nこの効果発揮後、このカードをコストを支払わずに召喚する。\nLv2･Lv3\nこのスピリットをBP+10000する。"
+ },
+ {
+  "cardId": "BS49-015",
+  "name": "不気味なぬいぐるみオドール",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 2,
+  "reduction": [
+   "purple",
+   "purple"
+  ],
+  "family": [
+   "呪鬼",
+   "魔影"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 1000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 2000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "トラッシュにあるこのカードは、自分のカード名：「白姫ドール†アルディラ†」が召喚されたとき、手札に戻る。\nLv1･Lv2『このスピリットの召喚時』\n自分のデッキを上から2枚オープンできる。\nその中のカード名：「白姫ドール†アルディラ†」1枚と、紫1色の神話ブレイヴカード1枚を手札に加える。\n残ったカードは破棄する。\n自分のカード名：「白姫ドール†アルディラ†」がいるとき、この効果で相手のバーストは発動できない。"
+ },
+ {
+  "cardId": "BS49-016",
+  "name": "魔宰相ガネーシュ",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 3,
+  "reduction": [
+   "purple"
+  ],
+  "family": [
+   "死竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 3000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "Lv1･Lv2『自分のメインステップ』\nこのスピリットを疲労させることで、自分のデッキを上から1枚裏向きで手元に置く。\nこの効果はターンに1回しか使えない。\nLv1･Lv2\n自分の手元に裏向きのカードがある間、このスピリットをBP+5000する。\nLv2『相手のメインステップ』\n相手の創界神ネクサスすべてのシンボルを0にする。"
+ },
+ {
+  "cardId": "BS49-017",
+  "name": "ウェルシ・コブラ",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 3,
+  "reduction": [
+   "purple",
+   "god"
+  ],
+  "family": [
+   "妖蛇"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2『相手のアタックステップ』\n相手のスピリット/アルティメットが効果で回復したとき、このターンの間、自分のライフは1しか減らない。\nLv2\nこのスピリットは相手の効果で、破壊されず、フィールドから手札/デッキに戻らない。"
+ },
+ {
+  "cardId": "BS49-018",
+  "name": "障壁の舞踏龍ナーティヤドラゴン",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 3,
+  "reduction": [
+   "purple",
+   "god"
+  ],
+  "family": [
+   "天渡",
+   "死竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2\nこのスピリットは、相手の効果でフィールドを離れるとき、疲労状態でフィールドに残る。\nLv1･Lv2『お互いのアタックステップ』\nこのターンにアタックしたスピリット/アルティメットが効果で回復したとき、このターンの間、お互いのライフは1しか減らない。\nLv2\n自分の手元にある裏向きのカードすべては相手の効果を受けない。"
+ },
+ {
+  "cardId": "BS49-019",
+  "name": "カタックドラゴン",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 4,
+  "reduction": [
+   "purple",
+   "purple",
+   "god"
+  ],
+  "family": [
+   "死竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2『自分のアタックステップ』\n系統：「死竜」を持つ自分のスピリットがアタックしたとき、自分の手札2枚までを裏向きで手元に置ける。\nこの効果で手元に置いたとき、自分はデッキから1枚ドローする。\nこの効果は重複しない。\nLv2\n相手のバーストが発動するとき、自分の手元にある裏向きのカード2枚を ゲームから除外することで、相手のバースト1つを破棄する。"
+ },
+ {
+  "cardId": "BS49-020",
+  "name": "鬼刃剣士ディル・ザイガー",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 4,
+  "reduction": [
+   "purple",
+   "purple",
+   "god"
+  ],
+  "family": [
+   "呪鬼"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 5000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 7000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\n自分はデッキから1枚ドローする。\nその後、このスピリットと、自分の手札/トラッシュにあるカード名：「鬼刃皇デス・ザイア」1枚を回復状態で入れ替えることができる。\nLv2･Lv3『このスピリットのアタック時』\nこのターンの間、カード名に「鬼刃」を含む自分のスピリットすべては、相手のスピリット/ネクサスの効果を受けない。"
+ },
+ {
+  "cardId": "BS49-021",
+  "name": "蛇術師ヘム・ネセル",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 5,
+  "reduction": [
+   "purple",
+   "purple",
+   "purple",
+   "god"
+  ],
+  "family": [
+   "妖蛇"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 7000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 9000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットのアタック/ブロック時』\n相手のスピリット/アルティメットのコア1個を相手のトラッシュに置く。\nLv2･Lv3『このスピリットのアタック/ブロック時』\n相手の手元にある緑/白のカードすべてを破棄できる。\nそうしたとき、破棄したカード1枚につき、相手のスピリット/アルティメットのコア1個を相手のトラッシュに置く。"
+ },
+ {
+  "cardId": "BS49-022",
+  "name": "白姫ドール†アルディラ†",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 6,
+  "reduction": [
+   "purple",
+   "purple",
+   "purple",
+   "god"
+  ],
+  "family": [
+   "界渡",
+   "呪鬼",
+   "魔影"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 8000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 11000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\n疲労状態の相手のスピリット/アルティメット1体を破壊できる。\nこの効果で破壊したとき、自分のカード名：「創界神ヘラ」のコア1個をボイドに置くことで、相手のライフのコア1個を相手のトラッシュに置く。\nLv2･Lv3『自分のアタックステップ』\n自分の紫1色の神話ブレイヴがある間、カード名に「ドール」を含む自分のスピリットがアタックしたとき、相手は、相手のリザーブのコア2個をボイドに置かなければブロックできない。"
+ },
+ {
+  "cardId": "BS49-023",
+  "name": "破壊魔龍バイラヴァー",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 7,
+  "reduction": [
+   "purple",
+   "purple",
+   "purple",
+   "god"
+  ],
+  "family": [
+   "天渡",
+   "死竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 7000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 12000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "手元にある裏向きのこのカードがバースト条件を満たしたとき、このカードのバーストを発動できる。\nこの効果はターンに1回しか使えない。\n【バースト：相手による自分のスピリット破壊後】\n相手のフィールドのコア3個を相手のリザーブに置く。\nまたは、相手の創界神ネクサスのコア3個をボイドに置く。\nこの効果発揮後、このカードをコストを支払わずに召喚する。\nLv2･Lv3『このスピリットのアタック/ブロック時』\nターンに1回、疲労状態の相手のスピリット/アルティメット1体を破壊する。"
+ },
+ {
+  "cardId": "BS49-024",
+  "name": "魔界騎士ベリオクス",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 8,
+  "reduction": [
+   "purple",
+   "purple",
+   "purple",
+   "purple",
+   "god"
+  ],
+  "family": [
+   "界渡",
+   "呪鬼",
+   "冥主"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 7000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 10000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 14000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "フラッシュ《煌臨：紫＆コスト6以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3『このスピリットの煌臨時』\n自分のトラッシュにある、カード名に「魔界七将」/「魔界神」を含むスピリットカード2枚までを、1コストずつ支払って召喚できる。\nこの効果で相手のバーストは発動できない。\nLv2･Lv3\nこのスピリットの効果で召喚したスピリットの『このスピリットの召喚時』効果で、相手のバーストは発動できない。"
+ },
+ {
+  "cardId": "BS49-025",
+  "name": "アメンボーグX",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 2,
+  "reduction": [
+   "green"
+  ],
+  "family": [
+   "怪虫"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 4000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "フラッシュ『お互いのアタックステップ』\n手札にあるこのカードは、1コスト支払うか、自分の創界神ネクサスから1コストをボイドに支払って召喚できる。"
+ },
+ {
+  "cardId": "BS49-026",
+  "name": "天騎士ナミテントウ",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 3,
+  "reduction": [
+   "green"
+  ],
+  "family": [
+   "殻人"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 3000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットの召喚時』\nボイドからコア1個を系統：「殻人」を持つ自分のスピリットに置く。\nその後、自分のデッキを上から4枚オープンできる。\nその中の神託条件に系統：「殻人」がある創界神ネクサスカード1枚を手札に加える。\n残ったカードはデッキの下に戻す。"
+ },
+ {
+  "cardId": "BS49-027",
+  "name": "ブラックマッハジーX",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 3,
+  "reduction": [
+   "green"
+  ],
+  "family": [
+   "界渡",
+   "怪虫"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットの召喚時』\nボイドからコア1個を自分のリザーブ/スピリット/緑の創界神ネクサスに置く。"
+ },
+ {
+  "cardId": "BS49-028",
+  "name": "蜂人騎士コアシナ・ワスプA",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 3,
+  "reduction": [
+   "green",
+   "green"
+  ],
+  "family": [
+   "殻人"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": true,
+  "rarity": "C",
+  "limited": false,
+  "effect": "フラッシュ『お互いのアタックステップ』\n手元にあるこのカードを召喚できる。\nそうしたとき、相手のトラッシュ/手元にある赤/紫/白/裏向きのカード合計4枚までを ゲームから除外する。\nフラッシュ：\n【アクセル：コスト2(1)】\n(この効果は手札から使用できる)\nバトルしている相手のスピリット/アルティメット/創界神ネクサスのブレイヴ1つを手札に戻す。\nこの効果発揮後、このカードはオープンして手元に置く。"
+ },
+ {
+  "cardId": "BS49-029",
+  "name": "ゴッドシーカー 天騎士オールリィチ",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 3,
+  "reduction": [
+   "green",
+   "god"
+  ],
+  "family": [
+   "殻人"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 4000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分のデッキを上から4枚オープンできる。\nその中のカード名：「創界神アレス」1枚と、系統：「天渡」/「化神」を持つ緑のカード1枚を手札に加える。\n残ったカードは好きな順番でデッキの上か下だけに戻す。\nLv1･Lv2『自分のドローステップ』\nドローするかわりに、このスピリットの『このスピリットの召喚時』効果を発揮できる。\nこの効果で相手のバーストは発動できない。"
+ },
+ {
+  "cardId": "BS49-030",
+  "name": "障壁の兵騎士隊オオズアント",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 3,
+  "reduction": [
+   "green",
+   "god"
+  ],
+  "family": [
+   "天渡",
+   "殻人"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2\nこのスピリットは、相手の効果でフィールドを離れるとき、疲労状態でフィールドに残る。\nLv1･Lv2『お互いのアタックステップ』\nこのターンにアタックしたスピリット/アルティメットが効果で回復したとき、このターンの間、お互いのライフは1しか減らない。\nLv2\n相手が赤/紫/青の効果でドローするとき、1枚しかドローできない。"
+ },
+ {
+  "cardId": "BS49-031",
+  "name": "跳騎士クルバッタ",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 4,
+  "reduction": [
+   "green",
+   "god"
+  ],
+  "family": [
+   "天渡",
+   "殻人"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": true,
+  "rarity": "R",
+  "limited": false,
+  "effect": "フラッシュ『お互いのアタックステップ』\n手元にあるこのカードを召喚できる。\nそうしたとき、相手の創界神ネクサスのコア3個をボイドに置く。\nフラッシュ：\n【アクセル：コスト3(2)】\n(この効果は手札から使用できる)\n相手の創界神ネクサス2つを指定する。\n指定しなかった相手の創界神ネクサスすべてを好きな順番でデッキの下に戻す。\nこの効果発揮後、このカードはオープンして手元に置く。"
+ },
+ {
+  "cardId": "BS49-032",
+  "name": "蟻炎の騎師団長インビクタ",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 4,
+  "reduction": [
+   "green",
+   "green",
+   "god"
+  ],
+  "family": [
+   "天渡",
+   "殻人"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 7000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 11000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分の手札すべてを破棄できる。\nこの効果で系統：「殻人」を持つカードを破棄したとき、自分はデッキから3枚ドローし、破棄した系統：「殻人」を持つカード1枚につき、相手の創界神ネクサスのコア1個をボイドに置く。\nLv2･Lv3『相手のターン』\nこのスピリットは相手の効果で、破壊されず、フィールドから手札/デッキに戻らない。\nさらに、自分のライフは相手の効果では減らない。"
+ },
+ {
+  "cardId": "BS49-033",
+  "name": "英雄獣兄弟ディオスクーロイ",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 5,
+  "reduction": [
+   "green",
+   "green",
+   "god"
+  ],
+  "family": [
+   "勇傑",
+   "剣獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 7000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 10000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "手札にあるこのカードは、相手の効果を受けない。\nLv1･Lv2･Lv3\n自分の緑の創界神ネクサスがある間、相手は手元のカードを使えない。\nLv2･Lv3『このスピリットのアタック時』\n疲労状態の相手のスピリット/アルティメット1体を手元に置ける。\nそうしたとき、ボイドからコア2個を好きなように、このスピリットに置くか自分の緑1色の創界神ネクサス1つにコア+する。"
+ },
+ {
+  "cardId": "BS49-034",
+  "name": "凸騎士カブドルム",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 5,
+  "reduction": [
+   "green",
+   "green",
+   "god"
+  ],
+  "family": [
+   "殻人"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 5000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 7000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分の手札にある神話ブレイヴカード1枚を、コストを支払わずに召喚できる。\nまたは、ボイドからコア1個をこのスピリットに置ける。\nLv2･Lv3『このスピリットのアタック時』\n相手のスピリット/アルティメット1体を疲労させる。\nさらに、このターンの間、相手は[ソウルコア]を相手のトラッシュに置けない。"
+ },
+ {
+  "cardId": "BS49-035",
+  "name": "凹騎士クワガダラ",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 5,
+  "reduction": [
+   "green",
+   "green",
+   "green",
+   "god"
+  ],
+  "family": [
+   "殻人"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 6000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 11000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 13000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3\n自分のカード名：「凸騎士カブドルム」/「凹騎士クワガダラ」が相手の効果でフィールドを離れるとき、ボイドからコア2個ずつをそれらのスピリットに置ける。\nこの効果でコアを置いたスピリットは疲労状態でフィールドに残る。\nLv2･Lv3『このスピリットのアタック時』\nこのターンの間、相手は効果でアタックステップを終了できない。"
+ },
+ {
+  "cardId": "BS49-036",
+  "name": "斬騎士ラグマンティス",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 6,
+  "reduction": [
+   "green",
+   "green",
+   "green",
+   "god"
+  ],
+  "family": [
+   "天渡",
+   "殻人"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 6000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 9000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 12000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "自分のトラッシュに系統：「殻人」を持つスピリットカードがある間、セットしているこのカードは相手の効果を受けない。\n【バースト：自分のライフ減少後】\n相手のスピリット/アルティメット2体を疲労させる。\nその後、疲労状態の相手のスピリット/アルティメット1体をデッキの下に戻す。\nこれらの効果は「フィールドに残る」効果以外では防げない。\nこの効果発揮後、このカードをコストを支払わずに召喚する。\nLv2･Lv3『このスピリットのアタック/ブロック時』\n相手のバーストは発動できない。"
+ },
+ {
+  "cardId": "BS49-037",
+  "name": "アルゴの英雄獣アタランテー",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 7,
+  "reduction": [
+   "green",
+   "green",
+   "green",
+   "green",
+   "god"
+  ],
+  "family": [
+   "界渡",
+   "勇傑",
+   "剣獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 7000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 12000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "手札にあるこのカードは、相手の効果を受けない。\nLv1･Lv2『このスピリットのアタック時』\n本来のコストが6/7/8の相手のスピリット/アルティメット1体を手元に置ける。\nそうしたとき、このスピリットは回復する。\nこの効果は【重装甲】/【超装甲】以外では防げない。\nLv2『このスピリットのアタック時』\n相手のバーストは発動できない。\nさらに、相手の手元にある赤/白/裏向きのカード1枚を ゲームから除外できる。"
+ },
+ {
+  "cardId": "BS49-038",
+  "name": "重殻騎士ガンゾウム",
+  "type": "spirit",
+  "colors": [
+   "green",
+   "white"
+  ],
+  "cost": 8,
+  "reduction": [
+   "green",
+   "green",
+   "green",
+   "green",
+   "white",
+   "god"
+  ],
+  "family": [
+   "天渡",
+   "殻人"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 6000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 8000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 10000
+   }
+  ],
+  "symbol": [
+   "green",
+   "white"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "手札にあるこのカードは、系統：「殻人」を持つ自分のスピリットが相手の効果で破壊されたとき、1コスト支払って召喚できる。\nそうしたとき、破壊されたスピリット1体を同じ状態でフィールドに残す。\nLv1･Lv2･Lv3\n系統：「殻人」を持つ自分のスピリットすべてに“【重装甲：赤/青】このスピリットは、相手の赤/青のスピリット/ブレイヴ/ネクサス/マジックの効果を受けない”を与える。"
+ },
+ {
+  "cardId": "BS49-039",
+  "name": "クリシュナーガ・サトラェ",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 3,
+  "reduction": [
+   "white"
+  ],
+  "family": [
+   "甲竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットの召喚時』\n相手の手札/手元にあるカード合計3枚につき、ボイドからコア1個をこのスピリットに置く。\nLv2【重装甲：赤/青】\nこのスピリットは、相手の赤/青のスピリット/ブレイヴ/ネクサス/マジックの効果を受けない。"
+ },
+ {
+  "cardId": "BS49-040",
+  "name": "ゴッドシーカー コル・ハープル",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 3,
+  "reduction": [
+   "white",
+   "god"
+  ],
+  "family": [
+   "甲竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 4000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分のデッキを上から4枚オープンできる。\nその中の、カード名：「創界神クリシュナ」1枚と、系統：「天渡」/「化神」/「インディーダ」を持つ白のカード1枚を手札に加える。\n残ったカードは好きな順番でデッキの下に戻す。\nLv2『相手のアタックステップ』\n系統：「甲竜」を持つ自分のスピリットすべては、BP+3000され、疲労状態でブロックできる。"
+ },
+ {
+  "cardId": "BS49-041",
+  "name": "障壁のクリシュナーガ・サッタル",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 3,
+  "reduction": [
+   "white",
+   "god"
+  ],
+  "family": [
+   "天渡",
+   "甲竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2\nこのスピリットは、相手の効果でフィールドを離れるとき、疲労状態でフィールドに残る。\nLv1･Lv2『お互いのアタックステップ』\nこのターンにアタックしたスピリット/アルティメットが効果で回復したとき、このターンの間、お互いのライフは1しか減らない。\nLv2\n自分の手札/手元にあるカードの合計枚数が相手と同じか少ない間、自分の手札は相手の効果を受けない。"
+ },
+ {
+  "cardId": "BS49-042",
+  "name": "クリシュナーガ・アルターリース",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 4,
+  "reduction": [
+   "white",
+   "god"
+  ],
+  "family": [
+   "甲竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 4000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分のデッキを上から4枚オープンできる。\nその中の系統：「インディーダ」を持つ白1色の創界神ネクサスカード1枚を、コストを支払わずに配置できる。\n残ったカードは好きな順番でデッキの下に戻す。\nLv2『自分のメインステップ』\n系統：「インディーダ」を持つ自分の白1色の創界神ネクサスがある間、このスピリットの効果でデッキからオープンされた白のマジックカードすべてを手札に加える。"
+ },
+ {
+  "cardId": "BS49-043",
+  "name": "クリシュナーガ・パチャース",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 4,
+  "reduction": [
+   "white",
+   "white",
+   "god"
+  ],
+  "family": [
+   "甲竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 6000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 7000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n相手のバースト1つを破棄する。\nさらに、相手のネクサス1つをデッキの下に戻す。\nLv2･Lv3【重装甲：紫/白】\nこのスピリットは、相手の紫/白のスピリット/ブレイヴ/ネクサス/マジックの効果を受けない。"
+ },
+ {
+  "cardId": "BS49-044",
+  "name": "クリシュナーガ・ビース",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 4,
+  "reduction": [
+   "white",
+   "white",
+   "god"
+  ],
+  "family": [
+   "甲竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 7000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットのアタック時』\n相手のスピリット/アルティメット1体を手札に戻す。\nその後、自分の手札/手元にあるカードの合計枚数が相手と同じか少ないとき、ボイドからコア1個をこのスピリットに置く。\nLv2『相手のアタックステップ』\n自分のスピリット/アルティメットすべてが系統：「甲竜」を持つとき、自分のライフは相手の効果では減らない。"
+ },
+ {
+  "cardId": "BS49-045",
+  "name": "クリシュナーガ・イクサト",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 5,
+  "reduction": [
+   "white",
+   "white",
+   "god"
+  ],
+  "family": [
+   "甲竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 8000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "相手の手札/手元のカードが合計6枚以上の間、手札にあるこのカードをコスト3にする。\nLv1･Lv2『このスピリットの召喚時』\n相手のバースト1つを破棄する。\nさらに、自分の手札にある白の神話ブレイヴカード1枚を、コストを支払わずに召喚できる。\nLv2『このスピリットのアタック/ブロック時』\n自分の神話ブレイヴがあるとき、ターンに1回、相手のスピリット/アルティメット1体を手札かデッキの下に戻す。"
+ },
+ {
+  "cardId": "BS49-046",
+  "name": "クリシュナーガ・リグ・ガンナ",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 5,
+  "reduction": [
+   "white",
+   "white",
+   "god"
+  ],
+  "family": [
+   "天渡",
+   "甲竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 10000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "フラッシュ《煌臨：甲竜》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2『このスピリットの召喚/煌臨時』\n相手のバースト1つを破棄する。\nさらに、相手のスピリット/アルティメット1体を手札かデッキの下に戻す。\nLv2『自分のアタックステップ』\nブロックしている相手のスピリットが手札に戻ったとき、ターンに1回、相手のライフのコア1個を相手のリザーブに置く。"
+ },
+ {
+  "cardId": "BS49-047",
+  "name": "クリシュナーガ・アルティース",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 6,
+  "reduction": [
+   "white",
+   "white",
+   "white",
+   "god"
+  ],
+  "family": [
+   "天渡",
+   "甲竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 10000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 13000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "自分のトラッシュに系統：「甲竜」を持つスピリットカードがある間、セットしているこのカードは相手の効果を受けない。\n【バースト：自分のライフ減少後】\n相手のスピリット/アルティメット3体を手札に戻す。\nまたは、相手のスピリット/アルティメット1体をデッキの下に戻す。\nこの効果発揮後、このカードをコストを支払わずに召喚する。\nLv2･Lv3\n自分の手札/手元にあるカードの合計枚数が相手と同じか少ない間、このスピリットは相手の効果を受けない。"
+ },
+ {
+  "cardId": "BS49-048",
+  "name": "聖刻兵スナイパー・ベイク",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 6,
+  "reduction": [
+   "white",
+   "white",
+   "white",
+   "god"
+  ],
+  "family": [
+   "武装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 10000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットの召喚時』\n相手のバースト1つを破棄する。\nさらに、最もコストの高い相手のスピリット/アルティメット1体をデッキの下に戻す。\nLv2\n自分の神話ブレイヴがある間、このスピリットは“【重装甲：赤/紫/黄】このスピリットは、相手の赤/紫/黄のスピリット/ブレイヴ/ネクサス/マジックの効果を受けない”を得る。"
+ },
+ {
+  "cardId": "BS49-049",
+  "name": "鋼鉄機士アルゴス",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 7,
+  "reduction": [
+   "white",
+   "white",
+   "white",
+   "god"
+  ],
+  "family": [
+   "機人"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 7000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 12000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2\n自分の手元にある白のカードが相手の効果で破棄/除外されるとき、そのカードすべてを手札に戻す。\nLv2『このスピリットのアタック時』\n相手のネクサス1つをデッキの下に戻す。"
+ },
+ {
+  "cardId": "BS49-050",
+  "name": "セブンシスターズ アルキュオネー",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 8,
+  "reduction": [
+   "white",
+   "white",
+   "white"
+  ],
+  "family": [
+   "界渡",
+   "機獣",
+   "武装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 8000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 13000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "自分の白1色の神話ブレイヴがある間、手札にあるこのカードをコスト5にする。\nLv1･Lv2『このスピリットのアタック時』\nこのスピリットのシンボル1つにつき、相手のスピリット1体を好きな順番でデッキの下に戻す。\nLv2『このスピリットのアタック時』\nこのスピリットに白のシンボル1つを追加する。"
+ },
+ {
+  "cardId": "BS49-051",
+  "name": "クリシュナーガ・バーヴァン",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 9,
+  "reduction": [
+   "white",
+   "white",
+   "white",
+   "white",
+   "god",
+   "god"
+  ],
+  "family": [
+   "天渡",
+   "甲竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 6000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 10000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 16000
+   }
+  ],
+  "symbol": [
+   "white",
+   "white"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "手札にあるこのカードは、自分のメインステップに相手のスピリット/アルティメット2体を手札に戻すことで、3コスト支払って召喚できる。\nLv1･Lv2･Lv3『このスピリットの召喚時』\nボイドからコア1個をこのスピリットに置く。\nLv2･Lv3『このスピリットのブロック時』\nターンに1回、このスピリットは回復する。"
+ },
+ {
+  "cardId": "BS49-052",
+  "name": "障壁の神華の妖精コリウス",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 3,
+  "reduction": [
+   "yellow",
+   "god"
+  ],
+  "family": [
+   "天渡",
+   "楽族"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2\nこのスピリットは、相手の効果でフィールドを離れるとき、疲労状態でフィールドに残る。\nLv1･Lv2『お互いのアタックステップ』\nこのターンにアタックしたスピリット/アルティメットが効果で回復したとき、このターンの間、お互いのライフは1しか減らない。\nLv2『お互いのアタックステップ』\n相手の白のアルティメットすべてをLv3として扱う。\nこの効果は【重装甲】/【超装甲】以外では防げない。"
+ },
+ {
+  "cardId": "BS49-053",
+  "name": "神華の妖精ヒメヒマ",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 3,
+  "reduction": [
+   "yellow",
+   "god"
+  ],
+  "family": [
+   "楽族"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 3000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2\n自分が系統：「楽族」を持つ、スピリットカードを召喚/マジックカードを使用するとき、自分のフィールドにある【華】を持つマジックカード1枚につき、その軽減シンボル[黄]1つを満たす。\nLv2『自分のメインステップ』\n自分が【華】を持つマジックカードを使用したとき、相手のネクサス1つを手札に戻す。"
+ },
+ {
+  "cardId": "BS49-054",
+  "name": "神華の魔女妖精ガーデニア",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 4,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "god"
+  ],
+  "family": [
+   "天渡",
+   "楽族"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 4000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3\nこのスピリットは、相手のネクサスの効果を受けない。\nLv1･Lv2･Lv3『このスピリットの召喚時』\n自分のデッキを上から4枚オープンできる。\nその中の黄1色の創界神ネクサスカード1枚か、系統：「楽族」を持つカード1枚を手札に加え、【華】を持つマジックカードを好きなだけフィールドに置く。\n残ったカードはデッキの下に戻す。\nLv2･Lv3『このスピリットのアタック時』\n自分のフィールドにあるマジックカード1枚につき、相手の手元にあるカード1枚を破棄する。"
+ },
+ {
+  "cardId": "BS49-055",
+  "name": "神華の妖精タイガーリリィ",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 4,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "god"
+  ],
+  "family": [
+   "楽族"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 4000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\n自分の手札にあるコスト4以下の黄のマジックカード1枚のフラッシュ効果を、コストを支払わずにただちに使用できる。\nその効果発揮後、自分はデッキから1枚ドローする。\nLv3『このスピリットのアタック時』\n自分の「BP-効果」を-5000する。"
+ },
+ {
+  "cardId": "BS49-056",
+  "name": "西風獣フウジャイウイ",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 4,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow",
+   "god"
+  ],
+  "family": [
+   "想獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 4000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\n自分の手札にある、系統：「想獣」を持つコスト4以下のスピリットカード1枚か、黄1色の神話ブレイヴカード1枚を、コストを支払わずに召喚できる。\nそうしたとき、自分はデッキから1枚ドローする。\nLv1･Lv2･Lv3\nお互い、このスピリットのコアを0個にできない。\nLv1･Lv2･Lv3\n系統：「想獣」を持つ自分のスピリットすべてをBP+1000する。"
+ },
+ {
+  "cardId": "BS49-057",
+  "name": "南風獣シェヘブウイ",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 4,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow",
+   "god"
+  ],
+  "family": [
+   "想獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 4000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\n自分の手札にある、系統：「想獣」を持つコスト4以下のスピリットカード1枚か、黄1色の神話ブレイヴカード1枚を、コストを支払わずに召喚できる。\nそうしたとき、自分はデッキから1枚ドローする。\nLv1･Lv2･Lv3\nお互い、このスピリットのコアを0個にできない。\n【合体中】Lv3『このスピリットのアタック時』\nこのスピリットはブロックされない。"
+ },
+ {
+  "cardId": "BS49-058",
+  "name": "神華の妖精リム・ゴールド",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 5,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "god"
+  ],
+  "family": [
+   "楽族"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 4000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3\nこのスピリットは、相手のネクサスの効果を受けない。\nLv1･Lv2･Lv3『このスピリットの召喚時』\nこのターンの間、相手のスピリット/アルティメット1体をBP-6000する。\nこの効果でBP0になったときデッキの下に戻す。\nLv3\n自分のフィールドにある【華】を持つマジックカード1枚につき、このスピリットをBP+2000する。"
+ },
+ {
+  "cardId": "BS49-059",
+  "name": "天の巫女姫トリックスター",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 6,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "天渡",
+   "道化"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 8000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "このカードの軽減シンボルは赤/紫/緑/白/青としても扱う。\nLv1･Lv2『このスピリットの召喚時』\n自分のデッキを上から4枚オープンできる。\nその中の系統：「ウル」を持たない創界神ネクサスカード1枚と、神話ブレイヴカードすべてを手札に加える。\n残ったカードは好きな順番でデッキの下に戻す。\nこの効果で相手のバーストは発動できない。\nLv2\n相手のスピリット/アルティメットすべては効果で回復できない。"
+ },
+ {
+  "cardId": "BS49-060",
+  "name": "アメノミツクビ",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 3,
+  "reduction": [
+   "red",
+   "blue"
+  ],
+  "family": [
+   "海首"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 4000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "デッキからオープンされたこのカードは、手札に加えられる。\n手札にあるこのカードは、コスト2の相手のスピリットがアタックしたとき召喚できる。\nそうしたとき、コスト2の相手のスピリット3体を破壊する。\nこの効果で破壊したスピリットの効果は発揮されない。\nLv2･Lv3『このスピリットのアタック時』\n自分の赤シンボルがあるとき、自分はデッキから1枚ドローする。"
+ },
+ {
+  "cardId": "BS49-061",
+  "name": "ゴッドシーカー カミムスビハイドラ",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 3,
+  "reduction": [
+   "red",
+   "blue"
+  ],
+  "family": [
+   "海首"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 4000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分のデッキを上から3枚オープンできる。\nその中のカード名：「創界神スサノヲ」1枚と、系統：「天渡」/「化神」を持つ赤/青のカード1枚を手札に加える。\n残ったカードは好きな順番でデッキの上か下だけに戻す。\nLv1･Lv2･Lv3『自分のメインステップ』\nこのスピリットに赤のシンボル2つを追加する。"
+ },
+ {
+  "cardId": "BS49-062",
+  "name": "障壁の四ツ首龍ナミツヒメノハイドラ",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 3,
+  "reduction": [
+   "red",
+   "blue"
+  ],
+  "family": [
+   "天渡",
+   "海首"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2\nこのスピリットは、相手の効果でフィールドを離れるとき、疲労状態でフィールドに残る。\nLv1･Lv2『お互いのアタックステップ』\nこのターンにアタックしたスピリット/アルティメットが効果で回復したとき、このターンの間、お互いのライフは1しか減らない。\nLv2\n自分のライフは、本来のコストが7以下の相手のスピリットの効果では減らない。"
+ },
+ {
+  "cardId": "BS49-063",
+  "name": "神海獣リュウグライド",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 3,
+  "reduction": [
+   "blue",
+   "god"
+  ],
+  "family": [
+   "異合"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 4000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2\n自分のデッキが効果でオープンされたとき、その中のカード名に「槍」を含む神話ブレイヴカード1枚を、自分の青の創界神ネクサスに直接合体するように、コストを支払わずに召喚できる。\nLv2『このスピリットのアタック時』\n相手のデッキを上から2枚破棄する。\nさらに、このスピリットのシンボルを0にする。"
+ },
+ {
+  "cardId": "BS49-064",
+  "name": "大砲の神海賊スジーパー",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 4,
+  "reduction": [
+   "blue",
+   "god"
+  ],
+  "family": [
+   "異合"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 4,
+    "bp": 8000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットのアタック/ブロック時』\n相手の手札/手元にあるカードが合計6枚以上のとき、相手の手札/手元にあるカードすべてを破棄できる。\nそうしたとき、相手はデッキから3枚ドローできる。\nLv1･Lv2『このスピリットのアタック時』\n相手のデッキを上から2枚破棄する。\nさらに、このスピリットのシンボルを0にする。"
+ },
+ {
+  "cardId": "BS49-065",
+  "name": "海爪竜ツバサノジョウ",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 4,
+  "reduction": [
+   "red",
+   "blue",
+   "blue"
+  ],
+  "family": [
+   "海首"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 5000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 7000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\nボイドからコア1個を自分のスピリットに置く。\n【連鎖：条件《赤シンボル》】\n(自分の赤シンボルがあるとき、下の効果を続けて発揮する)\n[赤]：相手のブレイヴ1つを破壊する。\nLv2･Lv3『相手のアタックステップ』\n系統：「地竜」/「海首」を持つ自分のスピリットすべてをBP+3000する。"
+ },
+ {
+  "cardId": "BS49-066",
+  "name": "波槍の神海賊カーマイル",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 4,
+  "reduction": [
+   "blue",
+   "blue",
+   "god"
+  ],
+  "family": [
+   "界渡",
+   "異合"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 4000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3【粉砕】『このスピリットのアタック時』\n相手のデッキを上から、このスピリットのLvと同じ枚数破棄する。\nLv1･Lv2･Lv3『このスピリットのアタック時』\nこのスピリットのシンボルを0にする。\nさらに、このスピリットはBP比べで破壊されない。\nLv2･Lv3『このスピリットのアタック時』\nボイドからコア1個を自分のカード名：「創界神ポセイドン」に置く。"
+ },
+ {
+  "cardId": "BS49-067",
+  "name": "カイエンハイドラ",
+  "type": "spirit",
+  "colors": [
+   "blue",
+   "red"
+  ],
+  "cost": 5,
+  "reduction": [
+   "red",
+   "blue",
+   "blue"
+  ],
+  "family": [
+   "海首"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 6000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 10000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分はデッキから3枚ドローする。\nその後、自分は手札2枚を破棄する。\nこの効果で系統：「地竜」/「海首」を持つスピリットカード1枚ずつを破棄したとき、ボイドからコア1個をこのスピリットに置く。\nLv1･Lv2･Lv3\nこのスピリットのシンボルは赤としても扱う。"
+ },
+ {
+  "cardId": "BS49-068",
+  "name": "鉄兜の神海賊シロイルカイン",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 5,
+  "reduction": [
+   "blue",
+   "blue",
+   "blue",
+   "god"
+  ],
+  "family": [
+   "界渡",
+   "異合"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 8000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 10000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3\nこのスピリットは、相手のネクサスの効果を受けない。\nLv1･Lv2･Lv3『このスピリットの召喚時』\n自分のデッキを上から3枚オープンできる。\nその中のカード名に「神海」を含むコスト3/4のスピリットカードと、カード名に「槍」を含む神話ブレイヴカードを、コストを支払わずに好きなだけ召喚する。\n残ったカードは破棄する。\nただし、『このスピリットの召喚時』効果は発揮できない。\nLv1･Lv2･Lv3『このスピリットのアタック時』\nこのスピリットのシンボルを0にする。"
+ },
+ {
+  "cardId": "BS49-069",
+  "name": "護国龍オオナムチハイドラ",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 6,
+  "reduction": [
+   "red",
+   "blue",
+   "blue"
+  ],
+  "family": [
+   "天渡",
+   "海首"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 6000
+   },
+   {
+    "level": 2,
+    "cores": 4,
+    "bp": 12000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "自分のトラッシュに系統：「地竜」/「海首」を持つスピリットカードがある間、セットしているこのカードは相手の効果を受けない。\n【バースト：相手による自分のスピリット消滅/破壊後】\n最もコストの高い相手のスピリット/アルティメット1体か、最もコストの低い相手のスピリット/アルティメット1体を破壊する。\nこの効果発揮後、このカードをコストを支払わずに召喚する。\nLv2\n系統：「地竜」/「海首」を持つ自分のスピリットすべてをBP+10000する。"
+ },
+ {
+  "cardId": "BS49-070",
+  "name": "海将軍イサリビノツカサ",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 6,
+  "reduction": [
+   "red",
+   "red",
+   "blue",
+   "blue",
+   "god"
+  ],
+  "family": [
+   "天渡",
+   "海首"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 6000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 9000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 12000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "フラッシュ《煌臨：コスト4以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3『このスピリットの煌臨時』\nコスト8以下の相手のスピリット/アルティメット2体を破壊する。\nさらに、赤のスピリットに《煌臨》していたとき、相手のネクサス2つを破壊する。\nこれらの効果で相手のバーストは発動できない。\nLv3\n系統：「地竜」/「海首」を持つ自分のスピリットすべてに青のシンボル1つを追加する。"
+ },
+ {
+  "cardId": "BS49-071",
+  "name": "神海機兵ポセイダー・ゴレム",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 8,
+  "reduction": [
+   "blue",
+   "blue",
+   "blue",
+   "blue",
+   "blue",
+   "god"
+  ],
+  "family": [
+   "造兵"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 6000
+   },
+   {
+    "level": 2,
+    "cores": 4,
+    "bp": 13000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "トラッシュにあるこのカードは、一切の効果を受けない。\nLv1･Lv2『このスピリットの召喚時』\nボイドからコア4個を系統：「オリン」を持つ自分の青1色の創界神ネクサス1つに置く。\nLv2『このスピリットのアタック時』\n相手のデッキを上から2枚 ゲームから除外する。\nさらに、このスピリットのシンボルを0にする。"
+ },
+ {
+  "cardId": "BS49-072",
+  "name": "天空勇士ケン・フェザント",
+  "type": "ultimate",
+  "colors": [
+   "green"
+  ],
+  "cost": 3,
+  "reduction": [
+   "green",
+   "ultimate"
+  ],
+  "family": [
+   "爪鳥"
+  ],
+  "levels": [
+   {
+    "level": 3,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 4,
+    "cores": 3,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "ultimate"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "【召喚条件：自分のライフ2以上】\nオープンされたこのカードが召喚されるとき、召喚条件を無視する。\nLv3･Lv4\n自分のデッキが効果でオープンされたとき、その中のカード名に「剣」を含む神話ブレイヴカード1枚を、自分の緑の創界神ネクサスに直接合体するように、コストを支払わずに召喚できる。\nLv4『このアルティメットのアタック/ブロック時』\n相手のトラッシュ/手元にあるカード合計3枚をゲームから除外できる。",
+  "summonConditionText": "自分のライフ2以上"
+ },
+ {
+  "cardId": "BS49-073",
+  "name": "歴戦の天空勇士アク・ヴァルチャー",
+  "type": "ultimate",
+  "colors": [
+   "green"
+  ],
+  "cost": 6,
+  "reduction": [
+   "green",
+   "green",
+   "green",
+   "ultimate"
+  ],
+  "family": [
+   "界渡",
+   "爪鳥"
+  ],
+  "levels": [
+   {
+    "level": 3,
+    "cores": 1,
+    "bp": 11000
+   },
+   {
+    "level": 4,
+    "cores": 3,
+    "bp": 18000
+   },
+   {
+    "level": 5,
+    "cores": 5,
+    "bp": 20000
+   }
+  ],
+  "symbol": [
+   "ultimate"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "【召喚条件：自分の爪鳥スピリット/アルティメット1体以上】\nオープンされたこのカードが召喚されるとき、召喚条件を無視する。\nLv3･Lv4･Lv5\n系統：「爪鳥」を持つ自分のアルティメットがアタックしている間、相手のバーストは発動できず、相手は[ソウルコア]を相手のトラッシュに置けない。\nLv4･Lv5『このアルティメットのアタック/ブロック時』\nターンに1回、このアルティメットは回復できる。\nそうしたとき、相手のスピリット1体を疲労させる。",
+  "summonConditionText": "自分の爪鳥スピリット/アルティメット1体以上"
+ },
+ {
+  "cardId": "BS49-074",
+  "name": "聖刻騎兵コマンダー・デシュエルト",
+  "type": "ultimate",
+  "colors": [
+   "white"
+  ],
+  "cost": 7,
+  "reduction": [
+   "ultimate",
+   "ultimate",
+   "ultimate",
+   "ultimate"
+  ],
+  "family": [
+   "界渡",
+   "武装"
+  ],
+  "levels": [
+   {
+    "level": 3,
+    "cores": 1,
+    "bp": 12000
+   },
+   {
+    "level": 4,
+    "cores": 2,
+    "bp": 18000
+   }
+  ],
+  "symbol": [
+   "ultimate"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "【召喚条件：自分のエジット創界神ネクサス1つ以上】\nLv3･Lv4『このアルティメットのアタック時』\nターンに1回、相手のスピリット1体をデッキの下に戻すことで、このアルティメットは回復する。\nLv4\nカード名の異なる系統：「エジット」を持つ自分の創界神ネクサスが4つ以上ある間、このアルティメットに究極シンボル4つを追加する。",
+  "summonConditionText": "自分のエジット創界神ネクサス1つ以上"
+ },
+ {
+  "cardId": "BS49-075",
+  "name": "エジットの天使シャマエル",
+  "type": "ultimate",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 3,
+  "reduction": [
+   "yellow",
+   "ultimate"
+  ],
+  "family": [
+   "天霊"
+  ],
+  "levels": [
+   {
+    "level": 3,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 4,
+    "cores": 2,
+    "bp": 5000
+   },
+   {
+    "level": 5,
+    "cores": 3,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "ultimate"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "【召喚条件：自分のライフ6以下】\nLv3･Lv4･Lv5\n相手の手元にカードがある間、このアルティメットは相手の効果を受けない。\nLv4･Lv5『相手のアタックステップ』\n相手のスピリット/アルティメットが効果で回復したとき、相手の手元にあるカード1枚を破棄し、ボイドからコア1個を自分のライフに置く。",
+  "summonConditionText": "自分のライフ6以下"
+ },
+ {
+  "cardId": "BS49-076",
+  "name": "エジットの天使ネチェリエル",
+  "type": "ultimate",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 6,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow",
+   "ultimate"
+  ],
+  "family": [
+   "界渡",
+   "天霊"
+  ],
+  "levels": [
+   {
+    "level": 3,
+    "cores": 1,
+    "bp": 8000
+   },
+   {
+    "level": 4,
+    "cores": 2,
+    "bp": 9000
+   },
+   {
+    "level": 5,
+    "cores": 3,
+    "bp": 10000
+   }
+  ],
+  "symbol": [
+   "ultimate"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "【召喚条件：自分のライフ6以下】\n手札にあるこのカードは、相手によって自分のライフが3以下になったとき、召喚できる。\nLv3･Lv4･Lv5『このアルティメットの召喚時』\n自分のリザーブの[ソウルコア]以外のコア1個を自分のライフに置ける。\nさらに、このアルティメットが効果で召喚されていたら、このターンの間、相手のスピリット1体をBP-17000する。\nこの効果でBP0になったとき破壊する。",
+  "summonConditionText": "自分のライフ6以下"
+ },
+ {
+  "cardId": "BS49-077",
+  "name": "砂海商人チンチープ",
+  "type": "ultimate",
+  "colors": [
+   "blue"
+  ],
+  "cost": 3,
+  "reduction": [
+   "blue",
+   "ultimate"
+  ],
+  "family": [
+   "獣頭"
+  ],
+  "levels": [
+   {
+    "level": 3,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 4,
+    "cores": 4,
+    "bp": 8000
+   }
+  ],
+  "symbol": [
+   "ultimate"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "【召喚条件：自分のライフ2以上】\nLv3･Lv4『このアルティメットのアタック時』\n相手の手元にある表向きのカード2枚を破棄することで、コスト8以下の相手のスピリット1体を破壊する。\n自分の神話ブレイヴがあるとき、この「コスト破壊効果」はブレイヴのコストを無視できる。",
+  "summonConditionText": "自分のライフ2以上"
+ },
+ {
+  "cardId": "BS49-078",
+  "name": "砂海剣士アキテフティ",
+  "type": "ultimate",
+  "colors": [
+   "blue"
+  ],
+  "cost": 4,
+  "reduction": [
+   "blue",
+   "blue",
+   "god"
+  ],
+  "family": [
+   "界渡",
+   "獣頭"
+  ],
+  "levels": [
+   {
+    "level": 3,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 4,
+    "cores": 2,
+    "bp": 11000
+   },
+   {
+    "level": 5,
+    "cores": 4,
+    "bp": 12000
+   }
+  ],
+  "symbol": [
+   "ultimate"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "【召喚条件：自分の獣頭アルティメット1体以上】\n手札にあるこのカードは、【転神】している相手の創界神ネクサスがアタックしたとき、召喚条件を無視して、召喚できる。\nLv3･Lv4･Lv5『このアルティメットのブロック時』\nターンに1回、【転神】している相手の創界神ネクサスをブロックしたとき、このアルティメットは回復する。\nLv4･Lv5『相手によるこのアルティメットの破壊時』\nターンに1回、このアルティメットは同じ状態でフィールドに残る。",
+  "summonConditionText": "自分の獣頭アルティメット1体以上"
+ },
+ {
+  "cardId": "BS49-079",
+  "name": "地獄金棒ゴクソツ",
+  "type": "brave",
+  "colors": [
+   "red"
+  ],
+  "cost": 4,
+  "reduction": [
+   "red",
+   "blue",
+   "god"
+  ],
+  "family": [
+   "神話",
+   "霊装",
+   "天渡"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "合体条件：コスト4以上\n【スピリット合体中】『このスピリットのアタック時』\nこのスピリットをBP+3000する。\nさらに、自分はデッキから1枚ドローする。\n合体条件：創界神ネクサス\n【ネクサス合体中】【神域】『自分のメインステップ』\nコスト3以上の自分のスピリットが召喚されたとき、相手のネクサス1つを破壊する。\nこの効果はターンに1回しか使えない。",
+  "braveLevels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 3000
+   }
+  ],
+  "braveConditionText": "コスト4以上",
+  "nexusBraveConditionText": "創界神ネクサス"
+ },
+ {
+  "cardId": "BS49-080",
+  "name": "儀式霊刃ダルクリス",
+  "type": "brave",
+  "colors": [
+   "purple"
+  ],
+  "cost": 4,
+  "reduction": [
+   "purple",
+   "god"
+  ],
+  "family": [
+   "神話",
+   "霊装",
+   "界渡"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "合体条件：紫＆コスト5以上\n【スピリット合体中】『このスピリットのアタック時』\nカード名に「ドール」を含むスピリットとの合体中、相手の手札/手元にある白のマジックカード/【アクセル】すべてのコストを+2する。\n合体条件：紫1色＆オリン＆創界神ネクサス\n【ネクサス合体中】【神域】『相手のターン』\n〔このネクサスにコア3個以上〕相手の創界神ネクサスすべては【神技】を発揮できない。",
+  "braveLevels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 2000
+   }
+  ],
+  "braveConditionText": "紫＆コスト5以上",
+  "nexusBraveConditionText": "紫1色＆オリン＆創界神ネクサス"
+ },
+ {
+  "cardId": "BS49-081",
+  "name": "巨蟹神刀カニキリ",
+  "type": "brave",
+  "colors": [
+   "green"
+  ],
+  "cost": 4,
+  "reduction": [
+   "green",
+   "green",
+   "god"
+  ],
+  "family": [
+   "神話",
+   "霊装",
+   "天渡"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "合体条件：コスト5以上\n【スピリット合体中】『このスピリットのアタック時』\n相手のスピリット/アルティメット1体を重疲労させる。\nさらに、ターンに1回、自分の緑1色の創界神ネクサスがあるとき、このスピリットは回復する。\n合体条件：緑1色＆創界神ネクサス\n【ネクサス合体中】【神域】\n自分の緑のスピリットすべては、相手の紫のスピリット/アルティメットの効果を受けない。",
+  "braveLevels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 4000
+   }
+  ],
+  "braveConditionText": "コスト5以上",
+  "nexusBraveConditionText": "緑1色＆創界神ネクサス"
+ },
+ {
+  "cardId": "BS49-082",
+  "name": "破城斧槍ランパートブレイカー",
+  "type": "brave",
+  "colors": [
+   "green"
+  ],
+  "cost": 5,
+  "reduction": [
+   "green",
+   "green",
+   "green",
+   "god"
+  ],
+  "family": [
+   "神話",
+   "神装",
+   "天渡"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "合体条件：コスト4以上\n【スピリット合体中】『このスピリットのアタック時』\nこのスピリットの「疲労効果」/「重疲労効果」は、【重装甲】/【超装甲】以外では防げない。\n合体条件：「創界神アレス」\n【ネクサス合体中】【神域】『自分のアタックステップ』\n〔このネクサスにコア4個以上〕お互い、効果名に「界放」を含む効果以外で、スピリット/アルティメット/創界神ネクサスのコアを移動できない。",
+  "braveLevels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 6000
+   }
+  ],
+  "braveConditionText": "コスト4以上",
+  "nexusBraveConditionText": "「創界神アレス」"
+ },
+ {
+  "cardId": "BS49-083",
+  "name": "神龍甲笛バガヴァット・ギーター",
+  "type": "brave",
+  "colors": [
+   "white"
+  ],
+  "cost": 4,
+  "reduction": [
+   "white",
+   "white",
+   "god"
+  ],
+  "family": [
+   "神話",
+   "神装",
+   "天渡"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "合体条件：コスト5以上\n【スピリット合体中】『このスピリットのアタック/ブロック時』\nターンに1回、相手のスピリット/アルティメット1体を手札に戻す。\nまたは、ボイドからコア1個をこのスピリットに置く。\n合体条件：インディーダ＆創界神ネクサス\n【ネクサス合体中】【神域】\nこのネクサスと系統：「甲竜」を持つ自分のスピリットが発揮する「相手のスピリット/アルティメットを手札に戻す」効果は、「フィールドに残る」効果以外では防げない。",
+  "braveLevels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 5000
+   }
+  ],
+  "braveConditionText": "コスト5以上",
+  "nexusBraveConditionText": "インディーダ＆創界神ネクサス"
+ },
+ {
+  "cardId": "BS49-084",
+  "name": "天霊王杖ウアス・セプター",
+  "type": "brave",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 5,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "ultimate"
+  ],
+  "family": [
+   "神話",
+   "神装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "合体している間、このブレイヴをコスト0にする。\n合体条件：コスト5以上のアルティメット\n【アルティメット合体中】『このアルティメットのアタック時』\nこのアルティメットが黄1色のとき、自分のライフのコア1個をボイドに置くことで、このアルティメットは相手の効果を受けない。\n合体条件：エジット＆創界神ネクサス\n【ネクサス合体中】【神域】\n相手の創界神ネクサスすべてのシンボルを黄として扱い、この効果以外でシンボルの色は変更されない。\nさらに、そのシンボルをお互いのシンボルとして扱う。",
+  "braveLevels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 4000
+   }
+  ],
+  "braveConditionText": "コスト5以上のアルティメット",
+  "nexusBraveConditionText": "エジット＆創界神ネクサス"
+ },
+ {
+  "cardId": "BS49-085",
+  "name": "荒波霊刃アラナミ",
+  "type": "brave",
+  "colors": [
+   "blue"
+  ],
+  "cost": 5,
+  "reduction": [
+   "red",
+   "blue",
+   "blue"
+  ],
+  "family": [
+   "神話",
+   "霊装",
+   "天渡"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "合体条件：コスト5以上\n【スピリット合体中】『このスピリットのアタック/ブロック時』\n系統：「地竜」/「海首」を持つスピリットとの合体中、ターンに1回、自分の創界神ネクサス1つを疲労させることで、このスピリットは回復する。\n合体条件：創界神ネクサス\n【ネクサス合体中】【神域】『相手のアタックステップ』\n相手のスピリット/アルティメットがアタックするとき、相手は、相手のリザーブのコア1個を相手のトラッシュに置かなければアタックできない。\nこの効果は重複しない。",
+  "braveLevels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 3000
+   }
+  ],
+  "braveConditionText": "コスト5以上",
+  "nexusBraveConditionText": "創界神ネクサス"
+ },
+ {
+  "cardId": "BS49-086",
+  "name": "アレスの甲殻神殿",
+  "type": "nexus",
+  "colors": [
+   "green"
+  ],
+  "cost": 4,
+  "reduction": [
+   "green",
+   "god"
+  ],
+  "family": [],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 1,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "このカードは系統：「天渡」を持つ。\nLv1･Lv2『このネクサスの配置時』\nボイドからコア1個を自分のリザーブに置く。\nさらに、ボイドからコア1個を、系統：「殻人」を持つ自分のスピリットに置く。\nLv2\n自分のカード名：「創界神アレス」がある間、相手の赤/紫/白の創界神ネクサスの【神技】/【転神】で指定されたコアの数を+1する。"
+ },
+ {
+  "cardId": "BS49-087",
+  "name": "クリシュナの月冠神殿",
+  "type": "nexus",
+  "colors": [
+   "white"
+  ],
+  "cost": 3,
+  "reduction": [
+   "white",
+   "god"
+  ],
+  "family": [],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 1,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "このカードは系統：「天渡」を持つ。\nLv1･Lv2\n系統：「インディーダ」を持つ白1色の創界神ネクサスすべては、相手の効果でコア2個以下にならない。\nLv2『相手のターン』\n相手の効果によって相手の手札が増えたとき、自分はデッキから1枚ドローできる。"
+ },
+ {
+  "cardId": "BS49-088",
+  "name": "スサノヲの轟天神殿",
+  "type": "nexus",
+  "colors": [
+   "blue",
+   "red"
+  ],
+  "cost": 4,
+  "reduction": [
+   "red",
+   "blue",
+   "god"
+  ],
+  "family": [],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 1,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "blue",
+   "red"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "このカードは系統：「天渡」を持つ。\nLv1･Lv2\n系統：「地竜」/「海首」を持つ自分のスピリットすべては、相手の効果でフィールドから手札/デッキに戻らない。\nLv2『お互いのアタックステップ』\n自分のカード名：「創界神スサノヲ」のLv1・Lv2【神技】の「コスト破壊効果」の上限を+2する。"
+ },
+ {
+  "cardId": "BS49-089",
+  "name": "草薙ノ轟炎",
+  "type": "magic",
+  "colors": [
+   "red"
+  ],
+  "cost": 7,
+  "reduction": [
+   "red",
+   "red",
+   "red",
+   "blue",
+   "blue"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "C",
+  "limited": false,
+  "effect": "自分のカード名：「ゴッドシーカー パラサノカンナギ」の効果でデッキからオープンされたか、自分のカード名：「創界神スサノヲ」の効果でトラッシュに置かれたこのカードは手札に加えられる。\nそうしたとき、ボイドからコア1個を自分の創界神ネクサスに置く。\nフラッシュ：\nBP30000以下の相手のスピリット/アルティメット1体を破壊する。\nさらに、自分のカード名：「創界神スサノヲ」のコア3個をボイドに置ける。\nそうしたとき、相手の創界神ネクサスすべてのコア3個ずつをボイドに置く。"
+ },
+ {
+  "cardId": "BS49-090",
+  "name": "イシュバラシュート",
+  "type": "magic",
+  "colors": [
+   "purple"
+  ],
+  "cost": 4,
+  "reduction": [
+   "purple",
+   "god"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "C",
+  "limited": false,
+  "effect": "トラッシュにあるこのカードは、一切の効果を受けない。\nデッキからオープンされたこのカードは、相手のアルティメットがいるとき、手札に加えられる。\nフラッシュ：\nコア2個以下の相手のスピリット1体を破壊するか、コア5個以下の相手のアルティメット2体を破壊する。\nこの効果は【重装甲】/【超装甲】以外では防げない。"
+ },
+ {
+  "cardId": "BS49-091",
+  "name": "バグズリバース",
+  "type": "magic",
+  "colors": [
+   "green"
+  ],
+  "cost": 4,
+  "reduction": [
+   "green",
+   "god"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "自分のカード名：「ゴッドシーカー 天騎士オールリィチ」の効果でデッキからオープンされたか、自分のカード名：「創界神アレス」の効果でトラッシュに置かれたこのカードは手札に加えられる。\nそうしたとき、ボイドからコア1個を自分の創界神ネクサスに置く。\nメイン：\n自分の手札すべてを破棄する。\nこの効果で系統：「殻人」を持つカードを破棄したとき、相手の手札/手元のカード1枚につき、自分はデッキから1枚ドローする。\nその後、自分のカード名：「創界神アレス」のコア1個をボイドに置くことで、この効果で、相手の効果は発揮できず、相手のバーストは発動できない。"
+ },
+ {
+  "cardId": "BS49-092",
+  "name": "ドリームビーム",
+  "type": "magic",
+  "colors": [
+   "white"
+  ],
+  "cost": 5,
+  "reduction": [
+   "white",
+   "white",
+   "god"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "C",
+  "limited": false,
+  "effect": "自分のカード名：「ゴッドシーカー コル・ハープル」の効果でデッキからオープンされたか、自分のカード名：「創界神クリシュナ」の効果でトラッシュに置かれたこのカードは手札に加えられる。\nそうしたとき、ボイドからコア1個を自分の創界神ネクサスに置く。\nフラッシュ：\n相手のスピリット/アルティメットすべての効果を無効にし、相手のスピリット/アルティメット1体を手札に戻す。\n自分のカード名：「創界神クリシュナ」のコア1個をボイドに置くことで、手札ではなくデッキの下に戻す。"
+ },
+ {
+  "cardId": "BS49-093",
+  "name": "オニユリフィールド",
+  "type": "magic",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 5,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "god"
+  ],
+  "family": [
+   "楽族"
+  ],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "C",
+  "limited": false,
+  "effect": "【タイプ：華】\n(フィールドにある間、次の効果を発揮する)\n■相手は追加でターン/ステップを行えない。\nフラッシュ：\nこのターンの間、相手のスピリット1体をBP-6000するか、相手のアルティメット1体をBP-12000する。\nこの効果でBP0になった対象をデッキの下に戻す。\nこれらの効果は「フィールドに残る」効果以外では防げない。\nその後、このカードを自分のフィールドに置く。"
+ },
+ {
+  "cardId": "BS49-094",
+  "name": "護国ノ威光",
+  "type": "magic",
+  "colors": [
+   "blue"
+  ],
+  "cost": 4,
+  "reduction": [
+   "red",
+   "blue",
+   "god"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "自分のカード名：「ゴッドシーカー カミムスビハイドラ」の効果でデッキからオープンされたか、自分のカード名：「創界神スサノヲ」の効果でトラッシュに置かれたこのカードは手札に加えられる。\nそうしたとき、ボイドからコア1個を自分の創界神ネクサスに置く。\nメイン：\n自分はデッキから3枚ドローする。\nその後、自分は手札にある、系統：「地竜」/「海首」を持つスピリットカード1枚か、それ以外のカード3枚を破棄する。\nその後、自分のカード名：「創界神スサノヲ」のコア1個をボイドに置くことで、この効果で、相手の効果は発揮できず、相手のバーストは発動できない。"
+ },
+ {
+  "cardId": "BS49-095",
+  "name": "ガーデニアフィールド",
+  "type": "magic",
+  "colors": [
+   "red",
+   "purple",
+   "green",
+   "white",
+   "yellow",
+   "blue"
+  ],
+  "cost": 3,
+  "reduction": [
+   "yellow",
+   "god"
+  ],
+  "family": [
+   "天渡",
+   "楽族"
+  ],
+  "levels": [],
+  "symbol": [],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "【タイプ：華】\n(フィールドにある間、次の効果すべてを発揮する)\n■自分が系統：「楽族」を持つスピリットカードを召喚するとき、自分のフィールドにある【華】を持つマジックカード1枚につき、その軽減シンボル[黄]1つを満たす。\n■自分のライフは、ターンごとに、相手の効果では1しか減らない。\n■お互いのデッキは破棄されない。\nメイン：\n自分はデッキから1枚ドローする。\nその後、このカードを自分のフィールドに置く。"
+ },
+ {
+  "cardId": "BS49-10thX01",
+  "name": "金牛龍神ドラゴニック・タウラスX",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 7,
+  "reduction": [
+   "god",
+   "god",
+   "god",
+   "god"
+  ],
+  "family": [
+   "化神",
+   "光導",
+   "古竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 7000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 11000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 17000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "10thX",
+  "limited": false,
+  "effect": "このカードの軽減シンボルは赤/紫/緑/白/黄/青としても扱う。\nLv1･Lv2･Lv3『このスピリットのアタック時』\n相手のスピリット/アルティメットは、可能ならブロックする。\nブロックされたとき、ブロックした相手の対象とシンボルの数を比べ、多かった自分のシンボル1つにつき、相手のライフのコア1個をリザーブに置く。\n【星界放：2】\nLv3『このスピリットのアタック時』\nこのスピリットはBP比べで破壊されない。\nさらに、自分の6色の創界神ネクサスのコア2個をスピリットに置くことで、系統：「光導」/「化神」を持つ自分のスピリット1体につき、このスピリットに赤シンボル1つを追加する(最大3個)。"
+ },
+ {
+  "cardId": "BS49-10thX02",
+  "name": "巨蟹武神キャンサードX",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 6,
+  "reduction": [
+   "god",
+   "god",
+   "god"
+  ],
+  "family": [
+   "化神",
+   "光導",
+   "殻人"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 10000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 13000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "10thX",
+  "limited": false,
+  "effect": "このカードの軽減シンボルは赤/紫/緑/白/黄/青としても扱う。\nLv1･Lv2『自分のアタックステップ』\n系統：「光導」/「化神」を持つ自分のスピリットがアタックしている間、相手は、ブロックするならスピリット2体でないとブロックできず、どれか1体とだけバトルする。\n【星界放：2】\nLv2『このスピリットのアタック時』\nアタックによって相手のライフを減らしたとき、相手のライフのコア1個をトラッシュに置く。\nさらに、ターンに1回、自分の6色の創界神ネクサスのコア2個をスピリットに置くことで、このスピリットは回復する。"
+ },
+ {
+  "cardId": "BS49-10thX03",
+  "name": "宝瓶神機アクア・エリシオンX",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 7,
+  "reduction": [
+   "god",
+   "god",
+   "god",
+   "god"
+  ],
+  "family": [
+   "化神",
+   "光導",
+   "武装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 6000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 8000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 12000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "10thX",
+  "limited": false,
+  "effect": "このカードの軽減シンボルは赤/紫/緑/白/黄/青としても扱う。\nLv1･Lv2･Lv3【重装甲：赤/紫/白/青】\nこのスピリットは、相手の赤/紫/白/青のスピリット/ブレイヴ/ネクサス/マジックの効果を受けない。\n【星界放：3】\nLv2･Lv3『相手のリフレッシュステップ』\n相手のスピリット/アルティメットすべては回復できない。\nさらに、自分の6色の創界神ネクサスのコア3個をスピリットに置くことで、相手の創界神ネクサスすべては回復できない。"
+ },
+ {
+  "cardId": "BS49-CP01",
+  "name": "月紫龍ストライク・ジークヴルム",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 6,
+  "reduction": [
+   "purple",
+   "purple",
+   "purple",
+   "god"
+  ],
+  "family": [
+   "化神",
+   "光導",
+   "死竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 9000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 13000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "CP",
+  "limited": false,
+  "effect": "手元にある裏向きのこのカードは、自分の紫1色のスピリットが破壊されたとき、2コスト支払って召喚できる。\nそうしたとき、自分の手札1枚を裏向きで手元に置く。\nLv2･Lv3『このスピリットのアタック時』\nターンに1回、自分の手元にある裏向きのカード1枚を ゲームから除外することで、このスピリットは回復する。\nさらに、自分の紫の創界神ネクサスがある間、このスピリットはブロックされない。"
+ },
+ {
+  "cardId": "BS49-CP02",
+  "name": "月緑龍ストライク・ジークヴルム",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 6,
+  "reduction": [
+   "green",
+   "green",
+   "green",
+   "god"
+  ],
+  "family": [
+   "化神",
+   "光導",
+   "殻人"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 10000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "CP",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットの召喚時』\nボイドからコア2個をこのスピリットに置く。\n自分の緑の創界神ネクサスがあるとき、この効果で相手のバーストは発動できない。\nLv1･Lv2『このスピリットのアタック時』\n相手のバーストは発動できない。\nさらに、このスピリットをBP+15000する。\nLv2『自分のエンドステップ』\n自分の緑1色のスピリットすべてを回復できる。"
+ },
+ {
+  "cardId": "BS49-CP03",
+  "name": "月黄龍ストライク・ジークヴルム",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 6,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow",
+   "god"
+  ],
+  "family": [
+   "化神",
+   "光導",
+   "楽族"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 7000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 10000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "CP",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3\nこのスピリットは、相手の効果でフィールドを離れるとき、自分のフィールドにあるマジックカード1枚を破棄することで、同じ状態でフィールドに残る。\nLv2･Lv3『このスピリットのアタック時』\n自分はデッキから1枚ドローする。\nさらに、自分のフィールドに【華】を持つマジックカードが3枚以上あるとき、自分はデッキから1枚ドローする。\nこれらの効果で相手のバーストは発動できない。"
+ },
+ {
+  "cardId": "BS49-CP04",
+  "name": "月青龍ストライク・ジークヴルム",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 6,
+  "reduction": [
+   "red",
+   "blue",
+   "blue",
+   "god"
+  ],
+  "family": [
+   "化神",
+   "光導",
+   "海首"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 6000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 8000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 12000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "CP",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n相手のバースト1つを見て、それがスピリットカード/アルティメットカードのとき、破棄する。\nさらに、自分のネクサスがあるとき、ボイドからコア1個をこのスピリットに置く。\nLv2･Lv3『このスピリットのアタック時』\n相手の手札が6枚以上のとき、相手の手札すべてを破棄することで、相手はデッキから2枚ドローする。\nさらに、自分の赤の創界神ネクサスがあるとき、相手のネクサス1つを破壊する。"
+ },
+ {
+  "cardId": "BS49-RV001",
+  "name": "古竜魔人バ・ゴゥ",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 3,
+  "reduction": [
+   "red",
+   "god"
+  ],
+  "family": [
+   "竜人",
+   "古竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 5000
+   },
+   {
+    "level": 3,
+    "cores": 7,
+    "bp": 10000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『自分のアタックステップ』\nアタックしている系統：「古竜」を持つ自分のスピリットをBP+5000する。\nLv1･Lv2･Lv3『自分のアタックステップ』\n系統：「古竜」を持つ自分のスピリットがアタックしたとき、自分の手札が4枚以下なら、自分はデッキから1枚ドローする。"
+ },
+ {
+  "cardId": "BS49-RV002",
+  "name": "水龍王リヴァイア",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 4,
+  "reduction": [
+   "red",
+   "red",
+   "god"
+  ],
+  "family": [
+   "天渡",
+   "古竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 6000
+   },
+   {
+    "level": 3,
+    "cores": 7,
+    "bp": 10000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分のデッキを上から4枚オープンできる。\nその中の神託条件に系統：「古竜」がある創界神ネクサスカード1枚と、赤の神話ブレイヴカード1枚を手札に加える。\n残ったカードは好きな順番でデッキの下に戻す。\nLv3『このスピリットのアタック時』\nコア3個以下の相手のスピリット1体を破壊できる。\nそうしたとき、自分のトラッシュにある系統：「古竜」を持つスピリットカード1枚を手札に戻す。"
+ },
+ {
+  "cardId": "BS49-RV003",
+  "name": "黒壬龍オブシディアン・ドラゴン",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 5,
+  "reduction": [
+   "purple",
+   "purple",
+   "god"
+  ],
+  "family": [
+   "天渡",
+   "死竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 6000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 9000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分のデッキを上から2枚裏向きで手元に置ける。\nそうしたとき、自分の手元にある裏向きのカード2枚につきコア1個を、相手のスピリット/アルティメット1体から相手のトラッシュに置く。\nこの効果はターンに1回しか使えない。\nLv2･Lv3『このスピリットのアタック時』\n自分の手札1枚を裏向きで手元に置ける。\nそうしたとき、このスピリットをコスト6にし、紫のシンボル1つを追加する。"
+ },
+ {
+  "cardId": "BS49-RV004",
+  "name": "蜂人バンブル・B",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 3,
+  "reduction": [
+   "green"
+  ],
+  "family": [
+   "殻人"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 3000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": true,
+  "rarity": "C",
+  "limited": false,
+  "effect": "デッキからオープンされたこのカードは、手札に加えられる。\nフラッシュ：\n【アクセル：コスト3(2)】\n(この効果は手札から使用できる)\nコスト4以下の相手のスピリット1体を疲労させる。\nその後、疲労状態のコスト2の相手のスピリット1体をデッキの下に戻す。\nこの効果でデッキに戻るスピリットの効果は発揮されない。\nこの効果発揮後、このカードはオープンして手元に置く。\nLv1･Lv2『このスピリットの召喚時』\nボイドからコア1個をこのスピリットに置く。"
+ },
+ {
+  "cardId": "BS49-RV005",
+  "name": "甲拳士ムグリ",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 3,
+  "reduction": [
+   "green",
+   "green",
+   "god"
+  ],
+  "family": [
+   "殻人"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 5000
+   },
+   {
+    "level": 3,
+    "cores": 6,
+    "bp": 8000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3\n系統：「殻人」を持つ自分のスピリットすべては、相手のスピリット/アルティメット/ネクサスの効果でフィールドから手札/デッキに戻らない。\nLv1･Lv2･Lv3『お互いのアタックステップ』\nコスト5以上のスピリット/アルティメットすべては回復できない。\nこの効果は【重装甲】/【超装甲】以外では防げない。"
+ },
+ {
+  "cardId": "BS49-RV006",
+  "name": "甲竜戦艦エンタープライズ",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 10,
+  "reduction": [
+   "white",
+   "white",
+   "white",
+   "white",
+   "white",
+   "white"
+  ],
+  "family": [
+   "天渡",
+   "甲竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 10000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 16000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 22000
+   }
+  ],
+  "symbol": [
+   "white",
+   "white"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "自分のライフが3以下の間、このカードをコスト6にする。\nLv1･Lv2･Lv3【超装甲：赤/緑/白/黄】\nこのスピリットは、相手の赤/緑/白/黄のスピリット/アルティメット/ネクサス/マジックの効果を受けない。\nLv2･Lv3『このスピリットのアタック/ブロック時』\nBPを比べ相手のスピリット/アルティメットだけを破壊したとき、このスピリットは回復でき、自分の白1色の創界神ネクサスがあれば、相手のライフのコア2個を相手のリザーブに置く。"
+ },
+ {
+  "cardId": "BS49-RV007",
+  "name": "虚海獣エメヒドラル",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 4,
+  "reduction": [
+   "red",
+   "blue",
+   "god"
+  ],
+  "family": [
+   "神将",
+   "海首"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 7000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2\n自分の赤シンボルがある間、お互いのライフは、ターンごとに、【転神】している創界神ネクサス1つから1しか減らされない。\nLv2\nフラッシュ『相手のアタックステップ』\n自分のスピリットのコア1個を自分のトラッシュに置くことで、「ブロックされない」効果を持つ相手のスピリット/アルティメット1体を破壊する。\nこの効果は【重装甲】/【超装甲】以外では防げない。"
+ },
+ {
+  "cardId": "BS49-RV008",
+  "name": "華黄の城門",
+  "type": "nexus",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 3,
+  "reduction": [
+   "yellow",
+   "yellow"
+  ],
+  "family": [],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2『自分のスタートステップ』\n自分の手札にある系統：「楽族」を持つカード1枚を手元に置くことで、自分はデッキから1枚ドローする。\nLv2『相手のターン』\n効果で回復した相手の赤/紫/白のスピリット/アルティメットすべてを破壊する。\nこの効果は【重装甲】/【超装甲】以外では防げない。"
+ },
+ {
+  "cardId": "BS49-RV009",
+  "name": "フォースドロー",
+  "type": "magic",
+  "colors": [
+   "red"
+  ],
+  "cost": 4,
+  "reduction": [
+   "red",
+   "red"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "相手の効果でデッキから破棄/除外されるこのカードは、トラッシュに置かれる/ ゲームから除外される前に、自分のフィールドに置く。\n【タイプ：フィールド】\nフィールドに置かれている間、次の効果を発揮する。\n■お互いのデッキは破棄されない。\nメイン：\n自分はデッキから、手札が4枚になるまでドローする。\nその後、このカードを自分のフィールドに置く。"
+ },
+ {
+  "cardId": "BS49-RV010",
+  "name": "ストラングルフォッグ",
+  "type": "magic",
+  "colors": [
+   "purple"
+  ],
+  "cost": 4,
+  "reduction": [
+   "purple",
+   "purple"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "C",
+  "limited": false,
+  "effect": "相手の効果でデッキから破棄/除外されるこのカードは、トラッシュに置かれる/ゲームから除外される前に、自分のフィールドに置く。\n【タイプ：フィールド】\nフィールドに置かれている間、次の効果を発揮する。\n■お互いのデッキは破棄されない。\nフラッシュ：\n相手のスピリットのコア1個を相手のリザーブに置く。\nその後、相手のライフ/フィールド/リザーブ/トラッシュのコアの合計個数が、自分より3個以上多いとき、相手のフィールド/リザーブ/トラッシュのコア3個をボイドに置く。\nその後、このカードを自分のフィールドに置く。"
+ },
+ {
+  "cardId": "BS49-RV011",
+  "name": "インセクトオーラ",
+  "type": "magic",
+  "colors": [
+   "green"
+  ],
+  "cost": 3,
+  "reduction": [
+   "green",
+   "green"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "相手の効果でデッキから破棄/除外されるこのカードは、トラッシュに置かれる/ゲームから除外される前に、自分のフィールドに置く。\n【タイプ：フィールド】\nフィールドに置かれている間、次の効果を発揮する。\n■お互いのデッキは破棄されない。\nメイン：\nこのターンの間、系統：「怪虫」/「殻虫」/「殻人」を持つ自分のスピリットがアタックしたとき、ボイドからコア1個を、そのスピリットに置き、そのバトルの間、相手は効果でアタックステップを終了できない。\nその後、このカードを自分のフィールドに置く。"
+ },
+ {
+  "cardId": "BS49-RV012",
+  "name": "メビウスリング",
+  "type": "magic",
+  "colors": [
+   "white"
+  ],
+  "cost": 4,
+  "reduction": [
+   "white",
+   "white"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "C",
+  "limited": false,
+  "effect": "相手の効果でデッキから破棄/除外されるこのカードは、トラッシュに置かれる/ ゲームから除外される前に、自分のフィールドに置く。\n【タイプ：フィールド】\n(フィールドにある間、次の効果を発揮する)\n■お互いのデッキは破棄されない。\nフラッシュ：\n相手のスピリット/アルティメット1体を手札に戻す。\nまたは、相手のネクサス1つをデッキの下に戻すことで、ボイドからコア1個を自分のトラッシュに置く。\nその後、このカードを自分のフィールドに置く。"
+ },
+ {
+  "cardId": "BS49-RV013",
+  "name": "レッドボイス",
+  "type": "magic",
+  "colors": [
+   "blue"
+  ],
+  "cost": 3,
+  "reduction": [
+   "blue",
+   "god"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "C",
+  "limited": false,
+  "effect": "相手の効果でデッキから破棄/除外されるこのカードは、トラッシュに置かれる/ゲームから除外される前に、自分のフィールドに置く。\n【タイプ：フィールド】\n(フィールドにある間、次の効果すべてを発揮する)\n■お互いのデッキは破棄されない。\n■自分のライフは、ターンごとに、「ブロックされない」相手のスピリット/アルティメットから1しか減らされない。\nフラッシュ：\n「ブロックされない」相手のスピリット/アルティメットすべてを破壊する。\nその後、このカードを自分のフィールドに置く。"
+ },
+ {
+  "cardId": "BS49-X01",
+  "name": "恐龍武神ムラクモレックス",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 6,
+  "reduction": [
+   "red",
+   "red",
+   "blue",
+   "blue"
+  ],
+  "family": [
+   "化神",
+   "地竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 6000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 10000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 13000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "【天界放：2】\nLv1･Lv2･Lv3『このスピリットのアタック時』\n自分の赤/青の創界神ネクサスのコア2個をこのスピリットに置ける。\nそうしたとき、このスピリットのBP以下の相手のスピリット/アルティメット1体を破壊する。\nさらに、自分の青シンボルがあるとき、相手の創界神ネクサスのコア2個をボイドに置き、ターンに1回、このスピリットは回復できる。\nLv2･Lv3『このスピリットのアタック時』\nこのスピリットが相手のスピリット/アルティメットを破壊したとき、相手のライフのコア1個を相手のリザーブに置く。"
+ },
+ {
+  "cardId": "BS49-X02",
+  "name": "時空の破壊魔龍ラクタ・ヴィージャ",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 4,
+  "reduction": [
+   "purple",
+   "purple",
+   "purple"
+  ],
+  "family": [
+   "天渡",
+   "死竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 7000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 10000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "このカード/スピリットは、お互いの効果でフィールド/トラッシュ/手元から、手札/デッキに戻らない。\nフラッシュ『相手のアタックステップ』\n手札/裏向きで手元にあるこのカードを召喚することで、自分の手札1枚を裏向きで手元に置く。\nそうしたとき、ただちにバトルを終了させ、自分の手元にある裏向きのカードが5枚以上なら、相手のスピリット/アルティメット1体を破壊する。\nLv2･Lv3『このスピリットのアタック時』\n相手のフィールドのコア2個を相手のトラッシュに置く。"
+ },
+ {
+  "cardId": "BS49-X03",
+  "name": "殻神騎士ナイト・オブ・グラディウス",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 8,
+  "reduction": [
+   "green",
+   "green",
+   "green",
+   "green",
+   "god"
+  ],
+  "family": [
+   "化神",
+   "殻人"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 7000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 11000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "【界放：2】\nLv1･Lv2『このスピリットのアタック時』\n相手のスピリット/アルティメット2体までを重疲労させる。\nその後、自分の緑の創界神ネクサスのコア2個をこのスピリットに置くことで、この効果で重疲労したスピリット/アルティメット1体につき、相手のライフのコア1個を相手のリザーブに置く。\n(重疲労状態のカードは逆向きにし、1回の回復で疲労状態になる)\nLv2『このスピリットのアタック時』\n相手のバーストは発動できない。\nさらに、アタックしている自分のスピリットすべてをBP+15000する。"
+ },
+ {
+  "cardId": "BS49-X04",
+  "name": "神撃甲龍ジャガンナート",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 6,
+  "reduction": [
+   "white",
+   "white",
+   "god"
+  ],
+  "family": [
+   "化神",
+   "甲竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 6000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 10000
+   },
+   {
+    "level": 3,
+    "cores": 6,
+    "bp": 16000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "【界放：3】\nLv1･Lv2･Lv3『このスピリットのアタック時』\n相手のスピリット/アルティメット3体を手札に戻す。\nその後、自分の白の創界神ネクサスのコア3個をこのスピリットに置くことで、このバトルの間、相手の手札/手元にあるカード合計3枚につき、このスピリットに白のシンボル1つを追加する(最大2個)。\nLv2･Lv3『このスピリットのアタック/ブロック時』\nターンに1回、ボイドからコア2個をこのスピリットか、系統：「インディーダ」を持つ自分の創界神ネクサスに置ける。\nそうしたとき、アタックしているこのスピリットはブロックされない。"
+ },
+ {
+  "cardId": "BS49-X05",
+  "name": "神華霊姫ダリア・ムーンワルツ",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 8,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow",
+   "yellow",
+   "god"
+  ],
+  "family": [
+   "天渡",
+   "楽族"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 7000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 12000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 15000
+   }
+  ],
+  "symbol": [
+   "yellow",
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『自分のアタックステップ』\n相手が手札/手元のコスト4以下のカードを使用したとき、その効果発揮前に、自分のフィールドにあるマジックカード2枚を ゲームから除外することで、ただちにその効果を無効にする。\nLv2･Lv3『このスピリットのアタック時』\nこのスピリットはブロックされない。\nターンに1回、バトル終了時、自分の黄の創界神ネクサスがあれば、系統：「楽族」を持つシンボル2つ以下の自分のスピリット1体を回復できる。"
+ },
+ {
+  "cardId": "BS49-X06",
+  "name": "轟海覇神ヤマタハイドラノカミ",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 10,
+  "reduction": [
+   "red",
+   "red",
+   "red",
+   "blue",
+   "blue",
+   "blue"
+  ],
+  "family": [
+   "化神",
+   "海首"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 11000
+   },
+   {
+    "level": 2,
+    "cores": 4,
+    "bp": 21000
+   }
+  ],
+  "symbol": [
+   "blue",
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "【天界放：2】\nLv1･Lv2『このスピリットの召喚/アタック時』\n自分の赤/青の創界神ネクサスのコア2個をこのスピリットに置ける。\nそうしたとき、系統：「地竜」/「海首」を持たない相手のスピリット/アルティメット2体を破壊する。\n自分の赤シンボルがあるとき、この効果は【重装甲】/【超装甲】以外では防げない。\nLv2『自分のアタックステップ』\n系統：「地竜」/「海首」を持つ自分のスピリットがアタックしている間、相手は、手札/手元にあるマジックカード/【アクセル】を使用できない。"
+ },
+ {
+  "cardId": "BS49-X07",
+  "name": "銀河星剣グランシャリオ",
+  "type": "brave",
+  "colors": [
+   "red",
+   "white"
+  ],
+  "cost": 4,
+  "reduction": [
+   "red",
+   "white",
+   "god"
+  ],
+  "family": [
+   "神話",
+   "神装",
+   "光導"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "合体条件：コスト4以上\n【スピリット合体中】【界放：1】『このスピリットのアタック時』\n自分の創界神ネクサスのコア1個をこのスピリットに置くことで、相手のバースト1つを破棄する。\n合体条件：光導＆創界神ネクサス\n【ネクサス合体中】【神域】『自分のアタックステップ』\n〔重複不可、このネクサスにコア4個以上〕系統：「光導」を持つ本来のコストが5以上の自分のスピリットすべてをBP+5000し、赤シンボル1つを追加する。",
+  "braveLevels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 4000
+   }
+  ],
+  "braveConditionText": "コスト4以上",
+  "nexusBraveConditionText": "光導＆創界神ネクサス"
+ },
+ {
+  "cardId": "BS49-X08",
+  "name": "創界神アレス",
+  "type": "nexus",
+  "colors": [
+   "green"
+  ],
+  "cost": 2,
+  "reduction": [
+   "green"
+  ],
+  "family": [
+   "創界神",
+   "オリン"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 1,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "god"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "《神託》〔怪虫/殻人/天渡/化神＆コスト3以上〕\n◆対象の自分のスピリットを召喚/煌臨したとき、このネクサスにコア+1できる。\n◆このネクサスを配置したとき、同じカード名の自分の創界神ネクサスがなければ、自分のデッキの上から3枚をトラッシュに置ける。\nその中の対象カード1枚につき、このネクサスにコア+1する。\nLv1･Lv2\nこのネクサスのシンボルは緑としても扱う。\n【神技：3】\nLv1･Lv2\nフラッシュ『お互いのアタックステップ』\n〔このネクサスのコア3個をボイドに置く〕疲労状態の相手のスピリット/アルティメット1体を手札に戻す。\n【神域】\nLv2『自分のアタックステップ』\n自分は、系統：「殻人」を持つシンボル2つ以下のスピリット2体で同時にアタックできる。\n相手は、どちらか1体をブロックでき、他の1体はブロックされない(バトルは同時に解決する)。"
+ },
+ {
+  "cardId": "BS49-X09",
+  "name": "創界神クリシュナ",
+  "type": "nexus",
+  "colors": [
+   "white"
+  ],
+  "cost": 2,
+  "reduction": [
+   "white"
+  ],
+  "family": [
+   "創界神",
+   "インディーダ"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "god"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "このネクサス/スピリットは創界神ネクサス対象の効果しか受けない。\nこのネクサス/スピリットには神託と創界神ネクサス対象の効果でしかコアを置けず、そのコアは創界神ネクサス対象の効果しか受けず移動できない。\n《神託》〔甲竜/天渡/化神＆コスト3以上〕〔白＆神装＆ブレイヴ〕\n◆対象の自分のスピリット/ブレイヴを召喚/煌臨したとき、ボイドからコア1個をこのネクサスに置ける。\n◆このネクサスを配置したとき、同じカード名の自分の創界神ネクサスがなければ、自分のデッキの上から3枚をトラッシュに置ける。\nその中の対象カード1枚につき、ボイドからコア1個をこのネクサスに置く。\nLv1･Lv2\nこのネクサスのシンボルは白としても扱う。\n【転神：2】\nLv1･Lv2\nフラッシュ『相手のアタックステップ』\n〔このネクサスのコア2個をボイドに置く〕このバトルの間、このネクサスは、Lv1/Lv2BPが3000のスピリットとしても扱い、創界神ネクサス以外では破壊されない。\n【神技：3】\nLv2\nフラッシュ『お互いのアタックステップ』\n〔このネクサスのコア3個をボイドに置く〕このネクサスか、系統：「甲竜」を持つ自分のスピリット1体を回復させる。"
+ },
+ {
+  "cardId": "BS49-X10",
+  "name": "創界神スサノヲ",
+  "type": "nexus",
+  "colors": [
+   "blue",
+   "red"
+  ],
+  "cost": 3,
+  "reduction": [
+   "red",
+   "blue"
+  ],
+  "family": [
+   "創界神",
+   "アマハラ"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 5,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "god"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "このネクサスは創界神ネクサス対象の効果しか受けない。\nこのネクサスには神託と創界神ネクサス対象の効果でしかコアを置けず、そのコアは創界神ネクサス対象の効果しか受けず移動できない。\n《神託》〔地竜/海首/天渡/化神＆コスト3以上〕\n◆対象の自分のスピリットを召喚/煌臨したとき、ボイドからコア1個をこのネクサスに置ける。\n◆このネクサスを配置したとき、同じカード名の自分の創界神ネクサスがなければ、自分のデッキの上から3枚をトラッシュに置ける。\nその中の対象カード1枚につき、ボイドからコア1個をこのネクサスに置く。\nLv1･Lv2\nこのネクサスのシンボルは赤/青としても扱う。\n【神技：3】\nLv1･Lv2\nフラッシュ『お互いのアタックステップ』\n〔このネクサスのコア3個をボイドに置く〕ブレイヴのコストを無視して、コスト6以下の相手のスピリット/アルティメット1体を破壊する。\n【神域】\nLv2『自分のアタックステップ』\n相手は効果でアタックステップを終了できない。\nさらに、系統：「地竜」/「海首」を持つ自分のスピリットがブロックされたバトルの終了時、相手のライフのコア1個を相手のリザーブに置く。"
+ },
+ {
+  "cardId": "BS49-XX01",
+  "name": "聖剣刃龍ゴウ・グレン",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 6,
+  "reduction": [
+   "red",
+   "red",
+   "red",
+   "god"
+  ],
+  "family": [
+   "化神",
+   "古竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 7000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 10000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "XX",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\n自分のスピリット/創界神ネクサスのブレイヴ1つを分離させ、このスピリットに合体できる。\nその後、このスピリットのBP以下の相手のスピリット/アルティメット1体を破壊する。\nこの効果は【重装甲】/【超装甲】以外では防げない。\n【界放：2】\nLv2･Lv3『このスピリットのアタック時』\n自分の赤の創界神ネクサスのコア2個をこのスピリットに置くことで、自分の赤1色のスピリット1体につき、このスピリットをBP+5000する。"
+ },
+ {
+  "cardId": "BS49-XX02",
+  "name": "創界神グレン",
+  "type": "nexus",
+  "colors": [
+   "red"
+  ],
+  "cost": 3,
+  "reduction": [
+   "red"
+  ],
+  "family": [
+   "創界神",
+   "ウル"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "god"
+  ],
+  "flash": false,
+  "rarity": "XX",
+  "limited": false,
+  "effect": "このネクサスは創界神ネクサス対象の効果しか受けない。\nこのネクサスには神託と創界神ネクサス対象の効果でしかコアを置けず、そのコアは創界神ネクサス対象の効果しか受けず移動できない。\n《神託》〔古竜/天渡/化神＆コスト3以上〕〔神話/剣刃＆ブレイヴ〕\n◆対象の自分のスピリット/ブレイヴを召喚/煌臨したとき、ボイドからコア1個をこのネクサスに置ける。\n◆このネクサスを配置したとき、同じカード名の自分の創界神ネクサスがなければ、自分のデッキの上から3枚をトラッシュに置ける。\nその中の対象カード1枚につき、ボイドからコア1個をこのネクサスに置く。\n【神技：3】\nLv1･Lv2\nフラッシュ『お互いのアタックステップ』\n〔このネクサスのコア3個をボイドに置く〕BP6000以下の相手のスピリット/アルティメット1体を破壊する。\nまたは、相手のネクサス1つを破壊する。\n【神域】\nLv2\nフラッシュ『自分のアタックステップ』\n系統：「古竜」を持つ自分のスピリットがアタックしているとき、このネクサスを疲労させることで、フィールド以外で効果発揮中の相手の白のマジック/【アクセル】の効果すべてを無効にする。"
+ }
+]

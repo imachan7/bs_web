@@ -67,14 +67,14 @@ def effect_text(cell_html):
     s = re.sub(r'<span class="TFlush">([^<]*)</span>(?=\s*<span class="(?:Ability|Timing))', lambda m: f"\n{text(m.group(1))}\x04", s, flags=re.S)
     s = re.sub(r'<span class="TFlush">(.*?)</span>', lambda m: f"\n{text(m.group(1))}：\n", s, flags=re.S)
     # 《檀黎斗神煌臨》は CB08-045 だけの名前（Q13576：《煌臨》として扱い、《神煌臨》としては扱わない）
-    kourin = {"": "煌臨", "Shin": "神煌臨", "Dan": "檀黎斗神煌臨"}
-    s = re.sub(r'<span class="Ability (Shin|Dan|)Kourin">(.*?)<span class="Timing">(.*?)</span>(?:\s|&nbsp;)*</span>',
+    kourin = {"": "煌臨", "Shin": "神煌臨", "Dan": "檀黎斗神煌臨", "Cho": "超煌臨"}
+    s = re.sub(r'<span class="Ability (Shin|Dan|Cho|)Kourin">(.*?)<span class="Timing">(.*?)</span>(?:\s|&nbsp;)*</span>',
                lambda m: f"\x02《{kourin[m.group(1)]}：{text(m.group(2))}》\x03{text(m.group(3))}", s, flags=re.S)
     s = re.sub(r'<span class="Ability Uhand">(?:\s|&nbsp;)*(\S+?)\s*<span class="Level">(.*?)</span>(?:\s|&nbsp;)*</span>',
                lambda m: f"\n【Uハンド：{text(m.group(1))}】{text(m.group(2))}\n", s, flags=re.S)
     s = re.sub(r'<span class="Level">(.*?)</span>', lambda m: f"\n{text(m.group(1))}\x01", s, flags=re.S)
     s = re.sub(r'<span class="Timing">', "\x03", s)
-    s = re.sub(r'<span class="GJoken">(.*?)</span>', lambda m: f"\n{text(m.group(1)).replace(':', '：')}\n", s, flags=re.S)
+    s = re.sub(r'<span class="GJoken(?: GNexs)?">(.*?)</span>', lambda m: f"\n{text(m.group(1)).replace(':', '：')}\n", s, flags=re.S)
     s = re.sub(r'<span class="Shokan">(.*?)</span>', lambda m: f"\n【{text(m.group(1))}】\n", s, flags=re.S)
     # 【Uトリガー】は Lv 行を包む形で書かれている。既存データは「【Uトリガー】Lv4･Lv5『…』」
     label = {"Utrigger": "Uトリガー", "WUTrigger": "WUトリガー", "XUTrigger": "XUトリガー", "OUTrigger": "OUトリガー", "TUTrigger": "TUトリガー"}
@@ -172,6 +172,9 @@ def parse_card(block):
         card["braveLevels"] = brave_levels
         if gattai:
             card["braveConditionText"] = gattai.split("：", 1)[1]
+        # 神話ブレイヴは合体条件が2行あり、2行目が創界神ネクサスとの合体条件（印の class は付いていないカードがある）
+        if "神話" in family:
+            card["nexusBraveConditionText"] = [l for l in lines if l.startswith("合体条件：")][1].split("：", 1)[1]
     if card_type == "ultimate":
         cond = [l for l in lines if l.startswith("【召喚条件：")]
         if cond:
