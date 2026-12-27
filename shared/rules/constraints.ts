@@ -1361,6 +1361,7 @@ export function handCardBanned(board: Board, pid: PlayerId, cardId: string): str
         if (rule.type !== "cantUseHandCardsForPid") continue
         if (rule.cardType !== undefined && !cardIsType(board, pid, data, rule.cardType)) continue
         if (rule.minCost !== undefined && data.cost < rule.minCost) continue
+        if (rule.costs !== undefined && !rule.costs.includes(data.cost)) continue
         if (rule.allowedColor !== undefined && data.colors.includes(rule.allowedColor)) continue
         // bannedColors は置く時点（timedEffect.ts）で"last"を具体色へ解決済みなので、ここでは配列のみ来る
         if (Array.isArray(rule.bannedColors) && !rule.bannedColors.some((col) => data.colors.includes(col))) continue

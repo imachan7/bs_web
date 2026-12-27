@@ -343,6 +343,10 @@ export function countEffectCounter(
         const filter = counter.ownSpirits as unknown as ResolvedTargetFilter
         return countSpiritsWeighted(state, owner, owner, (s) => matchesTarget(state, owner, s, filter, self?.instanceId), sourceType, filter)
     }
+    if ("ownNexuses" in counter) {
+        const filter = counter.ownNexuses as unknown as ResolvedTargetFilter
+        return countNexusesWeighted(state, owner, (n) => matchesTarget(state, owner, n, filter, self?.instanceId), sourceType)
+    }
     if ("distinctNameSpirits" in counter) {
         const filter = counter.distinctNameSpirits as unknown as ResolvedTargetFilter
         const names = new Set<string>()
