@@ -8927,6 +8927,51 @@ SCENES.push({
   },
 })
 
+SCENES.push({
+  id: "exhaustThenReturn",
+  name: "47 CB04-074 2体を疲労させ、その後手札に戻す：最後に選んだ1体も疲労してから戻る",
+  board: () => ({
+    me: base({ reserve: 8, hand: ["CB04-074"], field: { spirits: [{ cardId: "CB04-002", cores: 1 }], nexuses: [] } }),
+    opp: base({ field: { spirits: [{ cardId: "BS01-002", cores: 1 }, { cardId: "BS01-002", cores: 1 }, { cardId: "BS01-002", cores: 1 }], nexuses: [] } }),
+  }),
+  run: async (c) => {
+    await play(c, "CB04-074", "使用")
+    for (let i = 0; i < 12 && c.A.querySelectorAll("#opp-spirits .card.targetable").length === 0; i++) await sleep(500)
+    const pick = async () => { const el = [...c.A.querySelectorAll("#opp-spirits .card.targetable")].find(vis); if (!el) throw new Error("疲労させる相手を選べない"); const id = el.dataset.instanceId; el.click(); return id }
+    await pick(); await sleep(2500)
+    const last = await pick()
+    let restedAt = -1, leftAt = -1
+    for (let t = 0; t < 60; t++) {
+      const el = c.A.querySelector(`.card[data-instance-id="${last}"]`)
+      if (restedAt < 0 && el && el.classList.contains("rested")) restedAt = t
+      if (leftAt < 0 && !el) { leftAt = t; break }
+      await sleep(100)
+    }
+    if (restedAt < 0 || leftAt < restedAt + 4) throw new Error(`最後に選んだカードの疲労が見えない（疲労 ${restedAt} 離れる ${leftAt}）`)
+    c.notes.push(`最後に選んだカード：疲労して ${(leftAt - restedAt) / 10} 秒後に手札へ`)
+  },
+})
+SCENES.push({
+  id: "reviveSourceCard",
+  name: "48 SD27-003 ほかのスピリットをフィールドに残す確認：残す効果を持つカードの効果文が出る",
+  board: () => ({
+    me: base({ field: { spirits: [{ cardId: "SD27-003", cores: 1 }, { cardId: "BS01-002", cores: 1 }], nexuses: [] } }),
+    opp: base({ field: { spirits: [{ cardId: "BS32-X01", cores: 3 }], nexuses: [] } }),
+  }),
+  phase: "attack",
+  turn: "opp",
+  run: async (c) => {
+    await clickSel(c.B, '#my-spirits .card[data-card-id="BS32-X01"].clickable', 1500)
+    for (let i = 0; i < 20 && !c.A.querySelector('.choice-ctx-source[data-card-id="SD27-003"]'); i++) {
+      const t = [...c.B.querySelectorAll('#opp-spirits .card[data-card-id="BS01-002"].targetable')].find(vis); if (t && !t.classList.contains("selected")) t.click()
+      await sleep(400); await pressOpt(c.B, "決定", 400)
+    }
+    const chip = c.A.querySelector(".choice-ctx-source")
+    if (!chip || chip.dataset.cardId !== "SD27-003") throw new Error(`残す効果のカードが出ていない（${chip && chip.dataset.cardId}）`)
+    c.notes.push(`案内：${c.A.querySelector(".choice-ctx-prompt")?.textContent}`)
+  },
+})
+
 // ---- 画面 ----
 if (window.registerFieldOpsScenes) window.registerFieldOpsScenes(SCENES, { SIZES, sleep, vis, isMobile, find, waitSel, press, pressOpt, clickSel, base, spirits, post })
 const grid = document.getElementById("grid")

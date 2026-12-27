@@ -13,6 +13,9 @@ export const AI_PACING_MS = {
 } as const
 
 const WATCHDOG_MS = 8000
+// 自分の操作で場に出たカードを、演出が終わってから相手の次の処理まで見せておく時間。無いと、召喚の演出が終わった瞬間に
+// 相手のバーストで消えて、何が出て何をされたのか分からない（2026-12-27 ユーザー指摘）
+const OWN_ENTER_HOLD_MS = 900
 const STEP_LABEL_EXTRA_MS = 900
 
 function opponentOf(pid: PlayerId): PlayerId {
@@ -77,7 +80,7 @@ export function classifyAiStepMs(prev: GameView | null, next: GameView): number 
 function fieldInstanceIds(view: GameView, pid: PlayerId): Set<string> {
     const f = view.players[pid].field
     const ids = new Set<string>()
-    for (const s of f.spirits) ids.add(s.instanceId)
+    for (const s of [...f.spirits, ...f.ultimates]) ids.add(s.instanceId)
     for (const n of nexusInstances(view.players[pid])) ids.add(n.instanceId)
     return ids
 }
@@ -123,6 +126,7 @@ export function createAiPacer(onApply: (v: GameView) => void): AiPacer {
     let lastAppliedAt = 0
     let lastHoldMs = 0
     let expectOwnState = false
+    let ownEntered = false
     let drainTimer: number | null = null
     let watchdogTimer: number | null = null
     let stepLabelTimer: number | null = null
@@ -218,8 +222,15 @@ export function createAiPacer(onApply: (v: GameView) => void): AiPacer {
         while (queue.length > 0) {
             if (isVfxQueueBusy()) {
                 draining = false
-                onVfxQueueIdle(drain)
+                onVfxQueueIdle(() => {
+                    if (ownEntered) lastAppliedAt = Date.now()
+                    drain()
+                })
                 return
+            }
+            if (ownEntered) {
+                ownEntered = false
+                lastHoldMs = OWN_ENTER_HOLD_MS
             }
             const next = queue[0]!
             const nextHold = classifyAiStepMs(lastApplied, next)
@@ -271,6 +282,8 @@ export function createAiPacer(onApply: (v: GameView) => void): AiPacer {
             expectOwnState = false
             // 自分の操作の直後は演出中でも待たせず即反映する
             if (mine && queue.length === 0) {
+                const before = lastApplied === null ? null : fieldInstanceIds(lastApplied, nextView.you)
+                ownEntered = before !== null && [...fieldInstanceIds(nextView, nextView.you)].some((id) => !before.has(id))
                 apply(nextView, false)
                 return
             }
@@ -297,6 +310,7 @@ export function createAiPacer(onApply: (v: GameView) => void): AiPacer {
             lastAppliedAt = 0
             lastHoldMs = 0
             expectOwnState = false
+            ownEntered = false
             clearDrainTimer()
             clearWatchdog()
             if (stepLabelTimer !== null) {
