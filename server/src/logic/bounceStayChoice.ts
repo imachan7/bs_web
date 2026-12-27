@@ -7,7 +7,7 @@ import { entryActive } from "../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../shared/coverage"
 import type { CardInstance, EffectDef, GameState, PendingChoice, PlayerId, ResumeFrame } from "../type"
 import { currentLevel, findBattler, findNexus, getCard, log, pushResumeFrames, suspend } from "./GameState"
-import { canPayDiscardUnderOne, canPayTrashNonSoulOneToLife, canPayVoidOneToLife, canPayVoidOneToSelf, payDiscardUnderOne, payTrashNonSoulOneToLife, payVoidOneToLife, payVoidOneToSelf, placeVoidCoresOnRevived, startReviveSummonSpiritFromHand, summonSpiritFromHandCandidates } from "./reviveCostHelpers"
+import { canPayDiscardUnderOne, canPayOpponentLifeOneToVoid, canPayTrashNonSoulOneToLife, canPayVoidOneToLife, canPayVoidOneToSelf, markReviveLimitUsed, payDiscardUnderOne, payOpponentLifeOneToVoid, payTrashNonSoulOneToLife, payVoidOneToLife, payVoidOneToSelf, placeVoidCoresOnRevived, reviveLimitBlocked, startReviveSummonSpiritFromHand, summonSpiritFromHandCandidates } from "./reviveCostHelpers"
 import { ownHandDiscardModFor } from "./actions/drawDiscard"
 import { queueHandReduced } from "./fieldEventTriggers"
 import { notifyCardsPutToTrashByEffect } from "./zones/putToTrash"
@@ -56,6 +56,7 @@ function canPayBounceStayCost(state: GameState, ownerPid: PlayerId, inst: CardIn
     if (cost.voidOneToSelf === true) return canPayVoidOneToSelf(state, ownerPid, inst, source) === null
     if (cost.voidOneToLife === true) return canPayVoidOneToLife(state, ownerPid, inst, source) === null
     if (cost.trashNonSoulOneToLife === true) return canPayTrashNonSoulOneToLife(state, ownerPid) === null
+    if (cost.opponentLifeOneToVoid === true) return canPayOpponentLifeOneToVoid(state, ownerPid, inst) === null
     if (cost.coresToLeaving !== undefined) return canPayCoresToLeaving(state, ownerPid, source, cost.coresToLeaving)
     if (cost.summonSpiritFromHand !== undefined) return summonSpiritFromHandCandidates(state, ownerPid, inst, source, effect).length > 0
     return false
@@ -80,11 +81,13 @@ function payBounceStayCost(state: GameState, ownerPid: PlayerId, inst: CardInsta
     if (cost.voidOneToSelf === true) return payVoidOneToSelf(state, ownerPid, inst, source)
     if (cost.voidOneToLife === true) return payVoidOneToLife(state, ownerPid, inst, source)
     if (cost.trashNonSoulOneToLife === true) return payTrashNonSoulOneToLife(state, ownerPid, inst)
+    if (cost.opponentLifeOneToVoid === true) return payOpponentLifeOneToVoid(state, ownerPid, inst)
     return false
 }
 
 function applyBounceStay(state: GameState, ownerPid: PlayerId, inst: CardInstance, source: CardInstance, effect: ReviveEffect, chosenCardIndex?: number): boolean {
     if (!payBounceStayCost(state, ownerPid, inst, source, effect, chosenCardIndex)) return false
+    markReviveLimitUsed(state, ownerPid, effect, source)
     noteCoverage(effect, "reviveOnDestroy")
     if ("toTegamoto" in effect.revived && inst.waiting?.kind === "return") {
         // フィールドは離れるので、戻し待機のまま行き先だけを変える
@@ -113,6 +116,7 @@ function findBounceStayOffer(
             if (effect.kind !== "reviveOnDestroy" || effect.scope !== "self" || effect.optional !== true) continue
             if (!alsoOnReturnCovers(effect, w.to)) continue
             if (!entryActive(state, ownerPid, inst, effect, level)) continue
+            if (reviveLimitBlocked(state, ownerPid, effect, inst)) continue
             if (!matchesTarget(state, ownerPid, inst, effect.filter, inst.instanceId)) continue
             const key = offerKey(inst.instanceId, inst.instanceId, effect.id)
             if (declined.includes(key)) continue
@@ -127,6 +131,7 @@ function findBounceStayOffer(
                 // CB04-070：もともと手元行きなら「手元に置く」確認は行き先が変わらないので聞かない
                 if (w.to === "tegamoto" && "toTegamoto" in effect.revived) continue
                 if (!entryActive(state, ownerPid, source, effect, sourceLevel)) continue
+                if (reviveLimitBlocked(state, ownerPid, effect, source)) continue
                 const isIncludedSelf = effect.includeSelf === true && source.instanceId === inst.instanceId
                 if (!isIncludedSelf && !matchesTarget(state, ownerPid, inst, effect.filter, source.instanceId)) continue
                 const key = offerKey(inst.instanceId, source.instanceId, effect.id)

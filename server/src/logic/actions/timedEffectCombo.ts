@@ -50,7 +50,7 @@ export function timedEffectComboError(action: {
     count?: unknown
     countCounter?: unknown
     grandwalkerTarget?: unknown
-    content: { type: string; lock?: string; rule?: { type: string }; set?: unknown; max?: unknown; min?: unknown; up?: unknown; upCounter?: unknown; color?: unknown; declared?: unknown }[]
+    content: { type: string; battle?: string; lock?: string; rule?: { type: string }; set?: unknown; max?: unknown; min?: unknown; up?: unknown; upCounter?: unknown; color?: unknown; declared?: unknown }[]
 }): string | null {
     const types = action.content.map((c) => c.type)
     const has = (...ts: string[]) => types.some((t) => ts.includes(t))
@@ -69,7 +69,7 @@ export function timedEffectComboError(action: {
     if (has("funsaiMillBonusPerSymbol") && has("braveBpBonusZero", "braveCostAs", "destroyedCoresTo", "lifeDamageCoresTo", "trashCoreReturnCap", "trashCoreReturnMinus", "lifeLossDeckExcludeGuard", "triggerSwap", "symbolAddFromOwn", "compareBy", "swapBattleBp", "invertBattleWinner", "restedNexusEffectsDisabled", "coresProtected", "battleLock", "playerRule", "countAs")) return bad(`content:funsaiMillBonusPerSymbol と並べられない content:${types.join("・")}`)
     if (action.target === "lastTargets") {
         // placeLastTargets は内容をそのまま記録する。置くときに変換・選択が要る内容と、別の置き方へ振り分けられる内容は書けない
-        if (has("braveBpBonusZero", "braveCostAs", "destroyedCoresTo", "lifeDamageCoresTo", "trashCoreReturnCap", "trashCoreReturnMinus", "lifeLossDeckExcludeGuard", "triggerSwap", "symbolAddFromOwn", "compareBy", "swapBattleBp", "invertBattleWinner", "restedNexusEffectsDisabled", "coresProtected", "battleLock", "playerRule", "countAs")) return bad(`target:"lastTargets"＋content:${types.join("・")}`)
+        if (has("braveBpBonusZero", "braveCostAs", "destroyedCoresTo", "lifeDamageCoresTo", "trashCoreReturnCap", "trashCoreReturnMinus", "lifeLossDeckExcludeGuard", "triggerSwap", "symbolAddFromOwn", "compareBy", "swapBattleBp", "invertBattleWinner", "restedNexusEffectsDisabled", "battleLock", "playerRule", "countAs") || action.content.some((c) => c.type === "coresProtected" && c.battle === "blocker")) return bad(`target:"lastTargets"＋content:${types.join("・")}`)
         const lv = action.content.find((x) => x.type === "level")
         if (lv && lv.set === undefined && lv.max !== true && lv.min !== true) return bad(`target:"lastTargets"＋content:level（set／max／min だけ）`)
         if (action.content.some((x) => x.type === "color" && x.color === undefined)) return bad(`target:"lastTargets"＋色なし content:color`)
@@ -122,7 +122,7 @@ export function timedEffectComboError(action: {
     if (action.all && has("suppressTrigger")) {
         return ["turn", "battle"].includes(action.duration) && action.filter === undefined ? null : bad(`all＋content:suppressTrigger＋duration:"${action.duration}"`)
     }
-    if (has("compareBy", "swapBattleBp", "invertBattleWinner", "restedNexusEffectsDisabled", "coresProtected")) {
+    if (has("compareBy", "swapBattleBp", "invertBattleWinner", "restedNexusEffectsDisabled") || action.content.some((c) => c.type === "coresProtected" && c.battle === "blocker")) {
         return ["turn", "battle"].includes(action.duration) ? null : bad(`duration:"${action.duration}"＋バトル解決の content`)
     }
     if (has("countAs")) return action.duration === "turn" ? null : bad(`duration:"${action.duration}"＋content:countAs（期間はターン固定）`)

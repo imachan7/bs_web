@@ -174,3 +174,23 @@ export function destroyDenial(state: GameState, q: DestroyDenialQuery): string |
     }
     return hasOwnNexusIndestructible(state, q.ownerPid, q.target, context) ? "破壊耐性" : null
 }
+
+// 期間つき destroyedCoresTo の各条件（byBattle / renjinOnly / designatedBlockerOnly）がこの破壊個体に合うか
+export function matchesDestroyedCoresRedirect(
+    state: GameState,
+    inst: CardInstance,
+    isVanish: boolean,
+    commitContext: DestroyContext | undefined,
+    sourceInstanceId: string | undefined,
+    c: Extract<import("../types/timedContent").TimedContent, { type: "destroyedCoresTo" }>,
+): boolean {
+    if (c.byBattle && commitContext?.battle === undefined) return false
+    if (c.renjinOnly && !(commitContext?.battle?.renjin === true && sourceInstanceId !== undefined && commitContext?.battleOpponent?.instanceId === sourceInstanceId)) return false
+    if (c.designatedBlockerOnly) {
+        if (isVanish) return false
+        if (state.battle?.blockerInstanceId !== inst.instanceId) return false
+        if (!state.battle.directedBlockerIds?.includes(inst.instanceId)) return false
+        if (sourceInstanceId !== undefined && state.battle.attackerInstanceId !== sourceInstanceId) return false
+    }
+    return true
+}

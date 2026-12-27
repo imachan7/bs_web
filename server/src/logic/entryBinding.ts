@@ -4,7 +4,24 @@
 // 別の手（hit と hitBonus）は別の slot になるので重なる。同じアクション木が2回現れる場合（合体アタックの
 // 繰り返しの包みで同じ action オブジェクトが2回出る）は、同じ手として同じ slot を振る
 // gained：別のカードから得た効果。有効かどうかは「得させている効果」で見て、copyKey（どのカードの写しか）ごとに重ねる
-import type { CardInstance, EffectDef } from "../type"
+import type { CardInstance, EffectDef, GameState, PlayerId } from "../type"
+import { currentLevel, effectSources } from "../../../shared/rules"
+import { entryActive } from "../../../shared/rules/effectStop"
+import { getCard } from "./GameState"
+
+// atBattleEnd.requireSelfEntryActive（CB06-010 Q13287・Q13288）：
+// バトル終了時点で発生源が同一カードのまま場にあり、その効果エントリが有効（Lv維持・無効化されていない）か
+export function isSelfEntryStillActive(
+    state: GameState,
+    ownerPid: PlayerId,
+    src: { instanceId: string; cardId: string; effectId: string },
+): boolean {
+    const inst = effectSources(state, ownerPid).find((s) => s.instanceId === src.instanceId)
+    if (!inst || inst.cardId !== src.cardId) return false
+    const effect = getCard(inst.cardId).effects.find((e) => e.id === src.effectId)
+    if (!effect || !("levels" in effect)) return false
+    return entryActive(state, ownerPid, inst, effect, currentLevel(inst).level)
+}
 
 export function bindEntry<T extends EffectDef>(effect: T, src: CardInstance, gained?: { effectId: string; copyKey: string }): T {
     if (effect.kind !== "triggered" && effect.kind !== "fieldEvent" && effect.kind !== "activated") return effect
@@ -24,8 +41,12 @@ export function bindEntry<T extends EffectDef>(effect: T, src: CardInstance, gai
             }
             out.whileEntry = { sourceInstanceId: src.instanceId, effectId: gained?.effectId ?? effect.id, slot, ...(gained !== undefined ? { copyKey: gained.copyKey } : {}) }
         }
+        if (out.type === "atBattleEnd" && out.requireSelfEntryActive === true) {
+            out.selfEntrySource = { instanceId: src.instanceId, cardId: src.cardId, effectId: gained?.effectId ?? effect.id }
+        }
         return out
     }
     // EffectDef の種類が多く、絞り込んだ型のまま展開すると型の計算が上限を超える（TS2590）
-    return JSON.stringify(effect.action).includes('"whileEntry":true') ? ({ ...(effect as object), action: walk(effect.action) } as T) : effect
+    const json = JSON.stringify(effect.action)
+    return json.includes('"whileEntry":true') || json.includes('"requireSelfEntryActive":true') ? ({ ...(effect as object), action: walk(effect.action) } as T) : effect
 }
