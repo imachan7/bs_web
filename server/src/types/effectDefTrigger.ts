@@ -422,6 +422,7 @@ export type EffectDefTrigger =
           placedPick?: CardPick // opponentUTriggerPlaced 限定。置かれた札のうち合うものが1枚でもあれば発揮し、onlyEventCard の候補は合う札だけになる
           placedMagicPick?: CardPick // ownFieldMagicPlaced 限定。置かれたマジックカードが pick に合うときだけ発揮（【歌】は typeTag:"歌"。F47-41）
           stackedPick?: CardPick // ownKourinStacking／ownKourinStacked 限定。《煌臨》で重ねる／重ねたカードの絞り込み（色・系統・コスト。eventInfo.kourinCardId で判定。BS40-018-2・030-2・061-2。#1914）
+          kourinKind?: "god" // ownKourinStacking／ownKourinStacked 限定。《神煌臨》のときだけ発火（C-15・BSC33-040。Q12283）
           paidCostOnly?: true // ownMagicUsed／anyBraveSummoned／ownSpiritSummoned 限定（召喚は state.summoningPaid）。「コストを支払わずに使用/召喚」経由だけが除外される（2026-09-07確認）
           byEffectOnly?: true // anyBraveSummoned 限定。効果によって召喚されたときだけ発火（手札からの通常召喚は除く。eventInfo.byEffect で判定。F7・BS39-RV002）
           magicFreeUseMaxPerTurn?: number // ownMagicUsed 限定。発生源が実際に無償使用を行った回数（CardInstance.magicFreeUseCount）がこの値未満のときのみ
@@ -605,6 +606,21 @@ export type EffectDefTrigger =
       }
     | {
           id: string
+          kind: "onMilledFromDeck" // 発生源絞り込み・強制手札回収か固定コスト配置（《神託》含む。BSC32-009・Q28146）
+          levels: null
+          by: "source"
+          source: DeckEffectSourceFilter
+          alsoOracle: boolean
+          optional: false
+          then: ["returnThisToHand", "placeNexus"]
+          placePay: { fixed: number }
+          thenIfAddedFromTrash?: never
+          thenAction?: never
+          thenSummonThisSpiritFree?: never
+          thenReturnThisToHand?: never
+      }
+    | {
+          id: string
           kind: "onDeckBottomToTegamoto" // 自分の指定色の効果でデッキの下に戻すとき、かわりにオープンして手元に置ける（G45-16・BS45-062。Q7392）
           levels: null
           byColor: Color
@@ -708,6 +724,15 @@ export type EffectDefTrigger =
                 optional: true
                 thenIfAdded?: EffectAction // 手札に加えた／配置した直後に解決する追加アクション（G46-15。BS46-091/092/094/095）
             }
+          | {
+                by: "sourceDeckOpen" // 発生源絞り込みオープン・強制手札回収か固定コスト配置（BSC32-009・Q28146）
+                source: DeckEffectSourceFilter
+                timing: "immediate"
+                dest: ["hand", "placeNexus"]
+                placePay: { fixed: number }
+                optional: false
+                thenIfAdded?: never
+            }
           | ({
                 ownGrandwalkerSkill: string // 自分の指定名の創界神ネクサスの【神技】でデッキからオープンされたときの節（G47-4・G47-6。BS47-030/032/034）
             } & (
@@ -739,6 +764,7 @@ export type EffectDefTrigger =
           minFamilies?: number // scope:"ownAll" 用。カード静的な family 配列の要素数。TargetFilter に対応する軸が無い
           requireOwnFieldHasName?: string // 持ち主のフィールドにこのカード名の個体が1体以上いるときのみ
           when: {
+              byEffect?: boolean // 自分・相手を問わず効果による破壊のみ（バトル／一騎打のBP比べによる破壊は除く。C-5・BSC32-017）
               byOpponentEffect?: boolean // 相手の効果による破壊のみ
               opponentEffectSourceTypes?: CardType[] // byOpponentEffect をさらに発生源の種類で絞る（「相手のスピリットの効果で」＝["spirit"]。fieldEvent の同名の軸と同じ）
               byOpponent?: boolean // 相手の効果による破壊 または バトルのBP比較による破壊（2026-09-07確認）
@@ -1018,7 +1044,7 @@ export const REVIVE_ON_DESTROY_SCOPE_AXES: Record<ReviveOnDestroyScope, readonly
     // 他の発生源の経路：requireOwnFieldHasName/returnOnly は読まれない
     // （alsoOnReturn は bounceStayChoice が scope:"ownAll" も見る）
     ownAll: [
-        "perDestroyed", "pickMany", "reviveGroupAll", "whileCombined", "whileKourin", "lentOnly", "optional", "filter", "includeSelf",
+        "ability", "perDestroyed", "pickMany", "reviveGroupAll", "whileCombined", "whileKourin", "lentOnly", "optional", "filter", "includeSelf",
         "keywordFilter", "minFamilies", "phaseTurn", "then", "thenOnlyIfSourceOnField", "thenOnlyIfSourceSelf", "oncePerTurn", "condition",
         "alsoVoidCoreToReserve", "alsoVoidCoreToRevived", "alsoOnReturn", "onVanishByOpponent", "alsoOnVanishByOpponent",
     ],
@@ -1042,7 +1068,7 @@ export const REVIVE_ON_DESTROY_SCOPE_AXES: Record<ReviveOnDestroyScope, readonly
 
 // when の軸（matchesWhen が読むもの。未知の軸は条件が無言で消える）
 export const REVIVE_ON_DESTROY_WHEN_AXES = [
-    "byOpponentEffect", "opponentEffectSourceTypes", "byOpponent", "byBattleVsArmorColor",
+    "byEffect", "byOpponentEffect", "opponentEffectSourceTypes", "byOpponent", "byBattleVsArmorColor",
     "byBattleVsHeavyArmorColor", "byBattle", "byBattleKillerLevel", "byBattleKillerMaxBp",
     "byBattleKillerMinBp", "byBattleKillerKinds", "killerFilter", "refreshedAtDestroy",
 ] as const

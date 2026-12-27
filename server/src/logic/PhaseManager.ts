@@ -165,6 +165,8 @@ function refreshStepCore(state: GameState, pid: PlayerId, withStepRecords: boole
     if (player.trashCores > 0) {
         const caps = nextRefresh.flatMap((r) => r.content.flatMap((c) => (c.type === "trashCoreReturnCap" ? [c.max] : [])))
         if (refreshTrashCoreReturnBlocked(state, pid)) caps.push(0)
+        const minus = nextRefresh.flatMap((r) => r.content.flatMap((c) => (c.type === "trashCoreReturnMinus" ? [c.amount] : []))).reduce((a, b) => a + b, 0)
+        if (minus > 0) caps.push(Math.max(0, player.trashCores - minus))
         const cap = caps.length > 0 ? Math.min(...caps) : undefined
         // 案B-inside: トラッシュに[ソウルコア]があるときは、コアと一緒にリザーブへ戻す。
         // これを忘れると数値だけ戻って[ソウルコア]がただの通常コアに化けて消える（2026-10-06 修正）

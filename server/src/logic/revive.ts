@@ -560,6 +560,7 @@ function tryReviveOnDestroy(
               : context?.vanishedByOpponent !== true && inst.waiting?.kind !== "vanish"
 
     const matchesWhen = (when: {
+        byEffect?: boolean
         byOpponentEffect?: boolean
         byOpponent?: boolean
         byBattleVsArmorColor?: boolean
@@ -574,6 +575,11 @@ function tryReviveOnDestroy(
         refreshedAtDestroy?: boolean
     }): boolean => {
         if (when.refreshedAtDestroy && inst.isRested) return false
+        if (when.byEffect) {
+            // バトル／一騎打のBP比べによる破壊は「効果」ではない（C-5・BSC32-017：自分・相手を問わず効果での破壊のみ）
+            if (context?.battle !== undefined || context?.bpCompare === true) return false
+            if (context?.sourcePid === undefined) return false
+        }
         if (when.byOpponentEffect) {
             // バトル／一騎打のBP比べによる破壊は「効果」ではない（BS19-X05・Q972。効果による破壊だけに効く）
             if (context?.battle !== undefined || context?.bpCompare === true) return false
@@ -1457,7 +1463,8 @@ function tryReviveOnDestroy(
         if (cost.oneCoreToTrash) return inst.cores <= 0 ? "コアが足りない" : null
         if (cost.reserveCoresToTrash !== undefined) return player.reserve < cost.reserveCoresToTrash ? "リザーブのコアが足りない" : null
         if (cost.fieldOrReserveOneToTrash) {
-            const any = player.reserve > 0 || inst.cores >= 2 || [...player.field.spirits, ...player.field.nexuses].some((i) => i.instanceId !== inst.instanceId && i.cores > 0)
+            const removable = (i: CardInstance): boolean => coreRemovalAllowed(state, { ownerPid, target: i, amount: 1, cause: "cost", actorPid: ownerPid }) >= 1
+            const any = player.reserve > 0 || (inst.cores >= 2 && removable(inst)) || [...player.field.spirits, ...player.field.nexuses].some((i) => i.instanceId !== inst.instanceId && i.cores > 0 && removable(i))
             return any ? null : "トラッシュへ置けるコアがない"
         }
         if (cost.handDiscardOne) {

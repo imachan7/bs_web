@@ -6,6 +6,7 @@ import { matchesPick } from "./actions/revealAction"
 
 export type ZoneCardCounter =
     | { opponentHandCards: CardPick }
+    | { opponentTrashCards: CardPick }
     | { ownTrashCards: CardPick }
     | { ownTegamotoCards: CardPick }
     | { selfKourinOrigins: CardPick }
@@ -16,6 +17,10 @@ export function countZoneCards(state: GameState, owner: PlayerId, self: CardInst
     if ("opponentHandCards" in counter) {
         const opp = opponentOf(owner)
         return state.players[opp].hand.filter((id) => matchesPick(id, counter.opponentHandCards, undefined, undefined, state, opp, undefined, "hand")).length
+    }
+    if ("opponentTrashCards" in counter) {
+        const opp = opponentOf(owner)
+        return state.players[opp].trashCards.filter((id) => matchesPick(id, counter.opponentTrashCards, trashCardCostAs(state, opp, getCard(id)), undefined, state, opp)).length
     }
     if ("ownTrashCards" in counter) {
         // F6：トラッシュにある間のコスト置換（trashCardCostAs）でコストの絞り込みを見る

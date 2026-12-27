@@ -1736,7 +1736,7 @@ function checkReviveOnDestroyAxes(c: CardData, add: (cardId: string, message: st
             if (scopeAxes === undefined) {
                 add(c.cardId, `${where} の scope:"${String(obj.scope)}" は未知の scope（読み手の経路が無い）`)
             } else {
-                const allowed = new Set([...scopeAxes, "id", "kind", "levels", "scope", "when", "cost", "revived"])
+                const allowed = new Set([...scopeAxes, "id", "kind", "ability", "levels", "scope", "when", "cost", "revived"])
                 for (const key of Object.keys(obj)) {
                     if (!allowed.has(key)) {
                         add(c.cardId, `${where} の ${key} は scope:"${scope}" には書けない軸（読み手が読まず、制限が無言で消える／無視される）`)
@@ -1749,7 +1749,7 @@ function checkReviveOnDestroyAxes(c: CardData, add: (cardId: string, message: st
                 }
                 // まとめて残すときの支払いは revivePickMany.ts だけが払う。書けるコストはそこにあるものだけ（12-25 に手札の破棄が払われていなかった）
                 if ("reviveGroupAll" in obj) {
-                    const unpaid = Object.keys((obj.cost ?? {}) as Record<string, unknown>).filter((k) => k !== "opponentMillCount" && k !== "handDiscardOne")
+                    const unpaid = Object.keys((obj.cost ?? {}) as Record<string, unknown>).filter((k) => k !== "opponentMillCount" && k !== "handDiscardOne" && k !== "fieldOrReserveOneToTrash")
                     if (unpaid.length > 0) add(c.cardId, `${where} の reviveGroupAll は cost の ${unpaid.join("・")} を払わない（revivePickMany.ts に支払いを足してから使う）`)
                 }
                 // alsoOnReturn は行き先の範囲を必須の値で書く（leave＝手札・手元・デッキ、handOrDeck＝手札・デッキ。Q17032）

@@ -21,6 +21,7 @@ const VERIFIED: Record<string, Heading | null> = {
     "SD43-X01-e2": "attack", // Lv1-3『このスピリットのアタック時』の onBlocked。本文は「ブロックした相手の対象1体を破壊する」で triggersOf の「ブロックされたとき」に当たらないため読んで登録
     "BS46-030-e2": "attack", // Lv2『このスピリットのアタック時』の onBlocked。本文は「ブロックした相手のスピリット/アルティメットを破壊できる」で triggersOf の「ブロックされたとき」に当たらないため読んで登録
     "BS47-014-e3": "attack", // Lv2-3『このスピリットのアタック時』の onBlocked。本文は「ブロックした相手のスピリット/アルティメットを破壊できる」で triggersOf の「ブロックされたとき」に当たらないため読んで登録
+    "BSC33-051-e2a": "attack", // 【合体中】『このスピリットのアタック時』の onBlocked。本文は「ブロックした相手のスピリットをデッキの下に戻す」で triggersOf の「ブロックされたとき」に当たらないため読んで登録
 }
 
 function headingKind(text: string): Heading | "other" {

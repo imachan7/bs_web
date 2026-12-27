@@ -21,7 +21,7 @@ import { matchesPick } from "./rules/cardPick"
 import { resolveSelfCostAs } from "./rules/selfCostAs"
 import { selfHasSoulCore, soulCoreInZone } from "./rules/soulCore"
 import { isOpponentSpiritSuppressedDuringSummon } from "./rules/summonSuppression"
-import { cardHasFamily, cardIsType, isMagicCard, magicFixedActivationFee, noReductionGrantFrom, trashFrozen, zoneSpiritEffectsDisabled, deckMillBlockedByRule, hasGlobalConstraint, cardHasTeam, cardMatchesSummonPick, canDiscardHand, timedPlayerRules, cardHasColor, onlyColors, countSymbols, countNexusesWeighted, grantedColorsOf, instanceSymbolUnits, flexibleSymbolUnits, symbolUnitsForInstance, countTrashSymbols, tegamotoFieldSymbols, currentLevel, effectActiveAtLevel, effectSources, hasKeyword, instHasColor, instBaseCost, isVirtualSource, matchesCostFilter, matchesFamilyFilter, noReductionBySummonCost, handReductionVoidFor, opponentFieldColorCount, spiritHasKeyword, grantedSpiritSoulColors, instIsCombined, instMatchesCostFilter, isVanillaCard, battlers, cardNameContains, cardNameIs, cardHasAccel, accelOf, type AccelZone } from "./rules"
+import { cardHasFamily, cardIsType, isMagicCard, magicFixedActivationFee, magicMustPayOriginalCost, noReductionGrantFrom, trashFrozen, zoneSpiritEffectsDisabled, deckMillBlockedByRule, hasGlobalConstraint, cardHasTeam, cardMatchesSummonPick, canDiscardHand, timedPlayerRules, cardHasColor, onlyColors, countSymbols, countNexusesWeighted, grantedColorsOf, instanceSymbolUnits, flexibleSymbolUnits, symbolUnitsForInstance, countTrashSymbols, tegamotoFieldSymbols, currentLevel, effectActiveAtLevel, effectSources, hasKeyword, instHasColor, instBaseCost, isVirtualSource, matchesCostFilter, matchesFamilyFilter, noReductionBySummonCost, handReductionVoidFor, opponentFieldColorCount, spiritHasKeyword, grantedSpiritSoulColors, instIsCombined, instMatchesCostFilter, isVanillaCard, battlers, cardNameContains, cardNameIs, cardHasAccel, accelOf, type AccelZone } from "./rules"
 import { countAuraCounter } from "./rules/bp"
 import { countTrashColorSymbols, ownTrashOnlySymbolColor } from "./rules/symbols"
 
@@ -576,6 +576,7 @@ export function findMagicFreeGrant(
     requireTegamotoScope = false,
     fromHandOnly = !requireTegamotoScope,
 ): { source: CardInstance; effect: Extract<EffectDef, { kind: "magicFreeGrant" }> } | null {
+    if (magicMustPayOriginalCost(cardData)) return null
     const player = board.players[pid]
     const sources = [...battlers(player), ...player.field.combinedBraves, ...nexusInstances(player)]
     for (const source of sources) {
@@ -1927,6 +1928,7 @@ export function hasMagicSoulCoreOnlyGrant(board: Board, pid: PlayerId): boolean 
 
 // マジックを[ソウルコア]1個でコスト全額支払いできるか（カード自身の soulCoreOnlyCast または場の magicSoulCoreOnlyGrant）
 export function canCastMagicBySoulCoreOnly(board: Board, pid: PlayerId, cardData: CardData): boolean {
+    if (magicMustPayOriginalCost(cardData)) return false
     if (cardData.effects.some((e) => e.kind === "soulCoreOnlyCast" && ownFieldSymbolColors(board, pid, e.symbolAs).has(e.color))) return true
     return hasMagicSoulCoreOnlyGrant(board, pid)
 }

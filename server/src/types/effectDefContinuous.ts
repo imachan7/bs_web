@@ -18,9 +18,11 @@ export type EffectDefContinuous =
       }
     | {
           id: string
-          kind: "castRestriction" // メインステップ中の使用だけを禁止（フラッシュでもメインステップ中なら不可。2026-10-08 ユーザー確定）
+          kind: "castRestriction" // マジックカードの使用条件の制限（メインステップ不可／指定フェイズ・ターンのみ／本来のコスト支払い必須。2026-10-08・F47-35）
           levels: null
-          notInMainStep: true
+          notInMainStep?: true
+          usablePhaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" } // 「自分のアタックステップでしか使用できず」（BSC32-010・BSC32-040）
+          mustPayOriginalCost?: true // 「本来のコストを支払わなければ使用できない」（無償化・ソウルコア1個支払い・効果による無償使用を不可。通常の軽減は可。BSC32-010・BSC32-040）
       }
     | {
           id: string
@@ -428,7 +430,7 @@ export type EffectDefContinuous =
           affectedSide?: "opponent" | "both" // 止める範囲。省略時は "opponent"（相手だけ）。"both" は両陣営（BS30-015-2）
           kinds?: ("spirit" | "brave" | "ultimate" | "nexus")[] // 止める対象のカテゴリ（『このスピリットの召喚時』は ["spirit"]）。省略時は種別不問（従来どおり）
           keyword?: Keyword // 【連鎖】の印（condition の条件無視が効く）
-          condition?: { ownColorSymbolsAtLeast: { color: SymbolMark; count: number } } | { soulCoreIn: SoulCoreZoneCond } // 【連鎖】の条件は isTriggerSuppressed の中で ownColorSymbolsMet で見る（entryActive は広げない。#935 論点2）。soulCoreIn は entryActive が判定（#1553）
+          condition?: { ownColorSymbolsAtLeast: { color: SymbolMark; count: number } } | { soulCoreIn: SoulCoreZoneCond } | { grandwalkers: GrandwalkerPick } // 【連鎖】の条件は isTriggerSuppressed の中で ownColorSymbolsMet で見る（entryActive は広げない。#935 論点2）。soulCoreIn は entryActive が判定（#1553）。grandwalkers は AuraCondition と同じ型（C-3・BSC32-009）
       }
     | {
           id: string
@@ -1174,9 +1176,12 @@ export type EffectDefContinuous =
       }
     | {
           id: string
-          kind: "kyoshuIncludeGrandwalker" // このスピリットの【強襲】で疲労させる対象に自分の創界神ネクサスも含める（BS45-061 Lv2）
+          kind: "kyoshuIncludeGrandwalker" // このスピリット（scope:"self"）または自分のスピリットすべて（scope:"ownAll"）の指定した強襲系効果で疲労させる対象に自分の創界神ネクサスも含める（BS45-061 Lv2・BSC32-020 神域）
           levels: number[] | null
-          scope: "self"
+          scope: "self" | "ownAll"
+          forKeywords: ("kyoshu" | "daikyoshu" | "chokyoshu")[]
+          excludeSelf?: true // この創界神ネクサス自身は疲労対象に含めない（BSC32-020）
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
       }
     | {
           id: string

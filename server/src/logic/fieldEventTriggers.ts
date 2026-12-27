@@ -293,6 +293,8 @@ export function fireFieldEventTriggers(
         milledCardIds?: string[]
         // event: "ownKourinStacking"／"ownKourinStacked" 限定：《煌臨》で重ねる／重ねたカード（stackedPick が読む。#1914）
         kourinCardId?: string
+        // event: "ownKourinStacking"／"ownKourinStacked" 限定：《神煌臨》か通常の《煌臨》か（kourinKind が読む。C-15・BSC33-040）
+        kourinKind?: "normal" | "god"
         // event: "ownSoutenCombined" 限定：【装填】で合体したブレイヴの個体ID（soutenBraveIsSelf が読む。F30-10）
         soutenBraveInstanceId?: string
         // event: "ownSpiritDestroyed" 限定：破壊した効果の発生源の種別（opponentEffectSourceTypes の判定に使う）
@@ -635,6 +637,7 @@ export function fireFieldEventTriggers(
             if (effect.milledPick !== undefined && !(eventInfo?.milledCardIds ?? []).some((id) => matchesPick(id, effect.milledPick!, undefined, inst.cardId, state, pid))) continue
             if (effect.discardedPick !== undefined && !(eventInfo?.discardedCardIds ?? []).some((id) => matchesPick(id, effect.discardedPick!, undefined, inst.cardId, state, pid))) continue
             if (effect.stackedPick !== undefined && (eventInfo?.kourinCardId === undefined || !matchesPick(eventInfo.kourinCardId, effect.stackedPick, undefined, inst.cardId, state, pid))) continue
+            if (effect.kourinKind !== undefined && eventInfo?.kourinKind !== effect.kourinKind) continue
             if (effect.millSourceFilter !== undefined) {
                 const causeId = eventInfo?.sourceInstanceId
                 if (causeId === undefined) continue

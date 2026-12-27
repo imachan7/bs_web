@@ -226,6 +226,7 @@ export function grandwalkerTakeableCores(board: Board, gwOwner: PlayerId, gw: Ca
 export function matchesGrandwalker(board: Board, gwPid: PlayerId, inst: CardInstance, pick: GrandwalkerPick, self?: CardInstance | null): boolean {
     if (isWaiting(inst)) return false
     if (pick.self === true && (self == null || inst.instanceId !== self.instanceId)) return false
+    if (pick.excludeSelf === true && self != null && inst.instanceId === self.instanceId) return false
     if (pick.eventTarget === true) return false
     if (pick.instanceIn !== undefined && !pick.instanceIn.includes(inst.instanceId)) return false
     const colors = instColors(inst)

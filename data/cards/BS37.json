@@ -4006,6 +4006,7 @@
       {
         "id": "BS37-047-e1",
         "kind": "freeSummonFromHand",
+        "zones": ["hand"],
         "pay": "free",
         "event": "ownSpiritDestroyed",
         "levels": null,

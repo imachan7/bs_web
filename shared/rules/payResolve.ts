@@ -39,6 +39,7 @@ import {
     canExhaustNexus,
     coresToOpponentReserveGoToTrash,
     costExhaustLocked,
+    deckMillBlockedByRule,
     grandwalkerCorePlacementBlocked,
     hasGlobalConstraint,
     lifeLossAllowed,
@@ -211,7 +212,7 @@ export function payActionSupportedForShared(action: EffectAction, hasCounted = f
             // 自身の『煌臨時』等を発揮させる形だけ共有で判定する（BS43-008）
             return "trigger" in action && action.ofSelf === true && action.filter === undefined && action.count === undefined
         case "discard":
-            if (action.from === "deck") return false
+            if (action.from === "deck") return (action.asMany === true || action.upTo === true) && action.countCounter === undefined
             if ("pick" in action && action.pick !== undefined && (action.side !== "own" || pickUnsupported(action.pick))) return false
             if (action.side === "either") return true
             if (action.downToOrLess !== undefined) return action.forcedTargetPid === undefined
@@ -979,7 +980,7 @@ export function canPayResolveShared(
             return takeables.every((n) => n >= need)
         }
         case "placeGrandwalkerCores": {
-            const need = action.countCounter !== undefined ? countedAmountShared(board, owner, self, action.count, action.countCounter, ctx) : action.count
+            const need = action.count === "all" ? Infinity : action.countCounter !== undefined ? countedAmountShared(board, owner, self, action.count, action.countCounter, ctx) : action.count
             if (need < 1) return false
             const selfOk = action.orSelf === true && self !== null && !coreIntakeRefused(self)
             const matches = grandwalkerCorePlacementBlocked(board)
@@ -1047,12 +1048,19 @@ export function canPayResolveShared(
         case "revealOpen":
             return deckCountOf(board.players[owner]) >= 1
         case "discard":
-            if (action.from === "deck") return false
+            if (action.from === "deck") {
+                if (action.asMany !== true && action.upTo !== true) return false
+                const targetPid = action.side === "own" ? owner : opponentOf(owner)
+                if (isEndStepLocked(board, "deckMill") || deckMillBlockedByRule(board, targetPid, targetPid !== owner)) return false
+                return deckCountOf(board.players[targetPid]) >= 1
+            }
             return discardPayableShared(board, owner, action, srcColors, srcType, ctx)
         case "setBurstFromHand": {
             const p = board.players[owner]
             if (p.burstSet && ownBurstDiscardBlocked(board, owner)) return false
             if (timedPlayerRules(board, owner).some((r) => r.type === "noBurstSetForPid")) return false
+            // from:"revealed" は直前の revealOpen でめくったカードを見るため、事前判定では成立とする
+            if (action.from === "revealed") return true
             const hand = p.hand ?? []
             const cards = action.from === "tegamoto" ? p.tegamoto : action.from === "trash" ? p.trashCards : action.from === "handAndTegamoto" ? [...hand, ...p.tegamoto] : hand
             return cards.some((cardId) =>
@@ -1157,6 +1165,15 @@ export function canPayResolveShared(
             return head.every((a, i) => {
                 if (i > 0 && (a.type === "destroy" || a.type === "placeCores") && a.filter?.lastTarget === true) return true
                 if (i > 0 && a.type === "if" && a.cond !== undefined && ("lastTargetMatches" in a.cond || ("count" in a.cond && (a.cond.count === "lastMoved" || a.cond.count === "lastDestroyedCount")))) return true
+                if (
+                    i > 0 &&
+                    a.type === "discard" &&
+                    a.from === "hand" &&
+                    a.side === "own" &&
+                    head.slice(0, i).some((prev) => prev.type === "draw" && prev.side !== "opponent")
+                ) {
+                    return canDiscardHand(board, owner)
+                }
                 return canPayResolveShared(board, owner, self, a, srcColors, srcType, ctx)
             })
         }
@@ -1190,7 +1207,7 @@ export function canPayResolveShared(
             if (action.target === "self" || action.target === "braveHost") return self !== null
             if (action.target === "lastBuffed" || action.target === "lastTargets" || action.target === "nextAttack") return false
             if (action.target === "event") return ctx?.eventTarget !== undefined ? findBattlerOnBoard(board, ctx.eventTarget) !== null : true
-            if (action.content.every((c) => c.type === "playerRule" || c.type === "battleLock" || c.type === "braveBpBonusZero" || c.type === "braveCostAs" || c.type === "trashCoreReturnCap")) return true
+            if (action.content.every((c) => c.type === "playerRule" || c.type === "battleLock" || c.type === "braveBpBonusZero" || c.type === "braveCostAs" || c.type === "trashCoreReturnCap" || c.type === "trashCoreReturnMinus")) return true
             const filter = { ...(action.filter ?? {}) } as unknown as ResolvedTargetFilter
             if (filter.kinds === undefined) {
                 const alsoKinds = grantedTargetKinds(board, owner, self)
@@ -1324,7 +1341,8 @@ export function canPayResolveShared(
             if (action.nexusOnly) {
                 const filter = action.filter as unknown as ResolvedTargetFilter | undefined
                 const player = board.players[owner]
-                const pool = action.grandwalkerOnly ? player.field.grandwalkers : action.includeGrandwalker ? [...player.field.nexuses, ...player.field.grandwalkers] : player.field.nexuses
+                const gws = action.excludeGrandwalkerIds ? player.field.grandwalkers.filter((n) => !action.excludeGrandwalkerIds!.includes(n.instanceId)) : player.field.grandwalkers
+                const pool = action.grandwalkerOnly ? gws : action.includeGrandwalker ? [...player.field.nexuses, ...gws] : player.field.nexuses
                 return (
                     !hasNexusEffectImmunity(board, owner, srcType, ctx?.effectSource?.extraSourceTypes, ctx?.effectSource?.burst) &&
                     canExhaustNexus(board, owner) &&

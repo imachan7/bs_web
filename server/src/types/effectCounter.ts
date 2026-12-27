@@ -42,6 +42,7 @@ export type EffectCounter =
     | "lastBattleDestroyedCores" // 直前のバトル解決でBP比較により破壊されたブロッカーが持っていたコア数（GameEngine.resolveBattleが記録、次のバトル解決の冒頭でリセット。魔界七将デストロード）
     | "opponentTrashCores" // 相手のトラッシュに置かれているコア数（PlayerState.trashCores。BS04吸血鬼ダンピール）
     | "opponentTrashCards" // 相手のトラッシュにあるカードの枚数（PlayerState.trashCards.length）
+    | { opponentTrashCards: CardPick } // 相手のトラッシュで pick に合うカードの枚数（BSC32-029）
     | "selfLevel" // このスピリット（self）自身の現在のLv（selfがnullなら0。BS09-018暗空の勇者皇ザンバ：「このスピリットのLvと同じ個数」）
     | "selfCost" // このスピリット（self）自身のコスト（instBaseCost＝合体中はホストとブレイヴの合計。selfがnullなら0。BS21-054）
     | "ownCoresTotal" // 自分のフィールド（合体中ブレイヴを含む）・リザーブ・トラッシュのコアの合計
@@ -58,7 +59,7 @@ export type EffectCounter =
     | "lastCores" // 直前の removeCores が取り除いたコアの数（logic/record.ts）
     | "lastPlacedCores" // 直前の placeCores が実際に置いたコアの数（logic/record.ts。「〜に置ける。そうしたとき、〜」に使う）
     | "lastGrandwalkerCores" // 直前の placeGrandwalkerCores／takeGrandwalkerCores が実際に動かしたコアの数（logic/record.ts）
-    | { grandwalkers: GrandwalkerPick } // 条件に合う創界神ネクサスの数（matchingGrandwalkers）
+    | { grandwalkers: GrandwalkerPick; distinctByName?: true } // 条件に合う創界神ネクサスの数（matchingGrandwalkers。distinctByName:true はカード名の種類数。BSC32-040）
     | { grandwalkerCores: GrandwalkerPick } // 条件に合う創界神ネクサス上のコアの合計数（G46-2・BS46-010）
     | "lastEmptiedSpirits" // 直前の removeCores の解決でコアが0個になった体数（logic/record.ts）
     | { lastTargetBp: true } // 直前に指定（designate）した個体の今の BP。bp の amountCounter として置くとき、指定した個体の instanceId を { bpOfInstance } に束縛し直す（timedEffect の target:"self"）

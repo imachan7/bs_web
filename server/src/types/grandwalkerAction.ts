@@ -15,6 +15,7 @@ export interface GrandwalkerPick {
     maxCores?: number // 「コアが4個以上置かれている」「コア3個以下の」
     level?: number
     self?: true // 発生源のこの創界神ネクサス自身のみ（「このネクサスのコアを〜」「このネクサスにコアを置く」。BS47-X08・BS47-XX02）
+    excludeSelf?: true // 発生源のこの創界神ネクサス自身は除く（「自分の他の創界神ネクサスに置く」。BSC32-011）
     eventTarget?: true // fieldEvent の対象になった創界神ネクサス（bindEventTargets が instanceIn へ結ぶ。未結合のまま読まれたら不一致）
     instanceIn?: Runtime<string[]> // 内部専用（bindEventTargets が eventTarget から結ぶ）
 }
@@ -44,7 +45,7 @@ export type GrandwalkerAction =
           type: "placeGrandwalkerCores"
           pick: GrandwalkerPick
           from: GrandwalkerCoreFrom
-          count: number
+          count: number | "all"
           countCounter?: EffectCounter
           share: GrandwalkerCoreShare
           orSelf?: true // 発生源自身（スピリット）も置き先の候補に含める（「このスピリットか自分の紫の創界神ネクサスに置く」。BS44-X02）

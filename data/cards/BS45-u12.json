@@ -253,7 +253,10 @@
         "levels": [
           2
         ],
-        "scope": "self"
+        "scope": "self",
+        "forKeywords": [
+          "kyoshu"
+        ]
       }
     ]
   },
