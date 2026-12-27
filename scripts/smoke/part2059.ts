@@ -83,9 +83,9 @@ function put(s: GameState, pid: PlayerId, cardId: string, cores = 3) {
     const s = game("c8-hand")
     putLayla(s, 10)
     s.players.p2.hand = [ULT]
-    s.players.p2.trash = [SPIRIT]
+    s.players.p2.trashCards = [SPIRIT]
     refreshLevelAsOverrides(s)
-    assert(getCard(s.players.p2.hand[0]).type === "ultimate", "手札のアルティメットは変わらない")
+    assert(getCard(s.players.p2.hand[0]!).type === "ultimate", "手札のアルティメットは変わらない")
     assert(s.players.p2.field.spirits.length === 0 && s.players.p2.field.ultimates.length === 0, "場以外に個体は作られない")
 }
 
@@ -94,7 +94,7 @@ function put(s: GameState, pid: PlayerId, cardId: string, cores = 3) {
     const s = game("c8-skill")
     const layla = putLayla(s, 3)
     const song = put(s, "p1", SONG, 1)
-    s.activePlayer = "p1"
+    s.turnPlayer = "p1"
     s.phase = "attack"
     const before = layla.cores
     act(s, "p1", { type: "attack", instanceId: song.instanceId })
