@@ -1213,6 +1213,10 @@ export function pruneEffectHandBans(state: GameState): void {
     else state.effectHandBans = next
 }
 
+// アタックでライフが減る手順の、選択（ライフの[ソウルコア]を含めるか等）からの再開。効果の発揮ではないので、
+// 効果の通知を出さず、「効果でコアが置かれた」等の判定にも効果として見せない（2026-12-27 ユーザー報告）
+const BATTLE_PROCEDURE: ReadonlySet<EffectAction["type"]> = new Set(["applyAttackLifeDamageInternal", "applyAttackLifeDamageGuardInternal"])
+
 export function resolveAction(
     state: GameState,
     owner: PlayerId,
@@ -1288,7 +1292,7 @@ export function resolveAction(
     // 一番外側の新しい解決だけ通知する（入れ子・選択待ちからの再開は effectId を引き継ぐので出ない）。
     // 召喚の手順の続きとバーストの入口は効果の発揮ではない。
     // self が発生源でないとき（合体中ブレイヴの効果をホストを self にして解く形）は、発生源カードで出す（#1113）
-    if (self !== null && burst !== true && state.currentEffectSource === undefined && state.resumeEffectId === undefined && state.resumeBurst === undefined && action.type !== "summonSequence" && getCard(self.cardId).type !== "magic") {
+    if (self !== null && burst !== true && state.currentEffectSource === undefined && state.resumeEffectId === undefined && state.resumeBurst === undefined && action.type !== "summonSequence" && !BATTLE_PROCEDURE.has(action.type) && getCard(self.cardId).type !== "magic") {
         if (selfIsSource) emitEffectNotice(state, owner, self, action)
         else if (sourceCardId !== undefined) emitSourceEffectNotice(state, owner, sourceCardId, sourceInstanceId, action)
     }
@@ -1452,6 +1456,11 @@ export function resolveAction(
         ]
     }
     const handler = ACTION_HANDLERS[action.type] as (c: ActionCtx, a: EffectAction) => void
+    // 選択で中断しなかったときと同じく、「効果を解決中」の印を付けずにバトルの手順だけを進める
+    if (BATTLE_PROCEDURE.has(action.type)) {
+        handler(ctx, action)
+        return
+    }
     state.currentEffectSource = {
         effectId,
         ...(effectDefId !== undefined ? { effectDefId } : {}),
