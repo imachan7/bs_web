@@ -101,6 +101,7 @@ export function preludeExhaustCause(
             sourceCardId: spec.sourceCardId,
             extraSourceTypes: undefined,
             scope: "targeted",
+            pierce: null,
         },
         // コスト支払いによる回避（targetNegate・exhaustPreventByPay）は doSummon で盤面を動かす前に確認済みのため、実行時は再判定しない
         skipPrevention: true,

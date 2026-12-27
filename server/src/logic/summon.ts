@@ -979,6 +979,7 @@ export function finishSummonSequence(state: GameState, pid: PlayerId, inst: Card
                         sourceCardId: grantSource.cardId,
                         extraSourceTypes: undefined,
                         scope: "area",
+                        pierce: null,
                     },
                 })
         },

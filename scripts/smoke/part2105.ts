@@ -535,11 +535,10 @@ console.log("=== SJ18-02 / SJ18-03（FP18-18 kisekiFuuin）===")
     const s = game()
     enableSoulCore(s)
     const me = put(s, "p1", "SJ18-02", 4) // Lv3
-    me.soulCore = true
     s.players.p1.soulCore = { zone: "instance", instanceId: me.instanceId }
     attack(s, me)
     resolveAll(s)
-    assert(s.players.p1.soulCore?.zone === "life", "[ソウルコア]がライフに置かれたこと")
+    assert((s.players.p1.soulCore?.zone as string) === "life", "[ソウルコア]がライフに置かれたこと")
     assert(instBaseCost(me) === 6, `このバトルの間コスト6として扱う（実効=${instBaseCost(me)}）`)
 }
 {

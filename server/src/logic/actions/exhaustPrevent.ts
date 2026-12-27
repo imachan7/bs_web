@@ -31,6 +31,7 @@ const exhaustPayDecideHandler: ActionHandler<"exhaustPayDecide"> = (ctx, action)
             sourceCardId: cause.sourceCardId,
             extraSourceTypes: cause.extraSourceTypes,
             scope: cause.scope,
+            pierce: null,
         },
         ...(cause.bofuSourcePid !== undefined ? { bofu: { pid: cause.bofuSourcePid, instanceId: cause.bofuSourceInstanceId } } : {}),
         skipPrevention: true,

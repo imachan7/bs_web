@@ -999,6 +999,7 @@ function tryReviveOnDestroy(
                     sourceCardId: (source ?? inst).cardId,
                     extraSourceTypes: undefined,
                     scope: "targeted",
+                    pierce: null,
                 },
             })
         }
