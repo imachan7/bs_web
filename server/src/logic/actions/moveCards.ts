@@ -526,7 +526,7 @@ function castWithCost(ctx: ActionCtx, pid: PlayerId, zone: string[], j: number, 
     const card = getCard(cardId)
     const hasMain = card.effects.some((e) => e.kind === "magic" && e.timing === "main")
     const timing: "main" | "flash" = state.battle ? "flash" : hasMain ? "main" : "flash"
-    const denial = effectMagicUseDenial(state, pid, card, timing, ctx.paySources)
+    const denial = effectMagicUseDenial(state, pid, card, timing, ctx.paySources, false, true)
     if (denial) {
         log(state, `${sourceName}：${card.name}を使用できなかった（${denial}）。`)
         return false

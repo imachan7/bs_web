@@ -22,7 +22,7 @@ import { attemptOf, normalizeFilter, SELF_REQUIRED } from "./filter"
 import { lastMovedOf, recordMoved } from "../record"
 import { detachBraveByEffect, returnCombinedBraveToDeckBottom, returnCombinedBraveToHand, returnCombinedBraveToDeckTop } from "../brave"
 import { affectableBraves, gateBraveTargets } from "../braveTargetGate"
-import { returnSpiritToTegamoto, withBounceBraveCantRemain } from "../bounce"
+import { moveReturned, returnSpiritToTegamoto, withBounceBraveCantRemain } from "../bounce"
 import { countedAmount } from "../counted"
 import { leaveField } from "../leaveField"
 import { returnCardsToDeckWithOrder, takeKourinOrigins } from "../keywords/kourin"
@@ -436,7 +436,7 @@ const returnToHandBody = (ctx: ActionCtx, action: HandReturn, deferFlush: boolea
                 return
             }
             if (deferFlush) {
-                markBounce(state, found.pid, found.inst, "hand", sourceName, action.coresToTrash ? { coresToTrash: true } : undefined)
+                markBounce(state, found.pid, found.inst, "hand", sourceName, action.coresToTrash !== undefined ? { coresToTrash: action.coresToTrash } : undefined)
             } else {
                 returnSpiritToHand(state, found.pid, found.inst, sourceName, action.coresToTrash)
             }
@@ -555,7 +555,7 @@ const returnToHandBody = (ctx: ActionCtx, action: HandReturn, deferFlush: boolea
         for (const id of passed) {
             const found = findSpiritAny(state, id)
             if (!found) continue
-            markBounce(state, found.pid, found.inst, "hand", sourceName, action.coresToTrash ? { coresToTrash: true } : undefined)
+            markBounce(state, found.pid, found.inst, "hand", sourceName, action.coresToTrash !== undefined ? { coresToTrash: action.coresToTrash } : undefined)
             moved.push(found.inst.cardId)
         }
         if (!deferFlush) flushBounces(state)
@@ -793,7 +793,7 @@ function returnToHandNexusOrSpirit(ctx: ActionCtx, action: HandReturn): void {
         const n = nexusOf(id)
         if (n) continue
         const found = findSpiritAny(state, id)
-        if (found && markBounce(state, found.pid, found.inst, "hand", sourceName, action.coresToTrash ? { coresToTrash: true } : undefined)) moved.push(found.inst.cardId)
+        if (found && markBounce(state, found.pid, found.inst, "hand", sourceName, action.coresToTrash !== undefined ? { coresToTrash: action.coresToTrash } : undefined)) moved.push(found.inst.cardId)
     }
     for (const id of passed) {
         const n = nexusOf(id)
@@ -881,7 +881,7 @@ function returnAllTargetsToHand(
         if (settled === null) return
         // markBounce は待機させるだけで場を変えないので、一覧のまま順に待機させてよい
         for (const t of settled) {
-            if (markBounce(state, t.pid, t.s, "hand", sourceName, source.coresToTrash ? { coresToTrash: true } : undefined)) {
+            if (markBounce(state, t.pid, t.s, "hand", sourceName, source.coresToTrash !== undefined ? { coresToTrash: source.coresToTrash } : undefined)) {
                 moved.push(t.s.cardId)
                 returned++
             }
@@ -1744,6 +1744,14 @@ function returnEachHandler(
     recordMoved(state, moved)
 }
 
+const pickBounceCoresToTrashSoulHandler: ActionHandler<"pickBounceCoresToTrashSoul"> = (ctx, action) => {
+    const inst = battlers(ctx.state.players[action.pid]).find((s) => s.instanceId === action.instanceId)
+    if (inst?.waiting?.kind === "return" && inst.waiting.event === action.event) {
+        inst.waiting.coresToTrashSoul = ctx.chosenOption === "ソウルコアをトラッシュに置く"
+    }
+    moveReturned(ctx.state, action.event, action.order)
+}
+
 const handlers = {
     return: (ctx, action) =>
         action.to === "hand"
@@ -1758,6 +1766,7 @@ const handlers = {
     returnEach: returnEachHandler,
     returnToHandEachHeavyArmorColor: returnToHandEachHeavyArmorColorHandler,
     returnToBurst: returnToBurstHandler,
+    pickBounceCoresToTrashSoul: pickBounceCoresToTrashSoulHandler,
 } satisfies Partial<ActionRegistry>
 
 export default handlers

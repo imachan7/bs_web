@@ -275,6 +275,7 @@
       {
         "id": "BS45-015-e1",
         "kind": "freeSummonFromHand",
+        "zones": ["hand"],
         "event": "ownSpiritDestroyed",
         "pay": {
           "as": 4
@@ -359,6 +360,7 @@
       {
         "id": "BS45-016-e1",
         "kind": "freeSummonFromHand",
+        "zones": ["hand"],
         "event": "ownSpiritDestroyed",
         "pay": {
           "fixed": 1

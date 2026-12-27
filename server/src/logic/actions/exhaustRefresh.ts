@@ -513,7 +513,7 @@ function exhaustOwnNexus(ctx: ActionCtx, action: ExhaustNum): void {
         ? []
         : targetableNexuses(state, owner, (n) => !n.isRested && (filter === undefined || matchesTarget(state, owner, n, filter, self?.instanceId)))
     const gwCandidates = action.includeGrandwalker || action.grandwalkerOnly
-        ? state.players[owner].field.grandwalkers.filter((n) => !n.isRested && (filter === undefined || matchesTarget(state, owner, n, filter, self?.instanceId)))
+        ? state.players[owner].field.grandwalkers.filter((n) => !n.isRested && !action.excludeGrandwalkerIds?.includes(n.instanceId) && (filter === undefined || matchesTarget(state, owner, n, filter, self?.instanceId)))
         : []
     const candidates = gwCandidates.length === 0 ? baseCandidates : [...baseCandidates, ...gwCandidates]
     if (candidates.length === 0) {

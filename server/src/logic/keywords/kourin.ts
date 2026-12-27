@@ -395,7 +395,10 @@ export function doKourinByMode(
     // 「《煌臨》で重ねるとき」は対象・条件確認の後、[ソウルコア]を置く前に解決する
     // （Q1086・Q1058・Q6411。BS40-018-2・030-2・061-2）。選択待ちになったら
     // kourinStackInternal で重ねる手順を再開する（その回の重ね方も一緒に運ぶ）
-    fireFieldEventTriggers(state, pid, "ownKourinStacking", { pid, inst: target }, undefined, undefined, undefined, { kourinCardId })
+    fireFieldEventTriggers(state, pid, "ownKourinStacking", { pid, inst: target }, undefined, undefined, undefined, {
+        kourinCardId,
+        kourinKind: checked.effect.kourinKind === "normal" ? "normal" : "god",
+    })
     if (state.winner) return "done"
     if (state.pendingChoice) {
         pushResumeFrames(state, [

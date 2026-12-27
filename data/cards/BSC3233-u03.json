@@ -1,0 +1,1660 @@
+[
+  {
+    "cardId": "BSC32-006",
+    "name": "七代目最可愛将 八咫烏孫市",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 9,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "化神",
+      "詩姫",
+      "武装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 9000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 11000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 14000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "手札/手元にあるこのカードは、自分がコスト6以上の黄のスピリットを召喚/《煌臨》したとき、1コスト支払って召喚できる。\n【界放：2】\nLv2･Lv3『このスピリットのアタック時』\nターンに1回、このスピリットは回復し、自分の黄の創界神ネクサスのコア2個をこのスピリットに置ける。\nそうしたとき、このスピリットのアタックによって相手のライフを減らしたとき、相手のライフのコア1個をリザーブに置く。\n【界放：4】\nLv3『このスピリットのアタック時』\n自分の黄の創界神ネクサスのコア4個をこのスピリットに置くことで、このスピリットは相手の効果を受けず、相手は効果でアタックステップを終了できない。",
+    "effects": [
+      {
+        "id": "BSC32-006-e1",
+        "kind": "freeSummonFromHand",
+        "levels": null,
+        "zones": [
+          "hand",
+          "tegamoto"
+        ],
+        "event": "ownSpiritSummoned",
+        "summonedBy": "any",
+        "subjectFilter": {
+          "color": "yellow",
+          "cost": {
+            "min": 6
+          },
+          "kinds": [
+            "spirit"
+          ]
+        },
+        "pay": {
+          "fixed": 1
+        }
+      },
+      {
+        "id": "BSC32-006-e2",
+        "kind": "freeSummonFromHand",
+        "levels": null,
+        "zones": [
+          "hand",
+          "tegamoto"
+        ],
+        "event": "ownKourinStacked",
+        "subjectFilter": {
+          "color": "yellow",
+          "cost": {
+            "min": 6
+          },
+          "kinds": [
+            "spirit"
+          ]
+        },
+        "pay": {
+          "fixed": 1
+        }
+      },
+      {
+        "id": "BSC32-006-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "keyword": "kaihou",
+        "levels": [
+          2,
+          3
+        ],
+        "oncePerTurn": true,
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "refresh",
+              "target": "self"
+            },
+            {
+              "type": "if",
+              "optional": true,
+              "cond": {
+                "count": {
+                  "grandwalkers": {
+                    "side": "own",
+                    "color": "yellow",
+                    "minCores": 1
+                  }
+                },
+                "atLeast": 1
+              },
+              "then": {
+                "type": "sequence",
+                "actions": [
+                  {
+                    "type": "takeGrandwalkerCores",
+                    "pick": {
+                      "side": "own",
+                      "color": "yellow"
+                    },
+                    "to": "self",
+                    "count": 2,
+                    "share": "spread"
+                  },
+                  {
+                    "type": "if",
+                    "cond": {
+                      "count": "lastGrandwalkerCores",
+                      "atLeast": 2
+                    },
+                    "then": {
+                      "type": "timedEffect",
+                      "duration": "battle",
+                      "target": "self",
+                      "content": [
+                        {
+                          "type": "grantTrigger",
+                          "trigger": "onLifeDealt",
+                          "action": {
+                            "type": "lifeCrush",
+                            "count": 1,
+                            "dest": "reserve"
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BSC32-006-e4",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "keyword": "kaihou",
+        "levels": [
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "takeGrandwalkerCores",
+            "pick": {
+              "side": "own",
+              "color": "yellow"
+            },
+            "to": "self",
+            "count": 4,
+            "share": "spread"
+          },
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "timedEffect",
+                "duration": "battle",
+                "whileEntry": true,
+                "target": "self",
+                "content": [
+                  {
+                    "type": "immune"
+                  }
+                ]
+              },
+              {
+                "type": "timedEffect",
+                "duration": "battle",
+                "whileEntry": true,
+                "side": "own",
+                "content": [
+                  {
+                    "type": "playerRule",
+                    "rule": {
+                      "type": "attackStepEndPrevented",
+                      "byEffectOf": "opponent"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC32-009",
+    "name": "蒼海の神域",
+    "type": "nexus",
+    "colors": [
+      "blue"
+    ],
+    "cost": 6,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue",
+      "god"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "自分の青の効果でデッキから、オープンされたか、トラッシュに置かれたこのカードは手札に加えるか、2コスト支払って配置できる。\nLv1･Lv2『このネクサスの配置時』\n自分の創界神ネクサスがあるとき、ボイドからコア1個をこのネクサスに置くか、自分の青1色の創界神ネクサス1つにコア+1する。\nLv2\n『このスピリット/ブレイヴの召喚時』効果は発揮されない。\nさらに、自分の青1色の創界神ネクサス1つにコアが5個以上置かれている間、『このスピリットの煌臨時』効果は発揮されない。",
+    "nexusKind": "normal",
+    "effects": [
+      {
+        "id": "BSC32-009-e1",
+        "kind": "openedBy",
+        "levels": null,
+        "by": "sourceDeckOpen",
+        "source": {
+          "side": "own",
+          "color": "blue"
+        },
+        "timing": "immediate",
+        "dest": [
+          "hand",
+          "placeNexus"
+        ],
+        "placePay": {
+          "fixed": 2
+        },
+        "optional": false
+      },
+      {
+        "id": "BSC32-009-e2",
+        "kind": "onMilledFromDeck",
+        "levels": null,
+        "by": "source",
+        "source": {
+          "side": "own",
+          "color": "blue"
+        },
+        "alsoOracle": true,
+        "then": [
+          "returnThisToHand",
+          "placeNexus"
+        ],
+        "placePay": {
+          "fixed": 2
+        },
+        "optional": false
+      },
+      {
+        "id": "BSC32-009-e3",
+        "kind": "triggered",
+        "trigger": "onDeploy",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "condition": {
+          "grandwalkers": {
+            "side": "own"
+          }
+        },
+        "action": {
+          "type": "placeGrandwalkerCores",
+          "from": "void",
+          "count": 1,
+          "share": "one",
+          "orSelf": true,
+          "pick": {
+            "side": "own",
+            "onlyColor": [
+              "blue"
+            ]
+          }
+        }
+      },
+      {
+        "id": "BSC32-009-e4",
+        "kind": "triggerSuppression",
+        "levels": [
+          2
+        ],
+        "trigger": "onSummon",
+        "affectedSide": "both",
+        "kinds": [
+          "spirit",
+          "brave"
+        ]
+      },
+      {
+        "id": "BSC32-009-e5",
+        "kind": "triggerSuppression",
+        "levels": [
+          2
+        ],
+        "trigger": "onKourin",
+        "affectedSide": "both",
+        "kinds": [
+          "spirit"
+        ],
+        "condition": {
+          "grandwalkers": {
+            "side": "own",
+            "onlyColor": [
+              "blue"
+            ],
+            "minCores": 5
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC32-010",
+    "name": "カリスマ☆オールスターズ",
+    "type": "magic",
+    "colors": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "cost": 10,
+    "reduction": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "",
+    "limited": false,
+    "effect": "このカードは、本来のコストを支払わなければ使えず、『自分のアタックステップ』でしか使えない。\nフラッシュ：\n色1色を指定する。\nこのマジックの色を無色として扱い、指定した色のスピリット/アルティメット/ネクサスすべてを破壊する。\nこの効果で破壊された合体スピリット/合体アルティメットのブレイヴはフィールドに残せない。",
+    "effects": [
+      {
+        "id": "BSC32-010-e1",
+        "kind": "castRestriction",
+        "levels": null,
+        "usablePhaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "mustPayOriginalCost": true
+      },
+      {
+        "id": "BSC32-010-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "colorless": true,
+        "action": {
+          "type": "declare",
+          "what": "color",
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "destroy",
+                "anySide": true,
+                "all": true,
+                "braveCantRemain": true,
+                "filter": {
+                  "kinds": [
+                    "spirit",
+                    "ultimate"
+                  ],
+                  "declared": "match"
+                }
+              },
+              {
+                "type": "destroy",
+                "nexus": "only",
+                "side": "both",
+                "all": true,
+                "filter": {
+                  "declared": "match"
+                }
+              }
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC32-011",
+    "name": "ブリンガー",
+    "type": "nexus",
+    "colors": [
+      "red"
+    ],
+    "cost": 2,
+    "reduction": [
+      "red",
+      "god"
+    ],
+    "family": [
+      "創界神",
+      "ウル"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 1,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "god"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "このネクサスは創界神ネクサス対象の効果しか受けない。\nこのネクサスには神託と創界神ネクサス対象の効果でしかコアを置けず、そのコアは創界神ネクサス対象の効果しか受けず移動できない。\n《神託》〔星竜/光導＆コスト3以上〕〔ブレイヴ〕\n◆対象の自分のスピリット/ブレイヴを召喚/煌臨したとき、ボイドからコア1個をこのネクサスに置く。\n◆このネクサスを配置したとき、同じカード名の自分の創界神ネクサスがなければ、自分のデッキの上から3枚をトラッシュに置ける。\nその中の対象カード1枚につき、ボイドからコア1個をこのネクサスに置く。\n【神技：4】\nLv1･Lv2\nフラッシュ『お互いのアタックステップ』\n〔ターンに1回、このネクサスのコア4個をボイドに置く〕自分の手札/手元にあるブレイヴカード1枚を、1コスト支払って召喚する。\nただし、『このブレイヴの召喚時』効果は発揮されない。\n【神域】\nLv2『自分のアタックステップ開始時』\nこのネクサスのコアを、系統：「ウル」を持つ自分の赤1色の創界神ネクサスに好きなだけ置く。",
+    "nexusKind": "grandwalker",
+    "coreLimit": null,
+    "oracle": {
+      "targets": [
+        {
+          "cardType": "spirit",
+          "family": [
+            "星竜",
+            "光導"
+          ],
+          "cost": {
+            "min": 3
+          }
+        },
+        {
+          "cardType": "brave"
+        }
+      ],
+      "limit": null
+    },
+    "effects": [
+      {
+        "id": "BSC32-011-e1",
+        "kind": "activated",
+        "ability": "skill",
+        "timing": "flash",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "levels": [
+          1,
+          2
+        ],
+        "oncePerTurn": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "grandwalkerCores",
+            "count": 4
+          },
+          "then": {
+            "type": "moveCards",
+            "from": "hand",
+            "alsoFrom": "tegamoto",
+            "dest": "summon",
+            "count": 1,
+            "pay": {
+              "fixed": 1
+            },
+            "skipOnSummon": true,
+            "pick": {
+              "cardType": "brave"
+            }
+          }
+        }
+      },
+      {
+        "id": "BSC32-011-e2",
+        "kind": "step",
+        "ability": "domain",
+        "step": "attack",
+        "turn": "own",
+        "levels": [
+          2
+        ],
+        "action": {
+          "type": "placeGrandwalkerCores",
+          "from": "self",
+          "count": "all",
+          "upTo": true,
+          "optional": true,
+          "share": "spread",
+          "pick": {
+            "side": "own",
+            "onlyColor": [
+              "red"
+            ],
+            "family": "ウル",
+            "excludeSelf": true
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC32-017",
+    "name": "J",
+    "type": "nexus",
+    "colors": [
+      "white"
+    ],
+    "cost": 2,
+    "reduction": [
+      "white",
+      "god"
+    ],
+    "family": [
+      "創界神",
+      "ウル"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 4,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "god"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "このネクサスは創界神ネクサス対象の効果しか受けない。\nこのネクサスには神託と創界神ネクサス対象の効果でしかコアを置けず、そのコアは創界神ネクサス対象の効果しか受けず移動できない。\n《神託》〔動器/武装/龍帝/界渡/化神＆コスト3以上〕\n◆対象の自分のスピリットを召喚/煌臨したとき、ボイドからコア1個をこのネクサスに置く。\n◆このネクサスを配置したとき、同じカード名の自分の創界神ネクサスがなければ、自分のデッキの上から3枚をトラッシュに置ける。\nその中の対象カード1枚につき、ボイドからコア1個をこのネクサスに置く。\n【神技：3】\nLv1･Lv2\nフラッシュ『自分のアタックステップ』\n〔ターンに1回、このネクサスのコア3個をボイドに置く〕このターンの間、系統：「動器」/「武装」/「龍帝」を持つ自分のスピリット/アルティメット1体はブロックされない。\n【神域】\nLv2\n系統：「動器」/「武装」を持つ自分のスピリット/アルティメットすべては、効果で破壊されたとき、1コスト支払うことで、疲労状態でフィールドに残る。",
+    "nexusKind": "grandwalker",
+    "coreLimit": null,
+    "oracle": {
+      "targets": [
+        {
+          "cardType": "spirit",
+          "family": [
+            "動器",
+            "武装",
+            "龍帝",
+            "界渡",
+            "化神"
+          ],
+          "cost": {
+            "min": 3
+          }
+        }
+      ],
+      "limit": null
+    },
+    "effects": [
+      {
+        "id": "BSC32-017-e1",
+        "kind": "activated",
+        "ability": "skill",
+        "timing": "flash",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "levels": [
+          1,
+          2
+        ],
+        "oncePerTurn": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "grandwalkerCores",
+            "count": 3
+          },
+          "then": {
+            "type": "timedEffect",
+            "duration": "turn",
+            "side": "own",
+            "count": 1,
+            "filter": {
+              "kinds": [
+                "spirit",
+                "ultimate"
+              ],
+              "family": [
+                "動器",
+                "武装",
+                "龍帝"
+              ]
+            },
+            "content": [
+              {
+                "type": "unblockable"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "BSC32-017-e2",
+        "kind": "reviveOnDestroy",
+        "ability": "domain",
+        "levels": [
+          2
+        ],
+        "scope": "ownAll",
+        "reviveGroupAll": true,
+        "optional": true,
+        "filter": {
+          "kinds": [
+            "spirit",
+            "ultimate"
+          ],
+          "family": [
+            "動器",
+            "武装"
+          ]
+        },
+        "when": {
+          "byEffect": true
+        },
+        "cost": {
+          "fieldOrReserveOneToTrash": true
+        },
+        "revived": {
+          "rested": true
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC32-020",
+    "name": "硯 秀斗",
+    "type": "nexus",
+    "colors": [
+      "blue"
+    ],
+    "cost": 2,
+    "reduction": [
+      "blue",
+      "god"
+    ],
+    "family": [
+      "創界神",
+      "ウル"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 4,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "god"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "《神託》〔闘神/造兵/界渡/化神〕〔ネクサス〕(召喚/煌臨/配置での神託はターンに1回)\n◆対象の自分のスピリット/ネクサスを召喚/煌臨/配置したとき、このネクサスにコア+1できる。\n◆このネクサスを配置したとき、同じカード名の自分の創界神ネクサスがなければ、自分のデッキの上から3枚をトラッシュに置ける。\nその中の対象カード1枚につき、このネクサスにコア+1する。\n【神域】\nLv1･Lv2『自分のアタックステップ』\n効果名に「強襲」を含む自分の効果に書かれた「ネクサス」を「ネクサス/創界神ネクサス」に変更する。\n【神技：4】\nLv2\nフラッシュ『自分のアタックステップ』\n〔このネクサスのコア4個をボイドに置く〕このネクサスを回復することで、相手のデッキを上から5枚まで破棄する。",
+    "nexusKind": "grandwalker",
+    "coreLimit": null,
+    "oracle": {
+      "targets": [
+        {
+          "cardType": "spirit",
+          "family": [
+            "闘神",
+            "造兵",
+            "界渡",
+            "化神"
+          ]
+        },
+        {
+          "cardType": "nexus"
+        }
+      ],
+      "limit": {
+        "per": "turn",
+        "on": [
+          "summonOrKourin",
+          "deploy"
+        ]
+      }
+    },
+    "effects": [
+      {
+        "id": "BSC32-020-e1",
+        "kind": "kyoshuIncludeGrandwalker",
+        "ability": "domain",
+        "levels": [
+          1,
+          2
+        ],
+        "scope": "ownAll",
+        "forKeywords": [
+          "kyoshu",
+          "daikyoshu",
+          "chokyoshu"
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        }
+      },
+      {
+        "id": "BSC32-020-e2",
+        "kind": "activated",
+        "ability": "skill",
+        "timing": "flash",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "levels": [
+          2
+        ],
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "grandwalkerCores",
+                "count": 4
+              },
+              {
+                "type": "refresh",
+                "target": "self"
+              }
+            ]
+          },
+          "then": {
+            "type": "discard",
+            "from": "deck",
+            "side": "opponent",
+            "count": 5,
+            "asMany": true
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC32-025",
+    "name": "日下 チヒロ",
+    "type": "nexus",
+    "colors": [
+      "white"
+    ],
+    "cost": 2,
+    "reduction": [
+      "white",
+      "god"
+    ],
+    "family": [
+      "創界神",
+      "ウル"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 4,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "god"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "このネクサスは創界神ネクサス対象の効果しか受けない。\nこのネクサスには神託と創界神ネクサス対象の効果でしかコアを置けず、そのコアは創界神ネクサス対象の効果しか受けず移動できない。\n《神託》〔機人/覇皇/界渡/化神＆コスト3以上〕〔機獣＆ブレイヴ〕\n◆対象の自分のスピリット/ブレイヴを召喚/煌臨したとき、ボイドからコア1個をこのネクサスに置く。\n◆このネクサスを配置したとき、同じカード名の自分の創界神ネクサスがなければ、自分のデッキの上から3枚をトラッシュに置ける。\nその中の対象カード1枚につき、ボイドからコア1個をこのネクサスに置く。\n【神技：1】\nLv1･Lv2『相手のアタックステップ開始時』\n〔このネクサスのコア1個をボイドに置く〕相手のスピリット/アルティメット1体を指定する。\nそのスピリット/アルティメットはこのステップの最初に可能ならアタックする。\n【神域】\nLv2『自分のバースト発動後』\n自分のデッキを上から3枚オープンできる。\nその中のバースト効果を持つカード1枚をセットでき、系統：「機人」/「覇皇」を持つスピリットカード1枚を、1コスト支払って召喚できる。\n残ったカードは破棄する。",
+    "nexusKind": "grandwalker",
+    "coreLimit": null,
+    "oracle": {
+      "targets": [
+        {
+          "cardType": "spirit",
+          "family": [
+            "機人",
+            "覇皇",
+            "界渡",
+            "化神"
+          ],
+          "cost": {
+            "min": 3
+          }
+        },
+        {
+          "cardType": "brave",
+          "family": [
+            "機獣"
+          ]
+        }
+      ],
+      "limit": null
+    },
+    "effects": [
+      {
+        "id": "BSC32-025-e1",
+        "kind": "step",
+        "ability": "skill",
+        "step": "attack",
+        "turn": "opponent",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "grandwalkerCores",
+            "count": 1
+          },
+          "then": {
+            "type": "timedEffect",
+            "duration": "firstAttack",
+            "count": 1,
+            "filter": {
+              "kinds": [
+                "spirit",
+                "ultimate"
+              ]
+            },
+            "content": [
+              {
+                "type": "mustAttack"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "BSC32-025-e2",
+        "kind": "fieldEvent",
+        "ability": "domain",
+        "event": "ownBurstActivated",
+        "levels": [
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 3
+            },
+            {
+              "type": "setBurstFromHand",
+              "from": "revealed",
+              "ask": true
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "summon",
+              "count": 1,
+              "pay": {
+                "fixed": 1
+              },
+              "optional": true,
+              "pick": {
+                "cardType": "spirit",
+                "family": [
+                  "機人",
+                  "覇皇"
+                ]
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "trash",
+              "count": "all"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC32-029",
+    "name": "キョーカ",
+    "type": "nexus",
+    "colors": [
+      "blue"
+    ],
+    "cost": 2,
+    "reduction": [
+      "blue",
+      "god"
+    ],
+    "family": [
+      "創界神",
+      "ウル"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 5,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "god"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "このネクサスは創界神ネクサス対象の効果しか受けない。\nこのネクサスには神託と創界神ネクサス対象の効果でしかコアを置けず、そのコアは創界神ネクサス対象の効果しか受けず移動できない。\n《神託》〔獣頭/界渡/化神＆コスト3以上〕\n◆対象の自分のスピリットを召喚/煌臨したとき、ボイドからコア1個をこのネクサスに置く。\n◆このネクサスを配置したとき、同じカード名の自分の創界神ネクサスがなければ、自分のデッキの上から3枚をトラッシュに置ける。\nその中の対象カード1枚につき、ボイドからコア1個をこのネクサスに置く。\n【神技：1】\nLv1･Lv2\nフラッシュ『お互いのアタックステップ』\n〔ターンに1回、このネクサスのコア1個をボイドに置く〕自分はデッキから1枚ドローする。\nその後、自分は手札1枚を破棄する。\n【神域】\nLv2『自分のアタックステップ』\n系統：「獣頭」を持つ自分のスピリット/アルティメットがアタックしたとき、コスト1以下の相手のスピリット1体を破壊できる。\n相手のトラッシュにあるスピリットカード1枚につき、この効果で破壊するコストを+1する。",
+    "nexusKind": "grandwalker",
+    "coreLimit": null,
+    "oracle": {
+      "targets": [
+        {
+          "cardType": "spirit",
+          "family": [
+            "獣頭",
+            "界渡",
+            "化神"
+          ],
+          "cost": {
+            "min": 3
+          }
+        }
+      ],
+      "limit": null
+    },
+    "effects": [
+      {
+        "id": "BSC32-029-e1",
+        "kind": "activated",
+        "ability": "skill",
+        "timing": "flash",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "levels": [
+          1,
+          2
+        ],
+        "oncePerTurn": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "grandwalkerCores",
+            "count": 1
+          },
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "draw",
+                "count": 1
+              },
+              {
+                "type": "discard",
+                "from": "hand",
+                "side": "own",
+                "count": 1
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "BSC32-029-e2",
+        "kind": "fieldEvent",
+        "ability": "domain",
+        "event": "anySpiritAttacked",
+        "levels": [
+          2
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "ownOnly": true,
+        "optional": true,
+        "subjectFilter": {
+          "kinds": [
+            "spirit",
+            "ultimate"
+          ],
+          "family": "獣頭"
+        },
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit"
+            ],
+            "cost": {
+              "max": 1
+            },
+            "maxCostPer": {
+              "counter": {
+                "opponentTrashCards": {
+                  "cardType": "spirit"
+                }
+              },
+              "amount": 1
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC32-040",
+    "name": "俺たちのキセキ",
+    "type": "magic",
+    "colors": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "cost": 10,
+    "reduction": [],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "",
+    "limited": false,
+    "effect": "このカードは、本来のコストを支払わなければ使えず、『自分のアタックステップ』でしか使えない。\nフラッシュ：\n系統：「ウル」を持つLv2の自分の創界神ネクサスが10種類以上あるとき、相手のライフのコア10個を相手のリザーブに置く。",
+    "effects": [
+      {
+        "id": "BSC32-040-e1",
+        "kind": "castRestriction",
+        "levels": null,
+        "usablePhaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "mustPayOriginalCost": true
+      },
+      {
+        "id": "BSC32-040-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "if",
+          "cond": {
+            "count": {
+              "grandwalkers": {
+                "side": "own",
+                "family": "ウル",
+                "level": 2
+              },
+              "distinctByName": true
+            },
+            "atLeast": 10
+          },
+          "then": {
+            "type": "lifeCrush",
+            "count": 10,
+            "dest": "reserve"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC33-013",
+    "name": "［雷轟姫］ヴァレリー・ヴァース",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 8,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "god",
+      "god"
+    ],
+    "family": [
+      "詩姫",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "【チーム：アブソリューツ】\nLv1･Lv2･Lv3『このスピリットの召喚時』\n相手のスピリット1体を手札に戻す。\nこの効果で戻したスピリットのコア2個は、リザーブではなくトラッシュに置かれる。\nLv2･Lv3『このスピリットのアタック時』\nカード名に「プロデューサー」を含む自分の創界神ネクサスのコア2個をボイドに置くことで、次の相手のリフレッシュステップで、相手は、相手のトラッシュのコア2個を相手のリザーブに戻せない。",
+    "team": [
+      "アブソリューツ"
+    ],
+    "effects": [
+      {
+        "id": "BSC33-013-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "return",
+          "to": "hand",
+          "count": 1,
+          "coresToTrash": 2,
+          "filter": {
+            "kinds": [
+              "spirit"
+            ]
+          }
+        }
+      },
+      {
+        "id": "BSC33-013-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "takeGrandwalkerCores",
+            "pick": {
+              "side": "own",
+              "nameIncludes": "プロデューサー"
+            },
+            "to": "void",
+            "count": 2,
+            "share": "spread"
+          },
+          "then": {
+            "type": "timedEffect",
+            "duration": "nextRefresh",
+            "side": "opponent",
+            "content": [
+              {
+                "type": "trashCoreReturnMinus",
+                "amount": 2
+              }
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC33-035",
+    "name": "［学園制服］ケリュネ・ライトニング",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "制服",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "【チーム：グランシエスタ】\nLv1･Lv2『このスピリットの召喚時』\nこのスピリットを疲労させることで、次の自分のスタートステップまで、【グランシエスタ】を持つコスト5以下の自分のスピリットすべては相手の効果を受けない。\nLv1･Lv2【グランステージ】『このスピリットのアタック時』\nこのスピリットを手札に戻すことで、自分の手札の系統：「神衣装」を持つ「ケリュネ・ライトニング」1枚を、1コスト支払って召喚する。",
+    "team": [
+      "グランシエスタ"
+    ],
+    "effects": [
+      {
+        "id": "BSC33-035-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "exhaust",
+            "target": "self"
+          },
+          "then": {
+            "type": "timedEffect",
+            "duration": "nextOwnStart",
+            "side": "own",
+            "all": true,
+            "filter": {
+              "team": "グランシエスタ",
+              "cost": {
+                "max": 5
+              },
+              "kinds": [
+                "spirit"
+              ]
+            },
+            "content": [
+              {
+                "type": "immune"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "BSC33-035-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "keyword": "grandstage",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "return",
+            "target": "self",
+            "to": "hand"
+          },
+          "then": {
+            "type": "moveCards",
+            "from": "hand",
+            "dest": "summon",
+            "count": 1,
+            "pay": {
+              "fixed": 1
+            },
+            "pick": {
+              "cardType": "spirit",
+              "family": "神衣装",
+              "nameIncludes": "ケリュネ・ライトニング"
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC33-038",
+    "name": "［学園制服］リュキア・オース",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "god"
+    ],
+    "family": [
+      "詩姫",
+      "制服",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "【チーム：グランシエスタ】\nLv1･Lv2･Lv3『このスピリットの召喚時』\nボイドからコア1個を、コア3個以下の自分の創界神ネクサスに置く。\nLv1･Lv2･Lv3【グランステージ】『このスピリットのアタック時』\nこのスピリットを手札に戻すことで、自分の手札の系統：「神衣装」を持つ「リュキア・オース」1枚を、1コスト支払って召喚する。",
+    "team": [
+      "グランシエスタ"
+    ],
+    "effects": [
+      {
+        "id": "BSC33-038-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "placeGrandwalkerCores",
+          "from": "void",
+          "count": 1,
+          "share": "one",
+          "pick": {
+            "side": "own",
+            "maxCores": 3
+          }
+        }
+      },
+      {
+        "id": "BSC33-038-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "keyword": "grandstage",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "return",
+            "target": "self",
+            "to": "hand"
+          },
+          "then": {
+            "type": "moveCards",
+            "from": "hand",
+            "dest": "summon",
+            "count": 1,
+            "pay": {
+              "fixed": 1
+            },
+            "pick": {
+              "cardType": "spirit",
+              "family": "神衣装",
+              "nameIncludes": "リュキア・オース"
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC33-039",
+    "name": "［龍星姫］リュキア・オース",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 6,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "god"
+    ],
+    "family": [
+      "詩姫",
+      "神衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 9000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "【チーム：グランシエスタ】\nLv1･Lv2･Lv3【祈願歌】『このスピリットの召喚時』\nボイドからコア2個ずつをカード名に「プロデューサー」を含む自分の創界神ネクサスすべてに置ける。\nこの効果は ゲーム中に1回しか使えない。\nLv2･Lv3『このスピリットのアタック時』\nこのターンの間、相手のスピリット1体をBP-10000し、BP0になったとき破壊する。",
+    "team": [
+      "グランシエスタ"
+    ],
+    "effects": [
+      {
+        "id": "BSC33-039-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "keyword": "kiganka",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "oncePerGameByName": true,
+        "optional": true,
+        "action": {
+          "type": "placeGrandwalkerCores",
+          "from": "void",
+          "count": 2,
+          "share": "each",
+          "pick": {
+            "side": "own",
+            "nameIncludes": "プロデューサー"
+          }
+        }
+      },
+      {
+        "id": "BSC33-039-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "bpMinus",
+              "amount": 10000,
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit"
+                ]
+              },
+              "onlyRecordNewlyZero": true
+            },
+            {
+              "type": "destroy",
+              "all": true,
+              "bpZeroDestroy": true,
+              "filter": {
+                "kinds": [
+                  "spirit"
+                ],
+                "lastTarget": true
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC33-040",
+    "name": "［学園制服］サンディ・Z・レオノーラ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 5,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "god"
+    ],
+    "family": [
+      "詩姫",
+      "制服",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【チーム：グランシエスタ/シャイニーハーツ】\nLv1･Lv2･Lv3\n自分の創界神ネクサスの「プロデューサー」がある間、このスピリットは相手のスピリット/ネクサスの効果を受けない。\nLv2･Lv3\nこのスピリットに《神煌臨》するとき、自分はデッキから2枚ドローする。",
+    "team": [
+      "グランシエスタ",
+      "シャイニーハーツ"
+    ],
+    "effects": [
+      {
+        "id": "BSC33-040-e1",
+        "kind": "constraint",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "condition": {
+          "grandwalkers": {
+            "side": "own",
+            "nameIncludes": "プロデューサー"
+          }
+        },
+        "constraint": {
+          "type": "immuneToEffects",
+          "from": "opponent",
+          "against": [
+            "spirit",
+            "nexus"
+          ]
+        }
+      },
+      {
+        "id": "BSC33-040-e2",
+        "kind": "fieldEvent",
+        "event": "ownKourinStacking",
+        "kourinKind": "god",
+        "levels": [
+          2,
+          3
+        ],
+        "selfOnly": true,
+        "action": {
+          "type": "draw",
+          "count": 2
+        }
+      }
+    ]
+  }
+]

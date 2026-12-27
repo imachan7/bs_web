@@ -4,7 +4,7 @@
 import type { CardData, GameState, MagicEntryDef, PaySource, PlayerId } from "../../type"
 import { getCard } from "../GameState"
 import { hasMagicRestriction } from "../../../../shared/cost"
-import { magicEntryCaptureOf } from "../../../../shared/rules"
+import { magicCastRestrictionDenial, magicMustPayOriginalCost, magicEntryCaptureOf } from "../../../../shared/rules"
 import { magicUseRestriction } from "../RuleValidator"
 import { recordMagicUse } from "../record"
 import { beginMagicUse, finishMagicUseOrDefer } from "./inUse"
@@ -13,7 +13,12 @@ import { askMagicEntryChoice } from "./entryChoice"
 import { resolveMagicBurstEffect } from "../handBurstEffect"
 import type { ActionHandler } from "../actions/types"
 
-export function effectMagicUseDenial(state: GameState, pid: PlayerId, card: CardData, timing: "main" | "flash", paySources?: PaySource[], fromHand = false): string | null {
+export function effectMagicUseDenial(state: GameState, pid: PlayerId, card: CardData, timing: "main" | "flash", paySources?: PaySource[], fromHand = false, paidCost = false): string | null {
+    const castDenial = magicCastRestrictionDenial(state, pid, card.cardId)
+    if (castDenial) return castDenial
+    if (!paidCost && magicMustPayOriginalCost(card)) {
+        return "このマジックは本来のコストを支払わなければ使用できません"
+    }
     const restricted = magicUseRestriction(state, pid, card, timing, paySources, fromHand)
     if (restricted) return restricted
     if (timing === "flash" && (hasMagicRestriction(state, pid, "noFlashAll", fromHand) || hasMagicRestriction(state, pid, "noFlashOpponent", fromHand))) {

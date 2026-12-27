@@ -1,8 +1,10 @@
 // 復活（reviveOnDestroy.pickMany）の複数選択：同時破壊グループの先頭で、戻す体と破棄する手札を持ち主に選ばせる。
 // 選んだ結果は state.destroyGroup.pickMany に控え、各体の復活判定（revive.ts の tryReviveOnDestroy）が読む。
-import { cardHasColor, cardIsType, canDiscardHand } from "../../../shared/rules"
+import { cardHasColor, cardIsType, canDiscardHand, coreZoneChoiceId } from "../../../shared/rules"
 import type { CardInstance, DestroyContext, EffectDef, GameState, PendingChoice, PlayerId, ResumeFrame } from "../type"
+import { coreRemovalAllowed } from "./coreGate"
 import { findInstanceAnywhere, getCard, log, suspend, findBattler } from "./GameState"
+import { checkNexusDeplete } from "./removal"
 import { canPayOpponentMillCount, collectPickManyEntries, payOpponentMillCount } from "./revive"
 import { notifyHandDiscardedByEffect } from "./fieldEventTriggers"
 
@@ -19,6 +21,31 @@ interface Offer {
 }
 
 const keyOf = (sourceInstanceId: string, effectId: string): string => `${sourceInstanceId}:${effectId}`
+
+// reviveGroupAll の fieldOrReserveOneToTrash（1コスト支払う）：リザーブか自分のスピリット/アルティメット/ネクサスから1個（Q23657：まとめて1回だけ）
+function fieldOrReserveCoreCandidates(state: GameState, pid: PlayerId, keepingIds: readonly string[]): string[] {
+    const player = state.players[pid]
+    const removable = (i: CardInstance): boolean => coreRemovalAllowed(state, { ownerPid: pid, target: i, amount: 1, cause: "cost", actorPid: pid }) >= 1
+    const fieldCands = [...player.field.spirits, ...player.field.ultimates, ...player.field.nexuses].filter(
+        (i) => (keepingIds.includes(i.instanceId) ? i.cores >= 2 : i.cores > 0) && removable(i),
+    )
+    return [...(player.reserve > 0 ? [coreZoneChoiceId("reserve", pid)] : []), ...fieldCands.map((i) => i.instanceId)]
+}
+
+function payFieldOrReserveOneToTrash(state: GameState, pid: PlayerId, pick: string): boolean {
+    const player = state.players[pid]
+    if (pick === coreZoneChoiceId("reserve", pid)) {
+        if (player.reserve < 1) return false
+        player.reserve -= 1
+    } else {
+        const from = [...player.field.spirits, ...player.field.ultimates, ...player.field.nexuses].find((i) => i.instanceId === pick)
+        if (!from || from.cores < 1) return false
+        from.cores -= 1
+        checkNexusDeplete(state, pid, from, pid)
+    }
+    player.trashCores += 1
+    return true
+}
 
 function handIndices(state: GameState, pid: PlayerId, effect: ReviveEffect): number[] {
     if (!canDiscardHand(state, pid)) return []
@@ -72,6 +99,10 @@ function nextOffer(state: GameState, targets: Target[], context?: DestroyContext
             }
             const groupHandIdx = effect.cost?.handDiscardOne ? handIndices(state, row.pid, effect) : []
             if (effect.cost?.handDiscardOne && groupHandIdx.length === 0) {
+                group.pickMany[key] = []
+                continue
+            }
+            if (effect.cost?.fieldOrReserveOneToTrash && fieldOrReserveCoreCandidates(state, row.pid, row.candidates).length === 0) {
                 group.pickMany[key] = []
                 continue
             }
@@ -169,8 +200,12 @@ export function askNextPickMany(state: GameState, targets: Target[], context?: D
                 return true
             }
             const n = offer.effect.cost?.opponentMillCount
-            const ok = n === undefined || payOpponentMillCount(state, offer.pid, n, getCard(offer.source.cardId).type)
-            if (offer.effect.cost?.handDiscardOne) discardHand(state, offer.pid, offer.handIdx.slice(-1))
+            let ok = n === undefined || payOpponentMillCount(state, offer.pid, n, getCard(offer.source.cardId).type)
+            if (ok && offer.effect.cost?.handDiscardOne) discardHand(state, offer.pid, offer.handIdx.slice(-1))
+            if (ok && offer.effect.cost?.fieldOrReserveOneToTrash) {
+                const cands = fieldOrReserveCoreCandidates(state, offer.pid, offer.candidates)
+                ok = cands.length > 0 && payFieldOrReserveOneToTrash(state, offer.pid, cands[0]!)
+            }
             record(state, offer, ok ? offer.candidates : [], needsChoice)
             continue
         }
@@ -200,6 +235,29 @@ export function resolveRevivePickMany(state: GameState, pending: PendingChoice, 
             suspendCards(state, offer, pending.candidates, [], info.context)
             return null
         }
+        if (option === "残す" && effect.cost?.fieldOrReserveOneToTrash) {
+            const cands = fieldOrReserveCoreCandidates(state, info.pid, pending.candidates)
+            if (cands.length === 0) {
+                record(state, offer, [])
+                return proceed(state)
+            }
+            if (cands.length === 1) {
+                const ok = payFieldOrReserveOneToTrash(state, info.pid, cands[0]!)
+                record(state, offer, ok ? pending.candidates : [])
+                return proceed(state)
+            }
+            suspend(state, {
+                pid: info.pid,
+                kind: "target",
+                prompt: `${getCard(source.cardId).name}：トラッシュに置くコアを、リザーブか自分のスピリット/ネクサスから1個選んでください`,
+                candidates: cands,
+                optional: false,
+                revivePickMany: { pid: info.pid, sourceInstanceId: source.instanceId, effectId: effect.id, phase: "core", chosenIds: pending.candidates, ...(info.context ? { context: info.context } : {}) },
+                action: { type: "noop" },
+                selfInstanceId: source.instanceId,
+            })
+            return null
+        }
         if (option === "残す") {
             const n = effect.cost?.opponentMillCount
             const ok = n === undefined || payOpponentMillCount(state, info.pid, n, getCard(source.cardId).type)
@@ -207,6 +265,14 @@ export function resolveRevivePickMany(state: GameState, pending: PendingChoice, 
         } else {
             record(state, offer, [])
         }
+        return proceed(state)
+    }
+
+    if (info.phase === "core") {
+        if (instanceId === undefined || !pending.candidates.includes(instanceId)) return "選択できない対象です"
+        state.pendingChoice = null
+        const ok = payFieldOrReserveOneToTrash(state, info.pid, instanceId)
+        record(state, offer, ok ? (info.chosenIds ?? []) : [])
         return proceed(state)
     }
 

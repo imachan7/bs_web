@@ -103,17 +103,29 @@ export function daikyoshuMillBonusTotal(state: GameState, ownerPid: PlayerId, sp
     return total
 }
 
-// このスピリットの【強襲】で疲労させる対象に自分の創界神ネクサスも含めるか（kind:"kyoshuIncludeGrandwalker"。BS45-061 Lv2）
-export function kyoshuIncludesGrandwalker(state: GameState, ownerPid: PlayerId, spirit: CardInstance): boolean {
+// このスピリットの【強襲】/【大強襲】/【超強襲】で疲労させる対象に自分の創界神ネクサスも含めるか（kind:"kyoshuIncludeGrandwalker"。BS45-061 Lv2・BSC32-020 神域）。
+// 複数枚が有効なときは「いずれかが許可する創界神」が対象なので、excludeSelf 付きが2枚以上あれば互いに許可し合って除外なしになる
+export function kyoshuIncludesGrandwalker(
+    state: GameState,
+    ownerPid: PlayerId,
+    spirit: CardInstance,
+    keyword: "kyoshu" | "daikyoshu" | "chokyoshu",
+): { excludeIds: string[] } | null {
+    let allowAll = false
+    const excludedSources = new Set<string>()
     for (const source of effectSources(state, ownerPid)) {
         const level = currentLevel(source).level
         for (const effect of getCard(source.cardId).effects) {
             if (effect.kind !== "kyoshuIncludeGrandwalker") continue
-            if (source.instanceId !== spirit.instanceId) continue
+            if (effect.scope === "self" && source.instanceId !== spirit.instanceId) continue
+            if (!effect.forKeywords.includes(keyword)) continue
             if (!entryActive(state, ownerPid, source, effect, level)) continue
             noteCoverage(effect, "kyoshuIncludeGrandwalker")
-            return true
+            if (effect.excludeSelf) excludedSources.add(source.instanceId)
+            else allowAll = true
         }
     }
-    return false
+    if (allowAll || excludedSources.size >= 2) return { excludeIds: [] }
+    if (excludedSources.size === 1) return { excludeIds: [...excludedSources] }
+    return null
 }
