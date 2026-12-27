@@ -7,25 +7,27 @@ import { noteCoverage } from "../../../../shared/coverage"
 import { handCardBanned, zoneSpiritEffectsDisabled } from "../../../../shared/rules"
 import { matchesPick } from "../../../../shared/rules/cardPick"
 import { entryActive } from "../../../../shared/rules/effectStop"
-import { changeSwapCandidates } from "../../../../shared/rules/handSwap"
+import { changeSwapCandidates, shouldCombineAfterChangeSwapAsBrave } from "../../../../shared/rules/handSwap"
+import { braveCombineCandidates } from "../../../../shared/summon"
 import { currentLevel, effectSources, instColors, instKind } from "../../../../shared/rules/level"
 import { isChangeEntry, matchesTarget } from "../../../../shared/rules/targetFilter"
 import { unknownCondition } from "../../../../shared/unknownCondition"
 import type { CardInstance, EffectAction, EffectDef, GameState, PaySource, PlayerId, ResolvedTargetFilter } from "../../type"
-import type { ChangeSwapMode, UseChangeFreeAction } from "../../types/effectActionChange"
+import type { ChangeFromZone, ChangeSwapMode, UseChangeFreeAction } from "../../types/effectActionChange"
 import type { ActionHandler, ActionRegistry } from "../actions/types"
+import { attachBrave } from "../brave"
 import { heldEffectId, settleDerived } from "../derivedSettle"
 import { autoPayPlan } from "../../../../shared/rules/coreGate"
 import { payAutoPlan } from "../payCost"
 import { payCostWithSoul, requestCardChoice, resolveAction } from "../EffectModules"
-import { getCard, log, pushResumeFrames, suspend } from "../GameState"
-import { queueHandReduced } from "../fieldEventTriggers"
+import { createInstance, getCard, log, pushResumeFrames, suspend } from "../GameState"
+import { fireFieldEventTriggers, queueHandReduced } from "../fieldEventTriggers"
 import { swapCardWithFieldSpirit } from "../handSwap"
 import { beginMagicUse, finishMagicUseOrDefer, redirectMagicInUse } from "../magic/inUse"
 import { requestActivationConfirm } from "../targeting"
 
 export interface ChangeUseMode {
-    from: "hand" | "revealed" | "tegamoto"
+    from: ChangeFromZone
     pay: "printed" | "free" | { fixed: number }
     swapMode: ChangeSwapMode
 }
@@ -77,7 +79,7 @@ function handleChangeDiscard(
     pid: PlayerId,
     cardId: string,
     magicUseId: string,
-    fromZone: "hand" | "revealed" | "tegamoto",
+    fromZone: ChangeFromZone,
     defaultLog: string,
 ): void {
     const found = fromZone === "hand" ? activeChangeDiscardToTegamoto(state, pid) : undefined
@@ -137,7 +139,7 @@ function performChangeSwap(
     afterSwap: { replacedFilter: ResolvedTargetFilter; action: EffectAction } | undefined,
     swapMode: ChangeSwapMode,
     magicUseId: string,
-    fromZone: "hand" | "revealed" | "tegamoto",
+    fromZone: ChangeFromZone,
     target: CardInstance,
     swapOutDecided: boolean,
     swapTriggerDone: boolean,
@@ -224,14 +226,63 @@ function performChangeSwap(
             }
         }
     }
-    // 入れ替え直前の状態で afterSwap.replacedFilter を判定する（入れ替え後の盤面は読まない。FCB06-2）
+    // 入れ替え直前の状態で afterSwap.replacedFilter とブレイヴ入れ替え後任意合体（FCB06-18）を判定する（入れ替え後の盤面は読まない。FCB06-2）
     const afterSwapMatches = afterSwap !== undefined && matchesTarget(state, pid, target, afterSwap.replacedFilter)
+    const combineBraveAfterSwap = shouldCombineAfterChangeSwapAsBrave(state, pid, target, cardId)
     redirectMagicInUse(state, pid, cardId, "field", target.instanceId)
-    const { oldCardId } = swapCardWithFieldSpirit(state, pid, cardId, target, swap.state, "hand")
-    log(
-        state,
-        `${player.name}は${card.name}を${getCard(oldCardId).name}と回復状態で入れ替え、${getCard(oldCardId).name}を手札に戻した。`,
-    )
+    const { oldCardId } = swapCardWithFieldSpirit(state, pid, cardId, target, swap.state, combineBraveAfterSwap ? "stayForCombine" : "hand")
+    if (combineBraveAfterSwap) {
+        const canCombine = braveCombineCandidates(state, pid, oldCardId).includes(target.instanceId)
+        if (canCombine) {
+            if (state.interactiveTargets) {
+                if (afterSwapMatches && afterSwap !== undefined && !state.winner) {
+                    const entry = changeEntryOf(cardId)
+                    pushResumeFrames(state, [{
+                        kind: "action",
+                        selfInstanceId: target.instanceId,
+                        actorPid: pid,
+                        action: afterSwap.action,
+                        sourceColors: effectResolutionColors(card, entry?.colorless),
+                        sourceType: entry?.asSpiritEffect ? "spirit" : card.type,
+                        sourceCardId: cardId,
+                    }])
+                }
+                suspend(state, {
+                    pid,
+                    kind: "option",
+                    prompt: `${getCard(oldCardId).name}を${card.name}に合体させますか？`,
+                    candidates: [],
+                    options: ["合体する"],
+                    optional: true,
+                    skipLabel: "手札に戻す",
+                    resolveOnSkip: true,
+                    action: {
+                        type: "changeSwapInternal",
+                        cardId,
+                        swap,
+                        swapMode,
+                        magicUseId,
+                        fromZone,
+                        decided: true,
+                        combineBrave: { braveCardId: oldCardId, hostInstanceId: target.instanceId },
+                    },
+                    selfInstanceId: target.instanceId,
+                    sourceCardId: oldCardId,
+                })
+                return
+            }
+            attachBrave(state, pid, target, createInstance(oldCardId, state.turn, 0))
+            log(state, `${player.name}は${card.name}を${getCard(oldCardId).name}と回復状態で入れ替え、${getCard(oldCardId).name}は手札に戻らず${card.name}に合体した。`)
+        } else {
+            player.hand.push(oldCardId)
+            log(state, `${player.name}は${card.name}を${getCard(oldCardId).name}と回復状態で入れ替え、${getCard(oldCardId).name}を手札に戻した。`)
+        }
+    } else {
+        log(
+            state,
+            `${player.name}は${card.name}を${getCard(oldCardId).name}と回復状態で入れ替え、${getCard(oldCardId).name}を手札に戻した。`,
+        )
+    }
     if (afterSwapMatches && afterSwap !== undefined && !state.winner) {
         const entry = changeEntryOf(cardId)
         const srcColors = effectResolutionColors(card, entry?.colorless)
@@ -248,7 +299,7 @@ function resolveChangeSwap(
     afterSwap: { replacedFilter: ResolvedTargetFilter; action: EffectAction } | undefined,
     swapMode: ChangeSwapMode,
     magicUseId: string,
-    fromZone: "hand" | "revealed" | "tegamoto",
+    fromZone: ChangeFromZone,
 ): void {
     const player = state.players[pid]
     const card = getCard(cardId)
@@ -260,6 +311,9 @@ function resolveChangeSwap(
     if (swapMode === "summonInsteadOfSwap") {
         // 「召喚する／トラッシュに置く」の確認と無償召喚は、マジックの使用後と同じ手順を通す。召喚しなければ外側の finishMagicUseOrDefer が破棄する
         resolveAction(state, pid, null, { type: "redirectUsedMagic", to: "trash", after: { kind: "summonInstead", require: "none" }, magicUseId }, undefined, card.colors, "spirit", undefined, undefined, cardId)
+        return
+    }
+    if (swapMode === "effectOnly") {
         return
     }
     if (swapMode !== "normal") {
@@ -327,7 +381,7 @@ export function runChangeUse(
 
     let costText: string
     if (mode.pay === "printed") {
-        const cost = handAbilityEffectiveCost(state, pid, effect.cost.pay, effect.cost.reduction, card, mode.from, "change")
+        const cost = handAbilityEffectiveCost(state, pid, effect.cost.pay, effect.cost.reduction, card, mode.from === "kourinOrigin" ? undefined : mode.from, "change") // 煌臨元からは必ず free なのでここに来ない
         const oppPaid =
             mode.from === "hand" || mode.from === "tegamoto"
                 ? changeOppReservePayAmount(state, pid, card, cost, input.paySources, input.paySoulCoreFromReserve === true, input.oppReserveCores)
@@ -366,14 +420,22 @@ export function runChangeUse(
         // 残りは使用する前に破棄する（Q13109）
         state.revealedCards?.cardIds.splice(input.index, 1)
         resolveAction(state, pid, null, { type: "revealRest", destPid: pid, rest: "trash" })
+    } else if (mode.from === "kourinOrigin") {
+        // 既に煌臨元からデッキの下へ戻し済み（FCB06-22・Q13428）
     } else {
         unknownCondition("runChangeUse.from", mode.from)
         return
     }
 
     const magicUseId = beginMagicUse(state, pid, cardId, { isChange: true })
-    const fromLabel = mode.from === "hand" ? "手札の" : mode.from === "tegamoto" ? "手元の" : "オープンした"
-    log(state, `${player.name}は${fromLabel}${card.name}の【チェンジ】を${costText}`)
+    if (mode.from === "kourinOrigin") {
+        // カードはデッキの下のまま移動しない（Q13424・Q13430）ため、finishMagicUse でトラッシュへ二重送りしない
+        redirectMagicInUse(state, pid, cardId, "field")
+        log(state, `${player.name}は煌臨元の${card.name}をデッキの下に戻し、その【チェンジ】を${costText}`)
+    } else {
+        const fromLabel = mode.from === "hand" ? "手札の" : mode.from === "tegamoto" ? "手元の" : "オープンした"
+        log(state, `${player.name}は${fromLabel}${card.name}の【チェンジ】を${costText}`)
+    }
 
     const srcColors = effectResolutionColors(card, effect.colorless)
     const srcType = effect.asSpiritEffect ? "spirit" : card.type
@@ -389,7 +451,7 @@ export function runChangeUse(
         magicUseId,
         fromZone: mode.from,
     }
-    const wrapped = wrapChangeBodyWithSwap(effect.action.then, [{ type: "settleDerived" }, swapAction])
+    const wrapped = mode.swapMode === "effectOnly" ? null : wrapChangeBodyWithSwap(effect.action.then, [{ type: "settleDerived" }, swapAction])
     if (wrapped !== null) {
         resolveAction(state, pid, null, wrapped, undefined, srcColors, srcType, undefined, undefined, cardId)
         finishMagicUseOrDefer(state, magicUseId)
@@ -414,14 +476,9 @@ export function runChangeUse(
                 ...(bodySuspended && outerEffectId !== undefined
                     ? [{ kind: "action" as const, selfInstanceId: null, actorPid: pid, action: { type: "settleDerived" as const }, effectId: outerEffectId }]
                     : []),
-                {
-                    kind: "action",
-                    selfInstanceId: null,
-                    actorPid: pid,
-                    action: swapAction,
-                },
+                ...(mode.swapMode !== "effectOnly" ? [{ kind: "action" as const, selfInstanceId: null, actorPid: pid, action: swapAction }] : []),
             ])
-        } else if (!state.winner) {
+        } else if (!state.winner && mode.swapMode !== "effectOnly") {
             resolveChangeSwap(state, pid, cardId, effect.action.swap, effect.action.afterSwap, mode.swapMode, magicUseId, mode.from)
         }
         finishMagicUseOrDefer(state, magicUseId)
@@ -439,6 +496,19 @@ const changeHandler: ActionHandler<"change"> = (ctx, action) => {
 const changeSwapInternalHandler: ActionHandler<"changeSwapInternal"> = (ctx, action) => {
     const { state, owner, targetInstanceId } = ctx
     if (state.winner) return
+    if (action.combineBrave !== undefined) {
+        const player = state.players[owner]
+        const { braveCardId, hostInstanceId } = action.combineBrave
+        const host = player.field.spirits.find((s) => s.instanceId === hostInstanceId)
+        if (ctx.chosenOption === "合体する" && host !== undefined && braveCombineCandidates(state, owner, braveCardId).includes(host.instanceId)) {
+            attachBrave(state, owner, host, createInstance(braveCardId, state.turn, 0))
+            log(state, `${getCard(braveCardId).name}は手札に戻らず${getCard(host.cardId).name}に合体した。`)
+        } else {
+            player.hand.push(braveCardId)
+            log(state, `${getCard(braveCardId).name}は手札に戻った。`)
+        }
+        return
+    }
     if (action.decided !== true) {
         resolveChangeSwap(state, owner, action.cardId, action.swap, action.afterSwap, action.swapMode, action.magicUseId, action.fromZone)
         return
@@ -461,12 +531,17 @@ const changeSwapInternalHandler: ActionHandler<"changeSwapInternal"> = (ctx, act
 const changeEntryOf = (cardId: string): HandActivatedDef | undefined =>
     getCard(cardId).effects.find((e): e is HandActivatedDef => e.kind === "handActivated" && isChangeEntry(e))
 
-// コストを支払わずに（または fixedCost を支払って）使用できる【チェンジ】の位置（手札またはオープンしたカードの中）
+// コストを支払わずに（または fixedCost を支払って）使用できる【チェンジ】の位置（手札・オープンしたカード・煌臨元カードの中）
 export function changeFreeCandidates(state: GameState, owner: PlayerId, self: CardInstance | null, action: UseChangeFreeAction): number[] {
     if (action.fixedCost !== undefined && action.fixedCost > 0) {
         if (autoPayPlan(state, owner, action.fixedCost) === null) return []
     }
-    const cards = action.from === "hand" ? state.players[owner].hand : (state.revealedCards?.cardIds ?? [])
+    const cards =
+        action.from === "hand"
+            ? state.players[owner].hand
+            : action.from === "kourinOrigin"
+              ? (self?.kourinOrigins ?? [])
+              : (state.revealedCards?.cardIds ?? [])
     return cards.flatMap((id, i) => {
         if (zoneSpiritEffectsDisabled(state, id) || changeEntryOf(id) === undefined) return []
         if (action.from === "hand" && handCardBanned(state, owner, id) !== null) return []
@@ -475,10 +550,40 @@ export function changeFreeCandidates(state: GameState, owner: PlayerId, self: Ca
 }
 
 const useChangeFreeHandler: ActionHandler<"useChangeFree"> = (ctx, action) => {
-    const { state, owner, self, sourceName, chosenCardIndex } = ctx
+    const { state, owner, self, sourceName, chosenCardIndex, chosenOption } = ctx
     const candidates = changeFreeCandidates(state, owner, self, action)
     if (candidates.length === 0) {
         log(state, `${sourceName}：使用できる【チェンジ】がなかった。`)
+        return
+    }
+    if (action.from === "kourinOrigin") {
+        if (!self || !self.kourinOrigins) return
+        const origins = self.kourinOrigins
+        const labelOf = (i: number) => `${i + 1}. ${getCard(origins[i]!).name}`
+        let index: number | undefined
+        if (chosenOption !== undefined) {
+            index = candidates.find((i) => labelOf(i) === chosenOption)
+        } else if (state.interactiveTargets && (action.optional || candidates.length > 1)) {
+            suspend(state, {
+                pid: owner,
+                kind: "option",
+                prompt: `${sourceName}：デッキの下に戻して【チェンジ】を発揮する煌臨元カードを選んでください`,
+                candidates: [],
+                options: candidates.map(labelOf),
+                optional: action.optional,
+                action,
+                selfInstanceId: self.instanceId,
+            })
+            return
+        } else {
+            index = candidates[0]!
+        }
+        if (index === undefined || !candidates.includes(index)) return
+        const cardId = origins[index]!
+        origins.splice(index, 1)
+        if (origins.length === 0) delete self.kourinOrigins
+        state.players[owner].deck.push(cardId)
+        runChangeUse(state, owner, { from: "kourinOrigin", pay: "free", swapMode: action.swapMode }, { cardId, effect: changeEntryOf(cardId)!, index })
         return
     }
     if (chosenCardIndex === undefined && state.interactiveTargets && (action.optional || candidates.length > 1)) {

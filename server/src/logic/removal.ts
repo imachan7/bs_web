@@ -12,7 +12,6 @@ import { entryActive } from "../../../shared/rules/effectStop"
 import { instKind, battlerKind, battlers, cardNameIs, effectSourceTypeMatches, hostsOf, instIsCombined, trashCardEffectsDisabled } from "../../../shared/rules"
 import { finishReplacedLifeLoss, takeVoidOrLifeCores } from "./voidCoreReplace"
 import { millDeck } from "./zones/mill"
-import { onDeckInsertAt } from "./zones/deckFaceUp"
 import { opponentDeckMillBonus } from "./deckMillBonus"
 import { noteCoverage } from "../../../shared/coverage"
 import { surchargeOwed } from "./summonSurcharge"
@@ -33,7 +32,7 @@ import type { CollectedTrigger } from "./blockDeclared"
 import { COST_PAYMENT, hasPendingEffectFrames, heldEffectId, holdDerived } from "./derivedSettle"
 import { braveCombineCandidates } from "../../../shared/summon"
 import { fireTrigger, hasGrantedTrigger } from "./triggers"
-import { fireFieldEventTriggers, fireQueuedHandGained, fireQueuedHandReduced, notifyHandGained, queueHandGained } from "./fieldEventTriggers"
+import { fireFieldEventTriggers, fireQueuedHandGained, fireQueuedHandReduced, queueHandGained } from "./fieldEventTriggers"
 import type { FieldEventExtraItem } from "./fieldEventTriggers"
 import type { KeywordInfo } from "../../../shared/rules"
 import { detachBravesOnLeave, flushBraveKeeps } from "./brave"
@@ -53,6 +52,7 @@ import { leaveCauseOf, leftByOpponent } from "./leaveCause"
 import { leaveField, removeFromField } from "./leaveField"
 import { collectBattleOutcomeTriggers, collectBattleOpponentLeftTriggers, collectNormalBattleOpponentLeftTriggers, collectRenjinDestroyedTriggers } from "./battleOutcomeTriggers"
 import { collectTosshinTriggers } from "./keywords/tosshin"
+import { collectDestroyWhileBlockingTriggers } from "./destroyWhileBlocking"
 import { awakenVanishHandItems, matchesLeftFieldHandCard, opponentVanishedByOwnEffectHandItems, resolveSoulCoreTrashedHandItems } from "./handFreeSummon"
 export { tryFreeSummonOnHandDiscard, applyHandFreeSummon, declineHandFreeSummon, tryAttackEndedZoneFreeSummon, ownSummonedHandItems, uTriggerGuardedHandItems, deckMillHandItems, resolveHandFreeSummon, resolveAttackEndedZoneFreeSummonInternal } from "./handFreeSummon"
 import type { BattleWinner } from "./battleOutcomeTriggers"
@@ -945,6 +945,7 @@ function collectDestroyTriggers(
     // 【突進】（BS36-X06。Q5954・Q5964）：ブロックしたスピリットが破壊されたとき（消滅除く）、破壊待機の列へ次の対象指定を並べる
     if (vanishWaiting === undefined) {
         collectTosshinTriggers(state, ownerPid, inst, byBattle, byOpponentEffect, items, battleOutcomeSeen)
+        collectDestroyWhileBlockingTriggers(state, inst, items, battleOutcomeSeen)
     }
     return { pid: opponentOf(ownerPid), event: "opponentSpiritDestroyed", subject: { pid: ownerPid, cardId: inst.cardId }, colors, info: { destroyedBp: effectiveBp(state, ownerPid, inst), costs: instAllCosts(inst) } }
 }
@@ -1954,46 +1955,6 @@ export function commitPendingNexusDestruction(
 
 // ネクサスの消滅と維持コア割れ検査は nexusVanish.ts に切り出した（再エクスポートで既存の参照を保つ）
 export { vanishNexus, checkNexusDeplete } from "./nexusVanish"
+export { returnNexusToHand, returnNexusToDeckBottom, returnNexusToDeckTop } from "./nexusReturn"
 
-// ネクサスを持ち主の手札へ戻す（バウンス）。破壊ではないため destroyNexus とは別処理
-export function returnNexusToHand(
-    state: GameState,
-    ownerPid: PlayerId,
-    instanceId: string,
-): void {
-    const player = state.players[ownerPid]
-    const inst = takeNexusOffField(state, ownerPid, instanceId)
-    if (!inst) return
-    player.hand.push(inst.cardId)
-    log(state, `${player.name}の${getCard(inst.cardId).name}（ネクサス）は手札に戻った。`)
-    emitEvent(state, { type: "returnToHand", pid: ownerPid, cardName: getCard(inst.cardId).name, instanceId: inst.instanceId })
-    notifyHandGained(state, ownerPid, 1)
-}
-
-// ネクサスを持ち主のデッキの下（末尾）へ戻す。代替召喚コストの支払い（デッキの下へ戻すことでコスト不要で召喚）に使う。破壊ではないため onDestroy は誘発しない
-export function returnNexusToDeckBottom(
-    state: GameState,
-    ownerPid: PlayerId,
-    instanceId: string,
-): void {
-    const player = state.players[ownerPid]
-    const inst = takeNexusOffField(state, ownerPid, instanceId)
-    if (!inst) return
-    player.deck.push(inst.cardId)
-    log(state, `${player.name}の${getCard(inst.cardId).name}（ネクサス）はデッキの下に戻った。`)
-}
-
-// ネクサスを持ち主のデッキの上へ戻す（returnNexusToDeckBottom のデッキ上版）。破壊ではないため onDestroy は誘発しない
-export function returnNexusToDeckTop(
-    state: GameState,
-    ownerPid: PlayerId,
-    instanceId: string,
-): void {
-    const player = state.players[ownerPid]
-    const inst = takeNexusOffField(state, ownerPid, instanceId)
-    if (!inst) return
-    player.deck.unshift(inst.cardId)
-    onDeckInsertAt(player, 0, 1)
-    log(state, `${player.name}の${getCard(inst.cardId).name}（ネクサス）はデッキの上に戻った。`)
-}
 export { canTakeCoresFrom, removeCores, removeCoresToTrash, takeCoresFromSpirit, removeCoresToVoid, coreFloorFor } from "./coreRemoval"

@@ -626,6 +626,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `HandSwapEffect`（型）
 - `SwapWithHandEffect`（型）
 - `HandSwapCheckOk`（型）
+- `shouldCombineAfterChangeSwapAsBrave`（fn）
 - `canSwapWithFieldSpirit`（fn）：場のスピリット1体が入れ替え対象になれるかの共通判定（BS35-XX02・【チェンジ】共通）。
 - `changeSwapCandidates`（fn）
 - `handSwapCheck`（fn）
@@ -1722,6 +1723,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `moveCardsPayable`（fn）：pay の then に置けるか（「書いてある数どおり」動かせるか）。upTo は0枚でも成り立つので扱わない
 - `fieldCoresSpendable`（fn）：フィールドから取り出せるコア（維持コアぶんは残す。案B-inside：[ソウルコア]は動かさない）
 
+## server/src/logic/actions/moveCardsPerCard.ts
+
+- `runMoveFromRevealedPerCardDests`（fn）
+
 ## server/src/logic/actions/moveCardsPicks.ts
 
 - `moveCardsPicksCandidates`（fn）
@@ -2198,6 +2203,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `destroyDenial`（fn）：破壊を止める理由（ログ用）。止められないなら null。スピリットに効く禁止は bpCompare だけ
 - `matchesDestroyedCoresRedirect`（fn）：期間つき destroyedCoresTo の各条件（byBattle / renjinOnly / designatedBlockerOnly）がこの破壊個体に合うか
 
+## server/src/logic/destroyWhileBlocking.ts
+
+- `collectDestroyWhileBlockingTriggers`（fn）
+
 ## server/src/logic/destroyedExcluded.ts
 
 - `DestroyedVanishedKind`（型）
@@ -2555,7 +2564,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `ChangeUseMode`（型）
 - `ChangeUseInput`（型）
 - `runChangeUse`（fn）
-- `changeFreeCandidates`（fn）：コストを支払わずに（または fixedCost を支払って）使用できる【チェンジ】の位置（手札またはオープンしたカードの中）
+- `changeFreeCandidates`（fn）：コストを支払わずに（または fixedCost を支払って）使用できる【チェンジ】の位置（手札・オープンしたカード・煌臨元カードの中）
 
 ## server/src/logic/keywords/chimei.ts
 
@@ -2996,6 +3005,12 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `tryOfferMillInterruptForFunsai`（fn）
 - `millInterruptHandlers`（const）
 
+## server/src/logic/nexusReturn.ts
+
+- `returnNexusToHand`（fn）：ネクサスを持ち主の手札へ戻す（バウンス）。破壊ではないため destroyNexus とは別処理
+- `returnNexusToDeckBottom`（fn）：ネクサスを持ち主のデッキの下（末尾）へ戻す。代替召喚コストの支払い（デッキの下へ戻すことでコスト不要で召喚）に使う。破壊ではないため onDestroy は誘発しない
+- `returnNexusToDeckTop`（fn）：ネクサスを持ち主のデッキの上へ戻す（returnNexusToDeckBottom のデッキ上版）。破壊ではないため onDestroy は誘発しない
+
 ## server/src/logic/nexusRevive.ts
 
 - `canPayNexusReviveCost`（fn）
@@ -3130,9 +3145,6 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `driveNexusDestruction`（fn）：ネクサスの破壊処理（＞６）。この破壊で誘発するものは**すべて1つの列**に並べ、ターンプレイヤーが1つずつ選んで解決する
 - `resumeDestroyNexusCommit`（fn）
 - `commitPendingNexusDestruction`（fn）
-- `returnNexusToHand`（fn）：ネクサスを持ち主の手札へ戻す（バウンス）。破壊ではないため destroyNexus とは別処理
-- `returnNexusToDeckBottom`（fn）：ネクサスを持ち主のデッキの下（末尾）へ戻す。代替召喚コストの支払い（デッキの下へ戻すことでコスト不要で召喚）に使う。破壊ではないため onDestroy は誘発しない
-- `returnNexusToDeckTop`（fn）：ネクサスを持ち主のデッキの上へ戻す（returnNexusToDeckBottom のデッキ上版）。破壊ではないため onDestroy は誘発しない
 
 ## server/src/logic/returnMoveOrder.ts
 
@@ -3836,6 +3848,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/types/effectActionChange.ts
 
+- `ChangeFromZone`（型）：使う【チェンジ】のある場所。kourinOrigin＝煌臨元からデッキの下に戻して使う（FCB06-22）
 - `ChangeSwapMode`（型）：効果発揮後の入れ替えの扱い。"summonInsteadOfSwap"＝入れ替えられるスピリットがいるときだけ、
 - `UseChangeFreeAction`（型）：【チェンジ】1枚をコストを支払わずに（または fixedCost を支払って）使用する（CB04-050・069・X03／FCB08-26・CB08-XX01）。
 

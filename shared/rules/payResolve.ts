@@ -246,7 +246,7 @@ export function payActionSupportedForShared(action: EffectAction, hasCounted = f
         case "bpMinus":
             return true
         case "useChangeFree":
-            return action.from === "hand" && !pickUnsupported(action.pick)
+            return (action.from === "hand" || action.from === "kourinOrigin") && !pickUnsupported(action.pick)
         case "destroy":
             // 数値 amount の budget（PB18-U05）は共有判定で読める。counter・atLeast・fromPaidBp 等は範囲外
             if (action.budget !== undefined && (action.budget.amount === undefined || action.budget.counter !== undefined || action.budget.atLeast !== undefined || action.budget.fromPaidBp !== undefined || action.budget.fromFamilyBpSum !== undefined)) return false
@@ -1466,11 +1466,11 @@ export function canPayResolveShared(
         case "magicFreeUseFromHandOrTegamoto":
             return magicFreeUseCandidates(board, owner, action).all.length > 0
         case "useChangeFree": {
-            const cards = action.from === "hand" ? (board.players[owner].hand ?? []) : []
+            const cards = action.from === "hand" ? (board.players[owner].hand ?? []) : action.from === "kourinOrigin" ? (self?.kourinOrigins ?? []) : []
             return cards.some((id) => {
                 if (zoneSpiritEffectsDisabled(board, id)) return false
                 if (!card(id).effects.some((e) => e.kind === "handActivated" && isChangeEntry(e))) return false
-                if (handCardBanned(board, owner, id) !== null) return false
+                if (action.from === "hand" && handCardBanned(board, owner, id) !== null) return false
                 return matchesPick(id, action.pick, undefined, self?.cardId, board, owner)
             })
         }
