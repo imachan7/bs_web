@@ -652,6 +652,29 @@ const RULES: RuleDef[] = [
         },
     },
     {
+        name: "opponent-vanish-or-destroy",
+        label: "「相手のスピリットが消滅/破壊されたとき」のデータが、消滅でも働くか（opponentSpiritDestroyed は破壊だけ。alsoOnVanish か消滅の出来事が要る）",
+        pattern: /相手の[^、。]*(スピリット|アルティメット)[^、。]*[がを][^、。]*消滅\/破壊(され|し)たとき/,
+        check: (_block, _sentence, entries) => {
+            const e = entries.find((x) => x.kind === "fieldEvent" && x.event === "opponentSpiritDestroyed" && x.alsoOnVanish !== true)
+            if (!e || entries.some((x) => x.kind === "fieldEvent" && (x.event === "anySpiritVanished" || x.event === "opponentSpiritVanished"))) return null
+            return { entryId: e.id, detail: "消滅のときに働く形が無い（alsoOnVanish か、消滅の出来事のエントリ）" }
+        },
+    },
+    {
+        name: "own-vanish-or-destroy",
+        label: "「自分の（この）スピリットが消滅/破壊されたとき」のデータが、消滅でも働くか（ownSpiritDestroyed は破壊だけ）。逆に「破壊されたとき」だけの効果に消滅の欄が無いか",
+        pattern: /(自分の|この)[^、。]*(スピリット|アルティメット)[^、。]*が[^、。]*(消滅\/)?破壊されたとき/,
+        check: (_block, sentence, entries) => {
+            const keys = ["alsoOnVanish", "alsoOnVanishByOpponent", "byOpponentVanishOnly", "removedByEffectSourceTypes", "byKagemushaEffect"]
+            const own = entries.filter((x) => x.kind === "fieldEvent" && x.event === "ownSpiritDestroyed")
+            if (own.length === 0) return null
+            const withVanish = own.find((x) => keys.some((k) => x[k] !== undefined))
+            if (/消滅/.test(sentence)) return withVanish || entries.some((x) => /[vV]anish/.test(JSON.stringify(x))) ? null : { entryId: own[0]!.id, detail: "「消滅/破壊」なのに、消滅のときに働く欄が無い" }
+            return withVanish ? { entryId: withVanish.id, detail: "「破壊されたとき」だけなのに、消滅でも働く欄がある" } : null
+        },
+    },
+    {
         name: "burst-summon-source-spirit",
         label: "【バースト：相手の『このスピリットの召喚…時』発揮後】に summonSourceTypes:[\"spirit\"] があるか（省くとブレイヴの召喚時でも発動する）",
         pattern: /バースト：相手の『このスピリットの召喚/,
