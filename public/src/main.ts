@@ -9,6 +9,7 @@ import { assignPayReserve, initStagedPay, onPaySoulCoreToggle, onPayStageClick, 
 import { coreAllocAnswer, stepCoreAlloc } from "./ui/coreAllocSheet"
 import { driveCoreSpread, stepSpreadPlan } from "./ui/coreSpreadDock"
 import { exReductionEffectiveCount, exReductionPickedIndices, exReductionSymbolsFor, payingCardId, payingIsCostOnly, payingRemaining, payingStageNeeds } from "./ui/paying"
+import { extraExcludeCountSum, extraExcludeSatisfies } from "../../shared/rules/summonExtraExclude"
 import { setupEffectTooltip } from "./ui/tooltip"
 import { battlers, AWAKEN_FROM_RESERVE, canAwakenFromReserve, minLevelCores, payAssistCandidates, imajinDualSwapHosts, canSwapImajinSlot } from "../../shared/rules"
 import { trashAccelOptions, trashKourinOptions } from "../../shared/rules/handUsage"
@@ -1787,7 +1788,7 @@ async function init(): Promise<void> {
                     const nxt = exReductionEffectiveCount(card, exReductionSymbolsFor(view, [...others, ...group.indices.slice(0, group.count + 1)]))
                     group.count = nxt > cur ? group.count + 1 : 0
                 } else {
-                    const total = exReductionPickedIndices(sel.groups).length
+                    const total = extraExcludeCountSum(view, view.you, master(sel.cardId), exReductionPickedIndices(sel.groups))
                     group.count = group.count < group.indices.length && total < sel.requiredCount ? group.count + 1 : 0
                 }
             }
@@ -1795,14 +1796,14 @@ async function init(): Promise<void> {
             return
         }
         const exConfirmEl = closestData(e, "data-ex-confirm")
-        if (exConfirmEl && ui.exReductionSelect) {
+        if (exConfirmEl && ui.exReductionSelect && view) {
             const sel = ui.exReductionSelect
             const picked = exReductionPickedIndices(sel.groups)
             if (sel.kind === "exReduction") {
                 const { handIndex, fromTegamoto, cardId, targetInstanceId } = sel
                 ui.exReductionSelect = null
                 tryPlay(handIndex, master(cardId), targetInstanceId, undefined, undefined, undefined, undefined, picked.length > 0 ? picked : [], undefined, undefined, fromTegamoto)
-            } else if (picked.length === sel.requiredCount) {
+            } else if (extraExcludeSatisfies(view, view.you, master(sel.cardId), picked, sel.requiredCount)) {
                 ui.exReductionSelect = null
                 sel.resume(picked)
             }

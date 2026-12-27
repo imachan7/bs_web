@@ -25,6 +25,7 @@ import { renderCardPick, renderCardPickWatch } from "./ui/cardPickPanel"
 import { effectiveCost } from "../../shared/cost"
 import { minLevelCores, payAssistCandidates } from "../../shared/rules/activation"
 import { summonLevelCostBonus, summonMinCores } from "../../shared/rules/summonLevelCost"
+import { extraExcludeDisplayCount, extraExcludeSatisfies } from "../../shared/rules/summonExtraExclude"
 import { canBlock, matchesDirectedAttackFilter as sharedMatchesDirectedAttackFilter } from "../../shared/block"
 // ルール判定はサーバーと同一の実装を共有する（二重実装によるズレを防ぐ）
 import {
@@ -1316,6 +1317,8 @@ export function render(view: GameView, ui: UiState): void {
         } else {
             // 召喚の追加コスト除外（kind:"summonExtraExclude"：CB06-041）
             const picked = exReductionPickedIndices(sel.groups)
+            const pickedCount = extraExcludeDisplayCount(view, view.you, card, picked, sel.requiredCount)
+            const satisfied = extraExcludeSatisfies(view, view.you, card, picked, sel.requiredCount)
             for (const [i, g] of sel.groups.entries()) {
                 const b = document.createElement("button")
                 b.dataset.exGroup = String(i)
@@ -1329,8 +1332,8 @@ export function render(view: GameView, ui: UiState): void {
             }
             const confirmEx = document.createElement("button")
             confirmEx.dataset.exConfirm = "1"
-            confirmEx.disabled = picked.length !== sel.requiredCount
-            confirmEx.textContent = tr`決定（${picked.length}/${sel.requiredCount}枚）`
+            confirmEx.disabled = !satisfied
+            confirmEx.textContent = tr`決定（${pickedCount}/${sel.requiredCount}枚）`
             choiceOptionsEl.appendChild(confirmEx)
         }
         show("choice-options", true)
@@ -1563,8 +1566,9 @@ export function render(view: GameView, ui: UiState): void {
                     ? tr`《継召》：トラッシュのEXシンボルを除外して、コスト${effectiveCost(view, view.you, master(sel.cardId))}を軽減できます`
                     : tr`《継召》：除外するトラッシュのカードを選んでください（同じカードはまとめて1枚のボタンです）`
         } else {
-            const pickedCount = exReductionPickedIndices(sel.groups).length
-            $("targeting-info").textContent = tr`${cardName(master(sel.cardId))}の召喚：ゲームから除外するトラッシュのカードを選んでください（${pickedCount}/${sel.requiredCount}枚・押し直すと外せます）`
+            const card = master(sel.cardId)
+            const pickedCount = extraExcludeDisplayCount(view, view.you, card, exReductionPickedIndices(sel.groups), sel.requiredCount)
+            $("targeting-info").textContent = tr`${cardName(card)}の召喚：ゲームから除外するトラッシュのカードを選んでください（${pickedCount}/${sel.requiredCount}枚・押し直すと外せます）`
         }
     } else if (ui.battleSwapSummon) {
         $("targeting-info").textContent = tr`入れ替え召喚：手札に戻す自分のスピリットを選んでください`
