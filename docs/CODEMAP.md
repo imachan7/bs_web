@@ -595,6 +595,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `effectResolutionColors`（fn）：カード自身の効果解決時無色化（magic.colorless・handActivated.colorless。FCB06-4・CB06-011 Q13292・Q13294）
 - `selfHandAbilityCostReplace`（fn）：カード自身の手札内コスト置換（accelCostMod mode:"replace" scope:"self"。FCB06-1・CB06-006/007/008）
 - `hasHandAbilityFullReduction`（fn）：手札の【アクセル】／【チェンジ】の軽減シンボルをすべて満たしたことにする（accelCostMod mode:"fullReduction"。FCB06-1・CB06-004）
+- `changePayFromOppReserveKey`（fn）
+- `changePayFromOppReserveEffect`（fn）：【チェンジ】使用時に相手リザーブの通常コアを支払いに充てられる効果（FCB07-18・CB07-X03）
+- `changeOppReservePayAllowance`（fn）：【チェンジ】コストに相手リザーブから充当できる通常コアの上限（効果が無効なら 0）
+- `validateChangeOppReserve`（fn）
+- `changeOppReservePayAmount`（fn）：validateUseHandAbility と runChangeUse が同じ値を使う。明示指定があればその値（上限クランプ）、
 
 ## shared/rules/handGate.ts
 
@@ -660,6 +665,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `cantBounceActive`（fn）：globalConstraint cantBounce。発生源の持ち主基準の phase/turn を見るので hasGlobalConstraint ではなく専用に走査する
 - `hasDestroyImmunity`（fn）：actorPid＝破壊する効果の持ち主（by:"opponent" は相手の効果だけ、by:"any" は自分の効果も防ぐ。F17）。
 - `hasTimedEffectDestroyImmunity`（fn）：期間つき「効果で破壊されない」（TimedContent effectIndestructible。BS41-067）。
+- `hasTimedEffectBounceImmunity`（fn）：期間つき「効果で手札/デッキに戻らない」（TimedContent effectUnbounceable。FCB07-11・CB07-050）。
 
 ## shared/rules/immunityCondition.ts
 
@@ -1781,6 +1787,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/actions/returnEachKind.ts
 
+- `EachKindSlot`（型）
 - `EachKindReturnAction`（型）
 - `returnEachKindToDeck`（fn）
 
@@ -3407,6 +3414,14 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `tryPayableTargetNegate`（fn）：コスト払い耐性（手札破棄／自身疲労）の適用判定。対話中は事前に聞いた答え（state.payNegateDecision）を読むだけ
 - `askTargetNegateIfNeeded`（fn）：対話中に守る側へ「コストを払って効果を受けないか」を聞く。聞いて中断したら true
 
+## server/src/logic/targetProtectSummon.ts
+
+- `ProtectSummonOffer`（型）
+- `protectSummonHandCandidates`（fn）：対象になった自分のスピリット（耐性で受けない個体は除く：Q21007）に対して、手札から召喚できる targetProtectSummon 候補を収集する
+- `askTargetProtectSummon`（fn）
+- `resolveTargetProtectChoice`（fn）
+- `runTargetProtectStep`（fn）
+
 ## server/src/logic/targeting.ts
 
 - `targetableSpirits`（fn）：対象の候補にするスピリット・ネクサス。待機中のカードは待機の出来事で誘発した効果の対象にだけなる（waiting.ts canBeTargeted）。
@@ -3750,6 +3765,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `KagemushaResume`（型）：場の付け替え＋手札の【影武者】の選択待ち（TARGET_REDIRECT.md §1・Q959）。
 - `CoreRemoveRedirectResume`（型）：コア除去の対象指定し直し（targetRedirect to:"summonedAndRedesignate"。BS47-033 F47-4・Q7576〜Q7582）の選択待ち。
 - `CoreRemoveRedirectProgress`（型）：removeCores アクションに載せる指定し直しの途中経過（内部用。カードデータには書かない）
+- `TargetProtectResume`（型）：対象保護召喚（kind:"targetProtectSummon"。FCB07-11・CB07-050 グラニ・Q21003〜Q21009）の選択待ち
 
 ## server/src/types/constraintDef.ts
 

@@ -7,6 +7,7 @@ import { getCard } from "./GameState"
 import { accelNeedsCostDenial, accelOf, canDiscardHand, handAccelUseDenial, handCardBanned, zoneSpiritEffectsDisabled } from "../../../shared/rules"
 import { oncePerTurnByNameDenial } from "../../../shared/rules/magicUse"
 import { handAbilityEffectiveCost } from "../../../shared/cost"
+import { changeOppReservePayAmount, validateChangeOppReserve } from "../../../shared/rules/handAbilityCost"
 import { handAbilityTimingError } from "../../../shared/magicTiming"
 import { validatePaySources } from "./RuleValidator"
 
@@ -19,6 +20,7 @@ export function validateUseHandAbility(
     paySources?: PaySource[],
     paySoulCoreFromReserve?: boolean,
     fromTrash?: boolean,
+    oppReserveCores?: number,
 ): string | null {
     const player = state.players[pid]
     const zone = fromTrash ? "trash" : "hand"
@@ -55,13 +57,17 @@ export function validateUseHandAbility(
     if ("pay" in effect.cost) {
         const cost = handAbilityEffectiveCost(state, pid, effect.cost.pay, effect.cost.reduction, card, zone, isChangeEntry(effect) ? "change" : "accel")
         if (!isChangeEntry(effect)) {
+            if (oppReserveCores !== undefined && oppReserveCores !== 0) return "相手のリザーブのコアでコストを支払える効果がありません"
             const needsCostError = accelNeedsCostDenial(card, cost)
             if (needsCostError) return needsCostError
+            const payError = validatePaySources(state, pid, cost, paySources, paySoulCoreFromReserve)
+            return accelUseTaxDenial(state, pid, !fromTrash) ?? payError ?? reserveTaxPayDenial(state, pid, "accel", !fromTrash, cost, paySources)
         }
-        const payError = validatePaySources(state, pid, cost, paySources, paySoulCoreFromReserve)
         // 【チェンジ】は【アクセル】ではないので、使用の代価は掛からない（CB04 Q13063）
-        if (isChangeEntry(effect)) return payError
-        return accelUseTaxDenial(state, pid, !fromTrash) ?? payError ?? reserveTaxPayDenial(state, pid, "accel", !fromTrash, cost, paySources)
+        const oppErr = validateChangeOppReserve(state, pid, card, cost, oppReserveCores)
+        if (oppErr) return oppErr
+        const oppPaid = changeOppReservePayAmount(state, pid, card, cost, paySources, paySoulCoreFromReserve === true, oppReserveCores)
+        return validatePaySources(state, pid, cost - oppPaid, paySources, paySoulCoreFromReserve)
     }
     const exhaustive: never = effect.cost
     throw new Error(`未対応の handActivated cost: ${String(exhaustive)}`)

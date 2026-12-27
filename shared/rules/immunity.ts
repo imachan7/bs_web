@@ -121,6 +121,19 @@ export function hasTimedEffectDestroyImmunity(board: Board, ownerPid: PlayerId, 
     )
 }
 
+// 期間つき「効果で手札/デッキに戻らない」（TimedContent effectUnbounceable。FCB07-11・CB07-050）。
+export function hasTimedEffectBounceImmunity(
+    board: Board,
+    ownerPid: PlayerId,
+    inst: CardInstance,
+    to: "hand" | "deck",
+    actorPid: PlayerId | undefined,
+): boolean {
+    return timedContentsOn(board, inst).some(
+        (c) => c.type === "effectUnbounceable" && c.to.includes(to) && (c.by === "any" || (actorPid !== undefined && actorPid !== ownerPid)),
+    )
+}
+
 // hasMagicImmunity / hasBounceImmunity / hasDestroyImmunity 共通の判定本体（kind:"immunityGrant" の against で分岐）
 function hasImmunityAgainst(
     board: Board,

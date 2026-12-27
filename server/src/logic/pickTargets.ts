@@ -18,6 +18,7 @@ export interface PickProgress {
     choosing?: true
     chosenIds?: string[]
     picked?: PickedTargets
+    protectChecked?: true // targetProtectSummon（FCB07-11・CB07-050 グラニ）の確認済み
     rensa?: true // 【連鎖】の節の中のアクション（keywords/rensa.ts の markRensa が付ける）
 }
 
