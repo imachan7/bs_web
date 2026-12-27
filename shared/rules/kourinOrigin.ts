@@ -6,7 +6,7 @@ import type { Board } from "../board"
 import { card } from "../cardDb"
 import { matchesPick } from "./cardPick"
 import { handGainDenial } from "./handGate"
-import { battlers } from "./level"
+import { battlers, instColors } from "./level"
 import { boardResistanceAgainst } from "./resistance"
 import { isWaiting } from "./waiting"
 
@@ -32,6 +32,18 @@ function hostsOf(
         return battlers(board.players[ownerPid])
             .filter((s) => !isWaiting(s) && (s.kourinOrigins?.length ?? 0) > 0)
             .map((host) => ({ host, hostOwnerPid: ownerPid }))
+    }
+    if (source.host === "anyField") {
+        const oppPid: PlayerId = ownerPid === "p1" ? "p2" : "p1"
+        const out: { host: CardInstance; hostOwnerPid: PlayerId }[] = []
+        for (const pid of [ownerPid, oppPid] as const) {
+            for (const host of battlers(board.players[pid])) {
+                if (!isWaiting(host) && (host.kourinOrigins?.length ?? 0) > 0) {
+                    out.push({ host, hostOwnerPid: pid })
+                }
+            }
+        }
+        return out
     }
     // eventTarget：出来事の対象（破壊される個体など）。持ち主は場から引く
     if (eventTargetId === undefined) return []
@@ -63,7 +75,7 @@ export function kourinOriginCandidates(
             actorPid: ownerPid,
             ...(srcType !== undefined ? { sourceType: srcType } : {}),
             ...(srcInstanceId !== undefined ? { sourceInstanceId: srcInstanceId } : {}),
-            ...(self !== null ? { sourceCardId: self.cardId } : {}),
+            ...(self !== null ? { sourceCardId: self.cardId, sourceColors: instColors(self) } : {}),
         })
         if (resisted !== null) continue
         if (dest.to === "hand" && handGainDenial(board, { pid: hostOwnerPid, from: "field", cause: "effect" }) !== null) continue

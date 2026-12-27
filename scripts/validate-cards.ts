@@ -948,7 +948,7 @@ function checkFilterAxes(
             if (src && dest) {
                 if (src["from"] === "kourinOrigin") {
                     bad =
-                        !["self", "ownAll", "eventTarget"].includes(String(src["host"])) ||
+                        !["self", "ownAll", "anyField", "eventTarget"].includes(String(src["host"])) ||
                         typeof src["pick"] !== "object" || src["pick"] === null ||
                         !["choose", "top", "bottom"].includes(String(src["position"])) ||
                         !validCount(src["count"] as Record<string, unknown> | undefined) ||

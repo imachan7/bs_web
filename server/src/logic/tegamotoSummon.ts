@@ -17,7 +17,7 @@ export function doSummonFromTegamoto(state: GameState, pid: PlayerId, action: Ex
     // doSummon がカードを移動する時点で手元からも抜く
     player.hand.push(cardId)
     const source = { index: action.handIndex, taken: false }
-    const error = doSummon(state, pid, player.hand.length - 1, action.paySources, action.level, action.substituteInstanceId, action.discardHandIndices, action.braveTargetInstanceId, action.altSummonNexusInstanceIds, action.shinsokuAssistInstanceIds, action.exReductionTrashIndices, action.paySoulCoreFromReserve, action.placeSoulCoreFromReserve, action.sokuFreeChoice, action.extraDiscardHandIndices, action.payOffInstanceId, true, action.cores, action.millDeckCount, source, action.oppReserveCores, action.useOptionalCost, action.mode, action.conditionExhaustSourceId, action, action.preludeTargets, preludeResolution, undefined, action.payAllCost)
+    const error = doSummon(state, pid, player.hand.length - 1, action.paySources, action.level, action.substituteInstanceId, action.discardHandIndices, action.braveTargetInstanceId, action.altSummonNexusInstanceIds, action.shinsokuAssistInstanceIds, action.exReductionTrashIndices, action.paySoulCoreFromReserve, action.placeSoulCoreFromReserve, action.sokuFreeChoice, action.extraDiscardHandIndices, action.payOffInstanceId, true, action.cores, action.millDeckCount, source, action.oppReserveCores, action.useOptionalCost, action.mode, action.conditionExhaustSourceId, action, action.preludeTargets, preludeResolution, undefined, action.payAllCost, action.extraExcludeTrashIndices)
     const asking = error === null ? state.pendingChoice?.sokuFreeChoice : undefined
     // 召喚が始まらなかった（拒否・確認待ち）ときだけ写しを消す。手札の最後のカード名で見分けると、手札に同じカードがあるとき本物を消す
     if (!source.taken) {

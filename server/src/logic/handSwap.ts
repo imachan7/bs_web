@@ -69,12 +69,12 @@ export function swapCardWithFieldSpirit(
     delete target.deckSideCores
 
     refreshLevelAsOverrides(state)
-    notifySwapped(state, pid, target)
+    notifySwapped(state, pid, target, oldDest)
     return { oldCardId }
 }
 
-// 自分のスピリットが入れ替わって場に出たとき、手札/トラッシュ/手元の「召喚できる」すべて（CB07-051・FCB07-12）
-export function ownSpiritSwappedInHandItems(state: GameState, pid: PlayerId, swappedInst: CardInstance): CollectedTrigger[] {
+// 自分のスピリットが入れ替わって場に出たとき、手札/トラッシュ/手元の「召喚/配置できる」すべて（CB07-051・FCB07-12・CB06-074）
+export function ownSpiritSwappedInHandItems(state: GameState, pid: PlayerId, swappedInst: CardInstance, fromZone: "hand" | "trash" = "hand"): CollectedTrigger[] {
     const items: CollectedTrigger[] = []
     const queuedUniqueNames = new Set<string>()
     const scanZone = (zone: "hand" | "trash" | "tegamoto", cards: readonly string[]) => {
@@ -85,6 +85,7 @@ export function ownSpiritSwappedInHandItems(state: GameState, pid: PlayerId, swa
             const effect = getCard(cardId).effects.find((e) => e.kind === "freeSummonFromHand" && e.event === "ownSpiritSwappedIn")
             if (!effect || effect.kind !== "freeSummonFromHand" || effect.event !== "ownSpiritSwappedIn") continue
             if (!effect.zones.includes(zone)) continue
+            if (effect.fromZone !== undefined && effect.fromZone !== fromZone) continue
             if (!matchesTarget(state, pid, swappedInst, effect.subjectFilter)) continue
             if (effect.oncePerTurnByName && isFreeSummonByNameUsed(state, pid, cardId)) continue
             if (effect.uniqueByName) {
@@ -114,10 +115,10 @@ export function ownSpiritSwappedInHandItems(state: GameState, pid: PlayerId, swa
 
 // 「相手のスピリットが入れ替わったとき」（CB04-031-1）。入れ替えの途中では解決せず、入れ替えた効果（「〜その後」の続きも含む）を
 // 解決し終えてから解決する。手札からの操作・起動の入れ替えは効果の外で起きるので、行動の終わりに流れる列へ積む
-function notifySwapped(state: GameState, pid: PlayerId, target: CardInstance): void {
+function notifySwapped(state: GameState, pid: PlayerId, target: CardInstance, fromZone: "hand" | "trash"): void {
     const items: CollectedTrigger[] = []
     fireFieldEventTriggers(state, opponentOf(pid), "opponentSpiritSwapped", { pid, inst: target }, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, items)
-    items.push(...ownSpiritSwappedInHandItems(state, pid, target))
+    items.push(...ownSpiritSwappedInHandItems(state, pid, target, fromZone))
     if (items.length > 0) holdDerived(state, heldEffectId(state) ?? COST_PAYMENT, items)
 }
 
