@@ -1106,10 +1106,11 @@ function placeSymbolOrCost(ctx: Parameters<ActionHandler<"timedEffect">>[0], act
             log(state, `${sourceName}：${getCard(fixed.cardId).name}に、${untilText}${symbolLabel(content.color)}シンボルを追加する効果を付与した。`)
             return
         }
-        const count =
+        const rawCount =
             content.countCounter !== undefined
-                ? countedAmount(state, owner, self, 1, content.countCounter, srcType)
+                ? countedAmount(state, owner, self, content.count ?? 1, content.countCounter, srcType)
                 : (content.count ?? 1)
+        const count = content.countCounter !== undefined && content.countMax !== undefined ? Math.min(rawCount, content.countMax) : rawCount
         if (count <= 0) {
             log(state, `${sourceName}：シンボルを追加しなかった。`)
             return
@@ -1138,10 +1139,11 @@ function placeSymbolOrCost(ctx: Parameters<ActionHandler<"timedEffect">>[0], act
             if (chosen.length + 1 < total) ctx.resolve({ ...action, chosenIds: [...chosen, target.instanceId] })
             return
         }
-        const count =
+        const rawCount =
             content.countCounter !== undefined
-                ? countedAmount(state, owner, self, 1, content.countCounter, srcType)
+                ? countedAmount(state, owner, self, content.count ?? 1, content.countCounter, srcType)
                 : (content.count ?? 1)
+        const count = content.countCounter !== undefined && content.countMax !== undefined ? Math.min(rawCount, content.countMax) : rawCount
         if (count <= 0) {
             log(state, `${sourceName}：シンボルを追加しなかった。`)
             return

@@ -5,7 +5,7 @@ import type { Runtime } from "./effectAction"
 
 export interface GrandwalkerPick {
     side: "own" | "opponent" | "any" // 必須
-    color?: Color // 「赤の」。赤を含めばよい
+    color?: Color | Color[] // 「赤の」「赤/青の」。指定色のどれかを含めばよい
     onlyColor?: Color[] // 「赤1色の」「赤1色/緑1色の」。どれか1色だけのもの
     minColors?: number // 「6色の」など、今の色の種類数がこれ以上（G45-24・BS45-10thX03）
     family?: string // 「系統：「オリン」を持つ」
@@ -63,8 +63,10 @@ export type GrandwalkerAction =
           count: number | "all"
           countCounter?: EffectCounter
           share: GrandwalkerCoreShare
+          optional?: true // 「〜置ける」の任意実行（W49-3・Q7849）
           upTo?: true
           // 再入用（内部専用）
+          confirmed?: Runtime<true>
           chosenAmount?: Runtime<number>
           spreadRemaining?: Runtime<number>
           spreadPicked?: Runtime<Record<string, number>>
