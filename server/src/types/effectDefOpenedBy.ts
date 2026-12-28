@@ -1,8 +1,18 @@
-// デッキからオープンされたカード自身の節（openedBy）の型定義
+// デッキからオープンされたカード自身の節（openedBy）と、オープン元の継続効果で追加回収する節（openedExtraToHand）の型定義
 import type { AuraCondition } from "./auraCondition"
 import type { DeckEffectSourceFilter } from "./deckSourceFilter"
 import type { EffectPay } from "./effectPay"
-import type { EffectAction, Keyword } from "../type"
+import type { CardPick, EffectAction, Keyword, Phase, PlayerId } from "../type"
+
+// オープンした時点で有効だった openedExtraToHand の控え（revealedCards に載せて運ぶ）
+export interface RevealedExtraToHandSlot {
+    ownerPid: PlayerId
+    sourceCardId: string
+    sourceName: string
+    effectId: string
+    pick: CardPick
+    count: 1 | "all"
+}
 
 export type EffectDefOpenedBy =
     | ({
@@ -105,3 +115,13 @@ export type EffectDefOpenedBy =
                   }
             ))
       ))
+    | {
+          id: string
+          kind: "openedExtraToHand" // 発生源の継続効果：自分のスピリットの効果で自分のデッキからオープンされたカードから、元の効果の回収後に追加で手札に加える（F5054-8。SD52-004・SD54-002・SD54-013・BS49-042）
+          levels: number[] | null
+          opener: "self" | "ownSpirit" // オープンした効果の主体（self＝このスピリット自身／ownSpirit＝自分のスピリット）
+          pick: CardPick // 手札に加えるカードの絞り込み
+          count: 1 | "all" // 手札に加える枚数（1枚またはすべて）
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
+          condition?: AuraCondition
+      }
