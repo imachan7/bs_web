@@ -1526,7 +1526,7 @@ function canPayEnemyExhaustShared(
     const filter = heavy ? normalizeFilterForPay(board, owner, self, action) : ((action.filter ?? {}) as unknown as ResolvedTargetFilter)
     if (filter === SELF_REQUIRED) return false
     const opp = opponentOf(owner)
-    const pierce = action.type === "heavyExhaust" ? (action.pierce ?? undefined) : undefined
+    const pierce = action.type === "heavyExhaust" ? (action.pierce ?? undefined) : action.pierce
     const pred = (s: CardInstance) =>
         (!heavy || (!s.heavyRested && (pierces(pierce, null) || !isExhaustImmuneOnBoard(board, opp, s, srcType)))) &&
         !costExhaustLocked(board, opp, s) &&

@@ -1455,13 +1455,15 @@ function placeBraveZero(ctx: Parameters<ActionHandler<"timedEffect">>[0], action
 const timedEffectHandler: ActionHandler<"timedEffect"> = (ctx, action) => {
     const filter = action.whileTargetMatches
     const condition = action.whileCondition
-    if (filter === undefined && condition === undefined) return placeTimedEffect(ctx, action)
+    const endsOnCardSwap = action.endsOnCardSwap
+    if (filter === undefined && condition === undefined && endsOnCardSwap === undefined) return placeTimedEffect(ctx, action)
     const before = new Set(ctx.state.timedEffects)
     placeTimedEffect(ctx, action)
     const placed = ctx.state.timedEffects.filter((r) => !before.has(r))
     for (const r of placed) {
         if (filter !== undefined && r.target.kind === "instance") r.whileTargetMatches = filter
         if (condition !== undefined) r.whileCondition = condition
+        if (endsOnCardSwap === true) r.endsOnCardSwap = true
     }
     if (placed.length > 0) refreshLevelAsOverrides(ctx.state)
 }
