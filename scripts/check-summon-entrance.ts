@@ -25,6 +25,7 @@ const ALLOW: Record<string, string> = {
     "server/src/logic/actions/braveActions.ts:executeFollowBraveOnChoshinka": "【超進化】に追随する合体済みブレイヴの付け替え。新規に置くコアはない",
     "server/src/logic/actions/braveActions.ts:refreshSelfBraveThenCombineHandler": "場のブレイヴの回復＋合体。新規に置くコアはない",
     "server/src/logic/actions/braveActions.ts:swapCombinedHostHandler": "合体先の付け替え。新規に置くコアはない",
+    "server/src/logic/actions/braveActions.ts:transferGrandwalkerBraveToSelfHandler": "創界神ネクサス／スピリットからブレイヴを直接合体先へ付け替え。新規に置くコアはない（WS-13）",
     "server/src/logic/actions/grant.ts:nexusAsSpiritThisStepHandler": "ネクサスのスピリット化。置く数は独自に聞く（取り元は自動と明記）",
     "server/src/logic/actions/grant.ts:treatOwnNexusesAsSpiritsThisTurnHandler": "ネクサスのスピリット化。同一個体の領域移動",
     "server/src/logic/brave.ts:attachBrave": "合体の入口そのもの。ブレイヴ上のコアはホストへ移る",

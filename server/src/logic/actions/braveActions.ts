@@ -1085,9 +1085,69 @@ const followBraveOnChoshinkaInternalHandler: ActionHandler<"followBraveOnChoshin
     executeFollowBraveOnChoshinka(state, owner, host, oldHost, brave, action.refreshOnFollow === true)
 }
 
+// WS-13（BS49-XX01・SD48-X01）：自分の創界神ネクサス／スピリットに合体しているブレイヴ1つを
+// スピリット状態にせず分離して、発生源自身（self）に直接合体させる（コアは動かさない）。
+// 合体条件・合体できる数は braveCombineCandidates をそのまま使う。合体できたときだけ then を実行する
+const transferGrandwalkerBraveToSelfHandler: ActionHandler<"transferGrandwalkerBraveToSelf"> = (ctx, action) => {
+    const { state, owner, self, sourceName, targetInstanceId } = ctx
+    const player = state.players[owner]
+    if (!self || !player.field.spirits.some((sp) => sp.instanceId === self.instanceId)) {
+        log(state, `${sourceName}：合体先がいなかった。`)
+        return
+    }
+    const sourceHosts: CardInstance[] = [
+        ...(action.hostKinds.includes("spirit") ? player.field.spirits : []),
+        ...(action.hostKinds.includes("grandwalker") ? player.field.grandwalkers : []),
+    ].filter(
+        (host) =>
+            host.instanceId !== self.instanceId &&
+            !activeConstraints(state, owner, host).some((c) => c.type === "cantSeparate"),
+    )
+    const seen = new Set<string>()
+    const braves: CardInstance[] = []
+    for (const host of sourceHosts) {
+        for (const brave of bravesOf(player, host)) {
+            if (seen.has(brave.instanceId)) continue
+            seen.add(brave.instanceId)
+            if (!braveCombineCandidates(state, owner, brave.cardId, { braveInstanceId: brave.instanceId }).includes(self.instanceId)) continue
+            braves.push(brave)
+        }
+    }
+    if (braves.length === 0) {
+        log(state, `${sourceName}：合体できるブレイヴがいなかった。`)
+        return
+    }
+    let chosen = targetInstanceId !== undefined ? braves.find((b) => b.instanceId === targetInstanceId) : undefined
+    if (!chosen) {
+        if (state.interactiveTargets && (action.optional === true || braves.length >= 2)) {
+            requestChoice(
+                state,
+                owner,
+                `${sourceName}：このスピリットに合体させるブレイヴを選んでください`,
+                braves.map((b) => b.instanceId),
+                action.optional === true,
+                action,
+                self,
+            )
+            return
+        }
+        chosen = braves[0]!
+    }
+    unlinkCombinedBrave(state, owner, chosen)
+    attachBrave(state, owner, self, chosen)
+    if (action.then !== undefined) {
+        if (state.pendingChoice) {
+            pushSameEffectContinuation(state, [{ kind: "action", actorPid: owner, selfInstanceId: self.instanceId, action: action.then }])
+        } else {
+            ctx.resolve(action.then)
+        }
+    }
+}
+
 const handlers = {
     destroyBrave: destroyBraveHandler,
     combineOwnBrave: combineOwnBraveHandler,
+    transferGrandwalkerBraveToSelf: transferGrandwalkerBraveToSelfHandler,
     refreshSelfBraveThenCombine: refreshSelfBraveThenCombineHandler,
     swapCombinedHost: swapCombinedHostHandler,
     borrowCombinedAttackEffect: borrowCombinedAttackEffectHandler,

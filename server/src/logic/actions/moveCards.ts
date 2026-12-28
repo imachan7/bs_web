@@ -14,7 +14,8 @@ import { canPayFreeSummonSurcharge } from "../summonSurcharge"
 import { checkNexusDeplete } from "../removal"
 import { onDeckInsertAt, onDeckRemoveAt } from "../zones/deckFaceUp"
 import { excludeFromDeckCards } from "../zones/mill"
-import { moveDeckToTegamotoFaceDown, resolveExcludeTegamotoFaceDownOnly, resolveExcludeTegamotoOrFaceDown } from "./tegamotoFaceDown"
+import { moveDeckToTegamotoFaceDown, resolveExcludeTegamotoFaceDownOnly, resolveExcludeWithFaceDown } from "./tegamotoFaceDown"
+import type { FaceUpExcludeZone } from "./tegamotoFaceDown"
 import { canPayMagicCost, payMagicCostThenResolve } from "../magic/payThenResolve"
 import { beginMagicUse } from "../magic/inUse"
 import { resolveMoveCardsDownToOrLess } from "./moveCardsDownTo"
@@ -1212,12 +1213,33 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
         resolveExcludeTegamotoFaceDownOnly(state, owner, self, action, chosenOption, sourceName, recordMoved)
         return
     }
-    if (!isSummonMove(action) && action.from === "tegamoto" && action.alsoFrom === "tegamotoFaceDown" && action.dest === "excluded") {
-        resolveExcludeTegamotoOrFaceDown(state, owner, self, action, chosenOption, sourceName, moveCardCandidates(state, owner, { ...action, pendingZone: "tegamoto" }, ctx.targetInstanceId, ctx.sourceCardId ?? self?.cardId, self), recordMoved)
+    const alsoZones = action.alsoFrom === undefined ? [] : Array.isArray(action.alsoFrom) ? action.alsoFrom : [action.alsoFrom]
+    if (!isSummonMove(action) && action.dest === "excluded" && alsoZones.includes("tegamotoFaceDown")) {
+        const zonePid = action.side === "opponent" ? opp : owner
+        const faceUpZones = [action.from, ...alsoZones].filter((z): z is FaceUpExcludeZone => z === "trash" || z === "hand" || z === "tegamoto")
+        const faceUpEntries = faceUpZones.flatMap((z) =>
+            moveCardCandidates(state, owner, { ...action, pendingZone: z }, ctx.targetInstanceId, ctx.sourceCardId ?? self?.cardId, self).map((index) => ({
+                zone: z,
+                index,
+                cardId: zoneOf(state.players[zonePid], z)[index]!,
+            })),
+        )
+        resolveExcludeWithFaceDown(
+            state,
+            owner,
+            self,
+            action,
+            chosenOption,
+            sourceName,
+            faceUpEntries,
+            recordMoved,
+            (nextAction) => ctx.resolve(nextAction, { ...carry(ctx), chosenOption: undefined, chosenCardIndex: undefined }),
+            { ...(ctx.srcColors !== undefined ? { srcColors: ctx.srcColors } : {}), ...(ctx.srcType !== undefined ? { srcType: ctx.srcType } : {}) },
+        )
         return
     }
     if (action.alsoFrom !== undefined && action.pendingZone === undefined) {
-        const zones = [action.from, action.alsoFrom] as readonly ["hand" | "trash" | "tegamoto" | "burst" | "fieldMagic", "hand" | "trash" | "tegamoto" | "burst" | "fieldMagic"]
+        const zones = [action.from, ...alsoZones] as readonly ("hand" | "trash" | "tegamoto" | "burst" | "fieldMagic")[]
         // 手元・バースト・フィールドマジックを含む召喚・破棄（BS42-021-2・BS42-X05-3・BS48-049）は、
         // ゾーンを先に聞かず、置き場名つきの同じ候補一覧で1枚選ばせる。既存の alsoFrom は従来どおりゾーン先行
         if ((zones.includes("tegamoto") || zones.includes("burst") || zones.includes("fieldMagic")) && (action.dest === "summon" || action.dest === "trash") && (!action.asked || chosenOption !== undefined)) {
@@ -1309,18 +1331,19 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
             return
         }
         const cands = zones.map((z) => moveCardCandidates(state, owner, { ...action, pendingZone: z } as MoveCards, ctx.targetInstanceId, ctx.sourceCardId ?? self?.cardId, self))
-        if (cands[0]!.length === 0 && cands[1]!.length === 0) {
+        const nonEmptyZones = zones.filter((_, i) => cands[i]!.length > 0)
+        if (nonEmptyZones.length === 0) {
             ctx.resolve({ ...action, pendingZone: zones[0] } as MoveCards, carry(ctx))
             return
         }
-        if (state.interactiveTargets && cands[0]!.length > 0 && cands[1]!.length > 0 && (action.count === undefined || action.count === "all" || action.count > 0)) {
+        if (state.interactiveTargets && nonEmptyZones.length >= 2 && (action.count === undefined || action.count === "all" || action.count > 0)) {
             const canStop = (action.done?.length ?? 0) > 0 && (action.upTo === true || action.optional === true)
             suspend(state, {
                 pid: owner,
                 kind: "option",
-                prompt: `${sourceName}：${destVerb(action.dest, action.from)}カードを${zoneLabel(zones[0])}／${zoneLabel(zones[1])}のどちらから選びますか${canStop ? "（選ばない場合は終了します）" : ""}`,
+                prompt: `${sourceName}：${destVerb(action.dest, action.from)}カードを${nonEmptyZones.map((z) => zoneLabel(z)).join("／")}のどれから選びますか${canStop ? "（選ばない場合は終了します）" : ""}`,
                 candidates: [],
-                options: zones.map((z) => `${zoneLabel(z)}から選ぶ`),
+                options: nonEmptyZones.map((z) => `${zoneLabel(z)}から選ぶ`),
                 optional: canStop || action.optional === true,
                 ...(canStop ? { resolveOnSkip: true as const } : {}),
                 action: canStop ? { ...action, asked: true } : action,
@@ -1328,7 +1351,7 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
             })
             return
         }
-        ctx.resolve({ ...action, pendingZone: cands[0]!.length > 0 ? zones[0] : zones[1] } as MoveCards, carry(ctx))
+        ctx.resolve({ ...action, pendingZone: nonEmptyZones[0]! } as MoveCards, carry(ctx))
         return
     }
     // 相手の手札を動かす効果は、手札が「相手の効果を受けない」なら発揮しない（drawDiscard の手札破棄と同じ判定。2026-11-11 監査で発見）

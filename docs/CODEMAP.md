@@ -428,7 +428,6 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `timedPlayerRulesWithOwner`（fn）：ownerPid＝その制約を掛けた側（「相手の〜効果を受けない」の判定に使う）
 - `timedBattleContents`（fn）：このバトルの解決方法（比べるもの・勝敗の逆転）
 - `battleLockedByConstraint`（fn）：globalConstraint "battleLockWhileBattling"：holderPid が lock を封じられているか。発生源（合体中のブレイヴはホスト）が
-- `soulCoreToTrashBlocked`（fn）：globalConstraint "opponentNoSoulCoreToTrash"（BS49-073・BS51-075）：pid が[ソウルコア]を
 - `timedAllFlashLocked`（fn）：プレイヤーを対象に「このバトルの間、フラッシュ効果を使えない」が掛かっているか（BSC22-X03-2・Q11775〜Q11777）。
 - `timedFlashLocked`（fn）：期間つき効果で、このバトルの間フラッシュで手札のカードを使えないか
 - `magicUseBanKind`（fn）：このマジックが使用禁止なら、その理由の軸（色かコストか）。色とコストの両方に掛かるときは色を返す
@@ -1072,6 +1071,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `isSelfSoulCoreToTrashCost`（fn）：「このスピリットの[ソウルコア]をトラッシュに置く」コスト（pay の moveSoulCore from:"self" to:"trash"）か
 - `selfSoulCoreToTrashRewriteOption`（fn）：対象スピリットの「このスピリットの[ソウルコア]をトラッシュに置く」を「Nコスト支払う」に変更できる効果を探す。
 - `canPayRewrittenSoulCoreCost`（fn）：変更先の「Nコスト支払う」が現在支払えるか（リザーブ＋フィールドのコアから払える。Q12433）
+
+## shared/rules/soulCoreTrashBlock.ts
+
+- `soulCoreToTrashBlocked`（fn）：globalConstraint "opponentNoSoulCoreToTrash"（BS49-073・BS51-075）および
 
 ## shared/rules/stepCondition.ts
 
@@ -2008,7 +2011,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `moveDeckToTegamotoFaceDown`（fn）
 - `takeFaceDownTegamotoCard`（fn）：裏向きの手元から破棄・除外する1枚を決めて取り出す共通入口。
-- `resolveExcludeTegamotoOrFaceDown`（fn）：手元にある、条件に合う表向きのカードか裏向きのカード1枚をゲームから除外する（BS49-037-3）。
+- `FaceUpExcludeZone`（型）
+- `resolveExcludeWithFaceDown`（fn）：表向きゾーン群（pick 適用済み）＋裏向き手元（pick 非適用）から合計 count 枚までゲームから除外する（BS49-037-3・WSB-3 BS49-028-1）。
 - `resolveExcludeTegamotoFaceDownOnly`（fn）：裏向きの手元カードだけをゲームから除外する（BS49-CP01-2）。
 
 ## server/src/logic/actions/timedEffectCombo.ts
@@ -4322,6 +4326,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `MoveCardsCommon`（型）：moveCards の行き先で読む欄を分ける（#1268 ③の1つ目、#1466）。召喚だけの欄を手札行き等に書いても
 - `MoveCardsCount`（型）：count / countCounter / costBudget の「どれか1つは必須」の交差は両枝に掛ける
 - `MoveCardsSummonAction`（型）
+- `MoveCardsAlsoFromZone`（型）
 - `MoveCardsOtherAction`（型）
 - `MoveCardsAction`（型）
 
