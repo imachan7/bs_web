@@ -1571,8 +1571,9 @@ function summonUnpayableReasonShared(action: Extract<EffectAction, { type: "summ
 }
 
 function moveCardsUnpayableReasonShared(a: MoveCardsAction): string {
-    const zone = a.from === "hand" ? "手札" : a.from === "trash" ? "トラッシュ" : "オープンしたカード"
+    const zone = a.from === "hand" ? "手札" : a.from === "trash" ? "トラッシュ" : a.from === "tegamoto" ? "手元" : a.from === "tegamotoFaceDown" ? "裏向きの手元" : "オープンしたカード"
     if (a.dest === "trash") return `${zone}に破棄できるカードがない`
+    if (a.dest === "excluded") return `${zone}に除外できるカードがない`
     if (a.dest === "summon") return `${zone}に召喚できるカードがない`
     if (a.dest === "hand") return `${zone}に回収できるカードがない`
     if (a.dest === "deckTop" || a.dest === "deckBottom") return `${zone}にデッキへ戻せるカードがない`

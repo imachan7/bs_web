@@ -136,6 +136,7 @@ export function matchesPick(id: string, pick: CardPick | undefined, costOverride
         }
     }
     if (pick.nexusKind !== undefined && (card.type !== "nexus" || card.nexusKind !== pick.nexusKind)) return false
+    if (pick.oracleFamily !== undefined && !(card.oracle?.targets ?? []).some((t) => ([] as string[]).concat(t.family ?? [], t.familyAll ?? []).includes(pick.oracleFamily!))) return false
     const baseFams = state !== undefined && pid !== undefined ? cardFamilies(state, pid, card) : card.family
     const fams = revAs !== undefined && !baseFams.includes(revAs.addFamily) ? [...baseFams, revAs.addFamily] : baseFams
     if (pick.family !== undefined) {

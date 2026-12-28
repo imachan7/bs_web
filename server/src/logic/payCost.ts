@@ -42,7 +42,7 @@ export function payCostWithSoul(
             //    ここでは一旦リザーブへ移し、placeSummonedSpirit が placeSoulCoreOnSummoned で
             //    新しい個体へ移す（転召で中断しても不変条件が保たれる）
             const soulOnSrc = soulCoreOnInstance(player, src.instanceId)
-            const soulToCost = soulPaidFromField === 0 && soulPlacedFromField === 0 && src.includeSoulCore === true && soulOnSrc && cost >= 1 ? 1 : 0
+            const soulToCost = soulPaidFromField === 0 && soulPlacedFromField === 0 && (src.includeSoulCore === true || (src.soulCoreToMaintain === true && maintain < 1)) && soulOnSrc && cost >= 1 ? 1 : 0
             const soulToMaintain = soulPaidFromField === 0 && soulPlacedFromField === 0 && src.soulCoreToMaintain === true && soulOnSrc && maintain >= 1 && !soulToCost ? 1 : 0
             const soulUnit = soulToCost + soulToMaintain
             const paid = Math.min(src.count, inst.cores)
@@ -62,7 +62,10 @@ export function payCostWithSoul(
     }
     // フィールドから取ったコアはコスト優先で充当し、余りを置くコアへ（上限は maintain）。
     // 維持コア行きの[ソウルコア]（soulPlacedFromField）はコストに充当しない
-    const costFromField = Math.min(takenFromField - soulPlacedFromField, cost)
+    // リザーブの[ソウルコア]をコストに使う指定なら、コスト1個ぶんはそれに空けて、フィールドのぶんを置くコアへ回す。
+    // 空けないと[ソウルコア]が使われず、置くコアとして所在の記録なしに引かれ、次の《煌臨》でリザーブが -1 になる（2026-12-28 報告）
+    const soulCostSlot = paySoulCoreFromReserve === true && cost >= 1 && soulCoreInReserve(player) && takenFromField < cost + maintain ? 1 : 0
+    const costFromField = Math.min(takenFromField - soulPlacedFromField, cost - soulCostSlot)
     const placedFromField = Math.min(takenFromField - costFromField, maintain)
     const costFromReserve = cost - costFromField
     // リザーブの[ソウルコア]は moveSoulCore が reserve-1/trash+1（コスト1個ぶん）を担当するので、下の2行はそのぶんを差し引いた通常コアの支払い
