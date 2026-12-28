@@ -810,8 +810,8 @@ export type EffectDefTrigger =
           alsoVoidCoreToReserve?: number // 復活の成立とセットで、ボイドからリザーブに置くコアの数
           alsoVoidCoreToSelf?: number // F45-17（BS45-X04）：復活の成立とセットで、ボイドからこのスピリット自身に置くコアの数（置けない制限下でも破壊・バウンスなら残れるが消滅は残れない。Q7429・Q7431）
           alsoVoidCoreToRevived?: number // F47-25（SD47-003-2）：残した各個体にボイドから置くコアの数（scope:\"ownAll\"／\"chosenInstance\" 専用。scope:\"self\" は alsoVoidCoreToSelf を使う。revived が場に残る形（rested／keepState）だけ。validate-cards が検査。置けない制限下ではコアは置かれず、消滅で残した個体は維持コア割れで消滅する）
-          alsoOnReturn?: "leave" | "handOrDeck" // when の条件で戻るときも、同じコストで revived の状態で場に残る。leave＝「フィールドを離れるとき」（手札・手元・デッキ。Q17032）、handOrDeck＝「手札かデッキに戻るとき」（手元は含まない。BS19-X02・PX13）。cost が無ければ無償で残る
-          returnOnly?: true // alsoOnReturn と併用。戻るときだけ残り、破壊・消滅では残らない（PX13 共通。cost・optional は書かない）
+          alsoOnReturn?: "leave" | "handOrDeck" | "hand" // when の条件で戻るときも、同じコストで revived の状態で場に残る。leave＝「フィールドを離れるとき」（手札・手元・デッキ・除外。Q17032）、handOrDeck＝「手札かデッキに戻るとき」（手元・除外は含まない。BS19-X02・PX13）、hand＝「手札に戻るとき」限定（BS51-003）。cost が無ければ無償で残る
+          returnOnly?: true // alsoOnReturn と併用。戻るときだけ残り、破壊・消滅では残らない（PX13 共通・BS51-003）
           onVanishByOpponent?: true // F4（BSC15-007-2）：破壊ではなく、相手の効果による消滅（消滅待機）のときにだけ場に残る。破壊待機では発揮しない（when は使わない）
           alsoOnVanishByOpponent?: true // F17（BS39-037-2）：when に一致する破壊に加えて、相手の効果による消滅（消滅待機）のときも発動する（onVanishByOpponent・thenOnlyOnVanishByOpponent とは併用しない）
           thenOnlyOnVanishByOpponent?: true // BS41-RV009-3（Q6619）：相手の効果による消滅（消滅待機）のとき、場には残さず then だけを解決する（alsoOnVanishByOpponent・onVanishByOpponent とは併用しない。排他は validate-cards.ts が検査）
@@ -1113,12 +1113,12 @@ export const REVIVE_ON_DESTROY_SCOPE_AXES: Record<ReviveOnDestroyScope, readonly
         "whileCombined", "whileKourin", "optional", "filter", "requireOwnFieldHasName", "phaseTurn", "then", "thenOnlyIfSourceOnField",
         "oncePerTurn", "onceScope", "limit", "condition", "alsoVoidCoreToReserve", "alsoVoidCoreToSelf", "alsoOnReturn", "returnOnly", "onVanishByOpponent", "alsoOnVanishByOpponent", "thenOnlyOnVanishByOpponent",
     ],
-    // 他の発生源の経路：requireOwnFieldHasName/returnOnly は読まれない
-    // （alsoOnReturn は bounceStayChoice が scope:"ownAll" も見る）
+    // 他の発生源の経路：requireOwnFieldHasName は読まれない
+    // （alsoOnReturn・returnOnly は bounceStayChoice が scope:"ownAll" も見る）
     ownAll: [
         "ability", "perDestroyed", "pickMany", "reviveGroupAll", "whileCombined", "whileKourin", "lentOnly", "optional", "filter", "includeSelf",
         "keywordFilter", "minFamilies", "phaseTurn", "then", "thenOnlyIfSourceOnField", "thenOnlyIfSourceSelf", "oncePerTurn", "limit", "condition",
-        "alsoVoidCoreToReserve", "alsoVoidCoreToRevived", "alsoOnReturn", "onVanishByOpponent", "alsoOnVanishByOpponent",
+        "alsoVoidCoreToReserve", "alsoVoidCoreToRevived", "alsoOnReturn", "returnOnly", "onVanishByOpponent", "alsoOnVanishByOpponent",
     ],
     // ownAll と同じ経路だが対象は選んだ1体だけ（戻し経路 bounceStayChoice は chosenInstance を見ない）
     chosenInstance: [

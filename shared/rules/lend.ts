@@ -15,11 +15,14 @@ type Grant = Extract<EffectDef, { kind: "effectGrant" }>
 export function grantReaches(board: Board, owner: PlayerId, source: CardInstance, effect: Grant, target: CardInstance): boolean {
     if (effect.lentOnly && !isVirtualSource(source)) return false
     if (!entryActive(board, owner, source, effect, currentLevel(source).level)) return false
-    if (effect.nameIncludes && !cardNameContains(target, effect.nameIncludes)) return false
-    if (effect.colorFilter && !instHasColor(target, effect.colorFilter)) return false
-    if (effect.familyFilter && !matchesFamilyFilter(board, owner, target, effect.familyFilter)) return false
-    if (effect.keywordFilter && !spiritHasKeyword(board, owner, target, effect.keywordFilter)) return false
-    if (effect.filter && !matchesTarget(board, owner, target, effect.filter, source.instanceId)) return false
+    const isIncludedSelf = effect.includeSelf === true && source.instanceId === target.instanceId
+    if (!isIncludedSelf) {
+        if (effect.nameIncludes && !cardNameContains(target, effect.nameIncludes)) return false
+        if (effect.colorFilter && !instHasColor(target, effect.colorFilter)) return false
+        if (effect.familyFilter && !matchesFamilyFilter(board, owner, target, effect.familyFilter)) return false
+        if (effect.keywordFilter && !spiritHasKeyword(board, owner, target, effect.keywordFilter)) return false
+        if (effect.filter && !matchesTarget(board, owner, target, effect.filter, source.instanceId)) return false
+    }
     if (effect.phaseTurn) {
         if (board.phase !== effect.phaseTurn.phase) return false
         if (effect.phaseTurn.turn === "own" && owner !== board.turnPlayer) return false
