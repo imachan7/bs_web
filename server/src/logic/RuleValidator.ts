@@ -1259,6 +1259,10 @@ export function validateActivateAbility(
     if (effect.oncePerBattle && isOncePerBattleUsed(state, inst, effect.id)) {
         return "この効果はバトルに1回しか使えません"
     }
+    // 「ステップに1回」（oncePerAttackStep）：triggered と記録（triggeredUsedAttackStep）を共用する（F50-11・BS50-046）
+    if (effect.oncePerAttackStep === true && inst.triggeredUsedAttackStep?.[effect.id] === (state.attackStepSeq ?? 0)) {
+        return "この効果はアタックステップに1回しか使えません"
+    }
     // ゲーム中に1回しか使えないキーワード能力（プレイヤーごと。【EXドライブ】Q18059・Q18060）
     if (effect.oncePerGameByKeyword !== undefined && state.players[pid].usedOncePerGameKeywords?.includes(effect.oncePerGameByKeyword)) {
         return "この効果はゲーム中に1回しか使えません"

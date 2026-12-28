@@ -21,6 +21,7 @@ import { applyAttackDiscardToll, askAttackDiscardIfNeeded } from "./attackDiscar
 export function revertActivatedUse(state: GameState, inst: CardInstance, effectId: string): void {
     revertOnceUsed(state, inst, effectId, "activatedUsedTurn")
     revertOncePerBattleUsed(state, inst, effectId)
+    if (inst.triggeredUsedAttackStep) delete inst.triggeredUsedAttackStep[effectId]
     const effect = getCard(inst.cardId).effects.find((e) => e.kind === "activated" && e.id === effectId)
     if (effect?.kind === "activated" && effect.oncePerGameByKeyword !== undefined) {
         const ownerPid: PlayerId | undefined = (["p1", "p2"] as const).find((p) => {
@@ -282,6 +283,10 @@ export function executeActivatedEffect(
     if (effect.oncePerBattle) {
         markOncePerBattleUsed(state, inst, effect.id)
     }
+    // 「ステップに1回」（oncePerAttackStep）：triggered と記録（triggeredUsedAttackStep）を共用する（F50-11・BS50-046）
+    if (effect.oncePerAttackStep === true) {
+        ;(inst.triggeredUsedAttackStep ??= {})[effect.id] = state.attackStepSeq ?? 0
+    }
     // ゲーム中に1回しか使えないキーワード能力（プレイヤーごと。【EXドライブ】Q18059・Q18060）
     if (effect.oncePerGameByKeyword !== undefined) {
         const list = player.usedOncePerGameKeywords ?? (player.usedOncePerGameKeywords = [])
@@ -336,7 +341,7 @@ export function executeActivatedEffect(
     }
     // 効果の途中で出る確認を断っても使用済みのまま。戻すのは、先頭のコストで「発動しますか？」と聞く形だけ
     const confirmsFirst = effect.action.type === "pay" && effect.action.confirmAtResolve === true
-    const hasOnceRevert = Boolean(effect.oncePerTurn || effect.oncePerBattle || effect.oncePerGameByKeyword !== undefined)
+    const hasOnceRevert = Boolean(effect.oncePerTurn || effect.oncePerBattle || effect.oncePerAttackStep || effect.oncePerGameByKeyword !== undefined)
     if (effect.oncePerTurn && cancelable && state.effectFizzled) {
         revertActivatedUse(state, inst, effectId)
     } else if (hasOnceRevert && state.pendingChoice && (cancelable || (state.pendingChoice.effectCostPay && state.pendingChoice.optional === true) || (confirmsFirst && state.pendingChoice.confirm === true && state.pendingChoice.optional === true))) {

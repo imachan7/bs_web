@@ -775,8 +775,17 @@ export type EffectDefContinuous =
           toDeck?: true // against:"bounce"限定。デッキの上/下に戻す効果も防ぐ（省略時は手札に戻す効果だけ防ぐ）
           sourceTypes?: CardType[] // bounce・destroy：防ぐ相手の効果の種類（省略＝すべて）。ブレイヴ自身の効果は "brave"、【合体時】は "spirit"
           condition?: { ownCostCountAtLeast: { cost: number; count: number } } | { selfRested: boolean } | { ownHasKeyword: Keyword } | { selfHasSoulCore: true } | { soulCoreIn: SoulCoreZoneCond } | { ownHandAtMost: number } | { ownSpiritMatches: ResolvedTargetFilter } | { grandwalkers: GrandwalkerPick } // selfRested＝発生源自身が疲労状態(true)／回復状態(false)の間だけ防ぐ（BS25-038-1「回復状態のこのスピリットは〜破壊されない」）。ownHasKeyword＝指定キーワードを持つ自分のスピリットがいる間だけ防ぐ（BS28-010）。selfHasSoulCore＝発生源自身に[ソウルコア]が置かれている間だけ防ぐ（ソロパート BSC23-001-2。判定は aura／triggered の同名軸と同じ selfHasSoulCore）。ownHandAtMost＝自分の手札枚数がこれ以下（BS36-053・BS35-059-1）。ownSpiritMatches＝絞り込みに合う自分のスピリット/アルティメットがいる間だけ防ぐ（BS38-024-2）。grandwalkers＝条件に合う創界神ネクサスがある間だけ防ぐ（G45-5・BS45-027/087）
-          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
       } & (
+          // F48-18（BS48-061）：phaseTurn（ステップ＋ターン）と turn（ステップを問わないターン指定）は同時に書けない
+          | {
+                phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
+                turn?: never
+            }
+          | {
+                phaseTurn?: never
+                turn: "own" | "opponent"
+            }
+      ) & (
           // 破壊は「相手の効果で破壊されない」と「効果で破壊されず」（自分の効果も含む。F17。
           // BS40-CP01〜03。Q6467）の2通りあるので、どちらかを必須で書く。既定値は置かない。
           // マジック・バウンスは従来どおり相手の効果だけが対象で by は書けない
@@ -1161,6 +1170,7 @@ export type EffectDefContinuous =
           coresBelowOpponentUnderCards?: true // 止める対象を、コアが「止められる側のスピリット/アルティメットの下のカード合計」より少ないネクサスに絞る。同数は止めない（BS27-012-3。Q4926）
           targetEffectLevels?: number[] // 止める対象は「Lvが合う」エントリ。levels が null か、これのいずれかを含むエントリが止まる（ネクサスの現在Lvは問わない）
           phase?: Phase
+          turn?: "own" | "opponent" // F50-15（BS50-053）：指定時、発生源の持ち主のターン（own）／相手のターン（opponent）だけ有効
           condition?: { ownFieldOnlyColor: Color; spiritsOnly?: true } | { selfHasSoulCore: true } // ownFieldOnlyColor は target:"bothAll" 用の発揮条件。selfHasSoulCore は発生源自身に[ソウルコア]が置かれている間（BS31-094-2。entryActive を通らない読み口なので nexusEffectsDisabledFor の中で読む）
           filter?: ResolvedTargetFilter // 止める対象ネクサスの絞り込み（BS31-094-2＝カード名に「No.」が入っていない）。対象が渡されていない呼び出しでは止めない側に倒す
           lentOnly?: boolean

@@ -483,11 +483,15 @@ export type EffectDefTrigger =
       ) & (
           | {
                 event: "opponentSpiritReturned"
-                source: { kind: "self" } | { kind: "ownSpirit" } // 発生源の絞り（必須）：self＝このスピリット自身の効果、ownSpirit＝自分のスピリットの効果
+                source: { kind: "self" } | { kind: "ownSpirit" } | { kind: "any" } // 発生源（必須）。any＝不問（F49-18・Q7813）
+                to?: "hand" // hand＝手札戻し限定（F49-18）
+                whileBlocking?: true // ブロック中限定（F49-18）
             }
           | {
                 event: Exclude<FieldEvent, "opponentSpiritReturned">
                 source?: never
+                to?: never
+                whileBlocking?: never
             }
       ))
     | {
@@ -921,10 +925,11 @@ export type EffectDefTrigger =
       }
     | {
           id: string
-          kind: "trashReturnOnNameSummoned" // トラッシュにあるこのカード自身の効果：自分のスピリット/アルティメットが召喚された／《煌臨》したとき、条件（nameIncludes／family／cost／team／paidCostOnly）を満たせば手札に戻る（既定は強制。optional:true で任意確認。同名が複数あればそれぞれ戻る：Q4462・Q20933・Q20609）
+          kind: "trashReturnOnNameSummoned" // トラッシュにあるこのカード自身の効果：自分のスピリット/アルティメットが召喚された／《煌臨》したとき、条件（nameIs／nameIncludes／family／cost／team／paidCostOnly）を満たせば手札に戻る（既定は強制。optional:true で任意確認。同名が複数あればそれぞれ戻る：Q4462・Q20933・Q20609）
           levels: null
           on: ("summoned" | "kourin")[] // どの出来事で戻るか（必須。召喚のみ ["summoned"]、召喚と《煌臨》の両方 ["summoned", "kourin"]）
-          nameIncludes?: string
+          nameIs?: string // F50-16（BS50-RV013）：カード名の完全一致（「カード名：「〜」が召喚されたとき」）。nameIncludes と同時指定不可
+          nameIncludes?: never
           family?: FamilyFilter // あれば召喚されたカードの系統で見る（OR は判定を参照）
           team?: string // あれば召喚されたカードのチームで見る（F31-3・BSC31-017-1）
           paidCostOnly?: true // 「コストを支払って召喚されたとき」（F31-3・BSC31-017-1）
@@ -935,12 +940,45 @@ export type EffectDefTrigger =
           onceScope?: never
       }
     | {
+          id: string
+          kind: "trashReturnOnNameSummoned"
+          levels: null
+          on: ("summoned" | "kourin")[]
+          nameIncludes: string // カード名の部分一致（「カード名に「〜」を含む」）。nameIs と同時指定不可
+          nameIs?: never
+          family?: FamilyFilter
+          team?: string
+          paidCostOnly?: true
+          kinds?: ("spirit" | "ultimate")[]
+          cost?: ResolvedTargetFilter["cost"]
+          optional?: true
+          oncePerTurn?: never
+          onceScope?: never
+      }
+    | {
           // oncePerTurn を書くときは onceScope:"name" を必須にする（省略で個体スコープと誤解するのを防ぐ。CB01 FC1-4d・CB01-060-1）
           id: string
           kind: "trashReturnOnNameSummoned"
           levels: null
           on: ("summoned" | "kourin")[]
-          nameIncludes?: string
+          nameIs?: string
+          nameIncludes?: never
+          family?: FamilyFilter
+          team?: string
+          paidCostOnly?: true
+          kinds?: ("spirit" | "ultimate")[]
+          cost?: ResolvedTargetFilter["cost"]
+          optional?: true
+          oncePerTurn: true
+          onceScope: "name"
+      }
+    | {
+          id: string
+          kind: "trashReturnOnNameSummoned"
+          levels: null
+          on: ("summoned" | "kourin")[]
+          nameIncludes: string
+          nameIs?: never
           family?: FamilyFilter
           team?: string
           paidCostOnly?: true
