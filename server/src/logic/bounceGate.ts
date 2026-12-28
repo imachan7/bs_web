@@ -22,10 +22,12 @@ export function bounceDenial(state: GameState, ownerPid: PlayerId, target: CardI
 
 type ReviveEffect = Extract<EffectDef, { kind: "reviveOnDestroy" }>
 
-// alsoOnReturn の値が行き先を含むか（leave＝手札・手元・デッキ、handOrDeck＝手札・デッキだけ。Q17032）
+// alsoOnReturn の値が行き先を含むか（leave＝手札・手元・デッキ・除外、handOrDeck＝手札・デッキだけ、hand＝手札だけ。Q17032）
 export function alsoOnReturnCovers(effect: ReviveEffect, to: string): boolean {
     if (effect.alsoOnReturn === undefined) return false
-    return to !== "tegamoto" || effect.alsoOnReturn === "leave"
+    if (effect.alsoOnReturn === "leave") return true
+    if (effect.alsoOnReturn === "hand") return to === "hand"
+    return to === "hand" || to === "deckTop" || to === "deckBottom"
 }
 
 // kind:"reviveOnDestroy".alsoOnReturn：相手の効果で戻るとき、無償・強制（optional でない）のものは

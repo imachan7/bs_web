@@ -1031,6 +1031,8 @@ export type EffectDefContinuous =
           kind: "effectGrant" // 持ち主の対象スピリットに付与
           levels: number[] | null
           target: "ownAll"
+          includeSelf?: true // 絞り込み条件（familyFilter 等）に一致しない発生源自身も含めて付与する（BS49-009-2）
+          uniqueByName?: true // 「この効果は重複しない」：同名の発生源から同じ効果は対象1体につき1回だけ付与する（BS49-009-2）
           filter?: ResolvedTargetFilter // 付与先の絞り込み（keywordGrant の filter と同じ判定。コスト下限・合体していない等）
           nameIncludes?: string // 省略時は自分のスピリットすべて（発生源自身も一致すれば含む）
           colorFilter?: Color

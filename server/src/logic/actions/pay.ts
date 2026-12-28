@@ -32,7 +32,7 @@ import { coreIntakeRefused } from "../../../../shared/rules/coreIntake"
 import { instKind, cardIsType, canDiscardHand, hasNexusEffectImmunity, instBaseCost, instColors, matchesTarget, noteHeldKeyword, bravesOf, hostsOf, refreshBlockedByRule, refreshByEffectDenial, battlers, timedPlayerRules, directAttackFilterOf, mustBeAttackTargetIds, ownBurstDiscardBlocked } from "../../../../shared/rules"
 import { matchesDirectedAttackFilter } from "../../../../shared/block"
 import { budgetDestroyHasTarget, destroyCandidateCountForPay, destroyNexusCandidateCountForPay, ownSideDestroyCandidates, reviveLastDestroyedNexusBlockReason } from "./destroy"
-import { ownBraveCandidates, ownSideBounceCandidates, returnToDeckTopCandidateCountForPay, returnToHandCandidateCountForPay } from "./bounce"
+import { ownBraveCandidates, ownSideBounceCandidates, returnToDeckTopCandidateCountForPay, returnToHandCandidateCountForPay, returnToTegamotoCandidateCountForPay } from "./bounce"
 import { removeCoresAchievableCountForPay, removeCoresKyokaBonus } from "./removeCores"
 import { moveCoresFromSpiritPayable } from "./moveCoresFromSpirit"
 import { kyokaBonus } from "../keywords/kyoka"
@@ -130,6 +130,7 @@ function discardPayable(state: GameState, owner: PlayerId, action: Extract<Effec
         }
         const n = p.hand.filter((id) =>
             (action.cardTypeFilter === undefined || cardIsType(state, pid, getCard(id), action.cardTypeFilter)) &&
+            (action.pick === undefined || matchesPick(id, action.pick, undefined, undefined, state, pid, undefined, "hand")) &&
             !(pid !== owner && !action.random && handCardSelfImmune(state, pid, id)),
         ).length
         const need = action.count ?? 1
@@ -590,7 +591,14 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     return: (state, owner, self, action, srcColors, srcType) => {
         if (action.type !== "return") return false
         if (action.to === "tegamoto") {
-            return self !== null && battlers(state.players[owner]).some((s) => s.instanceId === self.instanceId) && bounceDenial(state, owner, self, "tegamoto", true) === null
+            if (action.target === "self") {
+                return self !== null && battlers(state.players[owner]).some((s) => s.instanceId === self.instanceId) && bounceDenial(state, owner, self, "tegamoto", true) === null
+            }
+            if (action.side === "own") {
+                const need = action.upTo === true ? 1 : action.count
+                return returnToTegamotoCandidateCountForPay(state, owner, self?.instanceId, action) >= need
+            }
+            return false
         }
         if (action.to !== "hand") {
             if ((action.to === "deckBottom" || action.to === "deckTop") && action.target === "self") return self !== null && battlers(state.players[owner]).some((s) => s.instanceId === self.instanceId) && bounceDenial(state, owner, self, action.to, true) === null

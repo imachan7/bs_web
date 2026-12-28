@@ -7,7 +7,7 @@ import { entryActive } from "../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../shared/coverage"
 import type { CardInstance, EffectDef, GameState, PendingChoice, PlayerId, ResumeFrame } from "../type"
 import { currentLevel, findBattler, findNexus, getCard, log, pushResumeFrames, suspend } from "./GameState"
-import { canPayDiscardUnderOne, canPayOpponentLifeOneToVoid, canPayTrashNonSoulOneToLife, canPayVoidOneToLife, canPayVoidOneToSelf, markReviveLimitUsed, payDiscardUnderOne, payOpponentLifeOneToVoid, payTrashNonSoulOneToLife, payVoidOneToLife, payVoidOneToSelf, placeVoidCoresOnRevived, reviveLimitBlocked, startReviveSummonSpiritFromHand, summonSpiritFromHandCandidates } from "./reviveCostHelpers"
+import { canPayDiscardUnderOne, canPayOpponentLifeOneToVoid, canPayTrashNonSoulOneToLife, canPayVoidOneToLife, canPayVoidOneToSelf, markReviveLimitUsed, payDiscardUnderOne, payOpponentLifeOneToVoid, payTrashNonSoulOneToLife, payVoidOneToLife, payVoidOneToSelf, placeVoidCoresOnRevived, reviveActionUnpayableReason, reviveLimitBlocked, startRevivePayAction, startReviveSummonSpiritFromHand, summonSpiritFromHandCandidates } from "./reviveCostHelpers"
 import { ownHandDiscardModFor } from "./actions/drawDiscard"
 import { queueHandReduced } from "./fieldEventTriggers"
 import { notifyCardsPutToTrashByEffect } from "./zones/putToTrash"
@@ -60,6 +60,7 @@ function canPayBounceStayCost(state: GameState, ownerPid: PlayerId, inst: CardIn
     if (cost.opponentLifeOneToVoid === true) return canPayOpponentLifeOneToVoid(state, ownerPid, inst) === null
     if (cost.coresToLeaving !== undefined) return canPayCoresToLeaving(state, ownerPid, source, cost.coresToLeaving)
     if (cost.summonSpiritFromHand !== undefined) return summonSpiritFromHandCandidates(state, ownerPid, inst, source, effect).length > 0
+    if (cost.action !== undefined) return reviveActionUnpayableReason(state, ownerPid, inst, source, effect) === null
     return false
 }
 
@@ -208,6 +209,18 @@ export function suspendBounceStayChoiceIfNeeded(
             continue
         }
         if (!state.interactiveTargets) {
+            if (offer.effect.cost?.action !== undefined) {
+                const hadFlush = state.resumeStack.some((f) => f.kind === "bounceRedirectFlush")
+                queueBounceStayFlush(state, order, declined)
+                startRevivePayAction(state, offer.ownerPid, offer.inst, offer.source, offer.effect, "bounce")
+                if (state.pendingChoice) return true
+                if (!hadFlush) {
+                    const idx = state.resumeStack.findIndex((f) => f.kind === "bounceRedirectFlush")
+                    if (idx >= 0) state.resumeStack.splice(idx, 1)
+                }
+                if (offer.inst.waiting?.kind === "return") declined = [...declined, offer.key]
+                continue
+            }
             if (offer.effect.cost?.summonSpiritFromHand !== undefined) {
                 const indices = summonSpiritFromHandCandidates(state, offer.ownerPid, offer.inst, offer.source, offer.effect)
                 if (indices.length > 0) {
@@ -340,6 +353,18 @@ export function applyBounceStayChoice(
                 startReviveSummonSpiritFromHand(state, info.pid, inst, source, effect, "bounce", indices[0]!)
                 return null
             }
+        }
+        if (effect.cost?.action !== undefined) {
+            const hadFlush = state.resumeStack.some((f) => f.kind === "bounceRedirectFlush")
+            queueBounceStayFlush(state, info.order, info.declined)
+            startRevivePayAction(state, info.pid, inst, source, effect, "bounce")
+            if (state.pendingChoice) return null
+            if (!hadFlush) {
+                const idx = state.resumeStack.findIndex((f) => f.kind === "bounceRedirectFlush")
+                if (idx >= 0) state.resumeStack.splice(idx, 1)
+            }
+            flush(state, info.order, info.declined)
+            return null
         }
         applyBounceStay(state, info.pid, inst, source, effect)
     }

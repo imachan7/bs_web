@@ -8,6 +8,7 @@ import { getCard, instMinLevelCores, log, opponentOf, summonMinCores } from "./G
 import { notifyCardsPutToTrashByEffect } from "./zones/putToTrash"
 import { resolveAction, summonFreeFromHandIndex } from "./EffectModules"
 import { ownHandDiscardModFor } from "./actions/drawDiscard"
+import { unpayableReason } from "./actions/pay"
 import { coreGainAllowance, coreGainBlocked, lifeNonSoulCoreBlockedByEffect, takeCoreGainAllowance } from "./coreGainCap"
 import { fireFieldEventTriggers, queueHandReduced } from "./fieldEventTriggers"
 import { handGainDenial } from "./handGate"
@@ -320,6 +321,20 @@ export function startReviveSummonSpiritFromHand(
             mode,
         },
     })
+}
+
+// reviveOnDestroy.cost.action を払えるかの共通判定（破壊経路 revive.ts・戻し経路 bounceStayChoice.ts の両方が呼ぶ）
+export function reviveActionUnpayableReason(
+    state: GameState,
+    ownerPid: PlayerId,
+    inst: CardInstance,
+    source: CardInstance | undefined,
+    effect: Extract<EffectDef, { kind: "reviveOnDestroy" }>,
+): string | null {
+    const action = effect.cost?.action
+    if (!action) return null
+    const src = source ?? inst
+    return unpayableReason(state, ownerPid, src, action, instColors(src), getCard(src.cardId).type)
 }
 
 // G45-3（BS45-009）・G45-9（BS45-046）：reviveOnDestroy.cost.action を既存の pay 経由で支払い、完了後に reviveFinishInternal で残す

@@ -1,7 +1,7 @@
 // バウンス（手札・デッキ上へ戻す）アクションのハンドラと候補数の判定
 import { nexusInstances } from "../../../../shared/rules/grandwalker"
 import { targetableSpirits } from "../targeting"
-import { canBeTargeted, isReturnWaiting, isTrashWaiting } from "../../../../shared/rules/waiting"
+import { canBeTargeted, isReturnWaiting, isTrashWaiting, isWaiting } from "../../../../shared/rules/waiting"
 import { takeFromTrash } from "../zones/trash"
 import { onDeckInsertAt } from "../zones/deckFaceUp"
 import { handGainDenial } from "../handGate"
@@ -42,9 +42,21 @@ export function ownSideBounceCandidates(
     owner: PlayerId,
     selfInstanceId: string | undefined,
     filter: ResolvedTargetFilter,
-    to: "hand" | "deckTop",
+    to: "hand" | "deckTop" | "tegamoto",
 ): CardInstance[] {
-    return state.players[owner].field.spirits.filter((s) => canBeTargeted(state, s) && matchesTarget(state, owner, s, filter, selfInstanceId) && bounceDenial(state, owner, s, to, true) === null)
+    return state.players[owner].field.spirits.filter((s) => canBeTargeted(state, s) && (to !== "tegamoto" || !isWaiting(s)) && matchesTarget(state, owner, s, filter, selfInstanceId) && bounceDenial(state, owner, s, to, true) === null)
+}
+
+export function returnToTegamotoCandidateCountForPay(
+    state: GameState,
+    owner: PlayerId,
+    selfInstanceId: string | undefined,
+    action: Extract<EffectAction, { type: "return"; to: "tegamoto"; side: "own" }>,
+): number {
+    const self = selfInstanceId !== undefined ? (findSpiritAny(state, selfInstanceId)?.inst ?? null) : null
+    const filter = action.filter === undefined ? ({} as ResolvedTargetFilter) : normalizeFilter({ state, owner, self } as unknown as ActionCtx, { filter: action.filter })
+    if (filter === SELF_REQUIRED) return 0
+    return ownSideBounceCandidates(state, owner, selfInstanceId, filter, "tegamoto").length
 }
 
 // ponytail: self相対フィルタ（maxBp:"selfBp"等）は解決せずに比べる。pay で使うカードが出たら normalizeFilter を通す
@@ -1598,7 +1610,7 @@ function returnSelfToTegamoto(ctx: ActionCtx): void {
     }
 }
 
-// 相手のスピリット/アルティメット等をオープンして相手の手元に置く（G45-31・BS45-X03・Q7423〜Q7425）
+// 相手（または side:"own" で自分）のスピリット/アルティメット等をオープンして持ち主の手元に置く（G45-31・BS45-X03・BS49-009-1）
 function returnToTegamotoHandler(
     ctx: ActionCtx,
     action: Extract<EffectAction, { type: "return"; to: "tegamoto"; target?: never }>,
@@ -1606,12 +1618,66 @@ function returnToTegamotoHandler(
     const { state, owner, opp, self, sourceName, srcColors, srcType } = ctx
     const resolvedFilter = action.filter === undefined ? undefined : normalizeFilter(ctx, { filter: action.filter })
     const poolFilter = resolvedFilter !== undefined && resolvedFilter !== SELF_REQUIRED ? resolvedFilter : undefined
+    const own = action.side === "own"
+    const count = action.count
+    if (own) {
+        const pool = resolvedFilter === SELF_REQUIRED ? [] : ownSideBounceCandidates(state, owner, self?.instanceId, poolFilter ?? {}, "tegamoto")
+        let ids: string[] | null
+        if (state.interactiveTargets) {
+            ids = pickTargets(ctx, action, {
+                candidates: pool.map((sp) => sp.instanceId),
+                count,
+                upTo: action.upTo === true,
+                prompt: `${sourceName}：手元に置く自分のスピリットを選んでください`,
+                verb: "手元に置く",
+            })
+            if (ids === null) return
+        } else {
+            ids = pool.slice(0, count).map((s) => s.instanceId)
+        }
+        if (ids.length === 0) {
+            if (action.upTo === true) recordMoved(state, [])
+            log(state, `${sourceName}：手元に置く対象がいなかった。`)
+            return
+        }
+        const hasPendingWaiting = (["p1", "p2"] as PlayerId[]).some((pid) =>
+            [...battlers(state.players[pid]), ...nexusInstances(state.players[pid])].some((s) => s.waiting !== undefined),
+        )
+        if (hasPendingWaiting) {
+            // 別の離脱待機（reviveOnDestroy.cost.action 等）の途中なら、flushBounces を入れ子で呼ぶと
+            // 外側の待機個体を先に動かしたり currentEffectSource.effectId で保留されたりするため、直接手元へ移す
+            const player = state.players[owner]
+            const moved: string[] = []
+            for (const id of ids) {
+                const found = findSpiritAny(state, id)
+                if (!found || found.pid !== owner) continue
+                const left = leaveField(state, owner, found.inst, false)
+                const kourinOrigins = takeKourinOrigins(found.inst)
+                player.tegamoto.push(found.inst.cardId, ...kourinOrigins)
+                log(state, `${getCard(found.inst.cardId).name}はオープンして手元に置かれた。`)
+                moved.push(found.inst.cardId)
+                if (left) detachBravesOnLeave(state, owner, found.inst, false, "tegamoto")
+            }
+            recordMoved(state, moved)
+            return
+        }
+        const moved: string[] = []
+        for (const id of ids) {
+            const found = findSpiritAny(state, id)
+            if (!found || found.pid !== owner) continue
+            if (markBounce(state, owner, found.inst, "tegamoto", sourceName)) {
+                moved.push(found.inst.cardId)
+            }
+        }
+        flushBounces(state, ids)
+        recordMoved(state, moved)
+        return
+    }
     const filterOk = (pid: PlayerId, s: CardInstance): boolean =>
         (resolvedFilter === undefined ||
             (resolvedFilter !== SELF_REQUIRED && matchesTarget(state, pid, s, resolvedFilter, self?.instanceId))) &&
         bounceDenial(state, pid, s, "tegamoto", false) === null
     const pool = pickEnemyCandidates(state, opp, Infinity, (s) => filterOk(opp, s), srcColors, srcType, "bounce", poolFilter)
-    const count = action.count
     let ids: string[] | null
     if (state.interactiveTargets) {
         ids = pickTargets(ctx, action, {
