@@ -87,9 +87,10 @@ export function runMagicUsedTriggers(
     presentedHand?: PresentedHandCard[],
     soulCoreTrashed?: boolean,
     presentedOppSoulCoreHand?: PresentedHandCard[],
+    fromHand?: boolean,
 ): void {
     state.lastMagicUsed = { pid: owner, cardId: card.cardId }
-    const ownItems = [...decision.own, ...magicUsedHandItems(state, owner, card, presentedHand)]
+    const ownItems = [...decision.own, ...magicUsedHandItems(state, owner, card, presentedHand, fromHand)]
     const oppItems = [...decision.opponent, ...(soulCoreTrashed === true ? soulCoreTrashedHandItems(state, owner, presentedOppSoulCoreHand) : [])]
     for (const items of [ownItems, oppItems]) {
         if (state.winner) return
