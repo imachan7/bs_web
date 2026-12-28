@@ -54,6 +54,7 @@
         "optional": true,
         "action": {
           "type": "placeCores",
+          "spread": true,
           "from": "void",
           "to": "spirit",
           "count": 2,
