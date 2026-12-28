@@ -17,6 +17,7 @@ import type { GameState, PlayerId } from "./helpers"
 import { activatableAbilities } from "../../shared/rules/activation"
 import { resolveSourceCosts } from "../../shared/rules/immunity"
 import { attachBrave } from "../../server/src/logic/brave"
+import { boardResistanceAgainst } from "../../shared/rules/resistance"
 
 function canActivateAbility(s: GameState, pid: PlayerId, instanceId: string, effectId: string): boolean {
     const f = s.players[pid].field
@@ -555,6 +556,20 @@ console.log("=== 5. SD52-002・003・005・009・010・X01 の各効果 ===")
     handleAction(s6b, "p2", { type: "block", instanceId: immBlk.instanceId })
     assert(s6b.players.p2.field.spirits.some((x) => x.instanceId === immBlk.instanceId), "耐性持ちブロッカーは戻せない")
     assert(just.isRested === false, "Q17159: 戻せなくてもその後で回復する")
+}
+
+console.log("=== 6. 残りの【PS装甲】【弾幕】持ちが、範囲のコストだけを防ぐ ===")
+{
+    const denied = (id: string, cores: number, srcCost: number): boolean => {
+        const s = game(`armor-${id}-${srcCost}`)
+        const nexus = getCard(id).type === "nexus"
+        const inst = nexus ? putNexus(s, "p2", id, cores) : putSpirit(s, "p2", id, cores)
+        return boardResistanceAgainst(s, "p2", inst, { op: "destroy", scope: "targeted", actorPid: "p1", sourceType: "spirit", sourceCost: srcCost }) !== null
+    }
+    for (const [id, cores, max] of [["SD52-005", 2, 4], [AEGIS, 2, 4], [FREEDOM, 1, 7], [NAHEL, 0, 5]] as const) {
+        assert(denied(id, cores, max), `${getCard(id).name}：コスト${max}の相手の効果を防ぐ`)
+        assert(!denied(id, cores, max + 1), `${getCard(id).name}：コスト${max + 1}の相手の効果は防がない`)
+    }
 }
 
 console.log("すべてのチェックに合格しました 🎉（part2171）")
