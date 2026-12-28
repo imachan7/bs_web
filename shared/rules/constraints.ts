@@ -1418,33 +1418,6 @@ export function handCardBanned(board: Board, pid: PlayerId, cardId: string): str
     return null
 }
 
-// 手元のカードの効果が発揮されない制約（G45-32・BS45-X03・Q7426。手元のシンボル扱い・手元常時効果も止める）に掛かるか。
-// カード自身の手元耐性・場の手元耐性（tegamotoImmuneForPid）は tegamotoImmuneFor で一括判定する
-export function tegamotoEffectsBanned(board: Board, pid: PlayerId, cardId?: string, faceDown = false): string | null {
-    for (const { rule, ownerPid } of timedPlayerRulesWithOwner(board, pid)) {
-        if (rule.type !== "cantUseTegamotoCardsForPid") continue
-        if (faceDown) {
-            if (tegamotoImmuneFor(board, pid, ownerPid, { kind: "card", faceDown: true })) continue
-        } else if (cardId !== undefined) {
-            if (tegamotoImmuneFor(board, pid, ownerPid, { kind: "card", cardId, faceDown: false })) continue
-        }
-        return "効果により、手元のカードは使えません"
-    }
-    return null
-}
-
-// 手元のカードを使用できない制約（cantUseTegamotoCardsForPid・battleLockWhileBattling の lock:"handAndTegamoto"）に掛かるか。
-// cardId が渡されたときは、そのカード自身の手元耐性（cardSelfImmunity zones:["tegamoto"]）を尊重する（裏向きの手元は cardId なし・faceDown で呼ぶ）。
-// 手元のカードを使う入口（召喚・マジック・手元で発揮する効果・《煌臨》・裏向きの手元・画面のボタン一覧）はすべてここを呼ぶ（F3435-23・Q12441）
-export function tegamotoCardsBanned(board: Board, pid: PlayerId, cardId?: string, faceDown = false): string | null {
-    const effectBan = tegamotoEffectsBanned(board, pid, cardId, faceDown)
-    if (effectBan !== null) return effectBan
-    if (battleLockedByConstraint(board, pid, "tegamotoCards", cardId, false)) {
-        return "効果により、手元のカードは使えません"
-    }
-    return null
-}
-
 // kind:"castRestriction" の使用時間帯制限（F47-35：BSC32-010・BSC32-040 等）。手札使用・効果使用のどちらからも呼ぶ
 export function magicCastRestrictionDenial(board: Board, pid: PlayerId, cardId: string): string | null {
     for (const e of card(cardId).effects) {
@@ -1507,7 +1480,7 @@ export function timedBattleContents(board: Board): TimedContent[] {
 
 // globalConstraint "battleLockWhileBattling"：holderPid が lock を封じられているか。発生源（合体中のブレイヴはホスト）が
 // 現在のバトルの role である間だけ。見る側は発生源の持ち主の相手（holderPid の相手側の発生源を走査する）
-export function battleLockedByConstraint(board: Board, holderPid: PlayerId, lock: "burst" | "magic" | "flash" | "handCards" | "tegamotoCards" | "handAndTegamoto" | "accel" | "magicOrAccel", cardId?: string, fromHand = false): boolean {
+export function battleLockedByConstraint(board: Board, holderPid: PlayerId, lock: "burst" | "magic" | "flash" | "handCards" | "tegamotoCards" | "handAndTegamoto" | "accel" | "magicOrAccel", cardId?: string, fromHand = false, faceDown = false): boolean {
     if (!board.battle) return false
     const opp: PlayerId = holderPid === "p1" ? "p2" : "p1"
     for (const source of effectSources(board, opp)) {
@@ -1522,7 +1495,9 @@ export function battleLockedByConstraint(board: Board, holderPid: PlayerId, lock
             if (!lockMatches) continue
             if (c.fromHandOnly && !fromHand) continue // 手札にあるカードの使用だけを止める（BS39-047-2。手元・トラッシュからは使える）
             if (handIgnoresBan(board, holderPid, fromHand, opp, card(source.cardId).type, cardId)) continue
-            if ((lock === "tegamotoCards" || (lock === "handAndTegamoto" && !fromHand)) && cardId !== undefined && cardSelfImmuneInZone(board, holderPid, cardId, "tegamoto", opp)) continue
+            if (lock === "tegamotoCards" || (lock === "handAndTegamoto" && !fromHand)) {
+                if (faceDown ? tegamotoImmuneFor(board, holderPid, opp, { kind: "card", faceDown: true }) : cardId !== undefined && tegamotoImmuneFor(board, holderPid, opp, { kind: "card", cardId, faceDown: false })) continue
+            }
             if (c.colors !== undefined && (cardId === undefined || !card(cardId).colors.some((col) => c.colors!.includes(col)))) continue
             if (c.uTriggerHitting !== undefined) {
                 if (!uTriggerHittingNow(board, opp, c.uTriggerHitting) || !entryActive(board, opp, source, effect, level)) continue

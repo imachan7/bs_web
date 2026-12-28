@@ -422,8 +422,6 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `timedContentsFor`（fn）：このプレイヤーに掛かっている期間つき効果の内容
 - `isBeforeBlockWindow`（fn）：ブロック宣言前のフラッシュタイミングか。ブロックされずにライフで受ける場合はその場でバトルが終わるので、
 - `handCardBanned`（fn）：手札のカードを使えない制約（cantUseHandCardsForPid・battleLockWhileBattling の lock:"handCards"）に掛かるか。
-- `tegamotoEffectsBanned`（fn）：手元のカードの効果が発揮されない制約（G45-32・BS45-X03・Q7426。手元のシンボル扱い・手元常時効果も止める）に掛かるか。
-- `tegamotoCardsBanned`（fn）：手元のカードを使用できない制約（cantUseTegamotoCardsForPid・battleLockWhileBattling の lock:"handAndTegamoto…
 - `magicCastRestrictionDenial`（fn）：kind:"castRestriction" の使用時間帯制限（F47-35：BSC32-010・BSC32-040 等）。手札使用・効果使用のどちらからも呼ぶ
 - `magicMustPayOriginalCost`（fn）：「本来のコストを支払わなければ使用できない」（F47-35：BSC32-010・BSC32-040）。無償化・ソウルコア1個支払い・効果による無償使用を止める（通常の軽減は可）
 - `magicUseWindowDenial`（fn）：useWindow:"beforeBlock" および castRestriction のマジックを、いまの場面で使えるか。使えないなら理由
@@ -1240,6 +1238,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## shared/rules/targetKindsGrant.ts
 
 - `grantedTargetKinds`（fn）：kidoBurstOnly（BS38-005）：自分の【起導】で発動したバースト効果の解決中（inKidoBurst）だけ効く。
+
+## shared/rules/tegamotoBan.ts
+
+- `tegamotoEffectsBanned`（fn）：手元のカードの効果が発揮されない制約（G45-32・BS45-X03・Q7426。手元のシンボル扱い・手元常時効果も止める）に掛かるか。
+- `tegamotoCardsBanned`（fn）：手元のカードを使用できない制約（cantUseTegamotoCardsForPid・battleLockWhileBattling の lock:"handAndTegamoto…
 
 ## shared/rules/tegamotoImmunity.ts
 
