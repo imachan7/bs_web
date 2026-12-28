@@ -1,7 +1,7 @@
 // カード効果の定義（いつ・どんな条件で・何をするか）。type.ts の肥大化を避けるため 2026-09-12 に切り出した（type.tsがre-export）。
 
 import type {
-    AuraCondition, CardPick, Color, EffectAction, EffectPay, FamilyFilter, GrandwalkerPick, Keyword, Phase, ResolvedTargetFilter, SymbolMark, TargetFilter, WhileCombined
+    AuraCondition, BraveHostKind, CardPick, Color, EffectAction, EffectPay, FamilyFilter, GrandwalkerPick, Keyword, Phase, ResolvedTargetFilter, SymbolMark, TargetFilter, WhileCombined
 } from "../type"
 import type { EffectDefTrigger } from "./effectDefTrigger"
 import type { EffectDefContinuous } from "./effectDefContinuous"
@@ -48,7 +48,10 @@ export type FlashSummonCondition = {
     opponentAttacker?: ResolvedTargetFilter // アタックしている相手のスピリット/アルティメットが絞り込みに合うとき（FC5-2・CB05-X01-e1）
 } & ({ count?: undefined; atLeast?: undefined } | { count: FlashSummonCounter; atLeast: number })
 
-export type EffectDef =
+// whileCombined を持つ効果エントリには合体先の種類（hostKinds）を書ける（神話ブレイヴでは CardDataSource で必須）
+type WithBraveHostKinds<T> = T extends { whileCombined?: WhileCombined } ? T & { hostKinds?: BraveHostKind[] } : T
+
+type EffectDefBase =
     | EffectDefTrigger
     | EffectDefContinuous
     | EffectDefMagic
@@ -61,7 +64,7 @@ export type EffectDef =
           levels: number[] | null
           whileCombined?: WhileCombined // 合体中のみ発揮（一次資料はBRAVE.md §12.3）
           condition?: { selfHasSoulCore: true } | { soulCoreIn: SoulCoreZoneCond } // 発生源自身（合体中のブレイヴはホスト）に[ソウルコア]が置かれている間だけ持つ（BS31-079-3。entryActive の F1 の1か所と spiritHasKeyword の走査で読む）。soulCoreIn は【封印時】（#1553）
-          hostKinds?: ("spirit" | "ultimate")[] // ブレイヴ側のエントリ用：合体先の種別がこれに含まれるときだけホストが持つ（BS29-065【強襲】。合体条件を無視してスピリットに合体しても「このアルティメット」書きのキーワードは持たない＝Q20486）
+          hostKinds?: BraveHostKind[] // ブレイヴ側のエントリ用：合体先の種別がこれに含まれるときだけホストが持つ（BS29-065【強襲】。合体条件を無視してスピリットに合体しても「このアルティメット」書きのキーワードは持たない＝Q20486）
           outsideFieldOnly?: true // 手札・デッキ・トラッシュなど場の外でだけ持つ（BS23-X01「このカードは【強化】を持つものとして扱う」。場では持たない＝Q4582・Q4583）
           // ⚠️ このキーはゲートを実装したkindにしか宣言できない（他kindに書くとvalidate:cardsが落ちる）
           colors?: Color[] // 装甲用: この色の相手効果を受けない
@@ -88,9 +91,9 @@ export type EffectDef =
       }
     | {
           id: string
-          kind: "selfCantReturnOrSwap" // F46-16（BS46-050）：お互いの効果でフィールド/トラッシュ/手元から、手札/デッキに戻らず、入れ替わらない（無効化不可 Q27196、煌臨元なら破棄 Q7482）
+          kind: "selfCantReturnOrSwap" // F46-16（BS46-050）：お互いの効果でフィールド/トラッシュ/手元から、手札/デッキに戻らない（"swap" を含めるときは入れ替わらない。無効化不可 Q27196・Q27198、煌臨元なら破棄 Q7482・Q7851）
           zones: ("field" | "trash" | "tegamoto")[] // 必須（空配列不可）
-          to: ("hand" | "deck")[] // 必須（空配列不可）
+          to: ("hand" | "deck" | "swap")[] // 必須（空配列不可）
       }
     | {
           id: string
@@ -154,14 +157,16 @@ export type EffectDef =
     | {
           id: string
           kind: "flashSummonFromHand" // 手札/手元のこのカードをフラッシュで召喚できる（shared の activeFlashSummonFromHand）。【神速】としては扱わない（Q6291・Q16829）
-          from?: "hand" | "tegamoto" // 省略時は手札（"hand"）。手元専用（BS37-026・BS37-028 等）は "tegamoto"
+          from?: "hand" | "tegamoto" | "handOrTegamotoFaceDown" // 省略時は手札（"hand"）。手元専用（BS37-026・BS37-028 等）は "tegamoto"。"handOrTegamotoFaceDown" は手札と裏向きの手元から召喚できる（BS49-X02・Q7853）
           keyword?: Keyword // ラベル（【雷神速】"raishinsoku"・【神速封印】"fuuin" 等）
           levels: null
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" } // 省略時はフラッシュタイミング全般（【神速封印】Q16827）
           condition?: FlashSummonCondition // 書いたものをすべて満たすときだけ召喚できる。ownTrashAllColor＝自分のトラッシュのカードすべてがその色（0枚は成立。ownTrashOnlyColor と同じ空虚な真）／ownAllHaveTeam＝自分のスピリット/ネクサスすべてがそのチーム
           costAs?: number // フラッシュ召喚時の総コスト置換（①総コスト決定の値。軽減は効く。【雷神速】Q6287）
           fixedCost?: number // フラッシュ召喚時の固定コスト支払い（軽減は効かない。余分コスト summonSurcharge は別に加算。BS45-058）
+          ownCost?: { total: number; reduction: Color[] } // 効果に書かれた総コストと軽減で支払う（costAs・fixedCost とは併用しない）。手札のカードのコスト・軽減を変える効果は受けない（【武力介入】Q1236）
           skipOracle?: true // この効果で召喚したとき《神託》は発揮されない（BS45-058）
+          requireOtherHandAtLeast?: number // 「ことで」：召喚するこのカード自身以外の自分の手札がこの枚数以上ないと召喚できない（BS49-X02・Q7853）
           payment: "normal" // 支払い元制限なし（フィールドからも払える。【雷神速】Q6287）
           then?: EffectAction
           oncePerTurn?: true
@@ -449,6 +454,8 @@ export type EffectDef =
           keyword: Keyword
           uncombinedOnly: boolean
       }
+
+export type EffectDef = WithBraveHostKinds<EffectDefBase>
 
 // カードマスターデータ（不変）。data.md 4 / 6.1 に対応
 

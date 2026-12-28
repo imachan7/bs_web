@@ -5,6 +5,7 @@
 // payActionSupportedForShared で落とし、マジック・誘発の pay はサーバー従来判定へ戻す。
 // 起動 pay にそういう形を書いたら validate の全カード走査で落ちる（範囲外を true で素通りさせない）。
 import { nexusInstances } from "./grandwalker"
+import { nonGrandwalkerCombinedBraves } from "./sagaBrave"
 import type {
     CardData,
     CardInstance,
@@ -154,6 +155,7 @@ export const ACTIVATED_PAY_TYPES = [
     "takeGrandwalkerCores",
     "discardAndFireSummonAsSkill",
     "chooseActionMode",
+    "chooseOneCost",
     "returnLastUsedMagicToHand",
     "revealOpen",
     "setBurstFromHand",
@@ -219,6 +221,8 @@ export function payActionSupportedForShared(action: EffectAction, hasCounted = f
         case "chooseActionMode":
             // 払う前に「どれかを発揮できるか」を見られるのは、発揮できるものだけを選ばせる形だけ
             return action.viableOnly === true && action.modes.every((m) => m.cond === undefined && m.oncePerGameInstance === undefined && m.actions.every((a) => payActionSupportedForShared(a, hasCounted)))
+        case "chooseOneCost":
+            return action.options.length > 0 && action.options.every((o) => payActionSupportedForShared(o.cost, hasCounted))
         case "draw":
             return true
         case "fireEffect":
@@ -1165,7 +1169,7 @@ export function canPayResolveShared(
                         ctx,
                     ) === null,
             )
-            const combinedBraves = oppPlayer.field.combinedBraves.filter((b) => {
+            const combinedBraves = nonGrandwalkerCombinedBraves(oppPlayer).filter((b) => {
                 if (isWaiting(b) || !imajinMatch(b)) return false
                 const hosts = battlers(oppPlayer).filter((sp) => (sp.braveRefs ?? []).some((r) => r.instanceId === b.instanceId))
                 const targets = hosts.length > 0 ? hosts : [b]
@@ -1216,9 +1220,12 @@ export function canPayResolveShared(
                 ) {
                     return canDiscardHand(board, owner)
                 }
+                if (i > 0 && a.type === "refresh" && a.upTo === true) return true
                 return canPayResolveShared(board, owner, self, a, srcColors, srcType, ctx)
             })
         }
+        case "chooseOneCost":
+            return action.options.length > 0 && action.options.some((o) => canPayResolveShared(board, owner, self, o.cost, srcColors, srcType, ctx))
         case "moveSoulCore": {
             const player = board.players[owner]
             if (!moveSoulCoreAllowedShared(player.soulCore, action.from, action.to, self?.instanceId)) return false
@@ -1630,6 +1637,13 @@ export function unpayableReasonShared(
             const r = unpayableReasonShared(board, owner, self, a, srcColors, srcType, ctx)
             if (r !== null) return r
         }
+    }
+    if (action.type === "chooseOneCost") {
+        for (const o of action.options) {
+            const r = unpayableReasonShared(board, owner, self, o.cost, srcColors, srcType, ctx)
+            if (r !== null) return r
+        }
+        return "コストを支払えない"
     }
     if (action.type === "exhaust") {
         if (action.target === "self") return "このスピリットが疲労している"

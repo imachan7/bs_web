@@ -9,6 +9,7 @@ import {
     instHasTriggerEffect,
     instanceSymbolCount,
     instMinLevelCores,
+    nonGrandwalkerCombinedBraves,
     spiritHasKeywordOrLabel,
 } from "../../../shared/rules"
 import { isTrashWaiting } from "../../../shared/rules/waiting"
@@ -334,7 +335,7 @@ function scoreOptionChoice(view: GameView, me: PlayerId, choice: PendingChoice, 
     // chooseActionMode 以外のテキスト選択肢でも、相手ブレイヴ/ネクサス不在の破壊モードは下げる
     if (!choice.prompt.includes("配置") && !choice.prompt.includes("召喚")) {
         if (option.includes("ブレイヴ") && option.includes("破壊")) {
-            const hasOppBrave = theirs.field.combinedBraves.length > 0 || battlers(theirs).some((b) => getCard(b.cardId).type === "brave")
+            const hasOppBrave = nonGrandwalkerCombinedBraves(theirs).length > 0 || battlers(theirs).some((b) => getCard(b.cardId).type === "brave")
             if (!hasOppBrave) return 15
         }
         if (option.includes("ネクサス") && option.includes("破壊") && theirs.field.nexuses.length === 0) {

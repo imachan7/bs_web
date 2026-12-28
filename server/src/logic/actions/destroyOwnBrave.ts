@@ -6,12 +6,12 @@ import { requestChoice } from "../EffectModules"
 import { destroySpirit } from "../removal"
 import { destroyCombinedBrave } from "../brave"
 import { currentRecordScope, recordMoved } from "../record"
-import { battlers } from "../../../../shared/rules"
+import { battlers, nonGrandwalkerCombinedBraves } from "../../../../shared/rules"
 
-// 自分のブレイヴ1つ＝合体スピリットに合体しているブレイヴか、スピリット状態のブレイヴ（BS23-075）
+// 自分のブレイヴ1つ＝合体スピリットに合体しているブレイヴか、スピリット状態のブレイヴ（BS23-075。創界神ネクサス合体中は対象外：Q1209）
 export function ownBraveCandidates(state: GameState, pid: PlayerId): CardInstance[] {
     const f = state.players[pid].field
-    return [...f.spirits.filter((s) => getCard(s.cardId).type === "brave"), ...f.combinedBraves]
+    return [...f.spirits.filter((s) => getCard(s.cardId).type === "brave"), ...nonGrandwalkerCombinedBraves(state.players[pid])]
 }
 
 // 破壊したブレイヴは lastMoved に書く（直後の maxCostAsLast が、そのブレイヴの印刷コストを読む）

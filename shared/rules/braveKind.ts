@@ -8,11 +8,13 @@ export interface BraveKindRules {
     blocks: boolean // スピリット状態でブロックできる
     exhausts: boolean // 疲労する（合体・分離で合体元の疲労状態も引き継ぐ。Q564・Q568）
     maxHosts: 1 | 2 // 同時に合体できる数（Q565）
+    combinesGrandwalker: boolean // 創界神ネクサスとも合体できる（Q1202・Q29236）
 }
 
 const RULES: Record<BraveKind, BraveKindRules> = {
-    normal: { attacks: true, blocks: true, exhausts: true, maxHosts: 1 },
-    imajin: { attacks: false, blocks: false, exhausts: false, maxHosts: 2 },
+    normal: { attacks: true, blocks: true, exhausts: true, maxHosts: 1, combinesGrandwalker: false },
+    imajin: { attacks: false, blocks: false, exhausts: false, maxHosts: 2, combinesGrandwalker: false },
+    saga: { attacks: true, blocks: true, exhausts: true, maxHosts: 1, combinesGrandwalker: true },
 }
 
 // ブレイヴ以外（種類の欄が無い）には種類による制限が無い

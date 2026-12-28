@@ -1,9 +1,9 @@
 // 効果1つ（エントリ）単位で「いま発揮されるか」を決める入口（docs/design/ENTRY_ACTIVE.md）。
 import { nexusInstances, nexusKindRules } from "./grandwalker"
-import type { CardInstance, Phase, PlayerId, ResolvedTargetFilter, TargetFilter, TimedRecord, WhileCombined } from "../../server/src/type"
+import type { BraveHostKind, CardInstance, Phase, PlayerId, ResolvedTargetFilter, TargetFilter, TimedRecord, WhileCombined } from "../../server/src/type"
 import type { Board } from "../board"
 import { card } from "../cardDb"
-import { battlers, combinedBraveEntryOk, currentLevel, effectActiveAtLevel, effectSources, instColors, instEffectsSuppressed, instIsCombined, nexusEffectsDisabledFor, nexusEffectsStopped, lentSideMatches } from "./level"
+import { battlers, combinedBraveEntryOk, currentLevel, effectActiveAtLevel, effectSources, hostsOf, instColors, instEffectsSuppressed, instIsCombined, nexusEffectsDisabledFor, nexusEffectsStopped, lentSideMatches } from "./level"
 import { braveBothSlotsMet } from "./imajin"
 import { activeConstraints } from "./constraints"
 import type { AuraCondition } from "../../server/src/types/auraCondition"
@@ -139,6 +139,7 @@ export function entryActive(
         levels: number[] | null
         whileInTegamoto?: true
         whileCombined?: WhileCombined
+        hostKinds?: readonly BraveHostKind[]
         whileKourin?: true
         kind?: string
         trigger?: string
@@ -160,6 +161,8 @@ export function entryActive(
     if (effect.whileKourin === true && !instIsKourin(source)) return false
     if (effect.phaseTurn && !inActivePeriod(board, pid, effect.phaseTurn)) return false
     if (instEffectsSuppressed(source)) return false
+    const resolvedHost = host ?? (source.braveCombined === true ? hostsOf(board.players[pid], source)[0] : undefined)
+    if (resolvedHost !== undefined && resolvedHost.instanceId !== source.instanceId && board.players[pid].field.grandwalkers.some((g) => g.instanceId === resolvedHost.instanceId) && instEffectsSuppressed(resolvedHost)) return false
     if (effectStoppedFor(board, pid, card(source.cardId), source)) return false
     if (source.timedAttackStepEffectsDisabled?.some((t) => isAttackStepEntry(effect, t))) return false
     // 期間つきの「誘発・起動・Uトリガーだけを発揮しない」（BS28-082：TimedContent effectsDisabled の exceptContinuous）。
@@ -190,7 +193,7 @@ export function combinedGateOk(
     board: Board,
     pid: PlayerId,
     inst: CardInstance,
-    effect: { whileCombined?: WhileCombined },
+    effect: { whileCombined?: WhileCombined; hostKinds?: readonly BraveHostKind[] },
     host?: CardInstance,
 ): boolean {
     const wc = effect.whileCombined
@@ -199,6 +202,21 @@ export function combinedGateOk(
         return host === undefined || host.instanceId === inst.lentImajinHostId
     }
     if (wc === undefined) return true
+    if (effect.hostKinds !== undefined && card(inst.cardId).type === "brave") {
+        const p = board.players[pid]
+        const kindOf = (h: CardInstance): BraveHostKind =>
+            p.field.grandwalkers.some((g) => g.instanceId === h.instanceId)
+                ? "grandwalker"
+                : p.field.ultimates.some((u) => u.instanceId === h.instanceId)
+                  ? "ultimate"
+                  : "spirit"
+        if (host !== undefined && host.instanceId !== inst.instanceId) {
+            if (!effect.hostKinds.includes(kindOf(host))) return false
+        } else {
+            const hosts = hostsOf(p, inst)
+            if (hosts.length > 0 && !hosts.some((h) => effect.hostKinds!.includes(kindOf(h)))) return false
+        }
+    }
     if (wc === "left" || wc === "right") {
         if (host !== undefined && host.instanceId !== inst.instanceId) {
             return (host.braveRefs ?? []).some((r) => r.instanceId === inst.instanceId && r.slot === wc)
@@ -221,7 +239,7 @@ export function effectActiveOnBoard(
     board: Board,
     pid: PlayerId,
     inst: CardInstance,
-    effect: { levels: number[] | null; whileCombined?: WhileCombined; whileKourin?: true; kind?: string; trigger?: string; condition?: unknown },
+    effect: { levels: number[] | null; whileCombined?: WhileCombined; hostKinds?: readonly BraveHostKind[]; whileKourin?: true; kind?: string; trigger?: string; condition?: unknown },
     level: number,
     host?: CardInstance,
 ): boolean {

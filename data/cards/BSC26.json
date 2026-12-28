@@ -1117,7 +1117,10 @@
         "constraint": {
           "type": "canDirectAttack",
           "targetFilter": "any",
-          "bpBonusOnHighestBpTarget": 10000
+          "bpBonus": {
+            "amount": 10000,
+            "when": "highestBp"
+          }
         }
       },
       {

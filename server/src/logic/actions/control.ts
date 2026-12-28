@@ -1,6 +1,7 @@
 // 効果の**流れ**を決めるだけのアクション（何かを破壊したりコアを動かしたりはしない）。
 // いまは「〜する。**または**、〜する」の分岐だけが入っている。
 import { onlyColors } from "../../../../shared/rules/symbols"
+import { nonGrandwalkerCombinedBraves } from "../../../../shared/rules/sagaBrave"
 import { pickEnemyCandidates, requestActivationConfirm, targetableNexuses, targetableSpirits } from "../targeting"
 import { canBeTargeted, isReturnWaiting, isTrashWaiting } from "../../../../shared/rules/waiting"
 import { markNexusBounce } from "../returnMoveOrder"
@@ -47,7 +48,7 @@ import { finishReviveAfterSummon, stayOnFieldRevived } from "../revive"
 import { attackStepSkippedFor, battlers, effectiveBp, iceWallColorsOf, matchesTarget, ownBurstDiscardBlocked, spiritHasKeyword, timedPlayerRules } from "../../../../shared/rules"
 import { COLOR_LABELS } from "../../../../data/constants"
 import { claimOnce, isOnceUsed, markOnceUsed } from "../oncePerTurn"
-import { currentRecordScope, newRecordScope, recordMoved } from "../record"
+import { currentRecordScope, lastMovedOf, newRecordScope, recordMoved } from "../record"
 
 // 効果文の「AするB。または、CするD。」。使用者がモードを1つ選び、その actions を順に解決する
 // （SD01-033 ヴィクトリーファイア）。
@@ -1088,7 +1089,7 @@ const simultaneousHandler: ActionHandler<"simultaneous"> = (ctx, action) => {
                 !targets.some((x) => x.instanceId === sp.instanceId) &&
                 resistanceAgainst(state, opp, sp, { ...attemptOf(ctx, "destroy", "targeted"), probing: true }) === null,
         )
-        const combinedBraves = oppPlayer.field.combinedBraves.filter((b) => {
+        const combinedBraves = nonGrandwalkerCombinedBraves(oppPlayer).filter((b) => {
             if (isTrashWaiting(b) || braveTargets.some((x) => x.brave.instanceId === b.instanceId)) return false
             const hosts = battlers(oppPlayer).filter((sp) => (sp.braveRefs ?? []).some((r) => r.instanceId === b.instanceId))
             if (hosts.length === 0) return false
@@ -1227,6 +1228,25 @@ const openAwakenModeHandler: ActionHandler<"openAwakenMode"> = (ctx) => {
     log(state, `${sourceName}：覚醒モードを開いた。（覚醒は覚醒UIから個別に宣言してください）`)
 }
 
+// 直前に動かしたカードだけを対象にする（lastMovedOnly: true）を、後続のアクション（自身のバウンス等）が
+// lastMoved を上書きする前に onlyCardIds へ束縛する（F5054-1【アイカツオンステージ】等）
+function bindLastMovedOnly(action: EffectAction, moved: string[]): EffectAction {
+    if (action.type === "moveCards" && action.lastMovedOnly === true && action.onlyCardIds === undefined) {
+        const { lastMovedOnly: _lm, ...rest } = action
+        return { ...rest, onlyCardIds: moved } as EffectAction
+    }
+    if (action.type === "sequence") {
+        let changed = false
+        const actions = action.actions.map((a) => {
+            const next = bindLastMovedOnly(a, moved)
+            if (next !== a) changed = true
+            return next
+        })
+        return changed ? { ...action, actions } : action
+    }
+    return action
+}
+
 // 「〜とき／〜なら B（他のときは C）」。条件は解決する時点の盤面・記録で判定する
 // （中断して再開スタックから来た場合も、前のアクションを解決した後に判定される＝IF_UNIFY.md Q3）
 const ifHandler: ActionHandler<"if"> = (ctx, action) => {
@@ -1257,9 +1277,10 @@ const ifHandler: ActionHandler<"if"> = (ctx, action) => {
     }
     // 共有キーの枠を取ったあと pay が不発になったら枠を戻す（LM18-05・FP18-3）
     const rawBranch = met ? action.then : action.else
-    const branch = met && onceSpec !== undefined && self !== null && rawBranch !== undefined
-        ? markPays(rawBranch, { onceRevert: { instanceId: self.instanceId, effectId: onceSpec.id } })
-        : rawBranch
+    const boundBranch = met && rawBranch !== undefined ? bindLastMovedOnly(rawBranch, lastMovedOf(state)) : rawBranch
+    const branch = met && onceSpec !== undefined && self !== null && boundBranch !== undefined
+        ? markPays(boundBranch, { onceRevert: { instanceId: self.instanceId, effectId: onceSpec.id } })
+        : boundBranch
     if (branch === undefined) {
         log(state, `${sourceName}：条件を満たさなかった。`)
         return

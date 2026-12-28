@@ -39,6 +39,7 @@ export type IfCond =
     | { anyOf: IfCond[] }
     | { last: CardPick }
     | { lastAll: CardPick }
+    | { lastMatchesEach: CardPick[] } // F49-24（BS49-067 Q7835）：直前の移動（lastMoved）に、各 CardPick に重複なく1枚ずつ対応させられるカードが含まれる（両方の条件を満たすカードは片方として数える）
     | { lastCombined: true }
     | { lastEmptied: true }
     | { lastPlacedOnSelf: true }

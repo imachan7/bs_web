@@ -1,4 +1,5 @@
 // デッキからオープンされたカード自身の節（openedBy）の型定義
+import type { AuraCondition } from "./auraCondition"
 import type { DeckEffectSourceFilter } from "./deckSourceFilter"
 import type { EffectPay } from "./effectPay"
 import type { EffectAction, Keyword } from "../type"
@@ -54,6 +55,7 @@ export type EffectDefOpenedBy =
                 timing: "immediate"
                 dest: "hand" | "placeNexus"
                 optional: true
+                condition?: AuraCondition // F49-1（BS49-090-2）：オープンされた時点で満たす必要がある条件
             }
           | {
                 by: "sourceDeckOpen" // 発生源絞り込みオープン（BS44-077/086/088/092・BS46-091/092/094/095・BS51-036）

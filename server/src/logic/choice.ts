@@ -17,7 +17,7 @@ import { announceBurstMagicEffect } from "./keywords/burstMagicEffect"
 import { handGainDenial } from "./handGate"
 import { onDeckInsertAt } from "./zones/deckFaceUp"
 import { notifyCardsPutToTrashByEffect } from "./zones/putToTrash"
-import { applyBurstNegate, applyMagicBurstNegateByChoice, negateBurstActivation } from "./burstNegate"
+import { applyBurstDiscardFaceDownChoice, applyBurstNegate, applyMagicBurstNegateByChoice, negateBurstActivation } from "./burstNegate"
 import { activateBurstCard, applyDeclaredBursts, declareBurst } from "./keywords/burst"
 import { setKyoshuUsed } from "./keywords/kyoshu"
 import { continueAttackDeclared, resolveAttackDeclared, resolveAttackTriggers } from "./attackDeclared"
@@ -300,9 +300,30 @@ function resolveChoiceInner(
         return finishChoiceResolution(state, pending.pid)
     }
 
-    // 相手のバーストの発動を無効にする確認（BS21-052 異合破壊／BS36-XX01 magicNegate alsoBurst）。断れば本来の発動を再開する
+    // 相手のバーストの発動を無効にする確認（BS21-052 異合破壊／BS36-XX01 magicNegate alsoBurst／BS49-019-2 裏向き手元除外破棄）。断れば本来の発動を再開する
     if (pending.burstNegate) {
         const info = pending.burstNegate
+        if (info.excludeTegamotoFaceDown !== undefined) {
+            if (option !== undefined && !(pending.options ?? []).includes(option)) return "選択できない候補です"
+            if (option === undefined && !pending.optional) return "対象を選択してください"
+            state.pendingChoice = null
+            if (option !== undefined && applyBurstDiscardFaceDownChoice(state, pending.pid, option, info)) {
+                if (state.winner) return null
+                return finishChoiceResolution(state, pending.pid)
+            }
+            if (info.resume.kind === "card") {
+                activateBurstCard(state, info.burstPid, info.cardId, info.resume.origin, info.resume.ignoreCondition, true, info.resume.via, info.resume.targetAll, info.resume.viaSourceType, info.resume.treatOwnLifeAs, info.resume.burstTrackId)
+                if (state.winner) return null
+                return finishChoiceResolution(state, pending.pid)
+            }
+            if (info.resume.kind === "declare") {
+                declareBurst(state, info.resume.record)
+                if (state.winner) return null
+                return finishChoiceResolution(state, pending.pid)
+            }
+            state.pendingChoice = { ...info.resume.original, burstNegateChecked: true }
+            return resolveChoiceInner(state, info.resume.original.pid, undefined, info.resume.option)
+        }
         if (info.magicNegateSourceId !== undefined) {
             if (option !== undefined && !(pending.options ?? []).includes(option)) return "選択できない候補です"
             state.pendingChoice = null

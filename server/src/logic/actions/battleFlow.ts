@@ -7,6 +7,7 @@ import { canTakeBattleRole, setBattler } from "../battler"
 import { hasOwnNexusBounceProtection } from "../destroyGate"
 import { grantedTargetKinds } from "../targetKindsGrant"
 import { targetableSpirits, targetableNexuses } from "../targeting"
+import { nonGrandwalkerCombinedBraves } from "../../../../shared/rules/sagaBrave"
 import { isTrashWaiting } from "../../../../shared/rules/waiting"
 import { queueWhenSummoned, whenSummonedApplies } from "../whenSummoned"
 import { takeFromTrash, trashTakeableByEffect } from "../zones/trash"
@@ -1664,7 +1665,7 @@ const removeOneOfAnyTypeHandler: ActionHandler<"removeOneOfAnyType"> = (ctx, act
                   : []
         ).filter(imajinMatch)
         const ultimates = types.includes("ultimate") && action.imajinOnly !== true ? targetableSpirits(state, opp, undefined, { kinds: ["ultimate"] }) : []
-        const braves = (types.includes("brave") || types.includes("combinedBrave") ? oppPlayer.field.combinedBraves : []).filter(imajinMatch)
+        const braves = (types.includes("brave") || types.includes("combinedBrave") ? nonGrandwalkerCombinedBraves(oppPlayer) : []).filter(imajinMatch)
         const nexuses = types.includes("nexus") && action.imajinOnly !== true ? targetableNexuses(state, opp) : []
         const battlerCandidates = [...spirits, ...ultimates]
         let candidates: CardInstance[] = [...battlerCandidates, ...braves, ...nexuses]
