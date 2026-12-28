@@ -695,8 +695,9 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         if (action.filter?.lastTarget === true) return true
         if (action.target === "self") {
             if (self === null) return false
-            // 創界神ネクサス自身の回復は includeGrandwalker を書いた効果だけ（SD48-010-2）
-            if (action.includeGrandwalker !== true && state.players[owner].field.grandwalkers.some((g) => g.instanceId === self.instanceId)) return false
+            // 【転神】中の創界神ネクサスの回復は includeGrandwalker を書いた効果だけ（SD48-010-2）。
+            // 創界神ネクサス自身の効果（BSC32-020）は書かなくても回復できる。実行側 exhaustRefresh と同一判定
+            if (action.includeGrandwalker !== true && getCard(self.cardId).nexusKind !== "grandwalker" && state.players[owner].field.grandwalkers.some((g) => g.instanceId === self.instanceId)) return false
             return refreshByEffectDenial(state, owner, self, srcType) === null
         }
         if (action.eventTargetOnly) {

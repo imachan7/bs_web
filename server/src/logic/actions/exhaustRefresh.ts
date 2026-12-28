@@ -1050,9 +1050,9 @@ const refreshSelfHandler = (ctx: ActionCtx, action: Extract<EffectAction, { type
         log(state, `${sourceName}：回復対象がいなかった。`)
         return
     }
-    // 創界神ネクサス自身（【転神】中を含む）の回復は includeGrandwalker を書いた効果だけ。
-    // 書いていない「このスピリットは回復する」が転神中の創界神に当たっても回復しない（SD48-010-2 で軸を明示）
-    if (action.includeGrandwalker !== true && state.players[owner].field.grandwalkers.some((g) => g.instanceId === self.instanceId)) {
+    // 【転神】中の創界神ネクサスの回復は includeGrandwalker を書いた効果だけ（SD48-010-2 で軸を明示）。
+    // ただし創界神ネクサス自身の効果（BSC32-020「このネクサスを回復することで」）は書かなくても回復する
+    if (action.includeGrandwalker !== true && getCard(self.cardId).nexusKind !== "grandwalker" && state.players[owner].field.grandwalkers.some((g) => g.instanceId === self.instanceId)) {
         if (action.recordOnlyRefreshed) recordTargets(state, [])
         log(state, `${sourceName}：回復対象がいなかった。`)
         return
