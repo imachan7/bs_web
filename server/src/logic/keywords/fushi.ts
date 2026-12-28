@@ -9,7 +9,8 @@ import { noteCoverage, noteKeyword } from "../../../../shared/coverage"
 import { summonSurcharge, trashCardCostAs } from "../../../../shared/cost"
 import { summonVoidToll } from "../../../../shared/rules/summonToll"
 import { askSummonCores, summonCoreOptions, summonPayPlan } from "../summonCores"
-import { askCostPay, askSurchargePay, canPayFreeSummonSurcharge, payVoidToll, surchargeOwed } from "../summonSurcharge"
+import { askCostPay, askSurchargePay, canPayFreeSummonSurcharge, paySummonBurstDiscardToll, payVoidToll, surchargeOwed } from "../summonSurcharge"
+import { summonDenial } from "../summonGate"
 import type { CardData, PendingChoice, GameState, PlayerId } from "../../type"
 import { currentLevel, getCard, log, summonMinCores, pushResumeFrames, suspend } from "../GameState"
 import { placeSoulCoreOnSummoned } from "../soulCore"
@@ -79,8 +80,13 @@ export function fushiCandidates(
         const maintain = summonMinCores(state, ownerPid, card)
         // 通常どおりコスト+維持コアを払えるか。払えなくても、未疲労のLv2魔門があり
         // コストがmaxCost以下なら、維持コアだけで無償召喚の候補になる（BS15-064）
-        const canPayNormally = fushiPayable(state, ownerPid, card)
-        const canPayFree = canPayFreeSummonSurcharge(state, ownerPid, card, maintain, false, false, undefined, card.colors, undefined) && fushiFreeExhaustSource(state, ownerPid, card) !== null
+        const canPayNormally =
+            summonDenial(state, { pid: ownerPid, cardId, from: "trash", cause: "effect", paid: true }) === null &&
+            fushiPayable(state, ownerPid, card)
+        const canPayFree =
+            summonDenial(state, { pid: ownerPid, cardId, from: "trash", cause: "effect" }) === null &&
+            canPayFreeSummonSurcharge(state, ownerPid, card, maintain, false, false, undefined, card.colors, undefined) &&
+            fushiFreeExhaustSource(state, ownerPid, card) !== null
         if (!canPayNormally && !canPayFree) continue
         noteKeyword(getCard(cardId).effects, "fushi")
         found.push(i)
@@ -204,6 +210,7 @@ export function applyFushiSummon(
             : askCostPay(state, info.pid, cost, maintain, `【不死】${card.name}：${cost}コストを支払ってください`, info.cardId, resume, { declineLabel: "発動しない" })
         if (asked) return
     }
+    if (!paySummonBurstDiscardToll(state, info.pid, card, "trash", undefined)) return
     if (takeFromTrash(state, info.pid, index, { effectOf: info.pid }) === null) return
     payVoidToll(state, info.pid, card, undefined)
     let placedFromField = 0
