@@ -275,13 +275,13 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
             ;(zone.taken ??= []).push({ cardId, to: d === "hand" || d === "summon" || d === "cast" ? d : d === "placeNexus" ? "place" : "other" })
         }
     }
-    const askCores = (cost: number, resume: typeof action, surcharge = false): boolean => {
+    const askCores = (cost: number, resume: typeof action, surcharge = false, lv1CostZero = false): boolean => {
         putBack()
         // ここで「召喚しない」を選ぶと続きへ来ないので、動かしたカードの記録から外しておき、置くコアが決まった再開で入れ直す
         const moved = lastMovedOf(state)
         const at = moved.lastIndexOf(cardId)
         if (at >= 0) recordMoved(state, moved.filter((_, i) => i !== at))
-        if (askSummonCores(state, owner, card, cost, resume, surcharge, false, action.declinable === true)) return true
+        if (askSummonCores(state, owner, card, cost, resume, surcharge, false, action.declinable === true, false, undefined, false, lv1CostZero)) return true
         recordMoved(state, moved)
         takeOut()
         return false
@@ -500,7 +500,8 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
             // placeCores が付いていれば、置くコアの選択待ちでコストと余分は払い済み（summonCores.ts）
             const srcColors = ctx.srcColors ?? (ctx.self ? getCard(ctx.self.cardId).colors : ctx.sourceCardId !== undefined ? getCard(ctx.sourceCardId).colors : [])
             const suppCtx = suppressionContextFromEffect(owner, isPaid, card, action.summonedBy, state.currentEffectSource)
-            const maintain = hostId !== undefined ? 0 : action.placeCores ?? summonMinCores(state, owner, card)
+            // 直接合体でも置くコアを選べる（0個から。Q21005・#2358）
+            const maintain = action.placeCores ?? (hostId !== undefined ? 0 : summonMinCores(state, owner, card))
             const costAt = (n: number) => (isPaid ? resolveEffectPay(state, owner, card, action.pay!, { fromHand: false, origin: "deck", effectSummon: true, millDeckCount: n, effectSourceColors: srcColors, summonSuppression: suppCtx }).cost : 0)
             let millDeckCount = action.millDeckCount ?? 0
             if (reducible && action.placeCores === undefined && action.millDeckCount === undefined && ctx.paySources === undefined) {
@@ -528,7 +529,7 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
             const owed = isPaid ? fullCost : surchargeOwed(state, owner, card, true, true, srcColors, suppCtx)
             const surchargeOnly = !isPaid && owed > 0
             const resumeAction = millDeckCount > 0 || action.millDeckCount !== undefined ? { ...action, millDeckCount } : action
-            if (action.placeCores === undefined && hostId === undefined && askCores(owed, surchargeOnly ? { ...resumeAction, surchargePrepaid: true } : resumeAction, surchargeOnly)) return
+            if (action.placeCores === undefined && askCores(owed, surchargeOnly ? { ...resumeAction, surchargePrepaid: true } : resumeAction, surchargeOnly, hostId !== undefined)) return
             // 支払いは手札・トラッシュからの召喚と同じ（リザーブとフィールドのコア。summonPayPlan。ユーザー決定 2026-11-20）。
             // placeCores 付きはコストを置くコアの待ちで払い済みなので、置くコアだけを見る
             const toll = summonVoidToll(state, card, owner, suppCtx)
@@ -538,7 +539,7 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
                 failDest(ctx, action.orHand, cardId, action.fromDeck, action.keywordResolvedRecord)
                 return
             }
-            if (!isPaid && action.placeCores === undefined && hostId === undefined && askSurchargePay(state, owner, card, true, maintain, { ...action, surchargePrepaid: true }, { declinable: action.declinable === true, effectSourceColors: srcColors, summonSuppression: suppCtx })) return
+            if (!isPaid && action.placeCores === undefined && askSurchargePay(state, owner, card, true, maintain, { ...action, surchargePrepaid: true }, { declinable: action.declinable === true, effectSourceColors: srcColors, summonSuppression: suppCtx })) return
             if (isPaid) payVoidToll(state, owner, card, suppCtx)
             const autoPlan = isPaid && action.placeCores === undefined && ctx.paySources === undefined ? summonPayPlan(state, owner, cost + maintain, false, false, undefined, maintain) : undefined
             let placedFromField = 0

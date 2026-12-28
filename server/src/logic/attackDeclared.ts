@@ -2,6 +2,7 @@
 // アタッカーの疲労による「疲労したとき」も同じ列に入れる（＞１-1 の疲労はアタック宣言そのもの。2026-11-03 ユーザー確認）。
 // アタック後バースト（＞１-3）は列を解決し終えてから判定する
 import type { CardInstance, EventBurstCheck, GameState, PlayerId, TriggerRecollect } from "../type"
+import { findCombatant } from "../../../shared/rules/tenshin"
 import { findBattler, getCard, log, opponentOf, pushResumeFrames, recollectNewTriggers, resolveInOrder, suspend } from "./GameState"
 import { eventBurstsFrame, fireEventBursts, fireFieldEventTriggers, fireTrigger, instColors } from "./EffectModules"
 import { consumeNextAttackTimedEffects } from "./state/continuous"
@@ -147,7 +148,7 @@ export function resolveAttackTriggers(
     exhausted: boolean,
     declaredBurstSetSummon?: { cardId: string; effectId: string },
 ): void {
-    const inst = findBattler(state.players[pid], attackerInstanceId)
+    const inst = findCombatant(state.players[pid], attackerInstanceId)
     if (!state.battle || !inst) return
     const checks: EventBurstCheck[] = []
     const items = collectAttackTriggers(state, pid, inst, directed, checks, exhausted)

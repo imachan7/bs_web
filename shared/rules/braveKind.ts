@@ -15,6 +15,7 @@ const RULES: Record<BraveKind, BraveKindRules> = {
     normal: { attacks: true, blocks: true, exhausts: true, maxHosts: 1, combinesGrandwalker: false },
     imajin: { attacks: false, blocks: false, exhausts: false, maxHosts: 2, combinesGrandwalker: false },
     saga: { attacks: true, blocks: true, exhausts: true, maxHosts: 1, combinesGrandwalker: true },
+    pilot: { attacks: false, blocks: false, exhausts: true, maxHosts: 1, combinesGrandwalker: false },
 }
 
 // ブレイヴ以外（種類の欄が無い）には種類による制限が無い

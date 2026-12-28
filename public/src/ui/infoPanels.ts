@@ -18,6 +18,7 @@ import {
     coreZoneChoiceId,
     currentLevel,
     effectiveBp,
+    findCombatant,
     hasGlobalConstraint,
     instColors,
     instCostCantAct,
@@ -61,9 +62,7 @@ export function blockObligationReason(view: GameView, defenderPid: PlayerId): st
     if (activeDesignatedBlockerIds(view, defenderPid).length > 0) {
         return tr`指定されたカードでブロックしてください`
     }
-    const attacker = battlers(view.players[attackerPid]).find(
-        (s) => s.instanceId === view.battle?.attackerInstanceId,
-    )
+    const attacker = findCombatant(view.players[attackerPid], view.battle.attackerInstanceId)
     if (!attacker) return null
 
     // ブロックにコスト支払い・追加疲労が必要な場合は任意扱い（強制ブロックは掛からない）
@@ -374,9 +373,7 @@ export function renderBattle(view: GameView): void {
     el.classList.remove("hidden")
 
     const attackerPid = view.turnPlayer
-    const attacker = battlers(view.players[attackerPid]).find(
-        (s) => s.instanceId === view.battle?.attackerInstanceId,
-    )
+    const attacker = findCombatant(view.players[attackerPid], view.battle.attackerInstanceId)
     if (!attacker) {
         el.textContent = tr`バトル解決中…`
         return
@@ -393,9 +390,7 @@ export function renderBattle(view: GameView): void {
     if (blocked) {
         // 強制ブロック（相手の効果でアタッカー側のスピリットがブロックする）はブロッカーがアタッカーと同じ陣営
         const defenderPid: PlayerId = view.battle.blockerPid ?? (attackerPid === "p1" ? "p2" : "p1")
-        const blocker = battlers(view.players[defenderPid]).find(
-            (s) => s.instanceId === view.battle?.blockerInstanceId,
-        )
+        const blocker = findCombatant(view.players[defenderPid], view.battle.blockerInstanceId)
         if (blocker) {
             const bm = master(blocker.cardId)
             const blockerBp = effectiveBp(view, defenderPid, blocker)

@@ -311,8 +311,8 @@ interface CardBase {
 }
 
 // ブレイヴの種類。種類が共通して持つ決まりは shared/rules/braveKind.ts の表に置き、カードの effects には書かない。
-// 系統「異魔神」「神話」からは決めない（系統を書き換えられても種類は変わらない。Q29235・Q29236）
-export type BraveKind = "normal" | "imajin" | "saga"
+// 系統「異魔神」「神話」「パイロット」からは決めない（系統を書き換えられても種類は変わらない。Q29235・Q29236・Q21648）
+export type BraveKind = "normal" | "imajin" | "saga" | "pilot"
 
 // ブレイヴの合体先の種類（効果の hostKinds に書く。【スピリット合体中】＝spirit、【アルティメット合体中】＝ultimate、【ネクサス合体中】＝grandwalker）
 export type BraveHostKind = "spirit" | "ultimate" | "grandwalker"
@@ -343,6 +343,12 @@ interface SagaBrave extends BraveBase {
     braveCondition: BraveCondition // スピリット/アルティメットとの合体条件
     nexusBraveCondition: GrandwalkerPick // 創界神ネクサスとの合体条件。必須（今ある絞り込みの型を使う）
     braveSlots?: never
+}
+interface PilotBrave extends BraveBase {
+    braveKind: "pilot" // スピリット状態でアタック/ブロックできない（効果ではなく種類の決まり。Q21648・Q21653）
+    braveCondition: BraveCondition // 合体条件（満たすスピリットにのみ合体できる）
+    braveSlots?: never
+    nexusBraveCondition?: never
 }
 interface NotBrave {
     type: Exclude<CardType, "brave">
@@ -384,7 +390,7 @@ export interface Oracle {
     // (召喚/煌臨での神託はターンに1回)。このネクサス自身を配置したときの分は数えない（Q622）。無ければ null
     limit: { per: "turn" | "step"; on: ("summonOrKourin" | "deploy")[] } | null
 }
-export type CardData = CardBase & (NormalBrave | ImajinBrave | SagaBrave | NotBrave) & (NormalNexus | Grandwalker | NotNexus)
+export type CardData = CardBase & (NormalBrave | ImajinBrave | SagaBrave | PilotBrave | NotBrave) & (NormalNexus | Grandwalker | NotNexus)
 // 創界神ネクサスの効果。【神技】＝"skill"、【神域】＝"domain"、どちらの見出しも付かない効果（「シンボルは赤としても扱う」）＝null
 export type GrandwalkerEffectDef = EffectDef & { ability: "skill" | "domain" | null }
 // 神話ブレイヴの効果。【〜合体中】（whileCombined）では hostKinds を必須にし、

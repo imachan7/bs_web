@@ -10,6 +10,7 @@ import { coreRemovalAllowed, normalCoresOn } from "./rules/coreGate"
 import { blockSelfCoreTollCheck, selfCoreToVoidToll, soulCoreToTrashBlocked } from "./rules/constraints"
 import { exhaustBoardResistance, spiritExhaustDenial, type ExhaustCause } from "./rules/exhaustGate"
 import { instKind, instMinLevelCores } from "./rules/level"
+import { findCombatant } from "./rules/tenshin"
 import { ALL_ARMOR_NAMES } from "./rules/pierce"
 import { card } from "./cardDb"
 import { COLOR_LABELS } from "../data/constants"
@@ -158,9 +159,9 @@ export function blockDestroyTolls(board: Board, attackerInst: CardInstance | und
         ),
     )
     const attackerOwner: PlayerId | undefined =
-        battlers(board.players.p1).some((s) => s.instanceId === attackerInst.instanceId)
+        findCombatant(board.players.p1, attackerInst.instanceId) !== undefined
             ? "p1"
-            : battlers(board.players.p2).some((s) => s.instanceId === attackerInst.instanceId)
+            : findCombatant(board.players.p2, attackerInst.instanceId) !== undefined
               ? "p2"
               : undefined
     const fromConstraints: BlockDestroyToll[] =
@@ -721,7 +722,7 @@ export function mandatoryDirectAttackTargetIds(board: Board, pid: PlayerId, inst
 export function designatedBlockerIds(board: Board, defenderPid: PlayerId, attackerPid: PlayerId): string[] {
     const ids = board.battle?.designatedBlockerIds ?? []
     if (ids.length === 0 || !board.battle) return []
-    const attacker = battlers(board.players[attackerPid]).find((s) => s.instanceId === board.battle?.attackerInstanceId)
+    const attacker = findCombatant(board.players[attackerPid], board.battle.attackerInstanceId)
     const declared = board.battle.pendingBlockerIds ?? []
     return ids.filter((id) => {
         if (declared.includes(id)) return false
@@ -748,7 +749,7 @@ export function mustBlockDuty(
     const empty = { designatedIds: [], anyBlockIds: [] }
     if (!board.battle) return empty
     const attackerPid: PlayerId = defenderPid === "p1" ? "p2" : "p1"
-    const attacker = battlers(board.players[attackerPid]).find((s) => s.instanceId === board.battle?.attackerInstanceId)
+    const attacker = findCombatant(board.players[attackerPid], board.battle.attackerInstanceId)
     if (
         blockPayCost(board, attackerPid, attacker) > 0 ||
         blockReserveToTrashCount(board, attackerPid, attacker) > 0 ||

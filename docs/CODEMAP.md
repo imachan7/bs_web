@@ -64,13 +64,6 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `costModTotal`（fn）
 - `reductionGrantSymbols`（fn）
-- `hasMagicRestriction`（fn）：マジック使用制約（kind: "magicRestriction"）の判定。両陣営のフィールドを走査し、
-- `OncePerTurnMagicUseKind`（型）
-- `activeOncePerTurnMagicSources`（fn）：今有効な restriction:"oncePerTurnAll" を持つ発生源（個体と効果エントリ）を列挙する。
-- `oncePerTurnMagicLimitReached`（fn）：「お互い、ターンに1回しかマジック（/【アクセル】）を使えない」（restriction:"oncePerTurnAll"）の判定。
-- `hasMagicBanAll`（fn）：手札からのマジック・【アクセル】使用の全面禁止（restriction:"banAll"）。CB01 FC1-5c・CB01-046-3（Q12863）。
-- `hasMagicCostLock`（fn）：コスト上限によるマジック使用制約（restriction:"costLimitAll"）の判定。
-- `hasMagicColorBan`（fn）：色によるマジック使用制約（restriction:"colorBanAll"）の判定。お互いに効くので
 - `canPayNexusCostByReserveOneCore`（fn）：BS42-095 トランプオブパイレーツ：このターン、手札のネクサスをリザーブのコア1個をトラッシュに置くことでコストを支払わずに配置できるか
 - `canPayNexusCostByMill`（fn）：栄光の表彰台Lv1（kind:"nexusCostMillPay"）：ネクサスの配置コストを
 - `canPaySummonCostByHandDiscard`（fn）：BS08ビクティム（kind:"summonCostHandDiscardPay"）：スピリットの召喚コストを
@@ -855,7 +848,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `instInShinkaihoState`（fn）：真界放状態（26系《真界放》）: soulCoreRequired のLv（常にLv2）に現在いること。
 - `bravesOf`（fn）：ホストに合体しているブレイヴの実体。参照が切れている（実体が既に無い）ぶんは黙って落とす
 - `hostsOf`（fn）：ブレイヴが合体しているホスト。**異魔神ブレイヴは2体返す**（実体1つ・参照2本）。神話ブレイヴは創界神ネクサスも含む
-- `battlerOwnerOf`（fn）：個体を持つ側。スピリット・アルティメットのどちらにも無ければ "p2"（従来の直書き `spirits.includes(x) ? "p1" : "p2"` と同じ既定）
+- `battlerOwnerOf`（fn）：個体を持つ側。スピリット・アルティメット・創界神ネクサスのどれにも無ければ "p2"（従来の直書き `spirits.includes(x) ? "p1" : "p2"` と同じ既…
 - `braveLevelOf`（fn）：合体状態のブレイヴのレベル。**合体スピリット上のコア数**（＝ホストのコア数）を
 - `braveBpBonus`（fn）：合体しているブレイヴが足す「合体時BP+」の合計。**ホストのコア数で合体状態のレベルが変わる**ため、
 - `braveKeepCores`（fn）：スピリット状態のブレイヴを場に残すのに必要なコア数（＝**スピリット状態の**Lv1維持コスト。§1.4）。
@@ -895,6 +888,16 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `MagicEntryCapture`（型）：使用を決めた時点で捕捉するマジック効果エントリの一覧。引数/action で解決まで運ぶ
 - `magicEntryCaptureOf`（fn）
 - `magicEffectsOf`（fn）：そのカードをマジックとして使用するときに使える kind:"magic" エントリ一覧（自身のエントリ＋magicAsGrant の仮想エントリ）
+
+## shared/rules/magicRestriction.ts
+
+- `hasMagicRestriction`（fn）：マジック使用制約（kind: "magicRestriction"）の判定。両陣営のフィールドを走査し、
+- `OncePerTurnMagicUseKind`（型）
+- `activeOncePerTurnMagicSources`（fn）：今有効な restriction:"oncePerTurnAll" を持つ発生源（個体と効果エントリ）を列挙する。
+- `oncePerTurnMagicLimitReached`（fn）：「お互い、ターンに1回しかマジック（/【アクセル】）を使えない」（restriction:"oncePerTurnAll"）の判定。
+- `hasMagicBanAll`（fn）：手札からのマジック・【アクセル】使用の全面禁止（restriction:"banAll"）。CB01 FC1-5c・CB01-046-3（Q12863）。
+- `hasMagicCostLock`（fn）：コスト上限によるマジック使用制約（restriction:"costLimitAll"）の判定。
+- `hasMagicColorBan`（fn）：色によるマジック使用制約（restriction:"colorBanAll"）の判定。お互いに効くので
 
 ## shared/rules/magicUse.ts
 
@@ -1272,6 +1275,14 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## shared/rules/tegamotoUseGrant.ts
 
 - `tegamotoGrantedAllows`（fn）
+
+## shared/rules/tenshin.ts
+
+- `isTenshin`（fn）
+- `tenshinBattlers`（fn）：いま戦える創界神ネクサス（【転神】中で、離れる待機中ではないもの）
+- `combatants`（fn）：戦う処理（アタック・ブロック・AI列挙・画面候補）が読む「戦える個体」一覧
+- `findCombatant`（fn）：戦う処理（attackerInstanceId・blockerInstanceId 等）から個体1体を引く入口
+- `findCombatantAny`（fn）：両陣営から戦う個体を引く入口
 
 ## shared/rules/triggerCounterFree.ts
 
@@ -2348,6 +2359,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `placeCardsExcludedByDestroyedVanished`（fn）：消滅/破壊の確定でトラッシュに置かれるはずだったカードを除外置き場へ置き、
 - `onExcludedByDestroyedVanishedInternalHandler`（const）
 
+## server/src/logic/destroyedToDeckBottom.ts
+
+- `destroyedBySelfGoesToDeckBottom`（fn）：破壊待機に入る時点で、破壊した側（destroyerPid / destroyerInstId）の発生源が
+
 ## server/src/logic/effectCounters.ts
 
 - `countEffectCounter`（fn）：selfBuff / timedEffect の bp / voidCoreToSelf / draw / coreGain 共通のカウンタ集計。数える側の基準：
@@ -2489,7 +2504,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `usableGrandwalkerDomains`（fn）
 - `pruneSkillActionForTreatedCount`（fn）：「コアN個をボイドに置いたものとして」（treatedCount=N）で発揮できる形へ【神技】の action を絞る。
 - `usableGrandwalkerSkills`（fn）
-- `withSkillActivated`（fn）：【神技】の効果と派生効果を解決し終えてから、発揮したことを知らせる。【神技】でない支払いは then をそのまま返す
+- `withSkillActivated`（fn）：【神技】の効果と派生効果を解決し終えてから、発揮したことを知らせる。【神技】でない支払い（【転神】等）は then をそのまま返す
+
+## server/src/logic/grandwalker/tenshin.ts
+
+- `containsTenshinAction`（fn）：アクション内に【転神】本体が含まれるか（【神技】と同じ grandwalkerCores で払うが、【神技】発揮後イベントは出さない）
 
 ## server/src/logic/grandwalkerSkillOpenSummon.ts
 
@@ -3154,6 +3173,14 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `tryOfferMillInterruptForFunsai`（fn）
 - `millInterruptHandlers`（const）
 
+## server/src/logic/nexusDestruction.ts
+
+- `destroyNexus`（fn）：ネクサスを破壊する。破壊耐性（nexusIndestructible）で不発なら false（呼び出し側はカウント・ドロー処理の可否を判定する）。
+- `collectNexusDestructionItems`（fn）：ネクサスの破壊で誘発するものを items へ集める（効果の出口では他の破壊の列と1本にするため、集める部分だけ分けてある）
+- `driveNexusDestruction`（fn）：ネクサスの破壊処理（＞６）。この破壊で誘発するものは**すべて1つの列**に並べ、ターンプレイヤーが1つずつ選んで解決する
+- `resumeDestroyNexusCommit`（fn）
+- `commitPendingNexusDestruction`（fn）
+
 ## server/src/logic/nexusReturn.ts
 
 - `returnNexusToHand`（fn）：ネクサスを持ち主の手札へ戻す（バウンス）。破壊ではないため destroyNexus とは別処理
@@ -3291,11 +3318,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `resumeDestroyBatch`（fn）：state.destroyGroup は中断をまたいでそのまま（積み直すだけで触らない）
 - `restoreDestroyGroup`（fn）
 - `applyDestroyBatchAfter`（fn）：「この効果で破壊したスピリット1体につき」の後処理。
-- `destroyNexus`（fn）：ネクサスを破壊する。破壊耐性（nexusIndestructible）で不発なら false（呼び出し側はカウント・ドロー処理の可否を判定する）。
-- `collectNexusDestructionItems`（fn）：ネクサスの破壊で誘発するものを items へ集める（効果の出口では他の破壊の列と1本にするため、集める部分だけ分けてある）
-- `driveNexusDestruction`（fn）：ネクサスの破壊処理（＞６）。この破壊で誘発するものは**すべて1つの列**に並べ、ターンプレイヤーが1つずつ選んで解決する
-- `resumeDestroyNexusCommit`（fn）
-- `commitPendingNexusDestruction`（fn）
+- `byOpponentEffectOf`（fn）：「相手の効果で破壊されたとき」限定のエントリの判定材料。効果による破壊か（sourceType あり）＋発生源が持ち主自身でないか
 
 ## server/src/logic/returnMoveOrder.ts
 
@@ -3344,6 +3367,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `canPayVoidOneToSelf`（fn）：cost.voidOneToSelf の支払い可否と支払い本体（revive.ts と bounceStayChoice.ts で共用）
 - `payVoidOneToSelf`（fn）
 - `placeVoidCoresOnRevived`（fn）：alsoVoidCoreToRevived（F47-25・SD47-003-2）：残した個体にボイドからコアを置く。
+- `canPayReserveOneToSelf`（fn）：cost.reserveOneToSelf の支払い可否と支払い本体（BSC35-A002-1。revive.ts と bounceStayChoice.ts で共用）
+- `payReserveOneToSelf`（fn）
 - `canPayVoidOneToLife`（fn）：cost.voidOneToLife の支払い可否と支払い本体（BS44-052-2）
 - `payVoidOneToLife`（fn）
 - `canPayTrashNonSoulOneToLife`（fn）：cost.trashNonSoulOneToLife の支払い可否と支払い本体（F46-8・BS46-018-2）

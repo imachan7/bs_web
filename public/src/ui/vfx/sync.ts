@@ -3,7 +3,7 @@ import { keywordSourceName } from "./keywordSource"
 import type { CardData, CardInstance, Color, GameEvent, GameView, Keyword, PlayerId } from "../../../../server/src/type"
 import { CARD_TYPE_LABELS } from "../../../../data/constants"
 import { cardName as displayCardName, tr, trMessage, trText } from "../../../../shared/i18n"
-import { effectiveBp, instColors, instanceSymbolUnits, KEYWORDS, spiritHasKeyword } from "../../../../shared/rules"
+import { effectiveBp, findCombatant, instColors, instanceSymbolUnits, KEYWORDS, spiritHasKeyword } from "../../../../shared/rules"
 import { cardImageUrl } from "../../cardArt"
 import { master, onLeaveVfx, restHeldLeave } from "../../renderer"
 import { holdDeferredStat, notifyDeferredStats, releaseDeferredStat } from "../deferredStats"
@@ -835,8 +835,7 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[], choiceActi
         if (currentBattleKey !== null && currentBattleKey !== snap.current.battleKey && !takenOver) {
             const attackerPid = view.turnPlayer
             const atkInst = view.battle
-                ? (view.players[attackerPid].field.spirits.find((s) => s.instanceId === view.battle!.attackerInstanceId)
-                    ?? view.players[attackerPid].field.ultimates.find((s) => s.instanceId === view.battle!.attackerInstanceId))
+                ? findCombatant(view.players[attackerPid], view.battle.attackerInstanceId)
                 : undefined
             const atkName = atkInst ? displayCardName(master(atkInst.cardId)) : tr`アタック宣言`
             queue.push({

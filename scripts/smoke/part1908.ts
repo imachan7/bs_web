@@ -1,5 +1,6 @@
 // smoke パート1908（BS41 u11：【装填】SD39-011・合体条件付き SD39-010・《煌臨》条件書き換え BS41-RV007）
 import {
+    answerCoreLevel,
     assert,
     createGame,
     createInstance,
@@ -322,6 +323,7 @@ console.log("=== 6. SD39-010-e1：デッキから破棄されたとき無償召�
         handleAction(s, "p1", { type: "resolveChoice", instanceId: host.instanceId }) === null,
         "ガトリングスタンドに直接合体を選択",
     )
+    answerCoreLevel(s, "p1") // 直接合体でも置くコアを選ぶ（#2358）
     assert((host.braveRefs?.length ?? 0) === 1, "デッキ破棄からダイレクトブレイヴで合体した")
 }
 {

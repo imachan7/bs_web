@@ -2442,11 +2442,19 @@ function checkGrandwalker(id: string, c: Extract<CardData, { nexusKind: "grandwa
     const per = heading.match(/神託は(ターン|ステップ)に1回/)?.[1]
     if (c.oracle.limit?.per !== (per === undefined ? undefined : per === "ターン" ? "turn" : "step")) add(id, `《神託》の回数の制限と oracle.limit が違う（${JSON.stringify(c.oracle.limit)}）`)
     const printed = new Set([...effect.matchAll(/【神技:(\d+(?:\/\d+)*)】/g)].flatMap((m) => m[1]!.split("/").map(Number)))
+    const printedTenshin = new Set([...effect.matchAll(/【転神:(\d+(?:\/\d+)*)】/g)].flatMap((m) => m[1]!.split("/").map(Number)))
     for (const e of c.effects as GrandwalkerEffectDef[]) {
-        const counts = [...JSON.stringify(e).matchAll(/"type":"grandwalkerCores","count":(\d+)/g)].map((m) => Number(m[1]))
+        const json = JSON.stringify(e)
+        const counts = [...json.matchAll(/"type":"grandwalkerCores","count":(\d+)/g)].map((m) => Number(m[1]))
+        const isTenshinEntry = json.includes('"type":"tenshin"') || ("keyword" in e && e.keyword === "tenshin")
         if (e.ability === undefined) add(id, `${e.id} に ability が無い`)
-        if ((e.ability === "skill") !== (counts.length > 0 || e.kind === "soulDriveAltPay")) add(id, `${e.id} の ability は ${String(e.ability)} だが、grandwalkerCores の支払いは${counts.length}個`)
-        for (const n of counts) if (!printed.has(n)) add(id, `${e.id} はコア${n}個を払うが、効果文に【神技：${n}】が無い`)
+        if (isTenshinEntry) {
+            if (e.ability !== null) add(id, `${e.id} は【転神】なので ability は null にする（現在: ${String(e.ability)}）`)
+            for (const n of counts) if (!printedTenshin.has(n)) add(id, `${e.id} はコア${n}個を払うが、効果文に【転神：${n}】が無い`)
+        } else {
+            if ((e.ability === "skill") !== (counts.length > 0 || e.kind === "soulDriveAltPay")) add(id, `${e.id} の ability は ${String(e.ability)} だが、grandwalkerCores の支払いは${counts.length}個`)
+            for (const n of counts) if (!printed.has(n)) add(id, `${e.id} はコア${n}個を払うが、効果文に【神技：${n}】が無い`)
+        }
         if (e.ability === "domain" && !effect.includes("【神域】")) add(id, `${e.id} は ability:"domain" だが、効果文に【神域】が無い`)
     }
 }
@@ -2629,6 +2637,8 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
             // 種類は効果文・系統の決まり文句と照らす（書いた種類が違えば、種類の決まりが丸ごと外れる。#1937）
             const imajinText = /アタックとブロックができ(ない|ず)/.test(String(c.effect ?? "")) || /右合体条件/.test(String(c.effect ?? ""))
             if ((c.braveKind === "imajin") !== imajinText) add(id, `braveKind が ${String(c.braveKind)} だが、効果文は${imajinText ? "異魔神" : "普通"}のブレイヴ`)
+            const pilotText = !imajinText && /このブレイヴはスピリット状態のとき、アタック\/ブロックできない/.test(String(c.effect ?? ""))
+            if ((c.braveKind === "pilot") !== pilotText) add(id, `braveKind が ${String(c.braveKind)} だが、効果文は${pilotText ? "パイロット" : "パイロット以外"}のブレイヴ`)
             const sagaFamily = c.family.includes("神話")
             if ((c.braveKind === "saga") !== sagaFamily) add(id, `braveKind が ${String(c.braveKind)} だが、系統は${sagaFamily ? "神話" : "神話以外"}のブレイヴ`)
             if (c.braveKind === "saga") {
@@ -2952,6 +2962,15 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
             if (a.type === "settleDerived" && (a as { separateAfterCommit?: unknown }).separateAfterCommit !== undefined) {
                 add(id, `settleDerived の separateAfterCommit はエンジン内部専用でカードデータには書けない（#885。効果の出口から積んだフレームだけが立てる）`)
             }
+            // 「XのときA。この効果発揮後、B」は条件 X が B まで掛かる（確定規則・Q17104・Q1006）。
+            // A が全部 if の外に B が出ていると、条件を満たさなくても B が起きる
+            if (a.type === "sequence") {
+                const steps = (a as { actions?: { type?: unknown; else?: unknown }[] }).actions ?? []
+                const at = steps.findIndex((x) => x.type === "settleDerived")
+                if (at > 0 && at < steps.length - 1 && steps.slice(0, at).every((x) => x.type === "if" && x.else === undefined)) {
+                    add(id, `「この効果発揮後」の続きが条件（if）の外にある。条件は続きまで掛かるので、settleDerived と続きも then の中に入れる（Q17104）`)
+                }
+            }
             // timedEffect の suppressTrigger.trigger・nexus の組み合わせも検証する（未登録や無効な軸は無言で効かない）
             if (a.type === "timedEffect") {
                 const te = a as { all?: unknown; target?: unknown; content?: { type?: unknown; trigger?: unknown; nexus?: unknown; up?: unknown; upCounter?: unknown; by?: unknown }[] }
@@ -3058,7 +3077,7 @@ const INTERNAL_ACTIONS = (() => {
 
 // 器の PR とカード移行の PR を分けるため（REFACTOR_PLAN §2.2）、器だけ入った時点ではまだ未使用になる。移行の PR で必ず消す
 const SYMBOLLESS_VERIFIED = new Set<string>(["PB13-05", "P17-06"])
-const AWAITING_MIGRATION = new Set<string>([])
+const AWAITING_MIGRATION = new Set<string>(["tenshin"])
 // standard 版（26系カード）から持ち込んだエンジンの語彙で、旧カードからは呼ばれないもの。
 // 一覧はここに手写しせず、型宣言（server/src/types/standardAction.ts の StandardOnlyAction）から読む（#1463）
 const STANDARD_ACTIONS = (() => {
