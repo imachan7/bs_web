@@ -303,6 +303,7 @@
             },
             {
               "type": "timedEffect",
+              "endsOnCardSwap": true,
               "duration": "battle",
               "target": "self",
               "content": [
