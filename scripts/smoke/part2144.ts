@@ -2616,6 +2616,7 @@ function braveSummonScene(cardId: string, brave: string, wrongBrave: string, col
         const host = s.players.p1.field.spirits.find((i) => i.cardId === cardId)!
         assert(s.pendingChoice !== null, "ブレイヴの合体先選択が出る")
         answer(s, { instanceId: host.instanceId })
+        answerCoreLevel(s, "p1") // 直接合体でも置くコアを選ぶ（#2358。先頭＝コア0個）
         assert(s.players.p1.field.combinedBraves.some((b) => b.cardId === brave), `${colorName}のブレイヴが合体状態で召喚される`)
         assert(s.players.p1.hand.length === 0, "手札のブレイヴは場に出る")
         assert(s.players.p1.reserve === 13, "召喚コスト6＋維持コア1のみ（ブレイヴは無償）")
@@ -2668,6 +2669,7 @@ for (const [cardId, brave] of [["SJ19-05", BRAVE_RED], ["SJ19-06", BRAVE_WHITE]]
     const host = s.players.p1.field.spirits.find((i) => i.cardId === cardId)!
     assert(s.pendingChoice !== null, `${cardId}: ブレイヴの合体先選択が出る`)
     answer(s, { instanceId: host.instanceId })
+    answerCoreLevel(s, "p1") // 直接合体でも置くコアを選ぶ（#2358。先頭＝コア0個）
     assert(s.players.p1.field.combinedBraves.some((b) => b.cardId === brave), `${cardId}: ブレイヴが合体状態で召喚される（前提）`)
     assert(s.pendingChoice === null, `${cardId}: バースト発動の確認が出ない`)
     assert(s.players.p2.burst === BURST_EFFECT_SUMMONED, `${cardId}: 相手の「効果で召喚された後」バーストは発動しない`)

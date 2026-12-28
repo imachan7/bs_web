@@ -5,8 +5,10 @@ import { referencedNexuses } from "./grandwalker"
 import type {
     CardData,
     CardInstance,
+    CardPick,
     Color,
     FamilyFilter,
+    Keyword,
     PlayerId,
     SymbolMark,
 } from "../../server/src/type"
@@ -14,6 +16,7 @@ import type { Board, BoardPlayer } from "../board"
 import { tegamotoFaceDownCountOf } from "../board"
 import { card } from "../cardDb"
 import { noteCoverage } from "../coverage"
+import { matchesPick } from "./cardPick"
 import { battlers, cardMatchesSummonPick, instColors } from "./level"
 import { spiritHasFamily } from "./keywordState"
 
@@ -22,7 +25,7 @@ import { spiritHasFamily } from "./keywordState"
 // 手元にある「シンボルをフィールドにあるものとしても扱う」（kind:"tegamotoSymbolAsField"）カードのシンボル列（1シンボル＝満たせる色の集合）。
 // BS37-060・061（Q6046・Q6047・Q6049・Q6050）・BS43-062（alsoColors、Q6991・Q6992）：
 // 他のカード・自身の手元召喚の軽減やフィールドシンボル参照に含める
-export function tegamotoFieldSymbolUnits(player: BoardPlayer, forSummon: boolean | "change" = false, summonedCard?: CardData): SymbolMark[][] {
+export function tegamotoFieldSymbolUnits(player: BoardPlayer, forSummon: boolean | "change" = false, summonedCard?: CardData, useKeyword?: Keyword): SymbolMark[][] {
     const units: SymbolMark[][] = []
     const summonEff =
         forSummon === true && summonedCard !== undefined
@@ -33,9 +36,12 @@ export function tegamotoFieldSymbolUnits(player: BoardPlayer, forSummon: boolean
     for (const cardId of player.tegamoto) {
         if (player.tegamotoSymbolBannedIdsContinuous?.includes(cardId)) continue
         const data = card(cardId)
-        const effect = data.effects.find((e) => e.kind === "tegamotoSymbolAsField")
-        if (effect !== undefined) {
+        const effect = data.effects.find((e) => e.kind === "tegamotoSymbolAsField" && (e.from === undefined || e.from === "tegamoto"))
+        if (effect !== undefined && effect.kind === "tegamotoSymbolAsField") {
             if (effect.summonedPick !== undefined && (!forSummon || summonedCard === undefined || !cardMatchesSummonPick(summonedCard, effect.summonedPick))) {
+                continue
+            }
+            if (effect.forKeyword !== undefined && (forSummon !== true || useKeyword !== effect.forKeyword)) {
                 continue
             }
             noteCoverage(effect, "tegamotoSymbolAsField")
@@ -48,6 +54,22 @@ export function tegamotoFieldSymbolUnits(player: BoardPlayer, forSummon: boolean
         if (summonFamilies !== undefined && summonFamilies.some((f) => data.family.includes(f))) {
             for (const sym of data.symbol) {
                 units.push([sym])
+            }
+        }
+    }
+    if (forSummon === true && useKeyword !== undefined) {
+        for (const cardId of player.trashCards) {
+            const data = card(cardId)
+            const effect = data.effects.find((e) => e.kind === "tegamotoSymbolAsField" && e.from === "trash")
+            if (effect === undefined || effect.kind !== "tegamotoSymbolAsField") continue
+            if (effect.forKeyword !== undefined && effect.forKeyword !== useKeyword) continue
+            if (effect.summonedPick !== undefined && (summonedCard === undefined || !cardMatchesSummonPick(summonedCard, effect.summonedPick))) {
+                continue
+            }
+            noteCoverage(effect, "tegamotoSymbolAsField")
+            const also = effect.alsoColors ?? []
+            for (const sym of data.symbol) {
+                units.push(also.length > 0 ? [...new Set<SymbolMark>([sym, ...also])] : [sym])
             }
         }
     }
@@ -389,7 +411,7 @@ function expandSymbolUnit(u: SymbolMark[], granted: Color[], ultimateAs: Color[]
 // symbolsForSummonReduction（BS11-039 天使ティアエル＝召喚の軽減の間だけ黄3つ）を使う。
 // summonedCard は召喚中のカード（pick つきの刻印の照合用。BS30-068-1）
 // excludeInstanceIds は symbolWhenSummoning の mode:"replace"／"alsoColors" で別途数える個体（BS42-038・081）
-export function countSymbols(player: BoardPlayer, colors: SymbolMark[], forSummon: boolean | "change" = false, skipGranted = false, summonedCard?: CardData, excludeInstanceIds?: ReadonlySet<string>): number {
+export function countSymbols(player: BoardPlayer, colors: SymbolMark[], forSummon: boolean | "change" = false, skipGranted = false, summonedCard?: CardData, excludeInstanceIds?: ReadonlySet<string>, useKeyword?: Keyword): number {
     let count = 0
     const all = [...player.field.spirits, ...player.field.ultimates, ...referencedNexuses(player)]
     for (const inst of all) {
@@ -425,7 +447,7 @@ export function countSymbols(player: BoardPlayer, colors: SymbolMark[], forSummo
         if (skipGranted && unit.length > 1) continue
         if (unit.some((sym) => colors.includes(sym))) count++
     }
-    for (const unit of tegamotoFieldSymbolUnits(player, forSummon, summonedCard)) {
+    for (const unit of tegamotoFieldSymbolUnits(player, forSummon, summonedCard, useKeyword)) {
         if (skipGranted && unit.length > 1) continue
         if (unit.some((sym) => colors.includes(sym))) count++
     }
@@ -456,7 +478,7 @@ export function symbolUnitToEntry(unit: readonly SymbolMark[]): SymbolMark | { a
 
 // 軽減計算用：2色以上として扱うシンボル（colorAs・ultimateSymbolAs・{ anyOf }）を、1つずつ「満たせる色の集合」にして返す。
 // 1つのシンボルで軽減シンボル複数は満たせないので、countSymbols(skipGranted) と対にして、どの色に当てるかは呼び出し側が最適に割り当てる
-export function flexibleSymbolUnits(player: BoardPlayer, forSummon: boolean | "change" = false, summonedCard?: CardData, excludeInstanceIds?: ReadonlySet<string>): SymbolMark[][] {
+export function flexibleSymbolUnits(player: BoardPlayer, forSummon: boolean | "change" = false, summonedCard?: CardData, excludeInstanceIds?: ReadonlySet<string>, useKeyword?: Keyword): SymbolMark[][] {
     const units: SymbolMark[][] = []
     for (const inst of [...player.field.spirits, ...player.field.ultimates, ...referencedNexuses(player)]) {
         if (excludeInstanceIds?.has(inst.instanceId)) continue
@@ -468,7 +490,7 @@ export function flexibleSymbolUnits(player: BoardPlayer, forSummon: boolean | "c
     for (const unit of player.borrowedSymbolsContinuous ?? []) {
         if (unit.length > 1) units.push(unit)
     }
-    for (const unit of tegamotoFieldSymbolUnits(player, forSummon, summonedCard)) {
+    for (const unit of tegamotoFieldSymbolUnits(player, forSummon, summonedCard, useKeyword)) {
         if (unit.length > 1) units.push(unit)
     }
     return units
@@ -581,4 +603,9 @@ export function tegamotoSizeOf(player: BoardPlayer): number {
 // 手札と手元のカードの合計枚数（EffectCounter・AuraCounter 共用。F49-17）
 export function handPlusTegamotoSizeOf(player: BoardPlayer): number {
     return handSizeOf(player) + tegamotoSizeOf(player)
+}
+
+// 自分のフィールドにある条件一致マジックカードの枚数（W49-11：symbolWhenSummoning の軽減計算用）
+export function countOwnFieldMagicsByPick(board: Board, pid: PlayerId, pick: CardPick): number {
+    return board.players[pid].field.magics.filter((m) => matchesPick(m.cardId, pick, undefined, undefined, board, pid)).length
 }

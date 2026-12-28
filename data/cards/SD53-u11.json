@@ -1,0 +1,78 @@
+[
+  {
+    "cardId": "SD53-012",
+    "name": "GNアームズ TYPE-E",
+    "type": "brave",
+    "colors": [
+      "blue"
+    ],
+    "cost": 3,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "支援機",
+      "CB"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      }
+    ],
+    "symbol": [],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "トラッシュにあるこのカードは、カード名に「エクシア」を含む自分のスピリットが召喚されたとき、手札に戻せる。\nこの効果はターンに1回しか使えない。\nこのカード/ブレイヴは、系統：「パイロット」を持つブレイヴと合体している自分のスピリットに、ブレイヴ数を無視して1枚だけ追加で合体できる。\n合体条件：コスト3以上\n【合体中】『このスピリットのアタック時』\nターンに1回、自分の青のネクサス1つを回復させる。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 5000
+      }
+    ],
+    "braveConditionText": "コスト3以上",
+    "braveKind": "normal",
+    "braveCondition": {
+      "minCost": 3
+    },
+    "effects": [
+      {
+        "id": "SD53-012-e1",
+        "kind": "trashReturnOnNameSummoned",
+        "on": [
+          "summoned"
+        ],
+        "levels": null,
+        "nameIncludes": "エクシア",
+        "optional": true,
+        "oncePerTurn": true,
+        "onceScope": "name"
+      },
+      {
+        "id": "SD53-012-e2",
+        "kind": "braveExtraCombine",
+        "requireHostBraveFamily": "パイロット"
+      },
+      {
+        "id": "SD53-012-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "whileCombined": true,
+        "oncePerTurn": true,
+        "optional": false,
+        "action": {
+          "type": "refreshOwnNexus",
+          "colors": [
+            "blue"
+          ]
+        }
+      }
+    ]
+  }
+]

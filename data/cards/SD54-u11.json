@@ -1,0 +1,199 @@
+[
+  {
+    "cardId": "SD54-002",
+    "name": "ギラ・ズール",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [
+      "MS",
+      "袖付き"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分のデッキを上から3枚オープンできる。\nその中の系統：「母艦」を持つ赤のネクサスカード1枚と、カード名：「クシャトリヤ」1枚を手札に加える。\n残ったカードは好きな順番でデッキの上か下だけに戻す。\nLv2『自分のメインステップ』\nこのスピリットの効果でデッキからオープンされたカード名に「ユニコーンガンダム」を含むカード1枚を手札に加える。",
+    "effects": [
+      {
+        "id": "SD54-002-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 3
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "hand",
+              "count": 1,
+              "picks": [
+                {
+                  "cardType": "nexus",
+                  "color": "red",
+                  "family": "母艦"
+                },
+                {
+                  "name": "クシャトリヤ"
+                }
+              ]
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "deckTopOrBottom",
+              "count": "all"
+            }
+          ]
+        }
+      },
+      {
+        "id": "SD54-002-e2",
+        "kind": "openedExtraToHand",
+        "levels": [
+          2
+        ],
+        "phaseTurn": {
+          "phase": "main",
+          "turn": "own"
+        },
+        "opener": "self",
+        "pick": {
+          "nameIncludes": "ユニコーンガンダム"
+        },
+        "count": 1
+      }
+    ]
+  },
+  {
+    "cardId": "SD54-013",
+    "name": "ガランシェール",
+    "type": "nexus",
+    "colors": [
+      "red"
+    ],
+    "cost": 2,
+    "reduction": [
+      "red"
+    ],
+    "family": [
+      "母艦",
+      "袖付き"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 1,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "トラッシュにあるこのカードは、一切の効果を受けない。\nLv1･Lv2『自分のメインステップ』\n自分のスピリットの効果でデッキからオープンされた系統：「パイロット」を持つブレイヴカード1枚を手札に加える。\nLv2\nフラッシュ『相手のアタックステップ』\nこのネクサスを破壊することで、このバトルの間、相手によって自分のライフは減らない。\nこの効果はターンに1回しか使えない。",
+    "nexusKind": "normal",
+    "effects": [
+      {
+        "id": "SD54-013-e1",
+        "kind": "cardSelfImmunity",
+        "zones": [
+          "trash"
+        ],
+        "from": "any"
+      },
+      {
+        "id": "SD54-013-e2",
+        "kind": "openedExtraToHand",
+        "levels": [
+          1,
+          2
+        ],
+        "phaseTurn": {
+          "phase": "main",
+          "turn": "own"
+        },
+        "opener": "ownSpirit",
+        "pick": {
+          "cardType": "brave",
+          "family": "パイロット"
+        },
+        "count": 1
+      },
+      {
+        "id": "SD54-013-e3",
+        "kind": "activated",
+        "timing": "flash",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "opponent"
+        },
+        "levels": [
+          2
+        ],
+        "oncePerTurn": true,
+        "onceScope": "name",
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "destroy",
+            "target": "self",
+            "count": 1
+          },
+          "then": {
+            "type": "timedEffect",
+            "content": [
+              {
+                "type": "playerRule",
+                "rule": {
+                  "type": "lifeGuard",
+                  "byOpponentOnly": true,
+                  "max": 0
+                }
+              }
+            ],
+            "duration": "battle",
+            "side": "own"
+          }
+        }
+      }
+    ]
+  }
+]
