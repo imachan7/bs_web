@@ -375,10 +375,12 @@ console.log("=== 8. BS49-023 Lv2/Lv3 アタック/ブロック時：個体ごと
     assert(s.players.p2.field.spirits.length === 2, `Lv2アタックで疲労状態の相手1体を破壊（実際: ${s.players.p2.field.spirits.length}）`)
 
     // 同じターンにb1がブロック → ターン1回を共有しているため破壊しない
-    s.battle = { attackerInstanceId: s.players.p2.field.spirits[0]!.instanceId, blockerInstanceId: b1.instanceId, directed: false }
+    s.battle = { attackerInstanceId: s.players.p2.field.spirits[0]!.instanceId, blockerInstanceId: null, directed: false }
     b1.isRested = false
     s.turnPlayer = "p2"
-    handleAction(s, "p1", { type: "block", instanceId: b1.instanceId })
+    s.isFlashTiming = false
+    const blockErr = handleAction(s, "p1", { type: "block", instanceId: b1.instanceId })
+    assert(blockErr === null, `ブロックは成立している（err=${blockErr}）`)
     assert(s.players.p2.field.spirits.length === 2, "同じ個体のブロックでは2回目の破壊は起きない")
 
     // 2体目b2がアタック → 別個体なので疲労2体目を破壊できる
@@ -388,6 +390,17 @@ console.log("=== 8. BS49-023 Lv2/Lv3 アタック/ブロック時：個体ごと
     handleAction(s, "p1", { type: "attack", instanceId: b2.instanceId })
     assert(s.players.p2.field.spirits.length === 1, `別個体b2は同じターンでも破壊できる（実際: ${s.players.p2.field.spirits.length}）`)
     assert(!s.players.p2.field.spirits[0]!.isRested, "残っているのは回復状態の相手スピリットのみ")
+}
+{
+    const s = game("bairava-block", false)
+    const b = putSpirit(s, "p1", BAIRAVA, 3) // Lv2
+    const attacker = putSpirit(s, "p2", VANILLA, 1, true)
+    putSpirit(s, "p2", VANILLA, 1, true)
+    enterBattle(s, "p2", attacker.instanceId)
+    s.isFlashTiming = false
+    const err = handleAction(s, "p1", { type: "block", instanceId: b.instanceId })
+    assert(err === null, `ブロックは成立している（err=${err}）`)
+    assert(s.players.p2.field.spirits.length === 1, `そのターン最初のブロックで、疲労状態の相手1体を破壊する（実際: ${s.players.p2.field.spirits.length}）`)
 }
 
 console.log("=== 9. BS49-CP01-1 動く: 紫1色スピリット破壊時に2コスト支払って裏向き手元から召喚＋手札1枚を裏向きで手元に置く ===")
