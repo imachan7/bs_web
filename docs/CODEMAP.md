@@ -372,7 +372,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `grandwalkerCorePlacementBlocked`（fn）：globalConstraint "noCoresToGrandwalker"（G47-12・BS47-055）：お互い、創界神ネクサスにコアを置けない状態か。
 - `ownBurstDiscardBlocked`（fn）：globalConstraint "noOwnBurstDiscard"（BS33-041・P16-15）：pid のバーストが破棄されない状態か。
 - `instSingleCoreCantAct`（fn）：globalConstraint "singleCoreCantAct"：コアがちょうど1個のスピリット／アルティメットはアタック・ブロックできない。
-- `effectDrawCapFor`（fn）：globalConstraint "effectDrawCap"（BS29-068 翡翠の老木／BS45-XX02 創界神オシリス）：drawingPid が1回の効果の発揮で
+- `effectDrawCapFor`（fn）：globalConstraint "effectDrawCap"（BS29-068 翡翠の老木／BS45-XX02 創界神オシリス／F49-12 BS49-030）：
 - `deckMillBlockedByRule`（fn）：pid のデッキが破棄できないか（globalConstraint／このターンの playerRule の noDeckMill）。mill・コスト・【粉砕】の判定はここ1か所。
 - `braveCostAsFor`（fn）：合体スピリット／アルティメットのコストに足すブレイヴ分を value として扱うか（BS22-050 の継続・BS22-054 の期間つき・BS30-X08-3 の value:2…
 - `braveBpBonusZeroFor`（fn）：「合体時BP+」を0にする制約（braveBpBonusZero）が、hostPid の合体スピリットに掛かっているか
@@ -422,8 +422,6 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `timedContentsFor`（fn）：このプレイヤーに掛かっている期間つき効果の内容
 - `isBeforeBlockWindow`（fn）：ブロック宣言前のフラッシュタイミングか。ブロックされずにライフで受ける場合はその場でバトルが終わるので、
 - `handCardBanned`（fn）：手札のカードを使えない制約（cantUseHandCardsForPid・battleLockWhileBattling の lock:"handCards"）に掛かるか。
-- `tegamotoEffectsBanned`（fn）：手元のカードの効果が発揮されない制約（G45-32・BS45-X03・Q7426。手元のシンボル扱い・手元常時効果も止める）に掛かるか。
-- `tegamotoCardsBanned`（fn）：手元のカードを使用できない制約（cantUseTegamotoCardsForPid・battleLockWhileBattling の lock:"handAndTegamoto…
 - `magicCastRestrictionDenial`（fn）：kind:"castRestriction" の使用時間帯制限（F47-35：BSC32-010・BSC32-040 等）。手札使用・効果使用のどちらからも呼ぶ
 - `magicMustPayOriginalCost`（fn）：「本来のコストを支払わなければ使用できない」（F47-35：BSC32-010・BSC32-040）。無償化・ソウルコア1個支払い・効果による無償使用を止める（通常の軽減は可）
 - `magicUseWindowDenial`（fn）：useWindow:"beforeBlock" および castRestriction のマジックを、いまの場面で使えるか。使えないなら理由
@@ -1255,6 +1253,16 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `grantedTargetKinds`（fn）：kidoBurstOnly（BS38-005）：自分の【起導】で発動したバースト効果の解決中（inKidoBurst）だけ効く。
 
+## shared/rules/tegamotoBan.ts
+
+- `tegamotoEffectsBanned`（fn）：手元のカードの効果が発揮されない制約（G45-32・BS45-X03・Q7426。手元のシンボル扱い・手元常時効果も止める）に掛かるか。
+- `tegamotoCardsBanned`（fn）：手元のカードを使用できない制約（cantUseTegamotoCardsForPid・battleLockWhileBattling の lock:"handAndTegamoto…
+
+## shared/rules/tegamotoImmunity.ts
+
+- `TegamotoImmunityQuery`（型）
+- `tegamotoImmuneFor`（fn）
+
 ## shared/rules/tegamotoUseGrant.ts
 
 - `tegamotoGrantedAllows`（fn）
@@ -1542,6 +1550,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `drawEffectBonusFor`（fn）：効果ドロー加算（kind:"drawEffectBonus"。BS42-020-2・Q6709）：
 - `drawDoubleCostSource`（fn）：drawDouble の払い（BS24-094「このネクサスを疲労させることで」）：ドローの直前に持ち主が払うかを聞く。
 - `pruneEffectHandBans`（fn）：効果解決とその派生効果の完了後に、終了済みの effectHandBans を片付ける（CB05-056-e2 Q23760）
+- `settleEffectExit`（fn）：一番外側の効果の出口：規則の処理（ブレイヴ分離）→ 派生前の手札提示 → 派生 → [ソウルコア]の手札召喚 → 手札制限の片付け。
 - `resolveAction`（fn）
 
 ## server/src/logic/GameEngine.ts
@@ -1693,6 +1702,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `BudgetPick`（型）
 - `pickWithinBudget`（fn）：選び終えたら選んだ id、選択待ちで止めたら null を返す
+
+## server/src/logic/actions/chooseOneCost.ts
+
+- `ChooseOneCostResult`（型）
+- `resolveChooseOneCost`（fn）：払える選択肢だけを集め、1つだけなら聞かずに返し、2つ以上なら対話で選ばせる（非対話は先頭）
 
 ## server/src/logic/actions/combinedAttackRepeat.ts
 
@@ -2500,8 +2514,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `LeftFieldHandCause`（型）：自分のスピリットがフィールドを離れたこと（破壊／相手の効果で手札・デッキに戻る）で、
 - `matchesLeftFieldHandCard`（fn）
 - `returnByOpponentHandItems`（fn）：相手の効果で手札・デッキ・手元・除外へ離れるとき、手札の「コストを支払わずに召喚できる」
-- `presentMagicUsedHandCards`（fn）：マジック本体の効果解決後・派生効果の解決前に手札の該当カードを提示する（Q5582）
-- `magicUsedHandItems`（fn）：自分のマジック使用の効果発揮後に手札から召喚できるカードすべて（Q5581・Q5582）。
+- `presentMagicUsedHandCards`（fn）：マジック本体の効果解決後・派生効果の解決前に手札の該当カードを提示する（Q5582・Q19638）
+- `magicUsedHandItems`（fn）：自分のマジック使用の効果発揮後に手札から召喚できるカードすべて（Q5581・Q5582・Q19638）。
 - `tryFreeSummonOnHandDiscard`（fn）：手札のカード自身が持つ「〜の効果で手札から破棄されるとき/破棄されたとき、〜召喚できる」。
 - `lifeReducedHandItems`（fn）：自分のライフが減ったとき（ownLifeLost の列）、手札の「コストを支払わずに召喚できる」すべて。同名が複数あれば1枚ずつ（BSC24-003-1）。
 - `bounceableOppSpiritsForHandCard`（fn）
@@ -2526,7 +2540,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `useMainStepStartFreeMagic`（fn）：『自分のメインステップ開始時』にトラッシュのコアすべて（ソウルコア含む）をリザーブに置き、コストを支払わずに使用する
 - `resolveMainStepStartFreeMagicHandler`（const）
 - `uTriggerGuardedHandItems`（fn）：自分のUトリガーがガードされたとき、手札の「コストを支払わずに召喚できる」すべて（1枚ずつ列に並ぶ）。
-- `ownBurstActivatedHandItems`（fn）：自分のバースト発動後（効果解決終了後。BS38-030・Q6129）、手札の「コストを支払わずに召喚できる」すべて（1枚ずつ列に並ぶ）。
+- `presentBurstActivatedHandCards`（fn）：バースト本体の効果解決後・派生効果の解決前に手札の該当カードを提示する（F3435-7・Q19638）
+- `ownBurstActivatedHandItems`（fn）：自分のバースト発動後（効果解決終了後。BS38-030・Q6129・BSC34-018・Q19638）、手札の「召喚できる」すべて（1枚ずつ列に並ぶ）。
 - `keywordActivatedHandItems`（fn）：自分のスピリットが指定キーワード（【オンステージ】等）を発揮したとき、手札の「コストを支払わずに召喚できる」すべて（1枚ずつ列に並ぶ。Q20942）
 - `ownNexusDeployedHandItems`（fn）：自分のネクサスが配置されたとき、手札の「コストを支払わずに召喚できる」すべて（1枚ずつ列に並ぶ）。
 - `deckMillHandItems`（fn）：自分の「相手へのデッキ破棄効果」で相手のデッキが破棄されたとき、手札の「コストを支払わずに召喚できる」すべて（1枚ずつ列に並ぶ。Q18344）。

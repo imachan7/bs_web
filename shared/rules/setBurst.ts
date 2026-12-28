@@ -4,7 +4,8 @@ import type { Board } from "../board"
 import { card } from "../cardDb"
 import { checkMainTimingError } from "../magicTiming"
 import { burstSetCoresRequired } from "./activation"
-import { ownBurstDiscardBlocked, tegamotoCardsBanned, timedPlayerRules, zoneSpiritEffectsDisabled } from "./constraints"
+import { ownBurstDiscardBlocked, timedPlayerRules, zoneSpiritEffectsDisabled } from "./constraints"
+import { tegamotoCardsBanned } from "./tegamotoBan"
 import { onlyUsableDenial } from "./onlyUsableBy"
 
 export function setBurstDenial(board: Board, pid: PlayerId, handIndex: number, fromTegamoto?: boolean): string | null {

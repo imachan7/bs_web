@@ -18,7 +18,7 @@ import { hasFamilyOtherThan, matchesFamilyFilter, spiritHasFamily, spiritHasKeyw
 import { instKind, hostsOf, hasKeyword, instColors, bravesOf, cardHasColor, colorlessWhenAttacking, combinedBraveColorsOk, currentLevel, effectSources, instAllCosts, instEffectsSuppressed, instHasColor, instHasCost, instIsCombined, instIsVanilla, isVirtualSource, battlerOwnerOf, battlers } from "./level"
 import { continuousNegatedFor, effectActiveOnBoard, entryActive, whileEntryHolds } from "./effectStop"
 import { handIgnoresBan, opponentCantUseHandCardsActive } from "./handImmunity"
-import { cardSelfImmuneInZone } from "./cardSelfImmunity"
+import { tegamotoImmuneFor } from "./tegamotoImmunity"
 import { immunityGrantConditionMet } from "./immunityCondition"
 import { rensaIgnoresCondition } from "./rensa"
 import { boardResistanceAgainst, continuousEffectReaches, hasUntargetableConstraint } from "./resistance"
@@ -385,22 +385,25 @@ export function instSingleCoreCantAct(board: Board, ownerPid: PlayerId, inst: Ca
     })
 }
 
-// globalConstraint "effectDrawCap"（BS29-068 翡翠の老木／BS45-XX02 創界神オシリス）：drawingPid が1回の効果の発揮で
-// 引ける上限。side:"opponent" は drawingPid の相手のものだけ、side:"both" は両陣営を見る。
+// globalConstraint "effectDrawCap"（BS29-068 翡翠の老木／BS45-XX02 創界神オシリス／F49-12 BS49-030）：
+// drawingPid が1回の効果の発揮で引ける上限。side:"opponent" は drawingPid の相手のものだけ、side:"both" は両陣営を見る。
+// sourceColors 指定時はドロー発生源がそのいずれかの色を含むときだけ適用する（プレイヤー対象のため装甲では防げない：Q7793）。
 // 複数あれば最も厳しい（小さい）max を返す。無ければ undefined。
 // 派生効果は別枠（#877 の回答③）：派生のドローは別の effectId で数えるので、ここでは上限だけを返す
-export function effectDrawCapFor(board: Board, drawingPid: PlayerId): number | undefined {
+export function effectDrawCapFor(board: Board, drawingPid: PlayerId, sourceColors?: readonly Color[]): number | undefined {
     let cap: number | undefined
     for (const holderPid of ["p1", "p2"] as PlayerId[]) {
         for (const inst of effectSources(board, holderPid)) {
             const level = currentLevel(inst).level
             for (const effect of card(inst.cardId).effects) {
                 if (effect.kind !== "globalConstraint") continue
-                if (effect.constraint.type !== "effectDrawCap") continue
-                if (effect.constraint.side === "opponent" && holderPid === drawingPid) continue
+                const c = effect.constraint
+                if (c.type !== "effectDrawCap") continue
+                if (c.side === "opponent" && holderPid === drawingPid) continue
+                if (c.sourceColors !== undefined && !(sourceColors ?? []).some((col) => c.sourceColors!.includes(col))) continue
                 if (!entryActive(board, holderPid, inst, effect, level)) continue
                 noteCoverage(effect, "globalConstraint")
-                cap = cap === undefined ? effect.constraint.max : Math.min(cap, effect.constraint.max)
+                cap = cap === undefined ? c.max : Math.min(cap, c.max)
             }
         }
     }
@@ -1415,29 +1418,6 @@ export function handCardBanned(board: Board, pid: PlayerId, cardId: string): str
     return null
 }
 
-// 手元のカードの効果が発揮されない制約（G45-32・BS45-X03・Q7426。手元のシンボル扱い・手元常時効果も止める）に掛かるか。
-// cardId が渡されたときは、そのカード自身の手元耐性（cardSelfImmunity zones:["tegamoto"]）を尊重する
-export function tegamotoEffectsBanned(board: Board, pid: PlayerId, cardId?: string): string | null {
-    for (const { rule, ownerPid } of timedPlayerRulesWithOwner(board, pid)) {
-        if (rule.type !== "cantUseTegamotoCardsForPid") continue
-        if (cardId !== undefined && cardSelfImmuneInZone(board, pid, cardId, "tegamoto", ownerPid)) continue
-        return "効果により、手元のカードは使えません"
-    }
-    return null
-}
-
-// 手元のカードを使用できない制約（cantUseTegamotoCardsForPid・battleLockWhileBattling の lock:"handAndTegamoto"）に掛かるか。
-// cardId が渡されたときは、そのカード自身の手元耐性（cardSelfImmunity zones:["tegamoto"]）を尊重する（裏向きの手元は cardId なしで呼ぶ）。
-// 手元のカードを使う入口（召喚・マジック・手元で発揮する効果・《煌臨》・裏向きの手元・画面のボタン一覧）はすべてここを呼ぶ（F3435-23・Q12441）
-export function tegamotoCardsBanned(board: Board, pid: PlayerId, cardId?: string): string | null {
-    const effectBan = tegamotoEffectsBanned(board, pid, cardId)
-    if (effectBan !== null) return effectBan
-    if (battleLockedByConstraint(board, pid, "tegamotoCards", cardId, false)) {
-        return "効果により、手元のカードは使えません"
-    }
-    return null
-}
-
 // kind:"castRestriction" の使用時間帯制限（F47-35：BSC32-010・BSC32-040 等）。手札使用・効果使用のどちらからも呼ぶ
 export function magicCastRestrictionDenial(board: Board, pid: PlayerId, cardId: string): string | null {
     for (const e of card(cardId).effects) {
@@ -1500,7 +1480,7 @@ export function timedBattleContents(board: Board): TimedContent[] {
 
 // globalConstraint "battleLockWhileBattling"：holderPid が lock を封じられているか。発生源（合体中のブレイヴはホスト）が
 // 現在のバトルの role である間だけ。見る側は発生源の持ち主の相手（holderPid の相手側の発生源を走査する）
-export function battleLockedByConstraint(board: Board, holderPid: PlayerId, lock: "burst" | "magic" | "flash" | "handCards" | "tegamotoCards" | "handAndTegamoto" | "accel" | "magicOrAccel", cardId?: string, fromHand = false): boolean {
+export function battleLockedByConstraint(board: Board, holderPid: PlayerId, lock: "burst" | "magic" | "flash" | "handCards" | "tegamotoCards" | "handAndTegamoto" | "accel" | "magicOrAccel", cardId?: string, fromHand = false, faceDown = false): boolean {
     if (!board.battle) return false
     const opp: PlayerId = holderPid === "p1" ? "p2" : "p1"
     for (const source of effectSources(board, opp)) {
@@ -1515,7 +1495,9 @@ export function battleLockedByConstraint(board: Board, holderPid: PlayerId, lock
             if (!lockMatches) continue
             if (c.fromHandOnly && !fromHand) continue // 手札にあるカードの使用だけを止める（BS39-047-2。手元・トラッシュからは使える）
             if (handIgnoresBan(board, holderPid, fromHand, opp, card(source.cardId).type, cardId)) continue
-            if ((lock === "tegamotoCards" || (lock === "handAndTegamoto" && !fromHand)) && cardId !== undefined && cardSelfImmuneInZone(board, holderPid, cardId, "tegamoto", opp)) continue
+            if (lock === "tegamotoCards" || (lock === "handAndTegamoto" && !fromHand)) {
+                if (faceDown ? tegamotoImmuneFor(board, holderPid, opp, { kind: "card", faceDown: true }) : cardId !== undefined && tegamotoImmuneFor(board, holderPid, opp, { kind: "card", cardId, faceDown: false })) continue
+            }
             if (c.colors !== undefined && (cardId === undefined || !card(cardId).colors.some((col) => c.colors!.includes(col)))) continue
             if (c.uTriggerHitting !== undefined) {
                 if (!uTriggerHittingNow(board, opp, c.uTriggerHitting) || !entryActive(board, opp, source, effect, level)) continue

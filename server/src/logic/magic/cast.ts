@@ -162,7 +162,7 @@ function resolveMagicInner(
             return
         }
         payMagicNegate(state, negate, card)
-        runMagicUsedTriggers(state, owner, card, triggers, undefined, soulCoreTrashed)
+        runMagicUsedTriggers(state, owner, card, triggers, undefined, soulCoreTrashed, undefined, fromHand)
         return
     }
 
@@ -199,7 +199,7 @@ function resolveMagicInner(
             return
         }
         executeHandAccelMagicNegate(state, handNegate, card)
-        runMagicUsedTriggers(state, owner, card, triggers, undefined, soulCoreTrashed)
+        runMagicUsedTriggers(state, owner, card, triggers, undefined, soulCoreTrashed, undefined, fromHand)
         return
     }
 
@@ -243,7 +243,7 @@ function resolveMagicInner(
                 pushResumeFramesAfterNegate(state, owner, cardId, timing, paidCost, triggers, hitCardId, magicEntries, paidWithSoulCore, soulCoreTrashed)
                 return
             }
-            runMagicUsedTriggers(state, owner, card, triggers, undefined, soulCoreTrashed)
+            runMagicUsedTriggers(state, owner, card, triggers, undefined, soulCoreTrashed, undefined, fromHand)
             return
         }
     }

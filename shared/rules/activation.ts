@@ -841,8 +841,7 @@ export interface DirectAttackFilter {
     targetMaxCost?: number // 指定時は相手スピリットのコストがこれ以下のもののみ指定できる（EX006輝星龍ジークヴルム・デネブ：コスト4以下）
     includeUltimate?: true // 指定時は相手のアルティメットも指定できる（省略時はスピリットだけ）
     ultimateOnly?: true // 指定時は相手のアルティメットしか指定できない（BS27-X06。includeUltimate も立つ）
-    bpBonusOnUltimateTarget?: number // この効果でアルティメットを指定したとき、バトル中 BP+数値（BS39-004）
-    bpBonusOnHighestBpTarget?: number // この効果で最もBPの高い相手のスピリットを指定したとき、バトル中 BP+数値（BSC26-015）
+    bpBonus?: { amount: number; when: "any" | "ultimate" | "highestBp" } // この効果で条件に合う相手を指定したとき、バトル中 BP+amount（SD48-007・P19-05・BS39-004・BSC26-015）
     mandatory?: true // 指定できる相手のスピリットがいる間は、指定せずにアタックできない（mandatoryDirectAttackTargetIds を参照。X13-13）
     noExhaust?: true
     ignoresArmor?: true // S5：「装甲」を含む効果では防げない
@@ -868,8 +867,7 @@ export function directAttackFilterOf(
     if (constraint.mandatory) filter.mandatory = true
     if (constraint.includeUltimate || constraint.ultimateOnly) filter.includeUltimate = true
     if (constraint.ultimateOnly) filter.ultimateOnly = true
-    if (constraint.bpBonusOnUltimateTarget !== undefined) filter.bpBonusOnUltimateTarget = constraint.bpBonusOnUltimateTarget
-    if (constraint.bpBonusOnHighestBpTarget !== undefined) filter.bpBonusOnHighestBpTarget = constraint.bpBonusOnHighestBpTarget
+    if (constraint.bpBonus !== undefined) filter.bpBonus = constraint.bpBonus
     if (constraint.noExhaust) filter.noExhaust = true
     if (constraint.ignoresArmor) filter.ignoresArmor = true
     return filter
