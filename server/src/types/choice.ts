@@ -213,7 +213,7 @@ export interface PendingChoice {
         // （doResolveChoice が resolveMagicEffects を呼び直す）。BS02鏡の回廊Lv2／今後の【氷壁】
         casterPid: PlayerId // マジックの使用者
         cardId: string
-        timing: "main" | "flash" | "triggerCounter" | "zeroCounter"
+        timing: "main" | "flash" | "triggerCounter" | "zeroCounter" | "paidZeroCounter"
         targetInstanceId: string | undefined
         eventTargetInstanceId?: string // 【トリガーカウンター】の出来事の主語（timedEffect target:"event" 用）。確認を挟んでも失わないよう再開側へ運ぶ
         // 無効化する側。場＝コストの支払い元の個体、手札＝割り込み【アクセル】（BS37-X03。確認後に手札のこのカードを再検証して使う）
@@ -669,7 +669,7 @@ export interface PendingChoice {
         // 1周目が解決しきってから聞く（『効果発揮後』なので順序が決まっている）
         casterPid: PlayerId
         cardId: string
-        timing: "main" | "flash" | "triggerCounter" | "zeroCounter"
+        timing: "main" | "flash" | "triggerCounter" | "zeroCounter" | "paidZeroCounter"
         targetInstanceId: string | undefined
         eventTargetInstanceId?: string // magicNegate と同じ（【トリガーカウンター】の出来事の主語）
         sourceInstanceId: string // 再発揮を与えている発生源
@@ -722,7 +722,7 @@ export interface PendingChoice {
             | {
                   kind: "effectUse"
                   cardId: string
-                  timing: "main" | "flash" | "triggerCounter" | "zeroCounter"
+                  timing: "main" | "flash" | "triggerCounter" | "zeroCounter" | "paidZeroCounter"
                   paidCost: boolean
                   usedVia?: "majutsu" | "mainStepStart"
                   inUse?: true
@@ -811,7 +811,7 @@ export interface PendingChoice {
         stage: "present" | "addMore" | "order"
         responderPid: PlayerId
         actorPid: PlayerId
-        subjects: { instanceId: string; ownerPid: PlayerId; cardType: "spirit" | "brave" }[]
+        subjects: { instanceId: string; ownerPid: PlayerId; cardType: "spirit" | "brave"; freeByEffect?: boolean; paidZero?: boolean }[]
         presented: string[]
         candidates: string[]
         ordered?: string[]

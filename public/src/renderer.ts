@@ -353,11 +353,11 @@ function eventBannerText(ev: GameEvent, you: PlayerId): string | null {
 }
 
 // マジックの効果文から、使ったタイミングの部分（「フラッシュ：」以下など）だけを取り出す
-function magicEffectText(cardId: string, timing: "main" | "flash" | "triggerCounter" | "zeroCounter" | undefined): string {
+function magicEffectText(cardId: string, timing: "main" | "flash" | "triggerCounter" | "zeroCounter" | "paidZeroCounter" | undefined): string {
     return displayEffectSection(master(cardId), (text) => {
         if (timing === undefined) return text
-        // 【トリガーカウンター】で発揮するのは「■」の行だけ（フラッシュ効果は発揮しない）
-        if (timing === "triggerCounter" || timing === "zeroCounter") {
+        // 【トリガーカウンター】等で発揮するのは「■」の行だけ（フラッシュ効果は発揮しない）
+        if (timing === "triggerCounter" || timing === "zeroCounter" || timing === "paidZeroCounter") {
             const m = text.match(/■([\s\S]*?)(?=(メイン|フラッシュ)：|$)/)
             return m ? m[1]!.trim() : text
         }
@@ -773,7 +773,7 @@ function processNewEvents(view: GameView): Set<PlayerId> {
                       ? tr`${owner}が ${name} を使用（フラッシュ）`
                       : tr`${owner}が ${name} を使用`,
                 body: ev.cardId !== undefined ? magicEffectText(ev.cardId, ev.timing) : "",
-                icon: ev.timing === "triggerCounter" || ev.timing === "zeroCounter" ? "flash" : ev.timing,
+                icon: ev.timing === "triggerCounter" || ev.timing === "zeroCounter" || ev.timing === "paidZeroCounter" ? "flash" : ev.timing,
                 cardId: ev.cardId,
                 logAt: ev.logAt,
                 phaseOverride: ev.timing === "main" && !view.secondMainStep && !view.extraMainStep ? "main" : undefined,

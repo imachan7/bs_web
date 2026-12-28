@@ -346,15 +346,14 @@ export function fireSummonSequence(state: GameState, pid: PlayerId, inst: CardIn
             }
         }
     }
-    // 相手がバースト効果以外でコストを支払わずにスピリット／ブレイヴを召喚したときに割り込む効果。
-    // 召喚した効果の解決中は割り込まず、効果の出口で派生より先に解決する（Q1156・#2147）。
+    // 相手がバースト効果以外でコストを支払わずに（または1コストも支払わずに）スピリット／ブレイヴを召喚したときに割り込む効果。
+    // 召喚した効果の解決中は割り込まず、効果の出口で派生より先に解決する（Q1156・#2147・Q26752）。
     let derivedFreeItems: CollectedTrigger[] = []
     if (
         oppFreeSummonChecked !== true &&
         !state.winner &&
         isOnFieldAnyZone(state.players[pid], inst.instanceId) &&
-        (instKind(inst) === "spirit" || getCard(inst.cardId).type === "brave") &&
-        summonedByEffect(inst)
+        (instKind(inst) === "spirit" || getCard(inst.cardId).type === "brave")
     ) {
         const subjects = freeSummonSubjects(state, [{ instanceId: inst.instanceId, ownerPid: pid }])
         const oppFreeCollected = collectFreeSummonWindowItems(state, subjects, {
@@ -363,6 +362,7 @@ export function fireSummonSequence(state: GameState, pid: PlayerId, inst: CardIn
             paidZero: summonPaidZero,
             burst: summonBurst,
             bySoku: summonBySoku,
+            byEffect: summonedByEffect(inst),
             ...(freeContext?.groupId !== undefined ? { groupId: freeContext.groupId } : {}),
         })
         const oppFreeItems = oppFreeCollected.immediate

@@ -1,5 +1,5 @@
 // 手札のカード自身が誘発してコストを支払わずに召喚できる効果（kind:"freeSummonFromHand"）の監視
-import { instKind, cardNameIs, handCardBanned, hostsOf, magicEffectsOf, matchesTarget, zoneSpiritEffectsDisabled } from "../../../shared/rules"
+import { instKind, cardNameIs, handCardBanned, hostsOf, magicEffectsOf, matchesTarget, tegamotoCardsBanned, zoneSpiritEffectsDisabled } from "../../../shared/rules"
 import { hasMagicRestriction } from "../../../shared/cost"
 import { bounceDenial as sharedBounceDenial } from "../../../shared/rules/bounceGate"
 import { trashCardEffectsDisabled } from "../../../shared/rules/constraints"
@@ -152,6 +152,7 @@ export function matchesLeftFieldHandCard(
 ): Extract<EffectDef, { kind: "freeSummonFromHand"; event: "ownSpiritDestroyed" }> | null {
     if (zoneSpiritEffectsDisabled(state, cardId)) return null
     if (zone === "hand" && handCardBanned(state, pid, cardId) !== null) return null
+    if (zone === "tegamoto" && tegamotoCardsBanned(state, pid, cardId) !== null) return null
     if (zone === "trash" && trashCardEffectsDisabled(state, cardId, pid)) return null
     const effect = getCard(cardId).effects.find(
         (e): e is Extract<EffectDef, { kind: "freeSummonFromHand"; event: "ownSpiritDestroyed" }> =>
@@ -812,6 +813,7 @@ export function ownSummonedHandItems(
         for (const cardId of cards) {
             if (zoneSpiritEffectsDisabled(state, cardId)) continue
             if (zone === "hand" && handCardBanned(state, pid, cardId) !== null) continue
+            if (zone === "tegamoto" && tegamotoCardsBanned(state, pid, cardId) !== null) continue
             if (zone === "trash" && trashCardEffectsDisabled(state, cardId, pid)) continue
             // 召喚されたスピリットの名前・系統・召喚の由来で絞る形（F7）。カード名の完全一致だけの形（下の spiritSummoned）とは別の kind
             const byFilter = when === "spiritSummoned" && summonedInst !== undefined
@@ -879,6 +881,7 @@ export function ownKourinStackedHandItems(state: GameState, pid: PlayerId, stack
         for (const cardId of cards) {
             if (zoneSpiritEffectsDisabled(state, cardId)) continue
             if (zone === "hand" && handCardBanned(state, pid, cardId) !== null) continue
+            if (zone === "tegamoto" && tegamotoCardsBanned(state, pid, cardId) !== null) continue
             if (zone === "trash" && trashCardEffectsDisabled(state, cardId, pid)) continue
             const effect = getCard(cardId).effects.find((e) => e.kind === "freeSummonFromHand" && e.event === "ownKourinStacked")
             if (!effect || effect.kind !== "freeSummonFromHand" || effect.event !== "ownKourinStacked") continue
@@ -1111,6 +1114,7 @@ export function ownSpiritAttackedHandFreeSummonItems(state: GameState, pid: Play
         for (const cardId of cards) {
             if (zoneSpiritEffectsDisabled(state, cardId)) continue
             if (zone === "hand" && handCardBanned(state, pid, cardId) !== null) continue
+            if (zone === "tegamoto" && tegamotoCardsBanned(state, pid, cardId) !== null) continue
             const effect = getCard(cardId).effects.find(
                 (e) => e.kind === "freeSummonFromHand" && e.event === "ownSpiritAttacked",
             )
@@ -1418,6 +1422,7 @@ export function resolveHandFreeSummon(
     if (state.pendingChoice || state.winner) return
     if (oncePerTurnByName && isFreeSummonByNameUsed(state, pid, cardId)) return
     if (zone === "hand" && handCardBanned(state, pid, cardId) !== null) return
+    if (zone === "tegamoto" && tegamotoCardsBanned(state, pid, cardId) !== null) return
     if (zone === "trash" && trashCardEffectsDisabled(state, cardId, pid)) return
     const zoneList = zone === "trash" ? state.players[pid].trashCards : zone === "tegamoto" ? state.players[pid].tegamoto : state.players[pid].hand
     const index = zoneList.indexOf(cardId)

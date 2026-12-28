@@ -111,7 +111,7 @@ export interface MagicEntryCapture {
 
 function ownMagicEffectText(cardData: CardData, timing: MagicEffectEntry["timing"]): string {
     const text = cardData.effect
-    if (timing === "triggerCounter" || timing === "zeroCounter") {
+    if (timing === "triggerCounter" || timing === "zeroCounter" || timing === "paidZeroCounter") {
         const m = text.match(/■([\s\S]*?)(?=(メイン|フラッシュ)：|$)/)
         return m ? m[1]!.trim() : text
     }

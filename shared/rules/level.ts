@@ -21,7 +21,7 @@ import { deckCountOf, type Board, type BoardPlayer } from "../board"
 import type { CardPick } from "../../server/src/types/effectAction"
 import { card } from "../cardDb"
 import { minLevelCoresOf } from "./activation"
-import { activeConstraints, braveBpBonusZeroFor, braveConditionIgnored, braveExtraMinCostFor, hasGlobalConstraint, tegamotoCardsBanned, timedBattleContents, timedPlayerRules, trashFrozen } from "./constraints"
+import { activeConstraints, braveBpBonusZeroFor, braveConditionIgnored, braveExtraMinCostFor, hasGlobalConstraint, tegamotoEffectsBanned, timedBattleContents, timedPlayerRules, trashFrozen } from "./constraints"
 import { effectiveColorOverride, grantedColorsOf, instanceSymbolCount, instanceSymbolUnits } from "./symbols"
 import { cardSelfImmuneInZone } from "./cardSelfImmunity"
 import { LABELED_KEYWORDS, cardFamilies, cardHasKeywordNameContaining, spiritHasFamily, spiritHasKeyword } from "./keywordState"
@@ -335,7 +335,7 @@ export function effectSources(board: Board, pid: PlayerId): CardInstance[] {
     for (let idx = 0; idx < player.tegamoto.length; idx++) {
         const cardId = player.tegamoto[idx]!
         if (!hasWhileInTegamotoEffect(cardId)) continue
-        if (tegamotoCardsBanned(board, pid, cardId) !== null) continue
+        if (tegamotoEffectsBanned(board, pid, cardId) !== null) continue
         tegamotoSources.push({
             instanceId: `tegamoto:${pid}:${idx}:${cardId}`,
             cardId,
