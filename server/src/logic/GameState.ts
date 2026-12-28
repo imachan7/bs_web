@@ -763,7 +763,8 @@ export function resumeTriggerBatch(
             const rawCards = groups.map((g) => triggerOrderSourceCard(state, g.frames))
             const hiddenFlags = groups.map((g, i) => {
                 const first = g.frames.find((f): f is Extract<ResumeFrame, { kind: "action" }> => f.kind === "action")
-                if (first?.action.type === "resolveHandFreeSummon" && first.action.pid !== frame.askPid) return true
+                // 手札からの召喚は持ち主以外に隠す。トラッシュ／手元は公開情報なので隠さない（S10・BS51-021／BS50-011）
+                if (first?.action.type === "resolveHandFreeSummon" && first.action.pid !== frame.askPid) return first.action.zone === undefined || first.action.zone === "hand"
                 // オープン【アクセル】は宣言時点で公開されている（F47-27）。抜き済みでどのゾーンにも無いが隠さない
                 if (first?.action.type === "resolveRevealedAccel") return false
                 if (first?.action.type === "zeroCounterWindow") return true
@@ -1583,6 +1584,7 @@ export function viewFor(state: GameState, viewer: Viewer): GameView {
         turn: state.turn,
         turnPlayer: state.turnPlayer,
         phase: state.phase,
+        ...(state.attackStepSeq !== undefined ? { attackStepSeq: state.attackStepSeq } : {}),
         priorityPlayer: state.priorityPlayer,
         isFlashTiming: state.isFlashTiming,
         battle: state.battle ? { ...state.battle } : null,

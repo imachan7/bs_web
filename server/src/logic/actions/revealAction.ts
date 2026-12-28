@@ -571,6 +571,7 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
             }
             log(state, `${player.name}は${sourceName}の効果で、${braveHost !== undefined ? `${getCard(braveHost.cardId).name}に合体させて` : ""}${card.name}を${isPaid ? `コスト${fullCost}を支払って` : "コストを支払わずに"}召喚した。`)
             if (isPaid) state.summoningPaid = true
+            if (fullCost === 0) state.summoningPaidZero = true // 実際に払った召喚コスト0（S10・Q8093）
             if (action.tensho === undefined) {
                 if (!state.winner) resolveTensho(state, owner, inst)
                 if (state.pendingChoice) {

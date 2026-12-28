@@ -13,7 +13,7 @@ import { instKind, effectSources, currentLevel, instColors, instIsCombined } fro
 import { cardNameContains } from "./targetFilter"
 import { entryActive } from "./effectStop"
 import { matchesFamilyFilter, spiritHasKeyword } from "./keywordState"
-import { timedContentsOn } from "./constraints"
+import { timedRecordsOn } from "./constraints"
 import { ownColorSymbolsMet } from "./rensa"
 
 export type HeadingSide = "attack" | "block"
@@ -77,7 +77,8 @@ export function sideOf(event: TriggerEvent, battleRole: "attacker" | "blocker" |
 }
 
 export function headingRewritesOn(board: Board, ownerPid: PlayerId, inst: CardInstance): HeadingRewrites {
-    const timed = timedContentsOn(board, inst)
+    // BP計算（eachBpAura → headingActiveOn）からも呼ばれるため、triggerSwap を含まない記録は matchesTarget（maxBp 等）を走らせずに弾く
+    const timed = timedRecordsOn(board, inst, true, (r) => r.content.some((c) => c.type === "triggerSwap")).flatMap((r) => r.content)
     return {
         blockToAttack: timed.some((c) => c.type === "triggerSwap" && c.from === "onBlock") || blockTriggersAsAttack(board, ownerPid, inst),
         attackToBlock: timed.some((c) => c.type === "triggerSwap" && c.from === "onAttack") || attackTriggersAsBlock(board, ownerPid, inst, false),

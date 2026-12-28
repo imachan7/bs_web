@@ -54,6 +54,12 @@ export type UsedMagicDestAction =
           magicUseId?: Runtime<string>
       }
     | {
+          // F50-16（BS50-RV013）：使用中のこのマジック自身をゲームから除外する（公開ゾーン excludedCards へ）
+          type: "redirectUsedMagic"
+          to: "excluded"
+          magicUseId?: Runtime<string>
+      }
+    | {
           type: "redirectUsedMagic"
           to: "summonFree"
           includeFieldPlaced?: true
