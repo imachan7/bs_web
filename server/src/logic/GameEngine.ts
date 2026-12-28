@@ -1,5 +1,4 @@
 // 召喚/アタック等のアクション実行とイベント発火の統括
-import { takeCoresFromGrandwalker } from "./grandwalker/cores"
 import { reviveConfirmSource } from "./revivePrompt"
 import { nexusInstances } from "../../../shared/rules/grandwalker"
 import { findCombatant } from "../../../shared/rules/tenshin"
@@ -189,6 +188,7 @@ import { attackStepEndBlockedByEffect } from "../../../shared/rules/attackStepGa
 import { doActivateAbility } from "./activateAbility"
 import { applyAttackDiscardToll, askAttackDiscardIfNeeded } from "./attackDiscardToll"
 import { checkBraveHostAsk, placeSummonedOnField } from "./summonPlacement"
+import { takeCoresFromGrandwalker } from "./grandwalker/cores"
 
 // 指定アタックのブロック確定（TIMING_CHART §1.10。2026-11-10 ユーザー確認）。
 // アタック時効果と【バースト】の解決がすべて終わった時点で、指定先が有効ならフラッシュ①を行わずブロック宣言へ移る。
