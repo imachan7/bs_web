@@ -216,9 +216,11 @@ console.log("=== ブレイヴ召喚の合体選択：合体先を選ぶと合体
         act(s, "p1", { type: "resolveChoice", instanceId: hostInst.instanceId }) === null,
         "合体先を選べる",
     )
+    // 直接合体でも置くコアを選ぶ（0個から。Q21005・#2358）。先頭のコア0個で答える
+    assert(answerCoreLevel(s, "p1"), "直接合体でも置くコアの選択待ちが立つ")
     const combined = s.players.p1.field.combinedBraves.find((b) => b.cardId === combineBraveId)
     assert(combined !== undefined, "合体した状態のブレイヴがcombinedBravesに入る")
-    assert(combined!.cores === 0, "ダイレクトブレイヴは維持コアを置かない（合体状態のLv1は0コア）")
+    assert(combined!.cores === 0, "コア0個を選ぶと合体状態のブレイヴ上にコアは残らない")
     assert(
         (hostInst.braveRefs ?? []).some((r) => r.instanceId === combined!.instanceId),
         "ホストのbraveRefsが合体先を参照する",

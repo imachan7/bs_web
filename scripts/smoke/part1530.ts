@@ -2,6 +2,7 @@
 // 召喚するカードの選択とブレイヴの合体先選択を聞く。BRAVE.md §12.6）
 import {
     act,
+    answerCoreLevel,
     assert,
     createGame,
     createInstance,
@@ -58,6 +59,7 @@ console.log("=== 1. 召喚するカードと合体先を選んで合体召喚で
         "ブレイヴの合体先選択が出て、クワガスレイヤーが候補になる",
     )
     act(s, "p1", { type: "resolveChoice", instanceId: kuwagaId })
+    answerCoreLevel(s, "p1") // 直接合体でも置くコアを選ぶ（#2358）
     assert(
         s.players.p1.field.combinedBraves.some((b) => b.cardId === NANAFUSHI),
         "テッポウナナフシが合体状態で召喚される",

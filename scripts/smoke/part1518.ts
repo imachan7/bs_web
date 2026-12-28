@@ -1,5 +1,6 @@
 // smoke パート1518（BSC20_24 u33：BSC23-042〜047・N11 手札のカード自身のキーワード反応召喚・F44 同じチーム軸）
 import {
+    answerCoreLevel,
     assert,
     createGame,
     createInstance,
@@ -103,6 +104,7 @@ console.log("=== 1. N11（BSC23-043-1）動く：自分のオンステージで�
     handleAction(s, "p1", { type: "resolveChoice", option: s.pendingChoice!.options![0]! })
     assert(s.pendingChoice?.kind === "target" && s.pendingChoice.candidates.includes(host.instanceId), "1枚目の合体先選択が出た")
     handleAction(s, "p1", { type: "resolveChoice", instanceId: host.instanceId })
+    answerCoreLevel(s, "p1") // 直接合体でも置くコアを選ぶ（#2358）
 
     // 2枚目の星華のかんざし確認 → 召喚する → 単体（合体しない）→ 置くコア選択
     assert(s.pendingChoice?.handFreeSummon?.cardId === KANZASHI, "2枚目の星華のかんざし確認が出た")

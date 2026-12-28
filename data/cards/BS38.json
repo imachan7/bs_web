@@ -8961,6 +8961,7 @@
                     "type": "placeCores",
                     "from": "void",
                     "to": "spirit",
+                    "spread": true,
                     "count": 1,
                     "countCounter": "boundCount"
                   }
@@ -9933,6 +9934,7 @@
               "type": "placeCores",
               "from": "void",
               "to": "spirit",
+              "spread": true,
               "count": 1,
               "countCounter": "lastMoved"
             }
