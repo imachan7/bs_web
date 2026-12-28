@@ -41,7 +41,8 @@ function fieldInsts(v: GameView): Inst[] {
 function reservePool(v: GameView, pay?: PayingState): number {
     const p = v.players[v.you]
     const base = p.reserve - (p.soulCore?.zone === "reserve" ? 1 : 0)
-    return pay ? base + payingPreludeReturnedCores(v, pay).normal : base
+    // 状態が壊れてリザーブが負でも支払い表示が -1 から始まらないよう下限で止める（#2399）
+    return Math.max(0, pay ? base + payingPreludeReturnedCores(v, pay).normal : base)
 }
 
 // ブロックの fieldCoreToTrash 分はリザーブで払えないので、①でリザーブ（＋リザーブの[ソウルコア]）から取れるのは

@@ -322,6 +322,30 @@ export function log(state: GameState, message: string): void {
     state.log.push(message)
 }
 
+// コア数の不変条件（#2399）: リザーブ等が負になったら、どの操作で割ったか分かる形でログに残し、
+// 0に戻して対戦を続けられるようにする（負のまま残ると支払い表示まで壊れる）。
+// 本来は割る経路自体を直すのが正で、これは最後の網。割れたら console.error にも出す
+export function clampNegativeCores(state: GameState, actionType: string): void {
+    for (const pid of ["p1", "p2"] as const) {
+        const p = state.players[pid]
+        const zones: [string, "reserve" | "trashCores" | "life"][] = [["リザーブ", "reserve"], ["トラッシュのコア", "trashCores"], ["ライフ", "life"]]
+        for (const [name, key] of zones) {
+            if (p[key] < 0) {
+                console.error(`[core-invariant] ${pid}の${name}が${p[key]}になった（操作: ${actionType}）`)
+                log(state, `（不具合の記録）${p.name}の${name}が${p[key]}になったため0に戻しました。直前の操作は「${actionType}」です。`)
+                p[key] = 0
+            }
+        }
+        for (const inst of [...p.field.spirits, ...p.field.ultimates, ...nexusInstances(p), ...p.field.combinedBraves]) {
+            if (inst.cores < 0) {
+                console.error(`[core-invariant] ${pid}の${inst.cardId}のコアが${inst.cores}になった（操作: ${actionType}）`)
+                log(state, `（不具合の記録）${getCard(inst.cardId).name}のコアが${inst.cores}になったため0に戻しました。直前の操作は「${actionType}」です。`)
+                inst.cores = 0
+            }
+        }
+    }
+}
+
 // ── 中断と再開（docs/design/RESUME_STACK.md）──────────────────────────────
 // 中断を開始する。**pendingChoice を立てる箇所はすべてここを通す**。
 // ここが唯一の入口であることで、再開スタックの挿入境界（resumeInsertAt）のリセットを

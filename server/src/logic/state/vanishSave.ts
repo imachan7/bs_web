@@ -12,6 +12,7 @@ import { fireFieldEventTriggers } from "../fieldEventTriggers"
 import { fireLifeLostTriggers } from "../lifeReducedTriggers"
 import { canPayLife, lifeCostQuery, recordLifeLoss, settleLifeZero } from "../lifeGate"
 import { takeLifeCores } from "../lifeCores"
+import { normalReserveOf } from "../soulCore"
 
 type VanishSaveEffect = Extract<EffectDef, { kind: "vanishSaveByPay" }>
 
@@ -24,7 +25,7 @@ function findVanishSaveEffect(state: GameState, ownerPid: PlayerId, inst: CardIn
             if (srcType === "ultimate" && effect.payLifeOne !== true) continue
             if (!entryActive(state, ownerPid, source, effect, level)) continue
             if (!matchesTarget(state, ownerPid, inst, effect.filter as unknown as ResolvedTargetFilter, source.instanceId)) continue
-            const payable = effect.payLifeOne === true ? deficit <= 1 && state.players[ownerPid].life > 0 && canPayLife(state, lifeCostQuery(ownerPid, 1, inst)) : state.players[ownerPid].reserve >= deficit
+            const payable = effect.payLifeOne === true ? deficit <= 1 && state.players[ownerPid].life > 0 && canPayLife(state, lifeCostQuery(ownerPid, 1, inst)) : normalReserveOf(state.players[ownerPid]) >= deficit // [ソウルコア]は明示指定でだけ動く（#2399）
             if (payable) return effect
         }
     }
@@ -69,7 +70,7 @@ export function vanishSaveFor(
         const soulFromLife = typeof answer === "object" && answer.soulFromLife === true
         // 0＝消滅。不足分に満たない数でも維持コアに届かないので消滅
         if (count < deficit) return false
-        placeAndRemain(state, ownerPid, inst, effect, effect.payLifeOne === true ? 1 : Math.min(count, state.players[ownerPid].reserve), soulFromLife)
+        placeAndRemain(state, ownerPid, inst, effect, effect.payLifeOne === true ? 1 : Math.min(count, normalReserveOf(state.players[ownerPid])), soulFromLife)
         return true
     }
     // 非対話（テスト・自動解決）は置けるなら不足分だけ置いて残す

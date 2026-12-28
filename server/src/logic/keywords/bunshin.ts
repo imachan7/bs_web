@@ -11,7 +11,7 @@ import { entryActive } from "../../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../../shared/coverage"
 import { recordTimed, requestChoice, resolveAction } from "../EffectModules"
 import { destroySpirit } from "../removal"
-import { wouldDeplete } from "../soulCore"
+import { normalReserveOf, wouldDeplete } from "../soulCore"
 import { fireFieldEventTriggers } from "../fieldEventTriggers"
 import { leaveField, removeFromField } from "../leaveField"
 import { onDeckRemoveTop } from "../zones/deckFaceUp"
@@ -55,7 +55,7 @@ const bunshinHandler: ActionHandler<"bunshin"> = (ctx, action) => {
             ? replaced
                 ? Math.min(action.max, player.deck.length, availableReplacedLifeCores(state, owner, self, ctx.srcType))
                 : Math.min(action.max, player.deck.length)
-            : Math.min(action.max, player.deck.length, player.reserve)
+            : Math.min(action.max, player.deck.length, normalReserveOf(player)) // [ソウルコア]は明示指定でだけ動く（#2399）
         if (cap <= 0) {
             log(state, `${sourceName}：【分身】で置けるカードがなかった。`)
             return
