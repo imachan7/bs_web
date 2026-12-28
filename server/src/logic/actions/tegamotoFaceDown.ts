@@ -99,3 +99,62 @@ export function resolveExcludeTegamotoOrFaceDown(
         log(state, `${sourceName}：${player.name}の${isFaceUp ? "手元" : "裏向きの手元"}の${getCard(cardId).name}をゲームから除外した。`)
     }
 }
+
+// 裏向きの手元カードだけをゲームから除外する（BS49-CP01-2）。
+// 持ち主自身が選ぶときは中身を見て選べる（optionCards に裏向き注記を付け、相手視点の GameView ではマスクされる）。
+// 相手が選ぶときは中身を出さずランダムに1枚選ぶ。ログには除外後に表になったカード名だけを出す
+export function resolveExcludeTegamotoFaceDownOnly(
+    state: GameState,
+    owner: PlayerId,
+    self: CardInstance | null,
+    action: MoveCardsOtherAction,
+    chosenOption: string | undefined,
+    sourceName: string,
+    recordMoved: (state: GameState, ids: string[]) => void,
+): void {
+    const zonePid = action.side === "opponent" ? opponentOf(owner) : owner
+    const player = state.players[zonePid]
+    const immune = tegamotoImmuneFor(state, zonePid, owner, { kind: "card", faceDown: true })
+    if (immune || player.tegamotoFaceDown.length === 0) {
+        recordMoved(state, [])
+        log(state, `${sourceName}：${player.name}の裏向きの手元に除外できるカードがなかった。`)
+        return
+    }
+    const selfChoose = zonePid === owner
+    const options = selfChoose
+        ? player.tegamotoFaceDown.map((id, i) => `${i + 1}. ${getCard(id).name}（裏向きの手元）`)
+        : [FACE_DOWN_OPTION]
+    if (chosenOption === undefined && state.interactiveTargets) {
+        suspend(state, {
+            pid: owner,
+            kind: "option",
+            prompt: `${sourceName}：ゲームから除外する裏向きの手元カードを選んでください`,
+            candidates: [],
+            options,
+            optionCards: selfChoose
+                ? player.tegamotoFaceDown.map((id) => ({ cardId: id, zone: "tegamoto" as const, note: "裏向き" }))
+                : [null],
+            optional: action.optional === true || action.upTo === true,
+            action,
+            selfInstanceId: self ? self.instanceId : null,
+        })
+        return
+    }
+    let cardId: string | undefined
+    if (selfChoose) {
+        const at = chosenOption !== undefined ? options.indexOf(chosenOption) : player.tegamotoFaceDown.length - 1
+        cardId = at >= 0 && at < player.tegamotoFaceDown.length ? player.tegamotoFaceDown.splice(at, 1)[0] : undefined
+    } else {
+        cardId = takeFaceDownTegamotoCard(state, zonePid, owner, owner)
+    }
+    if (cardId === undefined) {
+        recordMoved(state, [])
+        log(state, `${sourceName}：${player.name}の裏向きの手元に除外できるカードがなかった。`)
+        return
+    }
+    const res = commitTegamotoDiscardOrExclude(state, zonePid, owner, "excluded", [{ cardId, faceDown: true }], sourceName)
+    recordMoved(state, res.committed)
+    if (res.committed.length > 0) {
+        log(state, `${sourceName}：${player.name}の裏向きの手元の${getCard(cardId).name}をゲームから除外した。`)
+    }
+}
