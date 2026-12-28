@@ -61,7 +61,7 @@
                 {
                   "cardType": "nexus",
                   "nexusKind": "grandwalker",
-                  "name": "ヴィオレ魔ゐ"
+                  "nameIncludes": "ヴィオレ魔ゐ"
                 },
                 {
                   "family": "超星",
@@ -174,7 +174,7 @@
                 {
                   "cardType": "nexus",
                   "nexusKind": "grandwalker",
-                  "name": "ヴィオレ魔ゐ"
+                  "nameIncludes": "ヴィオレ魔ゐ"
                 },
                 {
                   "family": "超星",
@@ -461,7 +461,8 @@
         },
         "alsoOracle": true,
         "optional": true,
-        "then": "returnThisToHand"
+        "then": "returnThisToHand",
+        "oracleOnly": true
       },
       {
         "id": "SD51-010-e2",
