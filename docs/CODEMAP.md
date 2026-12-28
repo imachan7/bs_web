@@ -2904,13 +2904,15 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `OpenedByKeywordLabelEntry`（型）
 - `OpenedBySourceEntry`（型）
 - `OpenedByAnyDeckOpenEntry`（型）
+- `OpenedBySourceDeckOpenActionEntry`（型）
 - `OpenedByGrandwalkerSkillEntry`（型）
 - `KeywordRevealContext`（型）：キーワードを発揮した側の材料。ownerPid＝キーワードの持ち主、zonePid＝オープンしたカードの持ち主、
 - `openedByEntries`（fn）：オープンしたカードが持つ openedBy のうち、このキーワード・持ち主・チームの条件を満たすもの
 - `openedBySourceEntries`（fn）：オープンしたカードが持つ openedBy のうち、発生源のカード名（namesAs を含む）・持ち主の条件を満たすもの（BS38-002・006。Q6095・Q6105）
 - `openedByKeywordLabelEntries`（fn）：オープンしたカードが持つ openedBy のうち、キーワード効果名に指定語を含むもの（BS40-005。Q6362）
 - `openedByAnyDeckOpenEntries`（fn）：オープンしたカードが持つ openedBy のうち、お互いのどの効果でデッキからオープンされたときでも反応するもの（F-SD2。SD40-004・SD40-X03。Q16887・Q…
-- `openedByGrandwalkerSkillEntries`（fn）：自分の指定名創界神ネクサスの【神技】でデッキからオープンされたカード自身の節（G47-4・G47-6。BS47-030/032/034）
+- `openedByGrandwalkerSkillEntries`（fn）：自分の指定名創界神ネクサスの【神技】でデッキからオープンされたカード自身の節（G47-4。BS47-030/032）
+- `openedBySourceDeckOpenActionEntries`（fn）：FW1-6（BS48-065・BS47-034）：発生源絞り込みでデッキからオープンされたとき、カードを動かさずアクションだけを実行する節
 - `resolveOpenedWithLifeCrush`（fn）：F23（BS40-005。Q6362・Q6363）：効果名に指定語を含むキーワード効果でオープンされたカードの
 - `keywordRevealCost`（fn）：キーワードの条件（cost・costIn）の判定でだけ使う「扱うコスト」。無ければ undefined（印刷コストで判定する）。
 - `friendCostOverridePick`（fn）：F31-4：発生源自身の【フレンド】のコスト条件の差し替え（BSC31-019-2）。

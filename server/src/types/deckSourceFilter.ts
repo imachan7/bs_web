@@ -5,11 +5,13 @@ import type { CardType, Color, NexusKind } from "../type"
 export interface DeckEffectSourceSingleFilter {
     side: "own" | "opponent" | "any" // 「自分の〜の効果で」＝"own"（省略不可）
     color?: Color | Color[] // 発生源の現在の色（配列＝OR）
+    onlyColor?: Color // 発生源の現在の色がこの1色だけ（FW1-6・BS48-065「自分の緑1色のアルティメット」）
     cardType?: CardType | CardType[] // 発生源の種別（配列＝OR）
     nexusKind?: NexusKind // 発生源のネクサス種別（"grandwalker" 等。BS45-034）
     family?: string | string[] // 発生源の系統（配列＝OR）
     cardName?: string // 発生源のカード名（完全一致）
     grandwalkerNameIncludes?: string // 創界神ネクサスのカード名部分一致
+    grandwalkerSkillName?: string // 創界神ネクサスの【神技】限定で、カード名が完全一致（FW1-6・BS47-034・BS48-065。《神託》・【神域】は不一致）
     anyOf?: never
 }
 
@@ -19,9 +21,11 @@ export type DeckEffectSourceFilter =
           anyOf: DeckEffectSourceSingleFilter[] // いずれかの条件に一致すればよい（例：「自分の緑のスピリット/創界神ネクサス」SD47-CP01）
           side?: never
           color?: never
+          onlyColor?: never
           cardType?: never
           nexusKind?: never
           family?: never
           cardName?: never
           grandwalkerNameIncludes?: never
+          grandwalkerSkillName?: never
       }

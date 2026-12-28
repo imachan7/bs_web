@@ -1622,7 +1622,7 @@ const tegamotoNegateDecideHandler: ActionHandler<"tegamotoNegateDecide"> = (ctx,
         return
     }
     const defender = state.players[found.pid]
-    if (chosenCardIndex !== undefined && chosenCardIndex < defender.tegamoto.length && !handGainDenial(state, { pid: found.pid, from: "tegamoto", cause: "effect" })) {
+    if (chosenCardIndex !== undefined && chosenCardIndex < defender.tegamoto.length && !handGainDenial(state, { pid: found.pid, from: "tegamoto", cause: "effect", actorPid: found.pid })) {
         const [cardId] = defender.tegamoto.splice(chosenCardIndex, 1)
         if (cardId !== undefined) {
             defender.hand.push(cardId)

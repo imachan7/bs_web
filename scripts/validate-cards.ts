@@ -1065,7 +1065,7 @@ function checkFilterAxes(
                 ((obj["kind"] === "openedBy" && obj["by"] === "sourceDeckOpen") ||
                     (obj["kind"] === "onMilledFromDeck" && obj["by"] === "source"))
             if (isDeckSourceFilter && value && typeof value === "object" && !Array.isArray(value)) {
-                const validSingleKeys = new Set(["side", "color", "cardType", "family", "cardName", "grandwalkerNameIncludes", "nexusKind"])
+                const validSingleKeys = new Set(["side", "color", "onlyColor", "cardType", "family", "cardName", "grandwalkerNameIncludes", "grandwalkerSkillName", "nexusKind"])
                 const srcObj = value as Record<string, unknown>
                 if ("anyOf" in srcObj) {
                     for (const k of Object.keys(srcObj)) {
