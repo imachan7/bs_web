@@ -488,14 +488,29 @@
                 "type": "sequence",
                 "actions": [
                   {
-                    "type": "destroy",
-                    "all": true,
-                    "filter": {
-                      "kinds": [
-                        "spirit",
-                        "ultimate"
-                      ]
-                    }
+                    "type": "simultaneous",
+                    "actions": [
+                      {
+                        "type": "destroy",
+                        "all": true,
+                        "filter": {
+                          "kinds": [
+                            "spirit",
+                            "ultimate"
+                          ]
+                        }
+                      },
+                      {
+                        "type": "destroy",
+                        "all": true,
+                        "side": "own",
+                        "filter": {
+                          "kinds": [
+                            "ultimate"
+                          ]
+                        }
+                      }
+                    ]
                   },
                   {
                     "type": "destroy",

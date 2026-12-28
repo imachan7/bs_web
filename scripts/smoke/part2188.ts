@@ -169,6 +169,7 @@ for (const faceDown of [0, 4]) {
     const s = game(`2188-x02-${faceDown}`)
     const host = put(s, "p1", SHIRYU6, 1)
     const own = put(s, "p1", VANILLA, 1)
+    const ownUlt = put(s, "p1", "BS24-062", 1) // アルティメット・ダークウィッチ
     put(s, "p1", "BS01-099", 1) // 通常ネクサス
     put(s, "p2", VANILLA, 1)
     put(s, "p2", "BS01-099", 1)
@@ -186,6 +187,7 @@ for (const faceDown of [0, 4]) {
     assert(s.players.p2.field.grandwalkers.length === 1, "創界神ネクサスは破壊されない")
     assert(s.players.p1.field.spirits.some((x) => x.instanceId === own.instanceId) === (faceDown >= 4), faceDown >= 4 ? "裏向き4枚で自分のスピリットは残る" : "裏向きが足りなければ自分のスピリットも破壊")
     assert((s.players.p1.field.nexuses.length === 1) === (faceDown >= 4), faceDown >= 4 ? "自分のネクサスも残る" : "自分のネクサスも破壊")
+    assert(!s.players.p1.field.ultimates.some((x) => x.instanceId === ownUlt.instanceId), "自分のアルティメットは裏向き枚数によらず破壊される")
 }
 
 console.log("=== BS48-X02 アタック中フラッシュ：裏向き4枚除外でライフをトラッシュへ ===")
