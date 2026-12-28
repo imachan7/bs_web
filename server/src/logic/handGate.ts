@@ -33,7 +33,7 @@ export function recordEffectHandGain(state: GameState, pid: PlayerId, count: num
 // 手札にカードを加えてよいか。止めるなら理由、よいなら null。
 export function handGainDenial(
     state: GameState,
-    q: { pid: PlayerId; from: HandGainFrom; cause: "effect" | "rule"; srcColors?: Color[] | undefined; srcType?: CardType | undefined; extraSourceTypes?: readonly CardType[] | undefined },
+    q: { pid: PlayerId; from: HandGainFrom; cause: "effect" | "rule"; srcColors?: Color[] | undefined; srcType?: CardType | undefined },
 ): string | null {
     const base = sharedHandGainDenial(state, q, state.currentEffectSource)
     if (base !== null) return base
