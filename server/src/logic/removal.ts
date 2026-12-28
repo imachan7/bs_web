@@ -26,7 +26,6 @@ import { soulCoreOnInstance, moveSoulCore, wouldDeplete } from "./soulCore"
 import { instanceHasSoulCore } from "../../../shared/rules/soulCore"
 import { getAllFamilies, resolveAction } from "./EffectModules"
 import { destroyDenial, hasIndestructibleConstraint, matchesDestroyedCoresRedirect } from "./destroyGate"
-
 import { eventBurstsFrame, fireBurstsForCheck, fireEventBursts } from "./keywords/burst"
 import type { CollectedTrigger } from "./blockDeclared"
 import { COST_PAYMENT, hasPendingEffectFrames, heldEffectId, holdDerived } from "./derivedSettle"
@@ -37,6 +36,7 @@ import type { FieldEventExtraItem } from "./fieldEventTriggers"
 import type { KeywordInfo } from "../../../shared/rules"
 import { detachBravesOnLeave, flushBraveKeeps } from "./brave"
 import { destroyedVanishedDestination, placeCardsExcludedByDestroyedVanished } from "./destroyedExcluded"
+import { destroyedBySelfGoesToDeckBottom } from "./destroyedToDeckBottom"
 import { matchesPick } from "./actions/revealAction"
 import { separateBravesOverLimit } from "./braveConditionGate"
 import { settleRuleProcessing } from "./ruleProcessing"
@@ -391,10 +391,11 @@ function enterDestroyWaiting(
             ? rawTrackId
             : undefined
     const byOpponentBurst = state.currentEffectSource?.burst === true && state.currentEffectSource.pid !== ownerPid && context?.bpCompare === undefined
+    const redirectToDeckBottom = cause === "destroy" && destroyedBySelfGoesToDeckBottom(state, ownerPid, inst, destroyerPid, destroyerInstId)
     const waiting: WaitingState =
         cause === "deplete"
             ? { kind: "vanish", event: waitingEventOf(state, inst), ...((state.currentEffectSource !== undefined && state.currentEffectSource.pid !== ownerPid) || context?.vanishedByOpponent === true ? { byOpponent: true as const } : {}), ...(context?.levelAtVanish !== undefined ? { levelAtVanish: context.levelAtVanish } : {}), ...(context?.ownerAction === true ? { ownerAction: true as const } : {}), ...(context?.byAwaken === true ? { byAwaken: true as const } : {}), ...(soulCoreAtLeave ? { soulCoreAtLeave: true as const } : {}), ...(burstTrackId !== undefined ? { burstTrackId } : {}), ...(byOpponentBurst ? { byOpponentBurst: true as const } : {}) }
-            : { kind: "destroy", event: waitingEventOf(state, inst), ...(soulCoreAtLeave ? { soulCoreAtLeave: true as const } : {}), ...(burstTrackId !== undefined ? { burstTrackId } : {}), ...(byOpponentBurst ? { byOpponentBurst: true as const } : {}) }
+            : { kind: "destroy", event: waitingEventOf(state, inst), ...(soulCoreAtLeave ? { soulCoreAtLeave: true as const } : {}), ...(burstTrackId !== undefined ? { burstTrackId } : {}), ...(byOpponentBurst ? { byOpponentBurst: true as const } : {}), ...(redirectToDeckBottom ? { redirectToDeckBottom: true as const } : {}) }
     const leaveCause = leaveCauseOf(state, ownerPid, context)
     if (leaveCause !== undefined) waiting.leaveCause = leaveCause
     inst.waiting = waiting
@@ -1216,7 +1217,9 @@ export function commitPendingDestruction(
     const handRedirectByWaiting = canRedirect ? destroyOrVanishW?.redirectToHand : undefined
     const toDeckBottom =
         handRedirectByWaiting === undefined && canRedirect &&
-        ((burstInfo !== undefined && burstInfo.bp <= 0 && bp0DestroyedGoesToDeckBottom(state, ownerPid, inst)) || destroyRedirect?.kind === "toDeckBottom")
+        ((burstInfo !== undefined && burstInfo.bp <= 0 && bp0DestroyedGoesToDeckBottom(state, ownerPid, inst)) ||
+            destroyRedirect?.kind === "toDeckBottom" ||
+            (inst.waiting?.kind === "destroy" && inst.waiting.redirectToDeckBottom === true))
     const handRedirectSource =
         handRedirectByWaiting === undefined && canRedirect && !toDeckBottom && instKind(inst) !== "ultimate" && destroyOrVanishW?.firedOpponentLeaveTrigger === true
             ? ownOpponentLeaveTriggerGoesToHand(state, ownerPid)

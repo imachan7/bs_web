@@ -1241,10 +1241,10 @@ export function validateActivateAbility(
         }
     }
     const isGwHost = host.instanceId !== inst.instanceId && state.players[pid].field.grandwalkers.some((g) => g.instanceId === host.instanceId)
-    const actionSelf = isGwHost ? host : inst
-    // 「〜することで」を払えないなら起動できない（COST_MODEL §1。マジックの使用と同じ）
+    // 効果文の「このスピリット」は合体スピリット（ホスト）を指すので、pay 判定の self も doActivateAbility と同じくホストを渡す
+    const actionSelf = host
     if (effect.action.type === "pay") {
-        const payFailure = unpayablePayReason(state, pid, effect.action, getCard(actionSelf.cardId), actionSelf, true)
+        const payFailure = unpayablePayReason(state, pid, effect.action, getCard(isGwHost ? host.cardId : inst.cardId), actionSelf, true)
         if (payFailure !== null) return `${payFailure}ため、発動できません`
     }
     if (effect.action.type === "combineOwnBrave" && effect.action.hostSelf && braveCombineOntoSelfCandidates(state, pid, inst, effect.action).length === 0) {

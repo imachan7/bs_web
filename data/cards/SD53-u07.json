@@ -35,8 +35,81 @@
       }
     ],
     "braveConditionText": "MS＆コスト3以上",
-    "braveKind": "normal",
-    "effects": []
+    "braveCondition": {
+      "family": "MS",
+      "minCost": 3
+    },
+    "braveKind": "pilot",
+    "effects": [
+      {
+        "id": "SD53-008-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "draw",
+              "count": 2
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastDrawn",
+                "atLeast": 2
+              },
+              "then": {
+                "type": "sequence",
+                "actions": [
+                  {
+                    "type": "discard",
+                    "from": "hand",
+                    "side": "own",
+                    "count": 1
+                  },
+                  {
+                    "type": "moveCards",
+                    "from": "hand",
+                    "dest": "summon",
+                    "count": 1,
+                    "optional": true,
+                    "pay": {
+                      "fixed": 1
+                    },
+                    "pick": {
+                      "cardType": "spirit",
+                      "color": "blue",
+                      "family": "CB",
+                      "cost": 3
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "SD53-008-e2",
+        "kind": "constraint",
+        "levels": null,
+        "whileCombined": true,
+        "constraint": {
+          "type": "unblockableBy",
+          "opponentOnly": true,
+          "filter": {
+            "kinds": [
+              "spirit"
+            ],
+            "maxPrintedCost": 5
+          }
+        }
+      }
+    ]
   },
   {
     "cardId": "SD53-009",
@@ -74,7 +147,76 @@
       }
     ],
     "braveConditionText": "MS＆コスト3以上",
-    "braveKind": "normal",
-    "effects": []
+    "braveCondition": {
+      "family": "MS",
+      "minCost": 3
+    },
+    "braveKind": "pilot",
+    "effects": [
+      {
+        "id": "SD53-009-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "draw",
+              "count": 2
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastDrawn",
+                "atLeast": 2
+              },
+              "then": {
+                "type": "sequence",
+                "actions": [
+                  {
+                    "type": "discard",
+                    "from": "hand",
+                    "side": "own",
+                    "count": 1
+                  },
+                  {
+                    "type": "moveCards",
+                    "from": "hand",
+                    "dest": "summon",
+                    "count": 1,
+                    "optional": true,
+                    "pay": {
+                      "fixed": 1
+                    },
+                    "pick": {
+                      "cardType": "spirit",
+                      "color": "blue",
+                      "family": "CB",
+                      "cost": 3
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "SD53-009-e2",
+        "kind": "symbolAddGrant",
+        "levels": null,
+        "whileCombined": true,
+        "target": "self",
+        "color": "blue",
+        "count": 1,
+        "filter": {
+          "minLevel": 2
+        }
+      }
+    ]
   }
 ]

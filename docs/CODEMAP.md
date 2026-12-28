@@ -2341,6 +2341,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `placeCardsExcludedByDestroyedVanished`（fn）：消滅/破壊の確定でトラッシュに置かれるはずだったカードを除外置き場へ置き、
 - `onExcludedByDestroyedVanishedInternalHandler`（const）
 
+## server/src/logic/destroyedToDeckBottom.ts
+
+- `destroyedBySelfGoesToDeckBottom`（fn）：破壊待機に入る時点で、破壊した側（destroyerPid / destroyerInstId）の発生源が
+
 ## server/src/logic/effectCounters.ts
 
 - `countEffectCounter`（fn）：selfBuff / timedEffect の bp / voidCoreToSelf / draw / coreGain 共通のカウンタ集計。数える側の基準：

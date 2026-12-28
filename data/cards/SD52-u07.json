@@ -37,8 +37,60 @@
       }
     ],
     "braveConditionText": "MS＆コスト4以上",
-    "braveKind": "normal",
-    "effects": []
+    "braveCondition": {
+      "family": "MS",
+      "minCost": 4
+    },
+    "braveKind": "pilot",
+    "effects": [
+      {
+        "id": "SD52-011-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "whileCombined": true,
+        "oncePerTurn": true,
+        "optional": false,
+        "condition": {
+          "ownLifeAtMost": 3
+        },
+        "action": {
+          "type": "refresh",
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit"
+            ],
+            "color": "white"
+          }
+        }
+      },
+      {
+        "id": "SD52-011-e2",
+        "kind": "activated",
+        "timing": "flash",
+        "levels": null,
+        "whileCombined": true,
+        "condition": "selfAttacking",
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "destroy",
+            "target": "self",
+            "count": 1
+          },
+          "then": {
+            "type": "destroy",
+            "count": 1,
+            "filter": {
+              "kinds": [
+                "spirit"
+              ]
+            }
+          }
+        }
+      }
+    ]
   },
   {
     "cardId": "SD52-012",
@@ -78,7 +130,62 @@
       }
     ],
     "braveConditionText": "MS＆コスト4以上",
-    "braveKind": "normal",
-    "effects": []
+    "braveCondition": {
+      "family": "MS",
+      "minCost": 4
+    },
+    "braveKind": "pilot",
+    "effects": [
+      {
+        "id": "SD52-012-e1",
+        "kind": "globalConstraint",
+        "levels": null,
+        "whileCombined": true,
+        "constraint": {
+          "type": "destroyedBySelfToDeckBottom",
+          "whileBattling": true,
+          "targetKinds": [
+            "spirit"
+          ]
+        }
+      },
+      {
+        "id": "SD52-012-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "whileCombined": true,
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "return",
+              "to": "hand",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit"
+                ],
+                "maxCostAsSelf": true
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "last": {}
+              },
+              "then": {
+                "type": "placeCores",
+                "from": "void",
+                "to": "spirit",
+                "target": "self",
+                "count": 1
+              }
+            }
+          ]
+        }
+      }
+    ]
   }
 ]
