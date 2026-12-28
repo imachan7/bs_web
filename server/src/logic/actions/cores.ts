@@ -11,7 +11,7 @@ import { fireFieldEventTriggers } from "../fieldEventTriggers"
 import type { ActionHandler, ActionRegistry } from "./types"
 import type { CardType, CardInstance, Color, EffectAction, GameState, PlayerId, ResolvedTargetFilter } from "../../type"
 import { draw, getCard, instMinLevelCores, log, opponentOf } from "../GameState"
-import { moveSoulCore, normalCoresOn, normalReserveOf, normalTrashOf, soulCoreInclusionDecision, soulCoreOnInstance, stampSoulCorePlaced, wouldDeplete } from "../soulCore"
+import { moveSoulCore, normalCoresOn, normalReserveOf, normalTrashOf, soulCoreInclusionDecision, soulCoreInReserve, soulCoreOnInstance, stampSoulCorePlaced, wouldDeplete } from "../soulCore"
 import {
     isResisted,
     askPayToNegateIfNeeded,
@@ -76,10 +76,16 @@ function moveRichestSpiritCoresToTrash(state: GameState, pid: PlayerId, count: n
 // 実際に置けた数を返す。維持コア割れになったスピリットは消滅する（moveRichestSpiritCoresToTrash）
 export function payCoresFromFieldOrReserveToTrash(state: GameState, pid: PlayerId, count: number): number {
     const player = state.players[pid]
-    const fromReserve = Math.min(count, player.reserve)
+    // 通常コアを先に取り、足りなければ[ソウルコア]もトラッシュへ（数値だけ引くとポインタが残り、後の移動でリザーブが負になる #2399）
+    const fromReserve = Math.min(count, normalReserveOf(player))
     player.reserve -= fromReserve
     player.trashCores += fromReserve
-    return fromReserve + moveRichestSpiritCoresToTrash(state, pid, count - fromReserve)
+    let paid = fromReserve
+    if (paid < count && soulCoreInReserve(player)) {
+        moveSoulCore(player, { zone: "trash" })
+        paid += 1
+    }
+    return paid + moveRichestSpiritCoresToTrash(state, pid, count - paid)
 }
 
 // 「自分のフィールド/リザーブ」から払えるコアの総量

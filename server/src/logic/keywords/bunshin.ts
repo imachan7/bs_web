@@ -11,7 +11,7 @@ import { entryActive } from "../../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../../shared/coverage"
 import { recordTimed, requestChoice, resolveAction } from "../EffectModules"
 import { destroySpirit } from "../removal"
-import { wouldDeplete } from "../soulCore"
+import { moveSoulCore, normalReserveOf, soulCoreInReserve, wouldDeplete } from "../soulCore"
 import { fireFieldEventTriggers } from "../fieldEventTriggers"
 import { leaveField, removeFromField } from "../leaveField"
 import { onDeckRemoveTop } from "../zones/deckFaceUp"
@@ -55,7 +55,7 @@ const bunshinHandler: ActionHandler<"bunshin"> = (ctx, action) => {
             ? replaced
                 ? Math.min(action.max, player.deck.length, availableReplacedLifeCores(state, owner, self, ctx.srcType))
                 : Math.min(action.max, player.deck.length)
-            : Math.min(action.max, player.deck.length, player.reserve)
+            : Math.min(action.max, player.deck.length, player.reserve) // [ソウルコア]もスピリットに置けるコア（行けないのはボイドとライフだけ）
         if (cap <= 0) {
             log(state, `${sourceName}：【分身】で置けるカードがなかった。`)
             return
@@ -123,7 +123,11 @@ const bunshinHandler: ActionHandler<"bunshin"> = (ctx, action) => {
             const taken = takeReplacedVoidCores(state, owner, self, ctx.srcType, n, "instance", inst.instanceId, includeSoulThis)
             lifeTaken += taken
         } else if (!fromVoid) {
-            player.reserve -= n
+            // 通常コアを先に置き、足りない分だけ[ソウルコア]をその分身へ（数値だけ引くと所在が残り、後の移動でリザーブが負になる #2399）
+            const normal = Math.min(n, normalReserveOf(player))
+            player.reserve -= normal
+            inst.cores = normal
+            if (n > normal && soulCoreInReserve(player)) moveSoulCore(player, { zone: "instance", instanceId: inst.instanceId })
         }
         placedInsts.push(inst)
         left--
