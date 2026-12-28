@@ -7,6 +7,7 @@ export type CardPick = {
     declared?: "match"
     cardType?: CardType | CardType[]
     nexusKind?: NexusKind
+    oracleFamily?: string // 「神託条件に系統：「〜」がある」。カード自身の系統（family）ではなく《神託》の〔…〕に書かれた系統を見る
     family?: FamilyFilter
     familyAll?: string[]
     familyExclude?: FamilyFilter
