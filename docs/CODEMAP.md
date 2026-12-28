@@ -3190,20 +3190,23 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/revive.ts
 
-- `reviveConfirmSource`（fn）：確認の文と、画面が効果文を出すカード。残す効果を持つカードを頭に置く（残される側の名前と効果文を出していて、
-- `wouldAskReviveConfirm`（fn）：この個体を今このコンテキストで破壊しようとしたとき、
 - `collectReviveEntries`（fn）：この破壊で成立しうる「フィールドに残る／戻る」のエントリを集める。
 - `applyReviveEntry`（fn）：集めておいた「フィールドに残る／戻る」エントリを1つだけ適用する（列から選ばれたときに呼ぶ）。
 - `destroyedCostsOf`（fn）：この破壊で【不死】の確認が出るトラッシュのカード位置を列挙する（**副作用なし**）。
 - `destroyedFamiliesOf`（fn）：破壊された個体が【不死：系統】の引き金として持つ系統の一覧（静的な系統。BS13-014 闇騎士アグラヴェイン）
-- `applyReviveConfirm`（fn）：保留していた復活の確認で「復活させる」が選ばれたときの後処理。
-- `applyReviveCostPick`（fn）：「フィールドに残る」のコストの選択（reviveCostPick）に答えたときの後処理。
-- `declineReviveConfirm`（fn）：保留していた復活の確認で「復活させない」が選ばれたときの後処理。見送っていた破壊をここで行う
 - `stayOnFieldRevived`（fn）：「残る」の後始末。reviveOnDestroy の revived:{rested} と action "remainOnFieldSelf"（破壊時効果の中で
 - `finishReviveAfterSummon`（fn）：reviveOnDestroy.cost.summonBraveFromHand / summonSpiritFromHand で召喚が完了した直後に、
 - `canPayOpponentMillCount`（fn）：pickMany の発生源が、この個体を戻す候補にできるか（revivePickMany.ts が使う。判定は破壊時の走査と同じ）
 - `payOpponentMillCount`（fn）
 - `collectPickManyEntries`（fn）
+- `tryReviveOnDestroy`（fn）：reviveOnDestroy の判定と実行。復活できたら true を返す（呼び出し側 destroySpirit はそのまま return する）。
+
+## server/src/logic/reviveConfirm.ts
+
+- `wouldAskReviveConfirm`（fn）：この個体を今このコンテキストで破壊しようとしたとき、
+- `applyReviveConfirm`（fn）：保留していた復活の確認で「復活させる」が選ばれたときの後処理。
+- `applyReviveCostPick`（fn）：「フィールドに残る」のコストの選択（reviveCostPick）に答えたときの後処理。
+- `declineReviveConfirm`（fn）：保留していた復活の確認で「復活させない」が選ばれたときの後処理。見送っていた破壊をここで行う
 
 ## server/src/logic/reviveCoreDistribute.ts
 
@@ -3249,6 +3252,15 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `askNextPickMany`（fn）：選択待ちを立てたら true（呼び出し元は destroyBatch フレームを積んで止まる）。
 - `resolveRevivePickMany`（fn）：選択待ちへの応答。選択中はエラーなら選択待ちを残し、確定したら次の発生源へ進む（無ければ破壊バッチの再開に任せる）
+
+## server/src/logic/revivePrompt.ts
+
+- `queueReviveConfirm`（fn）：「破壊される代わりに復活**できる**」の確認を保留リストへ積む。
+- `reviveConfirmSource`（fn）：確認の文と、画面が効果文を出すカード。残す効果を持つカードを頭に置く（残される側の名前と効果文を出していて、
+- `suspendReviveConfirm`（fn）：「破壊される代わりに復活**できる**」の確認を**その場で**出す（保留リストに積まない）。
+- `suspendReviveCostPick`（fn）：「フィールドに残る」のコストの「使う1体／1つ／1枚」を持ち主に選ばせる選択待ち。
+- `suspendReviveLifeSoulChoice`（fn）：ライフからコアを外すコストの[ソウルコア]選択待ち（reviveCostPick.costOptions を再利用）。
+- `suspendReviveCostOption`（fn）：alsoFromTegamoto のコストで、破棄元（手札／手元のマジック名）を選ばせる。手元は同名を1つにまとめる
 
 ## server/src/logic/reviveReturnOpponent.ts
 

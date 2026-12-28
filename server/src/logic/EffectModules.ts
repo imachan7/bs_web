@@ -1603,7 +1603,8 @@ export {
 } from "./removal"
 export { returnSpiritToHand, returnSpiritToDeckTop, returnSpiritToDeckBottom, flushBounces, fireBounceTriggers, moveReturned, markBounce } from "./bounce"
 export { attachBrave, detachBraveByEffect, detachBraveByOwnerChoice, returnCombinedBraveToHand, returnCombinedBraveToDeckBottom, destroyCombinedBrave, destroyCombinedBraves, detachBraveVoluntary, detachBravesOnLeave, flushBraveKeeps, applyBraveKeep, declineBraveKeep, pickBraveKeepOrder } from "./brave"
-export { applyReviveEntry, collectReviveEntries, fushiSummonOrConfirm, applyReviveConfirm, declineReviveConfirm } from "./revive"
+export { applyReviveEntry, collectReviveEntries, fushiSummonOrConfirm } from "./revive"
+export { applyReviveConfirm, declineReviveConfirm } from "./reviveConfirm"
 
 // ---- 継続効果の再計算・対象の選び方・【バースト】・召喚（state/continuous.ts・targeting.ts・keywords/burst.ts・summon.ts へ分割。2026-09-26）----
 // 呼び出し側を変えずに済むよう、ここから再エクスポートする
