@@ -120,6 +120,7 @@ export function resolveExcludeTegamotoFaceDownOnly(
         log(state, `${sourceName}：${player.name}の裏向きの手元に除外できるカードがなかった。`)
         return
     }
+    const need = typeof action.count === "number" ? action.count : 1
     const selfChoose = zonePid === owner
     const options = selfChoose
         ? player.tegamotoFaceDown.map((id, i) => `${i + 1}. ${getCard(id).name}（裏向きの手元）`)
@@ -153,8 +154,15 @@ export function resolveExcludeTegamotoFaceDownOnly(
         return
     }
     const res = commitTegamotoDiscardOrExclude(state, zonePid, owner, "excluded", [{ cardId, faceDown: true }], sourceName)
-    recordMoved(state, res.committed)
     if (res.committed.length > 0) {
         log(state, `${sourceName}：${player.name}の裏向きの手元の${getCard(cardId).name}をゲームから除外した。`)
     }
+    // count 2以上（BS48-019 の残す体数分・BS48-X02 の4枚）は1枚ずつ選んで繰り返す
+    if (need > 1 && res.committed.length > 0 && player.tegamotoFaceDown.length > 0) {
+        const rest: string[] = []
+        resolveExcludeTegamotoFaceDownOnly(state, owner, self, { ...action, count: need - 1 }, undefined, sourceName, (_st, ids) => rest.push(...ids))
+        recordMoved(state, [...res.committed, ...rest])
+        return
+    }
+    recordMoved(state, res.committed)
 }
