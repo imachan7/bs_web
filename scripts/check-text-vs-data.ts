@@ -143,6 +143,7 @@ function entryHasOptionalAction(e: CardEffect): boolean {
                 n.declinable === true ||
                 n.upTo === true ||
                 n.ask === true ||
+                n.thenMayReturnToHand === true ||
                 n.type === "pay" ||
                 // lifeLossDeckExcludeGuard（BSC33-056）は守り方の選択で任意確認を出し、「その後フィールドに置ける」も聞く
                 (n.type === "timedEffect" &&
@@ -342,6 +343,8 @@ const RULES: RuleDef[] = [
                 }
                 return null
             }
+            // 「〜を持つ自分のスピリットの効果で相手のライフが減ったとき」は原因を絞る ownSpiritReducedLife＋byEffectOnly（BS51-024）
+            if (/スピリットの効果で相手のライフが減ったとき/.test(sentence) && entries.some((e) => e.kind === "fieldEvent" && e.event === "ownSpiritReducedLife" && e.byEffectOnly === true)) return null
             if (oppEntries.length === 0) {
                 const first = entries[0]
                 return first ? { entryId: first.id, detail: "「相手のライフが減ったとき」なのに opponentLifeLost のエントリが無い" } : null

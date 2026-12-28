@@ -1,0 +1,246 @@
+[
+  {
+    "cardId": "BS51-013",
+    "name": "轟将龍ゴルゴノオビト",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 8,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "天渡",
+      "地竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 6,
+        "bp": 18000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "トラッシュにあるこのカードは、系統：「地竜」/「海首」を持つ自分のスピリットがアタックしたとき、手札に戻せる。\nこの効果はターンに1回しか使えない。\nLv1･Lv2･Lv3『自分のアタックステップ』\n系統：「地竜」/「海首」を持つ自分のスピリットのバトル終了時、相手のライフのコア1個を相手のリザーブに置く。\nLv2･Lv3『自分のアタックステップ』\n系統：「地竜」/「海首」を持つ自分のスピリットのバトル終了時、ターンに1回、このスピリットは回復できる。",
+    "effects": [
+      {
+        "id": "BS51-013-e1",
+        "kind": "trashReturnOnEvent",
+        "levels": null,
+        "on": {
+          "event": "ownSpiritAttack",
+          "subject": {
+            "family": [
+              "地竜",
+              "海首"
+            ]
+          }
+        },
+        "optional": true,
+        "oncePerTurn": true,
+        "onceScope": "name"
+      },
+      {
+        "id": "BS51-013-e2",
+        "kind": "fieldEvent",
+        "event": "ownSpiritBattleEnded",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "subjectFilter": {
+          "family": [
+            "地竜",
+            "海首"
+          ]
+        },
+        "action": {
+          "type": "lifeCrush",
+          "dest": "reserve",
+          "count": 1
+        }
+      },
+      {
+        "id": "BS51-013-e3",
+        "kind": "fieldEvent",
+        "event": "ownSpiritBattleEnded",
+        "levels": [
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "subjectFilter": {
+          "family": [
+            "地竜",
+            "海首"
+          ]
+        },
+        "oncePerTurn": true,
+        "optional": true,
+        "action": {
+          "type": "refresh",
+          "target": "self"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS51-015",
+    "name": "影八咫烏",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 2,
+    "reduction": [
+      "purple",
+      "yellow"
+    ],
+    "family": [
+      "魔影"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 2000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "トラッシュにあるこのカードは、相手のスピリットが消滅したとき、手札に戻せる。\nLv1･Lv2『相手のターン』\n自分のライフは、ターンごとに、相手の効果では1しか減らされない。",
+    "effects": [
+      {
+        "id": "BS51-015-e1",
+        "kind": "trashReturnOnEvent",
+        "levels": null,
+        "on": {
+          "event": "opponentSpiritVanished"
+        },
+        "optional": true
+      },
+      {
+        "id": "BS51-015-e2",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2
+        ],
+        "turn": "opponent",
+        "constraint": {
+          "type": "lifeGuard",
+          "side": "own",
+          "from": "effect",
+          "byOpponentOnly": true,
+          "max": 1,
+          "per": "turnTotal"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS51-093",
+    "name": "ディアマントチャージ",
+    "type": "magic",
+    "colors": [
+      "blue"
+    ],
+    "cost": 5,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "トラッシュにあるこのカードは、『このスピリット/アルティメットの召喚時』効果を持つ相手のスピリット/アルティメットが召喚されたとき、手札に戻せる。\nこの効果はターンに1回しか使えない。\nフラッシュ：\nブレイヴのコストを無視して、コスト4/8の相手のスピリット/アルティメット1体を破壊する。",
+    "effects": [
+      {
+        "id": "BS51-093-e1",
+        "kind": "trashReturnOnEvent",
+        "levels": null,
+        "on": {
+          "event": "opponentSummoned",
+          "subject": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ],
+            "hasTrigger": "onSummon"
+          }
+        },
+        "optional": true,
+        "oncePerTurn": true,
+        "onceScope": "name"
+      },
+      {
+        "id": "BS51-093-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ],
+            "anyOf": [
+              {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ],
+                "costIgnoringBraves": 4
+              },
+              {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ],
+                "costIgnoringBraves": 8
+              }
+            ]
+          }
+        }
+      }
+    ]
+  }
+]

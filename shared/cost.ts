@@ -126,6 +126,10 @@ function costModSum(
         // turn（ステップ不問。BS15-068要塞都市ナウマンシティーLv2：見出しが『相手のターン』のみ）
         if (effect.turn === "own" && pid !== board.turnPlayer) return 0
         if (effect.turn === "opponent" && pid === board.turnPlayer) return 0
+        // whileAttacking（F51-9・BS51-022）：発生源がアタックしている間だけ有効
+        if (effect.whileAttacking === true && (source === null || board.battle?.attackerInstanceId !== source.instanceId)) return 0
+        // Q8054：相手の手札が効果を受けない間は、手札のカードへのコスト加算を受けない（手元のカードは受ける。asSurcharge はプレイヤー対象なので除く）
+        if (!surchargeOnly && zone === "hand" && pid !== usingPid && handIgnoresBan(board, usingPid, true, pid, source !== null ? card(source.cardId).type : undefined, cardData.cardId)) return 0
         if (effect.condition && !costModAddConditionMet(board, pid, effect.condition, source)) return 0
         // beforeReduction が今回集計したい枝と一致するものだけを合計する（省略時=false は従来どおり後で足す枝）
         if ((effect.beforeReduction === true) !== beforeReduction) return 0
@@ -930,7 +934,11 @@ function costModSetConditionMet(
     } else if ("deckCount" in cond) {
         const n = deckCountOf(board.players[cond.deckCount.whose === "own" ? pid : pid === "p1" ? "p2" : "p1"])
         return (cond.deckCount.atMost === undefined || n <= cond.deckCount.atMost) && (cond.deckCount.atLeast === undefined || n >= cond.deckCount.atLeast)
-    } else if ("ownFieldMagics" in cond) return board.players[pid].field.magics.some((m) => cardMatchesSummonPick(card(m.cardId), cond.ownFieldMagics, board, pid))
+    } else if ("ownFieldMagics" in cond || "opponentFieldMagics" in cond) {
+        const targetPid: PlayerId = "ownFieldMagics" in cond ? pid : pid === "p1" ? "p2" : "p1"
+        const pick = "ownFieldMagics" in cond ? cond.ownFieldMagics : cond.opponentFieldMagics
+        return board.players[targetPid].field.magics.some((m) => cardMatchesSummonPick(card(m.cardId), pick, board, targetPid))
+    }
     const _exhaustive: never = cond
     return unknownCondition("costMod set", _exhaustive)
 }

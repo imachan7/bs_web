@@ -5,7 +5,8 @@ import { restedByKind } from "../../../../shared/rules/braveKind"
 import { nexusInstances } from "../../../../shared/rules/grandwalker"
 import { costEdge } from "../../../../shared/rules/targetFilter"
 import { placeDenial } from "../summonGate"
-import { resolveHandFreeMagicHandler, resolveHandKourinHandler, resolveMainStepStartFreeMagicHandler } from "../handFreeSummon"
+import { resolveHandKourinHandler, resolveMainStepStartFreeMagicHandler } from "../handFreeSummon"
+import { resolveHandFreeMagicHandler } from "../summonOnOpponentAction"
 import { grantedBpDestroySwitch, KIND_SWITCH_ULTIMATE } from "../exhaustKindSwitch"
 import { targetableSpirits, targetableNexuses } from "../targeting"
 import { canBeTargeted, destroyContextOf, isDestroyWaiting, isTrashWaiting } from "../../../../shared/rules/waiting"
@@ -1815,7 +1816,7 @@ const resolveFushiSummonHandler: ActionHandler<"resolveFushiSummon"> = (ctx, act
 
 // 同じ列の手札の「〜のとき召喚できる」1枚分。置き場からカードIDで引き直す
 const resolveHandFreeSummonHandler: ActionHandler<"resolveHandFreeSummon"> = (ctx, action) => {
-    resolveHandFreeSummon(ctx.state, action.pid, action.cardId, action.pay, action.then, action.thenTargetInstanceId, action.zone, action.destroyBraveInstanceId, action.trashCardId, action.returnOpponentSpiritAsCost, action.oncePerTurnByName)
+    resolveHandFreeSummon(ctx.state, action.pid, action.cardId, action.pay, action.then, action.thenTargetInstanceId, action.zone, action.destroyBraveInstanceId, action.trashCardId, action.returnOpponentSpiritAsCost, action.oncePerTurnByName, action.summonedBy)
 }
 
 const attackEndedZoneFreeSummonInternalHandler: ActionHandler<"attackEndedZoneFreeSummonInternal"> = (ctx, action) => {

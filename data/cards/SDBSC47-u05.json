@@ -292,7 +292,7 @@
         "kind": "trashReturnOnOwnSpiritDestroyed",
         "levels": null,
         "subject": "anySpirit",
-        "byOpponentOnly": true,
+        "by": "opponent",
         "includeVanish": false,
         "oncePerTurn": true
       },

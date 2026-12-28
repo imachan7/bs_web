@@ -62,7 +62,7 @@ import { isTokenCard, setCardLookup } from "../../../shared/cardDb"
 import { checkRegulation, NO_REGULATION, setBanlists, type Regulation } from "../../../shared/rules/regulation"
 import { startCoverageIfRequested } from "./coverageRecorder"
 import { applyDeckPolicy } from "./deckPolicy"
-import { handGainDenial } from "./handGate"
+import { handGainCapRemaining, handGainDenial, recordEffectHandGain } from "./handGate"
 import { opponentHandLimitFor } from "../../../shared/rules/handGate"
 import { isOnceNameUsed, markOnceNameUsed } from "./oncePerTurn"
 // 共有ルール層（shared/）へ移設。currentLevel / countSymbols は本ファイル経由で多数 import されているため
@@ -763,7 +763,8 @@ export function resumeTriggerBatch(
             const rawCards = groups.map((g) => triggerOrderSourceCard(state, g.frames))
             const hiddenFlags = groups.map((g, i) => {
                 const first = g.frames.find((f): f is Extract<ResumeFrame, { kind: "action" }> => f.kind === "action")
-                if (first?.action.type === "resolveHandFreeSummon" && first.action.pid !== frame.askPid) return true
+                // 手札からの召喚は持ち主以外に隠す。トラッシュ／手元は公開情報なので隠さない（S10・BS51-021／BS50-011）
+                if (first?.action.type === "resolveHandFreeSummon" && first.action.pid !== frame.askPid) return first.action.zone === undefined || first.action.zone === "hand"
                 // オープン【アクセル】は宣言時点で公開されている（F47-27）。抜き済みでどのゾーンにも無いが隠さない
                 if (first?.action.type === "resolveRevealedAccel") return false
                 if (first?.action.type === "zeroCounterWindow") return true
@@ -1029,7 +1030,7 @@ export function drawActionDenied(state: GameState, owner: PlayerId, side: "own" 
 // すべてのドロー（効果によるドロー）をここで一律に無効化する（draw 等の共通経路）
 // nth（2026-11-20）：デッキの上から nth 枚目を引く（上の nth-1 枚は残す）。デッキが nth 枚未満なら引かない
 // fromBottom（BSC28-001・013）：デッキの下から引く（ドロー制限・誘発は共通経路を通す）
-export function draw(state: GameState, pid: PlayerId, count: number, fromDrawStep?: boolean, nth?: number, burstForbiddenFor?: PlayerId, sourceType?: CardType, extraSourceTypes?: readonly CardType[], fromBottom?: boolean): void {
+export function draw(state: GameState, pid: PlayerId, count: number, fromDrawStep?: boolean, nth?: number, burstForbiddenFor?: PlayerId | (() => PlayerId | undefined), sourceType?: CardType, extraSourceTypes?: readonly CardType[], fromBottom?: boolean): void {
     const denied = drawDenial(state, pid, fromDrawStep === true, state.currentEffectSource?.colors, sourceType ?? state.currentEffectSource?.type)
     if (denied !== null) {
         log(state, `${state.players[pid].name}は、${denied}ため、ドローしなかった。`)
@@ -1049,6 +1050,22 @@ export function draw(state: GameState, pid: PlayerId, count: number, fromDrawSte
                 return
             }
             count = Math.min(count, cap - drawnBefore)
+        }
+    }
+    if (!fromDrawStep) {
+        const handCapRem = handGainCapRemaining(state, {
+            pid,
+            from: "deck",
+            cause: "effect",
+            srcType: sourceType ?? state.currentEffectSource?.type,
+            extraSourceTypes,
+        })
+        if (handCapRem !== undefined) {
+            if (handCapRem <= 0) {
+                log(state, `${state.players[pid].name}は、1つの効果で手札を増やせる枚数の上限に達しているため、ドローしなかった。`)
+                return
+            }
+            count = Math.min(count, handCapRem)
         }
     }
     const player = state.players[pid]
@@ -1087,7 +1104,10 @@ export function draw(state: GameState, pid: PlayerId, count: number, fromDrawSte
         const byEffect = (state.effectDrawnByUse ??= { drawnByEffect: {} }).drawnByEffect
         byEffect[effectId] = { ...byEffect[effectId], [pid]: drawnBefore + count }
     }
-    if (!fromDrawStep) recordEffectDraw(state, pid, count)
+    if (!fromDrawStep) {
+        recordEffectHandGain(state, pid, count)
+        recordEffectDraw(state, pid, count)
+    }
     log(state, `${player.name}は${count}枚ドローした。`)
     emitEvent(state, { type: "draw", pid, count })
     // フィールドイベント誘発「相手がドローしたとき」：ドローしたpidの相手側（opponentOf(pid)）の
@@ -1122,7 +1142,8 @@ export function draw(state: GameState, pid: PlayerId, count: number, fromDrawSte
         )
     }
     // フィールドイベント誘発「相手の手札にカードが加えられたとき」（犬人マードック／英雄の喪失）
-    notifyHandGained(state, pid, count, undefined, burstForbiddenFor)
+    const resolvedBurstForbiddenFor = typeof burstForbiddenFor === "function" ? burstForbiddenFor() : burstForbiddenFor
+    notifyHandGained(state, pid, count, undefined, resolvedBurstForbiddenFor)
 }
 
 // コア数のみによる素のレベル判定（levelAsContinuous / levelOverrideThisTurn による上書きは無視する）。
@@ -1564,6 +1585,7 @@ export function viewFor(state: GameState, viewer: Viewer): GameView {
         turn: state.turn,
         turnPlayer: state.turnPlayer,
         phase: state.phase,
+        ...(state.attackStepSeq !== undefined ? { attackStepSeq: state.attackStepSeq } : {}),
         priorityPlayer: state.priorityPlayer,
         isFlashTiming: state.isFlashTiming,
         battle: state.battle ? { ...state.battle } : null,

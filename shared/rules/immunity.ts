@@ -168,6 +168,8 @@ function hasImmunityAgainst(
                 if (effect.phaseTurn.turn === "own" && ownerPid !== board.turnPlayer) continue
                 if (effect.phaseTurn.turn === "opponent" && ownerPid === board.turnPlayer) continue
             }
+            if (effect.turn === "own" && ownerPid !== board.turnPlayer) continue
+            if (effect.turn === "opponent" && ownerPid === board.turnPlayer) continue
             // target:"self"＝**発生源自身だけ**（「このスピリットは〜受けない」。SD01-005 タルタルガー）。
             // whileCombined のブレイヴでは「このスピリット/アルティメット」＝合体先ホストに寄せる（BS30-055-3）
             if (effect.target === "self") {

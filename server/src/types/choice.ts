@@ -38,6 +38,7 @@ export type HandFreeSummonInfo = {
     returnCostPaid?: true
     oncePerEvent?: true
     oncePerTurnByName?: true // 同名カードにつきターンに1回（CB07-051・FCB07-12）
+    summonedBy?: string // 召喚した個体の summonedBy に記録する値（「このスピリットの効果で召喚していたとき」の区別。BS51-021-2）
     // 同じ出来事で候補すべてを順に提示する（ライフ減少時の手札無償召喚。BSC24-003-1）。
     // 召喚できても辞退しても残り候補へ進む（辞退は declineHandFreeSummon、召喚後は applyHandFreeSummon が続ける）
     summonAllCandidates?: true
@@ -1019,7 +1020,7 @@ export type ResumeFrame =
     | {
           // 戻す待機のカードを移した後の通知（バーストとしてセットした）の続き。移動はすでに済んでいる
           kind: "bounceFlush"
-          moved: { pid: PlayerId; inst: CardInstance; to: "hand" | "deckTop" | "deckBottom" | "burst" | "tegamoto" | "excluded"; byOpponent?: true }[]
+          moved: { pid: PlayerId; inst: CardInstance; to: "hand" | "deckTop" | "deckBottom" | "burst" | "tegamoto" | "excluded"; byOpponent?: true; suppressLeaveEffects?: true }[]
           index: number
       }
     | {

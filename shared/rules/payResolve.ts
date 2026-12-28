@@ -61,7 +61,7 @@ import {
 } from "./coreGate"
 import { entryActive } from "./effectStop"
 import { filterHasRecordAxis, normalizeFilterForPay, SELF_REQUIRED } from "./filterNormalize"
-import { handGainDenial, ownHandDiscardModFor } from "./handGate"
+import { handGainCapFor, handGainDenial, ownHandDiscardModFor } from "./handGate"
 import { handCardSelfImmune, handImmuneFor } from "./handImmunity"
 import { cardSelfImmuneInZone } from "./cardSelfImmunity"
 import { bofuCountFor } from "./keywordState"
@@ -1066,6 +1066,9 @@ export function canPayResolveShared(
             const count =
                 action.countCounter !== undefined ? countedAmountShared(board, owner, self, action.count ?? 1, action.countCounter, ctx) : action.count
             const drawer = action.side === "opponent" ? opponentOf(owner) : owner
+            if (handGainDenial(board, { pid: drawer, from: "deck", cause: "effect", srcColors, srcType }, ctx?.effectSource) !== null) return false
+            const cap = handGainCapFor(board, { pid: drawer, from: "deck", cause: "effect", srcType }, ctx?.effectSource)
+            if (cap !== undefined && !action.upTo && cap < count) return false
             return count >= 1 && deckCountOf(board.players[drawer]) >= count
         }
         case "revealOpen":

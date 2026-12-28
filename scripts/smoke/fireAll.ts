@@ -1402,6 +1402,8 @@ function readImmunityGrantEffects(s: GameState, card: CardData, selfInst: Return
         if (e.phaseTurn) {
             s.turnPlayer = e.phaseTurn.turn === "opponent" ? "p2" : "p1"
             s.phase = e.phaseTurn.phase
+        } else if (e.turn) {
+            s.turnPlayer = e.turn === "opponent" ? "p2" : "p1"
         }
         if (selfInst && e.condition && "selfRested" in e.condition) selfInst.isRested = e.condition.selfRested
         if (e.target === "ownAll" && e.kinds?.includes("ultimate") && !e.kinds.includes("spirit") && p1.field.ultimates.length === 0) {

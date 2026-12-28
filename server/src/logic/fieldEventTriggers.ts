@@ -8,7 +8,8 @@ import { unknownCondition } from "../../../shared/unknownCondition"
 import { noSummonTriggerByCost } from "../../../shared/rules/constraints"
 import { matchesOwnHeavyArmorColor } from "../../../shared/rules/armor"
 import { checkSummonEffectLifeToll } from "./lifeToll"
-import { lifeReducedHandItems, opponentKourinEffectResolvedHandItems, ownNexusDeployedHandItems } from "./handFreeSummon"
+import { lifeReducedHandItems, ownNexusDeployedHandItems } from "./handFreeSummon"
+import { opponentKourinEffectResolvedHandItems, ownBurstDiscardedHandItems } from "./summonOnOpponentAction"
 import { anyChangeResolvedHandItems } from "./changeFreeSummon"
 import { handDiscardedOpponentEffectItems } from "./handDiscardedAction"
 import { notifyCardsPutToTrashByEffect } from "./zones/putToTrash"
@@ -319,6 +320,10 @@ export function fireFieldEventTriggers(
         // event: "ownSpiritReturned" 限定：戻した効果の発生源の種別
         returnSourceType?: CardType
         returnExtraSourceTypes?: CardType[]
+        // F49-16（BS49-RV004）：return.suppressLeaveEffects で戻る個体自身（合体ブレイヴ含む）の誘発を止める
+        suppressSelfInstanceId?: string
+        // F49-18（BS49-046）：opponentSpiritReturned で戻った相手スピリットごとの行き先とブロック中だったか
+        returnedTargets?: { to: "hand" | "deck"; whileBlocking: boolean }[]
         // 同上：その効果を発揮したスピリットのインスタンスID（byOpponentSpiritEffectOnly 指定時の対象決定に使う。BS10-012/BS10-014）。
         // event: "ownSpiritSummoned" 限定：**召喚されたスピリット自身**のインスタンスID（summonedSpiritAsTarget が読む。BS13-053モクバオー）
         sourceInstanceId?: string
@@ -350,7 +355,7 @@ export function fireFieldEventTriggers(
         summonedBy?: string | undefined
         // event: "ownSpiritDestroyed" 限定：消滅（維持コア割れ）で、その原因が相手の効果だったか（byOpponentVanishOnly の判定に使う。26RBS02-079）
         vanishedByOpponent?: boolean
-        // event: "ownSpiritDestroyed" 限定：相手の効果で手札・デッキに戻るときの発火か（alsoOnReturnByOpponent 指定のエントリだけが拾う。BS41-074-1・RV003-3）
+        // event: "ownSpiritDestroyed" 限定：相手の効果で手札・手元・デッキに戻る／除外されるときの発火か（alsoOnReturnByOpponent 指定のエントリだけが拾う。BS41-074-1・RV003-3・BS51-020 Q8051）
         returnedByOpponent?: boolean
         // 同上：戻しの出来事 ID（同時に2体以上戻っても1回だけ発揮するための groupOnce 鍵に使う）
         returnEvent?: string
@@ -493,6 +498,14 @@ export function fireFieldEventTriggers(
         const leftFieldSource = !baseSources.some((b) => b.instanceId === inst.instanceId)
         // 待機状態のカードは、場を離れることに関係する誘発しか発揮できない（PENDING_STATE.md §3 P4。part699 R6）
         if (!canFireWhileWaiting(inst, event)) continue
+        // F49-16（BS49-RV004）：suppressLeaveEffects で戻る個体自身（合体中ブレイヴ含む）の誘発は発揮させない
+        if (
+            eventInfo?.suppressSelfInstanceId !== undefined &&
+            (inst.instanceId === eventInfo.suppressSelfInstanceId ||
+                (inst.braveCombined === true && hostsOf(player, inst).some((h) => h.instanceId === eventInfo.suppressSelfInstanceId)))
+        ) {
+            continue
+        }
         const card = getCard(inst.cardId)
         // 消滅待機の個体は、取り除き直前のLvでエントリの発揮判定をする（PENDING_STATE §1「消滅の待機は直前のLvで解決する」）
         const waitLevel = inst.waiting?.kind === "vanish" ? inst.waiting.levelAtVanish : undefined
@@ -650,16 +663,29 @@ export function fireFieldEventTriggers(
             }
             if (effect.event === "opponentSpiritReturned") {
                 if (effect.source.kind === "self") {
+                    if (eventInfo?.byOwnEffect !== true) continue
                     const causeId = eventInfo?.sourceInstanceId
                     if (causeId === undefined) continue
                     const host = inst.braveCombined === true ? (hostsOf(player, inst)[0] ?? inst) : inst
                     const ownEffectIds = new Set([host.instanceId, ...bravesOf(player, host).map((b) => b.instanceId)])
                     if (!ownEffectIds.has(causeId)) continue
                 } else if (effect.source.kind === "ownSpirit") {
+                    if (eventInfo?.byOwnEffect !== true) continue
                     if (!effectSourceTypeMatches(["spirit"], eventInfo?.returnSourceType, eventInfo?.returnExtraSourceTypes)) continue
+                } else if (effect.source.kind === "any") {
+                    // 発生源を問わない（相手自身の効果で戻っても当たる。F49-18・BS49-046・Q7813）
                 } else {
                     unknownCondition("fieldEventTriggers.opponentSpiritReturned.source", effect.source)
                     continue
+                }
+                if (effect.to !== undefined || effect.whileBlocking === true) {
+                    const targets = eventInfo?.returnedTargets ?? []
+                    const matched = targets.some(
+                        (t) =>
+                            (effect.to === undefined || t.to === effect.to) &&
+                            (effect.whileBlocking !== true || t.whileBlocking),
+                    )
+                    if (!matched) continue
                 }
             }
             if (effect.byOwnEffectOnly && eventInfo?.byOwnEffect !== true) continue
@@ -1139,7 +1165,9 @@ export function fireFieldEventTriggers(
               ? [...(extraItems ?? []), ...opponentKourinEffectResolvedHandItems(state, pid)]
               : event === "anyChangeResolved"
                 ? [...(extraItems ?? []), ...anyChangeResolvedHandItems(state, pid)]
-                : (extraItems ?? [])
+                : event === "ownBurstDiscardedByOpponent"
+                  ? [...(extraItems ?? []), ...ownBurstDiscardedHandItems(state, pid, eventInfo?.discardedCardIds ?? [])]
+                  : (extraItems ?? [])
     // 「ゲーム中に1回」（oncePerGameByName）の枠は、解決に入れるこの入口1か所で取る。
     // 使用済みの同名は入れない（同名2体が同時に集まっても2体目は入らない）。
     // 不発・発動確認の断り・後で飛ばされても戻さない（triggered の entryFrame が

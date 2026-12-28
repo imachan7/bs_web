@@ -49,6 +49,7 @@ export type IfCond =
     | { ownCardsOnlyColor: { zones: ("field" | "tegamoto" | "trash")[]; color: Color; atLeast: number }; keyword?: "yamiOugiJigoku" | "yamiOugiTengoku" } // 【闇奥義・地獄/天獄】の枝条件（BS47-X05-2）。keyword は効果エントリの keyword で、BS44-053 の条件無視が効く範囲をこの枝だけに限る
     | { ownAllHaveTeam: string }
     | { ownAllHaveFamily: string }
+    | { ownAllBattlersHaveFamily: string } // F50-17（BS50-063）：自分のスピリット/アルティメットすべてが指定系統を持つ（ネクサスは数えない）
     | { ownFieldSymbolsOnly: SymbolMark[] } // 自分のフィールドに指定マークのシンボルしかない（0個は不成立。BS46-058-2）
     | { ownTeamAtLeast: { team: string; count: number; restedOnly?: true } }
     | { ownFamilyNameKindsAtLeast: { family: string; count: number } }

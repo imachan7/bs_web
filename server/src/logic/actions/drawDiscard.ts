@@ -16,8 +16,9 @@ import { tryFreeSummonOnHandDiscard, bothSidesPids, countEffectCounter, drawDoub
 import { exhaustNexus } from "../state/exhaust"
 import { cardIsType, effectSourceTypeMatches, KEYWORDS, canDiscardHand, instanceSymbolCount, ownBurstDiscardBlocked, hasKeyword, isMagicCard } from "../../../../shared/rules"
 import { countedAmount } from "../counted"
-import { handGainDenial } from "../handGate"
+import { handGainCapRemaining, handGainDenial } from "../handGate"
 import { recordDrawn, recordMoved } from "../record"
+import { ifCondMet } from "../ifCond"
 import { notifyCardsPutToTrashByEffect } from "../zones/putToTrash"
 
 // ownHandDiscardMod（BS28-071-2 海帝国の秘宝）：持ち主の手札を破棄する枚数の増減。
@@ -77,7 +78,8 @@ const drawHandler: ActionHandler<"draw"> = (ctx, action) => {
         }
         // upTo：0〜count の好きな枚数を選んで引く（P17-EXG01。revealAction の任意枚数選択と同じ option 形式）
         if (action.upTo === true && action.drawDoublePaid === undefined) {
-            const max = Math.min(count, state.players[drawer].deck.length)
+            const handCapRem = handGainCapRemaining(state, { pid: drawer, from: "deck", cause: "effect", srcType })
+            const max = Math.min(count, state.players[drawer].deck.length, handCapRem ?? Infinity)
             if (max <= 0) {
                 log(state, `${sourceName}：ドローできるカードがないためドローしなかった。`)
                 recordDrawn(state, 0)
@@ -145,7 +147,12 @@ const drawHandler: ActionHandler<"draw"> = (ctx, action) => {
         }
         // side:"both"指定時は自分→相手の順で両者が引く（BS03巨猫ブリンクス：お互いドロー）。
         // 封印された魔導書Lv1が働くと片側だけになる（ドローは受ける側の利得なので相手が外れる）
-        const burstForbiddenFor = ctx.suppressOpponentBurst === true ? opp : undefined
+        const burstForbiddenFor: PlayerId | (() => PlayerId | undefined) | undefined =
+            ctx.suppressOpponentBurst === true
+                ? opp
+                : ctx.suppressOpponentBurstAfterCond !== undefined
+                  ? () => (ifCondMet(ctx, ctx.suppressOpponentBurstAfterCond!) ? opp : undefined)
+                  : undefined
         const extraTypes = state.currentEffectSource?.type === srcType ? state.currentEffectSource?.extraSourceTypes : undefined
         const fromBottom = action.from === "bottom"
         const drawBonusFor = (pid: PlayerId): number =>

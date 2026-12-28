@@ -1,7 +1,7 @@
 // 効果の量のうち「置き場（手札・トラッシュ・手元・煌臨元・場のマジック）にある、絞り込みに合うカードの枚数」
 import type { CardInstance, CardPick, GameState, PlayerId } from "../type"
-import { getCard, opponentOf } from "./GameState"
-import { trashCardCostAs } from "../../../shared/cost"
+import { opponentOf } from "./GameState"
+import { countTrashCards } from "../../../shared/rules/cardPick"
 import { countFieldMagics } from "../../../shared/rules/bp"
 import { matchesPick } from "./actions/revealAction"
 
@@ -27,12 +27,10 @@ export function countZoneCards(state: GameState, owner: PlayerId, self: CardInst
         return state.players[opp].hand.filter((id) => matchesPick(id, counter.opponentHandCards, undefined, undefined, state, opp, undefined, "hand")).length
     }
     if ("opponentTrashCards" in counter) {
-        const opp = opponentOf(owner)
-        return state.players[opp].trashCards.filter((id) => matchesPick(id, counter.opponentTrashCards, trashCardCostAs(state, opp, getCard(id)), undefined, state, opp, undefined, "trash")).length
+        return countTrashCards(state, opponentOf(owner), counter.opponentTrashCards, state.currentEffectSource)
     }
     if ("ownTrashCards" in counter) {
-        // F6：トラッシュにある間のコスト置換（trashCardCostAs）でコストの絞り込みを見る
-        return player.trashCards.filter((id) => matchesPick(id, counter.ownTrashCards, trashCardCostAs(state, owner, getCard(id)), undefined, state, owner, undefined, "trash")).length
+        return countTrashCards(state, owner, counter.ownTrashCards, state.currentEffectSource)
     }
     if ("ownTegamotoCards" in counter) {
         return countTegamotoCards(state, owner, counter.ownTegamotoCards)

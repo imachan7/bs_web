@@ -42,6 +42,7 @@ import { separateBravesOverLimit } from "./braveConditionGate"
 import { settleRuleProcessing } from "./ruleProcessing"
 import { currentRecordScope, lastDestroyedFamiliesOf, recordDestroyedCount, recordDestroyedFamilies, recordDestroyedLevel, recordDestroyedSymbols, recordLeftCombined, recordLeftCost } from "./record"
 import { returnTrashOnOwnKeywordSpiritDestroyed } from "./trashReturnOnDestroyed"
+import { collectTrashReturnOnEvent } from "./trashReturnOnEvent"
 import { destroyedBunshinGoesToHand, leavesNothingBehind } from "./keywords/bunshin"
 import { handGainDenial } from "./handGate"
 import { isTokenCard } from "../../../shared/cardDb"
@@ -53,7 +54,8 @@ import { leaveField, removeFromField } from "./leaveField"
 import { collectBattleOutcomeTriggers, collectBattleOpponentLeftTriggers, collectNormalBattleOpponentLeftTriggers, collectRenjinDestroyedTriggers } from "./battleOutcomeTriggers"
 import { collectTosshinTriggers } from "./keywords/tosshin"
 import { collectDestroyWhileBlockingTriggers } from "./destroyWhileBlocking"
-import { awakenVanishHandItems, matchesLeftFieldHandCard, opponentVanishedByOwnEffectHandItems, resolveSoulCoreTrashedHandItems } from "./handFreeSummon"
+import { awakenVanishHandItems, matchesLeftFieldHandCard } from "./handFreeSummon"
+import { opponentVanishedByOwnEffectHandItems, resolveSoulCoreTrashedHandItems } from "./summonOnOpponentAction"
 export { tryFreeSummonOnHandDiscard, applyHandFreeSummon, declineHandFreeSummon, tryAttackEndedZoneFreeSummon, ownSummonedHandItems, uTriggerGuardedHandItems, deckMillHandItems, resolveHandFreeSummon, resolveAttackEndedZoneFreeSummonInternal } from "./handFreeSummon"
 import type { BattleWinner } from "./battleOutcomeTriggers"
 import { collectReviveEntries, destroyedCostsOf, destroyedFamiliesOf, fushiCandidates, stayOnFieldRevived } from "./revive"
@@ -608,12 +610,15 @@ function destroyExtraItems(state: GameState, entry: DestroyEntry): FieldEventExt
                 const nth = (seen[seenKey] = (seen[seenKey] ?? 0) + 1)
                 const reviveOpt = effect.reviveDestroyedIfName
                 const reviveAllOpt = effect.reviveAllDestroyedOwn
+                const reviveOneOpt = effect.reviveOneDestroyedOwn
                 const revive = cause === "destroy" && reviveOpt !== undefined && cardNameIs(inst, reviveOpt.name)
                 const thenPart =
                     revive
                         ? { then: { type: "reviveDestroyedByHandSummonInternal" as const, targetInstanceId: inst.instanceId, rested: reviveOpt.rested, sourceName: getCard(cardId).name } }
-                        : cause === "destroy" && reviveAllOpt !== undefined
-                          ? { then: { type: "reviveAllDestroyedByHandSummonInternal" as const, rested: reviveAllOpt.rested, optional: reviveAllOpt.optional, sourceName: getCard(cardId).name } }
+                        : cause === "destroy" && reviveOneOpt !== undefined
+                          ? { then: { type: "reviveOneDestroyedByHandSummonInternal" as const, filter: reviveOneOpt.filter, sourceName: getCard(cardId).name } }
+                          : cause === "destroy" && reviveAllOpt !== undefined
+                            ? { then: { type: "reviveAllDestroyedByHandSummonInternal" as const, rested: reviveAllOpt.rested, optional: reviveAllOpt.optional, sourceName: getCard(cardId).name } }
                           : effect.then !== undefined
                             ? { then: effect.then, ...(killerInstanceId !== undefined ? { thenTargetInstanceId: killerInstanceId } : {}) }
                             : {}
@@ -715,7 +720,7 @@ function returnTrashOnOwnSpiritDestroyed(
     state: GameState,
     pid: PlayerId,
     families: string[],
-    opts: { isVanish: boolean; byOpponent: boolean; subjectIsSpirit: boolean },
+    opts: { isVanish: boolean; byOpponent: boolean; byOpponentEffect: boolean; subjectIsSpirit: boolean },
 ): void {
     const player = state.players[pid]
     for (const cardId of [...player.trashCards]) {
@@ -724,7 +729,20 @@ function returnTrashOnOwnSpiritDestroyed(
         if (!e || e.kind !== "trashReturnOnOwnSpiritDestroyed") continue
         if (e.subject === "anySpirit" ? !opts.subjectIsSpirit : !families.includes(e.familyFilter)) continue
         if (opts.isVanish && !e.includeVanish) continue
-        if (e.byOpponentOnly && !opts.byOpponent) continue
+        switch (e.by) {
+            case "any":
+                break
+            case "opponent":
+                if (!opts.byOpponent) continue
+                break
+            case "opponentEffect":
+                if (!opts.byOpponentEffect) continue
+                break
+            default: {
+                const _exhaustive: never = e.by
+                throw new Error(`想定外の trashReturnOnOwnSpiritDestroyed.by: ${String(_exhaustive)}`)
+            }
+        }
         noteCoverage(e, "trashReturnOnOwnSpiritDestroyed")
         requestTrashReturn(state, pid, cardId, e.oncePerTurn ? e.id : undefined)
     }
@@ -755,6 +773,7 @@ function collectAnySpiritVanished(
             costs: instAllCosts(inst),
         }, [inst], undefined, undefined, true, items, skipVanishGuard ? true : undefined)
     }
+    collectTrashReturnOnEvent(state, { event: "opponentSpiritVanished", pid: opponentOf(ownerPid), subject: inst }, items)
 }
 
 // 手札・デッキに戻る待機の途中でコアが0個になった。行き先は変えず、「消滅したとき」だけを起こす（Q1120・Q1123）
@@ -973,10 +992,11 @@ function fireOwnSpiritDestroyed(
     }
     const vanishW = inst.waiting?.kind === "vanish" ? inst.waiting : undefined
     const isVanish = vanishW !== undefined
-    const byOpponentForTrash = isVanish
+    const byOpponentEffectForTrash = isVanish
         ? vanishW.byOpponent === true || (vanishW.coreRemoval !== undefined && vanishW.coreRemoval.actorPid !== ownerPid)
-        : byOpponentEffect || byBattle
-    returnTrashOnOwnSpiritDestroyed(state, ownerPid, grantedFamilies(state, ownerPid, inst), { isVanish, byOpponent: byOpponentForTrash, subjectIsSpirit: instKind(inst) !== "ultimate" })
+        : byOpponentEffect && !byBattle
+    const byOpponentForTrash = byOpponentEffectForTrash || (!isVanish && byBattle)
+    returnTrashOnOwnSpiritDestroyed(state, ownerPid, grantedFamilies(state, ownerPid, inst), { isVanish, byOpponent: byOpponentForTrash, byOpponentEffect: byOpponentEffectForTrash, subjectIsSpirit: instKind(inst) !== "ultimate" })
     if (!isVanishWaiting(inst)) returnTrashOnOwnKeywordSpiritDestroyed(state, ownerPid, inst, byOpponentEffect || byBattle)
 }
 
@@ -1353,7 +1373,7 @@ export function commitPendingDestruction(
     } else if (baseDest === "reserve") {
         player.reserve += inst.cores
     }
-    const leftByOpponentEffect = !toExcluded && (isVanish ? vanishedByOpponent : commitContext?.battle === undefined && commitContext?.bpCompare !== true && byOpponentEffectOf(commitContext, ownerPid)) // Q18543：相手の効果による破壊・消滅のときだけ true（バトル・自分の効果・除外は false）
+    const leftByOpponentEffect = isVanish ? vanishedByOpponent : commitContext?.battle === undefined && commitContext?.bpCompare !== true && byOpponentEffectOf(commitContext, ownerPid) // Q8051・Q8055：相手の効果による破壊・消滅（除外への振り替えを含む）のときだけ true（バトル・自分の効果は false）
     delete inst.waiting
     // 合体していたブレイヴを外す（§6.1.1）。**コアを移した後**に呼ぶ：
     // ホストのコアがリザーブに入ってからブレイヴに置くのが正しい順（§6.3.1）
@@ -1586,10 +1606,11 @@ export function runDestroyQueue(state: GameState, frame: DestroyBatchFrame, entr
     for (const e of entries) {
         const vanishW = e.inst.waiting?.kind === "vanish" ? e.inst.waiting : undefined
         const isVanish = vanishW !== undefined
-        const byOpponentForTrash = isVanish
+        const byOpponentEffectForTrash = isVanish
             ? vanishW.byOpponent === true || (vanishW.coreRemoval !== undefined && vanishW.coreRemoval.actorPid !== e.pid)
-            : e.byOpponentEffect || e.byBattle
-        returnTrashOnOwnSpiritDestroyed(state, e.pid, grantedFamilies(state, e.pid, e.inst), { isVanish, byOpponent: byOpponentForTrash, subjectIsSpirit: instKind(e.inst) !== "ultimate" })
+            : e.byOpponentEffect && !e.byBattle
+        const byOpponentForTrash = byOpponentEffectForTrash || (!isVanish && e.byBattle)
+        returnTrashOnOwnSpiritDestroyed(state, e.pid, grantedFamilies(state, e.pid, e.inst), { isVanish, byOpponent: byOpponentForTrash, byOpponentEffect: byOpponentEffectForTrash, subjectIsSpirit: instKind(e.inst) !== "ultimate" })
     }
     for (const e of entries) returnTrashOnOwnKeywordSpiritDestroyed(state, e.pid, e.inst, e.byOpponentEffect || e.byBattle)
     if (state.pendingChoice && !state.winner) {

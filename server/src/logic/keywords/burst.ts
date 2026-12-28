@@ -21,8 +21,9 @@ import type { BurstDestroyedMember, BurstFinishOrigin, BurstOrigin, BurstEvent, 
 import { currentLevel, fieldInstanceIdsOf, getCard, log, opponentOf, pushResumeFrames, requestTrashReturn, resolveInOrder, suspend } from "../GameState"
 import { effectStoppedFor, entryActive } from "../../../../shared/rules/effectStop"
 import { bindEventTargets, fireFieldEventTriggers, notifyHandGained, queueHandReduced } from "../fieldEventTriggers"
-import { opponentBurstActivatedHandItems, ownBurstActivatedHandItems } from "../handFreeSummon"
-import { cardIsType, onlyUsableDenial, burstActivationForbidden, effectSources, handCardBanned, hasGlobalConstraint, isMagicCard, matchesTarget, timedAllFlashLocked, timedContentsFor, timedPlayerRules, timedRecordsFor, trashCardEffectsDisabled } from "../../../../shared/rules"
+import { ownBurstActivatedHandItems } from "../handFreeSummon"
+import { opponentBurstActivatedHandItems } from "../summonOnOpponentAction"
+import { cardIsType, onlyUsableDenial, burstActivationForbidden, effectSources, hasGlobalConstraint, isMagicCard, matchesTarget, timedAllFlashLocked, timedContentsFor, timedPlayerRules, timedRecordsFor, handCardBanned, trashCardEffectsDisabled } from "../../../../shared/rules"
 import { globalConstraintsOf } from "../../../../shared/rules/summonGate"
 import { takeFromTrash } from "../zones/trash"
 import { effectiveCost, magicEffectiveColors, oncePerTurnMagicLimitReached } from "../../../../shared/cost"
@@ -113,6 +114,8 @@ export function continueBurstActivation(state: GameState, frame: BurstFinishFram
             drawn = state.effectDrawnByUse?.drawnByEffect?.[frame.burstEffectId]?.[frame.pid] ?? 0
             delete state.effectDrawnByUse?.drawnByEffect?.[frame.burstEffectId]
             if (state.effectDrawnByUse !== undefined && Object.keys(state.effectDrawnByUse.drawnByEffect).length === 0) delete state.effectDrawnByUse
+            delete state.effectHandGainedByUse?.gainedByEffect?.[frame.burstEffectId]
+            if (state.effectHandGainedByUse !== undefined && Object.keys(state.effectHandGainedByUse.gainedByEffect).length === 0) delete state.effectHandGainedByUse
         } else {
             drawn = frame.drawBaseline !== undefined ? (state.drawCount?.[frame.pid] ?? 0) - frame.drawBaseline : undefined
         }

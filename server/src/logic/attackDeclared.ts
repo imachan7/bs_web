@@ -12,6 +12,8 @@ import type { CollectedTrigger } from "./blockDeclared"
 import { offerImmediateBurst } from "./keywords/burstImmediate"
 import { ownSpiritAttackedHandFreeSummonItems, ownSpiritAttackedHandKourinItems } from "./handFreeSummon"
 import { burstSetSummonItem, offerBurstSetSummon } from "./burstSetSummon"
+import { opponentBattlerAttackedCandidates, opponentBattlerAttackedItems } from "./summonOnOpponentAction"
+import { collectTrashReturnOnEvent } from "./trashReturnOnEvent"
 
 // アタック宣言の列に入る効果を集める（解決はしない）。宣言時だけでなく、列を1つ解決するたびの
 // 集め直し（#1090）でも同じものを呼ぶ。バースト判定は宣言時に1回だけなので、checks を渡した
@@ -29,6 +31,7 @@ export function collectAttackTriggers(
     // 手札の「アタックしたそのスピリットに《煌臨》で重ねられる」（BS43-033-2）も同じ列に並ぶ
     items.push(...ownSpiritAttackedHandKourinItems(state, pid, inst))
     items.push(...ownSpiritAttackedHandFreeSummonItems(state, pid, inst))
+    collectTrashReturnOnEvent(state, { event: "ownSpiritAttack", pid, subject: inst }, items)
     fireTrigger(state, pid, inst, "onAttack", undefined, undefined, undefined, undefined, undefined, undefined, items)
     if (!directed) fireTrigger(state, pid, inst, "onBattleStart", "attacker", undefined, undefined, undefined, undefined, undefined, items)
     const colors = instColors(inst)
@@ -58,6 +61,11 @@ export function collectAttackTriggers(
         checks?.push({ pid: ev.pid, event: ev.event, subject: { pid, cardId: inst.cardId }, colors, info: ev.info, ...(targetId !== undefined ? { targetInstanceId: targetId } : {}) })
     }
     return items
+}
+
+// 相手アタック誘発召喚（opponentBattlerAttacked）の候補を宣言時点で確定する（【粉砕】前。Q8053・S10）
+export function recordOpponentAttackSummonCandidates(state: GameState, pid: PlayerId, inst: CardInstance): void {
+    if (state.battle) state.battle.opponentAttackSummonCandidates = opponentBattlerAttackedCandidates(state, pid, inst)
 }
 
 export function resolveAttackDeclared(state: GameState, pid: PlayerId, inst: CardInstance, directed: boolean, exhausted = true): void {
@@ -146,6 +154,9 @@ export function resolveAttackTriggers(
     if (declaredBurstSetSummon !== undefined) {
         items.push(burstSetSummonItem(state, pid, declaredBurstSetSummon.cardId, declaredBurstSetSummon.effectId))
     }
+    // 相手アタック誘発召喚（opponentBattlerAttacked）は宣言時点で確定した候補だけを列に入れる（Q8053・S10）。
+    // 集め直し（collectAttackTriggers）には入れないので、解決中に来た同名は出ない
+    items.push(...opponentBattlerAttackedItems(state, state.battle.opponentAttackSummonCandidates ?? []))
     // 1つ解決するたびに集め直す（#1090）。すでに出た効果は firedKeys で二度出さず、
     // 宣言時点でフィールドに無かったカードの効果は足さない
     const recollect: TriggerRecollect = {

@@ -51,5 +51,6 @@ export type AuraCounter =
     | { ownKeyword: Keyword | Keyword[] } // 自分フィールドで指定キーワードを持つスピリット数（EffectCounterの同名軸と同じ判定）
     | { ownFieldMagics: CardPick } // 自分フィールドに残っているマジック（field.magics）で pick に合う枚数（EffectCounter の同名軸と同じ判定。BSC23-048-2・F48-11 BS48-093）
     | { ownTegamotoCards: CardPick } // 自分の手元で pick に合うカードの枚数（EffectCounterの同名軸と同じ判定。BS37-065）
+    | { ownTrashCards: CardPick; per?: number } // 自分のトラッシュで pick に合うカードの枚数（per 指定時は N 枚につき1＝切り捨て。EffectCounter の同名軸と共有判定。BS51-022）
     | { ownDistinctNameSpirits: TargetFilter } // 絞り込みに合う自分のスピリットの異なるカード名数（EffectCounterの同名軸と同じ判定。CB08-049）
     | { enemyCost: { max?: number; min?: number } }
