@@ -90,9 +90,17 @@ console.log("=== 1. 動く場面: 既存スピリットへ直接合体でき、�
     assert(!cands.includes(summonedJukkan!.instanceId), "同時召喚したスピリットは合体先候補に含まれない（Q26623）")
     answer(s, { type: "resolveChoice", instanceId: existing.instanceId }, "既存スピリットへ直接合体")
 
+    // 直接合体でも置くコアを選ぶ（#2358）。スロット選択待ちの間は召喚中の
+    // カードが保存則の数え方に入らないため、この場面の他の応答と同じ handleAction で答える
+    if (s.pendingChoice?.options?.[0]?.startsWith("コア")) {
+        answer(s, { type: "resolveChoice", option: s.pendingChoice.options[0]! }, "置くコアを選択")
+    }
     // 異魔神の左右スロット選択や thenPay: "flash" の確認が残っていれば順に処理する
-    if (s.pendingChoice?.kind === "option" && !s.pendingChoice.confirm) {
+    if (s.pendingChoice?.kind === "option" && !s.pendingChoice.confirm && !s.pendingChoice.options?.[0]?.startsWith("コア")) {
         answer(s, { type: "resolveChoice", option: s.pendingChoice.options![0]! }, "合体スロットを選択")
+    }
+    if (s.pendingChoice?.options?.[0]?.startsWith("コア")) {
+        answer(s, { type: "resolveChoice", option: s.pendingChoice.options[0]! }, "置くコアを選択")
     }
     if (s.pendingChoice?.kind === "option" && s.pendingChoice.confirm) {
         answer(s, { type: "resolveChoice" }, "フラッシュ支払い確認をスキップ")

@@ -8,6 +8,7 @@ import { summonLevels, summonMinCores } from "../../../shared/rules/summonLevelC
 import { normalReserveOf, soulCoreInReserve } from "./soulCore"
 import { summonVoidToll } from "../../../shared/rules/summonToll"
 import { battlers, instLevels } from "../../../shared/rules/level"
+import { costSpendableOn } from "./coreGate"
 
 // 効果による召喚の「払えるか」と「おまかせの払い方」は、すべてこれを通す（選択肢・召喚できるかの判定・自動の支払いの基準を揃える。#437 R9-2）。
 // 維持コアを残して払えればその払い方、払えなければ味方を0個にして消滅させる払い方（通常の召喚と同じ）。
@@ -65,6 +66,16 @@ export function summonCoreLabel(o: { level: number; cores: number }): string {
     return `コア${o.cores}個（Lv${o.level}）`
 }
 
+// 置くコア・コストの出どころに選択が残っているか（場のコアを回せる／[ソウルコア]を充てられる）。
+// 数が1択でも出どころは選べるので、近道で聞かずに進めてよいのは選択が何も残っていないときだけ（#2358）
+function hasCoreSourceChoice(state: GameState, pid: PlayerId, reserveOnly: boolean): boolean {
+    const player = state.players[pid]
+    const soul = player.soulCore
+    if (soul !== null && (soul.zone === "reserve" || (!reserveOnly && soul.zone === "instance"))) return true
+    if (reserveOnly) return false
+    return [...battlers(player), ...player.field.nexuses].some((inst) => costSpendableOn(state, pid, inst) > 0)
+}
+
 // Lv が2つ以上選べる、またはリザーブだけでは足りないとき、支払い待ち（effectCostPay）を立てて true。
 // 答えを受けた choice.ts が、選ばれた Lv のコア数を resume の placeCores に入れて再開する。非対話は立てない（維持コアだけ置く）
 export function askSummonCores(state: GameState, pid: PlayerId, card: CardData, cost: number, resume: EffectAction, surcharge = false, reserveOnly = false, declinable = false, requireSoulForCost = false, sourceKeep?: SourceCoreKeep, forceAsk = false, lv1CostZero = false): boolean {
@@ -73,7 +84,7 @@ export function askSummonCores(state: GameState, pid: PlayerId, card: CardData, 
     const first = options[0]
     if (first === undefined) return false
     const toll = summonVoidToll(state, card, pid, undefined)
-    if (!forceAsk && !requireSoulForCost && options.length < 2 && normalReserveOf(state.players[pid]) >= cost + first.cores + toll) return false
+    if (!forceAsk && !requireSoulForCost && options.length < 2 && normalReserveOf(state.players[pid]) >= cost + first.cores + toll && !(cost + first.cores + toll > 0 && hasCoreSourceChoice(state, pid, reserveOnly))) return false
     suspend(state, {
         pid,
         kind: "option",
