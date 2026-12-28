@@ -7,6 +7,7 @@ import { attachCardArt, preserveImages } from "../cardArt"
 import { setBurstDenial } from "../../../shared/rules/setBurst"
 import { handUsageOptions, tegamotoUsageOptions } from "../../../shared/rules/handUsage"
 import { minLevelCores } from "../../../shared/rules/activation"
+import { flashSummonOwnCost } from "../../../shared/rules/flashSummon"
 import { payableFieldCores } from "./paying"
 import { deferredStatOffset } from "./deferredStats"
 import { master, UiState, $ } from "../renderer"
@@ -128,7 +129,8 @@ export function handCardEl(
         // スマホの欄に出す、必要なコアと払える元の見比べ（手札のカードは小さく「盤面コア必要」のバッジを隠している。2026-11-25 ユーザー指摘）
         if (isUsableState && (dispNeed > 0 || magicOnlyView || abilityPayOnly)) {
             if (dispNeed === 0) {
-                el.dataset.payInfo = dispCost < m.cost ? tr`コスト 0（軽減後・元 ${m.cost}）` : tr`コスト 0`
+                const baseTotal = summonPrimary ? (flashSummonOwnCost(view, view.you, cardId, isHand ? "hand" : "tegamoto")?.total ?? m.cost) : m.cost
+                el.dataset.payInfo = dispCost < baseTotal ? tr`コスト 0（軽減後・元 ${baseTotal}）` : tr`コスト 0`
             } else {
                 const lvPart = minLv && minLv.cores > 0 && summonPrimary ? tr`＋Lv${minLv.level}の${minLv.cores}` : ""
                 const fromField = Math.max(0, dispMinNeed - reserve)

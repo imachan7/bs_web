@@ -1,6 +1,6 @@
 // フラッシュタイミングでの手札召喚（【神速】／【ソウル神速】／flashSummonFromHand）の共通判定。
 // サーバー（RuleValidator・GameEngine）とクライアント（hand・play・paying・payStages・payInput）が同じ式を使う
-import type { CardData, PaySource, PlayerId } from "../../server/src/type"
+import type { CardData, Color, PaySource, PlayerId } from "../../server/src/type"
 import type { Board } from "../board"
 import { card } from "../cardDb"
 import { sokuPayableInstanceIds } from "./activation"
@@ -126,6 +126,18 @@ export function flashSummonFixedCost(
     if (!board.isFlashTiming) return undefined
     const entry = activeFlashSummonFromHand(board, pid, cardId, zone)
     return entry !== undefined && entry.payment === "normal" ? entry.fixedCost : undefined
+}
+
+// フラッシュ召喚（flashSummonFromHand）による独自コスト＋軽減支払い（【武力介入】Q1235〜Q1239）。フラッシュ中のみ有効
+export function flashSummonOwnCost(
+    board: Board,
+    pid: PlayerId,
+    cardId: string,
+    zone: "hand" | "tegamoto" = "hand",
+): { total: number; reduction: Color[] } | undefined {
+    if (!board.isFlashTiming) return undefined
+    const entry = activeFlashSummonFromHand(board, pid, cardId, zone)
+    return entry !== undefined && entry.payment === "normal" ? entry.ownCost : undefined
 }
 
 // フラッシュ召喚（flashSummonFromHand payment:"free"）による無償召喚か（BS35-033。余分コストは別に加算）
