@@ -52,11 +52,17 @@ export function summonBurstCardFreeHandler(ctx: ActionCtx, action0: Extract<Effe
             requestActivationConfirm(state, owner, `${card.name}：コストを支払わずに配置しますか？`, { ...action, confirmed: true }, null, undefined, { sourceCardId: cardId }, "配置する")
             return
         }
+        // 置くコアは deployNexus from:"burst" と同じく通常どおり選ぶ（Lv2配置。#2358）
+        if (action.placeCores === undefined && askSummonCores(state, owner, card, 0, { ...action, confirmed: true })) return
         if (player.burst === cardId) {
             player.burst = null
             player.burstSet = false
         }
-        const inst = createInstance(cardId, state.turn, 0)
+        const maintain = action.placeCores ?? summonMinCores(state, owner, card)
+        const soul = maintain >= 1 && player.soulCore?.zone === "reserve" && (action.placeSoulCore === true || maintain > normalReserveOf(player))
+        if (action.placeCores !== undefined) player.reserve -= maintain - (soul ? 1 : 0)
+        const inst = createInstance(cardId, state.turn, maintain)
+        if (soul) placeSoulCoreOnSummoned(player, inst)
         action.keywordResolvedRecord?.arrivedInstanceIds.push(inst.instanceId)
         placeNexusOnField(player, inst)
         log(state, `${player.name}はバーストとして${card.name}を配置した。`)
@@ -192,8 +198,9 @@ export function summonBurstCardFreeHandler(ctx: ActionCtx, action0: Extract<Effe
             : action.combineChoice !== undefined
               ? braveChoiceHostId(action.combineChoice)
               : braveCombineCandidates(state, owner, cardId)[0]
-    // placeCores が付いていれば、置くコアの選択待ちで payCost のコストと余分は払い済み（summonCores.ts）
-    const maintain = combineHostId !== undefined ? 0 : action.placeCores ?? summonMinCores(state, owner, card)
+    // placeCores が付いていれば、置くコアの選択待ちで payCost のコストと余分は払い済み（summonCores.ts）。
+    // 直接合体でも置くコアを選べる（0個から。Q21005・#2358）
+    const maintain = action.placeCores ?? (combineHostId !== undefined ? 0 : summonMinCores(state, owner, card))
     // payCost（BS15-004ハンゾウ・シノビ・ドラゴン）：通常の召喚コストも支払う（効果文に「コストを支払わずに」が
     // 無いカード）。バースト確認では paySources を渡せないため、支払い元はリザーブのみ（決定的簡略化）
     // payCost でなくても、相手の転召の祭壇などの余分は払う（2026-10-15）
@@ -231,7 +238,7 @@ export function summonBurstCardFreeHandler(ctx: ActionCtx, action0: Extract<Effe
     const resumeAction = millDeckCount > 0 || action.millDeckCount !== undefined ? { ...action, millDeckCount } : action
     // 余分コスト（BS43-012 等）が掛かるバースト召喚は、払わずに召喚しないことも選べる（Q6893）。
     // 他のバースト効果はこの召喚より前に解決済みで、断ったらカードはトラッシュへ行く
-    if (combineHostId === undefined && action.placeCores === undefined && askSummonCores(state, owner, card, owed, surchargeOnly ? { ...resumeAction, surchargePrepaid: true } : resumeAction, surchargeOnly, false, action.optional === true || surchargeOnly, false, undefined, surchargeOnly)) return
+    if (action.placeCores === undefined && askSummonCores(state, owner, card, owed, surchargeOnly ? { ...resumeAction, surchargePrepaid: true } : resumeAction, surchargeOnly, false, action.optional === true || surchargeOnly, false, undefined, surchargeOnly, combineHostId !== undefined)) return
     // pay（EffectPay）はフィールド＋リザーブから払える（「Nコスト支払って」。payCost のリザーブのみとは別）。
     // 対話では askSummonCores の支払い待ちで払い済み（placeCores あり）になる。非対話は summonPayPlan で自動で払う
     const payPlan = paidByPay && action.placeCores === undefined ? summonPayPlan(state, owner, cost + maintain + summonVoidToll(state, card, owner, undefined), false, false, undefined, maintain) : undefined

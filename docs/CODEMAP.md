@@ -572,6 +572,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `flashSummonCostAs`（fn）：フラッシュ召喚（flashSummonFromHand）による総コスト置換（【雷神速】Q6287）。フラッシュ中のみ有効
 - `flashSummonFixedCost`（fn）：フラッシュ召喚（flashSummonFromHand）による固定コスト支払い（軽減不可。BS45-058）。フラッシュ中のみ有効
 - `flashSummonOwnCost`（fn）：フラッシュ召喚（flashSummonFromHand）による独自コスト＋軽減支払い（【武力介入】Q1235〜Q1239）。フラッシュ中のみ有効
+- `flashSummonKeyword`（fn）：フラッシュ召喚（flashSummonFromHand）で使われているキーワード（【武力介入】等）。フラッシュ中のみ有効
 - `isFlashFreeSummon`（fn）：フラッシュ召喚（flashSummonFromHand payment:"free"）による無償召喚か（BS35-033。余分コストは別に加算）
 - `isFlashHandSummon`（fn）
 - `isSokuHandSummon`（fn）
@@ -847,7 +848,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `instInShinkaihoState`（fn）：真界放状態（26系《真界放》）: soulCoreRequired のLv（常にLv2）に現在いること。
 - `bravesOf`（fn）：ホストに合体しているブレイヴの実体。参照が切れている（実体が既に無い）ぶんは黙って落とす
 - `hostsOf`（fn）：ブレイヴが合体しているホスト。**異魔神ブレイヴは2体返す**（実体1つ・参照2本）。神話ブレイヴは創界神ネクサスも含む
-- `battlerOwnerOf`（fn）：個体を持つ側。スピリット・アルティメットのどちらにも無ければ "p2"（従来の直書き `spirits.includes(x) ? "p1" : "p2"` と同じ既定）
+- `battlerOwnerOf`（fn）：個体を持つ側。スピリット・アルティメット・創界神ネクサスのどれにも無ければ "p2"（従来の直書き `spirits.includes(x) ? "p1" : "p2"` と同じ既…
 - `braveLevelOf`（fn）：合体状態のブレイヴのレベル。**合体スピリット上のコア数**（＝ホストのコア数）を
 - `braveBpBonus`（fn）：合体しているブレイヴが足す「合体時BP+」の合計。**ホストのコア数で合体状態のレベルが変わる**ため、
 - `braveKeepCores`（fn）：スピリット状態のブレイヴを場に残すのに必要なコア数（＝**スピリット状態の**Lv1維持コスト。§1.4）。
@@ -1273,6 +1274,14 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## shared/rules/tegamotoUseGrant.ts
 
 - `tegamotoGrantedAllows`（fn）
+
+## shared/rules/tenshin.ts
+
+- `isTenshin`（fn）
+- `tenshinBattlers`（fn）：いま戦える創界神ネクサス（【転神】中で、離れる待機中ではないもの）
+- `combatants`（fn）：戦う処理（アタック・ブロック・AI列挙・画面候補）が読む「戦える個体」一覧
+- `findCombatant`（fn）：戦う処理（attackerInstanceId・blockerInstanceId 等）から個体1体を引く入口
+- `findCombatantAny`（fn）：両陣営から戦う個体を引く入口
 
 ## shared/rules/triggerCounterFree.ts
 
@@ -1929,6 +1938,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/actions/returnToTegamoto.ts
 
 - `returnSelfToTegamoto`（fn）
+- `returnSelfToTrash`（fn）：発生源自身を自分のトラッシュに置く（F5054-16・SD53-005/006/007/X02。破壊でも消滅でもない離脱。コアはリザーブ、合体ブレイヴは残せる）
 - `returnToTegamotoHandler`（fn）：相手（または side:"own" で自分）のスピリット/アルティメット等をオープンして持ち主の手元に置く（G45-31・BS45-X03・BS49-009-1）
 
 ## server/src/logic/actions/revealAction.ts
@@ -2089,6 +2099,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `returnSpiritToDeckTop`（fn）：スピリットを持ち主のデッキの一番上へ戻す。破壊ではないため onDestroy は誘発しない。
 - `returnSpiritToDeckBottom`（fn）：スピリットをデッキの一番下へ戻す（returnSpiritToDeckTop のデッキ下版）。
 - `returnSpiritToTegamoto`（fn）：スピリットを持ち主の手元にオープンして置く（F-Y2。コアはリザーブ、合体ブレイヴは残すか手元へ。Q6743・Q6744）
+- `returnSpiritToTrash`（fn）：スピリットを持ち主のトラッシュに置く（F5054-16。破壊でも消滅でもない離脱。コアはリザーブ、合体ブレイヴはフィールドに残せる。Q17182・Q17183）
 
 ## server/src/logic/bounceGate.ts
 
@@ -2492,7 +2503,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `usableGrandwalkerDomains`（fn）
 - `pruneSkillActionForTreatedCount`（fn）：「コアN個をボイドに置いたものとして」（treatedCount=N）で発揮できる形へ【神技】の action を絞る。
 - `usableGrandwalkerSkills`（fn）
-- `withSkillActivated`（fn）：【神技】の効果と派生効果を解決し終えてから、発揮したことを知らせる。【神技】でない支払いは then をそのまま返す
+- `withSkillActivated`（fn）：【神技】の効果と派生効果を解決し終えてから、発揮したことを知らせる。【神技】でない支払い（【転神】等）は then をそのまま返す
+
+## server/src/logic/grandwalker/tenshin.ts
+
+- `containsTenshinAction`（fn）：アクション内に【転神】本体が含まれるか（【神技】と同じ grandwalkerCores で払うが、【神技】発揮後イベントは出さない）
 
 ## server/src/logic/grandwalkerSkillOpenSummon.ts
 
@@ -2741,6 +2756,18 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `hasJugekiOnBlockReplace`（fn）：持ち主のスピリットの【呪撃】が『ブロック時』へ差し替えられているか（BS06カウンターカース）。
 - `applyJugekiCoreToVoid`（fn）：魔影街Lv1（kind:"jugekiCoreToVoid"）：アタッカー側のフィールドに発生源がある間、
+
+## server/src/logic/keywords/kansou.ts
+
+- `HandSwapOnEventEffect`（型）
+- `HandSwapOnEventType`（型）
+- `handSwapKeywordLimit`（fn）
+- `handSwapKeywordUsed`（fn）
+- `handSwapKeywordRemaining`（fn）
+- `handSwapOnEventItems`（fn）：宣言した自分のスピリットと入れ替えられる手札のカードを、同時発揮の1項目にまとめて返す。
+- `resolveHandSwapOnEvent`（fn）
+- `resolveHandSwapOnEventHandler`（const）
+- `setKeywordTurnLimitHandler`（const）
 
 ## server/src/logic/keywords/keywordRepeat.ts
 
@@ -3339,6 +3366,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `canPayVoidOneToSelf`（fn）：cost.voidOneToSelf の支払い可否と支払い本体（revive.ts と bounceStayChoice.ts で共用）
 - `payVoidOneToSelf`（fn）
 - `placeVoidCoresOnRevived`（fn）：alsoVoidCoreToRevived（F47-25・SD47-003-2）：残した個体にボイドからコアを置く。
+- `canPayReserveOneToSelf`（fn）：cost.reserveOneToSelf の支払い可否と支払い本体（BSC35-A002-1。revive.ts と bounceStayChoice.ts で共用）
+- `payReserveOneToSelf`（fn）
 - `canPayVoidOneToLife`（fn）：cost.voidOneToLife の支払い可否と支払い本体（BS44-052-2）
 - `payVoidOneToLife`（fn）
 - `canPayTrashNonSoulOneToLife`（fn）：cost.trashNonSoulOneToLife の支払い可否と支払い本体（F46-8・BS46-018-2）

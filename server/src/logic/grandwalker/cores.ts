@@ -707,6 +707,7 @@ export function leaveGrandwalkerToTrash(
     const idx = gwPlayer.field.grandwalkers.findIndex((g) => g.instanceId === gw.instanceId)
     if (idx < 0) return false
     gwPlayer.field.grandwalkers.splice(idx, 1)
+    delete gw.tenshin
     const hasSoul = gwPlayer.soulCore?.zone === "instance" && gwPlayer.soulCore.instanceId === gw.instanceId
     const normalCount = normalCoresOn(gwPlayer, gw)
     if (hasSoul) {

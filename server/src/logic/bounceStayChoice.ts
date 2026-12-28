@@ -7,7 +7,7 @@ import { entryActive } from "../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../shared/coverage"
 import type { CardInstance, EffectDef, GameState, PendingChoice, PlayerId, ResumeFrame } from "../type"
 import { currentLevel, findBattler, findNexus, getCard, log, pushResumeFrames, suspend } from "./GameState"
-import { canPayDiscardUnderOne, canPayOpponentLifeOneToVoid, canPayTrashNonSoulOneToLife, canPayVoidOneToLife, canPayVoidOneToSelf, markReviveLimitUsed, maxPayableReviveAction, payDiscardUnderOne, payOpponentLifeOneToVoid, payTrashNonSoulOneToLife, payVoidOneToLife, payVoidOneToSelf, placeVoidCoresOnRevived, reviveActionUnpayableReason, reviveLimitBlocked, runReviveThen, startRevivePayAction, startRevivePickManyPayAction, startReviveSummonSpiritFromHand, summonSpiritFromHandCandidates } from "./reviveCostHelpers"
+import { canPayDiscardUnderOne, canPayOpponentLifeOneToVoid, canPayReserveOneToSelf, canPayTrashNonSoulOneToLife, canPayVoidOneToLife, canPayVoidOneToSelf, markReviveLimitUsed, maxPayableReviveAction, payDiscardUnderOne, payOpponentLifeOneToVoid, payReserveOneToSelf, payTrashNonSoulOneToLife, payVoidOneToLife, payVoidOneToSelf, placeVoidCoresOnRevived, reviveActionUnpayableReason, reviveLimitBlocked, runReviveThen, startRevivePayAction, startRevivePickManyPayAction, startReviveSummonSpiritFromHand, summonSpiritFromHandCandidates } from "./reviveCostHelpers"
 import { suspendBouncePickManyBodies } from "./revivePickMany"
 import { ownHandDiscardModFor } from "./actions/drawDiscard"
 import { queueHandReduced } from "./fieldEventTriggers"
@@ -58,6 +58,7 @@ function canPayBounceStayCost(state: GameState, ownerPid: PlayerId, inst: CardIn
     if (cost.voidOneToSelf === true) return canPayVoidOneToSelf(state, ownerPid, inst, source) === null
     if (cost.voidOneToLife === true) return canPayVoidOneToLife(state, ownerPid, inst, source) === null
     if (cost.trashNonSoulOneToLife === true) return canPayTrashNonSoulOneToLife(state, ownerPid) === null
+    if (cost.reserveOneToSelf === true) return canPayReserveOneToSelf(state, ownerPid) === null
     if (cost.opponentLifeOneToVoid === true) return canPayOpponentLifeOneToVoid(state, ownerPid, inst) === null
     if (cost.coresToLeaving !== undefined) return canPayCoresToLeaving(state, ownerPid, source, cost.coresToLeaving)
     if (cost.summonSpiritFromHand !== undefined) return summonSpiritFromHandCandidates(state, ownerPid, inst, source, effect).length > 0
@@ -89,6 +90,7 @@ function payBounceStayCost(state: GameState, ownerPid: PlayerId, inst: CardInsta
     if (cost.voidOneToSelf === true) return payVoidOneToSelf(state, ownerPid, inst, source)
     if (cost.voidOneToLife === true) return payVoidOneToLife(state, ownerPid, inst, source)
     if (cost.trashNonSoulOneToLife === true) return payTrashNonSoulOneToLife(state, ownerPid, inst)
+    if (cost.reserveOneToSelf === true) return payReserveOneToSelf(state, ownerPid, inst)
     if (cost.opponentLifeOneToVoid === true) return payOpponentLifeOneToVoid(state, ownerPid, inst)
     return false
 }

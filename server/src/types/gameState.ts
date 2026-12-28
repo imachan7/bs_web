@@ -80,7 +80,7 @@ export interface GameState {
     payNegateDecision?: { targetInstanceId: string; paid: true; label: string } | { targetInstanceId: string; paid: false }
     meisaiPaidFor?: string // 【迷彩】の支払いを選択で済ませた対象（tryMeisaiToll が1回だけ読んで消す）
     summonSurchargePaid?: string // 無償召喚で転召の祭壇などの余分を払った「効果の記録枠:召喚者」（同時召喚は1回。logic/summonSurcharge.ts）
-    summonBatch?: { instanceId: string; ownerPid?: PlayerId; actorPid?: PlayerId; paid?: true; paidZero?: true; burst?: true; bySoku?: true; groupId?: string; paidOriginalCost?: true; only?: "oracle" | "deploy" }[] // only＝召喚の誘発を起こさない項目（oracle＝《神託》だけを見る召喚、deploy＝同時に配置した創界神ネクサス。Q626）。 効果で同時に召喚している個体の instanceId と本来コスト扱い印。召喚時効果は全員を出してから選んだ順に発揮する（summon.ts の flushSummonBatch。RESUME_STACK §6.2）
+    summonBatch?: { instanceId: string; ownerPid?: PlayerId; actorPid?: PlayerId; paid?: true; paidZero?: true; burst?: true; bySoku?: true; groupId?: string; paidOriginalCost?: true; forbidOpponentBurst?: true; only?: "oracle" | "deploy" }[] // only＝召喚の誘発を起こさない項目（oracle＝《神託》だけを見る召喚、deploy＝同時に配置した創界神ネクサス。Q626）。 効果で同時に召喚している個体の instanceId と本来コスト扱い印。召喚時効果は全員を出してから選んだ順に発揮する（summon.ts の flushSummonBatch。RESUME_STACK §6.2）
     // 封印された魔導書Lv1（kind:"targetRedirect"（includes:"bothSides"））の「対象を相手のみ／自分のみに変更できる」の答え。
     // **keepPid が対象として残る側**（null＝変更しない＝両陣営のまま）。魔導書の持ち主とマジックの使用者は
     // 別人でありうる（『自分のターン』中に相手がフラッシュで使った場合）ので、
@@ -259,6 +259,8 @@ export interface GameState {
     oncePerStepMagicFreeUsed?: string[] // magicFreeGrant.oncePerStep：このステップに無償化を使い切った発生源の instanceId（PhaseManager.endStepScoped でリセット）
     magicUsedThisTurn: Record<PlayerId, number> // このターンに各プレイヤーがマジックを使用した回数（ターン終了でリセット。magicRestriction:"oncePerTurnAll"用。作戦参謀フォクシン）
     accelUsedThisTurn: Record<PlayerId, number> // このターンに各プレイヤーが手札の【アクセル】を使用した回数（ターン終了でリセット。F15。BS40-064）
+    handSwapKeywordUsedThisTurn?: Partial<Record<PlayerId, Partial<Record<Keyword, number>>>> // このターンのプレイヤー別キーワード入れ替え使用回数（【換装】Q1220。ターン終了でリセット）
+    handSwapKeywordLimitThisTurn?: Partial<Record<PlayerId, Partial<Record<Keyword, number>>>> // このターンのプレイヤー別キーワード入れ替え上限（既定1回。SD52-001-2 で2回。Q17129・Q17130。ターン終了でリセット）
     coreGainCountThisTurn: Record<PlayerId, number> // このターンに各プレイヤーが相手の発生源の coreGainCap の対象となる配置で置いたコアの累計（サーバー内部のみ）
     coreGainCountByEffect: Record<string, number> // このターンに1つの効果解決（effectId×プレイヤー）ごとに coreGainCap(perEffect) の対象となる配置で置いたコアの累計（サーバー内部のみ。BS47-095）
     millCountThisTurn: Record<PlayerId, number> // このターンに各プレイヤーが相手の効果でデッキを破棄された累計枚数（ターン終了でリセット。globalConstraint "millCap" の perTurn用。BS04侵されざる聖域Lv2。隠匿情報を含まないがGameViewには含めない＝サーバー内部のみで判定に使う）

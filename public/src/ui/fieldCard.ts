@@ -5,7 +5,7 @@ import type { CardInstance, Color, GameView, PlayerId } from "../../../server/sr
 import { COLOR_LABELS } from "../../../data/constants"
 import { braveCombineCandidates, braveExchangeTargets, canDetachBrave } from "../../../shared/summon"
 import { attachCardArt, cardImageUrl, preserveImages } from "../cardArt"
-import {activeConstraints, cantActByTimed, instCantAttack, instCostCantAct, instSingleCoreCantAct, effectiveBp, effectiveColorOverride, minLevelCores, effectActiveAtLevel, boardResistanceAgainst, bravesOf, battlers, instanceSymbolUnits, instColors, instBaseCost, canSwapImajinSlot, ownSymbolColorCount, stepConditionMet, checkAuraCondition, imajinDualSwapHosts, isImajinBrave} from "../../../shared/rules"
+import {activeConstraints, cantActByTimed, instCantAttack, instCostCantAct, instSingleCoreCantAct, effectiveBp, effectiveColorOverride, minLevelCores, effectActiveAtLevel, boardResistanceAgainst, bravesOf, battlers, findCombatant, instanceSymbolUnits, instColors, instBaseCost, canSwapImajinSlot, ownSymbolColorCount, stepConditionMet, checkAuraCondition, imajinDualSwapHosts, isImajinBrave} from "../../../shared/rules"
 import { payingCardId, payingPreludeSpecs, paySourceSplitOf, spendableNormals } from "./paying"
 import { preludeTargetOf } from "../../../shared/rules/summonPrelude"
 import { soulCoreRemovableOn, soulCoreSelectableOn, syncPayDelta, usableOn } from "./payStages"
@@ -614,9 +614,7 @@ export function fieldCardEl(
     const canDefend = isDefender && !view.isFlashTiming
     // ブロック判定用：現在のバトルのアタッカー（攻撃側は常にターンプレイヤー）
     const attacker = view.battle
-        ? battlers(view.players[view.turnPlayer]).find(
-              (s) => s.instanceId === view.battle?.attackerInstanceId,
-          )
+        ? findCombatant(view.players[view.turnPlayer], view.battle.attackerInstanceId)
         : undefined
 
     const el = document.createElement("div")
@@ -1400,9 +1398,7 @@ export function fieldCardEl(
         }
         // 指定アタックの対象選択モード中：フィルタに合う相手スピリットのみ選択可能
         if (ui.directedAttack !== null) {
-            const attackerInst = battlers(view.players[view.you]).find(
-                (s) => s.instanceId === ui.directedAttack?.attackerInstanceId,
-            )
+            const attackerInst = findCombatant(view.players[view.you], ui.directedAttack.attackerInstanceId)
             const attacker = attackerInst ? { pid: view.you, inst: attackerInst } : undefined
             if (matchesDirectedAttackFilter(ui.directedAttack.filter, inst, view, ownerPid, attacker)) {
                 el.classList.add("targetable", "clickable")

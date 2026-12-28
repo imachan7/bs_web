@@ -307,6 +307,7 @@
           "type": "placeCores",
           "from": "void",
           "to": "spirit",
+          "spread": true,
           "count": 3,
           "filter": {
             "family": [

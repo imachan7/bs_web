@@ -154,6 +154,7 @@ export const ACTIVATED_PAY_TYPES = [
     "placeGrandwalkerCores",
     "takeGrandwalkerCores",
     "discardAndFireSummonAsSkill",
+    "tenshin",
     "chooseActionMode",
     "chooseOneCost",
     "returnLastUsedMagicToHand",
@@ -1005,6 +1006,8 @@ export function canPayResolveShared(
     switch (action.type) {
         case "grandwalkerCores":
             return self !== null && canPayGrandwalkerSkill(board, owner, self, action.count, action.discount, action.exactPrintedCount)
+        case "tenshin":
+            return self !== null && board.players[owner].field.grandwalkers.some((g) => g.instanceId === self.instanceId)
         case "takeGrandwalkerCores": {
             if (action.to === "self" && (self === null || coreIntakeRefused(self))) return false
             if (action.to === "ownSpirit") {
@@ -1351,6 +1354,13 @@ export function canPayResolveShared(
                     return ownSideBounceCandidates(board, owner, self?.instanceId, filter, "tegamoto", ctx).length >= need
                 }
                 return false
+            }
+            if (action.to === "trash") {
+                return (
+                    self !== null &&
+                    battlers(board.players[owner]).some((s) => s.instanceId === self.instanceId) &&
+                    bounceDenial(board, owner, self, "trash", true, ctx?.effectSource) === null
+                )
             }
             if (action.to !== "hand") {
                 if ((action.to === "deckBottom" || action.to === "deckTop") && action.target === "self") {

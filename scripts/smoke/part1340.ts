@@ -1,7 +1,7 @@
 // smoke パート1340（BSC18-u05：新部品 F27＝revealOpen の枚数選択、F19 の続き＝場のマジックを
 // pay のコストとして使う成立判定、F18 の続き＝【歌】がある間の timed 記録の再判定（whileCondition）。
 // あわせて単位の8枚の節の場面。issue #1081）
-import { act, assert, createGame, createInstance, effectiveBp, endTurn, fireSummonTrigger, getCard, refreshLevelAsOverrides, runTurnStart } from "./helpers"
+import { act, answerCoreLevel, assert, createGame, createInstance, effectiveBp, endTurn, fireSummonTrigger, getCard, refreshLevelAsOverrides, runTurnStart } from "./helpers"
 import type { CardInstance, GameState, PlayerId } from "./helpers"
 import { activeConstraints } from "../../shared/rules"
 
@@ -149,6 +149,7 @@ console.log("=== F19コスト BSC18-028-3 アタックステップ開始時に�
     toAttackStep(s3)
     assert(s3.pendingChoice?.options?.includes("発動する") === true, "発動確認が出る")
     assert(act(s3, "p1", { type: "resolveChoice", option: "発動する" }) === null, "発動する")
+    answerCoreLevel(s3, "p1") // 置くコアを選ぶ（#2358。先頭＝コア1個）
     const summoned3 = s3.players.p1.field.spirits.find((i) => i.cardId === DIANA_X)
     assert(s3.pendingChoice === null && summoned3?.cores === 1, `［漆黒の女神］をコア1個で召喚した（実際: ${summoned3?.cores}）`)
     assert(s3.players.p1.reserve === 2, "戻ったこのスピリットのコア2個がリザーブへ（1-1+2）")

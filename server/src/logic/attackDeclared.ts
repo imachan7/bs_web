@@ -2,6 +2,7 @@
 // アタッカーの疲労による「疲労したとき」も同じ列に入れる（＞１-1 の疲労はアタック宣言そのもの。2026-11-03 ユーザー確認）。
 // アタック後バースト（＞１-3）は列を解決し終えてから判定する
 import type { CardInstance, EventBurstCheck, GameState, PlayerId, TriggerRecollect } from "../type"
+import { findCombatant } from "../../../shared/rules/tenshin"
 import { findBattler, getCard, log, opponentOf, pushResumeFrames, recollectNewTriggers, resolveInOrder, suspend } from "./GameState"
 import { eventBurstsFrame, fireEventBursts, fireFieldEventTriggers, fireTrigger, instColors } from "./EffectModules"
 import { consumeNextAttackTimedEffects } from "./state/continuous"
@@ -11,6 +12,7 @@ import { presentAtDeclare } from "./blockDeclared"
 import type { CollectedTrigger } from "./blockDeclared"
 import { offerImmediateBurst } from "./keywords/burstImmediate"
 import { ownSpiritAttackedHandFreeSummonItems, ownSpiritAttackedHandKourinItems } from "./handFreeSummon"
+import { handSwapOnEventItems } from "./keywords/kansou"
 import { burstSetSummonItem, offerBurstSetSummon } from "./burstSetSummon"
 import { opponentBattlerAttackedCandidates, opponentBattlerAttackedItems } from "./summonOnOpponentAction"
 import { collectTrashReturnOnEvent } from "./trashReturnOnEvent"
@@ -31,6 +33,7 @@ export function collectAttackTriggers(
     // 手札の「アタックしたそのスピリットに《煌臨》で重ねられる」（BS43-033-2）も同じ列に並ぶ
     items.push(...ownSpiritAttackedHandKourinItems(state, pid, inst))
     items.push(...ownSpiritAttackedHandFreeSummonItems(state, pid, inst))
+    items.push(...handSwapOnEventItems(state, pid, inst, "ownSpiritAttackOrBlock"))
     collectTrashReturnOnEvent(state, { event: "ownSpiritAttack", pid, subject: inst }, items)
     fireTrigger(state, pid, inst, "onAttack", undefined, undefined, undefined, undefined, undefined, undefined, items)
     if (!directed) fireTrigger(state, pid, inst, "onBattleStart", "attacker", undefined, undefined, undefined, undefined, undefined, items)
@@ -145,7 +148,7 @@ export function resolveAttackTriggers(
     exhausted: boolean,
     declaredBurstSetSummon?: { cardId: string; effectId: string },
 ): void {
-    const inst = findBattler(state.players[pid], attackerInstanceId)
+    const inst = findCombatant(state.players[pid], attackerInstanceId)
     if (!state.battle || !inst) return
     const checks: EventBurstCheck[] = []
     const items = collectAttackTriggers(state, pid, inst, directed, checks, exhausted)

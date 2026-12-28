@@ -1,0 +1,315 @@
+[
+  {
+    "cardId": "P19-09",
+    "name": "仮面ライダーゼロワン ライジングホッパー ［2］",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 4,
+    "reduction": [
+      "green",
+      "green"
+    ],
+    "family": [
+      "仮面"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": true,
+    "rarity": "P",
+    "limited": false,
+    "effect": "フラッシュ：\n【チェンジ：コスト3(0)】\n(この効果は手札から使用できる)\nボイドからコア1個を自分のトラッシュに置く。\nこの効果発揮後、このカードを破棄するか、系統：「仮面」を持つコスト6以下の自分のスピリットと回復状態で入れ替える。\nバトル中ならバトルを続ける。\nLv1･Lv2『お互いのアタックステップ』\n系統：「仮面」を持つ自分のスピリット1体につき、このスピリットをBP+1000する。",
+    "effects": [
+      {
+        "id": "P19-09-e1",
+        "kind": "nameAsGrant",
+        "levels": null,
+        "target": "self",
+        "nameIncludes": "仮面ライダーゼロワン ライジングホッパー",
+        "selfInZones": true
+      },
+      {
+        "id": "P19-09-e2",
+        "kind": "handActivated",
+        "keyword": "change",
+        "timing": "flash",
+        "cost": {
+          "pay": 3,
+          "reduction": []
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "change",
+          "then": {
+            "type": "placeCores",
+            "from": "void",
+            "to": "trash",
+            "count": 1
+          },
+          "swap": {
+            "filter": {
+              "family": "仮面",
+              "cost": {
+                "max": 6
+              }
+            },
+            "state": "refreshed"
+          }
+        }
+      },
+      {
+        "id": "P19-09-e3",
+        "kind": "aura",
+        "levels": [
+          1,
+          2
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "self",
+          "amountPer": 1000,
+          "counter": {
+            "ownFamily": "仮面"
+          },
+          "phaseTurn": {
+            "phase": "attack",
+            "turn": "both"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P19-10",
+    "name": "仮面ライダーゼロワン ライジングホッパー ［3］",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 5,
+    "reduction": [
+      "green",
+      "green",
+      "green"
+    ],
+    "family": [
+      "仮面"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": true,
+    "rarity": "X",
+    "limited": false,
+    "effect": "フラッシュ：\n【チェンジ：コスト3】\n(この効果は手札から使用できる)\n自分のデッキを上から2枚オープンする。\nその中の系統：「仮面」を持つコスト5以下のスピリットカード1枚を、コストを支払わずに召喚できる。\n残ったカードは破棄する。\nこの効果発揮後、このカードを破棄するか、系統：「仮面」を持つコスト6以下の自分のスピリットと回復状態で入れ替える。\nLv2･Lv3『このスピリットのアタック時』\n相手のバーストは発動できない。",
+    "effects": [
+      {
+        "id": "P19-10-e1",
+        "kind": "nameAsGrant",
+        "levels": null,
+        "target": "self",
+        "nameIncludes": "仮面ライダーゼロワン ライジングホッパー",
+        "selfInZones": true
+      },
+      {
+        "id": "P19-10-e2",
+        "kind": "handActivated",
+        "keyword": "change",
+        "timing": "flash",
+        "cost": {
+          "pay": 3,
+          "reduction": []
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "change",
+          "then": {
+            "type": "sequence",
+            "keepScope": true,
+            "actions": [
+              {
+                "type": "revealOpen",
+                "from": "ownDeck",
+                "count": 2
+              },
+              {
+                "type": "moveCards",
+                "from": "revealed",
+                "dest": "summon",
+                "pay": "free",
+                "count": 1,
+                "optional": true,
+                "pick": {
+                  "cardType": "spirit",
+                  "family": "仮面",
+                  "cost": {
+                    "max": 5
+                  }
+                }
+              },
+              {
+                "type": "moveCards",
+                "from": "revealed",
+                "dest": "trash",
+                "count": "all"
+              }
+            ]
+          },
+          "swap": {
+            "filter": {
+              "family": "仮面",
+              "cost": {
+                "max": 6
+              }
+            },
+            "state": "refreshed"
+          }
+        }
+      },
+      {
+        "id": "P19-10-e3",
+        "kind": "globalConstraint",
+        "levels": [
+          2,
+          3
+        ],
+        "constraint": {
+          "type": "battleLockWhileBattling",
+          "lock": "burst",
+          "role": "attacker"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P19-15",
+    "name": "武人の語り部クロエ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "家臣",
+      "妖戒"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": true,
+    "rarity": "X",
+    "limited": false,
+    "effect": "このカードは、マジックカードとしても扱う。\nフラッシュ：(この効果は、フィールドにいる間、使用できない)\n自分のトラッシュの[ソウルコア]を系統：「化神」を持つ自分のスピリットに置く。\nこの効果発揮後、このカードをトラッシュに置かずに、コストを支払わずに召喚できる。\nこの効果はターンに1回しか使えない。\nLv2･Lv3『自分のアタックステップ』\n[ソウルコア]が置かれている系統：「化神」/「主君」を持つ自分のスピリットのシンボルを、そのスピリットが持つシンボルと同じシンボル2つにする。",
+    "effects": [
+      {
+        "id": "P19-15-e1",
+        "kind": "magicAs",
+        "levels": null
+      },
+      {
+        "id": "P19-15-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "oncePerTurnByName": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "moveSoulCore",
+              "from": "trash",
+              "to": "instance",
+              "destKind": "spirit",
+              "filter": {
+                "family": "化神"
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "redirectUsedMagic",
+              "to": "trash",
+              "after": {
+                "kind": "summonInstead",
+                "require": "none"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "P19-15-e3",
+        "kind": "symbolFix",
+        "levels": [
+          2,
+          3
+        ],
+        "target": "ownAll",
+        "familyFilter": [
+          "化神",
+          "主君"
+        ],
+        "filter": {
+          "hasSoulCore": true
+        },
+        "count": 2,
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        }
+      }
+    ]
+  }
+]

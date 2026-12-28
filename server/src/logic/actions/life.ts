@@ -30,7 +30,7 @@ const opponentLifeToReserveHandler: ActionHandler<"opponentLifeToReserve"> = (ct
     const thenPay = guard.kind === "capped" ? guard.thenPay : undefined
     const effectiveAllowed = cap !== undefined ? Math.min(allowed, cap) : allowed
     const nextAction = cap !== undefined ? { ...action, lifeGuardCap: cap } : action
-    const dest = lifeCoresRedirectDest(state, opp, spiritLifeSource(ctx.owner, ctx.srcType, ctx.self)) ?? "reserve"
+    const dest = lifeCoresRedirectDest(state, opp, spiritLifeSource(ctx.owner, ctx.srcType, ctx.self), "reserve", { pid: ctx.owner, type: ctx.srcType, inst: ctx.self, ...(ctx.sourceCardId !== undefined ? { cardId: ctx.sourceCardId } : {}) }) ?? "reserve"
     const soulDecision = lifeSoulInclusionDecision(state, ctx.owner, opp, effectiveAllowed, dest, nextAction, ctx.self, sourceName, ctx.chosenOption)
     if (soulDecision === "asked") {
         finishHandLifeGuardThenPay(state, thenPay)

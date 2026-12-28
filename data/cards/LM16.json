@@ -558,6 +558,7 @@
           "type": "placeCores",
           "from": "void",
           "to": "spirit",
+          "spread": true,
           "count": 1,
           "countCounter": "lifeReducedThisEvent"
         }

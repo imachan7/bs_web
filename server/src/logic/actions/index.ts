@@ -16,6 +16,7 @@ import { stackFromHandOnOwnKourinInternalHandler } from "../keywords/kourinHandS
 import { offerDeckBottomToTegamotoHandler } from "../zones/deckBottomToTegamoto"
 import { grandwalkerSkillOpenSummonHandler } from "../grandwalkerSkillOpenSummon"
 import { handSwapWithFieldInternalHandler, swapSelfWithZoneHandler, swapSelfWithZoneInternalHandler, swapWithHandInternalHandler } from "../handSwap"
+import { resolveHandSwapOnEventHandler, setKeywordTurnLimitHandler } from "../keywords/kansou"
 import { applyAttackLifeDamageGuardInternalHandler, applyAttackLifeDamageInternalHandler } from "../battleResolve"
 import { handLifeGuardThenPayHandler, lifeGuardPlaceSelfOnFieldHandler } from "../tegamotoLifeGuard"
 import { resolveCoreStepReplaceHandler } from "../coreStepControl"
@@ -80,6 +81,7 @@ import exDrive from "../keywords/exDrive"
 import fuuin from "../keywords/fuuin"
 import grandwalkerCores from "../grandwalker/cores"
 import grandwalkerSkill from "../grandwalker/skill"
+import tenshin from "../grandwalker/tenshin"
 import oracle from "../grandwalker/oracle"
 import keywordResolved from "../keywords/keywordResolved"
 import accel from "../keywords/accel"
@@ -186,6 +188,7 @@ const ACTION_HANDLERS: ActionRegistry = {
     ...fuuin,
     ...grandwalkerCores,
     ...grandwalkerSkill,
+    ...tenshin,
     ...oracle,
     ...keywordResolved,
     ...accel,
@@ -218,6 +221,8 @@ const ACTION_HANDLERS: ActionRegistry = {
     resolveSoulCoreTrashedAfterEffect: resolveSoulCoreTrashedAfterEffectHandler,
     handSwapWithFieldInternal: handSwapWithFieldInternalHandler,
     swapWithHandInternal: swapWithHandInternalHandler,
+    resolveHandSwapOnEvent: resolveHandSwapOnEventHandler,
+    setKeywordTurnLimit: setKeywordTurnLimitHandler,
     swapSelfWithZone: swapSelfWithZoneHandler,
     swapSelfWithZoneInternal: swapSelfWithZoneInternalHandler,
     handLifeGuardThenPay: handLifeGuardThenPayHandler,

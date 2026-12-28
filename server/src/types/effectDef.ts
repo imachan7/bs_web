@@ -24,7 +24,7 @@ export type ActivatedCondition =
     | { ownAllHaveFamily: string }
     | { ownAllBattlersHaveFamily: string } // F50-17（BS50-063）：自分のスピリット/アルティメットすべてが指定系統を持つ（ネクサスは数えない）
     | { ownTeamAtLeast: { team: string; count: number; restedOnly?: true } }
-    | { ownFamilyCountAtLeast: { family: FamilyFilter; count: number } } // 指定系統の自分のスピリットがcount体以上（BSC28-CP02-2。枝の cond と同じ数え方）
+    | { ownFamilyCountAtLeast: { family: FamilyFilter; count: number; color?: Color } } // 指定系統の自分のスピリットがcount体以上（BSC28-CP02-2。枝の cond と同じ数え方）。color を付けるとその色のものだけを数える（SD53-014「系統：「CB」を持つ青のスピリット」）
     | { selfHasSoulCore: true }
     | { soulCoreIn: SoulCoreZoneCond }
     | { ownKeishoExcludedTeamAtLeast: { team: string; count: number } }
@@ -46,6 +46,7 @@ export type FlashSummonCondition = {
     soulCoreIn?: SoulCoreZoneCond
     grandwalkers?: GrandwalkerPick // 条件に合う創界神ネクサスがあるとき（G45-6・BS45-031）
     opponentAttacker?: ResolvedTargetFilter // アタックしている相手のスピリット/アルティメットが絞り込みに合うとき（FC5-2・CB05-X01-e1）
+    ownNexusHasFamily?: string // 自分のフィールドにこの系統を持つネクサスがあるとき（F5054-7・SD52-001-1）
 } & ({ count?: undefined; atLeast?: undefined } | { count: FlashSummonCounter; atLeast: number })
 
 // whileCombined を持つ効果エントリには合体先の種類（hostKinds）を書ける（神話ブレイヴでは CardDataSource で必須）
@@ -237,6 +238,16 @@ type EffectDefBase =
           timing: "flash"
           phaseTurn: { phase: Phase; turn: "own" | "opponent" | "both" }
           targetFilter: ResolvedTargetFilter
+      }
+    | {
+          id: string
+          kind: "handSwapOnEvent" // 手札にあるこのカードは、条件に合う自分のスピリットが指定イベントを起こしたとき、そのスピリットと非召喚で入れ替えられる（F5054-4・【換装】Q1219〜Q1231）
+          keyword?: Keyword // ラベル（【換装】"kansou" 等）
+          levels: null
+          event: "ownSpiritAttackOrBlock" // 自分のスピリットのアタック宣言またはブロック宣言
+          subjectFilter: ResolvedTargetFilter // 入れ替える対象（宣言した自分のスピリット）の条件
+          posture: "keep" | "refreshed" // 入れ替え後の状態（省略不可）
+          turnLimit: { scope: "playerByKeyword"; keyword: Keyword } | "none" // プレイヤーごとのターン回数制限（省略不可。Q1220）
       }
     | {
           id: string

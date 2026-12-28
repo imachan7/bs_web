@@ -71,6 +71,8 @@ export function refreshBlockedByMark(board: Board, pid: PlayerId, inst: CardInst
 export function refreshBlocked(board: Board, ownerPid: PlayerId, inst: CardInstance, sourceType?: CardType): boolean {
     // 破壊待機状態のカードは回復できない（docs/design/TIMING_CHART.md §1.5）
     if (isTrashWaiting(inst)) return true
+    // 【転神】で「回復しないスピリット」扱い（BS50-X12。Q23032：創界神ネクサスを回復させる効果やリフレッシュステップでも回復しない）
+    if (inst.tenshin?.noRefresh === true) return true
     // noRefreshUntilOwnEndSteps（BS12-078カシオペアシール）：残り回数がある間はリフレッシュステップ・効果のいずれでも回復しない
     if ((inst.noRefreshUntilOwnEndSteps ?? 0) > 0) return true
     // noRefreshUntilGameEnd（BS35-XX01 ヴィリジオラス。Q5840：発生源が場を離れてもゲーム中続く、

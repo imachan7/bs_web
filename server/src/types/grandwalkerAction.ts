@@ -97,6 +97,12 @@ export type GrandwalkerAction =
           confirmed?: Runtime<true>
           keptIds?: Runtime<string[]>
       }
+    | {
+          type: "tenshin" // 【転神】：この創界神ネクサスをスピリットとしても扱う印を付ける（docs/design/SAGA_BRAVE.md §3。Q1170〜Q1193）
+          bp: number
+          until: "turn" | "battle"
+          noRefresh?: true
+      }
 
 // 《神託》の誘発の種類。「配置での神託」は、条件に合うほかのネクサスを配置したときのこと。《神託》を持つネクサス自身の配置は含まない（Q622）
 export type OracleArrivalKind = NonNullable<Oracle["limit"]>["on"][number]

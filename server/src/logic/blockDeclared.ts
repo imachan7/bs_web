@@ -3,6 +3,7 @@
 // ブロッカーの疲労による「疲労したとき」も同じ列に入れる（2026-11-03 ユーザー確認。アタック側と同じ）
 import { instKind } from "../../../shared/rules"
 import type { CardInstance, EventBurstCheck, GameState, PlayerId, ResumeFrame, TriggerRecollect } from "../type"
+import { findCombatant } from "../../../shared/rules/tenshin"
 import { fieldInstanceIdsOf, findBattler, getCard, opponentOf, pushResumeFrames, recollectNewTriggers, resolveInOrder } from "./GameState"
 import {
     battleOpponentConditionedOnBattleStartIds,
@@ -15,6 +16,7 @@ import {
     resolveFunsai,
 } from "./EffectModules"
 import { exhaustedEvents } from "./state/exhaust"
+import { handSwapOnEventItems } from "./keywords/kansou"
 
 // 収集モードで fireTrigger／fireFieldEventTriggers が積む1件。run は非対話時にその場で解決する用、
 // frame は解決順を聞いたあと／中断したときに残りを再開スタックへ積む用
@@ -77,6 +79,7 @@ export function collectBlockTriggers(
     // ブロッカー側の『ブロック時』『バトル時』「ブロックしたとき」は、【連刃】では2体とも同時に集める（Q937）
     const blockers = [blocker, coBlocker].filter((b): b is CardInstance => b !== undefined)
     for (const blocker of blockers) {
+        items.push(...handSwapOnEventItems(state, pid, blocker, "ownSpiritAttackOrBlock"))
         fireTrigger(state, pid, blocker, "onBlock", undefined, attackerId, undefined, undefined, undefined, undefined, items)
         fieldEvent(pid, "ownSpiritDeclaredBlock", blocker, pid, attackerId)
         fieldEvent(pid, "anySpiritDeclaredBlock", blocker, pid, attackerId)
@@ -99,7 +102,7 @@ export function collectBlockTriggers(
     }
     const blockerIds = [instanceId, ...(coBlockerInstanceId !== undefined ? [coBlockerInstanceId] : [])]
     const attackerPid = state.turnPlayer // 強制ブロックではブロッカーの持ち主(pid)＝アタッカー側なので opponentOf(pid) は使えない
-    const attacker = findBattler(state.players[attackerPid], attackerId)
+    const attacker = findCombatant(state.players[attackerPid], attackerId)
     // アタッカーの『このスピリットのバトル時』のうちバトル相手を条件に持つもの
     // （condition.battleOpponentMatches）は、アタック宣言の時点ではブロッカーがまだ
     // 決まっていないため条件不成立で見送られている。ブロックが確定したこの時点で
