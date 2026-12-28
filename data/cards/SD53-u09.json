@@ -1,0 +1,174 @@
+[
+  {
+    "cardId": "SD53-005",
+    "name": "ガンダムキュリオス［トランザム］",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 5,
+    "reduction": [
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "MS",
+      "CB"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "トラッシュにあるこのカードのシンボルは、自分が【武力介入】を使用するとき、フィールドにあるものとしても扱う。\nLv1･Lv2･Lv3『このスピリットの召喚時』\nボイドからコア1個ずつを系統：「CB」を持つ自分のスピリット1体と系統：「母艦」を持つ自分のネクサス1つに置ける。\nLv1･Lv2･Lv3『自分のエンドステップ』\nこのスピリットを自分のトラッシュに置く。",
+    "effects": []
+  },
+  {
+    "cardId": "SD53-006",
+    "name": "ガンダムヴァーチェ［トランザム］",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 5,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "MS",
+      "CB"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 6,
+        "bp": 15000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "トラッシュにあるこのカードのシンボルは、自分が【武力介入】を使用するとき、フィールドにあるものとしても扱う。\nLv1･Lv2･Lv3『このスピリットの召喚時』\n系統：「母艦」を持つ相手のネクサス1つを破壊する。\nこの効果は【弾幕】では防げない。\nまたは、相手の創界神ネクサスのコア4個をボイドに置く。\nLv1･Lv2･Lv3『自分のエンドステップ』\nこのスピリットを自分のトラッシュに置く。",
+    "effects": []
+  },
+  {
+    "cardId": "SD53-007",
+    "name": "ガンダムデュナメス［トランザム］",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 6,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "MS",
+      "CB"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "トラッシュにあるこのカードのシンボルは、自分が【武力介入】を使用するとき、フィールドにあるものとしても扱う。\nLv1･Lv2･Lv3『このスピリットの召喚時』\nブレイヴのコストを無視して、コスト7以下の相手のスピリット1体を破壊する。\nLv1･Lv2･Lv3『自分のエンドステップ』\nこのスピリットを自分のトラッシュに置く。",
+    "effects": []
+  },
+  {
+    "cardId": "SD53-X02",
+    "name": "ガンダムエクシア［トランザム］",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 7,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "MS",
+      "CB"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 6,
+        "bp": 15000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "トラッシュにあるこのカードのシンボルは、自分が【武力介入】を使用するとき、フィールドにあるものとしても扱う。\nLv1･Lv2･Lv3『このスピリットのアタック時』\nターンに1回、このスピリットは回復できる。\nLv1･Lv2･Lv3『自分のエンドステップ』\nこのスピリットを自分のトラッシュに置く。\nLv2･Lv3『このスピリットのアタック時』\n相手は、スピリットカードのバースト効果を発揮できない。\nさらに、ターンに1回、このスピリットは回復できる。",
+    "effects": []
+  }
+]
