@@ -5,13 +5,14 @@ import type { MagicCondition, PlayerId } from "../server/src/type"
 import { battleBlockerIds } from "../server/src/type"
 import type { Board } from "./board"
 import { card } from "./cardDb"
-import { countSpiritsWeighted, instanceSymbolCount, instHasColor, opponentFieldColorCount, spiritHasFamily } from "./rules"
+import { countSpiritsWeighted, countedSpirits, instanceSymbolCount, instHasColor, opponentFieldColorCount, spiritHasFamily } from "./rules"
 import { ownFieldSymbolColors, zoneCardCostAs } from "./cost"
 import { unknownConditionReason } from "./unknownCondition"
 
 // 満たしていれば null、満たしていなければ理由の文を返す
 export function magicConditionFailure(board: Board, owner: PlayerId, cond: MagicCondition): string | null {
     const field = board.players[owner].field
+    const spirits = countedSpirits(board.players[owner])
     if ("ownFamilyCountAtLeast" in cond) {
         const { family, count, kinds } = cond.ownFamilyCountAtLeast
         const total = countSpiritsWeighted(
@@ -27,7 +28,7 @@ export function magicConditionFailure(board: Board, owner: PlayerId, cond: Magic
     }
     if ("ownFieldHasMinSymbolSpirit" in cond) {
         const min = cond.ownFieldHasMinSymbolSpirit
-        return field.spirits.some((s) => instanceSymbolCount(s) >= min) ? null : `シンボル${min}個以上を持つスピリットがいない`
+        return spirits.some((s) => instanceSymbolCount(s) >= min) ? null : `シンボル${min}個以上を持つスピリットがいない`
     }
     if ("all" in cond) {
         for (const c of cond.all) {
@@ -39,36 +40,36 @@ export function magicConditionFailure(board: Board, owner: PlayerId, cond: Magic
     if ("ownBattlingSpiritHasFamily" in cond) {
         const b = board.battle
         const ids = [b?.attackerInstanceId, ...battleBlockerIds(b)]
-        return field.spirits.some((s) => ids.includes(s.instanceId) && spiritHasFamily(board, owner, s, cond.ownBattlingSpiritHasFamily)) ? null : `バトルしている系統「${cond.ownBattlingSpiritHasFamily}」の自分のスピリットがいない`
+        return spirits.some((s) => ids.includes(s.instanceId) && spiritHasFamily(board, owner, s, cond.ownBattlingSpiritHasFamily)) ? null : `バトルしている系統「${cond.ownBattlingSpiritHasFamily}」の自分のスピリットがいない`
     }
     if ("ownHandHasCardType" in cond) {
         return (board.players[owner].hand ?? []).some((id) => card(id).type === cond.ownHandHasCardType) ? null : "手札に該当するカードがない"
     }
     if ("ownSpiritIsBlocking" in cond) {
         const blockerIds = battleBlockerIds(board.battle)
-        return blockerIds.length > 0 && field.spirits.some((s) => blockerIds.includes(s.instanceId)) ? null : "自分のスピリットがブロックしていない"
+        return blockerIds.length > 0 && spirits.some((s) => blockerIds.includes(s.instanceId)) ? null : "自分のスピリットがブロックしていない"
     }
     if ("bothFieldsHaveNexus" in cond) {
         return referencedNexuses(board.players.p1).length > 0 && referencedNexuses(board.players.p2).length > 0 ? null : "どちらかのフィールドにネクサスがない"
     }
     if ("ownSpiritCountAtLeast" in cond) {
-        return field.spirits.length >= cond.ownSpiritCountAtLeast ? null : `自分のスピリットが${cond.ownSpiritCountAtLeast}体未満`
+        return spirits.length >= cond.ownSpiritCountAtLeast ? null : `自分のスピリットが${cond.ownSpiritCountAtLeast}体未満`
     }
     if ("opponentSpiritCountAtLeast" in cond) {
-        const opp = board.players[owner === "p1" ? "p2" : "p1"].field.spirits.length
+        const opp = countedSpirits(board.players[owner === "p1" ? "p2" : "p1"]).length
         return opp >= cond.opponentSpiritCountAtLeast ? null : `相手のスピリットが${cond.opponentSpiritCountAtLeast}体未満`
     }
     if ("ownFieldHasColorSpirits" in cond) {
-        return cond.ownFieldHasColorSpirits.every((c) => field.spirits.some((s) => instHasColor(s, c))) ? null : "必要な色のスピリットがそろっていない"
+        return cond.ownFieldHasColorSpirits.every((c) => spirits.some((s) => instHasColor(s, c))) ? null : "必要な色のスピリットがそろっていない"
     }
     if ("ownFieldHasAllNames" in cond) {
         // cardId ではなく名前の完全一致
-        const names = new Set(field.spirits.map((s) => card(s.cardId).name))
+        const names = new Set(spirits.map((s) => card(s.cardId).name))
         return cond.ownFieldHasAllNames.every((n) => names.has(n)) ? null : "指定されたスピリットがフィールドにそろっていない"
     }
     if ("ownNameIncludesCountAtLeast" in cond) {
         const { names, count } = cond.ownNameIncludesCountAtLeast
-        const matched = field.spirits.filter((s) => names.some((n) => card(s.cardId).name.includes(n))).length
+        const matched = spirits.filter((s) => names.some((n) => card(s.cardId).name.includes(n))).length
         return matched >= count ? null : `カード名に「${names.join("」か「")}」と入っているスピリットがいない`
     }
     if ("opponentFieldColorsAtLeast" in cond) {
@@ -88,7 +89,7 @@ export function magicConditionFailure(board: Board, owner: PlayerId, cond: Magic
     if ("ownAttackerBeforeBlockHasFamily" in cond) {
         const b = board.battle
         const attackerId = b?.attackerInstanceId
-        return b != null && attackerId != null && battleBlockerIds(b).length === 0 && !b.flashOneClosed && field.spirits.some((s) => s.instanceId === attackerId && spiritHasFamily(board, owner, s, cond.ownAttackerBeforeBlockHasFamily))
+        return b != null && attackerId != null && battleBlockerIds(b).length === 0 && !b.flashOneClosed && spirits.some((s) => s.instanceId === attackerId && spiritHasFamily(board, owner, s, cond.ownAttackerBeforeBlockHasFamily))
             ? null
             : `ブロック宣言前でアタックしている系統「${cond.ownAttackerBeforeBlockHasFamily}」の自分のスピリットがいない`
     }

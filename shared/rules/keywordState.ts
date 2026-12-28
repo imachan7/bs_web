@@ -1,6 +1,7 @@
 // 盤面の付与効果を考慮したキーワード・系統の判定（shared/rules.ts から分割。判定の規約は shared/rules.ts 冒頭）
 import { instKind } from "./level"
 import { matchingGrandwalkers, referencedNexuses } from "./grandwalker"
+import { combatants, countedSpirits } from "./tenshin"
 import { KEYWORD_REGISTRY } from "../keywords"
 import { noteCoverage, noteKeyword } from "../coverage"
 
@@ -598,7 +599,7 @@ export function flashSummonFromHandConditionMet(
         const opp: PlayerId = pid === "p1" ? "p2" : "p1"
         const attackerId = board.battle?.attackerInstanceId
         if (!attackerId) return false
-        const attacker = battlers(board.players[opp]).find((s) => s.instanceId === attackerId)
+        const attacker = combatants(board.players[opp]).find((s) => s.instanceId === attackerId)
         if (!attacker || !matchesTarget(board, opp, attacker, c.opponentAttacker)) return false
     }
     if (c.count !== undefined) {
@@ -754,7 +755,7 @@ export function spiritHasFamily(
             // 器BH：familiesFromOwnField＝持ち主のフィールドのスピリットが（カード静的に）持つ系統すべてを動的に付与する
             // （付与系統の再帰を避けるため getCard(...).family の静的系統だけを見る）
             if (effect.familiesFromOwnField) {
-                if (!player.field.spirits.some((s) => card(s.cardId).family.includes(family))) continue
+                if (!countedSpirits(player).some((s) => card(s.cardId).family.includes(family))) continue
             } else {
                 // 付与する系統：固定（family）か、貸与時にプレイヤーが選んだもの（familyFromChoice。音鳥クルーク）
                 const granted = effect.familyFromChoice ? source.lentChoiceFamily : effect.family

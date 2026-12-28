@@ -304,7 +304,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `braveSlotsUsed`（fn）：追加枠を除いた、通常の合体数。上限との比較はこちらで行う
 - `uncountedBraves`（fn）：合体数に数えないブレイヴ（追加枠・hostName 型）
 - `extraCombineAllowed`（fn）：このブレイヴを、合体条件・数の両方を無視した追加の合体として受けられるホストか（requireHostBraveName 型のみ）
-- `extraCombineCountAllowed`（fn）：このブレイヴを、合体数の上限に関わらず追加で合体できるホストか（requireHostBraveName 型＋hostName 型＋hostNameContains 型）
+- `extraCombineCountAllowed`（fn）：このブレイヴを、合体数の上限に関わらず追加で合体できるホストか（requireHostBraveName／requireHostBraveFamily／hostName／hostN…
 
 ## shared/rules/braveKind.ts
 
@@ -572,6 +572,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `flashSummonCostAs`（fn）：フラッシュ召喚（flashSummonFromHand）による総コスト置換（【雷神速】Q6287）。フラッシュ中のみ有効
 - `flashSummonFixedCost`（fn）：フラッシュ召喚（flashSummonFromHand）による固定コスト支払い（軽減不可。BS45-058）。フラッシュ中のみ有効
 - `flashSummonOwnCost`（fn）：フラッシュ召喚（flashSummonFromHand）による独自コスト＋軽減支払い（【武力介入】Q1235〜Q1239）。フラッシュ中のみ有効
+- `flashSummonKeyword`（fn）：フラッシュ召喚（flashSummonFromHand）で使われているキーワード（【武力介入】等）。フラッシュ中のみ有効
 - `isFlashFreeSummon`（fn）：フラッシュ召喚（flashSummonFromHand payment:"free"）による無償召喚か（BS35-033。余分コストは別に加算）
 - `isFlashHandSummon`（fn）
 - `isSokuHandSummon`（fn）
@@ -589,6 +590,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `printedSkillDiscount`（fn）：支払いに「このネクサスのコアN個をボイドに置く」を含む効果の、自身の割引（G46-29）
 - `canPayGrandwalkerSkill`（fn）：[ソウルコア]はボイドに置けないので数えない（Q22727）。exactPrintedCount=true のときは実効コストが印刷数と一致しなければ払えない（BS46-X09【神…
 - `grandwalkerCoreRoom`（fn）：この創界神ネクサスにまだ置けるコア数（上限 coreLimit を守る。Q22925）
+- `grandwalkerCoreGainAllowance`（fn）：globalConstraint "grandwalkerCoreGainCap"（F5054-22・SD54-015-1）：
+- `grandwalkerCoreCapacity`（fn）：この創界神ネクサスに今置けるコア数（カードの coreLimit と grandwalkerCoreGainCap の小さい方）
 - `grandwalkerTakeableCores`（fn）：この創界神ネクサスから to へ動かせるコア数。[ソウルコア]はボイドに置けないので数えない（Q22727）。
 - `matchesGrandwalker`（fn）：創界神ネクサス1つが GrandwalkerPick に合うか。色・系統・カード名・Lv は場の今の値で見る。離れる待機中は外す
 - `matchingGrandwalkers`（fn）：置く・使う・数える・いるの全部が読む共通の絞り込み
@@ -940,6 +943,14 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `moveCardCandidatesShared`（fn）
 - `moveCardsPayableShared`（fn）
 
+## shared/rules/payMoveSoulCore.ts
+
+- `moveSoulCoreAllowedShared`（fn）
+- `findOwnInstance`（fn）
+- `moveSoulCoreSourceInstanceShared`（fn）
+- `moveSoulCoreFromFilterOkShared`（fn）
+- `moveSoulCoreDestinationCandidatesShared`（fn）
+
 ## shared/rules/payResolve.ts
 
 - `ACTIVATED_PAY_TYPES`（const）：起動能力の pay の cost／then に現れる type（#1529 承認コメントの範囲。sequence は入れ子も含む）
@@ -947,9 +958,6 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `activatedPayUnsupportedReason`（fn）：起動能力の pay が共有判定の範囲外なら理由を返す（validate の全カード走査用。範囲内なら null）
 - `removeCoresKyokaBonusShared`（fn）
 - `removeCoresAchievableCountForPayShared`（fn）
-- `moveSoulCoreAllowedShared`（fn）
-- `moveSoulCoreSourceInstanceShared`（fn）
-- `moveSoulCoreDestinationCandidatesShared`（fn）
 - `effectCostDiscountNexusShared`（fn）：「Nコスト支払う」の肩代わりネクサス（effectCostExhaustDiscount）
 - `isReserveTollShared`（fn）
 - `canPayResolveShared`（fn）
@@ -1201,6 +1209,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `handSizeOf`（fn）：手札の枚数（内容は隠匿されても枚数は公開情報）。BoardPlayer.handCountがあればそれを使い、
 - `tegamotoSizeOf`（fn）：手元の枚数。裏向きのカードも数える（Q650）
 - `handPlusTegamotoSizeOf`（fn）：手札と手元のカードの合計枚数（EffectCounter・AuraCounter 共用。F49-17）
+- `countOwnFieldMagicsByPick`（fn）：自分のフィールドにある条件一致マジックカードの枚数（W49-11：symbolWhenSummoning の軽減計算用）
 
 ## shared/rules/targetCandidates.ts
 
@@ -1245,6 +1254,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `battlePartnerMatchesKinds`（fn）
 - `costEdge`（fn）：対象の候補を場から集める共通の入口。kinds に ultimate があるときだけ field.ultimates も含める
 - `fieldCandidates`（fn）
+- `countedCandidates`（fn）：条件で数える・有無を見るとき用の fieldCandidates（【転神】中の創界神ネクサスもスピリットに数える。Q1176）。対象を選ぶ所では使わない（Q1173）
 - `isCombinedWithSymbollessBrave`（fn）：ホストに現在シンボル数0のブレイヴが1つ以上合体しているか（BS36 F1。TargetFilter・AuraCondition・triggered・symbolAddGrant …
 - `matchesTarget`（fn）
 - `resolveSelfRelative`（fn）：self 相対の軸を、ActionCtx なしで self の個体から数値の軸へ解決する（block.ts／GameEngine 用。クライアントも通る）。
@@ -1278,7 +1288,9 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `isTenshin`（fn）
 - `tenshinBattlers`（fn）：いま戦える創界神ネクサス（【転神】中で、離れる待機中ではないもの）
+- `countedSpirits`（fn）：条件でスピリットの数・有無・合計を見るときの入口（field.spirits ＋ 【転神】中の創界神ネクサス。Q1176・Q29456）。
 - `combatants`（fn）：戦う処理（アタック・ブロック・AI列挙・画面候補）が読む「戦える個体」一覧
+- `tenshinExtraSourceTypes`（fn）：【転神】中の創界神ネクサス（または合体中のブレイヴ）が発揮する効果は、スピリットの効果でもネクサスの効果でもある（Q1182・Q1183）。
 - `findCombatant`（fn）：戦う処理（attackerInstanceId・blockerInstanceId 等）から個体1体を引く入口
 - `findCombatantAny`（fn）：両陣営から戦う個体を引く入口
 
@@ -1937,6 +1949,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/actions/returnToTegamoto.ts
 
 - `returnSelfToTegamoto`（fn）
+- `returnSelfToTrash`（fn）：発生源自身を自分のトラッシュに置く（F5054-16・SD53-005/006/007/X02。破壊でも消滅でもない離脱。コアはリザーブ、合体ブレイヴは残せる）
 - `returnToTegamotoHandler`（fn）：相手（または side:"own" で自分）のスピリット/アルティメット等をオープンして持ち主の手元に置く（G45-31・BS45-X03・BS49-009-1）
 
 ## server/src/logic/actions/revealAction.ts
@@ -2097,6 +2110,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `returnSpiritToDeckTop`（fn）：スピリットを持ち主のデッキの一番上へ戻す。破壊ではないため onDestroy は誘発しない。
 - `returnSpiritToDeckBottom`（fn）：スピリットをデッキの一番下へ戻す（returnSpiritToDeckTop のデッキ下版）。
 - `returnSpiritToTegamoto`（fn）：スピリットを持ち主の手元にオープンして置く（F-Y2。コアはリザーブ、合体ブレイヴは残すか手元へ。Q6743・Q6744）
+- `returnSpiritToTrash`（fn）：スピリットを持ち主のトラッシュに置く（F5054-16。破壊でも消滅でもない離脱。コアはリザーブ、合体ブレイヴはフィールドに残せる。Q17182・Q17183）
 
 ## server/src/logic/bounceGate.ts
 
@@ -2408,6 +2422,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `withEventCards`（fn）
 - `withBurstEventCount`（fn）：「このバースト発動時に増えた相手のカード1枚につき」「相手の手札が1度に2枚以上増えていた」。
 - `withLifeReducedCount`（fn）：「減ったライフ1つにつき〜」「自分のライフがN以上減っていたとき」。減った数は eventInfo に載せて運び、
+- `withFieldEventCount`（fn）：fieldEvent の eventCount（「増えたカード1枚につき」など。SD52-013-2）。
 - `withStackedOnto`（fn）：「系統：「神銃」を持つスピリット状態のブレイヴに《煌臨》していたとき」（BS42-036-2 等）。
 - `withCoresGainedCount`（fn）：「増えたコア1個につき」。増えた数は出来事の引数で運び、適用の直前に count へ掛け合わせて書き換える。
 - `withBoundCount`（fn）：sequence.bindCount で解決開始時に1回だけ数えた値を、actions 内の countCounter:"boundCount" へ展開して運ぶ（BS34-009-…
@@ -2905,6 +2920,12 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `offerAnyDeckOpenToHand`（fn）
 - `anyDeckOpenItems`（fn）：オープンしたカードのうち、この節を持ち、いま行き先へ移せるものだけ。addOpenedToHand の items は必ずこれで作る
 - `stepAnyDeckOpenToHand`（fn）
+
+## server/src/logic/keywords/openedExtraToHand.ts
+
+- `collectOpenedExtraToHand`（fn）：自分のスピリットの効果で自分のデッキをオープンした時点で、有効な openedExtraToHand を集める
+- `runOpenedExtraToHand`（fn）：残ったカードを動かす直前に、revealedCards.extraToHand を順に処理する。
+- `openedExtraToHandPickHandler`（const）
 
 ## server/src/logic/keywords/opponentDiscardedBurst.ts
 
@@ -4162,6 +4183,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/types/effectDefOpenedBy.ts
 
+- `RevealedExtraToHandSlot`（型）：オープンした時点で有効だった openedExtraToHand の控え（revealedCards に載せて運ぶ）
 - `EffectDefOpenedBy`（型）
 
 ## server/src/types/effectDefSelfSummon.ts

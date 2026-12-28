@@ -195,6 +195,7 @@
                 "type": "placeCores",
                 "from": "void",
                 "to": "spirit",
+                "spread": true,
                 "count": 2,
                 "filter": {
                   "family": "戦姫"

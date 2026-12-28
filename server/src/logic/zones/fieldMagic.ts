@@ -255,6 +255,11 @@ const handlers = {
         if (!self) return
         trashFieldMagic(state, owner, self)
     },
+    returnSelfFromField: (ctx, _action) => {
+        const { state, owner, self, sourceName } = ctx
+        if (!self) return
+        if (returnFieldMagicToHand(state, owner, self, sourceName)) recordMoved(state, [self.cardId])
+    },
 } satisfies Partial<ActionRegistry>
 
 export default handlers

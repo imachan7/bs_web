@@ -4,8 +4,10 @@
 import { grandwalkerCorePlacementBlocked, lifeLossAllowed } from "../../../../shared/rules/constraints"
 import { coreRemovalAllowed, normalCoresOn, normalTrashOf } from "../../../../shared/rules/coreGate"
 import { coreIntakeRefused } from "../../../../shared/rules/coreIntake"
-import { grandwalkerCoreRoom, grandwalkerTakeableCores, matchingGrandwalkers } from "../../../../shared/rules/grandwalker"
+import { grandwalkerCoreCapacity, grandwalkerTakeableCores, matchingGrandwalkers } from "../../../../shared/rules/grandwalker"
+import { hostsOf } from "../../../../shared/rules/level"
 import { matchesTarget } from "../../../../shared/rules/targetFilter"
+import { isTenshin } from "../../../../shared/rules/tenshin"
 import type { ActionHandler, ActionRegistry } from "../actions/types"
 import type { CardInstance, CardType, GameState, GrandwalkerCoreTo, PendingChoice, PlayerId, ResolvedTargetFilter } from "../../type"
 import { takeCoresFromSpirit } from "../coreRemoval"
@@ -100,6 +102,13 @@ function pickAutoTakeTarget(state: GameState, cands: { pid: PlayerId; inst: Card
 
 const takeGrandwalkerCoresHandler: ActionHandler<"takeGrandwalkerCores"> = (ctx, action) => {
     const { state, owner, self, sourceName, targetInstanceId, chosenOption } = ctx
+    const takeableOf = (m: { pid: PlayerId; inst: CardInstance }): number => grandwalkerTakeableCores(state, m.pid, m.inst, action.to, owner)
+    const matches = matchingGrandwalkers(state, owner, action.pick, self).filter((m) => takeableOf(m) > 0)
+    if (matches.length === 0) {
+        recordGrandwalkerCores(state, action.movedSoFar ?? 0)
+        return
+    }
+
     let destInst: CardInstance | null = null
     if (action.to === "self") {
         if (self === null || findInstanceAnywhere(state, self.instanceId) === undefined || coreIntakeRefused(self)) {
@@ -115,6 +124,38 @@ const takeGrandwalkerCoresHandler: ActionHandler<"takeGrandwalkerCores"> = (ctx,
             return
         }
     } else if (action.to === "ownSpirit") {
+        const destFilter = action.destFilter as ResolvedTargetFilter | undefined
+        const spirits = targetableSpirits(
+            state,
+            owner,
+            (s) => !coreIntakeRefused(s, self?.instanceId) && (destFilter === undefined || matchesTarget(state, owner, s, destFilter, self?.instanceId)),
+        )
+        if (spirits.length === 0) {
+            recordGrandwalkerCores(state, action.movedSoFar ?? 0)
+            return
+        }
+    }
+
+    if (action.optional === true && !action.confirmed && state.interactiveTargets) {
+        recordGrandwalkerCores(state, 0)
+        const prompt =
+            action.to === "void"
+                ? `${sourceName}：創界神ネクサスのコアをボイドに置きますか？`
+                : `${sourceName}：創界神ネクサスのコアを置きますか？`
+        requestActivationConfirm(
+            state,
+            owner,
+            prompt,
+            { ...action, confirmed: true },
+            self,
+            undefined,
+            { sourceCardId: ctx.sourceCardId, sourceType: ctx.srcType, sourceColors: ctx.srcColors },
+            "置く",
+        )
+        return
+    }
+
+    if (action.to === "ownSpirit") {
         const destFilter = action.destFilter as ResolvedTargetFilter | undefined
         const spirits = targetableSpirits(
             state,
@@ -151,12 +192,6 @@ const takeGrandwalkerCoresHandler: ActionHandler<"takeGrandwalkerCores"> = (ctx,
     }
 
     const withDest = destInst !== null && action.to === "ownSpirit" ? { ...action, destSpiritId: destInst.instanceId } : action
-    const takeableOf = (m: { pid: PlayerId; inst: CardInstance }): number => grandwalkerTakeableCores(state, m.pid, m.inst, action.to, owner)
-    const matches = matchingGrandwalkers(state, owner, action.pick, self).filter((m) => takeableOf(m) > 0)
-    if (matches.length === 0) {
-        recordGrandwalkerCores(state, action.movedSoFar ?? 0)
-        return
-    }
 
     let wanted: number | "all" =
         withDest.chosenAmount !== undefined
@@ -399,8 +434,8 @@ const placeGrandwalkerCoresHandler: ActionHandler<"placeGrandwalkerCores"> = (ct
         }
     }
 
-    const placeOnto = (gw: CardInstance, n: number): number => {
-        const actual = Math.min(n, availableFrom(false), grandwalkerCoreRoom(gw))
+    const placeOnto = (gwOwner: PlayerId, gw: CardInstance, n: number): number => {
+        const actual = Math.min(n, availableFrom(false), grandwalkerCoreCapacity(state, gwOwner, gw))
         if (actual <= 0) return 0
         switch (action.from) {
             case "void":
@@ -463,13 +498,13 @@ const placeGrandwalkerCoresHandler: ActionHandler<"placeGrandwalkerCores"> = (ct
         ...(selfEligible() && availableFrom(true) > 0 ? [{ pid: owner, inst: self!, isSelf: true }] : []),
         ...(availableFrom(false) > 0 && !grandwalkerCorePlacementBlocked(state)
             ? matchingGrandwalkers(state, owner, action.pick, self)
-                  .filter((m) => grandwalkerCoreRoom(m.inst) > 0)
+                  .filter((m) => grandwalkerCoreCapacity(state, m.pid, m.inst) > 0)
                   .map((m) => ({ ...m, isSelf: false }))
             : []),
     ]
 
     const placeOntoDest = (dest: PlaceDest, n: number): number => {
-        if (!dest.isSelf) return placeOnto(dest.inst, n)
+        if (!dest.isSelf) return placeOnto(dest.pid, dest.inst, n)
         const actual = Math.min(n, availableFrom(true))
         if (actual <= 0) return 0
         const placeOpts = { srcType: ctx.srcType, srcExtraTypes: state.currentEffectSource?.extraSourceTypes, actorPid: owner }
@@ -516,7 +551,7 @@ const placeGrandwalkerCoresHandler: ActionHandler<"placeGrandwalkerCores"> = (ct
         return
     }
 
-    const maxForDest = (d: PlaceDest): number => (d.isSelf ? availableFrom(true) : Math.min(availableFrom(false), grandwalkerCoreRoom(d.inst)))
+    const maxForDest = (d: PlaceDest): number => (d.isSelf ? availableFrom(true) : Math.min(availableFrom(false), grandwalkerCoreCapacity(state, d.pid, d.inst)))
 
     // G47-15（BS47-083）：upTo:"N個まで"は 1〜上限から選ぶ（対話時は選択肢提示、非対話時は上限）
     if (action.upTo === true && current.chosenAmount === undefined && current.spreadRemaining === undefined) {
@@ -533,7 +568,7 @@ const placeGrandwalkerCoresHandler: ActionHandler<"placeGrandwalkerCores"> = (ct
                 action.share === "spread"
                     ? selfEligible()
                         ? availableFrom(true)
-                        : Math.min(availableFrom(false), matches.reduce((sum, d) => sum + grandwalkerCoreRoom(d.inst), 0))
+                        : Math.min(availableFrom(false), matches.reduce((sum, d) => sum + grandwalkerCoreCapacity(state, d.pid, d.inst), 0))
                     : Math.max(...matches.map(maxForDest))
             const cap = Math.min(wanted, maxByShare)
             if (cap <= 0) {
@@ -747,10 +782,29 @@ const destroyGrandwalkerHandler: ActionHandler<"destroyGrandwalker"> = (ctx, act
             keptIds.push(m.instanceId)
         }
     }
+    // Q1174・Q1185：【転神】中の創界神ネクサスは創界神ネクサス以外の効果では破壊されない
+    const hasSourceInfo =
+        self !== null ||
+        ctx.sourceCardId !== undefined ||
+        ctx.srcType !== undefined ||
+        ctx.usedVia !== undefined ||
+        ctx.fromGrandwalkerSkill !== undefined
+    const sourceIsGrandwalker =
+        !hasSourceInfo ||
+        ctx.usedVia === "grandwalkerSkill" ||
+        ctx.fromGrandwalkerSkill !== undefined ||
+        (ctx.sourceCardId !== undefined && getCard(ctx.sourceCardId).nexusKind === "grandwalker") ||
+        (self !== null &&
+            (getCard(self.cardId).nexusKind === "grandwalker" ||
+                hostsOf(state.players[owner], self).some((h) => getCard(h.cardId).nexusKind === "grandwalker")))
     let destroyed = false
     for (const group of groups) {
         for (const m of group.members) {
             if (keptIds.includes(m.instanceId)) continue
+            if (isTenshin(m) && !sourceIsGrandwalker) {
+                log(state, `${sourceName}：${getCard(m.cardId).name}は【転神】中のため創界神ネクサス以外の効果では破壊されない。`)
+                continue
+            }
             if (leaveGrandwalkerToTrash(state, group.pid, m, sourceName, true, group.pid !== owner)) destroyed = true
         }
     }

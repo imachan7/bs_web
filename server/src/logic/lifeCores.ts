@@ -4,7 +4,7 @@
 import { noteCoverage } from "../../../shared/coverage"
 import { nexusInstances } from "../../../shared/rules/grandwalker"
 import type { CardInstance, CardType, EffectAction, GameState, PlayerId } from "../type"
-import { activeConstraints, hasGlobalConstraint, hostsOf, timedPlayerRules } from "../../../shared/rules"
+import { activeConstraints, coresToOpponentReserveGoToTrash, hasGlobalConstraint, hostsOf, timedPlayerRules } from "../../../shared/rules"
 import { unknownCondition } from "../../../shared/unknownCondition"
 import { stampSoulCorePlaced } from "./soulCore"
 import { requestChoice } from "./targeting"
@@ -44,27 +44,36 @@ export function opponentLifeDamageRedirectDest(state: GameState, victimPid: Play
     return dest
 }
 
+type LifeEffectSource = { pid: PlayerId; type: CardType | undefined; inst: CardInstance | null; cardId?: string }
+
 // 相手のライフのコアを「リザーブ／トラッシュへ」置く場面で、行き先がボイドまたはトラッシュに変わるか（アタック・効果の全経路の入口。Q17984・Q17985・Q8119）。
 // source＝ライフを減らしたスピリット（持ち主つき）。lifeDamageToVoid の付与はそのスピリットのアタックにも効果にも効く。
 // originalDest:"trash" は includeEffect:true の lifeDamageToVoid だけ反応し、excludeSoulCore:true のときは
 // redirectedVoidOrTrash を返して[ソウルコア]を元のトラッシュへ残す（BS51-RV001）
+// effectSource＝効果でライフを減らす経路だけが渡す発生源。渡されたときだけ、
+// 「相手のリザーブに置かれるコアすべてはトラッシュに置かれる」（BS12-X02・BS42-018）も見る。
+// アタックで減ったライフは効果ではないので、battleResolve は渡さない。
+// ソウルコアは takeLifeCores の redirectedVoid でリザーブへ回る（trash はトラッシュへ置ける）
 export function lifeCoresRedirectDest(
     state: GameState,
     victimPid: PlayerId,
     source: { pid: PlayerId; inst: CardInstance } | null,
     originalDest?: "reserve",
+    effectSource?: LifeEffectSource,
 ): "redirectedVoid" | "trash" | null
 export function lifeCoresRedirectDest(
     state: GameState,
     victimPid: PlayerId,
     source: { pid: PlayerId; inst: CardInstance } | null,
     originalDest: "reserve" | "trash",
+    effectSource?: LifeEffectSource,
 ): "redirectedVoid" | "redirectedVoidOrTrash" | "trash" | null
 export function lifeCoresRedirectDest(
     state: GameState,
     victimPid: PlayerId,
     source: { pid: PlayerId; inst: CardInstance } | null,
     originalDest: "reserve" | "trash" = "reserve",
+    effectSource?: LifeEffectSource,
 ): "redirectedVoid" | "redirectedVoidOrTrash" | "trash" | null {
     if (originalDest === "trash") {
         if (source === null || source.pid === victimPid) return null
@@ -78,6 +87,17 @@ export function lifeCoresRedirectDest(
     if (globalDest === "redirectedVoid") return "redirectedVoid"
     if (source !== null && source.pid !== victimPid && activeConstraints(state, source.pid, source.inst).some((c) => c.type === "lifeDamageToVoid")) {
         return "redirectedVoid"
+    }
+    if (
+        effectSource !== undefined &&
+        coresToOpponentReserveGoToTrash(state, victimPid, effectSource.type, {
+            pid: effectSource.pid,
+            inst: effectSource.inst,
+            ...(effectSource.cardId !== undefined ? { cardId: effectSource.cardId } : {}),
+            ...(effectSource.inst ? { instanceId: effectSource.inst.instanceId } : {}),
+        })
+    ) {
+        return "trash"
     }
     return globalDest
 }

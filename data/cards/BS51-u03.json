@@ -537,29 +537,29 @@
         },
         "asSpiritEffect": true,
         "action": {
-          "type": "sequence",
-          "actions": [
-            {
-              "type": "if",
-              "cond": {
-                "count": "ownLife",
-                "atMost": 5
-              },
-              "then": {
+          "type": "if",
+          "cond": {
+            "count": "ownLife",
+            "atMost": 5
+          },
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
                 "type": "placeCores",
                 "from": "void",
                 "to": "life",
                 "count": 1
+              },
+              {
+                "type": "settleDerived"
+              },
+              {
+                "type": "redirectUsedMagic",
+                "to": "tegamoto"
               }
-            },
-            {
-              "type": "settleDerived"
-            },
-            {
-              "type": "redirectUsedMagic",
-              "to": "tegamoto"
-            }
-          ]
+            ]
+          }
         }
       },
       {

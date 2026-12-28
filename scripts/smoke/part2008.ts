@@ -90,7 +90,7 @@ console.log("=== 1. BS47-054: 想獣破壊バーストで2体手札へ＋アタ�
     assert(s.players.p2.field.spirits.length === 0 && s.players.p2.hand.length === 2, "相手2体を手札に戻す")
     assert(s.players.p1.field.spirits.some((x) => x.cardId === "BS47-054"), "バーストから召喚")
     void e1; void e2
-    // 想獣でなければ戻さないが召喚はする
+    // 想獣でなければ「この効果発揮後」の召喚も起きず、トラッシュに置かれる（同じ文面の SD51-007 の Q17104）
     const s2 = game("u02-054-ng")
     const victim2 = put(s2, "p1", RED, 1)
     put(s2, "p2", RED, 1)
@@ -98,7 +98,7 @@ console.log("=== 1. BS47-054: 想獣破壊バーストで2体手札へ＋アタ�
     destroySpirit(s2, "p1", victim2.instanceId, "destroy", { sourcePid: "p2", sourceType: "spirit" })
     answerBurst(s2, "p1")
     assert(s2.players.p2.field.spirits.length === 1, "想獣でなければ手札に戻さない")
-    assert(s2.players.p1.field.spirits.some((x) => x.cardId === "BS47-054"), "召喚はする")
+    assert(!s2.players.p1.field.spirits.some((x) => x.cardId === "BS47-054") && s2.players.p1.trashCards.includes("BS47-054"), "想獣でなければ召喚されずトラッシュに置かれる")
     // アタック時召喚（対話で2枚選ぶ）
     const s3 = game("u02-054-atk", true)
     const me3 = put(s3, "p1", "BS47-054", 2)
