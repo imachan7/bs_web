@@ -394,21 +394,19 @@
       },
       {
         "id": "SD49-X01-e3",
-        "kind": "triggered",
-        "trigger": "onBattleWin",
-        "heading": "attack",
+        "kind": "fieldEvent",
+        "event": "opponentSpiritDestroyed",
         "levels": [
           2,
           3
         ],
-        "optional": false,
-        "condition": {
-          "battleOpponentMatches": {
-            "kinds": [
-              "spirit",
-              "ultimate"
-            ]
-          }
+        "killerIsSelf": true,
+        "duringSelfAttack": true,
+        "subjectFilter": {
+          "kinds": [
+            "spirit",
+            "ultimate"
+          ]
         },
         "action": {
           "type": "lifeCrush",
@@ -526,7 +524,7 @@
         "optional": false,
         "action": {
           "type": "if",
-          "oncePerTurn": "SD49-X02-e3",
+          "oncePerTurn": "SD49-X02-e4",
           "then": {
             "type": "sequence",
             "actions": [
@@ -561,7 +559,7 @@
         "optional": false,
         "action": {
           "type": "if",
-          "oncePerTurn": "SD49-X02-e3",
+          "oncePerTurn": "SD49-X02-e4",
           "then": {
             "type": "sequence",
             "actions": [

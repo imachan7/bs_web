@@ -14,6 +14,7 @@ import {
     takeLifeAndResolve,
 } from "./helpers"
 import type { GameState, PlayerId } from "./helpers"
+import { offerMilledSourceToHand } from "../../server/src/logic/zones/mill"
 import { CARD_DB } from "../../server/src/logic/GameState"
 import type { CardData } from "../../server/src/type"
 
@@ -241,6 +242,21 @@ console.log("=== SD49-X01 ライフドロー・界放・バトル勝利ライフ
         if (handleAction(s3, s3.priorityPlayer, { type: "pass" })) break
     }
     assert(s3.players.p2.life === lifeBefore - 1, "アタックで破壊したとき相手ライフのコア1個をリザーブへ")
+    // Q17059：コア2個でアタックし、【界放：1】で置いたコアで Lv2 になって破壊したら、その破壊で働く
+    const kaihou = (cores: number): number => {
+        const g = game(`2183-x01d-${cores}`)
+        putGW(g, "p1", RED_GW, 1)
+        const atk = put(g, "p1", "SD49-X01", cores)
+        put(g, "p2", VANILLA, 1)
+        const life = g.players.p2.life
+        toAttack(g)
+        assert(handleAction(g, "p1", { type: "attack", instanceId: atk.instanceId }) === null, "アタックできる")
+        assert(g.players.p2.field.spirits.length === 0, "【界放：1】で破壊した")
+        return life - g.players.p2.life
+    }
+    const lv2 = getCard("SD49-X01").levels[1]!.cores
+    assert(kaihou(lv2 - 1) === 1, "Q17059：【界放：1】でLv2になって破壊したら、相手のライフのコア1個をリザーブへ")
+    assert(kaihou(lv2 - 2) === 0, "Lv1のままなら働かない")
 }
 
 console.log("=== SD49-X02 セット耐性・バースト・ターン1回 ===")
@@ -274,6 +290,13 @@ console.log("=== SD51-001/005 オープン・シンボル・制約 ===")
     fireTrigger(s, "p1", me, "onSummon")
     assert(s.players.p1.hand.includes(VIOLE) && s.players.p1.hand.includes(CHOSEI4), "ヴィオレ魔ゐと超星コスト4以上を手札へ")
     assert(s.players.p1.trashCards.includes(VANILLA), "残りは破棄")
+    CARD_DB.set("TEST-2183-SIDE", { ...getCard(VIOLE), cardId: "TEST-2183-SIDE", name: "ヴィオレ魔ゐ -魔族side-" })
+    for (const id of ["SD51-001", "SD51-005"]) {
+        const g = game(`2183-side-${id}`)
+        g.players.p1.deck = ["TEST-2183-SIDE", VANILLA, VANILLA, ...g.players.p1.deck]
+        fireTrigger(g, "p1", put(g, "p1", id, 1), "onSummon")
+        assert(g.players.p1.hand.includes("TEST-2183-SIDE"), `${id}：「ヴィオレ魔ゐ -魔族side-」も手札に加わる`)
+    }
     const s2 = game("2183-51005")
     const me2 = put(s2, "p1", "SD51-005", 1)
     s2.players.p1.deck = [VIOLE, CHOSEI4, VANILLA, ...s2.players.p1.deck]
@@ -309,13 +332,25 @@ console.log("=== SD51-010 神託落ち回収・フラッシュ2択 ===")
         oracle: { targets: [{ cardType: "spirit", family: ["超星"], cost: { min: 3 } }], limit: null },
     } as unknown as CardData)
     CARD_DB.set("TEST-2183-VIOLE", mk("TEST-2183-VIOLE", "ヴィオレ魔ゐ -魔族side-"))
-    const s = game("2183-51010")
-    const gw = putGW(s, "p1", "TEST-2183-VIOLE", 1)
-    const opp = put(s, "p2", VANILLA, 3)
-    toFlash(s)
-    assert(cast(s, "p1", "SD51-010", "flash") === null, "フラッシュ使用")
-    assert(opp.cores === 1, "相手のコア2個を置く")
-    assert(gw.cores === 0 || s.players.p2.reserve >= 30, "ヴィオレ魔ゐのコア支払い側かリザーブ側のどちらかで解決")
+    // 2択（0：リザーブへ／1：創界神のコアを払ってトラッシュへ）
+    for (const pick of [0, 1]) {
+        const s = game(`2183-51010-${pick}`)
+        const gw = putGW(s, "p1", "TEST-2183-VIOLE", 1)
+        const opp = put(s, "p2", VANILLA, 3)
+        const { reserve, trashCores } = s.players.p2
+        toFlash(s)
+        s.interactiveTargets = true
+        assert(cast(s, "p1", "SD51-010", "flash") === null, "フラッシュ使用")
+        for (let g = 0; g < 10 && s.pendingChoice; g++) {
+            const ch = s.pendingChoice
+            const option = ch.options?.find((o) => (pick === 1 ? o.includes("トラッシュ") : o.includes("リザーブ"))) ?? ch.options?.[0]
+            const err = handleAction(s, ch.pid, option !== undefined ? { type: "resolveChoice", option } : { type: "resolveChoice", instanceId: opp.instanceId })
+            assert(err === null, `選べる: ${err}`)
+        }
+        assert(opp.cores === 1, "相手のコア2個を置く")
+        assert(gw.cores === 1 - pick, pick === 1 ? "ヴィオレ魔ゐのコア1個を払う" : "払わなければ創界神のコアは残る")
+        assert(s.players.p2.trashCores - trashCores === pick * 2 && s.players.p2.reserve - reserve === (1 - pick) * 2, pick === 1 ? "払うとトラッシュへ" : "払わなければリザーブへ")
+    }
     const s2 = game("2183-51010b")
     const opp2 = put(s2, "p2", VANILLA, 3)
     const reserveBefore = s2.players.p2.reserve
@@ -330,6 +365,13 @@ console.log("=== SD51-010 神託落ち回収・フラッシュ2択 ===")
     assert(s3.players.p1.hand.includes("SD51-010"), "《神託》で落ちた SD51-010 を手札に加える")
     assert(!s3.players.p1.trashCards.includes("SD51-010"), "トラッシュには残らない")
     assert(s3.players.p1.trashCards.filter((c) => c === VANILLA).length === 2, "対象外の2枚はトラッシュのまま")
+    for (const byOracle of [true, false]) {
+        const g = game(`2183-51010-oracle-${byOracle}`)
+        const src = putGW(g, "p1", RED_GW, 1)
+        g.players.p1.trashCards = ["SD51-010"]
+        offerMilledSourceToHand(g, "p1", ["SD51-010"], { actorPid: "p1", instance: src, cardId: src.cardId, type: "nexus" }, byOracle, "deck")
+        assert(g.players.p1.hand.includes("SD51-010") === byOracle, byOracle ? "《神託》でトラッシュに置かれたら手札に加わる" : "《神託》でない創界神の効果では手札に加わらない")
+    }
 }
 
 console.log("=== SD49-X02 ブロック時・軽減 / SD51-006 煌臨 ===")
@@ -362,3 +404,5 @@ console.log("=== SD49-X02 ブロック時・軽減 / SD51-006 煌臨 ===")
     assert(kerr === null, `星竜コスト3以上に煌臨: ${kerr}`)
     assert(host.cardId === "SD51-006", "重なった")
 }
+
+console.log("すべてのチェックに合格しました 🎉（part2183）")
