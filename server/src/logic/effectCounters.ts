@@ -1,6 +1,7 @@
 // 効果文の「〜1つにつき」「〜の数」を数える（EffectModules.ts から切り出し。使う側は従来どおり EffectModules から import できる）
 import { matchingGrandwalkers, referencedNexuses } from "../../../shared/rules/grandwalker"
 import { countAllFieldCards } from "../../../shared/rules/allFieldCards"
+import { isSagaBrave } from "../../../shared/rules/sagaBrave"
 import { isTrashWaiting } from "../../../shared/rules/waiting"
 import { noteCoverage } from "../../../shared/coverage"
 import { chimeiBase, chimeiBonus } from "./keywords/chimei"
@@ -287,7 +288,8 @@ export function countEffectCounter(
             (b) =>
                 (spec.symbolCount === undefined || instanceSymbolCount(b) === spec.symbolCount) &&
                 (spec.family === undefined || [spec.family].flat().some((f) => getCard(b.cardId).family.includes(f))) &&
-                (spec.color === undefined || instColors(b).includes(spec.color)),
+                (spec.color === undefined || instColors(b).includes(spec.color)) &&
+                (spec.sagaOnly !== true || isSagaBrave(b.cardId)),
         ).length
     }
     // battlingOpponentCombinedSymbols：self が参加しているバトルの相手側が合体スピリットのときだけそのシンボル数

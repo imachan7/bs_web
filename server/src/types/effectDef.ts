@@ -182,6 +182,21 @@ type EffectDefBase =
           levels: null
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
           condition?: FlashSummonCondition
+          fixedCost: number // 通常の固定コスト支払い（軽減不可。余分コスト summonSurcharge は別に加算）
+          orGrandwalkerCost: { pick: GrandwalkerPick; count: number; to: "void" } // W49-5（BS49-025）：かわりに条件に合う創界神ネクサスからコア count 個をボイドに置いて召喚コストを支払う選択（維持コアは通常どおり）
+          payment: "normal"
+          then?: EffectAction
+          oncePerTurn?: true
+          onceScope?: "name"
+      }
+    | {
+          id: string
+          kind: "flashSummonFromHand"
+          from?: "hand" | "tegamoto"
+          keyword?: Keyword
+          levels: null
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
+          condition?: FlashSummonCondition
           costAs?: number
           payment: "reserveOnly" // 召喚コストと上に置くコアをリザーブからのみ支払う（BS37-026・BS37-028 等）
           alsoInMainReserveOnly?: undefined

@@ -3,6 +3,7 @@
 // カードデータで使う枝（exhaust・return to:"deckTop"・summon from:"hand" など）は effectAction.ts 側に置く。
 
 import type { EffectUltimateSummonTollChoice } from "./summonAction"
+import type { EventBurstCheck } from "./choice"
 import type { RevealedExtraToHandSlot } from "./effectDefOpenedBy"
 import type { SummonEffectRef } from "./summonEffectRef"
 import type {
@@ -208,3 +209,6 @@ export type InternalAction =
  | { type: "onSelfPutToTrashByEffectInternal"; cardId: string; effectId: string; action: EffectAction } // 内部専用。F47-28（BSC32-002-2）：効果によってトラッシュに置かれたカード自身の効果解決（派生の束に並ぶ）
  | { type: "onExcludedByDestroyedVanishedInternal"; sourceInstanceId: string; sourceCardId: string; effectId: string; action: EffectAction } // 内部専用。F47-38（BSC32-034-1）：消滅/破壊の行き先置き換えで除外したときの、発生源1枚ごとの誘発解決（派生の束に並ぶ）
  | { type: "finishHandDiscardNotifyInternal"; cardId: string } // 内部専用。BS46-X10【神技：4】で破棄したカードの召喚時効果を解決し終えた後に、破棄誘発（BS46-026 の自己召喚等）とトラッシュ移動通知を流す（Q22920）
+ | { type: "deferredEventBurstInternal"; check: EventBurstCheck } // 内部専用。W49-14（BS49-091・094）：suppressOpponentBurst(afterPay) の解決中に起きた相手バースト判定を、afterPay 確認まで derivedItems に保留する
+ | { type: "suppressOpponentEffectsAndBurstsInternal"; effectId: string; opp: PlayerId; handReducedCountBefore: number } // 内部専用。W49-14：afterPay 成立時に、この効果で積まれた相手側の派生効果・保留バースト・手札減少通知を取り消す
+ | { type: "flushDeferredEventBurstsInternal"; effectId: string } // 内部専用。W49-14：afterPay を支払わなかったとき、derivedItems に保留していた相手バースト判定を解放して判定する
