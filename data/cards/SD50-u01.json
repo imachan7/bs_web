@@ -1,0 +1,989 @@
+[
+  {
+    "cardId": "SD50-002",
+    "name": "［天の川コズミックコーデ］霧矢あおい",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 6,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "星麗",
+      "詩姫",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 11000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分はデッキから2枚ドローする。\nLv2･Lv3【アピール】『このスピリットのアタック時』\nこのスピリットの[ソウルコア]を自分のトラッシュに置くことで、このターンの間、このスピリットはブロックされない。\nLv3『このスピリットのアタック時』\n自分の「星宮いちご」/「紫吹 蘭」1体を回復できる。\nそうしたとき、自分はデッキから1枚ドローする。",
+    "effects": [
+      {
+        "id": "SD50-002-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "draw",
+          "count": 2
+        }
+      },
+      {
+        "id": "SD50-002-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "keyword": "appeal",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveSoulCore",
+            "from": "self",
+            "to": "trash"
+          },
+          "then": {
+            "type": "timedEffect",
+            "content": [
+              {
+                "type": "unblockable",
+                "opponentOnly": true,
+                "from": {
+                  "kinds": [
+                    "spirit"
+                  ]
+                }
+              }
+            ],
+            "duration": "turn",
+            "target": "self"
+          }
+        }
+      },
+      {
+        "id": "SD50-002-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "refresh",
+              "count": 1,
+              "upTo": true,
+              "recordOnlyRefreshed": true,
+              "filter": {
+                "nameContains": [
+                  "星宮いちご",
+                  "紫吹 蘭"
+                ]
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastTargetCount",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "draw",
+                "count": 1
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD50-004",
+    "name": "［トロピカルバスケットコーデ］有栖川おとめ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 5,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "星麗",
+      "詩姫",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分の手札にある「有栖川おとめ」以外の系統：「星麗」を持つコスト4以下のスピリットカード2枚までを、コストを支払わずに召喚できる。\nこの効果で《神託》は発揮されない。\nLv2･Lv3【アピール】『このスピリットのアタック時』\nこのスピリットの[ソウルコア]をトラッシュに置くことで、ボイドからコア1個ずつを、系統：「星麗」を持つ自分のスピリット2体に置く。",
+    "effects": [
+      {
+        "id": "SD50-004-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "moveCards",
+          "from": "hand",
+          "dest": "summon",
+          "pay": "free",
+          "count": 2,
+          "upTo": true,
+          "skipOracle": true,
+          "pick": {
+            "cardType": "spirit",
+            "family": "星麗",
+            "cost": {
+              "max": 4
+            },
+            "nameNotContains": "有栖川おとめ"
+          }
+        }
+      },
+      {
+        "id": "SD50-004-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "keyword": "appeal",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveSoulCore",
+            "from": "self",
+            "to": "trash"
+          },
+          "then": {
+            "type": "placeCores",
+            "from": "void",
+            "to": "spirit",
+            "count": 1,
+            "targets": 2,
+            "filter": {
+              "family": "星麗"
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD50-006",
+    "name": "［ブルーミングコーデ］北大路さくら",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow"
+    ],
+    "family": [
+      "星麗",
+      "詩姫",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3\nフラッシュ【アピール】\n〔ターンに1回：同名〕このスピリットの[ソウルコア]をトラッシュに置くことで、このターンの間、系統：「星麗」と「衣装」を持つ自分のスピリットすべては、相手のスピリットの効果を受けない。\nLv2･Lv3『このスピリットのアタック時』\n〔ターンに1回：同名〕自分のトラッシュの[ソウルコア]を系統：「星麗」を持つ自分のスピリットに置ける。",
+    "effects": [
+      {
+        "id": "SD50-006-e1",
+        "kind": "activated",
+        "timing": "flash",
+        "keyword": "appeal",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "oncePerTurn": true,
+        "onceScope": "name",
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveSoulCore",
+            "from": "self",
+            "to": "trash"
+          },
+          "then": {
+            "type": "timedEffect",
+            "duration": "turn",
+            "all": true,
+            "side": "own",
+            "filter": {
+              "familyAll": [
+                "星麗",
+                "衣装"
+              ],
+              "kinds": [
+                "spirit"
+              ]
+            },
+            "content": [
+              {
+                "type": "immune",
+                "against": [
+                  "spirit"
+                ]
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "SD50-006-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "oncePerTurn": true,
+        "onceScope": "name",
+        "optional": false,
+        "action": {
+          "type": "moveSoulCore",
+          "from": "trash",
+          "to": "instance",
+          "target": "one",
+          "destKind": "spirit",
+          "filter": {
+            "family": "星麗"
+          },
+          "optional": true
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD50-008",
+    "name": "［ピエロカーニバルコーデ］一ノ瀬かえで",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 6,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "星麗",
+      "詩姫",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【バースト：相手による自分のスピリット破壊後】\nこのバースト発動時に系統：「星麗」を持つスピリットが破壊されていたら、自分はデッキから1枚ドローし、相手のスピリット1体を手札に戻す。\nこの効果発揮後、このカードをコストを支払わずに召喚する。\nLv2･Lv3【アピール】『このスピリットのアタック時』\nこのスピリットの[ソウルコア]をトラッシュに置くことで、自分のトラッシュにある系統：「星麗」を持つスピリットカード1枚を手札に戻す。",
+    "effects": [
+      {
+        "id": "SD50-008-e1",
+        "kind": "burst",
+        "event": "ownSpiritDestroyed",
+        "subjectSide": "own",
+        "byOpponentEffectOnly": true,
+        "action": {
+          "type": "if",
+          "cond": {
+            "burstDestroyed": {
+              "family": "星麗"
+            }
+          },
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "draw",
+                "count": 1
+              },
+              {
+                "type": "return",
+                "to": "hand",
+                "count": 1,
+                "filter": {
+                  "kinds": [
+                    "spirit"
+                  ]
+                }
+              },
+              {
+                "type": "settleDerived"
+              },
+              {
+                "type": "summon",
+                "from": "burst"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "SD50-008-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "keyword": "appeal",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveSoulCore",
+            "from": "self",
+            "to": "trash"
+          },
+          "then": {
+            "type": "moveCards",
+            "from": "trash",
+            "count": 1,
+            "dest": "hand",
+            "pick": {
+              "cardType": "spirit",
+              "family": "星麗"
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD50-010",
+    "name": "［ローズボンボンコーデ］紫吹 蘭",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 8,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "星麗",
+      "詩姫",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 13000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\nこのターンの間、相手のスピリット1体をBP-12000し、BP0になったとき破壊する。\nLv2･Lv3【アピール】『このスピリットのアタック時』\nこのスピリットの[ソウルコア]を自分のトラッシュに置くことで、相手のライフのコア1個をリザーブに置く。",
+    "effects": [
+      {
+        "id": "SD50-010-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "bpMinus",
+              "amount": 12000,
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit"
+                ]
+              },
+              "onlyRecordNewlyZero": true
+            },
+            {
+              "type": "destroy",
+              "all": true,
+              "bpZeroDestroy": true,
+              "filter": {
+                "kinds": [
+                  "spirit"
+                ],
+                "lastTarget": true
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "SD50-010-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "keyword": "appeal",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveSoulCore",
+            "from": "self",
+            "to": "trash"
+          },
+          "then": {
+            "type": "lifeCrush",
+            "dest": "reserve",
+            "count": 1
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD50-013",
+    "name": "［ゴスマジックコーデ］藤堂ユリカ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 7,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "星麗",
+      "詩姫",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【バースト：自分のライフ減少後】\n相手のスピリットのコア2個をリザーブに置く。\nさらに、自分のライフが3以下のとき、ボイドからコア1個を自分のライフに置く。\nこの効果発揮後、このカードをコストを支払わずに召喚する。\nLv2･Lv3【アピール】『このスピリットのアタック/ブロック時』\nこのスピリットの[ソウルコア]をトラッシュに置くことで、相手のスピリット1体のコア2個をトラッシュに置く。",
+    "effects": [
+      {
+        "id": "SD50-013-e1",
+        "kind": "burst",
+        "event": "ownLifeDamaged",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "removeCores",
+              "side": "opponent",
+              "from": [
+                "spirit"
+              ],
+              "to": "reserve",
+              "target": "spread",
+              "count": 2
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "ownLife",
+                "atMost": 3
+              },
+              "then": {
+                "type": "placeCores",
+                "from": "void",
+                "to": "life",
+                "count": 1
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "summon",
+              "from": "burst"
+            }
+          ]
+        }
+      },
+      {
+        "id": "SD50-013-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "keyword": "appeal",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveSoulCore",
+            "from": "self",
+            "to": "trash"
+          },
+          "then": {
+            "type": "removeCores",
+            "side": "opponent",
+            "from": [
+              "field"
+            ],
+            "to": "trash",
+            "target": "one",
+            "count": 2,
+            "filter": {
+              "kinds": [
+                "spirit"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "id": "SD50-013-e3",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "keyword": "appeal",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveSoulCore",
+            "from": "self",
+            "to": "trash"
+          },
+          "then": {
+            "type": "removeCores",
+            "side": "opponent",
+            "from": [
+              "field"
+            ],
+            "to": "trash",
+            "target": "one",
+            "count": 2,
+            "filter": {
+              "kinds": [
+                "spirit"
+              ]
+            }
+          }
+        },
+        "eventTarget": "ignore"
+      }
+    ]
+  },
+  {
+    "cardId": "SD50-X01",
+    "name": "［オーロラキスコーデ］星宮いちご",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 7,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "星麗",
+      "詩姫",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 15000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『自分のアタックステップ』\n系統：「星麗」と「衣装」を持つ自分のスピリットのバトル終了時、相手のライフのコア1個をリザーブに置く。\nLv2･Lv3【アピール】『このスピリットのアタック時』\nこのスピリットの[ソウルコア]を自分のトラッシュに置くことで、このスピリットは相手の効果を受けない。\nLv3『自分のターン』\n自分の「星宮いちご」/「霧矢あおい」/「紫吹 蘭」すべてに黄シンボル1つを追加する。",
+    "effects": [
+      {
+        "id": "SD50-X01-e1",
+        "kind": "fieldEvent",
+        "event": "ownSpiritBattleEnded",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "subjectFilter": {
+          "familyAll": [
+            "星麗",
+            "衣装"
+          ]
+        },
+        "action": {
+          "type": "lifeCrush",
+          "dest": "reserve",
+          "count": 1
+        }
+      },
+      {
+        "id": "SD50-X01-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "keyword": "appeal",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveSoulCore",
+            "from": "self",
+            "to": "trash"
+          },
+          "then": {
+            "type": "timedEffect",
+            "content": [
+              {
+                "type": "immune"
+              }
+            ],
+            "duration": "battle",
+            "target": "self",
+            "whileEntry": true
+          }
+        }
+      },
+      {
+        "id": "SD50-X01-e3",
+        "kind": "symbolAddGrant",
+        "levels": [
+          3
+        ],
+        "target": "ownAll",
+        "filter": {
+          "nameContains": [
+            "星宮いちご",
+            "霧矢あおい",
+            "紫吹 蘭"
+          ]
+        },
+        "color": "yellow",
+        "count": 1,
+        "phaseTurn": {
+          "turn": "own"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD50-X02",
+    "name": "［ロイヤルムーンコーデ］神崎美月",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 9,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "星麗",
+      "詩姫",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 10000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 13000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 16000
+      }
+    ],
+    "symbol": [
+      "yellow",
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：「神崎美月」》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3『このスピリットの召喚/煌臨時』\n相手のスピリット3体をデッキの下に戻す。\n【煌臨中】\nLv3【アピール】『このスピリットのアタック時』\nこのスピリットの[ソウルコア]を自分のトラッシュに置くことで、このターンの間、相手は手札/手元のカードを使用できない。",
+    "effects": [
+      {
+        "id": "SD50-X02-e1",
+        "kind": "kourin",
+        "from": [
+          "hand"
+        ],
+        "kourinKind": "normal",
+        "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "nameContains": "神崎美月"
+        },
+        "window": {
+          "phase": "attack",
+          "turn": "both",
+          "timing": "flash"
+        }
+      },
+      {
+        "id": "SD50-X02-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "return",
+          "to": "deckBottom",
+          "count": 3,
+          "filter": {
+            "kinds": [
+              "spirit"
+            ]
+          }
+        }
+      },
+      {
+        "id": "SD50-X02-e3",
+        "kind": "triggered",
+        "trigger": "onKourin",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "return",
+          "to": "deckBottom",
+          "count": 3,
+          "filter": {
+            "kinds": [
+              "spirit"
+            ]
+          }
+        }
+      },
+      {
+        "id": "SD50-X02-e4",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "keyword": "appeal",
+        "levels": [
+          3
+        ],
+        "whileKourin": true,
+        "optional": false,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveSoulCore",
+            "from": "self",
+            "to": "trash"
+          },
+          "then": {
+            "type": "timedEffect",
+            "duration": "turn",
+            "side": "opponent",
+            "content": [
+              {
+                "type": "playerRule",
+                "rule": {
+                  "type": "cantUseHandCardsForPid"
+                }
+              },
+              {
+                "type": "playerRule",
+                "rule": {
+                  "type": "cantUseTegamotoCardsForPid"
+                }
+              }
+            ]
+          }
+        }
+      }
+    ]
+  }
+]

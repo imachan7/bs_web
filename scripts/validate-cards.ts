@@ -2637,6 +2637,8 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
             // 種類は効果文・系統の決まり文句と照らす（書いた種類が違えば、種類の決まりが丸ごと外れる。#1937）
             const imajinText = /アタックとブロックができ(ない|ず)/.test(String(c.effect ?? "")) || /右合体条件/.test(String(c.effect ?? ""))
             if ((c.braveKind === "imajin") !== imajinText) add(id, `braveKind が ${String(c.braveKind)} だが、効果文は${imajinText ? "異魔神" : "普通"}のブレイヴ`)
+            const pilotText = !imajinText && /このブレイヴはスピリット状態のとき、アタック\/ブロックできない/.test(String(c.effect ?? ""))
+            if ((c.braveKind === "pilot") !== pilotText) add(id, `braveKind が ${String(c.braveKind)} だが、効果文は${pilotText ? "パイロット" : "パイロット以外"}のブレイヴ`)
             const sagaFamily = c.family.includes("神話")
             if ((c.braveKind === "saga") !== sagaFamily) add(id, `braveKind が ${String(c.braveKind)} だが、系統は${sagaFamily ? "神話" : "神話以外"}のブレイヴ`)
             if (c.braveKind === "saga") {

@@ -7,7 +7,7 @@ import { entryActive } from "../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../shared/coverage"
 import type { CardInstance, EffectDef, GameState, PendingChoice, PlayerId, ResumeFrame } from "../type"
 import { currentLevel, findBattler, findNexus, getCard, log, pushResumeFrames, suspend } from "./GameState"
-import { canPayDiscardUnderOne, canPayOpponentLifeOneToVoid, canPayTrashNonSoulOneToLife, canPayVoidOneToLife, canPayVoidOneToSelf, markReviveLimitUsed, maxPayableReviveAction, payDiscardUnderOne, payOpponentLifeOneToVoid, payTrashNonSoulOneToLife, payVoidOneToLife, payVoidOneToSelf, placeVoidCoresOnRevived, reviveActionUnpayableReason, reviveLimitBlocked, runReviveThen, startRevivePayAction, startRevivePickManyPayAction, startReviveSummonSpiritFromHand, summonSpiritFromHandCandidates } from "./reviveCostHelpers"
+import { canPayDiscardUnderOne, canPayOpponentLifeOneToVoid, canPayReserveOneToSelf, canPayTrashNonSoulOneToLife, canPayVoidOneToLife, canPayVoidOneToSelf, markReviveLimitUsed, maxPayableReviveAction, payDiscardUnderOne, payOpponentLifeOneToVoid, payReserveOneToSelf, payTrashNonSoulOneToLife, payVoidOneToLife, payVoidOneToSelf, placeVoidCoresOnRevived, reviveActionUnpayableReason, reviveLimitBlocked, runReviveThen, startRevivePayAction, startRevivePickManyPayAction, startReviveSummonSpiritFromHand, summonSpiritFromHandCandidates } from "./reviveCostHelpers"
 import { suspendBouncePickManyBodies } from "./revivePickMany"
 import { ownHandDiscardModFor } from "./actions/drawDiscard"
 import { queueHandReduced } from "./fieldEventTriggers"
@@ -58,6 +58,7 @@ function canPayBounceStayCost(state: GameState, ownerPid: PlayerId, inst: CardIn
     if (cost.voidOneToSelf === true) return canPayVoidOneToSelf(state, ownerPid, inst, source) === null
     if (cost.voidOneToLife === true) return canPayVoidOneToLife(state, ownerPid, inst, source) === null
     if (cost.trashNonSoulOneToLife === true) return canPayTrashNonSoulOneToLife(state, ownerPid) === null
+    if (cost.reserveOneToSelf === true) return canPayReserveOneToSelf(state, ownerPid) === null
     if (cost.opponentLifeOneToVoid === true) return canPayOpponentLifeOneToVoid(state, ownerPid, inst) === null
     if (cost.coresToLeaving !== undefined) return canPayCoresToLeaving(state, ownerPid, source, cost.coresToLeaving)
     if (cost.summonSpiritFromHand !== undefined) return summonSpiritFromHandCandidates(state, ownerPid, inst, source, effect).length > 0
@@ -89,6 +90,7 @@ function payBounceStayCost(state: GameState, ownerPid: PlayerId, inst: CardInsta
     if (cost.voidOneToSelf === true) return payVoidOneToSelf(state, ownerPid, inst, source)
     if (cost.voidOneToLife === true) return payVoidOneToLife(state, ownerPid, inst, source)
     if (cost.trashNonSoulOneToLife === true) return payTrashNonSoulOneToLife(state, ownerPid, inst)
+    if (cost.reserveOneToSelf === true) return payReserveOneToSelf(state, ownerPid, inst)
     if (cost.opponentLifeOneToVoid === true) return payOpponentLifeOneToVoid(state, ownerPid, inst)
     return false
 }
@@ -147,6 +149,22 @@ function findBounceStayOffer(
                 if (declined.includes(key)) continue
                 if (!canPayBounceStayCost(state, ownerPid, inst, inst, effect)) continue
                 return { ownerPid, inst, source: inst, effect, key }
+            }
+            // 合体中ブレイヴの scope:"self" + whileCombined 由来（revive.ts と同じ形。SD54-010）
+            for (const brave of state.players[ownerPid].field.combinedBraves) {
+                if (!hostsOf(state.players[ownerPid], brave).some((h) => h.instanceId === inst.instanceId)) continue
+                const braveLevel = currentLevel(brave).level
+                for (const effect of getCard(brave.cardId).effects) {
+                    if (effect.kind !== "reviveOnDestroy" || effect.scope !== "self" || effect.whileCombined === undefined || effect.optional !== true) continue
+                    if (!alsoOnReturnCovers(effect, w.to)) continue
+                    if (!entryActive(state, ownerPid, brave, effect, braveLevel, inst)) continue
+                    if (reviveLimitBlocked(state, ownerPid, effect, brave)) continue
+                    if (!matchesTarget(state, ownerPid, inst, effect.filter, brave.instanceId)) continue
+                    const key = offerKey(inst.instanceId, brave.instanceId, effect.id)
+                    if (declined.includes(key)) continue
+                    if (!canPayBounceStayCost(state, ownerPid, inst, brave, effect)) continue
+                    return { ownerPid, inst, source: brave, effect, key }
+                }
             }
         }
         for (const source of effectSources(state, ownerPid)) {

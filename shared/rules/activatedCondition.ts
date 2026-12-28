@@ -11,7 +11,7 @@ import { unknownConditionReason } from "../unknownCondition"
 import { braveBothSlotsMet } from "./imajin"
 import { countSpiritsWeighted } from "./bp"
 import { matchesFamilyFilter } from "./keywordState"
-import { ownAllBattlersHaveFamily, ownAllHaveFamily, ownAllHaveTeam, ownTeamAtLeast } from "./level"
+import { instHasColor, ownAllBattlersHaveFamily, ownAllHaveFamily, ownAllHaveTeam, ownTeamAtLeast } from "./level"
 import { keishoExcludedTeamAtLeast, selfHasSoulCore, soulCoreInZone } from "./soulCore"
 import { refreshByEffectDenial } from "./cantRefresh"
 
@@ -60,8 +60,8 @@ export function activatedConditionDenial(
         return ownTeamAtLeast(board, pid, cond.ownTeamAtLeast, card(source.cardId).type) ? null : "条件となるチーム所属の自分のスピリットが足りません"
     }
     if ("ownFamilyCountAtLeast" in cond) {
-        const { family, count } = cond.ownFamilyCountAtLeast
-        return countSpiritsWeighted(board, pid, pid, (s) => matchesFamilyFilter(board, pid, s, family), card(source.cardId).type) >= count ? null : "条件となる系統の自分のスピリットが足りません"
+        const { family, count, color } = cond.ownFamilyCountAtLeast
+        return countSpiritsWeighted(board, pid, pid, (s) => matchesFamilyFilter(board, pid, s, family) && (color === undefined || instHasColor(s, color)), card(source.cardId).type) >= count ? null : "条件となる系統の自分のスピリットが足りません"
     }
     if ("selfHasSoulCore" in cond) {
         return selfHasSoulCore(board, source) ? null : "このカードに[ソウルコア]が置かれていません"

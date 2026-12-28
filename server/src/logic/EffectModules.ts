@@ -397,6 +397,14 @@ function destroyBpBonusEntryMatches(
         const cid = sourceCardId ?? state.currentEffectSource?.cardId
         if (cid === undefined || getCard(cid).name !== effect.cardName) return false
     }
+    if (effect.nameContains !== undefined) {
+        if (sourceInst) {
+            if (!cardNameContains(sourceInst, effect.nameContains)) return false
+        } else {
+            const cid = sourceCardId ?? state.currentEffectSource?.cardId
+            if (cid === undefined || !getCard(cid).name.includes(effect.nameContains)) return false
+        }
+    }
     if (effect.sourceFamily !== undefined) {
         const famFilter = effect.sourceFamily
         if (sourceInst) {
