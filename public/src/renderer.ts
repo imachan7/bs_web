@@ -24,6 +24,7 @@ import { highlightActiveEffectSource, renderPendingChoiceBanner } from "./ui/cho
 import { renderCardPick, renderCardPickWatch } from "./ui/cardPickPanel"
 import { effectiveCost } from "../../shared/cost"
 import { minLevelCores, payAssistCandidates } from "../../shared/rules/activation"
+import { flashSummonOwnCost } from "../../shared/rules/flashSummon"
 import { summonLevelCostBonus, summonMinCores } from "../../shared/rules/summonLevelCost"
 import { extraExcludeDisplayCount, extraExcludeSatisfies } from "../../shared/rules/summonExtraExclude"
 import { canBlock, matchesDirectedAttackFilter as sharedMatchesDirectedAttackFilter } from "../../shared/block"
@@ -1181,19 +1182,20 @@ export function render(view: GameView, ui: UiState): void {
         title.textContent = cardName(card)
         const costEl = document.createElement("div")
         costEl.className = "magic-confirm-cost"
+        const baseTotal = isMagic ? card.cost : (flashSummonOwnCost(view, view.you, card.cardId, costOrigin === "tegamoto" ? "tegamoto" : "hand")?.total ?? card.cost)
         if (usageOptions && usageOptions.length > 0) {
             const single = usageOptions.length === 1 ? usageOptions[0] : undefined
             costEl.textContent = single
                 ? single.cost !== undefined
-                    ? single.cost < card.cost
-                        ? tr`コスト ${single.cost}（軽減後・元 ${card.cost}）`
+                    ? single.cost < baseTotal
+                        ? tr`コスト ${single.cost}（軽減後・元 ${baseTotal}）`
                         : tr`コスト ${single.cost}`
                     : tr`手札破棄`
                 : usageOptions
                       .map((o) => (o.cost !== undefined ? tr`${trMessage(o.label)}（コスト ${o.cost}）` : tr`${trMessage(o.label)}（手札破棄）`))
                       .join(" ／ ")
         } else {
-            costEl.textContent = cost < card.cost ? tr`コスト ${cost}（軽減後・元 ${card.cost}）` : tr`コスト ${cost}`
+            costEl.textContent = cost < baseTotal ? tr`コスト ${cost}（軽減後・元 ${baseTotal}）` : tr`コスト ${cost}`
         }
         head.append(title, costEl)
         choiceOptionsEl.appendChild(head)

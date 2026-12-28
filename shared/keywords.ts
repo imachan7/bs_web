@@ -60,6 +60,8 @@ export const KEYWORD_REGISTRY = {
     bunshin: { label: "分身", grant: "labelOnly", labeled: true, vfx: { caption: "分身スピリット展開", color: "#36A868", style: "speed" } },
     // BS18-X01。【転召】を含む（KEYWORD_INCLUDES）。バースト召喚時のみ転召（BURST.md §7.4）
     burstTensho: { label: "バースト転召", grant: "labelOnly", vfx: { caption: "バースト継承召喚", color: "#D95A3A", style: "soul" } },
+    // SD53。挙動は flashSummonFromHand（payment:"normal", ownCost, phaseTurn 相手アタックステップ。Q1235〜Q1239）
+    buryokuKainyu: { label: "武力介入", grant: "labelOnly", labeled: true, vfx: { caption: "相手アタックステップに独自コストで召喚", color: "#2F80C7", style: "ambush" } },
     // CB07-056（FCB07-1）。Lv2フラッシュの起動効果（手札スピリット破棄→そのLv1BP以下の相手スピリット/アルティメット破壊）
     cardSlash: { label: "カードスラッシュ", grant: "labelOnly", labeled: true, vfx: { caption: "手札を破棄しLv1BP以下を破壊", color: "#E05232", style: "crush" } },
     // 挙動は handActivated（action.type:"change"）＋keywords/change.ts。SD42（Q1137〜Q1144）。【アクセル】とは別枠
@@ -268,6 +270,8 @@ export const KEYWORD_REGISTRY = {
     tensho: { label: "転召", grant: "labelOnly", vfx: { caption: "魂の継承召喚", color: "#C78B36", style: "soul" } },
     // 挙動は action:"tosshin"（keywords/tosshin.ts）。最低コスト相手スピリットへの指定アタック＋ブロッカー破壊時の連鎖ブロック（Q5954〜Q5969）
     tosshin: { label: "突進", grant: "labelOnly", labeled: true, vfx: { caption: "最低コストを指定し連鎖ブロック", color: "#2F80C7", style: "clash" } },
+    // SD53。挙動は triggered の pay（自身手札戻し）→ moveCards（トラッシュから指定名を無償召喚。Q1240〜Q1245）
+    transam: { label: "トランザム", grant: "labelOnly", labeled: true, vfx: { caption: "手札に戻しトラッシュから無償召喚", color: "#E05232", style: "speed" } },
     // マジックは kind:"magic" timing:"triggerCounter"、スピリット／ブレイヴは kind:"triggerCounterSummon" に付与
     triggerCounter: { label: "トリガーカウンター", grant: "labelOnly", labeled: true, vfx: { caption: "ヒットに割り込む", color: "#D4A64A", style: "speed" } },
     // BS28。挙動は keywords/burst.ts
