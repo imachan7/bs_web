@@ -22,6 +22,7 @@ import { KEYWORDS, cardHasKourin, currentLevel, effectActiveAtLevel, instHasColo
 import type { ArmorName, Pierce } from "./pierce"
 import { pierces } from "./pierce"
 import { cardNameContains, matchesTarget } from "./targetFilter"
+import { combatants, tenshinExtraSourceTypes } from "./tenshin"
 
 // ---- 効果耐性の一本化（2026-08-10） ----
 //
@@ -125,10 +126,12 @@ export function boardResistanceAgainst(
     target: CardInstance,
     attempt: EffectAttempt,
 ): Resistance | null {
-    const first = boardResistanceAgainstOne(board, targetOwnerPid, target, attempt)
-    if (first !== null || !attempt.extraSourceTypes || attempt.extraSourceTypes.length === 0) return first
-    const { extraSourceTypes: _drop, ...rest } = attempt
-    for (const extra of attempt.extraSourceTypes) {
+    const extraTypes = tenshinExtraSourceTypes(board, attempt.actorPid, attempt.sourceInstanceId, attempt.sourceType, attempt.extraSourceTypes)
+    const eff = extraTypes !== attempt.extraSourceTypes ? { ...attempt, ...(extraTypes !== undefined ? { extraSourceTypes: extraTypes } : {}) } : attempt
+    const first = boardResistanceAgainstOne(board, targetOwnerPid, target, eff)
+    if (first !== null || !eff.extraSourceTypes || eff.extraSourceTypes.length === 0) return first
+    const { extraSourceTypes: _drop, ...rest } = eff
+    for (const extra of eff.extraSourceTypes) {
         const hit = boardResistanceAgainstOne(board, targetOwnerPid, target, { ...rest, sourceType: extra })
         if (hit !== null) return hit
     }
@@ -274,8 +277,16 @@ export function untargetableAgainst(board: Board, targetOwnerPid: PlayerId, targ
         return { category: "untargetable", label: "相手のマジックの効果では指定されない" }
     }
     // 「対象にならない」は「すべて」の効果も防ぐ（Q1679。10-30 ユーザー確認）。「指定されない」（上）は1体を選ぶ効果だけ。
-    // 効果文の「相手のスピリット/マジックの効果」に合わせ、ブレイヴ自身・ネクサスの効果は通す（種類が分からないときは防ぐ側）
-    if (hasUntargetableConstraint(target) && (attempt.sourceType === undefined || attempt.sourceType === "spirit" || attempt.sourceType === "magic")) {
+    // 効果文の「相手のスピリット/マジックの効果」に合わせ、ブレイヴ自身・ネクサスの効果は通す（種類が分からないときは防ぐ側）。
+    // 【転神】中の創界神ネクサスはスピリットの効果でもある（Q1182・Q1183）
+    const extraTypes = tenshinExtraSourceTypes(board, attempt.actorPid, attempt.sourceInstanceId, attempt.sourceType, attempt.extraSourceTypes)
+    if (
+        hasUntargetableConstraint(target) &&
+        (attempt.sourceType === undefined ||
+            attempt.sourceType === "spirit" ||
+            attempt.sourceType === "magic" ||
+            extraTypes?.includes("spirit") === true)
+    ) {
         return { category: "untargetable", label: "相手のスピリット/マジックの効果の対象にならない" }
     }
     return null
@@ -401,7 +412,7 @@ export function hasFullEffectImmunity(
         }
         if (c.exceptSourceFilter !== undefined && isBurst !== true && sourceInstanceId !== undefined) {
             const actorPid: PlayerId = actor === "own" ? pid : pid === "p1" ? "p2" : "p1"
-            const sourceInst = battlers(board.players[actorPid]).find((s) => s.instanceId === sourceInstanceId)
+            const sourceInst = combatants(board.players[actorPid]).find((s) => s.instanceId === sourceInstanceId)
             if (sourceInst !== undefined && matchesTarget(board, actorPid, sourceInst, c.exceptSourceFilter)) {
                 return false
             }

@@ -11,6 +11,7 @@ import { iceWallColorsOf, matchesFamilyFilter } from "./keywordState"
 import { battlers, currentLevel, instAllCosts, instColors } from "./level"
 import { grantedTargetKinds } from "./targetKindsGrant"
 import { matchesTarget } from "./targetFilter"
+import { combatants, countedSpirits } from "./tenshin"
 
 export const SELF_REQUIRED = Symbol("selfRequired")
 
@@ -89,12 +90,12 @@ export function normalizeFilterForPay(
     if (maxBpOfPaidDestination || maxCostOfPaidSource || paidDestination) return SELF_REQUIRED
     if (sameLevelAsSource) {
         if (self === null) return SELF_REQUIRED
-        const onField = (["p1", "p2"] as PlayerId[]).some((pid) => battlers(board.players[pid]).some((s) => s.instanceId === self.instanceId))
+        const onField = (["p1", "p2"] as PlayerId[]).some((pid) => combatants(board.players[pid]).some((s) => s.instanceId === self.instanceId))
         if (!onField) return SELF_REQUIRED
         resolved.level = [currentLevel(self).level]
     }
     if (costSameAsOwn !== undefined) {
-        const costs = board.players[owner].field.spirits
+        const costs = countedSpirits(board.players[owner])
             .filter((s) => matchesFamilyFilter(board, owner, s, costSameAsOwn))
             .flatMap((s) => instAllCosts(s))
         if (costs.length === 0) return SELF_REQUIRED
@@ -156,7 +157,7 @@ export function normalizeFilterForPay(
     }
     if (maxBpPerOwn && resolved.maxBp !== undefined) {
         const per = maxBpPerOwn.per as unknown as ResolvedTargetFilter
-        const n = board.players[owner].field.spirits.filter((s) => matchesTarget(board, owner, s, per, self?.instanceId)).length
+        const n = countedSpirits(board.players[owner]).filter((s) => matchesTarget(board, owner, s, per, self?.instanceId)).length
         resolved.maxBp += maxBpPerOwn.amount * n
     }
     if (maxCostPerOwn && resolved.cost?.max !== undefined) {

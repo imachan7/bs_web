@@ -3,7 +3,7 @@
 // 各ハンドラはここを呼ぶだけにして、EffectCounter の判定式を個別実装しない。
 import type { CardInstance, CardType, EffectCounter, GameState, PlayerId } from "../type"
 import { countEffectCounter } from "./EffectModules"
-import { bofuCountFor, instFamilies, instanceSymbolCount, spiritHasFamily, battlerOwnerOf } from "../../../shared/rules"
+import { bofuCountFor, countedSpirits, instFamilies, instanceSymbolCount, spiritHasFamily, battlerOwnerOf } from "../../../shared/rules"
 
 // 対象に依存するカウンタ。countEffectCounter は対象を知らないので、対象を選んだ後にここで数える
 function countForTarget(state: GameState, owner: PlayerId, counter: EffectCounter, target: CardInstance): number | undefined {
@@ -11,7 +11,7 @@ function countForTarget(state: GameState, owner: PlayerId, counter: EffectCounte
     if (counter === "targetBofuCount") return bofuCountFor(state, battlerOwnerOf(state, target), target)
     if (counter === "targetSameFamilyOwn") {
         const families = instFamilies(target)
-        return state.players[owner].field.spirits.filter((s) => families.some((f) => spiritHasFamily(state, owner, s, f))).length
+        return countedSpirits(state.players[owner]).filter((s) => families.some((f) => spiritHasFamily(state, owner, s, f))).length
     }
     return undefined
 }
