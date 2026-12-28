@@ -1,0 +1,443 @@
+[
+  {
+    "cardId": "BS48-036",
+    "name": "ヤマシノ",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 4,
+    "reduction": [
+      "green",
+      "green",
+      "god"
+    ],
+    "family": [
+      "界渡",
+      "剣獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "相手の効果で自分のライフが減るとき、手札にあるこのカードを破棄することで、自分のライフは減らない。\nさらに、ボイドからコア2個を自分のリザーブに置く。\n【小界放：1】\nLv2『このスピリットのアタック時』\nターンに1回、自分のカード名：「創界神ヘルメス」のコア1個を自分のトラッシュに置くことで、その創界神ネクサスのLv1・Lv2【神技】を、コアをボイドに置いたものとしてただちに発揮する。",
+    "effects": [
+      {
+        "id": "BS48-036-e1",
+        "kind": "beforeOwnLifeDamagedFromHand",
+        "maxDamage": 0,
+        "thenPay": {
+          "action": {
+            "type": "placeCores",
+            "from": "void",
+            "to": "reserve",
+            "count": 2
+          }
+        }
+      },
+      {
+        "id": "BS48-036-e2",
+        "kind": "triggered",
+        "keyword": "shoKaihou",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "oncePerTurn": true,
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "takeGrandwalkerCores",
+            "pick": {
+              "side": "own",
+              "name": "創界神ヘルメス"
+            },
+            "to": "ownTrash",
+            "count": 1,
+            "share": "one"
+          },
+          "then": {
+            "type": "useGrandwalkerSkill",
+            "paidBy": "treatedAsPaid",
+            "treatedCount": null
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS48-X04",
+    "name": "聖刻戦機リベリオン・ネヘジェト",
+    "type": "ultimate",
+    "colors": [
+      "white"
+    ],
+    "cost": 6,
+    "reduction": [
+      "white",
+      "white",
+      "ultimate",
+      "ultimate"
+    ],
+    "family": [
+      "界渡",
+      "武装"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 10000
+      },
+      {
+        "level": 4,
+        "cores": 2,
+        "bp": 12000
+      },
+      {
+        "level": 5,
+        "cores": 5,
+        "bp": 20000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "【召喚条件：自分の武装スピリット/アルティメット1体以上】\n自分の白1色の創界神ネクサスがある間、セットしているこのカードは相手の効果を受けない。\n【バースト：自分のライフ減少後】\n相手のスピリット/アルティメット2体をデッキの上と下に1体ずつ戻す。\nこの効果発揮後、このカードの召喚条件を無視して、コストを支払わずに召喚する。\nLv4･Lv5『このアルティメットのブロック時』\nバトル終了時、このアルティメットは回復する。\nさらに、相手のライフのコア1個をリザーブに置く。",
+    "summonConditionText": "自分の武装スピリット/アルティメット1体以上",
+    "effects": [
+      {
+        "id": "BS48-X04-e1",
+        "kind": "burstSetImmunity",
+        "from": "opponent",
+        "grandwalkers": {
+          "side": "own",
+          "onlyColor": [
+            "white"
+          ]
+        }
+      },
+      {
+        "id": "BS48-X04-e2",
+        "kind": "burst",
+        "event": "ownLifeDamaged",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "simultaneous",
+              "actions": [
+                {
+                  "type": "return",
+                  "to": "deckTop",
+                  "count": 1,
+                  "filter": {
+                    "kinds": [
+                      "spirit",
+                      "ultimate"
+                    ]
+                  }
+                },
+                {
+                  "type": "return",
+                  "to": "deckBottom",
+                  "count": 1,
+                  "filter": {
+                    "kinds": [
+                      "spirit",
+                      "ultimate"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "summon",
+              "from": "burst",
+              "ignoreSummonCondition": true
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS48-X04-e3",
+        "kind": "triggered",
+        "trigger": "onBattleEnd",
+        "heading": "block",
+        "levels": [
+          4,
+          5
+        ],
+        "optional": false,
+        "eventTarget": "ignore",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "refresh",
+              "target": "self"
+            },
+            {
+              "type": "lifeCrush",
+              "dest": "reserve",
+              "count": 1
+            }
+          ]
+        }
+      }
+    ],
+    "summonCondition": {
+      "count": {
+        "ownSpirits": {
+          "kinds": [
+            "spirit",
+            "ultimate"
+          ],
+          "family": "武装"
+        }
+      },
+      "atLeast": 1
+    }
+  },
+  {
+    "cardId": "SD48-010",
+    "name": "剣舞龍皇マ・ザイン -人態-",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 7,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "red",
+      "god"
+    ],
+    "family": [
+      "界渡",
+      "古竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 9000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "【バースト：自分のライフ減少後】\nBP12000以下の相手のスピリット/アルティメット2体を破壊する。\nこの効果で破壊したスピリット/アルティメット1体につき、自分はデッキから1枚ドローする。\nこの効果発揮後、このカードをコストを支払わずに召喚する。\nLv3『自分のアタックステップ』\n系統：「古竜」/「創界神」を持つ自分のスピリットがブロックされたとき、そのスピリット/創界神ネクサスを回復させる。",
+    "effects": [
+      {
+        "id": "SD48-010-e1",
+        "kind": "burst",
+        "event": "ownLifeDamaged",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 2,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ],
+                "maxBp": 12000
+              },
+              "drawPerDestroyed": 1
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "summon",
+              "from": "burst"
+            }
+          ]
+        }
+      },
+      {
+        "id": "SD48-010-e2",
+        "kind": "fieldEvent",
+        "event": "ownSpiritBlocked",
+        "levels": [
+          3
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "subjectFilter": {
+          "family": [
+            "古竜",
+            "創界神"
+          ]
+        },
+        "action": {
+          "type": "refresh",
+          "target": "self",
+          "includeGrandwalker": true
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD51-CP01",
+    "name": "ヴィオレ魔ゐ -魔族side-",
+    "type": "nexus",
+    "colors": [
+      "purple",
+      "red"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "purple"
+    ],
+    "family": [
+      "創界神",
+      "超星",
+      "ウル"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "CP",
+    "limited": false,
+    "effect": "《神託》〔星竜/化神＆コスト3以上〕\n◆対象の自分のスピリットを召喚/煌臨したとき、このネクサスにコア+1できる。\n◆このネクサスを配置したとき、同じカード名の自分の創界神ネクサスがなければ、自分のデッキの上から3枚をトラッシュに置ける。\nその中の対象カード1枚につき、このネクサスにコア+1する。\nLv1･Lv2\nこのネクサスのシンボルは赤としても扱う。\n【神技：2】\nLv1･Lv2\nフラッシュ『お互いのアタックステップ』\n〔ターンに1回、このネクサスのコア2個をボイドに置く〕相手のスピリット/アルティメットのコア1個をトラッシュに置く。\n【神域】\nLv2『お互いのアタックステップ』\n相手がマジックカードを使用したとき、その効果発揮前に、自分のトラッシュにある系統：「超星」を持つカード4枚を ゲームから除外することで、ただちにその効果を無効にする。",
+    "nexusKind": "grandwalker",
+    "coreLimit": null,
+    "effects": [
+      {
+        "id": "SD51-CP01-e1",
+        "kind": "colorAs",
+        "levels": [
+          1,
+          2
+        ],
+        "colors": [
+          "red"
+        ],
+        "ability": null
+      },
+      {
+        "id": "SD51-CP01-e2",
+        "kind": "activated",
+        "ability": "skill",
+        "timing": "flash",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "levels": [
+          1,
+          2
+        ],
+        "oncePerTurn": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "grandwalkerCores",
+            "count": 2
+          },
+          "then": {
+            "type": "removeCores",
+            "side": "opponent",
+            "from": [
+              "field"
+            ],
+            "to": "trash",
+            "target": "one",
+            "count": 1,
+            "filter": {
+              "kinds": [
+                "spirit",
+                "ultimate"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "id": "SD51-CP01-e3",
+        "kind": "magicNegate",
+        "ability": "domain",
+        "levels": [
+          2
+        ],
+        "phase": "attack",
+        "cost": {
+          "excludeOwnTrash": {
+            "pick": {
+              "family": "超星"
+            },
+            "count": 4
+          }
+        }
+      }
+    ],
+    "oracle": {
+      "targets": [
+        {
+          "cardType": "spirit",
+          "family": [
+            "星竜",
+            "化神"
+          ],
+          "cost": {
+            "min": 3
+          }
+        }
+      ],
+      "limit": null
+    }
+  }
+]

@@ -75,7 +75,7 @@ export function summonBurstCardFreeHandler(ctx: ActionCtx, action0: Extract<Effe
     }
     // BS16-058サテライド・バード：このターンの間、お互い、バースト効果でスピリットを召喚できない。
     // バーストの発動自体は止めず、召喚だけ不発にしてトラッシュへ送る（ブレイヴは対象外）
-    const denial = summonDenial(state, { pid: owner, cardId, from: "burst", cause: "effect", ...(action.burstSetEffect === true ? {} : { viaBurstAction: true as const }), mayCombine: true, ...(action.payCost || isEffectPayPaid(action.pay) ? { paid: true as const } : {}) })
+    const denial = summonDenial(state, { pid: owner, cardId, from: "burst", cause: "effect", ...(action.burstSetEffect === true ? {} : { viaBurstAction: true as const }), mayCombine: true, ...(action.ignoreSummonCondition ? { ignoreCondition: true as const } : {}), ...(action.payCost || isEffectPayPaid(action.pay) ? { paid: true as const } : {}) })
     if (denial) {
         if (action.burstSetEffect === true) {
             // セット中カード自身の効果による召喚はバースト発動ではないので、不発でもセットしたまま残る

@@ -680,13 +680,20 @@ export function refreshOneOwnCandidates(
     owner: PlayerId,
     self: CardInstance | null,
     filter: import("../../type").ResolvedTargetFilter,
+    includeGrandwalker = false,
 ): CardInstance[] {
-    return targetableSpirits(
+    const spirits = targetableSpirits(
         state,
         owner,
         (s) => matchesTarget(state, owner, s, filter, self?.instanceId),
         filter,
     )
+    if (!includeGrandwalker) return spirits
+    // 「自分のスピリット/創界神ネクサス1体を回復」（SD48-010-2）。exhaust の includeGrandwalker と同名・同意味
+    const gws = state.players[owner].field.grandwalkers.filter((g) =>
+        matchesTarget(state, owner, g, filter, self?.instanceId),
+    )
+    return [...spirits, ...gws.filter((g) => !spirits.some((sp) => sp.instanceId === g.instanceId))]
 }
 
 // standard 版（26系）の語彙（types/standardAction.ts）
@@ -842,8 +849,11 @@ const refreshOneHandler = (ctx: ActionCtx, action: Extract<EffectAction, { type:
         // eventTargetOnly（BS15-067雪の結晶樹Lv2）：誘発が渡すtargetInstanceIdだけを対象にする
         // （selfMode:"source"＋attackerAsTarget等でtargetを固定するfieldEvent用。選択の余地なし）
         if (action.eventTargetOnly) {
+            const pool = action.includeGrandwalker === true
+                ? [...state.players[owner].field.spirits, ...state.players[owner].field.grandwalkers]
+                : state.players[owner].field.spirits
             const chosen = targetInstanceId !== undefined
-                ? state.players[owner].field.spirits.find((s) => s.instanceId === targetInstanceId)
+                ? pool.find((s) => s.instanceId === targetInstanceId)
                 : undefined
             if (!chosen || !chosen.isRested) {
                 log(state, `${sourceName}の回復：対象がいなかった。`)
@@ -866,7 +876,10 @@ const refreshOneHandler = (ctx: ActionCtx, action: Extract<EffectAction, { type:
             let refreshed = 0
             const ids: string[] = []
             for (const pid of action.anySide ? bothSidesPids(state, srcType, true) : [owner]) {
-                for (const s of [...fieldCandidates(state.players[pid], filter)]) {
+                const pool = action.includeGrandwalker === true
+                    ? [...fieldCandidates(state.players[pid], filter), ...state.players[pid].field.grandwalkers]
+                    : [...fieldCandidates(state.players[pid], filter)]
+                for (const s of pool) {
                     if (!s.isRested || !matchesTarget(state, pid, s, filter, self?.instanceId)) continue
                     // 回復は相手側には耐性を見ない（得な効果）。自分側だけ「自分の効果も受けない」を見る
                     if (pid === owner && isResisted(state, pid, s, attemptOf(ctx, "other", "area"))) continue
@@ -880,7 +893,7 @@ const refreshOneHandler = (ctx: ActionCtx, action: Extract<EffectAction, { type:
             return
         }
         const refreshOnceKey = action.oncePerTargetPerTurn === true ? `refreshOnce:${self?.instanceId ?? ctx.sourceCardId ?? "effect"}` : undefined
-        const candidates = refreshOneOwnCandidates(state, owner, self, filter).filter(
+        const candidates = refreshOneOwnCandidates(state, owner, self, filter, action.includeGrandwalker === true).filter(
             (c) =>
                 !action.excludeIds?.includes(c.instanceId) &&
                 (refreshOnceKey === undefined || !isOnceUsed(state, owner, c, { id: refreshOnceKey }, "triggeredUsedTurn")),
@@ -922,7 +935,7 @@ const refreshOneHandler = (ctx: ActionCtx, action: Extract<EffectAction, { type:
             const remaining = (action.count ?? 1) - 1
             if (remaining > 0) {
                 const nextAction = { ...action, count: remaining, excludeIds: [...(action.excludeIds ?? []), chosen.instanceId] }
-                const nextCandidates = refreshOneOwnCandidates(state, owner, self, filter).filter((c) => !nextAction.excludeIds.includes(c.instanceId))
+                const nextCandidates = refreshOneOwnCandidates(state, owner, self, filter, action.includeGrandwalker === true).filter((c) => !nextAction.excludeIds.includes(c.instanceId))
                 if (nextCandidates.length > 0 && state.interactiveTargets) {
                     if (action.upTo) {
                         requestUpToChoice(state, owner, `${sourceName}：回復させるスピリットを選んでください（あと${remaining}体まで）`, nextCandidates.map((c) => c.instanceId), nextAction, self)
@@ -1033,6 +1046,13 @@ const refreshSelfHandler = (ctx: ActionCtx, action: Extract<EffectAction, { type
     // 「相手だけ破壊したとき、このスピリットは回復する」等のバトル勝利時効果
     // 自身を手札に戻すことで発動したときは、戻るのを待っている間に解決するので空振りする（BS32-X04 Q5473）
     if (!self || isReturnWaiting(self)) {
+        if (action.recordOnlyRefreshed) recordTargets(state, [])
+        log(state, `${sourceName}：回復対象がいなかった。`)
+        return
+    }
+    // 創界神ネクサス自身（【転神】中を含む）の回復は includeGrandwalker を書いた効果だけ。
+    // 書いていない「このスピリットは回復する」が転神中の創界神に当たっても回復しない（SD48-010-2 で軸を明示）
+    if (action.includeGrandwalker !== true && state.players[owner].field.grandwalkers.some((g) => g.instanceId === self.instanceId)) {
         if (action.recordOnlyRefreshed) recordTargets(state, [])
         log(state, `${sourceName}：回復対象がいなかった。`)
         return
