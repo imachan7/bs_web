@@ -1,8 +1,9 @@
 // ドローと手札破棄アクションのハンドラ（noop を含む）
+import { takeFaceDownTegamotoCard } from "./tegamotoFaceDown"
 import { nexusInstances } from "../../../../shared/rules/grandwalker"
 import { matchesPick } from "../../../../shared/rules/cardPick"
 import { handCardSelfImmune, handImmuneFor } from "../../../../shared/rules/handImmunity"
-import { cardSelfImmuneInZone } from "../../../../shared/rules/cardSelfImmunity"
+import { tegamotoImmuneFor } from "../../../../shared/rules/tegamotoImmunity"
 import { discardFromDeck } from "./mill"
 import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
 import type { CardInstance, CardPick, CardType, Color, EffectAction, GameState, PlayerId } from "../../type"
@@ -196,36 +197,49 @@ function revealSelfImmuneHandCards(state: GameState, targetPid: PlayerId, source
 // 手元からだけ破棄する（Q25283）。1枚破棄するごとに同じアクションで再入し、残り枚数はその都度数え直す
 function discardHandAndTegamotoDownTo(ctx: ActionCtx, action: StandardDiscardAction): void {
     const { state, owner, opp, self, srcType, sourceName, chosenOption } = ctx
-    const targetPid = action.side === "own" ? owner : opp
+    const targetPid = action.forcedTargetPid ?? (action.side === "own" ? owner : opp)
+    // 対話の再入では owner が選択者（targetPid）に変わるため、元の効果の持ち主を side から復元する
+    const effectOwner = action.forcedTargetPid !== undefined ? (action.side === "own" ? targetPid : opponentOf(targetPid)) : owner
     const target = state.players[targetPid]
     const downTo = action.downTo ?? 0
-    const handUsable = canDiscardHand(state, targetPid) && !(owner !== targetPid && handImmuneFor(state, targetPid, srcType))
+    const handUsable = canDiscardHand(state, targetPid) && !(effectOwner !== targetPid && handImmuneFor(state, targetPid, srcType))
     if (chosenOption !== undefined) {
-        const zone = chosenOption.startsWith("手札：") ? "hand" : "tegamoto"
-        const cardName = chosenOption.slice(3)
-        const pool = zone === "hand" ? (handUsable ? target.hand : []) : target.tegamoto
-        const idx = pool.findIndex((id) =>
-            getCard(id).name === cardName &&
-            (zone === "hand" ? !isHandCardSelfImmune(state, owner, targetPid, id) : !cardSelfImmuneInZone(state, targetPid, id, "tegamoto", owner)),
-        )
-        if (idx >= 0) {
-            const [cardId] = pool.splice(idx, 1)
-            if (cardId !== undefined) {
-                target.trashCards.push(cardId)
-                recordMoved(state, [cardId])
-                log(state, `${target.name}は${zone === "hand" ? "手札" : "手元"}「${getCard(cardId).name}」を破棄した。`)
-                if (zone === "hand") {
-                    notifyHandDiscardedByEffect(state, targetPid, [cardId], ctx.srcInstanceId)
-                    tryFreeSummonOnHandDiscard(state, targetPid, cardId, srcType, owner)
-                } else {
-                    notifyCardsPutToTrashByEffect(state, targetPid, [{ cardId, from: "tegamoto" }])
-                }
+        const zone: "hand" | "tegamoto" | "tegamotoFaceDown" = chosenOption.startsWith("手札：")
+            ? "hand"
+            : chosenOption.startsWith("手元(裏)：")
+                ? "tegamotoFaceDown"
+                : "tegamoto"
+        const cardName = chosenOption.slice(zone === "tegamotoFaceDown" ? 6 : 3)
+        let cardId: string | undefined
+        if (zone === "tegamotoFaceDown") {
+            cardId = takeFaceDownTegamotoCard(state, targetPid, effectOwner, targetPid, cardName)
+        } else {
+            const pool = zone === "hand" ? (handUsable ? target.hand : []) : target.tegamoto
+            const idx = pool.findIndex((id) =>
+                getCard(id).name === cardName &&
+                (zone === "hand"
+                    ? !isHandCardSelfImmune(state, effectOwner, targetPid, id)
+                    : !tegamotoImmuneFor(state, targetPid, effectOwner, { kind: "card", cardId: id, faceDown: false })),
+            )
+            if (idx >= 0) [cardId] = pool.splice(idx, 1)
+        }
+        if (cardId !== undefined) {
+            target.trashCards.push(cardId)
+            recordMoved(state, [cardId])
+            log(state, `${target.name}は${zone === "hand" ? "手札" : zone === "tegamotoFaceDown" ? "裏向きの手元" : "手元"}「${getCard(cardId).name}」を破棄した。`)
+            if (zone === "hand") {
+                notifyHandDiscardedByEffect(state, targetPid, [cardId], ctx.srcInstanceId)
+                tryFreeSummonOnHandDiscard(state, targetPid, cardId, srcType, effectOwner)
+            } else {
+                notifyCardsPutToTrashByEffect(state, targetPid, [{ cardId, from: "tegamoto" }])
             }
         }
     }
-    const discardableHand = handUsable ? target.hand.filter((id) => !isHandCardSelfImmune(state, owner, targetPid, id)) : []
-    const discardableTegamoto = target.tegamoto.filter((id) => !cardSelfImmuneInZone(state, targetPid, id, "tegamoto", owner))
-    const total = (handUsable ? target.hand.length : 0) + target.tegamoto.length
+    const discardableHand = handUsable ? target.hand.filter((id) => !isHandCardSelfImmune(state, effectOwner, targetPid, id)) : []
+    const discardableTegamoto = target.tegamoto.filter((id) => !tegamotoImmuneFor(state, targetPid, effectOwner, { kind: "card", cardId: id, faceDown: false }))
+    const discardableFaceDown = tegamotoImmuneFor(state, targetPid, effectOwner, { kind: "card", faceDown: true }) ? [] : target.tegamotoFaceDown
+    const tegamotoCount = tegamotoImmuneFor(state, targetPid, effectOwner, { kind: "count" }) ? 0 : target.tegamoto.length + target.tegamotoFaceDown.length
+    const total = (handUsable ? target.hand.length : 0) + tegamotoCount
     const remaining = total - downTo
     if (remaining <= 0) {
         if (chosenOption === undefined) {
@@ -237,10 +251,11 @@ function discardHandAndTegamotoDownTo(ctx: ActionCtx, action: StandardDiscardAct
     const options = [
         ...discardableHand.map((id) => `手札：${getCard(id).name}`),
         ...discardableTegamoto.map((id) => `手元：${getCard(id).name}`),
+        ...discardableFaceDown.map((id) => `手元(裏)：${getCard(id).name}`),
     ]
     if (options.length === 0) {
         if (handUsable) {
-            revealSelfImmuneHandCards(state, targetPid, sourceName, target.hand.filter((id) => isHandCardSelfImmune(state, owner, targetPid, id)))
+            revealSelfImmuneHandCards(state, targetPid, sourceName, target.hand.filter((id) => isHandCardSelfImmune(state, effectOwner, targetPid, id)))
         }
         recordMoved(state, [])
         log(state, `${sourceName}：${target.name}が破棄できるカードがなかった。`)
@@ -253,45 +268,55 @@ function discardHandAndTegamotoDownTo(ctx: ActionCtx, action: StandardDiscardAct
             `${sourceName}：手札/手元を合計${downTo}枚になるように破棄するカードを選んでください（あと${remaining}枚）`,
             [],
             false,
-            action,
+            { ...action, forcedTargetPid: targetPid },
             self,
             "option",
             options,
             undefined,
             undefined,
-            { optionCards: [...discardableHand.map((cardId) => ({ cardId, zone: "hand" as const })), ...discardableTegamoto.map((cardId) => ({ cardId, zone: "tegamoto" as const }))] },
+            {
+                optionCards: [
+                    ...discardableHand.map((cardId) => ({ cardId, zone: "hand" as const })),
+                    ...discardableTegamoto.map((cardId) => ({ cardId, zone: "tegamoto" as const })),
+                    ...discardableFaceDown.map((cardId) => ({ cardId, zone: "tegamoto" as const, note: "裏向き" })),
+                ],
+            },
         )
         return
     }
-    // 非対話の自動選択は手札の末尾から、尽きたら手元の末尾から（決定的簡略化）
+    // 非対話の自動選択は手札の末尾から、尽きたら表向き手元・裏向き手元の末尾から（決定的簡略化）
     let left = remaining
     while (left > 0) {
         const handIdx = handUsable ? (() => {
             for (let j = target.hand.length - 1; j >= 0; j--) {
-                if (!isHandCardSelfImmune(state, owner, targetPid, target.hand[j]!)) return j
+                if (!isHandCardSelfImmune(state, effectOwner, targetPid, target.hand[j]!)) return j
             }
             return -1
         })() : -1
         const tegamotoIdx = (() => {
             for (let j = target.tegamoto.length - 1; j >= 0; j--) {
-                if (!cardSelfImmuneInZone(state, targetPid, target.tegamoto[j]!, "tegamoto", owner)) return j
+                if (!tegamotoImmuneFor(state, targetPid, effectOwner, { kind: "card", cardId: target.tegamoto[j]!, faceDown: false })) return j
             }
             return -1
         })()
-        if (handIdx < 0 && tegamotoIdx < 0) {
+        const fromHand = handIdx >= 0
+        const cardId = fromHand
+            ? target.hand.splice(handIdx, 1)[0]
+            : tegamotoIdx >= 0
+                ? target.tegamoto.splice(tegamotoIdx, 1)[0]
+                : takeFaceDownTegamotoCard(state, targetPid, effectOwner, targetPid)
+        if (cardId === undefined) {
             if (handUsable) {
-                revealSelfImmuneHandCards(state, targetPid, sourceName, target.hand.filter((id) => isHandCardSelfImmune(state, owner, targetPid, id)))
+                revealSelfImmuneHandCards(state, targetPid, sourceName, target.hand.filter((id) => isHandCardSelfImmune(state, effectOwner, targetPid, id)))
             }
             break
         }
-        const fromHand = handIdx >= 0
-        const cardId = fromHand ? target.hand.splice(handIdx, 1)[0]! : target.tegamoto.splice(tegamotoIdx, 1)[0]!
         target.trashCards.push(cardId)
         recordMoved(state, [cardId])
-        log(state, `${target.name}は${fromHand ? "手札" : "手元"}「${getCard(cardId).name}」を破棄した。`)
+        log(state, `${target.name}は${fromHand ? "手札" : tegamotoIdx >= 0 ? "手元" : "裏向きの手元"}「${getCard(cardId).name}」を破棄した。`)
         if (fromHand) {
             notifyHandDiscardedByEffect(state, targetPid, [cardId], ctx.srcInstanceId)
-            tryFreeSummonOnHandDiscard(state, targetPid, cardId, srcType, owner)
+            tryFreeSummonOnHandDiscard(state, targetPid, cardId, srcType, effectOwner)
         } else {
             notifyCardsPutToTrashByEffect(state, targetPid, [{ cardId, from: "tegamoto" }])
         }
@@ -404,10 +429,10 @@ export function discardBurstOf(state: GameState, pid: PlayerId, sourceName: stri
 }
 
 function tegamotoDiscardable(state: GameState, pid: PlayerId, cardId: string, effectOwnerPid: PlayerId, pick?: CardPick): boolean {
-    return !cardSelfImmuneInZone(state, pid, cardId, "tegamoto", effectOwnerPid) && (pick === undefined || matchesPick(cardId, pick, undefined, undefined, state, pid))
+    return !tegamotoImmuneFor(state, pid, effectOwnerPid, { kind: "card", cardId, faceDown: false }) && (pick === undefined || matchesPick(cardId, pick, undefined, undefined, state, pid))
 }
 
-function discardTegamotoOf(state: GameState, pid: PlayerId, sourceName: string, effectOwnerPid: PlayerId, pick?: CardPick): void {
+function discardTegamotoOf(state: GameState, pid: PlayerId, sourceName: string, effectOwnerPid: PlayerId, pick?: CardPick, faceUpOnly?: true): void {
     const target = state.players[pid]
     const kept: string[] = []
     const ids: string[] = []
@@ -415,54 +440,126 @@ function discardTegamotoOf(state: GameState, pid: PlayerId, sourceName: string, 
         if (!tegamotoDiscardable(state, pid, id, effectOwnerPid, pick)) kept.push(id)
         else ids.push(id)
     }
-    recordMoved(state, ids)
-    if (ids.length === 0) {
+    const faceDownIds: string[] = []
+    const keptFaceDown: string[] = []
+    if (pick === undefined && !faceUpOnly && !tegamotoImmuneFor(state, pid, effectOwnerPid, { kind: "card", faceDown: true })) {
+        faceDownIds.push(...target.tegamotoFaceDown)
+    } else {
+        keptFaceDown.push(...target.tegamotoFaceDown)
+    }
+    const allIds = [...ids, ...faceDownIds]
+    recordMoved(state, allIds)
+    if (allIds.length === 0) {
         log(state, `${sourceName}：${target.name}の手元に破棄できるカードがなかった。`)
         return
     }
-    target.trashCards.push(...ids)
+    target.trashCards.push(...allIds)
     target.tegamoto = kept
-    log(state, `${sourceName}：${target.name}の手元「${ids.map((id) => getCard(id).name).join("、")}」を破棄した。`)
-    notifyCardsPutToTrashByEffect(state, pid, ids.map((cardId) => ({ cardId, from: "tegamoto" as const })))
+    target.tegamotoFaceDown = keptFaceDown
+    log(state, `${sourceName}：${target.name}の手元「${allIds.map((id) => getCard(id).name).join("、")}」を破棄した。`)
+    notifyCardsPutToTrashByEffect(state, pid, allIds.map((cardId) => ({ cardId, from: "tegamoto" as const })))
 }
 
-// 個数指定の手元破棄（BS24-012）。手元は公開情報なので、破棄するカードは効果の持ち主が選ぶ（Q4646）
+// 個数指定の手元破棄（BS24-012・BS48-046）。手元は公開情報なので、破棄するカードは効果の持ち主が選ぶ（Q4646）。
+// 相手の裏向きは中身を隠して「裏向きのカード」（ランダム破棄・Q657）、自分の裏向きは中身を見て1枚ずつ選べる
 function discardTegamotoCount(ctx: ActionCtx, action: Extract<DiscardAction, { downToOrLess?: never }>, pid: PlayerId): void {
-    const { state, owner, self, sourceName } = ctx
+    const { state, owner, self, sourceName, chosenOption } = ctx
     const target = state.players[pid]
     if (action.count === "all") {
-        discardTegamotoOf(state, pid, sourceName, owner, action.pick)
+        discardTegamotoOf(state, pid, sourceName, owner, action.pick, action.faceUpOnly)
         return
     }
-    // 選択の再入：直前に選ばれた1枚（targetInstanceId）をトラッシュへ移して残り枚数を数える
+    const faceDownAllowed = action.pick === undefined && !action.faceUpOnly
+    // 選択の再入：直前に選ばれた1枚（targetInstanceId または option の chosenOption）をトラッシュへ移して残り枚数を数える
+    let pickedCardId: string | undefined
+    let pickedWasFaceDown = false
     if (ctx.targetInstanceId !== undefined) {
         const i = target.tegamoto.findIndex((id) => id === ctx.targetInstanceId && tegamotoDiscardable(state, pid, id, owner, action.pick))
-        if (i >= 0) {
-            const [cardId] = target.tegamoto.splice(i, 1)
-            if (cardId !== undefined) {
-                target.trashCards.push(cardId)
-                recordMoved(state, [cardId])
-                log(state, `${sourceName}：${target.name}の手元「${getCard(cardId).name}」を破棄した。`)
-                notifyCardsPutToTrashByEffect(state, pid, [{ cardId, from: "tegamoto" }])
+        if (i >= 0) [pickedCardId] = target.tegamoto.splice(i, 1)
+    } else if (chosenOption !== undefined) {
+        if (chosenOption === "裏向きのカード") {
+            if (faceDownAllowed) {
+                pickedCardId = takeFaceDownTegamotoCard(state, pid, owner, owner)
+                pickedWasFaceDown = pickedCardId !== undefined
             }
+        } else if (chosenOption.startsWith("手元(裏)：")) {
+            if (faceDownAllowed && pid === owner) {
+                pickedCardId = takeFaceDownTegamotoCard(state, pid, owner, owner, chosenOption.slice(6))
+                pickedWasFaceDown = pickedCardId !== undefined
+            }
+        } else {
+            const i = target.tegamoto.findIndex((id) => getCard(id).name === chosenOption && tegamotoDiscardable(state, pid, id, owner, action.pick))
+            if (i >= 0) [pickedCardId] = target.tegamoto.splice(i, 1)
         }
+    }
+    if (pickedCardId !== undefined) {
+        target.trashCards.push(pickedCardId)
+        recordMoved(state, [pickedCardId])
+        log(state, `${sourceName}：${target.name}の${pickedWasFaceDown ? "裏向きの手元" : "手元"}「${getCard(pickedCardId).name}」を破棄した。`)
+        notifyCardsPutToTrashByEffect(state, pid, [{ cardId: pickedCardId, from: "tegamoto" }])
     }
     const count = action.count ?? 1
     const eligibleIndices = target.tegamoto
         .map((id, i) => ({ id, i }))
         .filter(({ id }) => tegamotoDiscardable(state, pid, id, owner, action.pick))
-    if (count <= 0 || eligibleIndices.length === 0) {
-        if (ctx.targetInstanceId === undefined) {
+    const faceDownEligibleCount =
+        faceDownAllowed && !tegamotoImmuneFor(state, pid, owner, { kind: "card", faceDown: true })
+            ? target.tegamotoFaceDown.length
+            : 0
+    if (count <= 0 || eligibleIndices.length + faceDownEligibleCount === 0) {
+        if (ctx.targetInstanceId === undefined && chosenOption === undefined) {
             recordMoved(state, [])
             log(state, `${sourceName}：${target.name}の手元に破棄できるカードがなかった。`)
         }
         return
     }
-    if (eligibleIndices.length <= count) {
-        discardTegamotoOf(state, pid, sourceName, owner, action.pick)
+    if (eligibleIndices.length + faceDownEligibleCount <= count) {
+        discardTegamotoOf(state, pid, sourceName, owner, action.pick, action.faceUpOnly)
+        return
+    }
+    // 相手の裏向きだけなら、相手からは中身が見えず区別しない（Q657）のでランダムに count 枚破棄する（自分なら中身を見て選ぶ）
+    if (eligibleIndices.length === 0 && faceDownEligibleCount > 0 && pid !== owner) {
+        const ids: string[] = []
+        for (let k = 0; k < count; k++) {
+            const picked = takeFaceDownTegamotoCard(state, pid, owner, owner)
+            if (picked === undefined) break
+            ids.push(picked)
+        }
+        target.trashCards.push(...ids)
+        recordMoved(state, ids)
+        log(state, `${sourceName}：${target.name}の裏向きの手元「${ids.map((id) => getCard(id).name).join("、")}」を破棄した。`)
+        notifyCardsPutToTrashByEffect(state, pid, ids.map((cardId) => ({ cardId, from: "tegamoto" as const })))
         return
     }
     if (state.interactiveTargets) {
+        if (faceDownEligibleCount > 0) {
+            const options =
+                pid === owner
+                    ? [...eligibleIndices.map((e) => getCard(e.id).name), ...target.tegamotoFaceDown.map((id) => `手元(裏)：${getCard(id).name}`)]
+                    : [...eligibleIndices.map((e) => getCard(e.id).name), "裏向きのカード"]
+            const optionCards =
+                pid === owner
+                    ? [
+                          ...eligibleIndices.map((e) => ({ cardId: e.id, zone: "tegamoto" as const })),
+                          ...target.tegamotoFaceDown.map((cardId) => ({ cardId, zone: "tegamoto" as const, note: "裏向き" })),
+                      ]
+                    : [...eligibleIndices.map((e) => ({ cardId: e.id, zone: "tegamoto" as const })), null]
+            requestChoice(
+                state,
+                owner,
+                `${sourceName}：破棄する手元のカードを選んでください（あと${count}枚）`,
+                [],
+                false,
+                { ...action, count: count - 1 },
+                self,
+                "option",
+                options,
+                undefined,
+                undefined,
+                { optionCards },
+            )
+            return
+        }
         requestChoice(
             state,
             owner,
@@ -474,43 +571,69 @@ function discardTegamotoCount(ctx: ActionCtx, action: Extract<DiscardAction, { d
         )
         return
     }
-    // 非対話の自動選択はコスト最大から（決定的簡略化）。手元は cardId の配列で同名が並ぶので番号で扱う
+    // 非対話の自動選択は表向きコスト最大から、不足分は裏向きから（相手ならランダム、自分なら末尾）
     const indices = eligibleIndices.map((e) => e.i).sort((a, b) => getCard(target.tegamoto[b]!).cost - getCard(target.tegamoto[a]!).cost).slice(0, count)
     const ids = indices.map((i) => target.tegamoto[i]!)
     for (const i of indices.sort((a, b) => b - a)) target.tegamoto.splice(i, 1)
+    const faceDownNeed = Math.min(count - ids.length, faceDownEligibleCount)
+    for (let k = 0; k < faceDownNeed; k++) {
+        const picked = takeFaceDownTegamotoCard(state, pid, owner, owner)
+        if (picked === undefined) break
+        ids.push(picked)
+    }
     target.trashCards.push(...ids)
     recordMoved(state, ids)
     log(state, `${sourceName}：${target.name}の手元「${ids.map((id) => getCard(id).name).join("、")}」を破棄した。`)
     notifyCardsPutToTrashByEffect(state, pid, ids.map((cardId) => ({ cardId, from: "tegamoto" as const })))
 }
 
-// 自分か相手の手元から1枚を選んで破棄する（BS42-035-2）。選ぶのは常に効果の持ち主
+// 自分か相手の手元から1枚を選んで破棄する（BS42-035-2）。選ぶのは常に効果の持ち主（相手の裏向きは隠してランダム、自分の裏向きは中身を見て選べる）
 function discardTegamotoEither(ctx: ActionCtx, action: Extract<DiscardAction, { side: "either" }>): void {
     const { state, owner, opp, self, sourceName, chosenOption } = ctx
     if (chosenOption !== undefined) {
-        const targetPid: PlayerId = chosenOption.startsWith("自分：") ? owner : opp
-        const cardName = chosenOption.slice(3)
+        const ownFaceDown = chosenOption.startsWith("自分(裏)：")
+        const targetPid: PlayerId = ownFaceDown || chosenOption.startsWith("自分：") ? owner : opp
+        const cardName = chosenOption.slice(ownFaceDown ? 6 : 3)
         const target = state.players[targetPid]
-        const idx = target.tegamoto.findIndex((id) => getCard(id).name === cardName && !cardSelfImmuneInZone(state, targetPid, id, "tegamoto", owner))
-        if (idx >= 0) {
-            const [cardId] = target.tegamoto.splice(idx, 1)
-            if (cardId !== undefined) {
-                target.trashCards.push(cardId)
-                recordMoved(state, [cardId])
-                log(state, `${sourceName}：${target.name}の手元「${getCard(cardId).name}」を破棄した。`)
-                notifyCardsPutToTrashByEffect(state, targetPid, [{ cardId, from: "tegamoto" }])
-                return
-            }
+        let cardId: string | undefined
+        const wasFaceDown = ownFaceDown || cardName === "裏向きのカード"
+        if (wasFaceDown) {
+            cardId = takeFaceDownTegamotoCard(state, targetPid, owner, owner, ownFaceDown ? cardName : undefined)
+        } else {
+            const idx = target.tegamoto.findIndex((id) => getCard(id).name === cardName && !tegamotoImmuneFor(state, targetPid, owner, { kind: "card", cardId: id, faceDown: false }))
+            if (idx >= 0) [cardId] = target.tegamoto.splice(idx, 1)
+        }
+        if (cardId !== undefined) {
+            target.trashCards.push(cardId)
+            recordMoved(state, [cardId])
+            log(state, `${sourceName}：${target.name}の${wasFaceDown ? "裏向きの手元" : "手元"}「${getCard(cardId).name}」を破棄した。`)
+            notifyCardsPutToTrashByEffect(state, targetPid, [{ cardId, from: "tegamoto" }])
+            return
         }
         recordMoved(state, [])
         return
     }
-    const oppCards = state.players[opp].tegamoto
-        .map((id, idx) => ({ pid: opp, id, idx, label: `相手：${getCard(id).name}` }))
-        .filter((e) => !cardSelfImmuneInZone(state, opp, e.id, "tegamoto", owner))
-    const ownCards = state.players[owner].tegamoto
-        .map((id, idx) => ({ pid: owner, id, idx, label: `自分：${getCard(id).name}` }))
-        .filter((e) => !cardSelfImmuneInZone(state, owner, e.id, "tegamoto", owner))
+    type EitherEntry =
+        | { pid: PlayerId; faceDown: false; id: string; idx: number; label: string; optionCard: { cardId: string; zone: "tegamoto"; note: string } }
+        | { pid: PlayerId; faceDown: true; chosenName?: string; label: string; optionCard: { cardId: string; zone: "tegamoto"; note: string } | null }
+    const oppCards: EitherEntry[] = state.players[opp].tegamoto
+        .map((id, idx) => ({ pid: opp, faceDown: false as const, id, idx, label: `相手：${getCard(id).name}`, optionCard: { cardId: id, zone: "tegamoto" as const, note: "相手の手元" } }))
+        .filter((e) => !tegamotoImmuneFor(state, opp, owner, { kind: "card", cardId: e.id, faceDown: false }))
+    if (!tegamotoImmuneFor(state, opp, owner, { kind: "card", faceDown: true }) && state.players[opp].tegamotoFaceDown.length > 0) {
+        oppCards.push({ pid: opp, faceDown: true, label: "相手：裏向きのカード", optionCard: null })
+    }
+    const ownCards: EitherEntry[] = state.players[owner].tegamoto
+        .map((id, idx) => ({ pid: owner, faceDown: false as const, id, idx, label: `自分：${getCard(id).name}`, optionCard: { cardId: id, zone: "tegamoto" as const, note: "自分の手元" } }))
+        .filter((e) => !tegamotoImmuneFor(state, owner, owner, { kind: "card", cardId: e.id, faceDown: false }))
+    for (const id of state.players[owner].tegamotoFaceDown) {
+        ownCards.push({
+            pid: owner,
+            faceDown: true,
+            chosenName: getCard(id).name,
+            label: `自分(裏)：${getCard(id).name}`,
+            optionCard: { cardId: id, zone: "tegamoto", note: "裏向き" },
+        })
+    }
     const all = [...oppCards, ...ownCards]
     if (all.length === 0) {
         recordMoved(state, [])
@@ -530,20 +653,28 @@ function discardTegamotoEither(ctx: ActionCtx, action: Extract<DiscardAction, { 
             all.map((e) => e.label),
             undefined,
             undefined,
-            { optionCards: all.map((e) => ({ cardId: e.id, zone: "tegamoto" as const, note: e.pid === owner ? "自分の手元" : "相手の手元" })) },
+            { optionCards: all.map((e) => e.optionCard) },
         )
         return
     }
-    // 非対話（または候補1枚）：相手の手元を優先し、同じ側の中ではコスト最大（決定的簡略化）
-    const sortedOpp = [...oppCards].sort((a, b) => getCard(b.id).cost - getCard(a.id).cost)
-    const sortedOwn = [...ownCards].sort((a, b) => getCard(b.id).cost - getCard(a.id).cost)
-    const picked = sortedOpp[0] ?? sortedOwn[0]!
+    // 非対話（または候補1種）：相手の手元を優先し、同じ側の中では表向きコスト最大→裏向き（相手ならランダム、自分なら末尾）
+    const pickBest = (list: EitherEntry[]): EitherEntry | undefined => {
+        const faceUp = list.filter((e): e is Extract<EitherEntry, { faceDown: false }> => !e.faceDown).sort((a, b) => getCard(b.id).cost - getCard(a.id).cost)
+        return faceUp[0] ?? list[0]
+    }
+    const picked = pickBest(oppCards) ?? pickBest(ownCards)!
     const target = state.players[picked.pid]
-    target.tegamoto.splice(picked.idx, 1)
-    target.trashCards.push(picked.id)
-    recordMoved(state, [picked.id])
-    log(state, `${sourceName}：${target.name}の手元「${getCard(picked.id).name}」を破棄した。`)
-    notifyCardsPutToTrashByEffect(state, picked.pid, [{ cardId: picked.id, from: "tegamoto" }])
+    const cardId = picked.faceDown
+        ? takeFaceDownTegamotoCard(state, picked.pid, owner, owner)
+        : target.tegamoto.splice(picked.idx, 1)[0]
+    if (cardId === undefined) {
+        recordMoved(state, [])
+        return
+    }
+    target.trashCards.push(cardId)
+    recordMoved(state, [cardId])
+    log(state, `${sourceName}：${target.name}の${picked.faceDown ? "裏向きの手元" : "手元"}「${getCard(cardId).name}」を破棄した。`)
+    notifyCardsPutToTrashByEffect(state, picked.pid, [{ cardId, from: "tegamoto" }])
 }
 
 const discardHandler: ActionHandler<"discard"> = (ctx, action) => {
@@ -577,7 +708,7 @@ const discardHandler: ActionHandler<"discard"> = (ctx, action) => {
     for (const pid of [owner, opp]) {
         if (!sides.includes(pid)) continue
         if (action.from === "burst") discardBurstOf(state, pid, sourceName, owner, action.dest, ctx.self)
-        else if (action.count === "all") discardTegamotoOf(state, pid, sourceName, owner, action.pick)
+        else if (action.count === "all") discardTegamotoOf(state, pid, sourceName, owner, action.pick, action.faceUpOnly)
         else discardTegamotoCount(ctx, action, pid)
     }
 }

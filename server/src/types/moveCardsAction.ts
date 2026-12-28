@@ -142,7 +142,7 @@ export type MoveCardsOtherAction = MoveCardsCommon & MoveCardsCount & {
     }
     | {
         from: "hand"
-        dest: "deckBottom"
+        dest: "deckBottom" | "deckTop"
         random: true
         pay?: never
         keyword?: never

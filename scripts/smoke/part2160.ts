@@ -495,6 +495,16 @@ console.log("=== 13. BS49-037-e3a & e3b: Lv2アタック時に相手バースト
     handleAction(sNone, "p1", { type: "attack", instanceId: ataN.instanceId })
     assert(sNone.players.p2.tegamoto.length === 2 && sNone.players.p2.excludedCards.length === 0, "赤/白/裏向きが無いときは除外されない")
 
+    // 相手の手元の裏向きのカードが効果を受けないとき（BS49-018）は、裏向きは候補に出ない
+    for (const guarded of [false, true]) {
+        const s = game(`p2160-037-e3b-guard-${guarded}`)
+        s.players.p2.tegamotoFaceDown = [ATALANTE]
+        if (guarded) put(s, "p2", "BS49-018", 5)
+        const e3b = getCard(ATALANTE).effects.find((e) => e.id === "BS49-037-e3b")!
+        resolveAction(s, "p1", put(s, "p1", ATALANTE, 3), (e3b as Extract<typeof e3b, { kind: "triggered" }>).action)
+        assert(s.players.p2.tegamotoFaceDown.length === (guarded ? 1 : 0), guarded ? "効果を受けない裏向きは除外されない" : "裏向きが除外される")
+    }
+
     // 対話で断る
     const sDec = game("p2160-037-e3b-dec", true)
     sDec.phase = "attack"
@@ -505,4 +515,4 @@ console.log("=== 13. BS49-037-e3a & e3b: Lv2アタック時に相手バースト
     assert(sDec.players.p2.tegamoto.length === 1 && sDec.players.p2.excludedCards.length === 0, "断ったら除外されない")
 }
 
-console.log("ALL OK (part2160)")
+console.log("すべてのチェックに合格しました 🎉（part2160）")

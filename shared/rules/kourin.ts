@@ -15,7 +15,8 @@ import type { Board } from "../board"
 import { noteCoverage } from "../coverage"
 import { card } from "../cardDb"
 import { checkHandFlashTimingError, checkMainTimingError } from "../magicTiming"
-import { handCardBanned, soulCoreToTrashBlocked, tegamotoCardsBanned, timedPlayerRules, trashCardEffectsDisabled, zoneSpiritEffectsDisabled } from "./constraints"
+import { handCardBanned, soulCoreToTrashBlocked, timedPlayerRules, trashCardEffectsDisabled, zoneSpiritEffectsDisabled } from "./constraints"
+import { tegamotoCardsBanned } from "./tegamotoBan"
 import { tegamotoGrantedAllows } from "./tegamotoUseGrant"
 import { coreIntakeRefused } from "./coreIntake"
 import { grandwalkerTakeableCores } from "./grandwalker"
@@ -103,6 +104,18 @@ function selfGrantApplicable(
 function kourinCardNexusGrant(kourinCardId: string): TargetFilter | null {
     for (const e of card(kourinCardId).effects) {
         if (e.kind === "kourinOntoGrant" && e.grant.onto === "nexus") return e.grant.filter
+    }
+    return null
+}
+
+// 重ねるカード側の許可（このカードは自分のフィールドのマジックカードにも重ねられる。F3435-11・BSC34-X05）
+export function kourinCardFieldMagicGrant(
+    kourinCardId: string,
+): (Extract<EffectDef, { kind: "kourinOntoGrant" }> & { grant: { onto: "fieldMagic"; requireReserveCore: true } }) | null {
+    for (const e of card(kourinCardId).effects) {
+        if (e.kind === "kourinOntoGrant" && e.grant.onto === "fieldMagic") {
+            return e as Extract<EffectDef, { kind: "kourinOntoGrant" }> & { grant: { onto: "fieldMagic"; requireReserveCore: true } }
+        }
     }
     return null
 }
@@ -235,6 +248,14 @@ export function canKourinOnto(
                 if (e.kind === "kourinOntoGrant" && e.grant.onto === "nexus") noteCoverage(e, "kourinOntoGrant")
             }
         }
+    } else if (targetType === "magic") {
+        // フィールドのマジックカードへは重ねるカード側の許可が必要（F3435-11。BSC34-X05・Q12348）。
+        // 手札以外からは重ねられず、requireReserveCore 時はリザーブにコアが1個以上必要
+        if (mode.from !== "hand") return false
+        const fmGrant = kourinCardFieldMagicGrant(kourinCardId)
+        if (fmGrant === null) return false
+        if (fmGrant.grant.requireReserveCore && board.players[pid].reserve < 1) return false
+        noteCoverage(fmGrant, "kourinOntoGrant")
     } else {
         return false
     }
@@ -363,10 +384,10 @@ export function canKourinOnto(
 }
 
 // 重ねる先の候補の母集団。印刷された種類に加え、許可で重ねられるネクサス・
-// スピリット状態のブレイヴも母集団に入れて、canKourinOnto で絞る
+// スピリット状態のブレイヴ・フィールドのマジックカードも母集団に入れて、canKourinOnto で絞る
 function kourinCandidatePool(board: Board, pid: PlayerId): CardInstance[] {
     const player = board.players[pid]
-    return [...battlers(player), ...player.field.nexuses]
+    return [...battlers(player), ...player.field.nexuses, ...(player.field.magics ?? [])]
 }
 
 // BS43-002：この個体へ重ねるとき、手札を破棄して[ソウルコア]をトラッシュに置いたものと
@@ -684,9 +705,16 @@ export function kourinWouldDeplete(
         : null
     const soul = board.players[pid].soulCore
     const soulOnTarget = soul !== null && soul !== undefined && soul.zone === "instance" && soul.instanceId === target.instanceId
-    const coresAfter = target.cores - (moveTo !== null && soulOnTarget ? 1 : 0)
     const baseMinCores = card(kourinCardId).levels[0]?.cores ?? 1
     const lv1Cost = target.levelCostLv1LockContinuous ?? (baseMinCores + (target.levelCostBonusContinuous ?? 0))
+    // 場のマジックへは重ねる前にリザーブのコア1個以上を置く（F3435-11）。[ソウルコア]がリザーブにあって
+    // それをトラッシュへ移すなら、場マジックに残せる最大コアは reserve - 1
+    if (card(target.cardId).type === "magic") {
+        const soulInReserve = soul !== null && soul !== undefined && soul.zone === "reserve"
+        const maxPlaceable = board.players[pid].reserve - (moveTo !== null && soulInReserve ? 1 : 0)
+        return maxPlaceable < lv1Cost
+    }
+    const coresAfter = target.cores - (moveTo !== null && soulOnTarget ? 1 : 0)
     return coresAfter < lv1Cost
 }
 

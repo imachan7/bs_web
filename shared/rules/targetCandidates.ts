@@ -24,7 +24,8 @@ import { cardNameContains, fieldCandidates, matchesTarget, type KindsFilter } fr
 import { canBeTargeted, isTrashWaiting, isWaiting } from "./waiting"
 import { bounceDenial } from "./bounceGate"
 import { grantedZoneNames } from "./cardPick"
-import { cardSelfCantReturnOrSwap, cardSelfImmuneInZone } from "./cardSelfImmunity"
+import { cardSelfCantReturnOrSwap } from "./cardSelfImmunity"
+import { tegamotoImmuneFor } from "./tegamotoImmunity"
 
 export const opponentOf = (pid: PlayerId): PlayerId => (pid === "p1" ? "p2" : "p1")
 
@@ -596,7 +597,7 @@ export function tegamotoReturnToDeckBottomCandidates(
         const tegamoto = board.players[pid].tegamoto
         for (let index = 0; index < tegamoto.length; index++) {
             const cardId = tegamoto[index]!
-            if (cardSelfImmuneInZone(board, pid, cardId, "tegamoto", owner)) continue
+            if (tegamotoImmuneFor(board, pid, owner, { kind: "card", cardId, faceDown: false })) continue
             if (cardSelfCantReturnOrSwap(cardId, "tegamoto", "deck")) continue
             const c = card(cardId)
             if (filter.nameIs !== undefined) {
@@ -633,6 +634,11 @@ export function returnToDeckTopCandidateCountForPay(
 ): number {
     const opp = opponentOf(owner)
     const filter = (action.filter ?? {}) as unknown as ResolvedTargetFilter
+    if ("nexus" in action && action.nexus === "only") {
+        if (!pierces(action.pierce, null) && hasNexusEffectImmunity(board, owner, srcType, ctx?.effectSource?.extraSourceTypes, ctx?.effectSource?.burst)) return 0
+        const sides: PlayerId[] = "anySide" in action && action.anySide ? [opp, owner] : ["side" in action && action.side === "own" ? owner : opp]
+        return sides.reduce((n, pid) => n + targetableNexuses(board, pid, (nx) => action.filter === undefined || matchesTarget(board, pid, nx, filter, selfInstanceId), ctx).length, 0)
+    }
     const tegamotoCount = action.to === "deckBottom" && action.alsoFrom === "tegamoto" ? tegamotoReturnToDeckBottomCandidates(board, owner, action).length : 0
     if ("side" in action && action.side === "own") return ownSideBounceCandidates(board, owner, selfInstanceId, filter, "deckTop", ctx).length + tegamotoCount
     const matches = (s: CardInstance) => matchesTarget(board, opp, s, filter, selfInstanceId)

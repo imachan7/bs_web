@@ -844,11 +844,14 @@ function checkFilterAxes(
             const phaseTurn = grant?.["phaseTurn"] as Record<string, unknown> | string | undefined
             const bad =
                 !grant ||
-                !["nexus", "self", "restrictCard", "ignoreCondition"].includes(String(grant["onto"])) ||
-                // ignoreCondition（F6）は cardFilter 必須（制限なしも {}）で filter は書かない。他は filter 必須
+                !["nexus", "self", "restrictCard", "ignoreCondition", "fieldMagic"].includes(String(grant["onto"])) ||
+                // ignoreCondition（F6）は cardFilter 必須（制限なしも {}）で filter は書かない。
+                // fieldMagic（F3435-11）は requireReserveCore: true 必須で filter/cardFilter は書かない。他は filter 必須
                 (grant["onto"] === "ignoreCondition"
                     ? grant["filter"] !== undefined || typeof grant["cardFilter"] !== "object" || grant["cardFilter"] === null
-                    : typeof grant["filter"] !== "object" || grant["filter"] === null || grant["cardFilter"] !== undefined) ||
+                    : grant["onto"] === "fieldMagic"
+                      ? grant["requireReserveCore"] !== true || grant["filter"] !== undefined || grant["cardFilter"] !== undefined
+                      : typeof grant["filter"] !== "object" || grant["filter"] === null || grant["cardFilter"] !== undefined) ||
                 // onto:"self" は phaseTurn / minCores / conditionIgnoreWhen 全部必須
                 // （制限なしも "any" / 0 / null。他の onto には書かない。#2007 u08）
                 (grant["onto"] === "self"
@@ -2735,6 +2738,15 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
                 }
                 if (m[0].includes('"burstSetEffect"')) {
                     add(id, `summon{from:"burst"} の burstSetEffect は内部用でカードデータに書けない: ${String(e.id)}`)
+                }
+            }
+            // Q651：効果文に「オープンして〜手元」「手元〜表向きの」の破棄とあるのに discard{from:"tegamoto"} に faceUpOnly:true が無いデータを落とす
+            const effectText = typeof (c as { effect?: unknown }).effect === "string" ? (c as { effect: string }).effect : ""
+            if (/(?:オープンして[^。\n]*手元|手元[^。\n]*表向きの)[^。\n]*破棄/.test(effectText)) {
+                for (const m of JSON.stringify(e).matchAll(/\{[^{}]*"type":"discard"[^{}]*"from":"tegamoto"[^{}]*\}/g)) {
+                    if (!m[0].includes('"pick"') && !m[0].includes('"faceUpOnly":true')) {
+                        add(id, `効果文が表向き手元のみの破棄なのに discard{from:"tegamoto"} に faceUpOnly:true が無い: ${String(e.id)}`)
+                    }
                 }
             }
             // freeSummonFromHand の ownLifeLost / ownSpiritDestroyed は原因（cause）が必須で、他の event には書けない（#1868・BS43 u10）

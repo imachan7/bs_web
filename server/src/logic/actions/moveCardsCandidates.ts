@@ -1,6 +1,7 @@
 // moveCards の候補と支払いの判定（どのカードを選べるか・払えるか。動かす処理は moveCards.ts）
 import { handImmuneFor } from "../../../../shared/rules/handImmunity"
-import { cardSelfCantReturnOrSwap, cardSelfImmuneInZone } from "../../../../shared/rules/cardSelfImmunity"
+import { cardSelfCantReturnOrSwap } from "../../../../shared/rules/cardSelfImmunity"
+import { tegamotoImmuneFor } from "../../../../shared/rules/tegamotoImmunity"
 import { battlers } from "../../../../shared/rules/level"
 import { isTrashWaiting } from "../../../../shared/rules/waiting"
 import { costSpendableField } from "../coreGate"
@@ -210,7 +211,7 @@ export function moveCardCandidates(state: GameState, owner: PlayerId, action: Mo
                 (action.dest !== "placeNexus" || placeDenial(id, isPaidMove(action)) === null) &&
                 (onlyIdx !== undefined ? onlyIdx.has(j) : !action.onlyEventCard || id === targetInstanceId) &&
                 (effectiveFrom(action) !== "trash" || !isTrashCardProtected(id, state, zonePid, owner)) &&
-                (effectiveFrom(action) !== "tegamoto" || !cardSelfImmuneInZone(state, zonePid, id, "tegamoto", owner)) &&
+                (effectiveFrom(action) !== "tegamoto" || !tegamotoImmuneFor(state, zonePid, owner, { kind: "card", cardId: id, faceDown: false })) &&
                 ((effectiveFrom(action) !== "trash" && effectiveFrom(action) !== "tegamoto") ||
                     (action.dest !== "hand" && action.dest !== "deckTop" && action.dest !== "deckBottom") ||
                     !cardSelfCantReturnOrSwap(id, effectiveFrom(action) as "trash" | "tegamoto", action.dest === "hand" ? "hand" : "deck")) &&

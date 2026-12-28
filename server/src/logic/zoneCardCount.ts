@@ -3,6 +3,7 @@ import type { CardInstance, CardPick, GameState, PlayerId } from "../type"
 import { opponentOf } from "./GameState"
 import { countTrashCards } from "../../../shared/rules/cardPick"
 import { countFieldMagics } from "../../../shared/rules/bp"
+import { tegamotoImmuneFor } from "../../../shared/rules/tegamotoImmunity"
 import { matchesPick } from "./actions/revealAction"
 
 // 指定プレイヤーの手元（tegamoto）で pick に合うカードの枚数（ownTegamotoCards・opponentTegamotoCards で共用。F48-5）
@@ -36,7 +37,9 @@ export function countZoneCards(state: GameState, owner: PlayerId, self: CardInst
         return countTegamotoCards(state, owner, counter.ownTegamotoCards)
     }
     if ("opponentTegamotoCards" in counter) {
-        return countTegamotoCards(state, opponentOf(owner), counter.opponentTegamotoCards)
+        const opp = opponentOf(owner)
+        if (tegamotoImmuneFor(state, opp, owner, { kind: "count" })) return 0
+        return countTegamotoCards(state, opp, counter.opponentTegamotoCards)
     }
     if ("selfKourinOrigins" in counter) {
         return (self?.kourinOrigins ?? []).filter((id) => matchesPick(id, counter.selfKourinOrigins, undefined, self?.cardId, state, owner)).length
