@@ -2,6 +2,7 @@
 import type { ActionHandler, ActionRegistry } from "./types"
 import { getCard, log, opponentOf, findBattler } from "../GameState"
 import { removeCoresToVoid } from "../EffectModules"
+import { coreRemovalAllowed } from "../coreGate"
 import { checkNexusDeplete } from "../removal"
 import { lifeLossAllowed, recordLifeLoss, settleLifeZero } from "../lifeGate"
 import { coreCauseOf } from "./filter"
@@ -52,7 +53,7 @@ const voidGainedCoresHandler: ActionHandler<"voidGainedCores"> = (ctx) => {
             }
             const nexus = gp.field.nexuses.find((i) => i.instanceId === pl.instanceId)
             if (nexus) {
-                const n = Math.min(pl.n, nexus.cores)
+                const n = coreRemovalAllowed(state, { ownerPid: g.gainerPid, target: nexus, amount: pl.n, cause: "effect", actorPid: owner, sourceType: ctx.srcType, soulMode: "normalOnly" })
                 nexus.cores -= n
                 if (n > 0) log(state, `${gp.name}の${getCard(nexus.cardId).name}のコア${n}個をボイドに置いた。`)
                 checkNexusDeplete(state, g.gainerPid, nexus, owner)

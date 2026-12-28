@@ -24,6 +24,7 @@ import { millInterruptHandlers } from "../millInterrupt"
 import battleFlow from "./battleFlow"
 import summonResume from "./summonResume"
 import consecutiveAttack from "./consecutiveAttack"
+import forceAttack from "./forceAttack"
 import braveActions from "./braveActions"
 import burstActivate from "./burstActivate"
 import bounce from "./bounce"
@@ -117,6 +118,7 @@ const ACTION_HANDLERS: ActionRegistry = {
     ...battleFlow,
     ...summonResume,
     ...consecutiveAttack,
+    ...forceAttack,
     ...braveActions,
     ...burstActivate,
     ...bounce,

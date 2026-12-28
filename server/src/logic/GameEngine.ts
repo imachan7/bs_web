@@ -1885,6 +1885,7 @@ export function finishBlockDeclaration(
         state.battle = null
         return null
     }
+    if (!state.battle) return null
     // ブロック宣言後は即解決せず、フラッシュを再オープンする（通常は防御側、ownFlashFirst 有効時はアタック側から）
     openFlashTiming(state)
     return null

@@ -144,6 +144,7 @@ function headingTimingWords(entry: EffectDef): string[] {
             if (entry.timing === "main") return ["メイン"]
             if (entry.timing === "flash") return ["フラッシュ"]
             if (entry.timing === "zeroCounter") return ["【ゼロカウンター】"]
+            if (entry.timing === "paidZeroCounter") return ["1コストも支払わずに"]
         }
         return []
     }

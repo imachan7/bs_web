@@ -104,6 +104,7 @@ export type EffectDef =
           condition?: CardPick // 省略時は無条件。指定時は自分のトラッシュに条件に合うカードがある間だけ有効（Q7171：参照のみのため trashFrozen 中も有効）
           grandwalkers?: GrandwalkerPick // 指定時は条件に合う創界神ネクサスがある間だけ有効（G46-17・BS46-10thX01）
           ownDeckAtLeast?: number // 指定時は自分のデッキが指定枚数以上の間だけ有効（CB08-011）
+          auraCondition?: AuraCondition // F3435-5（BSC34-015・BSC35-XA04）：指定時は AuraCondition を満たす間だけ有効（判定は checkAuraCondition を共用）
       }
     | {
           id: string
@@ -120,7 +121,7 @@ export type EffectDef =
           id: string
           kind: "magic"
           keyword?: Keyword // 【連鎖】のように効果の見出しに付くキーワードのラベル（triggered と同型。マジックは場の個体でないため参照側は無いが、効果の分類のために付ける）
-          timing: "main" | "flash" | "triggerCounter" | "zeroCounter" // triggerCounter は手札から通常の使用はできず、相手のUトリガーのヒットの窓（logic/uTriggerCounter.ts）でだけ使う
+          timing: "main" | "flash" | "triggerCounter" | "zeroCounter" | "paidZeroCounter" // triggerCounter は手札から通常の使用はできず、相手のUトリガーのヒットの窓（logic/uTriggerCounter.ts）でだけ使う。zeroCounter／paidZeroCounter は相手の召喚窓（logic/zeroCounter.ts）でだけ使う
           guardIfHitCard?: CardPick // timing:"triggerCounter" 限定。ヒットした札（ダブルヒットなら使う側が選んだ1枚）が合えば、そのUトリガー全体をガードする。{} は無条件
           action: EffectAction
           afterBlockForbidden?: true // trueならブロック宣言後のフラッシュタイミングでは使用不可
@@ -440,6 +441,13 @@ export type EffectDef =
           keyword?: Keyword // 【迷彩】を持つ参照（spiritHasLabeledKeyword）用のラベル
           levels: number[] | null
           cost: number // 指定時に要求するコア数（リザーブ→トラッシュ）
+      }
+    | {
+          id: string
+          kind: "asNexusDuringKeyword" // F3435-4（BSC34-012）：自分が keyword（【大煌海】）を発揮するとき、このスピリットはネクサスとしても扱う（Q12332）。uncombinedOnly:true は合体していない間だけ
+          levels: number[]
+          keyword: Keyword
+          uncombinedOnly: boolean
       }
 
 // カードマスターデータ（不変）。data.md 4 / 6.1 に対応

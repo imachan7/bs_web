@@ -11,7 +11,7 @@ import { handCardUseTaxDenial } from "../../../shared/rules/handCardTax"
 import { payHandCardUseTax } from "./effectTax"
 import { cardSelfCantReturnOrSwap } from "../../../shared/rules/cardSelfImmunity"
 import { matchesTarget } from "../../../shared/rules/targetFilter"
-import { handCardBanned, trashCardEffectsDisabled, zoneSpiritEffectsDisabled } from "../../../shared/rules"
+import { handCardBanned, tegamotoCardsBanned, trashCardEffectsDisabled, zoneSpiritEffectsDisabled } from "../../../shared/rules"
 import { unknownCondition } from "../../../shared/unknownCondition"
 import type { CardInstance, EffectAction, GameState, PlayerId } from "../type"
 import type { ActionHandler } from "./actions/types"
@@ -91,6 +91,7 @@ export function ownSpiritSwappedInHandItems(state: GameState, pid: PlayerId, swa
         for (const cardId of cards) {
             if (zoneSpiritEffectsDisabled(state, cardId)) continue
             if (zone === "hand" && handCardBanned(state, pid, cardId) !== null) continue
+            if (zone === "tegamoto" && tegamotoCardsBanned(state, pid, cardId) !== null) continue
             if (zone === "trash" && trashCardEffectsDisabled(state, cardId, pid)) continue
             const effect = getCard(cardId).effects.find((e) => e.kind === "freeSummonFromHand" && e.event === "ownSpiritSwappedIn")
             if (!effect || effect.kind !== "freeSummonFromHand" || effect.event !== "ownSpiritSwappedIn") continue
