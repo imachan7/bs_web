@@ -1275,12 +1275,12 @@ export function validateActivateAbility(
     if (effect.oncePerAttackStep === true && inst.triggeredUsedAttackStep?.[effect.id] === (state.attackStepSeq ?? 0)) {
         return "この効果はアタックステップに1回しか使えません"
     }
-    // ゲーム中に1回しか使えない（プレイヤー・カード名ごと。【転神】等）
-    if (effect.oncePerGameByName === true && state.players[pid].usedOncePerGameNames?.includes(getCard(inst.cardId).name)) {
-        return "この効果はゲーム中に1回しか使えません"
-    }
     // ゲーム中に1回しか使えないキーワード能力（プレイヤーごと。【EXドライブ】Q18059・Q18060）
     if (effect.oncePerGameByKeyword !== undefined && state.players[pid].usedOncePerGameKeywords?.includes(effect.oncePerGameByKeyword)) {
+        return "この効果はゲーム中に1回しか使えません"
+    }
+    // ゲーム中に1回しか使えない同名能力（プレイヤー・カード名ごと。SD54-014・Q24275）
+    if (effect.oncePerGameByName === true && state.players[pid].usedOncePerGameNames?.includes(getCard(inst.cardId).name)) {
         return "この効果はゲーム中に1回しか使えません"
     }
     // コスト支払い可否。exhaustSelf は既に疲労していると払えない。cost 省略時は追加コストなし

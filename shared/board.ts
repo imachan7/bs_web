@@ -36,7 +36,6 @@ export interface BoardPlayer {
     trashCards: string[]
     maxAttackSymbolsThisTurn?: number // attackOncePerTurnTotalBySymbolCount が読む
     minAttackCostThisTurn?: number // このターンにアタックしたスピリットのコストの最小（attackOncePerTurnTotalByCost が読む）
-    usedOncePerGameNames?: string[] // ゲーム中に1回の効果（oncePerGameByName）を使ったカード名
     excludedCards: string[] // 除外ゾーン（ゲーム外）。トラッシュとは別管理で、原則どのゾーンにも戻れない
     // 手札。**相手の手札は隠匿情報なので GameView では null になる**（PlayerView.hand と同じ形）。
     // 共有層でこれを読む関数は「自分の手札についてだけ答える」ものに限り、null は
@@ -59,6 +58,7 @@ export interface BoardPlayer {
     onceByNameUsed?: Record<string, number>
     onceByNameUsedCount?: Record<string, { turn: number; count: number }>
     usedOncePerGameKeywords?: Keyword[] // 公開情報（ゲーム中に1回しか使えないキーワード能力の消費記録）
+    usedOncePerGameNames?: string[] // 公開情報（ゲーム中に1回しか使えない同名能力の消費記録）
     payAssistUsedThisTurn?: string[] // payAssistByExhaust の oncePerTurn の消費記録（発生源の instanceId）
     lifeGuardTurnTotalUsed?: Record<string, number> // lifeGuard per:"turnTotal" の消費記録（効果の id）
     tempHandKeywordGrants?: { cardId: string; keyword: Keyword }[]

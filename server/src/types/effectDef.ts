@@ -68,6 +68,7 @@ type EffectDefBase =
           outsideFieldOnly?: true // 手札・デッキ・トラッシュなど場の外でだけ持つ（BS23-X01「このカードは【強化】を持つものとして扱う」。場では持たない＝Q4582・Q4583）
           // ⚠️ このキーはゲートを実装したkindにしか宣言できない（他kindに書くとvalidate:cardsが落ちる）
           colors?: Color[] // 装甲用: この色の相手効果を受けない
+          sourceMaxCost?: number // PS装甲・弾幕用: このコスト以下の相手効果を受けない（Q1213〜Q1218・Q1232〜Q1234）
           color?: Color | "all" // Uハンド用: 手札から発動できるバーストカードの色（"all"＝全色。colors は装甲用の欄なので流用しない）
           colorsFrom?: "opponentFieldSymbols" | "selfColors" // 装甲/重装甲用: 固定値の代わりに相手フィールド色または自分の色（instColors込み）を毎回算出（【装甲：∞】【重装甲：可変】）
           count?: number // 暴風用: 指定数（【暴風：2】＝2体）
@@ -239,10 +240,14 @@ type EffectDefBase =
       }
     | {
           id: string
-          kind: "swapWithHand" // 場のこのスピリットを、自分の手札の pick に合うカード1枚と非召喚で同じ状態のまま入れ替える（元のスピリットは手札に戻る。F31-1・BSC31-002等）。判定は shared/rules/handSwap.ts の swapWithHandCheck 1か所（画面・サーバー・AI共通）、入れ替え本体は logic/handSwap.ts の swapCardWithFieldSpirit 共用
+          kind: "swapWithHand" // 場のこのスピリットを、自分の手札の pick に合うカード1枚と非召喚で入れ替える（元のスピリットは手札に戻る。F31-1・BSC31-002等／F5054-21【NT-D】）。判定は shared/rules/handSwap.ts の swapWithHandCheck 1か所（画面・サーバー・AI共通）、入れ替え本体は logic/handSwap.ts の swapCardWithFieldSpirit 共用
+          keyword?: Keyword // 【NT-D】等のキーワードラベル（表示・後の誘発参照用）
           levels: number[]
-          phaseTurn: { phase: "attack"; turn: "own" | "both" }
+          phaseTurn: { phase: "attack"; turn: "own" | "both" } | { phase: "any"; turn: "own" | "both" } // "any"＝フラッシュであれば自分のメインステップでも使える（【NT-D】Q1248）
+          refreshed?: true // true＝回復状態で入れ替える（【NT-D】Q1246・Q1259）。省略時は同じ状態のまま
+          condition?: { anyFieldSpiritMinSymbols: number } // 自分か相手、またはその両方のフィールドにシンボルがこの数以上のスピリットがいる（アルティメットは数えない。Q1246）
           pick: CardPick
+          beforeSwap?: EffectAction // 入れ替える前に解決する効果（【NT-D】「このとき、〜」Q1246・Q17213・Q17215）。破壊等が不発でも入れ替えは行う
           then?: EffectAction // 入れ替えが成立した直後に解決する追加効果（005のバウンス・007の破壊）。省略＝追加効果なし
       }
     | {
@@ -343,8 +348,8 @@ type EffectDefBase =
           id: string
           kind: "activated"
           keyword?: Keyword // 【増幅】等のキーワード能力を持つことを示すラベル（triggered と同型。spiritHasLabeledKeyword が判定）
-          oncePerGameByName?: true // 「この効果はゲーム中に1回しか使えない」（プレイヤー・カード名ごと。usedOncePerGameNames を使う。【転神】等）
           oncePerGameByKeyword?: Keyword // 「この効果はゲーム中に1回しか使えない」のキーワード単位・プレイヤーごとの回数制限（【EXドライブ】Q18059・Q18060）
+          oncePerGameByName?: true // 「この効果はゲーム中に1回しか使えない」（プレイヤー・カード名ごと。usedOncePerGameNames を使う。SD54-014・Q24275）
           oncePerBattle?: true // 〔バトル1回〕。同バトルで発動済みなら拒否（使用済み記録は activatedUsedTurn と別のバトル単位で持ち、clearBattle で消える）
           whileCombined?: WhileCombined
           whileKourin?: true // 【煌臨中】：煌臨元カードが1枚以上ある間だけ起動できる（BS40-X01。entryActive が判定）

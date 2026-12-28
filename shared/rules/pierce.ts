@@ -1,10 +1,10 @@
 // 耐性の貫通（S1）。名前で挙げた耐性だけが防げる形と、名前で挙げた耐性だけを貫く形を1つにまとめる
 import type { Keyword } from "../keywords"
 
-export type ArmorName = Extract<Keyword, "armor" | "heavyArmor" | "superArmor" | "superHeavyArmor">
+export type ArmorName = Extract<Keyword, "armor" | "heavyArmor" | "superArmor" | "superHeavyArmor" | "psArmor" | "danmaku">
 
-// 効果名に「装甲」を含む耐性のすべて
-export const ALL_ARMOR_NAMES: ArmorName[] = ["armor", "heavyArmor", "superArmor", "superHeavyArmor"]
+// 効果名に「装甲」を含む耐性のすべて（【弾幕】は「装甲」を含まないため入れない）
+export const ALL_ARMOR_NAMES: ArmorName[] = ["armor", "heavyArmor", "superArmor", "superHeavyArmor", "psArmor"]
 
 // 名前で挙げた耐性だけが防げる（空なら何でも貫く）／名前で挙げた耐性だけを貫く
 export type Pierce = { stoppedOnlyBy: ArmorName[] } | { notStoppedBy: ArmorName[] }

@@ -24,6 +24,7 @@ import { card } from "../cardDb"
 import { minLevelCoresOf } from "./activation"
 import { activeConstraints, braveBpBonusZeroFor, braveConditionIgnored, braveExtraMinCostFor, hasGlobalConstraint, timedBattleContents, timedPlayerRules, trashFrozen } from "./constraints"
 import { tegamotoEffectsBanned } from "./tegamotoBan"
+import { resolveSourceCosts } from "./immunity"
 import { effectiveColorOverride, grantedColorsOf, instanceSymbolCount, instanceSymbolUnits } from "./symbols"
 import { cardSelfImmuneInZone } from "./cardSelfImmunity"
 import { LABELED_KEYWORDS, cardFamilies, cardHasKeywordNameContaining, spiritHasFamily, spiritHasKeyword } from "./keywordState"
@@ -444,14 +445,23 @@ function nexusImmuneToOpponentEffect(board: Board, pid: PlayerId, sourceType: Ca
     return false
 }
 
-// ネクサス自身が「このネクサス以外の効果を受けない」等の immuneToEffects を持つか（effectSources を呼ばず直接見ることで再帰を避ける。F47-19・BS47-096）
-function nexusSelfImmuneTo(nexus: CardInstance, sourceInstanceId: string, byOpponent: boolean): boolean {
+// ネクサス自身が「このネクサス以外の効果を受けない」等の immuneToEffects や【弾幕】を持つか（effectSources を呼ばず直接見ることで再帰を避ける。F47-19・BS47-096・SD52-014・Q1232）
+function nexusSelfImmuneTo(board: Board, nexus: CardInstance, source: CardInstance, byOpponent: boolean): boolean {
     const level = currentLevel(nexus).level
     for (const e of card(nexus.cardId).effects) {
+        if (e.kind === "keyword" && e.keyword === "danmaku" && byOpponent && e.sourceMaxCost !== undefined) {
+            if (!effectActiveAtLevel(e.levels, level)) continue
+            const sourceCosts = resolveSourceCosts(board, undefined, source.instanceId, source.cardId)
+            if (sourceCosts !== undefined && sourceCosts.some((c) => c <= e.sourceMaxCost!)) {
+                noteCoverage(e, "keyword")
+                return true
+            }
+            continue
+        }
         if (e.kind !== "constraint" || e.constraint.type !== "immuneToEffects") continue
         if (!effectActiveAtLevel(e.levels, level)) continue
         const c = e.constraint
-        if (c.exceptSelf && sourceInstanceId === nexus.instanceId) continue
+        if (c.exceptSelf && source.instanceId === nexus.instanceId) continue
         if (c.from === "any" || (c.from === "opponent" && byOpponent)) return true
     }
     return false
@@ -488,7 +498,7 @@ export function nexusEffectsDisabledFor(
             if (effect.phase !== undefined && effect.phase !== board.phase) continue
             if (effect.coresBelowOpponentUnderCards && (!nexus || (nexus.coresOverride ?? nexus.cores) >= battlers(board.players[pid]).reduce((n, b) => n + (b.underCards?.length ?? b.underCount ?? 0), 0))) continue
             if (nexus !== undefined && nexusImmuneToOpponentEffect(board, pid, card(source.cardId).type)) continue
-            if (nexus !== undefined && nexusSelfImmuneTo(nexus, source.instanceId, true)) continue
+            if (nexus !== undefined && nexusSelfImmuneTo(board, nexus, source, true)) continue
             noteCoverage(effect, "nexusEffectsDisabled")
             return true
         }
@@ -508,7 +518,7 @@ export function nexusEffectsDisabledFor(
             if (effect.target !== "bothAll") continue
             if (effect.lentOnly && !isVirtualSource(source)) continue
             if (!effectActiveAtLevel(effect.levels, currentLevel(source).level)) continue
-            if (nexus !== undefined && nexusSelfImmuneTo(nexus, source.instanceId, false)) continue
+            if (nexus !== undefined && nexusSelfImmuneTo(board, nexus, source, false)) continue
             if (effect.targetLevels && (!nexus || !effect.targetLevels.includes(currentLevel(nexus).level))) continue
             if (effect.targetEffectLevels && (!entry || (entry.levels !== null && !entry.levels.some((l) => effect.targetEffectLevels!.includes(l))))) continue
             if (effect.phase !== undefined && effect.phase !== board.phase) continue

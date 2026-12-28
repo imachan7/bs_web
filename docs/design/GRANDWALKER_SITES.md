@@ -73,7 +73,7 @@
 | `server/src/logic/actions/control.ts` | 3 |
 | `server/src/logic/actions/cores.ts` | 6 |
 | `server/src/logic/actions/declare.ts` | 2 |
-| `server/src/logic/actions/destroy.ts` | 17 |
+| `server/src/logic/actions/destroy.ts` | 16 |
 | `server/src/logic/actions/exhaustRefresh.ts` | 2 |
 | `server/src/logic/actions/filter.ts` | 1 |
 | `server/src/logic/actions/grant.ts` | 7 |

@@ -80,7 +80,9 @@ export function doActivateAbility(
         const checked = swapWithHandCheck(state, pid, inst, effectId)
         if (typeof checked === "string") return checked
         log(state, `${player.name}の${getCard(inst.cardId).name}の効果を発動した。`)
-        const result = doSwapWithHand(state, pid, inst, checked.effect, checked.handIndices)
+        const result = doSwapWithHand(state, pid, inst, checked.effect, checked.handIndices, (act, targetInst, sourceCardId) => {
+            resolveAction(state, pid, targetInst, act, undefined, getCard(sourceCardId).colors, "spirit", undefined, undefined, sourceCardId, undefined, undefined, targetInst.instanceId)
+        })
         if (result !== null && result !== "asked") {
             resolveAction(state, pid, result.inst, result.then, undefined, getCard(result.sourceCardId).colors, "spirit", undefined, undefined, result.sourceCardId, undefined, undefined, result.inst.instanceId)
         }
@@ -298,16 +300,16 @@ export function executeActivatedEffect(
     if (effect.oncePerAttackStep === true) {
         ;(inst.triggeredUsedAttackStep ??= {})[effect.id] = state.attackStepSeq ?? 0
     }
-    // ゲーム中に1回しか使えない（プレイヤー・カード名ごと。【転神】等）
-    if (effect.oncePerGameByName === true) {
-        const list = player.usedOncePerGameNames ?? (player.usedOncePerGameNames = [])
-        const name = getCard(inst.cardId).name
-        if (!list.includes(name)) list.push(name)
-    }
     // ゲーム中に1回しか使えないキーワード能力（プレイヤーごと。【EXドライブ】Q18059・Q18060）
     if (effect.oncePerGameByKeyword !== undefined) {
         const list = player.usedOncePerGameKeywords ?? (player.usedOncePerGameKeywords = [])
         if (!list.includes(effect.oncePerGameByKeyword)) list.push(effect.oncePerGameByKeyword)
+    }
+    // ゲーム中に1回しか使えない同名能力（プレイヤー・カード名ごと。SD54-014・Q24275）
+    if (effect.oncePerGameByName === true) {
+        const name = getCard(inst.cardId).name
+        const list = player.usedOncePerGameNames ?? (player.usedOncePerGameNames = [])
+        if (!list.includes(name)) list.push(name)
     }
     noteCoverage(effect, "activated")
 
