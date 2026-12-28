@@ -430,6 +430,7 @@
           "type": "placeCores",
           "from": "trash",
           "to": "spirit",
+          "spread": true,
           "count": 3,
           "excludeSoulCore": true
         }
