@@ -48,7 +48,8 @@
           "actions": [
             {
               "type": "revealOpen",
-              "count": 2
+              "count": 2,
+              "upTo": true
             },
             {
               "type": "moveCards",

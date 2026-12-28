@@ -337,7 +337,8 @@
           "destKind": "spirit",
           "filter": {
             "family": "星麗"
-          }
+          },
+          "optional": true
         }
       }
     ]

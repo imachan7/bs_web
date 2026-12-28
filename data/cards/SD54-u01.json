@@ -163,7 +163,8 @@
           "actions": [
             {
               "type": "revealOpen",
-              "count": 3
+              "count": 3,
+              "upTo": true
             },
             {
               "type": "moveCards",
@@ -570,7 +571,8 @@
           "actions": [
             {
               "type": "revealOpen",
-              "count": 2
+              "count": 2,
+              "upTo": true
             },
             {
               "type": "moveCards",
