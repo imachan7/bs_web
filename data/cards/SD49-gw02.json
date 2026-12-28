@@ -1,0 +1,589 @@
+[
+  {
+    "cardId": "SD49-006",
+    "name": "サジットノヴァアロー",
+    "type": "magic",
+    "colors": [
+      "red"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "red",
+      "god"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "このカードは系統：「光導」を持つ。\nフラッシュ：\nBP合計12000まで相手のスピリット/アルティメットを好きなだけ破壊する。\n系統：「光導」を持つ自分の創界神ネクサスがあるとき、この効果で破壊したスピリット/アルティメット1体につき、自分はデッキから1枚ドローする。",
+    "effects": [
+      {
+        "id": "SD49-006-e1",
+        "kind": "familyGrant",
+        "levels": null,
+        "target": "self",
+        "alsoOutsideField": true,
+        "family": "光導"
+      },
+      {
+        "id": "SD49-006-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": "any",
+              "budget": {
+                "by": "bp",
+                "amount": 12000
+              },
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": {
+                  "grandwalkers": {
+                    "side": "own",
+                    "family": "光導"
+                  }
+                },
+                "atLeast": 1
+              },
+              "then": {
+                "type": "draw",
+                "count": 1,
+                "countCounter": "lastDestroyedCount"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD49-007",
+    "name": "キャンサーシェル",
+    "type": "magic",
+    "colors": [
+      "white"
+    ],
+    "cost": 4,
+    "reduction": [
+      "white",
+      "white",
+      "god"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "このカードは系統：「光導」を持つ。\nメイン：\n自分のデッキを上から2枚オープンする。\nその中の系統：「光導」を持つカード1枚を手札に加える。\n残ったカードは破棄する。\nフラッシュ：\nBP12000以下の相手のスピリット/アルティメット1体を手札に戻す。\nまたは、系統：「光導」を持つ自分の創界神ネクサス1つのコア4個をボイドに置くことで、このバトルが終了したとき、アタックステップを終了する。",
+    "effects": [
+      {
+        "id": "SD49-007-e1",
+        "kind": "familyGrant",
+        "levels": null,
+        "target": "self",
+        "alsoOutsideField": true,
+        "family": "光導"
+      },
+      {
+        "id": "SD49-007-e2",
+        "kind": "magic",
+        "timing": "main",
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 2
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "hand",
+              "count": 1,
+              "pick": {
+                "family": "光導"
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "trash",
+              "count": "all"
+            }
+          ]
+        }
+      },
+      {
+        "id": "SD49-007-e3",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "chooseActionMode",
+          "viableOnly": true,
+          "modes": [
+            {
+              "label": "BP12000以下の相手のスピリット/アルティメット1体を手札に戻す",
+              "actions": [
+                {
+                  "type": "return",
+                  "to": "hand",
+                  "count": 1,
+                  "filter": {
+                    "kinds": [
+                      "spirit",
+                      "ultimate"
+                    ],
+                    "maxBp": 12000
+                  }
+                }
+              ]
+            },
+            {
+              "label": "光導の創界神1つのコア4個をボイドに置き、バトル終了時にアタックステップを終了する",
+              "actions": [
+                {
+                  "type": "pay",
+                  "cost": {
+                    "type": "takeGrandwalkerCores",
+                    "pick": {
+                      "side": "own",
+                      "family": "光導"
+                    },
+                    "to": "void",
+                    "count": 4,
+                    "share": "one"
+                  },
+                  "then": {
+                    "type": "endAttackStepAfterBattle"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD49-CP01",
+    "name": "モルゲザウルスX",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "god"
+    ],
+    "family": [
+      "界渡",
+      "地竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C,CP",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\nこのスピリットをBP+5000する。\nLv2･Lv3\n自分のカード名：「創界神ダン」がある間、このスピリットは、相手のスピリット/アルティメット/ネクサスの効果を受けない。",
+    "effects": [
+      {
+        "id": "SD49-CP01-e1",
+        "kind": "aura",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "self",
+          "heading": "attack",
+          "amount": 5000
+        }
+      },
+      {
+        "id": "SD49-CP01-e2",
+        "kind": "constraint",
+        "levels": [
+          2,
+          3
+        ],
+        "condition": {
+          "grandwalkers": {
+            "side": "own",
+            "name": "創界神ダン"
+          }
+        },
+        "constraint": {
+          "type": "immuneToEffects",
+          "from": "opponent",
+          "against": [
+            "spirit",
+            "ultimate",
+            "nexus"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD49-X01",
+    "name": "月紅龍ストライク・ジークヴルム・サジッタ",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "red",
+      "white",
+      "white",
+      "god"
+    ],
+    "family": [
+      "化神",
+      "光導",
+      "神星"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『お互いのアタックステップ』\n自分か相手のライフが減ったとき、自分はデッキから1枚ドローする。\n【界放：1】\nLv1･Lv2･Lv3『このスピリットのアタック時』\nこのスピリットは、相手のスピリット/ネクサスの効果を受けない。\nさらに、自分の創界神ネクサスのコア1個をこのスピリットに置くことで、BP12000以下の相手のスピリット/アルティメット1体を破壊する。\nLv2･Lv3『このスピリットのアタック時』\nこのスピリットが相手のスピリット/アルティメットを破壊したとき、相手のライフのコア1個をリザーブに置く。",
+    "effects": [
+      {
+        "id": "SD49-X01-e1a",
+        "kind": "fieldEvent",
+        "event": "ownLifeLost",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "phase": "attack",
+        "action": {
+          "type": "draw",
+          "count": 1
+        }
+      },
+      {
+        "id": "SD49-X01-e1b",
+        "kind": "fieldEvent",
+        "event": "opponentLifeLost",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "phase": "attack",
+        "action": {
+          "type": "draw",
+          "count": 1
+        }
+      },
+      {
+        "id": "SD49-X01-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "keyword": "kaihou",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "timedEffect",
+              "duration": "battle",
+              "target": "self",
+              "content": [
+                {
+                  "type": "immune",
+                  "against": [
+                    "spirit",
+                    "nexus"
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "pay",
+              "confirmAtResolve": true,
+              "cost": {
+                "type": "takeGrandwalkerCores",
+                "pick": {
+                  "side": "own"
+                },
+                "to": "self",
+                "count": 1,
+                "share": "spread"
+              },
+              "then": {
+                "type": "destroy",
+                "count": 1,
+                "filter": {
+                  "kinds": [
+                    "spirit",
+                    "ultimate"
+                  ],
+                  "maxBp": 12000
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "SD49-X01-e3",
+        "kind": "triggered",
+        "trigger": "onBattleWin",
+        "heading": "attack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "condition": {
+          "battleOpponentMatches": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        },
+        "action": {
+          "type": "lifeCrush",
+          "dest": "reserve",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD49-X02",
+    "name": "天蠍機動スコルビウム",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 8,
+    "reduction": [
+      "god",
+      "god",
+      "god"
+    ],
+    "family": [
+      "化神",
+      "光導",
+      "武装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 11000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 14000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "このカードの軽減シンボルは赤/紫/緑/白/黄/青としても扱う。\n自分の創界神ネクサス1つにコアが5個以上置かれている間、セットしているこのカードは相手の効果を受けない。\n【バースト：相手のスピリット/アルティメットのアタック後】\n相手の創界神ネクサス1つのコアすべてをボイドに置く。\nこの効果発揮後、このカードをコストを支払わずに召喚する。\nLv2･Lv3『このスピリットのアタック/ブロック時』\nターンに1回、このスピリットをBP+5000し、このスピリットは回復する。",
+    "effects": [
+      {
+        "id": "SD49-X02-e1",
+        "kind": "reductionAlsoColor",
+        "levels": null,
+        "scope": "self",
+        "colors": [
+          "red",
+          "purple",
+          "green",
+          "white",
+          "yellow",
+          "blue"
+        ]
+      },
+      {
+        "id": "SD49-X02-e2",
+        "kind": "burstSetImmunity",
+        "from": "opponent",
+        "grandwalkers": {
+          "side": "own",
+          "minCores": 5
+        }
+      },
+      {
+        "id": "SD49-X02-e3",
+        "kind": "burst",
+        "event": "anySpiritAttacked",
+        "subjectSide": "opponent",
+        "subjectKinds": [
+          "spirit",
+          "ultimate"
+        ],
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "takeGrandwalkerCores",
+              "pick": {
+                "side": "opponent"
+              },
+              "to": "void",
+              "count": "all",
+              "share": "one"
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "summon",
+              "from": "burst"
+            }
+          ]
+        }
+      },
+      {
+        "id": "SD49-X02-e4",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "oncePerTurn": "SD49-X02-e3",
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "timedEffect",
+                "duration": "battle",
+                "target": "self",
+                "content": [
+                  {
+                    "type": "bp",
+                    "amount": 5000
+                  }
+                ]
+              },
+              {
+                "type": "refresh",
+                "target": "self"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "SD49-X02-e5",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "eventTarget": "ignore",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "oncePerTurn": "SD49-X02-e3",
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "timedEffect",
+                "duration": "battle",
+                "target": "self",
+                "content": [
+                  {
+                    "type": "bp",
+                    "amount": 5000
+                  }
+                ]
+              },
+              {
+                "type": "refresh",
+                "target": "self"
+              }
+            ]
+          }
+        }
+      }
+    ]
+  }
+]

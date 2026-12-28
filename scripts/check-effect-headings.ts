@@ -27,6 +27,7 @@ const VERIFIED: Record<string, Heading | null> = {
     "SJ18-01-e4": "attack", // Lv2･Lv3『このスピリットのアタック時』の onBattleEnd。本文は「ブロックされたバトルの終了時」で triggersOf の「バトル終了時」に当たらないため読んで登録
     "SJ18-08-e4": "attack", // Lv2･Lv3『このスピリットのアタック時』の onBattleEnd。本文は「ブロックされたバトルの終了時」で triggersOf の「バトル終了時」に当たらないため読んで登録
     "SD52-X01-e3": "attack", // Lv2･Lv3『このスピリットのアタック時』の onBlocked。本文は「ブロックした相手のスピリットをデッキの下に戻す。その後、ターンに1回、このスピリットは回復できる」で triggersOf の「ブロックされたとき」に当たらないため読んで登録
+    "SD49-X01-e3": "attack", // Lv2･Lv3『このスピリットのアタック時』の onBattleWin。本文は「相手のスピリット/アルティメットを破壊したとき」で triggersOf の「BPを比べ…破壊したとき」に当たらないため読んで登録
     "SD53-X01-e2b": "attack", // Lv1･Lv2･Lv3【トランザム】『このスピリットのアタック時』の「この効果はアタック終了時にも発揮できる」（onBattleEnd）。本文に「バトル終了時」が無いため読んで登録
 }
 
