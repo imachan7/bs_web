@@ -2045,21 +2045,40 @@ function checkInnerDiscriminators(c: CardData, add: (cardId: string, message: st
             // keywordSummonPayRewrite（BSC33-052-1・CB07-048）：keywords は無償召喚の経路を持つ
             // onstage／friend／shinka／choshinka だけ（それ以外は読み手が無く無言で不発になる）、
             // pay は有償の EffectPay（"free" への書き換えは意味が無い）
-            // coresProtected の onlyOpponentOfSource／armorChecked（BSC32-003）：片方だけでは
-            // 意味が変わるので、両方そろい、side:"both"・filter.rested・exceptSoulCore と組む形だけ許す
-            if (constraint["type"] === "coresProtected" && (constraint["onlyOpponentOfSource"] !== undefined || constraint["armorChecked"] !== undefined)) {
+            // coresProtected の onlyOpponentOfSource／armorChecked／includeNexuses：
+            // 判別共用体の2枝（BSC32-003 と BSC35-020）以外の組み合わせを弾く
+            if (constraint["type"] === "coresProtected" && (constraint["onlyOpponentOfSource"] !== undefined || constraint["armorChecked"] !== undefined || constraint["includeNexuses"] !== undefined)) {
                 const filter = constraint["filter"] as Record<string, unknown> | undefined
-                if (
-                    constraint["onlyOpponentOfSource"] !== true ||
-                    constraint["armorChecked"] !== true ||
-                    constraint["side"] !== "both" ||
-                    constraint["exceptSoulCore"] !== true ||
-                    filter?.["rested"] !== true ||
-                    constraint["battle"] !== undefined ||
-                    constraint["by"] !== undefined ||
-                    constraint["leaveAtLeast"] !== undefined
-                ) {
-                    add(c.cardId, `${effectId} の coresProtected.onlyOpponentOfSource／armorChecked は両方 true で、side:"both"・filter.rested:true・exceptSoulCore:true と組み、battle／by／leaveAtLeast は書けない`)
+                const isBsc32Shape =
+                    constraint["onlyOpponentOfSource"] === true &&
+                    constraint["armorChecked"] === true &&
+                    constraint["includeNexuses"] === undefined &&
+                    constraint["side"] === "both" &&
+                    constraint["exceptSoulCore"] === true &&
+                    filter?.["rested"] === true &&
+                    constraint["battle"] === undefined &&
+                    constraint["by"] === undefined &&
+                    constraint["leaveAtLeast"] === undefined
+                const isBsc35Shape =
+                    constraint["includeNexuses"] === true &&
+                    constraint["armorChecked"] === true &&
+                    constraint["onlyOpponentOfSource"] === undefined &&
+                    constraint["side"] === "both" &&
+                    constraint["exceptSoulCore"] === true &&
+                    filter === undefined &&
+                    constraint["battle"] === undefined &&
+                    constraint["by"] === undefined &&
+                    constraint["leaveAtLeast"] === undefined
+                if (!isBsc32Shape && !isBsc35Shape) {
+                    add(c.cardId, `${effectId} の coresProtected（armorChecked／onlyOpponentOfSource／includeNexuses）の軸の組み合わせが不正`)
+                }
+            }
+            if (constraint["type"] === "refreshTrashCoreReturnMinus") {
+                if (constraint["side"] !== "opponent" && constraint["side"] !== "both") {
+                    add(c.cardId, `${effectId} の refreshTrashCoreReturnMinus.side は "opponent" | "both" が必須`)
+                }
+                if (typeof constraint["maxPerSource"] !== "number" || !Number.isInteger(constraint["maxPerSource"]) || (constraint["maxPerSource"] as number) < 1) {
+                    add(c.cardId, `${effectId} の refreshTrashCoreReturnMinus.maxPerSource は1以上の整数が必須`)
                 }
             }
             if (constraint["type"] === "keywordSummonPayRewrite") {
