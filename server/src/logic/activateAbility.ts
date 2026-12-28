@@ -80,7 +80,9 @@ export function doActivateAbility(
         const checked = swapWithHandCheck(state, pid, inst, effectId)
         if (typeof checked === "string") return checked
         log(state, `${player.name}の${getCard(inst.cardId).name}の効果を発動した。`)
-        const result = doSwapWithHand(state, pid, inst, checked.effect, checked.handIndices)
+        const result = doSwapWithHand(state, pid, inst, checked.effect, checked.handIndices, (act, targetInst, sourceCardId) => {
+            resolveAction(state, pid, targetInst, act, undefined, getCard(sourceCardId).colors, "spirit", undefined, undefined, sourceCardId, undefined, undefined, targetInst.instanceId)
+        })
         if (result !== null && result !== "asked") {
             resolveAction(state, pid, result.inst, result.then, undefined, getCard(result.sourceCardId).colors, "spirit", undefined, undefined, result.sourceCardId, undefined, undefined, result.inst.instanceId)
         }
