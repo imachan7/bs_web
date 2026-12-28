@@ -11,7 +11,7 @@ import type { Board } from "../board"
 import { card } from "../cardDb"
 import { attackStepUnavailable } from "./attackStepGate"
 import { isEndStepLocked } from "./endStepLock"
-import { checkAuraCondition, countSpiritsWeighted, effectiveBp } from "./bp"
+import { checkAuraCondition, countAuraCounter, countSpiritsWeighted, effectiveBp } from "./bp"
 import { hostsForWhileCombined } from "./imajin"
 import { braveKindRules } from "./braveKind"
 import { hasFamilyOtherThan, matchesFamilyFilter, spiritHasFamily, spiritHasKeyword } from "./keywordState"
@@ -661,6 +661,31 @@ export function refreshTrashCoreReturnBlocked(board: Board, pid: PlayerId): bool
         }
     }
     return false
+}
+
+// F3435-18（BSC35-027）：リフレッシュステップの手順でトラッシュのコアをリザーブに戻せない個数の合計。
+// 発生源ごとに maxPerSource を上限として数え、複数あれば合計する（Q12386）。効果による戻しは止めない（Q12385）
+export function refreshTrashCoreReturnMinusFor(board: Board, pid: PlayerId): number {
+    let total = 0
+    for (const sourcePid of ["p1", "p2"] as PlayerId[]) {
+        for (const source of effectSources(board, sourcePid)) {
+            const level = currentLevel(source).level
+            for (const effect of card(source.cardId).effects) {
+                if (effect.kind !== "globalConstraint" || effect.constraint.type !== "refreshTrashCoreReturnMinus") continue
+                if (!entryActive(board, sourcePid, source, effect, level)) continue
+                if (effect.constraint.side !== "both" && sourcePid === pid) continue
+                if (effect.phase !== undefined && effect.phase !== board.phase) continue
+                if (effect.turn === "own" && board.turnPlayer !== sourcePid) continue
+                if (effect.turn === "opponent" && board.turnPlayer === sourcePid) continue
+                if (effect.condition !== undefined && !checkAuraCondition(board, sourcePid, effect.condition, source, card(source.cardId).type)) continue
+                noteCoverage(effect, "globalConstraint")
+                // Q12382：「スピリット1体につき」の効果では2体数え（spiritCountWeight）を使わないため countingSourceType を渡さない
+                const raw = countAuraCounter(board, sourcePid, effect.constraint.counter, source)
+                total += Math.max(0, Math.min(effect.constraint.maxPerSource, raw))
+            }
+        }
+    }
+    return total
 }
 
 // フィールド全体制約 costCantAct（両陣営）：コストがmaxCost以下（またはcostsに完全一致）のスピリットは
@@ -1393,9 +1418,9 @@ export function handCardBanned(board: Board, pid: PlayerId, cardId: string): str
     return null
 }
 
-// 手元のカードを使用できず、効果も発揮されない制約（G45-32・BS45-X03・Q7426）に掛かるか。
+// 手元のカードの効果が発揮されない制約（G45-32・BS45-X03・Q7426。手元のシンボル扱い・手元常時効果も止める）に掛かるか。
 // カード自身の手元耐性・場の手元耐性（tegamotoImmuneForPid）は tegamotoImmuneFor で一括判定する
-export function tegamotoCardsBanned(board: Board, pid: PlayerId, cardId?: string, faceDown = false): string | null {
+export function tegamotoEffectsBanned(board: Board, pid: PlayerId, cardId?: string, faceDown = false): string | null {
     for (const { rule, ownerPid } of timedPlayerRulesWithOwner(board, pid)) {
         if (rule.type !== "cantUseTegamotoCardsForPid") continue
         if (faceDown) {
@@ -1403,6 +1428,18 @@ export function tegamotoCardsBanned(board: Board, pid: PlayerId, cardId?: string
         } else if (cardId !== undefined) {
             if (tegamotoImmuneFor(board, pid, ownerPid, { kind: "card", cardId, faceDown: false })) continue
         }
+        return "効果により、手元のカードは使えません"
+    }
+    return null
+}
+
+// 手元のカードを使用できない制約（cantUseTegamotoCardsForPid・battleLockWhileBattling の lock:"handAndTegamoto"）に掛かるか。
+// cardId が渡されたときは、そのカード自身の手元耐性（cardSelfImmunity zones:["tegamoto"]）を尊重する（裏向きの手元は cardId なし・faceDown で呼ぶ）。
+// 手元のカードを使う入口（召喚・マジック・手元で発揮する効果・《煌臨》・裏向きの手元・画面のボタン一覧）はすべてここを呼ぶ（F3435-23・Q12441）
+export function tegamotoCardsBanned(board: Board, pid: PlayerId, cardId?: string, faceDown = false): string | null {
+    const effectBan = tegamotoEffectsBanned(board, pid, cardId, faceDown)
+    if (effectBan !== null) return effectBan
+    if (battleLockedByConstraint(board, pid, "tegamotoCards", cardId, false)) {
         return "効果により、手元のカードは使えません"
     }
     return null
@@ -1470,7 +1507,7 @@ export function timedBattleContents(board: Board): TimedContent[] {
 
 // globalConstraint "battleLockWhileBattling"：holderPid が lock を封じられているか。発生源（合体中のブレイヴはホスト）が
 // 現在のバトルの role である間だけ。見る側は発生源の持ち主の相手（holderPid の相手側の発生源を走査する）
-export function battleLockedByConstraint(board: Board, holderPid: PlayerId, lock: "burst" | "magic" | "flash" | "handCards" | "accel" | "magicOrAccel", cardId?: string, fromHand = false): boolean {
+export function battleLockedByConstraint(board: Board, holderPid: PlayerId, lock: "burst" | "magic" | "flash" | "handCards" | "tegamotoCards" | "handAndTegamoto" | "accel" | "magicOrAccel", cardId?: string, fromHand = false): boolean {
     if (!board.battle) return false
     const opp: PlayerId = holderPid === "p1" ? "p2" : "p1"
     for (const source of effectSources(board, opp)) {
@@ -1478,9 +1515,14 @@ export function battleLockedByConstraint(board: Board, holderPid: PlayerId, lock
         for (const effect of card(source.cardId).effects) {
             if (effect.kind !== "globalConstraint" || effect.constraint.type !== "battleLockWhileBattling") continue
             const c = effect.constraint
-            if (c.lock !== lock && !(c.lock === "magicOrAccel" && (lock === "magic" || lock === "accel"))) continue
+            const lockMatches =
+                c.lock === lock ||
+                (c.lock === "magicOrAccel" && (lock === "magic" || lock === "accel")) ||
+                (c.lock === "handAndTegamoto" && (lock === "handCards" || lock === "tegamotoCards"))
+            if (!lockMatches) continue
             if (c.fromHandOnly && !fromHand) continue // 手札にあるカードの使用だけを止める（BS39-047-2。手元・トラッシュからは使える）
             if (handIgnoresBan(board, holderPid, fromHand, opp, card(source.cardId).type, cardId)) continue
+            if ((lock === "tegamotoCards" || (lock === "handAndTegamoto" && !fromHand)) && cardId !== undefined && cardSelfImmuneInZone(board, holderPid, cardId, "tegamoto", opp)) continue
             if (c.colors !== undefined && (cardId === undefined || !card(cardId).colors.some((col) => c.colors!.includes(col)))) continue
             if (c.uTriggerHitting !== undefined) {
                 if (!uTriggerHittingNow(board, opp, c.uTriggerHitting) || !entryActive(board, opp, source, effect, level)) continue

@@ -284,8 +284,10 @@ function buildSummonOption(
             ? null
             : (checkMainTimingError(board, pid) ?? "召喚できるタイミングではありません")
     const serverDenial = board.handUseDenials?.[handUseDenialKey(zone, index, { kind: "summon", mode, ...(optionalCost !== undefined ? { optionalCost } : {}), ...(payAllCost !== undefined ? { payAllCost } : {}) })] ?? null
+    const zoneBanDenial = isFaceDown ? tegamotoCardsBanned(board, pid, undefined, true) : zone === "tegamoto" ? tegamotoCardsBanned(board, pid, cardId) : null
     const denial =
         pendingDenial ??
+        zoneBanDenial ??
         onlyUsableDenial(board, pid, cardId) ??
         cantSummonByCostDenial(board, pid, m, "hand", optionalCost !== undefined ? currentSummonCost(board, pid, m, "hand", optionalCost) : undefined) ??
         timingDenial ??
@@ -819,7 +821,7 @@ export function tegamotoFaceDownUsageOptions(
         options.push(buildSummonOption(board, pid, tegamotoIndex, m, "tegamotoFaceDown", fieldCores, ctx, NO_HAND_SUMMON_EXTRAS))
     }
 
-    // 2. マジックカードの使用のみ（Q655：magicAs スピリットはマジックとして使用できない）
+    // 2. マジックカードの使用のみ（Q655：magicAs スピリットはマジックとして使用できない。裏向きなので手元耐性は働かない Q653）
     if (m.type === "magic") {
         options.push(
             ...buildMagicOptions(board, pid, tegamotoIndex, m, "tegamotoFaceDown", fieldCores, pendingDenial, tegamotoCardsBanned(board, pid, undefined, true)),

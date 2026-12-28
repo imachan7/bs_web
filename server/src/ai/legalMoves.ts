@@ -305,15 +305,16 @@ function payLevels(
 }
 
 // F12（BS33-019-1）：コストが最も下がる破棄枚数（同じ最小コストなら最小枚数）を返す
-function bestMillDeckCount(state: GameState, pid: PlayerId, card: CardData): number | undefined {
-    const spec = selfMillDeckSpec(state, pid, card)
+function bestMillDeckCount(state: GameState, pid: PlayerId, card: CardData, zone: "hand" | "tegamoto" = "hand"): number | undefined {
+    const spec = selfMillDeckSpec(state, pid, card, false, zone)
     if (!spec) return undefined
+    const costOrigin = zone === "tegamoto" ? "tegamoto" : undefined
     const maxMill = Math.min(spec.maxCount, state.players[pid].deck.length)
     let bestCount = 0
-    let bestCost = effectiveCost(state, pid, card)
+    let bestCost = effectiveCost(state, pid, card, false, [], false, true, false, costOrigin)
     for (let m = 1; m <= maxMill; m++) {
         if (cantSummonByCostDenial(state, pid, card, "hand", currentSummonCost(state, pid, card, "hand") + m * spec.per) !== null) continue
-        const c = effectiveCost(state, pid, card, false, [], false, true, false, undefined, undefined, false, false, m)
+        const c = effectiveCost(state, pid, card, false, [], false, true, false, costOrigin, undefined, false, false, m)
         if (c < bestCost) {
             bestCost = c
             bestCount = m
@@ -373,25 +374,32 @@ function optionalPreludeTargetSets(state: GameState, pid: PlayerId, cardId: stri
     return sets
 }
 
-// 手札からのカード使用（召喚・配置・マジック）。メインとフラッシュの両方から呼ぶ。
-// 召喚と配置は、払える最大レベルと（召喚は）最低レベルだけを候補にする（全レベルを混ぜても評価が薄まるだけのため）
-function handMoves(state: GameState, pid: PlayerId): AiMove[] {
-    const moves: AiMove[] = []
+// 手札／手元のスピリット・アルティメット・ブレイヴの召喚手を列挙する（handMoves から手札と手元の両方で呼ぶ）
+function summonMovesForCard(state: GameState, pid: PlayerId, zone: "hand" | "tegamoto", index: number, moves: AiMove[]): void {
     const player = state.players[pid]
-    player.hand.forEach((cardId, handIndex) => {
-        const card = getCard(cardId)
-        // 召喚の方式（#1756）：フラッシュでは使える方式を明示する。メインは通常召喚のみ列挙する
-        const mode = state.isFlashTiming ? summonModesFor(state, pid, cardId).find((d) => d.mode.kind !== "normal")?.mode : undefined
-        const levelsDesc = card.type === "magic" ? [] : card.levels.map((l) => l.level).sort((a, b) => b - a)
+    const isTegamoto = zone === "tegamoto"
+    const cardId = isTegamoto ? player.tegamoto[index] : player.hand[index]
+    if (cardId === undefined) return
+    const card = getCard(cardId)
+    if (card.type !== "spirit" && card.type !== "ultimate" && card.type !== "brave") return
+    // 召喚の方式（#1756）：フラッシュでは使える方式を明示する。メインは通常召喚のみ列挙する
+    const mode = state.isFlashTiming ? summonModesFor(state, pid, cardId, zone).find((d) => d.mode.kind !== "normal")?.mode : undefined
+    const levelsDesc = card.levels.map((l) => l.level).sort((a, b) => b - a)
+    // validateSummon は手元の召喚も「手札末尾へ一時的に写した添字 + fromTegamoto: true」で検証する（tegamotoSummon.ts と同じ形）
+    if (isTegamoto) player.hand.push(cardId)
+    const checkIndex = isTegamoto ? player.hand.length - 1 : index
+    const fromTegamotoArg = isTegamoto ? true : undefined
+    const tegamotoField = isTegamoto ? { fromTegamoto: true as const } : {}
+    try {
         if (card.type === "spirit" || card.type === "ultimate") {
-            const millDeckCount = bestMillDeckCount(state, pid, card)
-            const needSoulForCond = card.type === "ultimate" && summonConditionIgnoreNeedsSoulCore(state, pid, card, "hand", true)
+            const millDeckCount = bestMillDeckCount(state, pid, card, zone)
+            const needSoulForCond = card.type === "ultimate" && summonConditionIgnoreNeedsSoulCore(state, pid, card, zone, true)
             const soulAsTwo = hasSummonSoulCoreAsTwo(state, pid, card)
             const paySoulRes = (needSoulForCond || soulAsTwo) && soulCoreInReserve(player) ? (true as const) : undefined
             const basePrelude = mandatoryPreludeTargets(state, pid, cardId)
             let chosenPrelude: SummonPreludeTarget[] | undefined = basePrelude.length > 0 ? basePrelude : undefined
             const makeCheck = (pt: SummonPreludeTarget[] | undefined) => (lv: number, ps?: PaySource[]) =>
-                validateSummon(state, pid, handIndex, ps, lv, undefined, undefined, undefined, undefined, undefined, undefined, paySoulRes, undefined, undefined, undefined, undefined, undefined, undefined, millDeckCount, undefined, undefined, mode, pt)
+                validateSummon(state, pid, checkIndex, ps, lv, undefined, undefined, undefined, undefined, undefined, undefined, paySoulRes, undefined, undefined, undefined, undefined, fromTegamotoArg, undefined, millDeckCount, undefined, undefined, mode, pt)
             let checkSummon = makeCheck(chosenPrelude)
             let summonOpts = payLevels(state, pid, levelsDesc, true, checkSummon)
             // 漂精を破壊しなくても払えるなら破壊しない。払えない場合のみ最小限の破壊を試す
@@ -426,48 +434,64 @@ function handMoves(state: GameState, pid: PlayerId): AiMove[] {
             }
             for (const o of summonOpts) {
                 moves.push({
-                    action: { type: "summon", handIndex, level: o.level, ...(mode ? { mode } : {}), ...(o.paySources ? { paySources: o.paySources } : {}), ...(paySoulRes ? { paySoulCoreFromReserve: true as const } : {}), ...(millDeckCount ? { millDeckCount } : {}), ...(chosenPrelude ? { preludeTargets: chosenPrelude } : {}) },
+                    action: { type: "summon", handIndex: index, ...tegamotoField, level: o.level, ...(mode ? { mode } : {}), ...(o.paySources ? { paySources: o.paySources } : {}), ...(paySoulRes ? { paySoulCoreFromReserve: true as const } : {}), ...(millDeckCount ? { millDeckCount } : {}), ...(chosenPrelude ? { preludeTargets: chosenPrelude } : {}) },
                     reason: `${card.name}をLv${o.level}で召喚`,
-                    ...(o.added ? { added: true as const } : {}),
+                    ...(o.added || isTegamoto ? { added: true as const } : {}),
                 })
             }
-            // F47-33：「payコストで召喚コストすべてを支払う」通常召喚（ほかのコスト変更とは重ねない）
-            if (mode === undefined) {
+            // F47-33：「payコストで召喚コストすべてを支払う」通常召喚（手札のみ。tegamotoUsageOptions と揃える）
+            if (!isTegamoto && mode === undefined) {
                 for (const opt of summonCostAllOptions(state, pid, card)) {
                     const check = (lv: number, ps?: PaySource[]) =>
-                        validateSummon(state, pid, handIndex, ps, lv, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, opt.pay)
+                        validateSummon(state, pid, checkIndex, ps, lv, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, opt.pay)
                     for (const o of payLevels(state, pid, levelsDesc, true, check)) {
                         moves.push({
-                            action: { type: "summon", handIndex, level: o.level, ...(o.paySources ? { paySources: o.paySources } : {}), payAllCost: opt.pay },
+                            action: { type: "summon", handIndex: index, level: o.level, ...(o.paySources ? { paySources: o.paySources } : {}), payAllCost: opt.pay },
                             reason: `${card.name}を${opt.pay}コストで召喚コストすべてを支払ってLv${o.level}で召喚`,
                             ...(o.added ? { added: true as const } : {}),
                         })
                     }
                 }
             }
-        } else if (card.type === "brave") {
-            const millDeckCount = bestMillDeckCount(state, pid, card)
+        } else {
+            const millDeckCount = bestMillDeckCount(state, pid, card, zone)
             const basePrelude = mandatoryPreludeTargets(state, pid, cardId)
             const pt = basePrelude.length > 0 ? basePrelude : undefined
             // ブレイヴは「スピリットとして単体で出す」手と「自分のスピリットに合体させて出す」手（ダイレクトブレイヴ）がある。
-            for (const o of payLevels(state, pid, levelsDesc, true, (lv, ps) => validateSummon(state, pid, handIndex, ps, lv, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, millDeckCount, undefined, undefined, mode, pt))) {
+            for (const o of payLevels(state, pid, levelsDesc, true, (lv, ps) => validateSummon(state, pid, checkIndex, ps, lv, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, fromTegamotoArg, undefined, millDeckCount, undefined, undefined, mode, pt))) {
                 moves.push({
-                    action: { type: "summon", handIndex, level: o.level, ...(mode ? { mode } : {}), ...(o.paySources ? { paySources: o.paySources } : {}), ...(millDeckCount ? { millDeckCount } : {}), ...(pt ? { preludeTargets: pt } : {}) },
+                    action: { type: "summon", handIndex: index, ...tegamotoField, level: o.level, ...(mode ? { mode } : {}), ...(o.paySources ? { paySources: o.paySources } : {}), ...(millDeckCount ? { millDeckCount } : {}), ...(pt ? { preludeTargets: pt } : {}) },
                     reason: `${card.name}をLv${o.level}で召喚`,
-                    ...(o.added ? { added: true as const } : {}),
+                    ...(o.added || isTegamoto ? { added: true as const } : {}),
                 })
             }
-            for (const hostId of braveCombineCandidates(state, pid, cardId)) {
+            for (const hostId of braveCombineCandidates(state, pid, cardId, { fromHand: !isTegamoto })) {
                 const hostName = getCard(battlers(player).find((sp) => sp.instanceId === hostId)!.cardId).name
-                for (const o of payLevels(state, pid, levelsDesc, false, (lv, ps) => validateSummon(state, pid, handIndex, ps, lv, undefined, undefined, hostId, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, millDeckCount, undefined, undefined, mode, pt))) {
+                for (const o of payLevels(state, pid, levelsDesc, false, (lv, ps) => validateSummon(state, pid, checkIndex, ps, lv, undefined, undefined, hostId, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, fromTegamotoArg, undefined, millDeckCount, undefined, undefined, mode, pt))) {
                     moves.push({
-                        action: { type: "summon", handIndex, level: o.level, ...(mode ? { mode } : {}), braveTargetInstanceId: hostId, ...(o.paySources ? { paySources: o.paySources } : {}), ...(millDeckCount ? { millDeckCount } : {}), ...(pt ? { preludeTargets: pt } : {}) },
+                        action: { type: "summon", handIndex: index, ...tegamotoField, level: o.level, ...(mode ? { mode } : {}), braveTargetInstanceId: hostId, ...(o.paySources ? { paySources: o.paySources } : {}), ...(millDeckCount ? { millDeckCount } : {}), ...(pt ? { preludeTargets: pt } : {}) },
                         reason: `${card.name}を${hostName}に合体させて召喚`,
-                        ...(o.added ? { added: true as const } : {}),
+                        ...(o.added || isTegamoto ? { added: true as const } : {}),
                     })
                 }
             }
+        }
+    } finally {
+        if (isTegamoto) player.hand.pop()
+    }
+}
+
+// 手札からのカード使用（召喚・配置・マジック）。メインとフラッシュの両方から呼ぶ。
+// 召喚と配置は、払える最大レベルと（召喚は）最低レベルだけを候補にする（全レベルを混ぜても評価が薄まるだけのため）
+function handMoves(state: GameState, pid: PlayerId): AiMove[] {
+    const moves: AiMove[] = []
+    const player = state.players[pid]
+    player.hand.forEach((cardId, handIndex) => {
+        const card = getCard(cardId)
+        if (card.type === "spirit" || card.type === "ultimate" || card.type === "brave") {
+            summonMovesForCard(state, pid, "hand", handIndex, moves)
         } else if (card.type === "nexus") {
+            const levelsDesc = card.levels.map((l) => l.level).sort((a, b) => b - a)
             for (const o of payLevels(state, pid, levelsDesc, true, (lv, ps) => validateSetNexus(state, pid, handIndex, ps, lv))) {
                 moves.push({
                     action: { type: "setNexus", handIndex, level: o.level, ...(o.paySources ? { paySources: o.paySources } : {}) },
@@ -539,9 +563,12 @@ function handMoves(state: GameState, pid: PlayerId): AiMove[] {
             }
         }
     })
-    // 手元（tegamoto）にあるマジックの使用も列挙する（旧ポリシーとの互換のため added 扱い）
+    // 手元（tegamoto）にあるカードの召喚とマジック使用を列挙する（旧ポリシーとの互換のため added 扱い）
     player.tegamoto.forEach((cardId, tegamotoIndex) => {
         const card = getCard(cardId)
+        if (card.type === "spirit" || card.type === "ultimate" || card.type === "brave") {
+            summonMovesForCard(state, pid, "tegamoto", tegamotoIndex, moves)
+        }
         if (!isMagicCard(card, "tegamoto", state, pid)) return
         const cast = (check: (ps?: PaySource[]) => string | null): { paySources?: PaySource[] } | null => {
             if (check() === null) return {}

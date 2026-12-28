@@ -1734,6 +1734,42 @@ const handlers = {
         stayOnFieldRevived(ctx.state, ctx.owner, inst, inst.isRested)
         log(ctx.state, `${ctx.state.players[ctx.owner].name}の${getCard(inst.cardId).name}は、${action.sourceName}の効果で同じ状態でフィールドに残った。`)
     },
+    returnOneLeavingByHandSummonInternal: (ctx, action) => {
+        // 離脱待機中（破壊・消滅・戻し）の自分のスピリットで filter に合う1体を持ち主が選んで手札に戻す（F3435-24・BSC35-XXA01・Q12447）。
+        // 同時に複数体離れるときは持ち主が1体選ぶ。1体だけなら聞かない
+        const targets = ctx.state.players[ctx.owner].field.spirits.filter(
+            (s) =>
+                s.waiting !== undefined &&
+                (s.waiting.kind === "destroy" || s.waiting.kind === "vanish" || (s.waiting.kind === "return" && s.waiting.to !== "burst")) &&
+                matchesTarget(ctx.state, ctx.owner, s, action.filter),
+        )
+        if (targets.length === 0) return
+        const chosen = ctx.targetInstanceId !== undefined ? targets.find((s) => s.instanceId === ctx.targetInstanceId) : undefined
+        if (chosen === undefined && targets.length > 1 && ctx.state.interactiveTargets) {
+            suspend(ctx.state, {
+                pid: ctx.owner,
+                kind: "target",
+                prompt: `${action.sourceName}：手札に戻すスピリットを選んでください`,
+                candidates: targets.map((s) => s.instanceId),
+                optional: false,
+                action,
+                selfInstanceId: null,
+            })
+            return
+        }
+        const inst = chosen ?? targets[0]!
+        const w = inst.waiting
+        if (!w) return
+        if (w.kind === "return") {
+            w.to = "hand"
+            delete w.bounceRedirect
+            delete w.coresToTrash
+            log(ctx.state, `${ctx.state.players[ctx.owner].name}の${getCard(inst.cardId).name}は、${action.sourceName}の効果で手札に戻ることになった。`)
+        } else {
+            w.redirectToHand = { sourceCardId: action.sourceCardId }
+            log(ctx.state, `${ctx.state.players[ctx.owner].name}の${getCard(inst.cardId).name}は、${action.sourceName}の効果でトラッシュではなく手札に戻ることになった。`)
+        }
+    },
     reviveAllDestroyedByHandSummonInternal: (ctx, action) => {
         const targets = ctx.state.players[ctx.owner].field.spirits.filter((s) => s.waiting?.kind === "destroy")
         if (targets.length === 0) return
