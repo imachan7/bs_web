@@ -1,0 +1,401 @@
+[
+  {
+    "cardId": "BS48-001",
+    "name": "アバタードラゴン・レッド",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red"
+    ],
+    "family": [
+      "古竜",
+      "創造"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "自分の赤の効果でデッキからオープンされたか、自分の赤の創界神ネクサスの効果でトラッシュに置かれたこのカードはオープンして手元に置ける。\nこのカードを効果で召喚するとき、コスト0にする。\nただし、《神託》は発揮されない。\nLv1\nこのスピリットが相手によってフィールドを離れるとき、手元に置く。\nこの効果は相手の効果を受けない。",
+    "effects": [
+      {
+        "id": "BS48-001-e1a",
+        "kind": "openedBy",
+        "levels": null,
+        "by": "sourceDeckOpen",
+        "source": {
+          "side": "own",
+          "color": "red"
+        },
+        "timing": "immediate",
+        "dest": "tegamoto",
+        "optional": true
+      },
+      {
+        "id": "BS48-001-e1b",
+        "kind": "onMilledFromDeck",
+        "levels": null,
+        "by": "source",
+        "source": {
+          "side": "own",
+          "color": "red",
+          "nexusKind": "grandwalker"
+        },
+        "alsoOracle": true,
+        "alsoFromRevealed": true,
+        "optional": true,
+        "then": "placeThisToTegamoto"
+      },
+      {
+        "id": "BS48-001-e2",
+        "kind": "selfSummonCost",
+        "levels": null,
+        "mode": "setCost",
+        "setTo": 0,
+        "effectSummonOnly": true
+      },
+      {
+        "id": "BS48-001-e3",
+        "kind": "skipOracleOnEffectSummon",
+        "levels": null
+      },
+      {
+        "id": "BS48-001-e4",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          1
+        ],
+        "scope": "self",
+        "when": {
+          "byOpponent": true
+        },
+        "revived": {
+          "toTegamoto": true
+        },
+        "alsoOnReturn": "leave",
+        "alsoOnVanishByOpponent": true,
+        "immuneToOpponentEffect": true
+      }
+    ]
+  },
+  {
+    "cardId": "BS48-004",
+    "name": "アバタードラゴン・ブルー",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red",
+      "god"
+    ],
+    "family": [
+      "古竜",
+      "創造"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "自分の赤の効果でデッキからオープンされたか、自分の赤の創界神ネクサスの効果でトラッシュに置かれたこのカードは手元に置ける。\nこのカードを効果で召喚するとき、コスト0にする。\nただし、《神託》は発揮されない。\nLv1\nこのスピリットは、相手によってフィールドを離れるとき、手元に置く。\nこの効果は相手の効果を受けない。",
+    "effects": [
+      {
+        "id": "BS48-004-e1a",
+        "kind": "openedBy",
+        "levels": null,
+        "by": "sourceDeckOpen",
+        "source": {
+          "side": "own",
+          "color": "red"
+        },
+        "timing": "immediate",
+        "dest": "tegamoto",
+        "optional": true
+      },
+      {
+        "id": "BS48-004-e1b",
+        "kind": "onMilledFromDeck",
+        "levels": null,
+        "by": "source",
+        "source": {
+          "side": "own",
+          "color": "red",
+          "nexusKind": "grandwalker"
+        },
+        "alsoOracle": true,
+        "alsoFromRevealed": true,
+        "optional": true,
+        "then": "placeThisToTegamoto"
+      },
+      {
+        "id": "BS48-004-e2",
+        "kind": "selfSummonCost",
+        "levels": null,
+        "mode": "setCost",
+        "setTo": 0,
+        "effectSummonOnly": true
+      },
+      {
+        "id": "BS48-004-e3",
+        "kind": "skipOracleOnEffectSummon",
+        "levels": null
+      },
+      {
+        "id": "BS48-004-e4",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          1
+        ],
+        "scope": "self",
+        "when": {
+          "byOpponent": true
+        },
+        "revived": {
+          "toTegamoto": true
+        },
+        "alsoOnReturn": "leave",
+        "alsoOnVanishByOpponent": true,
+        "immuneToOpponentEffect": true
+      }
+    ]
+  },
+  {
+    "cardId": "BS48-005",
+    "name": "宮殿龍タージドラゴン",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red",
+      "god"
+    ],
+    "family": [
+      "天渡",
+      "古竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3\n相手の手元にあるカードは、相手の効果で手札に戻せない。\nLv1･Lv2･Lv3『このスピリットのアタック時』\n自分はデッキから1枚ドローする。\nさらに、自分のカード名に「ブラフマー」を含む創界神ネクサスのコア1個をボイドに置くことで、自分はデッキから1枚ドローする。\nLv2･Lv3\n系統：「古竜」を持つ自分のスピリットすべては、相手の効果でフィールドから手札/デッキに戻らない。",
+    "effects": [
+      {
+        "id": "BS48-005-e1",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "constraint": {
+          "type": "opponentCantReturnOwnTegamotoToHand"
+        }
+      },
+      {
+        "id": "BS48-005-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "draw",
+              "count": 1
+            },
+            {
+              "type": "pay",
+              "confirmAtResolve": true,
+              "cost": {
+                "type": "takeGrandwalkerCores",
+                "pick": {
+                  "side": "own",
+                  "nameIncludes": "ブラフマー"
+                },
+                "to": "void",
+                "count": 1,
+                "share": "one"
+              },
+              "then": {
+                "type": "draw",
+                "count": 1
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS48-005-e3",
+        "kind": "immunityGrant",
+        "levels": [
+          2,
+          3
+        ],
+        "target": "ownAll",
+        "familyFilter": "古竜",
+        "against": "bounce",
+        "toDeck": true
+      }
+    ]
+  },
+  {
+    "cardId": "BS48-065",
+    "name": "天空勇士ハルシエシス",
+    "type": "ultimate",
+    "colors": [
+      "green"
+    ],
+    "cost": 6,
+    "reduction": [
+      "green",
+      "green",
+      "green",
+      "ultimate"
+    ],
+    "family": [
+      "界渡",
+      "爪鳥"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 9000
+      },
+      {
+        "level": 4,
+        "cores": 3,
+        "bp": 13000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "【召喚条件：自分の爪鳥スピリット/アルティメット1体以上】\nオープンされたこのカードが召喚されるとき、召喚条件を無視する。\nこのカードが自分のカード名：「創界神ホルス」の【神技】か、自分の緑1色のアルティメットの効果でオープンされたとき、ボイドからコア1個を自分のリザーブに置く。\nLv4『自分のアタックステップ』\n系統：「爪鳥」を持つコスト5以上の自分のアルティメットのアタックによって相手のライフを減らしたとき、相手のライフのコア1個を相手のリザーブに置く。\nこの効果は重複しない。",
+    "summonConditionText": "自分の爪鳥スピリット/アルティメット1体以上",
+    "summonCondition": {
+      "count": {
+        "ownSpirits": {
+          "kinds": [
+            "spirit",
+            "ultimate"
+          ],
+          "family": "爪鳥"
+        }
+      },
+      "atLeast": 1
+    },
+    "effects": [
+      {
+        "id": "BS48-065-e1",
+        "kind": "summonConditionIgnoreSelf",
+        "levels": null,
+        "from": "revealed"
+      },
+      {
+        "id": "BS48-065-e2",
+        "kind": "openedBy",
+        "levels": null,
+        "by": "sourceDeckOpen",
+        "source": {
+          "anyOf": [
+            {
+              "side": "own",
+              "grandwalkerSkillName": "創界神ホルス"
+            },
+            {
+              "side": "own",
+              "onlyColor": "green",
+              "cardType": "ultimate"
+            }
+          ]
+        },
+        "timing": "immediate",
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "reserve",
+          "count": 1
+        }
+      },
+      {
+        "id": "BS48-065-e3",
+        "kind": "fieldEvent",
+        "event": "ownSpiritReducedLife",
+        "byAttackOnly": true,
+        "levels": [
+          4
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "subjectFilter": {
+          "kinds": [
+            "ultimate"
+          ],
+          "family": "爪鳥",
+          "cost": {
+            "min": 5
+          }
+        },
+        "uniqueByName": true,
+        "action": {
+          "type": "lifeCrush",
+          "dest": "reserve",
+          "count": 1
+        }
+      }
+    ]
+  }
+]

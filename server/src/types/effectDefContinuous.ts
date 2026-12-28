@@ -968,6 +968,7 @@ export type EffectDefContinuous =
           id: string
           kind: "colorAs" // target:"ownAll"は持ち主のスピリットすべて、"bothAllFields"は両陣営のスピリット/アルティメット/ネクサスすべて
           levels: number[] | null
+          whileCombined?: WhileCombined // 合体中のみ発揮し、合体先（ホスト）へ載せる（WS-4・SD48-X02。symbolAddGrant と同じ）
           colors: Color[]
           alsoUltimateSymbol?: true // シンボルを究極シンボルとしても扱う（カードの色には加えない。G45-35・BS45-X09）
           alsoGodSymbol?: true // シンボルを神シンボルとしても扱う（カードの色には加えない。FCB08-10・CB08-044）

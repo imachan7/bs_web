@@ -170,6 +170,7 @@ export type GlobalConstraintDef =
     | { type: "blockRequiresSelfCoreToll"; count?: number; side?: "opponent"; filter?: ResolvedTargetFilter; nonSoulToVoidWhen?: { ownTrashHasName: string } } // ブロックするスピリット/アルティメット自身のコアを持ち主のトラッシュに置かなければブロックできない（attackRequiresCoreToll from:"self" のブロック版。BS27-013）。nonSoulToVoidWhen＝条件を満たす間、[ソウルコア]以外をボイドに置く（CB07-016・FCB07-3）
     | { type: "opponentKyokaSuppressed" } // 発生源の持ち主の相手のスピリット（合体中のブレイヴ含む）の【強化】は数えない（kyokaBonus が読む）
     | { type: "opponentCantReturnFromTrashToHand" } // 発生源の持ち主から見た相手は、トラッシュからカードを手札に戻せない（noTrashRecovery〈両陣営〉の片側版）。トラッシュ→手札の経路の各ハンドラ冒頭が共通ヘルパーで一括して弾く
+    | { type: "opponentCantReturnOwnTegamotoToHand" } // FW1-3（BS48-005）：発生源の持ち主から見た相手の手元にあるカード（表裏問わず）は、その相手自身の効果で手札に戻せない（handGainDenial が共通判定）
     | { type: "noBurstActivation" } // 発生源の持ち主の**相手**は、条件を問わずバーストを発動できない（セットされたまま残る。playerRule の noBurstActivation の継続版。BSC20-009-e2）
     | { type: "suppressOpponentBurstOnSummonedBySelf" } // F49-11（BS49-024-3）：発生源自身の効果で召喚したスピリットの『このスピリットの召喚時』効果で、相手のバーストを発動できない
     | { type: "noBurstEffect"; cost: { min: number; max: number }; cardType?: CardType; whileOwnBattler?: ResolvedTargetFilter } // 発生源の持ち主の**相手**は、cost の範囲のバースト効果を発揮できない（cardType 指定時はその種別のバーストカードのみ。F3435-22・BSC35-X04・Q12436。発動宣言自体は成立し、トラッシュへ行き発動後誘発も起きる。F47-20。BS47-086。Q19545-Q19547）

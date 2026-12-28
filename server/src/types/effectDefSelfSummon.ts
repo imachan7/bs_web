@@ -432,6 +432,7 @@ export type EffectDefSelfSummon =
           pay: EffectPay
           subject: ResolvedTargetFilter // アタックした相手の個体の絞り込み（kinds 省略＝スピリットのみ）
           zones: ("hand" | "trash")[]
+          ignoreSummonCondition?: true // 召喚条件を無視して召喚する（WSB-7・BS49-078-e1）
           then?: EffectAction // 召喚に成功したときに続けて解決する効果（「そうしたとき、〜」。BS49-060-2）
           keywordActivatedFilter?: never
           attackerFilter?: never

@@ -1,7 +1,8 @@
-// デッキからオープンされたカード自身の節（openedBy）と、オープン元の継続効果で追加回収する節（openedExtraToHand）の型定義
+// デッキからオープンされたカード自身の節（openedBy）と、場の継続効果によるオープン時処理（openedExtraToHand・openedDirectCombineSummon）の型定義
 import type { AuraCondition } from "./auraCondition"
 import type { DeckEffectSourceFilter } from "./deckSourceFilter"
 import type { EffectPay } from "./effectPay"
+import type { GrandwalkerPick } from "./grandwalkerAction"
 import type { CardPick, EffectAction, Keyword, Phase, PlayerId } from "../type"
 
 // オープンした時点で有効だった openedExtraToHand の控え（revealedCards に載せて運ぶ）
@@ -12,6 +13,17 @@ export interface RevealedExtraToHandSlot {
     effectId: string
     pick: CardPick
     count: 1 | "all"
+}
+
+// オープンした時点で有効だった openedDirectCombineSummon の控え（WSB-6）
+export interface OpenedDirectCombineSlot {
+    ownerPid: PlayerId
+    sourceCardId: string
+    sourceName: string
+    effectId: string
+    pick: CardPick
+    hostGrandwalker: GrandwalkerPick
+    optional: true
 }
 
 export type EffectDefOpenedBy =
@@ -102,18 +114,24 @@ export type EffectDefOpenedBy =
                 oncePerTurnByName?: never
                 thenIfAdded?: never
             }
-          | ({
-                ownGrandwalkerSkill: string // 自分の指定名の創界神ネクサスの【神技】でデッキからオープンされたときの節（G47-4・G47-6。BS47-030/032/034）
-            } & (
-                | {
-                      timing: "immediate" // オープンした直後に解決する効果（G47-6。BS47-034）
-                      action: EffectAction
-                  }
-                | {
-                      timing: "withSkillSummon" // 【神技】の召喚対象指定と同時に宣言し同時召喚する（G47-4。BS47-030/032。Q7575）
-                      pay: Exclude<EffectPay, "free">
-                  }
-            ))
+          | {
+                by: "sourceDeckOpen" // FW1-6（BS48-065・BS47-034）：発生源絞り込みオープンでカードは動かさずアクションだけを実行する
+                source: DeckEffectSourceFilter
+                timing: "immediate"
+                dest?: never
+                action: EffectAction
+                optional?: never
+                pay?: never
+                placePay?: never
+                handAtMost?: never
+                oncePerTurnByName?: never
+                thenIfAdded?: never
+            }
+          | {
+                ownGrandwalkerSkill: string // 自分の指定名の創界神ネクサスの【神技】でデッキからオープンされたときの節（G47-4。BS47-030/032。Q7575）
+                timing: "withSkillSummon" // 【神技】の召喚対象指定と同時に宣言し同時召喚する
+                pay: Exclude<EffectPay, "free">
+            }
       ))
     | {
           id: string
@@ -124,4 +142,12 @@ export type EffectDefOpenedBy =
           count: 1 | "all" // 手札に加える枚数（1枚またはすべて）
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
           condition?: AuraCondition
+      }
+    | {
+          id: string
+          kind: "openedDirectCombineSummon" // 場のカードの継続効果：自分のデッキが効果でオープンされたとき、その中の神話ブレイヴ1枚を自分の創界神ネクサスへ直接合体するようにノーコスト召喚できる（WSB-6。BS49-063・BS49-072）
+          levels: number[] | null
+          pick: CardPick // 召喚できる神話ブレイヴの絞り込み
+          hostGrandwalker: GrandwalkerPick // 直接合体先の創界神ネクサスの絞り込み
+          optional: true
       }

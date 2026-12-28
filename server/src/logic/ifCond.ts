@@ -13,6 +13,7 @@ import type { CardPick, EffectAction, GameState, PlayerId, SymbolMark } from "..
 import { braveBothSlotsMet, combinedSpiritSymbolColors, effectiveBp, matchesTarget, ownAllBattlersHaveFamily, ownAllHaveFamily, ownAllHaveTeam, ownAllNexusesHaveFamily, ownAllSpiritsHaveFamily, ownFamilyNameKindsAtLeast, ownTeamAtLeast } from "../../../shared/rules"
 import { ownImajinHasTwoSpirits } from "../../../shared/rules/imajin"
 import { matchingGrandwalkers } from "../../../shared/rules/grandwalker"
+import { findCombatant } from "../../../shared/rules/tenshin"
 import { rensaIgnoresCondition } from "../../../shared/rules/rensa"
 import { selfHasSoulCore, soulCoreInZone } from "../../../shared/rules/soulCore"
 import { uTriggerHittingNow } from "../../../shared/rules/uTrigger"
@@ -104,7 +105,13 @@ export function ifCondMet(
           ? self !== null && self.isRested === cond.selfRested
           : "blockedAttacker" in cond
           ? ((t, f) => t !== null && f !== SELF_REQUIRED && matchesTarget(state, t.pid, t.inst, f, self?.instanceId))(
-                state.battle?.attackerInstanceId && state.battle.blockerInstanceId === self?.instanceId ? findSpiritAny(state, state.battle.attackerInstanceId) : null,
+                state.battle?.attackerInstanceId && state.battle.blockerInstanceId === self?.instanceId
+                    ? (findSpiritAny(state, state.battle.attackerInstanceId) ??
+                          (() => {
+                              const attackerInst = findCombatant(state.players[state.turnPlayer], state.battle!.attackerInstanceId!)
+                              return attackerInst !== undefined ? { pid: state.turnPlayer, inst: attackerInst } : null
+                          })())
+                    : null,
                 normalizeFilter(ctx, { filter: cond.blockedAttacker }),
             )
           : "selfSymbolColor" in cond

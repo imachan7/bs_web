@@ -5,7 +5,9 @@ import { isWaiting } from "./waiting"
 import { battlers } from "./level"
 import { combatants } from "./tenshin"
 import { activatedConditionsDenial } from "./activatedCondition"
-import { swapWithHandCheck } from "./handSwap"
+import { canSwapWithFieldSpirit, swapWithHandCheck } from "./handSwap"
+import { matchesPick } from "./cardPick"
+import { cardSelfCantReturnOrSwap } from "./cardSelfImmunity"
 import { KEYWORD_REGISTRY } from "../keywords"
 import { noteCoverage } from "../coverage"
 
@@ -42,7 +44,7 @@ import { kourinOriginFlashMagicCandidates } from "./kourinOriginMagic"
 import { costPayPlan, normalCoresOn } from "./coreGate"
 import { effectCostDiscountNexusShared, judgePayShared, moveCardCandidatesShared, type PayJudgeContext } from "./payResolve"
 import { summonFromHandFreeCandidateMatches, summonZoneCards, summonZones } from "./summonGate"
-import { bravesOf, cardHasColor, cardMatchesSummonPick, currentLevel, effectActiveAtLevel, effectActiveOn, effectSources, hasKeyword, instColors, instEffectsSuppressed, instHasColor, keywordMatches, matchesBraveCondition } from "./level"
+import { bravesOf, cardHasColor, cardMatchesSummonPick, currentLevel, effectActiveAtLevel, effectActiveOn, effectSources, hasKeyword, instColors, instEffectsSuppressed, instHasColor, isTrashCardProtected, keywordMatches, matchesBraveCondition } from "./level"
 
 // ---- 覚醒・起動能力・指定アタック（UIハイライトとサーバー検証で共有する判定） ----
 
@@ -459,7 +461,7 @@ export function activatableAbilities(
                 )
                 if (!found) continue
                 if (activatedConditionsDenial(board, pid, inst, inst, found.condition) !== null) continue
-                if ((found.cost !== undefined || found.action.type === "pay") && !activatedActionResolvable(board, pid, inst, found.action)) continue
+                if ((found.cost !== undefined || found.action.type === "pay" || found.action.type === "swapSelfWithZone") && !activatedActionResolvable(board, pid, inst, found.action)) continue
                 out.push({ effectId: bid, costLabel: `${card(c.cardId).name}の効果` })
             }
         }
@@ -555,6 +557,21 @@ export function activatedActionResolvable(board: Board, pid: PlayerId, source: C
         return (board.players[pid].hand ?? []).some((id) => {
             const c = card(id)
             return c !== null && c.type === "spirit" && (action.keywordFilter === undefined || hasKeyword(id, action.keywordFilter)) && (!action.payCost || handSummonCostPayable(board, pid, c))
+        })
+    }
+    // 自分と手札/トラッシュのカードを入れ替える起動効果（CB09-022-e3・023-e3）：入れ替え先が
+    // どちらにも無ければ起動できない（払えず不発なら「ターンに1回」を消費しない。候補の集め方は
+    // サーバーの swapSelfWithZone と同じ判定を通す）
+    if (action.type === "swapSelfWithZone") {
+        const player = board.players[pid]
+        return action.zones.some((zone) => {
+            if (!canSwapWithFieldSpirit(board, pid, source, {}, { sourceCardId: source.cardId, isChange: false, oldDest: zone })) return false
+            const list = zone === "hand" ? (player.hand ?? []) : (player.trashCards ?? [])
+            return list.some(
+                (cardId) =>
+                    !(zone === "trash" && (isTrashCardProtected(cardId, board, pid, pid) || cardSelfCantReturnOrSwap(cardId, "trash", "swap"))) &&
+                    matchesPick(cardId, action.pick, undefined, source.cardId, board, pid, zone === "hand" ? "hand" : "other"),
+            )
         })
     }
     if (action.type === "timedEffect") return timedTargetsExist(board, pid, source, action)
@@ -725,7 +742,7 @@ function activatableAbilitiesOf(
             (activeConstraints(board, pid, host).some((c) => c.type === "cantSeparate") ||
                 braveCombineCandidates(board, pid, source.cardId, { hostKinds: e.action.hostKinds, hostUncombinedOnly: e.action.hostUncombinedOnly }).filter((id) => id !== host.instanceId && id !== source.instanceId).length === 0)
         ) continue
-        if ((e.cost !== undefined || e.action.type === "pay" || e.action.type === "castKourinOriginMagic" || (e.action.type === "chooseActionMode" && e.action.viableOnly)) && !activatedActionResolvable(board, pid, host, e.action)) continue
+        if ((e.cost !== undefined || e.action.type === "pay" || e.action.type === "castKourinOriginMagic" || e.action.type === "swapSelfWithZone" || (e.action.type === "chooseActionMode" && e.action.viableOnly)) && !activatedActionResolvable(board, pid, host, e.action)) continue
         // requireCandidate（validateActivateAbility と同じ深さ。sequence/if の中だけ）
         {
             const deep: EffectAction[] = []
