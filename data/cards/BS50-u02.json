@@ -830,6 +830,7 @@
             {
               "type": "timedEffect",
               "duration": "battle",
+              "endsOnCardSwap": true,
               "target": "self",
               "content": [
                 {

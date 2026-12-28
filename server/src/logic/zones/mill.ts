@@ -783,7 +783,7 @@ function trashSummonFixedAvailable(state: GameState, pid: PlayerId, cardId: stri
     const { cost } = resolveEffectPay(state, pid, card, { fixed }, { fromHand: false, origin: "trash", effectSummon: true, effectSourceColors: card.colors, summonSuppression: undefined })
     const maintain = summonMinCores(state, pid, card)
     const toll = summonVoidToll(state, card, pid, undefined)
-    return summonPayPlan(state, pid, cost + maintain + toll, false, false) !== null
+    return summonPayPlan(state, pid, cost + maintain + toll, false, false, undefined, maintain) !== null
 }
 
 function trashPlaceFixedAvailable(state: GameState, pid: PlayerId, cardId: string, fixed: number): boolean {
@@ -794,7 +794,7 @@ function trashPlaceFixedAvailable(state: GameState, pid: PlayerId, cardId: strin
     const { cost } = resolveEffectPay(state, pid, card, { fixed }, { fromHand: false, origin: "trash", effectSummon: false, summonSuppression: undefined })
     const maintain = summonMinCores(state, pid, card)
     const toll = summonVoidToll(state, card, pid, undefined)
-    return normalReserveOf(state.players[pid]) >= toll && summonPayPlan(state, pid, cost + maintain + toll) !== null
+    return normalReserveOf(state.players[pid]) >= toll && summonPayPlan(state, pid, cost + maintain + toll, false, false, undefined, maintain) !== null
 }
 
 // 自分の◯◯の効果（《神託》の配置時含む）でトラッシュに置かれたカードのうち、

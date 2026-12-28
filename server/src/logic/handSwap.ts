@@ -22,6 +22,7 @@ import { effectPayLabel, isFreeSummonByNameUsed, resolveHandFreeSummon } from ".
 import { getCard, log, opponentOf, suspend } from "./GameState"
 import { moveKourinOriginsTo } from "./keywords/kourin"
 import { refreshLevelAsOverrides } from "./state/continuous"
+import { clearCardSwapTimedEffects } from "./state/timedCardSwap"
 import { requestChoice } from "./targeting"
 import { takeFromTrash, trashTakeableByEffect } from "./zones/trash"
 
@@ -76,6 +77,7 @@ export function swapCardWithFieldSpirit(
     delete target.noOnSummon
     delete target.deckSideCores
 
+    clearCardSwapTimedEffects(state, target.instanceId)
     refreshLevelAsOverrides(state)
     notifySwapped(state, pid, target, oldDest === "trash" ? "trash" : "hand")
     return { oldCardId }
@@ -283,7 +285,7 @@ export const swapWithHandInternalHandler: ActionHandler<"swapWithHandInternal"> 
     }
 }
 
-// 効果アクションから呼ぶ、このスピリットと手札/トラッシュのカードの同状態入れ替え（FC4-10・CB04-057）。
+// 効果アクションから呼ぶ、このスピリットと手札/トラッシュのカードの入れ替え（FC4-10・CB04-057、F49-10・BS49-020）。
 // 元のスピリット（と煌臨元）は取り元と同じ置き場へ移す（手札→手札、トラッシュ→トラッシュ。2026-12-25 ユーザー確認）。
 function applySwapSelfWithZone(
     state: GameState,
@@ -291,6 +293,7 @@ function applySwapSelfWithZone(
     inst: CardInstance,
     zone: "hand" | "trash",
     cardId: string,
+    posture: "keep" | "refreshed",
 ): void {
     const player = state.players[pid]
     if (zone === "hand") {
@@ -305,12 +308,13 @@ function applySwapSelfWithZone(
         unknownCondition("applySwapSelfWithZone.zone", zone)
         return
     }
-    const { oldCardId } = swapCardWithFieldSpirit(state, pid, cardId, inst, "keep", zone)
+    const { oldCardId } = swapCardWithFieldSpirit(state, pid, cardId, inst, posture, zone)
     const zoneLabel = zone === "hand" ? "手札" : "トラッシュ"
     const destText = zone === "hand" ? "手札に戻した" : "トラッシュに置いた"
+    const postureText = posture === "refreshed" ? "回復状態で" : ""
     log(
         state,
-        `${player.name}は${getCard(oldCardId).name}を${zoneLabel}の${getCard(cardId).name}と入れ替え、${getCard(oldCardId).name}を${destText}。`,
+        `${player.name}は${getCard(oldCardId).name}を${zoneLabel}の${getCard(cardId).name}と${postureText}入れ替え、${getCard(oldCardId).name}を${destText}。`,
     )
 }
 
@@ -341,8 +345,9 @@ export const swapSelfWithZoneHandler: ActionHandler<"swapSelfWithZone"> = (ctx, 
         log(state, `${sourceName}：入れ替えられるカードがなかった。`)
         return
     }
+    const posture = action.refreshed === true ? "refreshed" : "keep"
     if (!state.interactiveTargets || entries.length === 1) {
-        applySwapSelfWithZone(state, owner, self, entries[0]!.zone, entries[0]!.cardId)
+        applySwapSelfWithZone(state, owner, self, entries[0]!.zone, entries[0]!.cardId, posture)
         return
     }
     suspend(state, {
@@ -354,7 +359,7 @@ export const swapSelfWithZoneHandler: ActionHandler<"swapSelfWithZone"> = (ctx, 
         optionCards: entries.map((e) => ({ cardId: e.cardId, zone: e.zone })),
         optional: true,
         skipLabel: "入れ替えない",
-        action: { type: "swapSelfWithZoneInternal", targetInstanceId: self.instanceId, sourceCardId, entries },
+        action: { type: "swapSelfWithZoneInternal", targetInstanceId: self.instanceId, sourceCardId, entries, ...(action.refreshed ? { refreshed: true as const } : {}) },
         selfInstanceId: self.instanceId,
         sourceCardId,
         effectSource: { type: "spirit", colors: getCard(sourceCardId).colors, instanceId: self.instanceId },
@@ -370,5 +375,5 @@ export const swapSelfWithZoneInternalHandler: ActionHandler<"swapSelfWithZoneInt
     const inst = state.players[owner].field.spirits.find((s) => s.instanceId === action.targetInstanceId)
     if (!inst) return
     if (!canSwapWithFieldSpirit(state, owner, inst, {}, { sourceCardId: action.sourceCardId, isChange: false, oldDest: entry.zone })) return
-    applySwapSelfWithZone(state, owner, inst, entry.zone, entry.cardId)
+    applySwapSelfWithZone(state, owner, inst, entry.zone, entry.cardId, action.refreshed === true ? "refreshed" : "keep")
 }

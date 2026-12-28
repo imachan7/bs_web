@@ -7,9 +7,10 @@
 import type { CardInstance, CardType, Color, PlayerId } from "../server/src/type"
 import type { Board } from "./board"
 import { coreRemovalAllowed, normalCoresOn } from "./rules/coreGate"
-import { blockSelfCoreTollCheck, selfCoreToVoidToll } from "./rules/constraints"
+import { blockSelfCoreTollCheck, selfCoreToVoidToll, soulCoreToTrashBlocked } from "./rules/constraints"
 import { exhaustBoardResistance, spiritExhaustDenial, type ExhaustCause } from "./rules/exhaustGate"
 import { instKind, instMinLevelCores } from "./rules/level"
+import { ALL_ARMOR_NAMES } from "./rules/pierce"
 import { card } from "./cardDb"
 import { COLOR_LABELS } from "../data/constants"
 import {
@@ -300,7 +301,7 @@ export function blockSpiritCoreMoveCapacity(
     ) {
         return 0
     }
-    const movable = to === "void" ? normalCoresOn(board.players[blockerPid], sp) : sp.cores
+    const movable = to === "void" || (to === "trash" && soulCoreToTrashBlocked(board, blockerPid)) ? normalCoresOn(board.players[blockerPid], sp) : sp.cores
     const keep = sp.instanceId === blockerInstanceId ? instMinLevelCores(sp) : 0
     const maxRemovable = Math.min(movable, Math.max(0, sp.cores - keep))
     if (maxRemovable <= 0) return 0
@@ -311,7 +312,7 @@ export function blockSpiritCoreMoveCapacity(
         cause: "effect",
         actorPid: rec.ownerPid,
         ...(rec.sourceType !== undefined ? { sourceType: rec.sourceType } : {}),
-        ...(to === "void" ? { soulMode: "normalOnly" as const } : {}),
+        ...(to === "void" || (to === "trash" && soulCoreToTrashBlocked(board, blockerPid)) ? { soulMode: "normalOnly" as const } : {}),
     })
 }
 
@@ -426,6 +427,7 @@ export function blockSpiritCoreCandidates(
     return board.players[blockerPid].field.spirits.filter((sp) => {
         const need = toll.count ?? sp.cores
         if (need <= 0 || sp.cores < need) return false
+        if (soulCoreToTrashBlocked(board, blockerPid) && normalCoresOn(board.players[blockerPid], sp) < need) return false
         if (sp.instanceId === blockerInstanceId && (toll.count === undefined || sp.cores - toll.count < instMinLevelCores(sp))) return false
         return (
             boardResistanceAgainst(board, blockerPid, sp, {
@@ -458,7 +460,7 @@ export function blockSelfCoreTollReason(
     const selfToll = blockSelfCoreTollCheck(board, blockerPid, blockerInst)
     if (
         selfToll.count > 0 &&
-        (blockerInst.cores < selfToll.count ||
+        ((soulCoreToTrashBlocked(board, blockerPid) ? normalCoresOn(board.players[blockerPid], blockerInst) : blockerInst.cores) < selfToll.count ||
             coreRemovalAllowed(board, { ownerPid: blockerPid, target: blockerInst, amount: selfToll.count, cause: "cost", actorPid: blockerPid }) < selfToll.count)
     ) {
         return `自分のコアが${String(selfToll.count)}個置けないためブロックできません`
@@ -602,7 +604,7 @@ export function matchesDirectedAttackFilter(
                 scope: "targeted",
                 sourceType: card(attacker.inst.cardId).type,
                 sourceColors: colorlessWhenAttacking(board, attacker.pid, attacker.inst) ? [] : instColors(attacker.inst),
-                ...(filter.ignoresArmor ? { ignoreAllArmor: true as const } : {}),
+                ...(filter.ignoresArmor ? { pierce: { notStoppedBy: ALL_ARMOR_NAMES } } : {}),
             })
             if (resisted) return "このスピリットは効果を受けないため指定できません"
         }

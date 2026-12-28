@@ -34,6 +34,7 @@ export function countEffectCounter(
     }
     if (counter === "exhaustedEnemies") return countExhaustedEnemies(state, owner, opp, sourceType)
     if (counter === "opponentHand") return state.players[opp].hand.length
+    if (counter === "ownHandPlusTegamoto") return state.players[owner].hand.length + state.players[owner].tegamoto.length
     if (counter === "opponentHandPlusTegamoto") return state.players[opp].hand.length + state.players[opp].tegamoto.length
     if (counter === "opponentTegamoto") return state.players[opp].tegamoto.length
     if (counter === "ownHand") return state.players[owner].hand.length
@@ -319,7 +320,7 @@ export function countEffectCounter(
         const filter = counter.opponentSpirits as unknown as ResolvedTargetFilter
         return countSpiritsWeighted(state, owner, opp, (s) => matchesTarget(state, opp, s, filter), sourceType, filter)
     }
-    if ("opponentHandCards" in counter || "opponentTrashCards" in counter || "ownTrashCards" in counter || "ownTegamotoCards" in counter || "selfKourinOrigins" in counter || "allFieldKourinOrigins" in counter || "ownFieldMagics" in counter) {
+    if ("opponentHandCards" in counter || "opponentTrashCards" in counter || "ownTrashCards" in counter || "ownTegamotoCards" in counter || "opponentTegamotoCards" in counter || "selfKourinOrigins" in counter || "allFieldKourinOrigins" in counter || "ownFieldMagics" in counter) {
         return countZoneCards(state, owner, self, counter)
     }
     if ("ownFieldCards" in counter) {

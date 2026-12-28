@@ -53,7 +53,14 @@
             {
               "type": "destroy",
               "count": 1,
-              "ignoresArmor": true,
+              "pierce": {
+                "notStoppedBy": [
+                  "armor",
+                  "heavyArmor",
+                  "superArmor",
+                  "superHeavyArmor"
+                ]
+              },
               "filter": {
                 "maxBp": 8000,
                 "kinds": [
@@ -64,7 +71,14 @@
             {
               "type": "destroy",
               "count": 1,
-              "ignoresArmor": true,
+              "pierce": {
+                "notStoppedBy": [
+                  "armor",
+                  "heavyArmor",
+                  "superArmor",
+                  "superHeavyArmor"
+                ]
+              },
               "filter": {
                 "sameFamilyAsLastDestroyed": true,
                 "kinds": [

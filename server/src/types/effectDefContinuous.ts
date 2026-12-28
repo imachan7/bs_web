@@ -5,6 +5,7 @@ import type { EffectDef } from "./effectDef"
 import type { MoveKourinOriginAction } from "./kourinOrigin"
 import type { SoulCoreZoneCond } from "./soulCoreCond"
 import type { DateRange } from "../../../shared/rules/dateRange"
+import type { Pierce } from "../../../shared/rules/pierce"
 
 export type EffectDefContinuous =
     | {
@@ -942,8 +943,7 @@ export type EffectDefContinuous =
           sourceFamily?: FamilyFilter // 発生源の系統（合体ブレイヴの系統・付与系統も含む。バーストはカード記載の系統。BS34-051-1）
           cardName?: string // 発生源のカード名（完全一致。合体ブレイヴの効果はホスト名で見る。BS34-002-2・Q5626）
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" } // 指定時はそのステップの間だけ（BS34-002-2）
-          ignoreSuperArmor?: true // 対象の「BP破壊効果」は【超装甲】では防げない（BS34-002-2・Q5627・Q5628）
-          ignoreAllArmor?: true // 対象の「BP破壊効果」は【装甲】/【重装甲】/【超装甲】/【超重装甲】では防げない（BS45-003・Q7310〜Q7312）
+          pierce?: Pierce // 対象の「BP破壊効果」が防げない耐性（BS34-002-2・BS45-003・Q5627〜Q5628・Q7310〜Q7312）
           sourceColor?: Color // 発生源（効果を発揮するスピリット）がこの色を持つときだけ（P16-10-1「自分の赤のスピリットの」）。省略時は色を問わない（既存のエントリの意味は変えない）
           whileInTegamoto?: true // 手元にある間だけ効き、場では効かない（entryActive が inTegamoto と排他に判定。BS42-001・008）
           condition?: { selfHasSoulCore: true } | { soulCoreIn: SoulCoreZoneCond } | { dateRange: DateRange } // entryActive が読む
@@ -1305,6 +1305,12 @@ export type EffectDefContinuous =
           amount: number
           amountPer?: never
           counter?: never
+      }
+    | {
+          id: string
+          kind: "bpMinusBonus" // 自分の「BP-効果」の減少量に amount を足す（【強化】ではない。BS48-095・BS51-092。読み手は shared/rules/kyoka.ts の bpMinusBonusTotal 1か所で、【強化】の数・opponentKyokaSuppressed には掛からない）
+          levels: number[] | null
+          amount: number
       }
     | {
           id: string

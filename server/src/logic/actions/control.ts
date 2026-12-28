@@ -1758,7 +1758,7 @@ const handlers = {
         }
         const cost = typeof action.pay === "object" && "fixed" in action.pay ? action.pay.fixed : 0
         if (cost > 0 && action.costPaid !== true) {
-            const plan = costPayPlan(state, owner, cost)
+            const plan = costPayPlan(state, owner, cost, undefined, false)
             if (plan === null) {
                 log(state, `${sourceName}：コストを支払えないためセットできなかった。`)
                 return

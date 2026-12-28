@@ -7,6 +7,8 @@ import { hasGlobalConstraint } from "./constraints"
 import { braveKindRules } from "./braveKind"
 import { entryActive } from "./effectStop"
 import { instKind, currentLevel, effectSources, instColors } from "./level"
+import type { Pierce } from "./pierce"
+import { pierces } from "./pierce"
 import { boardResistanceAgainst, continuousEffectReaches, isExhaustImmuneOnBoard } from "./resistance"
 
 // 効果による疲労の発生源。色・種別が不明な経路（無色マジック等）も undefined を明示して書く
@@ -20,8 +22,8 @@ export interface ExhaustEffectSource {
     // 対象指定か範囲か。入口では決められないので呼び出し側が必須で渡す
     // （「相手の効果の対象にならない」は範囲効果を防がない）
     scope: "targeted" | "area"
-    // 「一切の効果で防げない」重疲労（LM18-G07・FP18-5）。対象にならない・付け替えは防げる。通常は null
-    pierce: "all" | null
+    // 耐性の貫通（S1。LM18-G07・FP18-5）。対象にならない・付け替えは防げる。通常は null
+    pierce: Pierce | null
 }
 
 export type ExhaustCause =
@@ -53,11 +55,11 @@ export function spiritExhaustDenial(board: Board, ownerPid: PlayerId, target: Ca
     const { actorPid, sourceType } = exhaustCauseActor(cause)
     // 異魔神ブレイヴは疲労しない（効果ではなくルールのため打ち消せない。Q564・Q568・Q571）
     if (!braveKindRules(target.cardId).exhausts) return "異魔神ブレイヴは疲労しない"
-    if (cause.kind === "effect" && cause.source.pierce !== "all" && actorPid !== ownerPid && isExhaustImmuneOnBoard(board, ownerPid, target, sourceType)) {
+    if (cause.kind === "effect" && !pierces(cause.source.pierce, null) && actorPid !== ownerPid && isExhaustImmuneOnBoard(board, ownerPid, target, sourceType)) {
         return "相手の効果で疲労しない"
     }
     // 効果による疲労だけが対象（アタック・ブロック宣言・コストは通す）
-    if (cause.kind === "effect" && cause.source.pierce !== "all" && hasGlobalConstraint(board, "noExhaustByEffect")) return "効果では疲労しない"
+    if (cause.kind === "effect" && !pierces(cause.source.pierce, null) && hasGlobalConstraint(board, "noExhaustByEffect")) return "効果では疲労しない"
     return null
 }
 
@@ -75,7 +77,7 @@ export function exhaustBoardResistance(board: Board, ownerPid: PlayerId, target:
         ...(s.sourceColors !== undefined ? { sourceColors: s.sourceColors } : {}),
         ...(s.sourceInstanceId !== undefined ? { sourceInstanceId: s.sourceInstanceId } : {}),
         ...(s.sourceCardId !== undefined ? { sourceCardId: s.sourceCardId } : {}),
-        ...(s.pierce === "all" ? { pierce: "all" as const } : {}),
+        ...(s.pierce !== null ? { pierce: s.pierce } : {}),
     })
     return resisted ? resisted.label : null
 }

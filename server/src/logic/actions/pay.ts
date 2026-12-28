@@ -3,7 +3,7 @@
 // 各typeの既存ハンドラへ resolveInOrder 経由でそのまま委譲する（sequenceと同じ frame の作り方）。
 import { nexusInstances } from "../../../../shared/rules/grandwalker"
 import { burstActivationBlockedFor, burstCardIgnoresEffects, markSummonEffectResolved } from "../keywords/burst"
-import { costExhaustLocked } from "../../../../shared/rules/constraints"
+import { costExhaustLocked, soulCoreToTrashBlocked } from "../../../../shared/rules/constraints"
 import { bounceDenial } from "../bounceGate"
 import { fieldCandidates } from "../../../../shared/rules/targetFilter"
 import { entryActive } from "../../../../shared/rules/effectStop"
@@ -471,6 +471,7 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         if (action.type !== "moveSoulCore") return false
         const player = state.players[owner]
         if (!moveSoulCoreAllowed(player.soulCore, action.from, action.to, self?.instanceId)) return false
+        if (action.to === "trash" && soulCoreToTrashBlocked(state, owner)) return false
         if (player.soulCore?.zone === "life" && (player.life < 1 || !canPayLife(state, lifeCostQuery(owner, 1, self)))) return false
         if (!moveSoulCoreFromFilterOk(state, owner, self, action.fromFilter)) return false
         // 《封印》できない間はライフへ置くコストも払えない（F33。「することで」は両方解決できるときだけ）
@@ -720,7 +721,7 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         const filter = normalizeFilter(ctx, action)
         if (filter === SELF_REQUIRED) return false
         const opp = opponentOf(owner)
-        return pickEnemyCandidates(state, opp, Infinity, (s) => !s.heavyRested && matchesTarget(state, opp, s, filter, self?.instanceId), srcColors, srcType, "exhaust", filter, action.pierce === "all" ? "pierceAll" : undefined).length >= 1
+        return pickEnemyCandidates(state, opp, Infinity, (s) => !s.heavyRested && matchesTarget(state, opp, s, filter, self?.instanceId), srcColors, srcType, "exhaust", filter, action.pierce ?? undefined).length >= 1
     },
     // 回復禁止（cantRefresh）で回復できない個体は数えない（BS23-X04。Q4606「回復できなければバーストも破棄できない」）
     refresh: (state, owner, self, action, _srcColors, srcType, eventTarget) => {
@@ -771,7 +772,7 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
             if (need > 0 && (state.players[owner].life < need || !canPayLife(state, lifeCostQuery(owner, need, self)))) return false
         }
         if (action.from === "reserve" || action.from === "trash" || action.from === "self" || action.from === "field") {
-            if (need > 0 && typeof action.count === "number" && availableFromSource(state, owner, action.from, self, srcType, undefined, canMoveSoulFromZone(action)) < action.count) return false
+            if (need > 0 && typeof action.count === "number" && availableFromSource(state, owner, action.from, self, srcType, undefined, canMoveSoulFromZone(action, state, owner)) < action.count) return false
         }
         return true
     },
@@ -795,7 +796,7 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     resetSelfBurst: (state, owner, _self, action) => {
         if (action.type !== "resetSelfBurst") return false
         const cost = typeof action.pay === "object" && "fixed" in action.pay ? action.pay.fixed : 0
-        return cost === 0 || costPayPlan(state, owner, cost) !== null
+        return cost === 0 || costPayPlan(state, owner, cost, undefined, false) !== null
     },
     moveCards: (state, owner, self, action, srcColors, srcType) => action.type === "moveCards" && moveCardsPayable(state, owner, self, action, srcType, srcColors),
     moveCoresFromSpirit: (state, owner, self, action, srcColors, srcType) => action.type === "moveCoresFromSpirit" && moveCoresFromSpiritPayable(state, owner, self, action, srcColors, srcType),
@@ -1163,7 +1164,7 @@ function judgePay(
         // コアを置いたものとして扱うのでコストの成立判定は不要
     } else if (isReserveToll(c)) {
         const assist = effectCostDiscountNexus(state, owner, self?.cardId)
-        if (costPayPlan(state, owner, Math.max(0, c.count - (assist?.amount ?? 0))) === null) return { cost: c, reason: UNPAYABLE_REASONS.removeCores ?? "コアが足りない" }
+        if (costPayPlan(state, owner, Math.max(0, c.count - (assist?.amount ?? 0)), undefined, false) === null) return { cost: c, reason: UNPAYABLE_REASONS.removeCores ?? "コアが足りない" }
     } else if (isKyoshuNexusPay(action) && action.kyoshuPayVia !== undefined && action.kyoshuPayVia !== "nexus" && !("pickLabel" in action.kyoshuPayVia)) {
         // 支払い方を選んだ後の再判定（#1205 承認時の注意1）：選んだ代替が今も払えなければ不発。
         // 強襲の回数はこの判定を通った後にだけ減らす（payHandler）
@@ -1800,8 +1801,8 @@ const payHandler: ActionHandler<"pay"> = (ctx, action) => {
             })
             return
         }
-        if (player.reserve < need) {
-            const plan = costPayPlan(state, owner, need)
+        if (normalReserveOf(player) < need) {
+            const plan = costPayPlan(state, owner, need, undefined, false)
             if (plan === null) {
                 fizzle(unpayableLine(sourceName, UNPAYABLE_REASONS.removeCores ?? "コアが足りない"))
                 return

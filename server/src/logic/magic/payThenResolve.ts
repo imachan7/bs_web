@@ -13,7 +13,7 @@ import { askMagicEntryChoice } from "./entryChoice"
 import { randomId } from "../../../../shared/randomId"
 
 export function canPayMagicCost(state: GameState, pid: PlayerId, cost: number): boolean {
-    return costPayPlan(state, pid, cost) !== null
+    return costPayPlan(state, pid, cost, undefined, false) !== null
 }
 
 // 払えるときだけ払って action を解決する。対話ではどのコアから払うかを聞く（effectCostPay）
@@ -39,7 +39,7 @@ export interface PayThenResolveOptions {
 export function payMagicCostThenResolve(state: GameState, pid: PlayerId, cardId: string, cost: number, action: EffectAction, opts: PayThenResolveOptions = {}): void {
     const { drawnSeed, usedVia } = opts
     const card = getCard(cardId)
-    const plan = costPayPlan(state, pid, cost)
+    const plan = costPayPlan(state, pid, cost, undefined, false)
     if (plan === null) {
         log(state, `${card.name}：コストを支払えないため発揮しなかった。`)
         return

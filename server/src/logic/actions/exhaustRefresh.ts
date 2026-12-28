@@ -39,7 +39,7 @@ import {
     recordTimed,
     recordBp,
 } from "../EffectModules"
-import { battlerOwnerOf, fieldCandidates, KEYWORDS, timedContentsOn, cardNameContains, effectActiveAtLevel, effectiveBp, hasArmorAgainst, hasFullEffectImmunity, hasMagicImmunity, instColors, instHasColor, instHasCost, isVanillaCard, matchesFamilyFilter, matchesTarget, spiritHasFamily, spiritHasKeyword, instMatchesCostFilter, instIsCombined, bravesOf } from "../../../../shared/rules"
+import { battlerOwnerOf, fieldCandidates, KEYWORDS, timedContentsOn, cardNameContains, effectActiveAtLevel, effectiveBp, hasArmorAgainst, hasFullEffectImmunity, hasMagicImmunity, instColors, instHasColor, instHasCost, isVanillaCard, matchesFamilyFilter, matchesTarget, pierces, spiritHasFamily, spiritHasKeyword, instMatchesCostFilter, instIsCombined, bravesOf } from "../../../../shared/rules"
 import { attemptOf, exhaustCauseOf, normalizeFilter, SELF_REQUIRED } from "./filter"
 import { detachBraveByEffect } from "../brave"
 import { COLOR_LABELS } from "../../../../data/constants"
@@ -189,11 +189,12 @@ const exhaustCore = (ctx: ActionCtx, action: ExhaustNum): void => {
                 return
             }
             const selfPid = findSpiritAny(state, self.instanceId)?.pid ?? owner
-            if (selfPid !== owner && isResisted(state, selfPid, self, attemptOf(ctx, "exhaust", "area"))) {
+            const pierceOpt = action.pierce !== undefined ? { pierce: action.pierce } : undefined
+            if (selfPid !== owner && isResisted(state, selfPid, self, attemptOf(ctx, "exhaust", "area", pierceOpt))) {
                 log(state, `${getCard(self.cardId).name}は${sourceName}の効果を受けないため疲労しなかった。`)
                 return
             }
-            exhaustSpirit(state, selfPid, self, exhaustCauseOf(ctx, "area"))
+            exhaustSpirit(state, selfPid, self, exhaustCauseOf(ctx, "area", pierceOpt))
             log(state, exhaustLog(sourceName, getCard(self.cardId).name, false))
             return
         }
@@ -302,9 +303,10 @@ const exhaustCore = (ctx: ActionCtx, action: ExhaustNum): void => {
         // highestLevel（SD13-005 連鎖「最もLvの高い相手のスピリット1体を疲労させる」）：候補の最大Lvへ
         // 絞る。同Lvが複数残れば候補全員が level に一致するので、対話時は対象選択に回る
         if (action.filter?.highestLevel) {
-            const pool = pickEnemyCandidates(state, opp, Infinity, matchesCandidate, srcColors, srcType, "exhaust", filter)
+            const pool = pickEnemyCandidates(state, opp, Infinity, matchesCandidate, srcColors, srcType, "exhaust", filter, action.pierce)
             if (pool.length > 0) filter.level = [pool.reduce((m, s) => Math.max(m, currentLevel(s).level), 0)]
         }
+        const pierceOpt = action.pierce !== undefined ? { pierce: action.pierce } : undefined
         // 対象指定時はその1体のみ処理（既に疲労済み・levelFilter不一致ならログを出して何もしない）
         if (targetInstanceId && !action.excludeTarget && !action.choosing && !action.picked) {
             const found0 = findSpiritAny(state, targetInstanceId)
@@ -312,9 +314,9 @@ const exhaustCore = (ctx: ActionCtx, action: ExhaustNum): void => {
                 log(state, `${sourceName}の疲労付与：対象がいなかった。`)
                 return
             }
-            const exhaustAttempt = attemptOf(ctx, "exhaust", "targeted")
+            const exhaustAttempt = attemptOf(ctx, "exhaust", "targeted", pierceOpt)
             // 付け替えの答えで再入すると picked が立つので、この分岐には来ない（汎用の選択経路が picked を読む）
-            const moved = settleOne(ctx, action, found0.inst, pickEnemyCandidates(state, opp, Infinity, matchesCandidate, srcColors, srcType, "exhaust", filter).map((s) => s.instanceId), exhaustAttempt)
+            const moved = settleOne(ctx, action, found0.inst, pickEnemyCandidates(state, opp, Infinity, matchesCandidate, srcColors, srcType, "exhaust", filter, action.pierce).map((s) => s.instanceId), exhaustAttempt)
             if (moved === null) return
             const found = findSpiritAny(state, moved.instanceId) ?? found0
             // excludeIds 付き＝count 体を1体ずつ選んでいる途中。この1体の処理が済んだら（受けなかった場合も含め）残りを選び直す
@@ -343,7 +345,7 @@ const exhaustCore = (ctx: ActionCtx, action: ExhaustNum): void => {
                 chainNext()
                 return
             }
-            exhaustSpirit(state, found.pid, found.inst, exhaustCauseOf(ctx, "targeted", action.bofuSourcePid !== undefined ? { bofu: { pid: action.bofuSourcePid, instanceId: self?.instanceId }, actorPid: action.bofuSourcePid, sourceType: "spirit" } : undefined))
+            exhaustSpirit(state, found.pid, found.inst, exhaustCauseOf(ctx, "targeted", { ...(action.bofuSourcePid !== undefined ? { bofu: { pid: action.bofuSourcePid, instanceId: self?.instanceId }, actorPid: action.bofuSourcePid, sourceType: "spirit" as const } : {}), ...(action.pierce !== undefined ? { pierce: action.pierce } : {}) }))
             log(state, exhaustLog(sourceName, getCard(found.inst.cardId).name, action.bofuSourcePid !== undefined))
             applyNoRefreshMarks(state, found.inst, action, owner, srcColors, srcType)
             chainNext()
@@ -354,8 +356,8 @@ const exhaustCore = (ctx: ActionCtx, action: ExhaustNum): void => {
                 if (remaining > 0) {
                     const nextCandidates = (
                         action.anySide
-                            ? pickAnySideCandidates(state, owner, (sp) => matchesLevel(sp) && sp.instanceId !== found.inst.instanceId && !action.excludeIds?.includes(sp.instanceId), srcColors, srcType, "exhaust")
-                            : pickEnemyCandidates(state, opp, Infinity, matchesCandidate, srcColors, srcType, "exhaust", filter)
+                            ? pickAnySideCandidates(state, owner, (sp) => matchesLevel(sp) && sp.instanceId !== found.inst.instanceId && !action.excludeIds?.includes(sp.instanceId), srcColors, srcType, "exhaust", filter, action.pierce)
+                            : pickEnemyCandidates(state, opp, Infinity, matchesCandidate, srcColors, srcType, "exhaust", filter, action.pierce)
                     ).map((s) => s.instanceId)
                     requestUpToChoice(
                         state,
@@ -381,8 +383,8 @@ const exhaustCore = (ctx: ActionCtx, action: ExhaustNum): void => {
         // anySide（BS03-104 運命分かつ岐路など）は自分側に疲労免疫・装甲を見ない（既存の anySide 系と同じ非対称ルール）。
         // chooserIsTarget（【暴風】）は疲労させられる側が選び、解決は発生源の持ち主の効果として行う
         const pool = action.anySide
-            ? pickAnySideCandidates(state, owner, (sp) => matchesLevel(sp) && !action.excludeIds?.includes(sp.instanceId), srcColors, srcType, "exhaust")
-            : pickEnemyCandidates(state, opp, Infinity, matchesCandidate, srcColors, srcType, "exhaust", filter)
+            ? pickAnySideCandidates(state, owner, (sp) => matchesLevel(sp) && !action.excludeIds?.includes(sp.instanceId), srcColors, srcType, "exhaust", filter, action.pierce)
+            : pickEnemyCandidates(state, opp, Infinity, matchesCandidate, srcColors, srcType, "exhaust", filter, action.pierce)
         let ids: string[] | null
         if (state.interactiveTargets) {
             ids = pickTargets(ctx, actionForChoice, {
@@ -405,8 +407,8 @@ const exhaustCore = (ctx: ActionCtx, action: ExhaustNum): void => {
                 // 非対話の自動選択は回復状態を先に（疲労済みは体数が余ったときだけ充てる）
                 const target = action.anySide
                     ? pool.filter((sp) => !ids!.includes(sp.instanceId)).sort((a, b) => Number(a.isRested) - Number(b.isRested) || effectiveBp(state, owner, b) - effectiveBp(state, owner, a))[0]
-                    : pickEnemyByBp(state, opp, Infinity, (s) => matchesCandidate(s) && !s.isRested && !ids!.includes(s.instanceId), srcColors, srcType, "exhaust", filter) ??
-                      pickEnemyByBp(state, opp, Infinity, (s) => matchesCandidate(s) && !ids!.includes(s.instanceId), srcColors, srcType, "exhaust", filter) ??
+                    : pickEnemyByBp(state, opp, Infinity, (s) => matchesCandidate(s) && !s.isRested && !ids!.includes(s.instanceId), srcColors, srcType, "exhaust", filter, action.pierce) ??
+                      pickEnemyByBp(state, opp, Infinity, (s) => matchesCandidate(s) && !ids!.includes(s.instanceId), srcColors, srcType, "exhaust", filter, action.pierce) ??
                       undefined
                 if (!target) break
                 ids.push(target.instanceId)
@@ -418,7 +420,7 @@ const exhaustCore = (ctx: ActionCtx, action: ExhaustNum): void => {
             ids,
             pool.map((sp) => sp.instanceId),
             (id) => findSpiritAny(state, id) ?? undefined,
-            attemptOf(ctx, "exhaust", "targeted"),
+            attemptOf(ctx, "exhaust", "targeted", pierceOpt),
             (inst, r) => log(state, `${getCard(inst.cardId).name}は${sourceName}の効果を受けなかった（${r.label}）。`),
             (pid) => action.anySide === true && pid === owner,
         )
@@ -429,7 +431,7 @@ const exhaustCore = (ctx: ActionCtx, action: ExhaustNum): void => {
             const found = findSpiritAny(state, id)
             if (!found || found.inst.isRested) continue
             exhaustedIds.push(id)
-            exhaustSpirit(state, found.pid, found.inst, exhaustCauseOf(ctx, "targeted", action.bofuSourcePid !== undefined ? { bofu: { pid: action.bofuSourcePid, instanceId: self?.instanceId }, actorPid: action.bofuSourcePid, sourceType: "spirit" } : undefined))
+            exhaustSpirit(state, found.pid, found.inst, exhaustCauseOf(ctx, "targeted", { ...(action.bofuSourcePid !== undefined ? { bofu: { pid: action.bofuSourcePid, instanceId: self?.instanceId }, actorPid: action.bofuSourcePid, sourceType: "spirit" as const } : {}), ...(action.pierce !== undefined ? { pierce: action.pierce } : {}) }))
             exhausted += 1
             log(state, exhaustLog(sourceName, getCard(found.inst.cardId).name, action.bofuSourcePid !== undefined))
             applyNoRefreshMarks(state, found.inst, action, owner, srcColors, srcType)
@@ -472,20 +474,21 @@ function exhaustAllTargets(ctx: ActionCtx, action: ExhaustNum): void {
     }
     const sides: PlayerId[] = action.anySide ? bothSidesPids(state, srcType) : [opp]
     const list: { pid: PlayerId; inst: CardInstance; instanceId: string }[] = []
+    const pierceOpt = action.pierce !== undefined ? { pierce: action.pierce } : undefined
     for (const pid of sides) {
         for (const s of fieldCandidates(state.players[pid], filter)) {
             if (s.isRested) continue
             if (!matchesTarget(state, pid, s, filter, self?.instanceId)) continue
-            if (isResisted(state, pid, s, attemptOf(ctx, "exhaust", "area"))) continue
+            if (isResisted(state, pid, s, attemptOf(ctx, "exhaust", "area", pierceOpt))) continue
             list.push({ pid, inst: s, instanceId: s.instanceId })
         }
     }
-    const settled = settleList(ctx, action, list, attemptOf(ctx, "exhaust", "area"))
+    const settled = settleList(ctx, action, list, attemptOf(ctx, "exhaust", "area", pierceOpt))
     if (settled === null) return
     let exhausted = 0
     const exhaustedIds: string[] = []
     for (const t of settled) {
-        if (exhaustSpirit(state, t.pid, t.inst, exhaustCauseOf(ctx, "area"))) {
+        if (exhaustSpirit(state, t.pid, t.inst, exhaustCauseOf(ctx, "area", pierceOpt))) {
             applyNoRefreshMarks(state, t.inst, action, owner, srcColors, srcType)
             exhaustedIds.push(t.inst.instanceId)
             exhausted++
@@ -546,23 +549,24 @@ function exhaustOwnNexus(ctx: ActionCtx, action: ExhaustNum): void {
 function exhaustNexusOrSpirit(ctx: ActionCtx, action: ExhaustNum): void {
     const { state, owner, opp, self, sourceName, srcColors, srcType, targetInstanceId } = ctx
     const oppField = state.players[opp].field
-    const nexusImmune = hasNexusEffectImmunity(state, owner, srcType, state.currentEffectSource?.extraSourceTypes, state.currentEffectSource?.burst)
+    const pierceOpt = action.pierce !== undefined ? { pierce: action.pierce } : undefined
+    const nexusImmune = !pierces(action.pierce, null) && hasNexusEffectImmunity(state, owner, srcType, state.currentEffectSource?.extraSourceTypes, state.currentEffectSource?.burst)
     // 疲労状態のスピリット／ネクサスも選べる（確定規則298行目）。選んだ分は excludeIds で除く
     const nexusCandidates = () => (nexusImmune ? [] : oppField.nexuses.filter((n) => !action.excludeIds?.includes(n.instanceId)))
     const spiritCandidates = () =>
         action.nexus === "also"
-            ? oppField.spirits.filter((s) => !action.excludeIds?.includes(s.instanceId) && !isResisted(state, opp, s, { ...attemptOf(ctx, "exhaust", action.all ? "area" : "targeted"), probing: true }))
+            ? oppField.spirits.filter((s) => !action.excludeIds?.includes(s.instanceId) && !isResisted(state, opp, s, { ...attemptOf(ctx, "exhaust", action.all ? "area" : "targeted", pierceOpt), probing: true }))
             : []
     const label = action.nexus === "also" ? "スピリット/ネクサス" : "ネクサス"
 
     if (action.all) {
         let exhausted = 0
-        const settled = settleList(ctx, action, [...spiritCandidates(), ...nexusCandidates()], attemptOf(ctx, "exhaust", "area"))
+        const settled = settleList(ctx, action, [...spiritCandidates(), ...nexusCandidates()], attemptOf(ctx, "exhaust", "area", pierceOpt))
         if (settled === null) return
         for (const t of settled) {
             if (oppField.spirits.includes(t)) {
-                if (exhaustSpirit(state, opp, t, exhaustCauseOf(ctx, "area"))) exhausted++
-            } else if (exhaustNexus(state, opp, t, exhaustCauseOf(ctx, "area"))) exhausted++
+                if (exhaustSpirit(state, opp, t, exhaustCauseOf(ctx, "area", pierceOpt))) exhausted++
+            } else if (exhaustNexus(state, opp, t, exhaustCauseOf(ctx, "area", pierceOpt))) exhausted++
         }
         log(state, `${sourceName}：相手の${label}${exhausted}個を疲労させた。`)
         return
@@ -587,11 +591,11 @@ function exhaustNexusOrSpirit(ctx: ActionCtx, action: ExhaustNum): void {
         const nexus = nexusCandidates().find((n) => n.instanceId === fromId)
         let spirit = nexus ? undefined : spiritCandidates().find((s) => s.instanceId === fromId)
         if (spirit) {
-            const moved = settleOne(ctx, action, spirit, spiritCandidates().map((s) => s.instanceId), attemptOf(ctx, "exhaust", "targeted"))
+            const moved = settleOne(ctx, action, spirit, spiritCandidates().map((s) => s.instanceId), attemptOf(ctx, "exhaust", "targeted", pierceOpt))
             if (moved === null) return
             spirit = moved
             // 候補の列挙は数えるだけ（probing）。払う耐性の確認と判定は、適用するこの1体で行う
-            const gate = gateTargetedApply(state, opp, spirit, attemptOf(ctx, "exhaust", "targeted"), action, self, sourceName)
+            const gate = gateTargetedApply(state, opp, spirit, attemptOf(ctx, "exhaust", "targeted", pierceOpt), action, self, sourceName)
             if (gate === "asked") return
             if (gate) {
                 log(state, `${getCard(spirit.cardId).name}は${sourceName}の効果を受けなかった（${gate.label}）。`)
@@ -599,8 +603,8 @@ function exhaustNexusOrSpirit(ctx: ActionCtx, action: ExhaustNum): void {
                 return
             }
         }
-        if (nexus) exhaustNexus(state, opp, nexus, exhaustCauseOf(ctx, "targeted"))
-        else if (spirit) exhaustSpirit(state, opp, spirit, exhaustCauseOf(ctx, "targeted"))
+        if (nexus) exhaustNexus(state, opp, nexus, exhaustCauseOf(ctx, "targeted", pierceOpt))
+        else if (spirit) exhaustSpirit(state, opp, spirit, exhaustCauseOf(ctx, "targeted", pierceOpt))
         else {
             log(state, `${sourceName}の疲労付与：対象がいなかった。`)
             return
@@ -626,19 +630,19 @@ function exhaustNexusOrSpirit(ctx: ActionCtx, action: ExhaustNum): void {
         if (!target) break
         handled.add(target.instanceId)
         // 非対話では聞かない（払えるなら払う）ので "asked" は返らない
-        const gate = gateTargetedApply(state, opp, target, attemptOf(ctx, "exhaust", "targeted"), action, self, sourceName)
+        const gate = gateTargetedApply(state, opp, target, attemptOf(ctx, "exhaust", "targeted", pierceOpt), action, self, sourceName)
         if (gate === "asked") return
         if (gate) {
             log(state, `${getCard(target.cardId).name}は${sourceName}の効果を受けなかった（${gate.label}）。`)
             remaining--
             continue
         }
-        if (exhaustSpirit(state, opp, target, exhaustCauseOf(ctx, "targeted"))) exhausted++
+        if (exhaustSpirit(state, opp, target, exhaustCauseOf(ctx, "targeted", pierceOpt))) exhausted++
         remaining--
     }
     for (const n of [...nexusCandidates()].sort((a, b) => Number(a.isRested) - Number(b.isRested))) {
         if (remaining <= 0) break
-        if (exhaustNexus(state, opp, n, exhaustCauseOf(ctx, "targeted"))) exhausted++
+        if (exhaustNexus(state, opp, n, exhaustCauseOf(ctx, "targeted", pierceOpt))) exhausted++
         remaining--
     }
     if (exhausted === 0) {
@@ -733,13 +737,14 @@ const heavyExhaustHandler: ActionHandler<"heavyExhaust"> = (ctx, action) => {
     if (filter === SELF_REQUIRED) return
     if (action.all) {
         const list: { pid: PlayerId; inst: CardInstance; instanceId: string }[] = []
+        const extraAttempt = action.pierce !== null ? { pierce: action.pierce } : undefined
         for (const s of fieldCandidates(state.players[opp], filter)) {
             if (s.heavyRested) continue
             if (!matchesTarget(state, opp, s, filter, self?.instanceId)) continue
-            if (isResisted(state, opp, s, attemptOf(ctx, "exhaust", "area", action.pierce === "all" ? { pierce: "all" } : undefined))) continue
+            if (isResisted(state, opp, s, attemptOf(ctx, "exhaust", "area", extraAttempt))) continue
             list.push({ pid: opp, inst: s, instanceId: s.instanceId })
         }
-        const settled = settleList(ctx, action, list, attemptOf(ctx, "exhaust", "area", action.pierce === "all" ? { pierce: "all" } : undefined))
+        const settled = settleList(ctx, action, list, attemptOf(ctx, "exhaust", "area", extraAttempt))
         if (settled === null) return
         const hitIds: string[] = []
         for (const t of settled) {
@@ -755,18 +760,19 @@ const heavyExhaustHandler: ActionHandler<"heavyExhaust"> = (ctx, action) => {
         return
     }
     const count = action.count ?? 1
+    const extraAttempt = action.pierce !== null ? { pierce: action.pierce } : undefined
     const candidates = (): CardInstance[] =>
-        pickEnemyCandidates(state, opp, Infinity, (s) => !s.heavyRested && matchesTarget(state, opp, s, filter, self?.instanceId), srcColors, srcType, "exhaust", filter, action.pierce === "all" ? "pierceAll" : undefined)
+        pickEnemyCandidates(state, opp, Infinity, (s) => !s.heavyRested && matchesTarget(state, opp, s, filter, self?.instanceId), srcColors, srcType, "exhaust", filter, action.pierce ?? undefined)
     // false＝付け替えの確認を出した（呼び出し側は中断する）
     const apply = (from: CardInstance): boolean => {
-        const target = settleOne(ctx, action, from, candidates().map((s) => s.instanceId), attemptOf(ctx, "exhaust", "targeted", action.pierce === "all" ? { pierce: "all" } : undefined))
+        const target = settleOne(ctx, action, from, candidates().map((s) => s.instanceId), attemptOf(ctx, "exhaust", "targeted", extraAttempt))
         if (target === null) return false
         // 付け替え先が絞り込みの外なら重疲労しない（LM18-G07・Q26776。destroy と同じ再判定）
         if (target.heavyRested || !matchesTarget(state, opp, target, filter, self?.instanceId)) {
             log(state, `${getCard(target.cardId).name}は${sourceName}の重疲労の条件に合わなかった。`)
             return true
         }
-        const resisted = resistanceAgainst(state, opp, target, attemptOf(ctx, "exhaust", "targeted", action.pierce === "all" ? { pierce: "all" } : undefined))
+        const resisted = resistanceAgainst(state, opp, target, attemptOf(ctx, "exhaust", "targeted", extraAttempt))
         if (resisted) {
             log(state, `${getCard(target.cardId).name}は${sourceName}の効果を受けなかった（${resisted.label}）。`)
             return true

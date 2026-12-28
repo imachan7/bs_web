@@ -12,7 +12,7 @@
 // 無言で無視されてしまうため、データ側の検査が必要）。
 import { referencedNexuses } from "../../../../shared/rules/grandwalker"
 import type { ResolvedTargetFilter, TargetFilter } from "../../type"
-import type { EffectAttempt } from "../../../../shared/rules"
+import type { EffectAttempt, Pierce } from "../../../../shared/rules"
 import { effectiveBp, iceWallColorsOf, instAllCosts, instColors, matchesFamilyFilter, matchesTarget, battlers } from "../../../../shared/rules"
 import { currentLevel, findInstanceAnywhere, getCard } from "../GameState"
 import type { ActionCtx } from "./types"
@@ -33,7 +33,7 @@ export function attemptOf(
     ctx: ActionCtx,
     op: EffectAttempt["op"],
     scope: EffectAttempt["scope"],
-    extra?: { ignoreSuperArmor?: true; ignoreAllArmor?: true; pierce?: "all" },
+    extra?: { pierce?: Pierce },
 ): EffectAttempt {
     return {
         op,
@@ -41,9 +41,7 @@ export function attemptOf(
         actorPid: ctx.owner,
         ...(ctx.srcType !== undefined ? { sourceType: ctx.srcType } : {}),
         ...(ctx.srcColors !== undefined ? { sourceColors: ctx.srcColors } : {}),
-        ...(extra?.ignoreSuperArmor ? { ignoreSuperArmor: true as const } : {}),
-        ...(extra?.ignoreAllArmor ? { ignoreAllArmor: true as const } : {}),
-        ...(extra?.pierce ? { pierce: extra.pierce } : {}),
+        ...(extra?.pierce !== undefined ? { pierce: extra.pierce } : {}),
     }
 }
 
@@ -58,7 +56,7 @@ export function exhaustCauseOf(
         // 【暴風】のように実行者・発生源種別が ctx と違う経路だけ上書きする
         actorPid?: import("../../type").PlayerId
         sourceType?: import("../../type").CardType
-        pierce?: "all" | null
+        pierce?: Pierce | null
     },
 ): ExhaustCause {
     return {

@@ -78,7 +78,7 @@ export function canPayHandSummon(
         summonSuppression: undefined,
     })
     const need = cost + minMaintain + summonVoidToll(state, card, pid, undefined)
-    return summonPayPlan(state, pid, need) !== null
+    return summonPayPlan(state, pid, need, false, false, undefined, minMaintain) !== null
 }
 
 // 相手の効果（または own:true なら自分の効果・《神託》）でボイドからコアが増えたとき、手札の「召喚できる」すべて（Q5531・Q5537・Q27214・G46-8）

@@ -11,6 +11,7 @@
 export * from "./rules/level"
 export * from "./rules/symbols"
 export * from "./rules/keywordState"
+export * from "./rules/pierce"
 export * from "./rules/resistance"
 export * from "./rules/bp"
 export * from "./rules/targetFilter"

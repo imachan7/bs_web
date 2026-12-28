@@ -1201,7 +1201,7 @@ export function summonFreeFromHandIndex(
     if (voidToll > 0) payVoidToll(state, owner, card, suppCtx)
     // フィールドのコアはコスト優先で充当し、余りを置くコアへ回す（payCost が面倒を見る。
     // 支払い元が維持コア割れしたらそこで消滅する）。無償のときは余分をここで払う
-    const autoPlan = isPaid && opts?.paySources === undefined ? summonPayPlan(state, owner, cost + maintain, opts?.reserveOnly === true, requireSoul, opts?.sourceKeep) : undefined
+    const autoPlan = isPaid && opts?.paySources === undefined ? summonPayPlan(state, owner, cost + maintain, opts?.reserveOnly === true, requireSoul, opts?.sourceKeep, maintain) : undefined
     let placedFromField = 0
     let soulMaintain = opts?.placeSoulCore === true && maintain >= 1 && soulCoreInReserve(player)
     let soulTrashed = false
@@ -1572,7 +1572,7 @@ export function summonFreeFromTrashIndex(
     }
     if (voidToll > 0) payVoidToll(state, owner, card, suppCtxTrash)
     // フィールドのコアはコスト優先で充当し、余りを置くコアへ回す（payCost が面倒を見る）。無償のときは余分をここで払う
-    const autoPlan = isPaid && opts?.paySources === undefined ? summonPayPlan(state, owner, cost + maintain, opts?.reserveOnly === true, requireSoul, opts?.sourceKeep) : undefined
+    const autoPlan = isPaid && opts?.paySources === undefined ? summonPayPlan(state, owner, cost + maintain, opts?.reserveOnly === true, requireSoul, opts?.sourceKeep, maintain) : undefined
     let placedFromField = 0
     let soulMaintain = opts?.placeSoulCore === true && maintain >= 1 && soulCoreInReserve(player)
     let soulTrashed = false
@@ -1767,7 +1767,7 @@ const isTriggerCounterFree = (state: GameState, owner: PlayerId, summonedBy: str
 function summonPayable(state: GameState, owner: PlayerId, card: CardData, cost: number, maintain: number, toll: number, fromField: number, opts?: { payCost?: true; paySources?: PaySource[]; surchargeBatch?: true; reserveOnly?: true; sourceKeep?: SourceCoreKeep; effectSourceColors?: readonly Color[]; summonedBy?: string }, requireSoulForCost = false): boolean {
     if (!opts?.payCost) return canPayFreeSummonSurcharge(state, owner, card, maintain, opts?.surchargeBatch === true, opts?.reserveOnly === true, opts?.sourceKeep, opts?.effectSourceColors ?? [], suppressionContextFromEffect(owner, false, card, opts?.summonedBy, state.currentEffectSource))
     if (opts.paySources !== undefined) return state.players[owner].reserve - toll + fromField >= maintain + cost
-    return summonPayPlan(state, owner, cost + maintain + toll, opts.reserveOnly === true, requireSoulForCost, opts.sourceKeep) !== null
+    return summonPayPlan(state, owner, cost + maintain + toll, opts.reserveOnly === true, requireSoulForCost, opts.sourceKeep, maintain) !== null
 }
 
 // 煌臨元カードを有償（EffectPay）で召喚できるか（候補の絞り込み用。S1・BS46-036）
@@ -1778,7 +1778,7 @@ export function canPayKourinOriginSummon(state: GameState, owner: PlayerId, card
     const combineHosts = card.type === "brave" ? braveCombineCandidates(state, owner, cardId) : []
     const minMaintain = combineHosts.length > 0 ? 0 : summonMinCores(state, owner, card)
     const voidToll = summonVoidToll(state, card, owner, undefined)
-    return summonPayPlan(state, owner, cost + minMaintain + voidToll, false, false) !== null
+    return summonPayPlan(state, owner, cost + minMaintain + voidToll, false, false, undefined, minMaintain) !== null
 }
 
 // 煌臨元カードを召喚する（N1 dest:"summonFree"／S1 dest:"summon"）。
@@ -1834,7 +1834,7 @@ export function summonFreeFromKourinOrigin(
         if (askSummonCores(state, owner, card, owed, resume, owed > 0)) return "pending"
     }
     if (!isPaid && askSurchargePay(state, owner, card, false, maintain, resume, { effectSourceColors: srcColors, summonSuppression: suppCtxKourin })) return "pending"
-    const autoPlan = isPaid && !progress.costPaid ? summonPayPlan(state, owner, cost + maintain + voidToll, false, false) : undefined
+    const autoPlan = isPaid && !progress.costPaid ? summonPayPlan(state, owner, cost + maintain + voidToll, false, false, undefined, maintain) : undefined
     if (isPaid) {
         if (voidToll > player.reserve) {
             log(state, `${sourceName}：コアが足りず${card.name}を召喚できなかった。`)

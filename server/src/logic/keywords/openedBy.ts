@@ -7,22 +7,26 @@ import { noteCoverage } from "../../../../shared/coverage"
 import { KEYWORD_REGISTRY } from "../../../../shared/keywords"
 import { matchesPick } from "../../../../shared/rules/cardPick"
 import { coreRemovalAllowed } from "../../../../shared/rules/coreGate"
+import { soulCoreToTrashBlocked } from "../../../../shared/rules/constraints"
 import { entryActive } from "../../../../shared/rules/effectStop"
 import { battlers, cardHasTeam, effectSources, instTeams } from "../../../../shared/rules/level"
 import type { CardInstance, EffectAction, EffectDef, GameState, Keyword, MoveCardsSummonAction, PlayerId } from "../../type"
 import type { ActionCtx } from "../actions/types"
 import { currentLevel, getCard, log, pushSameEffectContinuation, resolveInOrder, summonMinCores, suspend } from "../GameState"
 import { notifyHandGained, requestChoice, resolveAction } from "../EffectModules"
-import { placeDenial } from "../summonGate"
+import { placeDenial, summonDenial } from "../summonGate"
 import { handGainDenial } from "../handGate"
 import { checkNexusDeplete } from "../nexusVanish"
 import { moveSoulCoreAllowed, normalReserveOf, soulCoreOnInstance } from "../soulCore"
 import { resolveEffectPay } from "../../../../shared/rules/effectPay"
 import { summonVoidToll } from "../../../../shared/rules/summonToll"
+import { suppressionContextFromEffect } from "../../../../shared/rules/summonSuppression"
+import { braveCombineCandidates } from "../../../../shared/summon"
 import { summonPayPlan } from "../summonCores"
 import { moveSoulCoreWithTrigger } from "../soulCorePlaced"
 import { checkExhaustOnCoreChange } from "../state/exhaust"
 import { matchesDeckEffectSource, type DeckEffectSourceInfo } from "../deckSourceMatch"
+import { isOnceNameUsed, markOnceNameUsed } from "../oncePerTurn"
 import { recordRevealedAddedToHand } from "../record"
 
 export type OpenedByEntry = Extract<EffectDef, { kind: "openedBy" }>
@@ -215,6 +219,7 @@ export function resolveKeywordRevealCostMod(
             if (effect.kind !== "keywordRevealCostMod" || effect.keyword !== keyword) continue
             if (!entryActive(state, revealCtx.ownerPid, source, effect, level)) continue
             if (effect.cost !== "selfSoulCoreToTrash") continue
+            if (soulCoreToTrashBlocked(state, revealCtx.ownerPid)) continue
             if (!soulCoreOnInstance(player, source.instanceId) || !moveSoulCoreAllowed(player.soulCore, "self", "trash", source.instanceId)) continue
             if (
                 battlers(player).some((s) => s.instanceId === source.instanceId) &&
@@ -354,16 +359,42 @@ function anyDeckOpenPlaceAvailable(state: GameState, pid: PlayerId, cardId: stri
     const toll = summonVoidToll(state, card, pid, undefined)
     if (!isPaid) return state.players[pid].reserve >= maintain + toll
     const { cost } = resolveEffectPay(state, pid, card, { fixed: placePayFixed }, { fromHand: false, origin: "deck", effectSummon: false, summonSuppression: undefined })
+    return normalReserveOf(state.players[pid]) >= toll && summonPayPlan(state, pid, cost + maintain + toll, false, false, undefined, maintain) !== null
+}
+
+function anyDeckOpenSummonAvailable(state: GameState, pid: PlayerId, cardId: string, summonPay: "cost" | { fixed: number }): boolean {
+    const card = getCard(cardId)
+    if (card.type !== "spirit" && card.type !== "brave" && card.type !== "ultimate") return false
+    if (summonDenial(state, { pid, cardId, from: "revealed", cause: "effect", paid: true }) !== null) return false
+    const suppCtx = suppressionContextFromEffect(pid, true, card, undefined, state.currentEffectSource)
+    const { cost } = resolveEffectPay(state, pid, card, summonPay, {
+        fromHand: false,
+        origin: "deck",
+        effectSummon: true,
+        effectSourceColors: card.colors,
+        summonSuppression: suppCtx,
+    })
+    const maintain = card.type === "brave" && braveCombineCandidates(state, pid, cardId).length > 0 ? 0 : summonMinCores(state, pid, card)
+    const toll = summonVoidToll(state, card, pid, suppCtx)
     return normalReserveOf(state.players[pid]) >= toll && summonPayPlan(state, pid, cost + maintain + toll) !== null
 }
 
-// いまその行き先へ移せるか（手札＝手札を増やせるか、配置＝無償/固定コスト配置の禁止と維持コア）
+function summonOptionLabel(pay: "cost" | { fixed: number }): string {
+    return pay === "cost" ? "コストを支払って召喚する" : `${pay.fixed}コスト支払って召喚する`
+}
+
+// いまその行き先へ移せるか（手札＝手札を増やせるか、配置＝無償/固定コスト配置の禁止と維持コア、召喚＝召喚禁止とコスト・維持コア）
 function anyDeckOpenDestAvailable(state: GameState, item: AnyDeckOpenItem): boolean {
     if (Array.isArray(item.dest)) {
         return handGainDenial(state, { pid: item.pid, from: "deck", cause: "effect" }) === null || anyDeckOpenPlaceAvailable(state, item.pid, item.cardId, item.placePayFixed)
     }
     if (item.dest === "hand") return handGainDenial(state, { pid: item.pid, from: "deck", cause: "effect" }) === null
-    return anyDeckOpenPlaceAvailable(state, item.pid, item.cardId, item.placePayFixed)
+    if (item.dest === "placeNexus") return anyDeckOpenPlaceAvailable(state, item.pid, item.cardId, item.placePayFixed)
+    if (item.dest === "summon") {
+        if (item.summonPay === undefined) throw new Error(`anyDeckOpenDestAvailable: dest:"summon" に summonPay が無い (${item.cardId})`)
+        return anyDeckOpenSummonAvailable(state, item.pid, item.cardId, item.summonPay)
+    }
+    throw new Error(`anyDeckOpenDestAvailable: 想定外の dest (${String(item.dest)})`)
 }
 
 // オープンしたカードのうち、この節を持ち、いま行き先へ移せるものだけ。addOpenedToHand の items は必ずこれで作る
@@ -382,10 +413,17 @@ export function anyDeckOpenItems(
                     ("by" in e && e.by === "sourceDeckOpen" && matchesDeckEffectSource(state, item.pid, e.source, source))),
         )
         if (entry === undefined) continue
+        if (entry.by === "sourceDeckOpen") {
+            // Q8071：手札枚数の上限はオープンされた時点で判定する
+            if (entry.handAtMost !== undefined && state.players[item.pid].hand.length > entry.handAtMost) continue
+            if (entry.oncePerTurnByName === true && isOnceNameUsed(state, item.pid, item.cardId, entry.id)) continue
+        }
         const withDest: AnyDeckOpenItem = {
             ...item,
             dest: entry.dest,
             ...("placePay" in entry && entry.placePay !== undefined ? { placePayFixed: entry.placePay.fixed } : {}),
+            ...(entry.dest === "summon" ? { summonPay: entry.pay } : {}),
+            ...(entry.by === "sourceDeckOpen" && entry.oncePerTurnByName === true ? { oncePerTurnByName: true as const } : {}),
             effectId: entry.id,
         }
         if (anyDeckOpenDestAvailable(state, withDest)) items.push(withDest)
@@ -402,13 +440,20 @@ export function stepAnyDeckOpenToHand(
     const zone = state.revealedCards
     const isFromRevealed = action.after === undefined
 
-    const moveOne = (item: AnyDeckOpenItem, chosenDest?: "hand" | "placeNexus"): { moved: boolean; pendingThen?: { pid: PlayerId; cardId: string; action: EffectAction } } => {
-        const dest: "hand" | "placeNexus" = chosenDest ?? (Array.isArray(item.dest) ? "hand" : item.dest)
-        const ok = dest === "hand"
-            ? handGainDenial(state, { pid: item.pid, from: "deck", cause: "effect" }) === null
-            : anyDeckOpenPlaceAvailable(state, item.pid, item.cardId, item.placePayFixed)
+    const moveOne = (item: AnyDeckOpenItem, chosenDest?: "hand" | "placeNexus" | "summon"): { moved: boolean; pendingThen?: { pid: PlayerId; cardId: string; action: EffectAction } } => {
+        const dest: "hand" | "placeNexus" | "summon" = chosenDest ?? (Array.isArray(item.dest) ? "hand" : item.dest)
+        const ok =
+            dest === "hand"
+                ? handGainDenial(state, { pid: item.pid, from: "deck", cause: "effect" }) === null
+                : dest === "placeNexus"
+                  ? anyDeckOpenPlaceAvailable(state, item.pid, item.cardId, item.placePayFixed)
+                  : dest === "summon"
+                    ? item.summonPay !== undefined && anyDeckOpenSummonAvailable(state, item.pid, item.cardId, item.summonPay)
+                    : (() => {
+                          throw new Error(`stepAnyDeckOpenToHand: 想定外の dest (${String(dest)})`)
+                      })()
         if (!ok) {
-            log(state, `${getCard(item.cardId).name}：${dest === "hand" ? "手札を増やせない" : "配置できない"}ため、オープンされたまま残った。`)
+            log(state, `${getCard(item.cardId).name}：${dest === "hand" ? "手札を増やせない" : dest === "placeNexus" ? "配置できない" : "召喚できない"}ため、オープンされたまま残った。`)
             return { moved: false }
         }
         const entry =
@@ -416,10 +461,39 @@ export function stepAnyDeckOpenToHand(
                 ? getCard(item.cardId).effects.find((e) => e.kind === "openedBy" && e.id === item.effectId)
                 : openedByAnyDeckOpenEntries(item.cardId)[0]
         if (entry !== undefined) noteCoverage(entry, "openedBy")
+        if (item.oncePerTurnByName === true && item.effectId !== undefined) {
+            markOnceNameUsed(state, item.pid, item.cardId, item.effectId)
+        }
         const thenAction =
             entry !== undefined && entry.kind === "openedBy" && "by" in entry && entry.by === "sourceDeckOpen"
                 ? entry.thenIfAdded
                 : undefined
+        if (dest === "summon") {
+            // 召喚の手順（コスト支払い・置くコアの選択・召喚時誘発・相手の「召喚されたとき」）は revealApplyOne の summon に任せる。
+            // 持ち主の場へ出すので owner はカードの持ち主にする
+            const card = getCard(item.cardId)
+            resolveAction(
+                state,
+                item.pid,
+                null,
+                {
+                    type: "revealApplyOne",
+                    cardId: item.cardId,
+                    srcPid: item.pid,
+                    dest: "summon",
+                    pay: item.summonPay!,
+                    ...(isFromRevealed ? { fromRevealed: true as const } : {}),
+                },
+                undefined,
+                card.colors,
+                card.type,
+                undefined,
+                undefined,
+                item.cardId,
+            )
+            added.push({ pid: item.pid, cardId: item.cardId })
+            return { moved: true }
+        }
         if (dest === "placeNexus") {
             // 配置の手順（コスト支払い・置くコアの選択・配置時誘発）は revealApplyOne の placeNexus に任せる。
             // 持ち主の場へ置くので owner はカードの持ち主にする
@@ -493,19 +567,31 @@ export function stepAnyDeckOpenToHand(
     if (action.cursor > 0 && action.skipPrev !== true) {
         const prev = action.items[action.cursor - 1]
         if (prev !== undefined) {
-            const chosenDest: "hand" | "placeNexus" | null = Array.isArray(prev.dest)
+            const chosenDest: "hand" | "placeNexus" | "summon" | null = Array.isArray(prev.dest)
                 ? chosenOption === "手札に加える"
                     ? "hand"
                     : chosenOption === `${prev.placePayFixed}コスト支払って配置する`
                       ? "placeNexus"
                       : null
-                : chosenOption === (prev.dest === "hand" ? "手札に加える" : "配置する")
-                  ? prev.dest
-                  : null
+                : prev.dest === "hand"
+                  ? chosenOption === "手札に加える"
+                      ? "hand"
+                      : null
+                  : prev.dest === "placeNexus"
+                    ? chosenOption === "配置する"
+                        ? "placeNexus"
+                        : null
+                    : prev.dest === "summon"
+                      ? prev.summonPay !== undefined && chosenOption === summonOptionLabel(prev.summonPay)
+                          ? "summon"
+                          : null
+                      : (() => {
+                            throw new Error(`stepAnyDeckOpenToHand: 想定外の dest (${String(prev.dest)})`)
+                        })()
             if (chosenDest !== null) {
                 const res = moveOne(prev, chosenDest)
                 if (state.pendingChoice) {
-                    // 配置や thenIfAdded で選択待ちになったら、残りの確認はその後に回す
+                    // 配置・召喚や thenIfAdded で選択待ちになったら、残りの確認はその後に回す
                     pushAfterSuspend(action.cursor, res.pendingThen)
                     return { suspended: true, added }
                 }
@@ -516,6 +602,7 @@ export function stepAnyDeckOpenToHand(
     for (let i = action.cursor; i < action.items.length; i++) {
         const item = action.items[i]!
         if (isFromRevealed && (!zone || !zone.cardIds.includes(item.cardId))) continue
+        if (item.oncePerTurnByName === true && item.effectId !== undefined && isOnceNameUsed(state, item.pid, item.cardId, item.effectId)) continue
         if (Array.isArray(item.dest)) {
             const handOk = handGainDenial(state, { pid: item.pid, from: "deck", cause: "effect" }) === null
             const placeOk = anyDeckOpenPlaceAvailable(state, item.pid, item.cardId, item.placePayFixed)
@@ -565,16 +652,32 @@ export function stepAnyDeckOpenToHand(
         }
         // 移せない間は聞かずにオープンされたまま元の効果の続きへ進む
         if (!anyDeckOpenDestAvailable(state, item)) {
-            log(state, `${getCard(item.cardId).name}：${item.dest === "hand" ? "手札を増やせない" : "配置できない"}ため、オープンされたまま残った。`)
+            log(state, `${getCard(item.cardId).name}：${item.dest === "hand" ? "手札を増やせない" : item.dest === "placeNexus" ? "配置できない" : "召喚できない"}ため、オープンされたまま残った。`)
             continue
         }
         if (state.interactiveTargets) {
+            const prompt =
+                item.dest === "hand"
+                    ? `${getCard(item.cardId).name}：オープンされたこのカードを手札に加えますか？`
+                    : item.dest === "placeNexus"
+                      ? `${getCard(item.cardId).name}：オープンされたこのネクサスをコストを支払わずに配置しますか？`
+                      : item.dest === "summon"
+                        ? item.summonPay === "cost"
+                            ? `${getCard(item.cardId).name}：オープンされたこのカードをコストを支払って召喚しますか？`
+                            : `${getCard(item.cardId).name}：オープンされたこのカードを${item.summonPay!.fixed}コスト支払って召喚しますか？`
+                        : (() => {
+                              throw new Error(`stepAnyDeckOpenToHand: 想定外の dest (${String(item.dest)})`)
+                          })()
+            const options =
+                item.dest === "hand"
+                    ? ["手札に加える", "手札に加えない"]
+                    : item.dest === "placeNexus"
+                      ? ["配置する", "配置しない"]
+                      : [summonOptionLabel(item.summonPay!), "召喚しない"]
             requestChoice(
                 state,
                 owner,
-                item.dest === "hand"
-                    ? `${getCard(item.cardId).name}：オープンされたこのカードを手札に加えますか？`
-                    : `${getCard(item.cardId).name}：オープンされたこのネクサスをコストを支払わずに配置しますか？`,
+                prompt,
                 [],
                 false,
                 {
@@ -586,7 +689,7 @@ export function stepAnyDeckOpenToHand(
                 },
                 self ?? null,
                 "option",
-                item.dest === "hand" ? ["手札に加える", "手札に加えない"] : ["配置する", "配置しない"],
+                options,
                 item.pid,
                 undefined,
                 // 聞いているのはこのカード自身の効果。続き（after）はオープンした側の効果なので、そのときは発生源を変えない

@@ -20,6 +20,7 @@ import {
 } from "../EffectModules"
 import { instKind, coreIntakeRefused, effectiveBp, hasGlobalConstraint, isEndStepLocked, noteHeldKeyword, spiritHasKeyword, battlers, currentLevel } from "../../../../shared/rules"
 import { coreRemovalAllowed } from "../../../../shared/rules/coreGate"
+import { soulCoreToTrashBlocked } from "../../../../shared/rules/constraints"
 import { entryActive } from "../../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../../shared/coverage"
 import { checkNexusDeplete, takeCoresFromSpirit } from "../removal"
@@ -68,7 +69,8 @@ const includeTrashSoulCore = (action: PlaceCoresAction): boolean =>
 
 // リザーブ／トラッシュからリザーブ／トラッシュ／スピリット／ネクサスへ置くときは[ソウルコア]も含められる
 // （excludeSoulCore 指定時・ボイド・ライフ・deckSide 行き、同じゾーンへの移動は不可）
-export const canMoveSoulFromZone = (action: PlaceCoresAction): boolean =>
+export const canMoveSoulFromZone = (action: PlaceCoresAction, state?: GameState, owner?: PlayerId): boolean =>
+    !(action.to === "trash" && state !== undefined && owner !== undefined && soulCoreToTrashBlocked(state, owner)) &&
     action.excludeSoulCore !== true &&
     (action.from === "reserve" || action.from === "trash") &&
     action.to !== "life" &&
@@ -122,7 +124,7 @@ export function availableFromSource(
             return self ? normalCoresOn(player, self) : 0
         case "field":
             return (
-                player.field.nexuses.reduce((sum, n) => sum + n.cores, 0) +
+                player.field.nexuses.reduce((sum, n) => sum + normalCoresOn(player, n), 0) +
                 battlers(player).reduce(
                     (sum, s) =>
                         sum +
@@ -214,10 +216,10 @@ function takeFromSource(
             // 保護・下限で1個も取れなかったスピリットは候補から外す（外さないと同じ個体を選び続ける）
             const exhausted = new Set<string>()
             while (remaining > 0) {
-                const nexusCandidates = player.field.nexuses.filter((n) => n.cores > 0)
+                const nexusCandidates = player.field.nexuses.filter((n) => normalCoresOn(player, n) > 0)
                 if (nexusCandidates.length > 0) {
-                    const t = nexusCandidates.reduce((most, n) => (n.cores > most.cores ? n : most))
-                    const got = Math.min(remaining, t.cores)
+                    const t = nexusCandidates.reduce((most, n) => (normalCoresOn(player, n) > normalCoresOn(player, most) ? n : most))
+                    const got = Math.min(remaining, normalCoresOn(player, t))
                     t.cores -= got
                     checkNexusDeplete(state, owner, t, owner)
                     remaining -= got
@@ -288,7 +290,7 @@ function placeCoresSpread(ctx: ActionCtx, action: PlaceCoresAction): void {
         log(state, `${sourceName}：${blocked}ため発動しなかった。`)
         return
     }
-    const allowSoul = canMoveSoulFromZone(action)
+    const allowSoul = canMoveSoulFromZone(action, state, owner)
     const available = availableFromSource(state, owner, action.from, self, ctx.srcType, action.downTo, allowSoul, action.replacedFromVoid === true)
     // countCounter（「〜1個につき」）は配り始める時点で数える（BS33-029-2。配る途中で置いたコアは数え直さない）
     const wanted = action.countCounter !== undefined && action.count !== "all"
@@ -577,7 +579,7 @@ function placeCoresLegacy(ctx: ActionCtx, inAction: PlaceCoresAction): void {
         action.from !== "void" &&
         action.fillTo === undefined &&
         action.upToLevel === undefined &&
-        availableFromSource(state, owner, action.from, self, srcType, undefined, canMoveSoulFromZone(action), action.replacedFromVoid === true) <= 0
+        availableFromSource(state, owner, action.from, self, srcType, undefined, canMoveSoulFromZone(action, state, owner), action.replacedFromVoid === true) <= 0
     ) {
         log(state, `${sourceName}：コアが無かった。`)
         if (action.from === "life" && (action.lifeTakenCount ?? 0) > 0) finishPlaceCoresLifeLoss(state, owner, action, action.lifeTakenCount!)
@@ -715,7 +717,7 @@ function placeCoresLegacy(ctx: ActionCtx, inAction: PlaceCoresAction): void {
             log(state, `${sourceName}：置ける個数を決められなかった。`)
             return
         }
-        const capacity = availableFromSource(state, owner, action.from, self, srcType, undefined, canMoveSoulFromZone(action), action.replacedFromVoid === true)
+        const capacity = availableFromSource(state, owner, action.from, self, srcType, undefined, canMoveSoulFromZone(action, state, owner), action.replacedFromVoid === true)
         const n = action.count === "all" ? capacity : Math.min(action.count, capacity)
         if (n <= 0) {
             log(state, `${sourceName}：置けるコアがなかった。`)
@@ -826,7 +828,7 @@ function placeCoresLegacy(ctx: ActionCtx, inAction: PlaceCoresAction): void {
                 : false
     const ownTargetCount = targetsFinal.filter(isOwnTarget).length
     let includeSoul = false
-    if ((canMoveSoulFromZone(action) || lifeFrom) && zoneHasSoul && perTarget >= 1 && ownTargetCount > 0) {
+    if ((canMoveSoulFromZone(action, state, owner) || (lifeFrom && !(action.to === "trash" && soulCoreToTrashBlocked(state, owner)))) && zoneHasSoul && perTarget >= 1 && ownTargetCount > 0) {
         const normalAvail =
             action.from === "reserve"
                 ? normalReserveOf(player)

@@ -21,6 +21,7 @@ import ACTION_HANDLERS from "../server/src/logic/actions/index"
 import { PAYABLE_TYPES } from "../server/src/logic/actions/pay"
 import { findSoulDrivePays } from "../server/src/logic/keywords/soulDrive"
 import { KEYWORDS, KEYWORD_GRANT_FORMS, TIMED_KEYWORD_GRANT_FORMS } from "../shared/rules"
+import { ALL_ARMOR_NAMES } from "../shared/rules/pierce"
 import { COLOR_LABELS } from "../data/constants"
 import type { CardData, EffectCounter, GrandwalkerEffectDef } from "../server/src/type"
 import { isAllowedRuleCounter, timedEffectComboError } from "../server/src/logic/actions/timedEffect"
@@ -2340,8 +2341,19 @@ function checkNewPartAxes(c: CardData, add: (cardId: string, message: string) =>
                 add(c.cardId, `${effectId} の useGrandwalkerSkill.treatedCount は正の整数か null のみ（省略不可。FP18-2）`)
             }
         }
-        if (o["type"] === "heavyExhaust" && o["pierce"] !== "all" && o["pierce"] !== null) {
-            add(c.cardId, `${effectId} の heavyExhaust.pierce は "all" か null のみ（省略不可。FP18-5）`)
+        if (o["type"] === "heavyExhaust" && o["pierce"] !== null) {
+            const p = o["pierce"]
+            const armorNames = new Set<string>(ALL_ARMOR_NAMES)
+            const validPierce =
+                typeof p === "object" &&
+                p !== null &&
+                !Array.isArray(p) &&
+                Object.keys(p as Record<string, unknown>).length === 1 &&
+                (("stoppedOnlyBy" in p && Array.isArray((p as Record<string, unknown>)["stoppedOnlyBy"]) && ((p as Record<string, unknown>)["stoppedOnlyBy"] as unknown[]).every((x) => typeof x === "string" && armorNames.has(x))) ||
+                    ("notStoppedBy" in p && Array.isArray((p as Record<string, unknown>)["notStoppedBy"]) && ((p as Record<string, unknown>)["notStoppedBy"] as unknown[]).every((x) => typeof x === "string" && armorNames.has(x))))
+            if (!validPierce) {
+                add(c.cardId, `${effectId} の heavyExhaust.pierce は Pierce か null のみ（省略不可。FP18-5）`)
+            }
         }
         if (o["type"] === "removeCores" && o["countMax"] !== undefined) {
             if (typeof o["count"] !== "number" || o["countCounter"] === undefined || typeof o["countMax"] !== "number" || !Number.isInteger(o["countMax"]) || (o["countMax"] as number) < 1) {

@@ -65,7 +65,7 @@ function resumeTargetAction(state: GameState, info: TaxNegateInfo, nextCheckedId
 function applyActionTaxPayment(state: GameState, info: TaxNegateInfo, taxCost: number, nextCheckedIds: string[]): void {
     const casterName = state.players[info.casterPid].name
     const magicName = info.casterSourceCardId !== undefined ? getCard(info.casterSourceCardId).name : "効果"
-    const plan = summonPayPlan(state, info.casterPid, taxCost, false)
+    const plan = summonPayPlan(state, info.casterPid, taxCost, false, false, undefined, 0)
     if (plan === null) {
         log(state, `${casterName}は${taxCost}コストを支払えないため、${magicName}のアタックステップを終了する効果は無効になった。`)
         return

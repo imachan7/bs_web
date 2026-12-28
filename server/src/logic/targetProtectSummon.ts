@@ -31,7 +31,7 @@ function canAffordProtectSummon(state: GameState, holder: PlayerId, cardId: stri
     const surcharge = summonSurcharge(state, holder, card, false, card.colors, undefined)
     const canCombine = card.type === "brave" && braveCombineCandidates(state, holder, cardId).length > 0
     const minMaintain = canCombine ? 0 : summonMinCores(state, holder, card)
-    return autoPayPlan(state, holder, fixedCost + surcharge + minMaintain) !== null
+    return autoPayPlan(state, holder, fixedCost + surcharge + minMaintain, false, undefined, undefined, minMaintain >= 1) !== null
 }
 
 // 対象になった自分のスピリット（耐性で受けない個体は除く：Q21007）に対して、手札から召喚できる targetProtectSummon 候補を収集する
