@@ -533,7 +533,13 @@ export function fireFieldEventTriggers(
             // 自分自身が召喚された／《煌臨》したときは発揮しない。すでに場にいるときに発揮する効果のため
             // （Q6745・Q6960・CONFIRMED_RULES 2026-12-03）。「このスピリット自身が」と書かれた節は selfOnly／eventTargetIsSelf を持つ
             if (ARRIVAL_EVENTS.has(event) && selfOverride?.inst.instanceId === inst.instanceId && effect.selfOnly !== true && effect.eventTargetIsSelf !== true) continue
-            if (!effectActiveOnBoard(state, pid, inst, effect, level)) continue
+            if (!effectActiveOnBoard(state, pid, inst, effect, level)) {
+                // 効果の中で起きて出口まで遅らせる出来事は、Lvだけ解決する時点で見る（frame の levelRecheck）。
+                // 同じ効果の解決中にコアが増えてLvが上がれば、上がったLvの効果も発揮できる（Q7756・Q17059）。
+                // Lv以外の理由（合体条件・条件など）で働かないものは、ここで落とす
+                const levelOnly = effect.levels !== null && effect.levels.length > 0 && effectActiveOnBoard(state, pid, inst, effect, effect.levels[0]!)
+                if (!(levelOnly && collect === undefined && derivedHoldId(state, event) !== undefined)) continue
+            }
             // 期間つきの「誘発・起動・Uトリガーだけを発揮しない」（BS28-082：exceptContinuous）。
             // fieldEvent は誘発なので止める。継続効果は止めない（isNonContinuousEntry）。
             // entryActive はここでは呼ばない（phaseTurn 等の判定がこのループに無いため）

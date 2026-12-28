@@ -191,6 +191,97 @@ console.log("=== BS48-10thX03 アタック時デッキ破棄（光導1体につ�
     assert(!me.isRested, "スピリットカード破棄で回復（Lv3）")
 }
 
+console.log("=== BS48-10thX03 Q7756 コア4個（Lv2）でアタックし、星界放のコアでLv3になったら回復／別に置いたら回復しない ===")
+{
+    // コアを自身に置く：破棄の時点ではLv2、置いた後にLv3
+    const s = game("2189-x03-q7756", true)
+    const me = put(s, "p1", "BS48-10thX03", 4) // Lv2（Lv3は5個）
+    const other = put(s, "p1", VANILLA, 1)
+    put(s, "p1", GW6, 2)
+    s.phase = "attack"
+    assert(handleAction(s, "p1", { type: "attack", instanceId: me.instanceId }) === null, "アタック（Q7756）")
+    for (let g = 0; g < 30 && s.pendingChoice; g++) {
+        const ch = s.pendingChoice
+        if (ch.candidates.includes(me.instanceId) && ch.candidates.includes(other.instanceId)) {
+            assert(handleAction(s, ch.pid, { type: "resolveChoice", instanceId: me.instanceId }) === null, "星界放のコアを自身に置く")
+        } else {
+            const option = ch.options?.find((o) => o.includes("発動する")) ?? ch.options?.[0]
+            const cand = autoPickTarget(ch)
+            assert(handleAction(s, ch.pid, ch.orderPick ? { type: "resolveChoice", order: [...ch.orderPick.keys] } : option !== undefined ? { type: "resolveChoice", option } : cand ? { type: "resolveChoice", instanceId: cand } : { type: "resolveChoice" }) === null, "選択に答えられる")
+        }
+    }
+    assert(me.cores === 5, `コア5個でLv3（${me.cores}）`)
+    assert(!me.isRested, "Q7756: Lv3になったので回復する")
+    // コアを別のスピリットに置く：Lv2のまま
+    const s2 = game("2189-x03-q7756b", true)
+    const me2 = put(s2, "p1", "BS48-10thX03", 4)
+    const other2 = put(s2, "p1", VANILLA, 1)
+    put(s2, "p1", GW6, 2)
+    s2.phase = "attack"
+    assert(handleAction(s2, "p1", { type: "attack", instanceId: me2.instanceId }) === null, "アタック（Q7756 別置き）")
+    for (let g = 0; g < 30 && s2.pendingChoice; g++) {
+        const ch = s2.pendingChoice
+        if (ch.candidates.includes(me2.instanceId) && ch.candidates.includes(other2.instanceId)) {
+            assert(handleAction(s2, ch.pid, { type: "resolveChoice", instanceId: other2.instanceId }) === null, "星界放のコアを別のスピリットに置く")
+        } else {
+            const option = ch.options?.find((o) => o.includes("発動する")) ?? ch.options?.[0]
+            const cand = autoPickTarget(ch)
+            assert(handleAction(s2, ch.pid, ch.orderPick ? { type: "resolveChoice", order: [...ch.orderPick.keys] } : option !== undefined ? { type: "resolveChoice", option } : cand ? { type: "resolveChoice", instanceId: cand } : { type: "resolveChoice" }) === null, "選択に答えられる")
+        }
+    }
+    assert(me2.cores === 4 && other2.cores === 2, `自身はコア4個のまま（${me2.cores}／${other2.cores}）`)
+    assert(me2.isRested, "Q7756: Lv2のままなので回復しない")
+}
+
+console.log("=== BS48-10thX03 Q7755 Lv3で合体中ブレイヴの効果でスピリットカードが破棄されたら回復 ===")
+{
+    const s = game("2189-x03-q7755", true)
+    const me = put(s, "p1", "BS48-10thX03", 5) // Lv3
+    // 雷神砲カノン・アームズ（BS11-060・合体条件コスト5以上）【合体中】『アタック時』相手デッキ1枚破棄
+    assert(getCard("BS11-060").name === "雷神砲カノン・アームズ", "BS11-060 雷神砲カノン・アームズ")
+    const brave = createInstance("BS11-060", s.turn, 0)
+    brave.braveCombined = true
+    s.players.p1.field.combinedBraves.push(brave)
+    me.braveRefs = [{ slot: "single", instanceId: brave.instanceId }]
+    refreshLevelAsOverrides(s)
+    // 自身の破棄（光導1体で2枚）はマジック、ブレイヴの破棄（1枚）はスピリットになるよう並べる
+    s.players.p2.deck = ["BS01-117", "BS01-117", VANILLA, ...Array.from({ length: 37 }, () => VANILLA)]
+    s.phase = "attack"
+    assert(handleAction(s, "p1", { type: "attack", instanceId: me.instanceId }) === null, "アタック（Q7755）")
+    // 自身の効果を先に解決する（破棄はマジック2枚で回復しないはずの順）
+    answerAll(s, (o) => o.includes("リブラ・ゴレムX"))
+    assert(s.players.p2.deck.length === 37, `自身2枚＋ブレイヴ1枚を破棄（残${s.players.p2.deck.length}）`)
+    assert(!me.isRested, "Q7755: 合体中ブレイヴの効果でスピリットカードが破棄されたので回復する")
+}
+
+console.log("=== BS48-10thX03 星界放ライフガードはこのスピリットのアタックだけ（別のスピリットではライフが減る） ===")
+{
+    const s = game("2189-x03-guard", true)
+    const me = put(s, "p1", "BS48-10thX03", 5) // Lv3
+    const other = put(s, "p1", VANILLA, 1)
+    put(s, "p1", GW6, 2)
+    s.phase = "attack"
+    const lifeBefore = s.players.p2.life
+    assert(handleAction(s, "p1", { type: "attack", instanceId: me.instanceId }) === null, "リブラ・ゴレムXでアタック")
+    for (let g = 0; g < 30 && s.pendingChoice; g++) {
+        const ch = s.pendingChoice
+        if (ch.candidates.includes(other.instanceId)) {
+            assert(handleAction(s, ch.pid, { type: "resolveChoice", instanceId: other.instanceId }) === null, "星界放のコアを別のスピリットに置く")
+        } else {
+            const option = ch.options?.find((o) => o.includes("発動する")) ?? ch.options?.[0]
+            const cand = autoPickTarget(ch)
+            assert(handleAction(s, ch.pid, option !== undefined ? { type: "resolveChoice", option } : cand ? { type: "resolveChoice", instanceId: cand } : { type: "resolveChoice" }) === null, "選択に答えられる")
+        }
+    }
+    for (let g = 0; g < 10 && s.isFlashTiming; g++) assert(handleAction(s, s.priorityPlayer, { type: "pass" }) === null, "フラッシュを閉じる")
+    assert(handleAction(s, "p2", { type: "takeLife" }) === null, "ライフで受ける")
+    assert(s.players.p2.life === lifeBefore, "このスピリットのアタックでは相手のライフは減らない")
+    assert(handleAction(s, "p1", { type: "attack", instanceId: other.instanceId }) === null, "別の自分のスピリットでアタック")
+    for (let g = 0; g < 10 && s.isFlashTiming; g++) assert(handleAction(s, s.priorityPlayer, { type: "pass" }) === null, "フラッシュを閉じる")
+    assert(handleAction(s, "p2", { type: "takeLife" }) === null, "ライフで受ける")
+    assert(s.players.p2.life === lifeBefore - 1, "別のスピリットのアタックでは相手のライフが減る")
+}
+
 console.log("=== BS48-XX01 アクセル軽減（色シンボルで神を埋める）／星界放ブロックされない ===")
 {
     const s = game("2189-xx01", true)

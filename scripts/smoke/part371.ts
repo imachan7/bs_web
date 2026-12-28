@@ -7,6 +7,8 @@ import { checkEntryBaseline } from "./entryBaseline"
 // 制約の type → p1 が使ったときに効くプレイヤー（旧 type と同じ）
 const EXPECTED: Record<string, PlayerId | "both"> = {
     lifeGuard: "p1",
+    armorDisabledForPid: "p2", // side 省略時は相手（BS11-049。自分に積む SD01-040 は side:"own"）
+    noBurstActivation: "p2",
     handCostDeltaForPid: "p1",
     millCap: "p1",
     cantRefresh: "p2",
@@ -83,11 +85,9 @@ console.log("=== 1. 移したカードデータ15か所が、正しい制約を�
         if (action.duration === "nextOpponentTurn") s.turnPlayer = "p2"
         const rule = (action.content[0] as { rule: { type: string } }).rule
         const placed = (["p1", "p2"] as PlayerId[]).filter((pid) => playerHas(s, pid, rule.type))
-        // 【装甲】を働かなくするのは、アーマーパージ（SD01-040）が自分、ジャンビ・オレピス（BS11-049）が相手
-        // バーストの発動禁止は、珊瑚の樹海（BS21-072）がお互い、ホワイトアウト（BS21-080）が相手
-        // handCostSetForPid は BS18-060 がお互い、BS30-047 が自分だけ（「自分の手札にある白のマジック」）
-        // lifeGuard は自分のライフを守る形が自分（p1）。BS48-10thX03 は「相手のライフはこのスピリットのアタックでは減らない」で side:"opponent"、相手（p2）に積む
-        const want = action.side === "both" ? "both" : rule.type === "armorDisabledForPid" ? (cardId === "SD01-040" ? "p1" : "p2") : rule.type === "noBurstActivation" ? (cardId === "BS21-072" ? "both" : "p2") : rule.type === "handCostSetForPid" && cardId === "BS30-047" ? "p1" : rule.type === "lifeGuard" && action.side === "opponent" ? "p2" : EXPECTED[rule.type]
+        // 積まれる側はデータの side で決まる（own＝自分、opponent＝相手、both＝両方）。
+        // side が無いときだけ、制約の種類ごとの既定の側（EXPECTED）で確かめる
+        const want = action.side === "both" ? "both" : action.side === "own" ? "p1" : action.side === "opponent" ? "p2" : EXPECTED[rule.type]
         const ok = want === "both" ? placed.length === 2 : placed.length === 1 && placed[0] === want
         assert(ok, `${cardId} ${getCard(cardId).name}：${rule.type} が ${want} に積まれる`)
     }
