@@ -7,9 +7,9 @@ import { normalCoresOn } from "../soulCore"
 import { coreRemovalAllowed } from "../coreGate"
 import { entryActive } from "../../../../shared/rules/effectStop"
 import { noteCoverage, noteKeyword } from "../../../../shared/coverage"
-import type { CardData, CardInstance, PendingChoice, EffectDef, GameState, GrandwalkerEffectDef, PlayerId } from "../../type"
+import type { CardData, CardInstance, PendingChoice, EffectDef, GameState, PlayerId } from "../../type"
 import { currentLevel, findInstanceAnywhere, getCard, log, opponentOf, pushResumeFrames, suspend } from "../GameState"
-import { grandwalkerTakeableCores, nexusKindRules } from "../../../../shared/rules/grandwalker"
+import { grandwalkerAbilities, grandwalkerTakeableCores, nexusKindRules } from "../../../../shared/rules/grandwalker"
 import { accelEffectiveColors, findAccelFreeGrant, handAbilityEffectiveCost, magicEffectiveColors } from "../../../../shared/cost"
 import { accelOf, effectSources, handCardBanned, instHasStaticKeyword, isVirtualSource, battlers, matchesTarget, zoneSpiritEffectsDisabled } from "../../../../shared/rules"
 import { kourinOriginPayable } from "../../../../shared/rules/kourinOrigin"
@@ -84,11 +84,12 @@ export function magicNegateExhaustCandidates(
 
 export type GrandwalkerDomainNegateCandidate = {
     gw: CardInstance
+    source: CardInstance
     gwEffect: Extract<EffectDef, { kind: "magicNegate" }>
 }
 
 // cost:{grandwalkerDomainCoresToTrash}（LM18-06・Q19012）：指定名の自分の創界神ネクサスからコアをトラッシュに置いたあとの Lv で、
-// その創界神ネクサスの【神域】（magicNegate）がまだ未使用（元の magicNegateUsedTurn を共有）で発揮できるもの
+// その創界神ネクサスの【神域】（magicNegate。合体中の神話ブレイヴ含む）がまだ未使用（元の magicNegateUsedTurn を共有）で発揮できるもの
 function grandwalkerDomainNegateCandidates(
     state: GameState,
     defenderPid: PlayerId,
@@ -98,14 +99,15 @@ function grandwalkerDomainNegateCandidates(
     fromHand: boolean,
 ): GrandwalkerDomainNegateCandidate[] {
     const out: GrandwalkerDomainNegateCandidate[] = []
-    for (const gw of state.players[defenderPid].field.grandwalkers) {
+    const player = state.players[defenderPid]
+    for (const gw of player.field.grandwalkers) {
         const gwCard = getCard(gw.cardId)
         if (gwCard.name !== name) continue
         if (grandwalkerTakeableCores(state, defenderPid, gw, "ownTrash", defenderPid) < count) continue
         const afterGw: CardInstance = { ...gw, cores: Math.max(0, gw.cores - count) }
         const afterLv = currentLevel(afterGw).level
-        for (const e of gwCard.effects) {
-            if (e.kind !== "magicNegate" || (e as GrandwalkerEffectDef).ability !== "domain") continue
+        for (const { source, effect: e } of grandwalkerAbilities(player, gw, "domain")) {
+            if (e.kind !== "magicNegate") continue
             if (e.anyHandCardUse === true) {
                 if (!fromHand || handUseKind === "burst") continue
             } else {
@@ -113,13 +115,14 @@ function grandwalkerDomainNegateCandidates(
                 if (handUseKind === "accel" && !e.alsoAccel) continue
                 if (handUseKind !== "magic" && handUseKind !== "burst" && handUseKind !== "accel") continue
             }
-            if (!entryActive(state, defenderPid, afterGw, e, afterLv)) continue
+            const entrySource = source.instanceId === gw.instanceId ? afterGw : source
+            if (!entryActive(state, defenderPid, entrySource, e, afterLv, afterGw)) continue
             if (e.phase !== undefined && state.phase !== e.phase) continue
             if (e.turn === "own" && defenderPid !== state.turnPlayer) continue
             if (e.turn === "opponent" && defenderPid === state.turnPlayer) continue
             // Q19012：元の【神域】のターン1回記録を共有する
-            if (e.oncePerTurn && isOnceUsed(state, defenderPid, gw, e, "magicNegateUsedTurn")) continue
-            out.push({ gw, gwEffect: e })
+            if (e.oncePerTurn && isOnceUsed(state, defenderPid, source, e, "magicNegateUsedTurn")) continue
+            out.push({ gw, source, gwEffect: e })
             break
         }
     }
@@ -309,7 +312,7 @@ export function payMagicNegate(
             picked.gw.cores -= count
             state.players[pid].trashCores += count
             // Q19012：元の創界神ネクサスの【神域】のターン1回記録を消費する
-            if (picked.gwEffect.oncePerTurn) markOnceUsed(state, pid, picked.gw, picked.gwEffect, "magicNegateUsedTurn")
+            if (picked.gwEffect.oncePerTurn) markOnceUsed(state, pid, picked.source, picked.gwEffect, "magicNegateUsedTurn")
             log(state, `${getCard(inst.cardId).name}：${name}のコア${count}個をトラッシュに置き、【神域】をコアをボイドに置いたものとして発揮した。`)
         }
     } else if ("exhaustSelf" in effect.cost) {

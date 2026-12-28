@@ -1248,7 +1248,8 @@ function judgePay(
 // 使用・起動の前に、最上位の pay が成立するかを見る（理由は「〜ため」に続く形。成立するなら null）。self はマジックなら null
 export function unpayablePayReason(state: GameState, owner: PlayerId, action: Extract<EffectAction, { type: "pay" }>, source: CardData, self: CardInstance | null = null, activated = false): string | null {
     const skipThen = JSON.stringify(action.then).includes('"eventTargetOnly"')
-    return judgePay(state, owner, self, action, source.colors, source.type, undefined, skipThen, activated).reason
+    const colors = self !== null && source.nexusKind === "grandwalker" ? instColors(self) : source.colors
+    return judgePay(state, owner, self, action, colors, source.type, undefined, skipThen, activated).reason
 }
 
 // chooseActionMode viableOnly（「Aする。または、Bする」）の提示絞り用。成立するモードの番号を返す。

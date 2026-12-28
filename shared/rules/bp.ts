@@ -468,7 +468,8 @@ export function checkAuraCondition(
         return countNexusesWeighted(board, sourcePid, (n) => instHasColor(n, color), srcType) >= count
     }
     if ("grandwalkers" in condition) {
-        return matchingGrandwalkers(board, sourcePid, condition.grandwalkers).length > 0
+        const host = sourceInst !== undefined && sourceInst.braveCombined === true ? (hostsOf(player, sourceInst)[0] ?? sourceInst) : sourceInst
+        return matchingGrandwalkers(board, sourcePid, condition.grandwalkers, host).length > 0
     }
     if ("ownUltimateAtLeast" in condition) {
         const { ownUltimateAtLeast, color } = condition
