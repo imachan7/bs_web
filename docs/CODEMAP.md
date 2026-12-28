@@ -1738,11 +1738,27 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `deckDiscardKyokaCount`（fn）：【強化】（青）＋ deckMillBonus：相手へのデッキ破棄効果の枚数+n枚。1枚以上破棄するときだけ（Q766）、
 - `discardFromDeck`（fn）
 
-## server/src/logic/actions/moveCards.ts
+## server/src/logic/actions/moveCardsCandidates.ts
 
+- `MoveCards`（型）
+- `isSummonMove`（const）：召喚の枝か（dest で絞って召喚だけの欄を読む。#1466）
+- `isPaidMove`（const）：支払い（通常コスト・固定額・コスト置換・フィールドのコアのみ）を伴う moveCards か。
+- `directCombineHosts`（fn）：noDirectCombineToBatch の召喚では、効果開始時に場にいた個体だけをブレイヴの直接合体先候補にする（Q26623）
+- `distinctColorsAssignable`（fn）：F1（BS30-040-1）：色が互いに異なるカードを1枚ずつ選ぶ。選んだカードの集まりに、互いに違う色を
+- `sameCostViableCosts`（fn）：同じ印刷コストのカードが need 枚以上揃うコストの集合（BS42-X05-3：コストが同じスピリットカード4枚）
+- `zoneOf`（fn）
+- `zoneLabel`（fn）
+- `carry`（fn）：読み替え・再入で、きっかけのカード・発生源の色と種別・選択結果をそのまま渡す（ctx.resolve は省略した値を引き継がない）
 - `millEventIndices`（fn）
+- `skipLabelOf`（fn）
+- `effectiveFrom`（fn）：alsoFrom のゾーン選択が済んでいればそちら、まだなら from（deployNexus の pendingZone と同じ形）
+- `zoneCardCost`（fn）：ゾーンにあるカードのコスト。手札／トラッシュ／デッキではその場所にある間の置換（zoneCardCostAs）で見る
+- `cardPickZone`（fn）：カード選択の中断でクライアントへ見せるゾーン（effectiveFrom を cardZone の型へ畳む。
 - `moveCardCandidates`（fn）：候補（ゾーンのインデックス）。選び終わるまでゾーンは変わらないので、選択の途中でも同じ値になる
+- `sameNameOnField`（fn）：同じカード名・同じ種別の自分の個体がフィールドにいるか
 - `moveCardsPayable`（fn）：pay の then に置けるか（「書いてある数どおり」動かせるか）。upTo は0枚でも成り立つので扱わない
+- `viaSoryo`（fn）：【操霊】での召喚か（selfSummonCost.viaSoryo 用。【操霊】の効果は summonedBy:"soryo" を持つ）
+- `affordable`（fn）：払えるか（自動で選ぶときに払えないカードを避ける。pay:"cost" の召喚は候補そのものから外す＝旧 summonFromTrashFree.payCost と同じ）
 - `fieldCoresSpendable`（fn）：フィールドから取り出せるコア（維持コアぶんは残す。案B-inside：[ソウルコア]は動かさない）
 
 ## server/src/logic/actions/moveCardsDownTo.ts
