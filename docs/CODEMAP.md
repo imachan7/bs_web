@@ -693,7 +693,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## shared/rules/keywordState.ts
 
-- `hostKindOf`（fn）：個体の種別（kind:"keyword" の hostKinds 判定。アルティメットは field.ultimates にいる個体）
+- `hostKindOf`（fn）：個体の種別（hostKinds 判定。創界神ネクサスは field.grandwalkers、アルティメットは field.ultimates にいる個体）
 - `braveHostKindMatches`（fn）：ブレイヴ側の誘発エントリ（triggered・step）の hostKinds 判定（キーワード版と同じ意味。Q20486・#882）。
 - `spiritHasKeyword`（fn）：状態を考慮したキーワード判定：カード静的 ‖ 一時付与（tempKeywords） ‖ 継続付与（keywordGrant）。
 - `noteHeldKeyword`（fn）：計測用：inst が実際に持つ【keyword】のエントリを記録する。合体中のブレイヴ経由のキーワードは
@@ -849,7 +849,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `displayLevel`（fn）：「見た目・他のカードから見えるレベル」。**効果の発揮判定にだけ効く置き換え**
 - `instInShinkaihoState`（fn）：真界放状態（26系《真界放》）: soulCoreRequired のLv（常にLv2）に現在いること。
 - `bravesOf`（fn）：ホストに合体しているブレイヴの実体。参照が切れている（実体が既に無い）ぶんは黙って落とす
-- `hostsOf`（fn）：ブレイヴが合体しているホスト。**異魔神ブレイヴは2体returnsする**（実体1つ・参照2本）
+- `hostsOf`（fn）：ブレイヴが合体しているホスト。**異魔神ブレイヴは2体返す**（実体1つ・参照2本）。神話ブレイヴは創界神ネクサスも含む
 - `battlerOwnerOf`（fn）：個体を持つ側。スピリット・アルティメットのどちらにも無ければ "p2"（従来の直書き `spirits.includes(x) ? "p1" : "p2"` と同じ既定）
 - `braveLevelOf`（fn）：合体状態のブレイヴのレベル。**合体スピリット上のコア数**（＝ホストのコア数）を
 - `braveBpBonus`（fn）：合体しているブレイヴが足す「合体時BP+」の合計。**ホストのコア数で合体状態のレベルが変わる**ため、
@@ -1013,6 +1013,17 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `selectableIndicesForGroups`（fn）：対話トグル選択用（FC1-1）：既に選択中の添字（解除可能）＋追加しても割り当て可能な未選択の添字
 - `additionalCandidatesForGroups`（fn）：1枚ずつ追加選択用（FC1-6）：未選択かつ追加しても割り当て可能な添字
 - `findBeforeOnKourinOpenSources`（fn）：場の beforeOnKourinOpen の発生源のうち、ステップ・ターン・対象スピリットの条件を満たすものをすべて返す
+
+## shared/rules/sagaBrave.ts
+
+- `isSagaBrave`（fn）：神話ブレイヴかどうかは種類の表で決める（系統「神話」からは推し量らない。Q29236）
+- `isGrandwalkerHost`（fn）：この個体が場の創界神ネクサス（field.grandwalkers）にいるか
+- `allBraveHosts`（fn）：合体先になり得る場の個体すべて（スピリット・アルティメット・創界神ネクサス）。
+- `isCombinedWithGrandwalker`（fn）：この合体中ブレイヴが創界神ネクサスと合体しているか（Q1209・Q1210）
+- `nonGrandwalkerCombinedBraves`（fn）：創界神ネクサスと合体中のブレイヴを除いた合体中ブレイヴ一覧。
+- `matchesNexusBraveCondition`（fn）：神話ブレイヴが創界神ネクサス host の合体条件（nexusBraveCondition）を満たすか（Q1202・Q1203）。
+- `matchesAnyBraveCondition`（fn）：スピリット・アルティメット・創界神ネクサスのどれに対しても使える合体条件の共通入口（Q1203・Q1212）
+- `ignoresSummonTriggerByCostOnGrandwalker`（fn）：Q1210：創界神ネクサスへ直接合体した神話ブレイヴは、「『このブレイヴの召喚時』効果は発揮しない」を受けない
 
 ## shared/rules/selfCostAs.ts
 
@@ -1707,7 +1718,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/actions/destroyOwnBrave.ts
 
-- `ownBraveCandidates`（fn）：自分のブレイヴ1つ＝合体スピリットに合体しているブレイヴか、スピリット状態のブレイヴ（BS23-075）
+- `ownBraveCandidates`（fn）：自分のブレイヴ1つ＝合体スピリットに合体しているブレイヴか、スピリット状態のブレイヴ（BS23-075。創界神ネクサス合体中は対象外：Q1209）
 
 ## server/src/logic/actions/drawDiscard.ts
 
@@ -3910,10 +3921,12 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `DestroyContext`（型）：破壊の発生源コンテキスト（省略可）。復活系効果（reviveOnDestroy）が参照する。
 - `MagicEntryDef`（型）：kind:"magic" エントリ（magicAsGrant の仮想エントリを含む）。使用決定時点で捕捉して解決まで運ぶ形（BS32-X05-1）
 - `BraveKind`（型）：ブレイヴの種類。種類が共通して持つ決まりは shared/rules/braveKind.ts の表に置き、カードの effects には書かない。
+- `BraveHostKind`（型）：ブレイヴの合体先の種類（効果の hostKinds に書く。【スピリット合体中】＝spirit、【アルティメット合体中】＝ultimate、【ネクサス合体中】＝grandwalke…
 - `NexusKind`（型）：ネクサスの種類。種類が共通して持つ決まりは shared/rules/grandwalker.ts の表に置き、カードの effects には書かない
 - `Oracle`（型）：《神託》の条件
 - `CardData`（型）
 - `GrandwalkerEffectDef`（型）：創界神ネクサスの効果。【神技】＝"skill"、【神域】＝"domain"、どちらの見出しも付かない効果（「シンボルは赤としても扱う」）＝null
+- `SagaBraveEffectDef`（型）：神話ブレイヴの効果。【〜合体中】（whileCombined）では hostKinds を必須にする（省くと創界神ネクサスと合体中に【スピリット合体中】が働く。SAGA_BRAVE…
 - `CardDataSource`（型）：カードの JSON に書く形。創界神ネクサスの効果だけ ability が必須（書き忘れると「【神技】発揮後」などに黙って当たらなくなる）。
 - `SoulCoreLocation`（型）：ソウルコアの居場所（docs/design/SOULCORE.md）。**コアの数値（reserve/trashCores/inst.cores）には含めない**
 - `BattleState`（型）：バトル（アタック〜解決まで）の状態

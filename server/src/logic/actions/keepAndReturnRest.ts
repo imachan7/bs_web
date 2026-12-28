@@ -12,7 +12,7 @@ import { handCardSelfImmune, handImmuneFor } from "../../../../shared/rules/hand
 import { cardSelfImmuneInZone } from "../../../../shared/rules/cardSelfImmunity"
 import { isWaiting } from "../../../../shared/rules/waiting"
 import { isTokenCard } from "../../../../shared/cardDb"
-import { hostsOf } from "../../../../shared/rules"
+import { hostsOf, nonGrandwalkerCombinedBraves } from "../../../../shared/rules"
 import { targetableNexuses, targetableSpirits } from "../targeting"
 import type { CardInstance } from "../../type"
 import type { InternalAction } from "../../types/internalAction"
@@ -36,7 +36,8 @@ function fieldSelectableCards(
     const battlerList = targetableSpirits(state, targetPid, (inst) => !isResisted(state, targetPid, inst, attempt), { kinds: ["spirit", "ultimate"] })
     const nexusList = targetableNexuses(state, targetPid, (inst) => !isResisted(state, targetPid, inst, attempt))
     // Q7048：効果を受けないスピリット/アルティメットに合体しているブレイヴも指定できず、デッキの下にも戻らない
-    const combinedBraveList = player.field.combinedBraves.filter((brave) => {
+    // Q1209：創界神ネクサスと合体中のブレイヴは対象外
+    const combinedBraveList = nonGrandwalkerCombinedBraves(player).filter((brave) => {
         if (isWaiting(brave)) return false
         if (isResisted(state, targetPid, brave, attempt)) return false
         const hosts = hostsOf(player, brave)

@@ -63,6 +63,7 @@ import {
     LABELED_KEYWORDS,
     onlyColors,
     battlers,
+    allBraveHosts,
 } from "../../../../shared/rules"
 
 // 期間つき効果を一覧に記録する（docs/design/TIMED_EFFECTS.md）。一覧への追加はここだけにし、記録したら必ず個体の写しを作り直す
@@ -140,7 +141,7 @@ function applyTimedCopies(state: GameState): void {
     // この後の組み直しで上書きされる。ブレイヴのコストを変える【合体時】（SD26-X02）はここでは見えない
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         const player = state.players[pid]
-        for (const host of battlers(player)) {
+        for (const host of allBraveHosts(player)) {
             const braves = bravesOf(player, host)
             if (braves.length > 0) host.braveComposite = braveCompositeOf(state, pid, braves, host)
         }
@@ -583,7 +584,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
     // ここには入れず、shared/rules.ts の effectiveBp が都度引く
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         const player = state.players[pid]
-        for (const host of battlers(player)) {
+        for (const host of allBraveHosts(player)) {
             const braves = bravesOf(player, host)
             if (braves.length === 0) continue
             // 合体状態の目印（braveCombined）と判定に使うコア数は、組み直しの**前**に立てる。
@@ -1853,7 +1854,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
     // も、合体コストへは bravesOf 経由で入るので再帰で拾う
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         const player = state.players[pid]
-        for (const host of battlers(player)) {
+        for (const host of allBraveHosts(player)) {
             const braves = bravesOf(player, host)
             if (braves.length === 0) continue
             host.braveComposite = braveCompositeOf(state, pid, braves, host)

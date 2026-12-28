@@ -141,3 +141,92 @@ interface SagaBrave extends BraveBase {
 | 3 | 【転神】の3つの読み方と `tenshin` |
 | 4 | 画面（試作 → 確認 → 実装） |
 | 5 | カードを弾ごとに入れる |
+
+## 7. `field.combinedBraves` 読み取り箇所の仕分け（§5 の4）
+
+創界神ネクサスと合体中のブレイヴを「入れる／入れない」で全読み取り箇所を仕分けた表。「入れない」側の判定はすべて `shared/rules/sagaBrave.ts` の `nonGrandwalkerCombinedBraves` を通す（Q1209・Q599）。
+
+| ファイル | 関数・箇所 | 入れるか | 理由 |
+| :-- | :-- | :-- | :-- |
+| `server/src/logic/actions/battleFlow.ts` | `removeOneOfAnyTypeHandler` | 入れない | 相手のブレイヴ破壊・バウンス対象（Q1209） |
+| `server/src/logic/actions/control.ts` | `pickDestroyAnyBrave` | 入れない | 相手のブレイヴ破壊対象（Q1209） |
+| `server/src/logic/actions/pay.ts` | `destroyAny`（pay成立判定） | 入れない | 相手のブレイヴ破壊対象（Q1209） |
+| `shared/rules/payResolve.ts` | `destroyAny`（shared pay成立判定） | 入れない | 相手のブレイヴ破壊対象（Q1209） |
+| `server/src/logic/actions/keepAndReturnRest.ts` | `fieldSelectableCards` | 入れない | 相手フィールドの残すカード指定対象（Q1209） |
+| `server/src/logic/actions/destroyOwnBrave.ts` | `ownBraveCandidates` | 入れない | 自分のブレイヴ破壊対象。**読み**：Q1209 は「相手のブレイヴ」の答えだが、自分の効果でも同じ見方にする |
+| `shared/summon.ts` | `combineOwnBraveCandidates`（`alsoCombinedBraves`） | 入れない | 効果で付け替えるブレイヴの対象。**読み**：同上 |
+| `server/src/ai/choiceEval.ts` | `scoreOptionChoice`（`hasOppBrave`） | 入れない | 相手ブレイヴ破壊モードの評価（破壊対象外を数えない：Q1209） |
+| `shared/rules/sagaBrave.ts` | `nonGrandwalkerCombinedBraves` | 入れない（判定本体） | 創界神ネクサスと合体中のブレイヴを除く共通関数 |
+| `server/src/logic/brave.ts` | `attachBrave` / `detachBrave*` / `detachBravesOnLeave*` / `resumeBraveDestroy` / `commitBraveLeave` / `swapImajinSlots` | 入れる | 合体中ブレイヴの実体管理（創界神合体も同じ入口で扱う） |
+| `server/src/logic/GameEngine.ts` | `doCombineBrave` / `doDetachBrave` / `doExchangeBrave` | 入れる | 合体・分離・交換の操作対象ブレイヴの検索と移動 |
+| `server/src/logic/validateBrave.ts` | `validateCombineBrave` / `validateDetachBrave` | 入れる | 合体・分離の可否検証で操作対象ブレイヴを引く |
+| `server/src/logic/braveConditionGate.ts` | `separateBravesLostCondition` / `separateBravesOverLimit` | 入れる | 合体中ブレイヴ数の変化検出とホスト `braveRefs` の実体引き |
+| `server/src/logic/derivedSettle.ts` | 派生後始末・破壊待機回収 | 入れる | 場の全個体の後始末・破壊待機の回収 |
+| `server/src/logic/actions/braveActions.ts` | 付け替え・分離・合体選択ハンドラ群 | 入れる | 自分のブレイヴの付け替え・分離処理の実体引き |
+| `server/src/logic/actions/bounce.ts` | 自分の合体ブレイヴ戻し・破壊待機回収 | 入れる | 自分の合体中ブレイヴの実体引き・破壊待機回収 |
+| `server/src/logic/actions/keepAndReturnRest.ts` | 選択ホスト付随ブレイヴ処理（L272/344/380） | 入れる | 選択済みホストの `braveRefs` からの実体引き（ホストは `battlers` のみ） |
+| `server/src/logic/actions/destroyOwnBrave.ts` | `destroyOwnBraveHandler`（`hostSelf` 分岐） | 入れる | 発生源ホスト自身の `braveRefs` からの実体引き |
+| `server/src/logic/GameState.ts` | `ownerOfInstance` / `fieldInstanceIds` / `findInstanceAnywhere` / `toGameView` / `cardOnField` / `resolveInstanceId` | 入れる | 場の全個体の所在検索・ビュー生成・重複判定 |
+| `server/src/logic/gameRestart.ts` | `restartGame` | 入れる | ゲーム再開時の場の全カード回収・初期化 |
+| `server/src/logic/debugBoard.ts` | `applyDebugBoard` | 入れる | デバッグ盤面の初期化 |
+| `server/src/logic/soulCore.ts` | ソウルコア所在検索 | 入れる | instanceId による個体検索 |
+| `server/src/logic/lifeCores.ts` | コア移動元検索 | 入れる | instanceId による個体検索 |
+| `server/src/logic/oncePerTurn.ts` | `ownerOf` | 入れる | ターン1回管理の持ち主特定 |
+| `server/src/logic/magic/cast.ts` | 発生源持ち主特定 | 入れる | 場の全個体からの持ち主特定 |
+| `server/src/logic/activateAbility.ts` | 場にいるか確認・起動元検索 | 入れる | 合体中ブレイヴの起動効果解決（`hostKinds` は `combinedGateOk` で判定） |
+| `server/src/logic/RuleValidator.ts` | `validateActivateAbility` | 入れる | 合体中ブレイヴの起動可否判定（`hostKinds` は `combinedGateOk` で判定） |
+| `server/src/logic/choice.ts` | 選択結果のブレイヴ解決 | 入れる | 選ばれた instanceId の実体取得 |
+| `server/src/logic/exhaustKindSwitch.ts` | 疲労置換の対象集合 | 入れる | ホストの `braveRefs` に紐づく実体取得 |
+| `server/src/logic/fieldEventTriggers.ts` | 誘発原因ブレイヴ検索 | 入れる | 発生源 instanceId の実体取得 |
+| `server/src/logic/keywords/burst.ts` | 場の同名カード存在判定 | 入れる | 参照（場のカード確認） |
+| `server/src/logic/keywords/kourin.ts` | 召喚元個体検索 | 入れる | instanceId による実体取得 |
+| `server/src/logic/keywords/accelUse.ts` | アクセル発動元の検索・移動 | 入れる | 自分の場のブレイヴ参照・回収 |
+| `server/src/logic/handFreeSummon.ts` | 合体中ブレイヴ状態確認 | 入れる | 自分のブレイヴ実体確認 |
+| `server/src/logic/summonPayOff.ts` | 肩代わり対象ブレイヴ検索 | 入れる | 自分のブレイヴ実体取得 |
+| `server/src/logic/targetProtectSummon.ts` | 召喚成立確認の盤面数比較 | 入れる | 召喚で場が増えたかの差分確認 |
+| `server/src/logic/uTriggerCounter.ts` | 召喚済みカード検索 | 入れる | 場のカード参照 |
+| `server/src/logic/voidCoreEffectRepeat.ts` | 場の全個体走査 | 入れる | 継続効果源の走査 |
+| `server/src/logic/actions/declare.ts` | 場のカードID一覧 | 入れる | 参照（宣言時の場確認） |
+| `server/src/logic/state/continuous.ts` | `applyTimedCopies` / `refreshLevelAsOverrides` / 継続効果走査群 | 入れる | 継続効果の写し・`braveComposite`・`whileCombined` 判定（`hostKinds` で絞り込み） |
+| `server/src/logic/state/timedSymbols.ts` | `applyLiveTimedSymbolAdds` / `applyTimedSymbolSets` | 入れる | 期間つきシンボル変更の適用 |
+| `server/src/logic/stepTriggers.ts` | ステップ誘発収集 | 入れる | 合体中ブレイヴのステップ誘発収集（`hostKinds` で絞り込み） |
+| `server/src/logic/revive.ts` | 合体状態判定・蘇生誘発走査 | 入れる | 合体中ブレイヴの誘発・条件判定（`hostKinds` で絞り込み） |
+| `server/src/logic/effectCounters.ts` | 場のコア合計・`ownBraves` 数え上げ | 入れる | 参照・数え上げ（数える・参照は可） |
+| `server/src/logic/actions/fireEffect.ts` | 自分のブレイヴの効果再発揮 | 入れる | 自分の合体中ブレイヴの効果参照 |
+| `shared/cost.ts` | コスト軽減・増減の効果源走査（4か所） | 入れる | 継続効果源の走査（`hostKinds` は `entryActive` で判定） |
+| `shared/rules/activation.ts` | 起動効果ソース検索 | 入れる | instanceId からの実体取得 |
+| `shared/rules/allFieldCards.ts` | `allFieldCards` | 入れる | 場の全カード参照 |
+| `shared/rules/bp.ts` | `ownFieldNameIncludes` | 入れる | 自分の場のカード名参照（参照は可） |
+| `shared/rules/braveExtraCombine.ts` | `combinedBravesOf` | 入れる | 指定ホストの `braveRefs` からの実体引き |
+| `shared/rules/constraints.ts` | `onField` | 入れる | 場の存在確認 |
+| `shared/rules/effectStop.ts` | `effectSources` / 効果停止判定 | 入れる | 効果源の列挙（`hostKinds` は `combinedGateOk` で判定） |
+| `shared/rules/handAbilityCost.ts` | 手札能力コスト軽減源 | 入れる | 継続効果源の走査 |
+| `shared/rules/imajin.ts` | 異魔神ブレイヴ判定（3か所） | 入れる | 異魔神ブレイヴの実体引き（神話ブレイヴは非異魔神） |
+| `shared/rules/immunity.ts` | 耐性ソース検索・付与 | 入れる | 継続効果源の走査（`hostKinds` で判定） |
+| `shared/rules/keywordState.ts` | キーワード付与判定 | 入れる | `whileCombined` 判定（`hostKinds` で判定） |
+| `shared/rules/level.ts` | `effectSources` / `bravesOf` / `findFieldInstance` / `fieldCores` | 入れる | 効果源列挙・ホスト参照の実体引き・場の個体検索・コア合計 |
+| `shared/rules/lifeToll.ts` | 個体検索 | 入れる | instanceId からの実体取得 |
+| `shared/rules/payResolve.ts` | 個体検索（L868） | 入れる | instanceId からの実体取得 |
+| `shared/rules/resistance.ts` | 発生源検索（5か所） | 入れる | 効果発生源の特定 |
+| `shared/rules/selfCostAs.ts` | `anyBraveOnField` | 入れる | 場にブレイヴがあるかの参照（参照は可） |
+| `shared/rules/summonSuppression.ts` | 召喚時抑制判定 | 入れる | ホストが `field.spirits` かを個別確認しており創界神合体は自然に非該当 |
+| `shared/rules/symbols.ts` | シンボル計算・シンボル効果源 | 入れる | 継続効果源・ホスト `braveRefs` からの実体引き（Q1204） |
+| `shared/rules/targetCandidates.ts` | 個体検索（L221） | 入れる | instanceId からの実体取得 |
+| `shared/rules/targetFilter.ts` | 個体検索（L377/386） | 入れる | instanceId からの実体取得 |
+| `shared/summon.ts` | 合体・分離・交換の候補計算群 | 入れる | 自分のブレイヴの合体・分離・交換・異魔神判定 |
+| `shared/summonPayOff.ts` | 肩代わり対象検索 | 入れる | 自分のブレイヴ実体取得 |
+| `server/src/ai/damageCalc.ts` | ダメージ計算の盤面参照 | 入れる | 自分の盤面評価 |
+| `server/src/ai/legalMoves.ts` | 合法手列挙（合体・分離・交換・異魔神） | 入れる | 自分の合体中ブレイヴの操作列挙 |
+| `server/src/ai/runner.ts` | 盤面ログ出力 | 入れる | 場の全個体表示 |
+| `server/src/ai/smartFilter.ts` | 選択候補の実体参照 | 入れる | instanceId からの実体取得 |
+| `server/src/ai/strategy.ts` | 戦略評価（カードID・分離/交換評価） | 入れる | 自分の盤面評価 |
+| `public/src/main.ts` | 合体・分離・交換の操作対象取得 | 入れる | 自分の操作対象ブレイヴ取得 |
+| `public/src/renderer.ts` | 盤面描画・発生源表示 | 入れる | 場の全個体の描画・表示 |
+| `public/src/ui/choiceBanner.ts` | 選択バナーのカード表示 | 入れる | 場の全個体の名前・画像取得 |
+| `public/src/ui/effectNotice.ts` | 効果通知の所在確認 | 入れる | 場の個体確認 |
+| `public/src/ui/fieldCard.ts` | カード描画のブレイヴ参照 | 入れる | 合体ブレイヴ表示 |
+| `public/src/ui/payInput.ts` | 分離支払い入力 | 入れる | 分離対象ブレイヴ取得 |
+| `public/src/ui/payStages.ts` | 支払い段階の対象表示 | 入れる | 対象ブレイヴ表示 |
+| `public/src/ui/paying.ts` | 支払い中カードID取得 | 入れる | 分離対象ブレイヴのカードID取得 |
+| `public/src/ui/vfx/queue.ts` | VFX対象一覧 | 入れる | 場の全個体の演出位置取得 |
+

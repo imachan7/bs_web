@@ -84,6 +84,7 @@ import {
     printedTrigger,
     sideOf,
     noSummonTriggerByCost,
+    ignoresSummonTriggerByCostOnGrandwalker,
     spiritHasFamily, spiritHasKeyword,
     spiritHasKeywordOrLabel, instHasStaticKeyword,
     effectActiveOn,
@@ -188,7 +189,7 @@ export function fireSummonTrigger(
     // 『このスピリットの召喚時』効果は発揮されない
     // 『召喚時』が『アタック時』に変更されているスピリットは召喚時効果を持たない扱いで、この封じにも掛からない（Q19757・Q19758）
     const rewrites = headingRewritesOn(state, owner, selfInstance)
-    if (!rewrites.summonToAttack && noSummonTriggerByCost(state, selfInstance, owner)) {
+    if (!rewrites.summonToAttack && !ignoresSummonTriggerByCostOnGrandwalker(state, selfInstance, owner) && noSummonTriggerByCost(state, selfInstance, owner)) {
         log(state, `${getCard(selfInstance.cardId).name}：召喚時効果は発揮されなかった。`)
         return
     }

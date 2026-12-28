@@ -988,12 +988,13 @@ export function bravesOf(player: BoardPlayer, host: CardInstance): CardInstance[
     return found
 }
 
-// ブレイヴが合体しているホスト。**異魔神ブレイヴは2体returnsする**（実体1つ・参照2本）
+// ブレイヴが合体しているホスト。**異魔神ブレイヴは2体返す**（実体1つ・参照2本）。神話ブレイヴは創界神ネクサスも含む
 export function hostsOf(player: BoardPlayer, brave: CardInstance): CardInstance[] {
     if (brave.lentImajinHostId !== undefined) {
         return battlers(player).filter((s) => s.instanceId === brave.lentImajinHostId)
     }
-    return battlers(player).filter((s) =>
+    const hosts = player.field.grandwalkers.length === 0 ? battlers(player) : [...battlers(player), ...player.field.grandwalkers]
+    return hosts.filter((s) =>
         (s.braveRefs ?? []).some((r) => r.instanceId === brave.instanceId),
     )
 }
@@ -1023,6 +1024,8 @@ export function braveLevelOf(host: CardInstance, brave: CardInstance): number {
 // 合体しているブレイヴが足す「合体時BP+」の合計。**ホストのコア数で合体状態のレベルが変わる**ため、
 // braveComposite（レベルに依らない値のキャッシュ）には入れず、ここで都度引く
 export function braveBpBonus(board: Board, player: BoardPlayer, host: CardInstance, excludeBraveIds?: readonly string[]): number {
+    // 創界神ネクサスには BP+ を足さない（Q1204）
+    if (player.field.grandwalkers.includes(host)) return 0
     // BS14-090勇壮なる船上都市：両陣営の合体スピリットすべての「合体時BP+」を0にする
     if (braveBpBonusZeroFor(board, battlerOwnerOf(board, host))) return 0
     let total = 0

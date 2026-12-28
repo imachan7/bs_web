@@ -2,6 +2,7 @@
 import { reviveConfirmSource } from "./revivePrompt"
 import { nexusInstances } from "../../../shared/rules/grandwalker"
 import { restedByKind } from "../../../shared/rules/braveKind"
+import { allBraveHosts, isGrandwalkerHost } from "../../../shared/rules/sagaBrave"
 import { flashFirstPlayer } from "../../../shared/rules/flashOrder"
 import { setBattler } from "./battler"
 import { validateAwaken } from "./keywords/awaken"
@@ -608,7 +609,7 @@ export function placeSummonedSpirit(
     const host =
         braveTargetInstanceId === undefined
             ? undefined
-            : battlers(player).find((sp) => sp.instanceId === braveTargetInstanceId)
+            : allBraveHosts(player).find((sp) => sp.instanceId === braveTargetInstanceId)
     if (host !== undefined) {
         attachBrave(state, pid, host, inst, { summoned: true })
     } else {
@@ -924,7 +925,7 @@ export function doSummon(
     const braveNote =
         braveTargetInstanceId === undefined
             ? ""
-            : `${getCard(battlers(player).find((sp) => sp.instanceId === braveTargetInstanceId)?.cardId ?? cardId).name}に合体させて`
+            : `${getCard(allBraveHosts(player).find((sp) => sp.instanceId === braveTargetInstanceId)?.cardId ?? cardId).name}に合体させて`
     const altSummonNote = altSummonNexusInstanceIds !== undefined ? "、ネクサスをデッキの下に戻すことでコストを支払わずに" : ""
     const costNote = isSoulSoku ? `ソウルコア1${cost > 0 ? `+${cost}` : ""}` : String(cost)
     const logText = `${player.name}は${flashNote}${braveNote}${altSummonNote}${card.name}を${levelNote}召喚した。（コスト${costNote}）`
@@ -1120,13 +1121,14 @@ function doCombineBrave(state: GameState, pid: PlayerId, braveInstanceId: string
     const brave =
         findSpirit(player, braveInstanceId) ??
         player.field.combinedBraves.find((b) => b.instanceId === braveInstanceId)
-    const host = battlers(player).find((sp) => sp.instanceId === hostInstanceId)
+    const host = allBraveHosts(player).find((sp) => sp.instanceId === hostInstanceId)
     if (!brave || !host) return "対象のカードが見つかりません"
     const moved = brave.cores
     attachBrave(state, pid, host, brave, { afterCombine: true })
     if (state.pendingChoice !== null) return null
-    // 効果以外でホストのコアが増えたので、相手の魔帝の寝所などで疲労する（ブレイヴQ&A Q7）
-    if (moved > 0) {
+    // 効果以外でホストのコアが増えたので、相手の魔帝の寝所などで疲労する（ブレイヴQ&A Q7）。
+    // 創界神ネクサスへの合体ではコアはすべてリザーブへ行くためホストに置かれない（Q1207）
+    if (moved > 0 && !isGrandwalkerHost(player, host)) {
         recordCorePlaced(state, host, false)
         checkExhaustOnCoreChange(state, pid, host)
     }
@@ -1140,7 +1142,7 @@ function doDetachBrave(state: GameState, pid: PlayerId, braveInstanceId: string,
     if (error) return error
     const player = state.players[pid]
     const brave = player.field.combinedBraves.find((b) => b.instanceId === braveInstanceId)
-    const hosts = battlers(player).filter((sp) => (sp.braveRefs ?? []).some((r) => r.instanceId === braveInstanceId))
+    const hosts = allBraveHosts(player).filter((sp) => (sp.braveRefs ?? []).some((r) => r.instanceId === braveInstanceId))
     const host = hostInstanceId === undefined ? hosts[0] : hosts.find((sp) => sp.instanceId === hostInstanceId)
     if (!brave || !host) return "対象のカードが見つかりません"
     detachBraveVoluntary(state, pid, host, brave, paySources, hostInstanceId !== undefined && hosts.length > 1, placeSoulCoreFromReserve)
@@ -1156,9 +1158,9 @@ function doExchangeBrave(state: GameState, pid: PlayerId, braveInstanceId: strin
     if (!plan) return "そのスピリットとは交換できません"
     const player = state.players[pid]
     const from = fromHostInstanceId === undefined
-        ? battlers(player).find((sp) => (sp.braveRefs ?? []).some((r) => r.instanceId === braveInstanceId))
-        : battlers(player).find((sp) => sp.instanceId === fromHostInstanceId)
-    const to = battlers(player).find((sp) => sp.instanceId === toInstanceId)
+        ? allBraveHosts(player).find((sp) => (sp.braveRefs ?? []).some((r) => r.instanceId === braveInstanceId))
+        : allBraveHosts(player).find((sp) => sp.instanceId === fromHostInstanceId)
+    const to = allBraveHosts(player).find((sp) => sp.instanceId === toInstanceId)
     if (!from || !to) return "対象のカードが見つかりません"
     // 入れ替えで戻るブレイヴの枠も、外す前に同じ判定で決める（異魔神は元の左右を優先。#1716）
     const backId = plan.mode === "swap" ? to.braveRefs![0]!.instanceId : undefined
@@ -1168,7 +1170,7 @@ function doExchangeBrave(state: GameState, pid: PlayerId, braveInstanceId: strin
         host.braveRefs = (host.braveRefs ?? []).filter((r) => r.instanceId !== id)
         if (host.braveRefs.length === 0) delete host.braveRefs
         // 異魔神の左右合体で片方だけ交換するときは、実体は残りのホストと合体したまま combinedBraves に残す
-        const stillCombined = battlers(player).some((sp) => (sp.braveRefs ?? []).some((r) => r.instanceId === id))
+        const stillCombined = allBraveHosts(player).some((sp) => (sp.braveRefs ?? []).some((r) => r.instanceId === id))
         const at = player.field.combinedBraves.findIndex((b) => b.instanceId === id)
         const brave = at === -1 ? undefined : stillCombined ? player.field.combinedBraves[at] : player.field.combinedBraves.splice(at, 1)[0]
         if (brave) brave.isRested = restedByKind(brave.cardId, host.isRested)

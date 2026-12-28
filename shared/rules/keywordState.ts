@@ -28,8 +28,9 @@ import { fieldCandidates, instMatchesCostFilter, matchesTarget } from "./targetF
 
 // ---- キーワード・系統の状態判定（盤面の付与効果を考慮する） ----
 
-// 個体の種別（kind:"keyword" の hostKinds 判定。アルティメットは field.ultimates にいる個体）
-export function hostKindOf(board: Board, ownerPid: PlayerId, inst: CardInstance): "spirit" | "ultimate" {
+// 個体の種別（hostKinds 判定。創界神ネクサスは field.grandwalkers、アルティメットは field.ultimates にいる個体）
+export function hostKindOf(board: Board, ownerPid: PlayerId, inst: CardInstance): import("../../server/src/type").BraveHostKind {
+    if (board.players[ownerPid].field.grandwalkers.includes(inst)) return "grandwalker"
     return board.players[ownerPid].field.ultimates.includes(inst) ? "ultimate" : "spirit"
 }
 
@@ -38,7 +39,7 @@ export function hostKindOf(board: Board, ownerPid: PlayerId, inst: CardInstance)
 // stepTriggers.ts の fireStepTriggers）から呼ぶ。src（エントリを持つ個体）からホストを引き、
 // ホストの種別が hostKinds に含まれるときだけ真。『このブレイヴの召喚時』のように src 自身が
 // 主体の誘発でもホストで判定する（直接合体した先の種別）。ホストが居ない（合体していない）ときは偽
-export function braveHostKindMatches(board: Board, ownerPid: PlayerId, src: CardInstance, hostKinds: ("spirit" | "ultimate")[]): boolean {
+export function braveHostKindMatches(board: Board, ownerPid: PlayerId, src: CardInstance, hostKinds: readonly import("../../server/src/type").BraveHostKind[]): boolean {
     const host = hostsOf(board.players[ownerPid], src)[0]
     return host !== undefined && hostKinds.includes(hostKindOf(board, ownerPid, host))
 }
