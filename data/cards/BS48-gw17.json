@@ -144,7 +144,8 @@
               "from": "trash",
               "to": "life",
               "count": 1,
-              "optional": true
+              "upTo": true,
+              "excludeSoulCore": true
             },
             {
               "type": "destroyGrandwalker",
