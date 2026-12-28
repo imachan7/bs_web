@@ -193,6 +193,8 @@ export const KEYWORD_REGISTRY = {
     myUnit: { label: "マイユニット", grant: "labelOnly", labeled: true, vfx: { caption: "隣に並べて発揮", color: "#E0679A", style: "radiance" } },
     // SD47-002。挙動は swapReserveSoulCoreWithLifeCore（keywords/fuuinGate.ts の applyNazoFuuin）。《封印》として扱い、ライフ増減・バーストは起きない（Q17030・Q17031）
     nazofuuin: { label: "謎封印", grant: "labelOnly", labeled: true, vfx: { caption: "リザーブのソウルコアとライフを入れ替える", color: "#E6A635", style: "soul" } },
+    // SD54（F5054-21）。挙動は swapWithHand（refreshed:true・phaseTurn:"any"・beforeSwap・keyword:"ntd"）。Q1246〜Q1259
+    ntd: { label: "NT-D", grant: "labelOnly", labeled: true, vfx: { caption: "シンボル2つ以上の場で回復入れ替え", color: "#E05232", style: "awaken" } },
     // 起動効果（activated の attackInstead）に付ける
     onstage: { label: "オンステージ", grant: "labelOnly", labeled: true, vfx: { caption: "入れ替えて召喚", color: "#D4A64A", style: "speed" } },
     // SD52（Q1213〜Q1218）。指定コスト以下の相手の効果すべて（全種別・バースト含む）を受けない
