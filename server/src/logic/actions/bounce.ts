@@ -1135,7 +1135,7 @@ function returnSelfToDeckBottomAsCost(ctx: ActionCtx): void {
 }
 
 const returnToDeckTopHandler = (ctx: ActionCtx, action: Extract<EffectAction, { type: "return"; to: "deckTop" }>): void =>
-    action.eachKinds !== undefined ? returnEachKindToDeck(ctx, { ...action, eachKinds: action.eachKinds }) : action.nexus === "only" ? bounceNexusOnly(ctx, action) : action.target === "self" ? returnDestroyedSelfToDeckTop(ctx) : action.target === "opponentBrave" ? returnOpponentBraveToDeck(ctx, action) : action.all ? returnAllMatchingToDeck(ctx, action, "top") : returnToDeck(ctx, action, "top")
+    action.eachKinds !== undefined ? returnEachKindToDeck(ctx, { ...action, eachKinds: action.eachKinds }) : action.nexus === "only" ? bounceNexusOnly(ctx, action) : action.target === "self" ? returnDestroyedSelfToDeckTop(ctx) : action.target === "opponentBrave" ? returnOpponentBraveToDeck(ctx, action) : action.all ? returnAllMatchingToDeck(ctx, action, "top") : void returnToDeck(ctx, action, "top")
 // 相手のセット中バースト1つをデッキの下に戻す（BS43-CP02-4）。戻す前に内容を公開する（Q7148）
 function returnOpponentBurstToDeckBottom(ctx: ActionCtx, action: DeckReturnAction): void {
     const { state, owner, opp, sourceName } = ctx
@@ -1154,8 +1154,49 @@ function returnOpponentBurstToDeckBottom(ctx: ActionCtx, action: DeckReturnActio
     recordMoved(state, [burstCardId])
 }
 
-const returnToDeckBottomHandler = (ctx: ActionCtx, action: DeckReturnAction): void =>
-    action.to === "deckBottom" && action.eachKinds !== undefined ? returnEachKindToDeck(ctx, { ...action, eachKinds: action.eachKinds }) : action.nexus === "only" ? bounceNexusOnly(ctx, action) : action.target === "self" ? returnSelfToDeckBottomAsCost(ctx) : action.target === "opponentBurst" ? returnOpponentBurstToDeckBottom(ctx, action) : action.target === "opponentBrave" ? returnOpponentBraveToDeck(ctx, action) : action.to === "deckBottom" && action.budget !== undefined ? returnToDeckBottomByBudget(ctx, action) : action.all ? returnAllMatchingToDeck(ctx, action, "bottom") : returnToDeck(ctx, action, "bottom")
+const returnToDeckBottomHandler = (ctx: ActionCtx, action: DeckReturnAction): void => {
+    if (action.to === "deckBottom" && action.negateOpponentEffectsDuringResolve === true) {
+        let pendingFlush: string[] | undefined
+        withOpponentEffectsNegated(ctx, () => {
+            pendingFlush = returnToDeckBottomBody(ctx, action, true)
+        })
+        if (pendingFlush !== undefined) flushBounces(ctx.state, pendingFlush)
+        return
+    }
+    returnToDeckBottomBody(ctx, action, false)
+}
+
+const returnToDeckBottomBody = (ctx: ActionCtx, action: DeckReturnAction, deferFlush: boolean): string[] | undefined => {
+    if (action.to === "deckBottom" && action.eachKinds !== undefined) {
+        returnEachKindToDeck(ctx, { ...action, eachKinds: action.eachKinds })
+        return undefined
+    }
+    if (action.nexus === "only") {
+        bounceNexusOnly(ctx, action)
+        return undefined
+    }
+    if (action.target === "self") {
+        returnSelfToDeckBottomAsCost(ctx)
+        return undefined
+    }
+    if (action.target === "opponentBurst") {
+        returnOpponentBurstToDeckBottom(ctx, action)
+        return undefined
+    }
+    if (action.target === "opponentBrave") {
+        returnOpponentBraveToDeck(ctx, action)
+        return undefined
+    }
+    if (action.to === "deckBottom" && action.budget !== undefined) {
+        returnToDeckBottomByBudget(ctx, action)
+        return undefined
+    }
+    if (action.all) {
+        returnAllMatchingToDeck(ctx, action, "bottom")
+        return undefined
+    }
+    return returnToDeck(ctx, action, "bottom", deferFlush)
+}
 
 type DeckBottomReturn = Extract<EffectAction, { type: "return"; to: "deckBottom" }>
 
@@ -1215,7 +1256,7 @@ function returnToDeckBottomByBudget(ctx: ActionCtx, action: DeckBottomReturn): v
     ctx.resolve({ ...action, budgetLeft: remaining - weightOf(picked), orderedIds })
 }
 
-function returnToDeck(ctx: ActionCtx, action: DeckReturnAction, position: "top" | "bottom"): void {
+function returnToDeck(ctx: ActionCtx, action: DeckReturnAction, position: "top" | "bottom", deferFlush = false): string[] | undefined {
     const { state, owner, opp, self, sourceName, srcColors, srcType, destroyContext, targetInstanceId, chosenOption, chosenCardIndex } = ctx
         // countCounter（BS30-X06アヴリエル「シンボル1つにつき」・BS24-047「ベヒモス1体につき」）：
         // 手札戻しと同じく解決時点の数で count を決める。解決した action（countCounter を外したもの）で
@@ -1374,8 +1415,9 @@ function returnToDeck(ctx: ActionCtx, action: DeckReturnAction, position: "top" 
                 moved.push(found.inst.cardId)
             }
         }
-        flushBounces(state, passed)
+        if (!deferFlush) flushBounces(state, passed)
         recordMoved(state, moved)
+        return deferFlush ? passed : undefined
 }
 
 // 場を離れる手順はバウンスと同じ（markBounce → flushBounces）。持ち主のバーストエリアへ置く点だけが違う
