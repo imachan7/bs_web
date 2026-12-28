@@ -958,7 +958,12 @@ export function canPayResolveShared(
                 ? []
                 : matchingGrandwalkers(board, owner, action.pick, self).filter((m) => grandwalkerCoreCapacity(board, m.pid, m.inst) > 0)
             if (matches.length === 0 && !selfOk) return false
-            if (action.from === "void") return true
+            if (action.from === "void") {
+                if (action.upTo === true || action.count === "all" || selfOk) return true
+                return action.share === "spread"
+                    ? matches.reduce((sum, m) => sum + grandwalkerCoreCapacity(board, m.pid, m.inst), 0) >= need
+                    : matches.some((m) => grandwalkerCoreCapacity(board, m.pid, m.inst) >= need)
+            }
             const totalRoom = matches.reduce((sum, m) => sum + grandwalkerCoreCapacity(board, m.pid, m.inst), 0) + (selfOk ? Infinity : 0)
             const maxRoom = selfOk ? Infinity : Math.max(...matches.map((m) => grandwalkerCoreCapacity(board, m.pid, m.inst)))
             const fullRequired =
