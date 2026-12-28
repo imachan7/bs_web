@@ -1583,6 +1583,7 @@ export function viewFor(state: GameState, viewer: Viewer): GameView {
         turn: state.turn,
         turnPlayer: state.turnPlayer,
         phase: state.phase,
+        ...(state.attackStepSeq !== undefined ? { attackStepSeq: state.attackStepSeq } : {}),
         priorityPlayer: state.priorityPlayer,
         isFlashTiming: state.isFlashTiming,
         battle: state.battle ? { ...state.battle } : null,
