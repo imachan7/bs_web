@@ -29,7 +29,7 @@ import { claimGroupOnce, groupOnceUsed, notifyHandGained, restStateHolds, vanish
 import { TRASH_SUMMON_OPTION } from "./handFreeSummon"
 import { attackStepSkippedFor, instColors } from "../../../shared/rules"
 import { nextStep } from "../../../shared/rules/stepOrder"
-import { claimOnce, ownerPidOfInstance } from "./oncePerTurn"
+import { claimOnce, ownerPidOfInstance, markUsedOnceThisTurn, usedCountThisTurn } from "./oncePerTurn"
 import { emitEffectNoticeFor } from "./effectNotice"
 import { EXTRA_STEP_OPTIONS, continueExtraStepAfterAttack, driveTurnStart, endTurn, executeExtraStepCandidate, extraStepKey, runExtraStep, toAttackPhase } from "./PhaseManager"
 import { resumeDestroyBatch, resumeDestroyCommit, resumeDestroyNexusCommit, applyCoreDestination, flushCoreDestinations } from "./removal"
@@ -89,6 +89,7 @@ import { doActivateAbility, revertActivatedUse } from "./activateAbility"
 import { resumeBattleCompare, resumeBattleResolution, resumeLifeDamageResolution } from "./battleResolve"
 import { newRecordScope, recordTargets } from "./record"
 import { levelStillMet, sourceAtLevels } from "./levelRecheck"
+import { noteCoverage } from "../../../shared/coverage"
 import { resolveKagemushaChoice, runKagemushaStep } from "./kagemusha"
 import { resolveTargetProtectChoice, runTargetProtectStep } from "./targetProtectSummon"
 import { resolveCoreRemoveRedirectChoice, runCoreRemoveRedirectStep } from "./coreRemoveRedirect"
@@ -1564,6 +1565,17 @@ export function runActionFrame(state: GameState, pid: PlayerId, frame: Extract<R
     // 解決の時点で「今バッチの中か」を state から読んで切り替えてはいけない（設計の3原則の3）
     if (frame.requiresVanishWaitingOf !== undefined && !vanishWaitingHolds(state, { vanishEvent: frame.requiresVanishWaitingOf })) return
     if (frame.levelRecheck !== undefined && !levelStillMet(state, frame.levelRecheck)) return
+    // 集めた時点で Lv が足りなかった項目は、解決に入る時点で coverage を記録する（集めた時点では記録しない。#2415 レビュー）
+    if (frame.levelRecheck?.lateLevel === true) {
+        const lateSrc = findInstanceAnywhere(state, frame.levelRecheck.instanceId)
+        const lateEffect = lateSrc && getCard(lateSrc.cardId).effects.find((x) => x.id === frame.levelRecheck!.effectId)
+        // 「ターンにN回まで」も、解決に入る時点で数える（1つの効果の中で上限を超えて集まった分はここで止める）
+        if (lateSrc && lateEffect?.kind === "fieldEvent" && lateEffect.maxPerTurn !== undefined) {
+            if (usedCountThisTurn(state, lateSrc, lateEffect.id) >= lateEffect.maxPerTurn) return
+            markUsedOnceThisTurn(state, lateSrc, lateEffect.id)
+        }
+        if (lateEffect) noteCoverage(lateEffect, "fieldEvent")
+    }
     if (frame.requiresSourceAtLevels !== undefined && !sourceAtLevels(state, frame.requiresSourceAtLevels)) {
         if (frame.clearBurstTrackId !== undefined && state.kidoBurstRemovedCounts !== undefined) {
             delete state.kidoBurstRemovedCounts[frame.clearBurstTrackId]

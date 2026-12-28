@@ -1335,6 +1335,7 @@ export function canPayResolveShared(
             }
             if (action.target === "selfBrave") return self !== null && (self.braveRefs?.length ?? 0) >= 1
             if (action.target === "ownBrave") return ownBraveCandidates(board, owner, self, action.filter).length >= (action.count ?? 1)
+            if (action.target === "destroyedGroup") return (action.destroyedGroupIds?.length ?? 0) > 0 // 同時破壊グループ（BS48-10thX02。場の候補では数えない）
             const need = action.upTo === true ? 1 : action.countCounter !== undefined ? countedAmountShared(board, owner, self, action.count ?? 1, action.countCounter, ctx) : (action.count ?? 1)
             return returnToHandCandidateCountForPay(board, owner, self?.instanceId, action, srcColors, srcType, ctx) >= need
         }
@@ -1921,7 +1922,7 @@ export function unpayablePayReasonShared(
     self: CardInstance | null = null,
     ctx?: PayJudgeContext,
 ): string | null {
-    const skipThen = JSON.stringify(action.then).includes('"eventTargetOnly"')
+    const skipThen = JSON.stringify(action.then).includes('"eventTargetOnly"') || JSON.stringify(action.then).includes('"destroyedGroup"')
     return judgePayShared(board, owner, self, action, source.colors, source.type, ctx, skipThen).reason
 }
 

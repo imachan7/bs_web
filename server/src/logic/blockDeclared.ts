@@ -41,6 +41,7 @@ export type CollectedTrigger = {
     // 1つの派生の束に1項目だけ残すための鍵。holdDerived が重複を見て捨てる（oncePerSimultaneousExhaust の効果だけ付ける）
     mergeKey?: string
     subjectIds?: string[] // mergeKey で束ねるとき、捨てる項目の主語を残す項目の eventTargets へ足す（derivedSettle.holdDerived）
+    lateLevel?: true // 集めた時点で Lv だけが足りなかった項目。取り出す時点でまだ足りなければログ無しで落とす（derivedSettle.takeLane）
 }
 
 // ブロック宣言の列に入る効果を集める（解決はしない）。宣言時だけでなく、列を1つ解決するたびの

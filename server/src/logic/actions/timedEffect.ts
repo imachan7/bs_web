@@ -768,7 +768,7 @@ function resolvePlayerRuleContent(state: GameState, c: Extract<Content, { type: 
 
 // プレイヤーに掛かる制約を置く（ライフが減らない・手札を使えない など）。効くプレイヤーは side（既定は相手）
 function placePlayerRule(ctx: Parameters<ActionHandler<"timedEffect">>[0], action: TimedEffect): void {
-    const { state, owner, opp, sourceName } = ctx
+    const { state, owner, opp, sourceName, self } = ctx
     if (action.duration !== "game" && action.duration !== "turn" && action.duration !== "battle" && action.duration !== "step" && action.duration !== "beforeBlock" && action.duration !== "nextOwnStart" && action.duration !== "nextOpponentTurn" && action.duration !== "nextOpponentEndStep" && !(action.duration === "nextRefresh" && action.content.every((c) => c.type === "playerRule" && (c.rule.type === "skipMainStep" || c.rule.type === "skipSteps")))) {
         log(state, `${sourceName}：この期間の制約は未対応のため発揮しなかった。`)
         return
@@ -779,6 +779,7 @@ function placePlayerRule(ctx: Parameters<ActionHandler<"timedEffect">>[0], actio
         .map((c) => resolvePlayerRuleContent(state, c))
         .filter((c): c is Extract<Content, { type: "playerRule" }> => c !== null)
         .map((c) => (c.rule.type === "effectTaxForPid" && c.rule.source === undefined ? { ...c, rule: { ...c.rule, source: sourceName } } : c))
+        .map((c) => (c.rule.type === "lifeGuard" && c.rule.sourceSelf === true && self ? { ...c, rule: { ...c.rule, sourceInstanceId: self.instanceId } } : c))
     if (rules.length === 0) return
     // 消費量（used）や解決時の手札（cardIds）を記録ごとに持つので、カードデータと両陣営で共有しない
     for (const pid of pids) {
