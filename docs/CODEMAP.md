@@ -2569,6 +2569,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `doHandSwapWithField`（fn）
 - `handSwapWithFieldInternalHandler`（const）
 - `SwapWithHandResult`（型）：場のスピリットから始める入れ替え（kind:"swapWithHand"・F31-1）。
+- `SwapWithHandResolver`（型）
 - `doSwapWithHand`（fn）
 - `swapWithHandInternalHandler`（const）
 - `swapSelfWithZoneHandler`（const）

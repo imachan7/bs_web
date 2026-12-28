@@ -28,6 +28,7 @@ assert.deepEqual(headings.filter((h) => h === AFTER_ERA_LABEL || h === OTHER_ERA
 const RECIPE_PENDING: string[] = [
     "SD53", // 取り込み途中（u08 のみ追加済み）
     "SD50", // 取り込み途中（全カード・レシピ未登録）
+    "SD54", // 取り込み途中（u12 のみ追加済み）
     "SD48", // 取り込み途中（docs/design/CHOUKOURIN_ERA.md）
 ]
 const recipeKeys = Object.keys(DECK_RECIPES)
