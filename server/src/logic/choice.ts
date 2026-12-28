@@ -114,6 +114,12 @@ function revertActivatedIfSkipped(state: GameState, pending: PendingChoice): voi
         if (inst) revertOncePerTurn(state, inst, t.effectId)
         // 同時破壊グループの仮消費も戻す（キーが無ければ何もしない。fix/destroyed-trigger-once）
         revertDestroyGroupUsage(state, t.instanceId, t.effectId)
+        if (t.oncePerGameName) {
+            const p = state.players[t.oncePerGameName.pid]
+            if (p.usedOncePerGameNames) {
+                p.usedOncePerGameNames = p.usedOncePerGameNames.filter((n) => n !== t.oncePerGameName!.name)
+            }
+        }
     }
 }
 
