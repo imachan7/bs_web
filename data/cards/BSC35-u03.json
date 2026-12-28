@@ -1,0 +1,909 @@
+[
+  {
+    "cardId": "BSC35-032",
+    "name": "［学園制服］リヴィー・ラ・フォーレム",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 6,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "制服",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 9000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【チーム：CoZ12】\nLv1･Lv2･Lv3『このスピリットの召喚時』\n〔 ゲームに1回：同名〕自分のデッキを上から6枚オープンできる。\nその中の【CoZ12】を持つスピリットカードすべてを手札に加える。\n残ったカードはデッキの下に戻す。\nLv2･Lv3『このスピリットのアタック時』\nこのスピリットを手札に戻すことで、自分の手札にある系統：「制服」を持たない「リヴィー・ラ・フォーレム」1枚を、コストを支払わずに召喚する。",
+    "team": [
+      "CoZ12"
+    ],
+    "effects": [
+      {
+        "id": "BSC35-032-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "oncePerGameByName": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 6
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "hand",
+              "count": "all",
+              "pick": {
+                "cardType": "spirit",
+                "team": "CoZ12"
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "deckBottom",
+              "count": "all"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BSC35-032-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "return",
+            "to": "hand",
+            "target": "self"
+          },
+          "then": {
+            "type": "moveCards",
+            "from": "hand",
+            "dest": "summon",
+            "pay": "free",
+            "count": 1,
+            "pick": {
+              "cardType": "spirit",
+              "nameIncludes": "リヴィー・ラ・フォーレム",
+              "familyExclude": "制服"
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC35-033",
+    "name": "スターフェス リストバンド",
+    "type": "brave",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow"
+    ],
+    "family": [
+      "星麗",
+      "心具"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      }
+    ],
+    "symbol": [],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1『このブレイヴの召喚時』\n自分のデッキを上から1枚オープンできる。\nそのカードが黄1色のとき、手札に加える。\n残ったカードはデッキの下に戻す。\n合体条件：星麗\n【合体中】『このスピリットのアタック時』\nこのスピリットは、コスト5以下の相手のスピリットからブロックされない。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 1000
+      }
+    ],
+    "braveConditionText": "星麗",
+    "braveKind": "normal",
+    "braveCondition": {
+      "family": "星麗"
+    },
+    "effects": [
+      {
+        "id": "BSC35-033-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 1
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "hand",
+              "count": 1,
+              "pick": {
+                "onlyColor": [
+                  "yellow"
+                ]
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "deckBottom",
+              "count": "all"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BSC35-033-e2",
+        "kind": "constraint",
+        "levels": null,
+        "whileCombined": true,
+        "constraint": {
+          "type": "unblockableBy",
+          "opponentOnly": true,
+          "filter": {
+            "cost": {
+              "max": 5
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC35-034",
+    "name": "コンサートライト",
+    "type": "brave",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "星麗",
+      "心具"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      }
+    ],
+    "symbol": [],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "合体条件：詩姫\n【合体中】\nフラッシュ『お互いのアタックステップ』\nターンに1回、このスピリットを疲労させることで、そのバトルの間、バトルしている自分のスピリットをBP+5000する。\nそのバトル終了時、このスピリットは回復できる。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 3000
+      }
+    ],
+    "braveConditionText": "詩姫",
+    "braveKind": "normal",
+    "braveCondition": {
+      "family": "詩姫"
+    },
+    "effects": [
+      {
+        "id": "BSC35-034-e1",
+        "kind": "activated",
+        "whileCombined": true,
+        "timing": "flashBattle",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "levels": null,
+        "oncePerTurn": true,
+        "cost": {
+          "exhaustSelf": true
+        },
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "timedEffect",
+              "duration": "battle",
+              "side": "own",
+              "count": 1,
+              "filter": {
+                "inBattle": true
+              },
+              "content": [
+                {
+                  "type": "bp",
+                  "amount": 5000
+                }
+              ]
+            },
+            {
+              "type": "atBattleEnd",
+              "action": {
+                "type": "if",
+                "optional": true,
+                "then": {
+                  "type": "refresh",
+                  "target": "self"
+                }
+              },
+              "withSelf": true
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC35-A001",
+    "name": "［ピオニーマーチングコーデ］七倉小春",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "星麗",
+      "詩姫",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分のデッキを上から3枚オープンできる。\nその中のカード名：「［ピオニーマーチングコーデ］七倉小春」以外の、系統：「星麗」と「衣装」を持つスピリットカード1枚を手札に加える。\n残ったカードは破棄する。\nLv2\nカード名に「マーチング」/「虹野ゆめ」を含む自分のスピリットすべてのコアは、相手の効果で3個より少なくならない。",
+    "effects": [
+      {
+        "id": "BSC35-A001-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 3
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "hand",
+              "count": 1,
+              "pick": {
+                "cardType": "spirit",
+                "familyAll": [
+                  "星麗",
+                  "衣装"
+                ],
+                "nameExcludes": "［ピオニーマーチングコーデ］七倉小春"
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "trash",
+              "count": "all"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BSC35-A001-e2",
+        "kind": "globalConstraint",
+        "levels": [
+          2
+        ],
+        "constraint": {
+          "type": "coreFloorByCost",
+          "floor": 3,
+          "ownOnly": true,
+          "byOpponentOnly": true,
+          "filter": {
+            "nameContains": [
+              "マーチング",
+              "虹野ゆめ"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC35-A002",
+    "name": "［ブルーマーチングコーデ］桜庭ローラ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "星麗",
+      "詩姫",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2\nこのスピリットは、相手の効果でフィールドを離れるとき、自分のリザーブからコア1個をこのスピリットに置くことで、疲労状態でフィールドに残る。\nLv2\nカード名に「マーチング」/「虹野ゆめ」を含む自分のスピリットすべては、相手の効果でフィールドから手札/デッキに戻らない。",
+    "effects": [
+      {
+        "id": "BSC35-A002-e1",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          1,
+          2
+        ],
+        "scope": "ownAll",
+        "when": {
+          "byOpponentEffect": true
+        },
+        "alsoOnVanishByOpponent": true,
+        "alsoOnReturn": "leave",
+        "optional": true,
+        "cost": {
+          "coresToLeaving": {
+            "from": "ownReserve",
+            "perTarget": 1,
+            "stayKinds": [
+              "spirit"
+            ]
+          }
+        },
+        "revived": {
+          "rested": true
+        },
+        "filter": {
+          "nameContains": "［ブルーマーチングコーデ］桜庭ローラ"
+        }
+      },
+      {
+        "id": "BSC35-A002-e2",
+        "kind": "immunityGrant",
+        "levels": [
+          2
+        ],
+        "target": "ownAll",
+        "nameIncludes": [
+          "マーチング",
+          "虹野ゆめ"
+        ],
+        "against": "bounce",
+        "toDeck": true
+      }
+    ]
+  },
+  {
+    "cardId": "BSC35-A003",
+    "name": "［ライムマーチングコーデ］早乙女あこ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "星麗",
+      "詩姫",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分のトラッシュにある、カード名：「［ライムマーチングコーデ］早乙女あこ」以外の、カード名に「マーチング」/「虹野ゆめ」を含むスピリットカード1枚を手札に戻す。\nLv2『相手のターン』\n系統：「星麗」を持つ自分のスピリットすべてをBP+2000する。",
+    "effects": [
+      {
+        "id": "BSC35-A003-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "moveCards",
+          "from": "trash",
+          "dest": "hand",
+          "count": 1,
+          "pick": {
+            "cardType": "spirit",
+            "nameIncludes": [
+              "マーチング",
+              "虹野ゆめ"
+            ],
+            "nameExcludes": "［ライムマーチングコーデ］早乙女あこ"
+          }
+        }
+      },
+      {
+        "id": "BSC35-A003-e2",
+        "kind": "aura",
+        "levels": [
+          2
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "ownAll",
+          "filter": {
+            "family": "星麗"
+          },
+          "amount": 2000,
+          "turn": "opponent"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC35-A004",
+    "name": "［ライラックマーチングコーデ］香澄真昼",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "星麗",
+      "詩姫",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2\nカード名に「マーチング」/「虹野ゆめ」を含む自分のスピリット1体につき、このスピリットをBP+2000する。\nLv2『自分のメインステップ』\nターンに1回、自分のデッキを上から1枚破棄することで、相手のスピリットのコア1個を相手のリザーブに置く。",
+    "effects": [
+      {
+        "id": "BSC35-A004-e1",
+        "kind": "aura",
+        "levels": [
+          1,
+          2
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "self",
+          "amountPer": 2000,
+          "counter": {
+            "ownSpiritsMatching": {
+              "nameContains": [
+                "マーチング",
+                "虹野ゆめ"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "id": "BSC35-A004-e2",
+        "kind": "activated",
+        "timing": "main",
+        "levels": [
+          2
+        ],
+        "oncePerTurn": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "discard",
+            "from": "deck",
+            "side": "own",
+            "count": 1,
+            "upTo": true
+          },
+          "then": {
+            "type": "removeCores",
+            "side": "opponent",
+            "from": [
+              "spirit"
+            ],
+            "to": "reserve",
+            "count": 1
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC35-A012",
+    "name": "［サマーナイトムーンコーデ］神崎美月",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 6,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "星麗",
+      "詩姫",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 11000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "【チーム：WM】\n【バースト：相手の『このスピリットの召喚時』発揮後】\nこのターンの間、Lv1/Lv2の相手のスピリットすべてはアタックできない。\nこの効果発揮後、このカードをコストを支払わずに召喚する。\nLv1･Lv2･Lv3『このスピリットの召喚時』\n相手のスピリットすべてのコア1個ずつを相手のリザーブに置く。\nLv2･Lv3『このスピリットのアタック/ブロック時』\n自分のトラッシュの[ソウルコア]を自分の「夏樹みくる」に置く。",
+    "team": [
+      "WM"
+    ],
+    "effects": [
+      {
+        "id": "BSC35-A012-e1",
+        "kind": "burst",
+        "event": "opponentSummonEffectResolved",
+        "summonSourceTypes": [
+          "spirit"
+        ],
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "timedEffect",
+              "duration": "turn",
+              "all": true,
+              "side": "opponent",
+              "filter": {
+                "kinds": [
+                  "spirit"
+                ],
+                "level": [
+                  1,
+                  2
+                ]
+              },
+              "content": [
+                {
+                  "type": "cantAttack"
+                }
+              ]
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "summon",
+              "from": "burst"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BSC35-A012-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "removeCores",
+          "side": "opponent",
+          "from": [
+            "spirit"
+          ],
+          "to": "reserve",
+          "target": "all",
+          "count": 1
+        }
+      },
+      {
+        "id": "BSC35-A012-e3a",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "moveSoulCore",
+          "from": "trash",
+          "to": "instance",
+          "target": "one",
+          "destKind": "spirit",
+          "filter": {
+            "nameContains": "夏樹みくる"
+          }
+        }
+      },
+      {
+        "id": "BSC35-A012-e3b",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "eventTarget": "ignore",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "moveSoulCore",
+          "from": "trash",
+          "to": "instance",
+          "target": "one",
+          "destKind": "spirit",
+          "filter": {
+            "nameContains": "夏樹みくる"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC35-A017",
+    "name": "クリスマスの斧",
+    "type": "brave",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "星麗",
+      "心具"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      }
+    ],
+    "symbol": [],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "合体条件：制服＆コスト3以上\n【合体中】『このスピリットのアタック時』\n自分のデッキを上から1枚オープンできる。\nそのカードが、コスト5以下のとき、このスピリットをBP+3000する。\nコスト6以上のとき、自分のトラッシュの[ソウルコア]を系統：「星麗」を持つ自分のスピリットに置く。\nオープンしたカードは手札に加える。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 2000
+      }
+    ],
+    "braveConditionText": "制服＆コスト3以上",
+    "braveKind": "normal",
+    "braveCondition": {
+      "family": "制服",
+      "minCost": 3
+    },
+    "effects": [
+      {
+        "id": "BSC35-A017-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "whileCombined": true,
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "last": {
+                  "cost": {
+                    "max": 5
+                  }
+                }
+              },
+              "then": {
+                "type": "timedEffect",
+                "whileEntry": true,
+                "duration": "battle",
+                "target": "self",
+                "content": [
+                  {
+                    "type": "bp",
+                    "amount": 3000
+                  }
+                ]
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "last": {
+                  "cost": {
+                    "min": 6
+                  }
+                }
+              },
+              "then": {
+                "type": "moveSoulCore",
+                "from": "trash",
+                "to": "instance",
+                "target": "one",
+                "destKind": "spirit",
+                "filter": {
+                  "family": "星麗"
+                }
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "hand",
+              "count": "all"
+            }
+          ]
+        }
+      }
+    ]
+  }
+]
