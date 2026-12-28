@@ -1,6 +1,6 @@
 // バウンス（手札・デッキ上へ戻す）アクションのハンドラと候補数の判定
 import { nexusInstances } from "../../../../shared/rules/grandwalker"
-import { targetableSpirits } from "../targeting"
+import { targetableNexuses, targetableSpirits } from "../targeting"
 import { canBeTargeted, isReturnWaiting, isTrashWaiting, isWaiting } from "../../../../shared/rules/waiting"
 import { takeFromTrash } from "../zones/trash"
 import { onDeckInsertAt } from "../zones/deckFaceUp"
@@ -90,6 +90,11 @@ export function returnToDeckTopCandidateCountForPay(
 ): number {
     const opp = opponentOf(owner)
     const filter = (action.filter ?? {}) as unknown as ResolvedTargetFilter
+    if ("nexus" in action && action.nexus === "only") {
+        if (!pierces(action.pierce, null) && hasNexusEffectImmunity(state, owner, srcType, state.currentEffectSource?.extraSourceTypes, state.currentEffectSource?.burst)) return 0
+        const side: PlayerId[] = "anySide" in action && action.anySide ? [opp, owner] : ["side" in action && action.side === "own" ? owner : opp]
+        return side.reduce((n, pid) => n + targetableNexuses(state, pid, (nx) => action.filter === undefined || matchesTarget(state, pid, nx, filter, selfInstanceId)).length, 0)
+    }
     const tegamotoCount = action.to === "deckBottom" && action.alsoFrom === "tegamoto" ? tegamotoReturnToDeckBottomCandidates(state, owner, action).length : 0
     if ("side" in action && action.side === "own") return ownSideBounceCandidates(state, owner, selfInstanceId, filter, "deckTop").length + tegamotoCount
     const matches = (s: CardInstance) => matchesTarget(state, opp, s, filter, selfInstanceId)
