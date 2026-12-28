@@ -109,17 +109,13 @@
           "target": "self",
           "amountPer": 1000,
           "counter": {
-            "div": [
-              {
-                "ownTrashCards": {
-                  "color": [
-                    "purple",
-                    "yellow"
-                  ]
-                }
-              },
-              2
-            ]
+            "ownTrashCards": {
+              "color": [
+                "purple",
+                "yellow"
+              ]
+            },
+            "per": 2
           }
         }
       }

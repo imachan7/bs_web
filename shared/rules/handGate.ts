@@ -32,9 +32,36 @@ export function opponentHandLimitFor(
     return best
 }
 
+// F50-5（BS50-028 Lv1-2）：pid が効果で from から手札を増やすときの1回の上限（発生源の持ち主の相手に掛かる）。
+// Q7926：プレイヤー対象の制約なので【重装甲】等の耐性を持つ相手スピリットの効果にも掛かる
+export function handGainCapFor(
+    board: Board,
+    q: { pid: PlayerId; from: HandGainFrom; cause: "effect" | "rule"; srcType?: CardType | undefined; extraSourceTypes?: readonly CardType[] | undefined },
+    effectSource?: EffectSourceContext,
+): number | undefined {
+    if (q.cause !== "effect") return undefined
+    const oppPid: PlayerId = q.pid === "p1" ? "p2" : "p1"
+    const srcType = q.srcType ?? effectSource?.type
+    const extra = q.extraSourceTypes ?? (effectSource !== undefined && effectSource.type === srcType ? effectSource.extraSourceTypes : undefined)
+    let cap: number | undefined
+    hasGlobalConstraint(board, "handGainCap", (effect, sourcePid) => {
+        const c = effect.constraint
+        if (c.type !== "handGainCap") return false
+        if (sourcePid !== oppPid) return false
+        if (effect.phase !== undefined && board.phase !== effect.phase) return false
+        if (effect.turn !== undefined && effect.turn !== "both" && (effect.turn === "own") !== (board.turnPlayer === oppPid)) return false
+        if (!c.from.includes(q.from)) return false
+        if (!effectSourceTypeMatches(c.sourceTypes, srcType, extra)) return false
+        noteCoverage(effect, "globalConstraint")
+        cap = cap === undefined ? c.max : Math.min(cap, c.max)
+        return false
+    })
+    return cap
+}
+
 export function handGainDenial(
     board: Board,
-    q: { pid: PlayerId; from: HandGainFrom; cause: "effect" | "rule"; srcColors?: Color[] | undefined },
+    q: { pid: PlayerId; from: HandGainFrom; cause: "effect" | "rule"; srcColors?: Color[] | undefined; srcType?: CardType | undefined; extraSourceTypes?: readonly CardType[] | undefined },
     effectSource?: EffectSourceContext,
 ): string | null {
     const oppPid: PlayerId = q.pid === "p1" ? "p2" : "p1"
@@ -62,6 +89,7 @@ export function handGainDenial(
             if (except !== undefined && srcColors?.some((col) => except.includes(col))) return false
             return true
         })) return "効果によって手札が増やせない"
+        if (handGainCapFor(board, q, effectSource) === 0) return "効果によって手札が増やせない"
     }
     if (q.cause !== "rule" && hasGlobalConstraint(board, "handGainOnlyInDrawStep")) return "ドローステップ以外で手札を増やせない"
     if (q.from === "trash" && (hasGlobalConstraint(board, "noTrashRecovery") || opponentCantReturnFromTrashToHand(board, q.pid))) {

@@ -31,7 +31,7 @@ import { bravesOf, braveBpBonus, instColors, currentLevel, effectActiveAtLevel, 
 import { countSymbols, handSizeOf, instanceSymbolCount, ownCardsOnlyColor, ownFieldOnlySymbolColor, ownSymbolColorCount } from "./symbols"
 import { selfHasSoulCore, soulCoreInZone } from "./soulCore"
 import { cardNameContains, cardNameIs, fieldCandidates, instMatchesCostFilter, isCombinedWithSymbollessBrave, matchesTarget } from "./targetFilter"
-import { matchesPick } from "./cardPick"
+import { countTrashCards, matchesPick } from "./cardPick"
 import { countNexusesWeighted } from "./nexusCount"
 
 // ---- 常時BP修正（オーラ）と実効BP ----
@@ -238,11 +238,8 @@ export function countAuraCounter(
         return board.players[sourcePid].tegamoto.filter((id) => matchesPick(id, counter.ownTegamotoCards, undefined, undefined, board, sourcePid)).length
     }
     if ("ownTrashCards" in counter) {
-        return board.players[sourcePid].trashCards.filter((id) => matchesPick(id, counter.ownTrashCards, undefined, undefined, board, sourcePid)).length
-    }
-    if ("div" in counter) {
-        const [inner, divisor] = counter.div
-        return divisor > 0 ? Math.floor(countAuraCounter(board, sourcePid, inner, targetInst, countingSourceType) / divisor) : 0
+        const n = countTrashCards(board, sourcePid, counter.ownTrashCards)
+        return counter.per !== undefined && counter.per > 1 ? Math.floor(n / counter.per) : n
     }
     if ("ownDistinctNameSpirits" in counter) {
         const filter = counter.ownDistinctNameSpirits as unknown as ResolvedTargetFilter

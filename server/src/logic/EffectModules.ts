@@ -1513,6 +1513,8 @@ export function resolveAction(
         if (!inBurst) {
             delete state.effectDrawnByUse?.drawnByEffect?.[effectId]
             if (state.effectDrawnByUse !== undefined && Object.keys(state.effectDrawnByUse.drawnByEffect).length === 0) delete state.effectDrawnByUse
+            delete state.effectHandGainedByUse?.gainedByEffect?.[effectId]
+            if (state.effectHandGainedByUse !== undefined && Object.keys(state.effectHandGainedByUse.gainedByEffect).length === 0) delete state.effectHandGainedByUse
         }
         if (state.timedEffects.some((r) => r.until === "effect")) {
             state.timedEffects = state.timedEffects.filter((r) => r.until !== "effect")

@@ -1547,10 +1547,10 @@ async function init(): Promise<void> {
         // クライアント側だけの確認状態なので、他のdata-optionより先に判定する
         const burstConfirmEl = closestData(e, "data-burst-confirm")
         if (burstConfirmEl && ui.burstResetConfirm) {
-            const { handIndex } = ui.burstResetConfirm
+            const { handIndex, fromTegamoto } = ui.burstResetConfirm
             const answer = burstConfirmEl.dataset.burstConfirm
             ui.burstResetConfirm = null
-            if (answer === "yes") send({ type: "setBurst", handIndex })
+            if (answer === "yes") send({ type: "setBurst", handIndex, ...(fromTegamoto ? { fromTegamoto: true as const } : {}) })
             rerender()
             return
         }
