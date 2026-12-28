@@ -67,55 +67,50 @@
         },
         "asSpiritEffect": true,
         "action": {
-          "type": "sequence",
-          "actions": [
-            {
-              "type": "if",
-              "cond": {
-                "ownAllBattlersHaveFamily": "機人"
-              },
-              "then": {
-                "type": "sequence",
-                "actions": [
+          "type": "if",
+          "cond": {
+            "ownAllBattlersHaveFamily": "機人"
+          },
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "timedEffect",
+                "duration": "turn",
+                "side": "own",
+                "content": [
                   {
-                    "type": "timedEffect",
-                    "duration": "turn",
-                    "side": "own",
-                    "content": [
-                      {
-                        "type": "playerRule",
-                        "rule": {
-                          "type": "lifeGuard",
-                          "max": 0
-                        }
-                      }
-                    ]
-                  },
-                  {
-                    "type": "timedEffect",
-                    "duration": "nextOpponentTurn",
-                    "side": "own",
-                    "content": [
-                      {
-                        "type": "playerRule",
-                        "rule": {
-                          "type": "lifeGuard",
-                          "max": 0
-                        }
-                      }
-                    ]
+                    "type": "playerRule",
+                    "rule": {
+                      "type": "lifeGuard",
+                      "max": 0
+                    }
                   }
                 ]
+              },
+              {
+                "type": "timedEffect",
+                "duration": "nextOpponentTurn",
+                "side": "own",
+                "content": [
+                  {
+                    "type": "playerRule",
+                    "rule": {
+                      "type": "lifeGuard",
+                      "max": 0
+                    }
+                  }
+                ]
+              },
+              {
+                "type": "settleDerived"
+              },
+              {
+                "type": "redirectUsedMagic",
+                "to": "tegamoto"
               }
-            },
-            {
-              "type": "settleDerived"
-            },
-            {
-              "type": "redirectUsedMagic",
-              "to": "tegamoto"
-            }
-          ]
+            ]
+          }
         }
       },
       {
