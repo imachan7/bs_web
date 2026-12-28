@@ -78,8 +78,13 @@ export type GrandwalkerAction =
       ))
     | {
           type: "useGrandwalkerSkill"
-          paidBy: "treatedAsPaid" // コアをボイドに置いたものとして発揮する（BS44-CP01・LM18）
+          paidBy: "treatedAsPaid" // コアをボイドに置いたものとして発揮する（BS44-CP01・LM18・BS48-077）
           treatedCount: number | null // 必須：「コアN個をボイドに置いたものとして」＝N（印刷個数がちょうどNの【神技】／モードだけ発揮。LM18-01・Q19005）。個数の書かれていない形は null（exactPrintedCount の【神技】は発揮できない。Q22913）
+          target?: "self" // 省略時は直前の pay（takeGrandwalkerCores share:"one"）で選んだ創界神ネクサス（targetGrandwalkerId）。"self" は発生源（合体中ブレイヴなら合体先）の創界神ネクサス自身（WS-7・BS48-077）
+          levels?: number[] // 発揮できる【神技】の Lv を絞る（「Lv1・Lv2【神技】」＝[1, 2]。省略時は全Lv対象）
+          optional?: true // 「発揮できる」の任意実行（WS-7・BS48-077）
+          // 再入用（内部専用）
+          confirmed?: Runtime<true>
           targetGrandwalkerId?: Runtime<string> // 直前の pay（takeGrandwalkerCores share:"one"）で選んだ創界神ネクサス（内部専用）
       }
     | {
