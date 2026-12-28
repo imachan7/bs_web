@@ -28,6 +28,30 @@ import { effectSourceTypeMatches, effectSources, deckMillBlockedByRule, isEndSte
 import { exhaustSpirit } from "../state/exhaust"
 import { emitEvent, recordPlayerRule, requestChoice, resolveAction, summonFreeFromTrashIndex } from "../EffectModules"
 import { isDeckMillConvertedToExclude } from "../deckMillBonus"
+import { placeDetachedMagicOnField } from "./fieldMagic"
+
+// デッキから抜いたカードをゲームから除外する共通入口。
+// 相手の効果による除外なら onMilledFromDeck（interceptBeforeTrash＋alsoOnExclude＋toFieldMagic）を判定して
+// 除外される前にフィールドへ置く（F49-7）。実際に除外されたカード ID だけを返す
+export function excludeFromDeckCards(state: GameState, pid: PlayerId, cardIds: readonly string[], byOpponent: boolean): string[] {
+    const player = state.players[pid]
+    const excluded: string[] = []
+    for (const cardId of cardIds) {
+        if (byOpponent) {
+            const intercept = getCard(cardId).effects.find(
+                (e) => e.kind === "onMilledFromDeck" && "interceptBeforeTrash" in e && e.interceptBeforeTrash === true && "alsoOnExclude" in e && e.alsoOnExclude === true,
+            )
+            if (intercept && intercept.kind === "onMilledFromDeck" && "toFieldMagic" in intercept && intercept.toFieldMagic === true) {
+                noteCoverage(intercept, "onMilledFromDeck")
+                placeDetachedMagicOnField(state, pid, cardId)
+                continue
+            }
+        }
+        player.excludedCards.push(cardId)
+        excluded.push(cardId)
+    }
+    return excluded
+}
 
 // デッキの上から count 枚をトラッシュに置く（デッキ破棄ではないので millDeck を通さない。Q614・BS45-X06・Uトリガー・《神託》共通）
 // デッキ破棄でなくても「効果によってデッキからトラッシュに置かれた」ことにはなる（Q22870《神託》・Q12216【Uトリガー】）ので、
@@ -225,12 +249,13 @@ export function millDeck(
             const player = state.players[pid]
             const excludeCount = Math.min(Math.max(0, count), player.deck.length)
             const excluded = excludeCount > 0 ? player.deck.splice(0, excludeCount) : []
+            let actuallyExcluded: string[] = []
             if (excluded.length > 0) {
                 onDeckRemoveTop(player, excluded.length)
-                player.excludedCards.push(...excluded)
+                actuallyExcluded = excludeFromDeckCards(state, pid, excluded, true)
             }
             state.lastDeckMill = { pid, cardIds: [] }
-            log(state, `${player.name}のデッキの上から${excluded.length}枚をゲームから除外した。`)
+            log(state, `${player.name}のデッキの上から${actuallyExcluded.length}枚をゲームから除外した。`)
             return 0
         }
     }
@@ -265,6 +290,10 @@ export function millDeck(
             )
             if (intercept && intercept.kind === "onMilledFromDeck" && "interceptBeforeTrash" in intercept) {
                 noteCoverage(intercept, "onMilledFromDeck")
+                if ("toFieldMagic" in intercept && intercept.toFieldMagic === true) {
+                    placeDetachedMagicOnField(state, pid, cardId)
+                    continue
+                }
                 if (intercept.toHand && handGainDenial(state, { pid, from: "deck", cause: "effect" })) {
                     // 手札を増やせない間は加えられず、破棄される（C-18）
                     player.trashCards.push(cardId)

@@ -612,12 +612,32 @@ export type EffectDefTrigger =
           interceptBeforeTrash: true
           preventFurtherMillThisTurn: true
           toHand: true
+          alsoOnExclude?: never
+          toFieldMagic?: never
           then?: never
           thenAction?: never
           thenSummonThisSpiritFree?: never
           thenReturnThisToHand?: never
           alsoByOpponentUTrigger?: true
           thenProtectDeckThisTurn?: true
+      }
+    | {
+          id: string
+          kind: "onMilledFromDeck" // 相手の効果でデッキから破棄/除外されるとき、トラッシュに置かれる/ゲームから除外される前に自分のフィールドに置く（F49-7・BS49-RV009〜RV013）
+          levels: null
+          by: "opponentEffect"
+          sourceName?: string
+          interceptBeforeTrash: true
+          alsoOnExclude: true
+          toFieldMagic: true
+          toHand?: never
+          preventFurtherMillThisTurn?: never
+          then?: never
+          thenAction?: never
+          thenSummonThisSpiritFree?: never
+          thenReturnThisToHand?: never
+          alsoByOpponentUTrigger?: never
+          thenProtectDeckThisTurn?: never
       }
     | {
           id: string
