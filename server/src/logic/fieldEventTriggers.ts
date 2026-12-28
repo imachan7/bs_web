@@ -1406,6 +1406,24 @@ export function fireFieldEventTriggers(
     // skipBurst指定時（破壊待機中のownSpiritDestroyed走査）はここで判定しない（BS16バッチ0：呼び出し元が
     // トラッシュ行き確定後にfireQueuedDestroyBursts経由でfireBurstOnEventを直接呼ぶ）
     if (skipBurst) return
+    // W49-14（BS49-091・094）：suppressOpponentBurst(afterPay) の解決中に起きた相手バースト判定は、
+    // 後段の支払い確認まで derivedItems に保留する（支払えば取り消し、支払わなければ解放して判定）
+    if (
+        state.currentEffectSource?.deferOpponentBursts === true &&
+        state.currentEffectSource.effectId !== undefined &&
+        pid !== state.currentEffectSource.pid
+    ) {
+        const effectId = state.currentEffectSource.effectId
+        const check = eventBurstsFrame(state, [burstCheck()]).checks[0]!
+        const seq = state.derivedItems?.find((d) => d.effectId === effectId)?.items.length ?? 0
+        holdDerived(state, effectId, [{
+            key: `deferredBurst:${pid}:${event}:${seq}`,
+            label: "バースト",
+            frame: { kind: "action", selfInstanceId: null, actorPid: pid, action: { type: "deferredEventBurstInternal", check } },
+            run: () => fireEventBursts(state, [check]),
+        }])
+        return
+    }
     // 上の誘発が選択待ちを立てていたら、捨てずに後ろへ回し、誘発を解決し終えてから判定する
     // （#437 F2：以前はここで return してバーストの確認ごと消え、ライフ減少後のバーストが二度と聞かれなかった）
     if (state.pendingChoice) {
@@ -1438,7 +1456,7 @@ export function notifyHandGained(
     const info =
         effectPid !== undefined || burstForbiddenFor !== undefined || cause !== undefined || resolvedCausePid !== undefined || resolvedCauseCardId !== undefined
             ? {
-                  ...(effectPid !== undefined ? { byOpponentEffect: effectPid === gainerPid } : {}),
+                  ...(resolvedCausePid !== undefined ? { byOpponentEffect: resolvedCausePid === gainerPid } : {}),
                   ...(burstForbiddenFor !== undefined ? { burstForbiddenFor } : {}),
                   ...(resolvedCausePid !== undefined ? { causePid: resolvedCausePid } : {}),
                   ...(resolvedCauseType !== undefined ? { causeType: resolvedCauseType } : {}),
