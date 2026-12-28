@@ -1,0 +1,1038 @@
+[
+  {
+    "cardId": "SD50-001",
+    "name": "［スターライト学園制服］霧矢あおい",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow"
+    ],
+    "family": [
+      "星麗",
+      "詩姫",
+      "制服"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚/アタック時』\nターンに1回、自分のデッキを上から2枚オープンできる。\nその中の系統：「星麗」を持つカード1枚を手札に加える。\n残ったカードは好きな順番でデッキの上か下だけに戻す。\nLv2【アイカツオンステージ】『このスピリットのアタック時』\n自分の手札にある系統：「衣装」を持つ「霧矢あおい」1枚をオープンして手元に置ける。\nそうしたとき、このスピリットを手札に戻し、その手元に置いたカードをコストを支払わずに召喚する。",
+    "effects": [
+      {
+        "id": "SD50-001-e1a",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "oncePerTurn": "SD50-001-e1",
+          "optional": true,
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "revealOpen",
+                "count": 2
+              },
+              {
+                "type": "moveCards",
+                "from": "revealed",
+                "dest": "hand",
+                "count": 1,
+                "pick": {
+                  "family": "星麗"
+                }
+              },
+              {
+                "type": "moveCards",
+                "from": "revealed",
+                "dest": "deckTopOrBottom",
+                "count": "all"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "SD50-001-e1b",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "oncePerTurn": "SD50-001-e1",
+          "optional": true,
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "revealOpen",
+                "count": 2
+              },
+              {
+                "type": "moveCards",
+                "from": "revealed",
+                "dest": "hand",
+                "count": 1,
+                "pick": {
+                  "family": "星麗"
+                }
+              },
+              {
+                "type": "moveCards",
+                "from": "revealed",
+                "dest": "deckTopOrBottom",
+                "count": "all"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "SD50-001-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "keyword": "aikatsuOnstage",
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "moveCards",
+              "from": "hand",
+              "dest": "tegamoto",
+              "count": 1,
+              "upTo": true,
+              "pick": {
+                "family": "衣装",
+                "nameIncludes": "霧矢あおい"
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastMoved",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "sequence",
+                "actions": [
+                  {
+                    "type": "return",
+                    "target": "self",
+                    "to": "hand"
+                  },
+                  {
+                    "type": "moveCards",
+                    "from": "tegamoto",
+                    "dest": "summon",
+                    "count": 1,
+                    "pay": "free",
+                    "lastMovedOnly": true
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD50-003",
+    "name": "［スターライト学園制服］有栖川おとめ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "星麗",
+      "詩姫",
+      "制服"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2【アイカツオンステージ】『このスピリットのアタック時』\n自分の手札にある系統：「衣装」を持つ「有栖川おとめ」1枚をオープンして手元に置ける。\nそうしたとき、このスピリットを手札に戻し、その手元に置いたカードをコストを支払わずに召喚する。\nLv2『このスピリットのアタック時』\n自分の手札にある系統：「星麗」と「制服」を持つスピリットカード1枚を、コストを支払わずに召喚できる。",
+    "effects": [
+      {
+        "id": "SD50-003-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "keyword": "aikatsuOnstage",
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "moveCards",
+              "from": "hand",
+              "dest": "tegamoto",
+              "count": 1,
+              "upTo": true,
+              "pick": {
+                "family": "衣装",
+                "nameIncludes": "有栖川おとめ"
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastMoved",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "sequence",
+                "actions": [
+                  {
+                    "type": "return",
+                    "target": "self",
+                    "to": "hand"
+                  },
+                  {
+                    "type": "moveCards",
+                    "from": "tegamoto",
+                    "dest": "summon",
+                    "count": 1,
+                    "pay": "free",
+                    "lastMovedOnly": true
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "SD50-003-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "moveCards",
+          "from": "hand",
+          "dest": "summon",
+          "count": 1,
+          "pay": "free",
+          "pick": {
+            "cardType": "spirit",
+            "familyAll": [
+              "星麗",
+              "制服"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD50-005",
+    "name": "［スターライト学園制服］北大路さくら",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "星麗",
+      "詩姫",
+      "制服"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2\nこのスピリットは、相手のスピリットの効果を受けない。\nLv2【アイカツオンステージ】『このスピリットのアタック時』\n自分の手札にある系統：「衣装」を持つ「北大路さくら」1枚をオープンして手元に置ける。\nそうしたとき、このスピリットを手札に戻し、その手元に置いたカードをコストを支払わずに召喚する。",
+    "effects": [
+      {
+        "id": "SD50-005-e1",
+        "kind": "constraint",
+        "levels": [
+          1,
+          2
+        ],
+        "constraint": {
+          "type": "immuneToEffects",
+          "from": "opponent",
+          "against": "spirit"
+        }
+      },
+      {
+        "id": "SD50-005-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "keyword": "aikatsuOnstage",
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "moveCards",
+              "from": "hand",
+              "dest": "tegamoto",
+              "count": 1,
+              "upTo": true,
+              "pick": {
+                "family": "衣装",
+                "nameIncludes": "北大路さくら"
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastMoved",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "sequence",
+                "actions": [
+                  {
+                    "type": "return",
+                    "target": "self",
+                    "to": "hand"
+                  },
+                  {
+                    "type": "moveCards",
+                    "from": "tegamoto",
+                    "dest": "summon",
+                    "count": 1,
+                    "pay": "free",
+                    "lastMovedOnly": true
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD50-007",
+    "name": "［スターライト学園制服］一ノ瀬かえで",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "星麗",
+      "詩姫",
+      "制服"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 6,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分はデッキから1枚ドローする。\nLv2･Lv3【アイカツオンステージ】『このスピリットのアタック時』\n自分の手札にある系統：「衣装」を持つ「一ノ瀬かえで」1枚をオープンして手元に置ける。\nそうしたとき、このスピリットを手札に戻し、その手元に置いたカードをコストを支払わずに召喚する。",
+    "effects": [
+      {
+        "id": "SD50-007-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "draw",
+          "count": 1
+        }
+      },
+      {
+        "id": "SD50-007-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "keyword": "aikatsuOnstage",
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "moveCards",
+              "from": "hand",
+              "dest": "tegamoto",
+              "count": 1,
+              "upTo": true,
+              "pick": {
+                "family": "衣装",
+                "nameIncludes": "一ノ瀬かえで"
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastMoved",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "sequence",
+                "actions": [
+                  {
+                    "type": "return",
+                    "target": "self",
+                    "to": "hand"
+                  },
+                  {
+                    "type": "moveCards",
+                    "from": "tegamoto",
+                    "dest": "summon",
+                    "count": 1,
+                    "pay": "free",
+                    "lastMovedOnly": true
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD50-009",
+    "name": "［スターライト学園制服］紫吹 蘭",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "星麗",
+      "詩姫",
+      "制服"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚/アタック時』\nこのターンの間、相手のスピリット1体をBP-3000する。\nこの効果でBP0になったとき破壊する。\nLv2【アイカツオンステージ】『このスピリットのアタック時』\n自分の手札にある系統：「衣装」を持つ「紫吹 蘭」1枚をオープンして手元に置ける。\nそうしたとき、このスピリットを手札に戻し、その手元に置いたカードをコストを支払わずに召喚する。",
+    "effects": [
+      {
+        "id": "SD50-009-e1a",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "bpMinus",
+              "amount": 3000,
+              "count": 1,
+              "onlyRecordNewlyZero": true
+            },
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "lastTarget": true
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "SD50-009-e1b",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "bpMinus",
+              "amount": 3000,
+              "count": 1,
+              "onlyRecordNewlyZero": true
+            },
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "lastTarget": true
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "SD50-009-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "keyword": "aikatsuOnstage",
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "moveCards",
+              "from": "hand",
+              "dest": "tegamoto",
+              "count": 1,
+              "upTo": true,
+              "pick": {
+                "family": "衣装",
+                "nameIncludes": "紫吹 蘭"
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastMoved",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "sequence",
+                "actions": [
+                  {
+                    "type": "return",
+                    "target": "self",
+                    "to": "hand"
+                  },
+                  {
+                    "type": "moveCards",
+                    "from": "tegamoto",
+                    "dest": "summon",
+                    "count": 1,
+                    "pay": "free",
+                    "lastMovedOnly": true
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD50-011",
+    "name": "［スターライト学園制服］星宮いちご",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "星麗",
+      "詩姫",
+      "制服"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\nターンに1回、このスピリットのコア1個を自分のトラッシュに置くことで、このスピリットは回復する。\nLv2･Lv3【アイカツオンステージ】『このスピリットのアタック時』\n自分の手札にある系統：「衣装」を持つ「星宮いちご」1枚をオープンして手元に置ける。\nそうしたとき、このスピリットを手札に戻し、その手元に置いたカードをコストを支払わずに召喚する。",
+    "effects": [
+      {
+        "id": "SD50-011-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "pay",
+          "oncePerTurn": true,
+          "cost": {
+            "type": "removeCores",
+            "from": [
+              "spirit"
+            ],
+            "side": "own",
+            "target": "self",
+            "to": "trash",
+            "count": 1
+          },
+          "then": {
+            "type": "refresh",
+            "target": "self"
+          }
+        }
+      },
+      {
+        "id": "SD50-011-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "keyword": "aikatsuOnstage",
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "moveCards",
+              "from": "hand",
+              "dest": "tegamoto",
+              "count": 1,
+              "upTo": true,
+              "pick": {
+                "family": "衣装",
+                "nameIncludes": "星宮いちご"
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastMoved",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "sequence",
+                "actions": [
+                  {
+                    "type": "return",
+                    "target": "self",
+                    "to": "hand"
+                  },
+                  {
+                    "type": "moveCards",
+                    "from": "tegamoto",
+                    "dest": "summon",
+                    "count": 1,
+                    "pay": "free",
+                    "lastMovedOnly": true
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD50-012",
+    "name": "［スターライト学園制服］藤堂ユリカ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 5,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "星麗",
+      "詩姫",
+      "制服"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2【アイカツオンステージ】『このスピリットのアタック時』\n自分の手札にある系統：「衣装」を持つ「藤堂ユリカ」1枚をオープンして手元に置ける。\nそうしたとき、このスピリットを手札に戻し、その手元に置いたカードをコストを支払わずに召喚する。\nLv2『このスピリットのアタック/ブロック時』\n相手のスピリットのコア1個を相手のリザーブに置く。",
+    "effects": [
+      {
+        "id": "SD50-012-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "keyword": "aikatsuOnstage",
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "moveCards",
+              "from": "hand",
+              "dest": "tegamoto",
+              "count": 1,
+              "upTo": true,
+              "pick": {
+                "family": "衣装",
+                "nameIncludes": "藤堂ユリカ"
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastMoved",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "sequence",
+                "actions": [
+                  {
+                    "type": "return",
+                    "target": "self",
+                    "to": "hand"
+                  },
+                  {
+                    "type": "moveCards",
+                    "from": "tegamoto",
+                    "dest": "summon",
+                    "count": 1,
+                    "pay": "free",
+                    "lastMovedOnly": true
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "SD50-012-e2a",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "removeCores",
+          "side": "opponent",
+          "from": [
+            "spirit"
+          ],
+          "to": "reserve",
+          "target": "spread",
+          "count": 1
+        }
+      },
+      {
+        "id": "SD50-012-e2b",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "eventTarget": "ignore",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "removeCores",
+          "side": "opponent",
+          "from": [
+            "spirit"
+          ],
+          "to": "reserve",
+          "target": "spread",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD50-014",
+    "name": "［スターライト学園制服］神崎美月",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 6,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "星麗",
+      "詩姫",
+      "制服"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 11000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\nBP7000以下の相手のスピリット1体を破壊する。\nLv3【ムーンオンザステージ】『このスピリットのアタック時』\n自分の手札にある「神崎美月」1枚をこのスピリットに《煌臨》できる。\nまたは、自分の手札にある系統：「衣装」を持つ「神崎美月」1枚をオープンして手元に置ける。\nそうしたとき、このスピリットを手札に戻し、その手元に置いたカードをコストを支払わずに召喚する。",
+    "effects": [
+      {
+        "id": "SD50-014-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "maxBp": 7000
+          }
+        }
+      },
+      {
+        "id": "SD50-014-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          3
+        ],
+        "keyword": "moonOnTheStage",
+        "optional": true,
+        "action": {
+          "type": "chooseActionMode",
+          "viableOnly": true,
+          "modes": [
+            {
+              "label": "手札の「神崎美月」1枚を《煌臨》する",
+              "actions": [
+                {
+                  "type": "kourinByEffect",
+                  "card": {
+                    "from": [
+                      "hand"
+                    ],
+                    "pick": {
+                      "cardType": "spirit",
+                      "nameIncludes": "神崎美月"
+                    }
+                  },
+                  "target": "self",
+                  "soul": "asPrinted",
+                  "condition": "asPrinted"
+                }
+              ]
+            },
+            {
+              "label": "手札の系統：「衣装」の「神崎美月」を手元に置き、入れ替えて召喚する",
+              "actions": [
+                {
+                  "type": "moveCards",
+                  "from": "hand",
+                  "dest": "tegamoto",
+                  "count": 1,
+                  "pick": {
+                    "family": "衣装",
+                    "nameIncludes": "神崎美月"
+                  }
+                },
+                {
+                  "type": "if",
+                  "cond": {
+                    "count": "lastMoved",
+                    "atLeast": 1
+                  },
+                  "then": {
+                    "type": "sequence",
+                    "actions": [
+                      {
+                        "type": "return",
+                        "target": "self",
+                        "to": "hand"
+                      },
+                      {
+                        "type": "moveCards",
+                        "from": "tegamoto",
+                        "dest": "summon",
+                        "count": 1,
+                        "pay": "free",
+                        "lastMovedOnly": true
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  }
+]
