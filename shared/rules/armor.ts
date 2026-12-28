@@ -73,6 +73,12 @@ export function hasHeavyArmorAgainst(inst: CardInstance, sourceColors: Color[] |
     return true
 }
 
+// スピリット inst の【重装甲】（付与された色も含む）の色と相手スピリットの色が一致するか。
+// reviveOnDestroy の byBattleVsHeavyArmorColor（BS13-067）と fieldEvent の blockerMatchesOwnHeavyArmor（F51-19・BS51-054）で共用する
+export function matchesOwnHeavyArmorColor(board: Board, inst: CardInstance, opponentColors: Color[] | undefined): boolean {
+    return hasHeavyArmorAgainst(inst, opponentColors, board)
+}
+
 // 【超装甲】（BS25）。装甲との差は**アルティメットの効果も防ぐ**ことだけ（shared/rules/resistance.ts）。
 // ブレイヴの効果は装甲と同じく防がない。付与（keywordGrant）は hasArmorAgainst の armorColorsGranted と違い
 // ここで直接走査する（BS25-067 の付与先にアルティメットがいるため、field.spirits だけの再構築経路に載せられない）

@@ -555,6 +555,7 @@
               "then": {
                 "type": "timedEffect",
                 "duration": "battle",
+                "endsOnCardSwap": true,
                 "target": "self",
                 "content": [
                   {
@@ -670,6 +671,7 @@
               "then": {
                 "type": "timedEffect",
                 "duration": "battle",
+                "endsOnCardSwap": true,
                 "target": "self",
                 "content": [
                   {
@@ -759,6 +761,7 @@
               "then": {
                 "type": "timedEffect",
                 "duration": "battle",
+                "endsOnCardSwap": true,
                 "target": "self",
                 "content": [
                   {
@@ -980,6 +983,7 @@
               "then": {
                 "type": "timedEffect",
                 "duration": "battle",
+                "endsOnCardSwap": true,
                 "target": "self",
                 "content": [
                   {

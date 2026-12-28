@@ -1,0 +1,108 @@
+[
+  {
+    "cardId": "BS49-020",
+    "name": "鬼刃剣士ディル・ザイガー",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 4,
+    "reduction": [
+      "purple",
+      "purple",
+      "god"
+    ],
+    "family": [
+      "呪鬼"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\n自分はデッキから1枚ドローする。\nその後、このスピリットと、自分の手札/トラッシュにあるカード名：「鬼刃皇デス・ザイア」1枚を回復状態で入れ替えることができる。\nLv2･Lv3『このスピリットのアタック時』\nこのターンの間、カード名に「鬼刃」を含む自分のスピリットすべては、相手のスピリット/ネクサスの効果を受けない。",
+    "effects": [
+      {
+        "id": "BS49-020-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "draw",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "optional": true,
+              "then": {
+                "type": "swapSelfWithZone",
+                "zones": [
+                  "hand",
+                  "trash"
+                ],
+                "pick": {
+                  "name": "鬼刃皇デス・ザイア"
+                },
+                "refreshed": true
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS49-020-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "timedEffect",
+          "duration": "turn",
+          "side": "own",
+          "all": true,
+          "filter": {
+            "nameContains": "鬼刃"
+          },
+          "content": [
+            {
+              "type": "immune",
+              "against": [
+                "spirit",
+                "nexus"
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  }
+]

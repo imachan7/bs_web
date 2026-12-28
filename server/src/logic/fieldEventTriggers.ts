@@ -6,6 +6,7 @@ import { instKind, battlers, effectSourceTypeMatches, timedContentsOn } from "..
 import { noteCoverage } from "../../../shared/coverage"
 import { unknownCondition } from "../../../shared/unknownCondition"
 import { noSummonTriggerByCost } from "../../../shared/rules/constraints"
+import { matchesOwnHeavyArmorColor } from "../../../shared/rules/armor"
 import { checkSummonEffectLifeToll } from "./lifeToll"
 import { lifeReducedHandItems, opponentKourinEffectResolvedHandItems, ownNexusDeployedHandItems } from "./handFreeSummon"
 import { anyChangeResolvedHandItems } from "./changeFreeSummon"
@@ -688,6 +689,10 @@ export function fireFieldEventTriggers(
             if (effect.blockerMaxBp !== undefined) {
                 const blocker = targetInstanceId === undefined ? undefined : findSpiritAny(state, targetInstanceId)
                 if (!blocker || effectiveBp(state, blocker.pid, blocker.inst) > effect.blockerMaxBp) continue
+            }
+            if (effect.blockerMatchesOwnHeavyArmor) {
+                const blocker = targetInstanceId === undefined ? undefined : findSpiritAny(state, targetInstanceId)
+                if (selfOverride === undefined || !blocker || !matchesOwnHeavyArmorColor(state, selfOverride.inst, instColors(blocker.inst))) continue
             }
             if (effect.subjectMinBp !== undefined && (selfOverride === undefined || effectiveBp(state, selfOverride.pid, selfOverride.inst) < effect.subjectMinBp)) continue
             if (effect.subjectRefreshed && (selfOverride === undefined || selfOverride.inst.isRested)) continue

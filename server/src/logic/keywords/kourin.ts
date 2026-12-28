@@ -49,6 +49,7 @@ import { destroySpirit, grantedFamilies } from "../removal"
 import { wouldDeplete } from "../soulCore"
 import { moveSoulCoreWithTrigger } from "../soulCorePlaced"
 import { refreshLevelAsOverrides } from "../state/continuous"
+import { clearCardSwapTimedEffects } from "../state/timedCardSwap"
 import { requestChoice } from "../targeting"
 import { fireTrigger, hasGrantedTrigger } from "../triggers"
 import { currentRecordScope, recordMoved } from "../record"
@@ -840,6 +841,7 @@ function stackKourin(
     mine.push({ cardId: kourinCardId })
     kourins[pid] = mine
     clearOldCardFields(target)
+    clearCardSwapTimedEffects(state, target.instanceId)
     log(state, `${player.name}は${getCard(oldCardId).name}に${getCard(kourinCardId).name}を《煌臨》した。`)
     const kourinFrom: "hand" | "tegamoto" | "trash" | "other" =
         mode.from === "hand" || mode.from === "tegamoto" || mode.from === "trash" ? mode.from : "other"
