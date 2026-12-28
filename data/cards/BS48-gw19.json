@@ -1,0 +1,233 @@
+[
+  {
+    "cardId": "SD50-CP01",
+    "name": "ジョニー別府",
+    "type": "nexus",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow"
+    ],
+    "family": [
+      "創界神",
+      "星麗"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "CP",
+    "limited": false,
+    "effect": "このネクサスは創界神ネクサス対象の効果しか受けない。\nこのネクサスには神託と創界神ネクサス対象の効果でしかコアを置けず、そのコアは創界神ネクサス対象の効果しか受けず移動できない。\n《神託》〔星麗＆コスト3以上〕\n◆対象の自分のスピリットを召喚/煌臨したとき、ボイドからコア1個をこのネクサスに置ける。\n◆このネクサスを配置したとき、同じカード名の自分の創界神ネクサスがなければ、自分のデッキの上から3枚をトラッシュに置ける。\nその中の対象カード1枚につき、ボイドからコア1個をこのネクサスに置く。\n【神域】\nLv1･Lv2『自分のメインステップ』\n系統：「星麗」と「制服」を持つ自分のスピリットが召喚されたとき、自分の手札が5枚以下なら、自分はデッキから1枚ドローする。\nこの効果は重複しない。\n【神技：2】\nLv2『自分のメインステップ』\n〔このネクサスのコア2個をボイドに置く〕このターンの間、系統：「星麗」を持つ自分のスピリット1体のLvを1つ上のものとして扱う。",
+    "nexusKind": "grandwalker",
+    "coreLimit": null,
+    "oracle": {
+      "targets": [
+        {
+          "cardType": "spirit",
+          "family": "星麗",
+          "cost": {
+            "min": 3
+          }
+        }
+      ],
+      "limit": null
+    },
+    "effects": [
+      {
+        "id": "SD50-CP01-e1",
+        "kind": "fieldEvent",
+        "ability": "domain",
+        "event": "ownSpiritSummoned",
+        "levels": [
+          1,
+          2
+        ],
+        "phase": "main",
+        "turn": "own",
+        "subjectFilter": {
+          "familyAll": [
+            "星麗",
+            "制服"
+          ]
+        },
+        "uniqueByName": true,
+        "action": {
+          "type": "if",
+          "cond": {
+            "count": "ownHand",
+            "atMost": 5
+          },
+          "then": {
+            "type": "draw",
+            "count": 1
+          }
+        }
+      },
+      {
+        "id": "SD50-CP01-e2",
+        "kind": "activated",
+        "ability": "skill",
+        "timing": "main",
+        "levels": [
+          2
+        ],
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "grandwalkerCores",
+            "count": 2
+          },
+          "then": {
+            "type": "timedEffect",
+            "duration": "turn",
+            "side": "own",
+            "count": 1,
+            "filter": {
+              "family": "星麗"
+            },
+            "content": [
+              {
+                "type": "level",
+                "up": 1
+              }
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD50-CP02",
+    "name": "光石織姫",
+    "type": "nexus",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow"
+    ],
+    "family": [
+      "創界神",
+      "星麗"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "CP",
+    "limited": false,
+    "effect": "このネクサス/スピリットは創界神ネクサス対象の効果しか受けない。\nこのネクサス/スピリットには神託と創界神ネクサス対象の効果でしかコアを置けず、そのコアは創界神ネクサス対象の効果しか受けず移動できない。\n《神託》〔星麗＆コスト3以上〕\n◆対象の自分のスピリットを召喚/煌臨したとき、ボイドからコア1個をこのネクサスに置ける。\n◆このネクサスを配置したとき、同じカード名の自分の創界神ネクサスがなければ、自分のデッキの上から3枚をトラッシュに置ける。\nその中の対象カード1枚につき、ボイドからコア1個をこのネクサスに置く。\n【転神：5】\nLv1･Lv2\nフラッシュ『自分のアタックステップ』\n〔このネクサスのコア5個をボイドに置く〕系統：「星麗」を持つ自分のスピリットすべてを回復させ、このターンの間、このネクサスは、Lv1/Lv2BPが3000のスピリットとしても扱い、創界神ネクサス以外では破壊されない。\nこの効果は ゲーム中に1回しか使えない。\n【神技：2】\nLv2\nフラッシュ『相手のアタックステップ』\n〔このネクサスのコア2個をボイドに置く〕系統：「衣装」を持つ自分のスピリット1体を回復させる。",
+    "nexusKind": "grandwalker",
+    "coreLimit": null,
+    "oracle": {
+      "targets": [
+        {
+          "cardType": "spirit",
+          "family": "星麗",
+          "cost": {
+            "min": 3
+          }
+        }
+      ],
+      "limit": null
+    },
+    "effects": [
+      {
+        "id": "SD50-CP02-e1",
+        "kind": "activated",
+        "ability": null,
+        "keyword": "tenshin",
+        "timing": "flash",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "levels": [
+          1,
+          2
+        ],
+        "oncePerGameByName": true,
+        "action": {
+          "type": "pay",
+          "costOnly": true,
+          "cost": {
+            "type": "grandwalkerCores",
+            "count": 5
+          },
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "refresh",
+                "all": true,
+                "filter": {
+                  "family": "星麗"
+                }
+              },
+              {
+                "type": "tenshin",
+                "bp": 3000,
+                "until": "turn"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "SD50-CP02-e2",
+        "kind": "activated",
+        "ability": "skill",
+        "timing": "flash",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "opponent"
+        },
+        "levels": [
+          2
+        ],
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "grandwalkerCores",
+            "count": 2
+          },
+          "then": {
+            "type": "refresh",
+            "count": 1,
+            "filter": {
+              "family": "衣装"
+            }
+          }
+        }
+      }
+    ]
+  }
+]
