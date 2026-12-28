@@ -23,8 +23,8 @@ function faceDownCardEl(cardId?: string, index?: number, usable?: "reserve" | "f
         el.dataset.cardId = cardId
         el.dataset.tegamotoFaceDownIndex = String(index)
         el.classList.add("clickable")
-        if (usable === "reserve") el.classList.add("playable")
-        else if (usable === "field") el.classList.add("playable-field")
+        if (usable === "reserve") el.classList.add("usable")
+        else if (usable === "field") el.classList.add("usable-field")
     }
     return el
 }
