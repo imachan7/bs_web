@@ -600,6 +600,7 @@ export interface GameView {
     turn: number
     turnPlayer: PlayerId
     phase: Phase
+    attackStepSeq?: number // GameState と同じ（公開情報。oncePerAttackStep が参照）
     priorityPlayer: PlayerId
     isFlashTiming: boolean
     battle: BattleState | null

@@ -891,6 +891,13 @@ function checkFilterAxes(
                     ? !["opponent", "any"].includes(String(obj["by"]))
                     : obj["by"] !== undefined
             if (bad) add(cardId, `${effectId} の immunityGrant の by の形が不正（against:"destroy" は by:"opponent"|"any" 必須、他は書かない。F17）`)
+            // F48-18：phaseTurn と turn は同時に書けない
+            if (obj["phaseTurn"] !== undefined && obj["turn"] !== undefined) {
+                add(cardId, `${effectId} の immunityGrant は phaseTurn と turn を同時に書けない（F48-18）`)
+            }
+            if (obj["turn"] !== undefined && obj["turn"] !== "own" && obj["turn"] !== "opponent") {
+                add(cardId, `${effectId} の immunityGrant の turn は "own" | "opponent" のみ（F48-18）`)
+            }
         }
         if (obj["type"] === "timedEffect" && obj["duration"] === "game") {
             // 「ゲーム中」はプレイヤーへの記録（F33。noFuuinForPid）と個体への回復不可（P17-EXG03）に対応
@@ -1023,15 +1030,15 @@ function checkFilterAxes(
                 walk(value, effectId)
                 continue
             }
-            // fieldEvent(opponentSpiritReturned) の source は { kind: "self" | "ownSpirit" } の判別共用体なので別枠で照らす
+            // fieldEvent(opponentSpiritReturned) の source は { kind: "self" | "ownSpirit" | "any" } の判別共用体なので別枠で照らす
             if (obj["kind"] === "fieldEvent" && obj["event"] === "opponentSpiritReturned" && key === "source") {
                 if (!value || typeof value !== "object" || Array.isArray(value)) {
-                    add(cardId, `${effectId} の source は { kind: "self" | "ownSpirit" } で書く`)
+                    add(cardId, `${effectId} の source は { kind: "self" | "ownSpirit" | "any" } で書く`)
                 } else {
                     const srcObj = value as Record<string, unknown>
                     const keys = Object.keys(srcObj)
-                    if (keys.length !== 1 || keys[0] !== "kind" || (srcObj["kind"] !== "self" && srcObj["kind"] !== "ownSpirit")) {
-                        add(cardId, `${effectId} の source は { kind: "self" } または { kind: "ownSpirit" } のみ`)
+                    if (keys.length !== 1 || keys[0] !== "kind" || (srcObj["kind"] !== "self" && srcObj["kind"] !== "ownSpirit" && srcObj["kind"] !== "any")) {
+                        add(cardId, `${effectId} の source は { kind: "self" }・{ kind: "ownSpirit" }・{ kind: "any" } のみ`)
                     }
                 }
                 continue
@@ -2679,7 +2686,7 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
             // cardSelfImmunity（S7）：zones（空配列不可・重複不可）と from（"any" | "opponent"）は必須
             if (e.kind === "cardSelfImmunity") {
                 const raw = e as { zones?: unknown; from?: unknown }
-                const validZone = (z: unknown): boolean => z === "hand" || z === "tegamoto" || z === "trash" || z === "revealed" || z === "kourinOrigin"
+                const validZone = (z: unknown): boolean => z === "hand" || z === "tegamoto" || z === "trash" || z === "revealed" || z === "kourinOrigin" || z === "fieldMagic"
                 if (!Array.isArray(raw.zones) || raw.zones.length === 0 || !raw.zones.every(validZone) || new Set(raw.zones).size !== raw.zones.length) {
                     add(id, `cardSelfImmunity の zones が未指定または不正: ${String(e.id)}`)
                 }

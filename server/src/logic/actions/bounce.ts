@@ -22,7 +22,7 @@ import { attemptOf, normalizeFilter, SELF_REQUIRED } from "./filter"
 import { lastMovedOf, recordMoved } from "../record"
 import { detachBraveByEffect, returnCombinedBraveToDeckBottom, returnCombinedBraveToHand, returnCombinedBraveToDeckTop } from "../brave"
 import { affectableBraves, gateBraveTargets } from "../braveTargetGate"
-import { moveReturned, returnSpiritToTegamoto, withBounceBraveCantRemain } from "../bounce"
+import { moveReturned, returnSpiritToTegamoto, withBounceBraveCantRemain, withBounceSuppressLeaveEffects } from "../bounce"
 import { countedAmount } from "../counted"
 import { leaveField } from "../leaveField"
 import { returnCardsToDeckWithOrder, takeKourinOrigins } from "../keywords/kourin"
@@ -1919,17 +1919,19 @@ const returnToDeckTopOrBottomHandler = (
 
 const handlers = {
     return: (ctx, action) =>
-        action.to === "hand"
-            ? withBounceBraveCantRemain(action.braveCantRemain === true, () => returnToHandHandler(ctx, action))
-            : action.to === "deckTop"
-              ? withBounceBraveCantRemain(action.braveCantRemain === true, () => returnToDeckTopHandler(ctx, action))
-              : action.to === "deckTopOrBottom"
-                ? returnToDeckTopOrBottomHandler(ctx, action)
-                : action.to === "tegamoto"
-                  ? action.target === "self"
-                      ? returnSelfToTegamoto(ctx)
-                      : returnToTegamotoHandler(ctx, action)
-                  : returnToDeckBottomHandler(ctx, action),
+        withBounceSuppressLeaveEffects("suppressLeaveEffects" in action && action.suppressLeaveEffects === true, () =>
+            action.to === "hand"
+                ? withBounceBraveCantRemain(action.braveCantRemain === true, () => returnToHandHandler(ctx, action))
+                : action.to === "deckTop"
+                  ? withBounceBraveCantRemain(action.braveCantRemain === true, () => returnToDeckTopHandler(ctx, action))
+                  : action.to === "deckTopOrBottom"
+                    ? returnToDeckTopOrBottomHandler(ctx, action)
+                    : action.to === "tegamoto"
+                      ? action.target === "self"
+                          ? returnSelfToTegamoto(ctx)
+                          : returnToTegamotoHandler(ctx, action)
+                      : returnToDeckBottomHandler(ctx, action),
+        ),
     returnEach: returnEachHandler,
     returnToHandEachHeavyArmorColor: returnToHandEachHeavyArmorColorHandler,
     returnToBurst: returnToBurstHandler,
