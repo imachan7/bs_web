@@ -1,0 +1,141 @@
+[
+  {
+    "cardId": "SD49-X04",
+    "name": "光導創神アポローン",
+    "type": "nexus",
+    "colors": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "cost": 2,
+    "reduction": [
+      "god"
+    ],
+    "family": [
+      "創界神",
+      "光導"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 6,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "god"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "このネクサスは創界神ネクサス対象の効果しか受けない。\nこのネクサスには神託と創界神ネクサス対象の効果でしかコアを置けず、そのコアは創界神ネクサス対象の効果しか受けず移動できない。\n《神託》〔界渡/化神/光導＆コスト3以上〕\n◆対象の自分のスピリットを召喚/煌臨したとき、ボイドからコア1個をこのネクサスに置ける。\n◆このネクサスを配置したとき、同じカード名の自分の創界神ネクサスがなければ、自分のデッキの上から3枚をトラッシュに置ける。\nその中の対象カード1枚につき、ボイドからコア1個をこのネクサスに置く。\nこのカードの軽減シンボルは赤/紫/緑/白/黄/青としても扱う。\n【神技：3】\nLv1･Lv2\nフラッシュ『お互いのアタックステップ』\n〔このネクサスのコア3個をボイドに置く〕BP8000以下の相手のスピリット/アルティメット1体を破壊することで、自分はデッキから1枚ドローする。\n【神域】\nLv2『自分のアタックステップ』\n系統：「界渡」/「化神」/「光導」を持つ本来のコストが6以上の自分のスピリットがブロックされたとき、そのスピリットを回復させる。",
+    "nexusKind": "grandwalker",
+    "coreLimit": null,
+    "effects": [
+      {
+        "id": "SD49-X04-e1",
+        "kind": "reductionAlsoColor",
+        "ability": null,
+        "levels": null,
+        "scope": "self",
+        "colors": [
+          "red",
+          "purple",
+          "green",
+          "white",
+          "yellow",
+          "blue"
+        ]
+      },
+      {
+        "id": "SD49-X04-e2",
+        "kind": "activated",
+        "ability": "skill",
+        "timing": "flash",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "levels": [
+          1,
+          2
+        ],
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "grandwalkerCores",
+                "count": 3
+              },
+              {
+                "type": "destroy",
+                "count": 1,
+                "filter": {
+                  "kinds": [
+                    "spirit",
+                    "ultimate"
+                  ],
+                  "maxBp": 8000
+                }
+              }
+            ]
+          },
+          "then": {
+            "type": "draw",
+            "count": 1
+          }
+        }
+      },
+      {
+        "id": "SD49-X04-e3",
+        "kind": "fieldEvent",
+        "ability": "domain",
+        "event": "ownSpiritBlocked",
+        "levels": [
+          2
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "subjectFilter": {
+          "family": [
+            "界渡",
+            "化神",
+            "光導"
+          ],
+          "minPrintedCost": 6
+        },
+        "action": {
+          "type": "refresh",
+          "target": "self"
+        }
+      }
+    ],
+    "oracle": {
+      "targets": [
+        {
+          "cardType": "spirit",
+          "family": [
+            "界渡",
+            "化神",
+            "光導"
+          ],
+          "cost": {
+            "min": 3
+          }
+        }
+      ],
+      "limit": null
+    }
+  }
+]

@@ -1,0 +1,149 @@
+[
+  {
+    "cardId": "SD51-X01",
+    "name": "超神星龍ジークヴルム・ノヴァX",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 8,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "化神",
+      "超星",
+      "星竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 8000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 13000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 18000
+      }
+    ],
+    "symbol": [
+      "red",
+      "red"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：星竜＆コスト6以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3『このスピリットの煌臨時』\n系統：「超星」を持つスピリットに《煌臨》していたとき、自分のライフが5になるように、ボイドからコアを置く。\n【超界放：4】\nLv2･Lv3『このスピリットのアタック時』\nBP合計15000まで相手のスピリットを好きなだけ破壊する。\nさらに、自分の赤/紫の創界神ネクサスのコア4個をこのスピリットに置くことで、相手のライフのコア2個までをボイドに置く。",
+    "effects": [
+      {
+        "id": "SD51-X01-e1",
+        "kind": "kourin",
+        "from": [
+          "hand"
+        ],
+        "kourinKind": "normal",
+        "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "family": "星竜",
+          "cost": {
+            "min": 6
+          }
+        },
+        "window": {
+          "phase": "attack",
+          "turn": "both",
+          "timing": "flash"
+        }
+      },
+      {
+        "id": "SD51-X01-e2",
+        "kind": "triggered",
+        "trigger": "onKourin",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "cond": {
+            "stackedOnto": {
+              "kind": "spirit",
+              "family": "超星"
+            }
+          },
+          "then": {
+            "type": "placeCores",
+            "from": "void",
+            "to": "life",
+            "count": 0,
+            "fillTo": 5
+          }
+        }
+      },
+      {
+        "id": "SD51-X01-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": "any",
+              "budget": {
+                "by": "bp",
+                "amount": 15000
+              },
+              "filter": {
+                "kinds": [
+                  "spirit"
+                ]
+              }
+            },
+            {
+              "type": "pay",
+              "cost": {
+                "type": "takeGrandwalkerCores",
+                "pick": {
+                  "side": "own",
+                  "color": [
+                    "red",
+                    "purple"
+                  ]
+                },
+                "to": "self",
+                "count": 4,
+                "share": "spread"
+              },
+              "then": {
+                "type": "lifeCrush",
+                "count": 2,
+                "upTo": true,
+                "dest": "void"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+]

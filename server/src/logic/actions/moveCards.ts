@@ -1533,8 +1533,8 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
         }
         // N4（BS36-X03-2・Q5943〜Q5946・BS43-XX01）：dest:"excluded"＝指定領域のカードをゲームから除外（公開ゾーン excludedCards へ）
         if (action.dest === "excluded") {
-            if (effectiveFrom(action) === "tegamoto") {
-                const res = commitTegamotoDiscardOrExclude(state, zonePid, owner, "excluded", movedIds.map((cardId) => ({ cardId, faceDown: false })), sourceName, { srcColors: ctx.srcColors, srcType: ctx.srcType })
+            if (effectiveFrom(action) === "tegamoto" || effectiveFrom(action) === "tegamotoFaceDown") {
+                const res = commitTegamotoDiscardOrExclude(state, zonePid, owner, "excluded", movedIds.map((cardId) => ({ cardId, faceDown: effectiveFrom(action) === "tegamotoFaceDown" })), sourceName, { srcColors: ctx.srcColors, srcType: ctx.srcType })
                 recordMoved(state, res.committed)
                 if (res.committed.length > 0) log(state, `${player.name}は手元の「${res.committed.map((id) => getCard(id).name).join("、")}」をゲームから除外した。`)
                 return

@@ -120,6 +120,7 @@ export type MoveCardsOtherAction = MoveCardsCommon & MoveCardsCount & {
     // random は手札→デッキ下の裏向きランダム戻し専用（BS42-X04-2）
     | { from: "revealed"; dest: "trash"; keyword?: Keyword; repeatDone?: Runtime<true>; openedBurstDiscard?: true; pay?: never; random?: never; orderBy?: never } // repeatDone＝もう1度の発揮の中（内部用。keywordRevealRest thenRepeat をさらに起こさない。#1566）。openedBurstDiscard＝オープンした自分のバーストを効果文どおり「破棄する」形（BS14-053。単にトラッシュに置く形では書かない。破棄されたカードが burstReturnToHandOnSelfDiscard を持てば手札に戻せる確認を出す）
     | { from: "trash" | "hand" | "tegamoto" | "revealed" | "deck"; dest: "excluded"; keyword?: never; pay?: never; random?: never; orderBy?: never } // トラッシュ/手札/手元/オープン中/デッキ上のカードをゲームから除外（PlayerState.excludedCards。BS36-X03-2・BS43-XX01-2・BS47-021-1・G47-19 BS47-CP05）
+    | { from: "tegamotoFaceDown"; dest: "excluded"; alsoFrom?: never; pick?: never; keyword?: never; pay?: never; random?: never; orderBy?: never } // 裏向きの手元カードだけをゲームから除外（表向きは数えない・動かさない。FW1-4 BS48-019・BS48-X02）。中身で絞る pick は書けない
     | {
         from: "trash" | "hand" | "revealed" | "deck" | "fieldMagic" | "tegamoto"
         dest: "placeNexus"

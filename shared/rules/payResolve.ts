@@ -69,6 +69,7 @@ import { handCardSelfImmune, handImmuneFor } from "./handImmunity"
 import { cardSelfImmuneInZone } from "./cardSelfImmunity"
 import { tegamotoImmuneFor } from "./tegamotoImmunity"
 import { bofuCountFor } from "./keywordState"
+import { countSpiritsWeighted } from "./bp"
 import { kyokaBonus } from "./kyoka"
 import { canPayRewrittenSoulCoreCost, isSelfSoulCoreToTrashCost, selfSoulCoreToTrashRewriteOption } from "./soulCorePayRewrite"
 import {
@@ -198,12 +199,20 @@ function hasCounter(action: EffectAction): boolean {
     return rec["countCounter"] !== undefined || rec["targetsCounter"] !== undefined || rec["costPaidAsIfCounter"] !== undefined
 }
 
+// Board で数えられるカウンタ（ownSpirits）。サーバーの countEffectCounter と同じ数え方
+// （countSpiritsWeighted＋matchesTarget）を共有でも行い、画面とサーバーの判定を揃える（BS48-XX02）
+function boardCountableOwnSpirits(counter: unknown): ResolvedTargetFilter | null {
+    if (typeof counter !== "object" || counter === null || !("ownSpirits" in counter)) return null
+    const filter = (counter as { ownSpirits: ResolvedTargetFilter }).ownSpirits
+    return filterHasRecordAxis(filter as unknown as TargetFilter) ? null : filter
+}
+
 // 共有判定でサーバーと同じ答えが出せる形か。hasCounted はサーバーが countEffectCounter を
 // フックで渡す場合だけ true（クライアント・起動 pay の validate では false）
 export function payActionSupportedForShared(action: EffectAction, hasCounted = false): boolean {
     if (!ACTIVATED_PAY_TYPE_SET.has(action.type)) return false
     if (needsPaidSpirit(action)) return false // 払ったスピリットの値を見る形は、サーバーだけが判定する（X13-17）
-    if (!hasCounted && hasCounter(action)) return false
+    if (!hasCounted && hasCounter(action) && boardCountableOwnSpirits((action as { countCounter?: unknown }).countCounter) === null) return false
     const filter = (action as { filter?: TargetFilter }).filter
     if (filterHasRecordAxis(filter)) return false
     switch (action.type) {
@@ -409,7 +418,13 @@ function countedAmountShared(
     ctx?: PayJudgeContext,
     countMax?: number,
 ): number {
-    return ctx?.counted ? ctx.counted(counter, self, base, countMax) : base
+    if (ctx?.counted) return ctx.counted(counter, self, base, countMax)
+    const filter = boardCountableOwnSpirits(counter)
+    if (filter !== null) {
+        const raw = base * countSpiritsWeighted(board, owner, owner, (s) => matchesTarget(board, owner, s, filter, self?.instanceId), undefined, filter)
+        return countMax !== undefined ? Math.min(raw, countMax) : raw
+    }
+    return base
 }
 
 function handSizeOf(player: BoardPlayer): number {
@@ -1300,8 +1315,9 @@ export function canPayResolveShared(
                     const oppPlayer = board.players[opponentOf(owner)] as { burst?: string | null; burstSet?: boolean }
                     return "you" in board ? oppPlayer.burstSet === true : oppPlayer.burst !== null && oppPlayer.burst !== undefined
                 }
-                const need = action.upTo === true ? 1 : typeof action.count === "number" ? action.count : 1
-                return returnToDeckTopCandidateCountForPay(board, owner, self?.instanceId, action, srcColors, srcType, ctx) >= need
+                // countCounter は数えた体数どおり戻せること（手札戻しと同じ。0体なら発揮できない。BS48-XX02・BSC32-018-e2）
+                const need = action.upTo === true ? 1 : "countCounter" in action && action.countCounter !== undefined ? countedAmountShared(board, owner, self, typeof action.count === "number" ? action.count : 1, action.countCounter, ctx, action.to === "deckBottom" ? action.countMax : undefined) : typeof action.count === "number" ? action.count : 1
+                return need >= 1 && returnToDeckTopCandidateCountForPay(board, owner, self?.instanceId, action, srcColors, srcType, ctx) >= need
             }
             if (action.costBudget !== undefined) return true
             if (action.target === "self") {

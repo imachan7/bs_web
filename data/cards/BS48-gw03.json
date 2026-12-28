@@ -1,0 +1,689 @@
+[
+  {
+    "cardId": "BS48-011",
+    "name": "手裏剣竜サイガニア",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "red",
+      "god"
+    ],
+    "family": [
+      "天渡",
+      "地竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分の創界神ネクサス1つにつき、BP8000以下の相手のスピリット/アルティメット1体を破壊する。\nこの効果で破壊したとき、ボイドからコア1個を自分の赤/青の創界神ネクサスに置く。\nLv2･Lv3\n疲労状態のこのスピリットは、相手のスピリット/ブレイヴの効果を受けない。",
+    "effects": [
+      {
+        "id": "BS48-011-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "countCounter": {
+                "grandwalkers": {
+                  "side": "own"
+                }
+              },
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ],
+                "maxBp": 8000
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastDestroyedCount",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "placeGrandwalkerCores",
+                "pick": {
+                  "side": "own",
+                  "color": [
+                    "red",
+                    "blue"
+                  ]
+                },
+                "from": "void",
+                "count": 1,
+                "share": "one"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS48-011-e2",
+        "kind": "constraint",
+        "levels": [
+          2,
+          3
+        ],
+        "condition": {
+          "selfRested": true
+        },
+        "constraint": {
+          "type": "immuneToEffects",
+          "from": "opponent",
+          "against": [
+            "spirit",
+            "brave"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS48-019",
+    "name": "ムトゥードラゴン",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 3,
+    "reduction": [
+      "purple",
+      "god"
+    ],
+    "family": [
+      "天渡",
+      "死竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 3000
+      },
+      {
+        "level": 3,
+        "cores": 6,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分の手札1枚を裏向きで手元に置くことで、自分はデッキから1枚ドローする。\nさらに、自分の紫1色の創界神ネクサスのコア1個をボイドに置くことで、自分はデッキから1枚ドローする。\nLv1･Lv2･Lv3\n系統：「死竜」を持つ自分のスピリットが相手の効果でフィールドを離れるとき、自分の手元にある裏向きのカードを好きなだけゲームから除外することで、除外したカード1枚につき、そのスピリット1体を同じ状態でフィールドに残す。",
+    "limitCount": 1,
+    "effects": [
+      {
+        "id": "BS48-019-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "chooseActionMode",
+          "viableOnly": true,
+          "modes": [
+            {
+              "label": "手札1枚を裏向きで手元に置いて1枚ドローする",
+              "actions": [
+                {
+                  "type": "pay",
+                  "cost": {
+                    "type": "moveCards",
+                    "from": "hand",
+                    "dest": "tegamotoFaceDown",
+                    "count": 1
+                  },
+                  "then": {
+                    "type": "draw",
+                    "count": 1
+                  }
+                }
+              ]
+            },
+            {
+              "label": "紫1色の創界神ネクサスのコア1個をボイドに置いて1枚ドローする",
+              "actions": [
+                {
+                  "type": "pay",
+                  "cost": {
+                    "type": "takeGrandwalkerCores",
+                    "pick": {
+                      "side": "own",
+                      "onlyColor": [
+                        "purple"
+                      ]
+                    },
+                    "to": "void",
+                    "count": 1,
+                    "share": "one"
+                  },
+                  "then": {
+                    "type": "draw",
+                    "count": 1
+                  }
+                }
+              ]
+            },
+            {
+              "label": "両方行って2枚ドローする",
+              "actions": [
+                {
+                  "type": "pay",
+                  "cost": {
+                    "type": "sequence",
+                    "actions": [
+                      {
+                        "type": "moveCards",
+                        "from": "hand",
+                        "dest": "tegamotoFaceDown",
+                        "count": 1
+                      },
+                      {
+                        "type": "takeGrandwalkerCores",
+                        "pick": {
+                          "side": "own",
+                          "onlyColor": [
+                            "purple"
+                          ]
+                        },
+                        "to": "void",
+                        "count": 1,
+                        "share": "one"
+                      }
+                    ]
+                  },
+                  "then": {
+                    "type": "draw",
+                    "count": 2
+                  }
+                }
+              ]
+            },
+            {
+              "label": "どちらも行わない",
+              "actions": []
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS48-019-e2",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "scope": "ownAll",
+        "pickMany": true,
+        "optional": true,
+        "alsoOnReturn": "leave",
+        "filter": {
+          "family": "死竜"
+        },
+        "when": {
+          "byOpponentEffect": true
+        },
+        "revived": {
+          "keepState": true
+        },
+        "cost": {
+          "action": {
+            "type": "moveCards",
+            "from": "tegamotoFaceDown",
+            "dest": "excluded",
+            "count": 1
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS48-062",
+    "name": "アマハイドラ",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "red",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "天渡",
+      "海首"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 4,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットのアタック時』\nこのスピリットのコスト以下の相手のスピリット1体を破壊する。\nこの効果で破壊したとき、ボイドからコア1個をこのスピリットに置く。\nLv2『このスピリットのアタック時』\nターンに1回、自分の赤/青の創界神ネクサス1つを疲労させることで、このスピリットは回復する。",
+    "effects": [
+      {
+        "id": "BS48-062-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit"
+                ],
+                "maxCostAsSelf": true
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastDestroyedCount",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "placeCores",
+                "from": "void",
+                "to": "spirit",
+                "target": "self",
+                "count": 1
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS48-062-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "oncePerTurn": true,
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "exhaust",
+            "side": "own",
+            "nexusOnly": true,
+            "grandwalkerOnly": true,
+            "filter": {
+              "color": [
+                "red",
+                "blue"
+              ]
+            },
+            "count": 1
+          },
+          "then": {
+            "type": "refresh",
+            "target": "self"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS48-X02",
+    "name": "破壊神龍ヴァルドラム",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 8,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple",
+      "god",
+      "god"
+    ],
+    "family": [
+      "化神",
+      "死竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 8000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 15000
+      }
+    ],
+    "symbol": [
+      "purple",
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "フラッシュ《神煌臨：死竜＆コスト6以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くか、自分の創界神ネクサスのコア1個を自分のスピリットに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3『このスピリットの煌臨時』\nこのスピリット以外のスピリット/アルティメット/ネクサスすべてを破壊する。\n自分の手元の裏向きのカードが4枚以上のとき、この効果で自分のスピリット/ネクサスは破壊されない。\nLv2･Lv3\nフラッシュ『このスピリットのアタック時』\n自分の手元の裏向きのカード4枚をゲームから除外することで、相手のライフのコア1個を相手のトラッシュに置く。",
+    "effects": [
+      {
+        "id": "BS48-X02-e1",
+        "kind": "kourin",
+        "from": [
+          "hand"
+        ],
+        "kourinKind": {
+          "type": "god",
+          "coreTo": "ownSpirit"
+        },
+        "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "family": "死竜",
+          "cost": {
+            "min": 6
+          }
+        },
+        "window": {
+          "phase": "attack",
+          "turn": "both",
+          "timing": "flash"
+        }
+      },
+      {
+        "id": "BS48-X02-e2",
+        "kind": "triggered",
+        "trigger": "onKourin",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "if",
+              "cond": {
+                "count": "ownTegamotoFaceDown",
+                "atLeast": 4
+              },
+              "then": {
+                "type": "sequence",
+                "actions": [
+                  {
+                    "type": "destroy",
+                    "all": true,
+                    "filter": {
+                      "kinds": [
+                        "spirit",
+                        "ultimate"
+                      ]
+                    }
+                  },
+                  {
+                    "type": "destroy",
+                    "all": true,
+                    "nexus": "only"
+                  }
+                ]
+              },
+              "else": {
+                "type": "sequence",
+                "actions": [
+                  {
+                    "type": "destroy",
+                    "all": true,
+                    "anySide": true,
+                    "filter": {
+                      "kinds": [
+                        "spirit",
+                        "ultimate"
+                      ],
+                      "excludeSelf": true
+                    }
+                  },
+                  {
+                    "type": "destroy",
+                    "all": true,
+                    "nexus": "only",
+                    "side": "both"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS48-X02-e3",
+        "kind": "activated",
+        "timing": "flash",
+        "condition": "selfAttacking",
+        "levels": [
+          2,
+          3
+        ],
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveCards",
+            "from": "tegamotoFaceDown",
+            "dest": "excluded",
+            "count": 4
+          },
+          "then": {
+            "type": "lifeCrush",
+            "count": 1,
+            "dest": "trash"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS48-XX02",
+    "name": "創界神リリア",
+    "type": "nexus",
+    "colors": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "cost": 2,
+    "reduction": [],
+    "family": [
+      "創界神",
+      "光導",
+      "ウル"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 4,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "god"
+    ],
+    "flash": false,
+    "rarity": "XX",
+    "limited": false,
+    "effect": "このネクサスは創界神ネクサス対象の効果しか受けない。\nこのネクサスには神託と創界神ネクサス対象の効果でしかコアを置けず、そのコアは創界神ネクサス対象の効果しか受けず移動できない。\n《神託》〔神星/光導/星魂＆コスト3以上〕\n◆対象の自分のスピリットを召喚/煌臨したとき、このネクサスにコア+1できる。\n◆このネクサスを配置したとき、同じカード名の自分の創界神ネクサスがなければ、自分のデッキの上から3枚をトラッシュに置ける。\nその中の対象カード1枚につき、このネクサスにコア+1する。\n【神技：5】\nLv1･Lv2\nフラッシュ『お互いのアタックステップ』\n〔ターンに1回、このネクサスのコア5個をボイドに置く〕系統：「光導」を持つコスト5以上の自分のスピリット1体につき、相手のスピリット/アルティメット1体をデッキの下に戻す。\n【神域】\nLv2『お互いのアタックステップ』\n自分のライフが減ったとき、減ったライフのコア1個につき、自分の手札/手元にある系統：「光導」を持つコスト5以上のスピリットカード1枚を、1コスト支払って召喚できる。",
+    "nexusKind": "grandwalker",
+    "coreLimit": null,
+    "effects": [
+      {
+        "id": "BS48-XX02-e1",
+        "kind": "activated",
+        "ability": "skill",
+        "timing": "flash",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "levels": [
+          1,
+          2
+        ],
+        "oncePerTurn": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "grandwalkerCores",
+            "count": 5
+          },
+          "then": {
+            "type": "return",
+            "to": "deckBottom",
+            "count": 1,
+            "countCounter": {
+              "ownSpirits": {
+                "family": "光導",
+                "cost": {
+                  "min": 5
+                }
+              }
+            },
+            "filter": {
+              "kinds": [
+                "spirit",
+                "ultimate"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "id": "BS48-XX02-e2",
+        "kind": "fieldEvent",
+        "ability": "domain",
+        "event": "ownLifeLost",
+        "levels": [
+          2
+        ],
+        "phase": "attack",
+        "action": {
+          "type": "moveCards",
+          "from": "hand",
+          "alsoFrom": "tegamoto",
+          "dest": "summon",
+          "pay": {
+            "fixed": 1
+          },
+          "count": 1,
+          "countCounter": "lifeReducedThisEvent",
+          "upTo": true,
+          "pick": {
+            "cardType": "spirit",
+            "family": "光導",
+            "cost": {
+              "min": 5
+            }
+          }
+        }
+      }
+    ],
+    "oracle": {
+      "targets": [
+        {
+          "cardType": "spirit",
+          "family": [
+            "神星",
+            "光導",
+            "星魂"
+          ],
+          "cost": {
+            "min": 3
+          }
+        }
+      ],
+      "limit": null
+    }
+  }
+]
