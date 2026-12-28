@@ -2741,6 +2741,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `addFieldCardAsKourinOrigin`（fn）：場のスピリット／ネクサスを煌臨元カードとして別のスピリットの下へ移す共通手順（KOURIN.md §7.1）。
 - `kourinAddHostCandidates`（fn）
+- `stampMoveKourinOriginKeyword`（fn）：誘発のキーワード（【大煌海】など）を内側の moveKourinOrigin（追加側）へ載せる
 - `moveKourinOriginAddPayable`（fn）：pay の cost として足す形（BS43-008「手札のカードを煌臨元として追加することで」）が
 - `isMoveKourinOriginAdd`（fn）
 - `runMoveKourinOriginAdd`（fn）

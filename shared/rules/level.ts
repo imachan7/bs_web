@@ -30,6 +30,7 @@ import { selfHasSoulCore, soulCoreInZone } from "./soulCore"
 import { extraCombineAllowed } from "./braveExtraCombine"
 import { combinedGateOk, effectActiveOnBoard, effectStoppedFor } from "./effectStop"
 import { matchesPick } from "./cardPick"
+import { checkAuraCondition } from "./bp"
 
 // ---- キーワード ----
 
@@ -229,6 +230,7 @@ export function isBurstSetImmune(
     }
     if (found.grandwalkers !== undefined && matchingGrandwalkers(board, holderPid, found.grandwalkers).length === 0) return false
     if (found.ownDeckAtLeast !== undefined && deckCountOf(board.players[holderPid]) < found.ownDeckAtLeast) return false
+    if (found.auraCondition !== undefined && !checkAuraCondition(board, holderPid, found.auraCondition)) return false
     noteCoverage(found, "burstSetImmunity")
     return true
 }
