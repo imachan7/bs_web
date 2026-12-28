@@ -564,7 +564,7 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
             }
             // count:"any"（F15）は1体以上戻せれば成立（上限は anyCapacity が後半と合わせて決める）。
             // countCounter は数えた体数どおり戻せること（画面側 payResolve と同じ。0体なら発揮できない。BS48-XX02）
-            const need = "countCounter" in action && action.countCounter !== undefined ? countedAmount(state, owner, self, typeof action.count === "number" ? action.count : 1, action.countCounter, srcType, action.to === "deckBottom" ? action.countMax : undefined) : (typeof action.count === "number" ? action.count : 1)
+            const need = "countCounter" in action && typeof action.countCounter === "object" && action.countCounter !== null && "ownSpirits" in action.countCounter ? countedAmount(state, owner, self, typeof action.count === "number" ? action.count : 1, action.countCounter, srcType, action.to === "deckBottom" ? action.countMax : undefined) : (typeof action.count === "number" ? action.count : 1)
             return need >= 1 && returnToDeckTopCandidateCountForPay(state, owner, self?.instanceId, action, srcColors, srcType) >= need
         }
         if (action.costBudget !== undefined) return true

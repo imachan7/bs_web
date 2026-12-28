@@ -1315,8 +1315,8 @@ export function canPayResolveShared(
                     const oppPlayer = board.players[opponentOf(owner)] as { burst?: string | null; burstSet?: boolean }
                     return "you" in board ? oppPlayer.burstSet === true : oppPlayer.burst !== null && oppPlayer.burst !== undefined
                 }
-                // countCounter は数えた体数どおり戻せること（手札戻しと同じ。0体なら発揮できない。BS48-XX02・BSC32-018-e2）
-                const need = action.upTo === true ? 1 : "countCounter" in action && action.countCounter !== undefined ? countedAmountShared(board, owner, self, typeof action.count === "number" ? action.count : 1, action.countCounter, ctx, action.to === "deckBottom" ? action.countMax : undefined) : typeof action.count === "number" ? action.count : 1
+                // ownSpirits カウンタは数えた体数どおり戻せること（0体なら発揮できない。BS48-XX02・BSC32-018-e2）。記録カウンタ（lastGrandwalkerCores 等）は支払い前は0なので従来どおり1体で判定（BS47-083）
+                const need = action.upTo === true ? 1 : "countCounter" in action && boardCountableOwnSpirits(action.countCounter) !== null ? countedAmountShared(board, owner, self, typeof action.count === "number" ? action.count : 1, action.countCounter, ctx, action.to === "deckBottom" ? action.countMax : undefined) : typeof action.count === "number" ? action.count : 1
                 return need >= 1 && returnToDeckTopCandidateCountForPay(board, owner, self?.instanceId, action, srcColors, srcType, ctx) >= need
             }
             if (action.costBudget !== undefined) return true
