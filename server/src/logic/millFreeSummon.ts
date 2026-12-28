@@ -75,7 +75,8 @@ export function applySpiritMillFreeSummon(
         if (askBraveCombineChoice(state, info.pid, info.cardId, askResume, null, { sourceName: card.name, sourceCardId: info.cardId })) return
     }
     const braveHostId = braveChoiceHostId(braveChoice)
-    const maintain = braveHostId !== undefined ? 0 : placeCores ?? summonMinCores(state, info.pid, card)
+    // 直接合体でも置くコアを選べる（0個から。Q21005・#2358）
+    const maintain = placeCores ?? (braveHostId !== undefined ? 0 : summonMinCores(state, info.pid, card))
     const resume = {
         type: "trashSummonPaidInternal",
         via: "mill",
@@ -85,7 +86,7 @@ export function applySpiritMillFreeSummon(
     } as const
     if (!prepaid) {
         const owed = surchargeOwed(state, info.pid, card, false, true, card.colors, undefined)
-        if (braveHostId === undefined && askSummonCores(state, info.pid, card, owed, resume, owed > 0, false, true)) return
+        if (askSummonCores(state, info.pid, card, owed, resume, owed > 0, false, true, false, undefined, false, braveHostId !== undefined)) return
         if (askSurchargePay(state, info.pid, card, false, maintain + summonVoidToll(state, card, info.pid, undefined), resume, { declinable: true, effectSourceColors: card.colors, summonSuppression: undefined })) return
     }
     // 待ちで払い済みのときも、通行料はここでリザーブから払う（待ちが置くコアと一緒に取り置いてある）

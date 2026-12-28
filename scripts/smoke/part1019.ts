@@ -103,6 +103,7 @@ console.log("=== 5. トラッシュから効果召喚したブレイヴの合体
         assert(s.pendingChoice?.kind === "target" && s.pendingChoice.candidates.length === 1, "合体先の選択が出る")
         const hostId = s.pendingChoice!.candidates[0]!
         handleAction(s, "p1", { type: "resolveChoice", instanceId: hostId })
+        answerCoreLevel(s, "p1") // 直接合体でも置くコアを選ぶ（#2358）
         const host = s.players.p1.field.spirits.find((x) => x.instanceId === hostId)!
         assert(s.pendingChoice === null && s.players.p1.field.combinedBraves.length === 1 && (host.braveRefs ?? []).length === 1, "選んだスピリットに合体した")
         assert(!s.players.p1.field.spirits.some((x) => x.cardId === BRAVE1) && s.players.p1.trashCards.length === 0, "スピリット状態では出ていない")
@@ -134,6 +135,7 @@ console.log("=== 6. デッキから効果召喚したブレイヴも合体先を
     handleAction(s, "p1", { type: "resolveChoice", cardIndex: 0 })
     assert(s.pendingChoice?.kind === "target", "合体先の選択が出る")
     handleAction(s, "p1", { type: "resolveChoice", instanceId: s.pendingChoice!.candidates[0]! })
+    answerCoreLevel(s, "p1") // 直接合体でも置くコアを選ぶ（#2358）
     assert(s.players.p1.field.combinedBraves.length === 1 && s.players.p1.deck.length === 19 && !s.players.p1.deck.includes(BRAVE1), "デッキから合体して出た")
 }
 

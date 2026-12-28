@@ -165,7 +165,8 @@ const openBothSummonStepHandler: ActionHandler<"openBothSummonStep"> = (ctx, act
             ? resolveAskedEffectUltimateSummonTollChoice(state, actorPid, card, action.ultimateTollChoice, ctx.targetInstanceId)
             : action.ultimateTollChoice
     const braveHostId = braveChoiceHostId(braveChoice)
-    const maintain = braveHostId !== undefined ? 0 : action.placeCores ?? summonMinCores(state, actorPid, card)
+    // 直接合体でも置くコアを選べる（0個から。聞いた数を捨てない。Q21005・#2358）
+    const maintain = action.placeCores ?? (braveHostId !== undefined ? 0 : summonMinCores(state, actorPid, card))
     // 合体すれば維持コア0で召喚できる場合があるので、候補があるブレイヴは合体前提でも払えるか見る
     const srcColors = ctx.srcColors ?? (self ? getCard(self.cardId).colors : ctx.sourceCardId !== undefined ? getCard(ctx.sourceCardId).colors : [])
     const suppCtx = suppressionContextFromEffect(actorPid, false, card, undefined, state.currentEffectSource)
@@ -240,7 +241,7 @@ const openBothSummonStepHandler: ActionHandler<"openBothSummonStep"> = (ctx, act
     const owed = surchargeOwed(state, actorPid, card, true, true, srcColors, suppCtx)
     const surchargeOnly = owed > 0
     const resumeBase: OpenBothStep = { ...action, asked: true, ...(braveChoice !== undefined ? { braveChoice } : {}), ...(conditionExhaustChoice !== undefined ? { conditionExhaustChoice } : {}), ...(ultimateTollChoice !== undefined ? { ultimateTollChoice } : {}), ...(surchargeOnly ? { surchargePrepaid: true as const } : {}) }
-    if (action.placeCores === undefined && askSummonCores(state, actorPid, card, owed, resumeBase, surchargeOnly, false, false)) return
+    if (action.placeCores === undefined && askSummonCores(state, actorPid, card, owed, resumeBase, surchargeOnly, false, false, false, undefined, false, braveHostId !== undefined)) return
     if (action.placeCores !== undefined && player.reserve < maintain + summonVoidToll(state, card, actorPid, suppCtx)) {
         log(state, `${sourceName}：コアが足りず${card.name}を召喚できなかった。`)
         returnToDeckBottom()
