@@ -10,6 +10,7 @@ import {
     resolveAction,
 } from "./helpers"
 import type { GameState, PlayerId } from "./helpers"
+import type { EffectAction } from "../../server/src/type"
 import { CARD_DB } from "../../server/src/logic/GameState"
 import { setCardLookup } from "../../shared/cardDb"
 import { effectiveCost } from "../../shared/cost"
@@ -229,6 +230,15 @@ try {
         assert(s2.players.p2.trashCores === beforeTrash + 2, "キュリオス武力介入コスト2が支払われた")
         const ky = s2.players.p2.field.spirits.find((i) => i.cardId === KYRIOS)
         assert(ky !== undefined && ky.cores >= 4, "キュリオスがLv2で召喚された（召喚時+1コア込み）")
+
+        for (const id of [VIRTUE, DYNAMES, EXIA]) {
+            const sEach = game(`p2166-bk-${id}`)
+            sEach.players.p2.hand = [id]
+            startOpponentAttackFlash(sEach, "p1")
+            sEach.players.p2.reserve = 5
+            const errEach = handleAction(sEach, "p2", { type: "summon", handIndex: 0, cores: 1, mode: { kind: "flashSummon", effectId: `${id}-e1` } })
+            assert(errEach === null && sEach.players.p2.trashCores === 4, `${id}: 軽減できるシンボルが無ければ4コストで【武力介入】できる（${errEach}）`)
+        }
 
         // 自分のアタックステップのフラッシュでは【武力介入】できない
         const sOwn = game("p2166-bk-own")
@@ -461,7 +471,7 @@ try {
         testLeave("to-hand", "hand", (s) => resolveAction(s, "p2", null, { type: "return", count: 1, to: "hand" }))
         testLeave("to-tegamoto", "hand", (s) => resolveAction(s, "p2", null, { type: "return", count: 1, to: "tegamoto" }))
         testLeave("to-deckBottom", "hand", (s) => resolveAction(s, "p2", null, { type: "return", count: 1, to: "deckBottom" }))
-        testLeave("to-excluded", "hand", (s) => resolveAction(s, "p2", null, { type: "return", count: 1, to: "excluded" }))
+        testLeave("to-excluded", "hand", (s) => resolveAction(s, "p2", null, { type: "return", count: 1, to: "excluded" } as unknown as EffectAction)) // 除外は行き先を変える効果（BS47-041）でしか起きず、カードには書けない形なので直接渡す
 
         // バトル破壊でも誘発する
         {
@@ -612,7 +622,7 @@ try {
         assert(ex1.isRested, "SD53-X01-e3 負例: Lv1では【強襲：2】が発揮しない")
     }
 
-    console.log("smoke part2166 OK")
+    console.log("すべてのチェックに合格しました 🎉（part2166）")
 } finally {
     unregisterTestCards()
 }
