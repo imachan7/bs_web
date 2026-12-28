@@ -28,12 +28,8 @@ import { ownFieldSymbolColors } from "../cost"
 import { cardNameContains, instMatchesCostFilter, matchesTarget, resolveSelfRelative } from "./targetFilter"
 import { lifeGuardBounds } from "./lifeGuard"
 import { uTriggerHittingNow } from "./uTrigger"
-<<<<<<< HEAD
 import { combatants, countedSpirits, isTenshin } from "./tenshin"
-export { hasArmorAgainst, hasHeavyArmorAgainst, hasSuperArmorAgainst, hasSuperHeavyArmorAgainst, heavyArmorColorsOf, hasBraveImmuneAgainst } from "./armor"
-=======
 export { hasArmorAgainst, hasCostArmorAgainst, hasHeavyArmorAgainst, hasSuperArmorAgainst, hasSuperHeavyArmorAgainst, heavyArmorColorsOf, hasBraveImmuneAgainst } from "./armor"
->>>>>>> origin/feat/tenshin-1
 
 // ---- 制約・免疫 ----
 
