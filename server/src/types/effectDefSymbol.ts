@@ -102,9 +102,11 @@ export type EffectDefSymbol =
       }
     | {
           id: string
-          kind: "tegamotoSymbolAsField" // 自分の手元にあるこのカードのシンボルを、フィールドにあるものとしても扱う（BS37-060・061。Q6046・Q6047・Q6049・Q6050）
+          kind: "tegamotoSymbolAsField" // 自分の手元（from 指定時はそのゾーン）にあるこのカードのシンボルを、フィールドにあるものとしても扱う（BS37-060・061。Q6046・Q6047・Q6049・Q6050）
           alsoColors?: Color[] // このカードのシンボルを他の色としても扱う（BS43-062。Q6991・Q6992）
           summonedPick?: CardPick // 指定時は、この条件に合うカードを召喚するときだけ軽減・フィールドシンボルとして扱う（FCB07-10・CB07-049 Q13523）
+          from?: "tegamoto" | "trash" // どこにあるときに数えるか（省略時は "tegamoto"）
+          forKeyword?: Keyword // 指定時は、そのキーワードの使用時（例: 【武力介入】"buryokuKainyu"）だけ数える（F5054-14・SD53-005/006/007/X02）
       }
     | {
           id: string
