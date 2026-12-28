@@ -2,12 +2,12 @@
 // flushBounces で新しく待機に入った個体（fresh）を集めた直後、行き先選択・順番選択より前に1体ずつ持ち主へ確認する。
 // 選択待ちと再開は bounceRedirectChoice.ts と同じく bounceRedirectFlush フレームを使う
 import { restedByKind } from "../../../shared/rules/braveKind"
-import { canDiscardHand, cardHasColor, cardIsType, effectSources, instColors, matchesTarget } from "../../../shared/rules"
+import { canDiscardHand, cardHasColor, cardIsType, effectSources, hostsOf, instColors, matchesTarget } from "../../../shared/rules"
 import { entryActive } from "../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../shared/coverage"
 import type { CardInstance, EffectDef, GameState, PendingChoice, PlayerId, ResumeFrame } from "../type"
 import { currentLevel, findBattler, findNexus, getCard, log, pushResumeFrames, suspend } from "./GameState"
-import { canPayDiscardUnderOne, canPayOpponentLifeOneToVoid, canPayTrashNonSoulOneToLife, canPayVoidOneToLife, canPayVoidOneToSelf, markReviveLimitUsed, payDiscardUnderOne, payOpponentLifeOneToVoid, payTrashNonSoulOneToLife, payVoidOneToLife, payVoidOneToSelf, placeVoidCoresOnRevived, reviveLimitBlocked, startReviveSummonSpiritFromHand, summonSpiritFromHandCandidates } from "./reviveCostHelpers"
+import { canPayDiscardUnderOne, canPayOpponentLifeOneToVoid, canPayTrashNonSoulOneToLife, canPayVoidOneToLife, canPayVoidOneToSelf, markReviveLimitUsed, payDiscardUnderOne, payOpponentLifeOneToVoid, payTrashNonSoulOneToLife, payVoidOneToLife, payVoidOneToSelf, placeVoidCoresOnRevived, reviveLimitBlocked, runReviveThen, startReviveSummonSpiritFromHand, summonSpiritFromHandCandidates } from "./reviveCostHelpers"
 import { ownHandDiscardModFor } from "./actions/drawDiscard"
 import { queueHandReduced } from "./fieldEventTriggers"
 import { notifyCardsPutToTrashByEffect } from "./zones/putToTrash"
@@ -99,6 +99,7 @@ function applyBounceStay(state: GameState, ownerPid: PlayerId, inst: CardInstanc
         // フィールドは離れるので、戻し待機のまま行き先だけを変える
         inst.waiting.to = "tegamoto"
         log(state, `${state.players[ownerPid].name}の${getCard(inst.cardId).name}は、${getCard(source.cardId).name}の効果で手札/デッキに戻る代わりに手元に置かれる。`)
+        runReviveThen(state, ownerPid, inst, effect, source.instanceId)
         return true
     }
     delete inst.waiting
@@ -118,6 +119,8 @@ function applyBounceStay(state: GameState, ownerPid: PlayerId, inst: CardInstanc
             log(state, `${state.players[ownerPid].name}の${getCard(other.cardId).name}は、${getCard(source.cardId).name}の効果で手札/デッキに戻る代わりに${stayed}。`)
         }
     }
+    // F48-17（BS48-059）：破壊から残ったときと同じ runReviveThen で続きを解決する
+    runReviveThen(state, ownerPid, inst, effect, source.instanceId)
     return true
 }
 
@@ -129,19 +132,23 @@ function findBounceStayOffer(
     for (const { pid: ownerPid, inst } of fresh) {
         const w = inst.waiting
         if (w?.kind !== "return" || w.resolving === true || w.to === "burst" || w.byOpponent !== true) continue
+        const suppressSelf = w.suppressLeaveEffects === true
         const level = currentLevel(inst).level
-        for (const effect of getCard(inst.cardId).effects) {
-            if (effect.kind !== "reviveOnDestroy" || effect.scope !== "self" || effect.optional !== true) continue
-            if (!alsoOnReturnCovers(effect, w.to)) continue
-            if (!entryActive(state, ownerPid, inst, effect, level)) continue
-            if (reviveLimitBlocked(state, ownerPid, effect, inst)) continue
-            if (!matchesTarget(state, ownerPid, inst, effect.filter, inst.instanceId)) continue
-            const key = offerKey(inst.instanceId, inst.instanceId, effect.id)
-            if (declined.includes(key)) continue
-            if (!canPayBounceStayCost(state, ownerPid, inst, inst, effect)) continue
-            return { ownerPid, inst, source: inst, effect, key }
+        if (!suppressSelf) {
+            for (const effect of getCard(inst.cardId).effects) {
+                if (effect.kind !== "reviveOnDestroy" || effect.scope !== "self" || effect.optional !== true) continue
+                if (!alsoOnReturnCovers(effect, w.to)) continue
+                if (!entryActive(state, ownerPid, inst, effect, level)) continue
+                if (reviveLimitBlocked(state, ownerPid, effect, inst)) continue
+                if (!matchesTarget(state, ownerPid, inst, effect.filter, inst.instanceId)) continue
+                const key = offerKey(inst.instanceId, inst.instanceId, effect.id)
+                if (declined.includes(key)) continue
+                if (!canPayBounceStayCost(state, ownerPid, inst, inst, effect)) continue
+                return { ownerPid, inst, source: inst, effect, key }
+            }
         }
         for (const source of effectSources(state, ownerPid)) {
+            if (suppressSelf && (source.instanceId === inst.instanceId || (source.braveCombined === true && hostsOf(state.players[ownerPid], source).some((h) => h.instanceId === inst.instanceId)))) continue
             const sourceLevel = currentLevel(source).level
             for (const effect of getCard(source.cardId).effects) {
                 if (effect.kind !== "reviveOnDestroy" || effect.scope !== "ownAll" || effect.optional !== true) continue
@@ -220,6 +227,9 @@ export function suspendBounceStayChoiceIfNeeded(
             }
             if (!applyBounceStay(state, offer.ownerPid, offer.inst, offer.source, offer.effect)) {
                 declined = [...declined, offer.key]
+            } else if (state.pendingChoice && !state.winner) {
+                queueBounceStayFlush(state, order, declined)
+                return true
             }
             continue
         }
@@ -272,6 +282,10 @@ export function applyBounceStayChoice(
         const effect = getCard(info.sourceCardId).effects.find((e): e is ReviveEffect => e.kind === "reviveOnDestroy" && e.id === info.effectId)
         if (inst && inst.waiting?.kind === "return" && source && effect && effect.cost?.handDiscardOne === true) {
             applyBounceStay(state, info.pid, inst, source, effect, cardIndex)
+            if (state.pendingChoice && !state.winner) {
+                queueBounceStayFlush(state, info.order, info.declined)
+                return null
+            }
             flush(state, info.order, info.declined)
             return null
         }
@@ -342,6 +356,10 @@ export function applyBounceStayChoice(
             }
         }
         applyBounceStay(state, info.pid, inst, source, effect)
+    }
+    if (state.pendingChoice && !state.winner) {
+        queueBounceStayFlush(state, info.order, info.declined)
+        return null
     }
     flush(state, info.order, info.declined)
     return null
