@@ -40,13 +40,17 @@ export interface PayJudgeContext {
     burstBlocked?: (burstCardId: string) => boolean // サーバーが渡す「このバーストを発動できないか」（期間つきの禁止・発動の費用も見る）。画面には無く、場の禁止だけを見る
     // 起動 pay で cost により場を離れる個体（return self）。then の回復対象から外す（BS32-027）
     excludedInstanceId?: string
+    // 同じ sequence 内の先頭 timedEffect（target:"self"・duration:"effect"・cost setTo）が変える発生源コスト（SD52-014-2）
+    sourceCostOverride?: number
 }
 
 function withEffectSource(attempt: EffectAttempt, ctx?: PayJudgeContext): EffectAttempt {
     const src = ctx?.effectSource
-    if (!src) return attempt
+    const costOverride = attempt.sourceCost === undefined && ctx?.sourceCostOverride !== undefined ? { sourceCost: ctx.sourceCostOverride } : {}
+    if (!src) return ctx?.sourceCostOverride !== undefined && attempt.sourceCost === undefined ? { ...attempt, ...costOverride } : attempt
     return {
         ...attempt,
+        ...costOverride,
         ...(attempt.burst === undefined && src.burst === true ? { burst: true as const } : {}),
         ...(attempt.sourceInstanceId === undefined && src.instanceId !== undefined ? { sourceInstanceId: src.instanceId } : {}),
         ...(attempt.sourceCardId === undefined && src.cardId !== undefined ? { sourceCardId: src.cardId } : {}),
@@ -482,6 +486,7 @@ export interface DestroyDenialQuery {
     sourceInstanceId?: string
     sourceCardId?: string
     sourceCost?: number
+    pierce?: Pierce
 }
 
 function hasIndestructibleConstraint(board: Board, ownerPid: PlayerId, inst: CardInstance): boolean {
@@ -539,10 +544,11 @@ export function destroyDenial(board: Board, q: DestroyDenialQuery, ctx?: PayJudg
     }
     if (card(q.target.cardId).type !== "nexus" || !nexusKindRules(q.target.cardId).takesNexusEffects) return null
     if (hasGlobalConstraint(board, "nexusIndestructible")) return "破壊耐性"
+    const nexusPierce = q.pierce
     if (
         q.cause === "effect" &&
         (hasNexusEffectImmunity(board, q.actorPid, q.sourceType, q.extraSourceTypes ?? ctx?.effectSource?.extraSourceTypes, ctx?.effectSource?.burst) ||
-            (q.actorPid !== undefined && boardResistanceAgainst(board, q.ownerPid, q.target, { op: "destroy", scope: "area", actorPid: q.actorPid, ...(q.sourceType !== undefined ? { sourceType: q.sourceType } : {}), ...(q.extraSourceTypes !== undefined ? { extraSourceTypes: q.extraSourceTypes } : ctx?.effectSource?.extraSourceTypes !== undefined ? { extraSourceTypes: ctx.effectSource.extraSourceTypes } : {}), ...(ctx?.effectSource?.burst === true ? { burst: true } : {}) }) !== null))
+            (q.actorPid !== undefined && boardResistanceAgainst(board, q.ownerPid, q.target, { op: "destroy", scope: "area", actorPid: q.actorPid, ...(q.sourceType !== undefined ? { sourceType: q.sourceType } : {}), ...(srcCardId !== undefined ? { sourceCardId: srcCardId } : {}), ...(q.sourceColors !== undefined ? { sourceColors: q.sourceColors } : {}), ...(q.extraSourceTypes !== undefined ? { extraSourceTypes: q.extraSourceTypes } : ctx?.effectSource?.extraSourceTypes !== undefined ? { extraSourceTypes: ctx.effectSource.extraSourceTypes } : {}), ...(ctx?.effectSource?.burst === true ? { burst: true } : {}), ...(nexusPierce !== undefined ? { pierce: nexusPierce } : {}) }) !== null))
     ) {
         return "効果を受けない状態"
     }

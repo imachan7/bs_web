@@ -82,6 +82,8 @@ export const KEYWORD_REGISTRY = {
     daikoukai: { label: "大煌海", grant: "labelOnly", labeled: true, vfx: { caption: "ネクサスを煌臨元に追加し破壊", color: "#2F80C7", style: "awaken" } },
     // BS41-CP09。【強襲】とは別枠（KEYWORD_INCLUDES に入れない）。回数上限・使用回数も【強襲】と別に数える
     daikyoshu: { label: "大強襲", grant: "paired", vfx: { caption: "ネクサス疲労で回復・5枚破棄", color: "#D9662F", style: "assault" } },
+    // SD52・SD54（Q1232〜Q1234）。指定コスト以下の相手の効果すべて（全種別・バースト含む）を受けない
+    danmaku: { label: "弾幕", grant: "engine", vfx: { caption: "指定コスト以下の全効果無効", color: "#F2F7FB", style: "shield" } },
     // BS27。triggered（onBattleStart）の placeUnder＋keywordCountBonus（keywords/dokuba.ts）
     dokuba: { label: "毒刃", grant: "labelOnly", labeled: true, vfx: { caption: "相手の下に札を仕込む", color: "#8A4FBF", style: "ambush" } },
     // 挙動は globalConstraint（battleLockWhileBattling lock:"handCards"、braveBothSlots 神皇）と CP01 の consecutiveAttack。表示だけの印
@@ -197,6 +199,8 @@ export const KEYWORD_REGISTRY = {
     ntd: { label: "NT-D", grant: "labelOnly", labeled: true, vfx: { caption: "シンボル2つ以上の場で回復入れ替え", color: "#E05232", style: "awaken" } },
     // 起動効果（activated の attackInstead）に付ける
     onstage: { label: "オンステージ", grant: "labelOnly", labeled: true, vfx: { caption: "入れ替えて召喚", color: "#D4A64A", style: "speed" } },
+    // SD52（Q1213〜Q1218）。指定コスト以下の相手の効果すべて（全種別・バースト含む）を受けない
+    psArmor: { label: "PS装甲", grant: "engine", vfx: { caption: "指定コスト以下の全効果無効", color: "#F2F7FB", style: "shield" } },
     // 挙動は activated（flashBattle・1コスト支払いで神皇1回復＋fromMaxCoresSelf 動的ブロック不可。Q6288〜Q6290）
     raihishou: { label: "雷飛翔", grant: "labelOnly", labeled: true, vfx: { caption: "1コストで神皇回復＆ブロック不可", color: "#5EB870", style: "speed" } },
     // 挙動は flashSummonFromHand（costAs:4, payment:"normal", condition.soulCoreIn。Q6287・Q6291）
