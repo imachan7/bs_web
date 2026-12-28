@@ -40,6 +40,39 @@
     "braveCondition": {
       "minCost": 3
     },
-    "effects": []
+    "effects": [
+      {
+        "id": "SD53-012-e1",
+        "kind": "trashReturnOnNameSummoned",
+        "on": [
+          "summoned"
+        ],
+        "levels": null,
+        "nameIncludes": "エクシア",
+        "optional": true,
+        "oncePerTurn": true,
+        "onceScope": "name"
+      },
+      {
+        "id": "SD53-012-e2",
+        "kind": "braveExtraCombine",
+        "requireHostBraveFamily": "パイロット"
+      },
+      {
+        "id": "SD53-012-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "whileCombined": true,
+        "oncePerTurn": true,
+        "optional": false,
+        "action": {
+          "type": "refreshOwnNexus",
+          "colors": [
+            "blue"
+          ]
+        }
+      }
+    ]
   }
 ]

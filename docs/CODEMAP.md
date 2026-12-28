@@ -311,7 +311,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `braveSlotsUsed`（fn）：追加枠を除いた、通常の合体数。上限との比較はこちらで行う
 - `uncountedBraves`（fn）：合体数に数えないブレイヴ（追加枠・hostName 型）
 - `extraCombineAllowed`（fn）：このブレイヴを、合体条件・数の両方を無視した追加の合体として受けられるホストか（requireHostBraveName 型のみ）
-- `extraCombineCountAllowed`（fn）：このブレイヴを、合体数の上限に関わらず追加で合体できるホストか（requireHostBraveName 型＋hostName 型＋hostNameContains 型）
+- `extraCombineCountAllowed`（fn）：このブレイヴを、合体数の上限に関わらず追加で合体できるホストか（requireHostBraveName／requireHostBraveFamily／hostName／hostN…
 
 ## shared/rules/braveKind.ts
 
@@ -2878,6 +2878,12 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `anyDeckOpenItems`（fn）：オープンしたカードのうち、この節を持ち、いま行き先へ移せるものだけ。addOpenedToHand の items は必ずこれで作る
 - `stepAnyDeckOpenToHand`（fn）
 
+## server/src/logic/keywords/openedExtraToHand.ts
+
+- `collectOpenedExtraToHand`（fn）：自分のスピリットの効果で自分のデッキをオープンした時点で、有効な openedExtraToHand を集める
+- `runOpenedExtraToHand`（fn）：残ったカードを動かす直前に、revealedCards.extraToHand を順に処理する。
+- `openedExtraToHandPickHandler`（const）
+
 ## server/src/logic/keywords/opponentDiscardedBurst.ts
 
 - `stripBurstSelfMove`（fn）
@@ -4128,6 +4134,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/types/effectDefOpenedBy.ts
 
+- `RevealedExtraToHandSlot`（型）：オープンした時点で有効だった openedExtraToHand の控え（revealedCards に載せて運ぶ）
 - `EffectDefOpenedBy`（型）
 
 ## server/src/types/effectDefSelfSummon.ts
