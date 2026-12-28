@@ -13,6 +13,7 @@ import { entryActive } from "../../../shared/rules/effectStop"
 import { handIgnoresBan } from "../../../shared/rules/handImmunity"
 import { cardSelfImmuneInZone } from "../../../shared/rules/cardSelfImmunity"
 import { lifeTollSummonDenial } from "../../../shared/rules/lifeToll"
+import { summonBurstDiscardTollDenial } from "../../../shared/rules/summonToll"
 import { braveCombineCandidates } from "../../../shared/summon"
 import { cantSummonByCostDenial } from "../../../shared/cost"
 import { effectUltimateSummonTollDenial } from "../../../shared/rules/effectUltimateSummonToll"
@@ -466,6 +467,10 @@ export function summonDenial(state: GameState, a: SummonAttempt): string | null 
     // globalConstraint "lifeToll"（gate:"summon"：SD40-001）：通常のライフコアが足りなければ召喚不可（Q16881・Q16882）
     const lifeTollDenial = lifeTollSummonDenial(state, a.pid, a.cardId, { from: a.from, cause: a.cause, effectSource: state.currentEffectSource })
     if (lifeTollDenial) return lifeTollDenial
+
+    // globalConstraint "summonBurstDiscardToll"（F51-15・BS51-034）：相手がトラッシュからスピリットを召喚するとき自分のバーストを破棄できなければ召喚不可（Q8069）
+    const burstTollDenial = summonBurstDiscardTollDenial(state, card, a.pid, a.from, suppCtx)
+    if (burstTollDenial) return burstTollDenial
 
     // 旋風渦巻く渓谷（両陣営の発生源のうち最も厳しい値）。「5体以上召喚できない」は召喚の結果5体以上になる召喚を止める＝データの max は4（2026-10-30 ユーザー確認）
     const combinesDirectly = a.braveTargetInstanceId !== undefined || (a.mayCombine === true && card.type === "brave" && braveCombineCandidates(state, a.pid, a.cardId).length > 0)

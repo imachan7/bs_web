@@ -1813,6 +1813,7 @@ export function cantSummonByCostDenial(
         if (r.type !== "cantSummonByCostForPid") continue
         if (hasGlobalConstraint(board, "suppressOpponentCantSummonOrKourin", (_e, srcPid) => srcPid !== ownerPid)) continue
         if (r.from === "hand" && from !== "hand") continue
+        if (r.from === "trash" && from !== "trash") continue
         // F47-2（BS47-X01・Q7636）：バースト効果でそのカード自身を召喚する場合の例外
         if (r.exceptBurstSelf === true && from === "burst") continue
         // Q7638：手札/トラッシュにあるカード自身が「相手の効果を受けない」耐性を持つときは、相手によるコスト指定召喚制限を受けない
