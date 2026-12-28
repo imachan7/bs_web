@@ -4,6 +4,7 @@
 // ここは解決中の効果の記録（currentEffectSource）を渡す薄い包みと、場に残る処理（副作用）だけ
 import { restedByKind } from "../../../shared/rules/braveKind"
 import { bounceDenial as sharedBounceDenial, type BounceTo } from "../../../shared/rules/bounceGate"
+import type { Pierce } from "../../../shared/rules/pierce"
 import { effectSources, hostsOf, matchesTarget } from "../../../shared/rules"
 import { entryActive } from "../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../shared/coverage"
@@ -16,8 +17,8 @@ export type { BounceTo }
 export { bounceRedirectToDeckBottom } from "../../../shared/rules/bounceGate"
 
 // asEffect：払えるかの判定（pay の CHECKERS）は効果の外で呼ばれるので、「効果による戻し」として聞く
-export function bounceDenial(state: GameState, ownerPid: PlayerId, target: CardInstance, to: BounceTo, asEffect = false): string | null {
-    return sharedBounceDenial(state, ownerPid, target, to, asEffect, state.currentEffectSource)
+export function bounceDenial(state: GameState, ownerPid: PlayerId, target: CardInstance, to: BounceTo, asEffect = false, pierce?: Pierce): string | null {
+    return sharedBounceDenial(state, ownerPid, target, to, asEffect, state.currentEffectSource, pierce)
 }
 
 type ReviveEffect = Extract<EffectDef, { kind: "reviveOnDestroy" }>

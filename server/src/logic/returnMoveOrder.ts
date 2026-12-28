@@ -6,6 +6,7 @@ import type { CardInstance, GameState, PendingChoice, PlayerId } from "../type"
 import { getCard, log, suspend } from "./GameState"
 import { emitEvent } from "./EffectModules"
 import { bounceDenial } from "./bounceGate"
+import type { Pierce } from "../../../shared/rules/pierce"
 import { recordLeftCost } from "./record"
 import { isReturnWaiting } from "../../../shared/rules/waiting"
 import { battlers, instBaseCost } from "../../../shared/rules"
@@ -17,12 +18,12 @@ export function markNexusBounce(
     ownerPid: PlayerId,
     inst: CardInstance,
     to: "hand" | "deckTop" | "deckBottom",
-    opts?: { orderAfterTriggers?: true; orderChooser?: PlayerId },
+    opts?: { orderAfterTriggers?: true; orderChooser?: PlayerId; pierce?: Pierce },
 ): boolean {
     const player = state.players[ownerPid]
     if (!nexusInstances(player).some((n) => n.instanceId === inst.instanceId)) return false
     if (isReturnWaiting(inst)) return false
-    const denied = bounceDenial(state, ownerPid, inst, to)
+    const denied = bounceDenial(state, ownerPid, inst, to, false, opts?.pierce)
     if (denied) {
         const dest = to === "hand" ? "手札" : `デッキの${to === "deckTop" ? "上" : "下"}`
         log(state, `${getCard(inst.cardId).name}は${dest}に戻らなかった（${denied}）。`)
