@@ -49,7 +49,7 @@ function answerOptions(s: GameState, pick: (o: string) => boolean): void {
         const ch = s.pendingChoice
         const option = ch.options?.find(pick) ?? ch.options?.[0]
         const cand = autoPickTarget(ch)
-        const err = handleAction(s, ch.pid, option !== undefined ? { type: "resolveChoice", option } : cand ? { type: "resolveChoice", instanceId: cand } : { type: "resolveChoice", skip: true })
+        const err = handleAction(s, ch.pid, option !== undefined ? { type: "resolveChoice", option } : cand ? { type: "resolveChoice", instanceId: cand } : { type: "resolveChoice" })
         assert(err === null, `選択に答えられる: ${err} ${JSON.stringify(ch.options)}`)
     }
 }
