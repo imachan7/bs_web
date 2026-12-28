@@ -1153,7 +1153,7 @@ export function fireOwnSpiritReducedLife(state: GameState, pid: PlayerId, spirit
         attack?.colors,
         undefined,
         undefined,
-        attack !== undefined ? { byAttack: true } : undefined,
+        attack !== undefined ? { byAttack: true } : { byEffect: true },
         undefined,
         ownSpiritReducedLifeHandKourinItems(state, pid, spirit),
     )

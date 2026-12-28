@@ -33,6 +33,8 @@ import { markPays, viableModeIndexes, unpayableLine } from "./pay"
 import { redirectedTargetId, settleList } from "../designation"
 import { endBattleNow } from "../battleResolve"
 import { destroyNexus } from "../removal"
+import { markSummonEffectResolved } from "../keywords/burst"
+import { unknownCondition } from "../../../../shared/unknownCondition"
 import { exhaustSpirit, refreshSpirit } from "../state/exhaust"
 import { payOpponentSpiritExhaust } from "../targetNegate"
 import { refreshOneOwnCandidates } from "./exhaustRefresh"
@@ -1664,8 +1666,21 @@ const remainOnFieldSelfHandler: ActionHandler<"remainOnFieldSelf"> = (ctx, actio
 }
 
 const suppressOpponentBurstHandler: ActionHandler<"suppressOpponentBurst"> = (ctx, action) => {
-    const suppress = action.cond === undefined || ifCondMet(ctx, action.cond)
-    ctx.resolve(action.action, suppress ? { suppressOpponentBurst: true } : undefined)
+    const timing = action.condTiming ?? "before"
+    if (timing === "after") {
+        if (action.cond === undefined) return
+        ctx.resolve(action.action, { suppressOpponentBurstAfterCond: action.cond })
+        if (!ctx.state.pendingChoice && ctx.self !== null && ifCondMet(ctx, action.cond)) {
+            markSummonEffectResolved(ctx.state, ctx.self, true)
+        }
+        return
+    }
+    if (timing === "before") {
+        const suppress = action.cond === undefined || ifCondMet(ctx, action.cond)
+        ctx.resolve(action.action, suppress ? { suppressOpponentBurst: true } : undefined)
+        return
+    }
+    unknownCondition("suppressOpponentBurst.condTiming", timing)
 }
 
 const handlers = {

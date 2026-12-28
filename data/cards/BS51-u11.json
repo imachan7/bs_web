@@ -1,0 +1,326 @@
+[
+  {
+    "cardId": "BS51-024",
+    "name": "冥府貴族ミュジニー夫人",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 5,
+    "reduction": [
+      "purple",
+      "purple",
+      "god"
+    ],
+    "family": [
+      "天渡",
+      "無魔"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 6,
+        "bp": 9000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分はデッキから2枚ドローする。\nその後、自分の手札が6枚以下のとき、この効果で相手のバーストは発動できない。\nLv3『自分のアタックステップ』\n系統：「無魔」を持つ自分のスピリットの効果で相手のライフが減ったとき、相手の手札が3枚以上なら、自分は、相手の手札1枚を内容を見ないで破棄する。\nこの効果は重複しない。",
+    "effects": [
+      {
+        "id": "BS51-024-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "suppressOpponentBurst",
+          "cond": {
+            "count": "ownHand",
+            "atMost": 6
+          },
+          "condTiming": "after",
+          "action": {
+            "type": "draw",
+            "count": 2
+          }
+        }
+      },
+      {
+        "id": "BS51-024-e2",
+        "kind": "fieldEvent",
+        "event": "ownSpiritReducedLife",
+        "byEffectOnly": true,
+        "levels": [
+          3
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "uniqueByName": true,
+        "subjectFilter": {
+          "kinds": [
+            "spirit"
+          ],
+          "family": "無魔"
+        },
+        "action": {
+          "type": "if",
+          "cond": {
+            "count": "opponentHand",
+            "atLeast": 3
+          },
+          "then": {
+            "type": "discard",
+            "from": "hand",
+            "side": "opponent",
+            "count": 1,
+            "random": true
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS51-060",
+    "name": "クリシュナーガ・ハザール",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 10,
+    "reduction": [
+      "white",
+      "white",
+      "white",
+      "white",
+      "white",
+      "god"
+    ],
+    "family": [
+      "天渡",
+      "甲竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 10000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 16000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 21000
+      }
+    ],
+    "symbol": [
+      "white",
+      "white"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\n相手のスピリット/アルティメット/ネクサス合計4つまでを手札に戻す。\nその後、相手は、相手の手札を4枚以下になるように好きな順番でデッキの下に戻す。\nこの効果でデッキに4枚以上戻したとき、相手のライフのコア2個を相手のリザーブに置く。\nLv2･Lv3【重装甲：紫/白/青】\nこのスピリットは、相手の紫/白/青のスピリット/ブレイヴ/ネクサス/マジックの効果を受けない。",
+    "effects": [
+      {
+        "id": "BS51-060-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "return",
+              "to": "hand",
+              "count": 4,
+              "upTo": true,
+              "nexus": "also",
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "moveCards",
+              "from": "hand",
+              "side": "opponent",
+              "chooserIsTarget": true,
+              "dest": "deckBottom",
+              "count": "all",
+              "downToOrLess": 4
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastMoved",
+                "atLeast": 4
+              },
+              "then": {
+                "type": "opponentLifeToReserve",
+                "count": 2
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS51-060-e2",
+        "kind": "keyword",
+        "keyword": "heavyArmor",
+        "levels": [
+          2,
+          3
+        ],
+        "colors": [
+          "purple",
+          "white",
+          "blue"
+        ]
+      }
+    ]
+  },
+  {
+    "cardId": "BS51-RV001",
+    "name": "冥府三巨頭クイン・メドゥーク",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 8,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple",
+      "purple",
+      "god",
+      "god"
+    ],
+    "family": [
+      "天渡",
+      "無魔",
+      "妖蛇"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 6,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "purple",
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3【呪滅撃】『相手によるこのスピリットの破壊時』\n相手のライフのコア1個を相手のトラッシュに置くことで、このスピリットは回復状態でフィールドに残る。\nLv1･Lv2･Lv3『相手のアタックステップ』\n系統：「無魔」を持つ自分のスピリットすべてに【呪滅撃】を与える。\nLv2･Lv3【呪滅撃】を持つ自分のスピリットによって相手のライフが減るとき、相手のライフの[ソウルコア]以外のコアはリザーブ/トラッシュではなくボイドに置かれる。",
+    "effects": [
+      {
+        "id": "BS51-RV001-e1",
+        "kind": "keyword",
+        "keyword": "jumetsugeki",
+        "levels": [
+          1,
+          2,
+          3
+        ]
+      },
+      {
+        "id": "BS51-RV001-e2",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "scope": "self",
+        "when": {
+          "byOpponent": true
+        },
+        "revived": {
+          "rested": false
+        },
+        "cost": {
+          "opponentLifeOneToTrash": true
+        },
+        "optional": true
+      },
+      {
+        "id": "BS51-RV001-e3",
+        "kind": "keywordGrant",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "keyword": "jumetsugeki",
+        "target": "ownAll",
+        "familyFilter": "無魔",
+        "phase": "attack",
+        "turn": "opponent"
+      },
+      {
+        "id": "BS51-RV001-e4",
+        "kind": "constraintGrant",
+        "levels": [
+          2,
+          3
+        ],
+        "target": "ownAll",
+        "filter": {
+          "keyword": "jumetsugeki"
+        },
+        "constraint": {
+          "type": "lifeDamageToVoid",
+          "includeEffect": true,
+          "excludeSoulCore": true
+        },
+        "alsoJumetsugekiCost": true
+      }
+    ]
+  }
+]

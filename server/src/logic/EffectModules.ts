@@ -1254,6 +1254,8 @@ export function resolveAction(
     skipVoidCoreRepeat?: true,
     // 創界神ネクサスの【神技】の解決中（G47-4・G47-6。revealOpen へ運ぶ）
     fromGrandwalkerSkill?: string,
+    // F51-11（BS51-024）：アクション解決後に条件を判定して相手のバーストを抑止する条件
+    suppressOpponentBurstAfterCond?: import("../type").IfCond,
 ): void {
     // 『召喚時』効果の発揮が決まった所（確認に答えた後・解決の前）。相手が手札のカードで引き取るかを聞く（P17-17）
     const offered = offerSummonEffectTakeover(state, owner, self, action, { targetInstanceId, sourceColors, sourceType, sourceCardId, sourceInstanceId, paidWithSoulCore })
@@ -1410,6 +1412,7 @@ export function resolveAction(
         soulCoreAtLeave,
         ...(fromGrandwalkerSkill !== undefined ? { fromGrandwalkerSkill } : {}),
         suppressOpponentBurst,
+        ...(suppressOpponentBurstAfterCond !== undefined ? { suppressOpponentBurstAfterCond } : {}),
         treatOwnLifeAs,
         burstTrackId: activeBurstTrackId,
         fromGrandwalkerSkill,
@@ -1444,6 +1447,7 @@ export function resolveAction(
                 undefined,
                 undefined,
                 opts?.fromGrandwalkerSkill ?? (sameSource ? fromGrandwalkerSkill : undefined),
+                opts?.suppressOpponentBurstAfterCond ?? (sameSource ? suppressOpponentBurstAfterCond : undefined),
             )
         },
     }
