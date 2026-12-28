@@ -12,7 +12,7 @@ import { fireFieldEventTriggers } from "../fieldEventTriggers"
 import { fireLifeLostTriggers } from "../lifeReducedTriggers"
 import { canPayLife, lifeCostQuery, recordLifeLoss, settleLifeZero } from "../lifeGate"
 import { takeLifeCores } from "../lifeCores"
-import { normalReserveOf } from "../soulCore"
+import { moveSoulCore, normalReserveOf, soulCoreInReserve } from "../soulCore"
 
 type VanishSaveEffect = Extract<EffectDef, { kind: "vanishSaveByPay" }>
 
@@ -25,7 +25,7 @@ function findVanishSaveEffect(state: GameState, ownerPid: PlayerId, inst: CardIn
             if (srcType === "ultimate" && effect.payLifeOne !== true) continue
             if (!entryActive(state, ownerPid, source, effect, level)) continue
             if (!matchesTarget(state, ownerPid, inst, effect.filter as unknown as ResolvedTargetFilter, source.instanceId)) continue
-            const payable = effect.payLifeOne === true ? deficit <= 1 && state.players[ownerPid].life > 0 && canPayLife(state, lifeCostQuery(ownerPid, 1, inst)) : normalReserveOf(state.players[ownerPid]) >= deficit // [ソウルコア]は明示指定でだけ動く（#2399）
+            const payable = effect.payLifeOne === true ? deficit <= 1 && state.players[ownerPid].life > 0 && canPayLife(state, lifeCostQuery(ownerPid, 1, inst)) : state.players[ownerPid].reserve >= deficit // [ソウルコア]もスピリットに置けるコア（行けないのはボイドとライフだけ）
             if (payable) return effect
         }
     }
@@ -70,7 +70,7 @@ export function vanishSaveFor(
         const soulFromLife = typeof answer === "object" && answer.soulFromLife === true
         // 0＝消滅。不足分に満たない数でも維持コアに届かないので消滅
         if (count < deficit) return false
-        placeAndRemain(state, ownerPid, inst, effect, effect.payLifeOne === true ? 1 : Math.min(count, normalReserveOf(state.players[ownerPid])), soulFromLife)
+        placeAndRemain(state, ownerPid, inst, effect, effect.payLifeOne === true ? 1 : Math.min(count, state.players[ownerPid].reserve), soulFromLife)
         return true
     }
     // 非対話（テスト・自動解決）は置けるなら不足分だけ置いて残す
@@ -82,8 +82,15 @@ function placeAndRemain(state: GameState, ownerPid: PlayerId, inst: CardInstance
     const player = state.players[ownerPid]
     const life = effect.payLifeOne === true
     const taken = life ? takeLifeCores(state, ownerPid, n, "instance", { toInstanceId: inst.instanceId, ...(soulFromLife ? { soulFromLife: true } : {}) }).taken : n
-    if (!life) player.reserve -= n
-    inst.cores += taken
+    if (life) {
+        inst.cores += taken
+    } else {
+        // 通常コアを先に置き、足りない分だけ[ソウルコア]をそのスピリットへ（数値だけ引くと所在が残り、後の移動でリザーブが負になる #2399）
+        const normal = Math.min(n, normalReserveOf(player))
+        player.reserve -= normal
+        inst.cores += normal
+        if (n > normal && soulCoreInReserve(player)) moveSoulCore(player, { zone: "instance", instanceId: inst.instanceId })
+    }
     inst.isRested = false
     noteCoverage(effect, "vanishSaveByPay")
     log(state, `${player.name}は${getCard(inst.cardId).name}に${life ? "ライフ" : "リザーブ"}のコア${taken}個を置き、回復状態でフィールドに残った。`)

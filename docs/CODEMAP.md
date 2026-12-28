@@ -1534,7 +1534,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `opponentOf`（fn）
 - `committedSummonReserve`（fn）：召喚中のスピリットの維持コアとして確保済みで、まだリザーブから引かれていない数（#771）。
 - `log`（fn）
-- `clampNegativeCores`（fn）：コア数の不変条件（#2399）: リザーブ等が負になったら、どの操作で割ったか分かる形でログに残し、
+- `takeNegativeCores`（fn）
+- `clampNegativeCores`（fn）
 - `withWaitingEvent`（fn）：── 中断と再開（docs/design/RESUME_STACK.md）──────────────────────────────
 - `setWaitingEvent`（fn）
 - `suspend`（fn）

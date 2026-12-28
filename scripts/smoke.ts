@@ -10,7 +10,7 @@
 // 通常モードでは従来どおり即座に投げ直す（挙動を変えない）。
 import { readdirSync, readFileSync } from "node:fs"
 import { join } from "node:path"
-import { noteHarnessError, reportEmptyPart, reportMutationAfterSuspend, summary, waitAsyncPart } from "./smoke/helpers"
+import { noteHarnessError, reportEmptyPart, reportMutationAfterSuspend, reportNegativeCores, summary, waitAsyncPart } from "./smoke/helpers"
 
 const INTERACTIVE =
     process.argv.includes("--interactive") || process.env.SMOKE_INTERACTIVE === "1"
@@ -65,6 +65,7 @@ async function main(): Promise<void> {
             noteHarnessError(`part${part.n}`, e as Error)
         }
         reportMutationAfterSuspend(`part${part.n}`)
+        reportNegativeCores(`part${part.n}`)
         if (!INTERACTIVE) reportEmptyPart(`part${part.n}`)
     }
 
