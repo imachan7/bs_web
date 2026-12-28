@@ -241,6 +241,14 @@ console.log("=== 2c. BS51-028-e2 召喚時（コア2個トラッシュ）＆ e4 
     assert(handleAction(s, "p1", { type: "summon", handIndex: 0 }) === null, "BS51-028召喚")
     assert(opp.cores === 1 && s.players.p2.trashCores === 2, "召喚時で相手フィールドのコア2個をトラッシュへ")
 
+    // e2: 体数の指定が無いので、別々のスピリットから1個ずつ取れる
+    const sSpread = game("028-e2-spread")
+    putSpirit(sSpread, "p2", VANILLA, 1)
+    putSpirit(sSpread, "p2", VANILLA, 1)
+    sSpread.players.p1.hand = [NYX]
+    assert(handleAction(sSpread, "p1", { type: "summon", handIndex: 0 }) === null, "BS51-028召喚（相手はコア1個ずつの2体）")
+    assert(sSpread.players.p2.trashCores === 2, "別々のスピリットからコアを1個ずつトラッシュへ")
+
     // e4: Lv2 アタック時（対話・承諾）
     const sYes = game("028-e4-yes", true)
     const nyxYes = putSpirit(sYes, "p1", NYX, 3) // Lv2
