@@ -1,0 +1,101 @@
+[
+  {
+    "cardId": "SD53-010",
+    "name": "ティエリア・アーデ",
+    "type": "brave",
+    "colors": [
+      "blue"
+    ],
+    "cost": 3,
+    "reduction": [
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "パイロット",
+      "ガンダムマイスター"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 1000
+      }
+    ],
+    "symbol": [],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "このブレイヴはスピリット状態のとき、アタック/ブロックできない。\nLv1『このブレイヴの召喚時』\n自分はデッキから2枚ドローできる。\nそうしたとき、自分は手札1枚を破棄する。\nその後、自分の手札にある系統：「CB」を持つコスト3の青のスピリットカード1枚を1コスト支払って召喚できる。\n合体条件：MS＆コスト3以上\n【合体中】『自分のアタックステップ』\n〔重複不可〕系統：「CB」を持つ自分のスピリットがアタックしている間、相手のマジックカード/【アクセル】すべてのコストを+3する。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 2000
+      }
+    ],
+    "braveConditionText": "MS＆コスト3以上",
+    "braveKind": "normal",
+    "effects": []
+  },
+  {
+    "cardId": "SD53-011",
+    "name": "ロックオン・ストラトス［ニール・ディランディ］",
+    "type": "brave",
+    "colors": [
+      "blue"
+    ],
+    "cost": 3,
+    "reduction": [
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "パイロット",
+      "ガンダムマイスター"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 1000
+      }
+    ],
+    "symbol": [],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "このブレイヴはスピリット状態のとき、アタック/ブロックできない。\nLv1『このブレイヴの召喚時』\n自分はデッキから2枚ドローできる。\nそうしたとき、自分は手札1枚を破棄する。\nその後、自分の手札にある系統：「CB」を持つコスト3の青のスピリットカード1枚を1コスト支払って召喚できる。\n合体条件：MS＆コスト3以上\n【合体中】\nカード名に「デュナメス」を含む自分のスピリットの「コスト破壊効果」の上限を+3する。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 3000
+      }
+    ],
+    "braveConditionText": "MS＆コスト3以上",
+    "braveKind": "normal",
+    "effects": []
+  },
+  {
+    "cardId": "SD53-015",
+    "name": "トマラナイ",
+    "type": "magic",
+    "colors": [
+      "blue"
+    ],
+    "cost": 4,
+    "reduction": [
+      "blue",
+      "blue"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "メイン：\n自分のフィールドに系統：「CB」を持つスピリットがいるとき、このターンの間、相手のマジックカード/【アクセル】すべてのコストを+3する。\nフラッシュ：\nこのターンの間、スピリット1体をBP+3000する。",
+    "effects": []
+  }
+]
