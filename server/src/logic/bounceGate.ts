@@ -49,7 +49,7 @@ export function reviveOnReturnStay(state: GameState, ownerPid: PlayerId, target:
         }
     }
     for (const { source, effect } of candidates) {
-        if ("toHand" in effect.revived) continue
+        if ("toHand" in effect.revived || "toTegamoto" in effect.revived) continue
         if (effect.optional === true || !alsoOnReturnCovers(effect, to)) continue
         if (!entryActive(state, ownerPid, source, effect, currentLevel(source).level)) continue
         const isIncludedSelf = effect.includeSelf === true && source.instanceId === target.instanceId
@@ -70,13 +70,12 @@ export function reviveOnReturnStay(state: GameState, ownerPid: PlayerId, target:
     return false
 }
 
-// kind:"reviveOnDestroy".alsoOnReturn + revived.toHand（BSC33-CP01）：相手の効果でフィールドを離れる（デッキ・手元等へ戻る）とき、行き先を手札へ振り替える
-export function reviveOnReturnToHand(state: GameState, ownerPid: PlayerId, target: CardInstance, to: string, suppressSelf = false): boolean {
+// kind:"reviveOnDestroy".alsoOnReturn + revived.toHand／toTegamoto（BSC33-CP01・BS49-007）：相手の効果でフィールドを離れるとき、行き先を手札／手元へ振り替える。
+// immuneToOpponentEffect は「離れるときの効果は発揮されない」でも止まらない（Q7763）
+export function reviveOnReturnRedirect(state: GameState, ownerPid: PlayerId, target: CardInstance, to: string, suppressSelf = false): "hand" | "tegamoto" | null {
     const candidates: { source: CardInstance; effect: ReviveEffect }[] = []
-    if (!suppressSelf) {
-        for (const effect of getCard(target.cardId).effects) {
-            if (effect.kind === "reviveOnDestroy" && effect.scope === "self") candidates.push({ source: target, effect })
-        }
+    for (const effect of getCard(target.cardId).effects) {
+        if (effect.kind === "reviveOnDestroy" && effect.scope === "self" && (!suppressSelf || effect.immuneToOpponentEffect === true)) candidates.push({ source: target, effect })
     }
     for (const source of effectSources(state, ownerPid)) {
         if (suppressSelf && (source.instanceId === target.instanceId || (source.braveCombined === true && hostsOf(state.players[ownerPid], source).some((h) => h.instanceId === target.instanceId)))) continue
@@ -85,17 +84,18 @@ export function reviveOnReturnToHand(state: GameState, ownerPid: PlayerId, targe
         }
     }
     for (const { source, effect } of candidates) {
-        if (!("toHand" in effect.revived) || effect.revived.toHand !== true) continue
+        const dest = "toHand" in effect.revived && effect.revived.toHand === true ? "hand" : "toTegamoto" in effect.revived && effect.revived.toTegamoto === true ? "tegamoto" : null
+        if (dest === null) continue
         if (effect.optional === true || !alsoOnReturnCovers(effect, to)) continue
         if (!entryActive(state, ownerPid, source, effect, currentLevel(source).level)) continue
         const isIncludedSelf = effect.includeSelf === true && source.instanceId === target.instanceId
         if (effect.scope === "ownAll" && !isIncludedSelf && !matchesTarget(state, ownerPid, target, effect.filter, source.instanceId)) continue
         if (effect.cost !== undefined) continue
         noteCoverage(effect, "reviveOnDestroy")
-        if (to !== "hand") {
-            log(state, `${state.players[ownerPid].name}の${getCard(target.cardId).name}は、${getCard(source.cardId).name}の効果で手札に戻る。`)
+        if (to !== dest) {
+            log(state, `${state.players[ownerPid].name}の${getCard(target.cardId).name}は、${getCard(source.cardId).name}の効果で${dest === "hand" ? "手札に戻る" : "手元に置かれる"}。`)
         }
-        return true
+        return dest
     }
-    return false
+    return null
 }
