@@ -1,0 +1,120 @@
+[
+  {
+    "cardId": "BS48-SP02",
+    "name": "月光のバローネ",
+    "type": "nexus",
+    "colors": [
+      "white"
+    ],
+    "cost": 2,
+    "reduction": [
+      "white",
+      "god"
+    ],
+    "family": [
+      "創界神",
+      "ウル"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "god"
+    ],
+    "flash": false,
+    "rarity": "CP",
+    "limited": false,
+    "effect": "このネクサスは創界神ネクサス対象の効果しか受けない。\nこのネクサスには神託と創界神ネクサス対象の効果でしかコアを置けず、そのコアは創界神ネクサス対象の効果しか受けず移動できない。\n《神託》〔武装/星魂/神星/光導/界渡＆コスト3以上〕〔ブレイヴ〕\n◆対象の自分のスピリット/ブレイヴを召喚/煌臨したとき、ボイドからコア1個をこのネクサスに置ける。\n◆このネクサスを配置したとき、同じカード名の自分の創界神ネクサスがなければ、自分のデッキの上から3枚をトラッシュに置ける。\nその中の対象カード1枚につき、ボイドからコア1個をこのネクサスに置く。\n【神技：2】\nLv1･Lv2\nフラッシュ『お互いのアタックステップ』\n〔ターンに1回、このネクサスのコア2個をボイドに置く〕系統：「武装」/「星魂」/「神星」/「光導」を持つ自分のスピリット1体を回復させる。\n【神域】\nLv2『自分のアタックステップ』\n系統：「武装」/「星魂」/「神星」/「光導」を持つ自分のスピリットがブロックされたとき、そのスピリットを回復させる。",
+    "nexusKind": "grandwalker",
+    "coreLimit": null,
+    "effects": [
+      {
+        "id": "BS48-SP02-e1",
+        "kind": "activated",
+        "ability": "skill",
+        "timing": "flash",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "levels": [
+          1,
+          2
+        ],
+        "oncePerTurn": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "grandwalkerCores",
+            "count": 2
+          },
+          "then": {
+            "type": "refresh",
+            "count": 1,
+            "filter": {
+              "family": [
+                "武装",
+                "星魂",
+                "神星",
+                "光導"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "id": "BS48-SP02-e2",
+        "kind": "fieldEvent",
+        "ability": "domain",
+        "event": "ownSpiritBlocked",
+        "levels": [
+          2
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "subjectFilter": {
+          "family": [
+            "武装",
+            "星魂",
+            "神星",
+            "光導"
+          ]
+        },
+        "action": {
+          "type": "refresh",
+          "target": "self"
+        }
+      }
+    ],
+    "oracle": {
+      "targets": [
+        {
+          "cardType": "spirit",
+          "family": [
+            "武装",
+            "星魂",
+            "神星",
+            "光導",
+            "界渡"
+          ],
+          "cost": {
+            "min": 3
+          }
+        },
+        {
+          "cardType": "brave"
+        }
+      ],
+      "limit": null
+    }
+  }
+]
