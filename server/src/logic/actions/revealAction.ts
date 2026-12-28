@@ -20,11 +20,13 @@ import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
 import type { CardInstance, CardPick, EffectAction, GameState, Keyword, KeywordResolvedRecord, PlayerId, PlayerState } from "../../type"
 import { createInstance, currentLevel, getCard, log, summonMinCores, pushResumeFrames, resolveInOrder, suspend } from "../GameState"
 import { anyDeckOpenItems, deckOpenSourceFromCtx, offerAnyDeckOpenToHand, openedByEntries, openedByGrandwalkerSkillEntries, openedBySourceEntries, stepAnyDeckOpenToHand } from "../keywords/openedBy"
+import { collectOpenedExtraToHand, runOpenedExtraToHand } from "../keywords/openedExtraToHand"
 import { makeOpenBothAccelDeclareAction, makeRevealedAccelDeclareAction, stepDeclareRevealedAccel } from "../keywords/revealedAccel"
 import { startOpenBothSummonAfter } from "./openBothSummon"
 import { withKeywordResolvedRecord } from "../keywords/keywordResolved"
 import { isDeckIndexFaceUp, onDeckInsertAt, onDeckRemoveAt, onDeckRemoveTop } from "../zones/deckFaceUp"
 import { pushDeckBottomWithTegamotoOffer } from "../zones/deckBottomToTegamoto"
+import { placeDetachedMagicOnField } from "../zones/fieldMagic"
 import { offerMilledSourceToHand } from "../zones/mill"
 import { notifyCardsPutToTrashByEffect } from "../zones/putToTrash"
 import { countEffectCounter, emitEvent, payAutoPlan, payCost, payCostWithSoul, fireSummonSequence, countSummonThisTurn, fireSummonTrigger, notifyHandGained, requestChoice, resolveTensho } from "../EffectModules"
@@ -333,6 +335,9 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
             player.tegamoto.push(cardId)
             log(state, `${player.name}は${sourceName}の効果で、${card.name}を手元に置いた。`)
             return
+        case "fieldMagic":
+            placeDetachedMagicOnField(state, owner, cardId)
+            return
         case "placeNexus": {
             if (card.type !== "nexus") {
                 player.trashCards.push(cardId)
@@ -639,6 +644,8 @@ const revealFinishSummonHandler: ActionHandler<"revealFinishSummon"> = (ctx, act
 
 const revealRestHandler: ActionHandler<"revealRest"> = (ctx, action) => {
     const { state, owner, sourceName, self, chosenOption, chosenOrder } = ctx
+    // 残りをデッキやトラッシュへ動かす直前に、オープン時点で有効だった追加回収（F5054-8）を解決する
+    if (action.pool === undefined && runOpenedExtraToHand(state, action, ctx)) return
     const destPlayer = state.players[action.destPid]
     let rest = action.rest ?? "deckBottom"
     // 「デッキの上か下に戻す」：上下は残り全体でまとめて1回選ぶ。非対話（自動解決）は下
@@ -905,11 +912,13 @@ const revealOpenHandler: ActionHandler<"revealOpen"> = (ctx, action) => {
         return
     }
     log(state, `${srcPlayer.name}は${from === "burst" ? "バースト" : `${fromBottom ? "デッキ下" : "デッキ上"}${revealed.length}枚`}（${revealed.map((id) => getCard(id).name).join("、")}）を公開した。`)
+    const extraToHand = collectOpenedExtraToHand(ctx, from, srcPid)
     state.revealedCards = {
         pid: srcPid,
         cardIds: revealed,
         ...(action.keyword !== undefined ? { openedKeyword: action.keyword } : {}),
         ...(ctx.fromGrandwalkerSkill !== undefined && from !== "burst" ? { openedByGrandwalkerSkill: { ownerPid: owner, name: ctx.fromGrandwalkerSkill } } : {}),
+        ...(extraToHand.length > 0 ? { extraToHand } : {}),
     }
     emitEvent(state, { type: "reveal", pid: srcPid, cardIds: [...revealed] })
     if (action.destroySelfIf && revealed.some((id) => matchesPick(id, action.destroySelfIf, undefined, ctx.sourceCardId, state, srcPid, self, "revealed"))) ctx.resolve({ type: "destroy", target: "self", count: 1 })

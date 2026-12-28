@@ -7,9 +7,10 @@ export type EffectDefCost =
     | ({
           id: string
           kind: "symbolWhenSummoning" // 自分が team／minCost に合うスピリットカードを召喚する時、このカードに color のシンボルを count 個（省略時1）追加する（shared/cost.ts の軽減計算で足す）
-          on: ("summon" | "change")[] // どのタイミングの軽減計算に効くか（必須。FCB06-5）
+          on: ("summon" | "change" | "magic")[] // どのタイミングの軽減計算に効くか（必須。FCB06-5。magic＝マジックカード使用時：W49-11）
           levels: number[] | null
           count?: number
+          perOwnFieldMagics?: CardPick // 自分のフィールドにある条件一致マジック1枚につき count 個ぶんの指定色軽減シンボルを満たす（W49-11：BS49-053・095）
           team?: string
           minCost?: number
           pick?: CardPick // 召喚するカードの絞り込み（cardType/family/cost/color/nameIncludes/team。shared/rules/level.ts の cardMatchesSummonPick）
@@ -37,6 +38,7 @@ export type EffectDefCost =
                 mode?: never
                 toOwnSpiritsCost?: never
                 toOwnSpiritsFamily?: never
+                perOwnFieldMagics?: never
             }
           | { alsoToOwnName?: never }
       ))

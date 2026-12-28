@@ -5,6 +5,7 @@ import { referencedNexuses } from "./grandwalker"
 import type {
     CardData,
     CardInstance,
+    CardPick,
     Color,
     FamilyFilter,
     Keyword,
@@ -15,6 +16,7 @@ import type { Board, BoardPlayer } from "../board"
 import { tegamotoFaceDownCountOf } from "../board"
 import { card } from "../cardDb"
 import { noteCoverage } from "../coverage"
+import { matchesPick } from "./cardPick"
 import { battlers, cardMatchesSummonPick, instColors } from "./level"
 import { spiritHasFamily } from "./keywordState"
 
@@ -601,4 +603,9 @@ export function tegamotoSizeOf(player: BoardPlayer): number {
 // 手札と手元のカードの合計枚数（EffectCounter・AuraCounter 共用。F49-17）
 export function handPlusTegamotoSizeOf(player: BoardPlayer): number {
     return handSizeOf(player) + tegamotoSizeOf(player)
+}
+
+// 自分のフィールドにある条件一致マジックカードの枚数（W49-11：symbolWhenSummoning の軽減計算用）
+export function countOwnFieldMagicsByPick(board: Board, pid: PlayerId, pick: CardPick): number {
+    return board.players[pid].field.magics.filter((m) => matchesPick(m.cardId, pick, undefined, undefined, board, pid)).length
 }
