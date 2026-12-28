@@ -9,6 +9,7 @@ import {
     getCard,
     minLevelCores,
     takeMutationAfterSuspend,
+    takeNegativeCores,
     takeLostLookups,
     takeMissedBraveHostAsks,
     takeMissedPayAsks,
@@ -337,6 +338,15 @@ export function reportMutationAfterSuspend(label: string): void {
     }
 }
 
+// コア数が負になった記録（エンジン側 GameState.clampNegativeCores が記録したもの）。
+// 本番では0に戻すが、smoke では直さずここで落とす（#2399）
+export function reportNegativeCores(label: string): void {
+    for (const problem of takeNegativeCores()) {
+        invariantViolations++
+        console.error(`  ❌ [コア数] ${problem}（${label}）`)
+    }
+}
+
 // part を1本だけ動かしたときも、落ちたら終了コードを 1 にする（0 のままだと、終了コードで見た確認が素通りする。2026-12-28 に part1908 を見逃した）
 process.on("exit", () => {
     if (failed > 0 && !(INTERACTIVE)) process.exitCode = 1
@@ -347,12 +357,14 @@ if (process.env.BS_DEBUG_CHECKS === "1") {
     process.on("exit", () => {
         const before = invariantViolations
         reportMutationAfterSuspend("終了時")
+        reportNegativeCores("終了時")
         if (invariantViolations > before) process.exitCode = 1
     })
 }
 
 function checkInvariants(state: GameState, before: number, label: string): void {
     reportMutationAfterSuspend(label)
+    reportNegativeCores(label)
     reportLostLookups(label)
     reportMissedPayAsks(label)
     reportMissedBraveHostAsks(label)

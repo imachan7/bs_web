@@ -183,7 +183,7 @@ console.log("=== 場面7: spread（ミイラバード型）でソウルコアし
 {
     const s = game("soul7")
     s.players.p1.reserve = 10
-    s.players.p2.reserve = 0
+    s.players.p2.reserve = 1 // ソウルコア1個だけ（載せるとリザーブ0になる）
     const carrier = put(s, "p2", VANILLA, 0, true) // ソウルコアだけ
     s.players.p2.tegamoto = [VANILLA]
     s.players.p1.hand = [MIIRABIRD]

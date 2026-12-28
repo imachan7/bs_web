@@ -65,7 +65,7 @@ import { destroyEachOwnSymbolColor } from "./destroyByOwnSymbols"
 import { gatePickedTargets, pickTargets } from "../pickTargets"
 import { settleList, settleOne } from "../designation"
 import { destroyDenial } from "../destroyGate"
-import { soulCoreLeavesField, wouldDeplete } from "../soulCore"
+import { moveSoulCore, normalCoresOn, soulCoreLeavesField, soulCoreOnInstance, wouldDeplete } from "../soulCore"
 import { currentRecordScope, lastDestroyedLevelOf, lastMovedOf, recordDestroyedCount, recordDestroyedFamilies, recordDestroyedLevel, recordDestroyedSymbols, recordLeftCombined, recordLeftCost, recordMoved, recordNexusCost } from "../record"
 
 // このファイルの候補集めはすべて「破壊する対象」。破壊待機状態のスピリットはそこからさらに破壊されない（TIMING_CHART §1.5）ので外す
@@ -1498,8 +1498,11 @@ const reviveLastDestroyedNexusHandler: ActionHandler<"reviveLastDestroyedNexus">
             paid = payCoresFromFieldOrReserveToTrash(state, owner, requiredCost ?? 1)
         } else {
             paid = requiredCost ?? self!.cores
-            self!.cores -= paid
-            player.trashCores += paid
+            // 通常コアを先に取り、[ソウルコア]ぶんはポインタごとトラッシュへ（数値だけ引くと後の移動で負になる #2399）
+            const normalPaid = Math.min(paid, normalCoresOn(player, self!))
+            self!.cores -= normalPaid
+            player.trashCores += normalPaid
+            if (paid > normalPaid && soulCoreOnInstance(player, self!.instanceId)) moveSoulCore(player, { zone: "trash" }, self!)
         }
         const revivedName = getCard(pending ? pending.cardId : last.cardId).name
         if (pending) {
