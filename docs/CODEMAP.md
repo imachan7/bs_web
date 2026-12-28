@@ -3270,6 +3270,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `paySelfCoreToVoidToll`（fn）
 
+## server/src/logic/setBurstAction.ts
+
+- `doSetBurst`（fn）：バーストのセット（docs/design/BURST.md）。既にセット済みなら旧カードをトラッシュへ送ってから
+
 ## server/src/logic/setNexus.ts
 
 - `doSetNexus`（fn）
