@@ -59,7 +59,7 @@ export function suspendBounceRedirectChoiceIfNeeded(
                     if (w?.kind !== "return" || w.to !== "hand" || w.bounceRedirectAsked === true) return false
                     if (c.subjectSide === "opponent" && ownerPid === pid) return false
                     if (c.byEffectOf === "own" && w.sourcePid !== pid) return false
-                    if (c.byOwnGrandwalkerSkill !== undefined && (w.sourcePid !== pid || !isGrandwalkerSkillEffect(w.sourceCardId, w.sourceEffectDefId, c.byOwnGrandwalkerSkill))) return false
+                    if (c.byOwnGrandwalkerSkill !== undefined && (w.sourcePid !== pid || !isGrandwalkerSkillEffect(state, pid, w.sourceCardId, w.sourceEffectDefId, c.byOwnGrandwalkerSkill))) return false
                     const t = getCard(inst.cardId).type
                     return t === "spirit" || t === "ultimate" ? kinds.includes(t) : false
                 })

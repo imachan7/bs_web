@@ -161,6 +161,8 @@ export function entryActive(
     if (effect.whileKourin === true && !instIsKourin(source)) return false
     if (effect.phaseTurn && !inActivePeriod(board, pid, effect.phaseTurn)) return false
     if (instEffectsSuppressed(source)) return false
+    const resolvedHost = host ?? (source.braveCombined === true ? hostsOf(board.players[pid], source)[0] : undefined)
+    if (resolvedHost !== undefined && resolvedHost.instanceId !== source.instanceId && board.players[pid].field.grandwalkers.some((g) => g.instanceId === resolvedHost.instanceId) && instEffectsSuppressed(resolvedHost)) return false
     if (effectStoppedFor(board, pid, card(source.cardId), source)) return false
     if (source.timedAttackStepEffectsDisabled?.some((t) => isAttackStepEntry(effect, t))) return false
     // 期間つきの「誘発・起動・Uトリガーだけを発揮しない」（BS28-082：TimedContent effectsDisabled の exceptContinuous）。
@@ -203,7 +205,11 @@ export function combinedGateOk(
     if (effect.hostKinds !== undefined && card(inst.cardId).type === "brave") {
         const p = board.players[pid]
         const kindOf = (h: CardInstance): BraveHostKind =>
-            p.field.grandwalkers.includes(h) ? "grandwalker" : p.field.ultimates.includes(h) ? "ultimate" : "spirit"
+            p.field.grandwalkers.some((g) => g.instanceId === h.instanceId)
+                ? "grandwalker"
+                : p.field.ultimates.some((u) => u.instanceId === h.instanceId)
+                  ? "ultimate"
+                  : "spirit"
         if (host !== undefined && host.instanceId !== inst.instanceId) {
             if (!effect.hostKinds.includes(kindOf(host))) return false
         } else {

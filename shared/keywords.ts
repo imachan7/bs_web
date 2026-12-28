@@ -44,6 +44,8 @@ export interface KeywordEntry {
 export const KEYWORD_REGISTRY = {
     // 挙動は handActivated＋redirectUsedMagic to:"tegamoto"。「持つ」判定は hasAccel 軸（#1514）
     accel: { label: "アクセル", grant: "labelOnly", labeled: true, vfx: { caption: "手札から使って手元に置く", color: "#E6A635", style: "speed" } },
+    // SD50（F5054-1）。挙動は triggered（onAttack）の sequence（手札→手元→if(lastMoved) 自身手札戻し＋手元からその1枚を無償召喚）。【オンステージ】とは別枠（Q17090〜Q17092）
+    aikatsuOnstage: { label: "アイカツオンステージ", grant: "labelOnly", labeled: true, vfx: { caption: "衣装を手元に置き入れ替えて召喚", color: "#E6A635", style: "speed" } },
     armor: { label: "装甲", grant: "engine", vfx: { caption: "指定色の効果無効", color: "#C6D3DE", style: "shield" } },
     // CB05（FC5-1）。handActivated（cost:{present:true}）の pay（系統持ち自スピリット1体手札戻し→自身を1コスト召喚）。Q1159〜Q1161
     armorShinka: { label: "アーマー進化", grant: "labelOnly", labeled: true, vfx: { caption: "手札に戻し1コストで召喚", color: "#E07A2B", style: "awaken" } },
@@ -179,6 +181,8 @@ export const KEYWORD_REGISTRY = {
     makobo: { label: "魔光芒", grant: "engine", vfx: { caption: "魔力のマジック回収", color: "#B57AE0", style: "radiance" } },
     // 26系。kind:"meisai"（tryMeisaiToll で実適用時のみ支払い）
     meisai: { label: "迷彩", grant: "labelOnly", labeled: true, vfx: { caption: "対象選択耐性", color: "#6A9E7D", style: "shield" } },
+    // SD50-014（F5054-1）。挙動は triggered（onAttack）の chooseActionMode（《煌臨》または【アイカツオンステージ】と同形の入れ替え召喚。Q17088〜Q17092）
+    moonOnTheStage: { label: "ムーンオンザステージ", grant: "labelOnly", labeled: true, vfx: { caption: "煌臨または衣装と入れ替えて召喚", color: "#E6A635", style: "speed" } },
     // 保持は Lv 条件のみで判定し selfHasSoulCore を読まない（2026-12-14 ユーザー回答）
     mugenba: { label: "無限刃", grant: "labelOnly", labeled: true, vfx: { caption: "ソウルコアの刃", color: "#D4A64A", style: "batto" } },
     // SD40-X01。挙動は triggered（onAttack）の directAttack（battleOpponentLeftEffectId）＋battleWon（perBattleOpponentLeft。Q16896〜Q16899）

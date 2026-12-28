@@ -1,6 +1,6 @@
 // ネクサスの種類（普通・創界神）が共通して持つ決まり。カードの効果ではなくルールなので、効果を無効にされても変わらない（Q632）。
 // 種類を足すときはここに1行足す。カードの effects や個別の処理には書かない
-import type { CardInstance, EffectAction, GrandwalkerCoreTo, GrandwalkerEffectDef, GrandwalkerPick, GrandwalkerSkillDiscount, NexusKind, PlayerId } from "../../server/src/type"
+import type { CardInstance, EffectAction, EffectDef, GrandwalkerCoreTo, GrandwalkerEffectDef, GrandwalkerPick, GrandwalkerSkillDiscount, NexusKind, PlayerId } from "../../server/src/type"
 import type { Board, BoardPlayer } from "../board"
 import { card } from "../cardDb"
 import { noteCoverage } from "../coverage"
@@ -9,7 +9,7 @@ import { normalCoresOn } from "./coreGate"
 import { soulCoreToTrashBlocked } from "./constraints"
 import { entryActive } from "./effectStop"
 import { matchesFamilyFilter } from "./keywordState"
-import { currentLevel, effectSources, hasAtLeastColors, instColors, isOnlyColor } from "./level"
+import { bravesOf, currentLevel, effectSources, hasAtLeastColors, instColors, isOnlyColor } from "./level"
 import { cardNameContains, cardNameIs } from "./targetFilter"
 import { isWaiting } from "./waiting"
 
@@ -98,10 +98,12 @@ function matchingGrandwalkerSkillCostSets(
             if (skillLevels !== undefined) {
                 if (skillLevels !== null && !skillLevels.includes(e.level)) continue
             } else {
-                const matchingSkill = card(self.cardId).effects.find(
-                    (se): se is Extract<typeof se, { kind: "activated" }> =>
-                        se.kind === "activated" && (se as GrandwalkerEffectDef).ability === "skill" && printedSkillCount(se.action) === printed,
-                )
+                const matchingSkill = grandwalkerAbilities(board.players[pid], self, "skill")
+                    .map((entry) => entry.effect)
+                    .find(
+                        (se): se is Extract<EffectDef, { kind: "activated" }> =>
+                            se.kind === "activated" && printedSkillCount(se.action) === printed,
+                    )
                 if (matchingSkill !== undefined && matchingSkill.levels !== null && !matchingSkill.levels.includes(e.level)) continue
             }
             out.push({ src, effect: e })
@@ -256,9 +258,71 @@ export function matchingGrandwalkers(board: Board, pid: PlayerId, pick: Grandwal
     return out
 }
 
-// 解決中の効果が指定名の創界神ネクサスの【神技】か（G46-6・BS47-019／G47-9・BS47-041）
-export function isGrandwalkerSkillEffect(cardId: string | undefined, effectDefId: string | undefined, gwName: string): boolean {
+export interface GrandwalkerAbilityEntry {
+    source: CardInstance
+    host: CardInstance
+    effect: EffectDef
+    ability: "skill" | "domain" | null
+}
+
+// この創界神ネクサスが持つ【神技】／【神域】（自身の効果＋合体中の神話ブレイヴの【ネクサス合体中】効果）。
+// ability を渡せばその種別だけに絞る。創界神ネクサスの ability を読む所はすべてここを通す（SAGA_BRAVE.md §6.1）
+export function grandwalkerAbilities(
+    player: BoardPlayer,
+    gw: CardInstance,
+    ability?: "skill" | "domain",
+): GrandwalkerAbilityEntry[] {
+    const out: GrandwalkerAbilityEntry[] = []
+    for (const e of card(gw.cardId).effects) {
+        const ab = ((e as GrandwalkerEffectDef).ability ?? null) as "skill" | "domain" | null
+        if (ability !== undefined && ab !== ability) continue
+        out.push({ source: gw, host: gw, effect: e, ability: ab })
+    }
+    if ((gw.braveRefs?.length ?? 0) === 0) return out
+    for (const b of bravesOf(player, gw)) {
+        for (const e of card(b.cardId).effects) {
+            const wc = "whileCombined" in e ? e.whileCombined : undefined
+            const hk = "hostKinds" in e ? e.hostKinds : undefined
+            if (wc === undefined || !hk?.includes("grandwalker")) continue
+            const ab = ((e as { ability?: "skill" | "domain" | null }).ability ?? null) as "skill" | "domain" | null
+            if (ability !== undefined && ab !== ability) continue
+            out.push({ source: b, host: gw, effect: e, ability: ab })
+        }
+    }
+    return out
+}
+
+// host（創界神ネクサス）と発生源 source・effectId の組が【神技】か（自身または合体中の神話ブレイヴ）
+export function isGrandwalkerSkillEntry(
+    player: BoardPlayer,
+    host: CardInstance,
+    source: CardInstance,
+    effectId: string,
+): boolean {
+    if (card(host.cardId).nexusKind !== "grandwalker") return false
+    return grandwalkerAbilities(player, host, "skill").some(
+        (x) => x.source.instanceId === source.instanceId && x.effect.id === effectId,
+    )
+}
+
+// 解決中の効果が指定名の創界神ネクサスの【神技】か（G46-6・BS47-019／G47-9・BS47-041）。
+// 合体中の神話ブレイヴが持つ【神技】も合体先の創界神ネクサスの【神技】として判定する
+export function isGrandwalkerSkillEffect(
+    board: Board,
+    pid: PlayerId,
+    cardId: string | undefined,
+    effectDefId: string | undefined,
+    gwName: string,
+): boolean {
     if (cardId === undefined || effectDefId === undefined) return false
+    const player = board.players[pid]
+    for (const gw of player.field.grandwalkers) {
+        if (card(gw.cardId).name !== gwName) continue
+        if (grandwalkerAbilities(player, gw, "skill").some((x) => x.source.cardId === cardId && x.effect.id === effectDefId)) {
+            return true
+        }
+    }
+    // 解決の途中で創界神ネクサスが場を離れた場合のフォールバック（創界神自身の効果）
     const c = card(cardId)
     if (c.nexusKind !== "grandwalker" || c.name !== gwName) return false
     return c.effects.some((e) => e.id === effectDefId && e.kind === "activated" && (e as GrandwalkerEffectDef).ability === "skill")
