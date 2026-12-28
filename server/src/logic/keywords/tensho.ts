@@ -12,6 +12,7 @@ import { activeConstraintsWithSource, effectActiveAtLevel, zoneSpiritEffectsDisa
 import { exhaustSpirit } from "../state/exhaust"
 import { requestChoice } from "../EffectModules"
 import { canPayFreeSummonSurcharge } from "../summonSurcharge"
+import { soulCoreLeavesField } from "../soulCore"
 import { summonMinCores } from "../../../../shared/rules/summonLevelCost"
 
 // 【転召】置換（tenshoCoreSubstitute）の選択肢ラベル。cores.ts の tenshoSubstituteChoice ハンドラと共有する
@@ -369,9 +370,12 @@ export function tenshoDumpAndDestroy(
     // まま解決される。levelStillMet は消滅待機を levelAtVanish（取り除き直前のLv）で判定する
     // （PENDING_STATE §1）ので、ここで記録しておかないと Lv0 で切り捨てられてしまう
     const levelBefore = currentLevel(inst).level
+    // 「上のコアすべて」なので[ソウルコア]もトラッシュへ行く（ボイド行きは候補の段で[ソウルコア]の載った個体を外してある）
+    if (dest === "trash") soulCoreLeavesField(player, inst, "trash")
+    const normals = inst.cores
     inst.cores = 0
     if (dest === "trash") {
-        player.trashCores += count
+        player.trashCores += normals
         log(state, `【転召】${getCard(inst.cardId).name}のコア${count}個をトラッシュに置いた。`)
     } else {
         log(state, `【転召】${getCard(inst.cardId).name}のコア${count}個をボイドに置いた。`)

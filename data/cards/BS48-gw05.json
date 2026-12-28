@@ -1,0 +1,594 @@
+[
+  {
+    "cardId": "BS48-012",
+    "name": "無双龍マ・ブゥ -人態-",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "god"
+    ],
+    "family": [
+      "天渡",
+      "古竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分の手札にある神話ブレイヴカード1枚を、コストを支払わずに召喚できる。\nそうしたとき、BP10000以下の相手のスピリット/アルティメットすべてを破壊する。\nこの効果で破壊したスピリット/アルティメット1体につき、自分はデッキから1枚ドローする。\n【合体中】Lv2･Lv3『このスピリットのアタック時』\nバトル終了時、相手のライフのコア1個を相手のリザーブに置く。",
+    "effects": [
+      {
+        "id": "BS48-012-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "moveCards",
+              "from": "hand",
+              "dest": "summon",
+              "pay": "free",
+              "count": 1,
+              "optional": true,
+              "pick": {
+                "cardType": "brave",
+                "sagaOnly": true
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastMoved",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "sequence",
+                "actions": [
+                  {
+                    "type": "destroy",
+                    "all": true,
+                    "filter": {
+                      "maxBp": 10000,
+                      "kinds": [
+                        "spirit",
+                        "ultimate"
+                      ]
+                    }
+                  },
+                  {
+                    "type": "draw",
+                    "count": 1,
+                    "countCounter": "lastDestroyedCount"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS48-012-e2",
+        "kind": "triggered",
+        "trigger": "onBattleEnd",
+        "heading": "attack",
+        "eventTarget": "ignore",
+        "whileCombined": true,
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "lifeCrush",
+          "dest": "reserve",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS48-023",
+    "name": "魔界騎士ベルドゴーン",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 5,
+    "reduction": [
+      "purple",
+      "purple",
+      "god"
+    ],
+    "family": [
+      "呪鬼"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "トラッシュにあるこのカードは、カード名に「魔界」を含む自分のスピリットが破壊されたとき召喚できる。\nLv1･Lv2･Lv3『このスピリットの召喚時』\n疲労状態の相手のスピリット/アルティメット1体を破壊できる。\nこの効果で破壊したとき、自分の手札にある神話ブレイヴカード1枚を、コストを支払わずに召喚できる。\nLv2･Lv3『このスピリットの破壊時』\n相手の創界神ネクサスのコア2個をボイドに置く。",
+    "effects": [
+      {
+        "id": "BS48-023-e1",
+        "kind": "freeSummonFromHand",
+        "levels": null,
+        "event": "ownSpiritDestroyed",
+        "pay": "cost",
+        "cause": {
+          "destroyed": "any",
+          "vanished": "none"
+        },
+        "zones": [
+          "trash"
+        ],
+        "filter": {
+          "nameContains": "魔界"
+        }
+      },
+      {
+        "id": "BS48-023-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "rested": true,
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastDestroyedCount",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "moveCards",
+                "from": "hand",
+                "dest": "summon",
+                "pay": "free",
+                "count": 1,
+                "optional": true,
+                "pick": {
+                  "cardType": "brave",
+                  "sagaOnly": true
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS48-023-e3",
+        "kind": "triggered",
+        "trigger": "onDestroy",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "takeGrandwalkerCores",
+          "pick": {
+            "side": "opponent"
+          },
+          "to": "void",
+          "count": 2,
+          "share": "spread"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS48-029",
+    "name": "カタカリドラゴン",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 6,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple",
+      "god"
+    ],
+    "family": [
+      "天渡",
+      "死竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分の手札にある神話ブレイヴカード1枚を、コストを支払わずに召喚できる。\nそうしたとき、このターンの間、このスピリットの色とシンボルを無色として扱い、コア3個以上の相手のスピリット/アルティメット1体を破壊する。\n【合体中】Lv2･Lv3『このスピリットのアタック時』\n自分の手札2枚を裏向きで手元に置くことで、自分はデッキから4枚ドローする。",
+    "effects": [
+      {
+        "id": "BS48-029-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "moveCards",
+              "from": "hand",
+              "dest": "summon",
+              "pay": "free",
+              "count": 1,
+              "optional": true,
+              "pick": {
+                "cardType": "brave",
+                "sagaOnly": true
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastMoved",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "sequence",
+                "actions": [
+                  {
+                    "type": "timedEffect",
+                    "duration": "turn",
+                    "target": "self",
+                    "content": [
+                      {
+                        "type": "colorless"
+                      }
+                    ]
+                  },
+                  {
+                    "type": "destroy",
+                    "count": 1,
+                    "filter": {
+                      "minCores": 3,
+                      "kinds": [
+                        "spirit",
+                        "ultimate"
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS48-029-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "whileCombined": true,
+        "levels": [
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveCards",
+            "from": "hand",
+            "dest": "tegamotoFaceDown",
+            "count": 2
+          },
+          "then": {
+            "type": "draw",
+            "count": 4
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS48-055",
+    "name": "神華の妖精ガーベラ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 6,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "god"
+    ],
+    "family": [
+      "天渡",
+      "楽族"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分の手札にある神話ブレイヴカード1枚を、コストを支払わずに召喚できる。\nそうしたとき、自分のデッキを上から2枚オープンする。\nその中の系統：「楽族」を持つカードすべてを手札に加える。\n残ったカードは好きな順番でデッキの上に戻す。\n【合体中】Lv2･Lv3『このスピリットのアタック時』\nこのターンの間、相手のスピリット/アルティメット1体をBP-12000する。\nこの効果でBP0になったとき破壊する。",
+    "effects": [
+      {
+        "id": "BS48-055-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "moveCards",
+              "from": "hand",
+              "dest": "summon",
+              "pay": "free",
+              "count": 1,
+              "optional": true,
+              "pick": {
+                "cardType": "brave",
+                "sagaOnly": true
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastMoved",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "sequence",
+                "actions": [
+                  {
+                    "type": "revealOpen",
+                    "from": "ownDeck",
+                    "count": 2
+                  },
+                  {
+                    "type": "moveCards",
+                    "from": "revealed",
+                    "dest": "hand",
+                    "count": "all",
+                    "pick": {
+                      "family": "楽族"
+                    }
+                  },
+                  {
+                    "type": "moveCards",
+                    "from": "revealed",
+                    "dest": "deckTop",
+                    "count": "all"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS48-055-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "whileCombined": true,
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "bpMinus",
+              "amount": 12000,
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              },
+              "onlyRecordNewlyZero": true
+            },
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ],
+                "lastTarget": true
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS48-RV007",
+    "name": "ブレイヴドロー",
+    "type": "magic",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "メイン：\n自分はデッキから2枚ドローする。\nその後、自分のデッキを上から3枚オープンする。\nその中の神話ブレイヴカード1枚を手札に加える。\n残ったカードは好きな順番でデッキの上か下だけに戻す。\nフラッシュ：\nこのターンの間、スピリット1体をBP+2000する。",
+    "effects": [
+      {
+        "id": "BS48-RV007-e1",
+        "kind": "magic",
+        "timing": "main",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "draw",
+              "count": 2
+            },
+            {
+              "type": "revealOpen",
+              "from": "ownDeck",
+              "count": 3
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "hand",
+              "count": 1,
+              "pick": {
+                "cardType": "brave",
+                "sagaOnly": true
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "deckTopOrBottom",
+              "count": "all"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS48-RV007-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "timedEffect",
+          "duration": "turn",
+          "side": "both",
+          "count": 1,
+          "content": [
+            {
+              "type": "bp",
+              "amount": 2000
+            }
+          ]
+        }
+      }
+    ]
+  }
+]

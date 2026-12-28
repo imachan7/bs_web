@@ -282,6 +282,7 @@ export function validateSummon(
         return "その召喚の方式は使えません"
     }
     const isSoulCoreToTrash = mode.kind === "soulCoreToTrash"
+    const isFlashGwPay = mode.kind === "flashSummon" && mode.grandwalkerPaySourceId !== undefined
     const flashSummon = mode.kind !== "normal" && !isSoulCoreToTrash
     const isSoku = mode.kind === "soku"
     const isSoulSoku = mode.kind === "soulSoku"
@@ -312,7 +313,7 @@ export function validateSummon(
     if (mode.kind === "flashSummon") {
         const flashEntry = activeFlashSummonFromHand(state, pid, cardId, flashZone)
         // 裏向き手元からの召喚では doSummonFromTegamoto が一時的に手札末尾へ写しているため、本物の手札枚数（length - 1）で判定する
-        if (flashEntry?.payment === "normal" && flashEntry.requireOtherHandAtLeast !== undefined && fromTegamotoFaceDown === true && player.hand.length - 1 < flashEntry.requireOtherHandAtLeast) {
+        if (flashEntry?.payment === "normal" && "requireOtherHandAtLeast" in flashEntry && flashEntry.requireOtherHandAtLeast !== undefined && fromTegamotoFaceDown === true && player.hand.length - 1 < flashEntry.requireOtherHandAtLeast) {
             return "手札が足りません"
         }
         if (flashEntry) noteCoverage(flashEntry, "flashSummonFromHand")
@@ -475,8 +476,8 @@ export function validateSummon(
     }
     const preludeCheck = validateSummonPreludeAndCost(state, pid, cardId, {
         preludeTargets, paySources, exReductionSymbols, fromTegamoto, fromTegamotoFaceDown, useOptionalCost, millDeckCount,
-        sokuFree, useSurchargeOnly: altSummon !== null || isSoulSoku || isSoulCoreToTrash,
-        payOffInstanceId, payOffBlocked: altSummon !== null || sokuFree || isSoulSoku || isSoulCoreToTrash || isFlashFree,
+        sokuFree, useSurchargeOnly: altSummon !== null || isSoulSoku || isSoulCoreToTrash || isFlashGwPay,
+        payOffInstanceId, payOffBlocked: altSummon !== null || sokuFree || isSoulSoku || isSoulCoreToTrash || isFlashFree || isFlashGwPay,
         ...(payAllCost !== undefined ? { payAllCost } : {}),
         ...(fromTegamoto !== true ? { summoningHandIndex: handIndex } : {}),
     })

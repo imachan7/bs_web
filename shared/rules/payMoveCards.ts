@@ -1,7 +1,7 @@
 // 「カードを動かす」（moveCards）の共有成立判定（shared/rules/payResolve.ts から切り出し）
 import type { CardInstance, CardType, Color, MoveCardsAction, PlayerId } from "../../server/src/type"
 import type { Board, BoardPlayer } from "../board"
-import { deckCountOf } from "../board"
+import { deckCountOf, tegamotoFaceDownCountOf } from "../board"
 import { card } from "../cardDb"
 import { zoneCardCostAs } from "../cost"
 import { grantedZoneNames, matchesPick } from "./cardPick"
@@ -34,7 +34,7 @@ function effectiveFrom(action: MoveCardsAction): MoveCardsAction["from"] | "tega
 }
 
 function zoneCardsOf(player: BoardPlayer, from: string, selfCardId?: string): string[] {
-    return from === "hand" ? (player.hand ?? []) : from === "tegamoto" ? player.tegamoto : from === "burst" ? (player.burstSet && selfCardId !== undefined ? [selfCardId] : []) : player.trashCards
+    return from === "hand" ? (player.hand ?? []) : from === "tegamoto" ? player.tegamoto : from === "tegamotoFaceDown" ? (player.tegamotoFaceDown ?? []) : from === "burst" ? (player.burstSet && selfCardId !== undefined ? [selfCardId] : []) : player.trashCards
 }
 
 function sameNameOnFieldShared(board: Board, pid: PlayerId, id: string): boolean {
@@ -108,7 +108,8 @@ export function moveCardCandidatesShared(
                 (!action.onlyCardIds || action.onlyCardIds.includes(id)) &&
                 (from !== "trash" || !isTrashCardProtected(id, board, zonePid, owner)) &&
                 (from !== "trash" || (action.dest !== "deckTop" && action.dest !== "deckBottom") || !isTrashReturnToDeckBlocked(board, zonePid, id, owner)) &&
-                (from !== "tegamoto" || !tegamotoImmuneFor(board, zonePid, owner, { kind: "card", cardId: id, faceDown: false })),
+                (from !== "tegamoto" || !tegamotoImmuneFor(board, zonePid, owner, { kind: "card", cardId: id, faceDown: false })) &&
+                (from !== "tegamotoFaceDown" || !tegamotoImmuneFor(board, zonePid, owner, { kind: "card", faceDown: true })),
         )
         .map(({ j }) => j)
 }
@@ -159,6 +160,11 @@ export function moveCardsPayableShared(
         const need = typeof action.count === "number" ? action.count : 1
         return need >= 1 && deckCountOf(board.players[zonePid]) >= need
     }
+    if (action.from === "tegamotoFaceDown" && action.dest === "excluded") {
+        if (tegamotoImmuneFor(board, zonePid, owner, { kind: "card", faceDown: true })) return false
+        const need = typeof action.count === "number" ? action.count : 1
+        return need >= 1 && tegamotoFaceDownCountOf(board.players[zonePid]) >= need
+    }
     const handAllowed = !(action.from === "hand" && action.dest === "trash" && !canDiscardHand(board, zonePid))
     if ("picks" in action && action.picks !== undefined && action.picksOptional === true && action.dest === "summon") {
         const { picks, picksOptional: _po, ...rest } = action
@@ -195,9 +201,11 @@ export function moveCardsPayableShared(
               ? moveCardCandidatesShared(board, owner, action, undefined, self?.cardId, ctx)
               : []
     const alsoCands =
-        action.alsoFrom !== undefined && action.from !== "fieldMagic" && action.alsoFrom !== "fieldMagic"
-            ? moveCardCandidatesShared(board, owner, { ...action, pendingZone: action.alsoFrom } as MoveCardsAction, undefined, self?.cardId, ctx)
-            : []
+        action.alsoFrom === "tegamotoFaceDown"
+            ? (tegamotoImmuneFor(board, zonePid, owner, { kind: "card", faceDown: true }) ? [] : Array.from({ length: tegamotoFaceDownCountOf(board.players[zonePid]) }, (_, j) => j))
+            : action.alsoFrom !== undefined && action.from !== "fieldMagic" && action.alsoFrom !== "fieldMagic"
+              ? moveCardCandidatesShared(board, owner, { ...action, pendingZone: action.alsoFrom } as MoveCardsAction, undefined, self?.cardId, ctx)
+              : []
     const alsoFieldMagicCount =
         action.alsoFrom === "fieldMagic" && action.from !== "fieldMagic" ? fieldMagicCandidatesShared(board, owner, action, self?.cardId).length : 0
     const found =

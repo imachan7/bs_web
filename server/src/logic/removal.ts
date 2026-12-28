@@ -597,7 +597,7 @@ function destroyExtraItems(state: GameState, entry: DestroyEntry): FieldEventExt
                               (inst.waiting.byOpponent === true ||
                                   (inst.waiting.coreRemoval !== undefined && inst.waiting.coreRemoval.actorPid !== ownerPid))),
                   } as const)
-        const scanLeaveFreeSummon = (zone: "hand" | "trash" | "tegamoto", cards: readonly string[]): void => {
+        const scanLeaveFreeSummon = (zone: "hand" | "trash" | "tegamoto" | "tegamotoFaceDown", cards: readonly string[]): void => {
             for (let i = 0; i < cards.length; i++) {
                 const cardId = cards[i]
                 if (cardId === undefined) continue
@@ -623,7 +623,7 @@ function destroyExtraItems(state: GameState, entry: DestroyEntry): FieldEventExt
                           : effect.then !== undefined
                             ? { then: effect.then, ...(killerInstanceId !== undefined ? { thenTargetInstanceId: killerInstanceId } : {}) }
                             : {}
-                const zoneLabel = zone === "trash" ? "トラッシュ" : zone === "tegamoto" ? "手元" : "手札"
+                const zoneLabel = zone === "trash" ? "トラッシュ" : zone === "tegamoto" ? "手元" : zone === "tegamotoFaceDown" ? "裏向きの手元" : "手札"
                 extraItems.push({
                     groupOnce: `handFreeSummon:${inst.waiting?.event ?? ""}:${ownerPid}:${zone}:${cardId}:${nth}`, // 1枚につき1回
                     key: `handFreeSummonOnDestroy:${ownerPid}:${zone}:${cardId}`,
@@ -647,6 +647,7 @@ function destroyExtraItems(state: GameState, entry: DestroyEntry): FieldEventExt
         scanLeaveFreeSummon("hand", player.hand)
         scanLeaveFreeSummon("trash", player.trashCards)
         scanLeaveFreeSummon("tegamoto", player.tegamoto)
+        scanLeaveFreeSummon("tegamotoFaceDown", player.tegamotoFaceDown)
     }
     if (cause === "deplete" && inst.waiting?.kind === "vanish" && inst.waiting.byAwaken === true) {
         extraItems.push(...awakenVanishHandItems(state, ownerPid, inst))

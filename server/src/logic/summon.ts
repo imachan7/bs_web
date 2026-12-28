@@ -41,7 +41,7 @@ import { keywordSummonPayRewrite, keywordSummonPayRewriteKeyword } from "../../.
 import { cardHasColor, handSummonCostPayable, hasKeyword, instColors, instIsVanilla, isOnFieldAnyZone, matchesCostFilter } from "../../../shared/rules"
 import { isSpiritCard, matchesPick } from "./actions/revealAction"
 import { resolveTensho } from "./keywords/tensho"
-import { placeSoulCoreOnSummoned, soulCoreInReserve } from "./soulCore"
+import { placeSoulCoreOnSummoned, reserveSoulCoreMustBePlaced, soulCoreInReserve } from "./soulCore"
 import { tryTrashReturnOnShoraiSummon } from "./keywords/shorai"
 import { hasTrashSummonTrigger, returnTrashOnNameSummoned, tryTrashSummonOnNameSummoned } from "./trashOnNameSummoned"
 import { collectTrashReturnOnEvent } from "./trashReturnOnEvent"
@@ -248,7 +248,7 @@ export function fireSummonSequence(state: GameState, pid: PlayerId, inst: CardIn
     if (
         oracleHandled !== true &&
         flashSummonEffectId !== undefined &&
-        getCard(inst.cardId).effects.some((e) => e.id === flashSummonEffectId && e.kind === "flashSummonFromHand" && e.payment === "normal" && e.skipOracle === true)
+        getCard(inst.cardId).effects.some((e) => e.id === flashSummonEffectId && e.kind === "flashSummonFromHand" && e.payment === "normal" && "skipOracle" in e && e.skipOracle === true)
     ) {
         oracleHandled = true
     }
@@ -756,7 +756,7 @@ export function summonFreeFromHandIndex(
         reserveOnly?: true // payCost のコストと置くコアをリザーブだけで払う（BS12-075）
         sourceKeep?: SourceCoreKeep // 発生源自身からは keepCores 個を下回って取れない（summon の sourceKeepLevel）
         declinable?: true // 任意の召喚：支払いの選択待ちで「召喚しない」を選べる
-        zone?: "hand" | "tegamoto" // F9：手元からの効果召喚（summonFreeFromTegamotoIndex）。手札からの召喚として扱わない
+        zone?: "hand" | "tegamoto" | "tegamotoFaceDown" // F9：手元からの効果召喚（summonFreeFromTegamotoIndex）／W49-19：裏向き手元（BS49-CP01）。手札からの召喚として扱わない
         then?: EffectAction // 召喚成立後に続けて解決する効果（BS33-020）
         thenTargetInstanceId?: string // then へ渡すイベント対象ID（BSC23-CP02）
         takeover?: SummonEffectRef // 相手から引き取った『召喚時』効果を、召喚した個体の召喚時効果として発揮する（P17-17）
@@ -769,7 +769,8 @@ export function summonFreeFromHandIndex(
 ): void {
     const player = state.players[owner]
     const zone = opts?.zone ?? "hand"
-    const zoneCards = zone === "hand" ? player.hand : player.tegamoto
+    const summonZone: "hand" | "tegamoto" = zone === "hand" ? "hand" : "tegamoto"
+    const zoneCards = zone === "hand" ? player.hand : zone === "tegamotoFaceDown" ? player.tegamotoFaceDown : player.tegamoto
     const cardId = zoneCards[handIndex]
     if (cardId === undefined) {
         log(state, `${sourceName}：対象がいなかった。`)
@@ -777,7 +778,7 @@ export function summonFreeFromHandIndex(
     }
     const effectPay: EffectPay = opts?.effectPay ?? (opts?.payCost ? (opts.costOverride !== undefined ? { as: opts.costOverride } : "cost") : "free")
     const isPaid = isEffectPayPaid(effectPay)
-    const denial = summonDenial(state, { pid: owner, cardId, from: zone, cause: "effect", braveTargetInstanceId: opts?.braveTargetInstanceId, ...(isPaid ? { paid: true as const } : {}), ...(opts?.summonedBy !== undefined ? { summonedBy: opts.summonedBy } : {}), ...(opts?.ignoreSummonCondition ? { ignoreCondition: true as const } : {}) })
+    const denial = summonDenial(state, { pid: owner, cardId, from: summonZone, cause: "effect", braveTargetInstanceId: opts?.braveTargetInstanceId, ...(isPaid ? { paid: true as const } : {}), ...(opts?.summonedBy !== undefined ? { summonedBy: opts.summonedBy } : {}), ...(opts?.ignoreSummonCondition ? { ignoreCondition: true as const } : {}) })
     if (denial) {
         log(state, `${sourceName}：${denial}：${getCard(cardId).name}を召喚できなかった。`)
         return
@@ -786,7 +787,7 @@ export function summonFreeFromHandIndex(
     const payConditionExhaust =
         opts?.ignoreSummonCondition === true
             ? () => {}
-            : paySummonConditionIgnoreByExhaust(state, owner, card, zone, summonConditionExhaustChosenId(opts?.conditionExhaustChoice))
+            : paySummonConditionIgnoreByExhaust(state, owner, card, summonZone, summonConditionExhaustChosenId(opts?.conditionExhaustChoice))
     const payUltimateToll = payEffectUltimateSummonToll(state, owner, card, opts?.ultimateTollChoice)
     // 選択待ち（発生源・合体先）から同じ召喚を再開する action の共通部
     const resumeBase = {
@@ -838,7 +839,7 @@ export function summonFreeFromHandIndex(
     // 召喚条件を疲労で無視できる発生源が2つ以上あるときはどれを疲労させるか選ばせる
     // （SD36-005。維持コア・コストの判定より前に聞く）
     if (opts?.ignoreSummonCondition !== true && opts?.conditionExhaustChoice === undefined) {
-        const asked = askSummonConditionExhaustChoice(state, owner, card, zone, { ...resumeBase, conditionExhaustChoice: "asked" }, null)
+        const asked = askSummonConditionExhaustChoice(state, owner, card, summonZone, { ...resumeBase, conditionExhaustChoice: "asked" }, null)
         if (asked) return
     }
     // N7（BS39-045）：効果によるアルティメット召喚の追加コスト（デッキ下に戻すアルティメット）が複数候補なら選ばせる
@@ -866,7 +867,7 @@ export function summonFreeFromHandIndex(
             ? resolveEffectPay(state, owner, card, effectPay, {
                   fromHand: zone === "hand",
                   fullReduction: opts?.fullReduction === true,
-                  ...(zone === "tegamoto" ? { origin: "tegamoto" as const } : {}),
+                  ...(summonZone === "tegamoto" ? { origin: "tegamoto" as const } : {}),
                   effectSummon: true,
                   millDeckCount: n,
                   lastMovedCount: lastMovedCount(state),
@@ -915,7 +916,7 @@ export function summonFreeFromHandIndex(
             reserveOnly: opts?.reserveOnly === true,
             sourceKeep: opts?.sourceKeep,
             declinable: opts?.declinable === true,
-            from: zone === "hand" ? "hand" : zone === "tegamoto" ? "tegamoto" : "other",
+            from: zone === "hand" ? "hand" : zone === "tegamoto" || zone === "tegamotoFaceDown" ? "tegamoto" : "other",
             ...(opts?.braveTargetInstanceId !== undefined ? { payableAt: (c: number) => summonPayable(state, owner, card, c, 0, summonVoidToll(state, card, owner, suppCtx), 0, { ...opts, payCost: true as const }) } : {}),
         })
         if (millRes.status === "suspended") return
@@ -927,7 +928,7 @@ export function summonFreeFromHandIndex(
     }
     const fullCost = costAt(millDeckCount)
     const cost = opts?.costPaid ? 0 : fullCost
-    const soulForCond = opts?.ignoreSummonCondition !== true && isPaid && !opts?.costPaid && card.type === "ultimate" && summonConditionIgnoreNeedsSoulCore(state, owner, card, zone, true)
+    const soulForCond = opts?.ignoreSummonCondition !== true && isPaid && !opts?.costPaid && card.type === "ultimate" && summonConditionIgnoreNeedsSoulCore(state, owner, card, summonZone, true)
     const requireSoul = soulForCond || (isPaid && !opts?.costPaid && opts?.payRequirement === "soulCore")
     if (requireSoul && cost < 1) {
         log(state, `${sourceName}：コストが0のため[ソウルコア]を支払いに使えず、${card.name}を召喚できなかった。`)
@@ -990,7 +991,7 @@ export function summonFreeFromHandIndex(
         if (askSummonCores(state, owner, card, owed, resume, owed > 0, opts?.reserveOnly === true, opts?.declinable === true, false, opts?.sourceKeep, false, isDirectBrave)) return
     }
     if (!isPaid && askSurchargePay(state, owner, card, opts?.surchargeBatch === true, maintain, resume, { declinable: opts?.declinable === true, reserveOnly: opts?.reserveOnly === true, sourceKeep: opts?.sourceKeep, effectSourceColors: srcColors, summonSuppression: suppCtx })) return
-    const paidOriginalCost = opts?.asPaidOriginalCost === true || (effectPay === "cost" && isOriginalSummonCost(state, owner, card, { fromHand: zone === "hand", ...(zone === "tegamoto" ? { origin: "tegamoto" as const } : {}), forceFullReduction: opts?.fullReduction === true, ...(opts?.costOverride !== undefined ? { costOverride: opts.costOverride } : {}), effectSummon: true, millDeckCount }))
+    const paidOriginalCost = opts?.asPaidOriginalCost === true || (effectPay === "cost" && isOriginalSummonCost(state, owner, card, { fromHand: zone === "hand", ...(zone === "tegamoto" || zone === "tegamotoFaceDown" ? { origin: zone } : {}), forceFullReduction: opts?.fullReduction === true, ...(opts?.costOverride !== undefined ? { costOverride: opts.costOverride } : {}), effectSummon: true, millDeckCount }))
     zoneCards.splice(handIndex, 1)
     if (zone === "hand") queueHandReduced(state, owner, 1)
     applySummonExtraExclude(state, owner, card, extraExcludeHandIndices)
@@ -1010,7 +1011,7 @@ export function summonFreeFromHandIndex(
         placedFromField = paid?.placedFromField ?? 0
         soulMaintain = soulMaintain || (paid?.soulMaintain ?? false)
     }
-    const soulToPlace = soulMaintain || (opts?.placeSoulCore === true && maintain >= 1 && soulCoreInReserve(player))
+    const soulToPlace = soulMaintain || (opts?.placeSoulCore === true && maintain >= 1 && soulCoreInReserve(player)) || reserveSoulCoreMustBePlaced(player, maintain - placedFromField)
     player.reserve -= maintain - placedFromField - (soulToPlace ? 1 : 0)
     if (zone === "hand") state.summoningFromHand = true // 効果による手札からの召喚（fieldEvent.fromHandOnly。BS11-X05）。手元からは手札召喚にしない（F9）
     if (isPaid) state.summoningPaid = true
@@ -1019,7 +1020,7 @@ export function summonFreeFromHandIndex(
     payConditionExhaust()
     payUltimateToll()
     const summonScope = currentRecordScope(state)
-    const inst = createSummoned(state, owner, cardId, maintain, zone, opts?.summonedBy, opts?.exhausted, opts?.byEffectActorPid ?? owner)
+    const inst = createSummoned(state, owner, cardId, maintain, summonZone, opts?.summonedBy, opts?.exhausted, opts?.byEffectActorPid ?? owner)
     recordSummoned(state, [inst.instanceId], summonScope)
     if (opts?.keywordResolvedRecord !== undefined) {
         opts.keywordResolvedRecord.summonedInstanceIds.push(inst.instanceId)
@@ -1045,7 +1046,7 @@ export function summonFreeFromHandIndex(
         braveHost !== undefined ? `${getCard(braveHost.cardId).name}に合体させて` : ""
     log(
         state,
-        `${player.name}は${sourceName}の効果で、${zone === "tegamoto" ? "手元から" : ""}${braveNote}${card.name}を` +
+        `${player.name}は${sourceName}の効果で、${zone === "tegamoto" ? "手元から" : zone === "tegamotoFaceDown" ? "裏向きの手元から" : ""}${braveNote}${card.name}を` +
             (isPaid ? `コスト${fullCost}を支払って召喚した。` : "コストを支払わずに召喚した。") +
             (skipTensho ? "（【転召】させずに召喚した）" : ""),
     )
@@ -1110,6 +1111,18 @@ export function summonFreeFromTegamotoIndex(
     opts?: Parameters<typeof summonFreeFromHandIndex>[5],
 ): void {
     summonFreeFromHandIndex(state, owner, sourceName, tegamotoIndex, skipTensho, { ...opts, zone: "tegamoto" })
+}
+
+// W49-19：裏向きの手元からの効果召喚（BS49-CP01）
+export function summonFreeFromTegamotoFaceDownIndex(
+    state: GameState,
+    owner: PlayerId,
+    sourceName: string,
+    faceDownIndex: number,
+    skipTensho?: true,
+    opts?: Parameters<typeof summonFreeFromHandIndex>[5],
+): void {
+    summonFreeFromHandIndex(state, owner, sourceName, faceDownIndex, skipTensho, { ...opts, zone: "tegamotoFaceDown" })
 }
 
 // summonFromTrashFree 共通の召喚実行部：summonFreeFromHandIndexのトラッシュ版。
@@ -1383,7 +1396,7 @@ export function summonFreeFromTrashIndex(
         placedFromField = paid?.placedFromField ?? 0
         soulMaintain = soulMaintain || (paid?.soulMaintain ?? false)
     }
-    player.reserve -= maintain - placedFromField - (soulMaintain ? 1 : 0)
+    player.reserve -= maintain - placedFromField - ((soulMaintain ||= reserveSoulCoreMustBePlaced(player, maintain - placedFromField)) ? 1 : 0)
     if (isPaid) state.summoningPaid = true
     if (fullCost === 0) state.summoningPaidZero = true // 実際に払った召喚コスト0（S10・Q8093）
     if (!paySummonLifeToll(state, owner, cardId, { from: "trash", cause: "effect" })) return

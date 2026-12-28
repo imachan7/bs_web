@@ -1,0 +1,74 @@
+[
+  {
+    "cardId": "SD48-006",
+    "name": "溶弾龍ジャティス・ワラム",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red",
+      "god"
+    ],
+    "family": [
+      "古竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットのアタック時』\nBP4000以下の相手のスピリット/アルティメット1体を破壊する。\nLv2\n神話ブレイヴと合体している自分のスピリットすべては、相手の効果でフィールドから手札/デッキに戻らない。",
+    "effects": [
+      {
+        "id": "SD48-006-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "maxBp": 4000,
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      },
+      {
+        "id": "SD48-006-e2",
+        "kind": "immunityGrant",
+        "levels": [
+          2
+        ],
+        "target": "ownAll",
+        "against": "bounce",
+        "toDeck": true,
+        "filter": {
+          "combinedWithSagaBrave": true
+        }
+      }
+    ]
+  }
+]

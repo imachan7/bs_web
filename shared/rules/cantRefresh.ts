@@ -17,8 +17,13 @@ export type RefreshPath = { by: "step" } | { by: "effect"; sourceType: CardType 
 function pathAndInstMatch(def: CantRefreshDef, board: Board, ownerPid: PlayerId, inst: CardInstance, path: RefreshPath): boolean {
     if (def.by !== undefined && def.by !== path.by) return false
     if (path.by === "effect" && def.effectSource?.types && !def.effectSource.types.includes(path.sourceType)) return false
-    if (!nexusKindRules(inst.cardId).takesNexusEffects) return false
-    if ((def.cardType ?? "spirit") !== (card(inst.cardId).type === "nexus" ? "nexus" : "spirit")) return false
+    const isGrandwalker = !nexusKindRules(inst.cardId).takesNexusEffects
+    if (def.cardType === "grandwalker") {
+        if (!isGrandwalker) return false
+    } else {
+        if (isGrandwalker) return false
+        if ((def.cardType ?? "spirit") !== (card(inst.cardId).type === "nexus" ? "nexus" : "spirit")) return false
+    }
     return matchesTarget(board, ownerPid, inst, def.target)
 }
 

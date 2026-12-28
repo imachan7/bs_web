@@ -72,6 +72,8 @@ export const KEYWORD_REGISTRY = {
     chokyoshu: { label: "超強襲", grant: "labelOnly", labeled: true, vfx: { caption: "ネクサス疲労で回復・ライフ1減少", color: "#D9662F", style: "assault" } },
     // CB02（FC2-1a）。triggered（onAttack／onBlock）の pay（自身手札戻し→手札無償召喚）。Q1120〜Q1126
     choshinka: { label: "超進化", grant: "labelOnly", labeled: true, vfx: { caption: "手札に戻し完全体へ超進化", color: "#E05A2B", style: "awaken" } },
+    // SD51。挙動は pay（cost: takeGrandwalkerCores pick color 赤/紫 to:"self"）。【界放】とは別枠
+    choukaihou: { label: "超界放", grant: "labelOnly", labeled: true, vfx: { caption: "赤/紫の創界神のコアを置いて発揮", color: "#E6A635", style: "awaken" } },
     // 挙動は triggered（onAttack/onBlock・封印中・疲労相手スピ1手札戻しでライフ1減＋ボイド1ずつ神皇/十冠。Q16832〜Q16834）
     choyaku: { label: "跳躍", grant: "labelOnly", labeled: true, vfx: { caption: "バウンスでライフ減＆コアブースト", color: "#5EB870", style: "speed" } },
     // 宣言レコードを持つが Lv 条件を尊重するため labeled:true

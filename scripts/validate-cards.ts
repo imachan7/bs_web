@@ -41,8 +41,8 @@ import {
     REVIVE_ON_DESTROY_REVIVED_AXES,
     REVIVE_ON_DESTROY_SCOPE_AXES,
     REVIVE_ON_DESTROY_WHEN_AXES,
-} from "../server/src/types/effectDefTrigger"
-import type { ReviveOnDestroyScope } from "../server/src/types/effectDefTrigger"
+} from "../server/src/types/effectDefRevive"
+import type { ReviveOnDestroyScope } from "../server/src/types/effectDefRevive"
 import { checkPayGates } from "./payGateCheck"
 import { activatedPayUnsupportedReason } from "../shared/rules/payResolve"
 import { summonConditionCounterSupported } from "../shared/rules/summonGate"
@@ -1751,7 +1751,7 @@ function checkKeywordEntryAxes(c: CardData, add: (cardId: string, message: strin
 
 // kind:"reviveOnDestroy" の scope×軸の検査（#1268 項目10）。読み手（logic/revive.ts）は
 // scope ごとに経路が分かれ、対象外 scope の軸は制限が無言で消えて発火する（fail-open）か
-// 無視される。許可表は型ファイル側（types/effectDefTrigger.ts）が実体
+// 無視される。許可表は型ファイル側（types/effectDefRevive.ts）が実体
 function checkReviveOnDestroyAxes(c: CardData, add: (cardId: string, message: string) => void): void {
     const walk = (node: unknown): void => {
         if (Array.isArray(node)) {
@@ -2213,6 +2213,12 @@ function checkInnerDiscriminators(c: CardData, add: (cardId: string, message: st
             const pick = obj["pick"] as Record<string, unknown> | undefined
             if (pick?.["cardType"] !== "spirit") add(c.cardId, `${effectId} の moveCards alsoFrom:"burst" は pick.cardType:"spirit" が要る（C-16）`)
         }
+        // 裏向き手元の除外は中身で絞らない・相手の裏向きを選ばせない（中身が漏れる。FW1-4）
+        if (obj["type"] === "moveCards" && obj["from"] === "tegamotoFaceDown") {
+            for (const banned of ["pick", "alsoFrom", "side", "chooserIsTarget"]) {
+                if (obj[banned] !== undefined) add(c.cardId, `${effectId} の moveCards from:"tegamotoFaceDown" と ${banned} は併用できない（FW1-4）`)
+            }
+        }
         if (obj["type"] === "takeGrandwalkerCores" && obj["to"] === "lastSummonedBurstSelf" && obj["countCounter"] !== "lastSummonedCount") {
             add(c.cardId, `${effectId} の takeGrandwalkerCores to:"lastSummonedBurstSelf" には countCounter:"lastSummonedCount" が要る（C-16）`)
         }
@@ -2230,6 +2236,7 @@ function checkInnerDiscriminators(c: CardData, add: (cardId: string, message: st
             const isGrandwalkerPick =
                 ((obj["type"] === "takeGrandwalkerCores" ||
                     obj["type"] === "placeGrandwalkerCores" ||
+                    obj["type"] === "grandwalkerCoreFloorByOpponent" ||
                     obj["kind"] === "oracleDeployReplace") ||
                     (typeof obj["count"] === "number" && obj["to"] === "void") ||
                     // removeCores.repeatByGrandwalkerPay（C-19）：pick は GrandwalkerPick。中身は repeat 枝の検査が見る

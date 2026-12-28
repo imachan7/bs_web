@@ -110,6 +110,7 @@ import {
     payAssistCandidates,
     activeFlashSummonFromHand,
     flashSummonFromHandConditionMet,
+    flashSummonGrandwalkerPaySources,
     flashHandSummonKind, isFlashFreeSummon,
     ownHandKeyword,
     zoneSpiritEffectsDisabled,
@@ -187,6 +188,7 @@ import { attackStepEndBlockedByEffect } from "../../../shared/rules/attackStepGa
 import { doActivateAbility } from "./activateAbility"
 import { applyAttackDiscardToll, askAttackDiscardIfNeeded } from "./attackDiscardToll"
 import { checkBraveHostAsk, placeSummonedOnField } from "./summonPlacement"
+import { takeCoresFromGrandwalker } from "./grandwalker/cores"
 
 // 指定アタックのブロック確定（TIMING_CHART §1.10。2026-11-10 ユーザー確認）。
 // アタック時効果と【バースト】の解決がすべて終わった時点で、指定先が有効ならフラッシュ①を行わずブロック宣言へ移る。
@@ -709,6 +711,7 @@ export function doSummon(
     const isSoku = mode.kind === "soku"
     const isSoulSoku = mode.kind === "soulSoku"
     const isSoulCoreToTrash = mode.kind === "soulCoreToTrash"
+    const isFlashGwPay = mode.kind === "flashSummon" && mode.grandwalkerPaySourceId !== undefined
     // G47-26（BS47-X09 Lv1-2）：手札からの【神速】/【ソウル神速】は召喚コストの支払いより前に無効にできる（Q22954）
     if ((isSoku || isSoulSoku) && fromTegamoto !== true && skipHandUseNegate !== true) {
         const sokuResume = { kind: "shinsoku" as const, handIndex, paySources, level, substituteInstanceId, discardHandIndices, braveTargetInstanceId, altSummonNexusInstanceIds, shinsokuAssistInstanceIds, exReductionTrashIndices, paySoulCoreFromReserve, placeSoulCoreFromReserve, sokuFreeChoice, extraDiscardHandIndices, extraExcludeTrashIndices, payOffInstanceId, fromTegamoto, cores, millDeckCount, oppReserveCores, useOptionalCost, modeArg }
@@ -779,7 +782,7 @@ export function doSummon(
     const preludeDiscount = summonPreludeReduction(state, pid, cardId, preludeTargets, preludePreventedKeys)
     const baseCost = Math.max(
         0,
-        (payAllCost ?? (altSummonNexusInstanceIds !== undefined || isSoulSoku || isSoulCoreToTrash
+        (payAllCost ?? (altSummonNexusInstanceIds !== undefined || isSoulSoku || isSoulCoreToTrash || isFlashGwPay
             ? summonSurcharge(state, pid, card, false, [], undefined)
             : payOff !== undefined
               ? summonCostWithPayOff(state, pid, cardId, payOff, exReductionSymbols)
@@ -858,7 +861,7 @@ export function doSummon(
     })
     if (!payPlan.ok) return null
     const { maintain, discardPaid, discardIds, paidWithSoulCore } = payPlan
-    const paidOriginalCost = payAllCost === undefined && !sokuFree && altSummonNexusInstanceIds === undefined && !isSoulSoku && !isSoulCoreToTrash && payOff === undefined && discardPaid === 0 && actualMilled === 0 && preludeDiscount === 0 && isOriginalSummonCost(state, pid, card, { fromHand: true, ...(faceDown ? { origin: "tegamotoFaceDown" as const } : fromTegamoto === true ? { origin: "tegamoto" as const } : {}), ...(useOptionalCost !== undefined ? { costOverride: useOptionalCost } : {}), exReductionSymbols })
+    const paidOriginalCost = payAllCost === undefined && !sokuFree && altSummonNexusInstanceIds === undefined && !isSoulSoku && !isSoulCoreToTrash && !isFlashGwPay && payOff === undefined && discardPaid === 0 && actualMilled === 0 && preludeDiscount === 0 && isOriginalSummonCost(state, pid, card, { fromHand: true, ...(faceDown ? { origin: "tegamotoFaceDown" as const } : fromTegamoto === true ? { origin: "tegamoto" as const } : {}), ...(useOptionalCost !== undefined ? { costOverride: useOptionalCost } : {}), exReductionSymbols })
     consumeSummonCostSetOnce(state, pid, card); consumeHandCostDelta(state, pid, cardId)
     // summonPrelude の手札破棄対象は handIndex で抜く前に cardId へ解決しておく
     const preludeDiscardCards = resolvePreludeDiscardCardIds(state, pid, cardId, preludeTargets, fromTegamoto !== true ? handIndex : undefined)
@@ -898,7 +901,7 @@ export function doSummon(
     const bySokuAction = mode.kind === "soku"
     const flashSummonEffectId =
         mode.kind === "flashSummon" &&
-        card.effects.some((e) => e.id === mode.effectId && e.kind === "flashSummonFromHand" && (e.then !== undefined || (e.payment === "normal" && e.skipOracle === true)))
+        card.effects.some((e) => e.id === mode.effectId && e.kind === "flashSummonFromHand" && (e.then !== undefined || (e.payment === "normal" && "skipOracle" in e && e.skipOracle === true)))
             ? mode.effectId
             : undefined
     payVoidToll(state, pid, card, undefined)
@@ -913,6 +916,14 @@ export function doSummon(
     }
     // kind:"summonPrelude"（N3：BS39-023-1・BS39-040-1）：破壊・疲労・破棄は支払いより先に解決する（2026-11-08 ユーザー確認）
     executeSummonPreludes(state, pid, cardId, preludeTargets, preludeDiscount, preludePreventedKeys, preludeDiscardCards)
+    // W49-5（BS49-025）：かわりに創界神ネクサスからコアをボイドに置いて召喚コストを支払う選択
+    if (isFlashGwPay) {
+        const gwPay = flashSummonGrandwalkerPaySources(state, pid, cardId, flashZone)
+        const gw = gwPay?.sources.find((s) => s.instanceId === mode.grandwalkerPaySourceId)
+        if (gwPay !== null && gw !== undefined) {
+            takeCoresFromGrandwalker(state, pid, gw, gwPay.count, gwPay.to, pid, null, `${card.name}の召喚コスト`)
+        }
+    }
     const { placedFromField, millFallbackSoulMaintain, soulTrashed } = executeSummonCorePay(
         state, pid, payPlan, cost, isSoulSoku || isSoulCoreToTrash, soulSokuBase, soulSokuFromReserve, paySources, paySoulCoreFromReserve,
     )

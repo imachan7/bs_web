@@ -842,7 +842,7 @@ export function offerMilledSourceToHand(
         if (trashCardEffectsDisabled(state, cardId, pid)) continue
         for (const effect of getCard(cardId).effects) {
             if (effect.kind !== "onMilledFromDeck" || effect.by !== "source") continue
-            if (fromOracle && !effect.alsoOracle) continue
+            if (fromOracle ? !effect.alsoOracle : "oracleOnly" in effect && effect.oracleOnly === true) continue
             if (fromZone === "revealed" && !("alsoFromRevealed" in effect && effect.alsoFromRevealed === true)) continue
             if (!matchesDeckEffectSource(state, pid, effect.source, source)) continue
             if (effect.then === "summonThis") {

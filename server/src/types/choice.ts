@@ -25,7 +25,7 @@ export type PresentedHandCard = { cardId: string; count: number }
 export type HandFreeSummonInfo = {
     pid: PlayerId
     cardId: string
-    zone?: "hand" | "trash" | "tegamoto"
+    zone?: "hand" | "trash" | "tegamoto" | "tegamotoFaceDown"
     trashCardId?: string // 手札（cardId）とトラッシュ（これ）のどちらから召喚するかを選ぶ待ち（BSC31-X03-1）
     pay: EffectPay
     then?: EffectAction
@@ -87,18 +87,20 @@ export type EventBurstCheck = {
     setCardId?: string | null
     // この判定で見るバーストの出所（省略＝セット済みと手札の両方。resolveInOrder の askOrder で
     // 選ばれた側だけを再開するときに付ける。両方をもう一度集め直さないための印）
-    source?: "set" | "hand"
+    source?: "set" | "hand" | "tegamotoFaceDown"
     // 手札のバースト（Uハンド）の候補を絞った残り（確認で断られた分を除く）。省略時は手札全体から集め直す
     handCardIds?: string[]
+    // 裏向き手元のバースト（BS49-023）の候補を絞った残り（確認で断られた分を除く）。省略時は裏向き手元全体から集め直す
+    tegamotoFaceDownCardIds?: string[]
 }
 
 // バーストのカードの出どころ。thenPay・発動コストの「手札にあるカード」のコスト増減（BS18-060）は
 // hand のときだけ効くので、出どころなしを許さず必ず運ぶ（#1626）
-export type BurstOrigin = "set" | "uHand" | "hand" | "trash" | "revealed" // uHand＝【Uハンド】宣言（スロットに触れない）、hand＝手札からバーストエリア経由の直接発動
-// burstFinish フレームの経路。宣言の適用（uHand・trash はスロットに触れない）と直接発動（エリア経由で後始末する）と
+export type BurstOrigin = "set" | "uHand" | "hand" | "trash" | "revealed" | "tegamotoFaceDown" // uHand＝【Uハンド】宣言（スロットに触れない）、hand＝手札からバーストエリア経由の直接発動、tegamotoFaceDown＝裏向き手元からの宣言（BS49-023）
+// burstFinish フレームの経路。宣言の適用（uHand・trash・tegamotoFaceDown はスロットに触れない）と直接発動（エリア経由で後始末する）と
 // 手札のバースト効果の発揮（発動ではない）で後始末が違うので、経路ごとに出どころを持つ
 export type BurstFinishOrigin =
-    | { route: "declared"; origin: "set" | "uHand" | "hand" | "trash" }
+    | { route: "declared"; origin: "set" | "uHand" | "hand" | "trash" | "tegamotoFaceDown" }
     | { route: "direct"; origin: BurstOrigin }
     | { route: "handUse" }
 
@@ -108,7 +110,7 @@ export type DeclaredBurst = {
     pid: PlayerId
     cardId: string
     event: FieldEvent // 一致したバースト効果の event
-    origin: "set" | "uHand" | "hand" | "trash" // uHand＝【Uハンド】で手札から、hand＝条件無視の遅延発動で手札から（BS38-X06）、trash＝破棄されたセット中のバースト（BS28・BS34-054-3）。いずれも適用・後始末はスロットを見ない
+    origin: "set" | "uHand" | "hand" | "trash" | "tegamotoFaceDown" // uHand＝【Uハンド】で手札から、hand＝条件無視の遅延発動で手札から（BS38-X06）、trash＝破棄されたセット中のバースト（BS28・BS34-054-3）、tegamotoFaceDown＝裏向き手元から（BS49-023）。いずれも適用・後始末はスロットを見ない
     ignoreCondition?: true // 条件無視で宣言したバースト（BS38-X06。適用時に出来事の情報を読まない）
     cardOwnerPid?: PlayerId // 発動者（pid）とカードの持ち主が異なる場合の持ち主（BS34-054-3）。省略時は pid
     stayInTrash?: true // 発動したカードをトラッシュから移動させない（自己移動・thenPay・手札戻しを抑止。Q5714・Q5716・Q5717）
@@ -796,10 +798,11 @@ export interface PendingChoice {
         colorless?: true
     }
     revertTriggered?: {
-        // 「〜できる」の確認を断ったとき、triggered / fieldEvent の「ターンに1回」の消費を巻き戻す対象
+        // 「〜できる」の確認を断ったとき、triggered / fieldEvent の「ターンに1回」や「ゲームに1回：同名」の消費を巻き戻す対象
         // （revertActivated の誘発版。2026-09-16）
         instanceId: string
         effectId: string
+        oncePerGameName?: { pid: PlayerId; name: string }
     }
     revertActivated?: {
         // 起動能力（kind:"activated"）から出た選択を**やめた**ときに、「ターンに1回」の消費を

@@ -1,0 +1,360 @@
+[
+  {
+    "cardId": "BS49-023",
+    "name": "破壊魔龍バイラヴァー",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 7,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple",
+      "god"
+    ],
+    "family": [
+      "天渡",
+      "死竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "手元にある裏向きのこのカードがバースト条件を満たしたとき、このカードのバーストを発動できる。\nこの効果はターンに1回しか使えない。\n【バースト：相手による自分のスピリット破壊後】\n相手のフィールドのコア3個を相手のリザーブに置く。\nまたは、相手の創界神ネクサスのコア3個をボイドに置く。\nこの効果発揮後、このカードをコストを支払わずに召喚する。\nLv2･Lv3『このスピリットのアタック/ブロック時』\nターンに1回、疲労状態の相手のスピリット/アルティメット1体を破壊する。",
+    "effects": [
+      {
+        "id": "BS49-023-e1",
+        "kind": "burst",
+        "event": "ownSpiritDestroyed",
+        "byOpponentEffectOnly": true,
+        "allowFromTegamotoFaceDown": {
+          "oncePerTurnByName": true
+        },
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "chooseActionMode",
+              "modes": [
+                {
+                  "label": "相手のフィールドのコア3個を相手のリザーブに置く",
+                  "actions": [
+                    {
+                      "type": "removeCores",
+                      "side": "opponent",
+                      "from": [
+                        "field"
+                      ],
+                      "to": "reserve",
+                      "count": 3,
+                      "target": "spread"
+                    }
+                  ]
+                },
+                {
+                  "label": "相手の創界神ネクサスのコア3個をボイドに置く",
+                  "actions": [
+                    {
+                      "type": "takeGrandwalkerCores",
+                      "pick": {
+                        "side": "opponent"
+                      },
+                      "to": "void",
+                      "count": 3,
+                      "share": "spread"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "summon",
+              "from": "burst",
+              "pay": "free"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS49-023-e2a",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "oncePerTurn": "BS49-023-ab",
+          "then": {
+            "type": "destroy",
+            "count": 1,
+            "filter": {
+              "rested": true,
+              "kinds": [
+                "spirit",
+                "ultimate"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "id": "BS49-023-e2b",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "eventTarget": "ignore",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "oncePerTurn": "BS49-023-ab",
+          "then": {
+            "type": "destroy",
+            "count": 1,
+            "filter": {
+              "rested": true,
+              "kinds": [
+                "spirit",
+                "ultimate"
+              ]
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS49-026",
+    "name": "天騎士ナミテントウ",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 3,
+    "reduction": [
+      "green"
+    ],
+    "family": [
+      "殻人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\nボイドからコア1個を系統：「殻人」を持つ自分のスピリットに置く。\nその後、自分のデッキを上から4枚オープンできる。\nその中の神託条件に系統：「殻人」がある創界神ネクサスカード1枚を手札に加える。\n残ったカードはデッキの下に戻す。",
+    "effects": [
+      {
+        "id": "BS49-026-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "placeCores",
+              "from": "void",
+              "to": "spirit",
+              "count": 1,
+              "filter": {
+                "family": "殻人"
+              }
+            },
+            {
+              "type": "if",
+              "optional": true,
+              "then": {
+                "type": "sequence",
+                "keepScope": true,
+                "actions": [
+                  {
+                    "type": "revealOpen",
+                    "count": 4
+                  },
+                  {
+                    "type": "moveCards",
+                    "from": "revealed",
+                    "dest": "hand",
+                    "count": 1,
+                    "pick": {
+                      "cardType": "nexus",
+                      "nexusKind": "grandwalker",
+                      "oracleFamily": "殻人"
+                    }
+                  },
+                  {
+                    "type": "moveCards",
+                    "from": "revealed",
+                    "dest": "deckBottom",
+                    "count": "all"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS49-CP01",
+    "name": "月紫龍ストライク・ジークヴルム",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 6,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple",
+      "god"
+    ],
+    "family": [
+      "化神",
+      "光導",
+      "死竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 9000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 13000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "CP",
+    "limited": false,
+    "effect": "手元にある裏向きのこのカードは、自分の紫1色のスピリットが破壊されたとき、2コスト支払って召喚できる。\nそうしたとき、自分の手札1枚を裏向きで手元に置く。\nLv2･Lv3『このスピリットのアタック時』\nターンに1回、自分の手元にある裏向きのカード1枚を ゲームから除外することで、このスピリットは回復する。\nさらに、自分の紫の創界神ネクサスがある間、このスピリットはブロックされない。",
+    "effects": [
+      {
+        "id": "BS49-CP01-e1",
+        "kind": "freeSummonFromHand",
+        "event": "ownSpiritDestroyed",
+        "levels": null,
+        "pay": {
+          "fixed": 2
+        },
+        "cause": {
+          "destroyed": "any",
+          "vanished": "none"
+        },
+        "zones": [
+          "tegamotoFaceDown"
+        ],
+        "filter": {
+          "onlyColor": [
+            "purple"
+          ]
+        },
+        "then": {
+          "type": "moveCards",
+          "from": "hand",
+          "dest": "tegamotoFaceDown",
+          "count": 1
+        }
+      },
+      {
+        "id": "BS49-CP01-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "oncePerTurn": true,
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveCards",
+            "from": "tegamotoFaceDown",
+            "dest": "excluded",
+            "count": 1
+          },
+          "then": {
+            "type": "refresh",
+            "target": "self"
+          }
+        }
+      },
+      {
+        "id": "BS49-CP01-e3",
+        "kind": "constraint",
+        "levels": [
+          2,
+          3
+        ],
+        "condition": {
+          "grandwalkers": {
+            "side": "own",
+            "color": "purple"
+          }
+        },
+        "constraint": {
+          "type": "unblockableBy"
+        }
+      }
+    ]
+  }
+]

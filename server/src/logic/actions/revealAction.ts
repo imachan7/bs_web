@@ -11,6 +11,7 @@ import { cardSelfImmuneInZone } from "../../../../shared/rules/cardSelfImmunity"
 import { summonVoidToll } from "../../../../shared/rules/summonToll"
 import { suppressionContextFromEffect } from "../../../../shared/rules/summonSuppression"
 import { isImajinBrave } from "../../../../shared/rules/imajin"
+import { isSagaBrave } from "../../../../shared/rules/sagaBrave"
 import { cardHasAccel, isMagicCard, revealedAsEffect } from "../../../../shared/rules"
 import { askSurchargePay, canPayFreeSummonSurcharge, payFreeSummonSurchargeKeeping, payVoidToll, surchargeOwed } from "../summonSurcharge"
 import { askSummonCores, summonPayPlan } from "../summonCores"
@@ -136,6 +137,7 @@ export function matchesPick(id: string, pick: CardPick | undefined, costOverride
         }
     }
     if (pick.nexusKind !== undefined && (card.type !== "nexus" || card.nexusKind !== pick.nexusKind)) return false
+    if (pick.oracleFamily !== undefined && !(card.oracle?.targets ?? []).some((t) => ([] as string[]).concat(t.family ?? [], t.familyAll ?? []).includes(pick.oracleFamily!))) return false
     const baseFams = state !== undefined && pid !== undefined ? cardFamilies(state, pid, card) : card.family
     const fams = revAs !== undefined && !baseFams.includes(revAs.addFamily) ? [...baseFams, revAs.addFamily] : baseFams
     if (pick.family !== undefined) {
@@ -165,6 +167,7 @@ export function matchesPick(id: string, pick: CardPick | undefined, costOverride
     if (pick.hasWhileCombined === true && !card.effects.some((e) => "whileCombined" in e && e.whileCombined !== undefined)) return false
     if (pick.symbolless === true && card.symbol.length !== 0) return false
     if (pick.imajinOnly === true && !isImajinBrave(id)) return false
+    if (pick.sagaOnly === true && !isSagaBrave(id)) return false
     if (pick.hasTrigger !== undefined && !card.effects.some((e) => e.kind === "triggered" && e.trigger === pick.hasTrigger)) return false
     // 【スピリットソウル】は印刷文言で持つ（「【スピリットソウル】を持つ」と書いただけのカードは含めない）
     if (pick.hasSpiritSoul === true && !card.effect.includes("【スピリットソウル：")) return false

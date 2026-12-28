@@ -14,7 +14,7 @@ import { canPayFreeSummonSurcharge } from "../summonSurcharge"
 import { checkNexusDeplete } from "../removal"
 import { onDeckInsertAt, onDeckRemoveAt } from "../zones/deckFaceUp"
 import { excludeFromDeckCards } from "../zones/mill"
-import { moveDeckToTegamotoFaceDown, resolveExcludeTegamotoOrFaceDown } from "./tegamotoFaceDown"
+import { moveDeckToTegamotoFaceDown, resolveExcludeTegamotoFaceDownOnly, resolveExcludeTegamotoOrFaceDown } from "./tegamotoFaceDown"
 import { canPayMagicCost, payMagicCostThenResolve } from "../magic/payThenResolve"
 import { beginMagicUse } from "../magic/inUse"
 import { resolveMoveCardsDownToOrLess } from "./moveCardsDownTo"
@@ -1208,6 +1208,10 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
     // pendingZone が未設定のうちにゾーンを決め、pendingZone を付けて入り直す。両方空なら通常の
     // 対象なしログへ（pendingZone を from にして下へ進む）。対話＋両方ありはゾーンを先に聞く。
     // 片方だけならそのゾーン。非対話は from 優先・なければ alsoFrom
+    if (!isSummonMove(action) && action.from === "tegamotoFaceDown" && action.dest === "excluded") {
+        resolveExcludeTegamotoFaceDownOnly(state, owner, self, action, chosenOption, sourceName, recordMoved)
+        return
+    }
     if (!isSummonMove(action) && action.from === "tegamoto" && action.alsoFrom === "tegamotoFaceDown" && action.dest === "excluded") {
         resolveExcludeTegamotoOrFaceDown(state, owner, self, action, chosenOption, sourceName, moveCardCandidates(state, owner, { ...action, pendingZone: "tegamoto" }, ctx.targetInstanceId, ctx.sourceCardId ?? self?.cardId, self), recordMoved)
         return
@@ -1533,8 +1537,8 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
         }
         // N4（BS36-X03-2・Q5943〜Q5946・BS43-XX01）：dest:"excluded"＝指定領域のカードをゲームから除外（公開ゾーン excludedCards へ）
         if (action.dest === "excluded") {
-            if (effectiveFrom(action) === "tegamoto") {
-                const res = commitTegamotoDiscardOrExclude(state, zonePid, owner, "excluded", movedIds.map((cardId) => ({ cardId, faceDown: false })), sourceName, { srcColors: ctx.srcColors, srcType: ctx.srcType })
+            if (effectiveFrom(action) === "tegamoto" || effectiveFrom(action) === "tegamotoFaceDown") {
+                const res = commitTegamotoDiscardOrExclude(state, zonePid, owner, "excluded", movedIds.map((cardId) => ({ cardId, faceDown: effectiveFrom(action) === "tegamotoFaceDown" })), sourceName, { srcColors: ctx.srcColors, srcType: ctx.srcType })
                 recordMoved(state, res.committed)
                 if (res.committed.length > 0) log(state, `${player.name}は手元の「${res.committed.map((id) => getCard(id).name).join("、")}」をゲームから除外した。`)
                 return

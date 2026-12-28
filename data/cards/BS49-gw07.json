@@ -1,0 +1,347 @@
+[
+  {
+    "cardId": "BS49-027",
+    "name": "ブラックマッハジーX",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 3,
+    "reduction": [
+      "green"
+    ],
+    "family": [
+      "界渡",
+      "怪虫"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\nボイドからコア1個を自分のリザーブ/スピリット/緑の創界神ネクサスに置く。",
+    "effects": [
+      {
+        "id": "BS49-027-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "chooseActionMode",
+          "viableOnly": true,
+          "modes": [
+            {
+              "label": "自分のリザーブにコア1個を置く",
+              "actions": [
+                {
+                  "type": "placeCores",
+                  "from": "void",
+                  "to": "reserve",
+                  "count": 1
+                }
+              ]
+            },
+            {
+              "label": "自分のスピリット1体にコア1個を置く",
+              "actions": [
+                {
+                  "type": "placeCores",
+                  "from": "void",
+                  "to": "spirit",
+                  "count": 1
+                }
+              ]
+            },
+            {
+              "label": "自分の緑の創界神ネクサス1つにコア1個を置く",
+              "actions": [
+                {
+                  "type": "placeGrandwalkerCores",
+                  "pick": {
+                    "side": "own",
+                    "color": "green"
+                  },
+                  "from": "void",
+                  "count": 1,
+                  "share": "one"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS49-031",
+    "name": "跳騎士クルバッタ",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 4,
+    "reduction": [
+      "green",
+      "god"
+    ],
+    "family": [
+      "天渡",
+      "殻人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": true,
+    "rarity": "R",
+    "limited": false,
+    "effect": "フラッシュ『お互いのアタックステップ』\n手元にあるこのカードを召喚できる。\nそうしたとき、相手の創界神ネクサスのコア3個をボイドに置く。\nフラッシュ：\n【アクセル：コスト3(2)】\n(この効果は手札から使用できる)\n相手の創界神ネクサス2つを指定する。\n指定しなかった相手の創界神ネクサスすべてを好きな順番でデッキの下に戻す。\nこの効果発揮後、このカードはオープンして手元に置く。",
+    "effects": [
+      {
+        "id": "BS49-031-e1",
+        "kind": "flashSummonFromHand",
+        "from": "tegamoto",
+        "levels": null,
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "payment": "normal",
+        "then": {
+          "type": "takeGrandwalkerCores",
+          "pick": {
+            "side": "opponent"
+          },
+          "count": 3,
+          "to": "void",
+          "share": "spread"
+        }
+      },
+      {
+        "id": "BS49-031-e2",
+        "kind": "handActivated",
+        "timing": "flash",
+        "cost": {
+          "pay": 3,
+          "reduction": [
+            "green",
+            "green"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "keepAndReturnRest",
+              "side": "opponent",
+              "keep": 2,
+              "zones": [
+                "grandwalker"
+              ],
+              "to": "deckBottom"
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "redirectUsedMagic",
+              "to": "tegamoto"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS49-033",
+    "name": "英雄獣兄弟ディオスクーロイ",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 5,
+    "reduction": [
+      "green",
+      "green",
+      "god"
+    ],
+    "family": [
+      "勇傑",
+      "剣獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "手札にあるこのカードは、相手の効果を受けない。\nLv1･Lv2･Lv3\n自分の緑の創界神ネクサスがある間、相手は手元のカードを使えない。\nLv2･Lv3『このスピリットのアタック時』\n疲労状態の相手のスピリット/アルティメット1体を手元に置ける。\nそうしたとき、ボイドからコア2個を好きなように、このスピリットに置くか自分の緑1色の創界神ネクサス1つにコア+する。",
+    "effects": [
+      {
+        "id": "BS49-033-e1",
+        "kind": "cardSelfImmunity",
+        "zones": [
+          "hand"
+        ],
+        "from": "opponent"
+      },
+      {
+        "id": "BS49-033-e2",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "condition": {
+          "grandwalkers": {
+            "side": "own",
+            "color": "green"
+          }
+        },
+        "constraint": {
+          "type": "opponentCantUseTegamotoCards"
+        }
+      },
+      {
+        "id": "BS49-033-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "return",
+              "to": "tegamoto",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ],
+                "rested": true
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastMoved",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "chooseActionMode",
+                "viableOnly": true,
+                "modes": [
+                  {
+                    "label": "このスピリットにコア2個を置く",
+                    "actions": [
+                      {
+                        "type": "placeCores",
+                        "from": "void",
+                        "to": "spirit",
+                        "target": "self",
+                        "count": 2
+                      }
+                    ]
+                  },
+                  {
+                    "label": "このスピリットにコア1個と自分の緑1色の創界神ネクサス1つにコア1個を置く",
+                    "actions": [
+                      {
+                        "type": "placeCores",
+                        "from": "void",
+                        "to": "spirit",
+                        "target": "self",
+                        "count": 1
+                      },
+                      {
+                        "type": "placeGrandwalkerCores",
+                        "pick": {
+                          "side": "own",
+                          "onlyColor": [
+                            "green"
+                          ]
+                        },
+                        "from": "void",
+                        "count": 1,
+                        "share": "one"
+                      }
+                    ]
+                  },
+                  {
+                    "label": "自分の緑1色の創界神ネクサス1つにコア2個を置く",
+                    "actions": [
+                      {
+                        "type": "placeGrandwalkerCores",
+                        "pick": {
+                          "side": "own",
+                          "onlyColor": [
+                            "green"
+                          ]
+                        },
+                        "from": "void",
+                        "count": 2,
+                        "share": "one"
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+]
