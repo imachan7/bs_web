@@ -25,6 +25,7 @@ import { startOpenBothSummonAfter } from "./openBothSummon"
 import { withKeywordResolvedRecord } from "../keywords/keywordResolved"
 import { isDeckIndexFaceUp, onDeckInsertAt, onDeckRemoveAt, onDeckRemoveTop } from "../zones/deckFaceUp"
 import { pushDeckBottomWithTegamotoOffer } from "../zones/deckBottomToTegamoto"
+import { placeDetachedMagicOnField } from "../zones/fieldMagic"
 import { offerMilledSourceToHand } from "../zones/mill"
 import { notifyCardsPutToTrashByEffect } from "../zones/putToTrash"
 import { countEffectCounter, emitEvent, payAutoPlan, payCost, payCostWithSoul, fireSummonSequence, countSummonThisTurn, fireSummonTrigger, notifyHandGained, requestChoice, resolveTensho } from "../EffectModules"
@@ -332,6 +333,9 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
         case "tegamoto":
             player.tegamoto.push(cardId)
             log(state, `${player.name}は${sourceName}の効果で、${card.name}を手元に置いた。`)
+            return
+        case "fieldMagic":
+            placeDetachedMagicOnField(state, owner, cardId)
             return
         case "placeNexus": {
             if (card.type !== "nexus") {
