@@ -318,6 +318,7 @@ const NON_CONTINUOUS_KINDS: ReadonlySet<string> = new Set([
     "extraStepAfterAttackStep",
     "activated",
     "handActivated",
+    "handSwapOnEvent",
     "triggerCounterSummon",
     "magic",
 ])
