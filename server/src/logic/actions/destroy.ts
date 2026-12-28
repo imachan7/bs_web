@@ -1421,11 +1421,13 @@ const destroySelfHandler = (ctx: ActionCtx, action: Extract<EffectAction, { type
         }
         // fieldEvent で相手側のスピリットがイベント対象のとき、self の持ち主は実行者（owner）と異なる
         const selfPid = findSpiritAny(state, self.instanceId)?.pid ?? owner
-        if (selfPid !== owner && isResisted(state, selfPid, self, attemptOf(ctx, "destroy", "area"))) {
+        const extraAttempt = pierceExtraAttempt(action.pierce)
+        if (selfPid !== owner && isResisted(state, selfPid, self, attemptOf(ctx, "destroy", "area", extraAttempt))) {
             log(state, `${getCard(self.cardId).name}は${sourceName}の効果を受けないため破壊されなかった。`)
             return
         }
-        destroySpirit(state, selfPid, self.instanceId, "destroy", selfPid !== owner ? destroyContext : undefined, { allowSuspend: true })
+        const dCtx = action.pierce !== undefined && destroyContext.pierce !== action.pierce ? { ...destroyContext, pierce: action.pierce } : destroyContext
+        destroySpirit(state, selfPid, self.instanceId, "destroy", selfPid !== owner ? dCtx : undefined, { allowSuspend: true })
         return
 }
 

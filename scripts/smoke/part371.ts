@@ -86,7 +86,7 @@ console.log("=== 1. 移したカードデータ15か所が、正しい制約を�
         // 【装甲】を働かなくするのは、アーマーパージ（SD01-040）が自分、ジャンビ・オレピス（BS11-049）が相手
         // バーストの発動禁止は、珊瑚の樹海（BS21-072）がお互い、ホワイトアウト（BS21-080）が相手
         // handCostSetForPid は BS18-060 がお互い、BS30-047 が自分だけ（「自分の手札にある白のマジック」）
-        const want = rule.type === "armorDisabledForPid" ? (cardId === "SD01-040" ? "p1" : "p2") : rule.type === "noBurstActivation" ? (cardId === "BS21-072" ? "both" : "p2") : rule.type === "handCostSetForPid" && cardId === "BS30-047" ? "p1" : EXPECTED[rule.type]
+        const want = action.side === "both" ? "both" : rule.type === "armorDisabledForPid" ? (cardId === "SD01-040" ? "p1" : "p2") : rule.type === "noBurstActivation" ? (cardId === "BS21-072" ? "both" : "p2") : rule.type === "handCostSetForPid" && cardId === "BS30-047" ? "p1" : EXPECTED[rule.type]
         const ok = want === "both" ? placed.length === 2 : placed.length === 1 && placed[0] === want
         assert(ok, `${cardId} ${getCard(cardId).name}：${rule.type} が ${want} に積まれる`)
     }

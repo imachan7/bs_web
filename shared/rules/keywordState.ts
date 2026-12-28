@@ -547,9 +547,11 @@ function countFlashSummonCounter(
 ): number | null {
     switch (counter.side) {
         case "own":
+        case "opponent":
         case "any": {
             const filter = counter.spirits
-            const owners: PlayerId[] = counter.side === "own" ? [pid] : [pid, pid === "p1" ? "p2" : "p1"]
+            const opp: PlayerId = pid === "p1" ? "p2" : "p1"
+            const owners: PlayerId[] = counter.side === "own" ? [pid] : counter.side === "opponent" ? [opp] : [pid, opp]
             return owners.reduce(
                 (n, owner) => n + countSpiritsWeighted(board, pid, owner, (s) => matchesTarget(board, owner, s, filter), undefined, filter),
                 0,

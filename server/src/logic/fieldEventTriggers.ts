@@ -998,7 +998,7 @@ export function fireFieldEventTriggers(
             // このカード自身の無償使用（paidCost:false）からは連鎖しない
             if (effect.paidCostOnly && eventInfo?.paidCost !== true) continue
             if (effect.freeSummonOnly && eventInfo?.paidCost !== false) continue
-            if (effect.byEffectOnly && eventInfo?.byEffect !== true) continue
+            if (effect.byEffectOnly && (event === "anySpiritRefreshed" ? eventInfo?.refreshSourceType === undefined : eventInfo?.byEffect !== true)) continue
             if (effect.hitCardPick && !eventInfo?.uTriggerHitCardIds?.some((id) => matchesPick(id, effect.hitCardPick!))) continue
             if (effect.placedPick && !(eventInfo?.uTriggerPlacedCardIds ?? eventInfo?.oraclePlacedCardIds)?.some((id) => matchesPick(id, effect.placedPick!, undefined, undefined, state, pid))) continue
             if (effect.magicPick && !(eventInfo?.magicCardId && matchesPick(eventInfo.magicCardId, effect.magicPick))) continue
