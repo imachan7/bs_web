@@ -477,7 +477,7 @@ export function boardAfterPreludeDestroy(board: Board, pid: PlayerId, destroyIds
 export type SummonCostWithPreludeOpts = {
     exReductionSymbols?: Color[]
     fromHand?: boolean
-    origin?: "deck" | "trash" | "tegamoto"
+    origin?: "deck" | "trash" | "tegamoto" | "tegamotoFaceDown"
     costOverride?: number
     millDeckCount?: number
     preventedKeys?: ReadonlySet<string>

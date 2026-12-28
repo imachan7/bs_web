@@ -43,6 +43,8 @@ export interface BoardPlayer {
     hand: string[] | null
     handCount?: number // 手札の枚数（内容は隠匿されても枚数は公開情報。GameView.PlayerViewは常に持つ。サーバーのPlayerStateは持たないため未指定=hand.lengthから求める（handSizeOfを使うこと。BS08ブラックウガルルムLv2）
     tegamoto: string[]
+    tegamotoFaceDown: string[] | null // 裏向きの手元。相手は GameView で null（hand と同じ扱い）
+    tegamotoFaceDownCount?: number // 裏向きの手元の枚数（公開情報。tegamotoFaceDownCountOf を使う）
     // combinedBraves は合体中のブレイヴの実体置き場（docs/design/BRAVE.md §2.3）。
     // **spirits/nexuses と違いフィールド走査の対象ではない**。効果発生源としてだけ読む（effectSources）
     field: { spirits: CardInstance[]; ultimates: CardInstance[]; nexuses: CardInstance[]; grandwalkers: CardInstance[]; combinedBraves: CardInstance[]; magics: CardInstance[] }
@@ -124,6 +126,11 @@ export interface EffectSourceContext {
 // デッキの枚数。クライアント（PlayerView）は deckCount、サーバー（PlayerState）は deck 配列から求める
 export function deckCountOf(player: BoardPlayer): number {
     return player.deckCount ?? (player as { deck?: string[] }).deck?.length ?? 0
+}
+
+// 裏向きの手元の枚数。クライアント（PlayerView）は tegamotoFaceDownCount、サーバー（PlayerState）は配列長から求める
+export function tegamotoFaceDownCountOf(player: BoardPlayer): number {
+    return player.tegamotoFaceDownCount ?? player.tegamotoFaceDown?.length ?? 0
 }
 
 // コンパイル時の保証: GameState / GameView がどちらも Board を満たしていること。

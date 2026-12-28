@@ -26,6 +26,11 @@ export type AuraCounter =
     | { ownCost: number } // 自分フィールドの指定コストのスピリット数（発生源自身も含む。instHasCostで判定＝付与コストも考慮。BS06細剣の猫騎士ケット・シー）
     | "ownHand" // 自分の手札枚数（BS10-049妖精神官アンドロメダ：「自分の手札1枚につき、このスピリットをBP+1000する」）
     | "opponentHand" // 相手の手札枚数
+    | "ownHandPlusTegamoto" // 自分の手札と手元のカードの合計枚数（EffectCounter と共用。F49-17・BS49-041/047）
+    | "opponentHandPlusTegamoto" // 相手の手札と手元のカードの合計枚数（同上）
+    | "opponentTegamoto" // 相手の手元にあるカードの枚数（EffectCounter と共用。F49-17・BS49-075）
+    | { minus: [AuraCounter, AuraCounter] } // 2つのカウンタの差（a - b。負になりうる。EffectCounter と同形。F49-17）
+    | "ownTegamotoFaceDown" // 自分の手元にある裏向きのカードの枚数（BS48-026）
     | "opponentSpirits" // 相手フィールドのスピリット数（BS14-080神代の森Lv1：「相手のスピリット1体につき」）
     | { ownColor: Color } // 自分フィールドの指定色スピリット数（発生源自身も含む。AuraCounter版＝継続オーラ用。EffectCounterの同名軸と同じ判定。BS14-041バスター・フェンリルキャノン：「自分の白のスピリット1体につき」）
     | "opponentFieldColors" // AuraCounter版＝継続オーラ用。EffectCounterの同名軸と同じ判定（shared/rules.opponentFieldColorCount。BS15共通器）
@@ -49,7 +54,7 @@ export type AuraCounter =
     | { opponentSpirits: TargetFilter } // 絞り込みに合う相手の個体数（filter.kinds でアルティメットも数えられる。EffectCounter の同名軸と同じ形。BSC22-135-1）
     | { ownNexusColor: Color } // 自分フィールドの指定色ネクサス数（EffectCounterの同名軸と同じ判定）
     | { ownKeyword: Keyword | Keyword[] } // 自分フィールドで指定キーワードを持つスピリット数（EffectCounterの同名軸と同じ判定）
-    | { ownFieldMagics: { typeTag?: string } } // 自分フィールドに残っているマジック（field.magics）で条件に合う枚数（BSC23-048-2）
+    | { ownFieldMagics: CardPick } // 自分フィールドに残っているマジック（field.magics）で pick に合う枚数（EffectCounter の同名軸と同じ判定。BSC23-048-2・F48-11 BS48-093）
     | { ownTegamotoCards: CardPick } // 自分の手元で pick に合うカードの枚数（EffectCounterの同名軸と同じ判定。BS37-065）
     | { ownTrashCards: CardPick; per?: number } // 自分のトラッシュで pick に合うカードの枚数（per 指定時は N 枚につき1＝切り捨て。EffectCounter の同名軸と共有判定。BS51-022）
     | { ownDistinctNameSpirits: TargetFilter } // 絞り込みに合う自分のスピリットの異なるカード名数（EffectCounterの同名軸と同じ判定。CB08-049）

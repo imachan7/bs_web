@@ -447,7 +447,7 @@ export type EffectDefTrigger =
           placedMagicPick?: CardPick // ownFieldMagicPlaced 限定。置かれたマジックカードが pick に合うときだけ発揮（【歌】は typeTag:"歌"。F47-41）
           stackedPick?: CardPick // ownKourinStacking／ownKourinStacked 限定。《煌臨》で重ねる／重ねたカードの絞り込み（色・系統・コスト。eventInfo.kourinCardId で判定。BS40-018-2・030-2・061-2。#1914）
           kourinKind?: "god" // ownKourinStacking／ownKourinStacked 限定。《神煌臨》のときだけ発火（C-15・BSC33-040。Q12283）
-          byEffectOnly?: true // anyBraveSummoned 限定。効果によって召喚されたときだけ発火（手札からの通常召喚は除く。eventInfo.byEffect で判定。F7・BS39-RV002）
+          byEffectOnly?: true // anyBraveSummoned 限定（効果による召喚のみ：eventInfo.byEffect。F7・BS39-RV002）／anySpiritRefreshed 限定（効果による回復のみ：refreshSourceType 未指定のリフレッシュステップを除く。F49-2）
           magicFreeUseMaxPerTurn?: number // ownMagicUsed 限定。発生源が実際に無償使用を行った回数（CardInstance.magicFreeUseCount）がこの値未満のときのみ
           // 確認で「使わない」を選んだ・候補が無く不発だったときは消費しない（2026-09-07確認）
           familyFilter?: FamilyFilter // ownTensho 限定（主体が場に居ないので eventInfo.families で判定）。ほかのイベントは subjectFilter.family

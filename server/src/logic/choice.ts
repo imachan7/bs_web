@@ -1186,6 +1186,7 @@ function resolveChoiceInner(
                 continuation.useSoulCoreOnly,
                 continuation.timing,
                 magicEntries,
+                continuation.fromTegamotoFaceDown,
             )
             if (error) return error
         } else if (continuation.kind === "effectUse") {
@@ -1241,6 +1242,8 @@ function resolveChoiceInner(
             info.paySoulCoreFromReserve, // リザーブの[ソウルコア]支払いも同じく引き継ぐ
             undefined,
             info.timing,
+            undefined,
+            info.fromTegamotoFaceDown,
         )
         if (error) return error
         if (state.winner) return null
@@ -1260,7 +1263,7 @@ function resolveChoiceInner(
             type: "summon",
             handIndex: info.handIndex,
             braveFreeChoice: index === 0,
-            ...(info.fromTegamoto ? { fromTegamoto: true as const } : {}),
+            ...(info.fromTegamotoFaceDown ? { fromTegamotoFaceDown: true as const } : info.fromTegamoto ? { fromTegamoto: true as const } : {}),
             ...(info.level !== undefined ? { level: info.level } : {}),
             ...(info.paySources !== undefined ? { paySources: info.paySources } : {}),
             ...(info.braveTargetInstanceId !== undefined ? { braveTargetInstanceId: info.braveTargetInstanceId } : {}),
@@ -1269,7 +1272,7 @@ function resolveChoiceInner(
         const error =
             viaCore !== undefined
                 ? viaCore
-                : info.fromTegamoto
+                : info.fromTegamoto || info.fromTegamotoFaceDown
                   ? doSummonFromTegamoto(state, pending.pid, summon)
                   : doSummon(state, pending.pid, info.handIndex, info.paySources, info.level, undefined, undefined, info.braveTargetInstanceId)
         if (error) return error
@@ -1283,11 +1286,11 @@ function resolveChoiceInner(
         if (index < 0) return "選択できない候補です"
         const info = pending.sokuFreeChoice
         state.pendingChoice = null
-        const error = info.fromTegamoto
+        const error = info.fromTegamoto || info.fromTegamotoFaceDown
             ? doSummonFromTegamoto(state, pending.pid, {
                   type: "summon",
                   handIndex: info.handIndex,
-                  fromTegamoto: true,
+                  ...(info.fromTegamotoFaceDown ? { fromTegamotoFaceDown: true as const } : { fromTegamoto: true as const }),
                   ...(info.level !== undefined ? { level: info.level } : {}),
                   ...(info.cores !== undefined ? { cores: info.cores } : {}),
                   ...(info.paySources !== undefined ? { paySources: info.paySources } : {}),

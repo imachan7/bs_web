@@ -207,13 +207,13 @@ export interface UiState extends ChoiceFilterUi {
     directedAttack: { attackerInstanceId: string; filter: DirectAttackFilter } | null
     // 《継召》(kind:"exTrashReduction") と、召喚の追加コスト除外(kind:"summonExtraExclude"：CB06-041)で共用するトラッシュ除外カード選択モード
     exReductionSelect:
-        | { kind: "exReduction"; handIndex: number; fromTegamoto?: true; cardId: string; targetInstanceId?: string; phase: "ask" | "select"; groups: ExReductionGroup[] }
-        | { kind: "extraExclude"; handIndex: number; fromTegamoto?: true; cardId: string; requiredCount: number; groups: ExReductionGroup[]; resume: (picked: number[]) => void }
+        | { kind: "exReduction"; handIndex: number; fromTegamoto?: true; fromTegamotoFaceDown?: true; cardId: string; targetInstanceId?: string; phase: "ask" | "select"; groups: ExReductionGroup[] }
+        | { kind: "extraExclude"; handIndex: number; fromTegamoto?: true; fromTegamotoFaceDown?: true; cardId: string; requiredCount: number; groups: ExReductionGroup[]; resume: (picked: number[]) => void }
         | null
     // 《ソウルマジック》（kind:"soulCoreOnlyCast"）の選択モード:「自分の◯シンボルがあれば[ソウルコア]だけで使用できる」
     // 召喚の追加コスト（summonExtraDiscard）で破棄する手札を選ぶ段。選び終えると resume で支払いへ進む
-    extraDiscardPick: { handIndex: number; fromTegamoto?: true; cardId: string; eligible: number[]; count: number; picked: number[]; optional?: true; resume: (picked: number[]) => void } | null
-    soulCoreOnlySelect: { handIndex: number; fromTegamoto?: true; cardId: string; targetInstanceId?: string } | null
+    extraDiscardPick: { handIndex: number; fromTegamoto?: true; fromTegamotoFaceDown?: true; cardId: string; eligible: number[]; count: number; picked: number[]; optional?: true; resume: (picked: number[]) => void } | null
+    soulCoreOnlySelect: { handIndex: number; fromTegamoto?: true; fromTegamotoFaceDown?: true; cardId: string; targetInstanceId?: string } | null
     // 起動能力が複数発動可能な合体スピリットで「起動」を押したときの選択モード（#772）。
     // 対象はホストの instanceId。候補は表示のたびに activatableAbilities で引き直す
     abilitySelect: { hostInstanceId: string } | null
@@ -225,6 +225,8 @@ export interface UiState extends ChoiceFilterUi {
         inFlash: boolean
         summonable?: true
         fromTegamoto?: true
+        fromTegamotoFaceDown?: true
+        denial?: string
         options?: HandUsageOption[]
     } | null
     magicTiming: "main" | "flash" | null
@@ -236,7 +238,7 @@ export interface UiState extends ChoiceFilterUi {
     // ブレイヴの召喚方法を選択中。ブレイヴは「スピリット状態で単体召喚」と
     // 「合体した状態で召喚（ダイレクトブレイヴ）」のどちらかを毎回選ぶ（2026-08-28 ユーザー指示）。
     // candidateIds は合体先に選べる自分のスピリット（空でも単体召喚の選択肢は出す）
-    braveSummonSelect: { handIndex: number; cardId: string; candidateIds: string[]; mode?: import("../../shared/rules/summonModes").SummonMode; fromTegamoto?: true } | null
+    braveSummonSelect: { handIndex: number; cardId: string; candidateIds: string[]; mode?: import("../../shared/rules/summonModes").SummonMode; fromTegamoto?: true; fromTegamotoFaceDown?: true } | null
     // 代替召喚（kind:"altSummonFromHand"）の方法を選択中。通常召喚と、
     // 支払いに使えるネクサスごとの選択肢を出す（BS10-058 水星神龍メルクリウス・サーペント）
     altSummonSelect: { handIndex: number; cardId: string; candidateNexusIds: string[] } | null
@@ -1169,7 +1171,9 @@ export function render(view: GameView, ui: UiState): void {
     } else if (ui.magicConfirm) {
         const card = master(ui.magicConfirm.cardId)
         const usageOptions = ui.magicConfirm.options
-        const cost = effectiveCost(view, view.you, card, false, [], false, !ui.magicConfirm.fromTegamoto, false, undefined, undefined, true)
+        const isMagic = card.type === "magic"
+        const costOrigin = ui.magicConfirm.fromTegamotoFaceDown ? "tegamotoFaceDown" : ui.magicConfirm.fromTegamoto ? "tegamoto" : undefined
+        const cost = effectiveCost(view, view.you, card, false, [], false, !(isMagic && costOrigin !== undefined), false, costOrigin, undefined, isMagic)
         const head = document.createElement("div")
         head.className = "magic-confirm-head"
         const title = document.createElement("div")
@@ -1205,6 +1209,12 @@ export function render(view: GameView, ui: UiState): void {
             cancel.dataset.magicConfirm = "cancel"
             cancel.dataset.btnRole = "ghost"
             cancel.textContent = tr`やめる`
+            choiceOptionsEl.appendChild(cancel)
+        } else if (ui.magicConfirm.fromTegamotoFaceDown) {
+            const cancel = document.createElement("button")
+            cancel.dataset.magicConfirm = "cancel"
+            cancel.dataset.btnRole = "ghost"
+            cancel.textContent = tr`閉じる`
             choiceOptionsEl.appendChild(cancel)
         } else if (ui.magicConfirm.summonable) {
             const summon = document.createElement("button")
@@ -1547,13 +1557,18 @@ export function render(view: GameView, ui: UiState): void {
         $("targeting-info").textContent = tr`[ソウルコア]交換：交換相手の自分のスピリット/ネクサスを選んでください（通常コア1個以上が必要）`
     } else if (ui.magicConfirm) {
         const card = master(ui.magicConfirm.cardId)
-        const cost = effectiveCost(view, view.you, card)
+        const costOrigin = ui.magicConfirm.fromTegamotoFaceDown ? "tegamotoFaceDown" : ui.magicConfirm.fromTegamoto ? "tegamoto" : undefined
+        const cost = effectiveCost(view, view.you, card, false, [], false, !(card.type === "magic" && costOrigin !== undefined), false, costOrigin, undefined, card.type === "magic")
         const usageOptions = ui.magicConfirm.options
         $("targeting-info").textContent = usageOptions && usageOptions.length >= 2
             ? tr`${cardName(card)}：${usageOptions.map((o) => o.label).join("／")}から選んでください`
-            : ui.magicConfirm.choosable
-                ? tr`${cardName(card)}（コスト${cost}）：メイン効果とフラッシュ効果のどちらを使うか選んでください`
-                : tr`${cardName(card)}（コスト${cost}）を使いますか？`
+            : ui.magicConfirm.fromTegamotoFaceDown && (!usageOptions || usageOptions.length === 0)
+                ? ui.magicConfirm.denial
+                    ? tr`${cardName(card)}（コスト${cost}）：${trMessage(ui.magicConfirm.denial)}`
+                    : tr`${cardName(card)}（コスト${cost}）：今は使えません`
+                : ui.magicConfirm.choosable
+                    ? tr`${cardName(card)}（コスト${cost}）：メイン効果とフラッシュ効果のどちらを使うか選んでください`
+                    : tr`${cardName(card)}（コスト${cost}）を使いますか？`
     } else if (ui.abilitySelect) {
         $("targeting-info").textContent = tr`起動：使う効果を選んでください`
     } else if (ui.soulCoreOnlySelect) {
@@ -1644,8 +1659,8 @@ export function render(view: GameView, ui: UiState): void {
     renderCardDock(view, ui)
 
     // 手元ボタン
-    const myTegamotoCount = view.players[you].tegamoto?.length ?? 0
-    const oppTegamotoCount = view.players[opp].tegamoto?.length ?? 0
+    const myTegamotoCount = (view.players[you].tegamoto?.length ?? 0) + (view.players[you].tegamotoFaceDownCount ?? 0)
+    const oppTegamotoCount = (view.players[opp].tegamoto?.length ?? 0) + (view.players[opp].tegamotoFaceDownCount ?? 0)
     $("btn-my-tegamoto").textContent = tr`手元(${myTegamotoCount})`
     show("btn-my-tegamoto", myTegamotoCount > 0)
     $("btn-opp-tegamoto").textContent = tr`${sideWord(false, "")}の手元(${oppTegamotoCount})`

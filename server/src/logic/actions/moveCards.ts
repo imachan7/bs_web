@@ -13,6 +13,7 @@ import { flushSummonBatch, startSummonBatch } from "../summon"
 import { canPayFreeSummonSurcharge } from "../summonSurcharge"
 import { checkNexusDeplete } from "../removal"
 import { onDeckInsertAt, onDeckRemoveAt } from "../zones/deckFaceUp"
+import { moveDeckToTegamotoFaceDown } from "./tegamotoFaceDown"
 import { canPayMagicCost, payMagicCostThenResolve } from "../magic/payThenResolve"
 import { beginMagicUse } from "../magic/inUse"
 import { resolveMoveCardsDownToOrLess } from "./moveCardsDownTo"
@@ -509,7 +510,7 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
         action = { ...action, directCombineAllowedHosts: battlers(state.players[owner]).map((b) => b.instanceId) }
     }
     const dest = action.dest
-    if (dest === "exMark" || dest === "fieldMagic") return
+    if (dest === "exMark" || dest === "fieldMagic" || dest === "tegamotoFaceDown") return
     if (action.pick === undefined && action.count === "all" && !(dest === "hand" && zone.declaredSummons !== undefined && zone.declaredSummons.length > 0)) {
         if (dest !== "deckTop" && dest !== "deckBottom" && dest !== "deckTopOrBottom" && dest !== "trash" && dest !== "hand" && dest !== "excluded") return
         // §4.2 E：キーワードの「残りを破棄」は、継続効果があれば pick に合うカードだけ行き先を置き換える
@@ -823,7 +824,8 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
         return
     }
     if (dest === "tegamoto" && "fillTo" in action && action.fillTo !== undefined) {
-        const room = Math.max(0, action.fillTo - state.players[owner].tegamoto.length)
+        // 手元の枚数上限は裏向きも合わせて数える（Q650）
+        const room = Math.max(0, action.fillTo - (state.players[owner].tegamoto.length + state.players[owner].tegamotoFaceDown.length))
         if (room <= 0) {
             recordMoved(state, action.done ?? [])
             return
@@ -1390,6 +1392,7 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
         log(state, `${player.name}はデッキの上から${movedIds.length}枚（${names}）をゲームから除外した。`)
         return
     }
+    if (!isSummonMove(action) && action.from === "deck" && action.dest === "tegamotoFaceDown") return moveDeckToTegamotoFaceDown(state, zonePid, action.count, sourceName, recordMoved)
     // random 指定（手札→デッキ下。BS42-X04-2）：内容を見ないで無作為に選びデッキの下へ戻す（自己耐性カードは公開して手札に残す）
     if (!isSummonMove(action) && action.random === true && action.from === "hand" && action.dest === "deckBottom") {
         const count = typeof action.count === "number" ? action.count : player.hand.length
@@ -1509,18 +1512,10 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
             return
         }
         // N4（BS36-X03-2・Q5943〜Q5946・BS43-XX01）：dest:"excluded"＝指定領域のカードをゲームから除外（公開ゾーン excludedCards へ）
-        if (action.dest === "excluded") {
-            player.excludedCards.push(...movedIds)
-            log(state, `${player.name}は${zoneLabel(effectiveFrom(action))}の${names}をゲームから除外した。`)
-            return
-        }
-        // F8①（BS29-062-1）：dest:"tegamoto"＝手元に置く。手元は手札ではないので、手札行きの
-        // handGainDenial 判定より前に分岐する（Q22579）。型にだけあってハンドラに無かった分岐
-        if (action.dest === "tegamoto") {
-            player.tegamoto.push(...movedIds)
-            log(state, `${player.name}は${names}を手元に置いた。`)
-            return
-        }
+        if (action.dest === "excluded") { player.excludedCards.push(...movedIds); log(state, `${player.name}は${zoneLabel(effectiveFrom(action))}の${names}をゲームから除外した。`); return }
+        // F8①（BS29-062-1）：dest:"tegamoto"＝手元に置く（handGainDenial 判定より前に分岐。Q22579）
+        if (action.dest === "tegamoto") { player.tegamoto.push(...movedIds); log(state, `${player.name}は${names}を手元に置いた。`); return }
+        if (action.dest === "tegamotoFaceDown") { player.tegamotoFaceDown.push(...movedIds); log(state, `${player.name}は手札${movedIds.length}枚を裏向きで手元に置いた。`); return }
         // F40（BSC23-018-2・BSC23-022-2）：dest:"fieldMagic"＝オープンしてフィールドに置く（Q11811・Q11815）
         if (action.dest === "fieldMagic") {
             for (const id of movedIds) player.field.magics.push(createInstance(id, state.turn, 0))

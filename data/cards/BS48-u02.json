@@ -263,6 +263,7 @@
         "optional": false,
         "action": {
           "type": "placeCores",
+          "spread": true,
           "from": "void",
           "to": "spirit",
           "target": "one",

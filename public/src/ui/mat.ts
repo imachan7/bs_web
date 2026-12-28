@@ -171,7 +171,7 @@ export function renderMat(view: GameView, ui: UiState, pid: PlayerId, isSelf: bo
     }
 
     // 手元は PC では出さない（CSS）。スマホだけ、カードがあるときの欄。無いときは空にして場所も取らない
-    const n = p.tegamoto?.length ?? 0
+    const n = (p.tegamoto?.length ?? 0) + (p.tegamotoFaceDownCount ?? 0)
     const tegamoto = slotOf("tegamoto", side, tr`手元`, String(n))
     if (tegamoto && n === 0) {
         tegamoto.className = ""

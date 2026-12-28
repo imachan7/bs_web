@@ -22,7 +22,7 @@ import { emitEvent } from "./EffectModules"
 import { reverseHit } from "./uTriggerHitReversal"
 import { counterCandidates, counterCardOf, counterUsesHitCard, guardsHit } from "./uTriggerCounter"
 import { isOnceUsed, markOnceUsed } from "./oncePerTurn"
-import { removePendingHostUTrigger } from "./actions/pay"
+import { removePendingHostUTrigger } from "./actions/pendingHostUTrigger"
 import { tryOfferMillInterruptForAction } from "./millInterrupt"
 
 type UTriggerAction = Extract<EffectAction, { type: "uTrigger" }>
