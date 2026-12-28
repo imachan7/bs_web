@@ -24,7 +24,6 @@ import {
     runTurnStart,
     spiritHasKeyword,
     takeLifeAndResolve,
-    answerCoreLevel,
 } from "./helpers"
 import type { CardInstance, GameAction, GameState, PlayerId } from "./helpers"
 import { CARD_DB } from "../../server/src/logic/GameState"
