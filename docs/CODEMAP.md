@@ -4185,6 +4185,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `EffectDefMagic`（型）
 
+## server/src/types/effectDefMilled.ts
+
+- `EffectDefMilled`（型）
+
 ## server/src/types/effectDefOpenedBy.ts
 
 - `RevealedExtraToHandSlot`（型）：オープンした時点で有効だった openedExtraToHand の控え（revealedCards に載せて運ぶ）
