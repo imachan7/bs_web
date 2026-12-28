@@ -135,6 +135,7 @@ export type EffectDefContinuous =
           phase?: Phase
           destroyFamily: string
           excludeOwnTegamotoFaceDown?: never
+          pay?: never
       }
     | {
           id: string
@@ -143,6 +144,17 @@ export type EffectDefContinuous =
           phase?: Phase
           excludeOwnTegamotoFaceDown: number
           destroyFamily?: never
+          pay?: never
+      }
+    | {
+          id: string
+          kind: "burstActivationNegate" // FW1-24（SD51-X03）：手札にあるこのカードは、相手がバーストの発動を宣言するとき、固定コストを支払ってただちに召喚できる。そうしたとき、その宣言されたバースト1つを破棄し（破棄できないバーストでも召喚と then は解決する。Q17115）、then をこのスピリットを発生源として解決する。宣言されたバースト以外は破棄できない（Q17118）。levels は常に null（手札のカードに Lv は無い）
+          levels: null
+          phase?: Phase
+          pay: { fixed: number }
+          then: EffectAction
+          destroyFamily?: never
+          excludeOwnTegamotoFaceDown?: never
       }
     | {
           id: string
@@ -576,6 +588,7 @@ export type EffectDefContinuous =
           whileKourin?: true
           target: "ownAll" | "self"
           alsoOutsideField?: true // target:"self" 専用：手札・トラッシュ・デッキ等、場の外のカード状態でも系統を得る（BS38-RV011 イグア・バギー）
+          oracleAsSpirit?: true // FW1-7（BS48-069）：この系統を持つスピリットを対象とする《神託》の判定でだけ、このカード／個体をスピリットとしても扱う（配置時のデッキ3枚・召喚時の両方。Q19561）。《神託》以外の「スピリット」の判定は変えない。読み手は grandwalker/oracle.ts の oraclePickFor
           family?: string
           familyFromChoice?: true // 発生源インスタンスのlentChoiceFamily（貸与時に選んだ系統）
           familiesFromOwnField?: true // 持ち主のフィールドのスピリットが（カード静的に）持つ系統すべてを動的に付与
@@ -1255,6 +1268,7 @@ export type EffectDefContinuous =
           amountPer: number
           counter: EffectCounter
           amount?: never
+          costListRewrite?: never
       }
     | {
           id: string
@@ -1269,6 +1283,22 @@ export type EffectDefContinuous =
           amount: number
           amountPer?: never
           counter?: never
+          costListRewrite?: never
+      }
+    | {
+          id: string
+          kind: "deckMillBonus" // FW1-8（BS48-071）：sourceFilter のカード名の効果に書かれたコスト一覧 from を to に変更する継続効果。破棄枚数の加算ではないので amount は持たない（判別共用体で加算版と混ぜられない）。読み手は logic/deckMillBonus.ts の rewrittenLastCostIn（if の cond.last／lastAll の costIn 判定）
+          levels: number[] | null
+          sourceFilter: { cardName: string }
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
+          costListRewrite: { from: number[]; to: number[] }
+          amount?: never
+          amountPer?: never
+          counter?: never
+          alsoExclude?: never
+          uniqueByName?: never
+          whileSelfAttacking?: never
+          condition?: never
       }
     | {
           id: string
