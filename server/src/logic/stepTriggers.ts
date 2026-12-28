@@ -16,7 +16,7 @@ import { applyDeclaredBursts, requestActivationConfirm, resolveAction } from "./
 import { claimOnce, isOnceNameUsed, isOnceUsed, markOnceUsed, revertOnceUsed } from "./oncePerTurn"
 import { soulCoreInZone } from "../../../shared/rules/soulCore"
 import { fireFieldEventTriggers } from "./fieldEventTriggers"
-import { moveCardCandidates } from "./actions/moveCards"
+import { moveCardCandidates } from "./actions/moveCardsCandidates"
 import { activationPrompt, confirmPromptIfOptional, isStillOnField } from "./triggers"
 import { stepConditionMet } from "../../../shared/rules/stepCondition"
 import { kourinCheckCard } from "../../../shared/rules/kourin"
