@@ -6,6 +6,7 @@
 // （クライアントUIが共有層の activatableAbility を通してボタンを出すのと同じ考え方）。
 //
 // ここは「合法かどうか」だけを見る。どれを選ぶかは evaluate.ts が決める。
+import { allBraveHosts } from "../../../shared/rules/sagaBrave"
 import { nexusInstances } from "../../../shared/rules/grandwalker"
 import { isImajinBrave } from "../../../shared/rules/imajin"
 import { nextStep } from "../../../shared/rules/stepOrder"
@@ -808,7 +809,7 @@ function braveManipulationMoves(state: GameState, pid: PlayerId): AiMove[] {
         const exchangeFromHosts: (string | undefined)[] = hosts.length > 1 ? hosts.map((h) => h.instanceId) : [undefined]
         for (const fromHostId of exchangeFromHosts) for (const toId of braveExchangeTargets(state, pid, brave.instanceId, fromHostId)) {
             if (validateExchangeBrave(state, pid, brave.instanceId, toId, fromHostId) !== null) continue
-            const to = battlers(player).find((sp) => sp.instanceId === toId)
+            const to = allBraveHosts(player).find((sp) => sp.instanceId === toId)
             if (!to) continue
             if (braveExchangeMode(state, pid, brave.instanceId, toId, fromHostId) === "swap") {
                 const otherId = (to.braveRefs ?? [])[0]?.instanceId ?? ""

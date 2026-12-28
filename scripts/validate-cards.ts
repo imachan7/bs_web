@@ -2451,6 +2451,51 @@ function checkGrandwalker(id: string, c: Extract<CardData, { nexusKind: "grandwa
     }
 }
 
+// 神話ブレイヴの必須の欄（nexusBraveCondition・whileCombined の hostKinds）と効果文の見出しを照らす（docs/design/SAGA_BRAVE.md §5.2）
+const GRANDWALKER_PICK_KEYS = new Set(["side", "self", "name", "nameIncludes", "family", "color", "onlyColor", "minCores", "maxCores", "notSelf", "excludeName"])
+const BRAVE_HOST_KINDS = new Set(["spirit", "ultimate", "grandwalker"])
+
+function checkSagaBrave(id: string, c: Extract<CardData, { braveKind: "saga" }>, add: (cardId: string, message: string) => void): void {
+    const cond = c.nexusBraveCondition as unknown as Record<string, unknown> | undefined
+    if (cond === undefined || typeof cond !== "object" || Array.isArray(cond)) {
+        add(id, "神話ブレイヴに nexusBraveCondition が無い")
+    } else {
+        const keys = Object.keys(cond)
+        if (keys.length === 0) add(id, "nexusBraveCondition が空")
+        for (const k of keys) {
+            if (!GRANDWALKER_PICK_KEYS.has(k)) add(id, `nexusBraveCondition に未知のキー: ${k}`)
+        }
+    }
+    const effectText = String(c.effect ?? "").normalize("NFKC")
+    const hasNexusHeading = /【ネクサス合体中】/.test(effectText)
+    const hasSpiritHeading = /【スピリット(?:[\/／]アルティメット)?合体中】/.test(effectText)
+    const hasUltimateHeading = /【(?:スピリット[\/／])?アルティメット合体中】/.test(effectText)
+    const hasAnyCombinedHeading = /【合体中】/.test(effectText)
+    const seenHostKinds = new Set<string>()
+    for (const raw of (c.effects ?? []) as unknown as Record<string, unknown>[]) {
+        if (raw["whileCombined"] === undefined) continue
+        const eid = String(raw["id"] ?? "(idなし)")
+        const hk = raw["hostKinds"]
+        if (!Array.isArray(hk) || hk.length === 0) {
+            add(id, `${eid}: 神話ブレイヴの whileCombined に hostKinds が無い`)
+            continue
+        }
+        for (const k of hk) {
+            if (typeof k !== "string" || !BRAVE_HOST_KINDS.has(k)) {
+                add(id, `${eid}: hostKinds に未知の値: ${String(k)}`)
+                continue
+            }
+            seenHostKinds.add(k)
+            if (k === "grandwalker" && !hasNexusHeading && !hasAnyCombinedHeading) add(id, `${eid}: hostKinds に "grandwalker" があるが、効果文に【ネクサス合体中】／【合体中】が無い`)
+            if (k === "spirit" && !hasSpiritHeading && !hasAnyCombinedHeading) add(id, `${eid}: hostKinds に "spirit" があるが、効果文に【スピリット合体中】／【合体中】が無い`)
+            if (k === "ultimate" && !hasUltimateHeading && !hasAnyCombinedHeading) add(id, `${eid}: hostKinds に "ultimate" があるが、効果文に【アルティメット合体中】／【合体中】が無い`)
+        }
+    }
+    if (hasNexusHeading && !seenHostKinds.has("grandwalker")) add(id, "効果文に【ネクサス合体中】があるが、hostKinds に \"grandwalker\" を持つ whileCombined が無い")
+    if (hasSpiritHeading && !seenHostKinds.has("spirit")) add(id, "効果文に【スピリット合体中】があるが、hostKinds に \"spirit\" を持つ whileCombined が無い")
+    if (hasUltimateHeading && !seenHostKinds.has("ultimate")) add(id, "効果文に【アルティメット合体中】があるが、hostKinds に \"ultimate\" を持つ whileCombined が無い")
+}
+
 export function validateCards(cards: CardData[]): ValidationIssue[] {
     // coverage:effects はカードデータのオブジェクトに計測用の __eid を刻むので、smoke から呼ばれたときに未知の軸と数えないよう外す
     cards = JSON.parse(JSON.stringify(cards, (k, v: unknown) => (k === "__eid" ? undefined : v))) as CardData[]
@@ -2561,9 +2606,16 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
                     }
                 }
             }
-            // 種類は効果文の決まり文句と照らす（書いた種類が違えば、種類の決まりが丸ごと外れる。#1937）
+            // 種類は効果文・系統の決まり文句と照らす（書いた種類が違えば、種類の決まりが丸ごと外れる。#1937）
             const imajinText = /アタックとブロックができ(ない|ず)/.test(String(c.effect ?? "")) || /右合体条件/.test(String(c.effect ?? ""))
             if ((c.braveKind === "imajin") !== imajinText) add(id, `braveKind が ${String(c.braveKind)} だが、効果文は${imajinText ? "異魔神" : "普通"}のブレイヴ`)
+            const sagaFamily = c.family.includes("神話")
+            if ((c.braveKind === "saga") !== sagaFamily) add(id, `braveKind が ${String(c.braveKind)} だが、系統は${sagaFamily ? "神話" : "神話以外"}のブレイヴ`)
+            if (c.braveKind === "saga") {
+                checkSagaBrave(id, c, add)
+            } else if (c.nexusBraveCondition !== undefined) {
+                add(id, "神話ブレイヴでないのに nexusBraveCondition を持つ")
+            }
             if (c.braveCondition !== undefined && c.braveSlots !== undefined) {
                 add(id, "braveCondition と braveSlots は併用できない")
             } else if (c.braveSlots !== undefined) {
@@ -2598,8 +2650,8 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
                     if (JSON.stringify([got].flat()) !== JSON.stringify(want)) add(id, `「${label}：${m[2]!.trim()}」とデータの合体条件が違う（${JSON.stringify(got)}）`)
                 }
             }
-        } else if (c.braveKind !== undefined || c.braveLevels !== undefined || c.braveCondition !== undefined || c.braveSlots !== undefined) {
-            add(id, "ブレイヴでないのに braveKind/braveLevels/braveCondition/braveSlots を持つ")
+        } else if (c.braveKind !== undefined || c.braveLevels !== undefined || c.braveCondition !== undefined || c.braveSlots !== undefined || c.nexusBraveCondition !== undefined) {
+            add(id, "ブレイヴでないのに braveKind/braveLevels/braveCondition/braveSlots/nexusBraveCondition を持つ")
         }
 
         if (c.type === "nexus") {
@@ -2738,6 +2790,15 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
                 }
                 if (m[0].includes('"burstSetEffect"')) {
                     add(id, `summon{from:"burst"} の burstSetEffect は内部用でカードデータに書けない: ${String(e.id)}`)
+                }
+            }
+            // Q651：効果文に「オープンして〜手元」「手元〜表向きの」の破棄とあるのに discard{from:"tegamoto"} に faceUpOnly:true が無いデータを落とす
+            const effectText = typeof (c as { effect?: unknown }).effect === "string" ? (c as { effect: string }).effect : ""
+            if (/(?:オープンして[^。\n]*手元|手元[^。\n]*表向きの)[^。\n]*破棄/.test(effectText)) {
+                for (const m of JSON.stringify(e).matchAll(/\{[^{}]*"type":"discard"[^{}]*"from":"tegamoto"[^{}]*\}/g)) {
+                    if (!m[0].includes('"pick"') && !m[0].includes('"faceUpOnly":true')) {
+                        add(id, `効果文が表向き手元のみの破棄なのに discard{from:"tegamoto"} に faceUpOnly:true が無い: ${String(e.id)}`)
+                    }
                 }
             }
             // freeSummonFromHand の ownLifeLost / ownSpiritDestroyed は原因（cause）が必須で、他の event には書けない（#1868・BS43 u10）
@@ -3131,6 +3192,7 @@ export function findUndeclaredEffectKeys(cards: CardData[]): { cardId: string; m
                 if (key === "id" || key === "kind") continue
                 if (keys.has(key)) continue
                 if (key === "ability" && card.nexusKind === "grandwalker") continue // GrandwalkerEffectDef の必須の欄（checkGrandwalker が中身を見る）
+                if (key === "hostKinds" && effect["whileCombined"] !== undefined) continue // WithBraveHostKinds が whileCombined に載せる欄（checkSagaBrave 等が見る）
                 issues.push({
                     cardId: card.cardId,
                     message: `${card.name}: kind:"${kind}" に型宣言の無いキー "${key}" がある（実装は読まないので、この指定は無言で消える）`,

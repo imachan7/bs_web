@@ -5,13 +5,13 @@
 //  依存が一方向になるよう、両者を使う判定は下流のこのファイルへ分ける）
 //
 // 制約は rules.ts と同じ: node 組み込みモジュールを import しないこと（クライアントへバンドルするため）。
-import type { CardData, CardInstance, FamilyFilter, PlayerId } from "../server/src/type"
+import type { BraveHostKind, CardData, CardInstance, FamilyFilter, PlayerId } from "../server/src/type"
 import type { Board } from "./board"
 import { card } from "./cardDb"
 import { effectiveCost } from "./cost"
 import { braveSlotsUsed, uncountedBraves, extraCombineCountAllowed } from "./rules/braveExtraCombine"
 import { isCombineBanned } from "./rules/combineBan"
-import { activeConstraints, cantSpiritStateBrave, timedContentsOn, zoneSpiritEffectsDisabled, handCardBanned, isFlashLockedFor, matchesBraveCondition, matchingImajinSlots, imajinFreeSlots, hostAvailableImajinSlots, isImajinBrave, summonMinCores, battlers, hostKindOf } from "./rules"
+import { activeConstraints, cantSpiritStateBrave, timedContentsOn, zoneSpiritEffectsDisabled, handCardBanned, isFlashLockedFor, matchesBraveCondition, matchingImajinSlots, imajinFreeSlots, hostAvailableImajinSlots, isImajinBrave, summonMinCores, battlers, hostKindOf, hostsOf, allBraveHosts, isSagaBrave, matchesAnyBraveCondition, nonGrandwalkerCombinedBraves } from "./rules"
 
 // 召喚（type:"summon"）で場に出せるカードか。
 // **ブレイヴは単体で場に出すとスピリットとして扱われる**ので、こちらも true になる（BRAVE.md §1.1）。
@@ -29,7 +29,7 @@ export function isSummonableCardType(type: CardData["type"]): type is "spirit" |
 //   ・自分のフィールドのスピリットで、まだブレイヴが合体していない
 //   ・そのブレイヴの合体条件を満たす
 // 空配列なら合体先が無い（＝スピリット状態でしか召喚できない）
-export function braveCombineCandidates(board: Board, pid: PlayerId, braveCardId: string, opts?: { hostKinds?: ("spirit" | "ultimate")[] | undefined; hostUncombinedOnly?: true | undefined; braveInstanceId?: string | undefined; fromHand?: boolean | undefined }): string[] {
+export function braveCombineCandidates(board: Board, pid: PlayerId, braveCardId: string, opts?: { hostKinds?: BraveHostKind[] | undefined; hostUncombinedOnly?: true | undefined; braveInstanceId?: string | undefined; fromHand?: boolean | undefined }): string[] {
     if (card(braveCardId).type !== "brave") return []
     const field = board.players[pid].field
     const braveInst =
@@ -41,7 +41,8 @@ export function braveCombineCandidates(board: Board, pid: PlayerId, braveCardId:
             ? imajinFreeSlots(board.players[pid], opts.braveInstanceId)
             : undefined
     if (imajinFree !== undefined && imajinFree.length === 0) return []
-    return battlers(board.players[pid])
+    const hostPool = isSagaBrave(braveCardId) ? allBraveHosts(board.players[pid]) : battlers(board.players[pid])
+    return hostPool
         // スピリット状態のブレイヴにはブレイヴを合体できない（2026-10-03 ユーザー指摘。例外はイリテバン自身の効果＝combineOwnBrave hostSelf）
         .filter((host) => card(host.cardId).type !== "brave")
         .filter((host) => opts?.braveInstanceId === undefined || !(host.braveRefs ?? []).some((r) => r.instanceId === opts.braveInstanceId))
@@ -53,7 +54,7 @@ export function braveCombineCandidates(board: Board, pid: PlayerId, braveCardId:
         .filter((host) =>
             isImajinBrave(braveCardId)
                 ? matchingImajinSlots(board, pid, host, braveCardId, hostAvailableImajinSlots(host, imajinFree ?? ["left", "right"])).length > 0
-                : matchesBraveCondition(board, pid, host, braveCardId),
+                : matchesAnyBraveCondition(board, pid, host, braveCardId),
         )
         // combineOwnBrave の合体先の絞り（種別・未合体限定。枠の空きは canCombineBraveCount が別に見る）
         .filter((host) => opts?.hostKinds === undefined || opts.hostKinds.includes(hostKindOf(board, pid, host)))
@@ -77,7 +78,7 @@ export function combineOwnBraveCandidates(
     const spiritState = player.field.spirits.filter(
         (sp) => card(sp.cardId).type === "brave" && (sp.braveRefs ?? []).length === 0 && familyOk(sp),
     )
-    if (action.alsoCombinedBraves === true) return [...spiritState, ...player.field.combinedBraves.filter((sp) => familyOk(sp))]
+    if (action.alsoCombinedBraves === true) return [...spiritState, ...nonGrandwalkerCombinedBraves(player).filter((sp) => familyOk(sp))]
     if (action.imajinEmptySlotOnly === true) {
         return [
             ...spiritState,
@@ -106,12 +107,13 @@ export interface BraveExchangePlan {
 export function braveExchangePlan(board: Board, pid: PlayerId, braveInstanceId: string, toInstanceId: string, fromHostInstanceId?: string): BraveExchangePlan | null {
     const field = board.players[pid].field
     const refsOf = (sp: CardInstance) => sp.braveRefs ?? []
-    const hostsOfBrave = (id: string) => battlers(board.players[pid]).filter((sp) => refsOf(sp).some((r) => r.instanceId === id))
+    const allHosts = allBraveHosts(board.players[pid])
+    const hostsOfBrave = (id: string) => allHosts.filter((sp) => refsOf(sp).some((r) => r.instanceId === id))
     const fromHosts = hostsOfBrave(braveInstanceId)
     const from = fromHostInstanceId === undefined
         ? (fromHosts.length === 1 ? fromHosts[0] : undefined)
         : fromHosts.find((sp) => sp.instanceId === fromHostInstanceId)
-    const to = battlers(board.players[pid]).find((sp) => sp.instanceId === toInstanceId)
+    const to = allHosts.find((sp) => sp.instanceId === toInstanceId)
     const brave = field.combinedBraves.find((b) => b.instanceId === braveInstanceId)
     if (!from || fromHosts.length === 0 || fromHosts.length > 2 || !to || !brave) return null
     if (fromHosts.some((sp) => sp.instanceId === to.instanceId)) return null
@@ -130,7 +132,7 @@ export function braveExchangePlan(board: Board, pid: PlayerId, braveInstanceId: 
         return matched[0] ?? null
     }
     if (canCombineBraveCount(board, pid, to, brave.cardId)) {
-        if (!matchesBraveCondition(board, pid, to, brave.cardId)) return null
+        if (!matchesAnyBraveCondition(board, pid, to, brave.cardId)) return null
         const slot = slotFor("move")
         return slot === null ? null : { mode: "move", slot }
     }
@@ -139,8 +141,8 @@ export function braveExchangePlan(board: Board, pid: PlayerId, braveInstanceId: 
     if (refs.length !== 1 || has(to, "cantSeparate") || has(from, "cantCombine")) return null
     const other = field.combinedBraves.find((b) => b.instanceId === refs[0]!.instanceId)
     if (!other || hostsOfBrave(other.instanceId).length !== 1) return null // 入れ替え相手が左右合体中なら、戻る側が決まらないので対象外
-    if (!matchesBraveCondition(board, pid, to, brave.cardId, true)) return null
-    if (!matchesBraveCondition(board, pid, from, other.cardId, true)) return null
+    if (!matchesAnyBraveCondition(board, pid, to, brave.cardId, true)) return null
+    if (!matchesAnyBraveCondition(board, pid, from, other.cardId, true)) return null
     const slot = slotFor("swap")
     return slot === null ? null : { mode: "swap", slot }
 }
@@ -150,7 +152,7 @@ export function braveExchangeMode(board: Board, pid: PlayerId, braveInstanceId: 
 }
 
 export function braveExchangeTargets(board: Board, pid: PlayerId, braveInstanceId: string, fromHostInstanceId?: string): string[] {
-    return battlers(board.players[pid]).filter((to) => braveExchangeMode(board, pid, braveInstanceId, to.instanceId, fromHostInstanceId) !== null).map((to) => to.instanceId)
+    return allBraveHosts(board.players[pid]).filter((to) => braveExchangeMode(board, pid, braveInstanceId, to.instanceId, fromHostInstanceId) !== null).map((to) => to.instanceId)
 }
 
 // メインステップの任意分離（§6.4）の可否判定（コア支払い以外）。サーバー validateDetachBrave と画面の分離ボタン表示で共有する
@@ -161,7 +163,7 @@ export function detachBraveDenial(board: Board, pid: PlayerId, braveInstanceId: 
     // 異魔神ブレイヴの左右合体（実体1つ・参照2本）は、片方だけ外して残りと合体継続も、
     // 両方から外してスピリット状態にすることもできる（§6.4・§11.6。2026-12-21 ユーザー確認。
     // Q11854 は【オンステージ】召喚時の交換ができないという回答で、任意分離の読みではない）
-    const hosts = battlers(player).filter((sp) => (sp.braveRefs ?? []).some((r) => r.instanceId === braveInstanceId))
+    const hosts = hostsOf(player, brave)
     if (hosts.length === 0 || hosts.length > 2) return "このブレイヴは分離できません"
     const targets = hostInstanceId === undefined ? hosts : hosts.filter((sp) => sp.instanceId === hostInstanceId)
     if (targets.length === 0) return "このブレイヴは分離できません"

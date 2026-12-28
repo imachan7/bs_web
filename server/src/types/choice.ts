@@ -684,6 +684,7 @@ export interface PendingChoice {
         magicEntries?: MagicEntryDef[] // 使用決定時点で捕捉した効果エントリの一覧（選んだ側だけ。BS32-X05-1・#1213）
         presentedHand?: PresentedHandCard[] // 派生効果の解決前に提示した手札のカード一覧（Q5582）
         presentedOppSoulCoreHand?: PresentedHandCard[] // 派生効果の解決前に提示した相手側の手札（BS34-X03-1・Q5740）
+        fromHand?: true // 手札から使用したマジックか（F3435-7）
     }
     magicFreeChoice?: {
         // 「マジックをコストを支払わずに使用できる」（kind:"magicFreeGrant"）の使用時確認。
@@ -1021,7 +1022,7 @@ export type ResumeFrame =
     // trashBefore＝発動開始時点の持ち主のトラッシュ（trashReturnOnOwnBurstActivated 用。BSC15-003）。
     // origin は必須（handUse＝手札のバースト効果を発揮する操作で、発動ではない）。trashReturnOnly は
     // 場の『自分のバースト発動後』誘発の選択待ちで後回しにしたトラッシュ戻しだけを行う再開で、thenPay も後始末も無い
-    | { kind: "burstFinish"; stage: "finish" | "settle" | "handFollow" | "notify"; pid: PlayerId; cardId: string; actionType: EffectAction["type"]; origin: BurstFinishOrigin; thenPay?: "main" | "flash"; colorless?: true; toHand?: true; cardOwnerPid?: PlayerId; stayInTrash?: true; via?: "kido"; viaSourceType?: CardType; conditionFailed?: true; drawBaseline?: number; burstEffectId?: string; before: string[]; trashBefore?: string[]; handFollowCards?: string[]; trashReturnOnly?: never }
+    | { kind: "burstFinish"; stage: "finish" | "settle" | "handFollow" | "notify"; pid: PlayerId; cardId: string; actionType: EffectAction["type"]; origin: BurstFinishOrigin; thenPay?: "main" | "flash"; colorless?: true; toHand?: true; cardOwnerPid?: PlayerId; stayInTrash?: true; via?: "kido"; viaSourceType?: CardType; conditionFailed?: true; drawBaseline?: number; burstEffectId?: string; settleEffectId?: string; presentedHand?: PresentedHandCard[]; before: string[]; trashBefore?: string[]; handFollowCards?: string[]; trashReturnOnly?: never }
     | { kind: "burstFinish"; stage: "notify"; pid: PlayerId; cardId: string; actionType: EffectAction["type"]; before: string[]; trashBefore: string[]; trashReturnOnly: true }
     | {
           // 戻す待機のカードを移した後の通知（バーストとしてセットした）の続き。移動はすでに済んでいる

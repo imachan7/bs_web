@@ -1,6 +1,7 @@
 // 効果の**流れ**を決めるだけのアクション（何かを破壊したりコアを動かしたりはしない）。
 // いまは「〜する。**または**、〜する」の分岐だけが入っている。
 import { onlyColors } from "../../../../shared/rules/symbols"
+import { nonGrandwalkerCombinedBraves } from "../../../../shared/rules/sagaBrave"
 import { pickEnemyCandidates, requestActivationConfirm, targetableNexuses, targetableSpirits } from "../targeting"
 import { canBeTargeted, isReturnWaiting, isTrashWaiting } from "../../../../shared/rules/waiting"
 import { markNexusBounce } from "../returnMoveOrder"
@@ -1088,7 +1089,7 @@ const simultaneousHandler: ActionHandler<"simultaneous"> = (ctx, action) => {
                 !targets.some((x) => x.instanceId === sp.instanceId) &&
                 resistanceAgainst(state, opp, sp, { ...attemptOf(ctx, "destroy", "targeted"), probing: true }) === null,
         )
-        const combinedBraves = oppPlayer.field.combinedBraves.filter((b) => {
+        const combinedBraves = nonGrandwalkerCombinedBraves(oppPlayer).filter((b) => {
             if (isTrashWaiting(b) || braveTargets.some((x) => x.brave.instanceId === b.instanceId)) return false
             const hosts = battlers(oppPlayer).filter((sp) => (sp.braveRefs ?? []).some((r) => r.instanceId === b.instanceId))
             if (hosts.length === 0) return false

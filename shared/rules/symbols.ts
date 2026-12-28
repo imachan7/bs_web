@@ -1,5 +1,6 @@
 // シンボルの数と色（shared/rules.ts から分割。判定の規約は shared/rules.ts 冒頭）
 
+import { allBraveHosts } from "./sagaBrave"
 import { referencedNexuses } from "./grandwalker"
 import type {
     CardData,
@@ -356,7 +357,7 @@ export function instanceSymbolUnits(inst: CardInstance): Color[][] {
 export function combinedSpiritSymbolColors(board: Board, ownerPid: PlayerId, inst: CardInstance): Color[] {
     const colors = instanceSymbolUnits(inst).flat()
     if (inst.braveCombined === true) {
-        const host = battlers(board.players[ownerPid]).find((s) => (s.braveRefs ?? []).some((r) => r.instanceId === inst.instanceId))
+        const host = allBraveHosts(board.players[ownerPid]).find((s) => (s.braveRefs ?? []).some((r) => r.instanceId === inst.instanceId))
         if (host !== undefined) return combinedSpiritSymbolColors(board, ownerPid, host)
         return colors
     }

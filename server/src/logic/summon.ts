@@ -28,7 +28,7 @@ import { eventBurstsFrame, fireEventBursts } from "./EffectModules"
 import type { CollectedTrigger } from "./blockDeclared"
 import type { EventBurstCheck, ResumeFrame, SummonTail } from "../type"
 import { entryActive } from "../../../shared/rules/effectStop"
-import { bravesOf, currentLevel, battlers, headingRewritesOn, matchesFamilyFilter } from "../../../shared/rules"
+import { bravesOf, currentLevel, battlers, allBraveHosts, headingRewritesOn, matchesFamilyFilter } from "../../../shared/rules"
 import { fireFieldEventTriggers, fireNexusDeployed, queueHandReduced, resolveCollected } from "./fieldEventTriggers"
 import { collectOracle, oracleArrivalItems } from "./grandwalker/oracle"
 import { nexusKindRules } from "../../../shared/rules/grandwalker"
@@ -1026,7 +1026,7 @@ export function summonFreeFromHandIndex(
     const braveHost =
         opts?.braveTargetInstanceId === undefined
             ? undefined
-            : battlers(player).find((sp) => sp.instanceId === opts.braveTargetInstanceId)
+            : allBraveHosts(player).find((sp) => sp.instanceId === opts.braveTargetInstanceId)
     if (braveHost !== undefined) {
         attachBrave(state, owner, braveHost, inst, { summoned: true })
     } else {
@@ -1383,7 +1383,7 @@ export function summonFreeFromTrashIndex(
     if (soulMaintain) placeSoulCoreOnSummoned(player, inst)
     if (opts?.skipOnSummon) inst.noOnSummon = true
     if (opts?.skipOracle) inst.noOracle = true
-    const braveHost = opts?.braveTargetInstanceId === undefined ? undefined : battlers(player).find((sp) => sp.instanceId === opts.braveTargetInstanceId)
+    const braveHost = opts?.braveTargetInstanceId === undefined ? undefined : allBraveHosts(player).find((sp) => sp.instanceId === opts.braveTargetInstanceId)
     if (braveHost !== undefined) attachBrave(state, owner, braveHost, inst, { summoned: true })
     else placeSummonedOnField(state, owner, inst)
     if (opts?.lv1CostZeroThisTurn) {
