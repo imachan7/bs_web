@@ -18,7 +18,7 @@ import { hasFamilyOtherThan, matchesFamilyFilter, spiritHasFamily, spiritHasKeyw
 import { instKind, hostsOf, hasKeyword, instColors, bravesOf, cardHasColor, colorlessWhenAttacking, combinedBraveColorsOk, currentLevel, effectSources, instAllCosts, instEffectsSuppressed, instHasColor, instHasCost, instIsCombined, instIsVanilla, isVirtualSource, battlerOwnerOf, battlers } from "./level"
 import { continuousNegatedFor, effectActiveOnBoard, entryActive, whileEntryHolds } from "./effectStop"
 import { handIgnoresBan, opponentCantUseHandCardsActive } from "./handImmunity"
-import { cardSelfImmuneInZone } from "./cardSelfImmunity"
+import { tegamotoImmuneFor } from "./tegamotoImmunity"
 import { immunityGrantConditionMet } from "./immunityCondition"
 import { rensaIgnoresCondition } from "./rensa"
 import { boardResistanceAgainst, continuousEffectReaches, hasUntargetableConstraint } from "./resistance"
@@ -385,22 +385,25 @@ export function instSingleCoreCantAct(board: Board, ownerPid: PlayerId, inst: Ca
     })
 }
 
-// globalConstraint "effectDrawCap"（BS29-068 翡翠の老木／BS45-XX02 創界神オシリス）：drawingPid が1回の効果の発揮で
-// 引ける上限。side:"opponent" は drawingPid の相手のものだけ、side:"both" は両陣営を見る。
+// globalConstraint "effectDrawCap"（BS29-068 翡翠の老木／BS45-XX02 創界神オシリス／F49-12 BS49-030）：
+// drawingPid が1回の効果の発揮で引ける上限。side:"opponent" は drawingPid の相手のものだけ、side:"both" は両陣営を見る。
+// sourceColors 指定時はドロー発生源がそのいずれかの色を含むときだけ適用する（プレイヤー対象のため装甲では防げない：Q7793）。
 // 複数あれば最も厳しい（小さい）max を返す。無ければ undefined。
 // 派生効果は別枠（#877 の回答③）：派生のドローは別の effectId で数えるので、ここでは上限だけを返す
-export function effectDrawCapFor(board: Board, drawingPid: PlayerId): number | undefined {
+export function effectDrawCapFor(board: Board, drawingPid: PlayerId, sourceColors?: readonly Color[]): number | undefined {
     let cap: number | undefined
     for (const holderPid of ["p1", "p2"] as PlayerId[]) {
         for (const inst of effectSources(board, holderPid)) {
             const level = currentLevel(inst).level
             for (const effect of card(inst.cardId).effects) {
                 if (effect.kind !== "globalConstraint") continue
-                if (effect.constraint.type !== "effectDrawCap") continue
-                if (effect.constraint.side === "opponent" && holderPid === drawingPid) continue
+                const c = effect.constraint
+                if (c.type !== "effectDrawCap") continue
+                if (c.side === "opponent" && holderPid === drawingPid) continue
+                if (c.sourceColors !== undefined && !(sourceColors ?? []).some((col) => c.sourceColors!.includes(col))) continue
                 if (!entryActive(board, holderPid, inst, effect, level)) continue
                 noteCoverage(effect, "globalConstraint")
-                cap = cap === undefined ? effect.constraint.max : Math.min(cap, effect.constraint.max)
+                cap = cap === undefined ? c.max : Math.min(cap, c.max)
             }
         }
     }
@@ -1391,11 +1394,15 @@ export function handCardBanned(board: Board, pid: PlayerId, cardId: string): str
 }
 
 // 手元のカードを使用できず、効果も発揮されない制約（G45-32・BS45-X03・Q7426）に掛かるか。
-// cardId が渡されたときは、そのカード自身の手元耐性（cardSelfImmunity zones:["tegamoto"]）を尊重する
-export function tegamotoCardsBanned(board: Board, pid: PlayerId, cardId?: string): string | null {
+// カード自身の手元耐性・場の手元耐性（tegamotoImmuneForPid）は tegamotoImmuneFor で一括判定する
+export function tegamotoCardsBanned(board: Board, pid: PlayerId, cardId?: string, faceDown = false): string | null {
     for (const { rule, ownerPid } of timedPlayerRulesWithOwner(board, pid)) {
         if (rule.type !== "cantUseTegamotoCardsForPid") continue
-        if (cardId !== undefined && cardSelfImmuneInZone(board, pid, cardId, "tegamoto", ownerPid)) continue
+        if (faceDown) {
+            if (tegamotoImmuneFor(board, pid, ownerPid, { kind: "card", faceDown: true })) continue
+        } else if (cardId !== undefined) {
+            if (tegamotoImmuneFor(board, pid, ownerPid, { kind: "card", cardId, faceDown: false })) continue
+        }
         return "効果により、手元のカードは使えません"
     }
     return null

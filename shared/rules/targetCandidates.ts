@@ -24,7 +24,8 @@ import { cardNameContains, fieldCandidates, matchesTarget, type KindsFilter } fr
 import { canBeTargeted, isTrashWaiting, isWaiting } from "./waiting"
 import { bounceDenial } from "./bounceGate"
 import { grantedZoneNames } from "./cardPick"
-import { cardSelfCantReturnOrSwap, cardSelfImmuneInZone } from "./cardSelfImmunity"
+import { cardSelfCantReturnOrSwap } from "./cardSelfImmunity"
+import { tegamotoImmuneFor } from "./tegamotoImmunity"
 
 export const opponentOf = (pid: PlayerId): PlayerId => (pid === "p1" ? "p2" : "p1")
 
@@ -596,7 +597,7 @@ export function tegamotoReturnToDeckBottomCandidates(
         const tegamoto = board.players[pid].tegamoto
         for (let index = 0; index < tegamoto.length; index++) {
             const cardId = tegamoto[index]!
-            if (cardSelfImmuneInZone(board, pid, cardId, "tegamoto", owner)) continue
+            if (tegamotoImmuneFor(board, pid, owner, { kind: "card", cardId, faceDown: false })) continue
             if (cardSelfCantReturnOrSwap(cardId, "tegamoto", "deck")) continue
             const c = card(cardId)
             if (filter.nameIs !== undefined) {

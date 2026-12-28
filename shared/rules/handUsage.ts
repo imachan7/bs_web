@@ -822,7 +822,7 @@ export function tegamotoFaceDownUsageOptions(
     // 2. マジックカードの使用のみ（Q655：magicAs スピリットはマジックとして使用できない）
     if (m.type === "magic") {
         options.push(
-            ...buildMagicOptions(board, pid, tegamotoIndex, m, "tegamotoFaceDown", fieldCores, pendingDenial, tegamotoCardsBanned(board, pid, cardId)),
+            ...buildMagicOptions(board, pid, tegamotoIndex, m, "tegamotoFaceDown", fieldCores, pendingDenial, tegamotoCardsBanned(board, pid, undefined, true)),
         )
     }
 

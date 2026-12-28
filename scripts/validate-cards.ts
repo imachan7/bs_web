@@ -2718,6 +2718,15 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
                     add(id, `summon{from:"burst"} の burstSetEffect は内部用でカードデータに書けない: ${String(e.id)}`)
                 }
             }
+            // Q651：効果文に「オープンして〜手元」「手元〜表向きの」の破棄とあるのに discard{from:"tegamoto"} に faceUpOnly:true が無いデータを落とす
+            const effectText = typeof (c as { effect?: unknown }).effect === "string" ? (c as { effect: string }).effect : ""
+            if (/(?:オープンして[^。\n]*手元|手元[^。\n]*表向きの)[^。\n]*破棄/.test(effectText)) {
+                for (const m of JSON.stringify(e).matchAll(/\{[^{}]*"type":"discard"[^{}]*"from":"tegamoto"[^{}]*\}/g)) {
+                    if (!m[0].includes('"pick"') && !m[0].includes('"faceUpOnly":true')) {
+                        add(id, `効果文が表向き手元のみの破棄なのに discard{from:"tegamoto"} に faceUpOnly:true が無い: ${String(e.id)}`)
+                    }
+                }
+            }
             // freeSummonFromHand の ownLifeLost / ownSpiritDestroyed は原因（cause）が必須で、他の event には書けない（#1868・BS43 u10）
             if (e.kind === "freeSummonFromHand" && e.event === "ownLifeLost" && e.cause !== "any" && e.cause !== "opponentSpirit" && e.cause !== "opponent") {
                 add(id, `freeSummonFromHand event:"ownLifeLost" の cause（"any" | "opponentSpirit" | "opponent"）が未指定: ${String(e.id)}`)

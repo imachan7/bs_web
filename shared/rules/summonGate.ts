@@ -21,6 +21,7 @@ import { costSpendableField } from "./coreGate"
 import { entryActive } from "./effectStop"
 import { handIgnoresBan } from "./handImmunity"
 import { cardSelfImmuneInZone } from "./cardSelfImmunity"
+import { tegamotoImmuneFor } from "./tegamotoImmunity"
 import { lifeTollSummonDenial } from "./lifeToll"
 import { cardHasColor, currentLevel, effectSources, hasKeyword, isVanillaCard } from "./level"
 import { cardHasFamily } from "./keywordState"
@@ -452,7 +453,7 @@ export function summonDenial(board: Board, a: SummonAttempt, effectSource?: Effe
             if (!matchesPick(a.cardId, effect.constraint.pick, undefined, undefined, board, a.pid)) continue
             // 手札保護（Q6686）・手元自身耐性（S7・BS46-040 Q7469）：相手の効果による召喚禁止を受けない
             if (handIgnoresBan(board, a.pid, a.from === "hand", p, cardDataOf(inst.cardId).type, a.cardId)) continue
-            if (a.from === "tegamoto" && cardSelfImmuneInZone(board, a.pid, a.cardId, "tegamoto", p)) continue
+            if (a.from === "tegamoto" && tegamotoImmuneFor(board, a.pid, p, { kind: "card", cardId: a.cardId, faceDown: false })) continue
             noteCoverage(effect, "globalConstraint")
             return "効果により、このカードは召喚できません"
         }
@@ -537,7 +538,7 @@ export function summonDenial(board: Board, a: SummonAttempt, effectSource?: Effe
             if (!effect.constraint.from.includes(a.from)) continue
             if (!effect.constraint.kinds.includes(card.type)) continue
             if (isVanillaCard(card)) continue
-            if (cardSelfImmuneInZone(board, a.pid, a.cardId, a.from, opp)) continue
+            if (a.from === "tegamoto" ? tegamotoImmuneFor(board, a.pid, opp, { kind: "card", cardId: a.cardId, faceDown: false }) : cardSelfImmuneInZone(board, a.pid, a.cardId, a.from, opp)) continue
             const used = countSummonsThisTurn(board, a.pid, (c, from) =>
                 (from === "hand" || from === "tegamoto") &&
                 effect.constraint.from.includes(from) &&
