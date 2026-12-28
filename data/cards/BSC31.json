@@ -2385,7 +2385,10 @@
               "type": "if",
               "cond": {
                 "last": {
-                  "cardType": "spirit",
+                  "cardType": [
+                    "spirit",
+                    "brave"
+                  ],
                   "cost": {
                     "max": 5
                   }
