@@ -29,8 +29,8 @@ import { braveBothSlotsMet } from "./imajin"
 import { firesAs, headingRewritesOn } from "./effectHeading"
 import { triggerStopped } from "./triggerSuppression"
 import { grantReaches } from "./lend"
-import { bravesOf, braveBpBonus, instColors, currentLevel, effectActiveAtLevel, effectSources, instAllCosts, instFamilies, instHasColor, instHasCost, instIsCombined, instIsVanilla, instKind, instTeams, isSpiritOnField, isVirtualSource, opponentFieldColorCount, ownAllHaveFamily, ownAllNexusesHaveFamily, ownAllHaveTeam, ownAllSpiritsHaveFamily, ownDistinctTeamSpiritCount, ownFamilyNameKindsAtLeast, ownFieldOnlyColor, ownTeamAtLeast, battlerOwnerOf, spiritCountWeight } from "./level"
-import { countSymbols, handSizeOf, instanceSymbolCount, ownCardsOnlyColor, ownFieldOnlySymbolColor, ownSymbolColorCount } from "./symbols"
+import { bravesOf, braveBpBonus, instColors, currentLevel, effectActiveAtLevel, effectSources, instAllCosts, instFamilies, instHasColor, instHasCost, instIsCombined, instIsVanilla, instKind, instTeams, isSpiritOnField, isVirtualSource, opponentFieldColorCount, ownAllBattlersHaveFamily, ownAllHaveFamily, ownAllNexusesHaveFamily, ownAllHaveTeam, ownAllSpiritsHaveFamily, ownDistinctTeamSpiritCount, ownFamilyNameKindsAtLeast, ownFieldOnlyColor, ownTeamAtLeast, battlerOwnerOf, spiritCountWeight } from "./level"
+import { countSymbols, handPlusTegamotoSizeOf, tegamotoSizeOf, handSizeOf, instanceSymbolCount, ownCardsOnlyColor, ownFieldOnlySymbolColor, ownSymbolColorCount } from "./symbols"
 import { selfHasSoulCore, soulCoreInZone } from "./soulCore"
 import { cardNameContains, cardNameIs, fieldCandidates, instMatchesCostFilter, isCombinedWithSymbollessBrave, matchesTarget } from "./targetFilter"
 import { countTrashCards, matchesPick } from "./cardPick"
@@ -71,6 +71,13 @@ export function countAuraCounter(
     if (counter === "ownLife") return board.players[sourcePid].life
     if (counter === "ownHand") return handSizeOf(board.players[sourcePid])
     if (counter === "opponentHand") return handSizeOf(board.players[sourcePid === "p1" ? "p2" : "p1"])
+    if (counter === "ownHandPlusTegamoto") return handPlusTegamotoSizeOf(board.players[sourcePid])
+    if (counter === "opponentHandPlusTegamoto") return handPlusTegamotoSizeOf(board.players[sourcePid === "p1" ? "p2" : "p1"])
+    if (counter === "opponentTegamoto") return tegamotoSizeOf(board.players[sourcePid === "p1" ? "p2" : "p1"])
+    if (typeof counter === "object" && "minus" in counter) {
+        const [a, b] = counter.minus
+        return countAuraCounter(board, sourcePid, a, targetInst, countingSourceType) - countAuraCounter(board, sourcePid, b, targetInst, countingSourceType)
+    }
     if (counter === "ownTegamotoFaceDown") return tegamotoFaceDownCountOf(board.players[sourcePid])
     if (counter === "ownNexuses") return countNexusesWeighted(board, sourcePid, undefined, countingSourceType)
     if (counter === "allNexuses") {
@@ -498,6 +505,9 @@ export function checkAuraCondition(
     }
     if ("ownAllHaveFamily" in condition) {
         return ownAllHaveFamily(board, sourcePid, condition.ownAllHaveFamily)
+    }
+    if ("ownAllBattlersHaveFamily" in condition) {
+        return ownAllBattlersHaveFamily(board, sourcePid, condition.ownAllBattlersHaveFamily)
     }
     if ("hasOwnColor" in condition) {
         // 「自分の場に◯色のカードがあるか」＝**盤面の存在**を問う判定（分類B）なので、

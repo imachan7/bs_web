@@ -1170,6 +1170,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `ownSpiritSymbolColorCount`（fn）：系統で絞った自分のスピリットのシンボルの色数（BS34-009-2）。合体ブレイヴのシンボルはホストの一部として数え、アルティメット・ネクサスは含めない
 - `countTrashSymbols`（fn）：軽減計算用：トラッシュにあるカードのシンボル数（BS10-092／BS10-X05／BS45-063）。
 - `handSizeOf`（fn）：手札の枚数（内容は隠匿されても枚数は公開情報）。BoardPlayer.handCountがあればそれを使い、
+- `tegamotoSizeOf`（fn）：手元の枚数。裏向きのカードも数える（Q650）
+- `handPlusTegamotoSizeOf`（fn）：手札と手元のカードの合計枚数（EffectCounter・AuraCounter 共用。F49-17）
 
 ## shared/rules/targetCandidates.ts
 
@@ -3373,6 +3375,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/state/timedCardSwap.ts
 
 - `clearCardSwapTimedEffects`（fn）：印の無い記録（「このターンの間」など）は残す
+
+## server/src/logic/state/timedSymbols.ts
+
+- `applyTimedSymbolSets`（fn）
+- `applyLiveTimedSymbolAdds`（fn）：盤面が変わるたびに数え直す期間つき symbolAdd（liveCounter。F30-13・BSC30-X01 Q12149・Q12150）。
 
 ## server/src/logic/state/vanishSave.ts
 
