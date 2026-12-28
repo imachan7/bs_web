@@ -943,6 +943,14 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `moveCardCandidatesShared`（fn）
 - `moveCardsPayableShared`（fn）
 
+## shared/rules/payMoveSoulCore.ts
+
+- `moveSoulCoreAllowedShared`（fn）
+- `findOwnInstance`（fn）
+- `moveSoulCoreSourceInstanceShared`（fn）
+- `moveSoulCoreFromFilterOkShared`（fn）
+- `moveSoulCoreDestinationCandidatesShared`（fn）
+
 ## shared/rules/payResolve.ts
 
 - `ACTIVATED_PAY_TYPES`（const）：起動能力の pay の cost／then に現れる type（#1529 承認コメントの範囲。sequence は入れ子も含む）
@@ -950,9 +958,6 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `activatedPayUnsupportedReason`（fn）：起動能力の pay が共有判定の範囲外なら理由を返す（validate の全カード走査用。範囲内なら null）
 - `removeCoresKyokaBonusShared`（fn）
 - `removeCoresAchievableCountForPayShared`（fn）
-- `moveSoulCoreAllowedShared`（fn）
-- `moveSoulCoreSourceInstanceShared`（fn）
-- `moveSoulCoreDestinationCandidatesShared`（fn）
 - `effectCostDiscountNexusShared`（fn）：「Nコスト支払う」の肩代わりネクサス（effectCostExhaustDiscount）
 - `isReserveTollShared`（fn）
 - `canPayResolveShared`（fn）

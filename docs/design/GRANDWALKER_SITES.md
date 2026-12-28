@@ -119,7 +119,8 @@
 | `shared/rules/handUsage.ts` | 4 |
 | `shared/rules/kourin.ts` | 1 |
 | `shared/rules/level.ts` | 3 |
-| `shared/rules/payResolve.ts` | 14 |
+| `shared/rules/payMoveSoulCore.ts` | 1 |
+| `shared/rules/payResolve.ts` | 13 |
 | `shared/rules/resistance.ts` | 1 |
 | `shared/rules/summonGate.ts` | 1 |
 | `shared/rules/targetCandidates.ts` | 4 |

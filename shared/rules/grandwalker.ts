@@ -260,7 +260,10 @@ export function matchesGrandwalker(board: Board, gwPid: PlayerId, inst: CardInst
     if (pick.eventTarget === true) return false
     if (pick.instanceIn !== undefined && !pick.instanceIn.includes(inst.instanceId)) return false
     const colors = instColors(inst)
-    if (pick.color !== undefined && !colors.includes(pick.color)) return false
+    if (pick.color !== undefined) {
+        const want = Array.isArray(pick.color) ? pick.color : [pick.color]
+        if (!want.some((c) => colors.includes(c))) return false
+    }
     if (pick.onlyColor !== undefined && !isOnlyColor(colors, pick.onlyColor)) return false
     if (pick.minColors !== undefined && !hasAtLeastColors(colors, pick.minColors)) return false
     if (pick.family !== undefined && !matchesFamilyFilter(board, gwPid, inst, pick.family)) return false

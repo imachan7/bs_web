@@ -36,6 +36,8 @@ import { refreshBlockedByRule, refreshByEffectDenial } from "./cantRefresh"
 import { canActivateBurstIgnoringConditionShared } from "./payBurst"
 import { moveCardCandidatesShared, moveCardsPayableShared } from "./payMoveCards"
 export { moveCardCandidatesShared, moveCardsPayableShared }
+import { findOwnInstance, moveSoulCoreAllowedShared, moveSoulCoreDestinationCandidatesShared, moveSoulCoreFromFilterOkShared, moveSoulCoreSourceInstanceShared } from "./payMoveSoulCore"
+export { moveSoulCoreAllowedShared, moveSoulCoreDestinationCandidatesShared, moveSoulCoreSourceInstanceShared }
 import {
     canDiscardHand,
     canExhaustNexus,
@@ -856,82 +858,6 @@ export function removeCoresAchievableCountForPayShared(
     return zones + perInst.reduce((a, b) => a + b, 0)
 }
 
-// ---- moveSoulCore ----
-
-export function moveSoulCoreAllowedShared(
-    soul: SoulCoreLocation | null | undefined,
-    from: "reserve" | "trash" | "self" | "field" | "life" | ("reserve" | "trash" | "self" | "field" | "life")[] | undefined,
-    to: "reserve" | "trash" | "instance" | "removed" | "life",
-    selfId: string | undefined,
-): boolean {
-    if (soul === null || soul === undefined) return false
-    if (soul.zone === "removed") return false
-    if (to !== "instance" && soul.zone === to) return false
-    if (from !== undefined) {
-        const list = Array.isArray(from) ? from : [from]
-        const matches = list.some(
-            (f) =>
-                (f === "reserve" && soul.zone === "reserve") ||
-                (f === "trash" && soul.zone === "trash") ||
-                (f === "field" && soul.zone === "instance") ||
-                (f === "self" && soul.zone === "instance" && soul.instanceId === selfId) ||
-                (f === "life" && soul.zone === "life"),
-        )
-        if (!matches) return false
-    }
-    return true
-}
-
-function findOwnInstance(board: Board, pid: PlayerId, instanceId: string): CardInstance | undefined {
-    const p = board.players[pid]
-    return [...battlers(p), ...nexusInstances(p), ...p.field.combinedBraves].find((s) => s.instanceId === instanceId)
-}
-
-export function moveSoulCoreSourceInstanceShared(
-    board: Board,
-    owner: PlayerId,
-    self: CardInstance | null,
-    fromFilter: TargetFilter | undefined,
-): CardInstance | undefined {
-    const player = board.players[owner]
-    const soul = player.soulCore
-    if (!soul || soul.zone !== "instance") return undefined
-    if (!fromFilter) return findOwnInstance(board, owner, soul.instanceId)
-    const resolved = fromFilter as unknown as ResolvedTargetFilter
-    const pool: CardInstance[] = fieldCandidates(player, resolved)
-    const fromInst = pool.find((inst) => inst.instanceId === soul.instanceId)
-    if (!fromInst) return undefined
-    return matchesTarget(board, owner, fromInst, resolved, self?.instanceId) ? fromInst : undefined
-}
-
-function moveSoulCoreFromFilterOkShared(board: Board, owner: PlayerId, self: CardInstance | null, fromFilter: TargetFilter | undefined): boolean {
-    if (!fromFilter) return true
-    const soul = board.players[owner].soulCore
-    if (soul && soul.zone !== "instance") return true
-    return moveSoulCoreSourceInstanceShared(board, owner, self, fromFilter) !== undefined
-}
-
-export function moveSoulCoreDestinationCandidatesShared(
-    board: Board,
-    owner: PlayerId,
-    self: CardInstance | null,
-    action: Extract<EffectAction, { type: "moveSoulCore" }>,
-): CardInstance[] {
-    const player = board.players[owner]
-    const soul = player.soulCore
-    if (!soul) return []
-    if (action.target === "self") {
-        return (self ? [self] : []).filter((inst) => !(soul.zone === "instance" && soul.instanceId === inst.instanceId))
-    }
-    // 置き先の母集団は destKind で決める（"spirit" はネクサスを含めない。#1620）
-    const filter = (action.filter ?? {}) as unknown as ResolvedTargetFilter
-    const ownInstances: CardInstance[] =
-        action.destKind === "spiritOrNexus" ? [...player.field.spirits, ...player.field.nexuses] : [...player.field.spirits]
-    return ownInstances
-        .filter((inst) => matchesTarget(board, owner, inst, filter, self?.instanceId))
-        .filter((inst) => !(soul.zone === "instance" && soul.instanceId === inst.instanceId))
-}
-
 function moveCoresFromSpiritPayableShared(
     board: Board,
     owner: PlayerId,
@@ -1265,6 +1191,15 @@ export function canPayResolveShared(
             return moveSoulCoreDestinationCandidatesShared(board, owner, self, action).length > 0
         }
         case "timedEffect": {
+            if (action.content.length > 0 && action.content.every((c) => c.type === "symbolAdd" && c.countCounter !== undefined)) {
+                const anyPositive = action.content.some((c) => {
+                    if (c.type !== "symbolAdd" || c.countCounter === undefined) return false
+                    const raw = countedAmountShared(board, owner, self, c.count ?? 1, c.countCounter, ctx)
+                    const capped = c.countMax !== undefined ? Math.min(raw, c.countMax) : raw
+                    return capped > 0
+                })
+                if (!anyPositive) return false
+            }
             if (action.target === "self" || action.target === "braveHost") return self !== null
             if (action.target === "lastBuffed" || action.target === "lastTargets" || action.target === "nextAttack") return false
             if (action.target === "event") return ctx?.eventTarget !== undefined ? findBattlerOnBoard(board, ctx.eventTarget) !== null : true
