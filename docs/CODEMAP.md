@@ -597,7 +597,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `grandwalkerTakeableCores`（fn）：この創界神ネクサスから to へ動かせるコア数。[ソウルコア]はボイドに置けないので数えない（Q22727）。
 - `matchesGrandwalker`（fn）：創界神ネクサス1つが GrandwalkerPick に合うか。色・系統・カード名・Lv は場の今の値で見る。離れる待機中は外す
 - `matchingGrandwalkers`（fn）：置く・使う・数える・いるの全部が読む共通の絞り込み
-- `isGrandwalkerSkillEffect`（fn）：解決中の効果が指定名の創界神ネクサスの【神技】か（G46-6・BS47-019／G47-9・BS47-041）
+- `GrandwalkerAbilityEntry`（型）
+- `grandwalkerAbilities`（fn）：この創界神ネクサスが持つ【神技】／【神域】（自身の効果＋合体中の神話ブレイヴの【ネクサス合体中】効果）。
+- `isGrandwalkerSkillEntry`（fn）：host（創界神ネクサス）と発生源 source・effectId の組が【神技】か（自身または合体中の神話ブレイヴ）
+- `isGrandwalkerSkillEffect`（fn）：解決中の効果が指定名の創界神ネクサスの【神技】か（G46-6・BS47-019／G47-9・BS47-041）。
 
 ## shared/rules/handAbilityCost.ts
 
@@ -2475,9 +2478,9 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/grandwalker/skill.ts
 
-- `usableGrandwalkerDomains`（fn）：創界神ネクサス gw のコアが coresDelta 個減った状態で、useGrandwalkerDomain（paidBy:"treatedAsPaid"）により発揮できる【神域…
+- `usableGrandwalkerDomains`（fn）
 - `pruneSkillActionForTreatedCount`（fn）：「コアN個をボイドに置いたものとして」（treatedCount=N）で発揮できる形へ【神技】の action を絞る。
-- `usableGrandwalkerSkills`（fn）：創界神ネクサス gw のコアが coresDelta 個減った状態で、useGrandwalkerSkill（paidBy:"treatedAsPaid"）により発揮できる【神技】…
+- `usableGrandwalkerSkills`（fn）
 - `withSkillActivated`（fn）：【神技】の効果と派生効果を解決し終えてから、発揮したことを知らせる。【神技】でない支払いは then をそのまま返す
 
 ## server/src/logic/grandwalkerSkillOpenSummon.ts
@@ -3948,7 +3951,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `Oracle`（型）：《神託》の条件
 - `CardData`（型）
 - `GrandwalkerEffectDef`（型）：創界神ネクサスの効果。【神技】＝"skill"、【神域】＝"domain"、どちらの見出しも付かない効果（「シンボルは赤としても扱う」）＝null
-- `SagaBraveEffectDef`（型）：神話ブレイヴの効果。【〜合体中】（whileCombined）では hostKinds を必須にする（省くと創界神ネクサスと合体中に【スピリット合体中】が働く。SAGA_BRAVE…
+- `SagaBraveEffectDef`（型）：神話ブレイヴの効果。【〜合体中】（whileCombined）では hostKinds を必須にし、
 - `CardDataSource`（型）：カードの JSON に書く形。創界神ネクサスの効果だけ ability が必須（書き忘れると「【神技】発揮後」などに黙って当たらなくなる）。
 - `SoulCoreLocation`（型）：ソウルコアの居場所（docs/design/SOULCORE.md）。**コアの数値（reserve/trashCores/inst.cores）には含めない**
 - `BattleState`（型）：バトル（アタック〜解決まで）の状態

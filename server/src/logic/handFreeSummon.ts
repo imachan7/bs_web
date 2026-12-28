@@ -316,7 +316,7 @@ export function tryFreeSummonOnHandDiscard(
         if (by === "ownEffect") return sourcePid === targetPid
         if (by === "any") return true
         if (typeof by === "object" && "ownGrandwalkerSkill" in by) {
-            return sourcePid === targetPid && isGrandwalkerSkillEffect(state.currentEffectSource?.cardId, state.currentEffectSource?.effectDefId, by.ownGrandwalkerSkill)
+            return sourcePid === targetPid && isGrandwalkerSkillEffect(state, targetPid, state.currentEffectSource?.cardId, state.currentEffectSource?.effectDefId, by.ownGrandwalkerSkill)
         }
         const _exhaustive: never = by
         throw new Error(`想定外の freeSummonFromHandOnDiscarded.by: ${String(_exhaustive)}`)

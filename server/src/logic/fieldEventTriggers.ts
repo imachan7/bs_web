@@ -23,6 +23,7 @@ import { battleBlockerIds } from "../type"
 import { currentLevel, findInstanceAnywhere, getCard, log, opponentOf, pushResumeFrames, resolveInOrder, withWaitingEvent } from "./GameState"
 import { effectiveBp, receivesBpPlus, effectSources, instColors, instFamilies, instTeams, isVirtualSource, instMatchesCostFilter, matchesCostFilter, spiritHasKeywordOrLabel, combinedBraveColorsOk, hostsOf, bravesOf, matchesTarget, battlePartnerMatchesKinds, instNonContinuousEffectsSuppressed } from "../../../shared/rules"
 import { effectActiveOnBoard, isNonContinuousEntry } from "../../../shared/rules/effectStop"
+import { isGrandwalkerSkillEntry } from "../../../shared/rules/grandwalker"
 import { findSpiritAny, requestActivationConfirm, resolveAction } from "./EffectModules"
 import { claimOnce, isOnceUsed, markOnceUsed, markUsedOnceThisTurn, usedCountThisTurn } from "./oncePerTurn"
 import { eventBurstsFrame, fireEventBursts } from "./keywords/burst"
@@ -1134,13 +1135,14 @@ export function fireFieldEventTriggers(
             // 他のイベント（アタック誘発のコア除去など）は従来どおりイベント対象の持ち主が実行者
             const opponentEvent = event.startsWith("opponent") || event === "cardPlacedUnderOpponent"
             const actsOnEventSubject = (effect.action.type === "destroy" && effect.action.target === "self") || (effect.action.type === "exhaust" && effect.action.target === "self")
+            const colorTypeSource = src !== inst && player.field.grandwalkers.some((g) => g.instanceId === src.instanceId) ? src : inst
             return {
                 actionPid: actsOnEventSubject || (opponentEvent && selfOverride.pid !== pid) ? pid : selfOverride.pid,
                 actionSelf: selfOverride.inst,
                 actionTargetId,
-                srcColors: instColors(inst),
+                srcColors: instColors(colorTypeSource),
                 srcInstanceId: inst.instanceId,
-                srcType: getCard(inst.cardId).type,
+                srcType: getCard(colorTypeSource.cardId).type,
                 // self（イベントの主語）と発生源が違うので、発生源のカードも明示的に渡す（名前・召喚時効果の印・「〜の効果で」の記録）
                 srcCardId: inst.cardId,
             }
@@ -1273,7 +1275,8 @@ export function fireFieldEventTriggers(
                 // 中の pay が確認で止まったとき、断った／不発で消費を戻せるよう渡す（triggered と同じ）
                 const action = markPays(bindEventAction(e.effect, bindInfo, event === "anyHandAdded" ? eventInfo?.gainerPid : undefined, state, c.actionPid), { onceRevert: { instanceId: e.inst.instanceId, effectId: onceKey } })
                 emitEffectNoticeFor(state, c.actionPid, e.inst, e.effect)
-                const skillUsedVia = (e.effect as { ability?: string | null }).ability === "skill" ? "grandwalkerSkill" : undefined
+                const skillHost = e.inst.braveCombined === true ? (hostsOf(state.players[pid], e.inst)[0] ?? e.inst) : e.inst
+                const skillUsedVia = isGrandwalkerSkillEntry(state.players[pid], skillHost, e.inst, e.effect.id) ? "grandwalkerSkill" : undefined
                 resolveAction(state, c.actionPid, c.actionSelf, action, c.actionTargetId, c.srcColors, c.srcType, undefined, undefined, c.srcCardId, undefined, undefined, c.srcInstanceId, skillUsedVia, paidOf(e) ? true : undefined)
                 // コストを払えないなどで何も起きなかったら、「ターンに1回」／同時破壊グループの消費を戻す（2026-09-16／fix/destroyed-trigger-once）
                 if (state.effectFizzled) {
@@ -1323,7 +1326,7 @@ export function fireFieldEventTriggers(
                 // 確認・対象選択の発生源カードはエントリの持ち主（合体中のブレイヴならブレイヴ。#1099）
                 sourceCardId: e.inst.cardId,
                 ...confirmPromptIfOptional(state, e.inst, e.effect.optional),
-                ...((e.effect as { ability?: string | null }).ability === "skill" ? { usedVia: "grandwalkerSkill" } : {}),
+                ...(isGrandwalkerSkillEntry(state.players[pid], e.inst.braveCombined === true ? (hostsOf(state.players[pid], e.inst)[0] ?? e.inst) : e.inst, e.inst, e.effect.id) ? { usedVia: "grandwalkerSkill" } : {}),
                 ...(paidOf(e) ? { paidWithSoulCore: true as const } : {}),
             }
         },

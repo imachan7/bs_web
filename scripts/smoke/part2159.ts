@@ -11,7 +11,7 @@ import {
     runTurnStart,
 } from "./helpers"
 import type { GameState, PlayerId } from "./helpers"
-import type { CardData } from "../../server/src/type"
+import type { CardData, CardDataSource } from "../../server/src/type"
 import { CARD_DB } from "../../server/src/logic/GameState"
 import { leaveGrandwalkerToTrash } from "../../server/src/logic/grandwalker/cores"
 import { setCardLookup } from "../../shared/cardDb"
@@ -73,7 +73,7 @@ function registerTestCards(): void {
         effect: "",
         effects: [],
     })
-    const sagaApollo: CardData = {
+    const sagaApollo: CardDataSource = {
         cardId: TEST_SAGA_APOLLO,
         name: "テスト神話ブレイヴ・アポローン専用",
         type: "brave",
@@ -121,6 +121,7 @@ function registerTestCards(): void {
                 timing: "main",
                 whileCombined: true,
                 hostKinds: ["grandwalker"],
+                ability: null,
                 oncePerTurn: true,
                 action: { type: "draw", count: 1 },
             },

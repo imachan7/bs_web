@@ -387,9 +387,11 @@ export interface Oracle {
 export type CardData = CardBase & (NormalBrave | ImajinBrave | SagaBrave | NotBrave) & (NormalNexus | Grandwalker | NotNexus)
 // 創界神ネクサスの効果。【神技】＝"skill"、【神域】＝"domain"、どちらの見出しも付かない効果（「シンボルは赤としても扱う」）＝null
 export type GrandwalkerEffectDef = EffectDef & { ability: "skill" | "domain" | null }
-// 神話ブレイヴの効果。【〜合体中】（whileCombined）では hostKinds を必須にする（省くと創界神ネクサスと合体中に【スピリット合体中】が働く。SAGA_BRAVE.md §2・§5）
+// 神話ブレイヴの効果。【〜合体中】（whileCombined）では hostKinds を必須にし、
+// hostKinds に "grandwalker" を含むときは ability（"skill" | "domain" | null）も必須にする（SAGA_BRAVE.md §2・§5・§6.1）
 export type SagaBraveEffectDef =
-    | (EffectDef & { whileCombined: WhileCombined; hostKinds: BraveHostKind[] })
+    | (EffectDef & { whileCombined: WhileCombined; hostKinds: ("spirit" | "ultimate")[] })
+    | (EffectDef & { whileCombined: WhileCombined; hostKinds: BraveHostKind[]; ability: "skill" | "domain" | null })
     | (EffectDef & { whileCombined?: undefined })
 // カードの JSON に書く形。創界神ネクサスの効果だけ ability が必須（書き忘れると「【神技】発揮後」などに黙って当たらなくなる）。
 // 神話ブレイヴの whileCombined 効果だけ hostKinds が必須。
