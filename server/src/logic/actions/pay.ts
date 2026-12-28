@@ -548,11 +548,8 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
             if (action.target === "self") {
                 return self !== null && battlers(state.players[owner]).some((s) => s.instanceId === self.instanceId) && bounceDenial(state, owner, self, "tegamoto", true) === null
             }
-            if (action.side === "own") {
-                const need = action.upTo === true ? 1 : action.count
-                return returnToTegamotoCandidateCountForPay(state, owner, self?.instanceId, action) >= need
-            }
-            return false
+            const need = action.upTo === true ? 1 : action.count
+            return returnToTegamotoCandidateCountForPay(state, owner, self?.instanceId, action, srcColors, srcType) >= need
         }
         if (action.to === "trash") {
             return self !== null && battlers(state.players[owner]).some((s) => s.instanceId === self.instanceId) && bounceDenial(state, owner, self, "trash", true) === null

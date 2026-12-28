@@ -1,0 +1,536 @@
+[
+  {
+    "cardId": "SD51-001",
+    "name": "ゴッドシーカー 超星使徒ペルディータ",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "purple"
+    ],
+    "family": [
+      "超星",
+      "星竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分のデッキを上から3枚オープンできる。\nその中の創界神ネクサスカードの「ヴィオレ魔ゐ」1枚と、系統：「超星」を持つコスト4以上のカード1枚を手札に加える。\n残ったカードは破棄する。\nLv1･Lv2『自分のメインステップ』\nこのスピリットに赤シンボルと紫シンボル1つずつを追加する。",
+    "effects": [
+      {
+        "id": "SD51-001-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 3
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "hand",
+              "count": 1,
+              "picks": [
+                {
+                  "cardType": "nexus",
+                  "nexusKind": "grandwalker",
+                  "nameIncludes": "ヴィオレ魔ゐ"
+                },
+                {
+                  "family": "超星",
+                  "cost": {
+                    "min": 4
+                  }
+                }
+              ]
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "trash",
+              "count": "all"
+            }
+          ]
+        }
+      },
+      {
+        "id": "SD51-001-e2",
+        "kind": "symbolAddGrant",
+        "levels": [
+          1,
+          2
+        ],
+        "target": "self",
+        "color": "red",
+        "count": 1,
+        "phaseTurn": {
+          "phase": "main",
+          "turn": "own"
+        }
+      },
+      {
+        "id": "SD51-001-e3",
+        "kind": "symbolAddGrant",
+        "levels": [
+          1,
+          2
+        ],
+        "target": "self",
+        "color": "purple",
+        "count": 1,
+        "phaseTurn": {
+          "phase": "main",
+          "turn": "own"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD51-005",
+    "name": "ゴッドシーカー 超星使徒タルボス",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "purple"
+    ],
+    "family": [
+      "超星",
+      "星竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分のデッキを上から3枚オープンできる。\nその中の創界神ネクサスカードの「ヴィオレ魔ゐ」1枚と、系統：「超星」を持つコスト4以上のカード1枚を手札に加える。\n残ったカードは破棄する。\nLv1･Lv2\n系統：「超星」を持つコスト3以下の自分のスピリットすべては、アタックできず、相手の効果を受けない。",
+    "effects": [
+      {
+        "id": "SD51-005-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 3
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "hand",
+              "count": 1,
+              "picks": [
+                {
+                  "cardType": "nexus",
+                  "nexusKind": "grandwalker",
+                  "nameIncludes": "ヴィオレ魔ゐ"
+                },
+                {
+                  "family": "超星",
+                  "cost": {
+                    "min": 4
+                  }
+                }
+              ]
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "trash",
+              "count": "all"
+            }
+          ]
+        }
+      },
+      {
+        "id": "SD51-005-e2",
+        "kind": "constraintGrant",
+        "levels": [
+          1,
+          2
+        ],
+        "target": "ownAll",
+        "filter": {
+          "family": "超星",
+          "cost": {
+            "max": 3
+          },
+          "kinds": [
+            "spirit"
+          ]
+        },
+        "constraint": {
+          "type": "cantAttack"
+        }
+      },
+      {
+        "id": "SD51-005-e3",
+        "kind": "constraintGrant",
+        "levels": [
+          1,
+          2
+        ],
+        "target": "ownAll",
+        "filter": {
+          "family": "超星",
+          "cost": {
+            "max": 3
+          },
+          "kinds": [
+            "spirit"
+          ]
+        },
+        "constraint": {
+          "type": "immuneToEffects",
+          "from": "opponent"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD51-006",
+    "name": "煌星第九使徒フェーベ",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "red",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "超星",
+      "星竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 9000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：星竜＆コスト3以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3『このスピリットの召喚/煌臨時』\n相手のスピリット/アルティメット1体のコア2個を相手のトラッシュに置ける。\nまたは、相手の創界神ネクサスのコア2個をボイドに置ける。\nLv2･Lv3\nこのスピリットは相手のスピリット/ネクサスの効果を受けない。",
+    "effects": [
+      {
+        "id": "SD51-006-e1",
+        "kind": "kourin",
+        "from": [
+          "hand"
+        ],
+        "kourinKind": "normal",
+        "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "family": "星竜",
+          "cost": {
+            "min": 3
+          }
+        },
+        "window": {
+          "phase": "attack",
+          "turn": "both",
+          "timing": "flash"
+        }
+      },
+      {
+        "id": "SD51-006-e2a",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "chooseActionMode",
+          "viableOnly": true,
+          "modes": [
+            {
+              "label": "相手のスピリット/アルティメット1体のコア2個を相手のトラッシュに置く",
+              "actions": [
+                {
+                  "type": "removeCores",
+                  "side": "opponent",
+                  "from": [
+                    "field"
+                  ],
+                  "to": "trash",
+                  "target": "one",
+                  "count": 2,
+                  "filter": {
+                    "kinds": [
+                      "spirit",
+                      "ultimate"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "label": "相手の創界神ネクサスのコア2個をボイドに置く",
+              "actions": [
+                {
+                  "type": "takeGrandwalkerCores",
+                  "pick": {
+                    "side": "opponent"
+                  },
+                  "to": "void",
+                  "count": 2,
+                  "share": "spread"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "SD51-006-e2b",
+        "kind": "triggered",
+        "trigger": "onKourin",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "chooseActionMode",
+          "viableOnly": true,
+          "modes": [
+            {
+              "label": "相手のスピリット/アルティメット1体のコア2個を相手のトラッシュに置く",
+              "actions": [
+                {
+                  "type": "removeCores",
+                  "side": "opponent",
+                  "from": [
+                    "field"
+                  ],
+                  "to": "trash",
+                  "target": "one",
+                  "count": 2,
+                  "filter": {
+                    "kinds": [
+                      "spirit",
+                      "ultimate"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "label": "相手の創界神ネクサスのコア2個をボイドに置く",
+              "actions": [
+                {
+                  "type": "takeGrandwalkerCores",
+                  "pick": {
+                    "side": "opponent"
+                  },
+                  "to": "void",
+                  "count": 2,
+                  "share": "spread"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "SD51-006-e3",
+        "kind": "constraint",
+        "levels": [
+          2,
+          3
+        ],
+        "constraint": {
+          "type": "immuneToEffects",
+          "from": "opponent",
+          "against": [
+            "spirit",
+            "nexus"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD51-010",
+    "name": "ソウルクランチ",
+    "type": "magic",
+    "colors": [
+      "purple"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "red",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "超星"
+    ],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "自分の創界神ネクサスの《神託》でトラッシュに置かれたこのカードは手札に加えられる。\nフラッシュ：\nこのカードを無色として扱い、相手のスピリット/アルティメットのコア2個をリザーブに置く。\nさらに、自分のカード名：「ヴィオレ魔ゐ -魔族side-」のコア1個をボイドに置くことで、この効果で相手のリザーブに置かれるコアすべてはトラッシュに置かれる。",
+    "effects": [
+      {
+        "id": "SD51-010-e1",
+        "kind": "onMilledFromDeck",
+        "levels": null,
+        "by": "source",
+        "source": {
+          "side": "own",
+          "cardType": "nexus",
+          "nexusKind": "grandwalker"
+        },
+        "alsoOracle": true,
+        "optional": true,
+        "then": "returnThisToHand",
+        "oracleOnly": true
+      },
+      {
+        "id": "SD51-010-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "colorless": true,
+        "action": {
+          "type": "chooseActionMode",
+          "viableOnly": true,
+          "modes": [
+            {
+              "label": "相手のスピリット/アルティメットのコア2個をリザーブに置く",
+              "actions": [
+                {
+                  "type": "removeCores",
+                  "side": "opponent",
+                  "from": [
+                    "field"
+                  ],
+                  "to": "reserve",
+                  "target": "spread",
+                  "count": 2,
+                  "filter": {
+                    "kinds": [
+                      "spirit",
+                      "ultimate"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "label": "「ヴィオレ魔ゐ -魔族side-」のコア1個をボイドに置き、コア2個をトラッシュに置く",
+              "actions": [
+                {
+                  "type": "pay",
+                  "cost": {
+                    "type": "takeGrandwalkerCores",
+                    "pick": {
+                      "side": "own",
+                      "name": "ヴィオレ魔ゐ -魔族side-"
+                    },
+                    "to": "void",
+                    "count": 1,
+                    "share": "one"
+                  },
+                  "then": {
+                    "type": "removeCores",
+                    "side": "opponent",
+                    "from": [
+                      "field"
+                    ],
+                    "to": "trash",
+                    "target": "spread",
+                    "count": 2,
+                    "filter": {
+                      "kinds": [
+                        "spirit",
+                        "ultimate"
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  }
+]
