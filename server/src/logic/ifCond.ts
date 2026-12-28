@@ -118,6 +118,8 @@ export function ifCondMet(
           ? state.turnPlayer !== owner
           : "opponentMainStepNow" in cond
           ? state.phase === "main" && state.turnPlayer !== owner
+          : "ownMainStepNow" in cond
+          ? state.phase === "main" && state.turnPlayer === owner
           : "opponentAttackStepNow" in cond
           ? state.phase === "attack" && state.turnPlayer !== owner
           : "magicUsedVia" in cond
