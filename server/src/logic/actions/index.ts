@@ -16,6 +16,7 @@ import { stackFromHandOnOwnKourinInternalHandler } from "../keywords/kourinHandS
 import { offerDeckBottomToTegamotoHandler } from "../zones/deckBottomToTegamoto"
 import { grandwalkerSkillOpenSummonHandler } from "../grandwalkerSkillOpenSummon"
 import { openedExtraToHandPickHandler } from "../keywords/openedExtraToHand"
+import { openedDirectCombineSummonStepHandler } from "../keywords/openedDirectCombineSummon"
 import { handSwapWithFieldInternalHandler, swapSelfWithZoneHandler, swapSelfWithZoneInternalHandler, swapWithHandInternalHandler } from "../handSwap"
 import { resolveHandSwapOnEventHandler, setKeywordTurnLimitHandler } from "../keywords/kansou"
 import { applyAttackLifeDamageGuardInternalHandler, applyAttackLifeDamageInternalHandler } from "../battleResolve"
@@ -237,6 +238,7 @@ const ACTION_HANDLERS: ActionRegistry = {
     offerDeckBottomToTegamoto: offerDeckBottomToTegamotoHandler,
     grandwalkerSkillOpenSummon: grandwalkerSkillOpenSummonHandler,
     openedExtraToHandPick: openedExtraToHandPickHandler,
+    openedDirectCombineSummonStep: openedDirectCombineSummonStepHandler,
     ...millInterruptHandlers,
     ...mirrorSteps,
 }
