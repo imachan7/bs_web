@@ -77,7 +77,7 @@ import { payOffDestroy } from "./summonPayOff"
 import { summonCostWithPrelude, summonPreludeReduction, type SummonPreludeTarget } from "../../../shared/rules/summonPrelude"
 import { noteSummonCostAllCoverage } from "../../../shared/rules/summonCostAll"
 import { wouldDepleteOf, moveSoulCore, placeSoulCoreOnSummoned, soulCoreInReserve, soulCoreInTrash, soulCoreOnInstance, normalCoresOn, normalReserveOf } from "./soulCore"
-import { soulCoreToTrashBlocked } from "../../../shared/rules/constraints"
+import { postBlockFlashSkipped, soulCoreToTrashBlocked } from "../../../shared/rules/constraints"
 import { fireSoulCorePlaced } from "./soulCorePlaced"
 import { recordOpponentAttackSummonCandidates, resolveAttackDeclared } from "./attackDeclared"
 import { resolveBlockDeclared } from "./blockDeclared"
@@ -278,6 +278,14 @@ export function handleAction(
     // 宣言したバーストは、以降に解決する効果が無くなったここで適用する（BURST.md §1.4）。
     // 適用した効果が盤面を動かすので、後始末をもう一度通す。そこで新しく宣言されたバーストがあれば、続けて適用する
     while (applyDeclaredBursts(state) > 0) settleAfterResolution(state)
+    // WS-14（SD49-005-3）：指定する効果以外でブロックされたとき、ブロック時誘発・バーストの後にフラッシュ②を飛ばしてバトル解決へ進む
+    if (state.battle?.skipPostBlockFlashPending && !state.winner && !state.pendingChoice && state.resumeStack.length === 0 && (state.declaredBursts?.length ?? 0) === 0) {
+        delete state.battle.skipPostBlockFlashPending
+        log(state, "効果により、ブロック後のフラッシュタイミングは行えない。")
+        resolveBattle(state)
+        settleAfterResolution(state)
+        while (applyDeclaredBursts(state) > 0) settleAfterResolution(state)
+    }
     // 効果によるターン終了予約（BS37-X06）：派生効果・宣言済みバーストがすべて終わった地点でエンドステップ無しで終了する
     if (state.endTurnPending && !state.winner && !state.pendingChoice && state.resumeStack.length === 0 && (state.declaredBursts?.length ?? 0) === 0) {
         endTurnSkippingEndStep(state)
@@ -1880,8 +1888,10 @@ export function finishBlockDeclaration(
             if (extra && exhaustDeclaredBlocker(state, pid, extra, declaredAttacker, false)) exhaustedBlockers.push(extra)
         }
     }
+    const designatedBlock = directed || forced || (state.battle.designatedBlockerIds ?? []).includes(instanceId)
+    const skipPostBlockFlash = postBlockFlashSkipped(state, designatedBlock)
     const blockerName = declaredBlockers.length > 0 ? declaredBlockers.map((b) => getCard(b.cardId).name).join("・") : "スピリット"
-    log(state, `${state.players[pid].name}の${blockerName}がブロックした！ フラッシュタイミングを開始する。`)
+    log(state, skipPostBlockFlash ? `${state.players[pid].name}の${blockerName}がブロックした！` : `${state.players[pid].name}の${blockerName}がブロックした！ フラッシュタイミングを開始する。`)
     // ブロッカーが決まって初めて効く継続効果（blockingOnly の効果無効など）を『ブロック時』より先に反映する（BS20_PLAN §2 の6）
     refreshLevelAsOverrides(state)
     state.blocksThisTurn += 1
@@ -1892,8 +1902,12 @@ export function finishBlockDeclaration(
         return null
     }
     if (!state.battle) return null
-    // ブロック宣言後は即解決せず、フラッシュを再オープンする（通常は防御側、ownFlashFirst 有効時はアタック側から）
-    openFlashTiming(state)
+    // ブロック宣言後は通常フラッシュ②を開く（ownFlashFirst 有効時はアタック側から）。skipPostBlockFlash 有効時は開かず解決へ進む
+    if (skipPostBlockFlash) {
+        state.battle.skipPostBlockFlashPending = true
+    } else {
+        openFlashTiming(state)
+    }
     return null
 }
 
