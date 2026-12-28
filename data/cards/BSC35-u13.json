@@ -1,0 +1,334 @@
+[
+  {
+    "cardId": "BSC35-X04",
+    "name": "［天秤女王］リヴィー・ラ・フォーレム",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 8,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 13000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 16000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "【チーム：CoZ12】\nLv1･Lv2･Lv3『自分のアタックステップ』\n【CoZ12】を持つ自分のスピリットがアタックしたとき、相手のデッキを上から2枚オープンできる。\nその中にスピリットカードがあるとき、アタックしているスピリット1体を回復させる。\nオープンしたカードはデッキの下に戻す。\nLv2･Lv3『自分のアタックステップ』\n【CoZ12】を持つ自分のスピリットがアタックしている間、相手は、スピリットカードのバースト効果を発揮できない。",
+    "team": [
+      "CoZ12"
+    ],
+    "effects": [
+      {
+        "id": "BSC35-X04-e1",
+        "kind": "fieldEvent",
+        "event": "anySpiritAttacked",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "ownOnly": true,
+        "subjectFilter": {
+          "team": "CoZ12"
+        },
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "from": "opponentDeck",
+              "count": 2
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": {
+                  "revealed": {
+                    "cardType": "spirit"
+                  }
+                },
+                "atLeast": 1
+              },
+              "then": {
+                "type": "refresh",
+                "target": "self"
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "deckBottom",
+              "orderBy": "deckOwner"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BSC35-X04-e2",
+        "kind": "globalConstraint",
+        "levels": [
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "constraint": {
+          "type": "noBurstEffect",
+          "cost": {
+            "min": 0,
+            "max": 99
+          },
+          "cardType": "spirit",
+          "whileOwnBattler": {
+            "kinds": [
+              "spirit"
+            ],
+            "team": "CoZ12"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC35-XA03",
+    "name": "［マテリアルサファイアコーデ］湊 みお",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 6,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "blue"
+    ],
+    "family": [
+      "星麗",
+      "詩姫",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 9000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 13000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "【チーム：ピュアパレット】\nLv1･Lv2･Lv3『自分のアタックステップ』\nコスト6の自分の「友希あいね」/「湊 みお」すべてはブロックされない。\nLv2･Lv3『このスピリットのアタック時』\n相手は手札/手元のカードを使用できない。\nさらに、自分のフィールドに「友希あいね」がいるとき、相手のライフのコア1個をリザーブに置く。",
+    "team": [
+      "ピュアパレット"
+    ],
+    "effects": [
+      {
+        "id": "BSC35-XA03-e1",
+        "kind": "constraintGrant",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "target": "ownAll",
+        "filter": {
+          "cost": {
+            "in": [
+              6
+            ]
+          },
+          "nameContains": [
+            "友希あいね",
+            "湊 みお"
+          ]
+        },
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "constraint": {
+          "type": "unblockableBy"
+        }
+      },
+      {
+        "id": "BSC35-XA03-e2a",
+        "kind": "globalConstraint",
+        "levels": [
+          2,
+          3
+        ],
+        "constraint": {
+          "type": "battleLockWhileBattling",
+          "lock": "handAndTegamoto",
+          "role": "attacker"
+        }
+      },
+      {
+        "id": "BSC35-XA03-e2b",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "condition": {
+          "ownFieldNameIncludes": {
+            "nameContains": "友希あいね",
+            "kinds": [
+              "spirit",
+              "ultimate",
+              "brave",
+              "nexus"
+            ]
+          }
+        },
+        "action": {
+          "type": "lifeCrush",
+          "count": 1,
+          "dest": "reserve"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P19-13",
+    "name": "ユナイトカウンター",
+    "type": "magic",
+    "colors": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "R,P",
+    "limited": false,
+    "effect": "デッキからオープンされたこのカードは、手札に加えられる。\n手札にあるこのカードは、相手がバースト効果以外で1コストも支払わずにスピリットを召喚したとき、コストを支払わずに次の効果をただちに使用できる。\n■BP合計5000まで相手のスピリットを好きなだけ破壊し、破壊した対象の効果を発揮させない。\nこの効果発揮後、1コスト支払うことで、このカードは手札に戻る。\nフラッシュ：\nBP5000以下の相手のスピリット1体をデッキの下に戻す。",
+    "effects": [
+      {
+        "id": "P19-13-e1",
+        "kind": "openedBy",
+        "levels": null,
+        "by": "anyDeckOpen",
+        "timing": "immediate",
+        "dest": "hand",
+        "optional": true
+      },
+      {
+        "id": "P19-13-e2",
+        "kind": "magic",
+        "timing": "paidZeroCounter",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": "any",
+              "budget": {
+                "by": "bp",
+                "amount": 5000
+              },
+              "suppressOwnEffects": true
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "pay",
+              "confirmAtResolve": true,
+              "cost": {
+                "type": "removeCores",
+                "side": "own",
+                "from": [
+                  "field",
+                  "reserve"
+                ],
+                "to": "trash",
+                "target": "spread",
+                "count": 1
+              },
+              "then": {
+                "type": "redirectUsedMagic",
+                "to": "hand"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "P19-13-e3",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "return",
+          "to": "deckBottom",
+          "count": 1,
+          "filter": {
+            "maxBp": 5000
+          }
+        }
+      }
+    ]
+  }
+]

@@ -1,0 +1,316 @@
+[
+  {
+    "cardId": "BSC35-015",
+    "name": "［スターフェス］セイクレア・メトゥーム",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 6,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "god"
+    ],
+    "family": [
+      "星麗",
+      "詩姫",
+      "神衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "【チーム：グランシエスタ/アブソリューツ】\nLv1･Lv2･Lv3『このスピリットの召喚時』\n自分のデッキを下から1枚オープンできる。\nそのカードが系統：「詩姫」を持つスピリットカードのとき、コストを支払わずに召喚できる。\nただし、『このスピリットの召喚時』効果は発揮されない。\n残ったカードは手札に加える。\nLv2･Lv3『このスピリットのアタック時』\nこのターンの間、相手のスピリット1体をBP-5000する。\nこの効果でBP0になったとき破壊する。",
+    "team": [
+      "グランシエスタ",
+      "アブソリューツ"
+    ],
+    "effects": [
+      {
+        "id": "BSC35-015-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "from": "ownDeckBottom",
+              "count": 1
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": 1,
+              "optional": true,
+              "dest": "summon",
+              "pay": "free",
+              "skipOnSummon": true,
+              "pick": {
+                "cardType": "spirit",
+                "family": "詩姫"
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "hand"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BSC35-015-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "bpMinus",
+              "amount": 5000,
+              "count": 1,
+              "onlyRecordNewlyZero": true
+            },
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "lastTarget": true
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC35-020",
+    "name": "［スターフェス］セフィ・アリエス",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 6,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "星麗",
+      "詩姫",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "【チーム：CoZ12/プリティアニマルズ】\n【バースト：相手による自分のスピリット破壊後】\n疲労状態の相手のスピリット2体を好きな順番でデッキの下に戻す。\nまたは、系統：「衣装」を持つ自分のスピリット2体を回復させる。\nこの効果発揮後、このカードをコストを支払わずに召喚する。\nLv3『自分のアタックステップ』\nお互い、スピリット/アルティメット/ネクサスすべての[ソウルコア]以外のコアを取り除けない。",
+    "team": [
+      "CoZ12",
+      "プリティアニマルズ"
+    ],
+    "effects": [
+      {
+        "id": "BSC35-020-e1",
+        "kind": "burst",
+        "event": "ownSpiritDestroyed",
+        "byOpponentEffectOnly": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "chooseActionMode",
+              "modes": [
+                {
+                  "label": "疲労状態の相手のスピリット2体を好きな順番でデッキの下に戻す",
+                  "actions": [
+                    {
+                      "type": "return",
+                      "to": "deckBottom",
+                      "count": 2,
+                      "filter": {
+                        "rested": true
+                      }
+                    }
+                  ]
+                },
+                {
+                  "label": "系統：「衣装」を持つ自分のスピリット2体を回復させる",
+                  "actions": [
+                    {
+                      "type": "refresh",
+                      "count": 2,
+                      "filter": {
+                        "family": "衣装"
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "summon",
+              "from": "burst"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BSC35-020-e2",
+        "kind": "globalConstraint",
+        "levels": [
+          3
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "constraint": {
+          "type": "coresProtected",
+          "side": "both",
+          "includeNexuses": true,
+          "armorChecked": true,
+          "exceptSoulCore": true
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC35-027",
+    "name": "［水瓶の踊り子］アクアエール・シオン",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 5,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "【チーム：CoZ12】\nLv1･Lv2･Lv3\n【CoZ12】を持つコスト5以上の自分のスピリットすべては、相手の効果でフィールドから手札/デッキに戻らない。\nLv3『相手のリフレッシュステップ』\n【CoZ12】を持つ自分のスピリット1体につき、相手は、相手のトラッシュのコア1個を相手のリザーブに戻せない(最大4個)。",
+    "team": [
+      "CoZ12"
+    ],
+    "effects": [
+      {
+        "id": "BSC35-027-e1",
+        "kind": "immunityGrant",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "target": "ownAll",
+        "filter": {
+          "team": "CoZ12",
+          "cost": {
+            "min": 5
+          }
+        },
+        "against": "bounce",
+        "toDeck": true
+      },
+      {
+        "id": "BSC35-027-e2",
+        "kind": "globalConstraint",
+        "levels": [
+          3
+        ],
+        "phase": "refresh",
+        "turn": "opponent",
+        "constraint": {
+          "type": "refreshTrashCoreReturnMinus",
+          "side": "opponent",
+          "counter": {
+            "ownTeam": "CoZ12"
+          },
+          "maxPerSource": 4
+        }
+      }
+    ]
+  }
+]
