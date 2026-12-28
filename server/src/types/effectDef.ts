@@ -344,6 +344,11 @@ type EffectDefBase =
       }
     | {
           id: string
+          kind: "skipOracleOnEffectSummon" // このカードを効果で召喚するとき、《神託》は発揮されない（W49-1・BS49-007）
+          levels: null
+      }
+    | {
+          id: string
           kind: "kourinOriginFreeSummon" // 重ねた直後・『煌臨時』の前に、煌臨元カードになったこのカードを pay の方法で召喚できる（BS42-X01-2・BS45-030-3。Q6793・Q7341・KOURIN.md §7.3）。レベル・whileSelfAttacking・phaseTurn・stackedPick は重ねる直前の状態で判定する
           levels: number[]
           pay: EffectPay // 支払い方法（必須。無償も "free" と明示する。SHINKOURIN_PARTS §2）

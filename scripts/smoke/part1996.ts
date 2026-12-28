@@ -272,17 +272,17 @@ console.log("=== 3. placeGrandwalkerCores 各取り元・coreLimit・誘発 ==="
     }
 }
 {
-    // コアを置けない個体（coreIntakeSelfOnly）の【界放】to:"self" は払えない扱いで発揮しない
+    // 「このネクサスの効果以外でコアを置けない」個体（coreIntakeSelfOnly）でも、自身の効果の to:"self" は置ける
     const s = game("gw-core-intake-refused")
     const ap = put(s, "p1", APOLLON, 3)
     const refused = put(s, "p1", "BS23-072", 1) // coreIntakeSelfOnly を持つカード
-    assert(!canPayResolveShared(s, "p1", refused, { type: "takeGrandwalkerCores", pick: { side: "own", color: "red" }, to: "self", count: 1, share: "spread" }, undefined, "nexus"), "コアを置けない個体の to:self は払えない")
+    assert(canPayResolveShared(s, "p1", refused, { type: "takeGrandwalkerCores", pick: { side: "own", color: "red" }, to: "self", count: 1, share: "spread" }, undefined, "nexus"), "自身の効果でだけコアを置ける個体の to:self は払える")
     resolveAction(s, "p1", refused, {
         type: "pay",
         cost: { type: "takeGrandwalkerCores", pick: { side: "own", color: "red" }, to: "self", count: 1, share: "spread" },
         then: { type: "draw", count: 1 },
     }, undefined)
-    assert(ap.cores === 3 && refused.cores === 1 && s.players.p1.hand.length === 0, "コアを置けない個体の【界放】は発揮せずコアも減らない")
+    assert(ap.cores === 2 && refused.cores === 2 && s.players.p1.hand.length === 1, "自身の効果でだけコアを置ける個体は、自身の効果で創界神ネクサスのコアを置ける")
 }
 
 // =========================================================================

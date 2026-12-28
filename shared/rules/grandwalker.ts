@@ -182,12 +182,47 @@ export function printedSkillDiscount(action: EffectAction): GrandwalkerSkillDisc
     return action.actions.map(printedSkillDiscount).find((d) => d !== undefined)
 }
 
-// [ソウルコア]はボイドに置けないので数えない（Q22727）。exactPrintedCount=true のときは実効コストが印刷数と一致しなければ払えない（BS46-X09【神技：3/5】・Q19519）
+// この創界神ネクサスに効いている grandwalkerSkillCoreRedirect 一覧（WS-12・BS48-X07）。
+// 合体中の神話ブレイヴの【ネクサス合体中】【神域】も含め、grandwalkerAbilities から1か所で集める
+export function activeGrandwalkerSkillCoreRedirects(
+    board: Board,
+    pid: PlayerId,
+    self: CardInstance,
+): { src: CardInstance; effect: Extract<EffectDef, { kind: "grandwalkerSkillCoreRedirect" }> }[] {
+    const out: { src: CardInstance; effect: Extract<EffectDef, { kind: "grandwalkerSkillCoreRedirect" }> }[] = []
+    const selfLv = currentLevel(self).level
+    for (const { source: src, effect: e } of grandwalkerAbilities(board.players[pid], self, "domain")) {
+        if (e.kind !== "grandwalkerSkillCoreRedirect") continue
+        if (!entryActive(board, pid, src, e, src.instanceId === self.instanceId ? selfLv : currentLevel(src).level, self)) continue
+        if (e.phaseTurn !== undefined) {
+            if (board.phase !== e.phaseTurn.phase) continue
+            if (e.phaseTurn.turn === "own" && board.turnPlayer !== pid) continue
+            if (e.phaseTurn.turn === "opponent" && board.turnPlayer === pid) continue
+        }
+        if (e.condition?.grandwalkers !== undefined && matchingGrandwalkers(board, pid, e.condition.grandwalkers, self).length === 0) continue
+        if (e.oncePerTurn && src.triggeredUsedTurn?.[e.id] === board.turn) continue
+        noteCoverage(e, "grandwalkerSkillCoreRedirect")
+        out.push({ src, effect: e })
+    }
+    return out
+}
+
+// 【神技】/【転神】の支払いに使えるコア数。通常は[ソウルコア]を除く通常コアのみ（Q22727）だが、
+// 自分のトラッシュへ振り替える効果（grandwalkerSkillCoreRedirect）が有効かつトラッシュ置きが禁止されていなければ[ソウルコア]も数える
+export function grandwalkerSkillPayableCores(board: Board, pid: PlayerId, self: CardInstance): number {
+    const player = board.players[pid]
+    const normals = normalCoresOn(player, self)
+    const redirectMax = activeGrandwalkerSkillCoreRedirects(board, pid, self).reduce((sum, r) => sum + r.effect.maxCores, 0)
+    if (redirectMax > 0 && !soulCoreToTrashBlocked(board, pid)) return self.cores
+    return normals
+}
+
+// [ソウルコア]はボイドに置けないので通常は数えない（Q22727）。exactPrintedCount=true のときは実効コストが印刷数と一致しなければ払えない（BS46-X09【神技：3/5】・Q19519）
 export function canPayGrandwalkerSkill(board: Board, pid: PlayerId, self: CardInstance, printed: number, discount?: GrandwalkerSkillDiscount, exactPrintedCount?: true): boolean {
     const player = board.players[pid]
     const cost = grandwalkerSkillCost(board, pid, self, printed, undefined, discount)
     if (exactPrintedCount === true && cost !== printed) return false
-    return player.field.grandwalkers.some((gw) => gw.instanceId === self.instanceId) && normalCoresOn(player, self) >= cost
+    return player.field.grandwalkers.some((gw) => gw.instanceId === self.instanceId) && grandwalkerSkillPayableCores(board, pid, self) >= cost
 }
 
 // この創界神ネクサスにまだ置けるコア数（上限 coreLimit を守る。Q22925）

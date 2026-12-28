@@ -1611,3 +1611,14 @@ export type EffectDefContinuous =
           fromHandOnly: true
           optional: true
       }
+    | {
+          id: string
+          kind: "grandwalkerSkillCoreRedirect" // 【神技】/【転神】でボイドに置くコアのうち最大 maxCores 個を to（自分のトラッシュ）に置ける（WS-12・BS48-X07）
+          levels: number[] | null
+          whileCombined?: WhileCombined
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
+          condition?: { grandwalkers: GrandwalkerPick }
+          maxCores: number // 振り替え上限（BS48-X07: 3）
+          to: "ownTrash" // 振り替え先（必須）
+          oncePerTurn: boolean // ターンに1回（個体ごと。使わないと選んだら消費しない）
+      }
