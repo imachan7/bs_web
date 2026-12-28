@@ -1998,6 +1998,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/bounceStayChoice.ts
 
+- `BOUNCE_STAY_COST_AXES`（const）：alsoOnReturn＋optional（戻し待機中の「フィールドに残る」確認）でこのファイルが判定・支払いできる
 - `suspendBounceStayChoiceIfNeeded`（fn）
 - `applyBounceStayChoice`（fn）
 
@@ -3226,6 +3227,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `summonSpiritFromHandCandidates`（fn）：F45-17（BS45-X04）・G45-8（BS45-035）：reviveOnDestroy.cost.summonSpiritFromHand で召喚できる手札スピリットの添…
 - `startReviveSummonSpiritFromHand`（fn）：F45-17（BS45-X04）・G45-8（BS45-035）：alsoVoidCoreToSelf を置いてから手札スピリットを召喚し、完了後に reviveFinishInt…
 - `startRevivePayAction`（fn）：G45-3（BS45-009）・G45-9（BS45-046）：reviveOnDestroy.cost.action を既存の pay 経由で支払い、完了後に reviveFin…
+- `canPayOwnLifeOneToSelf`（fn）：cost.ownLifeOneToSelf（BS33-046-1・BS48-070・CB09-056）の支払い可否と支払い本体。
+- `payOwnLifeOneToSelf`（fn）
+- `kourinStackCandidates`（fn）：cost.kourinStack（BS40-052・CB08-032）で重ねられる手札の添字一覧。条件は無視できず（Q6415。
+- `applyKourinStack`（fn）：cost.kourinStack の重ねる手順。待機（破壊・戻し）を解いて同じ状態で残ったあとに、
 
 ## server/src/logic/reviveDrawCost.ts
 

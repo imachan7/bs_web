@@ -21,6 +21,10 @@ import { isOnceNameUsed, markOnceNameUsed } from "./oncePerTurn"
 import { canPayLife, lifeCostQuery, recordLifeLoss, settleLifeZero } from "./lifeGate"
 import { fireLifeLostTriggers } from "./lifeReducedTriggers"
 import { normalLifeOf, takeLifeCores } from "./lifeCores"
+import { zoneCardCostAs } from "../../../shared/cost"
+import { kourinCheckCard } from "../../../shared/rules/kourin"
+import { matchesPick } from "./actions/revealAction"
+import { doKourinByMode } from "./keywords/kourin"
 
 type ReviveDef = Extract<EffectDef, { kind: "reviveOnDestroy" }>
 
@@ -350,4 +354,53 @@ export function startRevivePayAction(
             mode,
         },
     })
+}
+
+// cost.ownLifeOneToSelf（BS33-046-1・BS48-070・CB09-056）の支払い可否と支払い本体。
+// 破壊・消滅（revive.ts）と戻し（bounceStayChoice.ts）で共用する。
+// [ソウルコア]がライフにあるときの選択（needsLifeSoulChoice）は呼び出し側が聞き、答えを soulFromLife で渡す
+export function canPayOwnLifeOneToSelf(state: GameState, ownerPid: PlayerId, inst: CardInstance): string | null {
+    return state.players[ownerPid].life <= 0 || !canPayLife(state, lifeCostQuery(ownerPid, 1, inst)) ? "ライフを減らせない" : null
+}
+
+export function payOwnLifeOneToSelf(state: GameState, ownerPid: PlayerId, inst: CardInstance, effect: ReviveDef, soulFromLife?: boolean): boolean {
+    const player = state.players[ownerPid]
+    if (canPayOwnLifeOneToSelf(state, ownerPid, inst) !== null) return false
+    const { taken } = takeLifeCores(state, ownerPid, 1, "instance", { toInstanceId: inst.instanceId, ...(soulFromLife ? { soulFromLife: true } : {}) })
+    recordLifeLoss(state, ownerPid, taken, inst, "cost")
+    inst.cores += taken
+    log(state, `${player.name}はライフのコア${taken}個を${getCard(inst.cardId).name}に置いた。（残りライフ${player.life}）`)
+    if (settleLifeZero(state, ownerPid) !== "lost") {
+        fireLifeLostTriggers(state, ownerPid, {
+            lifeReduced: taken,
+            lifeLossCause: { pid: ownerPid, kind: "cost" },
+            ...(effect.cost?.noOwnBurst === true ? { lifeLossByNoOwnBurst: true as const } : {}),
+        }, "ownFirst")
+    }
+    return true
+}
+
+// cost.kourinStack（BS40-052・CB08-032）で重ねられる手札の添字一覧。条件は無視できず（Q6415。
+// BS42-025 は mode.condition:"ignore"）、[ソウルコア]の扱いもその回の重ね方どおりに判定する（KOURIN.md §4）
+export function kourinStackCandidates(state: GameState, ownerPid: PlayerId, inst: CardInstance, effect: ReviveDef): number[] {
+    const mode = effect.cost?.kourinStack
+    if (!mode) return []
+    return state.players[ownerPid].hand.flatMap((id, i) => {
+        if (mode.pick && !matchesPick(id, mode.pick, zoneCardCostAs(state, ownerPid, getCard(id), "hand"), undefined, state, ownerPid)) {
+            return []
+        }
+        return typeof kourinCheckCard(state, ownerPid, id, mode, inst.instanceId, { allowWaitingTarget: true }) === "string"
+            ? []
+            : [i]
+    })
+}
+
+// cost.kourinStack の重ねる手順。待機（破壊・戻し）を解いて同じ状態で残ったあとに、
+// 通常の《煌臨》と同じ手順（doKourinByMode）で重ねる。『煌臨時』も「《煌臨》したとき」も通常どおり起きる（BS40-052-2）
+export function applyKourinStack(state: GameState, ownerPid: PlayerId, inst: CardInstance, effect: ReviveDef, cardId: string): void {
+    if (!effect.cost?.kourinStack) return
+    const result = doKourinByMode(state, ownerPid, cardId, inst.instanceId, effect.cost.kourinStack, () => {})
+    if (result === "failed") {
+        log(state, `${getCard(cardId).name}は《煌臨》できなくなったため、重ねなかった。`)
+    }
 }

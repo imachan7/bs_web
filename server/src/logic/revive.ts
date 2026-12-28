@@ -30,8 +30,7 @@ import type { CardInstance, CardType, FamilyFilter, PendingChoice, DestroyContex
 import type { SourceCoreKeep } from "../../../shared/rules/coreGate"
 import { millAllowed, noteMilled } from "./zones/mill"
 import { trashUnderCards } from "./zones/underCards"
-import { applyMoveKourinOrigin, doKourinByMode, moveKourinOriginsTo, returnCardsToDeckWithOrder, takeKourinOrigins } from "./keywords/kourin"
-import { kourinCheckCard } from "../../../shared/rules/kourin"
+import { applyMoveKourinOrigin, moveKourinOriginsTo, returnCardsToDeckWithOrder, takeKourinOrigins } from "./keywords/kourin"
 import { isOnceNameUsed, markOnceNameUsed } from "./oncePerTurn"
 import { currentLevel, draw, findInstanceAnywhere, getCard, log, instMinLevelCores, summonMinCores, opponentOf, suspend, findBattler } from "./GameState"
 
@@ -60,7 +59,7 @@ import { ownFieldSymbolColors } from "../../../shared/cost"
 import { cardHasColor, cardHasFamily, cardIsType, canDiscardHand, handImmuneFor, hostsOf, effectActiveAtLevel, effectiveBp, effectSources, hasArmorAgainst, hasHeavyArmorAgainst, spiritHasKeyword, isVirtualSource, matchesFamilyFilter, ownFieldOnlyColor, activeConstraintsWithSource, battlers, instColors, isMagicCard, effectSourceTypeMatches, boardResistanceAgainst, timedPlayerRules } from "../../../shared/rules"
 import { canExhaustNexus, exhaustSpirit, summonFreeFromHandIndex, countEffectCounter } from "./EffectModules"
 import { unpayableReason } from "./actions/pay"
-import { applyHandDiscardMany, canPayDiscardUnderOne, canPayHandDiscardMany, canPayOpponentLifeOneToVoid, canPayTrashNonSoulOneToLife, canPayVoidOneToLife, canPayVoidOneToSelf, markReviveLimitUsed, payDiscardUnderOne, payOpponentLifeOneToVoid, payTrashNonSoulOneToLife, payVoidOneToLife, payVoidOneToSelf, placeVoidCoresOnRevived, reviveLimitBlocked, runReviveThen, startRevivePayAction, startReviveSummonSpiritFromHand, summonSpiritFromHandCandidates } from "./reviveCostHelpers"
+import { applyHandDiscardMany, applyKourinStack, canPayOwnLifeOneToSelf, kourinStackCandidates, payOwnLifeOneToSelf, canPayDiscardUnderOne, canPayHandDiscardMany, canPayOpponentLifeOneToVoid, canPayTrashNonSoulOneToLife, canPayVoidOneToLife, canPayVoidOneToSelf, markReviveLimitUsed, payDiscardUnderOne, payOpponentLifeOneToVoid, payTrashNonSoulOneToLife, payVoidOneToLife, payVoidOneToSelf, placeVoidCoresOnRevived, reviveLimitBlocked, runReviveThen, startRevivePayAction, startReviveSummonSpiritFromHand, summonSpiritFromHandCandidates } from "./reviveCostHelpers"
 
 // 「破壊される代わりに復活**できる**」の確認を保留リストへ積む。
 // 破壊はこの時点では行わない（対象は場に残ったまま）。承認・拒否は handleAction の末尾で確認したあと、
@@ -730,23 +729,6 @@ function tryReviveOnDestroy(
     // （applyRevived の後）に doKourinByMode で行うので、ここでは選んだ1枚を運ぶだけ
     let kourinStackCardId: string | undefined
 
-    // cost.kourinStack で重ねられる手札の添字一覧。条件は無視できず（Q6415。BS42-025 は mode.condition:"ignore"）、
-    // [ソウルコア]の扱いもその回の重ね方どおりに判定する（KOURIN.md §4）
-    const kourinStackCandidates = (
-        effect: Extract<EffectDef, { kind: "reviveOnDestroy" }>,
-    ): number[] => {
-        const mode = effect.cost?.kourinStack
-        if (!mode) return []
-        return player.hand.flatMap((id, i) => {
-            if (mode.pick && !matchesPick(id, mode.pick, zoneCardCostAs(state, ownerPid, getCard(id), "hand"), undefined, state, ownerPid)) {
-                return []
-            }
-            return typeof kourinCheckCard(state, ownerPid, id, mode, inst.instanceId, { allowWaitingTarget: true }) === "string"
-                ? []
-                : [i]
-        })
-    }
-
     const applyCost = (
         effect: Extract<EffectDef, { kind: "reviveOnDestroy" }>,
         source?: CardInstance,
@@ -1042,25 +1024,13 @@ function tryReviveOnDestroy(
             if (settleLifeZero(state, ownerPid) !== "lost") fireLifeLostTriggers(state, ownerPid, { lifeReduced: taken, lifeLossCause: { pid: ownerPid, kind: "cost" } }, "ownFirst")
             return true
         }
-        // F29（BS33-046-1）：自分のライフのコア1個をこのスピリット自身に置く。noOwnBurst 付きなら自分のバーストは発動できない
+        // F29（BS33-046-1）：自分のライフのコア1個をこのスピリット自身に置く。判定・支払いは戻し経路と共用
         if (effect.cost?.ownLifeOneToSelf) {
-            if (player.life <= 0) return false
-            if (!canPayLife(state, lifeCostQuery(ownerPid, 1, inst))) return false
+            if (canPayOwnLifeOneToSelf(state, ownerPid, inst) !== null) return false
             if (chosen?.soulFromLife === undefined && needsLifeSoulChoice(state, ownerPid, 1, "instance")) {
                 return suspendReviveLifeSoulChoice(state, ownerPid, ownerPid, inst, effect, source, context, "instance")
             }
-            const { taken } = takeLifeCores(state, ownerPid, 1, "instance", { toInstanceId: inst.instanceId, ...(chosen?.soulFromLife ? { soulFromLife: true } : {}) })
-            recordLifeLoss(state, ownerPid, taken, inst, "cost")
-            inst.cores += taken
-            log(state, `${player.name}はライフのコア${taken}個を${getCard(inst.cardId).name}に置いた。（残りライフ${player.life}）`)
-            if (settleLifeZero(state, ownerPid) !== "lost") {
-                fireLifeLostTriggers(state, ownerPid, {
-                    lifeReduced: taken,
-                    lifeLossCause: { pid: ownerPid, kind: "cost" },
-                    ...(effect.cost.noOwnBurst === true ? { lifeLossByNoOwnBurst: true as const } : {}),
-                }, "ownFirst")
-            }
-            return true
+            return payOwnLifeOneToSelf(state, ownerPid, inst, effect, chosen?.soulFromLife)
         }
         // BS26-040：相手のデッキを上から N 枚破棄する（持ち主が払う。相手のデッキ保護が効けば払えない）
         if (effect.cost?.opponentMillCount !== undefined) {
@@ -1408,7 +1378,7 @@ function tryReviveOnDestroy(
             // N5：このスピリットに《煌臨》でカードを重ねることがコスト（BS40-052）。
             // 重ねるカードは持ち主が選ぶ（候補1枚なら選ばせない。非対話は先頭）。
             // 実際に重ねるのは破壊待機を解いたあとなので、ここでは選んだ1枚を控えるだけ
-            const indices = kourinStackCandidates(effect)
+            const indices = kourinStackCandidates(state, ownerPid, inst, effect)
             if (indices.length === 0) return false
             const pickedIndex = chosen?.cardIndex !== undefined && indices.includes(chosen.cardIndex) ? chosen.cardIndex : undefined
             if (pickedIndex === undefined && chosen?.cardIndex !== undefined) return false
@@ -1512,7 +1482,8 @@ function tryReviveOnDestroy(
             const has = player.field.nexuses.some((n) => !isTrashWaiting(n) && (spec === true || cardNameContains(n, spec.nameContains)))
             return has ? null : "破壊できる自分のネクサスがない"
         }
-        if (cost.ownLifeOneToVoid || cost.ownLifeOneToReserve || cost.ownLifeOneToSelf) return player.life <= 0 || !canPayLife(state, lifeCostQuery(ownerPid, 1, inst)) ? "ライフを減らせない" : null
+        if (cost.ownLifeOneToSelf) return canPayOwnLifeOneToSelf(state, ownerPid, inst)
+        if (cost.ownLifeOneToVoid || cost.ownLifeOneToReserve) return player.life <= 0 || !canPayLife(state, lifeCostQuery(ownerPid, 1, inst)) ? "ライフを減らせない" : null
         if (cost.coresToLeaving) return canPayCoresToLeaving(state, ownerPid, source ?? inst, cost.coresToLeaving) ? null : "置けるコアがない"
         if (cost.opponentLifeOneToTrash) return state.players[opponentOf(ownerPid)].life <= 0 || !canPayLife(state, lifeCostQuery(opponentOf(ownerPid), 1, inst, ownerPid)) ? "相手のライフを減らせない" : null
         if (cost.opponentLifeOneToVoid) return canPayOpponentLifeOneToVoid(state, ownerPid, inst)
@@ -1565,7 +1536,7 @@ function tryReviveOnDestroy(
             return unpayableReason(state, ownerPid, src, cost.action, instColors(src), getCard(src.cardId).type)
         }
         if (cost.kourinStack) {
-            return kourinStackCandidates(effect).length > 0 ? null : "《煌臨》で重ねられるカードがない"
+            return kourinStackCandidates(state, ownerPid, inst, effect).length > 0 ? null : "《煌臨》で重ねられるカードがない"
         }
         if (cost.drawOwn !== undefined) {
             return canPayDrawOwnCost(state, ownerPid, cost.drawOwn, source ?? inst) ? null : "ドローできない"
@@ -1715,10 +1686,7 @@ function tryReviveOnDestroy(
         if (!effect.cost?.kourinStack || kourinStackCardId === undefined) return
         const cardId = kourinStackCardId
         kourinStackCardId = undefined
-        const result = doKourinByMode(state, ownerPid, cardId, inst.instanceId, effect.cost.kourinStack, () => {})
-        if (result === "failed") {
-            log(state, `${getCard(cardId).name}は《煌臨》できなくなったため、重ねなかった。`)
-        }
+        applyKourinStack(state, ownerPid, inst, effect, cardId)
     }
 
     // source＝発生源の個体。scope:"self" は破壊される個体自身、合体中ブレイヴ由来（BS30-063）は
