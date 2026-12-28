@@ -15,13 +15,15 @@ import { withMagicSlot } from "../magic/slot"
 import { announceBurstMagicEffect } from "./burstMagicEffect"
 import { applyKidoTargetAll } from "./kidoTargetAll"
 import { stripBurstSelfMove } from "./opponentDiscardedBurst"
-import { emitEvent, hasBurstMagicFreeEffect, resolveAction } from "../EffectModules"
+import { emitEvent, hasBurstMagicFreeEffect, resolveAction, settleEffectExit } from "../EffectModules"
 import { anyWaiting } from "../../../../shared/rules/waiting"
 import type { BurstDestroyedMember, BurstFinishOrigin, BurstOrigin, BurstEvent, CardInstance, CardType, Color, DeclaredBurst, EffectAction, EffectDef, EventBurstCheck, FieldEvent, GameState, PendingChoice, PlayerId, ResumeFrame } from "../../type"
+import type { PresentedHandCard } from "../../types/choice"
 import { currentLevel, fieldInstanceIdsOf, getCard, log, opponentOf, pushResumeFrames, requestTrashReturn, resolveInOrder, suspend } from "../GameState"
 import { effectStoppedFor, entryActive } from "../../../../shared/rules/effectStop"
 import { bindEventTargets, fireFieldEventTriggers, notifyHandGained, queueHandReduced } from "../fieldEventTriggers"
-import { ownBurstActivatedHandItems } from "../handFreeSummon"
+import { hasPendingFramesOfEffect } from "../derivedSettle"
+import { ownBurstActivatedHandItems, presentBurstActivatedHandCards } from "../handFreeSummon"
 import { opponentBurstActivatedHandItems } from "../summonOnOpponentAction"
 import { cardIsType, onlyUsableDenial, burstActivationForbidden, effectSources, hasGlobalConstraint, isMagicCard, matchesTarget, timedAllFlashLocked, timedContentsFor, timedPlayerRules, timedRecordsFor, handCardBanned, trashCardEffectsDisabled } from "../../../../shared/rules"
 import { globalConstraintsOf } from "../../../../shared/rules/summonGate"
@@ -99,6 +101,19 @@ export function continueBurstActivation(state: GameState, frame: BurstFinishFram
         returnTrashOnOwnBurstActivated(state, frame.pid, frame.trashBefore ?? [])
         return
     }
+    if (frame.settleEffectId !== undefined) {
+        const presentedHand = settleEffectExit(state, frame.pid, frame.settleEffectId, {
+            presentHand: () => presentBurstActivatedHandCards(state, frame.pid, getCard(frame.cardId)),
+        })
+        const { settleEffectId: _dropSettle, ...rest } = frame
+        const next: BurstFinishFrame = { ...rest, ...(presentedHand !== undefined ? { presentedHand } : {}) }
+        if (state.winner) return
+        if (state.pendingChoice) {
+            pushResumeFrames(state, [next])
+            return
+        }
+        frame = next
+    }
     let taxUnpaid = false
     if (frame.stage === "finish") {
         // 税を断った・払えなかったバーストは効果全体が発揮できないので、その後の thenPay も出さない
@@ -138,7 +153,7 @@ export function continueBurstActivation(state: GameState, frame: BurstFinishFram
     if (frame.stage !== "notify" && !frame.conditionFailed && !taxUnpaid && !state.winner) {
         if (tryHandFollowBurstDeclarations(state, frame)) return
     }
-    fireOwnBurstActivated(state, frame.pid, new Set(frame.before), frame.cardId, frame.trashBefore, frame.via, frame.viaSourceType)
+    fireOwnBurstActivated(state, frame.pid, new Set(frame.before), frame.cardId, frame.trashBefore, frame.via, frame.viaSourceType, frame.presentedHand)
 }
 
 function findHandFollowBurstCards(state: GameState, pid: PlayerId, resolvedBurstCardId: string): string[] {
@@ -403,6 +418,7 @@ export function fireOwnBurstActivated(
     trashBefore?: string[],
     via?: "kido",
     viaSourceType?: CardType,
+    presentedHand?: PresentedHandCard[],
 ): void {
     if (state.winner) return
     const after = fieldInstanceIdsOf(state, pid)
@@ -423,7 +439,7 @@ export function fireOwnBurstActivated(
             ...(viaSourceType !== undefined ? { burstActivatedByType: viaSourceType } : {}),
         },
         undefined,
-        ownBurstActivatedHandItems(state, pid, getCard(cardId).colors),
+        ownBurstActivatedHandItems(state, pid, getCard(cardId), presentedHand),
         excludeInstanceIds,
     )
     // トラッシュにあるこのカードが自分のバースト発動後に手札に戻る（BSC15-003）。
@@ -1297,7 +1313,25 @@ function applyDeclaredBurst(state: GameState, d: DeclaredBurst): void {
     // マジックのバースト効果の発揮を countsBurst:true の発生源に記録する（解決中に召喚された発生源は数えないよう解決前に記録。Q1911・Q3029・Q3030）
     if (!blocked && !conditionFailed && isMagicCard(card, "revealed", state, d.pid)) recordMagicBurstUsed(state, d.pid)
     state.resumeEffectDefId = effect.id
-    resolveAction(state, d.pid, null, actionToRun, target, magicEffectiveColors(state, d.pid, card, true), card.type, undefined, undefined, d.cardId, undefined, true, undefined, undefined, undefined, undefined, undefined, treatOwnLifeAs)
+    const prevHold = state.holdDerivedFor
+    if (burstEffectId !== undefined) state.holdDerivedFor = burstEffectId
+    try {
+        resolveAction(state, d.pid, null, actionToRun, target, magicEffectiveColors(state, d.pid, card, true), card.type, undefined, undefined, d.cardId, undefined, true, undefined, undefined, undefined, undefined, undefined, treatOwnLifeAs)
+    } finally {
+        if (prevHold !== undefined) state.holdDerivedFor = prevHold
+        else delete state.holdDerivedFor
+    }
+    let presentedHand: PresentedHandCard[] | undefined
+    let settleEffectId: string | undefined
+    if (burstEffectId !== undefined) {
+        if (!state.pendingChoice && !hasPendingFramesOfEffect(state, burstEffectId)) {
+            presentedHand = settleEffectExit(state, d.pid, burstEffectId, {
+                presentHand: () => presentBurstActivatedHandCards(state, d.pid, card),
+            })
+        } else {
+            settleEffectId = burstEffectId
+        }
+    }
     continueBurstActivation(state, {
         kind: "burstFinish",
         stage: "finish",
@@ -1312,6 +1346,8 @@ function applyDeclaredBurst(state: GameState, d: DeclaredBurst): void {
         ...((d.origin === "uHand" || d.origin === "hand") && conditionFailed ? { conditionFailed: true as const } : {}),
         drawBaseline,
         ...(burstEffectId !== undefined ? { burstEffectId } : {}),
+        ...(settleEffectId !== undefined ? { settleEffectId } : {}),
+        ...(presentedHand !== undefined ? { presentedHand } : {}),
         before: [...before],
         trashBefore,
     })
@@ -1364,7 +1400,25 @@ export function activateBurstCard(state: GameState, owner: PlayerId, cardId: str
     const colorless = !blocked && effect.colorlessWhenVia !== undefined && via === effect.colorlessWhenVia
     if (!blocked && conditionMet && isMagicCard(card, "revealed", state, owner)) recordMagicBurstUsed(state, owner)
     state.resumeEffectDefId = effect.id
-    resolveAction(state, owner, null, actionToRun, undefined, colorless ? [] : magicEffectiveColors(state, owner, card, true), card.type, undefined, undefined, cardId, undefined, true, undefined, undefined, undefined, undefined, undefined, treatOwnLifeAs, undefined, burstTrackId)
+    const prevHold = state.holdDerivedFor
+    if (burstEffectId !== undefined) state.holdDerivedFor = burstEffectId
+    try {
+        resolveAction(state, owner, null, actionToRun, undefined, colorless ? [] : magicEffectiveColors(state, owner, card, true), card.type, undefined, undefined, cardId, undefined, true, undefined, undefined, undefined, undefined, undefined, treatOwnLifeAs, undefined, burstTrackId)
+    } finally {
+        if (prevHold !== undefined) state.holdDerivedFor = prevHold
+        else delete state.holdDerivedFor
+    }
+    let presentedHand: PresentedHandCard[] | undefined
+    let settleEffectId: string | undefined
+    if (burstEffectId !== undefined) {
+        if (!state.pendingChoice && !hasPendingFramesOfEffect(state, burstEffectId)) {
+            presentedHand = settleEffectExit(state, owner, burstEffectId, {
+                presentHand: () => presentBurstActivatedHandCards(state, owner, card),
+            })
+        } else {
+            settleEffectId = burstEffectId
+        }
+    }
     continueBurstActivation(state, {
         kind: "burstFinish",
         stage: "finish",
@@ -1379,6 +1433,8 @@ export function activateBurstCard(state: GameState, owner: PlayerId, cardId: str
         ...(viaSourceType !== undefined ? { viaSourceType } : {}),
         drawBaseline,
         ...(burstEffectId !== undefined ? { burstEffectId } : {}),
+        ...(settleEffectId !== undefined ? { settleEffectId } : {}),
+        ...(presentedHand !== undefined ? { presentedHand } : {}),
         before: [...before],
         trashBefore,
     })

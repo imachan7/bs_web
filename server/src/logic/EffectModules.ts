@@ -1214,6 +1214,70 @@ export function pruneEffectHandBans(state: GameState): void {
     else state.effectHandBans = next
 }
 
+// 一番外側の効果の出口：規則の処理（ブレイヴ分離）→ 派生前の手札提示 → 派生 → [ソウルコア]の手札召喚 → 手札制限の片付け。
+// resolveAction の出口とバースト本体終了時（keywords/burst.ts）の両方がこの1か所を通る
+export function settleEffectExit<T = undefined>(
+    state: GameState,
+    owner: PlayerId,
+    effectId: string,
+    opts?: {
+        trashedPids?: ReadonlySet<PlayerId>
+        skipSoulCoreTrashed?: boolean
+        presentHand?: () => T | undefined
+    },
+): T | undefined {
+    // 出口の分離が確認を立てたかどうかを見るため、直前の選択待ちを控える（その前に走る
+    // separateBravesCantCombine の確認とは区別する）
+    const choiceBeforeSeparation = state.pendingChoice
+    if (!state.pendingChoice && !state.winner) {
+        settleRuleProcessing(state)
+    }
+    const separationSuspended = state.pendingChoice !== null && state.pendingChoice !== choiceBeforeSeparation && !state.winner
+    if (separationSuspended) {
+        pushSettleDerivedAfterSeparation(state, effectId, owner)
+    }
+    const skipSoulCore = opts?.skipSoulCoreTrashed === true
+    let presentedHand: T | undefined
+    if (!state.pendingChoice) {
+        const queuedPids = !skipSoulCore ? takeQueuedSoulCoreTrashedPids(state, effectId) : []
+        const pids = !skipSoulCore ? [...new Set([...queuedPids, ...(opts?.trashedPids ?? [])])] : []
+        const hasDerived = !state.winner && hasDerivedForEffect(state, effectId)
+        if (hasDerived && opts?.presentHand) presentedHand = opts.presentHand()
+        if (!skipSoulCore && pids.length > 0 && !state.winner) {
+            const presentedByPid = hasDerived ? presentSoulCoreTrashedHandCardsForPids(state, pids) : undefined
+            settleDerived(state, effectId, undefined, true)
+            if (state.pendingChoice && !state.winner) {
+                pushResumeFrames(state, [
+                    {
+                        kind: "action",
+                        selfInstanceId: null,
+                        action: {
+                            type: "resolveSoulCoreTrashedAfterEffect",
+                            trashedPids: pids,
+                            effectId,
+                            settled: true,
+                            ...(presentedByPid !== undefined ? { presentedByPid } : {}),
+                        },
+                    },
+                ])
+            } else {
+                resolveSoulCoreTrashedHandItems(state, pids, presentedByPid)
+            }
+        } else {
+            settleDerived(state, effectId, undefined, true)
+        }
+    } else {
+        if (separationSuspended && opts?.presentHand && hasDerivedForEffect(state, effectId)) {
+            presentedHand = opts.presentHand()
+        }
+        if (!skipSoulCore && opts?.trashedPids && opts.trashedPids.size > 0 && !state.winner) {
+            queueSoulCoreTrashedAfterEffect(state, effectId, [...opts.trashedPids])
+        }
+    }
+    pruneEffectHandBans(state)
+    return presentedHand
+}
+
 // アタックでライフが減る手順の、選択（ライフの[ソウルコア]を含めるか等）からの再開。効果の発揮ではないので、
 // 効果の通知を出さず、「効果でコアが置かれた」等の判定にも効果として見せない（2026-12-27 ユーザー報告）
 const BATTLE_PROCEDURE: ReadonlySet<EffectAction["type"]> = new Set(["applyAttackLifeDamageInternal", "applyAttackLifeDamageGuardInternal"])
@@ -1525,57 +1589,24 @@ export function resolveAction(
             refreshLevelAsOverrides(state)
         }
     }
-    // 合体条件・合体数上限を満たさなくなったブレイヴの分離は、一番外側の効果を解決し終えた後、
-    // そこから誘発する効果を解決する前に行う（公式回答 2026-12-08・#885。2026-11-25 の手ごと分離（#707）を改める）。
-    // 選択待ちで止まっている間や、同じ効果の続きのフレームが残っている間は、まだ効果の途中なので分離しない。
-    // マジックの効果は runMagicActions の終わり（magic/resolve.ts）が同じ時点を受け持つ（holdDerivedFor が付いている間はここでは見送る）
-    // 出口の分離が確認を立てたかどうかを見るため、直前の選択待ちを控える（その前に走る
-    // separateBravesCantCombine の確認とは区別する）
-    const choiceBeforeSeparation = state.pendingChoice
-    if (isOutermostEffect && !state.pendingChoice && !hasPendingFramesOfEffect(state, effectId) && state.holdDerivedFor !== effectId && !state.winner) {
-        settleRuleProcessing(state)
-    }
-    // 出口の分離の確認が立ってここで settleDerived が見送られる場合、答えの後に派生を他の
-    // 続きより先に解決するため、フレームとして積む（PR #886 レビュー指摘）。分離が確認を
-    // 立てなかった場合はここでは何もせず、下の settleDerived がそのまま走る
-    if (isOutermostEffect && state.pendingChoice !== null && state.pendingChoice !== choiceBeforeSeparation && !hasPendingFramesOfEffect(state, effectId) && state.holdDerivedFor !== effectId && !state.winner) {
-        pushSettleDerivedAfterSeparation(state, effectId, owner)
-    }
-    // 効果の中で待機に入った破壊・消滅と、戻す待機のカードの誘発・確定は、この効果が終わってから解決する
-    // （Wiki「バウンスについて」・Q26091。docs/design/DERIVED_AFTER_EFFECT.md）。
-    // 選択待ちで止まっている間、同じ効果の続きのフレームが残っている間は、まだ終わっていない
-    if (isOutermostEffect && !state.pendingChoice && !hasPendingFramesOfEffect(state, effectId) && state.holdDerivedFor !== effectId) {
-        const queuedPids = onSoulCoreTrashed === undefined ? takeQueuedSoulCoreTrashedPids(state, effectId) : []
-        const pids = [...new Set([...queuedPids, ...trashedPids])]
-        if (onSoulCoreTrashed === undefined && pids.length > 0 && !state.winner) {
-            const hasDerived = hasDerivedForEffect(state, effectId)
-            const presentedByPid = hasDerived ? presentSoulCoreTrashedHandCardsForPids(state, pids) : undefined
-            settleDerived(state, effectId, undefined, true)
-            if (state.pendingChoice && !state.winner) {
-                pushResumeFrames(state, [
-                    {
-                        kind: "action",
-                        selfInstanceId: null,
-                        action: {
-                            type: "resolveSoulCoreTrashedAfterEffect",
-                            trashedPids: pids,
-                            effectId,
-                            settled: true,
-                            ...(presentedByPid !== undefined ? { presentedByPid } : {}),
-                        },
-                    },
-                ])
-            } else {
-                resolveSoulCoreTrashedHandItems(state, pids, presentedByPid)
-            }
+    // 合体条件・合体数上限を満たさなくなったブレイヴの分離・派生解決・[ソウルコア]手札召喚・手札制限の片付けは
+    // 一番外側の効果を解決し終えた後に行う（公式回答 2026-12-08・#885・Q26091・DERIVED_AFTER_EFFECT.md）。
+    // 選択待ちで止まっている間、同じ効果の続きのフレームが残っている間、holdDerivedFor（マジック・バースト本体）で
+    // 保留している間はここでは出口を走らせず、起きた [ソウルコア]トラッシュだけを捨てずに積んでおく
+    if (isOutermostEffect) {
+        if (!state.pendingChoice && !hasPendingFramesOfEffect(state, effectId) && state.holdDerivedFor !== effectId) {
+            settleEffectExit(state, owner, effectId, {
+                trashedPids,
+                skipSoulCoreTrashed: onSoulCoreTrashed !== undefined,
+            })
         } else {
-            settleDerived(state, effectId, undefined, true)
+            if (onSoulCoreTrashed === undefined && trashedPids.size > 0 && !state.winner) {
+                queueSoulCoreTrashedAfterEffect(state, effectId, [...trashedPids])
+            }
+            if (state.holdDerivedFor !== effectId) {
+                pruneEffectHandBans(state)
+            }
         }
-    } else if (isOutermostEffect && onSoulCoreTrashed === undefined && trashedPids.size > 0 && state.holdDerivedFor !== effectId && !state.winner) {
-        queueSoulCoreTrashedAfterEffect(state, effectId, [...trashedPids])
-    }
-    if (isOutermostEffect && state.holdDerivedFor !== effectId) {
-        pruneEffectHandBans(state)
     }
 
 }

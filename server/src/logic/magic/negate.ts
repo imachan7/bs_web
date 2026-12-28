@@ -786,24 +786,24 @@ export function applyMagicNegateChoice(
             ])
             return
         }
-        runMagicUsedTriggers(state, info.casterPid, card, info.triggers, undefined, info.soulCoreTrashed)
+        runMagicUsedTriggers(state, info.casterPid, card, info.triggers, undefined, info.soulCoreTrashed, undefined, info.fromHand)
         return
     }
     if (info.source.from === "hand") {
         const found = findHandAccelMagicNegate(state, info.casterPid, info.source)
         if (!found) {
-            resolveMagicEffects(state, info.casterPid, info.cardId, info.timing, info.targetInstanceId, info.paidCost, info.triggers, info.hitCardId, info.isUse, info.eventTargetInstanceId, info.paidWithSoulCore, info.magicEntries, info.soulCoreTrashed)
+            resolveMagicEffects(state, info.casterPid, info.cardId, info.timing, info.targetInstanceId, info.paidCost, info.triggers, info.hitCardId, info.isUse, info.eventTargetInstanceId, info.paidWithSoulCore, info.magicEntries, info.soulCoreTrashed, info.fromHand)
             return
         }
         executeHandAccelMagicNegate(state, found, card)
-        runMagicUsedTriggers(state, info.casterPid, card, info.triggers, undefined, info.soulCoreTrashed)
+        runMagicUsedTriggers(state, info.casterPid, card, info.triggers, undefined, info.soulCoreTrashed, undefined, info.fromHand)
         return
     }
     const found = findMagicNegateSource(state, info.casterPid, card, { ...(info.fromHand ? { fromHand: true } : {}) })
     const exhaustPayer = found ? chosenExhaustPayer(found, chosenOption) : null
     // 確認を出したあとに盤面が変わってコストを払えなくなった場合は、無効化せず通常どおり解決する
     if (!found || found.inst.instanceId !== info.source.instanceId || exhaustPayer === null) {
-        resolveMagicEffects(state, info.casterPid, info.cardId, info.timing, info.targetInstanceId, info.paidCost, info.triggers, info.hitCardId, info.isUse, info.eventTargetInstanceId, info.paidWithSoulCore, info.magicEntries, info.soulCoreTrashed)
+        resolveMagicEffects(state, info.casterPid, info.cardId, info.timing, info.targetInstanceId, info.paidCost, info.triggers, info.hitCardId, info.isUse, info.eventTargetInstanceId, info.paidWithSoulCore, info.magicEntries, info.soulCoreTrashed, info.fromHand)
         return
     }
     payMagicNegate(state, found, card, exhaustPayer)
@@ -821,6 +821,7 @@ export function applyMagicNegateChoice(
                     triggers: info.triggers,
                     ...(info.paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}),
                     ...(info.soulCoreTrashed === true ? { soulCoreTrashed: true as const } : {}),
+                    ...(info.fromHand === true ? { fromHand: true as const } : {}),
                     ...(info.hitCardId !== undefined ? { hitCardId: info.hitCardId } : {}),
                     ...(info.magicEntries !== undefined ? { magicEntries: info.magicEntries } : {}),
                 },
@@ -828,7 +829,7 @@ export function applyMagicNegateChoice(
         ])
         return
     }
-    runMagicUsedTriggers(state, info.casterPid, card, info.triggers, undefined, info.soulCoreTrashed)
+    runMagicUsedTriggers(state, info.casterPid, card, info.triggers, undefined, info.soulCoreTrashed, undefined, info.fromHand)
 }
 
 // pendingChoice（無効化の確認）で「無効にしない」が選ばれたときの後処理。中断していた解決を続ける

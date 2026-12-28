@@ -2,6 +2,7 @@
 // 解決できるときだけ発揮する。判定を通すのはこのファイルだけの責務で、実際の解決は
 // 各typeの既存ハンドラへ resolveInOrder 経由でそのまま委譲する（sequenceと同じ frame の作り方）。
 import { hasPendingHostUTrigger } from "./pendingHostUTrigger"
+import { resolveChooseOneCost } from "./chooseOneCost"
 import { nexusInstances } from "../../../../shared/rules/grandwalker"
 import { burstActivationBlockedFor, burstCardIgnoresEffects, markSummonEffectResolved } from "../keywords/burst"
 import { costExhaustLocked, soulCoreToTrashBlocked } from "../../../../shared/rules/constraints"
@@ -155,7 +156,7 @@ export const PAYABLE_TYPES = [
     "discardUnder", "moveKourinOrigin", "endAttackStepAfterBattle", "endBattle", "destroyBrave", "removeOneOfAnyType", "activateBurstIgnoringCondition",
     "remainOnFieldSelf", "revealOpen", "peekOwnDeckTop", "openBothSummon", "combineOwnBrave", "skipHostUTrigger", "lineUp", "loseGame", "fireSoulDrives",
     "magicFreeUseFromHandOrTegamoto", "directAttack", "negateOpponentEffectsOnOwnOne", "moveCoresFromSpirit", "fireEffect", "extraTurnAfterThis", "swapOpponentSteps", "useAccel", "useChangeFree", "fireLastMovedTrigger", "excludeDeckAndTrash",
-    "grandwalkerCores", "placeGrandwalkerCores", "takeGrandwalkerCores", "useGrandwalkerSkill", "useGrandwalkerDomain", "discardAndFireSummonAsSkill", "chooseActionMode", "returnLastUsedMagicToHand", "addDrawStepCount", "redirectUsedMagic", "endCurrentStep", "mirrorNextOpponentSteps", "replaceNextOwnSteps",
+    "grandwalkerCores", "placeGrandwalkerCores", "takeGrandwalkerCores", "useGrandwalkerSkill", "useGrandwalkerDomain", "discardAndFireSummonAsSkill", "chooseActionMode", "chooseOneCost", "returnLastUsedMagicToHand", "addDrawStepCount", "redirectUsedMagic", "endCurrentStep", "mirrorNextOpponentSteps", "replaceNextOwnSteps",
 ] as const
 
 type Checker = (state: GameState, owner: PlayerId, self: CardInstance | null, action: EffectAction, srcColors: Color[] | undefined, srcType: CardType | undefined, eventTarget?: string) => boolean
@@ -400,6 +401,10 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
             }
             return canPayResolve(state, owner, self, a, srcColors, srcType, eventTarget)
         })
+    },
+    chooseOneCost: (state, owner, self, action, srcColors, srcType, eventTarget) => {
+        if (action.type !== "chooseOneCost") return false
+        return action.options.length > 0 && action.options.some((o) => canPayResolve(state, owner, self, o.cost, srcColors, srcType, eventTarget))
     },
     moveSoulCore: (state, owner, self, action) => {
         if (action.type !== "moveSoulCore") return false
@@ -1610,6 +1615,20 @@ const payHandler: ActionHandler<"pay"> = (ctx, action) => {
         }
     }
     cost = verdict.cost
+    if (cost.type === "chooseOneCost") {
+        const picked = resolveChooseOneCost(ctx, action, cost, (c) => canPayResolve(state, owner, self, c, srcColors, srcType, eventTargetId))
+        if (picked.status === "pending") return
+        if (picked.status === "unpayable") {
+            fizzle(unpaidLine("コストを支払えない"))
+            return
+        }
+        cost =
+            picked.cost.type === "moveKourinOrigin"
+                ? { ...picked.cost, asCost: true }
+                : picked.cost.type === "destroy" && picked.cost.nexus === "only"
+                  ? { ...picked.cost, asCost: true }
+                  : picked.cost
+    }
     if (kyoshuKw !== undefined && cost.type === "exhaust") cost = { ...cost, viaKyoshu: true }
     const soulPaidAsIf = soulCoreToTrashTreatedAsPaid(state, owner, self, cost)
     const gwSkillPaidAsIf = action.grandwalkerCoresTreatedAsPaid === true && cost.type === "grandwalkerCores"
