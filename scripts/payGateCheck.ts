@@ -57,7 +57,7 @@ const GATE_KINDS_WITH_COST = new Set(["reviveOnDestroy", "activated", "handActiv
 // キーワード（keyword エントリと handKeywordGrant の keyword）
 const GATE_KEYWORDS = new Set(["soku", "soulSoku", "resshinsoku", "tensho", "hyoheki", "kyoshu", "shorai"]) // shorai は keywords/shorai.ts が「発動しますか？」を必ず出す（候補が無ければ聞かない）
 // 支払いを引数で持つ action の欄
-const GATE_PARAMS = ["payCost", "costDestroyOwnSpiritSameCost", "costSkipCoreStep", "costSkipDraw", "thenPay"]
+const GATE_PARAMS = ["payCost", "costDestroyOwnSpiritSameCost", "costSkipCoreStep", "costSkipDraw", "thenPay", "afterPay"]
 
 // 確認を出さないのが正しいもの・「ことで」がコストの意味でないもの
 const VERIFIED: Record<string, string> = {
