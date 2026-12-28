@@ -52,12 +52,16 @@ export function returnToTegamotoCandidateCountForPay(
     state: GameState,
     owner: PlayerId,
     selfInstanceId: string | undefined,
-    action: Extract<EffectAction, { type: "return"; to: "tegamoto"; side: "own" }>,
+    action: Extract<EffectAction, { type: "return"; to: "tegamoto"; target?: never }>,
+    srcColors: Color[] | undefined,
+    srcType: CardType | undefined,
 ): number {
     const self = selfInstanceId !== undefined ? (findSpiritAny(state, selfInstanceId)?.inst ?? null) : null
     const filter = action.filter === undefined ? ({} as ResolvedTargetFilter) : normalizeFilter({ state, owner, self } as unknown as ActionCtx, { filter: action.filter })
     if (filter === SELF_REQUIRED) return 0
-    return ownSideBounceCandidates(state, owner, selfInstanceId, filter, "tegamoto").length
+    if (action.side === "own") return ownSideBounceCandidates(state, owner, selfInstanceId, filter, "tegamoto").length
+    const opp = opponentOf(owner)
+    return pickEnemyCandidates(state, opp, Infinity, (s) => matchesTarget(state, opp, s, filter, selfInstanceId), srcColors, srcType, "bounce", filter, action.pierce).length
 }
 
 // ponytail: self相対フィルタ（maxBp:"selfBp"等）は解決せずに比べる。pay で使うカードが出たら normalizeFilter を通す

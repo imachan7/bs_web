@@ -1274,12 +1274,11 @@ export function canPayResolveShared(
                         bounceDenial(board, owner, self, "tegamoto", true, ctx?.effectSource) === null
                     )
                 }
-                if (action.side === "own") {
-                    const filter = (action.filter ?? {}) as unknown as ResolvedTargetFilter
-                    const need = action.upTo === true ? 1 : action.count
-                    return ownSideBounceCandidates(board, owner, self?.instanceId, filter, "tegamoto", ctx).length >= need
-                }
-                return false
+                const filter = (action.filter ?? {}) as unknown as ResolvedTargetFilter
+                const need = action.upTo === true ? 1 : action.count
+                if (action.side === "own") return ownSideBounceCandidates(board, owner, self?.instanceId, filter, "tegamoto", ctx).length >= need
+                const opp = opponentOf(owner)
+                return pickEnemyCandidates(board, opp, Infinity, (s) => matchesTarget(board, opp, s, filter, self?.instanceId), srcColors, srcType, "bounce", filter, action.pierce, ctx).length >= need
             }
             if (action.to === "trash") {
                 return (
