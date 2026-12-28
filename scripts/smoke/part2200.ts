@@ -12,6 +12,7 @@ import {
     runTurnStart,
     spiritHasFamily,
 } from "./helpers"
+import { CARD_DB } from "../../server/src/logic/GameState"
 import type { GameState, PlayerId } from "./helpers"
 import { refreshBlocked, refreshBlockedByRule } from "../../shared/rules/cantRefresh"
 
@@ -289,6 +290,21 @@ console.log("=== 5. BS49-015 不気味なぬいぐるみオドール ===")
     assert(e1.kind === "trashReturnOnNameSummoned" && e1.nameIs === "白姫ドール†アルディラ†" && !("optional" in e1), "BS49-015 e1 強制・完全一致")
     const e2 = c.effects[1]!
     assert(e2.kind === "triggered" && e2.action.type === "suppressOpponentBurst", "BS49-015 e2 suppressOpponentBurst")
+
+    // e1：アルディラ（BS49-022）は次の単位で入るので、名前だけ借りた仮のカードを召喚する
+    const TEMP = "TEST-ALDILLA"
+    for (const [name, back] of [["白姫ドール†アルディラ†", true], ["白姫ドール†アルディラ†改", false]] as const) {
+        CARD_DB.set(TEMP, { ...getCard(VANILLA), cardId: TEMP, name })
+        try {
+            const s = game(`c015-return-${String(back)}`)
+            s.players.p1.hand = [TEMP]
+            s.players.p1.trashCards = [C015]
+            assert(handleAction(s, "p1", { type: "summon", handIndex: 0, cores: 1 }) === null, `${name}を召喚`)
+            assert(s.players.p1.hand.includes(C015) === back && s.players.p1.trashCards.includes(C015) === !back, back ? "アルディラの召喚でトラッシュから手札に戻る" : "名前が完全一致でなければ戻らない")
+        } finally {
+            CARD_DB.delete(TEMP)
+        }
+    }
 }
 
 console.log("=== 6. BS49-056 西風獣フウジャイウイ & BS49-057 南風獣シェヘブウイ ===")

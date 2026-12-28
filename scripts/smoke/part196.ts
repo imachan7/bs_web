@@ -121,7 +121,7 @@ console.log("=== パート196：effectGrant で付与された効果が、付与
             const flt = entry["filter"] as { family?: string | string[]; cost?: { min?: number }; hasSpiritSoul?: boolean; team?: string; nameContains?: string | string[] } | undefined
             const fltFams = typeof flt?.family === "string" ? [flt.family] : (flt?.family ?? [])
             const fltNames = typeof flt?.nameContains === "string" ? [flt.nameContains] : (flt?.nameContains ?? [])
-            const grantee = CARDS.find(
+            const grantees = CARDS.filter(
                 (c) =>
                     c.type === "spirit" &&
                     c.cardId !== src.cardId &&
@@ -140,6 +140,9 @@ console.log("=== パート196：effectGrant で付与された効果が、付与
                     (wantKeyword === undefined ||
                         (c.effects ?? []).some((e2) => e2["kind"] === "keyword" && e2["keyword"] === wantKeyword)),
             )
+            // 付与元がいないときに何も起きないことも見るので、同じ誘発を自分で持たない個体を優先する
+            const hasSameTrigger = (c: (typeof CARDS)[number]): boolean => (c.effects ?? []).some((e2) => e2["trigger"] === trigger)
+            const grantee = grantees.find((c) => !hasSameTrigger(c)) ?? grantees[0]
             if (!grantee) continue
 
             const level = activeLevel(src, entry)
@@ -264,7 +267,7 @@ console.log("=== パート196：effectGrant で付与された効果が、付与
             const afterGrant = snapshot(s)
 
             assert(
-                afterNoGrant === before,
+                hasSameTrigger(grantee) || afterNoGrant === before,
                 `${src.name}：付与元がいなければ『${trigger}』を撃っても何も起きない`,
             )
             assert(

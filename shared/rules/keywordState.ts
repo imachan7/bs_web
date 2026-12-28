@@ -44,7 +44,10 @@ export function hostKindOf(board: Board, ownerPid: PlayerId, inst: CardInstance)
 // 主体の誘発でもホストで判定する（直接合体した先の種別）。ホストが居ない（合体していない）ときは偽
 export function braveHostKindMatches(board: Board, ownerPid: PlayerId, src: CardInstance, hostKinds: readonly import("../../server/src/type").BraveHostKind[]): boolean {
     const host = hostsOf(board.players[ownerPid], src)[0]
-    return host !== undefined && hostKinds.includes(hostKindOf(board, ownerPid, host))
+    if (host === undefined) return false
+    const kind = hostKindOf(board, ownerPid, host)
+    // 【転神】中の創界神ネクサスは spirit と grandwalker の両方に当たる（Q1179・Q1205・Q20677）。ultimate には当たらない（Q1189）
+    return hostKinds.includes(kind) || (kind === "grandwalker" && host.tenshin !== undefined && hostKinds.includes("spirit"))
 }
 
 // kind:"keyword" の condition 判定。selfHasSoulCore はホスト（inst）に置かれている間、

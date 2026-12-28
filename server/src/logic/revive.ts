@@ -76,11 +76,11 @@ export function collectReviveEntries(
     inst: CardInstance,
     context?: DestroyContext,
 ): { effectId: string; sourceName: string; groupOnce?: string; pickMany?: true; sourceInstanceId?: string; sourceCardId?: string; sourcePid?: PlayerId }[] {
-    const found: { effectId: string; sourceName: string; sourceInstanceId?: string; sourceCardId?: string; sourcePid?: PlayerId; perDestroyed?: true; pickMany?: true }[] = []
+    const found: { effectId: string; sourceName: string; sourceInstanceId?: string; sourceCardId?: string; sourcePid?: PlayerId; perDestroyed?: true; pickMany?: true; immuneToOpponentEffect?: true }[] = []
     tryReviveOnDestroy(state, ownerPid, inst, context, undefined, undefined, undefined, found)
     const result: { effectId: string; sourceName: string; groupOnce?: string; pickMany?: true; sourceInstanceId?: string; sourceCardId?: string; sourcePid?: PlayerId }[] = []
     for (const entry of found) {
-        if (context?.suppressOwnEffects && entry.sourceInstanceId === undefined) continue
+        if (context?.suppressOwnEffects && entry.sourceInstanceId === undefined && entry.immuneToOpponentEffect !== true) continue
         const once = state.destroyGroup && entry.sourceInstanceId !== undefined && entry.perDestroyed !== true
         result.push({
             effectId: entry.effectId,
@@ -268,7 +268,7 @@ export function tryReviveOnDestroy(
     // 「フィールドに残る／戻る」を列の項目として出すために使う。docs/design/TIMING_CHART.md）。
     // sourceInstanceId／perDestroyed は scope:"ownAll"（他の発生源）のときだけ載る
     // （collectReviveEntries が同時破壊グループの重複判定に使う。scope:"self" は対象外＝常に載らない）
-    collect?: { effectId: string; sourceName: string; sourceInstanceId?: string; sourceCardId?: string; sourcePid?: PlayerId; perDestroyed?: true; pickMany?: true }[],
+    collect?: { effectId: string; sourceName: string; sourceInstanceId?: string; sourceCardId?: string; sourcePid?: PlayerId; perDestroyed?: true; pickMany?: true; immuneToOpponentEffect?: true }[],
     // reviveCostPick の選択で持ち主が選んだ対象（スピリット/ネクサスのinstanceId、手札のcardIndex）。
     // 指定時は applyCost がその候補を使う（候補外・既に使えなければ不発）
     chosen?: { instanceId?: string; cardIndex?: number; pickedCardIndices?: number[]; fromHand?: true; tegamotoCardId?: string; soulFromLife?: boolean; kourinOriginKey?: string },
@@ -1474,7 +1474,7 @@ export function tryReviveOnDestroy(
         // （移行の途中。残りの呼び出し元は docs/design/RESUME_STACK.md §7）
         // collect：条件を満たしたのでここで拾う。適用はせず、次のエントリも見に行く（false を返す）
         if (collect) {
-            collect.push({ effectId: effect.id, sourceName })
+            collect.push({ effectId: effect.id, sourceName, ...(effect.immuneToOpponentEffect === true ? { immuneToOpponentEffect: true as const } : {}) })
             return false
         }
         if ((effect.optional || effect.cost !== undefined) && state.interactiveTargets && !forced?.skipConfirm) {
