@@ -239,7 +239,14 @@ function applySwapWithHand(
         state,
         `${player.name}は${getCard(oldCardId).name}を手札の${getCard(handCardId).name}と${postureText}入れ替え、${getCard(oldCardId).name}を手札に戻した。`,
     )
-    return effect.then !== undefined ? { then: effect.then, sourceCardId, inst } : null
+    // キーワードラベルを持つ入れ替え（【NT-D】等）は解決完了後に ownKeywordActivated を1回出す（doActivateAbility と同型）
+    const after: EffectAction[] = effect.keyword !== undefined
+        ? [{ type: "settleDerived" }, { type: "keywordActivatedInternal", keyword: effect.keyword, source: structuredClone(inst), effectId: effect.id }]
+        : []
+    const followUps: EffectAction[] = [...(effect.then !== undefined ? [effect.then] : []), ...after]
+    if (followUps.length === 0) return null
+    const combined: EffectAction = followUps.length === 1 ? followUps[0]! : { type: "sequence", actions: followUps }
+    return { then: combined, sourceCardId, inst }
 }
 
 function runSwapWithHand(

@@ -377,6 +377,7 @@ export type EffectAction =
  // 使用直後（トラッシュへ置かれた直後）のこのカードをトラッシュから取り上げて移す。同じカードの他の効果エントリ（levels:null）が
  // effectSources() 経由で継続効果・fieldEvent として効き始める（BS19-099 等）
  | { type: "trashSelfFromField" } // フィールドに置いてあるこのマジック自身（self）を持ち主のトラッシュへ破棄する（破棄条件の fieldEvent の action）
+ | { type: "returnSelfFromField" } // フィールドに置いてあるこのマジック自身（self）を持ち主の手札へ戻す（F5054-21・SD54-015-2）
  // clearBattle でリセットされるため、同じターンの2回目のバトルには持ち越さない。効果テキストが「このバトルの間」のマジックはこちらを使うこと
  // count＝costBudgetの代わりに**枚数指定**（costFilterはcostBudget指定時と違い有効に効く。コスト最大から貪欲に選ぶ決定的簡略化、足りなければ可能な分だけ）
  // skipOnSummon指定時は召喚時効果を発揮させない

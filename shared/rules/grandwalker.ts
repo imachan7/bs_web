@@ -6,7 +6,7 @@ import { card } from "../cardDb"
 import { noteCoverage } from "../coverage"
 import { matchesPick } from "./cardPick"
 import { normalCoresOn } from "./coreGate"
-import { soulCoreToTrashBlocked } from "./constraints"
+import { globalConstraintWindowOpen, soulCoreToTrashBlocked } from "./constraints"
 import { entryActive } from "./effectStop"
 import { matchesFamilyFilter } from "./keywordState"
 import { bravesOf, currentLevel, effectSources, hasAtLeastColors, instColors, isOnlyColor } from "./level"
@@ -194,6 +194,33 @@ export function canPayGrandwalkerSkill(board: Board, pid: PlayerId, self: CardIn
 export function grandwalkerCoreRoom(gw: CardInstance): number {
     const limit = card(gw.cardId).coreLimit
     return typeof limit === "number" ? Math.max(0, limit - gw.cores) : Infinity
+}
+
+// globalConstraint "grandwalkerCoreGainCap"（F5054-22・SD54-015-1）：
+// この創界神ネクサスにこのターンまだ増やせるコア数の残り（制限が無ければ Infinity）。
+// プレイヤー対象の制約なので、マジック等の効果を受けない創界神ネクサスにも掛かる（Q26657・Q26658）
+export function grandwalkerCoreGainAllowance(board: Board, gwOwner: PlayerId, gw: CardInstance): number {
+    let remaining = Infinity
+    for (const sourcePid of ["p1", "p2"] as PlayerId[]) {
+        for (const source of effectSources(board, sourcePid)) {
+            const level = currentLevel(source).level
+            for (const effect of card(source.cardId).effects) {
+                if (effect.kind !== "globalConstraint" || effect.constraint.type !== "grandwalkerCoreGainCap") continue
+                if (!entryActive(board, sourcePid, source, effect, level)) continue
+                if (!globalConstraintWindowOpen(board, effect, sourcePid)) continue
+                if (effect.constraint.side !== "both" && sourcePid === gwOwner) continue
+                noteCoverage(effect, "globalConstraint")
+                const used = board.grandwalkerCoreGainThisTurn?.[gw.instanceId] ?? 0
+                remaining = Math.min(remaining, Math.max(0, effect.constraint.max - used))
+            }
+        }
+    }
+    return remaining
+}
+
+// この創界神ネクサスに今置けるコア数（カードの coreLimit と grandwalkerCoreGainCap の小さい方）
+export function grandwalkerCoreCapacity(board: Board, gwOwner: PlayerId, gw: CardInstance): number {
+    return Math.min(grandwalkerCoreRoom(gw), grandwalkerCoreGainAllowance(board, gwOwner, gw))
 }
 
 // G47-3（BS47-029 Lv2 floor:4／BS47-082 Lv5 floor:5）：自分の指定名創界神ネクサスが相手の効果で下回れないコア下限
