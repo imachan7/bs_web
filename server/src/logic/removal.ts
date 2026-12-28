@@ -8,6 +8,7 @@ import { suspendBounceRedirectOrder } from "./bounceRedirectOrder"
 import { moveReturnedNexusIfNexus, returnBurstToDeckBottom, suspendReturnMoveOrderIfNeeded } from "./returnMoveOrder"
 import { entryActive } from "../../../shared/rules/effectStop"
 import { instKind, battlerKind, battlers, cardNameIs, effectSourceTypeMatches, hostsOf, instIsCombined, pierces, trashCardEffectsDisabled } from "../../../shared/rules"
+import { allBraveHosts } from "../../../shared/rules/sagaBrave"
 import { finishReplacedLifeLoss, takeVoidOrLifeCores } from "./voidCoreReplace"
 import { millDeck } from "./zones/mill"
 import { opponentDeckMillBonus } from "./deckMillBonus"
@@ -17,7 +18,7 @@ import { summonPayPlan } from "./summonCores"
 import { effectiveCost } from "../../../shared/cost"
 import { summonVoidToll } from "../../../shared/rules/summonToll"
 import { askNextPickMany } from "./revivePickMany"
-import type { BurstDestroyedMember, CardInstance, CardType, Color, EventBurstCheck, PendingChoice, DestroyContext, GameState, PlayerId, ResumeFrame } from "../type"
+import type { BurstDestroyedMember, CardInstance, CardType, Color, EventBurstCheck, FamilyFilter, PendingChoice, DestroyContext, GameState, PlayerId, ResumeFrame } from "../type"
 import type { WaitingState } from "../types/cardInstance"
 import { currentLevel, draw, findInstanceAnywhere, getCard, log, opponentOf, pushResumeFrames, requestTrashReturn, resolveInOrder, suspend, findBattler } from "./GameState"
 import { soulCoreOnInstance, moveSoulCore, wouldDeplete } from "./soulCore"
@@ -198,6 +199,81 @@ function waitingEventOf(state: GameState, inst: CardInstance): string {
     return state.destroyGroup?.memberIds.includes(inst.instanceId) ? state.destroyGroup.id : inst.instanceId
 }
 
+// WS-6（BS48-075-3）：destroyedByOwnEffectSuppressed で破壊/消滅された対象自身の効果を抑止するか判定する
+function isOwnEffectsSuppressedByRemoval(
+    state: GameState,
+    ownerPid: PlayerId,
+    inst: CardInstance,
+    cause: "destroy" | "deplete",
+    context: DestroyContext | undefined,
+): boolean {
+    const isBattleDestroy = cause === "destroy" && (context?.battle !== undefined || context?.bpCompare === true)
+    const isEffectVanish = cause === "deplete" && context?.ownerAction !== true && (context?.sourcePid !== undefined || state.currentEffectSource !== undefined)
+    if (cause === "destroy" && !isBattleDestroy && context?.sourceType === undefined) return false
+    if (cause === "deplete" && !isEffectVanish) return false
+    const cur = state.currentEffectSource
+    const destroyerPid = isBattleDestroy ? (context?.battleOpponent?.pid ?? context?.sourcePid) : (context?.sourcePid ?? cur?.pid)
+    const destroyerInstId = isBattleDestroy ? context?.battleOpponent?.instanceId : (context?.sourceInstanceId ?? cur?.instanceId)
+    if (destroyerPid === undefined || destroyerPid === ownerPid) return false
+    const effectSourceType = context?.sourceType ?? cur?.type
+    const effectSourceFamilies = context?.sourceFamilies ?? cur?.families
+    const effectSourceCardId = context?.sourceCardId ?? cur?.cardId
+    const matchesInstance = (sourcePid: PlayerId, cand: CardInstance, kinds: ("spirit" | "ultimate" | "grandwalker")[], family: FamilyFilter | undefined): boolean => {
+        const c = getCard(cand.cardId)
+        const kind = c.type === "nexus" && c.nexusKind === "grandwalker" ? "grandwalker" : c.type
+        if (kind !== "spirit" && kind !== "ultimate" && kind !== "grandwalker") return false
+        if (!kinds.includes(kind)) return false
+        if (family !== undefined) {
+            const wanted = Array.isArray(family) ? family : [family]
+            if (!wanted.some((f) => spiritHasFamily(state, sourcePid, cand, f))) return false
+        }
+        return true
+    }
+    return hasGlobalConstraint(state, "destroyedByOwnEffectSuppressed", (effect, sourcePid, sourceInst) => {
+        if (effect.constraint.type !== "destroyedByOwnEffectSuppressed") return false
+        if (sourcePid !== destroyerPid || !globalConstraintWindowOpen(state, effect, sourcePid)) return false
+        if (cause === "deplete" && effect.constraint.includeVanish !== true) return false
+        const targetKind: "spirit" | "ultimate" = instKind(inst) === "ultimate" ? "ultimate" : "spirit"
+        if (!effect.constraint.targetKinds.includes(targetKind)) return false
+        if (isBattleDestroy && effect.constraint.by === "effect") return false
+        if (!isBattleDestroy && effect.constraint.by === "battle") return false
+        if (effect.constraint.onlyOpponentDestroyed && context?.battleWinner === undefined) return false
+        const src = effect.constraint.source
+        if (src === "any") return true
+        if (src === "self") {
+            if (destroyerInstId === undefined) return false
+            if (destroyerInstId === sourceInst.instanceId) return true
+            return sourceInst.braveCombined === true && hostsOf(state.players[sourcePid], sourceInst).some((h) => h.instanceId === destroyerInstId)
+        }
+        const srcInst = destroyerInstId !== undefined ? findInstanceAnywhere(state, destroyerInstId) : null
+        if (srcInst) {
+            if (matchesInstance(sourcePid, srcInst, src.kinds, src.family)) return true
+            // 合体中のブレイヴが発生源のときは合体先ホスト（スピリット/アルティメット/創界神ネクサス）として判定する
+            if (srcInst.braveCombined === true) {
+                return allBraveHosts(state.players[sourcePid])
+                    .filter((h) => (h.braveRefs ?? []).some((r) => r.instanceId === srcInst.instanceId))
+                    .some((h) => matchesInstance(sourcePid, h, src.kinds, src.family))
+            }
+            return false
+        }
+        if (isBattleDestroy || destroyerInstId === undefined) return false
+        // 手札の【アクセル】（asSpiritEffect:true を含む）やバースト効果はフィールドのスピリット/創界神ネクサスではないため除外（Q7441・Q20670）
+        if (effectSourceType === "magic" || cur?.burst === true || cur?.usedVia === "accel") return false
+        const fallbackKind = effectSourceType === "nexus" && effectSourceCardId !== undefined && getCard(effectSourceCardId).nexusKind === "grandwalker" ? "grandwalker" : effectSourceType
+        if (fallbackKind !== "spirit" && fallbackKind !== "ultimate" && fallbackKind !== "grandwalker") return false
+        if (!src.kinds.includes(fallbackKind)) return false
+        if (src.family !== undefined) {
+            const wanted = Array.isArray(src.family) ? src.family : [src.family]
+            if (effectSourceFamilies !== undefined) {
+                if (!wanted.some((f) => effectSourceFamilies.includes(f))) return false
+            } else if (effectSourceCardId === undefined || !wanted.some((f) => cardHasFamily(state, sourcePid, getCard(effectSourceCardId), f))) {
+                return false
+            }
+        }
+        return true
+    })
+}
+
 // 待機に入れるところまで（誘発は解決しない）。場にいない・既に待機中なら null
 function enterDestroyWaiting(
     state: GameState,
@@ -296,67 +372,7 @@ function enterDestroyWaiting(
     const isBattleDestroy = context?.battle !== undefined || context?.bpCompare === true
     const destroyerPid = isBattleDestroy ? (context?.battleOpponent?.pid ?? context?.sourcePid) : context?.sourcePid
     const destroyerInstId = isBattleDestroy ? context?.battleOpponent?.instanceId : context?.sourceInstanceId
-    if (
-        cause === "destroy" &&
-        (isBattleDestroy || context?.sourceType !== undefined) &&
-        destroyerPid !== undefined &&
-        destroyerPid !== ownerPid &&
-        hasGlobalConstraint(state, "destroyedByOwnEffectSuppressed", (effect, sourcePid, sourceInst) => {
-            if (effect.constraint.type !== "destroyedByOwnEffectSuppressed") return false
-            if (sourcePid !== destroyerPid || !globalConstraintWindowOpen(state, effect, sourcePid)) return false
-            const targetKind: "spirit" | "ultimate" = instKind(inst) === "ultimate" ? "ultimate" : "spirit"
-            if (!effect.constraint.targetKinds.includes(targetKind)) return false
-            if (isBattleDestroy && effect.constraint.by === "effect") return false
-            if (!isBattleDestroy && effect.constraint.by === "battle") return false
-            if (effect.constraint.onlyOpponentDestroyed && context?.battleWinner === undefined) return false
-            const src = effect.constraint.source
-            if (src === "any") return true
-            if (src === "self") {
-                if (destroyerInstId === undefined) return false
-                if (destroyerInstId === sourceInst.instanceId) return true
-                return sourceInst.braveCombined === true && hostsOf(state.players[sourcePid], sourceInst).some((h) => h.instanceId === destroyerInstId)
-            }
-            const srcInst = destroyerInstId !== undefined ? findInstanceAnywhere(state, destroyerInstId) : null
-            if (isBattleDestroy) {
-                if (!srcInst) return false
-                const srcKind = getCard(srcInst.cardId).type
-                if (srcKind !== "spirit" && srcKind !== "ultimate") return false
-                if (!src.kinds.includes(srcKind)) return false
-                if (src.family !== undefined) {
-                    const wanted = Array.isArray(src.family) ? src.family : [src.family]
-                    if (!wanted.some((f) => spiritHasFamily(state, sourcePid, srcInst, f))) return false
-                }
-                return true
-            }
-            // 効果破壊：場にいる個体なら実インスタンスの種別・系統で判定する。
-            // 手札の【アクセル】使用（sourceType:"magic", extraSourceTypes:["spirit"], sourceInstanceId なし）は
-            // フィールドのスピリットではないため除外する（Q7441）
-            if (srcInst) {
-                const srcKind = getCard(srcInst.cardId).type
-                if (srcKind !== "spirit" && srcKind !== "ultimate") return false
-                if (!src.kinds.includes(srcKind)) return false
-                if (src.family !== undefined) {
-                    const wanted = Array.isArray(src.family) ? src.family : [src.family]
-                    if (!wanted.some((f) => spiritHasFamily(state, sourcePid, srcInst, f))) return false
-                }
-                return true
-            }
-            if (context!.sourceType === "magic") return false
-            const srcType = context!.sourceType
-            if (srcType !== "spirit" && srcType !== "ultimate") return false
-            if (!src.kinds.includes(srcType)) return false
-            if (src.family !== undefined) {
-                const wanted = Array.isArray(src.family) ? src.family : [src.family]
-                if (context!.sourceFamilies !== undefined) {
-                    if (!wanted.some((f) => context!.sourceFamilies!.includes(f))) return false
-                } else {
-                    const cardId = context!.sourceCardId ?? state.currentEffectSource?.cardId
-                    if (cardId === undefined || !wanted.some((f) => cardHasFamily(state, sourcePid, getCard(cardId), f))) return false
-                }
-            }
-            return true
-        })
-    ) {
+    if (isOwnEffectsSuppressedByRemoval(state, ownerPid, inst, cause, context)) {
         context = { ...context, suppressOnDestroy: true as const, suppressOwnEffects: true as const }
     }
 
@@ -495,7 +511,7 @@ function destroyExtraItems(state: GameState, entry: DestroyEntry): FieldEventExt
             first: true,
         })
     }
-    if (cause === "deplete" && hasOwnTrigger(state, ownerPid, inst, "onVanish")) {
+    if (cause === "deplete" && !context?.suppressOwnEffects && hasOwnTrigger(state, ownerPid, inst, "onVanish")) {
         // 消滅の列の①「消滅したカード自身の『消滅時』」。byOpponent は消滅待機の byOpponent（相手の効果でコアが0個になった）
         extraItems.push({
             key: `selfOnVanish:${inst.instanceId}`,
@@ -506,7 +522,7 @@ function destroyExtraItems(state: GameState, entry: DestroyEntry): FieldEventExt
             first: true,
         })
     }
-    if (cause === "destroy" && context?.battleLoser && hasOwnTrigger(state, ownerPid, inst, "onBattleLose")) {
+    if (cause === "destroy" && !context?.suppressOwnEffects && context?.battleLoser && hasOwnTrigger(state, ownerPid, inst, "onBattleLose")) {
         // 勝者の種別は破壊が起きたこの時点で決める。解決時に id から引き直すと、先に解決した別の効果で
         // 勝者が場を離れていた場合に発揮しなくなる（勝者がスピリットでも発揮しない退行になる）。
         // 勝者がこの時点で見つからなければ載せない（そのときは既定判定が働かず、従来どおり発揮する）
@@ -790,7 +806,7 @@ function depleteWhileReturning(state: GameState, ownerPid: PlayerId, inst: CardI
     state.spiritVanishedThisTurn = { ...(state.spiritVanishedThisTurn ?? {}), [ownerPid]: true }
     const byOpponent = state.currentEffectSource !== undefined && state.currentEffectSource.pid !== ownerPid
     const items: CollectedTrigger[] = []
-    if (hasOwnTrigger(state, ownerPid, inst, "onVanish", undefined, byOpponent)) {
+    if (!isOwnEffectsSuppressedByRemoval(state, ownerPid, inst, "deplete", undefined) && hasOwnTrigger(state, ownerPid, inst, "onVanish", undefined, byOpponent)) {
         items.push({
             key: `selfOnVanish:${inst.instanceId}`,
             label: `${state.players[ownerPid].name}の${name}（消滅時）`,

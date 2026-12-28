@@ -734,6 +734,8 @@ function costModSetConditionMet(
         const targetPid: PlayerId = "ownFieldMagics" in cond ? pid : pid === "p1" ? "p2" : "p1"
         const pick = "ownFieldMagics" in cond ? cond.ownFieldMagics : cond.opponentFieldMagics
         return board.players[targetPid].field.magics.some((m) => cardMatchesSummonPick(card(m.cardId), pick, board, targetPid))
+    } else if ("count" in cond) {
+        return checkAuraCondition(board, pid, cond)
     }
     const _exhaustive: never = cond
     return unknownCondition("costMod set", _exhaustive)

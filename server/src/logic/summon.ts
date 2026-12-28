@@ -72,7 +72,10 @@ export const SUMMON_ZONE_LABEL: Record<SummonZone, string> = { hand: "手札", t
 
 // 効果で複数体を同時に召喚するあいだは、召喚時効果を後回しにする（RESUME_STACK §6.2）
 export function startSummonBatch(state: GameState): void {
-    if (state.summonBatch === undefined) state.summonBatch = []
+    if (state.summonBatch === undefined) {
+        state.summonBatch = []
+        delete state.summonBatchLifeTollPaid
+    }
 }
 
 // まとめて召喚している途中に、効果で同時に配置した創界神ネクサス。配置の誘発を全員が出そろうまで待たせ、同時に召喚したカードでは《神託》で置けないようにする（Q626）
@@ -96,6 +99,7 @@ export function fireOracleOnSummon(state: GameState, pid: PlayerId, inst: CardIn
 export function flushSummonBatch(state: GameState, pid: PlayerId): void {
     const entries = state.summonBatch
     delete state.summonBatch
+    delete state.summonBatchLifeTollPaid
     if (!entries || entries.length === 0) return
     recordSummonedBatch(state, entries) // 同時召喚の全員を記録（C-16）
     const player = state.players[pid]
