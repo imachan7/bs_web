@@ -11,21 +11,22 @@ import { unknownCondition } from "./unknownCondition"
 // サーバーと実装がズレると『使えるのに使えないように見える』表示バグになる（旧 renderer のミラーで実在した）。
 import type { CardData, CardInstance, CardType, Color, EffectCounter, Keyword, PaySource, PlayerId, SoulCoreLocation, SymbolMark } from "../server/src/type"
 import type { EffectDef } from "../server/src/types/effectDef"
-import type { CardPick } from "../server/src/types/effectAction"
 import { deckCountOf, type Board } from "./board"
 import { card } from "./cardDb"
 import { entryActive } from "./rules/effectStop"
 import { hostsForWhileCombined } from "./rules/imajin"
-import { flashSummonCostAs, flashSummonFixedCost, flashSummonOwnCost, hasShinsokuNamedEffect, isFlashFreeSummon } from "./rules/flashSummon"
+import { flashSummonCostAs, flashSummonFixedCost, flashSummonKeyword, flashSummonOwnCost, hasShinsokuNamedEffect, isFlashFreeSummon } from "./rules/flashSummon"
 import { checkAuraCondition } from "./rules/bp"
 import { matchesPick } from "./rules/cardPick"
 import { resolveSelfCostAs } from "./rules/selfCostAs"
 import { selfHasSoulCore, soulCoreInZone } from "./rules/soulCore"
 import { isOpponentSpiritSuppressedDuringSummon, type SummonSuppressionContext } from "./rules/summonSuppression"
-import { cardHasFamily, cardIsType, isMagicCard, magicFixedActivationFee, magicMustPayOriginalCost, noReductionGrantFrom, trashFrozen, zoneSpiritEffectsDisabled, deckMillBlockedByRule, hasGlobalConstraint, cardHasTeam, cardMatchesSummonPick, canDiscardHand, timedPlayerRules, timedPlayerRulesWithOwner, cardHasColor, onlyColors, countSymbols, countNexusesWeighted, countedSpirits, grantedColorsOf, instanceSymbolUnits, flexibleSymbolUnits, symbolUnitsForInstance, countTrashSymbols, tegamotoFieldSymbols, currentLevel, effectActiveAtLevel, effectSources, hasKeyword, instHasColor, instBaseCost, isVirtualSource, matchesCostFilter, matchesFamilyFilter, noReductionBySummonCost, handReductionVoidFor, opponentFieldColorCount, spiritHasKeyword, grantedSpiritSoulColors, instIsCombined, instMatchesCostFilter, isVanillaCard, battlers, cardNameContains, cardNameIs, cardHasAccel, accelOf, type AccelZone } from "./rules"
-import { countAuraCounter } from "./rules/bp"
+import { countedSpirits, cardHasFamily, cardIsType, isMagicCard, magicFixedActivationFee, magicMustPayOriginalCost, noReductionGrantFrom, trashFrozen, zoneSpiritEffectsDisabled, deckMillBlockedByRule, hasGlobalConstraint, cardHasTeam, cardMatchesSummonPick, canDiscardHand, timedPlayerRules, timedPlayerRulesWithOwner, cardHasColor, onlyColors, countSymbols, countNexusesWeighted, grantedColorsOf, instanceSymbolUnits, flexibleSymbolUnits, symbolUnitsForInstance, countTrashSymbols, tegamotoFieldSymbols, currentLevel, effectSources, hasKeyword, instHasColor, instBaseCost, isVirtualSource, matchesCostFilter, matchesFamilyFilter, noReductionBySummonCost, handReductionVoidFor, opponentFieldColorCount, grantedSpiritSoulColors, instMatchesCostFilter, isVanillaCard, battlers, cardNameContains, cardNameIs, accelOf, type AccelZone } from "./rules"
 import { countTrashColorSymbols, ownTrashOnlySymbolColor } from "./rules/symbols"
 import { hasHandAbilityFullReduction, selfHandAbilityCostReplace, type HandAbilityKeyword } from "./rules/handAbilityCost"
+import { hasMagicRestriction } from "./rules/magicRestriction"
+export { hasMagicRestriction, activeOncePerTurnMagicSources, oncePerTurnMagicLimitReached, hasMagicBanAll, hasMagicCostLock, hasMagicColorBan } from "./rules/magicRestriction"
+export type { OncePerTurnMagicUseKind } from "./rules/magicRestriction"
 
 // コスト修正（kind: "costMod"）の合計を求める。両プレイヤーのフィールド（スピリット＋ネクサス）を
 // 走査し、レベル有効な costMod のうち条件（colorFilter・cardType・side・phaseTurn。すべて省略時は
@@ -55,10 +56,10 @@ function costModSurcharge(board: Board, usingPid: PlayerId, cardData: CardData, 
     return costModSum(board, usingPid, cardData, false, true, "hand", isMagicUse, effectSummon, suppCtx)
 }
 
-// 【アクセル】使用時の余分コスト（asSurcharge:true＋alsoAccel:true。F48-14・BS48-094。Q25631：プレイヤー対象なので手札耐性を貫通）
-function accelSurcharge(board: Board, usingPid: PlayerId, cardData: CardData, zone: AccelZone): number {
+// 【アクセル】使用時の costMod 合計（alsoAccel:true。surchargeOnly:true は余分コスト＝BS48-094・Q25631、false は通常加算＝SD53-010/015・Q21672/Q26649）
+function accelSurcharge(board: Board, usingPid: PlayerId, cardData: CardData, zone: AccelZone, beforeReduction = false, surchargeOnly = true): number {
     const costZone = zone === "hand" || zone === "tegamoto" || zone === "trash" ? zone : "other"
-    return costModSum(board, usingPid, cardData, false, true, costZone, false, false, undefined, true)
+    return costModSum(board, usingPid, cardData, beforeReduction, surchargeOnly, costZone, false, false, undefined, true)
 }
 
 function countCostModCounter(board: Board, pid: PlayerId, counter: EffectCounter): number {
@@ -94,6 +95,7 @@ function costModSum(
     const useType: CardType = isMagicUse ? "magic" : cardData.type
     const matchesType = (types: readonly CardType[]): boolean =>
         types.includes(useType) || (!surchargeOnly && types.includes("magic") && isMagicCard(cardData, "hand", board, usingPid))
+    const uniqueSeen = new Set<string>()
     const evalAdditive = (pid: PlayerId, effect: Extract<EffectDef, { kind: "costMod"; mode?: undefined }>, source: CardInstance | null): number => {
         if ((effect.asSurcharge === true) !== surchargeOnly) return 0
         if (isAccelUse && effect.alsoAccel !== true) return 0
@@ -133,6 +135,11 @@ function costModSum(
         if (effect.condition && !costModAddConditionMet(board, pid, effect.condition, source)) return 0
         // beforeReduction が今回集計したい枝と一致するものだけを合計する（省略時=false は従来どおり後で足す枝）
         if ((effect.beforeReduction === true) !== beforeReduction) return 0
+        if (effect.uniqueByName === true && source !== null) {
+            const key = `${pid}|${card(source.cardId).name}|${effect.id}`
+            if (uniqueSeen.has(key)) return 0
+            uniqueSeen.add(key)
+        }
         const amt =
             effect.amountCounter === undefined
                 ? effect.amount
@@ -296,217 +303,6 @@ export function reductionGrantSymbols(
     }
     return { extra }
 }
-// マジック使用制約（kind: "magicRestriction"）の判定。両陣営のフィールドを走査し、
-// レベル有効・restriction一致・turn条件成立の発生源があるか調べる。
-// oncePerTurnAll は持ち主を問わず両陣営に効くため usingPid との一致チェックをしない。
-// noReductionOpponent / colorLockOpponent は「発生源の持ち主の相手」にのみ効くため、
-// 発生源の持ち主自身が使用者（usingPid === ownerPid）のときは対象外とする
-// （イワトビペンタン／作戦参謀フォクシン／力奪う凱旋門）
-export function hasMagicRestriction(
-    board: Board,
-    usingPid: PlayerId,
-    restriction:
-        | "oncePerTurnAll"
-        | "oncePerTurnOpponent"
-        | "noReductionOpponent"
-        | "colorLockOpponent"
-        | "trashColorLockOpponent"
-        | "noFreeCastOpponent"
-        | "reserveOnlyOpponent"
-        | "noFlashAll"
-        | "noFlashOpponent"
-        | "noSpiritCoresOpponent"
-        | "noReductionOpponentNexus"
-        | "noReductionOpponentAll",
-    fromHand = false, // 使用を禁じるものだけに渡す。支払いの制限はプレイヤーに掛かるので渡さない（handImmunity.ts）
-): boolean {
-    for (const ownerPid of ["p1", "p2"] as PlayerId[]) {
-        // noFlashAll（BS06軍師ショウジョウジ）はoncePerTurnAllと同じく「お互い」に効くため、
-        // usingPid===ownerPidでもスキップしない
-        if (restriction !== "oncePerTurnAll" && restriction !== "noFlashAll" && usingPid === ownerPid) continue
-        const sources = [...battlers(board.players[ownerPid]), ...nexusInstances(board.players[ownerPid])]
-        for (const source of sources) {
-            const level = currentLevel(source).level
-            for (const effect of card(source.cardId).effects) {
-                if (effect.kind !== "magicRestriction") continue
-                if (effect.restriction !== restriction) continue
-                // 「お互い、ターンに1回しか〜使えない」（oncePerTurnAll）はプレイヤーに掛かる制限のため、手札耐性では防げない（Q12118）
-                if (restriction !== "oncePerTurnAll" && handIgnoresBan(board, usingPid, fromHand, ownerPid, card(source.cardId).type)) continue
-                if (!entryActive(board, ownerPid, source, effect, level)) continue
-                if (effect.phase !== undefined && board.phase !== effect.phase) continue
-                if (effect.turn === "own" && ownerPid !== board.turnPlayer) continue
-                if (effect.turn === "opponent" && ownerPid === board.turnPlayer) continue
-                if (effect.condition !== undefined && !checkAuraCondition(board, ownerPid, effect.condition, source, undefined, { keyword: effect.keyword })) continue
-                if (
-                    effect.requireOwnFamily !== undefined &&
-                    !countedSpirits(board.players[ownerPid]).some((s) =>
-                        matchesFamilyFilter(board, ownerPid, s, effect.requireOwnFamily!),
-                    )
-                ) {
-                    continue
-                }
-                noteCoverage(effect, "magicRestriction")
-                return true
-            }
-        }
-    }
-    return false
-}
-
-export type OncePerTurnMagicUseKind = "magic" | "accel" | "magicBurst"
-
-// 今有効な restriction:"oncePerTurnAll" を持つ発生源（個体と効果エントリ）を列挙する。
-// 判定（oncePerTurnMagicLimitReached）と加算（record.ts）で同じ条件を使うための唯一の入口
-export function activeOncePerTurnMagicSources(
-    board: Board,
-    useKind: OncePerTurnMagicUseKind,
-): { source: CardInstance; effect: Extract<EffectDef, { kind: "magicRestriction"; restriction: "oncePerTurnAll" }> }[] {
-    const out: { source: CardInstance; effect: Extract<EffectDef, { kind: "magicRestriction"; restriction: "oncePerTurnAll" }> }[] = []
-    for (const ownerPid of ["p1", "p2"] as PlayerId[]) {
-        const sources = [...battlers(board.players[ownerPid]), ...nexusInstances(board.players[ownerPid])]
-        for (const source of sources) {
-            const level = currentLevel(source).level
-            for (const effect of card(source.cardId).effects) {
-                if (effect.kind !== "magicRestriction" || effect.restriction !== "oncePerTurnAll") continue
-                if (useKind === "accel" && !effect.alsoAccel) continue
-                if (useKind === "magicBurst" && !effect.countsBurst) continue
-                if (!entryActive(board, ownerPid, source, effect, level)) continue
-                if (effect.phase !== undefined && board.phase !== effect.phase) continue
-                if (effect.turn === "own" && ownerPid !== board.turnPlayer) continue
-                if (effect.turn === "opponent" && ownerPid === board.turnPlayer) continue
-                if (
-                    effect.requireOwnFamily !== undefined &&
-                    !countedSpirits(board.players[ownerPid]).some((s) =>
-                        matchesFamilyFilter(board, ownerPid, s, effect.requireOwnFamily!),
-                    )
-                ) {
-                    continue
-                }
-                out.push({ source, effect })
-            }
-        }
-    }
-    return out
-}
-
-// 「お互い、ターンに1回しかマジック（/【アクセル】）を使えない」（restriction:"oncePerTurnAll"）の判定。
-// プレイヤーに掛かる制限なので手札耐性では防げない（Q12118）。
-// 発生源の個体ごとに効果が有効な間に使った回数（oncePerTurnMagicCount）を見て、どれか1体でも上限なら止める（Q1911・Q2055・Q3027）
-export function oncePerTurnMagicLimitReached(board: Board, usingPid: PlayerId, useKind: OncePerTurnMagicUseKind): boolean {
-    for (const { source, effect } of activeOncePerTurnMagicSources(board, useKind)) {
-        const rec = source.oncePerTurnMagicCount
-        const used = rec !== undefined && rec.turn === board.turn ? rec[usingPid] : 0
-        if (used >= 1) {
-            noteCoverage(effect, "magicRestriction")
-            return true
-        }
-    }
-    return false
-}
-
-// 手札からのマジック・【アクセル】使用の全面禁止（restriction:"banAll"）。CB01 FC1-5c・CB01-046-3（Q12863）。
-// 画面（handUsageOptions・accelUse）とサーバー（RuleValidator・magicUse・accelUse）の唯一の判定元
-export function hasMagicBanAll(board: Board, usingPid: PlayerId, useKind: "magic" | "accel", fromHand: boolean): boolean {
-    if (!fromHand) return false
-    for (const ownerPid of ["p1", "p2"] as PlayerId[]) {
-        for (const source of effectSources(board, ownerPid)) {
-            const level = currentLevel(source).level
-            for (const effect of card(source.cardId).effects) {
-                if (effect.kind !== "magicRestriction" || effect.restriction !== "banAll") continue
-                if (useKind === "accel" && !effect.alsoAccel) continue
-                if (useKind === "magic" && effect.accelOnly) continue
-                if (effect.lentOnly && !isVirtualSource(source)) continue
-                if (effect.opponentOnly && usingPid === ownerPid) continue
-                if (handIgnoresBan(board, usingPid, true, ownerPid, card(source.cardId).type)) continue
-                if (!entryActive(board, ownerPid, source, effect, level)) continue
-                if (effect.phase !== undefined && board.phase !== effect.phase) continue
-                if (effect.turn === "own" && ownerPid !== board.turnPlayer) continue
-                if (effect.turn === "opponent" && ownerPid === board.turnPlayer) continue
-                if (effect.condition !== undefined && !checkAuraCondition(board, ownerPid, effect.condition, source, undefined, { keyword: effect.keyword })) continue
-                noteCoverage(effect, "magicRestriction")
-                return true
-            }
-        }
-    }
-    return false
-}
-
-// コスト上限によるマジック使用制約（restriction:"costLimitAll"）の判定。
-// hasMagicRestriction と分けているのは、こちらだけ「使おうとしているカードのコスト」を要るため。
-// 「お互い」に効くので usingPid と発生源の持ち主の一致チェックはしない（oncePerTurnAll と同じ）。
-// コストは**カード記載のコスト（軽減前）**で比べる（BS05青嵐の虚空Lv2＝コスト4以下）。
-// requireOwnKeyword 指定時は、発生源の持ち主のフィールドにそのキーワードを持つスピリットがいる間だけ有効
-// handUser：手札から使うプレイヤー（handImmunity.ts）
-export function hasMagicCostLock(board: Board, cardData: CardData, handUser?: PlayerId, usingPid: PlayerId | undefined = handUser): boolean {
-    for (const ownerPid of ["p1", "p2"] as PlayerId[]) {
-        for (const source of effectSources(board, ownerPid)) {
-            const level = currentLevel(source).level
-            for (const effect of card(source.cardId).effects) {
-                if (effect.kind !== "magicRestriction") continue
-                if (effect.restriction !== "costLimitAll") continue
-                if (effect.lentOnly && !isVirtualSource(source)) continue
-                if (effect.opponentOnly && (usingPid === undefined || usingPid === ownerPid)) continue
-                if (effect.fromHandOnly && handUser === undefined) continue
-                if (handUser !== undefined && handIgnoresBan(board, handUser, true, ownerPid, card(source.cardId).type)) continue
-                if (!entryActive(board, ownerPid, source, effect, level)) continue
-                if (effect.phase !== undefined && board.phase !== effect.phase) continue
-                if (effect.turn === "own" && ownerPid !== board.turnPlayer) continue
-                if (effect.turn === "opponent" && ownerPid === board.turnPlayer) continue
-                if (effect.condition !== undefined && !checkAuraCondition(board, ownerPid, effect.condition, source, undefined, { keyword: effect.keyword })) continue
-                if (effect.maxCost === undefined) continue
-                const maxCost = typeof effect.maxCost === "number" ? effect.maxCost : countAuraCounter(board, ownerPid, effect.maxCost, source, card(source.cardId).type)
-                if (cardData.cost > maxCost) continue
-                if (
-                    effect.requireOwnKeyword !== undefined &&
-                    !countedSpirits(board.players[ownerPid]).some((s) =>
-                        spiritHasKeyword(board, ownerPid, s, effect.requireOwnKeyword!),
-                    )
-                ) {
-                    continue
-                }
-                noteCoverage(effect, "magicRestriction")
-                return true
-            }
-        }
-    }
-    return false
-}
-
-// 色によるマジック使用制約（restriction:"colorBanAll"）の判定。お互いに効くので
-// 使用者と発生源の持ち主の一致チェックはしない（opponentOnly指定時は相手のみ。costLimitAll と同じ）。
-// colors 指定時はそのいずれかの色を含むマジック、colorExclude 指定時はその色を含まないマジックを使用できない
-// （BS19-066「お互い、緑/白/黄のマジックカードを使用できない」／BS35-065「相手は、手札にある青以外のマジックカードを使用できない」）
-export function hasMagicColorBan(board: Board, cardData: CardData, handUser?: PlayerId, usingPid: PlayerId | undefined = handUser): boolean {
-    for (const ownerPid of ["p1", "p2"] as PlayerId[]) {
-        for (const source of effectSources(board, ownerPid)) {
-            const level = currentLevel(source).level
-            for (const effect of card(source.cardId).effects) {
-                if (effect.kind !== "magicRestriction") continue
-                if (effect.restriction !== "colorBanAll") continue
-                if (effect.lentOnly && !isVirtualSource(source)) continue
-                if (effect.opponentOnly && (usingPid === undefined || usingPid === ownerPid)) continue
-                if (effect.fromHandOnly && handUser === undefined) continue
-                if (handUser !== undefined && handIgnoresBan(board, handUser, true, ownerPid, card(source.cardId).type)) continue
-                if (!entryActive(board, ownerPid, source, effect, level)) continue
-                if (effect.phase !== undefined && board.phase !== effect.phase) continue
-                if (effect.turn === "own" && ownerPid !== board.turnPlayer) continue
-                if (effect.turn === "opponent" && ownerPid === board.turnPlayer) continue
-                if (effect.condition !== undefined && !checkAuraCondition(board, ownerPid, effect.condition, source, undefined, { keyword: effect.keyword })) continue
-                if (effect.colorExclude !== undefined) {
-                    if (cardHasColor(cardData, effect.colorExclude)) continue
-                } else if (effect.colors !== undefined) {
-                    if (!effect.colors.some((c) => cardHasColor(cardData, c))) continue
-                } else {
-                    continue
-                }
-                noteCoverage(effect, "magicRestriction")
-                return true
-            }
-        }
-    }
-    return false
-}
-
 // BS42-095 トランプオブパイレーツ：このターン、手札のネクサスをリザーブのコア1個をトラッシュに置くことでコストを支払わずに配置できるか
 export function canPayNexusCostByReserveOneCore(board: Board, pid: PlayerId): boolean {
     return timedPlayerRules(board, pid).some((r) => r.type === "nexusDeployByReserveOneCoreForPid")
@@ -1681,12 +1477,13 @@ export function effectiveCost(
             const fromHandExact = fromHand && origin === undefined
             const symFx = activeSummoningSymbolEffects(board, pid, cardData, fromHandExact)
             const excludeIds = symFx.excludeIds.size > 0 ? symFx.excludeIds : undefined
+            const useKeyword = flashOwnCost !== undefined ? flashSummonKeyword(board, pid, cardData.cardId, flashZone) : undefined
             const bonusOf = (color: SymbolMark): number => symFx.bonuses.reduce((n, e) => (e.color === color ? n + e.n : n), 0)
             const haveOf = (color: SymbolMark): number =>
                 color === "ultimate" || color === "god"
-                    ? countSymbols(board.players[pid], [color], true, true, cardData, excludeIds) +
+                    ? countSymbols(board.players[pid], [color], true, true, cardData, excludeIds, useKeyword) +
                       bonusOf(color)
-                    : countSymbols(board.players[pid], [color], true, true, cardData, excludeIds) +
+                    : countSymbols(board.players[pid], [color], true, true, cardData, excludeIds, useKeyword) +
                       (withTrash !== null ? countTrashSymbols(board.players[pid], [color], withTrash === "all" ? undefined : withTrash) : 0) +
                       // 《継召》：除外したカードのシンボルのうち、この色に一致するものだけ軽減に加算する
                       exReductionSymbols.filter((c) => c === color).length +
@@ -1694,7 +1491,7 @@ export function effectiveCost(
             if (fullReduction) {
                 reduction += reductionColors.length
             } else {
-                const units: SymbolMark[][] = [...flexibleSymbolUnits(board.players[pid], true, cardData, excludeIds), ...symFx.extraUnits, ...summonedColorUnitsFrom(symFx.bonuses, cardData)]
+                const units: SymbolMark[][] = [...flexibleSymbolUnits(board.players[pid], true, cardData, excludeIds, useKeyword), ...symFx.extraUnits, ...summonedColorUnitsFrom(symFx.bonuses, cardData)]
                 for (const color of new Set([...reductionColors, ...alsoColors])) {
                     // cap（BS25-064）：この色のシンボルで満たせるのは cap つまで（発生源の数が上限）
                     const cap = alsoEntries.find((e) => e.color === color && e.cap !== undefined)?.cap
@@ -1778,15 +1575,16 @@ export function handAbilityEffectiveCost(
         pay = replaced.cost
         reduction = replaced.reduction
     }
-    pay = Math.max(0, pay + accelCostModTotal(board, pid, cardData, zone, keyword))
-    if (reduction.length === 0) return Math.max(0, pay) + surcharge
-    if (hasHandAbilityFullReduction(board, pid, cardData, zone, keyword, accelCostModMatches)) return Math.max(0, pay - reduction.length) + surcharge
+    const accelAfterMod = keyword === "accel" ? accelSurcharge(board, pid, cardData, zone, false, false) : 0
+    pay = Math.max(0, pay + accelCostModTotal(board, pid, cardData, zone, keyword) + (keyword === "accel" ? accelSurcharge(board, pid, cardData, zone, true, false) : 0))
+    if (reduction.length === 0) return Math.max(0, pay + accelAfterMod) + surcharge
+    if (hasHandAbilityFullReduction(board, pid, cardData, zone, keyword, accelCostModMatches)) return Math.max(0, Math.max(0, pay - reduction.length) + accelAfterMod) + surcharge
     const forSummon: boolean | "change" = keyword === "change" ? "change" : true
     const symFx = keyword === "change" ? activeSummoningSymbolEffects(board, pid, cardData, zone === "hand", "change") : null
     const ex = symFx && symFx.excludeIds.size > 0 ? symFx.excludeIds : undefined
     const units: SymbolMark[][] = [...flexibleSymbolUnits(board.players[pid], forSummon, cardData, ex), ...(symFx?.extraUnits ?? []), ...(symFx ? summonedColorUnitsFrom(symFx.bonuses, cardData) : [])]
     for (const color of new Set(reduction)) for (let i = countSymbols(board.players[pid], [color], forSummon, true, cardData, ex) + (symFx ? symFx.bonuses.reduce((n, e) => (e.color === color ? n + e.n : n), 0) : 0); i > 0; i--) units.push([color])
-    return Math.max(0, pay - maxReductionMatch(reduction, () => [], units)) + surcharge
+    return Math.max(0, Math.max(0, pay - maxReductionMatch(reduction, () => [], units)) + accelAfterMod) + surcharge
 }
 
 // 召喚する時点のカードのコスト（軽減シンボルを当てる前の総コスト。effectiveCost の totalCost と同じ段）。

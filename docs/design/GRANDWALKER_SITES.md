@@ -104,7 +104,7 @@
 | `server/src/logic/revivePickMany.ts` | 2 |
 | `server/src/logic/state/colorOverride.ts` | 2 |
 | `server/src/logic/state/continuous.ts` | 10 |
-| `server/src/logic/summonCores.ts` | 1 |
+| `server/src/logic/summonCores.ts` | 2 |
 | `server/src/logic/summonGate.ts` | 1 |
 | `server/src/logic/targeting.ts` | 1 |
 | `server/src/logic/triggeredCondition.ts` | 1 |
@@ -656,6 +656,7 @@
 | 関数 | 式（置き換える前） | 分け | どうしたか |
 | :-- | :-- | :-- | :-- |
 | `summonPayPlan` | `const scInst = [...battlers(player), ...player.field.nexuses].find((i) => i.instanceId === scId)` | コア | 足さない |
+| `hasCoreSourceChoice` | `[...battlers(player), ...player.field.nexuses].some((inst) => costSpendableOn(state, pid, inst) > 0)` | コア | 足さない（創界神のコアは動かせない） |
 
 ### server/src/logic/summonGate.ts
 

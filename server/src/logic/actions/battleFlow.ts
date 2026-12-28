@@ -390,7 +390,7 @@ const lifeCrushHandler: ActionHandler<"lifeCrush"> = (ctx, action) => {
                 : action.dest === "void"
                   ? "void"
                   : action.dest === "reserve"
-                    ? (lifeCoresRedirectDest(state, opp, spiritLifeSource(owner, ctx.srcType, self), "reserve") ?? "reserve")
+                    ? (lifeCoresRedirectDest(state, opp, spiritLifeSource(owner, ctx.srcType, self), "reserve", { pid: owner, type: srcType, inst: self, ...(ctx.sourceCardId !== undefined ? { cardId: ctx.sourceCardId } : {}) }) ?? "reserve")
                     : (() => {
                           throw new Error(`lifeCrush: 想定外の dest (${String(action.dest)})`)
                       })()
@@ -878,6 +878,7 @@ function summonFromHandFreeHandler(ctx: ActionCtx, rawAction: Extract<EffectActi
             ...(action.payCost && action.costPaidAsIfCounter !== undefined ? { paidAsIf: countEffectCounter(state, owner, self, action.costPaidAsIfCounter) } : {}),
             ...(action.skipOnSummon ? { skipOnSummon: action.skipOnSummon } : {}),
             ...(action.destroyAtBattleEnd ? { destroyAtBattleEnd: true as const } : {}),
+            ...(action.forbidOpponentBurst ? { forbidOpponentBurst: true as const } : {}),
             ...(action.payCost && ctx.paySources ? { paySources: ctx.paySources } : {}),
             ...(action.reserveOnly ? { reserveOnly: true as const } : {}),
             ...(sourceKeep !== undefined ? { sourceKeep } : {}),

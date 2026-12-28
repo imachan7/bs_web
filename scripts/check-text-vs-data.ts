@@ -119,7 +119,7 @@ const NON_EFFECT_SUMMON_RE = /【神速】|手札からフラッシュ|召喚条
 const POTENTIAL_VERB_RE = /(?:ける|せる|れる|られる)[」”\)）]*$/
 const NON_POTENTIAL_VERB_RE = /(?:させる|される|置かれる|続ける|くれる|受けられる|与えられる)[」”\)）]*$/
 // 効果自体が任意確認を持つ kind（optional 欄を書かない仕様）
-const INHERENTLY_OPTIONAL_KINDS = new Set(["activated", "seimeiReplace", "lifeDamageReplace", "handSwapWithField", "swapWithHand", "accelUseWhenRevealed"])
+const INHERENTLY_OPTIONAL_KINDS = new Set(["activated", "seimeiReplace", "lifeDamageReplace", "handSwapWithField", "swapWithHand", "handSwapOnEvent", "accelUseWhenRevealed"])
 // 可能動詞の任意確認が漏れていないか検査する対象 kind（継続・キーワードは除く）
 const ACTIONABLE_KINDS = new Set([
     "triggered",
@@ -815,6 +815,34 @@ const RULES: RuleDef[] = [
             }
             if (entry.count !== count || entry.dest !== dest || entry.scope !== scope) {
                 return { entryId: entry.id, detail: `leavingCoresPartial が count:${count}・dest:"${dest}"・scope:"${scope}" でない（count:${String(entry.count)}・dest:${String(entry.dest)}・scope:${String(entry.scope)}）` }
+            }
+            return null
+        },
+    },
+    {
+        name: "place-cores-spread",
+        label: "置く先の体数が書かれていない「コアN個を〜スピリットに置く」は spread:true（分けて置ける。個数が数え方で決まる「〜1体につき、コア1個を」も同じ）",
+        pattern: /コア(\d+)個(?:まで)?を[^。]*スピリットに置/,
+        check: (_block, sentence, entries) => {
+            const m = sentence.match(/コア(\d+)個(?:まで)?を([^。]*?)スピリットに置/)
+            if (!m) return null
+            const count = Number(m[1])
+            const dest = m[2]!
+            // 置く先が1体に決まっている言い回し（「このスピリット以外の〜」は決まっていないので除く）
+            if (/1体|すべて|そのスピリット|それらのスピリット|召喚されたスピリット/.test(dest)) return null
+            if (/このスピリット(?!以外)/.test(dest)) return null
+            // コア1個は分ける余地が無い。ただし「〜につき」で個数が数え方で決まる形は合計が2個以上になりうる
+            const counted = sentence.slice(0, m.index).includes("につき")
+            if (count < 2 && !counted) return null
+            for (const e of entries) {
+                const nodes = collectNodes(e, (n) => n.type === "placeCores" && n.to === "spirit")
+                for (const n of nodes) {
+                    if (n.target === "self" || n.target === "all") continue
+                    if (typeof n.count === "number" && n.count < 2 && n.countCounter === undefined) continue
+                    if (n.spread !== true) {
+                        return { entryId: e.id, detail: `置く先の体数が書かれていないのに placeCores に spread:true が無い（target:${JSON.stringify(n.target) ?? "無い"}）` }
+                    }
+                }
             }
             return null
         },

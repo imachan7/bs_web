@@ -1,6 +1,7 @@
 // smoke パート1943（BS43 u14c：BS43-X03 忍煌龍ジークフリード・児雷也【煌空蝉】・BS43_PARTS.md §7.3・Q7033〜Q7042）
 import {
     act,
+    answerCoreLevel,
     assert,
     createGame,
     createInstance,
@@ -251,6 +252,7 @@ console.log("=== 5. Q7036：直接合体ブレイヴ・アルティメットは�
     assert(s.pendingChoice !== null && s.pendingChoice.pid === "p2" && s.pendingChoice.kind === "target", "ブレイヴの直接合体先選択が出る")
     assert(s.pendingChoice!.candidates.includes(j.instanceId), "児雷也が合体先の候補に入る")
     act(s, "p2", { type: "resolveChoice", instanceId: j.instanceId })
+    answerCoreLevel(s, "p2") // 直接合体でも置くコアを選ぶ（#2358）
     assert((j.braveRefs ?? []).length === 1, "ブレイヴが直接合体した")
     assert(j.isRested, "直接合体のため対象変更されず、児雷也が疲労した")
 

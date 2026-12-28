@@ -27,6 +27,7 @@ import { canDiscardHand, timedContentsOn, timedKeywords, zoneSpiritEffectsDisabl
 import { combinedGateOk, continuousNegatedFor, effectActiveOnBoard, entryActive } from "./effectStop"
 import { bravesOf, cardHasColor, cardHasKourin, combinedBraveColorsOk, combinedBraveEntryOk, hostsOf, ownAllHaveTeam, currentLevel, effectActiveAtLevel, effectActiveOn, effectSources, instColors, instEffectsSuppressed, instFamilies, instHasColor, instHasCost, instIsCombined, instIsVanilla, isVanillaCard, isVirtualSource, keywordMatches, battlers } from "./level"
 import { fieldCandidates, instMatchesCostFilter, matchesTarget } from "./targetFilter"
+import { isWaiting } from "./waiting"
 
 // ---- キーワード・系統の状態判定（盤面の付与効果を考慮する） ----
 
@@ -593,6 +594,7 @@ export function flashSummonFromHandConditionMet(
     if (c.ownAllHaveTeam !== undefined && !ownAllHaveTeam(board, pid, c.ownAllHaveTeam)) return false
     if (c.soulCoreIn && !soulCoreInZone(board, pid, c.soulCoreIn)) return false
     if (c.grandwalkers !== undefined && matchingGrandwalkers(board, pid, c.grandwalkers).length === 0) return false
+    if (c.ownNexusHasFamily !== undefined && !referencedNexuses(me).some((n) => !isWaiting(n) && instFamilies(n).includes(c.ownNexusHasFamily!))) return false
     if (c.opponentAttacker !== undefined) {
         const opp: PlayerId = pid === "p1" ? "p2" : "p1"
         const attackerId = board.battle?.attackerInstanceId

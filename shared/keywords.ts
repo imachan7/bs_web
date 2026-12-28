@@ -46,6 +46,8 @@ export const KEYWORD_REGISTRY = {
     accel: { label: "アクセル", grant: "labelOnly", labeled: true, vfx: { caption: "手札から使って手元に置く", color: "#E6A635", style: "speed" } },
     // SD50（F5054-1）。挙動は triggered（onAttack）の sequence（手札→手元→if(lastMoved) 自身手札戻し＋手元からその1枚を無償召喚）。【オンステージ】とは別枠（Q17090〜Q17092）
     aikatsuOnstage: { label: "アイカツオンステージ", grant: "labelOnly", labeled: true, vfx: { caption: "衣装を手元に置き入れ替えて召喚", color: "#E6A635", style: "speed" } },
+    // SD50（#2354）。挙動は各カードの triggered／activated（自身の[ソウルコア]をトラッシュに置く pay）
+    appeal: { label: "アピール", grant: "labelOnly", labeled: true },
     armor: { label: "装甲", grant: "engine", vfx: { caption: "指定色の効果無効", color: "#C6D3DE", style: "shield" } },
     // CB05（FC5-1）。handActivated（cost:{present:true}）の pay（系統持ち自スピリット1体手札戻し→自身を1コスト召喚）。Q1159〜Q1161
     armorShinka: { label: "アーマー進化", grant: "labelOnly", labeled: true, vfx: { caption: "手札に戻し1コストで召喚", color: "#E07A2B", style: "awaken" } },
@@ -127,6 +129,8 @@ export const KEYWORD_REGISTRY = {
     kagemusha: { label: "影武者", grant: "labelOnly", labeled: true, vfx: { caption: "手札から召喚し対象を付け替え", color: "#5A6B8A", style: "speed" } },
     // BS44〜。挙動は pay（cost: takeGrandwalkerCores to:"self"）。【小界放】とは別枠
     kaihou: { label: "界放", grant: "labelOnly", labeled: true, vfx: { caption: "創界神のコアを置いて発揮", color: "#E6A635", style: "awaken" } },
+    // SD52（F5054-4）。挙動は handSwapOnEvent（ownSpiritAttackOrBlock・posture:"refreshed"・turnLimit playerByKeyword:"kansou"）。Q1219〜Q1231
+    kansou: { label: "換装", grant: "labelOnly", labeled: true, vfx: { caption: "アタック/ブロック時に手札から回復入れ替え", color: "#E6A635", style: "speed" } },
     // BS32。挙動は triggered の pay→activateBurstIgnoringCondition
     kido: { label: "起導", grant: "paired", labeled: true, vfx: { caption: "Sバーストをただちに発動", color: "#D9432F", style: "clash" } },
     // BSC33-039。挙動は triggered（onSummon・oncePerGameByName）の placeGrandwalkerCores（all:true・count:2。Q12282）

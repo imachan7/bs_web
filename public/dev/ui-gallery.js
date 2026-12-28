@@ -6633,6 +6633,36 @@ const SCENES = [
       c.notes.push(`【進化】手札選択 OK（候補${targetables}枚）`)
     },
   },
+  // #2358：【超進化】で召喚するスピリットに置くコアを選ぶ画面（戻るスピリットのコアも出どころにできる）
+  {
+    id: "cb02ChoshinkaCore",
+    name: "50b 【超進化】CB02-003 バードラモン（召喚するスピリットに置くコアを選ぶ画面）",
+    turn: "me",
+    phase: "attack",
+    board: () => ({
+      me: base({
+        reserve: 4,
+        hand: ["CB02-007", GRIP],
+        field: { spirits: [{ cardId: "CB02-003", cores: 1 }], nexuses: [] },
+      }),
+      opp: base({
+        field: { spirits: [{ cardId: FILL[1], cores: 2 }], nexuses: [] },
+      }),
+    }),
+    run: async (c) => {
+      await clickSel(c.A, '#my-spirits .card[data-card-id="CB02-003"]')
+      ;(await find(c.A, "発動する", "#choice-options button", 3000)).click()
+      await waitSel(c.A, ".pay-sheet", 3000)
+      const sheet = () => c.A.querySelector(".pay-sheet")?.innerText ?? ""
+      if (!sheet().includes("置くコア")) throw new Error(`置くコアの画面が出ていない: ${sheet()}`)
+      const before = sheet()
+      await clickSel(c.A, '#my-spirits .card[data-card-id="CB02-003"]')
+      if (sheet() === before) throw new Error(`場のバードラモンを押しても出どころが変わらない: ${before}`)
+      await clickSel(c.A, '.pay-sheet button[data-ps="submit"]')
+      await waitSel(c.A, '#my-spirits .card[data-card-id="CB02-007"]', 3000)
+      c.notes.push("【超進化】置くコア画面 OK（出どころを変えて召喚まで進む）")
+    },
+  },
   // CB02 u04（FC2-5b）：CB02-X06 エンジェウーモン（ライフのコアを離れる天霊へ配分して残す選択画面）
   {
     id: "cb02AngeLifeDistribute",

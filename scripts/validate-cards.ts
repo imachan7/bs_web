@@ -2637,6 +2637,8 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
             // 種類は効果文・系統の決まり文句と照らす（書いた種類が違えば、種類の決まりが丸ごと外れる。#1937）
             const imajinText = /アタックとブロックができ(ない|ず)/.test(String(c.effect ?? "")) || /右合体条件/.test(String(c.effect ?? ""))
             if ((c.braveKind === "imajin") !== imajinText) add(id, `braveKind が ${String(c.braveKind)} だが、効果文は${imajinText ? "異魔神" : "普通"}のブレイヴ`)
+            const pilotText = !imajinText && /このブレイヴはスピリット状態のとき、アタック\/ブロックできない/.test(String(c.effect ?? ""))
+            if ((c.braveKind === "pilot") !== pilotText) add(id, `braveKind が ${String(c.braveKind)} だが、効果文は${pilotText ? "パイロット" : "パイロット以外"}のブレイヴ`)
             const sagaFamily = c.family.includes("神話")
             if ((c.braveKind === "saga") !== sagaFamily) add(id, `braveKind が ${String(c.braveKind)} だが、系統は${sagaFamily ? "神話" : "神話以外"}のブレイヴ`)
             if (c.braveKind === "saga") {
@@ -2959,6 +2961,15 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
             // 区切りの settleDerived でも出口の分離が走ってしまうため、ここで落とす
             if (a.type === "settleDerived" && (a as { separateAfterCommit?: unknown }).separateAfterCommit !== undefined) {
                 add(id, `settleDerived の separateAfterCommit はエンジン内部専用でカードデータには書けない（#885。効果の出口から積んだフレームだけが立てる）`)
+            }
+            // 「XのときA。この効果発揮後、B」は条件 X が B まで掛かる（確定規則・Q17104・Q1006）。
+            // A が全部 if の外に B が出ていると、条件を満たさなくても B が起きる
+            if (a.type === "sequence") {
+                const steps = (a as { actions?: { type?: unknown; else?: unknown }[] }).actions ?? []
+                const at = steps.findIndex((x) => x.type === "settleDerived")
+                if (at > 0 && at < steps.length - 1 && steps.slice(0, at).every((x) => x.type === "if" && x.else === undefined)) {
+                    add(id, `「この効果発揮後」の続きが条件（if）の外にある。条件は続きまで掛かるので、settleDerived と続きも then の中に入れる（Q17104）`)
+                }
             }
             // timedEffect の suppressTrigger.trigger・nexus の組み合わせも検証する（未登録や無効な軸は無言で効かない）
             if (a.type === "timedEffect") {

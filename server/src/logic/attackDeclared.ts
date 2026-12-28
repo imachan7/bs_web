@@ -12,6 +12,7 @@ import { presentAtDeclare } from "./blockDeclared"
 import type { CollectedTrigger } from "./blockDeclared"
 import { offerImmediateBurst } from "./keywords/burstImmediate"
 import { ownSpiritAttackedHandFreeSummonItems, ownSpiritAttackedHandKourinItems } from "./handFreeSummon"
+import { handSwapOnEventItems } from "./keywords/kansou"
 import { burstSetSummonItem, offerBurstSetSummon } from "./burstSetSummon"
 import { opponentBattlerAttackedCandidates, opponentBattlerAttackedItems } from "./summonOnOpponentAction"
 import { collectTrashReturnOnEvent } from "./trashReturnOnEvent"
@@ -32,6 +33,7 @@ export function collectAttackTriggers(
     // 手札の「アタックしたそのスピリットに《煌臨》で重ねられる」（BS43-033-2）も同じ列に並ぶ
     items.push(...ownSpiritAttackedHandKourinItems(state, pid, inst))
     items.push(...ownSpiritAttackedHandFreeSummonItems(state, pid, inst))
+    items.push(...handSwapOnEventItems(state, pid, inst, "ownSpiritAttackOrBlock"))
     collectTrashReturnOnEvent(state, { event: "ownSpiritAttack", pid, subject: inst }, items)
     fireTrigger(state, pid, inst, "onAttack", undefined, undefined, undefined, undefined, undefined, undefined, items)
     if (!directed) fireTrigger(state, pid, inst, "onBattleStart", "attacker", undefined, undefined, undefined, undefined, undefined, items)

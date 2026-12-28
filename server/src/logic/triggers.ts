@@ -616,6 +616,7 @@ export function fireTrigger(
             sourceCardId: entry.src.cardId,
             sourceInstanceId: entry.src.instanceId,
             ...(target !== undefined ? { targetInstanceId: target } : {}),
+            ...(effect.oncePerTurn === true && effect.optional ? { onceRevert: { instanceId: onceTarget.instanceId, effectId: effect.id } } : {}),
             ...(effect.optional && state.interactiveTargets ? { confirmPrompt: `${getCard(entry.src.cardId).name}の効果を発動しますか？` } : {}),
             ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}), ...(soulCoreAtLeave === true ? { soulCoreAtLeave: true as const } : {}),
         }
