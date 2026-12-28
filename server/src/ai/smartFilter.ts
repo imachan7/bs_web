@@ -138,7 +138,7 @@ function moveUsesSoulCore(view: GameView, me: PlayerId, move: AiMove): boolean {
 function resolveSpellInfo(view: GameView, me: PlayerId, move: AiMove): SpellInfo | null {
     const mine = view.players[me]
     if (move.action.type === "castMagic") {
-        const cardId = move.action.fromTegamoto ? mine.tegamoto[move.action.handIndex] : mine.hand?.[move.action.handIndex]
+        const cardId = move.action.fromTegamotoFaceDown ? mine.tegamotoFaceDown?.[move.action.handIndex] : move.action.fromTegamoto ? mine.tegamoto[move.action.handIndex] : mine.hand?.[move.action.handIndex]
         if (!cardId) return null
         const card = getCard(cardId)
         const timing = magicUseTiming(card, !!view.battle, move.action.timing) ?? "flash"

@@ -58,7 +58,7 @@
 | `server/src/ai/corePlan.ts` | 8 |
 | `server/src/ai/damageCalc.ts` | 6 |
 | `server/src/ai/evaluate.ts` | 1 |
-| `server/src/ai/legalMoves.ts` | 6 |
+| `server/src/ai/legalMoves.ts` | 7 |
 | `server/src/ai/moveTags.ts` | 1 |
 | `server/src/ai/smartFilter.ts` | 12 |
 | `server/src/ai/strategy.ts` | 1 |
@@ -116,7 +116,7 @@
 | `shared/rules/filterNormalize.ts` | 1 |
 | `shared/rules/grandwalker.ts` | 2 |
 | `shared/rules/handSwap.ts` | 2 |
-| `shared/rules/handUsage.ts` | 3 |
+| `shared/rules/handUsage.ts` | 4 |
 | `shared/rules/kourin.ts` | 1 |
 | `shared/rules/level.ts` | 3 |
 | `shared/rules/payResolve.ts` | 14 |
@@ -234,6 +234,7 @@
 
 | 関数 | 式（置き換える前） | 分け | どうしたか |
 | :-- | :-- | :-- | :-- |
+| `defaultFieldCores` | `return [...battlers(player), ...player.field.nexuses]` | コア | 足さない |
 | `defaultFieldCores` | `return [...battlers(player), ...player.field.nexuses]` | コア | 足さない |
 | `defaultFieldCores` | `return [...battlers(player), ...player.field.nexuses]` | コア | 足さない |
 | `buildSummonOption` | `? [...battlers(player), ...player.field.nexuses]` | コア | 足さない |
@@ -1126,6 +1127,7 @@
 | :-- | :-- | :-- | :-- |
 | `burstFutile` | `OfAction([action]).tags.every((t) => t === "removal") && battlers(oppPlayer).length + opp.nexuses.length === 0` | 対象にする | 足さない |
 | `summonCardPayableWithoutVanish` | `.players.p1.field.spirits, ...state.players.p1.field.ultimates, ...state.players.p1.field.nexuses, ...state.players.p2.field.spirits, ...state.players.p2.field.ultim` | 発生源・個体を探す | `nexusInstances` |
+| `handMoves` | `for (const inst of [...battlers(state.players[side]), ...field.nexuses]) {` | 対象にする | 足さない |
 | `handMoves` | `for (const inst of [...battlers(state.players[side]), ...field.nexuses]) {` | 対象にする | 足さない |
 | `handMoves` | `for (const inst of [...battlers(state.players[side]), ...field.nexuses]) {` | 対象にする | 足さない |
 | `abilityMoves` | `for (const inst of [...battlers(state.players[pid]), ...field.nexuses]) {` | 発生源・個体を探す | `nexusInstances` |

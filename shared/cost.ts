@@ -1157,9 +1157,9 @@ function costReplaceOverride(
     pid: PlayerId,
     cardData: CardData,
     fromHand = true,
-    origin?: "deck" | "trash" | "tegamoto",
+    origin?: "deck" | "trash" | "tegamoto" | "tegamotoFaceDown",
 ): { cost: number; reduction: Color[] } | undefined {
-    const zone = origin ?? (fromHand ? "hand" : "other")
+    const zone = origin === "tegamotoFaceDown" ? "other" : origin ?? (fromHand ? "hand" : "other")
     let best: { cost: number; reduction: Color[] } | undefined
     for (const source of effectSources(board, pid)) {
         const sourceLevel = currentLevel(source).level
@@ -1187,14 +1187,14 @@ export function costSetOverride(
     pid: PlayerId,
     cardData: CardData,
     fromHand = true,
-    origin?: "deck" | "trash" | "tegamoto", // デッキ（オープン中を含む）から出すときだけ "deck"（F2。BS30-005-1）、トラッシュから出すときだけ "trash"（F6）、手元から出すときだけ "tegamoto"（BSC29-027-1）。origin が出どころの正で、fromHand より優先する
+    origin?: "deck" | "trash" | "tegamoto" | "tegamotoFaceDown", // デッキ（オープン中を含む）から出すときだけ "deck"（F2。BS30-005-1）、トラッシュから出すときだけ "trash"（F6）、手元から出すときだけ "tegamoto"（BSC29-027-1）。origin が出どころの正で、fromHand より優先する
 ): number | undefined {
     let result: number | undefined
     // 手元のカードは手札と同様に使うので（CONFIRMED_RULES 188行）、「手札にある」と書かれた置換も今までどおり fromHand で見る。
-    // 「手元にある」と書かれた分（zones に "tegamoto"。BSC29-027-1）は最後に足す
-    const zone = origin === "deck" || origin === "trash" ? origin : fromHand ? "hand" : "other"
+    // 「手元にある」と書かれた分（zones に "tegamoto"。BSC29-027-1）は最後に足す。裏向きの手元は手元で発揮する自己効果を使わない（Q653）
+    const zone = origin === "deck" || origin === "trash" ? origin : origin === "tegamotoFaceDown" ? "other" : fromHand ? "hand" : "other"
     // BS10-059：手札にあるこのスピリットカード自身の効果（scope:"self"）。effectSourcesでは拾えないため
-    // cardData.effects を直接見る（hasTrashSymbolReductionと同じ形）
+    // cardData.effects を直接見る（hasTrashSymbolReductionと同じ形）。裏向きの手元は zone==="other" なので anyZone のみ働く（Q659）
     for (const effect of cardData.effects) {
         if (effect.kind !== "costMod" || effect.mode !== "set" || effect.scope !== "self") continue
         if (zoneSpiritEffectsDisabled(board, cardData.cardId)) continue
@@ -1570,7 +1570,7 @@ export function effectiveCost(
     // 手札以外（トラッシュの【不死】・デッキ・バースト等）から出すときは false。既定は手札
     fromHand = true,
     forceFullReduction = false, // 「軽減をすべて満たしたものとして扱う」（kind:"summonPayOff" treatAs:"fullReduction"）
-    origin?: "deck" | "trash" | "tegamoto", // 出どころ（F2 の "deck"・F6 の "trash"・F46 の "tegamoto"）。costSetOverride へは deck/trash のみ渡す
+    origin?: "deck" | "trash" | "tegamoto" | "tegamotoFaceDown", // 出どころ（F2 の "deck"・F6 の "trash"・F46 の "tegamoto"・BS48 の "tegamotoFaceDown"）。costSetOverride へは deck/trash のみ渡す
     costOverride?: number, // 総コストの置き換え（「コスト◯として召喚できる」。BS30-X02-1）。costMod mode:"set" と同じく①総コスト決定の値で、軽減はさらに効く
     asMagic?: boolean, // N3：スピリットカードをマジックとして使用するときのコスト計算なら true（省略時は cardData.type === "magic"）
     effectSummon = false,
@@ -1586,6 +1586,7 @@ export function effectiveCost(
     if (
         !ignoreFreeGrant &&
         isMagicUse &&
+        origin !== "tegamotoFaceDown" &&
         hasMagicFreeGrant(board, pid, cardData, !fromHand, fromHand && origin === undefined) &&
         !hasMagicRestriction(board, pid, "noFreeCastOpponent")
     ) {
@@ -1609,9 +1610,9 @@ export function effectiveCost(
     }
     const flashCostAs = fromHand && !isMagicUse && (origin === undefined || origin === "tegamoto") ? flashSummonCostAs(board, pid, cardData, flashZone) : undefined
     const replaceOverride = costReplaceOverride(board, pid, cardData, fromHand, setOrigin)
-    const baseCost = Math.max(0, (costOverride ?? flashCostAs ?? selfSetCost(board, pid, cardData, viaSoryo, { effectSummon, fromOrigin: origin ?? (fromHand ? "hand" : "other") }) ?? replaceOverride?.cost ?? costSetOverride(board, pid, cardData, fromHand, setOrigin) ?? cardData.cost) + handCostDelta(board, pid, cardData, fromHand && origin === undefined))
+    const baseCost = Math.max(0, (costOverride ?? flashCostAs ?? selfSetCost(board, pid, cardData, viaSoryo, { effectSummon, fromOrigin: origin === "tegamotoFaceDown" ? "other" : origin ?? (fromHand ? "hand" : "other") }) ?? replaceOverride?.cost ?? costSetOverride(board, pid, cardData, fromHand, setOrigin) ?? cardData.cost) + handCostDelta(board, pid, cardData, fromHand && origin === undefined))
     // トラッシュから使うマジックは fromHand:true で origin:"trash" が来るため、出どころを優先する
-    const zone = zoneOrigin ?? (fromHand ? "hand" : "other")
+    const zone = zoneOrigin === "tegamotoFaceDown" ? "other" : zoneOrigin ?? (fromHand ? "hand" : "other")
     const millSpec = millDeckCount > 0 ? selfMillDeckSpec(board, pid, cardData, viaSoryo, zone) : null
     const millAdjust = millSpec ? millDeckCount * millSpec.per : 0
     const totalCost = Math.max(0, baseCost + costModTotal(board, pid, cardData, true, zone, isMagicUse, effectSummon) + ownFamilySpiritCostAdjust(board, pid, cardData, viaSoryo) + millAdjust)
@@ -1726,7 +1727,7 @@ export function isOriginalSummonCost(
         viaSoryo?: boolean
         fromHand?: boolean
         forceFullReduction?: boolean
-        origin?: "deck" | "trash" | "tegamoto"
+        origin?: "deck" | "trash" | "tegamoto" | "tegamotoFaceDown"
         costOverride?: number
         effectSummon?: boolean
         millDeckCount?: number
@@ -1743,9 +1744,9 @@ export function isOriginalSummonCost(
     if (fromHand && (origin === undefined || origin === "tegamoto") && (isFlashFreeSummon(board, pid, cardData.cardId, flashZone) || flashSummonFixedCost(board, pid, cardData.cardId, flashZone) !== undefined)) return false
     const setOrigin = origin
     const flashCostAs = fromHand && (origin === undefined || origin === "tegamoto") ? flashSummonCostAs(board, pid, cardData, flashZone) : undefined
-    if (flashCostAs !== undefined || selfSetCost(board, pid, cardData, viaSoryo, { effectSummon, fromOrigin: origin ?? (fromHand ? "hand" : "other") }) !== undefined || costReplaceOverride(board, pid, cardData, fromHand, setOrigin) !== undefined || costSetOverride(board, pid, cardData, fromHand, setOrigin) !== undefined) return false
+    if (flashCostAs !== undefined || selfSetCost(board, pid, cardData, viaSoryo, { effectSummon, fromOrigin: origin === "tegamotoFaceDown" ? "other" : origin ?? (fromHand ? "hand" : "other") }) !== undefined || costReplaceOverride(board, pid, cardData, fromHand, setOrigin) !== undefined || costSetOverride(board, pid, cardData, fromHand, setOrigin) !== undefined) return false
     if (handCostDelta(board, pid, cardData, fromHand && origin === undefined) !== 0) return false
-    const zone = origin ?? (fromHand ? "hand" : "other")
+    const zone = origin === "tegamotoFaceDown" ? "other" : origin ?? (fromHand ? "hand" : "other")
     if (costModTotal(board, pid, cardData, true, zone, false, effectSummon) !== 0) return false
     if (ownFamilySpiritCostAdjust(board, pid, cardData, viaSoryo) !== 0) return false
     if (costModTotal(board, pid, cardData, false, zone, false, effectSummon) !== 0) return false
