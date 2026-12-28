@@ -636,6 +636,7 @@ function destroyExtraItems(state: GameState, entry: DestroyEntry): FieldEventExt
                         cardId,
                         pay: effect.pay,
                         ...(zone !== "hand" ? { zone } : {}),
+                        ...(effect.oncePerTurnByName ? { oncePerTurnByName: true as const } : {}),
                         summonedBy: cardId,
                         ...thenPart,
                     },
@@ -1809,6 +1810,8 @@ export function destroyNexus(
         ...(context?.sourcePid !== undefined ? { actorPid: context.sourcePid } : {}),
         ...(context?.sourceType !== undefined ? { sourceType: context.sourceType } : {}),
         ...(context?.sourceColors !== undefined ? { sourceColors: context.sourceColors } : {}),
+        ...(context?.sourceCardId !== undefined ? { sourceCardId: context.sourceCardId } : {}),
+        ...(context?.pierce !== undefined ? { pierce: context.pierce } : {}),
     })
     if (denial !== null) {
         log(state, `${player.name}の${getCard(inst.cardId).name}（ネクサス）は破壊されなかった（${denial}）。`)
