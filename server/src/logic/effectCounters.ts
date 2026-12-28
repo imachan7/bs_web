@@ -12,7 +12,7 @@ import { matchesPick } from "./actions/revealAction"
 import { countZoneCards } from "./zoneCardCount"
 import { countSymbols, handPlusTegamotoSizeOf, tegamotoSizeOf } from "../../../shared/rules/symbols"
 import { tegamotoImmuneFor } from "../../../shared/rules/tegamotoImmunity"
-import { countAuraCounter, countNexusesWeighted, countSpiritsWeighted, effectActiveAtLevel, effectiveBp, instanceSymbolCount, instBaseCost, instColors, instHasColor, cardNameContains, matchesTarget, instMatchesCostFilter, spiritHasFamily, spiritHasKeywordOrLabel, instIsCombined, opponentFieldColorCount, fieldColorCount, ownSymbolColorCount, ownSpiritSymbolColorCount, ownDistinctTeamSpiritCount } from "../../../shared/rules"
+import { countAuraCounter, countNexusesWeighted, countOwnBraves, countSpiritsWeighted, effectActiveAtLevel, effectiveBp, instanceSymbolCount, instBaseCost, instColors, instHasColor, cardNameContains, matchesTarget, instMatchesCostFilter, spiritHasFamily, spiritHasKeywordOrLabel, instIsCombined, opponentFieldColorCount, fieldColorCount, ownSymbolColorCount, ownSpiritSymbolColorCount, ownDistinctTeamSpiritCount } from "../../../shared/rules"
 import { lastCoresCount, lastDestroyedCountOf, lastDestroyedLevelOf, lastDestroyedSymbolsOf, lastGrandwalkerCoresOf, lastPlacedCoresOf, lastSummonedOf, lastDrawnCount, lastEmptiedSpiritsOf, lastVanishedOf, lastLeftCostOf, lastMovedCount, lastMovedOf, lastNexusCostOf, lastTargetsOf } from "./record"
 import { countExhaustedEnemies, findSpiritAny } from "./EffectModules"
 
@@ -275,22 +275,10 @@ export function countEffectCounter(
     if (counter === "ownBraveSpirits") {
         return state.players[owner].field.spirits.filter((s) => getCard(s.cardId).type === "brave").length
     }
-    // { ownBraves }：スピリット状態のブレイヴ＋合体中のブレイヴすべて（合体先がスピリットでもアルティメットでも数える）。
-    // symbolCount はブレイヴ個体自身のシンボル数（instanceSymbolCount は合体中のブレイヴ個体ではホストを含まない）
+    // { ownBraves }：スピリット状態のブレイヴ＋合体中のブレイヴすべて（合体先がスピリット・アルティメット・創界神ネクサスすべて数える）。
+    // 共有の countOwnBraves に1本化（WSB-1）
     if (typeof counter === "object" && "ownBraves" in counter) {
-        const spec = counter.ownBraves
-        const player = state.players[owner]
-        const braves = [
-            ...player.field.spirits.filter((s) => getCard(s.cardId).type === "brave"),
-            ...player.field.combinedBraves,
-        ]
-        return braves.filter(
-            (b) =>
-                (spec.symbolCount === undefined || instanceSymbolCount(b) === spec.symbolCount) &&
-                (spec.family === undefined || [spec.family].flat().some((f) => getCard(b.cardId).family.includes(f))) &&
-                (spec.color === undefined || instColors(b).includes(spec.color)) &&
-                (spec.sagaOnly !== true || isSagaBrave(b.cardId)),
-        ).length
+        return countOwnBraves(state, owner, counter.ownBraves)
     }
     // battlingOpponentCombinedSymbols：self が参加しているバトルの相手側が合体スピリットのときだけそのシンボル数
     if (counter === "battlingOpponentCombinedSymbols") {

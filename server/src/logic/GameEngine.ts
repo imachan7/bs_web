@@ -86,7 +86,7 @@ import { markPayConfirmed } from "./actions/pay"
 import { ifCondMet } from "./ifCond"
 import type { ActionCtx } from "./actions/types"
 import { doUseHandBurstEffect } from "./handBurstEffect"
-import { blockDestroyCandidates, blockDestroyCostOf, blockDestroyTolls, type BlockDestroyToll, blockExhaustSpiritCandidates, blockExhaustSpiritRequired, blockFieldCoreTollCount, blockMinLevelSum, blockPayCost, blockReserveToTrashCount, blockRequiredCount } from "../../../shared/block"
+import { blockDestroyCandidates, blockDestroyCostOf, blockDestroyTolls, type BlockDestroyToll, blockExhaustSpiritCandidates, blockExhaustSpiritRequired, blockFieldCoreTollCount, blockMinLevelSum, blockPayCost, blockReserveTollCounts, blockRequiredCount } from "../../../shared/block"
 import { directedAttackEffectIds } from "../../../shared/rules/attack"
 import {
     instKind, AWAKEN_FROM_RESERVE,
@@ -1846,10 +1846,14 @@ export function finishBlockDeclaration(
             p.reserve -= rest
             p.trashCores += rest
         }
-        const reserveToll = forced ? 0 : blockReserveToTrashCount(state, opponentOf(pid), costAttacker)
-        if (reserveToll > 0) {
-            moveReserveToTrash(state.players[pid], reserveToll)
-            log(state, `${state.players[pid].name}はブロックのためリザーブのコア${reserveToll}個をトラッシュに置いた。`)
+        const reserveTolls = forced ? { trash: 0, void: 0 } : blockReserveTollCounts(state, opponentOf(pid), costAttacker)
+        if (reserveTolls.void > 0) {
+            state.players[pid].reserve -= reserveTolls.void
+            log(state, `${state.players[pid].name}はブロックのためリザーブのコア${reserveTolls.void}個をボイドに置いた。`)
+        }
+        if (reserveTolls.trash > 0) {
+            moveReserveToTrash(state.players[pid], reserveTolls.trash)
+            log(state, `${state.players[pid].name}はブロックのためリザーブのコア${reserveTolls.trash}個をトラッシュに置いた。`)
         }
         for (const c of costAttacker && !forced ? timedContentsOn(state, costAttacker) : []) {
             if (c.type !== "blockCost") continue
