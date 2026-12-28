@@ -1,4 +1,4 @@
-// smoke パート2163（SD52-u04・SD54-u04 の9枚と、F5054-6【PS装甲】【弾幕】・F5054-12・F5054-25）
+// smoke パート2171（SD52-u04・SD54-u04 の9枚と、F5054-6【PS装甲】【弾幕】・F5054-12・F5054-25）
 import {
     assert,
     createGame,
@@ -557,4 +557,4 @@ console.log("=== 5. SD52-002・003・005・009・010・X01 の各効果 ===")
     assert(just.isRested === false, "Q17159: 戻せなくてもその後で回復する")
 }
 
-console.log("すべてのチェックに合格しました 🎉（part2163）")
+console.log("すべてのチェックに合格しました 🎉（part2171）")
