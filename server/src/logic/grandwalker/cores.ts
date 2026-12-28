@@ -5,7 +5,9 @@ import { grandwalkerCorePlacementBlocked, lifeLossAllowed } from "../../../../sh
 import { coreRemovalAllowed, normalCoresOn, normalTrashOf } from "../../../../shared/rules/coreGate"
 import { coreIntakeRefused } from "../../../../shared/rules/coreIntake"
 import { grandwalkerCoreRoom, grandwalkerTakeableCores, matchingGrandwalkers } from "../../../../shared/rules/grandwalker"
+import { hostsOf } from "../../../../shared/rules/level"
 import { matchesTarget } from "../../../../shared/rules/targetFilter"
+import { isTenshin } from "../../../../shared/rules/tenshin"
 import type { ActionHandler, ActionRegistry } from "../actions/types"
 import type { CardInstance, CardType, GameState, GrandwalkerCoreTo, PendingChoice, PlayerId, ResolvedTargetFilter } from "../../type"
 import { takeCoresFromSpirit } from "../coreRemoval"
@@ -780,10 +782,29 @@ const destroyGrandwalkerHandler: ActionHandler<"destroyGrandwalker"> = (ctx, act
             keptIds.push(m.instanceId)
         }
     }
+    // Q1174・Q1185：【転神】中の創界神ネクサスは創界神ネクサス以外の効果では破壊されない
+    const hasSourceInfo =
+        self !== null ||
+        ctx.sourceCardId !== undefined ||
+        ctx.srcType !== undefined ||
+        ctx.usedVia !== undefined ||
+        ctx.fromGrandwalkerSkill !== undefined
+    const sourceIsGrandwalker =
+        !hasSourceInfo ||
+        ctx.usedVia === "grandwalkerSkill" ||
+        ctx.fromGrandwalkerSkill !== undefined ||
+        (ctx.sourceCardId !== undefined && getCard(ctx.sourceCardId).nexusKind === "grandwalker") ||
+        (self !== null &&
+            (getCard(self.cardId).nexusKind === "grandwalker" ||
+                hostsOf(state.players[owner], self).some((h) => getCard(h.cardId).nexusKind === "grandwalker")))
     let destroyed = false
     for (const group of groups) {
         for (const m of group.members) {
             if (keptIds.includes(m.instanceId)) continue
+            if (isTenshin(m) && !sourceIsGrandwalker) {
+                log(state, `${sourceName}：${getCard(m.cardId).name}は【転神】中のため創界神ネクサス以外の効果では破壊されない。`)
+                continue
+            }
             if (leaveGrandwalkerToTrash(state, group.pid, m, sourceName, true, group.pid !== owner)) destroyed = true
         }
     }
