@@ -2933,6 +2933,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `anyDeckOpenItems`（fn）：オープンしたカードのうち、この節を持ち、いま行き先へ移せるものだけ。addOpenedToHand の items は必ずこれで作る
 - `stepAnyDeckOpenToHand`（fn）
 
+## server/src/logic/keywords/openedDirectCombineSummon.ts
+
+- `collectOpenedDirectCombineSlots`（fn）：自分のデッキが効果でオープンされた時点で、場に有効な openedDirectCombineSummon を集める
+- `openedDirectCombineSummonStepHandler`（const）
+
 ## server/src/logic/keywords/openedExtraToHand.ts
 
 - `collectOpenedExtraToHand`（fn）：自分のスピリットの効果で自分のデッキをオープンした時点で、有効な openedExtraToHand を集める
@@ -4203,6 +4208,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/types/effectDefOpenedBy.ts
 
 - `RevealedExtraToHandSlot`（型）：オープンした時点で有効だった openedExtraToHand の控え（revealedCards に載せて運ぶ）
+- `OpenedDirectCombineSlot`（型）：オープンした時点で有効だった openedDirectCombineSummon の控え（WSB-6）
 - `EffectDefOpenedBy`（型）
 
 ## server/src/types/effectDefRevive.ts

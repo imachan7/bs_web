@@ -1,0 +1,273 @@
+[
+  {
+    "cardId": "BS49-063",
+    "name": "神海獣リュウグライド",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 3,
+    "reduction": [
+      "blue",
+      "god"
+    ],
+    "family": [
+      "異合"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2\n自分のデッキが効果でオープンされたとき、その中のカード名に「槍」を含む神話ブレイヴカード1枚を、自分の青の創界神ネクサスに直接合体するように、コストを支払わずに召喚できる。\nLv2『このスピリットのアタック時』\n相手のデッキを上から2枚破棄する。\nさらに、このスピリットのシンボルを0にする。",
+    "effects": [
+      {
+        "id": "BS49-063-e1",
+        "kind": "openedDirectCombineSummon",
+        "levels": [1, 2],
+        "pick": { "sagaOnly": true, "nameIncludes": "槍" },
+        "hostGrandwalker": { "side": "own", "color": "blue" },
+        "optional": true
+      },
+      {
+        "id": "BS49-063-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [2],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            { "type": "discard", "from": "deck", "side": "opponent", "count": 2 },
+            { "type": "timedEffect", "duration": "battle", "endsOnCardSwap": true, "target": "self", "content": [{ "type": "symbolSet", "scope": "all", "count": 0 }] }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS49-072",
+    "name": "天空勇士ケン・フェザント",
+    "type": "ultimate",
+    "colors": [
+      "green"
+    ],
+    "cost": 3,
+    "reduction": [
+      "green",
+      "ultimate"
+    ],
+    "family": [
+      "爪鳥"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 4,
+        "cores": 3,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【召喚条件：自分のライフ2以上】\nオープンされたこのカードが召喚されるとき、召喚条件を無視する。\nLv3･Lv4\n自分のデッキが効果でオープンされたとき、その中のカード名に「剣」を含む神話ブレイヴカード1枚を、自分の緑の創界神ネクサスに直接合体するように、コストを支払わずに召喚できる。\nLv4『このアルティメットのアタック/ブロック時』\n相手のトラッシュ/手元にあるカード合計3枚をゲームから除外できる。",
+    "summonConditionText": "自分のライフ2以上",
+    "summonCondition": { "count": "ownLife", "atLeast": 2 },
+    "effects": [
+      {
+        "id": "BS49-072-e1",
+        "kind": "summonConditionIgnoreSelf",
+        "levels": null,
+        "from": "revealed"
+      },
+      {
+        "id": "BS49-072-e2",
+        "kind": "openedDirectCombineSummon",
+        "levels": [3, 4],
+        "pick": { "sagaOnly": true, "nameIncludes": "剣" },
+        "hostGrandwalker": { "side": "own", "color": "green" },
+        "optional": true
+      },
+      {
+        "id": "BS49-072-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [4],
+        "optional": true,
+        "action": { "type": "moveCards", "from": "trash", "alsoFrom": "tegamoto", "side": "opponent", "dest": "excluded", "count": 3 }
+      },
+      {
+        "id": "BS49-072-e4",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "eventTarget": "ignore",
+        "levels": [4],
+        "optional": true,
+        "action": { "type": "moveCards", "from": "trash", "alsoFrom": "tegamoto", "side": "opponent", "dest": "excluded", "count": 3 }
+      }
+    ]
+  },
+  {
+    "cardId": "BS49-078",
+    "name": "砂海剣士アキテフティ",
+    "type": "ultimate",
+    "colors": [
+      "blue"
+    ],
+    "cost": 4,
+    "reduction": [
+      "blue",
+      "blue",
+      "god"
+    ],
+    "family": [
+      "界渡",
+      "獣頭"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 4,
+        "cores": 2,
+        "bp": 11000
+      },
+      {
+        "level": 5,
+        "cores": 4,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【召喚条件：自分の獣頭アルティメット1体以上】\n手札にあるこのカードは、【転神】している相手の創界神ネクサスがアタックしたとき、召喚条件を無視して、召喚できる。\nLv3･Lv4･Lv5『このアルティメットのブロック時』\nターンに1回、【転神】している相手の創界神ネクサスをブロックしたとき、このアルティメットは回復する。\nLv4･Lv5『相手によるこのアルティメットの破壊時』\nターンに1回、このアルティメットは同じ状態でフィールドに残る。",
+    "summonConditionText": "自分の獣頭アルティメット1体以上",
+    "summonCondition": { "count": { "ownSpirits": { "kinds": ["ultimate"], "family": "獣頭" } }, "atLeast": 1 },
+    "effects": [
+      {
+        "id": "BS49-078-e1",
+        "kind": "freeSummonFromHand",
+        "levels": null,
+        "event": "opponentBattlerAttacked",
+        "pay": "cost",
+        "subject": { "tenshinOnly": true },
+        "zones": ["hand"],
+        "ignoreSummonCondition": true
+      },
+      {
+        "id": "BS49-078-e2",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "eventTarget": "ignore",
+        "levels": [3, 4, 5],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "cond": { "blockedAttacker": { "tenshinOnly": true } },
+          "oncePerTurn": "BS49-078-e2",
+          "then": { "type": "refresh", "target": "self" }
+        }
+      },
+      {
+        "id": "BS49-078-e3",
+        "kind": "reviveOnDestroy",
+        "levels": [4, 5],
+        "scope": "self",
+        "oncePerTurn": true,
+        "when": { "byOpponent": true },
+        "revived": { "keepState": true }
+      }
+    ]
+  },
+  {
+    "cardId": "BS49-RV007",
+    "name": "虚海獣エメヒドラル",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "blue",
+      "god"
+    ],
+    "family": [
+      "神将",
+      "海首"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2\n自分の赤シンボルがある間、お互いのライフは、ターンごとに、【転神】している創界神ネクサス1つから1しか減らされない。\nLv2\nフラッシュ『相手のアタックステップ』\n自分のスピリットのコア1個を自分のトラッシュに置くことで、「ブロックされない」効果を持つ相手のスピリット/アルティメット1体を破壊する。\nこの効果は【重装甲】/【超装甲】以外では防げない。",
+    "effects": [
+      {
+        "id": "BS49-RV007-e1",
+        "kind": "globalConstraint",
+        "levels": [1, 2],
+        "condition": { "ownColorSymbolsAtLeast": { "color": "red", "count": 1 } },
+        "constraint": { "type": "lifeGuard", "max": 1, "per": "spiritOrNexus", "source": { "tenshinOnly": true } }
+      },
+      {
+        "id": "BS49-RV007-e2",
+        "kind": "activated",
+        "timing": "flash",
+        "phaseTurn": { "phase": "attack", "turn": "opponent" },
+        "levels": [2],
+        "action": {
+          "type": "pay",
+          "cost": { "type": "removeCores", "from": ["spirit"], "side": "own", "target": "one", "to": "trash", "count": 1 },
+          "then": {
+            "type": "destroy",
+            "count": 1,
+            "filter": { "kinds": ["spirit", "ultimate"], "hasUnblockableEffectOrActive": true },
+            "pierce": { "stoppedOnlyBy": ["heavyArmor", "superArmor"] }
+          }
+        }
+      }
+    ]
+  }
+]
