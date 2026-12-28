@@ -63,11 +63,13 @@ export type EffectDefTrigger =
       }
     | {
           id: string
-          kind: "tegamotoStepSummon" // FCB08-23（CB08-X01-2）：手元にある間、指定ステップ開始時に条件を満たせば無償召喚できる
+          kind: "tegamotoStepSummon" // FCB08-23（CB08-X01-2）・F48-1（BS48-010-1）：手元／手札にある間、指定ステップ開始時に条件を満たせば召喚できる
           levels: null
+          zones: ("hand" | "tegamoto")[] // 誘発する領域（必須）
+          pay: EffectPay // 支払い方法（必須。無償も "free" と明示）
           step: "start" | "attack" | "end"
           turn: "own" | "opponent" | "both"
-          condition?: { anySpiritMatches: ResolvedTargetFilter }
+          condition?: { anySpiritMatches: ResolvedTargetFilter } | { isExtraTurn: true }
           optional: true
       }
     | {
@@ -157,7 +159,7 @@ export type EffectDefTrigger =
               | { selfHasSoulCore: true } // 発生源自身に[ソウルコア]が置かれているとき（部品 A）
               | { soulCoreIn: SoulCoreZoneCond } // [ソウルコア]の居場所（部品 E）
               | { ownKeishoExcludedTeamAtLeast: { team: string; count: number } } // 直近の《継召》で除外したカードを数える
-              | { summonedBy: string } // CardInstance.summonedBy と突合
+              | { summonedBy: string; thisTurn?: true } // CardInstance.summonedBy と突合。thisTurn:true は召喚されたターン（summonedTurn === state.turn）限定（F3435-25・BSC35-XXA01・Q12448）
               | { selfHasBraveNamed: string } // 発火したスピリット（合体スピリットのホスト）に、このカード名のブレイヴが合体している
               | { selfHasBraveFamily: FamilyFilter } // 同じく、この系統を持つブレイヴが合体している（いずれか。ブレイヴのカード側の系統を見る）
               | { braveBothSlots: TargetFilter } // 異魔神ブレイヴの左右の合体元が両方ともフィルタを満たすとき
@@ -612,12 +614,32 @@ export type EffectDefTrigger =
           interceptBeforeTrash: true
           preventFurtherMillThisTurn: true
           toHand: true
+          alsoOnExclude?: never
+          toFieldMagic?: never
           then?: never
           thenAction?: never
           thenSummonThisSpiritFree?: never
           thenReturnThisToHand?: never
           alsoByOpponentUTrigger?: true
           thenProtectDeckThisTurn?: true
+      }
+    | {
+          id: string
+          kind: "onMilledFromDeck" // 相手の効果でデッキから破棄/除外されるとき、トラッシュに置かれる/ゲームから除外される前に自分のフィールドに置く（F49-7・BS49-RV009〜RV013）
+          levels: null
+          by: "opponentEffect"
+          sourceName?: string
+          interceptBeforeTrash: true
+          alsoOnExclude: true
+          toFieldMagic: true
+          toHand?: never
+          preventFurtherMillThisTurn?: never
+          then?: never
+          thenAction?: never
+          thenSummonThisSpiritFree?: never
+          thenReturnThisToHand?: never
+          alsoByOpponentUTrigger?: never
+          thenProtectDeckThisTurn?: never
       }
     | {
           id: string

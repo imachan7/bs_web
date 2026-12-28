@@ -178,6 +178,11 @@ export function matchesPick(id: string, pick: CardPick | undefined, costOverride
         const granted = state !== undefined && pid !== undefined ? grantedZoneNames(state, pid, id) : []
         if (!needles.some((n) => card.name.includes(n) || granted.includes(n))) return false
     }
+    if (pick.nameNotContains !== undefined) {
+        const needles = Array.isArray(pick.nameNotContains) ? pick.nameNotContains : [pick.nameNotContains]
+        const granted = state !== undefined && pid !== undefined ? grantedZoneNames(state, pid, id) : []
+        if (needles.some((n) => card.name.includes(n) || granted.includes(n))) return false
+    }
     if (pick.team !== undefined && !([] as string[]).concat(pick.team).some((t) => cardHasTeam(card, t))) return false
     if (pick.typeTag !== undefined && !(card.typeTags ?? []).includes(pick.typeTag)) return false
     const costs = costOverride === undefined ? [card.cost] : Array.isArray(costOverride) ? costOverride : [costOverride]
@@ -822,6 +827,7 @@ const revealRestHandler: ActionHandler<"revealRest"> = (ctx, action) => {
 const revealOpenHandler: ActionHandler<"revealOpen"> = (ctx, action) => {
     const { state, owner, opp, self, sourceName, srcType } = ctx
     const from = action.from ?? "ownDeck"
+    const fromBottom = from === "ownDeckBottom"
     const srcPid: PlayerId = from === "opponentDeck" ? opp : owner
     const srcPlayer = state.players[srcPid]
     const countPer = action.countPer
@@ -846,7 +852,7 @@ const revealOpenHandler: ActionHandler<"revealOpen"> = (ctx, action) => {
             suspend(state, {
                 pid: owner,
                 kind: "option",
-                prompt: `${sourceName}：デッキの上から何枚オープンしますか（0〜${max}枚）`,
+                prompt: `${sourceName}：デッキの${fromBottom ? "下" : "上"}から何枚オープンしますか（0〜${max}枚）`,
                 candidates: [],
                 options: Array.from({ length: max + 1 }, (_, i) => `${i}枚`),
                 optional: false,
@@ -862,7 +868,8 @@ const revealOpenHandler: ActionHandler<"revealOpen"> = (ctx, action) => {
                   const limit = action.untilMatch.max === "none" ? Infinity : action.untilMatch.max
                   let matched = 0
                   let n = 0
-                  for (const id of srcPlayer.deck) {
+                  const order = fromBottom ? [...srcPlayer.deck].reverse() : srcPlayer.deck
+                  for (const id of order) {
                       if (n >= limit) break
                       n++
                       if (matchesPick(id, action.untilMatch.pick, undefined, ctx.sourceCardId, state, srcPid, self, "revealed")) {
@@ -875,17 +882,28 @@ const revealOpenHandler: ActionHandler<"revealOpen"> = (ctx, action) => {
             : action.upTo && ctx.chosenOption !== undefined
               ? Math.min(parseInt(ctx.chosenOption, 10) || 0, count)
               : count
-    const revealed = from === "burst" ? takeOwnBurst(state, srcPid, owner) : srcPlayer.deck.splice(0, openCount)
+    const revealed =
+        from === "burst"
+            ? takeOwnBurst(state, srcPid, owner)
+            : fromBottom
+              ? (() => {
+                    const actual = Math.min(openCount, srcPlayer.deck.length)
+                    return actual > 0 ? srcPlayer.deck.splice(srcPlayer.deck.length - actual, actual).reverse() : []
+                })()
+              : srcPlayer.deck.splice(0, openCount)
     // 【フレンド】【増食】の包みの記録（§4.2 F）。開いた札はその時点で書く
     action.keywordResolvedRecord?.openedCardIds.push(...revealed)
-    if (from !== "burst" && revealed.length > 0) onDeckRemoveTop(srcPlayer, revealed.length)
+    if (from !== "burst" && revealed.length > 0) {
+        if (fromBottom) onDeckRemoveAt(srcPlayer, srcPlayer.deck.length, revealed.length)
+        else onDeckRemoveTop(srcPlayer, revealed.length)
+    }
     recordRevealedAddedToHand(state, false)
     recordMoved(state, [...revealed])
     if (revealed.length === 0) {
         log(state, from === "burst" ? `${sourceName}：バーストをセットしていなかった。` : action.upTo && openCount === 0 ? `${sourceName}：オープンしなかった。` : `${sourceName}：デッキにカードがないため公開できなかった。`)
         return
     }
-    log(state, `${srcPlayer.name}は${from === "burst" ? "バースト" : `デッキ上${revealed.length}枚`}（${revealed.map((id) => getCard(id).name).join("、")}）を公開した。`)
+    log(state, `${srcPlayer.name}は${from === "burst" ? "バースト" : `${fromBottom ? "デッキ下" : "デッキ上"}${revealed.length}枚`}（${revealed.map((id) => getCard(id).name).join("、")}）を公開した。`)
     state.revealedCards = {
         pid: srcPid,
         cardIds: revealed,

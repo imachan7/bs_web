@@ -13,6 +13,7 @@ import { flushSummonBatch, startSummonBatch } from "../summon"
 import { canPayFreeSummonSurcharge } from "../summonSurcharge"
 import { checkNexusDeplete } from "../removal"
 import { onDeckInsertAt, onDeckRemoveAt } from "../zones/deckFaceUp"
+import { excludeFromDeckCards } from "../zones/mill"
 import { moveDeckToTegamotoFaceDown } from "./tegamotoFaceDown"
 import { canPayMagicCost, payMagicCostThenResolve } from "../magic/payThenResolve"
 import { beginMagicUse } from "../magic/inUse"
@@ -1386,15 +1387,17 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
         const n = Math.min(count, player.deck.length)
         const movedIds = player.deck.splice(0, n)
         onDeckRemoveAt(player, 0, movedIds.length)
-        player.excludedCards.push(...movedIds)
-        recordMoved(state, movedIds)
-        const names = `「${movedIds.map((id) => getCard(id).name).join("、")}」`
-        log(state, `${player.name}はデッキの上から${movedIds.length}枚（${names}）をゲームから除外した。`)
+        const excludedIds = excludeFromDeckCards(state, zonePid, movedIds, zonePid !== owner)
+        recordMoved(state, excludedIds)
+        if (excludedIds.length > 0) {
+            const names = `「${excludedIds.map((id) => getCard(id).name).join("、")}」`
+            log(state, `${player.name}はデッキの上から${excludedIds.length}枚（${names}）をゲームから除外した。`)
+        }
         return
     }
     if (!isSummonMove(action) && action.from === "deck" && action.dest === "tegamotoFaceDown") return moveDeckToTegamotoFaceDown(state, zonePid, action.count, sourceName, recordMoved)
-    // random 指定（手札→デッキ下。BS42-X04-2）：内容を見ないで無作為に選びデッキの下へ戻す（自己耐性カードは公開して手札に残す）
-    if (!isSummonMove(action) && action.random === true && action.from === "hand" && action.dest === "deckBottom") {
+    // random 指定（手札→デッキ下・デッキ上。BS42-X04-2・BSC35-007-2）：内容を見ないで無作為に選びデッキの下/上へ戻す（自己耐性カードは公開して手札に残す）
+    if (!isSummonMove(action) && action.random === true && action.from === "hand" && (action.dest === "deckBottom" || action.dest === "deckTop")) {
         const count = typeof action.count === "number" ? action.count : player.hand.length
         if (count <= 0 || player.hand.length === 0) {
             recordMoved(state, [])
@@ -1417,7 +1420,12 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
                 continue
             }
             player.hand.splice(pick, 1)
-            player.deck.push(cardId)
+            if (action.dest === "deckTop") {
+                player.deck.unshift(cardId)
+                onDeckInsertAt(player, 0, 1)
+            } else {
+                player.deck.push(cardId)
+            }
             movedIds.push(cardId)
         }
         if (revealedImmune.length > 0) {
@@ -1426,7 +1434,7 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
         }
         recordMoved(state, movedIds)
         if (movedIds.length > 0) {
-            log(state, `${sourceName}：${player.name}の手札${movedIds.length}枚を内容を見ないでデッキの下に戻した。`)
+            log(state, `${sourceName}：${player.name}の手札${movedIds.length}枚を内容を見ないでデッキの${action.dest === "deckTop" ? "上" : "下"}に戻した。`)
             queueHandReduced(state, zonePid, movedIds.length)
         }
         return

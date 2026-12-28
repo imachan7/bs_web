@@ -111,7 +111,7 @@ export function timedEffectComboError(action: {
     }
     if (!action.all && action.target !== "lastTargets" && ownOne) {
         if (action.target === "self") {
-            return ["turn", "battle", "nextOwnStart", "nextOpponentEndStep", "nextOwnEndStep"].includes(action.duration) ? null : bad(`target:"self"＋duration:"${action.duration}"＋content:${types.join("・")}`)
+            return ["turn", "battle", "nextOwnStart", "nextOwnMainStep", "nextOpponentEndStep", "nextOwnEndStep"].includes(action.duration) ? null : bad(`target:"self"＋duration:"${action.duration}"＋content:${types.join("・")}`)
         }
         if (action.target === "event" && every("immune") && ["turn", "battle", "nextRefresh"].includes(action.duration)) return null
         const enemy = action.side === undefined && every("canBlockWhileRested", "mustBlock")

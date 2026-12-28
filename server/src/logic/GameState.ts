@@ -785,7 +785,8 @@ export function resumeTriggerBatch(
                 action: { type: "noop" },
                 selfInstanceId: null,
             })
-            pushResumeFrames(state, [frame])
+            // 集め直しで足した効果も含めて積む（元の frame だと、足した分が答えたあとに消える）
+            pushResumeFrames(state, [{ ...frame, groups }])
             return
         }
         delete state.triggerOrderPick

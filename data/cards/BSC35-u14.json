@@ -1,0 +1,238 @@
+[
+  {
+    "cardId": "BSC35-XXA01",
+    "name": "マスカレード",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 10,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "星麗",
+      "詩姫",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 11000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 14000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 17000
+      }
+    ],
+    "symbol": [
+      "yellow",
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "XX",
+    "limited": false,
+    "effect": "【チーム：マスカレード】\nトラッシュにあるこのカードは、一切の効果を受けない。\n手札にあるこのカードは、「マスカレード」以外の系統：「星麗」と「衣装」を持つ自分のスピリットが相手の効果でフィールドを離れるとき、コストを支払わずに召喚できる。\nそうしたとき、フィールドを離れる「マスカレード」以外のスピリット1体を手札に戻す。\nLv2･Lv3『このスピリットのブロック時』\nこのスピリットの効果で召喚されたターンのとき、ただちに相手のアタックステップを終了させる。",
+    "team": [
+      "マスカレード"
+    ],
+    "effects": [
+      {
+        "id": "BSC35-XXA01-e1",
+        "kind": "cardSelfImmunity",
+        "zones": [
+          "trash"
+        ],
+        "from": "any"
+      },
+      {
+        "id": "BSC35-XXA01-e2",
+        "kind": "freeSummonFromHand",
+        "event": "ownSpiritDestroyed",
+        "levels": null,
+        "zones": [
+          "hand"
+        ],
+        "pay": "free",
+        "cause": {
+          "destroyed": "opponentEffect",
+          "vanished": "opponentEffect"
+        },
+        "alsoOnReturnByOpponent": "leave",
+        "filter": {
+          "familyAll": [
+            "星麗",
+            "衣装"
+          ],
+          "nameNotContains": "マスカレード"
+        },
+        "returnOneLeavingOwnToHand": {
+          "filter": {
+            "familyAll": [
+              "星麗",
+              "衣装"
+            ],
+            "nameNotContains": "マスカレード"
+          }
+        }
+      },
+      {
+        "id": "BSC35-XXA01-e3",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "eventTarget": "ignore",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "condition": {
+          "summonedBy": "BSC35-XXA01",
+          "thisTurn": true
+        },
+        "action": {
+          "type": "endAttackStep",
+          "onlyOpponentTurn": true,
+          "immediate": true
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P19-20",
+    "name": "仮面ライダーゼロワン フライングファルコン",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 3,
+    "reduction": [
+      "green"
+    ],
+    "family": [
+      "仮面"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 4,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "C,P",
+    "limited": false,
+    "effect": "このカード/スピリットのシンボルと軽減シンボルは赤/紫/白/黄/青としても扱う。\nLv1･Lv2『このスピリットの召喚時』\nボイドからコア1個を自分のトラッシュに置く。\nさらに、ボイドからコア1個を、このスピリット以外の系統：「仮面」を持つ自分のスピリットに置く。\nLv2『このスピリットのアタック時』\n3コスト支払うことで、このスピリットは回復する。",
+    "effects": [
+      {
+        "id": "P19-20-e1a",
+        "kind": "reductionAlsoColor",
+        "levels": null,
+        "scope": "self",
+        "colors": [
+          "red",
+          "purple",
+          "white",
+          "yellow",
+          "blue"
+        ]
+      },
+      {
+        "id": "P19-20-e1b",
+        "kind": "colorAs",
+        "levels": null,
+        "symbolOnly": true,
+        "colors": [
+          "red",
+          "purple",
+          "white",
+          "yellow",
+          "blue"
+        ]
+      },
+      {
+        "id": "P19-20-e2a",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "trash",
+          "count": 1
+        }
+      },
+      {
+        "id": "P19-20-e2b",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "count": 1,
+          "filter": {
+            "family": "仮面",
+            "excludeSelf": true
+          }
+        }
+      },
+      {
+        "id": "P19-20-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "removeCores",
+            "side": "own",
+            "from": [
+              "field",
+              "reserve"
+            ],
+            "to": "trash",
+            "target": "spread",
+            "count": 3
+          },
+          "then": {
+            "type": "refresh",
+            "target": "self"
+          }
+        }
+      }
+    ]
+  }
+]

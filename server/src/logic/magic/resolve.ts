@@ -30,11 +30,11 @@ export function resolveMagicEffects(
     state: GameState,
     owner: PlayerId,
     cardId: string,
-    timing: "main" | "flash" | "triggerCounter" | "zeroCounter",
+    timing: "main" | "flash" | "triggerCounter" | "zeroCounter" | "paidZeroCounter",
     targetInstanceId?: string,
     paidCost = true,
     // コストを払った時点で決めた「マジック使用時」の誘発。省略時（コストの無い経路）はここで決める
-    triggers: MagicUsedDecision = decideMagicUsedTriggers(state, owner, getCard(cardId), timing === "triggerCounter" || timing === "zeroCounter" ? "flash" : timing, paidCost),
+    triggers: MagicUsedDecision = decideMagicUsedTriggers(state, owner, getCard(cardId), timing === "triggerCounter" || timing === "zeroCounter" || timing === "paidZeroCounter" ? "flash" : timing, paidCost),
     hitCardId?: string,
     // この解決が「マジックカードの使用」である印（【分散】用）。cast／effectUse から resolveMagic 経由でだけ立つ。
     // 再発揮（この関数の2周目）とミラーリピートは使用ではないので立たない
@@ -65,7 +65,7 @@ export function resolveMagicEffects(
     finishMagicEffects(state, owner, cardId, timing, targetInstanceId, paidCost, repeatSource, triggers, hitCardId, eventTargetInstanceId, paidWithSoulCore, magicEntries, run.presentedHand, trashed, run.presentedOppSoulCoreHand, fromHand)
 }
 
-function pushMagicAfterEffects(state: GameState, owner: PlayerId, cardId: string, timing: "main" | "flash" | "triggerCounter" | "zeroCounter", targetInstanceId: string | undefined, paidCost: boolean, repeatSource: CardInstance | null, triggers: MagicUsedDecision, hitCardId?: string, eventTargetInstanceId?: string, paidWithSoulCore?: boolean, magicEntries?: MagicEntryDef[], presentedHand?: PresentedHandCard[], settleEffectId?: string, soulCoreTrashed?: boolean, presentedOppSoulCoreHand?: PresentedHandCard[], fromHand?: boolean): void {
+function pushMagicAfterEffects(state: GameState, owner: PlayerId, cardId: string, timing: "main" | "flash" | "triggerCounter" | "zeroCounter" | "paidZeroCounter", targetInstanceId: string | undefined, paidCost: boolean, repeatSource: CardInstance | null, triggers: MagicUsedDecision, hitCardId?: string, eventTargetInstanceId?: string, paidWithSoulCore?: boolean, magicEntries?: MagicEntryDef[], presentedHand?: PresentedHandCard[], settleEffectId?: string, soulCoreTrashed?: boolean, presentedOppSoulCoreHand?: PresentedHandCard[], fromHand?: boolean): void {
     pushResumeFrames(state, [
         {
             kind: "action",
@@ -100,7 +100,7 @@ export const resumeMagicAfterEffectsHandler: ActionHandler<"resumeMagicAfterEffe
     }
 }
 
-function finishMagicEffects(state: GameState, owner: PlayerId, cardId: string, timing: "main" | "flash" | "triggerCounter" | "zeroCounter", targetInstanceId: string | undefined, paidCost: boolean, repeatSource: CardInstance | null, triggers: MagicUsedDecision, hitCardId?: string, eventTargetInstanceId?: string, paidWithSoulCore?: boolean, magicEntries?: MagicEntryDef[], presentedHand?: PresentedHandCard[], soulCoreTrashed?: boolean, presentedOppSoulCoreHand?: PresentedHandCard[], fromHand?: boolean): void {
+function finishMagicEffects(state: GameState, owner: PlayerId, cardId: string, timing: "main" | "flash" | "triggerCounter" | "zeroCounter" | "paidZeroCounter", targetInstanceId: string | undefined, paidCost: boolean, repeatSource: CardInstance | null, triggers: MagicUsedDecision, hitCardId?: string, eventTargetInstanceId?: string, paidWithSoulCore?: boolean, magicEntries?: MagicEntryDef[], presentedHand?: PresentedHandCard[], soulCoreTrashed?: boolean, presentedOppSoulCoreHand?: PresentedHandCard[], fromHand?: boolean): void {
     if (repeatSource && !state.winner) {
         // 「もう1度だけ発揮**できる**」＝任意なので、1周目が解決しきってから聞く（2026-08-15 ユーザー確認）。
         // 非対話（テスト・自動解決）では従来どおり自動で2周目を走らせる
@@ -295,7 +295,7 @@ export function runMagicActions(
     state: GameState,
     owner: PlayerId,
     cardId: string,
-    timing: "main" | "flash" | "triggerCounter" | "zeroCounter",
+    timing: "main" | "flash" | "triggerCounter" | "zeroCounter" | "paidZeroCounter",
     targetInstanceId?: string,
     hitCardId?: string,
     isUse?: boolean,

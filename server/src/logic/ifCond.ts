@@ -51,10 +51,10 @@ export function ifCondMet(
             ownCardsOnlyColor(state, owner, cond.ownCardsOnlyColor)
           : "ownAllHaveTeam" in cond
           ? ownAllHaveTeam(state, owner, cond.ownAllHaveTeam)
-          : "ownAllHaveFamily" in cond
-          ? ownAllHaveFamily(state, owner, cond.ownAllHaveFamily)
           : "ownAllBattlersHaveFamily" in cond
           ? ownAllBattlersHaveFamily(state, owner, cond.ownAllBattlersHaveFamily)
+          : "ownAllHaveFamily" in cond
+          ? ownAllHaveFamily(state, owner, cond.ownAllHaveFamily)
           : "ownFieldSymbolsOnly" in cond
           ? ownFieldSymbolsOnly(state, owner, cond.ownFieldSymbolsOnly)
           : "ownTeamAtLeast" in cond

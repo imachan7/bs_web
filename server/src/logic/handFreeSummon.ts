@@ -1,5 +1,5 @@
 // 手札のカード自身が誘発してコストを支払わずに召喚できる効果（kind:"freeSummonFromHand"）の監視
-import { instKind, cardNameIs, handCardBanned, hostsOf, isMagicCard, magicEffectsOf, matchesTarget, zoneSpiritEffectsDisabled } from "../../../shared/rules"
+import { instKind, cardNameIs, handCardBanned, hostsOf, isMagicCard, magicEffectsOf, matchesTarget, tegamotoCardsBanned, zoneSpiritEffectsDisabled } from "../../../shared/rules"
 import { hasMagicRestriction } from "../../../shared/cost"
 import { bounceDenial as sharedBounceDenial } from "../../../shared/rules/bounceGate"
 import { trashCardEffectsDisabled } from "../../../shared/rules/constraints"
@@ -19,6 +19,7 @@ import type { CollectedTrigger } from "./blockDeclared"
 import { summonPayPlan } from "./summonCores"
 import { summonFreeFromHandIndex, summonFreeFromTegamotoIndex, summonFreeFromTrashIndex } from "./summon"
 import { returnSpiritToHand } from "./bounce"
+import { alsoOnReturnCovers } from "./bounceGate"
 import { destroyCombinedBrave } from "./brave"
 import { destroySpirit } from "./removal"
 import { withCoresGainedCount } from "./eventCards"
@@ -140,7 +141,7 @@ export function awakenVanishHandItems(state: GameState, pid: PlayerId, vanished:
 export type LeftFieldHandCause =
     | { kind: "destroyed"; byOpponentEffect: boolean; byOpponentSpirit: boolean; byOpponentEffectOnly: boolean }
     | { kind: "vanished"; byOpponentEffect: boolean }
-    | { kind: "returnedByOpponent" }
+    | { kind: "returnedByOpponent"; to: string }
 
 export function matchesLeftFieldHandCard(
     state: GameState,
@@ -152,12 +153,14 @@ export function matchesLeftFieldHandCard(
 ): Extract<EffectDef, { kind: "freeSummonFromHand"; event: "ownSpiritDestroyed" }> | null {
     if (zoneSpiritEffectsDisabled(state, cardId)) return null
     if (zone === "hand" && handCardBanned(state, pid, cardId) !== null) return null
+    if (zone === "tegamoto" && tegamotoCardsBanned(state, pid, cardId) !== null) return null
     if (zone === "trash" && trashCardEffectsDisabled(state, cardId, pid)) return null
     const effect = getCard(cardId).effects.find(
         (e): e is Extract<EffectDef, { kind: "freeSummonFromHand"; event: "ownSpiritDestroyed" }> =>
             e.kind === "freeSummonFromHand" &&
             e.event === "ownSpiritDestroyed" &&
-            (cause.kind !== "returnedByOpponent" || e.alsoOnReturnByOpponent === true),
+            (cause.kind !== "returnedByOpponent" ||
+                (e.alsoOnReturnByOpponent !== undefined && alsoOnReturnCovers({ alsoOnReturn: e.alsoOnReturnByOpponent }, cause.to))),
     )
     if (!effect) return null
     if (!effect.zones.includes(zone)) return null
@@ -178,21 +181,28 @@ export function matchesLeftFieldHandCard(
     return effect
 }
 
-// 相手の効果で手札かデッキに戻るとき、手札の「コストを支払わずに召喚できる」
-// （freeSummonFromHand.alsoOnReturnByOpponent。BS37-047-1、Q6023）を戻りの誘発と同じ列に並べる
-export function returnByOpponentHandItems(state: GameState, pid: PlayerId, returned: CardInstance, event: string): FieldEventExtraItem[] {
+// 相手の効果で手札・デッキ・手元・除外へ離れるとき、手札の「コストを支払わずに召喚できる」
+// （freeSummonFromHand.alsoOnReturnByOpponent。BS37-047-1・Q6023／BSC35-XXA01・Q12447）を戻りの誘発と同じ列に並べる
+export function returnByOpponentHandItems(state: GameState, pid: PlayerId, returned: CardInstance, event: string, to: string): FieldEventExtraItem[] {
     const items: FieldEventExtraItem[] = []
     const seen: Record<string, number> = {}
     for (const cardId of state.players[pid].hand) {
-        const effect = matchesLeftFieldHandCard(state, pid, cardId, returned, { kind: "returnedByOpponent" })
+        const effect = matchesLeftFieldHandCard(state, pid, cardId, returned, { kind: "returnedByOpponent", to })
         if (!effect) continue
         noteCoverage(effect, "freeSummonFromHand")
         const nth = (seen[cardId] = (seen[cardId] ?? 0) + 1)
+        const returnOneOpt = effect.returnOneLeavingOwnToHand
+        const thenPart =
+            returnOneOpt !== undefined
+                ? { then: { type: "returnOneLeavingByHandSummonInternal" as const, filter: returnOneOpt.filter, sourceName: getCard(cardId).name, sourceCardId: cardId } }
+                : effect.then !== undefined
+                  ? { then: effect.then }
+                  : {}
         items.push({
             groupOnce: `handFreeSummon:${event}:${pid}:${cardId}:${nth}`,
             key: `handFreeSummonOnReturn:${pid}:${cardId}`,
             label: effectPayLabel(cardId, "hand", effect.pay),
-            action: { type: "resolveHandFreeSummon", pid, cardId, pay: effect.pay },
+            action: { type: "resolveHandFreeSummon", pid, cardId, pay: effect.pay, summonedBy: cardId, ...thenPart },
             selfInstanceId: null,
             actorPid: pid,
         })
@@ -824,6 +834,7 @@ export function ownSummonedHandItems(
         for (const cardId of cards) {
             if (zoneSpiritEffectsDisabled(state, cardId)) continue
             if (zone === "hand" && handCardBanned(state, pid, cardId) !== null) continue
+            if (zone === "tegamoto" && tegamotoCardsBanned(state, pid, cardId) !== null) continue
             if (zone === "trash" && trashCardEffectsDisabled(state, cardId, pid)) continue
             // 召喚されたスピリットの名前・系統・召喚の由来で絞る形（F7）。カード名の完全一致だけの形（下の spiritSummoned）とは別の kind
             const byFilter = when === "spiritSummoned" && summonedInst !== undefined
@@ -891,6 +902,7 @@ export function ownKourinStackedHandItems(state: GameState, pid: PlayerId, stack
         for (const cardId of cards) {
             if (zoneSpiritEffectsDisabled(state, cardId)) continue
             if (zone === "hand" && handCardBanned(state, pid, cardId) !== null) continue
+            if (zone === "tegamoto" && tegamotoCardsBanned(state, pid, cardId) !== null) continue
             if (zone === "trash" && trashCardEffectsDisabled(state, cardId, pid)) continue
             const effect = getCard(cardId).effects.find((e) => e.kind === "freeSummonFromHand" && e.event === "ownKourinStacked")
             if (!effect || effect.kind !== "freeSummonFromHand" || effect.event !== "ownKourinStacked") continue
@@ -1123,6 +1135,7 @@ export function ownSpiritAttackedHandFreeSummonItems(state: GameState, pid: Play
         for (const cardId of cards) {
             if (zoneSpiritEffectsDisabled(state, cardId)) continue
             if (zone === "hand" && handCardBanned(state, pid, cardId) !== null) continue
+            if (zone === "tegamoto" && tegamotoCardsBanned(state, pid, cardId) !== null) continue
             const effect = getCard(cardId).effects.find(
                 (e) => e.kind === "freeSummonFromHand" && e.event === "ownSpiritAttacked",
             )
@@ -1487,6 +1500,7 @@ export function resolveHandFreeSummon(
     if (state.pendingChoice || state.winner) return
     if (oncePerTurnByName && isFreeSummonByNameUsed(state, pid, cardId)) return
     if (zone === "hand" && handCardBanned(state, pid, cardId) !== null) return
+    if (zone === "tegamoto" && tegamotoCardsBanned(state, pid, cardId) !== null) return
     if (zone === "trash" && trashCardEffectsDisabled(state, cardId, pid)) return
     const zoneList = zone === "trash" ? state.players[pid].trashCards : zone === "tegamoto" ? state.players[pid].tegamoto : state.players[pid].hand
     const index = zoneList.indexOf(cardId)

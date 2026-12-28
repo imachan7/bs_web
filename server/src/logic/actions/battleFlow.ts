@@ -23,10 +23,12 @@ import { summonBurstCardFreeHandler } from "./summonFromBurst"
 import { placeDenial, summonDenial } from "../summonGate"
 import { askSummonCores, sourceKeepOf } from "../summonCores"
 import { resolveFunsai } from "../keywords/funsai"
+import { extraTurnOrStepBlocked } from "../extraTurn"
 import { resolveOpenedWithLifeCrush } from "../keywords/openedBy"
 import { handleLifeCrushUpTo } from "./lifeCrushUpTo"
 import type { CardInstance, EffectAction } from "../../type"
-import { createInstance, currentLevel, draw, findNexus, getCard, log, noteBraveHostChoice, summonMinCores, opponentOf, pushResumeFrames, pushSameEffectContinuation, resolveInOrder, suspend, findBattler } from "../GameState"
+import { clearBattle, createInstance, currentLevel, draw, findNexus, getCard, log, noteBraveHostChoice, summonMinCores, opponentOf, pushResumeFrames, pushSameEffectContinuation, resolveInOrder, suspend, findBattler } from "../GameState"
+import { discardWaitingEffectsForStepEnd, transitionAfterStepEnd } from "../stepEnd"
 import { destroyCombinedBrave, destroyCombinedBraves, returnCombinedBraveToHand, returnCombinedBraveToDeckBottom, returnNexusToHand, returnNexusToDeckBottom, returnSpiritToHand, returnSpiritToDeckBottom, destroyNexus, destroySpirit, emitEvent, findSpiritAny, resistanceAgainst, fireFieldEventTriggers, fireSummonSequence, fireSummonTrigger, fireTrigger, instanceSymbolCount, fireNexusDeployed, countEffectCounter, refreshSpirit, requestCardChoice, requestChoice, requestUpToChoice, requestActivationConfirm, resolveKoboOnBattleEnd, summonFreeFromHandIndex, summonFreeFromTrashIndex, tryInteractiveTargetChoice } from "../EffectModules"
 import { isImajinBrave } from "../../../../shared/rules/imajin"
 import { noteCoverage } from "../../../../shared/coverage"
@@ -140,6 +142,7 @@ const extraAttackStepHandler: ActionHandler<"extraAttackStep"> = (ctx) => {
         log(state, `${sourceName}：自分のターンではないため、アタックステップは追加されない。`)
         return
     }
+    if (extraTurnOrStepBlocked(state, owner)) return void log(state, `${sourceName}：${state.players[owner].name}は相手の効果により追加のステップを行えない。`)
     if (state.extraAttackStepPending === true) {
         log(state, `${sourceName}：すでにアタックステップの追加が予約されている。`)
         return
@@ -154,6 +157,7 @@ const extraTurnStepsHandler: ActionHandler<"extraTurnSteps"> = (ctx) => {
         log(state, `${sourceName}：自分のターンではないため、追加のステップは行われない。`)
         return
     }
+    if (extraTurnOrStepBlocked(state, owner)) return void log(state, `${sourceName}：${state.players[owner].name}は相手の効果により追加のステップを行えない。`)
     state.extraTurnStepsPending = true
     log(state, `${sourceName}：このターンのアタックステップ終了後に、コア・ドロー・リフレッシュ・メイン・アタックの各ステップを1回ずつ行う。`)
 }
@@ -170,23 +174,23 @@ const endAttackStepHandler: ActionHandler<"endAttackStep"> = (ctx, action) => {
     const { state, owner, opp, self, sourceName, srcColors, srcType, destroyContext, targetInstanceId, chosenOption, chosenCardIndex } = ctx
         // 妖機妃ソール：破壊時に相手ターンのアタックステップを終了させる（onlyOpponentTurn）。
         // 既存の endAttackStepAfterBattle フラグ（forceEndTurnIfFlagged）をそのまま再利用する。
-        if (action.onlyOpponentTurn === true && owner === state.turnPlayer) {
-            log(state, `${sourceName}：自分のターンなので終了しない。`)
-            return
-        }
-        if (state.phase !== "attack") {
-            log(state, `${sourceName}：アタックステップではないため終了しない。`)
-            return
-        }
+        if (action.onlyOpponentTurn === true && owner === state.turnPlayer) return log(state, `${sourceName}：自分のターンなので終了しない。`)
+        if (state.phase !== "attack") return log(state, `${sourceName}：アタックステップではないため終了しない。`)
         if (interceptActionTaxNegate(ctx, action)) return
-        if (attackStepEndBlockedByEffect(state, owner)) {
-            log(state, `${sourceName}：アタックステップを終了できない効果により、アタックステップは終了しない。`)
+        if (attackStepEndBlockedByEffect(state, owner)) return log(state, `${sourceName}：アタックステップを終了できない効果により、アタックステップは終了しない。`)
+        if (action.immediate === true) {
+            log(state, `${sourceName}：ただちにこのターンのアタックステップを終了する。`)
+            state.battleEndActions = []
+            discardWaitingEffectsForStepEnd(state)
+            if (state.battle) clearBattle(state)
+            // 待機中のカードを行き先へ移す途中で、ブレイヴを残すかの確認で止まることがある
+            if (state.pendingChoice) pushResumeFrames(state, [{ kind: "action", selfInstanceId: null, actorPid: owner, action: { type: "endCurrentStepTransition", phase: "attack" } }])
+            else transitionAfterStepEnd(state, "attack")
             return
         }
         state.endAttackStepAfterBattle = true
         state.endAttackStepActorPid = owner
         log(state, `${sourceName}：このターンのアタックステップを終了する。`)
-        return
 }
 
 const endTurnHandler: ActionHandler<"endTurn"> = (ctx, action) => {

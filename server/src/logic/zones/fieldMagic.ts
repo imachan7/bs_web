@@ -3,8 +3,9 @@
 import { takeFromTrash } from "./trash"
 import { inUseOf, redirectMagicInUse } from "../magic/inUse"
 import type { ActionCtx, ActionRegistry, ResolveOpts } from "../actions/types"
-import type { CardInstance, EffectAction, GameState, PlayerId } from "../../type"
+import type { CardInstance, EffectAction, GameState, PlayerId, PlayerState } from "../../type"
 import { createInstance, getCard, log, opponentOf, suspend } from "../GameState"
+import { moveSoulCoreWithTrigger } from "../soulCorePlaced"
 import { matchesPick } from "../actions/revealAction"
 import { handGainDenial } from "../handGate"
 import { notifyHandGained } from "../fieldEventTriggers"
@@ -13,6 +14,45 @@ import { notifyOwnFieldMagicPlaced } from "../handFreeSummon"
 import { cardSelfImmuneInZone } from "../../../../shared/rules/cardSelfImmunity"
 
 type MoveCards = Extract<EffectAction, { type: "moveCards" }>
+
+// フィールドのマジックから instanceId で1枚を探す（F3435-11 の《煌臨》先・ソウルコア移動元）
+export function findFieldMagic(player: PlayerState, instanceId: string): CardInstance | undefined {
+    return player.field.magics.find((m) => m.instanceId === instanceId)
+}
+
+// フィールドのマジックに《煌臨》で重ねたあと、field.magics から抜く（置き先の field.spirits 等への追加は呼び出し側）
+export function takeFieldMagicForKourin(state: GameState, pid: PlayerId, target: CardInstance): boolean {
+    const magics = state.players[pid].field.magics
+    const idx = magics.indexOf(target)
+    if (idx < 0) return false
+    magics.splice(idx, 1)
+    return true
+}
+
+// フィールドのマジック1枚に自分のリザーブのコアを count 個置く（F3435-11・BSC34-X05・Q12348）。
+// 通常コアを優先し、通常コアが足りない分だけ[ソウルコア]を移す
+export function placeReserveCoresOnFieldMagic(
+    state: GameState,
+    pid: PlayerId,
+    target: CardInstance,
+    count: number,
+): void {
+    const player = state.players[pid]
+    const n = Math.min(count, player.reserve)
+    if (n <= 0) return
+    const soulInReserve = player.soulCore?.zone === "reserve"
+    const normalAvailable = player.reserve - (soulInReserve ? 1 : 0)
+    const normalToMove = Math.min(n, normalAvailable)
+    const moveSoul = soulInReserve && n > normalAvailable
+    if (normalToMove > 0) {
+        player.reserve -= normalToMove
+        target.cores += normalToMove
+    }
+    if (moveSoul) {
+        moveSoulCoreWithTrigger(state, pid, { zone: "instance", instanceId: target.instanceId }, { by: "effect", effectPid: pid })
+    }
+    log(state, `${player.name}はリザーブのコア${n}個をフィールドの${getCard(target.cardId).name}に置いた。`)
+}
 
 // フィールドに置いてあるマジック1枚を持ち主のトラッシュへ破棄する（破棄条件の fieldEvent・moveFromFieldMagic から呼ぶ）
 export function trashFieldMagic(state: GameState, ownerPid: PlayerId, inst: CardInstance, effectOwnerPid?: PlayerId): void {
@@ -167,6 +207,15 @@ export function placeMagicCardOnField(state: GameState, owner: PlayerId, sourceC
     log(state, `${cardName}は${player.name}のフィールドに置かれた。`)
     notifyOwnFieldMagicPlaced(state, owner, sourceCardId)
     return true
+}
+
+// デッキから破棄/除外される前に抜き取ったマジック1枚をそのままフィールドに置く（F49-7・onMilledFromDeck の toFieldMagic 用）
+export function placeDetachedMagicOnField(state: GameState, owner: PlayerId, cardId: string): void {
+    const player = state.players[owner]
+    const placed = createInstance(cardId, state.turn, 0)
+    player.field.magics.push(placed)
+    log(state, `${getCard(cardId).name}は${player.name}のフィールドに置かれた。`)
+    notifyOwnFieldMagicPlaced(state, owner, cardId)
 }
 
 const handlers = {

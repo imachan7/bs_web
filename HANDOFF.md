@@ -23,7 +23,7 @@
 
 ### 次の一手：超煌臨編の取り込み（2026-12-28 更新）
 
-- **進行中（12-28 夜〜）**：1018枚を `data/staging/` に読み込んだ。計画と枚数の内訳は [CHOUKOURIN_ERA.md](./docs/design/CHOUKOURIN_ERA.md)。まとめ用ブランチは `feat/choukourin-cards`。順番は「基本の536枚の表 → 単位で実装」、並行して神話ブレイヴ・【転神】の設計書（ユーザーの OK まで実装しない）
+- **進行中（12-28 夜〜）**：1018枚を `data/staging/` に読み込んだ。計画と枚数の内訳は [CHOUKOURIN_ERA.md](./docs/design/CHOUKOURIN_ERA.md)。まとめ用ブランチは `feat/choukourin-cards`。順番は「基本の536枚の表 → 単位で実装」、神話ブレイヴ・【転神】は設計書 [SAGA_BRAVE.md](./docs/design/SAGA_BRAVE.md) の確認待ち（問いは QUESTIONS.md の先頭。OK まで実装しない）。基本の表は Muse に #2285（BS48）・#2287（BS49）で依頼中。次は BS50・BS51 の表の依頼
 
 - **神煌臨編1,053枚は全部 main に入れて公開した**（#2277）。まとめ用ブランチ `feat/shinkourin-cards` は役目を終えた。次の編は最新の main から新しいまとめ用ブランチを切る
 - 転醒編より後の元データも `~/Downloads/` にある。`scripts/parse_wiki_saved_list.py` は**契約系の種類と「全」色の軽減をまだ読めない**（超煌臨編には出ない）ので、転醒編の前に直す
@@ -63,7 +63,7 @@
 ### 開発する場所：Mac と自宅の Ubuntu（minipc。2026-12-22）
 
 - どちらからでも進められる。**同じブランチを両方で触らない**（始める前に `git fetch` し、開いている PR と issue を見る）。minipc はスマホの Claude アプリの Code から指示する
-- **Gemini は Mac だけ**（アプリを画面操作で動かしているため）。minipc からは Muse（issue。`Muse` ラベル）に頼む。gemini.google.com の「カスタムアプリ」で minipc から使えるかは未確認（ユーザーが設定に出るかを見る）
+- **Gemini は minipc からも頼める**（12-28。#2187 → #2280 で PR まで通した）。gemini.google.com の「カスタムアプリ」が minipc の道具で直接ファイルを直す。送るのは `~/.claude/gemini-send.sh <a|b> <依頼文>`、指摘は `--continue`、待つのは `~/.claude/gemini-watch.sh`。全 smoke は CI に任せる（minipc では15分で終わらない）
 - minipc の確認用の画面は Tailscale の 3150 番。`bs-start.service` が起動時に画面と Claude を立ち上げる
 
 ### 進行中：不具合の見直し（2026-12-22 ユーザー「バグを機に見直す」）

@@ -72,7 +72,7 @@
             {
               "type": "if",
               "cond": {
-                "ownAllHaveFamily": "機人"
+                "ownAllBattlersHaveFamily": "機人"
               },
               "then": {
                 "type": "sequence",

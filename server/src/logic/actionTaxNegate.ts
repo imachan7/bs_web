@@ -4,10 +4,12 @@
 import { noteCoverage } from "../../../shared/coverage"
 import { effectSources, instColors } from "../../../shared/rules"
 import { entryActive } from "../../../shared/rules/effectStop"
+import { isSelfSoulCoreToTrashCost, selfSoulCoreToTrashRewriteOption } from "../../../shared/rules/soulCorePayRewrite"
 import type { CardInstance, CardType, EffectAction, EffectDef, GameState, PendingChoice, PlayerId } from "../type"
 import { payAutoPlan, resolveAction } from "./EffectModules"
 import { currentLevel, findInstanceAnywhere, getCard, log, opponentOf, suspend } from "./GameState"
 import { unpayableReason } from "./actions/pay"
+import { canPaySelfSoulCoreRewrite } from "./actions/soulCorePayRewrite"
 import type { ActionCtx } from "./actions/types"
 import { summonPayPlan } from "./summonCores"
 
@@ -36,7 +38,8 @@ function findActionTaxNegateSource(
             if (!entryActive(state, defenderPid, inst, effect, level)) continue
             if (!effect.sourceTypes.includes(sourceType)) continue
             if (!effect.actionTypes.includes(actionType)) continue
-            if (unpayableReason(state, defenderPid, inst, effect.cost, instColors(inst), getCard(inst.cardId).type) !== null) continue
+            const normalOk = unpayableReason(state, defenderPid, inst, effect.cost, instColors(inst), getCard(inst.cardId).type) === null
+            if (!normalOk && !canPaySelfSoulCoreRewrite(state, defenderPid, inst, effect.cost, false)) continue
             return { pid: defenderPid, inst, effect }
         }
     }
@@ -128,12 +131,18 @@ export function interceptActionTaxNegate(ctx: ActionCtx, action: TargetAction): 
     if (state.interactiveTargets) {
         const defenderCardName = getCard(found.inst.cardId).name
         const magicName = sourceCardId !== undefined ? getCard(sourceCardId).name : "効果"
+        const normalOk = unpayableReason(state, found.pid, found.inst, found.effect.cost, instColors(found.inst), getCard(found.inst.cardId).type) === null
+        const rw = isSelfSoulCoreToTrashCost(found.effect.cost) ? selfSoulCoreToTrashRewriteOption(state, found.pid, found.inst) : null
+        const rwOk = rw !== null && summonPayPlan(state, found.pid, rw.payCost, false, false, undefined, 0) !== null
+        const options = rwOk && rw !== null
+            ? [...(normalOk ? ["[ソウルコア]をトラッシュに置いて発揮する"] : []), `${rw.payCost}コスト支払って発揮する`]
+            : ["発揮する"]
         suspend(state, {
             pid: found.pid,
             kind: "option",
             prompt: `${defenderCardName}の効果を発揮し、${magicName}のアタックステップを終了する効果に${found.effect.taxCost}コストを課しますか？`,
             candidates: [],
-            options: ["発揮する"],
+            options,
             optional: true,
             confirm: true,
             actionTaxNegate: info,
@@ -147,7 +156,7 @@ export function interceptActionTaxNegate(ctx: ActionCtx, action: TargetAction): 
     return true
 }
 
-export function applyActionTaxNegateChoice(state: GameState, info: TaxNegateInfo): void {
+export function applyActionTaxNegateChoice(state: GameState, info: TaxNegateInfo, chosenOption?: string): void {
     const nextCheckedIds = [...info.checkedIds, info.sourceInstanceId]
     const inst = findInstanceAnywhere(state, info.sourceInstanceId)
     if (!inst) {
@@ -155,12 +164,25 @@ export function applyActionTaxNegateChoice(state: GameState, info: TaxNegateInfo
         return
     }
     const effect = getCard(inst.cardId).effects.find((e): e is TaxNegateEntry => e.kind === "actionTaxNegate" && e.id === info.effectId)
-    if (!effect || unpayableReason(state, info.defenderPid, inst, effect.cost, instColors(inst), getCard(inst.cardId).type) !== null) {
+    if (!effect) {
         resumeTargetAction(state, info, nextCheckedIds)
         return
     }
-    // コストの支払いでこのスピリット自身が消滅しても税は掛かる（SOULCORE.md §1）
-    resolveAction(state, info.defenderPid, inst, effect.cost)
+    const normalOk = unpayableReason(state, info.defenderPid, inst, effect.cost, instColors(inst), getCard(inst.cardId).type) === null
+    const rw = isSelfSoulCoreToTrashCost(effect.cost) ? selfSoulCoreToTrashRewriteOption(state, info.defenderPid, inst) : null
+    const rwPlan = rw !== null ? summonPayPlan(state, info.defenderPid, rw.payCost, false, false, undefined, 0) : null
+    const useRewrite = rw !== null && rwPlan !== null && (chosenOption === `${rw.payCost}コスト支払って発揮する` || (!normalOk && chosenOption === undefined))
+    if (!useRewrite && !normalOk) {
+        resumeTargetAction(state, info, nextCheckedIds)
+        return
+    }
+    if (useRewrite && rw !== null && rwPlan !== null) {
+        payAutoPlan(state, info.defenderPid, rw.payCost, 0, rwPlan)
+        log(state, `${getCard(inst.cardId).name}の[ソウルコア]トラッシュコストを${rw.payCost}コスト支払いに変更した。`)
+    } else {
+        // コストの支払いでこのスピリット自身が消滅しても税は掛かる（SOULCORE.md §1）
+        resolveAction(state, info.defenderPid, inst, effect.cost)
+    }
     if (state.winner) return
     applyActionTaxPayment(state, info, effect.taxCost, nextCheckedIds)
 }

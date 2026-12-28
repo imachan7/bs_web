@@ -25,6 +25,7 @@ import { instMinLevelCores, suspend } from "../GameState"
 import { exhaustNexus } from "../state/exhaust"
 import { kyoshuAlternativePays, kyoshuIncludesGrandwalker, kyoshuLimitOf, kyoshuUsedOf, setKyoshuUsed } from "../keywords/kyoshu"
 import { resolveSoulDriveAltPay, soulDriveAltPayCandidates } from "./soulDriveAltPay"
+import { canPaySelfSoulCoreRewrite, resolveSelfSoulCorePayRewrite } from "./soulCorePayRewrite"
 import { destroyBraveHostCandidates } from "../braveTargetGate"
 import { canPayLife, lifeCostQuery, lifeLossAllowed } from "../lifeGate"
 import { normalLifeOf } from "../lifeCores"
@@ -1105,6 +1106,7 @@ function judgePay(
         }
     }
     const soulPaidAsIf = soulCoreToTrashTreatedAsPaid(state, owner, self, c)
+    const canPaySoulRewrite = canPaySelfSoulCoreRewrite(state, owner, self, c, soulPaidAsIf)
     const gwSkillPaidAsIf = action.grandwalkerCoresTreatedAsPaid === true && c.type === "grandwalkerCores"
     // 「Nコスト支払う」はリザーブ＋フィールドのコアから払える。疲労で肩代わりできるネクサスがあれば、その分は払う数から引く
     if (soulPaidAsIf || gwSkillPaidAsIf) {
@@ -1131,16 +1133,16 @@ function judgePay(
         // どちらも払えなければ通常 cost の理由で不発にする
         const costReason = unpayableReason(state, owner, self, c, srcColors, srcType)
         const hasSoulDriveAlt = isSoulDrivePay(action) && action.soulDrivePayVia !== "soulCore" && soulDriveAltPayCandidates(state, owner, self).length > 0
-        if (costReason !== null && !hasSoulDriveAlt && (action.kyoshuPayVia === "nexus" || kyoshuPayableAlternatives(state, owner, action).length === 0)) {
+        if (costReason !== null && !canPaySoulRewrite && !hasSoulDriveAlt && (action.kyoshuPayVia === "nexus" || kyoshuPayableAlternatives(state, owner, action).length === 0)) {
             return { cost: c, reason: costReason }
         }
     }
     // コアを動かして自身が消滅しても発揮はできるが、then が自身にだけ掛かるときは掛ける相手がいなくなるので払えない（F14）
-    if (!skipThen && !soulPaidAsIf && self && coreCostVanishesSelf(state, owner, self, c, srcType) && (action.then.type === "renjin" || ("target" in action.then && action.then.target === "self"))) {
+    if (!skipThen && !soulPaidAsIf && !canPaySoulRewrite && self && coreCostVanishesSelf(state, owner, self, c, srcType) && (action.then.type === "renjin" || ("target" in action.then && action.then.target === "self"))) {
         return { cost: c, reason: "効果を受けるこのスピリットが消滅する" }
     }
     // 「この効果発揮後、〜することで、この効果をもう1度だけ発揮する」：払った後の Lv が thenLevels を満たさなければ払えない（BS34-046-2）
-    if (!skipThen && !soulPaidAsIf && self && action.thenLevels !== undefined) {
+    if (!skipThen && !soulPaidAsIf && !canPaySoulRewrite && self && action.thenLevels !== undefined) {
         const delta = c.type === "moveSoulCore" && soulCoreOnInstance(state.players[owner], self.instanceId) ? 1 : 0
         const lvAfter = currentLevel({ ...self, cores: Math.max(0, self.cores - delta) }).level
         if (!action.thenLevels.includes(lvAfter)) {
@@ -1690,6 +1692,11 @@ const payHandler: ActionHandler<"pay"> = (ctx, action) => {
             altSource = grant.source
             cost = grant.effect.cost
         }
+    }
+    if (!tollCovered) {
+        const scRw = resolveSelfSoulCorePayRewrite(state, owner, self, cost, sourceName, unpayableReason(state, owner, self, cost, srcColors, srcType) === null, ctx.chosenOption)
+        if (scRw.status === "ask") return requestChoice(state, owner, `${sourceName}：コストの支払い方を選んでください`, [], false, { ...action, confirmed: true }, self, "option", scRw.labels)
+        if (scRw.status === "rewritten") cost = scRw.cost
     }
     const assist = isReserveToll(cost) ? effectCostDiscountNexus(state, owner, ctx.sourceCardId) : null
     // 【ソウルドライブ】の代替支払い（FP18-4・LM18-10・Q24483〜Q24485）

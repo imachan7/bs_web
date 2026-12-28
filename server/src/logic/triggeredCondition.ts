@@ -303,8 +303,10 @@ export function triggeredConditionMet(
         // 直近の《継召》で除外したカード（keishoExcludedCardIds）で判定する
         return keishoExcludedTeamAtLeast(state, cond.ownKeishoExcludedTeamAtLeast)
     } else if ("summonedBy" in cond) {
-        // 26系「で召喚していたなら」：発生源自身（src）の召喚経路が一致するときのみ発火
-        return src.summonedBy === cond.summonedBy
+        // 26系「で召喚していたなら」：発生源自身（src）の召喚経路が一致するときのみ発火。
+        // thisTurn:true は召喚されたターン限定（F3435-25・BSC35-XXA01・Q12448）
+        if (src.summonedBy !== cond.summonedBy) return false
+        return cond.thisTurn !== true || src.summonedTurn === state.turn
     } else if ("braveBothSlots" in cond) {
         return braveBothSlotsMet(state, owner, src, cond.braveBothSlots)
     } else if ("combinedWithSymbollessBrave" in cond) {

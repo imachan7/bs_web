@@ -472,7 +472,12 @@ export function renderField(
         // 場に残るマジック（BS19-099 等）。コア移動にはならないので絵と名前だけ出す。選択待ちの候補（moveCards from:"fieldMagic"。BSC18-008）のときだけ
         // 印を付ける（押すとネクサス置き場のクリックが tryResolveChoice へ渡す）
         ...(player.field.magics ?? []).map((inst) =>
-            fieldMagicEl(inst, pid === view.you, view.pendingChoice?.candidates.includes(inst.instanceId) === true),
+            fieldMagicEl(
+                inst,
+                pid === view.you,
+                view.pendingChoice?.candidates.includes(inst.instanceId) === true ||
+                    (pid === view.you && ui.kourinSelect !== null && ui.kourinSelect.candidateIds.includes(inst.instanceId)),
+            ),
         ),
     ]
     reconcileFieldZone(spiritZone, nextSpirits)

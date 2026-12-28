@@ -835,6 +835,12 @@ function placeUnblockable(ctx: Parameters<ActionHandler<"timedEffect">>[0], acti
         log(state, `${sourceName}：${getCard(t.cardId).name}は、${period}${fromLabel}にブロックされない。`)
     }
     if (action.target === "self") return self ? putOne(self) : undefined
+    if (action.target === "battleAttacker") {
+        const attackerId = state.battle?.attackerInstanceId
+        const attacker = attackerId !== undefined ? battlers(state.players[owner]).find((s) => s.instanceId === attackerId) : undefined
+        if (attacker === undefined) return log(state, `${sourceName}：対象がいなかった。`)
+        return putOne(attacker)
+    }
     const count = action.countCounter !== undefined ? countedAmount(state, owner, self, typeof action.count === "number" ? action.count : 1, action.countCounter, ctx.srcType) : typeof action.count === "number" ? action.count : 1
     if (count <= 0) return log(state, `${sourceName}：対象がいなかった。`)
     const chosen = action.chosenIds ?? []
@@ -948,10 +954,10 @@ function placeBattleLock(ctx: Parameters<ActionHandler<"timedEffect">>[0], actio
 // 自分のスピリット1体に置く（疲労状態でもブロックできる・誘発効果を与える）。対話なら選ばせ、非対話は実効BP最大
 function placeOwnOne(ctx: Parameters<ActionHandler<"timedEffect">>[0], action: TimedEffect, filter: ResolvedTargetFilter): void {
     const { state, owner, self, sourceName, targetInstanceId } = ctx
-    if ((action.duration === "turn" || action.duration === "battle" || action.duration === "nextOwnStart" || action.duration === "nextOpponentEndStep" || action.duration === "nextOwnEndStep") && action.target === "self") {
+    if ((action.duration === "turn" || action.duration === "battle" || action.duration === "nextOwnStart" || action.duration === "nextOwnMainStep" || action.duration === "nextOpponentEndStep" || action.duration === "nextOwnEndStep") && action.target === "self") {
         if (!self) return
         pushInstanceRecord(state, owner, self, action.content.filter(isRecorded), action.duration)
-        const periods = { turn: "このターンの間", battle: "このバトルの間", nextOwnStart: "次の自分のスタートステップまで", nextOpponentEndStep: "次の『相手のエンドステップ』まで", nextOwnEndStep: "次の『自分のエンドステップ』まで" }
+        const periods = { turn: "このターンの間", battle: "このバトルの間", nextOwnStart: "次の自分のスタートステップまで", nextOwnMainStep: "次の自分のメインステップまで", nextOpponentEndStep: "次の『相手のエンドステップ』まで", nextOwnEndStep: "次の『自分のエンドステップ』まで" }
         const period = periods[action.duration]
         log(state, `${sourceName}：${period}、${getCard(self.cardId).name}に効果を付与した。`)
         return
