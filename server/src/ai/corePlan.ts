@@ -43,7 +43,7 @@ const OFFENSE_KEYWORDS = new Set([
     "jumetsugeki",
 ])
 
-const DEFENSE_KEYWORDS = new Set(["armor", "heavyArmor", "superArmor", "superHeavyArmor"])
+const DEFENSE_KEYWORDS = new Set(["armor", "heavyArmor", "superArmor", "superHeavyArmor", "psArmor"])
 
 const CONTINUOUS_VALUE_KINDS = new Set([
     "globalConstraint",

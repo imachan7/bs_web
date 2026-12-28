@@ -309,6 +309,12 @@ export function executeActivatedEffect(
         const list = player.usedOncePerGameKeywords ?? (player.usedOncePerGameKeywords = [])
         if (!list.includes(effect.oncePerGameByKeyword)) list.push(effect.oncePerGameByKeyword)
     }
+    // ゲーム中に1回しか使えない同名能力（プレイヤー・カード名ごと。SD54-014・Q24275）
+    if (effect.oncePerGameByName === true) {
+        const name = getCard(inst.cardId).name
+        const list = player.usedOncePerGameNames ?? (player.usedOncePerGameNames = [])
+        if (!list.includes(name)) list.push(name)
+    }
     noteCoverage(effect, "activated")
 
     // 対象を見てからやめられる起動能力か（いまは summon{from:"hand"}.cancelable）。「起動 → 対象を選ぶ → やめる」を効果を発揮しなかった扱いにする軸
