@@ -1,0 +1,229 @@
+[
+  {
+    "cardId": "BS49-049",
+    "name": "鋼鉄機士アルゴス",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 7,
+    "reduction": [
+      "white",
+      "white",
+      "white",
+      "god"
+    ],
+    "family": [
+      "機人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2\n自分の手元にある白のカードが相手の効果で破棄/除外されるとき、そのカードすべてを手札に戻す。\nLv2『このスピリットのアタック時』\n相手のネクサス1つをデッキの下に戻す。",
+    "effects": [
+      {
+        "id": "BS49-049-e1",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2
+        ],
+        "constraint": {
+          "type": "tegamotoLeaveToHand",
+          "pick": {
+            "color": "white"
+          },
+          "causes": [
+            "discard",
+            "exclude"
+          ],
+          "by": "opponent"
+        }
+      },
+      {
+        "id": "BS49-049-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "return",
+          "nexus": "only",
+          "to": "deckBottom",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS49-064",
+    "name": "大砲の神海賊スジーパー",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 4,
+    "reduction": [
+      "blue",
+      "god"
+    ],
+    "family": [
+      "異合"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 4,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットのアタック/ブロック時』\n相手の手札/手元にあるカードが合計6枚以上のとき、相手の手札/手元にあるカードすべてを破棄できる。\nそうしたとき、相手はデッキから3枚ドローできる。\nLv1･Lv2『このスピリットのアタック時』\n相手のデッキを上から2枚破棄する。\nさらに、このスピリットのシンボルを0にする。",
+    "effects": [
+      {
+        "id": "BS49-064-e1a",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "cond": {
+            "count": "opponentHandPlusTegamoto",
+            "atLeast": 6
+          },
+          "optional": true,
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "discard",
+                "from": "handAndTegamoto",
+                "side": "opponent",
+                "count": "all"
+              },
+              {
+                "type": "if",
+                "cond": {
+                  "lastAllTargetedDiscarded": true
+                },
+                "then": {
+                  "type": "draw",
+                  "side": "opponent",
+                  "count": 3,
+                  "optional": true
+                }
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS49-064-e1b",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "eventTarget": "ignore",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "cond": {
+            "count": "opponentHandPlusTegamoto",
+            "atLeast": 6
+          },
+          "optional": true,
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "discard",
+                "from": "handAndTegamoto",
+                "side": "opponent",
+                "count": "all"
+              },
+              {
+                "type": "if",
+                "cond": {
+                  "lastAllTargetedDiscarded": true
+                },
+                "then": {
+                  "type": "draw",
+                  "side": "opponent",
+                  "count": 3,
+                  "optional": true
+                }
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS49-064-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "discard",
+              "from": "deck",
+              "side": "opponent",
+              "count": 2
+            },
+            {
+              "type": "timedEffect",
+              "duration": "battle",
+              "target": "self",
+              "endsOnCardSwap": true,
+              "content": [
+                {
+                  "type": "symbolSet",
+                  "scope": "all",
+                  "count": 0
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  }
+]
