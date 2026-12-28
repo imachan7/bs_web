@@ -429,15 +429,19 @@ const destroyHandler = (ctx: ActionCtx, action: Counted<DestroyAction>): void =>
             const kyoka = kyokaBonus(state, owner, "bpDestroy", srcType) * 1000
             if (kyoka > 0) filter.maxBp += kyoka
         }
-        // highestBp（BS19-X01「最もBPの高い相手のスピリット1体を破壊する」）：候補の実効BPの最大値を
-        // maxBp へ解決する。同値が複数残れば候補全員が maxBp に一致するので、対話時は対象選択に回る
-        if (filter !== SELF_REQUIRED && action.filter?.highestBp) {
+        // highestBp／lowestBp（BS19-X01・SD54-006）：候補（効果を受けないものを除く Q17211・Q17219）の実効BPの最大値／最小値を
+        // maxBp・minBp へ解決する。同値が複数残れば候補全員が一致するので、対話時は対象選択に回る
+        if (filter !== SELF_REQUIRED && (action.filter?.highestBp || action.filter?.lowestBp)) {
+            const highest = action.filter.highestBp === true
             const pool = pickEnemyCandidates(state, opp, Infinity, (s) => matchesTarget(state, opp, s, filter, self?.instanceId), srcColors, srcType, "other", filter)
             if (pool.length > 0) {
-                const highest = pool.reduce((m, s) => Math.max(m, effectiveBp(state, opp, s)), 0)
-                // 上限だけだとそれ以下の全員が候補に残っていた（2026-12-03 ユーザー指摘）。最大値ちょうどに絞る
-                filter.maxBp = highest
-                filter.minBp = highest
+                const edge = pool.reduce(
+                    (m, s) => (highest ? Math.max(m, effectiveBp(state, opp, s)) : Math.min(m, effectiveBp(state, opp, s))),
+                    highest ? -Infinity : Infinity,
+                )
+                // 上限／下限だけだとそれ以下／それ以上の全員が候補に残っていた（2026-12-03 ユーザー指摘）。境界値ちょうどに絞る
+                filter.maxBp = edge
+                filter.minBp = edge
             }
         }
         // highestCost／lowestCost：この効果を受けるものの中での最大・最小（Q6149・Q6766）。効果を受けないものも数える
