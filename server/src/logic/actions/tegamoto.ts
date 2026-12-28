@@ -1,7 +1,7 @@
 // 手元（tegamoto）のマジックを使うアクションのハンドラ
 import type { ActionHandler, ActionRegistry } from "./types"
 import type { EffectAction, EffectDef, GameState, OptionCard, PlayerId } from "../../type"
-import { getCard, log, opponentOf } from "../GameState"
+import { getCard, log, opponentOf, pushSameEffectContinuation } from "../GameState"
 import { emitEvent, requestCardChoice, requestChoice, resolveMagic } from "../EffectModules"
 import { cardHasFamily, handCardBanned, handCardSelfImmune, handImmuneFor, instColors, isMagicCard, magicEffectsOf, tegamotoCardsBanned } from "../../../../shared/rules"
 import { queueHandReduced } from "../fieldEventTriggers"
@@ -43,7 +43,8 @@ export function magicFreeUseCandidates(
             canPayMagicFreeUseSurcharge(state, owner, getCard(id)) &&
             (action.colorFilter === undefined || getCard(id).colors.includes(action.colorFilter)) &&
             (action.familyFilter === undefined || cardHasFamily(state, owner, getCard(id), action.familyFilter)) &&
-            (action.typeTag === undefined || (getCard(id).typeTags ?? []).includes(action.typeTag))
+            (action.typeTag === undefined || (getCard(id).typeTags ?? []).includes(action.typeTag)) &&
+            (action.maxCost === undefined || (zoneCardCostAs(state, owner, getCard(id), fromHand ? "hand" : "tegamoto") ?? getCard(id).cost) <= action.maxCost)
         )
     }
     const hand = player.hand
@@ -88,6 +89,14 @@ const magicFreeUseFromHandOrTegamotoHandler: ActionHandler<"magicFreeUseFromHand
         const cardData = getCard(cardId)
         const timing = magicFreeUseTimingOf(state, owner, cardId)
         const fromHand = zone === "hand"
+        const runThen = (): void => {
+            if (action.then === undefined) return
+            if (state.pendingChoice) {
+                pushSameEffectContinuation(state, [{ kind: "action", selfInstanceId: self.instanceId, actorPid: owner, action: action.then }])
+            } else if (!state.winner) {
+                ctx.resolve(action.then)
+            }
+        }
         if (asBurst) {
             log(
                 state,
@@ -97,6 +106,7 @@ const magicFreeUseFromHandOrTegamotoHandler: ActionHandler<"magicFreeUseFromHand
             if (payMagicFreeUseSurcharge(state, owner, cardData, resume, { magicReturn: { cardId, to: zone }, magicFreeUseInstanceId: self.instanceId }) === "paid") {
                 resolveMagicBurstEffect(state, owner, cardId)
             }
+            runThen()
             return
         }
         log(
@@ -110,6 +120,7 @@ const magicFreeUseFromHandOrTegamotoHandler: ActionHandler<"magicFreeUseFromHand
         const resume = { type: "useMagicCard" as const, cardId, timing, paidCost: false, ...(viaMajutsu ? { usedVia: "majutsu" as const } : {}), ...(fromHand ? { fromHand: true as const } : {}) }
         // 余分を払えないカードは候補に出していない（matchesFilter）
         if (payMagicFreeUseSurcharge(state, owner, cardData, resume, { magicReturn: { cardId, to: zone }, magicFreeUseInstanceId: self.instanceId }) === "paid") useMagicByEffect(state, owner, cardId, timing, false, resume.usedVia, false, undefined, undefined, fromHand)
+        runThen()
     }
 
     if (chosenOption !== undefined) {
