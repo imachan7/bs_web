@@ -1,0 +1,371 @@
+[
+  {
+    "cardId": "BSC34-012",
+    "name": "ひとり神海賊デルファイナス",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 3,
+    "reduction": [
+      "blue",
+      "god"
+    ],
+    "family": [
+      "異合"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2\n自分が【大煌海】を発揮するとき、合体していないこのスピリットはネクサスとしても扱う。\nLv1･Lv2『このスピリットのアタック時』\n自分はデッキから1枚ドローする。\nその後、自分は手札1枚を破棄する。\nLv2『自分のアタックステップ』\n自分が系統：「異合」を持つスピリットカードを《煌臨》するとき、このスピリットをコスト6にできる。",
+    "effects": [
+      {
+        "id": "BSC34-012-e1",
+        "kind": "asNexusDuringKeyword",
+        "levels": [
+          1,
+          2
+        ],
+        "keyword": "daikoukai",
+        "uncombinedOnly": true
+      },
+      {
+        "id": "BSC34-012-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "draw",
+              "count": 1
+            },
+            {
+              "type": "discard",
+              "from": "hand",
+              "side": "own",
+              "count": 1
+            }
+          ]
+        }
+      },
+      {
+        "id": "BSC34-012-e3",
+        "kind": "kourinTargetCostAs",
+        "levels": [
+          2
+        ],
+        "costAs": {
+          "cost": {
+            "set": 6
+          },
+          "target": "self",
+          "phaseTurn": {
+            "phase": "attack",
+            "turn": "own"
+          },
+          "kourinCardFilter": {
+            "kinds": [
+              "spirit"
+            ],
+            "family": "異合"
+          },
+          "whileAttacking": false
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC34-015",
+    "name": "獅子光皇レディアント・レオ",
+    "type": "spirit",
+    "colors": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "family": [
+      "天渡",
+      "光導",
+      "皇獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 15000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "相手の手札が5枚以上の間、セットしているこのカードは相手の効果を受けない。\n【バースト：相手による自分のスピリット/アルティメットの消滅/破壊後】\n相手のスピリット/アルティメット1体を手札に戻す。\nその後、自分はデッキから1枚ドローする。\nこの効果発揮後、このカードをコストを支払わずに召喚する。\nLv2･Lv3『このスピリットのアタック/ブロック時』\nボイドからコア1個を自分のスピリットに置く。\nこの効果で自分のスピリットがLv3になったとき、このスピリットは回復する。",
+    "effects": [
+      {
+        "id": "BSC34-015-e1",
+        "kind": "burstSetImmunity",
+        "from": "opponent",
+        "auraCondition": {
+          "opponentHandAtLeast": 5
+        }
+      },
+      {
+        "id": "BSC34-015-e2",
+        "kind": "burst",
+        "event": "ownSpiritDestroyed",
+        "subjectSide": "own",
+        "subjectKinds": [
+          "spirit",
+          "ultimate"
+        ],
+        "byOpponentEffectOnly": true,
+        "alsoOnVanishByOpponent": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "return",
+              "to": "hand",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            },
+            {
+              "type": "draw",
+              "count": 1
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "summon",
+              "from": "burst"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BSC34-015-e3a",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "target": "one",
+          "count": 1,
+          "ifBecameLevel": {
+            "level": 3,
+            "action": {
+              "type": "refresh",
+              "target": "self"
+            }
+          }
+        }
+      },
+      {
+        "id": "BSC34-015-e3b",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "eventTarget": "ignore",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "target": "one",
+          "count": 1,
+          "ifBecameLevel": {
+            "level": 3,
+            "action": {
+              "type": "refresh",
+              "target": "self"
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC35-XA04",
+    "name": "［レインボーエトワールコーデ］虹野ゆめ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 7,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "星麗",
+      "詩姫",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 13000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "自分のフィールドに「七倉小春」/「桜庭ローラ」がいる間、セットしているこのカードは相手の効果を受けない。\n【バースト：相手のスピリットのアタック後】\nこのカードをコストを支払わずに召喚する。\nその後、このバースト発動時にアタックしたスピリットがコスト5以上なら、BP12000以下の相手のスピリット3体を破壊する。\nLv3『自分のアタックステップ』\n系統：「星麗」を持つコスト3/5/7の自分のスピリットすべてに黄シンボル1つを追加する。",
+    "effects": [
+      {
+        "id": "BSC35-XA04-e1",
+        "kind": "burstSetImmunity",
+        "from": "opponent",
+        "auraCondition": {
+          "anyOf": [
+            {
+              "ownFieldNameIncludes": {
+                "nameContains": "七倉小春",
+                "kinds": [
+                  "spirit"
+                ]
+              }
+            },
+            {
+              "ownFieldNameIncludes": {
+                "nameContains": "桜庭ローラ",
+                "kinds": [
+                  "spirit"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BSC35-XA04-e2",
+        "kind": "burst",
+        "event": "anySpiritAttacked",
+        "subjectSide": "opponent",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "summon",
+              "from": "burst"
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "attackerCost",
+                "atLeast": 5
+              },
+              "then": {
+                "type": "destroy",
+                "count": 3,
+                "filter": {
+                  "maxBp": 12000
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BSC35-XA04-e3",
+        "kind": "symbolAddGrant",
+        "levels": [
+          3
+        ],
+        "target": "ownAll",
+        "filter": {
+          "family": "星麗",
+          "cost": {
+            "in": [
+              3,
+              5,
+              7
+            ]
+          }
+        },
+        "color": "yellow",
+        "count": 1,
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        }
+      }
+    ]
+  }
+]

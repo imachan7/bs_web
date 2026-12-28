@@ -1,8 +1,8 @@
 // 効果で使うマジック（トラッシュから「手札にあるときと同様に」・オープンしたカードを「即時に」）の使用手続き。
 // 手札から使うときと同じく「使用」で、使用の制限・無効化・使用時の誘発・使用回数の記録が掛かる。
 // タイミングの制限（メインステップか・フラッシュの窓）は効果が決めるので掛けない（RULES_BATSPI_WIKI §6。Q20060・Q2592。2026-11-14 ユーザー確認。#510・#511）
-import type { CardData, GameState, MagicEntryDef, PaySource, PlayerId } from "../../type"
-import { getCard } from "../GameState"
+import type { CardData, EffectAction, GameState, MagicEntryDef, PaySource, PlayerId } from "../../type"
+import { getCard, pushSameEffectContinuation } from "../GameState"
 import { hasMagicRestriction } from "../../../../shared/cost"
 import { magicCastRestrictionDenial, magicMustPayOriginalCost, magicEntryCaptureOf } from "../../../../shared/rules"
 import { magicUseRestriction } from "../RuleValidator"
@@ -11,7 +11,7 @@ import { beginMagicUse, finishMagicUseOrDefer } from "./inUse"
 import { resolveMagic } from "./cast"
 import { askMagicEntryChoice } from "./entryChoice"
 import { resolveMagicBurstEffect } from "../handBurstEffect"
-import type { ActionHandler } from "../actions/types"
+import type { ActionCtx, ActionHandler } from "../actions/types"
 
 export function effectMagicUseDenial(state: GameState, pid: PlayerId, card: CardData, timing: "main" | "flash", paySources?: PaySource[], fromHand = false, paidCost = false): string | null {
     const castDenial = magicCastRestrictionDenial(state, pid, card.cardId)
@@ -32,7 +32,7 @@ export function effectMagicUseDenial(state: GameState, pid: PlayerId, card: Card
 // resolveMagic の eventTargetInstanceId（第10引数）として渡す。targetInstanceId（第5引数）には混ぜない：
 // 混ぜると全カウンターマジックの解決に「既に選ばれた対象」として入り、対象を選ぶ効果が聞かずに
 // 空振りする（BS29-076 バインディングツリー）。target:"event" だけが withEventTarget 経由で読む
-export function useMagicByEffect(state: GameState, pid: PlayerId, cardId: string, timing: "main" | "flash" | "triggerCounter" | "zeroCounter", paidCost: boolean, usedVia?: "majutsu" | "mainStepStart", inUse = false, hitCardId?: string, ultimateInstanceId?: string, fromHand = false, magicEntries?: MagicEntryDef[], paidWithSoulCore = false): void {
+export function useMagicByEffect(state: GameState, pid: PlayerId, cardId: string, timing: "main" | "flash" | "triggerCounter" | "zeroCounter" | "paidZeroCounter", paidCost: boolean, usedVia?: "majutsu" | "mainStepStart", inUse = false, hitCardId?: string, ultimateInstanceId?: string, fromHand = false, magicEntries?: MagicEntryDef[], paidWithSoulCore = false): void {
     // 使用を決めた時点の効果エントリを捕捉する（BS32-X05-1）。同じタイミングに自身と付与の
     // 両方があるときは、記録・解決の前にどちらで使うかを聞く（#1213）
     if (magicEntries === undefined) {
@@ -54,20 +54,33 @@ export function useMagicByEffect(state: GameState, pid: PlayerId, cardId: string
     // inUse：余分の支払い待ちの間から使用中に置いてある（magic/freeUseSurcharge.ts）
     const magicUseId = inUse ? [...(state.magicsInUse ?? [])].reverse().find((e) => e.pid === pid && e.cardId === cardId && e.dest === undefined)?.id : beginMagicUse(state, pid, cardId)
     // 【トリガーカウンター】も通常の使用と同じ記録・誘発の対象（使用時の誘発は flash 扱い）
-    recordMagicUse(state, pid, getCard(cardId), timing === "triggerCounter" || timing === "zeroCounter" ? "flash" : timing)
+    recordMagicUse(state, pid, getCard(cardId), timing === "triggerCounter" || timing === "zeroCounter" || timing === "paidZeroCounter" ? "flash" : timing)
     // マジックミラー用の記録（解決中に書き換わっていれば＝使ったカード自身がマジックミラーなら上書きしない）
     const before = state.lastMagicCast
     state.keishoExcludedCardIds = []
     resolveMagic(state, pid, cardId, timing, undefined, paidCost, usedVia, hitCardId, true, ultimateInstanceId, undefined, paidWithSoulCore, fromHand, magicUseId, magicEntries)
-    if (state.lastMagicCast === before) state.lastMagicCast = { pid, cardId, timing: timing === "triggerCounter" || timing === "zeroCounter" ? "flash" : timing }
+    if (state.lastMagicCast === before) state.lastMagicCast = { pid, cardId, timing: timing === "triggerCounter" || timing === "zeroCounter" || timing === "paidZeroCounter" ? "flash" : timing }
     finishMagicUseOrDefer(state, magicUseId)
+}
+
+// 使ったマジックの効果に選択待ちが残っていれば、それを解決し終えてから続ける
+export function runAfterMagicUse(ctx: ActionCtx, then: EffectAction | undefined): void {
+    const { state, owner, self } = ctx
+    if (then === undefined) return
+    if (state.pendingChoice) {
+        pushSameEffectContinuation(state, [{ kind: "action", selfInstanceId: self?.instanceId ?? null, actorPid: owner, action: then }])
+    } else if (!state.winner) {
+        ctx.resolve(then)
+    }
 }
 
 export const useMagicCardHandler: ActionHandler<"useMagicCard"> = (ctx, action) => {
     if (action.asBurst === true) {
         if (action.inUse === true) ctx.state.magicsInUse?.pop()
         resolveMagicBurstEffect(ctx.state, ctx.owner, action.cardId)
+        runAfterMagicUse(ctx, action.then)
         return
     }
     useMagicByEffect(ctx.state, ctx.owner, action.cardId, action.timing, action.paidCost, action.usedVia, action.inUse === true, action.hitCardId, action.ultimateInstanceId, action.fromHand === true, action.magicEntries, ctx.paidWithSoulCore === true)
+    runAfterMagicUse(ctx, action.then)
 }

@@ -1,5 +1,5 @@
 // 手札のカード自身が誘発してコストを支払わずに召喚できる効果（kind:"freeSummonFromHand"）の監視
-import { instKind, cardNameIs, handCardBanned, hostsOf, magicEffectsOf, matchesTarget, zoneSpiritEffectsDisabled } from "../../../shared/rules"
+import { instKind, cardNameIs, handCardBanned, hostsOf, isMagicCard, magicEffectsOf, matchesTarget, tegamotoCardsBanned, zoneSpiritEffectsDisabled } from "../../../shared/rules"
 import { hasMagicRestriction } from "../../../shared/cost"
 import { bounceDenial as sharedBounceDenial } from "../../../shared/rules/bounceGate"
 import { trashCardEffectsDisabled } from "../../../shared/rules/constraints"
@@ -19,6 +19,7 @@ import type { CollectedTrigger } from "./blockDeclared"
 import { summonPayPlan } from "./summonCores"
 import { summonFreeFromHandIndex, summonFreeFromTegamotoIndex, summonFreeFromTrashIndex } from "./summon"
 import { returnSpiritToHand } from "./bounce"
+import { alsoOnReturnCovers } from "./bounceGate"
 import { destroyCombinedBrave } from "./brave"
 import { destroySpirit } from "./removal"
 import { withCoresGainedCount } from "./eventCards"
@@ -34,7 +35,7 @@ import { magicTargetMissing } from "./magic/targetRequirement"
 import { moveSoulCore, soulCoreInTrash } from "./soulCore"
 import { unpayablePayReason } from "./actions/pay"
 import { targetableSpirits } from "./targeting"
-import { placeDenial } from "./summonGate"
+import { placeDenial, summonDenial } from "./summonGate"
 import { resolveAction } from "./EffectModules"
 
 function effectPayPhrase(pay: EffectPay): string {
@@ -140,7 +141,7 @@ export function awakenVanishHandItems(state: GameState, pid: PlayerId, vanished:
 export type LeftFieldHandCause =
     | { kind: "destroyed"; byOpponentEffect: boolean; byOpponentSpirit: boolean; byOpponentEffectOnly: boolean }
     | { kind: "vanished"; byOpponentEffect: boolean }
-    | { kind: "returnedByOpponent" }
+    | { kind: "returnedByOpponent"; to: string }
 
 export function matchesLeftFieldHandCard(
     state: GameState,
@@ -152,15 +153,18 @@ export function matchesLeftFieldHandCard(
 ): Extract<EffectDef, { kind: "freeSummonFromHand"; event: "ownSpiritDestroyed" }> | null {
     if (zoneSpiritEffectsDisabled(state, cardId)) return null
     if (zone === "hand" && handCardBanned(state, pid, cardId) !== null) return null
+    if (zone === "tegamoto" && tegamotoCardsBanned(state, pid, cardId) !== null) return null
     if (zone === "trash" && trashCardEffectsDisabled(state, cardId, pid)) return null
     const effect = getCard(cardId).effects.find(
         (e): e is Extract<EffectDef, { kind: "freeSummonFromHand"; event: "ownSpiritDestroyed" }> =>
             e.kind === "freeSummonFromHand" &&
             e.event === "ownSpiritDestroyed" &&
-            (cause.kind !== "returnedByOpponent" || e.alsoOnReturnByOpponent === true),
+            (cause.kind !== "returnedByOpponent" ||
+                (e.alsoOnReturnByOpponent !== undefined && alsoOnReturnCovers({ alsoOnReturn: e.alsoOnReturnByOpponent }, cause.to))),
     )
     if (!effect) return null
     if (!effect.zones.includes(zone)) return null
+    if (effect.oncePerTurnByName && isFreeSummonByNameUsed(state, pid, cardId)) return null
     if (cause.kind === "destroyed") {
         if (effect.cause.destroyed === "opponent" && !cause.byOpponentEffect) return null
         if (effect.cause.destroyed === "opponentEffect" && !cause.byOpponentEffectOnly) return null
@@ -178,25 +182,48 @@ export function matchesLeftFieldHandCard(
     return effect
 }
 
-// 相手の効果で手札かデッキに戻るとき、手札の「コストを支払わずに召喚できる」
-// （freeSummonFromHand.alsoOnReturnByOpponent。BS37-047-1、Q6023）を戻りの誘発と同じ列に並べる
-export function returnByOpponentHandItems(state: GameState, pid: PlayerId, returned: CardInstance, event: string): FieldEventExtraItem[] {
+// 相手の効果で手札・デッキ・手元・除外へ離れるとき、手札の「コストを支払わずに召喚できる」
+// （freeSummonFromHand.alsoOnReturnByOpponent。BS37-047-1・Q6023／BSC35-XXA01・Q12447）を戻りの誘発と同じ列に並べる
+export function returnByOpponentHandItems(state: GameState, pid: PlayerId, returned: CardInstance, event: string, to: string): FieldEventExtraItem[] {
     const items: FieldEventExtraItem[] = []
     const seen: Record<string, number> = {}
-    for (const cardId of state.players[pid].hand) {
-        const effect = matchesLeftFieldHandCard(state, pid, cardId, returned, { kind: "returnedByOpponent" })
-        if (!effect) continue
-        noteCoverage(effect, "freeSummonFromHand")
-        const nth = (seen[cardId] = (seen[cardId] ?? 0) + 1)
-        items.push({
-            groupOnce: `handFreeSummon:${event}:${pid}:${cardId}:${nth}`,
-            key: `handFreeSummonOnReturn:${pid}:${cardId}`,
-            label: effectPayLabel(cardId, "hand", effect.pay),
-            action: { type: "resolveHandFreeSummon", pid, cardId, pay: effect.pay },
-            selfInstanceId: null,
-            actorPid: pid,
-        })
+    const scan = (zone: "hand" | "trash" | "tegamoto", cards: readonly string[]): void => {
+        for (const cardId of cards) {
+            const effect = matchesLeftFieldHandCard(state, pid, cardId, returned, { kind: "returnedByOpponent", to }, zone)
+            if (!effect) continue
+            noteCoverage(effect, "freeSummonFromHand")
+            const seenKey = `${zone}:${cardId}`
+            const nth = (seen[seenKey] = (seen[seenKey] ?? 0) + 1)
+            const returnOneOpt = effect.returnOneLeavingOwnToHand
+            const thenPart =
+                returnOneOpt !== undefined
+                    ? { then: { type: "returnOneLeavingByHandSummonInternal" as const, filter: returnOneOpt.filter, sourceName: getCard(cardId).name, sourceCardId: cardId } }
+                    : effect.then !== undefined
+                      ? { then: effect.then }
+                      : {}
+            items.push({
+                groupOnce: `handFreeSummon:${event}:${pid}:${zone}:${cardId}:${nth}`,
+                key: `handFreeSummonOnReturn:${pid}:${zone}:${cardId}`,
+                label: effectPayLabel(cardId, zone, effect.pay),
+                action: {
+                    type: "resolveHandFreeSummon",
+                    pid,
+                    cardId,
+                    pay: effect.pay,
+                    ...(zone !== "hand" ? { zone } : {}),
+                    ...(effect.oncePerTurnByName ? { oncePerTurnByName: true as const } : {}),
+                    summonedBy: cardId,
+                    ...thenPart,
+                },
+                selfInstanceId: null,
+                actorPid: pid,
+            })
+        }
     }
+    const player = state.players[pid]
+    scan("hand", player.hand)
+    scan("trash", player.trashCards)
+    scan("tegamoto", player.tegamoto)
     return items
 }
 
@@ -205,10 +232,21 @@ function matchesMagicUsedHandCard(
     pid: PlayerId,
     magicCard: CardData,
     handCardId: string,
+    fromHand?: boolean,
 ): Extract<EffectDef, { kind: "freeSummonFromHand" }> | null {
     if (zoneSpiritEffectsDisabled(state, handCardId) || handCardBanned(state, pid, handCardId) !== null) return null
-    const effect = getCard(handCardId).effects.find((e) => e.kind === "freeSummonFromHand" && e.event === "ownMagicUsed")
-    if (!effect || effect.kind !== "freeSummonFromHand" || effect.event !== "ownMagicUsed") return null
+    const effect = getCard(handCardId).effects.find(
+        (e) => e.kind === "freeSummonFromHand" && (e.event === "ownMagicUsed" || e.event === "ownMagicUsedOrBurst"),
+    )
+    if (!effect || effect.kind !== "freeSummonFromHand") return null
+    if (effect.event === "ownMagicUsedOrBurst") {
+        if (!effect.zones.includes("hand")) return null
+        if (effect.useFrom === "hand" && fromHand !== true) return null
+        if (!isMagicCard(magicCard, "revealed", state, pid)) return null
+        if (!matchesPick(magicCard.cardId, effect.magicPick)) return null
+        return effect
+    }
+    if (effect.event !== "ownMagicUsed") return null
     if (effect.phase !== undefined && state.phase !== effect.phase) return null
     if (effect.turn === "own" && pid !== state.turnPlayer) return null
     if (effect.turn === "opponent" && pid === state.turnPlayer) return null
@@ -216,11 +254,11 @@ function matchesMagicUsedHandCard(
     return effect
 }
 
-// マジック本体の効果解決後・派生効果の解決前に手札の該当カードを提示する（Q5582）
-export function presentMagicUsedHandCards(state: GameState, pid: PlayerId, card: CardData): PresentedHandCard[] {
+// マジック本体の効果解決後・派生効果の解決前に手札の該当カードを提示する（Q5582・Q19638）
+export function presentMagicUsedHandCards(state: GameState, pid: PlayerId, card: CardData, fromHand?: boolean): PresentedHandCard[] {
     const counts = new Map<string, number>()
     for (const cardId of state.players[pid].hand) {
-        const effect = matchesMagicUsedHandCard(state, pid, card, cardId)
+        const effect = matchesMagicUsedHandCard(state, pid, card, cardId, fromHand)
         if (!effect) continue
         noteCoverage(effect, "freeSummonFromHand")
         counts.set(cardId, (counts.get(cardId) ?? 0) + 1)
@@ -234,16 +272,17 @@ export function presentMagicUsedHandCards(state: GameState, pid: PlayerId, card:
     return presented
 }
 
-// 自分のマジック使用の効果発揮後に手札から召喚できるカードすべて（Q5581・Q5582）。
+// 自分のマジック使用の効果発揮後に手札から召喚できるカードすべて（Q5581・Q5582・Q19638）。
 // 派生効果があるときは派生効果の解決前に提示したカードだけを候補にする（2026-12-14 ユーザー確認：派生効果のドローで引いたカードは召喚できない）
 export function magicUsedHandItems(
     state: GameState,
     pid: PlayerId,
     card: CardData,
     presented?: PresentedHandCard[],
+    fromHand?: boolean,
 ): MagicUsedDecision["own"] {
     const items: MagicUsedDecision["own"] = []
-    const pushItem = (cardId: string, pay: EffectPay) => {
+    const pushItem = (cardId: string, pay: EffectPay, then?: EffectAction) => {
         items.push({
             key: `handFreeSummonOnMagicUsed:${pid}:${cardId}`,
             label: effectPayLabel(cardId, "hand", pay),
@@ -251,27 +290,27 @@ export function magicUsedHandItems(
                 kind: "action",
                 selfInstanceId: null,
                 actorPid: pid,
-                action: { type: "resolveHandFreeSummon", pid, cardId, pay },
+                action: { type: "resolveHandFreeSummon", pid, cardId, pay, ...(then !== undefined ? { then } : {}) },
             },
         })
     }
     if (presented !== undefined) {
         for (const entry of presented) {
-            const effect = matchesMagicUsedHandCard(state, pid, card, entry.cardId)
+            const effect = matchesMagicUsedHandCard(state, pid, card, entry.cardId, fromHand)
             if (!effect) continue
             const inHand = state.players[pid].hand.filter((id) => id === entry.cardId).length
             const usable = Math.min(entry.count, inHand)
             if (usable <= 0) continue
             noteCoverage(effect, "freeSummonFromHand")
-            for (let i = 0; i < usable; i++) pushItem(entry.cardId, effect.pay)
+            for (let i = 0; i < usable; i++) pushItem(entry.cardId, effect.pay, effect.then)
         }
         return items
     }
     for (const cardId of state.players[pid].hand) {
-        const effect = matchesMagicUsedHandCard(state, pid, card, cardId)
+        const effect = matchesMagicUsedHandCard(state, pid, card, cardId, fromHand)
         if (!effect) continue
         noteCoverage(effect, "freeSummonFromHand")
-        pushItem(cardId, effect.pay)
+        pushItem(cardId, effect.pay, effect.then)
     }
     return items
 }
@@ -294,7 +333,7 @@ export function tryFreeSummonOnHandDiscard(
         if (by === "ownEffect") return sourcePid === targetPid
         if (by === "any") return true
         if (typeof by === "object" && "ownGrandwalkerSkill" in by) {
-            return sourcePid === targetPid && isGrandwalkerSkillEffect(state.currentEffectSource?.cardId, state.currentEffectSource?.effectDefId, by.ownGrandwalkerSkill)
+            return sourcePid === targetPid && isGrandwalkerSkillEffect(state, targetPid, state.currentEffectSource?.cardId, state.currentEffectSource?.effectDefId, by.ownGrandwalkerSkill)
         }
         const _exhaustive: never = by
         throw new Error(`想定外の freeSummonFromHandOnDiscarded.by: ${String(_exhaustive)}`)
@@ -812,6 +851,7 @@ export function ownSummonedHandItems(
         for (const cardId of cards) {
             if (zoneSpiritEffectsDisabled(state, cardId)) continue
             if (zone === "hand" && handCardBanned(state, pid, cardId) !== null) continue
+            if (zone === "tegamoto" && tegamotoCardsBanned(state, pid, cardId) !== null) continue
             if (zone === "trash" && trashCardEffectsDisabled(state, cardId, pid)) continue
             // 召喚されたスピリットの名前・系統・召喚の由来で絞る形（F7）。カード名の完全一致だけの形（下の spiritSummoned）とは別の kind
             const byFilter = when === "spiritSummoned" && summonedInst !== undefined
@@ -879,6 +919,7 @@ export function ownKourinStackedHandItems(state: GameState, pid: PlayerId, stack
         for (const cardId of cards) {
             if (zoneSpiritEffectsDisabled(state, cardId)) continue
             if (zone === "hand" && handCardBanned(state, pid, cardId) !== null) continue
+            if (zone === "tegamoto" && tegamotoCardsBanned(state, pid, cardId) !== null) continue
             if (zone === "trash" && trashCardEffectsDisabled(state, cardId, pid)) continue
             const effect = getCard(cardId).effects.find((e) => e.kind === "freeSummonFromHand" && e.event === "ownKourinStacked")
             if (!effect || effect.kind !== "freeSummonFromHand" || effect.event !== "ownKourinStacked") continue
@@ -1111,6 +1152,7 @@ export function ownSpiritAttackedHandFreeSummonItems(state: GameState, pid: Play
         for (const cardId of cards) {
             if (zoneSpiritEffectsDisabled(state, cardId)) continue
             if (zone === "hand" && handCardBanned(state, pid, cardId) !== null) continue
+            if (zone === "tegamoto" && tegamotoCardsBanned(state, pid, cardId) !== null) continue
             const effect = getCard(cardId).effects.find(
                 (e) => e.kind === "freeSummonFromHand" && e.event === "ownSpiritAttacked",
             )
@@ -1247,26 +1289,83 @@ export function uTriggerGuardedHandItems(state: GameState, pid: PlayerId): Field
     return items
 }
 
-// 自分のバースト発動後（効果解決終了後。BS38-030・Q6129）、手札の「コストを支払わずに召喚できる」すべて（1枚ずつ列に並ぶ）。
-// fieldEvent ownBurstActivated の extraItems として、場の誘発と同じ列に混ぜる（F12）
-export function ownBurstActivatedHandItems(state: GameState, pid: PlayerId, burstColors: Color[]): FieldEventExtraItem[] {
+function matchesBurstActivatedHandCard(
+    state: GameState,
+    pid: PlayerId,
+    burstCard: CardData,
+    handCardId: string,
+): Extract<EffectDef, { kind: "freeSummonFromHand" }> | null {
+    if (zoneSpiritEffectsDisabled(state, handCardId) || handCardBanned(state, pid, handCardId) !== null) return null
+    const effect = getCard(handCardId).effects.find(
+        (e) => e.kind === "freeSummonFromHand" && (e.event === "ownBurstActivated" || e.event === "ownMagicUsedOrBurst"),
+    )
+    if (!effect || effect.kind !== "freeSummonFromHand") return null
+    if (effect.event === "ownBurstActivated") {
+        return effect.burstColor === "any" || burstCard.colors.includes(effect.burstColor) ? effect : null
+    }
+    if (effect.event === "ownMagicUsedOrBurst") {
+        if (!effect.zones.includes("hand")) return null
+        if (!isMagicCard(burstCard, "revealed", state, pid)) return null
+        return matchesPick(burstCard.cardId, effect.magicPick) ? effect : null
+    }
+    return null
+}
+
+// バースト本体の効果解決後・派生効果の解決前に手札の該当カードを提示する（F3435-7・Q19638）
+export function presentBurstActivatedHandCards(state: GameState, pid: PlayerId, burstCard: CardData): PresentedHandCard[] {
+    const counts = new Map<string, number>()
+    for (const cardId of state.players[pid].hand) {
+        const effect = matchesBurstActivatedHandCard(state, pid, burstCard, cardId)
+        if (!effect) continue
+        noteCoverage(effect, "freeSummonFromHand")
+        counts.set(cardId, (counts.get(cardId) ?? 0) + 1)
+    }
+    const presented: PresentedHandCard[] = []
+    for (const [cardId, count] of counts) {
+        presented.push({ cardId, count })
+        const name = getCard(cardId).name
+        log(state, count > 1 ? `${name}を提示した（${count}枚）。` : `${name}を提示した。`)
+    }
+    return presented
+}
+
+// 自分のバースト発動後（効果解決終了後。BS38-030・Q6129・BSC34-018・Q19638）、手札の「召喚できる」すべて（1枚ずつ列に並ぶ）。
+// fieldEvent ownBurstActivated の extraItems として、場の誘発と同じ列に混ぜる（F12・F3435-7）
+export function ownBurstActivatedHandItems(
+    state: GameState,
+    pid: PlayerId,
+    burstCard: CardData,
+    presented?: PresentedHandCard[],
+): FieldEventExtraItem[] {
     const items: FieldEventExtraItem[] = []
     const hand = state.players[pid].hand
-    for (let i = 0; i < hand.length; i++) {
-        const cardId = hand[i]!
-        if (zoneSpiritEffectsDisabled(state, cardId) || handCardBanned(state, pid, cardId) !== null) continue
-        const effect = getCard(cardId).effects.find(
-            (e) => e.kind === "freeSummonFromHand" && e.event === "ownBurstActivated" && (e.burstColor === "any" || burstColors.includes(e.burstColor)),
-        )
-        if (!effect || effect.kind !== "freeSummonFromHand") continue
-        noteCoverage(effect, "freeSummonFromHand")
+    const pushItem = (cardId: string, idx: number, pay: EffectPay, then?: EffectAction) => {
         items.push({
-            key: `handFreeSummonOnOwnBurstActivated:${pid}:${cardId}:${i}`,
-            label: effectPayLabel(cardId, "hand", effect.pay),
-            action: { type: "resolveHandFreeSummon", pid, cardId, pay: effect.pay },
+            key: `handFreeSummonOnOwnBurstActivated:${pid}:${cardId}:${idx}`,
+            label: effectPayLabel(cardId, "hand", pay),
+            action: { type: "resolveHandFreeSummon", pid, cardId, pay, ...(then !== undefined ? { then } : {}) },
             selfInstanceId: null,
             actorPid: pid,
         })
+    }
+    if (presented !== undefined) {
+        for (const entry of presented) {
+            const effect = matchesBurstActivatedHandCard(state, pid, burstCard, entry.cardId)
+            if (!effect) continue
+            const inHand = hand.filter((id) => id === entry.cardId).length
+            const usable = Math.min(entry.count, inHand)
+            if (usable <= 0) continue
+            noteCoverage(effect, "freeSummonFromHand")
+            for (let i = 0; i < usable; i++) pushItem(entry.cardId, i, effect.pay, effect.then)
+        }
+        return items
+    }
+    for (let i = 0; i < hand.length; i++) {
+        const cardId = hand[i]!
+        const effect = matchesBurstActivatedHandCard(state, pid, burstCard, cardId)
+        if (!effect) continue
+        noteCoverage(effect, "freeSummonFromHand")
+        pushItem(cardId, i, effect.pay, effect.then)
     }
     return items
 }
@@ -1418,6 +1517,7 @@ export function resolveHandFreeSummon(
     if (state.pendingChoice || state.winner) return
     if (oncePerTurnByName && isFreeSummonByNameUsed(state, pid, cardId)) return
     if (zone === "hand" && handCardBanned(state, pid, cardId) !== null) return
+    if (zone === "tegamoto" && tegamotoCardsBanned(state, pid, cardId) !== null) return
     if (zone === "trash" && trashCardEffectsDisabled(state, cardId, pid)) return
     const zoneList = zone === "trash" ? state.players[pid].trashCards : zone === "tegamoto" ? state.players[pid].tegamoto : state.players[pid].hand
     const index = zoneList.indexOf(cardId)
@@ -1432,7 +1532,10 @@ export function resolveHandFreeSummon(
     const minMaintain = combineHosts.length > 0 ? 0 : summonMinCores(state, pid, card)
     if (isNexus) {
         if (placeDenial(cardId, false) !== null) return
-    } else if (!canPayHandSummon(state, pid, card, zone, pay, minMaintain)) {
+    } else if (
+        summonDenial(state, { pid, cardId, from: zone, cause: "effect", ...(isEffectPayPaid(pay) ? { paid: true as const } : {}) }) !== null ||
+        !canPayHandSummon(state, pid, card, zone, pay, minMaintain)
+    ) {
         return
     }
     const zoneLabel = zone === "trash" ? "トラッシュ" : zone === "tegamoto" ? "手元" : "手札"

@@ -10,6 +10,7 @@ import { unpayableReason } from "./actions/pay"
 import { coreStepBonusFor, coreStepToLifeActive, requestChoice, resolveAction } from "./EffectModules"
 import { currentLevel, findInstanceAnywhere, getCard, log } from "./GameState"
 import { isOnceNameUsed, markOnceNameUsed } from "./oncePerTurn"
+import { extraTurnOrStepBlocked } from "./extraTurn"
 
 type CoreStepReplaceEffect = Extract<EffectDef, { kind: "coreStepReplace" }>
 
@@ -133,6 +134,7 @@ export const resolveCoreStepReplaceHandler: ActionHandler<"resolveCoreStepReplac
 // コアステップの直後に2回目のコアステップを行うか判定し、該当すれば使用済み（カード名単位）を記録して true を返す（Q6402）
 export function tryRepeatCoreStep(state: GameState, pid: PlayerId): boolean {
     if (state.turn === 1) return false
+    if (extraTurnOrStepBlocked(state, pid)) return false
     for (const inst of effectSources(state, pid)) {
         const card = getCard(inst.cardId)
         const level = currentLevel(inst).level

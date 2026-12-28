@@ -3,7 +3,7 @@ import type { EffectDefSelfSummon } from "./effectDefSelfSummon"
 import type { EffectDefOpenedBy } from "./effectDefOpenedBy"
 import type { LeaveCause } from "./leaveCause"
 import type { EffectPay } from "./effectPay"
-import type { BurstDestroyedCond, BurstEvent, CardPick, CardType, Color, EffectAction, EffectCounter, FamilyFilter, FieldEvent, Keyword, Phase, ResolvedTargetFilter, SelfRelativeBpFilter, TargetFilter, TriggerEvent, WhileCombined } from "../type"
+import type { BraveHostKind, BurstDestroyedCond, BurstEvent, CardPick, CardType, Color, EffectAction, EffectCounter, FamilyFilter, FieldEvent, Keyword, Phase, ResolvedTargetFilter, SelfRelativeBpFilter, TargetFilter, TriggerEvent, WhileCombined } from "../type"
 import type { SummonedFrom } from "./cardInstance"
 import type { MoveKourinOriginFromOriginAction } from "./kourinOrigin"
 import type { KourinMode } from "./kourin"
@@ -63,11 +63,13 @@ export type EffectDefTrigger =
       }
     | {
           id: string
-          kind: "tegamotoStepSummon" // FCB08-23（CB08-X01-2）：手元にある間、指定ステップ開始時に条件を満たせば無償召喚できる
+          kind: "tegamotoStepSummon" // FCB08-23（CB08-X01-2）・F48-1（BS48-010-1）：手元／手札にある間、指定ステップ開始時に条件を満たせば召喚できる
           levels: null
+          zones: ("hand" | "tegamoto")[] // 誘発する領域（必須）
+          pay: EffectPay // 支払い方法（必須。無償も "free" と明示）
           step: "start" | "attack" | "end"
           turn: "own" | "opponent" | "both"
-          condition?: { anySpiritMatches: ResolvedTargetFilter }
+          condition?: { anySpiritMatches: ResolvedTargetFilter } | { isExtraTurn: true }
           optional: true
       }
     | {
@@ -87,7 +89,7 @@ export type EffectDefTrigger =
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
           whileCombined?: WhileCombined
           whileKourin?: true
-          hostKinds?: ("spirit" | "ultimate")[] // ブレイヴ側のエントリ用：合体先の種別がこれに含まれるときだけ発揮する（キーワードの hostKinds と同じ意味。合体条件を無視してスピリットに合体しても「このアルティメット」書きの効果は発揮しない＝Q20486・#882）。判定は誘発を集める所（triggers.ts の matches 等）で braveHostKindMatches を使う
+          hostKinds?: BraveHostKind[] // ブレイヴ側のエントリ用：合体先の種別がこれに含まれるときだけ発揮する（キーワードの hostKinds と同じ意味。合体条件を無視してスピリットに合体しても「このアルティメット」書きの効果は発揮しない＝Q20486・#882）。判定は誘発を集める所（triggers.ts の matches 等）で braveHostKindMatches を使う
           separateEffect?: true // 『』の見出しの区切り。このエントリから別の見出しの効果になる（BS13-049イリテバンが借りる単位。2026-11-16 ユーザー確認）
           combinedBraveColors?: Color[] // 合体中のブレイヴのいずれかがこの色を持つとき（多色は1色でも該当。2026-09-07確認）
           action: EffectAction
@@ -157,7 +159,7 @@ export type EffectDefTrigger =
               | { selfHasSoulCore: true } // 発生源自身に[ソウルコア]が置かれているとき（部品 A）
               | { soulCoreIn: SoulCoreZoneCond } // [ソウルコア]の居場所（部品 E）
               | { ownKeishoExcludedTeamAtLeast: { team: string; count: number } } // 直近の《継召》で除外したカードを数える
-              | { summonedBy: string } // CardInstance.summonedBy と突合
+              | { summonedBy: string; thisTurn?: true } // CardInstance.summonedBy と突合。thisTurn:true は召喚されたターン（summonedTurn === state.turn）限定（F3435-25・BSC35-XXA01・Q12448）
               | { selfHasBraveNamed: string } // 発火したスピリット（合体スピリットのホスト）に、このカード名のブレイヴが合体している
               | { selfHasBraveFamily: FamilyFilter } // 同じく、この系統を持つブレイヴが合体している（いずれか。ブレイヴのカード側の系統を見る）
               | { braveBothSlots: TargetFilter } // 異魔神ブレイヴの左右の合体元が両方ともフィルタを満たすとき
@@ -225,7 +227,7 @@ export type EffectDefTrigger =
           timing?: "end" // 省略時＝開始時。発火点があるのは attack のみ
           whileCombined?: WhileCombined
           whileKourin?: true // 【煌臨中】：煌臨元カードが1枚以上ある間だけ発火（entryActive が判定。CB07-028）
-          hostKinds?: ("spirit" | "ultimate")[] // triggered の同名欄と同じ（ブレイヴ側のエントリ用。#882）
+          hostKinds?: BraveHostKind[] // triggered の同名欄と同じ（ブレイヴ側のエントリ用。#882）
           oncePerTurn?: true // 発生源1体につきターン1回（同名複数体はそれぞれ1回）
           onceScope?: "name" // oncePerTurn と併用。個体でなくプレイヤー・カード名ごとに1回
           uniqueByName?: true // 「この効果は重複しない」：同名の発生源の同じ効果idは1つのステップで1回だけ発火（Q4798。BS25-038-2）
@@ -612,12 +614,32 @@ export type EffectDefTrigger =
           interceptBeforeTrash: true
           preventFurtherMillThisTurn: true
           toHand: true
+          alsoOnExclude?: never
+          toFieldMagic?: never
           then?: never
           thenAction?: never
           thenSummonThisSpiritFree?: never
           thenReturnThisToHand?: never
           alsoByOpponentUTrigger?: true
           thenProtectDeckThisTurn?: true
+      }
+    | {
+          id: string
+          kind: "onMilledFromDeck" // 相手の効果でデッキから破棄/除外されるとき、トラッシュに置かれる/ゲームから除外される前に自分のフィールドに置く（F49-7・BS49-RV009〜RV013）
+          levels: null
+          by: "opponentEffect"
+          sourceName?: string
+          interceptBeforeTrash: true
+          alsoOnExclude: true
+          toFieldMagic: true
+          toHand?: never
+          preventFurtherMillThisTurn?: never
+          then?: never
+          thenAction?: never
+          thenSummonThisSpiritFree?: never
+          thenReturnThisToHand?: never
+          alsoByOpponentUTrigger?: never
+          thenProtectDeckThisTurn?: never
       }
     | {
           id: string
@@ -793,6 +815,7 @@ export type EffectDefTrigger =
               voidOneToLife?: true // BS44-052-2：ボイドからコア1個を自分のライフに置くことがコスト。ボイドからライフにコアを置けない制限で置けなければ支払い不可＝不発
               trashNonSoulOneToLife?: true // F46-8（BS46-018-2）：自分のトラッシュの[ソウルコア]以外のコア1個を自分のライフに置くことがコスト。通常コアが無い・ライフに置けない制限があれば支払い不可＝不発
               ownLifeOneToSelf?: true // F29（BS33-046-1）：自分のライフのコア1個をこのスピリット自身に置くことがコスト。ライフ0なら不発
+              reserveOneToSelf?: true // 自分のリザーブのコア1個をこのスピリット自身に置くことがコスト（BSC35-A002-1）。リザーブ0なら不発
               coresToLeaving?: {
                   from: "ownLife" | "ownReserve" | { grandwalker: GrandwalkerPick }
                   perTarget: "any" | number
@@ -1156,7 +1179,7 @@ export const REVIVE_ON_DESTROY_COST_AXES = [
     "ownLifeOneToReserve", "millSelfCount", "opponentMillCount", "opponentUltimateCoreOneToReserve",
     "opponentHandDiscardRandomOne", "exhaustOwnSameFamilyOne", "opponentLifeOneToTrash", "opponentLifeOneToVoid",
     "discardOwnBurst", "discardOpponentBurst", "discardUnderOne", "moveKourinOrigin", "trashCardsToHand", "destroySelf",
-    "exhaustOwnNexusOne", "voidOneToSelf", "voidOneToLife", "trashNonSoulOneToLife", "ownLifeOneToSelf", "coresToLeaving", "revealHandCard", "summonBraveFromHand", "summonSpiritFromHand",
+    "exhaustOwnNexusOne", "voidOneToSelf", "voidOneToLife", "trashNonSoulOneToLife", "ownLifeOneToSelf", "reserveOneToSelf", "coresToLeaving", "revealHandCard", "summonBraveFromHand", "summonSpiritFromHand",
     "action", "kourinStack", "drawOwn",
 ] as const
 

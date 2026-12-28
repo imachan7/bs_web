@@ -30,7 +30,7 @@ function pushResumeFramesAfterNegate(
     state: GameState,
     owner: PlayerId,
     cardId: string,
-    timing: "main" | "flash" | "triggerCounter" | "zeroCounter",
+    timing: "main" | "flash" | "triggerCounter" | "zeroCounter" | "paidZeroCounter",
     paidCost: boolean,
     triggers: ReturnType<typeof decideMagicUsedTriggers>,
     hitCardId: string | undefined,
@@ -76,7 +76,7 @@ function resolveMagicInner(
     state: GameState,
     owner: PlayerId,
     cardId: string,
-    timing: "main" | "flash" | "triggerCounter" | "zeroCounter",
+    timing: "main" | "flash" | "triggerCounter" | "zeroCounter" | "paidZeroCounter",
     targetInstanceId?: string,
     // 「コストを支払って」使用されたか（BS11-X05 魔導双神ジェミナイズ用。既定はtrue＝通常の使用手続き。
     // 軽減で実質0コストでも支払った扱い。「コストを支払わずに使用」の経路だけがfalseを渡す）
@@ -111,8 +111,8 @@ function resolveMagicInner(
         }
         state.battle.usedMagicCardIds[owner].push(cardId)
     }
-    // 対象の絞り込み・通知・使用時の誘発は main/flash の2値なので、【トリガーカウンター】は flash 扱い。効果を選ぶ timing は元のまま運ぶ
-    const flashTiming = timing === "triggerCounter" || timing === "zeroCounter" ? "flash" : timing
+    // 対象の絞り込み・通知・使用時の誘発は main/flash の2値なので、【トリガーカウンター】等は flash 扱い。効果を選ぶ timing は元のまま運ぶ
+    const flashTiming = timing === "triggerCounter" || timing === "zeroCounter" || timing === "paidZeroCounter" ? "flash" : timing
     const card = getCard(cardId)
     // oncePerBattle の無償化（BS07大天使イスフィール＝「マジックカード1枚を」）は、ここで使い切る。
     // 再発揮（magicRepeatGrant）の消費は resolveMagicEffects 側で別に記録するので、
@@ -162,7 +162,7 @@ function resolveMagicInner(
             return
         }
         payMagicNegate(state, negate, card)
-        runMagicUsedTriggers(state, owner, card, triggers, undefined, soulCoreTrashed)
+        runMagicUsedTriggers(state, owner, card, triggers, undefined, soulCoreTrashed, undefined, fromHand)
         return
     }
 
@@ -199,7 +199,7 @@ function resolveMagicInner(
             return
         }
         executeHandAccelMagicNegate(state, handNegate, card)
-        runMagicUsedTriggers(state, owner, card, triggers, undefined, soulCoreTrashed)
+        runMagicUsedTriggers(state, owner, card, triggers, undefined, soulCoreTrashed, undefined, fromHand)
         return
     }
 
@@ -243,7 +243,7 @@ function resolveMagicInner(
                 pushResumeFramesAfterNegate(state, owner, cardId, timing, paidCost, triggers, hitCardId, magicEntries, paidWithSoulCore, soulCoreTrashed)
                 return
             }
-            runMagicUsedTriggers(state, owner, card, triggers, undefined, soulCoreTrashed)
+            runMagicUsedTriggers(state, owner, card, triggers, undefined, soulCoreTrashed, undefined, fromHand)
             return
         }
     }

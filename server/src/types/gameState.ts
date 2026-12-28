@@ -33,6 +33,8 @@ export interface GameState {
     secondMainStep?: true // 第2メインステップ中（アタックステップの後にもう一度行うメインステップ。先攻1ターン目を除く全ターンに存在。2026-10-06）。アタックステップへは進めず、ターン終了でエンドステップへ（ターン終了でリセット）
     skipMainStepNow?: true // リフレッシュステップで skipMainStep を使い切った＝このターンのメインステップ区間を飛ばす（区間が消費する）
     extraTurns?: { pid: PlayerId; skipMainStep?: true }[] // このターンの後に行う追加ターンの列（積んだ順。extraTurnAfterThis が積み、advanceTurnPlayer が先頭から消費）
+    isExtraTurn?: true // 現在進行中のターンが効果で追加されたターンか（advanceTurnPlayer が設定・解除。F48-1・BS48-010）
+    cancelNextExtraTurnCount?: number // F48-6 ①（BS48-040-1）：次の追加ターンを打ち消す回数（extraTurn.ts の予約入口で1つ消費）
     lastRegularTurnPlayer?: PlayerId // 追加ではないターンを最後に行った人（追加ターンに入るときに書き、列が空になって次のふつうのターンへ進むときに消す。Q19560）
     oweSecondMain?: true // このターンにアタックステップを経由した＝第2メインステップがまだ残っている（toAttackPhase で立て、第2メインステップへ入るときに消す）
     secondMainDone?: true // このターンに第2メインステップを既に行った（BS10-008 の追加アタックステップの後には第2メインをもう行わない。ターン終了でリセット）
@@ -78,7 +80,7 @@ export interface GameState {
     payNegateDecision?: { targetInstanceId: string; paid: true; label: string } | { targetInstanceId: string; paid: false }
     meisaiPaidFor?: string // 【迷彩】の支払いを選択で済ませた対象（tryMeisaiToll が1回だけ読んで消す）
     summonSurchargePaid?: string // 無償召喚で転召の祭壇などの余分を払った「効果の記録枠:召喚者」（同時召喚は1回。logic/summonSurcharge.ts）
-    summonBatch?: { instanceId: string; ownerPid?: PlayerId; actorPid?: PlayerId; paid?: true; paidZero?: true; burst?: true; bySoku?: true; groupId?: string; paidOriginalCost?: true; only?: "oracle" | "deploy" }[] // only＝召喚の誘発を起こさない項目（oracle＝《神託》だけを見る召喚、deploy＝同時に配置した創界神ネクサス。Q626）。 効果で同時に召喚している個体の instanceId と本来コスト扱い印。召喚時効果は全員を出してから選んだ順に発揮する（summon.ts の flushSummonBatch。RESUME_STACK §6.2）
+    summonBatch?: { instanceId: string; ownerPid?: PlayerId; actorPid?: PlayerId; paid?: true; paidZero?: true; burst?: true; bySoku?: true; groupId?: string; paidOriginalCost?: true; forbidOpponentBurst?: true; only?: "oracle" | "deploy" }[] // only＝召喚の誘発を起こさない項目（oracle＝《神託》だけを見る召喚、deploy＝同時に配置した創界神ネクサス。Q626）。 効果で同時に召喚している個体の instanceId と本来コスト扱い印。召喚時効果は全員を出してから選んだ順に発揮する（summon.ts の flushSummonBatch。RESUME_STACK §6.2）
     // 封印された魔導書Lv1（kind:"targetRedirect"（includes:"bothSides"））の「対象を相手のみ／自分のみに変更できる」の答え。
     // **keepPid が対象として残る側**（null＝変更しない＝両陣営のまま）。魔導書の持ち主とマジックの使用者は
     // 別人でありうる（『自分のターン』中に相手がフラッシュで使った場合）ので、
@@ -277,6 +279,7 @@ export interface GameState {
     lastVanished?: Record<string, string[]> // 枠ごとの、直前の removeCores の解決で維持コア割れ（消滅待機）になった個体の instanceId（logic/record.ts。filter.lastVanished と EffectCounter {lastVanished} が読む）
     lastEmptiedSpirits?: Record<string, number> // 枠ごとの、直前の removeCores の解決でコアが0個になった体数（logic/record.ts。EffectCounter "lastEmptiedSpirits" が読む）
     lastMovedSoulCoreToTrash?: Record<string, boolean> // 枠ごとの、直前の removeCores の解決で[ソウルコア]をトラッシュに置いたか（logic/record.ts。IfCond.lastMovedSoulCoreToTrash が読む。BSC25-020）
+    lastAllTargetedDiscarded?: Record<string, boolean> // 枠ごとの、直前の全破棄で対象になったカード（1枚以上）をすべて破棄できたか（logic/record.ts。IfCond.lastAllTargetedDiscarded が読む。BS49-064 Q7828〜Q7830）
     lastRevealedAddedToHand?: Record<string, boolean> // 枠ごとの、直前の revealOpen でオープンしたカードが手札に加わったか（openedBy 経由も含む。logic/record.ts。IfCond.revealedAddedToHand が読む。BS47【星読】Q7548）
     lastNexusCost?: Record<string, number> // 枠ごとの、直前に破壊した自分のネクサスの印刷コスト（logic/record.ts。ほかの破壊が lastMoved を書き換えても残る）
     lastDestroyedCount?: Record<string, number> // 枠ごとの直前の破壊で実際に破壊できた体数（logic/record.ts）

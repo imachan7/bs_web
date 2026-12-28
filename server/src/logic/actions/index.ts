@@ -24,6 +24,7 @@ import { millInterruptHandlers } from "../millInterrupt"
 import battleFlow from "./battleFlow"
 import summonResume from "./summonResume"
 import consecutiveAttack from "./consecutiveAttack"
+import forceAttack from "./forceAttack"
 import braveActions from "./braveActions"
 import burstActivate from "./burstActivate"
 import bounce from "./bounce"
@@ -44,6 +45,7 @@ import loseGame from "./loseGame"
 import gameRestart from "./gameRestart"
 import mill from "./mill"
 import pay from "./pay"
+import chooseOneCost from "./chooseOneCost"
 import peekHand from "./peekHand"
 import revealHandGroups from "./revealHandGroups"
 import flipDeckTop from "./flipDeckTop"
@@ -78,6 +80,7 @@ import exDrive from "../keywords/exDrive"
 import fuuin from "../keywords/fuuin"
 import grandwalkerCores from "../grandwalker/cores"
 import grandwalkerSkill from "../grandwalker/skill"
+import tenshin from "../grandwalker/tenshin"
 import oracle from "../grandwalker/oracle"
 import keywordResolved from "../keywords/keywordResolved"
 import accel from "../keywords/accel"
@@ -117,6 +120,7 @@ const ACTION_HANDLERS: ActionRegistry = {
     ...battleFlow,
     ...summonResume,
     ...consecutiveAttack,
+    ...forceAttack,
     ...braveActions,
     ...burstActivate,
     ...bounce,
@@ -149,6 +153,7 @@ const ACTION_HANDLERS: ActionRegistry = {
     applyAttackLifeDamageGuardInternal: applyAttackLifeDamageGuardInternalHandler,
     ...mill,
     ...pay,
+    ...chooseOneCost,
     ...peekHand,
     ...revealHandGroups,
     ...flipDeckTop,
@@ -182,6 +187,7 @@ const ACTION_HANDLERS: ActionRegistry = {
     ...fuuin,
     ...grandwalkerCores,
     ...grandwalkerSkill,
+    ...tenshin,
     ...oracle,
     ...keywordResolved,
     ...accel,

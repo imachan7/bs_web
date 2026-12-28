@@ -3,7 +3,7 @@ import { keywordSourceName } from "./keywordSource"
 import type { CardData, CardInstance, Color, GameEvent, GameView, Keyword, PlayerId } from "../../../../server/src/type"
 import { CARD_TYPE_LABELS } from "../../../../data/constants"
 import { cardName as displayCardName, tr, trMessage, trText } from "../../../../shared/i18n"
-import { effectiveBp, instColors, instanceSymbolUnits, KEYWORDS, spiritHasKeyword } from "../../../../shared/rules"
+import { effectiveBp, findCombatant, instColors, instanceSymbolUnits, KEYWORDS, spiritHasKeyword } from "../../../../shared/rules"
 import { cardImageUrl } from "../../cardArt"
 import { master, onLeaveVfx, restHeldLeave } from "../../renderer"
 import { holdDeferredStat, notifyDeferredStats, releaseDeferredStat } from "../deferredStats"
@@ -835,8 +835,7 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[], choiceActi
         if (currentBattleKey !== null && currentBattleKey !== snap.current.battleKey && !takenOver) {
             const attackerPid = view.turnPlayer
             const atkInst = view.battle
-                ? (view.players[attackerPid].field.spirits.find((s) => s.instanceId === view.battle!.attackerInstanceId)
-                    ?? view.players[attackerPid].field.ultimates.find((s) => s.instanceId === view.battle!.attackerInstanceId))
+                ? findCombatant(view.players[attackerPid], view.battle.attackerInstanceId)
                 : undefined
             const atkName = atkInst ? displayCardName(master(atkInst.cardId)) : tr`アタック宣言`
             queue.push({
@@ -904,11 +903,11 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[], choiceActi
                 case "magic": {
                     const card = ev.cardId ? master(ev.cardId) : null
                     const name = card ? displayCardName(card) : trMessage(ev.cardName)
-                    const isCounter = ev.timing === "triggerCounter" || ev.timing === "zeroCounter"
+                    const isCounter = ev.timing === "triggerCounter" || ev.timing === "zeroCounter" || ev.timing === "paidZeroCounter"
                     const rawDetail = extractLogDetail(ev.logAt)
                     const detail = rawDetail !== undefined ? trMessage(rawDetail) : undefined
                     queue.push({
-                        badge: ev.timing === "zeroCounter" ? tr`ゼロカウンター` : isCounter ? tr`Tカウンター` : ev.timing === "flash" ? tr`フラッシュ` : tr`マジック`,
+                        badge: ev.timing === "zeroCounter" ? tr`ゼロカウンター` : ev.timing === "paidZeroCounter" ? tr`カウンター` : isCounter ? tr`Tカウンター` : ev.timing === "flash" ? tr`フラッシュ` : tr`マジック`,
                         label: name,
                         detail,
                         tone: isCounter ? "blue" : "gold",

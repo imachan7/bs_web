@@ -691,6 +691,10 @@
         "id": "CB08-X01-e2",
         "kind": "tegamotoStepSummon",
         "levels": null,
+        "zones": [
+          "tegamoto"
+        ],
+        "pay": "free",
         "step": "attack",
         "turn": "own",
         "condition": {

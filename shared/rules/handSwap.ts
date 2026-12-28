@@ -13,6 +13,7 @@ import { activeConstraints, braveCostAsFor, handCardBanned, timedAllFlashLocked,
 import { entryActive } from "./effectStop"
 import { instKind, bravesOf, currentLevel, instBaseCost } from "./level"
 import { boardResistanceAgainst } from "./resistance"
+import { instanceSymbolCount } from "./symbols"
 import { matchesCostFilter, matchesTarget } from "./targetFilter"
 import { isWaiting } from "./waiting"
 
@@ -211,7 +212,7 @@ export function swapWithHandCheck(
     pid: PlayerId,
     inst: CardInstance,
     effectId?: string,
-    opts?: { resume?: true },
+    opts?: { resume?: true; skipCondition?: true },
 ): SwapWithHandCheckOk | string {
     const player = board.players[pid]
     if (!player.field.spirits.some((s) => s.instanceId === inst.instanceId)) {
@@ -221,16 +222,30 @@ export function swapWithHandCheck(
         (e): e is SwapWithHandEffect => e.kind === "swapWithHand" && (effectId === undefined || e.id === effectId),
     )
     if (!effect) return "このスピリットは入れ替えできません"
-    if (board.phase !== effect.phaseTurn.phase) return "このステップでは発動できません"
+    if (effect.phaseTurn.phase !== "any" && board.phase !== effect.phaseTurn.phase) return "このステップでは発動できません"
     if (effect.phaseTurn.turn === "own" && board.turnPlayer !== pid) return "このターンでは発動できません"
     if (!entryActive(board, pid, inst, effect, currentLevel(inst).level)) {
         return "現在のレベルでは発動できません"
     }
-    // resume＝手札選択の答えを受けた再開。発動時に優先権は相手へ渡っているので窓だけ見ない
+    // resume＝手札選択・beforeSwap の答えを受けた再開。発動時に優先権は相手へ渡っているので窓だけ見ない
     if (opts?.resume !== true) {
-        if (!board.battle || !board.isFlashTiming) return "フラッシュタイミングではありません"
-        if (pid !== board.priorityPlayer) return "現在フラッシュの優先権がありません"
+        const inOwnMain = effect.phaseTurn.phase === "any" && board.phase === "main" && board.turnPlayer === pid
+        const inFlash = board.battle !== null && board.isFlashTiming && pid === board.priorityPlayer
+        if (effect.phaseTurn.phase === "any") {
+            if (!inFlash && !inOwnMain) return "フラッシュタイミングまたは自分のメインステップではありません"
+        } else {
+            if (!board.battle || !board.isFlashTiming) return "フラッシュタイミングではありません"
+            if (pid !== board.priorityPlayer) return "現在フラッシュの優先権がありません"
+        }
         if (timedAllFlashLocked(board, pid)) return "効果により、このバトルの間フラッシュ効果を使えません"
+    }
+    // 起動条件（【NT-D】はどちらかの場にシンボル2つ以上のスピリットがいる。アルティメットは数えない。Q1246）
+    if (opts?.skipCondition !== true && effect.condition && "anyFieldSpiritMinSymbols" in effect.condition) {
+        const min = effect.condition.anyFieldSpiritMinSymbols
+        const hasMatch = (Object.keys(board.players) as PlayerId[]).some((p) =>
+            board.players[p].field.spirits.some((s) => instanceSymbolCount(s) >= min),
+        )
+        if (!hasMatch) return `フィールドにシンボル${min}つ以上のスピリットがいません`
     }
     if (!canSwapWithFieldSpirit(board, pid, inst, {}, { sourceCardId: inst.cardId, isChange: false, oldDest: "hand" })) {
         return "このスピリットは入れ替えできません"

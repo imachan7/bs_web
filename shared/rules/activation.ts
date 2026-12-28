@@ -1,10 +1,11 @@
 // 覚醒・起動能力・指定アタック・維持コア・フラッシュのロック・代替召喚（shared/rules.ts から分割。判定の規約は shared/rules.ts 冒頭）
-import { grandwalkerSkillCost, nexusInstances, nexusKindRules, printedSkillCount, printedSkillDiscount } from "./grandwalker"
+import { grandwalkerAbilities, grandwalkerSkillCost, nexusInstances, nexusKindRules, printedSkillCount, printedSkillDiscount } from "./grandwalker"
 import { handIgnoresBan } from "./handImmunity"
 import { isWaiting } from "./waiting"
 import { battlers } from "./level"
 import { activatedConditionsDenial } from "./activatedCondition"
 import { swapWithHandCheck } from "./handSwap"
+import { KEYWORD_REGISTRY } from "../keywords"
 import { noteCoverage } from "../coverage"
 
 import type {
@@ -40,7 +41,7 @@ import { kourinOriginFlashMagicCandidates } from "./kourinOriginMagic"
 import { costPayPlan, normalCoresOn } from "./coreGate"
 import { effectCostDiscountNexusShared, judgePayShared, moveCardCandidatesShared, type PayJudgeContext } from "./payResolve"
 import { summonFromHandFreeCandidateMatches, summonZoneCards, summonZones } from "./summonGate"
-import { bravesOf, cardHasColor, cardMatchesSummonPick, currentLevel, effectActiveAtLevel, effectActiveOn, effectSources, hasKeyword, instEffectsSuppressed, instHasColor, keywordMatches, matchesBraveCondition } from "./level"
+import { bravesOf, cardHasColor, cardMatchesSummonPick, currentLevel, effectActiveAtLevel, effectActiveOn, effectSources, hasKeyword, instColors, instEffectsSuppressed, instHasColor, keywordMatches, matchesBraveCondition } from "./level"
 
 // ---- 覚醒・起動能力・指定アタック（UIハイライトとサーバー検証で共有する判定） ----
 
@@ -438,7 +439,8 @@ export function activatableAbilities(
     for (const e of card(inst.cardId).effects) {
         if (e.kind !== "swapWithHand") continue
         if (typeof swapWithHandCheck(board, pid, inst, e.id) !== "string") {
-            out.push({ effectId: e.id, costLabel: "手札のカードと入れ替える" })
+            const costLabel = e.keyword ? `【${KEYWORD_REGISTRY[e.keyword].label}】` : "手札のカードと入れ替える"
+            out.push({ effectId: e.id, costLabel })
         }
     }
     // FCB08-14：このバトル中、借りたフラッシュ『このスピリットのアタック時』効果（Lv無視・何回でも起動可）
@@ -465,21 +467,33 @@ export function activatableAbilities(
 }
 
 // 創界神ネクサスの【神技】のうち、今が使えるタイミングのもの。cost は実際に払う数、missing はあと何個コアがあれば使えるか（0 なら今使える）。
-// 足りないものは「コアを足した姿」で activatableAbilitiesOf に聞く。コアで Lv も変わるので、足りない理由が支払いでも Lv でも同じ数になる
-export function grandwalkerSkills(board: Board, pid: PlayerId, inst: CardInstance): { effectId: string; cost: number; missing: number }[] {
-    const usable = activatableAbilitiesOf(board, pid, inst, inst, false)
+// 足りないものは「コアを足した姿」で activatableAbilitiesOf に聞く。コアで Lv も変わるので、足りない理由が支払いでも Lv でも同じ数になる。
+// 合体中の神話ブレイヴが持つ【神技】も含め、操作に渡す instanceId を返す（SAGA_BRAVE.md §6.1）
+export function grandwalkerSkills(board: Board, pid: PlayerId, inst: CardInstance): { effectId: string; cost: number; missing: number; instanceId: string }[] {
     const normals = normalCoresOn(board.players[pid], inst)
-    return card(inst.cardId).effects.flatMap((e) => {
+    const usableBySource = new Map<string, ReturnType<typeof activatableAbilitiesOf>>()
+    const usableFor = (source: CardInstance, host: CardInstance): ReturnType<typeof activatableAbilitiesOf> => {
+        if (host === inst) {
+            const cached = usableBySource.get(source.instanceId)
+            if (cached !== undefined) return cached
+            const res = activatableAbilitiesOf(board, pid, source, inst, false)
+            usableBySource.set(source.instanceId, res)
+            return res
+        }
+        return activatableAbilitiesOf(board, pid, source, host, false)
+    }
+    return grandwalkerAbilities(board.players[pid], inst, "skill").flatMap(({ source, effect: e }) => {
         if (e.kind !== "activated") return []
         const printed = printedSkillCount(e.action)
         if (printed === null) return []
         const cost = grandwalkerSkillCost(board, pid, inst, printed, e.levels, printedSkillDiscount(e.action))
-        if (usable.some((a) => a.effectId === e.id)) return [{ effectId: e.id, cost, missing: 0 }]
+        if (usableFor(source, inst).some((a) => a.effectId === e.id)) return [{ effectId: e.id, cost, missing: 0, instanceId: source.instanceId }]
         const levelCores = card(inst.cardId).levels.filter((l) => e.levels === null || e.levels.includes(l.level)).map((l) => l.cores)
         const missing = Math.max(cost - normals, Math.min(...levelCores) - inst.cores)
         if (missing <= 0) return []
         const filled = { ...inst, cores: inst.cores + missing }
-        return activatableAbilitiesOf(board, pid, filled, filled, false).some((a) => a.effectId === e.id) ? [{ effectId: e.id, cost, missing }] : []
+        const filledSource = source.instanceId === inst.instanceId ? filled : source
+        return usableFor(filledSource, filled).some((a) => a.effectId === e.id) ? [{ effectId: e.id, cost, missing, instanceId: source.instanceId }] : []
     })
 }
 
@@ -509,17 +523,29 @@ export function braveCombineOntoSelfCandidates(board: Board, pid: PlayerId, self
 // 起動能力の「〜することで」の後半を解決できるか（COST_MODEL §1。2026-10-16 ユーザー確認：できないなら起動できない）。
 // サーバーとクライアントの両方が同じ関数を呼ぶ。pay は shared/rules/payResolve.ts の共有判定（#1529 PR2）。
 // pay 以外は destroy・スピリットに置く timedEffect・手札への付与だけを判定し、ほかの action は常に true（直接起動の従来判定を変えないため）
-export function activatedActionResolvable(board: Board, pid: PlayerId, source: CardInstance, action: EffectAction, excludedId?: string, ctx?: PayJudgeContext): boolean {
+export function activatedActionResolvable(board: Board, pid: PlayerId, source: CardInstance, action: EffectAction, excludedId?: string, ctx?: PayJudgeContext, sourceCostOverride?: number): boolean {
     // 「その後」で続く文も、ことで の後半としてすべて解決できなければならない（COST_MODEL）。if の中は条件しだいなので見ない。
     // sequence の中の pay は「払えなければそこだけ不発」で前の文は解決する（ウィンガルのランサー）ので、払えるかを見ない＝最上位の pay だけが起動可否を決める
-    if (action.type === "sequence") return action.actions.every((a) => a.type === "pay" || activatedActionResolvable(board, pid, source, a, excludedId, ctx))
+    if (action.type === "sequence") {
+        let nextCost = sourceCostOverride
+        for (const a of action.actions) {
+            if (a.type === "pay") continue
+            if (!activatedActionResolvable(board, pid, source, a, excludedId, ctx, nextCost)) return false
+            if (a.type === "timedEffect" && a.target === "self") {
+                const setCost = a.content.find((c): c is Extract<typeof c, { type: "cost" }> => c.type === "cost" && c.setTo !== undefined)?.setTo
+                if (setCost !== undefined) nextCost = setCost
+            }
+        }
+        return true
+    }
     if (action.type === "chooseActionMode" && action.viableOnly) {
         return action.modes.some((m) => m.actions.every((a) => activatedActionResolvable(board, pid, source, a, excludedId, ctx)))
     }
     if (action.type === "pay") {
         const src = card(source.cardId)
+        const colors = src.nexusKind === "grandwalker" ? instColors(source) : src.colors
         const excludedInstanceId = excludedId ?? (action.cost.type === "return" && action.cost.to === "hand" && action.cost.target === "self" ? source.instanceId : undefined)
-        return judgePayShared(board, pid, source, action, src.colors, src.type, { ...ctx, ...(excludedInstanceId !== undefined ? { excludedInstanceId } : {}) }).reason === null
+        return judgePayShared(board, pid, source, action, colors, src.type, { ...ctx, ...(excludedInstanceId !== undefined ? { excludedInstanceId } : {}) }).reason === null
     }
     // 対象を見てからやめられる手札からの召喚の候補があるか。起動ボタンは候補が無くても出す（押すと不発で「ターンに1回」は戻る。2026-11-13 ユーザー確認）。
     // activatableAbility の判定には使わず、不発の起動を繰り返さないよう CPU だけが見る（#497）
@@ -545,8 +571,9 @@ export function activatedActionResolvable(board: Board, pid: PlayerId, source: C
         if ([returnFilter.maxBp, returnFilter.minBp, returnFilter.exactBp].some((v) => typeof v === "string")) return true
         const oppPid: PlayerId = pid === "p1" ? "p2" : "p1"
         const srcCard = card(source.cardId)
-        const bounce: EffectAttempt = { op: "bounce", scope: "targeted", actorPid: pid, sourceType: srcCard.type, sourceColors: srcCard.colors, probing: true, ...(action.pierce !== undefined ? { pierce: action.pierce } : {}) }
-        return board.players[oppPid].field.spirits.filter((s) => !isWaiting(s) && matchesTarget(board, oppPid, s, returnFilter, source.instanceId) && boardResistanceAgainst(board, oppPid, s, bounce) === null).length >= action.count
+        const bounce: EffectAttempt = { op: "bounce", scope: "targeted", actorPid: pid, sourceType: srcCard.type, sourceColors: srcCard.colors, sourceCardId: source.cardId, sourceInstanceId: source.instanceId, ...(sourceCostOverride !== undefined ? { sourceCost: sourceCostOverride } : {}), probing: true, ...(action.pierce !== undefined ? { pierce: action.pierce } : {}) }
+        const need = action.upTo === true ? 1 : action.count
+        return board.players[oppPid].field.spirits.filter((s) => !isWaiting(s) && matchesTarget(board, oppPid, s, returnFilter, source.instanceId) && boardResistanceAgainst(board, oppPid, s, bounce) === null).length >= need
     }
     // 自分のスピリットを回復する単純な形だけ（filter・kinds・all・target 付きは従来どおり true）
     if (action.type === "refresh" && action.target === undefined && typeof action.count === "number" && !action.all && action.filter === undefined && action.anySide !== true && action.countCounter === undefined && !action.eventTargetOnly) {
@@ -688,7 +715,7 @@ function activatableAbilitiesOf(
             (activeConstraints(board, pid, host).some((c) => c.type === "cantSeparate") ||
                 braveCombineCandidates(board, pid, source.cardId, { hostKinds: e.action.hostKinds, hostUncombinedOnly: e.action.hostUncombinedOnly }).filter((id) => id !== host.instanceId && id !== source.instanceId).length === 0)
         ) continue
-        if ((e.cost !== undefined || e.action.type === "pay" || e.action.type === "castKourinOriginMagic" || (e.action.type === "chooseActionMode" && e.action.viableOnly)) && !activatedActionResolvable(board, pid, source, e.action)) continue
+        if ((e.cost !== undefined || e.action.type === "pay" || e.action.type === "castKourinOriginMagic" || (e.action.type === "chooseActionMode" && e.action.viableOnly)) && !activatedActionResolvable(board, pid, host, e.action)) continue
         // requireCandidate（validateActivateAbility と同じ深さ。sequence/if の中だけ）
         {
             const deep: EffectAction[] = []
@@ -734,6 +761,10 @@ function activatableAbilitiesOf(
         }
         // ゲーム中に1回しか使えないキーワード能力（プレイヤーごと。【EXドライブ】Q18059・Q18060）
         if (e.oncePerGameByKeyword !== undefined && board.players[pid].usedOncePerGameKeywords?.includes(e.oncePerGameByKeyword)) {
+            continue
+        }
+        // ゲーム中に1回しか使えない同名能力（プレイヤー・カード名ごと。SD54-014・Q24275）
+        if (e.oncePerGameByName === true && board.players[pid].usedOncePerGameNames?.includes(card(source.cardId).name)) {
             continue
         }
         // コスト省略時は追加コストなし（BS08帝竜騎サイクル）
@@ -827,8 +858,7 @@ export interface DirectAttackFilter {
     targetMaxCost?: number // 指定時は相手スピリットのコストがこれ以下のもののみ指定できる（EX006輝星龍ジークヴルム・デネブ：コスト4以下）
     includeUltimate?: true // 指定時は相手のアルティメットも指定できる（省略時はスピリットだけ）
     ultimateOnly?: true // 指定時は相手のアルティメットしか指定できない（BS27-X06。includeUltimate も立つ）
-    bpBonusOnUltimateTarget?: number // この効果でアルティメットを指定したとき、バトル中 BP+数値（BS39-004）
-    bpBonusOnHighestBpTarget?: number // この効果で最もBPの高い相手のスピリットを指定したとき、バトル中 BP+数値（BSC26-015）
+    bpBonus?: { amount: number; when: "any" | "ultimate" | "highestBp" } // この効果で条件に合う相手を指定したとき、バトル中 BP+amount（SD48-007・P19-05・BS39-004・BSC26-015）
     mandatory?: true // 指定できる相手のスピリットがいる間は、指定せずにアタックできない（mandatoryDirectAttackTargetIds を参照。X13-13）
     noExhaust?: true
     ignoresArmor?: true // S5：「装甲」を含む効果では防げない
@@ -854,8 +884,7 @@ export function directAttackFilterOf(
     if (constraint.mandatory) filter.mandatory = true
     if (constraint.includeUltimate || constraint.ultimateOnly) filter.includeUltimate = true
     if (constraint.ultimateOnly) filter.ultimateOnly = true
-    if (constraint.bpBonusOnUltimateTarget !== undefined) filter.bpBonusOnUltimateTarget = constraint.bpBonusOnUltimateTarget
-    if (constraint.bpBonusOnHighestBpTarget !== undefined) filter.bpBonusOnHighestBpTarget = constraint.bpBonusOnHighestBpTarget
+    if (constraint.bpBonus !== undefined) filter.bpBonus = constraint.bpBonus
     if (constraint.noExhaust) filter.noExhaust = true
     if (constraint.ignoresArmor) filter.ignoresArmor = true
     return filter

@@ -32,6 +32,7 @@ export type IfCond =
     | { ownImajinHasTwoSpirits: true }
     | { lastTargetsShareBrave: true }
     | { lastMovedSoulCoreToTrash: true }
+    | { lastAllTargetedDiscarded: true } // F49-23（BS49-064 Q7828〜Q7830）：直前の全破棄（handAndTegamoto count:"all"）で対象になったカード（1枚以上）をすべて破棄できた
     | { revealedAddedToHand: true } // 直前の revealOpen でオープンしたカードが手札に加わった（openedBy 経由の回収も含む。BS47【星読】Q7548）
     | { braveBothSlots: TargetFilter }
     | { burstDestroyed: BurstDestroyedCond }
@@ -39,6 +40,7 @@ export type IfCond =
     | { anyOf: IfCond[] }
     | { last: CardPick }
     | { lastAll: CardPick }
+    | { lastMatchesEach: CardPick[] } // F49-24（BS49-067 Q7835）：直前の移動（lastMoved）に、各 CardPick に重複なく1枚ずつ対応させられるカードが含まれる（両方の条件を満たすカードは片方として数える）
     | { lastCombined: true }
     | { lastEmptied: true }
     | { lastPlacedOnSelf: true }
@@ -48,8 +50,8 @@ export type IfCond =
     | { event: { destroyedColor: Color } | { targetBpAtLeast: number } }
     | { ownCardsOnlyColor: { zones: ("field" | "tegamoto" | "trash")[]; color: Color; atLeast: number }; keyword?: "yamiOugiJigoku" | "yamiOugiTengoku" } // 【闇奥義・地獄/天獄】の枝条件（BS47-X05-2）。keyword は効果エントリの keyword で、BS44-053 の条件無視が効く範囲をこの枝だけに限る
     | { ownAllHaveTeam: string }
-    | { ownAllHaveFamily: string }
-    | { ownAllBattlersHaveFamily: string } // F50-17（BS50-063）：自分のスピリット/アルティメットすべてが指定系統を持つ（ネクサスは数えない）
+    | { ownAllHaveFamily: string } // スピリット/ネクサスすべて（アルティメットは見ない）
+    | { ownAllBattlersHaveFamily: string } // スピリット/アルティメットすべて（ネクサスは見ない）
     | { ownFieldSymbolsOnly: SymbolMark[] } // 自分のフィールドに指定マークのシンボルしかない（0個は不成立。BS46-058-2）
     | { ownTeamAtLeast: { team: string; count: number; restedOnly?: true } }
     | { ownFamilyNameKindsAtLeast: { family: string; count: number } }

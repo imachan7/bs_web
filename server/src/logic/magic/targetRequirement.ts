@@ -270,7 +270,7 @@ function anyStateMissing(state: GameState, pid: PlayerId, action: Extract<Effect
     return !found
 }
 
-export function magicTargetMissing(state: GameState, pid: PlayerId, card: CardData, timing: "main" | "flash" | "triggerCounter" | "zeroCounter", paidWithSoulCore?: boolean): boolean {
+export function magicTargetMissing(state: GameState, pid: PlayerId, card: CardData, timing: "main" | "flash" | "triggerCounter" | "zeroCounter" | "paidZeroCounter", paidWithSoulCore?: boolean): boolean {
     const entries = magicEffectsOf(card, state, pid).filter((e) => e.timing === timing)
     if (entries.length === 0) return false
     const prev = state.currentEffectSource

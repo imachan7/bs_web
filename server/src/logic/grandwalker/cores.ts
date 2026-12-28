@@ -20,6 +20,7 @@ import { lastBurstSummonedOf, recordGrandwalkerCores } from "../record"
 import { requestActivationConfirm, requestChoice, targetableSpirits } from "../targeting"
 import { addGrandwalkerCores } from "./oracle"
 import { coreGainAllowance, takeCoreGainAllowance } from "../coreGainCap"
+import { detachBravesOnLeave, flushBraveKeeps } from "../brave"
 
 function destLabelOf(to: GrandwalkerCoreTo, destInst: CardInstance | null): string {
     switch (to) {
@@ -661,11 +662,19 @@ const placeGrandwalkerCoresHandler: ActionHandler<"placeGrandwalkerCores"> = (ct
 }
 
 // 創界神ネクサスが破壊などでフィールドを離れてトラッシュへ置かれる共通処理（docs/design/GRANDWALKER.md 62・69行：通常コアはボイドへ、[ソウルコア]はリザーブへ。Q629・Q22727）
-export function leaveGrandwalkerToTrash(state: GameState, gwOwner: PlayerId, gw: CardInstance, sourceName: string): boolean {
+export function leaveGrandwalkerToTrash(
+    state: GameState,
+    gwOwner: PlayerId,
+    gw: CardInstance,
+    sourceName: string,
+    deferKeeps = false,
+    byOpponent = false,
+): boolean {
     const gwPlayer = state.players[gwOwner]
     const idx = gwPlayer.field.grandwalkers.findIndex((g) => g.instanceId === gw.instanceId)
     if (idx < 0) return false
     gwPlayer.field.grandwalkers.splice(idx, 1)
+    delete gw.tenshin
     const hasSoul = gwPlayer.soulCore?.zone === "instance" && gwPlayer.soulCore.instanceId === gw.instanceId
     const normalCount = normalCoresOn(gwPlayer, gw)
     if (hasSoul) {
@@ -681,6 +690,7 @@ export function leaveGrandwalkerToTrash(state: GameState, gwOwner: PlayerId, gw:
             (hasSoul ? `${normalCount > 0 ? "、" : "（"}[ソウルコア]はリザーブへ` : "") +
             (normalCount > 0 || hasSoul ? "）" : ""),
     )
+    detachBravesOnLeave(state, gwOwner, gw, deferKeeps, "trash", false, undefined, byOpponent)
     return true
 }
 
@@ -741,10 +751,13 @@ const destroyGrandwalkerHandler: ActionHandler<"destroyGrandwalker"> = (ctx, act
     for (const group of groups) {
         for (const m of group.members) {
             if (keptIds.includes(m.instanceId)) continue
-            if (leaveGrandwalkerToTrash(state, group.pid, m, sourceName)) destroyed = true
+            if (leaveGrandwalkerToTrash(state, group.pid, m, sourceName, true, group.pid !== owner)) destroyed = true
         }
     }
-    if (destroyed) refreshLevelAsOverrides(state)
+    if (destroyed) {
+        refreshLevelAsOverrides(state)
+        flushBraveKeeps(state)
+    }
 }
 
 const handlers = {

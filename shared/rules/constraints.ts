@@ -11,14 +11,14 @@ import type { Board } from "../board"
 import { card } from "../cardDb"
 import { attackStepUnavailable } from "./attackStepGate"
 import { isEndStepLocked } from "./endStepLock"
-import { checkAuraCondition, countSpiritsWeighted, effectiveBp } from "./bp"
+import { checkAuraCondition, countAuraCounter, countSpiritsWeighted, effectiveBp } from "./bp"
 import { hostsForWhileCombined } from "./imajin"
 import { braveKindRules } from "./braveKind"
 import { hasFamilyOtherThan, matchesFamilyFilter, spiritHasFamily, spiritHasKeyword } from "./keywordState"
 import { instKind, hostsOf, hasKeyword, instColors, bravesOf, cardHasColor, colorlessWhenAttacking, combinedBraveColorsOk, currentLevel, effectSources, instAllCosts, instEffectsSuppressed, instHasColor, instHasCost, instIsCombined, instIsVanilla, isVirtualSource, battlerOwnerOf, battlers } from "./level"
 import { continuousNegatedFor, effectActiveOnBoard, entryActive, whileEntryHolds } from "./effectStop"
 import { handIgnoresBan, opponentCantUseHandCardsActive } from "./handImmunity"
-import { cardSelfImmuneInZone } from "./cardSelfImmunity"
+import { tegamotoImmuneFor } from "./tegamotoImmunity"
 import { immunityGrantConditionMet } from "./immunityCondition"
 import { rensaIgnoresCondition } from "./rensa"
 import { boardResistanceAgainst, continuousEffectReaches, hasUntargetableConstraint } from "./resistance"
@@ -28,7 +28,7 @@ import { ownFieldSymbolColors } from "../cost"
 import { cardNameContains, instMatchesCostFilter, matchesTarget, resolveSelfRelative } from "./targetFilter"
 import { lifeGuardBounds } from "./lifeGuard"
 import { uTriggerHittingNow } from "./uTrigger"
-export { hasArmorAgainst, hasHeavyArmorAgainst, hasSuperArmorAgainst, hasSuperHeavyArmorAgainst, heavyArmorColorsOf, hasBraveImmuneAgainst } from "./armor"
+export { hasArmorAgainst, hasCostArmorAgainst, hasHeavyArmorAgainst, hasSuperArmorAgainst, hasSuperHeavyArmorAgainst, heavyArmorColorsOf, hasBraveImmuneAgainst } from "./armor"
 
 // ---- 制約・免疫 ----
 
@@ -385,22 +385,25 @@ export function instSingleCoreCantAct(board: Board, ownerPid: PlayerId, inst: Ca
     })
 }
 
-// globalConstraint "effectDrawCap"（BS29-068 翡翠の老木／BS45-XX02 創界神オシリス）：drawingPid が1回の効果の発揮で
-// 引ける上限。side:"opponent" は drawingPid の相手のものだけ、side:"both" は両陣営を見る。
+// globalConstraint "effectDrawCap"（BS29-068 翡翠の老木／BS45-XX02 創界神オシリス／F49-12 BS49-030）：
+// drawingPid が1回の効果の発揮で引ける上限。side:"opponent" は drawingPid の相手のものだけ、side:"both" は両陣営を見る。
+// sourceColors 指定時はドロー発生源がそのいずれかの色を含むときだけ適用する（プレイヤー対象のため装甲では防げない：Q7793）。
 // 複数あれば最も厳しい（小さい）max を返す。無ければ undefined。
 // 派生効果は別枠（#877 の回答③）：派生のドローは別の effectId で数えるので、ここでは上限だけを返す
-export function effectDrawCapFor(board: Board, drawingPid: PlayerId): number | undefined {
+export function effectDrawCapFor(board: Board, drawingPid: PlayerId, sourceColors?: readonly Color[]): number | undefined {
     let cap: number | undefined
     for (const holderPid of ["p1", "p2"] as PlayerId[]) {
         for (const inst of effectSources(board, holderPid)) {
             const level = currentLevel(inst).level
             for (const effect of card(inst.cardId).effects) {
                 if (effect.kind !== "globalConstraint") continue
-                if (effect.constraint.type !== "effectDrawCap") continue
-                if (effect.constraint.side === "opponent" && holderPid === drawingPid) continue
+                const c = effect.constraint
+                if (c.type !== "effectDrawCap") continue
+                if (c.side === "opponent" && holderPid === drawingPid) continue
+                if (c.sourceColors !== undefined && !(sourceColors ?? []).some((col) => c.sourceColors!.includes(col))) continue
                 if (!entryActive(board, holderPid, inst, effect, level)) continue
                 noteCoverage(effect, "globalConstraint")
-                cap = cap === undefined ? effect.constraint.max : Math.min(cap, effect.constraint.max)
+                cap = cap === undefined ? c.max : Math.min(cap, c.max)
             }
         }
     }
@@ -658,6 +661,31 @@ export function refreshTrashCoreReturnBlocked(board: Board, pid: PlayerId): bool
         }
     }
     return false
+}
+
+// F3435-18（BSC35-027）：リフレッシュステップの手順でトラッシュのコアをリザーブに戻せない個数の合計。
+// 発生源ごとに maxPerSource を上限として数え、複数あれば合計する（Q12386）。効果による戻しは止めない（Q12385）
+export function refreshTrashCoreReturnMinusFor(board: Board, pid: PlayerId): number {
+    let total = 0
+    for (const sourcePid of ["p1", "p2"] as PlayerId[]) {
+        for (const source of effectSources(board, sourcePid)) {
+            const level = currentLevel(source).level
+            for (const effect of card(source.cardId).effects) {
+                if (effect.kind !== "globalConstraint" || effect.constraint.type !== "refreshTrashCoreReturnMinus") continue
+                if (!entryActive(board, sourcePid, source, effect, level)) continue
+                if (effect.constraint.side !== "both" && sourcePid === pid) continue
+                if (effect.phase !== undefined && effect.phase !== board.phase) continue
+                if (effect.turn === "own" && board.turnPlayer !== sourcePid) continue
+                if (effect.turn === "opponent" && board.turnPlayer === sourcePid) continue
+                if (effect.condition !== undefined && !checkAuraCondition(board, sourcePid, effect.condition, source, card(source.cardId).type)) continue
+                noteCoverage(effect, "globalConstraint")
+                // Q12382：「スピリット1体につき」の効果では2体数え（spiritCountWeight）を使わないため countingSourceType を渡さない
+                const raw = countAuraCounter(board, sourcePid, effect.constraint.counter, source)
+                total += Math.max(0, Math.min(effect.constraint.maxPerSource, raw))
+            }
+        }
+    }
+    return total
 }
 
 // フィールド全体制約 costCantAct（両陣営）：コストがmaxCost以下（またはcostsに完全一致）のスピリットは
@@ -1327,8 +1355,8 @@ export function timedRecordsOn(
     })
 }
 
-// この個体に期間つき効果で与えられたキーワード（colors＝【装甲】の色）
-export function timedKeywords(board: Board, inst: CardInstance): { keyword: Keyword; colors?: Color[]; count?: number }[] {
+// この個体に期間つき効果で与えられたキーワード（colors＝【装甲】の色、sourceMaxCost＝【PS装甲】【弾幕】の上限コスト）
+export function timedKeywords(board: Board, inst: CardInstance): { keyword: Keyword; colors?: Color[]; sourceMaxCost?: number; count?: number }[] {
     return timedRecordsOn(board, inst, false, (r) => r.content.some((c) => c.type === "keyword"))
         .flatMap((r) => r.content)
         .flatMap((c) => (c.type === "keyword" ? [c] : []))
@@ -1386,17 +1414,6 @@ export function handCardBanned(board: Board, pid: PlayerId, cardId: string): str
             continue
         }
         return "効果により、このカードは使えません"
-    }
-    return null
-}
-
-// 手元のカードを使用できず、効果も発揮されない制約（G45-32・BS45-X03・Q7426）に掛かるか。
-// cardId が渡されたときは、そのカード自身の手元耐性（cardSelfImmunity zones:["tegamoto"]）を尊重する
-export function tegamotoCardsBanned(board: Board, pid: PlayerId, cardId?: string): string | null {
-    for (const { rule, ownerPid } of timedPlayerRulesWithOwner(board, pid)) {
-        if (rule.type !== "cantUseTegamotoCardsForPid") continue
-        if (cardId !== undefined && cardSelfImmuneInZone(board, pid, cardId, "tegamoto", ownerPid)) continue
-        return "効果により、手元のカードは使えません"
     }
     return null
 }
@@ -1463,7 +1480,7 @@ export function timedBattleContents(board: Board): TimedContent[] {
 
 // globalConstraint "battleLockWhileBattling"：holderPid が lock を封じられているか。発生源（合体中のブレイヴはホスト）が
 // 現在のバトルの role である間だけ。見る側は発生源の持ち主の相手（holderPid の相手側の発生源を走査する）
-export function battleLockedByConstraint(board: Board, holderPid: PlayerId, lock: "burst" | "magic" | "flash" | "handCards" | "accel" | "magicOrAccel", cardId?: string, fromHand = false): boolean {
+export function battleLockedByConstraint(board: Board, holderPid: PlayerId, lock: "burst" | "magic" | "flash" | "handCards" | "tegamotoCards" | "handAndTegamoto" | "accel" | "magicOrAccel", cardId?: string, fromHand = false, faceDown = false): boolean {
     if (!board.battle) return false
     const opp: PlayerId = holderPid === "p1" ? "p2" : "p1"
     for (const source of effectSources(board, opp)) {
@@ -1471,9 +1488,16 @@ export function battleLockedByConstraint(board: Board, holderPid: PlayerId, lock
         for (const effect of card(source.cardId).effects) {
             if (effect.kind !== "globalConstraint" || effect.constraint.type !== "battleLockWhileBattling") continue
             const c = effect.constraint
-            if (c.lock !== lock && !(c.lock === "magicOrAccel" && (lock === "magic" || lock === "accel"))) continue
+            const lockMatches =
+                c.lock === lock ||
+                (c.lock === "magicOrAccel" && (lock === "magic" || lock === "accel")) ||
+                (c.lock === "handAndTegamoto" && (lock === "handCards" || lock === "tegamotoCards"))
+            if (!lockMatches) continue
             if (c.fromHandOnly && !fromHand) continue // 手札にあるカードの使用だけを止める（BS39-047-2。手元・トラッシュからは使える）
             if (handIgnoresBan(board, holderPid, fromHand, opp, card(source.cardId).type, cardId)) continue
+            if (lock === "tegamotoCards" || (lock === "handAndTegamoto" && !fromHand)) {
+                if (faceDown ? tegamotoImmuneFor(board, holderPid, opp, { kind: "card", faceDown: true }) : cardId !== undefined && tegamotoImmuneFor(board, holderPid, opp, { kind: "card", cardId, faceDown: false })) continue
+            }
             if (c.colors !== undefined && (cardId === undefined || !card(cardId).colors.some((col) => c.colors!.includes(col)))) continue
             if (c.uTriggerHitting !== undefined) {
                 if (!uTriggerHittingNow(board, opp, c.uTriggerHitting) || !entryActive(board, opp, source, effect, level)) continue

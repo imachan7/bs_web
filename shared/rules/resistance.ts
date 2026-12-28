@@ -15,7 +15,8 @@ import type {
 import { battleBlockerIds } from "../../server/src/type"
 import type { Board } from "../board"
 import { card } from "../cardDb"
-import { activeConstraints, activeConstraintsWithSource, hasArmorAgainst, hasBraveImmuneAgainst, hasGlobalConstraint, hasHeavyArmorAgainst, hasMagicImmunity, hasSuperArmorAgainst, hasSuperHeavyArmorAgainst, timedPlayerRules } from "./constraints"
+import { activeConstraints, activeConstraintsWithSource, hasArmorAgainst, hasBraveImmuneAgainst, hasCostArmorAgainst, hasGlobalConstraint, hasHeavyArmorAgainst, hasMagicImmunity, hasSuperArmorAgainst, hasSuperHeavyArmorAgainst, timedPlayerRules } from "./constraints"
+import { resolveSourceCosts } from "./immunity"
 import { spiritHasFamily } from "./keywordState"
 import { KEYWORDS, cardHasKourin, currentLevel, effectActiveAtLevel, instHasColor, instTeams } from "./level"
 import type { ArmorName, Pierce } from "./pierce"
@@ -67,6 +68,7 @@ export interface EffectAttempt {
     extraSourceTypes?: CardType[]
     sourceInstanceId?: string // 発生源インスタンス。immuneToEffects の exceptSelf／発生源カード名例外が読む。サーバーの resistanceAgainst が currentEffectSource から補う
     sourceCardId?: string // 発生源カードID。発生源が場にいないときもカード名例外を判定するため、サーバーの resistanceAgainst が currentEffectSource から補う
+    sourceCost?: number // 発生源の実効コスト上書き（起動前の先読み判定など。省略時は resolveSourceCosts が盤面/カードから算出）
     sourceColors?: Color[] // 装甲の判定に必要。**渡さないと装甲を判定できない**（不明時は防がない側に倒す）
     burst?: true // バースト効果の解決中（against:"burst"の一時耐性が読む。発生源の種別とは別の軸）。サーバーの resistanceAgainst が currentEffectSource から入れる
     // 「候補を数えているだけで、まだ適用しない」問い合わせ。**候補列挙（pickEnemy* / pickAnySide*）だけが立てる。**
@@ -154,7 +156,7 @@ function boardResistanceAgainstOne(
     if (!pierceUnnamed && target.immuneToOpponentThisTurn && attempt.actorPid !== targetOwnerPid) {
         return { category: "fullImmune", label: "相手の効果を受けない状態" }
     }
-    // against指定の一時免疫（BS17-058：スピリットの効果だけ受けない。BS49-020：スピリット/ネクサスの効果を受けない）
+    // against指定の一時免疫（BS17-058：スピリットの効果だけ受けない。BS49-020：LM18-08・BSC32-018：スピリット/ネクサスの効果を受けない）
     if (
         !pierceUnnamed &&
         attempt.actorPid !== targetOwnerPid &&
@@ -215,6 +217,15 @@ function boardResistanceAgainstOne(
     // 効果を受けない。【装甲】【重装甲】【超装甲】とは別枠のため armorDisabled の影響を受けない
     if (!pierces(attempt.pierce, "superHeavyArmor") && hasSuperHeavyArmorAgainst(board, target, attempt.sourceColors)) {
         return { category: "armor", label: `【${KEYWORDS.superHeavyArmor.label}】` }
+    }
+    // 【PS装甲】【弾幕】（SD52・SD54。Q1213〜Q1218・Q1232〜Q1234）。指定コスト以下の相手の効果すべて（全種別・バースト含む）を受けない。
+    // 【装甲】を無いものとして扱う効果（armorDisabled）では消えない
+    const sourceCosts = resolveSourceCosts(board, attempt.sourceCost, attempt.sourceInstanceId, attempt.sourceCardId)
+    if (!pierces(attempt.pierce, "psArmor") && hasCostArmorAgainst(board, targetOwnerPid, target, "psArmor", sourceCosts)) {
+        return { category: "armor", label: `【${KEYWORDS.psArmor.label}】` }
+    }
+    if (!pierces(attempt.pierce, "danmaku") && hasCostArmorAgainst(board, targetOwnerPid, target, "danmaku", sourceCosts)) {
+        return { category: "armor", label: `【${KEYWORDS.danmaku.label}】` }
     }
     if (!pierces(attempt.pierce, "heavyArmor") && attempt.sourceType !== "ultimate" && hasHeavyArmorAgainst(target, attempt.sourceColors, board)) {
         return { category: "armor", label: `【${KEYWORDS.heavyArmor.label}】` }

@@ -121,6 +121,11 @@ export function matchesPick(
         const granted = board !== undefined && pid !== undefined ? grantedZoneNames(board, pid, id) : []
         if (!needles.some((n) => c.name.includes(n) || granted.includes(n))) return false
     }
+    if (pick.nameNotContains !== undefined) {
+        const needles = Array.isArray(pick.nameNotContains) ? pick.nameNotContains : [pick.nameNotContains]
+        const granted = board !== undefined && pid !== undefined ? grantedZoneNames(board, pid, id) : []
+        if (needles.some((n) => c.name.includes(n) || granted.includes(n))) return false
+    }
     if (pick.team !== undefined && !([] as string[]).concat(pick.team).some((t) => cardHasTeam(c, t))) return false
     if (pick.typeTag !== undefined && !(c.typeTags ?? []).includes(pick.typeTag)) return false
     // costOverride が未指定でも、board/pid が渡されていれば selfCostAs（BS41-CP04-1・SD41-RVX01-1）を全ゾーンで反映する

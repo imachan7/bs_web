@@ -1,5 +1,6 @@
 // 効果解決中のプレイヤー選択（pendingChoice）への応答と、再開スタックの消化
 import { nexusInstances } from "../../../shared/rules/grandwalker"
+import { findCombatant } from "../../../shared/rules/tenshin"
 import { setBattler } from "./battler"
 import { blockDestroyTolls, blockHeavyExhaustTolls, blockSpiritCoreTolls, blockSpiritCoreMoveTolls } from "../../../shared/block"
 import { payBlockSpiritCoreToll, payBlockSpiritCoreTolls } from "./blockSpiritCoreToll"
@@ -17,7 +18,7 @@ import { announceBurstMagicEffect } from "./keywords/burstMagicEffect"
 import { handGainDenial } from "./handGate"
 import { onDeckInsertAt } from "./zones/deckFaceUp"
 import { notifyCardsPutToTrashByEffect } from "./zones/putToTrash"
-import { applyBurstNegate, applyMagicBurstNegateByChoice, negateBurstActivation } from "./burstNegate"
+import { applyBurstDiscardFaceDownChoice, applyBurstNegate, applyMagicBurstNegateByChoice, negateBurstActivation } from "./burstNegate"
 import { activateBurstCard, applyDeclaredBursts, declareBurst } from "./keywords/burst"
 import { setKyoshuUsed } from "./keywords/kyoshu"
 import { continueAttackDeclared, resolveAttackDeclared, resolveAttackTriggers } from "./attackDeclared"
@@ -292,7 +293,7 @@ function resolveChoiceInner(
         const info = pending.actionTaxNegate
         state.pendingChoice = null
         if (option !== undefined) {
-            applyActionTaxNegateChoice(state, info)
+            applyActionTaxNegateChoice(state, info, option)
         } else {
             declineActionTaxNegateChoice(state, info)
         }
@@ -300,9 +301,30 @@ function resolveChoiceInner(
         return finishChoiceResolution(state, pending.pid)
     }
 
-    // 相手のバーストの発動を無効にする確認（BS21-052 異合破壊／BS36-XX01 magicNegate alsoBurst）。断れば本来の発動を再開する
+    // 相手のバーストの発動を無効にする確認（BS21-052 異合破壊／BS36-XX01 magicNegate alsoBurst／BS49-019-2 裏向き手元除外破棄）。断れば本来の発動を再開する
     if (pending.burstNegate) {
         const info = pending.burstNegate
+        if (info.excludeTegamotoFaceDown !== undefined) {
+            if (option !== undefined && !(pending.options ?? []).includes(option)) return "選択できない候補です"
+            if (option === undefined && !pending.optional) return "対象を選択してください"
+            state.pendingChoice = null
+            if (option !== undefined && applyBurstDiscardFaceDownChoice(state, pending.pid, option, info)) {
+                if (state.winner) return null
+                return finishChoiceResolution(state, pending.pid)
+            }
+            if (info.resume.kind === "card") {
+                activateBurstCard(state, info.burstPid, info.cardId, info.resume.origin, info.resume.ignoreCondition, true, info.resume.via, info.resume.targetAll, info.resume.viaSourceType, info.resume.treatOwnLifeAs, info.resume.burstTrackId)
+                if (state.winner) return null
+                return finishChoiceResolution(state, pending.pid)
+            }
+            if (info.resume.kind === "declare") {
+                declareBurst(state, info.resume.record)
+                if (state.winner) return null
+                return finishChoiceResolution(state, pending.pid)
+            }
+            state.pendingChoice = { ...info.resume.original, burstNegateChecked: true }
+            return resolveChoiceInner(state, info.resume.original.pid, undefined, info.resume.option)
+        }
         if (info.magicNegateSourceId !== undefined) {
             if (option !== undefined && !(pending.options ?? []).includes(option)) return "選択できない候補です"
             state.pendingChoice = null
@@ -477,22 +499,22 @@ function resolveChoiceInner(
         const afterSpiritCore = () =>
             payBlockSpiritCoreMoveTolls(state, blockerPid, blockerInstanceId, 0, () => payBlockDestroyTolls(state, blockerPid, blockerInstanceId, 0))
         if (spiritCoreMoveTollIndex !== undefined) {
-            const toll = blockSpiritCoreMoveTolls(state, findBattler(state.players[opponentOf(blockerPid)], state.battle.attackerInstanceId))[spiritCoreMoveTollIndex]
+            const toll = blockSpiritCoreMoveTolls(state, findCombatant(state.players[opponentOf(blockerPid)], state.battle.attackerInstanceId))[spiritCoreMoveTollIndex]
             if (toll) payBlockSpiritCoreMoveToll(state, blockerPid, chosen, toll)
             payBlockSpiritCoreMoveTolls(state, blockerPid, blockerInstanceId, spiritCoreMoveTollIndex + 1, () => payBlockDestroyTolls(state, blockerPid, blockerInstanceId, 0))
         } else if (spiritCoreTollIndex !== undefined) {
-            const toll = blockSpiritCoreTolls(state, opponentOf(blockerPid), findBattler(state.players[opponentOf(blockerPid)], state.battle.attackerInstanceId))[spiritCoreTollIndex]
+            const toll = blockSpiritCoreTolls(state, opponentOf(blockerPid), findCombatant(state.players[opponentOf(blockerPid)], state.battle.attackerInstanceId))[spiritCoreTollIndex]
             if (toll) payBlockSpiritCoreToll(state, blockerPid, chosen, toll)
             payBlockSpiritCoreTolls(state, blockerPid, blockerInstanceId, spiritCoreTollIndex + 1, afterSpiritCore)
         } else if (heavyTollIndex !== undefined) {
-            const rec = blockHeavyExhaustTolls(state, findBattler(state.players[opponentOf(blockerPid)], state.battle.attackerInstanceId))[heavyTollIndex]
+            const rec = blockHeavyExhaustTolls(state, findCombatant(state.players[opponentOf(blockerPid)], state.battle.attackerInstanceId))[heavyTollIndex]
             if (rec) heavyExhaustBlockToll(state, blockerPid, chosen, rec)
             payBlockHeavyExhaustTolls(state, blockerPid, blockerInstanceId, heavyTollIndex + 1, () => payBlockSpiritCoreTolls(state, blockerPid, blockerInstanceId, 0, afterSpiritCore))
         } else if (destroyTollIndex === undefined) {
             exhaustBlockToll(state, blockerPid, chosen)
             payBlockHeavyExhaustTolls(state, blockerPid, blockerInstanceId, 0, () => payBlockSpiritCoreTolls(state, blockerPid, blockerInstanceId, 0, afterSpiritCore))
         } else {
-            const rec = blockDestroyTolls(state, findBattler(state.players[opponentOf(blockerPid)], state.battle.attackerInstanceId))[destroyTollIndex]
+            const rec = blockDestroyTolls(state, findCombatant(state.players[opponentOf(blockerPid)], state.battle.attackerInstanceId))[destroyTollIndex]
             if (rec) destroyBlockToll(state, blockerPid, chosen, rec)
             payBlockDestroyTolls(state, blockerPid, blockerInstanceId, destroyTollIndex + 1)
         }
@@ -549,7 +571,7 @@ function resolveChoiceInner(
         const info = pending.attackEffectsToll
         state.pendingChoice = null
         const battle = state.battle
-        const attacker = findBattler(state.players[info.attackerPid], info.attackerInstanceId)
+        const attacker = findCombatant(state.players[info.attackerPid], info.attackerInstanceId)
         if (battle && attacker) {
             const player = state.players[info.attackerPid]
             if (option === "置く" && player.reserve >= 1) {
@@ -1710,7 +1732,7 @@ function drainResumeStack(state: GameState, pid: PlayerId): string | null {
         if (frame.kind === "attackDeclared") {
             if (frame.burstSetSummon === undefined) {
                 // immediateOn の続き：セット中カードの召喚宣言はまだ聞いていない
-                const attacker = findBattler(state.players[frame.attackerPid], frame.attackerInstanceId)
+                const attacker = findCombatant(state.players[frame.attackerPid], frame.attackerInstanceId)
                 if (attacker && state.battle) continueAttackDeclared(state, frame.attackerPid, attacker, frame.directed, frame.exhausted)
             } else {
                 resolveAttackTriggers(

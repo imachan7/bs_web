@@ -18,15 +18,23 @@ export interface ZeroCounterSubject {
     instanceId: string
     ownerPid: PlayerId
     cardType: "spirit" | "brave"
+    freeByEffect?: boolean // 効果による「コストを支払わずに召喚」（省略時は true。【ゼロカウンター】が反応）
+    paidZero?: boolean // 支払ったコストが0（P19-13 等の paidZeroCounter が反応）
 }
 
-type ZeroEntry = Extract<CardData["effects"][number], { kind: "magic" }> & { timing: "zeroCounter" }
+export type ZeroCounterTiming = "zeroCounter" | "paidZeroCounter"
+type ZeroEntry = Extract<CardData["effects"][number], { kind: "magic" }> & { timing: ZeroCounterTiming }
 type WindowAction = Extract<EffectAction, { type: "zeroCounterWindow" }>
 type PresentAction = Extract<WindowAction, { stage: "present" }>
 type ResolveAction = Extract<WindowAction, { stage: "resolve" }>
 
 export function zeroCounterEntryOf(card: CardData): ZeroEntry | undefined {
-    return card.effects.find((e): e is ZeroEntry => e.kind === "magic" && e.timing === "zeroCounter")
+    return card.effects.find((e): e is ZeroEntry => e.kind === "magic" && (e.timing === "zeroCounter" || e.timing === "paidZeroCounter"))
+}
+
+function subjectMatchesTiming(s: ZeroCounterSubject, timing: ZeroCounterTiming): boolean {
+    if (timing === "zeroCounter") return s.freeByEffect !== false
+    return s.cardType === "spirit" && (s.paidZero === true || s.freeByEffect !== false)
 }
 
 function actionHasEndCurrentStep(action: EffectAction): boolean {
@@ -37,24 +45,25 @@ function actionHasEndCurrentStep(action: EffectAction): boolean {
     return false
 }
 
-function subjectStillOnField(state: GameState, subjects: ZeroCounterSubject[]): boolean {
+function subjectStillOnField(state: GameState, subjects: ZeroCounterSubject[], timing?: ZeroCounterTiming): boolean {
     return subjects.some((s) => {
+        if (timing !== undefined && !subjectMatchesTiming(s, timing)) return false
         const inst = findInstanceAnywhere(state, s.instanceId)
         return inst !== undefined && isOnFieldAnyZone(state.players[s.ownerPid], s.instanceId)
     })
 }
 
 export function zeroCounterCandidateUsable(state: GameState, pid: PlayerId, cardId: string, subjects: ZeroCounterSubject[]): boolean {
-    if (!subjectStillOnField(state, subjects)) return false
-    if (handCardBanned(state, pid, cardId) !== null) return false
     const card = getCard(cardId)
     const entry = zeroCounterEntryOf(card)
     if (entry === undefined) return false
+    if (!subjectStillOnField(state, subjects, entry.timing)) return false
+    if (handCardBanned(state, pid, cardId) !== null) return false
     if (hasMagicRestriction(state, pid, "noFreeCastOpponent")) return false
-    if (magicUseRestriction(state, pid, card, "zeroCounter", undefined, true) !== null) return false
+    if (magicUseRestriction(state, pid, card, entry.timing, undefined, true) !== null) return false
     if (!canPayMagicFreeUseSurcharge(state, pid, card)) return false
     if (actionHasEndCurrentStep(entry.action) && state.phase === "attack" && attackStepEndBlockedByEffect(state, pid)) return false
-    if (magicTargetMissing(state, pid, card, "zeroCounter")) return false
+    if (magicTargetMissing(state, pid, card, entry.timing)) return false
     return true
 }
 
@@ -91,7 +100,15 @@ function uniqueCandidates(cardIds: string[]): string[] {
 }
 
 function optionLabel(cardId: string): string {
-    return `【ゼロカウンター】${getCard(cardId).name}を使用する`
+    const card = getCard(cardId)
+    const entry = zeroCounterEntryOf(card)
+    return entry?.timing === "zeroCounter" ? `【ゼロカウンター】${card.name}を使用する` : `${card.name}を使用する`
+}
+
+function windowGroupLabel(cardIds: string[]): string {
+    return cardIds.length > 0 && cardIds.every((id) => zeroCounterEntryOf(getCard(id))?.timing === "zeroCounter")
+        ? "【ゼロカウンター】"
+        : "手札のマジック"
 }
 
 function askPresent(
@@ -102,10 +119,11 @@ function askPresent(
     stage: "present" | "addMore",
 ): void {
     const unique = uniqueCandidates(candidates)
+    const heading = windowGroupLabel(unique)
     suspend(state, {
         pid: action.responderPid,
         kind: "option",
-        prompt: stage === "present" ? "【ゼロカウンター】を使用しますか？" : "【ゼロカウンター】を追加で同時に提示しますか？",
+        prompt: stage === "present" ? `${heading}を使用しますか？` : `${heading}を追加で同時に提示しますか？`,
         candidates: [],
         options: unique.map(optionLabel),
         optionCards: unique.map((cardId) => ({ cardId, zone: "hand" as const })),
@@ -129,7 +147,7 @@ function askPresent(
 function askOrderOrResolve(state: GameState, action: PresentAction, presented: string[]): void {
     if (presented.length === 0) return
     const names = presented.map((id) => getCard(id).name)
-    log(state, `${state.players[action.responderPid].name}は手札の【ゼロカウンター】を提示した：${names.join("、")}`)
+    log(state, `${state.players[action.responderPid].name}は手札の${windowGroupLabel(presented)}を提示した：${names.join("、")}`)
     if (new Set(presented).size >= 2) {
         askNextOrder(state, action, [], presented)
         return
@@ -142,7 +160,7 @@ function askNextOrder(state: GameState, action: PresentAction, ordered: string[]
     suspend(state, {
         pid: state.turnPlayer,
         kind: "option",
-        prompt: `【ゼロカウンター】の解決順を選んでください（${ordered.length + 1}番目）`,
+        prompt: `${windowGroupLabel([...ordered, ...remaining])}の解決順を選んでください（${ordered.length + 1}番目）`,
         candidates: [],
         options: unique.map((id) => getCard(id).name),
         optionCards: unique.map((cardId) => ({ cardId, zone: "reveal" as const })),
@@ -253,13 +271,14 @@ function resolvePresented(state: GameState, action: ResolveAction): void {
             continue
         }
         noteCoverage(entry, "magic")
-        log(state, `${state.players[action.responderPid].name}は【ゼロカウンター】${card.name}を使用した。（コスト0）`)
+        const prefix = entry.timing === "zeroCounter" ? "【ゼロカウンター】" : ""
+        log(state, `${state.players[action.responderPid].name}は${prefix}${card.name}を使用した。（コスト0）`)
         const continuation: ResolveAction = { ...action, presented }
         const surcharge = payMagicFreeUseSurcharge(
             state,
             action.responderPid,
             card,
-            { type: "useMagicCard", cardId, timing: "zeroCounter", paidCost: false, fromHand: true },
+            { type: "useMagicCard", cardId, timing: entry.timing, paidCost: false, fromHand: true },
             { magicReturn: { cardId, to: "hand" } },
         )
         if (surcharge === "cannot") {
@@ -274,7 +293,7 @@ function resolvePresented(state: GameState, action: ResolveAction): void {
             }
             return
         }
-        useMagicByEffect(state, action.responderPid, cardId, "zeroCounter", false, undefined, false, undefined, undefined, true)
+        useMagicByEffect(state, action.responderPid, cardId, entry.timing, false, undefined, false, undefined, undefined, true)
         if (state.pendingChoice) {
             if (presented.length > 0) {
                 pushResumeFrames(state, [

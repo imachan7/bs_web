@@ -213,7 +213,7 @@ export interface PendingChoice {
         // （doResolveChoice が resolveMagicEffects を呼び直す）。BS02鏡の回廊Lv2／今後の【氷壁】
         casterPid: PlayerId // マジックの使用者
         cardId: string
-        timing: "main" | "flash" | "triggerCounter" | "zeroCounter"
+        timing: "main" | "flash" | "triggerCounter" | "zeroCounter" | "paidZeroCounter"
         targetInstanceId: string | undefined
         eventTargetInstanceId?: string // 【トリガーカウンター】の出来事の主語（timedEffect target:"event" 用）。確認を挟んでも失わないよう再開側へ運ぶ
         // 無効化する側。場＝コストの支払い元の個体、手札＝割り込み【アクセル】（BS37-X03。確認後に手札のこのカードを再検証して使う）
@@ -672,7 +672,7 @@ export interface PendingChoice {
         // 1周目が解決しきってから聞く（『効果発揮後』なので順序が決まっている）
         casterPid: PlayerId
         cardId: string
-        timing: "main" | "flash" | "triggerCounter" | "zeroCounter"
+        timing: "main" | "flash" | "triggerCounter" | "zeroCounter" | "paidZeroCounter"
         targetInstanceId: string | undefined
         eventTargetInstanceId?: string // magicNegate と同じ（【トリガーカウンター】の出来事の主語）
         sourceInstanceId: string // 再発揮を与えている発生源
@@ -684,6 +684,7 @@ export interface PendingChoice {
         magicEntries?: MagicEntryDef[] // 使用決定時点で捕捉した効果エントリの一覧（選んだ側だけ。BS32-X05-1・#1213）
         presentedHand?: PresentedHandCard[] // 派生効果の解決前に提示した手札のカード一覧（Q5582）
         presentedOppSoulCoreHand?: PresentedHandCard[] // 派生効果の解決前に提示した相手側の手札（BS34-X03-1・Q5740）
+        fromHand?: true // 手札から使用したマジックか（F3435-7）
     }
     magicFreeChoice?: {
         // 「マジックをコストを支払わずに使用できる」（kind:"magicFreeGrant"）の使用時確認。
@@ -725,7 +726,7 @@ export interface PendingChoice {
             | {
                   kind: "effectUse"
                   cardId: string
-                  timing: "main" | "flash" | "triggerCounter" | "zeroCounter"
+                  timing: "main" | "flash" | "triggerCounter" | "zeroCounter" | "paidZeroCounter"
                   paidCost: boolean
                   usedVia?: "majutsu" | "mainStepStart"
                   inUse?: true
@@ -774,12 +775,13 @@ export interface PendingChoice {
         effectId: string
     }
     burstNegate?: {
-        // 相手のバーストの発動を無効にするかの待ち（BS21-052 の異合破壊／magicNegate alsoBurst の確認）。action は解決しない。
+        // 相手のバーストの発動を無効にするかの待ち（BS21-052 の異合破壊／magicNegate alsoBurst の確認／BS49-019-2 の裏向き手元除外破棄）。action は解決しない。
         // 断ったときは resume で本来の発動を（確認済みとして）続ける。confirm＝承認された発動確認を burstNegateChecked 付きで再入、
         // card＝activateBurstCard を確認済みで呼び直す
         burstPid: PlayerId
         cardId: string
         magicNegateSourceId?: string // magicNegate(alsoBurst:true) の確認待ちのときだけ発生源 instanceId を持つ（BS36-XX01）
+        excludeTegamotoFaceDown?: { effectId: string; remaining: number; pickedIndices: number[]; origin: BurstOrigin } // F49-9（BS49-019-2）：裏向き手元から除外する枚数選択待ち
         resume: { kind: "confirm"; original: PendingChoice; option: string } | { kind: "card"; origin: BurstOrigin; ignoreCondition: boolean; via?: "kido"; viaSourceType?: CardType; targetAll?: true; treatOwnLifeAs?: number; burstTrackId?: string } | { kind: "declare"; record: DeclaredBurst }
     }
     burstNegateChecked?: true
@@ -814,7 +816,7 @@ export interface PendingChoice {
         stage: "present" | "addMore" | "order"
         responderPid: PlayerId
         actorPid: PlayerId
-        subjects: { instanceId: string; ownerPid: PlayerId; cardType: "spirit" | "brave" }[]
+        subjects: { instanceId: string; ownerPid: PlayerId; cardType: "spirit" | "brave"; freeByEffect?: boolean; paidZero?: boolean }[]
         presented: string[]
         candidates: string[]
         ordered?: string[]
@@ -1021,7 +1023,7 @@ export type ResumeFrame =
     // trashBefore＝発動開始時点の持ち主のトラッシュ（trashReturnOnOwnBurstActivated 用。BSC15-003）。
     // origin は必須（handUse＝手札のバースト効果を発揮する操作で、発動ではない）。trashReturnOnly は
     // 場の『自分のバースト発動後』誘発の選択待ちで後回しにしたトラッシュ戻しだけを行う再開で、thenPay も後始末も無い
-    | { kind: "burstFinish"; stage: "finish" | "settle" | "handFollow" | "notify"; pid: PlayerId; cardId: string; actionType: EffectAction["type"]; origin: BurstFinishOrigin; thenPay?: "main" | "flash"; colorless?: true; toHand?: true; cardOwnerPid?: PlayerId; stayInTrash?: true; via?: "kido"; viaSourceType?: CardType; conditionFailed?: true; drawBaseline?: number; burstEffectId?: string; before: string[]; trashBefore?: string[]; handFollowCards?: string[]; trashReturnOnly?: never }
+    | { kind: "burstFinish"; stage: "finish" | "settle" | "handFollow" | "notify"; pid: PlayerId; cardId: string; actionType: EffectAction["type"]; origin: BurstFinishOrigin; thenPay?: "main" | "flash"; colorless?: true; toHand?: true; cardOwnerPid?: PlayerId; stayInTrash?: true; via?: "kido"; viaSourceType?: CardType; conditionFailed?: true; drawBaseline?: number; burstEffectId?: string; settleEffectId?: string; presentedHand?: PresentedHandCard[]; before: string[]; trashBefore?: string[]; handFollowCards?: string[]; trashReturnOnly?: never }
     | { kind: "burstFinish"; stage: "notify"; pid: PlayerId; cardId: string; actionType: EffectAction["type"]; before: string[]; trashBefore: string[]; trashReturnOnly: true }
     | {
           // 戻す待機のカードを移した後の通知（バーストとしてセットした）の続き。移動はすでに済んでいる

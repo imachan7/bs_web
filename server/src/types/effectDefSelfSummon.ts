@@ -46,12 +46,14 @@ export type EffectDefSelfSummon =
           cause: { destroyed: "any" | "opponent" | "opponentEffect"; vanished: "none" | "opponent" | "opponentEffect" } // 破壊・消滅それぞれの対象範囲（省略不可。opponentEffect＝相手の効果のみ・バトルのBP比べは含まない）
           zones: ("hand" | "trash" | "tegamoto")[] // 誘発するゾーン（必須。省略で手札にしない）
           filter?: TargetFilter // 破壊/消滅された自分のスピリットの絞り込み（色・コスト）
-          alsoOnReturnByOpponent?: true // 相手の効果で手札かデッキに戻るときも同じ filter で誘発する（BS37-047-1。Q6023）
+          alsoOnReturnByOpponent?: "handOrDeck" | "leave" // 相手の効果で戻るときも同じ filter で誘発する。handOrDeck＝手札・デッキだけ（BS37-047-1・Q6023）、leave＝手札・手元・デッキ・除外（F3435-24・BSC35-XXA01・Q12447）
           byOpponentSpirit?: true // 相手のスピリットの効果または相手のスピリットとのBP比べで破壊されたときだけ（Q11868）
           then?: EffectAction // 召喚に成功したときに続けて解決する効果
           reviveDestroyedIfName?: { name: string; rested: boolean } // 召喚に成功したあと、破壊待機中の元スピリットが指定名（完全一致）ならフィールドに残す（BSC26 F4・BSC26-026）
           reviveAllDestroyedOwn?: { rested: boolean; optional: boolean } // 召喚に成功したあと、破壊待機中の自分のスピリットすべてを rested 状態でフィールドに残す（optional:true なら任意確認。CB01 FC1-4c・CB01-038-2）
           reviveOneDestroyedOwn?: { filter: ResolvedTargetFilter } // 召喚に成功したあと、破壊待機中の自分のスピリットで filter に合う1体を持ち主が選んで同じ状態（疲労／回復そのまま）でフィールドに残す（BS49-038-1）。同時破壊で複数いれば持ち主が1体選ぶ
+          returnOneLeavingOwnToHand?: { filter: ResolvedTargetFilter } // 召喚に成功したあと、フィールドを離れる待機中（破壊・消滅・戻し）の自分のスピリットで filter に合う1体を持ち主が選んで手札に戻す（F3435-24・BSC35-XXA01・Q12447）。複数いれば持ち主が1体選ぶ
+          oncePerTurnByName?: true // 「この効果はターンに1回しか使えない」（同名カード単位。SD53-004・Q17180）
           uniqueByName?: never
       }
     | {
@@ -486,6 +488,59 @@ export type EffectDefSelfSummon =
           pay: EffectPay
           zones: ("hand" | "trash")[]
           then?: EffectAction // 召喚に成功したときに続けて解決する効果（「そうしたとき、〜」）
+          keywordActivatedFilter?: never
+          attackerFilter?: never
+          returnAttackerAsCost?: never
+          oncePerEvent?: never
+          filter?: never
+          byOpponent?: never
+          alsoOnReturnByOpponent?: never
+          byOpponentSpirit?: never
+          phase?: never
+          turn?: never
+          magicPick?: never
+          reviveDestroyedIfName?: never
+          reviveAllDestroyedOwn?: never
+          reviveOneDestroyedOwn?: never
+          uniqueByName?: never
+      }
+    | {
+          // 「手札にあるこのカードは、自分が◯のマジックカードを、手札から使用/バーストで発動したとき、その効果発揮後、〜召喚できる」（F3435-7・BSC34-018・Q19638）。
+          // 使用側（ownMagicUsed）とバースト発動側（ownBurstActivated）の両方の列で受ける。
+          // useFrom は使用側の元のゾーンを明示する（"hand"＝手札から使用のみ、"any"＝元を問わない）
+          id: string
+          kind: "freeSummonFromHand"
+          levels: null
+          event: "ownMagicUsedOrBurst"
+          pay: EffectPay
+          zones: ("hand" | "trash")[]
+          magicPick: CardPick
+          useFrom: "hand" | "any"
+          then?: EffectAction
+          keywordActivatedFilter?: never
+          attackerFilter?: never
+          returnAttackerAsCost?: never
+          oncePerEvent?: never
+          filter?: never
+          byOpponent?: never
+          alsoOnReturnByOpponent?: never
+          byOpponentSpirit?: never
+          phase?: never
+          turn?: never
+          reviveDestroyedIfName?: never
+          reviveAllDestroyedOwn?: never
+          reviveOneDestroyedOwn?: never
+          uniqueByName?: never
+      }
+    | {
+          // F48-6 ①（BS48-040-1）：相手が追加のターンを行う効果を発揮したとき、手札にあるこのカードを pay で召喚することで、次の追加のターンは行えない
+          id: string
+          kind: "freeSummonFromHand"
+          levels: null
+          event: "opponentExtraTurn"
+          pay: EffectPay
+          zones: ("hand")[]
+          then: { type: "cancelNextExtraTurn" }
           keywordActivatedFilter?: never
           attackerFilter?: never
           returnAttackerAsCost?: never

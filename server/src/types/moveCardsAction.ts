@@ -102,7 +102,8 @@ export type MoveCardsSummonAction = MoveCardsCommon & MoveCardsCount & {
 export type MoveCardsOtherAction = MoveCardsCommon & MoveCardsCount & {
     // from:"tegamoto"／alsoFrom:"tegamoto"＝手元から（「手元かトラッシュにある〜を手札に戻す」BS37-018。#1514）
     // alsoFrom:"fieldMagic"＝フィールドに置かれたマジックも候補に加える（「手札/フィールドにあるマジックカードを破棄」BS48-049）
-    alsoFrom?: "trash" | "tegamoto" | "fieldMagic"
+    // alsoFrom:"tegamotoFaceDown"＝表向き手元の pick 一致カードに加えて、裏向きの手元カードも候補に含めて除外する（BS49-037-3）
+    alsoFrom?: "trash" | "tegamoto" | "fieldMagic" | "tegamotoFaceDown"
     pendingZone?: Runtime<"hand" | "trash" | "fieldMagic" | "tegamoto">
     exact?: true
     minCount?: number // upTo:true と併用して最小枚数を指定する（CB05-054-e1。0枚では払えない upTo）
@@ -141,7 +142,7 @@ export type MoveCardsOtherAction = MoveCardsCommon & MoveCardsCount & {
     }
     | {
         from: "hand"
-        dest: "deckBottom"
+        dest: "deckBottom" | "deckTop"
         random: true
         pay?: never
         keyword?: never

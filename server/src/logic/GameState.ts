@@ -1,5 +1,6 @@
 // GameState / PlayerState の状態生成・更新の土台
 import { nexusInstances } from "../../../shared/rules/grandwalker"
+import { findCombatant } from "../../../shared/rules/tenshin"
 import { takeFromTrash } from "./zones/trash"
 import { deckFaceUpEntries, onDeckRemoveAt, onDeckRemoveTop } from "./zones/deckFaceUp"
 import { recordEffectDraw } from "./effectDrawStreak"
@@ -785,7 +786,8 @@ export function resumeTriggerBatch(
                 action: { type: "noop" },
                 selfInstanceId: null,
             })
-            pushResumeFrames(state, [frame])
+            // 集め直しで足した効果も含めて積む（元の frame だと、足した分が答えたあとに消える）
+            pushResumeFrames(state, [{ ...frame, groups }])
             return
         }
         delete state.triggerOrderPick
@@ -841,10 +843,10 @@ function collectMidBattleDeferred(state: GameState, timing: "atBattleEnd" | "atB
     const attackerPid = state.turnPlayer
     const blockerPid = battle.blockerPid ?? opponentOf(attackerPid)
     const participants: { pid: PlayerId; inst: CardInstance | undefined; role: "attacker" | "blocker" }[] = [
-        { pid: attackerPid, inst: findBattler(state.players[attackerPid], battle.attackerInstanceId), role: "attacker" },
+        { pid: attackerPid, inst: findCombatant(state.players[attackerPid], battle.attackerInstanceId), role: "attacker" },
         ...[battle.blockerInstanceId, battle.coBlockerInstanceId]
             .filter((id): id is string => id !== null && id !== undefined)
-            .map((id) => ({ pid: blockerPid, inst: findBattler(state.players[blockerPid], id), role: "blocker" as const })),
+            .map((id) => ({ pid: blockerPid, inst: findCombatant(state.players[blockerPid], id), role: "blocker" as const })),
     ]
     for (const { pid, inst, role } of participants) {
         if (!inst) continue
@@ -957,6 +959,12 @@ export function clearBattle(state: GameState): void {
         (r) => r.until !== "battle" && r.until !== "beforeBlock" && r.until !== "firstAttackBattle" && !(r.until === "attack" && r.target.kind === "instance" && r.target.instanceId === attackerId),
     )
     revertAttackStepNexusAsSpirit(state, true)
+    // 「このバトルの間」の【転神】もここで印を消す（docs/design/SAGA_BRAVE.md §3）
+    for (const pid of ["p1", "p2"] as PlayerId[]) {
+        for (const gw of state.players[pid].field.grandwalkers) {
+            if (gw.tenshin?.until === "battle") delete gw.tenshin
+        }
+    }
     refreshLevelAsOverrides(state)
     // 「このバトルの間」の貸与（lendSelfThisBattle）はここで切れる。同じターンの2回目のバトルには持ち越さない
     for (const pid of ["p1", "p2"] as PlayerId[]) {
@@ -1044,7 +1052,7 @@ export function draw(state: GameState, pid: PlayerId, count: number, fromDrawSte
     // この発揮でこれまでに引いた枚数（effectId ごと。派生効果は別の effectId なので、別の発揮のドローは混ざらない）
     const drawnBefore = effectId !== undefined ? (state.effectDrawnByUse?.drawnByEffect?.[effectId]?.[pid] ?? 0) : 0
     if (effectId !== undefined) {
-        const cap = effectDrawCapFor(state, pid)
+        const cap = effectDrawCapFor(state, pid, state.currentEffectSource?.colors)
         if (cap !== undefined) {
             if (drawnBefore >= cap) {
                 log(state, `${state.players[pid].name}は、1回の効果の発揮で${cap}枚までしかドローできないため、ドローしなかった。`)
@@ -1393,6 +1401,7 @@ function publicPlayerView(player: PlayerState, burstRevealed: boolean): PlayerVi
         ...(player.onceByNameUsed ? { onceByNameUsed: player.onceByNameUsed } : {}),
         ...(player.onceByNameUsedCount ? { onceByNameUsedCount: player.onceByNameUsedCount } : {}),
         ...(player.usedOncePerGameKeywords ? { usedOncePerGameKeywords: [...player.usedOncePerGameKeywords] } : {}),
+        ...(player.usedOncePerGameNames ? { usedOncePerGameNames: [...player.usedOncePerGameNames] } : {}),
         ...(player.payAssistUsedThisTurn ? { payAssistUsedThisTurn: player.payAssistUsedThisTurn } : {}),
         burstSetThisTurn: player.burstSetThisTurn,
         // ソウルコアの居場所は公開情報（盤上で区別できる形で置かれる）

@@ -1,0 +1,551 @@
+[
+  {
+    "cardId": "BS49-035",
+    "name": "凹騎士クワガダラ",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 5,
+    "reduction": [
+      "green",
+      "green",
+      "green",
+      "god"
+    ],
+    "family": [
+      "殻人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 11000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 13000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3\n自分のカード名：「凸騎士カブドルム」/「凹騎士クワガダラ」が相手の効果でフィールドを離れるとき、ボイドからコア2個ずつをそれらのスピリットに置ける。\nこの効果でコアを置いたスピリットは疲労状態でフィールドに残る。\nLv2･Lv3『このスピリットのアタック時』\nこのターンの間、相手は効果でアタックステップを終了できない。",
+    "effects": [
+      {
+        "id": "BS49-035-e1",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "scope": "ownAll",
+        "pickMany": true,
+        "filter": {
+          "anyOf": [
+            {
+              "nameIs": "凸騎士カブドルム"
+            },
+            {
+              "nameIs": "凹騎士クワガダラ"
+            }
+          ]
+        },
+        "when": {
+          "byOpponentEffect": true
+        },
+        "alsoOnVanishByOpponent": true,
+        "alsoOnReturn": "leave",
+        "optional": true,
+        "alsoVoidCoreToRevived": 2,
+        "revived": {
+          "rested": true
+        }
+      },
+      {
+        "id": "BS49-035-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "timedEffect",
+          "duration": "turn",
+          "side": "own",
+          "content": [
+            {
+              "type": "playerRule",
+              "rule": {
+                "type": "attackStepEndPrevented",
+                "byEffectOf": "opponent"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS49-RV009",
+    "name": "フォースドロー",
+    "type": "magic",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "相手の効果でデッキから破棄/除外されるこのカードは、トラッシュに置かれる/ ゲームから除外される前に、自分のフィールドに置く。\n【タイプ：フィールド】\nフィールドに置かれている間、次の効果を発揮する。\n■お互いのデッキは破棄されない。\nメイン：\n自分はデッキから、手札が4枚になるまでドローする。\nその後、このカードを自分のフィールドに置く。",
+    "typeTags": [
+      "フィールド"
+    ],
+    "effects": [
+      {
+        "id": "BS49-RV009-e1",
+        "kind": "onMilledFromDeck",
+        "levels": null,
+        "by": "opponentEffect",
+        "interceptBeforeTrash": true,
+        "alsoOnExclude": true,
+        "toFieldMagic": true
+      },
+      {
+        "id": "BS49-RV009-e2",
+        "kind": "globalConstraint",
+        "levels": null,
+        "constraint": {
+          "type": "noDeckMill",
+          "side": "both",
+          "by": "any"
+        }
+      },
+      {
+        "id": "BS49-RV009-e3",
+        "kind": "magic",
+        "timing": "main",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "draw",
+              "count": 0,
+              "fillTo": 4
+            },
+            {
+              "type": "placeSelfOnField"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS49-RV010",
+    "name": "ストラングルフォッグ",
+    "type": "magic",
+    "colors": [
+      "purple"
+    ],
+    "cost": 4,
+    "reduction": [
+      "purple",
+      "purple"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "相手の効果でデッキから破棄/除外されるこのカードは、トラッシュに置かれる/ゲームから除外される前に、自分のフィールドに置く。\n【タイプ：フィールド】\nフィールドに置かれている間、次の効果を発揮する。\n■お互いのデッキは破棄されない。\nフラッシュ：\n相手のスピリットのコア1個を相手のリザーブに置く。\nその後、相手のライフ/フィールド/リザーブ/トラッシュのコアの合計個数が、自分より3個以上多いとき、相手のフィールド/リザーブ/トラッシュのコア3個をボイドに置く。\nその後、このカードを自分のフィールドに置く。",
+    "typeTags": [
+      "フィールド"
+    ],
+    "effects": [
+      {
+        "id": "BS49-RV010-e1",
+        "kind": "onMilledFromDeck",
+        "levels": null,
+        "by": "opponentEffect",
+        "interceptBeforeTrash": true,
+        "alsoOnExclude": true,
+        "toFieldMagic": true
+      },
+      {
+        "id": "BS49-RV010-e2",
+        "kind": "globalConstraint",
+        "levels": null,
+        "constraint": {
+          "type": "noDeckMill",
+          "side": "both",
+          "by": "any"
+        }
+      },
+      {
+        "id": "BS49-RV010-e3",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "removeCores",
+              "side": "opponent",
+              "from": [
+                "spirit"
+              ],
+              "to": "reserve",
+              "target": "spread",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": {
+                  "minus": [
+                    {
+                      "plus": [
+                        "opponentCoresTotal",
+                        "opponentLife"
+                      ]
+                    },
+                    {
+                      "plus": [
+                        "ownCoresTotal",
+                        "ownLife"
+                      ]
+                    }
+                  ]
+                },
+                "atLeast": 3
+              },
+              "then": {
+                "type": "removeCores",
+                "side": "opponent",
+                "from": [
+                  "field",
+                  "reserve",
+                  "trash"
+                ],
+                "to": "void",
+                "target": "spread",
+                "count": 3
+              }
+            },
+            {
+              "type": "placeSelfOnField"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS49-RV011",
+    "name": "インセクトオーラ",
+    "type": "magic",
+    "colors": [
+      "green"
+    ],
+    "cost": 3,
+    "reduction": [
+      "green",
+      "green"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "相手の効果でデッキから破棄/除外されるこのカードは、トラッシュに置かれる/ゲームから除外される前に、自分のフィールドに置く。\n【タイプ：フィールド】\nフィールドに置かれている間、次の効果を発揮する。\n■お互いのデッキは破棄されない。\nメイン：\nこのターンの間、系統：「怪虫」/「殻虫」/「殻人」を持つ自分のスピリットがアタックしたとき、ボイドからコア1個を、そのスピリットに置き、そのバトルの間、相手は効果でアタックステップを終了できない。\nその後、このカードを自分のフィールドに置く。",
+    "typeTags": [
+      "フィールド"
+    ],
+    "effects": [
+      {
+        "id": "BS49-RV011-e1",
+        "kind": "onMilledFromDeck",
+        "levels": null,
+        "by": "opponentEffect",
+        "interceptBeforeTrash": true,
+        "alsoOnExclude": true,
+        "toFieldMagic": true
+      },
+      {
+        "id": "BS49-RV011-e2",
+        "kind": "globalConstraint",
+        "levels": null,
+        "constraint": {
+          "type": "noDeckMill",
+          "side": "both",
+          "by": "any"
+        }
+      },
+      {
+        "id": "BS49-RV011-e3",
+        "kind": "magic",
+        "timing": "main",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "lendSelfThisTurn"
+            },
+            {
+              "type": "placeSelfOnField"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS49-RV011-e4",
+        "kind": "effectGrant",
+        "levels": null,
+        "target": "ownAll",
+        "familyFilter": [
+          "怪虫",
+          "殻虫",
+          "殻人"
+        ],
+        "lentOnly": true,
+        "granted": {
+          "trigger": "onAttack",
+          "action": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "placeCores",
+                "from": "void",
+                "to": "spirit",
+                "target": "self",
+                "count": 1
+              },
+              {
+                "type": "timedEffect",
+                "duration": "battle",
+                "side": "own",
+                "content": [
+                  {
+                    "type": "playerRule",
+                    "rule": {
+                      "type": "attackStepEndPrevented",
+                      "byEffectOf": "opponent"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS49-RV012",
+    "name": "メビウスリング",
+    "type": "magic",
+    "colors": [
+      "white"
+    ],
+    "cost": 4,
+    "reduction": [
+      "white",
+      "white"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "相手の効果でデッキから破棄/除外されるこのカードは、トラッシュに置かれる/ ゲームから除外される前に、自分のフィールドに置く。\n【タイプ：フィールド】\n(フィールドにある間、次の効果を発揮する)\n■お互いのデッキは破棄されない。\nフラッシュ：\n相手のスピリット/アルティメット1体を手札に戻す。\nまたは、相手のネクサス1つをデッキの下に戻すことで、ボイドからコア1個を自分のトラッシュに置く。\nその後、このカードを自分のフィールドに置く。",
+    "typeTags": [
+      "フィールド"
+    ],
+    "effects": [
+      {
+        "id": "BS49-RV012-e1",
+        "kind": "onMilledFromDeck",
+        "levels": null,
+        "by": "opponentEffect",
+        "interceptBeforeTrash": true,
+        "alsoOnExclude": true,
+        "toFieldMagic": true
+      },
+      {
+        "id": "BS49-RV012-e2",
+        "kind": "globalConstraint",
+        "levels": null,
+        "constraint": {
+          "type": "noDeckMill",
+          "side": "both",
+          "by": "any"
+        }
+      },
+      {
+        "id": "BS49-RV012-e3",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "chooseActionMode",
+              "modes": [
+                {
+                  "label": "相手のスピリット/アルティメット1体を手札に戻す",
+                  "actions": [
+                    {
+                      "type": "return",
+                      "to": "hand",
+                      "count": 1,
+                      "filter": {
+                        "kinds": [
+                          "spirit",
+                          "ultimate"
+                        ]
+                      }
+                    }
+                  ]
+                },
+                {
+                  "label": "相手のネクサス1つをデッキの下に戻すことで、ボイドからコア1個を自分のトラッシュに置く",
+                  "actions": [
+                    {
+                      "type": "pay",
+                      "cost": {
+                        "type": "return",
+                        "to": "deckBottom",
+                        "nexus": "only",
+                        "count": 1
+                      },
+                      "then": {
+                        "type": "placeCores",
+                        "from": "void",
+                        "to": "trash",
+                        "count": 1
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "placeSelfOnField"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS49-RV013",
+    "name": "レッドボイス",
+    "type": "magic",
+    "colors": [
+      "blue"
+    ],
+    "cost": 3,
+    "reduction": [
+      "blue",
+      "god"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "相手の効果でデッキから破棄/除外されるこのカードは、トラッシュに置かれる/ゲームから除外される前に、自分のフィールドに置く。\n【タイプ：フィールド】\n(フィールドにある間、次の効果すべてを発揮する)\n■お互いのデッキは破棄されない。\n■自分のライフは、ターンごとに、「ブロックされない」相手のスピリット/アルティメットから1しか減らされない。\nフラッシュ：\n「ブロックされない」相手のスピリット/アルティメットすべてを破壊する。\nその後、このカードを自分のフィールドに置く。",
+    "typeTags": [
+      "フィールド"
+    ],
+    "effects": [
+      {
+        "id": "BS49-RV013-e1",
+        "kind": "onMilledFromDeck",
+        "levels": null,
+        "by": "opponentEffect",
+        "interceptBeforeTrash": true,
+        "alsoOnExclude": true,
+        "toFieldMagic": true
+      },
+      {
+        "id": "BS49-RV013-e2",
+        "kind": "globalConstraint",
+        "levels": null,
+        "constraint": {
+          "type": "noDeckMill",
+          "side": "both",
+          "by": "any"
+        }
+      },
+      {
+        "id": "BS49-RV013-e3",
+        "kind": "globalConstraint",
+        "levels": null,
+        "constraint": {
+          "type": "lifeGuard",
+          "side": "own",
+          "byOpponentOnly": true,
+          "per": "turnTotal",
+          "max": 1,
+          "source": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ],
+            "unblockableOnly": true
+          }
+        }
+      },
+      {
+        "id": "BS49-RV013-e4",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "all": true,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ],
+                "unblockableOnly": true
+              }
+            },
+            {
+              "type": "placeSelfOnField"
+            }
+          ]
+        }
+      }
+    ]
+  }
+]

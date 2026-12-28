@@ -38,6 +38,7 @@ import type { GlobalConstraintDef } from "./types/globalConstraint"
 export type { TargetFilter } from "./types/targetFilter"
 export type { KourinMode, KourinOnto, KourinOntoGrant, KourinSoulPrinted, KourinTargetCostAs } from "./types/kourin"
 export { KOURIN_MODE_AS_PRINTED } from "./types/kourin"
+import type { GrandwalkerPick } from "./types/grandwalkerAction"
 export type { GrandwalkerCoreFrom, GrandwalkerCoreShare, GrandwalkerCoreTo, GrandwalkerPick, GrandwalkerSkillDiscount } from "./types/grandwalkerAction"
 export type { EffectPay } from "./types/effectPay"
 
@@ -200,7 +201,7 @@ export type GameEvent =
     | { seq: number; type: "mill"; pid: PlayerId; cardIds: string[] } // デッキを上から破棄した（コストの破棄も含む）。破棄したカードはトラッシュに表向きで置かれる公開情報。画面が枚数を1枚ずつ減らし、カードを並べて見せる
     | { seq: number; type: "lifeDamage"; pid: PlayerId; amount: number } // ライフのコアが減った（このpidが被弾した側）
     // logAt（magic・burst）＝出した時点の state.log の行数。画面の効果の通知が、前の効果の中身をここで切る（2026-11-25）
-    | { seq: number; type: "magic"; pid: PlayerId; cardName: string; cardId?: string; timing?: "main" | "flash" | "triggerCounter" | "zeroCounter"; logAt: number } // マジック使用。画面が使った効果の文面を出す
+    | { seq: number; type: "magic"; pid: PlayerId; cardName: string; cardId?: string; timing?: "main" | "flash" | "triggerCounter" | "zeroCounter" | "paidZeroCounter"; logAt: number } // マジック使用。画面が使った効果の文面を出す
     // 【Uトリガー】で置いた札と判定。pid＝アルティメットの持ち主。cost は置いた札の印刷コスト、ultimateCost は判定に使った今のコスト。
     // guarded＝【トリガーカウンター】でヒットがガードされた（置いた札の判定は変わらないので、同じ内容でもう一度出る）
     | { seq: number; type: "uTrigger"; pid: PlayerId; ultimateName: string; ultimateCost: number; placed: { cardId: string; cost: number; hit: "hit" | "miss" | "guard" }[]; guarded?: true; logAt: number }
@@ -310,8 +311,11 @@ interface CardBase {
 }
 
 // ブレイヴの種類。種類が共通して持つ決まりは shared/rules/braveKind.ts の表に置き、カードの effects には書かない。
-// 系統「異魔神」からは決めない（系統を書き換えられても異魔神のまま。Q29235）
-export type BraveKind = "normal" | "imajin"
+// 系統「異魔神」「神話」「パイロット」からは決めない（系統を書き換えられても種類は変わらない。Q29235・Q29236・Q21648）
+export type BraveKind = "normal" | "imajin" | "saga" | "pilot"
+
+// ブレイヴの合体先の種類（効果の hostKinds に書く。【スピリット合体中】＝spirit、【アルティメット合体中】＝ultimate、【ネクサス合体中】＝grandwalker）
+export type BraveHostKind = "spirit" | "ultimate" | "grandwalker"
 
 // 種類ごとに要る欄を必須にし、書き忘れ・混在を型検査で止める（2026-12-23：枠の有無で種類を推し量っていて、
 // 枠を書き忘れた異魔神3枚が普通のブレイヴとして単体でアタックできた。#1937）
@@ -320,16 +324,31 @@ interface BraveBase {
     braveLevels: LevelDef[] // 合体状態のレベル表。bp は「合体時BP+」の加算値、cores は**合体スピリット上の**コア数で判定する。
     // Lv1 の cores は 0（合体中のブレイヴはコアを持たないため。これで currentLevel が Lv0 に落ちない）
     braveConditionText?: string // 合体条件の原文テキスト（wiki 取り込み由来。UI は braveCondition から生成）
+    nexusBraveConditionText?: string // 創界神ネクサスとの合体条件の原文テキスト（wiki 取り込み由来）
 }
 interface NormalBrave extends BraveBase {
     braveKind: "normal"
     braveCondition: BraveCondition // 合体条件（満たすスピリットにのみ合体できる）
     braveSlots?: never
+    nexusBraveCondition?: never
 }
 interface ImajinBrave extends BraveBase {
     braveKind: "imajin"
     braveSlots: { left: BraveCondition; right: BraveCondition } // 左右の合体条件
     braveCondition?: never
+    nexusBraveCondition?: never
+}
+interface SagaBrave extends BraveBase {
+    braveKind: "saga" // 系統からは推し量らない（Q29236）
+    braveCondition: BraveCondition // スピリット/アルティメットとの合体条件
+    nexusBraveCondition: GrandwalkerPick // 創界神ネクサスとの合体条件。必須（今ある絞り込みの型を使う）
+    braveSlots?: never
+}
+interface PilotBrave extends BraveBase {
+    braveKind: "pilot" // スピリット状態でアタック/ブロックできない（効果ではなく種類の決まり。Q21648・Q21653）
+    braveCondition: BraveCondition // 合体条件（満たすスピリットにのみ合体できる）
+    braveSlots?: never
+    nexusBraveCondition?: never
 }
 interface NotBrave {
     type: Exclude<CardType, "brave">
@@ -338,6 +357,8 @@ interface NotBrave {
     braveCondition?: never
     braveSlots?: never
     braveConditionText?: never
+    nexusBraveCondition?: never
+    nexusBraveConditionText?: never
 }
 
 // ネクサスの種類。種類が共通して持つ決まりは shared/rules/grandwalker.ts の表に置き、カードの effects には書かない
@@ -369,14 +390,22 @@ export interface Oracle {
     // (召喚/煌臨での神託はターンに1回)。このネクサス自身を配置したときの分は数えない（Q622）。無ければ null
     limit: { per: "turn" | "step"; on: ("summonOrKourin" | "deploy")[] } | null
 }
-export type CardData = CardBase & (NormalBrave | ImajinBrave | NotBrave) & (NormalNexus | Grandwalker | NotNexus)
+export type CardData = CardBase & (NormalBrave | ImajinBrave | SagaBrave | PilotBrave | NotBrave) & (NormalNexus | Grandwalker | NotNexus)
 // 創界神ネクサスの効果。【神技】＝"skill"、【神域】＝"domain"、どちらの見出しも付かない効果（「シンボルは赤としても扱う」）＝null
 export type GrandwalkerEffectDef = EffectDef & { ability: "skill" | "domain" | null }
+// 神話ブレイヴの効果。【〜合体中】（whileCombined）では hostKinds を必須にし、
+// hostKinds に "grandwalker" を含むときは ability（"skill" | "domain" | null）も必須にする（SAGA_BRAVE.md §2・§5・§6.1）
+export type SagaBraveEffectDef =
+    | (EffectDef & { whileCombined: WhileCombined; hostKinds: ("spirit" | "ultimate")[] })
+    | (EffectDef & { whileCombined: WhileCombined; hostKinds: BraveHostKind[]; ability: "skill" | "domain" | null })
+    | (EffectDef & { whileCombined?: undefined })
 // カードの JSON に書く形。創界神ネクサスの効果だけ ability が必須（書き忘れると「【神技】発揮後」などに黙って当たらなくなる）。
-// CardData の側に書くと effects が2種類の配列の union になり、effects.find(...) の絞り込みが全カードで効かなくなるので、データの検査だけがこの形で見る
+// 神話ブレイヴの whileCombined 効果だけ hostKinds が必須。
+// CardData の側に書くと effects が複数種類の配列の union になり、effects.find(...) の絞り込みが全カードで効かなくなるので、データの検査だけがこの形で見る
 export type CardDataSource =
-    | Exclude<CardData, { nexusKind: "grandwalker" }>
+    | Exclude<CardData, { nexusKind: "grandwalker" } | { braveKind: "saga" }>
     | (Omit<Extract<CardData, { nexusKind: "grandwalker" }>, "effects"> & { effects: GrandwalkerEffectDef[] })
+    | (Omit<Extract<CardData, { braveKind: "saga" }>, "effects"> & { effects: SagaBraveEffectDef[] })
 
 // ソウルコアの居場所（docs/design/SOULCORE.md）。**コアの数値（reserve/trashCores/inst.cores）には含めない**
 // （案A-outside・2026-10-05 ユーザー確定）。通常のコア操作では絶対に動かず、
@@ -483,7 +512,7 @@ export type TimedRecord = {
         | { kind: "battle" } // このバトルの解決方法（比べるもの・勝敗の逆転）。until は "battle"（「このターンの間」なら "turn"＝以後のバトルすべて）
         | { kind: "braveHost"; braveInstanceId: string } // そのブレイヴがいま合体しているホスト。読むたびに引き直す（分離したら誰にも当たらない）
         | { kind: "nextAttack"; pid: PlayerId; filter: ResolvedTargetFilter } // 次にアタックする指定条件の1体に付与する予約（consumeNextAttackTimedEffects が消費する）
-    until: "game" | "turn" | "battle" | "attack" | "nextRefresh" | "nextOpponentRefreshEnd" | "nextOpponentAttackStep" | "nextOpponentEndStep" | "nextOwnEndStep" | "nextOwnStart" | "nextOpponentStart" | "nextOpponentTurn" | "step" | "firstAttack" | "firstAttackBattle" | "beforeBlock" | "effect" // effect＝一番外側の効果の解決が終わる（選択待ちで止まっていない）ときに消える（resolveAction）。 firstAttackBattle＝このターンの最初のアタックのバトルの間だけ効き、バトル終了かターン終了で消える（BSC22-134-1）。 beforeBlock＝そのアタックのブロック宣言前のフラッシュの間だけ効く（ブロックが宣言されたら効かなくなり、バトル終了で消える）。 step＝いまのステップの終わりで消える（PhaseManager.endStepScoped）。attack＝対象の個体がアタックしたバトルの終了かターン終了の早い方で消える（「ターンに1回」）。nextRefresh＝ターン終了では消えず、対象のプレイヤー（個体なら持ち主）の次のリフレッシュステップで使って消える。nextOpponentRefreshEnd＝ターン終了では消えず、記録を置いた側（ownerPid）の相手の次のリフレッシュステップ終了時に消える（ステップ回復・効果回復の両方を止める。追加のリフレッシュも1回に数える）。nextOpponentAttackStep＝ターン終了では消えず、記録を置いた側（ownerPid）の相手のアタックステップ開始時に消える。nextOpponentEndStep＝ターン終了では消えず、記録を置いた側（ownerPid）の次の相手のエンドステップ終了時に消える（BS45-045）。nextOwnStart＝ターン終了では消えず、記録を置いた側（ownerPid）の次のスタートステップ開始時に消える（BS39-RVX02）。nextOpponentTurn＝記録を置いた側（ownerPid）の次の相手のターンの間だけ効き、その相手のターン終了時に消える（BSC28-032）
+    until: "game" | "turn" | "battle" | "attack" | "nextRefresh" | "nextOpponentRefreshEnd" | "nextOpponentAttackStep" | "nextOpponentEndStep" | "nextOwnEndStep" | "nextOwnStart" | "nextOwnMainStep" | "nextOpponentStart" | "nextOpponentTurn" | "step" | "firstAttack" | "firstAttackBattle" | "beforeBlock" | "effect" // effect＝一番外側の効果の解決が終わる（選択待ちで止まっていない）ときに消える（resolveAction）。 firstAttackBattle＝このターンの最初のアタックのバトルの間だけ効き、バトル終了かターン終了で消える（BSC22-134-1）。 beforeBlock＝そのアタックのブロック宣言前のフラッシュの間だけ効く（ブロックが宣言されたら効かなくなり、バトル終了で消える）。 step＝いまのステップの終わりで消える（PhaseManager.endStepScoped）。attack＝対象の個体がアタックしたバトルの終了かターン終了の早い方で消える（「ターンに1回」）。nextRefresh＝ターン終了では消えず、対象のプレイヤー（個体なら持ち主）の次のリフレッシュステップで使って消える。nextOpponentRefreshEnd＝ターン終了では消えず、記録を置いた側（ownerPid）の相手の次のリフレッシュステップ終了時に消える（ステップ回復・効果回復の両方を止める。追加のリフレッシュも1回に数える）。nextOpponentAttackStep＝ターン終了では消えず、記録を置いた側（ownerPid）の相手のアタックステップ開始時に消える。nextOpponentEndStep＝ターン終了では消えず、記録を置いた側（ownerPid）の次の相手のエンドステップ終了時に消える（BS45-045）。nextOwnStart＝ターン終了では消えず、記録を置いた側（ownerPid）の次のスタートステップ開始時に消える（BS39-RVX02）。nextOwnMainStep＝ターン終了では消えず、記録を置いた側（ownerPid）の次のメインステップ開始時に消える（F48-7・BS48-040）。nextOpponentTurn＝記録を置いた側（ownerPid）の次の相手のターンの間だけ効き、その相手のターン終了時に消える（BSC28-032）
     ownerPid: PlayerId
     sourceInstanceId?: string // 発生源が場を離れたら効かなくなる記録だけが付ける（braveBpBonusZero）。blockCost の記録は、コストの破壊を起こした効果の発生源として持つ（GameEngine.destroyBlockToll が DestroyContext へ渡す）
     sourceCardId?: string // 発生源のカードID（immuneToEffects の発生源カード名例外の判定に使う）
@@ -589,6 +618,7 @@ export interface PlayerView {
     onceByNameUsed?: Record<string, number>
     onceByNameUsedCount?: Record<string, { turn: number; count: number }>
     usedOncePerGameKeywords?: Keyword[] // 公開情報（ゲーム中に1回しか使えないキーワード能力の消費記録）
+    usedOncePerGameNames?: string[] // 公開情報（ゲーム中に1回しか使えない同名能力の消費記録）
     burstSetThisTurn: boolean // 両者に見える公開情報（このターンにセット済みか。クライアントがセットボタンのグレーアウトに使う）
     soulCore: SoulCoreLocation | null // 公開情報のため自分/相手ともに配信する（どのコアが[ソウルコア]かの所在。案B-insideなので数値には既に含まれている。docs/design/SOULCORE.md）
 }

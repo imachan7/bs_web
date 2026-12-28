@@ -31,6 +31,7 @@ import { triggerStopped } from "./triggerSuppression"
 import { grantReaches } from "./lend"
 import { bravesOf, braveBpBonus, instColors, currentLevel, effectActiveAtLevel, effectSources, instAllCosts, instFamilies, instHasColor, instHasCost, instIsCombined, instIsVanilla, instKind, instTeams, isSpiritOnField, isVirtualSource, opponentFieldColorCount, ownAllBattlersHaveFamily, ownAllHaveFamily, ownAllNexusesHaveFamily, ownAllHaveTeam, ownAllSpiritsHaveFamily, ownDistinctTeamSpiritCount, ownFamilyNameKindsAtLeast, ownFieldOnlyColor, ownTeamAtLeast, battlerOwnerOf, spiritCountWeight } from "./level"
 import { countSymbols, handPlusTegamotoSizeOf, tegamotoSizeOf, handSizeOf, instanceSymbolCount, ownCardsOnlyColor, ownFieldOnlySymbolColor, ownSymbolColorCount } from "./symbols"
+import { tegamotoImmuneFor } from "./tegamotoImmunity"
 import { selfHasSoulCore, soulCoreInZone } from "./soulCore"
 import { cardNameContains, cardNameIs, fieldCandidates, instMatchesCostFilter, isCombinedWithSymbollessBrave, matchesTarget } from "./targetFilter"
 import { countTrashCards, matchesPick } from "./cardPick"
@@ -72,8 +73,14 @@ export function countAuraCounter(
     if (counter === "ownHand") return handSizeOf(board.players[sourcePid])
     if (counter === "opponentHand") return handSizeOf(board.players[sourcePid === "p1" ? "p2" : "p1"])
     if (counter === "ownHandPlusTegamoto") return handPlusTegamotoSizeOf(board.players[sourcePid])
-    if (counter === "opponentHandPlusTegamoto") return handPlusTegamotoSizeOf(board.players[sourcePid === "p1" ? "p2" : "p1"])
-    if (counter === "opponentTegamoto") return tegamotoSizeOf(board.players[sourcePid === "p1" ? "p2" : "p1"])
+    if (counter === "opponentHandPlusTegamoto") {
+        const opp: PlayerId = sourcePid === "p1" ? "p2" : "p1"
+        return handSizeOf(board.players[opp]) + (tegamotoImmuneFor(board, opp, sourcePid, { kind: "count" }) ? 0 : tegamotoSizeOf(board.players[opp]))
+    }
+    if (counter === "opponentTegamoto") {
+        const opp: PlayerId = sourcePid === "p1" ? "p2" : "p1"
+        return tegamotoImmuneFor(board, opp, sourcePid, { kind: "count" }) ? 0 : tegamotoSizeOf(board.players[opp])
+    }
     if (typeof counter === "object" && "minus" in counter) {
         const [a, b] = counter.minus
         return countAuraCounter(board, sourcePid, a, targetInst, countingSourceType) - countAuraCounter(board, sourcePid, b, targetInst, countingSourceType)
@@ -468,7 +475,8 @@ export function checkAuraCondition(
         return countNexusesWeighted(board, sourcePid, (n) => instHasColor(n, color), srcType) >= count
     }
     if ("grandwalkers" in condition) {
-        return matchingGrandwalkers(board, sourcePid, condition.grandwalkers).length > 0
+        const host = sourceInst !== undefined && sourceInst.braveCombined === true ? (hostsOf(player, sourceInst)[0] ?? sourceInst) : sourceInst
+        return matchingGrandwalkers(board, sourcePid, condition.grandwalkers, host).length > 0
     }
     if ("ownUltimateAtLeast" in condition) {
         const { ownUltimateAtLeast, color } = condition
@@ -811,10 +819,13 @@ export function effectiveBp(
     const contBpAs = inst.bpAsContinuous !== undefined && (inst.bpAsContinuous.levels === undefined || inst.bpAsContinuous.levels.includes(currentLevel(inst).level)) ? inst.bpAsContinuous.amount : undefined
     const lvBpAs = battleBpAs ?? inst.bpEqualizeContinuous ?? contBpAs
     // currentLevel(...).bp は tempBpBuff/battleBpBuff を加算済みなので、置き換えるときはそれを足し直す
+    // 【転神】中の創界神ネクサスは Lv によらず tenshin.bp を基礎 BP とする（Q1170・Q1179）
     let total =
         lvBpAs !== undefined
             ? lvBpAs + inst.tempBpBuff + (inst.battleBpBuff ?? 0)
-            : currentLevel(inst).bp + (opts?.ignoreBraveBp ? 0 : braveBpBonus(board, board.players[ownerPid], inst))
+            : inst.tenshin !== undefined
+              ? inst.tenshin.bp + inst.tempBpBuff + (inst.battleBpBuff ?? 0) + (opts?.ignoreBraveBp ? 0 : braveBpBonus(board, board.players[ownerPid], inst))
+              : currentLevel(inst).bp + (opts?.ignoreBraveBp ? 0 : braveBpBonus(board, board.players[ownerPid], inst))
     eachBpAura(board, ownerPid, inst, (amount) => {
         total += amount
     }, opts)
@@ -857,7 +868,12 @@ export function timedRuleBp(board: Board, ownerPid: PlayerId, inst: CardInstance
         const t = r.target
         // 1体への一定量は写し（tempBpBuff・battleBpBuff）に入っているので、ここでは「1体につき」の量だけ
         const onInstance = t.kind === "instance" && t.instanceId === inst.instanceId
-        const byRule = t.kind === "rule" && (t.pid === undefined || t.pid === ownerPid) && matchesTarget(board, ownerPid, inst, t.filter, t.selfInstanceId)
+        // スピリット対象の全体ルール BP 増減は【転神】中の創界神ネクサスには当たらない（Q8052）
+        const byRule =
+            t.kind === "rule" &&
+            !board.players[ownerPid].field.grandwalkers.includes(inst) &&
+            (t.pid === undefined || t.pid === ownerPid) &&
+            matchesTarget(board, ownerPid, inst, t.filter, t.selfInstanceId)
         if (!onInstance && !byRule) continue
         if (!whileEntryHolds(board, r)) continue
         for (const x of r.content) {

@@ -24,7 +24,8 @@ import { cardNameContains, fieldCandidates, matchesTarget, type KindsFilter } fr
 import { canBeTargeted, isTrashWaiting, isWaiting } from "./waiting"
 import { bounceDenial } from "./bounceGate"
 import { grantedZoneNames } from "./cardPick"
-import { cardSelfCantReturnOrSwap, cardSelfImmuneInZone } from "./cardSelfImmunity"
+import { cardSelfCantReturnOrSwap } from "./cardSelfImmunity"
+import { tegamotoImmuneFor } from "./tegamotoImmunity"
 
 export const opponentOf = (pid: PlayerId): PlayerId => (pid === "p1" ? "p2" : "p1")
 
@@ -39,13 +40,17 @@ export interface PayJudgeContext {
     burstBlocked?: (burstCardId: string) => boolean // サーバーが渡す「このバーストを発動できないか」（期間つきの禁止・発動の費用も見る）。画面には無く、場の禁止だけを見る
     // 起動 pay で cost により場を離れる個体（return self）。then の回復対象から外す（BS32-027）
     excludedInstanceId?: string
+    // 同じ sequence 内の先頭 timedEffect（target:"self"・duration:"effect"・cost setTo）が変える発生源コスト（SD52-014-2）
+    sourceCostOverride?: number
 }
 
 function withEffectSource(attempt: EffectAttempt, ctx?: PayJudgeContext): EffectAttempt {
     const src = ctx?.effectSource
-    if (!src) return attempt
+    const costOverride = attempt.sourceCost === undefined && ctx?.sourceCostOverride !== undefined ? { sourceCost: ctx.sourceCostOverride } : {}
+    if (!src) return ctx?.sourceCostOverride !== undefined && attempt.sourceCost === undefined ? { ...attempt, ...costOverride } : attempt
     return {
         ...attempt,
+        ...costOverride,
         ...(attempt.burst === undefined && src.burst === true ? { burst: true as const } : {}),
         ...(attempt.sourceInstanceId === undefined && src.instanceId !== undefined ? { sourceInstanceId: src.instanceId } : {}),
         ...(attempt.sourceCardId === undefined && src.cardId !== undefined ? { sourceCardId: src.cardId } : {}),
@@ -481,6 +486,7 @@ export interface DestroyDenialQuery {
     sourceInstanceId?: string
     sourceCardId?: string
     sourceCost?: number
+    pierce?: Pierce
 }
 
 function hasIndestructibleConstraint(board: Board, ownerPid: PlayerId, inst: CardInstance): boolean {
@@ -538,10 +544,11 @@ export function destroyDenial(board: Board, q: DestroyDenialQuery, ctx?: PayJudg
     }
     if (card(q.target.cardId).type !== "nexus" || !nexusKindRules(q.target.cardId).takesNexusEffects) return null
     if (hasGlobalConstraint(board, "nexusIndestructible")) return "破壊耐性"
+    const nexusPierce = q.pierce
     if (
         q.cause === "effect" &&
         (hasNexusEffectImmunity(board, q.actorPid, q.sourceType, q.extraSourceTypes ?? ctx?.effectSource?.extraSourceTypes, ctx?.effectSource?.burst) ||
-            (q.actorPid !== undefined && boardResistanceAgainst(board, q.ownerPid, q.target, { op: "destroy", scope: "area", actorPid: q.actorPid, ...(q.sourceType !== undefined ? { sourceType: q.sourceType } : {}), ...(q.extraSourceTypes !== undefined ? { extraSourceTypes: q.extraSourceTypes } : ctx?.effectSource?.extraSourceTypes !== undefined ? { extraSourceTypes: ctx.effectSource.extraSourceTypes } : {}), ...(ctx?.effectSource?.burst === true ? { burst: true } : {}) }) !== null))
+            (q.actorPid !== undefined && boardResistanceAgainst(board, q.ownerPid, q.target, { op: "destroy", scope: "area", actorPid: q.actorPid, ...(q.sourceType !== undefined ? { sourceType: q.sourceType } : {}), ...(srcCardId !== undefined ? { sourceCardId: srcCardId } : {}), ...(q.sourceColors !== undefined ? { sourceColors: q.sourceColors } : {}), ...(q.extraSourceTypes !== undefined ? { extraSourceTypes: q.extraSourceTypes } : ctx?.effectSource?.extraSourceTypes !== undefined ? { extraSourceTypes: ctx.effectSource.extraSourceTypes } : {}), ...(ctx?.effectSource?.burst === true ? { burst: true } : {}), ...(nexusPierce !== undefined ? { pierce: nexusPierce } : {}) }) !== null))
     ) {
         return "効果を受けない状態"
     }
@@ -596,7 +603,7 @@ export function tegamotoReturnToDeckBottomCandidates(
         const tegamoto = board.players[pid].tegamoto
         for (let index = 0; index < tegamoto.length; index++) {
             const cardId = tegamoto[index]!
-            if (cardSelfImmuneInZone(board, pid, cardId, "tegamoto", owner)) continue
+            if (tegamotoImmuneFor(board, pid, owner, { kind: "card", cardId, faceDown: false })) continue
             if (cardSelfCantReturnOrSwap(cardId, "tegamoto", "deck")) continue
             const c = card(cardId)
             if (filter.nameIs !== undefined) {
@@ -633,6 +640,11 @@ export function returnToDeckTopCandidateCountForPay(
 ): number {
     const opp = opponentOf(owner)
     const filter = (action.filter ?? {}) as unknown as ResolvedTargetFilter
+    if ("nexus" in action && action.nexus === "only") {
+        if (!pierces(action.pierce, null) && hasNexusEffectImmunity(board, owner, srcType, ctx?.effectSource?.extraSourceTypes, ctx?.effectSource?.burst)) return 0
+        const sides: PlayerId[] = "anySide" in action && action.anySide ? [opp, owner] : ["side" in action && action.side === "own" ? owner : opp]
+        return sides.reduce((n, pid) => n + targetableNexuses(board, pid, (nx) => action.filter === undefined || matchesTarget(board, pid, nx, filter, selfInstanceId), ctx).length, 0)
+    }
     const tegamotoCount = action.to === "deckBottom" && action.alsoFrom === "tegamoto" ? tegamotoReturnToDeckBottomCandidates(board, owner, action).length : 0
     if ("side" in action && action.side === "own") return ownSideBounceCandidates(board, owner, selfInstanceId, filter, "deckTop", ctx).length + tegamotoCount
     const matches = (s: CardInstance) => matchesTarget(board, opp, s, filter, selfInstanceId)

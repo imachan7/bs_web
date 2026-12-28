@@ -19,6 +19,7 @@ import { markPays } from "./actions/pay"
 import { wrapWithRepeat } from "./actions/combinedAttackRepeat"
 import { isResolvedKeyword, wrapKeywordResolved } from "./keywords/keywordResolved"
 import { isRepeatableKeyword, wrapKeywordAction } from "./keywords/keywordRepeat"
+import { stampMoveKourinOriginKeyword } from "./keywords/kourinAdd"
 import { bindGrantSourceToAction, type GrantSourceRef } from "./keywords/souha"
 import type {
     CardInstance, EffectAction, EffectDef, GameState, PlayerId,
@@ -67,6 +68,7 @@ import {
     instHasColor,
     instHasCost,
     instHasTriggerEffect,
+    instKind,
     isUntargetableByOpponent, isVirtualSource,
     cardNameContains,
     matchesTarget,
@@ -83,6 +85,7 @@ import {
     printedTrigger,
     sideOf,
     noSummonTriggerByCost,
+    ignoresSummonTriggerByCostOnGrandwalker,
     spiritHasFamily, spiritHasKeyword,
     spiritHasKeywordOrLabel, instHasStaticKeyword,
     effectActiveOn,
@@ -155,7 +158,8 @@ export { resolveMagicEffects, MAGIC_REPEAT_OPTIONS, applyMagicRepeatChoice } fro
 // 【フレンド】【増食】の解決の包み。もう1度（keywordRepeat。§4.2 D）が外側、
 // 解決完了の出来事（ownKeywordResolved。§4.2 F）が内側で、出来事は発揮1回ごとに起こる
 function wrapKeywordResolution(action: EffectAction, keyword: Keyword | undefined, inst: CardInstance): EffectAction {
-    const inner = isResolvedKeyword(keyword) ? wrapKeywordResolved(action, keyword, inst.instanceId) : action
+    const withKw = stampMoveKourinOriginKeyword(action, keyword)
+    const inner = isResolvedKeyword(keyword) ? wrapKeywordResolved(withKw, keyword, inst.instanceId) : withKw
     return isRepeatableKeyword(keyword) ? wrapKeywordAction(inner, keyword, inst) : inner
 }
 
@@ -186,7 +190,7 @@ export function fireSummonTrigger(
     // 『このスピリットの召喚時』効果は発揮されない
     // 『召喚時』が『アタック時』に変更されているスピリットは召喚時効果を持たない扱いで、この封じにも掛からない（Q19757・Q19758）
     const rewrites = headingRewritesOn(state, owner, selfInstance)
-    if (!rewrites.summonToAttack && noSummonTriggerByCost(state, selfInstance, owner)) {
+    if (!rewrites.summonToAttack && !ignoresSummonTriggerByCostOnGrandwalker(state, selfInstance, owner) && noSummonTriggerByCost(state, selfInstance, owner)) {
         log(state, `${getCard(selfInstance.cardId).name}：召喚時効果は発揮されなかった。`)
         return
     }
@@ -206,14 +210,33 @@ export function fireSummonTrigger(
         const gate = checkSummonEffectLifeToll(state, owner, selfInstance, false, resumeAction)
         if (gate !== "proceed") return
     }
+    // F49-11（BS49-024-3）：自身の効果で召喚したスピリットの『召喚時』効果で相手のバーストを発動できない
+    const suppressOppBurst = summonEffectSuppressesOpponentBurst(state, owner, selfInstance)
     // 召喚時効果の中で別のスピリットが召喚されたら積み重ねる。選択待ちで止まったら、handleAction の事後フックが内側から順に閉じる
-    ;(state.summonEffectSources ??= []).push({ pid: owner, instanceId: selfInstance.instanceId, cardId: selfInstance.cardId, level: currentLevel(selfInstance).level, cost: getCard(selfInstance.cardId).cost, colors: instColors(selfInstance) })
+    ;(state.summonEffectSources ??= []).push({ pid: owner, instanceId: selfInstance.instanceId, cardId: selfInstance.cardId, level: currentLevel(selfInstance).level, cost: getCard(selfInstance.cardId).cost, colors: instColors(selfInstance), ...(suppressOppBurst ? { suppressOpponentBurst: true as const } : {}) })
     state.resolvingSummonTriggerPid = owner
-    fireTrigger(state, owner, selfInstance, "onSummon", undefined, undefined, byFushi, undefined, undefined, onlyEffectIds, undefined, takeover, byBurst, undefined, undefined, undefined, undefined, undefined, paidWithSoulCore, undefined, paidOriginalCost, undefined, undefined, paidCost)
+    fireTrigger(state, owner, selfInstance, "onSummon", undefined, undefined, byFushi, undefined, undefined, onlyEffectIds, undefined, takeover, byBurst, undefined, undefined, undefined, undefined, undefined, paidWithSoulCore, undefined, paidOriginalCost, undefined, undefined, paidCost, suppressOppBurst)
     if (!state.pendingChoice) {
         delete state.resolvingSummonTriggerPid
         finishSummonEffect(state)
     }
+}
+
+// F49-11（BS49-024-3）：召喚元スピリットが suppressOpponentBurstOnSummonedBySelf を有効に持っているか
+function summonEffectSuppressesOpponentBurst(state: GameState, owner: PlayerId, summoned: CardInstance): boolean {
+    const srcId = summoned.summonedByEffectSourceId
+    if (srcId === undefined || instKind(summoned) !== "spirit") return false
+    for (const source of effectSources(state, owner)) {
+        if (source.instanceId !== srcId) continue
+        const level = currentLevel(source).level
+        for (const effect of getCard(source.cardId).effects) {
+            if (effect.kind !== "globalConstraint" || effect.constraint.type !== "suppressOpponentBurstOnSummonedBySelf") continue
+            if (!entryActive(state, owner, source, effect, level)) continue
+            noteCoverage(effect, "globalConstraint")
+            return true
+        }
+    }
+    return false
 }
 
 // 召喚された個体に発揮可能な『召喚時』効果があるか（lifeToll の確認を出すべきかの先読み）
@@ -297,6 +320,7 @@ export function fireTrigger(
     asAttackEffect?: boolean, // fireEffect(trigger:"onSummon", asAttackEffect:true)：『アタック時』効果として発揮する（Q6658。召喚時封じに掛からない）
     stackedOnto?: StackedOntoInfo, // onKourin限定：重ねる直前の重ね先の情報（IfCond.stackedOnto を適用直前に真偽へ解決する。BS42-036-2 等）
     paidCost?: boolean, // onSummon：コストを支払って召喚した（BS44-048）
+    suppressOpponentBurst?: boolean, // F49-11（BS49-024-3）：この誘発効果で相手のバーストを発動できない
 ): void {
     // 待機状態のカードは、場を離れることに関係する誘発しか発揮できない（PENDING_STATE.md §3 P4）
     if (!canFireWhileWaiting(selfInstance, event)) return
@@ -509,7 +533,8 @@ export function fireTrigger(
         }
             const actOf = (a: EffectAction): EffectAction => {
                 const stamped = event === "onAttack" ? stampOnAttackMill(a) : a
-                return withSummonEffect(wrapKeywordResolution(withStackedOnto(stamped, stackedOnto), effect.keyword, selfInstance), entry)
+                const wrapped = withSummonEffect(wrapKeywordResolution(withStackedOnto(stamped, stackedOnto), effect.keyword, selfInstance), entry)
+                return suppressOpponentBurst === true ? { type: "suppressOpponentBurst", action: wrapped } : wrapped
             }
             state.resumeEffectDefId = effect.id
             // 「〜できる」（optional）は実対戦では発動可否をプレイヤーに確認する。
@@ -576,7 +601,8 @@ export function fireTrigger(
         }
         const target = effect.eventTarget === "ignore" ? undefined : targetInstanceId
         const stamped = event === "onAttack" ? stampOnAttackMill(effect.action) : effect.action
-        const raw = withSummonEffect(wrapKeywordResolution(withStackedOnto(stamped, stackedOnto), effect.keyword, selfInstance), entry)
+        const innerRaw = withSummonEffect(wrapKeywordResolution(withStackedOnto(stamped, stackedOnto), effect.keyword, selfInstance), entry)
+        const raw = suppressOpponentBurst === true ? { type: "suppressOpponentBurst" as const, action: innerRaw } : innerRaw
         return {
             kind: "action",
             selfInstanceId: selfInstance.instanceId,
@@ -598,7 +624,8 @@ export function fireTrigger(
     // 解決時に受け手個体へ記録し、確認式（断ったら revertTriggered の作法で戻る）にして、不発なら戻す
     const resolveGranted = (g: { action: EffectAction; grantId?: string; mandatoryOnce?: true }): void => withWaitingEvent(state, waitingEventFor(related, selfInstance, state.waitingEvent), () => {
         markOnKourinFired()
-        const gAct = withStackedOnto(event === "onAttack" ? stampOnAttackMill(g.action) : g.action, stackedOnto)
+        const baseAct = withStackedOnto(event === "onAttack" ? stampOnAttackMill(g.action) : g.action, stackedOnto)
+        const gAct: EffectAction = suppressOpponentBurst === true ? { type: "suppressOpponentBurst", action: baseAct } : baseAct
         if (g.grantId === undefined) {
             resolveAction(state, owner, selfInstance, gAct, targetInstanceId, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, paidWithSoulCore, soulCoreAtLeave)
             return
@@ -626,10 +653,11 @@ export function fireTrigger(
     const grantedFrame = (g: { action: EffectAction; grantId?: string; mandatoryOnce?: true }): ResumeFrame => {
         // フレームを作る時点で「ターンに1回」を消費済みにする（entryFrame と同じ作法。run 経由の記録は冪等）
         if (g.grantId !== undefined) markOnceUsed(state, owner, selfInstance, { id: g.grantId }, "triggeredUsedTurn")
+        const baseAct = withStackedOnto(event === "onAttack" ? stampOnAttackMill(g.action) : g.action, stackedOnto)
         return {
             kind: "action",
             selfInstanceId: selfInstance.instanceId,
-            action: withStackedOnto(event === "onAttack" ? stampOnAttackMill(g.action) : g.action, stackedOnto),
+            action: suppressOpponentBurst === true ? { type: "suppressOpponentBurst", action: baseAct } : baseAct,
             actorPid: owner,
             ...frameWaitingEvent(related, selfInstance),
             ...(startedDestroyWaiting ? { requiresPendingDestructionOf: selfInstance.instanceId } : {}),

@@ -41,7 +41,7 @@ const summonSequenceHandler: ActionHandler<"summonSequence"> = (ctx, action) => 
             burst: action.summonBurst === true,
             bySoku: action.bySokuAction === true,
             ...(action.summonGroupId !== undefined ? { groupId: action.summonGroupId } : {}),
-        })
+        }, action.forbidOpponentBurst)
     }
 }
 

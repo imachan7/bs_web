@@ -93,7 +93,7 @@ export function triggeredConditionMet(
         // 天使キュリオ：発生源の持ち主のフィールドに指定色のネクサスがあるときのみ発火
         return referencedNexuses(state.players[owner]).some((n) => instHasColor(n, cond.ownFieldHasColorNexus))
     } else if ("grandwalkers" in cond) {
-        return matchingGrandwalkers(state, owner, cond.grandwalkers).length > 0
+        return matchingGrandwalkers(state, owner, cond.grandwalkers, selfInstance).length > 0
     } else if ("selfNotOwnOracleTarget" in cond) {
         return !isOwnOracleTarget(state, owner, selfInstance)
     } else if ("targetSameLevelAsSelf" in cond) {
@@ -303,8 +303,10 @@ export function triggeredConditionMet(
         // 直近の《継召》で除外したカード（keishoExcludedCardIds）で判定する
         return keishoExcludedTeamAtLeast(state, cond.ownKeishoExcludedTeamAtLeast)
     } else if ("summonedBy" in cond) {
-        // 26系「で召喚していたなら」：発生源自身（src）の召喚経路が一致するときのみ発火
-        return src.summonedBy === cond.summonedBy
+        // 26系「で召喚していたなら」：発生源自身（src）の召喚経路が一致するときのみ発火。
+        // thisTurn:true は召喚されたターン限定（F3435-25・BSC35-XXA01・Q12448）
+        if (src.summonedBy !== cond.summonedBy) return false
+        return cond.thisTurn !== true || src.summonedTurn === state.turn
     } else if ("braveBothSlots" in cond) {
         return braveBothSlotsMet(state, owner, src, cond.braveBothSlots)
     } else if ("combinedWithSymbollessBrave" in cond) {

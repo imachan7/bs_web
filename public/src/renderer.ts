@@ -24,6 +24,7 @@ import { highlightActiveEffectSource, renderPendingChoiceBanner } from "./ui/cho
 import { renderCardPick, renderCardPickWatch } from "./ui/cardPickPanel"
 import { effectiveCost } from "../../shared/cost"
 import { minLevelCores, payAssistCandidates } from "../../shared/rules/activation"
+import { flashSummonOwnCost } from "../../shared/rules/flashSummon"
 import { summonLevelCostBonus, summonMinCores } from "../../shared/rules/summonLevelCost"
 import { extraExcludeDisplayCount, extraExcludeSatisfies } from "../../shared/rules/summonExtraExclude"
 import { canBlock, matchesDirectedAttackFilter as sharedMatchesDirectedAttackFilter } from "../../shared/block"
@@ -353,11 +354,11 @@ function eventBannerText(ev: GameEvent, you: PlayerId): string | null {
 }
 
 // マジックの効果文から、使ったタイミングの部分（「フラッシュ：」以下など）だけを取り出す
-function magicEffectText(cardId: string, timing: "main" | "flash" | "triggerCounter" | "zeroCounter" | undefined): string {
+function magicEffectText(cardId: string, timing: "main" | "flash" | "triggerCounter" | "zeroCounter" | "paidZeroCounter" | undefined): string {
     return displayEffectSection(master(cardId), (text) => {
         if (timing === undefined) return text
-        // 【トリガーカウンター】で発揮するのは「■」の行だけ（フラッシュ効果は発揮しない）
-        if (timing === "triggerCounter" || timing === "zeroCounter") {
+        // 【トリガーカウンター】等で発揮するのは「■」の行だけ（フラッシュ効果は発揮しない）
+        if (timing === "triggerCounter" || timing === "zeroCounter" || timing === "paidZeroCounter") {
             const m = text.match(/■([\s\S]*?)(?=(メイン|フラッシュ)：|$)/)
             return m ? m[1]!.trim() : text
         }
@@ -773,7 +774,7 @@ function processNewEvents(view: GameView): Set<PlayerId> {
                       ? tr`${owner}が ${name} を使用（フラッシュ）`
                       : tr`${owner}が ${name} を使用`,
                 body: ev.cardId !== undefined ? magicEffectText(ev.cardId, ev.timing) : "",
-                icon: ev.timing === "triggerCounter" || ev.timing === "zeroCounter" ? "flash" : ev.timing,
+                icon: ev.timing === "triggerCounter" || ev.timing === "zeroCounter" || ev.timing === "paidZeroCounter" ? "flash" : ev.timing,
                 cardId: ev.cardId,
                 logAt: ev.logAt,
                 phaseOverride: ev.timing === "main" && !view.secondMainStep && !view.extraMainStep ? "main" : undefined,
@@ -1181,19 +1182,20 @@ export function render(view: GameView, ui: UiState): void {
         title.textContent = cardName(card)
         const costEl = document.createElement("div")
         costEl.className = "magic-confirm-cost"
+        const baseTotal = isMagic ? card.cost : (flashSummonOwnCost(view, view.you, card.cardId, costOrigin === "tegamoto" ? "tegamoto" : "hand")?.total ?? card.cost)
         if (usageOptions && usageOptions.length > 0) {
             const single = usageOptions.length === 1 ? usageOptions[0] : undefined
             costEl.textContent = single
                 ? single.cost !== undefined
-                    ? single.cost < card.cost
-                        ? tr`コスト ${single.cost}（軽減後・元 ${card.cost}）`
+                    ? single.cost < baseTotal
+                        ? tr`コスト ${single.cost}（軽減後・元 ${baseTotal}）`
                         : tr`コスト ${single.cost}`
                     : tr`手札破棄`
                 : usageOptions
                       .map((o) => (o.cost !== undefined ? tr`${trMessage(o.label)}（コスト ${o.cost}）` : tr`${trMessage(o.label)}（手札破棄）`))
                       .join(" ／ ")
         } else {
-            costEl.textContent = cost < card.cost ? tr`コスト ${cost}（軽減後・元 ${card.cost}）` : tr`コスト ${cost}`
+            costEl.textContent = cost < baseTotal ? tr`コスト ${cost}（軽減後・元 ${baseTotal}）` : tr`コスト ${cost}`
         }
         head.append(title, costEl)
         choiceOptionsEl.appendChild(head)

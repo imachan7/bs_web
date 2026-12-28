@@ -11,7 +11,7 @@ import { handCardUseTaxDenial } from "../../../shared/rules/handCardTax"
 import { payHandCardUseTax } from "./effectTax"
 import { cardSelfCantReturnOrSwap } from "../../../shared/rules/cardSelfImmunity"
 import { matchesTarget } from "../../../shared/rules/targetFilter"
-import { handCardBanned, trashCardEffectsDisabled, zoneSpiritEffectsDisabled } from "../../../shared/rules"
+import { handCardBanned, tegamotoCardsBanned, trashCardEffectsDisabled, zoneSpiritEffectsDisabled } from "../../../shared/rules"
 import { unknownCondition } from "../../../shared/unknownCondition"
 import type { CardInstance, EffectAction, GameState, PlayerId } from "../type"
 import type { ActionHandler } from "./actions/types"
@@ -19,7 +19,7 @@ import type { CollectedTrigger } from "./blockDeclared"
 import { COST_PAYMENT, heldEffectId, holdDerived } from "./derivedSettle"
 import { fireFieldEventTriggers } from "./fieldEventTriggers"
 import { effectPayLabel, isFreeSummonByNameUsed, resolveHandFreeSummon } from "./handFreeSummon"
-import { getCard, log, opponentOf, suspend } from "./GameState"
+import { getCard, log, opponentOf, pushSameEffectContinuation, suspend } from "./GameState"
 import { moveKourinOriginsTo } from "./keywords/kourin"
 import { refreshLevelAsOverrides } from "./state/continuous"
 import { clearCardSwapTimedEffects } from "./state/timedCardSwap"
@@ -91,6 +91,7 @@ export function ownSpiritSwappedInHandItems(state: GameState, pid: PlayerId, swa
         for (const cardId of cards) {
             if (zoneSpiritEffectsDisabled(state, cardId)) continue
             if (zone === "hand" && handCardBanned(state, pid, cardId) !== null) continue
+            if (zone === "tegamoto" && tegamotoCardsBanned(state, pid, cardId) !== null) continue
             if (zone === "trash" && trashCardEffectsDisabled(state, cardId, pid)) continue
             const effect = getCard(cardId).effects.find((e) => e.kind === "freeSummonFromHand" && e.event === "ownSpiritSwappedIn")
             if (!effect || effect.kind !== "freeSummonFromHand" || effect.event !== "ownSpiritSwappedIn") continue
@@ -216,6 +217,7 @@ export const handSwapWithFieldInternalHandler: ActionHandler<"handSwapWithFieldI
 // （doActivateAbility の resolveAction／再開ハンドラの ctx.resolve）が行う。
 // 中断したときは "asked"、成立しなかったときは null
 export type SwapWithHandResult = { then: EffectAction; sourceCardId: string; inst: CardInstance } | "asked" | null
+export type SwapWithHandResolver = (action: EffectAction, inst: CardInstance, sourceCardId: string) => void
 
 function applySwapWithHand(
     state: GameState,
@@ -230,12 +232,43 @@ function applySwapWithHand(
     const sourceCardId = inst.cardId
     noteCoverage(effect, "swapWithHand")
     player.hand.splice(handIndex, 1)
-    const { oldCardId } = swapCardWithFieldSpirit(state, pid, handCardId, inst, "keep", "hand")
+    const posture = effect.refreshed === true ? "refreshed" : "keep"
+    const { oldCardId } = swapCardWithFieldSpirit(state, pid, handCardId, inst, posture, "hand")
+    const postureText = posture === "refreshed" ? "回復状態で" : ""
     log(
         state,
-        `${player.name}は${getCard(oldCardId).name}を手札の${getCard(handCardId).name}と入れ替え、${getCard(oldCardId).name}を手札に戻した。`,
+        `${player.name}は${getCard(oldCardId).name}を手札の${getCard(handCardId).name}と${postureText}入れ替え、${getCard(oldCardId).name}を手札に戻した。`,
     )
     return effect.then !== undefined ? { then: effect.then, sourceCardId, inst } : null
+}
+
+function runSwapWithHand(
+    state: GameState,
+    pid: PlayerId,
+    inst: CardInstance,
+    effect: SwapWithHandEffect,
+    handIndex: number,
+    resolve: SwapWithHandResolver,
+): SwapWithHandResult {
+    // 【NT-D】の「このとき」効果は入れ替えより先に解決する（Q1246・Q17213・Q17215）
+    if (effect.beforeSwap !== undefined) {
+        const sourceCardId = inst.cardId
+        resolve(effect.beforeSwap, inst, sourceCardId)
+        if (state.pendingChoice) {
+            pushSameEffectContinuation(state, [{
+                kind: "action",
+                actorPid: pid,
+                action: { type: "swapWithHandInternal", instanceId: inst.instanceId, effectId: effect.id, handIndex, beforeDone: true },
+                selfInstanceId: inst.instanceId,
+                sourceCardId,
+                sourceColors: getCard(sourceCardId).colors,
+                sourceType: "spirit",
+            }])
+            return "asked"
+        }
+        if (!state.players[pid].field.spirits.some((s) => s.instanceId === inst.instanceId)) return null
+    }
+    return applySwapWithHand(state, pid, inst, effect, handIndex)
 }
 
 export function doSwapWithHand(
@@ -244,6 +277,7 @@ export function doSwapWithHand(
     inst: CardInstance,
     effect: SwapWithHandEffect,
     handIndices: number[],
+    resolve: SwapWithHandResolver,
 ): SwapWithHandResult {
     if (state.interactiveTargets && handIndices.length >= 2) {
         suspend(state, {
@@ -262,19 +296,30 @@ export function doSwapWithHand(
         })
         return "asked"
     }
-    return applySwapWithHand(state, pid, inst, effect, handIndices[0]!)
+    return runSwapWithHand(state, pid, inst, effect, handIndices[0]!, resolve)
 }
 
 export const swapWithHandInternalHandler: ActionHandler<"swapWithHandInternal"> = (ctx, action) => {
     const { state, owner, chosenCardIndex } = ctx
-    if (chosenCardIndex === undefined) return
+    const handIndex = action.handIndex ?? chosenCardIndex
+    if (handIndex === undefined) return
     const player = state.players[owner]
     const inst = player.field.spirits.find((s) => s.instanceId === action.instanceId)
     if (!inst) return
     // 選択の間に盤面が変わっていたら、共通判定で確かめ直して候補外なら入れ替えない
-    const checked = swapWithHandCheck(state, owner, inst, action.effectId, { resume: true })
-    if (typeof checked === "string" || !checked.handIndices.includes(chosenCardIndex)) return
-    const result = applySwapWithHand(state, owner, inst, checked.effect, chosenCardIndex)
+    // beforeSwap 完了後の再開は、beforeSwap 自身が条件のシンボル2つ以上スピリットを破壊していることがあるので条件は再確認しない
+    const checked = swapWithHandCheck(state, owner, inst, action.effectId, { resume: true, ...(action.beforeDone === true ? { skipCondition: true as const } : {}) })
+    if (typeof checked === "string" || !checked.handIndices.includes(handIndex)) return
+    const result = action.beforeDone === true
+        ? applySwapWithHand(state, owner, inst, checked.effect, handIndex)
+        : runSwapWithHand(state, owner, inst, checked.effect, handIndex, (act, targetInst, sourceCardId) =>
+              ctx.resolve(act, {
+                  self: targetInst,
+                  sourceColors: getCard(sourceCardId).colors,
+                  sourceType: "spirit",
+                  sourceCardId,
+              }),
+          )
     if (result !== null && result !== "asked") {
         ctx.resolve(result.then, {
             self: result.inst,

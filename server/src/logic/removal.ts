@@ -1,7 +1,5 @@
 // スピリット／ネクサスの除去。EffectModules.ts / triggers.ts と相互 import の関係にある（破壊は誘発を発火し、誘発は破壊を呼ぶ）。
 // CommonJS の循環 require で安全に動く（関数宣言はホイストされ、呼び出しは対戦処理中）。EffectModules.ts がここの export を再エクスポートしている
-import { takeNexusOffField } from "./nexusZone"
-import { nexusInstances } from "../../../shared/rules/grandwalker"
 import { forgetBounceSource } from "./bounce"
 import { isReturnWaiting, isTrashWaiting, isVanishWaiting, destroyContextOf, destroyBurstInfoOf } from "../../../shared/rules/waiting"
 import { bounceDenial, bounceRedirectToDeckBottom, reviveOnReturnStay } from "./bounceGate"
@@ -19,14 +17,13 @@ import { summonPayPlan } from "./summonCores"
 import { effectiveCost } from "../../../shared/cost"
 import { summonVoidToll } from "../../../shared/rules/summonToll"
 import { askNextPickMany } from "./revivePickMany"
-import type { BurstDestroyedMember, CardInstance, CardType, Color, EffectAction, EventBurstCheck, PendingChoice, DestroyContext, GameState, PlayerId, ResumeFrame } from "../type"
+import type { BurstDestroyedMember, CardInstance, CardType, Color, EventBurstCheck, PendingChoice, DestroyContext, GameState, PlayerId, ResumeFrame } from "../type"
 import type { WaitingState } from "../types/cardInstance"
 import { currentLevel, draw, findInstanceAnywhere, getCard, log, opponentOf, pushResumeFrames, requestTrashReturn, resolveInOrder, suspend, findBattler } from "./GameState"
 import { soulCoreOnInstance, moveSoulCore, wouldDeplete } from "./soulCore"
 import { instanceHasSoulCore } from "../../../shared/rules/soulCore"
 import { getAllFamilies, resolveAction } from "./EffectModules"
 import { destroyDenial, hasIndestructibleConstraint, matchesDestroyedCoresRedirect } from "./destroyGate"
-
 import { eventBurstsFrame, fireBurstsForCheck, fireEventBursts } from "./keywords/burst"
 import type { CollectedTrigger } from "./blockDeclared"
 import { COST_PAYMENT, hasPendingEffectFrames, heldEffectId, holdDerived } from "./derivedSettle"
@@ -37,6 +34,7 @@ import type { FieldEventExtraItem } from "./fieldEventTriggers"
 import type { KeywordInfo } from "../../../shared/rules"
 import { detachBravesOnLeave, flushBraveKeeps } from "./brave"
 import { destroyedVanishedDestination, placeCardsExcludedByDestroyedVanished } from "./destroyedExcluded"
+import { destroyedBySelfGoesToDeckBottom } from "./destroyedToDeckBottom"
 import { matchesPick } from "./actions/revealAction"
 import { separateBravesOverLimit } from "./braveConditionGate"
 import { settleRuleProcessing } from "./ruleProcessing"
@@ -59,7 +57,6 @@ import { opponentVanishedByOwnEffectHandItems, resolveSoulCoreTrashedHandItems }
 export { tryFreeSummonOnHandDiscard, applyHandFreeSummon, declineHandFreeSummon, tryAttackEndedZoneFreeSummon, ownSummonedHandItems, uTriggerGuardedHandItems, deckMillHandItems, resolveHandFreeSummon, resolveAttackEndedZoneFreeSummonInternal } from "./handFreeSummon"
 import type { BattleWinner } from "./battleOutcomeTriggers"
 import { collectReviveEntries, destroyedCostsOf, destroyedFamiliesOf, fushiCandidates, stayOnFieldRevived } from "./revive"
-import { nexusReviveSource } from "./nexusRevive"
 import {
     activeConstraints,
     auraAmount,
@@ -391,10 +388,11 @@ function enterDestroyWaiting(
             ? rawTrackId
             : undefined
     const byOpponentBurst = state.currentEffectSource?.burst === true && state.currentEffectSource.pid !== ownerPid && context?.bpCompare === undefined
+    const redirectToDeckBottom = cause === "destroy" && destroyedBySelfGoesToDeckBottom(state, ownerPid, inst, destroyerPid, destroyerInstId)
     const waiting: WaitingState =
         cause === "deplete"
             ? { kind: "vanish", event: waitingEventOf(state, inst), ...((state.currentEffectSource !== undefined && state.currentEffectSource.pid !== ownerPid) || context?.vanishedByOpponent === true ? { byOpponent: true as const } : {}), ...(context?.levelAtVanish !== undefined ? { levelAtVanish: context.levelAtVanish } : {}), ...(context?.ownerAction === true ? { ownerAction: true as const } : {}), ...(context?.byAwaken === true ? { byAwaken: true as const } : {}), ...(soulCoreAtLeave ? { soulCoreAtLeave: true as const } : {}), ...(burstTrackId !== undefined ? { burstTrackId } : {}), ...(byOpponentBurst ? { byOpponentBurst: true as const } : {}) }
-            : { kind: "destroy", event: waitingEventOf(state, inst), ...(soulCoreAtLeave ? { soulCoreAtLeave: true as const } : {}), ...(burstTrackId !== undefined ? { burstTrackId } : {}), ...(byOpponentBurst ? { byOpponentBurst: true as const } : {}) }
+            : { kind: "destroy", event: waitingEventOf(state, inst), ...(soulCoreAtLeave ? { soulCoreAtLeave: true as const } : {}), ...(burstTrackId !== undefined ? { burstTrackId } : {}), ...(byOpponentBurst ? { byOpponentBurst: true as const } : {}), ...(redirectToDeckBottom ? { redirectToDeckBottom: true as const } : {}) }
     const leaveCause = leaveCauseOf(state, ownerPid, context)
     if (leaveCause !== undefined) waiting.leaveCause = leaveCause
     inst.waiting = waiting
@@ -611,6 +609,7 @@ function destroyExtraItems(state: GameState, entry: DestroyEntry): FieldEventExt
                 const reviveOpt = effect.reviveDestroyedIfName
                 const reviveAllOpt = effect.reviveAllDestroyedOwn
                 const reviveOneOpt = effect.reviveOneDestroyedOwn
+                const returnOneOpt = effect.returnOneLeavingOwnToHand
                 const revive = cause === "destroy" && reviveOpt !== undefined && cardNameIs(inst, reviveOpt.name)
                 const thenPart =
                     revive
@@ -619,6 +618,8 @@ function destroyExtraItems(state: GameState, entry: DestroyEntry): FieldEventExt
                           ? { then: { type: "reviveOneDestroyedByHandSummonInternal" as const, filter: reviveOneOpt.filter, sourceName: getCard(cardId).name } }
                           : cause === "destroy" && reviveAllOpt !== undefined
                             ? { then: { type: "reviveAllDestroyedByHandSummonInternal" as const, rested: reviveAllOpt.rested, optional: reviveAllOpt.optional, sourceName: getCard(cardId).name } }
+                          : returnOneOpt !== undefined
+                            ? { then: { type: "returnOneLeavingByHandSummonInternal" as const, filter: returnOneOpt.filter, sourceName: getCard(cardId).name, sourceCardId: cardId } }
                           : effect.then !== undefined
                             ? { then: effect.then, ...(killerInstanceId !== undefined ? { thenTargetInstanceId: killerInstanceId } : {}) }
                             : {}
@@ -633,6 +634,8 @@ function destroyExtraItems(state: GameState, entry: DestroyEntry): FieldEventExt
                         cardId,
                         pay: effect.pay,
                         ...(zone !== "hand" ? { zone } : {}),
+                        ...(effect.oncePerTurnByName ? { oncePerTurnByName: true as const } : {}),
+                        summonedBy: cardId,
                         ...thenPart,
                     },
                     selfInstanceId: null,
@@ -1206,21 +1209,22 @@ export function commitPendingDestruction(
     // トークンはトラッシュに置かれずトークン置き場へ戻る＝破壊後バーストも起きない（「破壊時」は発揮済み）
     const token = leavesNothingBehind(inst)
     // トラッシュに置かれない破壊（デッキの下へ行く／手札へ戻る）では破壊後バーストを発動できない（2026-11-14 ユーザー確認。#552／SD34-011 Q24202）
+    const canRedirect = !token && inst.bunshinOf === undefined
+    const destroyOrVanishW = inst.waiting?.kind === "destroy" || inst.waiting?.kind === "vanish" ? inst.waiting : undefined
+    const handRedirectByWaiting = canRedirect ? destroyOrVanishW?.redirectToHand : undefined
     const toDeckBottom =
-        !token &&
-        inst.bunshinOf === undefined &&
-        ((burstInfo !== undefined && burstInfo.bp <= 0 && bp0DestroyedGoesToDeckBottom(state, ownerPid, inst)) || destroyRedirect?.kind === "toDeckBottom")
+        handRedirectByWaiting === undefined && canRedirect &&
+        ((burstInfo !== undefined && burstInfo.bp <= 0 && bp0DestroyedGoesToDeckBottom(state, ownerPid, inst)) ||
+            destroyRedirect?.kind === "toDeckBottom" ||
+            (inst.waiting?.kind === "destroy" && inst.waiting.redirectToDeckBottom === true))
     const handRedirectSource =
-        !token &&
-        !toDeckBottom &&
-        inst.bunshinOf === undefined &&
-        instKind(inst) !== "ultimate" &&
-        (inst.waiting?.kind === "destroy" || inst.waiting?.kind === "vanish") &&
-        inst.waiting.firedOpponentLeaveTrigger === true
+        handRedirectByWaiting === undefined && canRedirect && !toDeckBottom && instKind(inst) !== "ultimate" && destroyOrVanishW?.firedOpponentLeaveTrigger === true
             ? ownOpponentLeaveTriggerGoesToHand(state, ownerPid)
             : undefined
-    const handRedirectDenied = handRedirectSource !== undefined && handGainDenial(state, { pid: ownerPid, from: "field", cause: "effect" }) !== null
-    const toHand = handRedirectSource !== undefined && !handRedirectDenied
+    const handRedirectDenied =
+        (handRedirectByWaiting !== undefined || handRedirectSource !== undefined) &&
+        handGainDenial(state, { pid: ownerPid, from: "field", cause: "effect" }) !== null
+    const toHand = (handRedirectByWaiting !== undefined || handRedirectSource !== undefined) && !handRedirectDenied
     const { excludedSources, toExcluded, braveToExcluded } = destroyedVanishedDestination(state, ownerPid, inst, { token, toDeckBottom, toHand })
     const vanishW = inst.waiting?.kind === "vanish" ? inst.waiting : undefined
     const leaveLevel = vanishW?.levelAtVanish ?? currentLevel(inst).level
@@ -1279,7 +1283,9 @@ export function commitPendingDestruction(
             returnCardsToDeckWithOrder(state, ownerPid, state.currentEffectSource?.pid ?? ownerPid, [inst.cardId, ...kourinOrigins], false)
         } else if (toHand) {
             player.hand.push(inst.cardId, ...kourinOrigins)
-            queueHandGained(state, ownerPid, { causePid: ownerPid, causeType: getCard(handRedirectSource.cardId).type, causeColors: instColors(handRedirectSource) })
+            const causeCardId = handRedirectByWaiting?.sourceCardId ?? handRedirectSource!.cardId
+            const causeColors = handRedirectSource !== undefined ? instColors(handRedirectSource) : getCard(causeCardId).colors
+            queueHandGained(state, ownerPid, { causePid: ownerPid, causeType: getCard(causeCardId).type, causeColors })
             log(state, `${player.name}の${getCard(inst.cardId).name}はトラッシュではなく手札に戻った。`)
         } else if (toExcluded) {
             // 煌臨元カードもホストの行き先に追随して除外され、本来のコストは1枚ずつ見る（Q26196）
@@ -1301,7 +1307,7 @@ export function commitPendingDestruction(
     // 期間つきの destroyedCoresTo（timedEffect）がこのプレイヤーを指している間は、その行き先へ置く（void はどこにも足さない）。
     // destroyedCoresToSelf（BS20-X01）の候補があるときは、コアは候補へ（2体以上なら持ち主が選ぶ）
     // 行き先を変える一時の効果が複数あれば、最後に発揮したものが優先（矛盾する効果は後から発揮した効果が優先。issue #571・公式回答）
-    const redirectEntry = timedRecordsFor(state, ownerPid)
+    const redirectEntry = handRedirectByWaiting !== undefined && toHand ? undefined : timedRecordsFor(state, ownerPid)
         .flatMap((r) =>
             r.content.flatMap((c) => (c.type === "destroyedCoresTo" && matchesDestroyedCoresRedirect(state, inst, isVanish, commitContext, r.sourceInstanceId, c) ? [c] : [])),
         )
@@ -1318,11 +1324,12 @@ export function commitPendingDestruction(
     // 破壊されたコアがトラッシュへ行く間だけ一緒にトラッシュへ、それ以外（ボイド行きを含む）はリザーブへ）
     let soulTrashed = false
     if (soulCoreOnInstance(player, inst.instanceId)) {
-        soulTrashed = moveSoulCore(player, redirect === "trash" || destroyRedirect?.kind === "coresToTrash" || destroyedCoresGoToTrash(state) ? { zone: "trash" } : { zone: "reserve" }, inst)
+        const soulToTrash = !(handRedirectByWaiting !== undefined && toHand) && (redirect === "trash" || destroyRedirect?.kind === "coresToTrash" || destroyedCoresGoToTrash(state))
+        soulTrashed = moveSoulCore(player, soulToTrash ? { zone: "trash" } : { zone: "reserve" }, inst)
     }
     // 破壊によって発揮する部分的ボイド送り（leavingCoresPartial の破壊→ボイド。BSC22-101 古龍の縄張り・BS46-X05 セクメトゥーム）。常時効果より後から発揮して優先する（BS20_PLAN 101行目・2026-11-16）。
     // ソウルコアは上で退避済みなので、ここで動かすのは通常コアのみ。残りは他の効果の行き先、無ければリザーブへ
-    if (inst.waiting?.kind === "destroy" && inst.cores > 0) {
+    if (!(handRedirectByWaiting !== undefined && toHand) && inst.waiting?.kind === "destroy" && inst.cores > 0) {
         const { perSpirit, perBatch } = leavingCoresPartialCount(state, ownerPid, inst, { kind: "destroyed", byBpZero: commitContext?.byBpZero === true })
         const batchUsed = state.destroyGroup?.partialVoidBatchUsed ?? 0
         const batchAvail = Math.max(0, perBatch - batchUsed)
@@ -1337,7 +1344,14 @@ export function commitPendingDestruction(
             log(state, `破壊された${getCard(inst.cardId).name}のコア${voided}個はボイドに置かれた。`)
         }
     }
-    const baseDest: "reserve" | "trash" | "void" = redirect === "void" ? "void" : redirect === "trash" || destroyRedirect?.kind === "coresToTrash" || destroyedCoresGoToTrash(state) ? "trash" : "reserve"
+    const baseDest: "reserve" | "trash" | "void" =
+        handRedirectByWaiting !== undefined && toHand
+            ? "reserve"
+            : redirect === "void"
+              ? "void"
+              : redirect === "trash" || destroyRedirect?.kind === "coresToTrash" || destroyedCoresGoToTrash(state)
+                ? "trash"
+                : "reserve"
     // F60（BSC24-X03-2）：破壊されたスピリットのLvと同じ数だけ通常コアをボイドへ。ソウルコアは上でリザーブ等へ退避済み
     if (destroyRedirect?.kind === "coresToVoidByLevel" && inst.cores > 0) {
         const voidCores = Math.min(inst.cores, levelAtDestroy)
@@ -1772,54 +1786,6 @@ export function applyDestroyBatchAfter(
     }
 }
 
-// ネクサスを破壊する。破壊耐性（nexusIndestructible）で不発なら false（呼び出し側はカウント・ドロー処理の可否を判定する）。
-// after＝破壊がコミットで確定したときにだけ解決するアクション（「相手のネクサスを破壊したときドローする」等。
-// ネクサス版 reviveOnDestroy で場に残ったときは解決されない）
-export function destroyNexus(
-    state: GameState,
-    ownerPid: PlayerId,
-    instanceId: string,
-    context?: DestroyContext,
-    after?: { actorPid: PlayerId; action: EffectAction },
-): boolean {
-    const player = state.players[ownerPid]
-    const index = nexusInstances(player).findIndex(
-        (n) => n.instanceId === instanceId,
-    )
-    if (index === -1) return false
-    const inst = nexusInstances(player)[index]
-    if (!inst) return false
-    const denial = destroyDenial(state, {
-        ownerPid,
-        target: inst,
-        cause: "effect",
-        ...(context?.sourcePid !== undefined ? { actorPid: context.sourcePid } : {}),
-        ...(context?.sourceType !== undefined ? { sourceType: context.sourceType } : {}),
-        ...(context?.sourceColors !== undefined ? { sourceColors: context.sourceColors } : {}),
-    })
-    if (denial !== null) {
-        log(state, `${player.name}の${getCard(inst.cardId).name}（ネクサス）は破壊されなかった（${denial}）。`)
-        return false
-    }
-    // 破壊待機状態のネクサスは、そこからさらに破壊されない（TIMING_CHART.md §1.5）
-    if (isTrashWaiting(inst)) return false
-    // この間もネクサスの効果（誘発・継続効果）は普通に働く（2026-08-14 ユーザー確認）
-    inst.waiting = { kind: "destroy", event: inst.instanceId, ...(instanceHasSoulCore(state, inst) ? { soulCoreAtLeave: true as const } : {}) } // 控えだけ（ネクサス自身の誘発は fieldEvent 経由で、この印を読む節はまだ無い）
-    log(state, `${player.name}の${getCard(inst.cardId).name}（ネクサス）は破壊された。`)
-    // 直近に破壊されたネクサスを記録する（「その破壊されたネクサス」を参照する効果用）
-    state.lastDestroyedNexus = { pid: ownerPid, cardId: inst.cardId }
-    const effectActorPid = context?.sourceType !== undefined ? context.sourcePid : undefined
-    const effectId = context?.effectId ?? state.currentEffectSource?.effectId
-    if (effectId !== undefined && inst.waiting.kind === "destroy") {
-        // 効果の中：待機に入れるだけ。列と確定は効果の出口（derivedSettle）
-        inst.waiting.effectId = effectId
-        inst.waiting.nexus = { byOpponentEffect: byOpponentEffectOf(context, ownerPid), ...(effectActorPid !== undefined ? { effectActorPid } : {}), ...(after ? { after } : {}), ...(context?.suppressOwnEffects ? { suppressOwnEffects: true as const } : {}) }
-        return true
-    }
-    driveNexusDestruction(state, ownerPid, inst, byOpponentEffectOf(context, ownerPid), after, context?.suppressOwnEffects === true, effectActorPid)
-    return true
-}
-
 // 破壊・消滅待機から離れることが決まった個体が、§5（煌臨元カード召喚）の対象かを組み立てる
 function kourinLeaveItemForTrashWaiting(state: GameState, ownerPid: PlayerId, inst: CardInstance): KourinLeaveItem | undefined {
     if (state.winner || !isTrashWaiting(inst)) return undefined
@@ -1842,7 +1808,7 @@ function kourinLeaveItemForTrashWaiting(state: GameState, ownerPid: PlayerId, in
 }
 
 // 「相手の効果で破壊されたとき」限定のエントリの判定材料。効果による破壊か（sourceType あり）＋発生源が持ち主自身でないか
-function byOpponentEffectOf(context: DestroyContext | undefined, ownerPid: PlayerId): boolean {
+export function byOpponentEffectOf(context: DestroyContext | undefined, ownerPid: PlayerId): boolean {
     return (
         context?.sourceType !== undefined &&
         context.sourcePid !== undefined &&
@@ -1850,132 +1816,8 @@ function byOpponentEffectOf(context: DestroyContext | undefined, ownerPid: Playe
     )
 }
 
-// ネクサスの破壊で誘発するものを items へ集める（効果の出口では他の破壊の列と1本にするため、集める部分だけ分けてある）
-// suppressOwnEffects（F13③）：破壊されたネクサス自身を発生源とする項目と、「フィールドに残す」項目を出さない
-// （スピリット側の suppressOwnEffects の定義と揃える。Q25387）
-export function collectNexusDestructionItems(state: GameState, ownerPid: PlayerId, inst: CardInstance, byOpponentEffect: boolean, items: CollectedTrigger[], suppressOwnEffects = false, effectActorPid?: PlayerId): void {
-    const collectedFrom = items.length
-    const guard = { pendingDestructionOf: inst.instanceId }
-    // 破壊した/された側を問わず両陣営のフィールドから。バウンスはここを通らない
-    const ownInfo = effectActorPid === ownerPid ? { ...guard, byOwnEffect: true as const } : guard
-    const oppPid = opponentOf(ownerPid)
-    const oppInfo = effectActorPid === oppPid ? { ...guard, byOwnEffect: true as const } : guard
-    fireFieldEventTriggers(state, ownerPid, "anyNexusDestroyed", undefined, undefined, undefined, undefined, ownInfo, undefined, undefined, undefined, undefined, items)
-    fireFieldEventTriggers(state, oppPid, "anyNexusDestroyed", undefined, undefined, undefined, undefined, oppInfo, undefined, undefined, undefined, undefined, items)
-    const revive = suppressOwnEffects ? null : nexusReviveSource(state, ownerPid, inst, byOpponentEffect)
-    const extraItems: FieldEventExtraItem[] = [
-        // 破壊されたネクサス自身の『破壊時』（BS43-087『配置/破壊時』）。スピリットと同じく列の先頭グループ
-        ...(!suppressOwnEffects && getCard(inst.cardId).effects.some((e) => e.kind === "triggered" && e.trigger === "onDestroy")
-            ? [{
-                  key: `selfOnDestroy:${inst.instanceId}`,
-                  label: `${state.players[ownerPid].name}の${getCard(inst.cardId).name}（破壊時）`,
-                  action: { type: "resolveOwnDestroyTriggers" as const, instanceId: inst.instanceId, ...(byOpponentEffect ? { byOpponent: true as const } : {}) },
-                  selfInstanceId: inst.instanceId,
-                  actorPid: ownerPid,
-                  requiresPendingDestructionOf: inst.instanceId,
-                  first: true as const,
-              }]
-            : []),
-        ...(revive
-        ? [
-              {
-                  key: `nexusRevive:${revive.source.instanceId}`,
-                  label: `${getCard(revive.source.cardId).name}（フィールドに残す）`,
-                  action: { type: "applyNexusReviveOnDestroy" as const, instanceId: inst.instanceId, byOpponentEffect },
-                  selfInstanceId: inst.instanceId,
-                  actorPid: ownerPid,
-                  requiresPendingDestructionOf: inst.instanceId,
-              },
-          ]
-        : []),
-    ]
-    // 破壊されたネクサス自身は破壊待機状態でまだ場にいるので、そのネクサス自身が持つ形も走査に含まれる。
-    // eventColors を渡さないと fieldEvent.colorFilter が常に外れる
-    fireFieldEventTriggers(state, ownerPid, "ownNexusDestroyed", undefined, instColors(inst), undefined, undefined, { byOpponentEffect, ...guard, eventTargetIds: [inst.instanceId] }, undefined, extraItems, undefined, undefined, items)
-    if (suppressOwnEffects) {
-        // 今回集めた分から、破壊されたネクサス自身を発生源とする項目（frame.levelRecheck が発生源の個体を持つ）を落とす
-        for (let i = items.length - 1; i >= collectedFrom; i--) {
-            const frame = items[i]!.frame
-            if (frame.kind === "action" && frame.levelRecheck?.instanceId === inst.instanceId) items.splice(i, 1)
-        }
-    }
-}
-
-// ネクサスの破壊処理（＞６）。この破壊で誘発するものは**すべて1つの列**に並べ、ターンプレイヤーが1つずつ選んで解決する
-// （スピリットと同じ。2026-11-14 ユーザー確認。#553。docs/design/TIMING_CHART.md §1.5）。
-// 「疲労させて残す」「フィールドに戻す」が先に解決して破壊待機が解除されたら、列の残りは発揮しない
-export function driveNexusDestruction(
-    state: GameState,
-    ownerPid: PlayerId,
-    inst: CardInstance,
-    byOpponentEffect: boolean,
-    after?: { actorPid: PlayerId; action: EffectAction },
-    suppressOwnEffects = false,
-    effectActorPid?: PlayerId,
-): void {
-    const items: CollectedTrigger[] = []
-    collectNexusDestructionItems(state, ownerPid, inst, byOpponentEffect, items, suppressOwnEffects, effectActorPid)
-    resolveInOrder(state, items, {
-        skip: (i) => i.skip?.() === true,
-        resolve: (i) => i.run(),
-        frame: (i) => i.frame,
-        askOrder: { pid: state.turnPlayer, label: (i) => i.label, key: (i) => i.key },
-    })
-    finishNexusDestruction(state, ownerPid, inst, byOpponentEffect, after)
-}
-
-// 列を解決し終えたら確定する。after（破壊した側の「破壊したとき〜」）とバーストは、実際にトラッシュへ置いたときだけ
-// （「残す」も「フィールドに戻す」も破壊待機の解除で、破壊は無かったことになる。2026-11-14 ユーザー確認）
-function finishNexusDestruction(
-    state: GameState,
-    ownerPid: PlayerId,
-    inst: CardInstance,
-    byOpponentEffect: boolean,
-    after?: { actorPid: PlayerId; action: EffectAction },
-): void {
-    if (state.pendingChoice && !state.winner) {
-        // 列（とその項目の続き）の後ろに積む（suspendDestroyCommit と同じ）
-        pushResumeFrames(state, [{ kind: "destroyNexusCommit", pid: ownerPid, instanceId: inst.instanceId, byOpponentEffect, ...(after ? { after } : {}) }])
-        return
-    }
-    const colors = instColors(inst)
-    if (!commitPendingNexusDestruction(state, ownerPid, inst)) return
-    if (after) resolveAction(state, after.actorPid, null, after.action)
-    if (state.winner) return
-    const checks: EventBurstCheck[] = [
-        { pid: ownerPid, event: "anyNexusDestroyed" },
-        { pid: opponentOf(ownerPid), event: "anyNexusDestroyed" },
-        { pid: ownerPid, event: "ownNexusDestroyed", colors, info: { byOpponentEffect } },
-    ]
-    if (state.pendingChoice) pushResumeFrames(state, [eventBurstsFrame(state, checks)])
-    else fireEventBursts(state, checks)
-}
-
-export function resumeDestroyNexusCommit(
-    state: GameState,
-    frame: Extract<ResumeFrame, { kind: "destroyNexusCommit" }>,
-): void {
-    const inst = nexusInstances(state.players[frame.pid]).find((n) => n.instanceId === frame.instanceId)
-    if (!inst || !isTrashWaiting(inst)) return
-    finishNexusDestruction(state, frame.pid, inst, frame.byOpponentEffect, frame.after)
-}
-
-export function commitPendingNexusDestruction(
-    state: GameState,
-    ownerPid: PlayerId,
-    inst: CardInstance,
-): boolean {
-    // 戻り値＝実際にトラッシュへ置いたか（reviveOnDestroy で待機が解除済みのときは false）
-    if (!isTrashWaiting(inst)) return false
-    const player = state.players[ownerPid]
-    const left = takeNexusOffField(state, ownerPid, inst.instanceId)
-    delete inst.waiting
-    if (left === undefined) return false
-    player.trashCards.push(inst.cardId)
-    return true
-}
-
 // ネクサスの消滅と維持コア割れ検査は nexusVanish.ts に切り出した（再エクスポートで既存の参照を保つ）
+export { collectNexusDestructionItems, commitPendingNexusDestruction, destroyNexus, driveNexusDestruction, resumeDestroyNexusCommit } from "./nexusDestruction"
 export { vanishNexus, checkNexusDeplete } from "./nexusVanish"
 export { returnNexusToHand, returnNexusToDeckBottom, returnNexusToDeckTop } from "./nexusReturn"
 
