@@ -150,6 +150,12 @@ export function normalReserveOf(player: PlayerState): number {
     return player.reserve - (soulCoreInReserve(player) ? 1 : 0)
 }
 
+// リザーブから置くコア（remaining 個）が通常コアだけでは足りず、[ソウルコア]も置くことになるか。
+// 指定が無くても置いたと記録しないと、リザーブ0個のまま所在だけ「リザーブ」に残り、次に[ソウルコア]を動かしたとき -1 になる
+export function reserveSoulCoreMustBePlaced(player: PlayerState, remaining: number): boolean {
+    return soulCoreInReserve(player) && remaining > normalReserveOf(player)
+}
+
 // トラッシュの通常コア数（「トラッシュのコアを〜へ置く」効果の取り出し上限で使う）
 export function normalTrashOf(player: PlayerState): number {
     return player.trashCores - (soulCoreInTrash(player) ? 1 : 0)
