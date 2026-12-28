@@ -342,6 +342,8 @@ console.log("=== 5. BS46-050（筆頭鋼鉄機士ゼノビオス）：F46-16 戻
         setup(g)
         g.players.p1.hand = [BS46_050]
         assert(handleAction(g, "p1", { type: "useHandAbility", handIndex: 0, effectId: "BS46-050-e2" }) === null, `050-e2 ${name}: 使用`)
+        // 条件を満たさなければ「この効果発揮後、手元に置く」も起きず、トラッシュに置かれる（Q1006 の答えと同じ）
+        assert(g.players.p1.tegamoto.includes(BS46_050) === guarded && g.players.p1.trashCards.includes(BS46_050) === !guarded, `050-e2 ${name}: 使ったカードは${guarded ? "手元" : "トラッシュ"}へ`)
         const before = g.players.p1.life
         resolveAction(g, "p2", null, { type: "lifeCrush", count: 1, dest: "reserve" }, undefined, ["red"], "magic")
         assert((g.players.p1.life === before) === guarded, `050-e2 ${name}: ライフは${guarded ? "減らない" : "減る"}`)

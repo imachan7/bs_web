@@ -64,13 +64,6 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `costModTotal`（fn）
 - `reductionGrantSymbols`（fn）
-- `hasMagicRestriction`（fn）：マジック使用制約（kind: "magicRestriction"）の判定。両陣営のフィールドを走査し、
-- `OncePerTurnMagicUseKind`（型）
-- `activeOncePerTurnMagicSources`（fn）：今有効な restriction:"oncePerTurnAll" を持つ発生源（個体と効果エントリ）を列挙する。
-- `oncePerTurnMagicLimitReached`（fn）：「お互い、ターンに1回しかマジック（/【アクセル】）を使えない」（restriction:"oncePerTurnAll"）の判定。
-- `hasMagicBanAll`（fn）：手札からのマジック・【アクセル】使用の全面禁止（restriction:"banAll"）。CB01 FC1-5c・CB01-046-3（Q12863）。
-- `hasMagicCostLock`（fn）：コスト上限によるマジック使用制約（restriction:"costLimitAll"）の判定。
-- `hasMagicColorBan`（fn）：色によるマジック使用制約（restriction:"colorBanAll"）の判定。お互いに効くので
 - `canPayNexusCostByReserveOneCore`（fn）：BS42-095 トランプオブパイレーツ：このターン、手札のネクサスをリザーブのコア1個をトラッシュに置くことでコストを支払わずに配置できるか
 - `canPayNexusCostByMill`（fn）：栄光の表彰台Lv1（kind:"nexusCostMillPay"）：ネクサスの配置コストを
 - `canPaySummonCostByHandDiscard`（fn）：BS08ビクティム（kind:"summonCostHandDiscardPay"）：スピリットの召喚コストを
@@ -579,6 +572,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `flashSummonCostAs`（fn）：フラッシュ召喚（flashSummonFromHand）による総コスト置換（【雷神速】Q6287）。フラッシュ中のみ有効
 - `flashSummonFixedCost`（fn）：フラッシュ召喚（flashSummonFromHand）による固定コスト支払い（軽減不可。BS45-058）。フラッシュ中のみ有効
 - `flashSummonOwnCost`（fn）：フラッシュ召喚（flashSummonFromHand）による独自コスト＋軽減支払い（【武力介入】Q1235〜Q1239）。フラッシュ中のみ有効
+- `flashSummonKeyword`（fn）：フラッシュ召喚（flashSummonFromHand）で使われているキーワード（【武力介入】等）。フラッシュ中のみ有効
 - `isFlashFreeSummon`（fn）：フラッシュ召喚（flashSummonFromHand payment:"free"）による無償召喚か（BS35-033。余分コストは別に加算）
 - `isFlashHandSummon`（fn）
 - `isSokuHandSummon`（fn）
@@ -896,6 +890,16 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `MagicEntryCapture`（型）：使用を決めた時点で捕捉するマジック効果エントリの一覧。引数/action で解決まで運ぶ
 - `magicEntryCaptureOf`（fn）
 - `magicEffectsOf`（fn）：そのカードをマジックとして使用するときに使える kind:"magic" エントリ一覧（自身のエントリ＋magicAsGrant の仮想エントリ）
+
+## shared/rules/magicRestriction.ts
+
+- `hasMagicRestriction`（fn）：マジック使用制約（kind: "magicRestriction"）の判定。両陣営のフィールドを走査し、
+- `OncePerTurnMagicUseKind`（型）
+- `activeOncePerTurnMagicSources`（fn）：今有効な restriction:"oncePerTurnAll" を持つ発生源（個体と効果エントリ）を列挙する。
+- `oncePerTurnMagicLimitReached`（fn）：「お互い、ターンに1回しかマジック（/【アクセル】）を使えない」（restriction:"oncePerTurnAll"）の判定。
+- `hasMagicBanAll`（fn）：手札からのマジック・【アクセル】使用の全面禁止（restriction:"banAll"）。CB01 FC1-5c・CB01-046-3（Q12863）。
+- `hasMagicCostLock`（fn）：コスト上限によるマジック使用制約（restriction:"costLimitAll"）の判定。
+- `hasMagicColorBan`（fn）：色によるマジック使用制約（restriction:"colorBanAll"）の判定。お互いに効くので
 
 ## shared/rules/magicUse.ts
 
@@ -1936,6 +1940,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/actions/returnToTegamoto.ts
 
 - `returnSelfToTegamoto`（fn）
+- `returnSelfToTrash`（fn）：発生源自身を自分のトラッシュに置く（F5054-16・SD53-005/006/007/X02。破壊でも消滅でもない離脱。コアはリザーブ、合体ブレイヴは残せる）
 - `returnToTegamotoHandler`（fn）：相手（または side:"own" で自分）のスピリット/アルティメット等をオープンして持ち主の手元に置く（G45-31・BS45-X03・BS49-009-1）
 
 ## server/src/logic/actions/revealAction.ts
@@ -2096,6 +2101,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `returnSpiritToDeckTop`（fn）：スピリットを持ち主のデッキの一番上へ戻す。破壊ではないため onDestroy は誘発しない。
 - `returnSpiritToDeckBottom`（fn）：スピリットをデッキの一番下へ戻す（returnSpiritToDeckTop のデッキ下版）。
 - `returnSpiritToTegamoto`（fn）：スピリットを持ち主の手元にオープンして置く（F-Y2。コアはリザーブ、合体ブレイヴは残すか手元へ。Q6743・Q6744）
+- `returnSpiritToTrash`（fn）：スピリットを持ち主のトラッシュに置く（F5054-16。破壊でも消滅でもない離脱。コアはリザーブ、合体ブレイヴはフィールドに残せる。Q17182・Q17183）
 
 ## server/src/logic/bounceGate.ts
 
@@ -2753,6 +2759,18 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `hasJugekiOnBlockReplace`（fn）：持ち主のスピリットの【呪撃】が『ブロック時』へ差し替えられているか（BS06カウンターカース）。
 - `applyJugekiCoreToVoid`（fn）：魔影街Lv1（kind:"jugekiCoreToVoid"）：アタッカー側のフィールドに発生源がある間、
+
+## server/src/logic/keywords/kansou.ts
+
+- `HandSwapOnEventEffect`（型）
+- `HandSwapOnEventType`（型）
+- `handSwapKeywordLimit`（fn）
+- `handSwapKeywordUsed`（fn）
+- `handSwapKeywordRemaining`（fn）
+- `handSwapOnEventItems`（fn）：宣言した自分のスピリットと入れ替えられる手札のカードを、同時発揮の1項目にまとめて返す。
+- `resolveHandSwapOnEvent`（fn）
+- `resolveHandSwapOnEventHandler`（const）
+- `setKeywordTurnLimitHandler`（const）
 
 ## server/src/logic/keywords/keywordRepeat.ts
 

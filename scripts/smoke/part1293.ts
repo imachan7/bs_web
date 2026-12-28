@@ -4,6 +4,7 @@
 import {
     act,
     assert,
+    answerCoreLevel,
     answerPayConfirm,
     bpBuffOf,
     createGame,
@@ -550,10 +551,12 @@ console.log("=== F5④ 動く：対話では合体先を1枚ずつ選べ、2枚�
     assert(act(s, "p1", { type: "resolveChoice", cardIndex: s.players.p1.hand.indexOf(B055) }) === null, "星騎槍ガクルックスを選ぶ")
     assert(s.pendingChoice !== null && s.pendingChoice.kind === "target", "合体先の選択が出た")
     answerTarget(s, "p1", x03.instanceId)
+    answerCoreLevel(s, "p1") // 直接合体でも置くコアを選ぶ（#2358）
     assert(s.pendingChoice !== null && s.pendingChoice.kind === "card", "2枚目のブレイヴの選択が出た")
     assert(act(s, "p1", { type: "resolveChoice", cardIndex: s.players.p1.hand.indexOf(B059) }) === null, "星獣槍シリウスを選ぶ")
     assert(s.pendingChoice !== null && s.pendingChoice.kind === "target", "2枚目の合体先の選択が出た")
     answerTarget(s, "p1", x03.instanceId)
+    answerCoreLevel(s, "p1") // 直接合体でも置くコアを選ぶ（#2358）
     // 2枚のブレイヴの『召喚時』が同時に発揮されるので、解決順の選択が出る（どちらも対象がいないので何も起きない）
     if (s.pendingChoice !== null && s.pendingChoice.triggerOrder) {
         answerOptionContaining(s, "p1", "ガクルックス")
@@ -573,6 +576,7 @@ console.log("=== F5④ 動く：1枚で止めることもできる ===")
     assert(act(s, "p1", { type: "resolveChoice", cardIndex: s.players.p1.hand.indexOf(B055) }) === null, "星騎槍ガクルックスを選ぶ")
     assert(s.pendingChoice !== null && s.pendingChoice.kind === "target", "合体先の選択が出た")
     answerTarget(s, "p1", x03.instanceId)
+    answerCoreLevel(s, "p1") // 直接合体でも置くコアを選ぶ（#2358）
     assert(s.pendingChoice !== null && s.pendingChoice.kind === "card", "2枚目のブレイヴの選択が出た")
     assert(act(s, "p1", { type: "resolveChoice" }) === null, "2枚目は選ばない")
     assert(s.pendingChoice === null, "召喚が終わった")

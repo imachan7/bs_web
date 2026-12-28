@@ -1,0 +1,401 @@
+[
+  {
+    "cardId": "SD52-001",
+    "name": "スカイグラスパー",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 3,
+    "reduction": [
+      "white"
+    ],
+    "family": [
+      "支援機",
+      "連合"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "フラッシュ『お互いのアタックステップ』\n手札にあるこのカードは、自分のフィールドに系統：「母艦」を持つネクサスがあるとき召喚できる。\nそうしたとき、このターンの間、自分の【換装：ストライカーパック】を、「【換装】はターンに1回しか使えない」を無視してもう1度だけ使用できる。\nLv1･Lv2『このスピリットの召喚/破壊時』\nボイドからコア1個を系統：「MS」を持つ自分のスピリットか系統：「母艦」を持つ自分のネクサスに置く。",
+    "effects": [
+      {
+        "id": "SD52-001-e1",
+        "kind": "flashSummonFromHand",
+        "levels": null,
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "condition": {
+          "ownNexusHasFamily": "母艦"
+        },
+        "payment": "normal",
+        "then": {
+          "type": "setKeywordTurnLimit",
+          "keyword": "kansou",
+          "max": 2
+        }
+      },
+      {
+        "id": "SD52-001-e2a",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "anyField": true,
+          "target": "one",
+          "count": 1,
+          "filter": {
+            "family": [
+              "MS",
+              "母艦"
+            ]
+          }
+        }
+      },
+      {
+        "id": "SD52-001-e2b",
+        "kind": "triggered",
+        "trigger": "onDestroy",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "anyField": true,
+          "target": "one",
+          "count": 1,
+          "filter": {
+            "family": [
+              "MS",
+              "母艦"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD52-006",
+    "name": "エールストライクガンダム",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 5,
+    "reduction": [
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "MS",
+      "連合"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "【換装：ストライカーパック】\n手札にあるこのカードは、カード名に「ストライクガンダム」を含む自分のスピリットがアタック/ブロックしたとき、そのスピリットと回復状態で入れ替えられる。\n【換装】はターンに1回しか使えない。\nLv2･Lv3【PS装甲：コスト4以下】\nこのスピリットはコスト4以下の相手の効果を受けない。\nLv3『自分のアタックステップ』\nこのスピリットは、このスピリットのコスト以下の相手のスピリットからブロックされない。",
+    "effects": [
+      {
+        "id": "SD52-006-e1",
+        "kind": "handSwapOnEvent",
+        "keyword": "kansou",
+        "levels": null,
+        "event": "ownSpiritAttackOrBlock",
+        "subjectFilter": {
+          "nameContains": "ストライクガンダム"
+        },
+        "posture": "refreshed",
+        "turnLimit": {
+          "scope": "playerByKeyword",
+          "keyword": "kansou"
+        }
+      },
+      {
+        "id": "SD52-006-e2",
+        "kind": "keyword",
+        "keyword": "psArmor",
+        "levels": [
+          2,
+          3
+        ],
+        "sourceMaxCost": 4
+      },
+      {
+        "id": "SD52-006-e3",
+        "kind": "constraint",
+        "levels": [
+          3
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "constraint": {
+          "type": "unblockableBy",
+          "filter": {
+            "maxCostAsSelf": true,
+            "kinds": [
+              "spirit"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD52-007",
+    "name": "ソードストライクガンダム",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 5,
+    "reduction": [
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "MS",
+      "連合"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "【換装：ストライカーパック】\n手札にあるこのカードは、カード名に「ストライクガンダム」を含む自分のスピリットがアタック/ブロックしたとき、そのスピリットと回復状態で入れ替えられる。\n【換装】はターンに1回しか使えない。\nLv1･Lv2･Lv3\nフラッシュ『お互いのアタックステップ』\nターンに1回、1コスト支払うことで、相手のネクサス1つを破壊する。\nこの効果は【弾幕】では防げない。\nLv2･Lv3【PS装甲：コスト4以下】\nこのスピリットはコスト4以下の相手の効果を受けない。",
+    "effects": [
+      {
+        "id": "SD52-007-e1",
+        "kind": "handSwapOnEvent",
+        "keyword": "kansou",
+        "levels": null,
+        "event": "ownSpiritAttackOrBlock",
+        "subjectFilter": {
+          "nameContains": "ストライクガンダム"
+        },
+        "posture": "refreshed",
+        "turnLimit": {
+          "scope": "playerByKeyword",
+          "keyword": "kansou"
+        }
+      },
+      {
+        "id": "SD52-007-e2",
+        "kind": "activated",
+        "timing": "flash",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "oncePerTurn": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "removeCores",
+            "side": "own",
+            "from": [
+              "field",
+              "reserve"
+            ],
+            "to": "trash",
+            "target": "spread",
+            "count": 1
+          },
+          "then": {
+            "type": "destroy",
+            "nexus": "only",
+            "count": 1,
+            "pierce": {
+              "notStoppedBy": [
+                "danmaku"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "id": "SD52-007-e3",
+        "kind": "keyword",
+        "keyword": "psArmor",
+        "levels": [
+          2,
+          3
+        ],
+        "sourceMaxCost": 4
+      }
+    ]
+  },
+  {
+    "cardId": "SD52-008",
+    "name": "ランチャーストライクガンダム",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 5,
+    "reduction": [
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "MS",
+      "連合"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "【換装：ストライカーパック】\n手札にあるこのカードは、カード名に「ストライクガンダム」を含む自分のスピリットがアタック/ブロックしたとき、そのスピリットと回復状態で入れ替えられる。\n【換装】はターンに1回しか使えない。\nLv1･Lv2\nフラッシュ『お互いのアタックステップ』\nターンに1回、1コスト支払うことで、BP10000以下の相手のスピリット2体を手札に戻す。\nLv2【PS装甲：コスト4以下】\nこのスピリットはコスト4以下の相手の効果を受けない。",
+    "effects": [
+      {
+        "id": "SD52-008-e1",
+        "kind": "handSwapOnEvent",
+        "keyword": "kansou",
+        "levels": null,
+        "event": "ownSpiritAttackOrBlock",
+        "subjectFilter": {
+          "nameContains": "ストライクガンダム"
+        },
+        "posture": "refreshed",
+        "turnLimit": {
+          "scope": "playerByKeyword",
+          "keyword": "kansou"
+        }
+      },
+      {
+        "id": "SD52-008-e2",
+        "kind": "activated",
+        "timing": "flash",
+        "levels": [
+          1,
+          2
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "oncePerTurn": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "removeCores",
+            "side": "own",
+            "from": [
+              "field",
+              "reserve"
+            ],
+            "to": "trash",
+            "target": "spread",
+            "count": 1
+          },
+          "then": {
+            "type": "return",
+            "to": "hand",
+            "count": 2,
+            "filter": {
+              "maxBp": 10000
+            }
+          }
+        }
+      },
+      {
+        "id": "SD52-008-e3",
+        "kind": "keyword",
+        "keyword": "psArmor",
+        "levels": [
+          2
+        ],
+        "sourceMaxCost": 4
+      }
+    ]
+  }
+]

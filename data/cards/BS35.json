@@ -3469,18 +3469,18 @@
         "subjectSide": "own",
         "byOpponentEffectOnly": true,
         "action": {
-          "type": "sequence",
-          "actions": [
-            {
-              "type": "if",
-              "cond": {
-                "burstDestroyed": {
-                  "colors": [
-                    "white"
-                  ]
-                }
-              },
-              "then": {
+          "type": "if",
+          "cond": {
+            "burstDestroyed": {
+              "colors": [
+                "white"
+              ]
+            }
+          },
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
                 "type": "return",
                 "to": "hand",
                 "count": 3,
@@ -3490,16 +3490,16 @@
                     "ultimate"
                   ]
                 }
+              },
+              {
+                "type": "settleDerived"
+              },
+              {
+                "type": "summon",
+                "from": "burst"
               }
-            },
-            {
-              "type": "settleDerived"
-            },
-            {
-              "type": "summon",
-              "from": "burst"
-            }
-          ]
+            ]
+          }
         }
       },
       {

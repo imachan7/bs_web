@@ -264,7 +264,7 @@ console.log("=== 5. BS51-CP05 夢幻の天剣トワイライト・ファンタ�
     s2.players.p1.hand = [TWILIGHT]
     assert(handleAction(s2, "p1", { type: "useHandAbility", handIndex: 0, effectId: "BS51-CP05-e1" }) === null, "CP05-e1: ライフ6でもアクセル使用成功")
     assert(s2.players.p1.life === 6, "CP05-e1: ライフ6ではライフが増えない")
-    assert(s2.players.p1.tegamoto.includes(TWILIGHT), "CP05-e1: 条件不成立でも手元に置かれる")
+    assert(!s2.players.p1.tegamoto.includes(TWILIGHT) && s2.players.p1.trashCards.includes(TWILIGHT), "CP05-e1: 条件を満たさなければ手元に置かれずトラッシュへ")
 
     // e2a: 想獣と合体中、ブロックされたとき回復
     const s3 = game("cp05-e2a-hit")

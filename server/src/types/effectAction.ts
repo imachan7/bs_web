@@ -401,6 +401,7 @@ export type EffectAction =
  | { type: "mirrorNextOpponentSteps"; steps: ("core" | "draw" | "refresh")[] } // G47-22（BS47-X04）：次の相手の指定ステップに自分も同じステップを行う予約（Q19553/Q19554）
  | { type: "replaceNextOwnSteps"; from: ("core" | "main" | "attack")[]; to: "draw" } // FP18-16（PX18-02）：次の自分のターンの指定ステップを別のステップに変更する予約（Q18547/Q18549/Q18551）
  | { type: "extraAttackStepAfterStart" } // G47-25（BS47-X08）：スタートステップ終了後に追加でアタックステップを1回だけ行う予約（Q22947/Q22948）
+ | { type: "setKeywordTurnLimit"; keyword: Keyword; max: number } // F5054-5（SD52-001-2）：このターンの間、指定キーワード（【換装】等）のターン使用上限を max 回（現在の上限との大きい方）にする（Q17129・Q17130）
  | AccelAction
  | UseChangeFreeAction
  | BorrowedEffectAction

@@ -111,7 +111,7 @@ console.log("=== 3. BS38-RV015：召喚→残りを破棄→《封印時》召�
     assert(totalCores === 4, `場のコア合計は4（実際 ${totalCores}。破棄した2枚ぶん置かれると5になる）`)
     const logText = s.log.join("\n")
     const trashAt = logText.indexOf("残り2枚をトラッシュに置いた")
-    const coreAt = logText.indexOf("ボイドからコア1個を")
+    const coreAt = logText.indexOf("コア1個を")
     const selfAt = logText.indexOf("バーストとして空母鯨ホーゲールを召喚した")
     assert(trashAt >= 0 && trashAt < coreAt && coreAt < selfAt, "順番は残りを破棄→コアを置く→自身を召喚（印刷どおり）")
     assert(s.pendingChoice === null, "選択待ちは残っていない")
