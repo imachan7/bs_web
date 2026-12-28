@@ -1183,7 +1183,8 @@ function placeSymbolOrCost(ctx: Parameters<ActionHandler<"timedEffect">>[0], act
                 return
             }
             recordFrom(ctx, { content: [content], target: { kind: "instance", instanceId: self.instanceId }, until: action.duration, ownerPid: owner })
-            log(state, `${getCard(self.cardId).name}は、${action.duration === "battle" ? "このバトルの間" : "このターンの間"}コスト${content.setTo ?? instBaseCost(self)}として扱う。`)
+            const durLabel = action.duration === "battle" ? "このバトルの間" : action.duration === "effect" ? "この効果の間" : "このターンの間"
+            log(state, `${getCard(self.cardId).name}は、${durLabel}コスト${content.setTo ?? instBaseCost(self)}として扱う。`)
             return
         }
         // setTo（コストNとして扱う）は filter に合う自分のスピリット/アルティメットから使用時に1体選ぶ

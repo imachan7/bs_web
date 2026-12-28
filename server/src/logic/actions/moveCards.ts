@@ -24,6 +24,7 @@ import { placeDenial, summonDenial } from "../summonGate"
 import { notifyHandDiscardedByEffect, notifyHandGained, queueHandReduced, payCost, recordTimed, summonFreeFromHandIndex, summonFreeFromTegamotoIndex, summonFreeFromTrashIndex } from "../EffectModules"
 import { notifyOwnFieldMagicPlaced, tryFreeSummonOnHandDiscard } from "../handFreeSummon"
 import { notifyCardsPutToTrashByEffect } from "../zones/putToTrash"
+import { commitTegamotoDiscardOrExclude } from "../zones/tegamotoLeave"
 import { handGainCapRemaining, handGainDenial, pushHandAndRecord } from "../handGate"
 import { canDiscardHand } from "../../../../shared/rules"
 import { effectiveCost, validatePaySources } from "../RuleValidator"
@@ -67,12 +68,22 @@ function sendOne(ctx: ActionCtx, action: MoveCards, pid: PlayerId, j: number, ho
     const card = getCard(cardId)
     if (action.dest === "trash" && action.from === "hand") {
         zone.splice(j, 1)
+        if (effectiveFrom(action) === "tegamoto") {
+            const res = commitTegamotoDiscardOrExclude(state, pid, ctx.owner, "trash", [{ cardId, faceDown: false }], sourceName, { srcColors: ctx.srcColors, srcType: ctx.srcType })
+            if (res.committed.length > 0) log(state, `${player.name}は${zoneLabel(effectiveFrom(action))}から${card.name}を破棄した。`)
+            return true
+        }
         player.trashCards.push(cardId)
         log(state, `${player.name}は${zoneLabel(effectiveFrom(action))}から${card.name}を破棄した。`)
         return true
     }
     if (action.dest === "excluded") {
         zone.splice(j, 1)
+        if (effectiveFrom(action) === "tegamoto") {
+            const res = commitTegamotoDiscardOrExclude(state, pid, ctx.owner, "excluded", [{ cardId, faceDown: false }], sourceName, { srcColors: ctx.srcColors, srcType: ctx.srcType })
+            if (res.committed.length > 0) log(state, `${state.players[ctx.owner].name}は${player.name}の${zoneLabel(effectiveFrom(action))}の${card.name}をゲームから除外した。`)
+            return true
+        }
         player.excludedCards.push(cardId)
         log(state, `${state.players[ctx.owner].name}は${player.name}の${zoneLabel(effectiveFrom(action))}の${card.name}をゲームから除外した。`)
         return true
@@ -289,17 +300,12 @@ function moveOneAtATime(ctx: ActionCtx, action: MoveCards, cands: number[]): voi
     const end = (): void => {
         recordMoved(state, done)
         if (action.dest === "trash" && action.from === "hand" && done.length > 0) {
-            // alsoFrom:"tegamoto" で手元から破棄した分は出所が手元。手札破棄の出来事にも
-            // 「手札からトラッシュに置かれたとき」にも数えず、手元として通知する（#2196）
+            // alsoFrom:"tegamoto" で手元から破棄した分は sendOne 内の commitTegamotoDiscardOrExclude で通知済み
             const doneFrom = action.doneFrom ?? done.map(() => action.from)
             const handDone = done.filter((_, i) => doneFrom[i] === "hand")
-            const tegamotoDone = done.filter((_, i) => doneFrom[i] === "tegamoto")
             if (handDone.length > 0) {
                 queueHandReduced(state, pid, handDone.length)
                 notifyHandDiscardedByEffect(state, pid, handDone, ctx.srcInstanceId)
-            }
-            if (tegamotoDone.length > 0) {
-                notifyCardsPutToTrashByEffect(state, pid, tegamotoDone.map((cardId) => ({ cardId, from: "tegamoto" as const })))
             }
         }
         if (action.dest === "summon") flushSummonBatch(state, pid)
@@ -1515,16 +1521,28 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
             return
         }
         if (action.dest === "trash") {
+            if (effectiveFrom(action) === "tegamoto") {
+                const res = commitTegamotoDiscardOrExclude(state, zonePid, owner, "trash", movedIds.map((cardId) => ({ cardId, faceDown: false })), sourceName, { srcColors: ctx.srcColors, srcType: ctx.srcType })
+                recordMoved(state, res.committed)
+                if (res.committed.length > 0) log(state, `${player.name}は手元「${res.committed.map((id) => getCard(id).name).join("、")}」を破棄した。`)
+                return
+            }
             player.trashCards.push(...movedIds)
             log(state, `${player.name}は手札${names}を破棄した。`)
-            // 手札分は moveOneAtATime の notifyHandDiscardedByEffect が拾う。ここに来るのは手元分（fieldMagic は出所が場なので除く）
-            if (effectiveFrom(action) === "tegamoto") {
-                notifyCardsPutToTrashByEffect(state, zonePid, movedIds.map((cardId) => ({ cardId, from: "tegamoto" as const })))
-            }
             return
         }
         // N4（BS36-X03-2・Q5943〜Q5946・BS43-XX01）：dest:"excluded"＝指定領域のカードをゲームから除外（公開ゾーン excludedCards へ）
-        if (action.dest === "excluded") { player.excludedCards.push(...movedIds); log(state, `${player.name}は${zoneLabel(effectiveFrom(action))}の${names}をゲームから除外した。`); return }
+        if (action.dest === "excluded") {
+            if (effectiveFrom(action) === "tegamoto") {
+                const res = commitTegamotoDiscardOrExclude(state, zonePid, owner, "excluded", movedIds.map((cardId) => ({ cardId, faceDown: false })), sourceName, { srcColors: ctx.srcColors, srcType: ctx.srcType })
+                recordMoved(state, res.committed)
+                if (res.committed.length > 0) log(state, `${player.name}は手元の「${res.committed.map((id) => getCard(id).name).join("、")}」をゲームから除外した。`)
+                return
+            }
+            player.excludedCards.push(...movedIds)
+            log(state, `${player.name}は${zoneLabel(effectiveFrom(action))}の${names}をゲームから除外した。`)
+            return
+        }
         // F8①（BS29-062-1）：dest:"tegamoto"＝手元に置く（handGainDenial 判定より前に分岐。Q22579）
         if (action.dest === "tegamoto") { player.tegamoto.push(...movedIds); log(state, `${player.name}は${names}を手元に置いた。`); return }
         if (action.dest === "tegamotoFaceDown") { player.tegamotoFaceDown.push(...movedIds); log(state, `${player.name}は手札${movedIds.length}枚を裏向きで手元に置いた。`); return }
