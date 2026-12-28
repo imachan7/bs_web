@@ -2,7 +2,7 @@
 import type { CardPick } from "./effectAction";
 import { TargetFilter } from "./targetFilter";
 import { Keyword } from "./keyword";
-import { Color } from "../type";
+import { Color, FamilyFilter } from "../type";
 
 // 常時BP修正（オーラ）のカウンタ。発生源の持ち主基準で数える。
 export type AuraCounter =
@@ -58,4 +58,5 @@ export type AuraCounter =
     | { ownTegamotoCards: CardPick } // 自分の手元で pick に合うカードの枚数（EffectCounterの同名軸と同じ判定。BS37-065）
     | { ownTrashCards: CardPick; per?: number } // 自分のトラッシュで pick に合うカードの枚数（per 指定時は N 枚につき1＝切り捨て。EffectCounter の同名軸と共有判定。BS51-022）
     | { ownDistinctNameSpirits: TargetFilter } // 絞り込みに合う自分のスピリットの異なるカード名数（EffectCounterの同名軸と同じ判定。CB08-049）
+    | { ownBraves: { symbolCount?: number; family?: FamilyFilter; color?: Color; onlyColor?: Color; sagaOnly?: true } } // 自分のブレイヴすべて（スピリット状態＋合体中。EffectCounter の同名軸と共有判定 countOwnBraves。WSB-1）
     | { enemyCost: { max?: number; min?: number } }
