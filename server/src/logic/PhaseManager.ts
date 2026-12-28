@@ -393,6 +393,7 @@ function turnStartSegments(state: GameState): (() => void)[] {
             if (!stepSkippedByRule(state, pid, "refresh")) {
                 state.timedEffects = state.timedEffects.filter((r) => !(r.until === "nextOpponentRefreshEnd" && r.ownerPid !== pid))
             }
+            endStepScoped(state)
         },
         // メインステップ
         () => {

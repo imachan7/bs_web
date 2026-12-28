@@ -160,6 +160,11 @@ export function moveCardsPayableShared(
         const need = typeof action.count === "number" ? action.count : 1
         return need >= 1 && deckCountOf(board.players[zonePid]) >= need
     }
+    if (action.from === "tegamotoFaceDown" && action.dest === "excluded") {
+        if (tegamotoImmuneFor(board, zonePid, owner, { kind: "card", faceDown: true })) return false
+        const need = typeof action.count === "number" ? action.count : 1
+        return need >= 1 && tegamotoFaceDownCountOf(board.players[zonePid]) >= need
+    }
     const handAllowed = !(action.from === "hand" && action.dest === "trash" && !canDiscardHand(board, zonePid))
     if ("picks" in action && action.picks !== undefined && action.picksOptional === true && action.dest === "summon") {
         const { picks, picksOptional: _po, ...rest } = action

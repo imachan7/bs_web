@@ -44,7 +44,7 @@ export type EffectDefSelfSummon =
           event: "ownSpiritDestroyed"
           pay: EffectPay // 支払い方法（必須。無償も "free" と明示する。SHINKOURIN_PARTS §2）
           cause: { destroyed: "any" | "opponent" | "opponentEffect"; vanished: "none" | "opponent" | "opponentEffect" } // 破壊・消滅それぞれの対象範囲（省略不可。opponentEffect＝相手の効果のみ・バトルのBP比べは含まない）
-          zones: ("hand" | "trash" | "tegamoto")[] // 誘発するゾーン（必須。省略で手札にしない）
+          zones: ("hand" | "trash" | "tegamoto" | "tegamotoFaceDown")[] // 誘発するゾーン（必須。省略で手札にしない）
           filter?: TargetFilter // 破壊/消滅された自分のスピリットの絞り込み（色・コスト）
           alsoOnReturnByOpponent?: "handOrDeck" | "leave" // 相手の効果で戻るときも同じ filter で誘発する。handOrDeck＝手札・デッキだけ（BS37-047-1・Q6023）、leave＝手札・手元・デッキ・除外（F3435-24・BSC35-XXA01・Q12447）
           byOpponentSpirit?: true // 相手のスピリットの効果または相手のスピリットとのBP比べで破壊されたときだけ（Q11868）

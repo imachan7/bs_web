@@ -83,6 +83,7 @@ export function matchesPick(
         }
     }
     if (pick.nexusKind !== undefined && (c.type !== "nexus" || c.nexusKind !== pick.nexusKind)) return false
+    if (pick.oracleFamily !== undefined && !(c.oracle?.targets ?? []).some((t) => ([] as string[]).concat(t.family ?? [], t.familyAll ?? []).includes(pick.oracleFamily!))) return false
     if (pick.family !== undefined || pick.familyAll !== undefined || pick.familyExclude !== undefined) {
         const baseFams = board !== undefined && pid !== undefined ? cardFamilies(board, pid, c) : c.family
         const fams = revAs !== undefined && !baseFams.includes(revAs.addFamily) ? [...baseFams, revAs.addFamily] : baseFams

@@ -973,7 +973,12 @@ export function canPayResolveShared(
                 ? []
                 : matchingGrandwalkers(board, owner, action.pick, self).filter((m) => grandwalkerCoreCapacity(board, m.pid, m.inst) > 0)
             if (matches.length === 0 && !selfOk) return false
-            if (action.from === "void") return true
+            if (action.from === "void") {
+                if (action.upTo === true || action.count === "all" || selfOk) return true
+                return action.share === "spread"
+                    ? matches.reduce((sum, m) => sum + grandwalkerCoreCapacity(board, m.pid, m.inst), 0) >= need
+                    : matches.some((m) => grandwalkerCoreCapacity(board, m.pid, m.inst) >= need)
+            }
             const totalRoom = matches.reduce((sum, m) => sum + grandwalkerCoreCapacity(board, m.pid, m.inst), 0) + (selfOk ? Infinity : 0)
             const maxRoom = selfOk ? Infinity : Math.max(...matches.map((m) => grandwalkerCoreCapacity(board, m.pid, m.inst)))
             const fullRequired =
@@ -1581,8 +1586,9 @@ function summonUnpayableReasonShared(action: Extract<EffectAction, { type: "summ
 }
 
 function moveCardsUnpayableReasonShared(a: MoveCardsAction): string {
-    const zone = a.from === "hand" ? "手札" : a.from === "trash" ? "トラッシュ" : "オープンしたカード"
+    const zone = a.from === "hand" ? "手札" : a.from === "trash" ? "トラッシュ" : a.from === "tegamoto" ? "手元" : a.from === "tegamotoFaceDown" ? "裏向きの手元" : "オープンしたカード"
     if (a.dest === "trash") return `${zone}に破棄できるカードがない`
+    if (a.dest === "excluded") return `${zone}に除外できるカードがない`
     if (a.dest === "summon") return `${zone}に召喚できるカードがない`
     if (a.dest === "hand") return `${zone}に回収できるカードがない`
     if (a.dest === "deckTop" || a.dest === "deckBottom") return `${zone}にデッキへ戻せるカードがない`

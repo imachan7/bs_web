@@ -558,6 +558,7 @@ export function fireFieldEventTriggers(
                 if (!state.battle?.directedByEffectIds?.includes(effect.directedByEffectId)) continue
                 if (selfOverride?.inst.instanceId !== state.battle.attackerInstanceId) continue
             }
+            if (effect.onlyIfBlocked === true && state.battle?.blockerInstanceId == null) continue
             // subjectSide：**イベントの主体がどちら側か**で絞る（turn＝誰のターンか、とは別軸）。
             // 「**相手の**スピリットが疲労したとき」のように、any…系のイベントで
             // 主体の陣営だけを条件にしたいときに使う（SD01-028 呪われし神殿Lv2）
