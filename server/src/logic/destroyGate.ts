@@ -6,6 +6,7 @@ import { nexusInstances, nexusKindRules } from "../../../shared/rules/grandwalke
 import { entryActive } from "../../../shared/rules/effectStop"
 import { activeConstraints, boardResistanceAgainst, cardNameContains, checkAuraCondition, effectSourceTypeMatches, hasDestroyImmunity, hasGlobalConstraint, hasTimedEffectDestroyImmunity, hasNexusEffectImmunity, instHasColor, timedContentsOn, battlers } from "../../../shared/rules"
 import { noteCoverage } from "../../../shared/coverage"
+import type { Pierce } from "../../../shared/rules/pierce"
 import type { CardInstance, CardType, Color, DestroyContext, GameState, PlayerId } from "../type"
 import { currentLevel, getCard } from "./GameState"
 
@@ -131,6 +132,7 @@ export interface DestroyDenialQuery {
     sourceInstanceId?: string
     sourceCardId?: string
     sourceCost?: number
+    pierce?: Pierce
 }
 
 // 破壊を止める理由（ログ用）。止められないなら null。スピリットに効く禁止は bpCompare だけ
@@ -173,9 +175,12 @@ export function destroyDenial(state: GameState, q: DestroyDenialQuery): string |
                     scope: "area",
                     actorPid: q.actorPid,
                     ...(q.sourceType !== undefined ? { sourceType: q.sourceType } : {}),
+                    ...(srcCardId !== undefined ? { sourceCardId: srcCardId } : {}),
+                    ...(q.sourceColors !== undefined ? { sourceColors: q.sourceColors } : {}),
                     ...(q.extraSourceTypes !== undefined ? { extraSourceTypes: q.extraSourceTypes } : state.currentEffectSource?.extraSourceTypes !== undefined ? { extraSourceTypes: state.currentEffectSource.extraSourceTypes } : {}),
-                    ...(state.currentEffectSource?.instanceId !== undefined ? { sourceInstanceId: state.currentEffectSource.instanceId } : {}),
+                    ...(srcInstId !== undefined ? { sourceInstanceId: srcInstId } : {}),
                     ...(state.currentEffectSource?.burst === true ? { burst: true } : {}),
+                    ...(q.pierce !== undefined ? { pierce: q.pierce } : {}),
                 }) !== null))
     ) {
         return "効果を受けない状態"
