@@ -111,7 +111,7 @@ import {
 } from "./targetCandidates"
 import { cardNameIs, fieldCandidates, isChangeEntry, matchesTarget, trashCardNameMatches } from "./targetFilter"
 import { grantedTargetKinds } from "./targetKindsGrant"
-import { canPayGrandwalkerSkill, grandwalkerCoreRoom, grandwalkerTakeableCores, matchingGrandwalkers } from "./grandwalker"
+import { canPayGrandwalkerSkill, grandwalkerCoreCapacity, grandwalkerTakeableCores, matchingGrandwalkers } from "./grandwalker"
 import { isImajinBrave } from "./imajin"
 import { isWaiting } from "./waiting"
 
@@ -1030,14 +1030,14 @@ export function canPayResolveShared(
             const selfOk = action.orSelf === true && self !== null && !coreIntakeRefused(self)
             const matches = grandwalkerCorePlacementBlocked(board)
                 ? []
-                : matchingGrandwalkers(board, owner, action.pick, self).filter((m) => grandwalkerCoreRoom(m.inst) > 0)
+                : matchingGrandwalkers(board, owner, action.pick, self).filter((m) => grandwalkerCoreCapacity(board, m.pid, m.inst) > 0)
             if (matches.length === 0 && !selfOk) return false
             if (action.from === "void") return true
-            const totalRoom = matches.reduce((sum, m) => sum + grandwalkerCoreRoom(m.inst), 0) + (selfOk ? Infinity : 0)
-            const maxRoom = selfOk ? Infinity : Math.max(...matches.map((m) => grandwalkerCoreRoom(m.inst)))
+            const totalRoom = matches.reduce((sum, m) => sum + grandwalkerCoreCapacity(board, m.pid, m.inst), 0) + (selfOk ? Infinity : 0)
+            const maxRoom = selfOk ? Infinity : Math.max(...matches.map((m) => grandwalkerCoreCapacity(board, m.pid, m.inst)))
             const fullRequired =
                 action.share === "each"
-                    ? matches.reduce((sum, m) => sum + Math.min(need, grandwalkerCoreRoom(m.inst)), 0) + (selfOk ? need : 0)
+                    ? matches.reduce((sum, m) => sum + Math.min(need, grandwalkerCoreCapacity(board, m.pid, m.inst)), 0) + (selfOk ? need : 0)
                     : action.share === "spread"
                       ? Math.min(need, totalRoom)
                       : Math.min(need, maxRoom)

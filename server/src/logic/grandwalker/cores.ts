@@ -4,7 +4,7 @@
 import { grandwalkerCorePlacementBlocked, lifeLossAllowed } from "../../../../shared/rules/constraints"
 import { coreRemovalAllowed, normalCoresOn, normalTrashOf } from "../../../../shared/rules/coreGate"
 import { coreIntakeRefused } from "../../../../shared/rules/coreIntake"
-import { grandwalkerCoreRoom, grandwalkerTakeableCores, matchingGrandwalkers } from "../../../../shared/rules/grandwalker"
+import { grandwalkerCoreCapacity, grandwalkerTakeableCores, matchingGrandwalkers } from "../../../../shared/rules/grandwalker"
 import { hostsOf } from "../../../../shared/rules/level"
 import { matchesTarget } from "../../../../shared/rules/targetFilter"
 import { isTenshin } from "../../../../shared/rules/tenshin"
@@ -401,8 +401,8 @@ const placeGrandwalkerCoresHandler: ActionHandler<"placeGrandwalkerCores"> = (ct
         }
     }
 
-    const placeOnto = (gw: CardInstance, n: number): number => {
-        const actual = Math.min(n, availableFrom(false), grandwalkerCoreRoom(gw))
+    const placeOnto = (gwOwner: PlayerId, gw: CardInstance, n: number): number => {
+        const actual = Math.min(n, availableFrom(false), grandwalkerCoreCapacity(state, gwOwner, gw))
         if (actual <= 0) return 0
         switch (action.from) {
             case "void":
@@ -465,13 +465,13 @@ const placeGrandwalkerCoresHandler: ActionHandler<"placeGrandwalkerCores"> = (ct
         ...(selfEligible() && availableFrom(true) > 0 ? [{ pid: owner, inst: self!, isSelf: true }] : []),
         ...(availableFrom(false) > 0 && !grandwalkerCorePlacementBlocked(state)
             ? matchingGrandwalkers(state, owner, action.pick, self)
-                  .filter((m) => grandwalkerCoreRoom(m.inst) > 0)
+                  .filter((m) => grandwalkerCoreCapacity(state, m.pid, m.inst) > 0)
                   .map((m) => ({ ...m, isSelf: false }))
             : []),
     ]
 
     const placeOntoDest = (dest: PlaceDest, n: number): number => {
-        if (!dest.isSelf) return placeOnto(dest.inst, n)
+        if (!dest.isSelf) return placeOnto(dest.pid, dest.inst, n)
         const actual = Math.min(n, availableFrom(true))
         if (actual <= 0) return 0
         const placeOpts = { srcType: ctx.srcType, srcExtraTypes: state.currentEffectSource?.extraSourceTypes, actorPid: owner }
@@ -518,7 +518,7 @@ const placeGrandwalkerCoresHandler: ActionHandler<"placeGrandwalkerCores"> = (ct
         return
     }
 
-    const maxForDest = (d: PlaceDest): number => (d.isSelf ? availableFrom(true) : Math.min(availableFrom(false), grandwalkerCoreRoom(d.inst)))
+    const maxForDest = (d: PlaceDest): number => (d.isSelf ? availableFrom(true) : Math.min(availableFrom(false), grandwalkerCoreCapacity(state, d.pid, d.inst)))
 
     // G47-15（BS47-083）：upTo:"N個まで"は 1〜上限から選ぶ（対話時は選択肢提示、非対話時は上限）
     if (action.upTo === true && current.chosenAmount === undefined && current.spreadRemaining === undefined) {
@@ -535,7 +535,7 @@ const placeGrandwalkerCoresHandler: ActionHandler<"placeGrandwalkerCores"> = (ct
                 action.share === "spread"
                     ? selfEligible()
                         ? availableFrom(true)
-                        : Math.min(availableFrom(false), matches.reduce((sum, d) => sum + grandwalkerCoreRoom(d.inst), 0))
+                        : Math.min(availableFrom(false), matches.reduce((sum, d) => sum + grandwalkerCoreCapacity(state, d.pid, d.inst), 0))
                     : Math.max(...matches.map(maxForDest))
             const cap = Math.min(wanted, maxByShare)
             if (cap <= 0) {

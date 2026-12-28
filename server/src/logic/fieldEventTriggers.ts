@@ -16,7 +16,7 @@ import { notifyCardsPutToTrashByEffect } from "./zones/putToTrash"
 import { collectOracle, oracleDeployItems } from "./grandwalker/oracle"
 import { markPays } from "./actions/pay"
 import { matchesPick } from "./actions/revealAction"
-import { withBurstCost, withEventCards, withEventSubjectCost, withLifeReducedCount, withOpenedCostTotal } from "./eventCards"
+import { withBurstCost, withEventCards, withEventSubjectCost, withFieldEventCount, withLifeReducedCount, withOpenedCostTotal } from "./eventCards"
 import type { CardInstance, CardPick, CardType, Color, EffectAction, EffectDef, EventBurstCheck, FieldEvent, GameState, Keyword, PlayerId, ResolvedTargetFilter } from "../type"
 import type { SummonedFrom } from "../types/cardInstance"
 import { battleBlockerIds } from "../type"
@@ -1261,7 +1261,7 @@ export function fireFieldEventTriggers(
                     state,
                     c.actionPid,
                     activationPrompt(e.inst),
-                    bindEventAction(e.effect, bindInfo, event === "anyHandAdded" ? eventInfo?.gainerPid : undefined, state, c.actionPid),
+                    bindEventAction(e.effect, bindInfo, event === "anyHandAdded" ? eventInfo?.gainerPid : undefined, state, c.actionPid, eventCount),
                     c.actionSelf,
                     // oncePerTurn／oncePerTurnPerSubject／同時破壊グループの仮消費どれも、断ったときにここで戻す
                     // （revertDestroyGroupUsageは対象キーが無ければ何もしないので常に渡してよい）
@@ -1272,7 +1272,7 @@ export function fireFieldEventTriggers(
             } else {
                 delete state.effectFizzled
                 // 中の pay が確認で止まったとき、断った／不発で消費を戻せるよう渡す（triggered と同じ）
-                const action = markPays(bindEventAction(e.effect, bindInfo, event === "anyHandAdded" ? eventInfo?.gainerPid : undefined, state, c.actionPid), { onceRevert: { instanceId: e.inst.instanceId, effectId: onceKey } })
+                const action = markPays(bindEventAction(e.effect, bindInfo, event === "anyHandAdded" ? eventInfo?.gainerPid : undefined, state, c.actionPid, eventCount), { onceRevert: { instanceId: e.inst.instanceId, effectId: onceKey } })
                 emitEffectNoticeFor(state, c.actionPid, e.inst, e.effect)
                 const skillHost = e.inst.braveCombined === true ? (hostsOf(state.players[pid], e.inst)[0] ?? e.inst) : e.inst
                 const skillUsedVia = isGrandwalkerSkillEntry(state.players[pid], skillHost, e.inst, e.effect.id) ? "grandwalkerSkill" : undefined
@@ -1309,7 +1309,7 @@ export function fireFieldEventTriggers(
                 kind: "action" as const,
                 selfInstanceId: c.actionSelf.instanceId,
                 ...frameWaitingEvent(related, subjectOf(e)),
-                action: claimsAtResolve(e) ? markPays(bindEventAction(e.effect, bindInfo, event === "anyHandAdded" ? eventInfo?.gainerPid : undefined, state, c.actionPid), { onceRevert: { instanceId: e.inst.instanceId, effectId: onceKey } }) : bindEventAction(e.effect, bindInfo, event === "anyHandAdded" ? eventInfo?.gainerPid : undefined, state, c.actionPid),
+                action: claimsAtResolve(e) ? markPays(bindEventAction(e.effect, bindInfo, event === "anyHandAdded" ? eventInfo?.gainerPid : undefined, state, c.actionPid, eventCount), { onceRevert: { instanceId: e.inst.instanceId, effectId: onceKey } }) : bindEventAction(e.effect, bindInfo, event === "anyHandAdded" ? eventInfo?.gainerPid : undefined, state, c.actionPid, eventCount),
                 actorPid: c.actionPid,
                 levelRecheck: { instanceId: e.inst.instanceId, effectId: e.effect.id },
                 ...(claimsAtResolve(e) ? { onceClaim: { instanceId: e.inst.instanceId, effectId: e.effect.id, ...(onceKey !== e.effect.id ? { key: onceKey } : {}) } } : {}),
@@ -1673,8 +1673,9 @@ function bindEventAction(
     handGainerPid?: PlayerId,
     state?: GameState,
     pid?: PlayerId,
+    eventCount?: number,
 ): EffectAction {
-    const bound = withBurstCost(withHandGainerPid(withBurstColor(withEffectOwnerPid(
+    const bound = withFieldEventCount(withBurstCost(withHandGainerPid(withBurstColor(withEffectOwnerPid(
         withDestroyedGroupIds(
             withDiscardedCard(
                 withEventSubjectCost(
@@ -1686,7 +1687,7 @@ function bindEventAction(
             eventInfo?.destroyedGroupIds,
         ),
         eventInfo?.effectOwnerPid,
-    ), eventInfo?.burstColors), handGainerPid), eventInfo?.burstCost)
+    ), eventInfo?.burstColors), handGainerPid), eventInfo?.burstCost), eventCount)
     const action = withOpenedCostTotal(bound, eventInfo?.openedCostTotal)
     const placed = eventInfo?.uTriggerPlacedCardIds ?? eventInfo?.oraclePlacedCardIds
     if (placed !== undefined) return withEventCards(action, placed.filter((id) => matchesPick(id, effect.placedPick ?? {}, undefined, undefined, state, pid)))

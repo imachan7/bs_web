@@ -263,6 +263,7 @@ export interface GameState {
     handSwapKeywordLimitThisTurn?: Partial<Record<PlayerId, Partial<Record<Keyword, number>>>> // このターンのプレイヤー別キーワード入れ替え上限（既定1回。SD52-001-2 で2回。Q17129・Q17130。ターン終了でリセット）
     coreGainCountThisTurn: Record<PlayerId, number> // このターンに各プレイヤーが相手の発生源の coreGainCap の対象となる配置で置いたコアの累計（サーバー内部のみ）
     coreGainCountByEffect: Record<string, number> // このターンに1つの効果解決（effectId×プレイヤー）ごとに coreGainCap(perEffect) の対象となる配置で置いたコアの累計（サーバー内部のみ。BS47-095）
+    grandwalkerCoreGainThisTurn: Record<string, number> // このターンに各創界神ネクサス（instanceId）へ grandwalkerCoreGainCap の対象となる配置で置いたコアの累計（F5054-22・SD54-015-1）
     millCountThisTurn: Record<PlayerId, number> // このターンに各プレイヤーが相手の効果でデッキを破棄された累計枚数（ターン終了でリセット。globalConstraint "millCap" の perTurn用。BS04侵されざる聖域Lv2。隠匿情報を含まないがGameViewには含めない＝サーバー内部のみで判定に使う）
     millCountThisTurnBrave?: Record<PlayerId, number> // millCountThisTurn のうちブレイヴの効果によるもの（millCap の sourceTypes 用）
     millCountThisTurnMutual: Record<PlayerId, number> // 器AM：このターンに各プレイヤーが**誰の効果であっても**デッキを破棄された累計枚数（ターン終了でリセット。globalConstraint "millCap" の mutual用。millCountThisTurnとは別集計＝相手効果限定の既存カードを巻き込まない。BS13-026キグナ・スワンMk-II）
