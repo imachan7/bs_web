@@ -1199,6 +1199,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `handSizeOf`（fn）：手札の枚数（内容は隠匿されても枚数は公開情報）。BoardPlayer.handCountがあればそれを使い、
 - `tegamotoSizeOf`（fn）：手元の枚数。裏向きのカードも数える（Q650）
 - `handPlusTegamotoSizeOf`（fn）：手札と手元のカードの合計枚数（EffectCounter・AuraCounter 共用。F49-17）
+- `countOwnFieldMagicsByPick`（fn）：自分のフィールドにある条件一致マジックカードの枚数（W49-11：symbolWhenSummoning の軽減計算用）
 
 ## shared/rules/targetCandidates.ts
 
