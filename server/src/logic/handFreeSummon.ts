@@ -19,6 +19,7 @@ import type { CollectedTrigger } from "./blockDeclared"
 import { summonPayPlan } from "./summonCores"
 import { summonFreeFromHandIndex, summonFreeFromTegamotoIndex, summonFreeFromTrashIndex } from "./summon"
 import { returnSpiritToHand } from "./bounce"
+import { alsoOnReturnCovers } from "./bounceGate"
 import { destroyCombinedBrave } from "./brave"
 import { destroySpirit } from "./removal"
 import { withCoresGainedCount } from "./eventCards"
@@ -140,7 +141,7 @@ export function awakenVanishHandItems(state: GameState, pid: PlayerId, vanished:
 export type LeftFieldHandCause =
     | { kind: "destroyed"; byOpponentEffect: boolean; byOpponentSpirit: boolean; byOpponentEffectOnly: boolean }
     | { kind: "vanished"; byOpponentEffect: boolean }
-    | { kind: "returnedByOpponent" }
+    | { kind: "returnedByOpponent"; to: string }
 
 export function matchesLeftFieldHandCard(
     state: GameState,
@@ -157,7 +158,8 @@ export function matchesLeftFieldHandCard(
         (e): e is Extract<EffectDef, { kind: "freeSummonFromHand"; event: "ownSpiritDestroyed" }> =>
             e.kind === "freeSummonFromHand" &&
             e.event === "ownSpiritDestroyed" &&
-            (cause.kind !== "returnedByOpponent" || e.alsoOnReturnByOpponent === true),
+            (cause.kind !== "returnedByOpponent" ||
+                (e.alsoOnReturnByOpponent !== undefined && alsoOnReturnCovers({ alsoOnReturn: e.alsoOnReturnByOpponent }, cause.to))),
     )
     if (!effect) return null
     if (!effect.zones.includes(zone)) return null
@@ -178,21 +180,28 @@ export function matchesLeftFieldHandCard(
     return effect
 }
 
-// 相手の効果で手札かデッキに戻るとき、手札の「コストを支払わずに召喚できる」
-// （freeSummonFromHand.alsoOnReturnByOpponent。BS37-047-1、Q6023）を戻りの誘発と同じ列に並べる
-export function returnByOpponentHandItems(state: GameState, pid: PlayerId, returned: CardInstance, event: string): FieldEventExtraItem[] {
+// 相手の効果で手札・デッキ・手元・除外へ離れるとき、手札の「コストを支払わずに召喚できる」
+// （freeSummonFromHand.alsoOnReturnByOpponent。BS37-047-1・Q6023／BSC35-XXA01・Q12447）を戻りの誘発と同じ列に並べる
+export function returnByOpponentHandItems(state: GameState, pid: PlayerId, returned: CardInstance, event: string, to: string): FieldEventExtraItem[] {
     const items: FieldEventExtraItem[] = []
     const seen: Record<string, number> = {}
     for (const cardId of state.players[pid].hand) {
-        const effect = matchesLeftFieldHandCard(state, pid, cardId, returned, { kind: "returnedByOpponent" })
+        const effect = matchesLeftFieldHandCard(state, pid, cardId, returned, { kind: "returnedByOpponent", to })
         if (!effect) continue
         noteCoverage(effect, "freeSummonFromHand")
         const nth = (seen[cardId] = (seen[cardId] ?? 0) + 1)
+        const returnOneOpt = effect.returnOneLeavingOwnToHand
+        const thenPart =
+            returnOneOpt !== undefined
+                ? { then: { type: "returnOneLeavingByHandSummonInternal" as const, filter: returnOneOpt.filter, sourceName: getCard(cardId).name, sourceCardId: cardId } }
+                : effect.then !== undefined
+                  ? { then: effect.then }
+                  : {}
         items.push({
             groupOnce: `handFreeSummon:${event}:${pid}:${cardId}:${nth}`,
             key: `handFreeSummonOnReturn:${pid}:${cardId}`,
             label: effectPayLabel(cardId, "hand", effect.pay),
-            action: { type: "resolveHandFreeSummon", pid, cardId, pay: effect.pay },
+            action: { type: "resolveHandFreeSummon", pid, cardId, pay: effect.pay, summonedBy: cardId, ...thenPart },
             selfInstanceId: null,
             actorPid: pid,
         })

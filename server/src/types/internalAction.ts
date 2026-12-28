@@ -146,7 +146,8 @@ export type InternalAction =
  | { type: "reviveFinishInternal"; targetInstanceId: string; sourceInstanceId: string; effectId: string; rested: boolean; sourceName: string; mode?: "destroy" | "bounce" } // **内部専用**。reviveOnDestroy.cost.summonBraveFromHand / summonSpiritFromHand で召喚が終わった直後に破壊待機・戻し待機中の対象を復活確定させる（F6・BS39-RV002／F45-17・BS45-X04）
  | { type: "reviveDestroyedByHandSummonInternal"; targetInstanceId: string; rested: boolean; sourceName: string } // **内部専用**。freeSummonFromHand.reviveDestroyedIfName で召喚が終わった直後に破壊待機中の元スピリットをフィールドに残す（BSC26 F4・BSC26-026）
  | { type: "reviveAllDestroyedByHandSummonInternal"; rested: boolean; optional: boolean; sourceName: string; confirmed?: true }
- | { type: "reviveOneDestroyedByHandSummonInternal"; filter: ResolvedTargetFilter; sourceName: string } // **内部専用**。freeSummonFromHand.reviveOneDestroyedOwn で召喚が終わった直後に、破壊待機中の自分のスピリットで filter に合う1体を持ち主が選んで同じ状態でフィールドに残す（BS49-038-1）。対象は ctx.targetInstanceId // **内部専用**。freeSummonFromHand.reviveAllDestroyedOwn で召喚が終わった直後に破壊待機中の自分のスピリットすべてをフィールドに残す（CB01 FC1-4c・CB01-038-2）
+ | { type: "reviveOneDestroyedByHandSummonInternal"; filter: ResolvedTargetFilter; sourceName: string } // **内部専用**。freeSummonFromHand.reviveOneDestroyedOwn で召喚が終わった直後に、破壊待機中の自分のスピリットで filter に合う1体を持ち主が選んで同じ状態でフィールドに残す（BS49-038-1）。対象は ctx.targetInstanceId
+ | { type: "returnOneLeavingByHandSummonInternal"; filter: ResolvedTargetFilter; sourceName: string; sourceCardId: string } // **内部専用**。freeSummonFromHand.returnOneLeavingOwnToHand で召喚が終わった直後に、離脱待機中（破壊・消滅・戻し）の自分のスピリットで filter に合う1体を持ち主が選んで手札に戻す（F3435-24・BSC35-XXA01・Q12447）。対象は ctx.targetInstanceId
  | { type: "applyNexusReviveOnDestroy"; instanceId: string; byOpponentEffect?: boolean } 
  | { type: "tenshoCoreDump"; dest: "trash" | "void" } // 【転召】のpendingChoice再開専用。維持コア割れは既存の消滅処理（destroySpirit "deplete"）に委ねる
  | {

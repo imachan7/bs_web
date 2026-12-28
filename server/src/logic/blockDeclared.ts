@@ -186,7 +186,7 @@ export function resolveBlockDeclared(
         },
         recollect: { data: recollect, collectNew: () => recollectNewTriggers(state, recollect) },
     })
-    if (state.winner) return
+    if (state.winner || !state.battle) return
     if (state.pendingChoice) {
         pushResumeFrames(state, [eventBurstsFrame(state, checks)])
         return
