@@ -11,11 +11,14 @@ import { unknownCondition } from "../../../shared/unknownCondition"
 import {
     instKind,
     battlers,
+    combatants,
+    countedSpirits,
+    findCombatantAny,
     braveBothSlotsMet,
     bravesOf,
     cardNameContains,
     effectiveBp,
-    fieldCandidates,
+    countedCandidates,
     instColors,
     instHasColor,
     instMatchesCostFilter,
@@ -85,10 +88,14 @@ export function triggeredConditionMet(
         return colors.size >= cond.opponentNexusColorsAtLeast
     } else if ("ownSpiritMatches" in cond) {
         const filter = cond.ownSpiritMatches
-        return fieldCandidates(state.players[owner], filter).some((s) => matchesTarget(state, owner, s, filter, src.instanceId))
+        const pool = countedCandidates(state.players[owner], filter)
+        return pool.some((s) => matchesTarget(state, owner, s, filter, src.instanceId))
     } else if ("anySideSpiritMatches" in cond) {
         const filter = cond.anySideSpiritMatches
-        return (["p1", "p2"] as PlayerId[]).some((p) => fieldCandidates(state.players[p], filter).some((s) => matchesTarget(state, owner, s, filter, src.instanceId)))
+        return (["p1", "p2"] as PlayerId[]).some((p) => {
+            const pool = countedCandidates(state.players[p], filter)
+            return pool.some((s) => matchesTarget(state, owner, s, filter, src.instanceId))
+        })
     } else if ("ownFieldHasColorNexus" in cond) {
         // 天使キュリオ：発生源の持ち主のフィールドに指定色のネクサスがあるときのみ発火
         return referencedNexuses(state.players[owner]).some((n) => instHasColor(n, cond.ownFieldHasColorNexus))
@@ -171,7 +178,7 @@ export function triggeredConditionMet(
         // BS11-008 爆竜ドラゴニックベアード：お互いのフィールドにBP10000以上のスピリットがいるとき
         const min = cond.bothFieldsHaveMinBpSpirit
         const has = (p: PlayerId) =>
-        state.players[p].field.spirits.some((sp) => effectiveBp(state, p, sp) >= min)
+        countedSpirits(state.players[p]).some((sp) => effectiveBp(state, p, sp) >= min)
         return has("p1") && has("p2")
     } else if ("battleOpponentMatches" in cond) {
         const battle = state.battle
@@ -181,11 +188,11 @@ export function triggeredConditionMet(
         ? battle.blockerInstanceId
         : battle.attackerInstanceId
         if (!otherId) return false
-        const other = findSpiritAny(state, otherId)
+        const other = findCombatantAny(state, otherId)
         if (!other) return false
         if (!matchesTarget(state, other.pid, other.inst, cond.battleOpponentMatches, src.instanceId)) return false
         if (cond.battleOpponentMatches.highestBp) {
-            const pool = state.players[other.pid].field.spirits
+            const pool = countedSpirits(state.players[other.pid])
             if (pool.length === 0) return false
             const maxBp = Math.max(...pool.map((s) => effectiveBp(state, other.pid, s)))
             if (effectiveBp(state, other.pid, other.inst) < maxBp) return false
@@ -230,7 +237,7 @@ export function triggeredConditionMet(
     } else if ("ownNameIncludesCountAtLeast" in cond) {
         // BS07マカロニペンタン：持ち主のフィールドに[皇帝アンプルール]/[女帝ペンプレス]がいるときのみ発火
         const { names, count} = cond.ownNameIncludesCountAtLeast
-        const total = state.players[owner].field.spirits.filter((s) =>
+        const total = countedSpirits(state.players[owner]).filter((s) =>
             names.some((n) => cardNameContains(s, n)),
         ).length
         return total >= count

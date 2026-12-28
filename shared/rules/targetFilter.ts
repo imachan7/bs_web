@@ -23,6 +23,7 @@ import { familiesSuppressed, grantedSpiritSoulColors, matchesFamilyFilter, spiri
 import { bravesOf, cardHasTeam, currentLevel, effectActiveAtLevel, hostsOf, instAllCosts, instBaseCost, instCostWithoutBraves, instColors, hasAtLeastColors, isOnlyColor, instHasColor, instFamilies, instHasNoEffectsExceptAccel, instHasTriggerEffect, instInShinkaihoState, instIsCombined, instIsVanilla, instKind, instTeams, staticKeywordCount } from "./level"
 import { instanceSymbolCount, reductionColorCount } from "./symbols"
 import { headingRewritesOn } from "./effectHeading"
+import { tenshinBattlers } from "./tenshin"
 
 // ---- 対象選択の絞り込み（TargetFilter） ----
 
@@ -111,6 +112,12 @@ export function fieldCandidates(player: Board["players"][PlayerId], filter: Kind
         if (!kinds.includes(battlerKind(inst)) && included) pool.splice(pool.indexOf(inst), 1)
     }
     return pool
+}
+
+// 条件で数える・有無を見るとき用の fieldCandidates（【転神】中の創界神ネクサスもスピリットに数える。Q1176）。対象を選ぶ所では使わない（Q1173）
+export function countedCandidates(player: Board["players"][PlayerId], filter: KindsFilter | undefined): CardInstance[] {
+    const pool = fieldCandidates(player, filter)
+    return filterKinds(filter, player.id).includes("spirit") ? [...pool, ...tenshinBattlers(player)] : pool
 }
 
 // ホストに現在シンボル数0のブレイヴが1つ以上合体しているか（BS36 F1。TargetFilter・AuraCondition・triggered・symbolAddGrant で共用）
