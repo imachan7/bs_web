@@ -572,6 +572,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `flashSummonCostAs`（fn）：フラッシュ召喚（flashSummonFromHand）による総コスト置換（【雷神速】Q6287）。フラッシュ中のみ有効
 - `flashSummonFixedCost`（fn）：フラッシュ召喚（flashSummonFromHand）による固定コスト支払い（軽減不可。BS45-058）。フラッシュ中のみ有効
 - `flashSummonOwnCost`（fn）：フラッシュ召喚（flashSummonFromHand）による独自コスト＋軽減支払い（【武力介入】Q1235〜Q1239）。フラッシュ中のみ有効
+- `flashSummonKeyword`（fn）：フラッシュ召喚（flashSummonFromHand）で使われているキーワード（【武力介入】等）。フラッシュ中のみ有効
 - `isFlashFreeSummon`（fn）：フラッシュ召喚（flashSummonFromHand payment:"free"）による無償召喚か（BS35-033。余分コストは別に加算）
 - `isFlashHandSummon`（fn）
 - `isSokuHandSummon`（fn）
@@ -1939,6 +1940,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/actions/returnToTegamoto.ts
 
 - `returnSelfToTegamoto`（fn）
+- `returnSelfToTrash`（fn）：発生源自身を自分のトラッシュに置く（F5054-16・SD53-005/006/007/X02。破壊でも消滅でもない離脱。コアはリザーブ、合体ブレイヴは残せる）
 - `returnToTegamotoHandler`（fn）：相手（または side:"own" で自分）のスピリット/アルティメット等をオープンして持ち主の手元に置く（G45-31・BS45-X03・BS49-009-1）
 
 ## server/src/logic/actions/revealAction.ts
@@ -2099,6 +2101,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `returnSpiritToDeckTop`（fn）：スピリットを持ち主のデッキの一番上へ戻す。破壊ではないため onDestroy は誘発しない。
 - `returnSpiritToDeckBottom`（fn）：スピリットをデッキの一番下へ戻す（returnSpiritToDeckTop のデッキ下版）。
 - `returnSpiritToTegamoto`（fn）：スピリットを持ち主の手元にオープンして置く（F-Y2。コアはリザーブ、合体ブレイヴは残すか手元へ。Q6743・Q6744）
+- `returnSpiritToTrash`（fn）：スピリットを持ち主のトラッシュに置く（F5054-16。破壊でも消滅でもない離脱。コアはリザーブ、合体ブレイヴはフィールドに残せる。Q17182・Q17183）
 
 ## server/src/logic/bounceGate.ts
 

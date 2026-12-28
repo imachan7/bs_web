@@ -81,8 +81,16 @@ console.log("=== 1. F6: BS39-RV002-e1 動く場面（対話あり・破壊待機
     assert(s.pendingChoice?.candidates?.includes(uni.instanceId) === true, "破壊待機中のユニゴーント自身が合体先候補に含まれる（Q6316）")
 
     handleAction(s, "p1", { type: "resolveChoice", instanceId: uni.instanceId })
+    // 直接合体でも置くコアを選ぶ（#2358）。スロット選択待ちの間は召喚中の
+    // カードが保存則の数え方に入らないため、この場面の他の応答と同じ handleAction で答える
+    if (s.pendingChoice?.options?.[0]?.startsWith("コア")) {
+        handleAction(s, "p1", { type: "resolveChoice", option: s.pendingChoice.options[0]! })
+    }
     if (s.pendingChoice?.kind === "option") {
         handleAction(s, "p1", { type: "resolveChoice", option: s.pendingChoice.options![0]! })
+    }
+    if (s.pendingChoice?.options?.[0]?.startsWith("コア")) {
+        handleAction(s, "p1", { type: "resolveChoice", option: s.pendingChoice.options[0]! })
     }
     assert(s.pendingChoice === null, "選択がすべて完了している")
     assert(s.players.p1.field.spirits.some((sp) => sp.instanceId === uni.instanceId), "ユニゴーントはフィールドに残っている")

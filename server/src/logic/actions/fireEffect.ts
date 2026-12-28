@@ -7,7 +7,7 @@ import { getCard, log, pushSameEffectContinuation, resolveInOrder, suspend } fro
 import { fireSummonTrigger, fireTrigger, requestChoice, resolveAction } from "../EffectModules"
 import { summonedByBurst } from "../triggers"
 import { requestCardChoice, targetableSpirits } from "../targeting"
-import { bravesOf, currentLevel, effectActiveAtLevel, matchesTarget } from "../../../../shared/rules"
+import { bravesOf, currentLevel, effectActiveAtLevel, headingRewritesOn, matchesTarget, noSummonTriggerByCost } from "../../../../shared/rules"
 import { normalizeFilter, SELF_REQUIRED } from "./filter"
 import { fireKeyword, keywordEntries } from "../keywords/keywordRepeat"
 
@@ -335,10 +335,20 @@ const replayOpponentSummonEffectHandler: ActionHandler<"replayOpponentSummonEffe
         log(state, `${sourceName}：${rec === undefined ? "再び発揮できる相手の『召喚時』効果がなかった" : "自分のスピリットがいなかった"}。`)
         return
     }
+    // 「自分のスピリットが発揮したものとして」発揮するので、自分のスピリットの『召喚時』を
+    // 発揮させない効果（SD39-012 など）は、選んだスピリットの値で召喚時経路と同じ判定を通す
+    const summonTriggerStopped = (s: CardInstance): boolean =>
+        !headingRewritesOn(state, owner, s).summonToAttack && noSummonTriggerByCost(state, s, owner)
+    const eligible = spirits.filter((s) => !summonTriggerStopped(s))
     const chosenId = action.chosenId ?? targetInstanceId
-    const inst = chosenId !== undefined ? spirits.find((s) => s.instanceId === chosenId) : !state.interactiveTargets ? spirits[0] : undefined
+    const inst = chosenId !== undefined ? spirits.find((s) => s.instanceId === chosenId) : !state.interactiveTargets ? eligible[0] : undefined
     if (inst === undefined) {
-        if (chosenId === undefined) requestChoice(state, owner, `${sourceName}：『召喚時』効果を発揮するスピリットを選んでください`, spirits.map((s) => s.instanceId), true, action, ctx.self)
+        if (chosenId === undefined && eligible.length > 0) requestChoice(state, owner, `${sourceName}：『召喚時』効果を発揮するスピリットを選んでください`, eligible.map((s) => s.instanceId), true, action, ctx.self)
+        else if (chosenId === undefined) log(state, `${sourceName}：自分のスピリットの『召喚時』効果は発揮されなかった。`)
+        return
+    }
+    if (summonTriggerStopped(inst)) {
+        log(state, `${getCard(inst.cardId).name}：召喚時効果は発揮されなかった。`)
         return
     }
     log(state, `${sourceName}：${getCard(inst.cardId).name}が${getCard(rec.cardId).name}の『召喚時』効果を発揮した。`)

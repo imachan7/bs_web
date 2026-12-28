@@ -554,6 +554,9 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
             }
             return false
         }
+        if (action.to === "trash") {
+            return self !== null && battlers(state.players[owner]).some((s) => s.instanceId === self.instanceId) && bounceDenial(state, owner, self, "trash", true) === null
+        }
         if (action.to !== "hand") {
             if ((action.to === "deckBottom" || action.to === "deckTop") && action.target === "self") return self !== null && battlers(state.players[owner]).some((s) => s.instanceId === self.instanceId) && bounceDenial(state, owner, self, action.to, true) === null
             // 相手のバーストをデッキの下に戻すコスト（BS43-CP02-4）：バーストが無ければ払えない

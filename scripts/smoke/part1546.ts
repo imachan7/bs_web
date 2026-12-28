@@ -2,6 +2,7 @@
 // 候補の先頭へ自動合体する簡略化で、スピリット状態も先頭以外の合体先も選べなかった。
 // 共通ゲート braveCombineChoice を召喚の入口に置き、既に聞く経路では二重に聞かない。BRAVE.md §12.6）
 import {
+    answerCoreLevel,
     assert,
     createGame,
     createInstance,
@@ -75,6 +76,7 @@ console.log("=== 1. 候補複数：2番目の合体先を選べる ===")
     )
     const err = handleAction(s, "p1", { type: "resolveChoice", instanceId: second.instanceId })
     assert(err === null, `2番目を選べる: ${err}`)
+    answerCoreLevel(s, "p1") // 直接合体でも置くコアを選ぶ（#2358）
     assert(mikazuki(s) !== undefined && s.players.p1.field.combinedBraves.includes(mikazuki(s)!), "合体して召喚された")
     assert(second.braveRefs?.some((r) => r.instanceId === mikazuki(s)!.instanceId) === true, "2番目に合体している")
     assert(first.braveRefs === undefined || first.braveRefs.length === 0, "先頭には合体していない")
@@ -112,6 +114,7 @@ console.log("=== 3. 候補1つでも聞く ===")
     assert(s.pendingChoice?.kind === "target" && s.pendingChoice.candidates.length === 1, "候補1つでも選択待ちが出る")
     const err = handleAction(s, "p1", { type: "resolveChoice", instanceId: host.instanceId })
     assert(err === null, `合体先を選べる: ${err}`)
+    answerCoreLevel(s, "p1") // 直接合体でも置くコアを選ぶ（#2358）
     assert(host.braveRefs?.some((r) => r.instanceId === mikazuki(s)!.instanceId) === true, "その1体に合体した")
 }
 
@@ -194,6 +197,7 @@ console.log("=== 7. moveCards picks（トラッシュ）：入口のゲートで
     assert(s.pendingChoice?.kind === "target", `合体先の選択待ちが出る（実際: ${s.pendingChoice?.prompt ?? "なし"}）`)
     const err = handleAction(s, "p1", { type: "resolveChoice", instanceId: second.instanceId })
     assert(err === null, `合体先を選べる: ${err}`)
+    answerCoreLevel(s, "p1") // 直接合体でも置くコアを選ぶ（#2358）
     assert(second.braveRefs?.some((r) => r.instanceId === mikazuki(s)!.instanceId) === true, "選んだ相手に合体した")
     assert(first.braveRefs === undefined || first.braveRefs.length === 0, "先頭には合体していない")
 }
@@ -209,6 +213,7 @@ console.log("=== 8. デッキから公開経由（revealApplyOne）：入口の�
     assert(s.players.p1.deck.includes(MIKAZUKI), "選択待ちの間カードはデッキに戻っている")
     const err = handleAction(s, "p1", { type: "resolveChoice", instanceId: second.instanceId })
     assert(err === null, `合体先を選べる: ${err}`)
+    answerCoreLevel(s, "p1") // 直接合体でも置くコアを選ぶ（#2358）
     assert(second.braveRefs?.some((r) => r.instanceId === mikazuki(s)!.instanceId) === true, "選んだ相手に合体した")
     assert(first.braveRefs === undefined || first.braveRefs.length === 0, "先頭には合体していない")
     assert(!s.players.p1.deck.includes(MIKAZUKI), "召喚後にデッキへ残っていない")

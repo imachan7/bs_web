@@ -32,7 +32,7 @@ BSC32-002-2（kind `onSelfPutToTrashByEffect`、#2125 F47-28）。通知入口�
 | `server/src/logic/activateAbility.ts` | 4 | 4 | — |
 | `server/src/logic/attackDiscardToll.ts` | 1 | 1 | — |
 | `server/src/logic/blockDiscardToll.ts` | 1 | 1 | — |
-| `server/src/logic/bounce.ts` | 5 | 0 | フィールド個体・煌臨元・分身の元カード |
+| `server/src/logic/bounce.ts` | 6 | 0 | フィールド個体・煌臨元・分身の元カード（to: "trash" の自己トラッシュ行きを含む） |
 | `server/src/logic/bounceStayChoice.ts` | 1 | 1 | —（F47-25：戻しで残すコストの手札破棄） |
 | `server/src/logic/brave.ts` | 3 | 0 | フィールドのブレイヴ離脱 |
 | `server/src/logic/braveConditionGate.ts` | 1 | 0 | フィールドのスピリット状態ブレイヴ |
