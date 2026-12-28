@@ -722,6 +722,8 @@ function activatableAbilitiesOf(
                     : source.activatedUsedTurn?.[e.id]
             if (used === board.turn) continue
         }
+        // 「ステップに1回」（oncePerAttackStep）：triggered と記録（triggeredUsedAttackStep）を共用する（F50-11・BS50-046）
+        if (e.oncePerAttackStep === true && source.triggeredUsedAttackStep?.[e.id] === (board.attackStepSeq ?? 0)) continue
         // 「ターンにN回まで」（maxPerTurn）。onceScope:"name" はプレイヤーごと・カード名ごとに数える（キーは oncePerTurn と同じ）
         if (e.maxPerTurn !== undefined) {
             const used =
