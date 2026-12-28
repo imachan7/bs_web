@@ -298,9 +298,9 @@ console.log("=== 5. BS49-015 不気味なぬいぐるみオドール ===")
         try {
             const s = game(`c015-return-${String(back)}`)
             s.players.p1.hand = [TEMP]
-            s.players.p1.trash = [C015]
+            s.players.p1.trashCards = [C015]
             assert(handleAction(s, "p1", { type: "summon", handIndex: 0, cores: 1 }) === null, `${name}を召喚`)
-            assert(s.players.p1.hand.includes(C015) === back && s.players.p1.trash.includes(C015) === !back, back ? "アルディラの召喚でトラッシュから手札に戻る" : "名前が完全一致でなければ戻らない")
+            assert(s.players.p1.hand.includes(C015) === back && s.players.p1.trashCards.includes(C015) === !back, back ? "アルディラの召喚でトラッシュから手札に戻る" : "名前が完全一致でなければ戻らない")
         } finally {
             CARD_DB.delete(TEMP)
         }
