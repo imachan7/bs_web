@@ -294,6 +294,7 @@ export function createGame(
         millCountThisTurn: { p1: 0, p2: 0 },
         coreGainCountThisTurn: { p1: 0, p2: 0 },
         coreGainCountByEffect: {},
+        grandwalkerCoreGainThisTurn: {},
         millCountThisTurnMutual: { p1: 0, p2: 0 },
     }
     // 生成直後のフィールド（初期状態では通常空だが将来拡張に備えて）にもレベル置換を反映しておく
@@ -1639,6 +1640,7 @@ export function viewFor(state: GameState, viewer: Viewer): GameView {
         ...(state.magicEffectsUsedByName ? { magicEffectsUsedByName: state.magicEffectsUsedByName } : {}),
         coreGainCountThisTurn: { ...state.coreGainCountThisTurn },
         coreGainCountByEffect: { ...state.coreGainCountByEffect },
+        grandwalkerCoreGainThisTurn: { ...state.grandwalkerCoreGainThisTurn },
         ...(state.oppSpiritRemovedByEffectThisTurn ? { oppSpiritRemovedByEffectThisTurn: state.oppSpiritRemovedByEffectThisTurn } : {}),
         ...(state.ownSpiritDestroyedByOwnEffectColors ? { ownSpiritDestroyedByOwnEffectColors: state.ownSpiritDestroyedByOwnEffectColors } : {}),
         ...(state.selfSummonCostUsedNames ? { selfSummonCostUsedNames: state.selfSummonCostUsedNames } : {}),

@@ -63,6 +63,22 @@ export function withLifeReducedCount(a: EffectAction, n: number | undefined): Ef
     return a
 }
 
+// fieldEvent の eventCount（「増えたカード1枚につき」など。SD52-013-2）。
+// 適用の直前に countCounter:"fieldEventCount" を count へ掛け合わせて書き換える（withLifeReducedCount と同型）
+export function withFieldEventCount(a: EffectAction, n: number | undefined): EffectAction {
+    if (n === undefined) return a
+    if ("countCounter" in a && a.countCounter === "fieldEventCount") {
+        const { countCounter: _c, ...rest } = a
+        const unit = "count" in a && typeof a.count === "number" ? a.count : 1
+        return { ...rest, count: unit * n } as EffectAction
+    }
+    if (a.type === "sequence" || a.type === "simultaneous") return { ...a, actions: a.actions.map((x) => withFieldEventCount(x, n)) }
+    if (a.type === "if") return { ...a, then: withFieldEventCount(a.then, n), ...(a.else ? { else: withFieldEventCount(a.else, n) } : {}) }
+    if (a.type === "pay") return { ...a, then: withFieldEventCount(a.then, n) }
+    if (a.type === "chooseActionMode") return { ...a, modes: a.modes.map((m) => ({ ...m, actions: m.actions.map((x) => withFieldEventCount(x, n)) })) }
+    return a
+}
+
 // 「系統：「神銃」を持つスピリット状態のブレイヴに《煌臨》していたとき」（BS42-036-2 等）。
 // 重ねる直前の重ね先の情報は煌臨時誘発の引数で運び、適用の直前に if.cond の stackedOnto を
 // 真偽へ解決する（lifeReducedAtLeast 方式。state に一時欄を作らない）。info が無い発揮
