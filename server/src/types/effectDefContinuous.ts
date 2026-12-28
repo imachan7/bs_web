@@ -4,6 +4,7 @@ import type { AuraCondition, AuraCounter, AuraDef, CardPick, CardType, Color, Co
 import type { EffectDef } from "./effectDef"
 import type { MoveKourinOriginAction } from "./kourinOrigin"
 import type { SoulCoreZoneCond } from "./soulCoreCond"
+import type { SelfSoulCoreToTrashRewriteDef } from "./effectDefSoulCoreRewrite"
 import type { DateRange } from "../../../shared/rules/dateRange"
 import type { Pierce } from "../../../shared/rules/pierce"
 
@@ -184,6 +185,7 @@ export type EffectDefContinuous =
           attackerFilter: ResolvedTargetFilter // アタック中の発生源の絞り込み（LM18-10: kinds:["ultimate"], family:"邪神"）
           cost: "allSelfCoresToVoid" // このネクサスのコアすべてをボイドに置く
       }
+    | SelfSoulCoreToTrashRewriteDef
     | {
           id: string
           kind: "familySuppression"

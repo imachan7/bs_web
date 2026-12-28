@@ -1,0 +1,339 @@
+[
+  {
+    "cardId": "BSC35-A018",
+    "name": "アイカツ！システム",
+    "type": "nexus",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 1,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "このカードは系統：「星麗」を持つ。\nLv1･Lv2『自分のアタックステップ開始時』\n自分の手札にある系統：「衣装」を持つカード3枚をオープンして手元に置ける。\n3枚置いたとき、系統：「星麗」を持つ自分のスピリット1体をただちにアタックさせる。\nそのバトルの間、そのスピリットはブロックされない。\nLv2『自分のエンドステップ』\n自分の手元にある系統：「衣装」を持つカード2枚を手札に戻せる。",
+    "nexusKind": "normal",
+    "effects": [
+      {
+        "id": "BSC35-A018-e1",
+        "kind": "familyGrant",
+        "levels": null,
+        "target": "self",
+        "alsoOutsideField": true,
+        "family": "星麗"
+      },
+      {
+        "id": "BSC35-A018-e2",
+        "kind": "step",
+        "levels": [
+          1,
+          2
+        ],
+        "step": "attack",
+        "turn": "own",
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "moveCards",
+              "from": "hand",
+              "dest": "tegamoto",
+              "count": 3,
+              "exact": true,
+              "pick": {
+                "family": "衣装"
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastMoved",
+                "atLeast": 3
+              },
+              "then": {
+                "type": "sequence",
+                "actions": [
+                  {
+                    "type": "forceAttack",
+                    "filter": {
+                      "family": "星麗"
+                    }
+                  },
+                  {
+                    "type": "timedEffect",
+                    "duration": "battle",
+                    "target": "battleAttacker",
+                    "content": [
+                      {
+                        "type": "unblockable"
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BSC35-A018-e3",
+        "kind": "step",
+        "levels": [
+          2
+        ],
+        "step": "end",
+        "turn": "own",
+        "optional": true,
+        "action": {
+          "type": "moveCards",
+          "from": "tegamoto",
+          "dest": "hand",
+          "count": 2,
+          "exact": true,
+          "pick": {
+            "family": "衣装"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC35-A019",
+    "name": "アイドル活動！オンパレード！ver.",
+    "type": "magic",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "【タイプ：歌】\nこのカードは系統：「星麗」を持つ。\nメイン：\n自分のデッキを上から4枚オープンする。\nその中の、カード名に「アイドル活動！」を含まない、系統：「星麗」を持つカード2枚を手札に加える。\n残ったカードは好きな順番でデッキの下に戻す。\nフラッシュ：\nこのターンの間、系統：「星麗」を持つ自分のスピリットすべてをBP+2000する。",
+    "typeTags": [
+      "歌"
+    ],
+    "effects": [
+      {
+        "id": "BSC35-A019-e1",
+        "kind": "familyGrant",
+        "levels": null,
+        "target": "self",
+        "alsoOutsideField": true,
+        "family": "星麗"
+      },
+      {
+        "id": "BSC35-A019-e2",
+        "kind": "magic",
+        "timing": "main",
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 4
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "hand",
+              "count": 2,
+              "pick": {
+                "family": "星麗",
+                "nameNotContains": "アイドル活動！"
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "deckBottom",
+              "count": "all"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BSC35-A019-e3",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "timedEffect",
+          "duration": "turn",
+          "all": true,
+          "side": "own",
+          "filter": {
+            "family": "星麗"
+          },
+          "content": [
+            {
+              "type": "bp",
+              "amount": 2000
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC35-X02",
+    "name": "［スターフェス］リゼ・クロムウェル",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 6,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "星麗",
+      "詩姫",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 9000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "【チーム：アブソリューツ】\nLv1･Lv2･Lv3『お互いのアタックステップ』\nこのスピリットと[ソウルコア]が置かれている自分のスピリットすべては、相手の効果で、コア0個にならず、フィールドから手札/デッキに戻らない。\nLv2･Lv3『お互いのアタックステップ』\n系統：「詩姫」を持つ自分のスピリットの「このスピリットの[ソウルコア]をトラッシュに置く」効果を、「1コスト支払う」効果に変更できる。",
+    "team": [
+      "アブソリューツ"
+    ],
+    "effects": [
+      {
+        "id": "BSC35-X02-e1",
+        "kind": "immunityGrant",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "target": "ownAll",
+        "filter": {
+          "hasSoulCore": true
+        },
+        "against": "bounce",
+        "toDeck": true,
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        }
+      },
+      {
+        "id": "BSC35-X02-e1b",
+        "kind": "immunityGrant",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "target": "self",
+        "against": "bounce",
+        "toDeck": true,
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        }
+      },
+      {
+        "id": "BSC35-X02-e2",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "both",
+        "constraint": {
+          "type": "coreFloorByCost",
+          "floor": 1,
+          "ownOnly": true,
+          "byOpponentOnly": true,
+          "filter": {
+            "hasSoulCore": true
+          }
+        }
+      },
+      {
+        "id": "BSC35-X02-e3",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "both",
+        "constraint": {
+          "type": "coreFloorByCost",
+          "floor": 1,
+          "selfOnly": true,
+          "byOpponentOnly": true
+        }
+      },
+      {
+        "id": "BSC35-X02-e4",
+        "kind": "selfSoulCoreToTrashRewrite",
+        "levels": [
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "both",
+        "filter": {
+          "family": "詩姫"
+        },
+        "payCost": 1
+      }
+    ]
+  }
+]
