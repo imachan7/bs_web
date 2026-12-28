@@ -1,4 +1,4 @@
-// smoke パート2178（BS49 創界神に触れる14枚（既存部品のみ）：特に確かめる所1〜8）
+// smoke パート2178（BS49 創界神に触れる14枚（既存部品のみ）：特に確かめる所）
 import {
     assert,
     createGame,
@@ -14,7 +14,8 @@ import {
 } from "./helpers"
 import type { GameState, PlayerId } from "./helpers"
 import { instanceSymbolCount } from "../../shared/rules/symbols"
-import { destroyCostThresholdBonusFor } from "../../server/src/logic/EffectModules"
+import { cardHasFamily } from "../../shared/rules"
+import { CARD_DB } from "../../server/src/logic/GameState"
 
 const ALLRIC = "BS49-029" // ゴッドシーカー 天騎士オールリィチ（緑・スピリット）
 const CARMYLE = "BS49-066" // 波槍の神海賊カーマイル（青・スピリット）
@@ -340,21 +341,55 @@ console.log("=== 7. RV006-3: 回復を断ってもライフ減少は行う・白
 
 console.log("=== 8. 088-3: 創界神スサノヲのコスト破壊上限+2（Lv2・お互いのアタックステップのみ） ===")
 {
-    // 動く：Lv2・アタックステップ中に創界神スサノヲのコスト破壊へ +2（BS49-X10未収録のため既存創界神を名前確認の代替ではなく、条件一致/不一致を検証）
-    const s = game("088-3-check")
-    const temple = putNexus(s, "p1", SUSANOO_TEMPLE, 1) // Lv2
-    const otherGw = putNexus(s, "p1", GW_RED, 0)
-    s.phase = "attack"
-    // 他名の創界神ネクサスには乗らない
-    assert(destroyCostThresholdBonusFor(s, "p1", "nexus", true, GW_RED, otherGw) === 0, "088-3: 創界神スサノヲ以外の創界神には乗らない")
-    // メインステップでは乗らない
-    s.phase = "main"
-    assert(destroyCostThresholdBonusFor(s, "p1", "nexus", true, GW_RED, otherGw) === 0, "088-3: メインステップでは乗らない")
-    // Lv1では乗らない
-    temple.cores = 0
-    refreshLevelAsOverrides(s)
-    s.phase = "attack"
-    assert(destroyCostThresholdBonusFor(s, "p1", "nexus", true, GW_RED, otherGw) === 0, "088-3: Lv1では乗らない")
+    // 創界神スサノヲ（BS49-X10）が未収録のため、名前だけ差し替えた創界神ネクサスで確かめる
+    const SUSANOO = "TEST-SUSANOO"
+    CARD_DB.set(SUSANOO, { ...getCard(GW_RED), cardId: SUSANOO, name: "創界神スサノヲ" })
+    const COST5 = "BS03-009" // 火吹きメルト
+    const COST6 = "BS02-023" // 双蛇ヒュドラム
+    assert(getCard(COST5).cost === 5 && getCard(COST6).cost === 6, "088-3: 対象のコスト")
+    // コスト3以下を破壊する創界神ネクサスの効果で、cost の相手スピリットが破壊されるか
+    const destroys = (label: string, gwId: string, targetId: string, opt: { phase?: "main"; turn?: PlayerId; templeCores?: number } = {}): boolean => {
+        const s = game(`088-3-${label}`)
+        putNexus(s, "p1", SUSANOO_TEMPLE, opt.templeCores ?? 1)
+        const gw = putNexus(s, "p1", gwId, 0)
+        const enemy = putSpirit(s, "p2", targetId, 1)
+        s.phase = opt.phase ?? "attack"
+        s.turnPlayer = opt.turn ?? "p1"
+        resolveAction(s, "p1", gw, { type: "destroy", count: 1, filter: { cost: { max: 3 } } }, undefined, getCard(gwId).colors, "nexus", undefined, undefined, gwId)
+        return !s.players.p2.field.spirits.some((x) => x.instanceId === enemy.instanceId)
+    }
+    assert(destroys("ok", SUSANOO, COST5), "088-3: 自分のアタックステップ、コスト3以下の破壊がコスト5まで届く")
+    assert(destroys("opp-turn", SUSANOO, COST5, { turn: "p2" }), "088-3: 相手のアタックステップでも届く")
+    assert(!destroys("cost6", SUSANOO, COST6), "088-3: コスト6には届かない")
+    assert(!destroys("other-gw", GW_RED, COST5), "088-3: 創界神スサノヲ以外には足されない")
+    assert(!destroys("main", SUSANOO, COST5, { phase: "main" }), "088-3: メインステップでは足されない")
+    assert(!destroys("lv1", SUSANOO, COST5, { templeCores: 0 }), "088-3: Lv1では足されない")
+    CARD_DB.delete(SUSANOO)
+}
+
+console.log("=== 9. 074-3: カード名の異なるエジットの創界神ネクサス4つ以上で究極シンボル4つ（Lv4） ===")
+{
+    const EGYPT = ["BS47-X07", "BS44-X08", "BS45-X09", "BS47-X08"] // ホルス・オシリス・セト・トト
+    assert(EGYPT.every((id) => getCard(id).nexusKind === "grandwalker" && getCard(id).family.includes("エジット")), "074-3: 4枚ともエジットの創界神ネクサス")
+    const symbols = (label: string, gws: string[], cores: number): number => {
+        const s = game(`074-3-${label}`)
+        const deshert = putSpirit(s, "p1", DESHERT, cores)
+        for (const id of gws) putNexus(s, "p1", id, 0)
+        refreshLevelAsOverrides(s)
+        return instanceSymbolCount(deshert)
+    }
+    const base = symbols("base", [], 2)
+    assert(symbols("four", EGYPT, 2) === base + 4, "074-3: 名前の違う4つでシンボルが4つ増える")
+    assert(symbols("same-name", [...EGYPT.slice(0, 3), EGYPT[0]!], 2) === base, "074-3: 同じ名前を含む4つでは増えない")
+    assert(symbols("lv3", EGYPT, 1) === base, "074-3: Lv3では増えない")
+}
+
+console.log("=== 10. 088-1: 手札・デッキでも系統「天渡」を持つ ===")
+{
+    const s = game("088-1")
+    assert(!getCard(SUSANOO_TEMPLE).family.includes("天渡"), "088-1: 印刷された系統には無い")
+    assert(cardHasFamily(s, "p1", getCard(SUSANOO_TEMPLE), "天渡"), "088-1: 場の外でも系統「天渡」を持つ")
+    assert(!cardHasFamily(s, "p1", getCard(NEXUS), "天渡"), "088-1: ほかのネクサスには付かない")
 }
 
 console.log("すべてのチェックに合格しました 🎉（part2178）")
