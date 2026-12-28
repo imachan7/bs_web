@@ -1,0 +1,756 @@
+[
+  {
+    "cardId": "BS48-003",
+    "name": "ゴッドシーカー 祈祷竜アビナヤ",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "god"
+    ],
+    "family": [
+      "古竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分のデッキを上から3枚オープンできる。\nその中の創界神ネクサスカードの「ブラフマー」1枚と、系統：「天渡」/「化神」/「神話」を持つ赤のカード1枚を手札に加える。\n残ったカードはデッキの上か下だけに戻す。\nLv1･Lv2\nお互いのデッキは、ターンに3枚までしか破棄されない。",
+    "effects": [
+      {
+        "id": "BS48-003-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 3
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "hand",
+              "count": 1,
+              "picks": [
+                {
+                  "cardType": "nexus",
+                  "nexusKind": "grandwalker",
+                  "nameIncludes": "ブラフマー"
+                },
+                {
+                  "color": "red",
+                  "family": [
+                    "天渡",
+                    "化神",
+                    "神話"
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "deckTopOrBottom",
+              "count": "all"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS48-003-e2",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2
+        ],
+        "constraint": {
+          "type": "millCap",
+          "maxCount": 3,
+          "perTurn": true,
+          "mutual": true
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS48-008",
+    "name": "円斬龍マ・クラム -人態-",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "red",
+      "god"
+    ],
+    "family": [
+      "天渡",
+      "古竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n相手のネクサス1つを破壊し、自分のトラッシュにあるカード名：「円斬龍マ・クラム -人態-」以外の系統：「古竜」/「神話」を持つカード1枚を手札に戻す。\nLv2･Lv3『このスピリットのアタック時』\n相手のスピリット/アルティメット1体を指定してアタックできる。",
+    "effects": [
+      {
+        "id": "BS48-008-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "nexus": "only",
+              "count": 1
+            },
+            {
+              "type": "moveCards",
+              "from": "trash",
+              "dest": "hand",
+              "count": 1,
+              "pick": {
+                "family": [
+                  "古竜",
+                  "神話"
+                ],
+                "nameExcludes": "円斬龍マ・クラム -人態-"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS48-008-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "directAttack",
+          "constraint": {
+            "type": "canDirectAttack",
+            "targetFilter": "any",
+            "includeUltimate": true
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS48-017",
+    "name": "ゴッドシーカー 舞踊龍ナタラージャ",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 3,
+    "reduction": [
+      "purple",
+      "god"
+    ],
+    "family": [
+      "死竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分のデッキを上から3枚オープンできる。\nその中のカード名：「破壊の創界神シヴァ」1枚と、系統：「天渡」/「化神」/「神話」を持つ紫のカード1枚を手札に加える。\n残ったカードは好きな順番でデッキの上か下だけに戻す。\nLv1･Lv2\nお互いのデッキは、ターンに4枚以上破棄されない。",
+    "effects": [
+      {
+        "id": "BS48-017-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 3
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "hand",
+              "count": 1,
+              "picks": [
+                {
+                  "name": "破壊の創界神シヴァ"
+                },
+                {
+                  "color": "purple",
+                  "family": [
+                    "天渡",
+                    "化神",
+                    "神話"
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "deckTopOrBottom",
+              "count": "all"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS48-017-e2",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2
+        ],
+        "constraint": {
+          "type": "millCap",
+          "maxCount": 3,
+          "perTurn": true,
+          "mutual": true
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS48-048",
+    "name": "ゴッドシーカー 神華の妖精プリムラ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow",
+      "god"
+    ],
+    "family": [
+      "楽族"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分のデッキを上から3枚オープンできる。\nその中のカード名：「創界神アプロディーテ」1枚と、系統：「天渡」/「化神」/「神話」を持つ黄のカード1枚を手札に加える。\n残ったカードは好きな順番でデッキの上か下だけに戻す。\nLv1･Lv2\nお互いのデッキは、ターンに4枚以上破棄されない。",
+    "effects": [
+      {
+        "id": "BS48-048-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 3
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "hand",
+              "count": 1,
+              "picks": [
+                {
+                  "name": "創界神アプロディーテ"
+                },
+                {
+                  "color": "yellow",
+                  "family": [
+                    "天渡",
+                    "化神",
+                    "神話"
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "deckTopOrBottom",
+              "count": "all"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS48-048-e2",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2
+        ],
+        "constraint": {
+          "type": "millCap",
+          "maxCount": 3,
+          "perTurn": true,
+          "mutual": true
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS48-053",
+    "name": "神華の妖精イーリス",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 5,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "god"
+    ],
+    "family": [
+      "天渡",
+      "楽族"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットのアタック時』\n自分のデッキを上から1枚オープンできる。\nそのカードが系統：「楽族」/「神話」を持つとき、ターンに1回、このスピリットは回復する。\nオープンしたカードは手札に加える。\nLv2『自分のアタックステップ』\n自分のフィールドにマジックカードが置かれたとき、相手のスピリット/アルティメット1体を手札に戻す。",
+    "effects": [
+      {
+        "id": "BS48-053-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": {
+                  "revealed": {
+                    "family": [
+                      "楽族",
+                      "神話"
+                    ]
+                  }
+                },
+                "atLeast": 1
+              },
+              "oncePerTurn": "BS48-053-e1-refresh",
+              "then": {
+                "type": "refresh",
+                "target": "self"
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "hand",
+              "count": "all"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS48-053-e2",
+        "kind": "fieldEvent",
+        "event": "ownFieldMagicPlaced",
+        "levels": [
+          2
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "action": {
+          "type": "return",
+          "to": "hand",
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS48-X08",
+    "name": "創造の創界神ブラフマー",
+    "type": "nexus",
+    "colors": [
+      "red"
+    ],
+    "cost": 2,
+    "reduction": [
+      "red"
+    ],
+    "family": [
+      "創界神",
+      "インディーダ"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "god"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "《神託》〔古竜/天渡/化神＆コスト3以上〕〔赤＆神装＆ブレイヴ〕\n◆対象の自分のスピリット/ブレイヴを召喚/煌臨したとき、このネクサスにコア+1できる。\n◆このネクサスを配置したとき、同じカード名の自分の創界神ネクサスがなければ、自分のデッキの上から3枚をトラッシュに置ける。\nその中の対象カード1枚につき、このネクサスにコア+1する。\nLv1･Lv2\nこのネクサスのシンボルは赤としても扱う。\n【転神：2】\nLv1･Lv2\nフラッシュ『自分のアタックステップ』\n〔このネクサスのコア2個をボイドに置く〕このターンの間、このネクサスは、Lv1/Lv2BPが3000のスピリットとしても扱い、創界神ネクサス以外では破壊されない。\n【神技：2】\nLv2\nフラッシュ『お互いのアタックステップ』\n〔このネクサスのコア2個をボイドに置く〕自分の手札/手元にある系統：「創造」を持つカード1枚を召喚する。",
+    "nexusKind": "grandwalker",
+    "coreLimit": null,
+    "effects": [
+      {
+        "id": "BS48-X08-e1",
+        "kind": "colorAs",
+        "levels": [
+          1,
+          2
+        ],
+        "colors": [
+          "red"
+        ],
+        "ability": null
+      },
+      {
+        "id": "BS48-X08-e2",
+        "kind": "activated",
+        "ability": null,
+        "keyword": "tenshin",
+        "timing": "flash",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "levels": [
+          1,
+          2
+        ],
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "grandwalkerCores",
+            "count": 2
+          },
+          "then": {
+            "type": "tenshin",
+            "bp": 3000,
+            "until": "turn"
+          }
+        }
+      },
+      {
+        "id": "BS48-X08-e3",
+        "kind": "activated",
+        "ability": "skill",
+        "timing": "flash",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "levels": [
+          2
+        ],
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "grandwalkerCores",
+            "count": 2
+          },
+          "then": {
+            "type": "moveCards",
+            "from": "hand",
+            "alsoFrom": "tegamoto",
+            "dest": "summon",
+            "pay": "cost",
+            "count": 1,
+            "pick": {
+              "family": "創造"
+            }
+          }
+        }
+      }
+    ],
+    "oracle": {
+      "targets": [
+        {
+          "cardType": "spirit",
+          "family": [
+            "古竜",
+            "天渡",
+            "化神"
+          ],
+          "cost": {
+            "min": 3
+          }
+        },
+        {
+          "cardType": "brave",
+          "color": "red",
+          "family": "神装"
+        }
+      ],
+      "limit": null
+    }
+  },
+  {
+    "cardId": "BS48-X09",
+    "name": "破壊の創界神シヴァ",
+    "type": "nexus",
+    "colors": [
+      "purple"
+    ],
+    "cost": 2,
+    "reduction": [
+      "purple"
+    ],
+    "family": [
+      "創界神",
+      "インディーダ"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 4,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "god"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "このネクサス/スピリットは創界神ネクサス対象の効果しか受けない。\nこのネクサス/スピリットには神託と創界神ネクサス対象の効果でしかコアを置けず、そのコアは創界神ネクサス対象の効果しか受けず移動できない。\n《神託》〔死竜/天渡/化神＆コスト3以上〕〔紫＆神装＆ブレイヴ〕\n◆対象の自分のスピリット/ブレイヴを召喚/煌臨したとき、ボイドからコア1個をこのネクサスに置ける。\n◆このネクサスを配置したとき、同じカード名の自分の創界神ネクサスがなければ、自分のデッキの上から3枚をトラッシュに置ける。\nその中の対象カード1枚につき、ボイドからコア1個をこのネクサスに置く。\nLv1･Lv2\nこのネクサスのシンボルは紫としても扱う。\n【転神：2】\nLv1･Lv2\nフラッシュ『自分のアタックステップ』\n〔このネクサスのコア2個をボイドに置く〕このターンの間、このネクサスは、Lv1/Lv2BPが3000のスピリットとしても扱い、創界神ネクサス以外では破壊されない。\n【神域】\nLv2\nフラッシュ『お互いのアタックステップ』\nターンに1回、自分の手札1枚を裏向きで手元に置くことで、コア3個以下の相手のスピリット/アルティメット1体を破壊する。",
+    "nexusKind": "grandwalker",
+    "coreLimit": null,
+    "effects": [
+      {
+        "id": "BS48-X09-e1",
+        "kind": "colorAs",
+        "levels": [
+          1,
+          2
+        ],
+        "colors": [
+          "purple"
+        ],
+        "ability": null
+      },
+      {
+        "id": "BS48-X09-e2",
+        "kind": "activated",
+        "ability": null,
+        "keyword": "tenshin",
+        "timing": "flash",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "levels": [
+          1,
+          2
+        ],
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "grandwalkerCores",
+            "count": 2
+          },
+          "then": {
+            "type": "tenshin",
+            "bp": 3000,
+            "until": "turn"
+          }
+        }
+      },
+      {
+        "id": "BS48-X09-e3",
+        "kind": "activated",
+        "ability": "domain",
+        "timing": "flash",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "levels": [
+          2
+        ],
+        "oncePerTurn": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveCards",
+            "from": "hand",
+            "dest": "tegamotoFaceDown",
+            "count": 1
+          },
+          "then": {
+            "type": "destroy",
+            "count": 1,
+            "filter": {
+              "maxCores": 3,
+              "kinds": [
+                "spirit",
+                "ultimate"
+              ]
+            }
+          }
+        }
+      }
+    ],
+    "oracle": {
+      "targets": [
+        {
+          "cardType": "spirit",
+          "family": [
+            "死竜",
+            "天渡",
+            "化神"
+          ],
+          "cost": {
+            "min": 3
+          }
+        },
+        {
+          "cardType": "brave",
+          "color": "purple",
+          "family": "神装"
+        }
+      ],
+      "limit": null
+    }
+  }
+]
