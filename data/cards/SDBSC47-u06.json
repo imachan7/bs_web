@@ -859,7 +859,8 @@
         ],
         "to": [
           "hand",
-          "deck"
+          "deck",
+          "swap"
         ]
       },
       {

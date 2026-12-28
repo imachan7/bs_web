@@ -55,7 +55,7 @@ export function cardSelfCantReturnOrSwap(
     for (const effect of card(cardId).effects) {
         if (effect.kind !== "selfCantReturnOrSwap") continue
         if (!effect.zones.includes(zone)) continue
-        if (to !== "swap" && !effect.to.includes(to)) continue
+        if (!effect.to.includes(to)) continue
         noteCoverage(effect, "selfCantReturnOrSwap")
         return true
     }

@@ -31,6 +31,7 @@ import { triggerStopped } from "./triggerSuppression"
 import { grantReaches } from "./lend"
 import { bravesOf, braveBpBonus, instColors, currentLevel, effectActiveAtLevel, effectSources, instAllCosts, instFamilies, instHasColor, instHasCost, instIsCombined, instIsVanilla, instKind, instTeams, isSpiritOnField, isVirtualSource, opponentFieldColorCount, ownAllBattlersHaveFamily, ownAllHaveFamily, ownAllNexusesHaveFamily, ownAllHaveTeam, ownAllSpiritsHaveFamily, ownDistinctTeamSpiritCount, ownFamilyNameKindsAtLeast, ownFieldOnlyColor, ownTeamAtLeast, battlerOwnerOf, spiritCountWeight } from "./level"
 import { countSymbols, handPlusTegamotoSizeOf, tegamotoSizeOf, handSizeOf, instanceSymbolCount, ownCardsOnlyColor, ownFieldOnlySymbolColor, ownSymbolColorCount } from "./symbols"
+import { tegamotoImmuneFor } from "./tegamotoImmunity"
 import { selfHasSoulCore, soulCoreInZone } from "./soulCore"
 import { cardNameContains, cardNameIs, fieldCandidates, instMatchesCostFilter, isCombinedWithSymbollessBrave, matchesTarget } from "./targetFilter"
 import { countTrashCards, matchesPick } from "./cardPick"
@@ -72,8 +73,14 @@ export function countAuraCounter(
     if (counter === "ownHand") return handSizeOf(board.players[sourcePid])
     if (counter === "opponentHand") return handSizeOf(board.players[sourcePid === "p1" ? "p2" : "p1"])
     if (counter === "ownHandPlusTegamoto") return handPlusTegamotoSizeOf(board.players[sourcePid])
-    if (counter === "opponentHandPlusTegamoto") return handPlusTegamotoSizeOf(board.players[sourcePid === "p1" ? "p2" : "p1"])
-    if (counter === "opponentTegamoto") return tegamotoSizeOf(board.players[sourcePid === "p1" ? "p2" : "p1"])
+    if (counter === "opponentHandPlusTegamoto") {
+        const opp: PlayerId = sourcePid === "p1" ? "p2" : "p1"
+        return handSizeOf(board.players[opp]) + (tegamotoImmuneFor(board, opp, sourcePid, { kind: "count" }) ? 0 : tegamotoSizeOf(board.players[opp]))
+    }
+    if (counter === "opponentTegamoto") {
+        const opp: PlayerId = sourcePid === "p1" ? "p2" : "p1"
+        return tegamotoImmuneFor(board, opp, sourcePid, { kind: "count" }) ? 0 : tegamotoSizeOf(board.players[opp])
+    }
     if (typeof counter === "object" && "minus" in counter) {
         const [a, b] = counter.minus
         return countAuraCounter(board, sourcePid, a, targetInst, countingSourceType) - countAuraCounter(board, sourcePid, b, targetInst, countingSourceType)

@@ -23,7 +23,7 @@ export function summonModesFor(
     board: Board,
     pid: PlayerId,
     cardId: string,
-    zone: "hand" | "tegamoto" = "hand",
+    zone: "hand" | "tegamoto" | "tegamotoFaceDown" = "hand",
 ): SummonModeDef[] {
     const c = card(cardId)
     if (c.type !== "spirit" && c.type !== "brave" && c.type !== "ultimate") return []
@@ -49,6 +49,7 @@ export function summonModesFor(
     }
     if (checkMainTimingError(board, pid) !== null) return defs
     defs.push({ mode: { kind: "normal" }, label: "召喚する", payment: "normal" })
+    if (zone === "tegamotoFaceDown") return defs
     if (summonExhaustChoice(board, pid, cardId) !== null) {
         defs.push({ mode: { kind: "normal", exhausted: true }, label: "疲労状態で召喚する", payment: "normal" })
     }
@@ -84,7 +85,7 @@ export function summonModeAvailable(
     pid: PlayerId,
     cardId: string,
     mode: SummonMode,
-    zone: "hand" | "tegamoto" = "hand",
+    zone: "hand" | "tegamoto" | "tegamotoFaceDown" = "hand",
 ): boolean {
     return summonModesFor(board, pid, cardId, zone).some(
         (d) =>

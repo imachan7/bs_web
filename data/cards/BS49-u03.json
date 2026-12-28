@@ -1,0 +1,492 @@
+[
+  {
+    "cardId": "BS49-RV003",
+    "name": "黒壬龍オブシディアン・ドラゴン",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 5,
+    "reduction": [
+      "purple",
+      "purple",
+      "god"
+    ],
+    "family": [
+      "天渡",
+      "死竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 9000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分のデッキを上から2枚裏向きで手元に置ける。\nそうしたとき、自分の手元にある裏向きのカード2枚につきコア1個を、相手のスピリット/アルティメット1体から相手のトラッシュに置く。\nこの効果はターンに1回しか使えない。\nLv2･Lv3『このスピリットのアタック時』\n自分の手札1枚を裏向きで手元に置ける。\nそうしたとき、このスピリットをコスト6にし、紫のシンボル1つを追加する。",
+    "effects": [
+      {
+        "id": "BS49-RV003-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "oncePerTurn": true,
+        "onceScope": "name",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "moveCards",
+              "from": "deck",
+              "dest": "tegamotoFaceDown",
+              "count": 2
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastMoved",
+                "atLeast": 2
+              },
+              "then": {
+                "type": "removeCores",
+                "side": "opponent",
+                "from": [
+                  "field"
+                ],
+                "filter": {
+                  "kinds": [
+                    "spirit",
+                    "ultimate"
+                  ]
+                },
+                "to": "trash",
+                "target": "one",
+                "count": 1,
+                "countCounter": {
+                  "div": [
+                    "ownTegamotoFaceDown",
+                    2
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS49-RV003-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "moveCards",
+              "from": "hand",
+              "dest": "tegamotoFaceDown",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastMoved",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "timedEffect",
+                "target": "self",
+                "duration": "battle",
+                "content": [
+                  {
+                    "type": "cost",
+                    "amount": 0,
+                    "setTo": 6
+                  },
+                  {
+                    "type": "symbolAdd",
+                    "color": "purple",
+                    "count": 1
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS49-X02",
+    "name": "時空の破壊魔龍ラクタ・ヴィージャ",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 4,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "天渡",
+      "死竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "このカード/スピリットは、お互いの効果でフィールド/トラッシュ/手元から、手札/デッキに戻らない。\nフラッシュ『相手のアタックステップ』\n手札/裏向きで手元にあるこのカードを召喚することで、自分の手札1枚を裏向きで手元に置く。\nそうしたとき、ただちにバトルを終了させ、自分の手元にある裏向きのカードが5枚以上なら、相手のスピリット/アルティメット1体を破壊する。\nLv2･Lv3『このスピリットのアタック時』\n相手のフィールドのコア2個を相手のトラッシュに置く。",
+    "effects": [
+      {
+        "id": "BS49-X02-e1",
+        "kind": "selfCantReturnOrSwap",
+        "zones": [
+          "field",
+          "trash",
+          "tegamoto"
+        ],
+        "to": [
+          "hand",
+          "deck"
+        ]
+      },
+      {
+        "id": "BS49-X02-e2",
+        "kind": "flashSummonFromHand",
+        "from": "handOrTegamotoFaceDown",
+        "levels": null,
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "opponent"
+        },
+        "payment": "normal",
+        "requireOtherHandAtLeast": 1,
+        "then": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "moveCards",
+              "from": "hand",
+              "dest": "tegamotoFaceDown",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastMoved",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "sequence",
+                "actions": [
+                  {
+                    "type": "endBattle"
+                  },
+                  {
+                    "type": "if",
+                    "cond": {
+                      "count": "ownTegamotoFaceDown",
+                      "atLeast": 5
+                    },
+                    "then": {
+                      "type": "destroy",
+                      "count": 1,
+                      "filter": {
+                        "kinds": [
+                          "spirit",
+                          "ultimate"
+                        ]
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS49-X02-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "removeCores",
+          "side": "opponent",
+          "from": [
+            "field"
+          ],
+          "to": "trash",
+          "target": "spread",
+          "count": 2
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS49-019",
+    "name": "カタックドラゴン",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 4,
+    "reduction": [
+      "purple",
+      "purple",
+      "god"
+    ],
+    "family": [
+      "死竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『自分のアタックステップ』\n系統：「死竜」を持つ自分のスピリットがアタックしたとき、自分の手札2枚までを裏向きで手元に置ける。\nこの効果で手元に置いたとき、自分はデッキから1枚ドローする。\nこの効果は重複しない。\nLv2\n相手のバーストが発動するとき、自分の手元にある裏向きのカード2枚を ゲームから除外することで、相手のバースト1つを破棄する。",
+    "effects": [
+      {
+        "id": "BS49-019-e1",
+        "kind": "fieldEvent",
+        "event": "anySpiritAttacked",
+        "levels": [
+          1,
+          2
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "subjectSide": "own",
+        "subjectFilter": {
+          "family": "死竜"
+        },
+        "uniqueByName": true,
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "moveCards",
+              "from": "hand",
+              "dest": "tegamotoFaceDown",
+              "count": 2,
+              "upTo": true
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastMoved",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "draw",
+                "count": 1
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS49-019-e2",
+        "kind": "burstActivationNegate",
+        "levels": [
+          2
+        ],
+        "excludeOwnTegamotoFaceDown": 2
+      }
+    ]
+  },
+  {
+    "cardId": "BS49-037",
+    "name": "アルゴの英雄獣アタランテー",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 7,
+    "reduction": [
+      "green",
+      "green",
+      "green",
+      "green",
+      "god"
+    ],
+    "family": [
+      "界渡",
+      "勇傑",
+      "剣獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "手札にあるこのカードは、相手の効果を受けない。\nLv1･Lv2『このスピリットのアタック時』\n本来のコストが6/7/8の相手のスピリット/アルティメット1体を手元に置ける。\nそうしたとき、このスピリットは回復する。\nこの効果は【重装甲】/【超装甲】以外では防げない。\nLv2『このスピリットのアタック時』\n相手のバーストは発動できない。\nさらに、相手の手元にある赤/白/裏向きのカード1枚を ゲームから除外できる。",
+    "effects": [
+      {
+        "id": "BS49-037-e1",
+        "kind": "cardSelfImmunity",
+        "zones": [
+          "hand"
+        ],
+        "from": "opponent"
+      },
+      {
+        "id": "BS49-037-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "return",
+              "to": "tegamoto",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ],
+                "minPrintedCost": 6,
+                "maxPrintedCost": 8
+              },
+              "pierce": {
+                "stoppedOnlyBy": [
+                  "heavyArmor",
+                  "superArmor"
+                ]
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastMoved",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "refresh",
+                "target": "self"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS49-037-e3a",
+        "kind": "globalConstraint",
+        "levels": [
+          2
+        ],
+        "constraint": {
+          "type": "battleLockWhileBattling",
+          "lock": "burst",
+          "role": "attacker"
+        }
+      },
+      {
+        "id": "BS49-037-e3b",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "moveCards",
+          "from": "tegamoto",
+          "alsoFrom": "tegamotoFaceDown",
+          "side": "opponent",
+          "dest": "excluded",
+          "count": 1,
+          "pick": {
+            "color": [
+              "red",
+              "white"
+            ]
+          }
+        }
+      }
+    ]
+  }
+]

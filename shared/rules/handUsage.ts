@@ -284,7 +284,7 @@ function buildSummonOption(
             ? null
             : (checkMainTimingError(board, pid) ?? "召喚できるタイミングではありません")
     const serverDenial = board.handUseDenials?.[handUseDenialKey(zone, index, { kind: "summon", mode, ...(optionalCost !== undefined ? { optionalCost } : {}), ...(payAllCost !== undefined ? { payAllCost } : {}) })] ?? null
-    const zoneBanDenial = isFaceDown ? tegamotoCardsBanned(board, pid) : zone === "tegamoto" ? tegamotoCardsBanned(board, pid, cardId) : null
+    const zoneBanDenial = isFaceDown ? tegamotoCardsBanned(board, pid, undefined, true) : zone === "tegamoto" ? tegamotoCardsBanned(board, pid, cardId) : null
     const denial =
         pendingDenial ??
         zoneBanDenial ??
@@ -816,15 +816,22 @@ export function tegamotoFaceDownUsageOptions(
     const fieldCores = ctx?.fieldCores ?? defaultFieldCores(board, pid, m, "tegamotoFaceDown")
     const pendingDenial = ctx?.pendingChoice ? "選択待ち中です" : null
 
-    // 1. 通常召喚（スピリット・ブレイヴ・アルティメットのみ。ネクサス配置や手元での特殊召喚方式は無し）
+    // 1. 通常召喚＋裏向き手元からのフラッシュ召喚（BS49-X02・Q7853）
     if (m.type === "spirit" || m.type === "brave" || m.type === "ultimate") {
-        options.push(buildSummonOption(board, pid, tegamotoIndex, m, "tegamotoFaceDown", fieldCores, ctx, NO_HAND_SUMMON_EXTRAS))
+        const modeDefs = summonModesFor(board, pid, cardId, "tegamotoFaceDown")
+        if (modeDefs.length > 0) {
+            for (const modeDef of modeDefs) {
+                options.push(buildSummonOption(board, pid, tegamotoIndex, m, "tegamotoFaceDown", fieldCores, ctx, NO_HAND_SUMMON_EXTRAS, undefined, modeDef))
+            }
+        } else {
+            options.push(buildSummonOption(board, pid, tegamotoIndex, m, "tegamotoFaceDown", fieldCores, ctx, NO_HAND_SUMMON_EXTRAS))
+        }
     }
 
     // 2. マジックカードの使用のみ（Q655：magicAs スピリットはマジックとして使用できない。裏向きなので手元耐性は働かない Q653）
     if (m.type === "magic") {
         options.push(
-            ...buildMagicOptions(board, pid, tegamotoIndex, m, "tegamotoFaceDown", fieldCores, pendingDenial, tegamotoCardsBanned(board, pid)),
+            ...buildMagicOptions(board, pid, tegamotoIndex, m, "tegamotoFaceDown", fieldCores, pendingDenial, tegamotoCardsBanned(board, pid, undefined, true)),
         )
     }
 

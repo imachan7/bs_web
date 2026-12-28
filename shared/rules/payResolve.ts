@@ -5,6 +5,7 @@
 // payActionSupportedForShared で落とし、マジック・誘発の pay はサーバー従来判定へ戻す。
 // 起動 pay にそういう形を書いたら validate の全カード走査で落ちる（範囲外を true で素通りさせない）。
 import { nexusInstances } from "./grandwalker"
+import { nonGrandwalkerCombinedBraves } from "./sagaBrave"
 import type {
     CardData,
     CardInstance,
@@ -21,7 +22,7 @@ import type {
     TargetFilter,
 } from "../../server/src/type"
 import type { Board, BoardPlayer } from "../board"
-import { deckCountOf } from "../board"
+import { deckCountOf, tegamotoFaceDownCountOf } from "../board"
 import { card } from "../cardDb"
 import { noteCoverage } from "../coverage"
 import { zoneCardCostAs } from "../cost"
@@ -64,6 +65,7 @@ import { filterHasRecordAxis, normalizeFilterForPay, SELF_REQUIRED } from "./fil
 import { handGainCapFor, handGainDenial, ownHandDiscardModFor } from "./handGate"
 import { handCardSelfImmune, handImmuneFor } from "./handImmunity"
 import { cardSelfImmuneInZone } from "./cardSelfImmunity"
+import { tegamotoImmuneFor } from "./tegamotoImmunity"
 import { bofuCountFor } from "./keywordState"
 import { kyokaBonus } from "./kyoka"
 import { canPayRewrittenSoulCoreCost, isSelfSoulCoreToTrashCost, selfSoulCoreToTrashRewriteOption } from "./soulCorePayRewrite"
@@ -153,6 +155,7 @@ export const ACTIVATED_PAY_TYPES = [
     "takeGrandwalkerCores",
     "discardAndFireSummonAsSkill",
     "chooseActionMode",
+    "chooseOneCost",
     "returnLastUsedMagicToHand",
     "revealOpen",
     "setBurstFromHand",
@@ -218,6 +221,8 @@ export function payActionSupportedForShared(action: EffectAction, hasCounted = f
         case "chooseActionMode":
             // 払う前に「どれかを発揮できるか」を見られるのは、発揮できるものだけを選ばせる形だけ
             return action.viableOnly === true && action.modes.every((m) => m.cond === undefined && m.oncePerGameInstance === undefined && m.actions.every((a) => payActionSupportedForShared(a, hasCounted)))
+        case "chooseOneCost":
+            return action.options.length > 0 && action.options.every((o) => payActionSupportedForShared(o.cost, hasCounted))
         case "draw":
             return true
         case "fireEffect":
@@ -418,8 +423,12 @@ function discardPayableShared(
 ): boolean {
     if (action.side === "either") {
         const opp = opponentOf(owner)
-        const ownN = board.players[owner].tegamoto.filter((id) => !cardSelfImmuneInZone(board, owner, id, "tegamoto", owner)).length
-        const oppN = board.players[opp].tegamoto.filter((id) => !cardSelfImmuneInZone(board, opp, id, "tegamoto", owner)).length
+        const ownN =
+            board.players[owner].tegamoto.filter((id) => !tegamotoImmuneFor(board, owner, owner, { kind: "card", cardId: id, faceDown: false })).length +
+            tegamotoFaceDownCountOf(board.players[owner])
+        const oppN =
+            board.players[opp].tegamoto.filter((id) => !tegamotoImmuneFor(board, opp, owner, { kind: "card", cardId: id, faceDown: false })).length +
+            (tegamotoImmuneFor(board, opp, owner, { kind: "card", faceDown: true }) ? 0 : tegamotoFaceDownCountOf(board.players[opp]))
         return ownN + oppN >= action.count
     }
     const pids: PlayerId[] =
@@ -432,8 +441,15 @@ function discardPayableShared(
             return "you" in board ? p.burstSet : raw.burst !== undefined ? raw.burst !== null : p.burstSet
         }
         if (action.from === "tegamoto") {
-            if (action.count === "all" && p.tegamoto.some((id) => cardSelfImmuneInZone(board, pid, id, "tegamoto", owner))) return false
-            const tegN = p.tegamoto.filter((id) => !cardSelfImmuneInZone(board, pid, id, "tegamoto", owner)).length
+            const faceDownCount = tegamotoFaceDownCountOf(p)
+            const faceDownAllowed = action.pick === undefined && !action.faceUpOnly && !tegamotoImmuneFor(board, pid, owner, { kind: "card", faceDown: true })
+            if (action.count === "all") {
+                if (p.tegamoto.some((id) => (action.pick === undefined || matchesPick(id, action.pick, undefined, undefined, board, pid)) && tegamotoImmuneFor(board, pid, owner, { kind: "card", cardId: id, faceDown: false }))) return false
+                if (action.pick === undefined && !action.faceUpOnly && faceDownCount > 0 && !faceDownAllowed) return false
+            }
+            const tegN =
+                p.tegamoto.filter((id) => !tegamotoImmuneFor(board, pid, owner, { kind: "card", cardId: id, faceDown: false }) && (action.pick === undefined || matchesPick(id, action.pick, undefined, undefined, board, pid))).length +
+                (faceDownAllowed ? faceDownCount : 0)
             return tegN >= (typeof action.count === "number" ? action.count : 1)
         }
         const handImmune = pid !== owner && handImmuneFor(board, pid, srcType)
@@ -444,7 +460,9 @@ function discardPayableShared(
                 : visibleHand !== null
                     ? visibleHand.filter((id) => !(pid !== owner && handCardSelfImmune(board, pid, id))).length
                     : handSizeOf(p)
-            const tegCount = p.tegamoto.filter((id) => !cardSelfImmuneInZone(board, pid, id, "tegamoto", owner)).length
+            const tegCount =
+                p.tegamoto.filter((id) => !tegamotoImmuneFor(board, pid, owner, { kind: "card", cardId: id, faceDown: false })).length +
+                (tegamotoImmuneFor(board, pid, owner, { kind: "card", faceDown: true }) ? 0 : tegamotoFaceDownCountOf(p))
             return handCount + tegCount >= 1
         }
         if (handImmune) return false
@@ -1151,7 +1169,7 @@ export function canPayResolveShared(
                         ctx,
                     ) === null,
             )
-            const combinedBraves = oppPlayer.field.combinedBraves.filter((b) => {
+            const combinedBraves = nonGrandwalkerCombinedBraves(oppPlayer).filter((b) => {
                 if (isWaiting(b) || !imajinMatch(b)) return false
                 const hosts = battlers(oppPlayer).filter((sp) => (sp.braveRefs ?? []).some((r) => r.instanceId === b.instanceId))
                 const targets = hosts.length > 0 ? hosts : [b]
@@ -1202,9 +1220,12 @@ export function canPayResolveShared(
                 ) {
                     return canDiscardHand(board, owner)
                 }
+                if (i > 0 && a.type === "refresh" && a.upTo === true) return true
                 return canPayResolveShared(board, owner, self, a, srcColors, srcType, ctx)
             })
         }
+        case "chooseOneCost":
+            return action.options.length > 0 && action.options.some((o) => canPayResolveShared(board, owner, self, o.cost, srcColors, srcType, ctx))
         case "moveSoulCore": {
             const player = board.players[owner]
             if (!moveSoulCoreAllowedShared(player.soulCore, action.from, action.to, self?.instanceId)) return false
@@ -1616,6 +1637,13 @@ export function unpayableReasonShared(
             const r = unpayableReasonShared(board, owner, self, a, srcColors, srcType, ctx)
             if (r !== null) return r
         }
+    }
+    if (action.type === "chooseOneCost") {
+        for (const o of action.options) {
+            const r = unpayableReasonShared(board, owner, self, o.cost, srcColors, srcType, ctx)
+            if (r !== null) return r
+        }
+        return "コストを支払えない"
     }
     if (action.type === "exhaust") {
         if (action.target === "self") return "このスピリットが疲労している"

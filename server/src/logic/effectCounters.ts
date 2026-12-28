@@ -10,6 +10,7 @@ import { currentLevel, findInstanceAnywhere, getCard, opponentOf, findBattler } 
 import { matchesPick } from "./actions/revealAction"
 import { countZoneCards } from "./zoneCardCount"
 import { countSymbols, handPlusTegamotoSizeOf, tegamotoSizeOf } from "../../../shared/rules/symbols"
+import { tegamotoImmuneFor } from "../../../shared/rules/tegamotoImmunity"
 import { countAuraCounter, countNexusesWeighted, countSpiritsWeighted, effectActiveAtLevel, effectiveBp, instanceSymbolCount, instBaseCost, instColors, instHasColor, cardNameContains, matchesTarget, instMatchesCostFilter, spiritHasFamily, spiritHasKeywordOrLabel, instIsCombined, opponentFieldColorCount, fieldColorCount, ownSymbolColorCount, ownSpiritSymbolColorCount, ownDistinctTeamSpiritCount } from "../../../shared/rules"
 import { lastCoresCount, lastDestroyedCountOf, lastDestroyedLevelOf, lastDestroyedSymbolsOf, lastGrandwalkerCoresOf, lastPlacedCoresOf, lastSummonedOf, lastDrawnCount, lastEmptiedSpiritsOf, lastVanishedOf, lastLeftCostOf, lastMovedCount, lastMovedOf, lastNexusCostOf, lastTargetsOf } from "./record"
 import { countExhaustedEnemies, findSpiritAny } from "./EffectModules"
@@ -36,8 +37,8 @@ export function countEffectCounter(
     if (counter === "exhaustedEnemies") return countExhaustedEnemies(state, owner, opp, sourceType)
     if (counter === "opponentHand") return state.players[opp].hand.length
     if (counter === "ownHandPlusTegamoto") return handPlusTegamotoSizeOf(state.players[owner])
-    if (counter === "opponentHandPlusTegamoto") return handPlusTegamotoSizeOf(state.players[opp])
-    if (counter === "opponentTegamoto") return tegamotoSizeOf(state.players[opp])
+    if (counter === "opponentHandPlusTegamoto") return state.players[opp].hand.length + (tegamotoImmuneFor(state, opp, owner, { kind: "count" }) ? 0 : tegamotoSizeOf(state.players[opp]))
+    if (counter === "opponentTegamoto") return tegamotoImmuneFor(state, opp, owner, { kind: "count" }) ? 0 : tegamotoSizeOf(state.players[opp])
     if (counter === "ownTegamotoFaceDown") return state.players[owner].tegamotoFaceDown.length
     if (counter === "ownHand") return state.players[owner].hand.length
     if (counter === "ownDeck") return state.players[owner].deck.length

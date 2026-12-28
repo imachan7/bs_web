@@ -892,7 +892,8 @@
        "type": "discard",
        "from": "tegamoto",
        "side": "opponent",
-       "count": "all"
+       "count": "all",
+       "faceUpOnly": true
       },
       {
        "type": "destroy",

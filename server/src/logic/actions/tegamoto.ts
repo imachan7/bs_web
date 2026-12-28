@@ -5,7 +5,7 @@ import { getCard, log, opponentOf } from "../GameState"
 import { emitEvent, requestCardChoice, requestChoice, resolveMagic } from "../EffectModules"
 import { cardHasFamily, handCardBanned, handCardSelfImmune, handImmuneFor, instColors, isMagicCard, magicEffectsOf, tegamotoCardsBanned } from "../../../../shared/rules"
 import { queueHandReduced } from "../fieldEventTriggers"
-import { effectMagicUseDenial, useMagicByEffect } from "../magic/effectUse"
+import { effectMagicUseDenial, runAfterMagicUse, useMagicByEffect } from "../magic/effectUse"
 import { resolveMagicBurstEffect } from "../handBurstEffect"
 import { magicEffectConditionFailure } from "../magic/resolve"
 import { canPayMagicFreeUseSurcharge, payMagicFreeUseSurcharge } from "../magic/freeUseSurcharge"
@@ -43,6 +43,7 @@ export function magicFreeUseCandidates(
         if (action.familyFilter !== undefined && !cardHasFamily(state, owner, card, action.familyFilter)) return []
         if (action.typeTag !== undefined && !(card.typeTags ?? []).includes(action.typeTag)) return []
         const fromHand = zone === "hand"
+        if (action.maxCost !== undefined && (zoneCardCostAs(state, owner, card, zone === "kourinOrigin" ? "trash" : zone) ?? card.cost) > action.maxCost) return []
         const effects = magicEffectsOf(card, state, owner)
         // chooseTiming:"mainOrFlash"（F3435-12 BSC34-X05）：バトル中でもメイン/フラッシュ効果1つを選んで使用できる
         const wanted: ("main" | "flash")[] =
@@ -108,6 +109,7 @@ const magicFreeUseFromHandOrTegamotoHandler: ActionHandler<"magicFreeUseFromHand
         self.magicFreeUseCount = usedSoFar + 1
         const cardData = getCard(cardId)
         const fromHand = zone === "hand"
+        const thenPart = action.then !== undefined ? { then: action.then } : {}
         const decline = {
             ...(zone !== "kourinOrigin" ? { magicReturn: { cardId, to: zone } } : {}),
             magicFreeUseInstanceId: self.instanceId,
@@ -117,9 +119,10 @@ const magicFreeUseFromHandOrTegamotoHandler: ActionHandler<"magicFreeUseFromHand
                 state,
                 `${player.name}は${sourceName}の効果で、${zoneLabelOf(zone)}の${cardData.name}をフラッシュ効果のかわりにバースト効果を発揮した。`,
             )
-            const resume = { type: "useMagicCard" as const, cardId, timing, paidCost: false, asBurst: true as const, ...(fromHand ? { fromHand: true as const } : {}) }
+            const resume = { type: "useMagicCard" as const, cardId, timing, paidCost: false, asBurst: true as const, ...(fromHand ? { fromHand: true as const } : {}), ...thenPart }
             if (payMagicFreeUseSurcharge(state, owner, cardData, resume, decline) === "paid") {
                 resolveMagicBurstEffect(state, owner, cardId)
+                runAfterMagicUse(ctx, action.then)
             }
             return
         }
@@ -132,9 +135,12 @@ const magicFreeUseFromHandOrTegamotoHandler: ActionHandler<"magicFreeUseFromHand
         // usedVia="majutsu"：発生源が【魔述】の起動効果を持つ場合だけ（26系「【魔述】でこのカードを使用していたなら」）。
         // 同じアクションをBS11-X05も使うため、魔述持ちか静的に判定してから渡す
         const viaMajutsu = getCard(self.cardId).effects.some((e) => e.kind === "activated" && e.keyword === "majutsu")
-        const resume = { type: "useMagicCard" as const, cardId, timing, paidCost: false, ...(viaMajutsu ? { usedVia: "majutsu" as const } : {}), ...(fromHand ? { fromHand: true as const } : {}) }
+        const resume = { type: "useMagicCard" as const, cardId, timing, paidCost: false, ...(viaMajutsu ? { usedVia: "majutsu" as const } : {}), ...(fromHand ? { fromHand: true as const } : {}), ...thenPart }
         // 余分を払えないカードは候補に出していない（usableTimings）
-        if (payMagicFreeUseSurcharge(state, owner, cardData, resume, decline) === "paid") useMagicByEffect(state, owner, cardId, timing, false, resume.usedVia, false, undefined, undefined, fromHand)
+        if (payMagicFreeUseSurcharge(state, owner, cardData, resume, decline) === "paid") {
+            useMagicByEffect(state, owner, cardId, timing, false, resume.usedVia, false, undefined, undefined, fromHand)
+            runAfterMagicUse(ctx, action.then)
+        }
     }
 
     if (chosenOption !== undefined) {

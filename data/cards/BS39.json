@@ -312,7 +312,10 @@
           "type": "canDirectAttack",
           "targetFilter": "any",
           "includeUltimate": true,
-          "bpBonusOnUltimateTarget": 10000
+          "bpBonus": {
+            "amount": 10000,
+            "when": "ultimate"
+          }
         }
       },
       {

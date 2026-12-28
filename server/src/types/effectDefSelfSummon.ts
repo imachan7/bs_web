@@ -505,6 +505,34 @@ export type EffectDefSelfSummon =
           uniqueByName?: never
       }
     | {
+          // 「手札にあるこのカードは、自分が◯のマジックカードを、手札から使用/バーストで発動したとき、その効果発揮後、〜召喚できる」（F3435-7・BSC34-018・Q19638）。
+          // 使用側（ownMagicUsed）とバースト発動側（ownBurstActivated）の両方の列で受ける。
+          // useFrom は使用側の元のゾーンを明示する（"hand"＝手札から使用のみ、"any"＝元を問わない）
+          id: string
+          kind: "freeSummonFromHand"
+          levels: null
+          event: "ownMagicUsedOrBurst"
+          pay: EffectPay
+          zones: ("hand" | "trash")[]
+          magicPick: CardPick
+          useFrom: "hand" | "any"
+          then?: EffectAction
+          keywordActivatedFilter?: never
+          attackerFilter?: never
+          returnAttackerAsCost?: never
+          oncePerEvent?: never
+          filter?: never
+          byOpponent?: never
+          alsoOnReturnByOpponent?: never
+          byOpponentSpirit?: never
+          phase?: never
+          turn?: never
+          reviveDestroyedIfName?: never
+          reviveAllDestroyedOwn?: never
+          reviveOneDestroyedOwn?: never
+          uniqueByName?: never
+      }
+    | {
           // F48-6 ①（BS48-040-1）：相手が追加のターンを行う効果を発揮したとき、手札にあるこのカードを pay で召喚することで、次の追加のターンは行えない
           id: string
           kind: "freeSummonFromHand"

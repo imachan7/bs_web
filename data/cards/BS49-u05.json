@@ -1,0 +1,407 @@
+[
+  {
+    "cardId": "BS49-004",
+    "name": "障壁の仙龍ティッラーナ",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "god"
+    ],
+    "family": [
+      "天渡",
+      "古竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2\nこのスピリットは、相手の効果でフィールドを離れるとき、疲労状態でフィールドに残る。\nLv1･Lv2『お互いのアタックステップ』\nこのターンにアタックしたスピリット/アルティメットが効果で回復したとき、このターンの間、お互いのライフは1しか減らない。\nLv2\n自分の手元にある系統：「創造」を持つカードすべては相手の効果を受けない。",
+    "effects": [
+      {
+        "id": "BS49-004-e1",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          1,
+          2
+        ],
+        "scope": "self",
+        "when": {
+          "byOpponentEffect": true
+        },
+        "alsoOnReturn": "leave",
+        "revived": {
+          "rested": true
+        }
+      },
+      {
+        "id": "BS49-004-e2",
+        "kind": "fieldEvent",
+        "event": "anySpiritRefreshed",
+        "selfMode": "source",
+        "levels": [
+          1,
+          2
+        ],
+        "phase": "attack",
+        "subjectFilter": {
+          "kinds": [
+            "spirit",
+            "ultimate"
+          ],
+          "attackedThisTurn": true
+        },
+        "byEffectOnly": true,
+        "action": {
+          "type": "timedEffect",
+          "duration": "turn",
+          "side": "both",
+          "content": [
+            {
+              "type": "playerRule",
+              "rule": {
+                "type": "lifeGuard",
+                "max": 1,
+                "total": true
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS49-004-e3",
+        "kind": "globalConstraint",
+        "levels": [
+          2
+        ],
+        "constraint": {
+          "type": "tegamotoImmuneForPid",
+          "scope": "faceUpPick",
+          "pick": {
+            "family": "創造"
+          },
+          "uncountableByOpponent": false
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS49-018",
+    "name": "障壁の舞踏龍ナーティヤドラゴン",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 3,
+    "reduction": [
+      "purple",
+      "god"
+    ],
+    "family": [
+      "天渡",
+      "死竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2\nこのスピリットは、相手の効果でフィールドを離れるとき、疲労状態でフィールドに残る。\nLv1･Lv2『お互いのアタックステップ』\nこのターンにアタックしたスピリット/アルティメットが効果で回復したとき、このターンの間、お互いのライフは1しか減らない。\nLv2\n自分の手元にある裏向きのカードすべては相手の効果を受けない。",
+    "effects": [
+      {
+        "id": "BS49-018-e1",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          1,
+          2
+        ],
+        "scope": "self",
+        "when": {
+          "byOpponentEffect": true
+        },
+        "alsoOnReturn": "leave",
+        "revived": {
+          "rested": true
+        }
+      },
+      {
+        "id": "BS49-018-e2",
+        "kind": "fieldEvent",
+        "event": "anySpiritRefreshed",
+        "selfMode": "source",
+        "levels": [
+          1,
+          2
+        ],
+        "phase": "attack",
+        "subjectFilter": {
+          "kinds": [
+            "spirit",
+            "ultimate"
+          ],
+          "attackedThisTurn": true
+        },
+        "byEffectOnly": true,
+        "action": {
+          "type": "timedEffect",
+          "duration": "turn",
+          "side": "both",
+          "content": [
+            {
+              "type": "playerRule",
+              "rule": {
+                "type": "lifeGuard",
+                "max": 1,
+                "total": true
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS49-018-e3",
+        "kind": "globalConstraint",
+        "levels": [
+          2
+        ],
+        "constraint": {
+          "type": "tegamotoImmuneForPid",
+          "scope": "faceDown",
+          "uncountableByOpponent": false
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS49-030",
+    "name": "障壁の兵騎士隊オオズアント",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 3,
+    "reduction": [
+      "green",
+      "god"
+    ],
+    "family": [
+      "天渡",
+      "殻人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2\nこのスピリットは、相手の効果でフィールドを離れるとき、疲労状態でフィールドに残る。\nLv1･Lv2『お互いのアタックステップ』\nこのターンにアタックしたスピリット/アルティメットが効果で回復したとき、このターンの間、お互いのライフは1しか減らない。\nLv2\n相手が赤/紫/青の効果でドローするとき、1枚しかドローできない。",
+    "effects": [
+      {
+        "id": "BS49-030-e1",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          1,
+          2
+        ],
+        "scope": "self",
+        "when": {
+          "byOpponentEffect": true
+        },
+        "alsoOnReturn": "leave",
+        "revived": {
+          "rested": true
+        }
+      },
+      {
+        "id": "BS49-030-e2",
+        "kind": "fieldEvent",
+        "event": "anySpiritRefreshed",
+        "selfMode": "source",
+        "levels": [
+          1,
+          2
+        ],
+        "phase": "attack",
+        "subjectFilter": {
+          "kinds": [
+            "spirit",
+            "ultimate"
+          ],
+          "attackedThisTurn": true
+        },
+        "byEffectOnly": true,
+        "action": {
+          "type": "timedEffect",
+          "duration": "turn",
+          "side": "both",
+          "content": [
+            {
+              "type": "playerRule",
+              "rule": {
+                "type": "lifeGuard",
+                "max": 1,
+                "total": true
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS49-030-e3",
+        "kind": "globalConstraint",
+        "levels": [
+          2
+        ],
+        "constraint": {
+          "type": "effectDrawCap",
+          "side": "opponent",
+          "max": 1,
+          "sourceColors": [
+            "red",
+            "purple",
+            "blue"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS48-086",
+    "name": "シヴァの破壊神殿",
+    "type": "nexus",
+    "colors": [
+      "purple"
+    ],
+    "cost": 4,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 1,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "このカードは系統：「天渡」を持つ。\nLv1･Lv2『自分のドローステップ』\n自分の手札にあるカード1枚を裏向きで手元に置くことで、ドローの枚数を+1枚する。\nLv2\n自分の手元は相手の効果を受けず、相手の効果で数えられない。\nさらに、自分の手元に裏向きのカードが3枚以上ある間、系統：「死竜」を持つ自分のスピリットすべては、相手の効果でフィールドから手札/デッキに戻らない。",
+    "nexusKind": "normal",
+    "effects": [
+      {
+        "id": "BS48-086-e1",
+        "kind": "familyGrant",
+        "levels": null,
+        "target": "self",
+        "alsoOutsideField": true,
+        "family": "天渡"
+      },
+      {
+        "id": "BS48-086-e2",
+        "kind": "step",
+        "step": "draw",
+        "turn": "own",
+        "beforeStepAction": true,
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveCards",
+            "from": "hand",
+            "dest": "tegamotoFaceDown",
+            "count": 1
+          },
+          "then": {
+            "type": "addDrawStepCount",
+            "amount": 1
+          }
+        }
+      },
+      {
+        "id": "BS48-086-e3",
+        "kind": "globalConstraint",
+        "levels": [
+          2
+        ],
+        "constraint": {
+          "type": "tegamotoImmuneForPid",
+          "scope": "all",
+          "uncountableByOpponent": true
+        }
+      },
+      {
+        "id": "BS48-086-e4",
+        "kind": "immunityGrant",
+        "levels": [
+          2
+        ],
+        "target": "ownAll",
+        "familyFilter": "死竜",
+        "against": "bounce",
+        "toDeck": true,
+        "condition": {
+          "count": "ownTegamotoFaceDown",
+          "atLeast": 3
+        }
+      }
+    ]
+  }
+]

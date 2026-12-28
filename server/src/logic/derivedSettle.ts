@@ -27,6 +27,7 @@ export function hasPendingFramesOfEffect(state: GameState, effectId: string): bo
     return state.resumeStack.some(
         (f) =>
             (f.kind === "action" && f.effectId === effectId) ||
+            (f.kind === "burstFinish" && !f.trashReturnOnly && f.settleEffectId === effectId) ||
             (f.kind === "destroyBatch" && f.context?.effectId === effectId) ||
             (f.kind === "kagemushaStep" && f.effectId === effectId) ||
             (f.kind === "coreRemoveRedirectStep" && f.resume.effectId === effectId),
@@ -41,6 +42,7 @@ export function hasPendingEffectFrames(state: GameState): boolean {
     return state.resumeStack.some(
         (f) =>
             (f.kind === "action" && f.effectId !== undefined) ||
+            (f.kind === "burstFinish" && !f.trashReturnOnly && f.settleEffectId !== undefined) ||
             (f.kind === "destroyBatch" && f.context?.effectId !== undefined) ||
             (f.kind === "kagemushaStep" && f.effectId !== undefined) ||
             (f.kind === "coreRemoveRedirectStep" && f.resume.effectId !== undefined),

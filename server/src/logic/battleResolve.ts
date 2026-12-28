@@ -1415,40 +1415,44 @@ export function applyDirectAttackTargetBonus(
     if (!target) return
     const card = getCard(inst.cardId)
     const daFilter = directAttackFilter(state, pid, inst)
-    // F2（BS39-004）：この効果でアルティメットを指定したとき、バトル中 BP+数値（通常のアルティメットによるブロックでは発動しない）
-    const bonus = instKind(target) === "ultimate" ? daFilter?.bpBonusOnUltimateTarget : undefined
-    if (bonus !== undefined && bonus > 0) {
-        recordTimed(state, {
-            content: [{ type: "bp", amount: bonus }],
-            target: { kind: "instance", instanceId: inst.instanceId },
-            until: "battle",
-            ownerPid: pid,
-            sourceInstanceId: inst.instanceId,
-            sourceCardId: inst.cardId,
-            sourceType: card.type,
-        })
-        log(state, `${card.name}はアルティメットを指定してアタックしたため、このバトルの間、BP+${String(bonus)}！`)
-    }
-    // F1（BSC26-015）：この効果で最もBPの高い相手のスピリット（同値複数可）を指定したとき、バトル中 BP+数値
-    const highestBonus = daFilter?.bpBonusOnHighestBpTarget
-    if (
-        highestBonus !== undefined &&
-        highestBonus > 0 &&
-        oppPlayer.field.spirits.some((s) => s.instanceId === target.instanceId)
-    ) {
-        const maxBp = Math.max(...oppPlayer.field.spirits.map((s) => effectiveBp(state, oppPid, s)))
-        if (effectiveBp(state, oppPid, target) >= maxBp) {
-            recordTimed(state, {
-                content: [{ type: "bp", amount: highestBonus }],
-                target: { kind: "instance", instanceId: inst.instanceId },
-                until: "battle",
-                ownerPid: pid,
-                sourceInstanceId: inst.instanceId,
-                sourceCardId: inst.cardId,
-                sourceType: card.type,
-            })
-            log(state, `${card.name}は最もBPの高い相手のスピリットを指定してアタックしたため、このバトルの間、BP+${String(highestBonus)}！`)
+    const bpBonus = daFilter?.bpBonus
+    if (bpBonus === undefined || bpBonus.amount <= 0) return
+    let matched = false
+    let reason = ""
+    switch (bpBonus.when) {
+        case "any":
+            matched = true
+            reason = "指定してアタックしたため"
+            break
+        case "ultimate":
+            matched = instKind(target) === "ultimate"
+            reason = "アルティメットを指定してアタックしたため"
+            break
+        case "highestBp":
+            if (oppPlayer.field.spirits.some((s) => s.instanceId === target.instanceId)) {
+                const maxBp = Math.max(...oppPlayer.field.spirits.map((s) => effectiveBp(state, oppPid, s)))
+                matched = effectiveBp(state, oppPid, target) >= maxBp
+                reason = "最もBPの高い相手のスピリットを指定してアタックしたため"
+            }
+            break
+        default: {
+            const _exhaustive: never = bpBonus.when
+            const msg = `canDirectAttack.bpBonus.when が想定外: ${String(_exhaustive)}`
+            if (process.env.NODE_ENV !== "production") throw new Error(msg)
+            log(state, msg)
+            return
         }
     }
+    if (!matched) return
+    recordTimed(state, {
+        content: [{ type: "bp", amount: bpBonus.amount }],
+        target: { kind: "instance", instanceId: inst.instanceId },
+        until: "battle",
+        ownerPid: pid,
+        sourceInstanceId: inst.instanceId,
+        sourceCardId: inst.cardId,
+        sourceType: card.type,
+    })
+    log(state, `${card.name}は${reason}、このバトルの間、BP+${String(bpBonus.amount)}！`)
 }
 

@@ -6,6 +6,7 @@ import { card } from "../cardDb"
 import { zoneCardCostAs } from "../cost"
 import { grantedZoneNames, matchesPick } from "./cardPick"
 import { cardSelfImmuneInZone } from "./cardSelfImmunity"
+import { tegamotoImmuneFor } from "./tegamotoImmunity"
 import { canDiscardHand } from "./constraints"
 import { grandwalkerPaySources, isEffectPayPaid } from "./effectPay"
 import { handGainCapFor, handGainDenial, ownHandDiscardModFor } from "./handGate"
@@ -107,7 +108,7 @@ export function moveCardCandidatesShared(
                 (!action.onlyCardIds || action.onlyCardIds.includes(id)) &&
                 (from !== "trash" || !isTrashCardProtected(id, board, zonePid, owner)) &&
                 (from !== "trash" || (action.dest !== "deckTop" && action.dest !== "deckBottom") || !isTrashReturnToDeckBlocked(board, zonePid, id, owner)) &&
-                (from !== "tegamoto" || !cardSelfImmuneInZone(board, zonePid, id, "tegamoto", owner)),
+                (from !== "tegamoto" || !tegamotoImmuneFor(board, zonePid, owner, { kind: "card", cardId: id, faceDown: false })),
         )
         .map(({ j }) => j)
 }

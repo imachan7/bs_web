@@ -1,8 +1,8 @@
 // 効果で使うマジック（トラッシュから「手札にあるときと同様に」・オープンしたカードを「即時に」）の使用手続き。
 // 手札から使うときと同じく「使用」で、使用の制限・無効化・使用時の誘発・使用回数の記録が掛かる。
 // タイミングの制限（メインステップか・フラッシュの窓）は効果が決めるので掛けない（RULES_BATSPI_WIKI §6。Q20060・Q2592。2026-11-14 ユーザー確認。#510・#511）
-import type { CardData, GameState, MagicEntryDef, PaySource, PlayerId } from "../../type"
-import { getCard } from "../GameState"
+import type { CardData, EffectAction, GameState, MagicEntryDef, PaySource, PlayerId } from "../../type"
+import { getCard, pushSameEffectContinuation } from "../GameState"
 import { hasMagicRestriction } from "../../../../shared/cost"
 import { magicCastRestrictionDenial, magicMustPayOriginalCost, magicEntryCaptureOf } from "../../../../shared/rules"
 import { magicUseRestriction } from "../RuleValidator"
@@ -11,7 +11,7 @@ import { beginMagicUse, finishMagicUseOrDefer } from "./inUse"
 import { resolveMagic } from "./cast"
 import { askMagicEntryChoice } from "./entryChoice"
 import { resolveMagicBurstEffect } from "../handBurstEffect"
-import type { ActionHandler } from "../actions/types"
+import type { ActionCtx, ActionHandler } from "../actions/types"
 
 export function effectMagicUseDenial(state: GameState, pid: PlayerId, card: CardData, timing: "main" | "flash", paySources?: PaySource[], fromHand = false, paidCost = false): string | null {
     const castDenial = magicCastRestrictionDenial(state, pid, card.cardId)
@@ -63,11 +63,24 @@ export function useMagicByEffect(state: GameState, pid: PlayerId, cardId: string
     finishMagicUseOrDefer(state, magicUseId)
 }
 
+// 使ったマジックの効果に選択待ちが残っていれば、それを解決し終えてから続ける
+export function runAfterMagicUse(ctx: ActionCtx, then: EffectAction | undefined): void {
+    const { state, owner, self } = ctx
+    if (then === undefined) return
+    if (state.pendingChoice) {
+        pushSameEffectContinuation(state, [{ kind: "action", selfInstanceId: self?.instanceId ?? null, actorPid: owner, action: then }])
+    } else if (!state.winner) {
+        ctx.resolve(then)
+    }
+}
+
 export const useMagicCardHandler: ActionHandler<"useMagicCard"> = (ctx, action) => {
     if (action.asBurst === true) {
         if (action.inUse === true) ctx.state.magicsInUse?.pop()
         resolveMagicBurstEffect(ctx.state, ctx.owner, action.cardId)
+        runAfterMagicUse(ctx, action.then)
         return
     }
     useMagicByEffect(ctx.state, ctx.owner, action.cardId, action.timing, action.paidCost, action.usedVia, action.inUse === true, action.hitCardId, action.ultimateInstanceId, action.fromHand === true, action.magicEntries, ctx.paidWithSoulCore === true)
+    runAfterMagicUse(ctx, action.then)
 }

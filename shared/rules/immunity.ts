@@ -1,4 +1,5 @@
 // 免疫付与（kind:"immunityGrant"）の読み取り（constraints.ts から分割。判定の規約は shared/rules.ts 冒頭）
+import { allBraveHosts } from "./sagaBrave"
 import { nexusInstances } from "./grandwalker"
 import { noteCoverage } from "../coverage"
 import type { CardInstance, CardType, PlayerId, ResolvedTargetFilter } from "../../server/src/type"
@@ -81,7 +82,7 @@ function resolveSourceCosts(
             if (onField) return instAllCosts(onField)
             const brave = p.field.combinedBraves.find((b) => b.instanceId === sourceInstanceId)
             if (brave) {
-                const host = battlers(p).find((h) => h.braveRefs?.some((r) => r.instanceId === sourceInstanceId))
+                const host = allBraveHosts(p).find((h) => h.braveRefs?.some((r) => r.instanceId === sourceInstanceId))
                 return instAllCosts(host ?? brave)
             }
         }
