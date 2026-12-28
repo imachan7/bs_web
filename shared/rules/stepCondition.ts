@@ -17,6 +17,7 @@ import { keishoExcludedTeamAtLeast, selfHasSoulCore, soulCoreInZone } from "./so
 import { countSymbols, handSizeOf } from "./symbols"
 import { opponentOf } from "./targetCandidates"
 import { cardNameContains, instMatchesCostFilter } from "./targetFilter"
+import { countedSpirits } from "./tenshin"
 
 // inst＝発生源（合体中のブレイヴのこともある）。refreshedInstanceIds はリフレッシュステップで
 // 実際に回復したインスタンスの集合（selfWasRefreshedThisStep の判定。渡されないステップでは undefined）
@@ -71,10 +72,10 @@ export function stepConditionMet(
         return trash.length > 0 && trash.every((id) => cardHasColor(card(id), wantColor))
     } else if ("ownSpiritMinCost" in cond) {
         // BS09-032飛鋼獣ゲイル・フォッカー：コストが指定値以上の自分のスピリットが1体でもいるときのみ
-        return player.field.spirits.some((s) => instMatchesCostFilter(s, { min: cond.ownSpiritMinCost}))
+        return countedSpirits(player).some((s) => instMatchesCostFilter(s, { min: cond.ownSpiritMinCost}))
     } else if ("ownSpiritMinBp" in cond) {
         // BS09-015獄獣ガシャベルス：実効BPが指定値以上の自分のスピリットが1体でもいるときのみ発火
-        return player.field.spirits.some((s) => effectiveBp(board, pid, s) >= cond.ownSpiritMinBp)
+        return countedSpirits(player).some((s) => effectiveBp(board, pid, s) >= cond.ownSpiritMinBp)
     } else if ("ownRefreshedSpiritsAtLeast" in cond) {
         // 紫水晶の森Lv2：自分のフィールドに回復状態のスピリットが指定体数以上いるときのみ発火
         const refreshed = countSpiritsWeighted(board, pid, pid, (s) =>!s.isRested, card(inst.cardId).type)

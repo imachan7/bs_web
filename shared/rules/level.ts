@@ -2,6 +2,7 @@
 import { matchingGrandwalkers, nexusInstances, referencedNexuses } from "./grandwalker"
 import { KEYWORD_REGISTRY, type KeywordGrantForm } from "../keywords"
 import { isTrashWaiting } from "./waiting"
+import { combatants, countedSpirits } from "./tenshin"
 import { noteCoverage, noteGrantedFrom } from "../coverage"
 
 import type {
@@ -717,7 +718,7 @@ export function opponentFieldColorCount(board: Board, pid: PlayerId, spiritsOnly
 export function fieldColorCount(board: Board, side: PlayerId, spiritsOnly = false, includeUltimates = false): number {
     const p = board.players[side]
     const insts = spiritsOnly
-        ? includeUltimates ? [...p.field.spirits, ...p.field.ultimates] : p.field.spirits
+        ? includeUltimates ? combatants(p) : countedSpirits(p)
         : includeUltimates ? [...p.field.spirits, ...p.field.ultimates, ...referencedNexuses(p)] : [...p.field.spirits, ...referencedNexuses(p)]
     const colors = new Set<Color>()
     for (const inst of insts) for (const c of instColors(inst)) colors.add(c)
@@ -729,7 +730,7 @@ export function fieldColorCount(board: Board, side: PlayerId, spiritsOnly = fals
 // 多色が1枚でもあれば不成立、0枚でも不成立（空虚な真にしない）
 export function ownFieldOnlyColor(board: Board, pid: PlayerId, color: Color, spiritsOnly = false): boolean {
     const own = board.players[pid]
-    const insts = spiritsOnly ? own.field.spirits : [...own.field.spirits, ...referencedNexuses(own)]
+    const insts = spiritsOnly ? countedSpirits(own) : [...own.field.spirits, ...referencedNexuses(own)]
     if (insts.length === 0) return false
     return insts.every((inst) => {
         const colors = instColors(inst)
@@ -742,7 +743,7 @@ export function ownFieldOnlyColor(board: Board, pid: PlayerId, color: Color, spi
 // 発生源の名前が合っていても、発生源は「このスピリット」側に数える（もう1体の◯◯が要る）
 export function ownFieldOnlySelfAndNamed(board: Board, pid: PlayerId, source: CardInstance, nameContains: string): boolean {
     const own = board.players[pid]
-    const others = [...own.field.spirits, ...own.field.ultimates].filter((i) => i.instanceId !== source.instanceId)
+    const others = combatants(own).filter((i) => i.instanceId !== source.instanceId)
     const [only] = others
     return only !== undefined && others.length === 1 && cardNameContains(only, nameContains)
 }
@@ -806,7 +807,7 @@ export function spiritCountWeight(
 export function ownTeamAtLeast(board: Board, pid: PlayerId, spec: { team: string; count: number; restedOnly?: true }, countingSourceType?: CardType): boolean {
     // F25：条件の数え方にも「2体と数える」重みを通す（countSpiritsWeighted と同じ重み）
     let n = 0
-    for (const s of board.players[pid].field.spirits) {
+    for (const s of countedSpirits(board.players[pid])) {
         if (!instTeams(board, pid, s).includes(spec.team)) continue
         if (spec.restedOnly === true && !s.isRested) continue
         n += spiritCountWeight(board, pid, pid, s, countingSourceType)
@@ -819,7 +820,7 @@ export function ownTeamAtLeast(board: Board, pid: PlayerId, spec: { team: string
 // 1体が複数チームにはならないため spiritCountWeight は掛けない
 export function ownDistinctTeamSpiritCount(board: Board, pid: PlayerId): number {
     const units: string[][] = []
-    for (const s of board.players[pid].field.spirits) {
+    for (const s of countedSpirits(board.players[pid])) {
         const teams = [...new Set(instTeams(board, pid, s))]
         if (teams.length > 0) units.push(teams)
     }
@@ -849,7 +850,7 @@ export function ownDistinctTeamSpiritCount(board: Board, pid: PlayerId): number 
 // （field.spirits のみ）。待機状態も数える（除外しない）。系統は付与込み（instFamilies）
 export function ownFamilyNameKindsAtLeast(board: Board, pid: PlayerId, spec: { family: string; count: number }): boolean {
     const kinds = new Set(
-        board.players[pid].field.spirits
+        countedSpirits(board.players[pid])
             .filter((s) => instFamilies(s).includes(spec.family))
             .map((s) => card(s.cardId).name),
     )
@@ -877,19 +878,19 @@ export function ownAllHaveFamily(board: Board, pid: PlayerId, family: string): b
 }
 
 export function ownAllBattlersHaveFamily(board: Board, pid: PlayerId, family: string): boolean {
-    const insts = battlers(board.players[pid]).filter((inst) => !isTrashWaiting(inst))
+    const insts = combatants(board.players[pid]).filter((inst) => !isTrashWaiting(inst))
     if (insts.length === 0) return false
     return insts.every((inst) => instFamilies(inst).includes(family))
 }
 
 export function ownAllBattlersNameIncludes(board: Board, pid: PlayerId, nameContains: string): boolean {
-    const insts = battlers(board.players[pid]).filter((inst) => !isTrashWaiting(inst))
+    const insts = combatants(board.players[pid]).filter((inst) => !isTrashWaiting(inst))
     if (insts.length === 0) return false
     return insts.every((inst) => cardNameContains(inst, nameContains))
 }
 
 export function ownAllSpiritsHaveFamily(board: Board, pid: PlayerId, family: string | string[], costIn?: number[]): boolean {
-    const insts = board.players[pid].field.spirits.filter((inst) => !isTrashWaiting(inst))
+    const insts = countedSpirits(board.players[pid]).filter((inst) => !isTrashWaiting(inst))
     if (insts.length === 0) return false
     const families = Array.isArray(family) ? family : [family]
     return insts.every((inst) => instFamilies(inst).some((f) => families.includes(f)) && (costIn === undefined || instMatchesCostFilter(inst, { in: costIn })))

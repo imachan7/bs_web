@@ -3,6 +3,7 @@ import { grandwalkerAbilities, grandwalkerSkillCost, nexusInstances, nexusKindRu
 import { handIgnoresBan } from "./handImmunity"
 import { isWaiting } from "./waiting"
 import { battlers } from "./level"
+import { combatants } from "./tenshin"
 import { activatedConditionsDenial } from "./activatedCondition"
 import { swapWithHandCheck } from "./handSwap"
 import { noteCoverage } from "../coverage"
@@ -997,7 +998,7 @@ export function isFlashLockedFor(board: Board, pid: PlayerId, cardType?: CardTyp
     const attackerId = board.battle?.attackerInstanceId
     if (attackerId === undefined) return false
     const opp: PlayerId = pid === "p1" ? "p2" : "p1"
-    const attacker = battlers(board.players[opp]).find((s) => s.instanceId === attackerId)
+    const attacker = combatants(board.players[opp]).find((s) => s.instanceId === attackerId)
     if (!attacker) return false
     for (const source of effectSources(board, opp)) {
         const level = currentLevel(source).level

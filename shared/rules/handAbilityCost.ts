@@ -3,7 +3,7 @@ import type { CardData, CardInstance, Color, EffectDef, PaySource, PlayerId } fr
 import type { Board } from "../board"
 import { card } from "../cardDb"
 import { noteCoverage } from "../coverage"
-import { accelOf, battlers, cardNameContains, cardNameIs, currentLevel, type AccelZone } from "../rules"
+import { accelOf, battlers, cardNameContains, cardNameIs, countedSpirits, currentLevel, type AccelZone } from "../rules"
 import { nexusInstances } from "./grandwalker"
 
 export type HandAbilityKeyword = "accel" | "change"
@@ -24,7 +24,7 @@ export function selfHandAbilityCostReplace(
         if (effect.kind !== "accelCostMod" || effect.mode !== "replace" || effect.scope !== "self") continue
         if (effect.keyword !== keyword) continue
         const cond = effect.condition.ownFieldNameAtLeast
-        const n = board.players[pid].field.spirits.filter((sp) =>
+        const n = countedSpirits(board.players[pid]).filter((sp) =>
             cond.nameIs !== undefined ? cardNameIs(sp, cond.nameIs) : cond.nameContains !== undefined && cardNameContains(sp, cond.nameContains),
         ).length
         if (n < cond.count) continue

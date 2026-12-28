@@ -1272,7 +1272,9 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `isTenshin`（fn）
 - `tenshinBattlers`（fn）：いま戦える創界神ネクサス（【転神】中で、離れる待機中ではないもの）
+- `countedSpirits`（fn）：条件でスピリットの数・有無・合計を見るときの入口（field.spirits ＋ 【転神】中の創界神ネクサス。Q1176・Q29456）。
 - `combatants`（fn）：戦う処理（アタック・ブロック・AI列挙・画面候補）が読む「戦える個体」一覧
+- `tenshinExtraSourceTypes`（fn）：【転神】中の創界神ネクサス（または合体中のブレイヴ）が発揮する効果は、スピリットの効果でもネクサスの効果でもある（Q1182・Q1183）。
 - `findCombatant`（fn）：戦う処理（attackerInstanceId・blockerInstanceId 等）から個体1体を引く入口
 - `findCombatantAny`（fn）：両陣営から戦う個体を引く入口
 

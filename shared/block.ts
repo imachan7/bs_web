@@ -10,7 +10,7 @@ import { coreRemovalAllowed, normalCoresOn } from "./rules/coreGate"
 import { blockSelfCoreTollCheck, selfCoreToVoidToll, soulCoreToTrashBlocked } from "./rules/constraints"
 import { exhaustBoardResistance, spiritExhaustDenial, type ExhaustCause } from "./rules/exhaustGate"
 import { instKind, instMinLevelCores } from "./rules/level"
-import { findCombatant } from "./rules/tenshin"
+import { countedSpirits, findCombatant } from "./rules/tenshin"
 import { ALL_ARMOR_NAMES } from "./rules/pierce"
 import { card } from "./cardDb"
 import { COLOR_LABELS } from "../data/constants"
@@ -459,6 +459,9 @@ export function blockSelfCoreTollReason(
     blockerInst: CardInstance,
 ): string | null {
     const selfToll = blockSelfCoreTollCheck(board, blockerPid, blockerInst)
+    if (selfToll.blocked) {
+        return "コアをトラッシュに置けないためブロックできません"
+    }
     if (
         selfToll.count > 0 &&
         ((soulCoreToTrashBlocked(board, blockerPid) ? normalCoresOn(board.players[blockerPid], blockerInst) : blockerInst.cores) < selfToll.count ||
@@ -543,7 +546,7 @@ export function unblockableReason(
             if (c.type !== "unblockable") continue
             if (c.opponentOnly && blockerPid === attackerPid) continue
             // 「相手のスピリットが1体もいない間」だけ効く条件（BS25-059）。ブロック宣言のたびに見直す
-            if (c.whileOpponentSpiritsNone === true && board.players[attackerPid === "p1" ? "p2" : "p1"].field.spirits.length > 0) continue
+            if (c.whileOpponentSpiritsNone === true && countedSpirits(board.players[attackerPid === "p1" ? "p2" : "p1"]).length > 0) continue
             if (c.fromLowerLevelSelf && !(currentLevel(blockerInst).level < currentLevel(attackerInst).level)) continue
             if (c.fromMaxCostSelf && !(Math.min(...instAllCosts(blockerInst)) <= Math.max(...instAllCosts(attackerInst)))) continue
             if (c.fromMaxCoresSelf && !(blockerInst.cores <= attackerInst.cores)) continue
@@ -570,7 +573,7 @@ export function unblockableReason(
                 if (instKind(blockerInst) === "ultimate") {
                     return "このスピリットは最もBPの高い相手のスピリットにしかブロックされません"
                 }
-                const oppSpirits = board.players[blockerPid].field.spirits
+                const oppSpirits = countedSpirits(board.players[blockerPid])
                 if (oppSpirits.length === 0) {
                     return "このスピリットは最もBPの高い相手のスピリットにしかブロックされません"
                 }

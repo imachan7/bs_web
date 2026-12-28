@@ -22,7 +22,7 @@ import { matchesPick } from "./rules/cardPick"
 import { resolveSelfCostAs } from "./rules/selfCostAs"
 import { selfHasSoulCore, soulCoreInZone } from "./rules/soulCore"
 import { isOpponentSpiritSuppressedDuringSummon, type SummonSuppressionContext } from "./rules/summonSuppression"
-import { cardHasFamily, cardIsType, isMagicCard, magicFixedActivationFee, magicMustPayOriginalCost, noReductionGrantFrom, trashFrozen, zoneSpiritEffectsDisabled, deckMillBlockedByRule, hasGlobalConstraint, cardHasTeam, cardMatchesSummonPick, canDiscardHand, timedPlayerRules, timedPlayerRulesWithOwner, cardHasColor, onlyColors, countSymbols, countNexusesWeighted, grantedColorsOf, instanceSymbolUnits, flexibleSymbolUnits, symbolUnitsForInstance, countTrashSymbols, tegamotoFieldSymbols, currentLevel, effectActiveAtLevel, effectSources, hasKeyword, instHasColor, instBaseCost, isVirtualSource, matchesCostFilter, matchesFamilyFilter, noReductionBySummonCost, handReductionVoidFor, opponentFieldColorCount, spiritHasKeyword, grantedSpiritSoulColors, instIsCombined, instMatchesCostFilter, isVanillaCard, battlers, cardNameContains, cardNameIs, cardHasAccel, accelOf, type AccelZone } from "./rules"
+import { cardHasFamily, cardIsType, isMagicCard, magicFixedActivationFee, magicMustPayOriginalCost, noReductionGrantFrom, trashFrozen, zoneSpiritEffectsDisabled, deckMillBlockedByRule, hasGlobalConstraint, cardHasTeam, cardMatchesSummonPick, canDiscardHand, timedPlayerRules, timedPlayerRulesWithOwner, cardHasColor, onlyColors, countSymbols, countNexusesWeighted, countedSpirits, grantedColorsOf, instanceSymbolUnits, flexibleSymbolUnits, symbolUnitsForInstance, countTrashSymbols, tegamotoFieldSymbols, currentLevel, effectActiveAtLevel, effectSources, hasKeyword, instHasColor, instBaseCost, isVirtualSource, matchesCostFilter, matchesFamilyFilter, noReductionBySummonCost, handReductionVoidFor, opponentFieldColorCount, spiritHasKeyword, grantedSpiritSoulColors, instIsCombined, instMatchesCostFilter, isVanillaCard, battlers, cardNameContains, cardNameIs, cardHasAccel, accelOf, type AccelZone } from "./rules"
 import { countAuraCounter } from "./rules/bp"
 import { countTrashColorSymbols, ownTrashOnlySymbolColor } from "./rules/symbols"
 import { hasHandAbilityFullReduction, selfHandAbilityCostReplace, type HandAbilityKeyword } from "./rules/handAbilityCost"
@@ -65,10 +65,10 @@ function countCostModCounter(board: Board, pid: PlayerId, counter: EffectCounter
     if (counter === "opponentFieldColors") return opponentFieldColorCount(board, pid)
     if (typeof counter === "object") {
         if ("ownFamily" in counter) {
-            return board.players[pid].field.spirits.filter((s) => matchesFamilyFilter(board, pid, s, counter.ownFamily)).length
+            return countedSpirits(board.players[pid]).filter((s) => matchesFamilyFilter(board, pid, s, counter.ownFamily)).length
         }
         if ("ownNameIncludes" in counter) {
-            return board.players[pid].field.spirits.filter((s) => cardNameContains(s, counter.ownNameIncludes)).length
+            return countedSpirits(board.players[pid]).filter((s) => cardNameContains(s, counter.ownNameIncludes)).length
         }
         if ("ownTegamotoCards" in counter) {
             return board.players[pid].tegamoto.filter((id) => matchesPick(id, counter.ownTegamotoCards, undefined, undefined, board, pid)).length
@@ -266,7 +266,7 @@ export function reductionGrantSymbols(
             // 器BJ：symbolCountFromFamily＝固定1組ではなく、持ち主のフィールドの指定系統スピリット数ぶん繰り返す
             const repeated: Color[] = effect.symbolCountFromFamily
                 ? new Array(
-                      board.players[pid].field.spirits.filter((s) =>
+                      countedSpirits(board.players[pid]).filter((s) =>
                           matchesFamilyFilter(board, pid, s, effect.symbolCountFromFamily!),
                       ).length,
                   ).fill(effect.symbols[0]!)
@@ -286,7 +286,7 @@ export function reductionGrantSymbols(
         if (effect.condition && !reductionGrantConditionMet(board, pid, effect.condition)) continue
         const repeated: Color[] = effect.symbolCountFromFamily
             ? new Array(
-                  board.players[pid].field.spirits.filter((s) =>
+                  countedSpirits(board.players[pid]).filter((s) =>
                       matchesFamilyFilter(board, pid, s, effect.symbolCountFromFamily!),
                   ).length,
               ).fill(effect.symbols[0]!)
@@ -339,7 +339,7 @@ export function hasMagicRestriction(
                 if (effect.condition !== undefined && !checkAuraCondition(board, ownerPid, effect.condition, source, undefined, { keyword: effect.keyword })) continue
                 if (
                     effect.requireOwnFamily !== undefined &&
-                    !board.players[ownerPid].field.spirits.some((s) =>
+                    !countedSpirits(board.players[ownerPid]).some((s) =>
                         matchesFamilyFilter(board, ownerPid, s, effect.requireOwnFamily!),
                     )
                 ) {
@@ -376,7 +376,7 @@ export function activeOncePerTurnMagicSources(
                 if (effect.turn === "opponent" && ownerPid === board.turnPlayer) continue
                 if (
                     effect.requireOwnFamily !== undefined &&
-                    !board.players[ownerPid].field.spirits.some((s) =>
+                    !countedSpirits(board.players[ownerPid]).some((s) =>
                         matchesFamilyFilter(board, ownerPid, s, effect.requireOwnFamily!),
                     )
                 ) {
@@ -458,7 +458,7 @@ export function hasMagicCostLock(board: Board, cardData: CardData, handUser?: Pl
                 if (cardData.cost > maxCost) continue
                 if (
                     effect.requireOwnKeyword !== undefined &&
-                    !board.players[ownerPid].field.spirits.some((s) =>
+                    !countedSpirits(board.players[ownerPid]).some((s) =>
                         spiritHasKeyword(board, ownerPid, s, effect.requireOwnKeyword!),
                     )
                 ) {
@@ -957,7 +957,7 @@ function reductionGrantConditionMet(
     } else if ("ownColorSpiritsAtLeast" in cond) {
         // ティ・ターニャ：ネクサスを数えず、指定色のスピリット数のみで判定
         const { color, count } = cond.ownColorSpiritsAtLeast
-        return board.players[pid].field.spirits.filter((sp) => instHasColor(sp, color)).length >= count
+        return countedSpirits(board.players[pid]).filter((sp) => instHasColor(sp, color)).length >= count
     } else if ("opponentFieldColorsAtLeast" in cond) {
         // BS15共通器：BS15-070風吹くロリポップ高地
         return opponentFieldColorCount(board, pid, cond.spiritsOnly === true) >= cond.opponentFieldColorsAtLeast
@@ -1545,7 +1545,7 @@ function summonedColorUnitsFrom(bonuses: { color: Color | "ultimate" | "summoned
 function ownFamilySpiritCostAdjust(board: Board, pid: PlayerId, cardData: CardData, viaSoryo: boolean): number {
     let total = 0
     for (const e of selfSummonCostNotes(board, pid, cardData, "perOwnFamilySpirit", viaSoryo)) {
-        const n = board.players[pid].field.spirits.filter((s) => matchesFamilyFilter(board, pid, s, e.family!)).length
+        const n = countedSpirits(board.players[pid]).filter((s) => matchesFamilyFilter(board, pid, s, e.family!)).length
         const raw = (e.per ?? 0) * n
         total += e.maxTotal === undefined ? raw : Math.sign(raw) * Math.min(Math.abs(raw), e.maxTotal)
     }

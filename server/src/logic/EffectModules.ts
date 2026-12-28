@@ -45,7 +45,7 @@ import { trashSpiritStateBravesWhenForbidden } from "./braveConditionGate"
 import { settleRuleProcessing } from "./ruleProcessing"
 import { separateBravesCantCombine } from "./brave"
 import type { EffectAttempt, KeywordInfo, Resistance } from "../../../shared/rules"
-import { activeConstraints, auraAmount, boardResistanceAgainst, auraAppliesTo, checkAuraCondition, costCantAct, countAuraCounter, countSpiritsWeighted, countSymbols, effectActiveAtLevel, effectActiveOn, effectiveBp, effectSources, hasArmorAgainst, hasContinuousKeywordGrant, continuousKeywordGrantCount, handSizeOf, hasFullEffectImmunity, hasGlobalConstraint, hasMagicImmunity, hasBounceImmunity, hasKeyword, instanceSymbolCount, instColors, instHasColor, instHasCost, isUntargetableByOpponent, isVirtualSource, cardNameContains, matchesTarget, KEYWORDS, matchesFamilyFilter, spiritHasFamily, spiritHasKeyword } from "../../../shared/rules"
+import { activeConstraints, auraAmount, boardResistanceAgainst, auraAppliesTo, checkAuraCondition, costCantAct, countAuraCounter, countSpiritsWeighted, countedSpirits, countSymbols, effectActiveAtLevel, effectActiveOn, effectiveBp, effectSources, hasArmorAgainst, hasContinuousKeywordGrant, continuousKeywordGrantCount, handSizeOf, hasFullEffectImmunity, hasGlobalConstraint, hasMagicImmunity, hasBounceImmunity, hasKeyword, instanceSymbolCount, instColors, instHasColor, instHasCost, isUntargetableByOpponent, isVirtualSource, cardNameContains, matchesTarget, KEYWORDS, matchesFamilyFilter, spiritHasFamily, spiritHasKeyword, tenshinExtraSourceTypes } from "../../../shared/rules"
 import { randomId } from "../../../shared/randomId"
 import { currentRecordScope } from "./record"
 import { checkExhaustOnCoreChange, recordCorePlaced } from "./state/exhaust"
@@ -167,7 +167,9 @@ export function resistanceAgainst(
     const srcCardId = state.currentEffectSource?.cardId
     const withCardId = withInstance.sourceCardId === undefined && srcCardId !== undefined ? { ...withInstance, sourceCardId: srcCardId } : withInstance
     const srcExtraTypes = state.currentEffectSource?.extraSourceTypes
-    const burstAware = withCardId.extraSourceTypes === undefined && srcExtraTypes !== undefined ? { ...withCardId, extraSourceTypes: srcExtraTypes } : withCardId
+    const withExtra = withCardId.extraSourceTypes === undefined && srcExtraTypes !== undefined ? { ...withCardId, extraSourceTypes: srcExtraTypes } : withCardId
+    const tenshinExtras = tenshinExtraSourceTypes(state, withExtra.actorPid, withExtra.sourceInstanceId, withExtra.sourceType, withExtra.extraSourceTypes)
+    const burstAware = tenshinExtras !== withExtra.extraSourceTypes ? { ...withExtra, ...(tenshinExtras !== undefined ? { extraSourceTypes: tenshinExtras } : {}) } : withExtra
     const boardResisted = boardResistanceAgainst(state, targetOwnerPid, target, burstAware)
     if (boardResisted) return boardResisted
     // ③ 【迷彩：N】（26系）。**盤面だけで決まる耐性を全部見たあと**に判定する（装甲などで元々対象に取れない個体にコストを請求しない）
@@ -742,10 +744,10 @@ function coreStepBonusConditionMet(
     const player = state.players[pid]
     if ("ownFieldHasNames" in cond) {
         return cond.ownFieldHasNames.every((name) =>
-            player.field.spirits.some((s) => getCard(s.cardId).name === name),
+            countedSpirits(player).some((s) => getCard(s.cardId).name === name),
         )
     } else if ("ownFieldHasFamily" in cond) {
-        return player.field.spirits.some((s) => spiritHasFamily(state, pid, s, cond.ownFieldHasFamily))
+        return countedSpirits(player).some((s) => spiritHasFamily(state, pid, s, cond.ownFieldHasFamily))
     } else if ("ownFamilyCountAtLeast" in cond) {
         return (
             countSpiritsWeighted(
