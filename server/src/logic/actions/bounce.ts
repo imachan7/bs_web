@@ -22,7 +22,7 @@ import { attemptOf, normalizeFilter, SELF_REQUIRED } from "./filter"
 import { lastMovedOf, recordMoved } from "../record"
 import { detachBraveByEffect, returnCombinedBraveToDeckBottom, returnCombinedBraveToHand, returnCombinedBraveToDeckTop } from "../brave"
 import { affectableBraves, gateBraveTargets } from "../braveTargetGate"
-import { moveReturned, returnSpiritToTegamoto, withBounceBraveCantRemain, withBounceSuppressLeaveEffects } from "../bounce"
+import { flushBouncesAfterOrder, moveReturned, returnSpiritToTegamoto, withBounceBraveCantRemain, withBounceSuppressLeaveEffects } from "../bounce"
 import { countedAmount } from "../counted"
 import { leaveField } from "../leaveField"
 import { returnCardsToDeckWithOrder, takeKourinOrigins } from "../keywords/kourin"
@@ -1658,33 +1658,23 @@ function returnToTegamotoHandler(
         const hasPendingWaiting = (["p1", "p2"] as PlayerId[]).some((pid) =>
             [...battlers(state.players[pid]), ...nexusInstances(state.players[pid])].some((s) => s.waiting !== undefined),
         )
-        if (hasPendingWaiting) {
-            // 別の離脱待機（reviveOnDestroy.cost.action 等）の途中なら、flushBounces を入れ子で呼ぶと
-            // 外側の待機個体を先に動かしたり currentEffectSource.effectId で保留されたりするため、直接手元へ移す
-            const player = state.players[owner]
-            const moved: string[] = []
-            for (const id of ids) {
-                const found = findSpiritAny(state, id)
-                if (!found || found.pid !== owner) continue
-                const left = leaveField(state, owner, found.inst, false)
-                const kourinOrigins = takeKourinOrigins(found.inst)
-                player.tegamoto.push(found.inst.cardId, ...kourinOrigins)
-                log(state, `${getCard(found.inst.cardId).name}はオープンして手元に置かれた。`)
-                moved.push(found.inst.cardId)
-                if (left) detachBravesOnLeave(state, owner, found.inst, false, "tegamoto")
-            }
-            recordMoved(state, moved)
-            return
-        }
         const moved: string[] = []
+        const marked: { pid: PlayerId; inst: CardInstance }[] = []
         for (const id of ids) {
             const found = findSpiritAny(state, id)
             if (!found || found.pid !== owner) continue
             if (markBounce(state, owner, found.inst, "tegamoto", sourceName)) {
                 moved.push(found.inst.cardId)
+                marked.push({ pid: owner, inst: found.inst })
             }
         }
-        flushBounces(state, ids)
+        if (hasPendingWaiting) {
+            // 別の離脱待機（reviveOnDestroy.cost.action 等）の途中でも、普段の道（flushBouncesAfterOrder→moveReturned→fireBounceTriggers）で
+            // 今回マークした個体だけを流すことで、外側の待機個体を動かさずに onLeaveField・ブレイヴ分離等を同じ関数で走らせる
+            if (marked.length > 0) flushBouncesAfterOrder(state, marked, ids)
+        } else {
+            flushBounces(state, ids)
+        }
         recordMoved(state, moved)
         return
     }

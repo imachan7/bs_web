@@ -190,14 +190,16 @@ export function moveCardsPayableShared(
               ? moveCardCandidatesShared(board, owner, action, undefined, self?.cardId, ctx)
               : []
     const alsoCands =
-        action.alsoFrom !== undefined && action.from !== "fieldMagic"
+        action.alsoFrom !== undefined && action.from !== "fieldMagic" && action.alsoFrom !== "fieldMagic"
             ? moveCardCandidatesShared(board, owner, { ...action, pendingZone: action.alsoFrom } as MoveCardsAction, undefined, self?.cardId, ctx)
             : []
+    const alsoFieldMagicCount =
+        action.alsoFrom === "fieldMagic" && action.from !== "fieldMagic" ? fieldMagicCandidatesShared(board, owner, action, self?.cardId).length : 0
     const found =
         action.from === "fieldMagic"
             ? fieldMagicCandidatesShared(board, owner, action, self?.cardId).length +
               (action.alsoFrom === "trash" ? moveCardCandidatesShared(board, owner, { ...action, from: "trash" }, undefined, undefined, ctx).length : 0)
-            : primaryCands.length + alsoCands.length
+            : primaryCands.length + alsoCands.length + alsoFieldMagicCount
     if (action.count === "all" || action.costBudget !== undefined || action.dest === "summon" || action.dest === "placeNexus" || action.dest === "cast") {
         if (found >= 1) return true
         const rwKey = action.from === "hand" && action.dest === "summon" && action.pay === "free" ? keywordSummonPayRewriteKeyword(action.summonedBy) : null
@@ -220,7 +222,7 @@ export function moveCardsPayableShared(
     if (action.pick?.sameCost === true && action.from !== "fieldMagic") {
         const p = board.players[zonePid]
         const primaryZone = zoneCardsOf(p, effectiveFrom(action))
-        const alsoZone = action.alsoFrom !== undefined ? zoneCardsOf(p, action.alsoFrom, self?.cardId) : []
+        const alsoZone = action.alsoFrom !== undefined && action.alsoFrom !== "fieldMagic" ? zoneCardsOf(p, action.alsoFrom, self?.cardId) : []
         const counts = new Map<number, number>()
         for (const j of primaryCands) {
             const c = card(primaryZone[j]!).cost

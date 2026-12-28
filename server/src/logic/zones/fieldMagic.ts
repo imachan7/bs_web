@@ -2,7 +2,7 @@
 // 中身の継続効果・fieldEvent は effectSources() がこの配列を返すことで効く（shared/rules/level.ts）
 import { takeFromTrash } from "./trash"
 import { inUseOf, redirectMagicInUse } from "../magic/inUse"
-import type { ActionCtx, ActionRegistry } from "../actions/types"
+import type { ActionCtx, ActionRegistry, ResolveOpts } from "../actions/types"
 import type { CardInstance, EffectAction, GameState, PlayerId } from "../../type"
 import { createInstance, getCard, log, opponentOf, suspend } from "../GameState"
 import { matchesPick } from "../actions/revealAction"
@@ -23,10 +23,36 @@ export function trashFieldMagic(state: GameState, ownerPid: PlayerId, inst: Card
     log(state, `${getCard(inst.cardId).name}は破棄され、${player.name}のトラッシュへ置かれた。`)
 }
 
+// moveCards（alsoFrom:"fieldMagic"＋dest:"trash"）で選んだフィールドマジック1枚を破棄し、残り枚数で続行する
+export function trashFieldMagicStep(ctx: ActionCtx, zonePid: PlayerId, instId: string | undefined, cardId: string | undefined, restAction: MoveCards, carryCtx: ResolveOpts): boolean {
+    const inst = ctx.state.players[zonePid].field.magics.find((m) => m.instanceId === instId && (cardId === undefined || m.cardId === cardId))
+    if (!inst) return false
+    trashFieldMagic(ctx.state, zonePid, inst)
+    const done = restAction.done ?? []
+    const doneFrom = [...(restAction.doneFrom ?? done.map(() => restAction.from)), "fieldMagic" as const]
+    const nextCount = restAction.count === "all" || restAction.count === undefined ? "all" : restAction.count - 1
+    ctx.resolve({ ...restAction, count: nextCount, done: [...done, inst.cardId], doneFrom } as MoveCards, { ...carryCtx, chosenOption: undefined, chosenCardIndex: undefined })
+    return true
+}
+
 // moveCards from:"fieldMagic" の候補：ゾーンの持ち主（side）のフィールドに残っているマジックで pick に合うもの（BSC18-008・026）
 export function fieldMagicCandidates(state: GameState, owner: PlayerId, action: MoveCards, selfCardId?: string): CardInstance[] {
     const zonePid = action.side === "opponent" ? opponentOf(owner) : owner
     return state.players[zonePid].field.magics.filter((m) => matchesPick(m.cardId, action.pick, undefined, selfCardId, state, zonePid))
+}
+
+// moveCards（alsoFrom:"fieldMagic"）の候補一覧を共通エントリ形式へ絞る
+export function fieldMagicUnifiedEntries(
+    state: GameState,
+    owner: PlayerId,
+    action: MoveCards,
+    selfCardId: string | undefined,
+    done: readonly string[],
+    fits: (cardId: string) => boolean,
+): { zone: "fieldMagic"; index: number; instanceId: string; cardId: string }[] {
+    return fieldMagicCandidates(state, owner, action, selfCardId)
+        .filter((m) => fits(m.cardId) && (action.pick?.distinctNames !== true || !done.some((d) => getCard(d).name === getCard(m.cardId).name)) && (action.pick?.sameCost !== true || done.length === 0 || getCard(m.cardId).cost === getCard(done[0]!).cost))
+        .map((m) => ({ zone: "fieldMagic" as const, index: -1, instanceId: m.instanceId, cardId: m.cardId }))
 }
 
 // moveCards from:"fieldMagic"：フィールドのマジックを1枚ずつ選んで dest（"trash"＝破棄／"hand"）へ送る。

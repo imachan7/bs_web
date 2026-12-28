@@ -303,13 +303,16 @@ export interface PendingChoice {
     }
     revivePickMany?: {
         // reviveOnDestroy.pickMany の選択待ち（action は解決しない）。bodies＝戻す体のトグル、cards＝破棄する手札のトグル、core＝支払うコア1個。
-        // bodies を確定したあと cards の chosenIds に選んだ体を持ち越す
+        // bodies を確定したあと cards の chosenIds に選んだ体を持ち越す。mode:"bounce" はバウンス／手元／除外の同時離脱用
         pid: PlayerId
         sourceInstanceId: string
         effectId: string
         phase: "bodies" | "cards" | "confirm" | "core"
         chosenIds?: string[]
         context?: DestroyContext
+        mode?: "destroy" | "bounce"
+        declined?: string[]
+        order?: string[]
     }
     reviveLifeDistribute?: {
         // reviveOnDestroy.cost.ownLifeAnyToLeaving（FC2-5b・CB02-X06-2）のライフコア配分選択待ち（action は解決しない）
