@@ -2,6 +2,7 @@
 import { assert, autoPickTarget, createGame, createInstance, effectiveBp, fireStepTriggers, fireTrigger, getCard, handleAction, refreshLevelAsOverrides, resolveAction, runTurnStart } from "./helpers"
 import type { GameState, PlayerId } from "./helpers"
 import { effectiveCost } from "../../shared/cost"
+import { CARD_DB } from "../../server/src/logic/GameState"
 import { cardFamilies } from "../../shared/rules/keywordState"
 
 const VANILLA = "BS01-002" // ロクケラトプス（赤・コスト1）
@@ -339,4 +340,74 @@ console.log("=== 軽減シンボル色扱い・楽族・攻撃不可・ステッ
     s2.phase = "attack"
     const err = handleAction(s2, "p2", { type: "attack", instanceId: cost2.instanceId })
     assert(getCard("BS01-003").cost !== 2 || err !== null, `コスト2はアタック不可: ${err}`)
+}
+
+console.log("=== BS48-088-e1 アビナヤのオープンで手札に加え、創界神にコア+1 ===")
+{
+    const s = game("2189-088-e1", true)
+    const gw = put(s, "p1", "SD48-X03", 1) // 創界神ブラフマー
+    const opener = put(s, "p1", "BS48-003", 1) // ゴッドシーカー 祈祷竜アビナヤ
+    assert(getCard("BS48-003").name === "ゴッドシーカー 祈祷竜アビナヤ", "BS48-003 前提")
+    s.players.p1.deck = ["BS48-088", VANILLA, VANILLA, ...s.players.p1.deck]
+    fireTrigger(s, "p1", opener, "onSummon")
+    answerAll(s, (o) => o.includes("手札に加える") || o.includes("発動する") || o.includes("加える"))
+    assert(s.players.p1.hand.includes("BS48-088"), `オープンされた088を手札に加えた（手札=${s.players.p1.hand}）`)
+    assert(gw.cores === 2, `創界神ネクサスにコア+1（${gw.cores}）`)
+}
+
+console.log("=== BS48-088-e2 ブラフマーの神託でトラッシュに置かれたら手札に戻し、創界神にコア+1 ===")
+{
+    const s = game("2189-088-e2", true)
+    s.phase = "main"
+    s.players.p1.hand = ["BS48-X08"] // 創造の創界神ブラフマー
+    s.players.p1.deck = ["BS48-088", VANILLA, VANILLA, ...s.players.p1.deck]
+    const err = handleAction(s, "p1", { type: "setNexus", handIndex: 0, cores: 0 })
+    answerAll(s, (o) => o.includes("手札に加える") || o.includes("発動する") || o.includes("加える") || o.includes("置く"))
+    const gw = s.players.p1.field.grandwalkers.find((g) => g.cardId === "BS48-X08")
+    assert(err === null && gw !== undefined, `ブラフマーを配置（err=${err}）`)
+    assert(s.players.p1.hand.includes("BS48-088"), `神託でトラッシュに置かれた088を手札に戻した（手札=${s.players.p1.hand} トラッシュ=${s.players.p1.trashCards}）`)
+    assert(gw !== undefined && gw.cores >= 1, `創界神ネクサスにコア+1（${gw?.cores}）`)
+}
+
+console.log("=== Lv不足で集めた項目：ターンに1回は消費されず、Lvを上げた後の出来事で発揮／順番を聞かれずログも出ない ===")
+{
+    // テスト用カード：Lv2『相手のデッキが破棄されたとき』ターンに1回、1枚ドロー
+    const base = getCard(VANILLA)
+    CARD_DB.set("TEST-P2189-LATE-ONCE", {
+        ...base,
+        cardId: "TEST-P2189-LATE-ONCE",
+        name: "テスト遅延ターン1回",
+        effects: [{ id: "TEST-P2189-LATE-ONCE-e1", kind: "fieldEvent", event: "opponentDeckMilled", levels: [2], oncePerTurn: true, action: { type: "draw", count: 1 } }],
+    } as never)
+    CARD_DB.set("TEST-P2189-WORKING", {
+        ...base,
+        cardId: "TEST-P2189-WORKING",
+        name: "テスト通常誘発",
+        effects: [{ id: "TEST-P2189-WORKING-e1", kind: "fieldEvent", event: "opponentDeckMilled", levels: [1], action: { type: "draw", count: 1 } }],
+    } as never)
+    try {
+        // 1. Lv1（不足）の間の出来事では使用済みにならず、同ターンにLv2へ上げた後の出来事で発揮する
+        const s = game("2189-late-once", true)
+        const me = put(s, "p1", "TEST-P2189-LATE-ONCE", 1) // Lv1
+        resolveAction(s, "p1", null, { type: "discard", from: "deck", side: "opponent", count: 1 })
+        answerAll(s)
+        assert(s.players.p1.hand.length === 0, "Lv不足の間はドローしない")
+        assert(!JSON.stringify(s.log).includes("発揮しなかった"), "Lv不足でも「発揮しなかった」ログは出ない")
+        me.cores = 2 // Lv2
+        resolveAction(s, "p1", null, { type: "discard", from: "deck", side: "opponent", count: 1 })
+        answerAll(s)
+        assert(s.players.p1.hand.length === 1, `Lvを上げた後の出来事で発揮する（手札=${s.players.p1.hand.length}）`)
+        // 2. Lv不足のカードと働くカードが1つずつ：解決順を聞かれず、ログも出ない
+        const s2 = game("2189-late-order", true)
+        put(s2, "p1", "TEST-P2189-LATE-ONCE", 1) // Lv1（不足）
+        put(s2, "p1", "TEST-P2189-WORKING", 1) // Lv1（働く）
+        resolveAction(s2, "p1", null, { type: "discard", from: "deck", side: "opponent", count: 1 })
+        assert(s2.pendingChoice === null || s2.pendingChoice === undefined, `解決順を聞かれない（pending=${JSON.stringify(s2.pendingChoice?.prompt)}）`)
+        answerAll(s2)
+        assert(s2.players.p1.hand.length === 1, `働く効果だけが発揮する（手札=${s2.players.p1.hand.length}）`)
+        assert(!JSON.stringify(s2.log).includes("発揮しなかった"), "「発揮しなかった」ログは出ない")
+    } finally {
+        CARD_DB.delete("TEST-P2189-LATE-ONCE")
+        CARD_DB.delete("TEST-P2189-WORKING")
+    }
 }

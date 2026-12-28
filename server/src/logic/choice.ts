@@ -89,6 +89,7 @@ import { doActivateAbility, revertActivatedUse } from "./activateAbility"
 import { resumeBattleCompare, resumeBattleResolution, resumeLifeDamageResolution } from "./battleResolve"
 import { newRecordScope, recordTargets } from "./record"
 import { levelStillMet, sourceAtLevels } from "./levelRecheck"
+import { noteCoverage } from "../../../shared/coverage"
 import { resolveKagemushaChoice, runKagemushaStep } from "./kagemusha"
 import { resolveTargetProtectChoice, runTargetProtectStep } from "./targetProtectSummon"
 import { resolveCoreRemoveRedirectChoice, runCoreRemoveRedirectStep } from "./coreRemoveRedirect"
@@ -1564,6 +1565,12 @@ export function runActionFrame(state: GameState, pid: PlayerId, frame: Extract<R
     // 解決の時点で「今バッチの中か」を state から読んで切り替えてはいけない（設計の3原則の3）
     if (frame.requiresVanishWaitingOf !== undefined && !vanishWaitingHolds(state, { vanishEvent: frame.requiresVanishWaitingOf })) return
     if (frame.levelRecheck !== undefined && !levelStillMet(state, frame.levelRecheck)) return
+    // 集めた時点で Lv が足りなかった項目は、解決に入る時点で coverage を記録する（集めた時点では記録しない。#2415 レビュー）
+    if (frame.levelRecheck?.lateLevel === true) {
+        const lateSrc = findInstanceAnywhere(state, frame.levelRecheck.instanceId)
+        const lateEffect = lateSrc && getCard(lateSrc.cardId).effects.find((x) => x.id === frame.levelRecheck!.effectId)
+        if (lateEffect) noteCoverage(lateEffect, "fieldEvent")
+    }
     if (frame.requiresSourceAtLevels !== undefined && !sourceAtLevels(state, frame.requiresSourceAtLevels)) {
         if (frame.clearBurstTrackId !== undefined && state.kidoBurstRemovedCounts !== undefined) {
             delete state.kidoBurstRemovedCounts[frame.clearBurstTrackId]
