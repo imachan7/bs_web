@@ -1,0 +1,93 @@
+[
+  {
+    "cardId": "SD52-004",
+    "name": "ストライクガンダム［ディアクティブモード］",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 4,
+    "reduction": [
+      "white",
+      "white"
+    ],
+    "family": [
+      "MS",
+      "連合"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分のデッキを上から4枚オープンできる。\nその中の「ストライクガンダム」すべてを手札に加える。\n残ったカードはデッキの上に戻す。\nLv2『自分のメインステップ』\nこのスピリットの効果でデッキからオープンされた系統：「MS」を持つ白のスピリットカード1枚を手札に加える。",
+    "effects": [
+      {
+        "id": "SD52-004-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 4
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "hand",
+              "pick": {
+                "nameIncludes": "ストライクガンダム"
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "deckTop"
+            }
+          ]
+        }
+      },
+      {
+        "id": "SD52-004-e2",
+        "kind": "openedExtraToHand",
+        "levels": [
+          2
+        ],
+        "phaseTurn": {
+          "phase": "main",
+          "turn": "own"
+        },
+        "opener": "self",
+        "pick": {
+          "cardType": "spirit",
+          "color": "white",
+          "family": "MS"
+        },
+        "count": 1
+      }
+    ]
+  }
+]

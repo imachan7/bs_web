@@ -1084,7 +1084,7 @@ function discardHand(ctx: ActionCtx, action: StandardDiscardAction): void {
             return
         }
         if (target.hand.length === 0) {
-            recordMoved(state, [])
+            if (action.recordAppend !== true) recordMoved(state, [])
             log(state, `${sourceName}の手札破棄：${target.name}の手札がなかった。`)
             revealAllHandFallback()
             return
@@ -1188,7 +1188,7 @@ function discardHand(ctx: ActionCtx, action: StandardDiscardAction): void {
         if (state.interactiveTargets) {
             const indices = target.hand.map((_, i) => i).filter((i) => matchesType(target.hand[i]!) && !isHandCardSelfImmune(state, owner, targetPid, target.hand[i]!))
             if (indices.length === 0) {
-                recordMoved(state, [])
+                if (action.recordAppend !== true) recordMoved(state, [])
                 const immuneMatching = target.hand.filter((id) => matchesType(id) && isHandCardSelfImmune(state, owner, targetPid, id))
                 revealSelfImmuneHandCards(state, targetPid, sourceName, immuneMatching)
                 if (immuneMatching.length === 0) log(state, `${sourceName}の手札破棄：対象になるカードがなかった。`)

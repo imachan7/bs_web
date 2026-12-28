@@ -607,7 +607,8 @@ function matchingOwnRestedForRefresh(
 ): CardInstance[] {
     const mine = view.players[me]
     if (x.type === "refreshOwnNexus") {
-        return mine.field.nexuses.filter((n) => n.isRested && !isTrashWaiting(n))
+        const colors = Array.isArray(x.colors) ? (x.colors as Color[]) : undefined
+        return mine.field.nexuses.filter((n) => n.isRested && !isTrashWaiting(n) && (colors === undefined || colors.some((c) => instColors(n).includes(c))))
     }
     if (x.target === "self") {
         const s = meta.sourceInst

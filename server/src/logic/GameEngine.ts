@@ -7,6 +7,7 @@ import { allBraveHosts, isGrandwalkerHost } from "../../../shared/rules/sagaBrav
 import { flashFirstPlayer } from "../../../shared/rules/flashOrder"
 import { setBattler } from "./battler"
 import { validateAwaken } from "./keywords/awaken"
+import { runOpenedExtraToHand } from "./keywords/openedExtraToHand"
 import { coreRemovalCapacity } from "./coreGate"
 import { createSummoned } from "./summonInstance"
 import { millForSummonCost } from "./summonMillCost"
@@ -371,6 +372,8 @@ function flushRevealedCardsIfIdle(state: GameState): void {
     const zone = state.revealedCards
     if (!zone) return
     if (state.pendingChoice) return
+    // 「残ったカードを動かす」段が無いオープン効果でも、デッキ下へ戻す直前に追加回収（F5054-8）を解決する
+    if (runOpenedExtraToHand(state)) return
     const player = state.players[zone.pid]
     for (const id of zone.cardIds) player.deck.push(id)
     if (zone.cardIds.length > 0) {
