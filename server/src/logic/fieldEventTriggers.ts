@@ -8,7 +8,8 @@ import { unknownCondition } from "../../../shared/unknownCondition"
 import { noSummonTriggerByCost } from "../../../shared/rules/constraints"
 import { matchesOwnHeavyArmorColor } from "../../../shared/rules/armor"
 import { checkSummonEffectLifeToll } from "./lifeToll"
-import { lifeReducedHandItems, opponentKourinEffectResolvedHandItems, ownNexusDeployedHandItems } from "./handFreeSummon"
+import { lifeReducedHandItems, ownNexusDeployedHandItems } from "./handFreeSummon"
+import { opponentKourinEffectResolvedHandItems, ownBurstDiscardedHandItems } from "./summonOnOpponentAction"
 import { anyChangeResolvedHandItems } from "./changeFreeSummon"
 import { handDiscardedOpponentEffectItems } from "./handDiscardedAction"
 import { notifyCardsPutToTrashByEffect } from "./zones/putToTrash"
@@ -1164,7 +1165,9 @@ export function fireFieldEventTriggers(
               ? [...(extraItems ?? []), ...opponentKourinEffectResolvedHandItems(state, pid)]
               : event === "anyChangeResolved"
                 ? [...(extraItems ?? []), ...anyChangeResolvedHandItems(state, pid)]
-                : (extraItems ?? [])
+                : event === "ownBurstDiscardedByOpponent"
+                  ? [...(extraItems ?? []), ...ownBurstDiscardedHandItems(state, pid, eventInfo?.discardedCardIds ?? [])]
+                  : (extraItems ?? [])
     // 「ゲーム中に1回」（oncePerGameByName）の枠は、解決に入れるこの入口1か所で取る。
     // 使用済みの同名は入れない（同名2体が同時に集まっても2体目は入らない）。
     // 不発・発動確認の断り・後で飛ばされても戻さない（triggered の entryFrame が

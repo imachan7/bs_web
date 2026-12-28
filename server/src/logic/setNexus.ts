@@ -1,6 +1,6 @@
 // 手札からのネクサスの配置（メインステップの「ネクサスの配置」）。効果による配置は actions の deployNexus。
 import { placeNexusOnField } from "./nexusZone"
-import { presentSoulCoreTrashedHandCards, resolveSoulCoreTrashedHandItems } from "./handFreeSummon"
+import { presentSoulCoreTrashedHandCards, resolveSoulCoreTrashedHandItems } from "./summonOnOpponentAction"
 import type { GameState, PaySource, PlayerId } from "../type"
 import { queueHandReduced } from "./fieldEventTriggers"
 import { createInstance, getCard, log, placedCoresForSummon, pushResumeFrames, summonLevelCostBonus, summonLv1Lock } from "./GameState"

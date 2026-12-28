@@ -11,7 +11,7 @@ import { unknownConditionReason } from "../unknownCondition"
 import { braveBothSlotsMet } from "./imajin"
 import { countSpiritsWeighted } from "./bp"
 import { matchesFamilyFilter } from "./keywordState"
-import { ownAllHaveFamily, ownAllHaveTeam, ownTeamAtLeast } from "./level"
+import { ownAllBattlersHaveFamily, ownAllHaveFamily, ownAllHaveTeam, ownTeamAtLeast } from "./level"
 import { keishoExcludedTeamAtLeast, selfHasSoulCore, soulCoreInZone } from "./soulCore"
 import { refreshByEffectDenial } from "./cantRefresh"
 
@@ -52,6 +52,9 @@ export function activatedConditionDenial(
     }
     if ("ownAllHaveFamily" in cond) {
         return ownAllHaveFamily(board, pid, cond.ownAllHaveFamily) ? null : "自分のスピリット/ネクサスすべてが指定系統を持っていません"
+    }
+    if ("ownAllBattlersHaveFamily" in cond) {
+        return ownAllBattlersHaveFamily(board, pid, cond.ownAllBattlersHaveFamily) ? null : "自分のスピリット/アルティメットすべてが指定系統を持っていません"
     }
     if ("ownTeamAtLeast" in cond) {
         return ownTeamAtLeast(board, pid, cond.ownTeamAtLeast, card(source.cardId).type) ? null : "条件となるチーム所属の自分のスピリットが足りません"

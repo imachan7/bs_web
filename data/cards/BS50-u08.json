@@ -1,0 +1,524 @@
+[
+  {
+    "cardId": "BS50-046",
+    "name": "聖刻猟兵ジェット・ベイク",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 6,
+    "reduction": [
+      "white",
+      "white",
+      "god"
+    ],
+    "family": [
+      "界渡",
+      "武装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 9000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：白＆コスト3以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2『このスピリットの煌臨/アタック時』\n相手のスピリット/アルティメット1体を手札に戻すことで、ボイドからコア1個をこのスピリットに置く。\nこの効果は「フィールドに残る」効果以外では防げない。\nLv2\nフラッシュ『お互いのアタックステップ』\nステップに1回、系統：「界渡」/「化神」を持つ自分の白のスピリット/アルティメット1体を回復させる。",
+    "effects": [
+      {
+        "id": "BS50-046-e1",
+        "kind": "kourin",
+        "from": [
+          "hand"
+        ],
+        "kourinKind": "normal",
+        "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "color": "white",
+          "cost": {
+            "min": 3
+          }
+        },
+        "window": {
+          "phase": "attack",
+          "turn": "both",
+          "timing": "flash"
+        }
+      },
+      {
+        "id": "BS50-046-e2a",
+        "kind": "triggered",
+        "trigger": "onKourin",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "return",
+            "to": "hand",
+            "negateOpponentEffectsDuringResolve": true,
+            "count": 1,
+            "filter": {
+              "kinds": [
+                "spirit",
+                "ultimate"
+              ]
+            }
+          },
+          "then": {
+            "type": "placeCores",
+            "from": "void",
+            "to": "spirit",
+            "target": "self",
+            "count": 1
+          }
+        }
+      },
+      {
+        "id": "BS50-046-e2b",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "return",
+            "to": "hand",
+            "negateOpponentEffectsDuringResolve": true,
+            "count": 1,
+            "filter": {
+              "kinds": [
+                "spirit",
+                "ultimate"
+              ]
+            }
+          },
+          "then": {
+            "type": "placeCores",
+            "from": "void",
+            "to": "spirit",
+            "target": "self",
+            "count": 1
+          }
+        }
+      },
+      {
+        "id": "BS50-046-e3",
+        "kind": "activated",
+        "timing": "flash",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "levels": [
+          2
+        ],
+        "oncePerAttackStep": true,
+        "action": {
+          "type": "refresh",
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ],
+            "color": "white",
+            "family": [
+              "界渡",
+              "化神"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS50-053",
+    "name": "あずきウォッシャー",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow",
+      "god"
+    ],
+    "family": [
+      "妖戒"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "このカードは、マジックカードとしても扱う。\nフラッシュ：(この効果は、フィールドにいる間、使用できない)\n〔ターンに1回：同名〕Lv1の相手のスピリット1体を手札に戻す。\nこの効果発揮後、このカードをトラッシュに置かずに、コストを支払わずに召喚できる。\nLv2『自分のターン』\nこのスピリットに[ソウルコア]が置かれている間、コスト3/4の相手のネクサスすべての効果は発揮されない。",
+    "effects": [
+      {
+        "id": "BS50-053-e1",
+        "kind": "magicAs",
+        "levels": null
+      },
+      {
+        "id": "BS50-053-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "oncePerTurnByName": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "return",
+              "to": "hand",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit"
+                ],
+                "level": [
+                  1
+                ]
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "redirectUsedMagic",
+              "to": "trash",
+              "after": {
+                "kind": "summonInstead",
+                "require": "none"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS50-053-e3",
+        "kind": "nexusEffectsDisabled",
+        "levels": [
+          2
+        ],
+        "target": "opponentAll",
+        "turn": "own",
+        "condition": {
+          "selfHasSoulCore": true
+        },
+        "filter": {
+          "cost": {
+            "in": [
+              3,
+              4
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS50-063",
+    "name": "アマゾナイト・ゴレム",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 3,
+    "reduction": [
+      "blue",
+      "god"
+    ],
+    "family": [
+      "天渡",
+      "造兵"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2『自分のターン』\n〔ターンに1回：同名〕自分のブレイヴが召喚されたとき、ボイドからコア1個をこのスピリットに置く。\nLv2『自分のメインステップ』\n〔ターンに1回：同名〕自分のスピリット/アルティメットすべてが系統：「造兵」を持つとき、このスピリットを疲労させることで、自分はデッキから2枚ドローする。\nその後、自分は手札2枚を破棄する。",
+    "effects": [
+      {
+        "id": "BS50-063-e1",
+        "kind": "fieldEvent",
+        "event": "anyBraveSummoned",
+        "turn": "own",
+        "subjectSide": "own",
+        "selfMode": "source",
+        "levels": [
+          1,
+          2
+        ],
+        "oncePerTurn": true,
+        "onceScope": "name",
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "target": "self",
+          "count": 1
+        }
+      },
+      {
+        "id": "BS50-063-e2",
+        "kind": "activated",
+        "timing": "main",
+        "levels": [
+          2
+        ],
+        "oncePerTurn": true,
+        "onceScope": "name",
+        "cost": {
+          "exhaustSelf": true
+        },
+        "condition": {
+          "ownAllBattlersHaveFamily": "造兵"
+        },
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "draw",
+              "count": 2
+            },
+            {
+              "type": "discard",
+              "from": "hand",
+              "side": "own",
+              "count": 2
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS50-093",
+    "name": "ゼフィランサスフィールド",
+    "type": "magic",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 5,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "god"
+    ],
+    "family": [
+      "楽族"
+    ],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "M",
+    "limited": false,
+    "effect": "【タイプ：華】\n(フィールドにある間、次の効果を発揮する)\n■このカードは、相手の効果で破棄されない。\n【バースト：相手の『このスピリットの召喚/煌臨時』発揮後】\nこのターンの間、BP10000以下の相手のスピリットすべてはアタックできない。\nその後、このカードを自分のフィールドに置く。\nまたは、コストを支払うことで、このカードのフラッシュ効果を発揮する。\nフラッシュ：\n最高Lvではない相手のスピリット/アルティメット1体をデッキの下に戻す。\nその後、このカードを自分のフィールドに置く。",
+    "typeTags": [
+      "華"
+    ],
+    "effects": [
+      {
+        "id": "BS50-093-e1",
+        "kind": "cardSelfImmunity",
+        "zones": [
+          "fieldMagic"
+        ],
+        "from": "opponent"
+      },
+      {
+        "id": "BS50-093-e2",
+        "kind": "burst",
+        "event": "opponentSummonEffectResolved",
+        "alsoOnKourin": true,
+        "summonSourceTypes": ["spirit"],
+        "thenPay": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "timedEffect",
+              "duration": "turn",
+              "all": true,
+              "side": "opponent",
+              "filter": {
+                "kinds": [
+                  "spirit"
+                ],
+                "maxBp": 10000
+              },
+              "content": [
+                {
+                  "type": "cantAttack"
+                }
+              ]
+            },
+            {
+              "type": "placeSelfOnField",
+              "ask": true
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS50-093-e3",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "return",
+              "to": "deckBottom",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ],
+                "notMaxLevel": true
+              }
+            },
+            {
+              "type": "placeSelfOnField"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS50-RV013",
+    "name": "とうせんぼウォール",
+    "type": "magic",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "purple",
+      "yellow",
+      "yellow"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "R",
+    "limited": false,
+    "effect": "トラッシュにあるこのカードは、自分のカード名：「ヌリカベ」が召喚されたとき、手札に戻せる。\nフラッシュ：\nこのカードをゲームから除外し、このターンの間、相手のスピリット/アルティメットすべてはアタックできない。\nさらに、コストの支払いに[ソウルコア]を使用していたら、このターンの間、相手のスピリット/アルティメットすべては回復できない。",
+    "effects": [
+      {
+        "id": "BS50-RV013-e1",
+        "kind": "trashReturnOnNameSummoned",
+        "levels": null,
+        "on": [
+          "summoned"
+        ],
+        "nameIs": "ヌリカベ",
+        "optional": true
+      },
+      {
+        "id": "BS50-RV013-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "redirectUsedMagic",
+              "to": "excluded"
+            },
+            {
+              "type": "timedEffect",
+              "duration": "turn",
+              "all": true,
+              "side": "opponent",
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              },
+              "content": [
+                {
+                  "type": "cantAttack"
+                }
+              ]
+            },
+            {
+              "type": "if",
+              "cond": {
+                "paidWithSoulCore": true
+              },
+              "then": {
+                "type": "timedEffect",
+                "duration": "turn",
+                "all": true,
+                "side": "opponent",
+                "filter": {
+                  "kinds": [
+                    "spirit",
+                    "ultimate"
+                  ]
+                },
+                "content": [
+                  {
+                    "type": "cantRefresh"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+]
