@@ -51,6 +51,7 @@ export type EffectDefSelfSummon =
           then?: EffectAction // 召喚に成功したときに続けて解決する効果
           reviveDestroyedIfName?: { name: string; rested: boolean } // 召喚に成功したあと、破壊待機中の元スピリットが指定名（完全一致）ならフィールドに残す（BSC26 F4・BSC26-026）
           reviveAllDestroyedOwn?: { rested: boolean; optional: boolean } // 召喚に成功したあと、破壊待機中の自分のスピリットすべてを rested 状態でフィールドに残す（optional:true なら任意確認。CB01 FC1-4c・CB01-038-2）
+          reviveOneDestroyedOwn?: { filter: ResolvedTargetFilter } // 召喚に成功したあと、破壊待機中の自分のスピリットで filter に合う1体を持ち主が選んで同じ状態（疲労／回復そのまま）でフィールドに残す（BS49-038-1）。同時破壊で複数いれば持ち主が1体選ぶ
           uniqueByName?: never
       }
     | {
@@ -414,6 +415,91 @@ export type EffectDefSelfSummon =
           then?: never
           reviveDestroyedIfName?: never
           reviveAllDestroyedOwn?: never
+          uniqueByName?: never
+      }
+    | {
+          // 「手札/トラッシュにあるこのカードは、相手の◯◯がアタックしたとき、召喚できる」（S10・BS49-013／BS49-060／BS51-021）。
+          // 候補はアタック宣言時点でそのゾーンにあった札だけ（Q8053。【粉砕】や「ただちに」バーストで来た札は入らない）。
+          // アタッカーの絞り込み subject と誘発するゾーンは、省略すると意味が変わるので必須。
+          // 召喚した個体には summonedBy に自 cardId が記録され、「このスピリットの効果で召喚していたとき」は
+          // if { selfSummonedBy: 自cardId } で書く（通常召喚・他の効果での召喚と区別する。BS51-021-2）
+          id: string
+          kind: "freeSummonFromHand"
+          levels: null
+          event: "opponentBattlerAttacked"
+          pay: EffectPay
+          subject: ResolvedTargetFilter // アタックした相手の個体の絞り込み（kinds 省略＝スピリットのみ）
+          zones: ("hand" | "trash")[]
+          then?: EffectAction // 召喚に成功したときに続けて解決する効果（「そうしたとき、〜」。BS49-060-2）
+          keywordActivatedFilter?: never
+          attackerFilter?: never
+          returnAttackerAsCost?: never
+          oncePerEvent?: never
+          filter?: never
+          byOpponent?: never
+          alsoOnReturnByOpponent?: never
+          byOpponentSpirit?: never
+          phase?: never
+          turn?: never
+          magicPick?: never
+          reviveDestroyedIfName?: never
+          reviveAllDestroyedOwn?: never
+          reviveOneDestroyedOwn?: never
+          uniqueByName?: never
+      }
+    | {
+          // 「手札/トラッシュにあるこのカードは、セットしている自分の◯◯が相手によって破棄されたとき、召喚できる」（S10・BS50-011-1）。
+          // 破棄されたバーストの絞り込み burstPick と誘発するゾーンは必須
+          id: string
+          kind: "freeSummonFromHand"
+          levels: null
+          event: "ownBurstDiscardedByOpponent"
+          pay: EffectPay
+          burstPick: CardPick // 破棄された自分のバーストカードの絞り込み（カード名は name で完全一致）
+          zones: ("hand" | "trash")[]
+          then?: EffectAction
+          keywordActivatedFilter?: never
+          attackerFilter?: never
+          returnAttackerAsCost?: never
+          oncePerEvent?: never
+          filter?: never
+          byOpponent?: never
+          alsoOnReturnByOpponent?: never
+          byOpponentSpirit?: never
+          phase?: never
+          turn?: never
+          magicPick?: never
+          reviveDestroyedIfName?: never
+          reviveAllDestroyedOwn?: never
+          reviveOneDestroyedOwn?: never
+          uniqueByName?: never
+      }
+    | {
+          // 「手札にあるこのカードは、相手がバースト効果以外で1コストも支払わずにスピリットを召喚したとき、召喚できる」（S10・BS51-055-1。Q8093・Q8094）。
+          // 「コストを支払わずに召喚する」効果だけでなく、0コスト／軽減で0になった通常召喚・効果召喚も含む（実際に払った召喚コストが0）。
+          // バースト効果での召喚は含まない。召喚されたスピリットの『召喚時』と同じ列に並び、ターンプレイヤーが順序を選ぶ。
+          // opponentSpiritFreeSummoned（BS41-069「ただちに」）とは別：あちらは無償効果召喚だけ・列の前
+          id: string
+          kind: "freeSummonFromHand"
+          levels: null
+          event: "opponentSummonedWithoutPaying"
+          pay: EffectPay
+          zones: ("hand" | "trash")[]
+          then?: EffectAction // 召喚に成功したときに続けて解決する効果（「そうしたとき、〜」）
+          keywordActivatedFilter?: never
+          attackerFilter?: never
+          returnAttackerAsCost?: never
+          oncePerEvent?: never
+          filter?: never
+          byOpponent?: never
+          alsoOnReturnByOpponent?: never
+          byOpponentSpirit?: never
+          phase?: never
+          turn?: never
+          magicPick?: never
+          reviveDestroyedIfName?: never
+          reviveAllDestroyedOwn?: never
+          reviveOneDestroyedOwn?: never
           uniqueByName?: never
       }
     | {

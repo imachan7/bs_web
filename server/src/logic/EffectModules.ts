@@ -29,7 +29,8 @@ import { CARD_DB, currentLevel, drawActionDenied, getCard, log, instMinLevelCore
 // shared/ の純粋述語。外部が EffectModules 経由で import しているため、再エクスポートで名前を残す
 // triggers.ts とは相互 import になる（CommonJS の循環 require で安全）
 import { destroySpirit, grantedFamilies, vanishNexus } from "./removal"
-import { coresGainedFromVoidHandItems, presentSoulCoreTrashedHandCardsForPids, queueSoulCoreTrashedAfterEffect, resolveSoulCoreTrashedHandItems, takeQueuedSoulCoreTrashedPids } from "./handFreeSummon"
+import { coresGainedFromVoidHandItems } from "./handFreeSummon"
+import { presentSoulCoreTrashedHandCardsForPids, queueSoulCoreTrashedAfterEffect, resolveSoulCoreTrashedHandItems, takeQueuedSoulCoreTrashedPids } from "./summonOnOpponentAction"
 import { interruptOtherEffectDrawStreaks } from "./effectDrawStreak"
 import { hasDerivedForEffect, settleDerived, hasPendingFramesOfEffect, pushSettleDerivedAfterSeparation } from "./derivedSettle"
 import { wouldDeplete } from "./soulCore"

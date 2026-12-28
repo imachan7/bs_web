@@ -1695,6 +1695,30 @@ const handlers = {
         stayOnFieldRevived(ctx.state, ctx.owner, inst, action.rested)
         log(ctx.state, `${ctx.state.players[ctx.owner].name}の${getCard(inst.cardId).name}は、${action.sourceName}の効果で${action.rested ? "疲労" : "回復"}状態でフィールドに残った。`)
     },
+    reviveOneDestroyedByHandSummonInternal: (ctx, action) => {
+        // 破壊待機中の自分のスピリットで filter に合う1体を持ち主が選んで同じ状態で残す（BS49-038-1）。
+        // 同時破壊で複数いれば持ち主が選ぶ。1体だけなら聞かない
+        const targets = ctx.state.players[ctx.owner].field.spirits.filter(
+            (s) => s.waiting?.kind === "destroy" && matchesTarget(ctx.state, ctx.owner, s, action.filter),
+        )
+        if (targets.length === 0) return
+        const chosen = ctx.targetInstanceId !== undefined ? targets.find((s) => s.instanceId === ctx.targetInstanceId) : undefined
+        if (chosen === undefined && targets.length > 1 && ctx.state.interactiveTargets) {
+            suspend(ctx.state, {
+                pid: ctx.owner,
+                kind: "target",
+                prompt: `${action.sourceName}：フィールドに残すスピリットを選んでください`,
+                candidates: targets.map((s) => s.instanceId),
+                optional: false,
+                action,
+                selfInstanceId: null,
+            })
+            return
+        }
+        const inst = chosen ?? targets[0]!
+        stayOnFieldRevived(ctx.state, ctx.owner, inst, inst.isRested)
+        log(ctx.state, `${ctx.state.players[ctx.owner].name}の${getCard(inst.cardId).name}は、${action.sourceName}の効果で同じ状態でフィールドに残った。`)
+    },
     reviveAllDestroyedByHandSummonInternal: (ctx, action) => {
         const targets = ctx.state.players[ctx.owner].field.spirits.filter((s) => s.waiting?.kind === "destroy")
         if (targets.length === 0) return

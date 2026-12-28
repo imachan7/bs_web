@@ -513,9 +513,48 @@ function placeCoresLegacy(ctx: ActionCtx, inAction: PlaceCoresAction): void {
         action = { ...rest, targets: n }
     }
     if (action.spread) return placeCoresSpread(ctx, action)
+    // slots：「◯◯1体と△△1体にコア1個ずつを置く」（BS51-055-2）。枠ごとに別々の個体を選び、
+    // 全枠の対象を決めてから同時に置く。候補の無い枠は置かずに次へ進む
+    if (action.slots !== undefined) {
+        const chosen: (string | null)[] = [...(action.slotsChosen ?? [])]
+        if (action.slotsPicking === true && ctx.targetInstanceId !== undefined) chosen.push(ctx.targetInstanceId)
+        while (chosen.length < action.slots.length) {
+            const slot = action.slots[chosen.length]!
+            const slotFilter = normalizeFilter(ctx, { filter: slot.filter })
+            const candidates = slotFilter === SELF_REQUIRED ? [] : fieldCandidates(ctx.state.players[ctx.owner], slotFilter).filter(
+                (c) => !chosen.includes(c.instanceId) && matchesTarget(ctx.state, ctx.owner, c, slotFilter, ctx.self?.instanceId),
+            )
+            if (candidates.length === 0) {
+                chosen.push(null)
+                continue
+            }
+            if (ctx.state.interactiveTargets && candidates.length > 1) {
+                requestChoice(
+                    ctx.state,
+                    ctx.owner,
+                    `${ctx.sourceName}：コアを置く対象を選んでください（${chosen.length + 1}体目）`,
+                    candidates.map((c) => c.instanceId),
+                    false,
+                    { ...action, slotsChosen: chosen, slotsPicking: true },
+                    ctx.self,
+                )
+                return
+            }
+            chosen.push(candidates[0]!.instanceId)
+        }
+        const ids = chosen.filter((id): id is string => id !== null)
+        if (ids.length === 0) {
+            recordPlacedCores(ctx.state, 0)
+            log(ctx.state, `${ctx.sourceName}：対象がいなかった。`)
+            return
+        }
+        const { slots: _slots, slotsChosen: _chosen, slotsPicking: _picking, ...rest } = action
+        placeCoresLegacy({ ...ctx, targetInstanceId: undefined }, { ...rest, filter: { instanceIn: ids }, targets: ids.length })
+        return
+    }
     const { state, owner, self, sourceName, srcType, targetInstanceId, chosenOption } = ctx
     const player = state.players[owner]
-    recordPlacedCores(state, 0) // 途中で「置けない」と分かって抜けたときに、前の記録が残らないようにする
+    recordPlacedCores(state, action.accumulatePlaced ?? 0) // 途中で「置けない」と分かって抜けたときに、前の記録が残らないようにする（分けて置くときは持ち回り分を残す）
 
     // ライフからライフへの配置（voidCoreFromLife で置換されたライフ増加効果）は何も起きない（Q5376）
     if (action.from === "life" && action.to === "life" && !action.orReserve) {
@@ -905,7 +944,7 @@ function placeCoresLegacy(ctx: ActionCtx, inAction: PlaceCoresAction): void {
         }
     }
     if (placedTargetIds.length > 0) recordTargets(state, placedTargetIds)
-    recordPlacedCores(state, totalMoved)
+    recordPlacedCores(state, (action.accumulatePlaced ?? 0) + totalMoved)
     if (totalMoved <= 0) {
         log(state, `${sourceName}：置けるコアがなかった。`)
         if (action.from === "life" && (action.lifeTakenCount ?? 0) > 0) finishPlaceCoresLifeLoss(state, owner, action, action.lifeTakenCount!)
@@ -958,7 +997,7 @@ function placeCoresLegacy(ctx: ActionCtx, inAction: PlaceCoresAction): void {
     if (action.to === "life" && action.from === "void") fireFieldEventTriggers(state, opponentOf(lifePid), "opponentLifeCoreFromVoid", undefined, undefined, undefined, totalMoved)
     const lifeTaken = (action.lifeTakenCount ?? 0) + (action.from === "life" ? totalMoved : 0)
     if (nextPick && !state.pendingChoice) {
-        placeCoresLegacy({ ...ctx, targetInstanceId: undefined }, { ...nextPick, ...(lifeTaken > 0 ? { lifeTakenCount: lifeTaken } : {}) })
+        placeCoresLegacy({ ...ctx, targetInstanceId: undefined }, { ...nextPick, accumulatePlaced: (action.accumulatePlaced ?? 0) + totalMoved, ...(lifeTaken > 0 ? { lifeTakenCount: lifeTaken } : {}) })
         return
     }
     if (action.from === "life" && lifeTaken > 0) finishPlaceCoresLifeLoss(state, owner, action, lifeTaken)
