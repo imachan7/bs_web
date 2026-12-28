@@ -183,6 +183,17 @@ console.log("=== SD49-007 メインオープン・フラッシュ2択 ===")
     toFlash(s2)
     assert(cast(s2, "p1", "SD49-007", "flash") === null, "フラッシュ使用")
     assert(s2.players.p2.field.spirits.length === 0 && s2.players.p2.hand.includes(VANILLA), "BP12000以下を手札へ")
+    // 「このカードは系統：「光導」を持つ」：静的系統は空なので、オープンで光導として拾えるのは付与の分だけ
+    const s3 = game("2183-49006fam")
+    s3.players.p1.deck = ["SD49-006", VANILLA, ...s3.players.p1.deck]
+    assert(cast(s3, "p1", "SD49-007", "main") === null, "メイン使用（SD49-006をオープン）")
+    assert(s3.players.p1.hand.includes("SD49-006"), "SD49-006 は光導を持つので手札に加えられる")
+    assert(s3.players.p1.trashCards.includes(VANILLA), "残りは破棄")
+    const s4 = game("2183-49007fam")
+    s4.players.p1.deck = ["SD49-007", VANILLA, ...s4.players.p1.deck]
+    assert(cast(s4, "p1", "SD49-007", "main") === null, "メイン使用（SD49-007をオープン）")
+    assert(s4.players.p1.hand.includes("SD49-007"), "SD49-007 自身も光導を持つので手札に加えられる")
+    assert(s4.players.p1.trashCards.includes(VANILLA), "残りは破棄")
 }
 
 console.log("=== SD49-CP01 アタックBP+5000・ダン耐性 ===")
@@ -311,6 +322,14 @@ console.log("=== SD51-010 神託落ち回収・フラッシュ2択 ===")
     toFlash(s2)
     cast(s2, "p1", "SD51-010", "flash")
     assert(opp2.cores === 1 && s2.players.p2.reserve === reserveBefore + 2, "支払いがなければリザーブへ")
+    // 自分の創界神ネクサスの《神託》でトラッシュに置かれたこのカードは手札に加えられる
+    const s3 = game("2183-51010oracle")
+    s3.players.p1.deck = ["SD51-010", VANILLA, VANILLA, ...s3.players.p1.deck]
+    s3.players.p1.hand = ["TEST-2183-VIOLE"]
+    assert(handleAction(s3, "p1", { type: "setNexus", handIndex: 0 }) === null, "創界神ネクサス配置")
+    assert(s3.players.p1.hand.includes("SD51-010"), "《神託》で落ちた SD51-010 を手札に加える")
+    assert(!s3.players.p1.trashCards.includes("SD51-010"), "トラッシュには残らない")
+    assert(s3.players.p1.trashCards.filter((c) => c === VANILLA).length === 2, "対象外の2枚はトラッシュのまま")
 }
 
 console.log("=== SD49-X02 ブロック時・軽減 / SD51-006 煌臨 ===")
