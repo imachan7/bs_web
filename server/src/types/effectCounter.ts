@@ -60,6 +60,7 @@ export type EffectCounter =
     | "lastDestroyedSymbols" // 直前の destroy（まとめて破壊する経路）で実際に破壊できた個体のシンボル数合計（合体ブレイヴ・究極シンボル込み。BS34-X06-2）
     | "lastDestroyedLevel" // 直前の destroy（まとめて破壊する経路）で実際に破壊できた個体の破壊直前のLv合計（BS38-069-1）
     | "lastMoved" // 直前に動いたカードの枚数（logic/record.ts）
+    | { lastMoved: CardPick } // 直前に動いたカード（lastMovedOf）のうち pick に合う枚数（W49-24。BS49-032-1）
     | "lastSummonedCount" // 直前にこの効果で召喚したスピリットの体数（同時召喚は全員。logic/record.ts の lastSummoned。C-16）
     | "lastNexusCost" // 直前に破壊した自分のネクサスの印刷コスト（26RSD06-013「破壊したネクサスのコスト1につき」。lastCost は続く破壊で lastMoved が書き換わるので別に持つ）
     | "lastDrawn" // 直前のドローで引いた枚数（logic/record.ts。26RBS02-X17「ドローしたカード1枚につき」）

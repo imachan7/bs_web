@@ -181,6 +181,9 @@ export function countEffectCounter(
         return f ? instBaseCost(f.inst) : 0
     }
     if (counter === "lastMoved") return lastMovedCount(state)
+    if (typeof counter === "object" && "lastMoved" in counter) {
+        return lastMovedOf(state).filter((id) => matchesPick(id, counter.lastMoved, lastLeftCostOf(state, id))).length
+    }
     if (counter === "lastSummonedCount") return lastSummonedOf(state).length
     if (counter === "lastDestroyedCount") return lastDestroyedCountOf(state)
     if (counter === "lastDestroyedSymbols") return lastDestroyedSymbolsOf(state)

@@ -40,7 +40,108 @@
     "rarity": "M",
     "limited": false,
     "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分の手札すべてを破棄できる。\nこの効果で系統：「殻人」を持つカードを破棄したとき、自分はデッキから3枚ドローし、破棄した系統：「殻人」を持つカード1枚につき、相手の創界神ネクサスのコア1個をボイドに置く。\nLv2･Lv3『相手のターン』\nこのスピリットは相手の効果で、破壊されず、フィールドから手札/デッキに戻らない。\nさらに、自分のライフは相手の効果では減らない。",
-    "effects": []
+    "effects": [
+      {
+        "id": "BS49-032-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "condition": {
+          "ownHandAtLeast": 1
+        },
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "discard",
+              "from": "hand",
+              "side": "own",
+              "count": "all"
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": {
+                  "lastMoved": {
+                    "family": "殻人"
+                  }
+                },
+                "atLeast": 1
+              },
+              "then": {
+                "type": "sequence",
+                "bindCount": {
+                  "lastMoved": {
+                    "family": "殻人"
+                  }
+                },
+                "actions": [
+                  {
+                    "type": "draw",
+                    "count": 3
+                  },
+                  {
+                    "type": "takeGrandwalkerCores",
+                    "pick": {
+                      "side": "opponent"
+                    },
+                    "count": 1,
+                    "countCounter": "boundCount",
+                    "to": "void",
+                    "share": "spread"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS49-032-e2a",
+        "kind": "immunityGrant",
+        "levels": [
+          2,
+          3
+        ],
+        "turn": "opponent",
+        "target": "self",
+        "against": "destroy",
+        "by": "opponent"
+      },
+      {
+        "id": "BS49-032-e2b",
+        "kind": "immunityGrant",
+        "levels": [
+          2,
+          3
+        ],
+        "turn": "opponent",
+        "target": "self",
+        "against": "bounce",
+        "toDeck": true
+      },
+      {
+        "id": "BS49-032-e2c",
+        "kind": "globalConstraint",
+        "levels": [
+          2,
+          3
+        ],
+        "turn": "opponent",
+        "constraint": {
+          "type": "lifeGuard",
+          "side": "own",
+          "from": "effect",
+          "byOpponentOnly": true,
+          "max": 0
+        }
+      }
+    ]
   },
   {
     "cardId": "BS49-092",
@@ -62,7 +163,96 @@
     "rarity": "C",
     "limited": false,
     "effect": "自分のカード名：「ゴッドシーカー コル・ハープル」の効果でデッキからオープンされたか、自分のカード名：「創界神クリシュナ」の効果でトラッシュに置かれたこのカードは手札に加えられる。\nそうしたとき、ボイドからコア1個を自分の創界神ネクサスに置く。\nフラッシュ：\n相手のスピリット/アルティメットすべての効果を無効にし、相手のスピリット/アルティメット1体を手札に戻す。\n自分のカード名：「創界神クリシュナ」のコア1個をボイドに置くことで、手札ではなくデッキの下に戻す。",
-    "effects": []
+    "effects": [
+      {
+        "id": "BS49-092-e1",
+        "kind": "openedBy",
+        "levels": null,
+        "by": "sourceDeckOpen",
+        "source": {
+          "side": "own",
+          "cardName": "ゴッドシーカー コル・ハープル"
+        },
+        "timing": "immediate",
+        "dest": "hand",
+        "optional": true,
+        "thenIfAdded": {
+          "type": "placeGrandwalkerCores",
+          "pick": {
+            "side": "own"
+          },
+          "from": "void",
+          "count": 1,
+          "share": "one"
+        }
+      },
+      {
+        "id": "BS49-092-e2",
+        "kind": "onMilledFromDeck",
+        "levels": null,
+        "by": "source",
+        "source": {
+          "side": "own",
+          "cardName": "創界神クリシュナ"
+        },
+        "alsoOracle": true,
+        "alsoFromRevealed": true,
+        "optional": true,
+        "then": "returnThisToHand",
+        "thenIfAddedFromTrash": {
+          "type": "placeGrandwalkerCores",
+          "pick": {
+            "side": "own"
+          },
+          "from": "void",
+          "count": 1,
+          "share": "one"
+        }
+      },
+      {
+        "id": "BS49-092-e3",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "pay",
+          "confirmAtResolve": true,
+          "cost": {
+            "type": "takeGrandwalkerCores",
+            "pick": {
+              "side": "own",
+              "name": "創界神クリシュナ"
+            },
+            "count": 1,
+            "to": "void",
+            "share": "one"
+          },
+          "then": {
+            "type": "return",
+            "to": "deckBottom",
+            "count": 1,
+            "negateOpponentEffectsDuringResolve": true,
+            "filter": {
+              "kinds": [
+                "spirit",
+                "ultimate"
+              ]
+            }
+          },
+          "else": {
+            "type": "return",
+            "to": "hand",
+            "count": 1,
+            "negateOpponentEffectsDuringResolve": true,
+            "filter": {
+              "kinds": [
+                "spirit",
+                "ultimate"
+              ]
+            }
+          }
+        }
+      }
+    ]
   },
   {
     "cardId": "BS49-X10",
@@ -101,8 +291,110 @@
     "limited": false,
     "effect": "このネクサスは創界神ネクサス対象の効果しか受けない。\nこのネクサスには神託と創界神ネクサス対象の効果でしかコアを置けず、そのコアは創界神ネクサス対象の効果しか受けず移動できない。\n《神託》〔地竜/海首/天渡/化神＆コスト3以上〕\n◆対象の自分のスピリットを召喚/煌臨したとき、ボイドからコア1個をこのネクサスに置ける。\n◆このネクサスを配置したとき、同じカード名の自分の創界神ネクサスがなければ、自分のデッキの上から3枚をトラッシュに置ける。\nその中の対象カード1枚につき、ボイドからコア1個をこのネクサスに置く。\nLv1･Lv2\nこのネクサスのシンボルは赤/青としても扱う。\n【神技：3】\nLv1･Lv2\nフラッシュ『お互いのアタックステップ』\n〔このネクサスのコア3個をボイドに置く〕ブレイヴのコストを無視して、コスト6以下の相手のスピリット/アルティメット1体を破壊する。\n【神域】\nLv2『自分のアタックステップ』\n相手は効果でアタックステップを終了できない。\nさらに、系統：「地竜」/「海首」を持つ自分のスピリットがブロックされたバトルの終了時、相手のライフのコア1個を相手のリザーブに置く。",
     "nexusKind": "grandwalker",
+    "oracle": {
+      "targets": [
+        {
+          "cardType": "spirit",
+          "family": [
+            "地竜",
+            "海首",
+            "天渡",
+            "化神"
+          ],
+          "cost": {
+            "min": 3
+          }
+        }
+      ],
+      "limit": null
+    },
     "coreLimit": null,
-    "effects": []
+    "effects": [
+      {
+        "id": "BS49-X10-e1",
+        "kind": "colorAs",
+        "levels": [
+          1,
+          2
+        ],
+        "colors": [
+          "red",
+          "blue"
+        ],
+        "ability": null
+      },
+      {
+        "id": "BS49-X10-e2",
+        "kind": "activated",
+        "ability": "skill",
+        "timing": "flash",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "levels": [
+          1,
+          2
+        ],
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "grandwalkerCores",
+            "count": 3
+          },
+          "then": {
+            "type": "destroy",
+            "count": 1,
+            "filter": {
+              "costIgnoringBraves": {
+                "max": 6
+              },
+              "kinds": [
+                "spirit",
+                "ultimate"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "id": "BS49-X10-e3a",
+        "kind": "globalConstraint",
+        "ability": "domain",
+        "levels": [
+          2
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "constraint": {
+          "type": "cantEndAttackStepByEffect",
+          "side": "opponent"
+        }
+      },
+      {
+        "id": "BS49-X10-e3b",
+        "kind": "fieldEvent",
+        "ability": "domain",
+        "event": "ownSpiritBattleEnded",
+        "levels": [
+          2
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "onlyIfBlocked": true,
+        "subjectFilter": {
+          "family": [
+            "地竜",
+            "海首"
+          ]
+        },
+        "action": {
+          "type": "lifeCrush",
+          "count": 1,
+          "dest": "reserve"
+        }
+      }
+    ]
   },
   {
     "cardId": "BS49-10thX03",
@@ -147,6 +439,110 @@
     "rarity": "10thX",
     "limited": false,
     "effect": "このカードの軽減シンボルは赤/紫/緑/白/黄/青としても扱う。\nLv1･Lv2･Lv3【重装甲：赤/紫/白/青】\nこのスピリットは、相手の赤/紫/白/青のスピリット/ブレイヴ/ネクサス/マジックの効果を受けない。\n【星界放：3】\nLv2･Lv3『相手のリフレッシュステップ』\n相手のスピリット/アルティメットすべては回復できない。\nさらに、自分の6色の創界神ネクサスのコア3個をスピリットに置くことで、相手の創界神ネクサスすべては回復できない。",
-    "effects": []
+    "effects": [
+      {
+        "id": "BS49-10thX03-e1",
+        "kind": "reductionAlsoColor",
+        "levels": null,
+        "scope": "self",
+        "colors": [
+          "red",
+          "purple",
+          "green",
+          "white",
+          "yellow",
+          "blue"
+        ]
+      },
+      {
+        "id": "BS49-10thX03-e2",
+        "kind": "keyword",
+        "keyword": "heavyArmor",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "colors": [
+          "red",
+          "purple",
+          "white",
+          "blue"
+        ]
+      },
+      {
+        "id": "BS49-10thX03-e3a",
+        "kind": "globalConstraint",
+        "levels": [
+          2,
+          3
+        ],
+        "phase": "refresh",
+        "turn": "opponent",
+        "constraint": {
+          "type": "cantRefresh",
+          "side": "opponent",
+          "by": "step",
+          "target": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS49-10thX03-e3b",
+        "kind": "step",
+        "keyword": "seikaihou",
+        "step": "refresh",
+        "turn": "opponent",
+        "levels": [
+          2,
+          3
+        ],
+        "beforeStepAction": true,
+        "action": {
+          "type": "if",
+          "cond": {
+            "count": {
+              "grandwalkers": {
+                "side": "opponent"
+              }
+            },
+            "atLeast": 1
+          },
+          "then": {
+            "type": "pay",
+            "confirmAtResolve": true,
+            "cost": {
+              "type": "takeGrandwalkerCores",
+              "pick": {
+                "side": "own",
+                "minColors": 6
+              },
+              "count": 3,
+              "to": "ownSpirit",
+              "share": "spread"
+            },
+            "then": {
+              "type": "timedEffect",
+              "duration": "step",
+              "side": "opponent",
+              "content": [
+                {
+                  "type": "playerRule",
+                  "rule": {
+                    "type": "cantRefresh",
+                    "cardType": "grandwalker",
+                    "by": "step"
+                  }
+                }
+              ]
+            }
+          }
+        }
+      }
+    ]
   }
 ]
