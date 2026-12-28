@@ -154,6 +154,7 @@ export const ACTIVATED_PAY_TYPES = [
     "placeGrandwalkerCores",
     "takeGrandwalkerCores",
     "discardAndFireSummonAsSkill",
+    "tenshin",
     "chooseActionMode",
     "chooseOneCost",
     "returnLastUsedMagicToHand",
@@ -1005,6 +1006,8 @@ export function canPayResolveShared(
     switch (action.type) {
         case "grandwalkerCores":
             return self !== null && canPayGrandwalkerSkill(board, owner, self, action.count, action.discount, action.exactPrintedCount)
+        case "tenshin":
+            return self !== null && board.players[owner].field.grandwalkers.some((g) => g.instanceId === self.instanceId)
         case "takeGrandwalkerCores": {
             if (action.to === "self" && (self === null || coreIntakeRefused(self))) return false
             if (action.to === "ownSpirit") {

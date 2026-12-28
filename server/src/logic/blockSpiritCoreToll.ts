@@ -1,6 +1,7 @@
 // 制約 blockSpiritAllCoresToTrash（BS37-X02）のブロック宣言コストの支払い。
 // 宣言の続き（destroyOwnSpirit の支払い）は GameEngine 側が持つため、払い終えたらそちらへ渡す
 import { blockSpiritCoreCandidates, blockSpiritCoreTolls } from "../../../shared/block"
+import { findCombatant } from "../../../shared/rules/tenshin"
 import type { CardInstance, GameState, PlayerId } from "../type"
 import { findBattler, getCard, log, opponentOf, suspend } from "./GameState"
 import { instColors, removeCoresToTrash } from "./EffectModules"
@@ -10,7 +11,7 @@ import { instColors, removeCoresToTrash } from "./EffectModules"
 export function payBlockSpiritCoreTolls(state: GameState, pid: PlayerId, blockerInstanceId: string, from: number, then: () => string | null): string | null {
     if (!state.battle) return "バトルが発生していません"
     const attackerPid = opponentOf(pid)
-    const tolls = blockSpiritCoreTolls(state, attackerPid, findBattler(state.players[attackerPid], state.battle.attackerInstanceId))
+    const tolls = blockSpiritCoreTolls(state, attackerPid, findCombatant(state.players[attackerPid], state.battle.attackerInstanceId))
     for (let i = from; i < tolls.length; i++) {
         const toll = tolls[i]!
         const candidates = blockSpiritCoreCandidates(state, pid, blockerInstanceId, attackerPid, toll)

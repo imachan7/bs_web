@@ -815,6 +815,7 @@ export type EffectDefTrigger =
               voidOneToLife?: true // BS44-052-2：ボイドからコア1個を自分のライフに置くことがコスト。ボイドからライフにコアを置けない制限で置けなければ支払い不可＝不発
               trashNonSoulOneToLife?: true // F46-8（BS46-018-2）：自分のトラッシュの[ソウルコア]以外のコア1個を自分のライフに置くことがコスト。通常コアが無い・ライフに置けない制限があれば支払い不可＝不発
               ownLifeOneToSelf?: true // F29（BS33-046-1）：自分のライフのコア1個をこのスピリット自身に置くことがコスト。ライフ0なら不発
+              reserveOneToSelf?: true // 自分のリザーブのコア1個をこのスピリット自身に置くことがコスト（BSC35-A002-1）。リザーブ0なら不発
               coresToLeaving?: {
                   from: "ownLife" | "ownReserve" | { grandwalker: GrandwalkerPick }
                   perTarget: "any" | number
@@ -1178,7 +1179,7 @@ export const REVIVE_ON_DESTROY_COST_AXES = [
     "ownLifeOneToReserve", "millSelfCount", "opponentMillCount", "opponentUltimateCoreOneToReserve",
     "opponentHandDiscardRandomOne", "exhaustOwnSameFamilyOne", "opponentLifeOneToTrash", "opponentLifeOneToVoid",
     "discardOwnBurst", "discardOpponentBurst", "discardUnderOne", "moveKourinOrigin", "trashCardsToHand", "destroySelf",
-    "exhaustOwnNexusOne", "voidOneToSelf", "voidOneToLife", "trashNonSoulOneToLife", "ownLifeOneToSelf", "coresToLeaving", "revealHandCard", "summonBraveFromHand", "summonSpiritFromHand",
+    "exhaustOwnNexusOne", "voidOneToSelf", "voidOneToLife", "trashNonSoulOneToLife", "ownLifeOneToSelf", "reserveOneToSelf", "coresToLeaving", "revealHandCard", "summonBraveFromHand", "summonSpiritFromHand",
     "action", "kourinStack", "drawOwn",
 ] as const
 

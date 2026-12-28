@@ -16,7 +16,7 @@ import { summonPayPlan } from "./summonCores"
 import { summonDenial } from "./summonGate"
 import { canPayFreeSummonSurcharge } from "./summonSurcharge"
 import { availableReplacedLifeCores, finishReplacedLifeLoss, hasVoidCoreFromLife, takeReplacedVoidCores } from "./voidCoreReplace"
-import { normalTrashOf } from "./soulCore"
+import { moveSoulCore, normalTrashOf, soulCoreInReserve } from "./soulCore"
 import { trashUnderCards } from "./zones/underCards"
 import { isOnceNameUsed, markOnceNameUsed } from "./oncePerTurn"
 import { canPayLife, lifeCostQuery, recordLifeLoss, settleLifeZero } from "./lifeGate"
@@ -124,6 +124,23 @@ export function placeVoidCoresOnRevived(state: GameState, ownerPid: PlayerId, in
     for (let i = 0; i < count; i += 1) {
         if (!payVoidOneToSelf(state, ownerPid, inst, source)) return
     }
+}
+
+// cost.reserveOneToSelf の支払い可否と支払い本体（BSC35-A002-1。revive.ts と bounceStayChoice.ts で共用）
+// リザーブのコア1個をこのスピリット自身に置く。[ソウルコア]だけが残っているときはそれを置く（coresToLeaving の ownReserve と同じ）
+export function canPayReserveOneToSelf(state: GameState, ownerPid: PlayerId): string | null {
+    return state.players[ownerPid].reserve < 1 ? "リザーブにコアがない" : null
+}
+
+export function payReserveOneToSelf(state: GameState, ownerPid: PlayerId, inst: CardInstance): boolean {
+    const player = state.players[ownerPid]
+    if (player.reserve < 1) return false
+    const takeSoul = soulCoreInReserve(player) && player.reserve === 1
+    player.reserve -= 1
+    inst.cores += 1
+    if (takeSoul) moveSoulCore(player, { zone: "instance", instanceId: inst.instanceId })
+    log(state, `${player.name}はリザーブのコア1個を${getCard(inst.cardId).name}に置いた。（残りリザーブ${player.reserve}）`)
+    return true
 }
 
 // cost.voidOneToLife の支払い可否と支払い本体（BS44-052-2）

@@ -8,6 +8,7 @@
 // ここは「合法かどうか」だけを見る。どれを選ぶかは evaluate.ts が決める。
 import { allBraveHosts } from "../../../shared/rules/sagaBrave"
 import { nexusInstances } from "../../../shared/rules/grandwalker"
+import { combatants, findCombatant } from "../../../shared/rules/tenshin"
 import { isImajinBrave } from "../../../shared/rules/imajin"
 import { nextStep } from "../../../shared/rules/stepOrder"
 import { validateAwaken } from "../logic/keywords/awaken"
@@ -877,7 +878,7 @@ function mainStepMoves(state: GameState, pid: PlayerId): AiMove[] {
 // 自分のアタックステップ
 function attackStepMoves(state: GameState, pid: PlayerId): AiMove[] {
     const moves: AiMove[] = []
-    for (const inst of battlers(state.players[pid])) {
+    for (const inst of combatants(state.players[pid])) {
         if (validateAttack(state, pid, inst.instanceId) === null) {
             moves.push({
                 action: { type: "attack", instanceId: inst.instanceId },
@@ -987,7 +988,7 @@ function flashMoves(state: GameState, pid: PlayerId): AiMove[] {
 // 余裕のある個体（ネクサス・維持コアを割らないスピリット）から先に取り、ブロッカー自身は最後
 function blockPaySources(state: GameState, pid: PlayerId, blockerId: string): PaySource[] | undefined {
     const attackerPid = opponentOf(pid)
-    const attacker = state.battle ? battlers(state.players[attackerPid]).find((s) => s.instanceId === state.battle?.attackerInstanceId) : undefined
+    const attacker = state.battle ? findCombatant(state.players[attackerPid], state.battle.attackerInstanceId) : undefined
     const payNeed = blockPayCost(state, attackerPid, attacker)
     const fieldNeed = blockFieldCoreTollCount(state, attacker)
     if (payNeed + fieldNeed === 0) return undefined
@@ -1027,7 +1028,7 @@ function blockPaySources(state: GameState, pid: PlayerId, blockerId: string): Pa
 // ブロック宣言（防御側・フラッシュ窓の外）
 function blockMoves(state: GameState, pid: PlayerId): AiMove[] {
     const moves: AiMove[] = []
-    for (const inst of battlers(state.players[pid])) {
+    for (const inst of combatants(state.players[pid])) {
         const paySources = blockPaySources(state, pid, inst.instanceId)
         if (validateBlock(state, pid, inst.instanceId, paySources) !== null) continue
         moves.push({
