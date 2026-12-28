@@ -1,7 +1,7 @@
 // 「カードを動かす」（moveCards）の共有成立判定（shared/rules/payResolve.ts から切り出し）
 import type { CardInstance, CardType, Color, MoveCardsAction, PlayerId } from "../../server/src/type"
 import type { Board, BoardPlayer } from "../board"
-import { deckCountOf } from "../board"
+import { deckCountOf, tegamotoFaceDownCountOf } from "../board"
 import { card } from "../cardDb"
 import { zoneCardCostAs } from "../cost"
 import { grantedZoneNames, matchesPick } from "./cardPick"
@@ -158,6 +158,11 @@ export function moveCardsPayableShared(
     if (action.from === "deck" && (action.dest === "excluded" || action.dest === "tegamotoFaceDown")) {
         const need = typeof action.count === "number" ? action.count : 1
         return need >= 1 && deckCountOf(board.players[zonePid]) >= need
+    }
+    if (action.from === "tegamotoFaceDown" && action.dest === "excluded") {
+        if (tegamotoImmuneFor(board, zonePid, owner, { kind: "card", faceDown: true })) return false
+        const need = typeof action.count === "number" ? action.count : 1
+        return need >= 1 && tegamotoFaceDownCountOf(board.players[zonePid]) >= need
     }
     const handAllowed = !(action.from === "hand" && action.dest === "trash" && !canDiscardHand(board, zonePid))
     if ("picks" in action && action.picks !== undefined && action.picksOptional === true && action.dest === "summon") {

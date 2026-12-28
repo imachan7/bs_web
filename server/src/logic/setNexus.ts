@@ -4,7 +4,7 @@ import { presentSoulCoreTrashedHandCards, resolveSoulCoreTrashedHandItems } from
 import type { GameState, PaySource, PlayerId } from "../type"
 import { queueHandReduced } from "./fieldEventTriggers"
 import { createInstance, getCard, log, placedCoresForSummon, pushResumeFrames, summonLevelCostBonus, summonLv1Lock } from "./GameState"
-import { placeSoulCoreOnSummoned, soulCoreInReserve } from "./soulCore"
+import { placeSoulCoreOnSummoned, reserveSoulCoreMustBePlaced, soulCoreInReserve } from "./soulCore"
 import { fireNexusDeployed, millDeck, payCostWithSoul } from "./EffectModules"
 import { effectiveCost, nexusMillPayAmount, validateSetNexus } from "./RuleValidator"
 import { payHandCardUseTax } from "./effectTax"
@@ -44,9 +44,10 @@ export function doSetNexus(
     const soulFromFieldToMaintainNexus = paySources?.some((s) => s.soulCoreToMaintain === true) === true
     // 自動配置（paySources未指定）も維持コアはソウルコア優先（doSummonと同じ・#1096）
     const autoPlaceSoulNexus = paySources === undefined && paySoulCoreFromReserve !== true && placeSoulCoreFromReserve === undefined // false＝使わない明示（#1715）
-    const placeSoulOnNexus = (placeSoulCoreFromReserve === true || soulFromFieldToMaintainNexus || autoPlaceSoulNexus) && maintain >= 1 && soulCoreInReserve(player)
+    const mustPlaceSoul = !soulFromFieldToMaintainNexus && reserveSoulCoreMustBePlaced(player, maintain - placedFromField)
+    const placeSoulOnNexus = mustPlaceSoul || ((placeSoulCoreFromReserve === true || soulFromFieldToMaintainNexus || autoPlaceSoulNexus) && maintain >= 1 && soulCoreInReserve(player))
     // -1調整はリザーブ由来のときだけ（doSummonと同じ理由）
-    player.reserve -= maintain - placedFromField - (placeSoulOnNexus && (placeSoulCoreFromReserve === true || autoPlaceSoulNexus) ? 1 : 0)
+    player.reserve -= maintain - placedFromField - (placeSoulOnNexus && !soulFromFieldToMaintainNexus ? 1 : 0)
     payHandCardUseTax(state, pid)
     player.hand.splice(handIndex, 1)
     queueHandReduced(state, pid, 1)

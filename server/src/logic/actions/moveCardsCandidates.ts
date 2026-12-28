@@ -156,7 +156,7 @@ export function zoneCardCost(state: GameState, action: MoveCards, zonePid: Playe
 export function cardPickZone(action: MoveCards): "hand" | "deck" | "trash" | "tegamoto" | "reveal" | "burst" {
     const z = effectiveFrom(action)
     // fieldMagic は moveFromFieldOrTrash が先に引き取るのでここへは来ない
-    return z === "revealed" ? "reveal" : z === "fieldMagic" ? "trash" : z
+    return z === "revealed" ? "reveal" : z === "fieldMagic" ? "trash" : z === "tegamotoFaceDown" ? "tegamoto" : z
 }
 
 // 候補（ゾーンのインデックス）。選び終わるまでゾーンは変わらないので、選択の途中でも同じ値になる
