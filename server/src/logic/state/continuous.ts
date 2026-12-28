@@ -1136,7 +1136,9 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                               ? player.field.nexuses
                               : effect.target === "ownGrandwalkers"
                                 ? player.field.grandwalkers
-                                : [source]
+                                : effect.whileCombined !== undefined && player.field.combinedBraves.includes(source)
+                                  ? hostsForWhileCombined(player, source, effect.whileCombined)
+                                  : [source]
                     if (effect.turn === "own" && pid !== state.turnPlayer) continue
                     if (effect.turn === "opponent" && pid === state.turnPlayer) continue
                     if (effect.phaseTurn) {

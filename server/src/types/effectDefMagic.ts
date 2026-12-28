@@ -1,5 +1,6 @@
 // 効果の定義のうち、マジックの使用・効果を制限する・無効にする・変える継続効果
-import type { AuraCondition, AuraCounter, Color, EffectAction, FamilyFilter, Keyword, Phase, ResolvedTargetFilter, WhileCombined } from "../type"
+import type { AuraCondition, AuraCounter, Color, EffectAction, FamilyFilter, GrandwalkerPick, Keyword, Phase, ResolvedTargetFilter, WhileCombined } from "../type"
+import type { CardPick } from "./cardPick"
 import type { MoveKourinOriginAction } from "./kourinOrigin"
 
 export type EffectDefMagic =
@@ -121,6 +122,9 @@ export type EffectDefMagic =
           id: string
           kind: "magicRepeatGrant" // 持ち主が使用したマジックの効果を解決後にもう1度だけ発揮する
           levels: number[] | null
-          condition?: "selfInBattle" // magicFreeGrantと同じ
+          whileCombined?: WhileCombined
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
+          condition?: "selfInBattle" | { grandwalkers: GrandwalkerPick } // selfInBattle は magicFreeGrant と同じ。grandwalkers は grandwalkerSkillCoreRedirect と同じ
+          pick?: CardPick // 使用したマジックカードの絞り込み（WS-8・BS48-081：系統「楽族」）
           oncePerBattle?: true
       }

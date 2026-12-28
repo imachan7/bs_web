@@ -6,7 +6,8 @@ import type { MagicUsedDecision, PresentedHandCard } from "../../types/choice"
 import { currentLevel, findInstanceAnywhere, findSpirit, findBattler, getCard, log, pushResumeFrames, suspend } from "../GameState"
 import { isSelfInBattle, magicEffectiveColors } from "../../../../shared/cost"
 import { magicConditionFailure } from "../../../../shared/magicCondition"
-import { effectSources, magicEffectsOf } from "../../../../shared/rules"
+import { effectSources, hostsForWhileCombined, magicEffectsOf, matchingGrandwalkers } from "../../../../shared/rules"
+import { matchesPick } from "../actions/revealAction"
 import { resolveAction } from "../EffectModules"
 import { hasDerivedForEffect, hasPendingFramesOfEffect, pushSettleDerivedAfterSeparation, settleDerived } from "../derivedSettle"
 import { presentMagicUsedHandCards } from "../handFreeSummon"
@@ -53,7 +54,7 @@ export function resolveMagicEffects(
     // BS07大天使イスフィール：使用者のフィールドに magicRepeatGrant が有効な発生源があれば、
     // 効果の並びをもう1周する。判定は1周目を始める前に固定する（1周目の結果で発生源が場を離れても
     // 「発揮後にもう1度」は約束どおり行う）
-    const repeatSource = findMagicRepeatGrantSource(state, owner)
+    const repeatSource = findMagicRepeatGrantSource(state, owner, cardId)
     const run = runMagicActions(state, owner, cardId, timing, targetInstanceId, hitCardId, isUse, eventTargetInstanceId, paidWithSoulCore, magicEntries, soulCoreTrashed, fromHand)
     const trashed = soulCoreTrashed === true || run.soulCoreTrashed === true
     // 選択待ちで中断したら、残りのエントリ（runMagicActions が積んだ）の後に再発揮の確認と誘発を積む。
@@ -152,13 +153,28 @@ function finishMagicEffects(state: GameState, owner: PlayerId, cardId: string, t
 // 発揮しないことを選んだときは枠を使っていないので残す（2026-08-15 ユーザー確認）。
 // 消費は実際に2周目を走らせる直前に consumeMagicRepeatGrant で行う
 // （無償化側とは消費点が違うのでリストを分けている＝BattleState のコメント参照）
-export function findMagicRepeatGrantSource(state: GameState, pid: PlayerId): CardInstance | null {
+export function findMagicRepeatGrantSource(state: GameState, pid: PlayerId, cardId: string): CardInstance | null {
+    const player = state.players[pid]
     for (const source of effectSources(state, pid)) {
         const level = currentLevel(source).level
         for (const effect of getCard(source.cardId).effects) {
             if (effect.kind !== "magicRepeatGrant") continue
-            if (!entryActive(state, pid, source, effect, level)) continue
-            if (effect.condition === "selfInBattle" && !isSelfInBattle(state, source.instanceId)) continue
+            const host =
+                effect.whileCombined !== undefined && player.field.combinedBraves.includes(source)
+                    ? hostsForWhileCombined(player, source, effect.whileCombined)[0]
+                    : undefined
+            if (!entryActive(state, pid, source, effect, level, host)) continue
+            if (effect.phaseTurn !== undefined) {
+                if (state.phase !== effect.phaseTurn.phase) continue
+                if (effect.phaseTurn.turn === "own" && state.turnPlayer !== pid) continue
+                if (effect.phaseTurn.turn === "opponent" && state.turnPlayer === pid) continue
+            }
+            if (effect.condition === "selfInBattle") {
+                if (!isSelfInBattle(state, source.instanceId)) continue
+            } else if (effect.condition !== undefined) {
+                if (matchingGrandwalkers(state, pid, effect.condition.grandwalkers, host ?? source).length === 0) continue
+            }
+            if (effect.pick !== undefined && !matchesPick(cardId, effect.pick, undefined, source.cardId, state, pid)) continue
             if (effect.oncePerBattle) {
                 if (!state.battle) continue // バトル外では消費を記録できないので成立させない
                 if ((state.battle.oncePerBattleMagicRepeatUsed ?? []).includes(source.instanceId)) continue
