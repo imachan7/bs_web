@@ -1,0 +1,278 @@
+[
+  {
+    "cardId": "SD48-011",
+    "name": "神拳甲ガンドレット",
+    "type": "brave",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red",
+      "god"
+    ],
+    "family": [
+      "神話",
+      "霊装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1『このブレイヴの召喚時』\nBP5000以下の相手のスピリット1体を破壊する。\n合体条件：コスト4以上\n合体条件：創界神ネクサス",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 4000
+      }
+    ],
+    "braveConditionText": "コスト4以上",
+    "nexusBraveConditionText": "創界神ネクサス",
+    "braveKind": "saga",
+    "braveCondition": {
+      "minCost": 4
+    },
+    "effects": [
+      {
+        "id": "SD48-011-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "maxBp": 5000,
+            "kinds": [
+              "spirit"
+            ]
+          }
+        }
+      }
+    ],
+    "nexusBraveCondition": {
+      "side": "own"
+    }
+  },
+  {
+    "cardId": "SD48-012",
+    "name": "神環杖リガ・シャクティ",
+    "type": "brave",
+    "colors": [
+      "white"
+    ],
+    "cost": 3,
+    "reduction": [
+      "white",
+      "god"
+    ],
+    "family": [
+      "神話",
+      "霊装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      }
+    ],
+    "symbol": [],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "合体条件：コスト3以上\n【スピリット合体中】『相手のアタックステップ』\n相手のスピリットがアタックしたとき、このスピリットは回復する。\n合体条件：創界神ネクサス\n【ネクサス合体中】【神技：2】\nフラッシュ『相手のアタックステップ』\n〔このネクサスのコア2個をボイドに置く〕自分のスピリット1体を回復させる。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 3000
+      }
+    ],
+    "braveConditionText": "コスト3以上",
+    "nexusBraveConditionText": "創界神ネクサス",
+    "braveKind": "saga",
+    "braveCondition": {
+      "minCost": 3
+    },
+    "effects": [
+      {
+        "id": "SD48-012-e1",
+        "kind": "fieldEvent",
+        "event": "anySpiritAttacked",
+        "levels": null,
+        "whileCombined": true,
+        "hostKinds": [
+          "spirit"
+        ],
+        "phase": "attack",
+        "turn": "opponent",
+        "subjectSide": "opponent",
+        "selfMode": "source",
+        "action": {
+          "type": "refresh",
+          "target": "self"
+        }
+      },
+      {
+        "id": "SD48-012-e2",
+        "kind": "activated",
+        "levels": null,
+        "whileCombined": true,
+        "hostKinds": [
+          "grandwalker"
+        ],
+        "ability": "skill",
+        "timing": "flash",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "opponent"
+        },
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "grandwalkerCores",
+            "count": 2
+          },
+          "then": {
+            "type": "refresh",
+            "count": 1,
+            "filter": {
+              "kinds": [
+                "spirit"
+              ]
+            }
+          }
+        }
+      }
+    ],
+    "nexusBraveCondition": {
+      "side": "own"
+    }
+  },
+  {
+    "cardId": "SD48-X03",
+    "name": "創界神ブラフマー",
+    "type": "nexus",
+    "colors": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "cost": 2,
+    "reduction": [
+      "god"
+    ],
+    "family": [
+      "創界神",
+      "インディーダ"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 4,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "god"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "《神託》〔古竜/界渡/化神＆コスト3以上〕〔神装＆ブレイヴ〕\n◆対象の自分のスピリット/ブレイヴを召喚/煌臨したとき、このネクサスにコア+1できる。\n◆このネクサスを配置したとき、同じカード名の自分の創界神ネクサスがなければ、自分のデッキの上から3枚をトラッシュに置ける。\nその中の対象カード1枚につき、このネクサスにコア+1する。\n【転神：2】\nLv1･Lv2『自分のアタックステップ開始時』\n〔このネクサスのコア2個をボイドに置く〕このターンの間、このネクサスは、Lv1/Lv2BPが5000のスピリットとしても扱い、創界神ネクサス以外では破壊されない。\n【神域】\nLv2『自分のアタックステップ』\n自分の合体スピリットがアタックしている間、相手は効果でアタックステップを終了できない。",
+    "nexusKind": "grandwalker",
+    "coreLimit": null,
+    "effects": [
+      {
+        "id": "SD48-X03-e1",
+        "kind": "step",
+        "ability": null,
+        "keyword": "tenshin",
+        "step": "attack",
+        "turn": "own",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "grandwalkerCores",
+            "count": 2
+          },
+          "then": {
+            "type": "tenshin",
+            "bp": 5000,
+            "until": "turn"
+          }
+        }
+      },
+      {
+        "id": "SD48-X03-e2",
+        "kind": "globalConstraint",
+        "ability": "domain",
+        "levels": [
+          2
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "condition": {
+          "ownAttackerMatches": {
+            "combined": true,
+            "kinds": [
+              "spirit"
+            ]
+          }
+        },
+        "constraint": {
+          "type": "cantEndAttackStepByEffect",
+          "side": "opponent"
+        }
+      }
+    ],
+    "oracle": {
+      "targets": [
+        {
+          "cardType": "spirit",
+          "family": [
+            "古竜",
+            "界渡",
+            "化神"
+          ],
+          "cost": {
+            "min": 3
+          }
+        },
+        {
+          "cardType": "brave",
+          "family": "神装"
+        }
+      ],
+      "limit": null
+    }
+  }
+]

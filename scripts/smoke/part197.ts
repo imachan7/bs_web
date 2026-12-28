@@ -263,6 +263,9 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
                 sourceInst = createInstance(src.cardId, s.turn, 0)
                 s.players.p1.field.combinedBraves.push(sourceInst)
                 host.braveRefs = [{ slot: "single", instanceId: sourceInst.instanceId }]
+                // 合体先を回復させる効果は、疲労していないと盤面が変わらず発火を見つけられない（SD48-012）
+                const act = entry["action"] as { type?: string; target?: string } | undefined
+                if (act?.type === "refresh" && act.target === "self") host.isRested = true
                 refreshLevelAsOverrides(s)
                 sourceBattleInst = host
             } else {
