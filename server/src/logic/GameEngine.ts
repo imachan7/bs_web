@@ -18,7 +18,6 @@ import { summonFreeFromHandIndex } from "./summon"
 import { clearEffectRecords } from "./record"
 import { tryOfferHandUseNegate, type HandUseResume } from "./magic/negate"
 import { braveExchangePlan } from "../../../shared/summon"
-import { isTrashWaiting } from "../../../shared/rules/waiting"
 import { paySelfCoreToVoidToll } from "./selfCoreVoidToll"
 import { applyBlockDiscardTolls, askBlockDiscardIfNeeded } from "./blockDiscardToll"
 import { takeFromTrash } from "./zones/trash"
@@ -40,7 +39,7 @@ import { doPlayerSummonAction } from "./playerSummon"
 import { exSymbolsOfTrashCard, findSokuFreeSummonSource, handAbilityEffectiveCost, isOriginalSummonCost, selfSetCost, summonSurcharge } from "../../../shared/cost"
 import { beginMagicUse, finishMagicUseOrDefer } from "./magic/inUse"
 import { bindMagicUseId } from "./magic/usedTriggers"
-import type { CardInstance, Color, EffectAction, EffectDef, GameAction, GameState, PaySource, PlayerId } from "../type"
+import type { CardInstance, Color, EffectDef, GameAction, GameState, PaySource, PlayerId } from "../type"
 import { settleAllDerived } from "./derivedSettle"
 import { queueHandReduced } from "./fieldEventTriggers"
 import { payHandCardUseTax } from "./effectTax"
@@ -80,7 +79,7 @@ import { wouldDepleteOf, moveSoulCore, placeSoulCoreOnSummoned, soulCoreInReserv
 import { postBlockFlashSkipped, soulCoreToTrashBlocked } from "../../../shared/rules/constraints"
 import { fireSoulCorePlaced } from "./soulCorePlaced"
 import { recordOpponentAttackSummonCandidates, resolveAttackDeclared } from "./attackDeclared"
-import { resolveBlockDeclared } from "./blockDeclared"
+import { exhaustDeclaredBlocker, resolveBlockDeclared } from "./blockDeclared"
 import { applyDeclaredBursts, finishSummonEffect } from "./keywords/burst"
 import { markPayConfirmed } from "./actions/pay"
 import { ifCondMet } from "./ifCond"
@@ -91,7 +90,6 @@ import { directedAttackEffectIds } from "../../../shared/rules/attack"
 import {
     instKind, AWAKEN_FROM_RESERVE,
     timedContentsOn,
-    activeConstraintsWithSource,
     instAllCosts,
     instanceSymbolCount,
     attackTollTotal,
@@ -102,7 +100,6 @@ import {
     spiritHasKeyword,
     matchesTarget,
     timedPlayerRules,
-    resolveSelfRelative,
     hasSuperAwaken,
     attackStepUnavailable,
     
@@ -117,7 +114,6 @@ import {
     noteHeldKeyword,
     battlers,
     mandatoryAttackTargets,
-    blockersMustBeRestedActive,
     isMagicCard,
     directAttackFilter,
     noExhaustOnAttackSource,
@@ -141,7 +137,6 @@ import {
     ensureBpSeen,
     fireTrigger,
     hasFunsaiOnBlock,
-    hasKyoshuOnBlock,
     instColors,
     payCost,
     refreshLevelAsOverrides,
@@ -1709,59 +1704,6 @@ export function continueBlockDeclaration(state: GameState, pid: PlayerId, instan
 }
 
 // ブロック宣言が確定したあとの処理（誘発の発火とフラッシュの再オープン）。複数体ブロックは「どれとバトルするか」が決まってから呼ばれる
-// ブロックを宣言したスピリットを疲労させる（TIMING_CHART.md §3「１Ｂ」→「２Ｂ」）。
-// 2026-09-17 までは resolveBattle で疲労させていて、ブロック後のフラッシュの間ずっと回復状態のままだった（smoke part340）
-function exhaustDeclaredBlocker(
-    state: GameState,
-    defenderPid: PlayerId,
-    blocker: CardInstance,
-    attacker: CardInstance,
-    withKyoshu: boolean,
-): boolean {
-    const attackerPid = opponentOf(defenderPid)
-    // ブロックのルール変更（blockersMustBeRested。BS32-018-2、Q5392）：疲労状態でブロックしたスピリットは、
-    // 疲労させる代わりに回復する。ルール変更なので耐性（装甲・効果を受けない）は見ない。
-    // 回復は唯一の入口 refreshSpirit を通す（重疲労は疲労へ1段戻るだけ、回復を止める印もその判定どおり）
-    if (blocker.isRested && blockersMustBeRestedActive(state, defenderPid, blocker, attackerPid, attacker)) {
-        refreshSpirit(state, defenderPid, blocker, "spirit")
-        if (withKyoshu && hasKyoshuOnBlock(state, defenderPid)) {
-            resolveAction(state, defenderPid, blocker, KYOSHU_PAY)
-        }
-        return false
-    }
-    // 発生源つきで取るのは、「ターンに1回」を**ネクサス1枚ごと**に数えるため（下記）
-    const matched = activeConstraintsWithSource(state, defenderPid, blocker).filter(
-        ({ constraint: c }) => c.type === "noRestWhenBlocking" && matchesTarget(state, attackerPid, attacker, resolveSelfRelative(c.filter, blocker)),
-    )
-    // 「ターンに1回」（oncePerTurn）は発生源1つにつき1回数える（同名ネクサスを2枚置けば2回使える。2026-08-24）。
-    // このターン既に使った発生源の制約は数に入れない。回数制限の無い制約が同時にあるならそちらが働くので消費もしない
-    const isOnce = (e: (typeof matched)[number]): boolean =>
-        e.constraint.type === "noRestWhenBlocking" && e.constraint.oncePerTurn === true
-    const usedIds = state.players[defenderPid].noRestWhenBlockingUsedThisTurn ?? []
-    const usable = matched.filter((e) => !(isOnce(e) && usedIds.includes(e.sourceInstanceId)))
-    const skipRest = usable.length > 0
-    if (skipRest && usable.every(isOnce)) {
-        const consumed = usable[0]
-        if (consumed) state.players[defenderPid].noRestWhenBlockingUsedThisTurn = [...usedIds, consumed.sourceInstanceId]
-        log(state, `${getCard(blocker.cardId).name}はブロックしても疲労しない（ターンに1回）。`)
-    }
-    // 「疲労したとき」はブロック宣言の同時発揮の列で解決するので、exhaustSpirit を通さず立てる（アタッカーと同じ。2026-11-03 ユーザー確認）
-    const exhausted = !skipRest && !blocker.isRested && !isTrashWaiting(blocker)
-    if (exhausted) blocker.isRested = true
-    // 【強襲】を『このスピリットのブロック時』にも発揮させる継続付与。疲労の直後に置く（回復状態のままだと【強襲】が空振りする）。バトルしない側のブロッカーには発揮しない
-    if (withKyoshu && hasKyoshuOnBlock(state, defenderPid)) {
-        resolveAction(state, defenderPid, blocker, KYOSHU_PAY)
-    }
-    return exhausted
-}
-
-const KYOSHU_PAY: EffectAction = {
-    type: "pay",
-    cost: { type: "exhaust", side: "own", nexusOnly: true, count: 1 },
-    then: { type: "refresh", target: "self" },
-    limitByKeyword: "kyoshu",
-}
-
 export function finishBlockDeclaration(
     state: GameState,
     pid: PlayerId,
