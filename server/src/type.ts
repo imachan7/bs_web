@@ -611,7 +611,6 @@ export interface PlayerView {
     burstRevealed: boolean // 発動を宣言してから場を離れるまでは公開（相手にも cardId を返す）
     onceByNameUsed?: Record<string, number>
     onceByNameUsedCount?: Record<string, { turn: number; count: number }>
-    usedOncePerGameNames?: string[] // 公開情報（ゲーム中に1回しか使えない効果の消費記録）
     usedOncePerGameKeywords?: Keyword[] // 公開情報（ゲーム中に1回しか使えないキーワード能力の消費記録）
     usedOncePerGameNames?: string[] // 公開情報（ゲーム中に1回しか使えない同名能力の消費記録）
     burstSetThisTurn: boolean // 両者に見える公開情報（このターンにセット済みか。クライアントがセットボタンのグレーアウトに使う）

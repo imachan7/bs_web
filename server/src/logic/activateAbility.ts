@@ -298,12 +298,6 @@ export function executeActivatedEffect(
     if (effect.oncePerAttackStep === true) {
         ;(inst.triggeredUsedAttackStep ??= {})[effect.id] = state.attackStepSeq ?? 0
     }
-    // ゲーム中に1回しか使えない（プレイヤー・カード名ごと。【転神】等）
-    if (effect.oncePerGameByName === true) {
-        const list = player.usedOncePerGameNames ?? (player.usedOncePerGameNames = [])
-        const name = getCard(inst.cardId).name
-        if (!list.includes(name)) list.push(name)
-    }
     // ゲーム中に1回しか使えないキーワード能力（プレイヤーごと。【EXドライブ】Q18059・Q18060）
     if (effect.oncePerGameByKeyword !== undefined) {
         const list = player.usedOncePerGameKeywords ?? (player.usedOncePerGameKeywords = [])

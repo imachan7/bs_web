@@ -1400,7 +1400,6 @@ function publicPlayerView(player: PlayerState, burstRevealed: boolean): PlayerVi
         burstRevealed,
         ...(player.onceByNameUsed ? { onceByNameUsed: player.onceByNameUsed } : {}),
         ...(player.onceByNameUsedCount ? { onceByNameUsedCount: player.onceByNameUsedCount } : {}),
-        ...(player.usedOncePerGameNames ? { usedOncePerGameNames: [...player.usedOncePerGameNames] } : {}),
         ...(player.usedOncePerGameKeywords ? { usedOncePerGameKeywords: [...player.usedOncePerGameKeywords] } : {}),
         ...(player.usedOncePerGameNames ? { usedOncePerGameNames: [...player.usedOncePerGameNames] } : {}),
         ...(player.payAssistUsedThisTurn ? { payAssistUsedThisTurn: player.payAssistUsedThisTurn } : {}),

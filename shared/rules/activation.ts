@@ -758,10 +758,6 @@ function activatableAbilitiesOf(
                     : undefined
             if (used !== undefined && used.turn === board.turn && used.count >= e.maxPerTurn) continue
         }
-        // ゲーム中に1回しか使えない（プレイヤー・カード名ごと。【転神】等）
-        if (e.oncePerGameByName === true && board.players[pid].usedOncePerGameNames?.includes(card(source.cardId).name)) {
-            continue
-        }
         // ゲーム中に1回しか使えないキーワード能力（プレイヤーごと。【EXドライブ】Q18059・Q18060）
         if (e.oncePerGameByKeyword !== undefined && board.players[pid].usedOncePerGameKeywords?.includes(e.oncePerGameByKeyword)) {
             continue
