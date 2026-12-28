@@ -27,7 +27,7 @@ assert.deepEqual(headings.filter((h) => h === AFTER_ERA_LABEL || h === OTHER_ERA
 // 揃うまでレシピを作れないので、理由つきでここに書く。レシピが入ったら外す（残ると下で落ちる）
 const RECIPE_PENDING: string[] = [
     // 超煌臨編（docs/design/CHOUKOURIN_ERA.md）
-    "SD48", "SD50", "SD52", "SD53", "SD54",
+    "SD50", "SD52", "SD53", "SD54",
 ]
 const recipeKeys = Object.keys(DECK_RECIPES)
 const products = [...counts.keys()].filter((s) => /^SD\d+$/.test(s))
