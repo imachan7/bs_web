@@ -297,7 +297,7 @@ function autoTakeCoresToVoid(
             }
         }
         for (const n of player.field.nexuses) {
-            if (n.cores > 0 && (!richest || n.cores > richest.cores)) {
+            if (n.cores > 0 && !skip.has(n.instanceId) && (!richest || n.cores > richest.cores)) {
                 richest = n
                 richestKind = "nexus"
             }
@@ -327,8 +327,12 @@ function autoTakeCoresToVoid(
             fromField += removed
             continue
         }
-        // ネクサスは装甲・維持コアの概念が無いので従来どおり直接動かす
-        const take = Math.min(remaining, richest.cores)
+        // 通常ネクサスも coreGate を通す（F3435-17・BSC35-020）
+        const take = coreRemovalAllowed(state, { ownerPid: targetPid, target: richest, amount: remaining, cause: "effect", actorPid, sourceType: srcType, soulMode: "normalOnly" })
+        if (take <= 0) {
+            skip.add(richest.instanceId)
+            continue
+        }
         richest.cores -= take
         remaining -= take
         fromField += take

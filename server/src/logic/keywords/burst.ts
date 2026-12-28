@@ -375,7 +375,10 @@ export function burstEffectBlocked(state: GameState, pid: PlayerId, cardId: stri
         for (const { effect, inst: source } of globalConstraintsOf(state, opp, "noBurstEffect", true)) {
             const gc = effect.constraint
             if (gc.type !== "noBurstEffect") continue
+            if (effect.phase !== undefined && state.phase !== effect.phase) continue
+            if (effect.turn !== undefined && effect.turn !== "both" && (effect.turn === "own") !== (state.turnPlayer === opp)) continue
             if (card.cost < gc.cost.min || card.cost > gc.cost.max) continue
+            if (gc.cardType !== undefined && !cardIsType(state, pid, card, gc.cardType, "revealed")) continue
             if (gc.whileOwnBattler !== undefined) {
                 const battle = state.battle
                 if (!battle) continue

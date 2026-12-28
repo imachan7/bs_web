@@ -24,7 +24,7 @@ import {
     effectActiveOn,
     effectiveBp,
     effectSources,
-    tegamotoCardsBanned,
+    tegamotoEffectsBanned,
     hostsForWhileCombined,
     instBaseCost,
     instHasStaticKeyword,
@@ -500,7 +500,7 @@ export function refreshLevelAsOverrides(state: GameState): void {
 function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnapshot): void {
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         delete state.players[pid].borrowedSymbolsContinuous
-        const bannedTegamoto = state.players[pid].tegamoto.filter((id) => tegamotoCardsBanned(state, pid, id) !== null)
+        const bannedTegamoto = state.players[pid].tegamoto.filter((id) => tegamotoEffectsBanned(state, pid, id) !== null)
         if (bannedTegamoto.length > 0) state.players[pid].tegamotoSymbolBannedIdsContinuous = bannedTegamoto
         else delete state.players[pid].tegamotoSymbolBannedIdsContinuous
         for (const inst of [
@@ -522,6 +522,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
             delete inst.namesAsContinuous
             delete inst.nameReplacedContinuous
             delete inst.colorsAsContinuous
+            delete inst.symbolColorsAsContinuous
             delete inst.colorOnlyAsContinuous
             delete inst.colorOverrideContinuous
             delete inst.teamsAsContinuous
@@ -1146,10 +1147,10 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                         if (effect.name !== undefined && !cardNameIs(target, effect.name)) continue
                         if (effect.nameIncludes !== undefined && !cardNameContains(target, effect.nameIncludes)) continue
                         if (effect.familyFilter !== undefined && !matchesFamilyFilter(state, pid, target, effect.familyFilter)) continue
-                        if (!target.colorsAsContinuous) target.colorsAsContinuous = []
-                        for (const c of effect.colors) {
-                            if (!target.colorsAsContinuous.includes(c)) target.colorsAsContinuous.push(c)
-                        }
+                        const colorDest = effect.symbolOnly === true
+                            ? (target.symbolColorsAsContinuous ??= [])
+                            : (target.colorsAsContinuous ??= [])
+                        for (const c of effect.colors) if (!colorDest.includes(c)) colorDest.push(c)
                         if (effect.alsoUltimateSymbol === true) target.alsoUltimateSymbolContinuous = true
                         if (effect.alsoGodSymbol === true) target.alsoGodSymbolContinuous = true
                     }

@@ -17,7 +17,7 @@ import { sideWord } from "../spectate"
 export function playMagicCastVfx(
     card: CardData | null,
     cardName: string,
-    timing: "main" | "flash" | "triggerCounter" | "zeroCounter" | undefined,
+    timing: "main" | "flash" | "triggerCounter" | "zeroCounter" | "paidZeroCounter" | undefined,
     isMine: boolean,
     mode: VfxMode,
     fromBurst = false,
@@ -28,9 +28,9 @@ export function playMagicCastVfx(
     const color: Color = card?.colors[0] ?? "red"
     const c2: Color = card?.colors[1] ?? color
     const hex = COLOR_HEX[color]
-    const isFlash = timing === "flash" || timing === "triggerCounter" || timing === "zeroCounter"
+    const isFlash = timing === "flash" || timing === "triggerCounter" || timing === "zeroCounter" || timing === "paidZeroCounter"
     const isTriggerCounter = timing === "triggerCounter"
-    const isZeroCounter = timing === "zeroCounter"
+    const isZeroCounter = timing === "zeroCounter" || timing === "paidZeroCounter"
 
     // 幾何学魔法陣リング（minimalでも中央に一瞬展開して視認性を確保）
     const seal = document.createElement("div")
@@ -139,11 +139,11 @@ export function buildMagicSealCrest(color: Color, isFlash: boolean): HTMLElement
     return box
 }
 
-export function extractMagicSummary(card: CardData | null, timing: "main" | "flash" | "zeroCounter" | undefined): string {
+export function extractMagicSummary(card: CardData | null, timing: "main" | "flash" | "zeroCounter" | "paidZeroCounter" | undefined): string {
     if (!card?.effect) return ""
     const raw = displayEffectSection(card, () => {
         const text = card.effect
-        const marker = timing === "flash" ? "フラッシュ：" : timing === "main" ? "メイン：" : timing === "zeroCounter" ? "■" : ""
+        const marker = timing === "flash" ? "フラッシュ：" : timing === "main" ? "メイン：" : timing === "zeroCounter" || timing === "paidZeroCounter" ? "■" : ""
         const idx = marker ? text.indexOf(marker) : -1
         return idx >= 0 ? text.slice(idx + marker.length) : text
     })

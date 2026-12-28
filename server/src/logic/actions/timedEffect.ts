@@ -835,6 +835,12 @@ function placeUnblockable(ctx: Parameters<ActionHandler<"timedEffect">>[0], acti
         log(state, `${sourceName}：${getCard(t.cardId).name}は、${period}${fromLabel}にブロックされない。`)
     }
     if (action.target === "self") return self ? putOne(self) : undefined
+    if (action.target === "battleAttacker") {
+        const attackerId = state.battle?.attackerInstanceId
+        const attacker = attackerId !== undefined ? battlers(state.players[owner]).find((s) => s.instanceId === attackerId) : undefined
+        if (attacker === undefined) return log(state, `${sourceName}：対象がいなかった。`)
+        return putOne(attacker)
+    }
     const count = action.countCounter !== undefined ? countedAmount(state, owner, self, typeof action.count === "number" ? action.count : 1, action.countCounter, ctx.srcType) : typeof action.count === "number" ? action.count : 1
     if (count <= 0) return log(state, `${sourceName}：対象がいなかった。`)
     const chosen = action.chosenIds ?? []

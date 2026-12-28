@@ -243,11 +243,12 @@ export function flushBouncesAfterOrder(state: GameState, fresh: { pid: PlayerId;
         // 分身は手札に入らないので「手札に戻ったとき」は誘発しない（Q788）
         if (w?.kind !== "return" || m.inst.bunshinOf !== undefined || getCard(m.inst.cardId).type === "nexus") continue
         // 同時に複数体戻っても、手札の1枚につき誘発は1回（BS37-047-1）
-        const handItems = w.byOpponent === true && w.to !== "burst" && w.to !== "tegamoto" && w.to !== "excluded" && instKind(m.inst) === "spirit"
-            ? returnByOpponentHandItems(state, m.pid, m.inst, event).filter((i) => !handItemKeys.has(i.groupOnce ?? i.key) && (handItemKeys.add(i.groupOnce ?? i.key), true))
+        const handItems = w.byOpponent === true && w.to !== "burst" && instKind(m.inst) === "spirit"
+            ? returnByOpponentHandItems(state, m.pid, m.inst, event, w.to).filter((i) => !handItemKeys.has(i.groupOnce ?? i.key) && (handItemKeys.add(i.groupOnce ?? i.key), true))
             : undefined
         const suppressSelfInfo = w.suppressLeaveEffects === true ? { suppressSelfInstanceId: m.inst.instanceId } : {}
-        if (w.to !== "burst" && w.to !== "tegamoto" && w.to !== "excluded") fireFieldEventTriggers(state, m.pid, "ownSpiritReturned", { pid: m.pid, inst: m.inst }, instColors(m.inst), undefined, undefined, { byOpponentEffect: w.byOpponent === true, ...(w.sourceType !== undefined ? { returnSourceType: w.sourceType } : {}), ...(w.extraSourceTypes !== undefined ? { returnExtraSourceTypes: w.extraSourceTypes } : {}), ...suppressSelfInfo }, undefined, handItems, undefined, true, items)
+        const returnedToHandOrDeck = w.to !== "burst" && w.to !== "tegamoto" && w.to !== "excluded"
+        if (returnedToHandOrDeck) fireFieldEventTriggers(state, m.pid, "ownSpiritReturned", { pid: m.pid, inst: m.inst }, instColors(m.inst), undefined, undefined, { byOpponentEffect: w.byOpponent === true, ...(w.sourceType !== undefined ? { returnSourceType: w.sourceType } : {}), ...(w.extraSourceTypes !== undefined ? { returnExtraSourceTypes: w.extraSourceTypes } : {}), ...suppressSelfInfo }, undefined, handItems, undefined, true, items)
         // 「相手によって／相手の効果でフィールドを離れるとき」（fieldEvent.alsoOnReturnByOpponent。BS41-074-1・BS41-RV003-3・BS46-X08 Q19515・BS51-020 Q8051）を戻りの誘発と同じ列に並べる
         const cardType = getCard(m.inst.cardId).type
         if (w.byOpponent === true && w.to !== "burst" && (cardType === "spirit" || cardType === "ultimate")) {
@@ -260,7 +261,7 @@ export function flushBouncesAfterOrder(state: GameState, fresh: { pid: PlayerId;
                 families: grantedFamilies(state, m.pid, m.inst),
                 costs: instAllCosts(m.inst),
                 ...suppressSelfInfo,
-            }, [m.inst], undefined, undefined, true, leaveItems)
+            }, [m.inst], !returnedToHandOrDeck ? handItems : undefined, undefined, true, leaveItems)
             for (const item of leaveItems) {
                 if (item.mergeKey === undefined) {
                     const gk = item.frame.kind === "action" ? item.frame.groupOnce : undefined

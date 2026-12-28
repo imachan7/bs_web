@@ -25,6 +25,7 @@ export type CardPick = {
     keywordExclude?: Keyword
     keywordNameContains?: string
     nameIncludes?: string | string[]
+    nameNotContains?: string | string[] // カード名にこの文字列を含まないものだけ（nameIncludes の否定。配列＝いずれも含まない。F3435-20・BSC35-A019）
     team?: string | string[]
     sameTeamAsEventSubject?: true
     sameFamilyAsEventSubject?: true

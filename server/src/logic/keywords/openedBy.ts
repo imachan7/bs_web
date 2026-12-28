@@ -13,7 +13,8 @@ import { battlers, cardHasTeam, effectSources, instTeams } from "../../../../sha
 import type { CardInstance, EffectAction, EffectDef, GameState, Keyword, MoveCardsSummonAction, PlayerId } from "../../type"
 import type { ActionCtx } from "../actions/types"
 import { currentLevel, getCard, log, pushSameEffectContinuation, resolveInOrder, summonMinCores, suspend } from "../GameState"
-import { notifyHandGained, requestChoice, resolveAction } from "../EffectModules"
+import { costPayPlan, notifyHandGained, payAutoPlan, requestChoice, resolveAction } from "../EffectModules"
+import { canPayRewrittenSoulCoreCost, selfSoulCoreToTrashRewriteOption, type SelfSoulCoreToTrashRewriteOption } from "../../../../shared/rules/soulCorePayRewrite"
 import { placeDenial, summonDenial } from "../summonGate"
 import { handGainDenial, recordEffectHandGain } from "../handGate"
 import { checkNexusDeplete } from "../nexusVanish"
@@ -211,30 +212,33 @@ export function resolveKeywordRevealCostMod(
         return asking === true ? finish(baseAction, true) : { suspended: false, action, consumedOption: false }
     }
     const player = state.players[revealCtx.ownerPid]
-    // ソウルコアは1個のみのため、自身のソウルコアを払える発生源は最大1つ
-    let found: { source: CardInstance; effect: KeywordRevealCostModEntry } | undefined
+    // ソウルコアは1個のみのため、自身のソウルコアを払える発生源は最大1つ（書き換え効果があるスピリットも含む）
+    let found: { source: CardInstance; effect: KeywordRevealCostModEntry; soulPayable: boolean; rewrite: SelfSoulCoreToTrashRewriteOption | null } | undefined
     for (const source of effectSources(state, revealCtx.ownerPid)) {
         const level = currentLevel(source).level
         for (const effect of getCard(source.cardId).effects) {
             if (effect.kind !== "keywordRevealCostMod" || effect.keyword !== keyword) continue
             if (!entryActive(state, revealCtx.ownerPid, source, effect, level)) continue
             if (effect.cost !== "selfSoulCoreToTrash") continue
-            if (soulCoreToTrashBlocked(state, revealCtx.ownerPid)) continue
-            if (!soulCoreOnInstance(player, source.instanceId) || !moveSoulCoreAllowed(player.soulCore, "self", "trash", source.instanceId)) continue
-            if (
-                battlers(player).some((s) => s.instanceId === source.instanceId) &&
-                coreRemovalAllowed(state, {
-                    ownerPid: revealCtx.ownerPid,
-                    target: source,
-                    amount: 1,
-                    cause: "cost",
-                    actorPid: revealCtx.ownerPid,
-                    soulMode: "soulOnly",
-                }) < 1
-            ) {
-                continue
-            }
-            found = { source, effect }
+            const soulPayable =
+                !soulCoreToTrashBlocked(state, revealCtx.ownerPid) &&
+                soulCoreOnInstance(player, source.instanceId) &&
+                moveSoulCoreAllowed(player.soulCore, "self", "trash", source.instanceId) &&
+                !(
+                    battlers(player).some((s) => s.instanceId === source.instanceId) &&
+                    coreRemovalAllowed(state, {
+                        ownerPid: revealCtx.ownerPid,
+                        target: source,
+                        amount: 1,
+                        cause: "cost",
+                        actorPid: revealCtx.ownerPid,
+                        soulMode: "soulOnly",
+                    }) < 1
+                )
+            const rewriteOpt = selfSoulCoreToTrashRewriteOption(state, revealCtx.ownerPid, source)
+            const costPayable = rewriteOpt !== null && canPayRewrittenSoulCoreCost(state, revealCtx.ownerPid, rewriteOpt.payCost)
+            if (!soulPayable && !costPayable) continue
+            found = { source, effect, soulPayable, rewrite: costPayable ? rewriteOpt : null }
             break
         }
         if (found !== undefined) break
@@ -242,20 +246,27 @@ export function resolveKeywordRevealCostMod(
     if (found === undefined) {
         return asking === true ? finish(baseAction, true) : { suspended: false, action, consumedOption: false }
     }
-    const { source, effect } = found
+    const { source, effect, soulPayable, rewrite } = found
     const matching = zone.cardIds
         .map((cardId, index) => ({ cardId, index }))
         .filter((x) => matchesPick(x.cardId, effect.pick, undefined, source.cardId, state, revealCtx.zonePid))
     if (matching.length === 0) {
         return asking === true ? finish(baseAction, true) : { suspended: false, action, consumedOption: false }
     }
-    type CostModChoice = { label: string; index: number; cardId: string; delta: number }
+    type CostModChoice = { label: string; index: number; cardId: string; delta: number; payVia: "soulCore" | "cost" }
     const choices: CostModChoice[] = []
     for (const m of matching) {
         const cardName = getCard(m.cardId).name
         for (const delta of effect.deltas) {
             const sign = delta >= 0 ? `+${delta}` : `${delta}`
-            choices.push({ label: `${cardName}のコストを${sign}する`, index: m.index, cardId: m.cardId, delta })
+            if (soulPayable) {
+                const suffix = rewrite !== null ? "（[ソウルコア]）" : ""
+                choices.push({ label: `${cardName}のコストを${sign}する${suffix}`, index: m.index, cardId: m.cardId, delta, payVia: "soulCore" })
+            }
+            if (rewrite !== null) {
+                const suffix = soulPayable ? `（${rewrite.payCost}コスト）` : ""
+                choices.push({ label: `${cardName}のコストを${sign}する${suffix}`, index: m.index, cardId: m.cardId, delta, payVia: "cost" })
+            }
         }
     }
     const seen = new Map<string, number>()
@@ -265,6 +276,15 @@ export function resolveKeywordRevealCostMod(
         if (n >= 2) choice.label = `${choice.label}（${n}）`
     }
     const applyChoice = (choice: CostModChoice): Record<number, number> | undefined => {
+        if (choice.payVia === "cost" && rewrite !== null) {
+            noteCoverage(rewrite.effect, "selfSoulCoreToTrashRewrite")
+            const plan = costPayPlan(state, revealCtx.ownerPid, rewrite.payCost, undefined, false)
+            if (plan !== null) payAutoPlan(state, revealCtx.ownerPid, rewrite.payCost, 0, plan)
+            noteCoverage(effect, "keywordRevealCostMod")
+            const sign = choice.delta >= 0 ? `+${choice.delta}` : `${choice.delta}`
+            log(state, `${getCard(rewrite.source.cardId).name}の効果で、${getCard(source.cardId).name}は${rewrite.payCost}コストを支払い、${getCard(choice.cardId).name}のコストを${sign}した。`)
+            return { ...(baseAction.revealCostDeltas ?? {}), [choice.index]: choice.delta }
+        }
         const moved = moveSoulCoreWithTrigger(
             state,
             revealCtx.ownerPid,

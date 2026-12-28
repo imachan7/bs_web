@@ -611,6 +611,7 @@ function destroyExtraItems(state: GameState, entry: DestroyEntry): FieldEventExt
                 const reviveOpt = effect.reviveDestroyedIfName
                 const reviveAllOpt = effect.reviveAllDestroyedOwn
                 const reviveOneOpt = effect.reviveOneDestroyedOwn
+                const returnOneOpt = effect.returnOneLeavingOwnToHand
                 const revive = cause === "destroy" && reviveOpt !== undefined && cardNameIs(inst, reviveOpt.name)
                 const thenPart =
                     revive
@@ -619,6 +620,8 @@ function destroyExtraItems(state: GameState, entry: DestroyEntry): FieldEventExt
                           ? { then: { type: "reviveOneDestroyedByHandSummonInternal" as const, filter: reviveOneOpt.filter, sourceName: getCard(cardId).name } }
                           : cause === "destroy" && reviveAllOpt !== undefined
                             ? { then: { type: "reviveAllDestroyedByHandSummonInternal" as const, rested: reviveAllOpt.rested, optional: reviveAllOpt.optional, sourceName: getCard(cardId).name } }
+                          : returnOneOpt !== undefined
+                            ? { then: { type: "returnOneLeavingByHandSummonInternal" as const, filter: returnOneOpt.filter, sourceName: getCard(cardId).name, sourceCardId: cardId } }
                           : effect.then !== undefined
                             ? { then: effect.then, ...(killerInstanceId !== undefined ? { thenTargetInstanceId: killerInstanceId } : {}) }
                             : {}
@@ -633,6 +636,7 @@ function destroyExtraItems(state: GameState, entry: DestroyEntry): FieldEventExt
                         cardId,
                         pay: effect.pay,
                         ...(zone !== "hand" ? { zone } : {}),
+                        summonedBy: cardId,
                         ...thenPart,
                     },
                     selfInstanceId: null,
@@ -1206,21 +1210,20 @@ export function commitPendingDestruction(
     // トークンはトラッシュに置かれずトークン置き場へ戻る＝破壊後バーストも起きない（「破壊時」は発揮済み）
     const token = leavesNothingBehind(inst)
     // トラッシュに置かれない破壊（デッキの下へ行く／手札へ戻る）では破壊後バーストを発動できない（2026-11-14 ユーザー確認。#552／SD34-011 Q24202）
+    const canRedirect = !token && inst.bunshinOf === undefined
+    const destroyOrVanishW = inst.waiting?.kind === "destroy" || inst.waiting?.kind === "vanish" ? inst.waiting : undefined
+    const handRedirectByWaiting = canRedirect ? destroyOrVanishW?.redirectToHand : undefined
     const toDeckBottom =
-        !token &&
-        inst.bunshinOf === undefined &&
+        handRedirectByWaiting === undefined && canRedirect &&
         ((burstInfo !== undefined && burstInfo.bp <= 0 && bp0DestroyedGoesToDeckBottom(state, ownerPid, inst)) || destroyRedirect?.kind === "toDeckBottom")
     const handRedirectSource =
-        !token &&
-        !toDeckBottom &&
-        inst.bunshinOf === undefined &&
-        instKind(inst) !== "ultimate" &&
-        (inst.waiting?.kind === "destroy" || inst.waiting?.kind === "vanish") &&
-        inst.waiting.firedOpponentLeaveTrigger === true
+        handRedirectByWaiting === undefined && canRedirect && !toDeckBottom && instKind(inst) !== "ultimate" && destroyOrVanishW?.firedOpponentLeaveTrigger === true
             ? ownOpponentLeaveTriggerGoesToHand(state, ownerPid)
             : undefined
-    const handRedirectDenied = handRedirectSource !== undefined && handGainDenial(state, { pid: ownerPid, from: "field", cause: "effect" }) !== null
-    const toHand = handRedirectSource !== undefined && !handRedirectDenied
+    const handRedirectDenied =
+        (handRedirectByWaiting !== undefined || handRedirectSource !== undefined) &&
+        handGainDenial(state, { pid: ownerPid, from: "field", cause: "effect" }) !== null
+    const toHand = (handRedirectByWaiting !== undefined || handRedirectSource !== undefined) && !handRedirectDenied
     const { excludedSources, toExcluded, braveToExcluded } = destroyedVanishedDestination(state, ownerPid, inst, { token, toDeckBottom, toHand })
     const vanishW = inst.waiting?.kind === "vanish" ? inst.waiting : undefined
     const leaveLevel = vanishW?.levelAtVanish ?? currentLevel(inst).level
@@ -1279,7 +1282,9 @@ export function commitPendingDestruction(
             returnCardsToDeckWithOrder(state, ownerPid, state.currentEffectSource?.pid ?? ownerPid, [inst.cardId, ...kourinOrigins], false)
         } else if (toHand) {
             player.hand.push(inst.cardId, ...kourinOrigins)
-            queueHandGained(state, ownerPid, { causePid: ownerPid, causeType: getCard(handRedirectSource.cardId).type, causeColors: instColors(handRedirectSource) })
+            const causeCardId = handRedirectByWaiting?.sourceCardId ?? handRedirectSource!.cardId
+            const causeColors = handRedirectSource !== undefined ? instColors(handRedirectSource) : getCard(causeCardId).colors
+            queueHandGained(state, ownerPid, { causePid: ownerPid, causeType: getCard(causeCardId).type, causeColors })
             log(state, `${player.name}の${getCard(inst.cardId).name}はトラッシュではなく手札に戻った。`)
         } else if (toExcluded) {
             // 煌臨元カードもホストの行き先に追随して除外され、本来のコストは1枚ずつ見る（Q26196）
@@ -1301,7 +1306,7 @@ export function commitPendingDestruction(
     // 期間つきの destroyedCoresTo（timedEffect）がこのプレイヤーを指している間は、その行き先へ置く（void はどこにも足さない）。
     // destroyedCoresToSelf（BS20-X01）の候補があるときは、コアは候補へ（2体以上なら持ち主が選ぶ）
     // 行き先を変える一時の効果が複数あれば、最後に発揮したものが優先（矛盾する効果は後から発揮した効果が優先。issue #571・公式回答）
-    const redirectEntry = timedRecordsFor(state, ownerPid)
+    const redirectEntry = handRedirectByWaiting !== undefined && toHand ? undefined : timedRecordsFor(state, ownerPid)
         .flatMap((r) =>
             r.content.flatMap((c) => (c.type === "destroyedCoresTo" && matchesDestroyedCoresRedirect(state, inst, isVanish, commitContext, r.sourceInstanceId, c) ? [c] : [])),
         )
@@ -1318,11 +1323,12 @@ export function commitPendingDestruction(
     // 破壊されたコアがトラッシュへ行く間だけ一緒にトラッシュへ、それ以外（ボイド行きを含む）はリザーブへ）
     let soulTrashed = false
     if (soulCoreOnInstance(player, inst.instanceId)) {
-        soulTrashed = moveSoulCore(player, redirect === "trash" || destroyRedirect?.kind === "coresToTrash" || destroyedCoresGoToTrash(state) ? { zone: "trash" } : { zone: "reserve" }, inst)
+        const soulToTrash = !(handRedirectByWaiting !== undefined && toHand) && (redirect === "trash" || destroyRedirect?.kind === "coresToTrash" || destroyedCoresGoToTrash(state))
+        soulTrashed = moveSoulCore(player, soulToTrash ? { zone: "trash" } : { zone: "reserve" }, inst)
     }
     // 破壊によって発揮する部分的ボイド送り（leavingCoresPartial の破壊→ボイド。BSC22-101 古龍の縄張り・BS46-X05 セクメトゥーム）。常時効果より後から発揮して優先する（BS20_PLAN 101行目・2026-11-16）。
     // ソウルコアは上で退避済みなので、ここで動かすのは通常コアのみ。残りは他の効果の行き先、無ければリザーブへ
-    if (inst.waiting?.kind === "destroy" && inst.cores > 0) {
+    if (!(handRedirectByWaiting !== undefined && toHand) && inst.waiting?.kind === "destroy" && inst.cores > 0) {
         const { perSpirit, perBatch } = leavingCoresPartialCount(state, ownerPid, inst, { kind: "destroyed", byBpZero: commitContext?.byBpZero === true })
         const batchUsed = state.destroyGroup?.partialVoidBatchUsed ?? 0
         const batchAvail = Math.max(0, perBatch - batchUsed)
@@ -1337,7 +1343,14 @@ export function commitPendingDestruction(
             log(state, `破壊された${getCard(inst.cardId).name}のコア${voided}個はボイドに置かれた。`)
         }
     }
-    const baseDest: "reserve" | "trash" | "void" = redirect === "void" ? "void" : redirect === "trash" || destroyRedirect?.kind === "coresToTrash" || destroyedCoresGoToTrash(state) ? "trash" : "reserve"
+    const baseDest: "reserve" | "trash" | "void" =
+        handRedirectByWaiting !== undefined && toHand
+            ? "reserve"
+            : redirect === "void"
+              ? "void"
+              : redirect === "trash" || destroyRedirect?.kind === "coresToTrash" || destroyedCoresGoToTrash(state)
+                ? "trash"
+                : "reserve"
     // F60（BSC24-X03-2）：破壊されたスピリットのLvと同じ数だけ通常コアをボイドへ。ソウルコアは上でリザーブ等へ退避済み
     if (destroyRedirect?.kind === "coresToVoidByLevel" && inst.cores > 0) {
         const voidCores = Math.min(inst.cores, levelAtDestroy)

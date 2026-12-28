@@ -159,7 +159,7 @@ export type EffectDefTrigger =
               | { selfHasSoulCore: true } // 発生源自身に[ソウルコア]が置かれているとき（部品 A）
               | { soulCoreIn: SoulCoreZoneCond } // [ソウルコア]の居場所（部品 E）
               | { ownKeishoExcludedTeamAtLeast: { team: string; count: number } } // 直近の《継召》で除外したカードを数える
-              | { summonedBy: string } // CardInstance.summonedBy と突合
+              | { summonedBy: string; thisTurn?: true } // CardInstance.summonedBy と突合。thisTurn:true は召喚されたターン（summonedTurn === state.turn）限定（F3435-25・BSC35-XXA01・Q12448）
               | { selfHasBraveNamed: string } // 発火したスピリット（合体スピリットのホスト）に、このカード名のブレイヴが合体している
               | { selfHasBraveFamily: FamilyFilter } // 同じく、この系統を持つブレイヴが合体している（いずれか。ブレイヴのカード側の系統を見る）
               | { braveBothSlots: TargetFilter } // 異魔神ブレイヴの左右の合体元が両方ともフィルタを満たすとき
