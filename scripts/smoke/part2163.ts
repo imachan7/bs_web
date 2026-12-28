@@ -60,7 +60,7 @@ function answerOption(s: GameState, label: string) {
     assert(pc !== null && pc.kind === "option", `選択待ちがあること（${label}）`)
     const opt = pc?.options?.find((o) => o.startsWith(label))
     assert(opt !== undefined, `選択肢「${label}」があること: ${JSON.stringify(pc?.options)}`)
-    assert(act(s, pc!.pid, { type: "resolveChoice", option: opt }) === null, `「${label}」に答えられること`)
+    assert(act(s, pc!.pid, { type: "resolveChoice", option: opt! }) === null, `「${label}」に答えられること`)
 }
 
 console.log("=== 1. 【超進化】で置くコアを選べる（戻るスピリットのコアも回せる） ===")
