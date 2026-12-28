@@ -36,6 +36,7 @@ export interface DebugPlayerBoard {
     excludedCards?: string[] // 除外ゾーン（#1717 の表示確認用）
     deckFaceUp?: number[] // デッキの中で表向きの位置（0始まり。deck と一緒に書く）
     tegamoto?: string[]
+    tegamotoFaceDown?: string[]
     burst?: string | null // セットしておくバーストのカードID（null で外す）
     soulCore?: "reserve" | "trash" | "life" | null // ソウルコアの位置（省略時は現状維持。life は【封印中】の表示確認用、null で無し）
     field?: {
@@ -111,6 +112,7 @@ export function applyDebugBoard(state: GameState, board: DebugBoard): string | n
             ["トラッシュ", spec.trashCards],
             ["除外", spec.excludedCards],
             ["手元", spec.tegamoto],
+            ["裏向きの手元", spec.tegamotoFaceDown],
             ["バースト", spec.burst ? [spec.burst] : undefined],
         ] as const) {
             const err = checkCardIds(ids, `${pid}の${zone}`)
@@ -173,6 +175,9 @@ export function applyDebugBoard(state: GameState, board: DebugBoard): string | n
         }
         if (spec.tegamoto !== undefined) {
             p.tegamoto = [...spec.tegamoto]
+        }
+        if (spec.tegamotoFaceDown !== undefined) {
+            p.tegamotoFaceDown = [...spec.tegamotoFaceDown]
         }
         if (spec.burst !== undefined) {
             p.burst = spec.burst

@@ -16,6 +16,7 @@ const VERBS: Record<Dest, string> = {
     cast: "使用する",
     trash: "破棄する",
     tegamoto: "手元に置く",
+    tegamotoFaceDown: "裏向きで手元に置く",
     exMark: "EXシンボルとして扱う",
     fieldMagic: "フィールドに置く",
     excluded: "除外する",

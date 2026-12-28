@@ -188,7 +188,7 @@ export function scoreMove(view: GameView, me: PlayerId, move: AiMove): number {
             return score
         }
         case "summon": {
-            const cardId = my.hand?.[action.handIndex]
+            const cardId = action.fromTegamotoFaceDown ? my.tegamotoFaceDown?.[action.handIndex] : action.fromTegamoto ? my.tegamoto[action.handIndex] : my.hand?.[action.handIndex]
             if (!cardId) return 0
             const card = getCard(cardId)
             const level = card.levels.find((l) => l.level === (action.level ?? 1))

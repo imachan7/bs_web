@@ -22,6 +22,7 @@ export function countCards(state: GameState): number {
             // 《継召》(exTrashReduction)で除外されたカードも盤上のカードの一部なので保存則に数える
             p.excludedCards.length +
             p.tegamoto.length +
+            p.tegamotoFaceDown.length +
             p.field.spirits.length +
             p.field.ultimates.length +
             // スピリットの下に裏向きで置いたカード（BS19-X02）。フィールド走査の対象ではないが

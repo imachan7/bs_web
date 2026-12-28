@@ -26,7 +26,7 @@ import { cardHasColor, currentLevel, effectSources, hasKeyword, isVanillaCard } 
 import { cardHasFamily } from "./keywordState"
 import { onlyUsableDenial } from "./onlyUsableBy"
 import { summonMinCores } from "./summonLevelCost"
-import { summonVoidToll } from "./summonToll"
+import { summonBurstDiscardTollDenial, summonVoidToll } from "./summonToll"
 import { effectUltimateSummonTollDenial } from "./effectUltimateSummonToll"
 import { instMatchesCostFilter, matchesCostFilter, matchesTarget } from "./targetFilter"
 import { triggerCounterFree } from "./triggerCounterFree"
@@ -492,6 +492,10 @@ export function summonDenial(board: Board, a: SummonAttempt, effectSource?: Effe
     // globalConstraint "lifeToll"（gate:"summon"：SD40-001）：通常のライフコアが足りなければ召喚不可（Q16881・Q16882）
     const lifeTollDenial = lifeTollSummonDenial(board, a.pid, a.cardId, { from: a.from, cause: a.cause, effectSource })
     if (lifeTollDenial) return lifeTollDenial
+
+    // globalConstraint "summonBurstDiscardToll"（F51-15・BS51-034）：相手がトラッシュからスピリットを召喚するとき自分のバーストを破棄できなければ召喚不可（Q8069）
+    const burstTollDenial = summonBurstDiscardTollDenial(board, card, a.pid, a.from, suppCtx)
+    if (burstTollDenial) return burstTollDenial
 
     // 旋風渦巻く渓谷（両陣営の発生源のうち最も厳しい値）。「5体以上召喚できない」は召喚の結果5体以上になる召喚を止める＝データの max は4（2026-10-30 ユーザー確認）
     const combinesDirectly = a.braveTargetInstanceId !== undefined || (a.mayCombine === true && card.type === "brave" && braveCombineCandidates(board, a.pid, a.cardId).length > 0)

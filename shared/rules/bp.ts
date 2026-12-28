@@ -13,6 +13,7 @@ import type {
     AuraCounter,
     AuraDef,
     CardInstance,
+    CardPick,
     CardType,
     PlayerId,
     ResolvedTargetFilter,
@@ -20,6 +21,7 @@ import type {
 } from "../../server/src/type"
 import { battleBlockerIds } from "../../server/src/type"
 import type { Board } from "../board"
+import { tegamotoFaceDownCountOf } from "../board"
 import { card } from "../cardDb"
 import { bofuCountFor, matchesFamilyFilter, spiritHasFamily, spiritHasKeywordOrLabel, targetArmorColorCount } from "./keywordState"
 import { combinedGateOk, continuousNegatedFor, entryActive, whileEntryHolds } from "./effectStop"
@@ -28,7 +30,7 @@ import { firesAs, headingRewritesOn } from "./effectHeading"
 import { triggerStopped } from "./triggerSuppression"
 import { grantReaches } from "./lend"
 import { bravesOf, braveBpBonus, instColors, currentLevel, effectActiveAtLevel, effectSources, instAllCosts, instFamilies, instHasColor, instHasCost, instIsCombined, instIsVanilla, instKind, instTeams, isSpiritOnField, isVirtualSource, opponentFieldColorCount, ownAllBattlersHaveFamily, ownAllHaveFamily, ownAllNexusesHaveFamily, ownAllHaveTeam, ownAllSpiritsHaveFamily, ownDistinctTeamSpiritCount, ownFamilyNameKindsAtLeast, ownFieldOnlyColor, ownTeamAtLeast, battlerOwnerOf, spiritCountWeight } from "./level"
-import { countSymbols, handPlusTegamotoSizeOf, handSizeOf, instanceSymbolCount, ownCardsOnlyColor, ownFieldOnlySymbolColor, ownSymbolColorCount } from "./symbols"
+import { countSymbols, handPlusTegamotoSizeOf, tegamotoSizeOf, handSizeOf, instanceSymbolCount, ownCardsOnlyColor, ownFieldOnlySymbolColor, ownSymbolColorCount } from "./symbols"
 import { selfHasSoulCore, soulCoreInZone } from "./soulCore"
 import { cardNameContains, cardNameIs, fieldCandidates, instMatchesCostFilter, isCombinedWithSymbollessBrave, matchesTarget } from "./targetFilter"
 import { countTrashCards, matchesPick } from "./cardPick"
@@ -71,11 +73,12 @@ export function countAuraCounter(
     if (counter === "opponentHand") return handSizeOf(board.players[sourcePid === "p1" ? "p2" : "p1"])
     if (counter === "ownHandPlusTegamoto") return handPlusTegamotoSizeOf(board.players[sourcePid])
     if (counter === "opponentHandPlusTegamoto") return handPlusTegamotoSizeOf(board.players[sourcePid === "p1" ? "p2" : "p1"])
-    if (counter === "opponentTegamoto") return board.players[sourcePid === "p1" ? "p2" : "p1"].tegamoto.length
+    if (counter === "opponentTegamoto") return tegamotoSizeOf(board.players[sourcePid === "p1" ? "p2" : "p1"])
     if (typeof counter === "object" && "minus" in counter) {
         const [a, b] = counter.minus
         return countAuraCounter(board, sourcePid, a, targetInst, countingSourceType) - countAuraCounter(board, sourcePid, b, targetInst, countingSourceType)
     }
+    if (counter === "ownTegamotoFaceDown") return tegamotoFaceDownCountOf(board.players[sourcePid])
     if (counter === "ownNexuses") return countNexusesWeighted(board, sourcePid, undefined, countingSourceType)
     if (counter === "allNexuses") {
         return (
@@ -236,10 +239,7 @@ export function countAuraCounter(
         return countSpiritsWeighted(board, sourcePid, opp, (s) => matchesTarget(board, opp, s, filter), countingSourceType, filter.kinds !== undefined ? { kinds: filter.kinds } : undefined)
     }
     if ("ownFieldMagics" in counter) {
-        const { typeTag } = counter.ownFieldMagics
-        return board.players[sourcePid].field.magics.filter(
-            (m) => typeTag === undefined || (card(m.cardId).typeTags?.includes(typeTag) ?? false),
-        ).length
+        return countFieldMagics(board, sourcePid, counter.ownFieldMagics)
     }
     if ("ownTegamotoCards" in counter) {
         return board.players[sourcePid].tegamoto.filter((id) => matchesPick(id, counter.ownTegamotoCards, undefined, undefined, board, sourcePid)).length
@@ -282,6 +282,11 @@ export function countAuraCounter(
         countingSourceType,
     )
 }
+// 自分フィールドに残っているマジック（field.magics）で pick に合う枚数（AuraCounter・EffectCounter で共用。F48-11）
+export function countFieldMagics(board: Board, pid: PlayerId, pick: CardPick): number {
+    return board.players[pid].field.magics.filter((m) => matchesPick(m.cardId, pick, undefined, undefined, board, pid)).length
+}
+
 // オーラの発動条件を、発生源の持ち主（sourcePid）基準で判定する
 // F44-18（BS44-053 Lv3）：自分のスピリットすべての【闇奥義・地獄/天獄】の条件（ownCardsOnlyColor）を無視する
 export function isYamiOugiKeyword(keyword: string | undefined): boolean {

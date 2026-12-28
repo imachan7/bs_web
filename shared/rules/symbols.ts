@@ -10,6 +10,7 @@ import type {
     SymbolMark,
 } from "../../server/src/type"
 import type { Board, BoardPlayer } from "../board"
+import { tegamotoFaceDownCountOf } from "../board"
 import { card } from "../cardDb"
 import { noteCoverage } from "../coverage"
 import { battlers, cardMatchesSummonPick, instColors } from "./level"
@@ -563,7 +564,12 @@ export function handSizeOf(player: BoardPlayer): number {
     return player.handCount ?? player.hand?.length ?? 0
 }
 
+// 手元の枚数。裏向きのカードも数える（Q650）
+export function tegamotoSizeOf(player: BoardPlayer): number {
+    return player.tegamoto.length + tegamotoFaceDownCountOf(player)
+}
+
 // 手札と手元のカードの合計枚数（EffectCounter・AuraCounter 共用。F49-17）
 export function handPlusTegamotoSizeOf(player: BoardPlayer): number {
-    return handSizeOf(player) + player.tegamoto.length
+    return handSizeOf(player) + tegamotoSizeOf(player)
 }

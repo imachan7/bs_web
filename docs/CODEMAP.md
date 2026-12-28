@@ -50,6 +50,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `Board`（型）
 - `EffectSourceContext`（型）：解決中の効果の発生源（サーバーの GameState.currentEffectSource のうち判定が読む分）。
 - `deckCountOf`（fn）：デッキの枚数。クライアント（PlayerView）は deckCount、サーバー（PlayerState）は deck 配列から求める
+- `tegamotoFaceDownCountOf`（fn）：裏向きの手元の枚数。クライアント（PlayerView）は tegamotoFaceDownCount、サーバー（PlayerState）は配列長から求める
 - `_GameStateIsBoard`（型）
 - `_GameViewIsBoard`（型）
 
@@ -291,6 +292,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `countSpiritsWeighted`（fn）：オーラのカウンタを、発生源の持ち主（sourcePid）基準で数える。
 - `countAuraCounter`（fn）
+- `countFieldMagics`（fn）：自分フィールドに残っているマジック（field.magics）で pick に合う枚数（AuraCounter・EffectCounter で共用。F48-11）
 - `isYamiOugiKeyword`（fn）：オーラの発動条件を、発生源の持ち主（sourcePid）基準で判定する
 - `yamiOugiConditionIgnored`（fn）
 - `ownFieldNameIncludes`（fn）：F46-5：自分のフィールドにカード名に nameContains を含む指定種別の個体があるか（BS46-RV001・069・RV002）
@@ -653,6 +655,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `handUseDenialReason`（fn）：どの使い方もできないカードを押したときに出す理由（最初の1つ）。コア不足は画面の別の表示が受け持つ
 - `handUsageOptions`（fn）：手札のカードで今できる使い方の一覧を返す（光り・押したときの選択・スマホの欄で共有）
 - `tegamotoUsageOptions`（fn）：手元のカードで今できる使い方の一覧を返す（手元パネルの光り・クリック選択・サーバー受付で共有）。
+- `tegamotoFaceDownUsageOptions`（fn）：裏向きの手元のカードで今できる使い方の一覧を返す（S3：コストを支払う通常召喚・マジック使用のみ。
 - `trashAccelOptions`（fn）：トラッシュから直接使える【アクセル】（alsoFromTrash:true。BS42-XX01-1）の選択肢一覧。
 - `hasUsableTrashAccel`（fn）
 - `trashKourinOptions`（fn）：トラッシュから直接《煌臨》できるカード（from に "trash" を持つ。SD45-CP01）の選択肢一覧
@@ -1137,6 +1140,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## shared/rules/summonToll.ts
 
 - `summonVoidToll`（fn）：Q4338：コストは印刷のコストで見る。発生源の陣営は問わず、召喚する側のリザーブから払う
+- `summonBurstDiscardTollOwner`（fn）：F51-15（BS51-034）：相手がトラッシュからスピリットカードを召喚するとき、相手のバースト1つを破棄しなければ召喚できない。
+- `summonBurstDiscardTollDenial`（fn）：F51-15（BS51-034・Q8069）：バースト破棄の通行料が掛かっていて破棄できないなら理由を返す。
 
 ## shared/rules/symbols.ts
 
@@ -1165,6 +1170,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `ownSpiritSymbolColorCount`（fn）：系統で絞った自分のスピリットのシンボルの色数（BS34-009-2）。合体ブレイヴのシンボルはホストの一部として数え、アルティメット・ネクサスは含めない
 - `countTrashSymbols`（fn）：軽減計算用：トラッシュにあるカードのシンボル数（BS10-092／BS10-X05／BS45-063）。
 - `handSizeOf`（fn）：手札の枚数（内容は隠匿されても枚数は公開情報）。BoardPlayer.handCountがあればそれを使い、
+- `tegamotoSizeOf`（fn）：手元の枚数。裏向きのカードも数える（Q650）
 - `handPlusTegamotoSizeOf`（fn）：手札と手元のカードの合計枚数（EffectCounter・AuraCounter 共用。F49-17）
 
 ## shared/rules/targetCandidates.ts
@@ -1719,6 +1725,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `fireEffectHasCandidate`（fn）：候補判定（マジックの使用可否 targetMissing と共用）：自分のスピリットのうち、この fireEffect で発揮させられる効果を持つものがいるか
 - `groupEffects`（fn）
 
+## server/src/logic/actions/invokeFieldMagic.ts
+
+- `invokeFieldMagicCandidates`（fn）
+
 ## server/src/logic/actions/legacyMoves.ts
 
 - `LegacyMoveAction`（型）：移行前の型（データには残っていない。旧データ・テストの期待値を読むためだけに残す）
@@ -1903,6 +1913,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `MagicFreeUseCandidate`（型）
 - `magicFreeUseCandidates`（fn）：手札/手元からコストを支払わずに使用できるマジックカードの候補（pay.ts の成立判定と共用）
+
+## server/src/logic/actions/tegamotoFaceDown.ts
+
+- `moveDeckToTegamotoFaceDown`（fn）
 
 ## server/src/logic/actions/timedEffectCombo.ts
 
@@ -2644,6 +2658,9 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/keywords/godatsu.ts
 
 - `hasGodatsuAllowAccel`（fn）：自分の場に有効な godatsuAllowAccel（BS39-065 Lv2）があるか。
+- `stripMoveFromTrash`（fn）：Q6304・BS39-065：強奪やフィールドマジックの効果発揮ではカードを移動させない。
+- `CastChoice`（型）
+- `collectCastChoices`（fn）
 
 ## server/src/logic/keywords/ikkidachi.ts
 
@@ -3542,6 +3559,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `CostPayOptions`（型）：対話中で支払い元を選べる場面なら、コストの支払い待ち（effectCostPay）を立てて true を返す。
 - `askCostPay`（fn）
 - `askSurchargePay`（fn）：無償召喚の余分の支払い待ち。resume には余分を払い済みとして扱う続きを渡す。
+- `paySummonBurstDiscardToll`（fn）：F51-15（BS51-034）：相手がトラッシュからスピリットカードを召喚するとき、召喚する側のバースト1つを破棄する通行料。
 
 ## server/src/logic/targetNegate.ts
 
@@ -3739,6 +3757,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `trashFieldMagic`（fn）：フィールドに置いてあるマジック1枚を持ち主のトラッシュへ破棄する（破棄条件の fieldEvent・moveFromFieldMagic から呼ぶ）
 - `fieldMagicCandidates`（fn）：moveCards from:"fieldMagic" の候補：ゾーンの持ち主（side）のフィールドに残っているマジックで pick に合うもの（BSC18-008・026）
+- `returnFieldMagicToHand`（fn）：フィールドに置いてあるマジック1枚を持ち主の手札へ戻す（moveFromFieldMagic・invokeFieldMagicEffect で共用）
 - `moveFromFieldMagic`（fn）：moveCards from:"fieldMagic"：フィールドのマジックを1枚ずつ選んで dest（"trash"＝破棄／"hand"）へ送る。
 - `placeMagicCardOnField`（fn）：このカード（マジック）を自分のフィールドに置く。使用中・バーストエリア・トラッシュのどこにあるかで抜き方が違う。
 
@@ -4776,10 +4795,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `onHandBurstEffectClick`（fn）：手札のマジックのバースト効果を発揮する（handBurstEffectGrant）。通常のマジック使用（onHandClick）とは別操作
 - `chooseBraveSummon`（fn）：ブレイヴの召喚方法を選んだ。"single"＝スピリット状態で単体召喚（通常の召喚フロー）、それ以外は合体先の instanceId＝ダイレクトブレイヴ
 - `onTrashKourinClick`（fn）：トラッシュから直接《煌臨》する（SD45-CP01）。手札／手元と同じ対象選択へ入る
-- `executeHandUsageOption`（fn）：共有の handUsageOptions / tegamotoUsageOptions から選ばれた1項目を実行する（PC 確認欄・スマホドック・単独押下の共通口）
+- `executeHandUsageOption`（fn）：共有の handUsageOptions / tegamotoUsageOptions / tegamotoFaceDownUsageOptions から選ばれた1項目を実行する（…
 - `proceedHandSummon`（fn）：召喚・配置を選ぶと決まった手札カードをそのまま進める（PC の確認欄・スマホのドック共通）
 - `onHandClick`（fn）
 - `onTegamotoClick`（fn）：手元のカードを押したとき：tegamotoUsageOptions の一覧だけを見て実行／確認欄を開く
+- `onTegamotoFaceDownClick`（fn）：裏向きの手元のカードを押したとき：持ち主へ中身と操作（召喚・使用）を手元と同じ確認欄に出す（S3）
 - `startMagic`（fn）：使うタイミングが決まったマジックを使用へ進める。選ばせたときだけ timing を送信に付ける
 - `tryResolveChoice`（fn）：pendingChoiceが自分宛かつクリックしたinstanceIdが候補内なら resolveChoice を送信する。
 - `onMySpiritClick`（fn）
@@ -4821,6 +4841,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## public/src/ui/statusMenu.ts
 
 - `installStatusMenu`（fn）
+
+## public/src/ui/tegamotoPanel.ts
+
+- `renderTegamotoPanel`（fn）
 
 ## public/src/ui/tooltip.ts
 

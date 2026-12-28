@@ -239,6 +239,7 @@ export type EffectDefCost =
           magicAsSpiritOnly?: true // マジックカードとしても扱うスピリットカード（kind:"magicAs" 持ち）だけ（BS43-051-1・Q6967）
           scope?: "self" // 指定時は「手札にあるこのカード自身」の効果（置換の枝と同じ）
           asSurcharge?: true // 余分のコストとして扱う：軽減の後に足し、「コストを支払わずに」の召喚でも払う（COST_MODEL §11。summonSurcharge が読む）
+          alsoAccel?: true // asSurcharge:true＋cardType:"magic" と併用。【アクセル】の使用時にも同じ余分コストを課す（F48-14・BS48-094）
           effectSummonOnly?: true // 効果による召喚だけ（通常召喚には掛からない）
           fromHandOnly?: true // 「手札にある」カードだけ（トラッシュ・デッキから使うカードには効かない。BS31-059-2）
           zones?: ("hand" | "tegamoto" | "deck" | "trash")[] // 加算が効くゾーン。未指定は全ゾーン（従来どおり。BSC23-049-1）
@@ -255,6 +256,7 @@ export type EffectDefCost =
               | { opponentFieldColorsAtLeast: number } // 相手フィールドの色の種類数がこれ以上
               | { soulCoreIn: SoulCoreZoneCond } // [ソウルコア]が指定の場所にある間だけ（#1553）
               | { selfHasSoulCore: true } // 発生源自身に[ソウルコア]が置かれている間だけ（F25・BS35-083-2）
+              | { ownAttackerMatches: TargetFilter } // 絞り込みに合う自分のスピリット/アルティメットがアタックしている間だけ（F48-14・BS48-094）
       }
     | {
           id: string

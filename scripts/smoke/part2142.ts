@@ -1,4 +1,5 @@
 // smoke パート2142（BS49 u04：F49-2・F49-14・F49-17・pierce(levelAs/destroy self) と 8枚）
+import { handPlusTegamotoSizeOf, tegamotoSizeOf } from "../../shared/rules/symbols"
 import {
     assert,
     createGame,
@@ -460,6 +461,16 @@ console.log("=== 9. BS49-RV008 e1/e2: 楽族手元置き1ドロー(任意断り�
     assert(s.players.p2.field.spirits.some((x) => x.instanceId === whiteRemain.instanceId) && whiteRemain.isRested, "RV008-e2 Q22995: 残存効果持ちは破壊後に疲労状態で残る")
     assert(s.players.p2.field.spirits.some((x) => x.instanceId === redSuperArmor.instanceId) && !redSuperArmor.isRested, "RV008-e2: 黄の【超装甲】持ちは破壊されない")
     assert(s.players.p2.field.spirits.some((x) => x.instanceId === blueSp.instanceId) && !blueSp.isRested, "RV008-e2: 青単色は対象外で破壊されない")
+}
+
+console.log("=== 手元の枚数は裏向きのカードも数える（Q650） ===")
+{
+    const s = createGame("2142-face-down", { p1: "アキラ", p2: "ユウキ" }, { p1: "red", p2: "blue" })
+    const p = s.players.p1
+    p.hand = [VANILLA]
+    p.tegamoto = [VANILLA]
+    p.tegamotoFaceDown = [VANILLA, VANILLA]
+    assert(handPlusTegamotoSizeOf(p) === 4 && tegamotoSizeOf(p) === 3, "手札1＋表向き1＋裏向き2＝4、手元は3")
 }
 
 console.log("すべてのチェックに合格しました 🎉（part2142）")

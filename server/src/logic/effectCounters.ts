@@ -9,7 +9,7 @@ import { imajinPartnerHost, battlers, fieldCandidates, isMagicCard } from "../..
 import { currentLevel, findInstanceAnywhere, getCard, opponentOf, findBattler } from "./GameState"
 import { matchesPick } from "./actions/revealAction"
 import { countZoneCards } from "./zoneCardCount"
-import { countSymbols, handPlusTegamotoSizeOf } from "../../../shared/rules/symbols"
+import { countSymbols, handPlusTegamotoSizeOf, tegamotoSizeOf } from "../../../shared/rules/symbols"
 import { countAuraCounter, countNexusesWeighted, countSpiritsWeighted, effectActiveAtLevel, effectiveBp, instanceSymbolCount, instBaseCost, instColors, instHasColor, cardNameContains, matchesTarget, instMatchesCostFilter, spiritHasFamily, spiritHasKeywordOrLabel, instIsCombined, opponentFieldColorCount, fieldColorCount, ownSymbolColorCount, ownSpiritSymbolColorCount, ownDistinctTeamSpiritCount } from "../../../shared/rules"
 import { lastCoresCount, lastDestroyedCountOf, lastDestroyedLevelOf, lastDestroyedSymbolsOf, lastGrandwalkerCoresOf, lastPlacedCoresOf, lastSummonedOf, lastDrawnCount, lastEmptiedSpiritsOf, lastVanishedOf, lastLeftCostOf, lastMovedCount, lastMovedOf, lastNexusCostOf, lastTargetsOf } from "./record"
 import { countExhaustedEnemies, findSpiritAny } from "./EffectModules"
@@ -37,7 +37,8 @@ export function countEffectCounter(
     if (counter === "opponentHand") return state.players[opp].hand.length
     if (counter === "ownHandPlusTegamoto") return handPlusTegamotoSizeOf(state.players[owner])
     if (counter === "opponentHandPlusTegamoto") return handPlusTegamotoSizeOf(state.players[opp])
-    if (counter === "opponentTegamoto") return state.players[opp].tegamoto.length
+    if (counter === "opponentTegamoto") return tegamotoSizeOf(state.players[opp])
+    if (counter === "ownTegamotoFaceDown") return state.players[owner].tegamotoFaceDown.length
     if (counter === "ownHand") return state.players[owner].hand.length
     if (counter === "ownDeck") return state.players[owner].deck.length
     if (counter === "ownSetBursts") return state.players[owner].burstSet ? 1 : 0

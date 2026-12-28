@@ -52,6 +52,7 @@ export function validateSummonPreludeAndCost(
         paySources: PaySource[] | undefined
         exReductionSymbols: Color[]
         fromTegamoto?: boolean | undefined
+        fromTegamotoFaceDown?: boolean | undefined
         useOptionalCost?: number | undefined
         millDeckCount?: number | undefined
         sokuFree: boolean
@@ -67,7 +68,7 @@ export function validateSummonPreludeAndCost(
     const check = validateSummonPreludeForSummon(state, pid, cardId, opts.preludeTargets, opts.paySources, {
         exReductionSymbols: opts.exReductionSymbols,
         fromHand: true,
-        ...(opts.fromTegamoto === true ? { origin: "tegamoto" as const } : {}),
+        ...(opts.fromTegamotoFaceDown === true ? { origin: "tegamotoFaceDown" as const } : opts.fromTegamoto === true ? { origin: "tegamoto" as const } : {}),
         ...(opts.useOptionalCost !== undefined ? { costOverride: opts.useOptionalCost } : {}),
         ...(opts.millDeckCount !== undefined && opts.millDeckCount > 0 ? { millDeckCount: opts.millDeckCount } : {}),
     }, opts.summoningHandIndex)
