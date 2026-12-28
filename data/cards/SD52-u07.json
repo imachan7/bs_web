@@ -1,0 +1,84 @@
+[
+  {
+    "cardId": "SD52-011",
+    "name": "アスラン・ザラ",
+    "type": "brave",
+    "colors": [
+      "white"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "white",
+      "white"
+    ],
+    "family": [
+      "パイロット"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 1000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "このブレイヴはスピリット状態のとき、アタック/ブロックできない。\n合体条件：MS＆コスト4以上\n【合体中】『このスピリットのアタック時』\n自分のライフが3以下のとき、ターンに1回、自分の白のスピリット1体を回復させる。\n【合体中】\nフラッシュ『このスピリットのアタック時』\nこのスピリットを破壊することで、相手のスピリット1体を破壊する。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 5000
+      }
+    ],
+    "braveConditionText": "MS＆コスト4以上",
+    "braveKind": "normal",
+    "effects": []
+  },
+  {
+    "cardId": "SD52-012",
+    "name": "キラ・ヤマト",
+    "type": "brave",
+    "colors": [
+      "white"
+    ],
+    "cost": 4,
+    "reduction": [
+      "white",
+      "white",
+      "blue"
+    ],
+    "family": [
+      "パイロット"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 1000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "このブレイヴはスピリット状態のとき、アタック/ブロックできない。\n合体条件：MS＆コスト4以上\n【合体中】『このスピリットのアタック/ブロック時』\nこのスピリットが破壊した相手のスピリットはデッキの下に戻る。\n【合体中】『このスピリットのアタック時』\nこのスピリットのコスト以下の相手のスピリット1体を手札に戻せる。\nこの効果で戻したとき、ボイドからコア1個をこのスピリットに置く。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 5000
+      }
+    ],
+    "braveConditionText": "MS＆コスト4以上",
+    "braveKind": "normal",
+    "effects": []
+  }
+]

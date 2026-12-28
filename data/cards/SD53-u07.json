@@ -1,0 +1,80 @@
+[
+  {
+    "cardId": "SD53-008",
+    "name": "アレルヤ・ハプティズム",
+    "type": "brave",
+    "colors": [
+      "blue"
+    ],
+    "cost": 3,
+    "reduction": [
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "パイロット",
+      "ガンダムマイスター"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 1000
+      }
+    ],
+    "symbol": [],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "このブレイヴはスピリット状態のとき、アタック/ブロックできない。\nLv1『このブレイヴの召喚時』\n自分はデッキから2枚ドローできる。\nそうしたとき、自分は手札1枚を破棄する。\nその後、自分の手札にある系統：「CB」を持つコスト3の青のスピリットカード1枚を1コスト支払って召喚できる。\n合体条件：MS＆コスト3以上\n【合体中】『このスピリットのアタック時』\nこのスピリットは、本来のコストが5以下の相手のスピリットからブロックされない。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 2000
+      }
+    ],
+    "braveConditionText": "MS＆コスト3以上",
+    "braveKind": "normal",
+    "effects": []
+  },
+  {
+    "cardId": "SD53-009",
+    "name": "刹那・F・セイエイ",
+    "type": "brave",
+    "colors": [
+      "blue"
+    ],
+    "cost": 3,
+    "reduction": [
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "パイロット",
+      "ガンダムマイスター"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 1000
+      }
+    ],
+    "symbol": [],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "このブレイヴはスピリット状態のとき、アタック/ブロックできない。\nLv1『このブレイヴの召喚時』\n自分はデッキから2枚ドローできる。\nそうしたとき、自分は手札1枚を破棄する。\nその後、自分の手札にある系統：「CB」を持つコスト3の青のスピリットカード1枚を1コスト支払って召喚できる。\n合体条件：MS＆コスト3以上\n【合体中】\nこのスピリットがLv2以上の間、このスピリットに青シンボル1つを追加する。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 3000
+      }
+    ],
+    "braveConditionText": "MS＆コスト3以上",
+    "braveKind": "normal",
+    "effects": []
+  }
+]

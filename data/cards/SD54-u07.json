@@ -1,0 +1,82 @@
+[
+  {
+    "cardId": "SD54-010",
+    "name": "バナージ・リンクス",
+    "type": "brave",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red",
+      "white"
+    ],
+    "family": [
+      "パイロット"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 1000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "このブレイヴはスピリット状態のとき、アタック/ブロックできない。\n合体条件：MS＆コスト4以上\n【合体中】\nこのスピリットは、相手の効果でフィールドを離れるとき、自分の手札にある系統：「MS」を持つカード1枚を破棄することで、疲労状態でフィールドに残る。\n【合体中】『このスピリットのアタック時』\n自分はデッキから1枚ドローする。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 5000
+      }
+    ],
+    "braveConditionText": "MS＆コスト4以上",
+    "braveKind": "normal",
+    "effects": []
+  },
+  {
+    "cardId": "SD54-011",
+    "name": "マリーダ・クルス",
+    "type": "brave",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red",
+      "blue"
+    ],
+    "family": [
+      "パイロット"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 1000
+      }
+    ],
+    "symbol": [],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "このブレイヴはスピリット状態のとき、アタック/ブロックできない。\n合体条件：MS＆コスト3以上\n【合体中】『このスピリットのアタック時』\n自分のトラッシュのコア1個をこのスピリットに置ける。\nそうしたとき、BP5000以下の相手のスピリット1体を破壊する。\n【合体中】『このスピリットのアタック時』\nこのスピリットのコストが8以上の間、このスピリットに赤のシンボル1つを追加する。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 3000
+      }
+    ],
+    "braveConditionText": "MS＆コスト3以上",
+    "braveKind": "normal",
+    "effects": []
+  }
+]
