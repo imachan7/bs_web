@@ -2,6 +2,7 @@
 // および G47-23（BS47-X06）の「相手へのデッキ破棄効果→相手へのデッキ除外効果」変換判定
 import { noteCoverage } from "../../../shared/coverage"
 import { currentLevel, effectSources, spiritHasFamily, timedPlayerRules } from "../../../shared/rules"
+import { checkAuraCondition } from "../../../shared/rules/bp"
 import { kyokaBonus } from "./keywords/kyoka"
 import type { CardInstance, CardType } from "../type"
 import { entryActive } from "../../../shared/rules/effectStop"
@@ -52,8 +53,11 @@ export function deckMillBonusTotal(
             if (excludeOnly && effect.alsoExclude !== true) continue
             if (!entryActive(state, ownerPid, source, effect, level)) continue
             if (effect.whileSelfAttacking === true && state.battle?.attackerInstanceId !== source.instanceId) continue
+            if ("condition" in effect && effect.condition !== undefined && !checkAuraCondition(state, ownerPid, effect.condition, source)) continue
             if (effect.sourceFilter !== "any") {
-                if ("cardName" in effect.sourceFilter) {
+                if ("self" in effect.sourceFilter) {
+                    if (millSource.inst?.instanceId !== source.instanceId) continue
+                } else if ("cardName" in effect.sourceFilter) {
                     const srcCardId = millSource.cardId ?? millSource.inst?.cardId
                     if (srcCardId === undefined || getCard(srcCardId).name !== effect.sourceFilter.cardName) continue
                 } else {

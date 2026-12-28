@@ -64,6 +64,8 @@
         "constraint": {
           "type": "lifeToll",
           "gate": "summon",
+          "side": "both",
+          "perCard": true,
           "count": 1,
           "pick": {
             "cardType": [
