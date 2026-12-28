@@ -248,7 +248,7 @@ export function fireSummonSequence(state: GameState, pid: PlayerId, inst: CardIn
     if (
         oracleHandled !== true &&
         flashSummonEffectId !== undefined &&
-        getCard(inst.cardId).effects.some((e) => e.id === flashSummonEffectId && e.kind === "flashSummonFromHand" && e.payment === "normal" && e.skipOracle === true)
+        getCard(inst.cardId).effects.some((e) => e.id === flashSummonEffectId && e.kind === "flashSummonFromHand" && e.payment === "normal" && "skipOracle" in e && e.skipOracle === true)
     ) {
         oracleHandled = true
     }

@@ -223,21 +223,27 @@ export function grandwalkerCoreCapacity(board: Board, gwOwner: PlayerId, gw: Car
     return Math.min(grandwalkerCoreRoom(gw), grandwalkerCoreGainAllowance(board, gwOwner, gw))
 }
 
-// G47-3（BS47-029 Lv2 floor:4／BS47-082 Lv5 floor:5）：自分の指定名創界神ネクサスが相手の効果で下回れないコア下限
+// G47-3（BS47-029 Lv2 floor:4／BS47-082 Lv5 floor:5）／W49-13（BS49-087 Lv1-2 floor:3）：
+// pick に合う創界神ネクサスが、発生源の持ち主から見た相手の効果で下回れないコア下限
 function grandwalkerCoreFloorByOpponent(board: Board, gwOwner: PlayerId, gw: CardInstance, actorPid: PlayerId): number {
-    if (actorPid === gwOwner) return 0
     let maxFloor = 0
-    for (const src of effectSources(board, gwOwner)) {
-        const srcLv = currentLevel(src).level
-        for (const e of card(src.cardId).effects) {
-            if (e.kind !== "globalConstraint" || e.constraint.type !== "grandwalkerCoreFloorByOpponent") continue
-            if (!entryActive(board, gwOwner, src, e, srcLv)) continue
-            if (e.phase !== undefined && board.phase !== e.phase) continue
-            if (e.turn === "own" && board.turnPlayer !== gwOwner) continue
-            if (e.turn === "opponent" && board.turnPlayer === gwOwner) continue
-            if (!cardNameIs(gw, e.constraint.name)) continue
-            noteCoverage(e, "globalConstraint")
-            if (e.constraint.floor > maxFloor) maxFloor = e.constraint.floor
+    for (const sourcePid of ["p1", "p2"] as const) {
+        if (actorPid === sourcePid) continue
+        for (const src of effectSources(board, sourcePid)) {
+            const srcLv = currentLevel(src).level
+            for (const e of card(src.cardId).effects) {
+                if (e.kind !== "globalConstraint" || e.constraint.type !== "grandwalkerCoreFloorByOpponent") continue
+                if (!entryActive(board, sourcePid, src, e, srcLv)) continue
+                if (e.phase !== undefined && board.phase !== e.phase) continue
+                if (e.turn === "own" && board.turnPlayer !== sourcePid) continue
+                if (e.turn === "opponent" && board.turnPlayer === sourcePid) continue
+                const pick = e.constraint.pick
+                if (pick.side === "own" && gwOwner !== sourcePid) continue
+                if (pick.side === "opponent" && gwOwner === sourcePid) continue
+                if (!matchesGrandwalker(board, gwOwner, gw, pick, src)) continue
+                noteCoverage(e, "globalConstraint")
+                if (e.constraint.floor > maxFloor) maxFloor = e.constraint.floor
+            }
         }
     }
     return maxFloor

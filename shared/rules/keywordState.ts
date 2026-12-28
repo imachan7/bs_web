@@ -580,7 +580,7 @@ export function flashSummonFromHandConditionMet(
     const me = board.players[pid]
     if (e.onceScope === "name" && me.onceByNameUsed?.[card(cardId).name + e.id.slice(e.id.lastIndexOf("-e"))] === board.turn) return false
     if (e.payment === "free" && e.discardHandCost !== undefined && !canDiscardHand(board, pid)) return false
-    if (e.payment === "normal" && e.requireOtherHandAtLeast !== undefined) {
+    if (e.payment === "normal" && "requireOtherHandAtLeast" in e && e.requireOtherHandAtLeast !== undefined) {
         const otherHand = zone === "hand" ? handSizeOf(me) - 1 : handSizeOf(me)
         if (otherHand < e.requireOtherHandAtLeast) return false
     }
