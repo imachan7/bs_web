@@ -5,6 +5,7 @@ import type { MoveCardsOtherAction } from "../../types/moveCardsAction"
 import { getCard, log, opponentOf, pushSameEffectContinuation, suspend } from "../GameState"
 import { onDeckRemoveAt } from "../zones/deckFaceUp"
 import { commitTegamotoDiscardOrExclude } from "../zones/tegamotoLeave"
+import { takeFromTrash } from "../zones/trash"
 import { zoneLabel, zoneOf } from "./moveCardsCandidates"
 
 export function moveDeckToTegamotoFaceDown(
@@ -115,9 +116,8 @@ export function resolveExcludeWithFaceDown(
     let committed: string[] = []
     if (at >= 0 && at < faceUpEntries.length) {
         const picked = faceUpEntries[at]!
-        const zone = zoneOf(player, picked.zone)
-        const cardId = zone.splice(picked.index, 1)[0]
-        if (cardId !== undefined) {
+        const cardId = picked.zone === "trash" ? takeFromTrash(state, zonePid, picked.index, { effectOf: owner }) : zoneOf(player, picked.zone).splice(picked.index, 1)[0]
+        if (cardId != null) {
             if (picked.zone === "tegamoto") {
                 const res = commitTegamotoDiscardOrExclude(state, zonePid, owner, "excluded", [{ cardId, faceDown: false }], sourceName, srcMeta)
                 committed = res.committed
@@ -138,7 +138,7 @@ export function resolveExcludeWithFaceDown(
     }
     const nextDone = [...done, ...committed]
     const nextCount = action.count === "all" ? "all" : Math.max(0, remaining - 1)
-    if (committed.length === 0 || (nextCount !== "all" && nextCount <= 0)) {
+    if (nextCount === "all" ? committed.length === 0 : nextCount <= 0) {
         recordMoved(state, nextDone)
         return
     }
