@@ -197,25 +197,29 @@ export function moveCardsPayableShared(
         }
         return matchAll(0, new Set())
     }
+    const alsoList = action.alsoFrom === undefined ? [] : Array.isArray(action.alsoFrom) ? action.alsoFrom : [action.alsoFrom]
     const primaryCands =
         action.from === "fieldMagic"
             ? []
             : handAllowed
               ? moveCardCandidatesShared(board, owner, action, undefined, self?.cardId, ctx)
               : []
-    const alsoCands =
-        action.alsoFrom === "tegamotoFaceDown"
-            ? (tegamotoImmuneFor(board, zonePid, owner, { kind: "card", faceDown: true }) ? [] : Array.from({ length: tegamotoFaceDownCountOf(board.players[zonePid]) }, (_, j) => j))
-            : action.alsoFrom !== undefined && action.from !== "fieldMagic" && action.alsoFrom !== "fieldMagic"
-              ? moveCardCandidatesShared(board, owner, { ...action, pendingZone: action.alsoFrom } as MoveCardsAction, undefined, self?.cardId, ctx)
-              : []
+    const alsoCandsList: { zone: string; indices: number[] }[] = alsoList.map((z) => ({
+        zone: z,
+        indices:
+            z === "tegamotoFaceDown"
+                ? (tegamotoImmuneFor(board, zonePid, owner, { kind: "card", faceDown: true }) ? [] : Array.from({ length: tegamotoFaceDownCountOf(board.players[zonePid]) }, (_, j) => j))
+                : action.from !== "fieldMagic" && z !== "fieldMagic"
+                  ? moveCardCandidatesShared(board, owner, { ...action, pendingZone: z } as MoveCardsAction, undefined, self?.cardId, ctx)
+                  : [],
+    }))
     const alsoFieldMagicCount =
-        action.alsoFrom === "fieldMagic" && action.from !== "fieldMagic" ? fieldMagicCandidatesShared(board, owner, action, self?.cardId).length : 0
+        alsoList.includes("fieldMagic") && action.from !== "fieldMagic" ? fieldMagicCandidatesShared(board, owner, action, self?.cardId).length : 0
     const found =
         action.from === "fieldMagic"
             ? fieldMagicCandidatesShared(board, owner, action, self?.cardId).length +
-              (action.alsoFrom === "trash" ? moveCardCandidatesShared(board, owner, { ...action, from: "trash" }, undefined, undefined, ctx).length : 0)
-            : primaryCands.length + alsoCands.length + alsoFieldMagicCount
+              (alsoList.includes("trash") ? moveCardCandidatesShared(board, owner, { ...action, from: "trash" }, undefined, undefined, ctx).length : 0)
+            : primaryCands.length + alsoCandsList.reduce((sum, item) => sum + item.indices.length, 0) + alsoFieldMagicCount
     if (action.count === "all" || action.costBudget !== undefined || action.dest === "summon" || action.dest === "placeNexus" || action.dest === "cast") {
         if (found >= 1) return true
         const rwKey = action.from === "hand" && action.dest === "summon" && action.pay === "free" ? keywordSummonPayRewriteKeyword(action.summonedBy) : null
@@ -238,15 +242,18 @@ export function moveCardsPayableShared(
     if (action.pick?.sameCost === true && action.from !== "fieldMagic") {
         const p = board.players[zonePid]
         const primaryZone = zoneCardsOf(p, effectiveFrom(action))
-        const alsoZone = action.alsoFrom !== undefined && action.alsoFrom !== "fieldMagic" ? zoneCardsOf(p, action.alsoFrom, self?.cardId) : []
         const counts = new Map<number, number>()
         for (const j of primaryCands) {
             const c = card(primaryZone[j]!).cost
             counts.set(c, (counts.get(c) ?? 0) + 1)
         }
-        for (const j of alsoCands) {
-            const c = card(alsoZone[j]!).cost
-            counts.set(c, (counts.get(c) ?? 0) + 1)
+        for (const item of alsoCandsList) {
+            if (item.zone === "fieldMagic" || item.zone === "tegamotoFaceDown") continue
+            const alsoZone = zoneCardsOf(p, item.zone as "hand" | "trash" | "tegamoto" | "burst", self?.cardId)
+            for (const j of item.indices) {
+                const c = card(alsoZone[j]!).cost
+                counts.set(c, (counts.get(c) ?? 0) + 1)
+            }
         }
         for (const n of counts.values()) {
             if (n >= effectiveNeed) return true
