@@ -274,9 +274,10 @@ export function moveCardsPayable(state: GameState, owner: PlayerId, self: CardIn
             : need
     if (action.from === "hand" && action.dest === "trash" && effectiveNeed <= 0) return false
     if (action.pick?.sameCost === true && action.from !== "fieldMagic") {
+        const alsoFrom = action.alsoFrom
         const allIds = [
             ...primaryCands.map((j) => zoneOf(state.players[zonePid], effectiveFrom(action))[j]!),
-            ...(action.alsoFrom !== undefined && action.alsoFrom !== "fieldMagic" ? alsoCands.map((j) => zoneOf(state.players[zonePid], action.alsoFrom!)[j]!) : []),
+            ...(alsoFrom !== undefined && alsoFrom !== "fieldMagic" && alsoFrom !== "tegamotoFaceDown" ? alsoCands.map((j) => zoneOf(state.players[zonePid], alsoFrom)[j]!) : []),
         ]
         return sameCostViableCosts(allIds, effectiveNeed).size > 0
     }

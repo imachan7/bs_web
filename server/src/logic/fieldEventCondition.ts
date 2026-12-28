@@ -74,7 +74,8 @@ export function fieldEventConditionMet(
     } else if ("ownFieldNameIncludes" in cond) {
         return ownFieldNameIncludes(state, pid, cond.ownFieldNameIncludes)
     } else if ("grandwalkers" in cond) {
-        return matchingGrandwalkers(state, pid, cond.grandwalkers).length > 0
+        const host = inst.braveCombined === true ? (hostsForWhileCombined(player, inst, ctx.whileCombined)[0] ?? inst) : inst
+        return matchingGrandwalkers(state, pid, cond.grandwalkers, host).length > 0
     } else if ("lastMilledHasEx" in cond) {
         // ownChimeiMilled 限定（state.lastDeckMill を見る。#1532 C-6 で型を triggered 側から移した）
         return (state.lastDeckMill?.cardIds?? []).some((id) => getCard(id).symbolEx === true)

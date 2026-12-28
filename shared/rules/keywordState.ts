@@ -16,6 +16,7 @@ import type {
     WhileCombined,
 } from "../../server/src/type"
 import type { Board } from "../board"
+import { handSizeOf } from "./symbols"
 import { card } from "../cardDb"
 import { unknownCondition } from "../unknownCondition"
 import { countSpiritsWeighted, effectiveBp } from "./bp"
@@ -572,10 +573,15 @@ export function flashSummonFromHandConditionMet(
     pid: PlayerId,
     cardId: string,
     e: Extract<EffectDef, { kind: "flashSummonFromHand" }>,
+    zone: "hand" | "tegamoto" | "tegamotoFaceDown" = "hand",
 ): boolean {
     const me = board.players[pid]
     if (e.onceScope === "name" && me.onceByNameUsed?.[card(cardId).name + e.id.slice(e.id.lastIndexOf("-e"))] === board.turn) return false
     if (e.payment === "free" && e.discardHandCost !== undefined && !canDiscardHand(board, pid)) return false
+    if (e.payment === "normal" && e.requireOtherHandAtLeast !== undefined) {
+        const otherHand = zone === "hand" ? handSizeOf(me) - 1 : handSizeOf(me)
+        if (otherHand < e.requireOtherHandAtLeast) return false
+    }
     const c = e.condition
     if (c === undefined) return true
     if (c.ownLifeLostThisTurn && board.lifeLostThisTurn?.[pid] !== true) return false
@@ -600,28 +606,34 @@ export function flashSummonFromHandConditionMet(
     return true
 }
 
-// kind:"flashSummonFromHand"（【雷神速】・【神速封印】・BS35-033・BS37-026 等）：いまフラッシュタイミングで有効なエントリを返す
+// kind:"flashSummonFromHand"（【雷神速】・【神速封印】・BS35-033・BS37-026・BS49-X02 等）：いまフラッシュタイミングで有効なエントリを返す
 export function activeFlashSummonFromHand(
     board: Board,
     pid: PlayerId,
     cardId: string,
-    zone: "hand" | "tegamoto" = "hand",
+    zone: "hand" | "tegamoto" | "tegamotoFaceDown" = "hand",
 ): Extract<EffectDef, { kind: "flashSummonFromHand" }> | undefined {
     if (zoneSpiritEffectsDisabled(board, cardId)) return undefined
     for (const e of card(cardId).effects) {
         if (e.kind !== "flashSummonFromHand") continue
         const from = e.from ?? "hand"
-        if (from !== zone && !(from === "handOrTrash" && zone === "hand")) continue
+        const zoneOk =
+            zone === "tegamotoFaceDown"
+                ? from === "handOrTegamotoFaceDown"
+                : zone === "hand"
+                  ? from === "hand" || from === "handOrTrash" || from === "handOrTegamotoFaceDown"
+                  : from === "tegamoto"
+        if (!zoneOk) continue
         if (e.phaseTurn !== undefined) {
             if (board.phase !== e.phaseTurn.phase || !(e.phaseTurn.turn === "both" || (e.phaseTurn.turn === "own") === (pid === board.turnPlayer))) continue
         }
-        if (!flashSummonFromHandConditionMet(board, pid, cardId, e)) continue
+        if (!flashSummonFromHandConditionMet(board, pid, cardId, e, zone)) continue
         return e
     }
     return undefined
 }
 
-export function flashSummonFromHandNow(board: Board, pid: PlayerId, cardId: string, zone: "hand" | "tegamoto" = "hand"): boolean {
+export function flashSummonFromHandNow(board: Board, pid: PlayerId, cardId: string, zone: "hand" | "tegamoto" | "tegamotoFaceDown" = "hand"): boolean {
     return activeFlashSummonFromHand(board, pid, cardId, zone) !== undefined
 }
 

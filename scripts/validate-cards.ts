@@ -2467,6 +2467,7 @@ function checkSagaBrave(id: string, c: Extract<CardData, { braveKind: "saga" }>,
         }
     }
     const effectText = String(c.effect ?? "").normalize("NFKC")
+    const printedSkills = new Set([...effectText.matchAll(/【神技:(\d+(?:\/\d+)*)】/g)].flatMap((m) => m[1]!.split("/").map(Number)))
     const hasNexusHeading = /【ネクサス合体中】/.test(effectText)
     const hasSpiritHeading = /【スピリット(?:[\/／]アルティメット)?合体中】/.test(effectText)
     const hasUltimateHeading = /【(?:スピリット[\/／])?アルティメット合体中】/.test(effectText)
@@ -2480,15 +2481,34 @@ function checkSagaBrave(id: string, c: Extract<CardData, { braveKind: "saga" }>,
             add(id, `${eid}: 神話ブレイヴの whileCombined に hostKinds が無い`)
             continue
         }
+        let hasGrandwalker = false
         for (const k of hk) {
             if (typeof k !== "string" || !BRAVE_HOST_KINDS.has(k)) {
                 add(id, `${eid}: hostKinds に未知の値: ${String(k)}`)
                 continue
             }
             seenHostKinds.add(k)
-            if (k === "grandwalker" && !hasNexusHeading && !hasAnyCombinedHeading) add(id, `${eid}: hostKinds に "grandwalker" があるが、効果文に【ネクサス合体中】／【合体中】が無い`)
+            if (k === "grandwalker") {
+                hasGrandwalker = true
+                if (!hasNexusHeading && !hasAnyCombinedHeading) add(id, `${eid}: hostKinds に "grandwalker" があるが、効果文に【ネクサス合体中】／【合体中】が無い`)
+            }
             if (k === "spirit" && !hasSpiritHeading && !hasAnyCombinedHeading) add(id, `${eid}: hostKinds に "spirit" があるが、効果文に【スピリット合体中】／【合体中】が無い`)
             if (k === "ultimate" && !hasUltimateHeading && !hasAnyCombinedHeading) add(id, `${eid}: hostKinds に "ultimate" があるが、効果文に【アルティメット合体中】／【合体中】が無い`)
+        }
+        if (hasGrandwalker) {
+            const ability = raw["ability"]
+            const counts = [...JSON.stringify(raw).matchAll(/"type":"grandwalkerCores","count":(\d+)/g)].map((m) => Number(m[1]))
+            if (ability === undefined) {
+                add(id, `${eid} に ability が無い`)
+            } else if (ability !== "skill" && ability !== "domain" && ability !== null) {
+                add(id, `${eid} の ability が不正: ${String(ability)}`)
+            } else {
+                if ((ability === "skill") !== (counts.length > 0 || raw["kind"] === "soulDriveAltPay")) {
+                    add(id, `${eid} の ability は ${String(ability)} だが、grandwalkerCores の支払いは${counts.length}個`)
+                }
+                for (const n of counts) if (!printedSkills.has(n)) add(id, `${eid} はコア${n}個を払うが、効果文に【神技：${n}】が無い`)
+                if (ability === "domain" && !effectText.includes("【神域】")) add(id, `${eid} は ability:"domain" だが、効果文に【神域】が無い`)
+            }
         }
     }
     if (hasNexusHeading && !seenHostKinds.has("grandwalker")) add(id, "効果文に【ネクサス合体中】があるが、hostKinds に \"grandwalker\" を持つ whileCombined が無い")
@@ -3192,6 +3212,7 @@ export function findUndeclaredEffectKeys(cards: CardData[]): { cardId: string; m
                 if (key === "id" || key === "kind") continue
                 if (keys.has(key)) continue
                 if (key === "ability" && card.nexusKind === "grandwalker") continue // GrandwalkerEffectDef の必須の欄（checkGrandwalker が中身を見る）
+                if (key === "ability" && card.braveKind === "saga" && Array.isArray(effect["hostKinds"]) && effect["hostKinds"].includes("grandwalker")) continue // SagaBraveEffectDef の必須の欄（checkSagaBrave が中身を見る）
                 if (key === "hostKinds" && effect["whileCombined"] !== undefined) continue // WithBraveHostKinds が whileCombined に載せる欄（checkSagaBrave 等が見る）
                 issues.push({
                     cardId: card.cardId,

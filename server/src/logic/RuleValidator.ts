@@ -260,7 +260,7 @@ export function validateSummon(
         return null
     }
 
-    const flashZone = fromTegamoto === true ? "tegamoto" : "hand"
+    const flashZone = fromTegamotoFaceDown === true ? "tegamotoFaceDown" : fromTegamoto === true ? "tegamoto" : "hand"
     // 召喚の方式は操作に明示された mode だけで分岐する（支払いから推し量らない。#1756）
     const mode: SummonMode = modeArg ?? { kind: "normal" }
     switch (mode.kind) {
@@ -310,6 +310,10 @@ export function validateSummon(
     }
     if (mode.kind === "flashSummon") {
         const flashEntry = activeFlashSummonFromHand(state, pid, cardId, flashZone)
+        // 裏向き手元からの召喚では doSummonFromTegamoto が一時的に手札末尾へ写しているため、本物の手札枚数（length - 1）で判定する
+        if (flashEntry?.payment === "normal" && flashEntry.requireOtherHandAtLeast !== undefined && fromTegamotoFaceDown === true && player.hand.length - 1 < flashEntry.requireOtherHandAtLeast) {
+            return "手札が足りません"
+        }
         if (flashEntry) noteCoverage(flashEntry, "flashSummonFromHand")
     }
     if (!state.isFlashTiming) {
@@ -1236,9 +1240,11 @@ export function validateActivateAbility(
             return "効果により、このバトルの間フラッシュ効果を使えません"
         }
     }
+    const isGwHost = host.instanceId !== inst.instanceId && state.players[pid].field.grandwalkers.some((g) => g.instanceId === host.instanceId)
+    const actionSelf = isGwHost ? host : inst
     // 「〜することで」を払えないなら起動できない（COST_MODEL §1。マジックの使用と同じ）
     if (effect.action.type === "pay") {
-        const payFailure = unpayablePayReason(state, pid, effect.action, getCard(inst.cardId), inst, true)
+        const payFailure = unpayablePayReason(state, pid, effect.action, getCard(actionSelf.cardId), actionSelf, true)
         if (payFailure !== null) return `${payFailure}ため、発動できません`
     }
     if (effect.action.type === "combineOwnBrave" && effect.action.hostSelf && braveCombineOntoSelfCandidates(state, pid, inst, effect.action).length === 0) {
@@ -1273,7 +1279,7 @@ export function validateActivateAbility(
         return "この効果はゲーム中に1回しか使えません"
     }
     // コスト支払い可否。exhaustSelf は既に疲労していると払えない。cost 省略時は追加コストなし
-    if (effect.cost === undefined && (effect.action.type === "pay" || (effect.action.type === "chooseActionMode" && effect.action.viableOnly)) && !activatedActionResolvable(state, pid, inst, effect.action, undefined, { refreshContinuous: (board) => refreshLevelAsOverrides(board as GameState) })) {
+    if (effect.cost === undefined && (effect.action.type === "pay" || (effect.action.type === "chooseActionMode" && effect.action.viableOnly)) && !activatedActionResolvable(state, pid, actionSelf, effect.action, undefined, { refreshContinuous: (board) => refreshLevelAsOverrides(board as GameState) })) {
         return "コストを払えないか、効果の対象がいません"
     }
     // 煌臨元のマジックを破棄することで発揮する効果（BS43-057-3）は、破棄できるカードが無ければ起動できない
@@ -1281,7 +1287,7 @@ export function validateActivateAbility(
         return "破棄できるマジックカードが煌臨元にありません"
     }
     if (effect.cost !== undefined) {
-        if (!activatedActionResolvable(state, pid, inst, effect.action, undefined, { refreshContinuous: (board) => refreshLevelAsOverrides(board as GameState) })) return "効果の対象がいません"
+        if (!activatedActionResolvable(state, pid, actionSelf, effect.action, undefined, { refreshContinuous: (board) => refreshLevelAsOverrides(board as GameState) })) return "効果の対象がいません"
         if ("exhaustSelf" in effect.cost) {
             if (host.isRested) return "すでに疲労しています"
             if (costExhaustLocked(state, pid, host)) return "効果では疲労しない"

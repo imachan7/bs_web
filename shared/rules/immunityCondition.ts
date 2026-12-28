@@ -8,7 +8,7 @@ import { unknownCondition } from "../unknownCondition"
 import { countAuraCounter, countSpiritsWeighted } from "./bp"
 import { matchingGrandwalkers } from "./grandwalker"
 import { spiritHasKeywordOrLabel } from "./keywordState"
-import { instHasCost } from "./level"
+import { hostsOf, instHasCost } from "./level"
 import { selfHasSoulCore, soulCoreInZone } from "./soulCore"
 import { fieldCandidates, matchesTarget } from "./targetFilter"
 
@@ -48,7 +48,8 @@ export function immunityGrantConditionMet(
     } else if ("ownSpiritMatches" in cond) {
         return fieldCandidates(player, cond.ownSpiritMatches).some((s) => matchesTarget(board, ownerPid, s, cond.ownSpiritMatches))
     } else if ("grandwalkers" in cond) {
-        return matchingGrandwalkers(board, ownerPid, cond.grandwalkers).length > 0
+        const host = source.braveCombined === true ? (hostsOf(player, source)[0] ?? source) : source
+        return matchingGrandwalkers(board, ownerPid, cond.grandwalkers, host).length > 0
     } else if ("count" in cond) {
         return countAuraCounter(board, ownerPid, cond.count, source) >= cond.atLeast
     }

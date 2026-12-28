@@ -601,20 +601,21 @@ function handMoves(state: GameState, pid: PlayerId): AiMove[] {
             }
         }
     })
-    // 自分の裏向きの手元（tegamotoFaceDown）：通常召喚と本来のマジック使用のみ列挙する（相手の裏向きは読まない。Q649・Q655）
+    // 自分の裏向きの手元（tegamotoFaceDown）：通常召喚・裏向き手元からのフラッシュ召喚（BS49-X02）と本来のマジック使用のみ列挙する（相手の裏向きは読まない。Q649・Q655）
     player.tegamotoFaceDown.forEach((cardId, faceDownIndex) => {
         const card = getCard(cardId)
         if (card.type === "spirit" || card.type === "ultimate" || card.type === "brave") {
             const levelsDesc = [...card.levels].map((l) => l.level).sort((a, b) => b - a)
+            const fdMode = state.isFlashTiming ? summonModesFor(state, pid, cardId, "tegamotoFaceDown").find((d) => d.mode.kind === "flashSummon")?.mode : undefined
             player.hand.push(cardId)
             const tempIndex = player.hand.length - 1
             try {
                 for (const o of payLevels(state, pid, levelsDesc, true, (lv, ps) =>
-                    validateSummon(state, pid, tempIndex, ps, lv, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, true, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, true),
+                    validateSummon(state, pid, tempIndex, ps, lv, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, true, undefined, undefined, undefined, undefined, fdMode, undefined, undefined, undefined, true),
                 )) {
                     moves.push({
-                        action: { type: "summon", handIndex: faceDownIndex, fromTegamotoFaceDown: true, level: o.level, ...(o.paySources ? { paySources: o.paySources } : {}) },
-                        reason: `${card.name}を裏向きの手元からLv${o.level}で召喚`,
+                        action: { type: "summon", handIndex: faceDownIndex, fromTegamotoFaceDown: true, level: o.level, ...(fdMode ? { mode: fdMode } : {}), ...(o.paySources ? { paySources: o.paySources } : {}) },
+                        reason: `${card.name}を裏向きの手元からLv${o.level}で${fdMode ? "フラッシュ" : ""}召喚`,
                         added: true,
                     })
                 }

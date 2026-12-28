@@ -1,4 +1,5 @@
 // ドローと手札破棄アクションのハンドラ（noop を含む）
+import { takeFaceDownTegamotoCard } from "./tegamotoFaceDown"
 import { nexusInstances } from "../../../../shared/rules/grandwalker"
 import { matchesPick } from "../../../../shared/rules/cardPick"
 import { handCardSelfImmune, handImmuneFor } from "../../../../shared/rules/handImmunity"
@@ -17,7 +18,7 @@ import { exhaustNexus } from "../state/exhaust"
 import { cardIsType, effectSourceTypeMatches, KEYWORDS, canDiscardHand, instanceSymbolCount, ownBurstDiscardBlocked, hasKeyword, isMagicCard } from "../../../../shared/rules"
 import { countedAmount } from "../counted"
 import { handGainCapRemaining, handGainDenial } from "../handGate"
-import { recordDrawn, recordMoved } from "../record"
+import { lastMovedOf, recordDrawn, recordMoved } from "../record"
 import { ifCondMet } from "../ifCond"
 import { notifyCardsPutToTrashByEffect } from "../zones/putToTrash"
 
@@ -192,31 +193,6 @@ function revealSelfImmuneHandCards(state: GameState, targetPid: PlayerId, source
 }
 
 // from:"handAndTegamoto"＋downTo（BS24-112）：手札と手元を合わせた枚数が downTo になるまで破棄する。
-// 裏向きの手元から破棄する1枚を決めて取り出す（discardHandAndTegamotoDownTo / discardTegamotoCount / discardTegamotoEither の共通入口）。
-// 選ぶ人が持ち主（chooserPid === holderPid）なら中身を見て指定名（非対話時は末尾）を取り、
-// 相手が選ぶときは確定規則「内容を見ないで＝ランダム」（Math.random）で1枚を取る（Q657）
-function takeFaceDownTegamotoCard(
-    state: GameState,
-    holderPid: PlayerId,
-    effectOwnerPid: PlayerId,
-    chooserPid: PlayerId,
-    chosenName?: string,
-): string | undefined {
-    if (tegamotoImmuneFor(state, holderPid, effectOwnerPid, { kind: "card", faceDown: true })) return undefined
-    const pool = state.players[holderPid].tegamotoFaceDown
-    if (pool.length === 0) return undefined
-    let idx: number
-    if (chooserPid !== holderPid) {
-        idx = Math.floor(Math.random() * pool.length)
-    } else if (chosenName !== undefined) {
-        idx = pool.findIndex((id) => getCard(id).name === chosenName)
-    } else {
-        idx = pool.length - 1
-    }
-    if (idx < 0) return undefined
-    return pool.splice(idx, 1)[0]
-}
-
 // 選ぶのは破棄される側（Q25282：手札/手元の配分はそのプレイヤーが自由）。手札が効果を受けない状態なら
 // 手元からだけ破棄する（Q25283）。1枚破棄するごとに同じアクションで再入し、残り枚数はその都度数え直す
 function discardHandAndTegamotoDownTo(ctx: ActionCtx, action: StandardDiscardAction): void {
@@ -979,7 +955,7 @@ function discardHand(ctx: ActionCtx, action: StandardDiscardAction): void {
                 return
             }
             target.trashCards.push(cardId)
-            recordMoved(state, [cardId])
+            recordMoved(state, action.recordAppend === true ? [...lastMovedOf(state), cardId] : [cardId])
             log(state, `${target.name}は手札「${getCard(cardId).name}」を破棄した。`)
             queueHandReduced(state, targetPid, 1)
             notifyHandDiscardedByEffect(state, targetPid, [cardId], ctx.srcInstanceId)
@@ -990,7 +966,7 @@ function discardHand(ctx: ActionCtx, action: StandardDiscardAction): void {
             // 解決せず再開フレームに積む（相手が1枚ずつ選ぶ経路 tryInteractiveCardChoice と同じ形。
             // 待ちの上に次の選択を立てると確認が上書きされて消える。#1207 差し戻し2）
             if (count > 1 && target.hand.length > 0) {
-                const rest: DiscardAction = { ...action, count: count - 1, handDiscardModApplied: true, forcedTargetPid: targetPid }
+                const rest: DiscardAction = { ...action, count: count - 1, handDiscardModApplied: true, recordAppend: true, forcedTargetPid: targetPid }
                 if (state.pendingChoice) {
                     pushResumeFrames(state, [{
                         kind: "action",
@@ -1015,7 +991,7 @@ function discardHand(ctx: ActionCtx, action: StandardDiscardAction): void {
             }
             target.hand.splice(chosenCardIndex, 1)
             target.trashCards.push(cardId)
-            recordMoved(state, [cardId])
+            recordMoved(state, action.recordAppend === true ? [...lastMovedOf(state), cardId] : [cardId])
             log(state, `${target.name}は手札「${getCard(cardId).name}」を破棄した。`)
             queueHandReduced(state, targetPid, 1)
             notifyHandDiscardedByEffect(state, targetPid, [cardId], ctx.srcInstanceId)
@@ -1139,7 +1115,14 @@ function discardHand(ctx: ActionCtx, action: StandardDiscardAction): void {
                 revealAllHandFallback()
                 return
             }
-            const firstAction: DiscardAction = { type: "discard", from: "hand", side: action.side, count: 1, forcedTargetPid: targetPid }
+            const firstAction: DiscardAction = {
+                type: "discard",
+                from: "hand",
+                side: action.side,
+                count: 1,
+                forcedTargetPid: targetPid,
+                ...(action.recordAppend === true ? { recordAppend: true as const } : {}),
+            }
             const restAction: DiscardAction | null =
                 count > 1
                     ? {
@@ -1149,6 +1132,7 @@ function discardHand(ctx: ActionCtx, action: StandardDiscardAction): void {
                           count: count - 1,
                           forcedTargetPid: targetPid,
                           handDiscardModApplied: true,
+                          recordAppend: true,
                           ...(action.cardTypeFilter !== undefined ? { cardTypeFilter: action.cardTypeFilter } : {}),
                           ...(action.pick !== undefined ? { pick: action.pick } : {}),
                           ...(action.upTo ? { upTo: true as const } : {}),

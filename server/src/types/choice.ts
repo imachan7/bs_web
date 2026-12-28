@@ -775,12 +775,13 @@ export interface PendingChoice {
         effectId: string
     }
     burstNegate?: {
-        // 相手のバーストの発動を無効にするかの待ち（BS21-052 の異合破壊／magicNegate alsoBurst の確認）。action は解決しない。
+        // 相手のバーストの発動を無効にするかの待ち（BS21-052 の異合破壊／magicNegate alsoBurst の確認／BS49-019-2 の裏向き手元除外破棄）。action は解決しない。
         // 断ったときは resume で本来の発動を（確認済みとして）続ける。confirm＝承認された発動確認を burstNegateChecked 付きで再入、
         // card＝activateBurstCard を確認済みで呼び直す
         burstPid: PlayerId
         cardId: string
         magicNegateSourceId?: string // magicNegate(alsoBurst:true) の確認待ちのときだけ発生源 instanceId を持つ（BS36-XX01）
+        excludeTegamotoFaceDown?: { effectId: string; remaining: number; pickedIndices: number[]; origin: BurstOrigin } // F49-9（BS49-019-2）：裏向き手元から除外する枚数選択待ち
         resume: { kind: "confirm"; original: PendingChoice; option: string } | { kind: "card"; origin: BurstOrigin; ignoreCondition: boolean; via?: "kido"; viaSourceType?: CardType; targetAll?: true; treatOwnLifeAs?: number; burstTrackId?: string } | { kind: "declare"; record: DeclaredBurst }
     }
     burstNegateChecked?: true

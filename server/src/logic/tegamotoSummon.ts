@@ -2,7 +2,8 @@
 // 手元のカードを手札の末尾へ一時的に写して通常の doSummon に通す。手元から抜くのは doSummon が手札から抜くのと同じ時点（引数で手元の位置を渡す）。拒否されれば手札の写しを消す。
 // 【神速】無償の確認で止まったときは召喚がまだ始まっていないので手元へ戻し、答えが来たらここへ入り直す（手札に残さない）
 import type { GameAction, GameState, PlayerId } from "../type"
-import { tegamotoUsageOptions } from "../../../shared/rules/handUsage"
+import { tegamotoFaceDownUsageOptions, tegamotoUsageOptions } from "../../../shared/rules/handUsage"
+import { summonModeAvailable } from "../../../shared/rules/summonModes"
 import { doSummon } from "./GameEngine"
 import type { SummonPreludeResolution } from "./summonPrelude"
 import { noteHandleActionEntry } from "./GameState"
@@ -13,9 +14,15 @@ export function doSummonFromTegamoto(state: GameState, pid: PlayerId, action: Ex
     const cardId = faceDown ? player.tegamotoFaceDown[action.handIndex] : player.tegamoto[action.handIndex]
     if (cardId === undefined) return "手元にカードがありません"
     if (faceDown) {
-        // 裏向きの手元はコストを支払う通常召喚のみ（手元で発揮する効果・フラッシュ召喚・デッキ破棄軽減等は働かない。Q649・Q653・Q658）
-        if (action.mode !== undefined && action.mode.kind !== "normal") return "裏向きの手元からは通常召喚しかできません"
+        // 裏向きの手元はコストを支払う通常召喚と、裏向き手元からのフラッシュ召喚（BS49-X02・Q7853）のみ（Q649・Q653・Q658）
+        if (action.mode !== undefined && action.mode.kind !== "normal") {
+            if (action.mode.kind !== "flashSummon" || !summonModeAvailable(state, pid, cardId, action.mode, "tegamotoFaceDown")) {
+                return "裏向きの手元からは通常召喚しかできません"
+            }
+        }
         if (action.millDeckCount !== undefined && action.millDeckCount > 0) return "裏向きの手元からはこの軽減を使えません"
+        const opt = tegamotoFaceDownUsageOptions(state, pid, action.handIndex).find((o) => o.kind === "summon" && o.mode.kind === (action.mode?.kind ?? "normal"))
+        if (opt?.denial !== undefined && opt.denial !== null) return opt.denial
     } else {
         const opt = tegamotoUsageOptions(state, pid, action.handIndex).find((o) => o.kind === "summon" && o.mode.kind === (action.mode?.kind ?? "normal"))
         if (opt?.denial !== undefined && opt.denial !== null) return opt.denial
