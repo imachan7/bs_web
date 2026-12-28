@@ -56,6 +56,7 @@ export type EffectLifeGuardResult =
 
 type GuardCandidate =
     | { kind: "tegamoto"; index: number; cardId: string; name: string; label: string }
+    | { kind: "fieldMagic"; instanceId: string; cardId: string; name: string; label: string }
     | {
           kind: "handDiscard"
           index: number
@@ -146,8 +147,14 @@ function guardCandidates(
             const cardId = player.tegamoto[i]!
             if (tegamotoCardsBanned(state, targetPid, cardId) !== null) continue
             const data = getCard(cardId)
-            if (!data.effects.some((e) => e.kind === "tegamotoLifeDamageGuard")) continue
+            if (!data.effects.some((e) => e.kind === "tegamotoLifeDamageGuard" && e.zone === undefined)) continue
             list.push({ kind: "tegamoto", index: i, cardId, name: data.name, label: `手元の${data.name}を破棄してライフを守る` })
+        }
+        // BS48-092：フィールドに置かれているこのカードを破棄して守る形
+        for (const inst of player.field.magics) {
+            const data = getCard(inst.cardId)
+            if (!data.effects.some((e) => e.kind === "tegamotoLifeDamageGuard" && e.zone === "fieldMagic")) continue
+            list.push({ kind: "fieldMagic", instanceId: inst.instanceId, cardId: inst.cardId, name: data.name, label: `フィールドの${data.name}を破棄してライフを守る` })
         }
         for (let i = 0; i < player.hand.length; i++) {
             const cardId = player.hand[i]!
@@ -334,6 +341,17 @@ function applyGuardCandidate(
         notifyCardsPutToTrashByEffect(state, targetPid, [{ cardId, from: "tegamoto" }])
         return { kind: "guarded" }
     }
+    if (c.kind === "fieldMagic") {
+        const inst = player.field.magics.find((m) => m.instanceId === c.instanceId)
+        if (!inst) return { kind: "none" }
+        const data = getCard(inst.cardId)
+        const effect = data.effects.find((e) => e.kind === "tegamotoLifeDamageGuard" && e.zone === "fieldMagic")
+        if (effect) noteCoverage(effect, "tegamotoLifeDamageGuard")
+        player.field.magics.splice(player.field.magics.indexOf(inst), 1)
+        player.trashCards.push(inst.cardId)
+        log(state, `${player.name}はフィールドの${data.name}を破棄し、効果によるライフの減少を防いだ。`)
+        return { kind: "guarded" }
+    }
     if (c.kind === "handSummon") {
         const cardId = (c.zone === "hand" ? player.hand : player.tegamoto)[c.index]
         if (cardId === undefined) return { kind: "none" }
@@ -456,6 +474,8 @@ function guardCardOf(state: GameState, pid: PlayerId, c: GuardCandidate): Option
     switch (c.kind) {
         case "tegamoto":
             return { cardId: c.cardId, zone: "tegamoto", note: "手元から破棄" }
+        case "fieldMagic":
+            return { cardId: c.cardId, zone: "field", note: "フィールドから破棄" }
         case "handDiscard":
             return { cardId: c.cardId, zone: "hand", note: "手札から破棄" }
         case "handSummon":

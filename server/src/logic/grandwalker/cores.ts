@@ -111,7 +111,7 @@ const takeGrandwalkerCoresHandler: ActionHandler<"takeGrandwalkerCores"> = (ctx,
 
     let destInst: CardInstance | null = null
     if (action.to === "self") {
-        if (self === null || findInstanceAnywhere(state, self.instanceId) === undefined || coreIntakeRefused(self)) {
+        if (self === null || findInstanceAnywhere(state, self.instanceId) === undefined || coreIntakeRefused(self, self.instanceId)) {
             recordGrandwalkerCores(state, action.movedSoFar ?? 0)
             return
         }

@@ -465,8 +465,8 @@ export function summonDenial(state: GameState, a: SummonAttempt): string | null 
         }
     }
 
-    // globalConstraint "lifeToll"（gate:"summon"：SD40-001）：通常のライフコアが足りなければ召喚不可（Q16881・Q16882）
-    const lifeTollDenial = lifeTollSummonDenial(state, a.pid, a.cardId, { from: a.from, cause: a.cause, effectSource: state.currentEffectSource })
+    // globalConstraint "lifeToll"（gate:"summon"：SD40-001・BS48-085）：通常のライフコアが足りなければ召喚不可（Q16881・Q16882）
+    const lifeTollDenial = lifeTollSummonDenial(state, a.pid, a.cardId, { from: a.from, cause: a.cause, effectSource: state.currentEffectSource, paidSourceIds: state.summonBatch !== undefined ? state.summonBatchLifeTollPaid : undefined })
     if (lifeTollDenial) return lifeTollDenial
 
     // globalConstraint "summonBurstDiscardToll"（F51-15・BS51-034）：相手がトラッシュからスピリットを召喚するとき自分のバーストを破棄できなければ召喚不可（Q8069）

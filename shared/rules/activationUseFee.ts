@@ -3,7 +3,7 @@ import type { PlayerId } from "../../server/src/type"
 import type { Board } from "../board"
 import { card } from "../cardDb"
 import { noteCoverage } from "../coverage"
-import { globalConstraintWindowOpen } from "./constraints"
+import { globalConstraintWindowOpen, selfIsAttacking } from "./constraints"
 import { entryActive } from "./effectStop"
 import { currentLevel, effectSources } from "./level"
 
@@ -32,6 +32,7 @@ function activationUseFee(board: Board, targetPid: PlayerId, on: "burst" | "magi
             if (effect.kind !== "globalConstraint" || effect.constraint.type !== "opponentActivationUseCost") continue
             if (!effect.constraint.on.includes(on)) continue
             if (!entryActive(board, opp, source, effect, level) || !globalConstraintWindowOpen(board, effect, opp)) continue
+            if (effect.whileSelfAttacking === true && !selfIsAttacking(board, opp, source)) continue
             noteCoverage(effect, "globalConstraint")
             total += effect.constraint.amount
         }

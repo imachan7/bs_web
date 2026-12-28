@@ -1,0 +1,331 @@
+[
+  {
+    "cardId": "BS49-077",
+    "name": "砂海商人チンチープ",
+    "type": "ultimate",
+    "colors": [
+      "blue"
+    ],
+    "cost": 3,
+    "reduction": [
+      "blue",
+      "ultimate"
+    ],
+    "family": [
+      "獣頭"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 4,
+        "cores": 4,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【召喚条件：自分のライフ2以上】\nLv3･Lv4『このアルティメットのアタック時』\n相手の手元にある表向きのカード2枚を破棄することで、コスト8以下の相手のスピリット1体を破壊する。\n自分の神話ブレイヴがあるとき、この「コスト破壊効果」はブレイヴのコストを無視できる。",
+    "summonConditionText": "自分のライフ2以上",
+    "summonCondition": {
+      "count": "ownLife",
+      "atLeast": 2
+    },
+    "effects": [
+      {
+        "id": "BS49-077-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          3,
+          4
+        ],
+        "optional": false,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "discard",
+            "from": "tegamoto",
+            "side": "opponent",
+            "faceUpOnly": true,
+            "count": 2
+          },
+          "then": {
+            "type": "if",
+            "cond": {
+              "count": {
+                "ownBraves": {
+                  "sagaOnly": true
+                }
+              },
+              "atLeast": 1
+            },
+            "then": {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "costIgnoringBraves": {
+                  "max": 8
+                }
+              }
+            },
+            "else": {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "cost": {
+                  "max": 8
+                }
+              }
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS49-079",
+    "name": "地獄金棒ゴクソツ",
+    "type": "brave",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "blue",
+      "god"
+    ],
+    "family": [
+      "神話",
+      "霊装",
+      "天渡"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "合体条件：コスト4以上\n【スピリット合体中】『このスピリットのアタック時』\nこのスピリットをBP+3000する。\nさらに、自分はデッキから1枚ドローする。\n合体条件：創界神ネクサス\n【ネクサス合体中】【神域】『自分のメインステップ』\nコスト3以上の自分のスピリットが召喚されたとき、相手のネクサス1つを破壊する。\nこの効果はターンに1回しか使えない。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 3000
+      }
+    ],
+    "braveConditionText": "コスト4以上",
+    "nexusBraveConditionText": "創界神ネクサス",
+    "braveKind": "saga",
+    "braveCondition": {
+      "minCost": 4
+    },
+    "effects": [
+      {
+        "id": "BS49-079-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "whileCombined": true,
+        "hostKinds": [
+          "spirit"
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "timedEffect",
+              "duration": "battle",
+              "target": "self",
+              "content": [
+                {
+                  "type": "bp",
+                  "amount": 3000
+                }
+              ]
+            },
+            {
+              "type": "draw",
+              "count": 1
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS49-079-e2",
+        "kind": "fieldEvent",
+        "event": "ownSpiritSummoned",
+        "levels": null,
+        "whileCombined": true,
+        "hostKinds": [
+          "grandwalker"
+        ],
+        "ability": "domain",
+        "turn": "own",
+        "phase": "main",
+        "oncePerTurn": true,
+        "onceScope": "name",
+        "subjectFilter": {
+          "cost": {
+            "min": 3
+          }
+        },
+        "action": {
+          "type": "destroy",
+          "nexus": "only",
+          "count": 1
+        }
+      }
+    ],
+    "nexusBraveCondition": {
+      "side": "own"
+    }
+  },
+  {
+    "cardId": "BS49-081",
+    "name": "巨蟹神刀カニキリ",
+    "type": "brave",
+    "colors": [
+      "green"
+    ],
+    "cost": 4,
+    "reduction": [
+      "green",
+      "green",
+      "god"
+    ],
+    "family": [
+      "神話",
+      "霊装",
+      "天渡"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "合体条件：コスト5以上\n【スピリット合体中】『このスピリットのアタック時』\n相手のスピリット/アルティメット1体を重疲労させる。\nさらに、ターンに1回、自分の緑1色の創界神ネクサスがあるとき、このスピリットは回復する。\n合体条件：緑1色＆創界神ネクサス\n【ネクサス合体中】【神域】\n自分の緑のスピリットすべては、相手の紫のスピリット/アルティメットの効果を受けない。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 4000
+      }
+    ],
+    "braveConditionText": "コスト5以上",
+    "nexusBraveConditionText": "緑1色＆創界神ネクサス",
+    "braveKind": "saga",
+    "braveCondition": {
+      "minCost": 5
+    },
+    "effects": [
+      {
+        "id": "BS49-081-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "whileCombined": true,
+        "hostKinds": [
+          "spirit"
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "heavyExhaust",
+              "pierce": null,
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            },
+            {
+              "type": "if",
+              "oncePerTurn": "BS49-081-e1-refresh",
+              "cond": {
+                "count": {
+                  "grandwalkers": {
+                    "side": "own",
+                    "onlyColor": [
+                      "green"
+                    ]
+                  }
+                },
+                "atLeast": 1
+              },
+              "then": {
+                "type": "refresh",
+                "target": "self"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS49-081-e2",
+        "kind": "constraintGrant",
+        "levels": null,
+        "whileCombined": true,
+        "hostKinds": [
+          "grandwalker"
+        ],
+        "ability": "domain",
+        "target": "ownAll",
+        "filter": {
+          "color": "green",
+          "kinds": [
+            "spirit"
+          ]
+        },
+        "constraint": {
+          "type": "immuneToEffects",
+          "from": "opponent",
+          "againstColored": [
+            {
+              "source": "spirit",
+              "color": "purple"
+            },
+            {
+              "source": "ultimate",
+              "color": "purple"
+            }
+          ]
+        }
+      }
+    ],
+    "nexusBraveCondition": {
+      "side": "own",
+      "onlyColor": [
+        "green"
+      ]
+    }
+  }
+]

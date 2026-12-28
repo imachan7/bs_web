@@ -1,0 +1,523 @@
+[
+  {
+    "cardId": "BS49-022",
+    "name": "白姫ドール†アルディラ†",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 6,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple",
+      "god"
+    ],
+    "family": [
+      "界渡",
+      "呪鬼",
+      "魔影"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 11000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\n疲労状態の相手のスピリット/アルティメット1体を破壊できる。\nこの効果で破壊したとき、自分のカード名：「創界神ヘラ」のコア1個をボイドに置くことで、相手のライフのコア1個を相手のトラッシュに置く。\nLv2･Lv3『自分のアタックステップ』\n自分の紫1色の神話ブレイヴがある間、カード名に「ドール」を含む自分のスピリットがアタックしたとき、相手は、相手のリザーブのコア2個をボイドに置かなければブロックできない。",
+    "effects": [
+      {
+        "id": "BS49-022-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "rested": true,
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastDestroyedCount",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "pay",
+                "cost": {
+                  "type": "takeGrandwalkerCores",
+                  "pick": {
+                    "side": "own",
+                    "name": "創界神ヘラ"
+                  },
+                  "count": 1,
+                  "to": "void",
+                  "share": "one"
+                },
+                "then": {
+                  "type": "lifeCrush",
+                  "count": 1,
+                  "dest": "trash"
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS49-022-e2",
+        "kind": "constraintGrant",
+        "levels": [
+          2,
+          3
+        ],
+        "target": "ownAll",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "condition": {
+          "count": {
+            "ownBraves": {
+              "sagaOnly": true,
+              "onlyColor": "purple"
+            }
+          },
+          "atLeast": 1
+        },
+        "filter": {
+          "nameContains": "ドール",
+          "kinds": [
+            "spirit"
+          ]
+        },
+        "constraint": {
+          "type": "blockReserveToTrash",
+          "count": 2,
+          "to": "void"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS49-045",
+    "name": "クリシュナーガ・イクサト",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 5,
+    "reduction": [
+      "white",
+      "white",
+      "god"
+    ],
+    "family": [
+      "甲竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "相手の手札/手元のカードが合計6枚以上の間、手札にあるこのカードをコスト3にする。\nLv1･Lv2『このスピリットの召喚時』\n相手のバースト1つを破棄する。\nさらに、自分の手札にある白の神話ブレイヴカード1枚を、コストを支払わずに召喚できる。\nLv2『このスピリットのアタック/ブロック時』\n自分の神話ブレイヴがあるとき、ターンに1回、相手のスピリット/アルティメット1体を手札かデッキの下に戻す。",
+    "effects": [
+      {
+        "id": "BS49-045-e1",
+        "kind": "costMod",
+        "levels": null,
+        "mode": "set",
+        "setTo": 3,
+        "scope": "self",
+        "zones": [
+          "hand"
+        ],
+        "condition": {
+          "count": "opponentHandPlusTegamoto",
+          "atLeast": 6
+        }
+      },
+      {
+        "id": "BS49-045-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "discard",
+              "from": "burst",
+              "side": "opponent",
+              "count": 1
+            },
+            {
+              "type": "moveCards",
+              "from": "hand",
+              "dest": "summon",
+              "pay": "free",
+              "count": 1,
+              "optional": true,
+              "pick": {
+                "sagaOnly": true,
+                "color": "white"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS49-045-e3a",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "cond": {
+            "count": {
+              "ownBraves": {
+                "sagaOnly": true
+              }
+            },
+            "atLeast": 1
+          },
+          "oncePerTurn": "BS49-045-e3",
+          "then": {
+            "type": "chooseActionMode",
+            "modes": [
+              {
+                "label": "手札に戻す",
+                "actions": [
+                  {
+                    "type": "return",
+                    "to": "hand",
+                    "count": 1,
+                    "filter": {
+                      "kinds": [
+                        "spirit",
+                        "ultimate"
+                      ]
+                    }
+                  }
+                ]
+              },
+              {
+                "label": "デッキの下に戻す",
+                "actions": [
+                  {
+                    "type": "return",
+                    "to": "deckBottom",
+                    "count": 1,
+                    "filter": {
+                      "kinds": [
+                        "spirit",
+                        "ultimate"
+                      ]
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS49-045-e3b",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "eventTarget": "ignore",
+        "action": {
+          "type": "if",
+          "cond": {
+            "count": {
+              "ownBraves": {
+                "sagaOnly": true
+              }
+            },
+            "atLeast": 1
+          },
+          "oncePerTurn": "BS49-045-e3",
+          "then": {
+            "type": "chooseActionMode",
+            "modes": [
+              {
+                "label": "手札に戻す",
+                "actions": [
+                  {
+                    "type": "return",
+                    "to": "hand",
+                    "count": 1,
+                    "filter": {
+                      "kinds": [
+                        "spirit",
+                        "ultimate"
+                      ]
+                    }
+                  }
+                ]
+              },
+              {
+                "label": "デッキの下に戻す",
+                "actions": [
+                  {
+                    "type": "return",
+                    "to": "deckBottom",
+                    "count": 1,
+                    "filter": {
+                      "kinds": [
+                        "spirit",
+                        "ultimate"
+                      ]
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS49-048",
+    "name": "聖刻兵スナイパー・ベイク",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 6,
+    "reduction": [
+      "white",
+      "white",
+      "white",
+      "god"
+    ],
+    "family": [
+      "武装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\n相手のバースト1つを破棄する。\nさらに、最もコストの高い相手のスピリット/アルティメット1体をデッキの下に戻す。\nLv2\n自分の神話ブレイヴがある間、このスピリットは“【重装甲：赤/紫/黄】このスピリットは、相手の赤/紫/黄のスピリット/ブレイヴ/ネクサス/マジックの効果を受けない”を得る。",
+    "effects": [
+      {
+        "id": "BS49-048-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "discard",
+              "from": "burst",
+              "side": "opponent",
+              "count": 1
+            },
+            {
+              "type": "return",
+              "to": "deckBottom",
+              "count": 1,
+              "filter": {
+                "highestCost": true,
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS49-048-e2",
+        "kind": "keyword",
+        "keyword": "heavyArmor",
+        "colors": [
+          "red",
+          "purple",
+          "yellow"
+        ],
+        "levels": [
+          2
+        ],
+        "condition": {
+          "count": {
+            "ownBraves": {
+              "sagaOnly": true
+            }
+          },
+          "atLeast": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS49-050",
+    "name": "セブンシスターズ アルキュオネー",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 8,
+    "reduction": [
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "界渡",
+      "機獣",
+      "武装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 8000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 13000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "自分の白1色の神話ブレイヴがある間、手札にあるこのカードをコスト5にする。\nLv1･Lv2『このスピリットのアタック時』\nこのスピリットのシンボル1つにつき、相手のスピリット1体を好きな順番でデッキの下に戻す。\nLv2『このスピリットのアタック時』\nこのスピリットに白のシンボル1つを追加する。",
+    "effects": [
+      {
+        "id": "BS49-050-e1",
+        "kind": "costMod",
+        "levels": null,
+        "mode": "set",
+        "setTo": 5,
+        "scope": "self",
+        "zones": [
+          "hand"
+        ],
+        "condition": {
+          "count": {
+            "ownBraves": {
+              "sagaOnly": true,
+              "onlyColor": "white"
+            }
+          },
+          "atLeast": 1
+        }
+      },
+      {
+        "id": "BS49-050-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "return",
+          "to": "deckBottom",
+          "count": 1,
+          "countCounter": "selfSymbols",
+          "filter": {
+            "kinds": [
+              "spirit"
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS49-050-e3",
+        "kind": "symbolAddGrant",
+        "levels": [
+          2
+        ],
+        "target": "self",
+        "filter": {
+          "attackingOnly": true
+        },
+        "color": "white",
+        "count": 1
+      }
+    ]
+  }
+]

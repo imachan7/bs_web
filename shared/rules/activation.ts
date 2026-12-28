@@ -1,5 +1,5 @@
 // 覚醒・起動能力・指定アタック・維持コア・フラッシュのロック・代替召喚（shared/rules.ts から分割。判定の規約は shared/rules.ts 冒頭）
-import { grandwalkerAbilities, grandwalkerSkillCost, nexusInstances, nexusKindRules, printedSkillCount, printedSkillDiscount } from "./grandwalker"
+import { grandwalkerAbilities, grandwalkerSkillCost, grandwalkerSkillPayableCores, nexusInstances, nexusKindRules, printedSkillCount, printedSkillDiscount } from "./grandwalker"
 import { handIgnoresBan } from "./handImmunity"
 import { isWaiting } from "./waiting"
 import { battlers } from "./level"
@@ -471,7 +471,7 @@ export function activatableAbilities(
 // 足りないものは「コアを足した姿」で activatableAbilitiesOf に聞く。コアで Lv も変わるので、足りない理由が支払いでも Lv でも同じ数になる。
 // 合体中の神話ブレイヴが持つ【神技】も含め、操作に渡す instanceId を返す（SAGA_BRAVE.md §6.1）
 export function grandwalkerSkills(board: Board, pid: PlayerId, inst: CardInstance): { effectId: string; cost: number; missing: number; instanceId: string }[] {
-    const normals = normalCoresOn(board.players[pid], inst)
+    const payable = grandwalkerSkillPayableCores(board, pid, inst)
     const usableBySource = new Map<string, ReturnType<typeof activatableAbilitiesOf>>()
     const usableFor = (source: CardInstance, host: CardInstance): ReturnType<typeof activatableAbilitiesOf> => {
         if (host === inst) {
@@ -490,7 +490,7 @@ export function grandwalkerSkills(board: Board, pid: PlayerId, inst: CardInstanc
         const cost = grandwalkerSkillCost(board, pid, inst, printed, e.levels, printedSkillDiscount(e.action))
         if (usableFor(source, inst).some((a) => a.effectId === e.id)) return [{ effectId: e.id, cost, missing: 0, instanceId: source.instanceId }]
         const levelCores = card(inst.cardId).levels.filter((l) => e.levels === null || e.levels.includes(l.level)).map((l) => l.cores)
-        const missing = Math.max(cost - normals, Math.min(...levelCores) - inst.cores)
+        const missing = Math.max(cost - payable, Math.min(...levelCores) - inst.cores)
         if (missing <= 0) return []
         const filled = { ...inst, cores: inst.cores + missing }
         const filledSource = source.instanceId === inst.instanceId ? filled : source

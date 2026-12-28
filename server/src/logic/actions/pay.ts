@@ -1271,7 +1271,7 @@ function judgePay(
 // else がある pay は、コストを払えない・断ったときも else 側を解決できるので、コスト不足で使用不可にしない（BS49-092 等）
 export function unpayablePayReason(state: GameState, owner: PlayerId, action: Extract<EffectAction, { type: "pay" }>, source: CardData, self: CardInstance | null = null, activated = false): string | null {
     if (action.else !== undefined) return null
-    const skipThen = JSON.stringify(action.then).includes('"eventTargetOnly"')
+    const skipThen = JSON.stringify(action.then).includes('"eventTargetOnly"') || JSON.stringify(action.then).includes('"destroyedGroup"')
     const colors = self !== null && source.nexusKind === "grandwalker" ? instColors(self) : source.colors
     return judgePay(state, owner, self, action, colors, source.type, undefined, skipThen, activated).reason
 }
@@ -1360,7 +1360,7 @@ export function skipUnpayablePay(state: GameState, owner: PlayerId, self: CardIn
         return true
     }
     if (action.type !== "pay" || action.confirmed || action.else !== undefined) return false
-    const skipThen = JSON.stringify(action.then).includes('"eventTargetOnly"')
+    const skipThen = JSON.stringify(action.then).includes('"eventTargetOnly"') || JSON.stringify(action.then).includes('"destroyedGroup"')
     const srcColors = self ? instColors(self) : undefined
     const srcType = self ? getCard(self.cardId).type : undefined
     const reason = judgePay(state, owner, self, action, srcColors, srcType, undefined, skipThen).reason
