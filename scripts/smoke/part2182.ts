@@ -281,6 +281,22 @@ console.log("=== BS48-096 最もコストの低い相手を破壊＋青1色創�
     assert(s.players.p1.hand.includes("BS48-096") && gw.cores === 1, "コスト3以下スピリット破壊で青1色創界神コア1個払い手札に戻る")
 }
 
+{
+    // スピリット状態のブレイヴもスピリットとして破壊している。コスト4以上のスピリットでは戻らない
+    const BRAVE3 = "BS12-059" // ショゴルス（ブレイヴ・コスト3）
+    assert(getCard(BRAVE3).type === "brave" && getCard(BRAVE3).cost === 3, "コスト3のブレイヴ")
+    for (const [target, returns] of [[BRAVE3, true], ["BS48-037", false]] as const) {
+        const s = game(`2182-096-${target}`)
+        const gw = putGW(s, "p1", SETO, 2)
+        putSpirit(s, "p2", target, 3)
+        toFlash(s)
+        s.players.p1.hand.push("BS48-096")
+        assert(handleAction(s, "p1", { type: "castMagic", handIndex: 0, timing: "flash" }) === null, "フラッシュ使用")
+        assert(s.players.p2.field.spirits.length === 0, `${getCard(target).name}を破壊`)
+        assert(s.players.p1.hand.includes("BS48-096") === returns && gw.cores === (returns ? 1 : 2), returns ? "スピリット状態のブレイヴ（コスト3）の破壊でも手札に戻る" : "コスト5のスピリットの破壊では戻らない")
+    }
+}
+
 console.log("=== BS48-RV003/RV004 オープン4枚：アルティメットか1コストで創界神 ===")
 for (const [cid, gwId] of [["BS48-RV003", GREEN_GW], ["BS48-RV004", WHITE_GW]] as const) {
     const s = game(`2182-${cid}`)
