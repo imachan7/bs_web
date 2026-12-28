@@ -9,7 +9,7 @@ import { requestCardChoice } from "../targeting"
 import { onDeckInsertAt, onDeckRemoveTop } from "../zones/deckFaceUp"
 import { burstCardIgnoresEffects } from "../keywords/burst"
 import { notifyHandGained } from "../fieldEventTriggers"
-import { handGainDenial } from "../handGate"
+import { handGainCapRemaining, handGainDenial, recordEffectHandGain } from "../handGate"
 
 // revealOpponentBurst の then の中にある colorNotInRevealed の印を、オープンしたカードの色で置き換える／外す。
 // 色は recordScope の記録から読まず、開いたカードから action へ載せ替えて運ぶ（設計の原則3。F13②）
@@ -158,8 +158,9 @@ const peekOwnDeckTopHandler: ActionHandler<"peekOwnDeckTop"> = (ctx, action) => 
         log(state, `${sourceName}：デッキがなく、見るカードがなかった。`)
         return
     }
+    const capRem = handGainCapRemaining(state, { pid: owner, from: "deck", cause: "effect", srcType: ctx.srcType })
     const takeCount = action.takeToHand > 0 && handGainDenial(state, { pid: owner, from: "deck", cause: "effect", srcColors: ctx.srcColors }) === null
-        ? Math.min(action.takeToHand, count)
+        ? Math.min(action.takeToHand, count, capRem ?? Infinity)
         : 0
     const bottom = action.bottom ?? []
     const taken = [
@@ -196,6 +197,7 @@ const peekOwnDeckTopHandler: ActionHandler<"peekOwnDeckTop"> = (ctx, action) => 
         log(state, `${player.name}は${sourceName}でデッキの上${count}枚を見て、${taken.length > 0 ? `${taken.length}枚を手札に加え、` : ""}${bottomOrder.length}枚をデッキの下に置いた。`)
         if (taken.length === 0) return
         player.hand.push(...taken.map((i) => top[i]!))
+        recordEffectHandGain(state, owner, taken.length)
         notifyHandGained(state, owner, taken.length)
     }
     if (!state.interactiveTargets) {

@@ -305,7 +305,7 @@ function targetAllowed(
         return false
     }
     if (op === "destroy" && !pierces(pierce, null) && (hasDestroyImmunity(view, targetPid, target, meta.sourceType, me) || hasTimedEffectDestroyImmunity(view, targetPid, target, me))) return false
-    if (op === "bounce" && hasBounceImmunity(view, targetPid, target, meta.sourceType, bounceTo)) return false
+    if (op === "bounce" && !pierces(pierce, null) && hasBounceImmunity(view, targetPid, target, meta.sourceType, bounceTo)) return false
     if (op === "exhaust" && !pierces(pierce, null) && isExhaustImmuneOnBoard(view, targetPid, target, meta.sourceType)) return false
     return true
 }
@@ -422,41 +422,44 @@ function matchingOpponentTargets(
         case "return":
         case "returnToBurst": {
             const bounceTo = x.to === "deckTop" || x.to === "deckBottom" ? "deck" : "hand"
+            const returnPierce = (x.pierce as Pierce | null | undefined) ?? null
             if (x.target === "opponentBrave") {
                 const hostKinds: ("spirit" | "ultimate")[] = Array.isArray(x.hostKinds) ? (x.hostKinds as ("spirit" | "ultimate")[]) : ["spirit"]
                 return fieldCandidates(theirs, { kinds: hostKinds }).filter(
-                    (host) => bravesOf(theirs, host).length > 0 && targetAllowed(view, me, opp, host, "bounce", scope, meta, bounceTo),
+                    (host) => bravesOf(theirs, host).length > 0 && targetAllowed(view, me, opp, host, "bounce", scope, meta, bounceTo, returnPierce),
                 )
             }
             if (x.nexus === "only") {
-                return pickFrom(theirs.field.nexuses, "bounce", () => true, bounceTo)
+                return pickFrom(theirs.field.nexuses, "bounce", () => true, bounceTo, returnPierce)
             }
             const units = pickFrom(
                 fieldCandidates(theirs, filterOf(x.filter)),
                 "bounce",
                 (s) => matchesFilterSafe(view, me, opp, s, x.filter, meta.sourceInst) && withinBudget(view, opp, s, x.budget, ignoreBraveCost),
                 bounceTo,
+                returnPierce,
             )
             if (x.nexus === "also") {
-                return [...units, ...pickFrom(theirs.field.nexuses, "bounce", () => true, bounceTo)]
+                return [...units, ...pickFrom(theirs.field.nexuses, "bounce", () => true, bounceTo, returnPierce)]
             }
             return units
         }
         case "exhaust":
         case "heavyExhaust": {
             const canExhaust = (t: CardInstance): boolean => (x.type === "heavyExhaust" ? !t.heavyRested : !t.isRested)
+            const exhaustPierce = (x.pierce as Pierce | null | undefined) ?? null
             if (x.nexus === "only" || x.nexusOnly) {
-                return pickFrom(theirs.field.nexuses, "exhaust", canExhaust)
+                return pickFrom(theirs.field.nexuses, "exhaust", canExhaust, "hand", exhaustPierce)
             }
             const units = pickFrom(
                 fieldCandidates(theirs, filterOf(x.filter)),
                 "exhaust",
                 (s) => canExhaust(s) && matchesFilterSafe(view, me, opp, s, x.filter, meta.sourceInst) && withinBudget(view, opp, s, x.budget, ignoreBraveCost),
                 "hand",
-                (x.pierce as Pierce | null | undefined) ?? null,
+                exhaustPierce,
             )
             if (x.nexus === "also") {
-                return [...units, ...pickFrom(theirs.field.nexuses, "exhaust", canExhaust)]
+                return [...units, ...pickFrom(theirs.field.nexuses, "exhaust", canExhaust, "hand", exhaustPierce)]
             }
             return units
         }

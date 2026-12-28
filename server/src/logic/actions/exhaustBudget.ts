@@ -21,7 +21,7 @@ export function exhaustWithinBudget(ctx: ActionCtx, action: ExhaustAction): void
         noneLabel: "疲労させない",
         what: "スピリット",
         weightOf: (s) => (byCost ? getCard(s.cardId).cost : effectiveBp(state, opp, s)),
-        candidates: () => pickEnemyCandidates(state, opp, Infinity, () => true, srcColors, srcType, "exhaust", action.filter), // 疲労状態も選べる（確定規則298行目）。filter はアルティメット限定（PX14-08）等
+        candidates: () => pickEnemyCandidates(state, opp, Infinity, () => true, srcColors, srcType, "exhaust", action.filter, action.pierce), // 疲労状態も選べる（確定規則298行目）。filter はアルティメット限定（PX14-08）等
         prefer: (cands) => cands.filter((s) => !s.isRested), // 非対話は回復状態を先に（疲労済みは予算が余ったときだけ）
         resume: (ids) => ({ ...action, choosing: true as const, chosenIds: ids }),
     })
@@ -33,7 +33,7 @@ export function exhaustWithinBudget(ctx: ActionCtx, action: ExhaustAction): void
     for (const id of chosen) {
         const s = [...state.players[opp].field.spirits, ...state.players[opp].field.ultimates].find((x) => x.instanceId === id)!
         const wasRested = s.isRested
-        exhaustSpirit(state, opp, s, exhaustCauseOf(ctx, "targeted"))
+        exhaustSpirit(state, opp, s, exhaustCauseOf(ctx, "targeted", action.pierce !== undefined ? { pierce: action.pierce } : undefined))
         log(state, wasRested ? `${sourceName}：${getCard(s.cardId).name}はすでに疲労している。` : `${sourceName}：${getCard(s.cardId).name}は疲労した。`)
     }
     recordTargets(state, chosen)

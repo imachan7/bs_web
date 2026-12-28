@@ -36,7 +36,8 @@ import { finishSummonEffect } from "./burst"
 import { opponentOf } from "../../../../shared/rules/targetCandidates"
 import type { CardType, MoveKourinOriginFromOriginAction } from "../../type"
 import { isMoveKourinOriginAdd, runMoveKourinOriginAdd } from "./kourinAdd"
-import { canPayKourinOriginSummon, collectSummonTriggerItems, finishSummonSequence, hasTrashKourinReturnTrigger, returnTrashOnNameSummoned, summonFreeFromKourinOrigin } from "../summon"
+import { canPayKourinOriginSummon, collectSummonTriggerItems, finishSummonSequence, summonFreeFromKourinOrigin } from "../summon"
+import { hasTrashKourinReturnTrigger, returnTrashOnNameSummoned } from "../trashOnNameSummoned"
 import { isEffectPayPaid } from "../../../../shared/rules/effectPay"
 import { summonDenial } from "../summonGate"
 import { resolveAskedBraveCombineChoice } from "../braveCombineChoice"
@@ -49,6 +50,7 @@ import { destroySpirit, grantedFamilies } from "../removal"
 import { wouldDeplete } from "../soulCore"
 import { moveSoulCoreWithTrigger } from "../soulCorePlaced"
 import { refreshLevelAsOverrides } from "../state/continuous"
+import { clearCardSwapTimedEffects } from "../state/timedCardSwap"
 import { requestChoice } from "../targeting"
 import { fireTrigger, hasGrantedTrigger } from "../triggers"
 import { currentRecordScope, recordMoved } from "../record"
@@ -840,6 +842,7 @@ function stackKourin(
     mine.push({ cardId: kourinCardId })
     kourins[pid] = mine
     clearOldCardFields(target)
+    clearCardSwapTimedEffects(state, target.instanceId)
     log(state, `${player.name}は${getCard(oldCardId).name}に${getCard(kourinCardId).name}を《煌臨》した。`)
     const kourinFrom: "hand" | "tegamoto" | "trash" | "other" =
         mode.from === "hand" || mode.from === "tegamoto" || mode.from === "trash" ? mode.from : "other"

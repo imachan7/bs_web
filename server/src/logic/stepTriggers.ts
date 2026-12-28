@@ -274,7 +274,7 @@ export function fireStepTriggers(
     const restartsAtStart = state.gameRestartCount ?? 0
     resolveInOrder(state, firing, {
         // 集めたあとに場を離れた発生源は発火させない（先に解決した効果で破壊されうる）。ゲームが再開されたら残りはすべて飛ばす
-        skip: (e) => (state.gameRestartCount ?? 0) !== restartsAtStart ? true : e.kind === "atEndStep" ? (e.selfInstanceId !== undefined && !isStillOnField(state, e.pid, e.selfInstanceId)) : e.kind === "trashReturn" || e.kind === "trashSummon" ? !state.players[e.pid].trashCards.includes(e.cardId) : e.kind === "tegamotoStepSummon" ? !state.players[e.pid].tegamoto.includes(e.cardId) : e.kind === "handDrawBonus" || e.kind === "opponentAttackStartMagic" || e.kind === "kourinStepStart" || e.kind === "handKourinEndStep" || e.kind === "mainStepStartFreeMagic" ? !state.players[e.pid].hand.includes(e.cardId) : (!isVirtualSource(e.inst) && (!isStillOnField(state, e.pid, e.inst.instanceId) || !levelStillMet(state, { instanceId: e.inst.instanceId, effectId: e.effect.id }))),
+        skip: (e) => (state.gameRestartCount ?? 0) !== restartsAtStart ? true : e.kind === "atEndStep" ? (e.selfInstanceId !== undefined && !isStillOnField(state, e.pid, e.selfInstanceId)) : e.kind === "trashReturn" ? !(state.players[e.pid].trashCards.some((id) => (e.matchByName ? getCard(id).name === getCard(e.cardId).name : id === e.cardId)) || (e.includeFieldMagics === true && state.players[e.pid].field.magics.some((m) => (e.matchByName ? getCard(m.cardId).name === getCard(e.cardId).name : m.cardId === e.cardId)))) : e.kind === "trashSummon" ? !state.players[e.pid].trashCards.includes(e.cardId) : e.kind === "tegamotoStepSummon" ? !state.players[e.pid].tegamoto.includes(e.cardId) : e.kind === "handDrawBonus" || e.kind === "opponentAttackStartMagic" || e.kind === "kourinStepStart" || e.kind === "handKourinEndStep" || e.kind === "mainStepStartFreeMagic" ? !state.players[e.pid].hand.includes(e.cardId) : (!isVirtualSource(e.inst) && (!isStillOnField(state, e.pid, e.inst.instanceId) || !levelStillMet(state, { instanceId: e.inst.instanceId, effectId: e.effect.id }))),
         resolve: (e) => withWaitingEvent(state, undefined, () => {
             if (e.kind === "trashReturn") {
                 resolveTrashReturn(state, e)
@@ -386,7 +386,7 @@ export function fireStepTriggers(
 // atEndStep＝このターンのエンドステップに解決する記録（BS01-124。発生源が場を離れていても解決する）
 type StepFiring =
     | { kind: "field"; pid: PlayerId; inst: CardInstance; self: CardInstance; effect: Extract<EffectDef, { kind: "step" }> }
-    | { kind: "trashReturn"; pid: PlayerId; cardId: string; step: "start" | "end" | "attack"; onceEffectId?: string; matchByName?: true; optional?: true; then?: EffectAction; cost?: EffectAction }
+    | { kind: "trashReturn"; pid: PlayerId; cardId: string; step: "start" | "end" | "attack"; onceEffectId?: string; matchByName?: true; includeFieldMagics?: true; optional?: true; then?: EffectAction; cost?: EffectAction }
     | { kind: "trashSummon"; pid: PlayerId; cardId: string }
     | { kind: "tegamotoStepSummon"; pid: PlayerId; cardId: string; step: "start" | "attack" | "end" }
     | { kind: "handDrawBonus"; pid: PlayerId; cardId: string }
@@ -458,33 +458,43 @@ function collectKourinStepStarts(state: GameState, step: Phase): StepFiring[] {
 function collectTrashReturns(state: GameState, step: "start" | "end" | "attack"): TrashReturn[] {
     const out: TrashReturn[] = []
     for (const pid of [state.turnPlayer, opponentOf(state.turnPlayer)] as PlayerId[]) {
-        const trash = state.players[pid].trashCards
+        const player = state.players[pid]
+        const trash = player.trashCards
         const counts = new Map<string, number>()
         const nameSeen = new Set<string>()
-        for (let i = trash.length - 1; i >= 0; i--) {
-            const cardId = trash[i]
-            if (cardId === undefined || !isTrashReturnAtStep(cardId, step, pid === state.turnPlayer) || trashCardEffectsDisabled(state, cardId, pid)) continue
+        const consider = (cardId: string, fromFieldMagic: boolean): void => {
+            if (!isTrashReturnAtStep(cardId, step, pid === state.turnPlayer)) return
+            if (!fromFieldMagic && trashCardEffectsDisabled(state, cardId, pid)) return
             const card = getCard(cardId)
             const eff = card.effects.find((x) => x.kind === "trashReturnAtStep" && x.step === step)
-            if (eff?.kind !== "trashReturnAtStep") continue
-            if (eff.condition !== undefined && !trashReturnConditionMet(state, pid, eff.condition)) continue
+            if (eff?.kind !== "trashReturnAtStep") return
+            if (fromFieldMagic && eff.includeFieldMagics !== true) return
+            if (eff.condition !== undefined && !trashReturnConditionMet(state, pid, eff.condition)) return
             const extra = {
                 ...(eff.optional ? { optional: true as const } : {}),
                 ...(eff.then !== undefined ? { then: eff.then } : {}),
                 ...(eff.cost !== undefined ? { cost: eff.cost } : {}),
+                ...(eff.includeFieldMagics ? { includeFieldMagics: true as const } : {}),
             }
             if (eff.oncePerTurnByName === true) {
-                if (isOnceNameUsed(state, pid, cardId, eff.id)) continue
-                if (nameSeen.has(card.name)) continue
+                if (isOnceNameUsed(state, pid, cardId, eff.id)) return
+                if (nameSeen.has(card.name)) return
                 nameSeen.add(card.name)
                 out.push({ kind: "trashReturn", pid, cardId, step, onceEffectId: eff.id, matchByName: true, ...extra })
-                continue
+                return
             }
             const max = eff.maxCount ?? Infinity
             const n = counts.get(cardId) ?? 0
-            if (n >= max) continue
+            if (n >= max) return
             counts.set(cardId, n + 1)
             out.push({ kind: "trashReturn", pid, cardId, step, ...extra })
+        }
+        for (let i = trash.length - 1; i >= 0; i--) {
+            const cardId = trash[i]
+            if (cardId !== undefined) consider(cardId, false)
+        }
+        for (const m of player.field.magics) {
+            consider(m.cardId, true)
         }
     }
     return out
@@ -510,6 +520,7 @@ function trashReturnAction(e: TrashReturn): EffectAction {
                 cardId: e.cardId,
                 ...(e.onceEffectId !== undefined ? { onceEffectId: e.onceEffectId } : {}),
                 ...(e.matchByName ? { matchByName: true as const } : {}),
+                ...(e.includeFieldMagics ? { includeFieldMagics: true as const } : {}),
             },
         }
     }
@@ -518,6 +529,7 @@ function trashReturnAction(e: TrashReturn): EffectAction {
         cardId: e.cardId,
         ...(e.onceEffectId !== undefined ? { onceEffectId: e.onceEffectId } : {}),
         ...(e.matchByName ? { matchByName: true as const } : {}),
+        ...(e.includeFieldMagics ? { includeFieldMagics: true as const } : {}),
         ...(e.optional ? { ask: true as const } : {}),
     }
 }

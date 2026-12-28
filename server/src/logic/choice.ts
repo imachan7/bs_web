@@ -146,7 +146,10 @@ function applyCostPayDecline(state: GameState, pending: PendingChoice): void {
     if (decline.restoreUTriggerHitter && state.battle) {
         state.battle.uTriggerHitters = [...new Set([...(state.battle.uTriggerHitters ?? []), decline.restoreUTriggerHitter])]
     }
-    if (decline.drawnSeedEffectId) delete state.effectDrawnByUse?.drawnByEffect[decline.drawnSeedEffectId]
+    if (decline.drawnSeedEffectId) {
+        delete state.effectDrawnByUse?.drawnByEffect[decline.drawnSeedEffectId]
+        delete state.effectHandGainedByUse?.gainedByEffect[decline.drawnSeedEffectId]
+    }
     const ret = decline.magicReturn
     if (ret) {
         // 使用中に置いてあった分を取り除く（beginMagicUse が付け替えた派生効果の枠も戻す）

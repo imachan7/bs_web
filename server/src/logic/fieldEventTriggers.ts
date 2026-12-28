@@ -6,6 +6,7 @@ import { instKind, battlers, effectSourceTypeMatches, timedContentsOn } from "..
 import { noteCoverage } from "../../../shared/coverage"
 import { unknownCondition } from "../../../shared/unknownCondition"
 import { noSummonTriggerByCost } from "../../../shared/rules/constraints"
+import { matchesOwnHeavyArmorColor } from "../../../shared/rules/armor"
 import { checkSummonEffectLifeToll } from "./lifeToll"
 import { lifeReducedHandItems, opponentKourinEffectResolvedHandItems, ownNexusDeployedHandItems } from "./handFreeSummon"
 import { anyChangeResolvedHandItems } from "./changeFreeSummon"
@@ -349,7 +350,7 @@ export function fireFieldEventTriggers(
         summonedBy?: string | undefined
         // event: "ownSpiritDestroyed" 限定：消滅（維持コア割れ）で、その原因が相手の効果だったか（byOpponentVanishOnly の判定に使う。26RBS02-079）
         vanishedByOpponent?: boolean
-        // event: "ownSpiritDestroyed" 限定：相手の効果で手札・デッキに戻るときの発火か（alsoOnReturnByOpponent 指定のエントリだけが拾う。BS41-074-1・RV003-3）
+        // event: "ownSpiritDestroyed" 限定：相手の効果で手札・手元・デッキに戻る／除外されるときの発火か（alsoOnReturnByOpponent 指定のエントリだけが拾う。BS41-074-1・RV003-3・BS51-020 Q8051）
         returnedByOpponent?: boolean
         // 同上：戻しの出来事 ID（同時に2体以上戻っても1回だけ発揮するための groupOnce 鍵に使う）
         returnEvent?: string
@@ -688,6 +689,10 @@ export function fireFieldEventTriggers(
             if (effect.blockerMaxBp !== undefined) {
                 const blocker = targetInstanceId === undefined ? undefined : findSpiritAny(state, targetInstanceId)
                 if (!blocker || effectiveBp(state, blocker.pid, blocker.inst) > effect.blockerMaxBp) continue
+            }
+            if (effect.blockerMatchesOwnHeavyArmor) {
+                const blocker = targetInstanceId === undefined ? undefined : findSpiritAny(state, targetInstanceId)
+                if (selfOverride === undefined || !blocker || !matchesOwnHeavyArmorColor(state, selfOverride.inst, instColors(blocker.inst))) continue
             }
             if (effect.subjectMinBp !== undefined && (selfOverride === undefined || effectiveBp(state, selfOverride.pid, selfOverride.inst) < effect.subjectMinBp)) continue
             if (effect.subjectRefreshed && (selfOverride === undefined || selfOverride.inst.isRested)) continue
