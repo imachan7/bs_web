@@ -1,0 +1,241 @@
+[
+  {
+    "cardId": "BS48-075",
+    "name": "破壊龍槍トリシューラ",
+    "type": "brave",
+    "colors": [
+      "purple"
+    ],
+    "cost": 5,
+    "reduction": [
+      "purple",
+      "purple",
+      "god"
+    ],
+    "family": [
+      "神話",
+      "神装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "合体条件：コスト4以上\n【スピリット合体中】『このスピリットのアタック時』\nこのターンの間、このスピリットの色とシンボルを無色として扱い、コア2個以下の相手のスピリット/アルティメット1体を破壊する。\n合体条件：インディーダ＆創界神ネクサス\n【ネクサス合体中】【神域】『お互いのアタックステップ』\n系統：「死竜」/「創界神」を持つ自分のスピリット/創界神ネクサスが、相手のスピリット/アルティメットを消滅/破壊したとき、そのスピリット/アルティメットの効果は発揮されない。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 4000
+      }
+    ],
+    "braveConditionText": "コスト4以上",
+    "nexusBraveConditionText": "インディーダ＆創界神ネクサス",
+    "braveKind": "saga",
+    "braveCondition": {
+      "minCost": 4
+    },
+    "effects": [
+      {
+        "id": "BS48-075-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "whileCombined": true,
+        "hostKinds": [
+          "spirit"
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "timedEffect",
+              "duration": "turn",
+              "target": "self",
+              "content": [
+                {
+                  "type": "colorless"
+                }
+              ]
+            },
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "maxCores": 2,
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS48-075-e2",
+        "kind": "globalConstraint",
+        "levels": null,
+        "whileCombined": true,
+        "hostKinds": [
+          "grandwalker"
+        ],
+        "ability": "domain",
+        "phase": "attack",
+        "turn": "both",
+        "constraint": {
+          "type": "destroyedByOwnEffectSuppressed",
+          "by": "effectOrBattle",
+          "includeVanish": true,
+          "source": {
+            "kinds": [
+              "spirit",
+              "grandwalker"
+            ],
+            "family": [
+              "死竜",
+              "創界神"
+            ]
+          },
+          "targetKinds": [
+            "spirit",
+            "ultimate"
+          ]
+        }
+      }
+    ],
+    "nexusBraveCondition": {
+      "side": "own",
+      "family": "インディーダ"
+    }
+  },
+  {
+    "cardId": "BS48-084",
+    "name": "神魔剣ゴッドブレイド",
+    "type": "brave",
+    "colors": [
+      "blue"
+    ],
+    "cost": 5,
+    "reduction": [
+      "blue",
+      "blue",
+      "ultimate",
+      "ultimate"
+    ],
+    "family": [
+      "神話",
+      "霊装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "合体している間、このブレイヴをコスト0にする。\n合体条件：コスト4以上のアルティメット\n【アルティメット合体中】『このアルティメットのアタック時』\n相手がバーストを発動するとき、相手は3コスト支払わなければ発動できない。\n合体条件：創界神ネクサス\n【ネクサス合体中】【神技：1】\nフラッシュ『お互いのアタックステップ』\n〔このネクサスのコア1個をボイドに置く〕コスト3以下の相手のスピリット/アルティメット1体を破壊する。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 4000
+      }
+    ],
+    "braveConditionText": "コスト4以上のアルティメット",
+    "nexusBraveConditionText": "創界神ネクサス",
+    "braveKind": "saga",
+    "effects": [
+      {
+        "id": "BS48-084-e1",
+        "kind": "globalConstraint",
+        "levels": null,
+        "whileCombined": true,
+        "hostKinds": [
+          "ultimate",
+          "grandwalker"
+        ],
+        "ability": null,
+        "constraint": {
+          "type": "braveCostAs",
+          "value": 0,
+          "selfOnly": true
+        }
+      },
+      {
+        "id": "BS48-084-e2",
+        "kind": "globalConstraint",
+        "levels": null,
+        "whileCombined": true,
+        "hostKinds": [
+          "ultimate"
+        ],
+        "whileSelfAttacking": true,
+        "constraint": {
+          "type": "opponentActivationUseCost",
+          "on": [
+            "burst"
+          ],
+          "amount": 3
+        }
+      },
+      {
+        "id": "BS48-084-e3",
+        "kind": "activated",
+        "levels": null,
+        "whileCombined": true,
+        "hostKinds": [
+          "grandwalker"
+        ],
+        "ability": "skill",
+        "timing": "flash",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "grandwalkerCores",
+            "count": 1
+          },
+          "then": {
+            "type": "destroy",
+            "count": 1,
+            "filter": {
+              "cost": {
+                "max": 3
+              },
+              "kinds": [
+                "spirit",
+                "ultimate"
+              ]
+            }
+          }
+        }
+      }
+    ],
+    "braveCondition": {
+      "kind": "ultimate",
+      "minCost": 4
+    },
+    "nexusBraveCondition": {
+      "side": "own"
+    }
+  }
+]
