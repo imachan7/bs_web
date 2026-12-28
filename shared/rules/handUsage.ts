@@ -69,7 +69,7 @@ import {
     zoneSpiritEffectsDisabled,
 } from "../rules"
 import { canBattleSwapSummon } from "../summon"
-import { flashSummonCostAs, flashSummonFixedCost, isFlashFreeSummon } from "./flashSummon"
+import { flashSummonCostAs, flashSummonFixedCost, flashSummonOwnCost, isFlashFreeSummon } from "./flashSummon"
 import { setBurstDenial } from "./setBurst"
 import { summonCostAllOptions } from "./summonCostAll"
 
@@ -181,7 +181,7 @@ export function handUseDenialKey(zone: "hand" | "tegamoto" | "tegamotoFaceDown" 
 // （BSC29-021。Q26205：《神速封印》も含む。【ソウル神速】【烈神速】は召喚コストを払わない方式なので、選んでも変わらない）。
 // 方式そのものがコストを決めているとき（【雷神速】のコスト4）は重ねない
 export function modeTakesOptionalCost(board: Board, pid: PlayerId, cardData: CardData, mode: SummonMode): boolean {
-    return mode.kind === "soku" || (mode.kind === "flashSummon" && flashSummonCostAs(board, pid, cardData) === undefined && flashSummonFixedCost(board, pid, cardData.cardId) === undefined && !isFlashFreeSummon(board, pid, cardData.cardId))
+    return mode.kind === "soku" || (mode.kind === "flashSummon" && flashSummonCostAs(board, pid, cardData) === undefined && flashSummonFixedCost(board, pid, cardData.cardId) === undefined && flashSummonOwnCost(board, pid, cardData.cardId) === undefined && !isFlashFreeSummon(board, pid, cardData.cardId))
 }
 
 // どの使い方もできないカードを押したときに出す理由（最初の1つ）。コア不足は画面の別の表示が受け持つ

@@ -161,11 +161,29 @@ export type EffectDef =
           condition?: FlashSummonCondition // 書いたものをすべて満たすときだけ召喚できる。ownTrashAllColor＝自分のトラッシュのカードすべてがその色（0枚は成立。ownTrashOnlyColor と同じ空虚な真）／ownAllHaveTeam＝自分のスピリット/ネクサスすべてがそのチーム
           costAs?: number // フラッシュ召喚時の総コスト置換（①総コスト決定の値。軽減は効く。【雷神速】Q6287）
           fixedCost?: number // フラッシュ召喚時の固定コスト支払い（軽減は効かない。余分コスト summonSurcharge は別に加算。BS45-058）
+          ownCost?: undefined
           skipOracle?: true // この効果で召喚したとき《神託》は発揮されない（BS45-058）
           payment: "normal" // 支払い元制限なし（フィールドからも払える。【雷神速】Q6287）
           then?: EffectAction
           oncePerTurn?: true
           onceScope?: "name" // 「自身は同じカード名のこの効果をターンに1回しか使えない」。この許可で召喚した時に枠を消費する（GameEngine.summon）
+      }
+    | {
+          id: string
+          kind: "flashSummonFromHand"
+          from?: "hand" | "tegamoto"
+          keyword?: Keyword
+          levels: null
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
+          condition?: FlashSummonCondition
+          costAs?: undefined
+          fixedCost?: undefined
+          ownCost: { total: number; reduction: Color[] } // 効果独自の総コストと軽減シンボルで支払う（手札のカードのコスト・軽減変更効果は受けない。【武力介入】Q1236）
+          skipOracle?: true
+          payment: "normal"
+          then?: EffectAction
+          oncePerTurn?: true
+          onceScope?: "name"
       }
     | {
           id: string

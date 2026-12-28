@@ -164,6 +164,7 @@ export function matchesLeftFieldHandCard(
     )
     if (!effect) return null
     if (!effect.zones.includes(zone)) return null
+    if (effect.oncePerTurnByName && isFreeSummonByNameUsed(state, pid, cardId)) return null
     if (cause.kind === "destroyed") {
         if (effect.cause.destroyed === "opponent" && !cause.byOpponentEffect) return null
         if (effect.cause.destroyed === "opponentEffect" && !cause.byOpponentEffectOnly) return null
@@ -186,27 +187,43 @@ export function matchesLeftFieldHandCard(
 export function returnByOpponentHandItems(state: GameState, pid: PlayerId, returned: CardInstance, event: string, to: string): FieldEventExtraItem[] {
     const items: FieldEventExtraItem[] = []
     const seen: Record<string, number> = {}
-    for (const cardId of state.players[pid].hand) {
-        const effect = matchesLeftFieldHandCard(state, pid, cardId, returned, { kind: "returnedByOpponent", to })
-        if (!effect) continue
-        noteCoverage(effect, "freeSummonFromHand")
-        const nth = (seen[cardId] = (seen[cardId] ?? 0) + 1)
-        const returnOneOpt = effect.returnOneLeavingOwnToHand
-        const thenPart =
-            returnOneOpt !== undefined
-                ? { then: { type: "returnOneLeavingByHandSummonInternal" as const, filter: returnOneOpt.filter, sourceName: getCard(cardId).name, sourceCardId: cardId } }
-                : effect.then !== undefined
-                  ? { then: effect.then }
-                  : {}
-        items.push({
-            groupOnce: `handFreeSummon:${event}:${pid}:${cardId}:${nth}`,
-            key: `handFreeSummonOnReturn:${pid}:${cardId}`,
-            label: effectPayLabel(cardId, "hand", effect.pay),
-            action: { type: "resolveHandFreeSummon", pid, cardId, pay: effect.pay, summonedBy: cardId, ...thenPart },
-            selfInstanceId: null,
-            actorPid: pid,
-        })
+    const scan = (zone: "hand" | "trash" | "tegamoto", cards: readonly string[]): void => {
+        for (const cardId of cards) {
+            const effect = matchesLeftFieldHandCard(state, pid, cardId, returned, { kind: "returnedByOpponent", to }, zone)
+            if (!effect) continue
+            noteCoverage(effect, "freeSummonFromHand")
+            const seenKey = `${zone}:${cardId}`
+            const nth = (seen[seenKey] = (seen[seenKey] ?? 0) + 1)
+            const returnOneOpt = effect.returnOneLeavingOwnToHand
+            const thenPart =
+                returnOneOpt !== undefined
+                    ? { then: { type: "returnOneLeavingByHandSummonInternal" as const, filter: returnOneOpt.filter, sourceName: getCard(cardId).name, sourceCardId: cardId } }
+                    : effect.then !== undefined
+                      ? { then: effect.then }
+                      : {}
+            items.push({
+                groupOnce: `handFreeSummon:${event}:${pid}:${zone}:${cardId}:${nth}`,
+                key: `handFreeSummonOnReturn:${pid}:${zone}:${cardId}`,
+                label: effectPayLabel(cardId, zone, effect.pay),
+                action: {
+                    type: "resolveHandFreeSummon",
+                    pid,
+                    cardId,
+                    pay: effect.pay,
+                    ...(zone !== "hand" ? { zone } : {}),
+                    ...(effect.oncePerTurnByName ? { oncePerTurnByName: true as const } : {}),
+                    summonedBy: cardId,
+                    ...thenPart,
+                },
+                selfInstanceId: null,
+                actorPid: pid,
+            })
+        }
     }
+    const player = state.players[pid]
+    scan("hand", player.hand)
+    scan("trash", player.trashCards)
+    scan("tegamoto", player.tegamoto)
     return items
 }
 

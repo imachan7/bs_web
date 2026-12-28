@@ -16,7 +16,7 @@ import { deckCountOf, type Board } from "./board"
 import { card } from "./cardDb"
 import { entryActive } from "./rules/effectStop"
 import { hostsForWhileCombined } from "./rules/imajin"
-import { flashSummonCostAs, flashSummonFixedCost, hasShinsokuNamedEffect, isFlashFreeSummon } from "./rules/flashSummon"
+import { flashSummonCostAs, flashSummonFixedCost, flashSummonOwnCost, hasShinsokuNamedEffect, isFlashFreeSummon } from "./rules/flashSummon"
 import { checkAuraCondition } from "./rules/bp"
 import { matchesPick } from "./rules/cardPick"
 import { resolveSelfCostAs } from "./rules/selfCostAs"
@@ -1608,6 +1608,9 @@ export function effectiveCost(
     if (flashFixedCost !== undefined) {
         return flashFixedCost + summonSurcharge(board, pid, cardData, false, [], suppCtx)
     }
+    // flashSummonFromHand ownCost（【武力介入】Q1235〜Q1239）：総コスト・軽減シンボルは効果独自の値で計算し、
+    // 手札のカードのコスト・軽減変更効果は受けない（Q1236）。カードのコストを見る条件（BS08-062 等）は本来のコストで見る（Q1239）
+    const flashOwnCost = fromHand && !isMagicUse && !effectSummon && (origin === undefined || origin === "tegamoto") ? flashSummonOwnCost(board, pid, cardData.cardId, flashZone) : undefined
     const flashCostAs = fromHand && !isMagicUse && (origin === undefined || origin === "tegamoto") ? flashSummonCostAs(board, pid, cardData, flashZone) : undefined
     const replaceOverride = costReplaceOverride(board, pid, cardData, fromHand, setOrigin)
     const baseCost = Math.max(0, (costOverride ?? flashCostAs ?? selfSetCost(board, pid, cardData, viaSoryo, { effectSummon, fromOrigin: origin === "tegamotoFaceDown" ? "other" : origin ?? (fromHand ? "hand" : "other") }) ?? replaceOverride?.cost ?? costSetOverride(board, pid, cardData, fromHand, setOrigin) ?? cardData.cost) + handCostDelta(board, pid, cardData, fromHand && origin === undefined))
@@ -1615,7 +1618,7 @@ export function effectiveCost(
     const zone = zoneOrigin === "tegamotoFaceDown" ? "other" : zoneOrigin ?? (fromHand ? "hand" : "other")
     const millSpec = millDeckCount > 0 ? selfMillDeckSpec(board, pid, cardData, viaSoryo, zone) : null
     const millAdjust = millSpec ? millDeckCount * millSpec.per : 0
-    const totalCost = Math.max(0, baseCost + costModTotal(board, pid, cardData, true, zone, isMagicUse, effectSummon) + ownFamilySpiritCostAdjust(board, pid, cardData, viaSoryo) + millAdjust)
+    const totalCost = flashOwnCost !== undefined ? flashOwnCost.total : Math.max(0, baseCost + costModTotal(board, pid, cardData, true, zone, isMagicUse, effectSummon) + ownFamilySpiritCostAdjust(board, pid, cardData, viaSoryo) + millAdjust)
     let base: number
     {
         // handReductionVoidForPid（BS19-078「相手の手札にある〜」）：該当カードの軽減シンボルすべてを
@@ -1645,9 +1648,11 @@ export function effectiveCost(
         // 対象（2026-12-09 ユーザー確認）。どちらも手札のカードだけに効くので fromHand のときだけ。
         // handReductionVoid は excludeSymbols にある色だけを残す（白/青は残る）。両方掛かれば両方落とす
         const voidKept = fromHand ? handReductionVoidFor(board, cardData, pid, suppCtx) : null
-        const reductionColors = (handVoid ? [] : [...baseReduction, ...grantedReduction.extra]).filter(
-            (s) => voidKept === null || voidKept.includes(s),
-        )
+        const reductionColors = flashOwnCost !== undefined
+            ? flashOwnCost.reduction
+            : (handVoid ? [] : [...baseReduction, ...grantedReduction.extra]).filter(
+                  (s) => voidKept === null || voidKept.includes(s),
+              )
         const reductionBlocked =
             (isMagicUse && hasMagicRestriction(board, pid, "noReductionOpponent")) ||
             // 器AZ：発生源の持ち主の相手は、ネクサス配置時に軽減シンボルによる軽減ができない（BS13-069）
@@ -1667,8 +1672,8 @@ export function effectiveCost(
             // BS10-092／BS10-X05：フィールドのシンボルに加え、自分のトラッシュにあるカードのシンボルでも
             // 軽減できる（ループの外で1回だけ判定し、色ごとには呼ばない）
             const withTrash = hasTrashSymbolReduction(board, pid, cardData, viaSoryo)
-            const fullReduction = forceFullReduction || selfSummonCostNotes(board, pid, cardData, "fullReduction", viaSoryo).length > 0
-            const alsoEntries = fromHand ? reductionAlsoColors(board, pid, cardData) : []
+            const fullReduction = flashOwnCost === undefined && (forceFullReduction || selfSummonCostNotes(board, pid, cardData, "fullReduction", viaSoryo).length > 0)
+            const alsoEntries = flashOwnCost === undefined && fromHand ? reductionAlsoColors(board, pid, cardData) : []
             const alsoColors: (Color | "ultimate")[] = alsoEntries.map((e) => e.color)
             // 極・神の枠はそのシンボルと、シンボルを足す効果だけで埋まる（トラッシュ・《継召》は色のシンボルだけ）
             const fromHandExact = fromHand && origin === undefined
@@ -1699,17 +1704,17 @@ export function effectiveCost(
                 reduction += maxReductionMatch(reductionColors, alsoFor, units)
             }
             // 相手のリザーブのコア1個につき、色を問わず軽減シンボル1つを満たせる（満たしていない分が上限）
-            if (!fullReduction && selfSummonCostNotes(board, pid, cardData, "perOppReserveCore", viaSoryo).length > 0) {
+            if (flashOwnCost === undefined && !fullReduction && selfSummonCostNotes(board, pid, cardData, "perOppReserveCore", viaSoryo).length > 0) {
                 reduction += Math.min(reductionColors.length - reduction, board.players[pid === "p1" ? "p2" : "p1"].reserve)
             }
         }
-base = Math.max(totalCost - reduction, 0)
+        base = Math.max(totalCost - reduction, 0)
     }
     // SD02-013 転召の祭壇Lv1-2：相手フィールドの発生源が、条件を満たすスピリットカードの召喚に
     // 追加コストを課す（「1コスト余分に支払わなければならない」）。軽減の後に足す
     return Math.max(
         base +
-            costModTotal(board, pid, cardData, false, zone, isMagicUse, effectSummon, suppCtx) +
+            (flashOwnCost !== undefined ? 0 : costModTotal(board, pid, cardData, false, zone, isMagicUse, effectSummon, suppCtx)) +
             (isMagicUse ? costModSurcharge(board, pid, cardData, true, effectSummon, suppCtx) : summonSurcharge(board, pid, cardData, effectSummon, effectSourceColors ?? [], suppCtx)) +
             opponentMagicCostIncrease(board, pid, cardData, isMagicUse),
         0,
@@ -1741,7 +1746,7 @@ export function isOriginalSummonCost(
     const millDeckCount = opts?.millDeckCount ?? 0
     if (costOverride !== undefined || millDeckCount > 0) return false
     const flashZone = origin === "tegamoto" ? "tegamoto" : "hand"
-    if (fromHand && (origin === undefined || origin === "tegamoto") && (isFlashFreeSummon(board, pid, cardData.cardId, flashZone) || flashSummonFixedCost(board, pid, cardData.cardId, flashZone) !== undefined)) return false
+    if (fromHand && (origin === undefined || origin === "tegamoto") && (isFlashFreeSummon(board, pid, cardData.cardId, flashZone) || flashSummonFixedCost(board, pid, cardData.cardId, flashZone) !== undefined || flashSummonOwnCost(board, pid, cardData.cardId, flashZone) !== undefined)) return false
     const setOrigin = origin
     const flashCostAs = fromHand && (origin === undefined || origin === "tegamoto") ? flashSummonCostAs(board, pid, cardData, flashZone) : undefined
     if (flashCostAs !== undefined || selfSetCost(board, pid, cardData, viaSoryo, { effectSummon, fromOrigin: origin === "tegamotoFaceDown" ? "other" : origin ?? (fromHand ? "hand" : "other") }) !== undefined || costReplaceOverride(board, pid, cardData, fromHand, setOrigin) !== undefined || costSetOverride(board, pid, cardData, fromHand, setOrigin) !== undefined) return false
