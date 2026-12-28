@@ -1,0 +1,154 @@
+[
+  {
+    "cardId": "SD48-013",
+    "name": "グランドロー",
+    "type": "magic",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "god"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "【バースト：相手の『このスピリット/アルティメットの召喚時』発揮後】\nBP12000以下の相手のスピリット/アルティメット1体を破壊する。\nその後コストを支払うことで、このカードのメイン効果を発揮する。\nメイン：\n自分はデッキから2枚ドローする。\nさらに、自分の創界神ネクサスのコア2個をボイドに置くことで、自分はデッキから1枚ドローする。",
+    "effects": [
+      {
+        "id": "SD48-013-e1",
+        "kind": "burst",
+        "event": "opponentSummonEffectResolved",
+        "summonSourceTypes": [
+          "spirit",
+          "ultimate"
+        ],
+        "thenPay": "main",
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ],
+            "maxBp": 12000
+          }
+        }
+      },
+      {
+        "id": "SD48-013-e2",
+        "kind": "magic",
+        "timing": "main",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "draw",
+              "count": 2
+            },
+            {
+              "type": "pay",
+              "confirmAtResolve": true,
+              "cost": {
+                "type": "takeGrandwalkerCores",
+                "pick": {
+                  "side": "own"
+                },
+                "to": "void",
+                "count": 2,
+                "share": "spread"
+              },
+              "then": {
+                "type": "draw",
+                "count": 1
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD48-014",
+    "name": "イグニートフレイム",
+    "type": "magic",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red",
+      "god"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "フラッシュ：\nBP8000以下の相手のスピリット1体を破壊する。\n自分の赤の創界神ネクサスのコア1個をボイドに置くことで、かわりに、BP15000以下の相手のスピリット/アルティメット1体を破壊する。",
+    "effects": [
+      {
+        "id": "SD48-014-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "chooseActionMode",
+          "viableOnly": true,
+          "modes": [
+            {
+              "label": "BP8000以下の相手のスピリット1体を破壊する",
+              "actions": [
+                {
+                  "type": "destroy",
+                  "count": 1,
+                  "filter": {
+                    "kinds": [
+                      "spirit"
+                    ],
+                    "maxBp": 8000
+                  }
+                }
+              ]
+            },
+            {
+              "label": "赤の創界神コア1個をボイドに置き、BP15000以下の相手のスピリット/アルティメット1体を破壊する",
+              "actions": [
+                {
+                  "type": "pay",
+                  "cost": {
+                    "type": "takeGrandwalkerCores",
+                    "pick": {
+                      "side": "own",
+                      "color": "red"
+                    },
+                    "to": "void",
+                    "count": 1,
+                    "share": "spread"
+                  },
+                  "then": {
+                    "type": "destroy",
+                    "count": 1,
+                    "filter": {
+                      "kinds": [
+                        "spirit",
+                        "ultimate"
+                      ],
+                      "maxBp": 15000
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  }
+]
