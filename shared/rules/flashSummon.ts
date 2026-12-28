@@ -1,10 +1,12 @@
 // フラッシュタイミングでの手札召喚（【神速】／【ソウル神速】／flashSummonFromHand）の共通判定。
 // サーバー（RuleValidator・GameEngine）とクライアント（hand・play・paying・payStages・payInput）が同じ式を使う
-import type { CardData, Color, Keyword, PaySource, PlayerId } from "../../server/src/type"
+import type { CardData, CardInstance, Color, Keyword, PaySource, PlayerId } from "../../server/src/type"
 import type { Board } from "../board"
 import { card } from "../cardDb"
 import { sokuPayableInstanceIds } from "./activation"
 import { ownHandKeyword, zoneSpiritEffectsDisabled } from "./constraints"
+import { normalCoresOn } from "./coreGate"
+import { matchingGrandwalkers } from "./grandwalker"
 import { activeFlashSummonFromHand, hasHandKeywordGrant } from "./keywordState"
 
 export type FlashHandSummonKind = "soku" | "soulSoku" | "flashEffect"
@@ -113,7 +115,7 @@ export function flashSummonCostAs(
 ): number | undefined {
     if (!board.isFlashTiming) return undefined
     const entry = activeFlashSummonFromHand(board, pid, cardData.cardId, zone)
-    return entry !== undefined && entry.payment !== "free" ? entry.costAs : undefined
+    return entry !== undefined && "costAs" in entry ? entry.costAs : undefined
 }
 
 // フラッシュ召喚（flashSummonFromHand）による固定コスト支払い（軽減不可。BS45-058）。フラッシュ中のみ有効
@@ -125,7 +127,7 @@ export function flashSummonFixedCost(
 ): number | undefined {
     if (!board.isFlashTiming) return undefined
     const entry = activeFlashSummonFromHand(board, pid, cardId, zone)
-    return entry !== undefined && entry.payment === "normal" ? entry.fixedCost : undefined
+    return entry !== undefined && "fixedCost" in entry ? entry.fixedCost : undefined
 }
 
 // フラッシュ召喚（flashSummonFromHand）による独自コスト＋軽減支払い（【武力介入】Q1235〜Q1239）。フラッシュ中のみ有効
@@ -137,7 +139,25 @@ export function flashSummonOwnCost(
 ): { total: number; reduction: Color[] } | undefined {
     if (!board.isFlashTiming) return undefined
     const entry = activeFlashSummonFromHand(board, pid, cardId, zone)
-    return entry !== undefined && entry.payment === "normal" ? entry.ownCost : undefined
+    return entry !== undefined && "ownCost" in entry ? entry.ownCost : undefined
+}
+
+// W49-5（BS49-025）：flashSummonFromHand の「かわりに創界神ネクサスからNコストをボイドに支払って召喚」に使える創界神ネクサス一覧
+export function flashSummonGrandwalkerPaySources(
+    board: Board,
+    pid: PlayerId,
+    cardId: string,
+    zone: "hand" | "tegamoto" | "tegamotoFaceDown" = "hand",
+): { effectId: string; count: number; to: "void"; sources: CardInstance[] } | null {
+    if (!board.isFlashTiming) return null
+    const entry = activeFlashSummonFromHand(board, pid, cardId, zone)
+    if (entry === undefined || !("orGrandwalkerCost" in entry)) return null
+    const { pick, count, to } = entry.orGrandwalkerCost
+    // ボイド送りなので[ソウルコア]は数えない（Q22727）。コストの支払いのため grandwalkerCoreFloorByOpponent は止めない
+    const sources = matchingGrandwalkers(board, pid, pick)
+        .filter((m) => normalCoresOn(board.players[m.pid], m.inst) >= count)
+        .map((m) => m.inst)
+    return { effectId: entry.id, count, to, sources }
 }
 
 // フラッシュ召喚（flashSummonFromHand）で使われているキーワード（【武力介入】等）。フラッシュ中のみ有効

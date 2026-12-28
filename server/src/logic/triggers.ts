@@ -546,7 +546,13 @@ export function fireTrigger(
                     `${getCard(entry.src.cardId).name}の効果を発動しますか？`,
                     actOf(effect.action),
                     selfInstance,
-                    effect.oncePerTurn === true ? { instanceId: onceTarget.instanceId, effectId: effect.id } : undefined,
+                    effect.oncePerTurn === true || effect.oncePerGameByName === true
+                        ? {
+                              instanceId: onceTarget.instanceId,
+                              effectId: effect.id,
+                              ...(effect.oncePerGameByName === true ? { oncePerGameName: { pid: owner, name: getCard(entry.src.cardId).name } } : {}),
+                          }
+                        : undefined,
                     // 発生源のカードはエントリの持ち主（合体中のブレイヴならブレイヴ。self はホストのまま。#1099）
                     { targetInstanceId: effect.eventTarget === "ignore" ? undefined : targetInstanceId, sourceCardId: entry.src.cardId, sourceInstanceId: entry.src.instanceId, ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}), ...(soulCoreAtLeave === true ? { soulCoreAtLeave: true as const } : {}) },
                 )

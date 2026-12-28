@@ -798,10 +798,11 @@ export interface PendingChoice {
         colorless?: true
     }
     revertTriggered?: {
-        // 「〜できる」の確認を断ったとき、triggered / fieldEvent の「ターンに1回」の消費を巻き戻す対象
+        // 「〜できる」の確認を断ったとき、triggered / fieldEvent の「ターンに1回」や「ゲームに1回：同名」の消費を巻き戻す対象
         // （revertActivated の誘発版。2026-09-16）
         instanceId: string
         effectId: string
+        oncePerGameName?: { pid: PlayerId; name: string }
     }
     revertActivated?: {
         // 起動能力（kind:"activated"）から出た選択を**やめた**ときに、「ターンに1回」の消費を
