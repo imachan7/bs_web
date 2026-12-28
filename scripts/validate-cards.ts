@@ -2442,11 +2442,19 @@ function checkGrandwalker(id: string, c: Extract<CardData, { nexusKind: "grandwa
     const per = heading.match(/神託は(ターン|ステップ)に1回/)?.[1]
     if (c.oracle.limit?.per !== (per === undefined ? undefined : per === "ターン" ? "turn" : "step")) add(id, `《神託》の回数の制限と oracle.limit が違う（${JSON.stringify(c.oracle.limit)}）`)
     const printed = new Set([...effect.matchAll(/【神技:(\d+(?:\/\d+)*)】/g)].flatMap((m) => m[1]!.split("/").map(Number)))
+    const printedTenshin = new Set([...effect.matchAll(/【転神:(\d+(?:\/\d+)*)】/g)].flatMap((m) => m[1]!.split("/").map(Number)))
     for (const e of c.effects as GrandwalkerEffectDef[]) {
-        const counts = [...JSON.stringify(e).matchAll(/"type":"grandwalkerCores","count":(\d+)/g)].map((m) => Number(m[1]))
+        const json = JSON.stringify(e)
+        const counts = [...json.matchAll(/"type":"grandwalkerCores","count":(\d+)/g)].map((m) => Number(m[1]))
+        const isTenshinEntry = json.includes('"type":"tenshin"') || ("keyword" in e && e.keyword === "tenshin")
         if (e.ability === undefined) add(id, `${e.id} に ability が無い`)
-        if ((e.ability === "skill") !== (counts.length > 0 || e.kind === "soulDriveAltPay")) add(id, `${e.id} の ability は ${String(e.ability)} だが、grandwalkerCores の支払いは${counts.length}個`)
-        for (const n of counts) if (!printed.has(n)) add(id, `${e.id} はコア${n}個を払うが、効果文に【神技：${n}】が無い`)
+        if (isTenshinEntry) {
+            if (e.ability !== null) add(id, `${e.id} は【転神】なので ability は null にする（現在: ${String(e.ability)}）`)
+            for (const n of counts) if (!printedTenshin.has(n)) add(id, `${e.id} はコア${n}個を払うが、効果文に【転神：${n}】が無い`)
+        } else {
+            if ((e.ability === "skill") !== (counts.length > 0 || e.kind === "soulDriveAltPay")) add(id, `${e.id} の ability は ${String(e.ability)} だが、grandwalkerCores の支払いは${counts.length}個`)
+            for (const n of counts) if (!printed.has(n)) add(id, `${e.id} はコア${n}個を払うが、効果文に【神技：${n}】が無い`)
+        }
         if (e.ability === "domain" && !effect.includes("【神域】")) add(id, `${e.id} は ability:"domain" だが、効果文に【神域】が無い`)
     }
 }
@@ -3058,7 +3066,7 @@ const INTERNAL_ACTIONS = (() => {
 
 // 器の PR とカード移行の PR を分けるため（REFACTOR_PLAN §2.2）、器だけ入った時点ではまだ未使用になる。移行の PR で必ず消す
 const SYMBOLLESS_VERIFIED = new Set<string>(["PB13-05", "P17-06"])
-const AWAITING_MIGRATION = new Set<string>([])
+const AWAITING_MIGRATION = new Set<string>(["tenshin"])
 // standard 版（26系カード）から持ち込んだエンジンの語彙で、旧カードからは呼ばれないもの。
 // 一覧はここに手写しせず、型宣言（server/src/types/standardAction.ts の StandardOnlyAction）から読む（#1463）
 const STANDARD_ACTIONS = (() => {

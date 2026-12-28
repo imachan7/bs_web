@@ -23,17 +23,28 @@ export function revertActivatedUse(state: GameState, inst: CardInstance, effectI
     revertOncePerBattleUsed(state, inst, effectId)
     if (inst.triggeredUsedAttackStep) delete inst.triggeredUsedAttackStep[effectId]
     const effect = getCard(inst.cardId).effects.find((e) => e.kind === "activated" && e.id === effectId)
-    if (effect?.kind === "activated" && effect.oncePerGameByKeyword !== undefined) {
+    if (effect?.kind === "activated" && (effect.oncePerGameByKeyword !== undefined || effect.oncePerGameByName === true)) {
         const ownerPid: PlayerId | undefined = (["p1", "p2"] as const).find((p) => {
             const f = state.players[p].field
             return [...f.spirits, ...f.ultimates, ...nexusInstances(state.players[p]), ...f.combinedBraves].some((x) => x.instanceId === inst.instanceId)
         })
         if (ownerPid !== undefined) {
-            const used = state.players[ownerPid].usedOncePerGameKeywords
-            if (used) {
-                const next = used.filter((k) => k !== effect.oncePerGameByKeyword)
-                if (next.length === 0) delete state.players[ownerPid].usedOncePerGameKeywords
-                else state.players[ownerPid].usedOncePerGameKeywords = next
+            if (effect.oncePerGameByKeyword !== undefined) {
+                const used = state.players[ownerPid].usedOncePerGameKeywords
+                if (used) {
+                    const next = used.filter((k) => k !== effect.oncePerGameByKeyword)
+                    if (next.length === 0) delete state.players[ownerPid].usedOncePerGameKeywords
+                    else state.players[ownerPid].usedOncePerGameKeywords = next
+                }
+            }
+            if (effect.oncePerGameByName === true) {
+                const used = state.players[ownerPid].usedOncePerGameNames
+                if (used) {
+                    const name = getCard(inst.cardId).name
+                    const next = used.filter((n) => n !== name)
+                    if (next.length === 0) delete state.players[ownerPid].usedOncePerGameNames
+                    else state.players[ownerPid].usedOncePerGameNames = next
+                }
             }
         }
     }
@@ -287,6 +298,12 @@ export function executeActivatedEffect(
     if (effect.oncePerAttackStep === true) {
         ;(inst.triggeredUsedAttackStep ??= {})[effect.id] = state.attackStepSeq ?? 0
     }
+    // ゲーム中に1回しか使えない（プレイヤー・カード名ごと。【転神】等）
+    if (effect.oncePerGameByName === true) {
+        const list = player.usedOncePerGameNames ?? (player.usedOncePerGameNames = [])
+        const name = getCard(inst.cardId).name
+        if (!list.includes(name)) list.push(name)
+    }
     // ゲーム中に1回しか使えないキーワード能力（プレイヤーごと。【EXドライブ】Q18059・Q18060）
     if (effect.oncePerGameByKeyword !== undefined) {
         const list = player.usedOncePerGameKeywords ?? (player.usedOncePerGameKeywords = [])
@@ -341,7 +358,7 @@ export function executeActivatedEffect(
     }
     // 効果の途中で出る確認を断っても使用済みのまま。戻すのは、先頭のコストで「発動しますか？」と聞く形だけ
     const confirmsFirst = effect.action.type === "pay" && effect.action.confirmAtResolve === true
-    const hasOnceRevert = Boolean(effect.oncePerTurn || effect.oncePerBattle || effect.oncePerAttackStep || effect.oncePerGameByKeyword !== undefined)
+    const hasOnceRevert = Boolean(effect.oncePerTurn || effect.oncePerBattle || effect.oncePerAttackStep || effect.oncePerGameByKeyword !== undefined || effect.oncePerGameByName === true)
     if (effect.oncePerTurn && cancelable && state.effectFizzled) {
         revertActivatedUse(state, inst, effectId)
     } else if (hasOnceRevert && state.pendingChoice && (cancelable || (state.pendingChoice.effectCostPay && state.pendingChoice.optional === true) || (confirmsFirst && state.pendingChoice.confirm === true && state.pendingChoice.optional === true))) {

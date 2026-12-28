@@ -36,6 +36,7 @@ export interface BoardPlayer {
     trashCards: string[]
     maxAttackSymbolsThisTurn?: number // attackOncePerTurnTotalBySymbolCount が読む
     minAttackCostThisTurn?: number // このターンにアタックしたスピリットのコストの最小（attackOncePerTurnTotalByCost が読む）
+    usedOncePerGameNames?: string[] // ゲーム中に1回の効果（oncePerGameByName）を使ったカード名
     excludedCards: string[] // 除外ゾーン（ゲーム外）。トラッシュとは別管理で、原則どのゾーンにも戻れない
     // 手札。**相手の手札は隠匿情報なので GameView では null になる**（PlayerView.hand と同じ形）。
     // 共有層でこれを読む関数は「自分の手札についてだけ答える」ものに限り、null は

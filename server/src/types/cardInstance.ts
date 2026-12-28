@@ -264,6 +264,9 @@ export interface CardInstance {
     // **合体しているブレイヴへの参照**（ホスト側に載る。docs/design/BRAVE.md §2.3）。実体は field.combinedBraves にあり、
     // ここは instanceId で指すだけ。通常のブレイヴは slot:"single" の1本。異魔神ブレイヴ（1枚がスピリット2体に合体）は
     // **実体1つ・参照2本**になるので、入れ子（host.braves）にせず参照方式にしてある（§11.2）
+    tenshin?: { bp: number; until: "turn" | "battle"; noRefresh?: true }
+    // 【転神】中の創界神ネクサスに載る印（docs/design/SAGA_BRAVE.md §3）。field.grandwalkers に置いたまま、
+    // 戦う処理（shared/rules/tenshin.ts）だけから読む。ターンの終わり・バトルの終わり（until:"battle"）・離脱で消す
 }
 
 // kind は「何を待っているか」。destroy・vanish（維持コア割れ）はトラッシュ、return は to の場所へ移る。

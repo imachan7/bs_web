@@ -3,6 +3,7 @@
 import { borrowedFlashAttackEntry } from "../../../shared/rules/activation"
 import { instEffectsSuppressed } from "../../../shared/rules/level"
 import { nexusInstances, nexusKindRules } from "../../../shared/rules/grandwalker"
+import { combatants, findCombatant } from "../../../shared/rules/tenshin"
 
 import { } from "../../../shared/rules/endStepLock"
 import { attackStepUnavailable } from "../../../shared/rules/attackStepGate"
@@ -1274,6 +1275,10 @@ export function validateActivateAbility(
     if (effect.oncePerAttackStep === true && inst.triggeredUsedAttackStep?.[effect.id] === (state.attackStepSeq ?? 0)) {
         return "この効果はアタックステップに1回しか使えません"
     }
+    // ゲーム中に1回しか使えない（プレイヤー・カード名ごと。【転神】等）
+    if (effect.oncePerGameByName === true && state.players[pid].usedOncePerGameNames?.includes(getCard(inst.cardId).name)) {
+        return "この効果はゲーム中に1回しか使えません"
+    }
     // ゲーム中に1回しか使えないキーワード能力（プレイヤーごと。【EXドライブ】Q18059・Q18060）
     if (effect.oncePerGameByKeyword !== undefined && state.players[pid].usedOncePerGameKeywords?.includes(effect.oncePerGameByKeyword)) {
         return "この効果はゲーム中に1回しか使えません"
@@ -1380,7 +1385,7 @@ export function validateAttack(
     if (state.phase !== "attack") return "アタックステップではありません"
     if (state.turn === 1) return "先攻1ターン目はアタックできません"
     if (state.battle) return "バトルの解決中です"
-    const inst = findBattler(state.players[pid], instanceId)
+    const inst = findCombatant(state.players[pid], instanceId)
     if (!inst) return "対象のスピリットが見つかりません"
     if (!allowRested && inst.isRested) return "疲労しているためアタックできません"
     if (cantActByTimed(state, inst)) return "このターンの間、このスピリットはアタックできません"
@@ -1526,7 +1531,7 @@ export function validateBlock(
         return "フラッシュタイミング中はブロックを宣言できません"
     }
     if (state.battle.blockerInstanceId) return "すでにブロックしています"
-    const inst = findBattler(state.players[pid], instanceId)
+    const inst = findCombatant(state.players[pid], instanceId)
     if (!inst) return "対象のスピリットが見つかりません"
     // 複数体ブロック（blockRequiresCount）：必要数がそろうまで宣言を貯めるので同じ個体を二度は選べない
     if ((state.battle.pendingBlockerIds ?? []).includes(instanceId)) {
@@ -1540,7 +1545,7 @@ export function validateBlock(
     if (instCostCantAct(state, inst)) {
         return "コストが低いためブロックできません"
     }
-    const costAttacker = state.battle ? findBattler(state.players[opponentOf(pid)], state.battle.attackerInstanceId) : undefined
+    const costAttacker = state.battle ? findCombatant(state.players[opponentOf(pid)], state.battle.attackerInstanceId) : undefined
     let timedReserveToll = 0
     let fieldCoreToll = 0
     for (const c of costAttacker ? timedContentsOn(state, costAttacker) : []) {
@@ -1638,7 +1643,7 @@ export function validateBlock(
     }
 
     const attackerPid = opponentOf(pid)
-    const attacker = findBattler(
+    const attacker = findCombatant(
         state.players[attackerPid],
         state.battle.attackerInstanceId,
     )
@@ -1657,26 +1662,26 @@ export function validateBlock(
     // 【連刃】はスピリット/アルティメットを混ぜて2体でブロックできる（BS31-X01 の文言）
     // Lv合計の形（BSC23-014-3）はスピリットとアルティメットを混ぜてよい
     const minLevelSum = blockMinLevelSum(state, attackerPid, attacker)
-    if (minLevelSum === undefined && !renjinActive(state) && declared.some((id) => { const d = findBattler(state.players[pid], id) ?? findBattler(state.players[attackerPid], id); return d !== undefined && isUltimate(d) !== isUltimate(inst) })) {
+    if (minLevelSum === undefined && !renjinActive(state) && declared.some((id) => { const d = findCombatant(state.players[pid], id) ?? findCombatant(state.players[attackerPid], id); return d !== undefined && isUltimate(d) !== isUltimate(inst) })) {
         return "スピリットとアルティメットを混ぜてブロックすることはできません"
     }
     if (minLevelSum !== undefined) {
         // そろえられるLv合計（宣言済み＋ブロックできる個体）が届かないならブロックそのものができない
-        const reachable = battlers(state.players[pid]).filter(
+        const reachable = combatants(state.players[pid]).filter(
             (sp) => sp.instanceId === instanceId || declared.includes(sp.instanceId) || canBlock(state, pid, sp, attackerPid, attacker) === null,
         ).reduce((n, sp) => n + currentLevel(sp).level, 0)
         if (reachable < minLevelSum) {
             return `ブロックするにはLv合計${String(minLevelSum)}以上のスピリット/アルティメットが必要です`
         }
     } else if (required > 1) {
-        const available = battlers(state.players[pid]).filter(
+        const available = combatants(state.players[pid]).filter(
             (sp) =>
                 isUltimate(sp) === isUltimate(inst) &&
                 (sp.instanceId === instanceId ||
                 declared.includes(sp.instanceId) ||
                 canBlock(state, pid, sp, attackerPid, attacker) === null),
         ).length
-        const forcedDeclared = declared.filter((id) => !battlers(state.players[pid]).some((sp) => sp.instanceId === id)).length
+        const forcedDeclared = declared.filter((id) => !combatants(state.players[pid]).some((sp) => sp.instanceId === id)).length
         if (available + forcedDeclared < required) {
             return `ブロックするにはスピリット${String(required)}体が必要です`
         }
@@ -1781,7 +1786,7 @@ function hasLegalBlocker(
         if (validateBlock(state, pid, s.instanceId, undefined, undefined, true) !== null) return false
         // コストの支払いは任意なので、支払いが要るブロックは強制できない
         if (state.battle) {
-            const atk = findBattler(state.players[opponentOf(pid)], state.battle.attackerInstanceId)
+            const atk = findCombatant(state.players[opponentOf(pid)], state.battle.attackerInstanceId)
             if (blockPayCost(state, opponentOf(pid), atk) > 0 || blockReserveToTrashCount(state, opponentOf(pid), atk) > 0 || blockFieldCoreTollCount(state, atk) > 0 || blockExhaustSpiritRequired(state, opponentOf(pid), atk) || blockHeavyExhaustRequired(state, atk) || blockSpiritCoreRequired(state, opponentOf(pid), atk) || blockSpiritCoreMoveRequired(state, atk)) return false
         }
         if (forcedBy && blockForceResisted(state, pid, s, forcedBy)) return false
@@ -1813,7 +1818,7 @@ function blockForceResisted(
 // hasBlocker だと cantBlock 等でブロックできない個体を数えて防御側が詰むので hasLegalBlocker で見る（part65 §C）
 function blockDuty(state: GameState, pid: PlayerId): { kind: "clash" | "effect"; includeUltimate?: true } | null {
     if (!state.battle) return null
-    const attacker = findBattler(state.players[state.turnPlayer], state.battle.attackerInstanceId)
+    const attacker = findCombatant(state.players[state.turnPlayer], state.battle.attackerInstanceId)
     if (!attacker) return null
     if (
         spiritHasKeyword(state, state.turnPlayer, attacker, "clash") &&
@@ -1834,7 +1839,7 @@ export function renjinActive(state: GameState): boolean {
     const renjin = state.battle?.renjin
     if (!renjin) return false
     if (renjin.levels === undefined) return true
-    const attacker = findBattler(state.players[state.turnPlayer], renjin.sourceInstanceId)
+    const attacker = findCombatant(state.players[state.turnPlayer], renjin.sourceInstanceId)
     return attacker !== undefined && renjin.levels.includes(currentLevel(attacker).level)
 }
 
@@ -1845,7 +1850,7 @@ export function renjinObligation(state: GameState, pid: PlayerId): { legal: Card
     const renjin = state.battle?.renjin
     if (!renjin || !state.battle || state.battle.blockerInstanceId !== null || !renjinActive(state)) return null
     const legal = battlers(state.players[pid]).filter((s) => validateBlock(state, pid, s.instanceId, undefined, undefined, true) === null)
-    const attacker = findBattler(state.players[opponentOf(pid)], state.battle.attackerInstanceId)
+    const attacker = findCombatant(state.players[opponentOf(pid)], state.battle.attackerInstanceId)
     const tollFree =
         blockPayCost(state, opponentOf(pid), attacker) === 0 &&
         blockReserveToTrashCount(state, opponentOf(pid), attacker) === 0 &&
@@ -1889,7 +1894,7 @@ export function blockerDesignateCandidates(
     excludeIds: string[] = [],
 ): CardInstance[] {
     if (!state.battle) return []
-    const attacker = findBattler(state.players[attackerPid], state.battle.attackerInstanceId)
+    const attacker = findCombatant(state.players[attackerPid], state.battle.attackerInstanceId)
     return battlers(state.players[defenderPid]).filter(
         (s) =>
             !excludeIds.includes(s.instanceId) &&

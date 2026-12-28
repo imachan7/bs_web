@@ -343,6 +343,7 @@ type EffectDefBase =
           id: string
           kind: "activated"
           keyword?: Keyword // 【増幅】等のキーワード能力を持つことを示すラベル（triggered と同型。spiritHasLabeledKeyword が判定）
+          oncePerGameByName?: true // 「この効果はゲーム中に1回しか使えない」（プレイヤー・カード名ごと。usedOncePerGameNames を使う。【転神】等）
           oncePerGameByKeyword?: Keyword // 「この効果はゲーム中に1回しか使えない」のキーワード単位・プレイヤーごとの回数制限（【EXドライブ】Q18059・Q18060）
           oncePerBattle?: true // 〔バトル1回〕。同バトルで発動済みなら拒否（使用済み記録は activatedUsedTurn と別のバトル単位で持ち、clearBattle で消える）
           whileCombined?: WhileCombined

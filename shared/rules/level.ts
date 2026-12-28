@@ -1000,9 +1000,9 @@ export function hostsOf(player: BoardPlayer, brave: CardInstance): CardInstance[
     )
 }
 
-// 個体を持つ側。スピリット・アルティメットのどちらにも無ければ "p2"（従来の直書き `spirits.includes(x) ? "p1" : "p2"` と同じ既定）
+// 個体を持つ側。スピリット・アルティメット・創界神ネクサスのどれにも無ければ "p2"（従来の直書き `spirits.includes(x) ? "p1" : "p2"` と同じ既定）
 export function battlerOwnerOf(board: Board, inst: CardInstance): PlayerId {
-    return battlers(board.players.p1).includes(inst) ? "p1" : "p2"
+    return battlers(board.players.p1).includes(inst) || board.players.p1.field.grandwalkers.includes(inst) ? "p1" : "p2"
 }
 
 // 合体状態のブレイヴのレベル。**合体スピリット上のコア数**（＝ホストのコア数）を
@@ -1025,8 +1025,8 @@ export function braveLevelOf(host: CardInstance, brave: CardInstance): number {
 // 合体しているブレイヴが足す「合体時BP+」の合計。**ホストのコア数で合体状態のレベルが変わる**ため、
 // braveComposite（レベルに依らない値のキャッシュ）には入れず、ここで都度引く
 export function braveBpBonus(board: Board, player: BoardPlayer, host: CardInstance, excludeBraveIds?: readonly string[]): number {
-    // 創界神ネクサスには BP+ を足さない（Q1204）
-    if (player.field.grandwalkers.includes(host)) return 0
+    // 創界神ネクサスには BP+ を足さない（Q1204）。【転神】中だけは足す（Q1179）
+    if (player.field.grandwalkers.includes(host) && host.tenshin === undefined) return 0
     // BS14-090勇壮なる船上都市：両陣営の合体スピリットすべての「合体時BP+」を0にする
     if (braveBpBonusZeroFor(board, battlerOwnerOf(board, host))) return 0
     let total = 0

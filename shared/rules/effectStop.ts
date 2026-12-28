@@ -204,17 +204,19 @@ export function combinedGateOk(
     if (wc === undefined) return true
     if (effect.hostKinds !== undefined && card(inst.cardId).type === "brave") {
         const p = board.players[pid]
-        const kindOf = (h: CardInstance): BraveHostKind =>
-            p.field.grandwalkers.some((g) => g.instanceId === h.instanceId)
-                ? "grandwalker"
-                : p.field.ultimates.some((u) => u.instanceId === h.instanceId)
-                  ? "ultimate"
-                  : "spirit"
+        // 【転神】中の創界神ネクサスは spirit と grandwalker の両方に当たる（Q1179・Q1205）。ultimate には当たらない（Q1189）
+        const hostMatches = (h: CardInstance): boolean => {
+            if (p.field.grandwalkers.some((g) => g.instanceId === h.instanceId)) {
+                return effect.hostKinds!.includes("grandwalker") || (h.tenshin !== undefined && effect.hostKinds!.includes("spirit"))
+            }
+            const k: BraveHostKind = p.field.ultimates.some((u) => u.instanceId === h.instanceId) ? "ultimate" : "spirit"
+            return effect.hostKinds!.includes(k)
+        }
         if (host !== undefined && host.instanceId !== inst.instanceId) {
-            if (!effect.hostKinds.includes(kindOf(host))) return false
+            if (!hostMatches(host)) return false
         } else {
             const hosts = hostsOf(p, inst)
-            if (hosts.length > 0 && !hosts.some((h) => effect.hostKinds!.includes(kindOf(h)))) return false
+            if (hosts.length > 0 && !hosts.some(hostMatches)) return false
         }
     }
     if (wc === "left" || wc === "right") {
