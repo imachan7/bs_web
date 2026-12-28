@@ -1299,11 +1299,19 @@ export function canPayResolveShared(
         }
         case "return": {
             if (action.to === "tegamoto") {
-                return (
-                    self !== null &&
-                    battlers(board.players[owner]).some((s) => s.instanceId === self.instanceId) &&
-                    bounceDenial(board, owner, self, "tegamoto", true, ctx?.effectSource) === null
-                )
+                if (action.target === "self") {
+                    return (
+                        self !== null &&
+                        battlers(board.players[owner]).some((s) => s.instanceId === self.instanceId) &&
+                        bounceDenial(board, owner, self, "tegamoto", true, ctx?.effectSource) === null
+                    )
+                }
+                if (action.side === "own") {
+                    const filter = (action.filter ?? {}) as unknown as ResolvedTargetFilter
+                    const need = action.upTo === true ? 1 : action.count
+                    return ownSideBounceCandidates(board, owner, self?.instanceId, filter, "tegamoto", ctx).length >= need
+                }
+                return false
             }
             if (action.to !== "hand") {
                 if ((action.to === "deckBottom" || action.to === "deckTop") && action.target === "self") {

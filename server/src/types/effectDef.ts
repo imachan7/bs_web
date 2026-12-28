@@ -5,12 +5,14 @@ import type {
 } from "../type"
 import type { EffectDefTrigger } from "./effectDefTrigger"
 import type { EffectDefContinuous } from "./effectDefContinuous"
+import type { EffectDefMagic } from "./effectDefMagic"
 import type { EffectDefSymbol } from "./effectDefSymbol"
 import type { EffectDefCost } from "./effectDefCost"
 import type { SoulCoreZoneCond } from "./soulCoreCond"
 import type { KourinOnto, KourinOntoGrant, KourinSoulPrinted, KourinTargetCostAs } from "./kourin"
 export type { EffectDefCost } from "./effectDefCost"
 export type { EffectDefContinuous } from "./effectDefContinuous"
+export type { EffectDefMagic } from "./effectDefMagic"
 export type { EffectDefSymbol } from "./effectDefSymbol"
 export type { EffectDefTrigger } from "./effectDefTrigger"
 
@@ -49,6 +51,7 @@ export type FlashSummonCondition = {
 export type EffectDef =
     | EffectDefTrigger
     | EffectDefContinuous
+    | EffectDefMagic
     | EffectDefSymbol
     | EffectDefCost
     | {
