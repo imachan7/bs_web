@@ -55,10 +55,10 @@ function costModSurcharge(board: Board, usingPid: PlayerId, cardData: CardData, 
     return costModSum(board, usingPid, cardData, false, true, "hand", isMagicUse, effectSummon, suppCtx)
 }
 
-// 【アクセル】使用時の余分コスト（asSurcharge:true＋alsoAccel:true。F48-14・BS48-094。Q25631：プレイヤー対象なので手札耐性を貫通）
-function accelSurcharge(board: Board, usingPid: PlayerId, cardData: CardData, zone: AccelZone): number {
+// 【アクセル】使用時の costMod 合計（alsoAccel:true。surchargeOnly:true は余分コスト＝BS48-094・Q25631、false は通常加算＝SD53-010/015・Q21672/Q26649）
+function accelSurcharge(board: Board, usingPid: PlayerId, cardData: CardData, zone: AccelZone, beforeReduction = false, surchargeOnly = true): number {
     const costZone = zone === "hand" || zone === "tegamoto" || zone === "trash" ? zone : "other"
-    return costModSum(board, usingPid, cardData, false, true, costZone, false, false, undefined, true)
+    return costModSum(board, usingPid, cardData, beforeReduction, surchargeOnly, costZone, false, false, undefined, true)
 }
 
 function countCostModCounter(board: Board, pid: PlayerId, counter: EffectCounter): number {
@@ -94,6 +94,7 @@ function costModSum(
     const useType: CardType = isMagicUse ? "magic" : cardData.type
     const matchesType = (types: readonly CardType[]): boolean =>
         types.includes(useType) || (!surchargeOnly && types.includes("magic") && isMagicCard(cardData, "hand", board, usingPid))
+    const uniqueSeen = new Set<string>()
     const evalAdditive = (pid: PlayerId, effect: Extract<EffectDef, { kind: "costMod"; mode?: undefined }>, source: CardInstance | null): number => {
         if ((effect.asSurcharge === true) !== surchargeOnly) return 0
         if (isAccelUse && effect.alsoAccel !== true) return 0
@@ -133,6 +134,11 @@ function costModSum(
         if (effect.condition && !costModAddConditionMet(board, pid, effect.condition, source)) return 0
         // beforeReduction が今回集計したい枝と一致するものだけを合計する（省略時=false は従来どおり後で足す枝）
         if ((effect.beforeReduction === true) !== beforeReduction) return 0
+        if (effect.uniqueByName === true && source !== null) {
+            const key = `${pid}|${card(source.cardId).name}|${effect.id}`
+            if (uniqueSeen.has(key)) return 0
+            uniqueSeen.add(key)
+        }
         const amt =
             effect.amountCounter === undefined
                 ? effect.amount
@@ -1776,15 +1782,16 @@ export function handAbilityEffectiveCost(
         pay = replaced.cost
         reduction = replaced.reduction
     }
-    pay = Math.max(0, pay + accelCostModTotal(board, pid, cardData, zone, keyword))
-    if (reduction.length === 0) return Math.max(0, pay) + surcharge
-    if (hasHandAbilityFullReduction(board, pid, cardData, zone, keyword, accelCostModMatches)) return Math.max(0, pay - reduction.length) + surcharge
+    const accelAfterMod = keyword === "accel" ? accelSurcharge(board, pid, cardData, zone, false, false) : 0
+    pay = Math.max(0, pay + accelCostModTotal(board, pid, cardData, zone, keyword) + (keyword === "accel" ? accelSurcharge(board, pid, cardData, zone, true, false) : 0))
+    if (reduction.length === 0) return Math.max(0, pay + accelAfterMod) + surcharge
+    if (hasHandAbilityFullReduction(board, pid, cardData, zone, keyword, accelCostModMatches)) return Math.max(0, Math.max(0, pay - reduction.length) + accelAfterMod) + surcharge
     const forSummon: boolean | "change" = keyword === "change" ? "change" : true
     const symFx = keyword === "change" ? activeSummoningSymbolEffects(board, pid, cardData, zone === "hand", "change") : null
     const ex = symFx && symFx.excludeIds.size > 0 ? symFx.excludeIds : undefined
     const units: SymbolMark[][] = [...flexibleSymbolUnits(board.players[pid], forSummon, cardData, ex), ...(symFx?.extraUnits ?? []), ...(symFx ? summonedColorUnitsFrom(symFx.bonuses, cardData) : [])]
     for (const color of new Set(reduction)) for (let i = countSymbols(board.players[pid], [color], forSummon, true, cardData, ex) + (symFx ? symFx.bonuses.reduce((n, e) => (e.color === color ? n + e.n : n), 0) : 0); i > 0; i--) units.push([color])
-    return Math.max(0, pay - maxReductionMatch(reduction, () => [], units)) + surcharge
+    return Math.max(0, Math.max(0, pay - maxReductionMatch(reduction, () => [], units)) + accelAfterMod) + surcharge
 }
 
 // 召喚する時点のカードのコスト（軽減シンボルを当てる前の総コスト。effectiveCost の totalCost と同じ段）。

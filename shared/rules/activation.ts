@@ -30,7 +30,7 @@ import { uTriggerDestroyBpBonusOn, activeConstraints, activeConstraintsWithSourc
 import { cardFamilies, cardHasFamily, hasContinuousKeywordGrant, matchesFamilyFilter, spiritHasKeyword } from "./keywordState"
 import type { Pierce } from "./pierce"
 import { combinePierce } from "./resistance"
-import { fieldCandidates, matchesTarget } from "./targetFilter"
+import { cardNameContains, fieldCandidates, matchesTarget } from "./targetFilter"
 import { destroyBonusSourceColorOk } from "./targetCandidates"
 import { instanceSymbolCount } from "./symbols"
 import { boardResistanceAgainst, type EffectAttempt } from "./resistance"
@@ -592,6 +592,7 @@ export function activatedActionResolvable(board: Board, pid: PlayerId, source: C
                 if (e.kind !== "destroyBpThresholdBonus" || (e.metric ?? "bp") !== "bp" || !entryActive(board, pid, s, e, lv)) continue
                 if (e.phaseTurn !== undefined && (board.phase !== e.phaseTurn.phase || (e.phaseTurn.turn === "own" && board.turnPlayer !== pid) || (e.phaseTurn.turn === "opponent" && board.turnPlayer === pid))) continue
                 if (e.cardName !== undefined && srcName !== e.cardName) continue
+                if (e.nameContains !== undefined && !cardNameContains(source, e.nameContains)) continue
                 if (e.sourceFamily !== undefined && !matchesFamilyFilter(board, pid, source, e.sourceFamily)) continue
                 if (!destroyBonusSourceColorOk(e.sourceColor, source, undefined)) continue
                 if (e.sourceScope === "self" && s.instanceId !== source.instanceId) continue
@@ -611,7 +612,9 @@ export function activatedActionResolvable(board: Board, pid: PlayerId, source: C
         // uTriggerDestroyBpBonus（期間つき。SJ14-27-3）も同じ条件で足す
         if ((srcKind === "ultimate" || srcKind === "spirit") && numeric) filter.maxBp += uTriggerDestroyBpBonusOn(board, source)
     }
-    if (filter.cost?.max !== undefined && typeof action.filter?.cost?.max === "number" && (srcKind === "spirit" || srcKind === "ultimate")) {
+    const hasNumericMaxCost = filter.cost?.max !== undefined && typeof action.filter?.cost?.max === "number"
+    const hasNumericMaxCostIgBrave = typeof filter.costIgnoringBraves === "object" && filter.costIgnoringBraves.max !== undefined && typeof action.filter?.costIgnoringBraves === "object" && typeof action.filter.costIgnoringBraves.max === "number"
+    if ((hasNumericMaxCost || hasNumericMaxCostIgBrave) && (srcKind === "spirit" || srcKind === "ultimate")) {
         const srcName = card(source.cardId).name
         let costBonus = 0
         for (const s of effectSources(board, pid)) {
@@ -620,6 +623,7 @@ export function activatedActionResolvable(board: Board, pid: PlayerId, source: C
                 if (e.kind !== "destroyBpThresholdBonus" || e.metric !== "cost" || !entryActive(board, pid, s, e, lv)) continue
                 if (e.phaseTurn !== undefined && (board.phase !== e.phaseTurn.phase || (e.phaseTurn.turn === "own" && board.turnPlayer !== pid) || (e.phaseTurn.turn === "opponent" && board.turnPlayer === pid))) continue
                 if (e.cardName !== undefined && srcName !== e.cardName) continue
+                if (e.nameContains !== undefined && !cardNameContains(source, e.nameContains)) continue
                 if (e.sourceFamily !== undefined && !matchesFamilyFilter(board, pid, source, e.sourceFamily)) continue
                 if (!destroyBonusSourceColorOk(e.sourceColor, source, undefined)) continue
                 if (e.sourceScope === "self" && s.instanceId !== source.instanceId) continue
@@ -629,7 +633,10 @@ export function activatedActionResolvable(board: Board, pid: PlayerId, source: C
                 }
             }
         }
-        if (costBonus > 0) filter.cost = { ...filter.cost, max: filter.cost.max + costBonus }
+        if (costBonus > 0 && hasNumericMaxCost && filter.cost?.max !== undefined) filter.cost = { ...filter.cost, max: filter.cost.max + costBonus }
+        if (costBonus > 0 && hasNumericMaxCostIgBrave && typeof filter.costIgnoringBraves === "object" && filter.costIgnoringBraves.max !== undefined) {
+            filter.costIgnoringBraves = { ...filter.costIgnoringBraves, max: filter.costIgnoringBraves.max + costBonus }
+        }
     }
     const opp: PlayerId = pid === "p1" ? "p2" : "p1"
     const src = card(source.cardId)

@@ -901,6 +901,7 @@ export type EffectDefContinuous =
           id: string
           kind: "destroyBpThresholdBonus" // ブレイヴ自身・ネクサスの効果には効かない（Q22378〜Q22382）
           levels: number[] | null
+          whileCombined?: WhileCombined // 【合体中】効果用（F5054-18・SD53-011-3）
           amount: number
           amountCounter?: EffectCounter // 指定時は amount × countEffectCounter(amountCounter) を加算する（G46-2・BS46-010）
           metric?: "cost" // 指定時はBPでなくコスト破壊効果の上限に加算する（数値指定の上限だけ。BS34-051-1。Q5707）
@@ -909,6 +910,7 @@ export type EffectDefContinuous =
           sourceScope?: "self" | "excludeSelf" // "self"＝この効果を持つ個体自身の効果のみ／"excludeSelf"＝この個体以外の効果のみ（SD44-CP01）
           sourceFamily?: FamilyFilter // 発生源の系統（合体ブレイヴの系統・付与系統も含む。バーストはカード記載の系統。BS34-051-1）
           cardName?: string // 発生源のカード名（完全一致。合体ブレイヴの効果はホスト名で見る。BS34-002-2・Q5626）
+          nameContains?: string // 発生源のカード名（部分一致。名前扱い込み、アクセル・バーストは発揮するカード名で見る。F5054-18・SD53-011-3・Q21679）
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" } // 指定時はそのステップの間だけ（BS34-002-2）
           pierce?: Pierce // 対象の「BP破壊効果」が防げない耐性（BS34-002-2・BS45-003・Q5627〜Q5628・Q7310〜Q7312）
           sourceColor?: Color // 発生源（効果を発揮するスピリット）がこの色を持つときだけ（P16-10-1「自分の赤のスピリットの」）。省略時は色を問わない（既存のエントリの意味は変えない）

@@ -97,6 +97,26 @@ function pierceExtraAttempt(pierce: Pierce | undefined): { pierce: Pierce } | un
     return pierce !== undefined ? { pierce } : undefined
 }
 
+function applyDestroyCostBonus(
+    state: GameState,
+    owner: PlayerId,
+    srcType: CardType | undefined,
+    srcCardId: string | undefined,
+    srcInst: CardInstance | null | undefined,
+    filter: ResolvedTargetFilter,
+    rawFilter: TargetFilter | ResolvedTargetFilter | undefined,
+): void {
+    if (filter.cost?.max !== undefined) {
+        const b = destroyCostThresholdBonusFor(state, owner, srcType, typeof rawFilter?.cost?.max === "number", srcCardId, srcInst)
+        if (b > 0) filter.cost = { ...filter.cost, max: filter.cost.max + b }
+    }
+    if (typeof filter.costIgnoringBraves === "object" && filter.costIgnoringBraves.max !== undefined) {
+        const numeric = typeof rawFilter?.costIgnoringBraves === "object" && typeof rawFilter.costIgnoringBraves.max === "number"
+        const b = destroyCostThresholdBonusFor(state, owner, srcType, numeric, srcCardId, srcInst)
+        if (b > 0) filter.costIgnoringBraves = { ...filter.costIgnoringBraves, max: filter.costIgnoringBraves.max + b }
+    }
+}
+
 function applyDestroyFilterBonuses(
     state: GameState,
     owner: PlayerId,
@@ -115,11 +135,7 @@ function applyDestroyFilterBonuses(
         }
         if (numericMaxBp) filter.maxBp += kyokaBonus(state, owner, "bpDestroy", srcType) * 1000
     }
-    const numericMaxCost = typeof raw.cost?.max === "number"
-    if (filter.cost?.max !== undefined) {
-        const costBonus = destroyCostThresholdBonusFor(state, owner, srcType, numericMaxCost, srcCardId, srcInst)
-        if (costBonus > 0) filter.cost = { ...filter.cost, max: filter.cost.max + costBonus }
-    }
+    applyDestroyCostBonus(state, owner, srcType, srcCardId, srcInst, filter, raw)
     return { filter, pierce }
 }
 
@@ -165,11 +181,7 @@ export function enemyDestroyCandidatesForPay(
     // ハンドラと同じ「BP◯以下」「コスト◯以下」の閾値加算（destroyBpThresholdBonus）
     const numericMaxBp = typeof action.filter?.maxBp === "number"
     if (filter.maxBp !== undefined && numericMaxBp) filter.maxBp += destroyBpThresholdBonusFor(state, owner, srcType, numericMaxBp, srcCardId, srcInst)
-    const numericMaxCost = typeof action.filter?.cost?.max === "number"
-    if (filter.cost?.max !== undefined) {
-        const costBonus = destroyCostThresholdBonusFor(state, owner, srcType, numericMaxCost, srcCardId, srcInst)
-        if (costBonus > 0) filter.cost = { ...filter.cost, max: filter.cost.max + costBonus }
-    }
+    applyDestroyCostBonus(state, owner, srcType, srcCardId, srcInst, filter, action.filter)
     const bpPierce = filter.maxBp !== undefined ? destroyBpIgnoresSuperArmor(state, owner, srcType, numericMaxBp, srcCardId, srcInst) : undefined
     if (filter.maxBp !== undefined && (srcType === "ultimate" || srcType === "spirit") && numericMaxBp) {
         filter.maxBp += uTriggerDestroyBpBonusOn(state, selfInstanceId ? findSpiritAny(state, selfInstanceId)?.inst : undefined)
@@ -419,11 +431,7 @@ const destroyHandler = (ctx: ActionCtx, action: Counted<DestroyAction>): void =>
             if (bonus > 0) filter.maxBp += bonus
             if ((srcType === "ultimate" || srcType === "spirit") && numericMaxBp) filter.maxBp += uTriggerDestroyBpBonusOn(state, self ?? undefined)
         }
-        const numericMaxCost = typeof action.filter?.cost?.max === "number"
-        if (filter !== SELF_REQUIRED && filter.cost?.max !== undefined) {
-            const costBonus = destroyCostThresholdBonusFor(state, owner, srcType, numericMaxCost, self?.cardId, self)
-            if (costBonus > 0) filter.cost = { ...filter.cost, max: filter.cost.max + costBonus }
-        }
+        if (filter !== SELF_REQUIRED) applyDestroyCostBonus(state, owner, srcType, self?.cardId, self, filter, action.filter)
         // 【強化】（赤・BS19）：BP破壊効果の上限+1000×n。数値で書かれた上限だけ（「このスピリットのBP以下」には効かない：Q756）
         if (filter !== SELF_REQUIRED && filter.maxBp !== undefined && typeof action.filter?.maxBp === "number") {
             const kyoka = kyokaBonus(state, owner, "bpDestroy", srcType) * 1000
@@ -657,11 +665,7 @@ export function destroyAllTargetList(ctx: ActionCtx, action: AllTargetsSpec): { 
             // destroyBpThresholdBonus も「すべて破壊」の数値の上限に乗る（BS32 F1。Q22378 の文面どおり）
             areaFilter.maxBp += destroyBpThresholdBonusFor(state, owner, srcType, true, self?.cardId, self)
         }
-        const numericMaxCost = areaFilter.cost?.max !== undefined && typeof action.filter?.cost?.max === "number"
-        if (numericMaxCost && areaFilter.cost?.max !== undefined) {
-            const costBonus = destroyCostThresholdBonusFor(state, owner, srcType, true, self?.cardId, self)
-            if (costBonus > 0) areaFilter.cost = { ...areaFilter.cost, max: areaFilter.cost.max + costBonus }
-        }
+        applyDestroyCostBonus(state, owner, srcType, self?.cardId, self, areaFilter, action.filter)
         const allPierce = combinePierce(action.pierce, areaFilter.maxBp !== undefined ? destroyBpIgnoresSuperArmor(state, owner, srcType, numericMaxBp, self?.cardId, self) : undefined)
         const extraAttempt = pierceExtraAttempt(allPierce)
         const oppTargets = action.side === "own" ? [] : fieldCandidates(state.players[opp], areaFilter)
