@@ -42,7 +42,7 @@ import { keywordSummonPayRewrite, keywordSummonPayRewriteKeyword } from "../../.
 import { cardHasColor, handSummonCostPayable, hasKeyword, instColors, instIsVanilla, instMatchesCostFilter, isOnFieldAnyZone, matchesCostFilter } from "../../../shared/rules"
 import { isSpiritCard, matchesPick } from "./actions/revealAction"
 import { resolveTensho } from "./keywords/tensho"
-import { placeSoulCoreOnSummoned, soulCoreInReserve } from "./soulCore"
+import { placeSoulCoreOnSummoned, reserveSoulCoreMustBePlaced, soulCoreInReserve } from "./soulCore"
 import { tryTrashReturnOnShoraiSummon } from "./keywords/shorai"
 import { exhaustSpirit } from "./state/exhaust"
 import { askSurchargePay, canPayFreeSummonSurcharge, payFreeSummonSurchargeKeeping, payVoidToll, surchargeOwed } from "./summonSurcharge"
@@ -1314,7 +1314,7 @@ export function summonFreeFromHandIndex(
         placedFromField = paid?.placedFromField ?? 0
         soulMaintain = soulMaintain || (paid?.soulMaintain ?? false)
     }
-    const soulToPlace = soulMaintain || (opts?.placeSoulCore === true && maintain >= 1 && soulCoreInReserve(player))
+    const soulToPlace = soulMaintain || (opts?.placeSoulCore === true && maintain >= 1 && soulCoreInReserve(player)) || reserveSoulCoreMustBePlaced(player, maintain - placedFromField)
     player.reserve -= maintain - placedFromField - (soulToPlace ? 1 : 0)
     if (zone === "hand") state.summoningFromHand = true // 効果による手札からの召喚（fieldEvent.fromHandOnly。BS11-X05）。手元からは手札召喚にしない（F9）
     if (isPaid) state.summoningPaid = true
@@ -1685,7 +1685,7 @@ export function summonFreeFromTrashIndex(
         placedFromField = paid?.placedFromField ?? 0
         soulMaintain = soulMaintain || (paid?.soulMaintain ?? false)
     }
-    player.reserve -= maintain - placedFromField - (soulMaintain ? 1 : 0)
+    player.reserve -= maintain - placedFromField - ((soulMaintain ||= reserveSoulCoreMustBePlaced(player, maintain - placedFromField)) ? 1 : 0)
     if (isPaid) state.summoningPaid = true
     if (!paySummonLifeToll(state, owner, cardId, { from: "trash", cause: "effect" })) return
     payConditionExhaust()

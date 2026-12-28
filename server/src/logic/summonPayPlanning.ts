@@ -4,7 +4,7 @@ import { onSummonMovesReserveSoulCore, summonSoulCoreDiscount } from "../../../s
 import { summonOppReservePayAmount } from "../../../shared/rules/oppReservePay"
 import { log, opponentOf, placedCoresForSummon, summonLevelCostBonus, summonLv1Lock } from "./GameState"
 import { summonHandDiscardPayAmount } from "./RuleValidator"
-import { normalReserveOf, soulCoreInReserve } from "./soulCore"
+import { normalReserveOf, reserveSoulCoreMustBePlaced, soulCoreInReserve } from "./soulCore"
 import { checkMillSummonPayable, paySummonWithMillFallback } from "./summonMillCost"
 import type { SummonPreludeResolution } from "./summonPrelude"
 
@@ -222,6 +222,7 @@ export function decideSummonSoulMaintain(
             !(onSummonMovesReserveSoulCore(card) && normalReserveOf(player) >= plan.maintain - placedFromField)
         placeSoulOnSummon =
             millFallbackSoulMaintain ||
+            reserveSoulCoreMustBePlaced(player, plan.maintain - placedFromField) ||
             ((placeSoulCoreFromReserve === true || plan.soulFromFieldToMaintain || autoPlaceSoul) &&
                 plan.maintain >= 1 &&
                 soulCoreInReserve(player))
