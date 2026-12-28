@@ -878,6 +878,7 @@ function summonFromHandFreeHandler(ctx: ActionCtx, rawAction: Extract<EffectActi
             ...(action.payCost && action.costPaidAsIfCounter !== undefined ? { paidAsIf: countEffectCounter(state, owner, self, action.costPaidAsIfCounter) } : {}),
             ...(action.skipOnSummon ? { skipOnSummon: action.skipOnSummon } : {}),
             ...(action.destroyAtBattleEnd ? { destroyAtBattleEnd: true as const } : {}),
+            ...(action.forbidOpponentBurst ? { forbidOpponentBurst: true as const } : {}),
             ...(action.payCost && ctx.paySources ? { paySources: ctx.paySources } : {}),
             ...(action.reserveOnly ? { reserveOnly: true as const } : {}),
             ...(sourceKeep !== undefined ? { sourceKeep } : {}),

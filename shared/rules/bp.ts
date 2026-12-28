@@ -819,10 +819,13 @@ export function effectiveBp(
     const contBpAs = inst.bpAsContinuous !== undefined && (inst.bpAsContinuous.levels === undefined || inst.bpAsContinuous.levels.includes(currentLevel(inst).level)) ? inst.bpAsContinuous.amount : undefined
     const lvBpAs = battleBpAs ?? inst.bpEqualizeContinuous ?? contBpAs
     // currentLevel(...).bp は tempBpBuff/battleBpBuff を加算済みなので、置き換えるときはそれを足し直す
+    // 【転神】中の創界神ネクサスは Lv によらず tenshin.bp を基礎 BP とする（Q1170・Q1179）
     let total =
         lvBpAs !== undefined
             ? lvBpAs + inst.tempBpBuff + (inst.battleBpBuff ?? 0)
-            : currentLevel(inst).bp + (opts?.ignoreBraveBp ? 0 : braveBpBonus(board, board.players[ownerPid], inst))
+            : inst.tenshin !== undefined
+              ? inst.tenshin.bp + inst.tempBpBuff + (inst.battleBpBuff ?? 0) + (opts?.ignoreBraveBp ? 0 : braveBpBonus(board, board.players[ownerPid], inst))
+              : currentLevel(inst).bp + (opts?.ignoreBraveBp ? 0 : braveBpBonus(board, board.players[ownerPid], inst))
     eachBpAura(board, ownerPid, inst, (amount) => {
         total += amount
     }, opts)
@@ -865,7 +868,12 @@ export function timedRuleBp(board: Board, ownerPid: PlayerId, inst: CardInstance
         const t = r.target
         // 1体への一定量は写し（tempBpBuff・battleBpBuff）に入っているので、ここでは「1体につき」の量だけ
         const onInstance = t.kind === "instance" && t.instanceId === inst.instanceId
-        const byRule = t.kind === "rule" && (t.pid === undefined || t.pid === ownerPid) && matchesTarget(board, ownerPid, inst, t.filter, t.selfInstanceId)
+        // スピリット対象の全体ルール BP 増減は【転神】中の創界神ネクサスには当たらない（Q8052）
+        const byRule =
+            t.kind === "rule" &&
+            !board.players[ownerPid].field.grandwalkers.includes(inst) &&
+            (t.pid === undefined || t.pid === ownerPid) &&
+            matchesTarget(board, ownerPid, inst, t.filter, t.selfInstanceId)
         if (!onInstance && !byRule) continue
         if (!whileEntryHolds(board, r)) continue
         for (const x of r.content) {

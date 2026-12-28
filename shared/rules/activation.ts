@@ -715,8 +715,7 @@ function activatableAbilitiesOf(
             (activeConstraints(board, pid, host).some((c) => c.type === "cantSeparate") ||
                 braveCombineCandidates(board, pid, source.cardId, { hostKinds: e.action.hostKinds, hostUncombinedOnly: e.action.hostUncombinedOnly }).filter((id) => id !== host.instanceId && id !== source.instanceId).length === 0)
         ) continue
-        const actionSelf = host.instanceId !== source.instanceId && board.players[pid].field.grandwalkers.some((g) => g.instanceId === host.instanceId) ? host : source
-        if ((e.cost !== undefined || e.action.type === "pay" || e.action.type === "castKourinOriginMagic" || (e.action.type === "chooseActionMode" && e.action.viableOnly)) && !activatedActionResolvable(board, pid, actionSelf, e.action)) continue
+        if ((e.cost !== undefined || e.action.type === "pay" || e.action.type === "castKourinOriginMagic" || (e.action.type === "chooseActionMode" && e.action.viableOnly)) && !activatedActionResolvable(board, pid, host, e.action)) continue
         // requireCandidate（validateActivateAbility と同じ深さ。sequence/if の中だけ）
         {
             const deep: EffectAction[] = []

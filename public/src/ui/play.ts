@@ -1,7 +1,7 @@
 // 対戦中のクリック操作：手札・スピリットを押したときの召喚・アタック・選択の応答
 import { nexusKindRules } from "../../../shared/rules/grandwalker"
 import type { CardData, GameAction, GameView, PaySource } from "../../../server/src/type"
-import { accelOf, battlers, ownHandKeyword, onlyColors, magicEffectsOf } from "../../../shared/rules"
+import { accelOf, battlers, findCombatant, ownHandKeyword, onlyColors, magicEffectsOf } from "../../../shared/rules"
 import { isChangeEntry } from "../../../shared/rules/targetFilter"
 import { handUsageOptions, handUseDenialReason, tegamotoFaceDownUsageOptions, tegamotoUsageOptions, trashKourinOptions, type HandUsageOption } from "../../../shared/rules/handUsage"
 import type { SummonMode } from "../../../shared/rules/summonModes"
@@ -63,7 +63,7 @@ export function confirmExtraCost(action: GameAction): boolean {
     }
     if (action.type === "block") {
         const battle = view.battle
-        const attacker = battle ? battlers(view.players[view.you === "p1" ? "p2" : "p1"]).find((s) => s.instanceId === battle.attackerInstanceId) : undefined
+        const attacker = battle ? findCombatant(view.players[view.you === "p1" ? "p2" : "p1"], battle.attackerInstanceId) : undefined
         const costs = attacker ? timedContentsOn(view, attacker) : []
         if (costs.some((c) => c.type === "blockCost" && c.cost === "discardHand")) {
             return window.confirm(tr`ブロックするには、手札1枚を破棄する必要があります。\n\n破棄してブロックしますか？`)
@@ -1153,7 +1153,7 @@ export function onMySpiritClick(instanceId: string): void {
         // fieldCoreToTrash（BS25-015）はフィールドのコアでしか払えないので、必ず支払いモードで払い元を選ばせる（#1715）
         const attackerPid = opponentOf(view.you)
         const attackerId = view.battle?.attackerInstanceId
-        const attacker = battlers(view.players[attackerPid]).find((s) => s.instanceId === attackerId)
+        const attacker = findCombatant(view.players[attackerPid], attackerId)
         const payNeed = blockPayCost(view, attackerPid, attacker)
         const fieldNeed = blockFieldCoreTollCount(view, attacker)
         const need = payNeed + fieldNeed
@@ -1171,9 +1171,7 @@ export function onMySpiritClick(instanceId: string): void {
     }
 
     if (myTurn && view.phase === "attack" && !view.battle) {
-        const inst = battlers(view.players[view.you]).find(
-            (s) => s.instanceId === instanceId,
-        )
+        const inst = findCombatant(view.players[view.you], instanceId)
         const filter = inst ? canDirectAttack(view, view.you, inst) : null
         const oppPid = opponentOf(view.you)
         const oppSpirits = battlers(view.players[oppPid])
