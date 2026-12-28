@@ -2,6 +2,7 @@
 // G47-25（BS47-X08：スタートステップ終了後に追加でアタックステップを1回だけ行う）のアクションハンドラ
 import type { ActionHandler, ActionRegistry } from "./types"
 import { log } from "../GameState"
+import { extraTurnOrStepBlocked } from "../extraTurn"
 
 const STEP_LABELS: Record<"core" | "draw" | "refresh" | "main" | "attack", string> = {
     core: "コアステップ",
@@ -13,6 +14,10 @@ const STEP_LABELS: Record<"core" | "draw" | "refresh" | "main" | "attack", strin
 
 const mirrorNextOpponentStepsHandler: ActionHandler<"mirrorNextOpponentSteps"> = (ctx, action) => {
     const { state, owner, sourceName } = ctx
+    if (extraTurnOrStepBlocked(state, owner)) {
+        log(state, `${sourceName}：${state.players[owner].name}は相手の効果により追加のステップを行えない。`)
+        return
+    }
     const cur = state.mirrorOpponentSteps?.[owner] ?? { core: false, draw: false, refresh: false }
     const next = {
         core: cur.core || action.steps.includes("core"),
@@ -36,6 +41,10 @@ const replaceNextOwnStepsHandler: ActionHandler<"replaceNextOwnSteps"> = (ctx, a
 const extraAttackStepAfterStartHandler: ActionHandler<"extraAttackStepAfterStart"> = (ctx) => {
     const { state, owner, sourceName } = ctx
     if (state.turnPlayer !== owner) return
+    if (extraTurnOrStepBlocked(state, owner)) {
+        log(state, `${sourceName}：${state.players[owner].name}は相手の効果により追加のステップを行えない。`)
+        return
+    }
     if (state.extraAttackStepAfterStartPending === true) return
     state.extraAttackStepAfterStartPending = true
     log(state, `${sourceName}：スタートステップ終了後、追加でアタックステップを1回だけ行う。`)

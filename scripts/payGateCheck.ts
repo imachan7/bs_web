@@ -117,8 +117,8 @@ function countGates(node: unknown): number {
         if (obj["kind"] === "summonConditionIgnore" && obj["requiresSoulCorePayment"] === true) n++
         // summonConditionIgnore の exhaustSelf（SD36-005）は、条件を満たさない召喚を選んだ時点で発生源の疲労が決まる（候補が複数なら先頭を使う簡略化）
         if (obj["kind"] === "summonConditionIgnore" && obj["exhaustSelf"] === true) n++
-        // freeSummonFromHand の returnAttackerAsCost（BS34-XX02-1）や opponentKourinEffectResolved（BS45-040-1）は確認待ちで断れる
-        if (obj["kind"] === "freeSummonFromHand" && (obj["returnAttackerAsCost"] === true || obj["event"] === "opponentKourinEffectResolved")) n++
+        // freeSummonFromHand の returnAttackerAsCost（BS34-XX02-1）や opponentKourinEffectResolved（BS45-040-1）・opponentExtraTurn（BS48-040-1）は確認待ちで断れる
+        if (obj["kind"] === "freeSummonFromHand" && (obj["returnAttackerAsCost"] === true || obj["event"] === "opponentKourinEffectResolved" || obj["event"] === "opponentExtraTurn")) n++
         // trashReturnAtStep の then（BS39-073-1）・cost（BS44-CP03-1）は stepTriggers.ts が pay で解決する
         if (obj["kind"] === "trashReturnAtStep" && (obj["then"] !== undefined || obj["cost"] !== undefined)) n++
         // kourinOntoGrant の onto:"fieldMagic"（requireReserveCore:true。F3435-11 BSC34-X05）は、場のマジックを《煌臨》先に選びリザーブのコア数（stepper）を選ぶ手順そのものが関門になる

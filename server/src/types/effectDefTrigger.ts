@@ -63,11 +63,13 @@ export type EffectDefTrigger =
       }
     | {
           id: string
-          kind: "tegamotoStepSummon" // FCB08-23（CB08-X01-2）：手元にある間、指定ステップ開始時に条件を満たせば無償召喚できる
+          kind: "tegamotoStepSummon" // FCB08-23（CB08-X01-2）・F48-1（BS48-010-1）：手元／手札にある間、指定ステップ開始時に条件を満たせば召喚できる
           levels: null
+          zones: ("hand" | "tegamoto")[] // 誘発する領域（必須）
+          pay: EffectPay // 支払い方法（必須。無償も "free" と明示）
           step: "start" | "attack" | "end"
           turn: "own" | "opponent" | "both"
-          condition?: { anySpiritMatches: ResolvedTargetFilter }
+          condition?: { anySpiritMatches: ResolvedTargetFilter } | { isExtraTurn: true }
           optional: true
       }
     | {
