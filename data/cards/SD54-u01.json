@@ -1,0 +1,838 @@
+[
+  {
+    "cardId": "SD54-001",
+    "name": "ロト",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 2,
+    "reduction": [
+      "red"
+    ],
+    "family": [
+      "MS",
+      "連邦"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 3000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分のフィールドにこのスピリット以外のカード名：「ロト」がいないとき、自分の手札にあるカード名：「ロト」1枚を、コストを支払わずに召喚できる。\nLv1･Lv2･Lv3\nこのスピリットが相手の効果でフィールドを離れるとき、BP3000以下の相手のスピリット1体を破壊し、自分はデッキから1枚ドローする。",
+    "effects": [
+      {
+        "id": "SD54-001-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "cond": {
+            "count": {
+              "ownSpirits": {
+                "nameIs": "ロト"
+              }
+            },
+            "atMost": 1
+          },
+          "then": {
+            "type": "moveCards",
+            "from": "hand",
+            "dest": "summon",
+            "pay": "free",
+            "count": 1,
+            "optional": true,
+            "pick": {
+              "cardType": "spirit",
+              "name": "ロト"
+            }
+          }
+        }
+      },
+      {
+        "id": "SD54-001-e2",
+        "kind": "fieldEvent",
+        "event": "ownSpiritDestroyed",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "selfMode": "source",
+        "selfOnly": true,
+        "byOpponentEffectOnly": true,
+        "alsoOnVanishByOpponent": true,
+        "alsoOnReturnByOpponent": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "maxBp": 3000
+              }
+            },
+            {
+              "type": "draw",
+              "count": 1
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD54-003",
+    "name": "スタークジェガン",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [
+      "MS",
+      "連邦"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分のデッキを上から3枚オープンできる。\nその中の系統：「母艦」を持つ赤のネクサスカード1枚と、「ユニコーンガンダム」1枚を手札に加える。\n残ったカードはデッキの上か下だけに戻す。\nLv2･Lv3『自分のアタックステップ』\n自分のスピリットの「ジェガン」がアタックしたとき、自分はデッキから1枚ドローできる。",
+    "effects": [
+      {
+        "id": "SD54-003-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 3
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "hand",
+              "count": 1,
+              "picks": [
+                {
+                  "cardType": "nexus",
+                  "color": "red",
+                  "family": "母艦"
+                },
+                {
+                  "nameIncludes": "ユニコーンガンダム"
+                }
+              ]
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "deckTopOrBottom",
+              "count": "all"
+            }
+          ]
+        }
+      },
+      {
+        "id": "SD54-003-e2",
+        "kind": "fieldEvent",
+        "event": "anySpiritAttacked",
+        "levels": [
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "ownOnly": true,
+        "subjectFilter": {
+          "nameContains": "ジェガン"
+        },
+        "optional": true,
+        "action": {
+          "type": "draw",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD54-004",
+    "name": "ジェガン",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "MS",
+      "連邦"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "このカードはデッキに何枚でも入れることができる。\nLv1･Lv2『このスピリットのアタック時』\n自分の手札にあるスピリットカードの「ジェガン」を、コストを支払わずに好きなだけ召喚する。",
+    "effects": [
+      {
+        "id": "SD54-004-e1",
+        "kind": "deckRule",
+        "rule": "anyCopies"
+      },
+      {
+        "id": "SD54-004-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "moveCards",
+          "from": "hand",
+          "dest": "summon",
+          "pay": "free",
+          "count": "all",
+          "upTo": true,
+          "pick": {
+            "cardType": "spirit",
+            "nameIncludes": "ジェガン"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD54-005",
+    "name": "リゼル",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "MS",
+      "連邦"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットのアタック時』\n自分はデッキから1枚ドローする。\nさらに、系統：「パイロット」を持つブレイヴとの合体中、このスピリットはBP10000以下の相手のスピリットからブロックされない。\nLv2『このスピリットのアタック時』\nBP5000以下の相手のスピリット1体を破壊する。",
+    "effects": [
+      {
+        "id": "SD54-005-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "draw",
+          "count": 1
+        }
+      },
+      {
+        "id": "SD54-005-e2",
+        "kind": "constraint",
+        "levels": [
+          1,
+          2
+        ],
+        "condition": {
+          "selfMatches": {
+            "braveFamily": "パイロット"
+          }
+        },
+        "constraint": {
+          "type": "unblockableBy",
+          "filter": {
+            "kinds": [
+              "spirit"
+            ],
+            "maxBp": 10000
+          }
+        }
+      },
+      {
+        "id": "SD54-005-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "maxBp": 5000
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD54-009",
+    "name": "クシャトリヤ",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "MS",
+      "袖付き"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『自分のアタックステップ開始時』\n自分のトラッシュの[ソウルコア]以外のコアを、このスピリットに好きなだけ置く。\nLv1･Lv2･Lv3\nフラッシュ『お互いのアタックステップ』\nこのスピリットのコア1個を自分のトラッシュに置ける。\nそうしたとき、BP4000以下の相手のスピリット1体を破壊する。\nLv1･Lv2･Lv3\nフラッシュ『自分のアタックステップ』\nこのスピリットのコア3個を自分のトラッシュに置ける。\nそうしたとき、BP12000以下の相手のスピリット1体か、相手のネクサス1つを破壊する。",
+    "effects": [
+      {
+        "id": "SD54-009-e1",
+        "kind": "step",
+        "step": "attack",
+        "turn": "own",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "action": {
+          "type": "placeCores",
+          "from": "trash",
+          "to": "self",
+          "count": "any",
+          "excludeSoulCore": true
+        }
+      },
+      {
+        "id": "SD54-009-e2",
+        "kind": "activated",
+        "timing": "flash",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "action": {
+          "type": "pay",
+          "costOnly": true,
+          "cost": {
+            "type": "removeCores",
+            "side": "own",
+            "from": [
+              "field"
+            ],
+            "target": "self",
+            "to": "trash",
+            "count": 1
+          },
+          "then": {
+            "type": "destroy",
+            "count": 1,
+            "filter": {
+              "maxBp": 4000
+            }
+          }
+        }
+      },
+      {
+        "id": "SD54-009-e3",
+        "kind": "activated",
+        "timing": "flash",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "action": {
+          "type": "pay",
+          "costOnly": true,
+          "cost": {
+            "type": "removeCores",
+            "side": "own",
+            "from": [
+              "field"
+            ],
+            "target": "self",
+            "to": "trash",
+            "count": 3
+          },
+          "then": {
+            "type": "chooseActionMode",
+            "modes": [
+              {
+                "label": "BP12000以下の相手のスピリット1体を破壊する",
+                "actions": [
+                  {
+                    "type": "destroy",
+                    "count": 1,
+                    "filter": {
+                      "maxBp": 12000
+                    }
+                  }
+                ]
+              },
+              {
+                "label": "相手のネクサス1つを破壊する",
+                "actions": [
+                  {
+                    "type": "destroy",
+                    "nexus": "only",
+                    "count": 1
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD54-012",
+    "name": "ハロ",
+    "type": "nexus",
+    "colors": [
+      "red"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 1,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このネクサスの配置時』\n自分のデッキを上から2枚オープンできる。\nその中の系統：「MS」/「MA」/「母艦」/「支援機」/「パイロット」/「艦長」/「クルー」を持つ赤のカード1枚を手札に加える。\n残ったカードは破棄する。\nLv2『自分のアタックステップ開始時』\n自分のトラッシュの[ソウルコア]以外のコア3個までを、系統：「MS」を持つ自分の赤のスピリット1体に置く。",
+    "nexusKind": "normal",
+    "effects": [
+      {
+        "id": "SD54-012-e1",
+        "kind": "triggered",
+        "trigger": "onDeploy",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 2
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "hand",
+              "count": 1,
+              "pick": {
+                "color": "red",
+                "family": [
+                  "MS",
+                  "MA",
+                  "母艦",
+                  "支援機",
+                  "パイロット",
+                  "艦長",
+                  "クルー"
+                ]
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "trash",
+              "count": "all"
+            }
+          ]
+        }
+      },
+      {
+        "id": "SD54-012-e2",
+        "kind": "step",
+        "step": "attack",
+        "turn": "own",
+        "levels": [
+          2
+        ],
+        "action": {
+          "type": "placeCores",
+          "from": "trash",
+          "to": "spirit",
+          "target": "one",
+          "count": 3,
+          "upTo": true,
+          "excludeSoulCore": true,
+          "filter": {
+            "family": "MS",
+            "color": "red"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD54-X01",
+    "name": "ユニコーンガンダム［デストロイモード］",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 8,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "MS"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 11000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 16000
+      }
+    ],
+    "symbol": [
+      "red",
+      "red"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\nシンボル2つ以上の相手のスピリットすべてを破壊する。\nLv1･Lv2･Lv3『このスピリットのアタック時』\n相手は効果でアタックステップを終了できない。\nLv2･Lv3『このスピリットのアタック時』\n最もBPの高い相手のスピリット1体を破壊できる。\nこの効果で破壊したとき、このスピリットは回復する。\nバトル終了時、相手のライフのコア1個を相手のリザーブに置く。",
+    "effects": [
+      {
+        "id": "SD54-X01-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "all": true,
+          "filter": {
+            "kinds": [
+              "spirit"
+            ],
+            "minSymbols": 2
+          }
+        }
+      },
+      {
+        "id": "SD54-X01-e2",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "whileSelfAttacking": true,
+        "constraint": {
+          "type": "cantEndAttackStepByEffect",
+          "side": "opponent"
+        }
+      },
+      {
+        "id": "SD54-X01-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "upTo": true,
+              "filter": {
+                "highestBp": true
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastDestroyedCount",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "refresh",
+                "target": "self"
+              }
+            },
+            {
+              "type": "atBattleEnd",
+              "action": {
+                "type": "lifeCrush",
+                "dest": "reserve",
+                "count": 1
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD54-X02",
+    "name": "ユニコーンガンダム2号機バンシィ［デストロイモード］",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 8,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "MS",
+      "連邦"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 17000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "セットしているこのカードは、相手によって破棄されたとき、バースト条件を無視して発動できる。\n【バースト：自分のライフ減少後】\nこのカードをコストを支払わずに召喚する。\nLv1･Lv2･Lv3『このスピリットの召喚時』\nコア2個以下の相手のスピリット3体を破壊する。\nLv3『このスピリットのアタック時』\nコア5個以下の相手のスピリット1体を破壊する。",
+    "effects": [
+      {
+        "id": "SD54-X02-e1",
+        "kind": "burst",
+        "event": "ownLifeDamaged",
+        "activateWhenDiscardedByOpponent": true,
+        "action": {
+          "type": "summon",
+          "from": "burst"
+        }
+      },
+      {
+        "id": "SD54-X02-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 3,
+          "filter": {
+            "maxCores": 2
+          }
+        }
+      },
+      {
+        "id": "SD54-X02-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "maxCores": 5
+          }
+        }
+      }
+    ]
+  }
+]
