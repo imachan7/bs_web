@@ -342,6 +342,8 @@ const RULES: RuleDef[] = [
                 }
                 return null
             }
+            // 「〜を持つ自分のスピリットの効果で相手のライフが減ったとき」は原因を絞る ownSpiritReducedLife＋byEffectOnly（BS51-024）
+            if (/スピリットの効果で相手のライフが減ったとき/.test(sentence) && entries.some((e) => e.kind === "fieldEvent" && e.event === "ownSpiritReducedLife" && e.byEffectOnly === true)) return null
             if (oppEntries.length === 0) {
                 const first = entries[0]
                 return first ? { entryId: first.id, detail: "「相手のライフが減ったとき」なのに opponentLifeLost のエントリが無い" } : null

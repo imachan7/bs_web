@@ -1761,6 +1761,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `affordable`（fn）：払えるか（自動で選ぶときに払えないカードを避ける。pay:"cost" の召喚は候補そのものから外す＝旧 summonFromTrashFree.payCost と同じ）
 - `fieldCoresSpendable`（fn）：フィールドから取り出せるコア（維持コアぶんは残す。案B-inside：[ソウルコア]は動かさない）
 
+## server/src/logic/actions/moveCardsDownTo.ts
+
+- `MoveCardsDownToArgs`（型）
+- `resolveMoveCardsDownToOrLess`（fn）
+
 ## server/src/logic/actions/moveCardsPerCard.ts
 
 - `runMoveFromRevealedPerCardDests`（fn）
@@ -2885,7 +2890,9 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `spiritEffectLifeLossBonus`（fn）：F-R8（BS42-CP01-3）：このターンの間、自分のスピリットの効果で相手のライフのコアが減るとき、減らすコアを +N 個する
 - `opponentLifeDamageRedirectDest`（fn）：継続効果（BS35-073・SD42-011 等）：相手のライフが減るとき、リザーブではなくボイド（redirectedVoid）またはトラッシュ（trash）へ振り替える（Q22…
-- `lifeCoresRedirectDest`（fn）：相手のライフのコアを「リザーブへ」置く場面で、行き先がボイドまたはトラッシュに変わるか（アタック・効果の全経路の入口。Q17984・Q17985）。
+- `lifeCoresRedirectDest`（fn）：相手のライフのコアを「リザーブ／トラッシュへ」置く場面で、行き先がボイドまたはトラッシュに変わるか（アタック・効果の全経路の入口。Q17984・Q17985・Q8119）。
+- `lifeCoresRedirectDest`（fn）
+- `lifeCoresRedirectDest`（fn）
 - `spiritLifeSource`（fn）：効果の発生源がスピリットのときだけ、lifeCoresRedirectToVoid の source にする
 - `LifeCoreDest`（型）：void＝元からボイドに置く効果（Q991：[ソウルコア]は置けない）。
 - `normalLifeOf`（fn）：ライフにある通常のコアの数（[ソウルコア]がライフにあれば1個引く）

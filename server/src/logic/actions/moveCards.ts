@@ -15,6 +15,7 @@ import { checkNexusDeplete } from "../removal"
 import { onDeckInsertAt, onDeckRemoveAt } from "../zones/deckFaceUp"
 import { canPayMagicCost, payMagicCostThenResolve } from "../magic/payThenResolve"
 import { beginMagicUse } from "../magic/inUse"
+import { resolveMoveCardsDownToOrLess } from "./moveCardsDownTo"
 import { summonVoidToll } from "../../../../shared/rules/summonToll"
 import { suppressionContextFromEffect } from "../../../../shared/rules/summonSuppression"
 import { placeDenial, summonDenial } from "../summonGate"
@@ -1537,6 +1538,12 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
         pushHandAndRecord(state, zonePid, movedIds)
         log(state, `${player.name}は${names}を${zoneLabel(fromZone)}から手札に戻した。`)
         notifyHandGained(state, zonePid, movedIds.length)
+    }
+
+    // F51-22（BS51-060・Q8102・Q29881）：手札が downToOrLess 枚以下になるように非公開で選んだ順でデッキの下に戻す
+    if (!isSummonMove(action) && "downToOrLess" in action && action.downToOrLess !== undefined) {
+        resolveMoveCardsDownToOrLess({ state, owner, chooser, zonePid, zoneLen: zone.length, self, sourceName, limit: action.downToOrLess, picked, chosenCardIndex, action, cardZone: cardPickZone(action), choosable, withPicked, finish })
+        return
     }
 
     // costBudget：コストの大きい順に、合計が予算以下になる範囲で取れるだけ（同コストは古い方。旧 recoverSpiritFromTrash.costBudget のまま）
