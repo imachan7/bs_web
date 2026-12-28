@@ -19,6 +19,7 @@ import { markPays } from "./actions/pay"
 import { wrapWithRepeat } from "./actions/combinedAttackRepeat"
 import { isResolvedKeyword, wrapKeywordResolved } from "./keywords/keywordResolved"
 import { isRepeatableKeyword, wrapKeywordAction } from "./keywords/keywordRepeat"
+import { stampMoveKourinOriginKeyword } from "./keywords/kourinAdd"
 import { bindGrantSourceToAction, type GrantSourceRef } from "./keywords/souha"
 import type {
     CardInstance, EffectAction, EffectDef, GameState, PlayerId,
@@ -155,7 +156,8 @@ export { resolveMagicEffects, MAGIC_REPEAT_OPTIONS, applyMagicRepeatChoice } fro
 // 【フレンド】【増食】の解決の包み。もう1度（keywordRepeat。§4.2 D）が外側、
 // 解決完了の出来事（ownKeywordResolved。§4.2 F）が内側で、出来事は発揮1回ごとに起こる
 function wrapKeywordResolution(action: EffectAction, keyword: Keyword | undefined, inst: CardInstance): EffectAction {
-    const inner = isResolvedKeyword(keyword) ? wrapKeywordResolved(action, keyword, inst.instanceId) : action
+    const withKw = stampMoveKourinOriginKeyword(action, keyword)
+    const inner = isResolvedKeyword(keyword) ? wrapKeywordResolved(withKw, keyword, inst.instanceId) : withKw
     return isRepeatableKeyword(keyword) ? wrapKeywordAction(inner, keyword, inst) : inner
 }
 
