@@ -23,6 +23,7 @@ import { summonBurstCardFreeHandler } from "./summonFromBurst"
 import { placeDenial, summonDenial } from "../summonGate"
 import { askSummonCores, sourceKeepOf } from "../summonCores"
 import { resolveFunsai } from "../keywords/funsai"
+import { extraTurnOrStepBlocked } from "../extraTurn"
 import { resolveOpenedWithLifeCrush } from "../keywords/openedBy"
 import { handleLifeCrushUpTo } from "./lifeCrushUpTo"
 import type { CardInstance, EffectAction } from "../../type"
@@ -140,6 +141,7 @@ const extraAttackStepHandler: ActionHandler<"extraAttackStep"> = (ctx) => {
         log(state, `${sourceName}：自分のターンではないため、アタックステップは追加されない。`)
         return
     }
+    if (extraTurnOrStepBlocked(state, owner)) return void log(state, `${sourceName}：${state.players[owner].name}は相手の効果により追加のステップを行えない。`)
     if (state.extraAttackStepPending === true) {
         log(state, `${sourceName}：すでにアタックステップの追加が予約されている。`)
         return
@@ -154,6 +156,7 @@ const extraTurnStepsHandler: ActionHandler<"extraTurnSteps"> = (ctx) => {
         log(state, `${sourceName}：自分のターンではないため、追加のステップは行われない。`)
         return
     }
+    if (extraTurnOrStepBlocked(state, owner)) return void log(state, `${sourceName}：${state.players[owner].name}は相手の効果により追加のステップを行えない。`)
     state.extraTurnStepsPending = true
     log(state, `${sourceName}：このターンのアタックステップ終了後に、コア・ドロー・リフレッシュ・メイン・アタックの各ステップを1回ずつ行う。`)
 }
