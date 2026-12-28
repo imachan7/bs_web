@@ -6599,6 +6599,31 @@ const SCENES = [
       c.notes.push("【超進化】置くコア画面 OK（出どころを変えて召喚まで進む）")
     },
   },
+  // 戻すグラウモンのコアを、場を押さずに欄の中の＋で置ける（スマホでは広げた欄が自分の場を隠す）
+  {
+    id: "cb07ChoshinkaCore",
+    name: "50c 【超進化】CB07-004 グラウモン（戻すスピリットのコアを欄の中の＋で全部置く）",
+    turn: "me",
+    phase: "attack",
+    board: () => ({
+      me: base({ reserve: 1, hand: ["CB07-007", GRIP], field: { spirits: [{ cardId: "CB07-004", cores: 4 }], nexuses: [] } }),
+      opp: base({ field: { spirits: [{ cardId: FILL[1], cores: 2 }], nexuses: [] } }),
+    }),
+    run: async (c) => {
+      await clickSel(c.A, '#my-spirits .card[data-card-id="CB07-004"]')
+      await sleep(500)
+      for (let i = 0; i < 6 && !c.A.querySelector(".pay-sheet"); i++) {
+        const btns = [...c.A.querySelectorAll("#choice-options button")]
+        ;(btns.find((x) => x.textContent.includes("超進化")) ?? btns.find((x) => x.textContent.includes("発動する")) ?? btns[0])?.click()
+        await sleep(700)
+      }
+      for (let i = 0; i < 4; i++) await clickSel(c.A, '.pay-sheet button[data-ps="fld+"]', 300)
+      const text = c.A.querySelector(".pay-sheet")?.innerText ?? ""
+      if (!text.includes("置くコア 5")) throw new Error(`リザーブ1個＋グラウモン4個を置けない: ${text}`)
+      if (text.includes("消滅")) throw new Error(`手札に戻るのに消滅と出ている: ${text}`)
+      c.notes.push("【超進化】グラウモンのコアを欄の中で5個まで置ける OK")
+    },
+  },
   // CB02 u04（FC2-5b）：CB02-X06 エンジェウーモン（ライフのコアを離れる天霊へ配分して残す選択画面）
   {
     id: "cb02AngeLifeDistribute",

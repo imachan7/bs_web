@@ -6,6 +6,7 @@ import type { CardInstance, GameView } from "../../../server/src/type"
 import { battlers, flashHandSummonKind, flashSummonPayableInstanceIds, isSoulSokuSummon, minLevelCores, sokuPayableInstanceIds, summonLevels, summonMinCores } from "../../../shared/rules"
 import { payAssistCandidates } from "../../../shared/rules/activation"
 import { instBaseCost } from "../../../shared/rules/level"
+import { isWaiting } from "../../../shared/rules/waiting"
 import { isChangeEntry } from "../../../shared/rules/targetFilter"
 import { preludeTargetOf } from "../../../shared/rules/summonPrelude"
 import { summonPayOffOptions } from "../../../shared/summonPayOff"
@@ -791,6 +792,9 @@ export function onPayStageClick(e: Event): void {
         case "soul-fld-":
             if (pay.soulPayInstanceId !== undefined) togglePayFieldSoulCore(pay.soulPayInstanceId)
             return
+        case "fld+":
+            assignStagedCore(v, pay, String(t.dataset.id))
+            return
         case "fld-": {
             const id = String(t.dataset.id)
             if ((stageField(pay, stage)[id] ?? 0) <= 0) break
@@ -911,7 +915,7 @@ function levelFor(v: GameView, pay: PayingState, placed: number): number {
 
 function vanishingNote(v: GameView, assigned: Record<string, number>): string {
     const names = battlers(v.players[v.you])
-        .filter((sp) => (assigned[sp.instanceId] ?? 0) > 0 && sp.cores - (assigned[sp.instanceId] ?? 0) < minLevelCores(master(sp.cardId)))
+        .filter((sp) => !isWaiting(sp) && (assigned[sp.instanceId] ?? 0) > 0 && sp.cores - (assigned[sp.instanceId] ?? 0) < minLevelCores(master(sp.cardId)))
         .map((sp) => cardName(master(sp.cardId)))
     return names.length > 0 ? tr`⚠️ ${names.join("、")}が消滅します` : ""
 }
@@ -1090,6 +1094,18 @@ export function renderPayStageSheet(v: GameView, pay: PayingState, host: HTMLEle
         // 使えるリザーブが無いときは −／＋ を出さない
         if (reserveUsable > 0) sheet.append(stepRow(btn("−", "res-", { disabled: reserveTaken <= 0 }), tr`リザーブ ${reserveTaken}／${reserveUsable}`, btn("＋", "res+", { disabled: !canTakeReserve })))
         else sheet.append(div("pay-hint pay-no-reserve", tr`リザーブ 0（使えるコアなし）`))
+        // 手札などへ動くのを待っているカード（【超進化】で戻すスピリット）のコアは、場を押さなくてもここで取れる。
+        // スマホでは広げた欄が自分の場を隠し、リザーブの分しか置けないように見えていた（2026-12-28 報告）
+        const waitingInsts = fieldInsts(v).filter((i) => isWaiting(i) && usableOn(v, pay, i) > 0)
+        for (const inst of waitingInsts) {
+            const taken = fields[inst.instanceId] ?? 0
+            const max = usableOn(v, pay, inst) - (paySourceSplitOf(pay, inst.instanceId).normal - taken)
+            sheet.append(stepRow(
+                btn("−", "fld-", { id: inst.instanceId, disabled: taken <= 0 }),
+                tr`${cardName(master(inst.cardId))} ${taken}／${max}`,
+                btn("＋", "fld+", { id: inst.instanceId, disabled: !canTakeMore(v, pay, stage) || taken >= max }),
+            ))
+        }
         // 相手リザーブ払い（BS36-016-2）：①で充当数を選ぶ。自分のコアを温存する選択もここでする
         const oppMax = stage === "cost" ? payingOppReserveMax(v, pay) : 0
         if (oppMax > 0) {
@@ -1117,7 +1133,7 @@ export function renderPayStageSheet(v: GameView, pay: PayingState, host: HTMLEle
         const list = div("pay-fields")
         for (const [id, n] of Object.entries(fields)) {
             const inst = fieldInsts(v).find((i) => i.instanceId === id)
-            if (!inst) continue
+            if (!inst || waitingInsts.includes(inst)) continue
             const total = paySourceSplitOf(pay, id).normal
             const row = div("pay-field-row")
             const label = document.createElement("span")
