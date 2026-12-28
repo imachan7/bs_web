@@ -203,15 +203,17 @@ export type GlobalConstraintDef =
     | {
           type: "destroyedByOwnEffectSuppressed"
           by: "effect" | "effectOrBattle" | "battle"
-          source: "any" | "self" | { kinds: ("spirit" | "ultimate")[]; family?: FamilyFilter }
+          source: "any" | "self" | { kinds: ("spirit" | "ultimate" | "grandwalker")[]; family?: FamilyFilter }
           targetKinds: ("spirit" | "ultimate")[]
           onlyOpponentDestroyed?: true // バトルで相手の対象だけを破壊したとき（相打ちは除く。G46-11・BS46-081）
-      } // S6：発生源の持ち主の効果（by:"effectOrBattle" ならバトルも含む、by:"battle" ならバトルのみ）で破壊した相手の targetKinds の効果は発揮されない（BS41-072・CB02-X08・BS46-008・BS46-011・BS46-081。removal.ts の enterDestroyWaiting で suppressOnDestroy と suppressOwnEffects を立てる）
+          includeVanish?: true // 相手の効果による消滅でも対象自身の効果を抑止する（WS-6・BS48-075。Q20670）
+      } // S6：発生源の持ち主の効果（by:"effectOrBattle" ならバトルも含む、by:"battle" ならバトルのみ）で破壊（includeVanish:true なら消滅も含む）した相手の targetKinds の効果は発揮されない（BS41-072・CB02-X08・BS46-008・BS46-011・BS46-081・BS48-075。removal.ts の enterDestroyWaiting で suppressOnDestroy と suppressOwnEffects を立てる）
     | { type: "ownFlashFirst" } // 発生源の持ち主のアタックステップ中、フラッシュタイミングは発生源の持ち主（アタック側）から先に行う（BS41-X05-2。Q6635。phase:"attack"・turn:"own" で区間を絞る）
     | { type: "imajinSymbolsZero" } // お互い、異魔神ブレイヴのシンボルは0になる（BS41-081-1。isImajinBrave で判定。スピリット状態・合体中とも。合体中の異魔神は合体先スピリットが1体でもこの効果を受けないなら0にならない：Q22809・Q22810・Q22811）
     | { type: "cantSummonPick"; side: "both" | "opponent"; pick: CardPick; fromHandOnly?: true; alsoBanKourin?: true } // side:"both"＝お互い、side:"opponent"＝相手は pick に合うカードを召喚できない（効果による召喚も含む。BS41-081-1。fromHandOnly:true＝手札からのみ、alsoBanKourin:true＝《煌臨》も禁止 BS45-007。判定は shared/rules/summonGate.ts の summonDenial と shared/rules/kourin.ts の kourinCheckCard）
     | { type: "combineBan"; scope: { brave: CardPick } | { host: "opponentSpirits" } } // 合体禁止（BS42-004-1 系統「異魔神」ブレイヴ／SD41-RVX01-1 相手スピリットすべて。新規合体はホストとブレイヴ両方が耐性を持つときだけ無視 Q6687・Q6688、既存合体はホストに耐性が無ければ分離 Q6685。判定は shared/rules/combineBan.ts）
-    | { type: "lifeToll"; gate: "summonEffect" | "summon"; count: number; pick?: CardPick; noBurst: boolean } // お互い、召喚時/配置時効果の発揮（gate:"summonEffect"）または召喚（gate:"summon"）の直前に、通常ライフのコア count 個をボイドに置かなければ発揮/召喚できない（BS42-003・BS42-009・SD40-001。noBurst 必須・既定値なし。Q6681・Q6682・Q16881・Q16882）
+    | { type: "lifeToll"; gate: "summonEffect"; side: "both" | "opponent"; count: number; pick?: CardPick; noBurst: boolean } // お互い/相手が召喚時/配置時効果の発揮の直前に、通常ライフのコア count 個をボイドに置かなければ発揮できない（BS42-003・BS42-009。side・noBurst 必須。Q6681・Q6682）
+    | { type: "lifeToll"; gate: "summon"; side: "both" | "opponent"; count: number; pick?: CardPick; noBurst: boolean; excludeBurst?: true; perCard: boolean } // お互い/相手が召喚の直前に、通常ライフのコア count 個をボイドに置かなければ召喚できない（SD40-001・BS48-085。side・noBurst・perCard 必須。excludeBurst:true＝バースト効果以外。perCard:false＝同時召喚は1回だけ Q22965。Q16881・Q16882・Q22965〜Q22968）
     | { type: "opponentCantUseHandCards" } // F31-12：発生源の持ち主の相手は手札のカードを使用できない。区間・条件はエントリの phase／turn／condition で書き、判定は handCardBanned（battleLockWhileBattling lock:"handCards" と同じ共通入口。BSC31-CP04-4）
     | { type: "attackRequiresHandDiscard"; count: number; maxCost: number; side: "opponent" } // F31-9：発生源の持ち主から見た相手の、今のコストが maxCost 以下のスピリットがアタックするとき（アタックするかわりの起動能力を含む）、相手は手札 count 枚を破棄しなければ宣言できない。個数・上限・陣営は必須。判定は attackHandDiscardRequirement（BSC31-052-1。Q23654・Q26951）
     | { type: "ignoreYamiOugiCondition" } // F44-18：発生源の持ち主のスピリットすべての【闇奥義・地獄/天獄】は、条件（ownCardsOnlyColor）を無視して発揮する（タイミングは通常どおり。BS44-053 Lv3・Q7232・Q7233）
@@ -240,3 +242,4 @@ export type GlobalConstraintDef =
     | { type: "noExtraTurnOrStep"; side: "opponent" } // F49-22（BS49-093）：相手は追加でターン/ステップを行えない（プレイヤー対象のため耐性持ちや創界神の効果も止める。Q25651）
     | { type: "destroyedBySelfToDeckBottom"; whileBattling: boolean; targetKinds: ("spirit" | "ultimate")[] } // F5054-10（SD52-012 キラ・ヤマト）：発生源（合体中は合体先）が破壊した相手の targetKinds の行き先を、破壊時/離れる効果の解決後にトラッシュのかわりにデッキの下へ変える（対象を取らないため耐性貫通・破壊後バースト不発。Q21655〜Q21657）
     | { type: "opponentCantUseTegamotoCards" } // W49-9（BS49-033-2）：発生源の持ち主から見た相手は手元のカードを使えない（使用・効果発揮の両方。Q7426。裏向きの手元バースト発動は使用ではないので止めない Q7787）。区間・条件はエントリの phase／turn／condition で書き、判定は shared/rules/tegamotoBan.ts の tegamotoEffectsBanned 1か所
+    | { type: "skipPostBlockFlash"; excludeDesignatedBlock: boolean } // WS-14（SD49-005-3）：ブロックされたとき、お互いブロック後のフラッシュタイミングを行えない（バースト発動は可。excludeDesignatedBlock:true なら指定アタック・ブロッカー指定等の指定する効果によるブロックを除く。Q19790〜Q19795）

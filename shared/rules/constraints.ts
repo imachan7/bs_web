@@ -318,11 +318,23 @@ export function ownHandKeyword(board: Board, cardId: string, keyword: Keyword): 
     return hasKeyword(cardId, keyword) && !zoneSpiritEffectsDisabled(board, cardId)
 }
 // whileSelfAttacking の判定。合体中のブレイヴが発生源のときは、合体先のホストがアタッカーなら自分のアタック中とみなす
-function selfIsAttacking(board: Board, pid: PlayerId, inst: CardInstance): boolean {
+export function selfIsAttacking(board: Board, pid: PlayerId, inst: CardInstance): boolean {
     const atk = board.battle?.attackerInstanceId
     if (atk === undefined) return false
     if (atk === inst.instanceId) return true
     return hostsOf(board.players[pid], inst).some((h) => h.instanceId === atk)
+}
+// WS-14（SD49-005-3）：ブロック宣言後にフラッシュタイミング（フラッシュ②）を飛ばす制約が効いているか。
+// designatedBlock＝指定アタック・ブロッカー指定・強制ブロックなど指定する効果によるブロックか
+export function postBlockFlashSkipped(board: Board, designatedBlock: boolean): boolean {
+    return hasGlobalConstraint(
+        board,
+        "skipPostBlockFlash",
+        (effect, sourcePid) =>
+            effect.constraint.type === "skipPostBlockFlash" &&
+            globalConstraintWindowOpen(board, effect, sourcePid) &&
+            (!effect.constraint.excludeDesignatedBlock || !designatedBlock),
+    )
 }
 // match：型ごとの追加の絞り込み（発生源の持ち主 pid とエントリを受ける）。発生源が効いているかの判定はここ1か所
 export function hasGlobalConstraint(

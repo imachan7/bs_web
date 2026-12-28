@@ -1,0 +1,240 @@
+[
+  {
+    "cardId": "BS49-007",
+    "name": "アバタードラゴン・イエロー",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red",
+      "god"
+    ],
+    "family": [
+      "古竜",
+      "創造"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "自分の赤の効果でデッキからオープンされたこのカードはオープンして手元に置ける。\nこのカードを効果で召喚するとき、《神託》は発揮されない。\nLv1\nこのスピリットが相手によってフィールドを離れるとき、手元に置く。\nこの効果は相手の効果を受けない。\nLv1『このスピリットのアタック時』\nこのスピリットのBP以下の相手のスピリット/アルティメット1体を破壊する。",
+    "effects": [
+      {
+        "id": "BS49-007-e1",
+        "kind": "openedBy",
+        "levels": null,
+        "by": "sourceDeckOpen",
+        "source": {
+          "side": "own",
+          "color": "red"
+        },
+        "timing": "immediate",
+        "dest": "tegamoto",
+        "optional": true
+      },
+      {
+        "id": "BS49-007-e2",
+        "kind": "skipOracleOnEffectSummon",
+        "levels": null
+      },
+      {
+        "id": "BS49-007-e3",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          1
+        ],
+        "scope": "self",
+        "when": {
+          "byOpponent": true
+        },
+        "revived": {
+          "toTegamoto": true
+        },
+        "alsoOnReturn": "leave",
+        "alsoOnVanishByOpponent": true,
+        "immuneToOpponentEffect": true
+      },
+      {
+        "id": "BS49-007-e4",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "maxBp": "selfBp",
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS49-042",
+    "name": "クリシュナーガ・アルターリース",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 4,
+    "reduction": [
+      "white",
+      "god"
+    ],
+    "family": [
+      "甲竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分のデッキを上から4枚オープンできる。\nその中の系統：「インディーダ」を持つ白1色の創界神ネクサスカード1枚を、コストを支払わずに配置できる。\n残ったカードは好きな順番でデッキの下に戻す。\nLv2『自分のメインステップ』\n系統：「インディーダ」を持つ自分の白1色の創界神ネクサスがある間、このスピリットの効果でデッキからオープンされた白のマジックカードすべてを手札に加える。",
+    "effects": [
+      {
+        "id": "BS49-042-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 4
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "placeNexus",
+              "count": 1,
+              "upTo": true,
+              "pick": {
+                "cardType": "nexus",
+                "nexusKind": "grandwalker",
+                "family": "インディーダ",
+                "onlyColor": [
+                  "white"
+                ]
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "deckBottom",
+              "count": "all"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS49-042-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 4
+            },
+            {
+              "type": "if",
+              "cond": {
+                "allOf": [
+                  {
+                    "ownMainStepNow": true
+                  },
+                  {
+                    "count": {
+                      "grandwalkers": {
+                        "side": "own",
+                        "family": "インディーダ",
+                        "onlyColor": [
+                          "white"
+                        ]
+                      }
+                    },
+                    "atLeast": 1
+                  }
+                ]
+              },
+              "then": {
+                "type": "moveCards",
+                "from": "revealed",
+                "dest": "hand",
+                "count": "all",
+                "pick": {
+                  "cardType": "magic",
+                  "color": "white"
+                }
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "placeNexus",
+              "count": 1,
+              "upTo": true,
+              "pick": {
+                "cardType": "nexus",
+                "nexusKind": "grandwalker",
+                "family": "インディーダ",
+                "onlyColor": [
+                  "white"
+                ]
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "deckBottom",
+              "count": "all"
+            }
+          ]
+        }
+      }
+    ]
+  }
+]

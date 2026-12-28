@@ -18,6 +18,7 @@ export interface LifeTollRequirement {
     sourceName: string
     count: number
     noBurst: boolean
+    perCard?: boolean
 }
 
 // ライフにある通常のコアの数（[ソウルコア]はボイドに置けないため除く。Q16881）
@@ -30,8 +31,8 @@ export function lifeTollTotalCount(reqs: readonly LifeTollRequirement[]): number
     return reqs.reduce((sum, r) => sum + r.count, 0)
 }
 
-function activeLifeTolls(board: Board, gate: LifeTollConstraint["gate"]) {
-    const out: { srcPid: PlayerId; source: CardInstance; effect: { kind: "globalConstraint"; constraint: LifeTollConstraint }; constraint: LifeTollConstraint }[] = []
+function activeLifeTolls<G extends LifeTollConstraint["gate"]>(board: Board, gate: G) {
+    const out: { srcPid: PlayerId; source: CardInstance; effect: Parameters<typeof noteCoverage>[0]; constraint: Extract<LifeTollConstraint, { gate: G }> }[] = []
     for (const srcPid of ["p1", "p2"] as const) {
         for (const source of effectSources(board, srcPid)) {
             const level = currentLevel(source).level
@@ -41,7 +42,7 @@ function activeLifeTolls(board: Board, gate: LifeTollConstraint["gate"]) {
                 if (!entryActive(board, srcPid, source, effect, level)) continue
                 if (effect.phase !== undefined && board.phase !== effect.phase) continue
                 if (effect.turn !== undefined && effect.turn !== "both" && (effect.turn === "own") !== (board.turnPlayer === srcPid)) continue
-                out.push({ srcPid, source, effect: effect as { kind: "globalConstraint"; constraint: LifeTollConstraint }, constraint: effect.constraint })
+                out.push({ srcPid, source, effect, constraint: effect.constraint as Extract<LifeTollConstraint, { gate: G }> })
             }
         }
     }
@@ -60,6 +61,7 @@ export function lifeTollRequirementsForSummonEffect(
     if (!isNexus && instCard.type === "ultimate") return []
     const out: LifeTollRequirement[] = []
     for (const { srcPid, source, effect, constraint } of activeLifeTolls(board, "summonEffect")) {
+        if (constraint.side === "opponent" && srcPid === ownerPid) continue
         if (constraint.pick !== undefined && !matchesPick(inst.cardId, constraint.pick, undefined, undefined, board, ownerPid)) continue
         if (srcPid !== ownerPid) {
             const src = {
@@ -92,17 +94,20 @@ function findFieldInstanceOnBoard(board: Board, pid: PlayerId, instanceId: strin
     )
 }
 
-// 召喚するとき（1枚につき）に必要なライフ支払い一覧（SD40-001）。
+// 召喚するときに必要なライフ支払い一覧（SD40-001・BS48-085）。
 // Q16882：通常召喚は手札カードが相手の効果を受けないなら免除。
-// 効果召喚は、召喚するカードと効果の発生源の**両方**が相手の効果を受けないときだけ免除。
+// 効果召喚は、召喚するカードと効果の発生源の**両方**が相手の効果を受けないときだけ免除（Q22966・Q22967）。
 export function lifeTollRequirementsForSummon(
     board: Board,
     pid: PlayerId,
     cardId: string,
-    opts: { from: string; cause: "normal" | "effect"; effectSource?: EffectSourceContext | undefined },
+    opts: { from: string; cause: "normal" | "effect"; effectSource?: EffectSourceContext | undefined; paidSourceIds?: readonly string[] | undefined },
 ): LifeTollRequirement[] {
     const out: LifeTollRequirement[] = []
     for (const { srcPid, source, effect, constraint } of activeLifeTolls(board, "summon")) {
+        if (constraint.side === "opponent" && srcPid === pid) continue
+        if (constraint.excludeBurst === true && (opts.from === "burst" || opts.effectSource?.burst === true)) continue
+        if (!constraint.perCard && opts.paidSourceIds?.includes(source.instanceId)) continue
         if (constraint.pick !== undefined && !matchesPick(cardId, constraint.pick, undefined, undefined, board, pid)) continue
         if (srcPid !== pid) {
             const srcType = cardDataOf(source.cardId).type
@@ -133,6 +138,7 @@ export function lifeTollRequirementsForSummon(
             sourceName: cardDataOf(source.cardId).name,
             count: constraint.count,
             noBurst: constraint.noBurst,
+            perCard: constraint.perCard,
         })
     }
     return out
@@ -143,7 +149,7 @@ export function lifeTollSummonDenial(
     board: Board,
     pid: PlayerId,
     cardId: string,
-    opts: { from: string; cause: "normal" | "effect"; effectSource?: EffectSourceContext | undefined },
+    opts: { from: string; cause: "normal" | "effect"; effectSource?: EffectSourceContext | undefined; paidSourceIds?: readonly string[] | undefined },
 ): string | null {
     const reqs = lifeTollRequirementsForSummon(board, pid, cardId, opts)
     const total = lifeTollTotalCount(reqs)

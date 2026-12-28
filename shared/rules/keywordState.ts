@@ -20,7 +20,7 @@ import type { Board } from "../board"
 import { handSizeOf } from "./symbols"
 import { card } from "../cardDb"
 import { unknownCondition } from "../unknownCondition"
-import { countSpiritsWeighted, effectiveBp } from "./bp"
+import { checkAuraCondition, countSpiritsWeighted, effectiveBp } from "./bp"
 import { hostsForWhileCombined } from "./imajin"
 import { selfHasSoulCore, soulCoreInZone } from "./soulCore"
 import { canDiscardHand, timedContentsOn, timedKeywords, zoneSpiritEffectsDisabled } from "./constraints"
@@ -60,6 +60,7 @@ function keywordConditionMet(
 ): boolean {
     if ("selfHasSoulCore" in cond) return selfHasSoulCore(board, inst)
     if ("soulCoreIn" in cond) return soulCoreInZone(board, ownerPid, cond.soulCoreIn)
+    if ("count" in cond) return checkAuraCondition(board, ownerPid, cond, inst)
     const _exhaustive: never = cond
     return unknownCondition("keyword", _exhaustive)
 }

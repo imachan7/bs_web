@@ -228,6 +228,7 @@
         "constraint": {
           "type": "lifeToll",
           "gate": "summonEffect",
+          "side": "both",
           "count": 1,
           "noBurst": true
         }
@@ -843,6 +844,7 @@
         "constraint": {
           "type": "lifeToll",
           "gate": "summonEffect",
+          "side": "both",
           "count": 4,
           "noBurst": false
         }
