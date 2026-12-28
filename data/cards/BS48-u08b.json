@@ -47,21 +47,30 @@
         "onceScope": "name",
         "optional": true,
         "action": {
-          "type": "pay",
-          "cost": {
-            "type": "moveCards",
-            "from": "hand",
-            "dest": "fieldMagic",
-            "count": 1,
-            "pick": {
-              "cardType": "magic",
-              "family": "楽族"
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "moveCards",
+              "from": "hand",
+              "dest": "fieldMagic",
+              "count": 1,
+              "pick": {
+                "cardType": "magic",
+                "family": "楽族"
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastMoved",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "draw",
+                "count": 2
+              }
             }
-          },
-          "then": {
-            "type": "draw",
-            "count": 2
-          }
+          ]
         }
       },
       {

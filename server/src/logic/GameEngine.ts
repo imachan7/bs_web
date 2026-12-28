@@ -29,6 +29,7 @@ import { applySummonExtraExclude, consumeHandCostDelta, consumeSummonCostSetOnce
 import { doUseHandAbility } from "./handAbility"
 import { doHandSwapWithField } from "./handSwap"
 import { doSetNexus } from "./setNexus"
+import { doSetBurst } from "./setBurstAction"
 import { doKourin } from "./keywords/kourin"
 import { askSummonConditionExhaustPick, paySummonConditionIgnoreByExhaust } from "./summonGate"
 import { proceedNormalSummonLifeToll } from "./lifeToll"
@@ -75,7 +76,7 @@ import { noteSummonCostAllCoverage } from "../../../shared/rules/summonCostAll"
 import { wouldDepleteOf, moveSoulCore, placeSoulCoreOnSummoned, soulCoreInReserve, soulCoreInTrash, soulCoreOnInstance, normalCoresOn, normalReserveOf } from "./soulCore"
 import { soulCoreToTrashBlocked } from "../../../shared/rules/constraints"
 import { fireSoulCorePlaced } from "./soulCorePlaced"
-import { resolveAttackDeclared } from "./attackDeclared"
+import { recordOpponentAttackSummonCandidates, resolveAttackDeclared } from "./attackDeclared"
 import { resolveBlockDeclared } from "./blockDeclared"
 import { applyDeclaredBursts, finishSummonEffect } from "./keywords/burst"
 import { markPayConfirmed } from "./actions/pay"
@@ -399,7 +400,7 @@ function dispatchAction(
         case "summonFromTrash":
             return doPlayerSummonAction(state, pid, action)
         case "setBurst":
-            return doSetBurst(state, pid, action.handIndex)
+            return doSetBurst(state, pid, action.handIndex, action.fromTegamoto)
         case "setNexus":
             return doSetNexus(state, pid, action.handIndex, action.paySources, action.level, action.millPay, action.paySoulCoreFromReserve, action.placeSoulCoreFromReserve, action.cores, action.reserveOneCorePay)
         case "castMagic":
@@ -955,6 +956,7 @@ export function doSummon(
     }
     state.summoningFromHand = true // 通常召喚は手札から（fieldEvent.fromHandOnly）
     state.summoningPaid = true
+    if (cost === 0 && !isSoulSoku) state.summoningPaidZero = true // 0コスト／軽減0の通常召喚も「1コストも支払わず」（S10・Q8093）
     if (!state.winner) resolveTensho(state, pid, inst, false, true)
     if (state.pendingChoice) {
         pushResumeFrames(state, [
@@ -1109,27 +1111,6 @@ export function finishResshinsokuSummon(state: GameState, pid: PlayerId, info: R
     // 通常の召喚と同じく、召喚が終わったらフラッシュの優先権を相手へ渡す
     passFlashPriority(state, pid)
     if (state.winner) state.battle = null
-    return null
-}
-
-// バーストのセット（docs/design/BURST.md）。既にセット済みなら旧カードをトラッシュへ送ってから
-function doSetBurst(state: GameState, pid: PlayerId, handIndex: number): string | null {
-    const error = validateSetBurst(state, pid, handIndex)
-    if (error) return error
-    const player = state.players[pid]
-    const cardId = player.hand[handIndex]
-    if (cardId === undefined) return "手札にカードがありません"
-    // セットのたびにリザーブのコアをトラッシュへ置く効果（足りることは validateSetBurst で確認済み）
-    const required = burstSetCoresRequired(state, pid)
-    if (required > 0) {
-        player.reserve -= required
-        player.trashCores += required
-        log(state, `${player.name}は相手の効果により、バーストのセットにリザーブのコア${required}個をトラッシュへ置いた。`)
-    }
-    player.hand.splice(handIndex, 1)
-    placeBurst(state, pid, cardId)
-    player.burstSetThisTurn = true
-    queueHandReduced(state, pid, 1)
     return null
 }
 
@@ -1518,6 +1499,7 @@ export function doAttack(
     // 直前の【粉砕】の記録をクリアする（粉砕を持たないスピリットのアタック時に前回の値を拾わないように）
     delete state.lastFunsai
 
+    recordOpponentAttackSummonCandidates(state, pid, inst) // 【粉砕】前に候補確定（Q8053・S10）
     // 【粉砕】：アタック時、相手のデッキを上からこのスピリットのLvと同じ枚数破棄する（共通処理は resolveFunsai）。
     // onAttack の誘発より先に解決する：「【粉砕】で破棄した◯枚につき」の onAttack 効果が state.lastFunsai を参照するため、
     // 順序が逆だと常に空のまま発揮されてしまう

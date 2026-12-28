@@ -29,6 +29,8 @@ import { requestChoice } from "./targeting"
 import { millAllowed, millDeck } from "./zones/mill"
 import { tryLifeLossRevealGuard } from "./lifeGate"
 import { tryOfferHandUseNegate } from "./magic/negate"
+import { negateBurstActivation } from "./burstNegate"
+import { burstActivationBlockedFor, declareBurst } from "./keywords/burst"
 
 const DECLINE_DISCARD = "破棄しない（ライフを減らす）"
 const DECLINE_USE = "使わない（ライフを減らす）"
@@ -37,7 +39,7 @@ const isDeclineOption = (opt: string | undefined): boolean => opt === undefined 
 const declineOptionFor = (candidates: GuardCandidate[]): string =>
     candidates.every((c) => c.kind === "handSummon")
         ? DECLINE_SUMMON
-        : candidates.every((c) => c.kind === "freeMagic" || c.kind === "deckExclude" || c.kind === "handSummon")
+        : candidates.every((c) => c.kind === "freeMagic" || c.kind === "deckExclude" || c.kind === "handSummon" || c.kind === "setBurst")
           ? DECLINE_USE
           : DECLINE_DISCARD
 
@@ -106,6 +108,13 @@ type GuardCandidate =
           name: string
           label: string
       }
+    | {
+          kind: "setBurst"
+          cardId: string
+          effect: Extract<EffectDef, { kind: "burst" }>
+          name: string
+          label: string
+      }
 
 // blocked には、守る効果はあるのにデッキを破棄できず使えない理由を入れる（何も出ないと不具合に見える。2026-12-23 報告）
 function guardCandidates(
@@ -151,6 +160,24 @@ function guardCandidates(
                     ? `手札の${data.name}を破棄してライフを守る`
                     : `手札の${data.name}を破棄してライフ減少を${effect.maxDamage}に抑える`
             list.push({ kind: "handDiscard", index: i, cardId, effect, name: data.name, label })
+        }
+        // F48-3（BS48-030）：セットしているバーストが、相手の効果で自分のライフが減るとき、減らすかわりに条件を無視して発動できる
+        if (player.burstSet && player.burst !== null) {
+            const burstCardId = player.burst
+            const alreadyDeclared = (state.declaredBursts ?? []).some((d) => d.pid === targetPid && d.origin === "set" && d.cardId === burstCardId)
+            if (!alreadyDeclared) {
+                const data = getCard(burstCardId)
+                const effect = data.effects.find((e): e is Extract<EffectDef, { kind: "burst" }> => e.kind === "burst" && e.activateInsteadOfOpponentEffectLifeLoss === true)
+                if (effect && !burstActivationBlockedFor(state, targetPid, burstCardId)) {
+                    list.push({
+                        kind: "setBurst",
+                        cardId: burstCardId,
+                        effect,
+                        name: data.name,
+                        label: `セット中の${data.name}をバースト発動してライフを守る`,
+                    })
+                }
+            }
         }
     }
     // 召喚して守る形（beforeOwnLifeDamagedFromHand mode:"summon"）：相手によって自分のライフが1度に minLoss 以上減るとき、
@@ -373,6 +400,16 @@ function applyGuardCandidate(
         }
         return { kind: "capped", maxDamage: c.effect.maxDamage, ...(thenPay ? { thenPay } : {}) }
     }
+    if (c.kind === "setBurst") {
+        if (!player.burstSet || player.burst !== c.cardId) return { kind: "none" }
+        noteCoverage(c.effect, "burst")
+        const record = { pid: targetPid, cardId: c.cardId, event: c.effect.event, origin: "set" as const, ignoreCondition: true as const, lifeReduced: 0 }
+        log(state, `${player.name}はライフを減らすかわりに、セット中の${c.name}のバーストを発動した。`)
+        if (!negateBurstActivation(state, targetPid, c.cardId, { kind: "declare", record })) {
+            declareBurst(state, record)
+        }
+        return { kind: "guarded" }
+    }
     if (c.kind === "selfToDeckBottom") {
         if (!battlers(player).some((s) => s.instanceId === c.source.instanceId)) return { kind: "none" }
         if (bounceDenial(state, targetPid, c.source, "deckBottom", true) !== null) return { kind: "none" }
@@ -437,6 +474,8 @@ function guardCardOf(state: GameState, pid: PlayerId, c: GuardCandidate): Option
             return { cardId: c.source.cardId, zone: "field", note: "デッキの下に戻す" }
         case "discardSelfKourinOrigin":
             return { cardId: c.source.cardId, zone: "field", note: "煌臨元を破棄" }
+        case "setBurst":
+            return { cardId: c.cardId, zone: "burst", note: "バースト発動" }
     }
 }
 

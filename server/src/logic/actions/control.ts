@@ -19,7 +19,7 @@ import { keywordActivatedHandItems } from "../handFreeSummon"
 import { findInstanceAnywhere, getCard, log, opponentOf, pushSameEffectContinuation, resolveInOrder, suspend } from "../GameState"
 import { gatePickedTargets, pickTargets } from "../pickTargets"
 import { costPayPlan, countEffectCounter, destroyCombinedBraves, payAutoPlan, recordTimed, findSpiritAny, flushBounces, markBounce, placeBurst, requestChoice, resistanceAgainst, resolveAction, summonFreeFromHandIndex, summonFreeFromTrashIndex, tryInteractiveCardChoice, requestCardChoice } from "../EffectModules"
-import { moveCardCandidates } from "./moveCards"
+import { moveCardCandidates } from "./moveCardsCandidates"
 import { handGainDenial } from "../handGate"
 import { flushSummonBatch, startSummonBatch } from "../summon"
 import { summonExhaustedAfterMods } from "../keywords/keywordReveal"
@@ -33,6 +33,8 @@ import { markPays, viableModeIndexes, unpayableLine } from "./pay"
 import { redirectedTargetId, settleList } from "../designation"
 import { endBattleNow } from "../battleResolve"
 import { destroyNexus } from "../removal"
+import { markSummonEffectResolved } from "../keywords/burst"
+import { unknownCondition } from "../../../../shared/unknownCondition"
 import { exhaustSpirit, refreshSpirit } from "../state/exhaust"
 import { payOpponentSpiritExhaust } from "../targetNegate"
 import { refreshOneOwnCandidates } from "./exhaustRefresh"
@@ -1664,8 +1666,21 @@ const remainOnFieldSelfHandler: ActionHandler<"remainOnFieldSelf"> = (ctx, actio
 }
 
 const suppressOpponentBurstHandler: ActionHandler<"suppressOpponentBurst"> = (ctx, action) => {
-    const suppress = action.cond === undefined || ifCondMet(ctx, action.cond)
-    ctx.resolve(action.action, suppress ? { suppressOpponentBurst: true } : undefined)
+    const timing = action.condTiming ?? "before"
+    if (timing === "after") {
+        if (action.cond === undefined) return
+        ctx.resolve(action.action, { suppressOpponentBurstAfterCond: action.cond })
+        if (!ctx.state.pendingChoice && ctx.self !== null && ifCondMet(ctx, action.cond)) {
+            markSummonEffectResolved(ctx.state, ctx.self, true)
+        }
+        return
+    }
+    if (timing === "before") {
+        const suppress = action.cond === undefined || ifCondMet(ctx, action.cond)
+        ctx.resolve(action.action, suppress ? { suppressOpponentBurst: true } : undefined)
+        return
+    }
+    unknownCondition("suppressOpponentBurst.condTiming", timing)
 }
 
 const handlers = {
@@ -1694,6 +1709,30 @@ const handlers = {
         if (!inst || !isTrashWaiting(inst)) return
         stayOnFieldRevived(ctx.state, ctx.owner, inst, action.rested)
         log(ctx.state, `${ctx.state.players[ctx.owner].name}の${getCard(inst.cardId).name}は、${action.sourceName}の効果で${action.rested ? "疲労" : "回復"}状態でフィールドに残った。`)
+    },
+    reviveOneDestroyedByHandSummonInternal: (ctx, action) => {
+        // 破壊待機中の自分のスピリットで filter に合う1体を持ち主が選んで同じ状態で残す（BS49-038-1）。
+        // 同時破壊で複数いれば持ち主が選ぶ。1体だけなら聞かない
+        const targets = ctx.state.players[ctx.owner].field.spirits.filter(
+            (s) => s.waiting?.kind === "destroy" && matchesTarget(ctx.state, ctx.owner, s, action.filter),
+        )
+        if (targets.length === 0) return
+        const chosen = ctx.targetInstanceId !== undefined ? targets.find((s) => s.instanceId === ctx.targetInstanceId) : undefined
+        if (chosen === undefined && targets.length > 1 && ctx.state.interactiveTargets) {
+            suspend(ctx.state, {
+                pid: ctx.owner,
+                kind: "target",
+                prompt: `${action.sourceName}：フィールドに残すスピリットを選んでください`,
+                candidates: targets.map((s) => s.instanceId),
+                optional: false,
+                action,
+                selfInstanceId: null,
+            })
+            return
+        }
+        const inst = chosen ?? targets[0]!
+        stayOnFieldRevived(ctx.state, ctx.owner, inst, inst.isRested)
+        log(ctx.state, `${ctx.state.players[ctx.owner].name}の${getCard(inst.cardId).name}は、${action.sourceName}の効果で同じ状態でフィールドに残った。`)
     },
     reviveAllDestroyedByHandSummonInternal: (ctx, action) => {
         const targets = ctx.state.players[ctx.owner].field.spirits.filter((s) => s.waiting?.kind === "destroy")

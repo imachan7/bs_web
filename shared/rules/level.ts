@@ -460,7 +460,8 @@ export function nexusEffectsDisabledFor(
     entry?: { levels: number[] | null },
 ): boolean {
     if (timedPlayerRules(board, pid).some((c) => c.type === "nexusEffectsDisabledForPid")) return true
-    const opp = board.players[pid === "p1" ? "p2" : "p1"]
+    const oppPid: PlayerId = pid === "p1" ? "p2" : "p1"
+    const opp = board.players[oppPid]
     const sources = [
         ...battlers(opp),
         ...nexusInstances(opp),
@@ -474,7 +475,8 @@ export function nexusEffectsDisabledFor(
             if (effect.target !== "opponentAll" && effect.target !== "bothAll") continue
             if (effect.lentOnly && !isVirtualSource(source)) continue
             if (!effectActiveAtLevel(effect.levels, currentLevel(source).level)) continue
-            if (effect.condition !== undefined && "ownFieldOnlyColor" in effect.condition && !ownFieldOnlyColor(board, pid === "p1" ? "p2" : "p1", effect.condition.ownFieldOnlyColor, effect.condition.spiritsOnly)) continue
+            if (effect.turn !== undefined && (effect.turn === "own") !== (board.turnPlayer === oppPid)) continue
+            if (effect.condition !== undefined && "ownFieldOnlyColor" in effect.condition && !ownFieldOnlyColor(board, oppPid, effect.condition.ownFieldOnlyColor, effect.condition.spiritsOnly)) continue
             if (effect.condition !== undefined && "selfHasSoulCore" in effect.condition && !selfHasSoulCore(board, source)) continue
             if (effect.filter !== undefined && (!nexus || !matchesTarget(board, pid, nexus, effect.filter, source.instanceId))) continue
             if (effect.targetLevels && (!nexus || !effect.targetLevels.includes(currentLevel(nexus).level))) continue
@@ -506,6 +508,7 @@ export function nexusEffectsDisabledFor(
             if (effect.targetLevels && (!nexus || !effect.targetLevels.includes(currentLevel(nexus).level))) continue
             if (effect.targetEffectLevels && (!entry || (entry.levels !== null && !entry.levels.some((l) => effect.targetEffectLevels!.includes(l))))) continue
             if (effect.phase !== undefined && effect.phase !== board.phase) continue
+            if (effect.turn !== undefined && (effect.turn === "own") !== (board.turnPlayer === pid)) continue
             if (effect.condition !== undefined && "ownFieldOnlyColor" in effect.condition && !ownFieldOnlyColor(board, pid, effect.condition.ownFieldOnlyColor, effect.condition.spiritsOnly)) continue
             if (effect.condition !== undefined && "selfHasSoulCore" in effect.condition && !selfHasSoulCore(board, source)) continue
             if (effect.filter !== undefined && (!nexus || !matchesTarget(board, pid, nexus, effect.filter, source.instanceId))) continue

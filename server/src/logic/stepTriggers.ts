@@ -16,13 +16,14 @@ import { applyDeclaredBursts, requestActivationConfirm, resolveAction } from "./
 import { claimOnce, isOnceNameUsed, isOnceUsed, markOnceUsed, revertOnceUsed } from "./oncePerTurn"
 import { soulCoreInZone } from "../../../shared/rules/soulCore"
 import { fireFieldEventTriggers } from "./fieldEventTriggers"
-import { moveCardCandidates } from "./actions/moveCards"
+import { moveCardCandidates } from "./actions/moveCardsCandidates"
 import { activationPrompt, confirmPromptIfOptional, isStillOnField } from "./triggers"
 import { stepConditionMet } from "../../../shared/rules/stepCondition"
 import { kourinCheckCard } from "../../../shared/rules/kourin"
 import { offerKourinStepStart } from "./keywords/kourin"
 import { wrapKeywordResolved } from "./keywords/keywordResolved"
-import { mainStepStartFreeMagicItems, opponentEndStepHandKourinItems, resolveHandKourin, resolveMainStepStartFreeMagicAsk } from "./handFreeSummon"
+import { mainStepStartFreeMagicItems, resolveHandKourin, resolveMainStepStartFreeMagicAsk } from "./handFreeSummon"
+import { opponentEndStepHandKourinItems } from "./summonOnOpponentAction"
 
 // バトルの勝者側プレイヤーのフィールド（ネクサス＋スピリット）を走査し、
 // kind: "battleWon" かつ role 一致（role:"any"はどちらの役割でも一致）かつレベル条件を満たす効果を実行する

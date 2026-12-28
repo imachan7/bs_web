@@ -381,11 +381,11 @@ const lifeCrushHandler: ActionHandler<"lifeCrush"> = (ctx, action) => {
         const nextAction = cap !== undefined ? { ...action, lifeGuardCap: cap } : action
         const dest =
             action.dest === "trash"
-                ? "trash"
+                ? (lifeCoresRedirectDest(state, opp, spiritLifeSource(owner, ctx.srcType, self), "trash") ?? "trash")
                 : action.dest === "void"
                   ? "void"
                   : action.dest === "reserve"
-                    ? (lifeCoresRedirectDest(state, opp, spiritLifeSource(owner, ctx.srcType, self)) ?? "reserve")
+                    ? (lifeCoresRedirectDest(state, opp, spiritLifeSource(owner, ctx.srcType, self), "reserve") ?? "reserve")
                     : (() => {
                           throw new Error(`lifeCrush: 想定外の dest (${String(action.dest)})`)
                       })()
@@ -408,19 +408,15 @@ const lifeCrushHandler: ActionHandler<"lifeCrush"> = (ctx, action) => {
         // dest:"void" はボイド行き（ゲームから完全に取り除く。BS15-027虚天帝ホウオウガ）
         // dest:"redirectedVoid" はリザーブ→ボイド振り替え（BS35-073。[ソウルコア]はボイドに置けずリザーブへ。Q22727・Q22728）
         if (dest === "trash") player.trashCores += dealt
-        else if (dest === "redirectedVoid") {
-            if (soulTaken) player.reserve += 1
-        } else if (dest !== "void") player.reserve += dealt
+        else if (dest === "redirectedVoid") { if (soulTaken) player.reserve += 1 }
+        else if (dest === "redirectedVoidOrTrash") { if (soulTaken) player.trashCores += 1 }
+        else if (dest !== "void") player.reserve += dealt
         const destLabel =
-            dest === "trash"
-                ? "トラッシュ"
-                : dest === "void"
-                  ? "ボイド"
-                  : dest === "redirectedVoid"
-                    ? soulTaken
-                        ? "ボイド（[ソウルコア]はリザーブ）"
-                        : "ボイド"
-                    : "リザーブ"
+            dest === "trash" ? "トラッシュ"
+            : dest === "void" ? "ボイド"
+            : dest === "redirectedVoid" ? (soulTaken ? "ボイド（[ソウルコア]はリザーブ）" : "ボイド")
+            : dest === "redirectedVoidOrTrash" ? (soulTaken ? "ボイド（[ソウルコア]はトラッシュ）" : "ボイド")
+            : "リザーブ"
         log(
             state,
             `${sourceName}：${player.name}のライフからコア${dealt}個を${destLabel}に置いた。（残りライフ${player.life}）`,

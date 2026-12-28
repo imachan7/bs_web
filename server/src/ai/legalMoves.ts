@@ -589,6 +589,13 @@ function burstMoves(state: GameState, pid: PlayerId): AiMove[] {
         seen.add(cardId)
         moves.push({ action: { type: "setBurst", handIndex }, reason: `${getCard(cardId).name}をバーストにセット`, burstRank: rank })
     })
+    player.tegamoto.forEach((cardId, handIndex) => {
+        if (seen.has(`tegamoto:${cardId}`) || validateSetBurst(state, pid, handIndex, true) !== null) return
+        const rank = burstRank(cardId, player.life)
+        if (rank <= current) return
+        seen.add(`tegamoto:${cardId}`)
+        moves.push({ action: { type: "setBurst", handIndex, fromTegamoto: true }, reason: `手元の${getCard(cardId).name}をバーストにセット`, burstRank: rank })
+    })
     return moves
 }
 

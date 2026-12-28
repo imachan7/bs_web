@@ -209,6 +209,9 @@ export type EffectDefTrigger =
           alsoDrawIfDestroyedColor?: Color // ownSpiritDestroyed 限定。「さらに」＝同時。destroyedColorFilter と違い action 全体は止めない
           returnSelfToHandAfter?: true // finishBurstActivation の既定の行き先（トラッシュ）を上書きし、「その後」に手札へ戻す
           activateWhenDiscardedByOpponent?: true // セットしているこのカードが相手によって破棄されたとき、バースト条件を無視して発動できる（BS28-072・074・081。宣言は破棄の時点で fireDiscardedBurstCheck が取る）
+          activateInsteadOfOpponentEffectLifeLoss?: true // セットしているこのカードは相手の効果で自分のライフが減るとき、自分のライフを減らすかわりに、バースト条件を無視して発動できる（F48-3・BS48-030。tegamotoLifeGuard.ts の guardCandidates が拾う）
+          canSetFromTegamoto?: true // 手元にあるこのカードはバーストとしてセットできる（F48-8・BS48-046。shared/rules/setBurst.ts の setBurstDenial が判定）
+          activateFromHandAfterOwnBurst?: { onlyColor: Color } // 手札にあるこのカードは、自分の指定色1色のバースト発動後、バースト条件を無視してこのカードのバーストを発動できる（F48-13・BS48-064・Q7734・Q7735）
           ignoreOpponentActivationBan?: true // セットしているこのバーストは相手の「バーストを発動できない」効果を受けない（F20。BS40-022。Q6378）
       }
     | {
@@ -922,10 +925,11 @@ export type EffectDefTrigger =
       }
     | {
           id: string
-          kind: "trashReturnOnNameSummoned" // トラッシュにあるこのカード自身の効果：自分のスピリット/アルティメットが召喚された／《煌臨》したとき、条件（nameIncludes／family／cost／team／paidCostOnly）を満たせば手札に戻る（既定は強制。optional:true で任意確認。同名が複数あればそれぞれ戻る：Q4462・Q20933・Q20609）
+          kind: "trashReturnOnNameSummoned" // トラッシュにあるこのカード自身の効果：自分のスピリット/アルティメットが召喚された／《煌臨》したとき、条件（nameIs／nameIncludes／family／cost／team／paidCostOnly）を満たせば手札に戻る（既定は強制。optional:true で任意確認。同名が複数あればそれぞれ戻る：Q4462・Q20933・Q20609）
           levels: null
           on: ("summoned" | "kourin")[] // どの出来事で戻るか（必須。召喚のみ ["summoned"]、召喚と《煌臨》の両方 ["summoned", "kourin"]）
-          nameIncludes?: string
+          nameIs?: string // F50-16（BS50-RV013）：カード名の完全一致（「カード名：「〜」が召喚されたとき」）。nameIncludes と同時指定不可
+          nameIncludes?: never
           family?: FamilyFilter // あれば召喚されたカードの系統で見る（OR は判定を参照）
           team?: string // あれば召喚されたカードのチームで見る（F31-3・BSC31-017-1）
           paidCostOnly?: true // 「コストを支払って召喚されたとき」（F31-3・BSC31-017-1）
@@ -936,12 +940,45 @@ export type EffectDefTrigger =
           onceScope?: never
       }
     | {
+          id: string
+          kind: "trashReturnOnNameSummoned"
+          levels: null
+          on: ("summoned" | "kourin")[]
+          nameIncludes: string // カード名の部分一致（「カード名に「〜」を含む」）。nameIs と同時指定不可
+          nameIs?: never
+          family?: FamilyFilter
+          team?: string
+          paidCostOnly?: true
+          kinds?: ("spirit" | "ultimate")[]
+          cost?: ResolvedTargetFilter["cost"]
+          optional?: true
+          oncePerTurn?: never
+          onceScope?: never
+      }
+    | {
           // oncePerTurn を書くときは onceScope:"name" を必須にする（省略で個体スコープと誤解するのを防ぐ。CB01 FC1-4d・CB01-060-1）
           id: string
           kind: "trashReturnOnNameSummoned"
           levels: null
           on: ("summoned" | "kourin")[]
-          nameIncludes?: string
+          nameIs?: string
+          nameIncludes?: never
+          family?: FamilyFilter
+          team?: string
+          paidCostOnly?: true
+          kinds?: ("spirit" | "ultimate")[]
+          cost?: ResolvedTargetFilter["cost"]
+          optional?: true
+          oncePerTurn: true
+          onceScope: "name"
+      }
+    | {
+          id: string
+          kind: "trashReturnOnNameSummoned"
+          levels: null
+          on: ("summoned" | "kourin")[]
+          nameIncludes: string
+          nameIs?: never
           family?: FamilyFilter
           team?: string
           paidCostOnly?: true

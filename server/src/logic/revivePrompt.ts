@@ -127,7 +127,12 @@ export function suspendReviveLifeSoulChoice(
                   { label: "[ソウルコア]は残す（通常コアをボイドへ）", soulFromLife: false },
                   { label: "[ソウルコア]を含める（リザーブへ）", soulFromLife: true },
               ]
-            : [
+            : dest === "redirectedVoidOrTrash"
+              ? [
+                    { label: "[ソウルコア]は残す（通常コアをボイドへ）", soulFromLife: false },
+                    { label: "[ソウルコア]を含める（トラッシュへ）", soulFromLife: true },
+                ]
+              : [
                   { label: "[ソウルコア]は残す", soulFromLife: false },
                   { label: "[ソウルコア]を含める", soulFromLife: true },
               ]

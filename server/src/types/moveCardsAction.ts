@@ -163,6 +163,20 @@ export type MoveCardsOtherAction = MoveCardsCommon & MoveCardsCount & {
         random?: never
     }
     | {
+        from: "hand"
+        dest: "deckBottom"
+        count: "all"
+        downToOrLess: number // F51-22（BS51-060・Q8102・Q29881）：手札が downToOrLess 枚以下になるように非公開のまま好きな順番でデッキの下に戻す（0〜downToOrLess 枚を残す。超過中はキャンセル不可、以下になってからスキップ可）
+        pay?: never
+        keyword?: never
+        picks?: never
+        picksOptional?: never
+        random?: never
+        orderBy?: never
+        revealed?: never
+        downTo?: never
+    }
+    | {
         from: "trash" | "hand" | "deck" | "fieldMagic" | "tegamoto"
         dest: "hand" | "deckTop" | "deckBottom" | "deckTopOrBottom" | "tegamoto" | "activateBurst" | "trash" | "exMark" | "fieldMagic"
         pay?: never

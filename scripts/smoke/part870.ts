@@ -3,7 +3,7 @@ import { act, assert, createGame, createInstance, getCard, refreshLevelAsOverrid
 import type { GameState, PlayerId } from "./helpers"
 import { scenario } from "./scenario"
 import { isTrashCardProtected } from "../../shared/rules"
-import { moveCardCandidates } from "../../server/src/logic/actions/moveCards"
+import { moveCardCandidates } from "../../server/src/logic/actions/moveCardsCandidates"
 
 const BLADRA = "BS23-003" // シャイニング・ブレイドラ（赤・【強化】BP破壊）
 const DEATHSCYTHE = "BS23-058" // 魔剣デスサイズ（紫ブレイヴ・トラッシュ耐性）

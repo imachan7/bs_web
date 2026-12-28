@@ -1775,7 +1775,10 @@ function resolveOpponentLifeDownTo(ctx: ActionCtx, action: RemoveCoresAction): v
     const effectiveN = cap !== undefined ? Math.min(n, cap) : n
     const nextAction = cap !== undefined ? { ...action, lifeGuardCap: cap } : action
     const rawDest = action.to ?? "reserve"
-    const dest = rawDest === "reserve" ? (lifeCoresRedirectDest(state, opp, spiritLifeSource(owner, srcType, self)) ?? "reserve") : rawDest
+    const dest =
+        rawDest === "reserve" || rawDest === "trash"
+            ? (lifeCoresRedirectDest(state, opp, spiritLifeSource(owner, srcType, self), rawDest) ?? rawDest)
+            : rawDest
     let taken = effectiveN
     let soulTaken = false
     if (dest === "life") {
@@ -1804,6 +1807,9 @@ function resolveOpponentLifeDownTo(ctx: ActionCtx, action: RemoveCoresAction): v
     if (dest === "redirectedVoid") {
         if (soulTaken) player.reserve += 1
         log(state, `${sourceName}：${player.name}のライフのコア${taken}個を${soulTaken ? "ボイド（[ソウルコア]はリザーブ）" : "ボイド"}に置いた。`)
+    } else if (dest === "redirectedVoidOrTrash") {
+        if (soulTaken) player.trashCores += 1
+        log(state, `${sourceName}：${player.name}のライフのコア${taken}個を${soulTaken ? "ボイド（[ソウルコア]はトラッシュ）" : "ボイド"}に置いた。`)
     } else {
         depositTo(state, opp, dest, taken, "ライフ")
     }

@@ -10,11 +10,16 @@ import { handGainDenial } from "../handGate"
 import { notifyHandGained } from "../fieldEventTriggers"
 import { recordMoved } from "../record"
 import { notifyOwnFieldMagicPlaced } from "../handFreeSummon"
+import { cardSelfImmuneInZone } from "../../../../shared/rules/cardSelfImmunity"
 
 type MoveCards = Extract<EffectAction, { type: "moveCards" }>
 
-// フィールドに置いてあるマジック1枚を持ち主のトラッシュへ破棄する（破棄条件の fieldEvent から呼ぶ）
-export function trashFieldMagic(state: GameState, ownerPid: PlayerId, inst: CardInstance): void {
+// フィールドに置いてあるマジック1枚を持ち主のトラッシュへ破棄する（破棄条件の fieldEvent・moveFromFieldMagic から呼ぶ）
+export function trashFieldMagic(state: GameState, ownerPid: PlayerId, inst: CardInstance, effectOwnerPid?: PlayerId): void {
+    if (effectOwnerPid !== undefined && cardSelfImmuneInZone(state, ownerPid, inst.cardId, "fieldMagic", effectOwnerPid)) {
+        log(state, `${getCard(inst.cardId).name}は効果で破棄されない。`)
+        return
+    }
     const player = state.players[ownerPid]
     const index = player.field.magics.findIndex((m) => m.instanceId === inst.instanceId)
     if (index === -1) return
@@ -38,7 +43,11 @@ export function trashFieldMagicStep(ctx: ActionCtx, zonePid: PlayerId, instId: s
 // moveCards from:"fieldMagic" の候補：ゾーンの持ち主（side）のフィールドに残っているマジックで pick に合うもの（BSC18-008・026）
 export function fieldMagicCandidates(state: GameState, owner: PlayerId, action: MoveCards, selfCardId?: string): CardInstance[] {
     const zonePid = action.side === "opponent" ? opponentOf(owner) : owner
-    return state.players[zonePid].field.magics.filter((m) => matchesPick(m.cardId, action.pick, undefined, selfCardId, state, zonePid))
+    return state.players[zonePid].field.magics.filter(
+        (m) =>
+            matchesPick(m.cardId, action.pick, undefined, selfCardId, state, zonePid) &&
+            !(action.dest === "trash" && cardSelfImmuneInZone(state, zonePid, m.cardId, "fieldMagic", owner)),
+    )
 }
 
 // moveCards（alsoFrom:"fieldMagic"）の候補一覧を共通エントリ形式へ絞る
@@ -83,7 +92,7 @@ export function moveFromFieldMagic(ctx: ActionCtx, action: MoveCards): void {
             log(state, `${getCard(inst.cardId).name}は${player.name}の手札に戻った。`)
             notifyHandGained(state, zonePid, 1)
         } else {
-            trashFieldMagic(state, zonePid, inst)
+            trashFieldMagic(state, zonePid, inst, owner)
         }
         const { asked: _a, ...rest } = action
         ctx.resolve({ ...rest, done: [...done, inst.cardId] })

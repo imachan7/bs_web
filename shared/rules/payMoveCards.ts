@@ -114,7 +114,11 @@ export function moveCardCandidatesShared(
 
 function fieldMagicCandidatesShared(board: Board, owner: PlayerId, action: MoveCardsAction, selfCardId?: string): CardInstance[] {
     const zonePid = action.side === "opponent" ? opponentOf(owner) : owner
-    return board.players[zonePid].field.magics.filter((m) => matchesPick(m.cardId, action.pick, undefined, selfCardId, board, zonePid))
+    return board.players[zonePid].field.magics.filter(
+        (m) =>
+            matchesPick(m.cardId, action.pick, undefined, selfCardId, board, zonePid) &&
+            !(action.dest === "trash" && cardSelfImmuneInZone(board, zonePid, m.cardId, "fieldMagic", owner)),
+    )
 }
 
 export function moveCardsPayableShared(

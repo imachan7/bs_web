@@ -20,6 +20,7 @@ export type ActivatedCondition =
     | "selfBlocking"
     | { ownAllHaveTeam: string }
     | { ownAllHaveFamily: string }
+    | { ownAllBattlersHaveFamily: string } // F50-17（BS50-063）：自分のスピリット/アルティメットすべてが指定系統を持つ（ネクサスは数えない）
     | { ownTeamAtLeast: { team: string; count: number; restedOnly?: true } }
     | { ownFamilyCountAtLeast: { family: FamilyFilter; count: number } } // 指定系統の自分のスピリットがcount体以上（BSC28-CP02-2。枝の cond と同じ数え方）
     | { selfHasSoulCore: true }
@@ -77,8 +78,8 @@ export type EffectDef =
       }
     | {
           id: string
-          kind: "cardSelfImmunity" // 手札・手元・トラッシュ・オープン中・煌臨元にあるこのカード自身が効果を受けない（S7。旧 trashImmunity・handSelfImmune を統合。判定は shared/rules/cardSelfImmunity.ts）
-          zones: ("hand" | "tegamoto" | "trash" | "revealed" | "kourinOrigin")[] // 必須（空配列不可）
+          kind: "cardSelfImmunity" // 手札・手元・トラッシュ・オープン中・煌臨元・フィールドマジックにあるこのカード自身が効果を受けない／破棄されない（S7・F50-14。判定は shared/rules/cardSelfImmunity.ts）
+          zones: ("hand" | "tegamoto" | "trash" | "revealed" | "kourinOrigin" | "fieldMagic")[] // 必須（空配列不可）
           from: "any" | "opponent" // 必須。"any"＝一切の効果、"opponent"＝相手の効果
           protectMagicUse?: true // マジックとして使用したこのカードの効果も相手の無効化（magicNegate）を受けない（BS45-051・Q7371）
       }
@@ -349,6 +350,7 @@ export type EffectDef =
           // discardHandFamily=手札にある指定系統（配列＝OR）のスピリットカード1枚を破棄。exhaustOwnFamilyOne=フィールドの指定系統（配列＝OR）の回復状態スピリット1体を疲労。
           // { discardHandOne; exhaustSelf }=手札1枚を破棄しこのスピリット自身を疲労。選択式コストは候補2つ以上で対話モードなら持ち主が選ぶ（COST_MODEL.md §2。非対話は自動選択）。{ discardHandKeyword }=指定キーワードを静的に持つ手札のスピリットカード1枚を破棄
           oncePerTurn?: true // 「ターンに1回」。発生源のスピリット1体につきターン1回
+          oncePerAttackStep?: true // F50-11（BS50-046）：発生源1体につきアタックステップに1回（追加アタックステップでは再び使える。記録は triggeredUsedAttackStep を共用）
           onceScope?: "name" // oncePerTurn と併用。個体でなくプレイヤーごと・カード名ごとに1回（「この効果はターンに1回しか使えない」）
           maxPerTurn?: number // 「ターンにN回まで」。oncePerTurn の回数版。onceScope:"name" と併用でプレイヤーごと・カード名ごとに数える（BS20-X01「ターンに3回までしか使えない」）
           condition?: ActivatedCondition | { allOf: ActivatedCondition[] } // 発動条件（単一または allOf によるAND併記。BSC21-X04-2）

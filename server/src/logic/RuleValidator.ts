@@ -18,7 +18,7 @@ import { coreRemovalAllowed, coreRemovalCapacity } from "./coreGate"
 import { combinedGateOk, effectStoppedFor, entryActive } from "../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../shared/coverage"
 import { canPayFreeSummonSurcharge } from "./summonSurcharge"
-import { moveCardCandidates } from "./actions/moveCards"
+import { moveCardCandidates } from "./actions/moveCardsCandidates"
 import type { CardData, CardInstance, CardType, Color, EffectAction, GameState, PaySource, PlayerId, TimedContent } from "../type"
 import { summonFromHandFreeCandidateMatches, summonZoneCards, summonZones } from "./summon"
 import { summonConditionIgnoreNeedsSoulCore, summonDenial } from "./summonGate"
@@ -769,8 +769,8 @@ export function validateSetNexus(
 // 対象カードが kind:"burst" を持たないなら拒否する（公式ルールは敗北だが、誤操作で敗北させるのは
 // 体験が悪いので拒否に簡略化する。2026-09-11 ユーザー確認）。setBurstFromHand（効果によるセット）は
 // この検証を経由しない別経路のため、ターン1回制限を受けない
-export function validateSetBurst(state: GameState, pid: PlayerId, handIndex: number): string | null {
-    return setBurstDenial(state, pid, handIndex)
+export function validateSetBurst(state: GameState, pid: PlayerId, handIndex: number, fromTegamoto?: boolean): string | null {
+    return setBurstDenial(state, pid, handIndex, fromTegamoto)
 }
 
 // ネクサスの配置コストをデッキ破棄で支払う枚数を決める。
@@ -1258,6 +1258,10 @@ export function validateActivateAbility(
     // 〔バトル1回〕（oncePerBattle）：このバトルで発動済みなら拒否（バトル終了で枠は戻る）
     if (effect.oncePerBattle && isOncePerBattleUsed(state, inst, effect.id)) {
         return "この効果はバトルに1回しか使えません"
+    }
+    // 「ステップに1回」（oncePerAttackStep）：triggered と記録（triggeredUsedAttackStep）を共用する（F50-11・BS50-046）
+    if (effect.oncePerAttackStep === true && inst.triggeredUsedAttackStep?.[effect.id] === (state.attackStepSeq ?? 0)) {
+        return "この効果はアタックステップに1回しか使えません"
     }
     // ゲーム中に1回しか使えないキーワード能力（プレイヤーごと。【EXドライブ】Q18059・Q18060）
     if (effect.oncePerGameByKeyword !== undefined && state.players[pid].usedOncePerGameKeywords?.includes(effect.oncePerGameByKeyword)) {

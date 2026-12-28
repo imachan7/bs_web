@@ -2683,7 +2683,7 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
             // cardSelfImmunity（S7）：zones（空配列不可・重複不可）と from（"any" | "opponent"）は必須
             if (e.kind === "cardSelfImmunity") {
                 const raw = e as { zones?: unknown; from?: unknown }
-                const validZone = (z: unknown): boolean => z === "hand" || z === "tegamoto" || z === "trash" || z === "revealed" || z === "kourinOrigin"
+                const validZone = (z: unknown): boolean => z === "hand" || z === "tegamoto" || z === "trash" || z === "revealed" || z === "kourinOrigin" || z === "fieldMagic"
                 if (!Array.isArray(raw.zones) || raw.zones.length === 0 || !raw.zones.every(validZone) || new Set(raw.zones).size !== raw.zones.length) {
                     add(id, `cardSelfImmunity の zones が未指定または不正: ${String(e.id)}`)
                 }
@@ -2734,6 +2734,42 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
                 }
                 if ((e as { byOpponentEffectOnly?: unknown }).byOpponentEffectOnly !== undefined) {
                     add(id, `freeSummonFromHand event:"ownSpiritDestroyed" に旧 byOpponentEffectOnly は書けない（cause の "opponentEffect" を使う）: ${String(e.id)}`)
+                }
+            }
+            // S10 の出来事3つ：絞り込みとゾーンは必須（省略すると全アタック／全破棄で聞いてしまう）
+            if (e.kind === "freeSummonFromHand" && (e.event === "opponentBattlerAttacked" || e.event === "ownBurstDiscardedByOpponent" || e.event === "opponentSummonedWithoutPaying")) {
+                const raw = e as { subject?: unknown; burstPick?: unknown; zones?: unknown }
+                const validZones = Array.isArray(raw.zones) && raw.zones.length > 0 && raw.zones.every((z) => z === "hand" || z === "trash") && new Set(raw.zones).size === raw.zones.length
+                if (!validZones) {
+                    add(id, `freeSummonFromHand event:"${e.event}" の zones（"hand" | "trash" の空でない重複なし配列）が未指定または不正: ${String(e.id)}`)
+                }
+                if (e.event === "opponentBattlerAttacked" && (typeof raw.subject !== "object" || raw.subject === null)) {
+                    add(id, `freeSummonFromHand event:"opponentBattlerAttacked" の subject（アタッカーの絞り込み）が未指定: ${String(e.id)}`)
+                }
+                if (e.event === "ownBurstDiscardedByOpponent" && (typeof raw.burstPick !== "object" || raw.burstPick === null)) {
+                    add(id, `freeSummonFromHand event:"ownBurstDiscardedByOpponent" の burstPick（破棄されたバーストの絞り込み）が未指定: ${String(e.id)}`)
+                }
+            }
+            if (e.kind === "freeSummonFromHand" && e.event !== "opponentBattlerAttacked" && (e as { subject?: unknown }).subject !== undefined) {
+                add(id, `freeSummonFromHand の subject は event:"opponentBattlerAttacked" 限定: ${String(e.id)}`)
+            }
+            if (e.kind === "freeSummonFromHand" && e.event !== "ownBurstDiscardedByOpponent" && (e as { burstPick?: unknown }).burstPick !== undefined) {
+                add(id, `freeSummonFromHand の burstPick は event:"ownBurstDiscardedByOpponent" 限定: ${String(e.id)}`)
+            }
+            // reviveOneDestroyedOwn（BS49-038-1）は残す1体の絞り込み filter が必須で、ownSpiritDestroyed 限定
+            if (e.kind === "freeSummonFromHand" && (e as { reviveOneDestroyedOwn?: unknown }).reviveOneDestroyedOwn !== undefined) {
+                const reviveOne = (e as { reviveOneDestroyedOwn?: { filter?: unknown } }).reviveOneDestroyedOwn
+                if (e.event !== "ownSpiritDestroyed" || typeof reviveOne?.filter !== "object" || reviveOne.filter === null) {
+                    add(id, `freeSummonFromHand の reviveOneDestroyedOwn は event:"ownSpiritDestroyed" 限定で filter が必須: ${String(e.id)}`)
+                }
+            }
+            // placeCores slots（BS51-055-2）：枠は空でない配列で各枠に filter が必須。to:"spirit" 以外・spread／targets との併用は無言で壊れるので止める
+            for (const m of JSON.stringify(e).matchAll(/\{[^{}]*"type":"placeCores"[^{}]*"slots":(\[[^\]]*\])[^{}]*\}/g)) {
+                let slots: unknown
+                try { slots = JSON.parse(m[1]!) } catch { slots = undefined }
+                const validSlots = Array.isArray(slots) && slots.length > 0 && slots.every((s) => typeof s === "object" && s !== null && typeof (s as { filter?: unknown }).filter === "object" && (s as { filter?: unknown }).filter !== null)
+                if (!validSlots || !m[0].includes('"to":"spirit"') || m[0].includes('"spread"') || m[0].includes('"targets"')) {
+                    add(id, `placeCores slots は to:"spirit" で filter つきの空でない枠配列が必須（spread／targets と併用不可）: ${String(e.id)}`)
                 }
             }
             if (e.kind === "freeSummonFromHand" && e.event === "ownFieldMagicPlaced" && (typeof (e as { typeTag?: unknown }).typeTag !== "string" || !Array.isArray((e as { zones?: unknown }).zones) || (e as { uniqueByName?: unknown }).uniqueByName !== true)) {
