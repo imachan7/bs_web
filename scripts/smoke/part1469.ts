@@ -118,6 +118,8 @@ console.log("=== 2. N8（BS34-052-2）: 宣言時支払いの固定額3コスト
     s.players.p2.reserve = 5
 
     assert(burstActivationFee(s, "p2", SANSATSU, "set") === 3, "バースト発動料は3コスト")
+    // 選ばれし探索者アレックス。払うのはプレイヤーなので、セットしたカードの「効果を受けない」では防げない（Q7016・Q7965）
+    assert(getCard("BS43-071").effects.some((e) => e.kind === "burstSetImmunity") && burstActivationFee(s, "p2", "BS43-071", "set") === 3, "効果を受けないバーストにも3コストが掛かる")
     assert(effectiveCost(s, "p2", getCard(SILENT_WALL)) === 7, "マジック使用コストは4+3=7")
 
     assert(handleAction(s, "p1", { type: "attack", instanceId: atk.instanceId }) === null, "アタック宣言")
