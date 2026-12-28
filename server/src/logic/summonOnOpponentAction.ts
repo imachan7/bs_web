@@ -452,7 +452,14 @@ export function queueSoulCoreTrashedAfterEffect(state: GameState, effectId: stri
     let insertAt = 0
     for (let i = state.resumeStack.length - 1; i >= 0; i--) {
         const f = state.resumeStack[i]
-        if (f && ((f.kind === "action" && f.effectId === effectId) || (f.kind === "destroyBatch" && f.context?.effectId === effectId) || (f.kind === "kagemushaStep" && f.effectId === effectId))) {
+        if (
+            f &&
+            ((f.kind === "action" && f.effectId === effectId) ||
+                (f.kind === "burstFinish" && !f.trashReturnOnly && f.settleEffectId === effectId) ||
+                (f.kind === "destroyBatch" && f.context?.effectId === effectId) ||
+                (f.kind === "kagemushaStep" && f.effectId === effectId) ||
+                (f.kind === "coreRemoveRedirectStep" && f.resume.effectId === effectId))
+        ) {
             insertAt = i + 1
             break
         }

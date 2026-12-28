@@ -79,7 +79,7 @@ function collectZoneDenials(
 
         // 1. 召喚（スピリット・ブレイヴ・アルティメット）
         if (card.type === "spirit" || card.type === "brave" || card.type === "ultimate") {
-            const modeDefs = zone === "tegamotoFaceDown" ? [] : summonModesFor(state, pid, cardId, zone)
+            const modeDefs = summonModesFor(state, pid, cardId, zone)
             const modes: SummonMode[] = modeDefs.length > 0 ? modeDefs.map((d) => d.mode) : [{ kind: "normal" }]
             for (const mode of modes) {
                 const timingOk =

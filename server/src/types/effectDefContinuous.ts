@@ -134,6 +134,15 @@ export type EffectDefContinuous =
           levels: number[] | null
           phase?: Phase
           destroyFamily: string
+          excludeOwnTegamotoFaceDown?: never
+      }
+    | {
+          id: string
+          kind: "burstActivationNegate" // F49-9（BS49-019-2）：相手のバーストが発動するとき、自分の手元にある裏向きのカードN枚をゲームから除外することで、そのバーストを破棄し発揮させない（Q7778〜Q7781）。トラッシュ発動・耐性持ち・破棄不可には支払いも不可
+          levels: number[] | null
+          phase?: Phase
+          excludeOwnTegamotoFaceDown: number
+          destroyFamily?: never
       }
     | {
           id: string
@@ -1260,9 +1269,10 @@ export type EffectDefContinuous =
       }
     | {
           id: string
-          kind: "bpMinusBonus" // 自分の「BP-効果」の減少量に amount を足す（【強化】ではない。BS48-095・BS51-092。読み手は shared/rules/kyoka.ts の bpMinusBonusTotal 1か所で、【強化】の数・opponentKyokaSuppressed には掛からない）
+          kind: "bpMinusBonus" // 自分の「BP-効果」の減少量に amount を足す（【強化】ではない。BS48-095・BS49-055・BS51-092。読み手は shared/rules/kyoka.ts の bpMinusBonusTotal 1か所で、【強化】の数・opponentKyokaSuppressed には掛からない）
           levels: number[] | null
           amount: number
+          condition?: AuraCondition
       }
     | {
           id: string

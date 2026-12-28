@@ -1045,7 +1045,7 @@ export function draw(state: GameState, pid: PlayerId, count: number, fromDrawSte
     // この発揮でこれまでに引いた枚数（effectId ごと。派生効果は別の effectId なので、別の発揮のドローは混ざらない）
     const drawnBefore = effectId !== undefined ? (state.effectDrawnByUse?.drawnByEffect?.[effectId]?.[pid] ?? 0) : 0
     if (effectId !== undefined) {
-        const cap = effectDrawCapFor(state, pid)
+        const cap = effectDrawCapFor(state, pid, state.currentEffectSource?.colors)
         if (cap !== undefined) {
             if (drawnBefore >= cap) {
                 log(state, `${state.players[pid].name}は、1回の効果の発揮で${cap}枚までしかドローできないため、ドローしなかった。`)

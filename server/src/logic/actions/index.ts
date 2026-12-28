@@ -45,6 +45,7 @@ import loseGame from "./loseGame"
 import gameRestart from "./gameRestart"
 import mill from "./mill"
 import pay from "./pay"
+import chooseOneCost from "./chooseOneCost"
 import peekHand from "./peekHand"
 import revealHandGroups from "./revealHandGroups"
 import flipDeckTop from "./flipDeckTop"
@@ -151,6 +152,7 @@ const ACTION_HANDLERS: ActionRegistry = {
     applyAttackLifeDamageGuardInternal: applyAttackLifeDamageGuardInternalHandler,
     ...mill,
     ...pay,
+    ...chooseOneCost,
     ...peekHand,
     ...revealHandGroups,
     ...flipDeckTop,

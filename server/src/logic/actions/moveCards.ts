@@ -14,7 +14,7 @@ import { canPayFreeSummonSurcharge } from "../summonSurcharge"
 import { checkNexusDeplete } from "../removal"
 import { onDeckInsertAt, onDeckRemoveAt } from "../zones/deckFaceUp"
 import { excludeFromDeckCards } from "../zones/mill"
-import { moveDeckToTegamotoFaceDown } from "./tegamotoFaceDown"
+import { moveDeckToTegamotoFaceDown, resolveExcludeTegamotoOrFaceDown } from "./tegamotoFaceDown"
 import { canPayMagicCost, payMagicCostThenResolve } from "../magic/payThenResolve"
 import { beginMagicUse } from "../magic/inUse"
 import { resolveMoveCardsDownToOrLess } from "./moveCardsDownTo"
@@ -1202,6 +1202,10 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
     // pendingZone が未設定のうちにゾーンを決め、pendingZone を付けて入り直す。両方空なら通常の
     // 対象なしログへ（pendingZone を from にして下へ進む）。対話＋両方ありはゾーンを先に聞く。
     // 片方だけならそのゾーン。非対話は from 優先・なければ alsoFrom
+    if (!isSummonMove(action) && action.from === "tegamoto" && action.alsoFrom === "tegamotoFaceDown" && action.dest === "excluded") {
+        resolveExcludeTegamotoOrFaceDown(state, owner, self, action, chosenOption, sourceName, moveCardCandidates(state, owner, { ...action, pendingZone: "tegamoto" }, ctx.targetInstanceId, ctx.sourceCardId ?? self?.cardId, self), recordMoved)
+        return
+    }
     if (action.alsoFrom !== undefined && action.pendingZone === undefined) {
         const zones = [action.from, action.alsoFrom] as readonly ["hand" | "trash" | "tegamoto" | "burst" | "fieldMagic", "hand" | "trash" | "tegamoto" | "burst" | "fieldMagic"]
         // 手元・バースト・フィールドマジックを含む召喚・破棄（BS42-021-2・BS42-X05-3・BS48-049）は、

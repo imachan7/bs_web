@@ -69,7 +69,7 @@ import {
     zoneSpiritEffectsDisabled,
 } from "../rules"
 import { canBattleSwapSummon } from "../summon"
-import { flashSummonCostAs, flashSummonFixedCost, isFlashFreeSummon } from "./flashSummon"
+import { flashSummonCostAs, flashSummonFixedCost, flashSummonOwnCost, isFlashFreeSummon } from "./flashSummon"
 import { setBurstDenial } from "./setBurst"
 import { summonCostAllOptions } from "./summonCostAll"
 
@@ -181,7 +181,7 @@ export function handUseDenialKey(zone: "hand" | "tegamoto" | "tegamotoFaceDown" 
 // （BSC29-021。Q26205：《神速封印》も含む。【ソウル神速】【烈神速】は召喚コストを払わない方式なので、選んでも変わらない）。
 // 方式そのものがコストを決めているとき（【雷神速】のコスト4）は重ねない
 export function modeTakesOptionalCost(board: Board, pid: PlayerId, cardData: CardData, mode: SummonMode): boolean {
-    return mode.kind === "soku" || (mode.kind === "flashSummon" && flashSummonCostAs(board, pid, cardData) === undefined && flashSummonFixedCost(board, pid, cardData.cardId) === undefined && !isFlashFreeSummon(board, pid, cardData.cardId))
+    return mode.kind === "soku" || (mode.kind === "flashSummon" && flashSummonCostAs(board, pid, cardData) === undefined && flashSummonFixedCost(board, pid, cardData.cardId) === undefined && flashSummonOwnCost(board, pid, cardData.cardId) === undefined && !isFlashFreeSummon(board, pid, cardData.cardId))
 }
 
 // どの使い方もできないカードを押したときに出す理由（最初の1つ）。コア不足は画面の別の表示が受け持つ
@@ -284,7 +284,7 @@ function buildSummonOption(
             ? null
             : (checkMainTimingError(board, pid) ?? "召喚できるタイミングではありません")
     const serverDenial = board.handUseDenials?.[handUseDenialKey(zone, index, { kind: "summon", mode, ...(optionalCost !== undefined ? { optionalCost } : {}), ...(payAllCost !== undefined ? { payAllCost } : {}) })] ?? null
-    const zoneBanDenial = isFaceDown ? tegamotoCardsBanned(board, pid) : zone === "tegamoto" ? tegamotoCardsBanned(board, pid, cardId) : null
+    const zoneBanDenial = isFaceDown ? tegamotoCardsBanned(board, pid, undefined, true) : zone === "tegamoto" ? tegamotoCardsBanned(board, pid, cardId) : null
     const denial =
         pendingDenial ??
         zoneBanDenial ??
@@ -816,15 +816,22 @@ export function tegamotoFaceDownUsageOptions(
     const fieldCores = ctx?.fieldCores ?? defaultFieldCores(board, pid, m, "tegamotoFaceDown")
     const pendingDenial = ctx?.pendingChoice ? "選択待ち中です" : null
 
-    // 1. 通常召喚（スピリット・ブレイヴ・アルティメットのみ。ネクサス配置や手元での特殊召喚方式は無し）
+    // 1. 通常召喚＋裏向き手元からのフラッシュ召喚（BS49-X02・Q7853）
     if (m.type === "spirit" || m.type === "brave" || m.type === "ultimate") {
-        options.push(buildSummonOption(board, pid, tegamotoIndex, m, "tegamotoFaceDown", fieldCores, ctx, NO_HAND_SUMMON_EXTRAS))
+        const modeDefs = summonModesFor(board, pid, cardId, "tegamotoFaceDown")
+        if (modeDefs.length > 0) {
+            for (const modeDef of modeDefs) {
+                options.push(buildSummonOption(board, pid, tegamotoIndex, m, "tegamotoFaceDown", fieldCores, ctx, NO_HAND_SUMMON_EXTRAS, undefined, modeDef))
+            }
+        } else {
+            options.push(buildSummonOption(board, pid, tegamotoIndex, m, "tegamotoFaceDown", fieldCores, ctx, NO_HAND_SUMMON_EXTRAS))
+        }
     }
 
     // 2. マジックカードの使用のみ（Q655：magicAs スピリットはマジックとして使用できない。裏向きなので手元耐性は働かない Q653）
     if (m.type === "magic") {
         options.push(
-            ...buildMagicOptions(board, pid, tegamotoIndex, m, "tegamotoFaceDown", fieldCores, pendingDenial, tegamotoCardsBanned(board, pid)),
+            ...buildMagicOptions(board, pid, tegamotoIndex, m, "tegamotoFaceDown", fieldCores, pendingDenial, tegamotoCardsBanned(board, pid, undefined, true)),
         )
     }
 

@@ -29,7 +29,7 @@ export type GlobalConstraintDef =
     | { type: "opponentNexusesUnexhaustable"; phase?: Phase } // 発生源の持ち主から見た相手のネクサスは疲労させられない（【強襲】の疲労元等も止める）。phase 指定時はそのステップ中のみ
     | { type: "cantReduceOpponentLifeWhileSelfRefreshed" } // 発生源が自分のアタック中に回復状態なら、そのアタックの間は発生源自身が相手のライフを減らせない（同じ持ち主の別スピリット・アタック外の効果は止めない。2026-11-24 ユーザー確認。2026-09-02 の「広い読み」は撤回）
     | { type: "noDrawInMain" } // 両陣営とも、メインステップの間はドローできない
-    | { type: "effectDrawCap"; side: "opponent" | "both"; max: number } // 1回の効果の発揮で max 枚を超えてドローできない（side:"opponent"＝BS29-068 翡翠の老木、side:"both"＝BS45-XX02 創界神オシリスの神域・Q22896。判定は shared/rules/constraints.ts の effectDrawCapFor。引いた枚数は state.effectDrawnByUse が効果ごとに数える）
+    | { type: "effectDrawCap"; side: "opponent" | "both"; max: number; sourceColors?: Color[] } // 1回の効果の発揮で max 枚を超えてドローできない（side:"opponent"＝BS29-068 翡翠の老木、side:"both"＝BS45-XX02 創界神オシリスの神域・Q22896。sourceColors 指定時はそのいずれかの色を含む効果でのドローだけ制限＝F49-12・BS49-030・Q7793。判定は shared/rules/constraints.ts の effectDrawCapFor。引いた枚数は state.effectDrawnByUse が効果ごとに数える）
     | { type: "noDrawInNonBlueBurst" } // お互い、青以外のカードのバースト効果ではドローできない（BS29-071 剣帝眠る霊廟 Lv1･Lv2。バースト効果そのものの解決中だけ。GameState.draw が state.currentEffectSource.burst と色で判定する）
     | { type: "noHandDiscardInMain" } // 両陣営とも、メインステップの間は手札を破棄できない（判定は shared/rules.ts の canDiscardHand。コストとしての破棄も止まる＝COST_MODEL.md §1）
     | { type: "handTrashSpiritEffectsDisabled" } // 両陣営の手札・トラッシュにあるスピリットカード自身の効果が発揮されない（判定は shared/rules/constraints.ts の zoneSpiritEffectsDisabled。2026-10-23 ユーザー確認）
@@ -140,6 +140,14 @@ export type GlobalConstraintDef =
     | { type: "summonExhausted"; self?: true; opponentOnly?: true; byEffectOnly?: true; cardTypes?: CardType[]; familyExclude?: FamilyFilter; colorExclude?: Color | Color[]; costFilter?: { max?: number; min?: number } } // お互い、条件を満たすカードを召喚するとき、疲労状態で召喚する。byEffectOnly＝効果召喚のみ（opponentOnly 併用時は自分の効果による相手召喚を除く。Q5795）。colorExclude＝指定色を含むカードを除外（多色含む）。ダイレクトブレイヴでは合体先のスピリットが疲労する（BS13_PLAN.md §1 #14）。「疲労する」であって「疲労状態になる」ではないため ownSpiritExhausted は発火せず、【装甲】等の耐性でも防げない（同 #24）。phase で「メインステップ」に絞る＝神速による召喚は対象外
     | { type: "handImmuneForPid"; includeNexus?: true } // 発生源の持ち主の手札は、相手のスピリット/ブレイヴ/マジックの効果を受けない（ネクサスの効果は防がない＝効果文に列挙が無いため意図的。EffectModules.handImmuneFor が判定し、discardOpponent 等の手札を対象に取る処理の冒頭で弾く）。includeNexus 指定時はネクサスの効果も防ぐ
     | { type: "handCardImmuneForPid"; pick: CardPick } // F46-21（BS46-090 Lv2）：発生源の持ち主の手札にある pick に合うカードは相手の効果を受けない（handImmunity.ts で1枚ごとに判定）
+    | ({
+          type: "tegamotoImmuneForPid"
+          uncountableByOpponent: boolean
+      } & (
+          | { scope: "all" }
+          | { scope: "faceDown" }
+          | { scope: "faceUpPick"; pick: CardPick }
+      )) // F49-3・F48-4（BS49-004・BS49-018・BS48-086）：発生源の持ち主の手元が相手の効果を受けない。scope で守る範囲を分け、uncountableByOpponent:true なら相手の効果から枚数・有無を数えられない（0枚扱い）。判定は shared/rules/tegamotoImmunity.ts に一本化
     | { type: "suppressOpponentHandImmunity" } // 発生源の持ち主から見た相手の「手札は効果を受けない」効果すべて（handImmuneForPid と手札カード自身の耐性）を無効にする（F13。BS40-062。Q6423・Q6424）
     | { type: "noDrawOutsideDrawStep" } // お互い、ドローステップ以外でドローできない（GameState.draw の共通経路冒頭で判定。ドローステップ自身は fromDrawStep 引数で除外）
     | { type: "summonLimitByCostForOpponent"; maxCost: number; limit: number } // 発生源の持ち主から見た相手は、コストが maxCost 以下のスピリットをターンに limit 体までしか召喚できない（このターンに召喚した記録 summonsThisTurn を数えて判定（場を離れても数える。#1812）。神速召喚も対象）
@@ -160,6 +168,7 @@ export type GlobalConstraintDef =
     | { type: "opponentKyokaSuppressed" } // 発生源の持ち主の相手のスピリット（合体中のブレイヴ含む）の【強化】は数えない（kyokaBonus が読む）
     | { type: "opponentCantReturnFromTrashToHand" } // 発生源の持ち主から見た相手は、トラッシュからカードを手札に戻せない（noTrashRecovery〈両陣営〉の片側版）。トラッシュ→手札の経路の各ハンドラ冒頭が共通ヘルパーで一括して弾く
     | { type: "noBurstActivation" } // 発生源の持ち主の**相手**は、条件を問わずバーストを発動できない（セットされたまま残る。playerRule の noBurstActivation の継続版。BSC20-009-e2）
+    | { type: "suppressOpponentBurstOnSummonedBySelf" } // F49-11（BS49-024-3）：発生源自身の効果で召喚したスピリットの『このスピリットの召喚時』効果で、相手のバーストを発動できない
     | { type: "noBurstEffect"; cost: { min: number; max: number }; cardType?: CardType; whileOwnBattler?: ResolvedTargetFilter } // 発生源の持ち主の**相手**は、cost の範囲のバースト効果を発揮できない（cardType 指定時はその種別のバーストカードのみ。F3435-22・BSC35-X04・Q12436。発動宣言自体は成立し、トラッシュへ行き発動後誘発も起きる。F47-20。BS47-086。Q19545-Q19547）
     | { type: "burstFaceUp"; side: "opponent" } // side のバーストは表向きで公開し続ける（side は発生源の持ち主から見た陣営。判定は GameState.burstRevealedOf。BSC30-012・Q12131〜Q12134）
     | { type: "noBurstActivationByEvent"; events: BurstEvent[]; whileOwnAttackerFamily?: FamilyFilter; destroyedMaxBp?: number; bothSides?: true } // 発生源の持ち主の**相手**は、バースト条件が events のいずれかのバーストを**発動できない**（セットされたまま残る。noBurstEffectForPid は発動が成立して解決だけ飛ぶ別物）。whileOwnAttackerFamily＝発生源の持ち主のその系統のスピリットがアタックしている間だけ。ownSpiritDestroyed は byOpponentEffectOnly の有無を区別しない（現行データのバーストは全部「相手による」。2026-10-23）。destroyedMaxBp＝破壊されたスピリットの破壊時のBPがこの値以下の出来事だけに効く（Q4623。BPが運ばれていない出来事には効かない）。bothSides＝「お互いは発動できない」の読みで、発生源の持ち主自身のバーストも同じ条件で止める（BS24-003。2026-11-23 表）

@@ -636,6 +636,7 @@ function destroyExtraItems(state: GameState, entry: DestroyEntry): FieldEventExt
                         cardId,
                         pay: effect.pay,
                         ...(zone !== "hand" ? { zone } : {}),
+                        ...(effect.oncePerTurnByName ? { oncePerTurnByName: true as const } : {}),
                         summonedBy: cardId,
                         ...thenPart,
                     },

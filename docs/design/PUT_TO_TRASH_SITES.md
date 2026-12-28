@@ -23,7 +23,7 @@ BSC32-002-2（kind `onSelfPutToTrashByEffect`、#2125 F47-28）。通知入口�
 | `server/src/logic/EffectModules.ts` | 2 | 1 | フィールドのネクサス（ownLifeFloor のコスト） |
 | `server/src/logic/GameEngine.ts` | 2 | 2 | —（召喚の追加コスト・破棄払い） |
 | `server/src/logic/actions/control.ts` | 1 | 1 | — |
-| `server/src/logic/actions/drawDiscard.ts` | 19 | 18 | バーストエリアの破棄 |
+| `server/src/logic/actions/drawDiscard.ts` | 20 | 19 | バーストエリアの破棄 |
 | `server/src/logic/actions/grant.ts` | 3 | 1 | 使用中マジックをトラッシュ経由で召喚する分（使用後相当） |
 | `server/src/logic/actions/mill.ts` | 2 | 2 | — |
 | `server/src/logic/actions/moveCards.ts` | 3 | 3 | —（手札分は `end()`、手元分は出所を分けて通知） |
