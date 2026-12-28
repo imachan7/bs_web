@@ -3033,6 +3033,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/levelRecheck.ts
 
 - `LevelRecheck`（型）
+- `levelMet`（fn）：ログを出さずに Lv だけを見る（預けた項目を取り出すときの落とし判定用）
 - `levelStillMet`（fn）：満たさなければログを残して false
 - `sourceAtLevels`（fn）：起導の後続（「そのバースト発動後、〜」）の発生源判定（BS32。Q952・Q954）。
 
