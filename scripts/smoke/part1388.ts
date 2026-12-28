@@ -23,24 +23,17 @@ assert.equal(ERA_REVISIONS.length, ERAS.length, "編を足したら、終わり�
 const headings = seriesByEra([...new Set(releasedCards.map((c) => seriesGroupOf(c.cardId)))]).map((g) => g.heading)
 assert.deepEqual(headings.filter((h) => h === AFTER_ERA_LABEL || h === OTHER_ERA_LABEL), [], "編の決まっていないプロモがある（shared/deckEra.ts の PROMO_ERA か、series.ts の LATE_PROMO_HEADING に足す）")
 // 構築済みデッキの商品を取り込んだら、そのまま選べるレシピ（data/constants.ts）も足す（2026-12-23 SD36 で忘れた）
-// 取り込み途中の SD は、商品の全カードと構成（商品ページの保存が要る。docs/design/KOURIN_ERA.md）が
-// 揃うまでレシピを作れないので、理由つきでここに書く。レシピが入ったら外す（残ると下で落ちる）
-const RECIPE_PENDING: string[] = [
-    // 超煌臨編（docs/design/CHOUKOURIN_ERA.md）
-    "SD48", "SD50", "SD52", "SD53", "SD54",
-]
+// まだ公開していない SD（data/released-sets.json に無い）は、全カードが揃うまでレシピを作れないので数えない
 const recipeKeys = Object.keys(DECK_RECIPES)
-const products = [...counts.keys()].filter((s) => /^SD\d+$/.test(s))
+const products = [...new Set(releasedCards.map((c) => c.cardId.split("-")[0]!))].filter((s) => /^SD\d+$/.test(s))
 const hasRecipe = (s: string) => recipeKeys.some((k) => k.startsWith(s.toLowerCase()))
-assert.deepEqual(products.filter((s) => !hasRecipe(s) && !RECIPE_PENDING.includes(s)), [], "レシピの無い構築済みデッキがある（data/constants.ts の DECK_RECIPES に足す）")
-assert.deepEqual(RECIPE_PENDING.filter((s) => hasRecipe(s) || !products.includes(s)), [], "レシピが入った（またはカードが無い）SD が取り込み途中の一覧に残っている")
+assert.deepEqual(products.filter((s) => !hasRecipe(s)), [], "レシピの無い構築済みデッキがある（data/constants.ts の DECK_RECIPES に足す）")
 console.log("✅ 収録済みの弾には、ビルダーの絞り込みの名前と編がある")
 
 // 本番で見せる弾の一覧（data/released-sets.json）。書き間違いは黙って隠れるので、カードのある弾だけかを見る
 const released = JSON.parse(readFileSync("data/released-sets.json", "utf-8")) as string[]
 const prefixes = new Set(loadAllCards().map((c) => c.cardId.split("-")[0]!))
 assert.deepEqual(released.filter((s, i) => !prefixes.has(s) || released.indexOf(s) !== i), [], "released-sets.json に、カードの無い弾か重複がある")
-assert.deepEqual(RECIPE_PENDING.filter((s) => released.includes(s)), [], "レシピの無い構築済みデッキを公開しようとしている")
 process.env.NODE_ENV = "production"
 const shown = new Set(loadReleasedCards().map((c) => c.cardId.split("-")[0]!))
 delete process.env.NODE_ENV
