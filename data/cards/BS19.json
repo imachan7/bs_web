@@ -7677,7 +7677,10 @@
        "type": "if",
        "cond": {
         "last": {
-         "cardType": "spirit",
+         "cardType": [
+          "spirit",
+          "brave"
+         ],
          "cost": {
           "min": 6
          }
@@ -7800,7 +7803,10 @@
         "type": "if",
         "cond": {
          "last": {
-          "cardType": "spirit"
+          "cardType": [
+           "spirit",
+           "brave"
+          ]
          }
         },
         "then": {
