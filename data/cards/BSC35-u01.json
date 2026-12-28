@@ -1,0 +1,1872 @@
+[
+  {
+    "cardId": "BSC35-002",
+    "name": "［スターフェス］バンリ・ソラ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 6,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "星麗",
+      "詩姫",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 11000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "【チーム：シャイニーハーツ】\nLv1･Lv2･Lv3『このスピリットの召喚時』\n自分のバースト1つをオープンできる。\nそのカードが系統：「衣装」を持つとき、自分のトラッシュのコア4個を自分のリザーブに置く。\nオープンしたカードは手札に戻す。\nLv2･Lv3【ソロパート】\nこのスピリットに[ソウルコア]が置かれている間、自分の「バンリ・ソラ」すべては、相手の効果で破壊されない。",
+    "team": [
+      "シャイニーハーツ"
+    ],
+    "effects": [
+      {
+        "action": {
+          "actions": [
+            {
+              "from": "burst",
+              "type": "revealOpen"
+            },
+            {
+              "cond": {
+                "last": {
+                  "family": "衣装"
+                }
+              },
+              "then": {
+                "count": 4,
+                "from": "trash",
+                "to": "reserve",
+                "type": "placeCores"
+              },
+              "type": "if"
+            },
+            {
+              "count": "all",
+              "dest": "hand",
+              "from": "revealed",
+              "type": "moveCards"
+            }
+          ],
+          "keepScope": true,
+          "type": "sequence"
+        },
+        "id": "BSC35-002-e1",
+        "kind": "triggered",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "trigger": "onSummon"
+      },
+      {
+        "against": "destroy",
+        "by": "opponent",
+        "condition": {
+          "selfHasSoulCore": true
+        },
+        "id": "BSC35-002-e2",
+        "keyword": "soloPart",
+        "kind": "immunityGrant",
+        "levels": [
+          2,
+          3
+        ],
+        "nameIncludes": [
+          "バンリ・ソラ"
+        ],
+        "target": "ownAll"
+      }
+    ]
+  },
+  {
+    "cardId": "BSC35-004",
+    "name": "［スターフェス］リューネ・マト",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 7,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "星麗",
+      "詩姫",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 11000
+      },
+      {
+        "level": 4,
+        "cores": 4,
+        "bp": 14000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "【チーム：アブソリューツ】\n【バースト：相手による自分のスピリット破壊後】\nこのカードをコストを支払わずに召喚する。\nLv1･Lv2･Lv3･Lv4『このスピリットの召喚時』\n相手のスピリット1体をデッキの下に戻す。\nLv2･Lv3･Lv4【ソロパート】\nこのスピリットに[ソウルコア]が置かれている間、自分の「リューネ・マト」すべては、相手の効果で破壊されない。",
+    "team": [
+      "アブソリューツ"
+    ],
+    "effects": [
+      {
+        "action": {
+          "from": "burst",
+          "type": "summon"
+        },
+        "byOpponentEffectOnly": true,
+        "event": "ownSpiritDestroyed",
+        "id": "BSC35-004-e1",
+        "kind": "burst"
+      },
+      {
+        "action": {
+          "count": 1,
+          "to": "deckBottom",
+          "type": "return"
+        },
+        "id": "BSC35-004-e2",
+        "kind": "triggered",
+        "levels": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "optional": false,
+        "trigger": "onSummon"
+      },
+      {
+        "against": "destroy",
+        "by": "opponent",
+        "condition": {
+          "selfHasSoulCore": true
+        },
+        "id": "BSC35-004-e3",
+        "keyword": "soloPart",
+        "kind": "immunityGrant",
+        "levels": [
+          2,
+          3,
+          4
+        ],
+        "nameIncludes": [
+          "リューネ・マト"
+        ],
+        "target": "ownAll"
+      }
+    ]
+  },
+  {
+    "cardId": "BSC35-011",
+    "name": "［スターフェス］フォーミュリア・エグゼシータ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 5,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "星麗",
+      "詩姫",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 9000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【チーム：ダブルビビッド/シャイニーハーツ】\nLv1･Lv2･Lv3『このスピリットの召喚時』\n自分の手札にある「ゲイル・フェニーク」1枚を、コストを支払わずに召喚できる。\nLv2･Lv3『このスピリットのアタック時』\n自分のフィールドに「ゲイル・フェニーク」がいるとき、ターンに1回、このスピリットは回復する。",
+    "team": [
+      "ダブルビビッド",
+      "シャイニーハーツ"
+    ],
+    "effects": [
+      {
+        "action": {
+          "count": 1,
+          "dest": "summon",
+          "from": "hand",
+          "pay": "free",
+          "pick": {
+            "cardType": "spirit",
+            "nameIncludes": "ゲイル・フェニーク"
+          },
+          "type": "moveCards"
+        },
+        "id": "BSC35-011-e1",
+        "kind": "triggered",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "trigger": "onSummon"
+      },
+      {
+        "action": {
+          "cond": {
+            "atLeast": 1,
+            "count": {
+              "ownSpirits": {
+                "nameContains": "ゲイル・フェニーク"
+              }
+            }
+          },
+          "oncePerTurn": "BSC35-011-e2",
+          "then": {
+            "target": "self",
+            "type": "refresh"
+          },
+          "type": "if"
+        },
+        "id": "BSC35-011-e2",
+        "kind": "triggered",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "trigger": "onAttack"
+      }
+    ]
+  },
+  {
+    "cardId": "BSC35-012",
+    "name": "［スターフェス］ゲイル・フェニーク",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 5,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "星麗",
+      "詩姫",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【チーム：ダブルビビッド/アブソリューツ】\nLv1･Lv2『このスピリットの召喚時』\nボイドからコア2個ずつをこのスピリットと自分の「フォーミュリア・エグゼシータ」1体に置く。\nLv2『このスピリットのアタック時』\n自分のフィールドに「フォーミュリア・エグゼシータ」がいるとき、ターンに1回、このスピリットは回復する。",
+    "team": [
+      "ダブルビビッド",
+      "アブソリューツ"
+    ],
+    "effects": [
+      {
+        "action": {
+          "actions": [
+            {
+              "count": 2,
+              "from": "void",
+              "target": "self",
+              "to": "spirit",
+              "type": "placeCores"
+            },
+            {
+              "count": 2,
+              "filter": {
+                "nameContains": "フォーミュリア・エグゼシータ"
+              },
+              "from": "void",
+              "to": "spirit",
+              "type": "placeCores"
+            }
+          ],
+          "type": "sequence"
+        },
+        "id": "BSC35-012-e1",
+        "kind": "triggered",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "trigger": "onSummon"
+      },
+      {
+        "action": {
+          "cond": {
+            "atLeast": 1,
+            "count": {
+              "ownSpirits": {
+                "nameContains": "フォーミュリア・エグゼシータ"
+              }
+            }
+          },
+          "oncePerTurn": "BSC35-012-e2",
+          "then": {
+            "target": "self",
+            "type": "refresh"
+          },
+          "type": "if"
+        },
+        "id": "BSC35-012-e2",
+        "kind": "triggered",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "trigger": "onAttack"
+      }
+    ]
+  },
+  {
+    "cardId": "BSC35-014",
+    "name": "［スターフェス］サンディ・Z・レオノーラ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 5,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "god"
+    ],
+    "family": [
+      "星麗",
+      "詩姫",
+      "神衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "【チーム：グランシエスタ/シャイニーハーツ】\nLv1･Lv2･Lv3『このスピリットのアタック時』\n自分のトラッシュの[ソウルコア]を系統：「星麗」を持つ自分のスピリットに置ける。\nそうしたとき、このスピリットは回復する。\nLv2･Lv3『自分のアタックステップ開始時』\nこのターンの間、自分の「サンディ・Z・レオノーラ」すべてはブロックされない。",
+    "team": [
+      "グランシエスタ",
+      "シャイニーハーツ"
+    ],
+    "effects": [
+      {
+        "action": {
+          "cost": {
+            "destKind": "spirit",
+            "filter": {
+              "family": "星麗"
+            },
+            "from": "trash",
+            "to": "instance",
+            "type": "moveSoulCore"
+          },
+          "costOnly": true,
+          "then": {
+            "target": "self",
+            "type": "refresh"
+          },
+          "type": "pay"
+        },
+        "id": "BSC35-014-e1",
+        "kind": "triggered",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "trigger": "onAttack"
+      },
+      {
+        "action": {
+          "all": true,
+          "content": [
+            {
+              "type": "unblockable"
+            }
+          ],
+          "duration": "turn",
+          "filter": {
+            "nameContains": "サンディ・Z・レオノーラ"
+          },
+          "side": "own",
+          "type": "timedEffect"
+        },
+        "id": "BSC35-014-e2",
+        "kind": "step",
+        "levels": [
+          2,
+          3
+        ],
+        "step": "attack",
+        "turn": "own"
+      }
+    ]
+  },
+  {
+    "cardId": "BSC35-017",
+    "name": "［学園制服］ドラゴモニカ・タウラス",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "制服",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "【チーム：CoZ12/アブソリューツ】\nLv1･Lv2･Lv3『このスピリットのアタック時』\n自分はデッキから1枚ドローする。\nLv3『このスピリットのアタック時』\nこのスピリットを手札に戻すことで、自分の手札にある系統：「制服」を持たない「ドラゴモニカ・タウラス」1枚を、コストを支払わずに召喚する。",
+    "team": [
+      "CoZ12",
+      "アブソリューツ"
+    ],
+    "effects": [
+      {
+        "action": {
+          "count": 1,
+          "type": "draw"
+        },
+        "id": "BSC35-017-e1",
+        "kind": "triggered",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "trigger": "onAttack"
+      },
+      {
+        "action": {
+          "cost": {
+            "target": "self",
+            "to": "hand",
+            "type": "return"
+          },
+          "then": {
+            "count": 1,
+            "dest": "summon",
+            "from": "hand",
+            "pay": "free",
+            "pick": {
+              "cardType": "spirit",
+              "familyExclude": "制服",
+              "nameIncludes": "ドラゴモニカ・タウラス"
+            },
+            "type": "moveCards"
+          },
+          "type": "pay"
+        },
+        "id": "BSC35-017-e2",
+        "kind": "triggered",
+        "levels": [
+          3
+        ],
+        "optional": true,
+        "trigger": "onAttack"
+      }
+    ]
+  },
+  {
+    "cardId": "BSC35-018",
+    "name": "［スターフェス］ドラゴモニカ・タウラス",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 8,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "星麗",
+      "詩姫",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 9000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 15000
+      }
+    ],
+    "symbol": [
+      "yellow",
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "【チーム：CoZ12/アブソリューツ】\nLv1･Lv2･Lv3『このスピリットの召喚時』\n自分はデッキの下から2枚ドローする。\nLv2･Lv3『自分のアタックステップ』\n系統：「衣装」を持つ自分のスピリットすべては、相手のスピリット1体を指定してアタックできる。",
+    "team": [
+      "CoZ12",
+      "アブソリューツ"
+    ],
+    "effects": [
+      {
+        "action": {
+          "count": 2,
+          "from": "bottom",
+          "type": "draw"
+        },
+        "id": "BSC35-018-e1",
+        "kind": "triggered",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "trigger": "onSummon"
+      },
+      {
+        "constraint": {
+          "targetFilter": "any",
+          "type": "canDirectAttack"
+        },
+        "filter": {
+          "family": [
+            "衣装"
+          ]
+        },
+        "id": "BSC35-018-e2",
+        "kind": "constraintGrant",
+        "levels": [
+          2,
+          3
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "target": "ownAll"
+      }
+    ]
+  },
+  {
+    "cardId": "BSC35-019",
+    "name": "［スターフェス］ヴィエルジェ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 6,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "星麗",
+      "詩姫",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "【チーム：CoZ12/レジェンドール】\nLv1･Lv2･Lv3『相手のアタックステップ』\nコスト2/3/5/7/11/13の相手のスピリットはアタックできない。\nLv2･Lv3『自分のアタックステップ』\n【CoZ12】を持つ自分のスピリットがアタックしたとき、自分のライフのコア1個を自分のリザーブに置くことで、そのバトルの間、そのスピリットはブロックされない。\nこの効果で自分のバーストは発動できない。",
+    "team": [
+      "CoZ12",
+      "レジェンドール"
+    ],
+    "effects": [
+      {
+        "constraint": {
+          "costs": [
+            2,
+            3,
+            5,
+            7,
+            11,
+            13
+          ],
+          "type": "opponentCantAttackByCost"
+        },
+        "id": "BSC35-019-e1",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "opponent"
+      },
+      {
+        "action": {
+          "cost": {
+            "count": 1,
+            "from": "life",
+            "noOwnBurst": true,
+            "to": "reserve",
+            "type": "placeCores"
+          },
+          "then": {
+            "content": [
+              {
+                "type": "unblockable"
+              }
+            ],
+            "duration": "battle",
+            "target": "self",
+            "type": "timedEffect"
+          },
+          "type": "pay"
+        },
+        "event": "anySpiritAttacked",
+        "id": "BSC35-019-e2",
+        "kind": "fieldEvent",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": true,
+        "phase": "attack",
+        "subjectFilter": {
+          "team": "CoZ12"
+        },
+        "subjectSide": "own",
+        "turn": "own"
+      }
+    ]
+  },
+  {
+    "cardId": "BSC35-021",
+    "name": "［スターフェス］レオナ・ライクブーム",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 6,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "星麗",
+      "詩姫",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 9000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "【チーム：CoZ12/プリティアニマルズ】\n【バースト：自分のライフ減少後】\n自分のデッキを上から2枚オープンする。\nその中の【CoZ12】か【プリティアニマルズ】を持つスピリットカード1枚を、コストを支払わずに召喚できる。\n残ったカードはデッキの上か下だけに戻す。\nこの効果発揮後、このカードをコストを支払わずに召喚する。\nLv2･Lv3『このスピリットのブロック時』\nターンに1回、このスピリットは回復する。",
+    "team": [
+      "CoZ12",
+      "プリティアニマルズ"
+    ],
+    "effects": [
+      {
+        "action": {
+          "actions": [
+            {
+              "count": 2,
+              "type": "revealOpen"
+            },
+            {
+              "count": 1,
+              "dest": "summon",
+              "from": "revealed",
+              "optional": true,
+              "pay": "free",
+              "pick": {
+                "anyOf": [
+                  {
+                    "team": "CoZ12"
+                  },
+                  {
+                    "team": "プリティアニマルズ"
+                  }
+                ],
+                "cardType": "spirit"
+              },
+              "type": "moveCards"
+            },
+            {
+              "count": "all",
+              "dest": "deckTopOrBottom",
+              "from": "revealed",
+              "type": "moveCards"
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "from": "burst",
+              "type": "summon"
+            }
+          ],
+          "type": "sequence"
+        },
+        "event": "ownLifeDamaged",
+        "id": "BSC35-021-e1",
+        "kind": "burst"
+      },
+      {
+        "action": {
+          "target": "self",
+          "type": "refresh"
+        },
+        "eventTarget": "ignore",
+        "id": "BSC35-021-e2",
+        "kind": "triggered",
+        "levels": [
+          2,
+          3
+        ],
+        "oncePerTurn": true,
+        "optional": false,
+        "trigger": "onBlock"
+      }
+    ]
+  },
+  {
+    "cardId": "BSC35-022",
+    "name": "［スターフェス］キャンディ・サード",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 7,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "星麗",
+      "詩姫",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 9000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【チーム：CoZ12/アブソリューツ】\nLv1･Lv2『このスピリットの召喚時』\nボイドからコア1個をこのスピリットに置く。\nさらに、ボイドからコア2個をこのスピリット以外の【CoZ12】を持つ自分のスピリットに置く。\nLv2『自分のアタックステップ』\n【CoZ12】か系統：「星麗」を持つ自分のスピリットのアタックによって相手のライフを減らしたとき、相手のライフのコア1個を相手のトラッシュに置く。",
+    "team": [
+      "CoZ12",
+      "アブソリューツ"
+    ],
+    "effects": [
+      {
+        "action": {
+          "count": 1,
+          "from": "void",
+          "target": "self",
+          "to": "spirit",
+          "type": "placeCores"
+        },
+        "id": "BSC35-022-e1",
+        "kind": "triggered",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "trigger": "onSummon"
+      },
+      {
+        "action": {
+          "count": 2,
+          "filter": {
+            "excludeSelf": true,
+            "team": "CoZ12"
+          },
+          "from": "void",
+          "to": "spirit",
+          "type": "placeCores"
+        },
+        "id": "BSC35-022-e2",
+        "kind": "triggered",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "trigger": "onSummon"
+      },
+      {
+        "action": {
+          "count": 1,
+          "dest": "trash",
+          "type": "lifeCrush"
+        },
+        "event": "ownSpiritDealtLife",
+        "id": "BSC35-022-e3",
+        "kind": "fieldEvent",
+        "levels": [
+          2
+        ],
+        "phase": "attack",
+        "subjectFilter": {
+          "anyOf": [
+            {
+              "team": "CoZ12"
+            },
+            {
+              "family": "星麗"
+            }
+          ]
+        },
+        "turn": "own"
+      }
+    ]
+  },
+  {
+    "cardId": "BSC35-023",
+    "name": "［スターフェス］ポロン・サジータ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 7,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "星麗",
+      "詩姫",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 9000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【チーム：CoZ12/シャイニーハーツ】\nLv1･Lv2･Lv3『このスピリットの召喚時』\nこのターンの間、相手のスピリット1体をBP-5000する。\nこの効果を系統：「詩姫」を持つ自分のスピリットの体数と同じ数発揮し、BP0になったスピリットすべてを破壊する。\nLv2･Lv3『このスピリットのアタック時』\nカード名の異なる【CoZ12】を持つ自分のスピリットが12体以上いるとき、相手のライフのコア12個までを相手のリザーブに置く。",
+    "team": [
+      "CoZ12",
+      "シャイニーハーツ"
+    ],
+    "effects": [
+      {
+        "action": {
+          "actions": [
+            {
+              "amount": 5000,
+              "onlyRecordNewlyZero": true,
+              "simultaneousRepeatCounter": {
+                "ownSpirits": {
+                  "family": "詩姫"
+                }
+              },
+              "type": "bpMinus"
+            },
+            {
+              "all": true,
+              "bpZeroDestroy": true,
+              "filter": {
+                "lastTarget": true
+              },
+              "type": "destroy"
+            }
+          ],
+          "type": "sequence"
+        },
+        "id": "BSC35-023-e1",
+        "kind": "triggered",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "trigger": "onSummon"
+      },
+      {
+        "action": {
+          "cond": {
+            "atLeast": 12,
+            "count": {
+              "ownDistinctNameSpirits": {
+                "team": "CoZ12"
+              }
+            }
+          },
+          "then": {
+            "count": 12,
+            "dest": "reserve",
+            "type": "lifeCrush",
+            "upTo": true
+          },
+          "type": "if"
+        },
+        "id": "BSC35-023-e2",
+        "kind": "triggered",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "trigger": "onAttack"
+      }
+    ]
+  },
+  {
+    "cardId": "BSC35-024",
+    "name": "［学園制服］ジェミナ＆ナイズル",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "制服",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "【チーム：CoZ12】\nLv1･Lv2『相手によるこのスピリットの破壊時』\n自分の手札にある【CoZ12】を持つコスト5以下のスピリットカード1枚を、コストを支払わずに召喚できる。\nLv2『このスピリットのアタック/ブロック時』\nこのスピリットを手札に戻すことで、自分の手札にある系統：「制服」を持たない「ジェミナ＆ナイズル」1枚を、コストを支払わずに召喚する。",
+    "team": [
+      "CoZ12"
+    ],
+    "effects": [
+      {
+        "action": {
+          "count": 1,
+          "dest": "summon",
+          "from": "hand",
+          "pay": "free",
+          "pick": {
+            "cardType": "spirit",
+            "cost": {
+              "max": 5
+            },
+            "team": "CoZ12"
+          },
+          "type": "moveCards"
+        },
+        "condition": {
+          "selfDestroyedByOpponent": true
+        },
+        "id": "BSC35-024-e1",
+        "kind": "triggered",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "trigger": "onDestroy"
+      },
+      {
+        "action": {
+          "cost": {
+            "target": "self",
+            "to": "hand",
+            "type": "return"
+          },
+          "then": {
+            "count": 1,
+            "dest": "summon",
+            "from": "hand",
+            "pay": "free",
+            "pick": {
+              "cardType": "spirit",
+              "familyExclude": "制服",
+              "nameIncludes": "ジェミナ＆ナイズル"
+            },
+            "type": "moveCards"
+          },
+          "type": "pay"
+        },
+        "id": "BSC35-024-e2a",
+        "kind": "triggered",
+        "levels": [
+          2
+        ],
+        "optional": true,
+        "trigger": "onAttack"
+      },
+      {
+        "action": {
+          "cost": {
+            "target": "self",
+            "to": "hand",
+            "type": "return"
+          },
+          "then": {
+            "count": 1,
+            "dest": "summon",
+            "from": "hand",
+            "pay": "free",
+            "pick": {
+              "cardType": "spirit",
+              "familyExclude": "制服",
+              "nameIncludes": "ジェミナ＆ナイズル"
+            },
+            "type": "moveCards"
+          },
+          "type": "pay"
+        },
+        "eventTarget": "ignore",
+        "id": "BSC35-024-e2b",
+        "kind": "triggered",
+        "levels": [
+          2
+        ],
+        "optional": true,
+        "trigger": "onBlock"
+      }
+    ]
+  },
+  {
+    "cardId": "BSC35-025",
+    "name": "［双星歌姫］ジェミナ＆ナイズル",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 5,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "【チーム：CoZ12】\nLv1･Lv2『このスピリットの召喚時』\n自分の手札にある【CoZ12】を持つスピリットカード1枚を、コストを支払わずに召喚できる。\nこの効果でコスト5のスピリットを召喚したとき、自分はデッキから1枚ドローできる。\nLv2\n自分のスピリットの効果でスピリットの数を数えるとき、このスピリットをスピリット2体として数える。",
+    "team": [
+      "CoZ12"
+    ],
+    "effects": [
+      {
+        "action": {
+          "actions": [
+            {
+              "count": 1,
+              "dest": "summon",
+              "from": "hand",
+              "pay": "free",
+              "pick": {
+                "cardType": "spirit",
+                "team": "CoZ12"
+              },
+              "type": "moveCards"
+            },
+            {
+              "cond": {
+                "last": {
+                  "cardType": "spirit",
+                  "cost": 5
+                }
+              },
+              "then": {
+                "count": 1,
+                "optional": true,
+                "type": "draw"
+              },
+              "type": "if"
+            }
+          ],
+          "type": "sequence"
+        },
+        "id": "BSC35-025-e1",
+        "kind": "triggered",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "trigger": "onSummon"
+      },
+      {
+        "count": 2,
+        "id": "BSC35-025-e2",
+        "kind": "countAsMultiple",
+        "levels": [
+          2
+        ],
+        "sourceTypes": [
+          "spirit"
+        ]
+      }
+    ]
+  },
+  {
+    "cardId": "BSC35-026",
+    "name": "［学園制服］アクアエール・シオン",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "制服",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 3000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "【チーム：CoZ12】\nLv1･Lv2･Lv3\n【CoZ12】を持つコスト4以下の自分のスピリットすべては、相手の効果でフィールドから手札/デッキに戻らない。\nLv2･Lv3『このスピリットのアタック/ブロック時』\nこのスピリットを手札に戻すことで、自分の手札にある系統：「制服」を持たない「アクアエール・シオン」1枚を、コストを支払わずに召喚する。",
+    "team": [
+      "CoZ12"
+    ],
+    "effects": [
+      {
+        "against": "bounce",
+        "filter": {
+          "cost": {
+            "max": 4
+          },
+          "team": "CoZ12"
+        },
+        "id": "BSC35-026-e1",
+        "kind": "immunityGrant",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "target": "ownAll",
+        "toDeck": true
+      },
+      {
+        "action": {
+          "cost": {
+            "target": "self",
+            "to": "hand",
+            "type": "return"
+          },
+          "then": {
+            "count": 1,
+            "dest": "summon",
+            "from": "hand",
+            "pay": "free",
+            "pick": {
+              "cardType": "spirit",
+              "familyExclude": "制服",
+              "nameIncludes": "アクアエール・シオン"
+            },
+            "type": "moveCards"
+          },
+          "type": "pay"
+        },
+        "id": "BSC35-026-e2a",
+        "kind": "triggered",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": true,
+        "trigger": "onAttack"
+      },
+      {
+        "action": {
+          "cost": {
+            "target": "self",
+            "to": "hand",
+            "type": "return"
+          },
+          "then": {
+            "count": 1,
+            "dest": "summon",
+            "from": "hand",
+            "pay": "free",
+            "pick": {
+              "cardType": "spirit",
+              "familyExclude": "制服",
+              "nameIncludes": "アクアエール・シオン"
+            },
+            "type": "moveCards"
+          },
+          "type": "pay"
+        },
+        "eventTarget": "ignore",
+        "id": "BSC35-026-e2b",
+        "kind": "triggered",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": true,
+        "trigger": "onBlock"
+      }
+    ]
+  },
+  {
+    "cardId": "BSC35-028",
+    "name": "［学園制服］ピスティナ・ガレオン",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "制服",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "【チーム：CoZ12】\nLv1･Lv2･Lv3『相手によるこのスピリットの破壊時』\n相手のスピリットのコア1個を相手のリザーブに置くことで、このスピリットは手札に戻る。\nLv2･Lv3『このスピリットのアタック/ブロック時』\nこのスピリットを手札に戻すことで、自分の手札にある系統：「制服」を持たない「ピスティナ・ガレオン」1枚を、コストを支払わずに召喚する。",
+    "team": [
+      "CoZ12"
+    ],
+    "effects": [
+      {
+        "action": {
+          "cost": {
+            "count": 1,
+            "from": [
+              "spirit"
+            ],
+            "side": "opponent",
+            "target": "one",
+            "to": "reserve",
+            "type": "removeCores"
+          },
+          "then": {
+            "count": 1,
+            "target": "self",
+            "to": "hand",
+            "type": "return"
+          },
+          "type": "pay"
+        },
+        "condition": {
+          "selfDestroyedByOpponent": true
+        },
+        "id": "BSC35-028-e1",
+        "kind": "triggered",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "trigger": "onDestroy"
+      },
+      {
+        "action": {
+          "cost": {
+            "target": "self",
+            "to": "hand",
+            "type": "return"
+          },
+          "then": {
+            "count": 1,
+            "dest": "summon",
+            "from": "hand",
+            "pay": "free",
+            "pick": {
+              "cardType": "spirit",
+              "familyExclude": "制服",
+              "nameIncludes": "ピスティナ・ガレオン"
+            },
+            "type": "moveCards"
+          },
+          "type": "pay"
+        },
+        "id": "BSC35-028-e2a",
+        "kind": "triggered",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": true,
+        "trigger": "onAttack"
+      },
+      {
+        "action": {
+          "cost": {
+            "target": "self",
+            "to": "hand",
+            "type": "return"
+          },
+          "then": {
+            "count": 1,
+            "dest": "summon",
+            "from": "hand",
+            "pay": "free",
+            "pick": {
+              "cardType": "spirit",
+              "familyExclude": "制服",
+              "nameIncludes": "ピスティナ・ガレオン"
+            },
+            "type": "moveCards"
+          },
+          "type": "pay"
+        },
+        "eventTarget": "ignore",
+        "id": "BSC35-028-e2b",
+        "kind": "triggered",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": true,
+        "trigger": "onBlock"
+      }
+    ]
+  },
+  {
+    "cardId": "BSC35-029",
+    "name": "［片翼の双魚］ピスティナ・ガレオン",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 6,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 9000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "【チーム：CoZ12】\nLv1･Lv2･Lv3『このスピリットの召喚時』\n【CoZ12】を持つ自分のスピリット1体につき、相手のスピリットのコア1個を相手のリザーブに置く。\nこの効果で消滅したスピリット1体につき、自分はデッキから1枚ドローする。\nLv2･Lv3\n【CoZ12】を持つ自分のスピリットが相手の効果でフィールドを離れたとき、相手は、相手の手札1枚を破棄する。\nこの効果は重複しない。",
+    "team": [
+      "CoZ12"
+    ],
+    "effects": [
+      {
+        "action": {
+          "actions": [
+            {
+              "count": 1,
+              "countCounter": {
+                "ownSpirits": {
+                  "team": "CoZ12"
+                }
+              },
+              "from": [
+                "spirit"
+              ],
+              "side": "opponent",
+              "target": "spread",
+              "to": "reserve",
+              "type": "removeCores"
+            },
+            {
+              "type": "draw",
+              "count": 1,
+              "countCounter": {
+                "lastVanished": {
+                  "kinds": [
+                    "spirit"
+                  ]
+                }
+              }
+            }
+          ],
+          "type": "sequence"
+        },
+        "id": "BSC35-029-e1",
+        "kind": "triggered",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "trigger": "onSummon"
+      },
+      {
+        "action": {
+          "count": 1,
+          "from": "hand",
+          "side": "opponent",
+          "type": "discard"
+        },
+        "alsoOnReturnByOpponent": true,
+        "alsoOnVanishByOpponent": true,
+        "byOpponentEffectOnly": true,
+        "event": "ownSpiritDestroyed",
+        "id": "BSC35-029-e2",
+        "kind": "fieldEvent",
+        "levels": [
+          2,
+          3
+        ],
+        "selfMode": "source",
+        "subjectFilter": {
+          "team": "CoZ12"
+        },
+        "uniqueByName": true
+      }
+    ]
+  },
+  {
+    "cardId": "BSC35-030",
+    "name": "［学園制服］スピニア・スコール",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "制服",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "【チーム：CoZ12】\nLv1･Lv2･Lv3『このスピリットの召喚時』\nコスト4の相手のスピリット1体を破壊する。\nこの効果で破壊したとき、ボイドからコア1個をこのスピリットに置く。\nLv2･Lv3『このスピリットのアタック/ブロック時』\nこのスピリットを手札に戻すことで、自分の手札にある系統：「制服」を持たない「スピニア・スコール」1枚を、コストを支払わずに召喚する。",
+    "team": [
+      "CoZ12"
+    ],
+    "effects": [
+      {
+        "action": {
+          "actions": [
+            {
+              "count": 1,
+              "filter": {
+                "cost": {
+                  "in": [
+                    4
+                  ]
+                },
+                "kinds": [
+                  "spirit"
+                ]
+              },
+              "type": "destroy"
+            },
+            {
+              "cond": {
+                "atLeast": 1,
+                "count": "lastMoved"
+              },
+              "then": {
+                "count": 1,
+                "from": "void",
+                "target": "self",
+                "to": "spirit",
+                "type": "placeCores"
+              },
+              "type": "if"
+            }
+          ],
+          "type": "sequence"
+        },
+        "id": "BSC35-030-e1",
+        "kind": "triggered",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "trigger": "onSummon"
+      },
+      {
+        "action": {
+          "cost": {
+            "target": "self",
+            "to": "hand",
+            "type": "return"
+          },
+          "then": {
+            "count": 1,
+            "dest": "summon",
+            "from": "hand",
+            "pay": "free",
+            "pick": {
+              "cardType": "spirit",
+              "familyExclude": "制服",
+              "nameIncludes": "スピニア・スコール"
+            },
+            "type": "moveCards"
+          },
+          "type": "pay"
+        },
+        "id": "BSC35-030-e2a",
+        "kind": "triggered",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": true,
+        "trigger": "onAttack"
+      },
+      {
+        "action": {
+          "cost": {
+            "target": "self",
+            "to": "hand",
+            "type": "return"
+          },
+          "then": {
+            "count": 1,
+            "dest": "summon",
+            "from": "hand",
+            "pay": "free",
+            "pick": {
+              "cardType": "spirit",
+              "familyExclude": "制服",
+              "nameIncludes": "スピニア・スコール"
+            },
+            "type": "moveCards"
+          },
+          "type": "pay"
+        },
+        "eventTarget": "ignore",
+        "id": "BSC35-030-e2b",
+        "kind": "triggered",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": true,
+        "trigger": "onBlock"
+      }
+    ]
+  }
+]
