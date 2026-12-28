@@ -424,8 +424,13 @@ function matchingOpponentTargets(
             const bounceTo = x.to === "deckTop" || x.to === "deckBottom" ? "deck" : "hand"
             const returnPierce = (x.pierce as Pierce | null | undefined) ?? null
             if (x.target === "opponentBrave") {
-                const hostKinds: ("spirit" | "ultimate")[] = Array.isArray(x.hostKinds) ? (x.hostKinds as ("spirit" | "ultimate")[]) : ["spirit"]
-                return fieldCandidates(theirs, { kinds: hostKinds }).filter(
+                const rawKinds = Array.isArray(x.hostKinds) ? (x.hostKinds as ("spirit" | "ultimate" | "grandwalker")[]) : ["spirit" as const]
+                const unitKinds = rawKinds.filter((k): k is "spirit" | "ultimate" => k === "spirit" || k === "ultimate")
+                const hosts = [
+                    ...(unitKinds.length > 0 ? fieldCandidates(theirs, { kinds: unitKinds }) : []),
+                    ...(rawKinds.includes("grandwalker") ? theirs.field.grandwalkers : []),
+                ]
+                return hosts.filter(
                     (host) => bravesOf(theirs, host).length > 0 && targetAllowed(view, me, opp, host, "bounce", scope, meta, bounceTo, returnPierce),
                 )
             }

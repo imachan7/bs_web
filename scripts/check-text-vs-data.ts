@@ -494,7 +494,10 @@ const RULES: RuleDef[] = [
                     if (!cond) continue
                     const acts = collectNodes(e, (n) => n.type === actType && n.target !== "self" && n.nexus !== "only")
                     const supportsUlt = (a: Record<string, unknown>): boolean =>
-                        filterHasUltimate(a.filter) || (Array.isArray(a.eachFilter) && a.eachFilter.some((f) => filterHasUltimate(f)))
+                        filterHasUltimate(a.filter) ||
+                        // ブレイヴを対象にする return は、合体先の種類を hostKinds に書く
+                        (Array.isArray(a.hostKinds) && a.hostKinds.includes("ultimate")) ||
+                        (Array.isArray(a.eachFilter) && a.eachFilter.some((f) => filterHasUltimate(f)))
                     if (acts.length > 0 && acts.every((a) => !supportsUlt(a))) {
                         return { entryId: e.id, detail: `${actType} の filter.kinds に "ultimate" が無い` }
                     }
