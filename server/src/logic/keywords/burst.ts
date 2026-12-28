@@ -4,6 +4,7 @@ import { handGainDenial } from "../handGate"
 import { noteCoverage } from "../../../../shared/coverage"
 import { unknownCondition } from "../../../../shared/unknownCondition"
 import { instKind, battlers, hasBurstReturnToHandOnSelfDiscard, isBurstSetImmune, ownCoresTotal } from "../../../../shared/rules/level"
+import { combatants, countedSpirits } from "../../../../shared/rules/tenshin"
 import { requestActivationConfirm } from "../targeting"
 import { markPayConfirmed, unpayableLine } from "../actions/pay"
 import { negateBurstActivation } from "../burstNegate"
@@ -398,7 +399,7 @@ export function burstEffectBlocked(state: GameState, pid: PlayerId, cardId: stri
                 const battle = state.battle
                 if (!battle) continue
                 const battleIds = new Set([battle.attackerInstanceId, ...(battle.blockerInstanceId !== undefined ? [battle.blockerInstanceId] : []), ...(battle.coBlockerInstanceId !== undefined ? [battle.coBlockerInstanceId] : [])])
-                const matched = battlers(state.players[opp]).some((b) => battleIds.has(b.instanceId) && matchesTarget(state, opp, b, gc.whileOwnBattler!, source.instanceId))
+                const matched = combatants(state.players[opp]).some((b) => battleIds.has(b.instanceId) && matchesTarget(state, opp, b, gc.whileOwnBattler!, source.instanceId))
                 if (!matched) continue
             }
             noteCoverage(effect, "globalConstraint")
@@ -615,7 +616,7 @@ function burstActivationBlocked(
             if (c.rule.byEvent !== undefined && c.rule.byEvent !== event) return false
             if (c.rule.whileOwnAttackerMatches === undefined) return true
             if (!state.battle) return false
-            const attacker = battlers(state.players[r.ownerPid]).find((s) => s.instanceId === state.battle!.attackerInstanceId)
+            const attacker = combatants(state.players[r.ownerPid]).find((s) => s.instanceId === state.battle!.attackerInstanceId)
             return attacker !== undefined && matchesTarget(state, r.ownerPid, attacker, c.rule.whileOwnAttackerMatches)
         })
     })
@@ -1473,17 +1474,17 @@ export function burstConditionMet(
     if ("ownHandAtLeast" in condition) return player.hand.length >= condition.ownHandAtLeast
     // BS15-026軍師鳥ショカツリョー：自分と相手のフィールドに疲労状態のスピリットが合計でこれ以上いるとき
     if ("bothFieldsRestedSpiritsAtLeast" in condition) {
-        const restedCount = (p: typeof player) => p.field.spirits.filter((s) => s.isRested).length
+        const restedCount = (p: typeof player) => countedSpirits(p).filter((s) => s.isRested).length
         return restedCount(player) + restedCount(state.players[opponentOf(pid)]) >= condition.bothFieldsRestedSpiritsAtLeast
     }
     // BS15共通器：BS15-043ショーグンペンタン「自分の黄のスピリットが3体以上いるとき」
     if ("ownColorCountAtLeast" in condition) {
         const { color, count } = condition.ownColorCountAtLeast
-        return player.field.spirits.filter((s) => instHasColor(s, color)).length >= count
+        return countedSpirits(player).filter((s) => instHasColor(s, color)).length >= count
     }
     // BS15共通器：BS15-053コジロンド・ゴレム「自分のフィールドに【粉砕】/【大粉砕】を持つスピリットが1体以上いるとき」
     if ("ownFieldHasKeywordAny" in condition) {
-        return player.field.spirits.some((s) => condition.ownFieldHasKeywordAny.some((k) => spiritHasKeyword(state, pid, s, k)))
+        return countedSpirits(player).some((s) => condition.ownFieldHasKeywordAny.some((k) => spiritHasKeyword(state, pid, s, k)))
     }
     // BS15共通器：BS15-083秘剣燕返「相手の手札が5枚以上のとき」
     if ("opponentHandAtLeast" in condition) {

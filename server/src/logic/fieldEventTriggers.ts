@@ -2,7 +2,7 @@
 import { emitEffectNoticeFor } from "./effectNotice"
 import { canFireWhileWaiting, isDestroyWaiting, isLeaveRelatedTrigger, isReturnWaiting, isTrashWaiting, isVanishWaiting, waitingEventFor, frameWaitingEvent } from "../../../shared/rules/waiting"
 import { levelStillMet } from "./levelRecheck"
-import { instKind, battlers, effectSourceTypeMatches, timedContentsOn } from "../../../shared/rules"
+import { instKind, battlers, combatants, effectSourceTypeMatches, findCombatant, findCombatantAny, timedContentsOn } from "../../../shared/rules"
 import { noteCoverage } from "../../../shared/coverage"
 import { unknownCondition } from "../../../shared/unknownCondition"
 import { noSummonTriggerByCost } from "../../../shared/rules/constraints"
@@ -700,8 +700,7 @@ export function fireFieldEventTriggers(
                 if (causeId === undefined) continue
                 const combinedBrave = player.field.combinedBraves.find((b) => b.instanceId === causeId)
                 const srcInst =
-                    player.field.spirits.find((s) => s.instanceId === causeId) ??
-                    player.field.ultimates.find((u) => u.instanceId === causeId) ??
+                    findCombatant(player, causeId) ??
                     (combinedBrave ? hostsOf(player, combinedBrave)[0] : undefined)
                 if (!srcInst || !matchesTarget(state, pid, srcInst, effect.millSourceFilter, inst.instanceId)) continue
             }
@@ -714,11 +713,11 @@ export function fireFieldEventTriggers(
             if (effect.subjectReceivesBpPlus && (selfOverride === undefined || !receivesBpPlus(state, selfOverride.pid, selfOverride.inst))) continue
             if (effect.bpReachedAt !== undefined && !(eventInfo?.bpFrom !== undefined && eventInfo.bpTo !== undefined && eventInfo.bpFrom < effect.bpReachedAt && effect.bpReachedAt <= eventInfo.bpTo)) continue
             if (effect.blockerMaxBp !== undefined) {
-                const blocker = targetInstanceId === undefined ? undefined : findSpiritAny(state, targetInstanceId)
+                const blocker = targetInstanceId === undefined ? undefined : findCombatantAny(state, targetInstanceId)
                 if (!blocker || effectiveBp(state, blocker.pid, blocker.inst) > effect.blockerMaxBp) continue
             }
             if (effect.blockerMatchesOwnHeavyArmor) {
-                const blocker = targetInstanceId === undefined ? undefined : findSpiritAny(state, targetInstanceId)
+                const blocker = targetInstanceId === undefined ? undefined : findCombatantAny(state, targetInstanceId)
                 if (selfOverride === undefined || !blocker || !matchesOwnHeavyArmorColor(state, selfOverride.inst, instColors(blocker.inst))) continue
             }
             if (effect.subjectMinBp !== undefined && (selfOverride === undefined || effectiveBp(state, selfOverride.pid, selfOverride.inst) < effect.subjectMinBp)) continue
@@ -842,7 +841,7 @@ export function fireFieldEventTriggers(
             if (effect.lifeLossSourceFilter !== undefined) {
                 const cause = eventInfo?.lifeLossCause
                 if (cause?.kind !== "effect" || cause.pid !== pid || cause.sourceInst === undefined) continue
-                const onField = battlers(state.players[pid]).find((b) => b.instanceId === cause.sourceInst!.instanceId)
+                const onField = combatants(state.players[pid]).find((b) => b.instanceId === cause.sourceInst!.instanceId)
                 if (onField === undefined || !matchesTarget(state, pid, onField, effect.lifeLossSourceFilter, inst.instanceId)) continue
             }
             if (effect.byOpponentEffectOnly) {

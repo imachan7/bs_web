@@ -9,6 +9,7 @@ import { checkAuraCondition, countAuraCounter } from "./bp"
 import { entryActive } from "./effectStop"
 import { nexusInstances } from "./grandwalker"
 import { handIgnoresBan } from "./handImmunity"
+import { countedSpirits } from "./tenshin"
 
 // マジック使用制約（kind: "magicRestriction"）の判定。両陣営のフィールドを走査し、
 // レベル有効・restriction一致・turn条件成立の発生源があるか調べる。
@@ -53,7 +54,7 @@ export function hasMagicRestriction(
                 if (effect.condition !== undefined && !checkAuraCondition(board, ownerPid, effect.condition, source, undefined, { keyword: effect.keyword })) continue
                 if (
                     effect.requireOwnFamily !== undefined &&
-                    !board.players[ownerPid].field.spirits.some((s) =>
+                    !countedSpirits(board.players[ownerPid]).some((s) =>
                         matchesFamilyFilter(board, ownerPid, s, effect.requireOwnFamily!),
                     )
                 ) {
@@ -90,7 +91,7 @@ export function activeOncePerTurnMagicSources(
                 if (effect.turn === "opponent" && ownerPid === board.turnPlayer) continue
                 if (
                     effect.requireOwnFamily !== undefined &&
-                    !board.players[ownerPid].field.spirits.some((s) =>
+                    !countedSpirits(board.players[ownerPid]).some((s) =>
                         matchesFamilyFilter(board, ownerPid, s, effect.requireOwnFamily!),
                     )
                 ) {
@@ -172,7 +173,7 @@ export function hasMagicCostLock(board: Board, cardData: CardData, handUser?: Pl
                 if (cardData.cost > maxCost) continue
                 if (
                     effect.requireOwnKeyword !== undefined &&
-                    !board.players[ownerPid].field.spirits.some((s) =>
+                    !countedSpirits(board.players[ownerPid]).some((s) =>
                         spiritHasKeyword(board, ownerPid, s, effect.requireOwnKeyword!),
                     )
                 ) {

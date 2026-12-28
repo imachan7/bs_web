@@ -28,6 +28,7 @@ import { ownFieldSymbolColors } from "../cost"
 import { cardNameContains, instMatchesCostFilter, matchesTarget, resolveSelfRelative } from "./targetFilter"
 import { lifeGuardBounds } from "./lifeGuard"
 import { uTriggerHittingNow } from "./uTrigger"
+import { combatants, countedSpirits, isTenshin } from "./tenshin"
 export { hasArmorAgainst, hasCostArmorAgainst, hasHeavyArmorAgainst, hasSuperArmorAgainst, hasSuperHeavyArmorAgainst, heavyArmorColorsOf, hasBraveImmuneAgainst } from "./armor"
 
 // ---- 制約・免疫 ----
@@ -103,7 +104,7 @@ export function activeConstraintsWithSource(
             if (c.type !== "cantAttack") return true
             if (c.whileNoOwnFamilySpirit !== undefined) {
                 const fam = c.whileNoOwnFamilySpirit
-                if (board.players[pid].field.spirits.some((s) => spiritHasFamily(board, pid, s, fam))) return false
+                if (countedSpirits(board.players[pid]).some((s) => spiritHasFamily(board, pid, s, fam))) return false
             }
             return true
         })
@@ -112,12 +113,11 @@ export function activeConstraintsWithSource(
             const oppPid: PlayerId = pid === "p1" ? "p2" : "p1"
             if (c.unlessOpponentHasColorSpirit !== undefined) {
                 const color = c.unlessOpponentHasColorSpirit
-                if (board.players[oppPid].field.spirits.some((s) => instHasColor(s, color))) return false
+                if (countedSpirits(board.players[oppPid]).some((s) => instHasColor(s, color))) return false
             }
             if (c.unlessOpponentHasColorSpiritOrUltimate !== undefined) {
                 const color = c.unlessOpponentHasColorSpiritOrUltimate
-                const oppField = board.players[oppPid].field
-                if (oppField.spirits.some((s) => instHasColor(s, color)) || oppField.ultimates.some((u) => instHasColor(u, color))) return false
+                if (combatants(board.players[oppPid]).some((s) => instHasColor(s, color))) return false
             }
             return true
         })
@@ -905,6 +905,11 @@ function selfCoreTollCheck(board: Board, actorPid: PlayerId, inst: CardInstance,
                 if (effect.phase !== undefined && board.phase !== effect.phase) continue
                 if (effect.turn !== undefined && effect.turn !== "both" && (effect.turn === "own") !== (board.turnPlayer === pid)) continue
                 if (c.filter !== undefined && !matchesTarget(board, actorPid, inst, c.filter, source.instanceId)) continue
+                // Q28727：【転神】中の創界神ネクサスはスピリット対象のコア移動を受けないため、トラッシュへ置けず宣言不可
+                if (isTenshin(inst)) {
+                    noteCoverage(effect, "globalConstraint")
+                    return { count: 0, voidCount: 0, blocked: true }
+                }
                 const reaches = continuousEffectReaches(board, actorPid, inst, { pid, type: card(source.cardId).type, colors: instColors(source), instanceId: source.instanceId, cardId: source.cardId })
                 if (!reaches) {
                     if (c.type === "attackRequiresCoreToll" && c.blockIfImmune === true) {
@@ -947,6 +952,8 @@ export function selfCoreToVoidToll(board: Board, actorPid: PlayerId, inst: CardI
             if (c.type !== "playerRule" || c.rule.type !== "attackBlockSelfCoreToVoidToll") continue
             if (c.activeWhile !== undefined && handSizeOf(board.players[actorPid]) < c.activeWhile.handAtLeast) continue
             if (c.rule.kinds !== undefined && !c.rule.kinds.includes(kind)) continue
+            // Q28727：【転神】中の創界神ネクサスはコアをボイドに置けないため宣言不可
+            if (isTenshin(inst)) return { count: 0, blocked: true }
             const reaches = continuousEffectReaches(board, actorPid, inst, {
                 pid: r.ownerPid,
                 type: r.sourceType,
@@ -1004,7 +1011,7 @@ export function instCantAttackByFewOwnSpirits(board: Board, attackerPid: PlayerI
                 const constraint = effect.constraint
                 if (constraint.type !== "cantAttackIfFewOwnSpirits") continue
                 if (!entryActive(board, pid, source, effect, level)) continue
-                if (board.players[attackerPid].field.spirits.length <= constraint.atMost) return true
+                if (countedSpirits(board.players[attackerPid]).length <= constraint.atMost) return true
             }
         }
     }
@@ -1454,7 +1461,7 @@ export function magicUseWindowDenial(board: Board, pid: PlayerId, cardId: string
     const entries = card(cardId).effects.filter((e) => e.kind === "magic" && e.timing === useTiming)
     if (entries.length === 0 || !entries.every((e) => e.kind === "magic" && e.useWindow === "beforeBlock")) return null
     const attackerId = board.battle?.attackerInstanceId
-    const attackerPid = battlers(board.players.p1).some((s) => s.instanceId === attackerId) ? "p1" : "p2"
+    const attackerPid = combatants(board.players.p1).some((s) => s.instanceId === attackerId) ? "p1" : "p2"
     if (!isBeforeBlockWindow(board) || attackerPid === pid) return "このマジックは相手のアタックのブロック前のフラッシュタイミングでしか使用できません"
     return null
 }
@@ -1505,7 +1512,7 @@ export function battleLockedByConstraint(board: Board, holderPid: PlayerId, lock
                 return true
             }
             const bodies = c.ownBattler !== undefined
-                ? battlers(board.players[opp]).filter((b) => (b.instanceId === board.battle!.attackerInstanceId || battleBlockerIds(board.battle).includes(b.instanceId)) && matchesTarget(board, opp, b, c.ownBattler))
+                ? combatants(board.players[opp]).filter((b) => (b.instanceId === board.battle!.attackerInstanceId || battleBlockerIds(board.battle).includes(b.instanceId)) && matchesTarget(board, opp, b, c.ownBattler))
                 : (() => {
                       const hosts = hostsForWhileCombined(board.players[opp], source, effect.whileCombined)
                       return hosts.length > 0 ? hosts : [source]
@@ -1532,7 +1539,7 @@ export function battleLockedByConstraint(board: Board, holderPid: PlayerId, lock
 export function soulCoreToTrashBlocked(board: Board, pid: PlayerId): boolean {
     if (!board.battle) return false
     const opp: PlayerId = pid === "p1" ? "p2" : "p1"
-    const attacker = battlers(board.players[opp]).find((b) => b.instanceId === board.battle!.attackerInstanceId)
+    const attacker = combatants(board.players[opp]).find((b) => b.instanceId === board.battle!.attackerInstanceId)
     if (!attacker) return false
     for (const source of effectSources(board, opp)) {
         const level = currentLevel(source).level
@@ -1681,7 +1688,7 @@ export function burstActivationForbidden(board: Board, holderPid: PlayerId, even
                     if (!globalConstraintWindowOpen(board, effect, opp)) continue
                     if (c.destroyedMaxBp !== undefined && (destroyedBp === undefined || destroyedBp > c.destroyedMaxBp)) continue
                     if (c.whileOwnAttackerFamily !== undefined) {
-                        const attacker = board.battle && board.turnPlayer === opp ? battlers(board.players[opp]).find((s) => s.instanceId === board.battle!.attackerInstanceId) : undefined
+                        const attacker = board.battle && board.turnPlayer === opp ? combatants(board.players[opp]).find((s) => s.instanceId === board.battle!.attackerInstanceId) : undefined
                         if (!attacker || !matchesFamilyFilter(board, opp, attacker, c.whileOwnAttackerFamily)) continue
                     }
                     noteCoverage(effect, "globalConstraint")
@@ -1692,7 +1699,7 @@ export function burstActivationForbidden(board: Board, holderPid: PlayerId, even
                     if (!globalConstraintWindowOpen(board, effect, opp)) continue
                     if (burstCardId === undefined || !card(burstCardId).colors.some((col) => c.colors.includes(col))) continue
                     if (c.whileOwnAttackerKeyword !== undefined) {
-                        const attacker = board.battle && board.turnPlayer === opp ? battlers(board.players[opp]).find((s) => s.instanceId === board.battle!.attackerInstanceId) : undefined
+                        const attacker = board.battle && board.turnPlayer === opp ? combatants(board.players[opp]).find((s) => s.instanceId === board.battle!.attackerInstanceId) : undefined
                         if (!attacker || !spiritHasKeyword(board, opp, attacker, c.whileOwnAttackerKeyword)) continue
                     }
                     noteCoverage(effect, "globalConstraint")
@@ -1763,7 +1770,7 @@ export function mustAttackOnceBlocksEnd(board: Board, pid: PlayerId, canDeclare:
         if (hit) break
     }
     if (!hit) return false
-    const declarable = battlers(board.players[pid]).some(
+    const declarable = combatants(board.players[pid]).some(
         (s) => canDeclare(s) || mustBeAttackTargetIds(board, pid, s).some((t) => canDeclare(s, t)),
     )
     if (!declarable) return false

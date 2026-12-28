@@ -11,6 +11,7 @@ import { spiritHasKeywordOrLabel } from "./keywordState"
 import { hostsOf, instHasCost } from "./level"
 import { selfHasSoulCore, soulCoreInZone } from "./soulCore"
 import { fieldCandidates, matchesTarget } from "./targetFilter"
+import { combatants, countedSpirits } from "./tenshin"
 
 export function immunityGrantConditionMet(
     board: Board,
@@ -33,7 +34,7 @@ export function immunityGrantConditionMet(
     } else if ("ownHasKeyword" in cond) {
         // BS28-010：指定キーワードを持つ自分のスピリットがいる間だけ防ぐ（checkAuraCondition の同名軸と同じ判定）
         const keyword = cond.ownHasKeyword
-        return player.field.spirits.some((s) => spiritHasKeywordOrLabel(board, ownerPid, s, keyword))
+        return countedSpirits(player).some((s) => spiritHasKeywordOrLabel(board, ownerPid, s, keyword))
     } else if ("ownCostCountAtLeast" in cond) {
         const { cost, count } = cond.ownCostCountAtLeast
         // 場のスピリットのコストを条件にする判定なので、道化師クランの付与コストも見る（instHasCost）
@@ -46,7 +47,9 @@ export function immunityGrantConditionMet(
         )
         return matchCount >= count
     } else if ("ownSpiritMatches" in cond) {
-        return fieldCandidates(player, cond.ownSpiritMatches).some((s) => matchesTarget(board, ownerPid, s, cond.ownSpiritMatches))
+        const f = cond.ownSpiritMatches
+        const pool = f.kinds === undefined || f.kinds.includes("spirit") ? (f.kinds?.includes("ultimate") ? combatants(player) : countedSpirits(player)) : player.field.ultimates
+        return pool.some((s) => matchesTarget(board, ownerPid, s, f))
     } else if ("grandwalkers" in cond) {
         const host = source.braveCombined === true ? (hostsOf(player, source)[0] ?? source) : source
         return matchingGrandwalkers(board, ownerPid, cond.grandwalkers, host).length > 0
