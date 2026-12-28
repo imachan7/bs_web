@@ -124,6 +124,8 @@ export function ifCondMet(
           ? state.blocksThisTurn === 1
           : "firstBattleOfTurn" in cond
           ? state.attacksThisTurn === 1
+          : "firstTurnOfGame" in cond
+          ? state.turn === 1
           : "ownBurstSet" in cond
           ? state.players[owner].burstSet === cond.ownBurstSet
           : "opponentBurstSet" in cond

@@ -49,7 +49,7 @@ export type AuraCounter =
     | { opponentSpirits: TargetFilter } // 絞り込みに合う相手の個体数（filter.kinds でアルティメットも数えられる。EffectCounter の同名軸と同じ形。BSC22-135-1）
     | { ownNexusColor: Color } // 自分フィールドの指定色ネクサス数（EffectCounterの同名軸と同じ判定）
     | { ownKeyword: Keyword | Keyword[] } // 自分フィールドで指定キーワードを持つスピリット数（EffectCounterの同名軸と同じ判定）
-    | { ownFieldMagics: { typeTag?: string } } // 自分フィールドに残っているマジック（field.magics）で条件に合う枚数（BSC23-048-2）
+    | { ownFieldMagics: CardPick } // 自分フィールドに残っているマジック（field.magics）で pick に合う枚数（EffectCounter の同名軸と同じ判定。BSC23-048-2・F48-11 BS48-093）
     | { ownTegamotoCards: CardPick } // 自分の手元で pick に合うカードの枚数（EffectCounterの同名軸と同じ判定。BS37-065）
     | { ownDistinctNameSpirits: TargetFilter } // 絞り込みに合う自分のスピリットの異なるカード名数（EffectCounterの同名軸と同じ判定。CB08-049）
     | { enemyCost: { max?: number; min?: number } }

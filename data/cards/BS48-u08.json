@@ -1,0 +1,417 @@
+[
+  {
+    "cardId": "BS48-056",
+    "name": "神華の妖精女王マリーゴールド",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 7,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "god",
+      "god"
+    ],
+    "family": [
+      "天渡",
+      "楽族"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "自分のトラッシュに系統：「楽族」を持つカードがある間、セットしているこのカードは相手の効果を受けない。\n【バースト：自分のライフ減少後】\nこのカードをコストを支払わずに召喚する。\nその後、自分のフィールドにある系統：「楽族」を持つマジックカード1枚のメイン/フラッシュ効果1つを、コストを支払わずに発揮できる。\nそうしたとき、そのカードを手札に戻せる。\nLv2･Lv3『このスピリットのアタック時』\n自分はデッキの下から1枚ドローする。",
+    "effects": [
+      {
+        "id": "BS48-056-e1",
+        "kind": "burstSetImmunity",
+        "from": "opponent",
+        "condition": {
+          "family": "楽族"
+        }
+      },
+      {
+        "id": "BS48-056-e2",
+        "kind": "burst",
+        "event": "ownLifeDamaged",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "summon",
+              "from": "burst"
+            },
+            {
+              "type": "invokeFieldMagicEffect",
+              "filter": {
+                "family": "楽族"
+              },
+              "thenMayReturnToHand": true
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS48-056-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "draw",
+          "count": 1,
+          "from": "bottom"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS48-058",
+    "name": "神海賊セミール",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 3,
+    "reduction": [
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "異合"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\n1ターン目のとき、このスピリットを疲労させることで、相手のデッキを上から4枚破棄する。\nLv1･Lv2【粉砕】『このスピリットのアタック時』\n相手のデッキを上から、このスピリットのLvと同じ枚数破棄する。\nLv1･Lv2『このスピリットのアタック時』\nこのスピリットのシンボルを0にする。",
+    "effects": [
+      {
+        "id": "BS48-058-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "cond": {
+            "firstTurnOfGame": true
+          },
+          "then": {
+            "type": "pay",
+            "cost": {
+              "type": "exhaust",
+              "target": "self"
+            },
+            "then": {
+              "type": "discard",
+              "from": "deck",
+              "side": "opponent",
+              "count": 4
+            }
+          }
+        }
+      },
+      {
+        "id": "BS48-058-e2",
+        "kind": "keyword",
+        "keyword": "funsai",
+        "levels": [
+          1,
+          2
+        ]
+      },
+      {
+        "id": "BS48-058-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "timedEffect",
+          "duration": "battle",
+          "endsOnCardSwap": true,
+          "target": "self",
+          "content": [
+            {
+              "type": "symbolSet",
+              "scope": "all",
+              "count": 0
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS48-093",
+    "name": "クローバーフィールド",
+    "type": "magic",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "god"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "このカードは系統：「楽族」を持つ。\n【タイプ：華】\nフィールドに置かれている間、次の効果を発揮する。\n■系統：「楽族」を持つ自分のスピリットすべては、系統：「楽族」を持つマジックカードが自分のフィールドに2枚以上ある間、BP+2000し、4枚以上ある間、相手の効果でコア1個以下にならず、6枚以上ある間、相手の効果でフィールドから手札/デッキに戻らない。\nフラッシュ：\nこのターンの間、相手のスピリット/アルティメット1体をBP-5000する。\nその後、BP0の相手のスピリット/アルティメット1体を破壊できる。\nその後、このカードを自分のフィールドに置く。",
+    "typeTags": [
+      "華"
+    ],
+    "effects": [
+      {
+        "id": "BS48-093-e1",
+        "kind": "familyGrant",
+        "levels": null,
+        "target": "self",
+        "alsoOutsideField": true,
+        "family": "楽族"
+      },
+      {
+        "id": "BS48-093-e2",
+        "kind": "aura",
+        "levels": null,
+        "aura": {
+          "type": "bp",
+          "target": "ownAll",
+          "amount": 2000,
+          "filter": {
+            "family": "楽族"
+          },
+          "condition": {
+            "count": {
+              "ownFieldMagics": {
+                "family": "楽族"
+              }
+            },
+            "atLeast": 2
+          }
+        }
+      },
+      {
+        "id": "BS48-093-e3",
+        "kind": "constraintGrant",
+        "levels": null,
+        "target": "ownAll",
+        "filter": {
+          "family": "楽族"
+        },
+        "condition": {
+          "count": {
+            "ownFieldMagics": {
+              "family": "楽族"
+            }
+          },
+          "atLeast": 4
+        },
+        "constraint": {
+          "type": "coresProtected",
+          "by": "opponent",
+          "causes": [
+            "effect"
+          ],
+          "leaveAtLeast": 1
+        }
+      },
+      {
+        "id": "BS48-093-e4",
+        "kind": "immunityGrant",
+        "levels": null,
+        "target": "ownAll",
+        "familyFilter": "楽族",
+        "against": "bounce",
+        "toDeck": true,
+        "condition": {
+          "count": {
+            "ownFieldMagics": {
+              "family": "楽族"
+            }
+          },
+          "atLeast": 6
+        }
+      },
+      {
+        "id": "BS48-093-e5",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "bpMinus",
+              "amount": 5000,
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            },
+            {
+              "type": "if",
+              "optional": true,
+              "then": {
+                "type": "destroy",
+                "count": 1,
+                "filter": {
+                  "maxBp": 0,
+                  "kinds": [
+                    "spirit",
+                    "ultimate"
+                  ]
+                }
+              }
+            },
+            {
+              "type": "placeSelfOnField"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS48-094",
+    "name": "アイリスフィールド",
+    "type": "magic",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 5,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "god"
+    ],
+    "family": [
+      "楽族"
+    ],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【タイプ：華】\n(フィールドにある間、次の効果を発揮する)\n■系統：「楽族」を持つ自分のスピリットがアタックしている間、お互い、黄以外のマジックカード/【アクセル】を使用するとき、1コスト余分に支払わなければ使用できない。\nフラッシュ：\nこのターンの間、自分のライフは、BP5000以上の相手のスピリットと、BP10000以上の相手のアルティメットのアタックでは減らない。\nその後、このカードを自分のフィールドに置く。",
+    "typeTags": [
+      "華"
+    ],
+    "effects": [
+      {
+        "id": "BS48-094-e1",
+        "kind": "costMod",
+        "levels": null,
+        "amount": 1,
+        "asSurcharge": true,
+        "cardType": "magic",
+        "alsoAccel": true,
+        "colorExclude": "yellow",
+        "condition": {
+          "ownAttackerMatches": {
+            "family": "楽族"
+          }
+        }
+      },
+      {
+        "id": "BS48-094-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "timedEffect",
+              "duration": "turn",
+              "side": "own",
+              "content": [
+                {
+                  "type": "playerRule",
+                  "rule": {
+                    "type": "lifeGuard",
+                    "from": "attack",
+                    "max": 0,
+                    "source": {
+                      "kinds": [
+                        "spirit"
+                      ],
+                      "minBp": 5000
+                    }
+                  }
+                },
+                {
+                  "type": "playerRule",
+                  "rule": {
+                    "type": "lifeGuard",
+                    "from": "attack",
+                    "max": 0,
+                    "source": {
+                      "kinds": [
+                        "ultimate"
+                      ],
+                      "minBp": 10000
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "type": "placeSelfOnField"
+            }
+          ]
+        }
+      }
+    ]
+  }
+]

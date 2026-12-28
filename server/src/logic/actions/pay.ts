@@ -315,6 +315,14 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     // godatsu：【強奪】相手の手札が1枚以上あるか
     godatsu: (state, owner) => state.players[opponentOf(owner)].hand.length >= 1,
     godatsuResume: () => true,
+    invokeFieldMagicEffect: (state, owner, self, action) =>
+        action.type === "invokeFieldMagicEffect" &&
+        state.players[owner].field.magics.some(
+            (m) =>
+                matchesPick(m.cardId, action.filter, undefined, self?.cardId, state, owner) &&
+                getCard(m.cardId).effects.some((e) => e.kind === "magic" && (e.timing === "main" || e.timing === "flash")),
+        ),
+    invokeFieldMagicEffectResume: () => true,
     peekOpponentBurst: (state, owner) => state.players[opponentOf(owner)].burst !== null,
     revealHandCard: (state, owner, self, action) => action.type === "revealHandCard" && state.players[owner].hand.some((id) => matchesPick(id, action.pick, zoneCardCostAs(state, owner, getCard(id), "hand"), self?.cardId, state, owner, undefined, "hand")),
     // 繰り返すバースト効果の中身が、いま解決できるとき（選べる対象がなければ偽）

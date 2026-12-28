@@ -149,7 +149,7 @@ function hasImmunityAgainst(
     const player = board.players[ownerPid]
     // 合体中のブレイヴも発生源に含める（whileCombined でないエントリは entryActive の
     // combinedBraveEntryOk が落とすため、既存の免疫付与が合体後に効き始めることはない）
-    const sources = [...battlers(player), ...player.field.combinedBraves, ...nexusInstances(player)]
+    const sources = [...battlers(player), ...player.field.combinedBraves, ...nexusInstances(player), ...player.field.magics]
     for (const source of sources) {
         const sourceLevel = currentLevel(source).level
         for (const effect of card(source.cardId).effects) {

@@ -2,7 +2,13 @@
 import type { CardInstance, CardPick, GameState, PlayerId } from "../type"
 import { getCard, opponentOf } from "./GameState"
 import { trashCardCostAs } from "../../../shared/cost"
+import { countFieldMagics } from "../../../shared/rules/bp"
 import { matchesPick } from "./actions/revealAction"
+
+// 指定プレイヤーの手元（tegamoto）で pick に合うカードの枚数（ownTegamotoCards・opponentTegamotoCards で共用。F48-5）
+function countTegamotoCards(state: GameState, pid: PlayerId, pick: CardPick): number {
+    return state.players[pid].tegamoto.filter((id) => matchesPick(id, pick, undefined, undefined, state, pid)).length
+}
 
 export type ZoneCardCounter =
     | { opponentHandCards: CardPick }
@@ -29,11 +35,10 @@ export function countZoneCards(state: GameState, owner: PlayerId, self: CardInst
         return player.trashCards.filter((id) => matchesPick(id, counter.ownTrashCards, trashCardCostAs(state, owner, getCard(id)), undefined, state, owner, undefined, "trash")).length
     }
     if ("ownTegamotoCards" in counter) {
-        return player.tegamoto.filter((id) => matchesPick(id, counter.ownTegamotoCards, undefined, undefined, state, owner)).length
+        return countTegamotoCards(state, owner, counter.ownTegamotoCards)
     }
     if ("opponentTegamotoCards" in counter) {
-        const opp = opponentOf(owner)
-        return state.players[opp].tegamoto.filter((id) => matchesPick(id, counter.opponentTegamotoCards, undefined, undefined, state, opp)).length
+        return countTegamotoCards(state, opponentOf(owner), counter.opponentTegamotoCards)
     }
     if ("selfKourinOrigins" in counter) {
         return (self?.kourinOrigins ?? []).filter((id) => matchesPick(id, counter.selfKourinOrigins, undefined, self?.cardId, state, owner)).length
@@ -48,5 +53,5 @@ export function countZoneCards(state: GameState, owner: PlayerId, self: CardInst
         }
         return total
     }
-    return player.field.magics.filter((m) => matchesPick(m.cardId, counter.ownFieldMagics)).length
+    return countFieldMagics(state, owner, counter.ownFieldMagics)
 }

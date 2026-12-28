@@ -29,13 +29,29 @@ export function fieldMagicCandidates(state: GameState, owner: PlayerId, action: 
     return state.players[zonePid].field.magics.filter((m) => matchesPick(m.cardId, action.pick, undefined, selfCardId, state, zonePid))
 }
 
+// フィールドに置いてあるマジック1枚を持ち主の手札へ戻す（moveFromFieldMagic・invokeFieldMagicEffect で共用）
+export function returnFieldMagicToHand(state: GameState, zonePid: PlayerId, inst: CardInstance, sourceName: string): boolean {
+    const denied = handGainDenial(state, { pid: zonePid, from: "fieldMagic", cause: "effect" })
+    if (denied !== null) {
+        log(state, `${sourceName}：${denied}。`)
+        return false
+    }
+    const player = state.players[zonePid]
+    const before = player.field.magics.length
+    player.field.magics = player.field.magics.filter((m) => m.instanceId !== inst.instanceId)
+    if (player.field.magics.length === before) return false
+    player.hand.push(inst.cardId)
+    log(state, `${getCard(inst.cardId).name}は${player.name}の手札に戻った。`)
+    notifyHandGained(state, zonePid, 1)
+    return true
+}
+
 // moveCards from:"fieldMagic"：フィールドのマジックを1枚ずつ選んで dest（"trash"＝破棄／"hand"）へ送る。
 // 選ぶのは効果の持ち主（場の個体なので kind:"target"。選んだ個体は targetInstanceId で戻る）。
 // asked＝選択を出したあとの再入（targetInstanceId が無ければ選ばずに終えた）。動いたカードは lastMoved に書く
 export function moveFromFieldMagic(ctx: ActionCtx, action: MoveCards): void {
     const { state, owner, self, sourceName } = ctx
     const zonePid = action.side === "opponent" ? opponentOf(owner) : owner
-    const player = state.players[zonePid]
     const done = action.done ?? []
     const left = action.count === "all" ? Infinity : (action.count ?? 1) - done.length
     const finish = (): void => recordMoved(state, done)
@@ -47,15 +63,7 @@ export function moveFromFieldMagic(ctx: ActionCtx, action: MoveCards): void {
     const cands = fieldMagicCandidates(state, owner, action, ctx.sourceCardId ?? self?.cardId)
     const send = (inst: CardInstance): void => {
         if (action.dest === "hand") {
-            const denied = handGainDenial(state, { pid: zonePid, from: "fieldMagic", cause: "effect" })
-            if (denied !== null) {
-                log(state, `${sourceName}：${denied}。`)
-                return
-            }
-            player.field.magics = player.field.magics.filter((m) => m.instanceId !== inst.instanceId)
-            player.hand.push(inst.cardId)
-            log(state, `${getCard(inst.cardId).name}は${player.name}の手札に戻った。`)
-            notifyHandGained(state, zonePid, 1)
+            if (!returnFieldMagicToHand(state, zonePid, inst, sourceName)) return
         } else {
             trashFieldMagic(state, zonePid, inst)
         }
