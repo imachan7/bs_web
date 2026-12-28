@@ -1084,6 +1084,7 @@ function returnAllMatchingToDeck(ctx: ActionCtx, action: DeckReturnAction, posit
             ? [...ordered, ...ctx.chosenOrder.filter((id) => remainingIds.includes(id))]
             : [...ordered, ...remainingIds]
         let returned = 0
+        const moved: string[] = []
         for (let i = 0; i < finalOrder.length; i++) {
             const id = finalOrder[i]!
             if (includeBurst && id === burstId) {
@@ -1094,6 +1095,7 @@ function returnAllMatchingToDeck(ctx: ActionCtx, action: DeckReturnAction, posit
                         rank: i,
                         ...(sourceName !== undefined ? { sourceName } : {}),
                     }
+                    moved.push(state.players[targetPid].burst)
                     returned += 1
                 }
                 continue
@@ -1102,6 +1104,7 @@ function returnAllMatchingToDeck(ctx: ActionCtx, action: DeckReturnAction, posit
             if (found) {
                 if (markBounce(state, found.pid, found.inst, position === "top" ? "deckTop" : "deckBottom", sourceName, pierceOpt)) {
                     if (found.inst.waiting?.kind === "return") found.inst.waiting.rank = i
+                    moved.push(found.inst.cardId)
                     returned += 1
                 }
                 continue
@@ -1110,12 +1113,15 @@ function returnAllMatchingToDeck(ctx: ActionCtx, action: DeckReturnAction, posit
                 const nexus = findNexus(state.players[targetPid], id)
                 if (nexus && markNexusBounce(state, targetPid, nexus, "deckBottom", pierceOpt)) {
                     if (nexus.waiting?.kind === "return") nexus.waiting.rank = i
+                    moved.push(nexus.cardId)
                     returned += 1
                 }
             }
         }
         // 全部を待機させてから、選ばれた順（waiting.rank / burstWaiting.rank）に一度に戻す
         if (returned > 0) flushBounces(state)
+        // 実際に戻したカードを lastMoved に書く（「戻した対象1体につき」が読む。耐性で戻らなかったものは数えない）
+        recordMoved(state, moved)
         if (returned === 0) {
             log(state, `${sourceName}：デッキの${posLabel}に戻せる${includeNexus || includeBurst ? "対象" : "スピリット"}がいなかった。`)
         }

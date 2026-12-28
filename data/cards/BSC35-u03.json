@@ -440,7 +440,7 @@
           1,
           2
         ],
-        "scope": "ownAll",
+        "scope": "self",
         "when": {
           "byOpponentEffect": true
         },
@@ -448,19 +448,10 @@
         "alsoOnReturn": "leave",
         "optional": true,
         "cost": {
-          "coresToLeaving": {
-            "from": "ownReserve",
-            "perTarget": 1,
-            "stayKinds": [
-              "spirit"
-            ]
-          }
+          "reserveOneToSelf": true
         },
         "revived": {
           "rested": true
-        },
-        "filter": {
-          "nameContains": "［ブルーマーチングコーデ］桜庭ローラ"
         }
       },
       {

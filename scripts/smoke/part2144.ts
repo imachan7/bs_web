@@ -598,6 +598,28 @@ console.log("=== 15. BSC35-A002-e1 相手の効果でフィールドを離れる
     resolveAction(s3, "p2", src3, { type: "removeCores", side: "opponent", from: ["spirit"], to: "reserve", count: 1, filter: { nameContains: "桜庭ローラ" } })
     payReviveCore(s3, me3)
     assert(onField(s3, "p1", me3) && me3.isRested && me3.cores === 1, "相手の効果でコアが無くなって消滅するときも残れる")
+
+    const s4 = game("a002e1-deck", true)
+    const me4 = put(s4, "p1", A002, 1)
+    const src4 = put(s4, "p2", D.plain, 1)
+    resolveAction(s4, "p2", src4, { type: "return", to: "deckBottom", count: 1, filter: { nameContains: "桜庭ローラ" } })
+    payReviveCore(s4, me4)
+    assert(onField(s4, "p1", me4) && me4.isRested && me4.cores === 2, "相手の効果でデッキに戻るときも残れる")
+    assert(!s4.players.p1.deck.includes(A002), "デッキには戻らない")
+
+    // 同名2体で片方だけ離れるとき、確認は離れる本人の分1回だけ（離れない方の分は出ない）
+    const s5 = game("a002e1-samename", true)
+    const me5 = put(s5, "p1", A002, 1)
+    const other5 = put(s5, "p1", A002, 1)
+    const src5 = put(s5, "p2", D.plain, 1)
+    resolveAction(s5, "p2", src5, { type: "destroy", count: 1, filter: { nameContains: "桜庭ローラ" } })
+    assert(s5.pendingChoice?.kind === "target", "破壊対象の選択が出る")
+    answer(s5, { type: "resolveChoice", instanceId: me5.instanceId })
+    assert(s5.pendingChoice?.kind === "option", "残るかの確認が出る")
+    accept(s5)
+    assert(s5.pendingChoice === null, "確認は1回だけで、離れない同名の分は出ない")
+    assert(onField(s5, "p1", me5) && me5.isRested && me5.cores === 2, "離れる本人が疲労状態で残る")
+    assert(onField(s5, "p1", other5) && !other5.isRested && other5.cores === 1, "離れない同名はそのまま")
 }
 console.log("=== 16. BSC35-A002-e1 動かない：断る／自分の効果／リザーブにコアが無い ===")
 {
@@ -2235,6 +2257,16 @@ const BURST_DRAW = dummy("T9905-BURST", {
     name: "テストバースト", type: "magic", colors: ["purple"], cost: 1, levels: [], symbol: [],
     effects: [{ id: "T9905-BURST-e1", kind: "burst", event: "opponentSummonEffectResolved", action: { type: "draw", count: 1 } }],
 })
+// 相手の効果でスピリット/ブレイヴが召喚された後1枚ドローするバースト（SJ19-05・06の抑制確認用）
+const BURST_EFFECT_SUMMONED = dummy("T9905-BURST-ES", {
+    name: "テスト効果召喚後バースト", type: "magic", colors: ["purple"], cost: 1, levels: [], symbol: [],
+    effects: [{ id: "T9905-BURST-ES-e1", kind: "burst", event: "opponentEffectSummoned", byOpponentEffectOnly: true, action: { type: "draw", count: 1 } }],
+})
+// デッキに戻らない耐性を持つBP4000スピリット（PB05-D02の数え方の確認用）
+const NO_DECK_RETURN = dummy("T9905-NO-DECK-RETURN", {
+    name: "テストデッキ戻り耐性", levels: [{ level: 1, cores: 1, bp: 4000 }],
+    effects: [{ id: "T9905-NO-DECK-RETURN-e1", kind: "immunityGrant", levels: [1], target: "self", against: "bounce", toDeck: true }],
+})
 const DUMMY_IDS = [...CARD_DB.keys()].filter((id) => id.startsWith("T9905-"))
 
 console.log("=== 前提: カードの機械確認 ===")
@@ -2305,7 +2337,9 @@ function chooseOption(s: GameState, substr: string): string | null {
     return answer(s, { option: opt })
 }
 function skipChoice(s: GameState): string | null {
-    return answer(s, {})
+    const err = answer(s, {})
+    assert(err === null, `skipChoiceの答えが受け付けられる（${s.pendingChoice?.prompt} / err=${err}）`)
+    return err
 }
 // フラッシュタイミングを両者パスで閉じる
 function closeFlash(s: GameState): void {
@@ -2511,12 +2545,10 @@ console.log("=== P19-15 e2: 召喚を断る（「召喚できる」） ===")
     const kashin = put(s, "p1", KASHIN, 1)
     s.players.p1.hand = ["P19-15"]
     act(s, "p1", { type: "castMagic", handIndex: 0, timing: "flash" })
-    let guard = 0
-    while (s.pendingChoice && guard++ < 5) skipChoice(s)
+    assert(chooseOption(s, "トラッシュに置く") === null, "「トラッシュに置く」を選べる")
     assert(kashin.soulCoreOn === true, "[ソウルコア]は化神に置かれる")
     assert(!fieldIds(s, "p1").includes("P19-15"), "断ると召喚されない")
-    // 既知の不具合（PRの質問参照）: 断ると使用したカードがどのゾーンにも残らない。
-    // 同形の既存 BS43-X05 でも同じ経路。直ったらここでトラッシュ行きを確かめる
+    assert(s.players.p1.trashCards.includes("P19-15"), "断ると使用したカードはトラッシュに置かれる")
 }
 console.log("=== P19-15 e3: Lv2･Lv3『自分のアタックステップ』[ソウルコア]のある化神/主君のシンボルを同じシンボル2つに ===")
 {
@@ -2624,6 +2656,44 @@ for (const [cardId, brave, suppressed] of [["SJ19-05", BRAVE_RED, true], ["SJ19-
         assert(s.players.p2.burst === null, `${cardId}: 抑制が無いので相手のバーストが発動する`)
         assert(s.players.p2.hand.length === 1, `${cardId}: バーストで1枚ドローする`)
     }
+}
+
+console.log("=== SJ19-05/06 e2: 「相手の効果で召喚された後」のバーストも発動できない（合体／スピリット状態） ===")
+for (const [cardId, brave] of [["SJ19-05", BRAVE_RED], ["SJ19-06", BRAVE_WHITE]] as const) {
+    const s = game(`${cardId}-burst-es-combine`, true)
+    placeBurst(s, "p2", BURST_EFFECT_SUMMONED)
+    s.players.p1.hand = [cardId, brave]
+    act(s, "p1", { type: "summon", handIndex: 0, cores: 1 })
+    chooseOption(s, "発動する")
+    const host = s.players.p1.field.spirits.find((i) => i.cardId === cardId)!
+    assert(s.pendingChoice !== null, `${cardId}: ブレイヴの合体先選択が出る`)
+    answer(s, { instanceId: host.instanceId })
+    assert(s.players.p1.field.combinedBraves.some((b) => b.cardId === brave), `${cardId}: ブレイヴが合体状態で召喚される（前提）`)
+    assert(s.pendingChoice === null, `${cardId}: バースト発動の確認が出ない`)
+    assert(s.players.p2.burst === BURST_EFFECT_SUMMONED, `${cardId}: 相手の「効果で召喚された後」バーストは発動しない`)
+    assert(s.players.p2.hand.length === 0, `${cardId}: バーストのドローも起きない`)
+    const s2 = game(`${cardId}-burst-es-spirit`, true)
+    placeBurst(s2, "p2", BURST_EFFECT_SUMMONED)
+    s2.players.p1.hand = [cardId, brave]
+    act(s2, "p1", { type: "summon", handIndex: 0, cores: 1 })
+    chooseOption(s2, "発動する")
+    assert(s2.pendingChoice !== null, `${cardId}: ブレイヴの合体先選択が出る`)
+    skipChoice(s2)
+    answerCoreLevel(s2, "p1")
+    assert(fieldIds(s2, "p1").includes(brave), `${cardId}: ブレイヴがスピリット状態で召喚される（前提）`)
+    assert(s2.pendingChoice === null, `${cardId}: バースト発動の確認が出ない`)
+    assert(s2.players.p2.burst === BURST_EFFECT_SUMMONED, `${cardId}: スピリット状態でも相手のバーストは発動しない`)
+    assert(s2.players.p2.hand.length === 0, `${cardId}: バーストのドローも起きない`)
+}
+console.log("=== SJ19-08 e2: 抑制の無い効果での召喚なら「効果で召喚された後」のバーストが発動する ===")
+{
+    const s = game("SJ19-08-burst-es")
+    placeBurst(s, "p2", BURST_EFFECT_SUMMONED)
+    s.players.p1.hand = ["SJ19-08", BRAVE_GREEN]
+    act(s, "p1", { type: "summon", handIndex: 0, cores: 1 })
+    assert(fieldIds(s, "p1").includes(BRAVE_GREEN) || s.players.p1.field.combinedBraves.some((b) => b.cardId === BRAVE_GREEN), "ブレイヴが召喚される（前提）")
+    assert(s.players.p2.burst === null, "別の効果での召喚なら相手のバーストが発動する")
+    assert(s.players.p2.hand.length === 1, "バーストで1枚ドローする")
 }
 
 // ═══════════════ SJ19-05 固有 ═══════════════
@@ -3073,6 +3143,19 @@ console.log("=== PB05-D02 e1: フラッシュ【アクセル：コスト5(3)】B
     assert(fieldIds(s, "p2").includes(BP6000), "BP5000以下がいなければ戻らない")
     assert(s.players.p1.hand.length === 0, "ドローもしない")
     assert(s.players.p1.tegamoto.includes("PB05-D02"), "カードは手元に置かれる")
+}
+console.log("=== PB05-D02 e1: デッキに戻らない耐性を持つスピリットは戻らず、ドローの数にも数えない ===")
+{
+    const s = game("pb05d02-e1-resist")
+    put(s, "p1", FONNINA, 1)
+    put(s, "p2", NO_DECK_RETURN, 1)
+    put(s, "p2", VANILLA, 1)
+    s.players.p1.hand = ["PB05-D02"]
+    const err = act(s, "p1", { type: "useHandAbility", handIndex: 0, effectId: "PB05-D02-e1" })
+    assert(err === null, "アクセルを使用できる")
+    assert(fieldIds(s, "p2").join() === NO_DECK_RETURN, "耐性を持つスピリットは戻らず、戻せるものだけ戻る")
+    assert(s.players.p1.hand.length === 1, "実際に戻した1体ぶんだけ1枚ドローする")
+    assert(s.players.p1.tegamoto.includes("PB05-D02"), "このカードは手元に置かれる")
 }
 console.log("=== PB05-D02 e2: 『召喚時』デッキの下から1枚ドロー ===")
 {

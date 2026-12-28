@@ -70,7 +70,8 @@
             "declinable": true,
             "from": "hand",
             "colorFilter": "red",
-            "bravesOnly": true
+            "bravesOnly": true,
+            "forbidOpponentBurst": true
           }
         }
       },
@@ -191,7 +192,8 @@
             "declinable": true,
             "from": "hand",
             "colorFilter": "white",
-            "bravesOnly": true
+            "bravesOnly": true,
+            "forbidOpponentBurst": true
           }
         }
       },
