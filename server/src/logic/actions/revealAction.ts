@@ -178,6 +178,11 @@ export function matchesPick(id: string, pick: CardPick | undefined, costOverride
         const granted = state !== undefined && pid !== undefined ? grantedZoneNames(state, pid, id) : []
         if (!needles.some((n) => card.name.includes(n) || granted.includes(n))) return false
     }
+    if (pick.nameNotContains !== undefined) {
+        const needles = Array.isArray(pick.nameNotContains) ? pick.nameNotContains : [pick.nameNotContains]
+        const granted = state !== undefined && pid !== undefined ? grantedZoneNames(state, pid, id) : []
+        if (needles.some((n) => card.name.includes(n) || granted.includes(n))) return false
+    }
     if (pick.team !== undefined && !([] as string[]).concat(pick.team).some((t) => cardHasTeam(card, t))) return false
     if (pick.typeTag !== undefined && !(card.typeTags ?? []).includes(pick.typeTag)) return false
     const costs = costOverride === undefined ? [card.cost] : Array.isArray(costOverride) ? costOverride : [costOverride]

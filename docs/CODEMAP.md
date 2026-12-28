@@ -1030,6 +1030,13 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `soulCoreInZone`（fn）：自分／相手の[ソウルコア]が指定の場所にあるか（部品 E）。
 - `removableCoresAt`（fn）：行き先 to に応じて、指定の場所（リザーブ／トラッシュ／場の個体）から取り除けるコアの総数を返す。
 
+## shared/rules/soulCorePayRewrite.ts
+
+- `SelfSoulCoreToTrashRewriteOption`（型）
+- `isSelfSoulCoreToTrashCost`（fn）：「このスピリットの[ソウルコア]をトラッシュに置く」コスト（pay の moveSoulCore from:"self" to:"trash"）か
+- `selfSoulCoreToTrashRewriteOption`（fn）：対象スピリットの「このスピリットの[ソウルコア]をトラッシュに置く」を「Nコスト支払う」に変更できる効果を探す。
+- `canPayRewrittenSoulCoreCost`（fn）：変更先の「Nコスト支払う」が現在支払えるか（リザーブ＋フィールドのコアから払える。Q12433）
+
 ## shared/rules/stepCondition.ts
 
 - `stepConditionMet`（fn）：inst＝発生源（合体中のブレイヴのこともある）。refreshedInstanceIds はリフレッシュステップで
@@ -1899,6 +1906,12 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `moveSoulCoreFromFilterOk`（fn）：fromFilter 指定時、[ソウルコア]が載っている場の個体が条件を満たすかを見る（ULTIMATE_PLAN B1: kinds 未指定はスピリットのみ）。
 - `moveSoulCoreDestinationCandidates`（fn）：to:"instance" の置き先候補。target:"self"＝効果発生源自身、それ以外は destKind の種別で
 - `swapLifeSoulCoreWithSelfCoreAllowed`（fn）：自分のライフの[ソウルコア]と発生源スピリットのコア1個を入れ替えられるか（BS39-034。Q6252・Q6253）。
+
+## server/src/logic/actions/soulCorePayRewrite.ts
+
+- `SoulCorePayRewriteResult`（型）
+- `canPaySelfSoulCoreRewrite`（fn）
+- `resolveSelfSoulCorePayRewrite`（fn）
 
 ## server/src/logic/actions/soulDriveAltPay.ts
 
@@ -4053,6 +4066,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/types/effectDefSelfSummon.ts
 
 - `EffectDefSelfSummon`（型）
+
+## server/src/types/effectDefSoulCoreRewrite.ts
+
+- `SelfSoulCoreToTrashRewriteDef`（型）
 
 ## server/src/types/effectDefSymbol.ts
 

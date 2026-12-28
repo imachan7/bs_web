@@ -292,7 +292,7 @@ function resolveChoiceInner(
         const info = pending.actionTaxNegate
         state.pendingChoice = null
         if (option !== undefined) {
-            applyActionTaxNegateChoice(state, info)
+            applyActionTaxNegateChoice(state, info, option)
         } else {
             declineActionTaxNegateChoice(state, info)
         }
