@@ -460,7 +460,7 @@ console.log("=== 13. BS49-037-e3a & e3b: Lv2アタック時に相手バースト
     sFd.phase = "attack"
     const ataF = put(sFd, "p1", ATALANTE, 3) // Lv2
     sFd.players.p2.tegamoto = [RED1, OBSIDIAN] // 赤（対象）・紫（対象外）
-    sFd.players.p2.tegamotoFaceDown = [ATALANTE] // 裏向き（中身を隠す）
+    sFd.players.p2.tegamotoFaceDown = [WHITE6_IMMUNE] // 裏向き（中身を隠す。発生源と別のカードにする）
     handleAction(sFd, "p1", { type: "attack", instanceId: ataF.instanceId })
 
     let sawExcludePick = false
@@ -469,13 +469,13 @@ console.log("=== 13. BS49-037-e3a & e3b: Lv2アタック時に相手バースト
         const opts = pc.options ?? []
         if (opts.some((o) => o.includes("裏向きのカード"))) {
             sawExcludePick = true
-            // 裏向きのカードの中身（ATALANTEのcardId・名前）が選択肢やoptionCards・actionに出ていないこと
-            assert(opts.every((o) => !o.includes(ATALANTE) && !o.includes("アタランテー")), "裏向きのカード名・cardIdが選択肢に出ない")
+            // 裏向きのカードの中身（cardId・名前）が選択肢やoptionCards・actionに出ていないこと
+            assert(opts.every((o) => !o.includes(WHITE6_IMMUNE) && !o.includes(getCard(WHITE6_IMMUNE).name)), "裏向きのカード名・cardIdが選択肢に出ない")
             assert(opts.every((o) => !o.includes("オブシディアン")), "対象外の色（紫）は選択肢に出ない")
             assert(opts.some((o) => o.includes("ロクケラトプス")), "対象の赤カードは選択肢に出る")
             const fdIdx = opts.findIndex((o) => o.includes("裏向きのカード"))
             assert(pc.optionCards === undefined || pc.optionCards[fdIdx] === null, "裏向き選択肢のoptionCardsはnull")
-            assert(!JSON.stringify(pc.action).includes(ATALANTE), "pendingChoice.actionに裏向きcardIdが漏れない")
+            assert(!JSON.stringify(pc.action).includes(WHITE6_IMMUNE), "pendingChoice.actionに裏向きcardIdが漏れない")
             const err = handleAction(sFd, pc.pid, { type: "resolveChoice", option: opts[fdIdx]! })
             assert(err === null, `裏向きのカードを選んで除外できる（${err}）`)
         } else {
@@ -485,7 +485,7 @@ console.log("=== 13. BS49-037-e3a & e3b: Lv2アタック時に相手バースト
         }
     }
     assert(sawExcludePick, "裏向きのカードを含む除外選択が提示された")
-    assert(sFd.players.p2.tegamotoFaceDown.length === 0 && sFd.players.p2.excludedCards.includes(ATALANTE), "選んだ裏向きカードがゲームから除外された")
+    assert(sFd.players.p2.tegamotoFaceDown.length === 0 && sFd.players.p2.excludedCards.includes(WHITE6_IMMUNE), "選んだ裏向きカードがゲームから除外された")
 
     // 条件に合わない色（紫・緑の表向き）しか無いときは不発
     const sNone = game("p2160-037-e3b-none")
