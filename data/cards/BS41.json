@@ -3332,7 +3332,7 @@
                   "type": "placeCores",
                   "from": "void",
                   "to": "spirit",
-                  "target": "one",
+                  "spread": true,
                   "count": 3,
                   "filter": {
                     "keyword": "senpu"
@@ -3469,6 +3469,7 @@
           "type": "placeCores",
           "from": "void",
           "to": "spirit",
+          "spread": true,
           "count": 1,
           "countCounter": {
             "selfKourinOrigins": {}

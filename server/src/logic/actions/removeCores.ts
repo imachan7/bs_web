@@ -1684,7 +1684,7 @@ function resolveLife(ctx: ActionCtx, action: RemoveCoresAction): void {
         }
         // ライフからライフへはデータに無い組み合わせなので触らない（#1498）
         const rawDest = action.to ?? "trash"
-        const dest = rawDest === "reserve" ? (lifeCoresRedirectDest(state, owner, null) ?? "reserve") : rawDest
+        const dest = rawDest === "reserve" ? (lifeCoresRedirectDest(state, owner, null, { pid: owner, type: ctx.srcType, inst: self, ...(ctx.sourceCardId !== undefined ? { cardId: ctx.sourceCardId } : {}) }) ?? "reserve") : rawDest
         let taken = n
         let soulTaken = false
         if (dest === "life") {
@@ -1772,7 +1772,7 @@ function resolveOpponentLifeDownTo(ctx: ActionCtx, action: RemoveCoresAction): v
     const effectiveN = cap !== undefined ? Math.min(n, cap) : n
     const nextAction = cap !== undefined ? { ...action, lifeGuardCap: cap } : action
     const rawDest = action.to ?? "reserve"
-    const dest = rawDest === "reserve" ? (lifeCoresRedirectDest(state, opp, spiritLifeSource(owner, srcType, self)) ?? "reserve") : rawDest
+    const dest = rawDest === "reserve" ? (lifeCoresRedirectDest(state, opp, spiritLifeSource(owner, srcType, self), { pid: owner, type: srcType, inst: self, ...(ctx.sourceCardId !== undefined ? { cardId: ctx.sourceCardId } : {}) }) ?? "reserve") : rawDest
     let taken = effectiveN
     let soulTaken = false
     if (dest === "life") {
