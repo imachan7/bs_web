@@ -261,6 +261,12 @@ console.log("=== 1. F5054-14：トラッシュの1枚・2枚で【武力介入�
     assert(effectiveCost(s, "p2", getCard(VIRTUE), true) === 3, "トラッシュ1枚: ヴァーチェ武力介入=3")
     assert(effectiveCost(s, "p2", getCard(KYRIOS), true) === 3, "トラッシュ1枚: キュリオス武力介入=3")
 
+    // 4枚とも、1枚だけで軽くなる
+    for (const id of [KYRIOS_TR, VIRTUE_TR, DYNAMES_TR, EXIA_TR]) {
+        s.players.p2.trashCards = [id]
+        assert(effectiveCost(s, "p2", getCard(VIRTUE), true) === 3, `トラッシュに ${getCard(id).name} 1枚: ヴァーチェ武力介入=3`)
+    }
+
     // 自分のトラッシュに2枚 -> ヴァーチェ=2、キュリオス=2
     s.players.p2.trashCards = [KYRIOS_TR, VIRTUE_TR]
     assert(effectiveCost(s, "p2", getCard(VIRTUE), true) === 2, "トラッシュ2枚: ヴァーチェ武力介入=2")
