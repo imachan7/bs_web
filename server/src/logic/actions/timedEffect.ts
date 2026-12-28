@@ -652,17 +652,27 @@ function placeLevel(ctx: Parameters<ActionHandler<"timedEffect">>[0], action: Ti
         if (chosen.length + 1 < totalCount) { const { picked: _p, ...rest } = action; ctx.resolve({ ...rest, chosenIds: [...chosen, found.inst.instanceId] }) }
         return
     }
+    const passesUp = (s: CardInstance, sPid: PlayerId): boolean =>
+        canBeTargeted(state, s) &&
+        (sPid === owner || resistanceAgainst(state, sPid, s, { ...attemptOf(ctx, "other", "targeted"), probing: true as const }) === null) &&
+        matchesTarget(state, sPid, s, filter, self?.instanceId)
     let target: CardInstance | undefined
     if (action.picked?.settled === true || targetInstanceId !== undefined) {
         let found = findSpiritAny(state, action.picked?.settled === true ? action.picked.ids[0]! : targetInstanceId!)
-        const moved = settleOneTimed(ctx, action, found?.inst, () => true)
+        if (found && !passesUp(found.inst, found.pid)) {
+            log(state, `${sourceName}：対象が条件を満たさなかった。`)
+            return
+        }
+        const moved = settleOneTimed(ctx, action, found?.inst, (s) => passesUp(s, opp))
         if (moved === null) return
         found = (moved ? findSpiritAny(state, moved.instanceId) : undefined) ?? found
         if (found && gated(found.inst, found.pid)) return
         target = found?.inst
     } else {
         const candidates =
-            action.side === "both" ? pickAnySideCandidates(state, owner, () => true, srcColors, srcType) : state.players[owner].field.spirits.slice()
+            action.side === "both"
+                ? pickAnySideCandidates(state, owner, (s) => matchesTarget(state, findSpiritAny(state, s.instanceId)?.pid ?? owner, s, filter, self?.instanceId), srcColors, srcType, "other", filter)
+                : targetableSpirits(state, owner, (s) => passesUp(s, owner))
         if (tryInteractiveTargetChoice(state, owner, self, `${sourceName}：Lvを上げるスピリットを選んでください`, candidates, action, null)) return
         target = candidates.reduce<CardInstance | undefined>(
             (best, s) => (!best || effectiveBp(state, owner, s) > effectiveBp(state, owner, best) ? s : best),
