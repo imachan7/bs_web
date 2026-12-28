@@ -278,6 +278,35 @@ function runSwapWithHand(
     return applySwapWithHand(state, pid, inst, effect, handIndex)
 }
 
+function runSwapWithHand(
+    state: GameState,
+    pid: PlayerId,
+    inst: CardInstance,
+    effect: SwapWithHandEffect,
+    handIndex: number,
+    resolve: SwapWithHandResolver,
+): SwapWithHandResult {
+    // 【NT-D】の「このとき」効果は入れ替えより先に解決する（Q1246・Q17213・Q17215）
+    if (effect.beforeSwap !== undefined) {
+        const sourceCardId = inst.cardId
+        resolve(effect.beforeSwap, inst, sourceCardId)
+        if (state.pendingChoice) {
+            pushSameEffectContinuation(state, [{
+                kind: "action",
+                actorPid: pid,
+                action: { type: "swapWithHandInternal", instanceId: inst.instanceId, effectId: effect.id, handIndex, beforeDone: true },
+                selfInstanceId: inst.instanceId,
+                sourceCardId,
+                sourceColors: getCard(sourceCardId).colors,
+                sourceType: "spirit",
+            }])
+            return "asked"
+        }
+        if (!state.players[pid].field.spirits.some((s) => s.instanceId === inst.instanceId)) return null
+    }
+    return applySwapWithHand(state, pid, inst, effect, handIndex)
+}
+
 export function doSwapWithHand(
     state: GameState,
     pid: PlayerId,

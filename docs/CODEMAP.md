@@ -1267,6 +1267,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `TegamotoImmunityQuery`（型）
 - `tegamotoImmuneFor`（fn）
+- `tegamotoAllImmuneFor`（fn）：発生源の持ち主の手元全体が相手の効果を受けない（scope:"all"）状態か。
 
 ## shared/rules/tegamotoUseGrant.ts
 
@@ -3222,6 +3223,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `lastEmptiedSpiritsOf`（fn）
 - `recordMovedSoulCoreToTrash`（fn）
 - `lastMovedSoulCoreToTrashOf`（fn）
+- `recordAllTargetedDiscarded`（fn）
+- `lastAllTargetedDiscardedOf`（fn）
 - `recordRevealedAddedToHand`（fn）
 - `lastRevealedAddedToHandOf`（fn）
 - `recordVanished`（fn）：直前の removeCores で消滅待機になった個体。待機の間は場に居るので、後続のアクションが今の状態（コスト・種類）で絞り込める
@@ -3879,6 +3882,14 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `PutToTrashFrom`（型）
 - `notifyCardsPutToTrashByEffect`（fn）：entries のカードがトラッシュに置かれた直後に呼ぶ。同じ効果で2枚同時に置かれたら2回発揮する
 - `onSelfPutToTrashByEffectInternalHandler`（const）
+
+## server/src/logic/zones/tegamotoLeave.ts
+
+- `TegamotoLeaveCause`（型）
+- `TegamotoLeaveEntry`（型）
+- `TegamotoLeaveResult`（型）
+- `tegamotoLeaveRedirectToHand`（fn）
+- `commitTegamotoDiscardOrExclude`（fn）：手元から取り出したカードを、置換効果（tegamotoLeaveToHand）を加味してトラッシュ/除外または手札へ置く。
 
 ## server/src/logic/zones/trash.ts
 

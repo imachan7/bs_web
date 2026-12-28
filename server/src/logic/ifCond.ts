@@ -7,7 +7,7 @@ import { normalizeFilter, SELF_REQUIRED } from "./actions/filter"
 import { matchesPick } from "./actions/revealAction"
 import { countEffectCounter, findSpiritAny } from "./EffectModules"
 import { findInstanceAnywhere, getCard } from "./GameState"
-import { lastEmptiedSpiritsOf, lastLeftCombinedOf, lastLeftCostOf, lastMovedOf, lastMovedSoulCoreToTrashOf, lastRevealedAddedToHandOf, lastTargetsOf } from "./record"
+import { lastAllTargetedDiscardedOf, lastEmptiedSpiritsOf, lastLeftCombinedOf, lastLeftCostOf, lastMovedOf, lastMovedSoulCoreToTrashOf, lastRevealedAddedToHandOf, lastTargetsOf } from "./record"
 import { keishoExcludedTeamAtLeast } from "../../../shared/rules/soulCore"
 import type { CardPick, EffectAction, GameState, PlayerId, SymbolMark } from "../type"
 import { braveBothSlotsMet, combinedSpiritSymbolColors, effectiveBp, matchesTarget, ownAllBattlersHaveFamily, ownAllHaveFamily, ownAllHaveTeam, ownAllNexusesHaveFamily, ownAllSpiritsHaveFamily, ownFamilyNameKindsAtLeast, ownTeamAtLeast } from "../../../shared/rules"
@@ -38,6 +38,8 @@ export function ifCondMet(
         ? lastEmptiedSpiritsOf(state) > 0
         : "lastMovedSoulCoreToTrash" in cond
         ? lastMovedSoulCoreToTrashOf(state)
+        : "lastAllTargetedDiscarded" in cond
+        ? lastAllTargetedDiscardedOf(state)
         : "revealedAddedToHand" in cond
         ? lastRevealedAddedToHandOf(state)
         : "lastCombined" in cond

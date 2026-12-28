@@ -91,6 +91,14 @@ export function lastMovedSoulCoreToTrashOf(state: GameState, scope: string = cur
     return state.lastMovedSoulCoreToTrash?.[scope] === true
 }
 
+export function recordAllTargetedDiscarded(state: GameState, ok: boolean, scope: string = currentRecordScope(state)): void {
+    state.lastAllTargetedDiscarded = { ...(state.lastAllTargetedDiscarded ?? {}), [scope]: ok }
+}
+
+export function lastAllTargetedDiscardedOf(state: GameState, scope: string = currentRecordScope(state)): boolean {
+    return state.lastAllTargetedDiscarded?.[scope] === true
+}
+
 export function recordRevealedAddedToHand(state: GameState, added: boolean, scope: string = currentRecordScope(state)): void {
     state.lastRevealedAddedToHand = { ...(state.lastRevealedAddedToHand ?? {}), [scope]: added }
 }
