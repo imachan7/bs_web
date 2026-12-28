@@ -28,7 +28,7 @@ import { normalCoresOn, normalReserveOf, soulCoreInReserve, soulCoreOnInstance }
 import { activatedConditionsDenial } from "../../../shared/rules/activatedCondition"
 import { setBurstDenial } from "../../../shared/rules/setBurst"
 import { committedSummonReserve, coresForLevel, currentLevel, findNexus, findSpirit, getCard, instMinLevelCores, summonMinCores, opponentOf, placedCoresForSummon, findBattler } from "./GameState"
-import { instKind, mustAttackOnceBlocksEnd, mustBeAttackTargetIds, mandatoryAttackTargets, activatedActionResolvable, braveCombineOntoSelfCandidates, cardHasColor, altSummonFromHandCheck, attackOncePerTurnLimitApplies, attackOncePerTurnByCostLimitApplies, attackTotalOncePerTurnLimitApplies, attackTotalBySymbolLimitApplies, instCantAttack, cantActByTimed, directAttackFilter, instCostCantAct, instSingleCoreCantAct, instCantAttackByOpponentCost, instCantAttackByCost, timedCantAttackByCost, attackTollTotal, attackPayTollCount, attackHandDiscardRequirement, attackSelfCoreTollCheck, selfCoreToVoidToll, instCantAttackByFewOwnSpirits, isImajinBrave, mustAttackThisTurn, summonLevelCostBonus, summonLv1Lock, hostsForWhileCombined, hostAvailableImajinSlots, matchingImajinSlots, payAssistCandidates, magicPayAssistCandidates, mustAttackFirst, battlers } from "../../../shared/rules"
+import { instKind, mustAttackOnceBlocksEnd, mustBeAttackTargetIds, mandatoryAttackTargets, activatedActionResolvable, braveCombineOntoSelfCandidates, cardHasColor, altSummonFromHandCheck, attackOncePerTurnLimitApplies, attackOncePerTurnByCostLimitApplies, attackTotalOncePerTurnLimitApplies, attackTotalBySymbolLimitApplies, instCantAttack, cantActByTimed, directAttackFilter, instCostCantAct, instSingleCoreCantAct, instCantAttackByOpponentCost, instCantAttackByCost, timedCantAttackByCost, attackTollTotal, attackPayTollCount, attackHandDiscardRequirement, attackSelfCoreTollCheck, selfCoreToVoidToll, instCantAttackByFewOwnSpirits, isImajinBrave, mustAttackThisTurn, summonLevelCostBonus, summonLv1Lock, hostsForWhileCombined, hostAvailableImajinSlots, matchingImajinSlots, payAssistCandidates, magicPayAssistCandidates, mustAttackFirst, battlers, allBraveHosts, isSagaBrave, matchesAnyBraveCondition } from "../../../shared/rules"
 import { oncePerTurnByNameDenial } from "../../../shared/rules/magicUse"
 import type { AltSummonFromHandOption } from "../../../shared/rules"
 import { attackInsteadDenial } from "../../../shared/rules/onstage"
@@ -223,7 +223,7 @@ export function validateSummon(
 
     if (braveTargetInstanceId !== undefined) {
         if (card.type !== "brave") return "ブレイヴカードではありません"
-        const host = battlers(player).find((sp) => sp.instanceId === braveTargetInstanceId)
+        const host = (isSagaBrave(cardId) ? allBraveHosts(player) : battlers(player)).find((sp) => sp.instanceId === braveTargetInstanceId)
         if (host === undefined) return "合体先のスピリットが自分のフィールドにいません"
         if (getCard(host.cardId).type === "brave") return "スピリット状態のブレイヴにはブレイヴを合体できません"
         if (!canCombineBraveCount(state, pid, host, cardId)) return "そのスピリットには既にブレイヴが合体しています"
@@ -231,10 +231,11 @@ export function validateSummon(
         if (isCombineBanned(state, pid, host, cardId, undefined, fromTegamoto !== true)) return "効果により、合体できません"
         const condOk = isImajinBrave(cardId)
             ? matchingImajinSlots(state, pid, host, cardId, hostAvailableImajinSlots(host)).length > 0
-            : matchesBraveCondition(state, pid, host, cardId)
+            : matchesAnyBraveCondition(state, pid, host, cardId)
         if (!condOk) return "そのスピリットは合体条件を満たしていません"
-        // 合体中のブレイヴはコアを持たない（Lv1が0コア）。レベル指定は受け付けない
+        // 合体中のブレイヴはコアを持たない（Lv1が0コア）。レベル指定・置くコア指定は受け付けない（Q1206）
         if (level !== undefined && level !== 1) return "ダイレクトブレイヴではレベルを指定できません"
+        if (cores !== undefined && cores > 0) return "ダイレクトブレイヴではコアを置けません"
     }
 
     if (payAllCost !== undefined && substituteInstanceId !== undefined) {

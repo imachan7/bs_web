@@ -38,6 +38,7 @@ import type { GlobalConstraintDef } from "./types/globalConstraint"
 export type { TargetFilter } from "./types/targetFilter"
 export type { KourinMode, KourinOnto, KourinOntoGrant, KourinSoulPrinted, KourinTargetCostAs } from "./types/kourin"
 export { KOURIN_MODE_AS_PRINTED } from "./types/kourin"
+import type { GrandwalkerPick } from "./types/grandwalkerAction"
 export type { GrandwalkerCoreFrom, GrandwalkerCoreShare, GrandwalkerCoreTo, GrandwalkerPick, GrandwalkerSkillDiscount } from "./types/grandwalkerAction"
 export type { EffectPay } from "./types/effectPay"
 
@@ -310,8 +311,11 @@ interface CardBase {
 }
 
 // ブレイヴの種類。種類が共通して持つ決まりは shared/rules/braveKind.ts の表に置き、カードの effects には書かない。
-// 系統「異魔神」からは決めない（系統を書き換えられても異魔神のまま。Q29235）
-export type BraveKind = "normal" | "imajin"
+// 系統「異魔神」「神話」からは決めない（系統を書き換えられても種類は変わらない。Q29235・Q29236）
+export type BraveKind = "normal" | "imajin" | "saga"
+
+// ブレイヴの合体先の種類（効果の hostKinds に書く。【スピリット合体中】＝spirit、【アルティメット合体中】＝ultimate、【ネクサス合体中】＝grandwalker）
+export type BraveHostKind = "spirit" | "ultimate" | "grandwalker"
 
 // 種類ごとに要る欄を必須にし、書き忘れ・混在を型検査で止める（2026-12-23：枠の有無で種類を推し量っていて、
 // 枠を書き忘れた異魔神3枚が普通のブレイヴとして単体でアタックできた。#1937）
@@ -320,16 +324,25 @@ interface BraveBase {
     braveLevels: LevelDef[] // 合体状態のレベル表。bp は「合体時BP+」の加算値、cores は**合体スピリット上の**コア数で判定する。
     // Lv1 の cores は 0（合体中のブレイヴはコアを持たないため。これで currentLevel が Lv0 に落ちない）
     braveConditionText?: string // 合体条件の原文テキスト（wiki 取り込み由来。UI は braveCondition から生成）
+    nexusBraveConditionText?: string // 創界神ネクサスとの合体条件の原文テキスト（wiki 取り込み由来）
 }
 interface NormalBrave extends BraveBase {
     braveKind: "normal"
     braveCondition: BraveCondition // 合体条件（満たすスピリットにのみ合体できる）
     braveSlots?: never
+    nexusBraveCondition?: never
 }
 interface ImajinBrave extends BraveBase {
     braveKind: "imajin"
     braveSlots: { left: BraveCondition; right: BraveCondition } // 左右の合体条件
     braveCondition?: never
+    nexusBraveCondition?: never
+}
+interface SagaBrave extends BraveBase {
+    braveKind: "saga" // 系統からは推し量らない（Q29236）
+    braveCondition: BraveCondition // スピリット/アルティメットとの合体条件
+    nexusBraveCondition: GrandwalkerPick // 創界神ネクサスとの合体条件。必須（今ある絞り込みの型を使う）
+    braveSlots?: never
 }
 interface NotBrave {
     type: Exclude<CardType, "brave">
@@ -338,6 +351,8 @@ interface NotBrave {
     braveCondition?: never
     braveSlots?: never
     braveConditionText?: never
+    nexusBraveCondition?: never
+    nexusBraveConditionText?: never
 }
 
 // ネクサスの種類。種類が共通して持つ決まりは shared/rules/grandwalker.ts の表に置き、カードの effects には書かない
@@ -369,14 +384,20 @@ export interface Oracle {
     // (召喚/煌臨での神託はターンに1回)。このネクサス自身を配置したときの分は数えない（Q622）。無ければ null
     limit: { per: "turn" | "step"; on: ("summonOrKourin" | "deploy")[] } | null
 }
-export type CardData = CardBase & (NormalBrave | ImajinBrave | NotBrave) & (NormalNexus | Grandwalker | NotNexus)
+export type CardData = CardBase & (NormalBrave | ImajinBrave | SagaBrave | NotBrave) & (NormalNexus | Grandwalker | NotNexus)
 // 創界神ネクサスの効果。【神技】＝"skill"、【神域】＝"domain"、どちらの見出しも付かない効果（「シンボルは赤としても扱う」）＝null
 export type GrandwalkerEffectDef = EffectDef & { ability: "skill" | "domain" | null }
+// 神話ブレイヴの効果。【〜合体中】（whileCombined）では hostKinds を必須にする（省くと創界神ネクサスと合体中に【スピリット合体中】が働く。SAGA_BRAVE.md §2・§5）
+export type SagaBraveEffectDef =
+    | (EffectDef & { whileCombined: WhileCombined; hostKinds: BraveHostKind[] })
+    | (EffectDef & { whileCombined?: undefined })
 // カードの JSON に書く形。創界神ネクサスの効果だけ ability が必須（書き忘れると「【神技】発揮後」などに黙って当たらなくなる）。
-// CardData の側に書くと effects が2種類の配列の union になり、effects.find(...) の絞り込みが全カードで効かなくなるので、データの検査だけがこの形で見る
+// 神話ブレイヴの whileCombined 効果だけ hostKinds が必須。
+// CardData の側に書くと effects が複数種類の配列の union になり、effects.find(...) の絞り込みが全カードで効かなくなるので、データの検査だけがこの形で見る
 export type CardDataSource =
-    | Exclude<CardData, { nexusKind: "grandwalker" }>
+    | Exclude<CardData, { nexusKind: "grandwalker" } | { braveKind: "saga" }>
     | (Omit<Extract<CardData, { nexusKind: "grandwalker" }>, "effects"> & { effects: GrandwalkerEffectDef[] })
+    | (Omit<Extract<CardData, { braveKind: "saga" }>, "effects"> & { effects: SagaBraveEffectDef[] })
 
 // ソウルコアの居場所（docs/design/SOULCORE.md）。**コアの数値（reserve/trashCores/inst.cores）には含めない**
 // （案A-outside・2026-10-05 ユーザー確定）。通常のコア操作では絶対に動かず、

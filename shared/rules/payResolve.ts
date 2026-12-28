@@ -5,6 +5,7 @@
 // payActionSupportedForShared で落とし、マジック・誘発の pay はサーバー従来判定へ戻す。
 // 起動 pay にそういう形を書いたら validate の全カード走査で落ちる（範囲外を true で素通りさせない）。
 import { nexusInstances } from "./grandwalker"
+import { nonGrandwalkerCombinedBraves } from "./sagaBrave"
 import type {
     CardData,
     CardInstance,
@@ -1168,7 +1169,7 @@ export function canPayResolveShared(
                         ctx,
                     ) === null,
             )
-            const combinedBraves = oppPlayer.field.combinedBraves.filter((b) => {
+            const combinedBraves = nonGrandwalkerCombinedBraves(oppPlayer).filter((b) => {
                 if (isWaiting(b) || !imajinMatch(b)) return false
                 const hosts = battlers(oppPlayer).filter((sp) => (sp.braveRefs ?? []).some((r) => r.instanceId === b.instanceId))
                 const targets = hosts.length > 0 ? hosts : [b]
