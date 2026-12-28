@@ -7,7 +7,7 @@ import type { CardInstance, Color, EffectDefTrigger, GameState, Phase, PlayerId,
 import { advanceTurnPlayer } from "./extraTurn"
 import { moveSoulCore, soulCoreInTrash } from "./soulCore"
 import { clearBattle, currentLevel, draw, getCard, log, opponentOf, pushResumeFrames, resolveInOrder, suspend } from "./GameState"
-import { attackStepSkippedFor, attackStepUnavailable, cardNameContains, effectActiveOn, effectSources, instColors, instIsCombined, matchesTarget, refreshBlockedByRule, refreshRestrictionsFor, refreshTrashCoreReturnBlocked, battlers } from "../../../shared/rules"
+import { attackStepSkippedFor, attackStepUnavailable, cardNameContains, effectActiveOn, effectSources, instColors, instIsCombined, matchesTarget, refreshBlockedByRule, refreshRestrictionsFor, refreshTrashCoreReturnBlocked, refreshTrashCoreReturnMinusFor, battlers } from "../../../shared/rules"
 import { timedPlayerRules } from "../../../shared/rules/constraints"
 import { nextStep } from "../../../shared/rules/stepOrder"
 import { ownAllBattlersNameIncludes } from "../../../shared/rules/level"
@@ -177,7 +177,9 @@ function refreshStepCore(state: GameState, pid: PlayerId, withStepRecords: boole
     if (player.trashCores > 0) {
         const caps = nextRefresh.flatMap((r) => r.content.flatMap((c) => (c.type === "trashCoreReturnCap" ? [c.max] : [])))
         if (refreshTrashCoreReturnBlocked(state, pid)) caps.push(0)
-        const minus = nextRefresh.flatMap((r) => r.content.flatMap((c) => (c.type === "trashCoreReturnMinus" ? [c.amount] : []))).reduce((a, b) => a + b, 0)
+        const minus =
+            nextRefresh.flatMap((r) => r.content.flatMap((c) => (c.type === "trashCoreReturnMinus" ? [c.amount] : []))).reduce((a, b) => a + b, 0) +
+            refreshTrashCoreReturnMinusFor(state, pid)
         if (minus > 0) caps.push(Math.max(0, player.trashCores - minus))
         const cap = caps.length > 0 ? Math.min(...caps) : undefined
         // 案B-inside: トラッシュに[ソウルコア]があるときは、コアと一緒にリザーブへ戻す。

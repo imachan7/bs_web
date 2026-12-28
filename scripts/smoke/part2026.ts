@@ -329,6 +329,23 @@ console.log("=== 5. BS46-050（筆頭鋼鉄機士ゼノビオス）：F46-16 戻
     const lifeBefore = s4.players.p1.life
     resolveAction(s4, "p2", null, { type: "lifeCrush", count: 1, dest: "reserve" }, undefined, ["red"], "magic")
     assert(s4.players.p1.life === lifeBefore, "050-e2 動く: 機人のみなのでライフが減らない")
+
+    // 見るのはスピリット/アルティメットだけ。ネクサスの系統は問わず、機人でないアルティメットがいれば発揮しない
+    for (const [name, setup, guarded] of [
+        ["機人でないネクサスがある", (g: GameState) => g.players.p1.field.nexuses.push(createInstance("BS01-098", g.turn, 0)), true],
+        ["機人でないアルティメットがいる", (g: GameState) => putUltimate(g, "p1", ANTARC, 1), false],
+    ] as const) {
+        const g = game("p2026-050-5")
+        g.turnPlayer = "p1"
+        g.phase = "main"
+        putSpirit(g, "p1", BS46_050, 1)
+        setup(g)
+        g.players.p1.hand = [BS46_050]
+        assert(handleAction(g, "p1", { type: "useHandAbility", handIndex: 0, effectId: "BS46-050-e2" }) === null, `050-e2 ${name}: 使用`)
+        const before = g.players.p1.life
+        resolveAction(g, "p2", null, { type: "lifeCrush", count: 1, dest: "reserve" }, undefined, ["red"], "magic")
+        assert((g.players.p1.life === before) === guarded, `050-e2 ${name}: ライフは${guarded ? "減らない" : "減る"}`)
+    }
 }
 
 console.log("=== 6. BS46-058（子フィンクス）：20枚上限・想獣召喚＋黄/神シンボル限定ドロー・コア保護・BP-1000 ===")

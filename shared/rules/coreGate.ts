@@ -171,14 +171,17 @@ function protectionFloors(board: Board, a: CoreRemovalAttempt, numericOnly: bool
         }
     }
     const targetIsNexus = board.players[ownerPid].field.nexuses.some((n) => n.instanceId === target.instanceId)
+    const targetIsGrandwalker = board.players[ownerPid].field.grandwalkers.some((n) => n.instanceId === target.instanceId)
     for (const sourcePid of ["p1", "p2"] as PlayerId[]) {
         for (const inst of effectSources(board, sourcePid)) {
             const level = currentLevel(inst).level
             for (const effect of card(inst.cardId).effects) {
                 if (effect.kind !== "globalConstraint" || effect.constraint.type !== "coresProtected") continue
-                // globalConstraint の coresProtected はスピリット/アルティメット対象（ネクサスは守らない）
-                if (targetIsNexus) continue
+                // 創界神ネクサスは「ネクサス」に含まれない（Q12373）
+                if (targetIsGrandwalker) continue
                 const c = effect.constraint
+                // globalConstraint の coresProtected は通常スピリット/アルティメット対象（includeNexuses:true のときだけ通常ネクサスも含む。F3435-17・BSC35-020）
+                if (targetIsNexus && !("includeNexuses" in c && c.includeNexuses === true)) continue
                 if (!entryActive(board, sourcePid, inst, effect, level)) continue
                 if (effect.phase !== undefined && board.phase !== effect.phase) continue
                 if (effect.turn === "own" && sourcePid !== board.turnPlayer) continue

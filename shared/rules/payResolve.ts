@@ -66,6 +66,7 @@ import { handCardSelfImmune, handImmuneFor } from "./handImmunity"
 import { cardSelfImmuneInZone } from "./cardSelfImmunity"
 import { bofuCountFor } from "./keywordState"
 import { kyokaBonus } from "./kyoka"
+import { canPayRewrittenSoulCoreCost, isSelfSoulCoreToTrashCost, selfSoulCoreToTrashRewriteOption } from "./soulCorePayRewrite"
 import {
     instKind,
     battlers,
@@ -1854,6 +1855,8 @@ export function judgePayShared(
     if (action.costOnly) skipThen = true
     if (action.cost.type === "revealOpen") skipThen = true
     const soulPaidAsIf = soulCoreToTrashTreatedAsPaidShared(board, owner, self, c)
+    const soulRewrite = !soulPaidAsIf && isSelfSoulCoreToTrashCost(c) ? selfSoulCoreToTrashRewriteOption(board, owner, self) : null
+    const canPaySoulRewrite = soulRewrite !== null && canPayRewrittenSoulCoreCost(board, owner, soulRewrite.payCost)
     if (soulPaidAsIf) {
         // ソウルコアをトラッシュに置いたものとして扱うのでコストの成立判定は不要
     } else if (isReserveTollShared(c)) {
@@ -1863,12 +1866,12 @@ export function judgePayShared(
         }
     } else {
         const costReason = unpayableReasonShared(board, owner, self, c, srcColors, srcType, ctx)
-        if (costReason !== null) return { cost: c, reason: costReason }
+        if (costReason !== null && !canPaySoulRewrite) return { cost: c, reason: costReason }
     }
-    if (!skipThen && !soulPaidAsIf && self && coreCostVanishesSelfShared(board, owner, self, c, ctx) && (action.then.type === "renjin" || ("target" in action.then && action.then.target === "self"))) {
+    if (!skipThen && !soulPaidAsIf && !canPaySoulRewrite && self && coreCostVanishesSelfShared(board, owner, self, c, ctx) && (action.then.type === "renjin" || ("target" in action.then && action.then.target === "self"))) {
         return { cost: c, reason: "効果を受けるこのスピリットが消滅する" }
     }
-    if (!skipThen && !soulPaidAsIf && self && action.thenLevels !== undefined) {
+    if (!skipThen && !soulPaidAsIf && !canPaySoulRewrite && self && action.thenLevels !== undefined) {
         const delta = c.type === "moveSoulCore" && soulCoreOnInstance(board.players[owner], self.instanceId) ? 1 : 0
         const lvAfter = currentLevel({ ...self, cores: Math.max(0, self.cores - delta) }).level
         if (!action.thenLevels.includes(lvAfter)) {
