@@ -158,7 +158,7 @@ export type HandUseDenialOp =
     | { kind: "handAbility"; effectId: string }
 
 // viewFor（server/src/logic/handUseDenials.ts）と handUsageOptions / trashAccelOptions が共用するキー
-export function handUseDenialKey(zone: "hand" | "tegamoto" | "trash", index: number, op: HandUseDenialOp): string {
+export function handUseDenialKey(zone: "hand" | "tegamoto" | "tegamotoFaceDown" | "trash", index: number, op: HandUseDenialOp): string {
     if (op.kind === "magic") return `${zone}:${index}:magic:${op.timing}`
     if (op.kind === "handAbility") return `${zone}:${index}:handAbility:${op.effectId}`
     const modePart = op.mode.kind === "flashSummon" ? `flashSummon:${op.mode.effectId}` : op.mode.kind
@@ -173,13 +173,16 @@ export function modeTakesOptionalCost(board: Board, pid: PlayerId, cardData: Car
 }
 
 // どの使い方もできないカードを押したときに出す理由（最初の1つ）。コア不足は画面の別の表示が受け持つ
-export function handUseDenialReason(board: Board, zone: "hand" | "tegamoto", index: number): string | null {
+export function handUseDenialReason(board: Board, zone: "hand" | "tegamoto" | "tegamotoFaceDown", index: number): string | null {
     const prefix = `${zone}:${index}:`
     return Object.entries(board.handUseDenials ?? {}).find(([key]) => key.startsWith(prefix))?.[1] ?? null
 }
 
-function defaultFieldCores(board: Board, pid: PlayerId, cardData: CardData, zone: "hand" | "tegamoto"): number {
+function defaultFieldCores(board: Board, pid: PlayerId, cardData: CardData, zone: "hand" | "tegamoto" | "tegamotoFaceDown"): number {
     const player = board.players[pid]
+    if (zone === "tegamotoFaceDown") {
+        return [...battlers(player), ...player.field.nexuses].reduce((sum, i) => sum + i.cores, 0)
+    }
     const flashKind = flashHandSummonKind(board, pid, cardData.cardId, zone)
     if (flashKind === "soulSoku" && summonSurcharge(board, pid, cardData, false, [], undefined) === 0) {
         const aliasIds = sokuPayableInstanceIds(board, pid, "shinsokuName")
@@ -204,13 +207,13 @@ const NO_HAND_SUMMON_EXTRAS: HandOnlySummonExtras = {
     altReady: false,
 }
 
-// 召喚・配置の1項目を組み立てる（handUsageOptions・tegamotoUsageOptions で共有）
+// 召喚・配置の1項目を組み立てる（handUsageOptions・tegamotoUsageOptions・tegamotoFaceDownUsageOptions で共有）
 function buildSummonOption(
     board: Board,
     pid: PlayerId,
     index: number,
     m: CardData,
-    zone: "hand" | "tegamoto",
+    zone: "hand" | "tegamoto" | "tegamotoFaceDown",
     fieldCores: number,
     ctx: HandUsageContext | undefined,
     extras: HandOnlySummonExtras,
@@ -221,7 +224,8 @@ function buildSummonOption(
     const player = board.players[pid]
     const cardId = m.cardId
     const isHand = zone === "hand"
-    const costOrigin = zone === "tegamoto" ? "tegamoto" : undefined
+    const isFaceDown = zone === "tegamotoFaceDown"
+    const costOrigin = zone === "tegamoto" ? "tegamoto" : isFaceDown ? "tegamotoFaceDown" : undefined
     const myMainFree = checkMainTimingError(board, pid) === null
     const inFlash = !!board.battle && board.isFlashTiming && board.priorityPlayer === pid
     const flashLocked = timedFlashLocked(board, pid, isHand)
@@ -248,9 +252,9 @@ function buildSummonOption(
     const cost = payAllCost ?? (isSoulSoku || isSoulCoreToTrash ? 1 + soulSokuSurcharge : effectiveCost(board, pid, m, false, [], false, true, false, costOrigin, optionalCost))
     const minLvCores = minLevelCores(m)
     const need = cost + minLvCores
-    const millSpec = payAllCost === undefined && reserveOnlyLabel === undefined && !isSoulCoreToTrash && (m.type === "spirit" || m.type === "brave" || m.type === "ultimate") ? selfMillDeckSpec(board, pid, m, false, zone) : null
+    const millSpec = !isFaceDown && payAllCost === undefined && reserveOnlyLabel === undefined && !isSoulCoreToTrash && (m.type === "spirit" || m.type === "brave" || m.type === "ultimate") ? selfMillDeckSpec(board, pid, m, false, zone) : null
     const maxMill = millSpec ? Math.min(millSpec.maxCount, deckCountOf(player)) : 0
-    const hasPrelude = payAllCost === undefined && !isSoulSoku && !isSoulCoreToTrash && (m.type === "spirit" || m.type === "brave" || m.type === "ultimate") && summonPreludeSpecs(board, pid, cardId).length > 0
+    const hasPrelude = !isFaceDown && payAllCost === undefined && !isSoulSoku && !isSoulCoreToTrash && (m.type === "spirit" || m.type === "brave" || m.type === "ultimate") && summonPreludeSpecs(board, pid, cardId).length > 0
     const minCostWithMill = hasPrelude
         ? minCostWithSummonPrelude(board, pid, cardId, { fromHand: true, ...(costOrigin !== undefined ? { origin: costOrigin } : {}), ...(optionalCost !== undefined ? { costOverride: optionalCost } : {}), ...(maxMill > 0 ? { millDeckCount: maxMill } : {}) })
         : maxMill > 0
@@ -331,20 +335,20 @@ function buildSummonOption(
             handIndex: index,
             mode,
             ...(reserveOnlyLabel !== undefined ? { paySources: [], placeSoulCoreFromReserve: false } : {}),
-            ...(!isHand ? { fromTegamoto: true as const } : {}),
+            ...(zone === "tegamoto" ? { fromTegamoto: true as const } : isFaceDown ? { fromTegamotoFaceDown: true as const } : {}),
             ...(optionalCost !== undefined ? { useOptionalCost: optionalCost } : {}),
             ...(payAllCost !== undefined ? { payAllCost } : {}),
         },
     }
 }
 
-// マジック使用の項目を組み立てる（handUsageOptions・tegamotoUsageOptions で共有）
+// マジック使用の項目を組み立てる（handUsageOptions・tegamotoUsageOptions・tegamotoFaceDownUsageOptions で共有）
 function buildMagicOptions(
     board: Board,
     pid: PlayerId,
     index: number,
     m: CardData,
-    zone: "hand" | "tegamoto",
+    zone: "hand" | "tegamoto" | "tegamotoFaceDown",
     fieldCores: number,
     pendingDenial: string | null,
     handOnlyDenial: string | null,
@@ -352,7 +356,7 @@ function buildMagicOptions(
     const player = board.players[pid]
     const cardId = m.cardId
     const isHand = zone === "hand"
-    const costOrigin = zone === "tegamoto" ? "tegamoto" : undefined
+    const costOrigin = zone === "tegamoto" ? "tegamoto" : zone === "tegamotoFaceDown" ? "tegamotoFaceDown" : undefined
     const inFlash = !!board.battle && board.isFlashTiming && board.priorityPlayer === pid
     const reserve = player.reserve
     const soulInReserve = player.soulCore?.zone === "reserve"
@@ -418,7 +422,7 @@ function buildMagicOptions(
                 type: "castMagic",
                 handIndex: index,
                 timing: spec.timing,
-                ...(isHand ? {} : { fromTegamoto: true as const }),
+                ...(zone === "tegamoto" ? { fromTegamoto: true as const } : zone === "tegamotoFaceDown" ? { fromTegamotoFaceDown: true as const } : {}),
             },
         }
     })
@@ -760,6 +764,38 @@ export function tegamotoUsageOptions(
                 action: { type: "useHandAbility", handIndex: tegamotoIndex, effectId: handAbility.id, fromTegamoto: true },
             })
         }
+    }
+
+    return options
+}
+
+// 裏向きの手元のカードで今できる使い方の一覧を返す（S3：コストを支払う通常召喚・マジック使用のみ。
+// 手元で発揮する効果・magicAs・フラッシュ召喚・煌臨・チェンジは働かない。Q649・Q653〜655・Q658・Q659）
+export function tegamotoFaceDownUsageOptions(
+    board: Board,
+    pid: PlayerId,
+    tegamotoIndex: number,
+    ctx?: HandUsageContext,
+): HandUsageOption[] {
+    const player = board.players[pid]
+    const cardId = player.tegamotoFaceDown?.[tegamotoIndex]
+    if (cardId === undefined) return []
+    const m = card(cardId)
+    const options: HandUsageOption[] = []
+
+    const fieldCores = ctx?.fieldCores ?? defaultFieldCores(board, pid, m, "tegamotoFaceDown")
+    const pendingDenial = ctx?.pendingChoice ? "選択待ち中です" : null
+
+    // 1. 通常召喚（スピリット・ブレイヴ・アルティメットのみ。ネクサス配置や手元での特殊召喚方式は無し）
+    if (m.type === "spirit" || m.type === "brave" || m.type === "ultimate") {
+        options.push(buildSummonOption(board, pid, tegamotoIndex, m, "tegamotoFaceDown", fieldCores, ctx, NO_HAND_SUMMON_EXTRAS))
+    }
+
+    // 2. マジックカードの使用のみ（Q655：magicAs スピリットはマジックとして使用できない）
+    if (m.type === "magic") {
+        options.push(
+            ...buildMagicOptions(board, pid, tegamotoIndex, m, "tegamotoFaceDown", fieldCores, pendingDenial, tegamotoCardsBanned(board, pid, cardId)),
+        )
     }
 
     return options

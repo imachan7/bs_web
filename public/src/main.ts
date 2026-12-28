@@ -26,7 +26,8 @@ import { installCardDock } from "./ui/cardDock"
 import { cancelCardPickSend, driveCardPick, onCardPickClick } from "./ui/cardPickPanel"
 import { installStatusMenu } from "./ui/statusMenu"
 import { installSpiritLayout } from "./ui/spiritLayout"
-import { confirmExtraCost, sendCoreRemove, sendSoulCoreRemove, tryPlay, chooseBraveSummon, proceedHandSummon, executeHandUsageOption, startTrashSummon, onBurstSetClick, onHandAbilityClick, onTrashAccelClick, onTrashKourinClick, onHandBurstEffectClick, onHandClick, onTegamotoClick, startMagic, tryResolveChoice, onMySpiritClick, sendAttack, onOppSpiritClick } from "./ui/play"
+import { confirmExtraCost, sendCoreRemove, sendSoulCoreRemove, tryPlay, chooseBraveSummon, proceedHandSummon, executeHandUsageOption, startTrashSummon, onBurstSetClick, onHandAbilityClick, onTrashAccelClick, onTrashKourinClick, onHandBurstEffectClick, onHandClick, onTegamotoClick, onTegamotoFaceDownClick, startMagic, tryResolveChoice, onMySpiritClick, sendAttack, onOppSpiritClick } from "./ui/play"
+import { renderTegamotoPanel } from "./ui/tegamotoPanel"
 import { installPcThemeSwitcher } from "./ui/pcThemeSwitcher"
 import { installLobbyDeckShowcase, refreshLobbyDeckShowcase, pickRandomAiDeckValue, setShowcaseCards } from "./ui/deckShowcase"
 import { installVfxTestPanel } from "./ui/battleVfx"
@@ -354,53 +355,11 @@ function renderTrashPanel(view: GameView, tab: TrashTab): void {
     trashContent.replaceChildren(...nextTrash.childNodes)
 }
 
-function renderTegamotoPanel(view: GameView, tab: "mine" | "opp"): void {
-    const tegamotoContent = document.getElementById("tegamoto-content")
-    if (!tegamotoContent) return
-    const nextTegamoto = document.createElement("div")
-    byId("tab-my-tegamoto").textContent = sideWord(true, tr`自分`)
-    byId("tab-opp-tegamoto").textContent = sideWord(false, "")
-
-    const pid = tab === "mine" ? view.you : opponentOf(view.you)
-    const tegamoto = view.players[pid].tegamoto || []
-    
-    tegamoto.forEach((cardId, index) => {
-        // 自分の欄は手札と同じ札（今のコスト・使える印）。ネクサスを手元に置く効果は無いので配置の経路は持たない
-        if (tab === "mine" && !view.spectating) {
-            const el = handCardEl(view, ui, cardId, index, "tegamoto")
-            if (master(cardId).type !== "nexus") el.classList.add("clickable")
-            nextTegamoto.appendChild(el)
-            return
-        }
-        // 相手の欄は、絵・名前・今のコストだけ（使える印は要らない）
-        const m = master(cardId)
-        const el = document.createElement("div")
-        el.className = "card"
-        el.style.setProperty("--c-main", `var(--c-${m.colors[0]})`)
-        el.style.setProperty("--c-sub", `var(--c-${m.colors[m.colors.length > 1 ? 1 : 0]})`)
-        const name = document.createElement("div")
-        name.className = "name"
-        name.textContent = cardName(m)
-        el.appendChild(name)
-        const costBadge = document.createElement("div")
-        costBadge.className = `cost-badge cost-${m.type}`
-        const cost = effectiveCost(view, pid, m, false, [], false, true, false, "tegamoto")
-        if (cost < m.cost) costBadge.classList.add("discounted")
-        costBadge.textContent = String(cost)
-        el.appendChild(costBadge)
-        attachCardArt(el, cardId, cardName(m))
-        el.dataset.cardId = cardId // enable tooltip
-        nextTegamoto.appendChild(el)
-    })
-    preserveImages(tegamotoContent, nextTegamoto)
-    tegamotoContent.replaceChildren(...nextTegamoto.childNodes)
-}
-
 export function rerender(): void {
     if (view) {
         render(view, ui)
         renderTrashPanel(view, activeTrashTab)
-        renderTegamotoPanel(view, activeTegamotoTab)
+        renderTegamotoPanel(view, ui, activeTegamotoTab)
     }
 }
 
@@ -1720,7 +1679,7 @@ async function init(): Promise<void> {
         }
         const magicConfirmEl = closestData(e, "data-magic-confirm")
         if (magicConfirmEl && ui.magicConfirm) {
-            const { handIndex, cardId, inFlash, fromTegamoto } = ui.magicConfirm
+            const { handIndex, cardId, inFlash, fromTegamoto, fromTegamotoFaceDown } = ui.magicConfirm
             const action = magicConfirmEl.dataset.magicConfirm
             ui.magicConfirm = null
             if (action === "cancel") {
@@ -1729,11 +1688,11 @@ async function init(): Promise<void> {
             }
             const card = master(cardId)
             if (action === "summon") {
-                proceedHandSummon(handIndex, card, undefined, undefined, fromTegamoto)
+                proceedHandSummon(handIndex, card, undefined, undefined, fromTegamoto, undefined, fromTegamotoFaceDown)
             } else if (action === "main" || action === "flash") {
-                startMagic(handIndex, card, action, true, fromTegamoto)
+                startMagic(handIndex, card, action, true, fromTegamoto, fromTegamotoFaceDown)
             } else {
-                startMagic(handIndex, card, magicUseTiming(card, inFlash, undefined, view ?? undefined, view?.you) ?? "flash", false, fromTegamoto)
+                startMagic(handIndex, card, magicUseTiming(card, inFlash, undefined, view ?? undefined, view?.you) ?? "flash", false, fromTegamoto, fromTegamotoFaceDown)
             }
             return
         }
@@ -1753,13 +1712,13 @@ async function init(): Promise<void> {
         }
         const soulOnlyEl = closestData(e, "data-soulonly")
         if (soulOnlyEl && ui.soulCoreOnlySelect) {
-            const { handIndex, fromTegamoto, cardId, targetInstanceId } = ui.soulCoreOnlySelect
+            const { handIndex, fromTegamoto, fromTegamotoFaceDown, cardId, targetInstanceId } = ui.soulCoreOnlySelect
             ui.soulCoreOnlySelect = null
             if (soulOnlyEl.dataset.soulonly === "yes") {
-                send({ type: "castMagic", handIndex, ...(fromTegamoto ? { fromTegamoto } : {}), ...(targetInstanceId ? { targetInstanceId } : {}), ...(ui.magicTiming ? { timing: ui.magicTiming } : {}), useSoulCoreOnly: true })
+                send({ type: "castMagic", handIndex, ...(fromTegamotoFaceDown ? { fromTegamotoFaceDown } : fromTegamoto ? { fromTegamoto } : {}), ...(targetInstanceId ? { targetInstanceId } : {}), ...(ui.magicTiming ? { timing: ui.magicTiming } : {}), useSoulCoreOnly: true })
             } else {
                 // 「通常どおり」を選んだ済み（再入しない）。継召を持つカードならここから選択モードへ入る
-                tryPlay(handIndex, master(cardId), targetInstanceId, undefined, undefined, undefined, undefined, undefined, true, undefined, fromTegamoto)
+                tryPlay(handIndex, master(cardId), targetInstanceId, undefined, undefined, undefined, undefined, undefined, true, undefined, fromTegamoto, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, fromTegamotoFaceDown)
             }
             return
         }
@@ -1769,10 +1728,10 @@ async function init(): Promise<void> {
                 ui.exReductionSelect.phase = "select"
                 rerender()
             } else {
-                const { handIndex, fromTegamoto, cardId, targetInstanceId } = ui.exReductionSelect
+                const { handIndex, fromTegamoto, fromTegamotoFaceDown, cardId, targetInstanceId } = ui.exReductionSelect
                 ui.exReductionSelect = null
                 // 空配列＝「使わない」を選んだ済み（選択モードへ再入しない）
-                tryPlay(handIndex, master(cardId), targetInstanceId, undefined, undefined, undefined, undefined, [], undefined, undefined, fromTegamoto)
+                tryPlay(handIndex, master(cardId), targetInstanceId, undefined, undefined, undefined, undefined, [], undefined, undefined, fromTegamoto, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, fromTegamotoFaceDown)
             }
             return
         }
@@ -1800,9 +1759,9 @@ async function init(): Promise<void> {
             const sel = ui.exReductionSelect
             const picked = exReductionPickedIndices(sel.groups)
             if (sel.kind === "exReduction") {
-                const { handIndex, fromTegamoto, cardId, targetInstanceId } = sel
+                const { handIndex, fromTegamoto, fromTegamotoFaceDown, cardId, targetInstanceId } = sel
                 ui.exReductionSelect = null
-                tryPlay(handIndex, master(cardId), targetInstanceId, undefined, undefined, undefined, undefined, picked.length > 0 ? picked : [], undefined, undefined, fromTegamoto)
+                tryPlay(handIndex, master(cardId), targetInstanceId, undefined, undefined, undefined, undefined, picked.length > 0 ? picked : [], undefined, undefined, fromTegamoto, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, fromTegamotoFaceDown)
             } else if (extraExcludeSatisfies(view, view.you, master(sel.cardId), picked, sel.requiredCount)) {
                 ui.exReductionSelect = null
                 sel.resume(picked)
@@ -1934,9 +1893,15 @@ async function init(): Promise<void> {
         rerender()
     })
     
-    // 手元からのマジック使用・スピリット/ブレイヴの召喚（一覧 tegamotoUsageOptions 経由に統一）
+    // 手元からのマジック使用・スピリット/ブレイヴの召喚（一覧 tegamotoUsageOptions / tegamotoFaceDownUsageOptions 経由に統一）
     byId("tegamoto-content").addEventListener("click", (e) => {
         if (activeTegamotoTab !== "mine") return
+        const faceDownEl = closestData(e, "data-tegamoto-face-down-index")
+        if (faceDownEl && view) {
+            byId("tegamoto-panel").classList.add("hidden")
+            onTegamotoFaceDownClick(Number(faceDownEl.dataset.tegamotoFaceDownIndex))
+            return
+        }
         const cardEl = closestData(e, "data-tegamoto-index")
         if (cardEl && view) {
             byId("tegamoto-panel").classList.add("hidden")

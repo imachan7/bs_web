@@ -1183,8 +1183,8 @@ export function costSetOverride(
     // 「手元にある」と書かれた分（zones に "tegamoto"。BSC29-027-1）は最後に足す。裏向きの手元は手元で発揮する自己効果を使わない（Q653）
     const zone = origin === "deck" || origin === "trash" ? origin : origin === "tegamotoFaceDown" ? "other" : fromHand ? "hand" : "other"
     // BS10-059：手札にあるこのスピリットカード自身の効果（scope:"self"）。effectSourcesでは拾えないため
-    // cardData.effects を直接見る（hasTrashSymbolReductionと同じ形）
-    for (const effect of origin === "tegamotoFaceDown" ? [] : cardData.effects) {
+    // cardData.effects を直接見る（hasTrashSymbolReductionと同じ形）。裏向きの手元は zone==="other" なので anyZone のみ働く（Q659）
+    for (const effect of cardData.effects) {
         if (effect.kind !== "costMod" || effect.mode !== "set" || effect.scope !== "self") continue
         if (zoneSpiritEffectsDisabled(board, cardData.cardId)) continue
         // scope:"self" の効果文は通常「手札にあるこのカード」で、トラッシュ・デッキ・バーストからの召喚には効かない。

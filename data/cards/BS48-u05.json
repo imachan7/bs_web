@@ -258,42 +258,37 @@
         "kind": "burst",
         "event": "ownLifeDamaged",
         "action": {
-          "type": "sequence",
-          "actions": [
-            {
-              "type": "if",
-              "optional": true,
-              "then": {
-                "type": "sequence",
-                "actions": [
-                  {
-                    "type": "destroy",
-                    "count": 2,
-                    "filter": {
-                      "kinds": [
-                        "spirit",
-                        "ultimate"
-                      ],
-                      "maxCores": 3
-                    }
-                  },
-                  {
-                    "type": "moveCards",
-                    "from": "deck",
-                    "dest": "tegamotoFaceDown",
-                    "count": 1
-                  }
-                ]
+          "type": "if",
+          "optional": true,
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "destroy",
+                "count": 2,
+                "filter": {
+                  "kinds": [
+                    "spirit",
+                    "ultimate"
+                  ],
+                  "maxCores": 3
+                }
+              },
+              {
+                "type": "moveCards",
+                "from": "deck",
+                "dest": "tegamotoFaceDown",
+                "count": 1
+              },
+              {
+                "type": "settleDerived"
+              },
+              {
+                "type": "summon",
+                "from": "burst"
               }
-            },
-            {
-              "type": "settleDerived"
-            },
-            {
-              "type": "summon",
-              "from": "burst"
-            }
-          ]
+            ]
+          }
         }
       },
       {

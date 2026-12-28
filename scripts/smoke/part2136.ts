@@ -29,6 +29,8 @@ const MAGIC = "BS01-118" // コールオブロスト（赤・マジック・コ�
 const ULTIMATE = "BS24-058" // アルティメット・ドラグサウルス（赤・アルティメット・コスト4）
 const MAGIC_AS = "BS32-040" // スピリット（magicAs 持ち・黄・フラッシュ）
 const ACCEL = "BS48-045" // 神槍の鋼鉄機士レオンティウス（白・スピリット・【アクセル】）
+const ANY_ZONE_COST = "BSC17-X02" // 骸皇アルティメット・ギ・ガッシャ（紫・アルティメット・コスト8・anyZoneでコスト5）
+const MUMA = "BS01-029" // リブ・リーパー（紫・スピリット・無魔）
 
 console.log("=== 前提: カードの機械確認 ===")
 {
@@ -148,6 +150,19 @@ console.log("=== 2. コストを支払う召喚・使用（Q649・Q653〜655・Q
     s.players.p1.field.spirits = []
     const rNoCore = handleAction(s, "p1", { type: "summon", handIndex: 0, fromTegamotoFaceDown: true })
     assert(rNoCore !== null, "コア不足では裏向き手元から召喚できない")
+
+    // 2h. Q659 後半: 手元に限らず召喚時に働く anyZone 効果（BSC17-X02: コストを5にする）は裏向き手元からでも働く
+    const sAny = game("s3-anyzone-cost")
+    put(sAny, "p1", MUMA, 1)
+    put(sAny, "p1", MUMA, 1)
+    put(sAny, "p1", MUMA, 1)
+    sAny.players.p1.tegamotoFaceDown = [ANY_ZONE_COST]
+    // コスト5 - 紫軽減3 = 2 + Lv3維持コア1 = 3コアで足りる（元コスト8のままなら8-3+1=6コア必要で失敗する）
+    sAny.players.p1.reserve = 3
+    const rAny = handleAction(sAny, "p1", { type: "summon", handIndex: 0, fromTegamotoFaceDown: true })
+    assert(rAny === null, `Q659後半: anyZoneコスト変更を持つBSC17-X02を裏向き手元からコスト5(-3)で召喚できる: ${rAny ?? ""}`)
+    assert(sAny.players.p1.field.ultimates.some((u) => u.cardId === ANY_ZONE_COST), "BSC17-X02がフィールドに出た")
+    assert(sAny.players.p1.reserve === 0, `消費コアは2+1=3（残りリザーブ:${sAny.players.p1.reserve}）`)
 }
 
 console.log("=== 3. 数える（Q650：合計は含め、絞り込み・裏向き専用は分ける） ===")
@@ -342,7 +357,7 @@ console.log("=== 7. BS48-026 韋駄天龍スカンダーグ（e1・e2・e3） ==
     assert(s2Mismatch.players.p1.tegamotoFaceDown.length === 1, "026-e2: デッキ上1枚は裏向き手元へ")
     assert(s2Mismatch.players.p1.field.spirits.some((sp) => sp.cardId === C026), "026-e2: 無料召喚される")
 
-    // e2 任意を断る：破壊も裏向き置きもせず、無料召喚のみ行う
+    // e2 任意を断る：破壊も裏向き置きも召喚もせず、BS48-026はトラッシュへ行く
     const s2Decline = game("bs48-026-e2-decline", true)
     placeBurst(s2Decline, "p1", C026)
     s2Decline.players.p1.deck = [C027, VANILLA]
@@ -354,15 +369,11 @@ console.log("=== 7. BS48-026 韋駄天龍スカンダーグ（e1・e2・e3） ==
     assert(s2Decline.pendingChoice?.kind === "option", "026-e2: 破壊＆裏向き置きの任意確認")
     const optNo = s2Decline.pendingChoice!.options![1]!
     handleAction(s2Decline, "p1", { type: "resolveChoice", option: optNo })
-    // 対話モードでは無料召喚のコア数/確認選択が立つことがあるので解決する
-    while (s2Decline.pendingChoice) {
-        const pc = s2Decline.pendingChoice
-        if (pc.kind === "option") handleAction(s2Decline, pc.pid, { type: "resolveChoice", option: pc.options![0]! })
-        else break
-    }
+    assert(s2Decline.pendingChoice === null, "026-e2: 断ったら召喚確認も出ず完了する")
     assert(s2Decline.players.p2.field.spirits.some((sp) => sp.instanceId === oppAlive.instanceId), "026-e2: 断ったので破壊されない")
     assert(s2Decline.players.p1.tegamotoFaceDown.length === 0, "026-e2: 断ったので裏向き置きもされない")
-    assert(s2Decline.players.p1.field.spirits.some((sp) => sp.cardId === C026), "026-e2: 断っても無料召喚は行われる")
+    assert(!s2Decline.players.p1.field.spirits.some((sp) => sp.cardId === C026), "026-e2: 断ったので召喚されない")
+    assert(s2Decline.players.p1.trashCards.includes(C026), "026-e2: 断ったバーストカードはトラッシュへ行く")
 
     // e3 動く：裏向き手元5枚以上・Lv2・自分のアタックステップで自分の死竜がブロックされない
     const s3 = game("bs48-026-e3-ok")
