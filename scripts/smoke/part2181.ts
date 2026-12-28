@@ -194,7 +194,7 @@ function resolveAll(s: GameState, opts?: { modeSubstring?: string; yesBurst?: bo
                 break
             }
         } else if (pc.orderPick) {
-            const err = handleAction(s, pc.pid, { type: "resolveChoice", order: pc.orderPick.cards.map((c) => c.key) } as never)
+            const err = handleAction(s, pc.pid, { type: "resolveChoice", order: pc.orderPick.keys } as never)
             if (err) {
                 console.log("  [debug order err]", err, pc.prompt)
                 break
