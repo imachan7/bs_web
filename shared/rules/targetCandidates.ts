@@ -576,8 +576,8 @@ export function returnToHandCandidateCountForPay(
     const filter = (action.filter ?? {}) as unknown as ResolvedTargetFilter
     if ("side" in action && action.side === "own") return ownSideBounceCandidates(board, owner, selfInstanceId, filter, "hand", ctx).length
     const matches = (s: CardInstance) => matchesTarget(board, opp, s, filter, selfInstanceId)
-    if (action.anySide) return pickAnySideCandidates(board, owner, matches, srcColors, srcType, "bounce", undefined, undefined, ctx).length
-    return pickEnemyCandidates(board, opp, Infinity, matches, srcColors, srcType, "bounce", filter, undefined, ctx).length
+    if (action.anySide) return pickAnySideCandidates(board, owner, matches, srcColors, srcType, "bounce", undefined, action.pierce, ctx).length
+    return pickEnemyCandidates(board, opp, Infinity, matches, srcColors, srcType, "bounce", filter, action.pierce, ctx).length
 }
 
 // FCB07-5（CB07-034 Q13479）：return to:"deckBottom" alsoFrom:"tegamoto" の手元候補を列挙する。
@@ -638,8 +638,8 @@ export function returnToDeckTopCandidateCountForPay(
     const matches = (s: CardInstance) => matchesTarget(board, opp, s, filter, selfInstanceId)
     return (
         ("anySide" in action && action.anySide
-            ? pickAnySideCandidates(board, owner, matches, srcColors, srcType, "bounce", filter, undefined, ctx).length
-            : pickEnemyCandidates(board, opp, Infinity, matches, srcColors, srcType, "bounce", filter, undefined, ctx).length) + tegamotoCount
+            ? pickAnySideCandidates(board, owner, matches, srcColors, srcType, "bounce", filter, action.pierce, ctx).length
+            : pickEnemyCandidates(board, opp, Infinity, matches, srcColors, srcType, "bounce", filter, action.pierce, ctx).length) + tegamotoCount
     )
 }
 

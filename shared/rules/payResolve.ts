@@ -61,7 +61,7 @@ import {
 } from "./coreGate"
 import { entryActive } from "./effectStop"
 import { filterHasRecordAxis, normalizeFilterForPay, SELF_REQUIRED } from "./filterNormalize"
-import { handGainDenial, ownHandDiscardModFor } from "./handGate"
+import { handGainCapFor, handGainDenial, ownHandDiscardModFor } from "./handGate"
 import { handCardSelfImmune, handImmuneFor } from "./handImmunity"
 import { cardSelfImmuneInZone } from "./cardSelfImmunity"
 import { bofuCountFor } from "./keywordState"
@@ -1066,6 +1066,9 @@ export function canPayResolveShared(
             const count =
                 action.countCounter !== undefined ? countedAmountShared(board, owner, self, action.count ?? 1, action.countCounter, ctx) : action.count
             const drawer = action.side === "opponent" ? opponentOf(owner) : owner
+            if (handGainDenial(board, { pid: drawer, from: "deck", cause: "effect", srcColors, srcType }, ctx?.effectSource) !== null) return false
+            const cap = handGainCapFor(board, { pid: drawer, from: "deck", cause: "effect", srcType }, ctx?.effectSource)
+            if (cap !== undefined && !action.upTo && cap < count) return false
             return count >= 1 && deckCountOf(board.players[drawer]) >= count
         }
         case "revealOpen":
@@ -1534,7 +1537,7 @@ function canPayEnemyExhaustShared(
     const filter = heavy ? normalizeFilterForPay(board, owner, self, action) : ((action.filter ?? {}) as unknown as ResolvedTargetFilter)
     if (filter === SELF_REQUIRED) return false
     const opp = opponentOf(owner)
-    const pierce = action.type === "heavyExhaust" ? (action.pierce ?? undefined) : undefined
+    const pierce = action.type === "heavyExhaust" ? (action.pierce ?? undefined) : action.pierce
     const pred = (s: CardInstance) =>
         (!heavy || (!s.heavyRested && (pierces(pierce, null) || !isExhaustImmuneOnBoard(board, opp, s, srcType)))) &&
         !costExhaustLocked(board, opp, s) &&

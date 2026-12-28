@@ -1,0 +1,201 @@
+[
+  {
+    "cardId": "BS51-020",
+    "name": "冥府石像ボーン・ガルグイユ",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 4,
+    "reduction": [
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "天渡",
+      "無魔"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2\n系統：「無魔」を持つコスト6以下の自分のスピリットが相手の効果でフィールドを離れるとき、自分の手札にある、系統：「無魔」を持つコスト7/8/9のスピリットカード1枚を、1コスト支払って召喚できる。\nそうしたとき、自分はデッキから1枚ドローする。\nLv1･Lv2\nコアが0個の自分のスピリットすべてをBP+5000する。",
+    "effects": [
+      {
+        "id": "BS51-020-e1",
+        "kind": "fieldEvent",
+        "event": "ownSpiritDestroyed",
+        "levels": [
+          1,
+          2
+        ],
+        "selfMode": "source",
+        "subjectFilter": {
+          "kinds": [
+            "spirit"
+          ],
+          "family": "無魔",
+          "cost": {
+            "max": 6
+          }
+        },
+        "byOpponentEffectOnly": true,
+        "alsoOnVanishByOpponent": true,
+        "alsoOnReturnByOpponent": true,
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "moveCards",
+              "from": "hand",
+              "dest": "summon",
+              "pay": {
+                "fixed": 1
+              },
+              "count": 1,
+              "pick": {
+                "cardType": "spirit",
+                "family": "無魔",
+                "costIn": [
+                  7,
+                  8,
+                  9
+                ]
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastSummonedCount",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "draw",
+                "count": 1
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS51-020-e2",
+        "kind": "aura",
+        "levels": [
+          1,
+          2
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "ownAll",
+          "amount": 5000,
+          "filter": {
+            "maxCores": 0
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS51-023",
+    "name": "冥府烏人セギュール",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 4,
+    "reduction": [
+      "purple",
+      "purple",
+      "god"
+    ],
+    "family": [
+      "無魔"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "トラッシュにあるこのカードは、系統：「無魔」を持つ自分のスピリットが相手の効果で破壊されたとき、手札に戻せる。\nLv1･Lv2･Lv3\nこのスピリットが相手の効果でフィールドを離れるとき、自分はデッキから1枚ドローできる。\nそうしたとき、相手は、相手の手札1枚を破棄する。",
+    "effects": [
+      {
+        "id": "BS51-023-e1",
+        "kind": "trashReturnOnOwnSpiritDestroyed",
+        "levels": null,
+        "familyFilter": "無魔",
+        "by": "opponentEffect",
+        "includeVanish": false,
+        "oncePerTurn": false
+      },
+      {
+        "id": "BS51-023-e2",
+        "kind": "triggered",
+        "trigger": "onLeaveField",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "condition": {
+          "selfLeftByOpponentEffect": true
+        },
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "draw",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastDrawn",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "discard",
+                "from": "hand",
+                "side": "opponent",
+                "count": 1
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+]

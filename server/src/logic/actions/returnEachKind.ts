@@ -2,7 +2,7 @@
 // 種別ごとに1つずつ対象を選び（候補0ならその種別はスキップ、2つ以上なら対話時は順番に選択）、
 // 対象が出そろった時点で settleTargets（付け替え割り込み）を1回通してから、
 // 残った対象が2枚以上あれば orderPick でデッキの上に戻す順番を決めて一斉に待機→戻す
-import { boardResistanceAgainst, burstZoneChoiceId, hasNexusEffectImmunity } from "../../../../shared/rules"
+import { boardResistanceAgainst, burstZoneChoiceId, hasNexusEffectImmunity, pierces, type Pierce } from "../../../../shared/rules"
 import type { EffectAction } from "../../type"
 import { bounceDenial } from "../bounceGate"
 import { settleTargets } from "../designation"
@@ -29,9 +29,9 @@ const KIND_LABEL: Record<EachKindSlot, string> = {
     nexusOrBurst: "ネクサス/バースト",
 }
 
-function nexusCandidates(ctx: ActionCtx, to: "deckTop" | "deckBottom"): string[] {
+function nexusCandidates(ctx: ActionCtx, to: "deckTop" | "deckBottom", pierce?: Pierce): string[] {
     const { state, owner, opp, srcType } = ctx
-    if (hasNexusEffectImmunity(state, owner, srcType, state.currentEffectSource?.extraSourceTypes, state.currentEffectSource?.burst)) {
+    if (!pierces(pierce, null) && hasNexusEffectImmunity(state, owner, srcType, state.currentEffectSource?.extraSourceTypes, state.currentEffectSource?.burst)) {
         return []
     }
     return targetableNexuses(state, opp)
@@ -44,25 +44,26 @@ function nexusCandidates(ctx: ActionCtx, to: "deckTop" | "deckBottom"): string[]
                     ...(srcType !== undefined ? { sourceType: srcType } : {}),
                     ...(state.currentEffectSource?.extraSourceTypes !== undefined ? { extraSourceTypes: state.currentEffectSource.extraSourceTypes } : {}),
                     ...(state.currentEffectSource?.burst === true ? { burst: true } : {}),
-                }) === null && bounceDenial(state, opp, n, to) === null,
+                    ...(pierce !== undefined ? { pierce } : {}),
+                }) === null && bounceDenial(state, opp, n, to, false, pierce) === null,
         )
         .map((n) => n.instanceId)
 }
 
-function candidatesForKind(ctx: ActionCtx, kind: EachKindSlot, to: "deckTop" | "deckBottom"): string[] {
+function candidatesForKind(ctx: ActionCtx, kind: EachKindSlot, to: "deckTop" | "deckBottom", pierce?: Pierce): string[] {
     const { state, owner, opp, srcColors, srcType } = ctx
     if (kind === "spirit" || kind === "ultimate") {
-        return pickEnemyCandidates(state, opp, Infinity, () => true, srcColors, srcType, "bounce", { kinds: [kind] }).map((c) => c.instanceId)
+        return pickEnemyCandidates(state, opp, Infinity, () => true, srcColors, srcType, "bounce", { kinds: [kind] }, pierce).map((c) => c.instanceId)
     }
     if (kind === "spiritOrUltimate") {
-        return pickEnemyCandidates(state, opp, Infinity, () => true, srcColors, srcType, "bounce", { kinds: ["spirit", "ultimate"] }).map((c) => c.instanceId)
+        return pickEnemyCandidates(state, opp, Infinity, () => true, srcColors, srcType, "bounce", { kinds: ["spirit", "ultimate"] }, pierce).map((c) => c.instanceId)
     }
     if (kind === "nexus") {
-        return nexusCandidates(ctx, to)
+        return nexusCandidates(ctx, to, pierce)
     }
-    const ids = nexusCandidates(ctx, to)
+    const ids = nexusCandidates(ctx, to, pierce)
     const burstCardId = state.players[opp].burst
-    if (burstCardId !== null && !burstCardIgnoresEffects(state, opp, burstCardId, owner)) {
+    if (burstCardId !== null && (pierces(pierce, null) || !burstCardIgnoresEffects(state, opp, burstCardId, owner))) {
         ids.push(burstZoneChoiceId(opp))
     }
     return ids
@@ -81,7 +82,7 @@ export function returnEachKindToDeck(ctx: ActionCtx, action: EachKindReturnActio
     }
     while (step < action.eachKinds.length) {
         const kind = action.eachKinds[step]!
-        const candidates = candidatesForKind(ctx, kind, action.to)
+        const candidates = candidatesForKind(ctx, kind, action.to, action.pierce)
         if (candidates.length === 0) {
             step += 1
             continue
@@ -117,7 +118,7 @@ export function returnEachKindToDeck(ctx: ActionCtx, action: EachKindReturnActio
         const allFieldCandidates = [
             ...new Set([
                 ...fieldBaseIds,
-                ...action.eachKinds.flatMap((k) => candidatesForKind(ctx, k, action.to).filter((id) => id !== burstId)),
+                ...action.eachKinds.flatMap((k) => candidatesForKind(ctx, k, action.to, action.pierce).filter((id) => id !== burstId)),
             ]),
         ]
         const s = settleTargets(
@@ -125,7 +126,7 @@ export function returnEachKindToDeck(ctx: ActionCtx, action: EachKindReturnActio
             { ...action, eachPicked: baseIds, eachStep: action.eachKinds.length },
             fieldBaseIds,
             allFieldCandidates,
-            attemptOf(ctx, "bounce", "targeted"),
+            attemptOf(ctx, "bounce", "targeted", action.pierce !== undefined ? { pierce: action.pierce } : undefined),
         )
         if (s === null) return
         settledField = s
