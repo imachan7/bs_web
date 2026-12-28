@@ -451,21 +451,84 @@ console.log("=== 5. WS-13 & BS49-XX01-1: 創界神／スピリットのブレイ
     assert(s.players.p2.field.spirits.some((sp) => sp.instanceId === enemy10k.instanceId), "XX01-1: 合体前BP5000ではBP10000は破壊されない")
 }
 {
-    // 5-4: 合体条件（minCost: 8）を満たさないブレイヴ・既に合体上限のときは合体できない
-    const s = game("xx01-1-cond-limit")
+    // 5-4a (Q17051): 合体条件（minCost: 8）を満たさないブレイヴを選び、コアを置いてスピリット状態にする → その後に破壊も行われる
+    const s = game("xx01-1-q17051-keep", true)
     const gw = putGw(s, "p1", GW_RED, 2)
-    attachTestBrave(s, "p1", gw, T_HIGH_COND_BRAVE) // コスト8以上（XX01はコスト6）
-    const xx = putSpirit(s, "p1", CXX01, 1)
+    const highBr = attachTestBrave(s, "p1", gw, T_HIGH_COND_BRAVE) // コスト8以上（XX01はコスト6）
+    const xx = putSpirit(s, "p1", CXX01, 1) // Lv1 BP5000
+    const enemy5k = putSpirit(s, "p2", T_BP5000, 1)
+    const enemy10k = putSpirit(s, "p2", T_BP10000, 1)
+    const reserveBefore = s.players.p1.reserve
     fireTrigger(s, "p1", xx, "onAttack")
-    assert((gw.braveRefs ?? []).length === 1 && (xx.braveRefs ?? []).length === 0, "WS-13: 合体条件を満たさないブレイヴは合体できない")
-
-    const s2 = game("xx01-1-already-combined")
-    const gw2 = putGw(s2, "p1", GW_RED, 2)
-    attachTestBrave(s2, "p1", gw2, SAGA_RED)
-    const xx2 = putSpirit(s2, "p1", CXX01, 1)
-    attachTestBrave(s2, "p1", xx2, SAGA_RED) // 既に1つ合体中
-    fireTrigger(s2, "p1", xx2, "onAttack")
-    assert((gw2.braveRefs ?? []).length === 1 && (xx2.braveRefs ?? []).length === 1, "WS-13: 合体上限を超えない")
+    assert(s.pendingChoice !== null && s.pendingChoice.kind === "target" && s.pendingChoice.candidates.includes(highBr.instanceId), "Q17051: 合体条件を満たさないブレイヴも候補に出る")
+    assert(handleAction(s, "p1", { type: "resolveChoice", instanceId: highBr.instanceId }) === null, "Q17051: 合体できないブレイヴを選択")
+    assert(s.pendingChoice !== null && s.pendingChoice.kind === "option" && s.pendingChoice.braveKeep !== undefined, "Q17051: 残すか破棄するかの選択待ちが出る")
+    // まだ破壊は実行されていない（選択が終わってからその時点のBPで破壊）
+    assert(s.players.p2.field.spirits.some((sp) => sp.instanceId === enemy5k.instanceId), "Q17051: 残す/破棄の選択前は破壊がまだ走っていない")
+    assert(handleAction(s, "p1", { type: "resolveChoice", option: "残す" }) === null, "Q17051: コアを置いてスピリット状態で残すを選択")
+    // コア配置元の選択待ちが出た場合は進める
+    for (let i = 0; i < 4 && s.pendingChoice; i++) {
+        if (s.pendingChoice.kind === "option") {
+            assert(handleAction(s, "p1", { type: "resolveChoice", option: s.pendingChoice.options![0]! }) === null, "Q17051: コア配置選択")
+        } else {
+            assert(handleAction(s, "p1", { type: "resolveChoice", instanceId: s.pendingChoice.candidates[0]! }) === null, "Q17051: 破壊対象選択")
+        }
+    }
+    assert((gw.braveRefs ?? []).length === 0 && (xx.braveRefs ?? []).length === 0, "Q17051: 創界神から分離され、XX01には合体していない")
+    const spiritBrave = s.players.p1.field.spirits.find((sp) => sp.instanceId === highBr.instanceId)
+    assert(spiritBrave !== undefined && spiritBrave.cores >= 1 && s.players.p1.reserve < reserveBefore, "Q17051: Lv1コスト以上のコアを置いてスピリット状態になった")
+    assert(!s.players.p2.field.spirits.some((sp) => sp.instanceId === enemy5k.instanceId), "Q17051: その後の破壊も行われた（BP5000以下破壊）")
+    assert(s.players.p2.field.spirits.some((sp) => sp.instanceId === enemy10k.instanceId), "Q17051: 合体していないのでBP10000は残る")
+}
+{
+    // 5-4b (Q17051): 同じ場面で破棄を選ぶ → ブレイヴはトラッシュ、その後の破壊も行われる
+    const s = game("xx01-1-q17051-discard", true)
+    const gw = putGw(s, "p1", GW_RED, 2)
+    const highBr = attachTestBrave(s, "p1", gw, T_HIGH_COND_BRAVE)
+    const xx = putSpirit(s, "p1", CXX01, 1) // Lv1 BP5000
+    const enemy5k = putSpirit(s, "p2", T_BP5000, 1)
+    const reserveBefore = s.players.p1.reserve
+    fireTrigger(s, "p1", xx, "onAttack")
+    assert(s.pendingChoice !== null && s.pendingChoice.kind === "target" && s.pendingChoice.candidates.includes(highBr.instanceId), "Q17051破棄: 候補に出る")
+    assert(handleAction(s, "p1", { type: "resolveChoice", instanceId: highBr.instanceId }) === null, "Q17051破棄: 選択")
+    assert(s.pendingChoice !== null && s.pendingChoice.kind === "option" && s.pendingChoice.braveKeep !== undefined, "Q17051破棄: 残す/破棄選択待ち")
+    assert(handleAction(s, "p1", { type: "resolveChoice" }) === null, "Q17051破棄: コアを置かずに破棄を選択")
+    assert((gw.braveRefs ?? []).length === 0 && (xx.braveRefs ?? []).length === 0, "Q17051破棄: 分離され未合体")
+    assert(s.players.p1.trashCards.includes(T_HIGH_COND_BRAVE) && !s.players.p1.field.spirits.some((sp) => sp.instanceId === highBr.instanceId), "Q17051破棄: ブレイヴはトラッシュへ")
+    assert(s.players.p1.reserve === reserveBefore, "Q17051破棄: コアは消費しない")
+    assert(!s.players.p2.field.spirits.some((sp) => sp.instanceId === enemy5k.instanceId), "Q17051破棄: その後の破壊も行われた")
+}
+{
+    // 5-4c (Q17051): 発生源がすでに合体していて、もう1つ合体できない場面でも、別のブレイヴを選べる
+    const s = game("xx01-1-q17051-already-combined", true)
+    const gw = putGw(s, "p1", GW_RED, 2)
+    const otherBr = attachTestBrave(s, "p1", gw, SAGA_RED)
+    const xx = putSpirit(s, "p1", CXX01, 1) // Lv1 BP5000
+    attachTestBrave(s, "p1", xx, SAGA_RED) // 既に1つ合体中 → BP10000
+    const enemy10k = putSpirit(s, "p2", T_BP10000, 1)
+    fireTrigger(s, "p1", xx, "onAttack")
+    assert(s.pendingChoice !== null && s.pendingChoice.kind === "target" && s.pendingChoice.candidates.includes(otherBr.instanceId), "Q17051既合体: 既合体でも別のブレイヴを候補に選べる")
+    assert(handleAction(s, "p1", { type: "resolveChoice", instanceId: otherBr.instanceId }) === null, "Q17051既合体: 別のブレイヴを選択")
+    assert(s.pendingChoice !== null && s.pendingChoice.kind === "option" && s.pendingChoice.braveKeep !== undefined, "Q17051既合体: 合体上限のため残す/破棄の選択待ちが出る")
+    assert(handleAction(s, "p1", { type: "resolveChoice" }) === null, "Q17051既合体: 破棄を選択")
+    assert((gw.braveRefs ?? []).length === 0 && (xx.braveRefs ?? []).length === 1, "Q17051既合体: 創界神から分離され、XX01の合体は1つのまま")
+    assert(s.players.p1.trashCards.includes(SAGA_RED), "Q17051既合体: 分離したブレイヴはトラッシュへ")
+    assert(!s.players.p2.field.spirits.some((sp) => sp.instanceId === enemy10k.instanceId), "Q17051既合体: 既合体BP10000で相手BP10000を破壊")
+}
+{
+    // 5-4d (Q17051): 合体できなかったときは then を実行しない
+    const s = game("xx01-1-q17051-no-then", false)
+    const gw = putGw(s, "p1", GW_RED, 2)
+    attachTestBrave(s, "p1", gw, T_HIGH_COND_BRAVE)
+    const xx = putSpirit(s, "p1", CXX01, 1)
+    const handBefore = s.players.p1.hand.length
+    resolveAction(s, "p1", xx, {
+        type: "transferGrandwalkerBraveToSelf",
+        hostKinds: ["grandwalker"],
+        then: { type: "draw", count: 1 },
+    })
+    assert((gw.braveRefs ?? []).length === 0 && (xx.braveRefs ?? []).length === 0, "Q17051 then: 分離され合体していない")
+    assert(s.players.p1.hand.length === handBefore, "Q17051 then: 合体できなかったときは then を実行しない")
 }
 {
     // 5-5 (Q7872): 無名耐性（装甲以外）は貫通して破壊するが、【重装甲：赤】・【超装甲：赤】は防ぐ
