@@ -62,7 +62,7 @@ import { isTokenCard, setCardLookup } from "../../../shared/cardDb"
 import { checkRegulation, NO_REGULATION, setBanlists, type Regulation } from "../../../shared/rules/regulation"
 import { startCoverageIfRequested } from "./coverageRecorder"
 import { applyDeckPolicy } from "./deckPolicy"
-import { handGainDenial } from "./handGate"
+import { handGainCapRemaining, handGainDenial, recordEffectHandGain } from "./handGate"
 import { opponentHandLimitFor } from "../../../shared/rules/handGate"
 import { isOnceNameUsed, markOnceNameUsed } from "./oncePerTurn"
 // 共有ルール層（shared/）へ移設。currentLevel / countSymbols は本ファイル経由で多数 import されているため
@@ -1051,6 +1051,22 @@ export function draw(state: GameState, pid: PlayerId, count: number, fromDrawSte
             count = Math.min(count, cap - drawnBefore)
         }
     }
+    if (!fromDrawStep) {
+        const handCapRem = handGainCapRemaining(state, {
+            pid,
+            from: "deck",
+            cause: "effect",
+            srcType: sourceType ?? state.currentEffectSource?.type,
+            extraSourceTypes,
+        })
+        if (handCapRem !== undefined) {
+            if (handCapRem <= 0) {
+                log(state, `${state.players[pid].name}は、1つの効果で手札を増やせる枚数の上限に達しているため、ドローしなかった。`)
+                return
+            }
+            count = Math.min(count, handCapRem)
+        }
+    }
     const player = state.players[pid]
     // F44-11（BS44-030 Lv2-3）：手札枚数上限を超えない枚数までに丸める（4枚で2枚ドローなら1枚だけ引く）
     const handLimit = opponentHandLimitFor(state, pid)
@@ -1087,7 +1103,10 @@ export function draw(state: GameState, pid: PlayerId, count: number, fromDrawSte
         const byEffect = (state.effectDrawnByUse ??= { drawnByEffect: {} }).drawnByEffect
         byEffect[effectId] = { ...byEffect[effectId], [pid]: drawnBefore + count }
     }
-    if (!fromDrawStep) recordEffectDraw(state, pid, count)
+    if (!fromDrawStep) {
+        recordEffectHandGain(state, pid, count)
+        recordEffectDraw(state, pid, count)
+    }
     log(state, `${player.name}は${count}枚ドローした。`)
     emitEvent(state, { type: "draw", pid, count })
     // フィールドイベント誘発「相手がドローしたとき」：ドローしたpidの相手側（opponentOf(pid)）の

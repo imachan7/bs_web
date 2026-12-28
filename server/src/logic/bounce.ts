@@ -3,6 +3,7 @@ import { nexusInstances } from "../../../shared/rules/grandwalker"
 import { isReturnWaiting } from "../../../shared/rules/waiting"
 import { cardSelfCantReturnOrSwap, cardSelfImmuneInZone } from "../../../shared/rules/cardSelfImmunity"
 import { bounceDenial, bounceRedirectToDeckBottom, reviveOnReturnStay, reviveOnReturnToHand } from "./bounceGate"
+import type { Pierce } from "../../../shared/rules/pierce"
 import { suspendBounceRedirectChoiceIfNeeded } from "./bounceRedirectChoice"
 import { suspendBounceStayChoiceIfNeeded } from "./bounceStayChoice"
 import { suspendBounceRedirectOrder } from "./bounceRedirectOrder"
@@ -39,8 +40,10 @@ export function returnSpiritToHand(
     // 効果の発生源カード名。渡すとログとイベントに載せる（何の効果で戻ったのかを対戦者が追えるように）
     sourceName?: string,
     coresToTrash?: true | number,
+    pierce?: Pierce,
 ): boolean {
-    const ok = markBounce(state, ownerPid, inst, "hand", sourceName, coresToTrash !== undefined ? { coresToTrash } : undefined)
+    const opts = coresToTrash !== undefined || pierce !== undefined ? { ...(coresToTrash !== undefined ? { coresToTrash } : {}), ...(pierce !== undefined ? { pierce } : {}) } : undefined
+    const ok = markBounce(state, ownerPid, inst, "hand", sourceName, opts)
     flushBounces(state)
     return ok
 }
@@ -72,11 +75,11 @@ export function withBounceBraveCantRemain(on: boolean, run: () => void): void {
     }
 }
 
-export function markBounce(state: GameState, ownerPid: PlayerId, inst: CardInstance, to: "hand" | "deckTop" | "deckBottom" | "burst" | "tegamoto", sourceName?: string, orderOpts?: { orderAfterTriggers?: true; orderChooser?: PlayerId; coresToTrash?: true | number; skipDeckOrderPick?: true }): boolean {
+export function markBounce(state: GameState, ownerPid: PlayerId, inst: CardInstance, to: "hand" | "deckTop" | "deckBottom" | "burst" | "tegamoto", sourceName?: string, orderOpts?: { orderAfterTriggers?: true; orderChooser?: PlayerId; coresToTrash?: true | number; skipDeckOrderPick?: true; pierce?: Pierce }): boolean {
     const player = state.players[ownerPid]
     if (!battlers(player).some((s) => s.instanceId === inst.instanceId)) return false
     if (isReturnWaiting(inst)) return false
-    const denied = bounceDenial(state, ownerPid, inst, to)
+    const denied = bounceDenial(state, ownerPid, inst, to, false, orderOpts?.pierce)
     if (denied) {
         log(state, `${getCard(inst.cardId).name}は手札に戻らなかった（${denied}）。`)
         return false
@@ -603,8 +606,9 @@ export function returnSpiritToDeckTop(
     inst: CardInstance,
     // 効果の発生源カード名。渡すとログの先頭に出す（何の効果で戻ったのかを対戦者が追えるように）
     sourceName?: string,
+    pierce?: Pierce,
 ): void {
-    markBounce(state, ownerPid, inst, "deckTop", sourceName)
+    markBounce(state, ownerPid, inst, "deckTop", sourceName, pierce !== undefined ? { pierce } : undefined)
     flushBounces(state)
 }
 
@@ -616,8 +620,9 @@ export function returnSpiritToDeckBottom(
     inst: CardInstance,
     // 効果の発生源カード名。渡すとログの先頭に出す（何によって戻ったかが分かるように）
     sourceName?: string,
+    pierce?: Pierce,
 ): void {
-    markBounce(state, ownerPid, inst, "deckBottom", sourceName)
+    markBounce(state, ownerPid, inst, "deckBottom", sourceName, pierce !== undefined ? { pierce } : undefined)
     flushBounces(state)
 }
 

@@ -16,7 +16,7 @@ import { tryFreeSummonOnHandDiscard, bothSidesPids, countEffectCounter, drawDoub
 import { exhaustNexus } from "../state/exhaust"
 import { cardIsType, effectSourceTypeMatches, KEYWORDS, canDiscardHand, instanceSymbolCount, ownBurstDiscardBlocked, hasKeyword, isMagicCard } from "../../../../shared/rules"
 import { countedAmount } from "../counted"
-import { handGainDenial } from "../handGate"
+import { handGainCapRemaining, handGainDenial } from "../handGate"
 import { recordDrawn, recordMoved } from "../record"
 import { ifCondMet } from "../ifCond"
 import { notifyCardsPutToTrashByEffect } from "../zones/putToTrash"
@@ -78,7 +78,8 @@ const drawHandler: ActionHandler<"draw"> = (ctx, action) => {
         }
         // upTo：0〜count の好きな枚数を選んで引く（P17-EXG01。revealAction の任意枚数選択と同じ option 形式）
         if (action.upTo === true && action.drawDoublePaid === undefined) {
-            const max = Math.min(count, state.players[drawer].deck.length)
+            const handCapRem = handGainCapRemaining(state, { pid: drawer, from: "deck", cause: "effect", srcType })
+            const max = Math.min(count, state.players[drawer].deck.length, handCapRem ?? Infinity)
             if (max <= 0) {
                 log(state, `${sourceName}：ドローできるカードがないためドローしなかった。`)
                 recordDrawn(state, 0)

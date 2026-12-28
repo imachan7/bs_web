@@ -330,6 +330,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `isSpiritCard`（fn）
 - `isSpiritCardInHand`（fn）
 - `matchesPick`（fn）
+- `countTrashCards`（fn）：トラッシュにある pick に合うカードの枚数（EffectCounter と AuraCounter で共有する 1 か所）。
 
 ## shared/rules/cardPool.ts
 
@@ -616,6 +617,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## shared/rules/handGate.ts
 
 - `opponentHandLimitFor`（fn）：F44-11（BS44-030 Lv2-3）：pid の手札枚数上限（相手側の opponentHandLimit の最小値）。手札増加禁止と超過破棄の両方がここを読む
+- `handGainCapFor`（fn）：F50-5（BS50-028 Lv1-2）：pid が効果で from から手札を増やすときの1回の上限（発生源の持ち主の相手に掛かる）。
 - `handGainDenial`（fn）
 - `ownHandDiscardModFor`（fn）
 
@@ -2478,7 +2480,12 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/handGate.ts
 
+- `handGainCapFor`（fn）
+- `handGainCapRemaining`（fn）
+- `recordEffectHandGain`（fn）
 - `handGainDenial`（fn）：手札にカードを加えてよいか。止めるなら理由、よいなら null。
+- `moveCardsHandGainBlocked`（fn）：moveCards のコスト支払い可否用：手札増加禁止・デッキ上限の判定を1か所へ寄せる
+- `pushHandAndRecord`（fn）
 
 ## server/src/logic/handSwap.ts
 
@@ -3269,6 +3276,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/selfCoreVoidToll.ts
 
 - `paySelfCoreToVoidToll`（fn）
+
+## server/src/logic/setBurstAction.ts
+
+- `doSetBurst`（fn）：バーストのセット（docs/design/BURST.md）。既にセット済みなら旧カードをトラッシュへ送ってから
 
 ## server/src/logic/setNexus.ts
 

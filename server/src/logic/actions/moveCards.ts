@@ -26,7 +26,7 @@ import { isTrashReturnToDeckBlocked } from "../../../../shared/rules/summonGate"
 import { notifyHandDiscardedByEffect, notifyHandGained, queueHandReduced, payCost, recordTimed, summonFreeFromHandIndex, summonFreeFromTegamotoIndex, summonFreeFromTrashIndex } from "../EffectModules"
 import { notifyOwnFieldMagicPlaced, tryFreeSummonOnHandDiscard } from "../handFreeSummon"
 import { notifyCardsPutToTrashByEffect } from "../zones/putToTrash"
-import { handGainDenial } from "../handGate"
+import { handGainCapRemaining, handGainDenial, moveCardsHandGainBlocked, pushHandAndRecord } from "../handGate"
 import { canDiscardHand, instMinLevelCores, isTrashCardProtected, trashCardNameMatches } from "../../../../shared/rules"
 import { effectiveCost, validatePaySources } from "../RuleValidator"
 import { payCostWithSoul } from "../payCost"
@@ -267,7 +267,7 @@ export function moveCardsPayable(state: GameState, owner: PlayerId, self: CardIn
     // 相手の手札が効果を受けない間は払えない（Q13494。画面側は payMoveCards.ts）
     if (action.from === "hand" && action.side === "opponent" && handImmuneFor(state, opponentOf(owner), srcType)) return false
     if (action.from === "hand" && action.dest === "trash" && action.alsoFrom === undefined && !canDiscardHand(state, action.side === "opponent" ? opponentOf(owner) : owner)) return false
-    if ((action.from === "trash" || action.from === "deck" || action.from === "tegamoto" || action.from === "fieldMagic") && action.dest === "hand" && action.alsoFrom === undefined && handGainDenial(state, { pid: owner, from: action.from, cause: "effect", srcColors })) return false
+    if (moveCardsHandGainBlocked(state, owner, action, srcColors, srcType)) return false
     const zonePid = action.side === "opponent" ? opponentOf(owner) : owner
     const handAllowed = !(action.from === "hand" && action.dest === "trash" && !canDiscardHand(state, zonePid))
     const primaryCands = action.from === "fieldMagic"
@@ -1139,7 +1139,8 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
         return
     }
     // オープン中から動かした枚数も記録する（「その中の〜1枚につき」が revealOpen の記録＝オープンした全枚数を拾わないように）
-    if (cands.length === 0 || (typeof action.count === "number" && action.count <= 0)) {
+    const handCapRem = dest === "hand" ? handGainCapRemaining(state, { pid: owner, from: "revealed", cause: "effect", srcType: ctx.srcType }) : undefined
+    if (cands.length === 0 || (typeof action.count === "number" && action.count <= 0) || handCapRem === 0) {
         recordMoved(state, action.done ?? [])
         return
     }
@@ -1207,7 +1208,7 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
         sendAll(ids)
         return
     }
-    if (action.count === "all") {
+    if (action.count === "all" && (handCapRem === undefined || cands.length <= handCapRem || (dest === "hand" && zone.declaredSummons !== undefined && zone.declaredSummons.length > 0))) {
         // オープン時に召喚宣言されたカード（openedBy sourceName timing:"onHandReturn"。BS38-002・006。Q6095・Q6105）は、
         // 手札に加えるタイミングで手札に加えずコストを支払わずに召喚し、残りを手札に加える
         if (dest === "hand" && zone.declaredSummons !== undefined && zone.declaredSummons.length > 0) {
@@ -1329,10 +1330,10 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
         sendAll(ids)
         return
     }
-    const n = action.count ?? 1
+    const n = Math.min(action.count === "all" ? cands.length : (action.count ?? 1), handCapRem ?? Infinity)
     if (state.interactiveTargets) {
         // 2枚以上は「Nまで」（選ばずに終えられる。続きの選択も upTo を引き継ぐ）。1枚は「できる」なら候補1枚でも聞く
-        const optional = n >= 2 || action.upTo === true || action.optional === true
+        const optional = (action.count !== "all" && n >= 2) || action.upTo === true || action.optional === true
         if (cands.length >= 2 || optional) {
             // 選ばずに終えたとき、後段の cond.last が revealOpen の記録（オープンした全枚数）を「動かしたカード」と読まないように、動かした分だけにする
             recordMoved(state, action.done ?? [])
@@ -1345,7 +1346,7 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
                 cardIndices: cands,
                 optional,
                 ...(optional && n < 2 && !action.upTo ? skipLabelOf(action) : {}),
-                action,
+                action: n !== action.count ? ({ ...action, count: n } as MoveCards) : action,
                 selfInstanceId: self ? self.instanceId : null,
             })
             return
@@ -1658,7 +1659,7 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
         return
     }
     // 手札へ戻す禁止は、トラッシュ・デッキ・手元から手札へのとき（配置／召喚には掛からない）
-    const denial = (action.from === "trash" || action.from === "deck" || action.from === "tegamoto") && action.dest === "hand" && action.alsoFrom === undefined ? handGainDenial(state, { pid: owner, from: action.from, cause: "effect", srcColors: ctx.srcColors }) : null
+    const denial = (action.from === "trash" || action.from === "deck" || action.from === "tegamoto") && action.dest === "hand" && action.alsoFrom === undefined ? handGainDenial(state, { pid: owner, from: action.from, cause: "effect", srcColors: ctx.srcColors, srcType: ctx.srcType }) : null
     if (denial) {
         log(state, `${sourceName}：${denial}ため発動しなかった。`)
         return
@@ -1782,10 +1783,9 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
         moveOneAtATime(ctx, action, all)
         return
     }
-
     // all：候補すべて。選び終わるまでゾーンは変わらないので毎回同じ値になる
     const allCount = action.pick?.distinctNames === true ? new Set(choosable([]).map((j) => getCard(zone[j]!).name)).size : choosable([]).length
-    const count = action.count === "all" ? allCount : (action.count ?? 1)
+    const count = Math.min(action.count === "all" ? allCount : (action.count ?? 1), (action.dest === "hand" && effectiveFrom(action) === "deck" ? handGainCapRemaining(state, { pid: zonePid, from: "deck", cause: "effect", srcType: ctx.srcType }) : undefined) ?? Infinity)
     const finish = (inOrder: number[]): void => {
         const order = !isSummonMove(action) && action.exact && inOrder.length < count ? [] : inOrder
         if (order.length === 0) {
@@ -1851,13 +1851,13 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
             return
         }
         const fromZone = effectiveFrom(action)
-        if (handGainDenial(state, { pid: zonePid, from: fromZone === "deck" ? "deck" : fromZone === "trash" ? "trash" : fromZone === "tegamoto" ? "tegamoto" : "other", cause: "effect", srcColors: ctx.srcColors })) {
+        if (handGainDenial(state, { pid: zonePid, from: fromZone === "deck" ? "deck" : fromZone === "trash" ? "trash" : fromZone === "tegamoto" ? "tegamoto" : "other", cause: "effect", srcColors: ctx.srcColors, srcType: ctx.srcType })) {
             zone.push(...movedIds)
             recordMoved(state, [])
             log(state, `${player.name}：効果によって手札が増やせないため、${names}は元の場所に残った。`)
             return
         }
-        player.hand.push(...movedIds)
+        pushHandAndRecord(state, zonePid, movedIds)
         log(state, `${player.name}は${names}を${zoneLabel(fromZone)}から手札に戻した。`)
         notifyHandGained(state, zonePid, movedIds.length)
     }
