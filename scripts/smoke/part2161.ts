@@ -12,6 +12,7 @@ import {
     runTurnStart,
 } from "./helpers"
 import type { GameState, PlayerId } from "./helpers"
+import type { EffectAction } from "../../server/src/type"
 import { countSymbols } from "../../shared/rules/symbols"
 
 const BERIOX = "BS49-024" // 魔界騎士ベリオクス（紫・コスト8・煌臨：紫＆コスト6以上）
@@ -238,6 +239,36 @@ console.log("=== 2-2. BS49-055-e1: 任意を断ったとき・対象外マジッ
     assert(handleAction(s2, "p1", { type: "attack", instanceId: lily2.instanceId }) === null, "対象外のみでアタック")
     assert(s2.players.p1.deck.length === beforeDeck2, "対象外マジックのみのときは使用もドローも起きない")
     assert(s2.players.p1.hand.length === 2, "手札のマジックは減らない")
+}
+
+console.log("=== 2-2b. 余分のコスト（螺旋の塔）を断ってマジックを使わなければドローしない。払って使えばドローする ===")
+for (const pay of [false, true]) {
+    const s = game(`lily-tower-${pay}`, true)
+    const lily = putSpirit(s, "p1", TIGERLILY, 3)
+    const vsp = putSpirit(s, "p2", DESFERMION, 1)
+    s.players.p2.field.nexuses.push(createInstance("BS02-086", s.turn, 0))
+    s.players.p1.hand = [YELLOW_M3]
+    s.phase = "attack"
+    s.turnPlayer = "p2" // 螺旋の塔は持ち主のアタックステップだけ働くので、効果を直接解決して場面を作る
+    refreshLevelAsOverrides(s)
+    const deckBefore = s.players.p1.deck.length
+    const e1 = getCard(TIGERLILY).effects[0]!
+    resolveAction(s, "p1", lily, (e1 as { action: EffectAction }).action)
+    let asked = false
+    for (let i = 0; i < 8 && s.pendingChoice; i++) {
+        const pc = s.pendingChoice
+        let err: string | null
+        if (pc.effectCostPay) {
+            asked = true
+            err = handleAction(s, "p1", pay ? { type: "resolveChoice", option: "支払う" } : { type: "resolveChoice" })
+        } else if (pc.kind === "target") err = handleAction(s, pc.pid, { type: "resolveChoice", instanceId: vsp.instanceId })
+        else if (pc.cardIndices?.length) err = handleAction(s, pc.pid, { type: "resolveChoice", cardIndex: pc.cardIndices[0]! })
+        else err = handleAction(s, pc.pid, { type: "resolveChoice", option: pc.options![0]! })
+        assert(err === null, `選択を進める（${pc.prompt}：${err}）`)
+    }
+    assert(asked && s.pendingChoice === null, "余分の支払いを聞かれ、選択待ちが残らない")
+    assert(s.players.p1.trashCards.includes(YELLOW_M3) === pay, pay ? "払って使った" : "使わず手札に残った")
+    assert(s.players.p1.deck.length === deckBefore - (pay ? 1 : 0), pay ? "使ったので1枚ドロー" : "使わなかったのでドローしない")
 }
 
 console.log("=== 2-3. BS49-055-e2: Lv1-2やアタックしていないときは-5000が乗らない ===")

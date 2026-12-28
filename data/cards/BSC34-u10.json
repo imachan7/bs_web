@@ -1,0 +1,217 @@
+[
+  {
+    "cardId": "BSC34-X05",
+    "name": "神華龍皇ジークフリード・アプロダイティ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 6,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "god"
+    ],
+    "family": [
+      "天渡",
+      "古竜",
+      "楽族"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 11000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：黄＆コスト3以上》『自分のターン』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nこのカードは、自分のリザーブのコア1個以上を自分のフィールドのマジックカード1枚に置くことで、そのカードに《煌臨》する。\nLv1･Lv2･Lv3『このスピリットのアタック時』\n自分の手札かこのスピリットの煌臨元カードの系統：「楽族」を持つマジックカード1枚のメイン/フラッシュ効果1つをコストを支払わずただちに使用できる。\nその効果発揮後、自分のフィールドにマジックカードが3枚以上あるとき、相手のライフのコア1個を相手のリザーブに置く。",
+    "effects": [
+      {
+        "id": "BSC34-X05-e1",
+        "kind": "kourin",
+        "from": [
+          "hand"
+        ],
+        "kourinKind": "normal",
+        "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "color": "yellow",
+          "cost": {
+            "min": 3
+          }
+        },
+        "window": {
+          "phase": "any",
+          "turn": "own",
+          "timing": "flash"
+        }
+      },
+      {
+        "id": "BSC34-X05-e2",
+        "kind": "kourinOntoGrant",
+        "levels": null,
+        "grant": {
+          "onto": "fieldMagic",
+          "requireReserveCore": true
+        }
+      },
+      {
+        "id": "BSC34-X05-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "magicFreeUseFromHandOrTegamoto",
+              "handOnly": true,
+              "alsoKourinOrigins": true,
+              "chooseTiming": "mainOrFlash",
+              "familyFilter": "楽族"
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastMoved",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "if",
+                "cond": {
+                  "count": {
+                    "ownFieldMagics": {}
+                  },
+                  "atLeast": 3
+                },
+                "then": {
+                  "type": "removeCores",
+                  "side": "opponent",
+                  "from": [
+                    "life"
+                  ],
+                  "to": "reserve",
+                  "count": 1
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC35-007",
+    "name": "［スターフェスの四魔女］フラム・サンドリア",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "星麗",
+      "詩姫",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【チーム：トワイライトゴシック】\nLv1･Lv2･Lv3『このスピリットの召喚時』\n相手の手札が5枚以上のとき、自分は、相手の手札1枚を内容を見ないでデッキの上に戻す。\nLv2･Lv3【ソロパート】\nこのスピリットに[ソウルコア]が置かれている間、自分の「フラム・サンドリア」すべては、相手の効果で破壊されない。",
+    "team": [
+      "トワイライトゴシック"
+    ],
+    "effects": [
+      {
+        "id": "BSC35-007-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "condition": {
+          "opponentHandAtLeast": 5
+        },
+        "action": {
+          "type": "moveCards",
+          "from": "hand",
+          "side": "opponent",
+          "dest": "deckTop",
+          "count": 1,
+          "random": true
+        }
+      },
+      {
+        "id": "BSC35-007-e2",
+        "kind": "immunityGrant",
+        "keyword": "soloPart",
+        "levels": [
+          2,
+          3
+        ],
+        "target": "ownAll",
+        "nameIncludes": [
+          "フラム・サンドリア"
+        ],
+        "against": "destroy",
+        "by": "opponent",
+        "condition": {
+          "selfHasSoulCore": true
+        }
+      }
+    ]
+  }
+]

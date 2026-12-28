@@ -3,7 +3,7 @@
 import type { CardData, Color, EffectAction, PaySource, PlayerId } from "../../server/src/type"
 import type { Board } from "../board"
 import { card } from "../cardDb"
-import { hasMagicBanAll, hasMagicColorBan, hasMagicCostLock, hasMagicRestriction, magicFreeUseSurcharge, oncePerTurnMagicLimitReached, ownFieldSymbolColors } from "../cost"
+import { hasMagicBanAll, hasMagicColorBan, hasMagicCostLock, hasMagicRestriction, magicFreeUseSurcharge, oncePerTurnMagicLimitReached, ownFieldSymbolColors, zoneCardCostAs } from "../cost"
 import { magicConditionFailure } from "../magicCondition"
 import { handCardBanned, magicUseBanKind, tegamotoCardsBanned, timedMagicLocked } from "./constraints"
 import { summonPayPlan } from "./coreGate"
@@ -134,7 +134,8 @@ export function magicFreeUseCandidates(
             canPayMagicFreeUseSurcharge(board, owner, cardData) &&
             (action.colorFilter === undefined || cardData.colors.includes(action.colorFilter)) &&
             (action.familyFilter === undefined || cardHasFamily(board, owner, cardData, action.familyFilter)) &&
-            (action.typeTag === undefined || (cardData.typeTags ?? []).includes(action.typeTag))
+            (action.typeTag === undefined || (cardData.typeTags ?? []).includes(action.typeTag)) &&
+            (action.maxCost === undefined || (zoneCardCostAs(board, owner, cardData, fromHand ? "hand" : "tegamoto") ?? cardData.cost) <= action.maxCost)
         )
     }
     const hand = (player.hand ?? [])
