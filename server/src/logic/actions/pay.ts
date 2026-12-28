@@ -562,8 +562,10 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
                 const burstCardId = state.players[opp].burst
                 return burstCardId !== null && !burstCardIgnoresEffects(state, opp, burstCardId, owner)
             }
-            // count:"any"（F15）は1体以上戻せれば成立（上限は anyCapacity が後半と合わせて決める）
-            return returnToDeckTopCandidateCountForPay(state, owner, self?.instanceId, action, srcColors, srcType) >= (typeof action.count === "number" ? action.count : 1)
+            // count:"any"（F15）は1体以上戻せれば成立（上限は anyCapacity が後半と合わせて決める）。
+            // countCounter は数えた体数どおり戻せること（画面側 payResolve と同じ。0体なら発揮できない。BS48-XX02）
+            const need = "countCounter" in action && typeof action.countCounter === "object" && action.countCounter !== null && "ownSpirits" in action.countCounter ? countedAmount(state, owner, self, typeof action.count === "number" ? action.count : 1, action.countCounter, srcType, action.to === "deckBottom" ? action.countMax : undefined) : (typeof action.count === "number" ? action.count : 1)
+            return need >= 1 && returnToDeckTopCandidateCountForPay(state, owner, self?.instanceId, action, srcColors, srcType) >= need
         }
         if (action.costBudget !== undefined) return true
         // 戻らないスピリットは戻すコストの候補から外す（cantBounce）。この表はマジックの対象の有無にも使うので、相手を戻す形には掛けない
@@ -984,7 +986,7 @@ function costReasonOf(action: EffectAction): string {
 
 // 旧 type ごとの理由の文言を、どこから・どこへで引き継ぐ
 function moveCardsUnpayableReason(a: Extract<EffectAction, { type: "moveCards" }>): string {
-    const zone = a.from === "hand" ? "手札" : a.from === "trash" ? "トラッシュ" : a.from === "deck" ? "デッキ" : "オープンしたカード"
+    const zone = a.from === "hand" ? "手札" : a.from === "trash" ? "トラッシュ" : a.from === "deck" ? "デッキ" : a.from === "tegamoto" || a.from === "tegamotoFaceDown" ? "手元" : "オープンしたカード"
     if (a.dest === "trash") return `${zone}に破棄できるカードがない`
     if (a.dest === "summon") return `${zone}に召喚できるカードがない`
     if (a.dest === "hand") return `${zone}に回収できるカードがない`
