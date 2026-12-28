@@ -173,7 +173,10 @@ export type HandUseDenialOp =
 export function handUseDenialKey(zone: "hand" | "tegamoto" | "tegamotoFaceDown" | "trash", index: number, op: HandUseDenialOp): string {
     if (op.kind === "magic") return `${zone}:${index}:magic:${op.timing}`
     if (op.kind === "handAbility") return `${zone}:${index}:handAbility:${op.effectId}`
-    const modePart = op.mode.kind === "flashSummon" ? `flashSummon:${op.mode.effectId}` : op.mode.kind
+    const modePart =
+        op.mode.kind === "flashSummon"
+            ? `flashSummon:${op.mode.effectId}${op.mode.grandwalkerPaySourceId !== undefined ? `:gw:${op.mode.grandwalkerPaySourceId}` : ""}`
+            : op.mode.kind
     return `${zone}:${index}:summon:${modePart}${op.optionalCost !== undefined ? `:opt:${op.optionalCost}` : ""}${op.payAllCost !== undefined ? `:all:${op.payAllCost}` : ""}`
 }
 
@@ -249,6 +252,7 @@ function buildSummonOption(
     const reserveOnlyLabel = modeDef !== undefined && modeDef.payment === "reserveOnly" && !board.isFlashTiming ? modeDef.label : undefined
     const isSoulSoku = mode.kind === "soulSoku"
     const isSoulCoreToTrash = mode.kind === "soulCoreToTrash"
+    const isFlashGwPay = mode.kind === "flashSummon" && mode.grandwalkerPaySourceId !== undefined
     const soulSokuSurcharge = isSoulSoku || isSoulCoreToTrash ? summonSurcharge(board, pid, m, false, [], undefined) : 0
     const shinsokuAliasIds = isSoulSoku ? sokuPayableInstanceIds(board, pid, "shinsokuName") : null
     const soulOnAlias = isSoulSoku && player.soulCore?.zone === "instance" && shinsokuAliasIds!.has(player.soulCore.instanceId)
@@ -261,20 +265,20 @@ function buildSummonOption(
     const soulCoreToTrashReady = isSoulCoreToTrash && (soulInReserve || player.soulCore?.zone === "instance")
     const flashSummonable = mode.kind !== "normal" && mode.kind !== "soulCoreToTrash"
 
-    const cost = payAllCost ?? (isSoulSoku || isSoulCoreToTrash ? 1 + soulSokuSurcharge : effectiveCost(board, pid, m, false, [], false, true, false, costOrigin, optionalCost))
+    const cost = payAllCost ?? (isSoulSoku || isSoulCoreToTrash ? 1 + soulSokuSurcharge : isFlashGwPay ? summonSurcharge(board, pid, m, false, [], undefined) : effectiveCost(board, pid, m, false, [], false, true, false, costOrigin, optionalCost))
     const minLvCores = minLevelCores(m)
     const need = cost + minLvCores
-    const millSpec = !isFaceDown && payAllCost === undefined && reserveOnlyLabel === undefined && !isSoulCoreToTrash && (m.type === "spirit" || m.type === "brave" || m.type === "ultimate") ? selfMillDeckSpec(board, pid, m, false, zone) : null
+    const millSpec = !isFaceDown && payAllCost === undefined && reserveOnlyLabel === undefined && !isSoulCoreToTrash && !isFlashGwPay && (m.type === "spirit" || m.type === "brave" || m.type === "ultimate") ? selfMillDeckSpec(board, pid, m, false, zone) : null
     const maxMill = millSpec ? Math.min(millSpec.maxCount, deckCountOf(player)) : 0
-    const hasPrelude = !isFaceDown && payAllCost === undefined && !isSoulSoku && !isSoulCoreToTrash && (m.type === "spirit" || m.type === "brave" || m.type === "ultimate") && summonPreludeSpecs(board, pid, cardId).length > 0
+    const hasPrelude = !isFaceDown && payAllCost === undefined && !isSoulSoku && !isSoulCoreToTrash && !isFlashGwPay && (m.type === "spirit" || m.type === "brave" || m.type === "ultimate") && summonPreludeSpecs(board, pid, cardId).length > 0
     const minCostWithMill = hasPrelude
         ? minCostWithSummonPrelude(board, pid, cardId, { fromHand: true, ...(costOrigin !== undefined ? { origin: costOrigin } : {}), ...(optionalCost !== undefined ? { costOverride: optionalCost } : {}), ...(maxMill > 0 ? { millDeckCount: maxMill } : {}) })
         : maxMill > 0
           ? effectiveCost(board, pid, m, false, [], false, true, false, costOrigin, optionalCost, false, false, maxMill)
           : cost
-    const soulReserveDiscount = !isSoulSoku && !isSoulCoreToTrash && soulInReserve ? summonSoulCoreDiscount(board, pid, m, minCostWithMill, true) : 0
+    const soulReserveDiscount = !isSoulSoku && !isSoulCoreToTrash && !isFlashGwPay && soulInReserve ? summonSoulCoreDiscount(board, pid, m, minCostWithMill, true) : 0
     const soulAnyDiscount =
-        !isSoulSoku && !isSoulCoreToTrash && (soulInReserve || player.soulCore?.zone === "instance")
+        !isSoulSoku && !isSoulCoreToTrash && !isFlashGwPay && (soulInReserve || player.soulCore?.zone === "instance")
             ? summonSoulCoreDiscount(board, pid, m, minCostWithMill, true)
             : 0
     const minNeedWithMill = minCostWithMill + minLvCores
@@ -293,21 +297,21 @@ function buildSummonOption(
         timingDenial ??
         serverDenial
 
-    const oppPayMax = payAllCost === undefined && reserveOnlyLabel === undefined && !isSoulSoku && !isSoulCoreToTrash ? Math.min(minCostWithMill, oppReservePayAllowance(board, pid, m)) : 0
+    const oppPayMax = payAllCost === undefined && reserveOnlyLabel === undefined && !isSoulSoku && !isSoulCoreToTrash && !isFlashGwPay ? Math.min(minCostWithMill, oppReservePayAllowance(board, pid, m)) : 0
     const handDiscardMax =
-        payAllCost === undefined && reserveOnlyLabel === undefined && !isSoulSoku && !isSoulCoreToTrash && m.type === "spirit" && canPaySummonCostByHandDiscard(board, pid)
+        payAllCost === undefined && reserveOnlyLabel === undefined && !isSoulSoku && !isSoulCoreToTrash && !isFlashGwPay && m.type === "spirit" && canPaySummonCostByHandDiscard(board, pid)
             ? Math.min(minCostWithMill, Math.max(0, handSizeOf(player) - (isHand ? 1 : 0)))
             : 0
     const nexusMillMax =
-        reserveOnlyLabel === undefined && !isSoulSoku && !isSoulCoreToTrash && m.type === "nexus" && canPayNexusCostByMill(board, pid) && deckCountOf(player) >= minCostWithMill
+        reserveOnlyLabel === undefined && !isSoulSoku && !isSoulCoreToTrash && !isFlashGwPay && m.type === "nexus" && canPayNexusCostByMill(board, pid) && deckCountOf(player) >= minCostWithMill
             ? minCostWithMill
             : 0
     const nexusReserveOneCoreMax =
-        reserveOnlyLabel === undefined && !isSoulSoku && !isSoulCoreToTrash && m.type === "nexus" && canPayNexusCostByReserveOneCore(board, pid) && reserve >= 1
+        reserveOnlyLabel === undefined && !isSoulSoku && !isSoulCoreToTrash && !isFlashGwPay && m.type === "nexus" && canPayNexusCostByReserveOneCore(board, pid) && reserve >= 1
             ? Math.max(0, minCostWithMill - 1)
             : 0
     const assistMax =
-        payAllCost === undefined && reserveOnlyLabel === undefined && !isSoulSoku && !isSoulCoreToTrash
+        payAllCost === undefined && reserveOnlyLabel === undefined && !isSoulSoku && !isSoulCoreToTrash && !isFlashGwPay
             ? Math.min(minCostWithMill, payAssistCandidates(board, pid, { cardId, flash: mode.kind === "soku" }).reduce((s, c) => s + c.discount, 0))
             : 0
     const altCostReduction = Math.min(minCostWithMill, oppPayMax + handDiscardMax + Math.max(nexusMillMax, nexusReserveOneCoreMax) + assistMax)

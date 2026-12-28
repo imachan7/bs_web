@@ -77,9 +77,10 @@ export function payingStageNeeds(view: GameView, paying: PayingState): { cost: n
     const fromHand = paying.fromTrash !== true && !(isMagicUse && (paying.fromTegamoto === true || paying.fromTegamotoFaceDown === true))
     const isSoulSoku = !isMagicUse && !fromTrash && paying.fromTegamotoFaceDown !== true && paying.forChoiceCardIndex === undefined && isSoulSokuSummon(view, view.you, cardId)
     const isSoulCoreToTrash = !isMagicUse && !fromTrash && paying.fromTegamotoFaceDown !== true && paying.forChoiceCardIndex === undefined && paying.mode?.kind === "soulCoreToTrash"
-    const millDeckCount = !isMagicUse && !fromTrash && paying.fromTegamotoFaceDown !== true && !isSoulSoku && !isSoulCoreToTrash && paying.forChoiceCardIndex === undefined ? (paying.millDeckCount ?? 0) : 0
+    const isFlashGwPay = !isMagicUse && !fromTrash && paying.fromTegamotoFaceDown !== true && paying.forChoiceCardIndex === undefined && paying.mode?.kind === "flashSummon" && paying.mode.grandwalkerPaySourceId !== undefined
+    const millDeckCount = !isMagicUse && !fromTrash && paying.fromTegamotoFaceDown !== true && !isSoulSoku && !isSoulCoreToTrash && !isFlashGwPay && paying.forChoiceCardIndex === undefined ? (paying.millDeckCount ?? 0) : 0
     const costOrigin = fromTrash ? "trash" : paying.fromTegamotoFaceDown === true ? "tegamotoFaceDown" : paying.fromTegamoto === true ? "tegamoto" : undefined
-    const canPrelude = !isMagicUse && !fromTrash && paying.fromTegamotoFaceDown !== true && !isSoulSoku && !isSoulCoreToTrash && paying.forChoiceCardIndex === undefined && !paying.altSummonNexusInstanceIds && paying.substituteInstanceId === undefined && payOff === undefined
+    const canPrelude = !isMagicUse && !fromTrash && paying.fromTegamotoFaceDown !== true && !isSoulSoku && !isSoulCoreToTrash && !isFlashGwPay && paying.forChoiceCardIndex === undefined && !paying.altSummonNexusInstanceIds && paying.substituteInstanceId === undefined && payOff === undefined
     const isFreeFlashTrash =
         fromTrash &&
         view.isFlashTiming &&
@@ -90,7 +91,9 @@ export function payingStageNeeds(view: GameView, paying: PayingState): { cost: n
           ? 0
           : isSoulSoku || isSoulCoreToTrash
             ? 1 + summonSurcharge(view, view.you, card, false, [], undefined)
-            : payOff !== undefined
+            : isFlashGwPay
+              ? summonSurcharge(view, view.you, card, false, [], undefined)
+              : payOff !== undefined
               ? summonCostWithPayOff(view, view.you, cardId, payOff, exSymbols)
               : canPrelude
                 ? summonCostWithPrelude(view, view.you, cardId, paying.preludeTargets, {
@@ -114,7 +117,7 @@ export function payingStageNeeds(view: GameView, paying: PayingState): { cost: n
     const shinsokuDiscount = payingShinsokuAssistDiscount(view, paying)
     const baseCost = Math.max(0, cost - Math.min(alt.used, cost) - shinsokuDiscount)
     const soulForCost = paying.useSoulCore === true || (paying.soulPayInstanceId !== undefined && paying.soulPayMode !== "maintain")
-    const soulDiscount = !isMagicUse && !isSoulSoku && !isSoulCoreToTrash ? summonSoulCoreDiscount(view, view.you, card, baseCost, soulForCost) : 0
+    const soulDiscount = !isMagicUse && !isSoulSoku && !isSoulCoreToTrash && !isFlashGwPay ? summonSoulCoreDiscount(view, view.you, card, baseCost, soulForCost) : 0
     return { cost: baseCost - soulDiscount, place: maintain }
 }
 

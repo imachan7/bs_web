@@ -313,7 +313,10 @@
         ],
         "constraint": {
           "type": "grandwalkerCoreFloorByOpponent",
-          "name": "創界神ホルス",
+          "pick": {
+            "side": "own",
+            "name": "創界神ホルス"
+          },
           "floor": 4
         }
       }
@@ -1073,7 +1076,10 @@
         ],
         "constraint": {
           "type": "grandwalkerCoreFloorByOpponent",
-          "name": "創界神イシス",
+          "pick": {
+            "side": "own",
+            "name": "創界神イシス"
+          },
           "floor": 5
         }
       }
