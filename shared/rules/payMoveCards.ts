@@ -53,6 +53,9 @@ export function moveCardCandidatesShared(
     const zonePid = action.side === "opponent" ? opponentOf(owner) : owner
     const player = board.players[zonePid]
     const from = effectiveFrom(action)
+    if (action.dest === "hand" && (from === "tegamoto" || from === "tegamotoFaceDown")) {
+        if (handGainDenial(board, { pid: zonePid, from: "tegamoto", cause: "effect", actorPid: owner }, ctx?.effectSource) !== null) return []
+    }
     const zone = zoneCardsOf(player, from, selfCardId)
     const { name, nameIncludes, ...pickRest } = action.pick ?? {}
     const nameNeedles = nameIncludes === undefined ? undefined : Array.isArray(nameIncludes) ? nameIncludes : [nameIncludes]
@@ -142,20 +145,20 @@ export function moveCardsPayableShared(
     if (action.from === "hand" && action.dest === "trash" && action.alsoFrom === undefined && !canDiscardHand(board, action.side === "opponent" ? opponentOf(owner) : owner)) return false
     const gwPay = grandwalkerPaySources(board, owner, action.pay)
     if (gwPay !== null && gwPay.length === 0) return false
+    const zonePid = action.side === "opponent" ? opponentOf(owner) : owner
     if (
         (action.from === "trash" || action.from === "deck" || action.from === "tegamoto" || action.from === "fieldMagic") &&
         action.dest === "hand" &&
         action.alsoFrom === undefined
     ) {
-        if (handGainDenial(board, { pid: owner, from: action.from, cause: "effect", srcColors, srcType }, ctx?.effectSource)) {
+        if (handGainDenial(board, { pid: zonePid, from: action.from, cause: "effect", actorPid: owner, srcColors, srcType }, ctx?.effectSource)) {
             return false
         }
-        const cap = handGainCapFor(board, { pid: owner, from: action.from, cause: "effect", srcType }, ctx?.effectSource)
+        const cap = handGainCapFor(board, { pid: zonePid, from: action.from, cause: "effect", srcType }, ctx?.effectSource)
         if (cap !== undefined && typeof action.count === "number" && !action.upTo && cap < action.count) {
             return false
         }
     }
-    const zonePid = action.side === "opponent" ? opponentOf(owner) : owner
     if (action.from === "deck" && (action.dest === "excluded" || action.dest === "tegamotoFaceDown")) {
         const need = typeof action.count === "number" ? action.count : 1
         return need >= 1 && deckCountOf(board.players[zonePid]) >= need

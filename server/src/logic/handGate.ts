@@ -33,7 +33,7 @@ export function recordEffectHandGain(state: GameState, pid: PlayerId, count: num
 // 手札にカードを加えてよいか。止めるなら理由、よいなら null。
 export function handGainDenial(
     state: GameState,
-    q: { pid: PlayerId; from: HandGainFrom; cause: "effect" | "rule"; srcColors?: Color[] | undefined; srcType?: CardType | undefined },
+    q: { pid: PlayerId; from: HandGainFrom; cause: "effect" | "rule"; actorPid?: PlayerId | undefined; srcColors?: Color[] | undefined; srcType?: CardType | undefined },
 ): string | null {
     const base = sharedHandGainDenial(state, q, state.currentEffectSource)
     if (base !== null) return base
@@ -46,14 +46,20 @@ export function handGainDenial(
 export function moveCardsHandGainBlocked(
     state: GameState,
     owner: PlayerId,
-    action: { from: string; dest?: string; alsoFrom?: string | readonly string[]; upTo?: true; count?: number | "all" },
+    action: { from: string; side?: "own" | "opponent"; dest?: string; alsoFrom?: string | readonly string[]; upTo?: true; count?: number | "all" },
     srcColors?: Color[],
     srcType?: CardType,
 ): boolean {
-    if ((action.from !== "trash" && action.from !== "deck" && action.from !== "tegamoto" && action.from !== "fieldMagic") || action.dest !== "hand" || action.alsoFrom !== undefined) return false
-    if (handGainDenial(state, { pid: owner, from: action.from, cause: "effect", srcColors, srcType })) return true
-    if (action.from === "deck") {
-        const cap = handGainCapRemaining(state, { pid: owner, from: "deck", cause: "effect", srcType })
+    if (
+        (action.from !== "trash" && action.from !== "deck" && action.from !== "tegamoto" && action.from !== "tegamotoFaceDown" && action.from !== "fieldMagic") ||
+        action.dest !== "hand" ||
+        action.alsoFrom !== undefined
+    ) return false
+    const zonePid: PlayerId = action.side === "opponent" ? (owner === "p1" ? "p2" : "p1") : owner
+    const from: HandGainFrom = action.from === "tegamotoFaceDown" ? "tegamoto" : action.from
+    if (handGainDenial(state, { pid: zonePid, from, cause: "effect", actorPid: owner, srcColors, srcType })) return true
+    if (from === "deck") {
+        const cap = handGainCapRemaining(state, { pid: zonePid, from: "deck", cause: "effect", srcType })
         if (cap !== undefined && !action.upTo && typeof action.count === "number" && action.count > cap) return true
     }
     return false
