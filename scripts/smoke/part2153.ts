@@ -29,6 +29,7 @@ import {
     viewFor,
 } from "./helpers"
 import type { GameState, PlayerId } from "./helpers"
+import { activatableAbilities } from "../../shared/rules/activation"
 
 const VANILLA = "BS01-002" // ロクケラトプス（赤・コスト1・BP1000・地竜・シンボル赤1）
 const NEXUS = "BS01-098" // 燃えさかる戦場（赤・ネクサス）
@@ -433,9 +434,14 @@ console.log("=== CB09-022-e3 Lv2フラッシュ: 手札/トラッシュの疾風
     const attacker = put(s, "p1", VANILLA, 1)
     s.players.p1.hand = [VANILLA]
     u01OwnFlash(s, attacker)
-    // 注: 疾風が無くても起動自体は通り、何も起きない（要確認として報告済み）
-    handleAction(s, "p1", { type: "activateAbility", instanceId: me.instanceId, effectId: "CB09-022-e3" })
+    // 入れ替え先が無ければ起動できず、「ターンに1回」も消費しない。画面のボタンも出ない
+    assert(activatableAbilities(s, "p1", me).every((a) => a.effectId !== "CB09-022-e3"), "疾風が無ければ起動ボタンが出ない")
+    assert(handleAction(s, "p1", { type: "activateAbility", instanceId: me.instanceId, effectId: "CB09-022-e3" }) !== null, "疾風が無ければ起動できない")
     assert(me.cardId === U01_022 && s.players.p1.hand.includes(VANILLA), "疾風が無ければ入れ替わらない")
+    s.players.p1.hand = [U01_023]
+    assert(activatableAbilities(s, "p1", me).some((a) => a.effectId === "CB09-022-e3"), "疾風があれば起動ボタンが出る")
+    assert(handleAction(s, "p1", { type: "activateAbility", instanceId: me.instanceId, effectId: "CB09-022-e3" }) === null, "起動できなかったあとでも、疾風が来れば同じターンに起動できる")
+    assert(me.cardId === U01_023, "疾風と入れ替わった")
     const s2 = game("u01-022-e3-lv1")
     const me2 = put(s2, "p1", U01_022, 1) // Lv1
     const attacker2 = put(s2, "p1", VANILLA, 1)
@@ -502,6 +508,19 @@ console.log("=== CB09-023-e3 Lv2フラッシュ: 手札の剛烈と回復状態�
     s.players.p1.hand = [U01_022]
     u01OwnFlash(s, attacker)
     assert(handleAction(s, "p1", { type: "activateAbility", instanceId: me.instanceId, effectId: "CB09-023-e3" }) !== null, "Lv1では起動不可")
+}
+{
+    // 剛烈が手札/トラッシュに無い: 起動できず、「ターンに1回」も消費しない
+    const s = game("u01-023-e3-none")
+    const me = put(s, "p1", U01_023, 2) // Lv2
+    const attacker = put(s, "p1", VANILLA, 1)
+    s.players.p1.hand = [VANILLA]
+    u01OwnFlash(s, attacker)
+    assert(handleAction(s, "p1", { type: "activateAbility", instanceId: me.instanceId, effectId: "CB09-023-e3" }) !== null, "剛烈が無ければ起動できない")
+    assert(me.cardId === U01_023, "剛烈が無ければ入れ替わらない")
+    s.players.p1.trashCards = [U01_022]
+    assert(handleAction(s, "p1", { type: "activateAbility", instanceId: me.instanceId, effectId: "CB09-023-e3" }) === null, "起動できなかったあとでも、剛烈が来れば同じターンに起動できる")
+    assert(me.cardId === U01_022, "トラッシュの剛烈と入れ替わった")
 }
 
 // =============================================================================
@@ -588,6 +607,20 @@ console.log("=== CB09-026-e2 Lv2アタック時: バトル終了時に1ドロー
     passFlash(s)
     takeLifeAndResolve(s, "p2")
     assert(s.players.p1.hand.length === 0 && me.isRested, "Lv1ではドローも回復もしない")
+}
+{
+    // 「ターンに1回」は回復だけに掛かる: 2回アタックでドロー2枚・回復1回
+    const s = game("u01-026-e2-twice")
+    const me = put(s, "p1", U01_026, 3) // Lv2
+    assert(attack(s, "p1", me) === null, "1回目のアタック")
+    passFlash(s)
+    takeLifeAndResolve(s, "p2")
+    assert(s.players.p1.hand.length === 1 && !me.isRested, "1回目: 1ドロー＋回復")
+    assert(attack(s, "p1", me) === null, "2回目のアタック")
+    passFlash(s)
+    takeLifeAndResolve(s, "p2")
+    assert(s.players.p1.hand.length === 2, "2回目もドローする（合計2枚）")
+    assert(me.isRested, "2回目は回復しない（回復はターンに1回）")
 }
 
 // =============================================================================
@@ -1847,8 +1880,40 @@ console.log("=== CB09-065-e3 合体中アタック時: トラッシュの仮面�
     assert(s.players.p2.field.spirits.includes(big), "BP7000超は残る")
     assert(!s.players.p1.trashCards.includes(U03_ORANGE) && !s.players.p1.trashCards.includes(U03_TATOBA), "仮面スピリット2枚がトラッシュから戻された")
     assert(s.players.p1.trashCards.includes(VANILLA), "仮面でないカードはトラッシュに残る")
-    // 注意: moveCards from:"trash" dest:"deckTopOrBottom" は現状デッキに戻らず手札に入る（要修正）。
-    // 直ったら「デッキの上か下にある」確認をここに戻す
+    assert(!s.players.p1.hand.includes(U03_ORANGE) && !s.players.p1.hand.includes(U03_TATOBA), "戻した2枚は手札に入らない")
+    assert([s.players.p1.deck[0], s.players.p1.deck[1]].sort().join() === [U03_ORANGE, U03_TATOBA].sort().join(), "非対話ではデッキの上に戻る")
+}
+{
+    // 対話: 下に戻す側を選び、2枚の順番も選べる。手札には入らない
+    const s = game("u03-065-e3-interactive", true)
+    const host = put(s, "p1", U03_GRIDON, 1)
+    u03Attach(s, "p1", host, U03_065)
+    s.players.p1.trashCards = [U03_ORANGE, U03_TATOBA, VANILLA]
+    const opp = put(s, "p2", VANILLA, 1) // BP1000
+    assert(attack(s, "p1", host) === null, "アタック宣言")
+    // 発動確認 → 上下の選択 → 戻す2枚を順に選ぶ（タトバ→オレンジの順でデッキの下へ）
+    let guard = 0
+    while (s.pendingChoice && guard++ < 10) {
+        const pc = s.pendingChoice
+        if (pc.kind === "option" && pc.options?.some((o) => o.includes("デッキの下に戻して"))) {
+            assert(handleAction(s, "p1", { type: "resolveChoice", option: pc.options.find((o) => o.includes("デッキの下に戻して"))! }) === null, "デッキの下に戻す側を選ぶ")
+        } else if (pc.kind === "card") {
+            const want = s.players.p1.trashCards.includes(U03_TATOBA) && pc.prompt.includes("1/2") ? U03_TATOBA : U03_ORANGE
+            const idx = (pc.cardIndices ?? []).find((j) => s.players.p1.trashCards[j] === want)
+            assert(idx !== undefined, `${want}が戻す候補にある（${pc.prompt}）`)
+            assert(handleAction(s, "p1", { type: "resolveChoice", cardIndex: idx! }) === null, `${want}を戻す`)
+        } else if (pc.kind === "option") {
+            assert(handleAction(s, "p1", { type: "resolveChoice", option: pc.options![0]! }) === null, `確認に答える（${pc.prompt}）`)
+        } else {
+            assert(handleAction(s, pc.pid, { type: "resolveChoice" }) === null, `選択に答える（${pc.prompt}）`)
+        }
+    }
+    assert(!s.pendingChoice, "選択が解消した")
+    assert(!s.players.p2.field.spirits.includes(opp), "BP7000以下の相手スピリットが破壊された")
+    assert(!s.players.p1.hand.includes(U03_ORANGE) && !s.players.p1.hand.includes(U03_TATOBA), "戻した2枚は手札に入らない")
+    const deck = s.players.p1.deck
+    assert(deck[deck.length - 2] === U03_TATOBA && deck[deck.length - 1] === U03_ORANGE, "選んだ順番（タトバ→オレンジ）でデッキの下に戻った")
+    assert(s.players.p1.trashCards.includes(VANILLA), "仮面でないカードはトラッシュに残る")
 }
 {
     // トラッシュの仮面スピリットが1枚しか無い: 支払えず破壊しない

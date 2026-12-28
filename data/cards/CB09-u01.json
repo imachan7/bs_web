@@ -938,7 +938,6 @@
           3
         ],
         "optional": false,
-        "oncePerTurn": true,
         "action": {
           "type": "sequence",
           "actions": [
@@ -947,8 +946,12 @@
               "count": 1
             },
             {
-              "type": "refresh",
-              "target": "self"
+              "type": "if",
+              "oncePerTurn": "CB09-026-e2",
+              "then": {
+                "type": "refresh",
+                "target": "self"
+              }
             }
           ]
         }
@@ -3078,24 +3081,60 @@
         "whileCombined": true,
         "optional": true,
         "action": {
-          "type": "pay",
-          "cost": {
-            "type": "moveCards",
-            "from": "trash",
-            "dest": "deckTopOrBottom",
-            "count": 2,
-            "pick": {
-              "cardType": "spirit",
-              "family": "仮面"
+          "type": "chooseActionMode",
+          "viableOnly": true,
+          "modes": [
+            {
+              "label": "トラッシュの仮面スピリット2枚をデッキの上に戻して、BP7000以下の相手のスピリット1体を破壊する",
+              "actions": [
+                {
+                  "type": "pay",
+                  "cost": {
+                    "type": "moveCards",
+                    "from": "trash",
+                    "dest": "deckTop",
+                    "count": 2,
+                    "pick": {
+                      "cardType": "spirit",
+                      "family": "仮面"
+                    }
+                  },
+                  "then": {
+                    "type": "destroy",
+                    "count": 1,
+                    "filter": {
+                      "maxBp": 7000
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "label": "トラッシュの仮面スピリット2枚をデッキの下に戻して、BP7000以下の相手のスピリット1体を破壊する",
+              "actions": [
+                {
+                  "type": "pay",
+                  "cost": {
+                    "type": "moveCards",
+                    "from": "trash",
+                    "dest": "deckBottom",
+                    "count": 2,
+                    "pick": {
+                      "cardType": "spirit",
+                      "family": "仮面"
+                    }
+                  },
+                  "then": {
+                    "type": "destroy",
+                    "count": 1,
+                    "filter": {
+                      "maxBp": 7000
+                    }
+                  }
+                }
+              ]
             }
-          },
-          "then": {
-            "type": "destroy",
-            "count": 1,
-            "filter": {
-              "maxBp": 7000
-            }
-          }
+          ]
         }
       }
     ],
