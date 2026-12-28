@@ -2782,7 +2782,7 @@ console.log("=== CB11-014-e2a 召喚時モード選択（BP合計10000まで破�
     s.players.p1.hand = [U04_014]
     assert(summonFromHand(s, "p1", U04_014) === null, "召喚（対話）")
     assert(s.pendingChoice?.kind === "option" && s.pendingChoice.options?.length === 2, "CB11-014-e2a: モード選択が出る")
-    assert(handleAction(s, "p1", { type: "resolveChoice", option: s.pendingChoice!.options![1] }) === null, "ネクサスモードを選択")
+    assert(handleAction(s, "p1", { type: "resolveChoice", option: s.pendingChoice!.options![1]! }) === null, "ネクサスモードを選択")
     assert(s.players.p2.field.nexuses.length === 0 && s.players.p2.field.spirits.includes(opp), "CB11-014-e2a: ネクサスだけが破壊された")
 }
 {
@@ -2809,7 +2809,7 @@ console.log("=== CB11-014-e2b アタック時モード選択 ===")
     putN(s, "p2", NEXUS, 1)
     assert(attack(s, "p1", me) === null, "アタック（対話）")
     assert(s.pendingChoice?.kind === "option" && s.pendingChoice.options?.length === 2, "CB11-014-e2b: モード選択が出る")
-    assert(handleAction(s, "p1", { type: "resolveChoice", option: s.pendingChoice!.options![1] }) === null, "ネクサスモードを選択")
+    assert(handleAction(s, "p1", { type: "resolveChoice", option: s.pendingChoice!.options![1]! }) === null, "ネクサスモードを選択")
     assert(s.players.p2.field.nexuses.length === 0 && s.players.p2.field.spirits.includes(opp), "CB11-014-e2b: ネクサスだけが破壊された")
 }
 console.log("=== CB11-014-e3 Lv2自アタックステップ、究極体/アーマー体のアタックで1ドロー ===")
