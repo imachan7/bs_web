@@ -188,8 +188,10 @@ export type MoveCardsOtherAction = MoveCardsCommon & MoveCardsCount & {
         downTo?: never
     }
     | {
+        // deckTopOrBottom は from:"revealed" の「残り」専用（上の枝）。ここに書けると、デッキに戻したつもりの
+        // カードが手札に入る（CB09-065-e3。moveCards の通常経路は deckTop/deckBottom しかデッキへ送らない）
         from: "trash" | "hand" | "deck" | "fieldMagic" | "tegamoto"
-        dest: "hand" | "deckTop" | "deckBottom" | "deckTopOrBottom" | "tegamoto" | "activateBurst" | "trash" | "exMark" | "fieldMagic"
+        dest: "hand" | "deckTop" | "deckBottom" | "tegamoto" | "activateBurst" | "trash" | "exMark" | "fieldMagic"
         pay?: never
         keyword?: never
         picks?: never

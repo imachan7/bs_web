@@ -533,6 +533,7 @@ export function opponentBattlerAttackedItems(state: GameState, candidates: reado
         if (!canPayHandSummon(state, cand.pid, getCard(cand.cardId), cand.zone, effect.pay, handSummonMinMaintain(state, cand.pid, getCard(cand.cardId)))) continue
         noteCoverage(effect, "freeSummonFromHand")
         const then = effect.then
+        const ignoreSummonCondition = effect.ignoreSummonCondition
         items.push({
             key: `handFreeSummonOnOppBattlerAttacked:${cand.pid}:${cand.zone}:${cand.cardId}:${cand.occurrence}`,
             label: effectPayLabel(cand.cardId, cand.zone, effect.pay),
@@ -548,9 +549,10 @@ export function opponentBattlerAttackedItems(state: GameState, candidates: reado
                     pay: effect.pay,
                     ...(then !== undefined ? { then } : {}),
                     summonedBy: cand.cardId,
+                    ...(ignoreSummonCondition ? { ignoreSummonCondition: true as const } : {}),
                 },
             },
-            run: () => resolveHandFreeSummon(state, cand.pid, cand.cardId, effect.pay, then, undefined, cand.zone, undefined, undefined, undefined, undefined, cand.cardId),
+            run: () => resolveHandFreeSummon(state, cand.pid, cand.cardId, effect.pay, then, undefined, cand.zone, undefined, undefined, undefined, undefined, cand.cardId, ignoreSummonCondition),
         })
     }
     return items

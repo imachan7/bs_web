@@ -19,7 +19,7 @@ import { suppressionContextFromEffect } from "../../../../shared/rules/summonSup
 import { placeDenial, summonDenial } from "../summonGate"
 import { isTrashReturnToDeckBlocked } from "../../../../shared/rules/summonGate"
 import { payCost } from "../EffectModules"
-import { moveCardsHandGainBlocked } from "../handGate"
+import { handGainDenial, moveCardsHandGainBlocked } from "../handGate"
 import { canDiscardHand, instMinLevelCores, isTrashCardProtected, trashCardNameMatches } from "../../../../shared/rules"
 import { effectiveCost } from "../RuleValidator"
 import { selfMillDeckSpec, zoneCardCostAs } from "../../../../shared/cost"
@@ -169,6 +169,9 @@ export function moveCardCandidates(state: GameState, owner: PlayerId, action: Mo
     const zonePid = action.side === "opponent" ? opponentOf(owner) : owner
     const player = state.players[zonePid]
     const srcZone = effectiveFrom(action)
+    if (action.dest === "hand" && (srcZone === "tegamoto" || srcZone === "tegamotoFaceDown")) {
+        if (handGainDenial(state, { pid: zonePid, from: "tegamoto", cause: "effect", actorPid: owner }) !== null) return []
+    }
     const zone = srcZone === "revealed" ? (state.revealedCards?.cardIds ?? []) : zoneOf(player, srcZone)
     // fromEvent：その回に破棄されたカード（state.lastDeckMill）だけ。同じ cardId が複数あるときは新しい方から枚数ぶん当てる
     const fromEventIdx = action.fromEvent ? millEventIndices(zone, state.lastDeckMill?.pid === zonePid ? state.lastDeckMill.cardIds : []) : undefined

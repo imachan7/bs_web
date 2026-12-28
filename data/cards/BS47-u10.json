@@ -538,7 +538,11 @@
         "id": "BS47-034-e1",
         "kind": "openedBy",
         "levels": null,
-        "ownGrandwalkerSkill": "創界神ホルス",
+        "by": "sourceDeckOpen",
+        "source": {
+          "side": "own",
+          "grandwalkerSkillName": "創界神ホルス"
+        },
         "timing": "immediate",
         "action": {
           "type": "placeCores",

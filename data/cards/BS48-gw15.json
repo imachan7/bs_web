@@ -1,0 +1,323 @@
+[
+  {
+    "cardId": "BS48-015",
+    "name": "サンダー・Z・ビャッコ",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 8,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "god",
+      "god"
+    ],
+    "family": [
+      "界渡",
+      "皇獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "【バースト：相手の『このスピリット/アルティメットの召喚時』発揮後】\nBP15000以下の相手のスピリット/アルティメット1体を破壊する。\nこの効果で破壊したとき、相手のバーストは発動できない。\nこの効果発揮後、このカードをコストを支払わずに召喚する。\nLv2･Lv3『このスピリットのアタック時』\n系統：「皇獣」を持つ自分のスピリット1体の持つバースト効果1つを、このスピリットの効果として発揮する。\nさらに、神話ブレイヴとの合体中、ターンに1回、このスピリットは回復する。",
+    "effects": [
+      {
+        "id": "BS48-015-e1",
+        "kind": "burst",
+        "event": "opponentSummonEffectResolved",
+        "summonSourceTypes": [
+          "spirit",
+          "ultimate"
+        ],
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "maxBp": 15000,
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              },
+              "forbidOpponentDestroyBurst": true
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "summon",
+              "from": "burst"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS48-015-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "fireEffect",
+              "burst": true,
+              "oneEffect": true,
+              "filter": {
+                "family": "皇獣",
+                "kinds": [
+                  "spirit"
+                ]
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "self": {
+                  "combinedWithSagaBrave": true
+                }
+              },
+              "then": {
+                "type": "if",
+                "oncePerTurn": "BS48-015-e2-refresh",
+                "then": {
+                  "type": "refresh",
+                  "target": "self"
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS48-081",
+    "name": "美神霊杖バタフライ・エフェクト",
+    "type": "brave",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 5,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "god"
+    ],
+    "family": [
+      "神話",
+      "神装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "合体条件：コスト4以上\n【スピリット合体中】『このスピリットのアタック時』\n自分がマジックカードを使用したとき、その効果発揮後、このバトルの間、このスピリットはブロックされない。\n合体条件：オリン＆創界神ネクサス\n【ネクサス合体中】【神域】『お互いのアタックステップ』\n〔このネクサスにコア4個以上〕自分が系統：「楽族」を持つマジックカードを使用したとき、その効果発揮後、同じ効果をもう1度だけ発揮できる。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 4000
+      }
+    ],
+    "braveConditionText": "コスト4以上",
+    "nexusBraveConditionText": "オリン＆創界神ネクサス",
+    "braveKind": "saga",
+    "braveCondition": {
+      "minCost": 4
+    },
+    "effects": [
+      {
+        "id": "BS48-081-e1",
+        "kind": "fieldEvent",
+        "event": "ownMagicUsed",
+        "levels": null,
+        "whileCombined": true,
+        "hostKinds": [
+          "spirit"
+        ],
+        "condition": "selfIsAttacking",
+        "action": {
+          "type": "timedEffect",
+          "duration": "battle",
+          "target": "self",
+          "content": [
+            {
+              "type": "unblockable"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS48-081-e2",
+        "kind": "magicRepeatGrant",
+        "levels": null,
+        "whileCombined": true,
+        "hostKinds": [
+          "grandwalker"
+        ],
+        "ability": "domain",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "condition": {
+          "grandwalkers": {
+            "side": "own",
+            "self": true,
+            "minCores": 4
+          }
+        },
+        "pick": {
+          "family": "楽族"
+        }
+      }
+    ],
+    "nexusBraveCondition": {
+      "side": "own",
+      "family": "オリン"
+    }
+  },
+  {
+    "cardId": "SD48-X02",
+    "name": "大神剣アラマンディー",
+    "type": "brave",
+    "colors": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "cost": 4,
+    "reduction": [
+      "god",
+      "god"
+    ],
+    "family": [
+      "神話",
+      "神装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "合体条件：コスト5以上\n【スピリット合体中】『このスピリットのアタック時』\nBP10000以下の相手のスピリット/アルティメット1体を破壊し、自分はデッキから1枚ドローする。\n合体条件：創界神ネクサス\n【ネクサス合体中】【神域】\nこのネクサスのシンボルは赤/紫/緑/白/黄/青としても扱う。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 5000
+      }
+    ],
+    "braveConditionText": "コスト5以上",
+    "nexusBraveConditionText": "創界神ネクサス",
+    "braveKind": "saga",
+    "braveCondition": {
+      "minCost": 5
+    },
+    "effects": [
+      {
+        "id": "SD48-X02-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "whileCombined": true,
+        "hostKinds": [
+          "spirit"
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "maxBp": 10000,
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            },
+            {
+              "type": "draw",
+              "count": 1
+            }
+          ]
+        }
+      },
+      {
+        "id": "SD48-X02-e2",
+        "kind": "colorAs",
+        "levels": null,
+        "whileCombined": true,
+        "hostKinds": [
+          "grandwalker"
+        ],
+        "ability": "domain",
+        "symbolOnly": true,
+        "colors": [
+          "red",
+          "purple",
+          "green",
+          "white",
+          "yellow",
+          "blue"
+        ]
+      }
+    ],
+    "nexusBraveCondition": {
+      "side": "own"
+    }
+  }
+]

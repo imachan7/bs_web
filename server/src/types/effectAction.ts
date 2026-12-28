@@ -151,6 +151,9 @@ export type FireEffectAction =
     | (FireEffectCommon & {
           keyword: Keyword // そのスピリットが今のLvで持つ、そのキーワードのラベル付きエントリを発揮させる（今のLvで持たなければ発揮できない。Q12055・Q12059）
       })
+    | (FireEffectCommon & {
+          burst: true // 場のスピリットの持つバースト効果（kind:"burst"）を「このスピリットの効果として」発揮する（WS-5・BS48-015・Q7692）。バースト条件は見ずバースト発動にも当たらない。from:"burst" の召喚等は無操作
+      })
 
 export type EffectAction =
  | ({ type: "draw"; count: number; side?: "own" | "both" | "opponent"; fillTo?: number; upTo?: true; optional?: true; confirmed?: Runtime<true>; costSkipCoreStep?: true; countCounter?: EffectCounter; countMax?: number; costSacrificeChosen?: Runtime<true>; drawDoublePaid?: Runtime<string | "asking" | "declined"> } & ({ from: "bottom"; nth?: never } | { from?: never; nth?: number })) // 自分がデッキから引く。from:"bottom"＝デッキの下から引く（BSC28-001・013。nth とは排他）。nth＝デッキの上から nth 枚目を引く（上の nth-1 枚はそのまま残す）。デッキが nth 枚未満なら引かない（2026-11-20）。countMaxはmill.countMaxと同義。side:"both"は自分→相手の順の両者、side:"opponent"は相手だけ（BS30-083-1）、省略時は自分のみ。costSkipCoreStep＝そのコアステップの処理を支払いに使う（GameState.coreStepSkipped）。drawDoublePaid は drawDouble の払い（BS24-094）の答えを運ぶ内部用（払ったネクサスのinstanceId／聞いた直後／払わない）。fillTo＝手札がその枚数になるまで引く（count は見ない）。upTo＝0〜count の好きな枚数を選んで引く（P17-EXG01）

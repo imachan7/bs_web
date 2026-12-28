@@ -4,7 +4,7 @@
 
 import type { EffectUltimateSummonTollChoice } from "./summonAction"
 import type { EventBurstCheck } from "./choice"
-import type { RevealedExtraToHandSlot } from "./effectDefOpenedBy"
+import type { OpenedDirectCombineSlot, RevealedExtraToHandSlot } from "./effectDefOpenedBy"
 import type { SummonEffectRef } from "./summonEffectRef"
 import type {
  AuraCondition,
@@ -87,7 +87,7 @@ export type InternalAction =
  | { type: "resolveOwnDestroyTriggers"; instanceId: string; byOpponent?: true; wasAttacker?: boolean; soulCoreAtLeave?: true } // **内部専用**。破壊された自身の『破壊時』効果を発揮する。破壊で誘発した効果の列に「自身の破壊時ぜんぶ」を1グループとして入れるために使う（TIMING_CHART.md）。wasAttacker は破壊が起きた時点で決めた「アタッカーだったか」（付与誘発の selfWasAttacker が読む。BS14-032）
  | { type: "resolveOwnVanishTriggers"; instanceId: string; byOpponent?: true; soulCoreAtLeave?: true } // **内部専用**。resolveOwnDestroyTriggers の消滅版。消滅した自身の『消滅時』効果を発揮する（BS25-020）
  | { type: "resolveFushiSummon"; pid: PlayerId; cardId: string } // **内部専用**。破壊で誘発した効果の列に並ぶ【不死】1枚分。解決時にトラッシュからカードIDで引き直すので、位置がずれても動く // **内部専用**。指定した reviveOnDestr
- | { type: "resolveHandFreeSummon"; pid: PlayerId; cardId: string; zone?: "hand" | "trash" | "tegamoto" | "tegamotoFaceDown"; pay: EffectPay; then?: EffectAction; thenTargetInstanceId?: string; destroyBraveInstanceId?: string; returnOpponentSpiritAsCost?: true; trashCardId?: string; oncePerTurnByName?: true; summonedBy?: string } // **内部専用**。破壊・召喚・コア増加で誘発した効果の列に並ぶ、手札/トラッシュ/手元の「〜のとき召喚できる」1枚分。解決時に指定領域からカードIDで引き直す。pay＝支払い方法（SHINKOURIN_PARTS §2）。then＝召喚成立後に続けて解決する効果。thenTargetInstanceId＝then へ渡す対象個体ID（確認待ち PendingChoice.handFreeSummon へそのまま運ぶ）。destroyBraveInstanceId＝召喚前に破壊する相手のブレイヴの個体ID（BS42-069-1）。returnOpponentSpiritAsCost＝召喚前に相手のスピリット1体を手札に戻すコスト（BS45-040-1）
+ | { type: "resolveHandFreeSummon"; pid: PlayerId; cardId: string; zone?: "hand" | "trash" | "tegamoto" | "tegamotoFaceDown"; pay: EffectPay; then?: EffectAction; thenTargetInstanceId?: string; destroyBraveInstanceId?: string; returnOpponentSpiritAsCost?: true; trashCardId?: string; oncePerTurnByName?: true; summonedBy?: string; ignoreSummonCondition?: true } // **内部専用**。破壊・召喚・コア増加で誘発した効果の列に並ぶ、手札/トラッシュ/手元の「〜のとき召喚できる」1枚分。解決時に指定領域からカードIDで引き直す。pay＝支払い方法（SHINKOURIN_PARTS §2）。then＝召喚成立後に続けて解決する効果。thenTargetInstanceId＝then へ渡す対象個体ID（確認待ち PendingChoice.handFreeSummon へそのまま運ぶ）。destroyBraveInstanceId＝召喚前に破壊する相手のブレイヴの個体ID（BS42-069-1）。returnOpponentSpiritAsCost＝召喚前に相手のスピリット1体を手札に戻すコスト（BS45-040-1）
  | { type: "resolveBurstSetSummon"; pid: PlayerId; cardId: string; effectId: string } // **内部専用**。宣言済みのセット中カード自身の召喚（burstSetSummonOnAttack。SD46-005-1）をアタック時効果の列の1項目として解決する。解決時にセット中かを引き直す（logic/burstSetSummon.ts）
  | { type: "resolveHandKourin"; pid: PlayerId; cardId: string; effectId: string; targetInstanceId?: string; mode: KourinMode } // **内部専用**。kind:"kourinFromHandOnEvent"（BS42-X03-2）で手札の《煌臨》カード1枚分を解決する。任意確認の答えが ctx.chosenOption に入る。targetInstanceId 省略＝重ねる先を持ち主が選ぶ（BS43-019-2）
  | { type: "resolveHandSwapOnEvent"; pid: PlayerId; event: "ownSpiritAttackOrBlock"; targetInstanceId: string } // **内部専用**。kind:"handSwapOnEvent"（【換装】）で宣言したスピリットと手札のカードの入れ替えを確認・解決する（logic/keywords/kansou.ts）
@@ -201,7 +201,7 @@ export type InternalAction =
  | { type: "beforeOnKourinOpenInternal"; sourceInstanceId: string; effectId: string; openCount: number; groups: CardPick[]; stage: "ask" | "open" | "pick"; chosenIndices?: number[] } // 内部専用。beforeOnKourinOpen（CB01-055。FC1-6）の任意確認・オープン・指定カード各1枚回収＋残り破棄（logic/keywords/beforeOnKourinOpen.ts）
  | { type: "followBraveOnChoshinkaInternal"; hostInstanceId: string; oldHostInstanceId: string; braveInstanceId: string; effectId: string; refreshOnFollow?: true } // 内部専用。followBraveOnKeywordSummon（CB03-CP01-2。FC2-1c）の任意合体確認からの再開
  | { type: "swapSelfWithZoneInternal"; targetInstanceId: string; sourceCardId: string; entries: { zone: "hand" | "trash"; cardId: string }[]; refreshed?: true } // 内部専用。swapSelfWithZone（FC4-10・CB04-057、F49-10・BS49-020）の選択待ちからの再開
- | { type: "offerTrashToHand"; items: { pid: PlayerId; cardId: string; effectId: string; thenAction?: EffectAction; summonPayFixed?: number; placePayFixed?: number }[]; cursor: number } // 内部専用。onMilledFromDeck（by:"source"・《神託》含む）でトラッシュに置かれたカードを1枚ずつ手札に加えるか（または summonPayFixed 指定時は固定コスト支払いで召喚するか、placePayFixed 指定時は固定コスト配置か強制手札回収か）聞き、加えたときだけ thenAction を実行する（BS44-086/088/092・BS45-034・BSC32-009）
+ | { type: "offerTrashToHand"; items: { pid: PlayerId; cardId: string; effectId: string; dest?: "tegamoto"; thenAction?: EffectAction; summonPayFixed?: number; placePayFixed?: number }[]; cursor: number } // 内部専用。onMilledFromDeck（by:"source"・《神託》含む）でトラッシュに置かれたカードを1枚ずつ手札に加えるか（dest:"tegamoto" は手元に置くか、summonPayFixed 指定時は固定コスト支払いで召喚するか、placePayFixed 指定時は固定コスト配置か強制手札回収か）聞き、加えたときだけ thenAction を実行する（BS44-086/088/092・BS45-034・BS48-001/004・BSC32-009）
  | { type: "offerDeckBottomToTegamoto"; pid: PlayerId; cardIds: string[]; cursor: number } // 内部専用。onDeckBottomToTegamoto（G45-16・BS45-062）：自分の青の効果でデッキの下に戻すカードを1枚ずつオープンして手元に置くか聞く
  | { type: "onHandDiscardedByOpponentEffectInternal"; cardId: string; effectId: string; optional: boolean; action: EffectAction } // 内部専用。F44-12（BS44-032）：手札から相手の効果で破棄されたカード自身の効果解決と任意確認
  | { type: "stackFromHandOnOwnKourinInternal"; cardId: string; effectId: string; targetInstanceId: string; optional: boolean } // 内部専用。F44-4（BS44-011）：自分の《煌臨》時に手札から煌臨元カードとして追加する任意確認・実行
@@ -212,3 +212,4 @@ export type InternalAction =
  | { type: "deferredEventBurstInternal"; check: EventBurstCheck } // 内部専用。W49-14（BS49-091・094）：suppressOpponentBurst(afterPay) の解決中に起きた相手バースト判定を、afterPay 確認まで derivedItems に保留する
  | { type: "suppressOpponentEffectsAndBurstsInternal"; effectId: string; opp: PlayerId; handReducedCountBefore: number } // 内部専用。W49-14：afterPay 成立時に、この効果で積まれた相手側の派生効果・保留バースト・手札減少通知を取り消す
  | { type: "flushDeferredEventBurstsInternal"; effectId: string } // 内部専用。W49-14：afterPay を支払わなかったとき、derivedItems に保留していた相手バースト判定を解放して判定する
+ | { type: "openedDirectCombineSummonStep"; slots: OpenedDirectCombineSlot[]; cursor: number; askingCard?: true; chosenIndex?: number } // 内部専用。WSB-6（BS49-063・072）：デッキオープン直後に神話ブレイヴ1枚を創界神ネクサスへ直接合体召喚する手順と選択待ちからの再開
