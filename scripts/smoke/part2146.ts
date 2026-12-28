@@ -41,6 +41,9 @@ console.log("=== 前提: カードの機械確認 ===")
         "BS34-067-e1", "BS37-027-e2", "BS37-032-e2", "BS37-033-e2", "BS40-007-e3", "BS43-031-e1",
         "BS46-087-e3", "BSC22-069-e1", "BSC29-010-e1", "CB02-031-e1", "CB02-031-e2", "CB02-X05-e1",
         "CB07-046-e2", "PX14-04-e2", "SD40-X03-e3", "SJ16-02-e1", "SJ17-04-e2",
+        // レビューで追加した9件（個数が数え方で決まる形を含む）
+        "BS31-CP04-e1", "BS41-034-e2", "PX16-03-e2", "BS24-082-e1", "BS37-062-e1",
+        "BS38-RV015-e1", "BS38-RV024-e2", "BS41-035-e4", "LM16-05-e2",
     ]
     const hasSpread = (x: unknown): boolean =>
         !!x && typeof x === "object" &&
@@ -117,6 +120,22 @@ console.log("=== 1c. 候補が1体だけなら選択なしで2個置く ===")
     const self = put(s, "p1", SPREAD, 1)
     fireSummonTrigger(s, "p1", self)
     assert(!s.pendingChoice && self.cores === 3, "候補1体だけなら聞かれずに2個置く")
+}
+
+console.log("=== 1d. 個数が数え方で決まる形（BS37-062）も分けて置ける（対話） ===")
+{
+    // 手元の【アクセル】スピリット4枚で「2枚につきコア1個」＝2個。placeCoresSpread が countCounter を読む
+    assert(getCard("BS37-062").name === "巨人姫シーター" && getCard("BS37-012").effect.includes("【アクセル】"), "BS37-062・アクセル札確認")
+    const s = game("spread-d", true)
+    const self = put(s, "p1", "BS37-062", 1)
+    const ally = put(s, "p1", VANILLA, 1)
+    s.players.p1.tegamoto = ["BS37-012", "BS37-012", "BS37-012", "BS37-012"]
+    fireSummonTrigger(s, "p1", self)
+    assert(s.pendingChoice !== null && s.pendingChoice.candidates.length === 2, "数えた2個の置き先を1個ずつ選ぶ選択が出る")
+    handleAction(s, "p1", { type: "resolveChoice", instanceId: ally.instanceId })
+    assert(ally.cores === 2 && s.pendingChoice !== null, "1個目を味方に置き、2個目の選択が続く")
+    handleAction(s, "p1", { type: "resolveChoice", instanceId: self.instanceId })
+    assert(self.cores === 2 && ally.cores === 2 && !s.pendingChoice, "数えた個数を分けて置けた")
 }
 
 console.log("=== 2a. BS08-014: 出た虚神を手札に戻した後に、途中破棄の効果が解決する ===")
