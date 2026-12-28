@@ -6846,6 +6846,23 @@ const SCENES = [
     },
   },
   {
+    id: "gwDomainUse", name: "60c3 【神域】のボタンで相手のライフを減らす（松田 啓人・コア5個）", phase: "attack",
+    board: () => ({
+      me: base({ field: { spirits: [{ cardId: "CB07-X01", cores: 1 }], nexuses: [], grandwalkers: [{ cardId: "CB07-CP01", cores: 5 }] } }),
+      opp: base({ field: { spirits: [{ cardId: FILL[1], cores: 3 }], nexuses: [] } }),
+    }),
+    run: async (c) => {
+      await clickSel(c.A, "#my-spirits .card.clickable", 1200)
+      if (c.A.querySelector("#choice-options button")) await pressOpt(c.A, "発動しない", 700)
+      await press(c.B, "パス")
+      const card = '#my-nexuses .card[data-card-id="CB07-CP01"]'
+      if (isMobile(c)) await clickSel(c.A, card, 600)
+      const btn = [...c.A.querySelectorAll(isMobile(c) ? "#card-dock-buttons button" : `${card} button`)].find((b) => vis(b) && b.textContent.trim() === "神域")
+      if (!btn) throw new Error("【神域】のボタンが出ていない")
+      c.notes.push("【神域】のボタンが出る OK")
+    },
+  },
+  {
     id: "gwSkillShort", name: "60d コアが足りない【神技】（アポローン・コア1個）", phase: "attack",
     board: () => ({
       me: base({ field: { spirits: spirits(1, 0, 1), nexuses: [], grandwalkers: [{ cardId: "BS44-X07", cores: 1 }] } }),
