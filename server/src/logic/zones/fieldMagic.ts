@@ -209,6 +209,15 @@ export function placeMagicCardOnField(state: GameState, owner: PlayerId, sourceC
     return true
 }
 
+// デッキから破棄/除外される前に抜き取ったマジック1枚をそのままフィールドに置く（F49-7・onMilledFromDeck の toFieldMagic 用）
+export function placeDetachedMagicOnField(state: GameState, owner: PlayerId, cardId: string): void {
+    const player = state.players[owner]
+    const placed = createInstance(cardId, state.turn, 0)
+    player.field.magics.push(placed)
+    log(state, `${getCard(cardId).name}は${player.name}のフィールドに置かれた。`)
+    notifyOwnFieldMagicPlaced(state, owner, cardId)
+}
+
 const handlers = {
     // 解決中（使用中）のこのマジックをフィールドへ置く（解決し終えてもトラッシュへ行かない。magic/inUse.ts）
     placeSelfOnField: (ctx, action) => {
