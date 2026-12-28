@@ -950,7 +950,7 @@ export function canPayResolveShared(
         case "tenshin":
             return self !== null && board.players[owner].field.grandwalkers.some((g) => g.instanceId === self.instanceId)
         case "takeGrandwalkerCores": {
-            if (action.to === "self" && (self === null || coreIntakeRefused(self))) return false
+            if (action.to === "self" && (self === null || coreIntakeRefused(self, self.instanceId))) return false
             if (action.to === "ownSpirit") {
                 const destFilter = action.destFilter as ResolvedTargetFilter | undefined
                 if (!board.players[owner].field.spirits.some((s) => !isWaiting(s) && !coreIntakeRefused(s, self?.instanceId) && (destFilter === undefined || matchesTarget(board, owner, s, destFilter, self?.instanceId)))) return false
