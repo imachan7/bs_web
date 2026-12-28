@@ -260,7 +260,7 @@ export function validateSummon(
         return null
     }
 
-    const flashZone = fromTegamoto === true ? "tegamoto" : "hand"
+    const flashZone = fromTegamotoFaceDown === true ? "tegamotoFaceDown" : fromTegamoto === true ? "tegamoto" : "hand"
     // 召喚の方式は操作に明示された mode だけで分岐する（支払いから推し量らない。#1756）
     const mode: SummonMode = modeArg ?? { kind: "normal" }
     switch (mode.kind) {
@@ -310,6 +310,10 @@ export function validateSummon(
     }
     if (mode.kind === "flashSummon") {
         const flashEntry = activeFlashSummonFromHand(state, pid, cardId, flashZone)
+        // 裏向き手元からの召喚では doSummonFromTegamoto が一時的に手札末尾へ写しているため、本物の手札枚数（length - 1）で判定する
+        if (flashEntry?.payment === "normal" && flashEntry.requireOtherHandAtLeast !== undefined && fromTegamotoFaceDown === true && player.hand.length - 1 < flashEntry.requireOtherHandAtLeast) {
+            return "手札が足りません"
+        }
         if (flashEntry) noteCoverage(flashEntry, "flashSummonFromHand")
     }
     if (!state.isFlashTiming) {

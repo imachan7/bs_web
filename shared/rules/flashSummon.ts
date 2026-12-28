@@ -15,11 +15,14 @@ export function flashHandSummonKind(
     board: Board,
     pid: PlayerId,
     cardId: string,
-    zone: "hand" | "tegamoto" = "hand",
+    zone: "hand" | "tegamoto" | "tegamotoFaceDown" = "hand",
 ): FlashHandSummonKind | null {
     if (!board.isFlashTiming) return null
     const c = card(cardId)
     if (c.type !== "spirit" && c.type !== "brave" && c.type !== "ultimate") return null
+    if (zone === "tegamotoFaceDown") {
+        return activeFlashSummonFromHand(board, pid, cardId, "tegamotoFaceDown") !== undefined ? "flashEffect" : null
+    }
     const player = board.players[pid]
     const hasTempSoku = (player.tempHandKeywordGrants ?? []).some((g) => g.cardId === cardId && g.keyword === "soku")
     const hasFieldSoku = hasHandKeywordGrant(board, pid, c, "soku")
@@ -88,7 +91,7 @@ export function flashSummonPayableInstanceIds(
     board: Board,
     pid: PlayerId,
     cardId: string,
-    zone: "hand" | "tegamoto" = "hand",
+    zone: "hand" | "tegamoto" | "tegamotoFaceDown" = "hand",
 ): Set<string> | null {
     const kind = flashHandSummonKind(board, pid, cardId, zone)
     if (kind === "soku") return sokuPayableInstanceIds(board, pid, "soku")
@@ -106,7 +109,7 @@ export function flashSummonCostAs(
     board: Board,
     pid: PlayerId,
     cardData: CardData,
-    zone: "hand" | "tegamoto" = "hand",
+    zone: "hand" | "tegamoto" | "tegamotoFaceDown" = "hand",
 ): number | undefined {
     if (!board.isFlashTiming) return undefined
     const entry = activeFlashSummonFromHand(board, pid, cardData.cardId, zone)
@@ -118,7 +121,7 @@ export function flashSummonFixedCost(
     board: Board,
     pid: PlayerId,
     cardId: string,
-    zone: "hand" | "tegamoto" = "hand",
+    zone: "hand" | "tegamoto" | "tegamotoFaceDown" = "hand",
 ): number | undefined {
     if (!board.isFlashTiming) return undefined
     const entry = activeFlashSummonFromHand(board, pid, cardId, zone)
@@ -130,7 +133,7 @@ export function isFlashFreeSummon(
     board: Board,
     pid: PlayerId,
     cardId: string,
-    zone: "hand" | "tegamoto" = "hand",
+    zone: "hand" | "tegamoto" | "tegamotoFaceDown" = "hand",
 ): boolean {
     if (!board.isFlashTiming) return false
     return activeFlashSummonFromHand(board, pid, cardId, zone)?.payment === "free"

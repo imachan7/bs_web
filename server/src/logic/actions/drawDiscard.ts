@@ -1,4 +1,5 @@
 // ドローと手札破棄アクションのハンドラ（noop を含む）
+import { takeFaceDownTegamotoCard } from "./tegamotoFaceDown"
 import { nexusInstances } from "../../../../shared/rules/grandwalker"
 import { matchesPick } from "../../../../shared/rules/cardPick"
 import { handCardSelfImmune, handImmuneFor } from "../../../../shared/rules/handImmunity"
@@ -192,31 +193,6 @@ function revealSelfImmuneHandCards(state: GameState, targetPid: PlayerId, source
 }
 
 // from:"handAndTegamoto"＋downTo（BS24-112）：手札と手元を合わせた枚数が downTo になるまで破棄する。
-// 裏向きの手元から破棄する1枚を決めて取り出す（discardHandAndTegamotoDownTo / discardTegamotoCount / discardTegamotoEither の共通入口）。
-// 選ぶ人が持ち主（chooserPid === holderPid）なら中身を見て指定名（非対話時は末尾）を取り、
-// 相手が選ぶときは確定規則「内容を見ないで＝ランダム」（Math.random）で1枚を取る（Q657）
-function takeFaceDownTegamotoCard(
-    state: GameState,
-    holderPid: PlayerId,
-    effectOwnerPid: PlayerId,
-    chooserPid: PlayerId,
-    chosenName?: string,
-): string | undefined {
-    if (tegamotoImmuneFor(state, holderPid, effectOwnerPid, { kind: "card", faceDown: true })) return undefined
-    const pool = state.players[holderPid].tegamotoFaceDown
-    if (pool.length === 0) return undefined
-    let idx: number
-    if (chooserPid !== holderPid) {
-        idx = Math.floor(Math.random() * pool.length)
-    } else if (chosenName !== undefined) {
-        idx = pool.findIndex((id) => getCard(id).name === chosenName)
-    } else {
-        idx = pool.length - 1
-    }
-    if (idx < 0) return undefined
-    return pool.splice(idx, 1)[0]
-}
-
 // 選ぶのは破棄される側（Q25282：手札/手元の配分はそのプレイヤーが自由）。手札が効果を受けない状態なら
 // 手元からだけ破棄する（Q25283）。1枚破棄するごとに同じアクションで再入し、残り枚数はその都度数え直す
 function discardHandAndTegamotoDownTo(ctx: ActionCtx, action: StandardDiscardAction): void {
