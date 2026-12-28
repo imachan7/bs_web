@@ -1,0 +1,469 @@
+[
+  {
+    "cardId": "BS48-035",
+    "name": "甲羽騎士ツノゼイド",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 4,
+    "reduction": [
+      "green",
+      "green",
+      "god"
+    ],
+    "family": [
+      "天渡",
+      "殻人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\nボイドからコア1個をこのスピリットか、自分の緑の創界神ネクサスに置く。\nLv2『このスピリットのアタック時』\n相手のスピリット/アルティメット1体を疲労させる。\nさらに、神話ブレイヴとの合体中、ターンに1回、このスピリットは回復する。",
+    "effects": [
+      {
+        "id": "BS48-035-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "placeGrandwalkerCores",
+          "pick": {
+            "side": "own",
+            "color": "green"
+          },
+          "from": "void",
+          "count": 1,
+          "share": "one",
+          "orSelf": true
+        }
+      },
+      {
+        "id": "BS48-035-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "exhaust",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "self": {
+                  "combinedWithSagaBrave": true
+                }
+              },
+              "then": {
+                "type": "if",
+                "oncePerTurn": "BS48-035-e2-refresh",
+                "then": {
+                  "type": "refresh",
+                  "target": "self"
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS48-044",
+    "name": "月輪機獣ムーン・グリズリー",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 6,
+    "reduction": [
+      "white",
+      "white",
+      "white",
+      "god"
+    ],
+    "family": [
+      "界渡",
+      "機獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットのアタック時』\n相手のバースト1つを破棄することで、このスピリットは回復する。\nこの効果で破棄できなかったとき、このスピリットはブロックされない。\n【合体中】Lv2『このスピリットのアタック/ブロック時』\n神話ブレイヴとの合体中、ボイドからコア1個を自分の創界神ネクサスに置く。",
+    "effects": [
+      {
+        "id": "BS48-044-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "chooseActionMode",
+          "modes": [
+            {
+              "label": "相手のバースト1つを破棄する",
+              "actions": [
+                {
+                  "type": "discard",
+                  "from": "burst",
+                  "side": "opponent",
+                  "count": 1
+                },
+                {
+                  "type": "if",
+                  "cond": {
+                    "count": "lastMoved",
+                    "atLeast": 1
+                  },
+                  "then": {
+                    "type": "refresh",
+                    "target": "self"
+                  },
+                  "else": {
+                    "type": "timedEffect",
+                    "duration": "battle",
+                    "target": "self",
+                    "content": [
+                      {
+                        "type": "unblockable"
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "label": "破棄しない",
+              "actions": [
+                {
+                  "type": "timedEffect",
+                  "duration": "battle",
+                  "target": "self",
+                  "content": [
+                    {
+                      "type": "unblockable"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS48-044-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "whileCombined": true,
+        "optional": false,
+        "action": {
+          "type": "if",
+          "cond": {
+            "self": {
+              "combinedWithSagaBrave": true
+            }
+          },
+          "then": {
+            "type": "placeGrandwalkerCores",
+            "pick": {
+              "side": "own"
+            },
+            "from": "void",
+            "count": 1,
+            "share": "one"
+          }
+        }
+      },
+      {
+        "id": "BS48-044-e3",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "eventTarget": "ignore",
+        "levels": [
+          2
+        ],
+        "whileCombined": true,
+        "optional": false,
+        "action": {
+          "type": "if",
+          "cond": {
+            "self": {
+              "combinedWithSagaBrave": true
+            }
+          },
+          "then": {
+            "type": "placeGrandwalkerCores",
+            "pick": {
+              "side": "own"
+            },
+            "from": "void",
+            "count": 1,
+            "share": "one"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS48-068",
+    "name": "聖刻騎兵エース・ヘジェウル",
+    "type": "ultimate",
+    "colors": [
+      "white"
+    ],
+    "cost": 8,
+    "reduction": [
+      "white",
+      "white",
+      "ultimate",
+      "ultimate"
+    ],
+    "family": [
+      "界渡",
+      "武装"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 12000
+      },
+      {
+        "level": 4,
+        "cores": 2,
+        "bp": 14000
+      },
+      {
+        "level": 5,
+        "cores": 5,
+        "bp": 23000
+      }
+    ],
+    "symbol": [
+      "white",
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "【召喚条件：自分の武装スピリット/アルティメット1体以上】\nLv3･Lv4･Lv5『このアルティメットの召喚時』\n相手の創界神ネクサスすべてのコアすべてをボイドに置ける。\nこの効果はゲーム中に1回しか使えない。\nLv4･Lv5『このアルティメットのアタック時』\nボイドからコア1個を自分のカード名：「創界神トト」に置く。\nさらに、神話ブレイヴとの合体中、このアルティメットはブロックされない。",
+    "summonConditionText": "自分の武装スピリット/アルティメット1体以上",
+    "summonCondition": {
+      "count": {
+        "ownSpirits": {
+          "kinds": [
+            "spirit",
+            "ultimate"
+          ],
+          "family": "武装"
+        }
+      },
+      "atLeast": 1
+    },
+    "effects": [
+      {
+        "id": "BS48-068-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          3,
+          4,
+          5
+        ],
+        "optional": true,
+        "oncePerGameByName": true,
+        "action": {
+          "type": "takeGrandwalkerCores",
+          "pick": {
+            "side": "opponent"
+          },
+          "to": "void",
+          "count": "all",
+          "share": "each"
+        }
+      },
+      {
+        "id": "BS48-068-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          4,
+          5
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "placeGrandwalkerCores",
+              "pick": {
+                "side": "own",
+                "name": "創界神トト"
+              },
+              "from": "void",
+              "count": 1,
+              "share": "one"
+            },
+            {
+              "type": "if",
+              "cond": {
+                "self": {
+                  "kinds": [
+                    "ultimate"
+                  ],
+                  "combinedWithSagaBrave": true
+                }
+              },
+              "then": {
+                "type": "timedEffect",
+                "duration": "battle",
+                "target": "self",
+                "content": [
+                  {
+                    "type": "unblockable"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS48-RV012",
+    "name": "スピニングソード",
+    "type": "magic",
+    "colors": [
+      "blue"
+    ],
+    "cost": 2,
+    "reduction": [
+      "blue"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "フラッシュ：\n相手のバースト1つの内容を見て、相手のデッキを上から、そのバーストのコストと同じ枚数破棄する。\nさらに、自分の神話ブレイヴがあるとき、そのバーストがコスト4/6/8なら破棄する。\nこの効果はターンに1回しか使えない。",
+    "effects": [
+      {
+        "id": "BS48-RV012-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "oncePerTurnByName": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "peekOpponentBurst"
+            },
+            {
+              "type": "if",
+              "cond": {
+                "last": {
+                  "costIn": [
+                    4,
+                    6,
+                    8
+                  ]
+                }
+              },
+              "then": {
+                "type": "sequence",
+                "keepScope": true,
+                "actions": [
+                  {
+                    "type": "discard",
+                    "from": "deck",
+                    "side": "opponent",
+                    "count": 1,
+                    "countCounter": "lastCost"
+                  },
+                  {
+                    "type": "if",
+                    "cond": {
+                      "count": {
+                        "ownBraves": {
+                          "sagaOnly": true
+                        }
+                      },
+                      "atLeast": 1
+                    },
+                    "then": {
+                      "type": "discard",
+                      "from": "burst",
+                      "side": "opponent",
+                      "count": 1
+                    }
+                  }
+                ]
+              },
+              "else": {
+                "type": "discard",
+                "from": "deck",
+                "side": "opponent",
+                "count": 1,
+                "countCounter": "lastCost"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+]

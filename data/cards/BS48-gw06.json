@@ -1,0 +1,953 @@
+[
+  {
+    "cardId": "BS48-073",
+    "name": "聖蓮神剣リグ・ヴェーダ",
+    "type": "brave",
+    "colors": [
+      "red"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "red",
+      "god"
+    ],
+    "family": [
+      "神話",
+      "神装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "合体条件：コスト4以上\n【スピリット合体中】『このスピリットのアタック時』\n相手のスピリット/アルティメット1体を指定してアタックできる。\n合体条件：インディーダ＆創界神ネクサス\n【ネクサス合体中】【神域】『自分のアタックステップ』\n〔このネクサスにコア3個以上〕系統：「古竜」/「創界神」を持つ自分のスピリットがブロックされたとき、相手のスピリット/アルティメット1体を破壊する。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 5000
+      }
+    ],
+    "braveConditionText": "コスト4以上",
+    "nexusBraveConditionText": "インディーダ＆創界神ネクサス",
+    "braveKind": "saga",
+    "braveCondition": {
+      "minCost": 4
+    },
+    "effects": [
+      {
+        "id": "BS48-073-e1",
+        "kind": "constraint",
+        "levels": null,
+        "whileCombined": true,
+        "hostKinds": [
+          "spirit"
+        ],
+        "constraint": {
+          "type": "canDirectAttack",
+          "targetFilter": "any",
+          "includeUltimate": true
+        }
+      },
+      {
+        "id": "BS48-073-e2",
+        "kind": "fieldEvent",
+        "levels": null,
+        "whileCombined": true,
+        "hostKinds": [
+          "grandwalker"
+        ],
+        "ability": "domain",
+        "event": "ownSpiritBlocked",
+        "phase": "attack",
+        "turn": "own",
+        "condition": {
+          "grandwalkers": {
+            "side": "own",
+            "self": true,
+            "minCores": 3
+          }
+        },
+        "subjectFilter": {
+          "kinds": [
+            "spirit"
+          ],
+          "family": [
+            "古竜",
+            "創界神"
+          ]
+        },
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      }
+    ],
+    "nexusBraveCondition": {
+      "side": "own",
+      "family": "インディーダ"
+    }
+  },
+  {
+    "cardId": "BS48-074",
+    "name": "神双刃ゴッドエッジ",
+    "type": "brave",
+    "colors": [
+      "red"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "red",
+      "god",
+      "god"
+    ],
+    "family": [
+      "神話",
+      "霊装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "合体条件：コスト4以上\n【スピリット合体中】『このスピリットのアタック時』\nこのスピリットが相手のスピリットを破壊したとき、ターンに1回、このスピリットは回復する。\n合体条件：創界神ネクサス\n【ネクサス合体中】【神技：4】\nフラッシュ『自分のアタックステップ』\n〔このネクサスのコア4個をボイドに置く〕BP8000以下の相手のスピリット1体を破壊する。\nこの効果で破壊したスピリットの効果は発揮されない。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 4000
+      }
+    ],
+    "braveConditionText": "コスト4以上",
+    "nexusBraveConditionText": "創界神ネクサス",
+    "braveKind": "saga",
+    "braveCondition": {
+      "minCost": 4
+    },
+    "effects": [
+      {
+        "id": "BS48-074-e1",
+        "kind": "fieldEvent",
+        "levels": null,
+        "whileCombined": true,
+        "hostKinds": [
+          "spirit"
+        ],
+        "event": "opponentSpiritDestroyed",
+        "killerIsSelf": true,
+        "duringSelfAttack": true,
+        "selfMode": "source",
+        "oncePerTurn": true,
+        "subjectFilter": {
+          "kinds": [
+            "spirit"
+          ]
+        },
+        "action": {
+          "type": "refresh",
+          "target": "self"
+        }
+      },
+      {
+        "id": "BS48-074-e2",
+        "kind": "activated",
+        "levels": null,
+        "whileCombined": true,
+        "hostKinds": [
+          "grandwalker"
+        ],
+        "ability": "skill",
+        "timing": "flash",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "grandwalkerCores",
+            "count": 4
+          },
+          "then": {
+            "type": "destroy",
+            "count": 1,
+            "filter": {
+              "maxBp": 8000,
+              "kinds": [
+                "spirit"
+              ]
+            },
+            "suppressOwnEffects": true
+          }
+        }
+      }
+    ],
+    "nexusBraveCondition": {
+      "side": "own"
+    }
+  },
+  {
+    "cardId": "BS48-076",
+    "name": "神魔爪ゴッドネイル",
+    "type": "brave",
+    "colors": [
+      "purple"
+    ],
+    "cost": 5,
+    "reduction": [
+      "purple",
+      "purple",
+      "god",
+      "god"
+    ],
+    "family": [
+      "神話",
+      "霊装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1『このブレイヴの召喚時』\n相手のスピリット/アルティメット1体のコア2個を相手のリザーブに置く。\nこの効果で消滅したとき、自分はデッキから1枚ドローする。\n合体条件：コスト4以上\n合体条件：創界神ネクサス",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 4000
+      }
+    ],
+    "braveConditionText": "コスト4以上",
+    "nexusBraveConditionText": "創界神ネクサス",
+    "braveKind": "saga",
+    "braveCondition": {
+      "minCost": 4
+    },
+    "effects": [
+      {
+        "id": "BS48-076-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "removeCores",
+              "side": "opponent",
+              "from": [
+                "field"
+              ],
+              "to": "reserve",
+              "target": "one",
+              "count": 2,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "lastEmptied": true
+              },
+              "then": {
+                "type": "draw",
+                "count": 1
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "nexusBraveCondition": {
+      "side": "own"
+    }
+  },
+  {
+    "cardId": "BS48-078",
+    "name": "神刃牙ゴッドファング",
+    "type": "brave",
+    "colors": [
+      "green"
+    ],
+    "cost": 5,
+    "reduction": [
+      "green",
+      "green",
+      "god",
+      "god"
+    ],
+    "family": [
+      "神話",
+      "霊装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "合体条件：コスト4以上\n【スピリット合体中】『このスピリットのアタック時』\n疲労状態の相手のスピリット/アルティメット1体を手元に置く。\nこの効果でコスト6以下のスピリット/アルティメットを手元に置いたとき、ボイドからコア1個をこのスピリットに置く。\n合体条件：創界神ネクサス\n【ネクサス合体中】【神域】『自分のアタックステップ』\n〔このネクサスにコア4個以上〕コスト5以上の自分のスピリットがアタックしている間、相手のバーストは発動できない。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 4000
+      }
+    ],
+    "braveConditionText": "コスト4以上",
+    "nexusBraveConditionText": "創界神ネクサス",
+    "braveKind": "saga",
+    "braveCondition": {
+      "minCost": 4
+    },
+    "effects": [
+      {
+        "id": "BS48-078-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "whileCombined": true,
+        "hostKinds": [
+          "spirit"
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "return",
+              "to": "tegamoto",
+              "count": 1,
+              "filter": {
+                "rested": true,
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "last": {
+                  "cost": {
+                    "max": 6
+                  }
+                }
+              },
+              "then": {
+                "type": "placeCores",
+                "from": "void",
+                "to": "spirit",
+                "target": "self",
+                "count": 1
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS48-078-e2",
+        "kind": "globalConstraint",
+        "levels": null,
+        "whileCombined": true,
+        "hostKinds": [
+          "grandwalker"
+        ],
+        "ability": "domain",
+        "phase": "attack",
+        "turn": "own",
+        "condition": {
+          "grandwalkers": {
+            "side": "own",
+            "self": true,
+            "minCores": 4
+          }
+        },
+        "constraint": {
+          "type": "battleLockWhileBattling",
+          "lock": "burst",
+          "role": "attacker",
+          "ownBattler": {
+            "cost": {
+              "min": 5
+            },
+            "kinds": [
+              "spirit"
+            ]
+          }
+        }
+      }
+    ],
+    "nexusBraveCondition": {
+      "side": "own"
+    }
+  },
+  {
+    "cardId": "BS48-079",
+    "name": "聖刻神銃ジェフト＝グリフ",
+    "type": "brave",
+    "colors": [
+      "white"
+    ],
+    "cost": 5,
+    "reduction": [
+      "white",
+      "white",
+      "ultimate",
+      "ultimate"
+    ],
+    "family": [
+      "神話",
+      "神装",
+      "界渡"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "合体している間、このブレイヴをコスト0にする。\n合体条件：コスト5以上のアルティメット\n【アルティメット合体中】『このアルティメットのアタック時』\nこのアルティメットのBP以下の相手のスピリット1体をデッキの下に戻す。\n合体条件：「創界神トト」\n【ネクサス合体中】【神技：2】\nフラッシュ『お互いのアタックステップ』\n〔アタックステップに1回、このネクサスのコア2個をボイドに置く〕系統：「武装」を持つ自分のアルティメット1体を回復させる。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 3000
+      }
+    ],
+    "braveConditionText": "コスト5以上のアルティメット",
+    "nexusBraveConditionText": "「創界神トト」",
+    "braveKind": "saga",
+    "effects": [
+      {
+        "id": "BS48-079-e1",
+        "kind": "globalConstraint",
+        "levels": null,
+        "whileCombined": true,
+        "hostKinds": [
+          "ultimate",
+          "grandwalker"
+        ],
+        "ability": null,
+        "constraint": {
+          "type": "braveCostAs",
+          "value": 0,
+          "selfOnly": true
+        }
+      },
+      {
+        "id": "BS48-079-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "whileCombined": true,
+        "hostKinds": [
+          "ultimate"
+        ],
+        "optional": false,
+        "action": {
+          "type": "return",
+          "to": "deckBottom",
+          "count": 1,
+          "filter": {
+            "maxBp": "selfBp",
+            "kinds": [
+              "spirit"
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS48-079-e3",
+        "kind": "activated",
+        "levels": null,
+        "whileCombined": true,
+        "hostKinds": [
+          "grandwalker"
+        ],
+        "ability": "skill",
+        "timing": "flash",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "oncePerAttackStep": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "grandwalkerCores",
+            "count": 2
+          },
+          "then": {
+            "type": "refresh",
+            "count": 1,
+            "filter": {
+              "family": "武装",
+              "kinds": [
+                "ultimate"
+              ]
+            }
+          }
+        }
+      }
+    ],
+    "braveCondition": {
+      "kind": "ultimate",
+      "minCost": 5
+    },
+    "nexusBraveCondition": {
+      "side": "own",
+      "name": "創界神トト"
+    }
+  },
+  {
+    "cardId": "BS48-080",
+    "name": "神剛槍ゴッドランス",
+    "type": "brave",
+    "colors": [
+      "white"
+    ],
+    "cost": 5,
+    "reduction": [
+      "white",
+      "white",
+      "god",
+      "god"
+    ],
+    "family": [
+      "神話",
+      "霊装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "合体条件：コスト4以上\n【スピリット合体中】『このスピリットのアタック時』\n相手のスピリット1体を手札に戻す。\nこの効果で戻したスピリットがコスト5以下のとき、ターンに1回、このスピリットは回復する。\n合体条件：創界神ネクサス\n【ネクサス合体中】【神域】『自分のアタックステップ』\n〔このネクサスにコア5個以上〕ブレイヴのコストを無視して、コスト8以上の自分のスピリットすべては、相手の合体していないスピリットからブロックされない。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 4000
+      }
+    ],
+    "braveConditionText": "コスト4以上",
+    "nexusBraveConditionText": "創界神ネクサス",
+    "braveKind": "saga",
+    "braveCondition": {
+      "minCost": 4
+    },
+    "effects": [
+      {
+        "id": "BS48-080-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "whileCombined": true,
+        "hostKinds": [
+          "spirit"
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "return",
+              "to": "hand",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit"
+                ]
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "last": {
+                  "cost": {
+                    "max": 5
+                  }
+                }
+              },
+              "oncePerTurn": "BS48-080-e1-refresh",
+              "then": {
+                "type": "refresh",
+                "target": "self"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS48-080-e2",
+        "kind": "constraintGrant",
+        "levels": null,
+        "whileCombined": true,
+        "hostKinds": [
+          "grandwalker"
+        ],
+        "ability": "domain",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "condition": {
+          "grandwalkers": {
+            "side": "own",
+            "self": true,
+            "minCores": 5
+          }
+        },
+        "target": "ownAll",
+        "filter": {
+          "costIgnoringBraves": {
+            "min": 8
+          },
+          "kinds": [
+            "spirit"
+          ]
+        },
+        "constraint": {
+          "type": "unblockableBy",
+          "filter": {
+            "uncombined": true,
+            "kinds": [
+              "spirit"
+            ]
+          }
+        }
+      }
+    ],
+    "nexusBraveCondition": {
+      "side": "own"
+    }
+  },
+  {
+    "cardId": "BS48-082",
+    "name": "神星杖ゴッドスタッフ",
+    "type": "brave",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 5,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "ultimate",
+      "ultimate"
+    ],
+    "family": [
+      "神話",
+      "霊装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "合体している間、このブレイヴをコスト0にする。\n合体条件：コスト5以上のアルティメット\n【アルティメット合体中】『このアルティメットのアタック時』\nこのターンの間、相手のスピリット/アルティメット1体をBP-8000する。\nこの効果でBP0になったとき破壊する。\n合体条件：創界神ネクサス\n【ネクサス合体中】【神技：3】\nフラッシュ『自分のアタックステップ』\n〔このネクサスのコア3個をボイドに置く〕自分のライフのコア1個を自分のトラッシュに置くことで、相手のスピリット/アルティメット1体をデッキの下に戻す。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 4000
+      }
+    ],
+    "braveConditionText": "コスト5以上のアルティメット",
+    "nexusBraveConditionText": "創界神ネクサス",
+    "braveKind": "saga",
+    "effects": [
+      {
+        "id": "BS48-082-e1",
+        "kind": "globalConstraint",
+        "levels": null,
+        "whileCombined": true,
+        "hostKinds": [
+          "ultimate",
+          "grandwalker"
+        ],
+        "ability": null,
+        "constraint": {
+          "type": "braveCostAs",
+          "value": 0,
+          "selfOnly": true
+        }
+      },
+      {
+        "id": "BS48-082-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "whileCombined": true,
+        "hostKinds": [
+          "ultimate"
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "bpMinus",
+              "amount": 8000,
+              "count": 1,
+              "onlyRecordNewlyZero": true,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            },
+            {
+              "type": "destroy",
+              "count": 1,
+              "all": true,
+              "filter": {
+                "lastTarget": true,
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS48-082-e3",
+        "kind": "activated",
+        "levels": null,
+        "whileCombined": true,
+        "hostKinds": [
+          "grandwalker"
+        ],
+        "ability": "skill",
+        "timing": "flash",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "grandwalkerCores",
+                "count": 3
+              },
+              {
+                "type": "removeCores",
+                "side": "own",
+                "from": [
+                  "life"
+                ],
+                "to": "trash",
+                "count": 1
+              }
+            ]
+          },
+          "then": {
+            "type": "return",
+            "to": "deckBottom",
+            "count": 1,
+            "filter": {
+              "kinds": [
+                "spirit",
+                "ultimate"
+              ]
+            }
+          }
+        }
+      }
+    ],
+    "braveCondition": {
+      "kind": "ultimate",
+      "minCost": 5
+    },
+    "nexusBraveCondition": {
+      "side": "own"
+    }
+  },
+  {
+    "cardId": "BS48-083",
+    "name": "神海三叉槍トリアイナ・ギガ",
+    "type": "brave",
+    "colors": [
+      "blue"
+    ],
+    "cost": 5,
+    "reduction": [
+      "blue",
+      "blue",
+      "god"
+    ],
+    "family": [
+      "神話",
+      "神装",
+      "界渡"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "合体条件：異合＆コスト4以上\n【スピリット合体中】『このスピリットのアタック時』\n相手のデッキを上から3枚破棄する。\n合体条件：「創界神ポセイドン」\n【ネクサス合体中】【神域】『自分のアタックステップ』\n〔このネクサスにコア3個以上〕系統：「異合」を持つ自分のスピリットがアタックしたとき、ボイドからコア1個を系統：「異合」を持つ自分のスピリットに置く。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 4000
+      }
+    ],
+    "braveConditionText": "異合＆コスト4以上",
+    "nexusBraveConditionText": "「創界神ポセイドン」",
+    "braveKind": "saga",
+    "effects": [
+      {
+        "id": "BS48-083-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "whileCombined": true,
+        "hostKinds": [
+          "spirit"
+        ],
+        "optional": false,
+        "action": {
+          "type": "discard",
+          "from": "deck",
+          "side": "opponent",
+          "count": 3
+        }
+      },
+      {
+        "id": "BS48-083-e2",
+        "kind": "fieldEvent",
+        "levels": null,
+        "whileCombined": true,
+        "hostKinds": [
+          "grandwalker"
+        ],
+        "ability": "domain",
+        "event": "anySpiritAttacked",
+        "subjectSide": "own",
+        "phase": "attack",
+        "turn": "own",
+        "condition": {
+          "grandwalkers": {
+            "side": "own",
+            "self": true,
+            "minCores": 3
+          }
+        },
+        "subjectFilter": {
+          "family": "異合",
+          "kinds": [
+            "spirit"
+          ]
+        },
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "target": "one",
+          "count": 1,
+          "filter": {
+            "family": "異合",
+            "kinds": [
+              "spirit"
+            ]
+          }
+        }
+      }
+    ],
+    "braveCondition": {
+      "family": "異合",
+      "minCost": 4
+    },
+    "nexusBraveCondition": {
+      "side": "own",
+      "name": "創界神ポセイドン"
+    }
+  }
+]
