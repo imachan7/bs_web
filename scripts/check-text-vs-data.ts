@@ -143,6 +143,7 @@ function entryHasOptionalAction(e: CardEffect): boolean {
                 n.declinable === true ||
                 n.upTo === true ||
                 n.ask === true ||
+                n.thenMayReturnToHand === true ||
                 n.type === "pay" ||
                 // lifeLossDeckExcludeGuard（BSC33-056）は守り方の選択で任意確認を出し、「その後フィールドに置ける」も聞く
                 (n.type === "timedEffect" &&

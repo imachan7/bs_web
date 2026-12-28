@@ -1941,7 +1941,7 @@ const PICK_FIELD_NAMES = new Set([
     "pick", "picks", "milledPick", "magicPick", "hitCardPick", "placedPick", "placedMagicPick", "stackedPick",
     "guardIfHitCard", "summonedPick", "destroySelfIf", "until",
     "last", "lastAll", "ownMagicUsedThisTurn", "uTriggerHitCard",
-    "lastMilled", "ownTrashCards", "ownTegamotoCards", "ownFieldMagics", "ownTrash", "selfKourinOrigins", "allFieldKourinOrigins",
+    "lastMilled", "ownTrashCards", "ownTegamotoCards", "opponentTegamotoCards", "ownFieldMagics", "ownTrash", "selfKourinOrigins", "allFieldKourinOrigins",
 ])
 
 function checkPickObject(
@@ -2216,7 +2216,7 @@ function checkInnerDiscriminators(c: CardData, add: (cardId: string, message: st
                     // removeCores.repeatByGrandwalkerPay（C-19）：pick は GrandwalkerPick。中身は repeat 枝の検査が見る
                     (typeof obj["max"] === "number" && obj["to"] === "void" && obj["share"] === "spread")) &&
                 key === "pick"
-            const isPickField = (PICK_FIELD_NAMES.has(key) && !isGrandwalkerPick) || (key === "filter" && obj["type"] === "activateBurstIgnoringCondition")
+            const isPickField = (PICK_FIELD_NAMES.has(key) && !isGrandwalkerPick) || (key === "filter" && (obj["type"] === "activateBurstIgnoringCondition" || obj["type"] === "invokeFieldMagicEffect"))
             if (isPickField && value && typeof value === "object") {
                 if (Array.isArray(value)) {
                     for (const el of value) {
