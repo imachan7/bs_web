@@ -6863,6 +6863,26 @@ const SCENES = [
     },
   },
   {
+    // #2408：コアの数を選ぶ【神技：3/5】（創界神ゼウス）にもボタンが出て、文字は「神技」
+    id: "gwZeusSkill", name: "60c4 【神技：3/5】のボタン（創界神ゼウス・コア8個）", phase: "attack",
+    board: () => ({
+      me: base({ field: { spirits: spirits(1, 0, 1), nexuses: [], grandwalkers: [{ cardId: "BS46-X09", cores: 8 }] } }),
+      opp: base({ field: { spirits: [{ cardId: FILL[1], cores: 3 }], nexuses: [] } }),
+    }),
+    run: async (c) => {
+      await clickSel(c.A, "#my-spirits .card.clickable", 1200)
+      await press(c.B, "パス")
+      const card = '#my-nexuses .card[data-card-id="BS46-X09"]'
+      if (isMobile(c)) await clickSel(c.A, card, 600)
+      const btn = [...c.A.querySelectorAll(isMobile(c) ? "#card-dock-buttons button" : `${card} button`)].find((b) => vis(b) && b.textContent.trim() === "神技")
+      if (!btn) throw new Error("【神技】のボタンが出ていない（「神域」と出ていたら誤表示）")
+      btn.click()
+      await sleep(900)
+      await pressOpt(c.A, "発動する", 700)
+      c.notes.push("【神技：3/5】のボタンが出て押せる OK")
+    },
+  },
+  {
     id: "gwSkillShort", name: "60d コアが足りない【神技】（アポローン・コア1個）", phase: "attack",
     board: () => ({
       me: base({ field: { spirits: spirits(1, 0, 1), nexuses: [], grandwalkers: [{ cardId: "BS44-X07", cores: 1 }] } }),

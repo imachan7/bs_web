@@ -2,6 +2,8 @@
 import type { CardInstance, GameView } from "../../../server/src/type"
 import { tr } from "../../../shared/i18n"
 import { activatableAbilities, grandwalkerSkills } from "../../../shared/rules"
+import { card } from "../../../shared/cardDb"
+import type { GrandwalkerEffectDef } from "../../../server/src/type"
 
 // 普通のネクサスと、場に出た順に1列で並べる（置き場ごとに並べると、配置のたびに後ろの置き場のカードがずれる）。instanceId は出た順の通し番号
 export function nexusRow(field: { nexuses: CardInstance[]; grandwalkers: CardInstance[] }): CardInstance[] {
@@ -34,18 +36,21 @@ export function skillButtons(view: GameView, inst: CardInstance, mobile: boolean
     })
 }
 
-// 【神技】のボタンに出ない、今使える起動効果（フラッシュで使う【神域】。CB07-CP01 ほか）。使えるときだけ出す
+// 【神技：N】のボタンに出ない、今使える起動効果。フラッシュで使う【神域】（CB07-CP01 ほか）と、
+// コアの数を選ぶ【神技：3/5】（BS46-X09 創界神ゼウス）がここに来る。使えるときだけ出し、
+// ボタンの文字は効果の ability（神技／神域）で呼び分ける（#2408）
 export function domainButtons(view: GameView, inst: CardInstance): HTMLButtonElement[] {
     const skills = grandwalkerSkills(view, view.you, inst)
     return activatableAbilities(view, view.you, inst)
         .filter((a) => !skills.some((s) => s.effectId === a.effectId))
         .map((a) => {
+            const ability = (card(inst.cardId).effects.find((e) => e.id === a.effectId) as GrandwalkerEffectDef | undefined)?.ability
             const btn = document.createElement("button")
             btn.className = "activate-badge skill-badge"
             btn.dataset.activate = a.instanceId ?? inst.instanceId
             btn.dataset.effect = a.effectId
-            btn.textContent = tr`神域`
-            btn.title = tr`【神域】の効果を使う`
+            btn.textContent = ability === "skill" ? tr`神技` : tr`神域`
+            btn.title = ability === "skill" ? tr`【神技】の効果を使う` : tr`【神域】の効果を使う`
             return btn
         })
 }
