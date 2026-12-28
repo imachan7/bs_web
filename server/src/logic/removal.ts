@@ -1809,6 +1809,8 @@ export function destroyNexus(
         ...(context?.sourcePid !== undefined ? { actorPid: context.sourcePid } : {}),
         ...(context?.sourceType !== undefined ? { sourceType: context.sourceType } : {}),
         ...(context?.sourceColors !== undefined ? { sourceColors: context.sourceColors } : {}),
+        ...(context?.sourceCardId !== undefined ? { sourceCardId: context.sourceCardId } : {}),
+        ...(context?.pierce !== undefined ? { pierce: context.pierce } : {}),
     })
     if (denial !== null) {
         log(state, `${player.name}の${getCard(inst.cardId).name}（ネクサス）は破壊されなかった（${denial}）。`)

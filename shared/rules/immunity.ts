@@ -67,8 +67,8 @@ export function cantBounceActive(
     return false
 }
 
-// 発生源のコスト一覧（場の個体は合体ブレイヴ込みの実効コスト、場外はカード印刷コスト。CB08-059）
-function resolveSourceCosts(
+// 発生源のコスト一覧（場の個体は合体ブレイヴ込みの実効コスト、場外はカード印刷コスト。CB08-059・Q1214〜Q1218）
+export function resolveSourceCosts(
     board: Board,
     sourceCost: number | undefined,
     sourceInstanceId: string | undefined,

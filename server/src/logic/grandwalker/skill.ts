@@ -163,6 +163,7 @@ export function usableGrandwalkerSkills(
         }
         if (e.oncePerBattle && isOncePerBattleUsed(state, gw, e.id)) continue
         if (e.oncePerGameByKeyword !== undefined && state.players[pid].usedOncePerGameKeywords?.includes(e.oncePerGameByKeyword)) continue
+        if (e.oncePerGameByName === true && state.players[pid].usedOncePerGameNames?.includes(gwCard.name)) continue
         const pruned = pruneSkillActionForTreatedCount(e.action, treatedCount)
         if (pruned === null) continue
         if (!canResolve(state, pid, afterGw, skillBodyWithoutCoreCost(pruned), gwColors, "nexus")) continue

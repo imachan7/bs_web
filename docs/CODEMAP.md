@@ -259,9 +259,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `matchesOwnHeavyArmorColor`（fn）：スピリット inst の【重装甲】（付与された色も含む）の色と相手スピリットの色が一致するか。
 - `hasSuperArmorAgainst`（fn）：【超装甲】（BS25）。装甲との差は**アルティメットの効果も防ぐ**ことだけ（shared/rules/resistance.ts）。
 - `hasSuperHeavyArmorAgainst`（fn）：【超重装甲】（BS36・Q5950）。相手の指定色の全カード種別（スピリット/アルティメット/ブレイヴ/ネクサス/マジック）の
+- `hasCostArmorAgainst`（fn）：【PS装甲】【弾幕】（SD52・SD54。Q1213〜Q1218・Q1232〜Q1234）。指定コスト以下の相手の効果すべて（全種別・バースト含む）を受けない。
 - `heavyArmorColorsOf`（fn）：器AJ：instがその時点で実際に持つ【重装甲】の色を列挙する（静的keyword＋heavyArmorColorsGranted。
 - `hasBraveImmuneAgainst`（fn）：第3の耐性軸：相手のブレイヴの効果を受けない（kind:"braveImmuneGrant"）。装甲/重装甲とは別枠
-- `hasArmorNamedEffect`（fn）：効果名に「装甲」を含む効果（【装甲】【重装甲】【超装甲】【超重装甲】）をいずれかの色で持っているか（G45-4・BS45-027）
+- `hasArmorNamedEffect`（fn）：効果名に「装甲」を含む効果（【装甲】【重装甲】【超装甲】【超重装甲】【PS装甲】）を持っているか（G45-4・BS45-027）
 
 ## shared/rules/attack.ts
 
@@ -417,7 +418,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `timedContentsOn`（fn）
 - `uTriggerDestroyBpBonusOn`（fn）：この個体（アルティメット）に掛かっている uTriggerDestroyBpBonus の合計。destroyBpThresholdBonus の期間つき版（SJ14-27-3）。
 - `timedRecordsOn`（fn）：記録を出した側（ownerPid）が要る判定のために、当たった記録そのものを記録順で返す
-- `timedKeywords`（fn）：この個体に期間つき効果で与えられたキーワード（colors＝【装甲】の色）
+- `timedKeywords`（fn）：この個体に期間つき効果で与えられたキーワード（colors＝【装甲】の色、sourceMaxCost＝【PS装甲】【弾幕】の上限コスト）
 - `timedRecordsFor`（fn）：このプレイヤーに掛かっている期間つき効果の記録
 - `timedContentsFor`（fn）：このプレイヤーに掛かっている期間つき効果の内容
 - `isBeforeBlockWindow`（fn）：ブロック宣言前のフラッシュタイミングか。ブロックされずにライフで受ける場合はその場でバトルが終わるので、
@@ -683,6 +684,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `hasMagicImmunity`（fn）：⚠️ **これは boardResistanceAgainst の内部実装**。個別に呼ぶと他の耐性軸が抜けるので、
 - `hasBounceImmunity`（fn）：発生源の持ち主の familyFilter/colorFilter 一致スピリットは、相手の効果によるバウンス
 - `cantBounceActive`（fn）：globalConstraint cantBounce。発生源の持ち主基準の phase/turn を見るので hasGlobalConstraint ではなく専用に走査する
+- `resolveSourceCosts`（fn）：発生源のコスト一覧（場の個体は合体ブレイヴ込みの実効コスト、場外はカード印刷コスト。CB08-059・Q1214〜Q1218）
 - `hasDestroyImmunity`（fn）：actorPid＝破壊する効果の持ち主（by:"opponent" は相手の効果だけ、by:"any" は自分の効果も防ぐ。F17）。
 - `hasTimedEffectDestroyImmunity`（fn）：期間つき「効果で破壊されない」（TimedContent effectIndestructible。BS41-067）。
 - `hasTimedEffectBounceImmunity`（fn）：期間つき「効果で手札/デッキに戻らない」（TimedContent effectUnbounceable。FCB07-11・CB07-050）。
@@ -954,7 +956,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## shared/rules/pierce.ts
 
 - `ArmorName`（型）
-- `ALL_ARMOR_NAMES`（const）：効果名に「装甲」を含む耐性のすべて
+- `ALL_ARMOR_NAMES`（const）：効果名に「装甲」を含む耐性のすべて（【弾幕】は「装甲」を含まないため入れない）
 - `Pierce`（型）：名前で挙げた耐性だけが防げる（空なら何でも貫く）／名前で挙げた耐性だけを貫く
 - `pierces`（fn）：貫通 pierce が、耐性 by（null＝「効果を受けない」「破壊されない」「疲労しない」など名前の無い耐性）を貫くか
 

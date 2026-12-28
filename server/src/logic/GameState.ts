@@ -1394,6 +1394,7 @@ function publicPlayerView(player: PlayerState, burstRevealed: boolean): PlayerVi
         ...(player.onceByNameUsed ? { onceByNameUsed: player.onceByNameUsed } : {}),
         ...(player.onceByNameUsedCount ? { onceByNameUsedCount: player.onceByNameUsedCount } : {}),
         ...(player.usedOncePerGameKeywords ? { usedOncePerGameKeywords: [...player.usedOncePerGameKeywords] } : {}),
+        ...(player.usedOncePerGameNames ? { usedOncePerGameNames: [...player.usedOncePerGameNames] } : {}),
         ...(player.payAssistUsedThisTurn ? { payAssistUsedThisTurn: player.payAssistUsedThisTurn } : {}),
         burstSetThisTurn: player.burstSetThisTurn,
         // ソウルコアの居場所は公開情報（盤上で区別できる形で置かれる）

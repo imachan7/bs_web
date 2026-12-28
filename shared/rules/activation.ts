@@ -509,10 +509,21 @@ export function braveCombineOntoSelfCandidates(board: Board, pid: PlayerId, self
 // 起動能力の「〜することで」の後半を解決できるか（COST_MODEL §1。2026-10-16 ユーザー確認：できないなら起動できない）。
 // サーバーとクライアントの両方が同じ関数を呼ぶ。pay は shared/rules/payResolve.ts の共有判定（#1529 PR2）。
 // pay 以外は destroy・スピリットに置く timedEffect・手札への付与だけを判定し、ほかの action は常に true（直接起動の従来判定を変えないため）
-export function activatedActionResolvable(board: Board, pid: PlayerId, source: CardInstance, action: EffectAction, excludedId?: string, ctx?: PayJudgeContext): boolean {
+export function activatedActionResolvable(board: Board, pid: PlayerId, source: CardInstance, action: EffectAction, excludedId?: string, ctx?: PayJudgeContext, sourceCostOverride?: number): boolean {
     // 「その後」で続く文も、ことで の後半としてすべて解決できなければならない（COST_MODEL）。if の中は条件しだいなので見ない。
     // sequence の中の pay は「払えなければそこだけ不発」で前の文は解決する（ウィンガルのランサー）ので、払えるかを見ない＝最上位の pay だけが起動可否を決める
-    if (action.type === "sequence") return action.actions.every((a) => a.type === "pay" || activatedActionResolvable(board, pid, source, a, excludedId, ctx))
+    if (action.type === "sequence") {
+        let nextCost = sourceCostOverride
+        for (const a of action.actions) {
+            if (a.type === "pay") continue
+            if (!activatedActionResolvable(board, pid, source, a, excludedId, ctx, nextCost)) return false
+            if (a.type === "timedEffect" && a.target === "self") {
+                const setCost = a.content.find((c): c is Extract<typeof c, { type: "cost" }> => c.type === "cost" && c.setTo !== undefined)?.setTo
+                if (setCost !== undefined) nextCost = setCost
+            }
+        }
+        return true
+    }
     if (action.type === "chooseActionMode" && action.viableOnly) {
         return action.modes.some((m) => m.actions.every((a) => activatedActionResolvable(board, pid, source, a, excludedId, ctx)))
     }
@@ -545,8 +556,9 @@ export function activatedActionResolvable(board: Board, pid: PlayerId, source: C
         if ([returnFilter.maxBp, returnFilter.minBp, returnFilter.exactBp].some((v) => typeof v === "string")) return true
         const oppPid: PlayerId = pid === "p1" ? "p2" : "p1"
         const srcCard = card(source.cardId)
-        const bounce: EffectAttempt = { op: "bounce", scope: "targeted", actorPid: pid, sourceType: srcCard.type, sourceColors: srcCard.colors, probing: true, ...(action.pierce !== undefined ? { pierce: action.pierce } : {}) }
-        return board.players[oppPid].field.spirits.filter((s) => !isWaiting(s) && matchesTarget(board, oppPid, s, returnFilter, source.instanceId) && boardResistanceAgainst(board, oppPid, s, bounce) === null).length >= action.count
+        const bounce: EffectAttempt = { op: "bounce", scope: "targeted", actorPid: pid, sourceType: srcCard.type, sourceColors: srcCard.colors, sourceCardId: source.cardId, sourceInstanceId: source.instanceId, ...(sourceCostOverride !== undefined ? { sourceCost: sourceCostOverride } : {}), probing: true, ...(action.pierce !== undefined ? { pierce: action.pierce } : {}) }
+        const need = action.upTo === true ? 1 : action.count
+        return board.players[oppPid].field.spirits.filter((s) => !isWaiting(s) && matchesTarget(board, oppPid, s, returnFilter, source.instanceId) && boardResistanceAgainst(board, oppPid, s, bounce) === null).length >= need
     }
     // 自分のスピリットを回復する単純な形だけ（filter・kinds・all・target 付きは従来どおり true）
     if (action.type === "refresh" && action.target === undefined && typeof action.count === "number" && !action.all && action.filter === undefined && action.anySide !== true && action.countCounter === undefined && !action.eventTargetOnly) {
@@ -734,6 +746,10 @@ function activatableAbilitiesOf(
         }
         // ゲーム中に1回しか使えないキーワード能力（プレイヤーごと。【EXドライブ】Q18059・Q18060）
         if (e.oncePerGameByKeyword !== undefined && board.players[pid].usedOncePerGameKeywords?.includes(e.oncePerGameByKeyword)) {
+            continue
+        }
+        // ゲーム中に1回しか使えない同名能力（プレイヤー・カード名ごと。SD54-014・Q24275）
+        if (e.oncePerGameByName === true && board.players[pid].usedOncePerGameNames?.includes(card(source.cardId).name)) {
             continue
         }
         // コスト省略時は追加コストなし（BS08帝竜騎サイクル）
