@@ -225,6 +225,7 @@ function createPlayer(id: PlayerId, name: string, deckSpec: DeckSpec, soulCore =
         trashCards: [],
         excludedCards: [],
         tegamoto: [],
+        tegamotoFaceDown: [],
         field: { spirits: [], ultimates: [], nexuses: [], grandwalkers: [], combinedBraves: [], magics: [] },
         turnVirtualInstances: [],
         battleVirtualInstances: [],
@@ -382,7 +383,7 @@ function boardFingerprint(state: GameState): string {
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         const p = state.players[pid]
         parts.push(
-            `${p.deck.length},${p.hand.length},${p.trashCards.length},${p.tegamoto.length}`,
+            `${p.deck.length},${p.hand.length},${p.trashCards.length},${p.tegamoto.length},${p.tegamotoFaceDown.length}`,
             `${battlers(p).length},${nexusInstances(p).length}`,
             `${p.life},${p.reserve},${p.trashCores},${p.deckSideCores}`,
             [...battlers(p), ...nexusInstances(p)].map((i) => `${i.instanceId}:${i.cores}`).join("|"),
@@ -1358,6 +1359,8 @@ function publicPlayerView(player: PlayerState, burstRevealed: boolean): PlayerVi
         trashCards: [...player.trashCards],
         excludedCards: [...player.excludedCards],
         tegamoto: [...player.tegamoto],
+        tegamotoFaceDown: null,
+        tegamotoFaceDownCount: player.tegamotoFaceDown.length,
         field: fieldView(player, true),
         turnVirtualInstances: player.turnVirtualInstances.map((s) => ({ ...s })),
         battleVirtualInstances: player.battleVirtualInstances.map((s) => ({ ...s })),
@@ -1382,6 +1385,7 @@ function publicPlayerView(player: PlayerState, burstRevealed: boolean): PlayerVi
 function ownPlayerFields(player: PlayerState, opponent: PlayerState): Partial<PlayerView> {
     return {
         hand: [...player.hand],
+        tegamotoFaceDown: [...player.tegamotoFaceDown],
         field: fieldView(player, false),
         burst: player.burst,
         ...(player.tempHandKeywordGrants ? { tempHandKeywordGrants: [...player.tempHandKeywordGrants] } : {}),
@@ -1425,11 +1429,11 @@ function isPublicSourceCard(state: GameState, cardId: string): boolean {
     return false
 }
 
-// 見る人（viewer）から見て、そのカードが公開情報または自分の非公開領域（手札・バースト）にあるか
+// 見る人（viewer）から見て、そのカードが公開情報または自分の非公開領域（手札・裏向きの手元・バースト）にあるか
 function isCardVisibleTo(state: GameState, viewer: PlayerId, cardId: string): boolean {
     if (isPublicSourceCard(state, cardId)) return true
     const me = state.players[viewer]
-    return me.hand.includes(cardId) || me.burst === cardId
+    return me.hand.includes(cardId) || me.tegamotoFaceDown.includes(cardId) || me.burst === cardId
 }
 
 // 盤面上の公開個体ならその instanceId を返し、それ以外は null

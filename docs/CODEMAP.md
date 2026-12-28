@@ -50,6 +50,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `Board`（型）
 - `EffectSourceContext`（型）：解決中の効果の発生源（サーバーの GameState.currentEffectSource のうち判定が読む分）。
 - `deckCountOf`（fn）：デッキの枚数。クライアント（PlayerView）は deckCount、サーバー（PlayerState）は deck 配列から求める
+- `tegamotoFaceDownCountOf`（fn）：裏向きの手元の枚数。クライアント（PlayerView）は tegamotoFaceDownCount、サーバー（PlayerState）は配列長から求める
 - `_GameStateIsBoard`（型）
 - `_GameViewIsBoard`（型）
 
@@ -1878,6 +1879,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `MagicFreeUseCandidate`（型）
 - `magicFreeUseCandidates`（fn）：手札/手元からコストを支払わずに使用できるマジックカードの候補（pay.ts の成立判定と共用）
+
+## server/src/logic/actions/tegamotoFaceDown.ts
+
+- `moveDeckToTegamotoFaceDown`（fn）
 
 ## server/src/logic/actions/timedEffectCombo.ts
 

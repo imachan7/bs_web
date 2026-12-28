@@ -205,12 +205,13 @@ export function validateSummon(
     preludeTargets?: SummonPreludeTarget[],
     payAllCost?: number, // F47-33：「payAllCostコストで召喚コストすべてを支払う」を選んだときの額
     extraExcludeTrashIndices?: number[], // kind:"summonExtraExclude" の追加コストでトラッシュから除外するカード（CB06-041）
+    fromTegamotoFaceDown?: boolean, // 裏向きの手元から召喚する（Q649・Q653〜Q658）
 ): string | null {
     const player = state.players[pid]
     const cardId = player.hand[handIndex]
     if (cardId === undefined) return "手札にカードがありません"
     const card = getCard(cardId)
-    const banned = fromTegamoto === true ? tegamotoCardsBanned(state, pid, cardId) : handCardBanned(state, pid, cardId)
+    const banned = fromTegamotoFaceDown === true ? tegamotoCardsBanned(state, pid) : fromTegamoto === true ? tegamotoCardsBanned(state, pid, cardId) : handCardBanned(state, pid, cardId)
     if (banned) return banned
     // ブレイヴは単体で場に出すと**スピリットとして扱われる**ので、どちらもここを通る（§1.1）
     if (!isSummonableCardType(card.type)) return "スピリットカードではありません"
@@ -467,7 +468,7 @@ export function validateSummon(
         }
     }
     const preludeCheck = validateSummonPreludeAndCost(state, pid, cardId, {
-        preludeTargets, paySources, exReductionSymbols, fromTegamoto, useOptionalCost, millDeckCount,
+        preludeTargets, paySources, exReductionSymbols, fromTegamoto, fromTegamotoFaceDown, useOptionalCost, millDeckCount,
         sokuFree, useSurchargeOnly: altSummon !== null || isSoulSoku || isSoulCoreToTrash,
         payOffInstanceId, payOffBlocked: altSummon !== null || sokuFree || isSoulSoku || isSoulCoreToTrash || isFlashFree,
         ...(payAllCost !== undefined ? { payAllCost } : {}),
@@ -512,7 +513,7 @@ export function validateSummon(
                   ? 0
                   : Math.max(
                         0,
-                        effectiveCost(state, pid, card, false, exReductionSymbols, false, true, false, fromTegamoto === true ? "tegamoto" : undefined, useOptionalCost, undefined, false, millDeckCount ?? 0) - surcharge,
+                        effectiveCost(state, pid, card, false, exReductionSymbols, false, true, false, fromTegamotoFaceDown === true ? "tegamotoFaceDown" : fromTegamoto === true ? "tegamoto" : undefined, useOptionalCost, undefined, false, millDeckCount ?? 0) - surcharge,
                     )
         if (sokuFree || isFlashFree || printedPaid < needsCost.minCost) {
             noteCoverage(needsCost, "summonNeedsCost")
@@ -1000,15 +1001,18 @@ export function validateCastMagic(
     // 「自分の◯シンボルがあれば[ソウルコア]だけで使用できる」（kind:"soulCoreOnlyCast"）で使用する
     useSoulCoreOnly?: boolean,
     timing?: "main" | "flash",
+    fromTegamotoFaceDown?: boolean,
 ): string | null {
     const player = state.players[pid]
-    const cardId = fromTegamoto ? player.tegamoto[handIndex] : player.hand[handIndex]
-    if (cardId === undefined) return fromTegamoto ? "手元にカードがありません" : "手札にカードがありません"
+    const anyTegamoto = fromTegamoto === true || fromTegamotoFaceDown === true
+    const cardId = fromTegamotoFaceDown ? player.tegamotoFaceDown[handIndex] : fromTegamoto ? player.tegamoto[handIndex] : player.hand[handIndex]
+    if (cardId === undefined) return anyTegamoto ? "手元にカードがありません" : "手札にカードがありません"
     const card = getCard(cardId)
-    // 手札に限った使用禁止は、手元からの使用には掛からない（Q2592 と同じ考え方。#528）
-    const bannedMagic = fromTegamoto ? tegamotoCardsBanned(state, pid, cardId) : handCardBanned(state, pid, cardId)
+    // 手札に限った使用禁止は、手元からの使用には掛からない（Q2592 と同じ考え方。#528）。裏向きの手元は自身の手元耐性が働かない（Q653）
+    const bannedMagic = fromTegamotoFaceDown ? tegamotoCardsBanned(state, pid) : fromTegamoto ? tegamotoCardsBanned(state, pid, cardId) : handCardBanned(state, pid, cardId)
     if (bannedMagic) return bannedMagic
-    if (!isMagicCard(card, fromTegamoto ? "tegamoto" : "hand", state, pid)) return "マジックカードではありません"
+    // 裏向きの手元では「マジックカードとしても扱う」等の効果が働かないため、本来のマジックカードのみ使用可（Q655）
+    if (fromTegamotoFaceDown ? card.type !== "magic" : !isMagicCard(card, fromTegamoto ? "tegamoto" : "hand", state, pid)) return "マジックカードではありません"
 
     if (targetInstanceId !== undefined) {
         const exists =
@@ -1046,7 +1050,7 @@ export function validateCastMagic(
     const allMagicEffects = magicEffectsOf(card, state, pid)
     const useEntries = allMagicEffects.filter((e) => e.timing === useTiming)
     const paidWithSoulCore = useSoulCoreOnly === true || paySoulCoreFromReserve === true || (paySources ?? []).some((src) => src.includeSoulCore === true)
-    const nonPayErr = castMagicNonPaymentDenial(state, pid, card, useTiming, fromTegamoto === true, paySources, paidWithSoulCore)
+    const nonPayErr = castMagicNonPaymentDenial(state, pid, card, useTiming, anyTegamoto, paySources, paidWithSoulCore)
     if (nonPayErr) return nonPayErr
 
     // 《継召》のEXシンボル除外軽減（validateSummon と同じ検証）：候補はトラッシュのEXシンボル持ちカードに限り、
@@ -1090,7 +1094,7 @@ export function validateCastMagic(
     // doCastMagic と同じ候補の最初の1つで割り引く
     const magicAssist = magicPayAssistCandidates(state, pid)[0]
     const magicAssistDiscount = magicAssist ? magicAssist.discount : 0
-    const magicCost = Math.max(0, effectiveCost(state, pid, card, false, exReductionSymbols, false, !fromTegamoto, false, undefined, undefined, true) - magicAssistDiscount)
+    const magicCost = Math.max(0, effectiveCost(state, pid, card, false, exReductionSymbols, false, !anyTegamoto, false, fromTegamotoFaceDown ? "tegamotoFaceDown" : undefined, undefined, true) - magicAssistDiscount)
     // requiresSoulCorePayment（BS31-101-2）：使う timing のエントリにあれば、支払いに[ソウルコア]が必須
     if (!useSoulCoreOnly && useEntries.some((e) => e.kind === "magic" && e.requiresSoulCorePayment === true)) {
         const soulError = soulCorePaymentError({ cost: magicCost, paySoulCoreFromReserve, paySources, soulCore: player.soulCore })
@@ -1100,7 +1104,7 @@ export function validateCastMagic(
         ? null // [ソウルコア]だけで使用するとき通常コアの支払い検証は不要（コスト0として扱う）
         : validatePaySources(state, pid, magicCost, paySources, paySoulCoreFromReserve, undefined, undefined, paySoulCoreFromReserve === true)
     if (payError) return payError
-    return reserveTaxPayDenial(state, pid, "magic", !fromTegamoto, magicCost, paySources, useSoulCoreOnly)
+    return reserveTaxPayDenial(state, pid, "magic", !anyTegamoto, magicCost, paySources, useSoulCoreOnly)
 }
 
 export function validateMoveCore(

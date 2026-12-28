@@ -145,7 +145,7 @@ export function moveCardsPayableShared(
         return false
     }
     const zonePid = action.side === "opponent" ? opponentOf(owner) : owner
-    if (action.from === "deck" && action.dest === "excluded") {
+    if (action.from === "deck" && (action.dest === "excluded" || action.dest === "tegamotoFaceDown")) {
         const need = typeof action.count === "number" ? action.count : 1
         return need >= 1 && deckCountOf(board.players[zonePid]) >= need
     }

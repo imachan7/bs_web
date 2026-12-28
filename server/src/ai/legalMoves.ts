@@ -573,6 +573,73 @@ function handMoves(state: GameState, pid: PlayerId): AiMove[] {
             }
         }
     })
+    // 自分の裏向きの手元（tegamotoFaceDown）：通常召喚と本来のマジック使用のみ列挙する（相手の裏向きは読まない。Q649・Q655）
+    player.tegamotoFaceDown.forEach((cardId, faceDownIndex) => {
+        const card = getCard(cardId)
+        if (card.type === "spirit" || card.type === "ultimate" || card.type === "brave") {
+            const levelsDesc = [...card.levels].map((l) => l.level).sort((a, b) => b - a)
+            player.hand.push(cardId)
+            const tempIndex = player.hand.length - 1
+            try {
+                for (const o of payLevels(state, pid, levelsDesc, true, (lv, ps) =>
+                    validateSummon(state, pid, tempIndex, ps, lv, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, true, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, true),
+                )) {
+                    moves.push({
+                        action: { type: "summon", handIndex: faceDownIndex, fromTegamotoFaceDown: true, level: o.level, ...(o.paySources ? { paySources: o.paySources } : {}) },
+                        reason: `${card.name}を裏向きの手元からLv${o.level}で召喚`,
+                        added: true,
+                    })
+                }
+                if (card.type === "brave") {
+                    for (const hostId of braveCombineCandidates(state, pid, cardId)) {
+                        const hostName = getCard(battlers(player).find((sp) => sp.instanceId === hostId)!.cardId).name
+                        for (const o of payLevels(state, pid, levelsDesc, false, (lv, ps) =>
+                            validateSummon(state, pid, tempIndex, ps, lv, undefined, undefined, hostId, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, true, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, true),
+                        )) {
+                            moves.push({
+                                action: { type: "summon", handIndex: faceDownIndex, fromTegamotoFaceDown: true, level: o.level, braveTargetInstanceId: hostId, ...(o.paySources ? { paySources: o.paySources } : {}) },
+                                reason: `${card.name}を裏向きの手元から${hostName}に直接合体`,
+                                added: true,
+                            })
+                        }
+                    }
+                }
+            } finally {
+                player.hand.pop()
+            }
+        }
+        if (card.type === "magic") {
+            const cast = (check: (ps?: PaySource[]) => string | null): { paySources?: PaySource[] } | null => {
+                if (check() === null) return {}
+                const ps = fieldPaid(state, pid, check)
+                return ps ? { paySources: ps } : null
+            }
+            const push = (o: { paySources?: PaySource[] }, extra: Record<string, unknown>, reason: string, timing: "main" | "flash"): void => {
+                moves.push({
+                    action: { type: "castMagic", handIndex: faceDownIndex, fromTegamotoFaceDown: true, ...extra, ...(o.paySources ? { paySources: o.paySources } : {}) } as GameAction,
+                    reason,
+                    tags: magicTags(cardId, timing),
+                    added: true,
+                })
+            }
+            const plain = cast((ps) => validateCastMagic(state, pid, faceDownIndex, undefined, ps, undefined, undefined, undefined, undefined, undefined, true))
+            if (plain) {
+                push(plain, {}, `${card.name}を裏向きの手元から使用`, state.battle ? "flash" : "main")
+                if (!state.battle && magicTimingChoosable(card)) {
+                    const flash = cast((ps) => validateCastMagic(state, pid, faceDownIndex, undefined, ps, undefined, undefined, undefined, undefined, "flash", true))
+                    if (flash) push(flash, { timing: "flash" }, `${card.name}のフラッシュ効果を裏向きの手元から使用`, "flash")
+                }
+            } else {
+                for (const side of ["p1", "p2"] as const) {
+                    const field = state.players[side].field
+                    for (const inst of [...battlers(state.players[side]), ...field.nexuses]) {
+                        const o = cast((ps) => validateCastMagic(state, pid, faceDownIndex, inst.instanceId, ps, undefined, undefined, undefined, undefined, undefined, true))
+                        if (o) push(o, { targetInstanceId: inst.instanceId }, `${card.name}を裏向きの手元から${getCard(inst.cardId).name}に使用`, state.battle ? "flash" : "main")
+                    }
+                }
+            }
+        }
+    })
     return moves
 }
 

@@ -55,13 +55,14 @@ function hiddenFor(s: GameState, v: PlayerId): Set<string> {
     const op = s.players[other(v)]
     // デッキは目印の付いたものだけ見る：場からデッキへ戻ったカードは、見えていた時の番号のままなので漏れではない。
     // 相手の手札と伏せたバーストは目印が無くても見る（火入れが場面を作ったあとに手札へ足すカードには目印が付かない）
-    const hid = new Set<string>([...op.hand, ...[...op.deck, ...me.deck].filter((id) => id.endsWith("~h"))])
+    const hid = new Set<string>([...op.hand, ...op.tegamotoFaceDown, ...[...op.deck, ...me.deck].filter((id) => id.endsWith("~h"))])
     if (op.burst && op.burstRevealedCardId !== op.burst) hid.add(op.burst)
     for (const x of [...op.field.spirits, ...op.field.ultimates]) {
         for (const u of x.underCards ?? []) hid.add(u)
     }
     const vis = [
         ...me.hand,
+        ...me.tegamotoFaceDown,
         ...me.trashCards,
         ...op.trashCards,
         ...me.tegamoto,

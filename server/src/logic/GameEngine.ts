@@ -403,19 +403,7 @@ function dispatchAction(
         case "setNexus":
             return doSetNexus(state, pid, action.handIndex, action.paySources, action.level, action.millPay, action.paySoulCoreFromReserve, action.placeSoulCoreFromReserve, action.cores, action.reserveOneCorePay)
         case "castMagic":
-            return doCastMagic(
-                state,
-                pid,
-                action.handIndex,
-                action.targetInstanceId,
-                action.paySources,
-                action.fromTegamoto,
-                undefined,
-                action.exReductionTrashIndices,
-                action.paySoulCoreFromReserve,
-                action.useSoulCoreOnly,
-                action.timing,
-            )
+            return doCastMagic(state, pid, action.handIndex, action.targetInstanceId, action.paySources, action.fromTegamoto, undefined, action.exReductionTrashIndices, action.paySoulCoreFromReserve, action.useSoulCoreOnly, action.timing, undefined, action.fromTegamotoFaceDown)
         case "useHandBurstEffect": {
             const error = doUseHandBurstEffect(state, pid, action.handIndex, action.paySources, action.paySoulCoreFromReserve)
             if (error === null) passFlashPriority(state, pid)
@@ -659,7 +647,7 @@ export function doSummon(
     fromTegamoto?: boolean, // 手元から召喚する（validateSummon と同じ意味）
     cores?: number, // 置くコアの数（level より優先）
     millDeckCount?: number,
-    tegamotoSource?: { index: number; taken: boolean }, // 手元から召喚するときの元の位置（コスト計算後、手札の写しと同時に手元からも抜き、抜いたら taken を立てて呼び出し元へ返す）
+    tegamotoSource?: { index: number; taken: boolean; faceDown?: true }, // 手元から召喚するときの元の位置（コスト計算後、手札の写しと同時に手元からも抜き、抜いたら taken を立てて呼び出し元へ返す）
     oppReserveCores?: number, // kind:"summonPayFromOppReserve"（BS36-016-2）：相手のリザーブの通常コアから召喚コストに充当する個数
     useOptionalCost?: number, // kind:"optionalSummonCost" の任意コスト変更を使って召喚するときの指定コスト値
     modeArg?: SummonMode, // 召喚の方式（省略時は normal。#1756）
@@ -670,8 +658,9 @@ export function doSummon(
     skipHandUseNegate?: true,
     payAllCost?: number, extraExcludeTrashIndices?: number[], // F47-33 / CB06-041
 ): string | null {
+    const faceDown = tegamotoSource?.faceDown === true
     if (preludeResolution?.repaid === undefined) {
-        const error = validateSummon(state, pid, handIndex, paySources, level, substituteInstanceId, discardHandIndices, braveTargetInstanceId, altSummonNexusInstanceIds, shinsokuAssistInstanceIds, exReductionTrashIndices, paySoulCoreFromReserve, placeSoulCoreFromReserve, sokuFreeChoice, extraDiscardHandIndices, payOffInstanceId, fromTegamoto, cores, millDeckCount, oppReserveCores, useOptionalCost, modeArg, preludeTargets, payAllCost, extraExcludeTrashIndices)
+        const error = validateSummon(state, pid, handIndex, paySources, level, substituteInstanceId, discardHandIndices, braveTargetInstanceId, altSummonNexusInstanceIds, shinsokuAssistInstanceIds, exReductionTrashIndices, paySoulCoreFromReserve, placeSoulCoreFromReserve, sokuFreeChoice, extraDiscardHandIndices, payOffInstanceId, fromTegamoto, cores, millDeckCount, oppReserveCores, useOptionalCost, modeArg, preludeTargets, payAllCost, extraExcludeTrashIndices, faceDown)
         if (error) return error
     }
 
@@ -791,7 +780,7 @@ export function doSummon(
               : summonCostWithPrelude(state, pid, cardId, preludeTargets, {
                     exReductionSymbols,
                     fromHand: true,
-                    ...(fromTegamoto === true ? { origin: "tegamoto" as const } : {}),
+                    ...(faceDown ? { origin: "tegamotoFaceDown" as const } : fromTegamoto === true ? { origin: "tegamoto" as const } : {}),
                     ...(useOptionalCost !== undefined ? { costOverride: useOptionalCost } : {}),
                     ...(actualMilled > 0 ? { millDeckCount: actualMilled } : {}),
                     ...(preludePreventedKeys !== undefined ? { preventedKeys: preludePreventedKeys } : {}),
@@ -863,14 +852,15 @@ export function doSummon(
     })
     if (!payPlan.ok) return null
     const { maintain, discardPaid, discardIds, paidWithSoulCore } = payPlan
-    const paidOriginalCost = payAllCost === undefined && !sokuFree && altSummonNexusInstanceIds === undefined && !isSoulSoku && !isSoulCoreToTrash && payOff === undefined && discardPaid === 0 && actualMilled === 0 && preludeDiscount === 0 && isOriginalSummonCost(state, pid, card, { fromHand: true, ...(fromTegamoto === true ? { origin: "tegamoto" as const } : {}), ...(useOptionalCost !== undefined ? { costOverride: useOptionalCost } : {}), exReductionSymbols })
+    const paidOriginalCost = payAllCost === undefined && !sokuFree && altSummonNexusInstanceIds === undefined && !isSoulSoku && !isSoulCoreToTrash && payOff === undefined && discardPaid === 0 && actualMilled === 0 && preludeDiscount === 0 && isOriginalSummonCost(state, pid, card, { fromHand: true, ...(faceDown ? { origin: "tegamotoFaceDown" as const } : fromTegamoto === true ? { origin: "tegamoto" as const } : {}), ...(useOptionalCost !== undefined ? { costOverride: useOptionalCost } : {}), exReductionSymbols })
     consumeSummonCostSetOnce(state, pid, card); consumeHandCostDelta(state, pid, cardId)
     // summonPrelude の手札破棄対象は handIndex で抜く前に cardId へ解決しておく
     const preludeDiscardCards = resolvePreludeDiscardCardIds(state, pid, cardId, preludeTargets, fromTegamoto !== true ? handIndex : undefined)
     // **召喚するカードを先に手札から抜く**：破棄の対象に自分自身が混ざらないようにする
     player.hand.splice(handIndex, 1)
     if (tegamotoSource !== undefined) {
-        player.tegamoto.splice(tegamotoSource.index, 1)
+        if (tegamotoSource.faceDown) player.tegamotoFaceDown.splice(tegamotoSource.index, 1)
+        else player.tegamoto.splice(tegamotoSource.index, 1)
         tegamotoSource.taken = true
     }
     if (extraIds.length > 0) {

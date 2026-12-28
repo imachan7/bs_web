@@ -1022,12 +1022,13 @@ function costReasonOf(action: EffectAction): string {
 
 // 旧 type ごとの理由の文言を、どこから・どこへで引き継ぐ
 function moveCardsUnpayableReason(a: Extract<EffectAction, { type: "moveCards" }>): string {
-    const zone = a.from === "hand" ? "手札" : a.from === "trash" ? "トラッシュ" : "オープンしたカード"
+    const zone = a.from === "hand" ? "手札" : a.from === "trash" ? "トラッシュ" : a.from === "deck" ? "デッキ" : "オープンしたカード"
     if (a.dest === "trash") return `${zone}に破棄できるカードがない`
     if (a.dest === "summon") return `${zone}に召喚できるカードがない`
     if (a.dest === "hand") return `${zone}に回収できるカードがない`
     if (a.dest === "deckTop" || a.dest === "deckBottom") return `${zone}にデッキへ戻せるカードがない`
     if (a.dest === "fieldMagic") return `${zone}にフィールドへ置けるカードがない`
+    if (a.dest === "tegamotoFaceDown") return `${zone}に裏向きで手元へ置けるカードがない`
     return `${zone}に動かせるカードがない`
 }
 

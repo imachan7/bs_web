@@ -34,9 +34,11 @@ export function countEffectCounter(
     }
     if (counter === "exhaustedEnemies") return countExhaustedEnemies(state, owner, opp, sourceType)
     if (counter === "opponentHand") return state.players[opp].hand.length
-    if (counter === "ownHandPlusTegamoto") return state.players[owner].hand.length + state.players[owner].tegamoto.length
-    if (counter === "opponentHandPlusTegamoto") return state.players[opp].hand.length + state.players[opp].tegamoto.length
-    if (counter === "opponentTegamoto") return state.players[opp].tegamoto.length
+    // 手元の枚数を数える所は裏向きも含める（Q650）
+    if (counter === "ownHandPlusTegamoto") return state.players[owner].hand.length + state.players[owner].tegamoto.length + state.players[owner].tegamotoFaceDown.length
+    if (counter === "opponentHandPlusTegamoto") return state.players[opp].hand.length + state.players[opp].tegamoto.length + state.players[opp].tegamotoFaceDown.length
+    if (counter === "opponentTegamoto") return state.players[opp].tegamoto.length + state.players[opp].tegamotoFaceDown.length
+    if (counter === "ownTegamotoFaceDown") return state.players[owner].tegamotoFaceDown.length
     if (counter === "ownHand") return state.players[owner].hand.length
     if (counter === "ownDeck") return state.players[owner].deck.length
     if (counter === "ownSetBursts") return state.players[owner].burstSet ? 1 : 0
