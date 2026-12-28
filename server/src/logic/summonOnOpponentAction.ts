@@ -1,6 +1,7 @@
 // 相手の行動で誘発する、手札・トラッシュにあるカード自身の召喚・使用・《煌臨》（event が opponent… のもの）。
 // 提示・確認・支払い・召喚の共通処理は handFreeSummon.ts に残し、ここは収集だけを持つ（#2309 で分割）
 import { instKind, handCardBanned, matchesTarget, zoneSpiritEffectsDisabled } from "../../../shared/rules"
+import { matchesPick } from "../../../shared/rules/cardPick"
 import { trashCardEffectsDisabled } from "../../../shared/rules/constraints"
 import { kourinCheckCard } from "../../../shared/rules/kourin"
 import { noteCoverage } from "../../../shared/coverage"
@@ -476,3 +477,161 @@ export function takeQueuedSoulCoreTrashedPids(state: GameState, effectId: string
     return [...new Set(pids)]
 }
 
+
+// アタック宣言時点で確定した、相手アタック誘発召喚（opponentBattlerAttacked）の候補1枚分。
+// 【粉砕】や「ただちに」バーストで手札／トラッシュへ来た札を入れないため、宣言時点で
+// BattleState へ写して運び、アタック時効果の列を作る時点で項目化する（Q8053・S10）
+export type OpponentBattlerAttackedCandidate = {
+    pid: PlayerId
+    cardId: string
+    effectId: string
+    zone: "hand" | "trash"
+    occurrence: number
+}
+
+export function opponentBattlerAttackedCandidates(state: GameState, attackerPid: PlayerId, attacker: CardInstance): OpponentBattlerAttackedCandidate[] {
+    const pid = opponentOf(attackerPid)
+    const player = state.players[pid]
+    const candidates: OpponentBattlerAttackedCandidate[] = []
+    const seen: Record<string, number> = {}
+    const scanZone = (zone: "hand" | "trash", cards: readonly string[]): void => {
+        for (const cardId of cards) {
+            if (zoneSpiritEffectsDisabled(state, cardId)) continue
+            if (zone === "hand" && handCardBanned(state, pid, cardId) !== null) continue
+            if (zone === "trash" && trashCardEffectsDisabled(state, cardId, pid)) continue
+            const effect = getCard(cardId).effects.find((e) => e.kind === "freeSummonFromHand" && e.event === "opponentBattlerAttacked")
+            if (!effect || effect.kind !== "freeSummonFromHand" || effect.event !== "opponentBattlerAttacked") continue
+            if (!effect.zones.includes(zone)) continue
+            if (!matchesTarget(state, attackerPid, attacker, effect.subject)) continue
+            const seenKey = `${zone}:${cardId}`
+            const occurrence = (seen[seenKey] = (seen[seenKey] ?? 0) + 1)
+            candidates.push({ pid, cardId, effectId: effect.id, zone, occurrence })
+        }
+    }
+    scanZone("hand", player.hand)
+    scanZone("trash", player.trashCards)
+    return candidates
+}
+
+// 宣言時点で確定した候補をアタック時効果の列の項目にする。支払えない候補は列に入れない
+// （解決順の候補に手札の存在だけが残らないようにする）。集め直し（#1090）には入れないので、
+// 解決中にトラッシュへ落ちた同名は出ない
+export function opponentBattlerAttackedItems(state: GameState, candidates: readonly OpponentBattlerAttackedCandidate[]): CollectedTrigger[] {
+    const items: CollectedTrigger[] = []
+    for (const cand of candidates) {
+        const effect = getCard(cand.cardId).effects.find((e) => e.id === cand.effectId)
+        if (!effect || effect.kind !== "freeSummonFromHand" || effect.event !== "opponentBattlerAttacked") continue
+        const zoneList = cand.zone === "trash" ? state.players[cand.pid].trashCards : state.players[cand.pid].hand
+        if (zoneList.filter((id) => id === cand.cardId).length < cand.occurrence) continue
+        if (!canPayHandSummon(state, cand.pid, getCard(cand.cardId), cand.zone, effect.pay, handSummonMinMaintain(state, cand.pid, getCard(cand.cardId)))) continue
+        noteCoverage(effect, "freeSummonFromHand")
+        const then = effect.then
+        items.push({
+            key: `handFreeSummonOnOppBattlerAttacked:${cand.pid}:${cand.zone}:${cand.cardId}:${cand.occurrence}`,
+            label: effectPayLabel(cand.cardId, cand.zone, effect.pay),
+            frame: {
+                kind: "action",
+                selfInstanceId: null,
+                actorPid: cand.pid,
+                action: {
+                    type: "resolveHandFreeSummon",
+                    pid: cand.pid,
+                    cardId: cand.cardId,
+                    zone: cand.zone,
+                    pay: effect.pay,
+                    ...(then !== undefined ? { then } : {}),
+                    summonedBy: cand.cardId,
+                },
+            },
+            run: () => resolveHandFreeSummon(state, cand.pid, cand.cardId, effect.pay, then, undefined, cand.zone, undefined, undefined, undefined, undefined, cand.cardId),
+        })
+    }
+    return items
+}
+
+// セットしている自分のバーストが相手によって破棄されたとき、手札／トラッシュの
+// 「コストを支払わずに召喚できる」すべて（S10・BS50-011-1）。
+// fieldEvent ownBurstDiscardedByOpponent の extraItems として、場の誘発と同じ列に混ぜる
+export function ownBurstDiscardedHandItems(state: GameState, pid: PlayerId, discardedCardIds: readonly string[]): FieldEventExtraItem[] {
+    const items: FieldEventExtraItem[] = []
+    const player = state.players[pid]
+    const seen: Record<string, number> = {}
+    const scanZone = (zone: "hand" | "trash", cards: readonly string[]): void => {
+        for (const cardId of cards) {
+            if (zoneSpiritEffectsDisabled(state, cardId)) continue
+            if (zone === "hand" && handCardBanned(state, pid, cardId) !== null) continue
+            if (zone === "trash" && trashCardEffectsDisabled(state, cardId, pid)) continue
+            const effect = getCard(cardId).effects.find((e) => e.kind === "freeSummonFromHand" && e.event === "ownBurstDiscardedByOpponent")
+            if (!effect || effect.kind !== "freeSummonFromHand" || effect.event !== "ownBurstDiscardedByOpponent") continue
+            if (!effect.zones.includes(zone)) continue
+            if (!discardedCardIds.some((id) => matchesPick(id, effect.burstPick, undefined, undefined, state, pid))) continue
+            if (!canPayHandSummon(state, pid, getCard(cardId), zone, effect.pay, handSummonMinMaintain(state, pid, getCard(cardId)))) continue
+            noteCoverage(effect, "freeSummonFromHand")
+            const seenKey = `${zone}:${cardId}`
+            const nth = (seen[seenKey] = (seen[seenKey] ?? 0) + 1)
+            const then = effect.then
+            items.push({
+                key: `handFreeSummonOnOwnBurstDiscarded:${pid}:${zone}:${cardId}:${nth}`,
+                label: effectPayLabel(cardId, zone, effect.pay),
+                action: {
+                    type: "resolveHandFreeSummon",
+                    pid,
+                    cardId,
+                    zone,
+                    pay: effect.pay,
+                    ...(then !== undefined ? { then } : {}),
+                },
+                selfInstanceId: null,
+                actorPid: pid,
+            })
+        }
+    }
+    scanZone("hand", player.hand)
+    scanZone("trash", player.trashCards)
+    return items
+}
+
+// 相手がバースト効果以外で1コストも支払わずにスピリットを召喚したとき、手札／トラッシュの
+// 「召喚できる」すべて（S10・BS51-055-1。Q8093・Q8094）。
+// 召喚されたスピリットの『召喚時』と同じ列に並べる（「ただちに」ではない）
+export function opponentSummonedWithoutPayingHandItems(state: GameState, pid: PlayerId): CollectedTrigger[] {
+    const items: CollectedTrigger[] = []
+    const player = state.players[pid]
+    const seen: Record<string, number> = {}
+    const scanZone = (zone: "hand" | "trash", cards: readonly string[]): void => {
+        for (const cardId of cards) {
+            if (zoneSpiritEffectsDisabled(state, cardId)) continue
+            if (zone === "hand" && handCardBanned(state, pid, cardId) !== null) continue
+            if (zone === "trash" && trashCardEffectsDisabled(state, cardId, pid)) continue
+            const effect = getCard(cardId).effects.find((e) => e.kind === "freeSummonFromHand" && e.event === "opponentSummonedWithoutPaying")
+            if (!effect || effect.kind !== "freeSummonFromHand" || effect.event !== "opponentSummonedWithoutPaying") continue
+            if (!effect.zones.includes(zone)) continue
+            if (!canPayHandSummon(state, pid, getCard(cardId), zone, effect.pay, handSummonMinMaintain(state, pid, getCard(cardId)))) continue
+            noteCoverage(effect, "freeSummonFromHand")
+            const seenKey = `${zone}:${cardId}`
+            const nth = (seen[seenKey] = (seen[seenKey] ?? 0) + 1)
+            const then = effect.then
+            items.push({
+                key: `handFreeSummonOnOppSummonedWithoutPaying:${pid}:${zone}:${cardId}:${nth}`,
+                label: effectPayLabel(cardId, zone, effect.pay),
+                frame: {
+                    kind: "action",
+                    selfInstanceId: null,
+                    actorPid: pid,
+                    action: {
+                        type: "resolveHandFreeSummon",
+                        pid,
+                        cardId,
+                        zone,
+                        pay: effect.pay,
+                        ...(then !== undefined ? { then } : {}),
+                    },
+                },
+                run: () => resolveHandFreeSummon(state, pid, cardId, effect.pay, then, undefined, zone),
+            })
+        }
+    }
+    scanZone("hand", player.hand)
+    scanZone("trash", player.trashCards)
+    return items
+}

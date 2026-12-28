@@ -1,0 +1,248 @@
+[
+  {
+    "cardId": "BS51-021",
+    "name": "十式戦鬼・裏武蔵",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 4,
+    "reduction": [
+      "purple",
+      "purple",
+      "yellow"
+    ],
+    "family": [
+      "天渡",
+      "剣使",
+      "魔影"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "トラッシュにあるこのカードは、シンボル2つ以上の相手のスピリットがアタックしたとき、2コスト支払って召喚できる。\nLv1･Lv2･Lv3『このスピリットの召喚時』\n疲労状態のBP7000以下の相手のスピリット1体を破壊する。\nさらに、このスピリットの効果で召喚していたとき、疲労状態の相手のスピリット1体を破壊する。\nLv2･Lv3\n自分のトラッシュにある紫/黄のカード2枚につき、このスピリットをBP+1000する。",
+    "effects": [
+      {
+        "id": "BS51-021-e1",
+        "kind": "freeSummonFromHand",
+        "levels": null,
+        "event": "opponentBattlerAttacked",
+        "pay": {
+          "fixed": 2
+        },
+        "subject": {
+          "kinds": [
+            "spirit"
+          ],
+          "minSymbols": 2
+        },
+        "zones": [
+          "trash"
+        ]
+      },
+      {
+        "id": "BS51-021-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "rested": true,
+                "maxBp": 7000
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "selfSummonedBy": "BS51-021"
+              },
+              "then": {
+                "type": "destroy",
+                "count": 1,
+                "filter": {
+                  "rested": true
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS51-021-e3",
+        "kind": "aura",
+        "levels": [
+          2,
+          3
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "self",
+          "amountPer": 1000,
+          "counter": {
+            "div": [
+              {
+                "ownTrashCards": {
+                  "color": [
+                    "purple",
+                    "yellow"
+                  ]
+                }
+              },
+              2
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS51-055",
+    "name": "天照機巧・第八位アメノコトヤネ",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "white",
+      "white"
+    ],
+    "family": [
+      "天渡",
+      "家臣",
+      "機巧"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "手札にあるこのカードは、相手がバースト効果以外で1コストも支払わずにスピリットを召喚したとき、1コスト支払って召喚できる。\nそうしたとき、このターンの間、相手はバースト効果以外でコストを支払わずにスピリットカードを召喚できない。\nLv1･Lv2『このスピリットの召喚時』\nボイドからコア1個ずつを、このスピリット以外の系統：「機巧」を持つ自分のスピリット1体と、系統：「武竜」を持つ自分のスピリット1体に置く。\nこの効果でコアを2個置いたとき、相手のスピリット1体をデッキの下に戻す。",
+    "effects": [
+      {
+        "id": "BS51-055-e1",
+        "kind": "freeSummonFromHand",
+        "levels": null,
+        "event": "opponentSummonedWithoutPaying",
+        "pay": {
+          "fixed": 1
+        },
+        "zones": [
+          "hand"
+        ],
+        "then": {
+          "type": "timedEffect",
+          "duration": "turn",
+          "side": "opponent",
+          "content": [
+            {
+              "type": "playerRule",
+              "rule": {
+                "type": "noFreeSummonForPid",
+                "kinds": [
+                  "spirit"
+                ],
+                "burst": "allowed"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS51-055-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "placeCores",
+              "from": "void",
+              "to": "spirit",
+              "count": 1,
+              "slots": [
+                {
+                  "filter": {
+                    "family": "機巧",
+                    "excludeSelf": true
+                  }
+                },
+                {
+                  "filter": {
+                    "family": "武竜"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastPlacedCores",
+                "atLeast": 2
+              },
+              "then": {
+                "type": "return",
+                "to": "deckBottom",
+                "count": 1,
+                "filter": {
+                  "kinds": [
+                    "spirit"
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+]

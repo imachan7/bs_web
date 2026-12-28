@@ -1890,6 +1890,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/attackDeclared.ts
 
 - `collectAttackTriggers`（fn）：アタック宣言の列に入る効果を集める（解決はしない）。宣言時だけでなく、列を1つ解決するたびの
+- `recordOpponentAttackSummonCandidates`（fn）：相手アタック誘発召喚（opponentBattlerAttacked）の候補を宣言時点で確定する（【粉砕】前。Q8053・S10）
 - `resolveAttackDeclared`（fn）
 - `continueAttackDeclared`（fn）：「ただちに」発動するバーストの後、アタック時効果の列を集める前に
 - `resolveAttackTriggers`（fn）：アタック宣言の列を解決する。ただちに発動したバーストの解決でアタックしたスピリットがいなくなっていたら何もしない
@@ -3390,6 +3391,13 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `settleSummonExhaust`（fn）："suspended" は選択待ちが立って、続きを再開スタックへ積んだ（呼び出し側はそのまま戻る）
 
+## server/src/logic/summonFreeWindow.ts
+
+- `FreeSummonContext`（型）
+- `freeSummonSubjects`（fn）
+- `collectFreeSummonWindowItems`（fn）：無償召喚に割り込む効果（BS41-069・BS44-060・BS44-079・【ゼロカウンター】）を1か所で集める。
+- `resolveFreeSummonWindowItems`（fn）
+
 ## server/src/logic/summonGate.ts
 
 - `SummonAttempt`（型）
@@ -3438,6 +3446,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `resolveSoulCoreTrashedAfterEffectHandler`（const）：効果・起導・召喚などの出口で、派生効果の前に手札の該当カードを提示し、派生効果解決後に召喚する（Q5740）
 - `queueSoulCoreTrashedAfterEffect`（fn）：効果の途中で中断したとき、その効果の最後のフレームの後ろに resolveSoulCoreTrashedAfterEffect を積む（既存フレームがあれば trashedPids…
 - `takeQueuedSoulCoreTrashedPids`（fn）：効果が最後まで終わった側で、同じ effectId の積み済みフレームを取り除いてその trashedPids を返す
+- `OpponentBattlerAttackedCandidate`（型）：アタック宣言時点で確定した、相手アタック誘発召喚（opponentBattlerAttacked）の候補1枚分。
+- `opponentBattlerAttackedCandidates`（fn）
+- `opponentBattlerAttackedItems`（fn）：宣言時点で確定した候補をアタック時効果の列の項目にする。支払えない候補は列に入れない
+- `ownBurstDiscardedHandItems`（fn）：セットしている自分のバーストが相手によって破棄されたとき、手札／トラッシュの
+- `opponentSummonedWithoutPayingHandItems`（fn）：相手がバースト効果以外で1コストも支払わずにスピリットを召喚したとき、手札／トラッシュの
 
 ## server/src/logic/summonPayOff.ts
 
@@ -4037,7 +4050,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `PlaceCoresTo`（型）：placeCores の取り元と行き先・個数の組み合わせ（#1268）。void／destroyed／paidSpirit は
 - `PlaceCoresGatherFrom`（型）
 - `PlaceCoresCommon`（型）
-- `PlaceCoresGatherAction`（型）：placeCoresGather が受ける枝。単一取り元の枝と混ぜると spread が union になって exactOptionalPropertyTypes で落ちる
+- `PlaceCoresGatherAction`（型）：slots＝「◯◯1体と△△1体にコア1個ずつを置く」枠ごとの絞り込み（BS51-055-2）。to:"spirit"・count は1枠あたりの個数。
 
 ## server/src/types/playerState.ts
 

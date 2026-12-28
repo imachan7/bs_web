@@ -237,6 +237,13 @@ export function countAuraCounter(
     if ("ownTegamotoCards" in counter) {
         return board.players[sourcePid].tegamoto.filter((id) => matchesPick(id, counter.ownTegamotoCards, undefined, undefined, board, sourcePid)).length
     }
+    if ("ownTrashCards" in counter) {
+        return board.players[sourcePid].trashCards.filter((id) => matchesPick(id, counter.ownTrashCards, undefined, undefined, board, sourcePid)).length
+    }
+    if ("div" in counter) {
+        const [inner, divisor] = counter.div
+        return divisor > 0 ? Math.floor(countAuraCounter(board, sourcePid, inner, targetInst, countingSourceType) / divisor) : 0
+    }
     if ("ownDistinctNameSpirits" in counter) {
         const filter = counter.ownDistinctNameSpirits as unknown as ResolvedTargetFilter
         const names = new Set<string>()

@@ -1,0 +1,426 @@
+[
+  {
+    "cardId": "BS49-013",
+    "name": "サンダー・Z・センザン",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 7,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "red",
+      "god"
+    ],
+    "family": [
+      "皇獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 9000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "手札にあるこのカードは、相手のアルティメットがアタックしたとき、4コスト支払って召喚できる。\nLv1･Lv2･Lv3『このスピリットの召喚時』\nBP15000以下の相手のスピリット/アルティメット1体を破壊する。\nさらに、相手のアタックステップなら、このバトルの間、自分のライフは相手のアルティメットのアタックでは減らない。",
+    "effects": [
+      {
+        "id": "BS49-013-e1",
+        "kind": "freeSummonFromHand",
+        "levels": null,
+        "event": "opponentBattlerAttacked",
+        "pay": {
+          "fixed": 4
+        },
+        "subject": {
+          "kinds": [
+            "ultimate"
+          ]
+        },
+        "zones": [
+          "hand"
+        ]
+      },
+      {
+        "id": "BS49-013-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ],
+                "maxBp": 15000
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "opponentAttackStepNow": true
+              },
+              "then": {
+                "type": "timedEffect",
+                "duration": "battle",
+                "side": "own",
+                "content": [
+                  {
+                    "type": "playerRule",
+                    "rule": {
+                      "type": "lifeGuard",
+                      "from": "attack",
+                      "source": {
+                        "kinds": [
+                          "ultimate"
+                        ]
+                      },
+                      "byOpponentOnly": true,
+                      "max": 0
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS49-038",
+    "name": "重殻騎士ガンゾウム",
+    "type": "spirit",
+    "colors": [
+      "green",
+      "white"
+    ],
+    "cost": 8,
+    "reduction": [
+      "green",
+      "green",
+      "green",
+      "green",
+      "white",
+      "god"
+    ],
+    "family": [
+      "天渡",
+      "殻人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "green",
+      "white"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "手札にあるこのカードは、系統：「殻人」を持つ自分のスピリットが相手の効果で破壊されたとき、1コスト支払って召喚できる。\nそうしたとき、破壊されたスピリット1体を同じ状態でフィールドに残す。\nLv1･Lv2･Lv3\n系統：「殻人」を持つ自分のスピリットすべてに“【重装甲：赤/青】このスピリットは、相手の赤/青のスピリット/ブレイヴ/ネクサス/マジックの効果を受けない”を与える。",
+    "effects": [
+      {
+        "id": "BS49-038-e1",
+        "kind": "freeSummonFromHand",
+        "levels": null,
+        "event": "ownSpiritDestroyed",
+        "pay": {
+          "fixed": 1
+        },
+        "cause": {
+          "destroyed": "opponentEffect",
+          "vanished": "none"
+        },
+        "zones": [
+          "hand"
+        ],
+        "filter": {
+          "family": "殻人"
+        },
+        "reviveOneDestroyedOwn": {
+          "filter": {
+            "family": "殻人"
+          }
+        }
+      },
+      {
+        "id": "BS49-038-e2",
+        "kind": "keywordGrant",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "keyword": "heavyArmor",
+        "colors": [
+          "red",
+          "blue"
+        ],
+        "target": "ownAll",
+        "familyFilter": "殻人"
+      }
+    ]
+  },
+  {
+    "cardId": "BS49-060",
+    "name": "アメノミツクビ",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "blue"
+    ],
+    "family": [
+      "海首"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "デッキからオープンされたこのカードは、手札に加えられる。\n手札にあるこのカードは、コスト2の相手のスピリットがアタックしたとき召喚できる。\nそうしたとき、コスト2の相手のスピリット3体を破壊する。\nこの効果で破壊したスピリットの効果は発揮されない。\nLv2･Lv3『このスピリットのアタック時』\n自分の赤シンボルがあるとき、自分はデッキから1枚ドローする。",
+    "effects": [
+      {
+        "id": "BS49-060-e1",
+        "kind": "openedBy",
+        "levels": null,
+        "by": "anyDeckOpen",
+        "timing": "immediate",
+        "dest": "hand",
+        "optional": true
+      },
+      {
+        "id": "BS49-060-e2",
+        "kind": "freeSummonFromHand",
+        "levels": null,
+        "event": "opponentBattlerAttacked",
+        "pay": "cost",
+        "subject": {
+          "kinds": [
+            "spirit"
+          ],
+          "cost": {
+            "min": 2,
+            "max": 2
+          }
+        },
+        "zones": [
+          "hand"
+        ],
+        "then": {
+          "type": "destroy",
+          "count": 3,
+          "filter": {
+            "cost": {
+              "min": 2,
+              "max": 2
+            }
+          },
+          "suppressOnDestroy": true
+        }
+      },
+      {
+        "id": "BS49-060-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "cond": {
+            "count": {
+              "ownColorSymbols": "red"
+            },
+            "atLeast": 1
+          },
+          "then": {
+            "type": "draw",
+            "count": 1
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS49-076",
+    "name": "エジットの天使ネチェリエル",
+    "type": "ultimate",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 6,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "ultimate"
+    ],
+    "family": [
+      "界渡",
+      "天霊"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 8000
+      },
+      {
+        "level": 4,
+        "cores": 2,
+        "bp": 9000
+      },
+      {
+        "level": 5,
+        "cores": 3,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【召喚条件：自分のライフ6以下】\n手札にあるこのカードは、相手によって自分のライフが3以下になったとき、召喚できる。\nLv3･Lv4･Lv5『このアルティメットの召喚時』\n自分のリザーブの[ソウルコア]以外のコア1個を自分のライフに置ける。\nさらに、このアルティメットが効果で召喚されていたら、このターンの間、相手のスピリット1体をBP-17000する。\nこの効果でBP0になったとき破壊する。",
+    "summonConditionText": "自分のライフ6以下",
+    "summonCondition": {
+      "count": "ownLife",
+      "atMost": 6
+    },
+    "effects": [
+      {
+        "id": "BS49-076-e1",
+        "kind": "freeSummonFromHand",
+        "levels": null,
+        "event": "ownLifeLost",
+        "pay": "cost",
+        "cause": "opponent",
+        "condition": {
+          "ownLifeAtMost": 3
+        }
+      },
+      {
+        "id": "BS49-076-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          3,
+          4,
+          5
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "placeCores",
+              "from": "reserve",
+              "to": "life",
+              "count": 1,
+              "upTo": true,
+              "excludeSoulCore": true
+            },
+            {
+              "type": "if",
+              "cond": {
+                "selfSummonedByEffect": "any"
+              },
+              "then": {
+                "type": "sequence",
+                "actions": [
+                  {
+                    "type": "bpMinus",
+                    "amount": 17000,
+                    "count": 1,
+                    "onlyRecordNewlyZero": true,
+                    "filter": {
+                      "kinds": [
+                        "spirit"
+                      ]
+                    }
+                  },
+                  {
+                    "type": "destroy",
+                    "count": 1,
+                    "all": true,
+                    "filter": {
+                      "lastTarget": true
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+]

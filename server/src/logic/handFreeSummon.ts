@@ -615,19 +615,20 @@ function summonZoneCandidate(state: GameState, info: HandFreeSummonInfo): boolea
     const index = zoneList.indexOf(info.cardId)
     if (index === -1) return false
     const paidOpts = isEffectPayPaid(info.pay) ? { effectPay: info.pay } : {}
+    const summonedByOpts = info.summonedBy !== undefined ? { summonedBy: info.summonedBy } : {}
     const thenOpts = info.then !== undefined ? { then: info.then, ...(info.thenTargetInstanceId !== undefined ? { thenTargetInstanceId: info.thenTargetInstanceId } : {}) } : {}
     if (getCard(info.cardId).type === "nexus") {
         resolveAction(state, info.pid, null, { type: "deployNexus", from: info.zone === "trash" ? "trash" : "hand", deployIndex: index }, undefined, undefined, undefined, undefined, undefined, info.cardId)
     } else if (info.zone === "trash") {
-        const summonOpts = isEffectPayPaid(info.pay) || info.then !== undefined ? { ...paidOpts, ...thenOpts } : undefined
+        const summonOpts = isEffectPayPaid(info.pay) || info.then !== undefined || info.summonedBy !== undefined ? { ...paidOpts, ...thenOpts, ...summonedByOpts } : undefined
         summonFreeFromTrashIndex(state, info.pid, getCard(info.cardId).name, index, summonOpts)
     } else if (info.zone === "tegamoto") {
         const srcColors = getCard(info.cardId).colors
-        const summonOpts = { ...paidOpts, ...thenOpts, effectSourceColors: srcColors }
+        const summonOpts = { ...paidOpts, ...thenOpts, ...summonedByOpts, effectSourceColors: srcColors }
         summonFreeFromTegamotoIndex(state, info.pid, getCard(info.cardId).name, index, undefined, summonOpts)
     } else if (isEffectPayPaid(info.pay)) {
         // 有償版（コスト◯として／◯コスト支払って／コストを支払って召喚できる）：支払いは summonFreeFromHandIndex の effectPay 経路
-        summonFreeFromHandIndex(state, info.pid, getCard(info.cardId).name, index, undefined, { effectPay: info.pay, effectSourceColors: getCard(info.cardId).colors, ...thenOpts })
+        summonFreeFromHandIndex(state, info.pid, getCard(info.cardId).name, index, undefined, { effectPay: info.pay, effectSourceColors: getCard(info.cardId).colors, ...thenOpts, ...summonedByOpts })
     } else if (getCard(info.cardId).type === "brave" && state.interactiveTargets) {
         // ブレイヴは効果による召喚と同じ合体先の選択（選ばなければスピリット状態）。選択の解決は summon{from:"hand"} の combineHandIndex が受ける
         const hosts = braveCombineCandidates(state, info.pid, info.cardId)
@@ -641,15 +642,15 @@ function summonZoneCandidate(state: GameState, info: HandFreeSummonInfo): boolea
                 candidates: hosts,
                 optional: true,
                 resolveOnSkip: true,
-                action: { type: "summon", from: "hand", bravesOnly: true, combineHandIndex: index },
+                action: { type: "summon", from: "hand", bravesOnly: true, combineHandIndex: index, ...summonedByOpts },
                 selfInstanceId: null,
                 ...(entry !== undefined ? { effectDefId: entry.id } : {}),
             })
             return true
         }
-        summonFreeFromHandIndex(state, info.pid, getCard(info.cardId).name, index, undefined, { effectSourceColors: getCard(info.cardId).colors, ...(info.then !== undefined ? thenOpts : {}) })
+        summonFreeFromHandIndex(state, info.pid, getCard(info.cardId).name, index, undefined, { effectSourceColors: getCard(info.cardId).colors, ...(info.then !== undefined ? thenOpts : {}), ...summonedByOpts })
     } else {
-        summonFreeFromHandIndex(state, info.pid, getCard(info.cardId).name, index, undefined, { effectSourceColors: getCard(info.cardId).colors, ...(info.then !== undefined ? thenOpts : {}) })
+        summonFreeFromHandIndex(state, info.pid, getCard(info.cardId).name, index, undefined, { effectSourceColors: getCard(info.cardId).colors, ...(info.then !== undefined ? thenOpts : {}), ...summonedByOpts })
     }
     if (state.pendingChoice) return true
     return zoneList.filter((id) => id === info.cardId).length < before
@@ -1412,6 +1413,7 @@ export function resolveHandFreeSummon(
     trashCardId?: string, // 手札（cardId）のかわりに、トラッシュのこのカードを召喚することも選べる
     returnOpponentSpiritAsCost?: true,
     oncePerTurnByName?: true,
+    summonedBy?: string, // 召喚した個体の summonedBy に記録する値（BS51-021-2「このスピリットの効果で召喚していたとき」）
 ): void {
     if (state.pendingChoice || state.winner) return
     if (oncePerTurnByName && isFreeSummonByNameUsed(state, pid, cardId)) return
@@ -1475,6 +1477,7 @@ export function resolveHandFreeSummon(
                 ...(destroyBraveInstanceId !== undefined ? { destroyBraveInstanceId } : {}),
                 ...(returnOpponentSpiritAsCost === true ? { returnOpponentSpiritAsCost: true } : {}),
                 ...(oncePerTurnByName ? { oncePerTurnByName: true } : {}),
+                ...(summonedBy !== undefined ? { summonedBy } : {}),
             },
             action: { type: "noop" },
             selfInstanceId: null,
@@ -1505,6 +1508,7 @@ export function resolveHandFreeSummon(
                 ...(then !== undefined ? { then } : {}),
                 ...(thenTargetInstanceId !== undefined ? { thenTargetInstanceId } : {}),
                 ...(oncePerTurnByName ? { oncePerTurnByName: true } : {}),
+                ...(summonedBy !== undefined ? { summonedBy } : {}),
             },
         })
         if (res === "asked" || res === "negated") return
@@ -1517,11 +1521,12 @@ export function resolveHandFreeSummon(
     const isPaid = isEffectPayPaid(pay)
     const directHost = combineHosts.length > 0 && !canPayHandSummon(state, pid, card, zone, pay, summonMinCores(state, pid, card)) ? combineHosts[0] : undefined
     const commonOpts =
-        isPaid || then !== undefined || directHost !== undefined
+        isPaid || then !== undefined || directHost !== undefined || summonedBy !== undefined
             ? {
                   ...(isPaid ? { effectPay: pay } : {}),
                   ...(then !== undefined ? { then, ...(thenTargetInstanceId !== undefined ? { thenTargetInstanceId } : {}) } : {}),
                   ...(directHost !== undefined ? { braveTargetInstanceId: directHost, braveChoice: { hostId: directHost } } : {}),
+                  ...(summonedBy !== undefined ? { summonedBy } : {}),
               }
             : undefined
     if (oncePerTurnByName) markFreeSummonByNameUsed(state, pid, cardId)
