@@ -847,6 +847,23 @@ const RULES: RuleDef[] = [
             return null
         },
     },
+    {
+        name: "last-spirit-includes-brave",
+        label: "場から破壊した/戻したものを「スピリット」と見る条件は、スピリット状態のブレイヴも入れる（cond.last の cardType は [\"spirit\", \"brave\"]）",
+        pattern: /スピリット/,
+        check: (_block, _sentence, entries) => {
+            for (const e of entries) {
+                for (const seq of collectNodes(e, (n) => n.type === "sequence" && Array.isArray(n.actions))) {
+                    const actions = seq.actions as Record<string, unknown>[]
+                    const bad = actions.some(
+                        (a, i) => a.type === "if" && ["destroy", "return"].includes(String(actions[i - 1]?.type)) && collectNodes(a.cond, (n) => hasKeyVal(n.last, "cardType", "spirit")).length > 0,
+                    )
+                    if (bad) return { entryId: e.id, detail: '破壊した/戻した直後の cond.last が cardType:"spirit" だけで、スピリット状態のブレイヴで働かない' }
+                }
+            }
+            return null
+        },
+    },
 ]
 
 // ---- 走査 ----
