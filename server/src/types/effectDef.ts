@@ -88,9 +88,9 @@ export type EffectDef =
       }
     | {
           id: string
-          kind: "selfCantReturnOrSwap" // F46-16（BS46-050）：お互いの効果でフィールド/トラッシュ/手元から、手札/デッキに戻らず、入れ替わらない（無効化不可 Q27196、煌臨元なら破棄 Q7482）
+          kind: "selfCantReturnOrSwap" // F46-16（BS46-050）：お互いの効果でフィールド/トラッシュ/手元から、手札/デッキに戻らない（"swap" を含めるときは入れ替わらない。無効化不可 Q27196・Q27198、煌臨元なら破棄 Q7482・Q7851）
           zones: ("field" | "trash" | "tegamoto")[] // 必須（空配列不可）
-          to: ("hand" | "deck")[] // 必須（空配列不可）
+          to: ("hand" | "deck" | "swap")[] // 必須（空配列不可）
       }
     | {
           id: string
@@ -154,7 +154,7 @@ export type EffectDef =
     | {
           id: string
           kind: "flashSummonFromHand" // 手札/手元のこのカードをフラッシュで召喚できる（shared の activeFlashSummonFromHand）。【神速】としては扱わない（Q6291・Q16829）
-          from?: "hand" | "tegamoto" // 省略時は手札（"hand"）。手元専用（BS37-026・BS37-028 等）は "tegamoto"
+          from?: "hand" | "tegamoto" | "handOrTegamotoFaceDown" // 省略時は手札（"hand"）。手元専用（BS37-026・BS37-028 等）は "tegamoto"。"handOrTegamotoFaceDown" は手札と裏向きの手元から召喚できる（BS49-X02・Q7853）
           keyword?: Keyword // ラベル（【雷神速】"raishinsoku"・【神速封印】"fuuin" 等）
           levels: null
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" } // 省略時はフラッシュタイミング全般（【神速封印】Q16827）
@@ -162,6 +162,7 @@ export type EffectDef =
           costAs?: number // フラッシュ召喚時の総コスト置換（①総コスト決定の値。軽減は効く。【雷神速】Q6287）
           fixedCost?: number // フラッシュ召喚時の固定コスト支払い（軽減は効かない。余分コスト summonSurcharge は別に加算。BS45-058）
           skipOracle?: true // この効果で召喚したとき《神託》は発揮されない（BS45-058）
+          requireOtherHandAtLeast?: number // 「ことで」：召喚するこのカード自身以外の自分の手札がこの枚数以上ないと召喚できない（BS49-X02・Q7853）
           payment: "normal" // 支払い元制限なし（フィールドからも払える。【雷神速】Q6287）
           then?: EffectAction
           oncePerTurn?: true

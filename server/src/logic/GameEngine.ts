@@ -699,7 +699,7 @@ export function doSummon(
         noteCoverage(card.effects.find((e) => e.kind === "altSummonFromHand"), "altSummonFromHand")
         for (const id of altSummonNexusInstanceIds) returnNexusToDeckBottom(state, pid, id)
     }
-    const flashZone = fromTegamoto === true ? "tegamoto" : "hand"
+    const flashZone = tegamotoSource?.faceDown === true ? "tegamotoFaceDown" : fromTegamoto === true ? "tegamoto" : "hand"
     const mode: SummonMode = modeArg ?? { kind: "normal" }
     const isSoku = mode.kind === "soku"
     const isSoulSoku = mode.kind === "soulSoku"

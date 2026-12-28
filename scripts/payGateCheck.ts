@@ -96,6 +96,8 @@ const VERIFIED: Record<string, string> = {
     "SD41-002": "flashSummonFromHand の discardHandCost: 2 はプレイヤーがフラッシュ召喚を選んだときに手札2枚破棄を検証・実行する（summonExtraDiscardPlan / validateTrashSummon）",
     "BSC31-021": "「ことで」は flashSummonFromHand（payment: reserveOnly）の召喚コストと置くコアをリザーブから使う手順の言い直しで、払うかはフラッシュ召喚を選んだ時点で決まる",
     "CB06-X06": "2つ目の「ことで」は Lv2･Lv3 フラッシュの useChangeFree（from: kourinOrigin）。戻す煌臨元カードと発揮する【チェンジ】が同一カードのため pay に分けると選び直しになる。起動可否は payResolve.ts が検証し、対話時は戻すカードを1回だけ選ぶ",
+    "BS49-X02": "flashSummonFromHand の requireOtherHandAtLeast: 1 が手札1枚を裏向きで手元に置けるかを召喚前に検証し（Q7853）、召喚を選んだ時点でコストを払って実行する",
+    "BS49-019": "burstActivationNegate（excludeOwnTegamotoFaceDown: 2）が破棄できるバーストかつ裏向き手元2枚以上のときだけ任意選択（断れる）を必ず出す（Q7778〜Q7781）",
 }
 
 function countGates(node: unknown): number {
