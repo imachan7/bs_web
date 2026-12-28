@@ -2029,14 +2029,15 @@ for (const card of targets) {
                 )
                 fired++
             }
-            const zeroEntries = effects.filter((e): e is Extract<EffectDef, { kind: "magic" }> => e.kind === "magic" && e.timing === "zeroCounter")
+            const zeroEntries = effects.filter((e): e is Extract<EffectDef, { kind: "magic" }> => e.kind === "magic" && (e.timing === "zeroCounter" || e.timing === "paidZeroCounter"))
             if (zeroEntries.length > 0) {
                 const zb = buildBoard(card)
                 hooks.setup?.(zb.s, card)
                 const target = zb.s.players.p2.field.spirits[0]
+                const zt = zeroEntries[0]!.timing
                 shoot(
-                    `${card.cardId} magic:zeroCounter`,
-                    () => resolveMagic(zb.s, "p1", card.cardId, "zeroCounter", target?.instanceId),
+                    `${card.cardId} magic:${zt}`,
+                    () => resolveMagic(zb.s, "p1", card.cardId, zt, target?.instanceId),
                     zb.s,
                 )
                 fired++
