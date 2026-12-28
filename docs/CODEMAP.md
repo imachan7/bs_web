@@ -2119,8 +2119,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `bounceDenial`（fn）：asEffect：払えるかの判定（pay の CHECKERS）は効果の外で呼ばれるので、「効果による戻し」として聞く
 - `alsoOnReturnCovers`（fn）：alsoOnReturn の値が行き先を含むか（leave＝手札・手元・デッキ・除外、handOrDeck＝手札・デッキだけ、hand＝手札だけ。Q17032・Q12447）
 - `reviveOnReturnStay`（fn）：kind:"reviveOnDestroy".alsoOnReturn：相手の効果で戻るとき、無償・強制（optional でない）のものは
-- `reviveOnReturnToHand`（fn）：kind:"reviveOnDestroy".alsoOnReturn + revived.toHand（BSC33-CP01）：相手の効果でフィールドを離れる（デッキ・手元等へ戻…
-- `reviveOnReturnToTegamoto`（fn）：kind:"reviveOnDestroy".alsoOnReturn + revived.toTegamoto（W49-2・BS49-007）：相手の効果でフィールドを離れるとき…
+- `reviveOnReturnRedirect`（fn）：kind:"reviveOnDestroy".alsoOnReturn + revived.toHand／toTegamoto（BSC33-CP01・BS49-007）：相手の効果…
 
 ## server/src/logic/bounceRedirectChoice.ts
 
