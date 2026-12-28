@@ -29,6 +29,7 @@ import { applySummonExtraExclude, consumeHandCostDelta, consumeSummonCostSetOnce
 import { doUseHandAbility } from "./handAbility"
 import { doHandSwapWithField } from "./handSwap"
 import { doSetNexus } from "./setNexus"
+import { doSetBurst } from "./setBurstAction"
 import { doKourin } from "./keywords/kourin"
 import { askSummonConditionExhaustPick, paySummonConditionIgnoreByExhaust } from "./summonGate"
 import { proceedNormalSummonLifeToll } from "./lifeToll"
@@ -399,7 +400,7 @@ function dispatchAction(
         case "summonFromTrash":
             return doPlayerSummonAction(state, pid, action)
         case "setBurst":
-            return doSetBurst(state, pid, action.handIndex)
+            return doSetBurst(state, pid, action.handIndex, action.fromTegamoto)
         case "setNexus":
             return doSetNexus(state, pid, action.handIndex, action.paySources, action.level, action.millPay, action.paySoulCoreFromReserve, action.placeSoulCoreFromReserve, action.cores, action.reserveOneCorePay)
         case "castMagic":
@@ -1109,27 +1110,6 @@ export function finishResshinsokuSummon(state: GameState, pid: PlayerId, info: R
     // 通常の召喚と同じく、召喚が終わったらフラッシュの優先権を相手へ渡す
     passFlashPriority(state, pid)
     if (state.winner) state.battle = null
-    return null
-}
-
-// バーストのセット（docs/design/BURST.md）。既にセット済みなら旧カードをトラッシュへ送ってから
-function doSetBurst(state: GameState, pid: PlayerId, handIndex: number): string | null {
-    const error = validateSetBurst(state, pid, handIndex)
-    if (error) return error
-    const player = state.players[pid]
-    const cardId = player.hand[handIndex]
-    if (cardId === undefined) return "手札にカードがありません"
-    // セットのたびにリザーブのコアをトラッシュへ置く効果（足りることは validateSetBurst で確認済み）
-    const required = burstSetCoresRequired(state, pid)
-    if (required > 0) {
-        player.reserve -= required
-        player.trashCores += required
-        log(state, `${player.name}は相手の効果により、バーストのセットにリザーブのコア${required}個をトラッシュへ置いた。`)
-    }
-    player.hand.splice(handIndex, 1)
-    placeBurst(state, pid, cardId)
-    player.burstSetThisTurn = true
-    queueHandReduced(state, pid, 1)
     return null
 }
 

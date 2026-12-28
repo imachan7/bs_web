@@ -12,16 +12,18 @@ import { noteCoverage } from "../coverage"
 import { card } from "../cardDb"
 import type { CardInstance, PlayerId } from "../../server/src/type"
 import type { Board, EffectSourceContext } from "../board"
+import { pierces, type Pierce } from "./pierce"
 
 export type BounceTo = "hand" | "deckTop" | "deckBottom" | "burst" | "tegamoto"
 
 // asEffect：払えるかの判定（pay の成立判定）は効果の外で呼ばれるので、「効果による戻し」として聞く
-export function bounceDenial(board: Board, ownerPid: PlayerId, target: CardInstance, to: BounceTo, asEffect = false, src?: EffectSourceContext): string | null {
+export function bounceDenial(board: Board, ownerPid: PlayerId, target: CardInstance, to: BounceTo, asEffect = false, src?: EffectSourceContext, pierce?: Pierce): string | null {
     if (to === "burst" || to === "tegamoto") return null
     const byEffect = asEffect || src !== undefined
     if (byEffect && cardSelfCantReturnOrSwap(target.cardId, "field", to === "hand" ? "hand" : "deck")) {
         return "効果で手札/デッキに戻らない"
     }
+    if (pierces(pierce, null)) return null
     if (cantBounceActive(board, ownerPid, target, to === "hand" ? "hand" : "deck", byEffect)) {
         return to === "hand" ? "スピリットは手札に戻らない" : "効果では手札/デッキに戻らない"
     }

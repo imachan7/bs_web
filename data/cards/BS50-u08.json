@@ -378,6 +378,7 @@
         "kind": "burst",
         "event": "opponentSummonEffectResolved",
         "alsoOnKourin": true,
+        "summonSourceTypes": ["spirit"],
         "thenPay": "flash",
         "action": {
           "type": "sequence",

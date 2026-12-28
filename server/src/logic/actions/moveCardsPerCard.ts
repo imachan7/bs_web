@@ -4,7 +4,7 @@ import type { EffectAction, GameState, MoveCardsSummonAction } from "../../type"
 import { getCard, resolveInOrder, suspend } from "../GameState"
 import { recordMoved } from "../record"
 import { startSummonBatch } from "../summon"
-import { handGainDenial } from "../handGate"
+import { handGainCapRemaining, handGainDenial } from "../handGate"
 import { matchesPick } from "./revealAction"
 
 export function runMoveFromRevealedPerCardDests(
@@ -36,12 +36,13 @@ export function runMoveFromRevealedPerCardDests(
         }
     }
     const handBlocked = handGainDenial(state, { pid: owner, from: "revealed", cause: "effect", srcColors: ctx.srcColors }) !== null
+    const handCapRem = handGainCapRemaining(state, { pid: owner, from: "revealed", cause: "effect", srcType: ctx.srcType })
     for (;;) {
         const nextIdx = rawCands.find((i) => !picked.some((p) => p.index === i))
         if (nextIdx === undefined) break
         const id = zone.cardIds[nextIdx]!
         const canSummon = action.perCardDests.includes("summon") && summonable(id) && payable(id)
-        const canHand = action.perCardDests.includes("hand") && !handBlocked
+        const canHand = action.perCardDests.includes("hand") && !handBlocked && (handCapRem === undefined || picked.filter((p) => p.dest === "hand").length < handCapRem)
         const canTrash = action.perCardDests.includes("trash")
         if (state.interactiveTargets) {
             const options: string[] = [

@@ -3,6 +3,7 @@ import { effectDrawCapFor } from "../../../shared/rules/constraints"
 import { instColors } from "../../../shared/rules"
 import type { CardInstance, GameState, PlayerId } from "../type"
 import { draw, drawDenial, getCard } from "./GameState"
+import { handGainCapRemaining } from "./handGate"
 
 export function canPayDrawOwnCost(state: GameState, ownerPid: PlayerId, n: number, source?: CardInstance): boolean {
     if (state.players[ownerPid].deck.length < n) return false
@@ -13,6 +14,8 @@ export function canPayDrawOwnCost(state: GameState, ownerPid: PlayerId, n: numbe
         const drawnBefore = effectId !== undefined ? (state.effectDrawnByUse?.drawnByEffect?.[effectId]?.[ownerPid] ?? 0) : 0
         if (cap - drawnBefore < n) return false
     }
+    const handCapRem = handGainCapRemaining(state, { pid: ownerPid, from: "deck", cause: "effect", srcType: source ? getCard(source.cardId).type : undefined })
+    if (handCapRem !== undefined && handCapRem < n) return false
     return true
 }
 

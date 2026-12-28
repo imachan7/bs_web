@@ -545,7 +545,7 @@ export function activatedActionResolvable(board: Board, pid: PlayerId, source: C
         if ([returnFilter.maxBp, returnFilter.minBp, returnFilter.exactBp].some((v) => typeof v === "string")) return true
         const oppPid: PlayerId = pid === "p1" ? "p2" : "p1"
         const srcCard = card(source.cardId)
-        const bounce: EffectAttempt = { op: "bounce", scope: "targeted", actorPid: pid, sourceType: srcCard.type, sourceColors: srcCard.colors, probing: true }
+        const bounce: EffectAttempt = { op: "bounce", scope: "targeted", actorPid: pid, sourceType: srcCard.type, sourceColors: srcCard.colors, probing: true, ...(action.pierce !== undefined ? { pierce: action.pierce } : {}) }
         return board.players[oppPid].field.spirits.filter((s) => !isWaiting(s) && matchesTarget(board, oppPid, s, returnFilter, source.instanceId) && boardResistanceAgainst(board, oppPid, s, bounce) === null).length >= action.count
     }
     // 自分のスピリットを回復する単純な形だけ（filter・kinds・all・target 付きは従来どおり true）

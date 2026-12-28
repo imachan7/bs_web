@@ -1,0 +1,177 @@
+[
+  {
+    "cardId": "BS50-023",
+    "name": "岩赤王ボアネフェル",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 5,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "界渡",
+      "妖蛇"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "相手のフィールドにマジックカードがある間、手札/トラッシュにあるこのカードをコスト3にする。\nLv1･Lv2『自分のアタックステップ』\n系統：「妖蛇」を持つ自分のスピリットがアタックしたとき、相手のフィールドにあるマジックカード1枚を破棄することで、自分はデッキから1枚ドローする。",
+    "effects": [
+      {
+        "id": "BS50-023-e1",
+        "kind": "costMod",
+        "mode": "set",
+        "levels": null,
+        "scope": "self",
+        "zones": [
+          "hand",
+          "trash"
+        ],
+        "setTo": 3,
+        "condition": {
+          "opponentFieldMagics": {}
+        }
+      },
+      {
+        "id": "BS50-023-e2",
+        "kind": "fieldEvent",
+        "event": "anySpiritAttacked",
+        "ownOnly": true,
+        "levels": [
+          1,
+          2
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "subjectFilter": {
+          "family": "妖蛇"
+        },
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveCards",
+            "side": "opponent",
+            "from": "fieldMagic",
+            "dest": "trash",
+            "count": 1
+          },
+          "then": {
+            "type": "draw",
+            "count": 1
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS50-028",
+    "name": "盾騎士オオセンチ",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 3,
+    "reduction": [
+      "green"
+    ],
+    "family": [
+      "殻人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2\n相手は、スピリットの効果でデッキ/オープンから手札を増やすとき、1枚しか増やせない。\nLv2『自分のアタックステップ』\nアタックしている系統：「殻人」を持つ自分のスピリットすべては、相手の効果で、破壊されず、コア2個以下にならない。",
+    "effects": [
+      {
+        "id": "BS50-028-e1",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2
+        ],
+        "constraint": {
+          "type": "handGainCap",
+          "max": 1,
+          "sourceTypes": [
+            "spirit"
+          ],
+          "from": [
+            "deck",
+            "revealed"
+          ]
+        }
+      },
+      {
+        "id": "BS50-028-e2a",
+        "kind": "immunityGrant",
+        "levels": [
+          2
+        ],
+        "target": "ownAll",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "filter": {
+          "family": "殻人",
+          "attackingOnly": true
+        },
+        "against": "destroy",
+        "by": "opponent"
+      },
+      {
+        "id": "BS50-028-e2b",
+        "kind": "globalConstraint",
+        "levels": [
+          2
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "constraint": {
+          "type": "coreFloorByCost",
+          "floor": 3,
+          "ownOnly": true,
+          "byOpponentOnly": true,
+          "filter": {
+            "family": "殻人",
+            "attackingOnly": true
+          }
+        }
+      }
+    ]
+  }
+]
