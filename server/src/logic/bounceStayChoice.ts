@@ -7,14 +7,24 @@ import { entryActive } from "../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../shared/coverage"
 import type { CardInstance, EffectDef, GameState, PendingChoice, PlayerId, ResumeFrame } from "../type"
 import { currentLevel, findBattler, findNexus, getCard, log, pushResumeFrames, suspend } from "./GameState"
-import { canPayDiscardUnderOne, canPayOpponentLifeOneToVoid, canPayTrashNonSoulOneToLife, canPayVoidOneToLife, canPayVoidOneToSelf, markReviveLimitUsed, payDiscardUnderOne, payOpponentLifeOneToVoid, payTrashNonSoulOneToLife, payVoidOneToLife, payVoidOneToSelf, placeVoidCoresOnRevived, reviveLimitBlocked, startReviveSummonSpiritFromHand, summonSpiritFromHandCandidates } from "./reviveCostHelpers"
+import { canPayDiscardUnderOne, canPayOpponentLifeOneToVoid, canPayTrashNonSoulOneToLife, canPayVoidOneToLife, canPayVoidOneToSelf, applyKourinStack, canPayOwnLifeOneToSelf, kourinStackCandidates, markReviveLimitUsed, payDiscardUnderOne, payOwnLifeOneToSelf, payOpponentLifeOneToVoid, payTrashNonSoulOneToLife, payVoidOneToLife, payVoidOneToSelf, placeVoidCoresOnRevived, reviveLimitBlocked, startReviveSummonSpiritFromHand, summonSpiritFromHandCandidates } from "./reviveCostHelpers"
 import { ownHandDiscardModFor } from "./actions/drawDiscard"
 import { queueHandReduced } from "./fieldEventTriggers"
 import { notifyCardsPutToTrashByEffect } from "./zones/putToTrash"
 import { canPayCoresToLeaving, startCoresToLeaving } from "./reviveCoreDistribute"
 import { alsoOnReturnCovers } from "./bounceGate"
+import { needsLifeSoulChoice } from "./lifeCores"
 
 type ReviveEffect = Extract<EffectDef, { kind: "reviveOnDestroy" }>
+
+// alsoOnReturn＋optional（戻し待機中の「フィールドに残る」確認）でこのファイルが判定・支払いできる
+// reviveOnDestroy.cost 本軸（server/src/types/effectDefTrigger.ts の REVIVE_ON_DESTROY_COST_AXES の部分集合）。
+// ここに無い軸を alsoOnReturn 付きで書くと validate-cards が落ちる（#2398）
+export const BOUNCE_STAY_COST_AXES = [
+    "exhaustSelf", "handDiscardOne", "discardUnderOne", "voidOneToSelf", "voidOneToLife",
+    "trashNonSoulOneToLife", "opponentLifeOneToVoid", "coresToLeaving", "summonSpiritFromHand",
+    "kourinStack", "ownLifeOneToSelf",
+] as const
 
 function offerKey(instanceId: string, sourceInstanceId: string, effectId: string): string {
     return `${instanceId}:${sourceInstanceId}:${effectId}`
@@ -60,10 +70,13 @@ function canPayBounceStayCost(state: GameState, ownerPid: PlayerId, inst: CardIn
     if (cost.opponentLifeOneToVoid === true) return canPayOpponentLifeOneToVoid(state, ownerPid, inst) === null
     if (cost.coresToLeaving !== undefined) return canPayCoresToLeaving(state, ownerPid, source, cost.coresToLeaving)
     if (cost.summonSpiritFromHand !== undefined) return summonSpiritFromHandCandidates(state, ownerPid, inst, source, effect).length > 0
+    if (cost.kourinStack !== undefined) return kourinStackCandidates(state, ownerPid, inst, effect).length > 0
+    if (cost.ownLifeOneToSelf === true) return canPayOwnLifeOneToSelf(state, ownerPid, inst) === null
+    // ここへ来る cost 本軸は戻し経路で払えない形。alsoOnReturn 付きで書くと validate-cards が落ちる（#2398）
     return false
 }
 
-function payBounceStayCost(state: GameState, ownerPid: PlayerId, inst: CardInstance, source: CardInstance, effect: ReviveEffect, chosenCardIndex?: number): boolean {
+function payBounceStayCost(state: GameState, ownerPid: PlayerId, inst: CardInstance, source: CardInstance, effect: ReviveEffect, chosenCardIndex?: number, soulFromLife?: boolean): boolean {
     const cost = effect.cost
     if (cost === undefined) return true
     if (cost.exhaustSelf === true) {
@@ -88,11 +101,22 @@ function payBounceStayCost(state: GameState, ownerPid: PlayerId, inst: CardInsta
     if (cost.voidOneToLife === true) return payVoidOneToLife(state, ownerPid, inst, source)
     if (cost.trashNonSoulOneToLife === true) return payTrashNonSoulOneToLife(state, ownerPid, inst)
     if (cost.opponentLifeOneToVoid === true) return payOpponentLifeOneToVoid(state, ownerPid, inst)
+    if (cost.ownLifeOneToSelf === true) return payOwnLifeOneToSelf(state, ownerPid, inst, effect, soulFromLife)
+    // kourinStack の支払い（重ねる手順）は、待機を解いて残したあと applyBounceStay が行う
+    if (cost.kourinStack !== undefined) return kourinStackCandidates(state, ownerPid, inst, effect).length > 0
     return false
 }
 
-function applyBounceStay(state: GameState, ownerPid: PlayerId, inst: CardInstance, source: CardInstance, effect: ReviveEffect, chosenCardIndex?: number): boolean {
-    if (!payBounceStayCost(state, ownerPid, inst, source, effect, chosenCardIndex)) return false
+function applyBounceStay(state: GameState, ownerPid: PlayerId, inst: CardInstance, source: CardInstance, effect: ReviveEffect, chosenCardIndex?: number, soulFromLife?: boolean): boolean {
+    // kourinStack で重ねる1枚は支払い前に控える（重ねるのは待機を解いたあと。破壊経路と同じ順番）
+    let kourinCardId: string | undefined
+    if (effect.cost?.kourinStack !== undefined) {
+        const indices = kourinStackCandidates(state, ownerPid, inst, effect)
+        const index = chosenCardIndex !== undefined && indices.includes(chosenCardIndex) ? chosenCardIndex : chosenCardIndex === undefined ? indices[0] : undefined
+        if (index === undefined) return false
+        kourinCardId = state.players[ownerPid].hand[index]!
+    }
+    if (!payBounceStayCost(state, ownerPid, inst, source, effect, chosenCardIndex, soulFromLife)) return false
     markReviveLimitUsed(state, ownerPid, effect, source)
     noteCoverage(effect, "reviveOnDestroy")
     if ("toTegamoto" in effect.revived && inst.waiting?.kind === "return") {
@@ -106,6 +130,7 @@ function applyBounceStay(state: GameState, ownerPid: PlayerId, inst: CardInstanc
     if ("rested" in effect.revived) inst.isRested = restedByKind(inst.cardId, effect.revived.rested)
     const stayed = "rested" in effect.revived ? (effect.revived.rested ? "疲労" : "回復") + "状態でフィールドに残った" : "フィールドに残った"
     log(state, `${state.players[ownerPid].name}の${getCard(inst.cardId).name}は、${getCard(source.cardId).name}の効果で手札/デッキに戻る代わりに${stayed}。`)
+    if (kourinCardId !== undefined) applyKourinStack(state, ownerPid, inst, effect, kourinCardId)
     // FP18-13（PB18-U07・Q24462）：同時に離れる自分のスピリットすべてを残す
     if (effect.reviveGroupAll === "allOwnSpirits") {
         for (const other of state.players[ownerPid].field.spirits) {
@@ -275,6 +300,11 @@ export function applyBounceStayChoice(
             flush(state, info.order, info.declined)
             return null
         }
+        if (inst && inst.waiting?.kind === "return" && source && effect && effect.cost?.kourinStack !== undefined) {
+            applyBounceStay(state, info.pid, inst, source, effect, cardIndex)
+            flush(state, info.order, info.declined)
+            return null
+        }
         if (inst && inst.waiting?.kind === "return" && source && effect && effect.cost?.summonSpiritFromHand !== undefined) {
             queueBounceStayFlush(state, info.order, info.declined)
             startReviveSummonSpiritFromHand(state, info.pid, inst, source, effect, "bounce", cardIndex)
@@ -286,6 +316,19 @@ export function applyBounceStayChoice(
     if (option === undefined || !(pending.options ?? []).includes(option)) return "選択できない候補です"
     state.pendingChoice = null
     const key = offerKey(info.instanceId, info.sourceInstanceId, info.effectId)
+    if (info.soulChoice === true) {
+        const inst = findBattler(state.players[info.pid], info.instanceId)
+        const source =
+            findBattler(state.players[info.pid], info.sourceInstanceId) ??
+            findNexus(state.players[info.pid], info.sourceInstanceId) ??
+            effectSources(state, info.pid).find((s) => s.instanceId === info.sourceInstanceId)
+        const effect = getCard(info.sourceCardId).effects.find((e): e is ReviveEffect => e.kind === "reviveOnDestroy" && e.id === info.effectId)
+        if (inst && inst.waiting?.kind === "return" && source && effect) {
+            applyBounceStay(state, info.pid, inst, source, effect, undefined, option.includes("[ソウルコア]を含める"))
+        }
+        flush(state, info.order, info.declined)
+        return null
+    }
     if (option === "残らない" || option === "置かない" || option === "戻さない") {
         const nextDeclined = info.declined.includes(key) ? info.declined : [...info.declined, key]
         flush(state, info.order, nextDeclined)
@@ -340,6 +383,41 @@ export function applyBounceStayChoice(
                 startReviveSummonSpiritFromHand(state, info.pid, inst, source, effect, "bounce", indices[0]!)
                 return null
             }
+        }
+        if (effect.cost?.kourinStack !== undefined) {
+            const indices = kourinStackCandidates(state, info.pid, inst, effect)
+            if (indices.length > 1 && state.interactiveTargets) {
+                suspend(state, {
+                    pid: info.pid,
+                    kind: "card",
+                    prompt: `${getCard(source.cardId).name}：《煌臨》で重ねる手札のカード1枚を選んでください`,
+                    candidates: [],
+                    cardZone: "hand",
+                    cardOwner: info.pid,
+                    cardIndices: indices,
+                    optional: false,
+                    bounceStayChoice: info,
+                    action: { type: "noop" },
+                    selfInstanceId: inst.instanceId,
+                    sourceCardId: source.cardId,
+                })
+                return null
+            }
+        }
+        if (effect.cost?.ownLifeOneToSelf === true && needsLifeSoulChoice(state, info.pid, 1, "instance")) {
+            suspend(state, {
+                pid: info.pid,
+                kind: "option",
+                prompt: `${getCard(source.cardId).name}：ライフからコアを外す際、[ソウルコア]を含めますか？`,
+                candidates: [],
+                options: ["[ソウルコア]は残す", "[ソウルコア]を含める"],
+                optional: false,
+                bounceStayChoice: { ...info, soulChoice: true },
+                action: { type: "noop" },
+                selfInstanceId: inst.instanceId,
+                sourceCardId: source.cardId,
+            })
+            return null
         }
         applyBounceStay(state, info.pid, inst, source, effect)
     }
