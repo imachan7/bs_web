@@ -1,0 +1,870 @@
+[
+  {
+    "cardId": "SD52-002",
+    "name": "デュエルガンダム",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 3,
+    "reduction": [
+      "white"
+    ],
+    "family": [
+      "MS",
+      "ザフト"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『相手のアタックステップ』\nこのスピリットは疲労状態でブロックできる。\nLv1･Lv2･Lv3『このスピリットのアタック/ブロック時』\nこのスピリットをBP+3000する。\nLv2･Lv3【PS装甲：コスト4以下】\nこのスピリットはコスト4以下の相手の効果を受けない。",
+    "effects": [
+      {
+        "id": "SD52-002-e1",
+        "kind": "constraint",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "opponent"
+        },
+        "constraint": {
+          "type": "canBlockWhileRested"
+        }
+      },
+      {
+        "id": "SD52-002-e2",
+        "kind": "aura",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "self",
+          "heading": "battle",
+          "amount": 3000
+        }
+      },
+      {
+        "id": "SD52-002-e3",
+        "kind": "keyword",
+        "keyword": "psArmor",
+        "levels": [
+          2,
+          3
+        ],
+        "sourceMaxCost": 4
+      }
+    ]
+  },
+  {
+    "cardId": "SD52-003",
+    "name": "ブリッツガンダム",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 3,
+    "reduction": [
+      "white",
+      "white"
+    ],
+    "family": [
+      "MS",
+      "ザフト"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『相手によるこのスピリットの破壊時』\n自分の手札/トラッシュにあるカード名：「イージスガンダム」1枚を、コストを支払わずに召喚できる。\nLv2･Lv3【PS装甲：コスト4以下】\nこのスピリットはコスト4以下の相手の効果を受けない。\nLv3『このスピリットのアタック時』\n2コスト支払うことで、このスピリットは回復し、ブロックされない。",
+    "effects": [
+      {
+        "id": "SD52-003-e1",
+        "kind": "triggered",
+        "trigger": "onDestroy",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "condition": {
+          "selfDestroyedByOpponent": true
+        },
+        "optional": true,
+        "action": {
+          "type": "moveCards",
+          "from": "hand",
+          "alsoFrom": "trash",
+          "dest": "summon",
+          "pay": "free",
+          "count": 1,
+          "pick": {
+            "name": "イージスガンダム"
+          }
+        }
+      },
+      {
+        "id": "SD52-003-e2",
+        "kind": "keyword",
+        "keyword": "psArmor",
+        "levels": [
+          2,
+          3
+        ],
+        "sourceMaxCost": 4
+      },
+      {
+        "id": "SD52-003-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "removeCores",
+            "side": "own",
+            "from": [
+              "field",
+              "reserve"
+            ],
+            "to": "trash",
+            "target": "spread",
+            "count": 2
+          },
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "refresh",
+                "target": "self"
+              },
+              {
+                "type": "timedEffect",
+                "duration": "battle",
+                "target": "self",
+                "whileEntry": true,
+                "content": [
+                  {
+                    "type": "unblockable"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD52-005",
+    "name": "ストライクガンダム",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 4,
+    "reduction": [
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "MS",
+      "連合"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\n相手のバースト1つを破棄する。\nLv1･Lv2『このスピリットのアタック/ブロック時』\nボイドからコア1個をこのスピリットに置く。\nLv2【PS装甲：コスト4以下】\nこのスピリットはコスト4以下の相手の効果を受けない。\nLv2\nこのスピリットのコストを+1する。",
+    "effects": [
+      {
+        "id": "SD52-005-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "discard",
+          "from": "burst",
+          "side": "opponent"
+        }
+      },
+      {
+        "id": "SD52-005-e2a",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "target": "self",
+          "count": 1
+        }
+      },
+      {
+        "id": "SD52-005-e2b",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "eventTarget": "ignore",
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "target": "self",
+          "count": 1
+        }
+      },
+      {
+        "id": "SD52-005-e3",
+        "kind": "keyword",
+        "keyword": "psArmor",
+        "levels": [
+          2
+        ],
+        "sourceMaxCost": 4
+      },
+      {
+        "id": "SD52-005-e4",
+        "kind": "costDelta",
+        "levels": [
+          2
+        ],
+        "target": "self",
+        "amount": 1
+      }
+    ]
+  },
+  {
+    "cardId": "SD52-009",
+    "name": "イージスガンダム",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 5,
+    "reduction": [
+      "white",
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "MS",
+      "ザフト"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚/アタック時』\nブレイヴのコストを無視して、コスト5以下の相手のスピリット1体を手札に戻す。\nLv2【PS装甲：コスト4以下】\nこのスピリットはコスト4以下の相手の効果を受けない。",
+    "effects": [
+      {
+        "id": "SD52-009-e1a",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "return",
+          "to": "hand",
+          "count": 1,
+          "filter": {
+            "costIgnoringBraves": {
+              "max": 5
+            }
+          }
+        }
+      },
+      {
+        "id": "SD52-009-e1b",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "return",
+          "to": "hand",
+          "count": 1,
+          "filter": {
+            "costIgnoringBraves": {
+              "max": 5
+            }
+          }
+        }
+      },
+      {
+        "id": "SD52-009-e2",
+        "kind": "keyword",
+        "keyword": "psArmor",
+        "levels": [
+          2
+        ],
+        "sourceMaxCost": 4
+      }
+    ]
+  },
+  {
+    "cardId": "SD52-010",
+    "name": "バスターガンダム",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 5,
+    "reduction": [
+      "white",
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "MS",
+      "ザフト"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n相手のスピリット1体を手札に戻す。\nLv2･Lv3【PS装甲：コスト4以下】\nこのスピリットはコスト4以下の相手の効果を受けない。\nLv2･Lv3\nフラッシュ『お互いのアタックステップ』\nこのスピリットを疲労させることで、コア1個の相手のスピリット2体までを手札に戻す。",
+    "effects": [
+      {
+        "id": "SD52-010-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "return",
+          "to": "hand",
+          "count": 1
+        }
+      },
+      {
+        "id": "SD52-010-e2",
+        "kind": "keyword",
+        "keyword": "psArmor",
+        "levels": [
+          2,
+          3
+        ],
+        "sourceMaxCost": 4
+      },
+      {
+        "id": "SD52-010-e3",
+        "kind": "activated",
+        "timing": "flash",
+        "levels": [
+          2,
+          3
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "cost": {
+          "exhaustSelf": true
+        },
+        "action": {
+          "type": "return",
+          "to": "hand",
+          "count": 2,
+          "upTo": true,
+          "filter": {
+            "cores": 1
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD52-014",
+    "name": "アークエンジェル",
+    "type": "nexus",
+    "colors": [
+      "white"
+    ],
+    "cost": 4,
+    "reduction": [
+      "white",
+      "white"
+    ],
+    "family": [
+      "母艦",
+      "連合"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2【弾幕：コスト5以下】\nこのネクサスはコスト5以下の相手の効果を受けない。\nLv1･Lv2\nフラッシュ『お互いのアタックステップ』\nターンに1回、2コスト支払うことで、このネクサスをコスト5として扱い、相手のスピリット1体を手札に戻す。\nLv2『お互いのアタックステップ』\n系統：「MS」を持つ自分のスピリットがアタック/ブロックしたとき、ボイドからコア1個を自分のスピリットに置く。",
+    "nexusKind": "normal",
+    "effects": [
+      {
+        "id": "SD52-014-e1",
+        "kind": "keyword",
+        "keyword": "danmaku",
+        "levels": [
+          1,
+          2
+        ],
+        "sourceMaxCost": 5
+      },
+      {
+        "id": "SD52-014-e2",
+        "kind": "activated",
+        "timing": "flash",
+        "levels": [
+          1,
+          2
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "oncePerTurn": true,
+        "cost": {
+          "reserveToTrash": 2
+        },
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "timedEffect",
+              "duration": "effect",
+              "target": "self",
+              "content": [
+                {
+                  "type": "cost",
+                  "amount": 0,
+                  "setTo": 5
+                }
+              ]
+            },
+            {
+              "type": "return",
+              "to": "hand",
+              "count": 1
+            }
+          ]
+        }
+      },
+      {
+        "id": "SD52-014-e3a",
+        "kind": "fieldEvent",
+        "event": "anySpiritAttacked",
+        "levels": [
+          2
+        ],
+        "phase": "attack",
+        "subjectSide": "own",
+        "subjectFilter": {
+          "family": "MS"
+        },
+        "selfMode": "source",
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "count": 1
+        }
+      },
+      {
+        "id": "SD52-014-e3b",
+        "kind": "fieldEvent",
+        "event": "anySpiritDeclaredBlock",
+        "levels": [
+          2
+        ],
+        "phase": "attack",
+        "subjectSide": "own",
+        "subjectFilter": {
+          "family": "MS"
+        },
+        "selfMode": "source",
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD52-X01",
+    "name": "ジャスティスガンダム",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 7,
+    "reduction": [
+      "white",
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "MS",
+      "オーブ"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 9000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 13000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：白＆コスト5以上》『自分のターン』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3【PS装甲：コスト7以下】\nこのスピリットはコスト7以下の相手の効果を受けない。\nLv2･Lv3『このスピリットのアタック時』\nブロックした相手のスピリットをデッキの下に戻す。\nその後、ターンに1回、このスピリットは回復できる。",
+    "effects": [
+      {
+        "id": "SD52-X01-e1",
+        "kind": "kourin",
+        "from": [
+          "hand"
+        ],
+        "kourinKind": "normal",
+        "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "color": "white",
+          "cost": {
+            "min": 5
+          }
+        },
+        "window": {
+          "phase": "any",
+          "turn": "own",
+          "timing": "flash"
+        }
+      },
+      {
+        "id": "SD52-X01-e2",
+        "kind": "keyword",
+        "keyword": "psArmor",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "sourceMaxCost": 7
+      },
+      {
+        "id": "SD52-X01-e3",
+        "kind": "triggered",
+        "trigger": "onBlocked",
+        "heading": "attack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "eventTarget": "use",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "return",
+              "to": "deckBottom",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit"
+                ]
+              }
+            },
+            {
+              "type": "if",
+              "oncePerTurn": "SD52-X01-e3",
+              "optional": true,
+              "then": {
+                "type": "refresh",
+                "target": "self"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD52-X02",
+    "name": "フリーダムガンダム",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 7,
+    "reduction": [
+      "white",
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "MS",
+      "オーブ"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 9000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 13000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：白＆コスト5以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3『このスピリットの召喚/煌臨時』\n相手のスピリットすべての効果を無効にし、相手のスピリット2体を好きな順番でデッキの下に戻す。\nLv1･Lv2･Lv3【PS装甲：コスト7以下】\nこのスピリットはコスト7以下の相手の効果を受けない。\nLv2･Lv3『このスピリットのアタック時』\nバトル終了時、相手のライフのコア1個を相手のトラッシュに置く。",
+    "effects": [
+      {
+        "id": "SD52-X02-e1",
+        "kind": "kourin",
+        "from": [
+          "hand"
+        ],
+        "kourinKind": "normal",
+        "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "color": "white",
+          "cost": {
+            "min": 5
+          }
+        },
+        "window": {
+          "phase": "attack",
+          "turn": "both",
+          "timing": "flash"
+        }
+      },
+      {
+        "id": "SD52-X02-e2a",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "return",
+          "to": "deckBottom",
+          "count": 2,
+          "negateOpponentEffectsDuringResolve": true
+        }
+      },
+      {
+        "id": "SD52-X02-e2b",
+        "kind": "triggered",
+        "trigger": "onKourin",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "return",
+          "to": "deckBottom",
+          "count": 2,
+          "negateOpponentEffectsDuringResolve": true
+        }
+      },
+      {
+        "id": "SD52-X02-e3",
+        "kind": "keyword",
+        "keyword": "psArmor",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "sourceMaxCost": 7
+      },
+      {
+        "id": "SD52-X02-e4",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "atBattleEnd",
+          "action": {
+            "type": "lifeCrush",
+            "count": 1,
+            "dest": "trash"
+          }
+        }
+      }
+    ]
+  }
+]

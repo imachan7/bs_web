@@ -1207,6 +1207,7 @@ export function canPayResolveShared(
         case "sequence": {
             const open = action.actions.findIndex((a) => a.type === "revealOpen")
             const head = open < 0 ? action.actions : action.actions.slice(0, open + 1)
+            let seqCtx = ctx
             return head.every((a, i) => {
                 if (i > 0 && (a.type === "destroy" || a.type === "placeCores") && a.filter?.lastTarget === true) return true
                 if (i > 0 && a.type === "timedEffect" && (a.target === "lastTargets" || a.filter?.lastBpBuffTarget === true)) return true
@@ -1221,7 +1222,14 @@ export function canPayResolveShared(
                     return canDiscardHand(board, owner)
                 }
                 if (i > 0 && a.type === "refresh" && a.upTo === true) return true
-                return canPayResolveShared(board, owner, self, a, srcColors, srcType, ctx)
+                const ok = canPayResolveShared(board, owner, self, a, srcColors, srcType, seqCtx)
+                if (ok && a.type === "timedEffect" && a.target === "self" && a.duration === "effect") {
+                    const costSet = a.content.find((c) => c.type === "cost" && c.setTo !== undefined)
+                    if (costSet && costSet.type === "cost" && costSet.setTo !== undefined) {
+                        seqCtx = { ...seqCtx, sourceCostOverride: costSet.setTo }
+                    }
+                }
+                return ok
             })
         }
         case "chooseOneCost":
@@ -1362,7 +1370,7 @@ export function canPayResolveShared(
             }
             if (action.target === "selfBrave") return self !== null && (self.braveRefs?.length ?? 0) >= 1
             if (action.target === "ownBrave") return ownBraveCandidates(board, owner, self, action.filter).length >= (action.count ?? 1)
-            const need = action.countCounter !== undefined ? countedAmountShared(board, owner, self, action.count ?? 1, action.countCounter, ctx) : (action.count ?? 1)
+            const need = action.upTo === true ? 1 : action.countCounter !== undefined ? countedAmountShared(board, owner, self, action.count ?? 1, action.countCounter, ctx) : (action.count ?? 1)
             return returnToHandCandidateCountForPay(board, owner, self?.instanceId, action, srcColors, srcType, ctx) >= need
         }
         case "returnToBurst": {
