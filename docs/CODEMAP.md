@@ -2734,6 +2734,18 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `hasJugekiOnBlockReplace`（fn）：持ち主のスピリットの【呪撃】が『ブロック時』へ差し替えられているか（BS06カウンターカース）。
 - `applyJugekiCoreToVoid`（fn）：魔影街Lv1（kind:"jugekiCoreToVoid"）：アタッカー側のフィールドに発生源がある間、
 
+## server/src/logic/keywords/kansou.ts
+
+- `HandSwapOnEventEffect`（型）
+- `HandSwapOnEventType`（型）
+- `handSwapKeywordLimit`（fn）
+- `handSwapKeywordUsed`（fn）
+- `handSwapKeywordRemaining`（fn）
+- `handSwapOnEventItems`（fn）：宣言した自分のスピリットと入れ替えられる手札のカードを、同時発揮の1項目にまとめて返す。
+- `resolveHandSwapOnEvent`（fn）
+- `resolveHandSwapOnEventHandler`（const）
+- `setKeywordTurnLimitHandler`（const）
+
 ## server/src/logic/keywords/keywordRepeat.ts
 
 - `isRepeatableKeyword`（fn）：もう1度の対象になるキーワード。ほかのラベル付きキーワードは解決の包み方（召喚したか等）が

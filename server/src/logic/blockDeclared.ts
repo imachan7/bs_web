@@ -15,6 +15,7 @@ import {
     resolveFunsai,
 } from "./EffectModules"
 import { exhaustedEvents } from "./state/exhaust"
+import { handSwapOnEventItems } from "./keywords/kansou"
 
 // 収集モードで fireTrigger／fireFieldEventTriggers が積む1件。run は非対話時にその場で解決する用、
 // frame は解決順を聞いたあと／中断したときに残りを再開スタックへ積む用
@@ -77,6 +78,7 @@ export function collectBlockTriggers(
     // ブロッカー側の『ブロック時』『バトル時』「ブロックしたとき」は、【連刃】では2体とも同時に集める（Q937）
     const blockers = [blocker, coBlocker].filter((b): b is CardInstance => b !== undefined)
     for (const blocker of blockers) {
+        items.push(...handSwapOnEventItems(state, pid, blocker, "ownSpiritAttackOrBlock"))
         fireTrigger(state, pid, blocker, "onBlock", undefined, attackerId, undefined, undefined, undefined, undefined, items)
         fieldEvent(pid, "ownSpiritDeclaredBlock", blocker, pid, attackerId)
         fieldEvent(pid, "anySpiritDeclaredBlock", blocker, pid, attackerId)

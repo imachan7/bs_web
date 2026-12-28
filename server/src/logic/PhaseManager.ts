@@ -1181,6 +1181,8 @@ export function endTurn(state: GameState, from: EndTurnStage = "start"): void {
     // このターンのマジック使用回数（作戦参謀フォクシンのoncePerTurnAll用）もリセット
     state.magicUsedThisTurn = { p1: 0, p2: 0 }
     state.accelUsedThisTurn = { p1: 0, p2: 0 }
+    delete state.handSwapKeywordUsedThisTurn
+    delete state.handSwapKeywordLimitThisTurn
     delete state.magicIdsUsedThisTurn
     delete state.lifeLostThisTurn
     delete state.summonsThisTurn
