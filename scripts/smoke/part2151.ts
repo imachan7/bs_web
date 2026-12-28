@@ -14,7 +14,7 @@ import {
 import type { GameState } from "./helpers"
 import { CARD_DB } from "../../server/src/logic/GameState"
 import { activateBurstCard } from "../../server/src/logic/keywords/burst"
-import { tegamotoCardsBanned, tegamotoEffectsBanned } from "../../shared/rules/constraints"
+import { tegamotoCardsBanned, tegamotoEffectsBanned } from "../../shared/rules/tegamotoBan"
 import { tegamotoFaceDownUsageOptions, tegamotoUsageOptions } from "../../shared/rules/handUsage"
 
 const X04 = "BSC35-X04" // ［天秤女王］リヴィー・ラ・フォーレム（CoZ12）
