@@ -25,7 +25,13 @@ export type EffectTaxOpts = { fromHand?: boolean | undefined }
 
 function taxCosts(state: GameState, payer: PlayerId, on: TaxOn, opts?: EffectTaxOpts): Tax[] {
     const costs: Tax[] = []
-    for (const r of timedPlayerRules(state, payer)) if (r.type === "effectTaxForPid" && r.on === on) costs.push({ cost: r.cost, source: r.source ?? "効果" })
+    for (const r of timedPlayerRules(state, payer)) {
+        if (r.type !== "effectTaxForPid") continue
+        if (r.on !== on && !(r.on === "magicOrAccel" && (on === "magic" || on === "accel"))) continue
+        // Q25624：手札が相手の効果を受けない状態では、その手札のマジック/アクセルに期間税は掛からない
+        if ((on === "magic" || on === "accel") && opts?.fromHand === true && handImmuneFor(state, payer, "magic")) continue
+        costs.push({ cost: r.cost, source: r.source ?? "効果", ...(r.blocksUse ? { blocksUse: true as const } : {}) })
+    }
     const opp = opponentOf(payer)
     for (const source of effectSources(state, opp)) {
         const card = getCard(source.cardId)
@@ -103,6 +109,9 @@ function describeTaxCost(cost: EffectAction, printed: number): { phrase: string;
     }
     if (cost.type === "removeCores" && cost.from?.length === 1 && cost.from[0] === "reserve" && cost.to === "trash" && typeof cost.count === "number") {
         return { phrase: `リザーブのコア${cost.count}個をトラッシュに置か`, verb: { prompt: "置き", accept: "置く" } }
+    }
+    if (cost.type === "removeCores" && cost.from?.length === 1 && cost.from[0] === "life" && cost.to === "reserve" && typeof cost.count === "number") {
+        return { phrase: `ライフのコア${cost.count}個をリザーブに置か`, verb: { prompt: "置き", accept: "置く" } }
     }
     if (cost.type === "removeCores" && cost.from?.length === 1 && cost.from[0] === "spirit" && cost.to === "void" && typeof cost.count === "number") {
         return { phrase: `自分のスピリットのコア${cost.count}個をボイドに置か`, verb: { prompt: "置き", accept: "置く" } }

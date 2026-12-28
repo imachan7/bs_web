@@ -1332,6 +1332,7 @@ export type EffectDefContinuous =
     | {
           id: string
           kind: "tegamotoLifeDamageGuard" // 相手の効果で自分のライフが減るとき、手元のこのカードを破棄することでその1回のライフ減少を無効にする（BS37-049・055・CP03。Q6031・Q6038・Q6093）
+          zone?: "fieldMagic" // フィールドに置かれているこのカードを破棄する形（BS48-092。省略時は手元）
       }
     | {
           id: string

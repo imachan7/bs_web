@@ -418,6 +418,7 @@ export type EffectDefCost =
           limitPerSource?: 1 // 指定時はこの発生源1つにつき対象カードの軽減シンボルのうち1つだけを color としても扱う（「[赤]1つを[極]としても扱う」。BS25-064。複数の発生源は加算）
           colors?: Color[] // scope:"self" のとき複数色を1エントリで書く
           scope?: "self" // 手札のこのカード自身の軽減シンボルに効く（場に無くても発揮。selfOnly の reductionGrant と同じ扱い）
+          accelAlso?: true // scope:"self" 限定。「このカード/【アクセル】の軽減シンボルは〜としても扱う」（BS48-XX01。handAbilityEffectiveCost が読む）
           cardColor?: Color
           cardTypes?: CardType[]
           familyFilter?: FamilyFilter // 対象カードが持つ系統（配列＝OR。BS39-061-2）
