@@ -68,6 +68,7 @@ type EffectDefBase =
           outsideFieldOnly?: true // 手札・デッキ・トラッシュなど場の外でだけ持つ（BS23-X01「このカードは【強化】を持つものとして扱う」。場では持たない＝Q4582・Q4583）
           // ⚠️ このキーはゲートを実装したkindにしか宣言できない（他kindに書くとvalidate:cardsが落ちる）
           colors?: Color[] // 装甲用: この色の相手効果を受けない
+          sourceMaxCost?: number // PS装甲・弾幕用: このコスト以下の相手効果を受けない（Q1213〜Q1218・Q1232〜Q1234）
           color?: Color | "all" // Uハンド用: 手札から発動できるバーストカードの色（"all"＝全色。colors は装甲用の欄なので流用しない）
           colorsFrom?: "opponentFieldSymbols" | "selfColors" // 装甲/重装甲用: 固定値の代わりに相手フィールド色または自分の色（instColors込み）を毎回算出（【装甲：∞】【重装甲：可変】）
           count?: number // 暴風用: 指定数（【暴風：2】＝2体）
@@ -348,6 +349,7 @@ type EffectDefBase =
           kind: "activated"
           keyword?: Keyword // 【増幅】等のキーワード能力を持つことを示すラベル（triggered と同型。spiritHasLabeledKeyword が判定）
           oncePerGameByKeyword?: Keyword // 「この効果はゲーム中に1回しか使えない」のキーワード単位・プレイヤーごとの回数制限（【EXドライブ】Q18059・Q18060）
+          oncePerGameByName?: true // 「この効果はゲーム中に1回しか使えない」（プレイヤー・カード名ごと。usedOncePerGameNames を使う。SD54-014・Q24275）
           oncePerBattle?: true // 〔バトル1回〕。同バトルで発動済みなら拒否（使用済み記録は activatedUsedTurn と別のバトル単位で持ち、clearBattle で消える）
           whileCombined?: WhileCombined
           whileKourin?: true // 【煌臨中】：煌臨元カードが1枚以上ある間だけ起動できる（BS40-X01。entryActive が判定）

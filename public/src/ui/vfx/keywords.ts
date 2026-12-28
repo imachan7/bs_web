@@ -27,7 +27,7 @@ export function detectKeywordFromText(text: string): Keyword | null {
 }
 
 // 常在効果キーワードは発動演出を出さない
-export const PASSIVE_KEYWORDS = new Set<Keyword>(["armor", "heavyArmor", "superArmor", "superHeavyArmor", "meisai"])
+export const PASSIVE_KEYWORDS = new Set<Keyword>(["armor", "heavyArmor", "superArmor", "superHeavyArmor", "psArmor", "danmaku", "meisai"])
 
 export function playKeywordVfx(
     kw: Keyword,

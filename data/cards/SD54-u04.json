@@ -1,0 +1,101 @@
+[
+  {
+    "cardId": "SD54-014",
+    "name": "ネェル・アーガマ［UC］",
+    "type": "nexus",
+    "colors": [
+      "red"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "母艦",
+      "連邦"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2【弾幕：コスト5以下】\nこのネクサスはコスト5以下の相手の効果を受けない。\nLv1･Lv2\nフラッシュ『自分のアタックステップ』\nこのネクサスを疲労させることで、相手のネクサスすべてを破壊する。\nこの効果は【弾幕】では防げない。\nこの効果は ゲーム中に1回しか使えない。\nLv2『自分のメインステップ』\nこのネクサスを疲労させることで、自分のトラッシュにある系統：「MS」を持つスピリットカード1枚を手札に戻す。",
+    "nexusKind": "normal",
+    "effects": [
+      {
+        "id": "SD54-014-e1",
+        "kind": "keyword",
+        "keyword": "danmaku",
+        "levels": [
+          1,
+          2
+        ],
+        "sourceMaxCost": 5
+      },
+      {
+        "id": "SD54-014-e2",
+        "kind": "activated",
+        "timing": "flash",
+        "levels": [
+          1,
+          2
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "oncePerGameByName": true,
+        "cost": {
+          "exhaustSelf": true
+        },
+        "action": {
+          "type": "destroy",
+          "nexus": "only",
+          "all": true,
+          "pierce": {
+            "notStoppedBy": [
+              "danmaku"
+            ]
+          }
+        }
+      },
+      {
+        "id": "SD54-014-e3",
+        "kind": "activated",
+        "timing": "main",
+        "levels": [
+          2
+        ],
+        "cost": {
+          "exhaustSelf": true
+        },
+        "action": {
+          "type": "moveCards",
+          "from": "trash",
+          "dest": "hand",
+          "count": 1,
+          "requireCandidate": true,
+          "pick": {
+            "cardType": "spirit",
+            "family": "MS"
+          }
+        }
+      }
+    ]
+  }
+]
