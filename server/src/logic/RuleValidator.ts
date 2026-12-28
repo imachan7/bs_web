@@ -769,8 +769,8 @@ export function validateSetNexus(
 // 対象カードが kind:"burst" を持たないなら拒否する（公式ルールは敗北だが、誤操作で敗北させるのは
 // 体験が悪いので拒否に簡略化する。2026-09-11 ユーザー確認）。setBurstFromHand（効果によるセット）は
 // この検証を経由しない別経路のため、ターン1回制限を受けない
-export function validateSetBurst(state: GameState, pid: PlayerId, handIndex: number): string | null {
-    return setBurstDenial(state, pid, handIndex)
+export function validateSetBurst(state: GameState, pid: PlayerId, handIndex: number, fromTegamoto?: boolean): string | null {
+    return setBurstDenial(state, pid, handIndex, fromTegamoto)
 }
 
 // ネクサスの配置コストをデッキ破棄で支払う枚数を決める。

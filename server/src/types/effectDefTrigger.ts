@@ -208,6 +208,9 @@ export type EffectDefTrigger =
           alsoDrawIfDestroyedColor?: Color // ownSpiritDestroyed 限定。「さらに」＝同時。destroyedColorFilter と違い action 全体は止めない
           returnSelfToHandAfter?: true // finishBurstActivation の既定の行き先（トラッシュ）を上書きし、「その後」に手札へ戻す
           activateWhenDiscardedByOpponent?: true // セットしているこのカードが相手によって破棄されたとき、バースト条件を無視して発動できる（BS28-072・074・081。宣言は破棄の時点で fireDiscardedBurstCheck が取る）
+          activateInsteadOfOpponentEffectLifeLoss?: true // セットしているこのカードは相手の効果で自分のライフが減るとき、自分のライフを減らすかわりに、バースト条件を無視して発動できる（F48-3・BS48-030。tegamotoLifeGuard.ts の guardCandidates が拾う）
+          canSetFromTegamoto?: true // 手元にあるこのカードはバーストとしてセットできる（F48-8・BS48-046。shared/rules/setBurst.ts の setBurstDenial が判定）
+          activateFromHandAfterOwnBurst?: { onlyColor: Color } // 手札にあるこのカードは、自分の指定色1色のバースト発動後、バースト条件を無視してこのカードのバーストを発動できる（F48-13・BS48-064・Q7734・Q7735）
           ignoreOpponentActivationBan?: true // セットしているこのバーストは相手の「バーストを発動できない」効果を受けない（F20。BS40-022。Q6378）
       }
     | {

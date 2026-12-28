@@ -1,0 +1,321 @@
+[
+  {
+    "cardId": "BS48-030",
+    "name": "女王ドール†ブラッディ・メアリー†",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 6,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple",
+      "god"
+    ],
+    "family": [
+      "界渡",
+      "呪鬼",
+      "魔影"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "セットしているこのカードは相手の効果で自分のライフが減るとき、自分のライフを減らすかわりに、バースト条件を無視して発動できる。\n【バースト：相手の『このスピリット/アルティメットの召喚時』発揮後】\nこのカードをコストを支払わずに召喚する。\nその後、自分の手札/トラッシュにあるカード名に「ドール」を含むスピリットカード1枚を、2コスト支払って召喚できる。",
+    "effects": [
+      {
+        "id": "BS48-030-e1",
+        "kind": "burst",
+        "event": "opponentSummonEffectResolved",
+        "summonSourceTypes": [
+          "spirit",
+          "ultimate"
+        ],
+        "activateInsteadOfOpponentEffectLifeLoss": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "summon",
+              "from": "burst"
+            },
+            {
+              "type": "moveCards",
+              "from": "hand",
+              "alsoFrom": "trash",
+              "dest": "summon",
+              "pay": {
+                "fixed": 2
+              },
+              "count": 1,
+              "upTo": true,
+              "pick": {
+                "cardType": "spirit",
+                "nameIncludes": "ドール"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS48-046",
+    "name": "鋼鉄機士エヴァンゲロス",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 8,
+    "reduction": [
+      "white",
+      "white",
+      "white",
+      "god",
+      "god"
+    ],
+    "family": [
+      "機人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "手元にあるこのカードはセットできる。\n【バースト：自分のライフ減少後】\n相手のスピリット/アルティメット1体をデッキの下に戻す。\nこの効果発揮後、このカードをコストを支払わずに召喚する。\nLv2･Lv3『このスピリットのアタック/ブロック時』\n自分の手元にあるカード1枚を破棄することで、このスピリットは回復する。",
+    "effects": [
+      {
+        "id": "BS48-046-e1",
+        "kind": "burst",
+        "event": "ownLifeDamaged",
+        "canSetFromTegamoto": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "return",
+              "to": "deckBottom",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "summon",
+              "from": "burst"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS48-046-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "discard",
+            "from": "tegamoto",
+            "side": "own",
+            "count": 1
+          },
+          "then": {
+            "type": "refresh",
+            "target": "self"
+          }
+        }
+      },
+      {
+        "id": "BS48-046-e3",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "eventTarget": "ignore",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "discard",
+            "from": "tegamoto",
+            "side": "own",
+            "count": 1
+          },
+          "then": {
+            "type": "refresh",
+            "target": "self"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS48-064",
+    "name": "神海賊船カリュブデス号 -女神顕現-",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 10,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue",
+      "blue",
+      "blue",
+      "god"
+    ],
+    "family": [
+      "界渡",
+      "異合"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 10000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 14000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 18000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "手札にあるこのカードは、自分の青1色のバースト発動後、バースト条件を無視してこのカードのバーストを発動できる。\n【バースト：相手の効果によって相手の手札が増えた後】\nこのカードをコストを支払わずに召喚する。\nその後、相手の手札が5枚以上のとき、相手の手札すべてを破棄することで、相手はデッキから2枚ドローする。\nLv3『このスピリットのアタック時』\n相手のデッキを上から6枚破棄する。\nさらに、このスピリットのシンボルを0に固定する。",
+    "effects": [
+      {
+        "id": "BS48-064-e1",
+        "kind": "burst",
+        "event": "opponentHandAdded",
+        "byOpponentEffectOnly": true,
+        "activateFromHandAfterOwnBurst": {
+          "onlyColor": "blue"
+        },
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "summon",
+              "from": "burst"
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "opponentHand",
+                "atLeast": 5
+              },
+              "then": {
+                "type": "pay",
+                "cost": {
+                  "type": "discard",
+                  "from": "hand",
+                  "side": "opponent",
+                  "count": "all"
+                },
+                "then": {
+                  "type": "draw",
+                  "side": "opponent",
+                  "count": 2
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS48-064-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "discard",
+              "from": "deck",
+              "side": "opponent",
+              "count": 6
+            },
+            {
+              "type": "timedEffect",
+              "duration": "battle",
+              "target": "self",
+              "content": [
+                {
+                  "type": "symbolSet",
+                  "scope": "all",
+                  "count": 0
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  }
+]

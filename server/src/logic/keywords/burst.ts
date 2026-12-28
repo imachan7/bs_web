@@ -22,7 +22,7 @@ import { currentLevel, fieldInstanceIdsOf, getCard, log, opponentOf, pushResumeF
 import { effectStoppedFor, entryActive } from "../../../../shared/rules/effectStop"
 import { bindEventTargets, fireFieldEventTriggers, notifyHandGained, queueHandReduced } from "../fieldEventTriggers"
 import { opponentBurstActivatedHandItems, ownBurstActivatedHandItems } from "../handFreeSummon"
-import { cardIsType, onlyUsableDenial, burstActivationForbidden, effectSources, hasGlobalConstraint, isMagicCard, matchesTarget, timedAllFlashLocked, timedContentsFor, timedPlayerRules, timedRecordsFor, trashCardEffectsDisabled } from "../../../../shared/rules"
+import { cardIsType, onlyUsableDenial, burstActivationForbidden, effectSources, handCardBanned, hasGlobalConstraint, isMagicCard, matchesTarget, timedAllFlashLocked, timedContentsFor, timedPlayerRules, timedRecordsFor, trashCardEffectsDisabled } from "../../../../shared/rules"
 import { globalConstraintsOf } from "../../../../shared/rules/summonGate"
 import { takeFromTrash } from "../zones/trash"
 import { effectiveCost, magicEffectiveColors, oncePerTurnMagicLimitReached } from "../../../../shared/cost"
@@ -98,9 +98,10 @@ export function continueBurstActivation(state: GameState, frame: BurstFinishFram
         returnTrashOnOwnBurstActivated(state, frame.pid, frame.trashBefore ?? [])
         return
     }
+    let taxUnpaid = false
     if (frame.stage === "finish") {
         // 税を断った・払えなかったバーストは効果全体が発揮できないので、その後の thenPay も出さない
-        const taxUnpaid = (state.burstTaxUnpaid ?? 0) > 0
+        taxUnpaid = (state.burstTaxUnpaid ?? 0) > 0
         delete state.burstTaxUnpaid
         // バースト効果そのもので引いた枚数（Q22650：thenPay の発揮と合算する上限の元になる）。
         // 最外のバーストは effectDrawnByUse のそのバーストの effectId の分を読む。派生効果は別の
@@ -126,10 +127,58 @@ export function continueBurstActivation(state: GameState, frame: BurstFinishFram
     }
     // handUse（手札からの発揮）はバーストエリアを経由せず、発動でもないので後始末と「バースト発動後」の誘発を飛ばす
     if (frame.origin.route === "handUse") return
-    if (frame.stage !== "notify") {
+    if (frame.stage === "finish" || frame.stage === "settle") {
         finishBurstActivation(state, frame.pid, frame.cardId, frame.actionType, { origin: frame.origin, ...(frame.toHand ? { toHand: true as const } : {}), ...(frame.stayInTrash ? { stayInTrash: true as const } : {}), ...(frame.conditionFailed ? { conditionFailed: true as const } : {}) })
     }
+    // F48-13（BS48-064・Q7734・Q7735）：自分の指定色1色のバースト効果と派生を解決し終えた後、
+    // 『自分のバースト発動後』の効果の解決に入る前に、手札の条件無視バーストの発動を宣言できる
+    if (frame.stage !== "notify" && !frame.conditionFailed && !taxUnpaid && !state.winner) {
+        if (tryHandFollowBurstDeclarations(state, frame)) return
+    }
     fireOwnBurstActivated(state, frame.pid, new Set(frame.before), frame.cardId, frame.trashBefore, frame.via, frame.viaSourceType)
+}
+
+function findHandFollowBurstCards(state: GameState, pid: PlayerId, resolvedBurstCardId: string): string[] {
+    const colors = getCard(resolvedBurstCardId).colors
+    if (colors.length !== 1) return []
+    const mono = colors[0]!
+    const out: string[] = []
+    for (const handCardId of state.players[pid].hand) {
+        if (handCardBanned(state, pid, handCardId) !== null) continue
+        const hasRule = getCard(handCardId).effects.some((e) => e.kind === "burst" && e.activateFromHandAfterOwnBurst?.onlyColor === mono)
+        if (!hasRule) continue
+        if (!canDeclareHandIgnoredBurst(state, pid, handCardId)) continue
+        out.push(handCardId)
+    }
+    return out
+}
+
+function tryHandFollowBurstDeclarations(state: GameState, frame: Extract<BurstFinishFrame, { trashReturnOnly?: never }>): boolean {
+    const candidates = frame.stage === "handFollow" ? (frame.handFollowCards ?? []) : findHandFollowBurstCards(state, frame.pid, frame.cardId)
+    for (let i = 0; i < candidates.length; i++) {
+        const handCardId = candidates[i]!
+        if (!state.players[frame.pid].hand.includes(handCardId)) continue
+        if (handCardBanned(state, frame.pid, handCardId) !== null) continue
+        if (!canDeclareHandIgnoredBurst(state, frame.pid, handCardId)) continue
+        const effect = getCard(handCardId).effects.find((e): e is Extract<EffectDef, { kind: "burst" }> => e.kind === "burst")
+        if (!effect) continue
+        const rest = candidates.slice(i + 1)
+        const { handFollowCards: _drop, ...baseFrame } = frame
+        const nextFrame: BurstFinishFrame = rest.length > 0 ? { ...baseFrame, stage: "handFollow", handFollowCards: rest } : { ...baseFrame, stage: "notify" }
+        if (state.interactiveTargets) {
+            const record: DeclaredBurst = { pid: frame.pid, cardId: handCardId, event: effect.event, origin: "hand", ignoreCondition: true, lifeReduced: 0 }
+            noteCoverage(effect, "burst")
+            confirmBurstActivation(state, frame.pid, handCardId, record, [], "（手札から）")
+            pushResumeFrames(state, [nextFrame])
+            return true
+        }
+        declareHandIgnoredBurst(state, frame.pid, handCardId)
+        if (state.pendingChoice) {
+            pushResumeFrames(state, [nextFrame])
+            return true
+        }
+    }
+    return false
 }
 
 // 発揮し終えたバーストの行き先（docs/design/BURST.md）。summon{from:"burst"} はアクション自身が場へ出すので
