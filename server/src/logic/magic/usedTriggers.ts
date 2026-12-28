@@ -6,7 +6,8 @@ import type { CollectedTrigger } from "../blockDeclared"
 import { findInstanceAnywhere, opponentOf, resolveInOrder, setWaitingEvent } from "../GameState"
 import { runActionFrame } from "../choice"
 import { fireFieldEventTriggers } from "../fieldEventTriggers"
-import { magicUsedHandItems, soulCoreTrashedHandItems } from "../handFreeSummon"
+import { magicUsedHandItems } from "../handFreeSummon"
+import { soulCoreTrashedHandItems } from "../summonOnOpponentAction"
 import { revertOncePerTurn } from "../triggers"
 
 type Held = MagicUsedDecision["own"][number]

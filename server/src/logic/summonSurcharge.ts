@@ -10,7 +10,7 @@ import { discardBurstOf } from "./actions/drawDiscard"
 import { summonPayPlan } from "./summonCores"
 import { getCard, log, suspend } from "./GameState"
 import { normalReserveOf } from "./soulCore"
-import { fieldCoresSpendable } from "./actions/moveCards"
+import { fieldCoresSpendable } from "./actions/moveCardsCandidates"
 import type { SourceCoreKeep } from "../../../shared/rules/coreGate"
 
 // batch＝1つの効果で複数体を同時に召喚している（召喚は1回なので余分も1回）。単発の召喚は毎回払う。

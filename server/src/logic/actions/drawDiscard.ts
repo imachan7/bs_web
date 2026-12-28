@@ -18,6 +18,7 @@ import { cardIsType, effectSourceTypeMatches, KEYWORDS, canDiscardHand, instance
 import { countedAmount } from "../counted"
 import { handGainCapRemaining, handGainDenial } from "../handGate"
 import { recordDrawn, recordMoved } from "../record"
+import { ifCondMet } from "../ifCond"
 import { notifyCardsPutToTrashByEffect } from "../zones/putToTrash"
 
 // ownHandDiscardMod（BS28-071-2 海帝国の秘宝）：持ち主の手札を破棄する枚数の増減。
@@ -146,7 +147,12 @@ const drawHandler: ActionHandler<"draw"> = (ctx, action) => {
         }
         // side:"both"指定時は自分→相手の順で両者が引く（BS03巨猫ブリンクス：お互いドロー）。
         // 封印された魔導書Lv1が働くと片側だけになる（ドローは受ける側の利得なので相手が外れる）
-        const burstForbiddenFor = ctx.suppressOpponentBurst === true ? opp : undefined
+        const burstForbiddenFor: PlayerId | (() => PlayerId | undefined) | undefined =
+            ctx.suppressOpponentBurst === true
+                ? opp
+                : ctx.suppressOpponentBurstAfterCond !== undefined
+                  ? () => (ifCondMet(ctx, ctx.suppressOpponentBurstAfterCond!) ? opp : undefined)
+                  : undefined
         const extraTypes = state.currentEffectSource?.type === srcType ? state.currentEffectSource?.extraSourceTypes : undefined
         const fromBottom = action.from === "bottom"
         const drawBonusFor = (pid: PlayerId): number =>

@@ -797,6 +797,13 @@ const redirectUsedMagicHandler: ActionHandler<"redirectUsedMagic"> = (ctx, actio
         entry.dest = "hand"
         return
     }
+    if (action.to === "excluded") {
+        if (fromField) return
+        entry.dest = "excluded"
+        player.excludedCards.push(entry.cardId)
+        log(state, `${sourceName}：${player.name}は使用した${card.name}をゲームから除外した。`)
+        return
+    }
     if (action.to === "tegamoto") {
         // 手札破棄の誘発効果で選択待ちになったあとの再開（BS43-074）：破棄は完了しているため召喚へ進む
         if (action.summonNow === true && cardHasAccel(card) && !fromField) {
