@@ -839,6 +839,7 @@ function collectGrantedTriggerActions(
     const actions: { action: EffectAction; grantId?: string; grantSource?: GrantSourceRef }[] = []
     const grantedBodies = new Set<Keyword>()
     const grantedKidoColors = new Set<string>()
+    const seenUniqueByName = new Set<string>()
     for (const source of sources) {
         const sourceLevel = currentLevel(source).level
         for (const effect of getCard(source.cardId).effects) {
@@ -849,6 +850,11 @@ function collectGrantedTriggerActions(
             const grantedFires = effect.granted.trigger === "onSummon" && summonToAttack ? event === "onAttack" : effect.granted.trigger === event
             if (effect.lendFrom === undefined && !grantedFires) continue
             if (!grantReaches(state, owner, source, effect, selfInstance)) continue
+            if (effect.uniqueByName === true) {
+                const uniqueKey = `${getCard(source.cardId).name}:${effect.id}`
+                if (seenUniqueByName.has(uniqueKey)) continue
+                seenUniqueByName.add(uniqueKey)
+            }
             if (
                 effect.granted.condition !== undefined &&
                 !grantedTriggerConditionMet(state, effect.granted.condition, { targetInstanceId, wasAttacker, byOpponent })

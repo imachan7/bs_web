@@ -3,9 +3,10 @@
 import { cardHasColor, cardIsType, canDiscardHand, coreZoneChoiceId } from "../../../shared/rules"
 import type { CardInstance, DestroyContext, EffectDef, GameState, PendingChoice, PlayerId, ResumeFrame } from "../type"
 import { coreRemovalAllowed } from "./coreGate"
-import { findInstanceAnywhere, getCard, log, suspend, findBattler } from "./GameState"
+import { findInstanceAnywhere, getCard, log, pushResumeFrames, suspend, findBattler } from "./GameState"
 import { checkNexusDeplete } from "./removal"
 import { canPayOpponentMillCount, collectPickManyEntries, payOpponentMillCount } from "./revive"
+import { maxPayableReviveAction, startRevivePickManyPayAction } from "./reviveCostHelpers"
 import { notifyHandDiscardedByEffect } from "./fieldEventTriggers"
 import { soulCoreToTrashBlocked } from "../../../shared/rules/constraints"
 import { normalCoresOn, normalReserveOf } from "./soulCore"
@@ -20,6 +21,7 @@ interface Offer {
     effect: ReviveEffect
     candidates: string[]
     handIdx: number[]
+    maxPay: number
 }
 
 const keyOf = (sourceInstanceId: string, effectId: string): string => `${sourceInstanceId}:${effectId}`
@@ -124,14 +126,22 @@ function nextOffer(state: GameState, targets: Target[], context?: DestroyContext
                 group.pickMany[key] = []
                 continue
             }
-            return { pid: row.pid, source, effect, candidates, handIdx: groupHandIdx }
+            return { pid: row.pid, source, effect, candidates, handIdx: groupHandIdx, maxPay: candidates.length }
+        }
+        if (effect.cost?.action !== undefined) {
+            const maxPay = maxPayableReviveAction(state, row.pid, source, effect.cost.action, candidates.length)
+            if (maxPay === 0) {
+                group.pickMany[key] = []
+                continue
+            }
+            return { pid: row.pid, source, effect, candidates, handIdx: [], maxPay }
         }
         const handIdx = handIndices(state, row.pid, effect)
         if (handIdx.length === 0) {
             group.pickMany[key] = []
             continue
         }
-        return { pid: row.pid, source, effect, candidates, handIdx }
+        return { pid: row.pid, source, effect, candidates, handIdx, maxPay: handIdx.length }
     }
     return null
 }
@@ -152,21 +162,60 @@ function record(state: GameState, offer: { pid: PlayerId; source: CardInstance; 
     if (withLog && bodies.length > 0) log(state, `${state.players[offer.pid].name}は${getCard(offer.source.cardId).name}の効果で、破壊される${bodies.length}体を復活させることにした。`)
 }
 
-function suspendBodies(state: GameState, offer: Offer, chosen: string[], context?: DestroyContext): void {
-    const max = Math.min(offer.candidates.length, offer.handIdx.length)
+function suspendBodies(
+    state: GameState,
+    offer: Offer,
+    chosen: string[],
+    context?: DestroyContext,
+    bounce?: { order?: string[]; declined?: string[] },
+): void {
+    const max = Math.min(offer.candidates.length, offer.maxPay)
+    const isBounce = bounce !== undefined
     suspend(state, {
         pid: offer.pid,
         kind: "target",
-        prompt: `${getCard(offer.source.cardId).name}：復活させるスピリットを選んでください（選んだものをもう一度押すと外れます）`,
+        prompt: `${getCard(offer.source.cardId).name}：${isBounce ? "フィールドに残す" : "復活させる"}スピリットを選んでください（選んだものをもう一度押すと外れます）`,
         candidates: offer.candidates,
         selectedIds: chosen,
-        counter: { label: "戻す", current: chosen.length, max },
-        skipLabel: chosen.length > 0 ? `これで戻す（${chosen.length}体）` : "戻さない",
+        counter: { label: isBounce ? "残す" : "戻す", current: chosen.length, max },
+        skipLabel: chosen.length > 0 ? `これで${isBounce ? "残す" : "戻す"}（${chosen.length}体）` : isBounce ? "残さない" : "戻さない",
         optional: true,
-        revivePickMany: { pid: offer.pid, sourceInstanceId: offer.source.instanceId, effectId: offer.effect.id, phase: "bodies", ...(context ? { context } : {}) },
+        revivePickMany: {
+            pid: offer.pid,
+            sourceInstanceId: offer.source.instanceId,
+            effectId: offer.effect.id,
+            phase: "bodies",
+            ...(context ? { context } : {}),
+            ...(isBounce
+                ? {
+                      mode: "bounce" as const,
+                      ...(bounce.order !== undefined ? { order: [...bounce.order] } : {}),
+                      ...(bounce.declined !== undefined ? { declined: [...bounce.declined] } : {}),
+                  }
+                : {}),
+        },
         action: { type: "noop" },
         selfInstanceId: offer.source.instanceId,
     })
+}
+
+export function suspendBouncePickManyBodies(
+    state: GameState,
+    pid: PlayerId,
+    source: CardInstance,
+    effect: ReviveEffect,
+    candidates: string[],
+    maxPay: number,
+    order: string[] | undefined,
+    declined: string[],
+): void {
+    suspendBodies(
+        state,
+        { pid, source, effect, candidates, handIdx: [], maxPay },
+        [],
+        undefined,
+        { ...(order !== undefined ? { order } : {}), declined },
+    )
 }
 
 // 破棄する枚数。「手札1枚を破棄することで、そのスピリットすべてを残す」（reviveGroupAll）は体数に関わらず1枚
@@ -235,20 +284,49 @@ export function askNextPickMany(state: GameState, targets: Target[], context?: D
             suspendBodies(state, offer, [], context)
             return true
         }
-        const k = Math.min(offer.candidates.length, offer.handIdx.length)
+        const k = Math.min(offer.candidates.length, offer.maxPay)
+        if (offer.effect.cost?.action !== undefined) {
+            const bodies = offer.candidates.slice(0, k)
+            record(state, offer, bodies)
+            startRevivePickManyPayAction(state, offer.pid, offer.source, offer.effect, bodies, "destroy")
+            continue
+        }
         discardHand(state, offer.pid, offer.handIdx.slice(-k))
         record(state, offer, offer.candidates.slice(0, k))
     }
 }
 
+function queueBounceFlushAfterPickMany(state: GameState, order: string[] | undefined, declined: string[]): void {
+    const existing = state.resumeStack.find((f): f is Extract<ResumeFrame, { kind: "bounceRedirectFlush" }> => f.kind === "bounceRedirectFlush")
+    if (existing) {
+        const mergedOrder = [...(existing.order ?? [])]
+        for (const id of order ?? []) if (!mergedOrder.includes(id)) mergedOrder.push(id)
+        if (mergedOrder.length > 0) existing.order = mergedOrder
+        const mergedDeclined = [...(existing.declined ?? [])]
+        for (const k of declined) if (!mergedDeclined.includes(k)) mergedDeclined.push(k)
+        if (mergedDeclined.length > 0) existing.declined = mergedDeclined
+    } else {
+        pushResumeFrames(state, [{ kind: "bounceRedirectFlush", ...(order ? { order: [...order] } : {}), ...(declined.length > 0 ? { declined: [...declined] } : {}) }])
+    }
+}
+
 // 選択待ちへの応答。選択中はエラーなら選択待ちを残し、確定したら次の発生源へ進む（無ければ破壊バッチの再開に任せる）
-export function resolveRevivePickMany(state: GameState, pending: PendingChoice, instanceId?: string, cardIndex?: number, option?: string): string | null {
+export function resolveRevivePickMany(
+    state: GameState,
+    pending: PendingChoice,
+    instanceId?: string,
+    cardIndex?: number,
+    option?: string,
+    flush?: (state: GameState, order?: string[], declined?: string[]) => void,
+): string | null {
     const info = pending.revivePickMany!
     const source = findInstanceAnywhere(state, info.sourceInstanceId)
     const effect = source ? getCard(source.cardId).effects.find((x): x is ReviveEffect => x.kind === "reviveOnDestroy" && x.id === info.effectId) : undefined
     const max = pending.counter?.max ?? 0
     if (!source || !effect) return "選択できません"
-    const offer: Offer = { pid: info.pid, source, effect, candidates: pending.candidates, handIdx: handIndices(state, info.pid, effect) }
+    const handIdx = effect.cost?.action !== undefined ? [] : handIndices(state, info.pid, effect)
+    const maxPay = effect.cost?.action !== undefined ? max : handIdx.length
+    const offer: Offer = { pid: info.pid, source, effect, candidates: pending.candidates, handIdx, maxPay }
 
     if (info.phase === "confirm") {
         if (option !== "残す" && option !== "残さない") return "選択できない候補です"
@@ -304,15 +382,39 @@ export function resolveRevivePickMany(state: GameState, pending: PendingChoice, 
 
     if (info.phase === "bodies") {
         const chosen = pending.selectedIds ?? []
+        const bounceOpt = info.mode === "bounce" ? { ...(info.order !== undefined ? { order: info.order } : {}), ...(info.declined !== undefined ? { declined: info.declined } : {}) } : undefined
         if (instanceId !== undefined) {
             if (!pending.candidates.includes(instanceId)) return "選択できない対象です"
             if (!chosen.includes(instanceId) && chosen.length >= max) return `これ以上選べません（上限${max}体）`
-            suspendBodies(state, offer, chosen.includes(instanceId) ? chosen.filter((id) => id !== instanceId) : [...chosen, instanceId], info.context)
+            suspendBodies(state, offer, chosen.includes(instanceId) ? chosen.filter((id) => id !== instanceId) : [...chosen, instanceId], info.context, bounceOpt)
+            return null
+        }
+        if (info.mode === "bounce") {
+            state.pendingChoice = null
+            const nextDeclined = [...(info.declined ?? [])]
+            for (const cid of pending.candidates) {
+                const k = `${cid}:${source.instanceId}:${effect.id}`
+                if (!nextDeclined.includes(k)) nextDeclined.push(k)
+            }
+            if (chosen.length === 0) {
+                if (flush) flush(state, info.order, nextDeclined)
+                else queueBounceFlushAfterPickMany(state, info.order, nextDeclined)
+                return null
+            }
+            queueBounceFlushAfterPickMany(state, info.order, nextDeclined)
+            startRevivePickManyPayAction(state, info.pid, source, effect, chosen, "bounce")
             return null
         }
         if (chosen.length === 0) {
             state.pendingChoice = null
             record(state, offer, [])
+            return proceed(state)
+        }
+        if (effect.cost?.action !== undefined) {
+            state.pendingChoice = null
+            record(state, offer, chosen)
+            startRevivePickManyPayAction(state, info.pid, source, effect, chosen, "destroy")
+            if (state.pendingChoice) return null
             return proceed(state)
         }
         suspendCards(state, offer, chosen, [], info.context)

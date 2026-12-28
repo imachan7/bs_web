@@ -1147,6 +1147,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## shared/rules/summonToll.ts
 
 - `summonVoidToll`（fn）：Q4338：コストは印刷のコストで見る。発生源の陣営は問わず、召喚する側のリザーブから払う
+- `summonBurstDiscardTollOwner`（fn）：F51-15（BS51-034）：相手がトラッシュからスピリットカードを召喚するとき、相手のバースト1つを破棄しなければ召喚できない。
+- `summonBurstDiscardTollDenial`（fn）：F51-15（BS51-034・Q8069）：バースト破棄の通行料が掛かっていて破棄できないなら理由を返す。
 
 ## shared/rules/symbols.ts
 
@@ -1175,6 +1177,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `ownSpiritSymbolColorCount`（fn）：系統で絞った自分のスピリットのシンボルの色数（BS34-009-2）。合体ブレイヴのシンボルはホストの一部として数え、アルティメット・ネクサスは含めない
 - `countTrashSymbols`（fn）：軽減計算用：トラッシュにあるカードのシンボル数（BS10-092／BS10-X05／BS45-063）。
 - `handSizeOf`（fn）：手札の枚数（内容は隠匿されても枚数は公開情報）。BoardPlayer.handCountがあればそれを使い、
+- `tegamotoSizeOf`（fn）：手元の枚数。裏向きのカードも数える（Q650）
+- `handPlusTegamotoSizeOf`（fn）：手札と手元のカードの合計枚数（EffectCounter・AuraCounter 共用。F49-17）
 
 ## shared/rules/targetCandidates.ts
 
@@ -1653,6 +1657,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/actions/bounce.ts
 
 - `ownSideBounceCandidates`（fn）：side:"own"（return の to:"hand"／"deckTop" の自分側対象）の候補列挙。ハンドラ本体とpayの判定表
+- `returnToTegamotoCandidateCountForPay`（fn）
 - `returnToHandCandidateCountForPay`（fn）：ponytail: self相対フィルタ（maxBp:"selfBp"等）は解決せずに比べる。pay で使うカードが出たら normalizeFilter を通す
 - `returnToDeckTopCandidateCountForPay`（fn）：pay の判定表（return の to:"deckTop"／"deckBottom"／"deckTopOrBottom"）が使う候補数
 - `ownBraveCandidates`（fn）：自分の合体スピリットのブレイヴのうち絞り込みに合うもの（host と組で返す）。pay の候補判定と共用（BS26-025・BS26-X08-3）
@@ -1804,8 +1809,6 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/actions/pay.ts
 
 - `PAYABLE_TYPES`（const）：判定表に載っている type だけが pay の cost/then に書ける（scripts/validate-cards.ts が突き合わせる）
-- `hasPendingHostUTrigger`（fn）：pay の成立判定（CHECKER）が使う：待機中のホストの Uトリガーがあるか
-- `removePendingHostUTrigger`（fn）：支払いの本体（logic/uTrigger.ts のハンドラ）が使う：列の早い待機中のホストの Uトリガーを1つ取り除き、そのホストを返す
 - `canPayResolve`（const）：判定表に無い type、または判定に落ちた場合は false。
 - `unpayableReason`（fn）：成立しない最初の cost／then の理由を「〜ため」に続く形で返す。全部成立するなら null
 - `unpayableLine`（const）
@@ -1838,6 +1841,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `bindRevealedColors`（fn）：オープンしたカードの色を then の絞り込みへ入れてから解決する形にする
 - `stripRevealedColor`（fn）：色の印だけを外す（使用可否の判定で、色が分からないまま候補の有無だけを見るため）
+
+## server/src/logic/actions/pendingHostUTrigger.ts
+
+- `hasPendingHostUTrigger`（fn）：pay の成立判定（CHECKER）が使う：待機中のホストの Uトリガーがあるか
+- `removePendingHostUTrigger`（fn）：支払いの本体（logic/uTrigger.ts のハンドラ）が使う：列の早い待機中のホストの Uトリガーを1つ取り除き、そのホストを返す
 
 ## server/src/logic/actions/placeCores.ts
 
@@ -1878,6 +1886,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/actions/returnTegamotoOrField.ts
 
 - `returnFromTegamotoOrField`（fn）
+
+## server/src/logic/actions/returnToTegamoto.ts
+
+- `returnSelfToTegamoto`（fn）
+- `returnToTegamotoHandler`（fn）：相手（または side:"own" で自分）のスピリット/アルティメット等をオープンして持ち主の手元に置く（G45-31・BS45-X03・BS49-009-1）
 
 ## server/src/logic/actions/revealAction.ts
 
@@ -2039,7 +2052,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/bounceGate.ts
 
 - `bounceDenial`（fn）：asEffect：払えるかの判定（pay の CHECKERS）は効果の外で呼ばれるので、「効果による戻し」として聞く
-- `alsoOnReturnCovers`（fn）：alsoOnReturn の値が行き先を含むか（leave＝手札・手元・デッキ、handOrDeck＝手札・デッキだけ。Q17032）
+- `alsoOnReturnCovers`（fn）：alsoOnReturn の値が行き先を含むか（leave＝手札・手元・デッキ・除外、handOrDeck＝手札・デッキだけ、hand＝手札だけ。Q17032）
 - `reviveOnReturnStay`（fn）：kind:"reviveOnDestroy".alsoOnReturn：相手の効果で戻るとき、無償・強制（optional でない）のものは
 - `reviveOnReturnToHand`（fn）：kind:"reviveOnDestroy".alsoOnReturn + revived.toHand（BSC33-CP01）：相手の効果でフィールドを離れる（デッキ・手元等へ戻…
 
@@ -3232,20 +3245,23 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/revive.ts
 
-- `reviveConfirmSource`（fn）：確認の文と、画面が効果文を出すカード。残す効果を持つカードを頭に置く（残される側の名前と効果文を出していて、
-- `wouldAskReviveConfirm`（fn）：この個体を今このコンテキストで破壊しようとしたとき、
 - `collectReviveEntries`（fn）：この破壊で成立しうる「フィールドに残る／戻る」のエントリを集める。
 - `applyReviveEntry`（fn）：集めておいた「フィールドに残る／戻る」エントリを1つだけ適用する（列から選ばれたときに呼ぶ）。
 - `destroyedCostsOf`（fn）：この破壊で【不死】の確認が出るトラッシュのカード位置を列挙する（**副作用なし**）。
 - `destroyedFamiliesOf`（fn）：破壊された個体が【不死：系統】の引き金として持つ系統の一覧（静的な系統。BS13-014 闇騎士アグラヴェイン）
-- `applyReviveConfirm`（fn）：保留していた復活の確認で「復活させる」が選ばれたときの後処理。
-- `applyReviveCostPick`（fn）：「フィールドに残る」のコストの選択（reviveCostPick）に答えたときの後処理。
-- `declineReviveConfirm`（fn）：保留していた復活の確認で「復活させない」が選ばれたときの後処理。見送っていた破壊をここで行う
 - `stayOnFieldRevived`（fn）：「残る」の後始末。reviveOnDestroy の revived:{rested} と action "remainOnFieldSelf"（破壊時効果の中で
 - `finishReviveAfterSummon`（fn）：reviveOnDestroy.cost.summonBraveFromHand / summonSpiritFromHand で召喚が完了した直後に、
 - `canPayOpponentMillCount`（fn）：pickMany の発生源が、この個体を戻す候補にできるか（revivePickMany.ts が使う。判定は破壊時の走査と同じ）
 - `payOpponentMillCount`（fn）
 - `collectPickManyEntries`（fn）
+- `tryReviveOnDestroy`（fn）：reviveOnDestroy の判定と実行。復活できたら true を返す（呼び出し側 destroySpirit はそのまま return する）。
+
+## server/src/logic/reviveConfirm.ts
+
+- `wouldAskReviveConfirm`（fn）：この個体を今このコンテキストで破壊しようとしたとき、
+- `applyReviveConfirm`（fn）：保留していた復活の確認で「復活させる」が選ばれたときの後処理。
+- `applyReviveCostPick`（fn）：「フィールドに残る」のコストの選択（reviveCostPick）に答えたときの後処理。
+- `declineReviveConfirm`（fn）：保留していた復活の確認で「復活させない」が選ばれたときの後処理。見送っていた破壊をここで行う
 
 ## server/src/logic/reviveCoreDistribute.ts
 
@@ -3275,7 +3291,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `runReviveThen`（fn）：reviveOnDestroy の then 解決。thenOnlyIfSourceOnField は発生源が場に残っているときだけ（BSC31-045 / Q12200）、
 - `summonSpiritFromHandCandidates`（fn）：F45-17（BS45-X04）・G45-8（BS45-035）：reviveOnDestroy.cost.summonSpiritFromHand で召喚できる手札スピリットの添…
 - `startReviveSummonSpiritFromHand`（fn）：F45-17（BS45-X04）・G45-8（BS45-035）：alsoVoidCoreToSelf を置いてから手札スピリットを召喚し、完了後に reviveFinishInt…
+- `reviveActionUnpayableReason`（fn）：reviveOnDestroy.cost.action を払えるかの共通判定（破壊経路 revive.ts・戻し経路 bounceStayChoice.ts の両方が呼ぶ）
 - `startRevivePayAction`（fn）：G45-3（BS45-009）・G45-9（BS45-046）：reviveOnDestroy.cost.action を既存の pay 経由で支払い、完了後に reviveFin…
+- `scaleReviveCostAction`（fn）：pickMany＋cost.action：1体につき払うコスト（count を持つアクション）を times 倍したコストアクションを作る（BS48-049 等）
+- `maxPayableReviveAction`（fn）：pickMany＋cost.action で最大何体ぶん払えるか（1..maxNeeded のうち unpayableReason が null の最大数）
+- `startRevivePickManyPayAction`（fn）：pickMany＋cost.action の支払い本体。bodyIds.length 体ぶんのコストを pay 経由で支払い、
 
 ## server/src/logic/reviveDrawCost.ts
 
@@ -3289,8 +3309,18 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/revivePickMany.ts
 
+- `suspendBouncePickManyBodies`（fn）
 - `askNextPickMany`（fn）：選択待ちを立てたら true（呼び出し元は destroyBatch フレームを積んで止まる）。
 - `resolveRevivePickMany`（fn）：選択待ちへの応答。選択中はエラーなら選択待ちを残し、確定したら次の発生源へ進む（無ければ破壊バッチの再開に任せる）
+
+## server/src/logic/revivePrompt.ts
+
+- `queueReviveConfirm`（fn）：「破壊される代わりに復活**できる**」の確認を保留リストへ積む。
+- `reviveConfirmSource`（fn）：確認の文と、画面が効果文を出すカード。残す効果を持つカードを頭に置く（残される側の名前と効果文を出していて、
+- `suspendReviveConfirm`（fn）：「破壊される代わりに復活**できる**」の確認を**その場で**出す（保留リストに積まない）。
+- `suspendReviveCostPick`（fn）：「フィールドに残る」のコストの「使う1体／1つ／1枚」を持ち主に選ばせる選択待ち。
+- `suspendReviveLifeSoulChoice`（fn）：ライフからコアを外すコストの[ソウルコア]選択待ち（reviveCostPick.costOptions を再利用）。
+- `suspendReviveCostOption`（fn）：alsoFromTegamoto のコストで、破棄元（手札／手元のマジック名）を選ばせる。手元は同名を1つにまとめる
 
 ## server/src/logic/reviveReturnOpponent.ts
 
@@ -3384,6 +3414,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/state/timedCardSwap.ts
 
 - `clearCardSwapTimedEffects`（fn）：印の無い記録（「このターンの間」など）は残す
+
+## server/src/logic/state/timedSymbols.ts
+
+- `applyTimedSymbolSets`（fn）
+- `applyLiveTimedSymbolAdds`（fn）：盤面が変わるたびに数え直す期間つき symbolAdd（liveCounter。F30-13・BSC30-X01 Q12149・Q12150）。
 
 ## server/src/logic/state/vanishSave.ts
 
@@ -3563,6 +3598,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `CostPayOptions`（型）：対話中で支払い元を選べる場面なら、コストの支払い待ち（effectCostPay）を立てて true を返す。
 - `askCostPay`（fn）
 - `askSurchargePay`（fn）：無償召喚の余分の支払い待ち。resume には余分を払い済みとして扱う続きを渡す。
+- `paySummonBurstDiscardToll`（fn）：F51-15（BS51-034）：相手がトラッシュからスピリットカードを召喚するとき、召喚する側のバースト1つを破棄する通行料。
 
 ## server/src/logic/targetNegate.ts
 
@@ -3759,7 +3795,9 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/zones/fieldMagic.ts
 
 - `trashFieldMagic`（fn）：フィールドに置いてあるマジック1枚を持ち主のトラッシュへ破棄する（破棄条件の fieldEvent・moveFromFieldMagic から呼ぶ）
+- `trashFieldMagicStep`（fn）：moveCards（alsoFrom:"fieldMagic"＋dest:"trash"）で選んだフィールドマジック1枚を破棄し、残り枚数で続行する
 - `fieldMagicCandidates`（fn）：moveCards from:"fieldMagic" の候補：ゾーンの持ち主（side）のフィールドに残っているマジックで pick に合うもの（BSC18-008・026）
+- `fieldMagicUnifiedEntries`（fn）：moveCards（alsoFrom:"fieldMagic"）の候補一覧を共通エントリ形式へ絞る
 - `returnFieldMagicToHand`（fn）：フィールドに置いてあるマジック1枚を持ち主の手札へ戻す（moveFromFieldMagic・invokeFieldMagicEffect で共用）
 - `moveFromFieldMagic`（fn）：moveCards from:"fieldMagic"：フィールドのマジックを1枚ずつ選んで dest（"trash"＝破棄／"hand"）へ送る。
 - `placeMagicCardOnField`（fn）：このカード（マジック）を自分のフィールドに置く。使用中・バーストエリア・トラッシュのどこにあるかで抜き方が違う。
@@ -4014,6 +4052,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/types/effectDefCost.ts
 
 - `EffectDefCost`（型）
+
+## server/src/types/effectDefMagic.ts
+
+- `EffectDefMagic`（型）
 
 ## server/src/types/effectDefOpenedBy.ts
 

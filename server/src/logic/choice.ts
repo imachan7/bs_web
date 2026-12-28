@@ -39,7 +39,8 @@ import { applyBounceRedirectOrderChoice } from "./bounceRedirectOrder"
 import { applyReturnMoveOrderChoice } from "./returnMoveOrder"
 import { resolveRevivePickMany } from "./revivePickMany"
 import { resolveReviveCoreDistribute } from "./reviveCoreDistribute"
-import { applyFushiSummon, applyReviveCostPick } from "./revive"
+import { applyFushiSummon } from "./revive"
+import { applyReviveCostPick } from "./reviveConfirm"
 import { applySpiritMillFreeSummon, declineSpiritMillFreeSummon } from "./millFreeSummon"
 import { applyNexusReviveConfirm } from "./nexusRevive"
 import {
@@ -682,7 +683,7 @@ function resolveChoiceInner(
 
     // 復活の複数選択（pickMany）。選択中・確定のどちらも action は解決しない
     if (pending.revivePickMany) {
-        const err = resolveRevivePickMany(state, pending, instanceId, cardIndex, option)
+        const err = resolveRevivePickMany(state, pending, instanceId, cardIndex, option, flushBounces)
         if (err) return err
         if (state.winner) return null
         return finishChoiceResolution(state, pending.pid)

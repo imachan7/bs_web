@@ -3,11 +3,12 @@
 import { canDiscardHand, cardHasFamily, fieldInstanceAnyZone, instColors, isOnFieldAnyZone } from "../../../shared/rules"
 import type { SourceCoreKeep } from "../../../shared/rules/coreGate"
 import { isEffectPayPaid, resolveEffectPay } from "../../../shared/rules/effectPay"
-import type { CardInstance, EffectDef, GameState, PlayerId } from "../type"
+import type { CardInstance, EffectAction, EffectDef, GameState, PlayerId } from "../type"
 import { getCard, instMinLevelCores, log, opponentOf, summonMinCores } from "./GameState"
 import { notifyCardsPutToTrashByEffect } from "./zones/putToTrash"
 import { resolveAction, summonFreeFromHandIndex } from "./EffectModules"
 import { ownHandDiscardModFor } from "./actions/drawDiscard"
+import { unpayableReason } from "./actions/pay"
 import { coreGainAllowance, coreGainBlocked, lifeNonSoulCoreBlockedByEffect, takeCoreGainAllowance } from "./coreGainCap"
 import { fireFieldEventTriggers, queueHandReduced } from "./fieldEventTriggers"
 import { handGainDenial } from "./handGate"
@@ -322,6 +323,20 @@ export function startReviveSummonSpiritFromHand(
     })
 }
 
+// reviveOnDestroy.cost.action を払えるかの共通判定（破壊経路 revive.ts・戻し経路 bounceStayChoice.ts の両方が呼ぶ）
+export function reviveActionUnpayableReason(
+    state: GameState,
+    ownerPid: PlayerId,
+    inst: CardInstance,
+    source: CardInstance | undefined,
+    effect: Extract<EffectDef, { kind: "reviveOnDestroy" }>,
+): string | null {
+    const action = effect.cost?.action
+    if (!action) return null
+    const src = source ?? inst
+    return unpayableReason(state, ownerPid, src, action, instColors(src), getCard(src.cardId).type)
+}
+
 // G45-3（BS45-009）・G45-9（BS45-046）：reviveOnDestroy.cost.action を既存の pay 経由で支払い、完了後に reviveFinishInternal で残す
 export function startRevivePayAction(
     state: GameState,
@@ -350,4 +365,76 @@ export function startRevivePayAction(
             mode,
         },
     })
+}
+
+// pickMany＋cost.action：1体につき払うコスト（count を持つアクション）を times 倍したコストアクションを作る（BS48-049 等）
+export function scaleReviveCostAction(action: EffectAction, times: number): EffectAction | null {
+    if (times <= 0) return null
+    if ("count" in action && typeof action.count === "number") {
+        return { ...action, count: action.count * times } as EffectAction
+    }
+    return null
+}
+
+// pickMany＋cost.action で最大何体ぶん払えるか（1..maxNeeded のうち unpayableReason が null の最大数）
+export function maxPayableReviveAction(
+    state: GameState,
+    ownerPid: PlayerId,
+    source: CardInstance,
+    action: EffectAction,
+    maxNeeded: number,
+): number {
+    const srcColors = instColors(source)
+    const srcType = getCard(source.cardId).type
+    let max = 0
+    for (let k = 1; k <= maxNeeded; k += 1) {
+        const scaled = scaleReviveCostAction(action, k)
+        if (!scaled) break
+        if (unpayableReason(state, ownerPid, source, scaled, srcColors, srcType) !== null) break
+        max = k
+    }
+    return max
+}
+
+// pickMany＋cost.action の支払い本体。bodyIds.length 体ぶんのコストを pay 経由で支払い、
+// bounce 経路では支払い完了後に各個体を reviveFinishInternal で残す（destroy 経路は destroyGroup.pickMany へ記録済みなので noop）
+export function startRevivePickManyPayAction(
+    state: GameState,
+    ownerPid: PlayerId,
+    source: CardInstance,
+    effect: Extract<EffectDef, { kind: "reviveOnDestroy" }>,
+    bodyIds: readonly string[],
+    mode: "destroy" | "bounce",
+): boolean {
+    const costAction = effect.cost?.action
+    if (!costAction || bodyIds.length === 0) return false
+    const scaled = scaleReviveCostAction(costAction, bodyIds.length)
+    if (!scaled) return false
+    const sourceName = getCard(source.cardId).name
+    if (mode === "destroy") {
+        // destroy 経路は呼び出し側で destroyGroup.pickMany へ記録済みのため、コストアクションを直接解決する
+        resolveAction(state, ownerPid, source, scaled)
+        return true
+    }
+    const finishes: EffectAction[] = bodyIds.map((id) => {
+        const inst = state.players[ownerPid].field.spirits.find((s) => s.instanceId === id) ?? state.players[ownerPid].field.ultimates.find((s) => s.instanceId === id)
+        const rested = "keepState" in effect.revived ? inst?.isRested === true : "rested" in effect.revived ? effect.revived.rested : true
+        return {
+            type: "reviveFinishInternal",
+            targetInstanceId: id,
+            sourceInstanceId: source.instanceId,
+            effectId: effect.id,
+            rested,
+            sourceName,
+            mode: "bounce",
+        }
+    })
+    const thenAction: EffectAction = finishes.length === 1 ? finishes[0]! : { type: "sequence", actions: finishes }
+    resolveAction(state, ownerPid, source, {
+        type: "pay",
+        confirmed: true,
+        cost: scaled,
+        then: thenAction,
+    })
+    return true
 }
