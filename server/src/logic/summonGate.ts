@@ -12,6 +12,7 @@ import type { EffectSourceContext } from "../../../shared/board"
 import { entryActive } from "../../../shared/rules/effectStop"
 import { handIgnoresBan } from "../../../shared/rules/handImmunity"
 import { cardSelfImmuneInZone } from "../../../shared/rules/cardSelfImmunity"
+import { tegamotoImmuneFor } from "../../../shared/rules/tegamotoImmunity"
 import { lifeTollSummonDenial } from "../../../shared/rules/lifeToll"
 import { summonBurstDiscardTollDenial } from "../../../shared/rules/summonToll"
 import { braveCombineCandidates } from "../../../shared/summon"
@@ -434,7 +435,7 @@ export function summonDenial(state: GameState, a: SummonAttempt): string | null 
             if (!matchesPick(a.cardId, effect.constraint.pick, undefined, undefined, state, a.pid)) continue
             // 手札保護（Q6686）・手元自身耐性（S7・BS46-040 Q7469）：相手の効果による召喚禁止を受けない
             if (handIgnoresBan(state, a.pid, a.from === "hand", p, getCard(inst.cardId).type, a.cardId)) continue
-            if (a.from === "tegamoto" && cardSelfImmuneInZone(state, a.pid, a.cardId, "tegamoto", p)) continue
+            if (a.from === "tegamoto" && tegamotoImmuneFor(state, a.pid, p, { kind: "card", cardId: a.cardId, faceDown: false })) continue
             noteCoverage(effect, "globalConstraint")
             return "効果により、このカードは召喚できません"
         }
@@ -512,7 +513,7 @@ export function summonDenial(state: GameState, a: SummonAttempt): string | null 
             if (!effect.constraint.from.includes(a.from)) continue
             if (!effect.constraint.kinds.includes(card.type)) continue
             if (isVanillaCard(card)) continue
-            if (cardSelfImmuneInZone(state, a.pid, a.cardId, a.from, opp)) continue
+            if (a.from === "tegamoto" ? tegamotoImmuneFor(state, a.pid, opp, { kind: "card", cardId: a.cardId, faceDown: false }) : cardSelfImmuneInZone(state, a.pid, a.cardId, a.from, opp)) continue
             const used = countSummonsThisTurn(state, a.pid, (c, from) =>
                 (from === "hand" || from === "tegamoto") &&
                 effect.constraint.from.includes(from) &&
