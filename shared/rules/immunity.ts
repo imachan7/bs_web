@@ -68,8 +68,8 @@ export function cantBounceActive(
     return false
 }
 
-// 発生源のコスト一覧（場の個体は合体ブレイヴ込みの実効コスト、場外はカード印刷コスト。CB08-059）
-function resolveSourceCosts(
+// 発生源のコスト一覧（場の個体は合体ブレイヴ込みの実効コスト、場外はカード印刷コスト。CB08-059・Q1214〜Q1218）
+export function resolveSourceCosts(
     board: Board,
     sourceCost: number | undefined,
     sourceInstanceId: string | undefined,
@@ -195,7 +195,8 @@ function hasImmunityAgainst(
             if (effect.filter !== undefined && !matchesTarget(board, ownerPid, inst, effect.filter as unknown as ResolvedTargetFilter, source.instanceId)) continue
             // vanillaFilter（BS12-071未完成の古代戦艦：帆＝効果の記述を持たないスピリットのみ）
             if (effect.vanillaFilter === true && !instIsVanilla(inst)) continue
-            if (effect.nameIncludes !== undefined && !effect.nameIncludes.some((n) => cardNameContains(inst, n))) continue
+            const selfIncluded = effect.includeSelf === true && inst.instanceId === source.instanceId
+            if (effect.nameIncludes !== undefined && !effect.nameIncludes.some((n) => cardNameContains(inst, n)) && !selfIncluded) continue
             if (effect.condition && !immunityGrantConditionMet(board, ownerPid, source, effect.condition)) continue
             noteCoverage(effect, "immunityGrant")
             return true

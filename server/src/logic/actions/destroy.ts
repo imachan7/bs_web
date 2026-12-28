@@ -437,15 +437,19 @@ const destroyHandler = (ctx: ActionCtx, action: Counted<DestroyAction>): void =>
             const kyoka = kyokaBonus(state, owner, "bpDestroy", srcType) * 1000
             if (kyoka > 0) filter.maxBp += kyoka
         }
-        // highestBp（BS19-X01「最もBPの高い相手のスピリット1体を破壊する」）：候補の実効BPの最大値を
-        // maxBp へ解決する。同値が複数残れば候補全員が maxBp に一致するので、対話時は対象選択に回る
-        if (filter !== SELF_REQUIRED && action.filter?.highestBp) {
+        // highestBp／lowestBp（BS19-X01・SD54-006）：候補（効果を受けないものを除く Q17211・Q17219）の実効BPの最大値／最小値を
+        // maxBp・minBp へ解決する。同値が複数残れば候補全員が一致するので、対話時は対象選択に回る
+        if (filter !== SELF_REQUIRED && (action.filter?.highestBp || action.filter?.lowestBp)) {
+            const highest = action.filter.highestBp === true
             const pool = pickEnemyCandidates(state, opp, Infinity, (s) => matchesTarget(state, opp, s, filter, self?.instanceId), srcColors, srcType, "other", filter)
             if (pool.length > 0) {
-                const highest = pool.reduce((m, s) => Math.max(m, effectiveBp(state, opp, s)), 0)
-                // 上限だけだとそれ以下の全員が候補に残っていた（2026-12-03 ユーザー指摘）。最大値ちょうどに絞る
-                filter.maxBp = highest
-                filter.minBp = highest
+                const edge = pool.reduce(
+                    (m, s) => (highest ? Math.max(m, effectiveBp(state, opp, s)) : Math.min(m, effectiveBp(state, opp, s))),
+                    highest ? -Infinity : Infinity,
+                )
+                // 上限／下限だけだとそれ以下／それ以上の全員が候補に残っていた（2026-12-03 ユーザー指摘）。境界値ちょうどに絞る
+                filter.maxBp = edge
+                filter.minBp = edge
             }
         }
         // highestCost／lowestCost：この効果を受けるものの中での最大・最小（Q6149・Q6766）。効果を受けないものも数える
@@ -907,15 +911,19 @@ const destroyNexusHandler = (ctx: ActionCtx, action: Counted<DestroyNexusAction>
             return
         }
         const nexusImmune = hasNexusEffectImmunity(state, owner, srcType, state.currentEffectSource?.extraSourceTypes, state.currentEffectSource?.burst)
+        const nexusPierce = action.pierce
+        const srcCardId = ctx.destroyContext.sourceCardId ?? state.currentEffectSource?.cardId ?? self?.cardId
         const matchesIn = (pid: PlayerId) => (n: CardInstance) =>
             !nexusImmune &&
             boardResistanceAgainst(state, pid, n, {
-                op: "destroy",
-                scope: "area",
-                actorPid: owner,
+                op: "destroy", scope: "area", actorPid: owner,
                 ...(srcType !== undefined ? { sourceType: srcType } : {}),
+                ...(srcCardId !== undefined ? { sourceCardId: srcCardId } : {}),
+                ...(self !== undefined ? { sourceInstance: self } : {}),
+                ...(ctx.destroyContext.sourceColors !== undefined ? { sourceColors: ctx.destroyContext.sourceColors } : {}),
                 ...(state.currentEffectSource?.extraSourceTypes !== undefined ? { extraSourceTypes: state.currentEffectSource.extraSourceTypes } : {}),
                 ...(state.currentEffectSource?.burst === true ? { burst: true } : {}),
+                ...(nexusPierce !== undefined ? { pierce: nexusPierce } : {}),
             }) === null &&
             canBeTargeted(state, n) &&
             (action.levelFilter === undefined || action.levelFilter.includes(displayLevel(n).level)) &&
@@ -927,12 +935,12 @@ const destroyNexusHandler = (ctx: ActionCtx, action: Counted<DestroyNexusAction>
         // 保護は解決の途中で変わりうる（守る側を先に壊せば消える）ので、候補を見るたびに判定し直す
         const nexusDenied = (pid: PlayerId, n: CardInstance): boolean =>
             destroyDenial(state, {
-                ownerPid: pid,
-                target: n,
-                cause: "effect",
+                ownerPid: pid, target: n, cause: "effect",
                 ...(ctx.destroyContext.sourcePid !== undefined ? { actorPid: ctx.destroyContext.sourcePid } : {}),
                 ...(ctx.destroyContext.sourceType !== undefined ? { sourceType: ctx.destroyContext.sourceType } : {}),
                 ...(ctx.destroyContext.sourceColors !== undefined ? { sourceColors: ctx.destroyContext.sourceColors } : {}),
+                ...(srcCardId !== undefined ? { sourceCardId: srcCardId } : {}),
+                ...(nexusPierce !== undefined ? { pierce: nexusPierce } : {}),
             }) !== null
         // anySide：自分か相手のネクサスから1つ。破壊したネクサスは lastMoved に書く（「そうしたなら」が読む）
         // 「ネクサス2つまで」のように upTo で複数を選ぶ either は、下の upTo の対話で両陣営から選ばせる
@@ -1111,7 +1119,7 @@ const destroyNexusHandler = (ctx: ActionCtx, action: Counted<DestroyNexusAction>
         let failedIds = [...(action.nexusExcludeIds ?? [])]
         const gone: string[] = prog !== undefined ? [...lastMovedOf(state)] : []
         const scope = currentRecordScope(state)
-        const destroyOpts = ctx.destroyContext
+        const destroyOpts = { ...ctx.destroyContext, ...(srcCardId !== undefined && ctx.destroyContext.sourceCardId === undefined ? { sourceCardId: srcCardId } : {}), ...(nexusPierce !== undefined ? { pierce: nexusPierce } : {}) }
         for (let s = prog?.s ?? 0; s < sides.length; s++) {
             const pid = sides[s]!
             // all指定時はcountを無視し、開始時点で条件に一致するネクサス数ぶん繰り返して全破壊する（BS04風龍王フージャオス）
@@ -1121,11 +1129,9 @@ const destroyNexusHandler = (ctx: ActionCtx, action: Counted<DestroyNexusAction>
             for (let i = s === (prog?.s ?? 0) ? (prog?.i ?? 0) : 0; i < iterations; i++) {
                 // 効果の中で待機に入ったネクサスは、場に残っていても次の対象にしない。
                 // 破壊できなかった個体も、この解決の中では候補から外す
-                const cands = (nexusImmune
-                    ? []
-                    : action.levelFilter !== undefined || action.filter !== undefined
-                      ? state.players[pid].field.nexuses.filter(matchesIn(pid))
-                      : [...state.players[pid].field.nexuses]).filter((n) => !isTrashWaiting(n) && !failedIds.includes(n.instanceId))
+                const cands = (nexusImmune ? [] : state.players[pid].field.nexuses.filter(matchesIn(pid))).filter(
+                    (n) => !isTrashWaiting(n) && !failedIds.includes(n.instanceId),
+                )
                 let nexus: CardInstance | undefined
                 if (picked !== undefined) {
                     nexus = cands.find((n) => n.instanceId === picked)

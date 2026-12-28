@@ -1,0 +1,411 @@
+[
+  {
+    "cardId": "SD54-006",
+    "name": "デルタプラス",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "MS",
+      "連邦"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 9000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\nBP10000以下の相手のスピリット1体を破壊する。\nLv1･Lv2･Lv3\nこのスピリットとカード名に「ユニコーンガンダム」を含む自分のスピリットすべては、相手の効果でフィールドから手札/デッキに戻らない。\nLv2･Lv3『このスピリットのアタック時』\n最もBPの低い相手のスピリット1体を破壊する。",
+    "effects": [
+      {
+        "id": "SD54-006-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "maxBp": 10000
+          }
+        }
+      },
+      {
+        "id": "SD54-006-e2",
+        "kind": "immunityGrant",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "target": "ownAll",
+        "nameIncludes": [
+          "ユニコーンガンダム"
+        ],
+        "includeSelf": true,
+        "against": "bounce",
+        "toDeck": true
+      },
+      {
+        "id": "SD54-006-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "lowestBp": true
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD54-007",
+    "name": "ユニコーンガンダム［ユニコーンモード］",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "MS"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分のデッキを上から5枚オープンできる。\nその中の「デストロイモード」すべてを手札に加える。\n残ったカードはデッキの下に戻す。\nLv1･Lv2･Lv3\nフラッシュ【NT-D】\nフィールドにシンボル2つ以上のスピリットがいるとき、このスピリットは自分の手札にあるスピリットカードの「デストロイモード」1枚と回復状態で入れ替えられる。\nこのとき、相手のスピリット1体を破壊する。",
+    "effects": [
+      {
+        "id": "SD54-007-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 5
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "hand",
+              "count": "all",
+              "pick": {
+                "nameIncludes": "デストロイモード"
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "deckBottom",
+              "count": "all"
+            }
+          ]
+        }
+      },
+      {
+        "id": "SD54-007-e2",
+        "kind": "swapWithHand",
+        "keyword": "ntd",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "phaseTurn": {
+          "phase": "any",
+          "turn": "both"
+        },
+        "refreshed": true,
+        "condition": {
+          "anyFieldSpiritMinSymbols": 2
+        },
+        "pick": {
+          "cardType": "spirit",
+          "nameIncludes": "デストロイモード"
+        },
+        "beforeSwap": {
+          "type": "destroy",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD54-008",
+    "name": "ユニコーンガンダム2号機バンシィ［ユニコーンモード］",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "red",
+      "purple"
+    ],
+    "family": [
+      "MS",
+      "連邦"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分のデッキを上から5枚オープンできる。\nその中の「デストロイモード」すべてを手札に加える。\n残ったカードはデッキの下に戻す。\nLv1･Lv2･Lv3\nフラッシュ【NT-D】\nフィールドにシンボル2つ以上のスピリットがいるとき、このスピリットは自分の手札にあるスピリットカードの「デストロイモード」1枚と回復状態で入れ替えられる。\nこのとき、相手のスピリットのコア3個をトラッシュに置く。",
+    "effects": [
+      {
+        "id": "SD54-008-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 5
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "hand",
+              "count": "all",
+              "pick": {
+                "nameIncludes": "デストロイモード"
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "deckBottom",
+              "count": "all"
+            }
+          ]
+        }
+      },
+      {
+        "id": "SD54-008-e2",
+        "kind": "swapWithHand",
+        "keyword": "ntd",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "phaseTurn": {
+          "phase": "any",
+          "turn": "both"
+        },
+        "refreshed": true,
+        "condition": {
+          "anyFieldSpiritMinSymbols": 2
+        },
+        "pick": {
+          "cardType": "spirit",
+          "nameIncludes": "デストロイモード"
+        },
+        "beforeSwap": {
+          "type": "removeCores",
+          "side": "opponent",
+          "from": [
+            "field"
+          ],
+          "filter": {
+            "kinds": [
+              "spirit"
+            ]
+          },
+          "to": "trash",
+          "target": "spread",
+          "count": 3
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD54-016",
+    "name": "ビーム・マグナム",
+    "type": "magic",
+    "colors": [
+      "red"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "カード名に「ユニコーンガンダム」を含む自分のスピリットがバトルしている間、このカードの軽減すべてを満たしたものとして扱う。\nフラッシュ：\nブレイヴの「BP+」を無視して、BP15000以下の相手のスピリット1体とBP3000以下の相手のスピリット2体を破壊する。\nまたは、相手のネクサス1つと、ブレイヴの「BP+」を無視して、BP3000以下の相手のスピリット2体を破壊する。",
+    "effects": [
+      {
+        "id": "SD54-016-e1",
+        "kind": "selfSummonCost",
+        "levels": null,
+        "mode": "fullReduction",
+        "condition": {
+          "ownInBattleMatches": {
+            "nameContains": "ユニコーンガンダム"
+          }
+        }
+      },
+      {
+        "id": "SD54-016-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "chooseActionMode",
+          "modes": [
+            {
+              "label": "ブレイヴの「BP+」を無視して、BP15000以下の相手のスピリット1体とBP3000以下の相手のスピリット2体を破壊する",
+              "actions": [
+                {
+                  "type": "simultaneous",
+                  "actions": [
+                    {
+                      "type": "destroy",
+                      "count": 1,
+                      "filter": {
+                        "maxBp": 15000,
+                        "bpIgnoresBraves": true
+                      }
+                    },
+                    {
+                      "type": "destroy",
+                      "count": 2,
+                      "filter": {
+                        "maxBp": 3000,
+                        "bpIgnoresBraves": true
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "label": "相手のネクサス1つと、ブレイヴの「BP+」を無視して、BP3000以下の相手のスピリット2体を破壊する",
+              "actions": [
+                {
+                  "type": "simultaneous",
+                  "actions": [
+                    {
+                      "type": "destroy",
+                      "nexus": "only",
+                      "count": 1
+                    },
+                    {
+                      "type": "destroy",
+                      "count": 2,
+                      "filter": {
+                        "maxBp": 3000,
+                        "bpIgnoresBraves": true
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  }
+]

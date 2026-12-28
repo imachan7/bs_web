@@ -458,6 +458,7 @@ export type EffectDefCost =
               | { ownTrashAllColor: Color }
               | { ownEffectDestroyedOwnSpirit: true }
               | { ownFieldNameAtLeast: { nameContains?: string; nameIs?: string; count: number } }
+              | { ownInBattleMatches: TargetFilter }
           setTo?: number
           oncePerTurnName?: true
           family?: FamilyFilter
