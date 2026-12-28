@@ -1,4 +1,4 @@
-// smoke パート2196（創界神ネクサスのフラッシュで使う【神域】が、場の札からボタンで使えること。以前は【神技】のボタンしか作らず、画面からは使えなかった）
+// smoke パート2196（創界神ネクサスのフラッシュで使う【神域】と、コアの数を選ぶ【神技：3/5】が、場の札からボタンで使えること。以前は【神技：N】のボタンしか作らず、画面からは使えなかった。#2408）
 import { assert, createGame, createInstance, handleAction, refreshLevelAsOverrides, runTurnStart, viewFor } from "./helpers"
 import type { GameState } from "./helpers"
 import { domainButtons, skillButtons } from "../../public/src/ui/grandwalkerCard"
@@ -55,6 +55,16 @@ console.log("=== 2. 使えないときは【神域】のボタンを出さない
     assert(buttons(lv1.s, lv1.gw).domain.length === 0, "Lv1（コア4個）では出ない")
     const other = scene("CB07-CP01", 5, VANILLA)
     assert(buttons(other.s, other.gw).domain.length === 0, "アタックしているのが「デュークモン」でなければ出ない")
+}
+
+console.log("=== 3. 創界神ゼウス【神技：3/5】（コアの数を選ぶ形）にもボタンが出て、文字は「神域」でなく「神技」 ===")
+{
+    const { s, gw } = scene("BS46-X09", 8, VANILLA)
+    const { domain, skill } = buttons(s, gw)
+    assert(skill.length === 0, "【神技：N】のボタンには出ない形であること（前提）")
+    assert(domain.length === 1 && domain[0]!.dataset.effect === "BS46-X09-e2" && domain[0]!.textContent === "神技", `創界神ゼウス：【神技】のボタンが1つ出る（実際: ${domain.map((b) => `${b.dataset.effect}:${b.textContent}`).join()}）`)
+    const err = handleAction(s, "p1", { type: "activateAbility", instanceId: domain[0]!.dataset.activate!, effectId: domain[0]!.dataset.effect! })
+    assert(err === null, `創界神ゼウス：ボタンが送る操作をサーバーが受け付ける（err=${err}）`)
 }
 
 console.log("すべてのチェックに合格しました 🎉（part2196）")
