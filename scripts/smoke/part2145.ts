@@ -901,7 +901,7 @@ console.log("=== BSC35-021-e2 Lv2ブロック時ターン1回回復 ===")
 // =============================================================================
 // BSC35-022 キャンディ・サード
 // =============================================================================
-console.log("=== BSC35-022-e1/e2 召喚時自身にコア1個、自身以外のCoZ12にコア2個 ===")
+console.log("=== BSC35-022-e1 召喚時自身にコア1個、自身以外のCoZ12にコア2個 ===")
 {
     const s = game("candy-summon")
     const coz = put(s, "p1", GEMINA_U, 1)
@@ -920,7 +920,19 @@ console.log("=== BSC35-022-e1/e2 召喚時自身にコア1個、自身以外のC
     assert(summon(s, "p1", CANDY) === null, "召喚")
     assert(fieldInst(s, "p1", CANDY).cores === 2 && nonCoz.cores === 1, "自身にだけコア1個")
 }
-console.log("=== BSC35-022-e3 Lv2 CoZ12/星麗のアタックでライフを減らしたら相手ライフ1個トラッシュ ===")
+{
+    // コア2個は、別々のスピリットに分けて置ける
+    const s = game("candy-split", true)
+    const a = put(s, "p1", GEMINA_U, 1)
+    const b = put(s, "p1", GEMINA_U, 1)
+    const self = put(s, "p1", CANDY, 1)
+    fireTrigger(s, "p1", self, "onSummon")
+    assert(s.pendingChoice?.candidates.length === 2, "置き先は自身以外のCoZ12の2枚")
+    handleAction(s, "p1", { type: "resolveChoice", instanceId: a.instanceId })
+    handleAction(s, "p1", { type: "resolveChoice", instanceId: b.instanceId })
+    assert(self.cores === 2 && a.cores === 2 && b.cores === 2 && !s.pendingChoice, "自身に1個、2枚に1個ずつ")
+}
+console.log("=== BSC35-022-e2 Lv2 CoZ12/星麗のアタックでライフを減らしたら相手ライフ1個トラッシュ ===")
 {
     const s = game("candy-e3")
     put(s, "p1", CANDY, 3) // Lv2

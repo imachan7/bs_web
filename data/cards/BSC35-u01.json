@@ -946,33 +946,29 @@
     "effects": [
       {
         "action": {
-          "count": 1,
-          "from": "void",
-          "target": "self",
-          "to": "spirit",
-          "type": "placeCores"
+          "actions": [
+            {
+              "count": 1,
+              "from": "void",
+              "target": "self",
+              "to": "spirit",
+              "type": "placeCores"
+            },
+            {
+              "count": 2,
+              "filter": {
+                "excludeSelf": true,
+                "team": "CoZ12"
+              },
+              "from": "void",
+              "to": "spirit",
+              "type": "placeCores",
+              "spread": true
+            }
+          ],
+          "type": "sequence"
         },
         "id": "BSC35-022-e1",
-        "kind": "triggered",
-        "levels": [
-          1,
-          2
-        ],
-        "optional": false,
-        "trigger": "onSummon"
-      },
-      {
-        "action": {
-          "count": 2,
-          "filter": {
-            "excludeSelf": true,
-            "team": "CoZ12"
-          },
-          "from": "void",
-          "to": "spirit",
-          "type": "placeCores"
-        },
-        "id": "BSC35-022-e2",
         "kind": "triggered",
         "levels": [
           1,
@@ -988,7 +984,7 @@
           "type": "lifeCrush"
         },
         "event": "ownSpiritDealtLife",
-        "id": "BSC35-022-e3",
+        "id": "BSC35-022-e2",
         "kind": "fieldEvent",
         "levels": [
           2
