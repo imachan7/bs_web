@@ -22,7 +22,7 @@ import { resolveSelfCostAs } from "./rules/selfCostAs"
 import { selfHasSoulCore, soulCoreInZone } from "./rules/soulCore"
 import { isOpponentSpiritSuppressedDuringSummon, type SummonSuppressionContext } from "./rules/summonSuppression"
 import { countedSpirits, cardHasFamily, cardIsType, isMagicCard, magicFixedActivationFee, magicMustPayOriginalCost, noReductionGrantFrom, trashFrozen, zoneSpiritEffectsDisabled, deckMillBlockedByRule, hasGlobalConstraint, cardHasTeam, cardMatchesSummonPick, canDiscardHand, timedPlayerRules, timedPlayerRulesWithOwner, cardHasColor, onlyColors, countSymbols, countNexusesWeighted, grantedColorsOf, instanceSymbolUnits, flexibleSymbolUnits, symbolUnitsForInstance, countTrashSymbols, tegamotoFieldSymbols, currentLevel, effectSources, hasKeyword, instHasColor, instBaseCost, isVirtualSource, matchesCostFilter, matchesFamilyFilter, noReductionBySummonCost, handReductionVoidFor, opponentFieldColorCount, grantedSpiritSoulColors, instMatchesCostFilter, isVanillaCard, battlers, cardNameContains, cardNameIs, accelOf, type AccelZone } from "./rules"
-import { countTrashColorSymbols, ownTrashOnlySymbolColor } from "./rules/symbols"
+import { countOwnFieldMagicsByPick, countTrashColorSymbols, ownTrashOnlySymbolColor } from "./rules/symbols"
 import { hasHandAbilityFullReduction, selfHandAbilityCostReplace, type HandAbilityKeyword } from "./rules/handAbilityCost"
 import { hasMagicRestriction } from "./rules/magicRestriction"
 export { hasMagicRestriction, activeOncePerTurnMagicSources, oncePerTurnMagicLimitReached, hasMagicBanAll, hasMagicCostLock, hasMagicColorBan } from "./rules/magicRestriction"
@@ -1243,7 +1243,7 @@ function hasTrashSymbolReduction(board: Board, pid: PlayerId, cardData: CardData
 // kind:"symbolWhenSummoning"（26系RDB01-030「自分がコスト7以上で【イエローライズ】を持つスピリットカードを召喚する時、
 // このスピリットに黄シンボル1つを追加する」）。召喚するカードによって変わるので、盤面のシンボルでなく軽減計算で足す
 // 召喚するカードに対して有効な symbolWhenSummoning エントリ（件数は count×追加先の数）
-function activeSummoningSymbolEffects(board: Board, pid: PlayerId, cardData: CardData, fromHand = true, mode: "summon" | "change" = "summon"): {
+function activeSummoningSymbolEffects(board: Board, pid: PlayerId, cardData: CardData, fromHand = true, mode: "summon" | "change" | "magic" = "summon"): {
     bonuses: { color: Color | "ultimate" | "summoned" | Color[]; n: number }[]
     extraUnits: SymbolMark[][]
     excludeIds: Set<string>
@@ -1251,7 +1251,7 @@ function activeSummoningSymbolEffects(board: Board, pid: PlayerId, cardData: Car
     const bonuses: { color: Color | "ultimate" | "summoned" | Color[]; n: number }[] = []
     const extraUnits: SymbolMark[][] = []
     const excludeIds = new Set<string>()
-    if (cardData.type !== "spirit" && cardData.type !== "brave" && cardData.type !== "ultimate") return { bonuses, extraUnits, excludeIds }
+    if (mode !== "magic" && cardData.type !== "spirit" && cardData.type !== "brave" && cardData.type !== "ultimate") return { bonuses, extraUnits, excludeIds }
     // BS29-070【スピリットソウル】無効化（suppressSpiritSoul）：両陣営の発生源を見て、有効な上限の最大値を取る。
     // 上限以下のコストのスピリットの symbolWhenSummoning は「無いものとして扱う」（Q22651。自分の側にも効く）
     let suppressMax: number | undefined
@@ -1261,13 +1261,13 @@ function activeSummoningSymbolEffects(board: Board, pid: PlayerId, cardData: Car
         }
         return false
     })
-    const forSummonArg: boolean | "change" = mode === "change" ? "change" : true
+    const forSummonArg: boolean | "change" = mode === "change" ? "change" : mode === "summon"
     for (const source of effectSources(board, pid)) {
         const level = currentLevel(source).level
         for (const effect of card(source.cardId).effects) {
             if (effect.kind !== "symbolWhenSummoning") continue
             if (!effect.on.includes(mode)) continue
-            if (suppressMax !== undefined && instKind(source) === "spirit" && instBaseCost(source) <= suppressMax) continue
+            if (suppressMax !== undefined && effect.perOwnFieldMagics === undefined && instKind(source) === "spirit" && instBaseCost(source) <= suppressMax) continue
             if (!entryActive(board, pid, source, effect, level)) continue
             if (effect.fromHandOnly && !fromHand) continue
             if (effect.ownMainStepOnly && (board.phase !== "main" || board.turnPlayer !== pid)) continue
@@ -1275,7 +1275,7 @@ function activeSummoningSymbolEffects(board: Board, pid: PlayerId, cardData: Car
             if (effect.minCost !== undefined && cardData.cost < effect.minCost) continue
             // pick.cardType を書かないエントリは従来どおりスピリットだけ（ブレイヴ・アルティメットへ効かせるには cardType を明示する。changePick 指定の【チェンジ】使用時はカード種別を問わない）
             const activePick = mode === "change" && effect.changePick !== undefined ? effect.changePick : effect.pick
-            if (cardData.type !== "spirit" && !(activePick?.cardType !== undefined) && !(mode === "change" && effect.changePick !== undefined)) continue
+            if (mode !== "magic" && cardData.type !== "spirit" && !(activePick?.cardType !== undefined) && !(mode === "change" && effect.changePick !== undefined)) continue
             if (activePick && !cardMatchesSummonPick(cardData, activePick, board, pid)) continue
             if (effect.opponentSpiritVanishedThisTurn && board.spiritVanishedThisTurn?.[pid === "p1" ? "p2" : "p1"] !== true) continue
             noteCoverage(effect, "symbolWhenSummoning")
@@ -1294,7 +1294,9 @@ function activeSummoningSymbolEffects(board: Board, pid: PlayerId, cardData: Car
             }
             const toCost = effect.toOwnSpiritsCost
             const toFamily = effect.toOwnSpiritsFamily
-            const targets = effect.alsoToOwnName !== undefined
+            const targets = effect.perOwnFieldMagics !== undefined
+                ? countOwnFieldMagicsByPick(board, pid, effect.perOwnFieldMagics)
+                : effect.alsoToOwnName !== undefined
                 ? new Set([
                       source.instanceId,
                       ...battlers(board.players[pid]).filter((s) => cardNameIs(s, effect.alsoToOwnName!)).map((s) => s.instanceId),
@@ -1475,7 +1477,7 @@ export function effectiveCost(
             const alsoColors: (Color | "ultimate")[] = alsoEntries.map((e) => e.color)
             // 極・神の枠はそのシンボルと、シンボルを足す効果だけで埋まる（トラッシュ・《継召》は色のシンボルだけ）
             const fromHandExact = fromHand && origin === undefined
-            const symFx = activeSummoningSymbolEffects(board, pid, cardData, fromHandExact)
+            const symFx = activeSummoningSymbolEffects(board, pid, cardData, fromHandExact, isMagicUse ? "magic" : "summon")
             const excludeIds = symFx.excludeIds.size > 0 ? symFx.excludeIds : undefined
             const useKeyword = flashOwnCost !== undefined ? flashSummonKeyword(board, pid, cardData.cardId, flashZone) : undefined
             const bonusOf = (color: SymbolMark): number => symFx.bonuses.reduce((n, e) => (e.color === color ? n + e.n : n), 0)

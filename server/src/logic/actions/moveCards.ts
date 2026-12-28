@@ -517,7 +517,7 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
         action = { ...action, directCombineAllowedHosts: battlers(state.players[owner]).map((b) => b.instanceId) }
     }
     const dest = action.dest
-    if (dest === "exMark" || dest === "fieldMagic" || dest === "tegamotoFaceDown") return
+    if (dest === "exMark" || dest === "tegamotoFaceDown") return
     if (action.pick === undefined && action.count === "all" && !(dest === "hand" && zone.declaredSummons !== undefined && zone.declaredSummons.length > 0)) {
         if (dest !== "deckTop" && dest !== "deckBottom" && dest !== "deckTopOrBottom" && dest !== "trash" && dest !== "hand" && dest !== "excluded") return
         // §4.2 E：キーワードの「残りを破棄」は、継続効果があれば pick に合うカードだけ行き先を置き換える

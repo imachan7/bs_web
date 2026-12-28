@@ -4,7 +4,7 @@ import { currentLevel, effectSources, instAllCosts, instEffectsSuppressed, instN
 import { grandwalkerCorePlacementBlocked } from "../../../../shared/rules/constraints"
 import { entryActive } from "../../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../../shared/coverage"
-import { matchesGrandwalker } from "../../../../shared/rules/grandwalker"
+import { grandwalkerCoreCapacity, grandwalkerCoreGainAllowance, matchesGrandwalker } from "../../../../shared/rules/grandwalker"
 import type { ActionHandler, ActionRegistry } from "../actions/types"
 import type { CollectedTrigger } from "../blockDeclared"
 import type { CardInstance, CardPick, EffectDef, GameState, Oracle, PlayerId } from "../../type"
@@ -40,9 +40,14 @@ function coreRoom(gw: CardInstance): number {
 // 上限は《神託》以外にも効く（Q22925）。「ボイドからコアを増やした」ことにはならないので（Q609・Q610・Q623）、増加の記録も誘発も起こさない
 export function addGrandwalkerCores(state: GameState, gw: CardInstance, count: number, sourceName: string): number {
     if (grandwalkerCorePlacementBlocked(state)) return 0
-    const added = Math.min(count, coreRoom(gw))
+    const gwOwner: PlayerId = state.players.p1.field.grandwalkers.includes(gw) ? "p1" : "p2"
+    const capAllowance = grandwalkerCoreGainAllowance(state, gwOwner, gw)
+    const added = Math.min(count, coreRoom(gw), capAllowance)
     if (added <= 0) return 0
     gw.cores += added
+    if (capAllowance !== Infinity) {
+        state.grandwalkerCoreGainThisTurn[gw.instanceId] = (state.grandwalkerCoreGainThisTurn[gw.instanceId] ?? 0) + added
+    }
     log(state, `${sourceName}：${getCard(gw.cardId).name}にコア${added}個を置いた。（${gw.cores}個）`)
     return added
 }
@@ -61,7 +66,7 @@ function onceKey(state: GameState, oracle: Oracle, kind: OracleArrivalKind): str
 }
 
 function canReceive(state: GameState, pid: PlayerId, gw: CardInstance, kind: OracleArrivalKind): boolean {
-    if (!oracleActive(state, pid, gw) || coreRoom(gw) <= 0 || grandwalkerCorePlacementBlocked(state)) return false
+    if (!oracleActive(state, pid, gw) || grandwalkerCoreCapacity(state, pid, gw) <= 0 || grandwalkerCorePlacementBlocked(state)) return false
     const once = onceKey(state, oracleOf(gw), kind)
     return once === null || !isOnceUsed(state, pid, gw, { id: once }, "triggeredUsedTurn")
 }

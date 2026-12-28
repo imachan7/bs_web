@@ -1,5 +1,6 @@
 // 対戦全体の状態 GameState（サーバーだけが持つ。クライアントへは GameView に写して渡す）
 import type { EffectAction, IfCond } from "./effectAction"
+import type { RevealedExtraToHandSlot } from "./effectDefOpenedBy"
 import type { DeclaredBurst, PendingChoice, ResumeFrame } from "./choice"
 import type { MagicSlot } from "./leaveCause"
 import type { MonthDay } from "../../../shared/rules/dateRange"
@@ -70,7 +71,7 @@ export interface GameState {
     lastBattleDestroyedCardId?: string // トラッシュから探す用（インスタンスは破壊後に消える）
     lastBattleDestroyedInstanceId?: string // 直前のバトル解決でBP比較により破壊された側の instanceId
     // （action:"battleLoserCoresToVoid" が読む。破壊待機中＝コアがまだ乗っている間に呼ぶ前提。BS10-065 ヘッジボルグ）
-    revealedCards?: { pid: PlayerId; cardIds: string[]; fromHand?: true; taken?: { cardId: string; to: "hand" | "summon" | "place" | "cast" | "other" }[]; noMatch?: true; declaredSummons?: { index: number; exhausted?: true }[]; openedKeyword?: Keyword; withLifeCrushDone?: true; openedByGrandwalkerSkill?: { ownerPid: PlayerId; name: string } } // 「デッキを上からN枚オープンする」の公開ゾーン（両者に見える一時領域）。declaredSummons は特定カード名の効果でオープン時に召喚宣言した位置（BS38-002・006。Q6095）。openedKeyword／withLifeCrushDone は効果名部分一致の openedBy（F23。BS40-005）をライフ減少と同時に解決するための控え。openedByGrandwalkerSkill は創界神ネクサスの【神技】によるオープン（G47-4・G47-6）
+    revealedCards?: { pid: PlayerId; cardIds: string[]; fromHand?: true; taken?: { cardId: string; to: "hand" | "summon" | "place" | "cast" | "other" }[]; noMatch?: true; declaredSummons?: { index: number; exhausted?: true }[]; openedKeyword?: Keyword; withLifeCrushDone?: true; openedByGrandwalkerSkill?: { ownerPid: PlayerId; name: string }; extraToHand?: RevealedExtraToHandSlot[] } // 「デッキを上からN枚オープンする」の公開ゾーン（両者に見える一時領域）。declaredSummons は特定カード名の効果でオープン時に召喚宣言した位置（BS38-002・006。Q6095）。openedKeyword／withLifeCrushDone は効果名部分一致の openedBy（F23。BS40-005）をライフ減少と同時に解決するための控え。openedByGrandwalkerSkill は創界神ネクサスの【神技】によるオープン（G47-4・G47-6）。extraToHand はオープン時点で有効だった openedExtraToHand の控え（F5054-8）
     // taken＝ここから手札・フィールドなどへ動いたカード（画面が、選ぶ欄に行き先の印つきで並べる）。noMatch＝条件に合うカードが無かった
     // deckReveal が積み、手札に加える／デッキの下に戻す処理が終わったら消す。cardZone:"reveal" の選択元になる
     // 「手札1枚を破棄することで、その効果を受けない」（BS08竜騎集う円卓Lv2）の答え。
@@ -263,6 +264,7 @@ export interface GameState {
     handSwapKeywordLimitThisTurn?: Partial<Record<PlayerId, Partial<Record<Keyword, number>>>> // このターンのプレイヤー別キーワード入れ替え上限（既定1回。SD52-001-2 で2回。Q17129・Q17130。ターン終了でリセット）
     coreGainCountThisTurn: Record<PlayerId, number> // このターンに各プレイヤーが相手の発生源の coreGainCap の対象となる配置で置いたコアの累計（サーバー内部のみ）
     coreGainCountByEffect: Record<string, number> // このターンに1つの効果解決（effectId×プレイヤー）ごとに coreGainCap(perEffect) の対象となる配置で置いたコアの累計（サーバー内部のみ。BS47-095）
+    grandwalkerCoreGainThisTurn: Record<string, number> // このターンに各創界神ネクサス（instanceId）へ grandwalkerCoreGainCap の対象となる配置で置いたコアの累計（F5054-22・SD54-015-1）
     millCountThisTurn: Record<PlayerId, number> // このターンに各プレイヤーが相手の効果でデッキを破棄された累計枚数（ターン終了でリセット。globalConstraint "millCap" の perTurn用。BS04侵されざる聖域Lv2。隠匿情報を含まないがGameViewには含めない＝サーバー内部のみで判定に使う）
     millCountThisTurnBrave?: Record<PlayerId, number> // millCountThisTurn のうちブレイヴの効果によるもの（millCap の sourceTypes 用）
     millCountThisTurnMutual: Record<PlayerId, number> // 器AM：このターンに各プレイヤーが**誰の効果であっても**デッキを破棄された累計枚数（ターン終了でリセット。globalConstraint "millCap" の mutual用。millCountThisTurnとは別集計＝相手効果限定の既存カードを巻き込まない。BS13-026キグナ・スワンMk-II）

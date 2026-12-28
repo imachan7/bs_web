@@ -692,7 +692,7 @@ export function refreshOneOwnCandidates(
 // standard 版（26系）の語彙（types/standardAction.ts）
 const refreshOwnNexusHandler: ActionHandler<"refreshOwnNexus"> = (ctx, action) => {
     const { state, owner, self, sourceName, srcType, targetInstanceId } = ctx
-    const candidates = targetableNexuses(state, owner, () => true) // 回復状態のネクサスも選べる
+    const candidates = targetableNexuses(state, owner, (n) => action.colors === undefined || action.colors.some((c) => instHasColor(n, c))) // 回復状態のネクサスも選べる
     if (candidates.length === 0) {
         log(state, `${sourceName}の回復：回復できる自分のネクサスがなかった。`)
         return
