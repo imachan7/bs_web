@@ -13,6 +13,7 @@ import { flushSummonBatch, startSummonBatch } from "../summon"
 import { canPayFreeSummonSurcharge } from "../summonSurcharge"
 import { checkNexusDeplete } from "../removal"
 import { onDeckInsertAt, onDeckRemoveAt } from "../zones/deckFaceUp"
+import { excludeFromDeckCards } from "../zones/mill"
 import { moveDeckToTegamotoFaceDown } from "./tegamotoFaceDown"
 import { canPayMagicCost, payMagicCostThenResolve } from "../magic/payThenResolve"
 import { beginMagicUse } from "../magic/inUse"
@@ -1386,10 +1387,12 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
         const n = Math.min(count, player.deck.length)
         const movedIds = player.deck.splice(0, n)
         onDeckRemoveAt(player, 0, movedIds.length)
-        player.excludedCards.push(...movedIds)
-        recordMoved(state, movedIds)
-        const names = `「${movedIds.map((id) => getCard(id).name).join("、")}」`
-        log(state, `${player.name}はデッキの上から${movedIds.length}枚（${names}）をゲームから除外した。`)
+        const excludedIds = excludeFromDeckCards(state, zonePid, movedIds, zonePid !== owner)
+        recordMoved(state, excludedIds)
+        if (excludedIds.length > 0) {
+            const names = `「${excludedIds.map((id) => getCard(id).name).join("、")}」`
+            log(state, `${player.name}はデッキの上から${excludedIds.length}枚（${names}）をゲームから除外した。`)
+        }
         return
     }
     if (!isSummonMove(action) && action.from === "deck" && action.dest === "tegamotoFaceDown") return moveDeckToTegamotoFaceDown(state, zonePid, action.count, sourceName, recordMoved)
