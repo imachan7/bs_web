@@ -1019,7 +1019,7 @@ export type ResumeFrame =
     | {
           // 戻す待機のカードを移した後の通知（バーストとしてセットした）の続き。移動はすでに済んでいる
           kind: "bounceFlush"
-          moved: { pid: PlayerId; inst: CardInstance; to: "hand" | "deckTop" | "deckBottom" | "burst" | "tegamoto" | "excluded"; byOpponent?: true }[]
+          moved: { pid: PlayerId; inst: CardInstance; to: "hand" | "deckTop" | "deckBottom" | "burst" | "tegamoto" | "excluded"; byOpponent?: true; suppressLeaveEffects?: true }[]
           index: number
       }
     | {

@@ -5,7 +5,7 @@
 import { restedByKind } from "../../../shared/rules/braveKind"
 import { bounceDenial as sharedBounceDenial, type BounceTo } from "../../../shared/rules/bounceGate"
 import type { Pierce } from "../../../shared/rules/pierce"
-import { effectSources, matchesTarget } from "../../../shared/rules"
+import { effectSources, hostsOf, matchesTarget } from "../../../shared/rules"
 import { entryActive } from "../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../shared/coverage"
 import { trashUnderCards } from "./zones/underCards"
@@ -35,12 +35,15 @@ export function alsoOnReturnCovers(effect: ReviveEffect, to: string): boolean {
 // markBounce で即座に場に残す（PX13-01〜05・BS41-RV009・BS47-057）。
 // 行き先は alsoOnReturn の値で決まる（leave＝手札・手元・デッキ、handOrDeck＝手札・デッキ。Q17032）。
 // optional:true のもの（BS19-X02・BS41-030）はいったん戻る待機に入れ、flushBounces の先頭で bounceStayChoice.ts が持ち主に確認する
-export function reviveOnReturnStay(state: GameState, ownerPid: PlayerId, target: CardInstance, to: string): boolean {
+export function reviveOnReturnStay(state: GameState, ownerPid: PlayerId, target: CardInstance, to: string, suppressSelf = false): boolean {
     const candidates: { source: CardInstance; effect: ReviveEffect }[] = []
-    for (const effect of getCard(target.cardId).effects) {
-        if (effect.kind === "reviveOnDestroy" && effect.scope === "self") candidates.push({ source: target, effect })
+    if (!suppressSelf) {
+        for (const effect of getCard(target.cardId).effects) {
+            if (effect.kind === "reviveOnDestroy" && effect.scope === "self") candidates.push({ source: target, effect })
+        }
     }
     for (const source of effectSources(state, ownerPid)) {
+        if (suppressSelf && (source.instanceId === target.instanceId || (source.braveCombined === true && hostsOf(state.players[ownerPid], source).some((h) => h.instanceId === target.instanceId)))) continue
         for (const effect of getCard(source.cardId).effects) {
             if (effect.kind === "reviveOnDestroy" && effect.scope === "ownAll") candidates.push({ source, effect })
         }
@@ -68,12 +71,15 @@ export function reviveOnReturnStay(state: GameState, ownerPid: PlayerId, target:
 }
 
 // kind:"reviveOnDestroy".alsoOnReturn + revived.toHand（BSC33-CP01）：相手の効果でフィールドを離れる（デッキ・手元等へ戻る）とき、行き先を手札へ振り替える
-export function reviveOnReturnToHand(state: GameState, ownerPid: PlayerId, target: CardInstance, to: string): boolean {
+export function reviveOnReturnToHand(state: GameState, ownerPid: PlayerId, target: CardInstance, to: string, suppressSelf = false): boolean {
     const candidates: { source: CardInstance; effect: ReviveEffect }[] = []
-    for (const effect of getCard(target.cardId).effects) {
-        if (effect.kind === "reviveOnDestroy" && effect.scope === "self") candidates.push({ source: target, effect })
+    if (!suppressSelf) {
+        for (const effect of getCard(target.cardId).effects) {
+            if (effect.kind === "reviveOnDestroy" && effect.scope === "self") candidates.push({ source: target, effect })
+        }
     }
     for (const source of effectSources(state, ownerPid)) {
+        if (suppressSelf && (source.instanceId === target.instanceId || (source.braveCombined === true && hostsOf(state.players[ownerPid], source).some((h) => h.instanceId === target.instanceId)))) continue
         for (const effect of getCard(source.cardId).effects) {
             if (effect.kind === "reviveOnDestroy" && effect.scope === "ownAll") candidates.push({ source, effect })
         }
