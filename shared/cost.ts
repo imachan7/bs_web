@@ -734,6 +734,8 @@ function costModSetConditionMet(
         const targetPid: PlayerId = "ownFieldMagics" in cond ? pid : pid === "p1" ? "p2" : "p1"
         const pick = "ownFieldMagics" in cond ? cond.ownFieldMagics : cond.opponentFieldMagics
         return board.players[targetPid].field.magics.some((m) => cardMatchesSummonPick(card(m.cardId), pick, board, targetPid))
+    } else if ("count" in cond) {
+        return checkAuraCondition(board, pid, cond)
     }
     const _exhaustive: never = cond
     return unknownCondition("costMod set", _exhaustive)
@@ -1585,8 +1587,11 @@ export function handAbilityEffectiveCost(
     const symFx = keyword === "change" ? activeSummoningSymbolEffects(board, pid, cardData, zone === "hand", "change") : null
     const ex = symFx && symFx.excludeIds.size > 0 ? symFx.excludeIds : undefined
     const units: SymbolMark[][] = [...flexibleSymbolUnits(board.players[pid], forSummon, cardData, ex), ...(symFx?.extraUnits ?? []), ...(symFx ? summonedColorUnitsFrom(symFx.bonuses, cardData) : [])]
-    for (const color of new Set(reduction)) for (let i = countSymbols(board.players[pid], [color], forSummon, true, cardData, ex) + (symFx ? symFx.bonuses.reduce((n, e) => (e.color === color ? n + e.n : n), 0) : 0); i > 0; i--) units.push([color])
-    return Math.max(0, Math.max(0, pay - maxReductionMatch(reduction, () => [], units)) + accelAfterMod) + surcharge
+    // 「このカード/【アクセル】の軽減シンボルは〜としても扱う」（BS48-XX01）：アクセルの軽減枠も also の色のシンボルで満たせる
+    const accelAlsoColors: Color[] = cardData.effects.flatMap((e) => e.kind === "reductionAlsoColor" && e.scope === "self" && e.accelAlso === true ? (e.colors ?? []) : [])
+    if (accelAlsoColors.length > 0) noteCoverage(cardData.effects.find((e) => e.kind === "reductionAlsoColor" && e.accelAlso === true)!, "reductionAlsoColor")
+    for (const color of new Set([...reduction, ...accelAlsoColors])) for (let i = countSymbols(board.players[pid], [color], forSummon, true, cardData, ex) + (symFx ? symFx.bonuses.reduce((n, e) => (e.color === color ? n + e.n : n), 0) : 0); i > 0; i--) units.push([color])
+    return Math.max(0, Math.max(0, pay - maxReductionMatch(reduction, () => accelAlsoColors, units)) + accelAfterMod) + surcharge
 }
 
 // 召喚する時点のカードのコスト（軽減シンボルを当てる前の総コスト。effectiveCost の totalCost と同じ段）。

@@ -1,0 +1,244 @@
+[
+  {
+    "cardId": "BS48-077",
+    "name": "天空双剣ホル＝エッジ",
+    "type": "brave",
+    "colors": [
+      "green"
+    ],
+    "cost": 5,
+    "reduction": [
+      "green",
+      "green",
+      "ultimate",
+      "ultimate"
+    ],
+    "family": [
+      "神話",
+      "神装",
+      "界渡"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "合体している間、このブレイヴをコスト0にする。\n合体条件：コスト4以上のアルティメット\n【アルティメット合体中】『このアルティメットのアタック時』\n相手のバーストは発動できない。\n合体条件：「創界神ホルス」\n【ネクサス合体中】【神域】『自分のアタックステップ』\n〔このネクサスにコア4個以上〕系統：「爪鳥」を持つ自分のスピリット/アルティメットが相手の効果で破壊されたとき、このネクサスのLv1・Lv2【神技】を、コアをボイドに置いたものとしてただちに発揮できる。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 4000
+      }
+    ],
+    "braveConditionText": "コスト4以上のアルティメット",
+    "nexusBraveConditionText": "「創界神ホルス」",
+    "braveKind": "saga",
+    "effects": [
+      {
+        "id": "BS48-077-e1",
+        "kind": "globalConstraint",
+        "levels": null,
+        "whileCombined": true,
+        "hostKinds": [
+          "ultimate",
+          "grandwalker"
+        ],
+        "ability": null,
+        "constraint": {
+          "type": "braveCostAs",
+          "value": 0,
+          "selfOnly": true
+        }
+      },
+      {
+        "id": "BS48-077-e2",
+        "kind": "globalConstraint",
+        "levels": null,
+        "whileCombined": true,
+        "hostKinds": [
+          "ultimate"
+        ],
+        "constraint": {
+          "type": "battleLockWhileBattling",
+          "lock": "burst",
+          "role": "attacker"
+        }
+      },
+      {
+        "id": "BS48-077-e3",
+        "kind": "fieldEvent",
+        "event": "ownSpiritDestroyed",
+        "levels": null,
+        "whileCombined": true,
+        "hostKinds": [
+          "grandwalker"
+        ],
+        "ability": "domain",
+        "phase": "attack",
+        "turn": "own",
+        "byOpponentEffectOnly": true,
+        "selfMode": "source",
+        "condition": {
+          "grandwalkers": {
+            "side": "own",
+            "self": true,
+            "minCores": 4
+          }
+        },
+        "subjectFilter": {
+          "family": "爪鳥",
+          "kinds": [
+            "spirit",
+            "ultimate"
+          ]
+        },
+        "action": {
+          "type": "useGrandwalkerSkill",
+          "target": "self",
+          "paidBy": "treatedAsPaid",
+          "treatedCount": null,
+          "levels": [
+            1,
+            2
+          ],
+          "optional": true
+        }
+      }
+    ],
+    "braveCondition": {
+      "kind": "ultimate",
+      "minCost": 4
+    },
+    "nexusBraveCondition": {
+      "side": "own",
+      "name": "創界神ホルス"
+    }
+  },
+  {
+    "cardId": "BS48-X07",
+    "name": "神話宝剣グラン・デーヴァ",
+    "type": "brave",
+    "colors": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "family": [
+      "神話",
+      "神装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "god"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "合体条件：コスト6以上\n【スピリット合体中】【界放：2】『このスピリットのアタック時』\n自分の創界神ネクサスのコア2個をこのスピリットに置くことで、相手のスピリット/アルティメット1体を手札に戻す。\n合体条件：創界神ネクサス\n【ネクサス合体中】【神域】『お互いのアタックステップ』\n〔このネクサスにコア3個以上〕ターンに1回、このネクサスの【神技】/【転神】を使用するとき、ボイドに置くコア3個までを自分のトラッシュに置ける。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 4000
+      }
+    ],
+    "braveConditionText": "コスト6以上",
+    "nexusBraveConditionText": "創界神ネクサス",
+    "braveKind": "saga",
+    "braveCondition": {
+      "minCost": 6
+    },
+    "effects": [
+      {
+        "id": "BS48-X07-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "whileCombined": true,
+        "hostKinds": [
+          "spirit"
+        ],
+        "keyword": "kaihou",
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "takeGrandwalkerCores",
+            "pick": {
+              "side": "own",
+              "excludeSelf": true
+            },
+            "to": "self",
+            "count": 2,
+            "share": "spread"
+          },
+          "then": {
+            "type": "return",
+            "to": "hand",
+            "count": 1,
+            "filter": {
+              "kinds": [
+                "spirit",
+                "ultimate"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "id": "BS48-X07-e2",
+        "kind": "grandwalkerSkillCoreRedirect",
+        "levels": null,
+        "whileCombined": true,
+        "hostKinds": [
+          "grandwalker"
+        ],
+        "ability": "domain",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "condition": {
+          "grandwalkers": {
+            "side": "own",
+            "self": true,
+            "minCores": 3
+          }
+        },
+        "maxCores": 3,
+        "to": "ownTrash",
+        "oncePerTurn": true
+      }
+    ],
+    "nexusBraveCondition": {
+      "side": "own"
+    }
+  }
+]

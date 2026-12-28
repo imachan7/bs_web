@@ -6,7 +6,7 @@
 // エラー理由の文字列を返し、ブロック可能なら null を返す（サーバーはその文字列をそのまま拒否理由に使う）。
 import type { CardInstance, CardType, Color, PlayerId } from "../server/src/type"
 import type { Board } from "./board"
-import { coreRemovalAllowed, normalCoresOn } from "./rules/coreGate"
+import { coreRemovalAllowed, normalCoresOn, normalReserveOf } from "./rules/coreGate"
 import { blockSelfCoreTollCheck, selfCoreToVoidToll, soulCoreToTrashBlocked } from "./rules/constraints"
 import { exhaustBoardResistance, spiritExhaustDenial, type ExhaustCause } from "./rules/exhaustGate"
 import { instKind, instMinLevelCores } from "./rules/level"
@@ -114,10 +114,52 @@ export function blockPayCost(
     return total
 }
 
-// このアタッカーをブロックするのにトラッシュへ置くリザーブのコアの数（制約 blockReserveToTrash の合計）
+// このアタッカーをブロックするのにリザーブから置くコアの数（トラッシュ行き・ボイド行き別。制約 blockReserveToTrash）
+export function blockReserveTollCounts(board: Board, attackerPid: PlayerId, attackerInst: CardInstance | undefined): { trash: number; void: number } {
+    if (!attackerInst) return { trash: 0, void: 0 }
+    let trash = 0
+    let toVoid = 0
+    for (const c of activeConstraints(board, attackerPid, attackerInst)) {
+        if (c.type !== "blockReserveToTrash") continue
+        if (c.to === "void") toVoid += c.count
+        else trash += c.count
+    }
+    return { trash, void: toVoid }
+}
+
+// このアタッカーをブロックするのにリザーブから置くコアの合計数（トラッシュ行き＋ボイド行き。制約 blockReserveToTrash）
 export function blockReserveToTrashCount(board: Board, attackerPid: PlayerId, attackerInst: CardInstance | undefined): number {
-    if (!attackerInst) return 0
-    return activeConstraints(board, attackerPid, attackerInst).reduce((n, c) => n + (c.type === "blockReserveToTrash" ? c.count : 0), 0)
+    const counts = blockReserveTollCounts(board, attackerPid, attackerInst)
+    return counts.trash + counts.void
+}
+
+// ブロック時のリザーブ支払い（常在 blockReserveToTrash＋期間つき blockCost reserveCoreToTrash）が足りるかの共通判定。
+// ボイド行きには[ソウルコア]を置けないため通常コアだけで足りる必要があり、合計も通常コア／総リザーブで足りる必要がある。
+// サーバー（RuleValidator）と画面（canBlock）の双方から呼ぶ（WSB-2）
+export function blockReserveTollReason(
+    board: Board,
+    blockerPid: PlayerId,
+    attackerPid: PlayerId,
+    attackerInst: CardInstance | undefined,
+): string | null {
+    const timedTrash = attackerInst
+        ? timedContentsOn(board, attackerInst).reduce((n, c) => n + (c.type === "blockCost" && c.cost === "reserveCoreToTrash" ? c.count : 0), 0)
+        : 0
+    const tolls = blockReserveTollCounts(board, attackerPid, attackerInst)
+    const trashTotal = timedTrash + tolls.trash
+    const voidTotal = tolls.void
+    if (trashTotal === 0 && voidTotal === 0) return null
+    const p = board.players[blockerPid]
+    const normal = normalReserveOf(p)
+    if (voidTotal > 0 && normal < voidTotal) {
+        return `ボイドに置けるリザーブのコアが${String(voidTotal)}個ないためブロックできません`
+    }
+    const totalNeed = trashTotal + voidTotal
+    const totalPayable = soulCoreToTrashBlocked(board, blockerPid) ? normal : p.reserve
+    if (totalPayable < totalNeed) {
+        return `リザーブのコアが${String(totalNeed)}個ないためブロックできません`
+    }
+    return null
 }
 
 // blockCost fieldCoreToTrash（BS25-015）の合計個数。ブロックの追加コストなので、義務ブロックの判定でも
@@ -502,6 +544,8 @@ export function canBlock(
         cantBlockReason(board, blockerPid, blockerInst, attackerPid, attackerInst, opts) ??
         // ブロック自身のコア代償（CB07-016・Q13447 等。RuleValidator と画面で共有）
         blockSelfCoreTollReason(board, blockerPid, blockerInst) ??
+        // 制約 blockReserveToTrash（トラッシュ／ボイド行き）＋期間つき reserveCoreToTrash（RuleValidator と画面で共有。WSB-2）
+        (attackerInst !== undefined ? blockReserveTollReason(board, blockerPid, attackerPid, attackerInst) : null) ??
         // アタッカー側の制約（unblockableBy）
         unblockableReason(board, blockerPid, blockerInst, attackerPid, attackerInst) ??
         // 制約 blockExhaustSpirit：発生源の効果で疲労させられる回復スピリットが他にいなければブロックできない（RuleValidator と画面で共有。Q11955）

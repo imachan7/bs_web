@@ -1,7 +1,8 @@
 // 【神技】の支払い（創界神ネクサスのコアをボイドに置く）と、発揮し終えたことの通知、および他カードからの【神技】発揮（useGrandwalkerSkill）
 import { COLOR_LABELS } from "../../../../data/constants"
 import { activatedConditionsDenial } from "../../../../shared/rules/activatedCondition"
-import { canPayGrandwalkerSkill, grandwalkerAbilities, grandwalkerSkillCost, grandwalkerSkillCostSetOnceMatches, printedSkillCount } from "../../../../shared/rules/grandwalker"
+import { normalCoresOn } from "../../../../shared/rules/coreGate"
+import { activeGrandwalkerSkillCoreRedirects, canPayGrandwalkerSkill, grandwalkerAbilities, grandwalkerSkillCost, grandwalkerSkillCostSetOnceMatches, grandwalkerTakeableCores, printedSkillCount } from "../../../../shared/rules/grandwalker"
 import { effectStoppedFor } from "../../../../shared/rules/effectStop"
 import { currentLevel, effectActiveAtLevel, instColors } from "../../../../shared/rules/level"
 import type { ActionHandler, ActionRegistry } from "../actions/types"
@@ -14,9 +15,10 @@ import { findInstanceAnywhere, getCard, log, opponentOf, pushResumeFrames } from
 import { fireFieldEventTriggers, notifyHandDiscardedByEffect, queueHandReduced } from "../fieldEventTriggers"
 import { tryFreeSummonOnHandDiscard } from "../handFreeSummon"
 import { claimOnce, isOncePerBattleUsed, isOnceUsed, markOnceUsed } from "../oncePerTurn"
+import { takeCoresFromGrandwalker } from "./cores"
 import { containsTenshinAction } from "./tenshin"
 import { refreshLevelAsOverrides } from "../state/continuous"
-import { requestCardChoice, requestChoice } from "../targeting"
+import { requestActivationConfirm, requestCardChoice, requestChoice } from "../targeting"
 
 type ActivatedSkill = Extract<CardData["effects"][number], { kind: "activated" }>
 type FieldEventDomain = Extract<CardData["effects"][number], { kind: "fieldEvent" }>
@@ -158,6 +160,7 @@ function usableGrandwalkerSkillEntries(
     coresDelta: number,
     canResolve: (state: GameState, owner: PlayerId, self: CardInstance | null, action: EffectAction, srcColors: Color[] | undefined, srcType: CardType | undefined) => boolean,
     treatedCount: number | null,
+    filterLevels?: number[],
 ): { source: CardInstance; effect: ActivatedSkill }[] {
     const afterGw: CardInstance = coresDelta === 0 ? gw : { ...gw, cores: Math.max(0, gw.cores - coresDelta) }
     const lv = currentLevel(afterGw).level
@@ -168,6 +171,7 @@ function usableGrandwalkerSkillEntries(
     for (const { source, effect: e } of grandwalkerAbilities(state.players[pid], gw, "skill")) {
         if (e.kind !== "activated") continue
         if (!effectActiveAtLevel(e.levels, lv)) continue
+        if (filterLevels !== undefined && e.levels !== null && !e.levels.some((l) => filterLevels.includes(l))) continue
         const srcCard = source.instanceId === gw.instanceId ? gwCard : getCard(source.cardId)
         if (source.instanceId !== gw.instanceId && (effectStoppedFor(state, pid, srcCard, source) || source.effectsDisabledContinuous)) continue
         const condSource = source.instanceId === gw.instanceId ? afterGw : source
@@ -204,24 +208,85 @@ export function usableGrandwalkerSkills(
     coresDelta: number,
     canResolve: (state: GameState, owner: PlayerId, self: CardInstance | null, action: EffectAction, srcColors: Color[] | undefined, srcType: CardType | undefined) => boolean,
     treatedCount: number | null,
+    filterLevels?: number[],
 ): ActivatedSkill[] {
-    return usableGrandwalkerSkillEntries(state, pid, gw, coresDelta, canResolve, treatedCount).map((x) => x.effect)
+    return usableGrandwalkerSkillEntries(state, pid, gw, coresDelta, canResolve, treatedCount, filterLevels).map((x) => x.effect)
+}
+
+function redirectOptionLabel(toTrash: number, cost: number): string {
+    if (toTrash === 0) return "使わない（すべてボイドに置く）"
+    const toVoid = cost - toTrash
+    return toVoid > 0 ? `${toTrash}個をトラッシュ、${toVoid}個をボイドに置く` : `${toTrash}個をトラッシュに置く`
 }
 
 const grandwalkerCoresHandler: ActionHandler<"grandwalkerCores"> = (ctx, action) => {
-    const { state, owner, self, sourceName } = ctx
+    const { state, owner, self, sourceName, chosenOption } = ctx
     if (self === null || !canPayGrandwalkerSkill(state, owner, self, action.count, action.discount, action.exactPrintedCount)) {
         log(state, `${sourceName}：ボイドに置くコアが足りなかった。`)
         state.effectFizzled = true
         return
     }
     const cost = grandwalkerSkillCost(state, owner, self, action.count, undefined, action.discount)
+    const redirects = cost > 0 ? activeGrandwalkerSkillCoreRedirects(state, owner, self) : []
+    const redirectMax = redirects.reduce((sum, r) => sum + r.effect.maxCores, 0)
+    const player = state.players[owner]
+    const normals = normalCoresOn(player, self)
+    const takeableTrash = redirectMax > 0 ? grandwalkerTakeableCores(state, owner, self, "ownTrash", owner) : 0
+    const maxTrash = redirectMax > 0 ? Math.min(cost, redirectMax, takeableTrash) : 0
+    const minTrash = Math.max(0, cost - normals)
+
+    let toTrash = 0
+    if (maxTrash > 0) {
+        if (minTrash === maxTrash) {
+            toTrash = minTrash
+        } else if (chosenOption !== undefined) {
+            const counts = Array.from({ length: maxTrash - minTrash + 1 }, (_, i) => minTrash + i)
+            const matched = counts.find((n) => redirectOptionLabel(n, cost) === chosenOption || String(n) === chosenOption)
+            if (matched === undefined) {
+                throw new Error(`grandwalkerCores: 想定外の振り替え選択肢 (${chosenOption})`)
+            }
+            toTrash = matched
+        } else if (state.interactiveTargets) {
+            const options = Array.from({ length: maxTrash - minTrash + 1 }, (_, i) => redirectOptionLabel(minTrash + i, cost))
+            requestChoice(
+                state,
+                owner,
+                `${getCard(self.cardId).name}：ボイドに置くコアのうち、自分のトラッシュに置く数を選んでください（最大${maxTrash}個）`,
+                [],
+                false,
+                action,
+                self,
+                "option",
+                options,
+            )
+            return
+        } else {
+            toTrash = maxTrash
+        }
+    }
+
     const onceSets = grandwalkerSkillCostSetOnceMatches(state, owner, self, action.count)
-    self.cores -= cost
+    const toVoid = cost - toTrash
+    const gwName = getCard(self.cardId).name
+    // ボイド分を先に通常コアから減らし、トラッシュ分を後に減らすことで、[ソウルコア]が確実にトラッシュへ移る
+    if (toVoid > 0) {
+        takeCoresFromGrandwalker(state, owner, self, toVoid, "void", owner, null, `${gwName}の【神技】`)
+    }
+    if (toTrash > 0) {
+        takeCoresFromGrandwalker(state, owner, self, toTrash, "ownTrash", owner, null, `${gwName}の【神技】`)
+        let left = toTrash
+        for (const r of redirects) {
+            if (left <= 0) break
+            if (r.effect.oncePerTurn) claimOnce(state, owner, r.src, { id: r.effect.id }, "triggeredUsedTurn")
+            left -= r.effect.maxCores
+        }
+    }
     for (const m of onceSets) {
         claimOnce(state, owner, m.src, { id: m.effectId }, "triggeredUsedTurn")
     }
-    log(state, `${state.players[owner].name}は${getCard(self.cardId).name}の【神技】で、コア${cost}個をボイドに置いた。`)
+    if (cost === 0) {
+        log(state, `${player.name}は${gwName}の【神技】で、コア0個をボイドに置いた。`)
+    }
 }
 
 function paysGrandwalkerCores(cost: EffectAction): boolean {
@@ -257,15 +322,20 @@ const useGrandwalkerSkillHandler: ActionHandler<"useGrandwalkerSkill"> = (ctx, a
     if (action.paidBy !== "treatedAsPaid") {
         throw new Error(`useGrandwalkerSkill: 未対応の paidBy (${String(action.paidBy)})`)
     }
-    const gw = action.targetGrandwalkerId !== undefined
-        ? state.players[owner].field.grandwalkers.find((g) => g.instanceId === action.targetGrandwalkerId)
-        : undefined
+    const gw =
+        action.target === "self"
+            ? self !== null
+                ? state.players[owner].field.grandwalkers.find((g) => g.instanceId === self.instanceId)
+                : undefined
+            : action.targetGrandwalkerId !== undefined
+              ? state.players[owner].field.grandwalkers.find((g) => g.instanceId === action.targetGrandwalkerId)
+              : undefined
     if (gw === undefined) {
         log(state, `${sourceName}：対象の創界神ネクサスが場になかった。`)
         state.effectFizzled = true
         return
     }
-    const skills = usableGrandwalkerSkillEntries(state, owner, gw, 0, canPayResolve, action.treatedCount)
+    const skills = usableGrandwalkerSkillEntries(state, owner, gw, 0, canPayResolve, action.treatedCount, action.levels)
     if (skills.length === 0) {
         log(state, `${sourceName}：${getCard(gw.cardId).name}に発揮できる【神技】がなかった。`)
         state.effectFizzled = true
@@ -280,6 +350,18 @@ const useGrandwalkerSkillHandler: ActionHandler<"useGrandwalkerSkill"> = (ctx, a
     }
     let chosen: { source: CardInstance; effect: ActivatedSkill } | undefined
     if (skills.length === 1) {
+        if (action.optional === true && action.confirmed !== true && state.interactiveTargets) {
+            requestActivationConfirm(
+                state,
+                owner,
+                `${sourceName}：${getCard(gw.cardId).name}の${labelOf(skills[0]!)}を発揮しますか？`,
+                { ...action, confirmed: true },
+                self,
+                undefined,
+                { sourceCardId: ctx.sourceCardId, sourceInstanceId: ctx.srcInstanceId, sourceType: ctx.srcType, sourceColors: ctx.srcColors },
+            )
+            return
+        }
         chosen = skills[0]
     } else if (chosenOption !== undefined) {
         chosen = skills.find((entry) => labelOf(entry) === chosenOption || entry.effect.id === chosenOption)
@@ -289,7 +371,7 @@ const useGrandwalkerSkillHandler: ActionHandler<"useGrandwalkerSkill"> = (ctx, a
             owner,
             `${sourceName}：${getCard(gw.cardId).name}のどの【神技】を発揮しますか？`,
             [],
-            false,
+            action.optional === true,
             action,
             self,
             "option",

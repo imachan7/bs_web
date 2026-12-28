@@ -68,10 +68,10 @@ export type EffectDefOpenedBy =
                 condition?: AuraCondition // F49-1（BS49-090-2）：オープンされた時点で満たす必要がある条件
             }
           | {
-                by: "sourceDeckOpen" // 発生源絞り込みオープン（BS44-077/086/088/092・BS46-091/092/094/095・BS51-036）
+                by: "sourceDeckOpen" // 発生源絞り込みオープン（BS44-077/086/088/092・BS46-091/092/094/095・BS51-036・W49-1 BS49-007）
                 source: DeckEffectSourceFilter
                 timing: "immediate"
-                dest: "hand" | "placeNexus"
+                dest: "hand" | "placeNexus" | "tegamoto"
                 optional: true
                 pay?: never
                 handAtMost?: number // オープンされた時点の持ち主の手札枚数の上限（Q8071）

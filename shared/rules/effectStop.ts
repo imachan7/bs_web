@@ -150,6 +150,7 @@ export function entryActive(
         aura?: { phaseTurn?: { phase?: Phase; turn?: TurnSide } }
         condition?: unknown
         keyword?: string
+        immuneToOpponentEffect?: true
     },
     level: number,
     host?: CardInstance,
@@ -160,17 +161,20 @@ export function entryActive(
     if (!combinedGateOk(board, pid, source, effect, host)) return false
     if (effect.whileKourin === true && !instIsKourin(source)) return false
     if (effect.phaseTurn && !inActivePeriod(board, pid, effect.phaseTurn)) return false
-    if (instEffectsSuppressed(source)) return false
-    const resolvedHost = host ?? (source.braveCombined === true ? hostsOf(board.players[pid], source)[0] : undefined)
-    if (resolvedHost !== undefined && resolvedHost.instanceId !== source.instanceId && board.players[pid].field.grandwalkers.some((g) => g.instanceId === resolvedHost.instanceId) && instEffectsSuppressed(resolvedHost)) return false
-    if (effectStoppedFor(board, pid, card(source.cardId), source)) return false
-    if (source.timedAttackStepEffectsDisabled?.some((t) => isAttackStepEntry(effect, t))) return false
-    // 期間つきの「誘発・起動・Uトリガーだけを発揮しない」（BS28-082：TimedContent effectsDisabled の exceptContinuous）。
-    // 継続効果は止めない（isNonContinuousEntry が偽の kind は通す）。前例 timedAttackStepEffectsDisabled と同じ形
-    if (source.timedEffectsDisabledExceptContinuous && isNonContinuousEntry(effect)) return false
+    if (effect.immuneToOpponentEffect !== true) {
+        if (instEffectsSuppressed(source)) return false
+        const resolvedHost = host ?? (source.braveCombined === true ? hostsOf(board.players[pid], source)[0] : undefined)
+        if (resolvedHost !== undefined && resolvedHost.instanceId !== source.instanceId && board.players[pid].field.grandwalkers.some((g) => g.instanceId === resolvedHost.instanceId) && instEffectsSuppressed(resolvedHost)) return false
+        if (effectStoppedFor(board, pid, card(source.cardId), source)) return false
+        if (source.timedAttackStepEffectsDisabled?.some((t) => isAttackStepEntry(effect, t))) return false
+        // 期間つきの「誘発・起動・Uトリガーだけを発揮しない」（BS28-082：TimedContent effectsDisabled の exceptContinuous）。
+        // 継続効果は止めない（isNonContinuousEntry が偽の kind は通す）。前例 timedAttackStepEffectsDisabled と同じ形
+        if (source.timedEffectsDisabledExceptContinuous && isNonContinuousEntry(effect)) return false
+    }
     // globalConstraint の condition はここ1か所で見る（読み側ごとに見ていたため、見ない型では条件が素通りしていた。2026-11-18）。
     // ほかの kind の condition は型が別（誘発の条件など）なので見ない
     if (effect.kind === "globalConstraint" && effect.condition !== undefined && !(effect.keyword === "rensa" && rensaIgnoresCondition(board, pid, source)) && !checkAuraCondition(board, pid, effect.condition as AuraCondition, source)) return false
+    if (effect.kind === "keyword" && effect.condition !== undefined && typeof effect.condition === "object" && effect.condition !== null && "count" in effect.condition && !checkAuraCondition(board, pid, effect.condition as AuraCondition, source)) return false
     if (!entryConditionMet(board, pid, source, effect.condition)) return false
     if (!board.players[pid].field.nexuses.includes(source)) return true
     return !nexusEffectsStopped(board, pid, source) && !nexusEffectsDisabledFor(board, pid, source, effect)
@@ -245,7 +249,7 @@ export function effectActiveOnBoard(
     level: number,
     host?: CardInstance,
 ): boolean {
-    return effectActiveAtLevel(effect.levels, level) && combinedBraveEntryOk(inst, effect) && combinedGateOk(board, pid, inst, effect, host) && (effect.whileKourin !== true || instIsKourin(inst)) && entryConditionMet(board, pid, inst, effect.condition)
+    return effectActiveAtLevel(effect.levels, level) && combinedBraveEntryOk(inst, effect) && combinedGateOk(board, pid, inst, effect, host) && (effect.whileKourin !== true || instIsKourin(inst)) && entryConditionMet(board, pid, inst, effect.condition) && !(effect.kind === "keyword" && effect.condition !== undefined && typeof effect.condition === "object" && effect.condition !== null && "count" in effect.condition && !checkAuraCondition(board, pid, effect.condition as AuraCondition, inst))
 }
 
 const combinedUsableInFlight = new Set<string>()

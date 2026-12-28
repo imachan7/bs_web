@@ -65,7 +65,7 @@ BSC32-002-2（kind `onSelfPutToTrashByEffect`、#2125 F47-28）。通知入口�
 | `server/src/logic/stepEnd.ts` | 1 | 0 | ステップ終了で宣言済みオープン【アクセル】を破棄する分（決定：発動・宣言したカードなので呼ばない。2026-12-27） |
 | `server/src/logic/summonPrelude.ts` | 1 | 1 | —（召喚前段の効果で手札破棄） |
 | `server/src/logic/targetNegate.ts` | 1 | 1 | — |
-| `server/src/logic/tegamotoLifeGuard.ts` | 2 | 2 | — |
+| `server/src/logic/tegamotoLifeGuard.ts` | 3 | 2 | フィールドのマジック破棄（BS48-092。フィールド個体の破棄なので通知しない） |
 | `server/src/logic/trashSummon.ts` | 1 | 1 | —（フラッシュ召喚の手札破棄コスト） |
 | `server/src/logic/zones/fieldMagic.ts` | 1 | 0 | フィールドに置かれたマジックの破棄 |
 | `server/src/logic/zones/mill.ts` | 4 | 3 | 破棄時発揮でトラッシュから抜いたマジックの戻し（元のミルは `noteMilled` 済み） |

@@ -1,0 +1,845 @@
+[
+  {
+    "cardId": "BS49-005",
+    "name": "無双龍マ・ブゥ -龍態-",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "god"
+    ],
+    "family": [
+      "天渡",
+      "古竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\n自分のデッキを上から3枚オープンできる。\nその中の神話ブレイヴカード1枚と、カード名に「無双龍マ・ブゥ」を含むスピリットカード1枚を手札に加える。\n残ったカードは破棄する。\nLv2･Lv3『このスピリットのアタック時』\nこのスピリットを手札に戻すことで、手札にあるカード名：「無双龍マ・ブゥ -人態-」1枚を、コストを支払わずに召喚する。",
+    "effects": [
+      {
+        "id": "BS49-005-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 3
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "hand",
+              "count": 1,
+              "picks": [
+                {
+                  "sagaOnly": true
+                },
+                {
+                  "cardType": "spirit",
+                  "nameIncludes": "無双龍マ・ブゥ"
+                }
+              ]
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "trash",
+              "count": "all"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS49-005-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "return",
+            "to": "hand",
+            "target": "self"
+          },
+          "then": {
+            "type": "moveCards",
+            "from": "hand",
+            "dest": "summon",
+            "pay": "free",
+            "count": 1,
+            "pick": {
+              "name": "無双龍マ・ブゥ -人態-"
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS49-015",
+    "name": "不気味なぬいぐるみオドール",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 2,
+    "reduction": [
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "呪鬼",
+      "魔影"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 2000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "トラッシュにあるこのカードは、自分のカード名：「白姫ドール†アルディラ†」が召喚されたとき、手札に戻る。\nLv1･Lv2『このスピリットの召喚時』\n自分のデッキを上から2枚オープンできる。\nその中のカード名：「白姫ドール†アルディラ†」1枚と、紫1色の神話ブレイヴカード1枚を手札に加える。\n残ったカードは破棄する。\n自分のカード名：「白姫ドール†アルディラ†」がいるとき、この効果で相手のバーストは発動できない。",
+    "effects": [
+      {
+        "id": "BS49-015-e1",
+        "kind": "trashReturnOnNameSummoned",
+        "levels": null,
+        "on": [
+          "summoned"
+        ],
+        "nameIs": "白姫ドール†アルディラ†"
+      },
+      {
+        "id": "BS49-015-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "suppressOpponentBurst",
+          "cond": {
+            "count": {
+              "ownSpirits": {
+                "nameIs": "白姫ドール†アルディラ†"
+              }
+            },
+            "atLeast": 1
+          },
+          "action": {
+            "type": "sequence",
+            "keepScope": true,
+            "actions": [
+              {
+                "type": "revealOpen",
+                "count": 2
+              },
+              {
+                "type": "moveCards",
+                "from": "revealed",
+                "dest": "hand",
+                "count": 1,
+                "picks": [
+                  {
+                    "name": "白姫ドール†アルディラ†"
+                  },
+                  {
+                    "sagaOnly": true,
+                    "onlyColor": [
+                      "purple"
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "moveCards",
+                "from": "revealed",
+                "dest": "trash",
+                "count": "all"
+              }
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS49-056",
+    "name": "西風獣フウジャイウイ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "god"
+    ],
+    "family": [
+      "想獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\n自分の手札にある、系統：「想獣」を持つコスト4以下のスピリットカード1枚か、黄1色の神話ブレイヴカード1枚を、コストを支払わずに召喚できる。\nそうしたとき、自分はデッキから1枚ドローする。\nLv1･Lv2･Lv3\nお互い、このスピリットのコアを0個にできない。\nLv1･Lv2･Lv3\n系統：「想獣」を持つ自分のスピリットすべてをBP+1000する。",
+    "effects": [
+      {
+        "id": "BS49-056-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "moveCards",
+              "from": "hand",
+              "dest": "summon",
+              "pay": "free",
+              "count": 1,
+              "optional": true,
+              "pick": {
+                "anyOf": [
+                  {
+                    "cardType": "spirit",
+                    "family": "想獣",
+                    "cost": {
+                      "max": 4
+                    }
+                  },
+                  {
+                    "sagaOnly": true,
+                    "onlyColor": [
+                      "yellow"
+                    ]
+                  }
+                ]
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "last": {}
+              },
+              "then": {
+                "type": "draw",
+                "count": 1
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS49-056-e2",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "constraint": {
+          "type": "coreFloorByCost",
+          "selfOnly": true,
+          "floor": 1
+        }
+      },
+      {
+        "id": "BS49-056-e3",
+        "kind": "aura",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "ownAll",
+          "filter": {
+            "family": "想獣"
+          },
+          "amount": 1000
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS49-057",
+    "name": "南風獣シェヘブウイ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "god"
+    ],
+    "family": [
+      "想獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\n自分の手札にある、系統：「想獣」を持つコスト4以下のスピリットカード1枚か、黄1色の神話ブレイヴカード1枚を、コストを支払わずに召喚できる。\nそうしたとき、自分はデッキから1枚ドローする。\nLv1･Lv2･Lv3\nお互い、このスピリットのコアを0個にできない。\n【合体中】Lv3『このスピリットのアタック時』\nこのスピリットはブロックされない。",
+    "effects": [
+      {
+        "id": "BS49-057-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "moveCards",
+              "from": "hand",
+              "dest": "summon",
+              "pay": "free",
+              "count": 1,
+              "optional": true,
+              "pick": {
+                "anyOf": [
+                  {
+                    "cardType": "spirit",
+                    "family": "想獣",
+                    "cost": {
+                      "max": 4
+                    }
+                  },
+                  {
+                    "sagaOnly": true,
+                    "onlyColor": [
+                      "yellow"
+                    ]
+                  }
+                ]
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "last": {}
+              },
+              "then": {
+                "type": "draw",
+                "count": 1
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS49-057-e2",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "constraint": {
+          "type": "coreFloorByCost",
+          "selfOnly": true,
+          "floor": 1
+        }
+      },
+      {
+        "id": "BS49-057-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          3
+        ],
+        "whileCombined": true,
+        "optional": false,
+        "action": {
+          "type": "timedEffect",
+          "duration": "battle",
+          "target": "self",
+          "content": [
+            {
+              "type": "unblockable"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS49-059",
+    "name": "天の巫女姫トリックスター",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 6,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "天渡",
+      "道化"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "このカードの軽減シンボルは赤/紫/緑/白/青としても扱う。\nLv1･Lv2『このスピリットの召喚時』\n自分のデッキを上から4枚オープンできる。\nその中の系統：「ウル」を持たない創界神ネクサスカード1枚と、神話ブレイヴカードすべてを手札に加える。\n残ったカードは好きな順番でデッキの下に戻す。\nこの効果で相手のバーストは発動できない。\nLv2\n相手のスピリット/アルティメットすべては効果で回復できない。",
+    "effects": [
+      {
+        "id": "BS49-059-e1",
+        "kind": "reductionAlsoColor",
+        "levels": null,
+        "scope": "self",
+        "colors": [
+          "red",
+          "purple",
+          "green",
+          "white",
+          "blue"
+        ]
+      },
+      {
+        "id": "BS49-059-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "suppressOpponentBurst",
+          "action": {
+            "type": "sequence",
+            "keepScope": true,
+            "actions": [
+              {
+                "type": "revealOpen",
+                "count": 4
+              },
+              {
+                "type": "moveCards",
+                "from": "revealed",
+                "dest": "hand",
+                "count": 1,
+                "pick": {
+                  "cardType": "nexus",
+                  "nexusKind": "grandwalker",
+                  "familyExclude": "ウル"
+                }
+              },
+              {
+                "type": "moveCards",
+                "from": "revealed",
+                "dest": "hand",
+                "count": "all",
+                "pick": {
+                  "sagaOnly": true
+                }
+              },
+              {
+                "type": "moveCards",
+                "from": "revealed",
+                "dest": "deckBottom",
+                "count": "all"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS49-059-e3",
+        "kind": "globalConstraint",
+        "levels": [
+          2
+        ],
+        "constraint": {
+          "type": "cantRefresh",
+          "side": "opponent",
+          "target": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          },
+          "by": "effect"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS49-068",
+    "name": "鉄兜の神海賊シロイルカイン",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 5,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue",
+      "god"
+    ],
+    "family": [
+      "界渡",
+      "異合"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3\nこのスピリットは、相手のネクサスの効果を受けない。\nLv1･Lv2･Lv3『このスピリットの召喚時』\n自分のデッキを上から3枚オープンできる。\nその中のカード名に「神海」を含むコスト3/4のスピリットカードと、カード名に「槍」を含む神話ブレイヴカードを、コストを支払わずに好きなだけ召喚する。\n残ったカードは破棄する。\nただし、『このスピリットの召喚時』効果は発揮できない。\nLv1･Lv2･Lv3『このスピリットのアタック時』\nこのスピリットのシンボルを0にする。",
+    "effects": [
+      {
+        "id": "BS49-068-e1",
+        "kind": "constraint",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "constraint": {
+          "type": "immuneToEffects",
+          "from": "opponent",
+          "against": [
+            "nexus"
+          ]
+        }
+      },
+      {
+        "id": "BS49-068-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 3
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "summon",
+              "pay": "free",
+              "count": "all",
+              "upTo": true,
+              "skipOnSummon": true,
+              "pick": {
+                "anyOf": [
+                  {
+                    "cardType": "spirit",
+                    "nameIncludes": "神海",
+                    "costIn": [
+                      3,
+                      4
+                    ]
+                  },
+                  {
+                    "sagaOnly": true,
+                    "nameIncludes": "槍"
+                  }
+                ]
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "trash",
+              "count": "all"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS49-068-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "timedEffect",
+          "duration": "battle",
+          "endsOnCardSwap": true,
+          "target": "self",
+          "content": [
+            {
+              "type": "symbolSet",
+              "scope": "all",
+              "count": 0
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS49-RV002",
+    "name": "水龍王リヴァイア",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red",
+      "god"
+    ],
+    "family": [
+      "天渡",
+      "古竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 7,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分のデッキを上から4枚オープンできる。\nその中の神託条件に系統：「古竜」がある創界神ネクサスカード1枚と、赤の神話ブレイヴカード1枚を手札に加える。\n残ったカードは好きな順番でデッキの下に戻す。\nLv3『このスピリットのアタック時』\nコア3個以下の相手のスピリット1体を破壊できる。\nそうしたとき、自分のトラッシュにある系統：「古竜」を持つスピリットカード1枚を手札に戻す。",
+    "effects": [
+      {
+        "id": "BS49-RV002-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 4
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "hand",
+              "count": 1,
+              "picks": [
+                {
+                  "cardType": "nexus",
+                  "nexusKind": "grandwalker",
+                  "oracleFamily": "古竜"
+                },
+                {
+                  "sagaOnly": true,
+                  "color": "red"
+                }
+              ]
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "deckBottom",
+              "count": "all"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS49-RV002-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "pay",
+                    "costOnly": true,
+          "cost": {
+            "type": "destroy",
+            "count": 1,
+            "filter": {
+              "maxCores": 3
+            }
+          },
+          "then": {
+            "type": "moveCards",
+            "from": "trash",
+            "dest": "hand",
+            "count": 1,
+            "pick": {
+              "cardType": "spirit",
+              "family": "古竜"
+            }
+          }
+        }
+      }
+    ]
+  }
+]

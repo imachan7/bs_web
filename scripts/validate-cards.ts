@@ -672,7 +672,8 @@ function checkCostSetEffects(
                     "keywordSpirit" in e.condition ||
                     "deckCount" in e.condition ||
                     "ownFieldMagics" in e.condition ||
-                    "opponentFieldMagics" in e.condition)
+                    "opponentFieldMagics" in e.condition ||
+                    "count" in e.condition)
             )
         ) {
             add(

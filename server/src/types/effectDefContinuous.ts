@@ -1260,11 +1260,12 @@ export type EffectDefContinuous =
           id: string
           kind: "deckMillBonus" // 固定値加算版（BS46-X06 Lv2『このスピリットのアタック時』／G47-27 BS47-X09 Lv2）
           levels: number[] | null
-          sourceFilter: "any" | { cardName: string } | { fieldSpiritOnly: true; family: string[] }
+          sourceFilter: "any" | { cardName: string } | { fieldSpiritOnly: true; family: string[] } | { self: true } // { self }＝発生源自身の効果だけ（BS48-063）
           alsoExclude?: true
           uniqueByName?: true
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
           whileSelfAttacking?: true
+          condition?: AuraCondition
           amount: number
           amountPer?: never
           counter?: never
@@ -1331,6 +1332,7 @@ export type EffectDefContinuous =
     | {
           id: string
           kind: "tegamotoLifeDamageGuard" // 相手の効果で自分のライフが減るとき、手元のこのカードを破棄することでその1回のライフ減少を無効にする（BS37-049・055・CP03。Q6031・Q6038・Q6093）
+          zone?: "fieldMagic" // フィールドに置かれているこのカードを破棄する形（BS48-092。省略時は手元）
       }
     | {
           id: string
@@ -1609,4 +1611,15 @@ export type EffectDefContinuous =
           levels: number[] | null
           fromHandOnly: true
           optional: true
+      }
+    | {
+          id: string
+          kind: "grandwalkerSkillCoreRedirect" // 【神技】/【転神】でボイドに置くコアのうち最大 maxCores 個を to（自分のトラッシュ）に置ける（WS-12・BS48-X07）
+          levels: number[] | null
+          whileCombined?: WhileCombined
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
+          condition?: { grandwalkers: GrandwalkerPick }
+          maxCores: number // 振り替え上限（BS48-X07: 3）
+          to: "ownTrash" // 振り替え先（必須）
+          oncePerTurn: boolean // ターンに1回（個体ごと。使わないと選んだら消費しない）
       }
