@@ -4023,6 +4023,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `BorrowedEffectAction`（型）
 
+## server/src/types/effectActionBrave.ts
+
+- `BraveAction`（型）
+
 ## server/src/types/effectActionChange.ts
 
 - `ChangeFromZone`（型）：使う【チェンジ】のある場所。kourinOrigin＝煌臨元からデッキの下に戻して使う（FCB06-22）
