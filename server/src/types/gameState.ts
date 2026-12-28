@@ -281,6 +281,7 @@ export interface GameState {
     lastVanished?: Record<string, string[]> // 枠ごとの、直前の removeCores の解決で維持コア割れ（消滅待機）になった個体の instanceId（logic/record.ts。filter.lastVanished と EffectCounter {lastVanished} が読む）
     lastEmptiedSpirits?: Record<string, number> // 枠ごとの、直前の removeCores の解決でコアが0個になった体数（logic/record.ts。EffectCounter "lastEmptiedSpirits" が読む）
     lastMovedSoulCoreToTrash?: Record<string, boolean> // 枠ごとの、直前の removeCores の解決で[ソウルコア]をトラッシュに置いたか（logic/record.ts。IfCond.lastMovedSoulCoreToTrash が読む。BSC25-020）
+    lastAllTargetedDiscarded?: Record<string, boolean> // 枠ごとの、直前の全破棄で対象になったカード（1枚以上）をすべて破棄できたか（logic/record.ts。IfCond.lastAllTargetedDiscarded が読む。BS49-064 Q7828〜Q7830）
     lastRevealedAddedToHand?: Record<string, boolean> // 枠ごとの、直前の revealOpen でオープンしたカードが手札に加わったか（openedBy 経由も含む。logic/record.ts。IfCond.revealedAddedToHand が読む。BS47【星読】Q7548）
     lastNexusCost?: Record<string, number> // 枠ごとの、直前に破壊した自分のネクサスの印刷コスト（logic/record.ts。ほかの破壊が lastMoved を書き換えても残る）
     lastDestroyedCount?: Record<string, number> // 枠ごとの直前の破壊で実際に破壊できた体数（logic/record.ts）

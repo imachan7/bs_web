@@ -66,3 +66,27 @@ export function tegamotoImmuneFor(
         checkingTegamotoImmunePids.delete(holderPid)
     }
 }
+
+// 発生源の持ち主の手元全体が相手の効果を受けない（scope:"all"）状態か。
+// BS49-064-1（Q7828・Q7829）の手札全体耐性と対称に、手元全体が対象外になるかの判定に使う
+export function tegamotoAllImmuneFor(board: Board, holderPid: PlayerId, effectOwnerPid: PlayerId): boolean {
+    if (effectOwnerPid === holderPid) return false
+    if (checkingTegamotoImmunePids.has(holderPid)) return false
+    checkingTegamotoImmunePids.add(holderPid)
+    try {
+        for (const source of effectSources(board, holderPid)) {
+            const level = currentLevel(source).level
+            for (const effect of card(source.cardId).effects) {
+                if (effect.kind !== "globalConstraint") continue
+                const c = effect.constraint
+                if (c.type !== "tegamotoImmuneForPid" || c.scope !== "all") continue
+                if (!entryActive(board, holderPid, source, effect, level)) continue
+                noteCoverage(effect, "globalConstraint")
+                return true
+            }
+        }
+        return false
+    } finally {
+        checkingTegamotoImmunePids.delete(holderPid)
+    }
+}

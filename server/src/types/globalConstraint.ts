@@ -148,6 +148,7 @@ export type GlobalConstraintDef =
           | { scope: "faceDown" }
           | { scope: "faceUpPick"; pick: CardPick }
       )) // F49-3・F48-4（BS49-004・BS49-018・BS48-086）：発生源の持ち主の手元が相手の効果を受けない。scope で守る範囲を分け、uncountableByOpponent:true なら相手の効果から枚数・有無を数えられない（0枚扱い）。判定は shared/rules/tegamotoImmunity.ts に一本化
+    | { type: "tegamotoLeaveToHand"; pick: CardPick; causes: ("discard" | "exclude")[]; by: "opponent" } // F49-19（BS49-049-1）：発生源の持ち主の手元にある pick に合う表向きカードが、相手の効果で causes（破棄/除外）されるとき、かわりに手札に戻す。判定と配置は server/src/logic/zones/tegamotoLeave.ts に一本化
     | { type: "suppressOpponentHandImmunity" } // 発生源の持ち主から見た相手の「手札は効果を受けない」効果すべて（handImmuneForPid と手札カード自身の耐性）を無効にする（F13。BS40-062。Q6423・Q6424）
     | { type: "noDrawOutsideDrawStep" } // お互い、ドローステップ以外でドローできない（GameState.draw の共通経路冒頭で判定。ドローステップ自身は fromDrawStep 引数で除外）
     | { type: "summonLimitByCostForOpponent"; maxCost: number; limit: number } // 発生源の持ち主から見た相手は、コストが maxCost 以下のスピリットをターンに limit 体までしか召喚できない（このターンに召喚した記録 summonsThisTurn を数えて判定（場を離れても数える。#1812）。神速召喚も対象）
