@@ -1,0 +1,754 @@
+[
+  {
+    "cardId": "SD51-002",
+    "name": "煌星第三使徒ガニメデ",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red",
+      "purple"
+    ],
+    "family": [
+      "超星",
+      "星竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：星竜＆コスト3以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2『このスピリットの召喚/煌臨時』\n相手のネクサス1つを破壊する。\nさらに、このスピリットが《煌臨》していたとき、このスピリットの煌臨元カード1枚を、1コスト支払って召喚できる。\nLv2『このスピリットのアタック時』\n自分はデッキから1枚ドローする。\nさらに、BP5000以下の相手のスピリット1体を破壊する。",
+    "effects": [
+      {
+        "id": "SD51-002-e1",
+        "kind": "kourin",
+        "from": [
+          "hand"
+        ],
+        "kourinKind": "normal",
+        "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "family": "星竜",
+          "cost": {
+            "min": 3
+          }
+        },
+        "window": {
+          "phase": "attack",
+          "turn": "both",
+          "timing": "flash"
+        }
+      },
+      {
+        "id": "SD51-002-e2a",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "nexus": "only",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "self": {
+                  "kourin": true
+                }
+              },
+              "then": {
+                "type": "moveKourinOrigin",
+                "source": {
+                  "from": "kourinOrigin",
+                  "host": "self",
+                  "pick": {},
+                  "count": {
+                    "kind": "upTo",
+                    "count": 1
+                  },
+                  "position": "choose"
+                },
+                "dest": {
+                  "to": "summon",
+                  "pay": {
+                    "fixed": 1
+                  },
+                  "exhausted": false,
+                  "skipOnSummon": false
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "SD51-002-e2b",
+        "kind": "triggered",
+        "trigger": "onKourin",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "nexus": "only",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "self": {
+                  "kourin": true
+                }
+              },
+              "then": {
+                "type": "moveKourinOrigin",
+                "source": {
+                  "from": "kourinOrigin",
+                  "host": "self",
+                  "pick": {},
+                  "count": {
+                    "kind": "upTo",
+                    "count": 1
+                  },
+                  "position": "choose"
+                },
+                "dest": {
+                  "to": "summon",
+                  "pay": {
+                    "fixed": 1
+                  },
+                  "exhausted": false,
+                  "skipOnSummon": false
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "SD51-002-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "maxBp": 5000
+              }
+            },
+            {
+              "type": "draw",
+              "count": 1
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD51-003",
+    "name": "白き超星使徒ホワイトヴルム",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "超星",
+      "星竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "トラッシュにあるこのカードは、自分が《煌臨》したとき、1コスト支払って召喚できる。\nLv1･Lv2･Lv3『このスピリットの召喚/アタック時』\nBP7000以下の相手のスピリット1体を破壊することで、自分はデッキから1枚ドローする。\nこの効果で破壊したスピリットの効果は発揮されない。",
+    "effects": [
+      {
+        "id": "SD51-003-e1",
+        "kind": "freeSummonFromHand",
+        "levels": null,
+        "zones": [
+          "trash"
+        ],
+        "event": "ownKourinStacked",
+        "subjectFilter": {},
+        "pay": {
+          "fixed": 1
+        }
+      },
+      {
+        "id": "SD51-003-e2a",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "destroy",
+            "count": 1,
+            "filter": {
+              "maxBp": 7000
+            },
+            "suppressOnDestroy": true,
+            "suppressOwnEffects": true
+          },
+          "then": {
+            "type": "draw",
+            "count": 1
+          }
+        }
+      },
+      {
+        "id": "SD51-003-e2b",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "destroy",
+            "count": 1,
+            "filter": {
+              "maxBp": 7000
+            },
+            "suppressOnDestroy": true,
+            "suppressOwnEffects": true
+          },
+          "then": {
+            "type": "draw",
+            "count": 1
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD51-004",
+    "name": "超星使徒コーディリア",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 7,
+    "reduction": [
+      "red",
+      "red",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "超星",
+      "星竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 13000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分のトラッシュにある系統：「超星」を持つコスト6以下のカード1枚を手札に戻せる。\nそうしたとき、BP10000以下の相手のスピリット/アルティメット1体を破壊する。\nLv2･Lv3『自分のアタックステップ開始時』\n自分のトラッシュの[ソウルコア]以外のコアを、このスピリットに好きなだけ置く。\nこの効果でコアを4個以上置いたとき、自分の手札にある系統：「超星」を持つスピリットカード1枚を、[ソウルコア]をトラッシュに置いたものとして、このスピリットに《煌臨》できる。",
+    "effects": [
+      {
+        "id": "SD51-004-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "moveCards",
+              "from": "trash",
+              "dest": "hand",
+              "count": 1,
+              "pick": {
+                "family": "超星",
+                "cost": {
+                  "max": 6
+                }
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "last": {}
+              },
+              "then": {
+                "type": "destroy",
+                "count": 1,
+                "filter": {
+                  "maxBp": 10000,
+                  "kinds": [
+                    "spirit",
+                    "ultimate"
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "SD51-004-e2",
+        "kind": "step",
+        "step": "attack",
+        "turn": "own",
+        "levels": [
+          2,
+          3
+        ],
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "placeCores",
+              "from": "trash",
+              "to": "self",
+              "count": "any",
+              "excludeSoulCore": true
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastPlacedCores",
+                "atLeast": 4
+              },
+              "then": {
+                "type": "kourinByEffect",
+                "card": {
+                  "from": [
+                    "hand"
+                  ],
+                  "pick": {
+                    "cardType": "spirit",
+                    "family": "超星"
+                  }
+                },
+                "target": "self",
+                "soul": "treatAsPlaced",
+                "condition": "asPrinted",
+                "optional": true
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD51-007",
+    "name": "黒き超星使徒ブラックヴルム",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "red",
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "超星",
+      "星竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 9000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【バースト：相手による自分のスピリット消滅/破壊後】\nこのバースト発動時に系統：「超星」を持つスピリットが消滅/破壊されていたら、相手のスピリット/アルティメットのコア2個をトラッシュに置き、消滅したとき、自分はデッキから2枚ドローする。\nこの効果発揮後、このカードをコストを支払わずに召喚する。\nLv2･Lv3『このスピリットのアタック時』\nターンに1回、相手のスピリットのコア1個をトラッシュに置くことで、このスピリットは回復する。",
+    "effects": [
+      {
+        "id": "SD51-007-e1",
+        "kind": "burst",
+        "event": "ownSpiritDestroyed",
+        "subjectSide": "own",
+        "byOpponentEffectOnly": true,
+        "alsoOnVanishByOpponent": true,
+        "action": {
+          "type": "if",
+          "cond": {
+            "burstDestroyed": {
+              "family": "超星"
+            }
+          },
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "removeCores",
+                "side": "opponent",
+                "from": [
+                  "field"
+                ],
+                "to": "trash",
+                "target": "spread",
+                "count": 2,
+                "filter": {
+                  "kinds": [
+                    "spirit",
+                    "ultimate"
+                  ]
+                }
+              },
+              {
+                "type": "if",
+                "cond": {
+                  "count": "lastEmptiedSpirits",
+                  "atLeast": 1
+                },
+                "then": {
+                  "type": "draw",
+                  "count": 2
+                }
+              },
+              {
+                "type": "settleDerived"
+              },
+              {
+                "type": "summon",
+                "from": "burst"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "SD51-007-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "removeCores",
+            "side": "opponent",
+            "from": [
+              "spirit"
+            ],
+            "to": "trash",
+            "target": "spread",
+            "count": 1
+          },
+          "then": {
+            "type": "refresh",
+            "target": "self"
+          }
+        },
+        "oncePerTurn": true
+      }
+    ]
+  },
+  {
+    "cardId": "SD51-008",
+    "name": "神星ラニアケア",
+    "type": "nexus",
+    "colors": [
+      "red"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "purple"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "このカードは系統：「超星」を持つ。\nLv1･Lv2\nこのネクサスの色とシンボルは紫としても扱う。\nLv2『自分のアタックステップ』\n系統：「超星」を持つコスト5以上の自分のスピリットすべてに赤のシンボル1つを追加し、Lvを1つ上のものとして扱う。",
+    "nexusKind": "normal",
+    "effects": [
+      {
+        "id": "SD51-008-e1",
+        "kind": "familyGrant",
+        "levels": null,
+        "target": "self",
+        "alsoOutsideField": true,
+        "family": "超星"
+      },
+      {
+        "id": "SD51-008-e2",
+        "kind": "colorAs",
+        "levels": [
+          1,
+          2
+        ],
+        "colors": [
+          "purple"
+        ]
+      },
+      {
+        "id": "SD51-008-e3a",
+        "kind": "symbolAddGrant",
+        "levels": [
+          2
+        ],
+        "target": "ownAll",
+        "filter": {
+          "family": "超星",
+          "cost": {
+            "min": 5
+          }
+        },
+        "color": "red",
+        "count": 1,
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        }
+      },
+      {
+        "id": "SD51-008-e3b",
+        "kind": "levelAs",
+        "levels": null,
+        "sourceLevels": [
+          2
+        ],
+        "target": "ownSpiritsByFamily",
+        "familyFilter": "超星",
+        "subjectFilter": {
+          "cost": {
+            "min": 5
+          }
+        },
+        "treatAs": {
+          "plus": 1
+        },
+        "phase": "attack",
+        "turn": "own"
+      }
+    ]
+  },
+  {
+    "cardId": "SD51-009",
+    "name": "ノヴァドロー",
+    "type": "magic",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "purple"
+    ],
+    "family": [
+      "超星"
+    ],
+    "levels": [],
+    "symbol": [],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "【ゼロカウンター】\n手札にあるこのカードは、相手がバースト効果以外でコストを支払わずにスピリット/ブレイヴを召喚したとき、コストを支払わずに次の効果をただちに使用できる。\n■BP合計10000まで相手のスピリットを好きなだけ破壊する。\nこの効果発揮後、1コスト支払うことで、このカードは手札に戻る。\nメイン：\n自分はデッキから2枚ドローする。\nその後、自分のカード名：「ヴィオレ魔ゐ -魔族side-」のコア1個をボイドに置くことで、自分はデッキから1枚ドローする。",
+    "effects": [
+      {
+        "id": "SD51-009-e1",
+        "kind": "magic",
+        "keyword": "zeroCounter",
+        "timing": "zeroCounter",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": "any",
+              "budget": {
+                "by": "bp",
+                "amount": 10000
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "pay",
+              "confirmAtResolve": true,
+              "cost": {
+                "type": "removeCores",
+                "side": "own",
+                "from": [
+                  "field",
+                  "reserve"
+                ],
+                "to": "trash",
+                "target": "spread",
+                "count": 1
+              },
+              "then": {
+                "type": "redirectUsedMagic",
+                "to": "hand"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "SD51-009-e2",
+        "kind": "magic",
+        "timing": "main",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "draw",
+              "count": 2
+            },
+            {
+              "type": "pay",
+              "cost": {
+                "type": "takeGrandwalkerCores",
+                "pick": {
+                  "side": "own",
+                  "name": "ヴィオレ魔ゐ -魔族side-"
+                },
+                "to": "void",
+                "count": 1,
+                "share": "one"
+              },
+              "then": {
+                "type": "draw",
+                "count": 1
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+]

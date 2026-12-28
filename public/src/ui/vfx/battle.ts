@@ -2,7 +2,7 @@
 import type { CardData, CardInstance, Color, GameEvent, GameView, Keyword, PlayerId } from "../../../../server/src/type"
 import { CARD_TYPE_LABELS } from "../../../../data/constants"
 import { cardName as displayCardName, tr, trText } from "../../../../shared/i18n"
-import { effectiveBp, instColors, instanceSymbolUnits, KEYWORDS, spiritHasKeyword } from "../../../../shared/rules"
+import { effectiveBp, findCombatant, instColors, instanceSymbolUnits, KEYWORDS, spiritHasKeyword } from "../../../../shared/rules"
 import { cardImageUrl } from "../../cardArt"
 import { master } from "../../renderer"
 import { getAllDeckCoverIds, SYMBOL_IMG } from "../deckVisuals"
@@ -24,8 +24,7 @@ export function playAttackDeclaration(view: GameView, mode: VfxMode): void {
 
     const attackerPid = view.turnPlayer
     const isMine = attackerPid === view.you
-    const attacker = view.players[attackerPid].field.spirits.find((s) => s.instanceId === battle.attackerInstanceId)
-        ?? view.players[attackerPid].field.ultimates.find((s) => s.instanceId === battle.attackerInstanceId)
+    const attacker = findCombatant(view.players[attackerPid], battle.attackerInstanceId)
     if (!attacker) return
 
     const card = master(attacker.cardId)
@@ -183,10 +182,8 @@ export function playBlockClash(view: GameView, mode: VfxMode): void {
 
     const attackerPid = view.turnPlayer
     const defenderPid: PlayerId = battle.blockerPid ?? (attackerPid === "p1" ? "p2" : "p1")
-    const attacker = view.players[attackerPid].field.spirits.find((s) => s.instanceId === battle.attackerInstanceId)
-        ?? view.players[attackerPid].field.ultimates.find((s) => s.instanceId === battle.attackerInstanceId)
-    const blocker = view.players[defenderPid].field.spirits.find((s) => s.instanceId === battle.blockerInstanceId)
-        ?? view.players[defenderPid].field.ultimates.find((s) => s.instanceId === battle.blockerInstanceId)
+    const attacker = findCombatant(view.players[attackerPid], battle.attackerInstanceId)
+    const blocker = findCombatant(view.players[defenderPid], battle.blockerInstanceId)
     if (!attacker || !blocker) return
 
     const blockerEl = cardElementById(blocker.instanceId)

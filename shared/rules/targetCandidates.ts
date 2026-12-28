@@ -260,6 +260,14 @@ function destroyBpBonusEntryMatches(
         const cid = sourceCardId ?? ctx?.effectSource?.cardId
         if (cid === undefined || card(cid).name !== effect.cardName) return false
     }
+    if (effect.nameContains !== undefined) {
+        if (sourceInst) {
+            if (!cardNameContains(sourceInst, effect.nameContains)) return false
+        } else {
+            const cid = sourceCardId ?? ctx?.effectSource?.cardId
+            if (cid === undefined || !card(cid).name.includes(effect.nameContains)) return false
+        }
+    }
     if (effect.sourceFamily !== undefined) {
         const famFilter = effect.sourceFamily
         if (sourceInst) {
@@ -367,6 +375,11 @@ function applyDestroyFilterBonuses(
     if (filter.cost?.max !== undefined) {
         const costBonus = destroyCostThresholdBonusFor(board, owner, srcType, numericMaxCost, srcCardId, srcInst, ctx)
         if (costBonus > 0) filter.cost = { ...filter.cost, max: filter.cost.max + costBonus }
+    }
+    const numericMaxCostIgBrave = typeof raw.costIgnoringBraves === "object" && typeof raw.costIgnoringBraves.max === "number"
+    if (typeof filter.costIgnoringBraves === "object" && filter.costIgnoringBraves.max !== undefined) {
+        const costBonus = destroyCostThresholdBonusFor(board, owner, srcType, numericMaxCostIgBrave, srcCardId, srcInst, ctx)
+        if (costBonus > 0) filter.costIgnoringBraves = { ...filter.costIgnoringBraves, max: filter.costIgnoringBraves.max + costBonus }
     }
     return { filter, pierce }
 }

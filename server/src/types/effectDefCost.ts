@@ -226,6 +226,8 @@ export type EffectDefCost =
           id: string
           kind: "costMod" // 加算：軽減後コストにamountを足す
           levels: number[] | null
+          whileCombined?: WhileCombined // 【合体中】効果用（F5054-17・SD53-010-3）
+          uniqueByName?: true // 〔重複不可〕：同名の発生源が複数あっても1枚分だけ加算（F5054-17・SD53-010-3）
           lentOnly?: boolean // 仮想発生源（lendSelfThisTurnで貸したもの）からのみ有効（BSC23-049-1）
           mode?: undefined // 置換は下のmode:"set"側の枝。ここでsetを書けないようにして両者を排他にする
           amount: number // 軽減後コストに加算する量（amountCounter指定時はamount×カウンタ値）
@@ -239,7 +241,7 @@ export type EffectDefCost =
           magicAsSpiritOnly?: true // マジックカードとしても扱うスピリットカード（kind:"magicAs" 持ち）だけ（BS43-051-1・Q6967）
           scope?: "self" // 指定時は「手札にあるこのカード自身」の効果（置換の枝と同じ）
           asSurcharge?: true // 余分のコストとして扱う：軽減の後に足し、「コストを支払わずに」の召喚でも払う（COST_MODEL §11。summonSurcharge が読む）
-          alsoAccel?: true // asSurcharge:true＋cardType:"magic" と併用。【アクセル】の使用時にも同じ余分コストを課す（F48-14・BS48-094）
+          alsoAccel?: true // cardType:"magic" と併用。【アクセル】の使用時にも同じ加算を掛ける（asSurcharge:true は余分コスト F48-14・BS48-094、通常加算は手札耐性を尊重 F5054-17・SD53-010/015・Q21672・Q26649）
           effectSummonOnly?: true // 効果による召喚だけ（通常召喚には掛からない）
           fromHandOnly?: true // 「手札にある」カードだけ（トラッシュ・デッキから使うカードには効かない。BS31-059-2）
           zones?: ("hand" | "tegamoto" | "deck" | "trash")[] // 加算が効くゾーン。未指定は全ゾーン（従来どおり。BSC23-049-1）

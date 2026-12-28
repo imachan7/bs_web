@@ -14,6 +14,7 @@ import { findInstanceAnywhere, getCard, log, opponentOf, pushResumeFrames } from
 import { fireFieldEventTriggers, notifyHandDiscardedByEffect, queueHandReduced } from "../fieldEventTriggers"
 import { tryFreeSummonOnHandDiscard } from "../handFreeSummon"
 import { claimOnce, isOncePerBattleUsed, isOnceUsed, markOnceUsed } from "../oncePerTurn"
+import { containsTenshinAction } from "./tenshin"
 import { refreshLevelAsOverrides } from "../state/continuous"
 import { requestCardChoice, requestChoice } from "../targeting"
 
@@ -235,9 +236,9 @@ function stampActivationLevel(action: EffectAction, level: number): EffectAction
     return action
 }
 
-// 【神技】の効果と派生効果を解決し終えてから、発揮したことを知らせる。【神技】でない支払いは then をそのまま返す
+// 【神技】の効果と派生効果を解決し終えてから、発揮したことを知らせる。【神技】でない支払い（【転神】等）は then をそのまま返す
 export function withSkillActivated(cost: EffectAction, then: EffectAction, self: CardInstance | null): EffectAction {
-    if (self === null || !paysGrandwalkerCores(cost)) return then
+    if (self === null || !paysGrandwalkerCores(cost) || containsTenshinAction(then)) return then
     const stamped = stampActivationLevel(then, currentLevel(self).level)
     return { type: "sequence", keepScope: true, actions: [stamped, { type: "settleDerived" }, { type: "grandwalkerSkillActivated", source: structuredClone(self) }] }
 }
