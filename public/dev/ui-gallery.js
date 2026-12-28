@@ -9437,6 +9437,12 @@ SCENES.push({
     if (!gw.classList.contains("rested") || !gw.classList.contains("has-brave")) throw new Error("疲労または合体の表示が付いていない")
     const bpText = gw.querySelector(".stat-bp")?.textContent || ""
     if (!bpText.includes("8000")) throw new Error(`合体後のBP(8000)が出ていない: ${bpText}`)
+    const zone = c.A.querySelector("#my-spirits")
+    const zr = zone.getBoundingClientRect()
+    const gr = gw.getBoundingClientRect()
+    if (gr.left < zr.left - 1 || gr.right > zr.right + 1) {
+      throw new Error(`【転神】カードがスピリット段の表示範囲から外れている: card=[${Math.round(gr.left)},${Math.round(gr.right)}] zone=[${Math.round(zr.left)},${Math.round(zr.right)}]`)
+    }
     c.notes.push(`転神＋合体＋疲労＋7体 OK（${gw.querySelector(".stats")?.textContent?.trim()}）`)
   },
 })

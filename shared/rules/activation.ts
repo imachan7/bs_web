@@ -467,10 +467,14 @@ export function activatableAbilities(
     return out
 }
 
-// 創界神ネクサスの【神技】のうち、今が使えるタイミングのもの。cost は実際に払う数、missing はあと何個コアがあれば使えるか（0 なら今使える）。
+// 創界神ネクサスの【神技】【転神】のうち、今が使えるタイミングのもの。cost は実際に払う数、missing はあと何個コアがあれば使えるか（0 なら今使える）。
 // 足りないものは「コアを足した姿」で activatableAbilitiesOf に聞く。コアで Lv も変わるので、足りない理由が支払いでも Lv でも同じ数になる。
-// 合体中の神話ブレイヴが持つ【神技】も含め、操作に渡す instanceId を返す（SAGA_BRAVE.md §6.1）
-export function grandwalkerSkills(board: Board, pid: PlayerId, inst: CardInstance): { effectId: string; cost: number; missing: number; instanceId: string }[] {
+// 合体中の神話ブレイヴが持つ【神技】も含め、操作に渡す instanceId と種別（kind: "skill" | "tenshin"）を返す（SAGA_BRAVE.md §6.1）
+export function grandwalkerSkills(
+    board: Board,
+    pid: PlayerId,
+    inst: CardInstance,
+): { effectId: string; cost: number; missing: number; instanceId: string; kind: "skill" | "tenshin" }[] {
     const normals = normalCoresOn(board.players[pid], inst)
     const usableBySource = new Map<string, ReturnType<typeof activatableAbilitiesOf>>()
     const usableFor = (source: CardInstance, host: CardInstance): ReturnType<typeof activatableAbilitiesOf> => {
@@ -483,37 +487,24 @@ export function grandwalkerSkills(board: Board, pid: PlayerId, inst: CardInstanc
         }
         return activatableAbilitiesOf(board, pid, source, host, false)
     }
-    return grandwalkerAbilities(board.players[pid], inst, "skill").flatMap(({ source, effect: e }) => {
+    const candidates = [
+        ...grandwalkerAbilities(board.players[pid], inst, "skill").map((x) => ({ ...x, kind: "skill" as const })),
+        ...card(inst.cardId)
+            .effects.filter((e) => e.kind === "activated" && e.keyword === "tenshin")
+            .map((effect) => ({ source: inst, effect, kind: "tenshin" as const })),
+    ]
+    return candidates.flatMap(({ source, effect: e, kind }) => {
         if (e.kind !== "activated") return []
         const printed = printedSkillCount(e.action)
         if (printed === null) return []
-        const cost = grandwalkerSkillCost(board, pid, inst, printed, e.levels, printedSkillDiscount(e.action))
-        if (usableFor(source, inst).some((a) => a.effectId === e.id)) return [{ effectId: e.id, cost, missing: 0, instanceId: source.instanceId }]
+        const cost = kind === "skill" ? grandwalkerSkillCost(board, pid, inst, printed, e.levels, printedSkillDiscount(e.action)) : printed
+        if (usableFor(source, inst).some((a) => a.effectId === e.id)) return [{ effectId: e.id, cost, missing: 0, instanceId: source.instanceId, kind }]
         const levelCores = card(inst.cardId).levels.filter((l) => e.levels === null || e.levels.includes(l.level)).map((l) => l.cores)
         const missing = Math.max(cost - normals, Math.min(...levelCores) - inst.cores)
         if (missing <= 0) return []
         const filled = { ...inst, cores: inst.cores + missing }
         const filledSource = source.instanceId === inst.instanceId ? filled : source
-        return usableFor(filledSource, filled).some((a) => a.effectId === e.id) ? [{ effectId: e.id, cost, missing, instanceId: source.instanceId }] : []
-    })
-}
-
-// 創界神ネクサスの【転神：N】のうち、今が使えるタイミングのもの（grandwalkerSkills と同じ形で返し、同じボタン部品で出す）
-export function grandwalkerTenshins(board: Board, pid: PlayerId, inst: CardInstance): { effectId: string; cost: number; missing: number; instanceId: string }[] {
-    const normals = normalCoresOn(board.players[pid], inst)
-    const usable = activatableAbilitiesOf(board, pid, inst, inst, false)
-    return card(inst.cardId).effects.flatMap((e) => {
-        if (e.kind !== "activated" || e.keyword !== "tenshin") return []
-        const cost = printedSkillCount(e.action)
-        if (cost === null) return []
-        if (usable.some((a) => a.effectId === e.id)) return [{ effectId: e.id, cost, missing: 0, instanceId: inst.instanceId }]
-        const levelCores = card(inst.cardId).levels.filter((l) => e.levels === null || e.levels.includes(l.level)).map((l) => l.cores)
-        const missing = Math.max(cost - normals, Math.min(...levelCores) - inst.cores)
-        if (missing <= 0) return []
-        const filled = { ...inst, cores: inst.cores + missing }
-        return activatableAbilitiesOf(board, pid, filled, filled, false).some((a) => a.effectId === e.id)
-            ? [{ effectId: e.id, cost, missing, instanceId: inst.instanceId }]
-            : []
+        return usableFor(filledSource, filled).some((a) => a.effectId === e.id) ? [{ effectId: e.id, cost, missing, instanceId: source.instanceId, kind }] : []
     })
 }
 

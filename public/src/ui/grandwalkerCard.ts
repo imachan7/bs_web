@@ -2,7 +2,7 @@
 import type { CardInstance, GameView } from "../../../server/src/type"
 import type { BoardPlayer } from "../../../shared/board"
 import { tr } from "../../../shared/i18n"
-import { battlers, grandwalkerSkills, grandwalkerTenshins, isTenshin } from "../../../shared/rules"
+import { battlers, grandwalkerSkills, isTenshin } from "../../../shared/rules"
 
 // 【転神】中の創界神ネクサスをスピリット段へ移して見せるかの唯一の判定（自分・相手・PC・スマホ共通）。
 // 盤面のデータ（field.grandwalkers）は変えず、描画の置き場だけを切り替える
@@ -31,16 +31,12 @@ export function nexusRow(field: { nexuses: CardInstance[]; grandwalkers: CardIns
 
 // 使うコアの数で呼び分けるので「起動」ではなく「神技：N」「転神：N」と出し、1枚に2つあれば2つとも出す。コアが足りないものは押せない形で残りの数を出す
 export function skillButtons(view: GameView, inst: CardInstance, mobile: boolean): HTMLButtonElement[] {
-    const entries = [
-        ...grandwalkerSkills(view, view.you, inst).map((s) => ({ ...s, label: tr`神技：${s.cost}` })),
-        ...grandwalkerTenshins(view, view.you, inst).map((s) => ({ ...s, label: tr`転神：${s.cost}` })),
-    ]
-    return entries.map(({ effectId, cost, missing, instanceId, label }) => {
+    return grandwalkerSkills(view, view.you, inst).map(({ effectId, cost, missing, instanceId, kind }) => {
         const btn = document.createElement("button")
         btn.className = "activate-badge skill-badge"
         btn.dataset.activate = instanceId
         btn.dataset.effect = effectId
-        btn.textContent = label
+        btn.textContent = kind === "tenshin" ? tr`転神：${cost}` : tr`神技：${cost}`
         btn.title = tr`このネクサスのコア${cost}個をボイドに置いて発揮する`
         if (missing > 0) {
             btn.disabled = true
