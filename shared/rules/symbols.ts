@@ -82,6 +82,14 @@ export function grantedColorsOf(inst: CardInstance): Color[] {
     return [...inst.timedColors, ...(inst.colorsAsContinuous ?? []), ...(inst.braveComposite?.grantedColors ?? [])]
 }
 
+// シンボルの色として数える付与色（grantedColorsOf に symbolColorsAsContinuous を合わせたもの）。
+// スピリット自身の色を見る instColors / instHasColor は grantedColorsOf だけを読み、こちらは読まない（F3435-27・P19-20・Q18137）
+export function grantedSymbolColorsOf(inst: CardInstance): Color[] {
+    const ov = effectiveColorOverride(inst)
+    if (ov !== undefined) return ov.slice(1)
+    return [...inst.timedColors, ...(inst.colorsAsContinuous ?? []), ...(inst.symbolColorsAsContinuous ?? []), ...(inst.braveComposite?.grantedColors ?? [])]
+}
+
 // シンボルを固定する効果（「シンボルを◯つにする」＝symbolFix・期間つきの symbolSet・召喚の軽減の間だけの置き換え）を
 // 受けた個体は固定値だけを持つ。追加・失う・ブレイヴのシンボルは効かない（公式のルール改定で「シンボル2つに固定する」へ
 // 表記変更。固定の後に1つ加えても2つのまま。2026-09-25 ユーザー確認。BRAVE.md §12 の3 もこの一般則の1例）。
@@ -206,7 +214,7 @@ export function ownFieldOnlySymbolColor(board: Board, pid: PlayerId, color: Colo
                 hasColor = true
             }
         }
-        for (const g of grantedColorsOf(inst)) {
+        for (const g of grantedSymbolColorsOf(inst)) {
             if (g !== color) return false
         }
     }
@@ -238,7 +246,7 @@ export function ownFieldSymbolsOnly(board: Board, pid: PlayerId, allowed: readon
                 hasAny = true
             }
         }
-        for (const g of grantedColorsOf(inst)) {
+        for (const g of grantedSymbolColorsOf(inst)) {
             if (!allowed.includes(g)) return false
         }
     }
@@ -329,7 +337,7 @@ export function ownCardsOnlyColor(
 // 元の色と付与色のどれとしても数える（flexibleSymbolUnits と同じ規則。2026-08-20 ユーザー確認）
 export function instanceSymbolUnits(inst: CardInstance): Color[][] {
     if (inst.colorless) return []
-    const granted = grantedColorsOf(inst)
+    const granted = grantedSymbolColorsOf(inst)
     const { units, fixed } = symbolUnitsOf(inst)
     const extra = fixed ? 0 : inst.timedExtraSymbols ?? 0
     const all = extra > 0 && units[0] !== undefined ? [...units, ...Array.from({ length: extra }, () => units[0]!)] : units
@@ -393,7 +401,7 @@ export function countSymbols(player: BoardPlayer, colors: SymbolMark[], forSummo
         // **そのシンボルを付与色のシンボルとしても数える**（2026-08-20 ユーザー確認）。
         // 元の色を失うわけではないので、緑1シンボルの個体が白としても扱われるなら
         // 「緑シンボル1つ」としても「白シンボル1つ」としても数える（置き換えではない）
-        const grantedColors = grantedColorsOf(inst)
+        const grantedColors = grantedSymbolColorsOf(inst)
         const ultimateAs = effectiveColorOverride(inst) !== undefined ? [] : (inst.ultimateSymbolAsContinuous ?? [])
         const alsoUltimate = effectiveColorOverride(inst) === undefined && inst.alsoUltimateSymbolContinuous === true
         const alsoGod = effectiveColorOverride(inst) === undefined && inst.alsoGodSymbolContinuous === true
@@ -425,7 +433,7 @@ export function countSymbols(player: BoardPlayer, colors: SymbolMark[], forSummo
 // 1個体が持つシンボルを1つずつ「満たせる色の集合」にして返す（symbolWhenSummoning の alsoColors 用。BS42-081）
 export function symbolUnitsForInstance(inst: CardInstance, forSummon: boolean | "change" = false, summonedCard?: CardData): SymbolMark[][] {
     if (inst.colorless) return []
-    const granted = grantedColorsOf(inst)
+    const granted = grantedSymbolColorsOf(inst)
     const ultimateAs = effectiveColorOverride(inst) !== undefined ? [] : (inst.ultimateSymbolAsContinuous ?? [])
     const alsoUltimate = effectiveColorOverride(inst) === undefined && inst.alsoUltimateSymbolContinuous === true
     const alsoGod = effectiveColorOverride(inst) === undefined && inst.alsoGodSymbolContinuous === true
@@ -488,7 +496,7 @@ function symbolColorUnitsOf(insts: readonly CardInstance[]): Color[][] {
         if (inst.colorless || inst.symbolsBorrowedAwayContinuous) continue
         const { units: rawUnits, fixed } = symbolUnitsOf(inst)
         if (rawUnits.length === 0) continue
-        const granted = grantedColorsOf(inst)
+        const granted = grantedSymbolColorsOf(inst)
         const ultimateAs = inst.ultimateSymbolAsContinuous ?? []
         const colorsOf = (u: SymbolMark[]): Color[] =>
             u.length === 1 && u[0] === "ultimate" ? [...new Set(ultimateAs)] : [...new Set([...onlyColors(u), ...granted])]
