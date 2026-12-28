@@ -1343,6 +1343,13 @@ export function canPayResolveShared(
                 }
                 return false
             }
+            if (action.to === "trash") {
+                return (
+                    self !== null &&
+                    battlers(board.players[owner]).some((s) => s.instanceId === self.instanceId) &&
+                    bounceDenial(board, owner, self, "trash", true, ctx?.effectSource) === null
+                )
+            }
             if (action.to !== "hand") {
                 if ((action.to === "deckBottom" || action.to === "deckTop") && action.target === "self") {
                     return (

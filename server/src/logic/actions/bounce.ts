@@ -32,7 +32,7 @@ import { returnEachKindToDeck } from "./returnEachKind"
 import { withOpponentEffectsNegated } from "./negateDuringResolve"
 import { tegamotoReturnToDeckBottomCandidates } from "../../../../shared/rules/targetCandidates"
 import { returnFromTegamotoOrField } from "./returnTegamotoOrField"
-import { returnSelfToTegamoto, returnToTegamotoHandler } from "./returnToTegamoto"
+import { returnSelfToTegamoto, returnSelfToTrash, returnToTegamotoHandler } from "./returnToTegamoto"
 
 type HandReturn = Extract<EffectAction, { type: "return"; to: "hand" }>
 
@@ -1899,7 +1899,9 @@ const handlers = {
                       ? action.target === "self"
                           ? returnSelfToTegamoto(ctx)
                           : returnToTegamotoHandler(ctx, action)
-                      : returnToDeckBottomHandler(ctx, action),
+                      : action.to === "trash"
+                        ? returnSelfToTrash(ctx)
+                        : returnToDeckBottomHandler(ctx, action),
         ),
     returnEach: returnEachHandler,
     returnToHandEachHeavyArmorColor: returnToHandEachHeavyArmorColorHandler,

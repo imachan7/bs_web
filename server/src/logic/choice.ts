@@ -1602,6 +1602,8 @@ export function runActionFrame(state: GameState, pid: PlayerId, frame: Extract<R
             frameSelf,
             frame.onceClaim !== undefined
                 ? { instanceId: frame.onceClaim.instanceId, effectId: frame.onceClaim.key ?? frame.onceClaim.effectId }
+                : frame.onceRevert !== undefined
+                  ? frame.onceRevert
                 : frame.grantId !== undefined && frame.selfInstanceId !== null
                   ? { instanceId: frame.selfInstanceId, effectId: frame.grantId }
                   : frame.groupOnce !== undefined

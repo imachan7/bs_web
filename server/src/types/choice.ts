@@ -884,6 +884,8 @@ export type ResumeFrame =
           requiresVanishWaitingOf?: string // 同時消滅の続き。解決する時点でこの消滅の出来事（vanishEvent）の消滅待機が1体でも残っていなければ空振りさせる（CONFIRMED_RULES 2026-11-26。BS30-013-1）。バッチの後に解決する遅らせた誘発（COST_PAYMENT hold。BS27-071 ジュデッカ）には付けない（遅らせる側が skipVanishGuard で明示する）
           // 名前スコープの「ターンに1回」（onceScope:"name"）や主体ごとの「ターンに1回」（oncePerTurnPerSubject）の効果。消化時に枠を取り、取れなければ何もしない
           onceClaim?: { instanceId: string; effectId: string; key?: string }
+          // 積む時点で消費済みにした「ターンに1回」を、発動確認で断ったときに戻す先。得た効果・貸し出された異魔神の効果はカードデータから引けないので onceClaim は使えない
+          onceRevert?: { instanceId: string; effectId: string }
           // effectGrant の付与エントリ id（付与の「ターンに1回」の記録のキー）。列の再開で発動確認を
           // 断ったとき、この id で記録を戻す。受け手のカードデータには付与エントリが無いので、
           // カードデータを引き直す onceClaim の形は使えない（BS29-X01。フレームに入れて運ぶ）
@@ -1028,7 +1030,7 @@ export type ResumeFrame =
     | {
           // 戻す待機のカードを移した後の通知（バーストとしてセットした）の続き。移動はすでに済んでいる
           kind: "bounceFlush"
-          moved: { pid: PlayerId; inst: CardInstance; to: "hand" | "deckTop" | "deckBottom" | "burst" | "tegamoto" | "excluded"; byOpponent?: true; suppressLeaveEffects?: true }[]
+          moved: { pid: PlayerId; inst: CardInstance; to: "hand" | "deckTop" | "deckBottom" | "burst" | "tegamoto" | "excluded" | "trash"; byOpponent?: true; suppressLeaveEffects?: true }[]
           index: number
       }
     | {

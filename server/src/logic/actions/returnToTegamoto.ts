@@ -11,7 +11,7 @@ import { detachBravesOnLeave, findSpiritAny, pickEnemyByBp, pickEnemyCandidates,
 import { matchesTarget, battlers } from "../../../../shared/rules"
 import { attemptOf, normalizeFilter, SELF_REQUIRED } from "./filter"
 import { recordMoved } from "../record"
-import { flushBouncesAfterOrder, returnSpiritToTegamoto } from "../bounce"
+import { flushBouncesAfterOrder, returnSpiritToTegamoto, returnSpiritToTrash } from "../bounce"
 import { leaveField } from "../leaveField"
 import { takeKourinOrigins } from "../keywords/kourin"
 import { ownSideBounceCandidates } from "./bounce"
@@ -42,6 +42,15 @@ export function returnSelfToTegamoto(ctx: ActionCtx): void {
         player.tegamoto.push(self.cardId)
         log(state, `${getCard(self.cardId).name}はオープンして手元に置かれた。`)
         recordMoved(state, [self.cardId])
+    }
+}
+
+// 発生源自身を自分のトラッシュに置く（F5054-16・SD53-005/006/007/X02。破壊でも消滅でもない離脱。コアはリザーブ、合体ブレイヴは残せる）
+export function returnSelfToTrash(ctx: ActionCtx): void {
+    const { state, owner, self, sourceName } = ctx
+    if (!self) return
+    if (battlers(state.players[owner]).some((s) => s.instanceId === self.instanceId)) {
+        if (returnSpiritToTrash(state, owner, self, sourceName)) recordMoved(state, [self.cardId])
     }
 }
 
