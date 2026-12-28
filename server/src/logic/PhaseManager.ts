@@ -1249,6 +1249,10 @@ function resetPerTurnPlayerState(state: GameState): void {
             delete inst.lifeDealtThisTurn
             delete inst.lifeDealtGuardedThisTurn
         }
+        for (const gw of state.players[pid].field.grandwalkers) {
+            delete gw.tenshin
+            delete gw.attackedThisTurn
+        }
     }
     for (const pid of ["p1", "p2"] as const) {
         const field = state.players[pid].field

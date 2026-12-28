@@ -1,5 +1,6 @@
 // GameState / PlayerState の状態生成・更新の土台
 import { nexusInstances } from "../../../shared/rules/grandwalker"
+import { findCombatant } from "../../../shared/rules/tenshin"
 import { takeFromTrash } from "./zones/trash"
 import { deckFaceUpEntries, onDeckRemoveAt, onDeckRemoveTop } from "./zones/deckFaceUp"
 import { recordEffectDraw } from "./effectDrawStreak"
@@ -842,10 +843,10 @@ function collectMidBattleDeferred(state: GameState, timing: "atBattleEnd" | "atB
     const attackerPid = state.turnPlayer
     const blockerPid = battle.blockerPid ?? opponentOf(attackerPid)
     const participants: { pid: PlayerId; inst: CardInstance | undefined; role: "attacker" | "blocker" }[] = [
-        { pid: attackerPid, inst: findBattler(state.players[attackerPid], battle.attackerInstanceId), role: "attacker" },
+        { pid: attackerPid, inst: findCombatant(state.players[attackerPid], battle.attackerInstanceId), role: "attacker" },
         ...[battle.blockerInstanceId, battle.coBlockerInstanceId]
             .filter((id): id is string => id !== null && id !== undefined)
-            .map((id) => ({ pid: blockerPid, inst: findBattler(state.players[blockerPid], id), role: "blocker" as const })),
+            .map((id) => ({ pid: blockerPid, inst: findCombatant(state.players[blockerPid], id), role: "blocker" as const })),
     ]
     for (const { pid, inst, role } of participants) {
         if (!inst) continue
@@ -958,6 +959,12 @@ export function clearBattle(state: GameState): void {
         (r) => r.until !== "battle" && r.until !== "beforeBlock" && r.until !== "firstAttackBattle" && !(r.until === "attack" && r.target.kind === "instance" && r.target.instanceId === attackerId),
     )
     revertAttackStepNexusAsSpirit(state, true)
+    // 「このバトルの間」の【転神】もここで印を消す（docs/design/SAGA_BRAVE.md §3）
+    for (const pid of ["p1", "p2"] as PlayerId[]) {
+        for (const gw of state.players[pid].field.grandwalkers) {
+            if (gw.tenshin?.until === "battle") delete gw.tenshin
+        }
+    }
     refreshLevelAsOverrides(state)
     // 「このバトルの間」の貸与（lendSelfThisBattle）はここで切れる。同じターンの2回目のバトルには持ち越さない
     for (const pid of ["p1", "p2"] as PlayerId[]) {

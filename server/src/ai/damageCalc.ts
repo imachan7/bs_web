@@ -1,5 +1,6 @@
 // 厳密な戦闘BP・二部マッチング最小保証打点・攻防タクティカル計画（GameView のみ参照）
 import { nexusInstances } from "../../../shared/rules/grandwalker"
+import { findCombatant } from "../../../shared/rules/tenshin"
 import type {
     AuraCondition,
     AuraCounter,
@@ -1032,7 +1033,7 @@ export function pickTacticalBlock(view: GameView, me: PlayerId, moves: AiMove[])
     const opp = otherPlayer(me)
     const mine = view.players[me]
     const theirs = view.players[opp]
-    const attacker = battlers(theirs).find((s) => s.instanceId === battle.attackerInstanceId)
+    const attacker = findCombatant(theirs, battle.attackerInstanceId)
     const takeLife = moves.find((m) => m.action.type === "takeLife")
     const blocks = moves.filter((m) => m.action.type === "block")
     if (blocks.length === 0) return takeLife ?? null
@@ -1042,7 +1043,7 @@ export function pickTacticalBlock(view: GameView, me: PlayerId, moves: AiMove[])
     const blockEntries = blocks
         .map((move) => {
             const id = (move.action as { instanceId: string }).instanceId
-            const inst = battlers(mine).find((s) => s.instanceId === id)
+            const inst = findCombatant(mine, id)
             return inst ? { move, inst, bp: combatBp(view, me, inst, "blocker") } : null
         })
         .filter((x): x is { move: AiMove; inst: CardInstance; bp: number } => x !== null)

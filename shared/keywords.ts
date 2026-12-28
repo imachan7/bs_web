@@ -270,6 +270,8 @@ export const KEYWORD_REGISTRY = {
     superHeavyArmor: { label: "超重装甲", grant: "engine", vfx: { caption: "指定色の全効果無効", color: "#F2F7FB", style: "shield" } },
     // BS47-094。挙動は fieldEvent（ownSpiritSummoned）の moveSoulCore reserve→life
     tenkuFuuin: { label: "天空封印", grant: "labelOnly", labeled: true, vfx: { caption: "リザーブのソウルコアをライフに置く", color: "#5EB870", style: "soul" } },
+    // BS48〜。挙動は pay（cost: grandwalkerCores）→ action:"tenshin"（docs/design/SAGA_BRAVE.md §3。Q1170〜Q1193）
+    tenshin: { label: "転神", grant: "labelOnly", labeled: true, vfx: { caption: "スピリットとしても扱う", color: "#E6A635", style: "awaken" } },
     // 転召の判定はカード静的エントリのみ
     tensho: { label: "転召", grant: "labelOnly", vfx: { caption: "魂の継承召喚", color: "#C78B36", style: "soul" } },
     // 挙動は action:"tosshin"（keywords/tosshin.ts）。最低コスト相手スピリットへの指定アタック＋ブロッカー破壊時の連鎖ブロック（Q5954〜Q5969）
