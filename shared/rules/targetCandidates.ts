@@ -21,7 +21,7 @@ import { pierces } from "./pierce"
 import { boardResistanceAgainst, combinePierce, effectSourceTypeMatches, hasNexusEffectImmunity, type EffectAttempt, type Resistance } from "./resistance"
 import { effectiveBp } from "./bp"
 import { cardNameContains, fieldCandidates, matchesTarget, type KindsFilter } from "./targetFilter"
-import { canBeTargeted, isTrashWaiting } from "./waiting"
+import { canBeTargeted, isTrashWaiting, isWaiting } from "./waiting"
 import { bounceDenial } from "./bounceGate"
 import { grantedZoneNames } from "./cardPick"
 import { cardSelfCantReturnOrSwap, cardSelfImmuneInZone } from "./cardSelfImmunity"
@@ -559,8 +559,8 @@ export function destroyNexusCandidateCountForPay(board: Board, owner: PlayerId, 
     return sides.reduce((sum, pid) => sum + board.players[pid].field.nexuses.filter(matchesIn(pid)).length, 0)
 }
 
-export function ownSideBounceCandidates(board: Board, owner: PlayerId, selfInstanceId: string | undefined, filter: ResolvedTargetFilter, to: "hand" | "deckTop", ctx?: PayJudgeContext): CardInstance[] {
-    return board.players[owner].field.spirits.filter((s) => canBeTargeted(board, s) && matchesTarget(board, owner, s, filter, selfInstanceId) && bounceDenial(board, owner, s, to, true, ctx?.effectSource) === null)
+export function ownSideBounceCandidates(board: Board, owner: PlayerId, selfInstanceId: string | undefined, filter: ResolvedTargetFilter, to: "hand" | "deckTop" | "tegamoto", ctx?: PayJudgeContext): CardInstance[] {
+    return board.players[owner].field.spirits.filter((s) => canBeTargeted(board, s) && (to !== "tegamoto" || !isWaiting(s)) && matchesTarget(board, owner, s, filter, selfInstanceId) && bounceDenial(board, owner, s, to, true, ctx?.effectSource) === null)
 }
 
 export function returnToHandCandidateCountForPay(

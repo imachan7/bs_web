@@ -14,6 +14,7 @@ import { combinedGateOk, continuousNegatedFor, effectActiveOnBoard, entryActive,
 import { boardResistanceAgainst, continuousEffectReaches } from "../../../../shared/rules/resistance"
 import { applyColorOverrides } from "./colorOverride"
 import { applyProfileAsGrant } from "./profileAs"
+import { applyLiveTimedSymbolAdds, applyTimedSymbolSets } from "./timedSymbols"
 import { levelCostModCostIn } from "../../../../shared/rules/summonLevelCost"
 import { keywordGrantTargetMatches } from "../../../../shared/rules/keywordState"
 import { matchesPick } from "../actions/revealAction"
@@ -1443,7 +1444,22 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                             actorPid: pid,
                             sourceType: getCard(source.cardId).type,
                             sourceInstanceId: source.instanceId,
+                            ...(effect.pierce !== undefined ? { pierce: effect.pierce } : {}),
                         }) !== null
+                    ) {
+                        return false
+                    }
+                    if (
+                        getCard(subject.cardId).type !== "nexus" &&
+                        subjectPid !== pid &&
+                        !continuousEffectReaches(state, subjectPid, subject, {
+                            pid,
+                            type: getCard(source.cardId).type,
+                            colors: instColors(source),
+                            instanceId: source.instanceId,
+                            cardId: source.cardId,
+                            ...(effect.pierce !== undefined ? { pierce: effect.pierce } : {}),
+                        })
                     ) {
                         return false
                     }
@@ -1550,9 +1566,12 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                         applyLevelAs(spirit, pid)
                     }
                 } else if (effect.target === "opponentSpiritsAll") {
-                    // 発生源の持ち主の相手のスピリットすべて（BS03フォーカード／BS04ジャッジメントライツ）
-                    for (const spirit of state.players[opponentOf(pid)].field.spirits) {
-                        applyLevelAs(spirit, opponentOf(pid))
+                    // 発生源の持ち主の相手のスピリットすべて（BS03フォーカード／BS04ジャッジメントライツ）。kinds 指定時はアルティメットも対象（BS49-052）
+                    const oppPid = opponentOf(pid)
+                    const kindList = effect.kinds ?? ["spirit"]
+                    const subjects = [...(kindList.includes("spirit") ? state.players[oppPid].field.spirits : []), ...(kindList.includes("ultimate") ? state.players[oppPid].field.ultimates : [])]
+                    for (const spirit of subjects) {
+                        applyLevelAs(spirit, oppPid)
                     }
                 } else if (effect.target === "opponentBlockersOfOwnKeyword") {
                     // SD02-005 天使ヘルヴィムLv2-3：**このキーワードを持つ自分のスピリット**を
@@ -1844,44 +1863,6 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
 // 期間つき symbolSet（1体指定・全体ルール）を記録順に適用する（BS32-069-2）。
 // 継続効果（symbolAddGrant / symbolFix / braveStatsAs）と合体ブレイヴを反映した後に評価することで、
 // 「この効果が無いときのシンボル数」に継続効果の増減も含めつつ、後から掛けた symbolSet が勝つ規則を保つ
-function applyTimedSymbolSets(state: GameState): void {
-    const entries: { pid: PlayerId; inst: CardInstance; isBattler: boolean }[] = []
-    for (const pid of ["p1", "p2"] as PlayerId[]) {
-        const field = state.players[pid].field
-        for (const inst of battlers(state.players[pid])) entries.push({ pid, inst, isBattler: true })
-        for (const inst of [...nexusInstances(state.players[pid]), ...field.combinedBraves]) entries.push({ pid, inst, isBattler: false })
-    }
-    for (const r of state.timedEffects) {
-        const sets = r.content.filter((c): c is Extract<TimedContent, { type: "symbolSet" }> => c.type === "symbolSet")
-        if (sets.length === 0) continue
-        if (!whileEntryHolds(state, r)) continue
-        if (r.whileCondition !== undefined && !checkAuraCondition(state, r.ownerPid, r.whileCondition)) continue
-        const t = r.target
-        for (const { pid, inst, isBattler } of entries) {
-            const matched =
-                t.kind === "instance"
-                    ? t.instanceId === inst.instanceId
-                    : t.kind === "braveHost"
-                      ? bravesOf(state.players[pid], inst).some((b) => b.instanceId === t.braveInstanceId)
-                      : t.kind === "rule" &&
-                        isBattler &&
-                        (t.pid === undefined || t.pid === pid) &&
-                        matchesTarget(state, pid, inst, t.filter, t.selfInstanceId) &&
-                        continuousEffectReaches(state, pid, inst, { pid: r.ownerPid, type: r.sourceType, colors: r.sourceColors, ...(r.sourceInstanceId !== undefined ? { instanceId: r.sourceInstanceId } : {}), ...(r.sourceCardId !== undefined ? { cardId: r.sourceCardId } : {}) })
-            if (!matched) continue
-            for (const c of sets) {
-                if (c.scope === "ultimate") {
-                    // 究極シンボルだけ固定し他の色は残す（SJ16-13）。全体固定より後に掛かれば究極分だけ上書きする
-                    inst.timedUltimateSymbolCount = c.count
-                } else {
-                    inst.timedSymbolsOverride = c.count === 0 ? [] : new Array<Color>(c.count).fill(c.color ?? onlyColors(getCard(inst.cardId).symbol)[0]!)
-                    delete inst.timedUltimateSymbolCount
-                }
-            }
-        }
-    }
-}
-
 // 継続的な「BPを◯として扱う」（bpAs）と「他スピリットと同じBP扱い」（bpEqualizeFamily）。
 // applyTimedSymbolSets の後に実行し、シンボル0化後のシンボル数で condition を判定する（BS32-XX02-3）
 function applyBpAsOverrides(state: GameState): void {
@@ -1971,25 +1952,6 @@ function applyBpAsOverrides(state: GameState): void {
                     if (effect.fixed) spirit.bpFixedContinuous = sourceBp
                     else spirit.bpEqualizeContinuous = sourceBp
                 }
-            }
-        }
-    }
-}
-
-// 盤面が変わるたびに数え直す期間つき symbolAdd（liveCounter。F30-13・BSC30-X01 Q12149・Q12150）。
-// 相手の BP を見るカウンタもあるため applyBpAsOverrides の後に実行する
-function applyLiveTimedSymbolAdds(state: GameState): void {
-    const all: CardInstance[] = []
-    for (const pid of ["p1", "p2"] as PlayerId[]) {
-        const field = state.players[pid].field
-        all.push(...battlers(state.players[pid]), ...nexusInstances(state.players[pid]), ...field.combinedBraves)
-    }
-    for (const inst of all) {
-        for (const r of timedRecordsOn(state, inst)) {
-            for (const c of r.content) {
-                if (c.type !== "symbolAdd" || c.liveCounter === undefined) continue
-                const n = countEffectCounter(state, r.ownerPid, inst, c.liveCounter, r.sourceType)
-                if (n > 0) (inst.timedSymbolsAdded ??= []).push(...new Array<SymbolMark>(n).fill(c.color))
             }
         }
     }

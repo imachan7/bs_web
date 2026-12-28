@@ -1,0 +1,116 @@
+[
+  {
+    "cardId": "BS49-009",
+    "name": "聖仙龍マ・リーチ -人態-",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "god"
+    ],
+    "family": [
+      "天渡",
+      "古竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3\nこのスピリットは、相手の効果でフィールドを離れるとき、系統：「創造」を持つ自分のスピリット1体を手元に置くことで、同じ状態でフィールドに残る。\nLv2･Lv3\nこのスピリットと系統：「創造」を持つ自分のスピリットすべてに“『このスピリットのアタック時』このスピリットをBP+10000する。\nさらに、ブロックされたバトルの終了時、相手のライフのコア1個を相手のリザーブに置く”を与える。\nこの効果は重複しない。",
+    "effects": [
+      {
+        "id": "BS49-009-e1",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "scope": "self",
+        "optional": true,
+        "when": {
+          "byOpponentEffect": true
+        },
+        "alsoOnReturn": "leave",
+        "cost": {
+          "action": {
+            "type": "return",
+            "to": "tegamoto",
+            "side": "own",
+            "count": 1,
+            "filter": {
+              "family": "創造"
+            }
+          }
+        },
+        "revived": {
+          "keepState": true
+        }
+      },
+      {
+        "id": "BS49-009-e2",
+        "kind": "effectGrant",
+        "levels": [
+          2,
+          3
+        ],
+        "target": "ownAll",
+        "includeSelf": true,
+        "uniqueByName": true,
+        "familyFilter": "創造",
+        "granted": {
+          "trigger": "onAttack",
+          "action": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "timedEffect",
+                "duration": "battle",
+                "target": "self",
+                "content": [
+                  {
+                    "type": "bp",
+                    "amount": 10000
+                  }
+                ]
+              },
+              {
+                "type": "atBattleEnd",
+                "onlyIfBlocked": true,
+                "action": {
+                  "type": "lifeCrush",
+                  "count": 1,
+                  "dest": "reserve"
+                }
+              }
+            ]
+          }
+        }
+      }
+    ]
+  }
+]

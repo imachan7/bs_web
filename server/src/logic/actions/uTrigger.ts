@@ -3,7 +3,7 @@ import type { ActionHandler, ActionRegistry } from "./types"
 import { getCard, log } from "../GameState"
 import { resolveUTrigger, resolveBorrowUTrigger } from "../uTrigger"
 import { uTriggerCounterHandlers, useTriggerCounter } from "../uTriggerCounter"
-import { removePendingHostUTrigger } from "./pay"
+import { removePendingHostUTrigger } from "./pendingHostUTrigger"
 
 const uTriggerHandler: ActionHandler<"uTrigger"> = (ctx, action) => resolveUTrigger(ctx, action)
 
