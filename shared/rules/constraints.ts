@@ -11,7 +11,7 @@ import type { Board } from "../board"
 import { card } from "../cardDb"
 import { attackStepUnavailable } from "./attackStepGate"
 import { isEndStepLocked } from "./endStepLock"
-import { checkAuraCondition, countSpiritsWeighted, effectiveBp } from "./bp"
+import { checkAuraCondition, countAuraCounter, countSpiritsWeighted, effectiveBp } from "./bp"
 import { hostsForWhileCombined } from "./imajin"
 import { braveKindRules } from "./braveKind"
 import { hasFamilyOtherThan, matchesFamilyFilter, spiritHasFamily, spiritHasKeyword } from "./keywordState"
@@ -658,6 +658,31 @@ export function refreshTrashCoreReturnBlocked(board: Board, pid: PlayerId): bool
         }
     }
     return false
+}
+
+// F3435-18（BSC35-027）：リフレッシュステップの手順でトラッシュのコアをリザーブに戻せない個数の合計。
+// 発生源ごとに maxPerSource を上限として数え、複数あれば合計する（Q12386）。効果による戻しは止めない（Q12385）
+export function refreshTrashCoreReturnMinusFor(board: Board, pid: PlayerId): number {
+    let total = 0
+    for (const sourcePid of ["p1", "p2"] as PlayerId[]) {
+        for (const source of effectSources(board, sourcePid)) {
+            const level = currentLevel(source).level
+            for (const effect of card(source.cardId).effects) {
+                if (effect.kind !== "globalConstraint" || effect.constraint.type !== "refreshTrashCoreReturnMinus") continue
+                if (!entryActive(board, sourcePid, source, effect, level)) continue
+                if (effect.constraint.side !== "both" && sourcePid === pid) continue
+                if (effect.phase !== undefined && effect.phase !== board.phase) continue
+                if (effect.turn === "own" && board.turnPlayer !== sourcePid) continue
+                if (effect.turn === "opponent" && board.turnPlayer === sourcePid) continue
+                if (effect.condition !== undefined && !checkAuraCondition(board, sourcePid, effect.condition, source, card(source.cardId).type)) continue
+                noteCoverage(effect, "globalConstraint")
+                // Q12382：「スピリット1体につき」の効果では2体数え（spiritCountWeight）を使わないため countingSourceType を渡さない
+                const raw = countAuraCounter(board, sourcePid, effect.constraint.counter, source)
+                total += Math.max(0, Math.min(effect.constraint.maxPerSource, raw))
+            }
+        }
+    }
+    return total
 }
 
 // フィールド全体制約 costCantAct（両陣営）：コストがmaxCost以下（またはcostsに完全一致）のスピリットは

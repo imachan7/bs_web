@@ -5,6 +5,7 @@ import type { CardPick } from "./cardPick";
 import type { CantRefreshDef } from "./cantRefresh";
 import type { LifeGuardDef } from "./lifeGuard";
 import type { CoresProtectedRule } from "./coresProtected";
+import type { AuraCounter } from "./auraCounter";
 import { Phase, Color, CardType, FamilyFilter, TriggerEvent, Keyword, BurstEvent, ResolvedTargetFilter, ImmuneSource } from "../type";
 
 export type HandGainFrom = "deck" | "trash" | "revealed" | "field" | "tegamoto" | "fieldMagic" | "other"
@@ -50,6 +51,7 @@ export type GlobalConstraintDef =
     | CantRefreshDef
     | { type: "refreshOnlyOneUncombined" } // 両陣営とも、リフレッシュステップで合体していないスピリットは1体しか回復できない（どれかはそのステップのプレイヤーが選ぶ）
     | { type: "noRefreshTrashCoreReturn"; side?: "opponent" | "both" } // リフレッシュステップの手順でトラッシュのコアをリザーブに戻せない（F61・BSC24-X05-1。既定 side:"opponent"＝発生源の持ち主の相手だけ。同ステップ中の効果による戻しは止めない）
+    | { type: "refreshTrashCoreReturnMinus"; side: "opponent" | "both"; counter: AuraCounter; maxPerSource: number } // リフレッシュステップの手順でトラッシュのコアをリザーブに戻せる個数を、counter の値（1つの発生源につき最大 maxPerSource 個）だけ減らす。発生源が複数なら合計（F3435-18・BSC35-027。Q12385・Q12386）。効果による戻しは止めない
     | { type: "opponentBraveConditionMinCost"; minCost: number } // 発生源の持ち主から見た相手のブレイヴ/ブレイヴカードの合体条件に「コストminCost以上」を足す（元の条件と両方。判定は shared/rules/constraints.ts の braveExtraMinCostFor。満たさなくなった合体は logic/braveConditionGate.ts が分離。BS21-X06）
     | { type: "opponentCantSpiritStateBrave" } // 発生源の持ち主から見た相手は、ブレイヴをスピリット状態にできない（片側のみ）。止めるのは3経路：メインステップの任意分離／場を離れるときの「残す」／ブレイヴ単体（合体先なし）の召喚
     | { type: "ownLifeDamageToTrashByKeyword"; keyword: Keyword } // 発生源の持ち主の、指定キーワードを持つスピリットのアタックで減る相手のライフのコアは、リザーブでなく相手のトラッシュに置かれる（battleResolve のライフ受けが見る）
@@ -84,6 +86,7 @@ export type GlobalConstraintDef =
       // millCapPerTurnRemaining が perTurn とあわせて両陣営の effectSources を走査する
     | ({ type: "coresProtected"; side?: "own" | "opponent" | "both"; filter?: ResolvedTargetFilter; battle?: "participants" } & CoresProtectedRule & { onlyOpponentOfSource?: never; armorChecked?: never }) // side＝発生源から見てどちらのスピリットのコアか（既定 both）。battle:"participants"＝バトル中の両者だけ。判定は coreGate の coreProtectedBy
     | ({ type: "coresProtected"; side: "both"; filter: ResolvedTargetFilter; battle?: never } & Omit<CoresProtectedRule, "by" | "exceptOwnerEffects" | "leaveAtLeast" | "exceptSoulCore"> & { onlyOpponentOfSource: true; armorChecked: true; exceptSoulCore: true; by?: never; exceptOwnerEffects?: never; leaveAtLeast?: never }) // 「相手は、疲労状態のスピリットすべての[ソウルコア]以外のコアを取り除けない」（BSC32-003。Q12218〜Q12223）。取り除く側が発生源の持ち主の相手のときだけ止め（メイン移動・コスト支払い・[ソウルコア]入替も）、対象がこの効果を受けない（【重装甲：緑】等）なら止めない。onlyOpponentOfSource と armorChecked は片方だけ書けない（判別共用体＋validate-cards）
+    | ({ type: "coresProtected"; side: "both"; includeNexuses: true; armorChecked: true; exceptSoulCore: true; battle?: never; filter?: never; onlyOpponentOfSource?: never; by?: never; exceptOwnerEffects?: never; leaveAtLeast?: never } & Omit<CoresProtectedRule, "by" | "exceptOwnerEffects" | "leaveAtLeast" | "exceptSoulCore">) // 「お互い、スピリット/アルティメット/ネクサスすべての[ソウルコア]以外のコアを取り除けない」（F3435-17・BSC35-020。Q12373〜Q12376）。通常ネクサスを含む（創界神ネクサスは対象外）。対象がこの効果を受けない（【重装甲：黄】等）なら止めない
     | { type: "opponentSpiritExhaustBecomesHeavy" } // 「自分の効果で疲労する相手のスピリットすべてを、重疲労させる」（BSC32-003。Q12224〜Q12228）。疲労の入口 exhaustSpirit で置き換え、重疲労化は発生源の効果として装甲判定する（shared/rules/exhaustGate の heavyExhaustConversionSource）。既疲労・疲労状態で残す/召喚・ブロック宣言は入口を通らない／原因が違うので置換しない
     | { type: "battlingEffectImmune" } // 現在バトルをしている両陣営のスピリットは、お互いのスピリット/マジックの効果を受けない（ネクサスの効果は通る。EffectModules.isEffectBlocked が参照）
     | { type: "coresToOpponentReserveGoToTrash"; source?: "self" | { side: "own"; type: "spirit"; family: string } } // 発生源の持ち主から見た相手のリザーブへ、スピリット/ブレイヴ/マジックの効果で置かれるコアはその相手のトラッシュへ振り替えられる（source 省略時は両陣営の発生源が効く＝主語なし。source 指定時はその陣営・種別・系統の効果のみ＝BS42-018-1）。ネクサスの効果・ルール処理は対象外。removeCores〈removal.ts〉の共通フックで判定
