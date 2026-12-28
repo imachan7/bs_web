@@ -61,6 +61,10 @@ export type KourinOntoGrant =
           minCores: number
           conditionIgnoreWhen: TargetFilter | null
       }
+    // 重ねるカード側の許可：このカードは、自分のリザーブのコア1個以上を自分のフィールドのマジックカード1枚に置くことで、
+    // そのカードに《煌臨》できる（F3435-11。BSC34-X05・Q12348・Q12349）。
+    // 煌臨条件（色・コスト等）・[ソウルコア]の支払い・手札からのみ（mode.from === "hand"）は残る
+    | { onto: "fieldMagic"; requireReserveCore: true }
     // 重ねるカードの制限：このスピリットには、filter に合うカードしか重ねられない
     // （CB02-058「「エテモン」を含むカードしか」。条件を無視する効果でも無視できない。Q13001）
     | { onto: "restrictCard"; filter: TargetFilter }

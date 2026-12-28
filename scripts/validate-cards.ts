@@ -844,11 +844,14 @@ function checkFilterAxes(
             const phaseTurn = grant?.["phaseTurn"] as Record<string, unknown> | string | undefined
             const bad =
                 !grant ||
-                !["nexus", "self", "restrictCard", "ignoreCondition"].includes(String(grant["onto"])) ||
-                // ignoreCondition（F6）は cardFilter 必須（制限なしも {}）で filter は書かない。他は filter 必須
+                !["nexus", "self", "restrictCard", "ignoreCondition", "fieldMagic"].includes(String(grant["onto"])) ||
+                // ignoreCondition（F6）は cardFilter 必須（制限なしも {}）で filter は書かない。
+                // fieldMagic（F3435-11）は requireReserveCore: true 必須で filter/cardFilter は書かない。他は filter 必須
                 (grant["onto"] === "ignoreCondition"
                     ? grant["filter"] !== undefined || typeof grant["cardFilter"] !== "object" || grant["cardFilter"] === null
-                    : typeof grant["filter"] !== "object" || grant["filter"] === null || grant["cardFilter"] !== undefined) ||
+                    : grant["onto"] === "fieldMagic"
+                      ? grant["requireReserveCore"] !== true || grant["filter"] !== undefined || grant["cardFilter"] !== undefined
+                      : typeof grant["filter"] !== "object" || grant["filter"] === null || grant["cardFilter"] !== undefined) ||
                 // onto:"self" は phaseTurn / minCores / conditionIgnoreWhen 全部必須
                 // （制限なしも "any" / 0 / null。他の onto には書かない。#2007 u08）
                 (grant["onto"] === "self"

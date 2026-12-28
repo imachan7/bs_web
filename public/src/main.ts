@@ -1300,6 +1300,16 @@ async function init(): Promise<void> {
         if (!el) return
         const instanceId = String(el.dataset.instanceId)
         if (tryResolveChoice(instanceId)) return
+        // 《煌臨》の対象選択中：候補のネクサス・場のマジックをクリックすると煌臨する（F3435-11）
+        if (ui.kourinSelect !== null) {
+            if (ui.kourinSelect.candidateIds.includes(instanceId)) {
+                const kourinFrom = ui.kourinSelect.fromTrash ? { fromTrash: true as const } : ui.kourinSelect.fromTegamoto ? { fromTegamoto: true as const } : {}
+                send({ type: "kourin", handIndex: ui.kourinSelect.handIndex, targetInstanceId: instanceId, ...kourinFrom })
+            }
+            ui.kourinSelect = null
+            rerender()
+            return
+        }
         // コアを動かせない創界神ネクサス。スマホのメインステップでは下の欄（cardDock）が先に受け取り、同じ文をそこに出す
         if (el.dataset.coreNote !== undefined) return showToast(el.dataset.coreNote)
         if (ui.paying !== null) {
