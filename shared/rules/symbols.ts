@@ -562,3 +562,8 @@ export function countTrashSymbols(player: BoardPlayer, colors: SymbolMark[], car
 export function handSizeOf(player: BoardPlayer): number {
     return player.handCount ?? player.hand?.length ?? 0
 }
+
+// 手札と手元のカードの合計枚数（EffectCounter・AuraCounter 共用。F49-17）
+export function handPlusTegamotoSizeOf(player: BoardPlayer): number {
+    return handSizeOf(player) + player.tegamoto.length
+}

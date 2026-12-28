@@ -9,7 +9,8 @@ import { imajinPartnerHost, battlers, fieldCandidates, isMagicCard } from "../..
 import { currentLevel, findInstanceAnywhere, getCard, opponentOf, findBattler } from "./GameState"
 import { matchesPick } from "./actions/revealAction"
 import { countZoneCards } from "./zoneCardCount"
-import { countAuraCounter, countNexusesWeighted, countSpiritsWeighted, countSymbols, effectActiveAtLevel, effectiveBp, instanceSymbolCount, instBaseCost, instColors, instHasColor, cardNameContains, matchesTarget, instMatchesCostFilter, spiritHasFamily, spiritHasKeywordOrLabel, instIsCombined, opponentFieldColorCount, fieldColorCount, ownSymbolColorCount, ownSpiritSymbolColorCount, ownDistinctTeamSpiritCount } from "../../../shared/rules"
+import { countSymbols, handPlusTegamotoSizeOf } from "../../../shared/rules/symbols"
+import { countAuraCounter, countNexusesWeighted, countSpiritsWeighted, effectActiveAtLevel, effectiveBp, instanceSymbolCount, instBaseCost, instColors, instHasColor, cardNameContains, matchesTarget, instMatchesCostFilter, spiritHasFamily, spiritHasKeywordOrLabel, instIsCombined, opponentFieldColorCount, fieldColorCount, ownSymbolColorCount, ownSpiritSymbolColorCount, ownDistinctTeamSpiritCount } from "../../../shared/rules"
 import { lastCoresCount, lastDestroyedCountOf, lastDestroyedLevelOf, lastDestroyedSymbolsOf, lastGrandwalkerCoresOf, lastPlacedCoresOf, lastSummonedOf, lastDrawnCount, lastEmptiedSpiritsOf, lastVanishedOf, lastLeftCostOf, lastMovedCount, lastMovedOf, lastNexusCostOf, lastTargetsOf } from "./record"
 import { countExhaustedEnemies, findSpiritAny } from "./EffectModules"
 
@@ -34,8 +35,8 @@ export function countEffectCounter(
     }
     if (counter === "exhaustedEnemies") return countExhaustedEnemies(state, owner, opp, sourceType)
     if (counter === "opponentHand") return state.players[opp].hand.length
-    if (counter === "ownHandPlusTegamoto") return state.players[owner].hand.length + state.players[owner].tegamoto.length
-    if (counter === "opponentHandPlusTegamoto") return state.players[opp].hand.length + state.players[opp].tegamoto.length
+    if (counter === "ownHandPlusTegamoto") return handPlusTegamotoSizeOf(state.players[owner])
+    if (counter === "opponentHandPlusTegamoto") return handPlusTegamotoSizeOf(state.players[opp])
     if (counter === "opponentTegamoto") return state.players[opp].tegamoto.length
     if (counter === "ownHand") return state.players[owner].hand.length
     if (counter === "ownDeck") return state.players[owner].deck.length

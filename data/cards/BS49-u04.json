@@ -1,0 +1,855 @@
+[
+  {
+    "cardId": "BS49-017",
+    "name": "ウェルシ・コブラ",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 3,
+    "reduction": [
+      "purple",
+      "god"
+    ],
+    "family": [
+      "妖蛇"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『相手のアタックステップ』\n相手のスピリット/アルティメットが効果で回復したとき、このターンの間、自分のライフは1しか減らない。\nLv2\nこのスピリットは相手の効果で、破壊されず、フィールドから手札/デッキに戻らない。",
+    "effects": [
+      {
+        "id": "BS49-017-e1",
+        "kind": "fieldEvent",
+        "event": "anySpiritRefreshed",
+        "selfMode": "source",
+        "levels": [
+          1,
+          2
+        ],
+        "phase": "attack",
+        "turn": "opponent",
+        "subjectSide": "opponent",
+        "subjectFilter": {
+          "kinds": [
+            "spirit",
+            "ultimate"
+          ]
+        },
+        "byEffectOnly": true,
+        "action": {
+          "type": "timedEffect",
+          "duration": "turn",
+          "side": "own",
+          "content": [
+            {
+              "type": "playerRule",
+              "rule": {
+                "type": "lifeGuard",
+                "max": 1,
+                "total": true
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS49-017-e2a",
+        "kind": "immunityGrant",
+        "levels": [
+          2
+        ],
+        "target": "self",
+        "against": "destroy",
+        "by": "opponent"
+      },
+      {
+        "id": "BS49-017-e2b",
+        "kind": "immunityGrant",
+        "levels": [
+          2
+        ],
+        "target": "self",
+        "against": "bounce",
+        "toDeck": true
+      }
+    ]
+  },
+  {
+    "cardId": "BS49-041",
+    "name": "障壁のクリシュナーガ・サッタル",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 3,
+    "reduction": [
+      "white",
+      "god"
+    ],
+    "family": [
+      "天渡",
+      "甲竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2\nこのスピリットは、相手の効果でフィールドを離れるとき、疲労状態でフィールドに残る。\nLv1･Lv2『お互いのアタックステップ』\nこのターンにアタックしたスピリット/アルティメットが効果で回復したとき、このターンの間、お互いのライフは1しか減らない。\nLv2\n自分の手札/手元にあるカードの合計枚数が相手と同じか少ない間、自分の手札は相手の効果を受けない。",
+    "effects": [
+      {
+        "id": "BS49-041-e1",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          1,
+          2
+        ],
+        "scope": "self",
+        "when": {
+          "byOpponentEffect": true
+        },
+        "alsoOnReturn": "leave",
+        "revived": {
+          "rested": true
+        }
+      },
+      {
+        "id": "BS49-041-e2",
+        "kind": "fieldEvent",
+        "event": "anySpiritRefreshed",
+        "selfMode": "source",
+        "levels": [
+          1,
+          2
+        ],
+        "phase": "attack",
+        "subjectFilter": {
+          "kinds": [
+            "spirit",
+            "ultimate"
+          ],
+          "attackedThisTurn": true
+        },
+        "byEffectOnly": true,
+        "action": {
+          "type": "timedEffect",
+          "duration": "turn",
+          "side": "both",
+          "content": [
+            {
+              "type": "playerRule",
+              "rule": {
+                "type": "lifeGuard",
+                "max": 1,
+                "total": true
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS49-041-e3",
+        "kind": "globalConstraint",
+        "levels": [
+          2
+        ],
+        "condition": {
+          "count": {
+            "minus": [
+              "ownHandPlusTegamoto",
+              "opponentHandPlusTegamoto"
+            ]
+          },
+          "atMost": 0
+        },
+        "constraint": {
+          "type": "handImmuneForPid",
+          "includeNexus": true
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS49-044",
+    "name": "クリシュナーガ・ビース",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 4,
+    "reduction": [
+      "white",
+      "white",
+      "god"
+    ],
+    "family": [
+      "甲竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットのアタック時』\n相手のスピリット/アルティメット1体を手札に戻す。\nその後、自分の手札/手元にあるカードの合計枚数が相手と同じか少ないとき、ボイドからコア1個をこのスピリットに置く。\nLv2『相手のアタックステップ』\n自分のスピリット/アルティメットすべてが系統：「甲竜」を持つとき、自分のライフは相手の効果では減らない。",
+    "effects": [
+      {
+        "id": "BS49-044-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "return",
+              "to": "hand",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": {
+                  "minus": [
+                    "ownHandPlusTegamoto",
+                    "opponentHandPlusTegamoto"
+                  ]
+                },
+                "atMost": 0
+              },
+              "then": {
+                "type": "placeCores",
+                "from": "void",
+                "to": "spirit",
+                "target": "self",
+                "count": 1
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS49-044-e2",
+        "kind": "globalConstraint",
+        "levels": [
+          2
+        ],
+        "phase": "attack",
+        "turn": "opponent",
+        "condition": {
+          "ownAllBattlersHaveFamily": "甲竜"
+        },
+        "constraint": {
+          "type": "lifeGuard",
+          "side": "own",
+          "from": "effect",
+          "byOpponentOnly": true,
+          "max": 0
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS49-047",
+    "name": "クリシュナーガ・アルティース",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 6,
+    "reduction": [
+      "white",
+      "white",
+      "white",
+      "god"
+    ],
+    "family": [
+      "天渡",
+      "甲竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 13000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "自分のトラッシュに系統：「甲竜」を持つスピリットカードがある間、セットしているこのカードは相手の効果を受けない。\n【バースト：自分のライフ減少後】\n相手のスピリット/アルティメット3体を手札に戻す。\nまたは、相手のスピリット/アルティメット1体をデッキの下に戻す。\nこの効果発揮後、このカードをコストを支払わずに召喚する。\nLv2･Lv3\n自分の手札/手元にあるカードの合計枚数が相手と同じか少ない間、このスピリットは相手の効果を受けない。",
+    "effects": [
+      {
+        "id": "BS49-047-e1",
+        "kind": "burstSetImmunity",
+        "from": "opponent",
+        "condition": {
+          "cardType": "spirit",
+          "family": "甲竜"
+        }
+      },
+      {
+        "id": "BS49-047-e2",
+        "kind": "burst",
+        "event": "ownLifeDamaged",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "chooseActionMode",
+              "modes": [
+                {
+                  "label": "相手のスピリット/アルティメット3体を手札に戻す",
+                  "actions": [
+                    {
+                      "type": "return",
+                      "to": "hand",
+                      "count": 3,
+                      "filter": {
+                        "kinds": [
+                          "spirit",
+                          "ultimate"
+                        ]
+                      }
+                    }
+                  ]
+                },
+                {
+                  "label": "相手のスピリット/アルティメット1体をデッキの下に戻す",
+                  "actions": [
+                    {
+                      "type": "return",
+                      "to": "deckBottom",
+                      "count": 1,
+                      "filter": {
+                        "kinds": [
+                          "spirit",
+                          "ultimate"
+                        ]
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "summon",
+              "from": "burst"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS49-047-e3",
+        "kind": "constraint",
+        "levels": [
+          2,
+          3
+        ],
+        "condition": {
+          "count": {
+            "minus": [
+              "ownHandPlusTegamoto",
+              "opponentHandPlusTegamoto"
+            ]
+          },
+          "atMost": 0
+        },
+        "constraint": {
+          "type": "immuneToEffects",
+          "from": "opponent"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS49-052",
+    "name": "障壁の神華の妖精コリウス",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow",
+      "god"
+    ],
+    "family": [
+      "天渡",
+      "楽族"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2\nこのスピリットは、相手の効果でフィールドを離れるとき、疲労状態でフィールドに残る。\nLv1･Lv2『お互いのアタックステップ』\nこのターンにアタックしたスピリット/アルティメットが効果で回復したとき、このターンの間、お互いのライフは1しか減らない。\nLv2『お互いのアタックステップ』\n相手の白のアルティメットすべてをLv3として扱う。\nこの効果は【重装甲】/【超装甲】以外では防げない。",
+    "effects": [
+      {
+        "id": "BS49-052-e1",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          1,
+          2
+        ],
+        "scope": "self",
+        "when": {
+          "byOpponentEffect": true
+        },
+        "alsoOnReturn": "leave",
+        "revived": {
+          "rested": true
+        }
+      },
+      {
+        "id": "BS49-052-e2",
+        "kind": "fieldEvent",
+        "event": "anySpiritRefreshed",
+        "selfMode": "source",
+        "levels": [
+          1,
+          2
+        ],
+        "phase": "attack",
+        "subjectFilter": {
+          "kinds": [
+            "spirit",
+            "ultimate"
+          ],
+          "attackedThisTurn": true
+        },
+        "byEffectOnly": true,
+        "action": {
+          "type": "timedEffect",
+          "duration": "turn",
+          "side": "both",
+          "content": [
+            {
+              "type": "playerRule",
+              "rule": {
+                "type": "lifeGuard",
+                "max": 1,
+                "total": true
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS49-052-e3",
+        "kind": "levelAs",
+        "levels": [
+          2
+        ],
+        "phase": "attack",
+        "target": "opponentSpiritsAll",
+        "kinds": [
+          "ultimate"
+        ],
+        "subjectFilter": {
+          "kinds": [
+            "ultimate"
+          ],
+          "color": "white"
+        },
+        "treatAs": 3,
+        "pierce": {
+          "stoppedOnlyBy": [
+            "heavyArmor",
+            "superArmor"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS49-062",
+    "name": "障壁の四ツ首龍ナミツヒメノハイドラ",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "blue"
+    ],
+    "family": [
+      "天渡",
+      "海首"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2\nこのスピリットは、相手の効果でフィールドを離れるとき、疲労状態でフィールドに残る。\nLv1･Lv2『お互いのアタックステップ』\nこのターンにアタックしたスピリット/アルティメットが効果で回復したとき、このターンの間、お互いのライフは1しか減らない。\nLv2\n自分のライフは、本来のコストが7以下の相手のスピリットの効果では減らない。",
+    "effects": [
+      {
+        "id": "BS49-062-e1",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          1,
+          2
+        ],
+        "scope": "self",
+        "when": {
+          "byOpponentEffect": true
+        },
+        "alsoOnReturn": "leave",
+        "revived": {
+          "rested": true
+        }
+      },
+      {
+        "id": "BS49-062-e2",
+        "kind": "fieldEvent",
+        "event": "anySpiritRefreshed",
+        "selfMode": "source",
+        "levels": [
+          1,
+          2
+        ],
+        "phase": "attack",
+        "subjectFilter": {
+          "kinds": [
+            "spirit",
+            "ultimate"
+          ],
+          "attackedThisTurn": true
+        },
+        "byEffectOnly": true,
+        "action": {
+          "type": "timedEffect",
+          "duration": "turn",
+          "side": "both",
+          "content": [
+            {
+              "type": "playerRule",
+              "rule": {
+                "type": "lifeGuard",
+                "max": 1,
+                "total": true
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS49-062-e3",
+        "kind": "globalConstraint",
+        "levels": [
+          2
+        ],
+        "constraint": {
+          "type": "lifeGuard",
+          "side": "own",
+          "from": "effect",
+          "byOpponentOnly": true,
+          "max": 0,
+          "source": {
+            "kinds": [
+              "spirit"
+            ],
+            "maxPrintedCost": 7
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS49-075",
+    "name": "エジットの天使シャマエル",
+    "type": "ultimate",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow",
+      "ultimate"
+    ],
+    "family": [
+      "天霊"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 4,
+        "cores": 2,
+        "bp": 5000
+      },
+      {
+        "level": 5,
+        "cores": 3,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【召喚条件：自分のライフ6以下】\nLv3･Lv4･Lv5\n相手の手元にカードがある間、このアルティメットは相手の効果を受けない。\nLv4･Lv5『相手のアタックステップ』\n相手のスピリット/アルティメットが効果で回復したとき、相手の手元にあるカード1枚を破棄し、ボイドからコア1個を自分のライフに置く。",
+    "summonConditionText": "自分のライフ6以下",
+    "summonCondition": {
+      "count": "ownLife",
+      "atMost": 6
+    },
+    "effects": [
+      {
+        "id": "BS49-075-e1",
+        "kind": "constraint",
+        "levels": [
+          3,
+          4,
+          5
+        ],
+        "condition": {
+          "count": "opponentTegamoto",
+          "atLeast": 1
+        },
+        "constraint": {
+          "type": "immuneToEffects",
+          "from": "opponent"
+        }
+      },
+      {
+        "id": "BS49-075-e2",
+        "kind": "fieldEvent",
+        "event": "anySpiritRefreshed",
+        "selfMode": "source",
+        "levels": [
+          4,
+          5
+        ],
+        "phase": "attack",
+        "turn": "opponent",
+        "subjectSide": "opponent",
+        "subjectFilter": {
+          "kinds": [
+            "spirit",
+            "ultimate"
+          ]
+        },
+        "byEffectOnly": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "moveCards",
+              "from": "tegamoto",
+              "dest": "trash",
+              "side": "opponent",
+              "count": 1
+            },
+            {
+              "type": "placeCores",
+              "from": "void",
+              "to": "life",
+              "count": 1
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS49-RV008",
+    "name": "華黄の城門",
+    "type": "nexus",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『自分のスタートステップ』\n自分の手札にある系統：「楽族」を持つカード1枚を手元に置くことで、自分はデッキから1枚ドローする。\nLv2『相手のターン』\n効果で回復した相手の赤/紫/白のスピリット/アルティメットすべてを破壊する。\nこの効果は【重装甲】/【超装甲】以外では防げない。",
+    "nexusKind": "normal",
+    "effects": [
+      {
+        "id": "BS49-RV008-e1",
+        "kind": "step",
+        "step": "start",
+        "turn": "own",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveCards",
+            "from": "hand",
+            "dest": "tegamoto",
+            "count": 1,
+            "pick": {
+              "family": "楽族"
+            }
+          },
+          "then": {
+            "type": "draw",
+            "count": 1
+          }
+        }
+      },
+      {
+        "id": "BS49-RV008-e2",
+        "kind": "fieldEvent",
+        "event": "anySpiritRefreshed",
+        "levels": [
+          2
+        ],
+        "turn": "opponent",
+        "subjectSide": "opponent",
+        "subjectFilter": {
+          "kinds": [
+            "spirit",
+            "ultimate"
+          ],
+          "color": [
+            "red",
+            "purple",
+            "white"
+          ]
+        },
+        "byEffectOnly": true,
+        "action": {
+          "type": "destroy",
+          "target": "self",
+          "count": 1,
+          "pierce": {
+            "stoppedOnlyBy": [
+              "heavyArmor",
+              "superArmor"
+            ]
+          }
+        }
+      }
+    ]
+  }
+]

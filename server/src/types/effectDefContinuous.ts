@@ -913,6 +913,7 @@ export type EffectDefContinuous =
           sourceMinLevel?: number // 素のレベル（コア数基準。上書き無視）
           sourceLevels?: number[] // 素のレベル（上書き無視）がこのどれかのとき
           subjectRawLevels?: number[] // 対象の素のレベル（コア数基準・上書き無視）がこのどれかのときだけ（BS40-RV011「Lv1/Lv2の自分のスピリットすべては、Lv2として扱う」）
+          pierce?: Pierce // 耐性の貫通（F49-6・BS49-052-3 Q7819：【重装甲】/【超装甲】以外では防げない）
       }
     | {
           id: string
