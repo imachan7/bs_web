@@ -1,0 +1,37 @@
+[
+  {
+    "cardId": "SD52-013",
+    "name": "ハロ",
+    "type": "nexus",
+    "colors": [
+      "white"
+    ],
+    "cost": 3,
+    "reduction": [
+      "white",
+      "white"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 1,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このネクサスの配置時』\n自分のデッキを上から2枚オープンできる。\nその中の系統：「MS」/「MA」/「母艦」/「支援機」/「パイロット」/「艦長」/「クルー」を持つ白のカード1枚を手札に加える。\n残ったカードは破棄する。\nLv2\n相手の効果で相手の手札が増えたとき、増えたカード1枚につき、相手は、相手の手札1枚を破棄する。\nこの効果で手札を破棄したとき、このネクサスは手札に戻る。",
+    "nexusKind": "normal",
+    "effects": []
+  }
+]
