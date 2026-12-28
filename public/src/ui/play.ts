@@ -37,7 +37,7 @@ export function confirmExtraCost(action: GameAction): boolean {
     if (!view) return true
     if (action.type === "attack" || action.type === "block") {
         // このスピリット／アルティメット自身のコアを置く支払い（BS27-013）。維持コアを割れば消滅することも先に知らせる
-        const own = battlers(view.players[view.you]).find((s) => s.instanceId === action.instanceId)
+        const own = findCombatant(view.players[view.you], action.instanceId)
         const self = own ? (action.type === "attack" ? attackSelfCoreToll : blockSelfCoreToll)(view, view.you, own) : 0
         if (own && self > 0) {
             const name = cardName(master(own.cardId))
@@ -47,7 +47,7 @@ export function confirmExtraCost(action: GameAction): boolean {
         }
     }
     if (action.type === "attack") {
-        const inst = battlers(view.players[view.you]).find((s) => s.instanceId === action.instanceId)
+        const inst = findCombatant(view.players[view.you], action.instanceId)
         const toll = inst ? attackTollTotal(view, view.you, inst) - (action.paySources ? attackPayTollCount(view, view.you, inst) : 0) : 0
         // F31-9：手札破棄が要るアタックも宣言前に確認する（破棄する1枚はサーバーの選択待ちで選ぶ）
         const discard = inst ? attackHandDiscardRequirement(view, view.you, inst).count : 0
@@ -1070,6 +1070,11 @@ export function onMySpiritClick(instanceId: string): void {
     // 支払いモード中：summonPrelude の対象切り替え、またはクリックしたスピリットに1個割り当てる
     if (ui.paying !== null) {
         if (togglePayPreludeByInstance(instanceId, "own")) return
+        const clicked = findCombatant(view.players[view.you], instanceId)
+        if (clicked && !nexusKindRules(clicked.cardId).coresMovable) {
+            showToast(tr`創界神ネクサスのコアは移動できず、支払いにも使えません`)
+            return
+        }
         assignPayCore(instanceId)
         return
     }
@@ -1194,7 +1199,7 @@ export function onMySpiritClick(instanceId: string): void {
 
 // アタックの追加コスト（attackPayToll）：リザーブで払えるならそのまま送り、足りなければ支払いモードへ入る（ブロックと同じ。2026-10-11 ユーザー確認）
 export function sendAttack(instanceId: string, targetSpiritInstanceId?: string): void {
-    const inst = view ? battlers(view.players[view.you]).find((s) => s.instanceId === instanceId) : undefined
+    const inst = view ? findCombatant(view.players[view.you], instanceId) : undefined
     const need = view && inst ? attackPayTollCount(view, view.you, inst) : 0
     if (view && need > 0) {
         const me = view.players[view.you]

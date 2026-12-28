@@ -224,6 +224,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `borrowedFlashAttackEntry`（fn）：起動能力（kind: "activated"）が今このスピリットで発動可能なら {effectId, costLabel} を返す。
 - `activatableAbilities`（fn）
 - `grandwalkerSkills`（fn）：創界神ネクサスの【神技】のうち、今が使えるタイミングのもの。cost は実際に払う数、missing はあと何個コアがあれば使えるか（0 なら今使える）。
+- `grandwalkerTenshins`（fn）：創界神ネクサスの【転神：N】のうち、今が使えるタイミングのもの（grandwalkerSkills と同じ形で返し、同じボタン部品で出す）
 - `activatableAbility`（fn）
 - `braveCombineOntoSelfCandidates`（fn）：activatableAbility の実体。source＝効果を持つカード、host＝レベル/バトル判定に使うカード
 - `activatedActionResolvable`（fn）：起動能力の「〜することで」の後半を解決できるか（COST_MODEL §1。2026-10-16 ユーザー確認：できないなら起動できない）。
@@ -4757,8 +4758,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## public/src/ui/grandwalkerCard.ts
 
-- `nexusRow`（fn）：普通のネクサスと、場に出た順に1列で並べる（置き場ごとに並べると、配置のたびに後ろの置き場のカードがずれる）。instanceId は出た順の通し番号
-- `skillButtons`（fn）：使うコアの数で呼び分けるので「起動」ではなく「神技：N」と出し、1枚に2つあれば2つとも出す。コアが足りないものは押せない形で残りの数を出す
+- `showsInSpiritZone`（fn）：【転神】中の創界神ネクサスをスピリット段へ移して見せるかの唯一の判定（自分・相手・PC・スマホ共通）。
+- `spiritRow`（fn）：スピリット段に並べる個体（スピリット・アルティメット＋【転神】中の創界神ネクサス）
+- `nexusRow`（fn）：普通のネクサスと、場に出た順に1列で並べる（置き場ごとに並べると、配置のたびに後ろの置き場のカードがずれる）。instanceId は出た順の通し番号。
+- `skillButtons`（fn）：使うコアの数で呼び分けるので「起動」ではなく「神技：N」「転神：N」と出し、1枚に2つあれば2つとも出す。コアが足りないものは押せない形で残りの数を出す
 - `coreLockedNote`（fn）：コアを動かす場面（自分のメインステップ・支払い中）で押したときに出す理由
 
 ## public/src/ui/hand.ts

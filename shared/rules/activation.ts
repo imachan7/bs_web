@@ -498,6 +498,25 @@ export function grandwalkerSkills(board: Board, pid: PlayerId, inst: CardInstanc
     })
 }
 
+// 創界神ネクサスの【転神：N】のうち、今が使えるタイミングのもの（grandwalkerSkills と同じ形で返し、同じボタン部品で出す）
+export function grandwalkerTenshins(board: Board, pid: PlayerId, inst: CardInstance): { effectId: string; cost: number; missing: number; instanceId: string }[] {
+    const normals = normalCoresOn(board.players[pid], inst)
+    const usable = activatableAbilitiesOf(board, pid, inst, inst, false)
+    return card(inst.cardId).effects.flatMap((e) => {
+        if (e.kind !== "activated" || e.keyword !== "tenshin") return []
+        const cost = printedSkillCount(e.action)
+        if (cost === null) return []
+        if (usable.some((a) => a.effectId === e.id)) return [{ effectId: e.id, cost, missing: 0, instanceId: inst.instanceId }]
+        const levelCores = card(inst.cardId).levels.filter((l) => e.levels === null || e.levels.includes(l.level)).map((l) => l.cores)
+        const missing = Math.max(cost - normals, Math.min(...levelCores) - inst.cores)
+        if (missing <= 0) return []
+        const filled = { ...inst, cores: inst.cores + missing }
+        return activatableAbilitiesOf(board, pid, filled, filled, false).some((a) => a.effectId === e.id)
+            ? [{ effectId: e.id, cost, missing, instanceId: inst.instanceId }]
+            : []
+    })
+}
+
 export function activatableAbility(
     board: Board,
     pid: PlayerId,
