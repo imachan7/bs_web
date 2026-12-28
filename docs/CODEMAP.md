@@ -735,6 +735,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `KourinEffect`（型）
 - `KourinCheckOk`（型）
+- `kourinCardFieldMagicGrant`（fn）：重ねるカード側の許可（このカードは自分のフィールドのマジックカードにも重ねられる。F3435-11・BSC34-X05）
 - `kourinTargetCostOptions`（fn）：F4：この個体を重ねる先にするとき、持ち主が選べるコスト扱いの一覧（本来のコストは含めない）。
 - `canKourinOnto`（fn）：この個体に《煌臨》を重ねられるか（§4.2 の重ねる先の判定。1つの関数にまとめる）。
 - `kourinSoulByHandDiscardEffect`（fn）：BS43-002：この個体へ重ねるとき、手札を破棄して[ソウルコア]をトラッシュに置いたものと
@@ -1921,7 +1922,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/actions/tegamoto.ts
 
 - `MagicFreeUseCandidate`（型）
-- `magicFreeUseCandidates`（fn）：手札/手元からコストを支払わずに使用できるマジックカードの候補（pay.ts の成立判定と共用）
+- `magicFreeUseCandidates`（fn）：手札/手元/煌臨元からコストを支払わずに使用できるマジックカードの候補（pay.ts の成立判定と共用）
 
 ## server/src/logic/actions/tegamotoFaceDown.ts
 
@@ -3781,6 +3782,9 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/zones/fieldMagic.ts
 
+- `findFieldMagic`（fn）：フィールドのマジックから instanceId で1枚を探す（F3435-11 の《煌臨》先・ソウルコア移動元）
+- `takeFieldMagicForKourin`（fn）：フィールドのマジックに《煌臨》で重ねたあと、field.magics から抜く（置き先の field.spirits 等への追加は呼び出し側）
+- `placeReserveCoresOnFieldMagic`（fn）：フィールドのマジック1枚に自分のリザーブのコアを count 個置く（F3435-11・BSC34-X05・Q12348）。
 - `trashFieldMagic`（fn）：フィールドに置いてあるマジック1枚を持ち主のトラッシュへ破棄する（破棄条件の fieldEvent・moveFromFieldMagic から呼ぶ）
 - `trashFieldMagicStep`（fn）：moveCards（alsoFrom:"fieldMagic"＋dest:"trash"）で選んだフィールドマジック1枚を破棄し、残り枚数で続行する
 - `fieldMagicCandidates`（fn）：moveCards from:"fieldMagic" の候補：ゾーンの持ち主（side）のフィールドに残っているマジックで pick に合うもの（BSC18-008・026）

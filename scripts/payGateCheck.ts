@@ -121,6 +121,11 @@ function countGates(node: unknown): number {
         if (obj["kind"] === "freeSummonFromHand" && (obj["returnAttackerAsCost"] === true || obj["event"] === "opponentKourinEffectResolved")) n++
         // trashReturnAtStep の then（BS39-073-1）・cost（BS44-CP03-1）は stepTriggers.ts が pay で解決する
         if (obj["kind"] === "trashReturnAtStep" && (obj["then"] !== undefined || obj["cost"] !== undefined)) n++
+        // kourinOntoGrant の onto:"fieldMagic"（requireReserveCore:true。F3435-11 BSC34-X05）は、場のマジックを《煌臨》先に選びリザーブのコア数（stepper）を選ぶ手順そのものが関門になる
+        if (obj["kind"] === "kourinOntoGrant") {
+            const grant = obj["grant"] as Record<string, unknown> | undefined
+            if (grant?.["onto"] === "fieldMagic" && grant?.["requireReserveCore"] === true) n++
+        }
     }
     if (typeof obj["keyword"] === "string" && GATE_KEYWORDS.has(obj["keyword"])) n++
     for (const k of GATE_PARAMS) if (obj[k] !== undefined) n++
