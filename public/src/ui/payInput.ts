@@ -139,7 +139,7 @@ export function submitPaying(): void {
         ui.paying = null
         return
     }
-    const cardId = pay.fromTegamoto === true ? view.players[view.you].tegamoto[pay.handIndex] : view.players[view.you].hand?.[pay.handIndex]
+    const cardId = pay.fromTegamotoFaceDown === true ? view.players[view.you].tegamotoFaceDown?.[pay.handIndex] : pay.fromTegamoto === true ? view.players[view.you].tegamoto[pay.handIndex] : view.players[view.you].hand?.[pay.handIndex]
     if (cardId === undefined) {
         ui.paying = null
         rerender()
@@ -207,6 +207,7 @@ export function submitPaying(): void {
         pay.reserveOneCorePay === true ? true : undefined,
         pay.payAllCost,
         pay.extraExcludeTrashIndices && pay.extraExcludeTrashIndices.length > 0 ? pay.extraExcludeTrashIndices : undefined,
+        pay.fromTegamotoFaceDown,
     )
     ui.paying = null
 }
@@ -328,7 +329,7 @@ export function assignPayCore(instanceId: string): void {
         assignOneCore(pay, instanceId, Math.min(inst.cores - (soulOnDetachSrc ? 1 : 0), spendableNormals(view, inst)), minLevelCores(master(brave.cardId)), player.reserve)
         return
     }
-    const cardId = pay.fromTegamoto === true ? player.tegamoto[pay.handIndex] : player.hand?.[pay.handIndex]
+    const cardId = pay.fromTegamotoFaceDown === true ? player.tegamotoFaceDown?.[pay.handIndex] : pay.fromTegamoto === true ? player.tegamoto[pay.handIndex] : player.hand?.[pay.handIndex]
     if (cardId === undefined) {
         ui.paying = null
         rerender()
@@ -336,15 +337,18 @@ export function assignPayCore(instanceId: string): void {
     }
     const card = master(cardId)
     // 【神速】／【ソウル神速】／flashSummonFromHand 召喚の支払い制限（判定はサーバー validateSummon と同一の共有実装）
-    const flashZone = pay.fromTegamoto === true ? "tegamoto" : "hand"
-    const flashKind = pay.asMagic === true ? null : flashHandSummonKind(view, view.you, cardId, flashZone)
-    const payableIds = pay.asMagic === true ? null : flashSummonPayableInstanceIds(view, view.you, cardId, flashZone)
-    if (payableIds !== null && !payableIds.has(instanceId)) return
-    if (flashKind === "soulSoku" && summonSurcharge(view, view.you, card, false, [], undefined) === 0 && !sokuPayableInstanceIds(view, view.you, "shinsokuName").has(instanceId)) return
+    if (pay.fromTegamotoFaceDown !== true) {
+        const flashZone = pay.fromTegamoto === true ? "tegamoto" : "hand"
+        const flashKind = pay.asMagic === true ? null : flashHandSummonKind(view, view.you, cardId, flashZone)
+        const payableIds = pay.asMagic === true ? null : flashSummonPayableInstanceIds(view, view.you, cardId, flashZone)
+        if (payableIds !== null && !payableIds.has(instanceId)) return
+        if (flashKind === "soulSoku" && summonSurcharge(view, view.you, card, false, [], undefined) === 0 && !sokuPayableInstanceIds(view, view.you, "shinsokuName").has(instanceId)) return
+    }
     // payingRemaining（renderer）と同じ計算にすること。
     // 代替召喚は召喚コスト0、ダイレクトブレイヴは維持コアを置かない
     const isMagicUse = pay.asMagic === true || card.type === "magic"
-    const cost = pay.payAllCost ?? (pay.altSummonNexusInstanceIds ? 0 : effectiveCost(view, view.you, card, false, [], false, !(isMagicUse && pay.fromTegamoto === true), false, pay.fromTegamoto === true ? "tegamoto" : undefined, isMagicUse ? undefined : pay.useOptionalCost, isMagicUse, false, isMagicUse ? 0 : (pay.millDeckCount ?? 0)))
+    const costOrigin = pay.fromTegamotoFaceDown === true ? "tegamotoFaceDown" : pay.fromTegamoto === true ? "tegamoto" : undefined
+    const cost = pay.payAllCost ?? (pay.altSummonNexusInstanceIds ? 0 : effectiveCost(view, view.you, card, false, [], false, !(isMagicUse && costOrigin !== undefined), false, costOrigin, isMagicUse ? undefined : pay.useOptionalCost, isMagicUse, false, isMagicUse || pay.fromTegamotoFaceDown === true ? 0 : (pay.millDeckCount ?? 0)))
     // [ソウルコア]を維持コアに使う選択の《真界放》マーカー付きはwaiver配置（1コア）
     const maintain =
         isMagicUse || pay.braveTargetInstanceId !== undefined

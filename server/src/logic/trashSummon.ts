@@ -387,6 +387,7 @@ export function doTrashSummon(state: GameState, pid: PlayerId, action: Extract<G
     // 手順は通常召喚と同じ：コストを支払う → 転召 → 維持コアを置く → 召喚完了
     state.summoningInstanceId = inst.instanceId
     if (!isFree) state.summoningPaid = true
+    if (cost - soulDiscount === 0) state.summoningPaidZero = true // 実際に払った召喚コスト0（S10・Q8093）
     if (!state.winner) resolveTensho(state, pid, inst, false, true)
     if (state.pendingChoice) {
         pushResumeFrames(state, [

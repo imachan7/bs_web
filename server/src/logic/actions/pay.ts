@@ -44,7 +44,7 @@ import { refreshOneOwnCandidates } from "./exhaustRefresh"
 import { summonFromHandFreeCandidateMatches, summonZoneCards, summonZones } from "../summon"
 import { kourinOriginPayable, kourinOriginPositioned } from "../../../../shared/rules/kourinOrigin"
 import { summonDenial } from "../summonGate"
-import { fieldCoresSpendable, moveCardCandidates, moveCardsPayable } from "./moveCards"
+import { fieldCoresSpendable, moveCardCandidates, moveCardsPayable } from "./moveCardsCandidates"
 import { moveSoulCoreDestinationCandidates, moveSoulCoreFromFilterOk, swapLifeSoulCoreWithSelfCoreAllowed } from "./soulCoreEffects"
 import { fuuinDenial } from "../keywords/fuuinGate"
 import { usableGrandwalkerDomains, usableGrandwalkerSkills, withSkillActivated } from "../grandwalker/skill"
@@ -315,6 +315,14 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     // godatsu：【強奪】相手の手札が1枚以上あるか
     godatsu: (state, owner) => state.players[opponentOf(owner)].hand.length >= 1,
     godatsuResume: () => true,
+    invokeFieldMagicEffect: (state, owner, self, action) =>
+        action.type === "invokeFieldMagicEffect" &&
+        state.players[owner].field.magics.some(
+            (m) =>
+                matchesPick(m.cardId, action.filter, undefined, self?.cardId, state, owner) &&
+                getCard(m.cardId).effects.some((e) => e.kind === "magic" && (e.timing === "main" || e.timing === "flash")),
+        ),
+    invokeFieldMagicEffectResume: () => true,
     peekOpponentBurst: (state, owner) => state.players[opponentOf(owner)].burst !== null,
     revealHandCard: (state, owner, self, action) => action.type === "revealHandCard" && state.players[owner].hand.some((id) => matchesPick(id, action.pick, zoneCardCostAs(state, owner, getCard(id), "hand"), self?.cardId, state, owner, undefined, "hand")),
     // 繰り返すバースト効果の中身が、いま解決できるとき（選べる対象がなければ偽）
@@ -1022,12 +1030,13 @@ function costReasonOf(action: EffectAction): string {
 
 // 旧 type ごとの理由の文言を、どこから・どこへで引き継ぐ
 function moveCardsUnpayableReason(a: Extract<EffectAction, { type: "moveCards" }>): string {
-    const zone = a.from === "hand" ? "手札" : a.from === "trash" ? "トラッシュ" : "オープンしたカード"
+    const zone = a.from === "hand" ? "手札" : a.from === "trash" ? "トラッシュ" : a.from === "deck" ? "デッキ" : "オープンしたカード"
     if (a.dest === "trash") return `${zone}に破棄できるカードがない`
     if (a.dest === "summon") return `${zone}に召喚できるカードがない`
     if (a.dest === "hand") return `${zone}に回収できるカードがない`
     if (a.dest === "deckTop" || a.dest === "deckBottom") return `${zone}にデッキへ戻せるカードがない`
     if (a.dest === "fieldMagic") return `${zone}にフィールドへ置けるカードがない`
+    if (a.dest === "tegamotoFaceDown") return `${zone}に裏向きで手元へ置けるカードがない`
     return `${zone}に動かせるカードがない`
 }
 

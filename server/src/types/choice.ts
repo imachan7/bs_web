@@ -38,6 +38,7 @@ export type HandFreeSummonInfo = {
     returnCostPaid?: true
     oncePerEvent?: true
     oncePerTurnByName?: true // 同名カードにつきターンに1回（CB07-051・FCB07-12）
+    summonedBy?: string // 召喚した個体の summonedBy に記録する値（「このスピリットの効果で召喚していたとき」の区別。BS51-021-2）
     // 同じ出来事で候補すべてを順に提示する（ライフ減少時の手札無償召喚。BSC24-003-1）。
     // 召喚できても辞退しても残り候補へ進む（辞退は declineHandFreeSummon、召喚後は applyHandFreeSummon が続ける）
     summonAllCandidates?: true
@@ -690,6 +691,7 @@ export interface PendingChoice {
         targetInstanceId?: string
         paySources?: PaySource[]
         fromTegamoto?: boolean
+        fromTegamotoFaceDown?: true
         // 《継召》：確認をはさんでも選択が消えないよう、やり直しの doCastMagic へ運ぶ
         exReductionTrashIndices?: number[]
         // リザーブの[ソウルコア]での支払いも同じく引き継ぐ
@@ -710,6 +712,7 @@ export interface PendingChoice {
                   targetInstanceId?: string
                   paySources?: PaySource[]
                   fromTegamoto?: boolean
+                  fromTegamotoFaceDown?: true
                   freeChoice?: boolean
                   exReductionTrashIndices?: number[]
                   paySoulCoreFromReserve?: boolean
@@ -745,6 +748,7 @@ export interface PendingChoice {
         handIndex: number
         mode?: import("../../../shared/rules/summonMode").SummonMode
         fromTegamoto?: true // 手元のカードの召喚：handIndex は手元の添字。答えが来るまでカードは手元に置いたまま
+        fromTegamotoFaceDown?: true // 裏向きの手元のカードの召喚
         level?: number
         cores?: number
         paySources?: PaySource[]

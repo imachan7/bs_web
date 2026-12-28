@@ -777,11 +777,12 @@ function returnToHandNexusOrSpirit(ctx: ActionCtx, action: HandReturn): void {
     const count = action.count ?? 1
     let ids: string[] | null
     if (state.interactiveTargets) {
+        const alsoLabel = filter?.kinds?.includes("ultimate") ? "スピリット/アルティメット/ネクサス" : "スピリット/ネクサス"
         ids = pickTargets(ctx, action, {
             candidates: [...spirits, ...nexuses].map((c) => c.instanceId),
             count,
             upTo: action.upTo === true,
-            prompt: `${sourceName}：手札に戻す相手の${action.nexus === "also" ? "スピリット/ネクサス" : "ネクサス"}を選んでください`,
+            prompt: `${sourceName}：手札に戻す相手の${action.nexus === "also" ? alsoLabel : "ネクサス"}を選んでください`,
             verb: "手札に戻す",
         })
         if (ids === null) return

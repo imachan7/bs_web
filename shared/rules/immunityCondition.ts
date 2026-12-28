@@ -5,7 +5,7 @@ import type { CardInstance, EffectDef, PlayerId } from "../../server/src/type"
 import type { Board } from "../board"
 import { card } from "../cardDb"
 import { unknownCondition } from "../unknownCondition"
-import { countSpiritsWeighted } from "./bp"
+import { countAuraCounter, countSpiritsWeighted } from "./bp"
 import { matchingGrandwalkers } from "./grandwalker"
 import { spiritHasKeywordOrLabel } from "./keywordState"
 import { instHasCost } from "./level"
@@ -49,6 +49,8 @@ export function immunityGrantConditionMet(
         return fieldCandidates(player, cond.ownSpiritMatches).some((s) => matchesTarget(board, ownerPid, s, cond.ownSpiritMatches))
     } else if ("grandwalkers" in cond) {
         return matchingGrandwalkers(board, ownerPid, cond.grandwalkers).length > 0
+    } else if ("count" in cond) {
+        return countAuraCounter(board, ownerPid, cond.count, source) >= cond.atLeast
     }
     const _exhaustive: never = cond
     return unknownCondition("immunityGrant", _exhaustive)

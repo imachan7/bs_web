@@ -183,16 +183,11 @@ function suspendReviveLifeSoulChoice(
     context: DestroyContext | undefined,
     dest: LifeCoreDest,
 ): "pending" {
-    const costOptions =
-        dest === "redirectedVoid"
-            ? [
-                  { label: "[ソウルコア]は残す（通常コアをボイドへ）", soulFromLife: false },
-                  { label: "[ソウルコア]を含める（リザーブへ）", soulFromLife: true },
-              ]
-            : [
-                  { label: "[ソウルコア]は残す", soulFromLife: false },
-                  { label: "[ソウルコア]を含める", soulFromLife: true },
-              ]
+    const costOptions = dest === "redirectedVoid"
+        ? [{ label: "[ソウルコア]は残す（通常コアをボイドへ）", soulFromLife: false }, { label: "[ソウルコア]を含める（リザーブへ）", soulFromLife: true }]
+        : dest === "redirectedVoidOrTrash"
+          ? [{ label: "[ソウルコア]は残す（通常コアをボイドへ）", soulFromLife: false }, { label: "[ソウルコア]を含める（トラッシュへ）", soulFromLife: true }]
+          : [{ label: "[ソウルコア]は残す", soulFromLife: false }, { label: "[ソウルコア]を含める", soulFromLife: true }]
     suspend(state, {
         pid: chooserPid,
         kind: "option",
@@ -1118,21 +1113,23 @@ function tryReviveOnDestroy(
             if (oppPlayer.life <= 0) return false
             if (!canPayLife(state, lifeCostQuery(opponentOf(ownerPid), 1, inst, ownerPid))) return false
             // Q4730：lifeDamageToVoid の付与（BS24-X02 Lv2-3）が【呪滅撃】のコストにも効くときはボイドへ。
-            // 付与のない既存カード（BS14-X02）はトラッシュのまま。Q22727：ボイド変更時に[ソウルコア]を選んだらリザーブへ
-            const toVoid = activeConstraintsWithSource(state, ownerPid, inst).some((c) => c.constraint.type === "lifeDamageToVoid" && c.alsoJumetsugekiCost === true)
-            const dest: LifeCoreDest = toVoid ? "redirectedVoid" : "trash"
-            if (chosen?.soulFromLife === undefined && needsLifeSoulChoice(state, oppPid, 1, dest)) {
-                return suspendReviveLifeSoulChoice(state, ownerPid, oppPid, inst, effect, source, context, dest)
-            }
+            // 付与のない既存カード（BS14-X02）はトラッシュのまま。Q22727：ボイド変更時に[ソウルコア]を選んだらリザーブへ。
+            // excludeSoulCore:true（BS51-RV001）のときは[ソウルコア]はボイド振り替えの対象外なので元のトラッシュへ
+            const voidGrant = activeConstraintsWithSource(state, ownerPid, inst).find((c) => c.constraint.type === "lifeDamageToVoid" && c.alsoJumetsugekiCost === true)
+            const toVoid = voidGrant !== undefined
+            const excludeSoul = voidGrant?.constraint.type === "lifeDamageToVoid" && voidGrant.constraint.excludeSoulCore === true
+            const dest: LifeCoreDest = toVoid ? (excludeSoul ? "redirectedVoidOrTrash" : "redirectedVoid") : "trash"
+            if (chosen?.soulFromLife === undefined && needsLifeSoulChoice(state, oppPid, 1, dest)) return suspendReviveLifeSoulChoice(state, ownerPid, oppPid, inst, effect, source, context, dest)
             const { taken, soulTaken } = takeLifeCores(state, oppPid, 1, dest, { ...(chosen?.soulFromLife ? { soulFromLife: true } : {}) })
             recordLifeLoss(state, oppPid, taken, inst, "cost")
-            if (toVoid) {
-                if (soulTaken) {
-                    oppPlayer.reserve += 1
-                    log(state, `${oppPlayer.name}のライフの[ソウルコア]はボイドに置けないためリザーブに置かれた。（残りライフ${oppPlayer.life}）`)
-                } else {
-                    log(state, `${oppPlayer.name}はライフのコア${taken}個をボイドに置いた。（残りライフ${oppPlayer.life}）`)
-                }
+            if (toVoid && soulTaken && excludeSoul) {
+                oppPlayer.trashCores += 1
+                log(state, `${oppPlayer.name}のライフの[ソウルコア]は対象外のためトラッシュに置かれた。（残りライフ${oppPlayer.life}）`)
+            } else if (toVoid && soulTaken) {
+                oppPlayer.reserve += 1
+                log(state, `${oppPlayer.name}のライフの[ソウルコア]はボイドに置けないためリザーブに置かれた。（残りライフ${oppPlayer.life}）`)
+            } else if (toVoid) {
+                log(state, `${oppPlayer.name}はライフのコア${taken}個をボイドに置いた。（残りライフ${oppPlayer.life}）`)
             } else {
                 oppPlayer.trashCores += taken
                 log(state, `${oppPlayer.name}はライフのコア${taken}個をトラッシュに置いた。（残りライフ${oppPlayer.life}）`)

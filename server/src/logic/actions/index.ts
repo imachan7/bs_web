@@ -8,7 +8,7 @@ import { zeroCounterWindowHandler } from "../zeroCounter"
 import { resolveBurstSetSummonHandler } from "../burstSetSummon"
 import { endCurrentStepHandler, endCurrentStepTransitionHandler } from "../stepEnd"
 import { useMagicCardHandler } from "../magic/effectUse"
-import { resolveSoulCoreTrashedAfterEffectHandler } from "../handFreeSummon"
+import { resolveSoulCoreTrashedAfterEffectHandler } from "../summonOnOpponentAction"
 import { onHandDiscardedByOpponentEffectInternalHandler } from "../handDiscardedAction"
 import { onSelfPutToTrashByEffectInternalHandler } from "../zones/putToTrash"
 import { onExcludedByDestroyedVanishedInternalHandler } from "../destroyedExcluded"
@@ -90,6 +90,7 @@ import keywordSummonPayRewrite from "../keywords/keywordSummonPayRewrite"
 import ikkidachi from "../keywords/ikkidachi"
 import tosshin from "../keywords/tosshin"
 import godatsu from "../keywords/godatsu"
+import invokeFieldMagic from "./invokeFieldMagic"
 import declare from "./declare"
 import fireEffect from "./fireEffect"
 import forcedBlock from "./forcedBlock"
@@ -193,6 +194,7 @@ const ACTION_HANDLERS: ActionRegistry = {
     ...ikkidachi,
     ...tosshin,
     ...godatsu,
+    ...invokeFieldMagic,
     ...declare,
     ...fireEffect,
     ...forcedBlock,

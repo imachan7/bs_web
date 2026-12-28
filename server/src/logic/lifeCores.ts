@@ -44,14 +44,36 @@ export function opponentLifeDamageRedirectDest(state: GameState, victimPid: Play
     return dest
 }
 
-// 相手のライフのコアを「リザーブへ」置く場面で、行き先がボイドまたはトラッシュに変わるか（アタック・効果の全経路の入口。Q17984・Q17985）。
+// 相手のライフのコアを「リザーブ／トラッシュへ」置く場面で、行き先がボイドまたはトラッシュに変わるか（アタック・効果の全経路の入口。Q17984・Q17985・Q8119）。
 // source＝ライフを減らしたスピリット（持ち主つき）。lifeDamageToVoid の付与はそのスピリットのアタックにも効果にも効く。
-// ソウルコアは takeLifeCores の redirectedVoid でリザーブへ回る（trash はトラッシュへ置ける）
+// originalDest:"trash" は includeEffect:true の lifeDamageToVoid だけ反応し、excludeSoulCore:true のときは
+// redirectedVoidOrTrash を返して[ソウルコア]を元のトラッシュへ残す（BS51-RV001）
 export function lifeCoresRedirectDest(
     state: GameState,
     victimPid: PlayerId,
     source: { pid: PlayerId; inst: CardInstance } | null,
-): "redirectedVoid" | "trash" | null {
+    originalDest?: "reserve",
+): "redirectedVoid" | "trash" | null
+export function lifeCoresRedirectDest(
+    state: GameState,
+    victimPid: PlayerId,
+    source: { pid: PlayerId; inst: CardInstance } | null,
+    originalDest: "reserve" | "trash",
+): "redirectedVoid" | "redirectedVoidOrTrash" | "trash" | null
+export function lifeCoresRedirectDest(
+    state: GameState,
+    victimPid: PlayerId,
+    source: { pid: PlayerId; inst: CardInstance } | null,
+    originalDest: "reserve" | "trash" = "reserve",
+): "redirectedVoid" | "redirectedVoidOrTrash" | "trash" | null {
+    if (originalDest === "trash") {
+        if (source === null || source.pid === victimPid) return null
+        const matched = activeConstraints(state, source.pid, source.inst).find(
+            (c): c is Extract<typeof c, { type: "lifeDamageToVoid" }> => c.type === "lifeDamageToVoid" && c.includeEffect === true,
+        )
+        if (!matched) return null
+        return matched.excludeSoulCore === true ? "redirectedVoidOrTrash" : "redirectedVoid"
+    }
     const globalDest = opponentLifeDamageRedirectDest(state, victimPid)
     if (globalDest === "redirectedVoid") return "redirectedVoid"
     if (source !== null && source.pid !== victimPid && activeConstraints(state, source.pid, source.inst).some((c) => c.type === "lifeDamageToVoid")) {
@@ -67,7 +89,8 @@ export function spiritLifeSource(pid: PlayerId, srcType: CardType | undefined, s
 
 // void＝元からボイドに置く効果（Q991：[ソウルコア]は置けない）。
 // redirectedVoid＝行き先を変える効果でボイドになった場合（Q22727・Q22728：[ソウルコア]はリザーブへ）
-export type LifeCoreDest = "reserve" | "trash" | "void" | "redirectedVoid" | "instance"
+// redirectedVoidOrTrash＝トラッシュ行きのライフ減少をボイドに変える効果で[ソウルコア]が対象外のとき（[ソウルコア]はトラッシュへ。BS51-RV001）
+export type LifeCoreDest = "reserve" | "trash" | "void" | "redirectedVoid" | "redirectedVoidOrTrash" | "instance"
 
 // ライフにある通常のコアの数（[ソウルコア]がライフにあれば1個引く）
 export function normalLifeOf(state: GameState, pid: PlayerId): number {
@@ -111,7 +134,9 @@ export function lifeSoulInclusionDecision(
     const options =
         dest === "redirectedVoid"
             ? ["[ソウルコア]は残す（通常コアをボイドへ）", "[ソウルコア]を含める（リザーブへ）"]
-            : ["[ソウルコア]は残す", "[ソウルコア]を含める"]
+            : dest === "redirectedVoidOrTrash"
+              ? ["[ソウルコア]は残す（通常コアをボイドへ）", "[ソウルコア]を含める（トラッシュへ）"]
+              : ["[ソウルコア]は残す", "[ソウルコア]を含める"]
     requestChoice(
         state,
         actorPid,
@@ -172,6 +197,9 @@ export function takeLifeCores(
         } else if (dest === "redirectedVoid") {
             // 行き先を変える効果でも[ソウルコア]はボイドに置けずリザーブへ（Q22727）
             player.soulCore = { zone: "reserve" }
+        } else if (dest === "redirectedVoidOrTrash") {
+            // トラッシュ行きのライフ減少で[ソウルコア]がボイド振り替えの対象外（BS51-RV001）
+            player.soulCore = { zone: "trash" }
         } else if (dest === "reserve" || dest === "trash") {
             player.soulCore = { zone: dest }
         }

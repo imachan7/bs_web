@@ -446,6 +446,9 @@ export interface BattleState {
     // event:"ownLifeDamaged"のバースト発動時、GameState.burstEventLifeDamagerIdへ引き継ぐ材料（BS16バッチ0：080用の器）
     // BS20-072 Lv2（attackEffectsToll）の支払い確認をこのアタックで済ませたか。確認→応答→resolveAttackDeclared のやり直しの間に二度聞かないための印
     attackEffectsTollAsked?: true
+    // アタック宣言時点で確定した相手アタック誘発召喚（opponentBattlerAttacked）の候補。
+    // 【粉砕】や「ただちに」バーストで手札／トラッシュへ来た札を入れないため宣言時点で写す（Q8053・S10）
+    opponentAttackSummonCandidates?: { pid: PlayerId; cardId: string; effectId: string; zone: "hand" | "trash"; occurrence: number }[]
     // BS20-072 Lv2：アタックした側がコアを置かなかったとき、このバトルの間アタッカーの『このスピリットのアタック/バトル時』効果すべて（合体中のブレイヴの『合体アタック時』なども含む）を出さない
     attackEffectsSuppressed?: true
     // アタック宣言後のフラッシュ（＞２〜＞３）が、ブロックされずに閉じた（公式Q22290。2026-11-16 ユーザー確認）。
@@ -561,6 +564,8 @@ export interface PlayerView {
     trashCards: string[]
     excludedCards: string[] // 除外ゾーン（ゲーム外）。公開情報のため自分/相手ともに配信する
     tegamoto: string[] // 公開ゾーンのため自分/相手とも常に配信する
+    tegamotoFaceDown: string[] | null // 裏向きの手元。自分のみ配列、相手は null
+    tegamotoFaceDownCount: number // 裏向きの手元の枚数（公開情報）
     field: {
         spirits: CardInstance[]
         ultimates: CardInstance[]
