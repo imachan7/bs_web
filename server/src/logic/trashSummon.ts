@@ -24,7 +24,7 @@ import { askSummonConditionExhaustPick, paySummonConditionIgnoreByExhaust, summo
 import { askPlayerSummonLifeToll, paySummonLifeToll } from "./lifeToll"
 import { createSummoned} from "./summonInstance"
 import { applySummonExtraExclude, summonExtraExcludePlan } from "./summonCostRules"
-import { payVoidToll} from "./summonSurcharge"
+import { paySummonBurstDiscardToll, payVoidToll } from "./summonSurcharge"
 import { takeFromTrash} from "./zones/trash"
 
 type TrashSummonGrant = Extract<EffectDef, { kind: "trashSummonGrant"}>
@@ -368,6 +368,7 @@ export function doTrashSummon(state: GameState, pid: PlayerId, action: Extract<G
             levelCostBonus: summonLevelCostBonus(state, pid, card),
             lv1Lock: summonLv1Lock(state, pid, card),
         })
+    if (!paySummonBurstDiscardToll(state, pid, card, "trash", undefined)) return "セットしているバーストを破棄できないため、トラッシュから召喚できません"
     const taken = takeFromTrash(state, pid, summonIndex, "rule")
     if (taken === null) return "トラッシュにカードがありません"
     const paidWithSoulCore = !isFree && (opts.paySoulCoreFromReserve === true || opts.paySources?.some((src) => src.includeSoulCore === true))

@@ -49,7 +49,7 @@ export function checkKourinText(c: CardData, add: (cardId: string, message: stri
         if (Object.keys(e.filter).length === 0) add(c.cardId, `${e.id}：《煌臨》の条件（${condition}）が filter に書かれていない`)
         const wantFrom: ("hand" | "tegamoto" | "trash")[] = ["hand"]
         if (/手元からでも《神?煌臨》/.test(c.effect)) wantFrom.push("tegamoto")
-        if (/トラッシュからでも《神?煌臨》/.test(c.effect)) wantFrom.push("trash")
+        if (/トラッシュからでも《神?煌臨》|トラッシュにあるこのカードは[^。\n]*《神?煌臨》できる/.test(c.effect)) wantFrom.push("trash")
         const haveFrom = [...e.from].sort().join(",")
         const wantFromSorted = [...wantFrom].sort().join(",")
         if (haveFrom !== wantFromSorted) {

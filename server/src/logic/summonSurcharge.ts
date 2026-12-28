@@ -2,10 +2,11 @@
 // （公式Q&A Q3657/Q3718/Q3753、2026-10-15 ユーザー確認）。通常の召喚の余分は effectiveCost に入っている。
 // 支払い元はリザーブとフィールドのコア。対話中は効果のコストと同じ effectCostPay の待ちで聞き、非対話は summonPayPlan で払う
 import { summonSurcharge } from "../../../shared/cost"
-import { summonVoidToll } from "../../../shared/rules/summonToll"
+import { summonBurstDiscardTollDenial, summonBurstDiscardTollOwner, summonVoidToll } from "../../../shared/rules/summonToll"
 import type { SummonSuppressionContext } from "../../../shared/rules/summonSuppression"
 import type { CardData, Color, CostPayDecline, EffectAction, GameState, PlayerId } from "../type"
 import { payAutoPlan } from "./EffectModules"
+import { discardBurstOf } from "./actions/drawDiscard"
 import { summonPayPlan } from "./summonCores"
 import { getCard, log, suspend } from "./GameState"
 import { normalReserveOf } from "./soulCore"
@@ -135,4 +136,20 @@ export function askSurchargePay(state: GameState, pid: PlayerId, cardData: CardD
         sourceKeep: opts.sourceKeep,
         ...(opts.declinable ? { declineLabel: cardData.type === "nexus" ? "配置しない" : "召喚しない" } : {}),
     })
+}
+
+// F51-15（BS51-034）：相手がトラッシュからスピリットカードを召喚するとき、召喚する側のバースト1つを破棄する通行料。
+// 破棄できなければ false（召喚不成立）。掛かっていなければ true
+export function paySummonBurstDiscardToll(
+    state: GameState,
+    pid: PlayerId,
+    cardData: CardData,
+    from: "trash",
+    suppCtx: SummonSuppressionContext | undefined,
+): boolean {
+    const ownerPid = summonBurstDiscardTollOwner(state, cardData, pid, from, suppCtx)
+    if (ownerPid === null) return true
+    if (summonBurstDiscardTollDenial(state, cardData, pid, from, suppCtx) !== null) return false
+    discardBurstOf(state, pid, "召喚の条件", ownerPid)
+    return state.players[pid].burst === null
 }

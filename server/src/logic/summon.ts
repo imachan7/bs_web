@@ -45,7 +45,7 @@ import { tryTrashReturnOnShoraiSummon } from "./keywords/shorai"
 import { hasTrashSummonTrigger, returnTrashOnNameSummoned, tryTrashSummonOnNameSummoned } from "./trashOnNameSummoned"
 import { collectTrashReturnOnEvent } from "./trashReturnOnEvent"
 import { exhaustSpirit } from "./state/exhaust"
-import { askSurchargePay, canPayFreeSummonSurcharge, payFreeSummonSurchargeKeeping, payVoidToll, surchargeOwed } from "./summonSurcharge"
+import { askSurchargePay, canPayFreeSummonSurcharge, payFreeSummonSurchargeKeeping, paySummonBurstDiscardToll, payVoidToll, surchargeOwed } from "./summonSurcharge"
 import { askSummonCores, summonCoreOptions, summonPayPlan } from "./summonCores"
 import type { SourceCoreKeep } from "../../../shared/rules/coreGate"
 import { placeSummonedOnField } from "./summonPlacement"
@@ -1450,6 +1450,7 @@ export function summonFreeFromTrashIndex(
     }
     if (!isPaid && askSurchargePay(state, owner, card, opts?.surchargeBatch === true, maintain, resume, { declinable: opts?.declinable === true, reserveOnly: opts?.reserveOnly === true, sourceKeep: opts?.sourceKeep, effectSourceColors: srcColors, summonSuppression: suppCtxTrash })) return
     const paidOriginalCost = opts?.asPaidOriginalCost === true || (effectPay === "cost" && isOriginalSummonCost(state, owner, card, { viaSoryo: opts?.summonedBy === "soryo", fromHand: false, forceFullReduction: opts?.fullReduction === true, origin: "trash", effectSummon: true, millDeckCount }))
+    if (!paySummonBurstDiscardToll(state, owner, card, "trash", suppCtxTrash)) return
     if (takeFromTrash(state, owner, trashIndex, { effectOf: opts?.byEffectActorPid ?? owner }) === null) return
     if (extraExcludeTrashIndices.length > 0) applySummonExtraExclude(state, owner, card, extraExcludeTrashIndices.map((i) => (i > trashIndex ? i - 1 : i)))
     if (gwPaySource !== undefined && typeof effectPay === "object" && "fromGrandwalker" in effectPay) {
