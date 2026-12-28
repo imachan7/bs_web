@@ -359,7 +359,6 @@ const useGrandwalkerSkillHandler: ActionHandler<"useGrandwalkerSkill"> = (ctx, a
                 self,
                 undefined,
                 { sourceCardId: ctx.sourceCardId, sourceInstanceId: ctx.srcInstanceId, sourceType: ctx.srcType, sourceColors: ctx.srcColors },
-                "発揮する",
             )
             return
         }

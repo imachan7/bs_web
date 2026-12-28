@@ -147,7 +147,7 @@ console.log("=== 3. BS48-077-e3 + WS-7: 爪鳥が相手効果で破壊→ホル�
     }
     // BS48-077-e3 の任意確認が出る
     assert(s.pendingChoice !== null && s.pendingChoice.pid === "p1" && s.pendingChoice.optional === true, "useGrandwalkerSkill の任意確認が出る")
-    assert(handleAction(s, "p1", { type: "resolveChoice", option: "発揮する" }) === null, "発揮するを選択")
+    assert(handleAction(s, "p1", { type: "resolveChoice", option: "発動する" }) === null, "発動するを選択")
     // ホルスの【神技：4】でデッキ上3枚オープン→爪鳥の召喚選択（あるいは自動）
     if (s.pendingChoice && s.pendingChoice.pid === "p1") {
         assert(handleAction(s, "p1", { type: "resolveChoice" }) === null, "オープンした爪鳥の召喚をスキップしてデッキ下へ")
