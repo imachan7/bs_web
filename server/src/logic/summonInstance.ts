@@ -44,7 +44,19 @@ export function createSummoned(state: GameState, pid: PlayerId, cardId: string, 
     const byEffect = byEffectActorPid !== undefined ? { actorPid: byEffectActorPid } : undefined
     inst.isRested = resolveSummonRested(state, pid, cardId, exhausted, byEffect, inst.isRested)
     initSelfDeckSideCores(state, inst)
+    if (byEffectActorPid !== undefined) applySkipOracleOnEffectSummon(inst)
     return inst
+}
+
+// 「このカードを効果で召喚するとき、《神託》は発揮されない」（W49-1・BS49-007）。
+// 効果で召喚された（byEffectActorPid !== undefined）すべての入口が createSummoned を通るため、ここ1か所で noOracle を立てる
+function applySkipOracleOnEffectSummon(inst: CardInstance): void {
+    for (const e of getCard(inst.cardId).effects) {
+        if (e.kind !== "skipOracleOnEffectSummon") continue
+        inst.noOracle = true
+        noteCoverage(e, "skipOracleOnEffectSummon")
+        return
+    }
 }
 
 // 「このカードを召喚するとき、ボイドからコアをデッキの横に置く」。《煌臨》・【チェンジ】は召喚ではないので置かない
