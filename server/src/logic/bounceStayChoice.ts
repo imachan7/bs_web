@@ -150,6 +150,22 @@ function findBounceStayOffer(
                 if (!canPayBounceStayCost(state, ownerPid, inst, inst, effect)) continue
                 return { ownerPid, inst, source: inst, effect, key }
             }
+            // 合体中ブレイヴの scope:"self" + whileCombined 由来（revive.ts と同じ形。SD54-010）
+            for (const brave of state.players[ownerPid].field.combinedBraves) {
+                if (!hostsOf(state.players[ownerPid], brave).some((h) => h.instanceId === inst.instanceId)) continue
+                const braveLevel = currentLevel(brave).level
+                for (const effect of getCard(brave.cardId).effects) {
+                    if (effect.kind !== "reviveOnDestroy" || effect.scope !== "self" || effect.whileCombined === undefined || effect.optional !== true) continue
+                    if (!alsoOnReturnCovers(effect, w.to)) continue
+                    if (!entryActive(state, ownerPid, brave, effect, braveLevel, inst)) continue
+                    if (reviveLimitBlocked(state, ownerPid, effect, brave)) continue
+                    if (!matchesTarget(state, ownerPid, inst, effect.filter, brave.instanceId)) continue
+                    const key = offerKey(inst.instanceId, brave.instanceId, effect.id)
+                    if (declined.includes(key)) continue
+                    if (!canPayBounceStayCost(state, ownerPid, inst, brave, effect)) continue
+                    return { ownerPid, inst, source: brave, effect, key }
+                }
+            }
         }
         for (const source of effectSources(state, ownerPid)) {
             if (suppressSelf && (source.instanceId === inst.instanceId || (source.braveCombined === true && hostsOf(state.players[ownerPid], source).some((h) => h.instanceId === inst.instanceId)))) continue
