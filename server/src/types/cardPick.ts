@@ -21,6 +21,7 @@ export type CardPick = {
     hasWhileCombined?: true
     symbolless?: true
     imajinOnly?: true
+    sagaOnly?: true // 神話ブレイヴだけ（braveKind＝isSagaBrave で判定。系統「神話」では決めない。Q29236）
     name?: string
     keyword?: Keyword
     keywordExclude?: Keyword

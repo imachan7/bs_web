@@ -6,7 +6,7 @@ import type { Board } from "../board"
 import { card } from "../cardDb"
 import { checkMainTimingError } from "../magicTiming"
 import { ownHandKeyword, zoneSpiritEffectsDisabled } from "./constraints"
-import { flashHandSummonKind } from "./flashSummon"
+import { flashHandSummonKind, flashSummonGrandwalkerPaySources } from "./flashSummon"
 import { summonExhaustChoice } from "./summonExhaustChoice"
 import { activeFlashSummonFromHand, flashSummonFromHandConditionMet } from "./keywordState"
 import type { SummonMode, SummonModeDef } from "./summonMode"
@@ -35,11 +35,27 @@ export function summonModesFor(
         if (kind === "flashEffect") {
             const entry = activeFlashSummonFromHand(board, pid, cardId, zone)
             if (entry !== undefined) {
-                defs.push({
-                    mode: { kind: "flashSummon", effectId: entry.id },
-                    label: flashSummonLabel(cardId),
-                    payment: entry.payment === "reserveOnly" ? "reserveOnly" : "normal",
-                })
+                if ("orGrandwalkerCost" in entry) {
+                    defs.push({
+                        mode: { kind: "flashSummon", effectId: entry.id },
+                        label: `フラッシュ召喚する（${entry.fixedCost}コスト）`,
+                        payment: "normal",
+                    })
+                    const gwPay = flashSummonGrandwalkerPaySources(board, pid, cardId, zone)
+                    for (const gw of gwPay?.sources ?? []) {
+                        defs.push({
+                            mode: { kind: "flashSummon", effectId: entry.id, grandwalkerPaySourceId: gw.instanceId },
+                            label: `${card(gw.cardId).name}のコア${entry.orGrandwalkerCost.count}個をボイドに置いて召喚する`,
+                            payment: "normal",
+                        })
+                    }
+                } else {
+                    defs.push({
+                        mode: { kind: "flashSummon", effectId: entry.id },
+                        label: flashSummonLabel(cardId),
+                        payment: entry.payment === "reserveOnly" ? "reserveOnly" : "normal",
+                    })
+                }
             }
         }
         if (zone === "hand" && board.phase === "attack" && ownHandKeyword(board, cardId, "resshinsoku") && board.players[pid].trashCores >= 5) {
@@ -90,7 +106,10 @@ export function summonModeAvailable(
     return summonModesFor(board, pid, cardId, zone).some(
         (d) =>
             d.mode.kind === mode.kind &&
-            (d.mode.kind !== "flashSummon" || (mode.kind === "flashSummon" && d.mode.effectId === mode.effectId)) &&
+            (d.mode.kind !== "flashSummon" ||
+                (mode.kind === "flashSummon" &&
+                    d.mode.effectId === mode.effectId &&
+                    d.mode.grandwalkerPaySourceId === mode.grandwalkerPaySourceId)) &&
             (d.mode.kind !== "normal" || (mode.kind === "normal" && d.mode.exhausted === mode.exhausted)),
     )
 }

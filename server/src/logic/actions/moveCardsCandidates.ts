@@ -84,11 +84,11 @@ export function sameCostViableCosts(ids: string[], need: number): Set<number> {
 }
 
 export function zoneOf(player: PlayerState, from: MoveCards["from"] | "burst"): string[] {
-    return from === "hand" ? player.hand : from === "deck" ? player.deck : from === "tegamoto" ? player.tegamoto : from === "burst" ? (player.burst === null ? [] : [player.burst]) : player.trashCards
+    return from === "hand" ? player.hand : from === "deck" ? player.deck : from === "tegamoto" ? player.tegamoto : from === "tegamotoFaceDown" ? player.tegamotoFaceDown : from === "burst" ? (player.burst === null ? [] : [player.burst]) : player.trashCards
 }
 
 export function zoneLabel(from: MoveCards["from"] | "burst"): string {
-    return from === "hand" ? "手札" : from === "deck" ? "デッキ" : from === "tegamoto" ? "手元" : from === "burst" ? "バースト" : from === "fieldMagic" ? "フィールド" : "トラッシュ"
+    return from === "hand" ? "手札" : from === "deck" ? "デッキ" : from === "tegamoto" || from === "tegamotoFaceDown" ? "手元" : from === "burst" ? "バースト" : from === "fieldMagic" ? "フィールド" : "トラッシュ"
 }
 
 // 読み替え・再入で、きっかけのカード・発生源の色と種別・選択結果をそのまま渡す（ctx.resolve は省略した値を引き継がない）
@@ -212,6 +212,7 @@ export function moveCardCandidates(state: GameState, owner: PlayerId, action: Mo
                 (onlyIdx !== undefined ? onlyIdx.has(j) : !action.onlyEventCard || id === targetInstanceId) &&
                 (effectiveFrom(action) !== "trash" || !isTrashCardProtected(id, state, zonePid, owner)) &&
                 (effectiveFrom(action) !== "tegamoto" || !tegamotoImmuneFor(state, zonePid, owner, { kind: "card", cardId: id, faceDown: false })) &&
+                (effectiveFrom(action) !== "tegamotoFaceDown" || !tegamotoImmuneFor(state, zonePid, owner, { kind: "card", faceDown: true })) &&
                 ((effectiveFrom(action) !== "trash" && effectiveFrom(action) !== "tegamoto") ||
                     (action.dest !== "hand" && action.dest !== "deckTop" && action.dest !== "deckBottom") ||
                     !cardSelfCantReturnOrSwap(id, effectiveFrom(action) as "trash" | "tegamoto", action.dest === "hand" ? "hand" : "deck")) &&
@@ -252,7 +253,9 @@ export function moveCardsPayable(state: GameState, owner: PlayerId, self: CardIn
     const zonePid = action.side === "opponent" ? opponentOf(owner) : owner
     const handAllowed = !(action.from === "hand" && action.dest === "trash" && !canDiscardHand(state, zonePid))
     const primaryCands = action.from === "fieldMagic" || !handAllowed ? [] : moveCardCandidates(state, owner, action, undefined, self?.cardId, self)
-    const alsoCands = action.alsoFrom !== undefined && action.from !== "fieldMagic" && action.alsoFrom !== "fieldMagic" ? moveCardCandidates(state, owner, { ...action, pendingZone: action.alsoFrom } as MoveCards, undefined, self?.cardId, self) : []
+    const alsoCands = action.alsoFrom === "tegamotoFaceDown"
+        ? (tegamotoImmuneFor(state, zonePid, owner, { kind: "card", faceDown: true }) ? [] : state.players[zonePid].tegamotoFaceDown.map((_, j) => j))
+        : action.alsoFrom !== undefined && action.from !== "fieldMagic" && action.alsoFrom !== "fieldMagic" ? moveCardCandidates(state, owner, { ...action, pendingZone: action.alsoFrom } as MoveCards, undefined, self?.cardId, self) : []
     const alsoFieldMagicCount = action.alsoFrom === "fieldMagic" && action.from !== "fieldMagic" ? fieldMagicCandidates(state, owner, action, self?.cardId).length : 0
     // from:"fieldMagic"（F19）は候補が field.magics 側にある（moveCardCandidates はトラッシュを見てしまう）。
     // alsoFrom:"trash" ならトラッシュ側の候補も数える。pay のコストとして書くときの成立判定（BSC18-028-3・032-2）

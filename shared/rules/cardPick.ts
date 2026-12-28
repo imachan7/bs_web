@@ -11,6 +11,7 @@ import { cardColorsInZone, cardHasTeam, hasAtLeastColors, hasKeyword, isOnlyColo
 import { cardFamilies, cardHasFamily } from "./keywordState"
 import { isMagicCard, revealedAsEffect } from "./magicAs"
 import { isImajinBrave } from "./imajin"
+import { isSagaBrave } from "./sagaBrave"
 import { cardHasAccel } from "./targetFilter"
 import { resolveSelfCostAs } from "./selfCostAs"
 
@@ -112,6 +113,7 @@ export function matchesPick(
     if (pick.hasWhileCombined === true && !c.effects.some((e) => "whileCombined" in e && e.whileCombined !== undefined)) return false
     if (pick.symbolless === true && c.symbol.length !== 0) return false
     if (pick.imajinOnly === true && !isImajinBrave(id)) return false
+    if (pick.sagaOnly === true && !isSagaBrave(id)) return false
     if (pick.hasTrigger !== undefined && !c.effects.some((e) => e.kind === "triggered" && e.trigger === pick.hasTrigger)) return false
     if (pick.hasSpiritSoul === true && !c.effect.includes("【スピリットソウル：")) return false
     if (pick.keyword !== undefined && !hasKeyword(id, pick.keyword)) return false

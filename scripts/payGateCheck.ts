@@ -57,7 +57,7 @@ const GATE_KINDS_WITH_COST = new Set(["reviveOnDestroy", "activated", "handActiv
 // キーワード（keyword エントリと handKeywordGrant の keyword）
 const GATE_KEYWORDS = new Set(["soku", "soulSoku", "resshinsoku", "tensho", "hyoheki", "kyoshu", "shorai"]) // shorai は keywords/shorai.ts が「発動しますか？」を必ず出す（候補が無ければ聞かない）
 // 支払いを引数で持つ action の欄
-const GATE_PARAMS = ["payCost", "costDestroyOwnSpiritSameCost", "costSkipCoreStep", "costSkipDraw", "thenPay"]
+const GATE_PARAMS = ["payCost", "costDestroyOwnSpiritSameCost", "costSkipCoreStep", "costSkipDraw", "thenPay", "afterPay"]
 
 // 確認を出さないのが正しいもの・「ことで」がコストの意味でないもの
 const VERIFIED: Record<string, string> = {
@@ -98,6 +98,7 @@ const VERIFIED: Record<string, string> = {
     "CB06-X06": "2つ目の「ことで」は Lv2･Lv3 フラッシュの useChangeFree（from: kourinOrigin）。戻す煌臨元カードと発揮する【チェンジ】が同一カードのため pay に分けると選び直しになる。起動可否は payResolve.ts が検証し、対話時は戻すカードを1回だけ選ぶ",
     "BS49-X02": "flashSummonFromHand の requireOtherHandAtLeast: 1 が手札1枚を裏向きで手元に置けるかを召喚前に検証し（Q7853）、召喚を選んだ時点でコストを払って実行する",
     "BS49-019": "burstActivationNegate（excludeOwnTegamotoFaceDown: 2）が破棄できるバーストかつ裏向き手元2枚以上のときだけ任意選択（断れる）を必ず出す（Q7778〜Q7781）",
+    "BS48-044": "chooseActionMode が「相手のバースト1つを破棄する／破棄しない」の2択を必ず出し（バーストが無いときはモード1が候補から外れる）、破棄できなかったとき（耐性含む）と破棄しなかったときの両方でブロックされないを解決する（Q7720）",
 }
 
 function countGates(node: unknown): number {
