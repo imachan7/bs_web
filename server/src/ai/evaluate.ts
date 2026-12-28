@@ -11,6 +11,7 @@
 import { nexusInstances } from "../../../shared/rules/grandwalker"
 import { isTrashWaiting } from "../../../shared/rules/waiting"
 import { battlers } from "../../../shared/rules/level"
+import { findCombatant } from "../../../shared/rules/tenshin"
 import type { CardInstance, GameAction, GameView, PlayerId } from "../type"
 import { getCard } from "../logic/GameState"
 import { canBlock } from "../../../shared/block"
@@ -126,8 +127,8 @@ function bonusFlipsBattle(view: GameView, me: PlayerId, bonus: number): boolean 
     const iAttack = view.turnPlayer === me
     const mineId = iAttack ? battle.attackerInstanceId : battle.blockerInstanceId
     const theirsId = iAttack ? battle.blockerInstanceId : battle.attackerInstanceId
-    const mine = battlers(view.players[me]).find((s) => s.instanceId === mineId)
-    const theirs = battlers(view.players[opponentOf(me)]).find((s) => s.instanceId === theirsId)
+    const mine = findCombatant(view.players[me], mineId)
+    const theirs = findCombatant(view.players[opponentOf(me)], theirsId)
     if (!mine || !theirs) return false
     const mineBp = effectiveBp(view, me, mine)
     const theirsBp = effectiveBp(view, opponentOf(me), theirs)
@@ -241,12 +242,10 @@ export function scoreMove(view: GameView, me: PlayerId, move: AiMove): number {
             return after > before ? 75 : 5
         }
         case "block": {
-            const blocker = battlers(my).find((s) => s.instanceId === action.instanceId)
+            const blocker = findCombatant(my, action.instanceId)
             const battle = view.battle
             if (!blocker || !battle) return 0
-            const attacker = battlers(opp).find(
-                (s) => s.instanceId === battle.attackerInstanceId,
-            )
+            const attacker = findCombatant(opp, battle.attackerInstanceId)
             const blockerBp = effectiveBp(view, me, blocker)
             const attackerBp = attacker ? effectiveBp(view, opponentOf(me), attacker) : 0
             // ライフが残り1なら、失う体を惜しまずに止める

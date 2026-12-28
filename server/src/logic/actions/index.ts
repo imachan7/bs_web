@@ -81,6 +81,7 @@ import exDrive from "../keywords/exDrive"
 import fuuin from "../keywords/fuuin"
 import grandwalkerCores from "../grandwalker/cores"
 import grandwalkerSkill from "../grandwalker/skill"
+import tenshin from "../grandwalker/tenshin"
 import oracle from "../grandwalker/oracle"
 import keywordResolved from "../keywords/keywordResolved"
 import accel from "../keywords/accel"
@@ -187,6 +188,7 @@ const ACTION_HANDLERS: ActionRegistry = {
     ...fuuin,
     ...grandwalkerCores,
     ...grandwalkerSkill,
+    ...tenshin,
     ...oracle,
     ...keywordResolved,
     ...accel,
