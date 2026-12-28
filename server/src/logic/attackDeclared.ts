@@ -12,6 +12,7 @@ import type { CollectedTrigger } from "./blockDeclared"
 import { offerImmediateBurst } from "./keywords/burstImmediate"
 import { ownSpiritAttackedHandFreeSummonItems, ownSpiritAttackedHandKourinItems } from "./handFreeSummon"
 import { burstSetSummonItem, offerBurstSetSummon } from "./burstSetSummon"
+import { collectTrashReturnOnEvent } from "./trashReturnOnEvent"
 
 // アタック宣言の列に入る効果を集める（解決はしない）。宣言時だけでなく、列を1つ解決するたびの
 // 集め直し（#1090）でも同じものを呼ぶ。バースト判定は宣言時に1回だけなので、checks を渡した
@@ -29,6 +30,7 @@ export function collectAttackTriggers(
     // 手札の「アタックしたそのスピリットに《煌臨》で重ねられる」（BS43-033-2）も同じ列に並ぶ
     items.push(...ownSpiritAttackedHandKourinItems(state, pid, inst))
     items.push(...ownSpiritAttackedHandFreeSummonItems(state, pid, inst))
+    collectTrashReturnOnEvent(state, { event: "ownSpiritAttack", pid, subject: inst }, items)
     fireTrigger(state, pid, inst, "onAttack", undefined, undefined, undefined, undefined, undefined, undefined, items)
     if (!directed) fireTrigger(state, pid, inst, "onBattleStart", "attacker", undefined, undefined, undefined, undefined, undefined, items)
     const colors = instColors(inst)

@@ -8,7 +8,7 @@ import { grantedZoneNames, matchesPick } from "./cardPick"
 import { cardSelfImmuneInZone } from "./cardSelfImmunity"
 import { canDiscardHand } from "./constraints"
 import { grandwalkerPaySources, isEffectPayPaid } from "./effectPay"
-import { handGainDenial, ownHandDiscardModFor } from "./handGate"
+import { handGainCapFor, handGainDenial, ownHandDiscardModFor } from "./handGate"
 import { handImmuneFor } from "./handImmunity"
 import { keywordSummonPayRewrite, keywordSummonPayRewriteKeyword } from "./keywordSummonPayRewrite"
 import { battlers, isTrashCardProtected } from "./level"
@@ -139,10 +139,15 @@ export function moveCardsPayableShared(
     if (
         (action.from === "trash" || action.from === "deck" || action.from === "tegamoto" || action.from === "fieldMagic") &&
         action.dest === "hand" &&
-        action.alsoFrom === undefined &&
-        handGainDenial(board, { pid: owner, from: action.from, cause: "effect", srcColors }, ctx?.effectSource)
+        action.alsoFrom === undefined
     ) {
-        return false
+        if (handGainDenial(board, { pid: owner, from: action.from, cause: "effect", srcColors, srcType }, ctx?.effectSource)) {
+            return false
+        }
+        const cap = handGainCapFor(board, { pid: owner, from: action.from, cause: "effect", srcType }, ctx?.effectSource)
+        if (cap !== undefined && typeof action.count === "number" && !action.upTo && cap < action.count) {
+            return false
+        }
     }
     const zonePid = action.side === "opponent" ? opponentOf(owner) : owner
     if (action.from === "deck" && action.dest === "excluded") {

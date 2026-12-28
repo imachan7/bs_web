@@ -10183,7 +10183,7 @@
         "kind": "trashReturnOnOwnSpiritDestroyed",
         "levels": null,
         "familyFilter": "妖蛇",
-        "byOpponentOnly": false,
+        "by": "any",
         "includeVanish": false,
         "oncePerTurn": false
       },
