@@ -100,9 +100,41 @@ BS48-086 の「相手の効果で数えられない」（F48-4）と BS49 の「
 
 手元の欄に、裏向きのカードを裏面で並べる。持ち主は押すと中身を見られる（召喚・使用もそこから行う）。相手には裏面の枚数だけを出す。新しい画面は作らない。
 
-## 5. 作る順
+## 5. S10・S11・S13 の形
 
-1. S4〜S8（小さく、互いに触る場所が重ならない）
-2. S1 → S2
-3. S3
-4. S9〜S13
+### S10：手札・手元・トラッシュからの誘発召喚
+
+`freeSummonFromHand` は、いつ（`event`）・どこから（`zones`）・支払い（`pay`）をもう欄で持っている（97件が使用）。**作り替えず、出来事だけを足す。** 名前も変えない（97件とテストを直す手間に見合わない）。
+`server/src/logic/handFreeSummon.ts` は1998行で上限の目前。足す前に、相手の行動で誘発する召喚（`opponent…` の出来事）を `summonOnOpponentAction.ts` へ移す。
+
+| 足す出来事・欄 | カード |
+| :-- | :-- |
+| `event: "opponentBattlerAttacked"`・`subject`（種類・コスト・シンボルの数で絞る） | BS49-013（アルティメット・4コスト）・BS49-060（コスト2・通常の支払い）・BS51-021（トラッシュ・シンボル2つ以上・2コスト。アタックした時点でトラッシュにあること：Q8053） |
+| `ownLifeLost` に `by: "opponent"` を書けるようにし、`pay: "cost"` を通す | BS49-076 |
+| `ownSpiritDestroyed` の `reviveAllDestroyedOwn` と並ぶ「破壊された1体を同じ状態で残す」 | BS49-038 |
+| `event: "ownBurstDiscardedByOpponent"`・`burstPick` | BS50-011 |
+| `event: "opponentSummonedWithoutPaying"`（0コスト・軽減で0になった通常の召喚を含み、バースト効果は含まない：Q8093） | BS51-055 |
+| `event: "ownAttackStepStart"`・`condition: { isExtraTurn: true }` | BS48-010 |
+
+### S11：トラッシュから手札に戻る誘発
+
+`trashReturnOnEvent` を1つ足し、きっかけは `on` の判別共用体で持つ（自分のスピリットのアタック・相手のスピリットの消滅・相手の召喚）。出来事が起きた時点でトラッシュにあった札だけが対象（Q8044）。
+破壊を見る `trashReturnOnOwnSpiritDestroyed` は、`byOpponentOnly` を `by: "any" | "opponent" | "opponentEffect"` に替える（BS51-023 はバトルの破壊を含まない）。
+今ある9種の `trashReturnOn…` をこの形へまとめるのは、超煌臨編のカードを入れ終えてから別の PR で行う。
+
+### S13：追加のターン（#2305 で入った）
+
+`GameState.extraTurns` に行う人ごとに積み、`advanceTurnPlayer` だけが次のターンプレイヤーを決める。「行う側が変わる」は積む時点で1回だけ見る（Q19559・Q19560）。
+「追加でターン/ステップを行えない」（BS49-093・BS51-080）と打ち消し（BS48-040）は、そのカードを入れるときに、積む所と取り出す所へ足す。
+
+### 後回し
+
+S2（【PS装甲】【弾幕】）は SD52〜54 にしか無いので、BS48〜51 のあとに作る。
+
+## 6. 作る順
+
+1. S4〜S8・S9・S13・S1 の手順1（済み、または PR 中）
+2. S1 の手順2・S11
+3. S10 → S12
+4. S3
+5. S2（SD52〜54 の前）

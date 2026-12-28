@@ -7,6 +7,8 @@ import { findInstanceAnywhere, getCard, log, suspend, findBattler } from "./Game
 import { checkNexusDeplete } from "./removal"
 import { canPayOpponentMillCount, collectPickManyEntries, payOpponentMillCount } from "./revive"
 import { notifyHandDiscardedByEffect } from "./fieldEventTriggers"
+import { soulCoreToTrashBlocked } from "../../../shared/rules/constraints"
+import { normalCoresOn, normalReserveOf } from "./soulCore"
 
 type Target = { pid: PlayerId; instanceId: string; context?: DestroyContext }
 type ReviveEffect = Extract<EffectDef, { kind: "reviveOnDestroy" }>
@@ -26,20 +28,21 @@ const keyOf = (sourceInstanceId: string, effectId: string): string => `${sourceI
 function fieldOrReserveCoreCandidates(state: GameState, pid: PlayerId, keepingIds: readonly string[]): string[] {
     const player = state.players[pid]
     const removable = (i: CardInstance): boolean => coreRemovalAllowed(state, { ownerPid: pid, target: i, amount: 1, cause: "cost", actorPid: pid }) >= 1
+    const blocked = soulCoreToTrashBlocked(state, pid)
     const fieldCands = [...player.field.spirits, ...player.field.ultimates, ...player.field.nexuses].filter(
-        (i) => (keepingIds.includes(i.instanceId) ? i.cores >= 2 : i.cores > 0) && removable(i),
+        (i) => (keepingIds.includes(i.instanceId) ? i.cores >= 2 : i.cores > 0) && (!blocked || normalCoresOn(player, i) > 0) && removable(i),
     )
-    return [...(player.reserve > 0 ? [coreZoneChoiceId("reserve", pid)] : []), ...fieldCands.map((i) => i.instanceId)]
+    return [...((blocked ? normalReserveOf(player) : player.reserve) > 0 ? [coreZoneChoiceId("reserve", pid)] : []), ...fieldCands.map((i) => i.instanceId)]
 }
 
 function payFieldOrReserveOneToTrash(state: GameState, pid: PlayerId, pick: string): boolean {
     const player = state.players[pid]
     if (pick === coreZoneChoiceId("reserve", pid)) {
-        if (player.reserve < 1) return false
+        if ((soulCoreToTrashBlocked(state, pid) ? normalReserveOf(player) : player.reserve) < 1) return false
         player.reserve -= 1
     } else {
         const from = [...player.field.spirits, ...player.field.ultimates, ...player.field.nexuses].find((i) => i.instanceId === pick)
-        if (!from || from.cores < 1) return false
+        if (!from || (soulCoreToTrashBlocked(state, pid) ? normalCoresOn(player, from) : from.cores) < 1) return false
         from.cores -= 1
         checkNexusDeplete(state, pid, from, pid)
     }

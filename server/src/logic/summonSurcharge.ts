@@ -48,7 +48,7 @@ export function payVoidToll(state: GameState, pid: PlayerId, cardData: CardData,
 }
 
 function canPayFreeSummonSurchargeBase(state: GameState, pid: PlayerId, cardData: CardData, extraNeeded: number, batch: boolean, reserveOnly: boolean, sourceKeep: SourceCoreKeep | undefined, effectSourceColors: readonly Color[], suppCtx: SummonSuppressionContext | undefined): boolean {
-    return summonPayPlan(state, pid, surchargeOwed(state, pid, cardData, batch, true, effectSourceColors, suppCtx) + extraNeeded, reserveOnly, false, sourceKeep) !== null
+    return summonPayPlan(state, pid, surchargeOwed(state, pid, cardData, batch, true, effectSourceColors, suppCtx) + extraNeeded, reserveOnly, false, sourceKeep, extraNeeded) !== null
 }
 
 // 余分を払い、置くコア（maintain）のうちフィールドのコアで賄えた数と、
@@ -68,7 +68,7 @@ export function payFreeSummonSurchargeKeeping(state: GameState, pid: PlayerId, c
 function payFreeSummonSurchargeBase(state: GameState, pid: PlayerId, cardData: CardData, batch: boolean, maintain: number, reserveOnly: boolean, sourceKeep: SourceCoreKeep | undefined, effectSourceColors: readonly Color[], suppCtx: SummonSuppressionContext | undefined): { placedFromField: number; soulMaintain: boolean } | null {
     const n = surchargeOwed(state, pid, cardData, batch, true, effectSourceColors, suppCtx)
     if (n === 0 && normalReserveOf(state.players[pid]) >= maintain) return { placedFromField: 0, soulMaintain: false }
-    const plan = summonPayPlan(state, pid, n + maintain, reserveOnly, false, sourceKeep)
+    const plan = summonPayPlan(state, pid, n + maintain, reserveOnly, false, sourceKeep, maintain)
     if (plan === null) return null
     const paid = payAutoPlan(state, pid, n, maintain, plan)
     if (n === 0) return paid

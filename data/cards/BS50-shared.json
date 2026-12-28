@@ -1,0 +1,320 @@
+[
+  {
+    "cardId": "BS50-041",
+    "name": "ヴィシュナーガ・チャンダス",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 3,
+    "reduction": [
+      "white",
+      "white",
+      "god"
+    ],
+    "family": [
+      "甲竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "手札にあるこのカードは、自分のメインステップにコスト4以下の相手のスピリット1体を手札に戻すことで、2コスト支払って召喚できる。\nLv2『このスピリットのアタック時』\n相手のスピリット1体を手札に戻す。\nその後、自分の手札/手元にあるカードの合計枚数が相手と同じか少ないとき、ボイドからコア1個をこのスピリットに置く。",
+    "effects": [
+      {
+        "id": "BS50-041-e1",
+        "kind": "handActivated",
+        "timing": "main",
+        "turn": "own",
+        "cost": {
+          "present": true
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "return",
+            "to": "hand",
+            "count": 1,
+            "filter": {
+              "cost": {
+                "max": 4
+              },
+              "kinds": [
+                "spirit"
+              ]
+            }
+          },
+          "then": {
+            "type": "moveCards",
+            "from": "hand",
+            "dest": "summon",
+            "pay": {
+              "fixed": 2
+            },
+            "count": 1,
+            "onlySelfCard": true
+          }
+        }
+      },
+      {
+        "id": "BS50-041-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "return",
+              "to": "hand",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit"
+                ]
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": {
+                  "minus": [
+                    "ownHandPlusTegamoto",
+                    "opponentHandPlusTegamoto"
+                  ]
+                },
+                "atMost": 0
+              },
+              "then": {
+                "type": "placeCores",
+                "from": "void",
+                "to": "spirit",
+                "target": "self",
+                "count": 1
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS50-043",
+    "name": "ヴィシュナーガ・ヴァターラ",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 5,
+    "reduction": [
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "天渡",
+      "甲竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットのアタック時』\n相手のスピリット1体を手札に戻す。\nその後、自分の手札/手元にあるカードの合計枚数が相手と同じか少ないとき、ターンに1回、このスピリットは回復する。\nLv2【重装甲：紫/黄/青】\nこのスピリットは、相手の紫/黄/青のスピリット/ブレイヴ/ネクサス/マジックの効果を受けない。",
+    "effects": [
+      {
+        "id": "BS50-043-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "return",
+              "to": "hand",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit"
+                ]
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": {
+                  "minus": [
+                    "ownHandPlusTegamoto",
+                    "opponentHandPlusTegamoto"
+                  ]
+                },
+                "atMost": 0
+              },
+              "oncePerTurn": "BS50-043-e1",
+              "then": {
+                "type": "refresh",
+                "target": "self"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS50-043-e2",
+        "kind": "keyword",
+        "keyword": "heavyArmor",
+        "levels": [
+          2
+        ],
+        "colors": [
+          "purple",
+          "yellow",
+          "blue"
+        ]
+      }
+    ]
+  },
+  {
+    "cardId": "BS50-RV010",
+    "name": "冥皇封滅呪",
+    "type": "magic",
+    "colors": [
+      "purple"
+    ],
+    "cost": 4,
+    "reduction": [
+      "purple",
+      "purple",
+      "god"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "【バースト：自分のライフ減少後】\n本来のコストが6以下の疲労状態の相手のスピリット1体を破壊する。\nまたは、コスト2以下の相手のスピリットすべてのコア2個ずつを相手のリザーブに置く。\nその後コストを支払うことで、このカードのフラッシュ効果を発揮する。\nフラッシュ：\n相手のスピリット1体を相手が破壊する。\nその後、自分のスピリット1体を破壊する。",
+    "effects": [
+      {
+        "id": "BS50-RV010-e1",
+        "kind": "burst",
+        "event": "ownLifeDamaged",
+        "action": {
+          "type": "chooseActionMode",
+          "modes": [
+            {
+              "label": "本来のコストが6以下の疲労状態の相手のスピリット1体を破壊する",
+              "actions": [
+                {
+                  "type": "destroy",
+                  "count": 1,
+                  "filter": {
+                    "rested": true,
+                    "maxPrintedCost": 6,
+                    "kinds": [
+                      "spirit"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "label": "コスト2以下の相手のスピリットすべてのコア2個ずつを相手のリザーブに置く",
+              "actions": [
+                {
+                  "type": "removeCores",
+                  "from": [
+                    "spirit"
+                  ],
+                  "target": "all",
+                  "filter": {
+                    "cost": {
+                      "max": 2
+                    },
+                    "kinds": [
+                      "spirit"
+                    ]
+                  },
+                  "count": 2
+                }
+              ]
+            }
+          ]
+        },
+        "thenPay": "flash"
+      },
+      {
+        "id": "BS50-RV010-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "chooserIsTarget": true,
+              "filter": {
+                "kinds": [
+                  "spirit"
+                ]
+              }
+            },
+            {
+              "type": "destroy",
+              "side": "own",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+]

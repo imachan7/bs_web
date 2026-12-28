@@ -10,6 +10,8 @@ import { hostsForWhileCombined } from "../../../shared/rules/imajin"
 import type { CardType, Color, EffectAction, GameState, PlayerId } from "../type"
 import { currentLevel, getCard, log, opponentOf } from "./GameState"
 import { canPayResolve } from "./actions/pay"
+import { soulCoreToTrashBlocked } from "../../../shared/rules/constraints"
+import { normalReserveOf } from "./soulCore"
 
 type Tax = {
     cost: EffectAction
@@ -169,7 +171,8 @@ export function reserveTaxPayDenial(
     const reserveUsed = useSoulCoreOnly
         ? (player.soulCore?.zone === "reserve" ? 1 : 0)
         : Math.max(0, cost - fieldPaid)
-    if (player.reserve - reserveUsed < reserveTax) {
+    const payableReserve = soulCoreToTrashBlocked(state, pid) ? normalReserveOf(player) : player.reserve
+    if (payableReserve - reserveUsed < reserveTax) {
         return `効果により、リザーブのコアが足りないため${on === "accel" ? "【アクセル】" : "マジックカード"}を使用できません`
     }
     return null
@@ -221,11 +224,11 @@ export function payHandCardUseTax(state: GameState, pid: PlayerId): void {
     const { total, sources } = handCardUseTax(state, pid)
     if (total <= 0) return
     const player = state.players[pid]
-    const paid = Math.min(player.reserve, total)
+    const paid = Math.min(soulCoreToTrashBlocked(state, pid) ? normalReserveOf(player) : player.reserve, total)
     if (paid <= 0) return
     player.reserve -= paid
     player.trashCores += paid
-    if (player.soulCore?.zone === "reserve" && player.reserve === 0) {
+    if (!soulCoreToTrashBlocked(state, pid) && player.soulCore?.zone === "reserve" && player.reserve === 0) {
         player.soulCore = { zone: "trash" }
     }
     log(state, `${player.name}は${sources.join("・")}の効果により、リザーブのコア${paid}個をトラッシュに置いた。`)

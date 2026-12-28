@@ -26,7 +26,7 @@ import { effectiveCost } from "../cost"
 import { braveCombineCandidates, combineOwnBraveCandidates } from "../summon"
 import { summonVoidToll } from "./summonToll"
 import { summonMinCores } from "./summonLevelCost"
-import { uTriggerDestroyBpBonusOn, activeConstraints, activeConstraintsWithSource, canDiscardHand, canExhaustNexus, cantBounceActive, costExhaustLocked, handCardBanned, hasGlobalConstraint, zoneSpiritEffectsDisabled, mustBeAttackTargetIds, timedAllFlashLocked, timedFlashLocked, timedKeywords, timedPlayerRules } from "./constraints"
+import { uTriggerDestroyBpBonusOn, activeConstraints, activeConstraintsWithSource, canDiscardHand, canExhaustNexus, cantBounceActive, costExhaustLocked, handCardBanned, soulCoreToTrashBlocked, hasGlobalConstraint, zoneSpiritEffectsDisabled, mustBeAttackTargetIds, timedAllFlashLocked, timedFlashLocked, timedKeywords, timedPlayerRules } from "./constraints"
 import { cardFamilies, cardHasFamily, hasContinuousKeywordGrant, matchesFamilyFilter, spiritHasKeyword } from "./keywordState"
 import type { Pierce } from "./pierce"
 import { combinePierce } from "./resistance"
@@ -745,8 +745,9 @@ function activatableAbilitiesOf(
             continue
         }
         if ("selfCoresToTrash" in e.cost) {
-            // 発生源自身の上のコアを払う（BS11-067 白き楯の長城Lv2）
-            if (host.cores < e.cost.selfCoresToTrash) continue
+            // 発生源自身の上のコアを払う（BS11-067 白き楯の長城Lv2）。opponentNoSoulCoreToTrash 中は通常コアだけ
+            const payable = soulCoreToTrashBlocked(board, pid) ? normalCoresOn(board.players[pid], host) : host.cores
+            if (payable < e.cost.selfCoresToTrash) continue
             out.push({ effectId: e.id, costLabel: `このカードの上のコア${e.cost.selfCoresToTrash}個を払って効果を発動` })
             continue
         }
@@ -802,7 +803,7 @@ function activatableAbilitiesOf(
         if (!("reserveToTrash" in e.cost)) continue
         if (e.cost.reserveOnly === true) {
             if (board.players[pid].reserve < e.cost.reserveToTrash) continue
-        } else if (costPayPlan(board, pid, Math.max(0, e.cost.reserveToTrash - (effectCostDiscountNexusShared(board, pid, source.cardId)?.amount ?? 0))) === null) continue
+        } else if (costPayPlan(board, pid, Math.max(0, e.cost.reserveToTrash - (effectCostDiscountNexusShared(board, pid, source.cardId)?.amount ?? 0)), undefined, false) === null) continue
         out.push({ effectId: e.id, costLabel: `コア${e.cost.reserveToTrash}個を払って効果を発動` })
     }
     return out

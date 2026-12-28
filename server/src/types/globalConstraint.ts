@@ -218,4 +218,5 @@ export type GlobalConstraintDef =
     | { type: "grandwalkerCoreFloorByOpponent"; name: string; floor: number } // G47-3（BS47-029 Lv2 floor:4「3個以下にならない」／BS47-082 Lv5 floor:5「4個以下にならない」）：自分のカード名 name の創界神ネクサスすべては、相手の効果でコアが floor 個より少なくならない。grandwalkerTakeableCores の1か所だけで読む
     | { type: "noCoresToGrandwalker" } // G47-12（BS47-055 Lv1-2）：お互い、創界神ネクサスにコアを置けない（《神託》・効果ともに不可。phase/turn/condition はエントリ直下で指定）
     | { type: "noKourin"; side: "both" | "opponent" } // FC5-6（CB05-055 Lv1-2 ダークタワー）：お互い（または相手）は《煌臨》（《神煌臨》含む：BSC33 Q12310）できない。手札側と《煌臨》対象の両方がこの効果を受けない場合のみ通過（Q23751）。判定は shared/rules/kourin.ts の canKourinOnto 1か所
+    | { type: "opponentNoSoulCoreToTrash"; whileOwnBattler: ResolvedTargetFilter } // 発生源の持ち主の**相手**は[ソウルコア]を相手自身のトラッシュに置けない（BS49-073・BS51-075）。whileOwnBattler に合う持ち主のアタッカーがアタックしている間だけ（excludeSelf は発生源自身を外す）。phase/turn はエントリ直下。判定は shared/rules/constraints.ts の soulCoreToTrashBlocked 1か所で、支払い・《煌臨》・効果移動の各経路がそれを読む。維持コアとして置く・リザーブ／ライフ／個体へ移すのは止めない
     | { type: "takeOpponentExtraTurn" } // S13（BS48-067 Lv4 聖刻妃クイン・セシャト）：相手が追加のターンを行う効果を発揮するとき、その効果に書かれた「自分のターン」を「相手のターン」に変更する（extraTurnAfterThis が積む時点で1回だけ見る。skipMainStep は引き継ぐ。Q19559・Q19560）

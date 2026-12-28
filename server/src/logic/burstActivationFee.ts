@@ -15,14 +15,14 @@ export function burstActivationFee(state: GameState, holderPid: PlayerId, cardId
 
 export function burstFeeUnpayable(state: GameState, holderPid: PlayerId, cardId: string, origin: BurstOrigin): boolean {
     const fee = burstActivationFee(state, holderPid, cardId, origin)
-    return fee > 0 && costPayPlan(state, holderPid, fee) === null
+    return fee > 0 && costPayPlan(state, holderPid, fee, undefined, false) === null
 }
 
 // ponytail: 支払い元は自動（costPayPlan：維持コアを残して払えなければ消滅させて払う）。支払い元を選ばせるなら askCostPay（summonSurcharge.ts）へ載せ替える
 export function payBurstActivationFee(state: GameState, holderPid: PlayerId, cardId: string, origin: BurstOrigin): void {
     const fee = burstActivationFee(state, holderPid, cardId, origin)
     if (fee <= 0) return
-    const plan = costPayPlan(state, holderPid, fee)
+    const plan = costPayPlan(state, holderPid, fee, undefined, false)
     if (plan === null) return
     payAutoPlan(state, holderPid, fee, 0, plan)
     log(state, `${state.players[holderPid].name}は${getCard(cardId).name}の発動のためコスト${fee}を支払った。`)

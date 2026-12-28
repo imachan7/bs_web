@@ -8,7 +8,7 @@ import { noteCoverage } from "../../../../shared/coverage"
 import { unknownCondition } from "../../../../shared/unknownCondition"
 import { entryActive } from "../../../../shared/rules/effectStop"
 import { handCardUseTaxDenial } from "../../../../shared/rules/handCardTax"
-import { timedPlayerRules } from "../../../../shared/rules/constraints"
+import { soulCoreToTrashBlocked, timedPlayerRules } from "../../../../shared/rules/constraints"
 import { canMoveKourinSoulFromField, godKourinDestSpirits, godKourinSourceGrandwalkers, instIsKourin, kourinCheck, kourinCheckCard, kourinSoulByHandDiscardEffect, kourinSoulToLifeEffect } from "../../../../shared/rules/kourin"
 import { judgeKourinSoul } from "../../../../shared/rules/kourinSoul"
 import { matchesTarget } from "../../../../shared/rules/targetFilter"
@@ -634,7 +634,7 @@ function stackKourin(
         } else if (soulChoice === undefined) {
             const soulCoreKourinBanned = timedPlayerRules(state, pid).some((r) => r.type === "forbidSoulCoreKourin")
             const place = player.soulCore?.zone === "instance" ? "field" : player.soulCore?.zone
-            const canSoulBase = !soulCoreKourinBanned && place !== undefined && judgeKourinSoul(place, checked.effect.soul).ok
+            const canSoulBase = !soulCoreKourinBanned && place !== undefined && judgeKourinSoul(place, checked.effect.soul).ok && !(checked.effect.soul === "trash" && soulCoreToTrashBlocked(state, pid))
             const canGod = godKourinSourceGrandwalkers(state, pid, nexusNameContains).length > 0 && godKourinDestSpirits(state, pid, kourinCardId, coreTo).length > 0
             if (canGod && !canSoulBase) {
                 return stackKourin(state, pid, kourinCardId, targetInstanceId, mode, passFlash, { godUseCore: true })
@@ -669,7 +669,7 @@ function stackKourin(
     ) {
         const place = player.soulCore?.zone === "instance" ? "field" : player.soulCore?.zone
         const soulEffect = kourinSoulToLifeEffect(state, pid, target)
-        const canTrash = place !== undefined && judgeKourinSoul(place, "trash").ok && canMoveKourinSoulFromField(state, pid, "trash")
+        const canTrash = place !== undefined && judgeKourinSoul(place, "trash").ok && canMoveKourinSoulFromField(state, pid, "trash") && !soulCoreToTrashBlocked(state, pid)
         const canLife =
             soulEffect !== null &&
             place !== undefined &&
@@ -743,6 +743,11 @@ function stackKourin(
             }
         }
 
+        if (!canTrash && canLife && soulEffect !== null) {
+            // トラッシュに置けない間（opponentNoSoulCoreToTrash 等）はライフ行きだけが残るので聞かずにそちらで重ねる
+            noteCoverage(soulEffect, "kourinSoulToLife")
+            return stackKourin(state, pid, kourinCardId, targetInstanceId, { ...mode, soul: "life" }, passFlash, true)
+        }
         if (state.interactiveTargets && canLife && soulEffect !== null) {
             noteCoverage(soulEffect, "kourinSoulToLife")
             suspend(state, {

@@ -23,7 +23,7 @@ const spawnTokenHandler: ActionHandler<"spawnToken"> = (ctx, action) => {
     let made = 0
     // ponytail: 「N体まで」は払える限り最大数を出し、置くコアの出どころも自動（summonPayPlan）。体数・支払い元を選ばせるなら PendingChoice を足す
     for (let i = 0; i < action.count; i++) {
-        const plan = summonPayPlan(state, owner, maintain)
+        const plan = summonPayPlan(state, owner, maintain, false, false, undefined, maintain)
         if (plan === null) break
         const { placedFromField, soulMaintain } = payAutoPlan(state, owner, 0, maintain, plan)
         player.reserve -= maintain - placedFromField - (soulMaintain ? 1 : 0)

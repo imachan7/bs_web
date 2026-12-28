@@ -1317,6 +1317,12 @@ export type EffectDefContinuous =
       }
     | {
           id: string
+          kind: "bpMinusBonus" // 自分の「BP-効果」の減少量に amount を足す（【強化】ではない。BS48-095・BS51-092。読み手は shared/rules/kyoka.ts の bpMinusBonusTotal 1か所で、【強化】の数・opponentKyokaSuppressed には掛からない）
+          levels: number[] | null
+          amount: number
+      }
+    | {
+          id: string
           kind: "uTriggerGuard" // Uトリガーで置かれたとき、そのUトリガーをガードする（札側の静的な性質。ultimateMaxCost 以下のコストのアルティメットに対してだけ。省略＝コスト不問）
           levels: number[] | null
           ultimateMaxCost?: number

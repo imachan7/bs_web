@@ -126,7 +126,7 @@ function counterWindowPayableOptions(state: GameState, pid: PlayerId, choice: No
             payable.add(label)
             continue
         }
-        const plan = autoPayPlan(state, pid, magicCounterCost(state, pid, card), false, "lv1")
+        const plan = autoPayPlan(state, pid, magicCounterCost(state, pid, card), false, "lv1", undefined, false)
         if (plan && !plan.soulFromReserve) payable.add(label)
     }
     return payable
@@ -186,7 +186,7 @@ function summonCardPayableWithoutVanish(state: GameState, pid: PlayerId, choice:
     // sourceKeep 付きで kept を作る。ここでも同じ制限で数えないと、
     // 賄えるつもりで選んで待ちで断る形が残る（#1949）
     const sourceKeep = sourceKeepOf(self, typeof act.sourceKeepLevel === "number" ? act.sourceKeepLevel : undefined)
-    const plan = autoPayPlan(state, pid, need, false, "lv1", sourceKeep)
+    const plan = autoPayPlan(state, pid, need, false, "lv1", sourceKeep, summonMinCores(state, pid, card) >= 1)
     return plan !== null && !plan.soulFromReserve
 }
 
@@ -218,7 +218,7 @@ function choiceMoves(state: GameState, pid: PlayerId): AiMove[] {
             choice.burstThenPay !== undefined &&
             ((head?.type === "if" && !ifCondMet(stubCtx(state, pid), head.cond)) ||
                 // 場のスピリットを消滅させないと払えないなら払わない（2026-11-22 ユーザー指示）
-                autoPayPlan(state, pid, choice.burstThenPay.cost, false, "lv1") === null ||
+                autoPayPlan(state, pid, choice.burstThenPay.cost, false, "lv1", undefined, false) === null ||
                 // アタックステップを終える効果は、相手にまだアタックできる回復状態のスピリットがいなければコアを温存する
                 (!oppReady && anyNode(choice.action, (x) => x.type === "endAttackStepAfterBattle")))
         // コストの支払い待ちは、スピリットを Lv1 で残す払い方を付けて答え、そう払えない選択肢は出さない（2026-11-22 ユーザー指示：
@@ -227,7 +227,7 @@ function choiceMoves(state: GameState, pid: PlayerId): AiMove[] {
         const kept: AiMove[] = []
         if (pay && !pay.reserveOnly && !pay.requireSoulCore && !wasteful) {
             ;(choice.options ?? []).forEach((option, i) => {
-                const plan = autoPayPlan(state, pid, pay.need + (pay.keepByOption?.[i] ?? pay.keep ?? 0) + (pay.tollKeep ?? 0), false, "lv1", pay.sourceKeep)
+                const plan = autoPayPlan(state, pid, pay.need + (pay.keepByOption?.[i] ?? pay.keep ?? 0) + (pay.tollKeep ?? 0), false, "lv1", pay.sourceKeep, (pay.keepByOption?.[i] ?? pay.keep ?? 0) >= 1)
                 if (plan && !plan.soulFromReserve) kept.push({ action: { type: "resolveChoice", option, paySources: plan.paySources }, reason: `選択：${option}` })
             })
         }
@@ -265,7 +265,7 @@ function fieldPaid(state: GameState, pid: PlayerId, check: (ps: PaySource[]) => 
     const reserve = normalReserveOf(state.players[pid])
     for (const keep of ["current", "lv1"] as const) {
         for (let n = reserve + 1; ; n++) {
-            const plan = autoPayPlan(state, pid, n, false, keep)
+            const plan = autoPayPlan(state, pid, n, false, keep, undefined, false)
             if (!plan || plan.soulFromReserve) break
             if (check(plan.paySources) === null) return plan.paySources
         }

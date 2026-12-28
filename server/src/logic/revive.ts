@@ -51,7 +51,8 @@ import { canDiscardBurstOf, discardBurstOf, ownHandDiscardModFor } from "./actio
 import { tryBurstReturnOnSelfDiscard } from "./keywords/burst"
 import { matchesPick } from "./actions/revealAction"
 import { removeFromField } from "./leaveField"
-import { moveSoulCore, normalReserveOf, soulCoreInReserve, soulCoreLeavesField } from "./soulCore"
+import { moveSoulCore, normalCoresOn, normalReserveOf, soulCoreInReserve, soulCoreLeavesField } from "./soulCore"
+import { soulCoreToTrashBlocked } from "../../../shared/rules/constraints"
 import { selfHasSoulCore, soulCoreInZone } from "../../../shared/rules/soulCore"
 import { onDeckInsertAt, onDeckRemoveTop } from "./zones/deckFaceUp"
 import { handGainDenial } from "./handGate"
@@ -779,17 +780,19 @@ function tryReviveOnDestroy(
         // 発生源自身のコアを払う（BS11-066 発見されし世界樹Lv2＝このネクサス上のコア3個）
         if (effect.cost?.sourceCoresToTrash !== undefined) {
             const need = effect.cost.sourceCoresToTrash
-            if (!source || source.cores < need || coreRemovalAllowed(state, { ownerPid: ownerPid, target: source, amount: need, cause: "cost", actorPid: ownerPid }) < need) return false
+            const sourcePayable = source && soulCoreToTrashBlocked(state, ownerPid) ? normalCoresOn(player, source) : source?.cores ?? 0
+            if (!source || sourcePayable < need || coreRemovalAllowed(state, { ownerPid: ownerPid, target: source, amount: need, cause: "cost", actorPid: ownerPid }) < need) return false
             source.cores -= need
             player.trashCores += need
             checkNexusDeplete(state, ownerPid, source, ownerPid)
             return true
         }
         if (effect.cost?.keepOneCoreRestToTrash) {
-            const excess = inst.cores - 1
+            const blocked = soulCoreToTrashBlocked(state, ownerPid)
+            const excess = blocked ? Math.max(0, normalCoresOn(player, inst) - (player.soulCore?.zone === "instance" && player.soulCore.instanceId === inst.instanceId ? 0 : 1)) : inst.cores - 1
             if (excess > 0 && coreRemovalAllowed(state, { ownerPid: ownerPid, target: inst, amount: excess, cause: "cost", actorPid: ownerPid }) < excess) return false
             if (excess > 0) {
-                inst.cores = 1
+                inst.cores -= excess
                 player.trashCores += excess
             }
             return true
@@ -803,7 +806,8 @@ function tryReviveOnDestroy(
         if (effect.cost?.oneCoreToTrash) {
             // BS09-063花の宮殿：対象のコア1個を持ち主のトラッシュへ。**コア1個でも支払う**ので、
             // 支払った結果0個になった個体は待機解除の後に維持コア割れで消滅する（2026-08-14 ユーザー確認）
-            if (inst.cores <= 0 || coreRemovalAllowed(state, { ownerPid: ownerPid, target: inst, amount: 1, cause: "cost", actorPid: ownerPid }) < 1) return false
+            const onePayable = soulCoreToTrashBlocked(state, ownerPid) ? normalCoresOn(player, inst) : inst.cores
+            if (onePayable <= 0 || coreRemovalAllowed(state, { ownerPid: ownerPid, target: inst, amount: 1, cause: "cost", actorPid: ownerPid }) < 1) return false
             inst.cores -= 1
             player.trashCores += 1
             return true
@@ -811,9 +815,9 @@ function tryReviveOnDestroy(
         if (effect.cost?.reserveCoresToTrash !== undefined) {
             // 持ち主のリザーブのコアN個を持ち主のトラッシュへ（F19・SD38-001）
             const need = effect.cost.reserveCoresToTrash
-            if (player.reserve < need) return false
+            if ((soulCoreToTrashBlocked(state, ownerPid) ? normalReserveOf(player) : player.reserve) < need) return false
             let rest = need
-            if (soulCoreInReserve(player) && normalReserveOf(player) < need) {
+            if (!soulCoreToTrashBlocked(state, ownerPid) && soulCoreInReserve(player) && normalReserveOf(player) < need) {
                 moveSoulCore(player, { zone: "trash" })
                 rest -= 1
             }
@@ -828,10 +832,11 @@ function tryReviveOnDestroy(
             // （PENDING_STATE.md の改訂文・2026-11-11 ユーザー確認）
             const removable = (i: CardInstance): boolean => coreRemovalAllowed(state, { ownerPid: ownerPid, target: i, amount: 1, cause: "cost", actorPid: ownerPid }) >= 1
             const reserveId = coreZoneChoiceId("reserve", ownerPid)
+            const blocked = soulCoreToTrashBlocked(state, ownerPid)
             const fieldCands = [...player.field.spirits, ...player.field.nexuses].filter(
-                (i) => (i.instanceId === inst.instanceId ? i.cores >= 2 : i.cores > 0) && removable(i),
+                (i) => (i.instanceId === inst.instanceId ? i.cores >= 2 : i.cores > 0) && (!blocked || normalCoresOn(player, i) > 0) && removable(i),
             )
-            const candidates = [...(player.reserve > 0 ? [reserveId] : []), ...fieldCands.map((i) => i.instanceId)]
+            const candidates = [...((blocked ? normalReserveOf(player) : player.reserve) > 0 ? [reserveId] : []), ...fieldCands.map((i) => i.instanceId)]
             if (candidates.length === 0) return false
             let pick = chosen?.instanceId
             if (pick !== undefined && !candidates.includes(pick)) return false
@@ -1467,13 +1472,14 @@ function tryReviveOnDestroy(
             return canPayOpponentMillCount(state, ownerPid, cost.opponentMillCount, costSourceType(source)) ? null : "相手のデッキが足りない"
         }
         if (cost.opponentUltimateCoreOneToReserve) return ultimateCoreCostCandidates(opponentOf(ownerPid), source).length === 0 ? "コアのある相手のアルティメットがいない" : null
-        if (cost.sourceCoresToTrash !== undefined) return !source || source.cores < cost.sourceCoresToTrash ? "コアが足りない" : null
+        if (cost.sourceCoresToTrash !== undefined) return !source || (soulCoreToTrashBlocked(state, ownerPid) ? normalCoresOn(player, source) : source.cores) < cost.sourceCoresToTrash ? "コアが足りない" : null
         if (cost.oneCoreToVoid) return inst.cores <= 1 ? "コアが足りない" : null
-        if (cost.oneCoreToTrash) return inst.cores <= 0 ? "コアが足りない" : null
-        if (cost.reserveCoresToTrash !== undefined) return player.reserve < cost.reserveCoresToTrash ? "リザーブのコアが足りない" : null
+        if (cost.oneCoreToTrash) return (soulCoreToTrashBlocked(state, ownerPid) ? normalCoresOn(player, inst) : inst.cores) <= 0 ? "コアが足りない" : null
+        if (cost.reserveCoresToTrash !== undefined) return (soulCoreToTrashBlocked(state, ownerPid) ? normalReserveOf(player) : player.reserve) < cost.reserveCoresToTrash ? "リザーブのコアが足りない" : null
         if (cost.fieldOrReserveOneToTrash) {
             const removable = (i: CardInstance): boolean => coreRemovalAllowed(state, { ownerPid, target: i, amount: 1, cause: "cost", actorPid: ownerPid }) >= 1
-            const any = player.reserve > 0 || (inst.cores >= 2 && removable(inst)) || [...player.field.spirits, ...player.field.nexuses].some((i) => i.instanceId !== inst.instanceId && i.cores > 0 && removable(i))
+            const blocked = soulCoreToTrashBlocked(state, ownerPid)
+            const any = (blocked ? normalReserveOf(player) : player.reserve) > 0 || (inst.cores >= 2 && (!blocked || normalCoresOn(player, inst) > 0) && removable(inst)) || [...player.field.spirits, ...player.field.nexuses].some((i) => i.instanceId !== inst.instanceId && i.cores > 0 && (!blocked || normalCoresOn(player, i) > 0) && removable(i))
             return any ? null : "トラッシュへ置けるコアがない"
         }
         if (cost.handDiscardOne) {

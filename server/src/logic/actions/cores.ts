@@ -12,6 +12,7 @@ import type { ActionHandler, ActionRegistry } from "./types"
 import type { CardType, CardInstance, Color, EffectAction, GameState, PlayerId, ResolvedTargetFilter } from "../../type"
 import { draw, getCard, instMinLevelCores, log, opponentOf } from "../GameState"
 import { moveSoulCore, normalCoresOn, normalReserveOf, normalTrashOf, soulCoreInclusionDecision, soulCoreOnInstance, stampSoulCorePlaced, wouldDeplete } from "../soulCore"
+import { soulCoreToTrashBlocked } from "../../../../shared/rules/constraints"
 import {
     isResisted,
     askPayToNegateIfNeeded,
@@ -51,15 +52,16 @@ function moveRichestSpiritCoresToTrash(state: GameState, pid: PlayerId, count: n
     let moved = 0
     while (remaining > 0) {
         const richest = battlers(player)
-            .filter((s) => s.cores > 0 && coreRemovalAllowed(state, { ownerPid: pid, target: s, amount: s.cores, cause: "cost", actorPid: pid }) > 0)
+            .filter((s) => (soulCoreToTrashBlocked(state, pid) ? normalCoresOn(player, s) : s.cores) > 0 && coreRemovalAllowed(state, { ownerPid: pid, target: s, amount: s.cores, cause: "cost", actorPid: pid }) > 0)
             .reduce<CardInstance | undefined>(
                 (best, s) => (best === undefined || s.cores > best.cores ? s : best),
                 undefined,
             )
         if (!richest) break
-        const take = planCoreRemovalTake(state, { ownerPid: pid, target: richest, amount: remaining, cause: "cost", actorPid: pid })
+        const blocked = soulCoreToTrashBlocked(state, pid)
+        const take = planCoreRemovalTake(state, { ownerPid: pid, target: richest, amount: blocked ? Math.min(remaining, normalCoresOn(player, richest)) : remaining, cause: "cost", actorPid: pid })
         if (take.total <= 0) break
-        if (take.soul) moveSoulCore(player, { zone: "trash" })
+        if (take.soul && !blocked) moveSoulCore(player, { zone: "trash" })
         richest.cores -= take.normal
         player.trashCores += take.normal
         remaining -= take.total
@@ -76,15 +78,17 @@ function moveRichestSpiritCoresToTrash(state: GameState, pid: PlayerId, count: n
 // 実際に置けた数を返す。維持コア割れになったスピリットは消滅する（moveRichestSpiritCoresToTrash）
 export function payCoresFromFieldOrReserveToTrash(state: GameState, pid: PlayerId, count: number): number {
     const player = state.players[pid]
-    const fromReserve = Math.min(count, player.reserve)
+    const fromReserve = Math.min(count, soulCoreToTrashBlocked(state, pid) ? normalReserveOf(player) : player.reserve)
     player.reserve -= fromReserve
     player.trashCores += fromReserve
+    if (!soulCoreToTrashBlocked(state, pid) && player.soulCore?.zone === "reserve" && player.reserve === 0 && fromReserve > 0) player.soulCore = { zone: "trash" }
     return fromReserve + moveRichestSpiritCoresToTrash(state, pid, count - fromReserve)
 }
 
 // 「自分のフィールド/リザーブ」から払えるコアの総量
 export function fieldOrReserveCores(state: GameState, pid: PlayerId): number {
     const player = state.players[pid]
+    if (soulCoreToTrashBlocked(state, pid)) return normalReserveOf(player) + battlers(player).reduce((n, sp) => n + normalCoresOn(player, sp), 0)
     return player.reserve + battlers(player).reduce((n, sp) => n + sp.cores, 0)
 }
 

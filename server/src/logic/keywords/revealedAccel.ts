@@ -227,7 +227,7 @@ function resolveRevealedAccel(
             trash(needsCostError)
             return
         }
-        const plan = costPayPlan(state, pid, cost)
+        const plan = costPayPlan(state, pid, cost, undefined, false)
         if (plan === null) {
             trash("使用コストを支払えなかった")
             return

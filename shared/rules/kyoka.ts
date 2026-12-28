@@ -37,3 +37,20 @@ if (continuousKeywordGrantCount(board, pid, target, "kyoka", kind, srcType === "
 }
 return total
 }
+
+// 自分の「BP-効果」への上乗せの合計（【強化】（黄）×1000＋bpMinusBonus の amount 合計）。
+// 読むのは actions/buff.ts（bpMinus）と actions/timedEffect.ts（bp の負の量）の2か所だけ。
+// bpMinusBonus は【強化】ではないので opponentKyokaSuppressed では止まらない
+export function bpMinusBonusTotal(board: Board, pid: PlayerId, srcType?: CardType): number {
+    let total = kyokaBonus(board, pid, "bpMinus", srcType) * 1000
+    for (const source of effectSources(board, pid)) {
+        const level = currentLevel(source).level
+        for (const effect of card(source.cardId).effects) {
+            if (effect.kind !== "bpMinusBonus") continue
+            if (!entryActive(board, pid, source, effect, level)) continue
+            noteCoverage(effect, "bpMinusBonus")
+            total += effect.amount
+        }
+    }
+    return total
+}
