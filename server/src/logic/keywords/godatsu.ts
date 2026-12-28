@@ -44,9 +44,9 @@ function isGodatsuTarget(state: GameState, opp: PlayerId, cardId: string, allowA
     return card.type === "spirit" && cardHasAccel(card)
 }
 
-// Q6304・BS39-065：強奪で発揮した効果ではカードはトラッシュから移動しない。
+// Q6304・BS39-065：強奪やフィールドマジックの効果発揮ではカードを移動させない。
 // フィールドに置く（placeSelfOnField）や手元置き（redirectUsedMagic）を無操作に差し替える
-function stripMoveFromTrash(action: EffectAction): EffectAction {
+export function stripMoveFromTrash(action: EffectAction): EffectAction {
     if (action.type === "placeSelfOnField" || action.type === "redirectUsedMagic") return { type: "noop" }
     if (action.type === "sequence") return { ...action, actions: action.actions.map(stripMoveFromTrash) }
     if (action.type === "if") {
@@ -60,12 +60,12 @@ function stripMoveFromTrash(action: EffectAction): EffectAction {
     return action
 }
 
-interface CastChoice {
+export interface CastChoice {
     label: string
     run: (state: GameState, owner: PlayerId) => void
 }
 
-function collectCastChoices(cardId: string, allowAccel: boolean): CastChoice[] {
+export function collectCastChoices(cardId: string, allowAccel: boolean, sourceLabel = "【強奪】"): CastChoice[] {
     const card = getCard(cardId)
     const choices: CastChoice[] = []
     if (isMagicCard(card)) {
@@ -73,7 +73,7 @@ function collectCastChoices(cardId: string, allowAccel: boolean): CastChoice[] {
         const flashEntries = card.effects.filter((e): e is MagicEntryDef => e.kind === "magic" && e.timing === "flash")
         const runMagic = (entries: MagicEntryDef[], timingLabel: string) => (state: GameState, owner: PlayerId) => {
             const colors = magicEffectiveColors(state, owner, card)
-            log(state, `${state.players[owner].name}は【強奪】で「${card.name}」の${timingLabel}効果をコストを支払わずに発揮した。`)
+            log(state, `${state.players[owner].name}は${sourceLabel}で「${card.name}」の${timingLabel}効果をコストを支払わずに発揮した。`)
             const actions = entries.map((e) => stripMoveFromTrash(e.action))
             const body: EffectAction = actions.length === 1 ? actions[0]! : { type: "sequence", actions }
             // Q6303：自分のマジック効果としてそのカードの色で解決する（相手の【装甲】等で判定される）

@@ -691,6 +691,7 @@ export interface PendingChoice {
         targetInstanceId?: string
         paySources?: PaySource[]
         fromTegamoto?: boolean
+        fromTegamotoFaceDown?: true
         // 《継召》：確認をはさんでも選択が消えないよう、やり直しの doCastMagic へ運ぶ
         exReductionTrashIndices?: number[]
         // リザーブの[ソウルコア]での支払いも同じく引き継ぐ
@@ -711,6 +712,7 @@ export interface PendingChoice {
                   targetInstanceId?: string
                   paySources?: PaySource[]
                   fromTegamoto?: boolean
+                  fromTegamotoFaceDown?: true
                   freeChoice?: boolean
                   exReductionTrashIndices?: number[]
                   paySoulCoreFromReserve?: boolean
@@ -746,6 +748,7 @@ export interface PendingChoice {
         handIndex: number
         mode?: import("../../../shared/rules/summonMode").SummonMode
         fromTegamoto?: true // 手元のカードの召喚：handIndex は手元の添字。答えが来るまでカードは手元に置いたまま
+        fromTegamotoFaceDown?: true // 裏向きの手元のカードの召喚
         level?: number
         cores?: number
         paySources?: PaySource[]

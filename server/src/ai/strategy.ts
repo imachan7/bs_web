@@ -527,8 +527,8 @@ export function scoreTacticalMove(
     }
 
     if (action.type === "summon") {
-        const fromHand = !action.fromTegamoto
-        const cardId = fromHand ? mine.hand?.[action.handIndex] : mine.tegamoto[action.handIndex]
+        const fromHand = !action.fromTegamoto && !action.fromTegamotoFaceDown
+        const cardId = action.fromTegamotoFaceDown ? mine.tegamotoFaceDown?.[action.handIndex] : action.fromTegamoto ? mine.tegamoto[action.handIndex] : mine.hand?.[action.handIndex]
         if (!cardId) return 0
         const card = getCard(cardId)
         const minLv = Math.min(...card.levels.map((l) => l.level))
@@ -543,6 +543,7 @@ export function scoreTacticalMove(
                     m.action.type === "summon" &&
                     m.action.handIndex === action.handIndex &&
                     m.action.fromTegamoto === action.fromTegamoto &&
+                    m.action.fromTegamotoFaceDown === action.fromTegamotoFaceDown &&
                     m.action.braveTargetInstanceId !== undefined,
             )
             if (hasDirectOpt) return 62
@@ -568,7 +569,7 @@ export function scoreTacticalMove(
 
         const lvCores = isDirectBrave ? 0 : (lvDef?.cores ?? 1)
         const totalPool = spendablePoolCores(view, me)
-        const effCost = effectiveCost(view, me, card, false, [], false, fromHand, false, action.fromTegamoto === true ? "tegamoto" : undefined, undefined, false, false, action.millDeckCount ?? 0)
+        const effCost = effectiveCost(view, me, card, false, [], false, fromHand, false, action.fromTegamotoFaceDown === true ? "tegamotoFaceDown" : action.fromTegamoto === true ? "tegamoto" : undefined, undefined, false, false, action.millDeckCount ?? 0)
         const remCores = totalPool - (effCost + lvCores)
 
         if (fromHand && !isDirectBrave) {

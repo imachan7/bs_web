@@ -441,6 +441,13 @@ export function kourinCheckCard(
         if (mode.from === "trash" && !effect.from.includes("trash")) {
             return "このカードはトラッシュから煌臨できません"
         }
+        // F51-32（BS51-028）：置き場所ごとの《煌臨》条件（例：トラッシュからは自分のライフが3以下の間だけ）
+        if (mode.from === "hand" || mode.from === "tegamoto" || mode.from === "trash") {
+            const fromCond = effect.fromCondition?.[mode.from]
+            if (fromCond !== undefined && board.players[pid].life > fromCond.ownLifeAtMost) {
+                return `自分のライフが${fromCond.ownLifeAtMost}以下でないため煌臨できません`
+            }
+        }
         // ステップ開始時（BS43-010）はフラッシュ・メインでは重ねられず、通常の《煌臨》は
         // ステップ開始時の誘発では重ねられない。入口が違えば候補にしない（#2007 u08）
         if (mode.timing === "asPrinted" && effect.window.timing !== "flash" && effect.window.timing !== "main") {

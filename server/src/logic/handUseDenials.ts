@@ -18,7 +18,7 @@ import { summonConditionIgnoreNeedsSoulCore, summonDenial } from "./summonGate"
 function summonNonPaymentDenial(
     state: GameState,
     pid: PlayerId,
-    zone: "hand" | "tegamoto",
+    zone: "hand" | "tegamoto" | "tegamotoFaceDown",
     index: number,
     card: CardData,
     mode: SummonMode,
@@ -28,14 +28,15 @@ function summonNonPaymentDenial(
         return zone === "hand" ? validateResshinsokuSummon(state, pid, index) : null
     }
     const cardId = card.cardId
+    const gateZone = zone === "tegamotoFaceDown" ? "tegamoto" : zone
     if (card.type === "brave" && cantSpiritStateBrave(state, pid) && braveCombineCandidates(state, pid, cardId).length === 0) {
         return "相手の効果により、ブレイヴをスピリット状態にできません"
     }
-    const isFlashFree = isFlashFreeSummon(state, pid, cardId, zone)
+    const isFlashFree = zone !== "tegamotoFaceDown" && isFlashFreeSummon(state, pid, cardId, zone)
     const denial = summonDenial(state, {
         pid,
         cardId,
-        from: zone,
+        from: gateZone,
         cause: "normal",
         ...(isFlashFree ? {} : { paid: true as const }),
         ...(mode.kind !== "normal" ? { flash: true as const } : {}),
@@ -43,7 +44,7 @@ function summonNonPaymentDenial(
         ...(optionalCost !== undefined ? { currentCost: currentSummonCost(state, pid, card, "hand", optionalCost) } : {}),
     })
     if (denial) return denial
-    if (card.type === "ultimate" && !isFlashFree && summonConditionIgnoreNeedsSoulCore(state, pid, card, zone, true)) {
+    if (card.type === "ultimate" && !isFlashFree && summonConditionIgnoreNeedsSoulCore(state, pid, card, gateZone, true)) {
         const sc = state.players[pid].soulCore
         if (sc === null || sc.zone === "trash" || sc.zone === "removed") {
             return "召喚条件を満たしていません"
@@ -66,7 +67,7 @@ function summonNonPaymentDenial(
 function collectZoneDenials(
     state: GameState,
     pid: PlayerId,
-    zone: "hand" | "tegamoto",
+    zone: "hand" | "tegamoto" | "tegamotoFaceDown",
     cards: readonly string[],
     myMainFree: boolean,
     inFlash: boolean,
@@ -78,7 +79,7 @@ function collectZoneDenials(
 
         // 1. 召喚（スピリット・ブレイヴ・アルティメット）
         if (card.type === "spirit" || card.type === "brave" || card.type === "ultimate") {
-            const modeDefs = summonModesFor(state, pid, cardId, zone)
+            const modeDefs = zone === "tegamotoFaceDown" ? [] : summonModesFor(state, pid, cardId, zone)
             const modes: SummonMode[] = modeDefs.length > 0 ? modeDefs.map((d) => d.mode) : [{ kind: "normal" }]
             for (const mode of modes) {
                 const timingOk =
@@ -111,8 +112,8 @@ function collectZoneDenials(
             }
         }
 
-        // 2. マジック（メイン／フラッシュ。magicAs を含む）
-        if (isMagicCard(card, zone, state, pid)) {
+        // 2. マジック（メイン／フラッシュ。magicAs を含む。裏向き手元はマジックカード本体のみ）
+        if (zone === "tegamotoFaceDown" ? card.type === "magic" : isMagicCard(card, zone, state, pid)) {
             const magicEffs = magicEffectsOf(card, state, pid)
             const hasFlashMagic = card.flash || magicEffs.some((e) => e.timing === "flash")
             const choosable = !inFlash && magicTimingChoosable(card, state, pid)
@@ -120,7 +121,7 @@ function collectZoneDenials(
                 ? ["main", "flash"]
                 : [magicUseTiming(card, !!state.battle, undefined, state, pid) ?? (hasFlashMagic ? "flash" : "main")]
             for (const timing of timings) {
-                const reason = castMagicNonPaymentDenial(state, pid, card, timing, zone === "tegamoto")
+                const reason = castMagicNonPaymentDenial(state, pid, card, timing, zone !== "hand")
                 if (reason !== null) out[handUseDenialKey(zone, index, { kind: "magic", timing })] = reason
             }
         }
@@ -146,6 +147,7 @@ export function computeHandUseDenials(state: GameState, pid: PlayerId): Record<s
     const out: Record<string, string> = {}
     collectZoneDenials(state, pid, "hand", player.hand, myMainFree, inFlash, out)
     collectZoneDenials(state, pid, "tegamoto", player.tegamoto, myMainFree, inFlash, out)
+    collectZoneDenials(state, pid, "tegamotoFaceDown", player.tegamotoFaceDown, myMainFree, inFlash, out)
     for (let index = 0; index < player.trashCards.length; index++) {
         const cardId = player.trashCards[index]!
         for (const eff of accelOf(state, pid, cardId, "trash")) {

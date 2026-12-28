@@ -25,6 +25,7 @@ export interface PlayerState {
     trashCards: string[]
     excludedCards: string[] // 除外ゾーン（ゲーム外）。《継召》でトラッシュのEXシンボルを除外して軽減したカードなどが入る
     tegamoto: string[] // 公開ゾーン「手元」（cardId配列）。マジックブックの手元配置・ミカファールLv2の無償使用対象・エクリアの破壊効果が参照する。公開ゾーンのためviewForは両者分をそのまま配信する
+    tegamotoFaceDown: string[] // 裏向きで置いた手元（cardId配列。BS48・Q648〜Q659）。表向きの tegamoto とは別配列にし、viewFor は持ち主にだけ中身・相手には枚数だけを配信する
     // 手元のカードのうち「手札にあるときと同様に使用できる」ものの cardId 多重集合
     // （BS06混迷する魔法実験場Lv2 が相手の効果によるデッキ破棄から手元へ置いたぶん）。
     // **tegamoto の並びとは独立に持つ**：同じ cardId ならどれを使っても同じなので、

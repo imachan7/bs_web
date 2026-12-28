@@ -162,6 +162,16 @@ export type MoveCardsOtherAction = MoveCardsCommon & MoveCardsCount & {
         random?: never
     }
     | {
+        from: "hand" | "deck"
+        dest: "tegamotoFaceDown"
+        pay?: never
+        keyword?: never
+        picks?: never
+        picksOptional?: never
+        random?: never
+        orderBy?: never
+    }
+    | {
         from: "hand"
         dest: "deckBottom"
         count: "all"

@@ -15,14 +15,18 @@ import { isTrashCardProtected } from "../../../shared/rules/level"
 // 支払いに使える自分のフィールドのコア総数（スピリット/ネクサス上）。
 // 【神速】召喚のときは基礎ルールでリザーブのみのため、sokuPaySourceGrant が許可した対象だけ数える
 // 【ソウル神速】は余分（COST_MODEL §11）のみフィールドから支払える（判定はサーバー validateSummon と同一の共有実装）
-export function payableFieldCores(view: GameView, cardId: string, zone: "hand" | "tegamoto" = "hand"): number {
+export function payableFieldCores(view: GameView, cardId: string, zone: "hand" | "tegamoto" | "tegamotoFaceDown" = "hand"): number {
     const player = view.players[view.you]
     const card = master(cardId)
-    const flashKind = flashHandSummonKind(view, view.you, cardId, zone)
     const allowed =
-        flashKind === "soulSoku" && summonSurcharge(view, view.you, card, false, [], undefined) === 0
-            ? sokuPayableInstanceIds(view, view.you, "shinsokuName")
-            : flashSummonPayableInstanceIds(view, view.you, cardId, zone)
+        zone === "tegamotoFaceDown"
+            ? null
+            : (() => {
+                  const flashKind = flashHandSummonKind(view, view.you, cardId, zone)
+                  return flashKind === "soulSoku" && summonSurcharge(view, view.you, card, false, [], undefined) === 0
+                      ? sokuPayableInstanceIds(view, view.you, "shinsokuName")
+                      : flashSummonPayableInstanceIds(view, view.you, cardId, zone)
+              })()
     if (allowed !== null && allowed.size === 0) return 0
     // コアの下限（天守閣・マサムネなど）で取れないぶんは数えない。下限の判定はサーバーにしか無いので
     // GameView.costRemovalAllowed（[ソウルコア]込みの取り除ける合計）を使う（#743・#1279）
@@ -70,12 +74,12 @@ export function payingStageNeeds(view: GameView, paying: PayingState): { cost: n
     // 手元からの召喚は手札と同じ、手元からのマジックは手札以外（validateSummon・validateCastMagic）
     const fromTrash = paying.fromTrash === true || paying.choiceZone === "trash"
     const isMagicUse = paying.asMagic === true || card.type === "magic"
-    const fromHand = paying.fromTrash !== true && !(isMagicUse && paying.fromTegamoto === true)
-    const isSoulSoku = !isMagicUse && !fromTrash && paying.forChoiceCardIndex === undefined && isSoulSokuSummon(view, view.you, cardId)
-    const isSoulCoreToTrash = !isMagicUse && !fromTrash && paying.forChoiceCardIndex === undefined && paying.mode?.kind === "soulCoreToTrash"
-    const millDeckCount = !isMagicUse && !fromTrash && !isSoulSoku && !isSoulCoreToTrash && paying.forChoiceCardIndex === undefined ? (paying.millDeckCount ?? 0) : 0
-    const costOrigin = fromTrash ? "trash" : paying.fromTegamoto === true ? "tegamoto" : undefined
-    const canPrelude = !isMagicUse && !fromTrash && !isSoulSoku && !isSoulCoreToTrash && paying.forChoiceCardIndex === undefined && !paying.altSummonNexusInstanceIds && paying.substituteInstanceId === undefined && payOff === undefined
+    const fromHand = paying.fromTrash !== true && !(isMagicUse && (paying.fromTegamoto === true || paying.fromTegamotoFaceDown === true))
+    const isSoulSoku = !isMagicUse && !fromTrash && paying.fromTegamotoFaceDown !== true && paying.forChoiceCardIndex === undefined && isSoulSokuSummon(view, view.you, cardId)
+    const isSoulCoreToTrash = !isMagicUse && !fromTrash && paying.fromTegamotoFaceDown !== true && paying.forChoiceCardIndex === undefined && paying.mode?.kind === "soulCoreToTrash"
+    const millDeckCount = !isMagicUse && !fromTrash && paying.fromTegamotoFaceDown !== true && !isSoulSoku && !isSoulCoreToTrash && paying.forChoiceCardIndex === undefined ? (paying.millDeckCount ?? 0) : 0
+    const costOrigin = fromTrash ? "trash" : paying.fromTegamotoFaceDown === true ? "tegamotoFaceDown" : paying.fromTegamoto === true ? "tegamoto" : undefined
+    const canPrelude = !isMagicUse && !fromTrash && paying.fromTegamotoFaceDown !== true && !isSoulSoku && !isSoulCoreToTrash && paying.forChoiceCardIndex === undefined && !paying.altSummonNexusInstanceIds && paying.substituteInstanceId === undefined && payOff === undefined
     const isFreeFlashTrash =
         fromTrash &&
         view.isFlashTiming &&
@@ -181,6 +185,7 @@ export interface PayingState {
     handIndex: number
     asMagic?: true // N3（BS32-040/042・X05-1）：スピリットカードをマジックとして使用している印（維持コア0・castMagic 送信）
     fromTegamoto?: true // handIndex を手元（tegamoto）の添字として読む。summon／castMagic にも付けて送る（#512）
+    fromTegamotoFaceDown?: true // handIndex を裏向き手元（tegamotoFaceDown）の添字として読む（S3）
     fromTrash?: true // handIndex をトラッシュ（trashCards）の添字として読む（F8：BS31-088-2 の summonFromTrash）
     requiresSoulCore?: true // 支払いに[ソウルコア]を含めることが必須（F8：summonFromTrash／requiresSoulCorePayment マジック）
     // 選択待ち（pendingChoice）の解決として送る場合の手札インデックス。
@@ -326,6 +331,7 @@ export function payingCardId(view: GameView, paying: PayingState): string | unde
         return player.field.combinedBraves.find((b) => b.instanceId === paying.forDetachBraveInstanceId)?.cardId
     }
     if (paying.choiceZone === "trash" || paying.fromTrash === true) return player.trashCards[paying.handIndex]
+    if (paying.fromTegamotoFaceDown === true) return player.tegamotoFaceDown?.[paying.handIndex]
     if (paying.fromTegamoto === true) return player.tegamoto[paying.handIndex]
     return player.hand?.[paying.handIndex]
 }
@@ -438,6 +444,7 @@ export function payingMillDeckMax(view: GameView, paying: PayingState): number {
         paying.forDetachBraveInstanceId !== undefined ||
         paying.forHandBurst === true ||
         paying.forHandAbility !== undefined ||
+        paying.fromTegamotoFaceDown === true ||
         paying.payAllCost !== undefined
     ) return 0
     const cardId = payingCardId(view, paying)
@@ -456,11 +463,11 @@ export function payingMillDeckCountAffordable(view: GameView, paying: PayingStat
     const cardId = payingCardId(view, paying)
     if (cardId === undefined) return false
     const card = master(cardId)
-    const millSpec = selfMillDeckSpec(view, view.you, card, false, paying.fromTegamoto === true ? "tegamoto" : "hand")
+    const millSpec = paying.fromTegamotoFaceDown === true ? null : selfMillDeckSpec(view, view.you, card, false, paying.fromTegamoto === true ? "tegamoto" : "hand")
     if (millSpec && cantSummonByCostDenial(view, view.you, card, "hand", currentSummonCost(view, view.you, card, "hand") + count * millSpec.per) !== null) return false
     const cost = payingStageNeeds(view, { ...paying, millDeckCount: count }).cost
     const minPlace = paying.braveTargetInstanceId !== undefined ? 0 : summonMinCores(view, view.you, card)
-    const totalCores = view.players[view.you].reserve + payableFieldCores(view, cardId, paying.fromTegamoto === true ? "tegamoto" : "hand")
+    const totalCores = view.players[view.you].reserve + payableFieldCores(view, cardId, paying.fromTegamotoFaceDown === true ? "tegamotoFaceDown" : paying.fromTegamoto === true ? "tegamoto" : "hand")
     return totalCores >= cost + minPlace
 }
 
@@ -468,6 +475,7 @@ export function payingMillDeckCountAffordable(view: GameView, paying: PayingStat
 export function payingPreludeSpecs(view: GameView, paying: PayingState): SummonPreludeSpec[] {
     if (
         paying.fromTrash === true ||
+        paying.fromTegamotoFaceDown === true ||
         paying.asMagic === true ||
         paying.altSummonNexusInstanceIds !== undefined ||
         paying.substituteInstanceId !== undefined ||

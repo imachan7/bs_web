@@ -15,6 +15,7 @@ export type EffectCounter =
     | "ownHandPlusTegamoto" // 自分の手札と手元のカードの合計枚数（opponentHandPlusTegamoto の自分版。BS50-041・043「相手と同じか少ない」は { minus: ["ownHandPlusTegamoto", "opponentHandPlusTegamoto"] } の atMost: 0 で書く）
     | "opponentHandPlusTegamoto" // 相手の手札と手元のカードの合計枚数（BS24-112「手札にある/手元に置いてあるカードが合計5枚以上」）
     | "opponentTegamoto" // 相手の手元にあるカードの枚数（BS45-X03）
+    | "ownTegamotoFaceDown" // 自分の手元にある裏向きのカードの枚数（BS48-025・026）
     | "ownSpiritsCostTotal" // 自分のスピリット/アルティメットの印刷コストの合計（合体中のブレイヴは含まない）
     | { ownFieldCostTotal: TargetFilter } // 絞り込みに合う自分のスピリット/アルティメットの今のコスト合計（Q5587）
     | "ownHand" // 自分の手札枚数（IfCond count「自分の手札が4枚以下なら」。26RBS01-107 ほか）

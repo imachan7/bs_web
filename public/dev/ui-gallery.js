@@ -4763,6 +4763,69 @@ const SCENES = [
       c.notes.push("手元ブレイヴ：単体／合体先の選択肢と、合体先を押して選ぶ OK")
     },
   },
+  // 裏向きの手元（S3）：自分3枚・相手5枚（相手は裏面と枚数だけで押しても何も出ない、自分は押すと中身と操作が出る）
+  {
+    id: "tegamotoFaceDown",
+    name: "31e 裏向きの手元（自分3枚・相手5枚）",
+    board: () => ({
+      me: base({
+        reserve: 8,
+        tegamotoFaceDown: ["BS48-022", "BS01-118", "BS48-025"],
+        field: { spirits: spirits(2, 0, 2), nexuses: [] },
+      }),
+      opp: base({
+        tegamotoFaceDown: ["BS48-022", "BS48-025", "BS48-026", "BS48-027", "BS01-002"],
+      }),
+    }),
+    run: async (c) => {
+      // 相手の手元を開き、5枚が裏面のみで data-card-id 無し・押しても何も出ないことを確かめる
+      await clickSel(c.A, isMobile(c) ? "#mat-tegamoto-opp" : "#btn-opp-tegamoto", 500)
+      const oppCards = [...c.A.querySelectorAll("#tegamoto-content .card.tegamoto-face-down")]
+      if (oppCards.length !== 5) throw new Error(`相手の裏向き手元が5枚ではない: ${oppCards.length}`)
+      if (oppCards.some((el) => el.dataset.cardId)) throw new Error("相手の裏向き手元に data-card-id が漏れている")
+      oppCards[0].click()
+      await sleep(300)
+      if (!c.A.querySelector("#choice-options").classList.contains("hidden")) throw new Error("相手の裏向きを押して選択欄が出た")
+      // 自分の手元タブへ切り替え、3枚が裏面で並ぶことを確かめる
+      await clickSel(c.A, "#tab-my-tegamoto", 500)
+      const myCards = [...c.A.querySelectorAll("#tegamoto-content .card.tegamoto-face-down")]
+      if (myCards.length !== 3) throw new Error(`自分の裏向き手元が3枚ではない: ${myCards.length}`)
+      // 1枚目（BS48-022 ナヴァラサドラゴン）を押すと中身と「召喚する」が同じ欄に出る
+      myCards[0].click()
+      await sleep(500)
+      const nameText = c.A.querySelector("#choice-options .magic-confirm-name")?.textContent ?? ""
+      if (!nameText.includes("ナヴァラサドラゴン")) throw new Error(`自分の裏向きを押しても中身が出ない: ${nameText}`)
+      await find(c.A, "召喚する", "#choice-options button")
+      await press(c.A, "やめる", 400)
+      // 撮影用に自分の裏向き手元パネルを開いた状態へ戻す
+      await clickSel(c.A, isMobile(c) ? "#mat-tegamoto-self" : "#btn-my-tegamoto", 500)
+      c.notes.push("裏向き手元：相手5枚（非公開・押下無効）・自分3枚（押下で中身＋召喚ボタン） OK")
+    },
+  },
+  // 裏向きの手元（S3 境界確認）：表向き2枚＋裏向き8枚の混在
+  {
+    id: "tegamotoFaceDownMixed",
+    name: "31f 裏向きの手元（表向き2枚＋裏向き8枚の混在）",
+    board: () => ({
+      me: base({
+        reserve: 6,
+        tegamoto: ["BS01-123", "BS48-022"],
+        tegamotoFaceDown: ["BS48-022", "BS48-025", "BS48-026", "BS48-027", "BS01-002", "BS01-118", "BS48-022", "BS48-025"],
+        field: { spirits: spirits(2, 0, 2), nexuses: [] },
+      }),
+      opp: base({
+        tegamoto: ["BS01-002"],
+        tegamotoFaceDown: ["BS48-022", "BS48-025", "BS48-026", "BS48-027", "BS01-002", "BS01-118", "BS48-022", "BS48-025"],
+      }),
+    }),
+    run: async (c) => {
+      await clickSel(c.A, isMobile(c) ? "#mat-tegamoto-self" : "#btn-my-tegamoto", 600)
+      const allCards = [...c.A.querySelectorAll("#tegamoto-content .card")]
+      const fdCards = [...c.A.querySelectorAll("#tegamoto-content .card.tegamoto-face-down")]
+      if (allCards.length !== 10 || fdCards.length !== 8) throw new Error(`混在の枚数が合わない: 全${allCards.length}・裏${fdCards.length}`)
+      c.notes.push("表向き2枚＋裏向き8枚の混在 OK")
+    },
+  },
   // ホバー／長押しの詳細でも【封印時】だけの行が見出しとして強調される（#1761）
   {
     id: "fuuinTooltip",

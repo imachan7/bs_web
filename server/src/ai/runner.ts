@@ -95,6 +95,7 @@ function playerKey(p: PlayerState): string {
         p.trashCards.join(","),
         p.excludedCards.join(","),
         p.tegamoto.join(","),
+        p.tegamotoFaceDown.join(","),
         p.burst ?? "",
         p.burstSet ? 1 : 0,
         p.soulCore ? stableChoiceKey(p.soulCore) : "",

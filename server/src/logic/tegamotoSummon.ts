@@ -9,14 +9,21 @@ import { noteHandleActionEntry } from "./GameState"
 
 export function doSummonFromTegamoto(state: GameState, pid: PlayerId, action: Extract<GameAction, { type: "summon" }>, preludeResolution?: SummonPreludeResolution): string | null {
     const player = state.players[pid]
-    const cardId = player.tegamoto[action.handIndex]
+    const faceDown = action.fromTegamotoFaceDown === true
+    const cardId = faceDown ? player.tegamotoFaceDown[action.handIndex] : player.tegamoto[action.handIndex]
     if (cardId === undefined) return "手元にカードがありません"
-    const opt = tegamotoUsageOptions(state, pid, action.handIndex).find((o) => o.kind === "summon" && o.mode.kind === (action.mode?.kind ?? "normal"))
-    if (opt?.denial !== undefined && opt.denial !== null) return opt.denial
+    if (faceDown) {
+        // 裏向きの手元はコストを支払う通常召喚のみ（手元で発揮する効果・フラッシュ召喚・デッキ破棄軽減等は働かない。Q649・Q653・Q658）
+        if (action.mode !== undefined && action.mode.kind !== "normal") return "裏向きの手元からは通常召喚しかできません"
+        if (action.millDeckCount !== undefined && action.millDeckCount > 0) return "裏向きの手元からはこの軽減を使えません"
+    } else {
+        const opt = tegamotoUsageOptions(state, pid, action.handIndex).find((o) => o.kind === "summon" && o.mode.kind === (action.mode?.kind ?? "normal"))
+        if (opt?.denial !== undefined && opt.denial !== null) return opt.denial
+    }
     // 召喚コスト計算（Q6047・Q6050：自身の手元シンボルも軽減に使う）の間は手元に残したままにし、
     // doSummon がカードを移動する時点で手元からも抜く
     player.hand.push(cardId)
-    const source = { index: action.handIndex, taken: false }
+    const source = { index: action.handIndex, taken: false, ...(faceDown ? { faceDown: true as const } : {}) }
     const error = doSummon(state, pid, player.hand.length - 1, action.paySources, action.level, action.substituteInstanceId, action.discardHandIndices, action.braveTargetInstanceId, action.altSummonNexusInstanceIds, action.shinsokuAssistInstanceIds, action.exReductionTrashIndices, action.paySoulCoreFromReserve, action.placeSoulCoreFromReserve, action.sokuFreeChoice, action.extraDiscardHandIndices, action.payOffInstanceId, true, action.cores, action.millDeckCount, source, action.oppReserveCores, action.useOptionalCost, action.mode, action.conditionExhaustSourceId, action, action.preludeTargets, preludeResolution, undefined, action.payAllCost, action.extraExcludeTrashIndices)
     const asking = error === null ? state.pendingChoice?.sokuFreeChoice : undefined
     // 召喚が始まらなかった（拒否・確認待ち）ときだけ写しを消す。手札の最後のカード名で見分けると、手札に同じカードがあるとき本物を消す
@@ -25,7 +32,8 @@ export function doSummonFromTegamoto(state: GameState, pid: PlayerId, action: Ex
         noteHandleActionEntry(state) // 写しを消すのは中断後の盤面の変化に数えない
         if (asking) {
             asking.handIndex = action.handIndex
-            asking.fromTegamoto = true
+            if (faceDown) asking.fromTegamotoFaceDown = true
+            else asking.fromTegamoto = true
         }
     }
     return error
