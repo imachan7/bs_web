@@ -126,12 +126,12 @@ console.log("=== 1. BS49-077 砂海商人チンチープ ===")
     const sOk = game("c077-summon-ok")
     sOk.players.p1.life = 2
     sOk.players.p1.hand = [C077]
-    assert(handleAction(sOk, "p1", { type: "summon", handIndex: 0, coreSources: [{ type: "reserve", count: 1 }] }) === null, "ライフ2で召喚成功")
+    assert(handleAction(sOk, "p1", { type: "summon", handIndex: 0, cores: 1 }) === null, "ライフ2で召喚成功")
 
     const sNg = game("c077-summon-ng")
     sNg.players.p1.life = 1
     sNg.players.p1.hand = [C077]
-    assert(handleAction(sNg, "p1", { type: "summon", handIndex: 0, coreSources: [{ type: "reserve", count: 1 }] }) !== null, "ライフ1で召喚不可")
+    assert(handleAction(sNg, "p1", { type: "summon", handIndex: 0, cores: 1 }) !== null, "ライフ1で召喚不可")
 
     // 表向き手元2枚破棄でコスト8以下破壊
     const sAtk = game("c077-atk-ok")
@@ -197,13 +197,13 @@ console.log("=== 2. BS49-079 地獄金棒ゴクソツ ===")
     putNexus(sNx, "p2", NEXUS_NORMAL, 0)
     sNx.players.p1.hand = [C005, C005, VANILLA]
     // コスト1召喚は反応しない
-    assert(handleAction(sNx, "p1", { type: "summon", handIndex: 2, coreSources: [{ type: "reserve", count: 1 }] }) === null, "コスト1召喚")
+    assert(handleAction(sNx, "p1", { type: "summon", handIndex: 2, cores: 1 }) === null, "コスト1召喚")
     assert(sNx.players.p2.field.nexuses.length === 2, "コスト2以下召喚では破壊されない")
     // コスト3召喚1回目は破壊する
-    assert(handleAction(sNx, "p1", { type: "summon", handIndex: 0, coreSources: [{ type: "reserve", count: 1 }] }) === null, "コスト3召喚1回目")
+    assert(handleAction(sNx, "p1", { type: "summon", handIndex: 0, cores: 1 }) === null, "コスト3召喚1回目")
     assert(sNx.players.p2.field.nexuses.length === 1, "コスト3以上召喚で相手ネクサス1破壊")
     // コスト3召喚2回目はターン1回で破壊しない
-    assert(handleAction(sNx, "p1", { type: "summon", handIndex: 0, coreSources: [{ type: "reserve", count: 1 }] }) === null, "コスト3召喚2回目")
+    assert(handleAction(sNx, "p1", { type: "summon", handIndex: 0, cores: 1 }) === null, "コスト3召喚2回目")
     assert(sNx.players.p2.field.nexuses.length === 1, "ターン1回なので2回目は破壊されない")
 }
 
@@ -285,9 +285,9 @@ console.log("=== 5. BS49-015 不気味なぬいぐるみオドール ===")
 {
     const c = getCard(C015)
     assert(c.effects.length === 2, "BS49-015 効果節2つ")
-    const e1 = c.effects[0]
+    const e1 = c.effects[0]!
     assert(e1.kind === "trashReturnOnNameSummoned" && e1.nameIs === "白姫ドール†アルディラ†" && !("optional" in e1), "BS49-015 e1 強制・完全一致")
-    const e2 = c.effects[1]
+    const e2 = c.effects[1]!
     assert(e2.kind === "triggered" && e2.action.type === "suppressOpponentBurst", "BS49-015 e2 suppressOpponentBurst")
 }
 
@@ -305,14 +305,12 @@ console.log("=== 6. BS49-056 西風獣フウジャイウイ & BS49-057 南風獣
     assert(s56.players.p1.field.spirits.some((x) => x.cardId === SOJU_2), "想獣コスト2を無料召喚")
     assert(s56.players.p1.hand.length === handAfterSummon + 1, "召喚したので1ドロー")
 
-    // BS49-056: 自分のコア移動で0個にできない
-    const err0 = handleAction(s56, "p1", {
-        type: "moveCore",
-        from: { type: "spirit", instanceId: f.instanceId },
-        to: { type: "reserve" },
-        count: 1,
-    })
-    assert(err0 !== null || f.cores >= 1, "BS49-056 コアを0個にできない")
+    // BS49-056: コア2個から1個は外せるが、最後の1個は外せない
+    const s56c = game("c056-core")
+    const f2 = putSpirit(s56c, "p1", C056, 2)
+    assert(handleAction(s56c, "p1", { type: "moveCore", instanceId: f2.instanceId, direction: "remove" }) === null && f2.cores === 1, "2個から1個は外せる")
+    assert(handleAction(s56c, "p1", { type: "moveCore", instanceId: f2.instanceId, direction: "remove" }) !== null && f2.cores === 1, "最後の1個は外せない")
+    assert(s56c.players.p1.field.spirits.includes(f2), "場に残る")
 
     // BS49-057: Lv3合体中アタックでブロック不可
     const s57 = game("c057-unblockable")
@@ -329,7 +327,7 @@ console.log("=== 7. BS49-059 天の巫女姫トリックスター ===")
     const s59 = game("c059-summon")
     s59.players.p1.hand = [C059]
     s59.players.p1.deck = [GW_X10, GW_URU, SAGA_RED, SAGA_WHITE, ...Array.from({ length: 30 }, () => VANILLA)]
-    assert(handleAction(s59, "p1", { type: "summon", handIndex: 0, coreSources: [{ type: "reserve", count: 6 }] }) === null, "BS49-059 召喚成功")
+    assert(handleAction(s59, "p1", { type: "summon", handIndex: 0, cores: 1 }) === null, "BS49-059 召喚成功")
     // 非ウル創界神1枚(GW_X10)と神話ブレイヴ全部(SAGA_RED, SAGA_WHITE)を手札に加え、ウル(GW_URU)はデッキ下
     assert(s59.players.p1.hand.includes(GW_X10), "非ウル創界神を手札に")
     assert(!s59.players.p1.hand.includes(GW_URU), "ウル創界神は手札に加えない")
@@ -349,7 +347,7 @@ console.log("=== 8. BS49-068 鉄兜の神海賊シロイルカイン ===")
     const s68 = game("c068-summon")
     s68.players.p1.hand = [C068]
     s68.players.p1.deck = [SHINKAI_4, VANILLA, VANILLA, ...Array.from({ length: 30 }, () => VANILLA)]
-    assert(handleAction(s68, "p1", { type: "summon", handIndex: 0, coreSources: [{ type: "reserve", count: 5 }] }) === null, "BS49-068 召喚成功")
+    assert(handleAction(s68, "p1", { type: "summon", handIndex: 0, cores: 5 }) === null, "BS49-068 召喚成功")
     assert(s68.players.p1.field.spirits.some((x) => x.cardId === SHINKAI_4), "神海コスト4スピリットを無料召喚")
     assert(s68.players.p1.trashCards.filter((id) => id === VANILLA).length === 2, "残りのカードは破棄")
 }
@@ -359,7 +357,7 @@ console.log("=== 9. BS49-RV002 水龍王リヴァイア ===")
     const sRv = game("rv002-summon")
     sRv.players.p1.hand = [CRV2]
     sRv.players.p1.deck = [SAGA_RED, SAGA_WHITE, VANILLA, VANILLA, ...Array.from({ length: 30 }, () => VANILLA)]
-    assert(handleAction(sRv, "p1", { type: "summon", handIndex: 0, coreSources: [{ type: "reserve", count: 4 }] }) === null, "BS49-RV002 召喚成功")
+    assert(handleAction(sRv, "p1", { type: "summon", handIndex: 0, cores: 4 }) === null, "BS49-RV002 召喚成功")
     assert(sRv.players.p1.hand.includes(SAGA_RED), "赤の神話ブレイヴを手札に")
     assert(!sRv.players.p1.hand.includes(SAGA_WHITE), "白の神話ブレイヴは手札に加えない")
 
