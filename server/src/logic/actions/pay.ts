@@ -1,6 +1,7 @@
 // 「〜することで〜する」の汎用の器（COST_MODEL.md §1）。cost・thenとも書いてある数どおりに
 // 解決できるときだけ発揮する。判定を通すのはこのファイルだけの責務で、実際の解決は
 // 各typeの既存ハンドラへ resolveInOrder 経由でそのまま委譲する（sequenceと同じ frame の作り方）。
+import { hasPendingHostUTrigger } from "./pendingHostUTrigger"
 import { nexusInstances } from "../../../../shared/rules/grandwalker"
 import { burstActivationBlockedFor, burstCardIgnoresEffects, markSummonEffectResolved } from "../keywords/burst"
 import { costExhaustLocked, soulCoreToTrashBlocked } from "../../../../shared/rules/constraints"
@@ -16,7 +17,6 @@ import type { CollectedTrigger } from "../blockDeclared"
 import { fireFieldEventTriggers } from "../fieldEventTriggers"
 import { revertDestroyGroupUsage, revertOncePerTurn } from "../triggers"
 import { isOnceUsed, markOnceUsed } from "../oncePerTurn"
-import { levelStillMet } from "../levelRecheck"
 import { canExhaustNexus, costPayPlan, payAutoPlan, refreshLevelAsOverrides } from "../EffectModules"
 import { currentLevel } from "../GameState"
 import { burstTenshoUnpayable } from "../keywords/tensho"
@@ -28,11 +28,10 @@ import { destroyBraveHostCandidates } from "../braveTargetGate"
 import { canPayLife, lifeCostQuery, lifeLossAllowed } from "../lifeGate"
 import { normalLifeOf } from "../lifeCores"
 import { grandwalkerTakeableCores, matchingGrandwalkers } from "../../../../shared/rules/grandwalker"
-import { coreIntakeRefused } from "../../../../shared/rules/coreIntake"
-import { instKind, cardIsType, canDiscardHand, hasNexusEffectImmunity, instBaseCost, instColors, matchesTarget, noteHeldKeyword, bravesOf, hostsOf, refreshBlockedByRule, refreshByEffectDenial, battlers, timedPlayerRules, directAttackFilterOf, mustBeAttackTargetIds, ownBurstDiscardBlocked } from "../../../../shared/rules"
+import { instKind, cardIsType, canDiscardHand, hasNexusEffectImmunity, instBaseCost, instColors, matchesTarget, noteHeldKeyword, bravesOf, refreshBlockedByRule, refreshByEffectDenial, battlers, timedPlayerRules, directAttackFilterOf, mustBeAttackTargetIds, ownBurstDiscardBlocked } from "../../../../shared/rules"
 import { matchesDirectedAttackFilter } from "../../../../shared/block"
 import { budgetDestroyHasTarget, destroyCandidateCountForPay, destroyNexusCandidateCountForPay, ownSideDestroyCandidates, reviveLastDestroyedNexusBlockReason } from "./destroy"
-import { ownBraveCandidates, ownSideBounceCandidates, returnToDeckTopCandidateCountForPay, returnToHandCandidateCountForPay } from "./bounce"
+import { ownBraveCandidates, ownSideBounceCandidates, returnToDeckTopCandidateCountForPay, returnToHandCandidateCountForPay, returnToTegamotoCandidateCountForPay } from "./bounce"
 import { removeCoresAchievableCountForPay, removeCoresKyokaBonus } from "./removeCores"
 import { moveCoresFromSpiritPayable } from "./moveCoresFromSpirit"
 import { kyokaBonus } from "../keywords/kyoka"
@@ -130,6 +129,7 @@ function discardPayable(state: GameState, owner: PlayerId, action: Extract<Effec
         }
         const n = p.hand.filter((id) =>
             (action.cardTypeFilter === undefined || cardIsType(state, pid, getCard(id), action.cardTypeFilter)) &&
+            (action.pick === undefined || matchesPick(id, action.pick, undefined, undefined, state, pid, undefined, "hand")) &&
             !(pid !== owner && !action.random && handCardSelfImmune(state, pid, id)),
         ).length
         const need = action.count ?? 1
@@ -172,80 +172,6 @@ function summonFromHandPayable(state: GameState, owner: PlayerId, self: CardInst
     if (candidates.length < n) return false
     const maintain = candidates.map((id) => summonMinCores(state, owner, getCard(id))).sort((a, b) => a - b).slice(0, n).reduce((a, b) => a + b, 0)
     return state.players[owner].reserve - n >= maintain
-}
-
-// N2（BS29-055-3・059-3）：ホスト自身の待機中の Uトリガーフレームを探す。
-// 形は2通り：(a) triggerBatch フレームのグループの中に残っている action フレーム、
-// (b) バッチを経ずに積まれた素の action フレーム。列の早い方を返す。
-// フレームの levelRecheck があれば、その Lv も満たしていること（Q2717）。
-// 探すホストは、合体中のブレイヴの合体先（バトル中ならアタッカーを優先）。
-// 循環を避けてここに置く：pay.ts が logic/uTrigger.ts を読むと、fieldEventTriggers 経由で pay.ts へ戻る循環になる。
-// 支払いの本体（logic/uTrigger.ts のハンドラ）はここの removePendingHostUTrigger を呼ぶ
-function skipHostUTriggerHost(state: GameState, owner: PlayerId, self: CardInstance | null): CardInstance | undefined {
-    if (self === null) return undefined
-    // 合体中のブレイヴの効果はホストを self として解決される（fireTrigger の entryFrame は
-    // ホストの instanceId を selfInstanceId にする）ため、self 自身が合体しているホストの
-    // 場合は self が「ホストの Uトリガー」の持ち主。ブレイヴ自身が self の経路では hostsOf で探す
-    if ((self.braveRefs ?? []).length > 0) return self
-    const hosts = hostsOf(state.players[owner], self)
-    if (hosts.length === 0) return undefined
-    const attackerId = state.battle?.attackerInstanceId
-    return hosts.find((h) => h.instanceId === attackerId) ?? hosts[0]
-}
-
-function locatePendingHostUTrigger(state: GameState, hostInstanceId: string): { remove: () => void } | null {
-    const isMatch = (frame: Extract<ResumeFrame, { kind: "action" }>): boolean => {
-        if (frame.action.type !== "uTrigger" || frame.selfInstanceId !== hostInstanceId) return false
-        if (frame.levelRecheck !== undefined && !levelStillMet(state, frame.levelRecheck)) return false
-        return true
-    }
-    for (let i = 0; i < state.resumeStack.length; i++) {
-        const frame = state.resumeStack[i]!
-        if (frame.kind === "triggerBatch") {
-            for (let g = 0; g < frame.groups.length; g++) {
-                const group = frame.groups[g]!
-                for (let j = 0; j < group.frames.length; j++) {
-                    const f = group.frames[j]!
-                    if (f.kind !== "action" || !isMatch(f)) continue
-                    return {
-                        remove: () => {
-                            group.frames.splice(j, 1)
-                            if (group.frames.length === 0) frame.groups.splice(g, 1)
-                            if (frame.groups.length === 0) {
-                                state.resumeStack.splice(i, 1)
-                                if (i < state.resumeInsertAt) state.resumeInsertAt--
-                            }
-                        },
-                    }
-                }
-            }
-        } else if (frame.kind === "action" && isMatch(frame)) {
-            return {
-                remove: () => {
-                    state.resumeStack.splice(i, 1)
-                    if (i < state.resumeInsertAt) state.resumeInsertAt--
-                },
-            }
-        }
-    }
-    return null
-}
-
-// pay の成立判定（CHECKER）が使う：待機中のホストの Uトリガーがあるか
-export function hasPendingHostUTrigger(state: GameState, owner: PlayerId, self: CardInstance | null): boolean {
-    const host = skipHostUTriggerHost(state, owner, self)
-    if (host === undefined) return false
-    return locatePendingHostUTrigger(state, host.instanceId) !== null
-}
-
-// 支払いの本体（logic/uTrigger.ts のハンドラ）が使う：列の早い待機中のホストの Uトリガーを1つ取り除き、そのホストを返す
-export function removePendingHostUTrigger(state: GameState, owner: PlayerId, self: CardInstance | null): CardInstance | null {
-    const host = skipHostUTriggerHost(state, owner, self)
-    if (host === undefined) return null
-    const found = locatePendingHostUTrigger(state, host.instanceId)
-    if (found === null) return null
-    found.remove()
-    return host
 }
 
 const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
@@ -598,7 +524,14 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     return: (state, owner, self, action, srcColors, srcType) => {
         if (action.type !== "return") return false
         if (action.to === "tegamoto") {
-            return self !== null && battlers(state.players[owner]).some((s) => s.instanceId === self.instanceId) && bounceDenial(state, owner, self, "tegamoto", true) === null
+            if (action.target === "self") {
+                return self !== null && battlers(state.players[owner]).some((s) => s.instanceId === self.instanceId) && bounceDenial(state, owner, self, "tegamoto", true) === null
+            }
+            if (action.side === "own") {
+                const need = action.upTo === true ? 1 : action.count
+                return returnToTegamotoCandidateCountForPay(state, owner, self?.instanceId, action) >= need
+            }
+            return false
         }
         if (action.to !== "hand") {
             if ((action.to === "deckBottom" || action.to === "deckTop") && action.target === "self") return self !== null && battlers(state.players[owner]).some((s) => s.instanceId === self.instanceId) && bounceDenial(state, owner, self, action.to, true) === null

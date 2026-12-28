@@ -63,6 +63,7 @@ export interface TargetFilter {
     notBlocking?: true // 現在のバトルのブロッカーではない（バトル外では全員が該当）
     blocking?: true // 現在のバトルのブロッカー（board.battle.blockerInstanceId と一致）
     notInBattle?: true // 現在のバトルのアタッカーでもブロッカーでもない（inBattle の否定。バトル外では全員が該当）
+    attackedThisTurn?: true // このターンにアタックを宣言した個体だけ（CardInstance.attackedThisTurn。F49-2・BS49-041 等）
     underCardsMin?: number // 下にあるカード（裏向き）がこの枚数以上（BS27）
     inBattle?: true // 現在のバトルのアタッカーかブロッカー（26RBS02-019「アタック/ブロックしている相手のスピリット」）
     rested?: true // 疲労状態（isRested）のものだけ（BS05吸血女王カーミラ：範囲破壊の疲労限定）

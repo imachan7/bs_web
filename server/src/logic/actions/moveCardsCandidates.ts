@@ -87,7 +87,7 @@ export function zoneOf(player: PlayerState, from: MoveCards["from"] | "burst"): 
 }
 
 export function zoneLabel(from: MoveCards["from"] | "burst"): string {
-    return from === "hand" ? "手札" : from === "deck" ? "デッキ" : from === "tegamoto" ? "手元" : from === "burst" ? "バースト" : "トラッシュ"
+    return from === "hand" ? "手札" : from === "deck" ? "デッキ" : from === "tegamoto" ? "手元" : from === "burst" ? "バースト" : from === "fieldMagic" ? "フィールド" : "トラッシュ"
 }
 
 // 読み替え・再入で、きっかけのカード・発生源の色と種別・選択結果をそのまま渡す（ctx.resolve は省略した値を引き継がない）
@@ -250,20 +250,15 @@ export function moveCardsPayable(state: GameState, owner: PlayerId, self: CardIn
     if (moveCardsHandGainBlocked(state, owner, action, srcColors, srcType)) return false
     const zonePid = action.side === "opponent" ? opponentOf(owner) : owner
     const handAllowed = !(action.from === "hand" && action.dest === "trash" && !canDiscardHand(state, zonePid))
-    const primaryCands = action.from === "fieldMagic"
-        ? []
-        : handAllowed
-          ? moveCardCandidates(state, owner, action, undefined, self?.cardId, self)
-          : []
-    const alsoCands = action.alsoFrom !== undefined && action.from !== "fieldMagic"
-        ? moveCardCandidates(state, owner, { ...action, pendingZone: action.alsoFrom } as MoveCards, undefined, self?.cardId, self)
-        : []
+    const primaryCands = action.from === "fieldMagic" || !handAllowed ? [] : moveCardCandidates(state, owner, action, undefined, self?.cardId, self)
+    const alsoCands = action.alsoFrom !== undefined && action.from !== "fieldMagic" && action.alsoFrom !== "fieldMagic" ? moveCardCandidates(state, owner, { ...action, pendingZone: action.alsoFrom } as MoveCards, undefined, self?.cardId, self) : []
+    const alsoFieldMagicCount = action.alsoFrom === "fieldMagic" && action.from !== "fieldMagic" ? fieldMagicCandidates(state, owner, action, self?.cardId).length : 0
     // from:"fieldMagic"（F19）は候補が field.magics 側にある（moveCardCandidates はトラッシュを見てしまう）。
     // alsoFrom:"trash" ならトラッシュ側の候補も数える。pay のコストとして書くときの成立判定（BSC18-028-3・032-2）
     const found = action.from === "fieldMagic"
         ? fieldMagicCandidates(state, owner, action, self?.cardId).length +
           (action.alsoFrom === "trash" ? moveCardCandidates(state, owner, { ...action, from: "trash" }, undefined, self?.cardId, self).length : 0)
-        : primaryCands.length + alsoCands.length
+        : primaryCands.length + alsoCands.length + alsoFieldMagicCount
     if (action.count === "all" || action.costBudget !== undefined || action.dest === "summon" || action.dest === "placeNexus" || action.dest === "cast") {
         if (found >= 1) return true
         const rw = action.from === "hand" ? shinkaPayRewrite(state, owner, action) : null
@@ -280,7 +275,7 @@ export function moveCardsPayable(state: GameState, owner: PlayerId, self: CardIn
     if (action.pick?.sameCost === true && action.from !== "fieldMagic") {
         const allIds = [
             ...primaryCands.map((j) => zoneOf(state.players[zonePid], effectiveFrom(action))[j]!),
-            ...(action.alsoFrom !== undefined ? alsoCands.map((j) => zoneOf(state.players[zonePid], action.alsoFrom!)[j]!) : []),
+            ...(action.alsoFrom !== undefined && action.alsoFrom !== "fieldMagic" ? alsoCands.map((j) => zoneOf(state.players[zonePid], action.alsoFrom!)[j]!) : []),
         ]
         return sameCostViableCosts(allIds, effectiveNeed).size > 0
     }

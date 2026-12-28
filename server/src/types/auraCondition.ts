@@ -41,6 +41,7 @@ export type AuraCondition =
     | { ownTeamAtLeast: { team: string; count: number; restedOnly?: true } } // 自分フィールドに指定チーム（CardData.team）所属のスピリットがcount体以上いる間。restedOnly指定時は疲労状態の個体だけを数える（26系ジェーン・ボゥ：「疲労状態の【レッドステラ】を持つ自分のスピリットが2体以上いるなら」）
     | { ownAllHaveTeam: string } // 自分のフィールドのスピリット/ネクサスが1体以上あり、そのすべてが指定チーム（CardData.team）に所属する間（26系「自分のスピリット/ネクサスすべてが【X】を持つなら」。0体では不成立。条件系のownAllHaveTeamと同じ判定）
     | { ownAllHaveFamily: string }
+    | { ownAllBattlersHaveFamily: string } // 自分のスピリット/アルティメットすべて（ネクサスは数えない。1体以上必要）がこの系統を持つ間（BS49-044-2。shared/rules/level.ts の ownAllBattlersHaveFamily）
     | { ownAllSpiritsHaveFamily: string; costIn?: number[] } // 自分のスピリットすべて（ネクサスは見ない。1体以上必要）が系統を持ち、costIn指定時はコストもそのどれかである間（26RBS03-055/060「すべてがコスト2/4/6/8で系統：「黄玉」を持つなら」。IfCond.ownAllSpiritsHaveFamily と同じ判定）
     | { allOf: AuraCondition[] } // すべてが成り立つ間（anyOf のAND版。BS25-027-1「相手がバーストをセットしていない間」×「自分のアルティメットがいない間」）
     | { selfInBattle: boolean } // 発生源自身が今のバトルのアタッカー/ブロッカーである(true)／でない(false)間（BS25-026-2「バトルしていない疲労状態のこのスピリットは〜」）
