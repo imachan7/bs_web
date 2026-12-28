@@ -3023,6 +3023,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `effectMagicUseDenial`（fn）
 - `useMagicByEffect`（fn）：使用を確定して解決する。カードは呼び出し側がゾーンから抜き、コストも払い済み。
+- `runAfterMagicUse`（fn）：使ったマジックの効果に選択待ちが残っていれば、それを解決し終えてから続ける
 - `useMagicCardHandler`（const）
 
 ## server/src/logic/magic/entryChoice.ts

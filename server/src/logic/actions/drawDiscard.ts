@@ -18,7 +18,7 @@ import { exhaustNexus } from "../state/exhaust"
 import { cardIsType, effectSourceTypeMatches, KEYWORDS, canDiscardHand, instanceSymbolCount, ownBurstDiscardBlocked, hasKeyword, isMagicCard } from "../../../../shared/rules"
 import { countedAmount } from "../counted"
 import { handGainCapRemaining, handGainDenial } from "../handGate"
-import { recordDrawn, recordMoved } from "../record"
+import { lastMovedOf, recordDrawn, recordMoved } from "../record"
 import { ifCondMet } from "../ifCond"
 import { notifyCardsPutToTrashByEffect } from "../zones/putToTrash"
 
@@ -955,7 +955,7 @@ function discardHand(ctx: ActionCtx, action: StandardDiscardAction): void {
                 return
             }
             target.trashCards.push(cardId)
-            recordMoved(state, [cardId])
+            recordMoved(state, action.recordAppend === true ? [...lastMovedOf(state), cardId] : [cardId])
             log(state, `${target.name}は手札「${getCard(cardId).name}」を破棄した。`)
             queueHandReduced(state, targetPid, 1)
             notifyHandDiscardedByEffect(state, targetPid, [cardId], ctx.srcInstanceId)
@@ -966,7 +966,7 @@ function discardHand(ctx: ActionCtx, action: StandardDiscardAction): void {
             // 解決せず再開フレームに積む（相手が1枚ずつ選ぶ経路 tryInteractiveCardChoice と同じ形。
             // 待ちの上に次の選択を立てると確認が上書きされて消える。#1207 差し戻し2）
             if (count > 1 && target.hand.length > 0) {
-                const rest: DiscardAction = { ...action, count: count - 1, handDiscardModApplied: true, forcedTargetPid: targetPid }
+                const rest: DiscardAction = { ...action, count: count - 1, handDiscardModApplied: true, recordAppend: true, forcedTargetPid: targetPid }
                 if (state.pendingChoice) {
                     pushResumeFrames(state, [{
                         kind: "action",
@@ -991,7 +991,7 @@ function discardHand(ctx: ActionCtx, action: StandardDiscardAction): void {
             }
             target.hand.splice(chosenCardIndex, 1)
             target.trashCards.push(cardId)
-            recordMoved(state, [cardId])
+            recordMoved(state, action.recordAppend === true ? [...lastMovedOf(state), cardId] : [cardId])
             log(state, `${target.name}は手札「${getCard(cardId).name}」を破棄した。`)
             queueHandReduced(state, targetPid, 1)
             notifyHandDiscardedByEffect(state, targetPid, [cardId], ctx.srcInstanceId)
@@ -1115,7 +1115,14 @@ function discardHand(ctx: ActionCtx, action: StandardDiscardAction): void {
                 revealAllHandFallback()
                 return
             }
-            const firstAction: DiscardAction = { type: "discard", from: "hand", side: action.side, count: 1, forcedTargetPid: targetPid }
+            const firstAction: DiscardAction = {
+                type: "discard",
+                from: "hand",
+                side: action.side,
+                count: 1,
+                forcedTargetPid: targetPid,
+                ...(action.recordAppend === true ? { recordAppend: true as const } : {}),
+            }
             const restAction: DiscardAction | null =
                 count > 1
                     ? {
@@ -1125,6 +1132,7 @@ function discardHand(ctx: ActionCtx, action: StandardDiscardAction): void {
                           count: count - 1,
                           forcedTargetPid: targetPid,
                           handDiscardModApplied: true,
+                          recordAppend: true,
                           ...(action.cardTypeFilter !== undefined ? { cardTypeFilter: action.cardTypeFilter } : {}),
                           ...(action.pick !== undefined ? { pick: action.pick } : {}),
                           ...(action.upTo ? { upTo: true as const } : {}),

@@ -9,7 +9,7 @@ import { countEffectCounter, findSpiritAny } from "./EffectModules"
 import { findInstanceAnywhere, getCard } from "./GameState"
 import { lastEmptiedSpiritsOf, lastLeftCombinedOf, lastLeftCostOf, lastMovedOf, lastMovedSoulCoreToTrashOf, lastRevealedAddedToHandOf, lastTargetsOf } from "./record"
 import { keishoExcludedTeamAtLeast } from "../../../shared/rules/soulCore"
-import type { EffectAction, GameState, PlayerId, SymbolMark } from "../type"
+import type { CardPick, EffectAction, GameState, PlayerId, SymbolMark } from "../type"
 import { braveBothSlotsMet, combinedSpiritSymbolColors, effectiveBp, matchesTarget, ownAllBattlersHaveFamily, ownAllHaveFamily, ownAllHaveTeam, ownAllNexusesHaveFamily, ownAllSpiritsHaveFamily, ownFamilyNameKindsAtLeast, ownTeamAtLeast } from "../../../shared/rules"
 import { ownImajinHasTwoSpirits } from "../../../shared/rules/imajin"
 import { matchingGrandwalkers } from "../../../shared/rules/grandwalker"
@@ -46,6 +46,8 @@ export function ifCondMet(
         ? lastMovedOf(state).some((id) => matchesPick(id, cond.last, lastLeftCostOf(state, id)))
         : "lastAll" in cond
           ? lastMovedOf(state).length > 0 && lastMovedOf(state).every((id) => matchesPick(id, cond.lastAll, lastLeftCostOf(state, id))) // 0枚は不成立
+          : "lastMatchesEach" in cond
+          ? lastMovedMatchesEach(state, cond.lastMatchesEach)
           : "ownCardsOnlyColor" in cond
           ? (self !== null && instKind(self) === "spirit" && isYamiOugiKeyword(cond.keyword) && yamiOugiConditionIgnored(state, owner)) ||
             ownCardsOnlyColor(state, owner, cond.ownCardsOnlyColor)
@@ -232,4 +234,25 @@ function ownTegamotoSameCostAtLeast(state: GameState, owner: PlayerId, min: numb
         counts.set(cost, next)
     }
     return false
+}
+
+// F49-24（BS49-067 Q7835）：直前の移動（lastMoved）に、各 CardPick に重複なく1枚ずつ対応させられるカードが含まれるか（二部マッチング）
+function lastMovedMatchesEach(state: GameState, picks: readonly CardPick[]): boolean {
+    const moved = lastMovedOf(state)
+    if (picks.length === 0 || moved.length < picks.length) return false
+    const used = new Array<boolean>(moved.length).fill(false)
+    const dfs = (pickIdx: number): boolean => {
+        if (pickIdx === picks.length) return true
+        const pick = picks[pickIdx]!
+        for (let i = 0; i < moved.length; i++) {
+            if (used[i]) continue
+            const id = moved[i]!
+            if (!matchesPick(id, pick, lastLeftCostOf(state, id))) continue
+            used[i] = true
+            if (dfs(pickIdx + 1)) return true
+            used[i] = false
+        }
+        return false
+    }
+    return dfs(0)
 }

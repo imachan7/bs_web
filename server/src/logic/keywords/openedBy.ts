@@ -5,6 +5,7 @@
 // どのキーワードで開いたかは action（revealOpen.keyword / moveCards.summonedBy）で運ぶ
 import { noteCoverage } from "../../../../shared/coverage"
 import { KEYWORD_REGISTRY } from "../../../../shared/keywords"
+import { checkAuraCondition } from "../../../../shared/rules/bp"
 import { matchesPick } from "../../../../shared/rules/cardPick"
 import { coreRemovalAllowed } from "../../../../shared/rules/coreGate"
 import { soulCoreToTrashBlocked } from "../../../../shared/rules/constraints"
@@ -433,6 +434,7 @@ export function anyDeckOpenItems(
                     ("by" in e && e.by === "sourceDeckOpen" && matchesDeckEffectSource(state, item.pid, e.source, source))),
         )
         if (entry === undefined) continue
+        if (entry.by === "anyDeckOpen" && entry.condition !== undefined && !checkAuraCondition(state, item.pid, entry.condition)) continue
         if (entry.by === "sourceDeckOpen") {
             // Q8071：手札枚数の上限はオープンされた時点で判定する
             if (entry.handAtMost !== undefined && state.players[item.pid].hand.length > entry.handAtMost) continue
