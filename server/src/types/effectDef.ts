@@ -24,7 +24,7 @@ export type ActivatedCondition =
     | { ownAllHaveFamily: string }
     | { ownAllBattlersHaveFamily: string } // F50-17（BS50-063）：自分のスピリット/アルティメットすべてが指定系統を持つ（ネクサスは数えない）
     | { ownTeamAtLeast: { team: string; count: number; restedOnly?: true } }
-    | { ownFamilyCountAtLeast: { family: FamilyFilter; count: number } } // 指定系統の自分のスピリットがcount体以上（BSC28-CP02-2。枝の cond と同じ数え方）
+    | { ownFamilyCountAtLeast: { family: FamilyFilter; count: number; color?: Color } } // 指定系統の自分のスピリットがcount体以上（BSC28-CP02-2。枝の cond と同じ数え方）。color を付けるとその色のものだけを数える（SD53-014「系統：「CB」を持つ青のスピリット」）
     | { selfHasSoulCore: true }
     | { soulCoreIn: SoulCoreZoneCond }
     | { ownKeishoExcludedTeamAtLeast: { team: string; count: number } }

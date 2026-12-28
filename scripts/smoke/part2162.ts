@@ -22,6 +22,7 @@ const NEXUS = "BS01-104" // ネクサス（紫）
 
 // SD53のCBスピリット／ガンダムマイスター・ブレイヴは後続単位のため、テスト用カードで発火させる
 CARD_DB.set("TEST-CB-SPIRIT", { ...getCard(VANILLA), cardId: "TEST-CB-SPIRIT", name: "テスト用CBスピリット", colors: ["blue"], family: ["MS", "CB"], effects: [] })
+CARD_DB.set("TEST-CB-RED", { ...getCard(VANILLA), cardId: "TEST-CB-RED", name: "テスト用赤CBスピリット", colors: ["red"], family: ["MS", "CB"], effects: [] })
 CARD_DB.set("TEST-MOTHERSHIP", { ...getCard(NEXUS), cardId: "TEST-MOTHERSHIP", name: "テスト用母艦", colors: ["red"], family: ["母艦"], effects: [] })
 CARD_DB.set("TEST-MEISTER-BRAVE", { ...getCard(VANILLA), cardId: "TEST-MEISTER-BRAVE", name: "テスト用マイスター", type: "brave", colors: ["blue"], family: ["パイロット", "ガンダムマイスター"], effects: [], braveCondition: { colors: ["blue"] } } as never)
 
@@ -140,6 +141,15 @@ console.log("=== SD50-008 バースト／アピールでトラッシュから回
     soulOn(s2, "p1", me)
     fireTrigger(s2, "p1", me, "onAttack")
     assert(s2.players.p1.hand.includes("SD50-006"), "トラッシュの星麗を手札に戻した")
+    // Q17104：星麗でないスピリットが破壊されたときは、発動できても召喚もせずトラッシュへ
+    const s3 = game("sd50-008-no-seirei")
+    placeBurst(s3, "p1", "SD50-008")
+    const ally3 = put(s3, "p1", VANILLA, 1)
+    put(s3, "p2", VANILLA, 1)
+    resolveAction(s3, "p2", null, { type: "destroy", count: 1, filter: { kinds: ["spirit"] } }, ally3.instanceId, ["red"], "spirit")
+    assert(!onField(s3, "p1", "SD50-008") && s3.players.p1.trashCards.includes("SD50-008"), "星麗でなければ召喚せずトラッシュへ")
+    assert(s3.players.p1.hand.length === 0, "星麗でなければドローしない")
+    assert(s3.players.p2.field.spirits.length === 1, "星麗でなければ相手スピリットを手札に戻さない")
 }
 
 console.log("=== SD50-010 BP-12000／アピールでライフをリザーブへ ===")
@@ -250,6 +260,20 @@ console.log("=== SD52-015 バーストオープン召喚／フラッシュ回復
     s2.players.p1.deck = [VANILLA, VANILLA, ...s2.players.p1.deck]
     resolveAction(s2, "p2", null, { type: "destroy", count: 1, filter: { kinds: ["spirit"] } }, ally2.instanceId, ["red"], "spirit")
     assert(s2.players.p1.field.spirits.length === 0, "MSが無ければ召喚しない")
+    // 「2枚オープンできる」は0枚か2枚か。確認はする／しないだけで、枚数は聞かれない。
+    // 開かなくても「その後コストを支払うことで」の確認には進める
+    const s3 = game("sd52-015-decline-open")
+    s3.interactiveTargets = true
+    placeBurst(s3, "p1", "SD52-015")
+    const ally3 = put(s3, "p1", VANILLA, 1)
+    s3.players.p1.deck = ["SD54-003", VANILLA, ...s3.players.p1.deck]
+    resolveAction(s3, "p2", null, { type: "destroy", count: 1, filter: { kinds: ["spirit"] } }, ally3.instanceId, ["red"], "spirit")
+    assert(handleAction(s3, "p1", { type: "resolveChoice", option: "発動する" }) === null, "バースト発動")
+    assert(s3.pendingChoice?.kind === "option" && s3.pendingChoice.options?.length === 1, "オープン確認はする／しないだけ")
+    assert(handleAction(s3, "p1", { type: "resolveChoice" }) === null, "オープンを断る")
+    assert(s3.players.p1.deck[0] === "SD54-003" && s3.players.p1.field.spirits.length === 0, "断ったら開かず召喚もしない")
+    assert(s3.pendingChoice?.prompt.includes("コスト4を支払って") === true, "開かなくてもその後の支払い確認に進む")
+    assert(handleAction(s3, "p1", { type: "resolveChoice" }) === null, "支払いも断る")
 }
 
 console.log("=== SD52-016 戻し＋ライフガード ===")
@@ -290,6 +314,15 @@ console.log("=== SD53-013 配置時オープン／Lv2耐性 ===")
     fireTrigger(s2, "p1", me2, "onDeploy")
     assert(s2.players.p1.hand.length === 0, "合うカードが無ければ手札に加えない")
     assert(getCard("SD53-013").effects.some((e) => e.id === "SD53-013-e2" && e.kind === "constraintGrant"), "Lv2耐性エントリがある")
+    // 「2枚オープンできる」は0枚か2枚か。確認はする／しないだけで、枚数は聞かれない
+    const s3 = game("sd53-013-decline")
+    s3.interactiveTargets = true
+    const me3 = put(s3, "p1", "SD53-013", 1)
+    s3.players.p1.deck = ["SD53-014", VANILLA, ...s3.players.p1.deck]
+    fireTrigger(s3, "p1", me3, "onDeploy")
+    assert(s3.pendingChoice?.kind === "option" && s3.pendingChoice.options?.length === 1, "オープン確認はする／しないだけ")
+    assert(handleAction(s3, "p1", { type: "resolveChoice" }) === null, "オープンを断る")
+    assert(s3.players.p1.deck[0] === "SD53-014" && s3.players.p1.hand.length === 0, "断ったら1枚も開かない")
 }
 
 console.log("=== SD53-014 メイン起動2つ ===")
@@ -309,6 +342,31 @@ console.log("=== SD53-014 メイン起動2つ ===")
     s2.phase = "main"
     assert(handleAction(s2, "p1", { type: "activateAbility", instanceId: me2.instanceId, effectId: "SD53-014-e2" }) === null, "トラッシュのガンダムマイスター・ブレイヴを1コストで召喚")
     assert(onField(s2, "p1", "TEST-MEISTER-BRAVE"), "ブレイヴが場に出た")
+    // 系統「CB」でも青でなければ条件を満たさない
+    const s3 = game("sd53-014-red-cb")
+    const me3 = put(s3, "p1", "SD53-014", 2)
+    put(s3, "p1", "TEST-CB-RED", 1)
+    s3.players.p1.hand = [VANILLA]
+    s3.phase = "main"
+    assert(handleAction(s3, "p1", { type: "activateAbility", instanceId: me3.instanceId, effectId: "SD53-014-e1" }) !== null, "CBだが青でないスピリットだけなら使えない")
+    // Q24266：デッキが1枚以下なら使えない
+    const s4 = game("sd53-014-deck1")
+    const me4 = put(s4, "p1", "SD53-014", 2)
+    put(s4, "p1", "TEST-CB-SPIRIT", 1)
+    s4.players.p1.hand = [VANILLA]
+    s4.players.p1.deck = [VANILLA]
+    s4.phase = "main"
+    assert(handleAction(s4, "p1", { type: "activateAbility", instanceId: me4.instanceId, effectId: "SD53-014-e1" }) !== null, "デッキ1枚以下なら使えない")
+    // 1コストを支払えなければ、ドローも手札破棄も起きない
+    const s5 = game("sd53-014-cannot-pay")
+    const me5 = put(s5, "p1", "SD53-014", 0)
+    put(s5, "p1", "TEST-CB-SPIRIT", 0)
+    s5.players.p1.reserve = 0
+    s5.players.p1.hand = [VANILLA]
+    s5.phase = "main"
+    const deck5 = s5.players.p1.deck.length
+    assert(handleAction(s5, "p1", { type: "activateAbility", instanceId: me5.instanceId, effectId: "SD53-014-e1" }) !== null, "支払えなければ使えない")
+    assert(s5.players.p1.hand.length === 1 && s5.players.p1.deck.length === deck5, "支払えなければドローも破棄もしない")
 }
 
 console.log("=== SD53-016 バースト／フラッシュ破壊 ===")
@@ -360,6 +418,15 @@ console.log("=== SD54-003 オープン／ジェガンアタックでドロー ==
     const hand0 = s.players.p1.hand.length
     fireFieldEventTriggers(s, "p1", "anySpiritAttacked", { pid: "p1", inst: put(s, "p1", "SD54-004", 1) })
     assert(s.players.p1.hand.length === hand0 + 1, "ジェガンがアタックしたとき1枚ドロー")
+    // 「3枚オープンできる」は0枚か3枚か。確認はする／しないだけで、枚数は聞かれない
+    const s2 = game("sd54-003-decline")
+    s2.interactiveTargets = true
+    const me2 = put(s2, "p1", "SD54-003", 3)
+    s2.players.p1.deck = ["TEST-MOTHERSHIP", "SD54-X01", VANILLA, ...s2.players.p1.deck]
+    fireTrigger(s2, "p1", me2, "onSummon")
+    assert(s2.pendingChoice?.kind === "option" && s2.pendingChoice.options?.length === 1, "オープン確認はする／しないだけ")
+    assert(handleAction(s2, "p1", { type: "resolveChoice" }) === null, "オープンを断る")
+    assert(s2.players.p1.deck[0] === "TEST-MOTHERSHIP" && s2.players.p1.hand.length === 0, "断ったら1枚も開かない")
 }
 
 console.log("=== SD54-004 何枚でも／アタック時ジェガン召喚 ===")
@@ -423,6 +490,15 @@ console.log("=== SD54-012 配置時オープン／ステップ開始時コア ==
     s.phase = "attack"
     fireStepTriggers(s, "attack")
     assert(ally.cores > 1, "トラッシュのコアを赤のMSに置いた")
+    // 「2枚オープンできる」は0枚か2枚か。確認はする／しないだけで、枚数は聞かれない
+    const s2 = game("sd54-012-decline")
+    s2.interactiveTargets = true
+    const me2 = put(s2, "p1", "SD54-012", 1)
+    s2.players.p1.deck = ["SD54-001", VANILLA, ...s2.players.p1.deck]
+    fireTrigger(s2, "p1", me2, "onDeploy")
+    assert(s2.pendingChoice?.kind === "option" && s2.pendingChoice.options?.length === 1, "オープン確認はする／しないだけ")
+    assert(handleAction(s2, "p1", { type: "resolveChoice" }) === null, "オープンを断る")
+    assert(s2.players.p1.deck[0] === "SD54-001" && s2.players.p1.hand.length === 0, "断ったら1枚も開かない")
 }
 
 console.log("=== SD54-X01 アタック時3節 ===")

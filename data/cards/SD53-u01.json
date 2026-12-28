@@ -41,15 +41,14 @@
           1,
           2
         ],
-        "optional": false,
+        "optional": true,
         "action": {
           "type": "sequence",
           "keepScope": true,
           "actions": [
             {
               "type": "revealOpen",
-              "count": 2,
-              "upTo": true
+              "count": 2
             },
             {
               "type": "moveCards",
@@ -153,37 +152,38 @@
         "condition": {
           "ownFamilyCountAtLeast": {
             "family": "CB",
-            "count": 1
+            "count": 1,
+            "color": "blue"
           }
         },
         "action": {
-          "type": "sequence",
-          "actions": [
-            {
-              "type": "pay",
-              "cost": {
-                "type": "removeCores",
-                "side": "own",
-                "from": [
-                  "field",
-                  "reserve"
-                ],
-                "to": "trash",
-                "target": "spread",
-                "count": 1
-              },
-              "then": {
+          "type": "pay",
+          "cost": {
+            "type": "removeCores",
+            "side": "own",
+            "from": [
+              "field",
+              "reserve"
+            ],
+            "to": "trash",
+            "target": "spread",
+            "count": 1
+          },
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
                 "type": "draw",
                 "count": 2
+              },
+              {
+                "type": "discard",
+                "from": "hand",
+                "side": "own",
+                "count": 1
               }
-            },
-            {
-              "type": "discard",
-              "from": "hand",
-              "side": "own",
-              "count": 1
-            }
-          ]
+            ]
+          }
         }
       },
       {

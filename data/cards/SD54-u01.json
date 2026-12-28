@@ -156,15 +156,14 @@
           2,
           3
         ],
-        "optional": false,
+        "optional": true,
         "action": {
           "type": "sequence",
           "keepScope": true,
           "actions": [
             {
               "type": "revealOpen",
-              "count": 3,
-              "upTo": true
+              "count": 3
             },
             {
               "type": "moveCards",
@@ -564,15 +563,14 @@
           1,
           2
         ],
-        "optional": false,
+        "optional": true,
         "action": {
           "type": "sequence",
           "keepScope": true,
           "actions": [
             {
               "type": "revealOpen",
-              "count": 2,
-              "upTo": true
+              "count": 2
             },
             {
               "type": "moveCards",

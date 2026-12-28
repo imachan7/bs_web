@@ -27,36 +27,39 @@
         "alsoOnVanishByOpponent": true,
         "thenPay": "flash",
         "action": {
-          "type": "sequence",
-          "keepScope": true,
-          "actions": [
-            {
-              "type": "revealOpen",
-              "count": 2,
-              "upTo": true
-            },
-            {
-              "type": "moveCards",
-              "from": "revealed",
-              "dest": "summon",
-              "pay": "free",
-              "count": 1,
-              "optional": true,
-              "pick": {
-                "cardType": "spirit",
-                "family": "MS",
-                "cost": {
-                  "max": 5
+          "type": "if",
+          "optional": true,
+          "then": {
+            "type": "sequence",
+            "keepScope": true,
+            "actions": [
+              {
+                "type": "revealOpen",
+                "count": 2
+              },
+              {
+                "type": "moveCards",
+                "from": "revealed",
+                "dest": "summon",
+                "pay": "free",
+                "count": 1,
+                "optional": true,
+                "pick": {
+                  "cardType": "spirit",
+                  "family": "MS",
+                  "cost": {
+                    "max": 5
+                  }
                 }
+              },
+              {
+                "type": "moveCards",
+                "from": "revealed",
+                "dest": "deckBottom",
+                "count": "all"
               }
-            },
-            {
-              "type": "moveCards",
-              "from": "revealed",
-              "dest": "deckBottom",
-              "count": "all"
-            }
-          ]
+            ]
+          }
         }
       },
       {

@@ -393,43 +393,38 @@
         "subjectSide": "own",
         "byOpponentEffectOnly": true,
         "action": {
-          "type": "sequence",
-          "actions": [
-            {
-              "type": "if",
-              "cond": {
-                "burstDestroyed": {
-                  "family": "星麗"
+          "type": "if",
+          "cond": {
+            "burstDestroyed": {
+              "family": "星麗"
+            }
+          },
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "draw",
+                "count": 1
+              },
+              {
+                "type": "return",
+                "to": "hand",
+                "count": 1,
+                "filter": {
+                  "kinds": [
+                    "spirit"
+                  ]
                 }
               },
-              "then": {
-                "type": "sequence",
-                "actions": [
-                  {
-                    "type": "draw",
-                    "count": 1
-                  },
-                  {
-                    "type": "return",
-                    "to": "hand",
-                    "count": 1,
-                    "filter": {
-                      "kinds": [
-                        "spirit"
-                      ]
-                    }
-                  }
-                ]
+              {
+                "type": "settleDerived"
+              },
+              {
+                "type": "summon",
+                "from": "burst"
               }
-            },
-            {
-              "type": "settleDerived"
-            },
-            {
-              "type": "summon",
-              "from": "burst"
-            }
-          ]
+            ]
+          }
         }
       },
       {
