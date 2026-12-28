@@ -143,7 +143,7 @@ export function entryActive(
         whileKourin?: true
         kind?: string
         trigger?: string
-        phaseTurn?: { phase?: Phase; turn?: TurnSide }
+        phaseTurn?: { phase?: Phase | "any"; turn?: TurnSide }
         phase?: Phase
         turn?: "own" | "opponent" | "both"
         step?: string
@@ -327,15 +327,15 @@ export function isNonContinuousEntry(effect: { kind?: string }): boolean {
 // 見出しの『自分のメインステップ』などの「有効な時間帯」（phaseTurn）。2026-11-02 にここへ集めた（ハンドラが見ていない器で素通りしていた。SEMANTICS_AUDIT §2.4）。
 // 直下の phase/turn は読まない：【氷壁】の turn は「持っているか」の判定には効かず（アイスバーグで置き換えも効く）、
 // globalConstraint の phase は時間帯の前に先回りして見る（可能ならアタックする義務をメインステップの終わりに見る）ため、意味が器ごとに違う
-function inActivePeriod(board: Board, pid: PlayerId, t: { phase?: Phase; turn?: TurnSide }): boolean {
-    if (t.phase !== undefined && t.phase !== board.phase) return false
+function inActivePeriod(board: Board, pid: PlayerId, t: { phase?: Phase | "any"; turn?: TurnSide }): boolean {
+    if (t.phase !== undefined && t.phase !== "any" && t.phase !== board.phase) return false
     if (t.turn === "own") return board.turnPlayer === pid
     if (t.turn === "opponent") return board.turnPlayer !== pid
     return true
 }
 
 // 見出し『自分のアタックステップ』／『相手のアタックステップ』のエントリ。aura は aura.phaseTurn、そのほかの継続は phaseTurn、誘発・ステップ誘発は直下の phase/turn（step 誘発は step）で書かれている
-function isAttackStepEntry(effect: { phaseTurn?: { phase?: Phase; turn?: TurnSide }; phase?: Phase; turn?: "own" | "opponent" | "both"; step?: string; aura?: { phaseTurn?: { phase?: Phase; turn?: TurnSide } } }, turn: "own" | "opponent"): boolean {
+function isAttackStepEntry(effect: { phaseTurn?: { phase?: Phase | "any"; turn?: TurnSide }; phase?: Phase; turn?: "own" | "opponent" | "both"; step?: string; aura?: { phaseTurn?: { phase?: Phase; turn?: TurnSide } } }, turn: "own" | "opponent"): boolean {
     const t = effect.phaseTurn ?? effect.aura?.phaseTurn
     if (t?.phase === "attack" && t.turn === turn) return true
     return (effect.phase === "attack" || effect.step === "attack") && effect.turn === turn

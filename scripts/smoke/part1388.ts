@@ -26,10 +26,8 @@ assert.deepEqual(headings.filter((h) => h === AFTER_ERA_LABEL || h === OTHER_ERA
 // 取り込み途中の SD は、商品の全カードと構成（商品ページの保存が要る。docs/design/KOURIN_ERA.md）が
 // 揃うまでレシピを作れないので、理由つきでここに書く。レシピが入ったら外す（残ると下で落ちる）
 const RECIPE_PENDING: string[] = [
-    "SD48", // 取り込み途中（docs/design/CHOUKOURIN_ERA.md）
-    "SD49", "SD51", // 超煌臨編の取り込み途中。商品の全カードと構成が揃い、レシピが入ったら外す
-    "SD50", // 取り込み途中（全カード・レシピ未登録）
-    "SD53", // 取り込み途中（u08 のみ追加済み）
+    // 超煌臨編（docs/design/CHOUKOURIN_ERA.md）
+    "SD48", "SD49", "SD50", "SD51", "SD53", "SD54",
 ]
 const recipeKeys = Object.keys(DECK_RECIPES)
 const products = [...counts.keys()].filter((s) => /^SD\d+$/.test(s))

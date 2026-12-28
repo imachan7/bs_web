@@ -986,6 +986,8 @@ function selfSummonCostConditionMet(
         return (board.ownSpiritDestroyedByOwnEffectColors?.[pid]?.length ?? 0) > 0
     } else if ("ownFieldNameAtLeast" in cond) {
         return ownFieldNameAtLeastMet(board, pid, cond.ownFieldNameAtLeast)
+    } else if ("ownInBattleMatches" in cond) {
+        return checkAuraCondition(board, pid, cond)
     }
     const _exhaustive: never = cond
     return unknownCondition("selfSummonCost", _exhaustive)

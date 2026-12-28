@@ -5,6 +5,7 @@ import { isWaiting } from "./waiting"
 import { battlers } from "./level"
 import { activatedConditionsDenial } from "./activatedCondition"
 import { swapWithHandCheck } from "./handSwap"
+import { KEYWORD_REGISTRY } from "../keywords"
 import { noteCoverage } from "../coverage"
 
 import type {
@@ -438,7 +439,8 @@ export function activatableAbilities(
     for (const e of card(inst.cardId).effects) {
         if (e.kind !== "swapWithHand") continue
         if (typeof swapWithHandCheck(board, pid, inst, e.id) !== "string") {
-            out.push({ effectId: e.id, costLabel: "手札のカードと入れ替える" })
+            const costLabel = e.keyword ? `【${KEYWORD_REGISTRY[e.keyword].label}】` : "手札のカードと入れ替える"
+            out.push({ effectId: e.id, costLabel })
         }
     }
     // FCB08-14：このバトル中、借りたフラッシュ『このスピリットのアタック時』効果（Lv無視・何回でも起動可）
