@@ -804,6 +804,11 @@ function trashToHandAvailable(state: GameState, pid: PlayerId, cardId: string): 
     return handGainDenial(state, { pid, from: "trash", cause: "effect" }) === null
 }
 
+function trashToTegamotoAvailable(state: GameState, pid: PlayerId, cardId: string): boolean {
+    if (trashFrozen(state)) return false
+    return state.players[pid].trashCards.includes(cardId)
+}
+
 function trashSummonFixedAvailable(state: GameState, pid: PlayerId, cardId: string, fixed: number): boolean {
     if (trashFrozen(state) || trashCardEffectsDisabled(state, cardId, pid)) return false
     if (!state.players[pid].trashCards.includes(cardId)) return false
@@ -855,6 +860,17 @@ export function offerMilledSourceToHand(
                 items.push({ pid, cardId, effectId: effect.id, placePayFixed: effect.placePay.fixed })
                 break
             }
+            if (effect.then === "placeThisToTegamoto") {
+                if (!trashToTegamotoAvailable(state, pid, cardId)) continue
+                items.push({
+                    pid,
+                    cardId,
+                    effectId: effect.id,
+                    dest: "tegamoto",
+                    ...(effect.thenIfAddedFromTrash !== undefined ? { thenAction: effect.thenIfAddedFromTrash } : {}),
+                })
+                break
+            }
             if (!trashToHandAvailable(state, pid, cardId)) continue
             items.push({
                 pid,
@@ -885,7 +901,9 @@ export function stepOfferTrashToHand(
             ? trashSummonFixedAvailable(state, item.pid, item.cardId, item.summonPayFixed)
             : item.placePayFixed !== undefined
               ? trashToHandAvailable(state, item.pid, item.cardId) || trashPlaceFixedAvailable(state, item.pid, item.cardId, item.placePayFixed)
-              : trashToHandAvailable(state, item.pid, item.cardId)
+              : item.dest === "tegamoto"
+                ? trashToTegamotoAvailable(state, item.pid, item.cardId)
+                : trashToHandAvailable(state, item.pid, item.cardId)
 
     const moveOne = (item: OfferTrashToHandAction["items"][number], mode?: "hand" | "placeNexus"): void => {
         const player = state.players[item.pid]
@@ -910,6 +928,21 @@ export function stepOfferTrashToHand(
                 dest: "placeNexus",
                 pay: { fixed: item.placePayFixed },
             })
+            return
+        }
+        if (item.dest === "tegamoto") {
+            if (!trashToTegamotoAvailable(state, item.pid, item.cardId)) return
+            if (takeFromTrash(state, item.pid, idx, { effectOf: item.pid }) === null) return
+            if (entry !== undefined) noteCoverage(entry, "onMilledFromDeck")
+            resolveAction(state, item.pid, null, {
+                type: "revealApplyOne",
+                cardId: item.cardId,
+                srcPid: item.pid,
+                dest: "tegamoto",
+            })
+            if (item.thenAction !== undefined) {
+                resolveAction(state, item.pid, null, item.thenAction, undefined, card.colors, card.type, undefined, undefined, item.cardId)
+            }
             return
         }
         if (!trashToHandAvailable(state, item.pid, item.cardId)) return
@@ -947,7 +980,12 @@ export function stepOfferTrashToHand(
                     }
                 }
             } else {
-                const accept = prev.summonPayFixed !== undefined ? chosenOption === "召喚する" : chosenOption === "手札に加える"
+                const accept =
+                    prev.summonPayFixed !== undefined
+                        ? chosenOption === "召喚する"
+                        : prev.dest === "tegamoto"
+                          ? chosenOption === "手元に置く"
+                          : chosenOption === "手札に加える"
                 if (accept) {
                     moveOne(prev)
                     if (state.pendingChoice) {
@@ -1022,18 +1060,21 @@ export function stepOfferTrashToHand(
         }
         if (state.interactiveTargets) {
             const isSummon = item.summonPayFixed !== undefined
+            const isTegamoto = item.dest === "tegamoto"
             requestChoice(
                 state,
                 item.pid,
                 isSummon
                     ? `${getCard(item.cardId).name}：トラッシュに置かれたこのカードを${item.summonPayFixed}コスト支払って召喚しますか？`
-                    : `${getCard(item.cardId).name}：トラッシュに置かれたこのカードを手札に加えますか？`,
+                    : isTegamoto
+                      ? `${getCard(item.cardId).name}：トラッシュに置かれたこのカードを手元に置きますか？`
+                      : `${getCard(item.cardId).name}：トラッシュに置かれたこのカードを手札に加えますか？`,
                 [],
                 false,
                 { type: "offerTrashToHand", items: action.items, cursor: i + 1 },
                 null,
                 "option",
-                isSummon ? ["召喚する", "召喚しない"] : ["手札に加える", "手札に加えない"],
+                isSummon ? ["召喚する", "召喚しない"] : isTegamoto ? ["手元に置く", "手元に置かない"] : ["手札に加える", "手札に加えない"],
                 item.pid,
                 undefined,
                 { sourceCardId: item.cardId }, // 聞いているのはこのカード自身の効果。省くと、置いた側（《神託》など）の効果文が出る

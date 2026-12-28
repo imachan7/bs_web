@@ -102,18 +102,24 @@ export type EffectDefOpenedBy =
                 oncePerTurnByName?: never
                 thenIfAdded?: never
             }
-          | ({
-                ownGrandwalkerSkill: string // 自分の指定名の創界神ネクサスの【神技】でデッキからオープンされたときの節（G47-4・G47-6。BS47-030/032/034）
-            } & (
-                | {
-                      timing: "immediate" // オープンした直後に解決する効果（G47-6。BS47-034）
-                      action: EffectAction
-                  }
-                | {
-                      timing: "withSkillSummon" // 【神技】の召喚対象指定と同時に宣言し同時召喚する（G47-4。BS47-030/032。Q7575）
-                      pay: Exclude<EffectPay, "free">
-                  }
-            ))
+          | {
+                by: "sourceDeckOpen" // FW1-6（BS48-065・BS47-034）：発生源絞り込みオープンでカードは動かさずアクションだけを実行する
+                source: DeckEffectSourceFilter
+                timing: "immediate"
+                dest?: never
+                action: EffectAction
+                optional?: never
+                pay?: never
+                placePay?: never
+                handAtMost?: never
+                oncePerTurnByName?: never
+                thenIfAdded?: never
+            }
+          | {
+                ownGrandwalkerSkill: string // 自分の指定名の創界神ネクサスの【神技】でデッキからオープンされたときの節（G47-4。BS47-030/032。Q7575）
+                timing: "withSkillSummon" // 【神技】の召喚対象指定と同時に宣言し同時召喚する
+                pay: Exclude<EffectPay, "free">
+            }
       ))
     | {
           id: string

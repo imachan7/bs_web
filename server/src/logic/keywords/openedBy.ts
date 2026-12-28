@@ -36,6 +36,7 @@ export type OpenedByKeywordEntry = Extract<OpenedByEntry, { keyword: Keyword }>
 export type OpenedByKeywordLabelEntry = Extract<OpenedByEntry, { keywordLabelContains: string }>
 export type OpenedBySourceEntry = Extract<OpenedByEntry, { sourceName: string }>
 export type OpenedByAnyDeckOpenEntry = Extract<OpenedByEntry, { by: "anyDeckOpen" }>
+export type OpenedBySourceDeckOpenActionEntry = Extract<OpenedByEntry, { by: "sourceDeckOpen"; action: EffectAction }>
 export type OpenedByGrandwalkerSkillEntry = Extract<OpenedByEntry, { ownGrandwalkerSkill: string }>
 
 // キーワードを発揮した側の材料。ownerPid＝キーワードの持ち主、zonePid＝オープンしたカードの持ち主、
@@ -91,11 +92,29 @@ export function openedByAnyDeckOpenEntries(cardId: string): OpenedByAnyDeckOpenE
     )
 }
 
-// 自分の指定名創界神ネクサスの【神技】でデッキからオープンされたカード自身の節（G47-4・G47-6。BS47-030/032/034）
+// 自分の指定名創界神ネクサスの【神技】でデッキからオープンされたカード自身の節（G47-4。BS47-030/032）
 export function openedByGrandwalkerSkillEntries(cardId: string, gwName: string, ownerPid: PlayerId, zonePid: PlayerId): OpenedByGrandwalkerSkillEntry[] {
     if (ownerPid !== zonePid) return []
     return getCard(cardId).effects.filter(
         (e): e is OpenedByGrandwalkerSkillEntry => e.kind === "openedBy" && "ownGrandwalkerSkill" in e && e.ownGrandwalkerSkill === gwName,
+    )
+}
+
+// FW1-6（BS48-065・BS47-034）：発生源絞り込みでデッキからオープンされたとき、カードを動かさずアクションだけを実行する節
+export function openedBySourceDeckOpenActionEntries(
+    state: GameState,
+    cardId: string,
+    zonePid: PlayerId,
+    source: DeckEffectSourceInfo | undefined,
+): OpenedBySourceDeckOpenActionEntry[] {
+    return getCard(cardId).effects.filter(
+        (e): e is OpenedBySourceDeckOpenActionEntry =>
+            e.kind === "openedBy" &&
+            "by" in e &&
+            e.by === "sourceDeckOpen" &&
+            "action" in e &&
+            e.action !== undefined &&
+            matchesDeckEffectSource(state, zonePid, e.source, source),
     )
 }
 
@@ -351,7 +370,7 @@ export type AnyDeckOpenItem = AddOpenedToHandAction["items"][number]
 // revealOpen / openBothCompareCost / openBothSummon はここを呼ぶだけ。
 // 手札を増やせない／配置できない間は聞かずにオープンされたまま残し、元の効果の続きへ進む。
 export function deckOpenSourceFromCtx(ctx: ActionCtx): DeckEffectSourceInfo {
-    const { owner, self, srcColors, srcType, srcExtraTypes, sourceCardId } = ctx
+    const { owner, self, srcColors, srcType, srcExtraTypes, sourceCardId, fromGrandwalkerSkill } = ctx
     return {
         actorPid: owner,
         instance: self,
@@ -359,6 +378,7 @@ export function deckOpenSourceFromCtx(ctx: ActionCtx): DeckEffectSourceInfo {
         ...(srcColors !== undefined ? { colors: srcColors } : {}),
         ...(srcType !== undefined ? { type: srcType } : {}),
         ...(srcExtraTypes !== undefined ? { extraTypes: srcExtraTypes } : {}),
+        ...(fromGrandwalkerSkill !== undefined ? { grandwalkerSkillName: fromGrandwalkerSkill } : {}),
     }
 }
 
@@ -429,10 +449,10 @@ export function anyDeckOpenItems(
     const items: AnyDeckOpenItem[] = []
     for (const item of opened) {
         const entry = getCard(item.cardId).effects.find(
-            (e): e is Extract<OpenedByEntry, { by: "anyDeckOpen" | "sourceDeckOpen" }> =>
+            (e): e is Extract<OpenedByEntry, { by: "anyDeckOpen" }> | Exclude<Extract<OpenedByEntry, { by: "sourceDeckOpen" }>, { action: EffectAction }> =>
                 e.kind === "openedBy" &&
                 (("by" in e && e.by === "anyDeckOpen") ||
-                    ("by" in e && e.by === "sourceDeckOpen" && matchesDeckEffectSource(state, item.pid, e.source, source))),
+                    ("by" in e && e.by === "sourceDeckOpen" && "dest" in e && e.dest !== undefined && matchesDeckEffectSource(state, item.pid, e.source, source))),
         )
         if (entry === undefined) continue
         if (entry.by === "anyDeckOpen" && entry.condition !== undefined && !checkAuraCondition(state, item.pid, entry.condition)) continue
