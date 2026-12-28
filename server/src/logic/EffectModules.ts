@@ -1331,6 +1331,8 @@ export function resolveAction(
     fromGrandwalkerSkill?: string,
     // F51-11（BS51-024）：アクション解決後に条件を判定して相手のバーストを抑止する条件
     suppressOpponentBurstAfterCond?: import("../type").IfCond,
+    // W49-14（BS49-091・094）：相手バーストの判定を afterPay の確認まで derivedItems に保留する
+    deferOpponentBursts?: boolean,
 ): void {
     // 『召喚時』効果の発揮が決まった所（確認に答えた後・解決の前）。相手が手札のカードで引き取るかを聞く（P17-17）
     const offered = offerSummonEffectTakeover(state, owner, self, action, { targetInstanceId, sourceColors, sourceType, sourceCardId, sourceInstanceId, paidWithSoulCore })
@@ -1488,6 +1490,7 @@ export function resolveAction(
         ...(fromGrandwalkerSkill !== undefined ? { fromGrandwalkerSkill } : {}),
         suppressOpponentBurst,
         ...(suppressOpponentBurstAfterCond !== undefined ? { suppressOpponentBurstAfterCond } : {}),
+        ...(deferOpponentBursts === true ? { deferOpponentBursts: true } : {}),
         treatOwnLifeAs,
         burstTrackId: activeBurstTrackId,
         fromGrandwalkerSkill,
@@ -1525,6 +1528,7 @@ export function resolveAction(
                 undefined,
                 opts?.fromGrandwalkerSkill ?? (sameSource ? fromGrandwalkerSkill : undefined),
                 opts?.suppressOpponentBurstAfterCond ?? (sameSource ? suppressOpponentBurstAfterCond : undefined),
+                opts?.deferOpponentBursts ?? (sameSource ? deferOpponentBursts : undefined),
             )
         },
     }
@@ -1561,6 +1565,7 @@ export function resolveAction(
         ...(activeBurstTrackId !== undefined ? { burstTrackId: activeBurstTrackId } : {}),
         ...(magicSlot !== undefined ? { magicSlot } : {}),
         ...(fromGrandwalkerSkill !== undefined ? { fromGrandwalkerSkill } : {}),
+        ...(deferOpponentBursts === true ? { deferOpponentBursts: true as const } : {}),
     }
     // 「効果でコアが置かれた」の検出用スナップショット。**一番外側の効果でだけ**取る
     // （ネストで取ると同じ配置を二重に数える）。監視するカードが場に無ければ何もしない。
