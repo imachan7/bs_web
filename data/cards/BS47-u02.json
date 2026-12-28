@@ -46,16 +46,16 @@
         "subjectSide": "own",
         "byOpponentEffectOnly": true,
         "action": {
-          "type": "sequence",
-          "actions": [
-            {
-              "type": "if",
-              "cond": {
-                "burstDestroyed": {
-                  "family": "想獣"
-                }
-              },
-              "then": {
+          "type": "if",
+          "cond": {
+            "burstDestroyed": {
+              "family": "想獣"
+            }
+          },
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
                 "type": "return",
                 "to": "hand",
                 "count": 2,
@@ -65,16 +65,16 @@
                     "ultimate"
                   ]
                 }
+              },
+              {
+                "type": "settleDerived"
+              },
+              {
+                "type": "summon",
+                "from": "burst"
               }
-            },
-            {
-              "type": "settleDerived"
-            },
-            {
-              "type": "summon",
-              "from": "burst"
-            }
-          ]
+            ]
+          }
         }
       },
       {
