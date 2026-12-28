@@ -385,7 +385,7 @@ console.log("=== 7. W49-21: BS49-X03-e1 重疲労体数連動（2体・1体・0�
     assert(gl2.cores === 1 && gw2.cores === 3 && s2.players.p2.life === 5, "すでに重疲労の相手しかいなければ0体でコアを置けない")
 }
 
-console.log("=== 8. BS49-X03-e2: Lv2 アタック時 相手バースト禁止 + アタック中自分スピリットすべてBP+15000 ===")
+console.log("=== 8. BS49-X03-e2a・e2b: Lv2 アタック時 相手バースト禁止 + アタック中自分スピリットすべてBP+15000 ===")
 {
     const s = game("x03-e2-lv2")
     const gl = putSpirit(s, "p1", GLADIUS, 3) // Lv2 (BP11000)

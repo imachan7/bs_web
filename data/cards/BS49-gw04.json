@@ -391,7 +391,19 @@
         }
       },
       {
-        "id": "BS49-X03-e2",
+        "id": "BS49-X03-e2a",
+        "kind": "globalConstraint",
+        "levels": [
+          2
+        ],
+        "constraint": {
+          "type": "battleLockWhileBattling",
+          "lock": "burst",
+          "role": "attacker"
+        }
+      },
+      {
+        "id": "BS49-X03-e2b",
         "kind": "triggered",
         "trigger": "onAttack",
         "levels": [
@@ -399,32 +411,17 @@
         ],
         "optional": false,
         "action": {
-          "type": "sequence",
-          "actions": [
+          "type": "timedEffect",
+          "duration": "battle",
+          "all": true,
+          "side": "own",
+          "filter": {
+            "attackingOnly": true
+          },
+          "content": [
             {
-              "type": "timedEffect",
-              "duration": "battle",
-              "content": [
-                {
-                  "type": "battleLock",
-                  "lock": "burst"
-                }
-              ]
-            },
-            {
-              "type": "timedEffect",
-              "duration": "battle",
-              "all": true,
-              "side": "own",
-              "filter": {
-                "attackingOnly": true
-              },
-              "content": [
-                {
-                  "type": "bp",
-                  "amount": 15000
-                }
-              ]
+              "type": "bp",
+              "amount": 15000
             }
           ]
         }
