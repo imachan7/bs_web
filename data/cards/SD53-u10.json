@@ -1,0 +1,298 @@
+[
+  {
+    "cardId": "SD53-010",
+    "name": "ティエリア・アーデ",
+    "type": "brave",
+    "colors": [
+      "blue"
+    ],
+    "cost": 3,
+    "reduction": [
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "パイロット",
+      "ガンダムマイスター"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 1000
+      }
+    ],
+    "symbol": [],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "このブレイヴはスピリット状態のとき、アタック/ブロックできない。\nLv1『このブレイヴの召喚時』\n自分はデッキから2枚ドローできる。\nそうしたとき、自分は手札1枚を破棄する。\nその後、自分の手札にある系統：「CB」を持つコスト3の青のスピリットカード1枚を1コスト支払って召喚できる。\n合体条件：MS＆コスト3以上\n【合体中】『自分のアタックステップ』\n〔重複不可〕系統：「CB」を持つ自分のスピリットがアタックしている間、相手のマジックカード/【アクセル】すべてのコストを+3する。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 2000
+      }
+    ],
+    "braveConditionText": "MS＆コスト3以上",
+    "braveCondition": {
+      "family": "MS",
+      "minCost": 3
+    },
+    "braveKind": "pilot",
+    "effects": [
+      {
+        "id": "SD53-010-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "draw",
+              "count": 2
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastDrawn",
+                "atLeast": 2
+              },
+              "then": {
+                "type": "sequence",
+                "actions": [
+                  {
+                    "type": "discard",
+                    "from": "hand",
+                    "side": "own",
+                    "count": 1
+                  },
+                  {
+                    "type": "moveCards",
+                    "from": "hand",
+                    "dest": "summon",
+                    "count": 1,
+                    "optional": true,
+                    "pay": {
+                      "fixed": 1
+                    },
+                    "pick": {
+                      "cardType": "spirit",
+                      "color": "blue",
+                      "family": "CB",
+                      "cost": 3
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "SD53-010-e2",
+        "kind": "costMod",
+        "levels": null,
+        "whileCombined": true,
+        "uniqueByName": true,
+        "side": "opponent",
+        "cardType": "magic",
+        "alsoAccel": true,
+        "amount": 3,
+        "beforeReduction": true,
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "condition": {
+          "ownAttackerMatches": {
+            "kinds": [
+              "spirit"
+            ],
+            "family": "CB"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD53-011",
+    "name": "ロックオン・ストラトス［ニール・ディランディ］",
+    "type": "brave",
+    "colors": [
+      "blue"
+    ],
+    "cost": 3,
+    "reduction": [
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "パイロット",
+      "ガンダムマイスター"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 1000
+      }
+    ],
+    "symbol": [],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "このブレイヴはスピリット状態のとき、アタック/ブロックできない。\nLv1『このブレイヴの召喚時』\n自分はデッキから2枚ドローできる。\nそうしたとき、自分は手札1枚を破棄する。\nその後、自分の手札にある系統：「CB」を持つコスト3の青のスピリットカード1枚を1コスト支払って召喚できる。\n合体条件：MS＆コスト3以上\n【合体中】\nカード名に「デュナメス」を含む自分のスピリットの「コスト破壊効果」の上限を+3する。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 3000
+      }
+    ],
+    "braveConditionText": "MS＆コスト3以上",
+    "braveCondition": {
+      "family": "MS",
+      "minCost": 3
+    },
+    "braveKind": "pilot",
+    "effects": [
+      {
+        "id": "SD53-011-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "draw",
+              "count": 2
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastDrawn",
+                "atLeast": 2
+              },
+              "then": {
+                "type": "sequence",
+                "actions": [
+                  {
+                    "type": "discard",
+                    "from": "hand",
+                    "side": "own",
+                    "count": 1
+                  },
+                  {
+                    "type": "moveCards",
+                    "from": "hand",
+                    "dest": "summon",
+                    "count": 1,
+                    "optional": true,
+                    "pay": {
+                      "fixed": 1
+                    },
+                    "pick": {
+                      "cardType": "spirit",
+                      "color": "blue",
+                      "family": "CB",
+                      "cost": 3
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "SD53-011-e2",
+        "kind": "destroyBpThresholdBonus",
+        "levels": null,
+        "whileCombined": true,
+        "amount": 3,
+        "metric": "cost",
+        "sourceTypes": [
+          "spirit"
+        ],
+        "nameContains": "デュナメス"
+      }
+    ]
+  },
+  {
+    "cardId": "SD53-015",
+    "name": "トマラナイ",
+    "type": "magic",
+    "colors": [
+      "blue"
+    ],
+    "cost": 4,
+    "reduction": [
+      "blue",
+      "blue"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "メイン：\n自分のフィールドに系統：「CB」を持つスピリットがいるとき、このターンの間、相手のマジックカード/【アクセル】すべてのコストを+3する。\nフラッシュ：\nこのターンの間、スピリット1体をBP+3000する。",
+    "effects": [
+      {
+        "id": "SD53-015-e1",
+        "kind": "magic",
+        "timing": "main",
+        "action": {
+          "type": "if",
+          "cond": {
+            "count": {
+              "ownSpirits": {
+                "family": "CB"
+              }
+            },
+            "atLeast": 1
+          },
+          "then": {
+            "type": "lendSelfThisTurn"
+          }
+        }
+      },
+      {
+        "id": "SD53-015-e2",
+        "kind": "costMod",
+        "levels": null,
+        "lentOnly": true,
+        "side": "opponent",
+        "cardType": "magic",
+        "alsoAccel": true,
+        "amount": 3,
+        "beforeReduction": true
+      },
+      {
+        "id": "SD53-015-e3",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "timedEffect",
+          "duration": "turn",
+          "side": "both",
+          "content": [
+            {
+              "type": "bp",
+              "amount": 3000
+            }
+          ]
+        }
+      }
+    ]
+  }
+]
