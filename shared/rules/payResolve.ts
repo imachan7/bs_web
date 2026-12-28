@@ -1262,6 +1262,15 @@ export function canPayResolveShared(
             return moveSoulCoreDestinationCandidatesShared(board, owner, self, action).length > 0
         }
         case "timedEffect": {
+            if (action.content.length > 0 && action.content.every((c) => c.type === "symbolAdd" && c.countCounter !== undefined)) {
+                const anyPositive = action.content.some((c) => {
+                    if (c.type !== "symbolAdd" || c.countCounter === undefined) return false
+                    const raw = countedAmountShared(board, owner, self, c.count ?? 1, c.countCounter, ctx)
+                    const capped = c.countMax !== undefined ? Math.min(raw, c.countMax) : raw
+                    return capped > 0
+                })
+                if (!anyPositive) return false
+            }
             if (action.target === "self" || action.target === "braveHost") return self !== null
             if (action.target === "lastBuffed" || action.target === "lastTargets" || action.target === "nextAttack") return false
             if (action.target === "event") return ctx?.eventTarget !== undefined ? findBattlerOnBoard(board, ctx.eventTarget) !== null : true

@@ -22,7 +22,7 @@ BS49 の対象43枚に登場する新しいキーワード・タイプタグを�
 | 番号 | 使うカード | 足りない理由・今ある部品の組み合わせで書けない理由 | 案 |
 |:--|:--|:--|:--|
 | **W49-3** | BS49-008・089・X01・X06 | 既存 `takeGrandwalkerCores` に任意実行（`optional?: true`）がなく、`pay` で包むと後続の対象が0体・0枚のときやコア不足時（Q7849：1個しかなくても1個置ける）にコアを置けなくなる。また `GrandwalkerPick.color` が単一 `Color` のみで「赤/青の創界神ネクサス」を書けない | `takeGrandwalkerCores` に `optional?: true`（確認後に0個ならスキップ、不足時はあるだけ置く）と、`GrandwalkerPick` に複数色 OR 条件（`colors?: Color[]`）を足す。「そうしたとき」の個数判定は既存の `EffectCounter` `"lastGrandwalkerCores"` で分岐する（案） |
-| **W49-16** | BS49-10thX01・10thX02・10thX03・X01・X06 | `shared/keywords.ts` に【星界放】【天界放】の表示名定義がない（`CHOUKOURIN_WORDS.md` W-1） | `shared/keywords.ts` に `seikaihou`（【星界放】）・`tenkaifou`（【天界放】）を追加する（案） |
+| **W49-16** | BS49-10thX01・10thX02・10thX03・X01・X06 | `shared/keywords.ts` に【星界放】【天界放】の表示名定義がない（`CHOUKOURIN_WORDS.md` W-1） | `shared/keywords.ts` に `seikaihou`（【星界放】）・`tenkaihou`（【天界放】）を追加する（案） |
 | **W49-17** | BS49-10thX01・X04 | `timedContent` の `symbolAdd`（`countCounter` 指定時）に上限 `max`（最大3個／最大2個）の欄がない | `timedContent` の `symbolAdd`（`countCounter` 側）に `max?: number` を足し、加算時に `Math.min(counted, max)` で頭打ちにする（案） |
 
 ### 【星界放】回復不可・重疲労カウント・ブロック終了時神域（u03）

@@ -34,7 +34,77 @@
     "rarity": "C",
     "limited": false,
     "effect": "Lv1･Lv2『このスピリットの召喚時』\nBP5000以下の相手のスピリット/アルティメット1体を破壊する。\nその後、相手の創界神ネクサスのコア1個をボイドに置ける。\nコアを置いたとき、相手の手元にあるカード3枚を破棄する。\nLv2\n自分のライフは、ターンごとに、相手のアルティメット1体から1しか減らされない。",
-    "effects": []
+    "effects": [
+      {
+        "id": "BS49-008-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "maxBp": 5000,
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            },
+            {
+              "type": "takeGrandwalkerCores",
+              "pick": {
+                "side": "opponent"
+              },
+              "count": 1,
+              "to": "void",
+              "share": "spread",
+              "optional": true
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastGrandwalkerCores",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "moveCards",
+                "from": "tegamoto",
+                "side": "opponent",
+                "dest": "trash",
+                "count": 3
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS49-008-e2",
+        "kind": "globalConstraint",
+        "levels": [
+          2
+        ],
+        "constraint": {
+          "type": "lifeGuard",
+          "side": "own",
+          "per": "sourceWhileActive",
+          "source": {
+            "kinds": [
+              "ultimate"
+            ]
+          },
+          "byOpponentOnly": true,
+          "max": 1
+        }
+      }
+    ]
   },
   {
     "cardId": "BS49-089",
@@ -58,7 +128,101 @@
     "rarity": "C",
     "limited": false,
     "effect": "自分のカード名：「ゴッドシーカー パラサノカンナギ」の効果でデッキからオープンされたか、自分のカード名：「創界神スサノヲ」の効果でトラッシュに置かれたこのカードは手札に加えられる。\nそうしたとき、ボイドからコア1個を自分の創界神ネクサスに置く。\nフラッシュ：\nBP30000以下の相手のスピリット/アルティメット1体を破壊する。\nさらに、自分のカード名：「創界神スサノヲ」のコア3個をボイドに置ける。\nそうしたとき、相手の創界神ネクサスすべてのコア3個ずつをボイドに置く。",
-    "effects": []
+    "effects": [
+      {
+        "id": "BS49-089-e1",
+        "kind": "openedBy",
+        "levels": null,
+        "by": "sourceDeckOpen",
+        "source": {
+          "side": "own",
+          "cardName": "ゴッドシーカー パラサノカンナギ"
+        },
+        "timing": "immediate",
+        "dest": "hand",
+        "optional": true,
+        "thenIfAdded": {
+          "type": "placeGrandwalkerCores",
+          "pick": {
+            "side": "own"
+          },
+          "from": "void",
+          "count": 1,
+          "share": "one"
+        }
+      },
+      {
+        "id": "BS49-089-e2",
+        "kind": "onMilledFromDeck",
+        "levels": null,
+        "by": "source",
+        "source": {
+          "side": "own",
+          "cardName": "創界神スサノヲ"
+        },
+        "alsoOracle": true,
+        "alsoFromRevealed": true,
+        "optional": true,
+        "then": "returnThisToHand",
+        "thenIfAddedFromTrash": {
+          "type": "placeGrandwalkerCores",
+          "pick": {
+            "side": "own"
+          },
+          "from": "void",
+          "count": 1,
+          "share": "one"
+        }
+      },
+      {
+        "id": "BS49-089-e3",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "maxBp": 30000,
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            },
+            {
+              "type": "takeGrandwalkerCores",
+              "pick": {
+                "side": "own",
+                "name": "創界神スサノヲ"
+              },
+              "count": 3,
+              "to": "void",
+              "share": "spread",
+              "optional": true
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastGrandwalkerCores",
+                "atLeast": 3
+              },
+              "then": {
+                "type": "takeGrandwalkerCores",
+                "pick": {
+                  "side": "opponent"
+                },
+                "count": 3,
+                "to": "void",
+                "share": "each"
+              }
+            }
+          ]
+        }
+      }
+    ]
   },
   {
     "cardId": "BS49-10thX01",
@@ -103,7 +267,121 @@
     "rarity": "10thX",
     "limited": false,
     "effect": "このカードの軽減シンボルは赤/紫/緑/白/黄/青としても扱う。\nLv1･Lv2･Lv3『このスピリットのアタック時』\n相手のスピリット/アルティメットは、可能ならブロックする。\nブロックされたとき、ブロックした相手の対象とシンボルの数を比べ、多かった自分のシンボル1つにつき、相手のライフのコア1個をリザーブに置く。\n【星界放：2】\nLv3『このスピリットのアタック時』\nこのスピリットはBP比べで破壊されない。\nさらに、自分の6色の創界神ネクサスのコア2個をスピリットに置くことで、系統：「光導」/「化神」を持つ自分のスピリット1体につき、このスピリットに赤シンボル1つを追加する(最大3個)。",
-    "effects": []
+    "effects": [
+      {
+        "id": "BS49-10thX01-e1",
+        "kind": "reductionAlsoColor",
+        "levels": null,
+        "scope": "self",
+        "colors": [
+          "red",
+          "purple",
+          "green",
+          "white",
+          "yellow",
+          "blue"
+        ]
+      },
+      {
+        "id": "BS49-10thX01-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "timedEffect",
+          "content": [
+            {
+              "type": "opponentMustBlock",
+              "includeUltimate": true
+            }
+          ],
+          "duration": "battle",
+          "target": "self"
+        }
+      },
+      {
+        "id": "BS49-10thX01-e3",
+        "kind": "triggered",
+        "trigger": "onBlocked",
+        "heading": "attack",
+        "eventTarget": "use",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "lifeCoresBySymbolDiff",
+          "dest": "reserve"
+        }
+      },
+      {
+        "id": "BS49-10thX01-e4",
+        "kind": "triggered",
+        "keyword": "seikaihou",
+        "trigger": "onAttack",
+        "levels": [
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "timedEffect",
+              "duration": "battle",
+              "target": "self",
+              "content": [
+                {
+                  "type": "noBpCompareDestroy"
+                }
+              ]
+            },
+            {
+              "type": "pay",
+              "confirmAtResolve": true,
+              "cost": {
+                "type": "takeGrandwalkerCores",
+                "pick": {
+                  "side": "own",
+                  "minColors": 6
+                },
+                "count": 2,
+                "to": "ownSpirit",
+                "share": "spread"
+              },
+              "then": {
+                "type": "timedEffect",
+                "duration": "battle",
+                "target": "self",
+                "content": [
+                  {
+                    "type": "symbolAdd",
+                    "color": "red",
+                    "count": 1,
+                    "countCounter": {
+                      "ownSpirits": {
+                        "family": [
+                          "光導",
+                          "化神"
+                        ]
+                      }
+                    },
+                    "countMax": 3
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ]
   },
   {
     "cardId": "BS49-10thX02",
@@ -142,7 +420,90 @@
     "rarity": "10thX",
     "limited": false,
     "effect": "このカードの軽減シンボルは赤/紫/緑/白/黄/青としても扱う。\nLv1･Lv2『自分のアタックステップ』\n系統：「光導」/「化神」を持つ自分のスピリットがアタックしている間、相手は、ブロックするならスピリット2体でないとブロックできず、どれか1体とだけバトルする。\n【星界放：2】\nLv2『このスピリットのアタック時』\nアタックによって相手のライフを減らしたとき、相手のライフのコア1個をトラッシュに置く。\nさらに、ターンに1回、自分の6色の創界神ネクサスのコア2個をスピリットに置くことで、このスピリットは回復する。",
-    "effects": []
+    "effects": [
+      {
+        "id": "BS49-10thX02-e1",
+        "kind": "reductionAlsoColor",
+        "levels": null,
+        "scope": "self",
+        "colors": [
+          "red",
+          "purple",
+          "green",
+          "white",
+          "yellow",
+          "blue"
+        ]
+      },
+      {
+        "id": "BS49-10thX02-e2",
+        "kind": "constraintGrant",
+        "levels": [
+          1,
+          2
+        ],
+        "target": "ownAll",
+        "filter": {
+          "family": [
+            "光導",
+            "化神"
+          ]
+        },
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "constraint": {
+          "type": "blockRequiresCount",
+          "count": 2,
+          "ultimateForbidden": true
+        }
+      },
+      {
+        "id": "BS49-10thX02-e3",
+        "kind": "triggered",
+        "keyword": "seikaihou",
+        "trigger": "onLifeDealt",
+        "heading": "attack",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "lifeCrush",
+          "count": 1,
+          "dest": "trash"
+        }
+      },
+      {
+        "id": "BS49-10thX02-e4",
+        "kind": "triggered",
+        "keyword": "seikaihou",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "oncePerTurn": true,
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "takeGrandwalkerCores",
+            "pick": {
+              "side": "own",
+              "minColors": 6
+            },
+            "count": 2,
+            "to": "ownSpirit",
+            "share": "spread"
+          },
+          "then": {
+            "type": "refresh",
+            "target": "self"
+          }
+        }
+      }
+    ]
   },
   {
     "cardId": "BS49-X01",
@@ -186,7 +547,116 @@
     "rarity": "X",
     "limited": false,
     "effect": "【天界放：2】\nLv1･Lv2･Lv3『このスピリットのアタック時』\n自分の赤/青の創界神ネクサスのコア2個をこのスピリットに置ける。\nそうしたとき、このスピリットのBP以下の相手のスピリット/アルティメット1体を破壊する。\nさらに、自分の青シンボルがあるとき、相手の創界神ネクサスのコア2個をボイドに置き、ターンに1回、このスピリットは回復できる。\nLv2･Lv3『このスピリットのアタック時』\nこのスピリットが相手のスピリット/アルティメットを破壊したとき、相手のライフのコア1個を相手のリザーブに置く。",
-    "effects": []
+    "effects": [
+      {
+        "id": "BS49-X01-e1",
+        "kind": "triggered",
+        "keyword": "tenkaihou",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "takeGrandwalkerCores",
+              "pick": {
+                "side": "own",
+                "color": [
+                  "red",
+                  "blue"
+                ]
+              },
+              "count": 2,
+              "to": "self",
+              "share": "spread",
+              "optional": true
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastGrandwalkerCores",
+                "atLeast": 2
+              },
+              "then": {
+                "type": "sequence",
+                "actions": [
+                  {
+                    "type": "destroy",
+                    "count": 1,
+                    "filter": {
+                      "maxBp": "selfBp",
+                      "kinds": [
+                        "spirit",
+                        "ultimate"
+                      ]
+                    }
+                  },
+                  {
+                    "type": "if",
+                    "cond": {
+                      "count": {
+                        "ownColorSymbols": "blue"
+                      },
+                      "atLeast": 1
+                    },
+                    "then": {
+                      "type": "sequence",
+                      "actions": [
+                        {
+                          "type": "takeGrandwalkerCores",
+                          "pick": {
+                            "side": "opponent"
+                          },
+                          "count": 2,
+                          "to": "void",
+                          "share": "spread"
+                        },
+                        {
+                          "type": "if",
+                          "oncePerTurn": "BS49-X01-e1-refresh",
+                          "optional": true,
+                          "then": {
+                            "type": "refresh",
+                            "target": "self"
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS49-X01-e2",
+        "kind": "fieldEvent",
+        "event": "opponentSpiritDestroyed",
+        "levels": [
+          2,
+          3
+        ],
+        "killerIsSelf": true,
+        "duringSelfAttack": true,
+        "subjectFilter": {
+          "kinds": [
+            "spirit",
+            "ultimate"
+          ]
+        },
+        "action": {
+          "type": "lifeCrush",
+          "count": 1,
+          "dest": "reserve"
+        }
+      }
+    ]
   },
   {
     "cardId": "BS49-X04",
@@ -229,7 +699,182 @@
     "rarity": "X",
     "limited": false,
     "effect": "【界放：3】\nLv1･Lv2･Lv3『このスピリットのアタック時』\n相手のスピリット/アルティメット3体を手札に戻す。\nその後、自分の白の創界神ネクサスのコア3個をこのスピリットに置くことで、このバトルの間、相手の手札/手元にあるカード合計3枚につき、このスピリットに白のシンボル1つを追加する(最大2個)。\nLv2･Lv3『このスピリットのアタック/ブロック時』\nターンに1回、ボイドからコア2個をこのスピリットか、系統：「インディーダ」を持つ自分の創界神ネクサスに置ける。\nそうしたとき、アタックしているこのスピリットはブロックされない。",
-    "effects": []
+    "effects": [
+      {
+        "id": "BS49-X04-e1",
+        "kind": "triggered",
+        "keyword": "kaihou",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "return",
+              "to": "hand",
+              "count": 3,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            },
+            {
+              "type": "pay",
+              "confirmAtResolve": true,
+              "cost": {
+                "type": "takeGrandwalkerCores",
+                "pick": {
+                  "side": "own",
+                  "color": "white"
+                },
+                "count": 3,
+                "to": "self",
+                "share": "spread"
+              },
+              "then": {
+                "type": "timedEffect",
+                "duration": "battle",
+                "target": "self",
+                "content": [
+                  {
+                    "type": "symbolAdd",
+                    "color": "white",
+                    "count": 1,
+                    "countCounter": {
+                      "div": [
+                        "opponentHandPlusTegamoto",
+                        3
+                      ]
+                    },
+                    "countMax": 2
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS49-X04-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "if",
+          "oncePerTurn": "BS49-X04-e2",
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "placeGrandwalkerCores",
+                "pick": {
+                  "side": "own",
+                  "family": "インディーダ"
+                },
+                "from": "void",
+                "count": 2,
+                "share": "one",
+                "orSelf": true
+              },
+              {
+                "type": "if",
+                "cond": {
+                  "allOf": [
+                    {
+                      "count": "lastGrandwalkerCores",
+                      "atLeast": 1
+                    },
+                    {
+                      "self": {
+                        "attackingOnly": true
+                      }
+                    }
+                  ]
+                },
+                "then": {
+                  "type": "timedEffect",
+                  "duration": "battle",
+                  "target": "self",
+                  "content": [
+                    {
+                      "type": "unblockable"
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS49-X04-e3",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "eventTarget": "ignore",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "if",
+          "oncePerTurn": "BS49-X04-e2",
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "placeGrandwalkerCores",
+                "pick": {
+                  "side": "own",
+                  "family": "インディーダ"
+                },
+                "from": "void",
+                "count": 2,
+                "share": "one",
+                "orSelf": true
+              },
+              {
+                "type": "if",
+                "cond": {
+                  "allOf": [
+                    {
+                      "count": "lastGrandwalkerCores",
+                      "atLeast": 1
+                    },
+                    {
+                      "self": {
+                        "attackingOnly": true
+                      }
+                    }
+                  ]
+                },
+                "then": {
+                  "type": "timedEffect",
+                  "duration": "battle",
+                  "target": "self",
+                  "content": [
+                    {
+                      "type": "unblockable"
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      }
+    ]
   },
   {
     "cardId": "BS49-X06",
@@ -271,6 +916,187 @@
     "rarity": "X",
     "limited": false,
     "effect": "【天界放：2】\nLv1･Lv2『このスピリットの召喚/アタック時』\n自分の赤/青の創界神ネクサスのコア2個をこのスピリットに置ける。\nそうしたとき、系統：「地竜」/「海首」を持たない相手のスピリット/アルティメット2体を破壊する。\n自分の赤シンボルがあるとき、この効果は【重装甲】/【超装甲】以外では防げない。\nLv2『自分のアタックステップ』\n系統：「地竜」/「海首」を持つ自分のスピリットがアタックしている間、相手は、手札/手元にあるマジックカード/【アクセル】を使用できない。",
-    "effects": []
+    "effects": [
+      {
+        "id": "BS49-X06-e1",
+        "kind": "triggered",
+        "keyword": "tenkaihou",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "takeGrandwalkerCores",
+              "pick": {
+                "side": "own",
+                "color": [
+                  "red",
+                  "blue"
+                ]
+              },
+              "count": 2,
+              "to": "self",
+              "share": "spread",
+              "optional": true
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastGrandwalkerCores",
+                "atLeast": 2
+              },
+              "then": {
+                "type": "if",
+                "cond": {
+                  "count": {
+                    "ownColorSymbols": "red"
+                  },
+                  "atLeast": 1
+                },
+                "then": {
+                  "type": "destroy",
+                  "count": 2,
+                  "pierce": {
+                    "stoppedOnlyBy": [
+                      "heavyArmor",
+                      "superArmor"
+                    ]
+                  },
+                  "filter": {
+                    "kinds": [
+                      "spirit",
+                      "ultimate"
+                    ],
+                    "familyExclude": [
+                      "地竜",
+                      "海首"
+                    ]
+                  }
+                },
+                "else": {
+                  "type": "destroy",
+                  "count": 2,
+                  "filter": {
+                    "kinds": [
+                      "spirit",
+                      "ultimate"
+                    ],
+                    "familyExclude": [
+                      "地竜",
+                      "海首"
+                    ]
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS49-X06-e2",
+        "kind": "triggered",
+        "keyword": "tenkaihou",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "takeGrandwalkerCores",
+              "pick": {
+                "side": "own",
+                "color": [
+                  "red",
+                  "blue"
+                ]
+              },
+              "count": 2,
+              "to": "self",
+              "share": "spread",
+              "optional": true
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastGrandwalkerCores",
+                "atLeast": 2
+              },
+              "then": {
+                "type": "if",
+                "cond": {
+                  "count": {
+                    "ownColorSymbols": "red"
+                  },
+                  "atLeast": 1
+                },
+                "then": {
+                  "type": "destroy",
+                  "count": 2,
+                  "pierce": {
+                    "stoppedOnlyBy": [
+                      "heavyArmor",
+                      "superArmor"
+                    ]
+                  },
+                  "filter": {
+                    "kinds": [
+                      "spirit",
+                      "ultimate"
+                    ],
+                    "familyExclude": [
+                      "地竜",
+                      "海首"
+                    ]
+                  }
+                },
+                "else": {
+                  "type": "destroy",
+                  "count": 2,
+                  "filter": {
+                    "kinds": [
+                      "spirit",
+                      "ultimate"
+                    ],
+                    "familyExclude": [
+                      "地竜",
+                      "海首"
+                    ]
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS49-X06-e3",
+        "kind": "globalConstraint",
+        "levels": [
+          2
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "constraint": {
+          "type": "battleLockWhileBattling",
+          "lock": "magicOrAccel",
+          "role": "attacker",
+          "ownBattler": {
+            "family": [
+              "地竜",
+              "海首"
+            ]
+          }
+        }
+      }
+    ]
   }
 ]

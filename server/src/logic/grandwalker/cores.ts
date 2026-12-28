@@ -100,6 +100,13 @@ function pickAutoTakeTarget(state: GameState, cands: { pid: PlayerId; inst: Card
 
 const takeGrandwalkerCoresHandler: ActionHandler<"takeGrandwalkerCores"> = (ctx, action) => {
     const { state, owner, self, sourceName, targetInstanceId, chosenOption } = ctx
+    const takeableOf = (m: { pid: PlayerId; inst: CardInstance }): number => grandwalkerTakeableCores(state, m.pid, m.inst, action.to, owner)
+    const matches = matchingGrandwalkers(state, owner, action.pick, self).filter((m) => takeableOf(m) > 0)
+    if (matches.length === 0) {
+        recordGrandwalkerCores(state, action.movedSoFar ?? 0)
+        return
+    }
+
     let destInst: CardInstance | null = null
     if (action.to === "self") {
         if (self === null || findInstanceAnywhere(state, self.instanceId) === undefined || coreIntakeRefused(self)) {
@@ -115,6 +122,38 @@ const takeGrandwalkerCoresHandler: ActionHandler<"takeGrandwalkerCores"> = (ctx,
             return
         }
     } else if (action.to === "ownSpirit") {
+        const destFilter = action.destFilter as ResolvedTargetFilter | undefined
+        const spirits = targetableSpirits(
+            state,
+            owner,
+            (s) => !coreIntakeRefused(s, self?.instanceId) && (destFilter === undefined || matchesTarget(state, owner, s, destFilter, self?.instanceId)),
+        )
+        if (spirits.length === 0) {
+            recordGrandwalkerCores(state, action.movedSoFar ?? 0)
+            return
+        }
+    }
+
+    if (action.optional === true && !action.confirmed && state.interactiveTargets) {
+        recordGrandwalkerCores(state, 0)
+        const prompt =
+            action.to === "void"
+                ? `${sourceName}：創界神ネクサスのコアをボイドに置きますか？`
+                : `${sourceName}：創界神ネクサスのコアを置きますか？`
+        requestActivationConfirm(
+            state,
+            owner,
+            prompt,
+            { ...action, confirmed: true },
+            self,
+            undefined,
+            { sourceCardId: ctx.sourceCardId, sourceType: ctx.srcType, sourceColors: ctx.srcColors },
+            "置く",
+        )
+        return
+    }
+
+    if (action.to === "ownSpirit") {
         const destFilter = action.destFilter as ResolvedTargetFilter | undefined
         const spirits = targetableSpirits(
             state,
@@ -151,12 +190,6 @@ const takeGrandwalkerCoresHandler: ActionHandler<"takeGrandwalkerCores"> = (ctx,
     }
 
     const withDest = destInst !== null && action.to === "ownSpirit" ? { ...action, destSpiritId: destInst.instanceId } : action
-    const takeableOf = (m: { pid: PlayerId; inst: CardInstance }): number => grandwalkerTakeableCores(state, m.pid, m.inst, action.to, owner)
-    const matches = matchingGrandwalkers(state, owner, action.pick, self).filter((m) => takeableOf(m) > 0)
-    if (matches.length === 0) {
-        recordGrandwalkerCores(state, action.movedSoFar ?? 0)
-        return
-    }
 
     let wanted: number | "all" =
         withDest.chosenAmount !== undefined
