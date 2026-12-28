@@ -2213,6 +2213,12 @@ function checkInnerDiscriminators(c: CardData, add: (cardId: string, message: st
             const pick = obj["pick"] as Record<string, unknown> | undefined
             if (pick?.["cardType"] !== "spirit") add(c.cardId, `${effectId} の moveCards alsoFrom:"burst" は pick.cardType:"spirit" が要る（C-16）`)
         }
+        // 裏向き手元の除外は中身で絞らない・相手の裏向きを選ばせない（中身が漏れる。FW1-4）
+        if (obj["type"] === "moveCards" && obj["from"] === "tegamotoFaceDown") {
+            for (const banned of ["pick", "alsoFrom", "side", "chooserIsTarget"]) {
+                if (obj[banned] !== undefined) add(c.cardId, `${effectId} の moveCards from:"tegamotoFaceDown" と ${banned} は併用できない（FW1-4）`)
+            }
+        }
         if (obj["type"] === "takeGrandwalkerCores" && obj["to"] === "lastSummonedBurstSelf" && obj["countCounter"] !== "lastSummonedCount") {
             add(c.cardId, `${effectId} の takeGrandwalkerCores to:"lastSummonedBurstSelf" には countCounter:"lastSummonedCount" が要る（C-16）`)
         }

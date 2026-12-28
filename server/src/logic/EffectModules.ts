@@ -24,7 +24,7 @@ import { consumeVoidCoreWrapSnapshotCapture, hasVoidCoreEffectRepeatCard, maybeW
 import { requestCardChoice } from "./targeting"
 import { finishReplacedLifeLoss, hasVoidCoreFromLife, takeReplacedVoidCores } from "./voidCoreReplace"
 import type { CardInstance, CardType, Color, DestroyContext, EffectAction, EffectDef, GameEvent, GameState, Keyword, PaySource, PlayerId } from "../type"
-import { cardIsType, combinePierce, effectSourceTypeMatches, battlers, ownFieldOnlySymbolColor, pierces, type Pierce } from "../../../shared/rules"
+import { cardIsType, combinePierce, effectSourceTypeMatches, battlers, isOnFieldAnyZone, ownFieldOnlySymbolColor, pierces, type Pierce } from "../../../shared/rules"
 import { CARD_DB, currentLevel, drawActionDenied, getCard, log, instMinLevelCores, opponentOf, pushResumeFrames, suspend } from "./GameState"
 // shared/ の純粋述語。外部が EffectModules 経由で import しているため、再エクスポートで名前を残す
 // triggers.ts とは相互 import になる（CommonJS の循環 require で安全）
@@ -1494,6 +1494,8 @@ export function resolveAction(
         ...(notifySoulCoreTrashed !== undefined ? { notifySoulCoreTrashed } : {}),
         // 発生源（色・種別・カード）は、self を差し替えない限り引き継ぐ。効果の途中で発生源は変わらないため
         // （以前は毎回手で渡す形で、渡し忘れた再入だけ【装甲】・色指定の耐性を素通りした。#437 R4-2 色F2）
+        // 色だけは、発生源が場にいる間は今の色を取り直す（自分を無色にしてから破壊する BS48-029 は、無色の効果で破壊する）。
+        // 場を離れた後は、離れる前に得ていた色を保つため最初の色のまま
         resolve: (next, opts) => {
             const sameSource = opts?.self === undefined
             resolveAction(
@@ -1502,7 +1504,7 @@ export function resolveAction(
                 opts?.self === undefined ? self : opts.self,
                 next,
                 opts?.targetInstanceId,
-                opts?.sourceColors ?? (sameSource ? srcColors : undefined),
+                opts?.sourceColors ?? (sameSource ? (sourceColors ?? (self !== null && isOnFieldAnyZone(state.players[owner], self.instanceId) ? undefined : srcColors)) : undefined),
                 opts?.sourceType ?? (sameSource ? srcType : undefined),
                 opts?.chosenOption,
                 opts?.chosenCardIndex,
