@@ -81,6 +81,86 @@
     ]
   },
   {
+    "cardId": "BS48-032",
+    "name": "ウサノコ",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 3,
+    "reduction": [
+      "green"
+    ],
+    "family": [
+      "剣獣",
+      "遊精",
+      "爪鳥"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "フラッシュ【神速】\n手札にあるこのカードは、召喚コストの支払いと上に置くコアをリザーブから使用することで召喚できる。\nLv1･Lv2『このスピリットの召喚時』\n自分の緑1色の創界神ネクサスのコア1個をボイドに置くことで、疲労状態の相手のスピリット1体を手元に置く。",
+    "effects": [
+      {
+        "id": "BS48-032-e1",
+        "kind": "keyword",
+        "keyword": "soku",
+        "levels": null
+      },
+      {
+        "id": "BS48-032-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "takeGrandwalkerCores",
+            "pick": {
+              "side": "own",
+              "onlyColor": [
+                "green"
+              ]
+            },
+            "to": "void",
+            "count": 1,
+            "share": "spread"
+          },
+          "then": {
+            "type": "return",
+            "to": "tegamoto",
+            "count": 1,
+            "filter": {
+              "kinds": [
+                "spirit"
+              ],
+              "rested": true
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
     "cardId": "BS48-037",
     "name": "天空勇士ブルーヘロン",
     "type": "spirit",
