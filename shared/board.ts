@@ -73,6 +73,7 @@ export interface Board {
     turn: number
     turnPlayer: PlayerId
     phase: Phase
+    attackStepSeq?: number // アタックステップ開始ごとにインクリメントする通し番号（oncePerAttackStep が参照）
     battle: BattleState | null
     isFlashTiming: boolean
     priorityPlayer: PlayerId

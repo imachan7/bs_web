@@ -70,6 +70,7 @@ import {
 } from "../rules"
 import { canBattleSwapSummon } from "../summon"
 import { flashSummonCostAs, flashSummonFixedCost, isFlashFreeSummon } from "./flashSummon"
+import { setBurstDenial } from "./setBurst"
 import { summonCostAllOptions } from "./summonCostAll"
 
 export type HandUsageOption =
@@ -145,6 +146,17 @@ export type HandUsageOption =
           minNeed: number
           candidateIds: string[]
           action: Extract<GameAction, { type: "kourin" }>
+      }
+    | {
+          kind: "setBurst"
+          label: string
+          denial: string | null
+          usable: boolean
+          usableField: boolean
+          cost: number
+          need: number
+          minNeed: number
+          action: Extract<GameAction, { type: "setBurst" }>
       }
 
 export interface HandUsageContext {
@@ -764,6 +776,22 @@ export function tegamotoUsageOptions(
                 action: { type: "useHandAbility", handIndex: tegamotoIndex, effectId: handAbility.id, fromTegamoto: true },
             })
         }
+    }
+
+    // 5. 手元からのバーストセット（F48-8・BS48-046：canSetFromTegamoto）
+    if (!zoneSpiritEffectsDisabled(board, cardId) && m.effects.some((e) => e.kind === "burst" && e.canSetFromTegamoto === true)) {
+        const denial = pendingDenial ?? setBurstDenial(board, pid, tegamotoIndex, true)
+        options.push({
+            kind: "setBurst",
+            label: "バーストをセット",
+            denial,
+            usable: denial === null,
+            usableField: false,
+            cost: 0,
+            need: 0,
+            minNeed: 0,
+            action: { type: "setBurst", handIndex: tegamotoIndex, fromTegamoto: true },
+        })
     }
 
     return options

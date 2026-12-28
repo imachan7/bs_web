@@ -291,15 +291,15 @@ console.log("=== 6. BS48-025 ムリダンガムドラゴン（e1・e2） ===")
     assert(oppUlt.cores === 3, `025-e1: 相手アルティメットのコアが5→3（2個除去。実際:${oppUlt.cores}）`)
     assertOpponentNoCardLeak(s, C026, "025-e1相手配信")
 
-    // e1 動かない：デッキ1枚では2枚置けず、裏向き追加もコア除去も起きない（Q7700）
+    // e1 動かない：デッキ1枚なら1枚だけ置き、「そうしたとき」のコア除去は起きない（CONJUNCTION）
     const sShort = game("bs48-025-e1-short")
     sShort.players.p1.hand = [C025]
     sShort.players.p1.tegamotoFaceDown = [VANILLA, VANILLA]
     sShort.players.p1.deck = [C026] // 1枚しか無い
     const oppSp = put(sShort, "p2", VANILLA, 4)
     handleAction(sShort, "p1", { type: "summon", handIndex: 0 })
-    assert(sShort.players.p1.tegamotoFaceDown.length === 2 && sShort.players.p1.deck.length === 1, "025-e1: デッキ1枚では置かれない")
-    assert(oppSp.cores === 4, "025-e1: 置けなかったのでコア除去も起きない")
+    assert(sShort.players.p1.tegamotoFaceDown.length === 3 && sShort.players.p1.deck.length === 0, "025-e1: デッキ1枚なら1枚だけ置く")
+    assert(oppSp.cores === 4, "025-e1: 2枚置けなかったのでコア除去は起きない")
 
     // e2 動く：Lv2アタック時に手札2枚を裏向き手元へ → 3ドロー & バトル中コスト6
     const s2 = game("bs48-025-e2-ok")

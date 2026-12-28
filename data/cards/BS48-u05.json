@@ -130,35 +130,44 @@
         ],
         "optional": true,
         "action": {
-          "type": "pay",
-          "cost": {
-            "type": "moveCards",
-            "from": "deck",
-            "dest": "tegamotoFaceDown",
-            "count": 2
-          },
-          "then": {
-            "type": "removeCores",
-            "side": "opponent",
-            "from": [
-              "field"
-            ],
-            "filter": {
-              "kinds": [
-                "spirit",
-                "ultimate"
-              ]
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "moveCards",
+              "from": "deck",
+              "dest": "tegamotoFaceDown",
+              "count": 2
             },
-            "to": "reserve",
-            "target": "one",
-            "count": 1,
-            "countCounter": {
-              "div": [
-                "ownTegamotoFaceDown",
-                2
-              ]
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastMoved",
+                "atLeast": 2
+              },
+              "then": {
+                "type": "removeCores",
+                "side": "opponent",
+                "from": [
+                  "field"
+                ],
+                "filter": {
+                  "kinds": [
+                    "spirit",
+                    "ultimate"
+                  ]
+                },
+                "to": "reserve",
+                "target": "one",
+                "count": 1,
+                "countCounter": {
+                  "div": [
+                    "ownTegamotoFaceDown",
+                    2
+                  ]
+                }
+              }
             }
-          }
+          ]
         }
       },
       {
@@ -391,29 +400,38 @@
         ],
         "optional": true,
         "action": {
-          "type": "pay",
-          "cost": {
-            "type": "moveCards",
-            "from": "deck",
-            "dest": "tegamotoFaceDown",
-            "count": 2
-          },
-          "then": {
-            "type": "removeCores",
-            "side": "opponent",
-            "from": [
-              "field"
-            ],
-            "filter": {
-              "kinds": [
-                "spirit",
-                "ultimate"
-              ]
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "moveCards",
+              "from": "deck",
+              "dest": "tegamotoFaceDown",
+              "count": 2
             },
-            "to": "reserve",
-            "target": "one",
-            "count": 3
-          }
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastMoved",
+                "atLeast": 2
+              },
+              "then": {
+                "type": "removeCores",
+                "side": "opponent",
+                "from": [
+                  "field"
+                ],
+                "filter": {
+                  "kinds": [
+                    "spirit",
+                    "ultimate"
+                  ]
+                },
+                "to": "reserve",
+                "target": "one",
+                "count": 3
+              }
+            }
+          ]
         }
       },
       {
@@ -427,29 +445,38 @@
         ],
         "optional": true,
         "action": {
-          "type": "pay",
-          "cost": {
-            "type": "moveCards",
-            "from": "deck",
-            "dest": "tegamotoFaceDown",
-            "count": 2
-          },
-          "then": {
-            "type": "removeCores",
-            "side": "opponent",
-            "from": [
-              "field"
-            ],
-            "filter": {
-              "kinds": [
-                "spirit",
-                "ultimate"
-              ]
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "moveCards",
+              "from": "deck",
+              "dest": "tegamotoFaceDown",
+              "count": 2
             },
-            "to": "reserve",
-            "target": "one",
-            "count": 3
-          }
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastMoved",
+                "atLeast": 2
+              },
+              "then": {
+                "type": "removeCores",
+                "side": "opponent",
+                "from": [
+                  "field"
+                ],
+                "filter": {
+                  "kinds": [
+                    "spirit",
+                    "ultimate"
+                  ]
+                },
+                "to": "reserve",
+                "target": "one",
+                "count": 3
+              }
+            }
+          ]
         }
       },
       {

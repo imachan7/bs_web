@@ -11,10 +11,11 @@ export function moveDeckToTegamotoFaceDown(
     recordMoved: (state: GameState, ids: string[]) => void,
 ): void {
     const player = state.players[pid]
-    const count = typeof countSpec === "number" ? countSpec : player.deck.length
-    if (count <= 0 || player.deck.length < count) {
+    // デッキが足りなければ置ける分だけ置く（「そうしたとき」の後半は、置いた枚数を呼び出し側の if が見る）
+    const count = Math.min(typeof countSpec === "number" ? countSpec : player.deck.length, player.deck.length)
+    if (count <= 0) {
         recordMoved(state, [])
-        if (player.deck.length < count) log(state, `${sourceName}：${player.name}のデッキが${count}枚未満のため置けなかった。`)
+        log(state, `${sourceName}：${player.name}のデッキにカードがないため置けなかった。`)
         return
     }
     const movedIds = player.deck.splice(0, count)

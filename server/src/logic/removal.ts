@@ -54,7 +54,8 @@ import { leaveField, removeFromField } from "./leaveField"
 import { collectBattleOutcomeTriggers, collectBattleOpponentLeftTriggers, collectNormalBattleOpponentLeftTriggers, collectRenjinDestroyedTriggers } from "./battleOutcomeTriggers"
 import { collectTosshinTriggers } from "./keywords/tosshin"
 import { collectDestroyWhileBlockingTriggers } from "./destroyWhileBlocking"
-import { awakenVanishHandItems, matchesLeftFieldHandCard, opponentVanishedByOwnEffectHandItems, resolveSoulCoreTrashedHandItems } from "./handFreeSummon"
+import { awakenVanishHandItems, matchesLeftFieldHandCard } from "./handFreeSummon"
+import { opponentVanishedByOwnEffectHandItems, resolveSoulCoreTrashedHandItems } from "./summonOnOpponentAction"
 export { tryFreeSummonOnHandDiscard, applyHandFreeSummon, declineHandFreeSummon, tryAttackEndedZoneFreeSummon, ownSummonedHandItems, uTriggerGuardedHandItems, deckMillHandItems, resolveHandFreeSummon, resolveAttackEndedZoneFreeSummonInternal } from "./handFreeSummon"
 import type { BattleWinner } from "./battleOutcomeTriggers"
 import { collectReviveEntries, destroyedCostsOf, destroyedFamiliesOf, fushiCandidates, stayOnFieldRevived } from "./revive"
@@ -609,12 +610,15 @@ function destroyExtraItems(state: GameState, entry: DestroyEntry): FieldEventExt
                 const nth = (seen[seenKey] = (seen[seenKey] ?? 0) + 1)
                 const reviveOpt = effect.reviveDestroyedIfName
                 const reviveAllOpt = effect.reviveAllDestroyedOwn
+                const reviveOneOpt = effect.reviveOneDestroyedOwn
                 const revive = cause === "destroy" && reviveOpt !== undefined && cardNameIs(inst, reviveOpt.name)
                 const thenPart =
                     revive
                         ? { then: { type: "reviveDestroyedByHandSummonInternal" as const, targetInstanceId: inst.instanceId, rested: reviveOpt.rested, sourceName: getCard(cardId).name } }
-                        : cause === "destroy" && reviveAllOpt !== undefined
-                          ? { then: { type: "reviveAllDestroyedByHandSummonInternal" as const, rested: reviveAllOpt.rested, optional: reviveAllOpt.optional, sourceName: getCard(cardId).name } }
+                        : cause === "destroy" && reviveOneOpt !== undefined
+                          ? { then: { type: "reviveOneDestroyedByHandSummonInternal" as const, filter: reviveOneOpt.filter, sourceName: getCard(cardId).name } }
+                          : cause === "destroy" && reviveAllOpt !== undefined
+                            ? { then: { type: "reviveAllDestroyedByHandSummonInternal" as const, rested: reviveAllOpt.rested, optional: reviveAllOpt.optional, sourceName: getCard(cardId).name } }
                           : effect.then !== undefined
                             ? { then: effect.then, ...(killerInstanceId !== undefined ? { thenTargetInstanceId: killerInstanceId } : {}) }
                             : {}

@@ -258,7 +258,7 @@ export interface UiState extends ChoiceFilterUi {
     coreSpreadAuto: boolean // 「確定する」を押して、予定をサーバーの選択へ自動で送っている途中か
     coreSpreadOpen: boolean // spread の帯で一覧を開いているか（最初は帯だけ）
     // バーストを再セットするときの確認待ち（既存のバーストはトラッシュへ送られるため確認をはさむ）
-    burstResetConfirm: { handIndex: number } | null
+    burstResetConfirm: { handIndex: number; fromTegamoto?: true } | null
 }
 
 // 指定アタック（canDirectAttack）を現在レベルで持っていれば対象条件を返す（共有実装）

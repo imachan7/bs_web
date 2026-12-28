@@ -624,14 +624,14 @@ export function tryResolveCardChoice(handIndex: number): boolean {
 
 // バーストセットボタン（docs/design/BURST.md）。すでにバーストがセットされている場合は
 // 上書き（旧カードがトラッシュへ送られる）ことになるので、押し間違い防止に確認をはさむ
-export function onBurstSetClick(handIndex: number): void {
+export function onBurstSetClick(handIndex: number, fromTegamoto?: true): void {
     if (!view) return
     if (view.players[view.you].burstSet) {
-        ui.burstResetConfirm = { handIndex }
+        ui.burstResetConfirm = fromTegamoto ? { handIndex, fromTegamoto: true } : { handIndex }
         rerender()
         return
     }
-    send({ type: "setBurst", handIndex })
+    send({ type: "setBurst", handIndex, ...(fromTegamoto ? { fromTegamoto: true as const } : {}) })
 }
 
 export function onHandAbilityClick(handIndex: number, effectId: string): void {
@@ -803,6 +803,8 @@ export function executeHandUsageOption(handIndex: number, card: CardData, opt: H
         send(opt.action)
     } else if (opt.kind === "kourin") {
         openKourinSelect(handIndex, card.cardId, opt.candidateIds, fromTegamoto)
+    } else if (opt.kind === "setBurst") {
+        onBurstSetClick(handIndex, fromTegamoto)
     } else {
         const exhaustive: never = opt
         throw new Error(`未対応の HandUsageOption: ${String(exhaustive)}`)

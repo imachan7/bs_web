@@ -1,0 +1,307 @@
+[
+  {
+    "cardId": "BS49-046",
+    "name": "クリシュナーガ・リグ・ガンナ",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 5,
+    "reduction": [
+      "white",
+      "white",
+      "god"
+    ],
+    "family": [
+      "天渡",
+      "甲竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：甲竜》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2『このスピリットの召喚/煌臨時』\n相手のバースト1つを破棄する。\nさらに、相手のスピリット/アルティメット1体を手札かデッキの下に戻す。\nLv2『自分のアタックステップ』\nブロックしている相手のスピリットが手札に戻ったとき、ターンに1回、相手のライフのコア1個を相手のリザーブに置く。",
+    "effects": [
+      {
+        "id": "BS49-046-e1",
+        "kind": "kourin",
+        "from": [
+          "hand"
+        ],
+        "kourinKind": "normal",
+        "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "family": "甲竜"
+        },
+        "window": {
+          "phase": "attack",
+          "turn": "both",
+          "timing": "flash"
+        }
+      },
+      {
+        "id": "BS49-046-e2a",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "discard",
+              "from": "burst",
+              "side": "opponent",
+              "count": 1
+            },
+            {
+              "type": "chooseActionMode",
+              "modes": [
+                {
+                  "label": "相手のスピリット/アルティメット1体を手札に戻す",
+                  "actions": [
+                    {
+                      "type": "return",
+                      "to": "hand",
+                      "count": 1,
+                      "filter": {
+                        "kinds": [
+                          "spirit",
+                          "ultimate"
+                        ]
+                      }
+                    }
+                  ]
+                },
+                {
+                  "label": "相手のスピリット/アルティメット1体をデッキの下に戻す",
+                  "actions": [
+                    {
+                      "type": "return",
+                      "to": "deckBottom",
+                      "count": 1,
+                      "filter": {
+                        "kinds": [
+                          "spirit",
+                          "ultimate"
+                        ]
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS49-046-e2b",
+        "kind": "triggered",
+        "trigger": "onKourin",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "discard",
+              "from": "burst",
+              "side": "opponent",
+              "count": 1
+            },
+            {
+              "type": "chooseActionMode",
+              "modes": [
+                {
+                  "label": "相手のスピリット/アルティメット1体を手札に戻す",
+                  "actions": [
+                    {
+                      "type": "return",
+                      "to": "hand",
+                      "count": 1,
+                      "filter": {
+                        "kinds": [
+                          "spirit",
+                          "ultimate"
+                        ]
+                      }
+                    }
+                  ]
+                },
+                {
+                  "label": "相手のスピリット/アルティメット1体をデッキの下に戻す",
+                  "actions": [
+                    {
+                      "type": "return",
+                      "to": "deckBottom",
+                      "count": 1,
+                      "filter": {
+                        "kinds": [
+                          "spirit",
+                          "ultimate"
+                        ]
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS49-046-e3",
+        "kind": "fieldEvent",
+        "event": "opponentSpiritReturned",
+        "levels": [
+          2
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "source": {
+          "kind": "any"
+        },
+        "to": "hand",
+        "whileBlocking": true,
+        "oncePerTurn": true,
+        "action": {
+          "type": "lifeCrush",
+          "count": 1,
+          "dest": "reserve"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS49-RV004",
+    "name": "蜂人バンブル・B",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 3,
+    "reduction": [
+      "green"
+    ],
+    "family": [
+      "殻人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "デッキからオープンされたこのカードは、手札に加えられる。\nフラッシュ：\n【アクセル：コスト3(2)】\n(この効果は手札から使用できる)\nコスト4以下の相手のスピリット1体を疲労させる。\nその後、疲労状態のコスト2の相手のスピリット1体をデッキの下に戻す。\nこの効果でデッキに戻るスピリットの効果は発揮されない。\nこの効果発揮後、このカードはオープンして手元に置く。\nLv1･Lv2『このスピリットの召喚時』\nボイドからコア1個をこのスピリットに置く。",
+    "effects": [
+      {
+        "id": "BS49-RV004-e1",
+        "kind": "openedBy",
+        "levels": null,
+        "by": "anyDeckOpen",
+        "timing": "immediate",
+        "dest": "hand",
+        "optional": true
+      },
+      {
+        "id": "BS49-RV004-e2",
+        "kind": "handActivated",
+        "timing": "flash",
+        "cost": {
+          "pay": 3,
+          "reduction": [
+            "green",
+            "green"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "exhaust",
+              "count": 1,
+              "filter": {
+                "cost": {
+                  "max": 4
+                }
+              }
+            },
+            {
+              "type": "return",
+              "to": "deckBottom",
+              "count": 1,
+              "suppressLeaveEffects": true,
+              "filter": {
+                "rested": true,
+                "cost": {
+                  "in": [
+                    2
+                  ]
+                }
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "redirectUsedMagic",
+              "to": "tegamoto"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS49-RV004-e3",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "target": "self",
+          "count": 1
+        }
+      }
+    ]
+  }
+]

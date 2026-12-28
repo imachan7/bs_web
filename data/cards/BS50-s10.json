@@ -1,0 +1,94 @@
+[
+  {
+    "cardId": "BS50-011",
+    "name": "剣舞龍皇マ・ザイン -龍態-",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 8,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "god"
+    ],
+    "family": [
+      "古竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 9000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "red",
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "手札/トラッシュにあるこのカードは、セットしている自分のカード名：「剣舞龍皇マ・ザイン -人態-」が相手によって破棄されたとき、コストを支払わずに召喚できる。\nLv1･Lv2『このスピリットの召喚時』\nブレイヴの「BP+」を無視して、BP12000以下の相手のスピリット/アルティメット2体を破壊する。\nLv2『このスピリットのアタック時』\nこのスピリットのBP以下の相手のスピリット1体を破壊する。",
+    "effects": [
+      {
+        "id": "BS50-011-e1",
+        "kind": "freeSummonFromHand",
+        "levels": null,
+        "event": "ownBurstDiscardedByOpponent",
+        "pay": "free",
+        "burstPick": {
+          "name": "剣舞龍皇マ・ザイン -人態-"
+        },
+        "zones": [
+          "hand",
+          "trash"
+        ]
+      },
+      {
+        "id": "BS50-011-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 2,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ],
+            "maxBp": 12000,
+            "bpIgnoresBraves": true
+          }
+        }
+      },
+      {
+        "id": "BS50-011-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "maxBp": "selfBp"
+          }
+        }
+      }
+    ]
+  }
+]
