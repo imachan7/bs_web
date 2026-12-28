@@ -29,7 +29,7 @@ import { claimGroupOnce, groupOnceUsed, notifyHandGained, restStateHolds, vanish
 import { TRASH_SUMMON_OPTION } from "./handFreeSummon"
 import { attackStepSkippedFor, instColors } from "../../../shared/rules"
 import { nextStep } from "../../../shared/rules/stepOrder"
-import { claimOnce, ownerPidOfInstance } from "./oncePerTurn"
+import { claimOnce, ownerPidOfInstance, markUsedOnceThisTurn, usedCountThisTurn } from "./oncePerTurn"
 import { emitEffectNoticeFor } from "./effectNotice"
 import { EXTRA_STEP_OPTIONS, continueExtraStepAfterAttack, driveTurnStart, endTurn, executeExtraStepCandidate, extraStepKey, runExtraStep, toAttackPhase } from "./PhaseManager"
 import { resumeDestroyBatch, resumeDestroyCommit, resumeDestroyNexusCommit, applyCoreDestination, flushCoreDestinations } from "./removal"
@@ -1569,6 +1569,11 @@ export function runActionFrame(state: GameState, pid: PlayerId, frame: Extract<R
     if (frame.levelRecheck?.lateLevel === true) {
         const lateSrc = findInstanceAnywhere(state, frame.levelRecheck.instanceId)
         const lateEffect = lateSrc && getCard(lateSrc.cardId).effects.find((x) => x.id === frame.levelRecheck!.effectId)
+        // 「ターンにN回まで」も、解決に入る時点で数える（1つの効果の中で上限を超えて集まった分はここで止める）
+        if (lateSrc && lateEffect?.kind === "fieldEvent" && lateEffect.maxPerTurn !== undefined) {
+            if (usedCountThisTurn(state, lateSrc, lateEffect.id) >= lateEffect.maxPerTurn) return
+            markUsedOnceThisTurn(state, lateSrc, lateEffect.id)
+        }
         if (lateEffect) noteCoverage(lateEffect, "fieldEvent")
     }
     if (frame.requiresSourceAtLevels !== undefined && !sourceAtLevels(state, frame.requiresSourceAtLevels)) {

@@ -1081,7 +1081,7 @@ export function fireFieldEventTriggers(
             // 同時破壊の列の項目（groupOnce）は、発揮する時点で「ターンに1回」を記録する（下の claimsAtResolve）。集める時点で記録すると、
             // 先頭の破壊誘発元が「残る」で待機でなくなったとき、ほかのスピリットが破壊されても発揮できない（2026-11-15 ユーザー確認）
             if (effect.oncePerTurn && effect.onceScope !== "name" && groupOnce === undefined && eventInfo?.claimOnceAtResolve !== true && lateLevel !== true) markOnceUsed(state, pid, inst, effect, "triggeredUsedTurn")
-            if (effect.maxPerTurn !== undefined) markUsedOnceThisTurn(state, inst, effect.id)
+            if (effect.maxPerTurn !== undefined && lateLevel !== true) markUsedOnceThisTurn(state, inst, effect.id)
             if (lateLevel !== true) noteCoverage(effect, "fieldEvent")
             const costBound = bindEventTargetCostPick(effect.action, eventInfo?.costs?.[0] ?? 0)
             const actionAfterCost = costBound ?? effect.action

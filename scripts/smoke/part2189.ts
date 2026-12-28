@@ -397,6 +397,33 @@ console.log("=== Lv不足で集めた項目：ターンに1回は消費されず
         resolveAction(s, "p1", null, { type: "discard", from: "deck", side: "opponent", count: 1 })
         answerAll(s)
         assert(s.players.p1.hand.length === 1, `Lvを上げた後の出来事で発揮する（手札=${s.players.p1.hand.length}）`)
+        // 1b. 「ターンにN回まで」も、Lv不足の間の出来事では減らず、Lvを上げた後はN回で止まる（BS19-X06・BS39-X06 の形）
+        const once = getCard("TEST-P2189-LATE-ONCE")
+        CARD_DB.set("TEST-P2189-LATE-MAX", { ...once, cardId: "TEST-P2189-LATE-MAX", effects: [{ id: "TEST-P2189-LATE-MAX-e1", kind: "fieldEvent", event: "opponentDeckMilled", levels: [2], maxPerTurn: 2, action: { type: "draw", count: 1 } }] } as never)
+        const s3 = game("2189-late-max", true)
+        const me3 = put(s3, "p1", "TEST-P2189-LATE-MAX", 1) // Lv1
+        const mill = () => {
+            resolveAction(s3, "p1", null, { type: "discard", from: "deck", side: "opponent", count: 1 })
+            answerAll(s3)
+        }
+        mill()
+        mill()
+        assert(s3.players.p1.hand.length === 0, "Lv不足の間は「ターンに2回」も発揮しない")
+        me3.cores = 2 // Lv2
+        for (let i = 0; i < 3; i++) mill()
+        assert(s3.players.p1.hand.length === 2, `Lvを上げた後に2回まで発揮する（手札=${s3.players.p1.hand.length}）`)
+        // 1c. 効果の途中で Lv が上がったときも1回と数え、残りは1回になる
+        const s4 = game("2189-late-max-rise", true)
+        const me4 = put(s4, "p1", "TEST-P2189-LATE-MAX", 1) // Lv1
+        const millThenCore = { type: "sequence", actions: [{ type: "discard", from: "deck", side: "opponent", count: 1 }, { type: "placeCores", from: "void", to: "spirit", target: "self", count: 1 }] } as const
+        resolveAction(s4, "p1", me4, millThenCore as never)
+        answerAll(s4)
+        assert(me4.cores === 2 && s4.players.p1.hand.length === 1, `効果の途中でLv2になったので発揮する（コア${me4.cores}・手札${s4.players.p1.hand.length}）`)
+        for (let i = 0; i < 2; i++) {
+            resolveAction(s4, "p1", null, { type: "discard", from: "deck", side: "opponent", count: 1 })
+            answerAll(s4)
+        }
+        assert(s4.players.p1.hand.length === 2, `途中でLvが上がった分も1回と数え、残りは1回だけ（手札=${s4.players.p1.hand.length}）`)
         // 2. Lv不足のカードと働くカードが1つずつ：解決順を聞かれず、ログも出ない
         const s2 = game("2189-late-order", true)
         put(s2, "p1", "TEST-P2189-LATE-ONCE", 1) // Lv1（不足）
@@ -409,5 +436,6 @@ console.log("=== Lv不足で集めた項目：ターンに1回は消費されず
     } finally {
         CARD_DB.delete("TEST-P2189-LATE-ONCE")
         CARD_DB.delete("TEST-P2189-WORKING")
+        CARD_DB.delete("TEST-P2189-LATE-MAX")
     }
 }
