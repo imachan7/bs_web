@@ -32,6 +32,7 @@ export type IfCond =
     | { ownImajinHasTwoSpirits: true }
     | { lastTargetsShareBrave: true }
     | { lastMovedSoulCoreToTrash: true }
+    | { lastAllTargetedDiscarded: true } // F49-23（BS49-064 Q7828〜Q7830）：直前の全破棄（handAndTegamoto count:"all"）で対象になったカード（1枚以上）をすべて破棄できた
     | { revealedAddedToHand: true } // 直前の revealOpen でオープンしたカードが手札に加わった（openedBy 経由の回収も含む。BS47【星読】Q7548）
     | { braveBothSlots: TargetFilter }
     | { burstDestroyed: BurstDestroyedCond }
