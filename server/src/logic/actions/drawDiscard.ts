@@ -3,7 +3,7 @@ import { takeFaceDownTegamotoCard } from "./tegamotoFaceDown"
 import { nexusInstances } from "../../../../shared/rules/grandwalker"
 import { matchesPick } from "../../../../shared/rules/cardPick"
 import { handCardSelfImmune, handImmuneFor } from "../../../../shared/rules/handImmunity"
-import { tegamotoImmuneFor } from "../../../../shared/rules/tegamotoImmunity"
+import { tegamotoAllImmuneFor, tegamotoImmuneFor } from "../../../../shared/rules/tegamotoImmunity"
 import { discardFromDeck } from "./mill"
 import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
 import type { CardInstance, CardPick, CardType, Color, EffectAction, GameState, PlayerId } from "../../type"
@@ -18,9 +18,9 @@ import { exhaustNexus } from "../state/exhaust"
 import { cardIsType, effectSourceTypeMatches, KEYWORDS, canDiscardHand, instanceSymbolCount, ownBurstDiscardBlocked, hasKeyword, isMagicCard } from "../../../../shared/rules"
 import { countedAmount } from "../counted"
 import { handGainCapRemaining, handGainDenial } from "../handGate"
-import { lastMovedOf, recordDrawn, recordMoved } from "../record"
+import { lastMovedOf, recordAllTargetedDiscarded, recordDrawn, recordMoved } from "../record"
 import { ifCondMet } from "../ifCond"
-import { notifyCardsPutToTrashByEffect } from "../zones/putToTrash"
+import { commitTegamotoDiscardOrExclude, type TegamotoLeaveEntry } from "../zones/tegamotoLeave"
 
 // ownHandDiscardMod（BS28-071-2 海帝国の秘宝）：持ち主の手札を破棄する枚数の増減。
 // 発生源の色・種別で絞る。entryActive が phaseTurn（『自分のアタックステップ』）を読む。
@@ -224,14 +224,18 @@ function discardHandAndTegamotoDownTo(ctx: ActionCtx, action: StandardDiscardAct
             if (idx >= 0) [cardId] = pool.splice(idx, 1)
         }
         if (cardId !== undefined) {
-            target.trashCards.push(cardId)
-            recordMoved(state, [cardId])
-            log(state, `${target.name}は${zone === "hand" ? "手札" : zone === "tegamotoFaceDown" ? "裏向きの手元" : "手元"}「${getCard(cardId).name}」を破棄した。`)
             if (zone === "hand") {
+                target.trashCards.push(cardId)
+                recordMoved(state, [cardId])
+                log(state, `${target.name}は手札「${getCard(cardId).name}」を破棄した。`)
                 notifyHandDiscardedByEffect(state, targetPid, [cardId], ctx.srcInstanceId)
                 tryFreeSummonOnHandDiscard(state, targetPid, cardId, srcType, effectOwner)
             } else {
-                notifyCardsPutToTrashByEffect(state, targetPid, [{ cardId, from: "tegamoto" }])
+                const res = commitTegamotoDiscardOrExclude(state, targetPid, effectOwner, "trash", [{ cardId, faceDown: zone === "tegamotoFaceDown" }], sourceName, { srcColors: ctx.srcColors, srcType })
+                recordMoved(state, res.committed)
+                if (res.committed.length > 0) {
+                    log(state, `${target.name}は${zone === "tegamotoFaceDown" ? "裏向きの手元" : "手元"}「${getCard(cardId).name}」を破棄した。`)
+                }
             }
         }
     }
@@ -311,16 +315,81 @@ function discardHandAndTegamotoDownTo(ctx: ActionCtx, action: StandardDiscardAct
             }
             break
         }
-        target.trashCards.push(cardId)
-        recordMoved(state, [cardId])
-        log(state, `${target.name}は${fromHand ? "手札" : tegamotoIdx >= 0 ? "手元" : "裏向きの手元"}「${getCard(cardId).name}」を破棄した。`)
         if (fromHand) {
+            target.trashCards.push(cardId)
+            recordMoved(state, [cardId])
+            log(state, `${target.name}は手札「${getCard(cardId).name}」を破棄した。`)
             notifyHandDiscardedByEffect(state, targetPid, [cardId], ctx.srcInstanceId)
             tryFreeSummonOnHandDiscard(state, targetPid, cardId, srcType, effectOwner)
         } else {
-            notifyCardsPutToTrashByEffect(state, targetPid, [{ cardId, from: "tegamoto" }])
+            const res = commitTegamotoDiscardOrExclude(state, targetPid, effectOwner, "trash", [{ cardId, faceDown: tegamotoIdx < 0 }], sourceName, { srcColors: ctx.srcColors, srcType })
+            recordMoved(state, res.committed)
+            if (res.committed.length > 0) {
+                log(state, `${target.name}は${tegamotoIdx >= 0 ? "手元" : "裏向きの手元"}「${getCard(cardId).name}」を破棄した。`)
+            }
         }
         left--
+    }
+}
+
+// F49-23（BS49-064-1 Q7828〜Q7830）：from:"handAndTegamoto"＋count:"all"。
+// 対象になった手札/手元をすべて破棄する。手札全体耐性があれば手札は対象外（手元のみ対象）、
+// 個別耐性や置換効果（F49-19）で対象の一部が残れば他は破棄しつつ lastAllTargetedDiscarded は false
+function discardHandAndTegamotoAll(ctx: ActionCtx, action: StandardDiscardAction): void {
+    const { state, owner, opp, srcType, sourceName } = ctx
+    const targetPid = action.forcedTargetPid ?? (action.side === "own" ? owner : opp)
+    const target = state.players[targetPid]
+    const handTargeted = canDiscardHand(state, targetPid) && !(owner !== targetPid && handImmuneFor(state, targetPid, srcType))
+    let targetedCount = handTargeted ? target.hand.length : 0
+    const discardedHandIds: string[] = []
+    if (handTargeted && target.hand.length > 0) {
+        const keptHand: string[] = []
+        const immuneHand: string[] = []
+        for (const id of target.hand) {
+            if (isHandCardSelfImmune(state, owner, targetPid, id)) {
+                immuneHand.push(id)
+                keptHand.push(id)
+            } else {
+                discardedHandIds.push(id)
+            }
+        }
+        revealSelfImmuneHandCards(state, targetPid, sourceName, immuneHand)
+        if (discardedHandIds.length > 0) {
+            target.trashCards.push(...discardedHandIds)
+            target.hand = keptHand
+            log(state, keptHand.length === 0 ? `${target.name}は手札${discardedHandIds.length}枚をすべて破棄した。` : `${target.name}は手札${discardedHandIds.length}枚を破棄した。`)
+            queueHandReduced(state, targetPid, discardedHandIds.length)
+            notifyHandDiscardedByEffect(state, targetPid, discardedHandIds, ctx.srcInstanceId)
+            for (const id of discardedHandIds) tryFreeSummonOnHandDiscard(state, targetPid, id, srcType, owner)
+        }
+    }
+    const tegamotoEntries: TegamotoLeaveEntry[] = []
+    if (!tegamotoAllImmuneFor(state, targetPid, owner)) {
+        targetedCount += target.tegamoto.length
+        const keptTegamoto: string[] = []
+        for (const id of target.tegamoto) {
+            if (tegamotoImmuneFor(state, targetPid, owner, { kind: "card", cardId: id, faceDown: false })) {
+                keptTegamoto.push(id)
+            } else {
+                tegamotoEntries.push({ cardId: id, faceDown: false })
+            }
+        }
+        target.tegamoto = keptTegamoto
+        if (!tegamotoImmuneFor(state, targetPid, owner, { kind: "card", faceDown: true })) {
+            targetedCount += target.tegamotoFaceDown.length
+            for (const id of target.tegamotoFaceDown) tegamotoEntries.push({ cardId: id, faceDown: true })
+            target.tegamotoFaceDown = []
+        }
+    }
+    const tegamotoRes = commitTegamotoDiscardOrExclude(state, targetPid, owner, "trash", tegamotoEntries, sourceName, { srcColors: ctx.srcColors, srcType })
+    if (tegamotoRes.committed.length > 0) {
+        log(state, `${sourceName}：${target.name}の手元「${tegamotoRes.committed.map((id) => getCard(id).name).join("、")}」を破棄した。`)
+    }
+    const allDiscarded = [...discardedHandIds, ...tegamotoRes.committed]
+    recordMoved(state, allDiscarded)
+    recordAllTargetedDiscarded(state, targetedCount > 0 && allDiscarded.length === targetedCount)
+    if (allDiscarded.length === 0 && tegamotoRes.returnedToHand.length === 0) {
+        log(state, `${sourceName}：${target.name}の手札/手元に破棄できるカードがなかった。`)
     }
 }
 
@@ -447,17 +516,22 @@ function discardTegamotoOf(state: GameState, pid: PlayerId, sourceName: string, 
     } else {
         keptFaceDown.push(...target.tegamotoFaceDown)
     }
-    const allIds = [...ids, ...faceDownIds]
-    recordMoved(state, allIds)
-    if (allIds.length === 0) {
+    const entries: TegamotoLeaveEntry[] = [
+        ...ids.map((cardId) => ({ cardId, faceDown: false })),
+        ...faceDownIds.map((cardId) => ({ cardId, faceDown: true })),
+    ]
+    if (entries.length === 0) {
+        recordMoved(state, [])
         log(state, `${sourceName}：${target.name}の手元に破棄できるカードがなかった。`)
         return
     }
-    target.trashCards.push(...allIds)
     target.tegamoto = kept
     target.tegamotoFaceDown = keptFaceDown
-    log(state, `${sourceName}：${target.name}の手元「${allIds.map((id) => getCard(id).name).join("、")}」を破棄した。`)
-    notifyCardsPutToTrashByEffect(state, pid, allIds.map((cardId) => ({ cardId, from: "tegamoto" as const })))
+    const res = commitTegamotoDiscardOrExclude(state, pid, effectOwnerPid, "trash", entries, sourceName)
+    recordMoved(state, res.committed)
+    if (res.committed.length > 0) {
+        log(state, `${sourceName}：${target.name}の手元「${res.committed.map((id) => getCard(id).name).join("、")}」を破棄した。`)
+    }
 }
 
 // 個数指定の手元破棄（BS24-012・BS48-046）。手元は公開情報なので、破棄するカードは効果の持ち主が選ぶ（Q4646）。
@@ -493,10 +567,11 @@ function discardTegamotoCount(ctx: ActionCtx, action: Extract<DiscardAction, { d
         }
     }
     if (pickedCardId !== undefined) {
-        target.trashCards.push(pickedCardId)
-        recordMoved(state, [pickedCardId])
-        log(state, `${sourceName}：${target.name}の${pickedWasFaceDown ? "裏向きの手元" : "手元"}「${getCard(pickedCardId).name}」を破棄した。`)
-        notifyCardsPutToTrashByEffect(state, pid, [{ cardId: pickedCardId, from: "tegamoto" }])
+        const res = commitTegamotoDiscardOrExclude(state, pid, owner, "trash", [{ cardId: pickedCardId, faceDown: pickedWasFaceDown }], sourceName, { srcColors: ctx.srcColors, srcType: ctx.srcType })
+        recordMoved(state, res.committed)
+        if (res.committed.length > 0) {
+            log(state, `${sourceName}：${target.name}の${pickedWasFaceDown ? "裏向きの手元" : "手元"}「${getCard(pickedCardId).name}」を破棄した。`)
+        }
     }
     const count = action.count ?? 1
     const eligibleIndices = target.tegamoto
@@ -525,10 +600,11 @@ function discardTegamotoCount(ctx: ActionCtx, action: Extract<DiscardAction, { d
             if (picked === undefined) break
             ids.push(picked)
         }
-        target.trashCards.push(...ids)
-        recordMoved(state, ids)
-        log(state, `${sourceName}：${target.name}の裏向きの手元「${ids.map((id) => getCard(id).name).join("、")}」を破棄した。`)
-        notifyCardsPutToTrashByEffect(state, pid, ids.map((cardId) => ({ cardId, from: "tegamoto" as const })))
+        const res = commitTegamotoDiscardOrExclude(state, pid, owner, "trash", ids.map((cardId) => ({ cardId, faceDown: true })), sourceName, { srcColors: ctx.srcColors, srcType: ctx.srcType })
+        recordMoved(state, res.committed)
+        if (res.committed.length > 0) {
+            log(state, `${sourceName}：${target.name}の裏向きの手元「${res.committed.map((id) => getCard(id).name).join("、")}」を破棄した。`)
+        }
         return
     }
     if (state.interactiveTargets) {
@@ -573,18 +649,19 @@ function discardTegamotoCount(ctx: ActionCtx, action: Extract<DiscardAction, { d
     }
     // 非対話の自動選択は表向きコスト最大から、不足分は裏向きから（相手ならランダム、自分なら末尾）
     const indices = eligibleIndices.map((e) => e.i).sort((a, b) => getCard(target.tegamoto[b]!).cost - getCard(target.tegamoto[a]!).cost).slice(0, count)
-    const ids = indices.map((i) => target.tegamoto[i]!)
+    const entries: TegamotoLeaveEntry[] = indices.map((i) => ({ cardId: target.tegamoto[i]!, faceDown: false }))
     for (const i of indices.sort((a, b) => b - a)) target.tegamoto.splice(i, 1)
-    const faceDownNeed = Math.min(count - ids.length, faceDownEligibleCount)
+    const faceDownNeed = Math.min(count - entries.length, faceDownEligibleCount)
     for (let k = 0; k < faceDownNeed; k++) {
         const picked = takeFaceDownTegamotoCard(state, pid, owner, owner)
         if (picked === undefined) break
-        ids.push(picked)
+        entries.push({ cardId: picked, faceDown: true })
     }
-    target.trashCards.push(...ids)
-    recordMoved(state, ids)
-    log(state, `${sourceName}：${target.name}の手元「${ids.map((id) => getCard(id).name).join("、")}」を破棄した。`)
-    notifyCardsPutToTrashByEffect(state, pid, ids.map((cardId) => ({ cardId, from: "tegamoto" as const })))
+    const res = commitTegamotoDiscardOrExclude(state, pid, owner, "trash", entries, sourceName, { srcColors: ctx.srcColors, srcType: ctx.srcType })
+    recordMoved(state, res.committed)
+    if (res.committed.length > 0) {
+        log(state, `${sourceName}：${target.name}の手元「${res.committed.map((id) => getCard(id).name).join("、")}」を破棄した。`)
+    }
 }
 
 // 自分か相手の手元から1枚を選んで破棄する（BS42-035-2）。選ぶのは常に効果の持ち主（相手の裏向きは隠してランダム、自分の裏向きは中身を見て選べる）
@@ -604,10 +681,11 @@ function discardTegamotoEither(ctx: ActionCtx, action: Extract<DiscardAction, { 
             if (idx >= 0) [cardId] = target.tegamoto.splice(idx, 1)
         }
         if (cardId !== undefined) {
-            target.trashCards.push(cardId)
-            recordMoved(state, [cardId])
-            log(state, `${sourceName}：${target.name}の${wasFaceDown ? "裏向きの手元" : "手元"}「${getCard(cardId).name}」を破棄した。`)
-            notifyCardsPutToTrashByEffect(state, targetPid, [{ cardId, from: "tegamoto" }])
+            const res = commitTegamotoDiscardOrExclude(state, targetPid, owner, "trash", [{ cardId, faceDown: wasFaceDown }], sourceName, { srcColors: ctx.srcColors, srcType: ctx.srcType })
+            recordMoved(state, res.committed)
+            if (res.committed.length > 0) {
+                log(state, `${sourceName}：${target.name}の${wasFaceDown ? "裏向きの手元" : "手元"}「${getCard(cardId).name}」を破棄した。`)
+            }
             return
         }
         recordMoved(state, [])
@@ -671,10 +749,11 @@ function discardTegamotoEither(ctx: ActionCtx, action: Extract<DiscardAction, { 
         recordMoved(state, [])
         return
     }
-    target.trashCards.push(cardId)
-    recordMoved(state, [cardId])
-    log(state, `${sourceName}：${target.name}の${picked.faceDown ? "裏向きの手元" : "手元"}「${getCard(cardId).name}」を破棄した。`)
-    notifyCardsPutToTrashByEffect(state, picked.pid, [{ cardId, from: "tegamoto" }])
+    const res = commitTegamotoDiscardOrExclude(state, picked.pid, owner, "trash", [{ cardId, faceDown: picked.faceDown }], sourceName, { srcColors: ctx.srcColors, srcType: ctx.srcType })
+    recordMoved(state, res.committed)
+    if (res.committed.length > 0) {
+        log(state, `${sourceName}：${target.name}の${picked.faceDown ? "裏向きの手元" : "手元"}「${getCard(cardId).name}」を破棄した。`)
+    }
 }
 
 const discardHandler: ActionHandler<"discard"> = (ctx, action) => {
@@ -696,7 +775,8 @@ const discardHandler: ActionHandler<"discard"> = (ctx, action) => {
         return
     }
     if (action.from === "handAndTegamoto") {
-        discardHandAndTegamotoDownTo(ctx, action)
+        if (action.count === "all") discardHandAndTegamotoAll(ctx, action)
+        else discardHandAndTegamotoDownTo(ctx, action)
         return
     }
     if (action.from === "hand") {
