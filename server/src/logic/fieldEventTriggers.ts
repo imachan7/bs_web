@@ -774,9 +774,11 @@ export function fireFieldEventTriggers(
             }
             if (effect.destroyedByOwn && (selfOverride === undefined || isVanishWaiting(selfOverride.inst) || !eventInfo?.byOpponentEffect)) continue
             if (effect.killerFilter !== undefined) {
-                if (selfOverride === undefined || isVanishWaiting(selfOverride.inst)) continue
+                if (selfOverride === undefined) continue
+                if (isVanishWaiting(selfOverride.inst) && !firesOnVanish(effect)) continue
                 if (eventInfo?.killerPid !== pid || eventInfo.killerInstanceId === undefined) continue
-                const killer = findInstanceAnywhere(state, eventInfo.killerInstanceId)
+                const rawKiller = findInstanceAnywhere(state, eventInfo.killerInstanceId)
+                const killer = rawKiller?.braveCombined === true ? (hostsOf(player, rawKiller)[0] ?? rawKiller) : rawKiller
                 if (killer === undefined || !matchesTarget(state, pid, killer, effect.killerFilter, inst.instanceId)) continue
             }
             if (effect.killerIsSelf) {
@@ -1400,8 +1402,11 @@ export function fireFieldEventTriggers(
                     : {}),
                 // 1回の支払いで2体以上が消滅しても1回（効果の外の支払いは destroyGroup が無い）
                 ...(event === "anySpiritVanished" && e.extra === undefined && e.effect.perDestroyed !== true ? { mergeKey: `${pid}:${e.inst.instanceId}:${e.effect.id}` } : {}),
-                // 自分のネクサス／スピリットの同時破壊／消滅（BS32-046-1・BS34-068-1）：1項目に束ね、subjectIds に個体IDを集める
-                ...((event === "ownNexusDestroyed" || event === "ownSpiritDestroyed") && e.extra === undefined && e.effect.alsoOnVanishByOpponent === true
+                // 自分のネクサス／スピリットの同時破壊／消滅（BS32-046-1・BS34-068-1）、および
+                // waitingEventSubjects で同時破壊／消滅の体数を1回で数える opponentSpiritDestroyed（CB12-028-e2）：1項目に束ね、subjectIds に個体IDを集める
+                ...(e.extra === undefined &&
+                (((event === "ownNexusDestroyed" || event === "ownSpiritDestroyed") && e.effect.alsoOnVanishByOpponent === true) ||
+                    (event === "opponentSpiritDestroyed" && e.effect.alsoOnVanish === true && e.effect.perDestroyed !== true && hasWaitingEventSubjects(e.effect.action)))
                     ? { mergeKey: `${pid}:${e.inst.instanceId}:${e.effect.id}`, ...(bindInfo?.eventTargetIds !== undefined ? { subjectIds: bindInfo.eventTargetIds } : {}) }
                     : {}),
             })
@@ -1810,6 +1815,15 @@ function withDiscardedCard(action: EffectAction, cardId: string | undefined): Ef
         return out
     }
     return bind(action) as EffectAction
+}
+
+function hasWaitingEventSubjects(v: unknown): boolean {
+    if (v === null || typeof v !== "object") return false
+    if (Array.isArray(v)) return v.some(hasWaitingEventSubjects)
+    const o = v as Record<string, unknown>
+    const cc = o.countCounter as Record<string, unknown> | undefined
+    if (cc && cc.waitingEventSubjects !== undefined) return true
+    return Object.values(o).some(hasWaitingEventSubjects)
 }
 
 export function bindEventTargets(action: EffectAction, ids: string[] | undefined, vanished?: boolean): EffectAction {
