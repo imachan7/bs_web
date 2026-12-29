@@ -232,7 +232,7 @@ const grandwalkerCoresHandler: ActionHandler<"grandwalkerCores"> = (ctx, action)
     const redirectMax = redirects.reduce((sum, r) => sum + r.effect.maxCores, 0)
     const player = state.players[owner]
     const normals = normalCoresOn(player, self)
-    const takeableTrash = redirectMax > 0 ? grandwalkerTakeableCores(state, owner, self, "ownTrash", owner) : 0
+    const takeableTrash = redirectMax > 0 ? grandwalkerTakeableCores(state, owner, self, "ownTrash", owner, state.currentEffectSource) : 0
     const maxTrash = redirectMax > 0 ? Math.min(cost, redirectMax, takeableTrash) : 0
     const minTrash = Math.max(0, cost - normals)
 

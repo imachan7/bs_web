@@ -11,7 +11,7 @@ import { noteCoverage } from "../coverage"
 import { checkAuraCondition } from "./bp"
 import { activeConstraints, hasGlobalConstraint, soulCoreToTrashBlocked, timedBattleContents, timedContentsOn } from "./constraints"
 import { entryActive } from "./effectStop"
-import { instKind, battlers, currentLevel, effectSources, instColors, instLevels, instMinLevelCores } from "./level"
+import { instKind, battlers, currentLevel, effectSources, instColors, instLevels, instMinLevelCores, KEYWORDS } from "./level"
 import { spiritHasKeywordOrLabel } from "./keywordState"
 import type { Pierce } from "./pierce"
 import { pierces } from "./pierce"
@@ -143,7 +143,14 @@ function isInCurrentBattle(board: Board, inst: CardInstance): boolean {
     return board.battle !== null && (board.battle.attackerInstanceId === inst.instanceId || board.battle.blockerInstanceId === inst.instanceId)
 }
 
-function protectionFloors(board: Board, a: CoreRemovalAttempt, numericOnly: boolean): { allFloor: number | null; normalFloor: number | null } {
+function effectSourceKeywordMatches(effectSource: EffectSourceContext | undefined, contains: string): boolean {
+    if (effectSource?.cardId === undefined || effectSource.effectDefId === undefined) return false
+    const def = card(effectSource.cardId).effects.find((e) => e.id === effectSource.effectDefId)
+    if (def === undefined || !("keyword" in def) || def.keyword === undefined) return false
+    return KEYWORDS[def.keyword].label.includes(contains)
+}
+
+function protectionFloors(board: Board, a: CoreRemovalAttempt, numericOnly: boolean, effectSource?: EffectSourceContext): { allFloor: number | null; normalFloor: number | null } {
     const { ownerPid, target } = a
     const normalHave = normalCoresOn(board.players[ownerPid], target)
     let allFloor: number | null = null
@@ -177,9 +184,9 @@ function protectionFloors(board: Board, a: CoreRemovalAttempt, numericOnly: bool
             const level = currentLevel(inst).level
             for (const effect of card(inst.cardId).effects) {
                 if (effect.kind !== "globalConstraint" || effect.constraint.type !== "coresProtected") continue
-                // 創界神ネクサスは「ネクサス」に含まれない（Q12373）
-                if (targetIsGrandwalker) continue
                 const c = effect.constraint
+                // 創界神ネクサスは「ネクサス」に含まれない（Q12373）。includeGrandwalkers:true のときだけ対象にする（WSB-10・BS49-082-2）
+                if (targetIsGrandwalker && !("includeGrandwalkers" in c && c.includeGrandwalkers === true)) continue
                 // globalConstraint の coresProtected は通常スピリット/アルティメット対象（includeNexuses:true のときだけ通常ネクサスも含む。F3435-17・BSC35-020）
                 if (targetIsNexus && !("includeNexuses" in c && c.includeNexuses === true)) continue
                 if (!entryActive(board, sourcePid, inst, effect, level)) continue
@@ -190,6 +197,10 @@ function protectionFloors(board: Board, a: CoreRemovalAttempt, numericOnly: bool
                 if (c.side === "own" && ownerPid !== sourcePid) continue
                 if (c.side === "opponent" && ownerPid === sourcePid) continue
                 if (c.battle === "participants" && !isInCurrentBattle(board, target)) continue
+                // 効果名に「界放」を含む効果は除外する（WSB-10・BS49-082-2）
+                if ("exceptKeywordNameContains" in c && c.exceptKeywordNameContains !== undefined && a.cause === "effect" && effectSourceKeywordMatches(effectSource, c.exceptKeywordNameContains)) {
+                    continue
+                }
                 // BSC32-003：取り除く側が発生源の持ち主の相手のときだけ止め、対象がこの効果を受けない
                 // （【重装甲：緑】等。Q12221）なら止めない。破壊時コアのリザーブ行きはこの入口を通らない（Q12223）
                 if (c.onlyOpponentOfSource === true && a.actorPid === sourcePid) continue
@@ -213,6 +224,19 @@ function protectionFloors(board: Board, a: CoreRemovalAttempt, numericOnly: bool
         }
     }
     return { allFloor, normalFloor }
+}
+
+// 創界神ネクサス上のコア移動が globalConstraint coresProtected（includeGrandwalkers:true）で止められているか（WSB-10・BS49-082-2）
+export function grandwalkerCoresProtected(
+    board: Board,
+    gwOwner: PlayerId,
+    gw: CardInstance,
+    actorPid: PlayerId,
+    cause: "effect" | "cost",
+    effectSource?: EffectSourceContext,
+): boolean {
+    if (gw.cores <= 0) return false
+    return protectionFloors(board, { ownerPid: gwOwner, target: gw, amount: gw.cores, cause, actorPid }, false, effectSource).allFloor !== null
 }
 
 export function coreProtectionFloor(board: Board, a: CoreRemovalAttempt): number | null {
@@ -244,7 +268,7 @@ function coreRemovalBounds(board: Board, a: CoreRemovalAttempt, effectSource?: E
         return { normal: Math.min(have, normalHave), soul: hasSoul, total: have }
     }
     let totalCap = Math.max(0, Math.min(have, target.cores - coreFloorFor(board, target, ownerPid, actorPid)))
-    const { allFloor, normalFloor } = protectionFloors(board, a, false)
+    const { allFloor, normalFloor } = protectionFloors(board, a, false, effectSource)
     if (allFloor !== null) totalCap = Math.min(totalCap, Math.max(0, target.cores - allFloor))
     if (cause !== "effect" && instKind(target) === "spirit" && hasGlobalConstraint(board, "noCoreZeroOutsideEffect")) {
         totalCap = Math.min(totalCap, Math.max(0, target.cores - 1))

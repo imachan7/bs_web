@@ -21,6 +21,7 @@ export type EffectDefMagic =
               | { moveKourinOrigin: MoveKourinOriginAction } // exhaustSelf=発生源を疲労（回復状態でなければ使えない）。selfCoresToTrash=selfCoresToVoid と同じ判定・支払いで行き先が持ち主のトラッシュ（BS21-X04 Lv3）。moveSoulCore=ソウルコアそのものをトラッシュへ置く（通常コア不可。from:"self"＝発生源上、"ownSpirit"＝自分のスピリット上）。millSelfDeck=自分のデッキを上からN枚破棄（N枚未満・破棄制限でN枚破棄できないときは不可：COST_MODEL。BS36-XX01）。moveKourinOrigin=このスピリットの煌臨元カードを破棄（BS41-RV008-3）／手札のカードをこのスピリットの煌臨元カードとして追加（BS43-X01-2。判定は moveKourinOriginAddPayable）
               | { grandwalkerDomainCoresToTrash: { name: string; count: number } } // 指定名の自分の創界神ネクサスのコアをトラッシュに置き、その【神域】をコアをボイドに置いたものとして発揮する（FP18-1・LM18-06・Q19012）
               | { excludeOwnFieldMagics: number } // 自分のフィールドにあるマジックカードN枚をゲームから除外（どのN枚かは持ち主が選ぶ。BS49-X05・Q7858〜Q7867）
+              | { excludeOwnTrash: { pick: CardPick; count: number } } // 自分のトラッシュの pick に合うカード count 枚をゲームから除外する（選ぶのは持ち主。FW1-23 SD51-CP01）
           during?: "selfAttacking" // このスピリットがアタックしている間だけ無効にできる（『このスピリットのアタック時』見出しの下の誘発。BSC30-003。省略＝場にいる間）
           alsoBurst?: true // 相手のバースト効果（【Uハンド】含む）発揮時にも無効にできる（マジック・バースト間で oncePerTurn を共有。BS36-XX01・Q5970・Q5971）
           alsoAccel?: true // 相手の【アクセル】使用時にも無効にできる（無効にした【アクセル】カードは手元に置かれずトラッシュへ：BS41-RV008-3・Q6617）

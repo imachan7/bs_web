@@ -9,6 +9,7 @@ import { gateTargetedApply, isResisted } from "./EffectModules"
 import { getCard, log } from "./GameState"
 import { targetableSpirits } from "./targeting"
 import { bravesOf, matchesTarget, type Pierce } from "../../../shared/rules"
+import { canBeTargeted } from "../../../shared/rules/waiting"
 
 type BraveOp = "destroy" | "bounce" | "other"
 type Scope = "targeted" | "area"
@@ -30,9 +31,21 @@ export function destroyableBravesOfHost(ctx: BraveProbeCtx, host: CardInstance, 
     return affectableBraves(ctx, pid, host, "destroy", scope, braves)
 }
 
-// 相手の合体スピリット（ホストがスピリット）のうち、破壊できるブレイヴを1つ以上持つホストの一覧
-export function destroyBraveHostCandidates(ctx: BraveProbeCtx, scope: Scope, braveFilter?: ResolvedTargetFilter, pid: PlayerId = ctx.opp, hostKinds?: ("spirit" | "ultimate")[]): CardInstance[] {
-    return targetableSpirits(ctx.state, pid, (host) => destroyableBravesOfHost(ctx, host, scope, braveFilter, pid).length > 0, hostKinds ? { kinds: hostKinds } : undefined)
+// 相手の合体スピリット／創界神ネクサスのうち、破壊できるブレイヴを1つ以上持つホストの一覧
+export function destroyBraveHostCandidates(ctx: BraveProbeCtx, scope: Scope, braveFilter?: ResolvedTargetFilter, pid: PlayerId = ctx.opp, hostKinds?: ("spirit" | "ultimate" | "grandwalker")[]): CardInstance[] {
+    const battlerKinds = hostKinds?.filter((k): k is "spirit" | "ultimate" => k !== "grandwalker")
+    const out =
+        hostKinds !== undefined && battlerKinds!.length === 0
+            ? []
+            : targetableSpirits(ctx.state, pid, (host) => destroyableBravesOfHost(ctx, host, scope, braveFilter, pid).length > 0, battlerKinds ? { kinds: battlerKinds } : undefined)
+    if (hostKinds?.includes("grandwalker")) {
+        const seen = new Set(out.map((h) => h.instanceId))
+        for (const gw of ctx.state.players[pid].field.grandwalkers) {
+            if (seen.has(gw.instanceId) || !canBeTargeted(ctx.state, gw)) continue
+            if (destroyableBravesOfHost(ctx, gw, scope, braveFilter, pid).length > 0) out.push(gw)
+        }
+    }
+    return out
 }
 
 // 実際に適用する前の関所：ホスト→ブレイヴの順に耐性を通し、受けるブレイヴを返す。

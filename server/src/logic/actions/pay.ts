@@ -71,6 +71,8 @@ import { lastBurstAction } from "./repeatBurst"
 import { grantedTargetKinds } from "../targetKindsGrant"
 import { ownHandDiscardModFor } from "./drawDiscard"
 import { handCardSelfImmune, handImmuneFor } from "../../../../shared/rules/handImmunity"
+import { handGainDenial } from "../../../../shared/rules/handGate"
+import { isBurstSetDiscardImmune } from "../../../../shared/rules/level"
 import { cardSelfImmuneInZone } from "../../../../shared/rules/cardSelfImmunity"
 import { tegamotoImmuneFor } from "../../../../shared/rules/tegamotoImmunity"
 import { magicFreeUseCandidates } from "./tegamoto"
@@ -112,7 +114,16 @@ function discardPayable(state: GameState, owner: PlayerId, action: Extract<Effec
         action.side === "both" ? [owner, opponentOf(owner)] : [action.forcedTargetPid ?? (action.side === "own" ? owner : opponentOf(owner))]
     return pids.every((pid) => {
         const p = state.players[pid]
-        if (action.from === "burst") return p.burst !== null
+        if (action.from === "burst") {
+            // discardBurstOf と同じ判定（効果を受けない・破棄されないバーストでは「ことで」の支払いも不可。Q20699）
+            const cardId = p.burst
+            if (cardId === null) return false
+            if (burstCardIgnoresEffects(state, pid, cardId, owner)) return false
+            if (action.dest === "hand") return handGainDenial(state, { pid, from: "other", cause: "effect" }) === null
+            if (pid !== owner && isBurstSetDiscardImmune(state, pid, cardId)) return false
+            if (ownBurstDiscardBlocked(state, pid)) return false
+            return true
+        }
         if (action.from === "tegamoto") {
             const faceDownAllowed = action.pick === undefined && !action.faceUpOnly && !tegamotoImmuneFor(state, pid, owner, { kind: "card", faceDown: true })
             if (action.count === "all") {
@@ -849,7 +860,7 @@ const anyCapacity = (state: GameState, owner: PlayerId, self: CardInstance | nul
     if (cost.type === "takeGrandwalkerCores" && cost.upTo === true) {
         const matches = matchingGrandwalkers(state, owner, cost.pick, self)
         if (matches.length === 0) return 0
-        const takeables = matches.map((m) => grandwalkerTakeableCores(state, m.pid, m.inst, cost.to, owner))
+        const takeables = matches.map((m) => grandwalkerTakeableCores(state, m.pid, m.inst, cost.to, owner, state.currentEffectSource))
         const maxByShare = cost.share === "spread" ? takeables.reduce((a, b) => a + b, 0) : Math.max(...takeables)
         return cost.count === "all" ? maxByShare : Math.min(cost.count, maxByShare)
     }
@@ -1122,6 +1133,13 @@ function judgePay(
         if (gwInc !== null) {
             c = gwInc.excludeIds.length > 0 ? { ...c, includeGrandwalker: true, excludeGrandwalkerIds: gwInc.excludeIds } : { ...c, includeGrandwalker: true }
         }
+    }
+    // 【小界放】等で【神技】を「コアをボイドに置いたものとして」発揮するとき、コストが
+    // sequence（grandwalkerCores＋手札破棄等、BS45-X07【神技：3】）でも grandwalkerCores 分は
+    // 判定・支払いの両方から外す。残りのコスト（手札破棄等）は通常どおり払う
+    if (action.grandwalkerCoresTreatedAsPaid === true && c.type === "sequence") {
+        const rest = c.actions.filter((a) => a.type !== "grandwalkerCores")
+        c = rest.length === 0 ? { type: "noop" } : { ...c, actions: rest }
     }
     const soulPaidAsIf = soulCoreToTrashTreatedAsPaid(state, owner, self, c)
     const canPaySoulRewrite = canPaySelfSoulCoreRewrite(state, owner, self, c, soulPaidAsIf)

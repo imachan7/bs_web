@@ -4,7 +4,7 @@ import { hasArmorNamedEffect } from "./armor"
 import { continuousEffectReaches } from "./resistance"
 import { reductionColorCount } from "./symbols"
 import { battlers, hostsOf } from "./level"
-import { combatants, countedSpirits, isTenshin } from "./tenshin"
+import { combatants, countedSpirits, isTenshin, tenshinBattlers } from "./tenshin"
 import { uTriggerHittingNow } from "./uTrigger"
 import { noteCoverage } from "../coverage"
 import { unknownCondition } from "../unknownCondition"
@@ -681,7 +681,8 @@ export function auraAppliesTo(
     // target === "ownAll" / "opponentAll"：持ち主または相手のスピリットすべて（ネクサスは対象外）
     if (aura.target === "opponentAll" ? sourcePid === targetOwnerPid : sourcePid !== targetOwnerPid) return false
     const inField = fieldCandidates(board.players[targetOwnerPid], aura.filter).some((s) => s.instanceId === targetInst.instanceId)
-    const inGrandwalkers = aura.alsoGrandwalkers === true && board.players[targetOwnerPid].field.grandwalkers.some((s) => s.instanceId === targetInst.instanceId)
+    // Q17044：【転神】していない創界神ネクサスは BP を持たないため BP+ されない
+    const inGrandwalkers = aura.alsoGrandwalkers === true && tenshinBattlers(board.players[targetOwnerPid]).some((s) => s.instanceId === targetInst.instanceId)
     if (!inField && !inGrandwalkers) return false
     if (aura.filter && !matchesTarget(board, targetOwnerPid, targetInst, aura.filter, sourceInst.instanceId)) return false
     if (aura.refreshedOnly === true && targetInst.isRested) return false

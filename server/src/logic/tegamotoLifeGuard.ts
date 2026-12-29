@@ -31,6 +31,7 @@ import { tryLifeLossRevealGuard } from "./lifeGate"
 import { tryOfferHandUseNegate } from "./magic/negate"
 import { negateBurstActivation } from "./burstNegate"
 import { burstActivationBlockedFor, declareBurst } from "./keywords/burst"
+import { resolveAction } from "./EffectModules"
 
 const DECLINE_DISCARD = "破棄しない（ライフを減らす）"
 const DECLINE_USE = "使わない（ライフを減らす）"
@@ -46,6 +47,7 @@ const declineOptionFor = (candidates: GuardCandidate[]): string =>
 export type HandLifeGuardThenPay =
     | { pid: PlayerId; cardId: string; timing: "flash" | "main" }
     | { pid: PlayerId; cardId: string; summonSelf: Exclude<EffectPay, "free">; skipOracle?: true }
+    | { pid: PlayerId; cardId: string; action: EffectAction }
 
 export type EffectLifeGuardResult =
     | { kind: "guarded" }
@@ -404,14 +406,16 @@ function applyGuardCandidate(
         const thenPay: HandLifeGuardThenPay | undefined =
             c.effect.thenPay === "none"
                 ? undefined
-                : typeof c.effect.thenPay === "object"
-                  ? {
-                        pid: targetPid,
-                        cardId,
-                        summonSelf: c.effect.thenPay.summonSelf,
-                        ...(c.effect.thenPay.skipOracle === true ? { skipOracle: true as const } : {}),
-                    }
-                  : { pid: targetPid, cardId, timing: c.effect.thenPay }
+                : typeof c.effect.thenPay === "object" && "action" in c.effect.thenPay
+                  ? { pid: targetPid, cardId, action: c.effect.thenPay.action }
+                  : typeof c.effect.thenPay === "object"
+                    ? {
+                          pid: targetPid,
+                          cardId,
+                          summonSelf: c.effect.thenPay.summonSelf,
+                          ...(c.effect.thenPay.skipOracle === true ? { skipOracle: true as const } : {}),
+                      }
+                    : { pid: targetPid, cardId, timing: c.effect.thenPay }
         if (c.effect.maxDamage <= 0) {
             finishHandLifeGuardThenPay(state, thenPay)
             return { kind: "guarded" }
@@ -792,6 +796,11 @@ function runHandLifeGuardThenPay(state: GameState, thenPay: HandLifeGuardThenPay
     const { pid, cardId } = thenPay
     if (state.winner) return
     const card = getCard(cardId)
+    if ("action" in thenPay) {
+        // FW1-5（BS48-036）：破棄の続きをそのまま発揮する（任意確認なし。「さらに」）
+        resolveAction(state, pid, null, thenPay.action, undefined, card.colors, card.type, undefined, undefined, cardId)
+        return
+    }
     if ("summonSelf" in thenPay) {
         const player = state.players[pid]
         const trashIndex = player.trashCards.lastIndexOf(cardId)

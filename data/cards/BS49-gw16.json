@@ -1,0 +1,293 @@
+[
+  {
+    "cardId": "BS49-X07",
+    "name": "銀河星剣グランシャリオ",
+    "type": "brave",
+    "colors": [
+      "red",
+      "white"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "white",
+      "god"
+    ],
+    "family": [
+      "神話",
+      "神装",
+      "光導"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "合体条件：コスト4以上\n【スピリット合体中】【界放：1】『このスピリットのアタック時』\n自分の創界神ネクサスのコア1個をこのスピリットに置くことで、相手のバースト1つを破棄する。\n合体条件：光導＆創界神ネクサス\n【ネクサス合体中】【神域】『自分のアタックステップ』\n〔重複不可、このネクサスにコア4個以上〕系統：「光導」を持つ本来のコストが5以上の自分のスピリットすべてをBP+5000し、赤シンボル1つを追加する。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 4000
+      }
+    ],
+    "braveConditionText": "コスト4以上",
+    "nexusBraveConditionText": "光導＆創界神ネクサス",
+    "braveKind": "saga",
+    "braveCondition": {
+      "minCost": 4
+    },
+    "effects": [
+      {
+        "id": "BS49-X07-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "whileCombined": true,
+        "hostKinds": [
+          "spirit"
+        ],
+        "keyword": "kaihou",
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "takeGrandwalkerCores",
+            "pick": {
+              "side": "own",
+              "excludeSelf": true
+            },
+            "to": "self",
+            "count": 1,
+            "share": "spread"
+          },
+          "then": {
+            "type": "discard",
+            "from": "burst",
+            "side": "opponent",
+            "count": 1
+          }
+        }
+      },
+      {
+        "id": "BS49-X07-e2a",
+        "kind": "aura",
+        "levels": null,
+        "whileCombined": true,
+        "hostKinds": [
+          "grandwalker"
+        ],
+        "ability": "domain",
+        "uniqueByName": true,
+        "aura": {
+          "type": "bp",
+          "target": "ownAll",
+          "phaseTurn": {
+            "phase": "attack",
+            "turn": "own"
+          },
+          "condition": {
+            "grandwalkers": {
+              "side": "own",
+              "self": true,
+              "minCores": 4
+            }
+          },
+          "filter": {
+            "family": "光導",
+            "minPrintedCost": 5
+          },
+          "amount": 5000
+        }
+      },
+      {
+        "id": "BS49-X07-e2b",
+        "kind": "symbolAddGrant",
+        "levels": null,
+        "whileCombined": true,
+        "hostKinds": [
+          "grandwalker"
+        ],
+        "ability": "domain",
+        "uniqueByName": true,
+        "target": "ownAll",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "condition": {
+          "grandwalkers": {
+            "side": "own",
+            "self": true,
+            "minCores": 4
+          }
+        },
+        "filter": {
+          "family": "光導",
+          "minPrintedCost": 5
+        },
+        "color": "red",
+        "count": 1
+      }
+    ],
+    "nexusBraveCondition": {
+      "side": "own",
+      "family": "光導"
+    }
+  },
+  {
+    "cardId": "BS49-X09",
+    "name": "創界神クリシュナ",
+    "type": "nexus",
+    "colors": [
+      "white"
+    ],
+    "cost": 2,
+    "reduction": [
+      "white"
+    ],
+    "family": [
+      "創界神",
+      "インディーダ"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "god"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "このネクサス/スピリットは創界神ネクサス対象の効果しか受けない。\nこのネクサス/スピリットには神託と創界神ネクサス対象の効果でしかコアを置けず、そのコアは創界神ネクサス対象の効果しか受けず移動できない。\n《神託》〔甲竜/天渡/化神＆コスト3以上〕〔白＆神装＆ブレイヴ〕\n◆対象の自分のスピリット/ブレイヴを召喚/煌臨したとき、ボイドからコア1個をこのネクサスに置ける。\n◆このネクサスを配置したとき、同じカード名の自分の創界神ネクサスがなければ、自分のデッキの上から3枚をトラッシュに置ける。\nその中の対象カード1枚につき、ボイドからコア1個をこのネクサスに置く。\nLv1･Lv2\nこのネクサスのシンボルは白としても扱う。\n【転神：2】\nLv1･Lv2\nフラッシュ『相手のアタックステップ』\n〔このネクサスのコア2個をボイドに置く〕このバトルの間、このネクサスは、Lv1/Lv2BPが3000のスピリットとしても扱い、創界神ネクサス以外では破壊されない。\n【神技：3】\nLv2\nフラッシュ『お互いのアタックステップ』\n〔このネクサスのコア3個をボイドに置く〕このネクサスか、系統：「甲竜」を持つ自分のスピリット1体を回復させる。",
+    "nexusKind": "grandwalker",
+    "coreLimit": null,
+    "effects": [
+      {
+        "id": "BS49-X09-e1",
+        "kind": "colorAs",
+        "levels": [
+          1,
+          2
+        ],
+        "colors": [
+          "white"
+        ],
+        "ability": null
+      },
+      {
+        "id": "BS49-X09-e2",
+        "kind": "activated",
+        "ability": null,
+        "keyword": "tenshin",
+        "timing": "flash",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "opponent"
+        },
+        "levels": [
+          1,
+          2
+        ],
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "grandwalkerCores",
+            "count": 2
+          },
+          "then": {
+            "type": "tenshin",
+            "bp": 3000,
+            "until": "battle"
+          }
+        }
+      },
+      {
+        "id": "BS49-X09-e3",
+        "kind": "activated",
+        "ability": "skill",
+        "timing": "flash",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "levels": [
+          2
+        ],
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "grandwalkerCores",
+            "count": 3
+          },
+          "then": {
+            "type": "chooseActionMode",
+            "viableOnly": true,
+            "modes": [
+              {
+                "label": "このネクサスを回復させる",
+                "actions": [
+                  {
+                    "type": "refresh",
+                    "target": "self"
+                  }
+                ]
+              },
+              {
+                "label": "系統：「甲竜」を持つ自分のスピリット1体を回復させる",
+                "actions": [
+                  {
+                    "type": "refresh",
+                    "count": 1,
+                    "filter": {
+                      "family": "甲竜",
+                      "rested": true
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      }
+    ],
+    "oracle": {
+      "targets": [
+        {
+          "cardType": "spirit",
+          "family": [
+            "甲竜",
+            "天渡",
+            "化神"
+          ],
+          "cost": {
+            "min": 3
+          }
+        },
+        {
+          "cardType": "brave",
+          "color": "white",
+          "family": "神装"
+        }
+      ],
+      "limit": null
+    }
+  }
+]

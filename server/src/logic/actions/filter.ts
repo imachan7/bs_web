@@ -12,8 +12,8 @@
 // 無言で無視されてしまうため、データ側の検査が必要）。
 import { referencedNexuses } from "../../../../shared/rules/grandwalker"
 import type { ResolvedTargetFilter, TargetFilter } from "../../type"
-import type { EffectAttempt, Pierce } from "../../../../shared/rules"
-import { effectiveBp, iceWallColorsOf, instAllCosts, instColors, matchesFamilyFilter, matchesTarget, battlers } from "../../../../shared/rules"
+import type { EffectAttempt, Pierce, PierceGrantCategory } from "../../../../shared/rules"
+import { combinePierce, effectiveBp, grantedPierceFor, iceWallColorsOf, instAllCosts, instColors, matchesFamilyFilter, matchesTarget, battlers } from "../../../../shared/rules"
 import { currentLevel, findInstanceAnywhere, getCard } from "../GameState"
 import type { ActionCtx } from "./types"
 import type { ExhaustCause } from "../exhaustGate"
@@ -43,6 +43,22 @@ export function attemptOf(
         ...(ctx.srcColors !== undefined ? { sourceColors: ctx.srcColors } : {}),
         ...(extra?.pierce !== undefined ? { pierce: extra.pierce } : {}),
     }
+}
+
+// 継続効果（pierceGrant・WSB-9）で付与された貫通をアクションの pierce と合算する。
+// 疲労・重疲労・手札戻しの各ハンドラがここを1か所で読む
+export function effectivePierceFor(
+    ctx: ActionCtx,
+    category: PierceGrantCategory,
+    actionPierce: Pierce | null | undefined,
+): Pierce | undefined {
+    const src = ctx.state.currentEffectSource
+    const granted = grantedPierceFor(ctx.state, ctx.owner, category, {
+        instanceId: ctx.srcInstanceId ?? ctx.self?.instanceId ?? src?.instanceId,
+        burst: src?.burst,
+        usedVia: src?.usedVia,
+    })
+    return combinePierce(actionPierce ?? undefined, granted)
 }
 
 // 疲労・コア除去の入口へ渡す原因を ActionCtx から組み立てる（#1641）。

@@ -235,6 +235,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `isFlashLockedFor`（fn）：pid がいま「フラッシュで手札のカードを使えない」状態か。
 - `AltSummonFromHandOption`（型）
 - `altSummonFromHandCheck`（fn）：判定の本体。**サーバー（RuleValidator.validateSummon）とクライアントUIの唯一の判定元**
+- `hasSelectableActionMode`（fn）：chooseActionMode に選べる枝が1つ以上あるか（UI の起動ボタンとサーバー検証の共通判定）
 - `canAltSummonFromHand`（fn）：UI向け：手札の handIndex 枚目がいま代替召喚できるなら候補ネクサスを返す（できなければ ok:false）
 
 ## shared/rules/activationUseFee.ts
@@ -456,6 +457,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `normalCoresOn`（fn）
 - `soulCoreInReserve`（fn）
 - `coreFloorFor`（fn）
+- `grandwalkerCoresProtected`（fn）：創界神ネクサス上のコア移動が globalConstraint coresProtected（includeGrandwalkers:true）で止められているか（WSB-10・B…
 - `coreProtectionFloor`（fn）
 - `coreProtectionLeaveFloor`（fn）
 - `coreProtectedBy`（fn）
@@ -980,6 +982,12 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `ALL_ARMOR_NAMES`（const）：効果名に「装甲」を含む耐性のすべて（【弾幕】は「装甲」を含まないため入れない）
 - `Pierce`（型）：名前で挙げた耐性だけが防げる（空なら何でも貫く）／名前で挙げた耐性だけを貫く
 - `pierces`（fn）：貫通 pierce が、耐性 by（null＝「効果を受けない」「破壊されない」「疲労しない」など名前の無い耐性）を貫くか
+
+## shared/rules/pierceGrant.ts
+
+- `PierceGrantCategory`（型）
+- `PierceGrantSource`（型）
+- `grantedPierceFor`（fn）
 
 ## shared/rules/presentHandAbility.ts
 
@@ -1793,6 +1801,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/actions/filter.ts
 
 - `attemptOf`（fn）：耐性判定（EffectModules.resistanceAgainst / isResisted）へ渡す「何をしようとしているか」を
+- `effectivePierceFor`（fn）：継続効果（pierceGrant・WSB-9）で付与された貫通をアクションの pierce と合算する。
 - `exhaustCauseOf`（fn）：疲労・コア除去の入口へ渡す原因を ActionCtx から組み立てる（#1641）。
 - `coreCauseOf`（fn）
 - `FilterCarrier`（型）：normalizeFilter に渡せるアクションの形。filter を持つアクションはすべてこれを満たす。
@@ -2200,7 +2209,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `affectableBraves`（fn）：候補を数える用（probing）：ホストが受けるなら、受けるブレイヴを返す。ホストが受けなければ空
 - `destroyableBravesOfHost`（fn）：相手の合体スピリット（ホストがスピリット）1体について、破壊できるブレイヴの一覧
-- `destroyBraveHostCandidates`（fn）：相手の合体スピリット（ホストがスピリット）のうち、破壊できるブレイヴを1つ以上持つホストの一覧
+- `destroyBraveHostCandidates`（fn）：相手の合体スピリット／創界神ネクサスのうち、破壊できるブレイヴを1つ以上持つホストの一覧
 - `gateBraveTargets`（fn）：実際に適用する前の関所：ホスト→ブレイヴの順に耐性を通し、受けるブレイヴを返す。
 
 ## server/src/logic/burstActivationFee.ts

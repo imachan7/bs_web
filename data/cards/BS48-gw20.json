@@ -1,0 +1,458 @@
+[
+  {
+    "cardId": "SD48-001",
+    "name": "小古龍シャルラ・ハロート",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "god"
+    ],
+    "family": [
+      "古竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットのアタック時』\n自分はデッキから1枚ドローする。\nLv2\n神話ブレイヴと合体している自分のスピリット/創界神ネクサスすべてをBP+3000する。",
+    "effects": [
+      {
+        "id": "SD48-001-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "draw",
+          "count": 1
+        }
+      },
+      {
+        "id": "SD48-001-e2",
+        "kind": "aura",
+        "levels": [
+          2
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "ownAll",
+          "filter": {
+            "combinedWithSagaBrave": true
+          },
+          "amount": 3000,
+          "alsoGrandwalkers": true
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD48-004",
+    "name": "火槍龍ティール・マーナム",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red",
+      "god"
+    ],
+    "family": [
+      "古竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\nBP5000以下の相手のスピリット1体を破壊することで、自分はデッキから1枚ドローする。\nLv2『自分のアタックステップ』\n神話ブレイヴと合体している自分のスピリット/創界神ネクサスすべてに“『このスピリットのアタック時』このスピリットのBP以下の相手のスピリット/アルティメット1体を破壊する”を与える。",
+    "effects": [
+      {
+        "id": "SD48-004-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "destroy",
+            "count": 1,
+            "filter": {
+              "maxBp": 5000
+            }
+          },
+          "then": {
+            "type": "draw",
+            "count": 1
+          }
+        }
+      },
+      {
+        "id": "SD48-004-e2",
+        "kind": "effectGrant",
+        "levels": [
+          2
+        ],
+        "target": "ownAll",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "filter": {
+          "combinedWithSagaBrave": true
+        },
+        "granted": {
+          "trigger": "onAttack",
+          "action": {
+            "type": "destroy",
+            "count": 1,
+            "filter": {
+              "maxBp": "selfBp",
+              "kinds": [
+                "spirit",
+                "ultimate"
+              ]
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD48-X01",
+    "name": "創造龍ジェネレイタードラゴン",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "god"
+    ],
+    "family": [
+      "化神",
+      "古竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 9000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 15000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\nBP10000以下の相手のスピリット1体を破壊し、自分の手札にある神話ブレイヴカード1枚を、1コスト支払って召喚できる。\nLv1･Lv2･Lv3\nフラッシュ『お互いのアタックステップ』\n自分の創界神ネクサスのブレイヴ1つを分離させ、このスピリットに合体できる。\nそうしたとき、このスピリットは回復する。\nLv2･Lv3『自分のアタックステップ』\n神話ブレイヴと合体している自分のスピリット/創界神ネクサスすべてに赤のシンボル1つを追加する。",
+    "effects": [
+      {
+        "id": "SD48-X01-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "maxBp": 10000
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "hand",
+              "dest": "summon",
+              "pay": {
+                "fixed": 1
+              },
+              "count": 1,
+              "upTo": true,
+              "pick": {
+                "cardType": "brave",
+                "sagaOnly": true
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "SD48-X01-e2",
+        "kind": "activated",
+        "timing": "flash",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "action": {
+          "type": "transferGrandwalkerBraveToSelf",
+          "hostKinds": [
+            "grandwalker"
+          ],
+          "optional": true,
+          "then": {
+            "type": "refresh",
+            "target": "self"
+          }
+        }
+      },
+      {
+        "id": "SD48-X01-e3",
+        "kind": "symbolAddGrant",
+        "levels": [
+          2,
+          3
+        ],
+        "target": "ownAll",
+        "filter": {
+          "combinedWithSagaBrave": true
+        },
+        "alsoGrandwalkers": {
+          "side": "own",
+          "combinedWithSagaBrave": true
+        },
+        "color": "red",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD51-X02",
+    "name": "滅神星龍ダークヴルム・ノヴァX",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 8,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "化神",
+      "超星",
+      "星竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 8000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 16000
+      }
+    ],
+    "symbol": [
+      "purple",
+      "purple"
+    ],
+    "flash": true,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3\n自分のスピリットの「ノヴァX」すべては、合体できず(合体していたら分離する)、相手の効果を受けない。\n【滅界放：2】\nLv2･Lv3\nフラッシュ：\nターンに1回、疲労状態の相手のスピリット1体を破壊する。\nまたは、ゲーム中に1回、自分の赤/紫の創界神ネクサスのコア2個をこのスピリットに置ける。\nそうしたとき、このスピリットの色を無色として扱い、相手のスピリット/創界神ネクサスのブレイヴすべてを破壊する。",
+    "effects": [
+      {
+        "id": "SD51-X02-e1",
+        "kind": "constraintGrant",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "target": "ownAll",
+        "filter": {
+          "nameContains": "ノヴァX",
+          "kinds": [
+            "spirit"
+          ]
+        },
+        "constraint": {
+          "type": "cantCombine",
+          "separateExisting": true
+        }
+      },
+      {
+        "id": "SD51-X02-e2",
+        "kind": "constraintGrant",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "target": "ownAll",
+        "filter": {
+          "nameContains": "ノヴァX",
+          "kinds": [
+            "spirit"
+          ]
+        },
+        "constraint": {
+          "type": "immuneToEffects",
+          "from": "opponent"
+        }
+      },
+      {
+        "id": "SD51-X02-e3",
+        "kind": "activated",
+        "timing": "flash",
+        "levels": [
+          2,
+          3
+        ],
+        "keyword": "mekkaihou",
+        "action": {
+          "type": "chooseActionMode",
+          "modes": [
+            {
+              "label": "ターンに1回、疲労状態の相手のスピリット1体を破壊する",
+              "oncePerTurnInstance": "SD51-X02-e3-turn",
+              "actions": [
+                {
+                  "type": "destroy",
+                  "count": 1,
+                  "filter": {
+                    "rested": true
+                  }
+                }
+              ]
+            },
+            {
+              "label": "ゲーム中に1回、創界神のコア2個を置き、相手のブレイヴすべてを破壊する",
+              "cond": {
+                "count": {
+                  "grandwalkerCores": {
+                    "side": "own",
+                    "color": [
+                      "red",
+                      "purple"
+                    ]
+                  }
+                },
+                "atLeast": 2
+              },
+              "oncePerGameInstance": "SD51-X02-e3-game",
+              "colorless": true,
+              "actions": [
+                {
+                  "type": "sequence",
+                  "actions": [
+                    {
+                      "type": "takeGrandwalkerCores",
+                      "pick": {
+                        "side": "own",
+                        "color": [
+                          "red",
+                          "purple"
+                        ]
+                      },
+                      "count": 2,
+                      "to": "self",
+                      "share": "spread"
+                    },
+                    {
+                      "type": "if",
+                      "cond": {
+                        "count": "lastGrandwalkerCores",
+                        "atLeast": 2
+                      },
+                      "then": {
+                        "type": "destroyBrave",
+                        "allHosts": true,
+                        "allBraves": true,
+                        "hostKinds": [
+                          "spirit",
+                          "grandwalker"
+                        ]
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  }
+]
