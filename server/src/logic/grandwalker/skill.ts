@@ -21,6 +21,8 @@ import { refreshLevelAsOverrides } from "../state/continuous"
 import { requestActivationConfirm, requestCardChoice, requestChoice } from "../targeting"
 
 type ActivatedSkill = Extract<CardData["effects"][number], { kind: "activated" }>
+type StepSkill = Extract<CardData["effects"][number], { kind: "step" }>
+type UsableSkill = ActivatedSkill | StepSkill
 type FieldEventDomain = Extract<CardData["effects"][number], { kind: "fieldEvent" }>
 
 // 【神域】の action から自身（創界神ネクサス）のコアをボイドに置く支払いだけを外し、本体（then）を取り出す（FP18-1）
@@ -161,39 +163,43 @@ function usableGrandwalkerSkillEntries(
     canResolve: (state: GameState, owner: PlayerId, self: CardInstance | null, action: EffectAction, srcColors: Color[] | undefined, srcType: CardType | undefined) => boolean,
     treatedCount: number | null,
     filterLevels?: number[],
-): { source: CardInstance; effect: ActivatedSkill }[] {
+): { source: CardInstance; effect: UsableSkill }[] {
     if (grandwalkerSkillBlockedFor(state, pid)) return [] // FW1-9（BS48-072）：【神技】は発揮できない
     const afterGw: CardInstance = coresDelta === 0 ? gw : { ...gw, cores: Math.max(0, gw.cores - coresDelta) }
     const lv = currentLevel(afterGw).level
     const gwCard = getCard(gw.cardId)
     if (effectStoppedFor(state, pid, gwCard, afterGw) || afterGw.effectsDisabledContinuous) return []
     const gwColors = instColors(gw)
-    const out: { source: CardInstance; effect: ActivatedSkill }[] = []
+    const out: { source: CardInstance; effect: UsableSkill }[] = []
     for (const { source, effect: e } of grandwalkerAbilities(state.players[pid], gw, "skill")) {
-        if (e.kind !== "activated") continue
+        if (e.kind !== "activated" && e.kind !== "step") continue
         if (!effectActiveAtLevel(e.levels, lv)) continue
         if (filterLevels !== undefined && e.levels !== null && !e.levels.some((l) => filterLevels.includes(l))) continue
         const srcCard = source.instanceId === gw.instanceId ? gwCard : getCard(source.cardId)
         if (source.instanceId !== gw.instanceId && (effectStoppedFor(state, pid, srcCard, source) || source.effectsDisabledContinuous)) continue
         const condSource = source.instanceId === gw.instanceId ? afterGw : source
-        if (activatedConditionsDenial(state, pid, condSource, afterGw, e.condition) !== null) continue
-        if (e.oncePerTurn) {
-            const used =
-                e.onceScope === "name"
-                    ? state.players[pid].onceByNameUsed?.[srcCard.name + e.id.slice(e.id.lastIndexOf("-e"))]
-                    : source.activatedUsedTurn?.[e.id]
-            if (used === state.turn) continue
+        if (e.kind === "activated") {
+            if (activatedConditionsDenial(state, pid, condSource, afterGw, e.condition) !== null) continue
+            if (e.oncePerTurn) {
+                const used =
+                    e.onceScope === "name"
+                        ? state.players[pid].onceByNameUsed?.[srcCard.name + e.id.slice(e.id.lastIndexOf("-e"))]
+                        : source.activatedUsedTurn?.[e.id]
+                if (used === state.turn) continue
+            }
+            if (e.maxPerTurn !== undefined) {
+                const used =
+                    e.onceScope === "name"
+                        ? state.players[pid].onceByNameUsedCount?.[srcCard.name + e.id.slice(e.id.lastIndexOf("-e"))]
+                        : undefined
+                if (used !== undefined && used.turn === state.turn && used.count >= e.maxPerTurn) continue
+            }
+            if (e.oncePerBattle && isOncePerBattleUsed(state, source, e.id)) continue
+            if (e.oncePerGameByKeyword !== undefined && state.players[pid].usedOncePerGameKeywords?.includes(e.oncePerGameByKeyword)) continue
+            if (e.oncePerGameByName === true && state.players[pid].usedOncePerGameNames?.includes(gwCard.name)) continue
+        } else if (e.oncePerTurn && isOnceUsed(state, pid, source, e, "triggeredUsedTurn")) {
+            continue
         }
-        if (e.maxPerTurn !== undefined) {
-            const used =
-                e.onceScope === "name"
-                    ? state.players[pid].onceByNameUsedCount?.[srcCard.name + e.id.slice(e.id.lastIndexOf("-e"))]
-                    : undefined
-            if (used !== undefined && used.turn === state.turn && used.count >= e.maxPerTurn) continue
-        }
-        if (e.oncePerBattle && isOncePerBattleUsed(state, source, e.id)) continue
-        if (e.oncePerGameByKeyword !== undefined && state.players[pid].usedOncePerGameKeywords?.includes(e.oncePerGameByKeyword)) continue
-        if (e.oncePerGameByName === true && state.players[pid].usedOncePerGameNames?.includes(gwCard.name)) continue
         const pruned = pruneSkillActionForTreatedCount(e.action, treatedCount)
         if (pruned === null) continue
         if (!canResolve(state, pid, afterGw, skillBodyWithoutCoreCost(pruned), gwColors, "nexus")) continue
@@ -210,7 +216,7 @@ export function usableGrandwalkerSkills(
     canResolve: (state: GameState, owner: PlayerId, self: CardInstance | null, action: EffectAction, srcColors: Color[] | undefined, srcType: CardType | undefined) => boolean,
     treatedCount: number | null,
     filterLevels?: number[],
-): ActivatedSkill[] {
+): UsableSkill[] {
     return usableGrandwalkerSkillEntries(state, pid, gw, coresDelta, canResolve, treatedCount, filterLevels).map((x) => x.effect)
 }
 
@@ -344,14 +350,14 @@ const useGrandwalkerSkillHandler: ActionHandler<"useGrandwalkerSkill"> = (ctx, a
         state.effectFizzled = true
         return
     }
-    const labelOf = (entry: { source: CardInstance; effect: ActivatedSkill }): string => {
+    const labelOf = (entry: { source: CardInstance; effect: UsableSkill }): string => {
         const e = entry.effect
         const printed = action.treatedCount ?? printedSkillCount(e.action)
         const lvText = e.levels === null ? "" : `Lv${e.levels.join("・")}`
         const from = entry.source.instanceId === gw.instanceId ? "" : `${getCard(entry.source.cardId).name}の`
         return `${from}${lvText}【神技${printed !== null ? `：${printed}` : ""}】`
     }
-    let chosen: { source: CardInstance; effect: ActivatedSkill } | undefined
+    let chosen: { source: CardInstance; effect: UsableSkill } | undefined
     if (skills.length === 1) {
         if (action.optional === true && action.confirmed !== true && state.interactiveTargets) {
             requestActivationConfirm(
@@ -394,6 +400,12 @@ const useGrandwalkerSkillHandler: ActionHandler<"useGrandwalkerSkill"> = (ctx, a
         return
     }
     log(state, `${state.players[owner].name}は${getCard(gw.cardId).name}の${labelOf(chosen)}をコア${action.treatedCount !== null ? `${action.treatedCount}個` : ""}をボイドに置いたものとして発揮した。`)
+    if (chosen.effect.kind === "step") {
+        // ステップ開始時型の【神技】（BS48-X10・Q22980）：ステップ途中から発揮したときは本体だけを解決する
+        if (chosen.effect.oncePerTurn) markOnceUsed(state, owner, chosen.source, chosen.effect, "triggeredUsedTurn")
+        resolveAction(state, owner, gw, skillBodyWithoutCoreCost(pruned), undefined, instColors(gw), "nexus", undefined, undefined, chosen.source.cardId, undefined, undefined, chosen.source.instanceId)
+        return
+    }
     executeActivatedEffect(state, owner, chosen.source, gw, { ...chosen.effect, action: pruned }, { grandwalkerCoresTreatedAsPaid: true })
 }
 

@@ -69,7 +69,8 @@ export type TimedContent =
     | { type: "bpAs"; levels: number[]; amount: number } // Lv◯BP を amount として扱う（ブレイヴの合体時BP+ は含めて置き換わり、BP+ は上に乗る。RULES_BATSPI_WIKI §5.1）
     | { type: "bpSet"; amount: number; priorAuras?: Runtime<{ instanceId: string; effectId: string }[]>; priorBraveIds?: Runtime<string[]> } // Lvを指定せず BP を amount にする（解決時点で働いていたBP+・常時オーラ・合体ブレイヴBP+は乗らず、後から乗る分は加算される。RULES_BATSPI_WIKI §5.1）
     | { type: "countAs"; count: number; sourceTypes?: CardType[] } // 記録を出した側の効果で数えるとき count 体分として数える。sourceTypes＝数える側の発生源の種別の限定
-    | { type: "immune"; against?: ImmuneSource[]; whileAttacking?: true } // 相手のカードの効果を受けない（範囲効果も含む）。against 指定時はその種類の効果だけ。whileAttacking＝その個体が今のアタッカーの間だけ有効
+    | { type: "immune"; against?: ImmuneSource[]; whileAttacking?: true; from?: "opponent" | "any" } // 相手のカードの効果を受けない（範囲効果も含む）。against 指定時はその種類の効果だけ。whileAttacking＝その個体が今のアタッカーの間だけ有効。from:"any"＝自分・相手のどちらの効果も受けない（FW1-17・BS48-X10）
+    | { type: "attackOwnSide" } // FW1-17（BS48-X10）：アタックステップ開始時の効果解決後、疲労状態でも持ち主自身にアタックし、バトル終了時に生存していれば持ち主のデッキの下に戻る（期間 step）
     | { type: "untargetableByOpponentMagic" } // 相手のマジックの効果では指定されない（constraint 同名の期間つき版。範囲効果は届く。26RBS01-119）
     | { type: "lifeCap"; max: number } // このスピリットがこのターンに記録を出した側のライフを減らせるのは合計maxまで（アタック・効果の両方。lifeDealtThisTurn で判定。2026-10-11 ユーザー確認：26RBS03-079）
     | { type: "noLifeDamage"; includeEffects?: true; forOpponent?: true } // このスピリットのアタックでは、記録を出した側（forOpponent 時は相手側）のライフが減らない。includeEffects＝そのスピリットの**効果**によるライフ減少（lifeCrush 等）も減らない（BS19-106「アタック/効果によって」）

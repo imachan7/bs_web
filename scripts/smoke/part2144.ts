@@ -1221,7 +1221,6 @@ CARD_DB.set(VIOLE, {
     cardId: VIOLE,
     name: "ヴィオレ魔ゐ -魔族side-",
     effects: [],
-    oracle: undefined,
 } as never)
 // 星竜・コスト2（煌臨対象のコスト下限確認用）
 const SEIRYU_LOW = "TEST-SD51-SEIRYU-LOW"

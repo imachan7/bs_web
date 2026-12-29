@@ -25,6 +25,7 @@ import { handLifeGuardThenPayHandler, lifeGuardPlaceSelfOnFieldHandler } from ".
 import { resolveCoreStepReplaceHandler } from "../coreStepControl"
 import { kourinOriginRedirectSummonInternalHandler } from "../kagemusha"
 import { millInterruptHandlers } from "../millInterrupt"
+import { attackOwnSideTriggerHandler } from "../attackOwnSide"
 import battleFlow from "./battleFlow"
 import summonResume from "./summonResume"
 import consecutiveAttack from "./consecutiveAttack"
@@ -242,6 +243,7 @@ const ACTION_HANDLERS: ActionRegistry = {
     resumeDeclaredBurstInternal: resumeDeclaredBurstInternalHandler,
     openedExtraToHandPick: openedExtraToHandPickHandler,
     openedDirectCombineSummonStep: openedDirectCombineSummonStepHandler,
+    attackOwnSideTrigger: attackOwnSideTriggerHandler,
     ...millInterruptHandlers,
     ...mirrorSteps,
 }

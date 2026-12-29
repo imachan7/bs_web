@@ -116,6 +116,22 @@ export function oracleArrivalItems(state: GameState, pid: PlayerId, arrived: Car
     return out
 }
 
+// FW1-16（BS48-X10）：マジックを使用したときの《神託》。カード種別が magic のものだけを数える（【アクセル】や再発揮は入らない。Q22976）
+export function oracleMagicUseItems(state: GameState, pid: PlayerId, cardId: string): FieldEventExtraItem[] {
+    if (getCard(cardId).type !== "magic") return []
+    const out: FieldEventExtraItem[] = []
+    for (const gw of state.players[pid].field.grandwalkers) {
+        if (!canReceive(state, pid, gw, "magicUse")) continue
+        const hit = oracleOf(gw).targets.some((pick) => {
+            const types = pick.cardType === undefined ? [] : [pick.cardType].flat()
+            return types.includes("magic") && matchesPick(cardId, pick, undefined, undefined, state, pid)
+        })
+        if (!hit) continue
+        out.push(itemOf(state, pid, gw, { type: "oracleArrival", kind: "magicUse", fromInstanceIds: [] }))
+    }
+    return out
+}
+
 // ネクサスを配置したとき：配置した創界神ネクサス自身の「3枚」と、〔ネクサス〕を条件に持つほかの創界神ネクサスの分
 export function oracleDeployItems(state: GameState, pid: PlayerId, placed: CardInstance, placedTogether: string[]): FieldEventExtraItem[] {
     const { grandwalkers } = state.players[pid].field

@@ -6,6 +6,7 @@ import type { CollectedTrigger } from "../blockDeclared"
 import { findInstanceAnywhere, opponentOf, resolveInOrder, setWaitingEvent } from "../GameState"
 import { runActionFrame } from "../choice"
 import { fireFieldEventTriggers } from "../fieldEventTriggers"
+import { oracleMagicUseItems } from "../grandwalker/oracle"
 import { magicUsedHandItems } from "../handFreeSummon"
 import { soulCoreTrashedHandItems } from "../summonOnOpponentAction"
 import { revertOncePerTurn } from "../triggers"
@@ -51,6 +52,7 @@ export function decideMagicUsedTriggers(
     paidWithSoulCore?: boolean,
     fromHand?: boolean,
     magicUseId?: string,
+    isUse = false,
 ): MagicUsedDecision {
     const collect = (
         pid: PlayerId,
@@ -65,14 +67,24 @@ export function decideMagicUsedTriggers(
                 : [],
         )
     }
+    const oracleItems: Held[] = isUse
+        ? oracleMagicUseItems(state, owner, card.cardId).map((i) => ({
+              key: i.key,
+              label: i.label,
+              frame: { kind: "action" as const, selfInstanceId: i.selfInstanceId, actorPid: i.actorPid, action: i.action, notice: true as const },
+          }))
+        : []
     return {
-        own: collect(owner, "ownMagicUsed", {
-            paidCost,
-            paidWithSoulCore,
-            claimOnceAtResolve: true,
-            magicCardId: card.cardId,
-            ...(fromHand !== undefined ? { fromHand } : {}),
-        }),
+        own: [
+            ...collect(owner, "ownMagicUsed", {
+                paidCost,
+                paidWithSoulCore,
+                claimOnceAtResolve: true,
+                magicCardId: card.cardId,
+                ...(fromHand !== undefined ? { fromHand } : {}),
+            }),
+            ...oracleItems,
+        ],
         // コストは軽減前の素のコスト。magicCardId は magicHasEndAttackStep（効果の中身で絞る軸。BS25-011）が読む
         opponent: collect(opponentOf(owner), "opponentMagicUsed", { magicCardId: card.cardId, magicCost: card.cost, magicTiming: timing }),
     }

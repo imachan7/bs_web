@@ -97,10 +97,12 @@ export function consumeNextAttackTimedEffects(state: GameState, pid: PlayerId, i
 // 「すべて」の記録の照合は、期間つきの写しを含まない状態で行う（期間つきで青にした個体は、別の「青のスピリットすべて」の記録の照合では青に数えない）。
 // そう読むべきか割れるカードが出たら、ユーザーと相談して決める（2026-09-25 時点で該当カードなし）
 // against省略時は従来どおり全面免疫のboolean。against指定時は種別限定の側だけに積む（対象選択可否は崩さない）
-function grantImmune(state: GameState, inst: CardInstance, c: { against?: NonNullable<CardInstance["immuneAgainstThisTurn"]>; whileAttacking?: true }): void {
+function grantImmune(state: GameState, inst: CardInstance, c: { against?: NonNullable<CardInstance["immuneAgainstThisTurn"]>; whileAttacking?: true; from?: "opponent" | "any" }): void {
     if (c.whileAttacking === true && state.battle?.attackerInstanceId !== inst.instanceId) return
-    if (c.against === undefined) inst.immuneToOpponentThisTurn = true
-    else inst.immuneAgainstThisTurn = [...(inst.immuneAgainstThisTurn ?? []), ...c.against]
+    if (c.against === undefined) {
+        inst.immuneToOpponentThisTurn = true
+        if (c.from === "any") inst.immuneToAllThisTurn = true
+    } else inst.immuneAgainstThisTurn = [...(inst.immuneAgainstThisTurn ?? []), ...c.against]
 }
 
 function applyTimedCopies(state: GameState): void {
@@ -115,6 +117,7 @@ function applyTimedCopies(state: GameState): void {
             delete inst.timedBpSet
             delete inst.colorless
             inst.immuneToOpponentThisTurn = false
+            delete inst.immuneToAllThisTurn
             delete inst.immuneAgainstThisTurn
             delete inst.untargetableByOpponentMagicTimed
             delete inst.countAsThisTurn

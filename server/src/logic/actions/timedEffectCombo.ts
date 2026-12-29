@@ -65,7 +65,7 @@ export function timedEffectComboError(action: {
     if ((action.duration === "nextRefresh") !== (nextRefreshImmune || action.content.every((c) => nextOnly(c) || (c.type === "playerRule" && (c.rule?.type === "skipMainStep" || c.rule?.type === "skipSteps"))))) {
         return bad(`duration:"${action.duration}"＋content:${types.join("・")}`)
     }
-    if (action.duration === "step" && !every("symbolLoss", "symbolAdd", "playerRule")) return bad(`duration:"step"＋content:${types.join("・")}`)
+    if (action.duration === "step" && !every("symbolLoss", "symbolAdd", "playerRule", "attackOwnSide")) return bad(`duration:"step"＋content:${types.join("・")}`)
     if (has("funsaiMillBonusPerSymbol") && action.duration !== "turn") return bad(`duration:"${action.duration}"＋content:funsaiMillBonusPerSymbol（期間はターン固定）`)
     if (has("funsaiMillBonusPerSymbol") && has("braveBpBonusZero", "braveCostAs", "destroyedCoresTo", "lifeDamageCoresTo", "trashCoreReturnCap", "trashCoreReturnMinus", "lifeLossDeckExcludeGuard", "triggerSwap", "symbolAddFromOwn", "compareBy", "swapBattleBp", "invertBattleWinner", "restedNexusEffectsDisabled", "coresProtected", "battleLock", "playerRule", "countAs")) return bad(`content:funsaiMillBonusPerSymbol と並べられない content:${types.join("・")}`)
     if (action.target === "lastTargets") {
@@ -76,7 +76,8 @@ export function timedEffectComboError(action: {
         if (action.content.some((x) => x.type === "color" && x.color === undefined)) return bad(`target:"lastTargets"＋色なし content:color`)
     }
     const ownOne = action.content.some((c) =>
-        ["canBlockWhileRested", "grantTrigger", "untargetableByOpponentMagic", "immune", "funsaiMillBonusPerSymbol"].includes(c.type) ||
+        ["canBlockWhileRested", "grantTrigger", "untargetableByOpponentMagic", "funsaiMillBonusPerSymbol"].includes(c.type) ||
+        (c.type === "immune" && action.side !== "opponent") ||
         (c.type === "colorless" && action.side === "own") ||
         (c.type === "noBpCompareDestroy" && action.target !== "self") ||
         (c.type === "blockCost" && action.side === "own"))
