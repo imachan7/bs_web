@@ -1,5 +1,6 @@
 // 継続効果を個体へ書き戻す再計算（refreshLevelAsOverrides）と、期間つき効果の記録
 import { matchingGrandwalkers, nexusInstances } from "../../../../shared/rules/grandwalker"
+import { battleSides } from "../../../../shared/rules/battleSides"
 import { ownColorSymbolsMet, rensaIgnoresCondition } from "../../../../shared/rules/rensa"
 import { selfHasSoulCore, soulCoreInZone } from "../../../../shared/rules/soulCore"
 import { noteCoverage, noteGrantSource } from "../../../../shared/coverage"
@@ -422,7 +423,7 @@ function symbolFixConditionMet(
         for (const s of player.field.spirits) if (cardNameContains(s, nameContains)) n += 1
         return n >= count
     } else if ("ownSpiritNameAttacking" in cond) {
-        if (state.turnPlayer !== pid || !state.battle?.attackerInstanceId) return false
+        if (!state.battle?.attackerInstanceId || battleSides(state).attackerPid !== pid) return false
         const attacker = player.field.spirits.find((s) => s.instanceId === state.battle!.attackerInstanceId)
         return attacker !== undefined && cardNameIs(attacker, cond.ownSpiritNameAttacking)
     }

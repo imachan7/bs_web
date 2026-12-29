@@ -1,5 +1,6 @@
 // 受け取った状態をDOMへ反映する描画処理
 import { nexusInstances } from "../../shared/rules/grandwalker"
+import { battleSides } from "../../shared/rules/battleSides"
 import { isWaiting } from "../../shared/rules/waiting"
 import { nextStep } from "../../shared/rules/stepOrder"
 import { renderPhaseBar } from "./ui/phaseBar"
@@ -888,7 +889,7 @@ export function render(view: GameView, ui: UiState): void {
     const spectating = view.spectating === true
     const myTurn = view.turnPlayer === you
     const myMainFree = myTurn && view.phase === "main" && !view.battle
-    const isDefender = !!view.battle && !myTurn
+    const isDefender = !!view.battle && battleSides(view).defenderPid === you
     // フラッシュ中で自分が優先権を持つか
     const hasPriority = view.priorityPlayer === you && !spectating
     const inFlash = !!view.battle && view.isFlashTiming && hasPriority

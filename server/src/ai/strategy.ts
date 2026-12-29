@@ -7,6 +7,7 @@ import { canBlock } from "../../../shared/block"
 import {
     instKind,
     activeConstraints,
+    battleSides,
     battlers,
     bravesOf,
     countSymbols,
@@ -449,7 +450,8 @@ export function scoreTacticalMove(
         if (!view.battle) return 15
         const target = battlers(mine).find((b) => b.instanceId === action.instanceId)
         if (!target) return 15
-        const iAttack = view.turnPlayer === me
+        const { attackerPid, defenderPid } = battleSides(view)
+        const iAttack = attackerPid === me
         const myBattleId = iAttack ? view.battle.attackerInstanceId : view.battle.blockerInstanceId
         if (target.instanceId !== myBattleId) return 15
 
@@ -457,15 +459,15 @@ export function scoreTacticalMove(
         const afterLv = currentLevel({ ...target, cores: target.cores + action.count }).level
         if (afterLv <= beforeLv) return 15
 
-        const opp = otherPlayer(me)
+        const oppPid = iAttack ? (view.battle.blockerPid ?? defenderPid) : attackerPid
         const oppBattleId = iAttack ? view.battle.blockerInstanceId : view.battle.attackerInstanceId
-        const oppBattler = oppBattleId ? battlers(view.players[opp]).find((b) => b.instanceId === oppBattleId) : undefined
+        const oppBattler = oppBattleId ? battlers(view.players[oppPid]).find((b) => b.instanceId === oppBattleId) : undefined
         if (oppBattler) {
             const role = iAttack ? "attacker" : "blocker"
             const oppRole = iAttack ? "blocker" : "attacker"
             const bpBefore = combatBp(view, me, target, role)
             const bpAfter = combatBp(view, me, target, role, afterLv)
-            const oppBp = combatBp(view, opp, oppBattler, oppRole)
+            const oppBp = combatBp(view, oppPid, oppBattler, oppRole)
             if ((bpBefore < oppBp && bpAfter >= oppBp) || (bpBefore === oppBp && bpAfter > oppBp)) {
                 return 122
             }

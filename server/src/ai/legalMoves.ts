@@ -7,6 +7,7 @@
 //
 // ここは「合法かどうか」だけを見る。どれを選ぶかは evaluate.ts が決める。
 import { allBraveHosts } from "../../../shared/rules/sagaBrave"
+import { battleSides } from "../../../shared/rules/battleSides"
 import { nexusInstances } from "../../../shared/rules/grandwalker"
 import { combatants, findCombatant } from "../../../shared/rules/tenshin"
 import { isImajinBrave } from "../../../shared/rules/imajin"
@@ -987,7 +988,7 @@ function flashMoves(state: GameState, pid: PlayerId): AiMove[] {
 // fieldCoreToTrash 分はフィールドのコアでしか払えないので、その分以上を場から取る（#1715）。
 // 余裕のある個体（ネクサス・維持コアを割らないスピリット）から先に取り、ブロッカー自身は最後
 function blockPaySources(state: GameState, pid: PlayerId, blockerId: string): PaySource[] | undefined {
-    const attackerPid = opponentOf(pid)
+    const { attackerPid } = battleSides(state)
     const attacker = state.battle ? findCombatant(state.players[attackerPid], state.battle.attackerInstanceId) : undefined
     const payNeed = blockPayCost(state, attackerPid, attacker)
     const fieldNeed = blockFieldCoreTollCount(state, attacker)

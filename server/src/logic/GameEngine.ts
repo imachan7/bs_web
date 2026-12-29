@@ -1,6 +1,7 @@
 // 召喚/アタック等のアクション実行とイベント発火の統括
 import { reviveConfirmSource } from "./revivePrompt"
 import { nexusInstances } from "../../../shared/rules/grandwalker"
+import { battleSides } from "../../../shared/rules/battleSides"
 import { findCombatant } from "../../../shared/rules/tenshin"
 import { restedByKind } from "../../../shared/rules/braveKind"
 import { allBraveHosts, isGrandwalkerHost } from "../../../shared/rules/sagaBrave"
@@ -309,7 +310,7 @@ function endBattleIfAttackerLeftField(state: GameState): void {
     if (battle.blockerInstanceId) return
     if (battle.flashOneClosed !== true) return
     // 「場にいるか」は両者のフィールドで判定する（盤面を手で組んだテストはアタッカーを相手側に置くことがある）
-    const attackerPid = state.turnPlayer
+    const { attackerPid } = battleSides(state)
     const attackerAlive =
         findCombatant(state.players.p1, battle.attackerInstanceId) ??
         findCombatant(state.players.p2, battle.attackerInstanceId)
@@ -1529,11 +1530,12 @@ export function doBlock(state: GameState, pid: PlayerId, instanceId: string, pay
     const error = validateBlock(state, pid, instanceId, paySources, paySoulCoreFromReserve)
     if (error) return error
     if (!state.battle) return "バトルが発生していません"
-    const payNeed = blockPayCost(state, opponentOf(pid), findCombatant(state.players[opponentOf(pid)], state.battle.attackerInstanceId))
+    const { attackerPid } = battleSides(state)
+    const payNeed = blockPayCost(state, attackerPid, findCombatant(state.players[attackerPid], state.battle.attackerInstanceId))
     // blockCost fieldCoreToTrash（BS25-015）：ブロックの追加コストとしてフィールドのコアをトラッシュに置く。
     // validateBlock で paySources がその分を賄っていることを確認済み。コア0になった個体の消滅は payCost が担う。
     // 効果でブロックを強制された宣言（forcedBlockerInstanceId）では払わせない（reserveCoreToTrash と同じ）
-    const fieldToll = state.battle.forcedBlockerInstanceId === instanceId ? 0 : blockFieldCoreTollCount(state, findCombatant(state.players[opponentOf(pid)], state.battle.attackerInstanceId))
+    const fieldToll = state.battle.forcedBlockerInstanceId === instanceId ? 0 : blockFieldCoreTollCount(state, findCombatant(state.players[attackerPid], state.battle.attackerInstanceId))
     // blockPayCost と fieldCoreToTrash が同時にあるときも支払いは1回（paySources を二重に引かない。#1715）
     if (payNeed + fieldToll > 0) {
         payCost(state, pid, payNeed + fieldToll, paySources, 0, paySoulCoreFromReserve)
@@ -1542,9 +1544,9 @@ export function doBlock(state: GameState, pid: PlayerId, instanceId: string, pay
     }
 
     // 制約 blockExhaustSpirit：ブロックするスピリット以外の回復状態のスピリット1体を疲労させる（validateBlock 確認済み）。対話時は候補が2体以上ならブロックする側が選び、非対話は先頭
-    const exhaustAttacker = findCombatant(state.players[opponentOf(pid)], state.battle.attackerInstanceId)
-    if (blockExhaustSpiritRequired(state, opponentOf(pid), exhaustAttacker)) {
-        const candidates = blockExhaustSpiritCandidates(state, pid, instanceId, opponentOf(pid), exhaustAttacker)
+    const exhaustAttacker = findCombatant(state.players[attackerPid], state.battle.attackerInstanceId)
+    if (blockExhaustSpiritRequired(state, attackerPid, exhaustAttacker)) {
+        const candidates = blockExhaustSpiritCandidates(state, pid, instanceId, attackerPid, exhaustAttacker)
         if (state.interactiveTargets && candidates.length > 1) {
             state.pendingChoice = {
                 pid,
@@ -1571,7 +1573,8 @@ export function doBlock(state: GameState, pid: PlayerId, instanceId: string, pay
 // 払い終えたらブロック宣言の続きへ。対話時は候補が2体以上ならブロックする側が選び、選択からは次の番号で戻ってくる（#700）
 export function payBlockDestroyTolls(state: GameState, pid: PlayerId, blockerInstanceId: string, from: number): string | null {
     if (!state.battle) return "バトルが発生していません"
-    const tolls = blockDestroyTolls(state, findCombatant(state.players[opponentOf(pid)], state.battle.attackerInstanceId))
+    const { attackerPid } = battleSides(state)
+    const tolls = blockDestroyTolls(state, findCombatant(state.players[attackerPid], state.battle.attackerInstanceId))
     for (let i = from; i < tolls.length; i++) {
         const rec = tolls[i]!
         const candidates = blockDestroyCandidates(state, pid, blockerInstanceId, rec)
@@ -1598,9 +1601,10 @@ export function payBlockDestroyTolls(state: GameState, pid: PlayerId, blockerIns
 
 // 破壊はアタッカー側の効果（相手によって破壊された扱い。Q4429 で破壊時効果も発揮する）。帰属は rec（その破壊を求めた記録）の発生源
 export function destroyBlockToll(state: GameState, pid: PlayerId, sp: CardInstance, rec: BlockDestroyToll): void {
+    const { attackerPid } = battleSides(state)
     log(state, `${state.players[pid].name}はブロックのため${getCard(sp.cardId).name}を破壊した。`)
     destroySpirit(state, pid, sp.instanceId, "destroy", {
-        sourcePid: opponentOf(pid),
+        sourcePid: attackerPid,
         ...(rec.sourceType !== undefined ? { sourceType: rec.sourceType } : {}),
         ...(rec.sourceColors !== undefined ? { sourceColors: rec.sourceColors } : {}),
         ...(rec.sourceInstanceId !== undefined ? { sourceInstanceId: rec.sourceInstanceId } : {}),
@@ -1632,8 +1636,9 @@ export function continueBlockDeclaration(state: GameState, pid: PlayerId, instan
             delete state.battle.pendingBlockerIds
             return finishBlockDeclaration(state, pid, declared[0]!)
         }
-        const renjinAttacker = findCombatant(state.players[opponentOf(pid)], state.battle.attackerInstanceId)
-        if (renjinAttacker) noteHeldKeyword(state, opponentOf(pid), renjinAttacker, "renjin")
+        const { attackerPid } = battleSides(state)
+        const renjinAttacker = findCombatant(state.players[attackerPid], state.battle.attackerInstanceId)
+        if (renjinAttacker) noteHeldKeyword(state, attackerPid, renjinAttacker, "renjin")
         const first = findCombatant(state.players[pid], declared[0]!)
         log(state, `${state.players[pid].name}の${first ? getCard(first.cardId).name : "スピリット"}がブロック宣言。`)
         state.pendingChoice = {
@@ -1650,7 +1655,7 @@ export function continueBlockDeclaration(state: GameState, pid: PlayerId, instan
         return null
     }
     // 複数体ブロック（blockRequiresCount）：必要数がそろうまでは宣言を貯めるだけで、誘発もフラッシュの再オープンもしない
-    const attackerPidForCount = opponentOf(pid)
+    const { attackerPid: attackerPidForCount } = battleSides(state)
     const attackerForCount = findCombatant(state.players[attackerPidForCount], state.battle.attackerInstanceId)
     const required = blockRequiredCount(state, attackerPidForCount, attackerForCount, findCombatant(state.players[pid], instanceId))
     if (required > 1) {
@@ -1714,8 +1719,9 @@ export function finishBlockDeclaration(
     pickedHandIndices?: number[],
 ): string | null {
     if (!state.battle) return "バトルが発生していません"
+    const { attackerPid } = battleSides(state)
     const forced = state.battle.forcedBlockerInstanceId === instanceId
-    const blockerPid = forced ? opponentOf(pid) : pid
+    const blockerPid = forced ? attackerPid : pid
     const blocker = findCombatant(state.players[blockerPid], instanceId)
     const coBlocker = coBlockerInstanceId !== undefined ? findCombatant(state.players[pid], coBlockerInstanceId) : undefined
     const declaredBlockers = [blocker, coBlocker].filter((b): b is CardInstance => b !== undefined)
@@ -1726,7 +1732,7 @@ export function finishBlockDeclaration(
         let planned = 0
         let soulUsed = false
         for (const declared of declaredBlockers) {
-            const costAttacker = findCombatant(state.players[opponentOf(pid)], state.battle.attackerInstanceId)
+            const costAttacker = findCombatant(state.players[attackerPid], state.battle.attackerInstanceId)
             for (const c of costAttacker ? timedContentsOn(state, costAttacker) : []) {
                 if (c.type !== "blockCost" || c.cost !== "lifeCoreToReserve") continue
                 if (c.ultimateOnly && instKind(declared) !== "ultimate") continue
@@ -1778,7 +1784,7 @@ export function finishBlockDeclaration(
     // ブロックの追加コストは宣言したブロッカーごとに払う（【連刃】では2体ぶん）
     let lifeSoulAnswerIdx = 0
     for (const declared of declaredBlockers) {
-        const costAttacker = findCombatant(state.players[opponentOf(pid)], state.battle.attackerInstanceId)
+        const costAttacker = findCombatant(state.players[attackerPid], state.battle.attackerInstanceId)
         const selfToll = forced ? { count: 0, voidCount: 0, blocked: false } : blockSelfCoreTollCheck(state, pid, declared)
         if (selfToll.count > 0) {
             payCost(state, pid, selfToll.count, [{ instanceId: declared.instanceId, count: selfToll.count }], 0)
@@ -1796,7 +1802,7 @@ export function finishBlockDeclaration(
             p.reserve -= rest
             p.trashCores += rest
         }
-        const reserveTolls = forced ? { trash: 0, void: 0 } : blockReserveTollCounts(state, opponentOf(pid), costAttacker)
+        const reserveTolls = forced ? { trash: 0, void: 0 } : blockReserveTollCounts(state, attackerPid, costAttacker)
         if (reserveTolls.void > 0) {
             state.players[pid].reserve -= reserveTolls.void
             log(state, `${state.players[pid].name}はブロックのためリザーブのコア${reserveTolls.void}個をボイドに置いた。`)
@@ -1833,7 +1839,7 @@ export function finishBlockDeclaration(
         }
     }
     if (!forced) applyBlockDiscardTolls(state, pid, declaredBlockers, pickedDiscards)
-    const declaredAttacker = findCombatant(state.players[opponentOf(pid)], state.battle.attackerInstanceId)
+    const declaredAttacker = findCombatant(state.players[attackerPid], state.battle.attackerInstanceId)
     const exhaustedBlockers: CardInstance[] = []
     if (declaredAttacker) {
         // 【連刃】では2体とも同時に疲労する（どちらもバトルするので【強襲】の差し替えも両方）

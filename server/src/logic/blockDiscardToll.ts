@@ -1,16 +1,17 @@
 // ブロックの追加コスト（blockCost の discardHand・discardMagic）の選択待ちと破棄の解決（#1719）
-import { findCombatant, isMagicCard, timedContentsOn } from "../../../shared/rules"
+import { battleSides, findCombatant, isMagicCard, timedContentsOn } from "../../../shared/rules"
 import type { CardInstance, GameState, PlayerId } from "../type"
-import { getCard, log, opponentOf, suspend } from "./GameState"
+import { getCard, log, suspend } from "./GameState"
 import { notifyCardsPutToTrashByEffect } from "./zones/putToTrash"
 
 type BlockDiscardKind = "discardHand" | "discardMagic"
 
 function collectBlockDiscardTolls(state: GameState, pid: PlayerId, declaredBlockers: CardInstance[]): BlockDiscardKind[] {
     if (!state.battle) return []
+    const { attackerPid } = battleSides(state)
     const out: BlockDiscardKind[] = []
     for (const _declared of declaredBlockers) {
-        const costAttacker = findCombatant(state.players[opponentOf(pid)], state.battle.attackerInstanceId)
+        const costAttacker = findCombatant(state.players[attackerPid], state.battle.attackerInstanceId)
         for (const c of costAttacker ? timedContentsOn(state, costAttacker) : []) {
             if (c.type !== "blockCost") continue
             if (c.cost !== "discardHand" && c.cost !== "discardMagic") continue

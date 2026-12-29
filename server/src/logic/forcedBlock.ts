@@ -1,17 +1,16 @@
 // 強制ブロック（exhaustAndForceBlock）の宣言処理。
 // ブロック前のフラッシュが閉じた時点で、記録された個体を防御側のブロック宣言の代わりに成立させる（2026-10-23 ユーザー裁定）
-import { findCombatant, instKind, battlers } from "../../../shared/rules"
+import { battleSides, findCombatant, instKind, battlers } from "../../../shared/rules"
 import type { GameState } from "../type"
 import { blockRequiredCount, canBlock } from "../../../shared/block"
 import { finishBlockDeclaration } from "./GameEngine"
-import { findBattler, getCard, log, opponentOf } from "./GameState"
+import { findBattler, getCard, log } from "./GameState"
 
 export function resolveForcedBlock(state: GameState): void {
     const battle = state.battle
     const id = battle?.forcedBlockerInstanceId
     if (!battle || id === undefined) return
-    const attackerPid = state.turnPlayer
-    const defenderPid = opponentOf(attackerPid)
+    const { attackerPid, defenderPid } = battleSides(state)
     const attacker = findCombatant(state.players[attackerPid], battle.attackerInstanceId)
     const forced = findBattler(state.players[attackerPid], id)
     const giveUp = (why: string): void => {

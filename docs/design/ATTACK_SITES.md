@@ -76,68 +76,77 @@
 - `shared/rules/constraints.ts:1476`（`combatants(board.players.p1).some(...) ? "p1" : "p2"`）
 - `server/src/logic/GameEngine.ts:313-315`（両プレイヤー探索。ただし `:312` の `attackerPid = state.turnPlayer` は下表に記載）
 
-| ファイル:行 | 関数 | 何をしているか | X10 で正しい答え | 根拠 |
-| :-- | :-- | :-- | :-- | :-- |
-| `server/src/logic/GameEngine.ts:312, 321` | `endBattleIfAttackerLeftField` | `state.turnPlayer` を `attackerPid` として【光芒】解決に渡す | 個体の持ち主 | 読み |
-| `server/src/logic/GameEngine.ts:1532` | `doBlock` | `opponentOf(pid)` の場からアタッカーを引いてブロックコストを求める | 個体の持ち主 | 読み |
-| `server/src/logic/GameEngine.ts:1536` | `doBlock` | `opponentOf(pid)` の場からアタッカーを引いて `blockFieldCoreTollCount` を求める | 個体の持ち主 | 読み |
-| `server/src/logic/GameEngine.ts:1545-1547` | `doBlock` | `opponentOf(pid)` の場からアタッカーを引いて `blockExhaustSpirit` を判定する | 個体の持ち主 | 読み |
-| `server/src/logic/GameEngine.ts:1574` | `payBlockDestroyTolls` | `opponentOf(pid)` の場からアタッカーを引いて破壊コストを集める | 個体の持ち主 | 読み |
-| `server/src/logic/GameEngine.ts:1603` | `destroyBlockToll` | ブロックコスト破壊の `sourcePid` を `opponentOf(pid)` にする | 個体の持ち主 | Q22982 |
-| `server/src/logic/GameEngine.ts:1635-1636` | `continueBlockDeclaration` | `opponentOf(pid)` の場からアタッカーを引いて【連刃】を記録する | 個体の持ち主 | 読み |
-| `server/src/logic/GameEngine.ts:1653-1655, 1683` | `continueBlockDeclaration` | `attackerPidForCount = opponentOf(pid)` からアタッカーと選択者を決める | 個体の持ち主（選択者は要確認） | 読み |
-| `server/src/logic/GameEngine.ts:1718` | `finishBlockDeclaration` | `forced` 時に `blockerPid = opponentOf(pid)` とする | アタックされるプレイヤー | 読み |
-| `server/src/logic/GameEngine.ts:1729` | `finishBlockDeclaration` | `opponentOf(pid)` の場からアタッカーを引いてライフ支払い確認をする | 個体の持ち主 | 読み |
-| `server/src/logic/GameEngine.ts:1781, 1799` | `finishBlockDeclaration` | `opponentOf(pid)` の場からアタッカーを引いてリザーブ払い等のコストを求める | 個体の持ち主 | 読み |
-| `server/src/logic/GameEngine.ts:1836` | `finishBlockDeclaration` | `opponentOf(pid)` の場からアタッカーを引いてブロッカーを疲労させる | 個体の持ち主 | 読み |
-| `server/src/logic/GameState.ts:844-847` | `collectMidBattleDeferred` | `attackerPid = state.turnPlayer`、省略時 `blockerPid = opponentOf(attackerPid)` とする | 個体の持ち主／アタックされるプレイヤー | 読み |
-| `server/src/logic/RuleValidator.ts:1551, 1592, 1594, 1599, 1601, 1621` | `validateBlock` | `opponentOf(pid)` をアタッカー側として各種ブロックコストを判定する | 個体の持ち主 | 読み |
-| `server/src/logic/RuleValidator.ts:1640-1644` | `validateBlock` | `attackerPid = opponentOf(pid)` の場からアタッカーを引いて `canBlock` 等を判定する | 個体の持ち主 | 読み |
-| `server/src/logic/RuleValidator.ts:1784-1785` | `hasLegalBlocker` | `opponentOf(pid)` をアタッカー側としてブロックコストの有無を判定する | 個体の持ち主 | 読み |
-| `server/src/logic/RuleValidator.ts:1816-1826` | `blockDuty` | `state.turnPlayer` の場からアタッカーを引き【激突】・`mustBlock` を判定する | 個体の持ち主 | 読み |
-| `server/src/logic/RuleValidator.ts:1837` | `renjinActive` | `state.turnPlayer` の場から【連刃】発生源を引く | 個体の持ち主 | 読み |
-| `server/src/logic/RuleValidator.ts:1848-1869` | `renjinObligation` | `opponentOf(pid)` の場からアタッカーを引いて【連刃】義務を判定する | 個体の持ち主 | 読み |
-| `server/src/logic/RuleValidator.ts:1922-1924` | `blockerDesignateOffer` | `attackerPid = state.turnPlayer`、`defenderPid = opponentOf(attackerPid)` とする | 個体の持ち主／アタックされるプレイヤー | 読み |
-| `server/src/logic/RuleValidator.ts:1959` | `validateTakeLife` | `pid !== opponentOf(state.turnPlayer)` を「防御側ではない」として弾く | アタックされるプレイヤー | Q22979 |
-| `server/src/logic/battleOutcomeTriggers.ts:140-141` | `collectBattleOpponentLeftTriggers` | `attackerPid = state.turnPlayer` の場から発生源を引く | 個体の持ち主 | 読み |
-| `server/src/logic/battleOutcomeTriggers.ts:214-215, 228` | `collectNormalBattleOpponentLeftTriggers` | `attackerPid = state.turnPlayer`、`defenderPid = opponentOf(attackerPid)` とする | 個体の持ち主／アタックされるプレイヤー | Q22982 |
-| `server/src/logic/battleResolve.ts:75-80` | `resolveLifeDamage` | `attackerPid = state.turnPlayer`、`defenderPid = opponentOf(attackerPid)` とする | 個体の持ち主／アタックされるプレイヤー | Q22983 |
-| `server/src/logic/battleResolve.ts:143, 212, 259, 322, 337, 415, 427, 433, 436, 442` | `settleAttackLifeDamage` / `applyNormalLifeDamage` / `finishNormalLifeDamage` / `applyAttackLifeDamageGuardInternalHandler` / `afterLifeDamage` / `settleLifeDamageReplace` / `runLifeDamageStep` | いずれも `defenderPid = opponentOf(attackerPid)` で防御側を決める | アタックされるプレイヤー（`attackerPid` と別軸で保持） | Q22983 |
-| `server/src/logic/battleResolve.ts:264` | `finishNormalLifeDamage` | `recordLifeLoss` の原因プレイヤーに `attackerPid`（＝`turnPlayer`）を渡す | 個体の持ち主（自傷なら「相手によって」不発） | Q22983 |
-| `server/src/logic/battleResolve.ts:548-549, 558, 567-572, 596-599` | `resolveDirectedBlock` | `state.turnPlayer` をアタッカー側、`opponentOf(state.turnPlayer)` を防御側とする | 個体の持ち主／アタックされるプレイヤー | 読み |
-| `server/src/logic/battleResolve.ts:636-638` | `battlersOf` | `attackerPid = state.turnPlayer`、省略時 `blockerPid = opponentOf(attackerPid)` とする | 個体の持ち主／アタックされるプレイヤー | Q22982 |
-| `server/src/logic/battleResolve.ts:654` | `resolveBattle` | `defenderPid = opponentOf(state.turnPlayer)` を防御側とする | アタックされるプレイヤー | 読み |
-| `server/src/logic/battleResolve.ts:756` | `compareBattle` | `defenderPid = opponentOf(state.turnPlayer)` を防御側とする | アタックされるプレイヤー | 読み |
-| `server/src/logic/battleResolve.ts:1023, 1026-1027` | `runBattleStep` | `defenderPid = opponentOf(attackerPid)`、`sameSide = blockerPid === attackerPid` とする | アタックされるプレイヤー（X10 では `sameSide === true` になる） | Q22982 |
-| `server/src/logic/battleResolve.ts:1362-1364` | `endBattleNow` | `attackerPid = state.turnPlayer`、`defenderPid = opponentOf(attackerPid)` とする | 個体の持ち主／アタックされるプレイヤー | 読み |
-| `server/src/logic/blockDeclared.ts:110-111` | `collectBlockTriggers` | `attackerPid = state.turnPlayer` の場からアタッカーを引く | 個体の持ち主 | 読み |
-| `server/src/logic/blockDeclared.ts:177` | `resolveBlockDeclared` | `TriggerRecollect.attackerPid` に `state.turnPlayer` を入れる | 個体の持ち主 | 読み |
-| `server/src/logic/blockDeclared.ts:223` | `exhaustDeclaredBlocker` | `attackerPid = opponentOf(defenderPid)` とする | 個体の持ち主 | 読み |
-| `server/src/logic/blockDiscardToll.ts:13` | `collectBlockDiscardTolls` | `opponentOf(pid)` の場からアタッカーを引く | 個体の持ち主 | 読み |
-| `server/src/logic/blockHeavyExhaustToll.ts:14` | `payBlockHeavyExhaustTolls` | `opponentOf(pid)` の場からアタッカーを引く | 個体の持ち主 | 読み |
-| `server/src/logic/blockSpiritCoreMoveToll.ts:13-14` | `payBlockSpiritCoreMoveTolls` | `attackerPid = opponentOf(pid)` の場からアタッカーを引く | 個体の持ち主 | 読み |
-| `server/src/logic/blockSpiritCoreToll.ts:13-14, 40-41` | `payBlockSpiritCoreTolls` / `payBlockSpiritCoreToll` | `attackerPid = opponentOf(pid)` の場からアタッカー・発生源を引く | 個体の持ち主 | 読み |
-| `server/src/logic/choice.ts:529, 533, 537, 544` | `resolvePendingChoice`（`blockExhaustPick`） | `opponentOf(blockerPid)` の場からアタッカーを引いて支払い記録を取る | 個体の持ち主 | 読み |
-| `server/src/logic/forcedBlock.ts:13-16` | `resolveForcedBlock` | `attackerPid = state.turnPlayer`、`defenderPid = opponentOf(attackerPid)` とする | 個体の持ち主／アタックされるプレイヤー | 読み |
-| `server/src/logic/ifCond.ts:111-112` | `ifCondMet`（`blockedAttacker`） | `findSpiritAny` 失敗時のフォールバックで `state.turnPlayer` の場を見る | 個体の持ち主 | 読み |
-| `server/src/logic/keywords/tosshin.ts:157-160, 197-199` | `collectTosshinTriggers` / `tryTosshinChainBlock` | `attackerPid = state.turnPlayer`、`defenderPid = opponentOf(attackerPid)` とする | 個体の持ち主／アタックされるプレイヤー | 読み |
-| `server/src/logic/state/continuous.ts:425-426` | `symbolFixConditionMet`（`ownSpiritNameAttacking`） | `state.turnPlayer !== pid` で弾き、`player.field.spirits` からアタッカーを探す | 個体の持ち主 | 読み |
-| `shared/block.ts:798-799` | `mustBlockDuty` | `attackerPid = defenderPid === "p1" ? "p2" : "p1"` の場からアタッカーを引く | 個体の持ち主 | 読み |
-| `shared/rules/constraints.ts:1682, 1693` | `noBurstActivationByEvent` / `noBurstActivationByColor` | `board.turnPlayer === opp` のときだけ `board.players[opp]` からアタッカーを探す | 個体の持ち主 | 読み |
-| `shared/rules/flashOrder.ts:13-26` | `flashFirstPlayer` | `board.turnPlayer` の反対側をフラッシュ開始プレイヤーにする | アタックされるプレイヤー（`ownFlashFirst` 無効時） | Q22979 |
-| `server/src/ai/blockPlan.ts:16-18` | `blockPick` | `view.turnPlayer === me` で防御側を除外し、`other(me)` からアタッカーを引く | アタックされるプレイヤー／個体の持ち主 | 読み |
-| `server/src/ai/choiceEval.ts:157` | `choiceEval` | `view.players[opp]` からアタッカーを引く | 個体の持ち主 | 読み |
-| `server/src/ai/damageCalc.ts:1036` | `damageCalc` | `theirs`（相手）からアタッカーを引く | 個体の持ち主 | 読み |
-| `server/src/ai/evaluate.ts:127-129, 248` | `bonusFlipsBattle` / `evaluateMove` | `view.turnPlayer === me` で攻撃側を判定し、`opp` からアタッカーを引く | 個体の持ち主 | 読み |
-| `server/src/ai/legalMoves.ts:990-991` | `blockPaySources` | `attackerPid = opponentOf(pid)` の場からアタッカーを引く | 個体の持ち主 | 読み |
-| `server/src/ai/smartFilter.ts:864, 927, 936-937, 981, 998, 1021, 1050, 1205-1206` | `smartFilter` | `theirs` / `view.turnPlayer` で攻撃側を決める | 個体の持ち主 | 読み |
-| `server/src/ai/strategy.ts:453, 461` | `strategy` | `iAttack` に応じて攻撃側・防御側を分ける | 個体の持ち主 | 読み |
-| `public/src/ui/aiPacing.ts:100` | `aiPacing` | `next.turnPlayer === opp` で相手のアタックを判定する | 個体の持ち主 | 読み |
-| `public/src/ui/fieldCard.ts:617` | `renderFieldCard` | `view.players[view.turnPlayer]` からアタッカーを引く | 個体の持ち主 | 読み |
-| `public/src/ui/infoPanels.ts:56-57, 65` | `blockObligationReason` | `attackerPid = view.turnPlayer`、`defenderPid === attackerPid` なら `null` とする | 個体の持ち主／アタックされるプレイヤー | Q22979 |
-| `public/src/ui/infoPanels.ts:375-376, 383, 392, 450` | `updateBattleBanner` | `attackerPid = view.turnPlayer`、`isDefender = view.you !== attackerPid` とする | 個体の持ち主／アタックされるプレイヤー | Q22979 |
-| `public/src/ui/play.ts:66, 1154-1156` | `play.ts` | `opponentOf(view.you)` の場からアタッカーを引く | 個体の持ち主 | 読み |
-| `public/src/ui/vfx/battle.ts:25-27, 46, 183-185` | `playAttackVfx` / `playBlockVfx` | `attackerPid = view.turnPlayer`、`defenderPid` をその反対側とする | 個体の持ち主／アタックされるプレイヤー | 読み |
+| ファイル:行 | 関数 | 何をしているか | X10 で正しい答え | 根拠 | 段1 |
+| :-- | :-- | :-- | :-- | :-- | :-- |
+| `server/src/logic/GameEngine.ts:312, 321` | `endBattleIfAttackerLeftField` | `state.turnPlayer` を `attackerPid` として【光芒】解決に渡す | 個体の持ち主 | 読み | 済 |
+| `server/src/logic/GameEngine.ts:1532` | `doBlock` | `opponentOf(pid)` の場からアタッカーを引いてブロックコストを求める | 個体の持ち主 | 読み | 済 |
+| `server/src/logic/GameEngine.ts:1536` | `doBlock` | `opponentOf(pid)` の場からアタッカーを引いて `blockFieldCoreTollCount` を求める | 個体の持ち主 | 読み | 済 |
+| `server/src/logic/GameEngine.ts:1545-1547` | `doBlock` | `opponentOf(pid)` の場からアタッカーを引いて `blockExhaustSpirit` を判定する | 個体の持ち主 | 読み | 済 |
+| `server/src/logic/GameEngine.ts:1574` | `payBlockDestroyTolls` | `opponentOf(pid)` の場からアタッカーを引いて破壊コストを集める | 個体の持ち主 | 読み | 済 |
+| `server/src/logic/GameEngine.ts:1603` | `destroyBlockToll` | ブロックコスト破壊の `sourcePid` を `opponentOf(pid)` にする | 個体の持ち主 | Q22982 | 済 |
+| `server/src/logic/GameEngine.ts:1635-1636` | `continueBlockDeclaration` | `opponentOf(pid)` の場からアタッカーを引いて【連刃】を記録する | 個体の持ち主 | 読み | 済 |
+| `server/src/logic/GameEngine.ts:1653-1655, 1683` | `continueBlockDeclaration` | `attackerPidForCount = opponentOf(pid)` からアタッカーと選択者を決める | 個体の持ち主（選択者は要確認） | 読み | 済 |
+| `server/src/logic/GameEngine.ts:1718` | `finishBlockDeclaration` | `forced` 時に `blockerPid = opponentOf(pid)` とする | 個体の持ち主（強制ブロックはアタッカー側） | 読み | 済 |
+| `server/src/logic/GameEngine.ts:1729` | `finishBlockDeclaration` | `opponentOf(pid)` の場からアタッカーを引いてライフ支払い確認をする | 個体の持ち主 | 読み | 済 |
+| `server/src/logic/GameEngine.ts:1781, 1799` | `finishBlockDeclaration` | `opponentOf(pid)` の場からアタッカーを引いてリザーブ払い等のコストを求める | 個体の持ち主 | 読み | 済 |
+| `server/src/logic/GameEngine.ts:1836` | `finishBlockDeclaration` | `opponentOf(pid)` の場からアタッカーを引いてブロッカーを疲労させる | 個体の持ち主 | 読み | 済 |
+| `server/src/logic/GameState.ts:844-847` | `collectMidBattleDeferred` | `attackerPid = state.turnPlayer`、省略時 `blockerPid = opponentOf(attackerPid)` とする | 個体の持ち主／アタックされるプレイヤー | 読み | 済 |
+| `server/src/logic/RuleValidator.ts:1531, 1558` | `validateBlock` | `opponentOf(state.turnPlayer)` で防御側判定・`lifeCostQuery` に `opponentOf(pid)` を渡す | アタックされるプレイヤー／個体の持ち主 | Q22979 | 済 |
+| `server/src/logic/RuleValidator.ts:1551, 1592, 1594, 1599, 1601, 1621` | `validateBlock` | `opponentOf(pid)` をアタッカー側として各種ブロックコストを判定する | 個体の持ち主 | 読み | 済 |
+| `server/src/logic/RuleValidator.ts:1640-1644` | `validateBlock` | `attackerPid = opponentOf(pid)` の場からアタッカーを引いて `canBlock` 等を判定する | 個体の持ち主 | 読み | 済 |
+| `server/src/logic/RuleValidator.ts:1784-1785` | `hasLegalBlocker` | `opponentOf(pid)` をアタッカー側としてブロックコストの有無を判定する | 個体の持ち主 | 読み | 済 |
+| `server/src/logic/RuleValidator.ts:1816-1826` | `blockDuty` | `state.turnPlayer` の場からアタッカーを引き【激突】・`mustBlock` を判定する | 個体の持ち主 | 読み | 済 |
+| `server/src/logic/RuleValidator.ts:1837` | `renjinActive` | `state.turnPlayer` の場から【連刃】発生源を引く | 個体の持ち主 | 読み | 済 |
+| `server/src/logic/RuleValidator.ts:1848-1869` | `renjinObligation` | `opponentOf(pid)` の場からアタッカーを引いて【連刃】義務を判定する | 個体の持ち主 | 読み | 済 |
+| `server/src/logic/RuleValidator.ts:1876` | `designatedBlockers` | `designatedBlockerIds` に `opponentOf(pid)` を渡す | 個体の持ち主 | 読み | 済 |
+| `server/src/logic/RuleValidator.ts:1922-1924` | `blockerDesignateOffer` | `attackerPid = state.turnPlayer`、`defenderPid = opponentOf(attackerPid)` とする | 個体の持ち主／アタックされるプレイヤー | 読み | 済 |
+| `server/src/logic/RuleValidator.ts:1959` | `validateTakeLife` | `pid !== opponentOf(state.turnPlayer)` を「防御側ではない」として弾く | アタックされるプレイヤー | Q22979 | 済 |
+| `server/src/logic/battleOutcomeTriggers.ts:140-141` | `collectBattleOpponentLeftTriggers` | `attackerPid = state.turnPlayer` の場から発生源を引く | 個体の持ち主 | 読み | 済 |
+| `server/src/logic/battleOutcomeTriggers.ts:214-215, 228` | `collectNormalBattleOpponentLeftTriggers` | `attackerPid = state.turnPlayer`、`defenderPid = opponentOf(attackerPid)` とする | 個体の持ち主／アタックされるプレイヤー | Q22982 | 済 |
+| `server/src/logic/battleResolve.ts:75-80` | `resolveLifeDamage` | `attackerPid = state.turnPlayer`、`defenderPid = opponentOf(attackerPid)` とする | 個体の持ち主／アタックされるプレイヤー | Q22983 | 済 |
+| `server/src/logic/battleResolve.ts:143, 212, 259, 322, 337, 415, 427, 433, 436, 442` | `settleAttackLifeDamage` / `applyNormalLifeDamage` / `finishNormalLifeDamage` / `applyAttackLifeDamageGuardInternalHandler` / `afterLifeDamage` / `settleLifeDamageReplace` / `runLifeDamageStep` | いずれも `defenderPid = opponentOf(attackerPid)` で防御側を決める | アタックされるプレイヤー（`attackerPid` と別軸で保持） | Q22983 | 済 |
+| `server/src/logic/battleResolve.ts:264` | `finishNormalLifeDamage` | `recordLifeLoss` の原因プレイヤーに `attackerPid`（＝`turnPlayer`）を渡す | 個体の持ち主（自傷なら「相手によって」不発） | Q22983 | 済 |
+| `server/src/logic/battleResolve.ts:342, 452, 460, 464` | `afterLifeDamage` / `runLifeDamageStep` | 自傷アタックでも `ownLifeDamaged`・`onLifeDealt`・`lifeDamagers` 等を「相手によって」扱いで発火・記録する | `lossCause.pid !== loserPid`／`loserPid !== attackerPid` で区別 | Q22983 | 済 |
+| `server/src/logic/battleResolve.ts:548-549, 558, 567-572, 596-599` | `resolveDirectedBlock` | `state.turnPlayer` をアタッカー側、`opponentOf(state.turnPlayer)` を防御側とする | 個体の持ち主／アタックされるプレイヤー | 読み | 済 |
+| `server/src/logic/battleResolve.ts:636-638` | `battlersOf` | `attackerPid = state.turnPlayer`、省略時 `blockerPid = opponentOf(attackerPid)` とする | 個体の持ち主／アタックされるプレイヤー | Q22982 | 済 |
+| `server/src/logic/battleResolve.ts:654` | `resolveBattle` | `defenderPid = opponentOf(state.turnPlayer)` を防御側とする | アタックされるプレイヤー | 読み | 済 |
+| `server/src/logic/battleResolve.ts:756` | `compareBattle` | `defenderPid = opponentOf(state.turnPlayer)` を防御側とする | アタックされるプレイヤー | 読み | 済 |
+| `server/src/logic/battleResolve.ts:1023, 1026-1027` | `runBattleStep` | `defenderPid = opponentOf(attackerPid)`、`sameSide = blockerPid === attackerPid` とする | アタックされるプレイヤー（X10 では `sameSide === true` になる） | Q22982 | 済 |
+| `server/src/logic/battleResolve.ts:1362-1364` | `endBattleNow` | `attackerPid = state.turnPlayer`、`defenderPid = opponentOf(attackerPid)` とする | 個体の持ち主／アタックされるプレイヤー | 読み | 済 |
+| `server/src/logic/blockDeclared.ts:110-111` | `collectBlockTriggers` | `attackerPid = state.turnPlayer` の場からアタッカーを引く | 個体の持ち主 | 読み | 済 |
+| `server/src/logic/blockDeclared.ts:177` | `resolveBlockDeclared` | `TriggerRecollect.attackerPid` に `state.turnPlayer` を入れる | 個体の持ち主 | 読み | 済 |
+| `server/src/logic/blockDeclared.ts:223` | `exhaustDeclaredBlocker` | `attackerPid = opponentOf(defenderPid)` とする | 個体の持ち主 | 読み | 済 |
+| `server/src/logic/blockDiscardToll.ts:13` | `collectBlockDiscardTolls` | `opponentOf(pid)` の場からアタッカーを引く | 個体の持ち主 | 読み | 済 |
+| `server/src/logic/blockHeavyExhaustToll.ts:14` | `payBlockHeavyExhaustTolls` | `opponentOf(pid)` の場からアタッカーを引く | 個体の持ち主 | 読み | 済 |
+| `server/src/logic/blockSpiritCoreMoveToll.ts:13-14` | `payBlockSpiritCoreMoveTolls` | `attackerPid = opponentOf(pid)` の場からアタッカーを引く | 個体の持ち主 | 読み | 済 |
+| `server/src/logic/blockSpiritCoreToll.ts:13-14, 40-41` | `payBlockSpiritCoreTolls` / `payBlockSpiritCoreToll` | `attackerPid = opponentOf(pid)` の場からアタッカー・発生源を引く | 個体の持ち主 | 読み | 済 |
+| `server/src/logic/choice.ts:529, 533, 537, 544` | `resolvePendingChoice`（`blockExhaustPick`） | `opponentOf(blockerPid)` の場からアタッカーを引いて支払い記録を取る | 個体の持ち主 | 読み | 済 |
+| `server/src/logic/fieldEventTriggers.ts:907` | `fireFieldEventTriggers` | `byOpponentOnly` が `eventInfo?.byBattle` だけで真になり自陣相打ちでも発火する | `byOpponentEffect`（`sourcePid !== ownerPid`）で判定 | Q22982 | 済 |
+| `server/src/logic/forcedBlock.ts:13-16` | `resolveForcedBlock` | `attackerPid = state.turnPlayer`、`defenderPid = opponentOf(attackerPid)` とする | 個体の持ち主／アタックされるプレイヤー | 読み | 済 |
+| `server/src/logic/ifCond.ts:111-112` | `ifCondMet`（`blockedAttacker`） | `findSpiritAny` 失敗時のフォールバックで `state.turnPlayer` の場を見る | 個体の持ち主 | 読み | 済 |
+| `server/src/logic/keywords/tosshin.ts:157-160, 197-199` | `collectTosshinTriggers` / `tryTosshinChainBlock` | `attackerPid = state.turnPlayer`、`defenderPid = opponentOf(attackerPid)` とする | 個体の持ち主／アタックされるプレイヤー | 読み | 済 |
+| `server/src/logic/lifeDamageReplace.ts:58, 133` | `reductionOf` / `startLifeDamageReplace` | `opponentOf(attackerPid)` で防御側ライフを参照する | アタックされるプレイヤー | Q22983 | 済 |
+| `server/src/logic/removal.ts:1018, 1020, 1643, 1646` | `fireOwnSpiritDestroyed` / `destroyTargetsBatch` | トラッシュ回収の `byOpponent` が `byBattle` だけで真になり自陣相打ちでも発火する | `byOpponentEffect`（`sourcePid !== ownerPid`）で判定 | Q22982 | 済 |
+| `server/src/logic/state/continuous.ts:425-426` | `symbolFixConditionMet`（`ownSpiritNameAttacking`） | `state.turnPlayer !== pid` で弾き、`player.field.spirits` からアタッカーを探す | 個体の持ち主 | 読み | 済 |
+| `shared/block.ts:798-799` | `mustBlockDuty` | `attackerPid = defenderPid === "p1" ? "p2" : "p1"` の場からアタッカーを引く | 個体の持ち主 | 読み | 済 |
+| `shared/rules/constraints.ts:1682, 1693` | `noBurstActivationByEvent` / `noBurstActivationByColor` | `board.turnPlayer === opp` のときだけ `board.players[opp]` からアタッカーを探す | 個体の持ち主 | 読み | 済 |
+| `shared/rules/flashOrder.ts:13-26` | `flashFirstPlayer` | `board.turnPlayer` の反対側をフラッシュ開始プレイヤーにする | アタックされるプレイヤー（`ownFlashFirst` 無効時） | Q22979 | 済 |
+| `server/src/ai/blockPlan.ts:16-18` | `blockPick` | `view.turnPlayer === me` で防御側を除外し、`other(me)` からアタッカーを引く | アタックされるプレイヤー／個体の持ち主 | 読み | 済 |
+| `server/src/ai/choiceEval.ts:157` | `choiceEval` | `view.players[opp]` からアタッカーを引く | 個体の持ち主 | 読み | 済 |
+| `server/src/ai/damageCalc.ts:1036` | `damageCalc` | `theirs`（相手）からアタッカーを引く | 個体の持ち主 | 読み | 済 |
+| `server/src/ai/evaluate.ts:127-129, 248` | `bonusFlipsBattle` / `evaluateMove` | `view.turnPlayer === me` で攻撃側を判定し、`opp` からアタッカーを引く | 個体の持ち主 | 読み | 済 |
+| `server/src/ai/legalMoves.ts:990-991` | `blockPaySources` | `attackerPid = opponentOf(pid)` の場からアタッカーを引く | 個体の持ち主 | 読み | 済 |
+| `server/src/ai/smartFilter.ts:864, 927, 936-937, 981, 998, 1021, 1050, 1205-1206` | `smartFilter` | `theirs` / `view.turnPlayer` で攻撃側を決める | 個体の持ち主 | 読み | 済 |
+| `server/src/ai/strategy.ts:453, 461` | `strategy` | `iAttack` に応じて攻撃側・防御側を分ける | 個体の持ち主 | 読み | 済 |
+| `public/src/renderer.ts:891` | `render` | `isDefender = !!view.battle && !myTurn` で防御側を判定する | アタックされるプレイヤー | Q22979 | 済 |
+| `public/src/ui/aiPacing.ts:100` | `aiPacing` | `next.turnPlayer === opp` で相手のアタックを判定する | 個体の持ち主 | 読み | 済 |
+| `public/src/ui/fieldCard.ts:612, 617, 1364` | `renderFieldCard` | `isDefender = !!view.battle && !myTurn`、`view.players[view.turnPlayer]` からアタッカーを引く | アタックされるプレイヤー／個体の持ち主 | Q22979 | 済 |
+| `public/src/ui/infoPanels.ts:49-50` | `activeDesignatedBlockerIds` | `defenderPid === view.turnPlayer` で弾き `view.turnPlayer` をアタッカー側として渡す | アタックされるプレイヤー／個体の持ち主 | 読み | 済 |
+| `public/src/ui/infoPanels.ts:56-57, 65` | `blockObligationReason` | `attackerPid = view.turnPlayer`、`defenderPid === attackerPid` なら `null` とする | 個体の持ち主／アタックされるプレイヤー | Q22979 | 済 |
+| `public/src/ui/infoPanels.ts:375-376, 383, 392, 450` | `updateBattleBanner` | `attackerPid = view.turnPlayer`、`isDefender = view.you !== attackerPid` とする | 個体の持ち主／アタックされるプレイヤー | Q22979 | 済 |
+| `public/src/ui/play.ts:66, 1145, 1154-1156` | `play.ts` | `isDefender = !!view.battle && !myTurn`、`opponentOf(view.you)` の場からアタッカーを引く | アタックされるプレイヤー／個体の持ち主 | Q22979 | 済 |
+| `public/src/ui/vfx/battle.ts:25-27, 46, 51, 183-185` | `playAttackDeclaration` / `playBlockClash` | `attackerPid = view.turnPlayer`、`defenderPid` をその反対側とする | 個体の持ち主／アタックされるプレイヤー | 読み | 済 |
+| `public/src/ui/vfx/sync.ts:836` | `syncVfx` | `attackerPid = view.turnPlayer` でアタッカーを引く | 個体の持ち主 | 読み | 済 |
 | `public/src/ui/vfx/sync.ts:836-838` | `syncVfx` | `attackerPid = view.turnPlayer` の場からアタッカーを引く | 個体の持ち主 | 読み |
 
 **表A 件数**：X10 で見直しが必要（上表）＝ **60行**（まとめ行を1行として数えた数。`server/src/logic` 43行・`shared` 3行・`server/src/ai` 7行・`public/src` 7行）／既に持ち主探索済みで直さなくてよい＝ **6件**。
