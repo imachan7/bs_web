@@ -1,10 +1,9 @@
 // 覚醒・起動能力・指定アタック・維持コア・フラッシュのロック・代替召喚（shared/rules.ts から分割。判定の規約は shared/rules.ts 冒頭）
-import { containsTenshinAction } from "./tenshin"
 import { grandwalkerAbilities, grandwalkerSkillBlockedFor, grandwalkerSkillCost, grandwalkerSkillPayableCores, nexusInstances, nexusKindRules, printedSkillCount, printedSkillDiscount } from "./grandwalker"
 import { handIgnoresBan } from "./handImmunity"
 import { isWaiting } from "./waiting"
 import { battlers } from "./level"
-import { combatants } from "./tenshin"
+import { combatants, containsTenshinAction } from "./tenshin"
 import { activatedConditionsDenial } from "./activatedCondition"
 import { canSwapWithFieldSpirit, swapWithHandCheck } from "./handSwap"
 import { matchesPick } from "./cardPick"
