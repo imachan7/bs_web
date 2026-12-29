@@ -398,6 +398,7 @@ export type EffectAction =
      | { cond: IfCond; condTiming?: "before" | "after"; afterPay?: never; alsoOpponentEffects?: never }
      | { afterPay: EffectAction; alsoOpponentEffects: true; cond?: never; condTiming?: never }
    )) // F10・F51-11・W49-14：cond を満たす（省略時は常に）ときこの効果由来の相手バーストを抑止（condTiming 省略/"before"=解決前、"after"=解決後）。afterPay＋alsoOpponentEffects:true は解決後に任意で afterPay を支払ったとき、この効果で誘発する相手の効果と相手バーストの両方を抑止（BS49-091・094）
+ | { type: "denyBurstEffect"; side: "own" | "opponent" | "both"; action: EffectAction } // CB12-018（Q14058）：この効果で誘発した指定陣営（own/opponent/both）のバーストは、発動はできるがバースト効果を発揮できない（カードはトラッシュへ行き発動後誘発は起きる）
  | { type: "consecutiveAttack" } // バトル終了後、このスピリットで疲労状態でも続けてもう1回アタックする（BS38-CP01【ダブルドライブ】。Q20592〜Q20598）。バトル中は再開スタック末尾へ内部アクションを積み、clearBattle・アタックステップ終了判定の直後に実行する
  | { type: "forceAttack"; filter?: TargetFilter } // 自分のスピリット1体をただちにアタックさせる（F3435-19・BSC35-A018・Q23694）。アタック宣言は GameEngine.doAttack をそのまま通す
  | { type: "change"; then: EffectAction; swap: { filter: ResolvedTargetFilter; state: "refreshed" }; afterSwap?: { replacedFilter: ResolvedTargetFilter; action: EffectAction } } // 【チェンジ】：then を派生効果まで解決し終えた後、このカードを破棄するか、swap.filter に合う自分のスピリットと swap.state 状態で入れ替える（SD42。Q1137〜Q1144）。afterSwap＝入れ替え前の姿が replacedFilter に合うとき入れ替え後に新個体を self として解決（FCB06-2）
