@@ -1,5 +1,6 @@
 // smoke パート2245（CB10・CB12 p3：CB10-X01・CB12-025）
 import assert from "node:assert/strict"
+import { assert as countPass } from "./helpers"
 import { createGame, createInstance, getCard, handleAction, refreshLevelAsOverrides, resolveAction, runTurnStart } from "./helpers"
 import { CARD_DB } from "../../server/src/logic/GameState"
 import { attachBrave } from "../../server/src/logic/brave"
@@ -193,7 +194,7 @@ function finishUnblockedBattle(s: GameState, atkPid: PlayerId): void {
     assert(r3 === null, `ライフで受ける: ${r3}`)
 }
 
-console.log("  ✅ 前提: カードの機械確認")
+countPass(true, "前提: カードの機械確認")
 console.log("=== 1. CB10-X01 仮面ライダー龍騎サバイブ & F1012-26 ===")
 {
     // 1a: X01-1（BP15000以下破壊→赤シンボル+1）＆ X01-2（追加された赤シンボルも含めてバトル終了時ライフ-2）
@@ -323,7 +324,7 @@ console.log("=== 1. CB10-X01 仮面ライダー龍騎サバイブ & F1012-26 ===
     assert(s7.players.p2.life === 10, "1e-opp: 相手のターンでは発揮しない")
 }
 
-console.log("  ✅ 1. CB10-X01 仮面ライダー龍騎サバイブ & F1012-26")
+countPass(true, "1. CB10-X01 仮面ライダー龍騎サバイブ & F1012-26")
 console.log("=== 2. CB12-025 リュウタロス ［2］ & F1012-31 ===")
 {
     // 2a: スピリット状態で相手の効果では破壊されず、自分の効果とバトルでは破壊される
