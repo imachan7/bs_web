@@ -1,0 +1,929 @@
+[
+  {
+    "cardId": "CB09-003",
+    "name": "仮面ライダークウガ グローイングフォーム ［2］",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red"
+    ],
+    "family": [
+      "仮面"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットのアタック時』\n自分はデッキから1枚ドローする。\nLv2『お互いのアタックステップ』\n自分がカード名に「クウガ」を含むカードの【チェンジ】を使用するとき、このスピリットに赤のシンボル2つを追加する。",
+    "effects": [
+      {
+        "id": "CB09-003-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "draw",
+          "count": 1
+        }
+      },
+      {
+        "id": "CB09-003-e2",
+        "kind": "symbolWhenSummoning",
+        "levels": [
+          2
+        ],
+        "on": [
+          "change"
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "changePick": {
+          "nameIncludes": "クウガ"
+        },
+        "color": "red",
+        "count": 2
+      }
+    ]
+  },
+  {
+    "cardId": "CB09-051",
+    "name": "仮面ライダーフォーゼ ファイヤーステイツ",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 5,
+    "reduction": [
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "仮面",
+      "武装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "フラッシュ：\n【チェンジ：コスト3[白]】\n(この効果は手札から使用できる)\n相手のネクサス1つをデッキの下に戻す。\nこの効果発揮後、このカードを破棄するか、系統：「仮面」を持つ本来のコストが6以下の自分のスピリットと回復状態で入れ替える。\nバトル中ならバトルを続ける。\n【合体中】Lv2･Lv3『このスピリットのアタック/ブロック時』\nターンに1回、このスピリットは回復する。\nさらに、カード名に「モジュール」を含むブレイヴ2つ以上との合体中、相手のスピリット1体を手札に戻す。",
+    "effects": [
+      {
+        "id": "CB09-051-e1",
+        "kind": "handActivated",
+        "keyword": "change",
+        "timing": "flash",
+        "cost": {
+          "pay": 3,
+          "reduction": [
+            "white"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "change",
+          "then": {
+            "type": "return",
+            "to": "deckBottom",
+            "nexus": "only",
+            "count": 1
+          },
+          "swap": {
+            "filter": {
+              "family": "仮面",
+              "maxPrintedCost": 6
+            },
+            "state": "refreshed"
+          }
+        }
+      },
+      {
+        "id": "CB09-051-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "whileCombined": true,
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "if",
+              "oncePerTurn": "CB09-051-e2",
+              "then": {
+                "type": "refresh",
+                "target": "self"
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": {
+                  "selfBraveCount": {
+                    "nameContains": "モジュール"
+                  }
+                },
+                "atLeast": 2
+              },
+              "then": {
+                "type": "return",
+                "to": "hand",
+                "count": 1
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB09-051-e3",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "levels": [
+          2,
+          3
+        ],
+        "whileCombined": true,
+        "optional": false,
+        "eventTarget": "ignore",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "if",
+              "oncePerTurn": "CB09-051-e2",
+              "then": {
+                "type": "refresh",
+                "target": "self"
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": {
+                  "selfBraveCount": {
+                    "nameContains": "モジュール"
+                  }
+                },
+                "atLeast": 2
+              },
+              "then": {
+                "type": "return",
+                "to": "hand",
+                "count": 1
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB09-066",
+    "name": "ランチャーモジュール",
+    "type": "brave",
+    "colors": [
+      "white"
+    ],
+    "cost": 2,
+    "reduction": [
+      "white"
+    ],
+    "family": [
+      "心具"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      }
+    ],
+    "symbol": [],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "合体条件：仮面＆武装\n【合体中】\nこのスピリットは、カード名に「モジュール」を含むブレイヴ4つまでと合体できる。\n【合体中】『このスピリットのアタック/ブロック時』\nターンに1回、3コスト支払うことで、このスピリットは回復する。\nカード名：「レーダーモジュール」との合体中、この効果で支払うコストを1にする。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 2000
+      }
+    ],
+    "braveConditionText": "仮面＆武装",
+    "braveKind": "normal",
+    "braveCondition": {
+      "familyAll": [
+        "仮面",
+        "武装"
+      ]
+    },
+    "effects": [
+      {
+        "id": "CB09-066-e1",
+        "kind": "constraint",
+        "levels": null,
+        "whileCombined": true,
+        "constraint": {
+          "type": "combineLimit",
+          "limit": 4,
+          "braveNameContains": "モジュール"
+        }
+      },
+      {
+        "id": "CB09-066-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "whileCombined": true,
+        "optional": false,
+        "action": {
+          "type": "if",
+          "oncePerTurn": "CB09-066-e2",
+          "then": {
+            "type": "if",
+            "cond": {
+              "self": {
+                "braveName": "レーダーモジュール"
+              }
+            },
+            "then": {
+              "type": "pay",
+              "cost": {
+                "type": "removeCores",
+                "side": "own",
+                "from": [
+                  "field",
+                  "reserve"
+                ],
+                "to": "trash",
+                "target": "spread",
+                "count": 1
+              },
+              "then": {
+                "type": "refresh",
+                "target": "self"
+              }
+            },
+            "else": {
+              "type": "pay",
+              "cost": {
+                "type": "removeCores",
+                "side": "own",
+                "from": [
+                  "field",
+                  "reserve"
+                ],
+                "to": "trash",
+                "target": "spread",
+                "count": 3
+              },
+              "then": {
+                "type": "refresh",
+                "target": "self"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "CB09-066-e3",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "levels": null,
+        "whileCombined": true,
+        "optional": false,
+        "eventTarget": "ignore",
+        "action": {
+          "type": "if",
+          "oncePerTurn": "CB09-066-e2",
+          "then": {
+            "type": "if",
+            "cond": {
+              "self": {
+                "braveName": "レーダーモジュール"
+              }
+            },
+            "then": {
+              "type": "pay",
+              "cost": {
+                "type": "removeCores",
+                "side": "own",
+                "from": [
+                  "field",
+                  "reserve"
+                ],
+                "to": "trash",
+                "target": "spread",
+                "count": 1
+              },
+              "then": {
+                "type": "refresh",
+                "target": "self"
+              }
+            },
+            "else": {
+              "type": "pay",
+              "cost": {
+                "type": "removeCores",
+                "side": "own",
+                "from": [
+                  "field",
+                  "reserve"
+                ],
+                "to": "trash",
+                "target": "spread",
+                "count": 3
+              },
+              "then": {
+                "type": "refresh",
+                "target": "self"
+              }
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB09-067",
+    "name": "レーダーモジュール",
+    "type": "brave",
+    "colors": [
+      "white"
+    ],
+    "cost": 2,
+    "reduction": [
+      "white"
+    ],
+    "family": [
+      "心具"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      }
+    ],
+    "symbol": [],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "合体条件：仮面＆武装\n【合体中】\nこのスピリットは、カード名に「モジュール」を含むブレイヴ4つまでと合体できる。\n【合体中】\nターンに1回、相手の効果によって相手の手札が増えたとき、自分はデッキから1枚ドローできる。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 2000
+      }
+    ],
+    "braveConditionText": "仮面＆武装",
+    "braveKind": "normal",
+    "braveCondition": {
+      "familyAll": [
+        "仮面",
+        "武装"
+      ]
+    },
+    "effects": [
+      {
+        "id": "CB09-067-e1",
+        "kind": "constraint",
+        "levels": null,
+        "whileCombined": true,
+        "constraint": {
+          "type": "combineLimit",
+          "limit": 4,
+          "braveNameContains": "モジュール"
+        }
+      },
+      {
+        "id": "CB09-067-e2",
+        "kind": "fieldEvent",
+        "event": "opponentHandAdded",
+        "levels": null,
+        "whileCombined": true,
+        "sourceTypes": [
+          "spirit",
+          "brave",
+          "nexus",
+          "magic",
+          "ultimate"
+        ],
+        "oncePerTurn": true,
+        "optional": true,
+        "action": {
+          "type": "draw",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB09-068",
+    "name": "シールドモジュール",
+    "type": "brave",
+    "colors": [
+      "white"
+    ],
+    "cost": 3,
+    "reduction": [
+      "white",
+      "white"
+    ],
+    "family": [
+      "心具"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      }
+    ],
+    "symbol": [],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "合体条件：仮面＆武装\n【合体中】\nこのスピリットは、カード名に「モジュール」を含むブレイヴ4つまでと合体できる。\n【合体中】【重装甲：赤/紫】\nこのスピリットは、相手の赤/紫のスピリット/ブレイヴ/ネクサス/マジックの効果を受けない。\n【合体中】\nブレイヴ4つとの合体中、このスピリットは【重装甲：白】を得る。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 3000
+      }
+    ],
+    "braveConditionText": "仮面＆武装",
+    "braveKind": "normal",
+    "braveCondition": {
+      "familyAll": [
+        "仮面",
+        "武装"
+      ]
+    },
+    "effects": [
+      {
+        "id": "CB09-068-e1",
+        "kind": "constraint",
+        "levels": null,
+        "whileCombined": true,
+        "constraint": {
+          "type": "combineLimit",
+          "limit": 4,
+          "braveNameContains": "モジュール"
+        }
+      },
+      {
+        "id": "CB09-068-e2",
+        "kind": "keyword",
+        "keyword": "heavyArmor",
+        "levels": null,
+        "whileCombined": true,
+        "colors": [
+          "red",
+          "purple"
+        ]
+      },
+      {
+        "id": "CB09-068-e3",
+        "kind": "keyword",
+        "keyword": "heavyArmor",
+        "levels": null,
+        "whileCombined": true,
+        "colors": [
+          "white"
+        ],
+        "condition": {
+          "count": "selfBraveCount",
+          "atLeast": 4
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB09-069",
+    "name": "ドリルモジュール",
+    "type": "brave",
+    "colors": [
+      "white"
+    ],
+    "cost": 3,
+    "reduction": [
+      "white",
+      "white"
+    ],
+    "family": [
+      "心具"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      }
+    ],
+    "symbol": [],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "合体条件：仮面＆武装\n【合体中】\nこのスピリットは、カード名に「モジュール」を含むブレイヴ4つまでと合体できる。\n【合体中】『このスピリットのアタック時』\n相手のスピリット1体を手札に戻す。\nカード名：「ロケットモジュール」との合体中、かわりに、相手のスピリット1体をデッキの下に戻す。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 3000
+      }
+    ],
+    "braveConditionText": "仮面＆武装",
+    "braveKind": "normal",
+    "braveCondition": {
+      "familyAll": [
+        "仮面",
+        "武装"
+      ]
+    },
+    "effects": [
+      {
+        "id": "CB09-069-e1",
+        "kind": "constraint",
+        "levels": null,
+        "whileCombined": true,
+        "constraint": {
+          "type": "combineLimit",
+          "limit": 4,
+          "braveNameContains": "モジュール"
+        }
+      },
+      {
+        "id": "CB09-069-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "whileCombined": true,
+        "optional": false,
+        "action": {
+          "type": "if",
+          "cond": {
+            "self": {
+              "braveName": "ロケットモジュール"
+            }
+          },
+          "then": {
+            "type": "return",
+            "to": "deckBottom",
+            "count": 1
+          },
+          "else": {
+            "type": "return",
+            "to": "hand",
+            "count": 1
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB09-070",
+    "name": "ロケットモジュール",
+    "type": "brave",
+    "colors": [
+      "white"
+    ],
+    "cost": 3,
+    "reduction": [
+      "white",
+      "white"
+    ],
+    "family": [
+      "心具"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      }
+    ],
+    "symbol": [],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "合体条件：仮面＆武装\n【合体中】\nこのスピリットは、カード名に「モジュール」を含むブレイヴ4つまでと合体できる。\n【合体中】『このスピリットのアタック時』\nこのスピリットはコスト6以下の相手のスピリットからブロックされない。\nカード名：「ドリルモジュール」との合体中、かわりに、このスピリットは相手のスピリットからブロックされない。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 3000
+      }
+    ],
+    "braveConditionText": "仮面＆武装",
+    "braveKind": "normal",
+    "braveCondition": {
+      "familyAll": [
+        "仮面",
+        "武装"
+      ]
+    },
+    "effects": [
+      {
+        "id": "CB09-070-e1",
+        "kind": "constraint",
+        "levels": null,
+        "whileCombined": true,
+        "constraint": {
+          "type": "combineLimit",
+          "limit": 4,
+          "braveNameContains": "モジュール"
+        }
+      },
+      {
+        "id": "CB09-070-e2",
+        "kind": "constraint",
+        "levels": null,
+        "whileCombined": true,
+        "condition": {
+          "not": {
+            "selfMatches": {
+              "braveName": "ドリルモジュール"
+            }
+          }
+        },
+        "constraint": {
+          "type": "unblockableBy",
+          "opponentOnly": true,
+          "filter": {
+            "kinds": [
+              "spirit"
+            ],
+            "cost": {
+              "max": 6
+            }
+          }
+        }
+      },
+      {
+        "id": "CB09-070-e3",
+        "kind": "constraint",
+        "levels": null,
+        "whileCombined": true,
+        "condition": {
+          "selfMatches": {
+            "braveName": "ドリルモジュール"
+          }
+        },
+        "constraint": {
+          "type": "unblockableBy",
+          "opponentOnly": true,
+          "filter": {
+            "kinds": [
+              "spirit"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB09-X04",
+    "name": "仮面ライダーフォーゼ コズミックステイツ",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 9,
+    "reduction": [
+      "white",
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "仮面",
+      "武装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 8000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 12000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 15000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：白＆コスト7以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3『このスピリットの煌臨/アタック時』\n相手のスピリット/アルティメット1体をデッキの下に戻す。\nまたは、このバトルの間、このスピリットは相手のスピリット/ネクサスの効果を受けない。\n【合体中】Lv2･Lv3『このスピリットのアタック時』\nこのスピリットのカード名に「モジュール」を含むブレイヴ1つにつき、このスピリットに白のシンボル1つを追加する。",
+    "effects": [
+      {
+        "id": "CB09-X04-e1",
+        "kind": "kourin",
+        "from": [
+          "hand"
+        ],
+        "kourinKind": "normal",
+        "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "color": "white",
+          "cost": {
+            "min": 7
+          }
+        },
+        "window": {
+          "phase": "attack",
+          "turn": "both",
+          "timing": "flash"
+        }
+      },
+      {
+        "id": "CB09-X04-e2",
+        "kind": "triggered",
+        "trigger": "onKourin",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "chooseActionMode",
+          "modes": [
+            {
+              "label": "相手のスピリット/アルティメット1体をデッキの下に戻す",
+              "actions": [
+                {
+                  "type": "return",
+                  "to": "deckBottom",
+                  "count": 1,
+                  "filter": {
+                    "kinds": [
+                      "spirit",
+                      "ultimate"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "label": "このバトルの間、このスピリットは相手のスピリット/ネクサスの効果を受けない",
+              "actions": [
+                {
+                  "type": "timedEffect",
+                  "duration": "battle",
+                  "target": "self",
+                  "content": [
+                    {
+                      "type": "immune",
+                      "against": [
+                        "spirit",
+                        "nexus"
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB09-X04-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "chooseActionMode",
+          "modes": [
+            {
+              "label": "相手のスピリット/アルティメット1体をデッキの下に戻す",
+              "actions": [
+                {
+                  "type": "return",
+                  "to": "deckBottom",
+                  "count": 1,
+                  "filter": {
+                    "kinds": [
+                      "spirit",
+                      "ultimate"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "label": "このバトルの間、このスピリットは相手のスピリット/ネクサスの効果を受けない",
+              "actions": [
+                {
+                  "type": "timedEffect",
+                  "duration": "battle",
+                  "target": "self",
+                  "content": [
+                    {
+                      "type": "immune",
+                      "against": [
+                        "spirit",
+                        "nexus"
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB09-X04-e4",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "whileCombined": true,
+        "optional": false,
+        "action": {
+          "type": "timedEffect",
+          "duration": "battle",
+          "whileEntry": true,
+          "target": "self",
+          "content": [
+            {
+              "type": "symbolAdd",
+              "color": "white",
+              "liveCounter": {
+                "selfBraveCount": {
+                  "nameContains": "モジュール"
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+]

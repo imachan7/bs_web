@@ -12,6 +12,7 @@ import { matchesPick } from "./actions/revealAction"
 import { countZoneCards } from "./zoneCardCount"
 import { countSymbols, handPlusTegamotoSizeOf, tegamotoSizeOf } from "../../../shared/rules/symbols"
 import { tegamotoImmuneFor } from "../../../shared/rules/tegamotoImmunity"
+import { countSelfBraves } from "../../../shared/rules/bp"
 import { countAuraCounter, countNexusesWeighted, countOwnBraves, countSpiritsWeighted, effectActiveAtLevel, effectiveBp, instanceSymbolCount, instBaseCost, instColors, instHasColor, cardNameContains, matchesTarget, instMatchesCostFilter, spiritHasFamily, spiritHasKeywordOrLabel, instIsCombined, opponentFieldColorCount, fieldColorCount, ownSymbolColorCount, ownSpiritSymbolColorCount, ownDistinctTeamSpiritCount } from "../../../shared/rules"
 import { lastCoresCount, lastDestroyedCountOf, lastDestroyedLevelOf, lastDestroyedSymbolsOf, lastGrandwalkerCoresOf, lastPlacedCoresOf, lastSummonedOf, lastDrawnCount, lastEmptiedSpiritsOf, lastVanishedOf, lastLeftCostOf, lastMovedCount, lastMovedOf, lastNexusCostOf, lastTargetsOf } from "./record"
 import { countExhaustedEnemies, findSpiritAny } from "./EffectModules"
@@ -86,7 +87,10 @@ export function countEffectCounter(
         return ownSpiritSymbolColorCount(state, owner, counter.ownSpiritSymbolColors)
     }
     if (counter === "boundCount") return 0
-    if (counter === "selfBraveCount") return self?.braveRefs?.length ?? 0
+    if (counter === "selfBraveCount") return countSelfBraves(state, owner, self)
+    if (typeof counter === "object" && "selfBraveCount" in counter) {
+        return countSelfBraves(state, owner, self, counter.selfBraveCount.nameContains)
+    }
     if (counter === "ownNexuses") return countNexusesWeighted(state, owner, undefined, sourceType)
     if (counter === "ownAllFieldCards") return countAllFieldCards(state, owner)
     if (counter === "bothAllFieldCards") return countAllFieldCards(state, "p1") + countAllFieldCards(state, "p2")

@@ -97,7 +97,8 @@ export type EffectCounter =
     | { ownBraves: { symbolCount?: number; family?: FamilyFilter; color?: Color; onlyColor?: Color; sagaOnly?: true } } // 自分のブレイヴすべて（スピリット状態＋合体中。合体先がスピリットでもアルティメットでも創界神ネクサスでも数える＝Q22643・Q5123・Q5124）。symbolCount はブレイヴ個体自身の実効シンボル数との完全一致（ホストのシンボルは含まない）。family はブレイヴの系統の絞り（BS29-066・012）。color はブレイヴ個体自身の色（合体先の色は含まない＝FCB08-25・CB08-X05 Q13646）。onlyColor はブレイヴ個体自身がその1色だけのもの（2色は数えない。WSB-1）。sagaOnly は神話ブレイヴ（braveKind: "saga"）だけ（系統「神話」では決めない。Q29236）
     | "ownLife" // 自分のライフのコア数（player.life）。BS13-061戴冠する活火山Lv2：「自分のライフのコア1個につき」
     | "opponentLife" // 相手のライフのコア数（発生源の持ち主から見て）
-    | "selfBraveCount" // このスピリット（self）に合体しているブレイヴの数（self.braveRefs?.length。BS13-X01光龍騎神サジット・アポロドラゴン【合体中】Lv3：「このスピリットのブレイヴ1つにつき」）
+    | "selfBraveCount" // このスピリット（self）に合体しているブレイヴの数（countSelfBraves。合体中ブレイヴが self ならホストで数える。BS13-X01光龍騎神サジット・アポロドラゴン【合体中】Lv3：「このスピリットのブレイヴ1つにつき」）
+    | { selfBraveCount: { nameContains: string } } // このスピリット（self）に合体しているブレイヴのうち、カード名に nameContains を含むものの数（countSelfBraves。F0911-16・CB09-051・CB09-X04）
     | "battlingOpponentCombinedSymbols" // 器YC：selfが参加している現在のバトルの相手側（state.battle.attacker/blockerInstanceId）が**合体スピリットのときだけ**そのシンボル数（instanceSymbolCount）、合体していない相手や非バトル中は0（BS12-036星犬ポメラン：「バトルしている相手の合体スピリットのシンボル1つにつき」）
     | "battlingOpponentSymbols" // battlingOpponentCombinedSymbolsの合体限定を外した版：selfが参加している現在のバトルの相手側のシンボル数（instanceSymbolCount）。合体していなくても数える。非バトル中は0（BS13-056ホーク・ブレイカー【合体時】：「バトルしている相手のスピリットのシンボル1つにつき」）
     | "blockerCost" // 現在のバトルのブロッカーのコスト。ブロッカーがフィールドにいなければ0（PX13）
