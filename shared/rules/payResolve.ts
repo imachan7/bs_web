@@ -80,6 +80,8 @@ import {
     effectSources,
     instBaseCost,
     instMinLevelCores,
+    isBurstSetDiscardImmune,
+    isBurstSetImmune,
     isTrashCardProtected,
 } from "./level"
 import { magicFreeUseCandidates } from "./magicUse"
@@ -454,9 +456,16 @@ function discardPayableShared(
     return pids.every((pid) => {
         const p = board.players[pid]
         if (action.from === "burst") {
-            // サーバー（GameState）は burst 本体、クライアント（GameView）は公開情報の burstSet を読む
+            // サーバー（GameState）は burst 本体、クライアント（GameView）は公開情報の burstSet を読む（相手伏せ札の中身は画面に渡さない）
             const raw = p as { burst?: string | null }
-            return "you" in board ? p.burstSet : raw.burst !== undefined ? raw.burst !== null : p.burstSet
+            const cardId = typeof raw.burst === "string" ? raw.burst : null
+            const hasBurst = "you" in board ? p.burstSet : raw.burst !== undefined ? raw.burst !== null : p.burstSet
+            if (!hasBurst) return false
+            if (cardId !== null && isBurstSetImmune(board, pid, cardId, owner)) return false
+            if (action.dest === "hand") return handGainDenial(board, { pid, from: "other", cause: "effect" }) === null
+            if (cardId !== null && pid !== owner && isBurstSetDiscardImmune(board, pid, cardId)) return false
+            if (ownBurstDiscardBlocked(board, pid)) return false
+            return true
         }
         if (action.from === "tegamoto") {
             const faceDownCount = tegamotoFaceDownCountOf(p)
