@@ -1295,13 +1295,29 @@ async function init(): Promise<void> {
         if (el) onOppSpiritClick(String(el.dataset.instanceId))
     })
 
-    // ネクサスは通常操作の対象外だが、pendingChoiceの候補になる場合と支払いモード中はコア割り当て対象になる
+        // ネクサスは通常操作の対象外だが、pendingChoiceの候補になる場合と支払いモード中はコア割り当て対象になる
     byId("my-nexuses").addEventListener("click", (e) => {
         if (cardButtonAction(e.target as HTMLElement)) return
         const el = closestData(e, "data-instance-id")
         if (!el) return
         const instanceId = String(el.dataset.instanceId)
         if (tryResolveChoice(instanceId)) return
+        // ブレイヴの召喚方法の選択中：創界神ネクサスへの直接合体（神話ブレイヴ）
+        if (ui.braveSummonSelect?.candidateIds.includes(instanceId)) {
+            chooseBraveSummon(instanceId)
+            return
+        }
+        // 合体・交換先の選択中：創界神ネクサスへ合体・交換する（神話ブレイヴ）
+        if (ui.combineBrave !== null) {
+            if (ui.combineBrave.candidateIds.includes(instanceId)) {
+                send(ui.combineBrave.exchange
+                    ? { type: "exchangeBrave", braveInstanceId: ui.combineBrave.braveInstanceId, toInstanceId: instanceId, ...(ui.combineBrave.fromHostInstanceId !== undefined ? { fromHostInstanceId: ui.combineBrave.fromHostInstanceId } : {}) }
+                    : { type: "combineBrave", braveInstanceId: ui.combineBrave.braveInstanceId, hostInstanceId: instanceId })
+            }
+            ui.combineBrave = null
+            rerender()
+            return
+        }
         // 《煌臨》の対象選択中：候補のネクサス・場のマジックをクリックすると煌臨する（F3435-11）
         if (ui.kourinSelect !== null) {
             if (ui.kourinSelect.candidateIds.includes(instanceId)) {

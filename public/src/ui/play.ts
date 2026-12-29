@@ -1,7 +1,7 @@
 // 対戦中のクリック操作：手札・スピリットを押したときの召喚・アタック・選択の応答
 import { nexusKindRules } from "../../../shared/rules/grandwalker"
 import type { CardData, GameAction, GameView, PaySource } from "../../../server/src/type"
-import { accelOf, attackingIds, battleSides, coAttackCandidatesFor, battlers, findCombatant, ownHandKeyword, onlyColors, magicEffectsOf } from "../../../shared/rules"
+import { accelOf, attackingIds, battleSides, coAttackCandidatesFor, battlers, combatants, findCombatant, ownHandKeyword, onlyColors, magicEffectsOf } from "../../../shared/rules"
 import { isChangeEntry } from "../../../shared/rules/targetFilter"
 import { handUsageOptions, handUseDenialReason, tegamotoFaceDownUsageOptions, tegamotoUsageOptions, trashKourinOptions, type HandUsageOption } from "../../../shared/rules/handUsage"
 import type { SummonMode } from "../../../shared/rules/summonModes"
@@ -39,7 +39,7 @@ export function confirmExtraCost(action: GameAction): boolean {
         // このスピリット／アルティメット自身のコアを置く支払い（BS27-013）。維持コアを割れば消滅することも先に知らせる
         // 同時アタックでは2枚それぞれが自分のコアを置く
         const ids = [action.instanceId, ...(action.type === "attack" && action.coAttackerInstanceId !== undefined ? [action.coAttackerInstanceId] : [])]
-        for (const own of battlers(view.players[view.you]).filter((s) => ids.includes(s.instanceId))) {
+        for (const own of combatants(view.players[view.you]).filter((s) => ids.includes(s.instanceId))) {
             const self = (action.type === "attack" ? attackSelfCoreToll : blockSelfCoreToll)(view, view.you, own)
             if (self > 0) {
                 const name = cardName(master(own.cardId))
@@ -50,7 +50,7 @@ export function confirmExtraCost(action: GameAction): boolean {
         }
     }
     if (action.type === "attack") {
-        const inst = battlers(view.players[view.you]).find((s) => s.instanceId === action.instanceId)
+        const inst = findCombatant(view.players[view.you], action.instanceId)
         const co = findCombatant(view.players[view.you], action.coAttackerInstanceId)
         const toll = inst ? attackTollTotal(view, view.you, inst, co) - (action.paySources ? attackPayTollCount(view, view.you, inst, co) : 0) : 0
         // F31-9：手札破棄が要るアタックも宣言前に確認する（破棄する1枚はサーバーの選択待ちで選ぶ）
@@ -1081,6 +1081,11 @@ export function onMySpiritClick(instanceId: string): void {
     // 支払いモード中：summonPrelude の対象切り替え、またはクリックしたスピリットに1個割り当てる
     if (ui.paying !== null) {
         if (togglePayPreludeByInstance(instanceId, "own")) return
+        const clicked = findCombatant(view.players[view.you], instanceId)
+        if (clicked && !nexusKindRules(clicked.cardId).coresMovable) {
+            showToast(tr`創界神ネクサスのコアは移動できず、支払いにも使えません`)
+            return
+        }
         assignPayCore(instanceId)
         return
     }
@@ -1229,7 +1234,7 @@ function sendBlock(instanceId: string, targetAttackerInstanceId?: string): void 
 // アタックの追加コスト（attackPayToll）：リザーブで払えるならそのまま送り、足りなければ支払いモードへ入る（ブロックと同じ。2026-10-11 ユーザー確認）
 // coAttackerInstanceId：同時にアタックするもう1枚（null＝1枚でアタックすると決めた。省略＝選べるなら聞く）
 export function sendAttack(instanceId: string, targetSpiritInstanceId?: string, coAttackerInstanceId?: string | null): void {
-    const inst = view ? battlers(view.players[view.you]).find((s) => s.instanceId === instanceId) : undefined
+    const inst = view ? findCombatant(view.players[view.you], instanceId) : undefined
     if (view && inst && coAttackerInstanceId === undefined) {
         const candidateIds = coAttackCandidatesFor(view, view.you, inst).map((s) => s.instanceId)
         if (candidateIds.length > 0) {
@@ -1279,9 +1284,7 @@ export function onOppSpiritClick(instanceId: string): void {
         const target = battlers(view.players[oppPid]).find(
             (s) => s.instanceId === instanceId,
         )
-        const attackerInst = battlers(view.players[view.you]).find(
-            (s) => s.instanceId === ui.directedAttack?.attackerInstanceId,
-        )
+        const attackerInst = findCombatant(view.players[view.you], ui.directedAttack.attackerInstanceId)
         if (
             target &&
             attackerInst &&

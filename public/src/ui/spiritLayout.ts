@@ -266,6 +266,13 @@ export function layoutSpirits(): void {
         markHidden(zone)
         saveLayout(vrows, true)
     }
+    // ネクサス段（スマホ）：横に収まるときは overflow: visible のままにして合体ブレイヴの絵を切らない
+    for (const nxId of ["opp-nexuses", "my-nexuses"]) {
+        const nx = document.getElementById(nxId)
+        if (!nx) continue
+        delete nx.dataset.nxScroll
+        if (mobile.matches && nx.scrollWidth > nx.clientWidth + 1) nx.dataset.nxScroll = "x"
+    }
 }
 
 // アタック・ブロックしているスピリットが縦スクロールの欄の見えない位置にいたら、見える位置までスクロールする
@@ -290,6 +297,35 @@ export function revealBattlingSpirits(ids: (string | null | undefined)[]): void 
         // 欄の真ん中に来るようにする
         zone.scrollTop += r.top + r.height / 2 - (z.top + z.height / 2)
         markHidden(zone)
+    }
+}
+
+// 【転神】でスピリット段へ移った創界神ネクサスがスクロール範囲の外に出ていたら、そのカードが見える位置まで送る（並び順・普通のスピリットの動きは変えない）。
+// 動かすのはスピリット段に新しく現れたときの1回だけで、そのあとは手でスクロールできる
+let shownTenshin = new Set<string>()
+export function revealTenshinCards(ids: string[]): void {
+    const added = ids.filter((id) => !shownTenshin.has(id))
+    shownTenshin = new Set(ids)
+    for (const id of added) {
+        const card = document.querySelector<HTMLElement>(`.spirit-zone .card[data-instance-id="${CSS.escape(id)}"]`)
+        const zone = card?.closest<HTMLElement>(".spirit-zone")
+        if (!card || !zone) continue
+        const z = zone.getBoundingClientRect()
+        if (zone.dataset.pcScroll === "x") {
+            const r = card.getBoundingClientRect()
+            const br = card.querySelector<HTMLElement>(".brave-combined-box")?.getBoundingClientRect()
+            const left = br ? Math.min(r.left, br.left) : r.left
+            const right = br ? Math.max(r.right, br.right) : r.right
+            const pad = 12
+            if (right > z.right - pad) zone.scrollLeft += right - z.right + pad
+            else if (left < z.left + pad) zone.scrollLeft -= z.left + pad - left
+        } else if (zone.dataset.rows === "vscroll") {
+            const r = card.getBoundingClientRect()
+            if (r.top < z.top || r.bottom > z.bottom) {
+                zone.scrollTop += r.top + r.height / 2 - (z.top + z.height / 2)
+                markHidden(zone)
+            }
+        }
     }
 }
 

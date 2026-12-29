@@ -6,7 +6,7 @@ import { findCombatant } from "../../../shared/rules/tenshin"
 import { restedByKind } from "../../../shared/rules/braveKind"
 import { allBraveHosts, isGrandwalkerHost } from "../../../shared/rules/sagaBrave"
 import { flashFirstPlayer } from "../../../shared/rules/flashOrder"
-import { battleRoleOf, clearAttacker, setBattler, swapAttackersForBlock } from "./battler"
+import { battleRoleOf, clearAttacker, promoteToAttacker, setBattler } from "./battler"
 import { validateAwaken } from "./keywords/awaken"
 import { runOpenedExtraToHand } from "./keywords/openedExtraToHand"
 import { coreRemovalCapacity } from "./coreGate"
@@ -59,6 +59,7 @@ import {
     summonLevelCostBonus, summonLv1Lock,
     opponentOf,
     checkNoMutationAfterSuspend,
+    clampNegativeCores,
     noteBraveHostChoice,
     noteHandleActionEntry,
     pushResumeFrames,
@@ -295,6 +296,7 @@ export function handleAction(
     // 最後の網：ライフを減らした経路が勝敗の確定（settleLifeZero）を呼び忘れていても、ここで負けにする
     settleAllLifeZero(state)
     checkNoMutationAfterSuspend(state)
+    clampNegativeCores(state, action.type)
     return result
 }
 
@@ -1571,7 +1573,7 @@ export function doBlock(state: GameState, pid: PlayerId, instanceId: string, pay
     if (error) return error
     if (!state.battle) return "バトルが発生していません"
     // 2体同時アタックで2体目がブロック先に選ばれたら、ブロックされた方を attackerInstanceId に入れ替える（BS49-X08）
-    if (targetAttackerInstanceId !== undefined) swapAttackersForBlock(state.battle, targetAttackerInstanceId)
+    if (targetAttackerInstanceId !== undefined) promoteToAttacker(state.battle, targetAttackerInstanceId)
     const { attackerPid } = battleSides(state)
     const payNeed = blockPayCost(state, attackerPid, findCombatant(state.players[attackerPid], state.battle.attackerInstanceId))
     // blockCost fieldCoreToTrash（BS25-015）：ブロックの追加コストとしてフィールドのコアをトラッシュに置く。
@@ -1875,7 +1877,7 @@ export function finishBlockDeclaration(
                     return null
                 }
                 // この支払いで減ったライフのバーストだけ発動できない（Q4851の続き。BS26-016-2）
-                fireLifeLostTriggers(state, pid, { lifeLossByNoOwnBurst: true, lifeReduced: taken, lifeLossCause: { pid, kind: "cost" } }, "ownFirst")
+                fireLifeLostTriggers(state, pid, { lifeLossByNoOwnBurst: true, lifeReduced: taken, lifeLossCause: { pid, kind: "cost", sourceInst: null } }, "ownFirst")
                 continue
             }
         }

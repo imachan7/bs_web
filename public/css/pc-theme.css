@@ -1032,6 +1032,8 @@
         overflow: visible;
         justify-content: center;
         align-items: center;
+        /* DOM 順で後ろにある .spirit-zone の背景が、ネクサス段からはみ出した合体ブレイヴの絵を覆わないように前に出す */
+        z-index: 2;
     }
 
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) .spirit-zone > .card,

@@ -602,7 +602,7 @@ function runLifeDamageStep(state: GameState, f: LifeDamageResolveFrame, step: nu
     const redirected = loserPid !== defenderPid
     const attacker = findCombatant(state.players[attackerPid], f.attackerSnapshot.instanceId) ?? f.attackerSnapshot
     const lossCause = redirected
-        ? { pid: defenderPid, kind: "effect" as const, sourceType: "magic" as const }
+        ? { pid: defenderPid, kind: "effect" as const, sourceType: "magic" as const, sourceInst: null }
         : { pid: attackerPid, kind: "attack" as const, sourceType: getCard(attacker.cardId).type }
     if (step === 0) {
         // フィールドイベント誘発「相手によって自分のライフが減らされたとき」（命の果実）とライフ減少後バースト。

@@ -120,6 +120,7 @@ console.log("=== 3. BS40-071 千年樹林 ===")
     sp.isRested = true
     s1.kourinsThisTurn = { p1: [{ cardId: VANILLA_GREEN }] }
     s1.players.p1.soulCore = { zone: "trash" }
+    s1.players.p1.trashCores += 1 // 数値にもソウルコアぶんを含める（案B-inside）
     s1.phase = "attack"
     endTurn(s1)
     assert((s1.players.p1.soulCore as { zone: string } | null)?.zone === "reserve", `071 e1: ソウルコアがリザーブへ戻る（実際 ${s1.players.p1.soulCore?.zone}）`)
@@ -131,6 +132,7 @@ console.log("=== 3. BS40-071 千年樹林 ===")
     const sp2 = putSpirit(s2, "p1", VANILLA_GREEN, 1)
     sp2.isRested = true
     s2.players.p1.soulCore = { zone: "trash" }
+    s2.players.p1.trashCores += 1
     s2.phase = "attack"
     endTurn(s2)
     assert(s2.players.p1.soulCore?.zone === "trash", `071 e1 未煌臨: ソウルコアはトラッシュのまま（実際 ${s2.players.p1.soulCore?.zone}）`)

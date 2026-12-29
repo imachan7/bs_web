@@ -3,8 +3,8 @@
 import { COLOR_LABELS } from "../../../../data/constants"
 import { refreshLevelAsOverrides } from "../state/continuous"
 import { placeNexusOnField } from "../nexusZone"
-import { canTakeBattleRole, designateAttackTarget, setBattler, swapAttackersForBlock } from "../battler"
-import { isAttacking } from "../../../../shared/rules/battleSides"
+import { canTakeBattleRole, designateAttackTarget, promoteToAttacker, setBattler } from "../battler"
+import { battleSides, isAttacking } from "../../../../shared/rules/battleSides"
 import { hasOwnNexusBounceProtection } from "../destroyGate"
 import { grantedTargetKinds } from "../targetKindsGrant"
 import { targetableSpirits, targetableNexuses } from "../targeting"
@@ -35,7 +35,6 @@ import { destroyCombinedBrave, destroyCombinedBraves, returnCombinedBraveToHand,
 import { isImajinBrave } from "../../../../shared/rules/imajin"
 import { noteCoverage } from "../../../../shared/coverage"
 import { cardHasColor, cardHasFamily, cardNameContains, effectiveBp, instColors, hasGlobalConstraint, instBaseCost, instIsCombined, isTrashCardProtected, matchesCostFilter, checkAuraCondition, directAttackFilterOf, mustBeAttackTargetIds, battlers, instEffectsSuppressed, noteHeldKeyword } from "../../../../shared/rules"
-import { battleSides } from "../../../../shared/rules/battleSides"
 import { attackStepEndBlockedByEffect } from "../../../../shared/rules/attackStepGate"
 import { entryActive } from "../../../../shared/rules/effectStop"
 import { matchesDirectedAttackFilter } from "../../../../shared/block"
@@ -435,8 +434,8 @@ const lifeCrushHandler: ActionHandler<"lifeCrush"> = (ctx, action) => {
             // 相手（opp）から見て「相手（owner）によって自分のライフが減らされたとき」に該当（命の果実）
             // ownLifeLost と同じ扱い（#885 A）：効果の中なら誘発を出口まで遅らせる。
             // バーストは ownLifeLost 側の1回だけ（skipBurst。#887 指摘）
-            fireFieldEventTriggers(state, opp, "ownLifeDamaged", undefined, undefined, undefined, undefined, { ...(srcType !== undefined ? { causeType: srcType } : {}), lifeReduced: dealt, lifeLossCause: { pid: owner, kind: "effect", sourceType: srcType } }, undefined, undefined, undefined, true)
-            fireLifeLostTriggers(state, opp, { lifeReduced: dealt, lifeLossCause: { pid: owner, kind: "effect", sourceType: srcType } }, "opponentFirst")
+            fireFieldEventTriggers(state, opp, "ownLifeDamaged", undefined, undefined, undefined, undefined, { ...(srcType !== undefined ? { causeType: srcType } : {}), lifeReduced: dealt, lifeLossCause: { pid: owner, kind: "effect", sourceType: srcType, sourceInst: self } }, undefined, undefined, undefined, true)
+            fireLifeLostTriggers(state, opp, { lifeReduced: dealt, lifeLossCause: { pid: owner, kind: "effect", sourceType: srcType, sourceInst: self } }, "opponentFirst")
             // アルティメットの効果によるライフ減少も同じ出来事で流す（BS28-X06。主体がアルティメットなので subjectFilter.kinds に ultimate を書いたエントリだけが反応する）
             if ((srcType === "spirit" || srcType === "ultimate") && self) fireOwnSpiritReducedLife(state, owner, self)
             if ((srcType === "spirit" || srcType === "ultimate") && self && !state.winner) fireTrigger(state, owner, self, "onLifeReduced")
@@ -1869,7 +1868,7 @@ const renjinHandler: ActionHandler<"renjin"> = (ctx, action) => {
         log(state, `${sourceName}：【連刃】は発揮されなかった。`)
         return
     }
-    swapAttackersForBlock(state.battle, self.instanceId)
+    promoteToAttacker(state.battle, self.instanceId)
     state.battle.renjin = {
         sourceInstanceId: self.instanceId,
         seq: ++state.eventSeq,

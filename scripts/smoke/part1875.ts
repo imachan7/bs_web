@@ -193,6 +193,8 @@ console.log("=== 2c: BS40-040 超装甲（紫/緑/白/黄/青）＋Lv2アタッ�
 
     // Lv2 アタック時：煌臨中ではない相手のスピリット/アルティメットを戻し、トラッシュのソウルコアを自分スピリットへ
     s.players.p1.soulCore = { zone: "trash" }
+    s.players.p1.reserve -= 1
+    s.players.p1.trashCores += 1 // 数値も一緒に動かす（案B-inside）
     const kourinEnemy = putSpirit(s, "p2", PURPLE5, 1, [VANILLA])
     const nonKourinEnemy = putSpirit(s, "p2", ULT, 3)
     assert(handleAction(s, "p1", { type: "attack", instanceId: sieg.instanceId }) === null, "sieg attack")
@@ -209,6 +211,8 @@ console.log("=== 2c: BS40-040 超装甲（紫/緑/白/黄/青）＋Lv2アタッ�
     const attacker = putSpirit(s2, "p2", VANILLA, 1)
     const blocker = putSpirit(s2, "p1", SIEGMUND, 2)
     s2.players.p1.soulCore = { zone: "trash" }
+    s2.players.p1.reserve -= 1
+    s2.players.p1.trashCores += 1
     assert(handleAction(s2, "p2", { type: "attack", instanceId: attacker.instanceId }) === null, "p2 attack")
     closeFlash(s2)
     assert(handleAction(s2, "p1", { type: "block", instanceId: blocker.instanceId }) === null, "sieg block")

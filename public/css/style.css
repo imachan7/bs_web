@@ -1632,6 +1632,7 @@ button:active {
     writing-mode: vertical-rl;
     font-size: 9px;
     line-height: 1.1;
+    max-width: 100%;
     max-height: 100%;
     overflow: hidden;
     color: #cfd3dc;
@@ -1737,7 +1738,8 @@ button:active {
 :root[data-brave="art"] .brave-combined-box.has-imajin-single:has(> .has-brave-art) { left: 35%; top: -15px; z-index: 2; }
 :root[data-brave="full"] .brave-combined-box.has-imajin-single:has(> .has-brave-art) { left: 35%; top: -20px; z-index: 2; }
 :root:is([data-brave="art"], [data-brave="full"]) .card.has-brave-left > .brave-combined-box.has-imajin-single:has(> .has-brave-art) { left: auto; right: 35%; }
-.spirit-zone .card.has-brave > .card-overlay { z-index: 3; }
+.spirit-zone .card.has-brave > .card-overlay,
+.nexus-zone .card.has-brave > .card-overlay { z-index: 3; }
 /* 片方だけに付いた異魔神はスピリットが疲労しても傾けない（通常のブレイヴは合体スピリットとして一緒に傾く）。
    傾いたカードの上辺（ローカルの左辺）の付いた側に深く重ねてまっすぐ出し、Lv・BP・コストの丸は前面に残す（スマホは battle-mobile.css で別 UI として制御） */
 @media (min-width: 769px) {
@@ -2398,6 +2400,11 @@ button:active {
 .nexus-zone .card.grandwalker.targetable::after { background: linear-gradient(145deg, #22d3ee, #20232c); }
 .nexus-zone .card.grandwalker.has-art > .card-art,
 .nexus-zone .card.grandwalker.has-art > .card-art-plate { inset: 4px; width: calc(100% - 8px); height: calc(100% - 8px); }
+/* 神話ブレイヴと合体した創界神ネクサス（SAGA_BRAVE.md §4）：スピリットと同じ .brave-combined-box を横に重ね、隣のネクサスと重ならない余白を取る */
+.nexus-zone .card.has-brave { margin-right: 48px; }
+.nexus-zone .card[data-side="opp"].has-brave { margin-right: 0; margin-left: 48px; }
+:root[data-brave="art"] .nexus-zone .brave-combined-box:has(> .has-brave-art) { top: -14px; }
+:root[data-brave="full"] .nexus-zone .brave-combined-box:has(> .has-brave-art) { top: -18px; }
 .skill-badge { min-width: 0; padding: 4px 5px; width: max-content; white-space: nowrap; }
 /* 【神技】が2つ並ぶと、押せる範囲（8px広げてある）が重なって隣が反応するので、横は広げない */
 .skill-badge::after { inset: -8px -2px; }
@@ -4264,7 +4271,7 @@ body:has(#notice-banner:not(.hidden)) {
     .my-hand-area { min-height: 180px; }
     .field-row { min-height: 0; gap: 8px 14px; }
     .field-row > .nexus-row { display: contents; }
-    .field-row .nexus-zone { grid-area: nexus; align-self: stretch; }
+    .field-row .nexus-zone { grid-area: nexus; align-self: stretch; position: relative; z-index: 2; }
     .field-row > .spirit-zone { grid-area: spirits; align-self: stretch; }
     .field-row .burst-zone { grid-area: burst; }
     #opponent-area .field-row .burst-zone { align-self: stretch; }

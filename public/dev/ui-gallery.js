@@ -1,6 +1,7 @@
 // UI 点検ページ：場面×画面の大きさを iframe で作って並べる（ビルド不要）
 const SIZES = [
   { id: "pc", name: "PC 1280×800", w: 1280, h: 800, s: 0.3 },
+  { id: "pc1440", name: "PC 1440×900", w: 1440, h: 900, s: 0.25 },
   { id: "pc1024", name: "PC 1024×768", w: 1024, h: 768, s: 0.35 },
   { id: "fhd", name: "PC 1920×1080", w: 1920, h: 1080, s: 0.2 },
   { id: "mbp", name: "MBP14 1512×860", w: 1512, h: 860, s: 0.25 },
@@ -6691,6 +6692,31 @@ const SCENES = [
       c.notes.push("【超進化】置くコア画面 OK（出どころを変えて召喚まで進む）")
     },
   },
+  // 戻すグラウモンのコアを、場を押さずに欄の中の＋で置ける（スマホでは広げた欄が自分の場を隠す）
+  {
+    id: "cb07ChoshinkaCore",
+    name: "50c 【超進化】CB07-004 グラウモン（戻すスピリットのコアを欄の中の＋で全部置く）",
+    turn: "me",
+    phase: "attack",
+    board: () => ({
+      me: base({ reserve: 1, hand: ["CB07-007", GRIP], field: { spirits: [{ cardId: "CB07-004", cores: 4 }], nexuses: [] } }),
+      opp: base({ field: { spirits: [{ cardId: FILL[1], cores: 2 }], nexuses: [] } }),
+    }),
+    run: async (c) => {
+      await clickSel(c.A, '#my-spirits .card[data-card-id="CB07-004"]')
+      await sleep(500)
+      for (let i = 0; i < 6 && !c.A.querySelector(".pay-sheet"); i++) {
+        const btns = [...c.A.querySelectorAll("#choice-options button")]
+        ;(btns.find((x) => x.textContent.includes("超進化")) ?? btns.find((x) => x.textContent.includes("発動する")) ?? btns[0])?.click()
+        await sleep(700)
+      }
+      for (let i = 0; i < 4; i++) await clickSel(c.A, '.pay-sheet button[data-ps="fld+"]', 300)
+      const text = c.A.querySelector(".pay-sheet")?.innerText ?? ""
+      if (!text.includes("置くコア 5")) throw new Error(`リザーブ1個＋グラウモン4個を置けない: ${text}`)
+      if (text.includes("消滅")) throw new Error(`手札に戻るのに消滅と出ている: ${text}`)
+      c.notes.push("【超進化】グラウモンのコアを欄の中で5個まで置ける OK")
+    },
+  },
   // CB02 u04（FC2-5b）：CB02-X06 エンジェウーモン（ライフのコアを離れる天霊へ配分して残す選択画面）
   {
     id: "cb02AngeLifeDistribute",
@@ -6935,6 +6961,43 @@ const SCENES = [
       const text = c.A.querySelector(card)?.textContent || ""
       if (!/2/.test(text)) throw new Error(`コアが2個に減っていない: ${text}`)
       c.notes.push("神技：2 → 相手のコアを取り除くまで進む OK")
+    },
+  },
+  {
+    id: "gwDomainUse", name: "60c3 【神域】のボタンで相手のライフを減らす（松田 啓人・コア5個）", phase: "attack",
+    board: () => ({
+      me: base({ field: { spirits: [{ cardId: "CB07-X01", cores: 1 }], nexuses: [], grandwalkers: [{ cardId: "CB07-CP01", cores: 5 }] } }),
+      opp: base({ field: { spirits: [{ cardId: FILL[1], cores: 3 }], nexuses: [] } }),
+    }),
+    run: async (c) => {
+      await clickSel(c.A, "#my-spirits .card.clickable", 1200)
+      if (c.A.querySelector("#choice-options button")) await pressOpt(c.A, "発動しない", 700)
+      await press(c.B, "パス")
+      const card = '#my-nexuses .card[data-card-id="CB07-CP01"]'
+      if (isMobile(c)) await clickSel(c.A, card, 600)
+      const btn = [...c.A.querySelectorAll(isMobile(c) ? "#card-dock-buttons button" : `${card} button`)].find((b) => vis(b) && b.textContent.trim() === "神域")
+      if (!btn) throw new Error("【神域】のボタンが出ていない")
+      c.notes.push("【神域】のボタンが出る OK")
+    },
+  },
+  {
+    // #2408：コアの数を選ぶ【神技：3/5】（創界神ゼウス）にもボタンが出て、文字は「神技」
+    id: "gwZeusSkill", name: "60c4 【神技：3/5】のボタン（創界神ゼウス・コア8個）", phase: "attack",
+    board: () => ({
+      me: base({ field: { spirits: spirits(1, 0, 1), nexuses: [], grandwalkers: [{ cardId: "BS46-X09", cores: 8 }] } }),
+      opp: base({ field: { spirits: [{ cardId: FILL[1], cores: 3 }], nexuses: [] } }),
+    }),
+    run: async (c) => {
+      await clickSel(c.A, "#my-spirits .card.clickable", 1200)
+      await press(c.B, "パス")
+      const card = '#my-nexuses .card[data-card-id="BS46-X09"]'
+      if (isMobile(c)) await clickSel(c.A, card, 600)
+      const btn = [...c.A.querySelectorAll(isMobile(c) ? "#card-dock-buttons button" : `${card} button`)].find((b) => vis(b) && b.textContent.trim() === "神技")
+      if (!btn) throw new Error("【神技】のボタンが出ていない（「神域」と出ていたら誤表示）")
+      btn.click()
+      await sleep(900)
+      await pressOpt(c.A, "発動する", 700)
+      c.notes.push("【神技：3/5】のボタンが出て押せる OK")
     },
   },
   {
@@ -9339,6 +9402,176 @@ SCENES.push({
     if (!confirm || !/7\/13枚/.test(confirm.textContent || "")) throw new Error(`進捗表示が合わない（${confirm && confirm.textContent}）`)
     if (!confirm.disabled) throw new Error("13枚未満なのに決定ボタンが押せる状態になっている")
     c.notes.push(`${ask} / ${confirm.textContent}`)
+  },
+})
+
+// 創界神ネクサスの合体と【転神】の画面試作（docs/design/SAGA_BRAVE.md §4。まだ【転神】・神話ブレイヴのカードが無いので、絵のある実在カード番号を借りる）
+const tenshinProtoCards = () => [
+  {
+    cardId: "BS44-X07", name: "創界神アポローン（試作）", type: "nexus", nexusKind: "grandwalker",
+    colors: ["red"], cost: 2, reduction: [], symbol: ["god"], family: ["創界神"],
+    levels: [{ level: 1, cores: 0, bp: 0 }],
+    effect: "【転神：1】フラッシュ/メイン：このネクサスのコア1個をボイドに置くことで、このターンの間、このネクサスをBP5000のスピリットとしても扱う。",
+    effects: [
+      {
+        id: "proto-gw-a-tenshin", kind: "activated", keyword: "tenshin", timing: "both", levels: [1],
+        action: { type: "pay", cost: { type: "grandwalkerCores", count: 1 }, then: { type: "tenshin", bp: 5000, until: "turn" } },
+      },
+    ],
+  },
+  {
+    cardId: "BS44-X09", name: "創界神アルテミス（試作）", type: "nexus", nexusKind: "grandwalker",
+    colors: ["white"], cost: 2, reduction: [], symbol: ["god"], family: ["創界神"],
+    levels: [{ level: 1, cores: 0, bp: 0 }],
+    effect: "【転神：1】フラッシュ/メイン：このネクサスのコア1個をボイドに置くことで、このターンの間、このネクサスをBP6000のスピリットとしても扱う。",
+    effects: [
+      {
+        id: "proto-gw-b-tenshin", kind: "activated", keyword: "tenshin", timing: "both", levels: [1],
+        action: { type: "pay", cost: { type: "grandwalkerCores", count: 1 }, then: { type: "tenshin", bp: 6000, until: "turn" } },
+      },
+    ],
+  },
+  {
+    cardId: "BS17-057", name: "ギョクジーグ（神話ブレイヴ試作）", type: "brave", braveKind: "saga",
+    colors: ["red"], cost: 4, reduction: ["red", "red"], symbol: ["red"], family: ["神話"],
+    levels: [{ level: 1, cores: 1, bp: 3000 }],
+    bpBonus: 4000,
+    braveCondition: { minCost: 3 },
+    nexusBraveCondition: { side: "own" },
+    effect: "合体条件：自分の創界神ネクサス",
+    effects: [],
+  },
+]
+
+SCENES.push({
+  id: "tenshinProtoA",
+  name: "65a 試作A：合体した創界神ネクサス（【転神】していない）",
+  phase: "main",
+  board: () => ({
+    debugCards: tenshinProtoCards(),
+    me: base({
+      reserve: 5,
+      field: {
+        spirits: spirits(2),
+        nexuses: [{ cardId: NEXUS, cores: 1 }],
+        grandwalkers: [{ cardId: "BS44-X07", cores: 3, braves: ["BS17-057"] }],
+      },
+    }),
+    opp: base({
+      field: {
+        spirits: spirits(2),
+        nexuses: [],
+        grandwalkers: [{ cardId: "BS44-X09", cores: 2, braves: ["BS17-057"] }],
+      },
+    }),
+  }),
+  run: async (c) => {
+    const gw = c.A.querySelector('#my-nexuses .card[data-card-id="BS44-X07"]')
+    if (!gw) throw new Error("創界神ネクサスがネクサス段にいない")
+    if (c.A.querySelector('#my-spirits .card[data-card-id="BS44-X07"]')) throw new Error("未転神の創界神がスピリット段にも出ている")
+    if (!gw.classList.contains("has-brave") || !gw.querySelector(".brave-combined")) throw new Error("創界神ネクサスにブレイヴが重なっていない")
+    if (isMobile(c)) { gw.click(); await sleep(400) }
+    const btns = [...c.A.querySelectorAll(isMobile(c) ? "#card-dock-buttons button" : '#my-nexuses .card[data-card-id="BS44-X07"] button')].filter((b) => vis(b) && (b.textContent || "").includes("転神：1"))
+    if (btns.length === 0) throw new Error("【転神：1】のボタンが出ていない")
+    c.notes.push("未転神の合体創界神＋【転神：1】ボタン OK")
+  },
+})
+
+SCENES.push({
+  id: "tenshinProtoB",
+  name: "65b 試作B：【転神】中（合体なし）＋普通のスピリット3枚",
+  phase: "attack",
+  board: () => ({
+    debugCards: tenshinProtoCards(),
+    me: base({
+      reserve: 5,
+      field: {
+        spirits: spirits(3),
+        nexuses: [{ cardId: NEXUS, cores: 1 }],
+        grandwalkers: [{ cardId: "BS44-X07", cores: 3, tenshin: { bp: 5000, until: "turn" } }],
+      },
+    }),
+    opp: base({ field: { spirits: spirits(2), nexuses: [{ cardId: NEXUS, cores: 0 }] } }),
+  }),
+  run: async (c) => {
+    const gw = c.A.querySelector('#my-spirits .card[data-card-id="BS44-X07"]')
+    if (!gw) throw new Error("【転神】中の創界神がスピリット段に移っていない")
+    if (c.A.querySelector('#my-nexuses .card[data-card-id="BS44-X07"]')) throw new Error("【転神】中の創界神が元のネクサス段にも残っている")
+    const badge = [...gw.querySelectorAll(".state-badge")].find((b) => (b.textContent || "").trim() === "転神")
+    if (!badge) throw new Error("状態印「転神」が出ていない")
+    if (!gw.querySelector(".stat-lv") || !gw.querySelector(".stat-bp")) throw new Error("Lv または BP が出ていない")
+    if (!gw.classList.contains("usable")) throw new Error("アタック可能（usable）になっていない")
+    c.notes.push(`転神中スピリット段表示 OK（${gw.querySelector(".stats")?.textContent?.trim()}）`)
+  },
+})
+
+SCENES.push({
+  id: "tenshinProtoC",
+  name: "65c 試作C：【転神】中で合体あり・疲労・スピリット7枚",
+  phase: "attack",
+  board: () => ({
+    debugCards: tenshinProtoCards(),
+    me: base({
+      reserve: 5,
+      field: {
+        spirits: spirits(7),
+        nexuses: [{ cardId: NEXUS, cores: 1 }],
+        grandwalkers: [{ cardId: "BS44-X07", cores: 4, isRested: true, braves: ["BS17-057"], tenshin: { bp: 5000, until: "turn" } }],
+      },
+    }),
+    opp: base({ field: { spirits: spirits(2), nexuses: [] } }),
+  }),
+  run: async (c) => {
+    const gw = c.A.querySelector('#my-spirits .card[data-card-id="BS44-X07"]')
+    if (!gw) throw new Error("【転神】中の合体創界神がスピリット段にいない")
+    if (c.A.querySelector('#my-nexuses .card[data-card-id="BS44-X07"]')) throw new Error("元のネクサス段にも出ている")
+    if (!gw.classList.contains("rested") || !gw.classList.contains("has-brave")) throw new Error("疲労または合体の表示が付いていない")
+    const bpText = gw.querySelector(".stat-bp")?.textContent || ""
+    if (!bpText.includes("8000")) throw new Error(`合体後のBP(8000)が出ていない: ${bpText}`)
+    const zone = c.A.querySelector("#my-spirits")
+    const zr = zone.getBoundingClientRect()
+    const gr = gw.getBoundingClientRect()
+    if (gr.left < zr.left - 1 || gr.right > zr.right + 1) {
+      throw new Error(`【転神】カードがスピリット段の表示範囲から外れている: card=[${Math.round(gr.left)},${Math.round(gr.right)}] zone=[${Math.round(zr.left)},${Math.round(zr.right)}]`)
+    }
+    c.notes.push(`転神＋合体＋疲労＋7体 OK（${gw.querySelector(".stats")?.textContent?.trim()}）`)
+  },
+})
+
+SCENES.push({
+  id: "tenshinProtoD",
+  name: "65d 試作D：相手側も【転神】中で、アタックを受けてブロックを選ぶ場面",
+  turn: "opp",
+  phase: "attack",
+  board: () => ({
+    debugCards: tenshinProtoCards(),
+    me: base({
+      reserve: 5,
+      field: {
+        spirits: spirits(2),
+        nexuses: [{ cardId: NEXUS, cores: 1 }],
+        grandwalkers: [{ cardId: "BS44-X07", cores: 3, tenshin: { bp: 5000, until: "turn" } }],
+      },
+    }),
+    opp: base({
+      reserve: 5,
+      field: {
+        spirits: spirits(2),
+        nexuses: [],
+        grandwalkers: [{ cardId: "BS44-X09", cores: 4, tenshin: { bp: 6000, until: "turn" } }],
+      },
+    }),
+  }),
+  run: async (c) => {
+    await clickSel(c.B, '#my-spirits .card[data-card-id="BS44-X09"].clickable', 900)
+    await pressOpt(c.A, "パス", 700)
+    await pressOpt(c.B, "パス", 700)
+    const oppGw = c.A.querySelector('#opp-spirits .card[data-card-id="BS44-X09"]')
+    const myGw = c.A.querySelector('#my-spirits .card[data-card-id="BS44-X07"]')
+    if (!oppGw || !oppGw.classList.contains("attacker-mark")) throw new Error("相手の【転神】創界神がアタック状態でスピリット段にいない")
+    if (c.A.querySelector('#opp-nexuses .card[data-card-id="BS44-X09"]')) throw new Error("相手の【転神】創界神が元のネクサス段にも残っている")
+    if (!myGw || !myGw.classList.contains("usable")) throw new Error("自分の【転神】創界神がブロック候補（usable）になっていない")
+    c.notes.push("相手【転神】アタック→自分【転神】ブロック選択 OK")
   },
 })
 

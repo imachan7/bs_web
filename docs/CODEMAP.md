@@ -1652,6 +1652,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `opponentOf`（fn）
 - `committedSummonReserve`（fn）：召喚中のスピリットの維持コアとして確保済みで、まだリザーブから引かれていない数（#771）。
 - `log`（fn）
+- `takeNegativeCores`（fn）
+- `clampNegativeCores`（fn）
 - `withWaitingEvent`（fn）：── 中断と再開（docs/design/RESUME_STACK.md）──────────────────────────────
 - `setWaitingEvent`（fn）
 - `suspend`（fn）
@@ -2088,6 +2090,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `finishAttackOwnSideBattle`（fn）：バトル終了時に生存していたら持ち主のデッキの下へ戻す（自身の immuneToAllThisTurn を貫通する）
 - `attackOwnSideTriggerHandler`（const）
 
+## server/src/logic/attackToll.ts
+
+- `validateAttackSelfCoreToll`（fn）：2体同時アタックでは2体それぞれに対して自己コア税を検証する
+
 ## server/src/logic/battleEndDestroy.ts
 
 - `reserveBlockerDestroyByEntries`（fn）：発生源が場にいる（effectSources）ことの判定はここで済ませる。予約の後は発生源の有無を見ない
@@ -2122,7 +2128,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `canTakeBattleRole`（fn）：「スピリット状態でもアタックできる」（BS38-RVX06）を受けている異魔神ブレイヴは、アタックだけ引き継げる
 - `setBattler`（fn）：入れられなければ false（バトルは今のまま続く）
 - `clearAttacker`（fn）
-- `swapAttackersForBlock`（fn）：2体同時アタックで2体目がブロックされたとき、ブロックされた方を attackerInstanceId、もう1枚を coAttackerInstanceId に入れ替える
+- `promoteToAttacker`（fn）：2体同時アタックの2体目がブロック・指定アタック・【連刃】の当事者になったとき、attackerInstanceId に入れ替える。2体目でなければ何もしない
+- `designateAttackTarget`（fn）：指定アタックの成立。2体同時アタックの2体目が指定したら、その個体がブロックされる側になる（Q22999）
 - `clearBlockers`（fn）
 
 ## server/src/logic/blockDeclared.ts
@@ -2189,6 +2196,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/bounceStayChoice.ts
 
+- `BOUNCE_STAY_COST_AXES`（const）：alsoOnReturn＋optional（戻し待機中の「フィールドに残る」確認）でこのファイルが判定・支払いできる
 - `suspendBounceStayChoiceIfNeeded`（fn）
 - `applyBounceStayChoice`（fn）
 
@@ -3479,6 +3487,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `scaleReviveCostAction`（fn）：pickMany＋cost.action：1体につき払うコスト（count を持つアクション）を times 倍したコストアクションを作る（BS48-049 等）
 - `maxPayableReviveAction`（fn）：pickMany＋cost.action で最大何体ぶん払えるか（1..maxNeeded のうち unpayableReason が null の最大数）
 - `startRevivePickManyPayAction`（fn）：pickMany＋cost.action の支払い本体。bodyIds.length 体ぶんのコストを pay 経由で支払い、
+- `canPayOwnLifeOneToSelf`（fn）：cost.ownLifeOneToSelf（BS33-046-1・BS48-070・CB09-056）の支払い可否と支払い本体。
+- `payOwnLifeOneToSelf`（fn）
+- `kourinStackCandidates`（fn）：cost.kourinStack（BS40-052・CB08-032）で重ねられる手札の添字一覧。条件は無視できず（Q6415。
+- `applyKourinStack`（fn）：cost.kourinStack の重ねる手順。待機（破壊・戻し）を解いて同じ状態で残ったあとに、
 
 ## server/src/logic/reviveDrawCost.ts
 
@@ -3515,7 +3527,6 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/selfCoreVoidToll.ts
 
-- `validateAttackSelfCoreToll`（fn）：2体同時アタックでは2体それぞれに対して自己コア税を検証する
 - `paySelfCoreToVoidToll`（fn）
 
 ## server/src/logic/setBurstAction.ts
@@ -3566,6 +3577,12 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `recordBp`（fn）：1体を BP+（このターン／このバトルの間）。ownerPid＝効果を出した側
 - `braveCompositeOf`（fn）：ブレイヴ群がホストへ足すぶん。合体条件の確かめ直しが「そのブレイヴを除いた」ホストを作るときにも使う
 - `refreshLevelAsOverrides`（fn）
+
+## server/src/logic/state/continuousSnapshot.ts
+
+- `LevelAsSnapshot`（型）：Lv 扱い（levelAsContinuous）と色の付与（colorsAsContinuous／
+- `levelAsSnapshot`（fn）
+- `levelAsSnapshotEqual`（fn）
 
 ## server/src/logic/state/coreFloorPay.ts
 
@@ -4897,8 +4914,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## public/src/ui/grandwalkerCard.ts
 
-- `nexusRow`（fn）：普通のネクサスと、場に出た順に1列で並べる（置き場ごとに並べると、配置のたびに後ろの置き場のカードがずれる）。instanceId は出た順の通し番号
-- `skillButtons`（fn）：使うコアの数で呼び分けるので「起動」ではなく「神技：N」と出し、1枚に2つあれば2つとも出す。コアが足りないものは押せない形で残りの数を出す
+- `showsInSpiritZone`（fn）：【転神】中の創界神ネクサスをスピリット段へ移して見せるかの唯一の判定（自分・相手・PC・スマホ共通）。
+- `spiritRow`（fn）：スピリット段に並べる個体（スピリット・アルティメット＋【転神】中の創界神ネクサス）
+- `nexusRow`（fn）：普通のネクサスと、場に出た順に1列で並べる（置き場ごとに並べると、配置のたびに後ろの置き場のカードがずれる）。instanceId は出た順の通し番号。
+- `skillButtons`（fn）：使うコアの数で呼び分けるので「起動」ではなく「神技：N」「転神：N」と出し、1枚に2つあれば2つとも出す。コアが足りないものは押せない形で残りの数を出す
+- `domainButtons`（fn）：【神技：N】のボタンに出ない、今使える起動効果。フラッシュで使う【神域】（CB07-CP01 ほか）と、
 - `coreLockedNote`（fn）：コアを動かす場面（自分のメインステップ・支払い中）で押したときに出す理由
 
 ## public/src/ui/hand.ts
@@ -5106,6 +5126,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `saveSpiritScroll`（fn）
 - `layoutSpirits`（fn）
 - `revealBattlingSpirits`（fn）
+- `revealTenshinCards`（fn）
 - `installSpiritLayout`（fn）
 
 ## public/src/ui/statusMenu.ts

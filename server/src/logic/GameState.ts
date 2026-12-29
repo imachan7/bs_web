@@ -327,6 +327,37 @@ export function log(state: GameState, message: string): void {
     state.log.push(message)
 }
 
+// コア数の不変条件（#2399）: リザーブ等が負になったら0に戻して対戦を続けられるようにする
+// （負のまま残ると支払い表示まで壊れる）。本来は割る経路自体を直すのが正で、これは最後の網。
+// 操作名は内部の言葉なので対戦者のログには出さず、console.error だけに残す。
+// smoke（BS_DEBUG_CHECKS=1）では直すと負の値が隠れるので、直さず記録してテストを落とす
+// （checkNoMutationAfterSuspend と同じ形。記録は helpers が集計する）
+let negativeCoreProblems: string[] = []
+
+export function takeNegativeCores(): string[] {
+    const found = negativeCoreProblems
+    negativeCoreProblems = []
+    return found
+}
+
+export function clampNegativeCores(state: GameState, actionType: string): void {
+    const fix = (problem: string, apply: () => void): void => {
+        console.error(`[core-invariant] ${problem}（操作: ${actionType}）`)
+        if (DEBUG_CHECKS) negativeCoreProblems.push(`${problem}（操作: ${actionType}）`)
+        else apply()
+    }
+    for (const pid of ["p1", "p2"] as const) {
+        const p = state.players[pid]
+        const zones: [string, "reserve" | "trashCores" | "life"][] = [["リザーブ", "reserve"], ["トラッシュのコア", "trashCores"], ["ライフ", "life"]]
+        for (const [name, key] of zones) {
+            if (p[key] < 0) fix(`${pid}の${name}が${p[key]}になった`, () => { p[key] = 0 })
+        }
+        for (const inst of [...p.field.spirits, ...p.field.ultimates, ...nexusInstances(p), ...p.field.combinedBraves]) {
+            if (inst.cores < 0) fix(`${pid}の${inst.cardId}のコアが${inst.cores}になった`, () => { inst.cores = 0 })
+        }
+    }
+}
+
 // ── 中断と再開（docs/design/RESUME_STACK.md）──────────────────────────────
 // 中断を開始する。**pendingChoice を立てる箇所はすべてここを通す**。
 // ここが唯一の入口であることで、再開スタックの挿入境界（resumeInsertAt）のリセットを

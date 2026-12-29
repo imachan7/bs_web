@@ -14,6 +14,7 @@ import { ownFieldSymbolColors } from "../../../../shared/cost"
 import { combinedGateOk, continuousNegatedFor, effectActiveOnBoard, entryActive, entryConditionMet, whileEntryHolds } from "../../../../shared/rules/effectStop"
 import { boardResistanceAgainst, continuousEffectReaches } from "../../../../shared/rules/resistance"
 import { applyColorOverrides } from "./colorOverride"
+import { levelAsSnapshot, levelAsSnapshotEqual, type LevelAsSnapshot } from "./continuousSnapshot"
 import { applyProfileAsGrant } from "./profileAs"
 import { applyLiveTimedSymbolAdds, applyTimedSymbolSets } from "./timedSymbols"
 import { levelCostModCostIn } from "../../../../shared/rules/summonLevelCost"
@@ -318,31 +319,6 @@ export function braveCompositeOf(state: GameState, pid: PlayerId, braves: CardIn
     return composite
 }
 
-// Lv 扱い（levelAsContinuous）の写し。繰り返しの前周の結果を次周の判定に使う
-type LevelAsSnapshot = Map<string, { level: number; effectsOnly: boolean }>
-
-function levelAsSnapshot(state: GameState): LevelAsSnapshot {
-    const snap: LevelAsSnapshot = new Map()
-    for (const pid of ["p1", "p2"] as PlayerId[]) {
-        const field = state.players[pid].field
-        for (const inst of [...battlers(state.players[pid]), ...nexusInstances(state.players[pid]), ...field.combinedBraves]) {
-            if (inst.levelAsContinuous !== undefined) {
-                snap.set(inst.instanceId, { level: inst.levelAsContinuous, effectsOnly: inst.levelAsEffectsOnly === true })
-            }
-        }
-    }
-    return snap
-}
-
-function levelAsSnapshotEqual(a: LevelAsSnapshot, b: LevelAsSnapshot): boolean {
-    if (a.size !== b.size) return false
-    for (const [id, v] of a) {
-        const w = b.get(id)
-        if (w === undefined || w.level !== v.level || w.effectsOnly !== v.effectsOnly) return false
-    }
-    return true
-}
-
 // ソウルコアで働く写し効果（levelAs treatAs:"source"／bpEqualizeFamily／symbolFix copyFromSource。
 // BS34-039 八龍）が複数重なったときの「働き始めた時点」（#1348）。矛盾する効果は後から発揮した
 // 効果が優先（CONFIRMED_RULES・公式回答 #571）で、常在効果の「後から発揮した」＝後から働き
@@ -358,8 +334,7 @@ function soulCopyActivation(player: GameState["players"][PlayerId], source: Card
 // 届かないため、Lv 扱いの結果が変わらなくなるまで上限つきで繰り返す（issue #1037）。
 // 前周の Lv 扱いを次周の判定（currentLevel）へ種として渡し、今周に書かれなかった分は
 // 種を消してから次周へ進む（発生源が離れた・Lv が上がって効果が止まった分が残らない）。
-// 互いを前提に揺れ続ける盤面では上限で止め、最後の周の結果をそのまま使う
-const LEVEL_AS_REFRESH_MAX_PASSES = 8
+const LEVEL_AS_REFRESH_MAX_PASSES = 8 // 揺れ続ける盤面では上限で止め、最後の周の結果を使う
 
 // kind:"symbolAddGrant" の condition 判定（#1523 PR4）。末尾の網羅検査で、型に軸を足して
 // 判定を書き忘れると型検査が落ちる。effect は【連鎖】の条件無視（count 軸）を見るために渡す。
@@ -570,9 +545,14 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
         }
     }
     applyTimedCopies(state)
-    // 前周の Lv 扱いを種として戻す（連鎖の判定用。期間つきの写しの照合には混ぜないため
-    // applyTimedCopies の後）。今周の走査で書かれなかった種は走査の後で消す
+    // 前周の Lv 扱いと色の付与を種として戻す（連鎖の判定用。期間つきの写しの
+    // 照合には混ぜないため applyTimedCopies の後）。色は今周に書かれた分を控えて
+    // 走査の後で種と置き換える（種の古い色が今周の付与と混ざって残らないため）。
+    // シンボルの追加は種にしない（自分の追加分を数えて条件から外れる効果がある）
     const levelAsWritten = new Set<string>()
+    const colorsWritten = new Map<string, Color[]>()
+    const symbolColorsWritten = new Map<string, Color[]>()
+    const ultimateSymbolAsWritten = new Map<string, Color[]>()
     const setLevelAs = (inst: CardInstance, level: number): void => {
         inst.levelAsContinuous = level
         delete inst.levelAsEffectsOnly
@@ -583,8 +563,11 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
         for (const inst of [...battlers(state.players[pid]), ...nexusInstances(state.players[pid]), ...field.combinedBraves]) {
             const seed = prevLevelAs.get(inst.instanceId)
             if (seed === undefined) continue
-            inst.levelAsContinuous = seed.level
+            if (seed.level !== undefined) inst.levelAsContinuous = seed.level
             if (seed.effectsOnly) inst.levelAsEffectsOnly = true
+            if (seed.colors !== undefined) inst.colorsAsContinuous = [...seed.colors]
+            if (seed.symbolColors !== undefined) inst.symbolColorsAsContinuous = [...seed.symbolColors]
+            if (seed.ultimateSymbolAs !== undefined) inst.ultimateSymbolAsContinuous = [...seed.ultimateSymbolAs]
         }
     }
     // 合体しているブレイヴがホストへ足すぶんを組み直す（docs/design/BRAVE.md §3）。
@@ -802,6 +785,55 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
             return true
         }
         return false
+    }
+    // symbolFix（copyFromSource 以外）は本走査の後でまとめて適用する（#2445。
+    // 追加がすべて載った状態で条件を見るため。控える順は本走査の順のまま）
+    const deferredSymbolFix: { pid: PlayerId; source: CardInstance; effect: Extract<EffectDef, { kind: "symbolFix" }> }[] = []
+    const applySymbolFix = (pid: PlayerId, source: CardInstance, effect: Extract<EffectDef, { kind: "symbolFix" }>): void => {
+        const player = state.players[pid]
+        if (effect.copyFromSource) return
+        // 持ち主の対象スピリット（familyFilter一致）のシンボルを、そのスピリット元々の
+        // シンボル1色目でcount個に固定する（継続。BS08海底に眠りし古代都市Lv2）
+        if (!entryActive(state, pid, source, effect, currentLevel(source).level)) return
+        // phaseTurn（BS09-008炎皇帝アグニフォンLv2-3＝『自分のアタックステップ』、BS35-XX02-3＝『自分のターン』）
+        if (effect.phaseTurn) {
+            if (effect.phaseTurn.phase !== undefined && state.phase !== effect.phaseTurn.phase) return
+            if (effect.phaseTurn.turn === "own" && pid !== state.turnPlayer) return
+            if (effect.phaseTurn.turn === "opponent" && pid === state.turnPlayer) return
+        }
+        if (effect.condition && !symbolFixConditionMet(state, pid, source, effect.condition)) return
+        // target:"self" は発生源自身だけ（BS11-039 天使ティアエル）
+        const symbolFixTargets = effect.target === "self" ? [source] : [...((effect.kinds ?? ["spirit"]).includes("spirit") ? player.field.spirits : []), ...((effect.kinds ?? ["spirit"]).includes("ultimate") ? player.field.ultimates : [])]
+        for (const spirit of symbolFixTargets) {
+            if (effect.filter !== undefined && !matchesTarget(state, pid, spirit, effect.filter, source.instanceId)) continue
+            if (effect.nameContains !== undefined && !cardNameContains(spirit, effect.nameContains)) continue
+            if (effect.familyFilter && !matchesFamilyFilter(state, pid, spirit, effect.familyFilter) && !(effect.orKeyword && spiritHasKeywordOrLabel(state, pid, spirit, effect.orKeyword))) continue
+            if (effect.colorFilter !== undefined && !instHasColor(spirit, effect.colorFilter)) continue
+            if (effect.minCores !== undefined && spirit.cores < effect.minCores) continue
+            if (effect.minBp !== undefined && effectiveBp(state, pid, spirit) < effect.minBp) continue
+            noteCoverage(effect, "symbolFix")
+            // designatedColorOnSummon（BSC29-014）：召喚の軽減計算の間だけ、指定した色 count 個にする。
+            // 指定色は召喚中のカードを引数で受け取る読み側（shared/rules/symbols.ts）が決める
+            if (effect.designatedColorOnSummon && effect.summonedPick !== undefined) {
+                spirit.symbolsForSummonReduction = { designatedCount: effect.count ?? 0, pick: effect.summonedPick, on: effect.summonReductionOnly ? effect.on : ["summon"] }
+                continue
+            }
+            // symbols（BS35 F12）：複数色配列への固定（例：6色1つずつ）
+            if (effect.symbols !== undefined) {
+                const fixed = [...effect.symbols]
+                if (effect.summonReductionOnly) spirit.symbolsForSummonReduction = { symbols: fixed, ...(effect.summonedPick !== undefined ? { pick: effect.summonedPick } : {}), on: effect.on }
+                else spirit.symbolsOverrideContinuous = fixed
+                continue
+            }
+            // color 指定時はその色に固定する（省略時は対象が元々持つシンボルの1色目）
+            const baseColor = effect.color ?? onlyColors(getCard(spirit.cardId).symbol)[0]
+            if (!baseColor) continue
+            const fixed = new Array<Color>(effect.count ?? 0).fill(baseColor)
+            // summonReductionOnly：召喚の軽減計算のあいだだけ使う置き場へ入れる。
+            // summonedPick（BS30-068-1）は刻印に一緒に持たせ、読み側が召喚中のカードと照合する
+            if (effect.summonReductionOnly) spirit.symbolsForSummonReduction = { symbols: fixed, ...(effect.summonedPick !== undefined ? { pick: effect.summonedPick } : {}), on: effect.on }
+            else spirit.symbolsOverrideContinuous = fixed
+        }
     }
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         for (const source of effectSources(state, pid)) {
@@ -1158,10 +1190,15 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                         if (effect.name !== undefined && !cardNameIs(target, effect.name)) continue
                         if (effect.nameIncludes !== undefined && !cardNameContains(target, effect.nameIncludes)) continue
                         if (effect.familyFilter !== undefined && !matchesFamilyFilter(state, pid, target, effect.familyFilter)) continue
-                        const colorDest = effect.symbolOnly === true
-                            ? (target.symbolColorsAsContinuous ??= [])
-                            : (target.colorsAsContinuous ??= [])
-                        for (const c of effect.colors) if (!colorDest.includes(c)) colorDest.push(c)
+                        // symbolOnly はシンボルの色だけに足す（色そのものは変えない）
+                        const colorDest = effect.symbolOnly === true ? (target.symbolColorsAsContinuous ??= []) : (target.colorsAsContinuous ??= [])
+                        const writtenMap = effect.symbolOnly === true ? symbolColorsWritten : colorsWritten
+                        const writtenColors = writtenMap.get(target.instanceId) ?? []
+                        writtenMap.set(target.instanceId, writtenColors)
+                        for (const c of effect.colors) {
+                            if (!colorDest.includes(c)) colorDest.push(c)
+                            if (!writtenColors.includes(c)) writtenColors.push(c)
+                        }
                         if (effect.alsoUltimateSymbol === true) target.alsoUltimateSymbolContinuous = true
                         if (effect.alsoGodSymbol === true) target.alsoGodSymbolContinuous = true
                     }
@@ -1179,6 +1216,9 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                         if (effect.colorFilter !== undefined && !instColors(target).includes(effect.colorFilter)) continue
                         if (!target.ultimateSymbolAsContinuous) target.ultimateSymbolAsContinuous = []
                         if (!target.ultimateSymbolAsContinuous.includes(effect.color)) target.ultimateSymbolAsContinuous.push(effect.color)
+                        const writtenUltimate = ultimateSymbolAsWritten.get(target.instanceId) ?? []
+                        ultimateSymbolAsWritten.set(target.instanceId, writtenUltimate)
+                        if (!writtenUltimate.includes(effect.color)) writtenUltimate.push(effect.color)
                     }
                     continue
                 }
@@ -1276,49 +1316,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                     continue
                 }
                 if (effect.kind === "symbolFix") {
-                    if (effect.copyFromSource) continue
-                    // 持ち主の対象スピリット（familyFilter一致）のシンボルを、そのスピリット元々の
-                    // シンボル1色目でcount個に固定する（継続。BS08海底に眠りし古代都市Lv2）
-                    if (!entryActive(state, pid, source, effect, currentLevel(source).level)) continue
-                    // phaseTurn（BS09-008炎皇帝アグニフォンLv2-3＝『自分のアタックステップ』、BS35-XX02-3＝『自分のターン』）
-                    if (effect.phaseTurn) {
-                        if (effect.phaseTurn.phase !== undefined && state.phase !== effect.phaseTurn.phase) continue
-                        if (effect.phaseTurn.turn === "own" && pid !== state.turnPlayer) continue
-                        if (effect.phaseTurn.turn === "opponent" && pid === state.turnPlayer) continue
-                    }
-                    if (effect.condition && !symbolFixConditionMet(state, pid, source, effect.condition)) continue
-                    // target:"self" は発生源自身だけ（BS11-039 天使ティアエル）
-                    const symbolFixTargets = effect.target === "self" ? [source] : [...((effect.kinds ?? ["spirit"]).includes("spirit") ? player.field.spirits : []), ...((effect.kinds ?? ["spirit"]).includes("ultimate") ? player.field.ultimates : [])]
-                    for (const spirit of symbolFixTargets) {
-                        if (effect.filter !== undefined && !matchesTarget(state, pid, spirit, effect.filter, source.instanceId)) continue
-                        if (effect.nameContains !== undefined && !cardNameContains(spirit, effect.nameContains)) continue
-                        if (effect.familyFilter && !matchesFamilyFilter(state, pid, spirit, effect.familyFilter) && !(effect.orKeyword && spiritHasKeywordOrLabel(state, pid, spirit, effect.orKeyword))) continue
-                        if (effect.colorFilter !== undefined && !instHasColor(spirit, effect.colorFilter)) continue
-                        if (effect.minCores !== undefined && spirit.cores < effect.minCores) continue
-                        if (effect.minBp !== undefined && effectiveBp(state, pid, spirit) < effect.minBp) continue
-                        noteCoverage(effect, "symbolFix")
-                        // designatedColorOnSummon（BSC29-014）：召喚の軽減計算の間だけ、指定した色 count 個にする。
-                        // 指定色は召喚中のカードを引数で受け取る読み側（shared/rules/symbols.ts）が決める
-                        if (effect.designatedColorOnSummon && effect.summonedPick !== undefined) {
-                            spirit.symbolsForSummonReduction = { designatedCount: effect.count ?? 0, pick: effect.summonedPick, on: effect.summonReductionOnly ? effect.on : ["summon"] }
-                            continue
-                        }
-                        // symbols（BS35 F12）：複数色配列への固定（例：6色1つずつ）
-                        if (effect.symbols !== undefined) {
-                            const fixed = [...effect.symbols]
-                            if (effect.summonReductionOnly) spirit.symbolsForSummonReduction = { symbols: fixed, ...(effect.summonedPick !== undefined ? { pick: effect.summonedPick } : {}), on: effect.on }
-                            else spirit.symbolsOverrideContinuous = fixed
-                            continue
-                        }
-                        // color 指定時はその色に固定する（省略時は対象が元々持つシンボルの1色目）
-                        const baseColor = effect.color ?? onlyColors(getCard(spirit.cardId).symbol)[0]
-                        if (!baseColor) continue
-                        const fixed = new Array<Color>(effect.count ?? 0).fill(baseColor)
-                        // summonReductionOnly：召喚の軽減計算のあいだだけ使う置き場へ入れる。
-                        // summonedPick（BS30-068-1）は刻印に一緒に持たせ、読み側が召喚中のカードと照合する
-                        if (effect.summonReductionOnly) spirit.symbolsForSummonReduction = { symbols: fixed, ...(effect.summonedPick !== undefined ? { pick: effect.summonedPick } : {}), on: effect.on }
-                        else spirit.symbolsOverrideContinuous = fixed
-                    }
+                    if (!effect.copyFromSource) deferredSymbolFix.push({ pid, source, effect })
                     continue
                 }
                 if (effect.kind === "braveStatsAs") {
@@ -1618,16 +1616,28 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
             }
         }
     }
-    // 今周の走査で書かれなかった Lv 扱いの種を消す（発生源が離れた・Lv が上がって
-    // 効果が止まった分）。これで今周の結果が次の周の種になる
+    // 今周の走査で書かれなかった Lv 扱いの種を消し、色の付与は種を今周に
+    // 書かれた分で置き換える。これで今周の結果が次の周の種になる
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         const field = state.players[pid].field
         for (const inst of [...battlers(state.players[pid]), ...nexusInstances(state.players[pid]), ...field.combinedBraves]) {
-            if (levelAsWritten.has(inst.instanceId)) continue
-            delete inst.levelAsContinuous
-            delete inst.levelAsEffectsOnly
+            if (!levelAsWritten.has(inst.instanceId)) {
+                delete inst.levelAsContinuous
+                delete inst.levelAsEffectsOnly
+            }
+            const writtenColors = colorsWritten.get(inst.instanceId)
+            if (writtenColors === undefined) delete inst.colorsAsContinuous
+            else inst.colorsAsContinuous = writtenColors
+            const writtenSymbolColors = symbolColorsWritten.get(inst.instanceId)
+            if (writtenSymbolColors === undefined) delete inst.symbolColorsAsContinuous
+            else inst.symbolColorsAsContinuous = writtenSymbolColors
+            const writtenUltimate = ultimateSymbolAsWritten.get(inst.instanceId)
+            if (writtenUltimate === undefined) delete inst.ultimateSymbolAsContinuous
+            else inst.ultimateSymbolAsContinuous = writtenUltimate
         }
     }
+    // 控えておいた symbolFix を、シンボルの追加がすべて載った状態で本走査の順に適用する
+    for (const deferred of deferredSymbolFix) applySymbolFix(deferred.pid, deferred.source, deferred.effect)
     // ---- 2パス目：armorEffectiveGrant（BS12-031メカニフォンLv2） ----
     // 「このスピリットが持つ【装甲】（付与された分も含めた実効の色）を自分のスピリットすべてに与える」。
     // ①の静的＋通常付与（armorColorsGranted/heavyArmorColorsGrantedの再構築）が全て終わったあとに

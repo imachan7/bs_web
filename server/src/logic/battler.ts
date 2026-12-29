@@ -40,8 +40,8 @@ export function clearAttacker(battle: BattleState, instanceId?: string): void {
     }
 }
 
-// 2体同時アタックで2体目がブロックされたとき、ブロックされた方を attackerInstanceId、もう1枚を coAttackerInstanceId に入れ替える
-export function swapAttackersForBlock(battle: BattleState, instanceId: string): void {
+// 2体同時アタックの2体目がブロック・指定アタック・【連刃】の当事者になったとき、attackerInstanceId に入れ替える。2体目でなければ何もしない
+export function promoteToAttacker(battle: BattleState, instanceId: string): void {
     if (battle.coAttackerInstanceId !== instanceId) return
     const b = battle as Writable
     b.coAttackerInstanceId = b.attackerInstanceId
@@ -50,7 +50,7 @@ export function swapAttackersForBlock(battle: BattleState, instanceId: string): 
 
 // 指定アタックの成立。2体同時アタックの2体目が指定したら、その個体がブロックされる側になる（Q22999）
 export function designateAttackTarget(state: GameState, battle: BattleState, attacker: CardInstance, target: CardInstance): void {
-    swapAttackersForBlock(battle, attacker.instanceId)
+    promoteToAttacker(battle, attacker.instanceId)
     battle.directed = true
     battle.directedTargetInstanceId = target.instanceId
     battle.directedSeq = ++state.eventSeq

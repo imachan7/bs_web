@@ -22,7 +22,8 @@ export interface DebugInstance {
     kourinOrigins?: string[] // 煌臨元カード（先頭が一番上）
     underCards?: string[] // 下に裏向きで置いたカード（【毒刃】など）
     deckSideCores?: number // この個体のデッキの横のコア（CB01-X04）
-    braves?: DebugBraveSpec[] // 合体させるブレイヴ（スピリット・アルティメット。attachBrave を通すので合体時の誘発も起きる）
+    braves?: DebugBraveSpec[] // 合体させるブレイヴ（スピリット・アルティメット・創界神ネクサス。attachBrave を通すので合体時の誘発も起きる）
+    tenshin?: CardInstance["tenshin"] // 【転神】中の状態（画面点検・試作用）
 }
 
 export interface DebugPlayerBoard {
@@ -84,6 +85,7 @@ function toInstances(specs: DebugInstance[] | undefined, turn: number): CardInst
         if (spec.kourinOrigins) inst.kourinOrigins = [...spec.kourinOrigins]
         if (spec.underCards) inst.underCards = [...spec.underCards]
         if (spec.deckSideCores !== undefined) inst.deckSideCores = spec.deckSideCores
+        if (spec.tenshin !== undefined) inst.tenshin = { ...spec.tenshin }
         return inst
     })
 }
@@ -124,7 +126,8 @@ export function applyDebugBoard(state: GameState, board: DebugBoard): string | n
             checkCardIds(spec.field?.ultimates?.map((s) => s.cardId), `${pid}のフィールド（アルティメット）`) ??
             checkCardIds(spec.field?.ultimates?.flatMap((s) => (s.braves ?? []).map(braveCardIdOf)), `${pid}のフィールド（ブレイヴ）`) ??
             checkCardIds(spec.field?.nexuses?.map((s) => s.cardId), `${pid}のフィールド（ネクサス）`) ??
-            checkCardIds(spec.field?.grandwalkers?.map((s) => s.cardId), `${pid}のフィールド（創界神ネクサス）`)
+            checkCardIds(spec.field?.grandwalkers?.map((s) => s.cardId), `${pid}のフィールド（創界神ネクサス）`) ??
+            checkCardIds(spec.field?.grandwalkers?.flatMap((s) => (s.braves ?? []).map(braveCardIdOf)), `${pid}のフィールド（ブレイヴ）`)
         if (err) return err
         // 置き場を取り違えると、種類の決まりが外れた盤面になる
         for (const zone of ["nexuses", "grandwalkers"] as const) {
@@ -205,6 +208,9 @@ export function applyDebugBoard(state: GameState, board: DebugBoard): string | n
             })
             ;(spec.field.ultimates ?? []).forEach((s, i) => {
                 for (const b of s.braves ?? []) attachDebugBrave(p.field.ultimates[i]!, b)
+            })
+            ;(spec.field.grandwalkers ?? []).forEach((s, i) => {
+                for (const b of s.braves ?? []) attachDebugBrave(p.field.grandwalkers[i]!, b)
             })
         }
         // このターン限定の効果は盤面と噛み合わなくなるので落とす
