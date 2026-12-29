@@ -1342,7 +1342,7 @@ export function declareBurst(state: GameState, record: DeclaredBurst): void {
         // 別のカードの効果で発動したとき（BS28-040・BS34-054）は、この権利を使わない
         const player = state.players[record.pid]
         const index = player.trashCards.indexOf(record.cardId)
-        if (index !== -1) player.trashCards.splice(index, 1)
+        if (index !== -1) takeFromTrash(state, record.pid, index, { effectOf: record.pid })
         const name = getCard(record.cardId).name
         const names = player.usedOncePerGameNames ?? []
         if (!names.includes(name)) player.usedOncePerGameNames = [...names, name]
