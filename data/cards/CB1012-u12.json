@@ -1,0 +1,425 @@
+[
+  {
+    "cardId": "CB10-066",
+    "name": "カブトクナイガン",
+    "type": "brave",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "剣刃"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      }
+    ],
+    "symbol": [],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "自分のスピリットの「カブト」の効果でデッキからオープンされたこのカードは、手札に加えられる。\n合体条件：仮面\n【合体中】『このスピリットのアタック時』\n自分のリザーブの[ソウルコア]か、自分のトラッシュの[ソウルコア]以外のコア2個を自分のスピリットに置ける。\nさらに、スピリットの「カブト」との合体中、このスピリットに赤シンボル1つを追加する。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 3000
+      }
+    ],
+    "braveConditionText": "仮面",
+    "braveKind": "normal",
+    "braveCondition": {
+      "family": "仮面"
+    },
+    "effects": [
+      {
+        "id": "CB10-066-e1",
+        "kind": "openedBy",
+        "levels": null,
+        "by": "sourceDeckOpen",
+        "source": {
+          "side": "own",
+          "cardType": "spirit",
+          "cardNameIncludes": "カブト"
+        },
+        "timing": "immediate",
+        "dest": "hand",
+        "optional": true
+      },
+      {
+        "id": "CB10-066-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "whileCombined": true,
+        "optional": true,
+        "action": {
+          "type": "chooseActionMode",
+          "viableOnly": true,
+          "modes": [
+            {
+              "label": "リザーブの[ソウルコア]を自分のスピリットに置く",
+              "actions": [
+                {
+                  "type": "moveSoulCore",
+                  "from": "reserve",
+                  "to": "instance",
+                  "destKind": "spirit"
+                }
+              ]
+            },
+            {
+              "label": "トラッシュの[ソウルコア]以外のコア2個を自分のスピリットに置く",
+              "actions": [
+                {
+                  "type": "placeCores",
+                  "from": "trash",
+                  "to": "spirit",
+                  "count": 2,
+                  "excludeSoulCore": true,
+                  "spread": true
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB10-066-e3",
+        "kind": "symbolAddGrant",
+        "levels": null,
+        "whileCombined": true,
+        "target": "self",
+        "filter": {
+          "nameContains": "カブト",
+          "attackingOnly": true
+        },
+        "color": "red"
+      }
+    ]
+  },
+  {
+    "cardId": "CB10-067",
+    "name": "ガンガンセイバー",
+    "type": "brave",
+    "colors": [
+      "purple"
+    ],
+    "cost": 4,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "剣刃"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "トラッシュにあるこのカードは、カード名に「ゴースト」を含む自分のスピリットがアタック/ブロックしている間、フラッシュタイミングで召喚できる。\n合体条件：仮面＆魔影\n【合体中】\n自分の【チェンジ】で入れ替えるとき、このブレイヴをコスト0にする。\n【合体中】『このスピリットのアタック時』\nターンに1回、相手のスピリットのコア1個を他の相手のスピリットに移動させることで、自分はデッキから1枚ドローする。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 3000
+      }
+    ],
+    "braveConditionText": "仮面＆魔影",
+    "braveKind": "normal",
+    "braveCondition": {
+      "familyAll": [
+        "仮面",
+        "魔影"
+      ]
+    },
+    "effects": [
+      {
+        "id": "CB10-067-e1",
+        "kind": "flashSummonFromTrash",
+        "levels": null,
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "ownBattler": {
+          "nameContains": "ゴースト"
+        },
+        "payRequirement": "normal"
+      },
+      {
+        "id": "CB10-067-e2",
+        "kind": "globalConstraint",
+        "levels": null,
+        "whileCombined": true,
+        "constraint": {
+          "type": "changeSwapBraveCostZero"
+        }
+      },
+      {
+        "id": "CB10-067-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "whileCombined": true,
+        "optional": false,
+        "oncePerTurn": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveCoresFromSpirit",
+            "maxCount": 1,
+            "exactCount": true
+          },
+          "then": {
+            "type": "draw",
+            "count": 1
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB10-068",
+    "name": "クローモジュール",
+    "type": "brave",
+    "colors": [
+      "white"
+    ],
+    "cost": 3,
+    "reduction": [
+      "white",
+      "white"
+    ],
+    "family": [
+      "心具"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      }
+    ],
+    "symbol": [],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "合体条件：仮面＆武装\n【合体中】\nこのスピリットは、カード名に「モジュール」を含むブレイヴ4つまでと合体できる。\n【合体中】『このスピリットのブロック時』\nBPを比べ相手のスピリットだけを破壊したとき、相手のライフのコア1個を相手のリザーブに置く。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 4000
+      }
+    ],
+    "braveConditionText": "仮面＆武装",
+    "braveKind": "normal",
+    "braveCondition": {
+      "familyAll": [
+        "仮面",
+        "武装"
+      ]
+    },
+    "effects": [
+      {
+        "id": "CB10-068-e1",
+        "kind": "constraint",
+        "levels": null,
+        "whileCombined": true,
+        "constraint": {
+          "type": "combineLimit",
+          "limit": 4,
+          "braveNameContains": "モジュール"
+        }
+      },
+      {
+        "id": "CB10-068-e2",
+        "kind": "triggered",
+        "trigger": "onBattleWin",
+        "heading": "block",
+        "levels": null,
+        "whileCombined": true,
+        "optional": false,
+        "action": {
+          "type": "lifeCrush",
+          "dest": "reserve",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB10-069",
+    "name": "チェーンソーモジュール",
+    "type": "brave",
+    "colors": [
+      "white"
+    ],
+    "cost": 4,
+    "reduction": [
+      "white",
+      "white"
+    ],
+    "family": [
+      "心具"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1『このブレイヴの召喚時』\n相手のスピリット1体を手札に戻し、ボイドからコア1個を自分のリザーブに置く。\n合体条件：仮面＆武装\n【合体中】\nこのスピリットは、カード名に「モジュール」を含むブレイヴ4つまでと合体できる。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 5000
+      }
+    ],
+    "braveConditionText": "仮面＆武装",
+    "braveKind": "normal",
+    "braveCondition": {
+      "familyAll": [
+        "仮面",
+        "武装"
+      ]
+    },
+    "effects": [
+      {
+        "id": "CB10-069-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "return",
+              "to": "hand",
+              "count": 1
+            },
+            {
+              "type": "placeCores",
+              "from": "void",
+              "to": "reserve",
+              "count": 1
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB10-069-e2",
+        "kind": "constraint",
+        "levels": null,
+        "whileCombined": true,
+        "constraint": {
+          "type": "combineLimit",
+          "limit": 4,
+          "braveNameContains": "モジュール"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB10-070",
+    "name": "ホッピングモジュール",
+    "type": "brave",
+    "colors": [
+      "white"
+    ],
+    "cost": 4,
+    "reduction": [
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "心具"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      }
+    ],
+    "symbol": [],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "合体条件：仮面＆武装\n【合体中】\nこのスピリットは、カード名に「モジュール」を含むブレイヴ4つまでと合体できる。\n【合体中】『このスピリットのアタック/ブロック時』\nバトル終了時、ターンに1回、このスピリットは回復する。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 3000
+      }
+    ],
+    "braveConditionText": "仮面＆武装",
+    "braveKind": "normal",
+    "braveCondition": {
+      "familyAll": [
+        "仮面",
+        "武装"
+      ]
+    },
+    "effects": [
+      {
+        "id": "CB10-070-e1",
+        "kind": "constraint",
+        "levels": null,
+        "whileCombined": true,
+        "constraint": {
+          "type": "combineLimit",
+          "limit": 4,
+          "braveNameContains": "モジュール"
+        }
+      },
+      {
+        "id": "CB10-070-e2",
+        "kind": "triggered",
+        "trigger": "onBattleEnd",
+        "heading": "attackOrBlock",
+        "levels": null,
+        "whileCombined": true,
+        "optional": false,
+        "oncePerTurn": true,
+        "eventTarget": "ignore",
+        "action": {
+          "type": "refresh",
+          "target": "self"
+        }
+      }
+    ]
+  }
+]

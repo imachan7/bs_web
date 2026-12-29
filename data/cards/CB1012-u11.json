@@ -1,0 +1,332 @@
+[
+  {
+    "cardId": "CB10-048",
+    "name": "仮面ライダー龍玄・黄泉 ヨモツヘグリアームズ",
+    "type": "spirit",
+    "colors": [
+      "green",
+      "purple"
+    ],
+    "cost": 5,
+    "reduction": [
+      "green",
+      "green"
+    ],
+    "family": [
+      "仮面"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：「アームズ」＆コスト3以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nこのカード/スピリットのシンボルと軽減シンボルは黄としても扱う。\n手札にあるこのカードは[ソウルコア]をトラッシュに置くかわりに、自分のライフのコア1個をボイドに置くことで《煌臨》できる。\nこの効果で自分のバーストは発動できない。\nLv1･Lv2『このスピリットの召喚/煌臨時』\nボイドからコア2個をこのスピリットに置く。",
+    "effects": [
+      {
+        "id": "CB10-048-e1",
+        "kind": "kourin",
+        "from": [
+          "hand"
+        ],
+        "kourinKind": "normal",
+        "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "nameContains": "アームズ",
+          "cost": {
+            "min": 3
+          }
+        },
+        "window": {
+          "phase": "attack",
+          "turn": "both",
+          "timing": "flash"
+        },
+        "altPayLifeToVoid": {
+          "from": "hand",
+          "noOwnBurst": true
+        }
+      },
+      {
+        "id": "CB10-048-e2a",
+        "kind": "reductionAlsoColor",
+        "levels": null,
+        "scope": "self",
+        "colors": [
+          "yellow"
+        ]
+      },
+      {
+        "id": "CB10-048-e2b",
+        "kind": "colorAs",
+        "levels": null,
+        "symbolOnly": true,
+        "colors": [
+          "yellow"
+        ]
+      },
+      {
+        "id": "CB10-048-e3a",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "target": "self",
+          "count": 2
+        }
+      },
+      {
+        "id": "CB10-048-e3b",
+        "kind": "triggered",
+        "trigger": "onKourin",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "target": "self",
+          "count": 2
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB10-059",
+    "name": "仮面ライダーフォーゼ メテオなでしこフュージョンステイツ",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 10,
+    "reduction": [
+      "white",
+      "white",
+      "white",
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "仮面",
+      "武装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 10000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 12000
+      },
+      {
+        "level": 3,
+        "cores": 6,
+        "bp": 20000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": true,
+    "rarity": "R",
+    "limited": false,
+    "effect": "フラッシュ：\n【チェンジ：コスト7[白][白][白][白]】\n(この効果は手札から使用できる)\n自分のブレイヴ1つにつき、相手のスピリット/アルティメット1体を好きな順番でデッキの下に戻す。\nこの効果発揮後、このカードを破棄するか、系統：「仮面」と「武装」を持つコスト7以上の自分のスピリットと回復状態で入れ替える。\nバトル中ならバトルを続ける。\nLv2･Lv3『このスピリットのアタック時』\nこのスピリットのブレイヴ1つにつき、このスピリットに白のシンボル1つを追加する。",
+    "effects": [
+      {
+        "id": "CB10-059-e1",
+        "kind": "handActivated",
+        "keyword": "change",
+        "timing": "flash",
+        "cost": {
+          "pay": 7,
+          "reduction": [
+            "white",
+            "white",
+            "white",
+            "white"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "change",
+          "then": {
+            "type": "return",
+            "to": "deckBottom",
+            "count": 1,
+            "countCounter": {
+              "ownBraves": {}
+            },
+            "filter": {
+              "kinds": [
+                "spirit",
+                "ultimate"
+              ]
+            }
+          },
+          "swap": {
+            "filter": {
+              "familyAll": [
+                "仮面",
+                "武装"
+              ],
+              "cost": {
+                "min": 7
+              }
+            },
+            "state": "refreshed"
+          }
+        }
+      },
+      {
+        "id": "CB10-059-e2",
+        "kind": "symbolAddGrant",
+        "levels": [
+          2,
+          3
+        ],
+        "target": "self",
+        "filter": {
+          "attackingOnly": true
+        },
+        "color": "white",
+        "counter": "selfBraveCount"
+      }
+    ]
+  },
+  {
+    "cardId": "CB10-065",
+    "name": "仮面ライダーデューク ドラゴンエナジーアームズ",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 7,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "仮面"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 13000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【バースト：相手のスピリット/アルティメットのアタック後】\nブレイヴのコストを無視して、コスト6以下の相手のスピリット1体を破壊する。\nこの効果発揮後、このカードをコストを支払わずに召喚する。\nLv2･Lv3『このスピリットのアタック時』\n相手のバースト1つの内容を見ることができる。\nそうしたとき、自分の手札にあるそのカードと同じ色の、カード名に「アームズ」を含むカード1枚を破棄することで、そのバーストを破棄する。",
+    "effects": [
+      {
+        "id": "CB10-065-e1",
+        "kind": "burst",
+        "event": "anySpiritAttacked",
+        "subjectSide": "opponent",
+        "subjectKinds": [
+          "spirit",
+          "ultimate"
+        ],
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "costIgnoringBraves": {
+                  "max": 6
+                }
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "summon",
+              "from": "burst"
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB10-065-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "peekOpponentBurst",
+          "then": [
+            {
+              "type": "pay",
+              "cost": {
+                "type": "discard",
+                "from": "hand",
+                "side": "own",
+                "count": 1,
+                "pick": {
+                  "sameColorAsRevealed": true,
+                  "nameIncludes": "アームズ"
+                }
+              },
+              "then": {
+                "type": "discard",
+                "from": "burst",
+                "side": "opponent"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+]

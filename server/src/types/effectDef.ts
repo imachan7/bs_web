@@ -34,6 +34,7 @@ export type ActivatedCondition =
     | { braveBothSlots: TargetFilter }
     | { ownLifeAtMost: number }
     | { ownAttackerMatches: ResolvedTargetFilter } // アタックしている自分のスピリット/アルティメット（【転神】含む）が絞り込みに合うとき（WSB-14・BS49-XX02）
+    | { ownNameCountAtMost: { name: string; count: number } } // F1012-9（CB10-024）：自分のフィールドの指定カード名（完全一致・名前扱い込み）が count 体以下のとき
 
 // flashSummonFromHand の条件（共有の flashSummonFromHandConditionMet が Board で評価する）。
 // count と atLeast は組で必須にし、Board で数えられるカウンタだけを許す（F12・BSC28-X05-1）
@@ -296,6 +297,7 @@ type EffectDefBase =
           soulWhen?: { onto: ResolvedTargetFilter; soul: "keep" } // 指定条件の重ね先に《煌臨》するとき[ソウルコア]をトラッシュに置かずに重ねられる（SD41-007-2）
           ignoreConditionOnto?: TargetFilter // F47-1（BS47-012）：対象がこの絞り込みに合うとき、条件（filter）を無視して《煌臨》できる（種類・[ソウルコア]・タイミング・制限は残る。KOURIN.md §4.3）
           requireSummonCondition?: true // 【召喚/煌臨条件】：カードの summonCondition を《煌臨》の条件にも使う。召喚条件を無視する効果は煌臨には効かない（CB04-XX01）
+          altPayLifeToVoid?: { from: "hand"; noOwnBurst: boolean } // F1012-16（CB10-048）：手札にあるとき、[ソウルコア]をトラッシュに置くかわりに自分のライフのコア1個をボイドに置くことで《煌臨》できる（Q13911：[ソウルコア]がトラッシュに置ける状態でなければ不可。noOwnBurst＝この効果で自分のバーストは発動できない）
       }
     | {
           id: string

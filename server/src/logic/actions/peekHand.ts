@@ -1,18 +1,20 @@
 // 相手の手札を見るアクションのハンドラ
 import type { ActionHandler, ActionRegistry } from "./types"
-import type { Color, EffectAction, TargetFilter } from "../../type"
+import type { CardPick, Color, EffectAction, TargetFilter } from "../../type"
 import { log, getCard, suspend } from "../GameState"
 import { recordMoved } from "../record"
 import { matchesPick } from "./revealAction"
 import { zoneCardCostAs } from "../../../../shared/cost"
+import { cardColorsInZone } from "../../../../shared/rules/level"
 import { requestCardChoice } from "../targeting"
 import { onDeckInsertAt, onDeckRemoveTop } from "../zones/deckFaceUp"
 import { burstCardIgnoresEffects } from "../keywords/burst"
 import { notifyHandGained } from "../fieldEventTriggers"
 import { handGainCapRemaining, handGainDenial, recordEffectHandGain } from "../handGate"
 
-// revealOpponentBurst の then の中にある colorNotInRevealed の印を、オープンしたカードの色で置き換える／外す。
-// 色は recordScope の記録から読まず、開いたカードから action へ載せ替えて運ぶ（設計の原則3。F13②）
+// revealOpponentBurst / peekOpponentBurst の then の中にある colorNotInRevealed・sameColorAsRevealed の印を、
+// オープン／確認したカードの色で置き換える／外す。
+// 色は recordScope の記録や state の一時欄から読まず、開いた／見たカードから action へ載せ替えて運ぶ（設計の原則3。F13②・F1012-18）
 // colors=null は「印だけ外す」（使用可否の下見用。targetRequirement が使う）
 function mapRevealedColor(action: EffectAction, colors: Color[] | null): EffectAction {
     let a = action
@@ -21,12 +23,24 @@ function mapRevealedColor(action: EffectAction, colors: Color[] | null): EffectA
         const { colorNotInRevealed: _dropped, ...rest } = filter
         a = { ...a, filter: colors !== null ? { ...rest, colorNotIn: colors } : rest } as EffectAction
     }
+    const pick = (a as { pick?: CardPick }).pick
+    if (pick?.sameColorAsRevealed) {
+        const { sameColorAsRevealed: _dropped, ...rest } = pick
+        a = { ...a, pick: colors !== null ? { ...rest, color: colors } : rest } as EffectAction
+    }
     if (a.type === "sequence") return { ...a, actions: a.actions.map((x) => mapRevealedColor(x, colors)) }
     if (a.type === "if") {
         return {
             ...a,
             then: mapRevealedColor(a.then, colors),
             ...(a.else !== undefined ? { else: mapRevealedColor(a.else, colors) } : {}),
+        }
+    }
+    if (a.type === "pay") {
+        return {
+            ...a,
+            cost: mapRevealedColor(a.cost, colors),
+            then: mapRevealedColor(a.then, colors),
         }
     }
     return a
@@ -81,14 +95,14 @@ const peekOpponentDeckTopHandler: ActionHandler<"peekOpponentDeckTop"> = (ctx) =
     log(state, `${state.players[owner].name}は${target.name}のデッキの1番上の内容を見た。`)
 }
 
-const peekOpponentBurstHandler: ActionHandler<"peekOpponentBurst"> = (ctx) => {
+const peekOpponentBurstHandler: ActionHandler<"peekOpponentBurst"> = (ctx, action) => {
     const { state, owner, opp, sourceName } = ctx
     const target = state.players[opp]
     if (target.burst === null) {
         log(state, `${sourceName}：${target.name}はバーストをセットしておらず、発動しなかった。`)
         return
     }
-    // BS43-071 Q7064・BS44-012 Q7168：効果を受けないバーストは表にして確認させた後、再び裏向きでセットに戻す（後続の破棄等に繋げない）
+    // BS43-071 Q7064・BS44-012 Q7168・CB10-065 Q13940：効果を受けないバーストは表にして確認させた後、再び裏向きでセットに戻す（見たことにならず、後続の破棄等に繋げない）
     if (burstCardIgnoresEffects(state, opp, target.burst, owner)) {
         recordMoved(state, [])
         log(state, `${sourceName}：${target.name}のバースト「${getCard(target.burst).name}」は効果を受けないため、表にして確認させた後、再び裏向きでセットした。`)
@@ -97,6 +111,11 @@ const peekOpponentBurstHandler: ActionHandler<"peekOpponentBurst"> = (ctx) => {
     state.players[owner].peekedOpponentBurstCardId = target.burst
     recordMoved(state, [target.burst]) // 「コスト6以上のとき破棄」など、見た内容で続きを分けるため（見た本人だけが知る内容は log に出さない）
     log(state, `${state.players[owner].name}は${target.name}のバーストの内容を見た。`)
+    if (action.then) {
+        // 見たバーストの色（colorAs 込み）を action へ載せて続きへ渡す。1色でも重なれば「同じ色」（Q13938）
+        const colors = cardColorsInZone(getCard(target.burst), "other")
+        ctx.resolve({ type: "sequence", actions: action.then.map((next) => bindRevealedColors(next, colors)) })
+    }
 }
 
 const revealOpponentBurstHandler: ActionHandler<"revealOpponentBurst"> = (ctx, action) => {

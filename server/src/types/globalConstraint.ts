@@ -41,7 +41,7 @@ export type GlobalConstraintDef =
     | { type: "noHandGainByEffect"; exceptSourceColors?: Color[]; from?: HandGainFrom[] } // exceptSourceColors に一致する色を含む発生源の効果は止めない（多色含む）。from 省略時は全出所を止める
     | { type: "handGainCap"; max: number; sourceTypes: CardType[]; from: HandGainFrom[] } // F50-5（BS50-028）：発生源の持ち主の相手が sourceTypes の効果で from から手札を増やすとき、1つの効果（同じタイミングで解決する別の効果を含む）で増やせる枚数を max 枚までにする（Q7926・Q7927）。判定は shared/rules/handGate.ts の handGainCapFor
     | { type: "noHandGainWhileHandAtLeast"; handAtLeast: number; from: HandGainFrom[] } // 発生源の持ち主の相手の手札が handAtLeast 枚以上の間、相手は from に含まれる出所からカードを手札に加えられない（ドローステップの通常ドローも含む。BS41-XX02-1。Q6648〜Q6652）
-    | { type: "noVoidCoreGainByEffect"; exceptSourceColors?: Color[] } // コアステップのルール処理は対象外。創界神・創界石ネクサスは未実装のため除外分岐なし（Q609・Q1384）
+    | { type: "noVoidCoreGainByEffect"; side: "both" | "opponent"; exceptSourceColors?: Color[] } // コアステップのルール処理は対象外。side:"opponent"は発生源の持ち主の相手だけ。創界神・創界石ネクサスへ置くのは「増やす」に当たらないので、この判定を通さない（Q609・Q1384・Q13860）
     | { type: "burstAltEventFromOpponentSummon"; alsoOn?: "ownLifeDamaged" | "ownSpiritDestroyed" } // 発生源の持ち主だけ：バースト条件が opponentSummonEffectResolved のバーストは alsoOn の事象でも発動できる（省略は ownLifeDamaged。ownSpiritDestroyed のときは「相手による」の判定を通す）
     | {
           type: "ownSetBurstAlsoOn"
