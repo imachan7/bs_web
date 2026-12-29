@@ -255,17 +255,24 @@ export function moveCardsPayable(state: GameState, owner: PlayerId, self: CardIn
     if (moveCardsHandGainBlocked(state, owner, action, srcColors, srcType)) return false
     const zonePid = action.side === "opponent" ? opponentOf(owner) : owner
     const handAllowed = !(action.from === "hand" && action.dest === "trash" && !canDiscardHand(state, zonePid))
+    const alsoList = action.alsoFrom === undefined ? [] : Array.isArray(action.alsoFrom) ? action.alsoFrom : [action.alsoFrom]
     const primaryCands = action.from === "fieldMagic" || !handAllowed ? [] : moveCardCandidates(state, owner, action, undefined, self?.cardId, self)
-    const alsoCands = action.alsoFrom === "tegamotoFaceDown"
-        ? (tegamotoImmuneFor(state, zonePid, owner, { kind: "card", faceDown: true }) ? [] : state.players[zonePid].tegamotoFaceDown.map((_, j) => j))
-        : action.alsoFrom !== undefined && action.from !== "fieldMagic" && action.alsoFrom !== "fieldMagic" ? moveCardCandidates(state, owner, { ...action, pendingZone: action.alsoFrom } as MoveCards, undefined, self?.cardId, self) : []
-    const alsoFieldMagicCount = action.alsoFrom === "fieldMagic" && action.from !== "fieldMagic" ? fieldMagicCandidates(state, owner, action, self?.cardId).length : 0
+    const alsoCandsList = alsoList.map((z) => ({
+        zone: z,
+        indices:
+            z === "tegamotoFaceDown"
+                ? (tegamotoImmuneFor(state, zonePid, owner, { kind: "card", faceDown: true }) ? [] : state.players[zonePid].tegamotoFaceDown.map((_, j) => j))
+                : action.from !== "fieldMagic" && z !== "fieldMagic"
+                  ? moveCardCandidates(state, owner, { ...action, pendingZone: z } as MoveCards, undefined, self?.cardId, self)
+                  : [],
+    }))
+    const alsoFieldMagicCount = alsoList.includes("fieldMagic") && action.from !== "fieldMagic" ? fieldMagicCandidates(state, owner, action, self?.cardId).length : 0
     // from:"fieldMagic"（F19）は候補が field.magics 側にある（moveCardCandidates はトラッシュを見てしまう）。
     // alsoFrom:"trash" ならトラッシュ側の候補も数える。pay のコストとして書くときの成立判定（BSC18-028-3・032-2）
     const found = action.from === "fieldMagic"
         ? fieldMagicCandidates(state, owner, action, self?.cardId).length +
-          (action.alsoFrom === "trash" ? moveCardCandidates(state, owner, { ...action, from: "trash" }, undefined, self?.cardId, self).length : 0)
-        : primaryCands.length + alsoCands.length + alsoFieldMagicCount
+          (alsoList.includes("trash") ? moveCardCandidates(state, owner, { ...action, from: "trash" }, undefined, self?.cardId, self).length : 0)
+        : primaryCands.length + alsoCandsList.reduce((sum, item) => sum + item.indices.length, 0) + alsoFieldMagicCount
     if (action.count === "all" || action.costBudget !== undefined || action.dest === "summon" || action.dest === "placeNexus" || action.dest === "cast") {
         if (found >= 1) return true
         const rw = action.from === "hand" ? shinkaPayRewrite(state, owner, action) : null
@@ -280,10 +287,13 @@ export function moveCardsPayable(state: GameState, owner: PlayerId, self: CardIn
             : need
     if (action.from === "hand" && action.dest === "trash" && effectiveNeed <= 0) return false
     if (action.pick?.sameCost === true && action.from !== "fieldMagic") {
-        const alsoFrom = action.alsoFrom
         const allIds = [
             ...primaryCands.map((j) => zoneOf(state.players[zonePid], effectiveFrom(action))[j]!),
-            ...(alsoFrom !== undefined && alsoFrom !== "fieldMagic" && alsoFrom !== "tegamotoFaceDown" ? alsoCands.map((j) => zoneOf(state.players[zonePid], alsoFrom)[j]!) : []),
+            ...alsoCandsList.flatMap((item) =>
+                item.zone !== "fieldMagic" && item.zone !== "tegamotoFaceDown"
+                    ? item.indices.map((j) => zoneOf(state.players[zonePid], item.zone)[j]!)
+                    : [],
+            ),
         ]
         return sameCostViableCosts(allIds, effectiveNeed).size > 0
     }
