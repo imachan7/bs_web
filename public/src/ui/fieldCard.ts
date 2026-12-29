@@ -945,7 +945,7 @@ export function fieldCardEl(
     symbolsDiv.className = "symbols"
     // 神シンボルは色ではないので instanceSymbolUnits に出ない。「◯色としても扱う」ときは、神とその色のどちらか1つとして数える1つの丸にする。
     // shortcut: 神と色のシンボルを両方印刷したカードは無い前提。出たら、シンボルごとに神かどうかを instanceSymbolUnits から受け取る
-    const godMarks = inst.colorless || effectiveColorOverride(inst) !== undefined ? 0 : m.symbol.filter((s) => s === "god").length
+    const godMarks = inst.colorless || effectiveColorOverride(inst) !== undefined || inst.symbolColorLockedContinuous !== undefined ? 0 : m.symbol.filter((s) => s === "god").length
     const colorUnits: SymbolFace[][] = instanceSymbolUnits(inst).map(displayOrder)
     const symbols = godMarks === 0 ? colorUnits : colorUnits.length > 0 ? colorUnits.map((u): SymbolFace[] => ["god", ...u]) : Array.from({ length: godMarks }, (): SymbolFace[] => ["god"])
     // 極は色ではないので instanceSymbolUnits に出ない。元のシンボルのぶんだけ極の印を先に並べる（置き換え中は色シンボルとして出るので 0）

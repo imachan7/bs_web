@@ -21,8 +21,8 @@ import { matchesPick } from "./rules/cardPick"
 import { resolveSelfCostAs } from "./rules/selfCostAs"
 import { selfHasSoulCore, soulCoreInZone } from "./rules/soulCore"
 import { isOpponentSpiritSuppressedDuringSummon, type SummonSuppressionContext } from "./rules/summonSuppression"
-import { countedSpirits, cardHasFamily, cardIsType, isMagicCard, magicFixedActivationFee, magicMustPayOriginalCost, noReductionGrantFrom, trashFrozen, zoneSpiritEffectsDisabled, deckMillBlockedByRule, hasGlobalConstraint, cardHasTeam, cardMatchesSummonPick, canDiscardHand, timedPlayerRules, timedPlayerRulesWithOwner, cardHasColor, onlyColors, countSymbols, countNexusesWeighted, grantedColorsOf, instanceSymbolUnits, flexibleSymbolUnits, symbolUnitsForInstance, countTrashSymbols, tegamotoFieldSymbols, currentLevel, effectSources, hasKeyword, instHasColor, instBaseCost, isVirtualSource, matchesCostFilter, matchesFamilyFilter, noReductionBySummonCost, handReductionVoidFor, opponentFieldColorCount, grantedSpiritSoulColors, instMatchesCostFilter, isVanillaCard, battlers, cardNameContains, cardNameIs, accelOf, type AccelZone } from "./rules"
-import { countOwnFieldMagicsByPick, countTrashColorSymbols, ownTrashOnlySymbolColor } from "./rules/symbols"
+import { countedSpirits, cardHasFamily, cardIsType, isMagicCard, magicFixedActivationFee, magicMustPayOriginalCost, noReductionGrantFrom, trashFrozen, zoneSpiritEffectsDisabled, deckMillBlockedByRule, hasGlobalConstraint, cardHasTeam, cardMatchesSummonPick, canDiscardHand, timedPlayerRules, timedPlayerRulesWithOwner, cardHasColor, onlyColors, countSymbols, countNexusesWeighted, instanceSymbolUnits, flexibleSymbolUnits, symbolUnitsForInstance, countTrashSymbols, currentLevel, effectSources, hasKeyword, instHasColor, instBaseCost, isVirtualSource, matchesCostFilter, matchesFamilyFilter, noReductionBySummonCost, handReductionVoidFor, opponentFieldColorCount, grantedSpiritSoulColors, instMatchesCostFilter, isVanillaCard, battlers, cardNameContains, cardNameIs, accelOf, type AccelZone } from "./rules"
+import { countOwnFieldMagicsByPick, countTrashColorSymbols, ownFieldSymbolUnits, ownSymbolFieldInstances, ownTrashOnlySymbolColor } from "./rules/symbols"
 import { hasHandAbilityFullReduction, selfHandAbilityCostReplace, type HandAbilityKeyword } from "./rules/handAbilityCost"
 import { hasMagicRestriction } from "./rules/magicRestriction"
 export { hasMagicRestriction, activeOncePerTurnMagicSources, oncePerTurnMagicLimitReached, hasMagicBanAll, hasMagicCostLock, hasMagicColorBan } from "./rules/magicRestriction"
@@ -606,22 +606,15 @@ export function findSokuFreeSummonSource(board: Board, pid: PlayerId): string | 
 // symbolAs：指定系統を持つ個体のシンボルを color としても数える（ソウルマジックの使用可否の判定でだけ渡す）
 export function ownFieldSymbolColors(board: Board, pid: PlayerId, symbolAs?: { family: string; color: Color }): Set<Color> {
     const colors = new Set<Color>()
-    const all = [...board.players[pid].field.spirits, ...board.players[pid].field.ultimates, ...referencedNexuses(board.players[pid])]
-    for (const inst of all) {
-        // countSymbols と同じ規則で数える（同じ symbolsOf を通す。#508）:
-        // 待機状態も数える／色とシンボルを無いものとして扱う個体は飛ばす／固定・合体ブレイヴ・追加・失うを反映する／
-        // 「◯色としても扱う」で得た色は、そのシンボルの色としても数える（元の色も残る）
-        if (inst.colorless || inst.symbolsBorrowedAwayContinuous) continue
-        const units = instanceSymbolUnits(inst)
-        if (units.length === 0) continue
-        for (const unit of units) for (const sym of unit) colors.add(sym)
-        if (symbolAs && matchesFamilyFilter(board, pid, inst, symbolAs.family)) colors.add(symbolAs.color)
-        for (const c of grantedColorsOf(inst)) colors.add(c)
+    for (const unit of ownFieldSymbolUnits(board.players[pid])) {
+        for (const sym of onlyColors(unit)) colors.add(sym)
     }
-    for (const u of board.players[pid].borrowedSymbolsContinuous ?? []) {
-        for (const sym of onlyColors(u)) colors.add(sym)
+    if (symbolAs !== undefined) {
+        for (const inst of ownSymbolFieldInstances(board.players[pid])) {
+            if (instanceSymbolUnits(inst).length === 0) continue
+            if (matchesFamilyFilter(board, pid, inst, symbolAs.family)) colors.add(symbolAs.color)
+        }
     }
-    for (const sym of onlyColors(tegamotoFieldSymbols(board.players[pid]))) colors.add(sym)
     return colors
 }
 // F29（BSC19-012-1）：カード名に nameContains を含む（nameIs は完全一致）自分のスピリットが
