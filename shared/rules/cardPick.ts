@@ -122,12 +122,12 @@ export function matchesPick(
     if (pick.nameIncludes !== undefined) {
         const needles = Array.isArray(pick.nameIncludes) ? pick.nameIncludes : [pick.nameIncludes]
         const granted = board !== undefined && pid !== undefined ? grantedZoneNames(board, pid, id) : []
-        if (!needles.some((n) => c.name.includes(n) || granted.includes(n))) return false
+        if (!needles.some((n) => c.name.includes(n) || granted.some((g) => g.includes(n)))) return false
     }
     if (pick.nameNotContains !== undefined) {
         const needles = Array.isArray(pick.nameNotContains) ? pick.nameNotContains : [pick.nameNotContains]
         const granted = board !== undefined && pid !== undefined ? grantedZoneNames(board, pid, id) : []
-        if (needles.some((n) => c.name.includes(n) || granted.includes(n))) return false
+        if (needles.some((n) => c.name.includes(n) || granted.some((g) => g.includes(n)))) return false
     }
     if (pick.team !== undefined && !([] as string[]).concat(pick.team).some((t) => cardHasTeam(c, t))) return false
     if (pick.typeTag !== undefined && !(c.typeTags ?? []).includes(pick.typeTag)) return false
