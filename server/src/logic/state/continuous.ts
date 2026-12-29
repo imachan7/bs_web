@@ -33,6 +33,7 @@ import {
     instColors,
     instHasColor,
     instHasCost,
+    instanceSymbolCount,
     instanceSymbolUnits,
     colorlessWhenAttacking,
     instEffectsSuppressed,
@@ -502,6 +503,7 @@ export function refreshLevelAsOverrides(state: GameState): void {
 }
 
 function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnapshot): void {
+    const mutualSymbolGrants: { toPid: PlayerId; inst: CardInstance; color: Color }[] = []
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         delete state.players[pid].borrowedSymbolsContinuous
         const bannedTegamoto = state.players[pid].tegamoto.filter((id) => tegamotoEffectsBanned(state, pid, id) !== null)
@@ -536,6 +538,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
             delete inst.symbolsOverrideContinuous
             delete inst.symbolsZeroContinuous
             delete inst.symbolsBorrowedAwayContinuous
+            delete inst.symbolColorLockedContinuous
             delete inst.symbolsAddedContinuous
             delete inst.symbolsAddedForSummonReduction
             delete inst.symbolsForSummonReduction
@@ -1350,6 +1353,17 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                 }
                 if (effect.kind === "nexusSymbolControl") {
                     if (!entryActive(state, pid, source, effect, currentLevel(source).level)) continue
+                    if ("target" in effect && effect.target === "opponentGrandwalkers") {
+                        const oppPid = opponentOf(pid)
+                        for (const gw of state.players[oppPid].field.grandwalkers) {
+                            noteCoverage(effect, "nexusSymbolControl")
+                            gw.symbolColorLockedContinuous = effect.color
+                            if (!mutualSymbolGrants.some((m) => m.toPid === pid && m.inst.instanceId === gw.instanceId)) {
+                                mutualSymbolGrants.push({ toPid: pid, inst: gw, color: effect.color })
+                            }
+                        }
+                        continue
+                    }
                     if (effect.turn === "own" && state.turnPlayer !== pid) continue
                     const srcInfo = {
                         pid,
@@ -1850,6 +1864,13 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                 }
             }
         }
+    }
+    // nexusSymbolControl（WSB-11・mutual:true）の相手側への共有シンボル反映。シンボル増減・0化がすべて揃った最終個数で積む
+    for (const { toPid, inst, color } of mutualSymbolGrants) {
+        const symCount = instanceSymbolCount(inst)
+        if (symCount <= 0) continue
+        const borrowed = state.players[toPid].borrowedSymbolsContinuous ?? (state.players[toPid].borrowedSymbolsContinuous = [])
+        for (let i = 0; i < symCount; i++) borrowed.push([color])
     }
     // 合体コストの組み直し（2回目）。ブレイヴ自身への costDelta（BS30-058-2「このブレイヴをコスト2として扱う」）
     // は継続効果のループで costAsContinuous / costDeltaContinuous へ書かれるため、ループより前
