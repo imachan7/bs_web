@@ -1020,7 +1020,7 @@ function scene12_BS47_058(): void {
         const deckBefore = s.players.p1.deck.length
         assert(act(s, "p1", { type: "attack", instanceId: mid.instanceId }) === null, "S12a: アタック")
         assert(s.players.p1.field.spirits.some((x) => x.cardId === D_SOUJU_SP), "S12a: e1で手札の想獣を召喚")
-        assert(deckBefore - s.players.p1.deck.length === 1, "S12a: 黄/神シンボルのみなので1ドロー")
+        assert(s.players.p1.deck.length === deckBefore, "S12a: イシスのシンボルは究極としても扱うのでドローしない（Q7616・Q5481。2026-12-30 ユーザー確認）")
 
         // 赤シンボルがあるときは召喚してもドローしない
         const s2 = setup("p1", "attack")
