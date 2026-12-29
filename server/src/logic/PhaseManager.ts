@@ -124,6 +124,7 @@ function endStepScoped(state: GameState): void {
 
 // skipSteps の記録はメインステップの冒頭で消費するので、コア〜リフレッシュの区間では読むだけ
 function stepSkippedByRule(state: GameState, pid: PlayerId, step: "core" | "draw" | "refresh" | "main"): boolean {
+    if (step === "core" && state.skipCoreStepNow === true && pid === state.turnPlayer) return true
     return timedPlayerRules(state, pid).some((r) => r.type === "skipSteps" && r.steps.includes(step))
 }
 
@@ -312,7 +313,9 @@ function turnStartSegments(state: GameState): (() => void)[] {
             fireStepTriggers(state, "core", undefined, "enter", "after")
         },
         // コアステップ④：2回目のコアステップの判定点（driveTurnStart が CORE_REPEAT_SEGMENT で処理）
-        () => {},
+        () => {
+            delete state.skipCoreStepNow
+        },
         // ドローステップ①：ドローより前に発火する効果（「ドローしないことで〜する」）。
         // ここで選択待ちになると、再開は**次の区間＝ドロー**からになるので、
         // 「発動を確認してからドローする／しない」が成立する（区間を分けているのはこのため）
@@ -1185,6 +1188,8 @@ export function endTurn(state: GameState, from: EndTurnStage = "start"): void {
     delete state.oweSecondMain
     delete state.extraTurnStepsPending
     delete state.secondMainDone
+    delete state.skipCoreStepNow
+    delete state.skipMainStepNow
     // このターン限りのトリガー抑止（ユーサネイジア）もリセット
     // このターンのアタック回数（「最初のアタック」判定用）もリセット
     state.attacksThisTurn = 0

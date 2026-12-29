@@ -17,7 +17,7 @@ export type EffectDefCost =
           changePick?: CardPick // on に "change" を含み、召喚時と【チェンジ】使用時で対象条件が異なるときに指定する（FCB08-3・CB08-017-e2）
           condition?: { selfHasSoulCore: true } // 発生源自身に[ソウルコア]が置かれている間だけ有効（entryActive が判定）
           fromHandOnly?: true // 手札から召喚するときだけ追加する（BS31-062-1）
-          ownMainStepOnly?: true
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" } // 指定のステップ・ターンでのみ有効（CB10-019・旧 ownMainStepOnly）
           opponentSpiritVanishedThisTurn?: true // このターンに相手のスピリットが消滅（維持コア割れ）していたときだけ有効（state.spiritVanishedThisTurn）
           toOwnSpiritsCost?: number // 追加先を「コストNの自分のスピリットすべて」にする。該当する個体ごとに count 個ぶん足す（召喚中の軽減計算にだけ効く）
           toOwnSpiritsFamily?: FamilyFilter // 追加先を「この系統を持つ自分のスピリットすべて」にする（toOwnSpiritsCost の系統版。BS24-085）

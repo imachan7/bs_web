@@ -1,0 +1,1289 @@
+[
+  {
+    "cardId": "CB10-074",
+    "name": "ストライクベント",
+    "type": "magic",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "フラッシュ：\nBP8000以下の相手のスピリット1体を破壊する。\nさらに、系統：「仮面」と「戦騎」を持つ自分のスピリットがいるとき、自分はデッキから1枚ドローする。",
+    "effects": [
+      {
+        "id": "CB10-074-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "maxBp": 8000
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": {
+                  "ownSpirits": {
+                    "familyAll": [
+                      "仮面",
+                      "戦騎"
+                    ]
+                  }
+                },
+                "atLeast": 1
+              },
+              "then": {
+                "type": "draw",
+                "count": 1
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB10-075",
+    "name": "ファイナルベント",
+    "type": "magic",
+    "colors": [
+      "red"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "R",
+    "limited": false,
+    "effect": "このカードの軽減シンボルは紫/緑/白/黄/青としても扱う。\n系統：「仮面」と「戦騎」を持つ自分のスピリットがアタックしている間、手札にあるこのカードをコスト4にする。\nフラッシュ：\nBP15000以下の相手のスピリット/アルティメット1体を破壊する。\nさらに、系統：「仮面」と「戦騎」を持つ自分のスピリットがアタックしているとき、このバトルの間、そのスピリットに赤のシンボル1つを追加し、相手は効果でアタックステップを終了できない。",
+    "effects": [
+      {
+        "id": "CB10-075-e1",
+        "kind": "reductionAlsoColor",
+        "levels": null,
+        "scope": "self",
+        "colors": [
+          "purple",
+          "green",
+          "white",
+          "yellow",
+          "blue"
+        ]
+      },
+      {
+        "id": "CB10-075-e2",
+        "kind": "costMod",
+        "levels": null,
+        "mode": "set",
+        "setTo": 4,
+        "scope": "self",
+        "zones": [
+          "hand"
+        ],
+        "condition": {
+          "ownAttackerMatches": {
+            "kinds": [
+              "spirit"
+            ],
+            "familyAll": [
+              "仮面",
+              "戦騎"
+            ]
+          }
+        }
+      },
+      {
+        "id": "CB10-075-e3",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "maxBp": 15000,
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": {
+                  "ownSpirits": {
+                    "attackingOnly": true,
+                    "kinds": [
+                      "spirit"
+                    ],
+                    "familyAll": [
+                      "仮面",
+                      "戦騎"
+                    ]
+                  }
+                },
+                "atLeast": 1
+              },
+              "then": {
+                "type": "sequence",
+                "actions": [
+                  {
+                    "type": "timedEffect",
+                    "duration": "battle",
+                    "target": "battleAttacker",
+                    "whileTargetMatches": {
+                      "kinds": [
+                        "spirit"
+                      ],
+                      "familyAll": [
+                        "仮面",
+                        "戦騎"
+                      ]
+                    },
+                    "content": [
+                      {
+                        "type": "symbolAdd",
+                        "color": "red",
+                        "count": 1
+                      }
+                    ]
+                  },
+                  {
+                    "type": "timedEffect",
+                    "duration": "battle",
+                    "side": "own",
+                    "content": [
+                      {
+                        "type": "playerRule",
+                        "rule": {
+                          "type": "attackStepEndPrevented",
+                          "byEffectOf": "opponent"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB10-076",
+    "name": "ソードベント",
+    "type": "magic",
+    "colors": [
+      "purple"
+    ],
+    "cost": 3,
+    "reduction": [
+      "purple",
+      "purple"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "このカードの軽減シンボルは赤としても扱う。\nフラッシュ：\nこのターンの間、自分のスピリット1体をBP+5000する。\nさらに、系統：「仮面」と「戦騎」を持つ自分のスピリットがいるとき、相手のスピリット1体のコア2個を相手のリザーブに置く。",
+    "effects": [
+      {
+        "id": "CB10-076-e1",
+        "kind": "reductionAlsoColor",
+        "levels": null,
+        "scope": "self",
+        "colors": [
+          "red"
+        ]
+      },
+      {
+        "id": "CB10-076-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "timedEffect",
+              "duration": "turn",
+              "side": "own",
+              "count": 1,
+              "content": [
+                {
+                  "type": "bp",
+                  "amount": 5000
+                }
+              ]
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": {
+                  "ownSpirits": {
+                    "familyAll": [
+                      "仮面",
+                      "戦騎"
+                    ]
+                  }
+                },
+                "atLeast": 1
+              },
+              "then": {
+                "type": "removeCores",
+                "side": "opponent",
+                "from": [
+                  "spirit"
+                ],
+                "to": "reserve",
+                "target": "one",
+                "count": 2
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB10-078",
+    "name": "ライジングインパクト",
+    "type": "magic",
+    "colors": [
+      "green"
+    ],
+    "cost": 5,
+    "reduction": [
+      "green",
+      "green"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "カード名に「ゼロワン」を含む自分のスピリットがアタックしている間、手札にあるこのカードをコスト3にする。\nフラッシュ：\n疲労状態の相手のスピリット/アルティメット1体をデッキの下に戻せる。\nその後、カード名に「ゼロワン」を含む自分のスピリット1体を回復させる。",
+    "effects": [
+      {
+        "id": "CB10-078-e1",
+        "kind": "costMod",
+        "levels": null,
+        "mode": "set",
+        "setTo": 3,
+        "scope": "self",
+        "zones": [
+          "hand"
+        ],
+        "condition": {
+          "ownAttackerMatches": {
+            "kinds": [
+              "spirit"
+            ],
+            "nameContains": "ゼロワン"
+          }
+        }
+      },
+      {
+        "id": "CB10-078-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "if",
+              "optional": true,
+              "then": {
+                "type": "return",
+                "to": "deckBottom",
+                "count": 1,
+                "filter": {
+                  "rested": true,
+                  "kinds": [
+                    "spirit",
+                    "ultimate"
+                  ]
+                }
+              }
+            },
+            {
+              "type": "refresh",
+              "count": 1,
+              "filter": {
+                "nameContains": "ゼロワン"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB10-079",
+    "name": "ガードベント",
+    "type": "magic",
+    "colors": [
+      "white"
+    ],
+    "cost": 5,
+    "reduction": [
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "このカードの軽減シンボルは赤としても扱う。\nトラッシュにあるこのカードは、一切の効果を受けない。\nフラッシュ：\nこのバトルの間、自分のスピリット1体は相手の効果を受けない。\nさらに、自分のトラッシュに系統：「仮面」と「戦騎」を持つスピリットカードが2枚以上あるとき、このターンの間、自分のライフは1しか減らない。",
+    "effects": [
+      {
+        "id": "CB10-079-e1",
+        "kind": "reductionAlsoColor",
+        "levels": null,
+        "scope": "self",
+        "colors": [
+          "red"
+        ]
+      },
+      {
+        "id": "CB10-079-e2",
+        "kind": "cardSelfImmunity",
+        "zones": [
+          "trash"
+        ],
+        "from": "any"
+      },
+      {
+        "id": "CB10-079-e3",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "timedEffect",
+              "duration": "battle",
+              "side": "own",
+              "count": 1,
+              "content": [
+                {
+                  "type": "immune"
+                }
+              ]
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": {
+                  "ownTrashCards": {
+                    "cardType": "spirit",
+                    "familyAll": [
+                      "仮面",
+                      "戦騎"
+                    ]
+                  }
+                },
+                "atLeast": 2
+              },
+              "then": {
+                "type": "timedEffect",
+                "duration": "turn",
+                "side": "own",
+                "content": [
+                  {
+                    "type": "playerRule",
+                    "rule": {
+                      "type": "lifeGuard",
+                      "max": 1,
+                      "total": true
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB10-X05",
+    "name": "仮面ライダーバルカン アサルトウルフ",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 6,
+    "reduction": [
+      "green",
+      "green"
+    ],
+    "family": [
+      "仮面"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 4,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 13000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：緑＆コスト4以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3『このスピリットの煌臨/アタック時』\n相手のスピリット2体を重疲労させる。\n(重疲労状態のカードは逆向きにし、1回の回復で疲労状態になる)\nLv2･Lv3\nフラッシュ『このスピリットのアタック/ブロック時』\nターンに1回、疲労状態の相手のスピリット1体をデッキの下に戻す。",
+    "effects": [
+      {
+        "id": "CB10-X05-e1",
+        "kind": "kourin",
+        "from": [
+          "hand"
+        ],
+        "kourinKind": "normal",
+        "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "color": "green",
+          "cost": {
+            "min": 4
+          }
+        },
+        "window": {
+          "phase": "attack",
+          "turn": "both",
+          "timing": "flash"
+        }
+      },
+      {
+        "id": "CB10-X05-e2",
+        "kind": "triggered",
+        "trigger": "onKourin",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "heavyExhaust",
+          "pierce": null,
+          "count": 2,
+          "filter": {
+            "kinds": [
+              "spirit"
+            ]
+          }
+        }
+      },
+      {
+        "id": "CB10-X05-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "heavyExhaust",
+          "pierce": null,
+          "count": 2,
+          "filter": {
+            "kinds": [
+              "spirit"
+            ]
+          }
+        }
+      },
+      {
+        "id": "CB10-X05-e4",
+        "kind": "activated",
+        "timing": "flash",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "condition": "selfInBattle",
+        "levels": [
+          2,
+          3
+        ],
+        "oncePerTurn": true,
+        "action": {
+          "type": "return",
+          "to": "deckBottom",
+          "count": 1,
+          "filter": {
+            "rested": true,
+            "kinds": [
+              "spirit"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB10-X06",
+    "name": "仮面ライダーゼロワン シャイニングアサルトホッパー",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 7,
+    "reduction": [
+      "green",
+      "green",
+      "green",
+      "green"
+    ],
+    "family": [
+      "仮面"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 8000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 14000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": true,
+    "rarity": "X",
+    "limited": false,
+    "effect": "フラッシュ：\n【チェンジ：コスト6[緑][緑][緑]】\n(この効果は手札から使用できる)\n相手のスピリット/アルティメット3体を疲労させる。\nさらに、このターンの間、疲労状態の相手のスピリット/アルティメットすべてのコアは1個より少なくならない。\nこの効果発揮後、このカードを破棄するか、系統：「仮面」を持つコスト6以下の自分のスピリットと回復状態で入れ替える。\nバトル中ならバトルを続ける。\nLv2･Lv3『このスピリットのアタック時』\n疲労状態の相手のスピリット/アルティメット1体につき、このスピリットに緑のシンボル1つを追加する。",
+    "effects": [
+      {
+        "id": "CB10-X06-e1",
+        "kind": "handActivated",
+        "keyword": "change",
+        "timing": "flash",
+        "cost": {
+          "pay": 6,
+          "reduction": [
+            "green",
+            "green",
+            "green"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "change",
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "exhaust",
+                "count": 3,
+                "filter": {
+                  "kinds": [
+                    "spirit",
+                    "ultimate"
+                  ]
+                }
+              },
+              {
+                "type": "timedEffect",
+                "duration": "turn",
+                "side": "opponent",
+                "all": true,
+                "filter": {
+                  "rested": true,
+                  "kinds": [
+                    "spirit",
+                    "ultimate"
+                  ]
+                },
+                "content": [
+                  {
+                    "type": "coresProtected",
+                    "leaveAtLeast": 1
+                  }
+                ]
+              }
+            ]
+          },
+          "swap": {
+            "filter": {
+              "family": "仮面",
+              "cost": {
+                "max": 6
+              }
+            },
+            "state": "refreshed"
+          }
+        }
+      },
+      {
+        "id": "CB10-X06-e2",
+        "kind": "symbolAddGrant",
+        "levels": [
+          2,
+          3
+        ],
+        "target": "self",
+        "filter": {
+          "attackingOnly": true
+        },
+        "color": "green",
+        "counter": {
+          "opponentSpirits": {
+            "rested": true,
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB12-001",
+    "name": "仮面ライダークウガ マイティフォーム ［3］",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [
+      "仮面"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分のデッキを上から3枚オープンできる。\nその中の系統：「仮面」を持つネクサスカード1枚と、カード名に「クウガ」を含むスピリットカード/アルティメットカード1枚を手札に加える。\n残ったカードは好きな順番でデッキの下に戻す。\nLv2\nカード名に「クウガ」を含む自分のスピリット/アルティメットすべては、相手の効果でフィールドから手札/デッキに戻らない。",
+    "effects": [
+      {
+        "id": "CB12-001-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 3
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "hand",
+              "count": 1,
+              "picks": [
+                {
+                  "cardType": "nexus",
+                  "family": "仮面"
+                },
+                {
+                  "cardType": [
+                    "spirit",
+                    "ultimate"
+                  ],
+                  "nameIncludes": "クウガ"
+                }
+              ]
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "deckBottom",
+              "count": "all"
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB12-001-e2",
+        "kind": "immunityGrant",
+        "levels": [
+          2
+        ],
+        "target": "ownAll",
+        "nameIncludes": [
+          "クウガ"
+        ],
+        "kinds": [
+          "spirit",
+          "ultimate"
+        ],
+        "against": "bounce",
+        "toDeck": true
+      }
+    ]
+  },
+  {
+    "cardId": "CB12-002",
+    "name": "仮面ライダーファイズ ［3］",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "purple"
+    ],
+    "family": [
+      "仮面"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分のデッキを上から3枚オープンできる。\nその中のカード名に「ファイズ」を含むカード1枚と、カード名に「カイザ」/「デルタ」/「オルフェノク」を含むスピリットカード1枚を手札に加える。\n残ったカードは破棄する。\nLv2『自分のメインステップ』\nこのスピリットに紫のシンボル2つを追加する。",
+    "effects": [
+      {
+        "id": "CB12-002-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 3
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "hand",
+              "count": 1,
+              "picks": [
+                {
+                  "nameIncludes": "ファイズ"
+                },
+                {
+                  "cardType": "spirit",
+                  "nameIncludes": [
+                    "カイザ",
+                    "デルタ",
+                    "オルフェノク"
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "trash",
+              "count": "all"
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB12-002-e2",
+        "kind": "symbolAddGrant",
+        "levels": [
+          2
+        ],
+        "target": "self",
+        "color": "purple",
+        "count": 2,
+        "phaseTurn": {
+          "phase": "main",
+          "turn": "own"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB12-003",
+    "name": "仮面ライダークウガ ペガサスフォーム ［2］",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red",
+      "green"
+    ],
+    "family": [
+      "仮面"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "フラッシュ：\n【チェンジ：コスト5[赤][赤][緑]】\n(この効果は手札から使用できる)\n疲労状態の相手のスピリット1体を手札に戻す。\nこの効果発揮後、このカードを破棄するか、カード名に「クウガ」を含むコスト6以下の自分のスピリットと回復状態で入れ替える。\nLv2『このスピリットのアタック時』\nボイドからコア1個を自分のトラッシュに置く。",
+    "effects": [
+      {
+        "id": "CB12-003-e1",
+        "kind": "handActivated",
+        "keyword": "change",
+        "timing": "flash",
+        "cost": {
+          "pay": 5,
+          "reduction": [
+            "red",
+            "red",
+            "green"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "change",
+          "then": {
+            "type": "return",
+            "to": "hand",
+            "count": 1,
+            "filter": {
+              "rested": true,
+              "kinds": [
+                "spirit"
+              ]
+            }
+          },
+          "swap": {
+            "filter": {
+              "nameContains": "クウガ",
+              "cost": {
+                "max": 6
+              }
+            },
+            "state": "refreshed"
+          }
+        }
+      },
+      {
+        "id": "CB12-003-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "trash",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB12-005",
+    "name": "仮面ライダークウガ タイタンフォーム ［2］",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "purple"
+    ],
+    "family": [
+      "仮面"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": true,
+    "rarity": "R",
+    "limited": false,
+    "effect": "フラッシュ：\n【チェンジ：コスト5[赤][赤][紫]】\n(この効果は手札から使用できる)\n相手のスピリット1体のコア2個を相手のリザーブに置く。\nこの効果発揮後、このカードを破棄するか、カード名に「クウガ」を含むコスト6以下の自分のスピリットと回復状態で入れ替える。\nLv1･Lv2･Lv3\nこのスピリットは、相手の効果でフィールドを離れるとき、自分の手札1枚を破棄することで、疲労状態でフィールドに残る。",
+    "effects": [
+      {
+        "id": "CB12-005-e1",
+        "kind": "handActivated",
+        "keyword": "change",
+        "timing": "flash",
+        "cost": {
+          "pay": 5,
+          "reduction": [
+            "red",
+            "red",
+            "purple"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "change",
+          "then": {
+            "type": "removeCores",
+            "side": "opponent",
+            "from": [
+              "spirit"
+            ],
+            "to": "reserve",
+            "target": "one",
+            "count": 2
+          },
+          "swap": {
+            "filter": {
+              "nameContains": "クウガ",
+              "cost": {
+                "max": 6
+              }
+            },
+            "state": "refreshed"
+          }
+        }
+      },
+      {
+        "id": "CB12-005-e2",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "scope": "self",
+        "optional": true,
+        "when": {
+          "byOpponentEffect": true
+        },
+        "alsoOnReturn": "leave",
+        "alsoOnVanishByOpponent": true,
+        "cost": {
+          "handDiscardOne": true
+        },
+        "revived": {
+          "rested": true
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB12-006",
+    "name": "仮面ライダーデルタ ［2］",
+    "type": "spirit",
+    "colors": [
+      "red",
+      "purple"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "red",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "仮面"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "フラッシュ：\n【チェンジ：コスト6[赤][赤][紫][紫]】\n(この効果は手札から使用できる)\nこのカードの色を無色として扱い、BP12000以下の相手のスピリット1体を破壊する。\nこの効果発揮後、このカードを破棄するか、系統：「仮面」/「冥主」を持つ自分のスピリットと回復状態で入れ替える。\nLv2『このスピリットのアタック時』\nコア2個以下の相手のスピリット/アルティメット1体を破壊する。",
+    "effects": [
+      {
+        "id": "CB12-006-e1",
+        "kind": "handActivated",
+        "keyword": "change",
+        "timing": "flash",
+        "colorless": true,
+        "cost": {
+          "pay": 6,
+          "reduction": [
+            "red",
+            "red",
+            "purple",
+            "purple"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "change",
+          "then": {
+            "type": "destroy",
+            "count": 1,
+            "filter": {
+              "maxBp": 12000,
+              "kinds": [
+                "spirit"
+              ]
+            }
+          },
+          "swap": {
+            "filter": {
+              "family": [
+                "仮面",
+                "冥主"
+              ]
+            },
+            "state": "refreshed"
+          }
+        }
+      },
+      {
+        "id": "CB12-006-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "maxCores": 2,
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB12-007",
+    "name": "仮面ライダーファイズ アクセルフォーム ［3］",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "red",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "仮面"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "フラッシュ：\n【チェンジ：コスト5[赤][赤][紫]】\n(この効果は手札から使用できる)\nBP12000以下の相手のスピリット/アルティメット1体を破壊する。\nこの効果で破壊したスピリット/アルティメットの効果は発揮されない。\nこの効果発揮後、このカードを破棄するか、系統：「仮面」/「冥主」を持つコスト6以下の自分のスピリットと回復状態で入れ替える。\nLv2･Lv3『このスピリットのアタック時』\nバトル終了時、ターンに1回、このスピリットは回復できる。",
+    "effects": [
+      {
+        "id": "CB12-007-e1",
+        "kind": "handActivated",
+        "keyword": "change",
+        "timing": "flash",
+        "cost": {
+          "pay": 5,
+          "reduction": [
+            "red",
+            "red",
+            "purple"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "change",
+          "then": {
+            "type": "destroy",
+            "count": 1,
+            "filter": {
+              "maxBp": 12000,
+              "kinds": [
+                "spirit",
+                "ultimate"
+              ]
+            },
+            "suppressOwnEffects": true
+          },
+          "swap": {
+            "filter": {
+              "family": [
+                "仮面",
+                "冥主"
+              ],
+              "cost": {
+                "max": 6
+              }
+            },
+            "state": "refreshed"
+          }
+        }
+      },
+      {
+        "id": "CB12-007-e2",
+        "kind": "triggered",
+        "trigger": "onBattleEnd",
+        "heading": "attack",
+        "eventTarget": "ignore",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": true,
+        "oncePerTurn": true,
+        "action": {
+          "type": "refresh",
+          "target": "self"
+        }
+      }
+    ]
+  }
+]

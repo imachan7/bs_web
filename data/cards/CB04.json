@@ -1564,7 +1564,8 @@
     "effects": [
       {
         "id": "CB04-017-e1",
-        "kind": "trashSummonAtEndStep",
+        "kind": "trashSummonAtStep",
+        "step": "end",
         "turn": "own"
       },
       {
@@ -6901,7 +6902,7 @@
         "levels": [
           2
         ],
-        "ownMainStepOnly": true,
+        "phaseTurn": { "phase": "main", "turn": "own" },
         "pick": {
           "cardType": [
             "spirit",

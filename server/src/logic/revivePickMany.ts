@@ -6,7 +6,7 @@ import { coreRemovalAllowed } from "./coreGate"
 import { findInstanceAnywhere, getCard, log, pushResumeFrames, suspend, findBattler } from "./GameState"
 import { checkNexusDeplete } from "./removal"
 import { canPayOpponentMillCount, collectPickManyEntries, payOpponentMillCount } from "./revive"
-import { maxPayableReviveAction, startRevivePickManyPayAction } from "./reviveCostHelpers"
+import { canPaySourceCoresToTrash, maxPayableReviveAction, paySourceCoresToTrash, startRevivePickManyPayAction } from "./reviveCostHelpers"
 import { notifyHandDiscardedByEffect } from "./fieldEventTriggers"
 import { soulCoreToTrashBlocked } from "../../../shared/rules/constraints"
 import { normalCoresOn, normalReserveOf } from "./soulCore"
@@ -123,6 +123,10 @@ function nextOffer(state: GameState, targets: Target[], context?: DestroyContext
                 continue
             }
             if (effect.cost?.fieldOrReserveOneToTrash && fieldOrReserveCoreCandidates(state, row.pid, candidates).length === 0) {
+                group.pickMany[key] = []
+                continue
+            }
+            if (effect.cost?.sourceCoresToTrash !== undefined && canPaySourceCoresToTrash(state, row.pid, source, effect, candidates.includes(source.instanceId)) !== null) {
                 group.pickMany[key] = []
                 continue
             }
@@ -277,6 +281,9 @@ export function askNextPickMany(state: GameState, targets: Target[], context?: D
                 const cands = fieldOrReserveCoreCandidates(state, offer.pid, offer.candidates)
                 ok = cands.length > 0 && payFieldOrReserveOneToTrash(state, offer.pid, cands[0]!)
             }
+            if (ok && offer.effect.cost?.sourceCoresToTrash !== undefined) {
+                ok = paySourceCoresToTrash(state, offer.pid, offer.source, offer.effect, offer.candidates.includes(offer.source.instanceId))
+            }
             record(state, offer, ok ? offer.candidates : [], needsChoice)
             continue
         }
@@ -364,6 +371,9 @@ export function resolveRevivePickMany(
             if (ok && effect.cost?.exhaustSelf) {
                 if (source.isRested || source.waiting?.kind === "destroy" || source.waiting?.kind === "vanish") ok = false
                 else source.isRested = true
+            }
+            if (ok && effect.cost?.sourceCoresToTrash !== undefined) {
+                ok = paySourceCoresToTrash(state, info.pid, source, effect, pending.candidates.includes(source.instanceId))
             }
             record(state, offer, ok ? pending.candidates : [])
         } else {

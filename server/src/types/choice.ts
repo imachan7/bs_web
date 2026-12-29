@@ -38,6 +38,7 @@ export type HandFreeSummonInfo = {
     returnCostPaid?: true
     oncePerEvent?: true
     oncePerTurnByName?: true // 同名カードにつきターンに1回（CB07-051・FCB07-12）
+    onceEffectId?: string // oncePerTurn.ts の onceByNameUsed（カード名＋効果ID）でターン1回を数える（trashSummonAtStep の onceScope:"name"。CB10-016）
     summonedBy?: string // 召喚した個体の summonedBy に記録する値（「このスピリットの効果で召喚していたとき」の区別。BS51-021-2）
     ignoreSummonCondition?: true // 召喚条件を無視して召喚する（WSB-7・BS49-078-e1）
     // 同じ出来事で候補すべてを順に提示する（ライフ減少時の手札無償召喚。BSC24-003-1）。

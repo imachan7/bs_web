@@ -59,9 +59,11 @@ export type EffectDefTrigger =
       }
     | {
           id: string
-          kind: "trashSummonAtEndStep" // トラッシュにあるこのカードは、指定ターンのエンドステップに召喚できる（任意。Q4749・Q4750：エンドステップ開始時点でトラッシュに無いものは発揮しない。枚数ぶんそれぞれ）
-          turn: "own" | "both" // 必須："own"＝持ち主の『自分のエンドステップ』、"both"＝『お互いのエンドステップ』（CB06-065）
+          kind: "trashSummonAtStep" // トラッシュにあるこのカードは、指定ターンの指定ステップ開始時に召喚できる（任意。Q4749・Q4750：ステップ開始時点でトラッシュに無いものは発揮しない。枚数ぶんそれぞれ）
+          step: "end" | "attack" // 必須："end"＝エンドステップ、"attack"＝アタックステップ開始時（CB10-016）
+          turn: "own" | "both" // 必須："own"＝持ち主のターン、"both"＝お互いのターン（CB06-065・CB10-016）
           pay?: EffectPay // 省略時は "cost"（通常コスト支払い）。"free" で無償召喚（CB06-065）
+          onceScope?: "name" // "name"＝カード名ごとにターンに1回（onceByNameUsed で数える。CB10-016）
       }
     | {
           id: string
@@ -620,18 +622,33 @@ export type EffectDefTrigger =
           kind: "trashReturnOnOwnSpiritDestroyed" // トラッシュにあるこのカード自身の効果：familyFilter の系統を持つ自分のスピリットが破壊（includeVanish:true なら消滅も）された時、手札に戻せる（任意。removal.ts が持ち主のトラッシュを走査する）
           levels: null
           familyFilter: string
+          familyAll?: never
           subject?: never
           by: "any" | "opponent" | "opponentEffect" // "any"＝原因不問（BS41-RV004）／"opponent"＝相手によって（バトル込み。BS44-089）／"opponentEffect"＝相手の効果で（バトル破壊を除く。BS51-023）
           includeVanish: boolean // true＝「消滅/破壊されたとき」（F44-14・BS44-089）／false＝破壊のみ（BS41-RV004）
           oncePerTurn: boolean // true＝同名ターン1回（Q25560・BS44-089）／false＝複数枚あれば1枚ずつ戻せる（BS41-RV004）
       }
     | {
-          // F47-36（BSC32-031）：系統を絞らず、自分のスピリット（アルティメットは含まない）が
-          // 破壊されたとき。familyFilter 枝と排他（判別共用体で「系統なし＋系統指定」を書けなくする）
+          // CB10-032（仮面ライダースペクター ノブナガ魂）：familyAll の系統をすべて持つ（AND）自分のスピリットが破壊されたとき。
+          // familyFilter・subject と排他（判別共用体で両方なし・両方ありを書けなくする）
           id: string
           kind: "trashReturnOnOwnSpiritDestroyed"
           levels: null
           familyFilter?: never
+          familyAll: string[]
+          subject?: never
+          by: "any" | "opponent" | "opponentEffect"
+          includeVanish: boolean
+          oncePerTurn: boolean
+      }
+    | {
+          // F47-36（BSC32-031）：系統を絞らず、自分のスピリット（アルティメットは含まない）が
+          // 破壊されたとき。familyFilter・familyAll 枝と排他（判別共用体で「系統なし＋系統指定」を書けなくする）
+          id: string
+          kind: "trashReturnOnOwnSpiritDestroyed"
+          levels: null
+          familyFilter?: never
+          familyAll?: never
           subject: "anySpirit"
           by: "any" | "opponent" | "opponentEffect"
           includeVanish: boolean

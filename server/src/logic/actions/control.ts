@@ -48,7 +48,7 @@ import { suppressionContextFromEffect } from "../../../../shared/rules/summonSup
 import { finishReviveAfterSummon, stayOnFieldRevived } from "../revive"
 import { attackStepSkippedFor, battlers, effectiveBp, iceWallColorsOf, matchesTarget, ownBurstDiscardBlocked, spiritHasKeyword, timedPlayerRules } from "../../../../shared/rules"
 import { COLOR_LABELS } from "../../../../data/constants"
-import { claimOnce, isOnceUsed, markOnceUsed } from "../oncePerTurn"
+import { claimOnce, isOnceNameUsed, isOnceUsed, markOnceNameUsed, markOnceUsed } from "../oncePerTurn"
 import { currentRecordScope, lastMovedOf, newRecordScope, recordMoved } from "../record"
 
 // 効果文の「AするB。または、CするD。」。使用者がモードを1つ選び、その actions を順に解決する
@@ -1262,7 +1262,12 @@ const ifHandler: ActionHandler<"if"> = (ctx, action) => {
     // cond を省いた if は then を必ず解決する（oncePerTurn の枠だけを付けたいとき。BS22-X04）
     const met = ifCondMet(ctx, cond, action.rensaSymbolSnapshot)
     const onceSpec = action.oncePerTurn !== undefined ? { id: action.oncePerTurn, ...(action.onceScope ? { onceScope: action.onceScope } : {}) } : undefined
-    if (met && onceSpec !== undefined && self !== null && isOnceUsed(state, owner, self, onceSpec, "triggeredUsedTurn")) {
+    // 発生源の個体が無いとき（【チェンジ】の then など）は、カード名の枠だけを数える
+    const onceNameCard = self === null && onceSpec?.onceScope === "name" ? ctx.sourceCardId : undefined
+    const onceUsed =
+        onceSpec !== undefined &&
+        (self !== null ? isOnceUsed(state, owner, self, onceSpec, "triggeredUsedTurn") : onceNameCard !== undefined && isOnceNameUsed(state, owner, onceNameCard, onceSpec.id))
+    if (met && onceUsed) {
         log(state, `${sourceName}：このターンはすでに使っている。`)
         return
     }
@@ -1282,6 +1287,7 @@ const ifHandler: ActionHandler<"if"> = (ctx, action) => {
         log(state, `${sourceName}：このターンはすでに使っている。`)
         return
     }
+    if (met && onceSpec !== undefined && onceNameCard !== undefined) markOnceNameUsed(state, owner, onceNameCard, onceSpec.id)
     // 共有キーの枠を取ったあと pay が不発になったら枠を戻す（LM18-05・FP18-3）
     const rawBranch = met ? action.then : action.else
     const boundBranch = met && rawBranch !== undefined ? bindLastMovedOnly(rawBranch, lastMovedOf(state)) : rawBranch
