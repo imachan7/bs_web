@@ -1196,7 +1196,7 @@ function fireCoreGainEvents(state: GameState, before: CorePlaces): void {
     }
 }
 
-const SUMMON_MARK_BY_INNER = new Set<EffectAction["type"]>(["pay", "summonSequence", "if", "sequence", "simultaneous"])
+const SUMMON_MARK_BY_INNER = new Set<EffectAction["type"]>(["pay", "summonSequence", "if", "sequence", "simultaneous", "denyBurstEffect"])
 
 // 解決中の効果から「その効果発揮後まで相手の手札使用禁止」（CB05-056-e2 Q23760）に該当するキーワードを引く
 function actionSummonedByKeyword(action: EffectAction): Keyword | undefined {
@@ -1333,6 +1333,8 @@ export function resolveAction(
     suppressOpponentBurstAfterCond?: import("../type").IfCond,
     // W49-14（BS49-091・094）：相手バーストの判定を afterPay の確認まで derivedItems に保留する
     deferOpponentBursts?: boolean,
+    // CB12-018（Q14058）：この効果で誘発したバーストは発動できるが効果を発揮できない
+    denyBurstEffect?: PlayerId | "both",
 ): void {
     // 『召喚時』効果の発揮が決まった所（確認に答えた後・解決の前）。相手が手札のカードで引き取るかを聞く（P17-17）
     const offered = offerSummonEffectTakeover(state, owner, self, action, { targetInstanceId, sourceColors, sourceType, sourceCardId, sourceInstanceId, paidWithSoulCore })
@@ -1367,7 +1369,7 @@ export function resolveAction(
     // if・sequence・simultaneous は入れ物で、中の処理が印を付ける。「～のとき」の条件を満たさなければ中が動かず、発揮していない（Q424・Q449）
     // self が発生源でない（fieldEvent がイベントの主語を self にする）ときは、self の召喚時効果を発揮したことにしない
     const selfIsSource = self !== null && (sourceCardId === undefined || sourceCardId === self.cardId)
-    if (self !== null && selfIsSource && !SUMMON_MARK_BY_INNER.has(action.type) && !(action.type === "draw" && drawActionDenied(state, owner, action.side, sourceColors ?? (self ? instColors(self) : undefined), sourceType ?? (self ? getCard(self.cardId).type : undefined)))) markSummonEffectResolved(state, self, suppressOpponentBurst)
+    if (self !== null && selfIsSource && !SUMMON_MARK_BY_INNER.has(action.type) && !(action.type === "draw" && drawActionDenied(state, owner, action.side, sourceColors ?? (self ? instColors(self) : undefined), sourceType ?? (self ? getCard(self.cardId).type : undefined)))) markSummonEffectResolved(state, self, suppressOpponentBurst, denyBurstEffect)
     // 一番外側の新しい解決だけ通知する（入れ子・選択待ちからの再開は effectId を引き継ぐので出ない）。
     // 召喚の手順の続きとバーストの入口は効果の発揮ではない。
     // self が発生源でないとき（合体中ブレイヴの効果をホストを self にして解く形）は、発生源カードで出す（#1113）
@@ -1491,6 +1493,7 @@ export function resolveAction(
         suppressOpponentBurst,
         ...(suppressOpponentBurstAfterCond !== undefined ? { suppressOpponentBurstAfterCond } : {}),
         ...(deferOpponentBursts === true ? { deferOpponentBursts: true } : {}),
+        ...(denyBurstEffect !== undefined ? { denyBurstEffect } : {}),
         treatOwnLifeAs,
         burstTrackId: activeBurstTrackId,
         fromGrandwalkerSkill,
@@ -1529,6 +1532,7 @@ export function resolveAction(
                 opts?.fromGrandwalkerSkill ?? (sameSource ? fromGrandwalkerSkill : undefined),
                 opts?.suppressOpponentBurstAfterCond ?? (sameSource ? suppressOpponentBurstAfterCond : undefined),
                 opts?.deferOpponentBursts ?? (sameSource ? deferOpponentBursts : undefined),
+                opts?.denyBurstEffect ?? (sameSource ? denyBurstEffect : undefined),
             )
         },
     }
@@ -1566,6 +1570,7 @@ export function resolveAction(
         ...(magicSlot !== undefined ? { magicSlot } : {}),
         ...(fromGrandwalkerSkill !== undefined ? { fromGrandwalkerSkill } : {}),
         ...(deferOpponentBursts === true ? { deferOpponentBursts: true as const } : {}),
+        ...(denyBurstEffect !== undefined ? { denyBurstEffect } : {}),
     }
     // 「効果でコアが置かれた」の検出用スナップショット。**一番外側の効果でだけ**取る
     // （ネストで取ると同じ配置を二重に数える）。監視するカードが場に無ければ何もしない。
