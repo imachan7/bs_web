@@ -1,0 +1,485 @@
+[
+  {
+    "cardId": "CB09-X02",
+    "name": "仮面ライダーグランドジオウ",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 8,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "仮面"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 8000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 12000
+      },
+      {
+        "level": 3,
+        "cores": 6,
+        "bp": 20000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：仮面＆コスト5以上》『自分のターン』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3『このスピリットのアタック時』\n自分の手札にある系統：「仮面」を持つカード1枚をこのスピリットの下に煌臨元カードとして追加できる。\nそうしたとき、そのカードに書かれた『このスピリットのアタック時』を含む効果1つを、Lvを無視してこのスピリットの効果として発揮できる。\nLv2･Lv3\nフラッシュ『このスピリットのアタック時』\nこのスピリットの煌臨元カード1枚を、1コスト支払って召喚することで、相手のライフのコア1個を相手のリザーブに置く。",
+    "effects": [
+      {
+        "id": "CB09-X02-e1",
+        "kind": "kourin",
+        "levels": null,
+        "from": [
+          "hand"
+        ],
+        "kourinKind": "normal",
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "family": "仮面",
+          "cost": {
+            "min": 5
+          }
+        },
+        "window": {
+          "phase": "any",
+          "turn": "own",
+          "timing": "flash"
+        }
+      },
+      {
+        "id": "CB09-X02-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "moveKourinOrigin",
+              "optional": true,
+              "source": {
+                "from": [
+                  "hand"
+                ],
+                "pick": {
+                  "family": "仮面"
+                },
+                "count": {
+                  "kind": "exact",
+                  "count": 1
+                }
+              },
+              "dest": {
+                "to": "kourinOrigin",
+                "host": "self"
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastMoved",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "fireLastMovedTrigger",
+                "trigger": "onAttack",
+                "asSelf": true,
+                "includeCompoundTriggers": true,
+                "allowFlashAttack": true,
+                "optional": true
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB09-X02-e3",
+        "kind": "activated",
+        "timing": "flashBattle",
+        "levels": [
+          2,
+          3
+        ],
+        "condition": "selfAttacking",
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveKourinOrigin",
+            "source": {
+              "from": "kourinOrigin",
+              "host": "self",
+              "pick": {},
+              "count": {
+                "kind": "exact",
+                "count": 1
+              },
+              "position": "choose"
+            },
+            "dest": {
+              "to": "summon",
+              "pay": {
+                "fixed": 1
+              },
+              "exhausted": false,
+              "skipOnSummon": false
+            }
+          },
+          "then": {
+            "type": "lifeCrush",
+            "count": 1,
+            "dest": "reserve"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB09-041",
+    "name": "レオ・ゾディアーツ",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 6,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple",
+      "god"
+    ],
+    "family": [
+      "光導",
+      "冥主"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\n自分のトラッシュにあるカード名に「ゾディアーツ」を含むコスト5以下のカードに書かれた『このスピリットの召喚時』/『このスピリットのアタック時』を含む効果1つを、Lvを無視してこのスピリットの効果として発揮できる。\nLv2･Lv3『このスピリットのアタック時』\n疲労状態の相手のスピリット/アルティメット1体を指定してアタックできる。\nブロックされたとき、そのスピリット/アルティメット1体を破壊し、このスピリットは回復する。",
+    "effects": [
+      {
+        "id": "CB09-041-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "fireLastMovedTrigger",
+          "trigger": [
+            "onSummon",
+            "onAttack"
+          ],
+          "source": "trash",
+          "pick": {
+            "nameIncludes": "ゾディアーツ",
+            "cost": {
+              "max": 5
+            }
+          },
+          "asSelf": true,
+          "includeCompoundTriggers": true,
+          "allowFlashAttack": true,
+          "optional": true
+        }
+      },
+      {
+        "id": "CB09-041-e2a",
+        "kind": "constraint",
+        "levels": [
+          2,
+          3
+        ],
+        "constraint": {
+          "type": "canDirectAttack",
+          "targetFilter": "rested",
+          "includeUltimate": true
+        }
+      },
+      {
+        "id": "CB09-041-e2b",
+        "kind": "triggered",
+        "trigger": "onBlocked",
+        "heading": "attack",
+        "eventTarget": "use",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "condition": {
+          "blockedByDirectedTarget": true
+        },
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "eventTargetOnly": true,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            },
+            {
+              "type": "refresh",
+              "target": "self"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB09-075",
+    "name": "ヘルヘイムの産物",
+    "type": "nexus",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 1,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2\nフラッシュ『お互いのアタックステップ』\nこのネクサスのコア1個を自分のスピリットに置くことで、このバトルの間、この効果でコアを置いたスピリットをBP+3000する。\nLv2『自分のアタックステップ』\nカード名に「アームズ」を含む自分のスピリットが相手の効果でフィールドを離れるとき、このネクサスのコア1個ずつを、それらのスピリットに置ける。\nこの効果でコアを置いたスピリットは同じ状態でフィールドに残る。",
+    "nexusKind": "normal",
+    "effects": [
+      {
+        "id": "CB09-075-e1",
+        "kind": "activated",
+        "timing": "flash",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "levels": [
+          1,
+          2
+        ],
+        "action": {
+          "type": "pay",
+          "costOnly": true,
+          "cost": {
+            "type": "placeCores",
+            "from": "self",
+            "to": "spirit",
+            "target": "one",
+            "count": 1
+          },
+          "then": {
+            "type": "timedEffect",
+            "duration": "battle",
+            "target": "lastTargets",
+            "content": [
+              {
+                "type": "bp",
+                "amount": 3000
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "CB09-075-e2",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          2
+        ],
+        "scope": "ownAll",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "filter": {
+          "nameContains": "アームズ"
+        },
+        "when": {
+          "byOpponentEffect": true
+        },
+        "alsoOnVanishByOpponent": true,
+        "alsoOnReturn": "leave",
+        "optional": true,
+        "cost": {
+          "coresToLeaving": {
+            "from": "selfNexus",
+            "perTarget": 1,
+            "stayKinds": [
+              "spirit"
+            ]
+          }
+        },
+        "revived": {
+          "keepState": true
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB09-077",
+    "name": "ライダーロケットドリル宇宙キック",
+    "type": "magic",
+    "colors": [
+      "white"
+    ],
+    "cost": 4,
+    "reduction": [
+      "white",
+      "white"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "自分のカード名：「仮面ライダーフォーゼ ベースステイツ」/「仮面ライダーなでしこ」の効果でデッキからオープンされたか、自分のカード名：「変身!! 仮面ライダーフォーゼ」の効果でトラッシュに置かれたこのカードは手札に加えられる。\nフラッシュ：\n相手のスピリット/アルティメット1体を手札に戻す。\nカード名に「フォーゼ」/「なでしこ」を含む自分のスピリットがアタックしているとき、かわりに、相手のスピリット/アルティメットすべての効果を無効にし、相手のスピリット/アルティメット1体をデッキの下に戻す。",
+    "effects": [
+      {
+        "id": "CB09-077-e1a",
+        "kind": "openedBy",
+        "levels": null,
+        "by": "sourceDeckOpen",
+        "source": {
+          "anyOf": [
+            {
+              "side": "own",
+              "cardName": "仮面ライダーフォーゼ ベースステイツ"
+            },
+            {
+              "side": "own",
+              "cardName": "仮面ライダーなでしこ"
+            }
+          ]
+        },
+        "timing": "immediate",
+        "dest": "hand",
+        "optional": true
+      },
+      {
+        "id": "CB09-077-e1b",
+        "kind": "onMilledFromDeck",
+        "levels": null,
+        "by": "source",
+        "source": {
+          "side": "own",
+          "cardName": "変身!! 仮面ライダーフォーゼ"
+        },
+        "alsoOracle": true,
+        "alsoFromRevealed": true,
+        "optional": true,
+        "then": "returnThisToHand"
+      },
+      {
+        "id": "CB09-077-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "if",
+          "cond": {
+            "count": {
+              "ownSpirits": {
+                "attackingOnly": true,
+                "nameContains": [
+                  "フォーゼ",
+                  "なでしこ"
+                ]
+              }
+            },
+            "atLeast": 1
+          },
+          "then": {
+            "type": "return",
+            "to": "deckBottom",
+            "negateOpponentEffectsDuringResolve": true,
+            "count": 1,
+            "filter": {
+              "kinds": [
+                "spirit",
+                "ultimate"
+              ]
+            }
+          },
+          "else": {
+            "type": "return",
+            "to": "hand",
+            "count": 1,
+            "filter": {
+              "kinds": [
+                "spirit",
+                "ultimate"
+              ]
+            }
+          }
+        }
+      }
+    ]
+  }
+]
