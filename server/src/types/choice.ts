@@ -166,6 +166,22 @@ export type OptionCardZone = "hand" | "trash" | "tegamoto" | "field" | "kourinOr
 // note は、カード名だけでは区別できないときに置き場の代わりに出す短い文字（「コア3個」「コスト-1」など）
 export type OptionCard = { cardId: string; zone: OptionCardZone; note?: string }
 
+// 相手のバーストの発動を無効にするかの待ち（BS21-052 の異合破壊／magicNegate alsoBurst の確認／BS49-019-2 の裏向き手元除外破棄／FW1-24 の手札召喚）。
+// 断ったとき・破棄できなかったときは resume で本来の発動を（確認済みとして）続ける
+export type BurstNegateResume =
+    | { kind: "confirm"; original: PendingChoice; option: string }
+    | { kind: "card"; origin: BurstOrigin; ignoreCondition: boolean; via?: "kido"; viaSourceType?: CardType; targetAll?: true; treatOwnLifeAs?: number; burstTrackId?: string }
+    | { kind: "declare"; record: DeclaredBurst }
+
+export interface BurstNegateInfo {
+    burstPid: PlayerId
+    cardId: string
+    magicNegateSourceId?: string // magicNegate(alsoBurst:true) の確認待ちのときだけ発生源 instanceId を持つ（BS36-XX01）
+    excludeTegamotoFaceDown?: { effectId: string; remaining: number; pickedIndices: number[]; origin: BurstOrigin } // F49-9（BS49-019-2）：裏向き手元から除外する枚数選択待ち
+    handSummon?: { effectId: string; cardId: string; origin: BurstOrigin } // FW1-24（SD51-X03）：手札から固定コストで召喚して宣言バーストを破棄するかの確認待ち。cardId は召喚する手札のカード
+    resume: BurstNegateResume
+}
+
 export interface PendingChoice {
     pid: PlayerId // 選択するプレイヤー
     recordScope?: string
@@ -777,16 +793,7 @@ export interface PendingChoice {
         cardId: string
         effectId: string
     }
-    burstNegate?: {
-        // 相手のバーストの発動を無効にするかの待ち（BS21-052 の異合破壊／magicNegate alsoBurst の確認／BS49-019-2 の裏向き手元除外破棄）。action は解決しない。
-        // 断ったときは resume で本来の発動を（確認済みとして）続ける。confirm＝承認された発動確認を burstNegateChecked 付きで再入、
-        // card＝activateBurstCard を確認済みで呼び直す
-        burstPid: PlayerId
-        cardId: string
-        magicNegateSourceId?: string // magicNegate(alsoBurst:true) の確認待ちのときだけ発生源 instanceId を持つ（BS36-XX01）
-        excludeTegamotoFaceDown?: { effectId: string; remaining: number; pickedIndices: number[]; origin: BurstOrigin } // F49-9（BS49-019-2）：裏向き手元から除外する枚数選択待ち
-        resume: { kind: "confirm"; original: PendingChoice; option: string } | { kind: "card"; origin: BurstOrigin; ignoreCondition: boolean; via?: "kido"; viaSourceType?: CardType; targetAll?: true; treatOwnLifeAs?: number; burstTrackId?: string } | { kind: "declare"; record: DeclaredBurst }
-    }
+    burstNegate?: BurstNegateInfo
     burstNegateChecked?: true
     burstThenPay?: {
         // burstActivate の thenPay：解決後にコストを支払って本来のメイン/フラッシュ効果を追加発揮するかの確認待ち。

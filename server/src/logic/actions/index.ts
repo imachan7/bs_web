@@ -15,6 +15,7 @@ import { onExcludedByDestroyedVanishedInternalHandler } from "../destroyedExclud
 import { stackFromHandOnOwnKourinInternalHandler } from "../keywords/kourinHandStack"
 import { offerDeckBottomToTegamotoHandler } from "../zones/deckBottomToTegamoto"
 import { grandwalkerSkillOpenSummonHandler } from "../grandwalkerSkillOpenSummon"
+import { discardDeclaredBurstInternalHandler, resumeDeclaredBurstInternalHandler } from "../burstNegate"
 import { openedExtraToHandPickHandler } from "../keywords/openedExtraToHand"
 import { openedDirectCombineSummonStepHandler } from "../keywords/openedDirectCombineSummon"
 import { handSwapWithFieldInternalHandler, swapSelfWithZoneHandler, swapSelfWithZoneInternalHandler, swapWithHandInternalHandler } from "../handSwap"
@@ -237,6 +238,8 @@ const ACTION_HANDLERS: ActionRegistry = {
     stackFromHandOnOwnKourinInternal: stackFromHandOnOwnKourinInternalHandler,
     offerDeckBottomToTegamoto: offerDeckBottomToTegamotoHandler,
     grandwalkerSkillOpenSummon: grandwalkerSkillOpenSummonHandler,
+    discardDeclaredBurstInternal: discardDeclaredBurstInternalHandler,
+    resumeDeclaredBurstInternal: resumeDeclaredBurstInternalHandler,
     openedExtraToHandPick: openedExtraToHandPickHandler,
     openedDirectCombineSummonStep: openedDirectCombineSummonStepHandler,
     ...millInterruptHandlers,
