@@ -14,6 +14,8 @@ import { matchesFamilyFilter } from "./keywordState"
 import { instHasColor, ownAllBattlersHaveFamily, ownAllHaveFamily, ownAllHaveTeam, ownTeamAtLeast } from "./level"
 import { keishoExcludedTeamAtLeast, selfHasSoulCore, soulCoreInZone } from "./soulCore"
 import { refreshByEffectDenial } from "./cantRefresh"
+import { matchesTarget } from "./targetFilter"
+import { findCombatant } from "./tenshin"
 
 // source＝効果を持つカード、host＝レベル・バトル参加・疲労を見るカード
 // （合体中のブレイヴの起動能力ではホスト、それ以外は source 自身）。
@@ -86,6 +88,13 @@ export function activatedConditionDenial(
     }
     if ("ownLifeAtMost" in cond) {
         return board.players[pid].life <= cond.ownLifeAtMost ? null : `自分のライフが${cond.ownLifeAtMost}以下のときしか発動できません`
+    }
+    if ("ownAttackerMatches" in cond) {
+        if (!board.battle || board.turnPlayer !== pid) return "自分のスピリットのアタック中しか発動できません"
+        const attacker = findCombatant(board.players[pid], board.battle.attackerInstanceId)
+        return attacker !== undefined && matchesTarget(board, pid, attacker, cond.ownAttackerMatches, host.instanceId)
+            ? null
+            : "条件を満たす自分のスピリットがアタックしていません"
     }
     const _exhaustive: never = cond
     return unknownConditionReason("activated", _exhaustive)

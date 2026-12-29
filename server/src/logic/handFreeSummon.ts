@@ -439,8 +439,8 @@ type ApplyResult = "summoned" | "failed" | "failedAfterReturn"
 // 戻り値は召喚が成立したか（非対話で次の候補を試す判定と、残り候補へ進む判定に使う）
 export function applyHandFreeSummon(state: GameState, info: HandFreeSummonInfo, skipHandUseNegate?: true): boolean {
     if (info.oncePerTurnByName && isFreeSummonByNameUsed(state, info.pid, info.cardId)) return false
-    if ((info.zone ?? "hand") === "hand" && skipHandUseNegate !== true) {
-        const res = tryOfferHandUseNegate(state, info.pid, info.cardId, { kind: "handFreeSummon", info })
+    if (((info.zone ?? "hand") === "hand" || info.zone === "tegamoto") && skipHandUseNegate !== true) {
+        const res = tryOfferHandUseNegate(state, info.pid, info.cardId, { kind: "handFreeSummon", info }, undefined, info.zone === "tegamoto" ? "tegamoto" : "hand")
         if (res === "asked" || res === "negated") return false
     }
     const summoned = applyZoneCandidate(state, info) === "summoned"
@@ -1610,7 +1610,7 @@ export function resolveHandFreeSummon(
         })
         return
     }
-    if (zone === "hand") {
+    if (zone === "hand" || zone === "tegamoto") {
         const res = tryOfferHandUseNegate(state, pid, cardId, {
             kind: "handFreeSummon",
             info: {
@@ -1624,7 +1624,7 @@ export function resolveHandFreeSummon(
                 ...(summonedBy !== undefined ? { summonedBy } : {}),
                 ...(ignoreSummonCondition ? { ignoreSummonCondition: true as const } : {}),
             },
-        })
+        }, undefined, zone)
         if (res === "asked" || res === "negated") return
     }
     if (isNexus) {

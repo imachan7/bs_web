@@ -512,23 +512,19 @@ function forceEndTurnIfFlagged(state: GameState): void {
     // 宣言したバーストの適用が先（適用の後で、後始末がここをもう一度通る）
     if ((state.declaredBursts?.length ?? 0) > 0) return
     state.endAttackStepAfterBattle = false
-    const actorPid = state.endAttackStepActorPid
-    delete state.endAttackStepActorPid
-    const condCheck = state.endAttackStepCondCheck
-    delete state.endAttackStepCondCheck
-    // S4（Q7506）：予約より後に「効果でアタックステップを終了できない」条件を満たした場合も、実際の終了点で止める
-    if (actorPid !== undefined && attackStepEndBlockedByEffect(state, actorPid)) {
-        log(state, "アタックステップを終了できない効果により、アタックステップは終了しない。")
-        return
-    }
+    const reservations = state.endAttackStepReservations ?? []
+    delete state.endAttackStepReservations
+    // S4（Q7506）：予約より後に「効果でアタックステップを終了できない」条件を満たした場合も、実際の終了点で止める。
     // cond はバトル終了時の盤面で判定する（F17。BS23-081 ライフ／BSC16-037 詩姫 Q26104）
-    if (condCheck) {
-        const pid = condCheck.pid
+    const denials = reservations.map(({ pid, cond }) => {
+        if (attackStepEndBlockedByEffect(state, pid)) return "アタックステップを終了できない効果により、アタックステップは終了しない。"
+        if (cond === undefined) return null
         const ctx: ActionCtx = { state, owner: pid, opp: opponentOf(pid), self: null, sourceName: "", srcColors: undefined, srcType: "magic", srcExtraTypes: undefined, sourceCardId: undefined, srcInstanceId: undefined, destroyContext: {}, targetInstanceId: undefined, chosenOption: undefined, chosenCardIndex: undefined, paySources: undefined, usedVia: undefined, paidWithSoulCore: undefined, soulCoreAtLeave: undefined, resolve: () => {} }
-        if (!ifCondMet(ctx, condCheck.cond)) {
-            log(state, "条件を満たしていないため、アタックステップは終了しない。")
-            return
-        }
+        return ifCondMet(ctx, cond) ? null : "条件を満たしていないため、アタックステップは終了しない。"
+    })
+    if (denials.length > 0 && !denials.includes(null)) {
+        log(state, denials[denials.length - 1]!)
+        return
     }
     log(state, "このバトルの終了にともない、アタックステップを終了する。")
     endTurn(state)
@@ -717,9 +713,9 @@ export function doSummon(
     const isSoulCoreToTrash = mode.kind === "soulCoreToTrash"
     const isFlashGwPay = mode.kind === "flashSummon" && mode.grandwalkerPaySourceId !== undefined
     // G47-26（BS47-X09 Lv1-2）：手札からの【神速】/【ソウル神速】は召喚コストの支払いより前に無効にできる（Q22954）
-    if ((isSoku || isSoulSoku) && fromTegamoto !== true && skipHandUseNegate !== true) {
+    if ((isSoku || isSoulSoku) && skipHandUseNegate !== true) {
         const sokuResume = { kind: "shinsoku" as const, handIndex, paySources, level, substituteInstanceId, discardHandIndices, braveTargetInstanceId, altSummonNexusInstanceIds, shinsokuAssistInstanceIds, exReductionTrashIndices, paySoulCoreFromReserve, placeSoulCoreFromReserve, sokuFreeChoice, extraDiscardHandIndices, extraExcludeTrashIndices, payOffInstanceId, fromTegamoto, cores, millDeckCount, oppReserveCores, useOptionalCost, modeArg }
-        const res = tryOfferHandUseNegate(state, pid, cardId, Object.fromEntries(Object.entries(sokuResume).filter(([, v]) => v !== undefined)) as HandUseResume, handIndex)
+        const res = tryOfferHandUseNegate(state, pid, cardId, Object.fromEntries(Object.entries(sokuResume).filter(([, v]) => v !== undefined)) as HandUseResume, handIndex, fromTegamoto === true ? "tegamoto" : "hand")
         if (res === "asked" || res === "negated") return null
     }
     // kind:"optionalSummonExhausted"：疲労状態で召喚する方式を選んだとき。選べるかは validateSummon が見ている

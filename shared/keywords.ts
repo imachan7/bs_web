@@ -266,6 +266,8 @@ export const KEYWORD_REGISTRY = {
     soulDrive: { label: "ソウルドライブ", grant: "labelOnly", labeled: true, vfx: { caption: "ソウルコアを除外して発揮", color: "#E6A635", style: "soul" } },
     // Q16765：通常コア不可／Q16766：【神速】としては扱わない
     soulSoku: { label: "ソウル神速", grant: "labelOnly", vfx: { caption: "ソウルコアで急襲召喚", color: "#2FA85A", style: "ambush" } },
+    // BS48-X01。挙動は triggered（onAttack）の revealOpen untilMatch repeatMax:3 → moveCards maintainCoreFrom → 残り破棄（Q7742〜Q7744）
+    sousei: { label: "創聖", grant: "labelOnly", labeled: true, vfx: { caption: "創造が出るまでオープンし同時召喚", color: "#E05A2B", style: "radiance" } },
     // SD39-011 ほか。挙動は kourinOntoGrant（onto:"self"）＋soutenCombine（keywords/souten.ts。Q1111〜Q1118。KOURIN.md §7.3）
     souten: { label: "装填", grant: "labelOnly", labeled: true, vfx: { caption: "煌臨元から合体", color: "#5FA8D3", style: "awaken" } },
     // 印刷の【スピリットソウル】は kind:"symbolWhenSummoning" で表す（ここは付与分だけ。P16-13。読むのは cost.ts の activeSummoningSymbolEffects）

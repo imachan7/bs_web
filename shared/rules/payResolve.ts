@@ -6,6 +6,7 @@
 // 起動 pay にそういう形を書いたら validate の全カード走査で落ちる（範囲外を true で素通りさせない）。
 import { nexusInstances } from "./grandwalker"
 import { nonGrandwalkerCombinedBraves } from "./sagaBrave"
+import { containsTenshinAction } from "./tenshin"
 import type {
     CardData,
     CardInstance,
@@ -168,6 +169,7 @@ export const ACTIVATED_PAY_TYPES = [
     "skipBpCompare",
     "trashReturnToHandInternal",
     "peekOpponentBurst",
+    "negateActiveMagicOrAccel",
 ] as const
 
 const ACTIVATED_PAY_TYPE_SET = new Set<string>(ACTIVATED_PAY_TYPES)
@@ -955,9 +957,11 @@ export function canPayResolveShared(
 ): boolean {
     switch (action.type) {
         case "grandwalkerCores":
-            return self !== null && canPayGrandwalkerSkill(board, owner, self, action.count, action.discount, action.exactPrintedCount)
+            return self !== null && canPayGrandwalkerSkill(board, owner, self, action.count, action.discount, action.exactPrintedCount, action.forTenshin === true)
         case "tenshin":
             return self !== null && board.players[owner].field.grandwalkers.some((g) => g.instanceId === self.instanceId)
+        case "negateActiveMagicOrAccel":
+            return true
         case "takeGrandwalkerCores": {
             if (action.to === "self" && (self === null || coreIntakeRefused(self, self.instanceId))) return false
             if (action.to === "ownSpirit") {
@@ -1381,6 +1385,14 @@ export function canPayResolveShared(
         case "exhaust": {
             if (action.target === "self") return self !== null && !self.isRested && !costExhaustLocked(board, owner, self)
             if (action.count === "any") return true
+            if (action.fieldMagicOnly) {
+                const filter = action.filter as unknown as ResolvedTargetFilter | undefined
+                return (
+                    board.players[owner].field.magics.filter(
+                        (m) => !m.isRested && (filter === undefined || matchesTarget(board, owner, m, filter, self?.instanceId)),
+                    ).length >= (action.count ?? 1)
+                )
+            }
             if (action.nexusOnly) {
                 const filter = action.filter as unknown as ResolvedTargetFilter | undefined
                 const player = board.players[owner]
@@ -1632,6 +1644,7 @@ export function unpayableReasonShared(
     }
     if (action.type === "exhaust") {
         if (action.target === "self") return "このスピリットが疲労している"
+        if (action.fieldMagicOnly) return "疲労させられる自分のフィールドのマジックカードがない"
         if (action.nexusOnly) return "疲労させられる自分のネクサスがない"
         return action.side === "own" ? "疲労させられる自分のスピリットがいない" : "疲労させられる相手のスピリットが指定数いない"
     }
@@ -1857,6 +1870,7 @@ export function judgePayShared(
     skipThen = false,
 ): { cost: EffectAction; reason: string | null } {
     let c: EffectAction = action.cost.type === "destroy" && action.cost.nexus === "only" ? { ...action.cost, asCost: true } : action.cost
+    if (c.type === "grandwalkerCores" && containsTenshinAction(action.then)) c = { ...c, forTenshin: true }
     const narrowed = narrowCostByLastRecordShared(board, owner, self, action, c)
     if (narrowed !== null) {
         if (narrowed === "none") {
@@ -1948,11 +1962,12 @@ export function viableModeIndexesShared(
 ): number[] | null {
     if (!action.viableOnly) return null
     return action.modes.flatMap((m, i) => {
+        const modeColors = m.colorless ? [] : srcColors
         const only = m.actions.length === 1 ? m.actions[0]! : null
         const ok =
             only?.type === "pay"
-                ? judgePayShared(board, owner, self, only, srcColors, srcType, ctx).reason === null
-                : canPayResolveShared(board, owner, self, { type: "sequence", actions: m.actions }, srcColors, srcType, ctx)
+                ? judgePayShared(board, owner, self, only, modeColors, srcType, ctx).reason === null
+                : canPayResolveShared(board, owner, self, { type: "sequence", actions: m.actions }, modeColors, srcType, ctx)
         return ok ? [i] : []
     })
 }

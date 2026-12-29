@@ -191,7 +191,7 @@ const endAttackStepHandler: ActionHandler<"endAttackStep"> = (ctx, action) => {
             return
         }
         state.endAttackStepAfterBattle = true
-        state.endAttackStepActorPid = owner
+        ;(state.endAttackStepReservations ??= []).push({ pid: owner })
         log(state, `${sourceName}：このターンのアタックステップを終了する。`)
 }
 
@@ -207,6 +207,17 @@ const endTurnHandler: ActionHandler<"endTurn"> = (ctx, action) => {
 
 const endAttackStepAfterBattleHandler: ActionHandler<"endAttackStepAfterBattle"> = (ctx, action) => {
     const { state, owner, opp, self, sourceName, srcColors, srcType, destroyContext, targetInstanceId, chosenOption, chosenCardIndex } = ctx
+    const reserve = (): void => {
+        state.endAttackStepAfterBattle = true
+        ;(state.endAttackStepReservations ??= []).push({
+            pid: owner,
+            ...(action.cond !== undefined ? { cond: action.cond } : {}),
+            ...(ctx.sourceCardId !== undefined ? { sourceCardId: ctx.sourceCardId } : {}),
+            ...(srcType !== undefined ? { sourceType: srcType } : {}),
+            ...(srcColors !== undefined ? { sourceColors: [...srcColors] } : {}),
+            ...(ctx.usedVia === "accel" ? { fromAccel: true as const } : {}),
+        })
+    }
         // バトル中のみ有効：フラグを立て、バトル終了直後にターン終了処理側で強制実行する
         if (!state.battle) {
             if (action.alsoOutsideBattle && state.phase === "attack") {
@@ -215,9 +226,7 @@ const endAttackStepAfterBattleHandler: ActionHandler<"endAttackStepAfterBattle">
                     log(state, `${sourceName}：アタックステップを終了できない効果により、アタックステップは終了しない。`)
                     return
                 }
-                if (action.cond === undefined) delete state.endAttackStepCondCheck
-                state.endAttackStepAfterBattle = true
-                state.endAttackStepActorPid = owner
+                reserve()
                 log(state, `${sourceName}：このターンのアタックステップを終了する。`)
                 return
             }
@@ -238,16 +247,8 @@ const endAttackStepAfterBattleHandler: ActionHandler<"endAttackStepAfterBattle">
             log(state, `${sourceName}：アタックステップを終了できない効果により、アタックステップは終了しない。`)
             return
         }
-        // 無条件の終了が先にも後にも1つあれば、条件つき（081）より優先する
-        const unconditionalAlready = state.endAttackStepAfterBattle && !state.endAttackStepCondCheck
-        if (action.cond === undefined) delete state.endAttackStepCondCheck
-        else if (!unconditionalAlready) state.endAttackStepCondCheck = { pid: owner, cond: action.cond }
-        state.endAttackStepAfterBattle = true
-        state.endAttackStepActorPid = owner
-        log(
-            state,
-            `${sourceName}：このバトルが終了したとき、アタックステップを終了する。`,
-        )
+        reserve()
+        log(state, `${sourceName}：このバトルが終了したとき、アタックステップを終了する。`)
         return
 }
 

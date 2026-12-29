@@ -218,6 +218,13 @@ function refreshStepCore(state: GameState, pid: PlayerId, withStepRecords: boole
         // 回復は refreshSpirit を通す（「このスピリットが回復したとき」＝onRefreshed を発火させる唯一の入口）
         if (refreshSpirit(state, pid, inst, undefined, true) && !firstRefreshed) firstRefreshed = inst
     }
+    // フィールドにある疲労状態のマジックカードも自分のリフレッシュステップで回復する（Q7748）
+    for (const magic of player.field.magics) {
+        if (magic.isRested) {
+            magic.isRested = false
+            refreshedInstanceIds.add(magic.instanceId)
+        }
+    }
     if (firstRefreshed && !state.winner) fireRefreshedSideEvents(state, pid, firstRefreshed)
 }
 
@@ -591,7 +598,7 @@ export function driveTurnStart(state: GameState, fromIndex: number, until?: numb
     refreshLevelAsOverrides(state)
     if (afterExtraStep?.mode === "attack") {
         state.endAttackStepAfterBattle = false
-        delete state.endAttackStepCondCheck
+        delete state.endAttackStepReservations
         toAttackPhase(state)
         return
     }
@@ -1010,7 +1017,7 @@ export function endTurn(state: GameState, from: EndTurnStage = "start"): void {
                 delete state.afterAttackResumeMain
                 state.gx08ExtraMain = true
                 state.endAttackStepAfterBattle = false
-                delete state.endAttackStepCondCheck
+                delete state.endAttackStepReservations
                 log(state, `${state.players[state.turnPlayer].name}はコア・ドロー・リフレッシュ・メイン・アタックの各ステップを、もう1回ずつ行う。`)
                 driveTurnStart(state, 1, MAIN_SEGMENT)
                 return
@@ -1028,7 +1035,7 @@ export function endTurn(state: GameState, from: EndTurnStage = "start"): void {
         if (state.afterAttackResumeCore === true) {
             delete state.afterAttackResumeCore
             state.endAttackStepAfterBattle = false
-            delete state.endAttackStepCondCheck
+            delete state.endAttackStepReservations
             delete state.oweSecondMain
             refreshLevelAsOverrides(state)
             driveTurnStart(state, CORE_BEFORE_SEGMENT)
@@ -1117,7 +1124,7 @@ export function endTurn(state: GameState, from: EndTurnStage = "start"): void {
             // 前のアタックステップで立った「バトル終了時に畳む」フラグは役目を終えているので落とす
             // （残すと追加ステップの最初のバトルで即座に終了してしまう）
             state.endAttackStepAfterBattle = false
-            delete state.endAttackStepCondCheck
+            delete state.endAttackStepReservations
             log(state, `${state.players[state.turnPlayer].name}はアタックステップとエンドステップを、もう1回ずつ行う。`)
             state.inExtraAttackStep = true
             toAttackPhase(state)
@@ -1156,7 +1163,7 @@ export function endTurn(state: GameState, from: EndTurnStage = "start"): void {
     }
     // 遅延アタックステップ終了フラグ（サイレントウォール）もリセット
     state.endAttackStepAfterBattle = false
-    delete state.endAttackStepCondCheck
+    delete state.endAttackStepReservations
     delete state.endTurnPending
     // このターン限りの全体制約（ヘビィゲート）もリセット
     // バトル限定の記録も、バトルが成立しないまま終わる経路のためにここで消す

@@ -102,6 +102,16 @@ export type EffectDefSymbol =
       }
     | {
           id: string
+          kind: "nexusSymbolControl" // WSB-11（BS49-084【神域】Q20691〜Q20694）：相手の創界神ネクサスすべてのシンボルを color として扱い、この効果以外でシンボルの色は変更されず、お互いのシンボルとして扱う
+          levels: number[] | null
+          whileCombined: WhileCombined
+          target: "opponentGrandwalkers"
+          color: Color
+          lockColor: true
+          mutual: true
+      }
+    | {
+          id: string
           kind: "tegamotoSymbolAsField" // 自分の手元（from 指定時はそのゾーン）にあるこのカードのシンボルを、フィールドにあるものとしても扱う（BS37-060・061。Q6046・Q6047・Q6049・Q6050）
           alsoColors?: Color[] // このカードのシンボルを他の色としても扱う（BS43-062。Q6991・Q6992）
           summonedPick?: CardPick // 指定時は、この条件に合うカードを召喚するときだけ軽減・フィールドシンボルとして扱う（FCB07-10・CB07-049 Q13523）
