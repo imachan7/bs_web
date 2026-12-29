@@ -273,7 +273,7 @@ export type EffectAction =
  | { type: "endStepLock"; turns: number; locks: ("attackStep" | "deckMill" | "lifeChargeFromVoidOrReserve" | "summonTrigger")[] } // summonTrigger＝お互いの『このスピリットの召喚時』効果が発揮されない（noSummonTriggerByCostが読む）。turns 回数えるまで両陣営にかける（GameState.endStepLocks）
  | ScheduledAction
  | { type: "negateContinuousMagicByName"; nameIncludes: string } // 相手側が発揮中のendStepLockのうち、発生源カード名にこの文字列を含むものだけを解除する。トラッシュ・手札のカードには何もしない
- | { type: "negateActiveMagicOrAccel"; color: Color; count: number } // 効果発揮中の指定色の【アクセル】/マジックの効果1つを無効にする（BS46-030。timedEffects／仮想発生源／endStepLocks／遅延アクションから選ぶ）
+ | { type: "negateActiveMagicOrAccel"; color: Color; count: number | "all"; side?: "opponent" | "both"; excludeField?: true } // 効果発揮中の指定色の【アクセル】/マジックの効果を無効にする（BS46-030・BS49-XX02。timedEffects／仮想発生源／endStepLocks／battleEndActions／endAttackStepAfterBattle から選ぶ）
  | { type: "lifeCoresBySymbolDiff"; selfBonusCounter?: EffectCounter; dest: "reserve" | "trash" | "void" } // onBlocked（self=アタッカー、targetInstanceId=ブロッカー）で解決。シンボル数の差が正のとき、その数ぶん相手のライフのコアを相手のリザーブへ（dest 指定時は相手のトラッシュ／ボイドへ。lifeCrush.dest へそのまま渡す。BS39-RVX01。内部でlifeCrushへ委譲）。selfBonusCounter＝「この効果でシンボルの数を比べるとき」だけ自分に足すシンボル数（常時のシンボル追加にしない。軽減に効いてしまったため。2026-11-12）
  | { type: "battleLoserCoresToVoid" } // 直前のバトルで破壊された相手のスピリット上のコアすべてを、リザーブでなく**ボイド**へ送る。破壊待機中（コアが乗ったまま）に呼ぶ前提
  | { type: "extraTurnAfterThis"; sameTurn: "once" | "stack"; skipMainStep?: true; handCounterChecked?: Runtime<true> } // このターン終了後に追加ターン（GameState.extraTurns）。sameTurn:"stack"=重複可/"once"=同ターン2回目以降不発（BS41-X01）。skipMainStep=メイン無し（BS46-X09）。handCounterChecked=手札誘発確認済み

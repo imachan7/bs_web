@@ -35,7 +35,7 @@ export type GrandwalkerSkillDiscount = {
 
 // 「このネクサスのコアN個をボイドに置く」。count は印刷された N で、実際に払う数は grandwalkerSkillCost（shared/rules/grandwalker.ts）で求める
 export type GrandwalkerAction =
-    | { type: "grandwalkerCores"; count: number; discount?: GrandwalkerSkillDiscount; exactPrintedCount?: true }
+    | { type: "grandwalkerCores"; count: number; discount?: GrandwalkerSkillDiscount; exactPrintedCount?: true; forTenshin?: Runtime<true> }
     | {
           type: "discardAndFireSummonAsSkill" // 創界神ヘラ（BS46-X10）【神技：4】：手札から条件に合うスピリットカード1枚を任意で破棄し、その『このスピリットの召喚時』効果1つをこのネクサスの無色の【神技】として強制発揮する（Q22915〜Q22921・Q27879）
           pick: CardPick

@@ -4,6 +4,7 @@ import type { CardInstance, EffectAction, EffectDef, GrandwalkerCoreTo, Grandwal
 import type { Board, BoardPlayer, EffectSourceContext } from "../board"
 import { card } from "../cardDb"
 import { noteCoverage } from "../coverage"
+import { checkAuraCondition } from "./bp"
 import { isSagaBrave } from "./sagaBrave"
 import { matchesPick } from "./cardPick"
 import { grandwalkerCoresProtected, normalCoresOn } from "./coreGate"
@@ -50,16 +51,19 @@ export function nexusInstances<T = CardInstance>(player: NexusZones<T>): T[] {
     return referencedNexuses(player)
 }
 
-// 相手の増減（BS46-X08 Lv4：+3個、2体なら+6個）を足した数。自分の変更（Set）より先に掛ける（Q19528：【神技：4】→【神技：7】で【神技：1】化不可）
-function skillCostAfterOpponent(board: Board, pid: PlayerId, self: CardInstance, printed: number): number {
+// 相手の増減（BS46-X08 Lv4：+3個、2体なら+6個／BS49-086 Lv2：赤/紫/白に+1個）を足した数。自分の変更（Set）より先に掛ける（Q19528・Q22990：【神技：4】→【神技：5/7】で【神技：1】化不可）
+function skillCostAfterOpponent(board: Board, pid: PlayerId, self: CardInstance, printed: number, forTenshin = false): number {
     let cost = printed
     const opp: PlayerId = pid === "p1" ? "p2" : "p1"
     for (const src of effectSources(board, opp)) {
         const srcLv = currentLevel(src).level
         for (const e of card(src.cardId).effects) {
             if (e.kind !== "grandwalkerSkillCostMod" || e.side !== "opponent") continue
+            if (forTenshin && e.includeTenshin !== true) continue
             if (!entryActive(board, opp, src, e, srcLv)) continue
             if (e.name !== undefined && !cardNameIs(self, e.name)) continue
+            if (e.colors !== undefined && !e.colors.some((c) => instColors(self).includes(c))) continue
+            if (e.condition !== undefined && !checkAuraCondition(board, opp, e.condition, src)) continue
             if (e.phaseTurn !== undefined) {
                 if (board.phase !== e.phaseTurn.phase) continue
                 if (e.phaseTurn.turn === "own" && board.turnPlayer !== opp) continue
@@ -126,7 +130,7 @@ export function grandwalkerSkillCostSetOnceMatches(
         .map((m) => ({ src: m.src, effectId: m.effect.id }))
 }
 
-// 【神技：N】でボイドに置く数。printed は印刷された N。N を変える効果（BS44-075・BS45-090・BS46-X08・BS47-X07）と自身の割引（BS46-X11）はここで足す
+// 【神技：N】/【転神：N】でボイドに置く数。printed は印刷された N。N を変える効果（BS44-075・BS45-090・BS46-X08・BS47-X07・BS49-086）と自身の割引（BS46-X11）はここで足す
 export function grandwalkerSkillCost(
     board: Board,
     pid: PlayerId,
@@ -134,18 +138,24 @@ export function grandwalkerSkillCost(
     printed: number,
     skillLevels?: number[] | null,
     discount?: GrandwalkerSkillDiscount,
+    forTenshin = false,
 ): number {
-    let cost = skillCostAfterOpponent(board, pid, self, printed)
-    for (const { effect: e } of matchingGrandwalkerSkillCostSets(board, pid, self, printed, skillLevels)) {
-        noteCoverage(e, "grandwalkerSkillCostSet")
-        cost = e.to
+    let cost = skillCostAfterOpponent(board, pid, self, printed, forTenshin)
+    if (!forTenshin) {
+        for (const { effect: e } of matchingGrandwalkerSkillCostSets(board, pid, self, printed, skillLevels)) {
+            noteCoverage(e, "grandwalkerSkillCostSet")
+            cost = e.to
+        }
     }
     for (const src of effectSources(board, pid)) {
         const srcLv = currentLevel(src).level
         for (const e of card(src.cardId).effects) {
             if (e.kind !== "grandwalkerSkillCostMod" || e.side === "opponent") continue
+            if (forTenshin && e.includeTenshin !== true) continue
             if (!entryActive(board, pid, src, e, srcLv)) continue
             if (e.name !== undefined && !cardNameIs(self, e.name)) continue
+            if (e.colors !== undefined && !e.colors.some((c) => instColors(self).includes(c))) continue
+            if (e.condition !== undefined && !checkAuraCondition(board, pid, e.condition, src)) continue
             if (e.phaseTurn !== undefined) {
                 if (board.phase !== e.phaseTurn.phase) continue
                 if (e.phaseTurn.turn === "own" && board.turnPlayer !== pid) continue
@@ -219,10 +229,18 @@ export function grandwalkerSkillPayableCores(board: Board, pid: PlayerId, self: 
     return normals
 }
 
-// [ソウルコア]はボイドに置けないので通常は数えない（Q22727）。exactPrintedCount=true のときは実効コストが印刷数と一致しなければ払えない（BS46-X09【神技：3/5】・Q19519）
-export function canPayGrandwalkerSkill(board: Board, pid: PlayerId, self: CardInstance, printed: number, discount?: GrandwalkerSkillDiscount, exactPrintedCount?: true): boolean {
+// [ソウルコア]はボイドに置けないので通常は数えない（Q22727）。exactPrintedCount=true のときは実効コストが印刷数と一致しなければ払えない（BS46-X09【神技：3/5】・Q19519・Q22989）
+export function canPayGrandwalkerSkill(
+    board: Board,
+    pid: PlayerId,
+    self: CardInstance,
+    printed: number,
+    discount?: GrandwalkerSkillDiscount,
+    exactPrintedCount?: true,
+    forTenshin = false,
+): boolean {
     const player = board.players[pid]
-    const cost = grandwalkerSkillCost(board, pid, self, printed, undefined, discount)
+    const cost = grandwalkerSkillCost(board, pid, self, printed, undefined, discount, forTenshin)
     if (exactPrintedCount === true && cost !== printed) return false
     return player.field.grandwalkers.some((gw) => gw.instanceId === self.instanceId) && grandwalkerSkillPayableCores(board, pid, self) >= cost
 }
@@ -407,5 +425,9 @@ export function isGrandwalkerSkillEffect(
 // "opponentGrandwalkerSkillCantActivate" で発揮できない状態か（【神域】は止めない）。
 // 画面のボタン（activation.ts）とサーバー検証（RuleValidator・useGrandwalkerSkill）が同じ判定を使う
 export function grandwalkerSkillBlockedFor(board: Board, pid: PlayerId): boolean {
-    return hasGlobalConstraint(board, "opponentGrandwalkerSkillCantActivate", (_effect, sourcePid) => sourcePid !== pid)
+    return hasGlobalConstraint(
+        board,
+        "opponentGrandwalkerSkillCantActivate",
+        (effect, sourcePid) => sourcePid !== pid && globalConstraintWindowOpen(board, effect, sourcePid),
+    )
 }

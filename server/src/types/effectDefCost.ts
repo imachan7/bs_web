@@ -1,5 +1,5 @@
 // 効果の定義のうち、コスト・軽減・支払い方を変えるもの
-import type { AuraCounter, CardPick, CardType, Color, EffectAction, EffectCounter, FamilyFilter, Keyword, Phase, ResolvedTargetFilter, TargetFilter, WhileCombined } from "../type"
+import type { AuraCondition, AuraCounter, CardPick, CardType, Color, EffectAction, EffectCounter, FamilyFilter, Keyword, Phase, ResolvedTargetFilter, TargetFilter, WhileCombined } from "../type"
 import type { GrandwalkerPick } from "./grandwalkerAction"
 import type { SoulCoreZoneCond } from "./soulCoreCond"
 
@@ -364,10 +364,13 @@ export type EffectDefCost =
       }
     | {
           id: string
-          kind: "grandwalkerSkillCostMod" // 自分または相手の創界神ネクサス（合体中の神話ブレイヴ含む）の【神技】のボイドに置くコア数を delta 増減する（下限0。BS45-090 Lv2 Q22876・BS46-X08 Lv4 Q19516〜19528）。読むのは shared/rules/grandwalker.ts の grandwalkerSkillCost 1か所だけ
+          kind: "grandwalkerSkillCostMod" // 自分または相手の創界神ネクサス（合体中の神話ブレイヴ含む）の【神技】（includeTenshin時は【転神】も）のボイドに置くコア数を delta 増減する（下限0。BS45-090 Lv2 Q22876・BS46-X08 Lv4 Q19516〜19528・BS49-086 Lv2 Q22988〜22990）。読むのは shared/rules/grandwalker.ts の grandwalkerSkillCost 1か所だけ
           levels: number[] | null
           side?: "own" | "opponent" // 省略時は "own"。"opponent" は相手の創界神ネクサスすべて（G45-22・BS46-X08）
           name?: string // 対象の創界神ネクサスのカード名（完全一致。省略時はすべて）
+          colors?: Color[] // 対象の創界神ネクサスの色（合体中のブレイヴの色も含む instColors のいずれかが一致。省略時は色不問。WSB-13・BS49-086）
+          condition?: AuraCondition // 発動条件（省略時は常時。WSB-13・BS49-086「自分の創界神アレスがある間」）
+          includeTenshin?: true // 【転神】で指定されたコアの数にも効かせる（省略時は【神技】のみ。WSB-13・BS49-086）
           delta: number // 増減値（例: -1, +3。必須）
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" } // ステップ限定（省略時は限定なし）
       }

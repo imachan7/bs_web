@@ -3,7 +3,7 @@ import { countAllFieldCards } from "./rules/allFieldCards"
 import { matchingGrandwalkers, nexusInstances, referencedNexuses } from "./rules/grandwalker"
 import { handIgnoresBan } from "./rules/handImmunity"
 import { cardSelfImmuneInZone } from "./rules/cardSelfImmunity"
-import { instKind, instColors } from "./rules/level"
+import { hostsOf, instKind, instColors } from "./rules/level"
 import { noteCoverage } from "./coverage"
 import { unknownCondition } from "./unknownCondition"
 // 軽減シンボル・コスト修正・マジック使用制約・無償化の判定を一本化する。
@@ -128,8 +128,13 @@ function costModSum(
         // turn（ステップ不問。BS15-068要塞都市ナウマンシティーLv2：見出しが『相手のターン』のみ）
         if (effect.turn === "own" && pid !== board.turnPlayer) return 0
         if (effect.turn === "opponent" && pid === board.turnPlayer) return 0
-        // whileAttacking（F51-9・BS51-022）：発生源がアタックしている間だけ有効
-        if (effect.whileAttacking === true && (source === null || board.battle?.attackerInstanceId !== source.instanceId)) return 0
+        // whileAttacking（F51-9・BS51-022・BS49-080）：発生源（合体中のブレイヴはホスト）がアタックしている間だけ有効
+        if (
+            effect.whileAttacking === true &&
+            (source === null ||
+                (board.battle?.attackerInstanceId !== source.instanceId &&
+                    !(card(source.cardId).type === "brave" && hostsOf(board.players[pid], source).some((h) => board.battle?.attackerInstanceId === h.instanceId))))
+        ) return 0
         // Q8054：相手の手札が効果を受けない間は、手札のカードへのコスト加算を受けない（手元のカードは受ける。asSurcharge はプレイヤー対象なので除く）
         if (!surchargeOnly && zone === "hand" && pid !== usingPid && handIgnoresBan(board, usingPid, true, pid, source !== null ? card(source.cardId).type : undefined, cardData.cardId)) return 0
         if (effect.condition && !costModAddConditionMet(board, pid, effect.condition, source)) return 0

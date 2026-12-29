@@ -222,12 +222,13 @@ function redirectOptionLabel(toTrash: number, cost: number): string {
 
 const grandwalkerCoresHandler: ActionHandler<"grandwalkerCores"> = (ctx, action) => {
     const { state, owner, self, sourceName, chosenOption } = ctx
-    if (self === null || !canPayGrandwalkerSkill(state, owner, self, action.count, action.discount, action.exactPrintedCount)) {
+    const forTenshin = action.forTenshin === true
+    if (self === null || !canPayGrandwalkerSkill(state, owner, self, action.count, action.discount, action.exactPrintedCount, forTenshin)) {
         log(state, `${sourceName}：ボイドに置くコアが足りなかった。`)
         state.effectFizzled = true
         return
     }
-    const cost = grandwalkerSkillCost(state, owner, self, action.count, undefined, action.discount)
+    const cost = grandwalkerSkillCost(state, owner, self, action.count, undefined, action.discount, forTenshin)
     const redirects = cost > 0 ? activeGrandwalkerSkillCoreRedirects(state, owner, self) : []
     const redirectMax = redirects.reduce((sum, r) => sum + r.effect.maxCores, 0)
     const player = state.players[owner]
@@ -266,15 +267,16 @@ const grandwalkerCoresHandler: ActionHandler<"grandwalkerCores"> = (ctx, action)
         }
     }
 
-    const onceSets = grandwalkerSkillCostSetOnceMatches(state, owner, self, action.count)
+    const onceSets = forTenshin ? [] : grandwalkerSkillCostSetOnceMatches(state, owner, self, action.count)
     const toVoid = cost - toTrash
     const gwName = getCard(self.cardId).name
+    const kindLabel = forTenshin ? "【転神】" : "【神技】"
     // ボイド分を先に通常コアから減らし、トラッシュ分を後に減らすことで、[ソウルコア]が確実にトラッシュへ移る
     if (toVoid > 0) {
-        takeCoresFromGrandwalker(state, owner, self, toVoid, "void", owner, null, `${gwName}の【神技】`)
+        takeCoresFromGrandwalker(state, owner, self, toVoid, "void", owner, null, `${gwName}の${kindLabel}`)
     }
     if (toTrash > 0) {
-        takeCoresFromGrandwalker(state, owner, self, toTrash, "ownTrash", owner, null, `${gwName}の【神技】`)
+        takeCoresFromGrandwalker(state, owner, self, toTrash, "ownTrash", owner, null, `${gwName}の${kindLabel}`)
         let left = toTrash
         for (const r of redirects) {
             if (left <= 0) break
@@ -286,7 +288,7 @@ const grandwalkerCoresHandler: ActionHandler<"grandwalkerCores"> = (ctx, action)
         claimOnce(state, owner, m.src, { id: m.effectId }, "triggeredUsedTurn")
     }
     if (cost === 0) {
-        log(state, `${player.name}は${gwName}の【神技】で、コア0個をボイドに置いた。`)
+        log(state, `${player.name}は${gwName}の${kindLabel}で、コア0個をボイドに置いた。`)
     }
 }
 
@@ -599,10 +601,13 @@ const finishHandDiscardNotifyInternalHandler: ActionHandler<"finishHandDiscardNo
     notifySkillDiscard(ctx.state, ctx.owner, action.cardId, ctx.srcInstanceId)
 }
 
-// BS46-030 呪巨兵デスアルゴス：効果発揮中の指定色（白）の【アクセル】/マジックの効果1つを無効にする。
-// 期間つき記録（timedEffects）・仮想発生源（turn/battle/gameVirtualInstances）・endStepLocks の3系統を束ねて1件選び解除する
+// BS46-030 呪巨兵デスアルゴス・BS49-XX02 創界神グレン：効果発揮中の指定色（白）の【アクセル】/マジックの効果を無効にする。
+// 期間つき記録（timedEffects）・仮想発生源（turn/battle/gameVirtualInstances）・endStepLocks・battleEndActions・endAttackStepAfterBattle の5系統を束ねて解除する（Q23018〜Q23020）
 const negateActiveMagicOrAccelHandler: ActionHandler<"negateActiveMagicOrAccel"> = (ctx, action) => {
     const { state, owner, opp, self, sourceName, chosenOption } = ctx
+    const sideAllowed = (pid: PlayerId): boolean => action.side !== "opponent" || pid === opp
+    const isOnFieldMagic = (pid: PlayerId, instanceId: string | undefined): boolean =>
+        instanceId !== undefined && state.players[pid].field.magics.some((m) => m.instanceId === instanceId)
     type ActiveEntry = {
         key: string
         pid: "p1" | "p2"
@@ -612,16 +617,18 @@ const negateActiveMagicOrAccelHandler: ActionHandler<"negateActiveMagicOrAccel">
     const entries: ActiveEntry[] = []
 
     // 1. timedEffects（sourceType==="magic" または fromAccel===true で指定色を含む記録を発生源単位で束ねる）
-    const timedGroups = new Map<string, { pid: "p1" | "p2"; cardId: string | undefined; isAccel: boolean; indices: number[] }>()
-    state.timedEffects.forEach((r, idx) => {
-        if (r.sourceType !== "magic" && r.fromAccel !== true) return
+    const timedGroups = new Map<string, { pid: "p1" | "p2"; cardId: string | undefined; isAccel: boolean; records: typeof state.timedEffects }>()
+    for (const r of state.timedEffects) {
+        if (!sideAllowed(r.ownerPid)) continue
+        if (r.sourceType !== "magic" && r.fromAccel !== true) continue
+        if (action.excludeField === true && isOnFieldMagic(r.ownerPid, r.sourceInstanceId)) continue
         const colors = r.sourceColors ?? (r.sourceCardId !== undefined ? getCard(r.sourceCardId).colors : [])
-        if (!colors.includes(action.color)) return
+        if (!colors.includes(action.color)) continue
         const key = `timed:${r.ownerPid}:${r.sourceCardId ?? "?"}:${r.fromAccel === true ? "accel" : "magic"}:${r.until}`
         const g = timedGroups.get(key)
-        if (g) g.indices.push(idx)
-        else timedGroups.set(key, { pid: r.ownerPid, cardId: r.sourceCardId, isAccel: r.fromAccel === true, indices: [idx] })
-    })
+        if (g) g.records.push(r)
+        else timedGroups.set(key, { pid: r.ownerPid, cardId: r.sourceCardId, isAccel: r.fromAccel === true, records: [r] })
+    }
     for (const [key, g] of timedGroups) {
         const name = g.cardId !== undefined ? getCard(g.cardId).name : g.isAccel ? "【アクセル】" : "マジック"
         const kindLabel = g.isAccel ? "【アクセル】" : "マジック"
@@ -630,14 +637,15 @@ const negateActiveMagicOrAccelHandler: ActionHandler<"negateActiveMagicOrAccel">
             pid: g.pid,
             baseLabel: `${state.players[g.pid].name}の${name}（${kindLabel}）`,
             remove: () => {
-                const drop = new Set(g.indices)
-                state.timedEffects = state.timedEffects.filter((_, i) => !drop.has(i))
+                const drop = new Set(g.records)
+                state.timedEffects = state.timedEffects.filter((x) => !drop.has(x))
             },
         })
     }
 
     // 2. 仮想発生源（lendSelfThisTurn / Battle / Game）
     for (const pid of ["p1", "p2"] as const) {
+        if (!sideAllowed(pid)) continue
         const p = state.players[pid]
         const lists: { scope: "turn" | "battle" | "game"; arr: CardInstance[] }[] = [
             { scope: "turn", arr: p.turnVirtualInstances },
@@ -666,6 +674,7 @@ const negateActiveMagicOrAccelHandler: ActionHandler<"negateActiveMagicOrAccel">
 
     // 3. endStepLocks（ルナティックシール等の白マジック封印）
     state.endStepLocks.forEach((l, idx) => {
+        if (!sideAllowed(l.pid)) return
         const c = getCard(l.cardId)
         if (c.type !== "magic") return
         if (!c.colors.includes(action.color)) return
@@ -674,10 +683,55 @@ const negateActiveMagicOrAccelHandler: ActionHandler<"negateActiveMagicOrAccel">
             pid: l.pid,
             baseLabel: `${state.players[l.pid].name}の${c.name}（マジック）`,
             remove: () => {
-                state.endStepLocks = state.endStepLocks.filter((_, i) => i !== idx)
+                state.endStepLocks = state.endStepLocks.filter((x) => x !== l)
             },
         })
     })
+
+    // 4. battleEndActions（「このバトルが終了したとき」の予約。Q23018）
+    for (const r of state.battleEndActions ?? []) {
+        if (!sideAllowed(r.ownerPid)) continue
+        const cardData = r.sourceCardId !== undefined ? getCard(r.sourceCardId) : undefined
+        const isMagic = r.sourceType === "magic" || (r.sourceType === undefined && cardData?.type === "magic")
+        const isAccel = r.fromAccel === true
+        if (!isMagic && !isAccel) continue
+        const colors = r.sourceColors ?? cardData?.colors ?? []
+        if (!colors.includes(action.color)) continue
+        const name = cardData?.name ?? (isAccel ? "【アクセル】" : "マジック")
+        const kindLabel = isAccel ? "【アクセル】" : "マジック"
+        entries.push({
+            key: `battleEnd:${r.ownerPid}:${r.sourceCardId ?? "?"}:${entries.length}`,
+            pid: r.ownerPid,
+            baseLabel: `${state.players[r.ownerPid].name}の${name}（${kindLabel}）`,
+            remove: () => {
+                state.battleEndActions = (state.battleEndActions ?? []).filter((x) => x !== r)
+            },
+        })
+    }
+
+    // 5. endAttackStepReservations（絶甲氷盾・サイレントウォール等の「このバトルが終了したとき、アタックステップを終了する」。Q23018）
+    for (const r of state.endAttackStepReservations ?? []) {
+        if (!sideAllowed(r.pid)) continue
+        const isAccel = r.fromAccel === true
+        if (r.sourceType !== "magic" && !isAccel) continue
+        const cardData = r.sourceCardId !== undefined ? getCard(r.sourceCardId) : undefined
+        if (!(r.sourceColors ?? cardData?.colors ?? []).includes(action.color)) continue
+        const kindLabel = isAccel ? "【アクセル】" : "マジック"
+        entries.push({
+            key: `endAttackStep:${r.pid}:${r.sourceCardId ?? "?"}:${entries.length}`,
+            pid: r.pid,
+            baseLabel: `${state.players[r.pid].name}の${cardData?.name ?? kindLabel}（${kindLabel}）`,
+            remove: () => {
+                const rest = (state.endAttackStepReservations ?? []).filter((x) => x !== r)
+                if (rest.length > 0) {
+                    state.endAttackStepReservations = rest
+                    return
+                }
+                delete state.endAttackStepReservations
+                state.endAttackStepAfterBattle = false
+            },
+        })
+    }
 
     if (entries.length === 0) {
         log(state, `${sourceName}：無効にできる効果発揮中の${COLOR_LABELS[action.color]}の【アクセル】/マジックの効果がなかった。`)
@@ -690,6 +744,13 @@ const negateActiveMagicOrAccelHandler: ActionHandler<"negateActiveMagicOrAccel">
         counts.set(e.baseLabel, n)
         return { ...e, label: n === 1 ? e.baseLabel : `${e.baseLabel} #${n}` }
     })
+
+    if (action.count === "all") {
+        for (const e of labeled) e.remove()
+        refreshLevelAsOverrides(state)
+        log(state, `${sourceName}：${state.players[owner].name}は効果発揮中の${labeled.map((e) => e.label).join("・")}の効果をすべて無効にした。`)
+        return
+    }
 
     let chosen: (typeof labeled)[number] | undefined
     if (labeled.length === 1) {

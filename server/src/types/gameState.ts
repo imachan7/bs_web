@@ -23,9 +23,9 @@ export interface GameState {
     players: Record<PlayerId, PlayerState>
     log: string[]
     winner: PlayerId | null
-    endAttackStepCondCheck?: { pid: PlayerId; cond: IfCond } // endAttackStepAfterBattle の cond。バトル終了時に判定する（F17）
+    // 「このバトルが終了したとき、アタックステップを終了する」の予約。1件でも、バトル終了時に終了できるもの（attackStepEndBlockedByEffect＝Q7506・cond＝F17）があれば終了する。発生源は、発揮中の白のマジック/【アクセル】を無効にする効果（Q7463・Q23018）が自分の分だけを消すために持つ
+    endAttackStepReservations?: { pid: PlayerId; cond?: IfCond; sourceCardId?: string; sourceType?: CardType; sourceColors?: Color[]; fromAccel?: true }[]
     endAttackStepAfterBattle: boolean // 今のバトルが終了したときアタックステップを強制終了するか（サイレントウォール用）
-    endAttackStepActorPid?: PlayerId // S4：endAttackStepAfterBattle を立てたプレイヤー。forceEndTurnIfFlagged で attackStepEndBlockedByEffect を判定するために持つ（Q7506）
     consecutiveAttackPending?: { pid: PlayerId; instanceId: string } // バトル終了後に続けてアタックする予約。settleAfterResolution が forceEndTurnIfFlagged の直後に読む（Q20593・Q20596）
     extraStepAfterAttackUsed?: true // BS15-X04 Lv2 をこのターンに使った（ターン終了でリセット）
     extraDrawStepDoneThisTurn?: true // F47-8（BS47-038）：このターンに追加ドローステップを行った（1回限り・再発しない。ターン終了でリセット）
@@ -55,7 +55,7 @@ export interface GameState {
     endStepLocks: EndStepLock[] // エンドステップを数える封印（BS10-108 ルナティックシール）。**ターン終了でリセットしない**
     effectHandBans?: { ownerPid: PlayerId; targetPid: PlayerId; rootEffectId: string; sourceType: CardType }[] // 解決中の効果が終わるまで相手の手札使用を禁じる記録（CB05-056-e2 Q23760）
     turnEndActions?: { ownerPid: PlayerId; action: EffectAction; sourceCardId?: string; atEndStep?: true; selfInstanceId?: string }[] // atTurnEnd（atEndStep の印つきはエンドステップで解決し、atTurnEnd の処理では飛ばす。selfInstanceId があれば生存中のその個体を self として解決し、離れていたら空振り）
-    battleEndActions?: { ownerPid: PlayerId; action: EffectAction; sourceCardId?: string; selfInstanceId?: string; onlyIfBlocked?: true; grantSource?: { instanceId: string; effectId: string }; selfEntrySource?: { instanceId: string; cardId: string; effectId: string }; deferredKey?: string }[] // atBattleEnd の予約。バトル終了時の段（resolveBattleEndActions）が解決して空にする（BS24-103）。deferredKey＝発生源個体と効果エントリの組。バトル途中で参加者のカードが変わったときの集め直し（#2245）で、宣言時に予約済みのものを二重に出さないために使う
+    battleEndActions?: { ownerPid: PlayerId; action: EffectAction; sourceCardId?: string; sourceType?: CardType; sourceColors?: Color[]; fromAccel?: true; selfInstanceId?: string; onlyIfBlocked?: true; grantSource?: { instanceId: string; effectId: string }; selfEntrySource?: { instanceId: string; cardId: string; effectId: string }; deferredKey?: string }[] // atBattleEnd の予約。バトル終了時の段（resolveBattleEndActions）が解決して空にする（BS24-103）。deferredKey＝発生源個体と効果エントリの組。バトル途中で参加者のカードが変わったときの集め直し（#2245）で、宣言時に予約済みのものを二重に出さないために使う
     battleResolveActions?: { ownerPid: PlayerId; action: EffectAction; sourceCardId?: string; deferredKey?: string }[] // atBattleResolve の予約。バトル解決の先頭（resolveBattleResolveActions）が解決して空にする。バトル解決を待たずにバトルが終わったときは clearBattle が捨てる（BS25-X05）
     blocksThisTurn: number // このターンのブロック宣言の回数（「このターンの最初のブロック」＝何回目のアタックかに関わらず1回目。Q4528）
     attacksThisTurn: number // このターンに宣言されたアタックの回数（doAttackで加算・ターン終了でリセット）。「ターンの最初のアタック」判定に使う（BS04ダックル／燃えさかる戦場Lv2）

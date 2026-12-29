@@ -3,7 +3,7 @@ import { grandwalkerAbilities, grandwalkerSkillBlockedFor, grandwalkerSkillCost,
 import { handIgnoresBan } from "./handImmunity"
 import { isWaiting } from "./waiting"
 import { battlers } from "./level"
-import { combatants } from "./tenshin"
+import { combatants, containsTenshinAction } from "./tenshin"
 import { activatedConditionsDenial } from "./activatedCondition"
 import { canSwapWithFieldSpirit, swapWithHandCheck } from "./handSwap"
 import { matchesPick } from "./cardPick"
@@ -470,10 +470,14 @@ export function activatableAbilities(
     return out
 }
 
-// 創界神ネクサスの【神技】のうち、今が使えるタイミングのもの。cost は実際に払う数、missing はあと何個コアがあれば使えるか（0 なら今使える）。
+// 創界神ネクサスの【神技】【転神】のうち、今が使えるタイミングのもの。cost は実際に払う数、missing はあと何個コアがあれば使えるか（0 なら今使える）。
 // 足りないものは「コアを足した姿」で activatableAbilitiesOf に聞く。コアで Lv も変わるので、足りない理由が支払いでも Lv でも同じ数になる。
-// 合体中の神話ブレイヴが持つ【神技】も含め、操作に渡す instanceId を返す（SAGA_BRAVE.md §6.1）
-export function grandwalkerSkills(board: Board, pid: PlayerId, inst: CardInstance): { effectId: string; cost: number; missing: number; instanceId: string }[] {
+// 合体中の神話ブレイヴが持つ【神技】も含め、操作に渡す instanceId と種別（kind）を返す（SAGA_BRAVE.md §6.1）
+export function grandwalkerSkills(
+    board: Board,
+    pid: PlayerId,
+    inst: CardInstance,
+): { effectId: string; cost: number; missing: number; instanceId: string; kind: "skill" | "tenshin" }[] {
     const payable = grandwalkerSkillPayableCores(board, pid, inst)
     const usableBySource = new Map<string, ReturnType<typeof activatableAbilitiesOf>>()
     const usableFor = (source: CardInstance, host: CardInstance): ReturnType<typeof activatableAbilitiesOf> => {
@@ -486,18 +490,24 @@ export function grandwalkerSkills(board: Board, pid: PlayerId, inst: CardInstanc
         }
         return activatableAbilitiesOf(board, pid, source, host, false)
     }
-    return grandwalkerAbilities(board.players[pid], inst, "skill").flatMap(({ source, effect: e }) => {
+    const candidates = [
+        ...grandwalkerAbilities(board.players[pid], inst, "skill").map((x) => ({ ...x, kind: "skill" as const })),
+        ...card(inst.cardId)
+            .effects.filter((e) => e.kind === "activated" && containsTenshinAction(e.action))
+            .map((effect) => ({ source: inst, effect, kind: "tenshin" as const })),
+    ]
+    return candidates.flatMap(({ source, effect: e, kind }) => {
         if (e.kind !== "activated") return []
         const printed = printedSkillCount(e.action)
         if (printed === null) return []
-        const cost = grandwalkerSkillCost(board, pid, inst, printed, e.levels, printedSkillDiscount(e.action))
-        if (usableFor(source, inst).some((a) => a.effectId === e.id)) return [{ effectId: e.id, cost, missing: 0, instanceId: source.instanceId }]
+        const cost = grandwalkerSkillCost(board, pid, inst, printed, e.levels, printedSkillDiscount(e.action), kind === "tenshin")
+        if (usableFor(source, inst).some((a) => a.effectId === e.id)) return [{ effectId: e.id, cost, missing: 0, instanceId: source.instanceId, kind }]
         const levelCores = card(inst.cardId).levels.filter((l) => e.levels === null || e.levels.includes(l.level)).map((l) => l.cores)
         const missing = Math.max(cost - payable, Math.min(...levelCores) - inst.cores)
         if (missing <= 0) return []
         const filled = { ...inst, cores: inst.cores + missing }
         const filledSource = source.instanceId === inst.instanceId ? filled : source
-        return usableFor(filledSource, filled).some((a) => a.effectId === e.id) ? [{ effectId: e.id, cost, missing, instanceId: source.instanceId }] : []
+        return usableFor(filledSource, filled).some((a) => a.effectId === e.id) ? [{ effectId: e.id, cost, missing, instanceId: source.instanceId, kind }] : []
     })
 }
 
