@@ -766,8 +766,9 @@ export function recollectNewTriggers(state: GameState, recollect: TriggerRecolle
     for (const item of items) {
         if (item.firedKey === undefined || recollect.firedKeys.includes(item.firedKey)) continue
         // 宣言時点でフィールドに無かったカードの効果は足さない（宣言後に直接合体させた
-        // ブレイヴの『アタック時』等。2026-12-12 ユーザー提供の裁定）
-        if (item.sourceInstanceId === undefined || !recollect.presentAtDeclare.includes(item.sourceInstanceId)) continue
+        // ブレイヴや、入れ替えで場に出たカードの『アタック時』等。2026-12-12 裁定・Q13851/Q13852）
+        const srcInst = item.sourceInstanceId !== undefined ? findInstanceAnywhere(state, item.sourceInstanceId) : undefined
+        if (srcInst === undefined || !recollect.presentAtDeclare.includes(`${srcInst.instanceId}:${srcInst.cardId}`)) continue
         // 出た時点で記録する（解決前に条件を満たさなくなって飛ばされても、二度は出さない）
         recollect.firedKeys.push(item.firedKey)
         if (item.skip?.() === true) continue
