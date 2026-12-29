@@ -333,7 +333,7 @@ console.log("=== 5b. BS49-076: ライフ4のまま・自分の起因では出な
     s2.players.p2.hand = [NECHERIEL]
     fireFieldEventTriggers(s2, "p2", "ownLifeLost", undefined, undefined, undefined, undefined, {
         lifeReduced: 1,
-        lifeLossCause: { pid: "p2", kind: "effect", sourceType: undefined },
+        lifeLossCause: { pid: "p2", kind: "effect", sourceType: undefined, sourceInst: null },
     })
     assert(!onField(s2, "p2", NECHERIEL), "自分の起因でライフ3以下になっても出ない")
 }

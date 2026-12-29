@@ -383,6 +383,7 @@ export interface PendingChoice {
         effectId: string
         declined: string[] // この回の戻しで既に断った `${instanceId}:${sourceInstanceId}:${effectId}`
         order?: string[]
+        soulChoice?: true // 「残る」に答えたあとの、ライフの[ソウルコア]を含めるかの選択待ち（cost.ownLifeOneToSelf。#2398）
     }
     bounceRedirectChoice?: {
         // 手札に戻る予定の個体をコスト支払い等でデッキの上/下/除外へ振り替えるかの確認（globalConstraint bounceRedirect。action は解決しない）

@@ -44,6 +44,7 @@ import {
 } from "../server/src/types/effectDefRevive"
 import type { ReviveOnDestroyScope } from "../server/src/types/effectDefRevive"
 import { checkPayGates } from "./payGateCheck"
+import { BOUNCE_STAY_COST_AXES } from "../server/src/logic/bounceStayChoice"
 import { activatedPayUnsupportedReason } from "../shared/rules/payResolve"
 import { summonConditionCounterSupported } from "../shared/rules/summonGate"
 import type { EffectAction } from "../server/src/type"
@@ -1868,6 +1869,17 @@ function checkReviveOnDestroyAxes(c: CardData, add: (cardId: string, message: st
                 const slots = new Set(mainAxes.map((key) => (key.startsWith("exhaustOwn") ? "exhaustOwn*" : key)))
                 if (slots.size > 1) {
                     add(c.cardId, `${where} の cost は本軸を1つだけ書くこと（現在: ${mainAxes.join(" + ")}。2つ目以降は払われない）`)
+                }
+                // alsoOnReturn 付きのコストは戻し経路（bounceStayChoice／bounceGate）で払える形だけ書ける。
+                // 読まれない軸は「確認なしで戻る」無言の不発になる（#2398）
+                if ("alsoOnReturn" in obj && mainAxes.length > 0) {
+                    const axis = mainAxes[0]!
+                    if (obj.optional === true && !(BOUNCE_STAY_COST_AXES as readonly string[]).includes(axis)) {
+                        add(c.cardId, `${where} の cost.${axis} は alsoOnReturn の戻し経路で払えない（bounceStayChoice に判定・支払いを足し、BOUNCE_STAY_COST_AXES に入れること）`)
+                    }
+                    if (obj.optional !== true && axis !== "discardUnderOne") {
+                        add(c.cardId, `${where} の cost.${axis} は optional でない alsoOnReturn の戻し経路で払えない（bounceGate は discardUnderOne だけ読む）`)
+                    }
                 }
                 if (scope === "opponentAll" && costKeys.length > 0) {
                     add(c.cardId, `${where} は scope:"opponentAll" に cost を書けない（支払者が破壊された側になってしまう）`)

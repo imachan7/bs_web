@@ -59,6 +59,7 @@ import {
     summonLevelCostBonus, summonLv1Lock,
     opponentOf,
     checkNoMutationAfterSuspend,
+    clampNegativeCores,
     noteBraveHostChoice,
     noteHandleActionEntry,
     pushResumeFrames,
@@ -295,6 +296,7 @@ export function handleAction(
     // 最後の網：ライフを減らした経路が勝敗の確定（settleLifeZero）を呼び忘れていても、ここで負けにする
     settleAllLifeZero(state)
     checkNoMutationAfterSuspend(state)
+    clampNegativeCores(state, action.type)
     return result
 }
 
@@ -1833,7 +1835,7 @@ export function finishBlockDeclaration(
                     return null
                 }
                 // この支払いで減ったライフのバーストだけ発動できない（Q4851の続き。BS26-016-2）
-                fireLifeLostTriggers(state, pid, { lifeLossByNoOwnBurst: true, lifeReduced: taken, lifeLossCause: { pid, kind: "cost" } }, "ownFirst")
+                fireLifeLostTriggers(state, pid, { lifeLossByNoOwnBurst: true, lifeReduced: taken, lifeLossCause: { pid, kind: "cost", sourceInst: null } }, "ownFirst")
                 continue
             }
         }

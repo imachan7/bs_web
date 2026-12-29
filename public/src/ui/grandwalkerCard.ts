@@ -1,8 +1,10 @@
-// 場の創界神ネクサスの、並び順・【神技】【転神】のボタン・コアを動かせない理由の文
+// 場の創界神ネクサスの、並び順・【神技】【転神】【神域】のボタン・コアを動かせない理由の文
 import type { CardInstance, GameView } from "../../../server/src/type"
 import type { BoardPlayer } from "../../../shared/board"
 import { tr } from "../../../shared/i18n"
-import { battlers, grandwalkerSkills, isTenshin } from "../../../shared/rules"
+import { activatableAbilities, battlers, grandwalkerSkills, isTenshin } from "../../../shared/rules"
+import { card } from "../../../shared/cardDb"
+import type { GrandwalkerEffectDef } from "../../../server/src/type"
 
 // 【転神】中の創界神ネクサスをスピリット段へ移して見せるかの唯一の判定（自分・相手・PC・スマホ共通）。
 // 盤面のデータ（field.grandwalkers）は変えず、描画の置き場だけを切り替える
@@ -47,6 +49,27 @@ export function skillButtons(view: GameView, inst: CardInstance, mobile: boolean
         }
         return btn
     })
+}
+
+// 【神技：N】のボタンに出ない、今使える起動効果。フラッシュで使う【神域】（CB07-CP01 ほか）と、
+// コアの数を選ぶ【神技：3/5】（BS46-X09 創界神ゼウス）がここに来る。使えるときだけ出し、
+// ボタンの文字は効果の ability（神技／神域）で呼び分ける（#2408）
+export function domainButtons(view: GameView, inst: CardInstance): HTMLButtonElement[] {
+    const skills = grandwalkerSkills(view, view.you, inst)
+    return activatableAbilities(view, view.you, inst)
+        .filter((a) => !skills.some((s) => s.effectId === a.effectId))
+        .map((a) => {
+            // 合体中の神話ブレイヴの効果は、ブレイヴのカードから引く
+            const source = view.players[view.you].field.combinedBraves.find((b) => b.instanceId === a.instanceId) ?? inst
+            const ability = (card(source.cardId).effects.find((e) => e.id === a.effectId) as GrandwalkerEffectDef | undefined)?.ability
+            const btn = document.createElement("button")
+            btn.className = "activate-badge skill-badge"
+            btn.dataset.activate = a.instanceId ?? inst.instanceId
+            btn.dataset.effect = a.effectId
+            btn.textContent = ability === "skill" ? tr`神技` : tr`神域`
+            btn.title = ability === "skill" ? tr`【神技】の効果を使う` : tr`【神域】の効果を使う`
+            return btn
+        })
 }
 
 // コアを動かす場面（自分のメインステップ・支払い中）で押したときに出す理由

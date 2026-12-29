@@ -13,7 +13,7 @@ import { coreAllocCanMove } from "./coreAllocSheet"
 import { plannedOf } from "./coreSpreadDock"
 import { master, COLOR_SYMBOLS, levelOf, canBlockAttacker, canAwaken, activatableAbilities, UiState, matchesDirectedAttackFilter, $ } from "../renderer"
 import { activeDesignatedBlockerIds } from "./infoPanels"
-import { coreLockedNote, nexusRow, showsInSpiritZone, skillButtons, spiritRow } from "./grandwalkerCard"
+import { coreLockedNote, domainButtons, nexusRow, showsInSpiritZone, skillButtons, spiritRow } from "./grandwalkerCard"
 import { nexusKindRules } from "../../../shared/rules/grandwalker"
 import { cardName, tr, trMessage, trText } from "../../../shared/i18n"
 
@@ -1115,7 +1115,7 @@ export function fieldCardEl(
         }
         const note = coreLockedNote(view, ui.paying !== null)
         if (note !== null) el.dataset.coreNote = note
-        if (ui.paying === null) for (const btn of skillButtons(view, inst, mobile.matches)) offer(el, btn, (b) => cardActions(el).appendChild(b))
+        if (ui.paying === null) for (const btn of [...skillButtons(view, inst, mobile.matches), ...domainButtons(view, inst)]) offer(el, btn, (b) => cardActions(el).appendChild(b))
         return el
     }
     if (isNexus) {
@@ -1342,7 +1342,7 @@ export function fieldCardEl(
         if (!coresMovable) {
             const note = coreLockedNote(view, false)
             if (note !== null) el.dataset.coreNote = note
-            for (const btn of skillButtons(view, inst, mobile.matches)) offer(el, btn, (b) => cardActions(el).appendChild(b))
+            for (const btn of [...skillButtons(view, inst, mobile.matches), ...domainButtons(view, inst)]) offer(el, btn, (b) => cardActions(el).appendChild(b))
         } else {
             attachActivateBadge(el, view, inst)
         }

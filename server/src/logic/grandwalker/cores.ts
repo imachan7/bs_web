@@ -489,7 +489,7 @@ const placeGrandwalkerCoresHandler: ActionHandler<"placeGrandwalkerCores"> = (ct
                 state.winner = opponentOf(owner)
                 return
             }
-            fireLifeLostTriggers(state, owner, { lifeReduced: totalMoved, lifeLossCause: { pid: owner, kind: "effect", sourceType: ctx.srcType } }, "ownFirst")
+            fireLifeLostTriggers(state, owner, { lifeReduced: totalMoved, lifeLossCause: { pid: owner, kind: "effect", sourceType: ctx.srcType, sourceInst: self } }, "ownFirst")
         }
     }
 
