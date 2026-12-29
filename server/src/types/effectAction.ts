@@ -246,7 +246,7 @@ export type EffectAction =
  | { type: "repeatCombinedAttackMarker" } // 何もしない目印。同じ個体が合体中のブレイヴの『合体アタック時』効果の後に「もう1度」を聞く（BS22-009）。実体は fireAgain への包み込み（combinedAttackRepeat.ts）
  | { type: "borrowTrashSummonEffect"; nameExcludes?: string; chosenCardIndex?: Runtime<number>} // 自分のトラッシュのスピリットカード1枚の『召喚時』効果1つを、発生源の効果として発揮する（BS22-045）。chosenCardIndex は選択の再入用
  | { type: "repeatBurstEffect" } // 直前に自分が発動したバースト（GameState.lastBurstActivated）のアクションをもう1度解決する。対象は選び直す（P072。Q17811〜Q17813）。pay の then に置くと、選べる対象が無いときは疲労などのコストも払わない
- | { type: "peekOpponentBurst" } // 効果の持ち主だけが見る（盤面は変わらない）。PlayerState.peekedOpponentBurstCardId に控える。バーストが無ければ不発
+ | { type: "peekOpponentBurst"; then?: EffectAction[] } // 効果の持ち主だけが見る（盤面は変わらない）。PlayerState.peekedOpponentBurstCardId に控える。バーストが無ければ不発。then＝見たカードの色を絞り込みへ束縛して解決する続き（F1012-18・CB10-065。効果を受けないバーストは公開のみで見たことにならず、then は発揮しない：Q13940）
  | { type: "peekOpponentHand"; count: 1 | "all" } // 1＝相手の手札1枚を**内容を見ないで選び**（ランダム。SEMANTICS_AUDIT.md §3.14）、その内容だけを見る。"all"＝手札すべてを見る。PlayerState.peekedOpponentCardIds に積み、持ち主の PlayerView にだけ返す
 | { type: "peekOpponentDeckTop" } // 相手のデッキの1番上の内容だけを見る（盤面は変わらない。BS26-021）。PlayerState.peekedOpponentDeckTop に控え、持ち主の PlayerView にだけ返す
  | { type: "flipDeckTop"; side?: "own" | "opponent" | "any" } // 自分／相手のデッキの1番上のカードをひっくり返す（表↔裏。N7・BS33-045。side:"any"は持ち主が選ぶ）
