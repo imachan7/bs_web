@@ -41,10 +41,10 @@ export function refreshBlockedByRule(board: Board, ownerPid: PlayerId, inst: Car
         if (source !== undefined && !continuousEffectReaches(board, ownerPid, inst, { pid: sourcePid, type: card(source.cardId).type, colors: instColors(source), instanceId: source.instanceId, cardId: source.cardId, ...(c.pierce !== undefined ? { pierce: c.pierce } : {}) })) return false
         return pathAndInstMatch(c, board, ownerPid, inst, path)
     })
-    // このターンの間・ゲーム中・次の相手リフレッシュステップ終了まで・次の相手アタックステップまで、個体に付いた「回復できない」。
+    // このターンの間・ゲーム中・次の相手リフレッシュステップ終了まで・次の相手アタックステップまで・次の相手のエンドステップまで、個体に付いた「回復できない」。
     // until:"nextRefresh" の記録はリフレッシュステップ専用なので含めない。until:"game" は耐性（【超装甲：緑】等）を得ている間は効かない（Q18076）
     const onInst = timedRecordsOn(board, inst, false, (r) =>
-        (r.until === "turn" || r.until === "game" || r.until === "nextOpponentRefreshEnd" || r.until === "nextOpponentAttackStep") &&
+        (r.until === "turn" || r.until === "game" || r.until === "nextOpponentRefreshEnd" || r.until === "nextOpponentAttackStep" || r.until === "nextOpponentEndStep") &&
         r.content.some((c) => c.type === "cantRefresh"),
     ).some((r) =>
         r.content.some(

@@ -1,0 +1,460 @@
+[
+  {
+    "cardId": "CB10-028",
+    "name": "アリエス・ゾディアーツ",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 5,
+    "reduction": [
+      "purple",
+      "purple",
+      "god"
+    ],
+    "family": [
+      "光導",
+      "冥主"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n相手のスピリット1体を疲労させる。\nこの効果で疲労したスピリットは次の相手のエンドステップまで回復できない。\nLv2･Lv3『このスピリットのアタック時』\n疲労状態のコスト6以下の相手のスピリット1体を破壊することで、自分はデッキから1枚ドローする。",
+    "effects": [
+      {
+        "id": "CB10-028-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "exhaust",
+              "count": 1
+            },
+            {
+              "type": "timedEffect",
+              "duration": "nextOpponentEndStep",
+              "target": "lastTargets",
+              "content": [
+                {
+                  "type": "cantRefresh"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB10-028-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "destroy",
+            "count": 1,
+            "filter": {
+              "rested": true,
+              "cost": {
+                "max": 6
+              }
+            }
+          },
+          "then": {
+            "type": "draw",
+            "count": 1
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB10-032",
+    "name": "仮面ライダースペクター ノブナガ魂",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 6,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "仮面",
+      "魔影"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "トラッシュにあるこのカードは、系統：「仮面」と「魔影」を持つ自分のスピリットが相手によって破壊されたとき、手札に戻せる。\nこの効果はターンに1回しか使えない。\nフラッシュ：\n【チェンジ：コスト5[紫][紫][紫]】\n(この効果は手札から使用できる)\n相手のスピリット1体のコア2個を相手のリザーブに置く。\nこの効果発揮後、このカードを破棄するか、系統：「仮面」を持つコスト6以下の自分のスピリットと回復状態で入れ替える。\nバトル中ならバトルを続ける。",
+    "effects": [
+      {
+        "id": "CB10-032-e1",
+        "kind": "trashReturnOnOwnSpiritDestroyed",
+        "levels": null,
+        "familyAll": [
+          "仮面",
+          "魔影"
+        ],
+        "by": "opponent",
+        "includeVanish": false,
+        "oncePerTurn": true
+      },
+      {
+        "id": "CB10-032-e2",
+        "kind": "handActivated",
+        "keyword": "change",
+        "timing": "flash",
+        "cost": {
+          "pay": 5,
+          "reduction": [
+            "purple",
+            "purple",
+            "purple"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "change",
+          "then": {
+            "type": "removeCores",
+            "side": "opponent",
+            "from": [
+              "spirit"
+            ],
+            "to": "reserve",
+            "target": "one",
+            "count": 2
+          },
+          "swap": {
+            "filter": {
+              "family": "仮面",
+              "cost": {
+                "max": 6
+              }
+            },
+            "state": "refreshed"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB10-060",
+    "name": "仮面ライダー鎧武 イチゴアームズ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "仮面",
+      "主君"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "フラッシュ：\n【チェンジ：コスト4[黄][黄]】\n(この効果は手札から使用できる)\n〔ターンに1回：同名〕自分のトラッシュの[ソウルコア]以外のコア1個をライフに置く。\nこの効果発揮後、このカードを破棄するか、系統：「仮面」を持つコスト6以下の自分のスピリットと回復状態で入れ替える。\nLv2『このスピリットのアタック時』\n自分はデッキの下から1枚ドローする。",
+    "effects": [
+      {
+        "id": "CB10-060-e1",
+        "kind": "handActivated",
+        "keyword": "change",
+        "timing": "flash",
+        "cost": {
+          "pay": 4,
+          "reduction": [
+            "yellow",
+            "yellow"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "change",
+          "then": {
+            "type": "if",
+            "oncePerTurn": "CB10-060-e1",
+            "onceScope": "name",
+            "then": {
+              "type": "placeCores",
+              "from": "trash",
+              "to": "life",
+              "count": 1,
+              "excludeSoulCore": true
+            }
+          },
+          "swap": {
+            "filter": {
+              "family": "仮面",
+              "cost": {
+                "max": 6
+              }
+            },
+            "state": "refreshed"
+          }
+        }
+      },
+      {
+        "id": "CB10-060-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "draw",
+          "count": 1,
+          "from": "bottom"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB10-X03",
+    "name": "仮面ライダーナイトサバイブ",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 8,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "仮面",
+      "戦騎"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 8000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 11000
+      },
+      {
+        "level": 3,
+        "cores": 6,
+        "bp": 16000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：コスト5以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3『このスピリットの煌臨/アタック時』\nこのバトルの間、このスピリットの色とシンボルを無色として扱い、相手のスピリット/アルティメットのコア2個を相手のトラッシュに置く。\nLv2･Lv3\nフラッシュ『自分のアタックステップ』\nターンに1回、自分のデッキを上から3枚破棄することで、このスピリットは回復する。",
+    "effects": [
+      {
+        "id": "CB10-X03-e1",
+        "kind": "kourin",
+        "from": [
+          "hand"
+        ],
+        "kourinKind": "normal",
+        "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "cost": {
+            "min": 5
+          }
+        },
+        "window": {
+          "phase": "attack",
+          "turn": "both",
+          "timing": "flash"
+        }
+      },
+      {
+        "id": "CB10-X03-e2",
+        "kind": "triggered",
+        "trigger": "onKourin",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "timedEffect",
+              "duration": "battle",
+              "target": "self",
+              "content": [
+                {
+                  "type": "colorless"
+                }
+              ]
+            },
+            {
+              "type": "removeCores",
+              "side": "opponent",
+              "from": [
+                "field"
+              ],
+              "to": "trash",
+              "target": "spread",
+              "count": 2,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB10-X03-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "timedEffect",
+              "duration": "battle",
+              "target": "self",
+              "content": [
+                {
+                  "type": "colorless"
+                }
+              ]
+            },
+            {
+              "type": "removeCores",
+              "side": "opponent",
+              "from": [
+                "field"
+              ],
+              "to": "trash",
+              "target": "spread",
+              "count": 2,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB10-X03-e4",
+        "kind": "activated",
+        "timing": "flash",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "levels": [
+          2,
+          3
+        ],
+        "oncePerTurn": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "discard",
+            "from": "deck",
+            "side": "own",
+            "count": 3
+          },
+          "then": {
+            "type": "refresh",
+            "target": "self"
+          }
+        }
+      }
+    ]
+  }
+]
