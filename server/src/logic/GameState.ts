@@ -20,6 +20,7 @@ import { japanMonthDay } from "../../../shared/rules/dateRange"
 import { deckCopyLimit, MAX_COPIES } from "../../../shared/deckLimit"
 import { cardPickViewFor } from "./cardPickView"
 import { choiceEffectDefId } from "./effectNotice"
+import { finishAttackOwnSideBattle } from "./attackOwnSide"
 import type {
     CardData,
     CardInstance,
@@ -986,6 +987,9 @@ export function clearBattle(state: GameState): void {
     // until:"attack"（「ターンに1回だけブロックされない」）は、そのスピリットのアタックの解決（＝このバトルの終了）で使い切る。
     // ブロックされずライフに通った場合もここを通る
     const attackerId = state.battle?.attackerInstanceId
+    const attackOwnSideReturn = state.battle?.attackOwnSide
+        ? { pid: battleSides(state).attackerPid, id: state.battle.attackerInstanceId, sourceName: state.battle.attackOwnSide.sourceName }
+        : null
     state.battle = null
     delete state.battleAttackerRef
     state.timedEffects = state.timedEffects.filter(
@@ -1023,6 +1027,7 @@ export function clearBattle(state: GameState): void {
     // マジックミラーが参照する「直前に使用したマジック」はバトルごとにリセットする
     // （「このフラッシュタイミングで」の限定を、バトル単位で近似する簡略化。BS08マジックミラー）
     delete state.lastMagicCast
+    if (attackOwnSideReturn) finishAttackOwnSideBattle(state, attackOwnSideReturn.pid, attackOwnSideReturn.id, attackOwnSideReturn.sourceName)
 }
 
 // ドローそのものを止める制約の理由（止まらなければ null）。draw の入口と「ドローすることで」のコストの判定が同じものを通す

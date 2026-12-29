@@ -216,3 +216,4 @@ export type InternalAction =
  | { type: "suppressOpponentEffectsAndBurstsInternal"; effectId: string; opp: PlayerId; handReducedCountBefore: number } // 内部専用。W49-14：afterPay 成立時に、この効果で積まれた相手側の派生効果・保留バースト・手札減少通知を取り消す
  | { type: "flushDeferredEventBurstsInternal"; effectId: string } // 内部専用。W49-14：afterPay を支払わなかったとき、derivedItems に保留していた相手バースト判定を解放して判定する
  | { type: "openedDirectCombineSummonStep"; slots: OpenedDirectCombineSlot[]; cursor: number; askingCard?: true; chosenIndex?: number } // 内部専用。WSB-6（BS49-063・072）：デッキオープン直後に神話ブレイヴ1枚を創界神ネクサスへ直接合体召喚する手順と選択待ちからの再開
+ | { type: "attackOwnSideTrigger" } // 内部専用。FW1-17（BS48-X10）：アタックステップ開始時効果の選択待ち再開後、最後に指定された個体で持ち主自身への強制アタックを実行する

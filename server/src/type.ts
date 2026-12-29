@@ -388,7 +388,7 @@ interface NotNexus {
 export interface Oracle {
     targets: CardPick[] // 〔…〕を1つずつ。どれか1つに合えばよい。種類を書かないときはスピリットだけ（Q613）
     // (召喚/煌臨での神託はターンに1回)。このネクサス自身を配置したときの分は数えない（Q622）。無ければ null
-    limit: { per: "turn" | "step"; on: ("summonOrKourin" | "deploy")[] } | null
+    limit: { per: "turn" | "step"; on: ("summonOrKourin" | "deploy" | "magicUse")[] } | null
 }
 export type CardData = CardBase & (NormalBrave | ImajinBrave | SagaBrave | PilotBrave | NotBrave) & (NormalNexus | Grandwalker | NotNexus)
 // 創界神ネクサスの効果。【神技】＝"skill"、【神域】＝"domain"、どちらの見出しも付かない効果（「シンボルは赤としても扱う」）＝null
@@ -425,6 +425,7 @@ export interface BattleState {
     readonly attackerInstanceId: string
     readonly attackerPid?: PlayerId // アタックしている個体の持ち主。省略＝ターンプレイヤー（BS48-X10 等で相手側になる）
     readonly defenderPid?: PlayerId // アタックされているプレイヤー。省略＝ターンプレイヤーの相手（BS48-X10 では attackerPid と同じ）
+    readonly attackOwnSide?: { sourceName: string } // FW1-17（BS48-X10）：持ち主自身への強制アタック。バトル終了時に生存していれば持ち主のデッキの下に戻す
     readonly blockerInstanceId: string | null // **実際にバトルするブロッカー**。複数体ブロック（blockRequiresCount）でも1体しか入らない
     readonly coBlockerInstanceId?: string // 【連刃】で同時にバトルする2体目のブロッカー（BS31-X01）。無いバトルは1体ブロックで現行どおり
     renjin?: { sourceInstanceId: string; seq: number; sourceColors: Color[]; levels?: number[] } // 【連刃】の義務（action renjin が立てる）。バトル側に持つので、合体アタッカーが破壊されてブレイヴが残っても義務と比較は残る（Q5331）。seq は指定アタックとの後勝ち判定（Q943）。sourceColors は義務を受けない個体（装甲等）の判定用に発揮時の色を控える。levels 指定時は義務判定で発生源の現在Lvと照らす（Q18673）

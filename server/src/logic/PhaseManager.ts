@@ -18,6 +18,7 @@ import { applyDeclaredBursts } from "./keywords/burst"
 import { isOnceNameUsed, markOnceNameUsed } from "./oncePerTurn"
 import { activeConstraints, countEffectCounter, detachBravesOnLeave, drawStepBonusFor, fireStepTriggers, fireRefreshedSideEvents, refreshLevelAsOverrides, refreshSpirit, resolveAction, returnSpiritToDeckBottom } from "./EffectModules"
 import { runCoreStepGainOrReplace, tryRepeatCoreStep } from "./coreStepControl"
+import { runPendingAttackOwnSide } from "./attackOwnSide"
 
 import { validateEndTurn } from "./RuleValidator"
 
@@ -924,6 +925,12 @@ export function toAttackPhase(state: GameState): void {
     // 器BJ：アタックステップ開始時に、対象のネクサスをスピリットとして扱う（BS13-048古代戦艦アルゴ・ゴレムLv2）
     applyAttackStepNexusAsSpirit(state)
     fireStepTriggers(state, "attack")
+    if (state.winner) return
+    if (state.pendingChoice) {
+        pushResumeFrames(state, [{ kind: "action", selfInstanceId: null, actorPid: state.turnPlayer, action: { type: "attackOwnSideTrigger" } }])
+        return
+    }
+    runPendingAttackOwnSide(state)
 }
 
 // ターン終了処理：エンドステップを経て相手のターンを開始する
@@ -934,7 +941,7 @@ export type EndTurnStage = "start" | "afterAutoAttackEnter" | "afterAttackEnd" |
 const END_TURN_STAGES: EndTurnStage[] = ["start", "afterAttackEnd", "afterEndStep", "afterTurnEndActions"]
 
 export function endTurn(state: GameState, from: EndTurnStage = "start"): void {
-    if (from === "afterAutoAttackEnter" && !state.battle && validateEndTurn(state, state.turnPlayer) !== null) return
+    if (from === "afterAutoAttackEnter" && (state.battle ? state.battle.attackOwnSide !== undefined : validateEndTurn(state, state.turnPlayer) !== null)) return
     const at = from === "afterAutoAttackEnter" ? 0 : END_TURN_STAGES.indexOf(from)
     if (at < 1) {
         // 入れ替わりターンで BS15-X04 の追加メインステップを終えた：本来のメインステップへ進む
@@ -970,7 +977,7 @@ export function endTurn(state: GameState, from: EndTurnStage = "start"): void {
                 pushResumeFrames(state, [{ kind: "endTurn", from: "afterAutoAttackEnter" }])
                 return
             }
-            if (!state.battle && validateEndTurn(state, state.turnPlayer) !== null) return
+            if (state.battle ? state.battle.attackOwnSide !== undefined : validateEndTurn(state, state.turnPlayer) !== null) return
         }
         // 「アタックステップ終了時」の誘発（紫水晶の森Lv2）。エンドステップへ移る直前に、
         // まだ phase が "attack" のまま発火させる（『自分のアタックステップ』の turn/phase 判定を効かせるため）

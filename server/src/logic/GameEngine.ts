@@ -1390,8 +1390,10 @@ export function doAttack(
     paySoulCoreFromReserve?: boolean,
     allowRested = false,
     pickedHandIndices: number[] = [],
+    attackOwnSideSourceName?: string,
 ): string | null {
-    const error = validateAttack(state, pid, instanceId, targetSpiritInstanceId, paySources, paySoulCoreFromReserve, false, allowRested)
+    const attackOwnSide = attackOwnSideSourceName !== undefined
+    const error = validateAttack(state, pid, instanceId, targetSpiritInstanceId, paySources, paySoulCoreFromReserve, false, allowRested, attackOwnSide)
     if (error) return error
 
     const player = state.players[pid]
@@ -1412,6 +1414,7 @@ export function doAttack(
     applyAttackDiscardToll(state, pid, inst, pickedHandIndices)
     const card = getCard(inst.cardId)
 
+    const wasRested = inst.isRested
     const directNoExhaust = targetSpiritInstanceId !== undefined && directAttackFilter(state, pid, inst)?.noExhaust === true
     if (!directNoExhaust) {
         const noEx = noExhaustOnAttackSource(state, pid, inst)
@@ -1423,7 +1426,7 @@ export function doAttack(
         }
     }
     // 「このステップの最初に」の義務は、最初のアタック宣言で（誰が宣言しても）消える（2026-10-08 ユーザー確認）
-    state.timedEffects = state.timedEffects.filter((r) => r.until !== "firstAttack")
+    if (!attackOwnSide) state.timedEffects = state.timedEffects.filter((r) => r.until !== "firstAttack")
     // 『自分の合体スピリットの次にアタックしたとき』用に、直前のアタック宣言を1つだけ覚える。
     // prev = 1つ前のアタッカーが合体スピリットだったときその持ち主／それ以外は undefined。
     // state.battle を作る前に必ずスライドさせる（読まれるのは「1つ前」なので順序が重要）
@@ -1455,6 +1458,7 @@ export function doAttack(
     const directedByEffectIds = targetSpiritInstanceId !== undefined ? directedAttackEffectIds(state, pid, inst, findBattler(state.players[opponentOf(pid)], targetSpiritInstanceId)) : []
     state.battle = {
         attackerInstanceId: instanceId,
+        ...(attackOwnSide ? { attackerPid: pid, defenderPid: pid, attackOwnSide: { sourceName: attackOwnSideSourceName } } : {}),
         blockerInstanceId: null,
         directed: targetSpiritInstanceId !== undefined,
         ...(targetSpiritInstanceId !== undefined ? { directedTargetInstanceId: targetSpiritInstanceId, directedSeq: ++state.eventSeq } : {}),
@@ -1496,11 +1500,11 @@ export function doAttack(
         log(state, `${player.name}の${card.name}は${targetName}を指定してアタックした！`)
         applyDirectAttackTargetBonus(state, pid, inst, targetSpiritInstanceId)
     } else {
-        log(state, `${player.name}の${card.name}がアタックした！`)
+        log(state, attackOwnSide ? `${player.name}の${card.name}が${player.name}自身にアタックした！` : `${player.name}の${card.name}がアタックした！`)
     }
 
-    // このターンのアタック回数を加算する（誘発より前に更新する）
-    state.attacksThisTurn += 1
+    // このターンのアタック回数を加算する（誘発より前に更新する）。持ち主自身へのアタックはターンプレイヤーのアタックに数えない（Q22984）
+    if (pid === state.turnPlayer) state.attacksThisTurn += 1
     inst.attackedThisTurn = true
     player.maxAttackSymbolsThisTurn = Math.max(player.maxAttackSymbolsThisTurn ?? 0, instanceSymbolCount(inst))
     player.minAttackCostThisTurn = Math.min(player.minAttackCostThisTurn ?? Infinity, ...instAllCosts(inst))
@@ -1515,7 +1519,7 @@ export function doAttack(
     resolveFunsai(state, pid, inst)
 
     // アタック時・『バトル時』・アタックしたとき・アタッカーが疲労したときは同時発揮。続けてアタック後バースト（attackDeclared.ts）
-    if (!state.winner) resolveAttackDeclared(state, pid, inst, targetSpiritInstanceId !== undefined, !directNoExhaust)
+    if (!state.winner) resolveAttackDeclared(state, pid, inst, targetSpiritInstanceId !== undefined, !directNoExhaust && !wasRested)
     if (state.pendingChoice) return null
     // アタック時の効果で場を離れてもフラッシュ①は行う（TIMING_CHART §1.8。2026-11-16 ユーザー確認）。
     // バトルの終了は、フラッシュ①が閉じた後に endBattleIfAttackerLeftField が見る
