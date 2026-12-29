@@ -46,7 +46,7 @@ export function handGainDenial(
 export function moveCardsHandGainBlocked(
     state: GameState,
     owner: PlayerId,
-    action: { from: string; side?: "own" | "opponent"; dest?: string; alsoFrom?: string; upTo?: true; count?: number | "all" },
+    action: { from: string; side?: "own" | "opponent"; dest?: string; alsoFrom?: string | readonly string[]; upTo?: true; count?: number | "all" },
     srcColors?: Color[],
     srcType?: CardType,
 ): boolean {
