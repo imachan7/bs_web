@@ -106,6 +106,7 @@ export interface CardInstance {
     // Q5842：あとから発生源の色・種別に対する耐性を得ている間は回復できる）
     noRefreshUntilGameEnd?: { actorPid: PlayerId; sourceColors: Color[]; sourceType: CardType }[]
     immuneToOpponentThisTurn: boolean // 期間つき効果の一覧（immune）から作り直す写し
+    immuneToAllThisTurn?: true // 期間つき効果の一覧（immune from:"any"）から作り直す写し（持ち主・相手双方の効果を受けない。FW1-17）
     immuneAgainstThisTurn?: ImmuneSource[] // 期間つき効果の一覧（immune で against 指定あり）から作り直す写し。対象に選べるかには効かない
     untargetableByOpponentMagicTimed?: true // 期間つき効果（untargetableByOpponentMagic）から作り直す写し
     blockConstraintNegatedThisTurn: boolean // このターンの間、自身の cantBlock/cantBlockLowerBp を無効化（バーストファイア）

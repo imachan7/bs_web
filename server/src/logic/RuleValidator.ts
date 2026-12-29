@@ -1387,17 +1387,19 @@ export function validateAttack(
     ignoreAttackOrder = false,
     // 疲労状態でも続けてアタックする効果（BS38-CP01【ダブルドライブ】。Q20592）
     allowRested = false,
+    // 持ち主自身への強制アタック（FW1-17・BS48-X10）：自分のターン判定・疲労判定・先頭アタック順だけを飛ばし、他のアタック不可条件は通常どおり見る
+    attackOwnSide = false,
 ): string | null {
-    if (state.turnPlayer !== pid) return "自分のターンではありません"
+    if (!attackOwnSide && state.turnPlayer !== pid) return "自分のターンではありません"
     if (state.phase !== "attack") return "アタックステップではありません"
     if (state.turn === 1) return "先攻1ターン目はアタックできません"
     if (state.battle) return "バトルの解決中です"
     const inst = findCombatant(state.players[pid], instanceId)
     if (!inst) return "対象のスピリットが見つかりません"
-    if (!allowRested && inst.isRested) return "疲労しているためアタックできません"
+    if (!allowRested && !attackOwnSide && inst.isRested) return "疲労しているためアタックできません"
     if (cantActByTimed(state, inst)) return "このターンの間、このスピリットはアタックできません"
     if (currentLevel(inst).level < 1) return "レベル1未満のためアタックできません"
-    const first = ignoreAttackOrder
+    const first = ignoreAttackOrder || attackOwnSide
         ? undefined
         : battlers(state.players[pid]).find((s) => s.instanceId !== instanceId && mustAttackFirst(state, s) && mustAttackNow(state, pid, s))
     if (first) return `${getCard(first.cardId).name}がこのステップの最初にアタックしなければなりません`

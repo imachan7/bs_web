@@ -155,6 +155,10 @@ function boardResistanceAgainstOne(
     ) {
         return { category: "fullImmune", label: "効果を受けない状態" }
     }
+    // このターンの間、自分・相手すべての効果を受けない（FW1-17・BS48-X10）。範囲効果も持ち主の効果も防ぐ
+    if (!pierceUnnamed && target.immuneToAllThisTurn) {
+        return { category: "fullImmune", label: "効果を受けない状態" }
+    }
     // このターンの間、相手のカード効果を受けない（フェザーバリア）。**範囲効果も防ぐ**ので scope を問わない
     if (!pierceUnnamed && target.immuneToOpponentThisTurn && attempt.actorPid !== targetOwnerPid) {
         return { category: "fullImmune", label: "相手の効果を受けない状態" }
@@ -355,6 +359,7 @@ export function continuousEffectReaches(board: Board, targetPid: PlayerId, targe
     // 自分側の継続効果は通る。ただし immuneToEffects from:"own"/"any" は自分のほかの発生源のものを止める（発生源が自分自身なら自身の定義なので通す）
     if (source.pid === targetPid) {
         if (pierces(source.pierce, null)) return true
+        if (target.immuneToAllThisTurn) return false
         // Q6457（BS40-X05）：exceptGrantSource は付与元の効果だけを通し、付与先自身の継続効果も止める
         const blockedByGrantOnly = activeConstraintsWithSource(board, targetPid, target, false).some(
             ({ constraint: c, sourceInstanceId: grantSourceId }) =>
