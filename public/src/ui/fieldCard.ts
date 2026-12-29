@@ -5,7 +5,7 @@ import type { CardInstance, Color, GameView, PlayerId } from "../../../server/sr
 import { COLOR_LABELS } from "../../../data/constants"
 import { braveCombineCandidates, braveExchangeTargets, canDetachBrave } from "../../../shared/summon"
 import { attachCardArt, cardImageUrl, preserveImages } from "../cardArt"
-import {activeConstraints, battleSides, cantActByTimed, instCantAttack, instCostCantAct, instSingleCoreCantAct, effectiveBp, effectiveColorOverride, minLevelCores, effectActiveAtLevel, boardResistanceAgainst, bravesOf, battlers, findCombatant, instanceSymbolUnits, instColors, instBaseCost, canSwapImajinSlot, ownSymbolColorCount, stepConditionMet, checkAuraCondition, imajinDualSwapHosts, isImajinBrave} from "../../../shared/rules"
+import {activeConstraints, attackingIds, battleSides, isAttacking, cantActByTimed, instCantAttack, instCostCantAct, instSingleCoreCantAct, effectiveBp, effectiveColorOverride, minLevelCores, effectActiveAtLevel, boardResistanceAgainst, bravesOf, battlers, findCombatant, instanceSymbolUnits, instColors, instBaseCost, canSwapImajinSlot, ownSymbolColorCount, stepConditionMet, checkAuraCondition, imajinDualSwapHosts, isImajinBrave} from "../../../shared/rules"
 import { payingCardId, payingPreludeSpecs, paySourceSplitOf, spendableNormals } from "./paying"
 import { preludeTargetOf } from "../../../shared/rules/summonPrelude"
 import { soulCoreRemovableOn, soulCoreSelectableOn, syncPayDelta, usableOn } from "./payStages"
@@ -613,10 +613,8 @@ export function fieldCardEl(
     const isDefender = sides !== null && sides.defenderPid === view.you
     // 防御側の応答（ブロック）が可能か：フラッシュタイミングの外（フラッシュ①終了後）でのみ行える
     const canDefend = isDefender && !view.isFlashTiming
-    // ブロック判定用：現在のバトルのアタッカー
-    const attacker = view.battle && sides
-        ? findCombatant(view.players[sides.attackerPid], view.battle.attackerInstanceId)
-        : undefined
+    // ブロック判定用：現在のバトルのアタッカー（同時アタックなら2枚。どちらかをブロックできれば押せる）
+    const attackers = sides ? attackingIds(view).flatMap((id) => findCombatant(view.players[sides.attackerPid], id) ?? []) : []
 
     const el = document.createElement("div")
     el.className = m.type === "ultimate" ? "card ultimate" : "card"
@@ -1000,7 +998,7 @@ export function fieldCardEl(
 
 
 
-    if (view.battle?.attackerInstanceId === inst.instanceId) {
+    if (isAttacking(view, inst.instanceId)) {
         el.classList.add("attacker-mark")
     }
     if (!view.battle?.blockerInstanceId && view.battle?.designatedBlockerIds?.includes(inst.instanceId)) {
@@ -1285,6 +1283,11 @@ export function fieldCardEl(
             }
             return el
         }
+        if (ui.coAttack !== null || ui.blockTarget !== null) {
+            if (inst.instanceId === (ui.coAttack?.attackerInstanceId ?? ui.blockTarget?.blockerInstanceId)) el.classList.add("choice-selected")
+            else if (ui.coAttack?.candidateIds.includes(inst.instanceId)) el.classList.add("targetable", "clickable")
+            return el
+        }
         // 指定アタックの対象選択モード中：他の操作（ブロック・対象選択・覚醒等）を抑止する
         if (ui.directedAttack !== null) {
             if (inst.instanceId === ui.directedAttack.attackerInstanceId) {
@@ -1378,12 +1381,12 @@ export function fieldCardEl(
         } else if (
             canDefend &&
             !view.battle?.blockerInstanceId &&
-            inst.instanceId !== view.battle?.attackerInstanceId &&
+            !isAttacking(view, inst.instanceId) &&
             !singleCoreLocked &&
             !costLocked &&
             level >= 1 &&
             (m.type !== "ultimate" || isDesignated) &&
-            (!attacker || !sides || canBlockAttacker(view, ownerPid, inst, sides.attackerPid, attacker, isDesignated ? { ignoreRested: true } : undefined))
+            (!sides || attackers.length === 0 || attackers.some((attacker) => canBlockAttacker(view, ownerPid, inst, sides.attackerPid, attacker, isDesignated ? { ignoreRested: true } : undefined)))
         ) {
             el.classList.add("clickable", "usable")
         }
@@ -1417,6 +1420,10 @@ export function fieldCardEl(
                     el.appendChild(badge)
                 }
             }
+            return el
+        }
+        if (ui.blockTarget !== null) {
+            if (ui.blockTarget.attackerIds.includes(inst.instanceId)) el.classList.add("targetable", "clickable")
             return el
         }
         // 指定アタックの対象選択モード中：フィルタに合う相手スピリットのみ選択可能

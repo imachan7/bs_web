@@ -9,6 +9,7 @@ import { noteCoverage } from "../coverage"
 import { entryActive } from "./effectStop"
 import { nexusInstances } from "./grandwalker"
 import { currentLevel, effectSources, hostsOf } from "./level"
+import { isAttacking } from "./battleSides"
 import type { Pierce } from "./pierce"
 import { combinePierce } from "./resistance"
 import { fieldCandidates, matchesTarget } from "./targetFilter"
@@ -53,8 +54,7 @@ export function grantedPierceFor(
             if (!entryActive(board, actorPid, src, effect, level)) continue
             const selfHosts = src.braveCombined === true ? hostsOf(player, src) : [src]
             if (effect.whileSelfAttacking === true) {
-                const attackerId = board.battle?.attackerInstanceId
-                if (attackerId === undefined || !selfHosts.some((h) => h.instanceId === attackerId)) continue
+                if (!selfHosts.some((h) => isAttacking(board, h.instanceId))) continue
             }
             const hitsSelfHost =
                 effect.includeSelfHost === true &&

@@ -4,6 +4,7 @@ import { hasArmorNamedEffect } from "./armor"
 import { continuousEffectReaches } from "./resistance"
 import { reductionColorCount } from "./symbols"
 import { battlers, hostsOf } from "./level"
+import { attackingIds, isAttacking } from "./battleSides"
 import { combatants, countedSpirits, isTenshin, tenshinBattlers } from "./tenshin"
 import { uTriggerHittingNow } from "./uTrigger"
 import { noteCoverage } from "../coverage"
@@ -379,7 +380,7 @@ export function checkAuraCondition(
     if (typeof condition === "object" && "duringIkkidachi" in condition) return opts?.duringIkkidachi === true
     if (typeof condition === "object" && "duringBattleCompare" in condition) return opts?.duringBattleCompare === true
     if (typeof condition === "object" && "selfInBattle" in condition) {
-        const battling = sourceInst !== undefined && (board.battle?.attackerInstanceId === sourceInst.instanceId || battleBlockerIds(board.battle).includes(sourceInst.instanceId))
+        const battling = sourceInst !== undefined && (isAttacking(board, sourceInst.instanceId) || battleBlockerIds(board.battle).includes(sourceInst.instanceId))
         return battling === condition.selfInBattle
     }
     if (typeof condition === "object" && "not" in condition) return !checkAuraCondition(board, sourcePid, condition.not, sourceInst, countingSourceType, opts)
@@ -405,22 +406,19 @@ export function checkAuraCondition(
     if (typeof condition === "object" && "ownAttacksAtLeast" in condition) return board.turnPlayer === sourcePid && board.attacksThisTurn >= condition.ownAttacksAtLeast
     if (condition === "opponentAttackerRefreshed") {
         const oppPid: PlayerId = sourcePid === "p1" ? "p2" : "p1"
-        const atk = combatants(board.players[oppPid]).find((s) => s.instanceId === board.battle?.attackerInstanceId)
-        return !!atk && !atk.isRested
+        return combatants(board.players[oppPid]).some((s) => isAttacking(board, s.instanceId) && !s.isRested)
     }
     if (typeof condition === "object" && "ownAttackerMatches" in condition) {
-        const atkId = board.battle?.attackerInstanceId
-        if (atkId === undefined) return false
+        if (!board.battle) return false
         const filter = condition.ownAttackerMatches as unknown as ResolvedTargetFilter
         const pool = countedCandidates(player, filter)
-        const atk = pool.find((s) => s.instanceId === atkId)
-        return atk !== undefined && matchesTarget(board, sourcePid, atk, filter)
+        return pool.some((s) => isAttacking(board, s.instanceId) && matchesTarget(board, sourcePid, s, filter))
     }
     if (typeof condition === "object" && "ownInBattleMatches" in condition) {
         const battle = board.battle
         if (!battle) return false
         const filter = condition.ownInBattleMatches as unknown as ResolvedTargetFilter
-        const ids = [battle.attackerInstanceId, battle.blockerInstanceId].filter((id): id is string => id !== undefined)
+        const ids = [...attackingIds(board), ...(battle.blockerInstanceId !== null ? [battle.blockerInstanceId] : [])]
         if (ids.length === 0) return false
         const pool = countedCandidates(player, filter)
         return pool.some((s) => ids.includes(s.instanceId) && matchesTarget(board, sourcePid, s, filter))
@@ -602,7 +600,7 @@ export function checkAuraCondition(
         const oppPid: PlayerId = sourcePid === "p1" ? "p2" : "p1"
         // 【連刃】では相手側の当事者が2体いる。どれか1体が絞り込みに合えばよい
         const oppInsts = combatants(board.players[oppPid]).filter(
-            (s) => s.instanceId === board.battle!.attackerInstanceId || battleBlockerIds(board.battle).includes(s.instanceId),
+            (s) => isAttacking(board, s.instanceId) || battleBlockerIds(board.battle).includes(s.instanceId),
         )
         return oppInsts.some((oppInst) => matchesTarget(board, oppPid, oppInst, condition.battleOpponentMatches, sourceInst?.instanceId))
     }
@@ -620,7 +618,7 @@ export function checkAuraCondition(
         return combatants(board.players[oppPid]).some((s) => hasArmorNamedEffect(board, s))
     }
     if ("selfAttacking" in condition) {
-        return sourceInst !== undefined && board.battle?.attackerInstanceId === sourceInst.instanceId
+        return sourceInst !== undefined && isAttacking(board, sourceInst.instanceId)
     }
     if ("count" in condition) {
         const n = countAuraCounter(board, sourcePid, condition.count, sourceInst, srcType)
@@ -633,7 +631,7 @@ export function checkAuraCondition(
 // 見出し（書き換え後の側を含む）の間だけ効く。アタックシフト等は firesAs で側が増える
 function headingActiveOn(board: Board, ownerPid: PlayerId, inst: CardInstance, heading: "attack" | "block" | "battle", entry?: { id: string; whileCombined?: WhileCombined }): boolean {
     if (heading === "battle") {
-        const isBattling = board.battle?.attackerInstanceId === inst.instanceId || battleBlockerIds(board.battle).includes(inst.instanceId)
+        const isBattling = isAttacking(board, inst.instanceId) || battleBlockerIds(board.battle).includes(inst.instanceId)
         return isBattling && !triggerStopped(board, ownerPid, inst, "onBattleStart")
     }
     const sides = firesAs({ ...(entry && { id: entry.id, whileCombined: entry.whileCombined }), trigger: heading === "attack" ? "onAttack" : "onBlock" }, headingRewritesOn(board, ownerPid, inst))
@@ -641,7 +639,7 @@ function headingActiveOn(board: Board, ownerPid: PlayerId, inst: CardInstance, h
     if (!battle) return false
     // 「『〜時』効果は発揮されない」は印刷された見出しで照合する（書き換えで別の側に効いても止めない。Q24751）
     if (triggerStopped(board, ownerPid, inst, heading === "attack" ? "onAttack" : "onBlock")) return false
-    return (sides.includes("attack") && battle.attackerInstanceId === inst.instanceId) || (sides.includes("block") && battleBlockerIds(battle).includes(inst.instanceId))
+    return (sides.includes("attack") && isAttacking(board, inst.instanceId)) || (sides.includes("block") && battleBlockerIds(battle).includes(inst.instanceId))
 }
 // オーラ1件が対象インスタンス（targetOwnerPid が持ち主）に効くか判定する
 export function auraAppliesTo(

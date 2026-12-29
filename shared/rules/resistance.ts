@@ -2,6 +2,7 @@
 import { nexusInstances } from "./grandwalker"
 import { entryActive } from "./effectStop"
 import { battlers } from "./level"
+import { isAttacking } from "./battleSides"
 import { noteCoverage } from "../coverage"
 
 import type {
@@ -317,7 +318,7 @@ export function hasUntargetableConstraint(inst: CardInstance): boolean {
 export function isInBattle(board: Board, inst: CardInstance): boolean {
     const battle = board.battle
     if (!battle) return false
-    return battle.attackerInstanceId === inst.instanceId || battleBlockerIds(battle).includes(inst.instanceId)
+    return isAttacking(board, inst.instanceId) || battleBlockerIds(battle).includes(inst.instanceId)
 }
 
 // 【疲労しない】（kind:"exhaustImmunityGrant"。トランプの王国）。

@@ -5,6 +5,7 @@ import { hasPendingHostUTrigger } from "./pendingHostUTrigger"
 import { resolveChooseOneCost } from "./chooseOneCost"
 import { containsTenshinAction } from "../grandwalker/tenshin"
 import { nexusInstances } from "../../../../shared/rules/grandwalker"
+import { isAttacking } from "../../../../shared/rules/battleSides"
 import { nonGrandwalkerCombinedBraves } from "../../../../shared/rules/sagaBrave"
 import { burstActivationBlockedFor, burstCardIgnoresEffects, markSummonEffectResolved } from "../keywords/burst"
 import { costExhaustLocked, soulCoreToTrashBlocked } from "../../../../shared/rules/constraints"
@@ -331,6 +332,7 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     },
     // applyAttackLifeDamageInternal：アタックによるライフ減少の[ソウルコア]選択の再開専用（battleResolve.ts）
     applyAttackLifeDamageInternal: () => true,
+    chooseCoAttackLifeOrderInternal: () => true,
     // applyAttackLifeDamageGuardInternal：アタックによるライフ減少の置換ガード選択の再開専用（battleResolve.ts）
     applyAttackLifeDamageGuardInternal: () => true,
     // accelActivated：アクセルの発揮を伝える内部専用（redirectUsedMagic ハンドラが手元置きの後ろに積む）
@@ -620,12 +622,14 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     // 「ドローするかわりに〜できる」の、ドローしない側（BSC29-011）。まだドローしていないドローステップでだけ成り立つ
     skipDrawStep: (state) => state.phase === "draw" && state.drawStepSkipped !== true,
     // 【連刃】：自分のアタック中で、まだブロックが確定していないときだけ成立（BS31-X01）
-    renjin: (state, _owner, self) => self !== null && state.battle !== null && state.battle.attackerInstanceId === self.instanceId && state.battle.blockerInstanceId === null,
-    // 指定アタック：複数指定や真・連刃（maxTargets/kinds/allowRested）ではアタック中かつ指定できる相手が1体以上いるときだけ成立（Q5725・Q5726）
+    renjin: (state, _owner, self) => self !== null && state.battle !== null && isAttacking(state, self.instanceId) && state.battle.blockerInstanceId === null,
+    // 指定アタック：複数指定や真・連刃（maxTargets/kinds/allowRested）ではアタック中かつ指定できる相手が1体以上いるときだけ成立（Q5725・Q5726）。
+    // 2体同時アタックでは指定アタックは1体のみ（Q23000）
     directAttack: (state, owner, self, action) => {
         if (action.type !== "directAttack") return false
+        if (state.battle?.coAttack === true && state.battle.directedTargetInstanceId !== undefined && !action.allowRedesignate) return false
         if (action.maxTargets === undefined && action.kinds === undefined && action.allowRested === undefined) return true
-        if (self === null || state.battle === null || state.battle.attackerInstanceId !== self.instanceId || state.battle.blockerInstanceId !== null) return false
+        if (self === null || state.battle === null || !isAttacking(state, self.instanceId) || state.battle.blockerInstanceId !== null) return false
         const opp = opponentOf(owner)
         const filter = directAttackFilterOf(action.constraint, mustBeAttackTargetIds(state, owner, self))
         const kinds = action.kinds ?? (filter.includeUltimate ? ["spirit", "ultimate"] : ["spirit"])

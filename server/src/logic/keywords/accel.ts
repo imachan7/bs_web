@@ -5,7 +5,7 @@
 // 主体の個体は無く、使ったカード自身も運ばない（読む節が無いため。ownMagicUsed と同じ主体なしの形）。
 import { isSelfInBattle, zoneCardCostAs } from "../../../../shared/cost"
 import { noteCoverage } from "../../../../shared/coverage"
-import { accelNeedsCostDenial, cardHasAccel, effectSources } from "../../../../shared/rules"
+import { accelNeedsCostDenial, cardHasAccel, effectSources, isAttacking } from "../../../../shared/rules"
 import { matchesPick } from "../../../../shared/rules/cardPick"
 import { entryActive } from "../../../../shared/rules/effectStop"
 import { unknownCondition } from "../../../../shared/unknownCondition"
@@ -254,7 +254,7 @@ function findAccelRepeatGrantSource(state: GameState, pid: PlayerId): { source: 
             if (effect.condition === "selfInBattle") {
                 if (!isSelfInBattle(state, source.instanceId)) continue
             } else if (effect.condition === "selfIsAttacking") {
-                if (!state.battle || state.battle.attackerInstanceId !== source.instanceId) continue
+                if (!isAttacking(state, source.instanceId)) continue
             } else {
                 unknownCondition("accelRepeatGrant.condition", effect.condition)
                 continue

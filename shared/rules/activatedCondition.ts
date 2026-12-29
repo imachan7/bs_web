@@ -9,6 +9,7 @@ import type { Board } from "../board"
 import { card } from "../cardDb"
 import { unknownConditionReason } from "../unknownCondition"
 import { braveBothSlotsMet } from "./imajin"
+import { isAttacking } from "./battleSides"
 import { countSpiritsWeighted } from "./bp"
 import { matchesFamilyFilter } from "./keywordState"
 import { instHasColor, ownAllBattlersHaveFamily, ownAllHaveFamily, ownAllHaveTeam, ownTeamAtLeast } from "./level"
@@ -30,7 +31,7 @@ export function activatedConditionDenial(
     if (cond === "selfInBattle") {
         if (
             !board.battle ||
-            (board.battle.attackerInstanceId !== host.instanceId &&
+            (!isAttacking(board, host.instanceId) &&
                 board.battle.blockerInstanceId !== host.instanceId)
         ) {
             return "このスピリットはバトルに参加していません"
@@ -38,7 +39,7 @@ export function activatedConditionDenial(
         return null
     }
     if (cond === "selfAttacking") {
-        if (!board.battle || board.battle.attackerInstanceId !== host.instanceId) {
+        if (!isAttacking(board, host.instanceId)) {
             return "このスピリットのアタック中しか発動できません"
         }
         return null
@@ -91,8 +92,11 @@ export function activatedConditionDenial(
     }
     if ("ownAttackerMatches" in cond) {
         if (!board.battle || board.turnPlayer !== pid) return "自分のスピリットのアタック中しか発動できません"
-        const attacker = findCombatant(board.players[pid], board.battle.attackerInstanceId)
-        return attacker !== undefined && matchesTarget(board, pid, attacker, cond.ownAttackerMatches, host.instanceId)
+        const attackers = [
+            findCombatant(board.players[pid], board.battle.attackerInstanceId),
+            ...(board.battle.coAttackerInstanceId ? [findCombatant(board.players[pid], board.battle.coAttackerInstanceId)] : []),
+        ].filter((s): s is CardInstance => s !== undefined)
+        return attackers.some((attacker) => matchesTarget(board, pid, attacker, cond.ownAttackerMatches, host.instanceId))
             ? null
             : "条件を満たす自分のスピリットがアタックしていません"
     }

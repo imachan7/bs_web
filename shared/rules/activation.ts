@@ -10,6 +10,7 @@ import { matchesPick } from "./cardPick"
 import { cardSelfCantReturnOrSwap } from "./cardSelfImmunity"
 import { KEYWORD_REGISTRY } from "../keywords"
 import { noteCoverage } from "../coverage"
+import { attackingIds } from "./battleSides"
 
 import type {
     ConstraintDef,
@@ -1049,11 +1050,11 @@ export function placedCoresForSummon(
 // cardType＝使おうとしている手札のカードの種別（cardType 指定のロックは、渡された種別と一致するときだけ掛かる）
 export function isFlashLockedFor(board: Board, pid: PlayerId, cardType?: CardType, fromHand = true, cardId?: string): boolean {
     if (timedFlashLocked(board, pid, fromHand, cardId)) return true
-    const attackerId = board.battle?.attackerInstanceId
-    if (attackerId === undefined) return false
+    const attackerIdList = attackingIds(board)
+    if (attackerIdList.length === 0) return false
     const opp: PlayerId = pid === "p1" ? "p2" : "p1"
-    const attacker = combatants(board.players[opp]).find((s) => s.instanceId === attackerId)
-    if (!attacker) return false
+    const attackers = combatants(board.players[opp]).filter((s) => attackerIdList.includes(s.instanceId))
+    if (attackers.length === 0) return false
     for (const source of effectSources(board, opp)) {
         const level = currentLevel(source).level
         for (const effect of card(source.cardId).effects) {
@@ -1061,8 +1062,11 @@ export function isFlashLockedFor(board: Board, pid: PlayerId, cardType?: CardTyp
             if (handIgnoresBan(board, pid, fromHand, opp, card(source.cardId).type, cardId)) continue
             if (!entryActive(board, opp, source, effect, level)) continue
             if (effect.cardType !== undefined && effect.cardType !== cardType) continue
-            if (effect.minSymbols !== undefined && instanceSymbolCount(attacker) < effect.minSymbols) continue
-            if (effect.familyFilter === undefined || matchesFamilyFilter(board, opp, attacker, effect.familyFilter)) {
+            const matched = attackers.some((attacker) =>
+                (effect.minSymbols === undefined || instanceSymbolCount(attacker) >= effect.minSymbols) &&
+                (effect.familyFilter === undefined || matchesFamilyFilter(board, opp, attacker, effect.familyFilter)),
+            )
+            if (matched) {
                 noteCoverage(effect, "flashLockWhileAttackingFamily")
                 return true
             }

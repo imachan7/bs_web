@@ -1,5 +1,6 @@
 // 【バースト】のセットと発動
 import { matchingGrandwalkers, nexusInstances } from "../../../../shared/rules/grandwalker"
+import { attackingIds, isAttacking } from "../../../../shared/rules/battleSides"
 import { handGainDenial } from "../handGate"
 import { noteCoverage } from "../../../../shared/coverage"
 import { unknownCondition } from "../../../../shared/unknownCondition"
@@ -400,7 +401,7 @@ export function burstEffectBlocked(state: GameState, pid: PlayerId, cardId: stri
             if (gc.whileOwnBattler !== undefined) {
                 const battle = state.battle
                 if (!battle) continue
-                const battleIds = new Set([battle.attackerInstanceId, ...(battle.blockerInstanceId !== undefined ? [battle.blockerInstanceId] : []), ...(battle.coBlockerInstanceId !== undefined ? [battle.coBlockerInstanceId] : [])])
+                const battleIds = new Set([...attackingIds(state), ...(battle.blockerInstanceId !== null ? [battle.blockerInstanceId] : []), ...(battle.coBlockerInstanceId !== undefined ? [battle.coBlockerInstanceId] : [])])
                 const matched = combatants(state.players[opp]).some((b) => battleIds.has(b.instanceId) && matchesTarget(state, opp, b, gc.whileOwnBattler!, source.instanceId))
                 if (!matched) continue
             }
@@ -618,10 +619,11 @@ function burstActivationBlocked(
             }
             if (c.type !== "playerRule" || c.rule.type !== "noBurstActivation") return false
             if (c.rule.byEvent !== undefined && c.rule.byEvent !== event) return false
-            if (c.rule.whileOwnAttackerMatches === undefined) return true
+            const filter = c.rule.whileOwnAttackerMatches
+            if (filter === undefined) return true
             if (!state.battle) return false
-            const attacker = combatants(state.players[r.ownerPid]).find((s) => s.instanceId === state.battle!.attackerInstanceId)
-            return attacker !== undefined && matchesTarget(state, r.ownerPid, attacker, c.rule.whileOwnAttackerMatches)
+            const attackers = combatants(state.players[r.ownerPid]).filter((s) => isAttacking(state, s.instanceId))
+            return attackers.some((attacker) => matchesTarget(state, r.ownerPid, attacker, filter))
         })
     })
 }

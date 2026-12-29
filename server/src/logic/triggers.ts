@@ -57,6 +57,7 @@ import {
     hasContinuousKeywordGrant,
     continuousKeywordGrantCount,
     handSizeOf,
+    isAttacking,
     hasFullEffectImmunity,
     hasGlobalConstraint,
     hasMagicImmunity,
@@ -779,7 +780,7 @@ export function fireCombinedAttackTrigger(
     event: TriggerEvent,
 ): void {
     // 海の主の大口（BS20-072）で抑止されたアタッカーの『アタック時』『バトル時』は、この経路でも撃たない
-    if ((event === "onAttack" || event === "onBattleStart") && state.battle?.attackEffectsSuppressed === true && host.instanceId === state.battle.attackerInstanceId) return
+    if ((event === "onAttack" || event === "onBattleStart") && state.battle?.attackEffectsSuppressed === true && isAttacking(state, host.instanceId)) return
     // 見出し（書き換えを足したもの）で選ぶ。結果連動型は、合体したブレイヴのエントリとして出来事のときに発揮する（#505）
     const rewrites = headingRewritesOn(state, owner, host)
     const entries = bravesOf(state.players[owner], host).flatMap((brave) =>

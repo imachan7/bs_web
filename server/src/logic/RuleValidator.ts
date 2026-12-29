@@ -1,7 +1,8 @@
 // 行動可否判定（召喚条件、コスト支払い可否など）
 // 各関数はエラー理由の文字列を返し、問題なければ null を返す
 import { borrowedFlashAttackEntry, hasSelectableActionMode } from "../../../shared/rules/activation"
-import { battleSides } from "../../../shared/rules/battleSides"
+import { attackingIds, battleSides, isAttacking } from "../../../shared/rules/battleSides"
+import { canCoAttackPair } from "../../../shared/rules/coAttack"
 import { instEffectsSuppressed } from "../../../shared/rules/level"
 import { grandwalkerSkillBlockedFor, nexusInstances, nexusKindRules } from "../../../shared/rules/grandwalker"
 import { combatants, findCombatant } from "../../../shared/rules/tenshin"
@@ -17,6 +18,7 @@ import type { SummonPreludeTarget } from "../../../shared/rules/summonPrelude"
 import { validateSummonPreludeAndCost } from "./summonPrelude"
 import { coreGainAllowed } from "./coreGainCap"
 import { coreRemovalAllowed, coreRemovalCapacity } from "./coreGate"
+import { validateAttackSelfCoreToll } from "./attackToll"
 import { combinedGateOk, effectStoppedFor, entryActive } from "../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../shared/coverage"
 import { canPayFreeSummonSurcharge } from "./summonSurcharge"
@@ -30,7 +32,7 @@ import { normalCoresOn, normalReserveOf, soulCoreInReserve, soulCoreOnInstance }
 import { activatedConditionsDenial } from "../../../shared/rules/activatedCondition"
 import { setBurstDenial } from "../../../shared/rules/setBurst"
 import { committedSummonReserve, coresForLevel, currentLevel, findNexus, findSpirit, getCard, instMinLevelCores, summonMinCores, opponentOf, placedCoresForSummon, findBattler } from "./GameState"
-import { instKind, mustAttackOnceBlocksEnd, mustBeAttackTargetIds, mandatoryAttackTargets, activatedActionResolvable, braveCombineOntoSelfCandidates, cardHasColor, altSummonFromHandCheck, attackOncePerTurnLimitApplies, attackOncePerTurnByCostLimitApplies, attackTotalOncePerTurnLimitApplies, attackTotalBySymbolLimitApplies, instCantAttack, cantActByTimed, directAttackFilter, instCostCantAct, instSingleCoreCantAct, instCantAttackByOpponentCost, instCantAttackByCost, timedCantAttackByCost, attackTollTotal, attackPayTollCount, attackHandDiscardRequirement, attackSelfCoreTollCheck, selfCoreToVoidToll, instCantAttackByFewOwnSpirits, isImajinBrave, mustAttackThisTurn, summonLevelCostBonus, summonLv1Lock, hostsForWhileCombined, hostAvailableImajinSlots, matchingImajinSlots, payAssistCandidates, magicPayAssistCandidates, mustAttackFirst, battlers, allBraveHosts, isSagaBrave, matchesAnyBraveCondition } from "../../../shared/rules"
+import { instKind, mustAttackOnceBlocksEnd, mustBeAttackTargetIds, mandatoryAttackTargets, activatedActionResolvable, braveCombineOntoSelfCandidates, cardHasColor, altSummonFromHandCheck, attackOncePerTurnLimitApplies, attackOncePerTurnByCostLimitApplies, attackTotalOncePerTurnLimitApplies, attackTotalBySymbolLimitApplies, instCantAttack, cantActByTimed, directAttackFilter, instCostCantAct, instSingleCoreCantAct, instCantAttackByOpponentCost, instCantAttackByCost, timedCantAttackByCost, attackTollTotal, attackPayTollCount, attackHandDiscardRequirement, instCantAttackByFewOwnSpirits, isImajinBrave, mustAttackThisTurn, summonLevelCostBonus, summonLv1Lock, hostsForWhileCombined, hostAvailableImajinSlots, matchingImajinSlots, payAssistCandidates, magicPayAssistCandidates, mustAttackFirst, battlers, allBraveHosts, isSagaBrave, matchesAnyBraveCondition } from "../../../shared/rules"
 import { oncePerTurnByNameDenial } from "../../../shared/rules/magicUse"
 import type { AltSummonFromHandOption } from "../../../shared/rules"
 import { attackInsteadDenial } from "../../../shared/rules/onstage"
@@ -1389,6 +1391,8 @@ export function validateAttack(
     allowRested = false,
     // 持ち主自身への強制アタック（FW1-17・BS48-X10）：自分のターン判定・疲労判定・先頭アタック順だけを飛ばし、他のアタック不可条件は通常どおり見る
     attackOwnSide = false,
+    // 2体同時アタック（BS49-X08）の2体目
+    coAttackerInstanceId?: string,
 ): string | null {
     if (!attackOwnSide && state.turnPlayer !== pid) return "自分のターンではありません"
     if (state.phase !== "attack") return "アタックステップではありません"
@@ -1396,12 +1400,20 @@ export function validateAttack(
     if (state.battle) return "バトルの解決中です"
     const inst = findCombatant(state.players[pid], instanceId)
     if (!inst) return "対象のスピリットが見つかりません"
+    let coInst: CardInstance | undefined
+    if (coAttackerInstanceId !== undefined) {
+        if (attackOwnSide) return "この効果では同時アタックできません"
+        coInst = findCombatant(state.players[pid], coAttackerInstanceId)
+        if (!coInst) return "同時アタックする2体目のスピリットが見つかりません"
+        const coErr = canCoAttackPair(state, pid, inst, coInst)
+        if (coErr) return coErr
+    }
     if (!allowRested && !attackOwnSide && inst.isRested) return "疲労しているためアタックできません"
     if (cantActByTimed(state, inst)) return "このターンの間、このスピリットはアタックできません"
     if (currentLevel(inst).level < 1) return "レベル1未満のためアタックできません"
     const first = ignoreAttackOrder || attackOwnSide
         ? undefined
-        : battlers(state.players[pid]).find((s) => s.instanceId !== instanceId && mustAttackFirst(state, s) && mustAttackNow(state, pid, s))
+        : battlers(state.players[pid]).find((s) => s.instanceId !== instanceId && s.instanceId !== coAttackerInstanceId && mustAttackFirst(state, s) && mustAttackNow(state, pid, s))
     if (first) return `${getCard(first.cardId).name}がこのステップの最初にアタックしなければなりません`
     if (instSingleCoreCantAct(state, pid, inst)) {
         return "コア1個しか置いていないスピリットはアタックできません"
@@ -1425,38 +1437,18 @@ export function validateAttack(
         return "自分のフィールドのスピリットが少ないためアタックできません"
     }
     // F31-9：手札破棄が要るアタックは、破棄できる手札が足りなければ宣言できない（破棄自体は doAttack）
-    const handDiscard = attackHandDiscardRequirement(state, pid, inst)
+    const handDiscard = attackHandDiscardRequirement(state, pid, inst, coInst)
     if (handDiscard.eligibleHandIndices.length < handDiscard.count) {
         return "手札を破棄できないためアタックできません"
     }
     // アタックにはリザーブのコア1個の支払いが要る。リザーブが空ならアタック不可（支払い自体は GameEngine.doAttack が自動で行う）
-    const toll = attackTollTotal(state, pid, inst)
-    const payToll = attackPayTollCount(state, pid, inst)
+    const toll = attackTollTotal(state, pid, inst, coInst)
+    const payToll = attackPayTollCount(state, pid, inst, coInst)
     if (toll > 0 && state.players[pid].reserve < toll - payToll) {
         return `リザーブのコアが${String(toll - payToll)}個ないためアタックできません`
     }
-    const selfToll = attackSelfCoreTollCheck(state, pid, inst)
-    if (selfToll.blocked) {
-        return "効果を受けないためコアをトラッシュに置けずアタックできません"
-    }
-    if (selfToll.count > 0 && (inst.cores <= selfToll.count || coreRemovalAllowed(state, { ownerPid: pid, target: inst, amount: selfToll.count, cause: "cost", actorPid: pid }) < selfToll.count)) {
-        return `自分のコアが${String(selfToll.count)}個置けないためアタックできません`
-    }
-    const voidToll = selfCoreToVoidToll(state, pid, inst)
-    if (voidToll.blocked) {
-        return "効果を受けないためコアをボイドに置けずアタックできません"
-    }
-    const totalVoidToll = selfToll.voidCount + voidToll.count
-    if (totalVoidToll > 0 && (normalCoresOn(state.players[pid], inst) < totalVoidToll || inst.cores < selfToll.count + totalVoidToll || coreRemovalAllowed(state, { ownerPid: pid, target: inst, amount: totalVoidToll, cause: "cost", actorPid: pid, soulMode: "normalOnly" }) < totalVoidToll)) {
-        return `ボイドに置けるコアが${String(totalVoidToll)}個ないためアタックできません`
-    }
-    // 支払い後に維持コアを割って消滅する個体・コア1になり singleCoreCantAct が届く個体は宣言不可（Q23614・Q23615）
-    if ((selfToll.count > 0 || selfToll.voidCount > 0) && inst.cores - selfToll.count - totalVoidToll < instMinLevelCores(inst)) {
-        return "コアを置くと消滅するためアタックできません"
-    }
-    if ((selfToll.count > 0 || totalVoidToll > 0) && instSingleCoreCantAct(state, pid, inst, inst.cores - selfToll.count - totalVoidToll)) {
-        return "コア1個しか置いていないスピリットはアタックできません"
-    }
+    const selfErr = validateAttackSelfCoreToll(state, pid, inst, coInst)
+    if (selfErr) return selfErr
     // attackPayToll（26RSD06-011）はフィールドのコアも含めて払える（2026-10-11 ユーザー確認）。
     // paySources 省略時はリザーブだけで払う（AI・旧クライアント）
     if (payToll > 0) {
@@ -1468,6 +1460,12 @@ export function validateAttack(
             const fromSelf = paySources.find((s) => s.instanceId === instanceId)
             if (fromSelf && inst.cores - fromSelf.count < instMinLevelCores(inst)) {
                 return "アタックするスピリットの維持コアを支払いに使うことはできません"
+            }
+            if (coInst) {
+                const fromCo = paySources.find((s) => s.instanceId === coInst.instanceId)
+                if (fromCo && coInst.cores - fromCo.count < instMinLevelCores(coInst)) {
+                    return "アタックするスピリットの維持コアを支払いに使うことはできません"
+                }
             }
         }
     } else if (paySources && paySources.length > 0) {
@@ -1532,6 +1530,7 @@ export function validateBlock(
     paySources?: PaySource[],
     paySoulCoreFromReserve?: boolean,
     checkingDuty = false,
+    targetAttackerInstanceId?: string,
 ): string | null {
     if (!state.battle) return "バトルが発生していません"
     const { attackerPid, defenderPid } = battleSides(state)
@@ -1543,10 +1542,17 @@ export function validateBlock(
     if (state.battle.blockerInstanceId) return "すでにブロックしています"
     const inst = findCombatant(state.players[pid], instanceId)
     if (!inst) return "対象のスピリットが見つかりません"
-    if (instanceId === state.battle.attackerInstanceId) return "アタックしているスピリットではブロックできません"
+    if (isAttacking(state, instanceId)) return "アタックしているスピリットではブロックできません"
+    // 2体同時アタックでブロック先が指定されたとき、アタック中の2体以外なら弾く
+    if (targetAttackerInstanceId !== undefined && !isAttacking(state, targetAttackerInstanceId)) {
+        return "指定したアタック中のスピリットが見つかりません"
+    }
     // 複数体ブロック（blockRequiresCount）：必要数がそろうまで宣言を貯めるので同じ個体を二度は選べない
     if ((state.battle.pendingBlockerIds ?? []).includes(instanceId)) {
         return "そのスピリットはすでにブロック宣言しています"
+    }
+    if ((state.battle.pendingBlockerIds ?? []).length > 0 && targetAttackerInstanceId !== undefined && targetAttackerInstanceId !== state.battle.attackerInstanceId) {
+        return "すでにブロック宣言を始めたアタック先と別のスピリットは選べません"
     }
     // 疲労状態でのブロック可否（canBlockWhileRested）はアタッカー情報が要るため、下の canBlock（共有実装）にまとめて判定させる
     if (currentLevel(inst).level < 1) return "レベル1未満のためブロックできません"
@@ -1556,7 +1562,8 @@ export function validateBlock(
     if (instCostCantAct(state, inst)) {
         return "コストが低いためブロックできません"
     }
-    const costAttacker = findCombatant(state.players[attackerPid], state.battle.attackerInstanceId)
+    const targetAtkId = targetAttackerInstanceId ?? state.battle.attackerInstanceId
+    const costAttacker = findCombatant(state.players[attackerPid], targetAtkId)
     let fieldCoreToll = 0
     for (const c of costAttacker ? timedContentsOn(state, costAttacker) : []) {
         if (c.type !== "blockCost") continue
@@ -1777,16 +1784,17 @@ function hasLegalBlocker(
     // （バトスピ Wiki「激突」：赤に対する装甲を持つスピリットしかいなければ強制を無視できる。
     //  2026-08-16 ユーザー指摘で判明。それまでブロック可否しか見ておらず耐性を素通りしていた）
     forcedBy?: { pid: PlayerId; inst: CardInstance; includeUltimate?: true },
+    targetAttackerId?: string,
 ): boolean {
     return battlers(state.players[pid]).some((s) => {
         // 義務は既定でスピリットにだけ掛かる（ULTIMATE_PLAN B4。2026-11-29 ユーザー確認）。includeUltimate の効果だけ両方を見る
         if (forcedBy && !forcedBy.includeUltimate && instKind(s) === "ultimate") return false
         if (maxBp !== undefined && effectiveBp(state, pid, s) > maxBp) return false
-        if (validateBlock(state, pid, s.instanceId, undefined, undefined, true) !== null) return false
+        if (validateBlock(state, pid, s.instanceId, undefined, undefined, true, targetAttackerId) !== null) return false
         // コストの支払いは任意なので、支払いが要るブロックは強制できない
         if (state.battle) {
             const { attackerPid } = battleSides(state)
-            const atk = findCombatant(state.players[attackerPid], state.battle.attackerInstanceId)
+            const atk = findCombatant(state.players[attackerPid], targetAttackerId ?? state.battle.attackerInstanceId)
             if (blockPayCost(state, attackerPid, atk) > 0 || blockReserveToTrashCount(state, attackerPid, atk) > 0 || blockFieldCoreTollCount(state, atk) > 0 || blockExhaustSpiritRequired(state, attackerPid, atk) || blockHeavyExhaustRequired(state, atk) || blockSpiritCoreRequired(state, attackerPid, atk) || blockSpiritCoreMoveRequired(state, atk)) return false
         }
         if (forcedBy && blockForceResisted(state, pid, s, forcedBy)) return false
@@ -1819,18 +1827,20 @@ function blockForceResisted(
 function blockDuty(state: GameState, pid: PlayerId): { kind: "clash" | "effect"; includeUltimate?: true } | null {
     if (!state.battle) return null
     const { attackerPid } = battleSides(state)
-    const attacker = findCombatant(state.players[attackerPid], state.battle.attackerInstanceId)
-    if (!attacker) return null
-    if (
-        spiritHasKeyword(state, attackerPid, attacker, "clash") &&
-        hasLegalBlocker(state, pid, undefined, { pid: attackerPid, inst: attacker })
-    ) {
-        noteHeldKeyword(state, attackerPid, attacker, "clash")
-        return { kind: "clash" }
-    }
-    const mustBlock = hasMustBlockAgainst(state, attackerPid, attacker)
-    if (mustBlock && hasLegalBlocker(state, pid, mustBlock.blockerMaxBp, { pid: attackerPid, inst: mustBlock.source, ...(mustBlock.includeUltimate ? { includeUltimate: true } : {}) })) {
-        return { kind: "effect", ...(mustBlock.includeUltimate ? { includeUltimate: true } : {}) }
+    for (const atkId of attackingIds(state)) {
+        const attacker = findCombatant(state.players[attackerPid], atkId)
+        if (!attacker) continue
+        if (
+            spiritHasKeyword(state, attackerPid, attacker, "clash") &&
+            hasLegalBlocker(state, pid, undefined, { pid: attackerPid, inst: attacker }, atkId)
+        ) {
+            noteHeldKeyword(state, attackerPid, attacker, "clash")
+            return { kind: "clash" }
+        }
+        const mustBlock = hasMustBlockAgainst(state, attackerPid, attacker)
+        if (mustBlock && hasLegalBlocker(state, pid, mustBlock.blockerMaxBp, { pid: attackerPid, inst: mustBlock.source, ...(mustBlock.includeUltimate ? { includeUltimate: true } : {}) }, atkId)) {
+            return { kind: "effect", ...(mustBlock.includeUltimate ? { includeUltimate: true } : {}) }
+        }
     }
     return null
 }

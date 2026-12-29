@@ -1,4 +1,4 @@
-// アタック／ブロック宣言時のボイド行き自己コア税の支払い（attackBlockSelfCoreToVoidToll）
+// アタック／ブロック宣言時の「このスピリットのコアをボイドに置く」支払い（attackBlockSelfCoreToVoidToll）
 import type { CardInstance, GameState, PlayerId } from "../type"
 import { selfCoreToVoidToll } from "../../../shared/rules"
 import { isTrashWaiting } from "../../../shared/rules/waiting"

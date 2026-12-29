@@ -6,7 +6,7 @@ import type { MagicUsedDecision, PresentedHandCard } from "../../types/choice"
 import { currentLevel, findInstanceAnywhere, findSpirit, findBattler, getCard, log, pushResumeFrames, suspend } from "../GameState"
 import { isSelfInBattle, magicEffectiveColors } from "../../../../shared/cost"
 import { magicConditionFailure } from "../../../../shared/magicCondition"
-import { effectSources, hostsForWhileCombined, magicEffectsOf, matchingGrandwalkers } from "../../../../shared/rules"
+import { attackingIds, effectSources, hostsForWhileCombined, magicEffectsOf, matchingGrandwalkers } from "../../../../shared/rules"
 import { matchesPick } from "../actions/revealAction"
 import { resolveAction } from "../EffectModules"
 import { hasDerivedForEffect, hasPendingFramesOfEffect, pushSettleDerivedAfterSeparation, settleDerived } from "../derivedSettle"
@@ -186,8 +186,10 @@ export function findMagicRepeatGrantSource(state: GameState, pid: PlayerId, card
     // 【魔光芒】：発生源が見つからないときだけ、バトル中のアタッカー自身を発生源にする
     // （「このスピリットのアタック時」＝pid側のアタッカーである間だけ。ブロッカー側では発揮しない）
     if (state.battle) {
-        const attacker = findBattler(state.players[pid], state.battle.attackerInstanceId)
-        if (attacker && hasKeywordAtLevel(state, pid, attacker, "makobo")) return attacker
+        for (const atkId of attackingIds(state)) {
+            const attacker = findBattler(state.players[pid], atkId)
+            if (attacker && hasKeywordAtLevel(state, pid, attacker, "makobo")) return attacker
+        }
     }
     return null
 }

@@ -4,7 +4,7 @@
 import { noteCoverage } from "../../../shared/coverage"
 import { nexusInstances } from "../../../shared/rules/grandwalker"
 import type { CardInstance, CardType, EffectAction, GameState, PlayerId } from "../type"
-import { activeConstraints, coresToOpponentReserveGoToTrash, hasGlobalConstraint, hostsOf, timedPlayerRules } from "../../../shared/rules"
+import { activeConstraints, coresToOpponentReserveGoToTrash, hasGlobalConstraint, hostsOf, isAttacking, timedPlayerRules } from "../../../shared/rules"
 import { unknownCondition } from "../../../shared/unknownCondition"
 import { stampSoulCorePlaced } from "./soulCore"
 import { requestChoice } from "./targeting"
@@ -24,9 +24,7 @@ export function opponentLifeDamageRedirectDest(state: GameState, victimPid: Play
         if (effect.turn !== undefined && effect.turn !== "both" && (effect.turn === "own") !== (state.turnPlayer === pid)) return false
         if (effect.constraint.type !== "opponentLifeDamageToVoid") return false
         if (effect.constraint.whileAttacking) {
-            const atk = state.battle?.attackerInstanceId
-            if (atk === undefined) return false
-            const isAtk = source.instanceId === atk || hostsOf(state.players[pid], source).some((h) => h.instanceId === atk)
+            const isAtk = isAttacking(state, source.instanceId) || hostsOf(state.players[pid], source).some((h) => isAttacking(state, h.instanceId))
             if (!isAtk) return false
         }
         if (effect.constraint.dest === "void") {

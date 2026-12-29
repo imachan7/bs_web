@@ -1,6 +1,6 @@
 // 継続効果を個体へ書き戻す再計算（refreshLevelAsOverrides）と、期間つき効果の記録
 import { matchingGrandwalkers, nexusInstances } from "../../../../shared/rules/grandwalker"
-import { battleSides } from "../../../../shared/rules/battleSides"
+import { battleSides, isAttacking } from "../../../../shared/rules/battleSides"
 import { ownColorSymbolsMet, rensaIgnoresCondition } from "../../../../shared/rules/rensa"
 import { selfHasSoulCore, soulCoreInZone } from "../../../../shared/rules/soulCore"
 import { noteCoverage, noteGrantSource } from "../../../../shared/coverage"
@@ -99,7 +99,7 @@ export function consumeNextAttackTimedEffects(state: GameState, pid: PlayerId, i
 // そう読むべきか割れるカードが出たら、ユーザーと相談して決める（2026-09-25 時点で該当カードなし）
 // against省略時は従来どおり全面免疫のboolean。against指定時は種別限定の側だけに積む（対象選択可否は崩さない）
 function grantImmune(state: GameState, inst: CardInstance, c: { against?: NonNullable<CardInstance["immuneAgainstThisTurn"]>; whileAttacking?: true; from?: "opponent" | "any" }): void {
-    if (c.whileAttacking === true && state.battle?.attackerInstanceId !== inst.instanceId) return
+    if (c.whileAttacking === true && !isAttacking(state, inst.instanceId)) return
     if (c.against === undefined) {
         inst.immuneToOpponentThisTurn = true
         if (c.from === "any") inst.immuneToAllThisTurn = true
@@ -404,9 +404,8 @@ function symbolFixConditionMet(
         for (const s of player.field.spirits) if (cardNameContains(s, nameContains)) n += 1
         return n >= count
     } else if ("ownSpiritNameAttacking" in cond) {
-        if (!state.battle?.attackerInstanceId || battleSides(state).attackerPid !== pid) return false
-        const attacker = player.field.spirits.find((s) => s.instanceId === state.battle!.attackerInstanceId)
-        return attacker !== undefined && cardNameIs(attacker, cond.ownSpiritNameAttacking)
+        if (!state.battle || battleSides(state).attackerPid !== pid) return false
+        return player.field.spirits.some((s) => isAttacking(state, s.instanceId) && cardNameIs(s, cond.ownSpiritNameAttacking))
     }
     const _exhaustive: never = cond
     return unknownCondition("symbolFix", _exhaustive)
@@ -1424,8 +1423,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                 if (effect.kind !== "levelAs") continue
                 if (effect.lentOnly && !isVirtualSource(source)) continue
                 // 合体中のブレイヴが発生源なら、アタックしているのはホスト（合体スピリット）
-                const attackerId = state.battle?.attackerInstanceId
-                if (effect.whileAttacking === true && attackerId !== source.instanceId && !hostsOf(player, source).some((h) => h.instanceId === attackerId)) continue
+                if (effect.whileAttacking === true && !isAttacking(state, source.instanceId) && !hostsOf(player, source).some((h) => isAttacking(state, h.instanceId))) continue
                 // 【合体時】：発生源が合体しているときだけ（BS10-078 聖鎧獣アメミード。BS30-X08-4 の付与も通す）
                 if (!combinedGateOk(state, pid, source, effect)) continue
                 if (
@@ -1510,7 +1508,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                     // ただし whileAttacking（『このスピリットのアタック時』）はアタックした合体スピリットだけが対象で、
                     // 異魔神ブレイヴの2体合体でアタックしていない側の合体元には掛けない（#1543。轟魔神 BS39-058）
                     const hosts = player.field.combinedBraves.includes(source) ? hostsOf(player, source) : []
-                    const subjects = [source, ...(effect.whileAttacking === true ? hosts.filter((h) => h.instanceId === attackerId) : hosts)]
+                    const subjects = [source, ...(effect.whileAttacking === true ? hosts.filter((h) => isAttacking(state, h.instanceId)) : hosts)]
                     for (const subject of subjects) applyLevelAs(subject, pid)
                 } else if (effect.target === "ownNexusesAll") {
                     // nameContains指定時はカード名にこの文字列を含む自分のネクサスのみ（BS13-072未完成の古代戦艦：羅針盤Lv2）
@@ -1560,7 +1558,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                     const kindList = effect.kinds ?? ["spirit"]
                     const subjects = [...(kindList.includes("spirit") ? player.field.spirits : []), ...(kindList.includes("ultimate") ? player.field.ultimates : [])]
                     for (const spirit of subjects) {
-                        if (effect.attackerOnly && spirit.instanceId !== state.battle?.attackerInstanceId) continue
+                        if (effect.attackerOnly && !isAttacking(state, spirit.instanceId)) continue
                         if (effect.nameExcludes !== undefined && effect.nameExcludes.some((n) => cardNameIs(spirit, n))) continue
                         if (effect.keywordFilter === undefined || !spiritHasKeyword(state, pid, spirit, effect.keywordFilter)) continue
                         applyLevelAs(spirit, pid)
@@ -1793,7 +1791,6 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
     }
     // 常時無色・アタック/バトル中の無色（kind:"colorlessGrant"）。Lvを読むので、levelAs の上書きを組んだ後に判定する。
     // 宣言の時点から立つよう、アタック宣言の直後にもこの関数が呼ばれている（GameEngine）
-    const attackerId = state.battle?.attackerInstanceId
     const blockerId = state.battle?.blockerInstanceId
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         for (const inst of battlers(state.players[pid])) {
@@ -1801,7 +1798,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                 inst.colorless = true
                 continue
             }
-            if (attackerId !== undefined && inst.instanceId === attackerId && colorlessWhenAttacking(state, pid, inst)) inst.colorless = true
+            if (isAttacking(state, inst.instanceId) && colorlessWhenAttacking(state, pid, inst)) inst.colorless = true
             if (blockerId !== undefined && inst.instanceId === blockerId && colorlessWhenAttacking(state, pid, inst, "blocker")) inst.colorless = true
         }
     }

@@ -9,6 +9,7 @@ import { battlers, currentLevel } from "../../../../shared/rules/level"
 import { boardResistanceAgainst } from "../../../../shared/rules/resistance"
 import { matchesTarget } from "../../../../shared/rules/targetFilter"
 import { isWaiting } from "../../../../shared/rules/waiting"
+import { isAttacking } from "../../../../shared/rules/battleSides"
 import { clearAttacker, clearBlockers } from "../battler"
 import { detachBravesOnLeave } from "../brave"
 import { getCard, log, pushSameEffectContinuation, suspend } from "../GameState"
@@ -90,7 +91,7 @@ export function addFieldCardAsKourinOrigin(
     }
     // アタック中・ブロック中なら（残ったブレイヴが引き継いでいなければ）不在にしてバトルを続ける。
     // 足した先はアタックを引き継がない（Q7094）
-    if (state.battle?.attackerInstanceId === card.instanceId) clearAttacker(state.battle)
+    if (state.battle && isAttacking(state, card.instanceId)) clearAttacker(state.battle, card.instanceId)
     if (state.battle?.blockerInstanceId === card.instanceId) clearBlockers(state.battle)
     refreshLevelAsOverrides(state)
     log(state, `${sourceName}：${player.name}の${getCard(faceUpCardId).name}を${getCard(destHost.cardId).name}の下に煌臨元カードとして追加した。`)

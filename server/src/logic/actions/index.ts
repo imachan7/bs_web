@@ -20,7 +20,7 @@ import { openedExtraToHandPickHandler } from "../keywords/openedExtraToHand"
 import { openedDirectCombineSummonStepHandler } from "../keywords/openedDirectCombineSummon"
 import { handSwapWithFieldInternalHandler, swapSelfWithZoneHandler, swapSelfWithZoneInternalHandler, swapWithHandInternalHandler } from "../handSwap"
 import { resolveHandSwapOnEventHandler, setKeywordTurnLimitHandler } from "../keywords/kansou"
-import { applyAttackLifeDamageGuardInternalHandler, applyAttackLifeDamageInternalHandler } from "../battleResolve"
+import { applyAttackLifeDamageGuardInternalHandler, applyAttackLifeDamageInternalHandler, chooseCoAttackLifeOrderInternalHandler } from "../battleResolve"
 import { handLifeGuardThenPayHandler, lifeGuardPlaceSelfOnFieldHandler } from "../tegamotoLifeGuard"
 import { resolveCoreStepReplaceHandler } from "../coreStepControl"
 import { kourinOriginRedirectSummonInternalHandler } from "../kagemusha"
@@ -156,6 +156,7 @@ const ACTION_HANDLERS: ActionRegistry = {
     useMagicCard: useMagicCardHandler,
     applyAttackLifeDamageInternal: applyAttackLifeDamageInternalHandler,
     applyAttackLifeDamageGuardInternal: applyAttackLifeDamageGuardInternalHandler,
+    chooseCoAttackLifeOrderInternal: chooseCoAttackLifeOrderInternalHandler,
     ...mill,
     ...pay,
     ...chooseOneCost,

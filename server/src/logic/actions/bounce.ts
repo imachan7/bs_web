@@ -1,5 +1,6 @@
 // バウンス（手札・デッキ上へ戻す）アクションのハンドラと候補数の判定
 import { nexusInstances } from "../../../../shared/rules/grandwalker"
+import { attackingIds } from "../../../../shared/rules/battleSides"
 import { targetableNexuses, targetableSpirits } from "../targeting"
 import { canBeTargeted, isReturnWaiting, isTrashWaiting, isWaiting } from "../../../../shared/rules/waiting"
 import { takeFromTrash } from "../zones/trash"
@@ -265,7 +266,7 @@ export function opponentBraveHosts(player: GameState["players"][PlayerId], hostK
 function returnOpponentBrave(ctx: ActionCtx, action: HandReturn): void {
     const { state, owner, opp, self, sourceName, targetInstanceId } = ctx
     const oppPlayer = state.players[opp]
-    const battlingIds = state.battle ? [state.battle.attackerInstanceId, state.battle.blockerInstanceId] : []
+    const battlingIds = state.battle ? [...attackingIds(state), state.battle.blockerInstanceId, state.battle.coBlockerInstanceId] : []
     const scope = action.all ? "area" : "targeted"
     const pairs = opponentBraveHosts(oppPlayer, action.hostKinds)
         .filter((sp) => !action.battlingOnly || battlingIds.includes(sp.instanceId))

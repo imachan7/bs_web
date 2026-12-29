@@ -121,6 +121,14 @@ export function collectBlockTriggers(
             fireTrigger(state, attackerPid, attacker, "onBattleStart", "attacker", instanceId, undefined, undefined, undefined, conditionedIds, items)
         }
     }
+    // 指定アタックの2体同時アタック（Q22997・BS49-X08）：アタック宣言時は directed のため
+    // onBattleStart を集めない。ブロック確定時の同じ列に、2枚目の『このスピリットのバトル時』も並べる
+    if (directed && !state.winner && battle.coAttackerInstanceId !== undefined) {
+        const coAttacker = findCombatant(state.players[attackerPid], battle.coAttackerInstanceId)
+        if (coAttacker) {
+            fireTrigger(state, attackerPid, coAttacker, "onBattleStart", "attacker", undefined, undefined, undefined, undefined, undefined, items)
+        }
+    }
     if (attacker) {
         // アタッカー側の「ブロックされたとき」は【連刃】でも1回のアタックで1回だけ（仮。PR の未決欄）。
         // partnerFilter はブロッカーのどちらか1体が合えば集める（CP01-1）

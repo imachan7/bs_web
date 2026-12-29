@@ -4,6 +4,7 @@ import { matchingGrandwalkers, nexusInstances, referencedNexuses } from "./rules
 import { handIgnoresBan } from "./rules/handImmunity"
 import { cardSelfImmuneInZone } from "./rules/cardSelfImmunity"
 import { hostsOf, instKind, instColors } from "./rules/level"
+import { isAttacking } from "./rules/battleSides"
 import { noteCoverage } from "./coverage"
 import { unknownCondition } from "./unknownCondition"
 // 軽減シンボル・コスト修正・マジック使用制約・無償化の判定を一本化する。
@@ -132,8 +133,8 @@ function costModSum(
         if (
             effect.whileAttacking === true &&
             (source === null ||
-                (board.battle?.attackerInstanceId !== source.instanceId &&
-                    !(card(source.cardId).type === "brave" && hostsOf(board.players[pid], source).some((h) => board.battle?.attackerInstanceId === h.instanceId))))
+                (!isAttacking(board, source.instanceId) &&
+                    !(card(source.cardId).type === "brave" && hostsOf(board.players[pid], source).some((h) => isAttacking(board, h.instanceId)))))
         ) return 0
         // Q8054：相手の手札が効果を受けない間は、手札のカードへのコスト加算を受けない（手元のカードは受ける。asSurcharge はプレイヤー対象なので除く）
         if (!surchargeOnly && zone === "hand" && pid !== usingPid && handIgnoresBan(board, usingPid, true, pid, source !== null ? card(source.cardId).type : undefined, cardData.cardId)) return 0
@@ -441,7 +442,7 @@ export function findMagicFreeGrant(
                     if (!battleTargets.some((t) => isSelfInBattle(board, t.instanceId))) continue
                 } else if (effect.condition === "selfIsAttacking") {
                     // 『このスピリットのアタック時』（BSC25-031 一角魔神）：発生源自身がアタックしているときだけ
-                    if (!battleTargets.some((t) => board.battle?.attackerInstanceId === t.instanceId)) continue
+                    if (!battleTargets.some((t) => isAttacking(board, t.instanceId))) continue
                 } else {
                     unknownCondition("magicFreeGrant.condition", effect.condition)
                     continue
@@ -494,7 +495,7 @@ export function findAccelFreeGrant(
                 if (effect.condition === "selfInBattle") {
                     if (!battleTargets.some((t) => isSelfInBattle(board, t.instanceId))) continue
                 } else if (effect.condition === "selfIsAttacking") {
-                    if (!battleTargets.some((t) => board.battle?.attackerInstanceId === t.instanceId)) continue
+                    if (!battleTargets.some((t) => isAttacking(board, t.instanceId))) continue
                 } else {
                     unknownCondition("magicFreeGrant.condition", effect.condition)
                     continue
@@ -533,7 +534,7 @@ function accelCostModMatches(
     if (effect.heading === "attack") {
         const player = board.players[pid]
         const battleTargets = source.braveCombined === true ? hostsForWhileCombined(player, source, effect.whileCombined) : [source]
-        if (!battleTargets.some((t) => board.battle?.attackerInstanceId === t.instanceId)) return false
+        if (!battleTargets.some((t) => isAttacking(board, t.instanceId))) return false
     }
     return true
 }
@@ -578,8 +579,9 @@ export function accelCostModTotal(board: Board, pid: PlayerId, cardData: CardDat
 export function isSelfInBattle(board: Board, instanceId: string): boolean {
     if (!board.battle) return false
     return (
-        board.battle.attackerInstanceId === instanceId ||
-        board.battle.blockerInstanceId === instanceId
+        isAttacking(board, instanceId) ||
+        board.battle.blockerInstanceId === instanceId ||
+        board.battle.coBlockerInstanceId === instanceId
     )
 }
 

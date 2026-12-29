@@ -9,7 +9,7 @@ import type { EffectDef } from "./types/effectDef"
 import type { MonthDay } from "../../shared/rules/dateRange"
 import type { Pierce } from "../../shared/rules/pierce"
 import type { CardPick, EffectAction, IfCond } from "./types/effectAction"
-import type { PendingChoice } from "./types/choice"
+import type { EventBurstCheck, PendingChoice } from "./types/choice"
 import type { CardPickView } from "./types/cardPickView"
 import { TargetFilter } from "./types/targetFilter"
 import { CardInstance, KourinThisTurnRecord, SummonThisTurnRecord } from "./types/cardInstance"
@@ -423,6 +423,11 @@ export type SoulCoreLocation =
 // 書き換えは logic/battler.ts の setBattler だけ（種類としてバトルできないものを入れないため）
 export interface BattleState {
     readonly attackerInstanceId: string
+    readonly coAttackerInstanceId?: string // 創界神アレス【神域】（BS49-X08）で同時にアタックする2体目のアタッカー。ブロックが決まったらブロックされた方を attackerInstanceId、もう1枚を coAttackerInstanceId に入れ替える
+    readonly coAttack?: true // 2体同時アタックで宣言されたバトル（成立後は条件や発生源が消えても1体しかブロックできない：Q23004・Q23005）
+    coAttackLifeQueue?: string[] // 2体ともブロックされなかったとき、これからライフを減らす残りのアタッカーの instanceId（Q23001）
+    coAttackDeferredLifeBursts?: EventBurstCheck[] // 2体ともブロックされなかったとき、2体目のライフ減少が終わるまで保留する「ライフ減少後」バースト判定（Q23006）
+    coAttackerLifeDone?: true // 1体がブロックされたとき、もう1体のライフ減少をステップ5内で解決済みか（Q23002・Q23007）
     readonly attackerPid?: PlayerId // アタックしている個体の持ち主。省略＝ターンプレイヤー（BS48-X10 等で相手側になる）
     readonly defenderPid?: PlayerId // アタックされているプレイヤー。省略＝ターンプレイヤーの相手（BS48-X10 では attackerPid と同じ）
     readonly attackOwnSide?: { sourceName: string } // FW1-17（BS48-X10）：持ち主自身への強制アタック。バトル終了時に生存していれば持ち主のデッキの下に戻す
@@ -495,6 +500,12 @@ export interface BattleState {
     destroyedBattlersBy?: { p1: number; p2: number }
     // 【突進】（BS36-X06。Q5954〜Q5969）。最初の指定ブロック成立で active:true になり、ブロッカー破壊の列で次の指定先（nextTargetId）を控え、タイミング終了後にブロック宣言へ戻す
     tosshin?: { attackerInstanceId: string; sourceColors: Color[]; active: boolean; nextTargetId?: string }
+}
+
+// バトル参加者のアタッカー全員（2体同時アタックの2体目を含む）。参加者を読む場所はここを通す
+export function battleAttackerIds(battle: BattleState | null | undefined): string[] {
+    if (!battle) return []
+    return [battle.attackerInstanceId, battle.coAttackerInstanceId].filter((id): id is string => id !== undefined && id !== "")
 }
 
 // バトル参加者のブロッカー全員（【連刃】の2体目を含む）。参加者を読む場所はここを通す

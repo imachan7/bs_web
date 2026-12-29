@@ -5,7 +5,7 @@ import type { MagicCondition, PlayerId } from "../server/src/type"
 import { battleBlockerIds } from "../server/src/type"
 import type { Board } from "./board"
 import { card } from "./cardDb"
-import { countSpiritsWeighted, countedSpirits, instanceSymbolCount, instHasColor, opponentFieldColorCount, spiritHasFamily } from "./rules"
+import { attackingIds, countSpiritsWeighted, countedSpirits, instanceSymbolCount, instHasColor, isAttacking, opponentFieldColorCount, spiritHasFamily } from "./rules"
 import { ownFieldSymbolColors, zoneCardCostAs } from "./cost"
 import { unknownConditionReason } from "./unknownCondition"
 
@@ -39,7 +39,7 @@ export function magicConditionFailure(board: Board, owner: PlayerId, cond: Magic
     }
     if ("ownBattlingSpiritHasFamily" in cond) {
         const b = board.battle
-        const ids = [b?.attackerInstanceId, ...battleBlockerIds(b)]
+        const ids = [...attackingIds(board), ...battleBlockerIds(b)]
         return spirits.some((s) => ids.includes(s.instanceId) && spiritHasFamily(board, owner, s, cond.ownBattlingSpiritHasFamily)) ? null : `バトルしている系統「${cond.ownBattlingSpiritHasFamily}」の自分のスピリットがいない`
     }
     if ("ownHandHasCardType" in cond) {
@@ -80,16 +80,14 @@ export function magicConditionFailure(board: Board, owner: PlayerId, cond: Magic
         return field.ultimates.length >= cond.ownUltimateCountAtLeast ? null : `自分のアルティメットが${cond.ownUltimateCountAtLeast}体未満`
     }
     if ("ownUltimateAttacking" in cond) {
-        const attackerId = board.battle?.attackerInstanceId
-        return attackerId != null && field.ultimates.some((s) => s.instanceId === attackerId) ? null : "自分のアルティメットがアタックしていない"
+        return field.ultimates.some((s) => isAttacking(board, s.instanceId)) ? null : "自分のアルティメットがアタックしていない"
     }
     if ("ownBurstSet" in cond) {
         return board.players[owner].burstSet ? null : "自分のバーストがセットされていない"
     }
     if ("ownAttackerBeforeBlockHasFamily" in cond) {
         const b = board.battle
-        const attackerId = b?.attackerInstanceId
-        return b != null && attackerId != null && battleBlockerIds(b).length === 0 && !b.flashOneClosed && spirits.some((s) => s.instanceId === attackerId && spiritHasFamily(board, owner, s, cond.ownAttackerBeforeBlockHasFamily))
+        return b != null && battleBlockerIds(b).length === 0 && !b.flashOneClosed && spirits.some((s) => isAttacking(board, s.instanceId) && spiritHasFamily(board, owner, s, cond.ownAttackerBeforeBlockHasFamily))
             ? null
             : `ブロック宣言前でアタックしている系統「${cond.ownAttackerBeforeBlockHasFamily}」の自分のスピリットがいない`
     }

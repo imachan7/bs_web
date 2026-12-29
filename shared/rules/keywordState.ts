@@ -2,6 +2,7 @@
 import { instKind } from "./level"
 import { matchingGrandwalkers, referencedNexuses } from "./grandwalker"
 import { combatants, countedSpirits } from "./tenshin"
+import { isAttacking } from "./battleSides"
 import { KEYWORD_REGISTRY } from "../keywords"
 import { noteCoverage, noteKeyword } from "../coverage"
 
@@ -601,10 +602,8 @@ export function flashSummonFromHandConditionMet(
     if (c.ownNexusHasFamily !== undefined && !referencedNexuses(me).some((n) => !isWaiting(n) && instFamilies(n).includes(c.ownNexusHasFamily!))) return false
     if (c.opponentAttacker !== undefined) {
         const opp: PlayerId = pid === "p1" ? "p2" : "p1"
-        const attackerId = board.battle?.attackerInstanceId
-        if (!attackerId) return false
-        const attacker = combatants(board.players[opp]).find((s) => s.instanceId === attackerId)
-        if (!attacker || !matchesTarget(board, opp, attacker, c.opponentAttacker)) return false
+        const attackers = combatants(board.players[opp]).filter((s) => isAttacking(board, s.instanceId))
+        if (!attackers.some((attacker) => matchesTarget(board, opp, attacker, c.opponentAttacker!))) return false
     }
     if (c.count !== undefined) {
         const n = countFlashSummonCounter(board, pid, c.count)

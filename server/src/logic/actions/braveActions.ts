@@ -1,5 +1,6 @@
 // 概念: ブレイヴの合体・分離・破壊と、合体時効果の借用のアクション（battleFlow.ts から切り出し）
 import { allBraveHosts } from "../../../../shared/rules/sagaBrave"
+import { attackingIds } from "../../../../shared/rules/battleSides"
 import { restedByKind } from "../../../../shared/rules/braveKind"
 import { requestUpToChoice, targetableSpirits } from "../targeting"
 import { canBeTargeted } from "../../../../shared/rules/waiting"
@@ -679,7 +680,7 @@ const detachOpponentBraveHandler: ActionHandler<"detachOpponentBrave"> = (ctx, a
     // battlingOnly（BS12-019くノ一ジョロウ：「バトルしている相手の合体スピリット」）：
     // 現在成立しているバトルの参加者（アタッカー/ブロッカー）のうち相手側のものだけに絞る
     const battlingIds = state.battle
-        ? [state.battle.attackerInstanceId, state.battle.blockerInstanceId].filter(
+        ? [...attackingIds(state), state.battle.blockerInstanceId, state.battle.coBlockerInstanceId].filter(
               (id): id is string => id !== null && id !== undefined,
           )
         : []

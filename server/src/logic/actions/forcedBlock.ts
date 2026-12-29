@@ -12,7 +12,7 @@ import {
     resistanceAgainst,
     tryInteractiveTargetChoice,
 } from "../EffectModules"
-import { battleSides, matchesTarget } from "../../../../shared/rules"
+import { battleSides, isAttacking, matchesTarget } from "../../../../shared/rules"
 import { redirectReentryId, settleOne } from "../designation"
 import { attemptOf, exhaustCauseOf, normalizeFilter, SELF_REQUIRED } from "./filter"
 
@@ -30,7 +30,7 @@ const exhaustAndForceBlockHandler: ActionHandler<"exhaustAndForceBlock"> = (ctx,
     }
     // 疲労状態でも選べる（疲労は起きないがブロックは強制される）。アタッカー自身は「アタックしていない」で除外
     const matches = (s: { instanceId: string }): boolean =>
-        s.instanceId !== battle.attackerInstanceId && matchesTarget(state, opp, s as never, filter, self?.instanceId)
+        !isAttacking(state, s.instanceId) && matchesTarget(state, opp, s as never, filter, self?.instanceId)
     // 付け替えの答えで再入したら、選ばれていた元の1体（targetInstanceId は付け替え先の答え）
     const reentry = redirectReentryId(action)
     let target = reentry !== undefined || targetInstanceId !== undefined ? findSpiritAny(state, reentry ?? targetInstanceId!) : null

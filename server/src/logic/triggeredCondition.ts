@@ -18,6 +18,7 @@ import {
     bravesOf,
     cardNameContains,
     effectiveBp,
+    isAttacking,
     countedCandidates,
     instColors,
     instHasColor,
@@ -72,7 +73,7 @@ export function triggeredConditionMet(
 ): boolean {
     if (cond === "selfWasAttacker") {
         // 26系【地鳴】の『アタック中』窓: selfがこのバトルのアタッカーのときだけ発火
-        return state.battle?.attackerInstanceId === selfInstance.instanceId
+        return isAttacking(state, selfInstance.instanceId)
     }
     // blockedByDirectedTarget（onBlocked／onBattleEnd。BS30-X01-2 後半・BS35-009-1）と selfHasSoulCore は、
     // ほかの軸と組み合わせても単独で書いても効くよう、条件の分岐の連なりより前に独立して判定する。
@@ -183,10 +184,11 @@ export function triggeredConditionMet(
     } else if ("battleOpponentMatches" in cond) {
         const battle = state.battle
         if (!battle) return false
+        if (battle.coAttackerInstanceId === src.instanceId) return false
         const otherId =
-        battle.attackerInstanceId === src.instanceId
-        ? battle.blockerInstanceId
-        : battle.attackerInstanceId
+            battle.attackerInstanceId === src.instanceId
+                ? battle.blockerInstanceId
+                : battle.attackerInstanceId
         if (!otherId) return false
         const other = findCombatantAny(state, otherId)
         if (!other) return false
