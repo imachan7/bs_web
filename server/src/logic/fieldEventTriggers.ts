@@ -15,6 +15,7 @@ import { handDiscardedOpponentEffectItems } from "./handDiscardedAction"
 import { notifyCardsPutToTrashByEffect } from "./zones/putToTrash"
 import { collectOracle, oracleDeployItems } from "./grandwalker/oracle"
 import { markPays } from "./actions/pay"
+import { presentedCardNameMatches } from "./actions/keywordPresent"
 import { matchesPick } from "./actions/revealAction"
 import { withBurstCost, withEventCards, withEventSubjectCost, withFieldEventCount, withLifeReducedCount, withOpenedCostTotal } from "./eventCards"
 import type { CardInstance, CardPick, CardType, Color, EffectAction, EffectDef, EventBurstCheck, FieldEvent, GameState, Keyword, PlayerId, ResolvedTargetFilter } from "../type"
@@ -315,6 +316,8 @@ export function fireFieldEventTriggers(
         kourinKind?: "normal" | "god"
         // event: "ownSoutenCombined" 限定：【装填】で合体したブレイヴの個体ID（soutenBraveIsSelf が読む。F30-10）
         soutenBraveInstanceId?: string
+        // event: "ownKeywordPresented" 限定：提示したカードのID（F0911-27）
+        presentedCardId?: string
         // event: "ownSpiritDestroyed" 限定：破壊した効果の発生源の種別（opponentEffectSourceTypes の判定に使う）
         destroySourceType?: CardType
         destroyExtraSourceTypes?: CardType[]
@@ -918,10 +921,14 @@ export function fireFieldEventTriggers(
             ) {
                 continue
             }
-            // event: "ownKeywordActivated" / "ownKeywordResolved" / "beforeKeywordPay" 限定：発揮されたキーワードで絞る（配列＝OR）
+            // event: "ownKeywordActivated" / "ownKeywordResolved" / "beforeKeywordPay" / "ownKeywordPresented" 限定：発揮されたキーワードで絞る（配列＝OR）
             if (effect.keywordActivatedFilter !== undefined) {
                 const wanted = Array.isArray(effect.keywordActivatedFilter) ? effect.keywordActivatedFilter : [effect.keywordActivatedFilter]
                 if (eventInfo?.keyword === undefined || !wanted.includes(eventInfo.keyword)) continue
+            }
+            // event: "ownKeywordPresented" 限定：提示したカードのカード名が完全一致（F0911-27）
+            if (effect.presentedName !== undefined && (eventInfo?.presentedCardId === undefined || !presentedCardNameMatches(state, pid, eventInfo.presentedCardId, effect.presentedName))) {
+                continue
             }
             // event: "ownKeywordActivated"（keyword:"accel" 等）限定：使ったカードを印刷の色・系統等で絞る（Q6714）
             if (effect.cardPick !== undefined && (eventInfo?.keywordCardId === undefined || !matchesPick(eventInfo.keywordCardId, effect.cardPick, undefined, inst.cardId, state, pid))) {

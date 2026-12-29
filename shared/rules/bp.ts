@@ -516,6 +516,12 @@ export function checkAuraCondition(
         const { ownUltimateAtLeast, color } = condition
         return player.field.ultimates.filter((u) => color === undefined || instHasColor(u, color)).length >= ownUltimateAtLeast
     }
+    if ("phaseTurn" in condition) {
+        if (board.phase !== condition.phaseTurn.phase) return false
+        if (condition.phaseTurn.turn === "own") return board.turnPlayer === sourcePid
+        if (condition.phaseTurn.turn === "opponent") return board.turnPlayer !== sourcePid
+        return true
+    }
     // { ownFieldHasAllNames: string[] }：指定したカード名すべてが1体ずつ揃っている間（スピリット・アルティメット・ネクサス対象。名前の完全一致）
     if ("ownFieldHasAllNames" in condition) {
         const names = new Set([...player.field.spirits, ...player.field.ultimates, ...referencedNexuses(player)].map((s) => card(s.cardId).name))
