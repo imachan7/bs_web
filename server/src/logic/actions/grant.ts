@@ -725,6 +725,32 @@ const redirectUsedMagicHandler: ActionHandler<"redirectUsedMagic"> = (ctx, actio
     // 召喚できない・断ったときは何もしない（finishMagicUse が通常どおりトラッシュへ置く）
     if (action.to === "trash") {
         if (action.after.kind === "summonInstead" && !fromField) {
+            if ("pay" in action.after) {
+                // F51-26（BS51-RV004）：マジック効果発揮後、トラッシュに置かずに pay（固定コスト）を支払って召喚できる（任意）。
+                // 断った・払えないときは何もしない（finishMagicUse が通常どおりトラッシュへ置く。ターン1回の使用回数は使用時に消費済み：Q8130）
+                const pay = action.after.pay
+                const payCost = resolveEffectPay(state, owner, card, pay, { fromHand: false, origin: "trash", effectSummon: true, effectSourceColors: srcColors, summonSuppression: undefined }).cost
+                const canSummon = canSummonInstead(pay)
+                if (chosenOption === undefined && canSummon && state.interactiveTargets) {
+                    requestChoice(
+                        state,
+                        owner,
+                        `${sourceName}：${card.name}をトラッシュに置かずに、${payCost}コスト支払って召喚しますか？`,
+                        [],
+                        false,
+                        action,
+                        self,
+                        "option",
+                        ["召喚する", "トラッシュに置く"],
+                    )
+                    return
+                }
+                if (chosenOption === "召喚する" || (chosenOption === undefined && canSummon)) {
+                    summonInstead(pay)
+                    return
+                }
+                return
+            }
             const req = action.after.require
             const lifeCost = req !== "none" ? req.payLifeCoreToTrash : 0
             const canPay =
@@ -773,6 +799,13 @@ const redirectUsedMagicHandler: ActionHandler<"redirectUsedMagic"> = (ctx, actio
             return
         }
         entry.dest = "hand"
+        return
+    }
+    if (action.to === "excluded") {
+        if (fromField) return
+        entry.dest = "excluded"
+        player.excludedCards.push(entry.cardId)
+        log(state, `${sourceName}：${player.name}は使用した${card.name}をゲームから除外した。`)
         return
     }
     if (action.to === "tegamoto") {

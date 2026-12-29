@@ -6,7 +6,10 @@
 // （クライアントUIが共有層の activatableAbility を通してボタンを出すのと同じ考え方）。
 //
 // ここは「合法かどうか」だけを見る。どれを選ぶかは evaluate.ts が決める。
+import { allBraveHosts } from "../../../shared/rules/sagaBrave"
+import { attackingIds, battleSides } from "../../../shared/rules/battleSides"
 import { nexusInstances } from "../../../shared/rules/grandwalker"
+import { combatants, findCombatant } from "../../../shared/rules/tenshin"
 import { isImajinBrave } from "../../../shared/rules/imajin"
 import { nextStep } from "../../../shared/rules/stepOrder"
 import { validateAwaken } from "../logic/keywords/awaken"
@@ -126,7 +129,7 @@ function counterWindowPayableOptions(state: GameState, pid: PlayerId, choice: No
             payable.add(label)
             continue
         }
-        const plan = autoPayPlan(state, pid, magicCounterCost(state, pid, card), false, "lv1")
+        const plan = autoPayPlan(state, pid, magicCounterCost(state, pid, card), false, "lv1", undefined, false)
         if (plan && !plan.soulFromReserve) payable.add(label)
     }
     return payable
@@ -186,7 +189,7 @@ function summonCardPayableWithoutVanish(state: GameState, pid: PlayerId, choice:
     // sourceKeep 付きで kept を作る。ここでも同じ制限で数えないと、
     // 賄えるつもりで選んで待ちで断る形が残る（#1949）
     const sourceKeep = sourceKeepOf(self, typeof act.sourceKeepLevel === "number" ? act.sourceKeepLevel : undefined)
-    const plan = autoPayPlan(state, pid, need, false, "lv1", sourceKeep)
+    const plan = autoPayPlan(state, pid, need, false, "lv1", sourceKeep, summonMinCores(state, pid, card) >= 1)
     return plan !== null && !plan.soulFromReserve
 }
 
@@ -218,7 +221,7 @@ function choiceMoves(state: GameState, pid: PlayerId): AiMove[] {
             choice.burstThenPay !== undefined &&
             ((head?.type === "if" && !ifCondMet(stubCtx(state, pid), head.cond)) ||
                 // 場のスピリットを消滅させないと払えないなら払わない（2026-11-22 ユーザー指示）
-                autoPayPlan(state, pid, choice.burstThenPay.cost, false, "lv1") === null ||
+                autoPayPlan(state, pid, choice.burstThenPay.cost, false, "lv1", undefined, false) === null ||
                 // アタックステップを終える効果は、相手にまだアタックできる回復状態のスピリットがいなければコアを温存する
                 (!oppReady && anyNode(choice.action, (x) => x.type === "endAttackStepAfterBattle")))
         // コストの支払い待ちは、スピリットを Lv1 で残す払い方を付けて答え、そう払えない選択肢は出さない（2026-11-22 ユーザー指示：
@@ -227,7 +230,7 @@ function choiceMoves(state: GameState, pid: PlayerId): AiMove[] {
         const kept: AiMove[] = []
         if (pay && !pay.reserveOnly && !pay.requireSoulCore && !wasteful) {
             ;(choice.options ?? []).forEach((option, i) => {
-                const plan = autoPayPlan(state, pid, pay.need + (pay.keepByOption?.[i] ?? pay.keep ?? 0) + (pay.tollKeep ?? 0), false, "lv1", pay.sourceKeep)
+                const plan = autoPayPlan(state, pid, pay.need + (pay.keepByOption?.[i] ?? pay.keep ?? 0) + (pay.tollKeep ?? 0), false, "lv1", pay.sourceKeep, (pay.keepByOption?.[i] ?? pay.keep ?? 0) >= 1)
                 if (plan && !plan.soulFromReserve) kept.push({ action: { type: "resolveChoice", option, paySources: plan.paySources }, reason: `選択：${option}` })
             })
         }
@@ -265,7 +268,7 @@ function fieldPaid(state: GameState, pid: PlayerId, check: (ps: PaySource[]) => 
     const reserve = normalReserveOf(state.players[pid])
     for (const keep of ["current", "lv1"] as const) {
         for (let n = reserve + 1; ; n++) {
-            const plan = autoPayPlan(state, pid, n, false, keep)
+            const plan = autoPayPlan(state, pid, n, false, keep, undefined, false)
             if (!plan || plan.soulFromReserve) break
             if (check(plan.paySources) === null) return plan.paySources
         }
@@ -600,6 +603,74 @@ function handMoves(state: GameState, pid: PlayerId): AiMove[] {
             }
         }
     })
+    // 自分の裏向きの手元（tegamotoFaceDown）：通常召喚・裏向き手元からのフラッシュ召喚（BS49-X02）と本来のマジック使用のみ列挙する（相手の裏向きは読まない。Q649・Q655）
+    player.tegamotoFaceDown.forEach((cardId, faceDownIndex) => {
+        const card = getCard(cardId)
+        if (card.type === "spirit" || card.type === "ultimate" || card.type === "brave") {
+            const levelsDesc = [...card.levels].map((l) => l.level).sort((a, b) => b - a)
+            const fdMode = state.isFlashTiming ? summonModesFor(state, pid, cardId, "tegamotoFaceDown").find((d) => d.mode.kind === "flashSummon")?.mode : undefined
+            player.hand.push(cardId)
+            const tempIndex = player.hand.length - 1
+            try {
+                for (const o of payLevels(state, pid, levelsDesc, true, (lv, ps) =>
+                    validateSummon(state, pid, tempIndex, ps, lv, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, true, undefined, undefined, undefined, undefined, fdMode, undefined, undefined, undefined, true),
+                )) {
+                    moves.push({
+                        action: { type: "summon", handIndex: faceDownIndex, fromTegamotoFaceDown: true, level: o.level, ...(fdMode ? { mode: fdMode } : {}), ...(o.paySources ? { paySources: o.paySources } : {}) },
+                        reason: `${card.name}を裏向きの手元からLv${o.level}で${fdMode ? "フラッシュ" : ""}召喚`,
+                        added: true,
+                    })
+                }
+                if (card.type === "brave") {
+                    for (const hostId of braveCombineCandidates(state, pid, cardId)) {
+                        const hostName = getCard(battlers(player).find((sp) => sp.instanceId === hostId)!.cardId).name
+                        for (const o of payLevels(state, pid, levelsDesc, false, (lv, ps) =>
+                            validateSummon(state, pid, tempIndex, ps, lv, undefined, undefined, hostId, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, true, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, true),
+                        )) {
+                            moves.push({
+                                action: { type: "summon", handIndex: faceDownIndex, fromTegamotoFaceDown: true, level: o.level, braveTargetInstanceId: hostId, ...(o.paySources ? { paySources: o.paySources } : {}) },
+                                reason: `${card.name}を裏向きの手元から${hostName}に直接合体`,
+                                added: true,
+                            })
+                        }
+                    }
+                }
+            } finally {
+                player.hand.pop()
+            }
+        }
+        if (card.type === "magic") {
+            const cast = (check: (ps?: PaySource[]) => string | null): { paySources?: PaySource[] } | null => {
+                if (check() === null) return {}
+                const ps = fieldPaid(state, pid, check)
+                return ps ? { paySources: ps } : null
+            }
+            const push = (o: { paySources?: PaySource[] }, extra: Record<string, unknown>, reason: string, timing: "main" | "flash"): void => {
+                moves.push({
+                    action: { type: "castMagic", handIndex: faceDownIndex, fromTegamotoFaceDown: true, ...extra, ...(o.paySources ? { paySources: o.paySources } : {}) } as GameAction,
+                    reason,
+                    tags: magicTags(cardId, timing),
+                    added: true,
+                })
+            }
+            const plain = cast((ps) => validateCastMagic(state, pid, faceDownIndex, undefined, ps, undefined, undefined, undefined, undefined, undefined, true))
+            if (plain) {
+                push(plain, {}, `${card.name}を裏向きの手元から使用`, state.battle ? "flash" : "main")
+                if (!state.battle && magicTimingChoosable(card)) {
+                    const flash = cast((ps) => validateCastMagic(state, pid, faceDownIndex, undefined, ps, undefined, undefined, undefined, undefined, "flash", true))
+                    if (flash) push(flash, { timing: "flash" }, `${card.name}のフラッシュ効果を裏向きの手元から使用`, "flash")
+                }
+            } else {
+                for (const side of ["p1", "p2"] as const) {
+                    const field = state.players[side].field
+                    for (const inst of [...battlers(state.players[side]), ...field.nexuses]) {
+                        const o = cast((ps) => validateCastMagic(state, pid, faceDownIndex, inst.instanceId, ps, undefined, undefined, undefined, undefined, undefined, true))
+                        if (o) push(o, { targetInstanceId: inst.instanceId }, `${card.name}を裏向きの手元から${getCard(inst.cardId).name}に使用`, state.battle ? "flash" : "main")
+                    }
+                }
+            }
+        }
+    })
     return moves
 }
 
@@ -615,6 +686,13 @@ function burstMoves(state: GameState, pid: PlayerId): AiMove[] {
         if (rank <= current) return
         seen.add(cardId)
         moves.push({ action: { type: "setBurst", handIndex }, reason: `${getCard(cardId).name}をバーストにセット`, burstRank: rank })
+    })
+    player.tegamoto.forEach((cardId, handIndex) => {
+        if (seen.has(`tegamoto:${cardId}`) || validateSetBurst(state, pid, handIndex, true) !== null) return
+        const rank = burstRank(cardId, player.life)
+        if (rank <= current) return
+        seen.add(`tegamoto:${cardId}`)
+        moves.push({ action: { type: "setBurst", handIndex, fromTegamoto: true }, reason: `手元の${getCard(cardId).name}をバーストにセット`, burstRank: rank })
     })
     return moves
 }
@@ -734,7 +812,7 @@ function braveManipulationMoves(state: GameState, pid: PlayerId): AiMove[] {
         const exchangeFromHosts: (string | undefined)[] = hosts.length > 1 ? hosts.map((h) => h.instanceId) : [undefined]
         for (const fromHostId of exchangeFromHosts) for (const toId of braveExchangeTargets(state, pid, brave.instanceId, fromHostId)) {
             if (validateExchangeBrave(state, pid, brave.instanceId, toId, fromHostId) !== null) continue
-            const to = battlers(player).find((sp) => sp.instanceId === toId)
+            const to = allBraveHosts(player).find((sp) => sp.instanceId === toId)
             if (!to) continue
             if (braveExchangeMode(state, pid, brave.instanceId, toId, fromHostId) === "swap") {
                 const otherId = (to.braveRefs ?? [])[0]?.instanceId ?? ""
@@ -801,7 +879,7 @@ function mainStepMoves(state: GameState, pid: PlayerId): AiMove[] {
 // 自分のアタックステップ
 function attackStepMoves(state: GameState, pid: PlayerId): AiMove[] {
     const moves: AiMove[] = []
-    for (const inst of battlers(state.players[pid])) {
+    for (const inst of combatants(state.players[pid])) {
         if (validateAttack(state, pid, inst.instanceId) === null) {
             moves.push({
                 action: { type: "attack", instanceId: inst.instanceId },
@@ -909,9 +987,9 @@ function flashMoves(state: GameState, pid: PlayerId): AiMove[] {
 // ブロックの追加コスト（blockPayCost＋fieldCoreToTrash）を払う paySources を組み立てる。
 // fieldCoreToTrash 分はフィールドのコアでしか払えないので、その分以上を場から取る（#1715）。
 // 余裕のある個体（ネクサス・維持コアを割らないスピリット）から先に取り、ブロッカー自身は最後
-function blockPaySources(state: GameState, pid: PlayerId, blockerId: string): PaySource[] | undefined {
-    const attackerPid = opponentOf(pid)
-    const attacker = state.battle ? battlers(state.players[attackerPid]).find((s) => s.instanceId === state.battle?.attackerInstanceId) : undefined
+function blockPaySources(state: GameState, pid: PlayerId, blockerId: string, targetAttackerId?: string): PaySource[] | undefined {
+    const { attackerPid } = battleSides(state)
+    const attacker = state.battle ? findCombatant(state.players[attackerPid], targetAttackerId ?? state.battle.attackerInstanceId) : undefined
     const payNeed = blockPayCost(state, attackerPid, attacker)
     const fieldNeed = blockFieldCoreTollCount(state, attacker)
     if (payNeed + fieldNeed === 0) return undefined
@@ -951,13 +1029,22 @@ function blockPaySources(state: GameState, pid: PlayerId, blockerId: string): Pa
 // ブロック宣言（防御側・フラッシュ窓の外）
 function blockMoves(state: GameState, pid: PlayerId): AiMove[] {
     const moves: AiMove[] = []
-    for (const inst of battlers(state.players[pid])) {
-        const paySources = blockPaySources(state, pid, inst.instanceId)
-        if (validateBlock(state, pid, inst.instanceId, paySources) !== null) continue
-        moves.push({
-            action: { type: "block", instanceId: inst.instanceId, ...(paySources ? { paySources } : {}) },
-            reason: `${getCard(inst.cardId).name}でブロック`,
-        })
+    const atkIds = attackingIds(state)
+    const targets: (string | undefined)[] = atkIds.length >= 2 ? atkIds : [undefined]
+    for (const targetAttackerInstanceId of targets) {
+        for (const inst of combatants(state.players[pid])) {
+            const paySources = blockPaySources(state, pid, inst.instanceId, targetAttackerInstanceId)
+            if (validateBlock(state, pid, inst.instanceId, paySources, undefined, false, targetAttackerInstanceId) !== null) continue
+            moves.push({
+                action: {
+                    type: "block",
+                    instanceId: inst.instanceId,
+                    ...(paySources ? { paySources } : {}),
+                    ...(targetAttackerInstanceId !== undefined ? { targetAttackerInstanceId } : {}),
+                },
+                reason: `${getCard(inst.cardId).name}でブロック`,
+            })
+        }
     }
     if (validateTakeLife(state, pid) === null) {
         moves.push({ action: { type: "takeLife" }, reason: "ライフで受ける" })
@@ -976,7 +1063,7 @@ export function enumerateLegalMoves(state: GameState, pid: PlayerId): AiMove[] {
         if (state.isFlashTiming) {
             return state.priorityPlayer === pid ? flashMoves(state, pid) : []
         }
-        if (pid === opponentOf(state.turnPlayer) && !state.battle.blockerInstanceId) {
+        if (pid === battleSides(state).defenderPid && !state.battle.blockerInstanceId) {
             return blockMoves(state, pid)
         }
         return []

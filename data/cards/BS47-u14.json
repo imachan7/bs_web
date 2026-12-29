@@ -403,6 +403,7 @@
                         {
                             "type": "timedEffect",
                             "duration": "battle",
+                            "endsOnCardSwap": true,
                             "target": "self",
                             "content": [
                                 {
@@ -628,7 +629,10 @@
                 "phase": "attack",
                 "turn": "own",
                 "oncePerTurn": true,
-                "anyHandCardUse": true,
+                "handUseNegate": {
+                    "zones": "hand",
+                    "maxCardCost": null
+                },
                 "cost": {
                     "selfCoresToVoid": 4
                 }

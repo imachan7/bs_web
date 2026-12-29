@@ -9,11 +9,14 @@ import type { Board } from "../board"
 import { card } from "../cardDb"
 import { unknownConditionReason } from "../unknownCondition"
 import { braveBothSlotsMet } from "./imajin"
+import { isAttacking } from "./battleSides"
 import { countSpiritsWeighted } from "./bp"
 import { matchesFamilyFilter } from "./keywordState"
-import { ownAllHaveFamily, ownAllHaveTeam, ownTeamAtLeast } from "./level"
+import { instHasColor, ownAllBattlersHaveFamily, ownAllHaveFamily, ownAllHaveTeam, ownTeamAtLeast } from "./level"
 import { keishoExcludedTeamAtLeast, selfHasSoulCore, soulCoreInZone } from "./soulCore"
 import { refreshByEffectDenial } from "./cantRefresh"
+import { matchesTarget } from "./targetFilter"
+import { findCombatant } from "./tenshin"
 
 // source＝効果を持つカード、host＝レベル・バトル参加・疲労を見るカード
 // （合体中のブレイヴの起動能力ではホスト、それ以外は source 自身）。
@@ -28,7 +31,7 @@ export function activatedConditionDenial(
     if (cond === "selfInBattle") {
         if (
             !board.battle ||
-            (board.battle.attackerInstanceId !== host.instanceId &&
+            (!isAttacking(board, host.instanceId) &&
                 board.battle.blockerInstanceId !== host.instanceId)
         ) {
             return "このスピリットはバトルに参加していません"
@@ -36,7 +39,7 @@ export function activatedConditionDenial(
         return null
     }
     if (cond === "selfAttacking") {
-        if (!board.battle || board.battle.attackerInstanceId !== host.instanceId) {
+        if (!isAttacking(board, host.instanceId)) {
             return "このスピリットのアタック中しか発動できません"
         }
         return null
@@ -53,12 +56,15 @@ export function activatedConditionDenial(
     if ("ownAllHaveFamily" in cond) {
         return ownAllHaveFamily(board, pid, cond.ownAllHaveFamily) ? null : "自分のスピリット/ネクサスすべてが指定系統を持っていません"
     }
+    if ("ownAllBattlersHaveFamily" in cond) {
+        return ownAllBattlersHaveFamily(board, pid, cond.ownAllBattlersHaveFamily) ? null : "自分のスピリット/アルティメットすべてが指定系統を持っていません"
+    }
     if ("ownTeamAtLeast" in cond) {
         return ownTeamAtLeast(board, pid, cond.ownTeamAtLeast, card(source.cardId).type) ? null : "条件となるチーム所属の自分のスピリットが足りません"
     }
     if ("ownFamilyCountAtLeast" in cond) {
-        const { family, count } = cond.ownFamilyCountAtLeast
-        return countSpiritsWeighted(board, pid, pid, (s) => matchesFamilyFilter(board, pid, s, family), card(source.cardId).type) >= count ? null : "条件となる系統の自分のスピリットが足りません"
+        const { family, count, color } = cond.ownFamilyCountAtLeast
+        return countSpiritsWeighted(board, pid, pid, (s) => matchesFamilyFilter(board, pid, s, family) && (color === undefined || instHasColor(s, color)), card(source.cardId).type) >= count ? null : "条件となる系統の自分のスピリットが足りません"
     }
     if ("selfHasSoulCore" in cond) {
         return selfHasSoulCore(board, source) ? null : "このカードに[ソウルコア]が置かれていません"
@@ -83,6 +89,16 @@ export function activatedConditionDenial(
     }
     if ("ownLifeAtMost" in cond) {
         return board.players[pid].life <= cond.ownLifeAtMost ? null : `自分のライフが${cond.ownLifeAtMost}以下のときしか発動できません`
+    }
+    if ("ownAttackerMatches" in cond) {
+        if (!board.battle || board.turnPlayer !== pid) return "自分のスピリットのアタック中しか発動できません"
+        const attackers = [
+            findCombatant(board.players[pid], board.battle.attackerInstanceId),
+            ...(board.battle.coAttackerInstanceId ? [findCombatant(board.players[pid], board.battle.coAttackerInstanceId)] : []),
+        ].filter((s): s is CardInstance => s !== undefined)
+        return attackers.some((attacker) => matchesTarget(board, pid, attacker, cond.ownAttackerMatches, host.instanceId))
+            ? null
+            : "条件を満たす自分のスピリットがアタックしていません"
     }
     const _exhaustive: never = cond
     return unknownConditionReason("activated", _exhaustive)

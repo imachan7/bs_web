@@ -3,7 +3,7 @@
 import { instKind } from "../../../shared/rules/level"
 import type { CardInstance, CardType, EffectAction, EffectDef, GameState, PlayerId } from "../type"
 import type { EffectAttempt, Resistance } from "../../../shared/rules"
-import { battlers, canDiscardHand, costExhaustLocked, effectSources, instColors, matchesFamilyFilter, matchesTarget } from "../../../shared/rules"
+import { battlers, canDiscardHand, costExhaustLocked, effectSources, instColors, matchesFamilyFilter, matchesTarget, pierces } from "../../../shared/rules"
 import { cardHasFamily } from "../../../shared/rules/keywordState"
 import { effectSourceTypeMatches } from "../../../shared/rules/resistance"
 import { exhaustBoardResistance, exhaustDenial, type ExhaustCause } from "./exhaustGate"
@@ -167,7 +167,7 @@ export function tryPayableTargetNegate(
                     .map(({ i }) => i)
                 if (matchingIndices.length < effect.count) continue
                 // 手札を増やせない間は手元を手札に戻して払えない（C-18。対話側の提示も同じ判定で止める）
-                if (handGainDenial(state, { pid: targetOwnerPid, from: "tegamoto", cause: "effect" })) continue
+                if (handGainDenial(state, { pid: targetOwnerPid, from: "tegamoto", cause: "effect", actorPid: targetOwnerPid })) continue
                 if (state.interactiveTargets) {
                     noteMissedPayAsk(`${getCard(source.cardId).name}：${getCard(target.cardId).name}を対象にする効果（${attempt.op}）が払う確認を通らず適用された`)
                     continue
@@ -228,7 +228,7 @@ export function askTargetNegateIfNeeded(
         const level = currentLevel(source).level
         for (const effect of getCard(source.cardId).effects) {
             if (effect.kind === "targetNegateByExhaust") {
-                if (attempt.scope !== "targeted" || attempt.pierce !== undefined) continue
+                if (attempt.scope !== "targeted" || pierces(attempt.pierce, null)) continue
                 if (!entryActive(state, targetOwnerPid, source, effect, level)) continue
                 if (effect.target === "self" && target.instanceId !== source.instanceId) continue
                 if (!exhaustNegateEntryMatches(effect, attempt)) continue
@@ -299,7 +299,7 @@ export function askTargetNegateIfNeeded(
                     .filter(({ id }) => effect.familyFilter === undefined || cardHasFamily(state, targetOwnerPid, getCard(id), effect.familyFilter))
                     .map(({ i }) => i)
                 if (matchingIndices.length < effect.count) continue
-                if (handGainDenial(state, { pid: targetOwnerPid, from: "tegamoto", cause: "effect" })) continue
+                if (handGainDenial(state, { pid: targetOwnerPid, from: "tegamoto", cause: "effect", actorPid: targetOwnerPid })) continue
                 noteCoverage(effect, "targetNegateByTegamotoToHand")
                 requestCardChoice(
                     state,
@@ -323,7 +323,7 @@ export function askTargetNegateIfNeeded(
                 return true
             }
             if (effect.kind !== "targetNegateByHandDiscard") continue
-            if (attempt.scope !== "targeted" || attempt.pierce !== undefined) continue
+            if (attempt.scope !== "targeted" || pierces(attempt.pierce, null)) continue
             if (!entryActive(state, targetOwnerPid, source, effect, level)) continue
             if (!negateEntryMatches(state, targetOwnerPid, source, effect, target, attempt)) continue
             if (player.hand.length < effect.discardCount || !canDiscardHand(state, targetOwnerPid)) continue

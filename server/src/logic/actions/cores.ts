@@ -11,7 +11,8 @@ import { fireFieldEventTriggers } from "../fieldEventTriggers"
 import type { ActionHandler, ActionRegistry } from "./types"
 import type { CardType, CardInstance, Color, EffectAction, GameState, PlayerId, ResolvedTargetFilter } from "../../type"
 import { draw, getCard, instMinLevelCores, log, opponentOf } from "../GameState"
-import { moveSoulCore, normalCoresOn, normalReserveOf, normalTrashOf, soulCoreInclusionDecision, soulCoreInReserve, soulCoreOnInstance, stampSoulCorePlaced, wouldDeplete } from "../soulCore"
+import { moveSoulCore, normalCoresOn, normalReserveOf, normalTrashOf, soulCoreInclusionDecision, soulCoreOnInstance, stampSoulCorePlaced, wouldDeplete, soulCoreInReserve } from "../soulCore"
+import { soulCoreToTrashBlocked } from "../../../../shared/rules/constraints"
 import {
     isResisted,
     askPayToNegateIfNeeded,
@@ -51,15 +52,16 @@ function moveRichestSpiritCoresToTrash(state: GameState, pid: PlayerId, count: n
     let moved = 0
     while (remaining > 0) {
         const richest = battlers(player)
-            .filter((s) => s.cores > 0 && coreRemovalAllowed(state, { ownerPid: pid, target: s, amount: s.cores, cause: "cost", actorPid: pid }) > 0)
+            .filter((s) => (soulCoreToTrashBlocked(state, pid) ? normalCoresOn(player, s) : s.cores) > 0 && coreRemovalAllowed(state, { ownerPid: pid, target: s, amount: s.cores, cause: "cost", actorPid: pid }) > 0)
             .reduce<CardInstance | undefined>(
                 (best, s) => (best === undefined || s.cores > best.cores ? s : best),
                 undefined,
             )
         if (!richest) break
-        const take = planCoreRemovalTake(state, { ownerPid: pid, target: richest, amount: remaining, cause: "cost", actorPid: pid })
+        const blocked = soulCoreToTrashBlocked(state, pid)
+        const take = planCoreRemovalTake(state, { ownerPid: pid, target: richest, amount: blocked ? Math.min(remaining, normalCoresOn(player, richest)) : remaining, cause: "cost", actorPid: pid })
         if (take.total <= 0) break
-        if (take.soul) moveSoulCore(player, { zone: "trash" })
+        if (take.soul && !blocked) moveSoulCore(player, { zone: "trash" })
         richest.cores -= take.normal
         player.trashCores += take.normal
         remaining -= take.total
@@ -81,7 +83,7 @@ export function payCoresFromFieldOrReserveToTrash(state: GameState, pid: PlayerI
     player.reserve -= fromReserve
     player.trashCores += fromReserve
     let paid = fromReserve
-    if (paid < count && soulCoreInReserve(player)) {
+    if (paid < count && soulCoreInReserve(player) && !soulCoreToTrashBlocked(state, pid)) {
         moveSoulCore(player, { zone: "trash" })
         paid += 1
     }
@@ -91,6 +93,7 @@ export function payCoresFromFieldOrReserveToTrash(state: GameState, pid: PlayerI
 // 「自分のフィールド/リザーブ」から払えるコアの総量
 export function fieldOrReserveCores(state: GameState, pid: PlayerId): number {
     const player = state.players[pid]
+    if (soulCoreToTrashBlocked(state, pid)) return normalReserveOf(player) + battlers(player).reduce((n, sp) => n + normalCoresOn(player, sp), 0)
     return player.reserve + battlers(player).reduce((n, sp) => n + sp.cores, 0)
 }
 
@@ -299,7 +302,7 @@ function autoTakeCoresToVoid(
             }
         }
         for (const n of player.field.nexuses) {
-            if (n.cores > 0 && (!richest || n.cores > richest.cores)) {
+            if (n.cores > 0 && !skip.has(n.instanceId) && (!richest || n.cores > richest.cores)) {
                 richest = n
                 richestKind = "nexus"
             }
@@ -329,8 +332,12 @@ function autoTakeCoresToVoid(
             fromField += removed
             continue
         }
-        // ネクサスは装甲・維持コアの概念が無いので従来どおり直接動かす
-        const take = Math.min(remaining, richest.cores)
+        // 通常ネクサスも coreGate を通す（F3435-17・BSC35-020）
+        const take = coreRemovalAllowed(state, { ownerPid: targetPid, target: richest, amount: remaining, cause: "effect", actorPid, sourceType: srcType, soulMode: "normalOnly" })
+        if (take <= 0) {
+            skip.add(richest.instanceId)
+            continue
+        }
         richest.cores -= take
         remaining -= take
         fromField += take

@@ -11,6 +11,7 @@ import { reservePayableNow } from "./payStages"
 import { hasUsableTrashAccel, hasUsableTrashKourin } from "../../../shared/rules/handUsage"
 import type { CardInstance, GameView, PlayerId } from "../../../server/src/type"
 import {
+    attackingIds, battleSides,
     battlers,
     boardResistanceAgainst,
     burstZoneChoiceId,
@@ -18,6 +19,7 @@ import {
     coreZoneChoiceId,
     currentLevel,
     effectiveBp,
+    findCombatant,
     hasGlobalConstraint,
     instColors,
     instCostCantAct,
@@ -44,16 +46,18 @@ import { isSpectating, sideWord, spectateBattleText, spectatorsBadge } from "./s
 // BS31-004-1 で指定され、いまブロックできる防御側の個体 ID 列（宣言済みの個体は除く）。
 // shared/block.ts の designatedBlockerIds をサーバー（RuleValidator.designatedBlockers）と共有する
 export function activeDesignatedBlockerIds(view: GameView, defenderPid: PlayerId): string[] {
-    if (defenderPid === view.turnPlayer) return []
-    return designatedBlockerIds(view, defenderPid, view.turnPlayer)
+    if (!view.battle) return []
+    const { attackerPid, defenderPid: battleDefenderPid } = battleSides(view)
+    if (defenderPid !== battleDefenderPid) return []
+    return designatedBlockerIds(view, defenderPid, attackerPid)
 }
 
 // 【激突】や強制ブロック効果により、防御側が「ライフで受ける」を選べない理由を返す（受けられるなら null）。
 // 判定はすべて shared/rules.ts / shared/block.ts の共有関数を使う（RuleValidator.validateTakeLife と同じ前提）。
 export function blockObligationReason(view: GameView, defenderPid: PlayerId): string | null {
     if (!view.battle) return null
-    const attackerPid = view.turnPlayer
-    if (defenderPid === attackerPid) return null
+    const { attackerPid, defenderPid: battleDefenderPid } = battleSides(view)
+    if (defenderPid !== battleDefenderPid) return null
     if (view.battle.blockerInstanceId) return null
     if ((view.battle.pendingBlockerIds ?? []).length > 0) {
         return tr`複数体ブロック宣言の途中です（残りのブロッカーを選んでください）`
@@ -61,10 +65,16 @@ export function blockObligationReason(view: GameView, defenderPid: PlayerId): st
     if (activeDesignatedBlockerIds(view, defenderPid).length > 0) {
         return tr`指定されたカードでブロックしてください`
     }
-    const attacker = battlers(view.players[attackerPid]).find(
-        (s) => s.instanceId === view.battle?.attackerInstanceId,
-    )
-    if (!attacker) return null
+    // 2体同時アタックは、どちらか一方にでもブロックの義務があればライフで受けられない（サーバーの blockDuty と同じ）
+    for (const id of attackingIds(view)) {
+        const attacker = findCombatant(view.players[attackerPid], id)
+        const reason = attacker ? obligationAgainst(view, defenderPid, attackerPid, attacker) : null
+        if (reason !== null) return reason
+    }
+    return null
+}
+
+function obligationAgainst(view: GameView, defenderPid: PlayerId, attackerPid: PlayerId, attacker: CardInstance): string | null {
 
     // ブロックにコスト支払い・追加疲労が必要な場合は任意扱い（強制ブロックは掛からない）
     if (
@@ -373,37 +383,37 @@ export function renderBattle(view: GameView): void {
     }
     el.classList.remove("hidden")
 
-    const attackerPid = view.turnPlayer
-    const attacker = battlers(view.players[attackerPid]).find(
-        (s) => s.instanceId === view.battle?.attackerInstanceId,
-    )
+    const { attackerPid, defenderPid } = battleSides(view)
+    const attacker = findCombatant(view.players[attackerPid], view.battle.attackerInstanceId)
     if (!attacker) {
         el.textContent = tr`バトル解決中…`
         return
     }
     const m = master(attacker.cardId)
-    const bp = effectiveBp(view, attackerPid, attacker)
-    const isDefender = view.you !== attackerPid
+    const coAttacker = findCombatant(view.players[attackerPid], view.battle.coAttackerInstanceId)
+    const bp = effectiveBp(view, attackerPid, coAttacker && !view.battle.blockerInstanceId ? coAttacker : attacker)
+    const isDefender = view.you === defenderPid
     const hasPriority = view.priorityPlayer === view.you
     // ブロック宣言済みか（宣言後はフラッシュが再オープンされる）
     const blocked = !!view.battle.blockerInstanceId
 
-    // ブロッカーの名前・BP（ブロック宣言後のみ算出。相手陣営のフィールドから探す）
+    // ブロッカーの名前・BP（ブロック宣言後のみ算出）
     let blockerText = ""
     if (blocked) {
         // 強制ブロック（相手の効果でアタッカー側のスピリットがブロックする）はブロッカーがアタッカーと同じ陣営
-        const defenderPid: PlayerId = view.battle.blockerPid ?? (attackerPid === "p1" ? "p2" : "p1")
-        const blocker = battlers(view.players[defenderPid]).find(
-            (s) => s.instanceId === view.battle?.blockerInstanceId,
-        )
+        const blockerPid: PlayerId = view.battle.blockerPid ?? defenderPid
+        const blocker = findCombatant(view.players[blockerPid], view.battle.blockerInstanceId)
         if (blocker) {
             const bm = master(blocker.cardId)
-            const blockerBp = effectiveBp(view, defenderPid, blocker)
+            const blockerBp = effectiveBp(view, blockerPid, blocker)
             blockerText = tr` ブロッカー: ${cardName(bm)}（BP${blockerBp}）。`
         }
     }
 
-    const atkName = cardName(m)
+    if (coAttacker && blocked) blockerText += tr`${cardName(master(coAttacker.cardId))}はブロックされていません。`
+    // 同時アタックでブロック前は「A（BP）とB（BP）」と2枚を並べる（下の文は `${atkName}（BP${bp}）` の形なので、2枚目を後ろに置く）
+    const pair = coAttacker && !blocked ? coAttacker : null
+    const atkName = pair ? tr`${cardName(m)}（BP${effectiveBp(view, attackerPid, attacker)}）と${cardName(master(pair.cardId))}` : cardName(m)
     let message: string
     if (view.spectating) {
         message = spectateBattleText(view, tr`⚔ ${atkName}（BP${bp}）`, blockerText)

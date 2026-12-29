@@ -1,5 +1,5 @@
 // 装甲・重装甲・超装甲・ブレイヴ耐性の判定（constraints.ts から分割。効果が届くかは resistance の boardResistanceAgainst を通す）
-import type { CardInstance, Color } from "../../server/src/type"
+import type { CardInstance, Color, PlayerId } from "../../server/src/type"
 import type { Board } from "../board"
 import { card } from "../cardDb"
 import { noteCoverage, noteGrantedFrom } from "../coverage"
@@ -71,6 +71,12 @@ export function hasHeavyArmorAgainst(inst: CardInstance, sourceColors: Color[] |
     if (!(inst.heavyArmorColorsGranted ?? []).some((c) => sourceColors.includes(c))) return false
     noteGrantedFrom(inst, "keyword")
     return true
+}
+
+// スピリット inst の【重装甲】（付与された色も含む）の色と相手スピリットの色が一致するか。
+// reviveOnDestroy の byBattleVsHeavyArmorColor（BS13-067）と fieldEvent の blockerMatchesOwnHeavyArmor（F51-19・BS51-054）で共用する
+export function matchesOwnHeavyArmorColor(board: Board, inst: CardInstance, opponentColors: Color[] | undefined): boolean {
+    return hasHeavyArmorAgainst(inst, opponentColors, board)
 }
 
 // 【超装甲】（BS25）。装甲との差は**アルティメットの効果も防ぐ**ことだけ（shared/rules/resistance.ts）。
@@ -172,6 +178,63 @@ export function hasSuperHeavyArmorAgainst(board: Board, inst: CardInstance, sour
     return false
 }
 
+// 【PS装甲】【弾幕】（SD52・SD54。Q1213〜Q1218・Q1232〜Q1234）。指定コスト以下の相手の効果すべて（全種別・バースト含む）を受けない。
+// 静的・一時付与・合体中ブレイヴ・継続付与（keywordGrant）をすべて board から直接走査する
+export function hasCostArmorAgainst(
+    board: Board,
+    instPid: PlayerId,
+    inst: CardInstance,
+    keyword: "psArmor" | "danmaku",
+    sourceCosts: number[] | undefined,
+): boolean {
+    if (sourceCosts === undefined || sourceCosts.length === 0) return false
+    if (instEffectsSuppressed(inst)) return false
+    const level = currentLevel(inst).level
+    const matchesMax = (max: number | undefined): boolean => max !== undefined && sourceCosts.some((c) => c <= max)
+    const staticEntry = card(inst.cardId).effects.find(
+        (e) =>
+            e.kind === "keyword" &&
+            e.keyword === keyword &&
+            effectActiveOnBoard(board, instPid, inst, e, level) &&
+            matchesMax(e.sourceMaxCost),
+    )
+    if (staticEntry) {
+        noteCoverage(staticEntry, "keyword")
+        return true
+    }
+    if (timedKeywords(board, inst).some((k) => k.keyword === keyword && matchesMax(k.sourceMaxCost))) {
+        return true
+    }
+    for (const brave of bravesOf(board.players[instPid], inst)) {
+        const braveLevel = currentLevel(brave).level
+        for (const effect of card(brave.cardId).effects) {
+            if (effect.kind !== "keyword" || effect.keyword !== keyword) continue
+            if (!entryActive(board, instPid, brave, effect, braveLevel, inst)) continue
+            if (!matchesMax(effect.sourceMaxCost)) continue
+            noteCoverage(effect, "keyword")
+            return true
+        }
+    }
+    const instIsNexus = card(inst.cardId).type === "nexus"
+    if (!instIsNexus) {
+        const instIsUlt = board.players[instPid].field.ultimates.includes(inst)
+        for (const source of effectSources(board, instPid)) {
+            const sourceLevel = currentLevel(source).level
+            for (const effect of card(source.cardId).effects) {
+                if (effect.kind !== "keywordGrant" || effect.keyword !== keyword) continue
+                if (instIsUlt && !effect.filter?.kinds?.includes("ultimate")) continue
+                if (!instIsUlt && effect.filter?.kinds !== undefined && !effect.filter.kinds.includes("spirit")) continue
+                if (!entryActive(board, instPid, source, effect, sourceLevel)) continue
+                if (!keywordGrantTargetMatches(board, instPid, source, effect, inst)) continue
+                if (!matchesMax(effect.sourceMaxCost)) continue
+                noteCoverage(effect, "keywordGrant")
+                return true
+            }
+        }
+    }
+    return false
+}
+
 // 器AJ：instがその時点で実際に持つ【重装甲】の色を列挙する（静的keyword＋heavyArmorColorsGranted。
 // hasHeavyArmorAgainstと同じ元データを「含むか」ではなく「一覧」で返す版。BS13-030リーサルウェポンドラゴン：
 // 「このスピリットが持つ【重装甲】と同じ色」を色ごとに1体ずつ選ぶために使う。重複除去して返す）
@@ -222,12 +285,13 @@ export function hasBraveImmuneAgainst(inst: CardInstance, sourceColors: Color[] 
 
 const ALL_ARMOR_CHECK_COLORS: Color[] = ["red", "purple", "green", "white", "yellow", "blue"]
 
-// 効果名に「装甲」を含む効果（【装甲】【重装甲】【超装甲】【超重装甲】）をいずれかの色で持っているか（G45-4・BS45-027）
+// 効果名に「装甲」を含む効果（【装甲】【重装甲】【超装甲】【超重装甲】【PS装甲】）を持っているか（G45-4・BS45-027）
 export function hasArmorNamedEffect(board: Board, inst: CardInstance): boolean {
     return (
         hasArmorAgainst(board, inst, ALL_ARMOR_CHECK_COLORS) ||
         hasHeavyArmorAgainst(inst, ALL_ARMOR_CHECK_COLORS, board) ||
         hasSuperArmorAgainst(board, inst, ALL_ARMOR_CHECK_COLORS) ||
-        hasSuperHeavyArmorAgainst(board, inst, ALL_ARMOR_CHECK_COLORS)
+        hasSuperHeavyArmorAgainst(board, inst, ALL_ARMOR_CHECK_COLORS) ||
+        hasCostArmorAgainst(board, battlerOwnerOf(board, inst), inst, "psArmor", [0])
     )
 }

@@ -119,7 +119,7 @@ const NON_EFFECT_SUMMON_RE = /【神速】|手札からフラッシュ|召喚条
 const POTENTIAL_VERB_RE = /(?:ける|せる|れる|られる)[」”\)）]*$/
 const NON_POTENTIAL_VERB_RE = /(?:させる|される|置かれる|続ける|くれる|受けられる|与えられる)[」”\)）]*$/
 // 効果自体が任意確認を持つ kind（optional 欄を書かない仕様）
-const INHERENTLY_OPTIONAL_KINDS = new Set(["activated", "seimeiReplace", "lifeDamageReplace", "handSwapWithField", "swapWithHand", "accelUseWhenRevealed"])
+const INHERENTLY_OPTIONAL_KINDS = new Set(["activated", "seimeiReplace", "lifeDamageReplace", "handSwapWithField", "swapWithHand", "handSwapOnEvent", "accelUseWhenRevealed"])
 // 可能動詞の任意確認が漏れていないか検査する対象 kind（継続・キーワードは除く）
 const ACTIONABLE_KINDS = new Set([
     "triggered",
@@ -143,6 +143,7 @@ function entryHasOptionalAction(e: CardEffect): boolean {
                 n.declinable === true ||
                 n.upTo === true ||
                 n.ask === true ||
+                n.thenMayReturnToHand === true ||
                 n.type === "pay" ||
                 // lifeLossDeckExcludeGuard（BSC33-056）は守り方の選択で任意確認を出し、「その後フィールドに置ける」も聞く
                 (n.type === "timedEffect" &&
@@ -342,6 +343,8 @@ const RULES: RuleDef[] = [
                 }
                 return null
             }
+            // 「〜を持つ自分のスピリットの効果で相手のライフが減ったとき」は原因を絞る ownSpiritReducedLife＋byEffectOnly（BS51-024）
+            if (/スピリットの効果で相手のライフが減ったとき/.test(sentence) && entries.some((e) => e.kind === "fieldEvent" && e.event === "ownSpiritReducedLife" && e.byEffectOnly === true)) return null
             if (oppEntries.length === 0) {
                 const first = entries[0]
                 return first ? { entryId: first.id, detail: "「相手のライフが減ったとき」なのに opponentLifeLost のエントリが無い" } : null
@@ -491,7 +494,10 @@ const RULES: RuleDef[] = [
                     if (!cond) continue
                     const acts = collectNodes(e, (n) => n.type === actType && n.target !== "self" && n.nexus !== "only")
                     const supportsUlt = (a: Record<string, unknown>): boolean =>
-                        filterHasUltimate(a.filter) || (Array.isArray(a.eachFilter) && a.eachFilter.some((f) => filterHasUltimate(f)))
+                        filterHasUltimate(a.filter) ||
+                        // ブレイヴを対象にする return は、合体先の種類を hostKinds に書く
+                        (Array.isArray(a.hostKinds) && a.hostKinds.includes("ultimate")) ||
+                        (Array.isArray(a.eachFilter) && a.eachFilter.some((f) => filterHasUltimate(f)))
                     if (acts.length > 0 && acts.every((a) => !supportsUlt(a))) {
                         return { entryId: e.id, detail: `${actType} の filter.kinds に "ultimate" が無い` }
                     }

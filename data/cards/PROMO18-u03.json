@@ -715,7 +715,10 @@
         "phase": "attack",
         "turn": "own",
         "oncePerTurn": true,
-        "anyHandCardUse": true,
+        "handUseNegate": {
+          "zones": "hand",
+          "maxCardCost": null
+        },
         "cost": {
           "grandwalkerDomainCoresToTrash": {
             "name": "創界神ポセイドン",

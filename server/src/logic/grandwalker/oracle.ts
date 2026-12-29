@@ -4,7 +4,7 @@ import { currentLevel, effectSources, instAllCosts, instEffectsSuppressed, instN
 import { grandwalkerCorePlacementBlocked } from "../../../../shared/rules/constraints"
 import { entryActive } from "../../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../../shared/coverage"
-import { matchesGrandwalker } from "../../../../shared/rules/grandwalker"
+import { grandwalkerCoreCapacity, grandwalkerCoreGainAllowance, matchesGrandwalker } from "../../../../shared/rules/grandwalker"
 import type { ActionHandler, ActionRegistry } from "../actions/types"
 import type { CollectedTrigger } from "../blockDeclared"
 import type { CardInstance, CardPick, EffectDef, GameState, Oracle, PlayerId } from "../../type"
@@ -40,16 +40,41 @@ function coreRoom(gw: CardInstance): number {
 // 上限は《神託》以外にも効く（Q22925）。「ボイドからコアを増やした」ことにはならないので（Q609・Q610・Q623）、増加の記録も誘発も起こさない
 export function addGrandwalkerCores(state: GameState, gw: CardInstance, count: number, sourceName: string): number {
     if (grandwalkerCorePlacementBlocked(state)) return 0
-    const added = Math.min(count, coreRoom(gw))
+    const gwOwner: PlayerId = state.players.p1.field.grandwalkers.includes(gw) ? "p1" : "p2"
+    const capAllowance = grandwalkerCoreGainAllowance(state, gwOwner, gw)
+    const added = Math.min(count, coreRoom(gw), capAllowance)
     if (added <= 0) return 0
     gw.cores += added
+    if (capAllowance !== Infinity) {
+        state.grandwalkerCoreGainThisTurn[gw.instanceId] = (state.grandwalkerCoreGainThisTurn[gw.instanceId] ?? 0) + added
+    }
     log(state, `${sourceName}：${getCard(gw.cardId).name}にコア${added}個を置いた。（${gw.cores}個）`)
     return added
 }
 
+// FW1-7（BS48-069）：familyGrant の oracleAsSpirit を持つカードは、その系統を持つスピリットを
+// 対象とする《神託》の判定でだけスピリットとしても扱う（配置時のデッキ3枚・召喚時。Q19561）。
+// 対象の系統がその印の系統に当たらない《神託》（界渡など）や、《神託》以外の判定は変えない
+function oraclePickFor(cardId: string, pick: CardPick): CardPick {
+    const wanted = pick.cardType === undefined ? [] : [pick.cardType].flat()
+    if (!wanted.includes("spirit") || getCard(cardId).type === "spirit") return pick
+    const families = pick.family === undefined ? [] : [pick.family].flat()
+    if (families.length === 0) return pick
+    const marked = getCard(cardId).effects.some(
+        (e) => e.kind === "familyGrant" && e.oracleAsSpirit === true && e.family !== undefined && families.includes(e.family),
+    )
+    if (!marked) return pick
+    for (const e of getCard(cardId).effects) {
+        if (e.kind === "familyGrant" && e.oracleAsSpirit === true) noteCoverage(e, "familyGrant")
+    }
+    const rest = wanted.filter((t) => t !== "spirit")
+    const { cardType: _cardType, ...others } = pick
+    return rest.length === 0 ? others : { ...others, cardType: rest }
+}
+
 // 系統とコストは場で変わるので、カードではなく個体の今の値で見る
 function instanceMatches(state: GameState, pid: PlayerId, inst: CardInstance, pick: CardPick): boolean {
-    const { family, ...rest } = pick
+    const { family, ...rest } = oraclePickFor(inst.cardId, pick)
     if (family !== undefined && ![family].flat().some((f) => spiritHasFamily(state, pid, inst, f))) return false
     return matchesPick(inst.cardId, rest, instAllCosts(inst), undefined, state, pid, inst)
 }
@@ -61,7 +86,7 @@ function onceKey(state: GameState, oracle: Oracle, kind: OracleArrivalKind): str
 }
 
 function canReceive(state: GameState, pid: PlayerId, gw: CardInstance, kind: OracleArrivalKind): boolean {
-    if (!oracleActive(state, pid, gw) || coreRoom(gw) <= 0 || grandwalkerCorePlacementBlocked(state)) return false
+    if (!oracleActive(state, pid, gw) || grandwalkerCoreCapacity(state, pid, gw) <= 0 || grandwalkerCorePlacementBlocked(state)) return false
     const once = onceKey(state, oracleOf(gw), kind)
     return once === null || !isOnceUsed(state, pid, gw, { id: once }, "triggeredUsedTurn")
 }
@@ -87,6 +112,22 @@ export function oracleArrivalItems(state: GameState, pid: PlayerId, arrived: Car
             .map((inst) => inst.instanceId)
         if (fromInstanceIds.length === 0) continue
         out.push(itemOf(state, pid, gw, { type: "oracleArrival", kind, fromInstanceIds }))
+    }
+    return out
+}
+
+// FW1-16（BS48-X10）：マジックを使用したときの《神託》。カード種別が magic のものだけを数える（【アクセル】や再発揮は入らない。Q22976）
+export function oracleMagicUseItems(state: GameState, pid: PlayerId, cardId: string): FieldEventExtraItem[] {
+    if (getCard(cardId).type !== "magic") return []
+    const out: FieldEventExtraItem[] = []
+    for (const gw of state.players[pid].field.grandwalkers) {
+        if (!canReceive(state, pid, gw, "magicUse")) continue
+        const hit = oracleOf(gw).targets.some((pick) => {
+            const types = pick.cardType === undefined ? [] : [pick.cardType].flat()
+            return types.includes("magic") && matchesPick(cardId, pick, undefined, undefined, state, pid)
+        })
+        if (!hit) continue
+        out.push(itemOf(state, pid, gw, { type: "oracleArrival", kind: "magicUse", fromInstanceIds: [] }))
     }
     return out
 }
@@ -205,7 +246,7 @@ const oracleDeployHandler: ActionHandler<"oracleDeploy"> = (ctx, action) => {
     // デッキの破棄ではないので millDeck を通さない（Q614）
     const placed = placeDeckTopToTrash(state, owner, count)
     log(state, `${player.name}は${name}の《神託》で、デッキの上から${placed.map((id) => getCard(id).name).join("、")}をトラッシュに置いた。`)
-    const hits = placed.filter((id) => oracleOf(self).targets.some((pick) => matchesPick(id, pick, undefined, undefined, state, owner))).length
+    const hits = placed.filter((id) => oracleOf(self).targets.some((pick) => matchesPick(id, oraclePickFor(id, pick), undefined, undefined, state, owner))).length
     const added = addGrandwalkerCores(state, self, hits, `${name}《神託》`)
     if (added > 0) {
         emitEvent(state, { type: "coreFlow", pid: owner, reason: "oracle", fromInstanceIds: "trash", toInstanceId: self.instanceId, count: added })

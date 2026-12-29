@@ -11,11 +11,15 @@ import { unknownCondition } from "../../../shared/unknownCondition"
 import {
     instKind,
     battlers,
+    combatants,
+    countedSpirits,
+    findCombatantAny,
     braveBothSlotsMet,
     bravesOf,
     cardNameContains,
     effectiveBp,
-    fieldCandidates,
+    isAttacking,
+    countedCandidates,
     instColors,
     instHasColor,
     instMatchesCostFilter,
@@ -69,7 +73,7 @@ export function triggeredConditionMet(
 ): boolean {
     if (cond === "selfWasAttacker") {
         // 26系【地鳴】の『アタック中』窓: selfがこのバトルのアタッカーのときだけ発火
-        return state.battle?.attackerInstanceId === selfInstance.instanceId
+        return isAttacking(state, selfInstance.instanceId)
     }
     // blockedByDirectedTarget（onBlocked／onBattleEnd。BS30-X01-2 後半・BS35-009-1）と selfHasSoulCore は、
     // ほかの軸と組み合わせても単独で書いても効くよう、条件の分岐の連なりより前に独立して判定する。
@@ -85,15 +89,19 @@ export function triggeredConditionMet(
         return colors.size >= cond.opponentNexusColorsAtLeast
     } else if ("ownSpiritMatches" in cond) {
         const filter = cond.ownSpiritMatches
-        return fieldCandidates(state.players[owner], filter).some((s) => matchesTarget(state, owner, s, filter, src.instanceId))
+        const pool = countedCandidates(state.players[owner], filter)
+        return pool.some((s) => matchesTarget(state, owner, s, filter, src.instanceId))
     } else if ("anySideSpiritMatches" in cond) {
         const filter = cond.anySideSpiritMatches
-        return (["p1", "p2"] as PlayerId[]).some((p) => fieldCandidates(state.players[p], filter).some((s) => matchesTarget(state, owner, s, filter, src.instanceId)))
+        return (["p1", "p2"] as PlayerId[]).some((p) => {
+            const pool = countedCandidates(state.players[p], filter)
+            return pool.some((s) => matchesTarget(state, owner, s, filter, src.instanceId))
+        })
     } else if ("ownFieldHasColorNexus" in cond) {
         // 天使キュリオ：発生源の持ち主のフィールドに指定色のネクサスがあるときのみ発火
         return referencedNexuses(state.players[owner]).some((n) => instHasColor(n, cond.ownFieldHasColorNexus))
     } else if ("grandwalkers" in cond) {
-        return matchingGrandwalkers(state, owner, cond.grandwalkers).length > 0
+        return matchingGrandwalkers(state, owner, cond.grandwalkers, selfInstance).length > 0
     } else if ("selfNotOwnOracleTarget" in cond) {
         return !isOwnOracleTarget(state, owner, selfInstance)
     } else if ("targetSameLevelAsSelf" in cond) {
@@ -171,21 +179,22 @@ export function triggeredConditionMet(
         // BS11-008 爆竜ドラゴニックベアード：お互いのフィールドにBP10000以上のスピリットがいるとき
         const min = cond.bothFieldsHaveMinBpSpirit
         const has = (p: PlayerId) =>
-        state.players[p].field.spirits.some((sp) => effectiveBp(state, p, sp) >= min)
+        countedSpirits(state.players[p]).some((sp) => effectiveBp(state, p, sp) >= min)
         return has("p1") && has("p2")
     } else if ("battleOpponentMatches" in cond) {
         const battle = state.battle
         if (!battle) return false
+        if (battle.coAttackerInstanceId === src.instanceId) return false
         const otherId =
-        battle.attackerInstanceId === src.instanceId
-        ? battle.blockerInstanceId
-        : battle.attackerInstanceId
+            battle.attackerInstanceId === src.instanceId
+                ? battle.blockerInstanceId
+                : battle.attackerInstanceId
         if (!otherId) return false
-        const other = findSpiritAny(state, otherId)
+        const other = findCombatantAny(state, otherId)
         if (!other) return false
         if (!matchesTarget(state, other.pid, other.inst, cond.battleOpponentMatches, src.instanceId)) return false
         if (cond.battleOpponentMatches.highestBp) {
-            const pool = state.players[other.pid].field.spirits
+            const pool = countedSpirits(state.players[other.pid])
             if (pool.length === 0) return false
             const maxBp = Math.max(...pool.map((s) => effectiveBp(state, other.pid, s)))
             if (effectiveBp(state, other.pid, other.inst) < maxBp) return false
@@ -230,7 +239,7 @@ export function triggeredConditionMet(
     } else if ("ownNameIncludesCountAtLeast" in cond) {
         // BS07マカロニペンタン：持ち主のフィールドに[皇帝アンプルール]/[女帝ペンプレス]がいるときのみ発火
         const { names, count} = cond.ownNameIncludesCountAtLeast
-        const total = state.players[owner].field.spirits.filter((s) =>
+        const total = countedSpirits(state.players[owner]).filter((s) =>
             names.some((n) => cardNameContains(s, n)),
         ).length
         return total >= count
@@ -303,8 +312,10 @@ export function triggeredConditionMet(
         // 直近の《継召》で除外したカード（keishoExcludedCardIds）で判定する
         return keishoExcludedTeamAtLeast(state, cond.ownKeishoExcludedTeamAtLeast)
     } else if ("summonedBy" in cond) {
-        // 26系「で召喚していたなら」：発生源自身（src）の召喚経路が一致するときのみ発火
-        return src.summonedBy === cond.summonedBy
+        // 26系「で召喚していたなら」：発生源自身（src）の召喚経路が一致するときのみ発火。
+        // thisTurn:true は召喚されたターン限定（F3435-25・BSC35-XXA01・Q12448）
+        if (src.summonedBy !== cond.summonedBy) return false
+        return cond.thisTurn !== true || src.summonedTurn === state.turn
     } else if ("braveBothSlots" in cond) {
         return braveBothSlotsMet(state, owner, src, cond.braveBothSlots)
     } else if ("combinedWithSymbollessBrave" in cond) {

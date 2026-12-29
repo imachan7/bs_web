@@ -43,6 +43,8 @@ export interface BoardPlayer {
     hand: string[] | null
     handCount?: number // 手札の枚数（内容は隠匿されても枚数は公開情報。GameView.PlayerViewは常に持つ。サーバーのPlayerStateは持たないため未指定=hand.lengthから求める（handSizeOfを使うこと。BS08ブラックウガルルムLv2）
     tegamoto: string[]
+    tegamotoFaceDown: string[] | null // 裏向きの手元。相手は GameView で null（hand と同じ扱い）
+    tegamotoFaceDownCount?: number // 裏向きの手元の枚数（公開情報。tegamotoFaceDownCountOf を使う）
     // combinedBraves は合体中のブレイヴの実体置き場（docs/design/BRAVE.md §2.3）。
     // **spirits/nexuses と違いフィールド走査の対象ではない**。効果発生源としてだけ読む（effectSources）
     field: { spirits: CardInstance[]; ultimates: CardInstance[]; nexuses: CardInstance[]; grandwalkers: CardInstance[]; combinedBraves: CardInstance[]; magics: CardInstance[] }
@@ -56,6 +58,7 @@ export interface BoardPlayer {
     onceByNameUsed?: Record<string, number>
     onceByNameUsedCount?: Record<string, { turn: number; count: number }>
     usedOncePerGameKeywords?: Keyword[] // 公開情報（ゲーム中に1回しか使えないキーワード能力の消費記録）
+    usedOncePerGameNames?: string[] // 公開情報（ゲーム中に1回しか使えない同名能力の消費記録）
     payAssistUsedThisTurn?: string[] // payAssistByExhaust の oncePerTurn の消費記録（発生源の instanceId）
     lifeGuardTurnTotalUsed?: Record<string, number> // lifeGuard per:"turnTotal" の消費記録（効果の id）
     tempHandKeywordGrants?: { cardId: string; keyword: Keyword }[]
@@ -71,6 +74,7 @@ export interface Board {
     turn: number
     turnPlayer: PlayerId
     phase: Phase
+    attackStepSeq?: number // アタックステップ開始ごとにインクリメントする通し番号（oncePerAttackStep が参照）
     battle: BattleState | null
     isFlashTiming: boolean
     priorityPlayer: PlayerId
@@ -98,6 +102,7 @@ export interface Board {
     magicEffectsUsedByName?: Partial<Record<PlayerId, string[]>> // このターンに使ったマジック効果の "カード名|timing"（使用済みは公開情報）
     coreGainCountThisTurn?: Record<PlayerId, number> // coreGainCap の累計（置いたコア数は公開の出来事から数えられる）
     coreGainCountByEffect?: Record<string, number> // coreGainCap(perEffect) の効果ごと累計（同上）
+    grandwalkerCoreGainThisTurn?: Record<string, number> // grandwalkerCoreGainCap の創界神ネクサスごと累計（同上）
     spiritVanishedThisTurn?: Partial<Record<PlayerId, true>> // symbolWhenSummoning.opponentSpiritVanishedThisTurn をクライアントの軽減計算も読む
     handUseDenials?: Record<string, string> // 手札・手元の使い方ごとの、コア支払い以外の使用不可理由（viewFor が本人にだけ載せる）
     effectHandBans?: { ownerPid: PlayerId; targetPid: PlayerId; rootEffectId: string; sourceType: CardType }[] // 解決中の効果が終わるまで相手の手札使用を禁じる記録（CB05-056-e2 Q23760）
@@ -109,6 +114,7 @@ export interface Board {
 // 起動能力の宣言時点（ボタン表示・validateActivateAbility）では未設定＝undefined で両者が一致する
 export interface EffectSourceContext {
     effectId?: string
+    effectDefId?: string
     pid: PlayerId
     type?: CardType
     extraSourceTypes?: CardType[]
@@ -123,6 +129,11 @@ export interface EffectSourceContext {
 // デッキの枚数。クライアント（PlayerView）は deckCount、サーバー（PlayerState）は deck 配列から求める
 export function deckCountOf(player: BoardPlayer): number {
     return player.deckCount ?? (player as { deck?: string[] }).deck?.length ?? 0
+}
+
+// 裏向きの手元の枚数。クライアント（PlayerView）は tegamotoFaceDownCount、サーバー（PlayerState）は配列長から求める
+export function tegamotoFaceDownCountOf(player: BoardPlayer): number {
+    return player.tegamotoFaceDownCount ?? player.tegamotoFaceDown?.length ?? 0
 }
 
 // コンパイル時の保証: GameState / GameView がどちらも Board を満たしていること。

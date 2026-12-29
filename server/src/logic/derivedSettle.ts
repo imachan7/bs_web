@@ -6,6 +6,7 @@ import type { ActionHandler } from "./actions/types"
 import type { EffectAction, GameState, PlayerId, ResumeFrame } from "../type"
 import type { CollectedTrigger } from "./blockDeclared"
 import { zeroCounterFrameSkipped } from "./zeroCounter"
+import { levelMet } from "./levelRecheck"
 import { pushResumeFrames, resolveInOrder, setWaitingEvent } from "./GameState"
 import { runActionFrame } from "./choice"
 import type { DestroyEntry } from "./removal"
@@ -27,6 +28,7 @@ export function hasPendingFramesOfEffect(state: GameState, effectId: string): bo
     return state.resumeStack.some(
         (f) =>
             (f.kind === "action" && f.effectId === effectId) ||
+            (f.kind === "burstFinish" && !f.trashReturnOnly && f.settleEffectId === effectId) ||
             (f.kind === "destroyBatch" && f.context?.effectId === effectId) ||
             (f.kind === "kagemushaStep" && f.effectId === effectId) ||
             (f.kind === "coreRemoveRedirectStep" && f.resume.effectId === effectId),
@@ -41,6 +43,7 @@ export function hasPendingEffectFrames(state: GameState): boolean {
     return state.resumeStack.some(
         (f) =>
             (f.kind === "action" && f.effectId !== undefined) ||
+            (f.kind === "burstFinish" && !f.trashReturnOnly && f.settleEffectId !== undefined) ||
             (f.kind === "destroyBatch" && f.context?.effectId !== undefined) ||
             (f.kind === "kagemushaStep" && f.effectId !== undefined) ||
             (f.kind === "coreRemoveRedirectStep" && f.resume.effectId !== undefined),
@@ -91,7 +94,7 @@ const HELD_EVENTS = new Set<string>([
     "ownLifeLost", "ownLifeDamaged", "opponentLifeLost", "onLifeReduced", "ownChimeiMilled", "ownSpiritReducedLife",
     "opponentDeckMilled", "ownDeckMilled", "ownDeckMillPrevented", "ownUltimateDeckMilledMagic",
     "ownSpiritSummoned", "anySpiritSummoned", "anyBraveSummoned", "anySpiritCombined",
-    "ownBurstSet", "ownBurstDiscardedByOpponent", "ownTensho", "soulCorePlaced", "onTenshoTarget", "ownUTriggerHit", "ownUTriggerGuarded", "ownUTriggered", "opponentUTriggerPlaced", "ownNexusDeployed", "onDeploy", "ownOraclePlaced", "anyGrandwalkerSkill", "anyChangeResolved", "ownKeywordActivated", "ownKeywordResolved", "ownHyohekiUsed", "ownBunshinPlaced",
+    "ownBurstSet", "ownBurstDiscardedByOpponent", "ownTensho", "soulCorePlaced", "onTenshoTarget", "ownUTriggerHit", "ownUTriggerGuarded", "ownUTriggered", "opponentUTriggerPlaced", "ownNexusDeployed", "onDeploy", "ownOraclePlaced", "anyGrandwalkerSkill", "anyChangeResolved", "ownTenshin", "ownKeywordActivated", "ownKeywordResolved", "ownHyohekiUsed", "ownBunshinPlaced",
 ])
 
 // 効果の中なら、いま解決している効果の id（効果の外・勝敗決定後は undefined ＝その場で解決する）
@@ -117,7 +120,7 @@ export function holdBeforeDerived(state: GameState, effectId: string, items: Col
 function holdInLane(state: GameState, effectId: string, items: CollectedTrigger[], lane: "beforeDerived" | "derived"): void {
     const frames = items.map((i) => {
         if (i.frame.kind !== "action") throw new Error(`派生の項目が action フレームでない: ${i.frame.kind}`)
-        return { lane, key: i.key, label: i.label, frame: i.frame, ...(i.mergeKey !== undefined ? { mergeKey: i.mergeKey } : {}), ...(i.subjectIds !== undefined ? { subjectIds: i.subjectIds } : {}) }
+        return { lane, key: i.key, label: i.label, frame: i.frame, ...(i.mergeKey !== undefined ? { mergeKey: i.mergeKey } : {}), ...(i.subjectIds !== undefined ? { subjectIds: i.subjectIds } : {}), ...(i.lateLevel === true ? { lateLevel: true as const } : {}) }
     })
     if (frames.length === 0) return
     const list = (state.derivedItems ??= [])
@@ -170,7 +173,9 @@ function takeLane(state: GameState, effectId: string, lane: "beforeDerived" | "d
     const i = list?.findIndex((d) => d.effectId === effectId) ?? -1
     if (!list || i < 0) return { items: [] }
     const slot = list[i]!
-    const taken = slot.items.filter((x) => x.lane === lane)
+    // 集めた時点で Lv だけが足りなかった項目は、取り出す時点でも足りなければログを出さずに落とす
+    // （働かない効果を解決順の画面に並べない・出来事のたびに「発揮しなかった」ログを出さない。#2415 レビュー）
+    const taken = slot.items.filter((x) => x.lane === lane && !(x.lateLevel === true && x.frame.levelRecheck !== undefined && !levelMet(state, x.frame.levelRecheck)))
     slot.items = slot.items.filter((x) => x.lane !== lane)
     if (slot.items.length === 0) list.splice(i, 1)
     if (list.length === 0) delete state.derivedItems

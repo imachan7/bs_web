@@ -1,0 +1,424 @@
+[
+  {
+    "cardId": "BS49-082",
+    "name": "破城斧槍ランパートブレイカー",
+    "type": "brave",
+    "colors": [
+      "green"
+    ],
+    "cost": 5,
+    "reduction": [
+      "green",
+      "green",
+      "green",
+      "god"
+    ],
+    "family": [
+      "神話",
+      "神装",
+      "天渡"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "合体条件：コスト4以上\n【スピリット合体中】『このスピリットのアタック時』\nこのスピリットの「疲労効果」/「重疲労効果」は、【重装甲】/【超装甲】以外では防げない。\n合体条件：「創界神アレス」\n【ネクサス合体中】【神域】『自分のアタックステップ』\n〔このネクサスにコア4個以上〕お互い、効果名に「界放」を含む効果以外で、スピリット/アルティメット/創界神ネクサスのコアを移動できない。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 6000
+      }
+    ],
+    "braveConditionText": "コスト4以上",
+    "nexusBraveConditionText": "「創界神アレス」",
+    "braveKind": "saga",
+    "braveCondition": {
+      "minCost": 4
+    },
+    "nexusBraveCondition": {
+      "side": "own",
+      "name": "創界神アレス"
+    },
+    "effects": [
+      {
+        "id": "BS49-082-e1",
+        "kind": "pierceGrant",
+        "levels": null,
+        "whileCombined": true,
+        "hostKinds": [
+          "spirit"
+        ],
+        "whileSelfAttacking": true,
+        "includeSelfHost": true,
+        "categories": [
+          "exhaust",
+          "heavyExhaust"
+        ],
+        "pierce": {
+          "stoppedOnlyBy": [
+            "heavyArmor",
+            "superArmor"
+          ]
+        }
+      },
+      {
+        "id": "BS49-082-e2",
+        "kind": "globalConstraint",
+        "levels": null,
+        "whileCombined": true,
+        "hostKinds": [
+          "grandwalker"
+        ],
+        "ability": "domain",
+        "phase": "attack",
+        "turn": "own",
+        "condition": {
+          "grandwalkers": {
+            "side": "own",
+            "self": true,
+            "minCores": 4
+          }
+        },
+        "constraint": {
+          "type": "coresProtected",
+          "side": "both",
+          "includeGrandwalkers": true,
+          "armorChecked": true,
+          "exceptKeywordNameContains": "界放"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS49-083",
+    "name": "神龍甲笛バガヴァット・ギーター",
+    "type": "brave",
+    "colors": [
+      "white"
+    ],
+    "cost": 4,
+    "reduction": [
+      "white",
+      "white",
+      "god"
+    ],
+    "family": [
+      "神話",
+      "神装",
+      "天渡"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "合体条件：コスト5以上\n【スピリット合体中】『このスピリットのアタック/ブロック時』\nターンに1回、相手のスピリット/アルティメット1体を手札に戻す。\nまたは、ボイドからコア1個をこのスピリットに置く。\n合体条件：インディーダ＆創界神ネクサス\n【ネクサス合体中】【神域】\nこのネクサスと系統：「甲竜」を持つ自分のスピリットが発揮する「相手のスピリット/アルティメットを手札に戻す」効果は、「フィールドに残る」効果以外では防げない。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 5000
+      }
+    ],
+    "braveConditionText": "コスト5以上",
+    "nexusBraveConditionText": "インディーダ＆創界神ネクサス",
+    "braveKind": "saga",
+    "braveCondition": {
+      "minCost": 5
+    },
+    "nexusBraveCondition": {
+      "side": "own",
+      "family": "インディーダ"
+    },
+    "effects": [
+      {
+        "id": "BS49-083-e1a",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "whileCombined": true,
+        "hostKinds": [
+          "spirit"
+        ],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "oncePerTurn": "BS49-083-e1",
+          "then": {
+            "type": "chooseActionMode",
+            "modes": [
+              {
+                "label": "相手のスピリット/アルティメット1体を手札に戻す",
+                "actions": [
+                  {
+                    "type": "return",
+                    "to": "hand",
+                    "count": 1,
+                    "filter": {
+                      "kinds": [
+                        "spirit",
+                        "ultimate"
+                      ]
+                    }
+                  }
+                ]
+              },
+              {
+                "label": "ボイドからコア1個をこのスピリットに置く",
+                "actions": [
+                  {
+                    "type": "placeCores",
+                    "from": "void",
+                    "to": "spirit",
+                    "target": "self",
+                    "count": 1
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS49-083-e1b",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "eventTarget": "ignore",
+        "levels": null,
+        "whileCombined": true,
+        "hostKinds": [
+          "spirit"
+        ],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "oncePerTurn": "BS49-083-e1",
+          "then": {
+            "type": "chooseActionMode",
+            "modes": [
+              {
+                "label": "相手のスピリット/アルティメット1体を手札に戻す",
+                "actions": [
+                  {
+                    "type": "return",
+                    "to": "hand",
+                    "count": 1,
+                    "filter": {
+                      "kinds": [
+                        "spirit",
+                        "ultimate"
+                      ]
+                    }
+                  }
+                ]
+              },
+              {
+                "label": "ボイドからコア1個をこのスピリットに置く",
+                "actions": [
+                  {
+                    "type": "placeCores",
+                    "from": "void",
+                    "to": "spirit",
+                    "target": "self",
+                    "count": 1
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS49-083-e2",
+        "kind": "pierceGrant",
+        "levels": null,
+        "whileCombined": true,
+        "hostKinds": [
+          "grandwalker"
+        ],
+        "ability": "domain",
+        "includeSelfHost": true,
+        "sourceFilter": {
+          "kinds": [
+            "spirit"
+          ],
+          "family": "甲竜"
+        },
+        "categories": [
+          "bounceToHand"
+        ],
+        "pierce": {
+          "stoppedOnlyBy": []
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS49-085",
+    "name": "荒波霊刃アラナミ",
+    "type": "brave",
+    "colors": [
+      "blue"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "神話",
+      "霊装",
+      "天渡"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "合体条件：コスト5以上\n【スピリット合体中】『このスピリットのアタック/ブロック時』\n系統：「地竜」/「海首」を持つスピリットとの合体中、ターンに1回、自分の創界神ネクサス1つを疲労させることで、このスピリットは回復する。\n合体条件：創界神ネクサス\n【ネクサス合体中】【神域】『相手のアタックステップ』\n相手のスピリット/アルティメットがアタックするとき、相手は、相手のリザーブのコア1個を相手のトラッシュに置かなければアタックできない。\nこの効果は重複しない。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 3000
+      }
+    ],
+    "braveConditionText": "コスト5以上",
+    "nexusBraveConditionText": "創界神ネクサス",
+    "braveKind": "saga",
+    "braveCondition": {
+      "minCost": 5
+    },
+    "nexusBraveCondition": {
+      "side": "own"
+    },
+    "effects": [
+      {
+        "id": "BS49-085-e1a",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "whileCombined": true,
+        "hostKinds": [
+          "spirit"
+        ],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "cond": {
+            "self": {
+              "family": [
+                "地竜",
+                "海首"
+              ]
+            }
+          },
+          "oncePerTurn": "BS49-085-e1",
+          "then": {
+            "type": "pay",
+            "cost": {
+              "type": "exhaust",
+              "side": "own",
+              "nexusOnly": true,
+              "grandwalkerOnly": true,
+              "count": 1
+            },
+            "then": {
+              "type": "refresh",
+              "target": "self"
+            }
+          }
+        }
+      },
+      {
+        "id": "BS49-085-e1b",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "eventTarget": "ignore",
+        "levels": null,
+        "whileCombined": true,
+        "hostKinds": [
+          "spirit"
+        ],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "cond": {
+            "self": {
+              "family": [
+                "地竜",
+                "海首"
+              ]
+            }
+          },
+          "oncePerTurn": "BS49-085-e1",
+          "then": {
+            "type": "pay",
+            "cost": {
+              "type": "exhaust",
+              "side": "own",
+              "nexusOnly": true,
+              "grandwalkerOnly": true,
+              "count": 1
+            },
+            "then": {
+              "type": "refresh",
+              "target": "self"
+            }
+          }
+        }
+      },
+      {
+        "id": "BS49-085-e2",
+        "kind": "globalConstraint",
+        "levels": null,
+        "whileCombined": true,
+        "hostKinds": [
+          "grandwalker"
+        ],
+        "ability": "domain",
+        "phase": "attack",
+        "turn": "opponent",
+        "constraint": {
+          "type": "attackRequiresCoreToll",
+          "side": "opponent",
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          },
+          "noStack": true
+        }
+      }
+    ]
+  }
+]

@@ -3,12 +3,14 @@ import type { EffectAction, GameAction, GameView, PendingChoice, PlayerId } from
 import { getCard } from "../logic/GameState"
 import { canBlock } from "../../../shared/block"
 import {
+    battleSides,
     battlers,
     currentLevel,
     effectiveBp,
     instHasTriggerEffect,
     instanceSymbolCount,
     instMinLevelCores,
+    nonGrandwalkerCombinedBraves,
     spiritHasKeywordOrLabel,
 } from "../../../shared/rules"
 import { isTrashWaiting } from "../../../shared/rules/waiting"
@@ -152,10 +154,11 @@ function scoreTargetChoice(view: GameView, me: PlayerId, choice: PendingChoice, 
                 let score = 65 + strength + syms * 4 + combinedBonus + fxBonus
                 if (view.turnPlayer === me) {
                     if (syms > 0 && canWinCombatAgainstBlockers(view, me, found.inst)) score += 16
-                } else if (view.battle && view.battle.blockerInstanceId === null) {
-                    const atk = battlers(view.players[opp]).find((s) => s.instanceId === view.battle!.attackerInstanceId)
-                    if (atk && canBlock(view, me, found.inst, opp, atk) === null) {
-                        score += combatBp(view, me, found.inst, "blocker") > effectiveBp(view, opp, atk) ? 24 : 10
+                } else if (view.battle && view.battle.blockerInstanceId === null && battleSides(view).defenderPid === me) {
+                    const { attackerPid } = battleSides(view)
+                    const atk = battlers(view.players[attackerPid]).find((s) => s.instanceId === view.battle!.attackerInstanceId)
+                    if (atk && canBlock(view, me, found.inst, attackerPid, atk) === null) {
+                        score += combatBp(view, me, found.inst, "blocker") > effectiveBp(view, attackerPid, atk) ? 24 : 10
                     }
                 }
                 return score
@@ -334,7 +337,7 @@ function scoreOptionChoice(view: GameView, me: PlayerId, choice: PendingChoice, 
     // chooseActionMode 以外のテキスト選択肢でも、相手ブレイヴ/ネクサス不在の破壊モードは下げる
     if (!choice.prompt.includes("配置") && !choice.prompt.includes("召喚")) {
         if (option.includes("ブレイヴ") && option.includes("破壊")) {
-            const hasOppBrave = theirs.field.combinedBraves.length > 0 || battlers(theirs).some((b) => getCard(b.cardId).type === "brave")
+            const hasOppBrave = nonGrandwalkerCombinedBraves(theirs).length > 0 || battlers(theirs).some((b) => getCard(b.cardId).type === "brave")
             if (!hasOppBrave) return 15
         }
         if (option.includes("ネクサス") && option.includes("破壊") && theirs.field.nexuses.length === 0) {

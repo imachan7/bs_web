@@ -40,7 +40,7 @@ export function returnFromTegamotoOrField(ctx: ActionCtx, action: TegamotoOrFiel
             [instId],
             pool.map((sp) => sp.instanceId),
             (id) => findSpiritAny(state, id) ?? undefined,
-            attemptOf(ctx, "bounce", "targeted"),
+            attemptOf(ctx, "bounce", "targeted", action.pierce !== undefined ? { pierce: action.pierce } : undefined),
             (inst, r) => log(state, `${getCard(inst.cardId).name}は${sourceName}の効果を受けなかった（${r.label}）。`),
             (pid) => pid === owner,
         )
@@ -49,7 +49,7 @@ export function returnFromTegamotoOrField(ctx: ActionCtx, action: TegamotoOrFiel
         for (const id of passedOne) {
             const f = findSpiritAny(state, id)
             if (!f) continue
-            if (markBounce(state, f.pid, f.inst, "deckBottom", sourceName)) movedOne.push(f.inst.cardId)
+            if (markBounce(state, f.pid, f.inst, "deckBottom", sourceName, action.pierce !== undefined ? { pierce: action.pierce } : undefined)) movedOne.push(f.inst.cardId)
         }
         flushBounces(state, passedOne)
         recordMoved(state, movedOne)

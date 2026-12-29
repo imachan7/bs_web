@@ -4,7 +4,8 @@ import { noteCoverage } from "../coverage"
 import type { CardData, PlayerId } from "../../server/src/type"
 import type { Board } from "../board"
 import { card } from "../cardDb"
-import { currentLevel, effectSources } from "./level"
+import { currentLevel, effectSources, isBurstSetDiscardImmune, isBurstSetImmune } from "./level"
+import { ownBurstDiscardBlocked } from "./constraints"
 import { entryActive } from "./effectStop"
 import { isOpponentSpiritSuppressedDuringSummon, type SummonSuppressionContext } from "./summonSuppression"
 
@@ -27,4 +28,56 @@ export function summonVoidToll(board: Board, cardData: CardData, summonerPid: Pl
         }
     }
     return total
+}
+
+// F51-15（BS51-034）：相手がトラッシュからスピリットカードを召喚するとき、相手のバースト1つを破棄しなければ召喚できない。
+// 掛かっている発生源の持ち主（召喚する側の相手）を返す。無ければ null
+export function summonBurstDiscardTollOwner(
+    board: Board,
+    cardData: CardData,
+    summonerPid: PlayerId,
+    from: string,
+    suppCtx: SummonSuppressionContext | undefined,
+): PlayerId | null {
+    const oppPid: PlayerId = summonerPid === "p1" ? "p2" : "p1"
+    for (const source of effectSources(board, oppPid)) {
+        if (isOpponentSpiritSuppressedDuringSummon(board, summonerPid, cardData, oppPid, source, suppCtx)) continue
+        const level = currentLevel(source).level
+        for (const effect of card(source.cardId).effects) {
+            if (effect.kind !== "globalConstraint" || effect.constraint.type !== "summonBurstDiscardToll") continue
+            if (effect.constraint.from !== from || effect.constraint.cardType !== cardData.type) continue
+            if (!entryActive(board, oppPid, source, effect, level)) continue
+            if (effect.phase !== undefined && board.phase !== effect.phase) continue
+            if (effect.turn !== undefined && effect.turn !== "both" && (effect.turn === "own") !== (board.turnPlayer === oppPid)) continue
+            noteCoverage(effect, "globalConstraint")
+            return oppPid
+        }
+    }
+    return null
+}
+
+// F51-15（BS51-034・Q8069）：バースト破棄の通行料が掛かっていて破棄できないなら理由を返す。
+// 効果を受けないバースト（BS43-071 等）や破棄されないバーストは破棄できないため召喚できない
+export function summonBurstDiscardTollDenial(
+    board: Board,
+    cardData: CardData,
+    summonerPid: PlayerId,
+    from: string,
+    suppCtx: SummonSuppressionContext | undefined,
+): string | null {
+    const ownerPid = summonBurstDiscardTollOwner(board, cardData, summonerPid, from, suppCtx)
+    if (ownerPid === null) return null
+    const player = board.players[summonerPid] as { burstSet: boolean; burst?: string | null }
+    if (!player.burstSet) return "バーストをセットしていないため、トラッシュから召喚できません"
+    if (ownBurstDiscardBlocked(board, summonerPid)) {
+        return "セットしているバーストを破棄できないため、トラッシュから召喚できません"
+    }
+    if (
+        player.burst !== undefined &&
+        player.burst !== null &&
+        (isBurstSetImmune(board, summonerPid, player.burst, ownerPid) || isBurstSetDiscardImmune(board, summonerPid, player.burst))
+    ) {
+        return "セットしているバーストを破棄できないため、トラッシュから召喚できません"
+    }
+    return null
 }

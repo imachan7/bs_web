@@ -58,7 +58,7 @@
 | `server/src/ai/corePlan.ts` | 8 |
 | `server/src/ai/damageCalc.ts` | 6 |
 | `server/src/ai/evaluate.ts` | 1 |
-| `server/src/ai/legalMoves.ts` | 6 |
+| `server/src/ai/legalMoves.ts` | 7 |
 | `server/src/ai/moveTags.ts` | 1 |
 | `server/src/ai/smartFilter.ts` | 12 |
 | `server/src/ai/strategy.ts` | 1 |
@@ -73,11 +73,11 @@
 | `server/src/logic/actions/control.ts` | 3 |
 | `server/src/logic/actions/cores.ts` | 6 |
 | `server/src/logic/actions/declare.ts` | 2 |
-| `server/src/logic/actions/destroy.ts` | 17 |
+| `server/src/logic/actions/destroy.ts` | 16 |
 | `server/src/logic/actions/exhaustRefresh.ts` | 2 |
 | `server/src/logic/actions/filter.ts` | 1 |
 | `server/src/logic/actions/grant.ts` | 7 |
-| `server/src/logic/actions/moveCards.ts` | 1 |
+| `server/src/logic/actions/moveCardsCandidates.ts` | 1 |
 | `server/src/logic/actions/pay.ts` | 5 |
 | `server/src/logic/actions/placeCores.ts` | 10 |
 | `server/src/logic/actions/placeCoresGather.ts` | 1 |
@@ -99,6 +99,7 @@
 | `server/src/logic/magic/negate.ts` | 1 |
 | `server/src/logic/magic/redirect.ts` | 1 |
 | `server/src/logic/magic/targetRequirement.ts` | 2 |
+| `server/src/logic/maintainCoreFrom.ts` | 3 |
 | `server/src/logic/nexusVanish.ts` | 1 |
 | `server/src/logic/revive.ts` | 6 |
 | `server/src/logic/revivePickMany.ts` | 2 |
@@ -116,10 +117,11 @@
 | `shared/rules/filterNormalize.ts` | 1 |
 | `shared/rules/grandwalker.ts` | 2 |
 | `shared/rules/handSwap.ts` | 2 |
-| `shared/rules/handUsage.ts` | 3 |
+| `shared/rules/handUsage.ts` | 4 |
 | `shared/rules/kourin.ts` | 1 |
 | `shared/rules/level.ts` | 3 |
-| `shared/rules/payResolve.ts` | 14 |
+| `shared/rules/payMoveSoulCore.ts` | 1 |
+| `shared/rules/payResolve.ts` | 13 |
 | `shared/rules/resistance.ts` | 1 |
 | `shared/rules/summonGate.ts` | 1 |
 | `shared/rules/targetCandidates.ts` | 4 |
@@ -234,6 +236,7 @@
 
 | 関数 | 式（置き換える前） | 分け | どうしたか |
 | :-- | :-- | :-- | :-- |
+| `defaultFieldCores` | `return [...battlers(player), ...player.field.nexuses]` | コア | 足さない |
 | `defaultFieldCores` | `return [...battlers(player), ...player.field.nexuses]` | コア | 足さない |
 | `defaultFieldCores` | `return [...battlers(player), ...player.field.nexuses]` | コア | 足さない |
 | `buildSummonOption` | `? [...battlers(player), ...player.field.nexuses]` | コア | 足さない |
@@ -901,7 +904,7 @@
 | :-- | :-- | :-- | :-- |
 | `nexusDeployLifeTollResumeHandler` | `const inst = state.players[owner].field.nexuses.find((n) => n.instanceId === action.instanceId)` | 発生源・個体を探す | `nexusInstances` |
 
-### server/src/logic/actions/moveCards.ts
+### server/src/logic/actions/moveCardsCandidates.ts
 
 | 関数 | 式（置き換える前） | 分け | どうしたか |
 | :-- | :-- | :-- | :-- |
@@ -1127,6 +1130,7 @@
 | :-- | :-- | :-- | :-- |
 | `burstFutile` | `OfAction([action]).tags.every((t) => t === "removal") && battlers(oppPlayer).length + opp.nexuses.length === 0` | 対象にする | 足さない |
 | `summonCardPayableWithoutVanish` | `.players.p1.field.spirits, ...state.players.p1.field.ultimates, ...state.players.p1.field.nexuses, ...state.players.p2.field.spirits, ...state.players.p2.field.ultim` | 発生源・個体を探す | `nexusInstances` |
+| `handMoves` | `for (const inst of [...battlers(state.players[side]), ...field.nexuses]) {` | 対象にする | 足さない |
 | `handMoves` | `for (const inst of [...battlers(state.players[side]), ...field.nexuses]) {` | 対象にする | 足さない |
 | `handMoves` | `for (const inst of [...battlers(state.players[side]), ...field.nexuses]) {` | 対象にする | 足さない |
 | `abilityMoves` | `for (const inst of [...battlers(state.players[pid]), ...field.nexuses]) {` | 発生源・個体を探す | `nexusInstances` |

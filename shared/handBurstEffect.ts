@@ -4,7 +4,7 @@ import type { PlayerId } from "../server/src/type"
 import type { Board } from "./board"
 import { card } from "./cardDb"
 import { noteCoverage } from "./coverage"
-import { effectActiveAtLevel, currentLevel, effectSources, handCardBanned, isFlashLockedFor, isMagicCard, spiritHasKeyword, battlers } from "./rules"
+import { effectActiveAtLevel, currentLevel, effectSources, handCardBanned, isAttacking, isFlashLockedFor, isMagicCard, spiritHasKeyword, combatants } from "./rules"
 
 // 使えない理由（使えるなら null）。コストを払えるかは含まない。
 // マジックの「使用」ではないので、マジックの使用禁止（battleLock "magic" や色指定の使用禁止）は掛からない
@@ -17,14 +17,13 @@ export function handBurstEffectDenial(board: Board, pid: PlayerId, cardId: strin
     if (!board.battle || !board.isFlashTiming) return "フラッシュタイミングではありません"
     if (board.priorityPlayer !== pid) return "現在フラッシュの優先権がありません"
     if (isFlashLockedFor(board, pid)) return "効果により、フラッシュで手札のカードを使用できません"
-    const attackerId = board.battle.attackerInstanceId
-    const attacker = battlers(board.players[pid]).find((s) => s.instanceId === attackerId)
-    if (!attacker) return "自分のスピリットがアタックしていません"
+    const attackers = combatants(board.players[pid]).filter((s) => isAttacking(board, s.instanceId))
+    if (attackers.length === 0) return "自分のスピリットがアタックしていません"
     for (const src of effectSources(board, pid)) {
         const level = currentLevel(src).level
         for (const e of card(src.cardId).effects) {
             if (e.kind !== "handBurstEffectGrant" || !entryActive(board, pid, src, e, level)) continue
-            if (e.attackerKeyword.some((k) => spiritHasKeyword(board, pid, attacker, k))) return null
+            if (attackers.some((attacker) => e.attackerKeyword.some((k) => spiritHasKeyword(board, pid, attacker, k)))) return null
         }
     }
     return "手札のバースト効果を発揮できる効果がありません"

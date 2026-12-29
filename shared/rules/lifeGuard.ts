@@ -66,6 +66,7 @@ function appliesTo(board: Board, g: LifeGuardDef, q: LifeLossQuery): boolean {
     if (g.per === "spiritPerAttack" && (!board.battle || !q.sourceInstance || instKind(q.sourceInstance) !== "spirit")) return false
     if (g.per === "sourceWhileActive" && !q.sourceInstance) return false
     // 持ち主の引き方：付与キーワード（keywordExclude）は持ち主基準で見るので、減らす側（actorPid）を渡す
+    if (g.sourceSelf && q.sourceInstance?.instanceId !== g.sourceInstanceId) return false
     if (g.source && !(q.sourceInstance && matchesTarget(board, q.actorPid, q.sourceInstance, g.source))) return false
     return true
 }

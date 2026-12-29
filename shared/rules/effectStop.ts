@@ -1,9 +1,9 @@
 // 効果1つ（エントリ）単位で「いま発揮されるか」を決める入口（docs/design/ENTRY_ACTIVE.md）。
 import { nexusInstances, nexusKindRules } from "./grandwalker"
-import type { CardInstance, Phase, PlayerId, ResolvedTargetFilter, TargetFilter, TimedRecord, WhileCombined } from "../../server/src/type"
+import type { BraveHostKind, CardInstance, Phase, PlayerId, ResolvedTargetFilter, TargetFilter, TimedRecord, WhileCombined } from "../../server/src/type"
 import type { Board } from "../board"
 import { card } from "../cardDb"
-import { battlers, combinedBraveEntryOk, currentLevel, effectActiveAtLevel, effectSources, instColors, instEffectsSuppressed, instIsCombined, nexusEffectsDisabledFor, nexusEffectsStopped, lentSideMatches } from "./level"
+import { battlers, combinedBraveEntryOk, currentLevel, effectActiveAtLevel, effectSources, hostsOf, instColors, instEffectsSuppressed, instIsCombined, nexusEffectsDisabledFor, nexusEffectsStopped, lentSideMatches } from "./level"
 import { braveBothSlotsMet } from "./imajin"
 import { activeConstraints } from "./constraints"
 import type { AuraCondition } from "../../server/src/types/auraCondition"
@@ -139,16 +139,18 @@ export function entryActive(
         levels: number[] | null
         whileInTegamoto?: true
         whileCombined?: WhileCombined
+        hostKinds?: readonly BraveHostKind[]
         whileKourin?: true
         kind?: string
         trigger?: string
-        phaseTurn?: { phase?: Phase; turn?: TurnSide }
+        phaseTurn?: { phase?: Phase | "any"; turn?: TurnSide }
         phase?: Phase
         turn?: "own" | "opponent" | "both"
         step?: string
         aura?: { phaseTurn?: { phase?: Phase; turn?: TurnSide } }
         condition?: unknown
         keyword?: string
+        immuneToOpponentEffect?: true
     },
     level: number,
     host?: CardInstance,
@@ -159,15 +161,20 @@ export function entryActive(
     if (!combinedGateOk(board, pid, source, effect, host)) return false
     if (effect.whileKourin === true && !instIsKourin(source)) return false
     if (effect.phaseTurn && !inActivePeriod(board, pid, effect.phaseTurn)) return false
-    if (instEffectsSuppressed(source)) return false
-    if (effectStoppedFor(board, pid, card(source.cardId), source)) return false
-    if (source.timedAttackStepEffectsDisabled?.some((t) => isAttackStepEntry(effect, t))) return false
-    // 期間つきの「誘発・起動・Uトリガーだけを発揮しない」（BS28-082：TimedContent effectsDisabled の exceptContinuous）。
-    // 継続効果は止めない（isNonContinuousEntry が偽の kind は通す）。前例 timedAttackStepEffectsDisabled と同じ形
-    if (source.timedEffectsDisabledExceptContinuous && isNonContinuousEntry(effect)) return false
+    if (effect.immuneToOpponentEffect !== true) {
+        if (instEffectsSuppressed(source)) return false
+        const resolvedHost = host ?? (source.braveCombined === true ? hostsOf(board.players[pid], source)[0] : undefined)
+        if (resolvedHost !== undefined && resolvedHost.instanceId !== source.instanceId && board.players[pid].field.grandwalkers.some((g) => g.instanceId === resolvedHost.instanceId) && instEffectsSuppressed(resolvedHost)) return false
+        if (effectStoppedFor(board, pid, card(source.cardId), source)) return false
+        if (source.timedAttackStepEffectsDisabled?.some((t) => isAttackStepEntry(effect, t))) return false
+        // 期間つきの「誘発・起動・Uトリガーだけを発揮しない」（BS28-082：TimedContent effectsDisabled の exceptContinuous）。
+        // 継続効果は止めない（isNonContinuousEntry が偽の kind は通す）。前例 timedAttackStepEffectsDisabled と同じ形
+        if (source.timedEffectsDisabledExceptContinuous && isNonContinuousEntry(effect)) return false
+    }
     // globalConstraint の condition はここ1か所で見る（読み側ごとに見ていたため、見ない型では条件が素通りしていた。2026-11-18）。
     // ほかの kind の condition は型が別（誘発の条件など）なので見ない
     if (effect.kind === "globalConstraint" && effect.condition !== undefined && !(effect.keyword === "rensa" && rensaIgnoresCondition(board, pid, source)) && !checkAuraCondition(board, pid, effect.condition as AuraCondition, source)) return false
+    if (effect.kind === "keyword" && effect.condition !== undefined && typeof effect.condition === "object" && effect.condition !== null && "count" in effect.condition && !checkAuraCondition(board, pid, effect.condition as AuraCondition, source)) return false
     if (!entryConditionMet(board, pid, source, effect.condition)) return false
     if (!board.players[pid].field.nexuses.includes(source)) return true
     return !nexusEffectsStopped(board, pid, source) && !nexusEffectsDisabledFor(board, pid, source, effect)
@@ -190,7 +197,7 @@ export function combinedGateOk(
     board: Board,
     pid: PlayerId,
     inst: CardInstance,
-    effect: { whileCombined?: WhileCombined },
+    effect: { whileCombined?: WhileCombined; hostKinds?: readonly BraveHostKind[] },
     host?: CardInstance,
 ): boolean {
     const wc = effect.whileCombined
@@ -199,6 +206,23 @@ export function combinedGateOk(
         return host === undefined || host.instanceId === inst.lentImajinHostId
     }
     if (wc === undefined) return true
+    if (effect.hostKinds !== undefined && card(inst.cardId).type === "brave") {
+        const p = board.players[pid]
+        // 【転神】中の創界神ネクサスは spirit と grandwalker の両方に当たる（Q1179・Q1205）。ultimate には当たらない（Q1189）
+        const hostMatches = (h: CardInstance): boolean => {
+            if (p.field.grandwalkers.some((g) => g.instanceId === h.instanceId)) {
+                return effect.hostKinds!.includes("grandwalker") || (h.tenshin !== undefined && effect.hostKinds!.includes("spirit"))
+            }
+            const k: BraveHostKind = p.field.ultimates.some((u) => u.instanceId === h.instanceId) ? "ultimate" : "spirit"
+            return effect.hostKinds!.includes(k)
+        }
+        if (host !== undefined && host.instanceId !== inst.instanceId) {
+            if (!hostMatches(host)) return false
+        } else {
+            const hosts = hostsOf(p, inst)
+            if (hosts.length > 0 && !hosts.some(hostMatches)) return false
+        }
+    }
     if (wc === "left" || wc === "right") {
         if (host !== undefined && host.instanceId !== inst.instanceId) {
             return (host.braveRefs ?? []).some((r) => r.instanceId === inst.instanceId && r.slot === wc)
@@ -221,11 +245,11 @@ export function effectActiveOnBoard(
     board: Board,
     pid: PlayerId,
     inst: CardInstance,
-    effect: { levels: number[] | null; whileCombined?: WhileCombined; whileKourin?: true; kind?: string; trigger?: string; condition?: unknown },
+    effect: { levels: number[] | null; whileCombined?: WhileCombined; hostKinds?: readonly BraveHostKind[]; whileKourin?: true; kind?: string; trigger?: string; condition?: unknown },
     level: number,
     host?: CardInstance,
 ): boolean {
-    return effectActiveAtLevel(effect.levels, level) && combinedBraveEntryOk(inst, effect) && combinedGateOk(board, pid, inst, effect, host) && (effect.whileKourin !== true || instIsKourin(inst)) && entryConditionMet(board, pid, inst, effect.condition)
+    return effectActiveAtLevel(effect.levels, level) && combinedBraveEntryOk(inst, effect) && combinedGateOk(board, pid, inst, effect, host) && (effect.whileKourin !== true || instIsKourin(inst)) && entryConditionMet(board, pid, inst, effect.condition) && !(effect.kind === "keyword" && effect.condition !== undefined && typeof effect.condition === "object" && effect.condition !== null && "count" in effect.condition && !checkAuraCondition(board, pid, effect.condition as AuraCondition, inst))
 }
 
 const combinedUsableInFlight = new Set<string>()
@@ -283,6 +307,7 @@ const NON_CONTINUOUS_KINDS: ReadonlySet<string> = new Set([
     "trashReturnOnShoraiSummon",
     "trashReturnOnOwnBurstActivated",
     "trashReturnOnBattleWon",
+    "trashReturnOnEvent",
     "trashSummonAtEndStep",
     "trashSummonOnNameSummoned",
     "handDrawStepBonus",
@@ -297,6 +322,7 @@ const NON_CONTINUOUS_KINDS: ReadonlySet<string> = new Set([
     "extraStepAfterAttackStep",
     "activated",
     "handActivated",
+    "handSwapOnEvent",
     "triggerCounterSummon",
     "magic",
 ])
@@ -308,15 +334,15 @@ export function isNonContinuousEntry(effect: { kind?: string }): boolean {
 // 見出しの『自分のメインステップ』などの「有効な時間帯」（phaseTurn）。2026-11-02 にここへ集めた（ハンドラが見ていない器で素通りしていた。SEMANTICS_AUDIT §2.4）。
 // 直下の phase/turn は読まない：【氷壁】の turn は「持っているか」の判定には効かず（アイスバーグで置き換えも効く）、
 // globalConstraint の phase は時間帯の前に先回りして見る（可能ならアタックする義務をメインステップの終わりに見る）ため、意味が器ごとに違う
-function inActivePeriod(board: Board, pid: PlayerId, t: { phase?: Phase; turn?: TurnSide }): boolean {
-    if (t.phase !== undefined && t.phase !== board.phase) return false
+function inActivePeriod(board: Board, pid: PlayerId, t: { phase?: Phase | "any"; turn?: TurnSide }): boolean {
+    if (t.phase !== undefined && t.phase !== "any" && t.phase !== board.phase) return false
     if (t.turn === "own") return board.turnPlayer === pid
     if (t.turn === "opponent") return board.turnPlayer !== pid
     return true
 }
 
 // 見出し『自分のアタックステップ』／『相手のアタックステップ』のエントリ。aura は aura.phaseTurn、そのほかの継続は phaseTurn、誘発・ステップ誘発は直下の phase/turn（step 誘発は step）で書かれている
-function isAttackStepEntry(effect: { phaseTurn?: { phase?: Phase; turn?: TurnSide }; phase?: Phase; turn?: "own" | "opponent" | "both"; step?: string; aura?: { phaseTurn?: { phase?: Phase; turn?: TurnSide } } }, turn: "own" | "opponent"): boolean {
+function isAttackStepEntry(effect: { phaseTurn?: { phase?: Phase | "any"; turn?: TurnSide }; phase?: Phase; turn?: "own" | "opponent" | "both"; step?: string; aura?: { phaseTurn?: { phase?: Phase; turn?: TurnSide } } }, turn: "own" | "opponent"): boolean {
     const t = effect.phaseTurn ?? effect.aura?.phaseTurn
     if (t?.phase === "attack" && t.turn === turn) return true
     return (effect.phase === "attack" || effect.step === "attack") && effect.turn === turn

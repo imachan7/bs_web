@@ -1,0 +1,55 @@
+[
+  {
+    "cardId": "BS49-001",
+    "name": "跳古竜ターンダヴァ",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [
+      "古竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "自分の赤のスピリットの効果でデッキからオープンされたこのカードは召喚できる。\nこの効果はターンに1回しか使えない。",
+    "effects": [
+      {
+        "id": "BS49-001-e1",
+        "kind": "openedBy",
+        "levels": null,
+        "by": "sourceDeckOpen",
+        "source": {
+          "side": "own",
+          "color": "red",
+          "cardType": "spirit"
+        },
+        "timing": "immediate",
+        "dest": "summon",
+        "optional": true,
+        "pay": "cost",
+        "oncePerTurnByName": true
+      }
+    ]
+  }
+]

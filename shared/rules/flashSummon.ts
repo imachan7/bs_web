@@ -1,10 +1,12 @@
 // フラッシュタイミングでの手札召喚（【神速】／【ソウル神速】／flashSummonFromHand）の共通判定。
 // サーバー（RuleValidator・GameEngine）とクライアント（hand・play・paying・payStages・payInput）が同じ式を使う
-import type { CardData, PaySource, PlayerId } from "../../server/src/type"
+import type { CardData, CardInstance, Color, Keyword, PaySource, PlayerId } from "../../server/src/type"
 import type { Board } from "../board"
 import { card } from "../cardDb"
 import { sokuPayableInstanceIds } from "./activation"
 import { ownHandKeyword, zoneSpiritEffectsDisabled } from "./constraints"
+import { normalCoresOn } from "./coreGate"
+import { matchingGrandwalkers } from "./grandwalker"
 import { activeFlashSummonFromHand, hasHandKeywordGrant } from "./keywordState"
 
 export type FlashHandSummonKind = "soku" | "soulSoku" | "flashEffect"
@@ -15,11 +17,14 @@ export function flashHandSummonKind(
     board: Board,
     pid: PlayerId,
     cardId: string,
-    zone: "hand" | "tegamoto" = "hand",
+    zone: "hand" | "tegamoto" | "tegamotoFaceDown" = "hand",
 ): FlashHandSummonKind | null {
     if (!board.isFlashTiming) return null
     const c = card(cardId)
     if (c.type !== "spirit" && c.type !== "brave" && c.type !== "ultimate") return null
+    if (zone === "tegamotoFaceDown") {
+        return activeFlashSummonFromHand(board, pid, cardId, "tegamotoFaceDown") !== undefined ? "flashEffect" : null
+    }
     const player = board.players[pid]
     const hasTempSoku = (player.tempHandKeywordGrants ?? []).some((g) => g.cardId === cardId && g.keyword === "soku")
     const hasFieldSoku = hasHandKeywordGrant(board, pid, c, "soku")
@@ -88,7 +93,7 @@ export function flashSummonPayableInstanceIds(
     board: Board,
     pid: PlayerId,
     cardId: string,
-    zone: "hand" | "tegamoto" = "hand",
+    zone: "hand" | "tegamoto" | "tegamotoFaceDown" = "hand",
 ): Set<string> | null {
     const kind = flashHandSummonKind(board, pid, cardId, zone)
     if (kind === "soku") return sokuPayableInstanceIds(board, pid, "soku")
@@ -106,11 +111,11 @@ export function flashSummonCostAs(
     board: Board,
     pid: PlayerId,
     cardData: CardData,
-    zone: "hand" | "tegamoto" = "hand",
+    zone: "hand" | "tegamoto" | "tegamotoFaceDown" = "hand",
 ): number | undefined {
     if (!board.isFlashTiming) return undefined
     const entry = activeFlashSummonFromHand(board, pid, cardData.cardId, zone)
-    return entry !== undefined && entry.payment !== "free" ? entry.costAs : undefined
+    return entry !== undefined && "costAs" in entry ? entry.costAs : undefined
 }
 
 // フラッシュ召喚（flashSummonFromHand）による固定コスト支払い（軽減不可。BS45-058）。フラッシュ中のみ有効
@@ -118,11 +123,53 @@ export function flashSummonFixedCost(
     board: Board,
     pid: PlayerId,
     cardId: string,
-    zone: "hand" | "tegamoto" = "hand",
+    zone: "hand" | "tegamoto" | "tegamotoFaceDown" = "hand",
 ): number | undefined {
     if (!board.isFlashTiming) return undefined
     const entry = activeFlashSummonFromHand(board, pid, cardId, zone)
-    return entry !== undefined && entry.payment === "normal" ? entry.fixedCost : undefined
+    return entry !== undefined && "fixedCost" in entry ? entry.fixedCost : undefined
+}
+
+// フラッシュ召喚（flashSummonFromHand）による独自コスト＋軽減支払い（【武力介入】Q1235〜Q1239）。フラッシュ中のみ有効
+export function flashSummonOwnCost(
+    board: Board,
+    pid: PlayerId,
+    cardId: string,
+    zone: "hand" | "tegamoto" = "hand",
+): { total: number; reduction: Color[] } | undefined {
+    if (!board.isFlashTiming) return undefined
+    const entry = activeFlashSummonFromHand(board, pid, cardId, zone)
+    return entry !== undefined && "ownCost" in entry ? entry.ownCost : undefined
+}
+
+// W49-5（BS49-025）：flashSummonFromHand の「かわりに創界神ネクサスからNコストをボイドに支払って召喚」に使える創界神ネクサス一覧
+export function flashSummonGrandwalkerPaySources(
+    board: Board,
+    pid: PlayerId,
+    cardId: string,
+    zone: "hand" | "tegamoto" | "tegamotoFaceDown" = "hand",
+): { effectId: string; count: number; to: "void"; sources: CardInstance[] } | null {
+    if (!board.isFlashTiming) return null
+    const entry = activeFlashSummonFromHand(board, pid, cardId, zone)
+    if (entry === undefined || !("orGrandwalkerCost" in entry)) return null
+    const { pick, count, to } = entry.orGrandwalkerCost
+    // ボイド送りなので[ソウルコア]は数えない（Q22727）。コストの支払いのため grandwalkerCoreFloorByOpponent は止めない
+    const sources = matchingGrandwalkers(board, pid, pick)
+        .filter((m) => normalCoresOn(board.players[m.pid], m.inst) >= count)
+        .map((m) => m.inst)
+    return { effectId: entry.id, count, to, sources }
+}
+
+// フラッシュ召喚（flashSummonFromHand）で使われているキーワード（【武力介入】等）。フラッシュ中のみ有効
+export function flashSummonKeyword(
+    board: Board,
+    pid: PlayerId,
+    cardId: string,
+    zone: "hand" | "tegamoto" = "hand",
+): Keyword | undefined {
+    if (!board.isFlashTiming) return undefined
+    const entry = activeFlashSummonFromHand(board, pid, cardId, zone)
+    return entry !== undefined ? entry.keyword : undefined
 }
 
 // フラッシュ召喚（flashSummonFromHand payment:"free"）による無償召喚か（BS35-033。余分コストは別に加算）
@@ -130,7 +177,7 @@ export function isFlashFreeSummon(
     board: Board,
     pid: PlayerId,
     cardId: string,
-    zone: "hand" | "tegamoto" = "hand",
+    zone: "hand" | "tegamoto" | "tegamotoFaceDown" = "hand",
 ): boolean {
     if (!board.isFlashTiming) return false
     return activeFlashSummonFromHand(board, pid, cardId, zone)?.payment === "free"

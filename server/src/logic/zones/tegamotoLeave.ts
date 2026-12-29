@@ -1,0 +1,106 @@
+// F49-19（BS49-049-1 鋼鉄機士アルゴス）：自分の手元にある条件カード（白など）が相手の効果で
+// 破棄/除外されるとき、かわりに手札に戻す置換効果の判定と、手元からトラッシュ・除外へ置く共通入口。
+// 裏向きの手元カードは色が無いため対象外（faceDown:true は戻さない）。
+// 自分の効果やコスト支払い（effectOwnerPid === holderPid）では戻さない。
+import { noteCoverage } from "../../../../shared/coverage"
+import { matchesPick } from "../../../../shared/rules/cardPick"
+import { entryActive } from "../../../../shared/rules/effectStop"
+import { currentLevel, effectSources } from "../../../../shared/rules/level"
+import type { CardType, Color, GameState, PlayerId } from "../../type"
+import { notifyHandGained } from "../fieldEventTriggers"
+import { getCard, log } from "../GameState"
+import { handGainDenial, pushHandAndRecord } from "../handGate"
+import { notifyCardsPutToTrashByEffect } from "./putToTrash"
+
+export type TegamotoLeaveCause = "discard" | "exclude"
+
+export interface TegamotoLeaveEntry {
+    cardId: string
+    faceDown: boolean
+}
+
+export interface TegamotoLeaveResult {
+    // 実際にトラッシュまたは除外へ置かれたカード ID
+    committed: string[]
+    // 置換効果で手札に戻されたカード ID
+    returnedToHand: string[]
+}
+
+export function tegamotoLeaveRedirectToHand(
+    state: GameState,
+    holderPid: PlayerId,
+    effectOwnerPid: PlayerId,
+    cardId: string,
+    cause: TegamotoLeaveCause,
+): boolean {
+    if (effectOwnerPid === holderPid) return false
+    for (const source of effectSources(state, holderPid)) {
+        const level = currentLevel(source).level
+        for (const effect of getCard(source.cardId).effects) {
+            if (effect.kind !== "globalConstraint") continue
+            const c = effect.constraint
+            if (c.type !== "tegamotoLeaveToHand") continue
+            if (c.by !== "opponent") continue
+            if (!c.causes.includes(cause)) continue
+            if (!entryActive(state, holderPid, source, effect, level)) continue
+            if (!matchesPick(cardId, c.pick, undefined, source.cardId, state, holderPid)) continue
+            noteCoverage(effect, "globalConstraint")
+            return true
+        }
+    }
+    return false
+}
+
+// 手元から取り出したカードを、置換効果（tegamotoLeaveToHand）を加味してトラッシュ/除外または手札へ置く。
+// 破棄の通知（notifyCardsPutToTrashByEffect）は実際にトラッシュへ置かれた分（committed）にだけ行う
+export function commitTegamotoDiscardOrExclude(
+    state: GameState,
+    holderPid: PlayerId,
+    effectOwnerPid: PlayerId,
+    dest: "trash" | "excluded",
+    entries: readonly TegamotoLeaveEntry[],
+    sourceName: string,
+    opts?: { srcColors?: Color[] | undefined; srcType?: CardType | undefined },
+): TegamotoLeaveResult {
+    if (entries.length === 0) return { committed: [], returnedToHand: [] }
+    const player = state.players[holderPid]
+    const cause: TegamotoLeaveCause = dest === "trash" ? "discard" : "exclude"
+    const toDest: string[] = []
+    const toHand: string[] = []
+    for (const entry of entries) {
+        if (!entry.faceDown && tegamotoLeaveRedirectToHand(state, holderPid, effectOwnerPid, entry.cardId, cause)) {
+            toHand.push(entry.cardId)
+        } else {
+            toDest.push(entry.cardId)
+        }
+    }
+    const returnedToHand: string[] = []
+    if (toHand.length > 0) {
+        const denial = handGainDenial(state, {
+            pid: holderPid,
+            from: "tegamoto",
+            cause: "effect",
+            actorPid: holderPid,
+            srcColors: opts?.srcColors,
+            srcType: opts?.srcType,
+        })
+        if (denial !== null) {
+            log(state, `${sourceName}：${player.name}は${denial}ため、手元の「${toHand.map((id) => getCard(id).name).join("、")}」を手札に戻せなかった。`)
+            toDest.push(...toHand)
+        } else {
+            pushHandAndRecord(state, holderPid, toHand)
+            returnedToHand.push(...toHand)
+            log(state, `${sourceName}：${player.name}の手元「${toHand.map((id) => getCard(id).name).join("、")}」は効果で手札に戻った。`)
+            notifyHandGained(state, holderPid, toHand.length)
+        }
+    }
+    if (toDest.length > 0) {
+        if (dest === "trash") {
+            player.trashCards.push(...toDest)
+            notifyCardsPutToTrashByEffect(state, holderPid, toDest.map((cardId) => ({ cardId, from: "tegamoto" as const })))
+        } else {
+            player.excludedCards.push(...toDest)
+        }
+    }
+    return { committed: toDest, returnedToHand }
+}

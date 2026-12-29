@@ -21,7 +21,7 @@ import {
 import type { GameState, PlayerId } from "./helpers"
 import { effectiveCost, trashCardCostAs } from "../../shared/cost"
 import { sweepLevelCostDepletion } from "../../server/src/logic/EffectModules"
-import { moveCardCandidates } from "../../server/src/logic/actions/moveCards"
+import { moveCardCandidates } from "../../server/src/logic/actions/moveCardsCandidates"
 
 const RASHOU = "BS31-017" // 鎧闘鬼ラショウ（紫・スピリット・コスト4・系統「家臣」「呪鬼」）
 const HIREN = "BS31-019" // 吸血陰陽師ヒレン（紫・スピリット・コスト5）

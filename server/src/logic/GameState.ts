@@ -1,5 +1,7 @@
 // GameState / PlayerState の状態生成・更新の土台
 import { nexusInstances } from "../../../shared/rules/grandwalker"
+import { attackingIds, battleSides } from "../../../shared/rules/battleSides"
+import { findCombatant } from "../../../shared/rules/tenshin"
 import { takeFromTrash } from "./zones/trash"
 import { deckFaceUpEntries, onDeckRemoveAt, onDeckRemoveTop } from "./zones/deckFaceUp"
 import { recordEffectDraw } from "./effectDrawStreak"
@@ -18,6 +20,7 @@ import { japanMonthDay } from "../../../shared/rules/dateRange"
 import { deckCopyLimit, MAX_COPIES } from "../../../shared/deckLimit"
 import { cardPickViewFor } from "./cardPickView"
 import { choiceEffectDefId } from "./effectNotice"
+import { finishAttackOwnSideBattle } from "./attackOwnSide"
 import type {
     CardData,
     CardInstance,
@@ -62,7 +65,7 @@ import { isTokenCard, setCardLookup } from "../../../shared/cardDb"
 import { checkRegulation, NO_REGULATION, setBanlists, type Regulation } from "../../../shared/rules/regulation"
 import { startCoverageIfRequested } from "./coverageRecorder"
 import { applyDeckPolicy } from "./deckPolicy"
-import { handGainDenial } from "./handGate"
+import { handGainCapRemaining, handGainDenial, recordEffectHandGain } from "./handGate"
 import { opponentHandLimitFor } from "../../../shared/rules/handGate"
 import { isOnceNameUsed, markOnceNameUsed } from "./oncePerTurn"
 // 共有ルール層（shared/）へ移設。currentLevel / countSymbols は本ファイル経由で多数 import されているため
@@ -225,6 +228,7 @@ function createPlayer(id: PlayerId, name: string, deckSpec: DeckSpec, soulCore =
         trashCards: [],
         excludedCards: [],
         tegamoto: [],
+        tegamotoFaceDown: [],
         field: { spirits: [], ultimates: [], nexuses: [], grandwalkers: [], combinedBraves: [], magics: [] },
         turnVirtualInstances: [],
         battleVirtualInstances: [],
@@ -293,6 +297,7 @@ export function createGame(
         millCountThisTurn: { p1: 0, p2: 0 },
         coreGainCountThisTurn: { p1: 0, p2: 0 },
         coreGainCountByEffect: {},
+        grandwalkerCoreGainThisTurn: {},
         millCountThisTurnMutual: { p1: 0, p2: 0 },
     }
     // 生成直後のフィールド（初期状態では通常空だが将来拡張に備えて）にもレベル置換を反映しておく
@@ -413,7 +418,7 @@ function boardFingerprint(state: GameState): string {
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         const p = state.players[pid]
         parts.push(
-            `${p.deck.length},${p.hand.length},${p.trashCards.length},${p.tegamoto.length}`,
+            `${p.deck.length},${p.hand.length},${p.trashCards.length},${p.tegamoto.length},${p.tegamotoFaceDown.length}`,
             `${battlers(p).length},${nexusInstances(p).length}`,
             `${p.life},${p.reserve},${p.trashCores},${p.deckSideCores}`,
             [...battlers(p), ...nexusInstances(p)].map((i) => `${i.instanceId}:${i.cores}`).join("|"),
@@ -721,10 +726,20 @@ function triggerOrderSource(state: GameState, first: Extract<ResumeFrame, { kind
 export function recollectNewTriggers(state: GameState, recollect: TriggerRecollect): CollectedTrigger[] {
     if (state.winner) return []
     const attacker = findInstanceAnywhere(state, recollect.attackerInstanceId)
-    if (attacker === undefined) return []
+    const coAttacker = recollect.coAttackerInstanceId !== undefined ? findInstanceAnywhere(state, recollect.coAttackerInstanceId) : undefined
+    if (attacker === undefined && coAttacker === undefined) return []
     let items: CollectedTrigger[]
     if (recollect.kind === "attack") {
-        items = collectAttackTriggers(state, recollect.attackerPid, attacker, recollect.directed, undefined, recollect.attackerNotExhausted !== true)
+        items = collectAttackTriggers(
+            state,
+            recollect.attackerPid,
+            attacker,
+            recollect.directed,
+            undefined,
+            recollect.attackerNotExhausted !== true,
+            coAttacker,
+            recollect.coAttackerNotExhausted !== true,
+        )
     } else {
         // 【連刃】ではブロッカーが2体いる。1体が場を離れても集め直しは止めない
         const blockerIds = recollect.blockerInstanceIds ?? (recollect.blockerInstanceId !== undefined ? [recollect.blockerInstanceId] : [])
@@ -794,7 +809,8 @@ export function resumeTriggerBatch(
             const rawCards = groups.map((g) => triggerOrderSourceCard(state, g.frames))
             const hiddenFlags = groups.map((g, i) => {
                 const first = g.frames.find((f): f is Extract<ResumeFrame, { kind: "action" }> => f.kind === "action")
-                if (first?.action.type === "resolveHandFreeSummon" && first.action.pid !== frame.askPid) return true
+                // 手札からの召喚は持ち主以外に隠す。トラッシュ／手元は公開情報なので隠さない（S10・BS51-021／BS50-011）
+                if (first?.action.type === "resolveHandFreeSummon" && first.action.pid !== frame.askPid) return first.action.zone === undefined || first.action.zone === "hand"
                 // オープン【アクセル】は宣言時点で公開されている（F47-27）。抜き済みでどのゾーンにも無いが隠さない
                 if (first?.action.type === "resolveRevealedAccel") return false
                 if (first?.action.type === "zeroCounterWindow") return true
@@ -868,13 +884,13 @@ function collectMidBattleDeferred(state: GameState, timing: "atBattleEnd" | "atB
             r.deferredKey !== undefined ? [r.deferredKey] : [],
         ),
     )
-    const attackerPid = state.turnPlayer
-    const blockerPid = battle.blockerPid ?? opponentOf(attackerPid)
+    const { attackerPid, defenderPid } = battleSides(state)
+    const blockerPid = battle.blockerPid ?? defenderPid
     const participants: { pid: PlayerId; inst: CardInstance | undefined; role: "attacker" | "blocker" }[] = [
-        { pid: attackerPid, inst: findBattler(state.players[attackerPid], battle.attackerInstanceId), role: "attacker" },
+        { pid: attackerPid, inst: findCombatant(state.players[attackerPid], battle.attackerInstanceId), role: "attacker" },
         ...[battle.blockerInstanceId, battle.coBlockerInstanceId]
             .filter((id): id is string => id !== null && id !== undefined)
-            .map((id) => ({ pid: blockerPid, inst: findBattler(state.players[blockerPid], id), role: "blocker" as const })),
+            .map((id) => ({ pid: blockerPid, inst: findCombatant(state.players[blockerPid], id), role: "blocker" as const })),
     ]
     for (const { pid, inst, role } of participants) {
         if (!inst) continue
@@ -980,13 +996,23 @@ export function clearBattle(state: GameState): void {
     state.battleResolveActions = []
     // until:"attack"（「ターンに1回だけブロックされない」）は、そのスピリットのアタックの解決（＝このバトルの終了）で使い切る。
     // ブロックされずライフに通った場合もここを通る
-    const attackerId = state.battle?.attackerInstanceId
+    const attackerIds = attackingIds(state)
+    const attackOwnSideReturn = state.battle?.attackOwnSide
+        ? { pid: battleSides(state).attackerPid, id: state.battle.attackerInstanceId, sourceName: state.battle.attackOwnSide.sourceName }
+        : null
     state.battle = null
     delete state.battleAttackerRef
+    delete state.battleCoAttackerRef
     state.timedEffects = state.timedEffects.filter(
-        (r) => r.until !== "battle" && r.until !== "beforeBlock" && r.until !== "firstAttackBattle" && !(r.until === "attack" && r.target.kind === "instance" && r.target.instanceId === attackerId),
+        (r) => r.until !== "battle" && r.until !== "beforeBlock" && r.until !== "firstAttackBattle" && !(r.until === "attack" && r.target.kind === "instance" && attackerIds.includes(r.target.instanceId)),
     )
     revertAttackStepNexusAsSpirit(state, true)
+    // 「このバトルの間」の【転神】もここで印を消す（docs/design/SAGA_BRAVE.md §3）
+    for (const pid of ["p1", "p2"] as PlayerId[]) {
+        for (const gw of state.players[pid].field.grandwalkers) {
+            if (gw.tenshin?.until === "battle") delete gw.tenshin
+        }
+    }
     refreshLevelAsOverrides(state)
     // 「このバトルの間」の貸与（lendSelfThisBattle）はここで切れる。同じターンの2回目のバトルには持ち越さない
     for (const pid of ["p1", "p2"] as PlayerId[]) {
@@ -1012,6 +1038,7 @@ export function clearBattle(state: GameState): void {
     // マジックミラーが参照する「直前に使用したマジック」はバトルごとにリセットする
     // （「このフラッシュタイミングで」の限定を、バトル単位で近似する簡略化。BS08マジックミラー）
     delete state.lastMagicCast
+    if (attackOwnSideReturn) finishAttackOwnSideBattle(state, attackOwnSideReturn.pid, attackOwnSideReturn.id, attackOwnSideReturn.sourceName)
 }
 
 // ドローそのものを止める制約の理由（止まらなければ null）。draw の入口と「ドローすることで」のコストの判定が同じものを通す
@@ -1061,7 +1088,7 @@ export function drawActionDenied(state: GameState, owner: PlayerId, side: "own" 
 // すべてのドロー（効果によるドロー）をここで一律に無効化する（draw 等の共通経路）
 // nth（2026-11-20）：デッキの上から nth 枚目を引く（上の nth-1 枚は残す）。デッキが nth 枚未満なら引かない
 // fromBottom（BSC28-001・013）：デッキの下から引く（ドロー制限・誘発は共通経路を通す）
-export function draw(state: GameState, pid: PlayerId, count: number, fromDrawStep?: boolean, nth?: number, burstForbiddenFor?: PlayerId, sourceType?: CardType, extraSourceTypes?: readonly CardType[], fromBottom?: boolean): void {
+export function draw(state: GameState, pid: PlayerId, count: number, fromDrawStep?: boolean, nth?: number, burstForbiddenFor?: PlayerId | (() => PlayerId | undefined), sourceType?: CardType, extraSourceTypes?: readonly CardType[], fromBottom?: boolean): void {
     const denied = drawDenial(state, pid, fromDrawStep === true, state.currentEffectSource?.colors, sourceType ?? state.currentEffectSource?.type)
     if (denied !== null) {
         log(state, `${state.players[pid].name}は、${denied}ため、ドローしなかった。`)
@@ -1074,13 +1101,29 @@ export function draw(state: GameState, pid: PlayerId, count: number, fromDrawSte
     // この発揮でこれまでに引いた枚数（effectId ごと。派生効果は別の effectId なので、別の発揮のドローは混ざらない）
     const drawnBefore = effectId !== undefined ? (state.effectDrawnByUse?.drawnByEffect?.[effectId]?.[pid] ?? 0) : 0
     if (effectId !== undefined) {
-        const cap = effectDrawCapFor(state, pid)
+        const cap = effectDrawCapFor(state, pid, state.currentEffectSource?.colors)
         if (cap !== undefined) {
             if (drawnBefore >= cap) {
                 log(state, `${state.players[pid].name}は、1回の効果の発揮で${cap}枚までしかドローできないため、ドローしなかった。`)
                 return
             }
             count = Math.min(count, cap - drawnBefore)
+        }
+    }
+    if (!fromDrawStep) {
+        const handCapRem = handGainCapRemaining(state, {
+            pid,
+            from: "deck",
+            cause: "effect",
+            srcType: sourceType ?? state.currentEffectSource?.type,
+            extraSourceTypes,
+        })
+        if (handCapRem !== undefined) {
+            if (handCapRem <= 0) {
+                log(state, `${state.players[pid].name}は、1つの効果で手札を増やせる枚数の上限に達しているため、ドローしなかった。`)
+                return
+            }
+            count = Math.min(count, handCapRem)
         }
     }
     const player = state.players[pid]
@@ -1119,7 +1162,10 @@ export function draw(state: GameState, pid: PlayerId, count: number, fromDrawSte
         const byEffect = (state.effectDrawnByUse ??= { drawnByEffect: {} }).drawnByEffect
         byEffect[effectId] = { ...byEffect[effectId], [pid]: drawnBefore + count }
     }
-    if (!fromDrawStep) recordEffectDraw(state, pid, count)
+    if (!fromDrawStep) {
+        recordEffectHandGain(state, pid, count)
+        recordEffectDraw(state, pid, count)
+    }
     log(state, `${player.name}は${count}枚ドローした。`)
     emitEvent(state, { type: "draw", pid, count })
     // フィールドイベント誘発「相手がドローしたとき」：ドローしたpidの相手側（opponentOf(pid)）の
@@ -1154,7 +1200,8 @@ export function draw(state: GameState, pid: PlayerId, count: number, fromDrawSte
         )
     }
     // フィールドイベント誘発「相手の手札にカードが加えられたとき」（犬人マードック／英雄の喪失）
-    notifyHandGained(state, pid, count, undefined, burstForbiddenFor)
+    const resolvedBurstForbiddenFor = typeof burstForbiddenFor === "function" ? burstForbiddenFor() : burstForbiddenFor
+    notifyHandGained(state, pid, count, undefined, resolvedBurstForbiddenFor)
 }
 
 // コア数のみによる素のレベル判定（levelAsContinuous / levelOverrideThisTurn による上書きは無視する）。
@@ -1390,6 +1437,8 @@ function publicPlayerView(player: PlayerState, burstRevealed: boolean): PlayerVi
         trashCards: [...player.trashCards],
         excludedCards: [...player.excludedCards],
         tegamoto: [...player.tegamoto],
+        tegamotoFaceDown: null,
+        tegamotoFaceDownCount: player.tegamotoFaceDown.length,
         field: fieldView(player, true),
         turnVirtualInstances: player.turnVirtualInstances.map((s) => ({ ...s })),
         battleVirtualInstances: player.battleVirtualInstances.map((s) => ({ ...s })),
@@ -1401,6 +1450,7 @@ function publicPlayerView(player: PlayerState, burstRevealed: boolean): PlayerVi
         ...(player.onceByNameUsed ? { onceByNameUsed: player.onceByNameUsed } : {}),
         ...(player.onceByNameUsedCount ? { onceByNameUsedCount: player.onceByNameUsedCount } : {}),
         ...(player.usedOncePerGameKeywords ? { usedOncePerGameKeywords: [...player.usedOncePerGameKeywords] } : {}),
+        ...(player.usedOncePerGameNames ? { usedOncePerGameNames: [...player.usedOncePerGameNames] } : {}),
         ...(player.payAssistUsedThisTurn ? { payAssistUsedThisTurn: player.payAssistUsedThisTurn } : {}),
         burstSetThisTurn: player.burstSetThisTurn,
         // ソウルコアの居場所は公開情報（盤上で区別できる形で置かれる）
@@ -1414,6 +1464,7 @@ function publicPlayerView(player: PlayerState, burstRevealed: boolean): PlayerVi
 function ownPlayerFields(player: PlayerState, opponent: PlayerState): Partial<PlayerView> {
     return {
         hand: [...player.hand],
+        tegamotoFaceDown: [...player.tegamotoFaceDown],
         field: fieldView(player, false),
         burst: player.burst,
         ...(player.tempHandKeywordGrants ? { tempHandKeywordGrants: [...player.tempHandKeywordGrants] } : {}),
@@ -1457,11 +1508,11 @@ function isPublicSourceCard(state: GameState, cardId: string): boolean {
     return false
 }
 
-// 見る人（viewer）から見て、そのカードが公開情報または自分の非公開領域（手札・バースト）にあるか
+// 見る人（viewer）から見て、そのカードが公開情報または自分の非公開領域（手札・裏向きの手元・バースト）にあるか
 function isCardVisibleTo(state: GameState, viewer: PlayerId, cardId: string): boolean {
     if (isPublicSourceCard(state, cardId)) return true
     const me = state.players[viewer]
-    return me.hand.includes(cardId) || me.burst === cardId
+    return me.hand.includes(cardId) || me.tegamotoFaceDown.includes(cardId) || me.burst === cardId
 }
 
 // 盤面上の公開個体ならその instanceId を返し、それ以外は null
@@ -1596,6 +1647,7 @@ export function viewFor(state: GameState, viewer: Viewer): GameView {
         turn: state.turn,
         turnPlayer: state.turnPlayer,
         phase: state.phase,
+        ...(state.attackStepSeq !== undefined ? { attackStepSeq: state.attackStepSeq } : {}),
         priorityPlayer: state.priorityPlayer,
         isFlashTiming: state.isFlashTiming,
         battle: state.battle ? { ...state.battle } : null,
@@ -1643,6 +1695,7 @@ export function viewFor(state: GameState, viewer: Viewer): GameView {
         ...(state.magicEffectsUsedByName ? { magicEffectsUsedByName: state.magicEffectsUsedByName } : {}),
         coreGainCountThisTurn: { ...state.coreGainCountThisTurn },
         coreGainCountByEffect: { ...state.coreGainCountByEffect },
+        grandwalkerCoreGainThisTurn: { ...state.grandwalkerCoreGainThisTurn },
         ...(state.oppSpiritRemovedByEffectThisTurn ? { oppSpiritRemovedByEffectThisTurn: state.oppSpiritRemovedByEffectThisTurn } : {}),
         ...(state.ownSpiritDestroyedByOwnEffectColors ? { ownSpiritDestroyedByOwnEffectColors: state.ownSpiritDestroyedByOwnEffectColors } : {}),
         ...(state.selfSummonCostUsedNames ? { selfSummonCostUsedNames: state.selfSummonCostUsedNames } : {}),

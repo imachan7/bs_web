@@ -4,7 +4,8 @@ import { placeSummonedOnField } from "./summonPlacement"
 import { takeFromTrash } from "./zones/trash"
 import { summonVoidToll } from "../../../shared/rules/summonToll"
 import { askSummonCores } from "./summonCores"
-import { askSurchargePay, canPayFreeSummonSurcharge, payFreeSummonSurchargeKeeping, payVoidToll, surchargeOwed } from "./summonSurcharge"
+import { askSurchargePay, canPayFreeSummonSurcharge, payFreeSummonSurchargeKeeping, paySummonBurstDiscardToll, payVoidToll, surchargeOwed } from "./summonSurcharge"
+import { summonDenial } from "./summonGate"
 import { askBraveCombineChoice, braveChoiceHostId } from "./braveCombineChoice"
 import { attachBrave } from "./brave"
 import type { BraveCombineChoice, PendingChoice, GameState, PlayerId } from "../type"
@@ -20,6 +21,7 @@ export function spiritMillFreeSummonOrConfirm(state: GameState, ownerPid: Player
     const cardId = state.players[ownerPid].trashCards[trashIndex]
     if (cardId === undefined) return
     const millCard = getCard(cardId)
+    if (summonDenial(state, { pid: ownerPid, cardId, from: "trash", cause: "effect" }) !== null) return
     if (!canPayFreeSummonSurcharge(state, ownerPid, millCard, 0, false, false, undefined, millCard.colors, undefined)) {
         log(state, `${getCard(cardId).name}：転召の祭壇などの余分のコストを払えず、召喚できなかった。`)
         return
@@ -95,6 +97,7 @@ export function applySpiritMillFreeSummon(
         return
     }
     const { placedFromField: placed, soulMaintain } = paid
+    if (!paySummonBurstDiscardToll(state, info.pid, card, "trash", undefined)) return
     if (takeFromTrash(state, info.pid, index, { effectOf: info.pid }) === null) return
     // 召喚コストは無料だが、Lv1 に要るコアは通常の召喚と同じくリザーブから置く（ダイレクトブレイヴ時は 0 コア）
     const cores = soulMaintain ? maintain : Math.min(maintain - placed, player.reserve) + placed

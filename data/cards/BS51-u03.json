@@ -1,0 +1,1120 @@
+[
+  {
+    "cardId": "BS51-062",
+    "name": "琴古ぬし",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "purple",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "妖戒"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "",
+    "effects": []
+  },
+  {
+    "cardId": "BS51-065",
+    "name": "十王シンコウ",
+    "type": "spirit",
+    "colors": [
+      "yellow",
+      "purple"
+    ],
+    "cost": 4,
+    "reduction": [
+      "purple",
+      "yellow"
+    ],
+    "family": [
+      "天渡",
+      "魔影",
+      "妖戒"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚/アタック時』\n自分のデッキを上から1枚オープンできる。\nそのカードが紫/黄のとき、相手のスピリット1体をBP-5000する。\nこの効果でBP0になったとき破壊する。\nオープンしたカードは手札に加える。\nLv2･Lv3『お互いのアタックステップ』\nこのスピリットに、系統：「魔影」/「妖戒」を持つ自分のスピリットが《煌臨》したとき、この煌臨元カードを1コスト支払って召喚できる。",
+    "effects": [
+      {
+        "id": "BS51-065-e1a",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "last": {
+                  "color": [
+                    "purple",
+                    "yellow"
+                  ]
+                }
+              },
+              "then": {
+                "type": "sequence",
+                "actions": [
+                  {
+                    "type": "bpMinus",
+                    "amount": 5000,
+                    "count": 1,
+                    "onlyRecordNewlyZero": true
+                  },
+                  {
+                    "type": "destroy",
+                    "count": 1,
+                    "filter": {
+                      "lastTarget": true
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "hand",
+              "count": "all"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS51-065-e1b",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "last": {
+                  "color": [
+                    "purple",
+                    "yellow"
+                  ]
+                }
+              },
+              "then": {
+                "type": "sequence",
+                "actions": [
+                  {
+                    "type": "bpMinus",
+                    "amount": 5000,
+                    "count": 1,
+                    "onlyRecordNewlyZero": true
+                  },
+                  {
+                    "type": "destroy",
+                    "count": 1,
+                    "filter": {
+                      "lastTarget": true
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "hand",
+              "count": "all"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS51-065-e2",
+        "kind": "kourinOriginFreeSummon",
+        "levels": [
+          2,
+          3
+        ],
+        "pay": {
+          "fixed": 1
+        },
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "stackedPick": {
+          "cardType": "spirit",
+          "family": [
+            "魔影",
+            "妖戒"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS51-066",
+    "name": "古代想機ヌム",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "god"
+    ],
+    "family": [
+      "想獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分のデッキを上から4枚オープンできる。\nその中の系統：「剣刃」を持つブレイヴカード1枚を、コストを支払わずに召喚できる。\n残ったカードは好きな順番でデッキの下に戻す。\nLv2･Lv3『このスピリットのアタック時』\n自分のカード名：「古代想機ネイト」1体を回復させる。",
+    "effects": [
+      {
+        "id": "BS51-066-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 4
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "summon",
+              "pay": "free",
+              "count": 1,
+              "optional": true,
+              "pick": {
+                "cardType": "brave",
+                "family": "剣刃"
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "deckBottom",
+              "count": "all"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS51-066-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "refresh",
+          "count": 1,
+          "filter": {
+            "nameIs": "古代想機ネイト"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS51-067",
+    "name": "古代想機ネイト",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "god"
+    ],
+    "family": [
+      "想獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\n自分のデッキを上から3枚オープンできる。\nその中の系統：「剣刃」を持つブレイヴカード1枚を、コストを支払わずに召喚できる。\n残ったカードは好きな順番でデッキの下に戻す。\nLv2･Lv3『このスピリットのアタック時』\n自分のカード名：「古代想機ヌム」1体を回復させる。",
+    "effects": [
+      {
+        "id": "BS51-067-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 3
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "summon",
+              "pay": "free",
+              "count": 1,
+              "optional": true,
+              "pick": {
+                "cardType": "brave",
+                "family": "剣刃"
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "deckBottom",
+              "count": "all"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS51-067-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "refresh",
+          "count": 1,
+          "filter": {
+            "nameIs": "古代想機ヌム"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS51-091",
+    "name": "妖戒ノ調",
+    "type": "magic",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 2,
+    "reduction": [
+      "yellow"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "フラッシュ：\n自分のトラッシュにあるカード名：「琴古ぬし」/「三味ちょうろう」/「琵琶剣士ぼくぼく」1枚ずつを、1コストずつ支払って好きなだけ召喚する。\nこの効果でスピリット3体を召喚したとき、相手のスピリット3体を好きな順番でデッキの下に戻す。",
+    "effects": [
+      {
+        "id": "BS51-091-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "moveCards",
+              "from": "trash",
+              "dest": "summon",
+              "pay": {
+                "fixed": 1
+              },
+              "count": 3,
+              "picksOptional": true,
+              "picks": [
+                {
+                  "cardType": "spirit",
+                  "name": "琴古ぬし"
+                },
+                {
+                  "cardType": "spirit",
+                  "name": "三味ちょうろう"
+                },
+                {
+                  "cardType": "spirit",
+                  "name": "琵琶剣士ぼくぼく"
+                }
+              ]
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastSummonedCount",
+                "atLeast": 3
+              },
+              "then": {
+                "type": "return",
+                "to": "deckBottom",
+                "count": 3
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS51-CP05",
+    "name": "夢幻の天剣トワイライト・ファンタジア",
+    "type": "brave",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "god"
+    ],
+    "family": [
+      "剣刃",
+      "界渡"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": true,
+    "rarity": "CP",
+    "limited": false,
+    "effect": "フラッシュ：\n【アクセル：コスト5(2)】\n(この効果は手札から使用できる)\n自分のライフが5以下のとき、ボイドからコア1個を自分のライフに置く。\nこの効果発揮後、このカードはオープンして手元に置く。\n合体条件：コスト4以上\n【合体中】『このスピリットのアタック時』\n系統：「想獣」を持つスピリットとの合体中、ブロックされたとき、このスピリットは回復し、ブロックされなかったとき、ボイドからコア1個を自分のライフに置く。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 4000
+      }
+    ],
+    "braveConditionText": "コスト4以上",
+    "braveKind": "normal",
+    "braveCondition": {
+      "minCost": 4
+    },
+    "effects": [
+      {
+        "id": "BS51-CP05-e1",
+        "kind": "handActivated",
+        "timing": "flash",
+        "cost": {
+          "pay": 5,
+          "reduction": [
+            "yellow",
+            "yellow"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "if",
+          "cond": {
+            "count": "ownLife",
+            "atMost": 5
+          },
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "placeCores",
+                "from": "void",
+                "to": "life",
+                "count": 1
+              },
+              {
+                "type": "settleDerived"
+              },
+              {
+                "type": "redirectUsedMagic",
+                "to": "tegamoto"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS51-CP05-e2a",
+        "kind": "triggered",
+        "trigger": "onBlocked",
+        "heading": "attack",
+        "eventTarget": "use",
+        "levels": null,
+        "whileCombined": true,
+        "optional": false,
+        "action": {
+          "type": "if",
+          "cond": {
+            "self": {
+              "family": "想獣"
+            }
+          },
+          "then": {
+            "type": "refresh",
+            "target": "self"
+          }
+        }
+      },
+      {
+        "id": "BS51-CP05-e2b",
+        "kind": "triggered",
+        "trigger": "onUnblocked",
+        "heading": "attack",
+        "levels": null,
+        "whileCombined": true,
+        "optional": false,
+        "action": {
+          "type": "if",
+          "cond": {
+            "self": {
+              "family": "想獣"
+            }
+          },
+          "then": {
+            "type": "placeCores",
+            "from": "void",
+            "to": "life",
+            "count": 1
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS51-RV014",
+    "name": "エンジェリックプレッシャー",
+    "type": "magic",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "【ゼロカウンター】\n手札にあるこのカードは、相手がバースト効果以外でコストを支払わずにスピリット/ブレイヴを召喚したとき、コストを支払わずに次の効果をただちに使用できる。\n■相手のスピリット1体をデッキの下に戻す。\nその後、1コスト支払うことで、このカードは手札に戻る。\nフラッシュ：\nこのターンの間、相手のスピリットすべてをBP-3000し、BP0になったとき破壊する。",
+    "effects": [
+      {
+        "id": "BS51-RV014-e1",
+        "kind": "magic",
+        "keyword": "zeroCounter",
+        "timing": "zeroCounter",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "return",
+              "to": "deckBottom",
+              "count": 1
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "pay",
+              "confirmAtResolve": true,
+              "cost": {
+                "type": "removeCores",
+                "side": "own",
+                "from": [
+                  "field",
+                  "reserve"
+                ],
+                "to": "trash",
+                "target": "spread",
+                "count": 1
+              },
+              "then": {
+                "type": "redirectUsedMagic",
+                "to": "hand"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS51-RV014-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "bpMinus",
+              "amount": 3000,
+              "all": true,
+              "onlyRecordNewlyZero": true
+            },
+            {
+              "type": "destroy",
+              "all": true,
+              "filter": {
+                "lastTarget": true
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS51-X05",
+    "name": "転輪十王ゴドウ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "purple",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "天渡",
+      "妖戒"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：魔影/妖戒》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3『このスピリットの煌臨時』\nこのターンの間、相手のスピリット/アルティメット1体をBP-1000する。\nこの効果を10回発揮し、BP0になったとき破壊する。\nLv2･Lv3\nフラッシュ『お互いのアタックステップ』\n自分の手札/トラッシュにある、カード名に「妖戒帝」/「十王」を含むスピリットカード1枚を、1コスト支払って召喚できる。\nこの効果はターンに1回しか使えない。",
+    "effects": [
+      {
+        "id": "BS51-X05-e1",
+        "kind": "kourin",
+        "from": [
+          "hand"
+        ],
+        "kourinKind": "normal",
+        "levels": null,
+        "onto": "spirit",
+        "soul": "trash",
+        "filter": {
+          "family": [
+            "魔影",
+            "妖戒"
+          ]
+        },
+        "window": {
+          "phase": "attack",
+          "turn": "both",
+          "timing": "flash"
+        }
+      },
+      {
+        "id": "BS51-X05-e2",
+        "kind": "triggered",
+        "trigger": "onKourin",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "bpMinus",
+              "amount": 1000,
+              "onlyRecordNewlyZero": true,
+              "repeatCount": 10,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            },
+            {
+              "type": "destroy",
+              "all": true,
+              "filter": {
+                "lastTarget": true,
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ],
+                "maxBp": 0
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS51-X05-e3",
+        "kind": "activated",
+        "timing": "flash",
+        "levels": [
+          2,
+          3
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "oncePerTurn": true,
+        "onceScope": "name",
+        "action": {
+          "type": "moveCards",
+          "from": "hand",
+          "alsoFrom": "trash",
+          "dest": "summon",
+          "count": 1,
+          "pay": {
+            "fixed": 1
+          },
+          "pick": {
+            "cardType": "spirit",
+            "nameIncludes": [
+              "妖戒帝",
+              "十王"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS51-070",
+    "name": "ミョウジンハイドラ",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "blue"
+    ],
+    "family": [
+      "海首"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『相手のターン』\n自分のライフは、ターンごとに、相手の効果では1しか減らされない。\nLv2･Lv3\nこのスピリットに[ソウルコア]が置かれている間、このスピリットはアタックできず、相手の効果を受けない。",
+    "effects": [
+      {
+        "id": "BS51-070-e1",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "turn": "opponent",
+        "constraint": {
+          "type": "lifeGuard",
+          "side": "own",
+          "from": "effect",
+          "byOpponentOnly": true,
+          "max": 1,
+          "per": "turnTotal"
+        }
+      },
+      {
+        "id": "BS51-070-e2a",
+        "kind": "constraint",
+        "levels": [
+          2,
+          3
+        ],
+        "condition": {
+          "selfHasSoulCore": true
+        },
+        "constraint": {
+          "type": "cantAttack"
+        }
+      },
+      {
+        "id": "BS51-070-e2b",
+        "kind": "constraint",
+        "levels": [
+          2,
+          3
+        ],
+        "condition": {
+          "selfHasSoulCore": true
+        },
+        "constraint": {
+          "type": "immuneToEffects",
+          "from": "opponent",
+          "against": [
+            "spirit",
+            "brave",
+            "magic",
+            "nexus",
+            "burst",
+            "ultimate"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS51-071",
+    "name": "ライデンハイドラ",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "blue"
+    ],
+    "family": [
+      "天渡",
+      "海首"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\nボイドからコア1個を系統：「地竜」を持つ自分のスピリットに置く。\nLv2･Lv3『自分のアタックステップ』\n系統：「地竜」を持つ自分のスピリットがアタックしたとき、ボイドからコア1個を系統：「地竜」/「海首」を持つ自分のスピリットに置く。",
+    "effects": [
+      {
+        "id": "BS51-071-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "count": 1,
+          "filter": {
+            "family": "地竜"
+          }
+        }
+      },
+      {
+        "id": "BS51-071-e2",
+        "kind": "fieldEvent",
+        "event": "anySpiritAttacked",
+        "subjectSide": "own",
+        "levels": [
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "subjectFilter": {
+          "family": "地竜"
+        },
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "count": 1,
+          "filter": {
+            "family": [
+              "地竜",
+              "海首"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS51-RV015",
+    "name": "ソリッドボディー",
+    "type": "magic",
+    "colors": [
+      "blue"
+    ],
+    "cost": 4,
+    "reduction": [
+      "blue",
+      "blue",
+      "god"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "【ゼロカウンター】\n手札にあるこのカードは、相手がバースト効果以外でコストを支払わずにスピリット/ブレイヴを召喚したとき、コストを支払わずに次の効果をただちに使用できる。\n■相手のスピリット1体をデッキの下に戻す。\nその後、1コスト支払うことで、このカードは手札に戻る。\nフラッシュ：\nこのターンの間、系統：「造兵」を持つ自分のスピリットすべてのコストを+2する。\nその後、このターンの間、そのスピリットは疲労状態でブロックできる。",
+    "effects": [
+      {
+        "id": "BS51-RV015-e1",
+        "kind": "magic",
+        "keyword": "zeroCounter",
+        "timing": "zeroCounter",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "return",
+              "to": "deckBottom",
+              "count": 1
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "pay",
+              "confirmAtResolve": true,
+              "cost": {
+                "type": "removeCores",
+                "side": "own",
+                "from": [
+                  "field",
+                  "reserve"
+                ],
+                "to": "trash",
+                "target": "spread",
+                "count": 1
+              },
+              "then": {
+                "type": "redirectUsedMagic",
+                "to": "hand"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS51-RV015-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "timedEffect",
+              "duration": "turn",
+              "side": "own",
+              "all": true,
+              "filter": {
+                "family": "造兵"
+              },
+              "content": [
+                {
+                  "type": "cost",
+                  "amount": 2
+                }
+              ]
+            },
+            {
+              "type": "timedEffect",
+              "duration": "turn",
+              "side": "own",
+              "all": true,
+              "filter": {
+                "family": "造兵"
+              },
+              "content": [
+                {
+                  "type": "canBlockWhileRested"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  }
+]

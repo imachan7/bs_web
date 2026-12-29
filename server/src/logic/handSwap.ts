@@ -11,7 +11,7 @@ import { handCardUseTaxDenial } from "../../../shared/rules/handCardTax"
 import { payHandCardUseTax } from "./effectTax"
 import { cardSelfCantReturnOrSwap } from "../../../shared/rules/cardSelfImmunity"
 import { matchesTarget } from "../../../shared/rules/targetFilter"
-import { handCardBanned, trashCardEffectsDisabled, zoneSpiritEffectsDisabled } from "../../../shared/rules"
+import { handCardBanned, tegamotoCardsBanned, trashCardEffectsDisabled, zoneSpiritEffectsDisabled } from "../../../shared/rules"
 import { unknownCondition } from "../../../shared/unknownCondition"
 import type { CardInstance, EffectAction, GameState, PlayerId } from "../type"
 import type { ActionHandler } from "./actions/types"
@@ -19,9 +19,10 @@ import type { CollectedTrigger } from "./blockDeclared"
 import { COST_PAYMENT, heldEffectId, holdDerived } from "./derivedSettle"
 import { fireFieldEventTriggers } from "./fieldEventTriggers"
 import { effectPayLabel, isFreeSummonByNameUsed, resolveHandFreeSummon } from "./handFreeSummon"
-import { getCard, log, opponentOf, suspend } from "./GameState"
+import { getCard, log, opponentOf, pushSameEffectContinuation, suspend } from "./GameState"
 import { moveKourinOriginsTo } from "./keywords/kourin"
 import { refreshLevelAsOverrides } from "./state/continuous"
+import { clearCardSwapTimedEffects } from "./state/timedCardSwap"
 import { requestChoice } from "./targeting"
 import { takeFromTrash, trashTakeableByEffect } from "./zones/trash"
 
@@ -76,6 +77,7 @@ export function swapCardWithFieldSpirit(
     delete target.noOnSummon
     delete target.deckSideCores
 
+    clearCardSwapTimedEffects(state, target.instanceId)
     refreshLevelAsOverrides(state)
     notifySwapped(state, pid, target, oldDest === "trash" ? "trash" : "hand")
     return { oldCardId }
@@ -89,6 +91,7 @@ export function ownSpiritSwappedInHandItems(state: GameState, pid: PlayerId, swa
         for (const cardId of cards) {
             if (zoneSpiritEffectsDisabled(state, cardId)) continue
             if (zone === "hand" && handCardBanned(state, pid, cardId) !== null) continue
+            if (zone === "tegamoto" && tegamotoCardsBanned(state, pid, cardId) !== null) continue
             if (zone === "trash" && trashCardEffectsDisabled(state, cardId, pid)) continue
             const effect = getCard(cardId).effects.find((e) => e.kind === "freeSummonFromHand" && e.event === "ownSpiritSwappedIn")
             if (!effect || effect.kind !== "freeSummonFromHand" || effect.event !== "ownSpiritSwappedIn") continue
@@ -214,6 +217,7 @@ export const handSwapWithFieldInternalHandler: ActionHandler<"handSwapWithFieldI
 // （doActivateAbility の resolveAction／再開ハンドラの ctx.resolve）が行う。
 // 中断したときは "asked"、成立しなかったときは null
 export type SwapWithHandResult = { then: EffectAction; sourceCardId: string; inst: CardInstance } | "asked" | null
+export type SwapWithHandResolver = (action: EffectAction, inst: CardInstance, sourceCardId: string) => void
 
 function applySwapWithHand(
     state: GameState,
@@ -228,12 +232,50 @@ function applySwapWithHand(
     const sourceCardId = inst.cardId
     noteCoverage(effect, "swapWithHand")
     player.hand.splice(handIndex, 1)
-    const { oldCardId } = swapCardWithFieldSpirit(state, pid, handCardId, inst, "keep", "hand")
+    const posture = effect.refreshed === true ? "refreshed" : "keep"
+    const { oldCardId } = swapCardWithFieldSpirit(state, pid, handCardId, inst, posture, "hand")
+    const postureText = posture === "refreshed" ? "回復状態で" : ""
     log(
         state,
-        `${player.name}は${getCard(oldCardId).name}を手札の${getCard(handCardId).name}と入れ替え、${getCard(oldCardId).name}を手札に戻した。`,
+        `${player.name}は${getCard(oldCardId).name}を手札の${getCard(handCardId).name}と${postureText}入れ替え、${getCard(oldCardId).name}を手札に戻した。`,
     )
-    return effect.then !== undefined ? { then: effect.then, sourceCardId, inst } : null
+    // キーワードラベルを持つ入れ替え（【NT-D】等）は解決完了後に ownKeywordActivated を1回出す（doActivateAbility と同型）
+    const after: EffectAction[] = effect.keyword !== undefined
+        ? [{ type: "settleDerived" }, { type: "keywordActivatedInternal", keyword: effect.keyword, source: structuredClone(inst), effectId: effect.id }]
+        : []
+    const followUps: EffectAction[] = [...(effect.then !== undefined ? [effect.then] : []), ...after]
+    if (followUps.length === 0) return null
+    const combined: EffectAction = followUps.length === 1 ? followUps[0]! : { type: "sequence", actions: followUps }
+    return { then: combined, sourceCardId, inst }
+}
+
+function runSwapWithHand(
+    state: GameState,
+    pid: PlayerId,
+    inst: CardInstance,
+    effect: SwapWithHandEffect,
+    handIndex: number,
+    resolve: SwapWithHandResolver,
+): SwapWithHandResult {
+    // 【NT-D】の「このとき」効果は入れ替えより先に解決する（Q1246・Q17213・Q17215）
+    if (effect.beforeSwap !== undefined) {
+        const sourceCardId = inst.cardId
+        resolve(effect.beforeSwap, inst, sourceCardId)
+        if (state.pendingChoice) {
+            pushSameEffectContinuation(state, [{
+                kind: "action",
+                actorPid: pid,
+                action: { type: "swapWithHandInternal", instanceId: inst.instanceId, effectId: effect.id, handIndex, beforeDone: true },
+                selfInstanceId: inst.instanceId,
+                sourceCardId,
+                sourceColors: getCard(sourceCardId).colors,
+                sourceType: "spirit",
+            }])
+            return "asked"
+        }
+        if (!state.players[pid].field.spirits.some((s) => s.instanceId === inst.instanceId)) return null
+    }
+    return applySwapWithHand(state, pid, inst, effect, handIndex)
 }
 
 export function doSwapWithHand(
@@ -242,6 +284,7 @@ export function doSwapWithHand(
     inst: CardInstance,
     effect: SwapWithHandEffect,
     handIndices: number[],
+    resolve: SwapWithHandResolver,
 ): SwapWithHandResult {
     if (state.interactiveTargets && handIndices.length >= 2) {
         suspend(state, {
@@ -260,19 +303,30 @@ export function doSwapWithHand(
         })
         return "asked"
     }
-    return applySwapWithHand(state, pid, inst, effect, handIndices[0]!)
+    return runSwapWithHand(state, pid, inst, effect, handIndices[0]!, resolve)
 }
 
 export const swapWithHandInternalHandler: ActionHandler<"swapWithHandInternal"> = (ctx, action) => {
     const { state, owner, chosenCardIndex } = ctx
-    if (chosenCardIndex === undefined) return
+    const handIndex = action.handIndex ?? chosenCardIndex
+    if (handIndex === undefined) return
     const player = state.players[owner]
     const inst = player.field.spirits.find((s) => s.instanceId === action.instanceId)
     if (!inst) return
     // 選択の間に盤面が変わっていたら、共通判定で確かめ直して候補外なら入れ替えない
-    const checked = swapWithHandCheck(state, owner, inst, action.effectId, { resume: true })
-    if (typeof checked === "string" || !checked.handIndices.includes(chosenCardIndex)) return
-    const result = applySwapWithHand(state, owner, inst, checked.effect, chosenCardIndex)
+    // beforeSwap 完了後の再開は、beforeSwap 自身が条件のシンボル2つ以上スピリットを破壊していることがあるので条件は再確認しない
+    const checked = swapWithHandCheck(state, owner, inst, action.effectId, { resume: true, ...(action.beforeDone === true ? { skipCondition: true as const } : {}) })
+    if (typeof checked === "string" || !checked.handIndices.includes(handIndex)) return
+    const result = action.beforeDone === true
+        ? applySwapWithHand(state, owner, inst, checked.effect, handIndex)
+        : runSwapWithHand(state, owner, inst, checked.effect, handIndex, (act, targetInst, sourceCardId) =>
+              ctx.resolve(act, {
+                  self: targetInst,
+                  sourceColors: getCard(sourceCardId).colors,
+                  sourceType: "spirit",
+                  sourceCardId,
+              }),
+          )
     if (result !== null && result !== "asked") {
         ctx.resolve(result.then, {
             self: result.inst,
@@ -283,7 +337,7 @@ export const swapWithHandInternalHandler: ActionHandler<"swapWithHandInternal"> 
     }
 }
 
-// 効果アクションから呼ぶ、このスピリットと手札/トラッシュのカードの同状態入れ替え（FC4-10・CB04-057）。
+// 効果アクションから呼ぶ、このスピリットと手札/トラッシュのカードの入れ替え（FC4-10・CB04-057、F49-10・BS49-020）。
 // 元のスピリット（と煌臨元）は取り元と同じ置き場へ移す（手札→手札、トラッシュ→トラッシュ。2026-12-25 ユーザー確認）。
 function applySwapSelfWithZone(
     state: GameState,
@@ -291,6 +345,7 @@ function applySwapSelfWithZone(
     inst: CardInstance,
     zone: "hand" | "trash",
     cardId: string,
+    posture: "keep" | "refreshed",
 ): void {
     const player = state.players[pid]
     if (zone === "hand") {
@@ -305,12 +360,13 @@ function applySwapSelfWithZone(
         unknownCondition("applySwapSelfWithZone.zone", zone)
         return
     }
-    const { oldCardId } = swapCardWithFieldSpirit(state, pid, cardId, inst, "keep", zone)
+    const { oldCardId } = swapCardWithFieldSpirit(state, pid, cardId, inst, posture, zone)
     const zoneLabel = zone === "hand" ? "手札" : "トラッシュ"
     const destText = zone === "hand" ? "手札に戻した" : "トラッシュに置いた"
+    const postureText = posture === "refreshed" ? "回復状態で" : ""
     log(
         state,
-        `${player.name}は${getCard(oldCardId).name}を${zoneLabel}の${getCard(cardId).name}と入れ替え、${getCard(oldCardId).name}を${destText}。`,
+        `${player.name}は${getCard(oldCardId).name}を${zoneLabel}の${getCard(cardId).name}と${postureText}入れ替え、${getCard(oldCardId).name}を${destText}。`,
     )
 }
 
@@ -341,8 +397,9 @@ export const swapSelfWithZoneHandler: ActionHandler<"swapSelfWithZone"> = (ctx, 
         log(state, `${sourceName}：入れ替えられるカードがなかった。`)
         return
     }
+    const posture = action.refreshed === true ? "refreshed" : "keep"
     if (!state.interactiveTargets || entries.length === 1) {
-        applySwapSelfWithZone(state, owner, self, entries[0]!.zone, entries[0]!.cardId)
+        applySwapSelfWithZone(state, owner, self, entries[0]!.zone, entries[0]!.cardId, posture)
         return
     }
     suspend(state, {
@@ -354,7 +411,7 @@ export const swapSelfWithZoneHandler: ActionHandler<"swapSelfWithZone"> = (ctx, 
         optionCards: entries.map((e) => ({ cardId: e.cardId, zone: e.zone })),
         optional: true,
         skipLabel: "入れ替えない",
-        action: { type: "swapSelfWithZoneInternal", targetInstanceId: self.instanceId, sourceCardId, entries },
+        action: { type: "swapSelfWithZoneInternal", targetInstanceId: self.instanceId, sourceCardId, entries, ...(action.refreshed ? { refreshed: true as const } : {}) },
         selfInstanceId: self.instanceId,
         sourceCardId,
         effectSource: { type: "spirit", colors: getCard(sourceCardId).colors, instanceId: self.instanceId },
@@ -370,5 +427,5 @@ export const swapSelfWithZoneInternalHandler: ActionHandler<"swapSelfWithZoneInt
     const inst = state.players[owner].field.spirits.find((s) => s.instanceId === action.targetInstanceId)
     if (!inst) return
     if (!canSwapWithFieldSpirit(state, owner, inst, {}, { sourceCardId: action.sourceCardId, isChange: false, oldDest: entry.zone })) return
-    applySwapSelfWithZone(state, owner, inst, entry.zone, entry.cardId)
+    applySwapSelfWithZone(state, owner, inst, entry.zone, entry.cardId, action.refreshed === true ? "refreshed" : "keep")
 }

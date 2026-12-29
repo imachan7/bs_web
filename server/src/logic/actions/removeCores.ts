@@ -58,6 +58,7 @@ import { takeCoresFromGrandwalker } from "../grandwalker/cores"
 import { grandwalkerTakeableCores, matchingGrandwalkers } from "../../../../shared/rules/grandwalker"
 import { askCoreRemoveRedirect, coreRemoveRedirectEffectOf, coreRemoveRedirectHandCandidates } from "../coreRemoveRedirect"
 import { boardResistanceAgainst } from "../../../../shared/rules/resistance"
+import { soulCoreToTrashBlocked } from "../../../../shared/rules/constraints"
 
 type RemoveCoresAction = Extract<EffectAction, { type: "removeCores" }>
 type SoulCoreHandling = NonNullable<RemoveCoresAction["soulCore"]>
@@ -202,23 +203,34 @@ function takeFromZone(ctx: ActionCtx, pid: PlayerId, kind: "reserve" | "trash", 
 }
 
 function takeFromNexus(ctx: ActionCtx, pid: PlayerId, nx: CardInstance, amount: number, to: Dest, includeSoul: boolean, soulCore?: SoulCoreHandling): number {
-    const { state, owner } = ctx
+    const { state, owner, srcType } = ctx
     const player = state.players[pid]
-    let taken = Math.min(amount, removableCoresAt(state, pid, { kind: "instance", inst: nx }, to))
-    if (soulCore !== undefined && "exclude" in soulCore) taken = Math.min(taken, normalCoresOn(player, nx))
+    const cap = coreRemovalCapacity(state, {
+        ownerPid: pid,
+        target: nx,
+        amount,
+        cause: "effect",
+        actorPid: owner,
+        sourceType: srcType,
+        ...(to === "reserve" ? { toReserve: true as const } : {}),
+    })
+    const canMoveSoul = (to === "reserve" || to === "trash") && !(to === "trash" && soulCoreToTrashBlocked(state, pid)) && !(soulCore !== undefined && "exclude" in soulCore)
+    const maxSoul = canMoveSoul && cap.soul ? 1 : 0
+    const maxNormal = Math.min(cap.normal, normalCoresOn(player, nx))
+    const taken = Math.min(amount, removableCoresAt(state, pid, { kind: "instance", inst: nx }, to), maxNormal + maxSoul)
     if (taken <= 0) return 0
-    const hasSoul = (to === "reserve" || to === "trash") && soulCoreOnInstance(player, nx.instanceId)
-    const normal = normalCoresOn(player, nx)
-    const takeSoul = soulCore !== undefined && "exclude" in soulCore ? false : hasSoul && (includeSoul || taken > normal)
-    const normalTaken = taken - (takeSoul ? 1 : 0)
+    const takeSoul = maxSoul === 1 && (includeSoul || taken > maxNormal)
+    const normalTaken = Math.min(maxNormal, taken - (takeSoul ? 1 : 0))
+    const actual = normalTaken + (takeSoul ? 1 : 0)
+    if (actual <= 0) return 0
     if (normalTaken > 0) nx.cores -= normalTaken
     if (takeSoul && moveSoulCore(player, { zone: to as "reserve" | "trash" })) {
         if (to === "trash") recordMovedSoulCoreToTrash(state, true)
         ctx.notifySoulCoreTrashed?.(pid)
     }
-    depositNormalAndLog(state, pid, soulCore !== undefined && "nonSoulTo" in soulCore ? soulCore.nonSoulTo : to, normalTaken, taken, `${getCard(nx.cardId).name}（ネクサス）`)
+    depositNormalAndLog(state, pid, soulCore !== undefined && "nonSoulTo" in soulCore ? soulCore.nonSoulTo : to, normalTaken, actual, `${getCard(nx.cardId).name}（ネクサス）`)
     checkNexusDeplete(state, pid, nx, owner)
-    return taken
+    return actual
 }
 
 // 効果でスピリット／ネクサス／リザーブ／トラッシュからリザーブ／トラッシュへ移すとき、
@@ -235,6 +247,7 @@ function soulForSource(
     const resume = continueWith(ctx, resume0)
     if (resume0.soulCore !== undefined && "exclude" in resume0.soulCore) return false // [ソウルコア]以外だけ（BS39-RV006）。聞かない
     if (to !== "reserve" && to !== "trash") return false
+    if (to === "trash" && soulCoreToTrashBlocked(ctx.state, pid)) return false
     const player = ctx.state.players[pid]
     if (target.kind === to) return false
     if (target.kind === "instance" && !battlers(player).includes(target.inst) && !player.field.nexuses.includes(target.inst)) return false
@@ -533,7 +546,7 @@ export function removeCoresAchievableCountForPay(
         const own = state.players[owner]
         if (!battlers(own).includes(self) && !own.field.nexuses.includes(self)) return 0
         const amount = amountFor(self, countSpec, action.leaveAtLeast)
-        return toVoidOrLife ? Math.min(amount, normalCoresOn(own, self)) : amount
+        return toVoidOrLife || (action.to === "trash" && soulCoreToTrashBlocked(state, owner)) ? Math.min(amount, normalCoresOn(own, self)) : amount
     }
 
     const from = action.from
@@ -556,14 +569,15 @@ export function removeCoresAchievableCountForPay(
     let zones = 0
     for (const pid of pids) {
         const player = state.players[pid]
-        if (from.includes("reserve")) zones += toVoidOrLife ? normalReserveOf(player) : player.reserve
-        if (from.includes("trash")) zones += toVoidOrLife ? normalTrashOf(player) : player.trashCores
+        const normalOnly = toVoidOrLife || (action.to === "trash" && soulCoreToTrashBlocked(state, pid))
+        if (from.includes("reserve")) zones += normalOnly ? normalReserveOf(player) : player.reserve
+        if (from.includes("trash")) zones += normalOnly ? normalTrashOf(player) : player.trashCores
         if (takesSpirits(from)) {
             for (const s of spiritsIn(player, from, filter)) {
                 if (!matchesTarget(state, pid, s, filter, self?.instanceId)) continue
                 if (!canTakeCoresFrom(state, pid, s, effActor, effColors, effType)) continue
                 const allowed = coreRemovalAllowed(state, { ownerPid: pid, target: s, amount: s.cores, cause: "effect", actorPid: effActor, sourceType: effType, ...(action.to === "trash" || action.to === "void" || action.to === "life" ? {} : { toReserve: true as const }) })
-                perInst.push(Math.max(0, Math.min(allowed, s.cores - (action.leaveAtLeast ?? 0), ...(toVoidOrLife ? [normalCoresOn(player, s)] : []))))
+                perInst.push(Math.max(0, Math.min(allowed, s.cores - (action.leaveAtLeast ?? 0), ...(normalOnly ? [normalCoresOn(player, s)] : []))))
             }
         }
         if (takesNexusCandidates(from, filter)) {
@@ -571,7 +585,17 @@ export function removeCoresAchievableCountForPay(
             for (const n of player.field.nexuses) {
                 if (!matchesTarget(state, pid, n, nf, self?.instanceId)) continue
                 if (!canTakeCoresFrom(state, pid, n, owner, srcColors, srcType)) continue
-                perInst.push(toVoidOrLife ? normalCoresOn(player, n) : n.cores)
+                const allowed = coreRemovalAllowed(state, {
+                    ownerPid: pid,
+                    target: n,
+                    amount: n.cores,
+                    cause: "effect",
+                    actorPid: effActor,
+                    sourceType: effType,
+                    ...(action.to === "trash" || action.to === "void" || action.to === "life" ? {} : { toReserve: true as const }),
+                    ...(normalOnly ? { soulMode: "normalOnly" as const } : {}),
+                })
+                perInst.push(Math.max(0, Math.min(allowed, normalOnly ? normalCoresOn(player, n) : n.cores)))
             }
         }
     }
@@ -1143,6 +1167,17 @@ function spreadCandidatesFor(
                     if (removableCoresAt(state, pid, { kind: "instance", inst: n }, to) <= 0) continue
                     if (!matchesTarget(state, pid, n, nexusFilterFor(from, filter), self?.instanceId)) continue
                     if (!canTakeCoresFrom(state, pid, n, owner, srcColors, srcType)) continue
+                    const allowed = coreRemovalAllowed(state, {
+                        ownerPid: pid,
+                        target: n,
+                        amount: n.cores,
+                        cause: "effect",
+                        actorPid: owner,
+                        sourceType: srcType,
+                        ...(to === "reserve" ? { toReserve: true as const } : {}),
+                        ...(to === "void" || to === "life" ? { soulMode: "normalOnly" as const } : {}),
+                    })
+                    if (allowed < 1) continue
                     out.push({ pid, kind: "nexus", inst: n })
                 }
             } else if (zone === "reserve" && removableCoresAt(state, pid, { kind: "reserve" }, to) > 0) out.push({ pid, kind: "reserve" })
@@ -1684,7 +1719,7 @@ function resolveLife(ctx: ActionCtx, action: RemoveCoresAction): void {
         }
         // ライフからライフへはデータに無い組み合わせなので触らない（#1498）
         const rawDest = action.to ?? "trash"
-        const dest = rawDest === "reserve" ? (lifeCoresRedirectDest(state, owner, null, { pid: owner, type: ctx.srcType, inst: self, ...(ctx.sourceCardId !== undefined ? { cardId: ctx.sourceCardId } : {}) }) ?? "reserve") : rawDest
+        const dest = rawDest === "reserve" ? (lifeCoresRedirectDest(state, owner, null, "reserve", { pid: owner, type: ctx.srcType, inst: self, ...(ctx.sourceCardId !== undefined ? { cardId: ctx.sourceCardId } : {}) }) ?? "reserve") : rawDest
         let taken = n
         let soulTaken = false
         if (dest === "life") {
@@ -1772,7 +1807,10 @@ function resolveOpponentLifeDownTo(ctx: ActionCtx, action: RemoveCoresAction): v
     const effectiveN = cap !== undefined ? Math.min(n, cap) : n
     const nextAction = cap !== undefined ? { ...action, lifeGuardCap: cap } : action
     const rawDest = action.to ?? "reserve"
-    const dest = rawDest === "reserve" ? (lifeCoresRedirectDest(state, opp, spiritLifeSource(owner, srcType, self), { pid: owner, type: srcType, inst: self, ...(ctx.sourceCardId !== undefined ? { cardId: ctx.sourceCardId } : {}) }) ?? "reserve") : rawDest
+    const dest =
+        rawDest === "reserve" || rawDest === "trash"
+            ? (lifeCoresRedirectDest(state, opp, spiritLifeSource(owner, srcType, self), rawDest, { pid: owner, type: srcType, inst: self, ...(ctx.sourceCardId !== undefined ? { cardId: ctx.sourceCardId } : {}) }) ?? rawDest)
+            : rawDest
     let taken = effectiveN
     let soulTaken = false
     if (dest === "life") {
@@ -1801,6 +1839,9 @@ function resolveOpponentLifeDownTo(ctx: ActionCtx, action: RemoveCoresAction): v
     if (dest === "redirectedVoid") {
         if (soulTaken) player.reserve += 1
         log(state, `${sourceName}：${player.name}のライフのコア${taken}個を${soulTaken ? "ボイド（[ソウルコア]はリザーブ）" : "ボイド"}に置いた。`)
+    } else if (dest === "redirectedVoidOrTrash") {
+        if (soulTaken) player.trashCores += 1
+        log(state, `${sourceName}：${player.name}のライフのコア${taken}個を${soulTaken ? "ボイド（[ソウルコア]はトラッシュ）" : "ボイド"}に置いた。`)
     } else {
         depositTo(state, opp, dest, taken, "ライフ")
     }

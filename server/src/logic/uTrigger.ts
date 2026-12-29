@@ -9,7 +9,7 @@ import { placeDeckTopToTrash, resolveMilledFromDeck } from "./zones/mill"
 import { trashUnderCards } from "./zones/underCards"
 import { matchesPick } from "./actions/revealAction"
 import { isWaiting, isTrashWaiting } from "../../../shared/rules/waiting"
-import { cardHasFamily, timedContentsOn, countSymbols } from "../../../shared/rules"
+import { cardHasFamily, isAttacking, timedContentsOn, countSymbols } from "../../../shared/rules"
 import { bravesOf, currentLevel, effectSources, instBaseCost } from "../../../shared/rules/level"
 import { entryActive } from "../../../shared/rules/effectStop"
 import { instEffectsSuppressed, instNonContinuousEffectsSuppressed } from "../../../shared/rules"
@@ -22,7 +22,7 @@ import { emitEvent } from "./EffectModules"
 import { reverseHit } from "./uTriggerHitReversal"
 import { counterCandidates, counterCardOf, counterUsesHitCard, guardsHit } from "./uTriggerCounter"
 import { isOnceUsed, markOnceUsed } from "./oncePerTurn"
-import { removePendingHostUTrigger } from "./actions/pay"
+import { removePendingHostUTrigger } from "./actions/pendingHostUTrigger"
 import { tryOfferMillInterruptForAction } from "./millInterrupt"
 
 type UTriggerAction = Extract<EffectAction, { type: "uTrigger" }>
@@ -261,7 +261,7 @@ function hasUTriggerForceCritical(ctx: ActionCtx, self: CardInstance): boolean {
     // whileCombined の継続効果なので、限定しないとアタック時以外の Uトリガー（ブロック時など）にも
     // 効いてしまう。段4での判定は、置き換え（X07-3）の合体アタック判定と同じ形。F5①の判断待ち
     // （段3の窓でブレイヴが外れた場合の読み）は変えない
-    if (!(state.battle?.attackerInstanceId === self.instanceId && bravesOf(state.players[owner], self).length > 0)) return false
+    if (!(isAttacking(state, self.instanceId) && bravesOf(state.players[owner], self).length > 0)) return false
     for (const source of [self, ...bravesOf(state.players[owner], self)]) {
         const level = currentLevel(source).level
         for (const effect of getCard(source.cardId).effects) {
@@ -548,7 +548,7 @@ function uTriggerHitEffects(ctx: ActionCtx, action: UTriggerAction, progress: UT
         const replace = uTriggerHitReplaceEffect(ctx, self)
         if (replace !== null) {
             const allCheap = placed.filter((p) => p.verdict === "hit").every((p) => uTriggerHitCardJudgedCost(ctx, p.cardId, progress) <= replace.effect.maxHitCardCost)
-            const combinedAttack = state.battle?.attackerInstanceId === self.instanceId && bravesOf(state.players[owner], self).length > 0
+            const combinedAttack = isAttacking(state, self.instanceId) && bravesOf(state.players[owner], self).length > 0
             const onceUsed = replace.effect.onceScope === "name" && isOnceUsed(state, owner, replace.source, replace.effect, "triggeredUsedTurn")
             if (allCheap && combinedAttack && !onceUsed) {
                 if (!state.interactiveTargets) {

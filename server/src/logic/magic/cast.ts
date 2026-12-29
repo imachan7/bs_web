@@ -30,7 +30,7 @@ function pushResumeFramesAfterNegate(
     state: GameState,
     owner: PlayerId,
     cardId: string,
-    timing: "main" | "flash" | "triggerCounter" | "zeroCounter",
+    timing: "main" | "flash" | "triggerCounter" | "zeroCounter" | "paidZeroCounter",
     paidCost: boolean,
     triggers: ReturnType<typeof decideMagicUsedTriggers>,
     hitCardId: string | undefined,
@@ -76,7 +76,7 @@ function resolveMagicInner(
     state: GameState,
     owner: PlayerId,
     cardId: string,
-    timing: "main" | "flash" | "triggerCounter" | "zeroCounter",
+    timing: "main" | "flash" | "triggerCounter" | "zeroCounter" | "paidZeroCounter",
     targetInstanceId?: string,
     // 「コストを支払って」使用されたか（BS11-X05 魔導双神ジェミナイズ用。既定はtrue＝通常の使用手続き。
     // 軽減で実質0コストでも支払った扱い。「コストを支払わずに使用」の経路だけがfalseを渡す）
@@ -111,8 +111,8 @@ function resolveMagicInner(
         }
         state.battle.usedMagicCardIds[owner].push(cardId)
     }
-    // 対象の絞り込み・通知・使用時の誘発は main/flash の2値なので、【トリガーカウンター】は flash 扱い。効果を選ぶ timing は元のまま運ぶ
-    const flashTiming = timing === "triggerCounter" || timing === "zeroCounter" ? "flash" : timing
+    // 対象の絞り込み・通知・使用時の誘発は main/flash の2値なので、【トリガーカウンター】等は flash 扱い。効果を選ぶ timing は元のまま運ぶ
+    const flashTiming = timing === "triggerCounter" || timing === "zeroCounter" || timing === "paidZeroCounter" ? "flash" : timing
     const card = getCard(cardId)
     // oncePerBattle の無償化（BS07大天使イスフィール＝「マジックカード1枚を」）は、ここで使い切る。
     // 再発揮（magicRepeatGrant）の消費は resolveMagicEffects 側で別に記録するので、
@@ -124,12 +124,12 @@ function resolveMagicInner(
     if (!declinedFree) consumeOncePerBattleMagicFree(state, owner, card, fromTegamoto)
     emitEvent(state, { type: "magic", pid: owner, cardName: card.name, cardId, timing, logAt: state.log.length })
     // 「マジックを使用したとき」に反応するものは、コストを払い終えた今ここで決める（効果の解決中に出たものは入らない）
-    const triggers = decideMagicUsedTriggers(state, owner, card, flashTiming, paidCost, paidWithSoulCore, fromHand, magicUseId)
+    const triggers = decideMagicUsedTriggers(state, owner, card, flashTiming, paidCost, paidWithSoulCore, fromHand, magicUseId, isUse)
 
     // マジックの無効化（鏡の回廊Lv2／今後の【氷壁】）。効果を1つも解決する前に判定する。
     // 実対戦（interactiveTargets）では防御側に「無効にするか」を確認し、
     // 自動解決（テスト・非interactive）ではコストを払える限り無効にする
-    const negate = findMagicNegateSource(state, owner, card, { fromHand: Boolean(fromHand) })
+    const negate = findMagicNegateSource(state, owner, card, { useZone: fromHand ? "hand" : fromTegamoto ? "tegamoto" : undefined })
     if (negate) {
         if (state.interactiveTargets) {
             suspend(state, {
@@ -146,7 +146,7 @@ function resolveMagicInner(
                     timing,
                     targetInstanceId,
                     ...(eventTargetInstanceId !== undefined ? { eventTargetInstanceId } : {}),
-                    source: { from: "field", instanceId: negate.inst.instanceId },
+                    source: { from: "field", instanceId: negate.inst.instanceId, effectId: negate.effect.id },
                     paidCost,
                     ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}),
                     ...(soulCoreTrashed === true ? { soulCoreTrashed: true as const } : {}),
@@ -154,7 +154,7 @@ function resolveMagicInner(
                     ...(hitCardId !== undefined ? { hitCardId } : {}),
                     ...(isUse ? { isUse: true as const } : {}),
                     ...(magicEntries !== undefined ? { magicEntries } : {}),
-                    ...(fromHand ? { fromHand: true as const } : {}),
+                    ...(fromHand || fromTegamoto ? { useZone: fromHand ? ("hand" as const) : ("tegamoto" as const) } : {}),
                 },
                 action: { type: "noop" },
                 selfInstanceId: negate.inst.instanceId,
@@ -162,7 +162,7 @@ function resolveMagicInner(
             return
         }
         payMagicNegate(state, negate, card)
-        runMagicUsedTriggers(state, owner, card, triggers, undefined, soulCoreTrashed)
+        runMagicUsedTriggers(state, owner, card, triggers, undefined, soulCoreTrashed, undefined, fromHand)
         return
     }
 
@@ -199,7 +199,7 @@ function resolveMagicInner(
             return
         }
         executeHandAccelMagicNegate(state, handNegate, card)
-        runMagicUsedTriggers(state, owner, card, triggers, undefined, soulCoreTrashed)
+        runMagicUsedTriggers(state, owner, card, triggers, undefined, soulCoreTrashed, undefined, fromHand)
         return
     }
 
@@ -243,7 +243,7 @@ function resolveMagicInner(
                 pushResumeFramesAfterNegate(state, owner, cardId, timing, paidCost, triggers, hitCardId, magicEntries, paidWithSoulCore, soulCoreTrashed)
                 return
             }
-            runMagicUsedTriggers(state, owner, card, triggers, undefined, soulCoreTrashed)
+            runMagicUsedTriggers(state, owner, card, triggers, undefined, soulCoreTrashed, undefined, fromHand)
             return
         }
     }
@@ -346,13 +346,15 @@ export function doCastMagic(
     // 自身の効果と付与の効果のどちらで使うかを選び終えたときの、解決するエントリの一覧（#1213）。
     // 省略時は使用を決めた時点で捕捉し、両方あるときは選択待ちを立てる
     magicEntries?: MagicEntryDef[],
+    fromTegamotoFaceDown?: boolean,
 ): string | null {
-    const error = validateCastMagic(state, pid, handIndex, targetInstanceId, paySources, fromTegamoto, exReductionTrashIndices, paySoulCoreFromReserve, useSoulCoreOnly, requestedTiming)
+    const error = validateCastMagic(state, pid, handIndex, targetInstanceId, paySources, fromTegamoto, exReductionTrashIndices, paySoulCoreFromReserve, useSoulCoreOnly, requestedTiming, fromTegamotoFaceDown)
     if (error) return error
 
     const player = state.players[pid]
-    const cardId = fromTegamoto ? player.tegamoto[handIndex] : player.hand[handIndex]
-    if (cardId === undefined) return fromTegamoto ? "手元にカードがありません" : "手札にカードがありません"
+    const anyTegamoto = fromTegamoto === true || fromTegamotoFaceDown === true
+    const cardId = fromTegamotoFaceDown ? player.tegamotoFaceDown[handIndex] : fromTegamoto ? player.tegamoto[handIndex] : player.hand[handIndex]
+    if (cardId === undefined) return anyTegamoto ? "手元にカードがありません" : "手札にカードがありません"
     const card = getCard(cardId)
 
     // 《継召》：除外するトラッシュカードのシンボル列（除外の実移動は payCost の直前。validate済み）
@@ -367,8 +369,9 @@ export function doCastMagic(
     // **払える見込みがあるときだけ**聞く（払えないなら無償で使う以外に道がなく、聞いても意味がない）。
     // 見込みはリザーブだけで見る簡略化（フィールドのコアで払う場合は確認が出ないが、
     // その場合も無償で使えることに変わりはないので不利益にならない）
-    const paidCost = effectiveCost(state, pid, card, true, exReductionSymbols, false, !fromTegamoto)
-    const isFree = paidCost > 0 && effectiveCost(state, pid, card, false, exReductionSymbols, false, !fromTegamoto) === 0
+    const castOrigin = fromTegamotoFaceDown ? ("tegamotoFaceDown" as const) : undefined
+    const paidCost = effectiveCost(state, pid, card, true, exReductionSymbols, false, !anyTegamoto, false, castOrigin)
+    const isFree = paidCost > 0 && effectiveCost(state, pid, card, false, exReductionSymbols, false, !anyTegamoto, false, castOrigin) === 0
     if (freeChoice === undefined && !useSoulCoreOnly && state.interactiveTargets && isFree && player.reserve >= paidCost) {
         suspend(state, {
             pid,
@@ -383,6 +386,7 @@ export function doCastMagic(
                 ...(targetInstanceId !== undefined ? { targetInstanceId } : {}),
                 ...(paySources !== undefined ? { paySources } : {}),
                 ...(fromTegamoto !== undefined ? { fromTegamoto } : {}),
+                ...(fromTegamotoFaceDown === true ? { fromTegamotoFaceDown: true as const } : {}),
                 ...(exReductionTrashIndices !== undefined && exReductionTrashIndices.length > 0
                     ? { exReductionTrashIndices }
                     : {}),
@@ -408,6 +412,7 @@ export function doCastMagic(
             ...(targetInstanceId !== undefined ? { targetInstanceId } : {}),
             ...(paySources !== undefined ? { paySources } : {}),
             ...(fromTegamoto !== undefined ? { fromTegamoto } : {}),
+            ...(fromTegamotoFaceDown === true ? { fromTegamotoFaceDown: true as const } : {}),
             ...(freeChoice !== undefined ? { freeChoice } : {}),
             ...(exReductionTrashIndices !== undefined && exReductionTrashIndices.length > 0 ? { exReductionTrashIndices } : {}),
             ...(paySoulCoreFromReserve !== undefined ? { paySoulCoreFromReserve } : {}),
@@ -488,7 +493,9 @@ export function doCastMagic(
     } else if (surcharge > 0) {
         payCostWithSoul(state, pid, surcharge, paySources, 0, false)
     }
-    if (fromTegamoto) {
+    if (fromTegamotoFaceDown) {
+        player.tegamotoFaceDown.splice(handIndex, 1)
+    } else if (fromTegamoto) {
         player.tegamoto.splice(handIndex, 1)
     } else {
         player.hand.splice(handIndex, 1)
@@ -510,11 +517,11 @@ export function doCastMagic(
     // 「直前に使用されたマジック」を読んでからここと同じ場所を書き換える。先に（resolveMagicの前に）
     // 記録すると自分自身を読んでしまい、後で（無条件に）書き換えるとマジックミラー側の記録を潰してしまう
     const beforeLastMagicCast = state.lastMagicCast
-    const fromHand = !fromTegamoto
+    const fromHand = !anyTegamoto
     if (state.battle) {
         // クライアントが先に選んだ対象は、効果の条件に合うものだけ採用する（usableMagicTarget）
         const target = usableMagicTarget(state, pid, cardId, "flash", targetInstanceId)
-        resolveMagic(state, pid, cardId, "flash", target, true, undefined, undefined, true, undefined, paidWithSoulCore, !!fromTegamoto, fromHand, magicUseId, magicEntries, soulCoreTrashed)
+        resolveMagic(state, pid, cardId, "flash", target, true, undefined, undefined, true, undefined, paidWithSoulCore, anyTegamoto, fromHand, magicUseId, magicEntries, soulCoreTrashed)
         if (state.lastMagicCast === beforeLastMagicCast) {
             state.lastMagicCast = {
                 pid,
@@ -529,7 +536,7 @@ export function doCastMagic(
     } else {
         const timing = usedTiming
         const target = usableMagicTarget(state, pid, cardId, timing, targetInstanceId)
-        resolveMagic(state, pid, cardId, timing, target, true, undefined, undefined, true, undefined, paidWithSoulCore, !!fromTegamoto, fromHand, magicUseId, magicEntries, soulCoreTrashed)
+        resolveMagic(state, pid, cardId, timing, target, true, undefined, undefined, true, undefined, paidWithSoulCore, anyTegamoto, fromHand, magicUseId, magicEntries, soulCoreTrashed)
         if (state.lastMagicCast === beforeLastMagicCast) {
             state.lastMagicCast = {
                 pid,

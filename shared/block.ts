@@ -6,10 +6,13 @@
 // エラー理由の文字列を返し、ブロック可能なら null を返す（サーバーはその文字列をそのまま拒否理由に使う）。
 import type { CardInstance, CardType, Color, PlayerId } from "../server/src/type"
 import type { Board } from "./board"
-import { coreRemovalAllowed, normalCoresOn } from "./rules/coreGate"
-import { blockSelfCoreTollCheck, selfCoreToVoidToll } from "./rules/constraints"
+import { coreRemovalAllowed, normalCoresOn, normalReserveOf } from "./rules/coreGate"
+import { battleSides } from "./rules/battleSides"
+import { blockSelfCoreTollCheck, selfCoreToVoidToll, soulCoreToTrashBlocked } from "./rules/constraints"
 import { exhaustBoardResistance, spiritExhaustDenial, type ExhaustCause } from "./rules/exhaustGate"
 import { instKind, instMinLevelCores } from "./rules/level"
+import { countedSpirits, findCombatant } from "./rules/tenshin"
+import { ALL_ARMOR_NAMES } from "./rules/pierce"
 import { card } from "./cardDb"
 import { COLOR_LABELS } from "../data/constants"
 import {
@@ -112,10 +115,52 @@ export function blockPayCost(
     return total
 }
 
-// このアタッカーをブロックするのにトラッシュへ置くリザーブのコアの数（制約 blockReserveToTrash の合計）
+// このアタッカーをブロックするのにリザーブから置くコアの数（トラッシュ行き・ボイド行き別。制約 blockReserveToTrash）
+export function blockReserveTollCounts(board: Board, attackerPid: PlayerId, attackerInst: CardInstance | undefined): { trash: number; void: number } {
+    if (!attackerInst) return { trash: 0, void: 0 }
+    let trash = 0
+    let toVoid = 0
+    for (const c of activeConstraints(board, attackerPid, attackerInst)) {
+        if (c.type !== "blockReserveToTrash") continue
+        if (c.to === "void") toVoid += c.count
+        else trash += c.count
+    }
+    return { trash, void: toVoid }
+}
+
+// このアタッカーをブロックするのにリザーブから置くコアの合計数（トラッシュ行き＋ボイド行き。制約 blockReserveToTrash）
 export function blockReserveToTrashCount(board: Board, attackerPid: PlayerId, attackerInst: CardInstance | undefined): number {
-    if (!attackerInst) return 0
-    return activeConstraints(board, attackerPid, attackerInst).reduce((n, c) => n + (c.type === "blockReserveToTrash" ? c.count : 0), 0)
+    const counts = blockReserveTollCounts(board, attackerPid, attackerInst)
+    return counts.trash + counts.void
+}
+
+// ブロック時のリザーブ支払い（常在 blockReserveToTrash＋期間つき blockCost reserveCoreToTrash）が足りるかの共通判定。
+// ボイド行きには[ソウルコア]を置けないため通常コアだけで足りる必要があり、合計も通常コア／総リザーブで足りる必要がある。
+// サーバー（RuleValidator）と画面（canBlock）の双方から呼ぶ（WSB-2）
+export function blockReserveTollReason(
+    board: Board,
+    blockerPid: PlayerId,
+    attackerPid: PlayerId,
+    attackerInst: CardInstance | undefined,
+): string | null {
+    const timedTrash = attackerInst
+        ? timedContentsOn(board, attackerInst).reduce((n, c) => n + (c.type === "blockCost" && c.cost === "reserveCoreToTrash" ? c.count : 0), 0)
+        : 0
+    const tolls = blockReserveTollCounts(board, attackerPid, attackerInst)
+    const trashTotal = timedTrash + tolls.trash
+    const voidTotal = tolls.void
+    if (trashTotal === 0 && voidTotal === 0) return null
+    const p = board.players[blockerPid]
+    const normal = normalReserveOf(p)
+    if (voidTotal > 0 && normal < voidTotal) {
+        return `ボイドに置けるリザーブのコアが${String(voidTotal)}個ないためブロックできません`
+    }
+    const totalNeed = trashTotal + voidTotal
+    const totalPayable = soulCoreToTrashBlocked(board, blockerPid) ? normal : p.reserve
+    if (totalPayable < totalNeed) {
+        return `リザーブのコアが${String(totalNeed)}個ないためブロックできません`
+    }
+    return null
 }
 
 // blockCost fieldCoreToTrash（BS25-015）の合計個数。ブロックの追加コストなので、義務ブロックの判定でも
@@ -157,9 +202,9 @@ export function blockDestroyTolls(board: Board, attackerInst: CardInstance | und
         ),
     )
     const attackerOwner: PlayerId | undefined =
-        battlers(board.players.p1).some((s) => s.instanceId === attackerInst.instanceId)
+        findCombatant(board.players.p1, attackerInst.instanceId) !== undefined
             ? "p1"
-            : battlers(board.players.p2).some((s) => s.instanceId === attackerInst.instanceId)
+            : findCombatant(board.players.p2, attackerInst.instanceId) !== undefined
               ? "p2"
               : undefined
     const fromConstraints: BlockDestroyToll[] =
@@ -300,7 +345,7 @@ export function blockSpiritCoreMoveCapacity(
     ) {
         return 0
     }
-    const movable = to === "void" ? normalCoresOn(board.players[blockerPid], sp) : sp.cores
+    const movable = to === "void" || (to === "trash" && soulCoreToTrashBlocked(board, blockerPid)) ? normalCoresOn(board.players[blockerPid], sp) : sp.cores
     const keep = sp.instanceId === blockerInstanceId ? instMinLevelCores(sp) : 0
     const maxRemovable = Math.min(movable, Math.max(0, sp.cores - keep))
     if (maxRemovable <= 0) return 0
@@ -311,7 +356,7 @@ export function blockSpiritCoreMoveCapacity(
         cause: "effect",
         actorPid: rec.ownerPid,
         ...(rec.sourceType !== undefined ? { sourceType: rec.sourceType } : {}),
-        ...(to === "void" ? { soulMode: "normalOnly" as const } : {}),
+        ...(to === "void" || (to === "trash" && soulCoreToTrashBlocked(board, blockerPid)) ? { soulMode: "normalOnly" as const } : {}),
     })
 }
 
@@ -426,6 +471,7 @@ export function blockSpiritCoreCandidates(
     return board.players[blockerPid].field.spirits.filter((sp) => {
         const need = toll.count ?? sp.cores
         if (need <= 0 || sp.cores < need) return false
+        if (soulCoreToTrashBlocked(board, blockerPid) && normalCoresOn(board.players[blockerPid], sp) < need) return false
         if (sp.instanceId === blockerInstanceId && (toll.count === undefined || sp.cores - toll.count < instMinLevelCores(sp))) return false
         return (
             boardResistanceAgainst(board, blockerPid, sp, {
@@ -456,9 +502,12 @@ export function blockSelfCoreTollReason(
     blockerInst: CardInstance,
 ): string | null {
     const selfToll = blockSelfCoreTollCheck(board, blockerPid, blockerInst)
+    if (selfToll.blocked) {
+        return "コアをトラッシュに置けないためブロックできません"
+    }
     if (
         selfToll.count > 0 &&
-        (blockerInst.cores < selfToll.count ||
+        ((soulCoreToTrashBlocked(board, blockerPid) ? normalCoresOn(board.players[blockerPid], blockerInst) : blockerInst.cores) < selfToll.count ||
             coreRemovalAllowed(board, { ownerPid: blockerPid, target: blockerInst, amount: selfToll.count, cause: "cost", actorPid: blockerPid }) < selfToll.count)
     ) {
         return `自分のコアが${String(selfToll.count)}個置けないためブロックできません`
@@ -496,6 +545,8 @@ export function canBlock(
         cantBlockReason(board, blockerPid, blockerInst, attackerPid, attackerInst, opts) ??
         // ブロック自身のコア代償（CB07-016・Q13447 等。RuleValidator と画面で共有）
         blockSelfCoreTollReason(board, blockerPid, blockerInst) ??
+        // 制約 blockReserveToTrash（トラッシュ／ボイド行き）＋期間つき reserveCoreToTrash（RuleValidator と画面で共有。WSB-2）
+        (attackerInst !== undefined ? blockReserveTollReason(board, blockerPid, attackerPid, attackerInst) : null) ??
         // アタッカー側の制約（unblockableBy）
         unblockableReason(board, blockerPid, blockerInst, attackerPid, attackerInst) ??
         // 制約 blockExhaustSpirit：発生源の効果で疲労させられる回復スピリットが他にいなければブロックできない（RuleValidator と画面で共有。Q11955）
@@ -540,7 +591,7 @@ export function unblockableReason(
             if (c.type !== "unblockable") continue
             if (c.opponentOnly && blockerPid === attackerPid) continue
             // 「相手のスピリットが1体もいない間」だけ効く条件（BS25-059）。ブロック宣言のたびに見直す
-            if (c.whileOpponentSpiritsNone === true && board.players[attackerPid === "p1" ? "p2" : "p1"].field.spirits.length > 0) continue
+            if (c.whileOpponentSpiritsNone === true && countedSpirits(board.players[attackerPid === "p1" ? "p2" : "p1"]).length > 0) continue
             if (c.fromLowerLevelSelf && !(currentLevel(blockerInst).level < currentLevel(attackerInst).level)) continue
             if (c.fromMaxCostSelf && !(Math.min(...instAllCosts(blockerInst)) <= Math.max(...instAllCosts(attackerInst)))) continue
             if (c.fromMaxCoresSelf && !(blockerInst.cores <= attackerInst.cores)) continue
@@ -567,7 +618,7 @@ export function unblockableReason(
                 if (instKind(blockerInst) === "ultimate") {
                     return "このスピリットは最もBPの高い相手のスピリットにしかブロックされません"
                 }
-                const oppSpirits = board.players[blockerPid].field.spirits
+                const oppSpirits = countedSpirits(board.players[blockerPid])
                 if (oppSpirits.length === 0) {
                     return "このスピリットは最もBPの高い相手のスピリットにしかブロックされません"
                 }
@@ -602,7 +653,7 @@ export function matchesDirectedAttackFilter(
                 scope: "targeted",
                 sourceType: card(attacker.inst.cardId).type,
                 sourceColors: colorlessWhenAttacking(board, attacker.pid, attacker.inst) ? [] : instColors(attacker.inst),
-                ...(filter.ignoresArmor ? { ignoreAllArmor: true as const } : {}),
+                ...(filter.ignoresArmor ? { pierce: { notStoppedBy: ALL_ARMOR_NAMES } } : {}),
             })
             if (resisted) return "このスピリットは効果を受けないため指定できません"
         }
@@ -719,7 +770,7 @@ export function mandatoryDirectAttackTargetIds(board: Board, pid: PlayerId, inst
 export function designatedBlockerIds(board: Board, defenderPid: PlayerId, attackerPid: PlayerId): string[] {
     const ids = board.battle?.designatedBlockerIds ?? []
     if (ids.length === 0 || !board.battle) return []
-    const attacker = battlers(board.players[attackerPid]).find((s) => s.instanceId === board.battle?.attackerInstanceId)
+    const attacker = findCombatant(board.players[attackerPid], board.battle.attackerInstanceId)
     const declared = board.battle.pendingBlockerIds ?? []
     return ids.filter((id) => {
         if (declared.includes(id)) return false
@@ -745,8 +796,8 @@ export function mustBlockDuty(
 ): { designatedIds: string[]; anyBlockIds: string[] } {
     const empty = { designatedIds: [], anyBlockIds: [] }
     if (!board.battle) return empty
-    const attackerPid: PlayerId = defenderPid === "p1" ? "p2" : "p1"
-    const attacker = battlers(board.players[attackerPid]).find((s) => s.instanceId === board.battle?.attackerInstanceId)
+    const { attackerPid } = battleSides(board)
+    const attacker = findCombatant(board.players[attackerPid], board.battle.attackerInstanceId)
     if (
         blockPayCost(board, attackerPid, attacker) > 0 ||
         blockReserveToTrashCount(board, attackerPid, attacker) > 0 ||

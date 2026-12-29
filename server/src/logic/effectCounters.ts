@@ -1,15 +1,18 @@
 // 効果文の「〜1つにつき」「〜の数」を数える（EffectModules.ts から切り出し。使う側は従来どおり EffectModules から import できる）
 import { matchingGrandwalkers, referencedNexuses } from "../../../shared/rules/grandwalker"
 import { countAllFieldCards } from "../../../shared/rules/allFieldCards"
+import { isSagaBrave } from "../../../shared/rules/sagaBrave"
 import { isTrashWaiting } from "../../../shared/rules/waiting"
 import { noteCoverage } from "../../../shared/coverage"
 import { chimeiBase, chimeiBonus } from "./keywords/chimei"
 import type { CardInstance, CardType, Color, EffectCounter, GameState, PlayerId, ResolvedTargetFilter } from "../type"
-import { imajinPartnerHost, battlers, fieldCandidates, isMagicCard } from "../../../shared/rules"
+import { imajinPartnerHost, battlers, combatants, countedSpirits, fieldCandidates, findCombatantAny, isAttacking, isMagicCard } from "../../../shared/rules"
 import { currentLevel, findInstanceAnywhere, getCard, opponentOf, findBattler } from "./GameState"
 import { matchesPick } from "./actions/revealAction"
 import { countZoneCards } from "./zoneCardCount"
-import { countAuraCounter, countNexusesWeighted, countSpiritsWeighted, countSymbols, effectActiveAtLevel, effectiveBp, instanceSymbolCount, instBaseCost, instColors, instHasColor, cardNameContains, matchesTarget, instMatchesCostFilter, spiritHasFamily, spiritHasKeywordOrLabel, instIsCombined, opponentFieldColorCount, fieldColorCount, ownSymbolColorCount, ownSpiritSymbolColorCount, ownDistinctTeamSpiritCount } from "../../../shared/rules"
+import { countSymbols, handPlusTegamotoSizeOf, tegamotoSizeOf } from "../../../shared/rules/symbols"
+import { tegamotoImmuneFor } from "../../../shared/rules/tegamotoImmunity"
+import { countAuraCounter, countNexusesWeighted, countOwnBraves, countSpiritsWeighted, effectActiveAtLevel, effectiveBp, instanceSymbolCount, instBaseCost, instColors, instHasColor, cardNameContains, matchesTarget, instMatchesCostFilter, spiritHasFamily, spiritHasKeywordOrLabel, instIsCombined, opponentFieldColorCount, fieldColorCount, ownSymbolColorCount, ownSpiritSymbolColorCount, ownDistinctTeamSpiritCount } from "../../../shared/rules"
 import { lastCoresCount, lastDestroyedCountOf, lastDestroyedLevelOf, lastDestroyedSymbolsOf, lastGrandwalkerCoresOf, lastPlacedCoresOf, lastSummonedOf, lastDrawnCount, lastEmptiedSpiritsOf, lastVanishedOf, lastLeftCostOf, lastMovedCount, lastMovedOf, lastNexusCostOf, lastTargetsOf } from "./record"
 import { countExhaustedEnemies, findSpiritAny } from "./EffectModules"
 
@@ -34,13 +37,15 @@ export function countEffectCounter(
     }
     if (counter === "exhaustedEnemies") return countExhaustedEnemies(state, owner, opp, sourceType)
     if (counter === "opponentHand") return state.players[opp].hand.length
-    if (counter === "opponentHandPlusTegamoto") return state.players[opp].hand.length + state.players[opp].tegamoto.length
-    if (counter === "opponentTegamoto") return state.players[opp].tegamoto.length
+    if (counter === "ownHandPlusTegamoto") return handPlusTegamotoSizeOf(state.players[owner])
+    if (counter === "opponentHandPlusTegamoto") return state.players[opp].hand.length + (tegamotoImmuneFor(state, opp, owner, { kind: "count" }) ? 0 : tegamotoSizeOf(state.players[opp]))
+    if (counter === "opponentTegamoto") return tegamotoImmuneFor(state, opp, owner, { kind: "count" }) ? 0 : tegamotoSizeOf(state.players[opp])
+    if (counter === "ownTegamotoFaceDown") return state.players[owner].tegamotoFaceDown.length
     if (counter === "ownHand") return state.players[owner].hand.length
     if (counter === "ownDeck") return state.players[owner].deck.length
     if (counter === "ownSetBursts") return state.players[owner].burstSet ? 1 : 0
     if (counter === "topKourinOriginCost") return self?.kourinOrigins?.[0] ? getCard(self.kourinOrigins[0]).cost : 0
-    if (counter === "ownSpiritsCostTotal") return battlers(state.players[owner]).reduce((n, s) => n + getCard(s.cardId).cost, 0)
+    if (counter === "ownSpiritsCostTotal") return combatants(state.players[owner]).reduce((n, s) => n + getCard(s.cardId).cost, 0)
     if (counter === "lastDestroyedChimei") return lastMovedOf(state).filter((id) => chimeiBase(id) > 0).reduce((n, id) => n + chimeiBase(id) + chimeiBonus(state, owner), 0)
     if (counter === "ownOtherSpirits") {
         return countSpiritsWeighted(state, owner, owner, (s) => s.instanceId !== self?.instanceId, sourceType)
@@ -56,7 +61,7 @@ export function countEffectCounter(
     if (typeof counter === "object" && "keishoExcludedFamily" in counter) {
         return (state.keishoExcludedCardIds ?? []).filter((id) => getCard(id).family.some((f) => counter.keishoExcludedFamily.includes(f))).length
     }
-    if (counter === "opponentUnderCardsTotal") return fieldCandidates(state.players[opp], { kinds: ["spirit", "ultimate"] }).reduce((n, s) => n + (s.underCards?.length ?? 0), 0)
+    if (counter === "opponentUnderCardsTotal") return combatants(state.players[opp]).reduce((n, s) => n + (s.underCards?.length ?? 0), 0)
     if (counter === "opponentReserve") return state.players[opponentOf(owner)].reserve
     if (counter === "ownLife") {
         const as = treatOwnLifeAs ?? (self === null && state.currentEffectSource?.burst === true && state.currentEffectSource.pid === owner ? state.currentEffectSource.treatOwnLifeAs : undefined)
@@ -68,7 +73,7 @@ export function countEffectCounter(
     if (counter === "opponentFieldSpiritColors") return opponentFieldColorCount(state, owner, true)
     if (counter === "ownMonoColorSpiritDistinctColors") {
         const monoColors = new Set<Color>()
-        for (const s of state.players[owner].field.spirits) {
+        for (const s of countedSpirits(state.players[owner])) {
             const c = instColors(s)
             if (c.length === 1) monoColors.add(c[0]!)
         }
@@ -136,7 +141,7 @@ export function countEffectCounter(
         // ホスト側が発生源のときは instanceSymbolCount がブレイヴぶんを含んでいるので変わらない
         if (self.braveCombined) {
             for (const p of ["p1", "p2"] as const) {
-                const host = battlers(state.players[p]).find((sp) =>
+                const host = combatants(state.players[p]).find((sp) =>
                     (sp.braveRefs ?? []).some((r) => r.instanceId === self.instanceId),
                 )
                 if (host) return instanceSymbolCount(host)
@@ -150,7 +155,7 @@ export function countEffectCounter(
         if (!self) return 0
         if (self.braveCombined) {
             for (const p of ["p1", "p2"] as const) {
-                const host = battlers(state.players[p]).find((sp) =>
+                const host = combatants(state.players[p]).find((sp) =>
                     (sp.braveRefs ?? []).some((r) => r.instanceId === self.instanceId),
                 )
                 if (host) return instBaseCost(host)
@@ -160,6 +165,7 @@ export function countEffectCounter(
     }
     if (counter === "burstEventCost") return state.burstEventCost ?? 0
     if (counter === "burstEventCount") return 0 // 適用の直前に count へ書き換え済み（withBurstEventCount）。ここへ来るのは宣言に枚数が載らなかった経路だけ
+    if (counter === "fieldEventCount") return 0 // 適用の直前に count へ書き換え済み（withFieldEventCount）。ここへ来るのは出来事の外で書かれた経路だけ
     if (counter === "burstEventCostTotal") return 0 // 適用の直前に count へ書き換え済み（withBurstDestroyed）。ここへ来るのは members が載らなかった経路だけ
     if (counter === "eventSubjectCost") return 0 // 適用の直前に count へ書き換え済み（withEventSubjectCost）
     if (counter === "openedCostTotal") return 0 // 適用の直前に count へ書き換え済み（withOpenedCostTotal）。ここへ来るのは出来事の外で書かれた経路だけ
@@ -167,7 +173,7 @@ export function countEffectCounter(
     if (counter === "coresGainedThisEvent") return 0 // 適用の直前に count へ書き換え済み（withCoresGainedCount）。ここへ来るのは増加数が載らなかった経路だけ
     if (counter === "blockerCost") {
         const b = state.battle?.blockerInstanceId
-        const f = b ? findSpiritAny(state, b) : undefined
+        const f = b ? findCombatantAny(state, b) : undefined
         return f ? instBaseCost(f.inst) : 0
     }
     if (counter === "attackerCost") {
@@ -176,6 +182,9 @@ export function countEffectCounter(
         return f ? instBaseCost(f.inst) : 0
     }
     if (counter === "lastMoved") return lastMovedCount(state)
+    if (typeof counter === "object" && "lastMoved" in counter) {
+        return lastMovedOf(state).filter((id) => matchesPick(id, counter.lastMoved, lastLeftCostOf(state, id))).length
+    }
     if (counter === "lastSummonedCount") return lastSummonedOf(state).length
     if (counter === "lastDestroyedCount") return lastDestroyedCountOf(state)
     if (counter === "lastDestroyedSymbols") return lastDestroyedSymbolsOf(state)
@@ -223,11 +232,11 @@ export function countEffectCounter(
     }
     if (counter === "ownReserveBattlerCores") {
         const p = state.players[owner]
-        return p.reserve + battlers(p).reduce((n, i) => n + i.cores, 0)
+        return p.reserve + combatants(p).reduce((n, i) => n + i.cores, 0)
     }
     if (counter === "ownCoresTotal" || counter === "opponentCoresTotal") {
         const p = state.players[counter === "ownCoresTotal" ? owner : opp]
-        const onField = [...battlers(p), ...p.field.nexuses, ...p.field.combinedBraves].reduce((n, i) => n + i.cores, 0)
+        const onField = [...combatants(p), ...p.field.nexuses, ...p.field.combinedBraves].reduce((n, i) => n + i.cores, 0)
         return onField + p.reserve + p.trashCores
     }
     if (counter === "selfCores") return self?.cores ?? 0
@@ -257,34 +266,23 @@ export function countEffectCounter(
         return state.revealedCards?.cardIds.filter((id) => matchesPick(id, counter.revealed)).length ?? 0
     }
     if (counter === "ownCombinedSpirits") {
-        return state.players[owner].field.spirits.filter((s) => instIsCombined(s)).length
+        return countedSpirits(state.players[owner]).filter((s) => instIsCombined(s)).length
     }
     if (counter === "ownCombinedBraves") {
         // 効果文は「合体スピリットのブレイヴ」（P047）。合体アルティメットのブレイヴは入らない（B13）
-        return state.players[owner].field.spirits.reduce((n, s) => n + (s.braveRefs?.length ?? 0), 0)
+        return countedSpirits(state.players[owner]).reduce((n, s) => n + (s.braveRefs?.length ?? 0), 0)
     }
     if (counter === "ownBraveSpirits") {
         return state.players[owner].field.spirits.filter((s) => getCard(s.cardId).type === "brave").length
     }
-    // { ownBraves }：スピリット状態のブレイヴ＋合体中のブレイヴすべて（合体先がスピリットでもアルティメットでも数える）。
-    // symbolCount はブレイヴ個体自身のシンボル数（instanceSymbolCount は合体中のブレイヴ個体ではホストを含まない）
+    // { ownBraves }：スピリット状態のブレイヴ＋合体中のブレイヴすべて（合体先がスピリット・アルティメット・創界神ネクサスすべて数える）。
+    // 共有の countOwnBraves に1本化（WSB-1）
     if (typeof counter === "object" && "ownBraves" in counter) {
-        const spec = counter.ownBraves
-        const player = state.players[owner]
-        const braves = [
-            ...player.field.spirits.filter((s) => getCard(s.cardId).type === "brave"),
-            ...player.field.combinedBraves,
-        ]
-        return braves.filter(
-            (b) =>
-                (spec.symbolCount === undefined || instanceSymbolCount(b) === spec.symbolCount) &&
-                (spec.family === undefined || [spec.family].flat().some((f) => getCard(b.cardId).family.includes(f))) &&
-                (spec.color === undefined || instColors(b).includes(spec.color)),
-        ).length
+        return countOwnBraves(state, owner, counter.ownBraves)
     }
     // battlingOpponentCombinedSymbols：self が参加しているバトルの相手側が合体スピリットのときだけそのシンボル数
     if (counter === "battlingOpponentCombinedSymbols") {
-        if (!state.battle || !self) return 0
+        if (!state.battle || !self || state.battle.coAttackerInstanceId === self.instanceId) return 0
         const otherId =
             state.battle.attackerInstanceId === self.instanceId
                 ? state.battle.blockerInstanceId
@@ -296,7 +294,7 @@ export function countEffectCounter(
     }
     // battlingOpponentSymbols：battlingOpponentCombinedSymbols の合体限定を外した版
     if (counter === "battlingOpponentSymbols") {
-        if (!state.battle || !self) return 0
+        if (!state.battle || !self || state.battle.coAttackerInstanceId === self.instanceId) return 0
         const otherId =
             state.battle.attackerInstanceId === self.instanceId
                 ? state.battle.blockerInstanceId
@@ -319,7 +317,7 @@ export function countEffectCounter(
         const filter = counter.opponentSpirits as unknown as ResolvedTargetFilter
         return countSpiritsWeighted(state, owner, opp, (s) => matchesTarget(state, opp, s, filter), sourceType, filter)
     }
-    if ("opponentHandCards" in counter || "opponentTrashCards" in counter || "ownTrashCards" in counter || "ownTegamotoCards" in counter || "selfKourinOrigins" in counter || "allFieldKourinOrigins" in counter || "ownFieldMagics" in counter) {
+    if ("opponentHandCards" in counter || "opponentTrashCards" in counter || "ownTrashCards" in counter || "ownTegamotoCards" in counter || "opponentTegamotoCards" in counter || "selfKourinOrigins" in counter || "allFieldKourinOrigins" in counter || "ownFieldMagics" in counter) {
         return countZoneCards(state, owner, self, counter)
     }
     if ("ownFieldCards" in counter) {
@@ -406,11 +404,10 @@ export function countEffectCounter(
     // timedEffect の target:"self" は置くときに束縛するので、ここへ来るのは解決時に1回だけ数える経路（countOnce など）
     if ("lastTargetBp" in counter) return countEffectCounter(state, owner, self, "lastBp", sourceType)
     if ("ownAttackerBp" in counter) {
-        const atkId = state.battle?.attackerInstanceId
-        if (atkId === undefined) return 0
+        if (!state.battle) return 0
         const filter = counter.ownAttackerBp as unknown as ResolvedTargetFilter
-        const atk = fieldCandidates(state.players[owner], filter).find((s) => s.instanceId === atkId)
-        return atk !== undefined && matchesTarget(state, owner, atk, filter, self?.instanceId) ? effectiveBp(state, owner, atk) : 0
+        const atks = fieldCandidates(state.players[owner], filter).filter((s) => isAttacking(state, s.instanceId) && matchesTarget(state, owner, s, filter, self?.instanceId))
+        return atks.length === 0 ? 0 : Math.max(...atks.map((atk) => effectiveBp(state, owner, atk)))
     }
     if ("bpOfInstance" in counter) return countAuraCounter(state, owner, counter)
     if ("kidoBurstRemovedOpponentSpirits" in counter) {
@@ -432,7 +429,7 @@ export function countEffectCounter(
     // { ownFamily }：familyGrant による付与も含む。配列＝いずれかの系統でOR
     // （onDestroy等で発火する場合、selfはこの時点ですでにフィールドから除去済みのため含まれない）
     const wantedFamilies = Array.isArray(counter.ownFamily) ? counter.ownFamily : [counter.ownFamily]
-    return state.players[owner].field.spirits.filter((s) =>
+    return countedSpirits(state.players[owner]).filter((s) =>
         wantedFamilies.some((f) => spiritHasFamily(state, owner, s, f)),
     ).length
 }

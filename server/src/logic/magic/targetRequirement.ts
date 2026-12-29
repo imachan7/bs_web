@@ -9,10 +9,10 @@ import { destroyBraveHostCandidates } from "../braveTargetGate"
 import { pickAnySideCandidates, pickEnemyCandidates } from "../targeting"
 import { countEffectCounter } from "../EffectModules"
 import { ownBraveCandidates } from "../actions/destroyOwnBrave"
-import { moveCardCandidates } from "../actions/moveCards"
+import { moveCardCandidates } from "../actions/moveCardsCandidates"
 import { fireEffectHasCandidate } from "../actions/fireEffect"
 import { stripRevealedColor } from "../actions/peekHand"
-import { magicEffectsOf, matchesTarget } from "../../../../shared/rules"
+import { isAttacking, magicEffectsOf, matchesTarget } from "../../../../shared/rules"
 import { magicEffectiveColors } from "../../../../shared/cost"
 import { kourinOriginPositioned } from "../../../../shared/rules/kourinOrigin"
 import { kourinOriginFlashMagicCandidates } from "../../../../shared/rules/kourinOriginMagic"
@@ -159,8 +159,7 @@ function targetMissing(state: GameState, pid: PlayerId, action: EffectAction, ca
     if (action.type === "exhaustAndForceBlock") {
         // 疲労済みも選べる。アタッカー自身は「アタックしていない」で除外（actions/forcedBlock.ts と同じ候補）
         const opp = opponentOf(pid)
-        const attacker = state.battle?.attackerInstanceId
-        const matches = (s: CardInstance) => s.instanceId !== attacker && matchesTarget(state, opp, s, (action.filter ?? {}) as never)
+        const matches = (s: CardInstance) => !isAttacking(state, s.instanceId) && matchesTarget(state, opp, s, (action.filter ?? {}) as never)
         return pickEnemyCandidates(state, opp, Infinity, matches, colors, "magic", "exhaust").length === 0
     }
     if (action.type === "bpMinus") {
@@ -223,7 +222,7 @@ function targetMissing(state: GameState, pid: PlayerId, action: EffectAction, ca
     if (action.type === "exhaust" || (action.type === "refresh" && action.target !== "self") || action.type === "placeCores") return anyStateMissing(state, pid, action, card)
     if (!ONE_TARGET_TYPES.has(action.type)) return null
     // ネクサスを戻すマジックは、戻せるネクサスが無ければ「すべて」でも使用できない（2026-10-29 ユーザー確認）
-    if (action.type === "return" && action.to !== "tegamoto" && action.to !== "deckTopOrBottom" && action.nexus === "only") {
+    if (action.type === "return" && action.to !== "tegamoto" && action.to !== "deckTopOrBottom" && action.to !== "trash" && action.nexus === "only") {
         const both = action.anySide || (action.to === "hand" && action.side === "both")
         const sides: PlayerId[] = both ? [pid, opponentOf(pid)] : [opponentOf(pid)]
         return sides.every((side) => state.players[side].field.nexuses.length === 0)
@@ -270,7 +269,7 @@ function anyStateMissing(state: GameState, pid: PlayerId, action: Extract<Effect
     return !found
 }
 
-export function magicTargetMissing(state: GameState, pid: PlayerId, card: CardData, timing: "main" | "flash" | "triggerCounter" | "zeroCounter", paidWithSoulCore?: boolean): boolean {
+export function magicTargetMissing(state: GameState, pid: PlayerId, card: CardData, timing: "main" | "flash" | "triggerCounter" | "zeroCounter" | "paidZeroCounter", paidWithSoulCore?: boolean): boolean {
     const entries = magicEffectsOf(card, state, pid).filter((e) => e.timing === timing)
     if (entries.length === 0) return false
     const prev = state.currentEffectSource

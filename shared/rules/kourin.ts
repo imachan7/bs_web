@@ -14,8 +14,10 @@ import type {
 import type { Board } from "../board"
 import { noteCoverage } from "../coverage"
 import { card } from "../cardDb"
+import { isAttacking } from "./battleSides"
 import { checkHandFlashTimingError, checkMainTimingError } from "../magicTiming"
-import { handCardBanned, tegamotoCardsBanned, timedPlayerRules, trashCardEffectsDisabled, zoneSpiritEffectsDisabled } from "./constraints"
+import { handCardBanned, soulCoreToTrashBlocked, timedPlayerRules, trashCardEffectsDisabled, zoneSpiritEffectsDisabled } from "./constraints"
+import { tegamotoCardsBanned } from "./tegamotoBan"
 import { tegamotoGrantedAllows } from "./tegamotoUseGrant"
 import { coreIntakeRefused } from "./coreIntake"
 import { grandwalkerTakeableCores } from "./grandwalker"
@@ -107,6 +109,18 @@ function kourinCardNexusGrant(kourinCardId: string): TargetFilter | null {
     return null
 }
 
+// 重ねるカード側の許可（このカードは自分のフィールドのマジックカードにも重ねられる。F3435-11・BSC34-X05）
+export function kourinCardFieldMagicGrant(
+    kourinCardId: string,
+): (Extract<EffectDef, { kind: "kourinOntoGrant" }> & { grant: { onto: "fieldMagic"; requireReserveCore: true } }) | null {
+    for (const e of card(kourinCardId).effects) {
+        if (e.kind === "kourinOntoGrant" && e.grant.onto === "fieldMagic") {
+            return e as Extract<EffectDef, { kind: "kourinOntoGrant" }> & { grant: { onto: "fieldMagic"; requireReserveCore: true } }
+        }
+    }
+    return null
+}
+
 // F4：この個体を重ねる先にするとき、持ち主が選べるコスト扱いの一覧（本来のコストは含めない）。
 // target:"self" は重ねる先自身の効果、target:"ownAll" は自分の場の発生源（ネクサス等）から
 // 自分のスピリットすべてへの効果（BS43-087）。ステップ・「アタックしている間」・
@@ -126,7 +140,7 @@ export function kourinTargetCostOptions(
             if (e.costAs.target === "self" && source.instanceId !== target.instanceId) continue
             if (e.costAs.target === "ownAll" && (instKind(target) !== "spirit" || !matchesTarget(board, pid, target, e.costAs.targetFilter as unknown as ResolvedTargetFilter))) continue
             if (e.costAs.phaseTurn !== null && !phaseTurnMatches(board, pid, e.costAs.phaseTurn)) continue
-            if (e.costAs.whileAttacking && board.battle?.attackerInstanceId !== source.instanceId) continue
+            if (e.costAs.whileAttacking && !isAttacking(board, source.instanceId)) continue
             if (!kourinCardMatches(kourinCardId, e.costAs.kourinCardFilter)) continue
             hits.push(e)
         }
@@ -235,6 +249,14 @@ export function canKourinOnto(
                 if (e.kind === "kourinOntoGrant" && e.grant.onto === "nexus") noteCoverage(e, "kourinOntoGrant")
             }
         }
+    } else if (targetType === "magic") {
+        // フィールドのマジックカードへは重ねるカード側の許可が必要（F3435-11。BSC34-X05・Q12348）。
+        // 手札以外からは重ねられず、requireReserveCore 時はリザーブにコアが1個以上必要
+        if (mode.from !== "hand") return false
+        const fmGrant = kourinCardFieldMagicGrant(kourinCardId)
+        if (fmGrant === null) return false
+        if (fmGrant.grant.requireReserveCore && board.players[pid].reserve < 1) return false
+        noteCoverage(fmGrant, "kourinOntoGrant")
     } else {
         return false
     }
@@ -363,10 +385,10 @@ export function canKourinOnto(
 }
 
 // 重ねる先の候補の母集団。印刷された種類に加え、許可で重ねられるネクサス・
-// スピリット状態のブレイヴも母集団に入れて、canKourinOnto で絞る
+// スピリット状態のブレイヴ・フィールドのマジックカードも母集団に入れて、canKourinOnto で絞る
 function kourinCandidatePool(board: Board, pid: PlayerId): CardInstance[] {
     const player = board.players[pid]
-    return [...battlers(player), ...player.field.nexuses]
+    return [...battlers(player), ...player.field.nexuses, ...(player.field.magics ?? [])]
 }
 
 // BS43-002：この個体へ重ねるとき、手札を破棄して[ソウルコア]をトラッシュに置いたものと
@@ -441,6 +463,13 @@ export function kourinCheckCard(
         if (mode.from === "trash" && !effect.from.includes("trash")) {
             return "このカードはトラッシュから煌臨できません"
         }
+        // F51-32（BS51-028）：置き場所ごとの《煌臨》条件（例：トラッシュからは自分のライフが3以下の間だけ）
+        if (mode.from === "hand" || mode.from === "tegamoto" || mode.from === "trash") {
+            const fromCond = effect.fromCondition?.[mode.from]
+            if (fromCond !== undefined && board.players[pid].life > fromCond.ownLifeAtMost) {
+                return `自分のライフが${fromCond.ownLifeAtMost}以下でないため煌臨できません`
+            }
+        }
         // ステップ開始時（BS43-010）はフラッシュ・メインでは重ねられず、通常の《煌臨》は
         // ステップ開始時の誘発では重ねられない。入口が違えば候補にしない（#2007 u08）
         if (mode.timing === "asPrinted" && effect.window.timing !== "flash" && effect.window.timing !== "main") {
@@ -481,7 +510,10 @@ export function kourinCheckCard(
     const baseSoulRaw = judgeKourinSoul(place, baseTreatment)
     // [ソウルコア]を使って煌臨できない（BS46-XX01）／場のコアを取り除けない間は、ソウルコアでは払えない
     const baseSoul =
-        (soulCoreKourinBanned && baseTreatment !== "treatAsPlaced") || (baseSoulRaw.ok && !canMoveKourinSoulFromField(board, pid, baseSoulRaw.moveTo))
+        (soulCoreKourinBanned && baseTreatment !== "treatAsPlaced") ||
+        // opponentNoSoulCoreToTrash（BS49-073・BS51-075）：トラッシュ行きの扱いだけ止める（keep／treatAsPlaced／ライフ／除外／創界神コアは可）
+        (baseSoulRaw.ok && baseSoulRaw.moveTo === "trash" && soulCoreToTrashBlocked(board, pid)) ||
+        (baseSoulRaw.ok && !canMoveKourinSoulFromField(board, pid, baseSoulRaw.moveTo))
             ? { ok: false as const, moveTo: null }
             : baseSoulRaw
     const canKeepOn = (s: CardInstance): boolean =>
@@ -509,9 +541,22 @@ export function kourinCheckCard(
         mode.soul === "asPrinted" &&
         canGodKourinPay(board, pid, cardId, effect.kourinKind.coreTo, godNexusName)
 
+    // 【煌封印】でライフに置く代替（トラッシュに置けない間も重ねられる。fuuinDenial と同じ条件）
+    const canLifeOn = (s: CardInstance): boolean => {
+        if (mode.soul !== "asPrinted" || effect.soul !== "trash") return false
+        if (kourinSoulToLifeEffect(board, pid, s) === null) return false
+        if (!judgeKourinSoul(place, "life").ok) return false
+        if (timedPlayerRules(board, pid).some((r) => r.type === "noFuuinForPid")) return false
+        const soul = board.players[pid].soulCore
+        if (soul?.zone === "instance") {
+            const fromInst = battlers(board.players[pid]).find((x) => x.instanceId === soul.instanceId)
+            if (fromInst !== undefined && coreRemovalAllowed(board, { ownerPid: pid, target: fromInst, amount: 1, cause: "effect", actorPid: pid, soulMode: "soulOnly" }) < 1) return false
+        }
+        return true
+    }
     const candidates = kourinCandidatePool(board, pid).filter((s) =>
         canKourinOnto(board, pid, cardId, effect, mode, s, opts) &&
-        (baseSoul.ok || canKeepOn(s) || canDiscardOn(s) || canGodCore),
+        (baseSoul.ok || canKeepOn(s) || canDiscardOn(s) || canLifeOn(s) || canGodCore),
     )
     if (!baseSoul.ok && !canGodCore && candidates.length === 0) {
         return effect.kourinKind !== "normal"
@@ -661,9 +706,16 @@ export function kourinWouldDeplete(
         : null
     const soul = board.players[pid].soulCore
     const soulOnTarget = soul !== null && soul !== undefined && soul.zone === "instance" && soul.instanceId === target.instanceId
-    const coresAfter = target.cores - (moveTo !== null && soulOnTarget ? 1 : 0)
     const baseMinCores = card(kourinCardId).levels[0]?.cores ?? 1
     const lv1Cost = target.levelCostLv1LockContinuous ?? (baseMinCores + (target.levelCostBonusContinuous ?? 0))
+    // 場のマジックへは重ねる前にリザーブのコア1個以上を置く（F3435-11）。[ソウルコア]がリザーブにあって
+    // それをトラッシュへ移すなら、場マジックに残せる最大コアは reserve - 1
+    if (card(target.cardId).type === "magic") {
+        const soulInReserve = soul !== null && soul !== undefined && soul.zone === "reserve"
+        const maxPlaceable = board.players[pid].reserve - (moveTo !== null && soulInReserve ? 1 : 0)
+        return maxPlaceable < lv1Cost
+    }
+    const coresAfter = target.cores - (moveTo !== null && soulOnTarget ? 1 : 0)
     return coresAfter < lv1Cost
 }
 

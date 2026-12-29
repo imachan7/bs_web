@@ -1,5 +1,7 @@
 // 受け取った状態をDOMへ反映する描画処理
 import { nexusInstances } from "../../shared/rules/grandwalker"
+import { attackingIds, battleSides } from "../../shared/rules/battleSides"
+import { findCombatant } from "../../shared/rules/tenshin"
 import { isWaiting } from "../../shared/rules/waiting"
 import { nextStep } from "../../shared/rules/stepOrder"
 import { renderPhaseBar } from "./ui/phaseBar"
@@ -24,6 +26,7 @@ import { highlightActiveEffectSource, renderPendingChoiceBanner } from "./ui/cho
 import { renderCardPick, renderCardPickWatch } from "./ui/cardPickPanel"
 import { effectiveCost } from "../../shared/cost"
 import { minLevelCores, payAssistCandidates } from "../../shared/rules/activation"
+import { flashSummonOwnCost } from "../../shared/rules/flashSummon"
 import { summonLevelCostBonus, summonMinCores } from "../../shared/rules/summonLevelCost"
 import { extraExcludeDisplayCount, extraExcludeSatisfies } from "../../shared/rules/summonExtraExclude"
 import { canBlock, matchesDirectedAttackFilter as sharedMatchesDirectedAttackFilter } from "../../shared/block"
@@ -54,7 +57,8 @@ import { renderCoreSpreadDock } from "./ui/coreSpreadDock"
 import { payableFieldCores, payingIsCostOnly, payingNeed, payingRemaining, payingStageNeeds, PayingState, exReductionSymbolsFor, ExReductionGroup, exReductionPickedIndices, payingCardId, payingAltPay, payingShinsokuAssistCandidates } from "./ui/paying"
 import { renderField } from "./ui/fieldCard"
 import { renderCardDock } from "./ui/cardDock"
-import { layoutSpirits, revealBattlingSpirits, saveSpiritScroll } from "./ui/spiritLayout"
+import { showsInSpiritZone } from "./ui/grandwalkerCard"
+import { layoutSpirits, revealBattlingSpirits, revealTenshinCards, saveSpiritScroll } from "./ui/spiritLayout"
 import { syncEffectNotice, enqueueNotices, type NoticeInput } from "./ui/effectNotice"
 import { isPcVfxEnabled, onVfxQueueIdle, syncBattleVfx } from "./ui/battleVfx"
 import { renderHand } from "./ui/hand"
@@ -205,15 +209,19 @@ export interface UiState extends ChoiceFilterUi {
     paying: PayingState | null
     // 指定アタックモード：対象選択中のアタッカーと、選べる相手の条件
     directedAttack: { attackerInstanceId: string; filter: DirectAttackFilter } | null
+    // 2体同時アタック（BS49-X08）：1枚目を決めた後、一緒にアタックするもう1枚を選んでいる
+    coAttack: { attackerInstanceId: string; targetSpiritInstanceId?: string; candidateIds: string[] } | null
+    // 2体同時アタックを受けて、選んだブロッカーでどちらをブロックするかを選んでいる
+    blockTarget: { blockerInstanceId: string; attackerIds: string[] } | null
     // 《継召》(kind:"exTrashReduction") と、召喚の追加コスト除外(kind:"summonExtraExclude"：CB06-041)で共用するトラッシュ除外カード選択モード
     exReductionSelect:
-        | { kind: "exReduction"; handIndex: number; fromTegamoto?: true; cardId: string; targetInstanceId?: string; phase: "ask" | "select"; groups: ExReductionGroup[] }
-        | { kind: "extraExclude"; handIndex: number; fromTegamoto?: true; cardId: string; requiredCount: number; groups: ExReductionGroup[]; resume: (picked: number[]) => void }
+        | { kind: "exReduction"; handIndex: number; fromTegamoto?: true; fromTegamotoFaceDown?: true; cardId: string; targetInstanceId?: string; phase: "ask" | "select"; groups: ExReductionGroup[] }
+        | { kind: "extraExclude"; handIndex: number; fromTegamoto?: true; fromTegamotoFaceDown?: true; cardId: string; requiredCount: number; groups: ExReductionGroup[]; resume: (picked: number[]) => void }
         | null
     // 《ソウルマジック》（kind:"soulCoreOnlyCast"）の選択モード:「自分の◯シンボルがあれば[ソウルコア]だけで使用できる」
     // 召喚の追加コスト（summonExtraDiscard）で破棄する手札を選ぶ段。選び終えると resume で支払いへ進む
-    extraDiscardPick: { handIndex: number; fromTegamoto?: true; cardId: string; eligible: number[]; count: number; picked: number[]; optional?: true; resume: (picked: number[]) => void } | null
-    soulCoreOnlySelect: { handIndex: number; fromTegamoto?: true; cardId: string; targetInstanceId?: string } | null
+    extraDiscardPick: { handIndex: number; fromTegamoto?: true; fromTegamotoFaceDown?: true; cardId: string; eligible: number[]; count: number; picked: number[]; optional?: true; resume: (picked: number[]) => void } | null
+    soulCoreOnlySelect: { handIndex: number; fromTegamoto?: true; fromTegamotoFaceDown?: true; cardId: string; targetInstanceId?: string } | null
     // 起動能力が複数発動可能な合体スピリットで「起動」を押したときの選択モード（#772）。
     // 対象はホストの instanceId。候補は表示のたびに activatableAbilities で引き直す
     abilitySelect: { hostInstanceId: string } | null
@@ -225,6 +233,8 @@ export interface UiState extends ChoiceFilterUi {
         inFlash: boolean
         summonable?: true
         fromTegamoto?: true
+        fromTegamotoFaceDown?: true
+        denial?: string
         options?: HandUsageOption[]
     } | null
     magicTiming: "main" | "flash" | null
@@ -236,7 +246,7 @@ export interface UiState extends ChoiceFilterUi {
     // ブレイヴの召喚方法を選択中。ブレイヴは「スピリット状態で単体召喚」と
     // 「合体した状態で召喚（ダイレクトブレイヴ）」のどちらかを毎回選ぶ（2026-08-28 ユーザー指示）。
     // candidateIds は合体先に選べる自分のスピリット（空でも単体召喚の選択肢は出す）
-    braveSummonSelect: { handIndex: number; cardId: string; candidateIds: string[]; mode?: import("../../shared/rules/summonModes").SummonMode; fromTegamoto?: true } | null
+    braveSummonSelect: { handIndex: number; cardId: string; candidateIds: string[]; mode?: import("../../shared/rules/summonModes").SummonMode; fromTegamoto?: true; fromTegamotoFaceDown?: true } | null
     // 代替召喚（kind:"altSummonFromHand"）の方法を選択中。通常召喚と、
     // 支払いに使えるネクサスごとの選択肢を出す（BS10-058 水星神龍メルクリウス・サーペント）
     altSummonSelect: { handIndex: number; cardId: string; candidateNexusIds: string[] } | null
@@ -256,7 +266,7 @@ export interface UiState extends ChoiceFilterUi {
     coreSpreadAuto: boolean // 「確定する」を押して、予定をサーバーの選択へ自動で送っている途中か
     coreSpreadOpen: boolean // spread の帯で一覧を開いているか（最初は帯だけ）
     // バーストを再セットするときの確認待ち（既存のバーストはトラッシュへ送られるため確認をはさむ）
-    burstResetConfirm: { handIndex: number } | null
+    burstResetConfirm: { handIndex: number; fromTegamoto?: true } | null
 }
 
 // 指定アタック（canDirectAttack）を現在レベルで持っていれば対象条件を返す（共有実装）
@@ -351,11 +361,11 @@ function eventBannerText(ev: GameEvent, you: PlayerId): string | null {
 }
 
 // マジックの効果文から、使ったタイミングの部分（「フラッシュ：」以下など）だけを取り出す
-function magicEffectText(cardId: string, timing: "main" | "flash" | "triggerCounter" | "zeroCounter" | undefined): string {
+function magicEffectText(cardId: string, timing: "main" | "flash" | "triggerCounter" | "zeroCounter" | "paidZeroCounter" | undefined): string {
     return displayEffectSection(master(cardId), (text) => {
         if (timing === undefined) return text
-        // 【トリガーカウンター】で発揮するのは「■」の行だけ（フラッシュ効果は発揮しない）
-        if (timing === "triggerCounter" || timing === "zeroCounter") {
+        // 【トリガーカウンター】等で発揮するのは「■」の行だけ（フラッシュ効果は発揮しない）
+        if (timing === "triggerCounter" || timing === "zeroCounter" || timing === "paidZeroCounter") {
             const m = text.match(/■([\s\S]*?)(?=(メイン|フラッシュ)：|$)/)
             return m ? m[1]!.trim() : text
         }
@@ -771,7 +781,7 @@ function processNewEvents(view: GameView): Set<PlayerId> {
                       ? tr`${owner}が ${name} を使用（フラッシュ）`
                       : tr`${owner}が ${name} を使用`,
                 body: ev.cardId !== undefined ? magicEffectText(ev.cardId, ev.timing) : "",
-                icon: ev.timing === "triggerCounter" || ev.timing === "zeroCounter" ? "flash" : ev.timing,
+                icon: ev.timing === "triggerCounter" || ev.timing === "zeroCounter" || ev.timing === "paidZeroCounter" ? "flash" : ev.timing,
                 cardId: ev.cardId,
                 logAt: ev.logAt,
                 phaseOverride: ev.timing === "main" && !view.secondMainStep && !view.extraMainStep ? "main" : undefined,
@@ -885,7 +895,7 @@ export function render(view: GameView, ui: UiState): void {
     const spectating = view.spectating === true
     const myTurn = view.turnPlayer === you
     const myMainFree = myTurn && view.phase === "main" && !view.battle
-    const isDefender = !!view.battle && !myTurn
+    const isDefender = !!view.battle && battleSides(view).defenderPid === you
     // フラッシュ中で自分が優先権を持つか
     const hasPriority = view.priorityPlayer === you && !spectating
     const inFlash = !!view.battle && view.isFlashTiming && hasPriority
@@ -976,10 +986,10 @@ export function render(view: GameView, ui: UiState): void {
     if (endTurnBlockedReason !== null) $("end-turn-blocked-reason").textContent = endTurnBlockedReason
     show(
         "btn-take-life",
-        canDefend && !view.battle?.blockerInstanceId && !pendingChoiceActive && blockObligationReason(view, view.you) === null,
+        canDefend && !view.battle?.blockerInstanceId && !pendingChoiceActive && ui.blockTarget === null && blockObligationReason(view, view.you) === null,
     )
     const anyMode =
-        ui.targeting !== null || ui.awakenTarget !== null || ui.awakenSoulPick !== null || ui.paying !== null || ui.directedAttack !== null || ui.battleSwapSummon !== null || ui.braveSummonSelect !== null || ui.altSummonSelect !== null || ui.combineBrave !== null || ui.kourinSelect !== null || ui.exReductionSelect !== null || ui.soulCoreOnlySelect !== null || ui.extraDiscardPick !== null || ui.magicConfirm !== null || ui.soulSwapSelect !== null || ui.burstResetConfirm !== null || ui.abilitySelect !== null
+        ui.targeting !== null || ui.awakenTarget !== null || ui.awakenSoulPick !== null || ui.paying !== null || ui.directedAttack !== null || ui.coAttack !== null || ui.blockTarget !== null || ui.battleSwapSummon !== null || ui.braveSummonSelect !== null || ui.altSummonSelect !== null || ui.combineBrave !== null || ui.kourinSelect !== null || ui.exReductionSelect !== null || ui.soulCoreOnlySelect !== null || ui.extraDiscardPick !== null || ui.magicConfirm !== null || ui.soulSwapSelect !== null || ui.burstResetConfirm !== null || ui.abilitySelect !== null
     // 画面側の選択の途中は出さない（選ぶボタンの隣に並び、押し間違えると優先権を失う）
     show("btn-pass", inFlash && !pendingChoiceActive && !anyMode)
     // 効果による召喚・配置の支払いのシートでは「対象選択をやめる」を出さない（押しても置く数の選択に戻るだけで、「召喚しない」と紛らわしい。#745）。
@@ -993,12 +1003,15 @@ export function render(view: GameView, ui: UiState): void {
             ? (ui.combineBrave.exchange ? tr`交換をやめる` : tr`合体をやめる`)
             : ui.kourinSelect !== null
               ? tr`煌臨をやめる`
-              : tr`対象選択をやめる`
+              : ui.coAttack !== null || ui.blockTarget !== null
+                ? tr`やめる`
+                : tr`対象選択をやめる`
     // 支払いモードで、これ以上コアを足さなくても成立するときに出す確定ボタン。
     // 代替コスト（手札破棄／デッキ破棄）を「使わない」まま確定したいケースがあるので、
     // コアが足りていても支払いモードへ入る仕様（tryPlay）とセットで必要になる
     show("btn-confirm-pay", ui.paying !== null && ui.paying.step === undefined && payingRemaining(view, ui.paying) === 0)
-    show("btn-attack-player", ui.directedAttack !== null && !ui.directedAttack.filter.onlyInstanceIds)
+    show("btn-attack-player", ui.coAttack !== null || (ui.directedAttack !== null && !ui.directedAttack.filter.onlyInstanceIds))
+    $("btn-attack-player").textContent = ui.coAttack !== null ? tr`1枚でアタック` : tr`プレイヤーへアタック`
     // カードから選ぶ欄は、何の効果か・何をするかを自分の中に出すので、案内の帯は重ねない
     const cardPick = myPendingChoice && !inPaySheet ? view.cardPick : undefined
     show("targeting-info", anyMode || (pendingChoiceActive && !cardPick))
@@ -1169,7 +1182,9 @@ export function render(view: GameView, ui: UiState): void {
     } else if (ui.magicConfirm) {
         const card = master(ui.magicConfirm.cardId)
         const usageOptions = ui.magicConfirm.options
-        const cost = effectiveCost(view, view.you, card, false, [], false, !ui.magicConfirm.fromTegamoto, false, undefined, undefined, true)
+        const isMagic = card.type === "magic"
+        const costOrigin = ui.magicConfirm.fromTegamotoFaceDown ? "tegamotoFaceDown" : ui.magicConfirm.fromTegamoto ? "tegamoto" : undefined
+        const cost = effectiveCost(view, view.you, card, false, [], false, !(isMagic && costOrigin !== undefined), false, costOrigin, undefined, isMagic)
         const head = document.createElement("div")
         head.className = "magic-confirm-head"
         const title = document.createElement("div")
@@ -1177,19 +1192,20 @@ export function render(view: GameView, ui: UiState): void {
         title.textContent = cardName(card)
         const costEl = document.createElement("div")
         costEl.className = "magic-confirm-cost"
+        const baseTotal = isMagic ? card.cost : (flashSummonOwnCost(view, view.you, card.cardId, costOrigin === "tegamoto" ? "tegamoto" : "hand")?.total ?? card.cost)
         if (usageOptions && usageOptions.length > 0) {
             const single = usageOptions.length === 1 ? usageOptions[0] : undefined
             costEl.textContent = single
                 ? single.cost !== undefined
-                    ? single.cost < card.cost
-                        ? tr`コスト ${single.cost}（軽減後・元 ${card.cost}）`
+                    ? single.cost < baseTotal
+                        ? tr`コスト ${single.cost}（軽減後・元 ${baseTotal}）`
                         : tr`コスト ${single.cost}`
                     : tr`手札破棄`
                 : usageOptions
                       .map((o) => (o.cost !== undefined ? tr`${trMessage(o.label)}（コスト ${o.cost}）` : tr`${trMessage(o.label)}（手札破棄）`))
                       .join(" ／ ")
         } else {
-            costEl.textContent = cost < card.cost ? tr`コスト ${cost}（軽減後・元 ${card.cost}）` : tr`コスト ${cost}`
+            costEl.textContent = cost < baseTotal ? tr`コスト ${cost}（軽減後・元 ${baseTotal}）` : tr`コスト ${cost}`
         }
         head.append(title, costEl)
         choiceOptionsEl.appendChild(head)
@@ -1205,6 +1221,12 @@ export function render(view: GameView, ui: UiState): void {
             cancel.dataset.magicConfirm = "cancel"
             cancel.dataset.btnRole = "ghost"
             cancel.textContent = tr`やめる`
+            choiceOptionsEl.appendChild(cancel)
+        } else if (ui.magicConfirm.fromTegamotoFaceDown) {
+            const cancel = document.createElement("button")
+            cancel.dataset.magicConfirm = "cancel"
+            cancel.dataset.btnRole = "ghost"
+            cancel.textContent = tr`閉じる`
             choiceOptionsEl.appendChild(cancel)
         } else if (ui.magicConfirm.summonable) {
             const summon = document.createElement("button")
@@ -1538,6 +1560,12 @@ export function render(view: GameView, ui: UiState): void {
             })()
         const head = awakenName ? tr`${awakenName}の【覚醒】` : tr`【覚醒】`
         $("targeting-info").textContent = tr`${head}：${fromName}から動かすコアを選んでください`
+    } else if (ui.coAttack !== null) {
+        const first = findCombatant(view.players[view.you], ui.coAttack.attackerInstanceId)
+        $("targeting-info").textContent = tr`${first ? cardName(master(first.cardId)) : ""}と同時にアタックするスピリットを選んでください`
+    } else if (ui.blockTarget !== null) {
+        const blocker = findCombatant(view.players[view.you], ui.blockTarget.blockerInstanceId)
+        $("targeting-info").textContent = tr`${blocker ? cardName(master(blocker.cardId)) : ""}でブロックする相手を選んでください`
     } else if (ui.directedAttack !== null) {
         $("targeting-info").textContent =
             ui.directedAttack.filter.onlyInstanceIds
@@ -1547,13 +1575,18 @@ export function render(view: GameView, ui: UiState): void {
         $("targeting-info").textContent = tr`[ソウルコア]交換：交換相手の自分のスピリット/ネクサスを選んでください（通常コア1個以上が必要）`
     } else if (ui.magicConfirm) {
         const card = master(ui.magicConfirm.cardId)
-        const cost = effectiveCost(view, view.you, card)
+        const costOrigin = ui.magicConfirm.fromTegamotoFaceDown ? "tegamotoFaceDown" : ui.magicConfirm.fromTegamoto ? "tegamoto" : undefined
+        const cost = effectiveCost(view, view.you, card, false, [], false, !(card.type === "magic" && costOrigin !== undefined), false, costOrigin, undefined, card.type === "magic")
         const usageOptions = ui.magicConfirm.options
         $("targeting-info").textContent = usageOptions && usageOptions.length >= 2
             ? tr`${cardName(card)}：${usageOptions.map((o) => o.label).join("／")}から選んでください`
-            : ui.magicConfirm.choosable
-                ? tr`${cardName(card)}（コスト${cost}）：メイン効果とフラッシュ効果のどちらを使うか選んでください`
-                : tr`${cardName(card)}（コスト${cost}）を使いますか？`
+            : ui.magicConfirm.fromTegamotoFaceDown && (!usageOptions || usageOptions.length === 0)
+                ? ui.magicConfirm.denial
+                    ? tr`${cardName(card)}（コスト${cost}）：${trMessage(ui.magicConfirm.denial)}`
+                    : tr`${cardName(card)}（コスト${cost}）：今は使えません`
+                : ui.magicConfirm.choosable
+                    ? tr`${cardName(card)}（コスト${cost}）：メイン効果とフラッシュ効果のどちらを使うか選んでください`
+                    : tr`${cardName(card)}（コスト${cost}）を使いますか？`
     } else if (ui.abilitySelect) {
         $("targeting-info").textContent = tr`起動：使う効果を選んでください`
     } else if (ui.soulCoreOnlySelect) {
@@ -1631,7 +1664,12 @@ export function render(view: GameView, ui: UiState): void {
     renderField("my-spirits", "my-nexuses", view, ui, you, !spectating)
     restoreLeavingSlots()
     layoutSpirits()
-    revealBattlingSpirits([view.battle?.attackerInstanceId, view.battle?.blockerInstanceId])
+    revealBattlingSpirits([...attackingIds(view), view.battle?.blockerInstanceId])
+    revealTenshinCards(
+        [...view.players[opp].field.grandwalkers, ...view.players[you].field.grandwalkers]
+            .filter(showsInSpiritZone)
+            .map((g) => g.instanceId),
+    )
     renderRevealPanel(view)
     renderCardPickWatch(view, () => (revealShown = null))
 
@@ -1644,8 +1682,8 @@ export function render(view: GameView, ui: UiState): void {
     renderCardDock(view, ui)
 
     // 手元ボタン
-    const myTegamotoCount = view.players[you].tegamoto?.length ?? 0
-    const oppTegamotoCount = view.players[opp].tegamoto?.length ?? 0
+    const myTegamotoCount = (view.players[you].tegamoto?.length ?? 0) + (view.players[you].tegamotoFaceDownCount ?? 0)
+    const oppTegamotoCount = (view.players[opp].tegamoto?.length ?? 0) + (view.players[opp].tegamotoFaceDownCount ?? 0)
     $("btn-my-tegamoto").textContent = tr`手元(${myTegamotoCount})`
     show("btn-my-tegamoto", myTegamotoCount > 0)
     $("btn-opp-tegamoto").textContent = tr`${sideWord(false, "")}の手元(${oppTegamotoCount})`
@@ -1692,6 +1730,7 @@ export function render(view: GameView, ui: UiState): void {
 
     // バトル情報
     renderBattle(view)
+    if (ui.blockTarget !== null) show("battle-info", false) // ブロックする相手を選ぶ案内だけにする
     renderSpectateButtons(view)
 
     // ログ（内容のヒューリスティックでクラスを付与し、視認性を上げる。サーバーの文字列自体は変更しない）

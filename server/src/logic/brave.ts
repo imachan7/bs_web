@@ -20,6 +20,7 @@ import {
     instKind,
     activeConstraints,
     activeConstraintsWithSource,
+    allBraveHosts,
     braveKeepCores,
     cantSpiritStateBrave,
 
@@ -33,6 +34,7 @@ import {
     imajinDualSwapHosts,
     imajinSwapTargetSlot,
     instColors,
+    isGrandwalkerHost,
     isImajinBrave,
     matchingImajinSlots,
 } from "../../../shared/rules"
@@ -54,7 +56,7 @@ import {
 } from "./EffectModules"
 import { randomId } from "../../../shared/randomId"
 import { removeFromField } from "./leaveField"
-import { normalReserveOf, placeSoulCoreOnSummoned, soulCoreInReserve, transferSoulCorePointer } from "./soulCore"
+import { normalReserveOf, placeSoulCoreOnSummoned, soulCoreInReserve, soulCoreLeavesField, transferSoulCorePointer } from "./soulCore"
 
 // **合体処理の唯一の入口。** ブレイヴの実体を field.combinedBraves へ入れ、
 // ホストが braveRefs で参照する（参照方式。§2.3）。かつては GameEngine.ts の
@@ -120,24 +122,32 @@ export function attachBrave(
     }
     // 異魔神ブレイヴの2体目では実体が既に field.combinedBraves にあるため、追加・コア移動・疲労合成を繰り返さない
     const alreadyCombined = player.field.combinedBraves.some((b) => b.instanceId === brave.instanceId)
+    const hostIsGrandwalker = isGrandwalkerHost(player, host)
     if (!alreadyCombined) {
         // 分離してスピリット状態で field.spirits にいるブレイヴを再合体させる経路（detachBrave.combineToChosenSpirit）
         // では、まずそこから抜く。ダイレクトブレイヴ・召喚直後のインスタンスはそもそも spirits にいないので no-op
         removeFromField(state, pid, brave)
         player.field.combinedBraves.push(brave)
-        // ブレイヴが載せていたコアは必ず一度ホストの上に置く（ブレイヴQ&A Q6。BRAVE.md §6 末尾）
-        host.cores += brave.cores
-        brave.cores = 0
-        // スピリット状態のブレイヴに[ソウルコア]が載っていたら、コア数と一緒にホストへ移す
-        // （数値は上で移っているので、ポインタと写しだけ。#1220）
-        transferSoulCorePointer(player, brave, host)
+        if (hostIsGrandwalker) {
+            // Q1207：スピリット状態の神話ブレイヴを創界神ネクサスへ合体するとき、コアは全部自分のリザーブへ置く
+            soulCoreLeavesField(player, brave, "reserve")
+            player.reserve += brave.cores
+            brave.cores = 0
+        } else {
+            // ブレイヴが載せていたコアは必ず一度ホストの上に置く（ブレイヴQ&A Q6。BRAVE.md §6 末尾）
+            host.cores += brave.cores
+            brave.cores = 0
+            // スピリット状態のブレイヴに[ソウルコア]が載っていたら、コア数と一緒にホストへ移す
+            // （数値は上で移っているので、ポインタと写しだけ。#1220）
+            transferSoulCorePointer(player, brave, host)
+        }
         // スピリット状態のブレイヴの下にあったカードは、合体したスピリットの下へ移す
         // （ルールQ&A【毒刃】編 Q890。分離してもホストの下に残り（Q891）、破壊されてもホストと一緒にトラッシュへ行く（Q892））
         if ((brave.underCards?.length ?? 0) > 0) {
             host.underCards = [...(host.underCards ?? []), ...brave.underCards!]
             delete brave.underCards
         }
-        // 合体時の疲労合成：どちらかが疲労状態なら合体スピリットは疲労状態（§1.3）。異魔神は疲労しないので寄与しない（Q569）
+        // 合体時の疲労合成：どちらかが疲労状態なら合体スピリット／合体した創界神ネクサスは疲労状態（§1.3・Q1211）。異魔神は疲労しないので寄与しない（Q569）
         host.isRested = host.isRested || restedByKind(brave.cardId, brave.isRested)
     }
     host.braveRefs = [...(host.braveRefs ?? []), { slot, instanceId: brave.instanceId }]
@@ -145,9 +155,11 @@ export function attachBrave(
     refreshLevelAsOverrides(state)
     // 「スピリットが合体したとき」（BS11-064 闇の聖剣Lv2）。合体の入口はここ1つなので、
     // 経路（召喚・効果・再合体）を問わず必ず1回だけ発火する。両フィールドから呼び、
-    // 発生源側は subjectSide で自分/相手を絞る
-    fireFieldEventTriggers(state, pid, "anySpiritCombined", { pid, inst: host })
-    fireFieldEventTriggers(state, opponentOf(pid), "anySpiritCombined", { pid, inst: host })
+    // 発生源側は subjectSide で自分/相手を絞る（創界神ネクサスはスピリットではないので発火しない）
+    if (!hostIsGrandwalker) {
+        fireFieldEventTriggers(state, pid, "anySpiritCombined", { pid, inst: host })
+        fireFieldEventTriggers(state, opponentOf(pid), "anySpiritCombined", { pid, inst: host })
+    }
 }
 
 // 効果によるブレイヴの分離（§12.5）。**コアは要らない**（「場を離れるときに残す」＝
@@ -228,10 +240,13 @@ export function separateBravesCantCombine(state: GameState): void {
             if (isWaiting(host)) continue
             // スピリットだけ（アルティメットは対象外。B1）
             if (instKind(host) !== "spirit") continue
-            if ((host.underCards?.length ?? 0) < 1) continue
-            const cant = activeConstraintsWithSource(state, pid, host).find((e) => e.constraint.type === "cantCombine")
-            if (!cant) continue
-            if (!cantCombineFromUnderCardsGrant(state, cant.sourceInstanceId)) continue
+            const cants = activeConstraintsWithSource(state, pid, host).filter((e) => e.constraint.type === "cantCombine")
+            const shouldSeparate = cants.some(
+                (e) =>
+                    (e.constraint.type === "cantCombine" && e.constraint.separateExisting === true) ||
+                    ((host.underCards?.length ?? 0) >= 1 && cantCombineFromUnderCardsGrant(state, e.sourceInstanceId)),
+            )
+            if (!shouldSeparate) continue
             const braves = bravesOf(player, host)
             for (const brave of braves) detachBraveByOwnerChoice(state, pid, host, brave, true)
             separated = true
@@ -311,8 +326,8 @@ export function destroyCombinedBraves(state: GameState, ownerPid: PlayerId, targ
     for (const { host, brave } of passed) {
         // [ソウルコア]が置かれていたかは参照を切る前に控える（ホスト経由の解決が要る。BS31-021-1 と同じ控え）
         const soulCoreAtLeave = instanceHasSoulCore(state, brave)
-        // 左右合体中の異魔神ブレイヴは両側のホストから参照を外す（片側だけだと残りのホストに壊れた参照が残る）
-        for (const h of battlers(player)) {
+        // 左右合体中の異魔神ブレイヴや創界神ネクサス上の神話ブレイヴも含め、すべてのホストから参照を外す
+        for (const h of allBraveHosts(player)) {
             if (!(h.braveRefs ?? []).some((r) => r.instanceId === brave.instanceId)) continue
             h.braveRefs = (h.braveRefs ?? []).filter((r) => r.instanceId !== brave.instanceId)
             if (h.braveRefs.length === 0) delete h.braveRefs
@@ -511,7 +526,7 @@ export function detachBravesOnLeaveFree(state: GameState, ownerPid: PlayerId, ho
     if (braves.length === 0) return
     delete host.braveRefs
     for (const brave of braves) {
-        if (battlers(player).some((sp) => (sp.braveRefs ?? []).some((r) => r.instanceId === brave.instanceId))) {
+        if (allBraveHosts(player).some((sp) => (sp.braveRefs ?? []).some((r) => r.instanceId === brave.instanceId))) {
             continue // まだ別のホストと合体している
         }
         const at = player.field.combinedBraves.findIndex((b) => b.instanceId === brave.instanceId)
@@ -539,11 +554,12 @@ export function detachBravesOnLeave(state: GameState, ownerPid: PlayerId, host: 
     // **もう片方のホストがまだ生きていれば合体したまま**にする
     delete host.braveRefs
     const wasAttacker = state.battle?.attackerInstanceId === host.instanceId
+    const wasCoAttacker = state.battle?.coAttackerInstanceId === host.instanceId
     const wasBlocker = state.battle?.blockerInstanceId === host.instanceId
     const wasCoBlocker = state.battle?.coBlockerInstanceId === host.instanceId // 【連刃】の2体目
     let carried = false
     for (const brave of braves) {
-        if (battlers(player).some((sp) => (sp.braveRefs ?? []).some((r) => r.instanceId === brave.instanceId))) {
+        if (allBraveHosts(player).some((sp) => (sp.braveRefs ?? []).some((r) => r.instanceId === brave.instanceId))) {
             continue // まだ別のホストと合体している
         }
         const at = player.field.combinedBraves.findIndex((b) => b.instanceId === brave.instanceId)
@@ -553,7 +569,7 @@ export function detachBravesOnLeave(state: GameState, ownerPid: PlayerId, host: 
         const mayTegamoto = byOpponent && typeof dest !== "object" && dest !== "tegamoto" && braveMayGoToTegamoto(state, ownerPid, brave)
         state.pendingBraveKeeps = [
             ...(state.pendingBraveKeeps ?? []),
-            { pid: ownerPid, brave, wasAttacker, wasBlocker, ...(wasCoBlocker ? { wasCoBlocker } : {}), hostInstanceId: host.instanceId, ...(forcedKeep ? { forced: true } : {}), ...(noKeep ? { noKeep: true as const } : {}), ...(mayTegamoto ? { mayTegamoto: true as const } : {}), ...(dest !== "trash" ? { dest } : {}), ...(remainedAction && !carried ? { remainedAction } : {}) },
+            { pid: ownerPid, brave, wasAttacker, ...(wasCoAttacker ? { wasCoAttacker } : {}), wasBlocker, ...(wasCoBlocker ? { wasCoBlocker } : {}), hostInstanceId: host.instanceId, ...(forcedKeep ? { forced: true } : {}), ...(noKeep ? { noKeep: true as const } : {}), ...(mayTegamoto ? { mayTegamoto: true as const } : {}), ...(dest !== "trash" ? { dest } : {}), ...(remainedAction && !carried ? { remainedAction } : {}) },
         ]
         if (remainedAction) carried = true
     }
@@ -643,7 +659,7 @@ export function flushBraveKeeps(state: GameState): void {
 // コアを置いたブレイヴを、スピリット状態でフィールドへ戻す（支払いは呼び出し元が済ませてある）
 function keepBrave(
     state: GameState,
-    entry: { pid: PlayerId; brave: CardInstance; wasAttacker: boolean; wasBlocker: boolean; wasCoBlocker?: boolean; remainedAction?: NonNullable<DestroyContext["braveRemainedAction"]>; hostInstanceId?: string; keptIds?: string[] },
+    entry: { pid: PlayerId; brave: CardInstance; wasAttacker: boolean; wasCoAttacker?: boolean; wasBlocker: boolean; wasCoBlocker?: boolean; remainedAction?: NonNullable<DestroyContext["braveRemainedAction"]>; hostInstanceId?: string; keptIds?: string[] },
     need: number,
 ): void {
     const player = state.players[entry.pid]
@@ -654,7 +670,7 @@ function keepBrave(
     emitEvent(state, { type: "braveRemained", pid: entry.pid, cardName: braveName, instanceId: entry.brave.instanceId })
     // 同じホストの残りのエントリに「残した」ことを伝える（バトル継続の質問の候補にするため。#869）。
     // エントリは pendingBraveKeeps の仕組みそのもので運ぶ（state の一時フィールドは使わない）
-    if ((entry.wasAttacker || entry.wasBlocker || entry.wasCoBlocker) && entry.hostInstanceId !== undefined) {
+    if ((entry.wasAttacker || entry.wasCoAttacker || entry.wasBlocker || entry.wasCoBlocker) && entry.hostInstanceId !== undefined) {
         for (const e of state.pendingBraveKeeps ?? []) {
             if (e.hostInstanceId !== entry.hostInstanceId) continue
             e.keptIds = [...(e.keptIds ?? []), entry.brave.instanceId]
@@ -663,7 +679,7 @@ function keepBrave(
     // アタック中なら、ブレイヴがそのままバトルを引き継ぐ（§6.2 の5）。
     // **アタック宣言はやり直さない**＝アタック時効果は再発揮しない（2026-08-25 ユーザー確認。§12 の7）
     refreshLevelAsOverrides(state)
-    const role = entry.wasAttacker ? "attacker" : entry.wasBlocker ? "blocker" : entry.wasCoBlocker ? "coBlocker" : null
+    const role = entry.wasAttacker ? "attacker" : entry.wasCoAttacker ? "coAttacker" : entry.wasBlocker ? "blocker" : entry.wasCoBlocker ? "coBlocker" : null
     if (role) setBattler(state, entry.pid, entry.brave, role)
     // 破壊した側の「ブレイヴをフィールドに残したとき」（destroy の ifBraveRemained。BS25-074）。
     // 発生源の種別・カードIDも渡す（BS25-074 のドローをマジックのドローとして扱い、BS24-094 の倍ドロー確認が出るように。#869）
@@ -682,11 +698,11 @@ function keepBrave(
 // brave は kept のときだけ使う。再開スタックからの呼び出しは kept=false で keptIds に含めて渡す
 export function maybeAskBattleContinue(
     state: GameState,
-    entry: { pid: PlayerId; brave?: CardInstance; wasAttacker: boolean; wasBlocker: boolean; wasCoBlocker?: boolean; hostInstanceId?: string; keptIds?: string[] },
+    entry: { pid: PlayerId; brave?: CardInstance; wasAttacker: boolean; wasCoAttacker?: boolean; wasBlocker: boolean; wasCoBlocker?: boolean; hostInstanceId?: string; keptIds?: string[] },
     kept: boolean,
 ): void {
     if (!state.interactiveTargets) return
-    if (!entry.wasAttacker && !entry.wasBlocker && !entry.wasCoBlocker) return
+    if (!entry.wasAttacker && !entry.wasCoAttacker && !entry.wasBlocker && !entry.wasCoBlocker) return
     if (!state.battle) return
     const hostId = entry.hostInstanceId
     if (hostId === undefined) return
@@ -694,7 +710,7 @@ export function maybeAskBattleContinue(
     if ((state.pendingBraveKeeps ?? []).some((e) => e.hostInstanceId === hostId)) return
     const keptIds = [...(entry.keptIds ?? []), ...(kept && entry.brave !== undefined ? [entry.brave.instanceId] : [])]
     // 決着のあいだに場を離れたものは候補から外す（残っていなければバトルを継続できない）
-    const role = entry.wasAttacker ? "attacker" : entry.wasCoBlocker ? "coBlocker" : "blocker"
+    const role = entry.wasAttacker ? "attacker" : entry.wasCoAttacker ? "coAttacker" : entry.wasCoBlocker ? "coBlocker" : "blocker"
     const candidates = keptIds.filter((id) => state.players[entry.pid].field.spirits.some((sp) => sp.instanceId === id && canTakeBattleRole(state, entry.pid, sp, role)))
     if (candidates.length < 2) return
     if (state.pendingChoice) {

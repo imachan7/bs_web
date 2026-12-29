@@ -12,8 +12,10 @@ export type EffectCounter =
     | "exhaustedEnemies" // 相手フィールドの疲労状態スピリット数
     | "opponentHand" // 相手の手札枚数
     | { opponentHandCards: CardPick } // 相手の手札のうち pick に合う枚数。内容を見た効果（peekOpponentHand count:"all"）の続きでだけ使う
+    | "ownHandPlusTegamoto" // 自分の手札と手元のカードの合計枚数（opponentHandPlusTegamoto の自分版。BS50-041・043「相手と同じか少ない」は { minus: ["ownHandPlusTegamoto", "opponentHandPlusTegamoto"] } の atMost: 0 で書く）
     | "opponentHandPlusTegamoto" // 相手の手札と手元のカードの合計枚数（BS24-112「手札にある/手元に置いてあるカードが合計5枚以上」）
     | "opponentTegamoto" // 相手の手元にあるカードの枚数（BS45-X03）
+    | "ownTegamotoFaceDown" // 自分の手元にある裏向きのカードの枚数（BS48-025・026）
     | "ownSpiritsCostTotal" // 自分のスピリット/アルティメットの印刷コストの合計（合体中のブレイヴは含まない）
     | { ownFieldCostTotal: TargetFilter } // 絞り込みに合う自分のスピリット/アルティメットの今のコスト合計（Q5587）
     | "ownHand" // 自分の手札枚数（IfCond count「自分の手札が4枚以下なら」。26RBS01-107 ほか）
@@ -58,6 +60,7 @@ export type EffectCounter =
     | "lastDestroyedSymbols" // 直前の destroy（まとめて破壊する経路）で実際に破壊できた個体のシンボル数合計（合体ブレイヴ・究極シンボル込み。BS34-X06-2）
     | "lastDestroyedLevel" // 直前の destroy（まとめて破壊する経路）で実際に破壊できた個体の破壊直前のLv合計（BS38-069-1）
     | "lastMoved" // 直前に動いたカードの枚数（logic/record.ts）
+    | { lastMoved: CardPick } // 直前に動いたカード（lastMovedOf）のうち pick に合う枚数（W49-24。BS49-032-1）
     | "lastSummonedCount" // 直前にこの効果で召喚したスピリットの体数（同時召喚は全員。logic/record.ts の lastSummoned。C-16）
     | "lastNexusCost" // 直前に破壊した自分のネクサスの印刷コスト（26RSD06-013「破壊したネクサスのコスト1につき」。lastCost は続く破壊で lastMoved が書き換わるので別に持つ）
     | "lastDrawn" // 直前のドローで引いた枚数（logic/record.ts。26RBS02-X17「ドローしたカード1枚につき」）
@@ -73,6 +76,7 @@ export type EffectCounter =
     | { bpOfInstance: string } // 指定した個体の今の実効 BP（計算のたびに数え直す。場を離れたら 0）。AuraCounter と同じ
     | "lastBp" // 直前に疲労させた個体の実効BP（logic/record.ts）
     | "burstEventCount" // opponentHandAdded のバースト：増えた枚数。宣言に載せて運び、適用の直前に count へ書き換える（withBurstEventCount）ので、数える側は読まない
+    | "fieldEventCount" // fieldEvent の eventCount（opponentHandAdded の増えた枚数など）。適用の直前に count へ掛け合わせて書き換える（withFieldEventCount）ので、数える側は読まない
     | "burstEventCost" // BS15共通器：GameState.burstEventCost（同時破壊では対話で発動者が1値を選ぶ／非対話は最大値）。未設定なら0（BS15-084爆砕轟神掌／BS15-X06鉄の覇王サイゴード・ゴレム）
     | "burstEventCostTotal" // バースト発動時に消滅/破壊された自分のスピリットすべてのコスト合計（合体ブレイヴ込み、場に残したブレイヴは除く）。宣言記録の members から適用直前に count へ書き換える（withBurstDestroyed）。未束縛なら0（BS47-RV006爆砕轟神掌）
     | "selfCores" // このスピリット（self）自身の上に置かれているコア数（selfがnullなら0。BS13-020ブッシュベイベ：「このスピリット上のコア1個につき」）
@@ -90,7 +94,7 @@ export type EffectCounter =
     | "ownCombinedSpirits" // 自分のフィールドの合体スピリット数（braveRefsを持つホストの数。instIsCombinedで判定。BS10-029木星神龍ノブナガード・ゼウシスLv2-3＝「自分の合体スピリット1体につき」）
     | "ownBraveSpirits" // 自分のフィールドで**スピリット状態のブレイヴ**数（card.type==="brave"かつfield.spiritsにいる個体。合体中はfield.combinedBravesなので対象外。BS12-004ドラゴン・フェゼント：「自分のスピリット状態のブレイヴ1体につき」）
     | "ownCombinedBraves" // 自分の合体スピリットに合体しているブレイヴの合計数（braveRefs の長さの総和。スピリット状態のブレイヴは数えない）
-    | { ownBraves: { symbolCount?: number; family?: FamilyFilter; color?: Color } } // 自分のブレイヴすべて（スピリット状態＋合体中。合体先がスピリットでもアルティメットでも数える＝Q22643・Q5123・Q5124）。symbolCount はブレイヴ個体自身の実効シンボル数との完全一致（ホストのシンボルは含まない）。family はブレイヴの系統の絞り（BS29-066・012）。color はブレイヴ個体自身の色（合体先の色は含まない＝FCB08-25・CB08-X05 Q13646）
+    | { ownBraves: { symbolCount?: number; family?: FamilyFilter; color?: Color; onlyColor?: Color; sagaOnly?: true } } // 自分のブレイヴすべて（スピリット状態＋合体中。合体先がスピリットでもアルティメットでも創界神ネクサスでも数える＝Q22643・Q5123・Q5124）。symbolCount はブレイヴ個体自身の実効シンボル数との完全一致（ホストのシンボルは含まない）。family はブレイヴの系統の絞り（BS29-066・012）。color はブレイヴ個体自身の色（合体先の色は含まない＝FCB08-25・CB08-X05 Q13646）。onlyColor はブレイヴ個体自身がその1色だけのもの（2色は数えない。WSB-1）。sagaOnly は神話ブレイヴ（braveKind: "saga"）だけ（系統「神話」では決めない。Q29236）
     | "ownLife" // 自分のライフのコア数（player.life）。BS13-061戴冠する活火山Lv2：「自分のライフのコア1個につき」
     | "opponentLife" // 相手のライフのコア数（発生源の持ち主から見て）
     | "selfBraveCount" // このスピリット（self）に合体しているブレイヴの数（self.braveRefs?.length。BS13-X01光龍騎神サジット・アポロドラゴン【合体中】Lv3：「このスピリットのブレイヴ1つにつき」）
@@ -102,6 +106,7 @@ export type EffectCounter =
     | { opponentSpirits: TargetFilter } // 絞り込みに合う相手のスピリットの数
     | { ownTrashCards: CardPick } // 自分のトラッシュで pick に合うカードの枚数（26系「自分のトラッシュに系統：「瞳剣」を持つマジックカードが2枚以上あるなら」）
     | { ownTegamotoCards: CardPick } // 自分の手元で pick に合うカードの枚数（ownTrashCards の手元版。「自分の手元のアクセルを持つスピリットカード1枚につき」BS37-015・020。#1514）
+    | { opponentTegamotoCards: CardPick } // 相手の手元で pick に合うカードの枚数（ownTegamotoCards の相手版。BS48-033）
     | { ownFieldMagics: CardPick } // 自分のフィールドに残っているマジック（field.magics）で pick に合う枚数（「【歌】を持つマジックカードが自分のフィールドにあるとき」。BSC18-025-3）
     | { waitingEventSubjects: true | string[]; vanished?: true } // 同時に破壊／消滅した対象（eventTargetIds）のうち、解決時点でまだ破壊待機中の個数（vanished:true なら消滅した個数）。bindEventTargets が true を配列へ束縛し、mergeKey 統合時に widenEventTargets が配列を広げる（BS32-046-1）
     | { ownFieldCards: TargetFilter } // 絞り込みに合う自分のスピリットとネクサスの数

@@ -2,7 +2,7 @@
 import type { CardData, CardInstance, Color, GameEvent, GameView, Keyword, PlayerId } from "../../../../server/src/type"
 import { CARD_TYPE_LABELS } from "../../../../data/constants"
 import { cardName as displayCardName, tr, trText } from "../../../../shared/i18n"
-import { effectiveBp, instColors, instanceSymbolUnits, KEYWORDS, spiritHasKeyword } from "../../../../shared/rules"
+import { attackingIds, battleSides, effectiveBp, findCombatant, instColors, instanceSymbolUnits, KEYWORDS, spiritHasKeyword } from "../../../../shared/rules"
 import { cardImageUrl } from "../../cardArt"
 import { master } from "../../renderer"
 import { getAllDeckCoverIds, SYMBOL_IMG } from "../deckVisuals"
@@ -22,10 +22,9 @@ export function playAttackDeclaration(view: GameView, mode: VfxMode): void {
     const layers = ensureLayers()
     if (!layers) return
 
-    const attackerPid = view.turnPlayer
+    const { attackerPid, defenderPid } = battleSides(view)
     const isMine = attackerPid === view.you
-    const attacker = view.players[attackerPid].field.spirits.find((s) => s.instanceId === battle.attackerInstanceId)
-        ?? view.players[attackerPid].field.ultimates.find((s) => s.instanceId === battle.attackerInstanceId)
+    const attacker = findCombatant(view.players[attackerPid], battle.attackerInstanceId)
     if (!attacker) return
 
     const card = master(attacker.cardId)
@@ -35,8 +34,9 @@ export function playAttackDeclaration(view: GameView, mode: VfxMode): void {
     const symCount = instanceSymbolUnits(attacker).length
     const isAce = resolveAceSpec(card, getAllDeckCoverIds()) !== null
 
-    const attackerEl = cardElementById(attacker.instanceId)
-    if (attackerEl) {
+    // 2体同時アタックは2枚とも前へ出し、線も2本引く（帯の名前は1枚目だけ）
+    const attackerEls = attackingIds(view).flatMap((id) => cardElementById(id) ?? [])
+    for (const attackerEl of attackerEls) {
         const lungeCls = isMine ? "vfx-lunge-up" : "vfx-lunge-down"
         attackerEl.classList.remove("vfx-lunge-up", "vfx-lunge-down")
         void attackerEl.offsetWidth
@@ -44,17 +44,16 @@ export function playAttackDeclaration(view: GameView, mode: VfxMode): void {
         window.setTimeout(() => attackerEl.classList.remove(lungeCls), 460)
     }
 
-    const defenderPid: PlayerId = attackerPid === "p1" ? "p2" : "p1"
     const mustBlock = !battle.directedTargetInstanceId && blockObligationReason(view, defenderPid) !== null
     if (!mustBlock) {
         const targetEl = battle.directedTargetInstanceId
             ? cardElementById(battle.directedTargetInstanceId)
-            : document.getElementById(isMine ? "mat-life-opp" : "mat-life-self")
+            : document.getElementById(defenderPid === view.you ? "mat-life-self" : "mat-life-opp")
 
-        const from = attackerEl ? centerInBoard(attackerEl) : null
         const to = targetEl ? centerInBoard(targetEl) : null
-        if (from && to) {
-            drawAttackVector(layers.svg, from.x, from.y, to.x, to.y, hex, isAce)
+        for (const attackerEl of attackerEls) {
+            const from = centerInBoard(attackerEl)
+            if (from && to) drawAttackVector(layers.svg, from.x, from.y, to.x, to.y, hex, isAce)
         }
     }
 
@@ -181,12 +180,10 @@ export function playBlockClash(view: GameView, mode: VfxMode): void {
     const layers = ensureLayers()
     if (!layers) return
 
-    const attackerPid = view.turnPlayer
-    const defenderPid: PlayerId = battle.blockerPid ?? (attackerPid === "p1" ? "p2" : "p1")
-    const attacker = view.players[attackerPid].field.spirits.find((s) => s.instanceId === battle.attackerInstanceId)
-        ?? view.players[attackerPid].field.ultimates.find((s) => s.instanceId === battle.attackerInstanceId)
-    const blocker = view.players[defenderPid].field.spirits.find((s) => s.instanceId === battle.blockerInstanceId)
-        ?? view.players[defenderPid].field.ultimates.find((s) => s.instanceId === battle.blockerInstanceId)
+    const { attackerPid, defenderPid } = battleSides(view)
+    const blockerPid: PlayerId = battle.blockerPid ?? defenderPid
+    const attacker = findCombatant(view.players[attackerPid], battle.attackerInstanceId)
+    const blocker = findCombatant(view.players[blockerPid], battle.blockerInstanceId)
     if (!attacker || !blocker) return
 
     const blockerEl = cardElementById(blocker.instanceId)

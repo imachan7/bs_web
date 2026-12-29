@@ -23,16 +23,16 @@ BSC32-002-2（kind `onSelfPutToTrashByEffect`、#2125 F47-28）。通知入口�
 | `server/src/logic/EffectModules.ts` | 2 | 1 | フィールドのネクサス（ownLifeFloor のコスト） |
 | `server/src/logic/GameEngine.ts` | 2 | 2 | —（召喚の追加コスト・破棄払い） |
 | `server/src/logic/actions/control.ts` | 1 | 1 | — |
-| `server/src/logic/actions/drawDiscard.ts` | 19 | 18 | バーストエリアの破棄 |
+| `server/src/logic/actions/drawDiscard.ts` | 15 | 14 | バーストエリアの破棄 |
 | `server/src/logic/actions/grant.ts` | 3 | 1 | 使用中マジックをトラッシュ経由で召喚する分（使用後相当） |
 | `server/src/logic/actions/mill.ts` | 2 | 2 | — |
 | `server/src/logic/actions/moveCards.ts` | 3 | 3 | —（手札分は `end()`、手元分は出所を分けて通知） |
-| `server/src/logic/actions/revealAction.ts` | 10 | 10 | — |
+| `server/src/logic/actions/revealAction.ts` | 12 | 12 | — |
 | `server/src/logic/actions/summonFromBurst.ts` | 1 | 0 | バーストエリア（召喚不発） |
 | `server/src/logic/activateAbility.ts` | 4 | 4 | — |
 | `server/src/logic/attackDiscardToll.ts` | 1 | 1 | — |
 | `server/src/logic/blockDiscardToll.ts` | 1 | 1 | — |
-| `server/src/logic/bounce.ts` | 5 | 0 | フィールド個体・煌臨元・分身の元カード |
+| `server/src/logic/bounce.ts` | 6 | 0 | フィールド個体・煌臨元・分身の元カード（to: "trash" の自己トラッシュ行きを含む） |
 | `server/src/logic/bounceStayChoice.ts` | 1 | 1 | —（F47-25：戻しで残すコストの手札破棄） |
 | `server/src/logic/brave.ts` | 3 | 0 | フィールドのブレイヴ離脱 |
 | `server/src/logic/braveConditionGate.ts` | 1 | 0 | フィールドのスピリット状態ブレイヴ |
@@ -54,18 +54,20 @@ BSC32-002-2（kind `onSelfPutToTrashByEffect`、#2125 F47-28）。通知入口�
 | `server/src/logic/lifeGate.ts` | 1 | 1 | —（手札を増やせない間のオープン残りの破棄。C-18） |
 | `server/src/logic/keywords/revealedAccel.ts` | 1 | 0 | 宣言済みオープン【アクセル】が発揮されず破棄される分（決定：発動・宣言したカードなので呼ばない。2026-12-27） |
 | `server/src/logic/magic/inUse.ts` | 1 | 0 | 使用し終わったマジックの行き先 |
-| `server/src/logic/magic/negate.ts` | 1 | 0 | 手札から使用宣言して無効化されたカード（`burstNegate.ts` と同じく発動・宣言したカードなので呼ばない） |
+| `server/src/logic/magic/negate.ts` | 1 | 0 | 手札/手元から使用宣言して無効化されたカード（呼ばない） |
 | `server/src/logic/millInterrupt.ts` | 1 | 1 | — |
 | `server/src/logic/nexusVanish.ts` | 1 | 0 | フィールドのネクサス消滅 |
-| `server/src/logic/removal.ts` | 3 | 0 | フィールド個体の破壊・消滅（分身/煌臨元含む） |
+| `server/src/logic/removal.ts` | 2 | 0 | フィールド個体の破壊・消滅（分身/煌臨元含む） |
+| `server/src/logic/nexusDestruction.ts` | 1 | 0 | ネクサスの破壊（removal.ts から移設） |
 | `server/src/logic/revive.ts` | 9 | 7 | バースト破棄コスト・押し出された旧バースト（いずれもバーストエリア） |
 | `server/src/logic/reviveCostHelpers.ts` | 1 | 1 | — |
 | `server/src/logic/revivePickMany.ts` | 1 | 1 | — |
 | `server/src/logic/stepEnd.ts` | 1 | 0 | ステップ終了で宣言済みオープン【アクセル】を破棄する分（決定：発動・宣言したカードなので呼ばない。2026-12-27） |
 | `server/src/logic/summonPrelude.ts` | 1 | 1 | —（召喚前段の効果で手札破棄） |
 | `server/src/logic/targetNegate.ts` | 1 | 1 | — |
-| `server/src/logic/tegamotoLifeGuard.ts` | 2 | 2 | — |
+| `server/src/logic/tegamotoLifeGuard.ts` | 3 | 2 | フィールドのマジック破棄（BS48-092。フィールド個体の破棄なので通知しない） |
 | `server/src/logic/trashSummon.ts` | 1 | 1 | —（フラッシュ召喚の手札破棄コスト） |
 | `server/src/logic/zones/fieldMagic.ts` | 1 | 0 | フィールドに置かれたマジックの破棄 |
 | `server/src/logic/zones/mill.ts` | 4 | 3 | 破棄時発揮でトラッシュから抜いたマジックの戻し（元のミルは `noteMilled` 済み） |
+| `server/src/logic/zones/tegamotoLeave.ts` | 1 | 1 | —（手元破棄の共通入口。置換で手札に戻した分は通知しない） |
 | `server/src/logic/zones/underCards.ts` | 1 | 0 | フィールド個体の下のカード破棄（場離れ・コスト共用） |

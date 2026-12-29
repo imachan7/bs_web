@@ -1,5 +1,6 @@
 // 対戦中の卓の観戦（docs/design/SPECTATE.md）の画面側。
 // 前半は観戦している人の画面、後半は対戦している人の画面に出す「観戦 N人」の表示
+import { battleSides } from "../../../shared/rules/battleSides"
 import type { GameView, PlayerId } from "../../../server/src/type"
 import { PHASE_LABELS } from "../../../data/constants"
 import { cardName, tr, trText } from "../../../shared/i18n"
@@ -34,7 +35,7 @@ export function spectateStepText(view: GameView): string | null {
 }
 
 export function spectateBattleText(view: GameView, attackerText: string, blockerText: string): string {
-    const defender: PlayerId = view.turnPlayer === "p1" ? "p2" : "p1"
+    const defender = battleSides(view).defenderPid
     const head = view.battle?.blockerInstanceId ? tr`${attackerText}はブロックされました。${blockerText}` : tr`${attackerText}がアタック中。`
     if (view.pendingChoice) return tr`${head}${view.players[view.pendingChoice.pid].name}が選択しています…`
     if (view.isFlashTiming && view.priorityPlayer) return tr`${head}${view.players[view.priorityPlayer].name}がフラッシュタイミングを検討中…`

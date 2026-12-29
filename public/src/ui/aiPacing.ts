@@ -1,5 +1,6 @@
 // AI 対戦時の状態キュー・表示ペーシング・行動ハイライト（Worker AI / サーバーフォールバック AI 共通）
 import { nexusInstances } from "../../../shared/rules/grandwalker"
+import { battleSides } from "../../../shared/rules/battleSides"
 import type { GameEvent, GameView, PlayerId } from "../../../server/src/type"
 import { isVfxQueueBusy, onVfxQueueIdle, stopVfxQueue } from "./battleVfx"
 
@@ -96,10 +97,11 @@ function collectAiHighlightIds(prev: GameView | null, next: GameView): string[] 
         if ("instanceId" in ev && ev.instanceId !== undefined) ids.add(ev.instanceId)
     }
     if (next.battle !== null) {
+        const { attackerPid, defenderPid } = battleSides(next)
         const attackChanged = prev.battle === null || prev.battle.attackerInstanceId !== next.battle.attackerInstanceId
-        if (attackChanged && next.turnPlayer === opp) ids.add(next.battle.attackerInstanceId)
+        if (attackChanged && attackerPid === opp) ids.add(next.battle.attackerInstanceId)
         const blockerId = next.battle.blockerInstanceId
-        if (blockerId !== null && blockerId !== undefined && prev.battle?.blockerInstanceId !== blockerId && next.turnPlayer === next.you) {
+        if (blockerId !== null && blockerId !== undefined && prev.battle?.blockerInstanceId !== blockerId && (next.battle.blockerPid ?? defenderPid) === opp) {
             ids.add(blockerId)
         }
     }

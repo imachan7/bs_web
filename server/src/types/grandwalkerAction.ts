@@ -5,7 +5,7 @@ import type { Runtime } from "./effectAction"
 
 export interface GrandwalkerPick {
     side: "own" | "opponent" | "any" // 必須
-    color?: Color // 「赤の」。赤を含めばよい
+    color?: Color | Color[] // 「赤の」「赤/青の」。指定色のどれかを含めばよい
     onlyColor?: Color[] // 「赤1色の」「赤1色/緑1色の」。どれか1色だけのもの
     minColors?: number // 「6色の」など、今の色の種類数がこれ以上（G45-24・BS45-10thX03）
     family?: string // 「系統：「オリン」を持つ」
@@ -14,6 +14,7 @@ export interface GrandwalkerPick {
     minCores?: number
     maxCores?: number // 「コアが4個以上置かれている」「コア3個以下の」
     level?: number
+    combinedWithSagaBrave?: true // 神話ブレイヴ（braveKind:"saga"）と合体している創界神ネクサスだけ（SD48-X01。Q29236）
     self?: true // 発生源のこの創界神ネクサス自身のみ（「このネクサスのコアを〜」「このネクサスにコアを置く」。BS47-X08・BS47-XX02）
     excludeSelf?: true // 発生源のこの創界神ネクサス自身は除く（「自分の他の創界神ネクサスに置く」。BSC32-011）
     eventTarget?: true // fieldEvent の対象になった創界神ネクサス（bindEventTargets が instanceIn へ結ぶ。未結合のまま読まれたら不一致）
@@ -34,7 +35,7 @@ export type GrandwalkerSkillDiscount = {
 
 // 「このネクサスのコアN個をボイドに置く」。count は印刷された N で、実際に払う数は grandwalkerSkillCost（shared/rules/grandwalker.ts）で求める
 export type GrandwalkerAction =
-    | { type: "grandwalkerCores"; count: number; discount?: GrandwalkerSkillDiscount; exactPrintedCount?: true }
+    | { type: "grandwalkerCores"; count: number; discount?: GrandwalkerSkillDiscount; exactPrintedCount?: true; forTenshin?: Runtime<true> }
     | {
           type: "discardAndFireSummonAsSkill" // 創界神ヘラ（BS46-X10）【神技：4】：手札から条件に合うスピリットカード1枚を任意で破棄し、その『このスピリットの召喚時』効果1つをこのネクサスの無色の【神技】として強制発揮する（Q22915〜Q22921・Q27879）
           pick: CardPick
@@ -63,8 +64,10 @@ export type GrandwalkerAction =
           count: number | "all"
           countCounter?: EffectCounter
           share: GrandwalkerCoreShare
+          optional?: true // 「〜置ける」の任意実行（W49-3・Q7849）
           upTo?: true
           // 再入用（内部専用）
+          confirmed?: Runtime<true>
           chosenAmount?: Runtime<number>
           spreadRemaining?: Runtime<number>
           spreadPicked?: Runtime<Record<string, number>>
@@ -76,8 +79,13 @@ export type GrandwalkerAction =
       ))
     | {
           type: "useGrandwalkerSkill"
-          paidBy: "treatedAsPaid" // コアをボイドに置いたものとして発揮する（BS44-CP01・LM18）
+          paidBy: "treatedAsPaid" // コアをボイドに置いたものとして発揮する（BS44-CP01・LM18・BS48-077）
           treatedCount: number | null // 必須：「コアN個をボイドに置いたものとして」＝N（印刷個数がちょうどNの【神技】／モードだけ発揮。LM18-01・Q19005）。個数の書かれていない形は null（exactPrintedCount の【神技】は発揮できない。Q22913）
+          target?: "self" // 省略時は直前の pay（takeGrandwalkerCores share:"one"）で選んだ創界神ネクサス（targetGrandwalkerId）。"self" は発生源（合体中ブレイヴなら合体先）の創界神ネクサス自身（WS-7・BS48-077）
+          levels?: number[] // 発揮できる【神技】の Lv を絞る（「Lv1・Lv2【神技】」＝[1, 2]。省略時は全Lv対象）
+          optional?: true // 「発揮できる」の任意実行（WS-7・BS48-077）
+          // 再入用（内部専用）
+          confirmed?: Runtime<true>
           targetGrandwalkerId?: Runtime<string> // 直前の pay（takeGrandwalkerCores share:"one"）で選んだ創界神ネクサス（内部専用）
       }
     | {
@@ -94,6 +102,12 @@ export type GrandwalkerAction =
           // 再入用（内部専用）
           confirmed?: Runtime<true>
           keptIds?: Runtime<string[]>
+      }
+    | {
+          type: "tenshin" // 【転神】：この創界神ネクサスをスピリットとしても扱う印を付ける（docs/design/SAGA_BRAVE.md §3。Q1170〜Q1193）
+          bp: number
+          until: "turn" | "battle"
+          noRefresh?: true
       }
 
 // 《神託》の誘発の種類。「配置での神託」は、条件に合うほかのネクサスを配置したときのこと。《神託》を持つネクサス自身の配置は含まない（Q622）

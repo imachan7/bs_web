@@ -30,6 +30,7 @@ export function restartGame(state: GameState): void {
             ...p.hand,
             ...p.trashCards,
             ...p.tegamoto,
+            ...p.tegamotoFaceDown,
             ...(p.burst === null ? [] : [p.burst]),
             ...[...f.spirits, ...f.ultimates, ...nexusInstances(p), ...f.combinedBraves, ...f.magics].flatMap(cardsOfInstance),
         ]
@@ -38,6 +39,7 @@ export function restartGame(state: GameState): void {
         p.hand = p.deck.splice(0, RESTART_HAND)
         p.trashCards = []
         p.tegamoto = []
+        p.tegamotoFaceDown = []
         p.field = { spirits: [], ultimates: [], nexuses: [], grandwalkers: [], combinedBraves: [], magics: [] }
         p.burst = null
         p.burstSet = false
@@ -60,6 +62,7 @@ export function restartGame(state: GameState): void {
         delete p.peekedOpponentCardIds
         delete p.onceByNameUsed
         delete p.onceByNameUsedCount
+        delete p.extraTurnOnceUsedTurn
         p.payAssistUsedThisTurn = []
         p.noRestWhenBlockingUsedThisTurn = []
     }
@@ -70,10 +73,10 @@ export function restartGame(state: GameState): void {
     state.endStepLocks = []
     delete state.turnEndActions
     state.endAttackStepAfterBattle = false
-    delete state.endAttackStepCondCheck
+    delete state.endAttackStepReservations
     delete state.consecutiveAttackPending
     for (const k of [
-        "extraStepAfterAttackUsed", "extraMainStep", "gx08ExtraMain", "inExtraAttackStep", "afterAttackResumeMain", "secondMainStep", "skipMainStepNow", "oweSecondMain", "secondMainDone",
+        "extraStepAfterAttackUsed", "extraMainStep", "gx08ExtraMain", "inExtraAttackStep", "afterAttackResumeMain", "secondMainStep", "skipMainStepNow", "extraTurns", "isExtraTurn", "cancelNextExtraTurnCount", "lastRegularTurnPlayer", "oweSecondMain", "secondMainDone",
         "extraTurnStepsPending", "extraAttackStepPending", "endTurnPending", "lastAttackerCombinedPid", "prevAttackerCombinedPid", "nextOwnStepsReplaced", "stepsReplacedThisTurn",
         "magicIdsUsedThisTurn", "summonsThisTurn", "kourinsThisTurn", "oncePerStepMagicFreeUsed", "lifeLostThisTurn", "magicEffectsUsedByName", "ownSpiritDestroyedThisTurn",
         "ownSpiritDestroyedByBattleThisTurn", "spiritVanishedThisTurn", "oppSpiritRemovedByEffectThisTurn",
@@ -89,6 +92,7 @@ export function restartGame(state: GameState): void {
     state.millCountThisTurn = { p1: 0, p2: 0 }
     state.coreGainCountThisTurn = { p1: 0, p2: 0 }
     state.coreGainCountByEffect = {}
+    state.grandwalkerCoreGainThisTurn = {}
     state.millCountThisTurnMutual = { p1: 0, p2: 0 }
     state.drawStepSkipped = false
     state.coreStepSkipped = false

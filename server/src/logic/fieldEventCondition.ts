@@ -10,6 +10,7 @@ import {
     countSpiritsWeighted,
     hostsForWhileCombined,
     instHasColor,
+    isAttacking,
     isMagicCard,
     matchesFamilyFilter,
     ownCoresTotal,
@@ -39,12 +40,12 @@ export function fieldEventConditionMet(
     const player = state.players[pid]
     if (cond === "selfInBattle") {
         const selfHosts = inst.braveCombined === true ? hostsForWhileCombined(player, inst, ctx.whileCombined) : [inst]
-        return state.battle != null && selfHosts.some((h) => state.battle!.attackerInstanceId === h.instanceId || battleBlockerIds(state.battle!).includes(h.instanceId))
+        return state.battle != null && selfHosts.some((h) => isAttacking(state, h.instanceId) || battleBlockerIds(state.battle!).includes(h.instanceId))
     } else if (cond === "selfIsAttacking") {
         // キノコノコ：発生源自身が現在のバトルのアタッカーであるときのみ
         // 合体中のブレイヴが発生源なら、アタッカーはホスト（異魔神ブレイヴは whileCombined の側だけを見る）
         const selfAttackers = inst.braveCombined === true ? hostsForWhileCombined(player, inst, ctx.whileCombined) : [inst]
-        return selfAttackers.some((h) => state.battle?.attackerInstanceId === h.instanceId)
+        return selfAttackers.some((h) => isAttacking(state, h.instanceId))
     } else if ("attacksThisTurnAtLeast" in cond) {
         return state.attacksThisTurn >= cond.attacksThisTurnAtLeast
     } else if ("firstAttackOfTurn" in cond) {
@@ -74,7 +75,8 @@ export function fieldEventConditionMet(
     } else if ("ownFieldNameIncludes" in cond) {
         return ownFieldNameIncludes(state, pid, cond.ownFieldNameIncludes)
     } else if ("grandwalkers" in cond) {
-        return matchingGrandwalkers(state, pid, cond.grandwalkers).length > 0
+        const host = inst.braveCombined === true ? (hostsForWhileCombined(player, inst, ctx.whileCombined)[0] ?? inst) : inst
+        return matchingGrandwalkers(state, pid, cond.grandwalkers, host).length > 0
     } else if ("lastMilledHasEx" in cond) {
         // ownChimeiMilled 限定（state.lastDeckMill を見る。#1532 C-6 で型を triggered 側から移した）
         return (state.lastDeckMill?.cardIds?? []).some((id) => getCard(id).symbolEx === true)

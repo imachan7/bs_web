@@ -31,7 +31,7 @@ export type EffectDefSymbol =
           summonReductionOnly?: true // 召喚の軽減計算の間だけ追加（G47-7・BS47-039）。ライフダメージ等の他のシンボル参照には効かない
           summonedPick?: CardPick // summonReductionOnly と併用し、この条件に合うカードを召喚するときだけ追加する（G47-7・BS47-039）
           phaseTurn?: { phase?: Phase; turn: "own" | "opponent" | "both" } // phase省略＝そのターンの間ずっと
-          condition?: { ownFieldHasBraveInSpiritState: true } | { ownBurstSet: true } | { ownMagicUsedThisTurn: CardPick } | { count: EffectCounter; atLeast?: number; atMost?: number } | { combinedWithSymbollessBrave: true } | { selfHasSoulCore: true } | { soulCoreIn: SoulCoreZoneCond } | { ownHandAtMost: number } | { keywordSpirit: { side: "own" | "opponent" | "both"; keyword: Keyword } } // ownFieldHasBraveInSpiritState＝スピリット状態のブレイヴがいる間。ownMagicUsedThisTurn＝このターンに自分が pick に合うマジックを使用している間。combinedWithSymbollessBrave＝発生源自身がシンボルを持たないブレイヴと合体している間（BS19-040合体時Lv3）。selfHasSoulCore＝発生源自身に[ソウルコア]が置かれている間（SD30-X01-3。symbolAddGrant は entryActive を通らないため continuous.ts の塊で読む）。ownHandAtMost＝自分の手札枚数がこれ以下（BS36-053）。keywordSpirit＝指定陣営のフィールドに指定キーワードを持つスピリットがいる間（BS44-008）
+          condition?: { ownFieldHasBraveInSpiritState: true } | { ownBurstSet: true } | { ownMagicUsedThisTurn: CardPick } | { count: EffectCounter; atLeast?: number; atMost?: number } | { combinedWithSymbollessBrave: true } | { selfHasSoulCore: true } | { soulCoreIn: SoulCoreZoneCond } | { ownHandAtMost: number } | { keywordSpirit: { side: "own" | "opponent" | "both"; keyword: Keyword } } | { grandwalkers: GrandwalkerPick } // ownFieldHasBraveInSpiritState＝スピリット状態のブレイヴがいる間。ownMagicUsedThisTurn＝このターンに自分が pick に合うマジックを使用している間。combinedWithSymbollessBrave＝発生源自身がシンボルを持たないブレイヴと合体している間（BS19-040合体時Lv3）。selfHasSoulCore＝発生源自身に[ソウルコア]が置かれている間（SD30-X01-3。symbolAddGrant は entryActive を通らないため continuous.ts の塊で読む）。ownHandAtMost＝自分の手札枚数がこれ以下（BS36-053）。keywordSpirit＝指定陣営のフィールドに指定キーワードを持つスピリットがいる間（BS44-008）。grandwalkers＝条件に合う創界神ネクサスがある間（合体中ブレイヴはホストを参照。BS49-X07）
           uniqueByName?: true // 「この効果は重複しない」：同名の発生源は1回分だけ適用する（BSC28-024-1）
       }
     | ({
@@ -102,9 +102,21 @@ export type EffectDefSymbol =
       }
     | {
           id: string
-          kind: "tegamotoSymbolAsField" // 自分の手元にあるこのカードのシンボルを、フィールドにあるものとしても扱う（BS37-060・061。Q6046・Q6047・Q6049・Q6050）
+          kind: "nexusSymbolControl" // WSB-11（BS49-084【神域】Q20691〜Q20694）：相手の創界神ネクサスすべてのシンボルを color として扱い、この効果以外でシンボルの色は変更されず、お互いのシンボルとして扱う
+          levels: number[] | null
+          whileCombined: WhileCombined
+          target: "opponentGrandwalkers"
+          color: Color
+          lockColor: true
+          mutual: true
+      }
+    | {
+          id: string
+          kind: "tegamotoSymbolAsField" // 自分の手元（from 指定時はそのゾーン）にあるこのカードのシンボルを、フィールドにあるものとしても扱う（BS37-060・061。Q6046・Q6047・Q6049・Q6050）
           alsoColors?: Color[] // このカードのシンボルを他の色としても扱う（BS43-062。Q6991・Q6992）
           summonedPick?: CardPick // 指定時は、この条件に合うカードを召喚するときだけ軽減・フィールドシンボルとして扱う（FCB07-10・CB07-049 Q13523）
+          from?: "tegamoto" | "trash" // どこにあるときに数えるか（省略時は "tegamoto"）
+          forKeyword?: Keyword // 指定時は、そのキーワードの使用時（例: 【武力介入】"buryokuKainyu"）だけ数える（F5054-14・SD53-005/006/007/X02）
       }
     | {
           id: string

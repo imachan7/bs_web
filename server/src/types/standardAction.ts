@@ -3,8 +3,9 @@
 // validate-cards はこのファイルから種別名を読むので、入れ子で type: "…" と書かないこと
 // （書くとその名前も standard 版のものとして読まれる）。
 
-import type { EffectCounter, FamilyFilter, Keyword, LevelDef, TargetFilter } from "../type"
+import type { Color, EffectCounter, FamilyFilter, Keyword, LevelDef, TargetFilter } from "../type"
 import type { PickedTargets } from "./effectAction"
+import type { Pierce } from "../../../shared/rules/pierce"
 
 export type StandardOnlyAction =
  | { type: "spawnToken"; token: string; count: number; upTo?: true } // 召喚ではない（actions/token.ts）。upTo＝「N体まで」
@@ -13,8 +14,8 @@ export type StandardOnlyAction =
  | { type: "openAwakenMode" } // 【Re覚醒】覚醒モードを開く印。サーバー側は no-op で、覚醒そのものはクライアントが GameAction "awaken" を送る（2026-10-08ユーザー確認）
  | { type: "bpBuffAll"; familyFilter?: FamilyFilter; teamFilter?: string; amount: number } // familyFilter省略時は系統を問わない。配列＝OR
  | { type: "returnOwnNexusToDeckBottom"; filter?: TargetFilter } // 自分のネクサス1つ（filter に合うもの）を持ち主のデッキの下に戻す（破壊ではない。コスト用。選ぶのは持ち主）
- | { type: "heavyExhaust"; pierce: "all" | null; picked?: PickedTargets; filter?: TargetFilter; all?: true; count?: number; countCounter?: EffectCounter; upTo?: true; escalate?: true; chooserIsTarget?: true; chosenByPlayer?: true; kyokaSettled?: true; started?: true } // 相手のスピリットを重疲労させる。all＝条件に合う相手のスピリットすべて（範囲効果）。chooserIsTarget＝相手が自分のスピリットから選ぶ（非対話は実効BP最小）。既に重疲労の個体は候補外。escalate＝回復状態なら疲労、疲労状態なら重疲労。count 既定1・upTo＝0〜count。chosenByPlayer は内部フラグ。pierce:"all"＝「この効果の重疲労は一切の効果で防げない」（LM18-G07・FP18-5。対象にならない／付け替えは防げる）、通常は null。kyokaSettled は内部用（【強化】の体数加算の判断済み。keywords/kyoka.ts）
-| { type: "refreshOwnNexus"; upTo?: true; chosenByPlayer?: true } // 自分の疲労状態のネクサス1つを回復させる。upTo＝指定そのものが任意（対話時は選ばずに終えられる）。chosenByPlayer は内部フラグ
+ | { type: "heavyExhaust"; pierce: Pierce | null; picked?: PickedTargets; filter?: TargetFilter; all?: true; count?: number; countCounter?: EffectCounter; upTo?: true; escalate?: true; chooserIsTarget?: true; chosenByPlayer?: true; kyokaSettled?: true; started?: true } // 相手のスピリットを重疲労させる。all＝条件に合う相手のスピリットすべて（範囲効果）。chooserIsTarget＝相手が自分のスピリットから選ぶ（非対話は実効BP最小）。既に重疲労の個体は候補外。escalate＝回復状態なら疲労、疲労状態なら重疲労。count 既定1・upTo＝0〜count。chosenByPlayer は内部フラグ。pierce＝耐性の貫通（S1。LM18-G07・FP18-5。対象にならない／付け替えは防げる）、通常は null。kyokaSettled は内部用（【強化】の体数加算の判断済み。keywords/kyoka.ts）
+| { type: "refreshOwnNexus"; colors?: Color[]; upTo?: true; chosenByPlayer?: true } // 自分のネクサス1つを回復させる。colors 指定時はその色を持つネクサスのみ。upTo＝指定そのものが任意（対話時は選ばずに終えられる）。chosenByPlayer は内部フラグ
  | { type: "grantKeywordThisTurn"; keyword: Keyword; filter?: TargetFilter } // 候補0体なら不発、対話時2体以上は選択
  | { type: "levelAsSelfThisBattle"; level: number } // 発生源個体（self）をこのバトルの間 level として扱う（timedLevel への書き込み。BPもそのレベルの表になる。26系【レベルアップ】）
  | { type: "fireSoryoSelf" } // このスピリット自身の【操霊】（keyword:"soryo" の召喚時効果）の中身をそのまま発揮する（26RBS02-023。レベルが合うものだけ）

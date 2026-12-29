@@ -1,13 +1,14 @@
 // ターン進行・フェーズ遷移の制御
 import { nexusInstances, referencedNexuses } from "../../../shared/rules/grandwalker"
+import { isAttacking } from "../../../shared/rules/battleSides"
 import { clearAttacker } from "./battler"
 import { noteCoverage } from "../../../shared/coverage"
 import { unknownCondition } from "../../../shared/unknownCondition"
 import type { CardInstance, Color, EffectDefTrigger, GameState, Phase, PlayerId, TimedRecord } from "../type"
-import { consumePendingExtraTurn } from "./extraTurn"
+import { advanceTurnPlayer, extraTurnOrStepBlocked } from "./extraTurn"
 import { moveSoulCore, soulCoreInTrash } from "./soulCore"
 import { clearBattle, currentLevel, draw, getCard, log, opponentOf, pushResumeFrames, resolveInOrder, suspend } from "./GameState"
-import { attackStepSkippedFor, attackStepUnavailable, cardNameContains, effectActiveOn, effectSources, instColors, instIsCombined, matchesTarget, refreshBlockedByRule, refreshRestrictionsFor, refreshTrashCoreReturnBlocked, battlers } from "../../../shared/rules"
+import { attackStepSkippedFor, attackStepUnavailable, cardNameContains, effectActiveOn, effectSources, instColors, instIsCombined, matchesTarget, refreshBlockedByRule, refreshRestrictionsFor, refreshTrashCoreReturnBlocked, refreshTrashCoreReturnMinusFor, battlers } from "../../../shared/rules"
 import { timedPlayerRules } from "../../../shared/rules/constraints"
 import { nextStep } from "../../../shared/rules/stepOrder"
 import { ownAllBattlersNameIncludes } from "../../../shared/rules/level"
@@ -18,6 +19,7 @@ import { applyDeclaredBursts } from "./keywords/burst"
 import { isOnceNameUsed, markOnceNameUsed } from "./oncePerTurn"
 import { activeConstraints, countEffectCounter, detachBravesOnLeave, drawStepBonusFor, fireStepTriggers, fireRefreshedSideEvents, refreshLevelAsOverrides, refreshSpirit, resolveAction, returnSpiritToDeckBottom } from "./EffectModules"
 import { runCoreStepGainOrReplace, tryRepeatCoreStep } from "./coreStepControl"
+import { runPendingAttackOwnSide } from "./attackOwnSide"
 
 import { validateEndTurn } from "./RuleValidator"
 
@@ -53,8 +55,8 @@ export function applyAttackStepNexusAsSpirit(state: GameState): void {
             player.field.nexuses.push(inst)
             detachBravesOnLeave(state, pid, inst)
             // Q28703：アタック中に戻ったらアタック中スピリット無しの状態でバトル継続し、同一バトル中に再変換されてもアタッカーには戻らない
-            if (state.battle?.attackerInstanceId === inst.instanceId) {
-                clearAttacker(state.battle)
+            if (state.battle && isAttacking(state, inst.instanceId)) {
+                clearAttacker(state.battle, inst.instanceId)
             }
             log(state, `${player.name}の${getCard(inst.cardId).name}はネクサスに戻った。`)
         }
@@ -177,7 +179,9 @@ function refreshStepCore(state: GameState, pid: PlayerId, withStepRecords: boole
     if (player.trashCores > 0) {
         const caps = nextRefresh.flatMap((r) => r.content.flatMap((c) => (c.type === "trashCoreReturnCap" ? [c.max] : [])))
         if (refreshTrashCoreReturnBlocked(state, pid)) caps.push(0)
-        const minus = nextRefresh.flatMap((r) => r.content.flatMap((c) => (c.type === "trashCoreReturnMinus" ? [c.amount] : []))).reduce((a, b) => a + b, 0)
+        const minus =
+            nextRefresh.flatMap((r) => r.content.flatMap((c) => (c.type === "trashCoreReturnMinus" ? [c.amount] : []))).reduce((a, b) => a + b, 0) +
+            refreshTrashCoreReturnMinusFor(state, pid)
         if (minus > 0) caps.push(Math.max(0, player.trashCores - minus))
         const cap = caps.length > 0 ? Math.min(...caps) : undefined
         // 案B-inside: トラッシュに[ソウルコア]があるときは、コアと一緒にリザーブへ戻す。
@@ -214,6 +218,13 @@ function refreshStepCore(state: GameState, pid: PlayerId, withStepRecords: boole
         if (inst.isRested) refreshedInstanceIds.add(inst.instanceId)
         // 回復は refreshSpirit を通す（「このスピリットが回復したとき」＝onRefreshed を発火させる唯一の入口）
         if (refreshSpirit(state, pid, inst, undefined, true) && !firstRefreshed) firstRefreshed = inst
+    }
+    // フィールドにある疲労状態のマジックカードも自分のリフレッシュステップで回復する（Q7748）
+    for (const magic of player.field.magics) {
+        if (magic.isRested) {
+            magic.isRested = false
+            refreshedInstanceIds.add(magic.instanceId)
+        }
     }
     if (firstRefreshed && !state.winner) fireRefreshedSideEvents(state, pid, firstRefreshed)
 }
@@ -280,8 +291,10 @@ function turnStartSegments(state: GameState): (() => void)[] {
             const other = opponentOf(pid)
             if (!state.pendingChoice && !state.winner && state.mirrorOpponentSteps?.[other]?.core) {
                 consumeMirrorOpponentStep(state, other, "core")
-                log(state, `${state.players[other].name}もコアステップを行った。`)
-                runCoreStepGainOrReplace(state, other)
+                if (!extraTurnOrStepBlocked(state, other)) {
+                    log(state, `${state.players[other].name}もコアステップを行った。`)
+                    runCoreStepGainOrReplace(state, other)
+                }
             }
         },
         // コアステップ③：コアを置いた後（または置き換えた後）に発火する効果
@@ -290,9 +303,11 @@ function turnStartSegments(state: GameState): (() => void)[] {
             const other = opponentOf(pid)
             if (state.mirrorOpponentSteps?.[other]?.core) {
                 consumeMirrorOpponentStep(state, other, "core")
-                log(state, `${state.players[other].name}もコアステップを行った。`)
-                runCoreStepGainOrReplace(state, other)
-                if (state.winner || state.pendingChoice) return
+                if (!extraTurnOrStepBlocked(state, other)) {
+                    log(state, `${state.players[other].name}もコアステップを行った。`)
+                    runCoreStepGainOrReplace(state, other)
+                    if (state.winner || state.pendingChoice) return
+                }
             }
             fireStepTriggers(state, "core", undefined, "enter", "after")
         },
@@ -328,8 +343,10 @@ function turnStartSegments(state: GameState): (() => void)[] {
             const other = opponentOf(pid)
             if (state.mirrorOpponentSteps?.[other]?.draw) {
                 consumeMirrorOpponentStep(state, other, "draw")
-                log(state, `${state.players[other].name}もドローステップを行った。`)
-                runDrawStepGain(state, other)
+                if (!extraTurnOrStepBlocked(state, other)) {
+                    log(state, `${state.players[other].name}もドローステップを行った。`)
+                    runDrawStepGain(state, other)
+                }
             }
         },
         // ドローステップ④：ドローの後に発火する効果
@@ -368,7 +385,7 @@ function turnStartSegments(state: GameState): (() => void)[] {
                     return true
                 })
             })
-            if (mirroredRefresh || alsoRefresh) {
+            if ((mirroredRefresh || alsoRefresh) && !extraTurnOrStepBlocked(state, other)) {
                 log(state, `${state.players[other].name}もリフレッシュステップを行った。`)
                 refreshStepCore(state, other, false, refreshedInstanceIds)
             }
@@ -385,6 +402,7 @@ function turnStartSegments(state: GameState): (() => void)[] {
             if (!stepSkippedByRule(state, pid, "refresh")) {
                 state.timedEffects = state.timedEffects.filter((r) => !(r.until === "nextOpponentRefreshEnd" && r.ownerPid !== pid))
             }
+            endStepScoped(state)
         },
         // メインステップ
         () => {
@@ -414,6 +432,8 @@ function turnStartSegments(state: GameState): (() => void)[] {
             state.priorityPlayer = pid
             state.isFlashTiming = false
             state.flashCount = 0
+            // 「次の自分のメインステップまで」の記録は、置いた側のメインステップ開始時に切れる（F48-7・BS48-040）
+            state.timedEffects = state.timedEffects.filter((r) => !(r.until === "nextOwnMainStep" && r.ownerPid === pid))
             fireStepTriggers(state, "main")
         },
     ]
@@ -476,7 +496,7 @@ export function driveTurnStart(state: GameState, fromIndex: number, until?: numb
         }
         if (state.extraAttackStepAfterStartPending === true) {
             delete state.extraAttackStepAfterStartPending
-            if (state.turn > 1 && !attackStepUnavailable(state, state.turnPlayer)) {
+            if (state.turn > 1 && !attackStepUnavailable(state, state.turnPlayer) && !extraTurnOrStepBlocked(state, state.turnPlayer)) {
                 state.afterAttackResumeCore = true
                 refreshLevelAsOverrides(state)
                 toAttackPhase(state)
@@ -579,7 +599,7 @@ export function driveTurnStart(state: GameState, fromIndex: number, until?: numb
     refreshLevelAsOverrides(state)
     if (afterExtraStep?.mode === "attack") {
         state.endAttackStepAfterBattle = false
-        delete state.endAttackStepCondCheck
+        delete state.endAttackStepReservations
         toAttackPhase(state)
         return
     }
@@ -650,6 +670,7 @@ const EXTRA_STEP_SEGMENTS = { ドローステップ: [DRAW_BEFORE_SEGMENT, DRAW_
 
 function tryRepeatDrawStep(state: GameState, pid: PlayerId): boolean {
     if (state.extraDrawStepDoneThisTurn === true) return false
+    if (extraTurnOrStepBlocked(state, pid)) return false
     const player = state.players[pid]
     for (const inst of [...battlers(player), ...nexusInstances(player)]) {
         const level = currentLevel(inst).level
@@ -750,6 +771,7 @@ function recordExtraStepUsage(state: GameState, inst: CardInstance, effect: Extr
 
 // アタックステップ終了後の追加ステップ発生源をすべて集める（同名・同一効果は先頭1件にまとめる）
 function extraStepSources(state: GameState, excludedKeys: readonly string[] = []): ExtraStepCandidate[] {
+    if (extraTurnOrStepBlocked(state, state.turnPlayer)) return []
     const player = state.players[state.turnPlayer]
     const seen = new Set<string>(excludedKeys)
     const out: ExtraStepCandidate[] = []
@@ -904,6 +926,12 @@ export function toAttackPhase(state: GameState): void {
     // 器BJ：アタックステップ開始時に、対象のネクサスをスピリットとして扱う（BS13-048古代戦艦アルゴ・ゴレムLv2）
     applyAttackStepNexusAsSpirit(state)
     fireStepTriggers(state, "attack")
+    if (state.winner) return
+    if (state.pendingChoice) {
+        pushResumeFrames(state, [{ kind: "action", selfInstanceId: null, actorPid: state.turnPlayer, action: { type: "attackOwnSideTrigger" } }])
+        return
+    }
+    runPendingAttackOwnSide(state)
 }
 
 // ターン終了処理：エンドステップを経て相手のターンを開始する
@@ -914,7 +942,7 @@ export type EndTurnStage = "start" | "afterAutoAttackEnter" | "afterAttackEnd" |
 const END_TURN_STAGES: EndTurnStage[] = ["start", "afterAttackEnd", "afterEndStep", "afterTurnEndActions"]
 
 export function endTurn(state: GameState, from: EndTurnStage = "start"): void {
-    if (from === "afterAutoAttackEnter" && !state.battle && validateEndTurn(state, state.turnPlayer) !== null) return
+    if (from === "afterAutoAttackEnter" && (state.battle ? state.battle.attackOwnSide !== undefined : validateEndTurn(state, state.turnPlayer) !== null)) return
     const at = from === "afterAutoAttackEnter" ? 0 : END_TURN_STAGES.indexOf(from)
     if (at < 1) {
         // 入れ替わりターンで BS15-X04 の追加メインステップを終えた：本来のメインステップへ進む
@@ -950,7 +978,7 @@ export function endTurn(state: GameState, from: EndTurnStage = "start"): void {
                 pushResumeFrames(state, [{ kind: "endTurn", from: "afterAutoAttackEnter" }])
                 return
             }
-            if (!state.battle && validateEndTurn(state, state.turnPlayer) !== null) return
+            if (state.battle ? state.battle.attackOwnSide !== undefined : validateEndTurn(state, state.turnPlayer) !== null) return
         }
         // 「アタックステップ終了時」の誘発（紫水晶の森Lv2）。エンドステップへ移る直前に、
         // まだ phase が "attack" のまま発火させる（『自分のアタックステップ』の turn/phase 判定を効かせるため）
@@ -986,13 +1014,15 @@ export function endTurn(state: GameState, from: EndTurnStage = "start"): void {
         // そのアタック終了後に本来のメイン→リフレッシュ→エンドへ戻る
         if (fromAttack && state.extraTurnStepsPending === true) {
             delete state.extraTurnStepsPending
-            delete state.afterAttackResumeMain
-            state.gx08ExtraMain = true
-            state.endAttackStepAfterBattle = false
-            delete state.endAttackStepCondCheck
-            log(state, `${state.players[state.turnPlayer].name}はコア・ドロー・リフレッシュ・メイン・アタックの各ステップを、もう1回ずつ行う。`)
-            driveTurnStart(state, 1, MAIN_SEGMENT)
-            return
+            if (!extraTurnOrStepBlocked(state, state.turnPlayer)) {
+                delete state.afterAttackResumeMain
+                state.gx08ExtraMain = true
+                state.endAttackStepAfterBattle = false
+                delete state.endAttackStepReservations
+                log(state, `${state.players[state.turnPlayer].name}はコア・ドロー・リフレッシュ・メイン・アタックの各ステップを、もう1回ずつ行う。`)
+                driveTurnStart(state, 1, MAIN_SEGMENT)
+                return
+            }
         }
 
         // BS15-X04 Lv2・BS34-032 Lv2・BSC23-024・BSC23-025：アタックステップ終了後・エンドステップの前に追加ステップを行う。
@@ -1006,7 +1036,7 @@ export function endTurn(state: GameState, from: EndTurnStage = "start"): void {
         if (state.afterAttackResumeCore === true) {
             delete state.afterAttackResumeCore
             state.endAttackStepAfterBattle = false
-            delete state.endAttackStepCondCheck
+            delete state.endAttackStepReservations
             delete state.oweSecondMain
             refreshLevelAsOverrides(state)
             driveTurnStart(state, CORE_BEFORE_SEGMENT)
@@ -1032,6 +1062,7 @@ export function endTurn(state: GameState, from: EndTurnStage = "start"): void {
             state.priorityPlayer = state.turnPlayer
             state.isFlashTiming = false
             state.flashCount = 0
+            state.timedEffects = state.timedEffects.filter((r) => !(r.until === "nextOwnMainStep" && r.ownerPid === state.turnPlayer))
             log(state, `${state.players[state.turnPlayer].name}は第2メインステップに移行した。`)
             fireStepTriggers(state, "main")
             return
@@ -1087,14 +1118,14 @@ export function endTurn(state: GameState, from: EndTurnStage = "start"): void {
         // かつ下の一時状態のリセット群（tempBpBuff・turnVirtualInstances 等）より**前**。
         // 後ろに置くと、追加のアタックステップに入る前にこのターンの継続効果が消えてしまう。
         // ターンプレイヤーは交代せず、アタックステップへ戻して return する
-        if (state.extraAttackStepPending === true && !attackStepSkippedFor(state, state.turnPlayer)) {
+        if (state.extraAttackStepPending === true && !attackStepSkippedFor(state, state.turnPlayer) && !extraTurnOrStepBlocked(state, state.turnPlayer)) {
             delete state.extraAttackStepPending
             // 第2メインステップから移行してきた場合はフラグを片付ける（ここはクリーンアップより前で return するため）
             delete state.secondMainStep
             // 前のアタックステップで立った「バトル終了時に畳む」フラグは役目を終えているので落とす
             // （残すと追加ステップの最初のバトルで即座に終了してしまう）
             state.endAttackStepAfterBattle = false
-            delete state.endAttackStepCondCheck
+            delete state.endAttackStepReservations
             log(state, `${state.players[state.turnPlayer].name}はアタックステップとエンドステップを、もう1回ずつ行う。`)
             state.inExtraAttackStep = true
             toAttackPhase(state)
@@ -1133,12 +1164,12 @@ export function endTurn(state: GameState, from: EndTurnStage = "start"): void {
     }
     // 遅延アタックステップ終了フラグ（サイレントウォール）もリセット
     state.endAttackStepAfterBattle = false
-    delete state.endAttackStepCondCheck
+    delete state.endAttackStepReservations
     delete state.endTurnPending
     // このターン限りの全体制約（ヘビィゲート）もリセット
     // バトル限定の記録も、バトルが成立しないまま終わる経路のためにここで消す
     // 「次のリフレッシュステップで」等の記録だけはターンをまたいで残す（ただしこのターンプレイヤーの skipSteps はターン終了で消費）
-    state.timedEffects = state.timedEffects.filter((r) => !isSkipStepsRecord(r, state.turnPlayer) && (r.until === "game" || r.until === "nextRefresh" || r.until === "nextOpponentRefreshEnd" || r.until === "nextOpponentAttackStep" || r.until === "nextOwnStart" || r.until === "nextOpponentStart" || ((r.until === "nextOpponentTurn" || r.until === "nextOpponentEndStep") && r.ownerPid === state.turnPlayer) || (r.until === "nextOwnEndStep" && r.ownerPid !== state.turnPlayer)))
+    state.timedEffects = state.timedEffects.filter((r) => !isSkipStepsRecord(r, state.turnPlayer) && (r.until === "game" || r.until === "nextRefresh" || r.until === "nextOpponentRefreshEnd" || r.until === "nextOpponentAttackStep" || r.until === "nextOwnStart" || r.until === "nextOwnMainStep" || r.until === "nextOpponentStart" || ((r.until === "nextOpponentTurn" || r.until === "nextOpponentEndStep") && r.ownerPid === state.turnPlayer) || (r.until === "nextOwnEndStep" && r.ownerPid !== state.turnPlayer)))
     refreshLevelAsOverrides(state)
     delete state.extraStepAfterAttackUsed
     delete state.stepsReplacedThisTurn
@@ -1166,6 +1197,8 @@ export function endTurn(state: GameState, from: EndTurnStage = "start"): void {
     // このターンのマジック使用回数（作戦参謀フォクシンのoncePerTurnAll用）もリセット
     state.magicUsedThisTurn = { p1: 0, p2: 0 }
     state.accelUsedThisTurn = { p1: 0, p2: 0 }
+    delete state.handSwapKeywordUsedThisTurn
+    delete state.handSwapKeywordLimitThisTurn
     delete state.magicIdsUsedThisTurn
     delete state.lifeLostThisTurn
     delete state.summonsThisTurn
@@ -1183,6 +1216,7 @@ export function endTurn(state: GameState, from: EndTurnStage = "start"): void {
     delete state.millCountThisTurnBrave
     state.coreGainCountThisTurn = { p1: 0, p2: 0 }
     state.coreGainCountByEffect = {}
+    state.grandwalkerCoreGainThisTurn = {}
     state.millCountThisTurnMutual = { p1: 0, p2: 0 }
 
     // PX18 時統べる幻龍神アマテラス：atTurnEnd（ターン終了時効果）の解決で extraAttackStep が
@@ -1191,7 +1225,7 @@ export function endTurn(state: GameState, from: EndTurnStage = "start"): void {
     // 予約はここで消費する（公式Q&A Q18465：エンドステップの後にアタックステップとエンドステップを
     // 1回ずつ足す。Q18467：最初のエンドステップでターン中続く効果はすべて切れるので、
     // この位置＝一時状態のリセット群をまたいでからアタックステップへ戻す）
-    if (state.extraAttackStepPending === true && !attackStepSkippedFor(state, state.turnPlayer)) {
+    if (state.extraAttackStepPending === true && !attackStepSkippedFor(state, state.turnPlayer) && !extraTurnOrStepBlocked(state, state.turnPlayer)) {
         delete state.extraAttackStepPending
         log(state, `${state.players[state.turnPlayer].name}はアタックステップとエンドステップを、もう1回ずつ行う。`)
         state.inExtraAttackStep = true
@@ -1200,8 +1234,8 @@ export function endTurn(state: GameState, from: EndTurnStage = "start"): void {
     }
 
     log(state, `${state.players[state.turnPlayer].name}はターンを終了した。`)
-    // 追加ターンの積み（extraTurnAfterThis）があれば、ターンプレイヤーは変えずに同じプレイヤーのターンをもう1回
-    if (!consumePendingExtraTurn(state)) state.turnPlayer = state.turnPlayer === "p1" ? "p2" : "p1"
+    // 追加ターンの列に積みがあれば先頭の人、無ければ最後の通常ターンプレイヤーの反対へ渡す
+    advanceTurnPlayer(state)
     state.turn += 1
     runTurnStart(state)
 }
@@ -1233,6 +1267,10 @@ function resetPerTurnPlayerState(state: GameState): void {
         for (const inst of nexusInstances(state.players[pid])) {
             delete inst.lifeDealtThisTurn
             delete inst.lifeDealtGuardedThisTurn
+        }
+        for (const gw of state.players[pid].field.grandwalkers) {
+            delete gw.tenshin
+            delete gw.attackedThisTurn
         }
     }
     for (const pid of ["p1", "p2"] as const) {

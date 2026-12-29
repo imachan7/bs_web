@@ -11,6 +11,7 @@ import type {
     DestroyContext,
     EffectAction,
     GameState,
+    IfCond,
     PaySource,
     PlayerId,
 } from "../../type"
@@ -50,6 +51,8 @@ export interface ActionCtx {
     // 破壊／消滅の時点で発生源に[ソウルコア]が置かれていた（BS31-021-1。IfCond の selfHasSoulCore の枝だけが読む。paidWithSoulCore と同じ運び方）
     soulCoreAtLeave: boolean | undefined
     suppressOpponentBurst?: boolean | undefined
+    suppressOpponentBurstAfterCond?: IfCond | undefined
+    deferOpponentBursts?: boolean | undefined
     treatOwnLifeAs?: number | undefined
     burstTrackId?: string | undefined
     fromGrandwalkerSkill?: string | undefined // 創界神ネクサスの【神技】で解決中（名前。G47-4・G47-6 の revealOpen と、IfCond の fromGrandwalkerSkill が読む）
@@ -81,6 +84,8 @@ export interface ResolveOpts {
     paidWithSoulCore?: boolean | undefined
     soulCoreAtLeave?: boolean | undefined
     suppressOpponentBurst?: boolean | undefined
+    suppressOpponentBurstAfterCond?: IfCond | undefined
+    deferOpponentBursts?: boolean | undefined
     treatOwnLifeAs?: number | undefined
     burstTrackId?: string | undefined
     fromGrandwalkerSkill?: string | undefined

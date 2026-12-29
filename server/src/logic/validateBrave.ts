@@ -71,7 +71,7 @@ export function validateDetachBrave(
     // 分離は「置くコア」だけの支払い。includeSoulCore（コスト用→トラッシュ）は使えず、置くコア（placeSoulCoreFromReserve／soulCoreToMaintain）だけ使える
     if (paySources?.some((s) => s.includeSoulCore === true)) return "[ソウルコア]はコストとしてのみ支払えます"
     // 片方だけ外して合体継続するときは、スピリット状態にならないので置くコアは要らない
-    const hostCount = battlers(state.players[pid]).filter((sp) => (sp.braveRefs ?? []).some((r) => r.instanceId === braveInstanceId)).length
+    const hostCount = hostsOf(state.players[pid], brave).length
     const need = hostInstanceId !== undefined && hostCount > 1 ? 0 : braveKeepCores(brave)
     if ((placeSoulCoreFromReserve === true || paySources?.some((s) => s.soulCoreToMaintain === true)) && need < 1) {
         return "維持コアを置かないため[ソウルコア]を置くコアに使えません"

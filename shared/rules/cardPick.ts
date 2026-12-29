@@ -1,15 +1,17 @@
 // ゾーンにあるカードの絞り込み（CardPick）と、ゾーン名の付与判定（#1529 PR2）。
 // 手札は自分の分だけ Board に入る。相手の手札内容を読む形は payResolve の supported 判定で落とす。
-import type { CardData, CardPick, Color, Keyword, PlayerId } from "../../server/src/type"
+import type { CardData, CardPick, CardType, Color, Keyword, PlayerId } from "../../server/src/type"
 import type { Board } from "../board"
 import { card } from "../cardDb"
 import { noteCoverage } from "../coverage"
+import { trashCardCostAs } from "../cost"
 import { currentLevel, effectSources } from "./level"
 import { entryActive } from "./effectStop"
 import { cardColorsInZone, cardHasTeam, hasAtLeastColors, hasKeyword, isOnlyColor, isVanillaCard } from "./level"
 import { cardFamilies, cardHasFamily } from "./keywordState"
-import { isMagicCard } from "./magicAs"
+import { isMagicCard, revealedAsEffect } from "./magicAs"
 import { isImajinBrave } from "./imajin"
+import { isSagaBrave } from "./sagaBrave"
 import { cardHasAccel } from "./targetFilter"
 import { resolveSelfCostAs } from "./selfCostAs"
 
@@ -52,9 +54,20 @@ export function isSpiritCardInHand(board: Board, pid: PlayerId, cardId: string, 
     return isSpiritCard(cardId, duringShorai)
 }
 
-export function matchesPick(id: string, pick: CardPick | undefined, costOverride?: number | number[], selfCardId?: string, board?: Board, pid?: PlayerId, zone?: "hand" | "other"): boolean {
+export function matchesPick(
+    id: string,
+    pick: CardPick | undefined,
+    costOverride?: number | number[],
+    selfCardId?: string,
+    board?: Board,
+    pid?: PlayerId,
+    zone?: "hand" | "other" | "trash",
+    effectSource?: { pid: PlayerId; colors?: Color[]; type?: CardType },
+): boolean {
     if (!pick) return true
     const c = card(id)
+    const revAs = zone === "trash" && board !== undefined && pid !== undefined ? revealedAsEffect(c, pid, effectSource, "trash") : undefined
+    const colorZone = zone === "trash" ? "other" : zone
     if (pick.differentNameFromSelf === true && selfCardId !== undefined && c.name === card(selfCardId).name) return false
     if (pick.nameExcludes !== undefined && c.name === pick.nameExcludes) return false
     if (pick.name !== undefined) {
@@ -66,12 +79,15 @@ export function matchesPick(id: string, pick: CardPick | undefined, costOverride
         if (!wanted.includes(c.type)) {
             const asSpirit = wanted.includes("spirit") && board !== undefined && pid !== undefined && isSpiritCardInHand(board, pid, id, false)
             const asMagic = wanted.includes("magic") && isMagicCard(c, "hand", board, pid)
-            if (!asSpirit && !asMagic) return false
+            const asRevealed = revAs !== undefined && wanted.includes(revAs.cardType)
+            if (!asSpirit && !asMagic && !asRevealed) return false
         }
     }
     if (pick.nexusKind !== undefined && (c.type !== "nexus" || c.nexusKind !== pick.nexusKind)) return false
+    if (pick.oracleFamily !== undefined && !(c.oracle?.targets ?? []).some((t) => ([] as string[]).concat(t.family ?? [], t.familyAll ?? []).includes(pick.oracleFamily!))) return false
     if (pick.family !== undefined || pick.familyAll !== undefined || pick.familyExclude !== undefined) {
-        const fams = board !== undefined && pid !== undefined ? cardFamilies(board, pid, c) : c.family
+        const baseFams = board !== undefined && pid !== undefined ? cardFamilies(board, pid, c) : c.family
+        const fams = revAs !== undefined && !baseFams.includes(revAs.addFamily) ? [...baseFams, revAs.addFamily] : baseFams
         if (pick.family !== undefined) {
             const wanted = Array.isArray(pick.family) ? pick.family : [pick.family]
             if (!wanted.some((f) => fams.includes(f))) return false
@@ -79,24 +95,25 @@ export function matchesPick(id: string, pick: CardPick | undefined, costOverride
         if (pick.familyAll !== undefined && !pick.familyAll.every((f) => fams.includes(f))) return false
         if (pick.familyExclude !== undefined && ([] as string[]).concat(pick.familyExclude).some((f) => fams.includes(f))) return false
     }
-    if (pick.color !== undefined && !(Array.isArray(pick.color) ? pick.color : [pick.color]).some((col) => cardColorsInZone(c, zone).includes(col))) return false
+    if (pick.color !== undefined && !(Array.isArray(pick.color) ? pick.color : [pick.color]).some((col) => cardColorsInZone(c, colorZone).includes(col))) return false
     if (pick.allColors !== undefined) {
-        const cols = cardColorsInZone(c, zone)
+        const cols = cardColorsInZone(c, colorZone)
         if (!pick.allColors.every((col) => cols.includes(col))) return false
     }
     if (pick.exactColors !== undefined) {
-        const cols = cardColorsInZone(c, zone)
+        const cols = cardColorsInZone(c, colorZone)
         const want = [...new Set(pick.exactColors)]
         if (cols.length !== want.length || !want.every((col) => cols.includes(col))) return false
     }
-    if (pick.onlyColor !== undefined && !isOnlyColor(cardColorsInZone(c, zone), pick.onlyColor)) return false
+    if (pick.onlyColor !== undefined && !isOnlyColor(cardColorsInZone(c, colorZone), pick.onlyColor)) return false
     // minColors は印刷色数で見る（手札で無色として扱う6色カードも「2色以上」に当たる。P18-04・Q18109）
     if (pick.minColors !== undefined && !hasAtLeastColors(c.colors, pick.minColors)) return false
-    if (pick.anyOf !== undefined && !pick.anyOf.some((p) => matchesPick(id, p, costOverride, selfCardId, board, pid, zone))) return false
+    if (pick.anyOf !== undefined && !pick.anyOf.some((p) => matchesPick(id, p, costOverride, selfCardId, board, pid, zone, effectSource))) return false
     if (pick.noBurst === true && c.effects.some((e) => e.kind === "burst")) return false
     if (pick.hasWhileCombined === true && !c.effects.some((e) => "whileCombined" in e && e.whileCombined !== undefined)) return false
     if (pick.symbolless === true && c.symbol.length !== 0) return false
     if (pick.imajinOnly === true && !isImajinBrave(id)) return false
+    if (pick.sagaOnly === true && !isSagaBrave(id)) return false
     if (pick.hasTrigger !== undefined && !c.effects.some((e) => e.kind === "triggered" && e.trigger === pick.hasTrigger)) return false
     if (pick.hasSpiritSoul === true && !c.effect.includes("【スピリットソウル：")) return false
     if (pick.keyword !== undefined && !hasKeyword(id, pick.keyword)) return false
@@ -106,6 +123,11 @@ export function matchesPick(id: string, pick: CardPick | undefined, costOverride
         const needles = Array.isArray(pick.nameIncludes) ? pick.nameIncludes : [pick.nameIncludes]
         const granted = board !== undefined && pid !== undefined ? grantedZoneNames(board, pid, id) : []
         if (!needles.some((n) => c.name.includes(n) || granted.includes(n))) return false
+    }
+    if (pick.nameNotContains !== undefined) {
+        const needles = Array.isArray(pick.nameNotContains) ? pick.nameNotContains : [pick.nameNotContains]
+        const granted = board !== undefined && pid !== undefined ? grantedZoneNames(board, pid, id) : []
+        if (needles.some((n) => c.name.includes(n) || granted.includes(n))) return false
     }
     if (pick.team !== undefined && !([] as string[]).concat(pick.team).some((t) => cardHasTeam(c, t))) return false
     if (pick.typeTag !== undefined && !(c.typeTags ?? []).includes(pick.typeTag)) return false
@@ -137,4 +159,17 @@ export function matchesPick(id: string, pick: CardPick | undefined, costOverride
     if (pick.hasAccel !== undefined && cardHasAccel(c) !== pick.hasAccel) return false
     if (pick.burstEvent !== undefined && !c.effects.some((e) => e.kind === "burst" && e.event === pick.burstEvent)) return false
     return true
+}
+
+// トラッシュにある pick に合うカードの枚数（EffectCounter と AuraCounter で共有する 1 か所）。
+// F6：トラッシュにある間のコスト置換（trashCardCostAs）でコストの絞り込みを見る
+export function countTrashCards(
+    board: Board,
+    pid: PlayerId,
+    pick: CardPick,
+    effectSource?: { pid: PlayerId; colors?: Color[]; type?: CardType },
+): number {
+    return board.players[pid].trashCards.filter((id) =>
+        matchesPick(id, pick, trashCardCostAs(board, pid, card(id)), undefined, board, pid, "trash", effectSource),
+    ).length
 }

@@ -2,7 +2,7 @@
 // アタック時に最もコストの低い相手のスピリット1体を指定してアタックし、
 // ブロックしたスピリットを効果やBP比べで破壊したとき、破壊待機の列で次の最低コスト相手スピリット1体を指定する。
 // そのタイミングで発揮している効果・バーストをすべて解決した後、ブロック宣言タイミングへ戻り強制的にブロックさせる
-import { clearBlockers } from "../battler"
+import { clearBlockers, designateAttackTarget } from "../battler"
 import type { ActionHandler, ActionRegistry } from "../actions/types"
 import type { CardInstance, Color, GameState, PlayerId } from "../../type"
 import type { CollectedTrigger } from "../blockDeclared"
@@ -12,6 +12,7 @@ import { targetableSpirits } from "../targeting"
 import { resolveAction } from "../EffectModules"
 import { finishBlockDeclaration } from "../GameEngine"
 import { isTrashWaiting } from "../../../../shared/rules/waiting"
+import { battleSides, isAttacking } from "../../../../shared/rules/battleSides"
 import {
     instKind,
     blockPaymentRequired,
@@ -67,7 +68,7 @@ export function tosshinCandidates(
 const tosshinHandler: ActionHandler<"tosshin"> = (ctx, action) => {
     const { state, owner, opp, self, sourceName } = ctx
     const battle = state.battle
-    if (!self || !battle || battle.blockerInstanceId !== null || battle.directedTargetInstanceId !== undefined || battle.attackerInstanceId !== self.instanceId) {
+    if (!self || !battle || battle.blockerInstanceId !== null || battle.directedTargetInstanceId !== undefined || !isAttacking(state, self.instanceId)) {
         return
     }
     const sourceColors = instColors(self)
@@ -94,10 +95,7 @@ const tosshinHandler: ActionHandler<"tosshin"> = (ctx, action) => {
         chosen = candidates.reduce((best, c) => (effectiveBp(state, opp, c) < effectiveBp(state, opp, best) ? c : best))
     }
     if (!chosen) return
-    battle.directed = true
-    battle.directedTargetInstanceId = chosen.instanceId
-    battle.directedSeq = ++state.eventSeq
-    delete battle.renjin
+    designateAttackTarget(state, battle, self, chosen)
     battle.tosshin = {
         attackerInstanceId: self.instanceId,
         sourceColors,
@@ -154,8 +152,8 @@ export function collectTosshinTriggers(
     const tosshin = battle?.tosshin
     if (!battle || !tosshin || !tosshin.active) return
     if (!byBattle && !byOpponentEffect) return
-    const attackerPid = state.turnPlayer
-    if (ownerPid !== opponentOf(attackerPid)) return
+    const { attackerPid, defenderPid } = battleSides(state)
+    if (ownerPid !== defenderPid) return
     if (battle.blockerInstanceId !== inst.instanceId && battle.coBlockerInstanceId !== inst.instanceId) return
     const attacker = findBattler(state.players[attackerPid], tosshin.attackerInstanceId)
     if (!attacker) return
@@ -194,8 +192,7 @@ export function tryTosshinChainBlock(state: GameState): boolean {
     if (!battle || !tosshin || !tosshin.active || tosshin.nextTargetId === undefined) return false
     const nextId = tosshin.nextTargetId
     delete tosshin.nextTargetId
-    const attackerPid = state.turnPlayer
-    const defenderPid = opponentOf(attackerPid)
+    const { attackerPid, defenderPid } = battleSides(state)
     const attacker = findBattler(state.players[attackerPid], tosshin.attackerInstanceId)
     if (!attacker || instEffectsSuppressed(attacker)) return false
     const target = findBattler(state.players[defenderPid], nextId)

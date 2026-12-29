@@ -31,7 +31,7 @@ const RULE_COUNTERS = [
 ] as const satisfies readonly (AuraCounter & EffectCounter)[]
 
 // RULE_COUNTERS は文字列軸だけなので、オブジェクト形の軸（{ownFamily}等）はキー名で許可する
-const RULE_COUNTER_KEYS = ["bpOfInstance", "ownFamily", "ownNameIncludes", "anyNameIncludes", "ownColor", "ownNexusColor", "ownKeyword", "enemyCost", "opponentSpirits", "ownDistinctNameSpirits"] as const
+const RULE_COUNTER_KEYS = ["bpOfInstance", "ownFamily", "ownNameIncludes", "anyNameIncludes", "ownColor", "ownNexusColor", "ownKeyword", "enemyCost", "ownSpirits", "opponentSpirits", "ownDistinctNameSpirits"] as const
 
 export function isAllowedRuleCounter(counter: EffectCounter): boolean {
     if (typeof counter === "string") return (RULE_COUNTERS as readonly string[]).includes(counter)
@@ -65,7 +65,7 @@ export function timedEffectComboError(action: {
     if ((action.duration === "nextRefresh") !== (nextRefreshImmune || action.content.every((c) => nextOnly(c) || (c.type === "playerRule" && (c.rule?.type === "skipMainStep" || c.rule?.type === "skipSteps"))))) {
         return bad(`duration:"${action.duration}"＋content:${types.join("・")}`)
     }
-    if (action.duration === "step" && !every("symbolLoss", "symbolAdd", "playerRule")) return bad(`duration:"step"＋content:${types.join("・")}`)
+    if (action.duration === "step" && !every("symbolLoss", "symbolAdd", "playerRule", "attackOwnSide")) return bad(`duration:"step"＋content:${types.join("・")}`)
     if (has("funsaiMillBonusPerSymbol") && action.duration !== "turn") return bad(`duration:"${action.duration}"＋content:funsaiMillBonusPerSymbol（期間はターン固定）`)
     if (has("funsaiMillBonusPerSymbol") && has("braveBpBonusZero", "braveCostAs", "destroyedCoresTo", "lifeDamageCoresTo", "trashCoreReturnCap", "trashCoreReturnMinus", "lifeLossDeckExcludeGuard", "triggerSwap", "symbolAddFromOwn", "compareBy", "swapBattleBp", "invertBattleWinner", "restedNexusEffectsDisabled", "coresProtected", "battleLock", "playerRule", "countAs")) return bad(`content:funsaiMillBonusPerSymbol と並べられない content:${types.join("・")}`)
     if (action.target === "lastTargets") {
@@ -76,7 +76,8 @@ export function timedEffectComboError(action: {
         if (action.content.some((x) => x.type === "color" && x.color === undefined)) return bad(`target:"lastTargets"＋色なし content:color`)
     }
     const ownOne = action.content.some((c) =>
-        ["canBlockWhileRested", "grantTrigger", "untargetableByOpponentMagic", "immune", "funsaiMillBonusPerSymbol"].includes(c.type) ||
+        ["canBlockWhileRested", "grantTrigger", "untargetableByOpponentMagic", "funsaiMillBonusPerSymbol"].includes(c.type) ||
+        (c.type === "immune" && action.side !== "opponent") ||
         (c.type === "colorless" && action.side === "own") ||
         (c.type === "noBpCompareDestroy" && action.target !== "self") ||
         (c.type === "blockCost" && action.side === "own"))
@@ -101,7 +102,7 @@ export function timedEffectComboError(action: {
         if (action.all && has("symbolSet")) return ["battle", "step", "turn", "nextOpponentStart"].includes(action.duration) ? null : bad(`duration:"${action.duration}"＋all＋content:symbolSet`)
         if (action.all) return null // placeRule（下の all の判定へは進まない経路だが、記録は duration どおり置かれる）
         const c = action.content.find((x) => ["symbolAdd", "symbolSet", "cost"].includes(x.type))
-        if (c?.type === "cost") return action.duration === "turn" || (action.target === "self" && action.duration === "battle") ? null : bad(`duration:"${action.duration}"＋content:cost（期間はターン固定。target:"self" のバトル中だけ可。SJ18-02・03）`)
+        if (c?.type === "cost") return action.duration === "turn" || (action.target === "self" && (action.duration === "battle" || action.duration === "effect")) ? null : bad(`duration:"${action.duration}"＋content:cost（期間はターン固定。target:"self" のバトル中・効果中だけ可。SJ18-02・03・SD52-014）`)
         if (c?.type === "symbolAdd" && c.color === undefined && c.declared === undefined) return action.duration === "turn" ? null : bad(`duration:"${action.duration}"＋色なし content:symbolAdd（期間はターン固定）`)
         if (c?.type === "symbolSet") return ["turn", "battle"].includes(action.duration) ? null : bad(`duration:"${action.duration}"＋content:symbolSet`)
         return null
@@ -111,7 +112,7 @@ export function timedEffectComboError(action: {
     }
     if (!action.all && action.target !== "lastTargets" && ownOne) {
         if (action.target === "self") {
-            return ["turn", "battle", "nextOwnStart", "nextOpponentEndStep", "nextOwnEndStep"].includes(action.duration) ? null : bad(`target:"self"＋duration:"${action.duration}"＋content:${types.join("・")}`)
+            return ["turn", "battle", "nextOwnStart", "nextOwnMainStep", "nextOpponentEndStep", "nextOwnEndStep"].includes(action.duration) ? null : bad(`target:"self"＋duration:"${action.duration}"＋content:${types.join("・")}`)
         }
         if (action.target === "event" && every("immune") && ["turn", "battle", "nextRefresh"].includes(action.duration)) return null
         const enemy = action.side === undefined && every("canBlockWhileRested", "mustBlock")

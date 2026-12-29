@@ -1,0 +1,100 @@
+[
+  {
+    "cardId": "BS48-RV011",
+    "name": "舞華ドロー",
+    "type": "magic",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "このカードは系統：「楽族」を持つ。\n自分のフィールド/トラッシュにあるカード名：「舞華ドロー」1枚は、自分のトラッシュに[ソウルコア]があるとき、自分のエンドステップに手札に戻る。\nこの効果はターンに1回しか使えない。\nフラッシュ：\nこのターンの間、相手のスピリット/アルティメット1体をBP-3000する。\nこの効果でBP0になったとき破壊し、自分はデッキから1枚ドローする。\nその後、このカードを自分のフィールドに置く。",
+    "effects": [
+      {
+        "id": "BS48-RV011-e1",
+        "kind": "familyGrant",
+        "levels": null,
+        "target": "self",
+        "alsoOutsideField": true,
+        "family": "楽族"
+      },
+      {
+        "id": "BS48-RV011-e2",
+        "kind": "trashReturnAtStep",
+        "step": "end",
+        "turn": "own",
+        "oncePerTurnByName": true,
+        "includeFieldMagics": true,
+        "condition": {
+          "soulCoreIn": {
+            "whose": "own",
+            "zone": "trash"
+          }
+        }
+      },
+      {
+        "id": "BS48-RV011-e3",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "bpMinus",
+              "amount": 3000,
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              },
+              "onlyRecordNewlyZero": true
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastTargetCount",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "sequence",
+                "keepScope": true,
+                "actions": [
+                  {
+                    "type": "destroy",
+                    "count": 1,
+                    "all": true,
+                    "filter": {
+                      "lastTarget": true,
+                      "kinds": [
+                        "spirit",
+                        "ultimate"
+                      ]
+                    }
+                  },
+                  {
+                    "type": "draw",
+                    "count": 1
+                  }
+                ]
+              }
+            },
+            {
+              "type": "placeSelfOnField"
+            }
+          ]
+        }
+      }
+    ]
+  }
+]

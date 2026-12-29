@@ -1,15 +1,15 @@
 // 手元（tegamoto）のマジックを使うアクションのハンドラ
 import type { ActionHandler, ActionRegistry } from "./types"
-import type { EffectAction, EffectDef, GameState, OptionCard, PlayerId } from "../../type"
+import type { CardInstance, EffectAction, EffectDef, GameState, OptionCard, PlayerId } from "../../type"
 import { getCard, log, opponentOf } from "../GameState"
 import { emitEvent, requestCardChoice, requestChoice, resolveMagic } from "../EffectModules"
 import { cardHasFamily, handCardBanned, handCardSelfImmune, handImmuneFor, instColors, isMagicCard, magicEffectsOf, tegamotoCardsBanned } from "../../../../shared/rules"
 import { queueHandReduced } from "../fieldEventTriggers"
-import { effectMagicUseDenial, useMagicByEffect } from "../magic/effectUse"
+import { effectMagicUseDenial, runAfterMagicUse, useMagicByEffect } from "../magic/effectUse"
 import { resolveMagicBurstEffect } from "../handBurstEffect"
 import { magicEffectConditionFailure } from "../magic/resolve"
 import { canPayMagicFreeUseSurcharge, payMagicFreeUseSurcharge } from "../magic/freeUseSurcharge"
-import { recordMagicUse, recordMoved } from "../record"
+import { currentRecordScope, recordMagicUse, recordMoved } from "../record"
 import { matchesPick } from "./revealAction"
 import { zoneCardCostAs } from "../../../../shared/cost"
 
@@ -21,43 +21,58 @@ function magicFreeUseTimingOf(state: GameState, owner: PlayerId, cardId: string)
 export interface MagicFreeUseCandidate {
     id: string
     i: number
-    zone: "hand" | "tegamoto"
+    zone: "hand" | "tegamoto" | "kourinOrigin"
+    timings: ("main" | "flash")[]
 }
 
-// 手札/手元からコストを支払わずに使用できるマジックカードの候補（pay.ts の成立判定と共用）
+// 手札/手元/煌臨元からコストを支払わずに使用できるマジックカードの候補（pay.ts の成立判定と共用）
 export function magicFreeUseCandidates(
     state: GameState,
     owner: PlayerId,
     action: Extract<EffectAction, { type: "magicFreeUseFromHandOrTegamoto" }>,
-): { hand: MagicFreeUseCandidate[]; tegamoto: MagicFreeUseCandidate[]; all: MagicFreeUseCandidate[] } {
+    self?: CardInstance | null,
+): { hand: MagicFreeUseCandidate[]; tegamoto: MagicFreeUseCandidate[]; kourinOrigin: MagicFreeUseCandidate[]; all: MagicFreeUseCandidate[] } {
     const player = state.players[owner]
     // 「使用」なので使用の制限を受ける（magic/effectUse.ts。#526）
-    const matchesFilter = (id: string, fromHand: boolean): boolean => {
-        const timing = magicFreeUseTimingOf(state, owner, id)
-        return (
-            isMagicCard(getCard(id), fromHand ? "hand" : "tegamoto", state, owner) &&
-            // 使うタイミングの効果を持たないマジックは候補にしない（バトル中はフラッシュ効果を持つ
-            // マジックだけ。通常使用の validateCastMagic の絞りと同じ。BS29-X01 の追加条件）
-            magicEffectsOf(getCard(id), state, owner).some((e) => e.timing === timing) &&
-            effectMagicUseDenial(state, owner, getCard(id), timing, undefined, fromHand) === null &&
-            canPayMagicFreeUseSurcharge(state, owner, getCard(id)) &&
-            (action.colorFilter === undefined || getCard(id).colors.includes(action.colorFilter)) &&
-            (action.familyFilter === undefined || cardHasFamily(state, owner, getCard(id), action.familyFilter)) &&
-            (action.typeTag === undefined || (getCard(id).typeTags ?? []).includes(action.typeTag))
+    const usableTimings = (id: string, zone: "hand" | "tegamoto" | "kourinOrigin"): ("main" | "flash")[] => {
+        const card = getCard(id)
+        const checkZone = zone === "kourinOrigin" ? "trash" : zone
+        if (!isMagicCard(card, checkZone, state, owner)) return []
+        if (!canPayMagicFreeUseSurcharge(state, owner, card)) return []
+        if (action.colorFilter !== undefined && !card.colors.includes(action.colorFilter)) return []
+        if (action.familyFilter !== undefined && !cardHasFamily(state, owner, card, action.familyFilter)) return []
+        if (action.typeTag !== undefined && !(card.typeTags ?? []).includes(action.typeTag)) return []
+        const fromHand = zone === "hand"
+        if (action.maxCost !== undefined && (zoneCardCostAs(state, owner, card, zone === "kourinOrigin" ? "trash" : zone) ?? card.cost) > action.maxCost) return []
+        const effects = magicEffectsOf(card, state, owner)
+        // chooseTiming:"mainOrFlash"（F3435-12 BSC34-X05）：バトル中でもメイン/フラッシュ効果1つを選んで使用できる
+        const wanted: ("main" | "flash")[] =
+            action.chooseTiming === "mainOrFlash" ? ["main", "flash"] : [magicFreeUseTimingOf(state, owner, id)]
+        return wanted.filter(
+            (t) =>
+                effects.some((e) => e.timing === t) &&
+                effectMagicUseDenial(state, owner, card, t, undefined, fromHand) === null,
         )
     }
     const hand = player.hand
-        .map((id, i) => ({ id, i, zone: "hand" as const }))
-        .filter(({ id }) => matchesFilter(id, true) && handCardBanned(state, owner, id) === null)
+        .map((id, i) => ({ id, i, zone: "hand" as const, timings: handCardBanned(state, owner, id) === null ? usableTimings(id, "hand") : [] }))
+        .filter((c) => c.timings.length > 0)
     // 手元のカードはどの効果で置いても手札と同様に使える（基本ルール。2026-11-29 ユーザー）
     // handOnly（「自分の手札にあるマジックカード」）のときは手元を候補に入れない（BS29-X01）
     const tegamoto =
         action.handOnly === true
             ? []
             : player.tegamoto
-                  .map((id, i) => ({ id, i, zone: "tegamoto" as const }))
-                  .filter(({ id }) => matchesFilter(id, false) && tegamotoCardsBanned(state, owner, id) === null)
-    return { hand, tegamoto, all: [...hand, ...tegamoto] }
+                  .map((id, i) => ({ id, i, zone: "tegamoto" as const, timings: tegamotoCardsBanned(state, owner, id) === null ? usableTimings(id, "tegamoto") : [] }))
+                  .filter((c) => c.timings.length > 0)
+    // alsoKourinOrigins（F3435-12 BSC34-X05）：このスピリットの煌臨元カードも候補に含める
+    const kourinOrigin =
+        action.alsoKourinOrigins === true && self
+            ? (self.kourinOrigins ?? [])
+                  .map((id, i) => ({ id, i, zone: "kourinOrigin" as const, timings: usableTimings(id, "kourinOrigin") }))
+                  .filter((c) => c.timings.length > 0)
+            : []
+    return { hand, tegamoto, kourinOrigin, all: [...hand, ...tegamoto, ...kourinOrigin] }
 }
 
 // BS11-X05 魔導双神ジェミナイズLv2-3：自分の手札/手元(tegamoto)にあるマジックカード1枚を選び、
@@ -67,76 +82,114 @@ export function magicFreeUseCandidates(
 const magicFreeUseFromHandOrTegamotoHandler: ActionHandler<"magicFreeUseFromHandOrTegamoto"> = (ctx, action) => {
     const { state, owner, self, sourceName, chosenOption } = ctx
     if (!self) return
+    const scope = currentRecordScope(state)
     const player = state.players[owner]
-    const { hand: handCandidates, tegamoto: tegamotoCandidates, all } = magicFreeUseCandidates(state, owner, action)
+    const { hand: handCandidates, tegamoto: tegamotoCandidates, kourinOrigin: kourinOriginCandidates, all } = magicFreeUseCandidates(state, owner, action, self)
     if (all.length === 0) {
+        recordMoved(state, [], scope)
         log(state, `${sourceName}：コストを支払わずに使用できるマジックカードがなかった。`)
         return
     }
 
     const hasBurstEffect = (cardId: string): boolean => getCard(cardId).effects.some((e) => e.kind === "burst")
+    const zoneLabelOf = (zone: "hand" | "tegamoto" | "kourinOrigin"): string =>
+        zone === "hand" ? "手札" : zone === "tegamoto" ? "手元" : "煌臨元"
 
-    const doUse = (zone: "hand" | "tegamoto", idx: number, cardId: string, asBurst = false): void => {
+    const doUse = (zone: "hand" | "tegamoto" | "kourinOrigin", idx: number, cardId: string, timing: "main" | "flash", asBurst = false): void => {
         if (zone === "hand") {
             player.hand.splice(idx, 1)
-        } else {
+        } else if (zone === "tegamoto") {
             player.tegamoto.splice(idx, 1)
+        } else {
+            self.kourinOrigins?.splice(idx, 1)
         }
+        recordMoved(state, [cardId], scope)
         const usedSoFar = self.magicFreeUseTurn === state.turn ? (self.magicFreeUseCount ?? 0) : 0
         self.magicFreeUseTurn = state.turn
         self.magicFreeUseCount = usedSoFar + 1
         const cardData = getCard(cardId)
-        const timing = magicFreeUseTimingOf(state, owner, cardId)
         const fromHand = zone === "hand"
+        const thenPart = action.then !== undefined ? { then: action.then } : {}
+        const decline = {
+            ...(zone !== "kourinOrigin" ? { magicReturn: { cardId, to: zone } } : {}),
+            magicFreeUseInstanceId: self.instanceId,
+        }
         if (asBurst) {
             log(
                 state,
-                `${player.name}は${sourceName}の効果で、${zone === "hand" ? "手札" : "手元"}の${cardData.name}をフラッシュ効果のかわりにバースト効果を発揮した。`,
+                `${player.name}は${sourceName}の効果で、${zoneLabelOf(zone)}の${cardData.name}をフラッシュ効果のかわりにバースト効果を発揮した。`,
             )
-            const resume = { type: "useMagicCard" as const, cardId, timing, paidCost: false, asBurst: true as const, ...(fromHand ? { fromHand: true as const } : {}) }
-            if (payMagicFreeUseSurcharge(state, owner, cardData, resume, { magicReturn: { cardId, to: zone }, magicFreeUseInstanceId: self.instanceId }) === "paid") {
+            const resume = { type: "useMagicCard" as const, cardId, timing, paidCost: false, asBurst: true as const, ...(fromHand ? { fromHand: true as const } : {}), ...thenPart }
+            if (payMagicFreeUseSurcharge(state, owner, cardData, resume, decline) === "paid") {
                 resolveMagicBurstEffect(state, owner, cardId)
+                runAfterMagicUse(ctx, action.then)
             }
             return
         }
+        const timingNote = action.chooseTiming === "mainOrFlash" ? `（${timing === "main" ? "メイン効果" : "フラッシュ効果"}）` : ""
         log(
             state,
-            `${player.name}は${sourceName}の効果で、${zone === "hand" ? "手札" : "手元"}の${cardData.name}をコストを支払わずに使用した。`,
+            `${player.name}は${sourceName}の効果で、${zoneLabelOf(zone)}の${cardData.name}${timingNote}をコストを支払わずに使用した。`,
         )
         // paidCost=false：BS11-X05自身のpaidCostOnlyから連鎖しない。
         // usedVia="majutsu"：発生源が【魔述】の起動効果を持つ場合だけ（26系「【魔述】でこのカードを使用していたなら」）。
         // 同じアクションをBS11-X05も使うため、魔述持ちか静的に判定してから渡す
         const viaMajutsu = getCard(self.cardId).effects.some((e) => e.kind === "activated" && e.keyword === "majutsu")
-        const resume = { type: "useMagicCard" as const, cardId, timing, paidCost: false, ...(viaMajutsu ? { usedVia: "majutsu" as const } : {}), ...(fromHand ? { fromHand: true as const } : {}) }
-        // 余分を払えないカードは候補に出していない（matchesFilter）
-        if (payMagicFreeUseSurcharge(state, owner, cardData, resume, { magicReturn: { cardId, to: zone }, magicFreeUseInstanceId: self.instanceId }) === "paid") useMagicByEffect(state, owner, cardId, timing, false, resume.usedVia, false, undefined, undefined, fromHand)
+        const resume = { type: "useMagicCard" as const, cardId, timing, paidCost: false, ...(viaMajutsu ? { usedVia: "majutsu" as const } : {}), ...(fromHand ? { fromHand: true as const } : {}), ...thenPart }
+        // 余分を払えないカードは候補に出していない（usableTimings）
+        if (payMagicFreeUseSurcharge(state, owner, cardData, resume, decline) === "paid") {
+            useMagicByEffect(state, owner, cardId, timing, false, resume.usedVia, false, undefined, undefined, fromHand)
+            runAfterMagicUse(ctx, action.then)
+        }
     }
 
     if (chosenOption !== undefined) {
-        const zone: "hand" | "tegamoto" = chosenOption.startsWith("手札：") ? "hand" : "tegamoto"
+        const zone: "hand" | "tegamoto" | "kourinOrigin" =
+            chosenOption.startsWith("手札：")
+                ? "hand"
+                : chosenOption.startsWith("煌臨元：")
+                  ? "kourinOrigin"
+                  : "tegamoto"
+        const prefixLen = `${zoneLabelOf(zone)}：`.length
         const asBurst = action.allowBurstInsteadOfFlash === true && chosenOption.endsWith("（バースト効果）")
-        const rawName = chosenOption.slice(3)
+        const chosenTiming: "main" | "flash" | undefined =
+            chosenOption.endsWith("（メイン効果）")
+                ? "main"
+                : chosenOption.endsWith("（フラッシュ効果）")
+                  ? "flash"
+                  : undefined
+        const rawName = chosenOption.slice(prefixLen)
         const cardName = rawName.endsWith("（バースト効果）")
             ? rawName.slice(0, -"（バースト効果）".length)
-            : rawName.endsWith("（フラッシュ効果）")
-              ? rawName.slice(0, -"（フラッシュ効果）".length)
-              : rawName
-        const pool = zone === "hand" ? handCandidates : tegamotoCandidates
+            : rawName.endsWith("（メイン効果）")
+              ? rawName.slice(0, -"（メイン効果）".length)
+              : rawName.endsWith("（フラッシュ効果）")
+                ? rawName.slice(0, -"（フラッシュ効果）".length)
+                : rawName
+        const pool = zone === "hand" ? handCandidates : zone === "tegamoto" ? tegamotoCandidates : kourinOriginCandidates
         const found = pool.find(({ id }) => getCard(id).name === cardName)
         if (!found) {
+            recordMoved(state, [], scope)
             log(state, `${sourceName}：対象がいなかった。`)
             return
         }
-        doUse(zone, found.i, found.id, asBurst)
+        const timing = chosenTiming !== undefined && found.timings.includes(chosenTiming) ? chosenTiming : found.timings[0]!
+        doUse(zone, found.i, found.id, timing, asBurst)
         return
     }
 
     if (state.interactiveTargets) {
         const options: string[] = []
         const optionCards: OptionCard[] = []
-        for (const { id, zone } of all) {
-            const label = `${zone === "hand" ? "手札" : "手元"}：${getCard(id).name}`
-            if (action.allowBurstInsteadOfFlash === true && hasBurstEffect(id)) {
+        for (const { id, zone, timings } of all) {
+            const label = `${zoneLabelOf(zone)}：${getCard(id).name}`
+            if (action.chooseTiming === "mainOrFlash") {
+                for (const t of timings) {
+                    const note = t === "main" ? "メイン効果" : "フラッシュ効果"
+                    options.push(`${label}（${note}）`)
+                    optionCards.push({ cardId: id, zone, note })
+                }
+            } else if (action.allowBurstInsteadOfFlash === true && hasBurstEffect(id)) {
                 options.push(`${label}（フラッシュ効果）`, `${label}（バースト効果）`)
                 optionCards.push({ cardId: id, zone, note: "フラッシュ効果" }, { cardId: id, zone, note: "バースト効果" })
             } else {
@@ -166,7 +219,7 @@ const magicFreeUseFromHandOrTegamotoHandler: ActionHandler<"magicFreeUseFromHand
     for (const c of all) {
         if (getCard(c.id).cost > getCard(best.id).cost) best = c
     }
-    doUse(best.zone, best.i, best.id, action.allowBurstInsteadOfFlash === true && hasBurstEffect(best.id))
+    doUse(best.zone, best.i, best.id, best.timings[0]!, action.allowBurstInsteadOfFlash === true && hasBurstEffect(best.id))
 }
 
 // N5（BS29-062-3）：手元のマジックのフラッシュ効果を「使用せずに」アルティメットの効果として発揮する。

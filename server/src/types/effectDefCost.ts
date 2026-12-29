@@ -1,5 +1,5 @@
 // 効果の定義のうち、コスト・軽減・支払い方を変えるもの
-import type { CardPick, CardType, Color, EffectAction, EffectCounter, FamilyFilter, Keyword, Phase, ResolvedTargetFilter, TargetFilter, WhileCombined } from "../type"
+import type { AuraCondition, AuraCounter, CardPick, CardType, Color, EffectAction, EffectCounter, FamilyFilter, Keyword, Phase, ResolvedTargetFilter, TargetFilter, WhileCombined } from "../type"
 import type { GrandwalkerPick } from "./grandwalkerAction"
 import type { SoulCoreZoneCond } from "./soulCoreCond"
 
@@ -7,9 +7,10 @@ export type EffectDefCost =
     | ({
           id: string
           kind: "symbolWhenSummoning" // 自分が team／minCost に合うスピリットカードを召喚する時、このカードに color のシンボルを count 個（省略時1）追加する（shared/cost.ts の軽減計算で足す）
-          on: ("summon" | "change")[] // どのタイミングの軽減計算に効くか（必須。FCB06-5）
+          on: ("summon" | "change" | "magic")[] // どのタイミングの軽減計算に効くか（必須。FCB06-5。magic＝マジックカード使用時：W49-11）
           levels: number[] | null
           count?: number
+          perOwnFieldMagics?: CardPick // 自分のフィールドにある条件一致マジック1枚につき count 個ぶんの指定色軽減シンボルを満たす（W49-11：BS49-053・095）
           team?: string
           minCost?: number
           pick?: CardPick // 召喚するカードの絞り込み（cardType/family/cost/color/nameIncludes/team。shared/rules/level.ts の cardMatchesSummonPick）
@@ -37,6 +38,7 @@ export type EffectDefCost =
                 mode?: never
                 toOwnSpiritsCost?: never
                 toOwnSpiritsFamily?: never
+                perOwnFieldMagics?: never
             }
           | { alsoToOwnName?: never }
       ))
@@ -226,6 +228,8 @@ export type EffectDefCost =
           id: string
           kind: "costMod" // 加算：軽減後コストにamountを足す
           levels: number[] | null
+          whileCombined?: WhileCombined // 【合体中】効果用（F5054-17・SD53-010-3）
+          uniqueByName?: true // 〔重複不可〕：同名の発生源が複数あっても1枚分だけ加算（F5054-17・SD53-010-3）
           lentOnly?: boolean // 仮想発生源（lendSelfThisTurnで貸したもの）からのみ有効（BSC23-049-1）
           mode?: undefined // 置換は下のmode:"set"側の枝。ここでsetを書けないようにして両者を排他にする
           amount: number // 軽減後コストに加算する量（amountCounter指定時はamount×カウンタ値）
@@ -239,6 +243,7 @@ export type EffectDefCost =
           magicAsSpiritOnly?: true // マジックカードとしても扱うスピリットカード（kind:"magicAs" 持ち）だけ（BS43-051-1・Q6967）
           scope?: "self" // 指定時は「手札にあるこのカード自身」の効果（置換の枝と同じ）
           asSurcharge?: true // 余分のコストとして扱う：軽減の後に足し、「コストを支払わずに」の召喚でも払う（COST_MODEL §11。summonSurcharge が読む）
+          alsoAccel?: true // cardType:"magic" と併用。【アクセル】の使用時にも同じ加算を掛ける（asSurcharge:true は余分コスト F48-14・BS48-094、通常加算は手札耐性を尊重 F5054-17・SD53-010/015・Q21672・Q26649）
           effectSummonOnly?: true // 効果による召喚だけ（通常召喚には掛からない）
           fromHandOnly?: true // 「手札にある」カードだけ（トラッシュ・デッキから使うカードには効かない。BS31-059-2）
           zones?: ("hand" | "tegamoto" | "deck" | "trash")[] // 加算が効くゾーン。未指定は全ゾーン（従来どおり。BSC23-049-1）
@@ -249,11 +254,13 @@ export type EffectDefCost =
           keywordFilter?: Keyword // 対象カードが静的に持つキーワード（手札のカードはLv表記を問わず印刷キーワードで見る。BS24-014）
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" } // 持ち主基準のステップ・turn条件
           turn?: "own" | "opponent" // phaseTurnと違いステップを問わないturn限定
+          whileAttacking?: true // 発生源がアタックしている間だけ有効（F51-9・BS51-022）
           condition?:
               | { ownFamilyCountAtLeast: { family: FamilyFilter; count: number } } // フィールドに指定系統がcount体以上
               | { opponentFieldColorsAtLeast: number } // 相手フィールドの色の種類数がこれ以上
               | { soulCoreIn: SoulCoreZoneCond } // [ソウルコア]が指定の場所にある間だけ（#1553）
               | { selfHasSoulCore: true } // 発生源自身に[ソウルコア]が置かれている間だけ（F25・BS35-083-2）
+              | { ownAttackerMatches: TargetFilter } // 絞り込みに合う自分のスピリット/アルティメットがアタックしている間だけ（F48-14・BS48-094）
       }
     | {
           id: string
@@ -279,7 +286,7 @@ export type EffectDefCost =
           cardTypeFilter?: CardType // 対象カードの種別
           scope?: "self" // 指定時は「手札にあるこのカード自身」の効果
           anyZone?: true // scope:"self" 限定。「手札にある」と書かれていない「このカードは、召喚するときコスト◯として扱う」（BSC17-X02-2）：効果による召喚（トラッシュ・デッキ等から）でも効く
-          condition?: { soulCoreIn: SoulCoreZoneCond } | { ownNexusAtLeast: number } | { grandwalkers: GrandwalkerPick } | { ownLifeAtMost: number } | { ownTrashFamilyCountAtLeast: { family: FamilyFilter; count: number } } | { ownBurstSet: boolean } | { opponentSpiritCostAtMost: number } | { ownNoSpirit: true } | { ownUltimateAtLeast: number; color?: Color } | { ownFamilyCountAtLeast: { family: FamilyFilter; count: number } } | { ownColorSpiritsAtLeast: { color: Color; count: number } } | { ownSpiritWithColorOtherThan: Color } | { ownFieldNameAtLeast: { nameContains?: string; nameIs?: string; count: number } } | { ownFieldHasNames: string[] } | { ownAttackerMatches: TargetFilter } | { keywordSpirit: { side: "own" | "opponent" | "both"; keyword: Keyword } } | { deckCount: { whose: "own" | "opponent"; atMost: number; atLeast?: number } | { whose: "own" | "opponent"; atLeast: number; atMost?: number } } | { ownFieldMagics: CardPick } // opponentSpiritCostAtMost＝相手のフィールドにコストがこれ以下のスピリットがいるときのみ有効／ownNoSpirit＝自分のスピリットがいないときのみ有効（26RBS03-017/037）。ownLifeAtMost＝ライフがこれ以下のときのみ有効。ownUltimateAtLeast＝自分のアルティメットがこれ以上いる間だけ有効（アルティメットはスピリットの数に入らない。ULTIMATE_PLAN B1・B7。BS24-010）。color を付けるとその色のアルティメットだけを数える（BS25-007）。ownColorSpiritsAtLeast＝指定色の自分のスピリットがcount体以上いる間だけ有効（色で判定し、シンボル追加だけでは数えない。reductionGrant の同名軸と同じ数え方。BS30-020-1）。ownSpiritWithColorOtherThan＝指定色でない色を持つ自分のスピリットがいる間だけ有効（指定色を含む多色も数える。Q5349。BS31-XX02-1）。ownFieldNameAtLeast＝カード名に nameContains を含む（nameIs は完全一致）自分のスピリットが count 体以上いる間だけ有効（名前扱い込み・待機状態も数える・アルティメットは数えない。F29。BSC19-012-1）。ownFieldHasNames＝指定カード名の自分のスピリットがそれぞれ1体以上いる間だけ有効（数え方は ownFieldNameAtLeast と同じ。SJ15-05-2）。ownAttackerMatches＝自分のアタック中スピリットが条件に合う間だけ有効（AuraCondition の同名軸を共用。BS39-077）。keywordSpirit＝指定陣営のフィールドに指定キーワードを持つスピリットがいる間だけ有効（BS44-035）。deckCount＝指定陣営のデッキ枚数条件（atMost/atLeast のどちらか必須。CB07-047・FCB07-9）。ownFieldMagics＝自分のフィールドに置かれているマジックカードの中に条件に合うものがある間だけ有効（FCB08-5・CB08-022/023/024/028/030/067・Q13625）
+          condition?: { soulCoreIn: SoulCoreZoneCond } | { ownNexusAtLeast: number } | { grandwalkers: GrandwalkerPick } | { ownLifeAtMost: number } | { ownTrashFamilyCountAtLeast: { family: FamilyFilter; count: number } } | { ownBurstSet: boolean } | { opponentSpiritCostAtMost: number } | { ownNoSpirit: true } | { ownUltimateAtLeast: number; color?: Color } | { ownFamilyCountAtLeast: { family: FamilyFilter; count: number } } | { ownColorSpiritsAtLeast: { color: Color; count: number } } | { ownSpiritWithColorOtherThan: Color } | { ownFieldNameAtLeast: { nameContains?: string; nameIs?: string; count: number } } | { ownFieldHasNames: string[] } | { ownAttackerMatches: TargetFilter } | { keywordSpirit: { side: "own" | "opponent" | "both"; keyword: Keyword } } | { deckCount: { whose: "own" | "opponent"; atMost: number; atLeast?: number } | { whose: "own" | "opponent"; atLeast: number; atMost?: number } } | { ownFieldMagics: CardPick } | { opponentFieldMagics: CardPick } | { count: AuraCounter; atLeast: number } // opponentSpiritCostAtMost＝相手のフィールドにコストがこれ以下のスピリットがいるときのみ有効／ownNoSpirit＝自分のスピリットがいないときのみ有効（26RBS03-017/037）。ownLifeAtMost＝ライフがこれ以下のときのみ有効。ownUltimateAtLeast＝自分のアルティメットがこれ以上いる間だけ有効（アルティメットはスピリットの数に入らない。ULTIMATE_PLAN B1・B7。BS24-010）。color を付けるとその色のアルティメットだけを数える（BS25-007）。ownColorSpiritsAtLeast＝指定色の自分のスピリットがcount体以上いる間だけ有効（色で判定し、シンボル追加だけでは数えない。reductionGrant の同名軸と同じ数え方。BS30-020-1）。ownSpiritWithColorOtherThan＝指定色でない色を持つ自分のスピリットがいる間だけ有効（指定色を含む多色も数える。Q5349。BS31-XX02-1）。ownFieldNameAtLeast＝カード名に nameContains を含む（nameIs は完全一致）自分のスピリットが count 体以上いる間だけ有効（名前扱い込み・待機状態も数える・アルティメットは数えない。F29。BSC19-012-1）。ownFieldHasNames＝指定カード名の自分のスピリットがそれぞれ1体以上いる間だけ有効（数え方は ownFieldNameAtLeast と同じ。SJ15-05-2）。ownAttackerMatches＝自分のアタック中スピリットが条件に合う間だけ有効（AuraCondition の同名軸を共用。BS39-077）。keywordSpirit＝指定陣営のフィールドに指定キーワードを持つスピリットがいる間だけ有効（BS44-035）。deckCount＝指定陣営のデッキ枚数条件（atMost/atLeast のどちらか必須。CB07-047・FCB07-9）。ownFieldMagics／opponentFieldMagics＝自分／相手のフィールドに置かれているマジックカードの中に条件に合うものがある間だけ有効（FCB08-5・CB08-022/023/024/028/030/067・Q13625・F50-3・BS50-023）
           // scope:"self"用：発生源の持ち主のネクサス数がこれ以上のときのみ有効。ownBurstSet＝バーストセット中(true)／未セット(false)のみ有効
           // ownTrashFamilyCountAtLeast＝トラッシュにある指定系統（配列＝OR）のスピリットカード枚数がcount以上のときのみ有効
       }
@@ -357,10 +364,13 @@ export type EffectDefCost =
       }
     | {
           id: string
-          kind: "grandwalkerSkillCostMod" // 自分または相手の創界神ネクサス（合体中の神話ブレイヴ含む）の【神技】のボイドに置くコア数を delta 増減する（下限0。BS45-090 Lv2 Q22876・BS46-X08 Lv4 Q19516〜19528）。読むのは shared/rules/grandwalker.ts の grandwalkerSkillCost 1か所だけ
+          kind: "grandwalkerSkillCostMod" // 自分または相手の創界神ネクサス（合体中の神話ブレイヴ含む）の【神技】（includeTenshin時は【転神】も）のボイドに置くコア数を delta 増減する（下限0。BS45-090 Lv2 Q22876・BS46-X08 Lv4 Q19516〜19528・BS49-086 Lv2 Q22988〜22990）。読むのは shared/rules/grandwalker.ts の grandwalkerSkillCost 1か所だけ
           levels: number[] | null
           side?: "own" | "opponent" // 省略時は "own"。"opponent" は相手の創界神ネクサスすべて（G45-22・BS46-X08）
           name?: string // 対象の創界神ネクサスのカード名（完全一致。省略時はすべて）
+          colors?: Color[] // 対象の創界神ネクサスの色（合体中のブレイヴの色も含む instColors のいずれかが一致。省略時は色不問。WSB-13・BS49-086）
+          condition?: AuraCondition // 発動条件（省略時は常時。WSB-13・BS49-086「自分の創界神アレスがある間」）
+          includeTenshin?: true // 【転神】で指定されたコアの数にも効かせる（省略時は【神技】のみ。WSB-13・BS49-086）
           delta: number // 増減値（例: -1, +3。必須）
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" } // ステップ限定（省略時は限定なし）
       }
@@ -411,6 +421,7 @@ export type EffectDefCost =
           limitPerSource?: 1 // 指定時はこの発生源1つにつき対象カードの軽減シンボルのうち1つだけを color としても扱う（「[赤]1つを[極]としても扱う」。BS25-064。複数の発生源は加算）
           colors?: Color[] // scope:"self" のとき複数色を1エントリで書く
           scope?: "self" // 手札のこのカード自身の軽減シンボルに効く（場に無くても発揮。selfOnly の reductionGrant と同じ扱い）
+          accelAlso?: true // scope:"self" 限定。「このカード/【アクセル】の軽減シンボルは〜としても扱う」（BS48-XX01。handAbilityEffectiveCost が読む）
           cardColor?: Color
           cardTypes?: CardType[]
           familyFilter?: FamilyFilter // 対象カードが持つ系統（配列＝OR。BS39-061-2）
@@ -453,6 +464,7 @@ export type EffectDefCost =
               | { ownTrashAllColor: Color }
               | { ownEffectDestroyedOwnSpirit: true }
               | { ownFieldNameAtLeast: { nameContains?: string; nameIs?: string; count: number } }
+              | { ownInBattleMatches: TargetFilter }
           setTo?: number
           oncePerTurnName?: true
           family?: FamilyFilter

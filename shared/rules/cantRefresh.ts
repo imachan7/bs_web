@@ -17,8 +17,13 @@ export type RefreshPath = { by: "step" } | { by: "effect"; sourceType: CardType 
 function pathAndInstMatch(def: CantRefreshDef, board: Board, ownerPid: PlayerId, inst: CardInstance, path: RefreshPath): boolean {
     if (def.by !== undefined && def.by !== path.by) return false
     if (path.by === "effect" && def.effectSource?.types && !def.effectSource.types.includes(path.sourceType)) return false
-    if (!nexusKindRules(inst.cardId).takesNexusEffects) return false
-    if ((def.cardType ?? "spirit") !== (card(inst.cardId).type === "nexus" ? "nexus" : "spirit")) return false
+    const isGrandwalker = !nexusKindRules(inst.cardId).takesNexusEffects
+    if (def.cardType === "grandwalker") {
+        if (!isGrandwalker) return false
+    } else {
+        if (isGrandwalker) return false
+        if ((def.cardType ?? "spirit") !== (card(inst.cardId).type === "nexus" ? "nexus" : "spirit")) return false
+    }
     return matchesTarget(board, ownerPid, inst, def.target)
 }
 
@@ -32,24 +37,30 @@ export function refreshBlockedByRule(board: Board, ownerPid: PlayerId, inst: Car
         if (effect.phase !== undefined && effect.phase !== board.phase) return false
         if (effect.turn === "own" && board.turnPlayer !== sourcePid) return false
         if (effect.turn === "opponent" && board.turnPlayer === sourcePid) return false
-        // 継続制約も相手の効果なので、装甲・耐性で受けない個体は回復できる（F47-32。Q12255・Q12256）
-        if (source !== undefined && !continuousEffectReaches(board, ownerPid, inst, { pid: sourcePid, type: card(source.cardId).type, colors: instColors(source), instanceId: source.instanceId, cardId: source.cardId })) return false
+        // 継続制約も相手の効果なので、装甲・耐性で受けない個体は回復できる（F47-32。Q12255・Q12256）。貫通（S1・BS49-RV005・Q7841）があれば耐性を抜ける
+        if (source !== undefined && !continuousEffectReaches(board, ownerPid, inst, { pid: sourcePid, type: card(source.cardId).type, colors: instColors(source), instanceId: source.instanceId, cardId: source.cardId, ...(c.pierce !== undefined ? { pierce: c.pierce } : {}) })) return false
         return pathAndInstMatch(c, board, ownerPid, inst, path)
     })
     // このターンの間・ゲーム中・次の相手リフレッシュステップ終了まで・次の相手アタックステップまで、個体に付いた「回復できない」。
     // until:"nextRefresh" の記録はリフレッシュステップ専用なので含めない。until:"game" は耐性（【超装甲：緑】等）を得ている間は効かない（Q18076）
     const onInst = timedRecordsOn(board, inst, false, (r) =>
         (r.until === "turn" || r.until === "game" || r.until === "nextOpponentRefreshEnd" || r.until === "nextOpponentAttackStep") &&
-        r.content.some((c) => c.type === "cantRefresh") &&
-        (r.until !== "game" || boardResistanceAgainst(board, ownerPid, inst, {
-            op: "other",
-            scope: "area",
-            actorPid: r.ownerPid,
-            ...(r.sourceType !== undefined ? { sourceType: r.sourceType } : {}),
-            ...(r.sourceColors !== undefined ? { sourceColors: r.sourceColors } : {}),
-        }) === null),
+        r.content.some((c) => c.type === "cantRefresh"),
     ).some((r) =>
-        r.content.some((c) => c.type === "cantRefresh" && pathAndInstMatch(c, board, ownerPid, inst, path)),
+        r.content.some(
+            (c) =>
+                c.type === "cantRefresh" &&
+                (r.until !== "game" ||
+                    boardResistanceAgainst(board, ownerPid, inst, {
+                        op: "other",
+                        scope: "area",
+                        actorPid: r.ownerPid,
+                        ...(r.sourceType !== undefined ? { sourceType: r.sourceType } : {}),
+                        ...(r.sourceColors !== undefined ? { sourceColors: r.sourceColors } : {}),
+                        ...(c.pierce !== undefined ? { pierce: c.pierce } : {}),
+                    }) === null) &&
+                pathAndInstMatch(c, board, ownerPid, inst, path),
+        ),
     )
     return fromField || onInst || timedPlayerRules(board, ownerPid).some((r) => r.type === "cantRefresh" && pathAndInstMatch(r, board, ownerPid, inst, path))
 }
@@ -65,6 +76,8 @@ export function refreshBlockedByMark(board: Board, pid: PlayerId, inst: CardInst
 export function refreshBlocked(board: Board, ownerPid: PlayerId, inst: CardInstance, sourceType?: CardType): boolean {
     // 破壊待機状態のカードは回復できない（docs/design/TIMING_CHART.md §1.5）
     if (isTrashWaiting(inst)) return true
+    // 【転神】で「回復しないスピリット」扱い（BS50-X12。Q23032：創界神ネクサスを回復させる効果やリフレッシュステップでも回復しない）
+    if (inst.tenshin?.noRefresh === true) return true
     // noRefreshUntilOwnEndSteps（BS12-078カシオペアシール）：残り回数がある間はリフレッシュステップ・効果のいずれでも回復しない
     if ((inst.noRefreshUntilOwnEndSteps ?? 0) > 0) return true
     // noRefreshUntilGameEnd（BS35-XX01 ヴィリジオラス。Q5840：発生源が場を離れてもゲーム中続く、

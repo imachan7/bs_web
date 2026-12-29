@@ -2,14 +2,15 @@
 // （公式Q&A Q3657/Q3718/Q3753、2026-10-15 ユーザー確認）。通常の召喚の余分は effectiveCost に入っている。
 // 支払い元はリザーブとフィールドのコア。対話中は効果のコストと同じ effectCostPay の待ちで聞き、非対話は summonPayPlan で払う
 import { summonSurcharge } from "../../../shared/cost"
-import { summonVoidToll } from "../../../shared/rules/summonToll"
+import { summonBurstDiscardTollDenial, summonBurstDiscardTollOwner, summonVoidToll } from "../../../shared/rules/summonToll"
 import type { SummonSuppressionContext } from "../../../shared/rules/summonSuppression"
 import type { CardData, Color, CostPayDecline, EffectAction, GameState, PlayerId } from "../type"
 import { payAutoPlan } from "./EffectModules"
+import { discardBurstOf } from "./actions/drawDiscard"
 import { summonPayPlan } from "./summonCores"
 import { getCard, log, suspend } from "./GameState"
 import { normalReserveOf } from "./soulCore"
-import { fieldCoresSpendable } from "./actions/moveCards"
+import { fieldCoresSpendable } from "./actions/moveCardsCandidates"
 import type { SourceCoreKeep } from "../../../shared/rules/coreGate"
 
 // batch＝1つの効果で複数体を同時に召喚している（召喚は1回なので余分も1回）。単発の召喚は毎回払う。
@@ -48,7 +49,7 @@ export function payVoidToll(state: GameState, pid: PlayerId, cardData: CardData,
 }
 
 function canPayFreeSummonSurchargeBase(state: GameState, pid: PlayerId, cardData: CardData, extraNeeded: number, batch: boolean, reserveOnly: boolean, sourceKeep: SourceCoreKeep | undefined, effectSourceColors: readonly Color[], suppCtx: SummonSuppressionContext | undefined): boolean {
-    return summonPayPlan(state, pid, surchargeOwed(state, pid, cardData, batch, true, effectSourceColors, suppCtx) + extraNeeded, reserveOnly, false, sourceKeep) !== null
+    return summonPayPlan(state, pid, surchargeOwed(state, pid, cardData, batch, true, effectSourceColors, suppCtx) + extraNeeded, reserveOnly, false, sourceKeep, extraNeeded) !== null
 }
 
 // 余分を払い、置くコア（maintain）のうちフィールドのコアで賄えた数と、
@@ -68,7 +69,7 @@ export function payFreeSummonSurchargeKeeping(state: GameState, pid: PlayerId, c
 function payFreeSummonSurchargeBase(state: GameState, pid: PlayerId, cardData: CardData, batch: boolean, maintain: number, reserveOnly: boolean, sourceKeep: SourceCoreKeep | undefined, effectSourceColors: readonly Color[], suppCtx: SummonSuppressionContext | undefined): { placedFromField: number; soulMaintain: boolean } | null {
     const n = surchargeOwed(state, pid, cardData, batch, true, effectSourceColors, suppCtx)
     if (n === 0 && normalReserveOf(state.players[pid]) >= maintain) return { placedFromField: 0, soulMaintain: false }
-    const plan = summonPayPlan(state, pid, n + maintain, reserveOnly, false, sourceKeep)
+    const plan = summonPayPlan(state, pid, n + maintain, reserveOnly, false, sourceKeep, maintain)
     if (plan === null) return null
     const paid = payAutoPlan(state, pid, n, maintain, plan)
     if (n === 0) return paid
@@ -135,4 +136,20 @@ export function askSurchargePay(state: GameState, pid: PlayerId, cardData: CardD
         sourceKeep: opts.sourceKeep,
         ...(opts.declinable ? { declineLabel: cardData.type === "nexus" ? "配置しない" : "召喚しない" } : {}),
     })
+}
+
+// F51-15（BS51-034）：相手がトラッシュからスピリットカードを召喚するとき、召喚する側のバースト1つを破棄する通行料。
+// 破棄できなければ false（召喚不成立）。掛かっていなければ true
+export function paySummonBurstDiscardToll(
+    state: GameState,
+    pid: PlayerId,
+    cardData: CardData,
+    from: "trash",
+    suppCtx: SummonSuppressionContext | undefined,
+): boolean {
+    const ownerPid = summonBurstDiscardTollOwner(state, cardData, pid, from, suppCtx)
+    if (ownerPid === null) return true
+    if (summonBurstDiscardTollDenial(state, cardData, pid, from, suppCtx) !== null) return false
+    discardBurstOf(state, pid, "召喚の条件", ownerPid)
+    return state.players[pid].burst === null
 }

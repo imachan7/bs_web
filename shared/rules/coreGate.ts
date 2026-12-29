@@ -3,16 +3,19 @@
 // 解決中の一時状態（currentEffectSource）は EffectSourceContext で明示的に渡す。
 // 起動能力の宣言時点では未設定＝undefined で、ボタン表示と validateActivateAbility が一致する。
 import { nexusKindRules } from "./grandwalker"
+import { isAttacking } from "./battleSides"
 import type { CardInstance, CardType, PaySource, PlayerId } from "../../server/src/type"
 import type { CoresProtectedRule } from "../../server/src/types/coresProtected"
 import type { Board, BoardPlayer, EffectSourceContext } from "../board"
 import { card, isTokenCard } from "../cardDb"
 import { noteCoverage } from "../coverage"
 import { checkAuraCondition } from "./bp"
-import { activeConstraints, hasGlobalConstraint, timedBattleContents, timedContentsOn } from "./constraints"
+import { activeConstraints, hasGlobalConstraint, soulCoreToTrashBlocked, timedBattleContents, timedContentsOn } from "./constraints"
 import { entryActive } from "./effectStop"
-import { instKind, battlers, currentLevel, effectSources, instColors, instLevels, instMinLevelCores } from "./level"
+import { instKind, battlers, currentLevel, effectSources, instColors, instLevels, instMinLevelCores, KEYWORDS } from "./level"
 import { spiritHasKeywordOrLabel } from "./keywordState"
+import type { Pierce } from "./pierce"
+import { pierces } from "./pierce"
 import { continuousEffectReaches, effectSourceTypeMatches } from "./resistance"
 import { matchesTarget } from "./targetFilter"
 import { isTrashWaiting } from "./waiting"
@@ -25,7 +28,7 @@ export type CoreRemovalAttempt = {
     actorPid: PlayerId
     sourceType?: CardType | undefined
     extraSourceTypes?: CardType[] | undefined
-    pierce?: "all"
+    pierce?: Pierce
     toReserve?: true
     soulMode?: "normalOnly" | "soulOnly" | "any"
 }
@@ -138,10 +141,17 @@ function ruleBlocks(r: CoresProtectedRule, a: CoreRemovalAttempt): boolean {
 }
 
 function isInCurrentBattle(board: Board, inst: CardInstance): boolean {
-    return board.battle !== null && (board.battle.attackerInstanceId === inst.instanceId || board.battle.blockerInstanceId === inst.instanceId)
+    return board.battle !== null && (isAttacking(board, inst.instanceId) || board.battle.blockerInstanceId === inst.instanceId)
 }
 
-function protectionFloors(board: Board, a: CoreRemovalAttempt, numericOnly: boolean): { allFloor: number | null; normalFloor: number | null } {
+function effectSourceKeywordMatches(effectSource: EffectSourceContext | undefined, contains: string): boolean {
+    if (effectSource?.cardId === undefined || effectSource.effectDefId === undefined) return false
+    const def = card(effectSource.cardId).effects.find((e) => e.id === effectSource.effectDefId)
+    if (def === undefined || !("keyword" in def) || def.keyword === undefined) return false
+    return KEYWORDS[def.keyword].label.includes(contains)
+}
+
+function protectionFloors(board: Board, a: CoreRemovalAttempt, numericOnly: boolean, effectSource?: EffectSourceContext): { allFloor: number | null; normalFloor: number | null } {
     const { ownerPid, target } = a
     const normalHave = normalCoresOn(board.players[ownerPid], target)
     let allFloor: number | null = null
@@ -169,14 +179,17 @@ function protectionFloors(board: Board, a: CoreRemovalAttempt, numericOnly: bool
         }
     }
     const targetIsNexus = board.players[ownerPid].field.nexuses.some((n) => n.instanceId === target.instanceId)
+    const targetIsGrandwalker = board.players[ownerPid].field.grandwalkers.some((n) => n.instanceId === target.instanceId)
     for (const sourcePid of ["p1", "p2"] as PlayerId[]) {
         for (const inst of effectSources(board, sourcePid)) {
             const level = currentLevel(inst).level
             for (const effect of card(inst.cardId).effects) {
                 if (effect.kind !== "globalConstraint" || effect.constraint.type !== "coresProtected") continue
-                // globalConstraint の coresProtected はスピリット/アルティメット対象（ネクサスは守らない）
-                if (targetIsNexus) continue
                 const c = effect.constraint
+                // 創界神ネクサスは「ネクサス」に含まれない（Q12373）。includeGrandwalkers:true のときだけ対象にする（WSB-10・BS49-082-2）
+                if (targetIsGrandwalker && !("includeGrandwalkers" in c && c.includeGrandwalkers === true)) continue
+                // globalConstraint の coresProtected は通常スピリット/アルティメット対象（includeNexuses:true のときだけ通常ネクサスも含む。F3435-17・BSC35-020）
+                if (targetIsNexus && !("includeNexuses" in c && c.includeNexuses === true)) continue
                 if (!entryActive(board, sourcePid, inst, effect, level)) continue
                 if (effect.phase !== undefined && board.phase !== effect.phase) continue
                 if (effect.turn === "own" && sourcePid !== board.turnPlayer) continue
@@ -185,6 +198,10 @@ function protectionFloors(board: Board, a: CoreRemovalAttempt, numericOnly: bool
                 if (c.side === "own" && ownerPid !== sourcePid) continue
                 if (c.side === "opponent" && ownerPid === sourcePid) continue
                 if (c.battle === "participants" && !isInCurrentBattle(board, target)) continue
+                // 効果名に「界放」を含む効果は除外する（WSB-10・BS49-082-2）
+                if ("exceptKeywordNameContains" in c && c.exceptKeywordNameContains !== undefined && a.cause === "effect" && effectSourceKeywordMatches(effectSource, c.exceptKeywordNameContains)) {
+                    continue
+                }
                 // BSC32-003：取り除く側が発生源の持ち主の相手のときだけ止め、対象がこの効果を受けない
                 // （【重装甲：緑】等。Q12221）なら止めない。破壊時コアのリザーブ行きはこの入口を通らない（Q12223）
                 if (c.onlyOpponentOfSource === true && a.actorPid === sourcePid) continue
@@ -208,6 +225,19 @@ function protectionFloors(board: Board, a: CoreRemovalAttempt, numericOnly: bool
         }
     }
     return { allFloor, normalFloor }
+}
+
+// 創界神ネクサス上のコア移動が globalConstraint coresProtected（includeGrandwalkers:true）で止められているか（WSB-10・BS49-082-2）
+export function grandwalkerCoresProtected(
+    board: Board,
+    gwOwner: PlayerId,
+    gw: CardInstance,
+    actorPid: PlayerId,
+    cause: "effect" | "cost",
+    effectSource?: EffectSourceContext,
+): boolean {
+    if (gw.cores <= 0) return false
+    return protectionFloors(board, { ownerPid: gwOwner, target: gw, amount: gw.cores, cause, actorPid }, false, effectSource).allFloor !== null
 }
 
 export function coreProtectionFloor(board: Board, a: CoreRemovalAttempt): number | null {
@@ -235,11 +265,11 @@ function coreRemovalBounds(board: Board, a: CoreRemovalAttempt, effectSource?: E
     const normalHave = normalCoresOn(player, target)
     const have = Math.max(0, Math.min(a.amount, target.cores))
     if (have === 0 || !nexusKindRules(target.cardId).coresMovable) return { normal: 0, soul: false, total: 0 }
-    if (a.pierce === "all" && cause === "effect") {
+    if (pierces(a.pierce, null) && cause === "effect") {
         return { normal: Math.min(have, normalHave), soul: hasSoul, total: have }
     }
     let totalCap = Math.max(0, Math.min(have, target.cores - coreFloorFor(board, target, ownerPid, actorPid)))
-    const { allFloor, normalFloor } = protectionFloors(board, a, false)
+    const { allFloor, normalFloor } = protectionFloors(board, a, false, effectSource)
     if (allFloor !== null) totalCap = Math.min(totalCap, Math.max(0, target.cores - allFloor))
     if (cause !== "effect" && instKind(target) === "spirit" && hasGlobalConstraint(board, "noCoreZeroOutsideEffect")) {
         totalCap = Math.min(totalCap, Math.max(0, target.cores - 1))
@@ -280,7 +310,7 @@ export function costSpendableField(board: Board, pid: PlayerId): number {
 // 同時解決で、発生源の Lv が効果の必要 Lv を下回る取り方をしない。BSC18-028・2026-12-19 ユーザー裁定）
 export type SourceCoreKeep = { instanceId: string; keepCores: number }
 
-export function autoPayPlan(board: Board, pid: PlayerId, need: number, keepLevel1 = false, keepAlive?: "current" | "lv1", sourceKeep?: SourceCoreKeep): { paySources: PaySource[]; soulFromReserve: boolean } | null {
+export function autoPayPlan(board: Board, pid: PlayerId, need: number, keepLevel1 = false, keepAlive?: "current" | "lv1", sourceKeep?: SourceCoreKeep, soulAsMaintain = false): { paySources: PaySource[]; soulFromReserve: boolean } | null {
     const player = board.players[pid]
     let rest = need - Math.max(0, normalReserveOf(player))
     const paySources: PaySource[] = []
@@ -297,12 +327,15 @@ export function autoPayPlan(board: Board, pid: PlayerId, need: number, keepLevel
         paySources.push({ instanceId: inst.instanceId, count: take })
         rest -= take
     }
+    // opponentNoSoulCoreToTrash（BS49-073・BS51-075）：[ソウルコア]がトラッシュ行きになる計画は作らない。
+    // soulAsMaintain（置くコアに回る計画）のときだけ使える
+    const soulUsable = soulAsMaintain || !soulCoreToTrashBlocked(board, pid)
     let soulFromReserve = false
-    if (rest > 0 && soulCoreInReserve(player)) {
+    if (rest > 0 && soulUsable && soulCoreInReserve(player)) {
         soulFromReserve = true
         rest -= 1
     }
-    if (rest > 0 && player.soulCore?.zone === "instance") {
+    if (rest > 0 && soulUsable && player.soulCore?.zone === "instance") {
         const hostId = player.soulCore.instanceId
         const host = fieldInsts.find((i) => i.instanceId === hostId)
         if (host) {
@@ -325,16 +358,18 @@ export function autoPayPlan(board: Board, pid: PlayerId, need: number, keepLevel
     return rest > 0 ? null : { paySources, soulFromReserve }
 }
 
-export function costPayPlan(board: Board, pid: PlayerId, need: number, sourceKeep?: SourceCoreKeep): { paySources: PaySource[]; soulFromReserve: boolean } | null {
-    return autoPayPlan(board, pid, need, true, undefined, sourceKeep) ?? autoPayPlan(board, pid, need, false, undefined, sourceKeep)
+export function costPayPlan(board: Board, pid: PlayerId, need: number, sourceKeep?: SourceCoreKeep, soulAsMaintain = false): { paySources: PaySource[]; soulFromReserve: boolean } | null {
+    return autoPayPlan(board, pid, need, true, undefined, sourceKeep, soulAsMaintain) ?? autoPayPlan(board, pid, need, false, undefined, sourceKeep, soulAsMaintain)
 }
 
-export function summonPayPlan(board: Board, pid: PlayerId, need: number, reserveOnly = false, requireSoulForCost = false, sourceKeep?: SourceCoreKeep): { paySources: PaySource[]; soulFromReserve: boolean } | null {
+export function summonPayPlan(board: Board, pid: PlayerId, need: number, reserveOnly = false, requireSoulForCost = false, sourceKeep?: SourceCoreKeep, maintainCores = 0): { paySources: PaySource[]; soulFromReserve: boolean } | null {
     if (requireSoulForCost) {
+        // [ソウルコア]をコストとしてトラッシュに置く召喚は opponentNoSoulCoreToTrash で止まる
+        if (soulCoreToTrashBlocked(board, pid)) return null
         if (need < 1) return null
         const player = board.players[pid]
         if (soulCoreInReserve(player)) {
-            const rest = summonPayPlan(board, pid, need - 1, reserveOnly, false, sourceKeep)
+            const rest = summonPayPlan(board, pid, need - 1, reserveOnly, false, sourceKeep, 0)
             return rest ? { paySources: rest.paySources, soulFromReserve: true } : null
         }
         if (reserveOnly || player.soulCore === null || player.soulCore === undefined || player.soulCore.zone !== "instance") return null
@@ -343,13 +378,13 @@ export function summonPayPlan(board: Board, pid: PlayerId, need: number, reserve
         const scInst = [...battlers(player), ...player.field.nexuses].find((i) => i.instanceId === scId)
         if (!scInst || !coreRemovalCapacity(board, { ownerPid: pid, target: scInst, amount: 1, cause: "cost", actorPid: pid }).soul) return null
         if (sourceKeep !== undefined && scId === sourceKeep.instanceId && scInst.cores - 1 < sourceKeep.keepCores) return null
-        const base = costPayPlan(board, pid, need, sourceKeep)
+        const base = costPayPlan(board, pid, need, sourceKeep, false)
         if (!base) return null
         const hit = base.paySources.find((p) => p.instanceId === scId)
         if (hit) {
             return { paySources: base.paySources.map((p) => (p.instanceId === scId ? { ...p, includeSoulCore: true } : p)), soulFromReserve: false }
         }
-        const rest = costPayPlan(board, pid, need - 1, sourceKeep !== undefined && scId === sourceKeep.instanceId ? { ...sourceKeep, keepCores: sourceKeep.keepCores + 1 } : sourceKeep)
+        const rest = costPayPlan(board, pid, need - 1, sourceKeep !== undefined && scId === sourceKeep.instanceId ? { ...sourceKeep, keepCores: sourceKeep.keepCores + 1 } : sourceKeep, false)
         if (!rest) return null
         const exist = rest.paySources.find((p) => p.instanceId === scId)
         const paySources = exist
@@ -358,6 +393,6 @@ export function summonPayPlan(board: Board, pid: PlayerId, need: number, reserve
         return { paySources, soulFromReserve: false }
     }
     if (reserveOnly) return normalReserveOf(board.players[pid]) >= need ? { paySources: [], soulFromReserve: false } : null
-    return costPayPlan(board, pid, need, sourceKeep)
+    return costPayPlan(board, pid, need, sourceKeep, maintainCores >= 1)
 }
 

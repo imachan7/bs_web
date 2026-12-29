@@ -4,7 +4,7 @@ import type { ActionHandler, ActionRegistry } from "./types"
 import type { AuraCounter, CardInstance, TimedRecord, CardType, Color, EffectAction, EffectCounter, GameState, PlayerId, ResolvedTargetFilter, SymbolMark } from "../../type"
 import { currentLevel, deferredKeyField, getCard, log, nextInstanceSeq, suspend } from "../GameState"
 import { applyMagicBuffBonus, gateTargetedApply, recordBp, findSpiritAny, pickAnySideByBp, pickAnySideCandidates, resistanceAgainst, pickEnemyByBp, pickEnemyCandidates, pickOwnKeywordTarget, recordTimed, refreshLevelAsOverrides, requestChoice, tryInteractiveTargetChoice } from "../EffectModules"
-import { cardIsType, KEYWORDS, activeBpAuraKeys, battlerOwnerOf, bravesOf, countAuraCounter, effectiveBp, fieldCandidates, imajinPartnerHost, symbolUnitsForInstance, symbolUnitToEntry, instBaseCost, instHasColor, isBpBuffSuppressed, matchesTarget, entryPrintedSides, battlers } from "../../../../shared/rules"
+import { attackingIds, cardIsType, KEYWORDS, activeBpAuraKeys, battlerOwnerOf, bravesOf, countAuraCounter, effectiveBp, fieldCandidates, imajinPartnerHost, isAttacking, symbolUnitsForInstance, symbolUnitToEntry, instBaseCost, instHasColor, isBpBuffSuppressed, matchesTarget, entryPrintedSides, battlers } from "../../../../shared/rules"
 import { attemptOf, normalizeFilter, SELF_REQUIRED } from "./filter"
 import { grantedTargetKinds } from "../targetKindsGrant"
 import { countedAmount } from "../counted"
@@ -13,7 +13,7 @@ import { redirectedTargetId, redirectReentryId, settleList, settleOne, settleTar
 import { pickTargets } from "../pickTargets"
 import { COLOR_LABELS } from "../../../../data/constants"
 import { lastLeftCostOf, lastMovedOf, lastTargetsOf, recordTargets } from "../record"
-import { kyokaBonus } from "../keywords/kyoka"
+import { bpMinusBonusTotal } from "../../../../shared/rules/kyoka"
 import { canBeTargeted } from "../../../../shared/rules/waiting"
 import { matchingGrandwalkers } from "../../../../shared/rules/grandwalker"
 import { isAllowedRuleCounter } from "./timedEffectCombo"
@@ -27,7 +27,7 @@ const bpUntil = (action: TimedEffect): "turn" | "battle" => (action.duration ===
 type Content = TimedEffect["content"][number]
 
 // 一覧 state.timedEffects に記録する内容（docs/design/TIMED_EFFECTS.md。移し終えたものから増やす）
-const RECORDED = ["cantAttack", "cantBlock", "mustAttack", "mustBlock", "onDestroyWhileBlocking", "opponentMustBlock", "canBlockWhileRested", "blockableWhileRested", "suppressTrigger", "uTriggerSuppressed", "uTriggerHitReversed", "uTriggerDestroyBpBonus", "funsaiMillBonusPerSymbol", "kindSwitch", "attackStepEffectsDisabled", "effectsDisabled", "vanillaAs", "grantTrigger", "grantEntry", "keyword", "color", "level", "symbolAdd", "symbolSet", "symbolLoss", "cost", "alsoCost", "unblockable", "triggerSwap", "compareBy", "swapBattleBp", "invertBattleWinner", "noBpCompareDestroy", "battleLock", "playerRule", "bp", "blockCost", "bpAs", "bpSet", "immune", "cantRefresh", "untargetableByOpponentMagic", "colorless", "blockRequiresCount", "indestructible", "effectIndestructible", "effectUnbounceable", "levelCostUp", "grandwalkerDomainTargetCount"] as const
+const RECORDED = ["cantAttack", "cantBlock", "mustAttack", "mustBlock", "onDestroyWhileBlocking", "opponentMustBlock", "canBlockWhileRested", "blockableWhileRested", "suppressTrigger", "uTriggerSuppressed", "uTriggerHitReversed", "uTriggerDestroyBpBonus", "funsaiMillBonusPerSymbol", "kindSwitch", "attackStepEffectsDisabled", "effectsDisabled", "vanillaAs", "grantTrigger", "grantEntry", "keyword", "color", "level", "symbolAdd", "symbolSet", "symbolLoss", "cost", "alsoCost", "unblockable", "triggerSwap", "compareBy", "swapBattleBp", "invertBattleWinner", "noBpCompareDestroy", "battleLock", "playerRule", "bp", "blockCost", "bpAs", "bpSet", "immune", "cantRefresh", "untargetableByOpponentMagic", "colorless", "blockRequiresCount", "indestructible", "effectIndestructible", "effectUnbounceable", "levelCostUp", "grandwalkerDomainTargetCount", "attackOwnSide"] as const
 const isRecorded = (c: Content): boolean => (RECORDED as readonly string[]).includes(c.type)
 const symbolLabel = (s: SymbolMark | { anyOf: Color[] }): string =>
     typeof s !== "string"
@@ -65,7 +65,7 @@ function pushInstanceRecord(state: GameState, owner: PlayerId, inst: CardInstanc
 // 強制アタック・トリガー抑止は、既に掛かっている個体もそのまま選べる（2026-09-25 ユーザー確認）
 function has(state: GameState, inst: CardInstance, action: TimedEffect): boolean {
     return action.content.every((c) => {
-        if (c.type === "mustAttack" || c.type === "suppressTrigger" || c.type === "bp" || c.type === "bpAs" || c.type === "bpSet" || c.type === "grantEntry" || c.type === "levelCostUp" || c.type === "onDestroyWhileBlocking") return false
+        if (c.type === "mustAttack" || c.type === "attackOwnSide" || c.type === "suppressTrigger" || c.type === "bp" || c.type === "bpAs" || c.type === "bpSet" || c.type === "grantEntry" || c.type === "levelCostUp" || c.type === "onDestroyWhileBlocking") return false
         if (!isRecorded(c)) return false
         return state.timedEffects.some(
             (r) => r.target.kind === "instance" && r.target.instanceId === inst.instanceId && r.until === action.duration && r.content.some((x) => x.type === c.type),
@@ -117,7 +117,7 @@ function apply(
     if (action.duration === "nextOwnEndStep") return `${getCard(inst.cardId).name}は、次の『自分のエンドステップ』まで${contentLabel(action)}。`
     if (action.duration === "nextOpponentStart") return `${getCard(inst.cardId).name}は、次の『相手のスタートステップ』まで${contentLabel(action)}。`
     if (action.duration === "firstAttack") return `${getCard(inst.cardId).name}は、このステップの最初に${contentLabel(action)}。`
-    const period = action.duration === "turn" ? "このターン" : "このバトル"
+    const period = action.duration === "turn" ? "このターン" : action.duration === "step" ? "このステップ" : "このバトル"
     return `${getCard(inst.cardId).name}は、${period}の間${contentLabel(action)}。`
 }
 
@@ -150,7 +150,9 @@ function contentLabel(action: TimedEffect): string {
     const reversed = action.content.some((c) => c.type === "uTriggerHitReversed") ? ["ヒット効果の「相手」が「自分」になる"] : []
     const funsaiBonus = action.content.flatMap((c) => (c.type === "funsaiMillBonusPerSymbol" ? [`【粉砕】で破棄するカードが${COLOR_LABELS[c.color]}のシンボル1つにつき+1枚される`] : []))
     const levelAs = action.content.flatMap((c) => (c.type === "level" ? [c.max ? "最高Lvとして扱われる" : c.min ? "最低Lvとして扱われる" : c.set !== undefined ? `Lv${c.set}として扱われる` : "Lvが上げられる"] : []))
-    return [...bp, ...bpSet, ...reversed, ...untargetable, ...indestructible, ...effectIndestructible, ...effectUnbounceable, ...levelCostUp, ...(cant.length > 0 ? [`${cant.join("と")}ができない`] : []), ...must, ...suppress, ...disabled, ...vanilla, ...stepOff, ...rested, ...blockableRested, ...mustBlock, ...granted, ...keywords, ...bpAs, ...blockCost, ...blockCount, ...skipRefresh, ...kindSwitch, ...symbolAdd, ...colorless, ...funsaiBonus, ...levelAs].join("、")
+    const immune = action.content.flatMap((c) => (c.type === "immune" ? [c.from === "any" ? "この効果以外を受けない" : "相手の効果を受けない"] : []))
+    const attackOwn = action.content.some((c) => c.type === "attackOwnSide") ? ["疲労状態でも持ち主自身にアタックする"] : []
+    return [...bp, ...bpSet, ...reversed, ...untargetable, ...indestructible, ...effectIndestructible, ...effectUnbounceable, ...levelCostUp, ...(cant.length > 0 ? [`${cant.join("と")}ができない`] : []), ...must, ...suppress, ...disabled, ...vanilla, ...stepOff, ...rested, ...blockableRested, ...mustBlock, ...granted, ...keywords, ...bpAs, ...blockCost, ...blockCount, ...skipRefresh, ...kindSwitch, ...symbolAdd, ...colorless, ...funsaiBonus, ...levelAs, ...immune, ...attackOwn].join("、")
 }
 
 // 1体指定モードの対象選択：battle中は対象を持つ battling 個体を優先し、無ければ先頭（旧 pickBpBuffTarget と同じ順序）
@@ -167,7 +169,7 @@ function rulePid(ctx: Parameters<ActionHandler<"timedEffect">>[0], side: TimedEf
 function pickOwnBpTarget(state: GameState, owner: PlayerId, filter: ResolvedTargetFilter, selfInstanceId?: string): CardInstance | null {
     const mine = targetableSpirits(state, owner, (s) => matchesTarget(state, owner, s, filter, selfInstanceId), filter)
     if (state.battle) {
-        const battling = mine.find((s) => s.instanceId === state.battle?.attackerInstanceId || s.instanceId === state.battle?.blockerInstanceId)
+        const battling = mine.find((s) => isAttacking(state, s.instanceId) || s.instanceId === state.battle?.blockerInstanceId)
         if (battling) return battling
     }
     return mine[0] ?? null
@@ -251,7 +253,7 @@ function placeBp(ctx: Parameters<ActionHandler<"timedEffect">>[0], inAction: Tim
         target = findSpiritAny(state, ids[0]!)?.inst ?? null
     } else if (targetInstanceId !== undefined) {
         const found = findSpiritAny(state, targetInstanceId)
-        if (found && matchesTarget(state, found.pid, found.inst, filter, self?.instanceId)) target = found.inst
+        if (found && !found.inst.immuneToAllThisTurn && matchesTarget(state, found.pid, found.inst, filter, self?.instanceId)) target = found.inst
     } else if (action.side === "both" && state.interactiveTargets) {
         const candidates = pickAnySideCandidates(state, owner, (s) => matchesTarget(state, owner, s, filter, self?.instanceId), srcColors, srcType, "other", filter)
         if (candidates.length >= 2) {
@@ -435,7 +437,7 @@ function placeLastTargets(ctx: Parameters<ActionHandler<"timedEffect">>[0], acti
         }
         n++
         const label = contentLabel(action)
-        if (label && (action.duration === "turn" || action.duration === "battle")) log(state, `${sourceName}：${getCard(found.inst.cardId).name}は、${action.duration === "battle" ? "このバトル" : "このターン"}の間${label}。`)
+        if (label && (action.duration === "turn" || action.duration === "battle" || action.duration === "step")) log(state, `${sourceName}：${getCard(found.inst.cardId).name}は、${action.duration === "battle" ? "このバトル" : action.duration === "step" ? "このステップ" : "このターン"}の間${label}。`)
     }
     if (n === 0) log(state, `${sourceName}：対象がいなかった。`)
 }
@@ -652,17 +654,27 @@ function placeLevel(ctx: Parameters<ActionHandler<"timedEffect">>[0], action: Ti
         if (chosen.length + 1 < totalCount) { const { picked: _p, ...rest } = action; ctx.resolve({ ...rest, chosenIds: [...chosen, found.inst.instanceId] }) }
         return
     }
+    const passesUp = (s: CardInstance, sPid: PlayerId): boolean =>
+        canBeTargeted(state, s) &&
+        (sPid === owner || resistanceAgainst(state, sPid, s, { ...attemptOf(ctx, "other", "targeted"), probing: true as const }) === null) &&
+        matchesTarget(state, sPid, s, filter, self?.instanceId)
     let target: CardInstance | undefined
     if (action.picked?.settled === true || targetInstanceId !== undefined) {
         let found = findSpiritAny(state, action.picked?.settled === true ? action.picked.ids[0]! : targetInstanceId!)
-        const moved = settleOneTimed(ctx, action, found?.inst, () => true)
+        if (found && !passesUp(found.inst, found.pid)) {
+            log(state, `${sourceName}：対象が条件を満たさなかった。`)
+            return
+        }
+        const moved = settleOneTimed(ctx, action, found?.inst, (s) => passesUp(s, opp))
         if (moved === null) return
         found = (moved ? findSpiritAny(state, moved.instanceId) : undefined) ?? found
         if (found && gated(found.inst, found.pid)) return
         target = found?.inst
     } else {
         const candidates =
-            action.side === "both" ? pickAnySideCandidates(state, owner, () => true, srcColors, srcType) : state.players[owner].field.spirits.slice()
+            action.side === "both"
+                ? pickAnySideCandidates(state, owner, (s) => matchesTarget(state, findSpiritAny(state, s.instanceId)?.pid ?? owner, s, filter, self?.instanceId), srcColors, srcType, "other", filter)
+                : targetableSpirits(state, owner, (s) => passesUp(s, owner))
         if (tryInteractiveTargetChoice(state, owner, self, `${sourceName}：Lvを上げるスピリットを選んでください`, candidates, action, null)) return
         target = candidates.reduce<CardInstance | undefined>(
             (best, s) => (!best || effectiveBp(state, owner, s) > effectiveBp(state, owner, best) ? s : best),
@@ -768,7 +780,7 @@ function resolvePlayerRuleContent(state: GameState, c: Extract<Content, { type: 
 
 // プレイヤーに掛かる制約を置く（ライフが減らない・手札を使えない など）。効くプレイヤーは side（既定は相手）
 function placePlayerRule(ctx: Parameters<ActionHandler<"timedEffect">>[0], action: TimedEffect): void {
-    const { state, owner, opp, sourceName } = ctx
+    const { state, owner, opp, sourceName, self } = ctx
     if (action.duration !== "game" && action.duration !== "turn" && action.duration !== "battle" && action.duration !== "step" && action.duration !== "beforeBlock" && action.duration !== "nextOwnStart" && action.duration !== "nextOpponentTurn" && action.duration !== "nextOpponentEndStep" && !(action.duration === "nextRefresh" && action.content.every((c) => c.type === "playerRule" && (c.rule.type === "skipMainStep" || c.rule.type === "skipSteps")))) {
         log(state, `${sourceName}：この期間の制約は未対応のため発揮しなかった。`)
         return
@@ -779,6 +791,7 @@ function placePlayerRule(ctx: Parameters<ActionHandler<"timedEffect">>[0], actio
         .map((c) => resolvePlayerRuleContent(state, c))
         .filter((c): c is Extract<Content, { type: "playerRule" }> => c !== null)
         .map((c) => (c.rule.type === "effectTaxForPid" && c.rule.source === undefined ? { ...c, rule: { ...c.rule, source: sourceName } } : c))
+        .map((c) => (c.rule.type === "lifeGuard" && c.rule.sourceSelf === true && self ? { ...c, rule: { ...c.rule, sourceInstanceId: self.instanceId } } : c))
     if (rules.length === 0) return
     // 消費量（used）や解決時の手札（cardIds）を記録ごとに持つので、カードデータと両陣営で共有しない
     for (const pid of pids) {
@@ -835,6 +848,13 @@ function placeUnblockable(ctx: Parameters<ActionHandler<"timedEffect">>[0], acti
         log(state, `${sourceName}：${getCard(t.cardId).name}は、${period}${fromLabel}にブロックされない。`)
     }
     if (action.target === "self") return self ? putOne(self) : undefined
+    if (action.target === "battleAttacker") {
+        const attackers = battlers(state.players[owner]).filter((s) => isAttacking(state, s.instanceId))
+        if (attackers.length === 0) return log(state, `${sourceName}：対象がいなかった。`)
+        if (targetInstanceId === undefined && tryInteractiveTargetChoice(state, owner, self, `${sourceName}：ブロックされない効果を与えるアタック中のスピリットを選んでください`, attackers, action, null)) return
+        const attacker = (targetInstanceId !== undefined ? attackers.find((s) => s.instanceId === targetInstanceId) : undefined) ?? attackers[0]!
+        return putOne(attacker)
+    }
     const count = action.countCounter !== undefined ? countedAmount(state, owner, self, typeof action.count === "number" ? action.count : 1, action.countCounter, ctx.srcType) : typeof action.count === "number" ? action.count : 1
     if (count <= 0) return log(state, `${sourceName}：対象がいなかった。`)
     const chosen = action.chosenIds ?? []
@@ -948,10 +968,10 @@ function placeBattleLock(ctx: Parameters<ActionHandler<"timedEffect">>[0], actio
 // 自分のスピリット1体に置く（疲労状態でもブロックできる・誘発効果を与える）。対話なら選ばせ、非対話は実効BP最大
 function placeOwnOne(ctx: Parameters<ActionHandler<"timedEffect">>[0], action: TimedEffect, filter: ResolvedTargetFilter): void {
     const { state, owner, self, sourceName, targetInstanceId } = ctx
-    if ((action.duration === "turn" || action.duration === "battle" || action.duration === "nextOwnStart" || action.duration === "nextOpponentEndStep" || action.duration === "nextOwnEndStep") && action.target === "self") {
+    if ((action.duration === "turn" || action.duration === "battle" || action.duration === "nextOwnStart" || action.duration === "nextOwnMainStep" || action.duration === "nextOpponentEndStep" || action.duration === "nextOwnEndStep") && action.target === "self") {
         if (!self) return
         pushInstanceRecord(state, owner, self, action.content.filter(isRecorded), action.duration)
-        const periods = { turn: "このターンの間", battle: "このバトルの間", nextOwnStart: "次の自分のスタートステップまで", nextOpponentEndStep: "次の『相手のエンドステップ』まで", nextOwnEndStep: "次の『自分のエンドステップ』まで" }
+        const periods = { turn: "このターンの間", battle: "このバトルの間", nextOwnStart: "次の自分のスタートステップまで", nextOwnMainStep: "次の自分のメインステップまで", nextOpponentEndStep: "次の『相手のエンドステップ』まで", nextOwnEndStep: "次の『自分のエンドステップ』まで" }
         const period = periods[action.duration]
         log(state, `${sourceName}：${period}、${getCard(self.cardId).name}に効果を付与した。`)
         return
@@ -979,7 +999,7 @@ function placeOwnOne(ctx: Parameters<ActionHandler<"timedEffect">>[0], action: T
     }
     // BP+ を含むときの自動選択は pickOwnBpTarget と同じくバトル中の個体を優先する
     const battling = action.content.some((c) => c.type === "bp")
-        ? candidates.find((s) => s.instanceId === state.battle?.attackerInstanceId || s.instanceId === state.battle?.blockerInstanceId)
+        ? candidates.find((s) => isAttacking(state, s.instanceId) || s.instanceId === state.battle?.blockerInstanceId)
         : undefined
     const target =
         (targetInstanceId !== undefined && candidates.find((s) => s.instanceId === targetInstanceId)) ||
@@ -1019,7 +1039,7 @@ function placeBattleCompare(ctx: Parameters<ActionHandler<"timedEffect">>[0], ac
         log(state, `${sourceName}：バトル外のため不発。`)
         return
     }
-    const usedInBattle = [state.battle?.attackerInstanceId ?? null, state.battle?.blockerInstanceId ?? null].some((id) => id !== null && battlers(state.players[owner]).some((sp) => sp.instanceId === id))
+    const usedInBattle = [...attackingIds(state), state.battle?.blockerInstanceId ?? null].some((id) => id !== null && battlers(state.players[owner]).some((sp) => sp.instanceId === id))
     // 比べる個体は直前の指定（designate）に束縛する。指定が無ければ置かない
     const boundId = lastTargetsOf(state)[0]
     const bound = (c: Content): Content => (c.type === "compareBy" && c.by === "instanceBp" ? { ...c, ...((c.instanceId ?? boundId) !== undefined ? { instanceId: (c.instanceId ?? boundId)! } : {}), forPid: owner } : c)
@@ -1087,7 +1107,12 @@ function placeSymbolOrCost(ctx: Parameters<ActionHandler<"timedEffect">>[0], act
     if (!content) return
     if (content.type === "symbolAdd" && content.color && (action.target === "self" || action.target === "battleAttacker")) {
         // 発生源自身（26RBS01-105）またはアタック中の自分のスピリット/アルティメット（CB06-036-e2）
-        const fixed = action.target === "self" ? self : state.battle?.attackerInstanceId !== undefined ? battlers(state.players[owner]).find((s) => s.instanceId === state.battle?.attackerInstanceId) : undefined
+        let fixed: CardInstance | null | undefined = self
+        if (action.target === "battleAttacker") {
+            const attackers = battlers(state.players[owner]).filter((s) => isAttacking(state, s.instanceId))
+            if (targetInstanceId === undefined && tryInteractiveTargetChoice(state, owner, self, `${sourceName}：シンボルを追加するアタック中のスピリットを選んでください`, attackers, action, null)) return
+            fixed = (targetInstanceId !== undefined ? attackers.find((s) => s.instanceId === targetInstanceId) : undefined) ?? attackers[0]
+        }
         if (!fixed) {
             log(state, `${sourceName}：シンボルを追加する対象がいなかった。`)
             return
@@ -1100,10 +1125,11 @@ function placeSymbolOrCost(ctx: Parameters<ActionHandler<"timedEffect">>[0], act
             log(state, `${sourceName}：${getCard(fixed.cardId).name}に、${untilText}${symbolLabel(content.color)}シンボルを追加する効果を付与した。`)
             return
         }
-        const count =
+        const rawCount =
             content.countCounter !== undefined
-                ? countedAmount(state, owner, self, 1, content.countCounter, srcType)
+                ? countedAmount(state, owner, self, content.count ?? 1, content.countCounter, srcType)
                 : (content.count ?? 1)
+        const count = content.countCounter !== undefined && content.countMax !== undefined ? Math.min(rawCount, content.countMax) : rawCount
         if (count <= 0) {
             log(state, `${sourceName}：シンボルを追加しなかった。`)
             return
@@ -1132,10 +1158,11 @@ function placeSymbolOrCost(ctx: Parameters<ActionHandler<"timedEffect">>[0], act
             if (chosen.length + 1 < total) ctx.resolve({ ...action, chosenIds: [...chosen, target.instanceId] })
             return
         }
-        const count =
+        const rawCount =
             content.countCounter !== undefined
-                ? countedAmount(state, owner, self, 1, content.countCounter, srcType)
+                ? countedAmount(state, owner, self, content.count ?? 1, content.countCounter, srcType)
                 : (content.count ?? 1)
+        const count = content.countCounter !== undefined && content.countMax !== undefined ? Math.min(rawCount, content.countMax) : rawCount
         if (count <= 0) {
             log(state, `${sourceName}：シンボルを追加しなかった。`)
             return
@@ -1177,7 +1204,8 @@ function placeSymbolOrCost(ctx: Parameters<ActionHandler<"timedEffect">>[0], act
                 return
             }
             recordFrom(ctx, { content: [content], target: { kind: "instance", instanceId: self.instanceId }, until: action.duration, ownerPid: owner })
-            log(state, `${getCard(self.cardId).name}は、${action.duration === "battle" ? "このバトルの間" : "このターンの間"}コスト${content.setTo ?? instBaseCost(self)}として扱う。`)
+            const durLabel = action.duration === "battle" ? "このバトルの間" : action.duration === "effect" ? "この効果の間" : "このターンの間"
+            log(state, `${getCard(self.cardId).name}は、${durLabel}コスト${content.setTo ?? instBaseCost(self)}として扱う。`)
             return
         }
         // setTo（コストNとして扱う）は filter に合う自分のスピリット/アルティメットから使用時に1体選ぶ
@@ -1455,13 +1483,15 @@ function placeBraveZero(ctx: Parameters<ActionHandler<"timedEffect">>[0], action
 const timedEffectHandler: ActionHandler<"timedEffect"> = (ctx, action) => {
     const filter = action.whileTargetMatches
     const condition = action.whileCondition
-    if (filter === undefined && condition === undefined) return placeTimedEffect(ctx, action)
+    const endsOnCardSwap = action.endsOnCardSwap
+    if (filter === undefined && condition === undefined && endsOnCardSwap === undefined) return placeTimedEffect(ctx, action)
     const before = new Set(ctx.state.timedEffects)
     placeTimedEffect(ctx, action)
     const placed = ctx.state.timedEffects.filter((r) => !before.has(r))
     for (const r of placed) {
         if (filter !== undefined && r.target.kind === "instance") r.whileTargetMatches = filter
         if (condition !== undefined) r.whileCondition = condition
+        if (endsOnCardSwap === true) r.endsOnCardSwap = true
     }
     if (placed.length > 0) refreshLevelAsOverrides(ctx.state)
 }
@@ -1471,7 +1501,7 @@ const placeTimedEffect: ActionHandler<"timedEffect"> = (ctx, action) => {
     // 【強化】（黄）：負の BP（BP-効果）は -1000×n だけ深くする（可変量の amountCounter には足さない）。
     // 置き方（指定・すべて・ルール）は下流の placement がそのまま使う
     if (action.kyokaSettled !== true) {
-        const kyoka = kyokaBonus(state, owner, "bpMinus", srcType) * 1000
+        const kyoka = bpMinusBonusTotal(state, owner, srcType)
         if (kyoka > 0 && action.content.some((c) => c.type === "bp" && c.amount < 0 && c.amountCounter === undefined)) {
             action = {
                 ...action,
@@ -1492,8 +1522,8 @@ const placeTimedEffect: ActionHandler<"timedEffect"> = (ctx, action) => {
         log(state, `${sourceName}：この期間と内容の組み合わせは未対応のため発揮しなかった。`)
         return
     }
-    // 「このステップ中」はシンボル喪失・シンボル追加のルールとプレイヤー制約（P045 導化姫ブラックスター『お互いのアタックステップ』の軽減黄化）だけ対応（2026-10-11 ユーザー確認）
-    if (action.duration === "step" && !action.content.every((c) => c.type === "symbolLoss" || c.type === "symbolAdd" || c.type === "playerRule")) {
+    // 「このステップ中」はシンボル喪失・シンボル追加のルール、プレイヤー制約（P045 導化姫ブラックスター）、持ち主自身への強制アタック（FW1-17・BS48-X10）に対応
+    if (action.duration === "step" && !action.content.every((c) => c.type === "symbolLoss" || c.type === "symbolAdd" || c.type === "playerRule" || c.type === "attackOwnSide")) {
         log(state, `${sourceName}：この期間と内容の組み合わせは未対応のため発揮しなかった。`)
         return
     }
@@ -1595,7 +1625,7 @@ const placeTimedEffect: ActionHandler<"timedEffect"> = (ctx, action) => {
         log(state, `${sourceName}：このバトルの間、${getCard(self.cardId).name}のアタックに対し、相手は可能ならば必ずブロックする。`)
         return
     }
-    if (!action.all && action.target !== "lastTargets" && action.target !== "event" && action.content.some((c) => c.type === "canBlockWhileRested" || c.type === "grantTrigger" || c.type === "untargetableByOpponentMagic" || c.type === "immune" || c.type === "funsaiMillBonusPerSymbol" || (c.type === "colorless" && action.side === "own") || (c.type === "noBpCompareDestroy" && action.target !== "self") || (c.type === "blockCost" && action.side === "own"))) {
+    if (!action.all && action.target !== "lastTargets" && action.target !== "event" && action.content.some((c) => c.type === "canBlockWhileRested" || c.type === "grantTrigger" || c.type === "untargetableByOpponentMagic" || (c.type === "immune" && action.side !== "opponent") || c.type === "funsaiMillBonusPerSymbol" || (c.type === "colorless" && action.side === "own") || (c.type === "noBpCompareDestroy" && action.target !== "self") || (c.type === "blockCost" && action.side === "own"))) {
         const filter = normalizeFilter(ctx, action)
         if (filter === SELF_REQUIRED) return
         placeOwnOne(ctx, action, filter)
@@ -1671,12 +1701,13 @@ const placeTimedEffect: ActionHandler<"timedEffect"> = (ctx, action) => {
     // いまのバトルでアタックしている自分のスピリット/アルティメット。「このスピリット」と書いていない『アタック時』の
     // 「相手は〜しなければブロックできない」は、発揮したカードが場にいなくてもそのバトルに掛かる（Q23705）
     if (action.target === "battleAttacker") {
-        const attackerId = state.battle?.attackerInstanceId
-        const attacker = attackerId !== undefined ? battlers(state.players[owner]).find((s) => s.instanceId === attackerId) : undefined
-        if (attacker === undefined) {
+        const attackers = battlers(state.players[owner]).filter((s) => isAttacking(state, s.instanceId))
+        if (attackers.length === 0) {
             log(state, `${sourceName}：対象がいなかった。`)
             return
         }
+        if (targetInstanceId === undefined && tryInteractiveTargetChoice(state, owner, self, `${sourceName}：効果を与えるアタック中のスピリットを選んでください`, attackers, action, null)) return
+        const attacker = (targetInstanceId !== undefined ? attackers.find((s) => s.instanceId === targetInstanceId) : undefined) ?? attackers[0]!
         log(state, apply(state, owner, attacker, action))
         return
     }
@@ -1725,6 +1756,7 @@ const placeTimedEffect: ActionHandler<"timedEffect"> = (ctx, action) => {
     // 呼び出し側が個体を直接渡してきたとき（選択の再開ではない）
     if (targetInstanceId !== undefined && !action.choosing && !action.picked) {
         const found = candidates.find((s) => s.instanceId === targetInstanceId)
+        if (found) recordTargets(state, [found.instanceId])
         log(state, found ? apply(state, owner, found, action, srcInfo, self) : `${sourceName}：対象がいなかった。`)
         return
     }
@@ -1754,6 +1786,7 @@ const placeTimedEffect: ActionHandler<"timedEffect"> = (ctx, action) => {
     if (ids === null) return
     const settled = settleTargets(ctx, { ...rest, count }, ids, candidateIds, attemptOf(ctx, "other", "targeted"))
     if (settled === null) return
+    if (settled.length > 0) recordTargets(state, settled)
     for (const id of settled) {
         const s = candidates.find((c) => c.instanceId === id)
         if (s) log(state, apply(state, owner, s, action, srcInfo, self))
@@ -1845,6 +1878,9 @@ const atBattleEndHandler: ActionHandler<"atBattleEnd"> = (ctx, action) => {
             ownerPid: owner,
             action: action.action,
             ...(sourceCardId !== undefined ? { sourceCardId } : {}),
+            ...(ctx.srcType !== undefined ? { sourceType: ctx.srcType } : {}),
+            ...(ctx.srcColors !== undefined ? { sourceColors: [...ctx.srcColors] } : {}),
+            ...(ctx.usedVia === "accel" ? { fromAccel: true as const } : {}),
             ...(action.withSelf && ctx.self ? { selfInstanceId: ctx.self.instanceId } : {}),
             ...(action.onlyIfBlocked ? { onlyIfBlocked: true as const } : {}),
             ...(action.grantSource !== undefined ? { grantSource: action.grantSource } : {}),

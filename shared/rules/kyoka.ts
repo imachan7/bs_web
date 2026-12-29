@@ -1,8 +1,9 @@
 // （BS19。色ごとに1種・同じ記述は重なる：Q754・Q755）。
 // keyword エントリの kyoka 欄が効果の種類（赤=bpDestroy・紫=coreRemove・緑=exhaust・白=refresh・黄=bpMinus・青=deckMill）。
 // カードの色ではなく効果の種類で効くので、既存の弾の効果（マジック・ネクサス・バーストも）にも乗る（Q758）
-import { entryActive} from "./effectStop"
-import { noteCoverage} from "../coverage"
+import { entryActive } from "./effectStop"
+import { checkAuraCondition } from "./bp"
+import { noteCoverage } from "../coverage"
 import type { CardType, PlayerId} from "../../server/src/type"
 import type { Board} from "../board"
 import { card} from "../cardDb"
@@ -36,4 +37,22 @@ if (instEffectsSuppressed(target)) continue
 if (continuousKeywordGrantCount(board, pid, target, "kyoka", kind, srcType === "ultimate") > 0) total++
 }
 return total
+}
+
+// 自分の「BP-効果」への上乗せの合計（【強化】（黄）×1000＋bpMinusBonus の amount 合計）。
+// 読むのは actions/buff.ts（bpMinus）と actions/timedEffect.ts（bp の負の量）の2か所だけ。
+// bpMinusBonus は【強化】ではないので opponentKyokaSuppressed では止まらない
+export function bpMinusBonusTotal(board: Board, pid: PlayerId, srcType?: CardType): number {
+    let total = kyokaBonus(board, pid, "bpMinus", srcType) * 1000
+    for (const source of effectSources(board, pid)) {
+        const level = currentLevel(source).level
+        for (const effect of card(source.cardId).effects) {
+            if (effect.kind !== "bpMinusBonus") continue
+            if (!entryActive(board, pid, source, effect, level)) continue
+            if (effect.condition !== undefined && !checkAuraCondition(board, pid, effect.condition, source)) continue
+            noteCoverage(effect, "bpMinusBonus")
+            total += effect.amount
+        }
+    }
+    return total
 }

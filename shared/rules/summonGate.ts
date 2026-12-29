@@ -14,19 +14,21 @@ import { cantSummonByCostDenial, effectiveCost, zoneCardCostAs } from "../cost"
 import { braveCombinableWithHost, braveCombineCandidates } from "../summon"
 import { countSpiritsWeighted } from "./bp"
 import { isSpiritCard, matchesPick } from "./cardPick"
-import { canExhaustNexus, costExhaustLocked, tegamotoCardsBanned, timedPlayerRules, timedPlayerRulesWithOwner, trashFrozen } from "./constraints"
+import { canExhaustNexus, costExhaustLocked, timedPlayerRules, timedPlayerRulesWithOwner, trashFrozen } from "./constraints"
+import { tegamotoCardsBanned } from "./tegamotoBan"
 import { boardResistanceAgainst, hasNexusEffectImmunity } from "./resistance"
 import { isWaiting } from "./waiting"
 import { costSpendableField } from "./coreGate"
 import { entryActive } from "./effectStop"
 import { handIgnoresBan } from "./handImmunity"
 import { cardSelfImmuneInZone } from "./cardSelfImmunity"
+import { tegamotoImmuneFor } from "./tegamotoImmunity"
 import { lifeTollSummonDenial } from "./lifeToll"
 import { cardHasColor, currentLevel, effectSources, hasKeyword, isVanillaCard } from "./level"
 import { cardHasFamily } from "./keywordState"
 import { onlyUsableDenial } from "./onlyUsableBy"
 import { summonMinCores } from "./summonLevelCost"
-import { summonVoidToll } from "./summonToll"
+import { summonBurstDiscardTollDenial, summonVoidToll } from "./summonToll"
 import { effectUltimateSummonTollDenial } from "./effectUltimateSummonToll"
 import { instMatchesCostFilter, matchesCostFilter, matchesTarget } from "./targetFilter"
 import { triggerCounterFree } from "./triggerCounterFree"
@@ -452,7 +454,7 @@ export function summonDenial(board: Board, a: SummonAttempt, effectSource?: Effe
             if (!matchesPick(a.cardId, effect.constraint.pick, undefined, undefined, board, a.pid)) continue
             // 手札保護（Q6686）・手元自身耐性（S7・BS46-040 Q7469）：相手の効果による召喚禁止を受けない
             if (handIgnoresBan(board, a.pid, a.from === "hand", p, cardDataOf(inst.cardId).type, a.cardId)) continue
-            if (a.from === "tegamoto" && cardSelfImmuneInZone(board, a.pid, a.cardId, "tegamoto", p)) continue
+            if (a.from === "tegamoto" && tegamotoImmuneFor(board, a.pid, p, { kind: "card", cardId: a.cardId, faceDown: false })) continue
             noteCoverage(effect, "globalConstraint")
             return "効果により、このカードは召喚できません"
         }
@@ -492,6 +494,10 @@ export function summonDenial(board: Board, a: SummonAttempt, effectSource?: Effe
     // globalConstraint "lifeToll"（gate:"summon"：SD40-001）：通常のライフコアが足りなければ召喚不可（Q16881・Q16882）
     const lifeTollDenial = lifeTollSummonDenial(board, a.pid, a.cardId, { from: a.from, cause: a.cause, effectSource })
     if (lifeTollDenial) return lifeTollDenial
+
+    // globalConstraint "summonBurstDiscardToll"（F51-15・BS51-034）：相手がトラッシュからスピリットを召喚するとき自分のバーストを破棄できなければ召喚不可（Q8069）
+    const burstTollDenial = summonBurstDiscardTollDenial(board, card, a.pid, a.from, suppCtx)
+    if (burstTollDenial) return burstTollDenial
 
     // 旋風渦巻く渓谷（両陣営の発生源のうち最も厳しい値）。「5体以上召喚できない」は召喚の結果5体以上になる召喚を止める＝データの max は4（2026-10-30 ユーザー確認）
     const combinesDirectly = a.braveTargetInstanceId !== undefined || (a.mayCombine === true && card.type === "brave" && braveCombineCandidates(board, a.pid, a.cardId).length > 0)
@@ -533,7 +539,7 @@ export function summonDenial(board: Board, a: SummonAttempt, effectSource?: Effe
             if (!effect.constraint.from.includes(a.from)) continue
             if (!effect.constraint.kinds.includes(card.type)) continue
             if (isVanillaCard(card)) continue
-            if (cardSelfImmuneInZone(board, a.pid, a.cardId, a.from, opp)) continue
+            if (a.from === "tegamoto" ? tegamotoImmuneFor(board, a.pid, opp, { kind: "card", cardId: a.cardId, faceDown: false }) : cardSelfImmuneInZone(board, a.pid, a.cardId, a.from, opp)) continue
             const used = countSummonsThisTurn(board, a.pid, (c, from) =>
                 (from === "hand" || from === "tegamoto") &&
                 effect.constraint.from.includes(from) &&

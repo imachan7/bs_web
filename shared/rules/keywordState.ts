@@ -1,6 +1,8 @@
 // 盤面の付与効果を考慮したキーワード・系統の判定（shared/rules.ts から分割。判定の規約は shared/rules.ts 冒頭）
 import { instKind } from "./level"
 import { matchingGrandwalkers, referencedNexuses } from "./grandwalker"
+import { combatants, countedSpirits } from "./tenshin"
+import { isAttacking } from "./battleSides"
 import { KEYWORD_REGISTRY } from "../keywords"
 import { noteCoverage, noteKeyword } from "../coverage"
 
@@ -16,20 +18,23 @@ import type {
     WhileCombined,
 } from "../../server/src/type"
 import type { Board } from "../board"
+import { handSizeOf } from "./symbols"
 import { card } from "../cardDb"
 import { unknownCondition } from "../unknownCondition"
-import { countSpiritsWeighted, effectiveBp } from "./bp"
+import { checkAuraCondition, countSpiritsWeighted, effectiveBp } from "./bp"
 import { hostsForWhileCombined } from "./imajin"
 import { selfHasSoulCore, soulCoreInZone } from "./soulCore"
 import { canDiscardHand, timedContentsOn, timedKeywords, zoneSpiritEffectsDisabled } from "./constraints"
 import { combinedGateOk, continuousNegatedFor, effectActiveOnBoard, entryActive } from "./effectStop"
 import { bravesOf, cardHasColor, cardHasKourin, combinedBraveColorsOk, combinedBraveEntryOk, hostsOf, ownAllHaveTeam, currentLevel, effectActiveAtLevel, effectActiveOn, effectSources, instColors, instEffectsSuppressed, instFamilies, instHasColor, instHasCost, instIsCombined, instIsVanilla, isVanillaCard, isVirtualSource, keywordMatches, battlers } from "./level"
 import { fieldCandidates, instMatchesCostFilter, matchesTarget } from "./targetFilter"
+import { isWaiting } from "./waiting"
 
 // ---- キーワード・系統の状態判定（盤面の付与効果を考慮する） ----
 
-// 個体の種別（kind:"keyword" の hostKinds 判定。アルティメットは field.ultimates にいる個体）
-export function hostKindOf(board: Board, ownerPid: PlayerId, inst: CardInstance): "spirit" | "ultimate" {
+// 個体の種別（hostKinds 判定。創界神ネクサスは field.grandwalkers、アルティメットは field.ultimates にいる個体）
+export function hostKindOf(board: Board, ownerPid: PlayerId, inst: CardInstance): import("../../server/src/type").BraveHostKind {
+    if (board.players[ownerPid].field.grandwalkers.includes(inst)) return "grandwalker"
     return board.players[ownerPid].field.ultimates.includes(inst) ? "ultimate" : "spirit"
 }
 
@@ -38,9 +43,12 @@ export function hostKindOf(board: Board, ownerPid: PlayerId, inst: CardInstance)
 // stepTriggers.ts の fireStepTriggers）から呼ぶ。src（エントリを持つ個体）からホストを引き、
 // ホストの種別が hostKinds に含まれるときだけ真。『このブレイヴの召喚時』のように src 自身が
 // 主体の誘発でもホストで判定する（直接合体した先の種別）。ホストが居ない（合体していない）ときは偽
-export function braveHostKindMatches(board: Board, ownerPid: PlayerId, src: CardInstance, hostKinds: ("spirit" | "ultimate")[]): boolean {
+export function braveHostKindMatches(board: Board, ownerPid: PlayerId, src: CardInstance, hostKinds: readonly import("../../server/src/type").BraveHostKind[]): boolean {
     const host = hostsOf(board.players[ownerPid], src)[0]
-    return host !== undefined && hostKinds.includes(hostKindOf(board, ownerPid, host))
+    if (host === undefined) return false
+    const kind = hostKindOf(board, ownerPid, host)
+    // 【転神】中の創界神ネクサスは spirit と grandwalker の両方に当たる（Q1179・Q1205・Q20677）。ultimate には当たらない（Q1189）
+    return hostKinds.includes(kind) || (kind === "grandwalker" && host.tenshin !== undefined && hostKinds.includes("spirit"))
 }
 
 // kind:"keyword" の condition 判定。selfHasSoulCore はホスト（inst）に置かれている間、
@@ -53,6 +61,7 @@ function keywordConditionMet(
 ): boolean {
     if ("selfHasSoulCore" in cond) return selfHasSoulCore(board, inst)
     if ("soulCoreIn" in cond) return soulCoreInZone(board, ownerPid, cond.soulCoreIn)
+    if ("count" in cond) return checkAuraCondition(board, ownerPid, cond, inst)
     const _exhaustive: never = cond
     return unknownCondition("keyword", _exhaustive)
 }
@@ -547,9 +556,11 @@ function countFlashSummonCounter(
 ): number | null {
     switch (counter.side) {
         case "own":
+        case "opponent":
         case "any": {
             const filter = counter.spirits
-            const owners: PlayerId[] = counter.side === "own" ? [pid] : [pid, pid === "p1" ? "p2" : "p1"]
+            const opp: PlayerId = pid === "p1" ? "p2" : "p1"
+            const owners: PlayerId[] = counter.side === "own" ? [pid] : counter.side === "opponent" ? [opp] : [pid, opp]
             return owners.reduce(
                 (n, owner) => n + countSpiritsWeighted(board, pid, owner, (s) => matchesTarget(board, owner, s, filter), undefined, filter),
                 0,
@@ -569,10 +580,15 @@ export function flashSummonFromHandConditionMet(
     pid: PlayerId,
     cardId: string,
     e: Extract<EffectDef, { kind: "flashSummonFromHand" }>,
+    zone: "hand" | "tegamoto" | "tegamotoFaceDown" = "hand",
 ): boolean {
     const me = board.players[pid]
     if (e.onceScope === "name" && me.onceByNameUsed?.[card(cardId).name + e.id.slice(e.id.lastIndexOf("-e"))] === board.turn) return false
     if (e.payment === "free" && e.discardHandCost !== undefined && !canDiscardHand(board, pid)) return false
+    if (e.payment === "normal" && "requireOtherHandAtLeast" in e && e.requireOtherHandAtLeast !== undefined) {
+        const otherHand = zone === "hand" ? handSizeOf(me) - 1 : handSizeOf(me)
+        if (otherHand < e.requireOtherHandAtLeast) return false
+    }
     const c = e.condition
     if (c === undefined) return true
     if (c.ownLifeLostThisTurn && board.lifeLostThisTurn?.[pid] !== true) return false
@@ -583,12 +599,11 @@ export function flashSummonFromHandConditionMet(
     if (c.ownAllHaveTeam !== undefined && !ownAllHaveTeam(board, pid, c.ownAllHaveTeam)) return false
     if (c.soulCoreIn && !soulCoreInZone(board, pid, c.soulCoreIn)) return false
     if (c.grandwalkers !== undefined && matchingGrandwalkers(board, pid, c.grandwalkers).length === 0) return false
+    if (c.ownNexusHasFamily !== undefined && !referencedNexuses(me).some((n) => !isWaiting(n) && instFamilies(n).includes(c.ownNexusHasFamily!))) return false
     if (c.opponentAttacker !== undefined) {
         const opp: PlayerId = pid === "p1" ? "p2" : "p1"
-        const attackerId = board.battle?.attackerInstanceId
-        if (!attackerId) return false
-        const attacker = battlers(board.players[opp]).find((s) => s.instanceId === attackerId)
-        if (!attacker || !matchesTarget(board, opp, attacker, c.opponentAttacker)) return false
+        const attackers = combatants(board.players[opp]).filter((s) => isAttacking(board, s.instanceId))
+        if (!attackers.some((attacker) => matchesTarget(board, opp, attacker, c.opponentAttacker!))) return false
     }
     if (c.count !== undefined) {
         const n = countFlashSummonCounter(board, pid, c.count)
@@ -597,28 +612,34 @@ export function flashSummonFromHandConditionMet(
     return true
 }
 
-// kind:"flashSummonFromHand"（【雷神速】・【神速封印】・BS35-033・BS37-026 等）：いまフラッシュタイミングで有効なエントリを返す
+// kind:"flashSummonFromHand"（【雷神速】・【神速封印】・BS35-033・BS37-026・BS49-X02 等）：いまフラッシュタイミングで有効なエントリを返す
 export function activeFlashSummonFromHand(
     board: Board,
     pid: PlayerId,
     cardId: string,
-    zone: "hand" | "tegamoto" = "hand",
+    zone: "hand" | "tegamoto" | "tegamotoFaceDown" = "hand",
 ): Extract<EffectDef, { kind: "flashSummonFromHand" }> | undefined {
     if (zoneSpiritEffectsDisabled(board, cardId)) return undefined
     for (const e of card(cardId).effects) {
         if (e.kind !== "flashSummonFromHand") continue
         const from = e.from ?? "hand"
-        if (from !== zone && !(from === "handOrTrash" && zone === "hand")) continue
+        const zoneOk =
+            zone === "tegamotoFaceDown"
+                ? from === "handOrTegamotoFaceDown"
+                : zone === "hand"
+                  ? from === "hand" || from === "handOrTrash" || from === "handOrTegamotoFaceDown"
+                  : from === "tegamoto"
+        if (!zoneOk) continue
         if (e.phaseTurn !== undefined) {
             if (board.phase !== e.phaseTurn.phase || !(e.phaseTurn.turn === "both" || (e.phaseTurn.turn === "own") === (pid === board.turnPlayer))) continue
         }
-        if (!flashSummonFromHandConditionMet(board, pid, cardId, e)) continue
+        if (!flashSummonFromHandConditionMet(board, pid, cardId, e, zone)) continue
         return e
     }
     return undefined
 }
 
-export function flashSummonFromHandNow(board: Board, pid: PlayerId, cardId: string, zone: "hand" | "tegamoto" = "hand"): boolean {
+export function flashSummonFromHandNow(board: Board, pid: PlayerId, cardId: string, zone: "hand" | "tegamoto" | "tegamotoFaceDown" = "hand"): boolean {
     return activeFlashSummonFromHand(board, pid, cardId, zone) !== undefined
 }
 
@@ -737,7 +758,7 @@ export function spiritHasFamily(
             // 器BH：familiesFromOwnField＝持ち主のフィールドのスピリットが（カード静的に）持つ系統すべてを動的に付与する
             // （付与系統の再帰を避けるため getCard(...).family の静的系統だけを見る）
             if (effect.familiesFromOwnField) {
-                if (!player.field.spirits.some((s) => card(s.cardId).family.includes(family))) continue
+                if (!countedSpirits(player).some((s) => card(s.cardId).family.includes(family))) continue
             } else {
                 // 付与する系統：固定（family）か、貸与時にプレイヤーが選んだもの（familyFromChoice。音鳥クルーク）
                 const granted = effect.familyFromChoice ? source.lentChoiceFamily : effect.family

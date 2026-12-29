@@ -7,12 +7,13 @@ import { normalizeFilter, SELF_REQUIRED } from "./actions/filter"
 import { matchesPick } from "./actions/revealAction"
 import { countEffectCounter, findSpiritAny } from "./EffectModules"
 import { findInstanceAnywhere, getCard } from "./GameState"
-import { lastEmptiedSpiritsOf, lastLeftCombinedOf, lastLeftCostOf, lastMovedOf, lastMovedSoulCoreToTrashOf, lastRevealedAddedToHandOf, lastTargetsOf } from "./record"
+import { lastAllTargetedDiscardedOf, lastEmptiedSpiritsOf, lastLeftCombinedOf, lastLeftCostOf, lastMovedOf, lastMovedSoulCoreToTrashOf, lastRevealedAddedToHandOf, lastTargetsOf } from "./record"
 import { keishoExcludedTeamAtLeast } from "../../../shared/rules/soulCore"
-import type { EffectAction, GameState, PlayerId, SymbolMark } from "../type"
-import { braveBothSlotsMet, combinedSpiritSymbolColors, effectiveBp, matchesTarget, ownAllBattlersHaveFamily, ownAllHaveFamily, ownAllHaveTeam, ownAllNexusesHaveFamily, ownAllSpiritsHaveFamily, ownFamilyNameKindsAtLeast, ownTeamAtLeast } from "../../../shared/rules"
+import type { CardPick, EffectAction, GameState, PlayerId, SymbolMark } from "../type"
+import { braveBothSlotsMet, battleSides, combinedSpiritSymbolColors, effectiveBp, matchesTarget, ownAllBattlersHaveFamily, ownAllHaveFamily, ownAllHaveTeam, ownAllNexusesHaveFamily, ownAllSpiritsHaveFamily, ownFamilyNameKindsAtLeast, ownTeamAtLeast } from "../../../shared/rules"
 import { ownImajinHasTwoSpirits } from "../../../shared/rules/imajin"
 import { matchingGrandwalkers } from "../../../shared/rules/grandwalker"
+import { findCombatant } from "../../../shared/rules/tenshin"
 import { rensaIgnoresCondition } from "../../../shared/rules/rensa"
 import { selfHasSoulCore, soulCoreInZone } from "../../../shared/rules/soulCore"
 import { uTriggerHittingNow } from "../../../shared/rules/uTrigger"
@@ -20,6 +21,13 @@ import { isYamiOugiKeyword, yamiOugiConditionIgnored } from "../../../shared/rul
 import { ownCardsOnlyColor, ownFieldSymbolsOnly } from "../../../shared/rules/symbols"
 import { unknownCondition } from "../../../shared/unknownCondition"
 import { instSummonedFrom } from "./triggeredCondition"
+import { rewrittenLastCostIn } from "./deckMillBonus"
+
+// FW1-8（BS48-071）：cond.last／lastAll の costIn にコスト一覧の書き換えを通す
+function lastPick(ctx: ActionCtx, pick: CardPick): CardPick {
+    const rewritten = rewrittenLastCostIn(ctx.state, ctx.owner, ctx.self === null ? undefined : getCard(ctx.self.cardId).name, pick.costIn)
+    return rewritten === undefined ? pick : { ...pick, costIn: rewritten }
+}
 
 // if の条件判定。ifHandler と、AI の「払って発揮するか」の判断（server/src/ai/legalMoves.ts）が共用する
 export function ifCondMet(
@@ -38,14 +46,18 @@ export function ifCondMet(
         ? lastEmptiedSpiritsOf(state) > 0
         : "lastMovedSoulCoreToTrash" in cond
         ? lastMovedSoulCoreToTrashOf(state)
+        : "lastAllTargetedDiscarded" in cond
+        ? lastAllTargetedDiscardedOf(state)
         : "revealedAddedToHand" in cond
         ? lastRevealedAddedToHandOf(state)
         : "lastCombined" in cond
         ? lastLeftCombinedOf(state)
         : "last" in cond
-        ? lastMovedOf(state).some((id) => matchesPick(id, cond.last, lastLeftCostOf(state, id)))
+        ? lastMovedOf(state).some((id) => matchesPick(id, lastPick(ctx, cond.last), lastLeftCostOf(state, id)))
         : "lastAll" in cond
-          ? lastMovedOf(state).length > 0 && lastMovedOf(state).every((id) => matchesPick(id, cond.lastAll, lastLeftCostOf(state, id))) // 0枚は不成立
+          ? lastMovedOf(state).length > 0 && lastMovedOf(state).every((id) => matchesPick(id, lastPick(ctx, cond.lastAll), lastLeftCostOf(state, id))) // 0枚は不成立
+          : "lastMatchesEach" in cond
+          ? lastMovedMatchesEach(state, cond.lastMatchesEach)
           : "ownCardsOnlyColor" in cond
           ? (self !== null && instKind(self) === "spirit" && isYamiOugiKeyword(cond.keyword) && yamiOugiConditionIgnored(state, owner)) ||
             ownCardsOnlyColor(state, owner, cond.ownCardsOnlyColor)
@@ -93,7 +105,14 @@ export function ifCondMet(
           ? self !== null && self.isRested === cond.selfRested
           : "blockedAttacker" in cond
           ? ((t, f) => t !== null && f !== SELF_REQUIRED && matchesTarget(state, t.pid, t.inst, f, self?.instanceId))(
-                state.battle?.attackerInstanceId && state.battle.blockerInstanceId === self?.instanceId ? findSpiritAny(state, state.battle.attackerInstanceId) : null,
+                state.battle?.attackerInstanceId && state.battle.blockerInstanceId === self?.instanceId
+                    ? (findSpiritAny(state, state.battle.attackerInstanceId) ??
+                          (() => {
+                              const { attackerPid } = battleSides(state)
+                              const attackerInst = findCombatant(state.players[attackerPid], state.battle!.attackerInstanceId!)
+                              return attackerInst !== undefined ? { pid: attackerPid, inst: attackerInst } : null
+                          })())
+                    : null,
                 normalizeFilter(ctx, { filter: cond.blockedAttacker }),
             )
           : "selfSymbolColor" in cond
@@ -114,6 +133,8 @@ export function ifCondMet(
           ? state.turnPlayer !== owner
           : "opponentMainStepNow" in cond
           ? state.phase === "main" && state.turnPlayer !== owner
+          : "ownMainStepNow" in cond
+          ? state.phase === "main" && state.turnPlayer === owner
           : "opponentAttackStepNow" in cond
           ? state.phase === "attack" && state.turnPlayer !== owner
           : "magicUsedVia" in cond
@@ -126,6 +147,8 @@ export function ifCondMet(
           ? state.blocksThisTurn === 1
           : "firstBattleOfTurn" in cond
           ? state.attacksThisTurn === 1
+          : "firstTurnOfGame" in cond
+          ? state.turn === 1
           : "ownBurstSet" in cond
           ? state.players[owner].burstSet === cond.ownBurstSet
           : "opponentBurstSet" in cond
@@ -230,4 +253,25 @@ function ownTegamotoSameCostAtLeast(state: GameState, owner: PlayerId, min: numb
         counts.set(cost, next)
     }
     return false
+}
+
+// F49-24（BS49-067 Q7835）：直前の移動（lastMoved）に、各 CardPick に重複なく1枚ずつ対応させられるカードが含まれるか（二部マッチング）
+function lastMovedMatchesEach(state: GameState, picks: readonly CardPick[]): boolean {
+    const moved = lastMovedOf(state)
+    if (picks.length === 0 || moved.length < picks.length) return false
+    const used = new Array<boolean>(moved.length).fill(false)
+    const dfs = (pickIdx: number): boolean => {
+        if (pickIdx === picks.length) return true
+        const pick = picks[pickIdx]!
+        for (let i = 0; i < moved.length; i++) {
+            if (used[i]) continue
+            const id = moved[i]!
+            if (!matchesPick(id, pick, lastLeftCostOf(state, id))) continue
+            used[i] = true
+            if (dfs(pickIdx + 1)) return true
+            used[i] = false
+        }
+        return false
+    }
+    return dfs(0)
 }

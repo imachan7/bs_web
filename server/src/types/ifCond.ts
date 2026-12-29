@@ -32,6 +32,7 @@ export type IfCond =
     | { ownImajinHasTwoSpirits: true }
     | { lastTargetsShareBrave: true }
     | { lastMovedSoulCoreToTrash: true }
+    | { lastAllTargetedDiscarded: true } // F49-23（BS49-064 Q7828〜Q7830）：直前の全破棄（handAndTegamoto count:"all"）で対象になったカード（1枚以上）をすべて破棄できた
     | { revealedAddedToHand: true } // 直前の revealOpen でオープンしたカードが手札に加わった（openedBy 経由の回収も含む。BS47【星読】Q7548）
     | { braveBothSlots: TargetFilter }
     | { burstDestroyed: BurstDestroyedCond }
@@ -39,6 +40,7 @@ export type IfCond =
     | { anyOf: IfCond[] }
     | { last: CardPick }
     | { lastAll: CardPick }
+    | { lastMatchesEach: CardPick[] } // F49-24（BS49-067 Q7835）：直前の移動（lastMoved）に、各 CardPick に重複なく1枚ずつ対応させられるカードが含まれる（両方の条件を満たすカードは片方として数える）
     | { lastCombined: true }
     | { lastEmptied: true }
     | { lastPlacedOnSelf: true }
@@ -57,10 +59,12 @@ export type IfCond =
     | { soulCoreIn: SoulCoreZoneCond }
     | { ownKeishoExcludedTeamAtLeast: { team: string; count: number } }
     | { ownAttackStepNow: true }
+    | { ownMainStepNow: true }
     | { magicUsedVia: string }
     | { fromGrandwalkerSkill: string | true } // 自分の指定カード名（true なら任意の創界神ネクサス：G46-7 BS47-X02）の【神技】で発揮された効果か（BS46-030。引数・再開フレームで運ぶ）
     | { firstBattleOfTurn: true }
     | { firstBlockOfTurn: true }
+    | { firstTurnOfGame: true } // ゲームの1ターン目（先攻の最初のターンだけ。後攻の最初のターンは2ターン目なので不成立。Q7728・F48-12・BS48-058）
     | { selfSummonedBy: string }
     | { selfSummonedByEffect: "own" | "any" } // 効果で召喚されている（"own"＝自分の効果限定 PB16-D02-1、"any"＝自分・相手の効果を問わない BS41-017-1。通常の召喚では偽）
     | { selfSummonedFrom: SummonedFrom }

@@ -1,8 +1,8 @@
 // ブロックするかライフで受けるか（2026-11-20 ユーザーの指示）。アタックしているスピリットのシンボル数だけライフが減るとして、
 // 受けてもこのターンの残りのアタック（まだ回復状態の相手の個体）を、残る自分のブロッカーで止められるだけ止めて生き残れるかで決める
 import type { GameView, PlayerId } from "../type"
-import { battlers } from "../../../shared/rules/level"
-import { effectiveBp } from "../../../shared/rules"
+import { combatants, findCombatant } from "../../../shared/rules/tenshin"
+import { battleSides, effectiveBp } from "../../../shared/rules"
 import { instanceSymbolCount } from "../../../shared/rules/symbols"
 import type { AiMove } from "./legalMoves"
 import { planPick, restAfterTop, type PlanOptions } from "./attackPlan"
@@ -13,19 +13,20 @@ const other = (pid: PlayerId): PlayerId => (pid === "p1" ? "p2" : "p1")
 export function blockPick(view: GameView, me: PlayerId, moves: AiMove[], opts: PlanOptions = { desperate: true }): AiMove | null {
     const pick = planPick(view, me, moves, opts)
     const battle = view.battle
-    if (!battle || view.turnPlayer === me || (pick?.action.type !== "block" && pick?.action.type !== "takeLife")) return pick
+    const { attackerPid, defenderPid } = battleSides(view)
+    if (!battle || defenderPid !== me || (pick?.action.type !== "block" && pick?.action.type !== "takeLife")) return pick
     const opp = other(me)
-    const attacker = battlers(view.players[opp]).find((s) => s.instanceId === battle.attackerInstanceId)
+    const attacker = findCombatant(view.players[attackerPid], battle.attackerInstanceId)
     const takeLife = moves.find((m) => m.action.type === "takeLife")
     const blocks = moves.filter((m) => m.action.type === "block")
     if (!attacker || !takeLife || blocks.length === 0) return pick
     const life = view.players[me].life
-    const rest = battlers(view.players[opp]).filter((s) => !s.isRested && s.instanceId !== attacker.instanceId).map(instanceSymbolCount)
-    const idle = battlers(view.players[me]).filter((s) => !s.isRested).length
-    const attackerBp = effectiveBp(view, opp, attacker)
+    const rest = combatants(view.players[opp]).filter((s) => !s.isRested && s.instanceId !== attacker.instanceId).map(instanceSymbolCount)
+    const idle = combatants(view.players[me]).filter((s) => !s.isRested).length
+    const attackerBp = effectiveBp(view, attackerPid, attacker)
     const bpOf = (m: AiMove) => {
         const id = (m.action as { instanceId: string }).instanceId
-        return effectiveBp(view, me, battlers(view.players[me]).find((s) => s.instanceId === id)!)
+        return effectiveBp(view, me, findCombatant(view.players[me], id)!)
     }
     const winning = blocks.filter((m) => bpOf(m) > attackerBp).sort((a, b) => bpOf(a) - bpOf(b))
     if (winning.length > 0) return winning[0]!

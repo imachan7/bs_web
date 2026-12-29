@@ -11,6 +11,7 @@ import { recordTargets } from "../record"
 import { fireLifeLostTriggers } from "../lifeReducedTriggers"
 import { fieldCandidates, matchesTarget } from "../../../../shared/rules"
 import { coreRemovalAllowed } from "../../../../shared/rules/coreGate"
+import { soulCoreToTrashBlocked } from "../../../../shared/rules/constraints"
 import { requestChoice, requestUpToChoice } from "../targeting"
 import { checkExhaustOnCoreChange, recordCorePlaced } from "../state/exhaust"
 import { moveSoulCore, moveSoulCoreAllowed, wouldDeplete } from "../soulCore"
@@ -91,6 +92,10 @@ const moveSoulCoreHandler: ActionHandler<"moveSoulCore"> = (ctx, action) => {
     const soul = player.soulCore
     if (!moveSoulCoreAllowed(soul, action.from, action.to, self?.instanceId) || !moveSoulCoreFromFilterOk(state, owner, self, action.fromFilter)) {
         log(state, `${sourceName}：移せる[ソウルコア]がなかった。`)
+        return
+    }
+    if (action.to === "trash" && soulCoreToTrashBlocked(state, owner)) {
+        log(state, `${sourceName}：[ソウルコア]をトラッシュに置けなかった。`)
         return
     }
     if (soul!.zone === "trash" && (action.to === "reserve" || action.to === "instance" || action.to === "life")) {

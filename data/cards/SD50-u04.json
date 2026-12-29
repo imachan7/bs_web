@@ -1,0 +1,208 @@
+[
+  {
+    "cardId": "SD50-CP03",
+    "name": "アイドル活動！",
+    "type": "magic",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow"
+    ],
+    "family": [
+      "星麗"
+    ],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "CP",
+    "limited": false,
+    "effect": "【タイプ：歌】\nメイン：\n自分のデッキを上から5枚オープンする。\nその中の「アイドル活動！」以外の系統：「星麗」を持つカード1枚を手札に加える。\n残った系統：「星麗」を持つカードはデッキの上に戻し、それ以外はゲームから除外する。\nフラッシュ：\nこのターンの間、系統：「星麗」を持つ自分のスピリット1体をBP+2000する。",
+    "typeTags": [
+      "歌"
+    ],
+    "effects": [
+      {
+        "id": "SD50-CP03-e1",
+        "kind": "magic",
+        "timing": "main",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 5
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "hand",
+              "count": 1,
+              "pick": {
+                "family": "星麗",
+                "nameExcludes": "アイドル活動！"
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "excluded",
+              "count": "all",
+              "pick": {
+                "familyExclude": "星麗"
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "deckTop",
+              "count": "all"
+            }
+          ],
+          "keepScope": true
+        }
+      },
+      {
+        "id": "SD50-CP03-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "timedEffect",
+          "content": [
+            {
+              "type": "bp",
+              "amount": 2000
+            }
+          ],
+          "duration": "turn",
+          "side": "own",
+          "count": 1,
+          "filter": {
+            "family": "星麗"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD50-CP04",
+    "name": "Signalize!",
+    "type": "magic",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "CP",
+    "limited": false,
+    "effect": "【タイプ：歌】\nこのカードは系統：「星麗」を持つ。\nトラッシュにあるこのカードは、自分のスタートステップに、2コスト支払うことで、手札に戻る。\nこの効果はターンに1回しか使えない。\nフラッシュ：\nこのターンの間、相手のスピリット1体をBP-7000する。\nこの効果でBP0になったとき手札に戻せる。",
+    "typeTags": [
+      "歌"
+    ],
+    "effects": [
+      {
+        "id": "SD50-CP04-e1",
+        "kind": "familyGrant",
+        "levels": null,
+        "target": "self",
+        "alsoOutsideField": true,
+        "family": "星麗"
+      },
+      {
+        "id": "SD50-CP04-e2",
+        "kind": "trashReturnAtStep",
+        "step": "start",
+        "turn": "own",
+        "oncePerTurnByName": true,
+        "optional": true,
+        "cost": {
+          "type": "removeCores",
+          "side": "own",
+          "from": [
+            "field",
+            "reserve"
+          ],
+          "to": "trash",
+          "target": "spread",
+          "count": 2
+        }
+      },
+      {
+        "id": "SD50-CP04-e3",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "bpMinus",
+              "amount": 7000,
+              "count": 1,
+              "onlyRecordNewlyZero": true
+            },
+            {
+              "type": "return",
+              "to": "hand",
+              "count": 1,
+              "upTo": true,
+              "filter": {
+                "lastTarget": true
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD50-CP05",
+    "name": "カレンダーガール",
+    "type": "magic",
+    "colors": [
+      "white"
+    ],
+    "cost": 5,
+    "reduction": [
+      "white",
+      "white",
+      "yellow",
+      "yellow"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "CP",
+    "limited": false,
+    "effect": "【タイプ：歌】\nこのカードは系統：「星麗」を持つ。\nフラッシュ：\nこのバトルが終了したとき、アタックステップを終了する。",
+    "typeTags": [
+      "歌"
+    ],
+    "effects": [
+      {
+        "id": "SD50-CP05-e1",
+        "kind": "familyGrant",
+        "levels": null,
+        "target": "self",
+        "alsoOutsideField": true,
+        "family": "星麗"
+      },
+      {
+        "id": "SD50-CP05-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "endAttackStepAfterBattle"
+        }
+      }
+    ]
+  }
+]

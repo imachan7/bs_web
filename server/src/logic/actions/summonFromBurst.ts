@@ -75,7 +75,7 @@ export function summonBurstCardFreeHandler(ctx: ActionCtx, action0: Extract<Effe
     }
     // BS16-058サテライド・バード：このターンの間、お互い、バースト効果でスピリットを召喚できない。
     // バーストの発動自体は止めず、召喚だけ不発にしてトラッシュへ送る（ブレイヴは対象外）
-    const denial = summonDenial(state, { pid: owner, cardId, from: "burst", cause: "effect", ...(action.burstSetEffect === true ? {} : { viaBurstAction: true as const }), mayCombine: true, ...(action.payCost || isEffectPayPaid(action.pay) ? { paid: true as const } : {}) })
+    const denial = summonDenial(state, { pid: owner, cardId, from: "burst", cause: "effect", ...(action.burstSetEffect === true ? {} : { viaBurstAction: true as const }), mayCombine: true, ...(action.ignoreSummonCondition ? { ignoreCondition: true as const } : {}), ...(action.payCost || isEffectPayPaid(action.pay) ? { paid: true as const } : {}) })
     if (denial) {
         if (action.burstSetEffect === true) {
             // セット中カード自身の効果による召喚はバースト発動ではないので、不発でもセットしたまま残る
@@ -241,7 +241,7 @@ export function summonBurstCardFreeHandler(ctx: ActionCtx, action0: Extract<Effe
     if (action.placeCores === undefined && askSummonCores(state, owner, card, owed, surchargeOnly ? { ...resumeAction, surchargePrepaid: true } : resumeAction, surchargeOnly, false, action.optional === true || surchargeOnly, false, undefined, surchargeOnly, combineHostId !== undefined)) return
     // pay（EffectPay）はフィールド＋リザーブから払える（「Nコスト支払って」。payCost のリザーブのみとは別）。
     // 対話では askSummonCores の支払い待ちで払い済み（placeCores あり）になる。非対話は summonPayPlan で自動で払う
-    const payPlan = paidByPay && action.placeCores === undefined ? summonPayPlan(state, owner, cost + maintain + summonVoidToll(state, card, owner, undefined)) : undefined
+    const payPlan = paidByPay && action.placeCores === undefined ? summonPayPlan(state, owner, cost + maintain + summonVoidToll(state, card, owner, undefined), false, false, undefined, maintain) : undefined
     if (
         paidByPay
             ? action.placeCores === undefined && payPlan === null

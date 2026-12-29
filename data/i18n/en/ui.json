@@ -281,7 +281,6 @@
   "十二神皇編": "Twelve God-Kings Saga",
   "煌臨編": "Advent Saga",
   "神煌臨編": "Grand Advent Saga",
-  "神煌臨編より後": "Post-Grand Advent",
   "その他": "Other",
   "真・転醒編": "True Tensei Saga",
   "アクセル": "Accel",
@@ -1600,5 +1599,10 @@
   "{0}が {1} を【ゼロカウンター】で使用": "{0} used {1} with [Zero Counter]",
   "ゼロカウンター発動": "Zero Counter activated",
   "ゼロカウンター": "Zero Counter",
-  "無償召喚に割り込む": "Interrupt a free summon"
+  "無償召喚に割り込む": "Interrupt a free summon",
+  "{0}でブロックする相手を選んでください": "Choose which attacker {0} will block",
+  "{0}（BP{1}）と{2}": "{0} (BP {1}) and {2}",
+  "{0}はブロックされていません。": " {0} is unblocked.",
+  "{0}と同時にアタックするスピリットを選んでください": "Choose a Spirit to attack together with {0}",
+  "1枚でアタック": "Attack alone"
 }

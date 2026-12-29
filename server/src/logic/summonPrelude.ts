@@ -52,6 +52,7 @@ export function validateSummonPreludeAndCost(
         paySources: PaySource[] | undefined
         exReductionSymbols: Color[]
         fromTegamoto?: boolean | undefined
+        fromTegamotoFaceDown?: boolean | undefined
         useOptionalCost?: number | undefined
         millDeckCount?: number | undefined
         sokuFree: boolean
@@ -67,7 +68,7 @@ export function validateSummonPreludeAndCost(
     const check = validateSummonPreludeForSummon(state, pid, cardId, opts.preludeTargets, opts.paySources, {
         exReductionSymbols: opts.exReductionSymbols,
         fromHand: true,
-        ...(opts.fromTegamoto === true ? { origin: "tegamoto" as const } : {}),
+        ...(opts.fromTegamotoFaceDown === true ? { origin: "tegamotoFaceDown" as const } : opts.fromTegamoto === true ? { origin: "tegamoto" as const } : {}),
         ...(opts.useOptionalCost !== undefined ? { costOverride: opts.useOptionalCost } : {}),
         ...(opts.millDeckCount !== undefined && opts.millDeckCount > 0 ? { millDeckCount: opts.millDeckCount } : {}),
     }, opts.summoningHandIndex)
@@ -256,7 +257,7 @@ export function prepareSummonPreludeBeforeMove(
     }
     const first = options[0]!
     const toll = summonVoidToll(state, card, pid, undefined)
-    const plan = summonPayPlan(state, pid, newCost + first.cores + toll, reserveOnly, requireSoulForCost)!
+    const plan = summonPayPlan(state, pid, newCost + first.cores + toll, reserveOnly, requireSoulForCost, undefined, first.cores)!
     const { placedFromField, soulMaintain, soulTrashed } = payAutoPlan(state, pid, newCost, first.cores + toll, plan, requireSoulForCost)
     state.players[pid].reserve += placedFromField
     return {

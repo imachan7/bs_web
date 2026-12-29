@@ -1,6 +1,6 @@
 // 召喚の余分（転召の祭壇など）の支払い待ちから、払い済みとして無償召喚を再開する内部専用アクション
 import type { ActionHandler, ActionRegistry } from "./types"
-import { summonFreeFromHandIndex, summonFreeFromTegamotoIndex, summonFreeFromTrashIndex } from "../summon"
+import { summonFreeFromHandIndex, summonFreeFromTegamotoFaceDownIndex, summonFreeFromTegamotoIndex, summonFreeFromTrashIndex } from "../summon"
 import { applyFushiSummon } from "../revive"
 import { applySpiritMillFreeSummon } from "../millFreeSummon"
 import { summonSurcharge } from "../../../../shared/cost"
@@ -17,7 +17,7 @@ const summonFreeIndexInternalHandler: ActionHandler<"summonFreeIndexInternal"> =
     const { state, owner, sourceName } = ctx
     // 同じ召喚の余分は払い済み。batch の「払い済み」の印を立てて、召喚側が二重に請求しないようにする
     // 余分の無い召喚（置くコアの選択だけを挟んだ再開）では印を立てない。同じ効果の次の1体の余分が無料になってしまう
-    const zoneCard = action.zone === "hand" ? state.players[owner].hand[action.index] : action.zone === "tegamoto" ? state.players[owner].tegamoto[action.index] : state.players[owner].trashCards[action.index]
+    const zoneCard = action.zone === "hand" ? state.players[owner].hand[action.index] : action.zone === "tegamoto" ? state.players[owner].tegamoto[action.index] : action.zone === "tegamotoFaceDown" ? state.players[owner].tegamotoFaceDown[action.index] : state.players[owner].trashCards[action.index]
     const effectSourceColors = action.effectSourceColors ?? ctx.srcColors ?? (ctx.self ? getCard(ctx.self.cardId).colors : ctx.sourceCardId !== undefined ? getCard(ctx.sourceCardId).colors : [])
     if (zoneCard !== undefined && summonSurcharge(state, owner, getCard(zoneCard), true, effectSourceColors, suppressionContextFromEffect(owner, false, getCard(zoneCard), undefined, state.currentEffectSource)) > 0) state.summonSurchargePaid = owner
     // 合体先選択の答え（#1476）：選択待ちからの再開なら targetInstanceId を運べる形に直す
@@ -28,7 +28,7 @@ const summonFreeIndexInternalHandler: ActionHandler<"summonFreeIndexInternal"> =
     // 召喚条件を疲労で無視する発生源の選択の答え（SD36-005）も同じく運べる形に直す
     const conditionExhaustChoice =
         action.conditionExhaustChoice === "asked" && zoneCard !== undefined
-            ? resolveAskedSummonConditionExhaustChoice(state, owner, getCard(zoneCard), action.zone, ctx.targetInstanceId)
+            ? resolveAskedSummonConditionExhaustChoice(state, owner, getCard(zoneCard), action.zone === "tegamotoFaceDown" ? "tegamoto" : action.zone, ctx.targetInstanceId)
             : action.conditionExhaustChoice
     const ultimateTollChoice =
         action.ultimateTollChoice?.askingIndex !== undefined && zoneCard !== undefined
@@ -76,11 +76,12 @@ const summonFreeIndexInternalHandler: ActionHandler<"summonFreeIndexInternal"> =
         ...(action.byEffectActorPid !== undefined ? { byEffectActorPid: action.byEffectActorPid } : {}),
         ...(action.ignoreSummonCondition ? { ignoreSummonCondition: true as const } : {}),
     }
-    if (action.zone === "hand" || action.zone === "tegamoto") {
-        const summonFromZone = action.zone === "hand" ? summonFreeFromHandIndex : summonFreeFromTegamotoIndex
+    if (action.zone === "hand" || action.zone === "tegamoto" || action.zone === "tegamotoFaceDown") {
+        const summonFromZone = action.zone === "hand" ? summonFreeFromHandIndex : action.zone === "tegamotoFaceDown" ? summonFreeFromTegamotoFaceDownIndex : summonFreeFromTegamotoIndex
         summonFromZone(state, owner, sourceName, action.index, action.skipTensho, {
             ...opts,
             ...(action.destroyAtBattleEnd ? { destroyAtBattleEnd: true as const } : {}),
+            ...(action.forbidOpponentBurst ? { forbidOpponentBurst: true as const } : {}),
             ...(action.atEndStep !== undefined ? { atEndStep: action.atEndStep, ...(action.sourceCardId !== undefined ? { sourceCardId: action.sourceCardId } : {}) } : {}),
             ...(action.braveTargetInstanceId !== undefined ? { braveTargetInstanceId: action.braveTargetInstanceId } : {}),
         })

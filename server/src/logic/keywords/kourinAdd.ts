@@ -1,17 +1,20 @@
 // 場・手札・トラッシュのカードを煌臨元カードとして足す手順（KOURIN.md §7.1）。
 // 既存の moveKourinOrigin（kourin.ts）の入口から source.from !== "kourinOrigin" のとき呼ぶ。
 import type { ActionCtx, ActionRegistry } from "../actions/types"
-import type { CardInstance, CardType, GameState, MoveKourinOriginAction, MoveKourinOriginAddAction, PlayerId, ResolvedTargetFilter } from "../../type"
+import type { CardInstance, CardType, EffectAction, GameState, Keyword, MoveKourinOriginAction, MoveKourinOriginAddAction, PlayerId, ResolvedTargetFilter } from "../../type"
+import { noteCoverage } from "../../../../shared/coverage"
 import { matchesPick } from "../../../../shared/rules/cardPick"
-import { battlers } from "../../../../shared/rules/level"
+import { entryActive } from "../../../../shared/rules/effectStop"
+import { battlers, currentLevel } from "../../../../shared/rules/level"
 import { boardResistanceAgainst } from "../../../../shared/rules/resistance"
 import { matchesTarget } from "../../../../shared/rules/targetFilter"
 import { isWaiting } from "../../../../shared/rules/waiting"
+import { isAttacking } from "../../../../shared/rules/battleSides"
 import { clearAttacker, clearBlockers } from "../battler"
 import { detachBravesOnLeave } from "../brave"
 import { getCard, log, pushSameEffectContinuation, suspend } from "../GameState"
 import { recordMoved, recordTargets } from "../record"
-import { millEventIndices } from "../actions/moveCards"
+import { millEventIndices } from "../actions/moveCardsCandidates"
 import { soulCoreLeavesField } from "../soulCore"
 import { refreshLevelAsOverrides } from "../state/continuous"
 import { targetableNexuses, targetableSpirits } from "../targeting"
@@ -88,7 +91,7 @@ export function addFieldCardAsKourinOrigin(
     }
     // アタック中・ブロック中なら（残ったブレイヴが引き継いでいなければ）不在にしてバトルを続ける。
     // 足した先はアタックを引き継がない（Q7094）
-    if (state.battle?.attackerInstanceId === card.instanceId) clearAttacker(state.battle)
+    if (state.battle && isAttacking(state, card.instanceId)) clearAttacker(state.battle, card.instanceId)
     if (state.battle?.blockerInstanceId === card.instanceId) clearBlockers(state.battle)
     refreshLevelAsOverrides(state)
     log(state, `${sourceName}：${player.name}の${getCard(faceUpCardId).name}を${getCard(destHost.cardId).name}の下に煌臨元カードとして追加した。`)
@@ -136,11 +139,61 @@ function findSelfOnField(state: GameState, owner: PlayerId, self: CardInstance |
     return null
 }
 
+// F3435-4（BSC34-012）：自分が keyword（【大煌海】）を発揮するとき、ネクサスとしても扱うスピリットか
+function spiritTreatedAsNexusForKeyword(state: GameState, owner: PlayerId, s: CardInstance, keyword: Keyword): boolean {
+    const level = currentLevel(s).level
+    for (const e of getCard(s.cardId).effects) {
+        if (e.kind !== "asNexusDuringKeyword" || e.keyword !== keyword) continue
+        if (e.uncombinedOnly && (s.braveRefs?.length ?? 0) > 0) continue
+        if (!entryActive(state, owner, s, e, level)) continue
+        noteCoverage(e, "asNexusDuringKeyword")
+        return true
+    }
+    return false
+}
+
+// 誘発のキーワード（【大煌海】など）を内側の moveKourinOrigin（追加側）へ載せる
+export function stampMoveKourinOriginKeyword(action: EffectAction, keyword: Keyword | undefined): EffectAction {
+    if (keyword === undefined) return action
+    let hasTarget = false
+    const scan = (node: unknown): void => {
+        if (hasTarget || node === null || typeof node !== "object") return
+        if (Array.isArray(node)) {
+            for (const item of node) scan(item)
+            return
+        }
+        const obj = node as Record<string, unknown>
+        if (obj.type === "moveKourinOrigin" && typeof obj.source === "object" && obj.source !== null && (obj.source as Record<string, unknown>).from !== "kourinOrigin") {
+            hasTarget = true
+            return
+        }
+        for (const value of Object.values(obj)) scan(value)
+    }
+    scan(action)
+    if (!hasTarget) return action
+    const copy = structuredClone(action)
+    const stamp = (node: unknown): void => {
+        if (node === null || typeof node !== "object") return
+        if (Array.isArray(node)) {
+            for (const item of node) stamp(item)
+            return
+        }
+        const obj = node as Record<string, unknown>
+        if (obj.type === "moveKourinOrigin" && typeof obj.source === "object" && obj.source !== null && (obj.source as Record<string, unknown>).from !== "kourinOrigin") {
+            if (obj.keyword === undefined) obj.keyword = keyword
+        }
+        for (const value of Object.values(obj)) stamp(value)
+    }
+    stamp(copy)
+    return copy
+}
+
 function fieldSourceCandidates(
     ctx: ActionCtx,
     source: Extract<MoveKourinOriginAddAction["source"], { from: "field" }>,
     dest: MoveKourinOriginAddAction["dest"],
     fixedHostId: string | undefined,
+    actionKeyword: Keyword | undefined,
 ): FieldCand[] {
     const { state, owner, self, srcType, srcInstanceId } = ctx
     const attempt = resistanceAttempt(owner, self, srcType, srcInstanceId)
@@ -164,6 +217,19 @@ function fieldSourceCandidates(
                 if (kourinAddHostCandidates(state, owner, self, dest.host.spread, undefined, srcType, srcInstanceId).length === 0) continue
             }
             out.push({ inst: n, cardKind: "nexus" })
+        }
+        if (actionKeyword !== undefined) {
+            for (const s of targetableSpirits(state, owner)) {
+                if (s.instanceId === fixedHostId) continue
+                if (out.some((c) => c.inst.instanceId === s.instanceId)) continue
+                if (!spiritTreatedAsNexusForKeyword(state, owner, s, actionKeyword)) continue
+                if (!matchesTarget(state, owner, s, source.filter, self?.instanceId)) continue
+                if (boardResistanceAgainst(state, owner, s, attempt) !== null) continue
+                if (typeof dest.host === "object" && "spread" in dest.host) {
+                    if (kourinAddHostCandidates(state, owner, self, dest.host.spread, s.instanceId, srcType, srcInstanceId).length === 0) continue
+                }
+                out.push({ inst: s, cardKind: "spirit" })
+            }
         }
     }
     return out
@@ -286,7 +352,7 @@ function hasAnySourceBeforeHost(ctx: ActionCtx, action: MoveKourinOriginAddActio
     if (source.from === "self") return findSelfOnField(ctx.state, ctx.owner, ctx.self) !== null
     if (source.from === "eventTarget") return findEventTargetOnField(ctx.state, ctx.owner, eventTargetId) !== null
     if (source.from === "field") {
-        const cands = fieldSourceCandidates(ctx, source, dest, fixedHostId)
+        const cands = fieldSourceCandidates(ctx, source, dest, fixedHostId, action.keyword)
         return source.count.kind === "exact" ? cands.length >= source.count.count : cands.length > 0
     }
     if (source.from === "revealed") {
@@ -408,7 +474,7 @@ function stepAdd(step: AddStepState): void {
             }
             picked = { kind: "field", instanceId: evCand.inst.instanceId, cardKind: evCand.cardKind }
         } else if (action.source.from === "field") {
-            const cands = fieldSourceCandidates(ctx, action.source, action.dest, fixedHost?.instanceId)
+            const cands = fieldSourceCandidates(ctx, action.source, action.dest, fixedHost?.instanceId, action.keyword)
             if (cands.length === 0) {
                 finishAdd(state, movedCardIds, destHostIds, doneCount < req.min || (action.asCost === true && doneCount === 0))
                 return

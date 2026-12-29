@@ -9,7 +9,8 @@ import { noteCoverage, noteKeyword } from "../../../../shared/coverage"
 import { summonSurcharge, trashCardCostAs } from "../../../../shared/cost"
 import { summonVoidToll } from "../../../../shared/rules/summonToll"
 import { askSummonCores, summonCoreOptions, summonPayPlan } from "../summonCores"
-import { askCostPay, askSurchargePay, canPayFreeSummonSurcharge, payVoidToll, surchargeOwed } from "../summonSurcharge"
+import { askCostPay, askSurchargePay, canPayFreeSummonSurcharge, paySummonBurstDiscardToll, payVoidToll, surchargeOwed } from "../summonSurcharge"
+import { summonDenial } from "../summonGate"
 import type { CardData, PendingChoice, GameState, PlayerId } from "../../type"
 import { currentLevel, getCard, log, summonMinCores, pushResumeFrames, suspend } from "../GameState"
 import { placeSoulCoreOnSummoned } from "../soulCore"
@@ -79,8 +80,13 @@ export function fushiCandidates(
         const maintain = summonMinCores(state, ownerPid, card)
         // 通常どおりコスト+維持コアを払えるか。払えなくても、未疲労のLv2魔門があり
         // コストがmaxCost以下なら、維持コアだけで無償召喚の候補になる（BS15-064）
-        const canPayNormally = fushiPayable(state, ownerPid, card)
-        const canPayFree = canPayFreeSummonSurcharge(state, ownerPid, card, maintain, false, false, undefined, card.colors, undefined) && fushiFreeExhaustSource(state, ownerPid, card) !== null
+        const canPayNormally =
+            summonDenial(state, { pid: ownerPid, cardId, from: "trash", cause: "effect", paid: true }) === null &&
+            fushiPayable(state, ownerPid, card)
+        const canPayFree =
+            summonDenial(state, { pid: ownerPid, cardId, from: "trash", cause: "effect" }) === null &&
+            canPayFreeSummonSurcharge(state, ownerPid, card, maintain, false, false, undefined, card.colors, undefined) &&
+            fushiFreeExhaustSource(state, ownerPid, card) !== null
         if (!canPayNormally && !canPayFree) continue
         noteKeyword(getCard(cardId).effects, "fushi")
         found.push(i)
@@ -143,7 +149,7 @@ export function fushiSummonOrConfirm(state: GameState, ownerPid: PlayerId, trash
     const maintain = summonMinCores(state, ownerPid, card)
     // 非対話（テスト）の既定：味方のコアを削らずに通常どおり払えるならそちらを優先する（召喚時効果も発揮できて得なため）。
     // そうでなければ、未疲労のLv2魔門があれば無償召喚を使う（BS15-064冥府へ続く魔門）。どちらの道を選ぶかの好みで、払えるかの判定ではない
-    if (autoPayPlan(state, ownerPid, fushiCostOf(state, ownerPid, card) + maintain + summonVoidToll(state, card, ownerPid, undefined), true) === null) {
+    if (autoPayPlan(state, ownerPid, fushiCostOf(state, ownerPid, card) + maintain + summonVoidToll(state, card, ownerPid, undefined), true, undefined, undefined, maintain >= 1) === null) {
         const freeSource = fushiFreeExhaustSource(state, ownerPid, card)
         if (freeSource !== null && canPayFreeSummonSurcharge(state, ownerPid, card, maintain, false, false, undefined, card.colors, undefined)) {
             applyFushiSummon(state, { pid: ownerPid, cardId, trashIndex, freeNexusInstanceId: freeSource }, true)
@@ -191,7 +197,7 @@ export function applyFushiSummon(
         return
     }
     if (!prepaid) {
-        const payable = summonPayPlan(state, info.pid, cost + maintain + voidToll) !== null
+        const payable = summonPayPlan(state, info.pid, cost + maintain + voidToll, false, false, undefined, maintain) !== null
         if (!payable) {
             log(state, `${player.name}は【不死】のコストを支払えず、${card.name}を召喚できなかった。`)
             return
@@ -204,12 +210,13 @@ export function applyFushiSummon(
             : askCostPay(state, info.pid, cost, maintain, `【不死】${card.name}：${cost}コストを支払ってください`, info.cardId, resume, { declineLabel: "発動しない" })
         if (asked) return
     }
+    if (!paySummonBurstDiscardToll(state, info.pid, card, "trash", undefined)) return
     if (takeFromTrash(state, info.pid, index, { effectOf: info.pid }) === null) return
     payVoidToll(state, info.pid, card, undefined)
     let placedFromField = 0
     let soulMaintain = placeSoulCore === true && maintain >= 1 && player.soulCore?.zone === "reserve"
     if (!prepaid) {
-        const plan = summonPayPlan(state, info.pid, cost + maintain)!
+        const plan = summonPayPlan(state, info.pid, cost + maintain, false, false, undefined, maintain)!
         ;({ placedFromField, soulMaintain } = payAutoPlan(state, info.pid, cost, maintain, plan))
     }
     if (freeNexus) {

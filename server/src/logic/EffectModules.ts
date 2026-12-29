@@ -24,12 +24,13 @@ import { consumeVoidCoreWrapSnapshotCapture, hasVoidCoreEffectRepeatCard, maybeW
 import { requestCardChoice } from "./targeting"
 import { finishReplacedLifeLoss, hasVoidCoreFromLife, takeReplacedVoidCores } from "./voidCoreReplace"
 import type { CardInstance, CardType, Color, DestroyContext, EffectAction, EffectDef, GameEvent, GameState, Keyword, PaySource, PlayerId } from "../type"
-import { cardIsType, effectSourceTypeMatches, battlers, ownFieldOnlySymbolColor } from "../../../shared/rules"
+import { cardIsType, combinePierce, effectSourceTypeMatches, battlers, isOnFieldAnyZone, ownFieldOnlySymbolColor, pierces, type Pierce } from "../../../shared/rules"
 import { CARD_DB, currentLevel, drawActionDenied, getCard, log, instMinLevelCores, opponentOf, pushResumeFrames, suspend } from "./GameState"
 // shared/ の純粋述語。外部が EffectModules 経由で import しているため、再エクスポートで名前を残す
 // triggers.ts とは相互 import になる（CommonJS の循環 require で安全）
 import { destroySpirit, grantedFamilies, vanishNexus } from "./removal"
-import { coresGainedFromVoidHandItems, presentSoulCoreTrashedHandCardsForPids, queueSoulCoreTrashedAfterEffect, resolveSoulCoreTrashedHandItems, takeQueuedSoulCoreTrashedPids } from "./handFreeSummon"
+import { coresGainedFromVoidHandItems } from "./handFreeSummon"
+import { presentSoulCoreTrashedHandCardsForPids, queueSoulCoreTrashedAfterEffect, resolveSoulCoreTrashedHandItems, takeQueuedSoulCoreTrashedPids } from "./summonOnOpponentAction"
 import { interruptOtherEffectDrawStreaks } from "./effectDrawStreak"
 import { hasDerivedForEffect, settleDerived, hasPendingFramesOfEffect, pushSettleDerivedAfterSeparation } from "./derivedSettle"
 import { wouldDeplete } from "./soulCore"
@@ -44,7 +45,7 @@ import { trashSpiritStateBravesWhenForbidden } from "./braveConditionGate"
 import { settleRuleProcessing } from "./ruleProcessing"
 import { separateBravesCantCombine } from "./brave"
 import type { EffectAttempt, KeywordInfo, Resistance } from "../../../shared/rules"
-import { activeConstraints, auraAmount, boardResistanceAgainst, auraAppliesTo, checkAuraCondition, costCantAct, countAuraCounter, countSpiritsWeighted, countSymbols, effectActiveAtLevel, effectActiveOn, effectiveBp, effectSources, hasArmorAgainst, hasContinuousKeywordGrant, continuousKeywordGrantCount, handSizeOf, hasFullEffectImmunity, hasGlobalConstraint, hasMagicImmunity, hasBounceImmunity, hasKeyword, instanceSymbolCount, instColors, instHasColor, instHasCost, isUntargetableByOpponent, isVirtualSource, cardNameContains, matchesTarget, KEYWORDS, matchesFamilyFilter, spiritHasFamily, spiritHasKeyword } from "../../../shared/rules"
+import { activeConstraints, auraAmount, boardResistanceAgainst, auraAppliesTo, checkAuraCondition, costCantAct, countAuraCounter, countSpiritsWeighted, countedSpirits, countSymbols, effectActiveAtLevel, effectActiveOn, effectiveBp, effectSources, hasArmorAgainst, hasContinuousKeywordGrant, continuousKeywordGrantCount, handSizeOf, hasFullEffectImmunity, hasGlobalConstraint, hasMagicImmunity, hasBounceImmunity, hasKeyword, instanceSymbolCount, instColors, instHasColor, instHasCost, isUntargetableByOpponent, isVirtualSource, cardNameContains, matchesTarget, KEYWORDS, matchesFamilyFilter, spiritHasFamily, spiritHasKeyword, tenshinExtraSourceTypes } from "../../../shared/rules"
 import { randomId } from "../../../shared/randomId"
 import { currentRecordScope } from "./record"
 import { checkExhaustOnCoreChange, recordCorePlaced } from "./state/exhaust"
@@ -151,7 +152,7 @@ export function resistanceAgainst(
     // ② 発生源がスピリットで、いま召喚時効果を解決中、かつその持ち主が対象の持ち主と異なるときだけ効く
     const summonPid = state.resolvingSummonTriggerPid
     if (
-        attempt.pierce === undefined &&
+        !pierces(attempt.pierce, null) &&
         summonPid !== undefined &&
         attempt.sourceType === "spirit" &&
         summonPid !== targetOwnerPid &&
@@ -166,15 +167,17 @@ export function resistanceAgainst(
     const srcCardId = state.currentEffectSource?.cardId
     const withCardId = withInstance.sourceCardId === undefined && srcCardId !== undefined ? { ...withInstance, sourceCardId: srcCardId } : withInstance
     const srcExtraTypes = state.currentEffectSource?.extraSourceTypes
-    const burstAware = withCardId.extraSourceTypes === undefined && srcExtraTypes !== undefined ? { ...withCardId, extraSourceTypes: srcExtraTypes } : withCardId
+    const withExtra = withCardId.extraSourceTypes === undefined && srcExtraTypes !== undefined ? { ...withCardId, extraSourceTypes: srcExtraTypes } : withCardId
+    const tenshinExtras = tenshinExtraSourceTypes(state, withExtra.actorPid, withExtra.sourceInstanceId, withExtra.sourceType, withExtra.extraSourceTypes)
+    const burstAware = tenshinExtras !== withExtra.extraSourceTypes ? { ...withExtra, ...(tenshinExtras !== undefined ? { extraSourceTypes: tenshinExtras } : {}) } : withExtra
     const boardResisted = boardResistanceAgainst(state, targetOwnerPid, target, burstAware)
     if (boardResisted) return boardResisted
     // ③ 【迷彩：N】（26系）。**盤面だけで決まる耐性を全部見たあと**に判定する（装甲などで元々対象に取れない個体にコストを請求しない）
     const meisaiToll = tryMeisaiToll(state, targetOwnerPid, target, burstAware)
     if (meisaiToll) return meisaiToll
     // ④ コストを払って受けない耐性（円卓）。③同様、盤面の耐性を全部見たあとに判定する（先に払うと、元々防げていた対象化にまで手札を使ってしまう）。
-    // 「一切の効果で防げない」なら防げない（Q7603：対話で手元戻しコストを払った場合も decision を消費しつつ貫通させる）。【迷彩】は防ぐ効果ではなくコスト要求なので上で残す
-    if (attempt.pierce !== undefined) {
+    // 名前の無い耐性を貫通するなら防げない（Q7603：対話で手元戻しコストを払った場合も decision を消費しつつ貫通させる）。【迷彩】は防ぐ効果ではなくコスト要求なので上で残す
+    if (pierces(attempt.pierce, null)) {
         if (state.payNegateDecision?.targetInstanceId === target.instanceId) delete state.payNegateDecision
         return null
     }
@@ -206,7 +209,7 @@ function tryMeisaiToll(
         delete state.meisaiPaidFor
         return null
     }
-    const plan = autoPayPlan(state, attempt.actorPid, toll.cost)
+    const plan = autoPayPlan(state, attempt.actorPid, toll.cost, false, undefined, undefined, false)
     if (plan === null) return { category: "meisai", label: "【迷彩】のコストが払えない" }
     if (attempt.probing) return null
     // 非対話（テスト・AI）は通常コアのリザーブ→フィールドの順に自動で払い、足りなければ[ソウルコア]も使う
@@ -239,7 +242,7 @@ function askMeisaiPayIfNeeded(
     const need = meisaiTollOf(target)
     if (need === undefined) return false
     if (boardResistanceAgainst(state, targetOwnerPid, target, attempt)) return false
-    if (autoPayPlan(state, attempt.actorPid, need) === null) return false
+    if (autoPayPlan(state, attempt.actorPid, need, false, undefined, undefined, false) === null) return false
     suspend(state, {
         pid: attempt.actorPid,
         kind: "option",
@@ -394,6 +397,14 @@ function destroyBpBonusEntryMatches(
         const cid = sourceCardId ?? state.currentEffectSource?.cardId
         if (cid === undefined || getCard(cid).name !== effect.cardName) return false
     }
+    if (effect.nameContains !== undefined) {
+        if (sourceInst) {
+            if (!cardNameContains(sourceInst, effect.nameContains)) return false
+        } else {
+            const cid = sourceCardId ?? state.currentEffectSource?.cardId
+            if (cid === undefined || !getCard(cid).name.includes(effect.nameContains)) return false
+        }
+    }
     if (effect.sourceFamily !== undefined) {
         const famFilter = effect.sourceFamily
         if (sourceInst) {
@@ -412,9 +423,10 @@ function destroyBpBonusEntryMatches(
     const resolvedCid = sourceInst?.cardId ?? sourceCardId ?? state.currentEffectSource?.cardId
     const isGwSource = srcType === "nexus" && resolvedCid !== undefined && getCard(resolvedCid).nexusKind === "grandwalker"
     const extraTypes = srcType !== undefined && state.currentEffectSource?.type === srcType ? state.currentEffectSource.extraSourceTypes : undefined
+    // 上限を足さず貫通だけを持つエントリ（amount 0）は、上限が数値でない効果にも働く（BS45-003・Q7310〜Q7312）
     const typeOk = effect.sourceTypes !== undefined
-        ? (isGwSource ? effect.sourceTypes.includes("grandwalker") : effectSourceTypeMatches(effect.sourceTypes.filter((t): t is CardType => t !== "grandwalker"), srcType, extraTypes)) && (numeric || effect.ignoreAllArmor === true)
-        : effect.forUltimate ? srcType === "ultimate" && (numeric || effect.ignoreAllArmor === true) : srcType === "spirit" || srcType === "magic"
+        ? (isGwSource ? effect.sourceTypes.includes("grandwalker") : effectSourceTypeMatches(effect.sourceTypes.filter((t): t is CardType => t !== "grandwalker"), srcType, extraTypes)) && (numeric || (effect.pierce !== undefined && effect.amount === 0))
+        : effect.forUltimate ? srcType === "ultimate" && (numeric || (effect.pierce !== undefined && effect.amount === 0)) : srcType === "spirit" || srcType === "magic"
     if (!typeOk) return false
     return entryActive(state, ownerPid, source, effect, level)
 }
@@ -469,7 +481,7 @@ export function destroyCostThresholdBonusFor(
     return total
 }
 
-// 発生源の持ち主の「BP破壊効果」が装甲系で防げないか（kind:"destroyBpThresholdBonus" の ignoreSuperArmor / ignoreAllArmor。BS34-002-2・BS45-003・Q7310〜Q7312）
+// 発生源の持ち主の「BP破壊効果」が防げない耐性（kind:"destroyBpThresholdBonus" の pierce。BS34-002-2・BS45-003・Q7310〜Q7312）
 export function destroyBpIgnoresSuperArmor(
     state: GameState,
     ownerPid: PlayerId,
@@ -477,19 +489,18 @@ export function destroyBpIgnoresSuperArmor(
     numeric: boolean,
     sourceCardId?: string,
     sourceInst?: CardInstance | null,
-): boolean | "allArmor" {
-    let superOnly = false
+): Pierce | undefined {
+    let result: Pierce | undefined
     for (const source of effectSources(state, ownerPid)) {
         const level = currentLevel(source).level
         for (const effect of getCard(source.cardId).effects) {
-            if (effect.kind !== "destroyBpThresholdBonus" || (effect.ignoreSuperArmor !== true && effect.ignoreAllArmor !== true)) continue
+            if (effect.kind !== "destroyBpThresholdBonus" || effect.pierce === undefined) continue
             if (!destroyBpBonusEntryMatches(state, ownerPid, source, effect, level, "bp", srcType, numeric, sourceCardId, sourceInst)) continue
             noteCoverage(effect, "destroyBpThresholdBonus")
-            if (effect.ignoreAllArmor === true) return "allArmor"
-            superOnly = true
+            result = combinePierce(result, effect.pierce)
         }
     }
-    return superOnly
+    return result
 }
 
 // kind:"lifeDamageMillGuard"：defenderPid のライフが減る直前に呼ぶ。発生源が有効なら持ち主のデッキを上から1枚破棄し、そのカードが match に一致していれば true（ライフを守る）。
@@ -741,10 +752,10 @@ function coreStepBonusConditionMet(
     const player = state.players[pid]
     if ("ownFieldHasNames" in cond) {
         return cond.ownFieldHasNames.every((name) =>
-            player.field.spirits.some((s) => getCard(s.cardId).name === name),
+            countedSpirits(player).some((s) => getCard(s.cardId).name === name),
         )
     } else if ("ownFieldHasFamily" in cond) {
-        return player.field.spirits.some((s) => spiritHasFamily(state, pid, s, cond.ownFieldHasFamily))
+        return countedSpirits(player).some((s) => spiritHasFamily(state, pid, s, cond.ownFieldHasFamily))
     } else if ("ownFamilyCountAtLeast" in cond) {
         return (
             countSpiritsWeighted(
@@ -1213,9 +1224,73 @@ export function pruneEffectHandBans(state: GameState): void {
     else state.effectHandBans = next
 }
 
+// 一番外側の効果の出口：規則の処理（ブレイヴ分離）→ 派生前の手札提示 → 派生 → [ソウルコア]の手札召喚 → 手札制限の片付け。
+// resolveAction の出口とバースト本体終了時（keywords/burst.ts）の両方がこの1か所を通る
+export function settleEffectExit<T = undefined>(
+    state: GameState,
+    owner: PlayerId,
+    effectId: string,
+    opts?: {
+        trashedPids?: ReadonlySet<PlayerId>
+        skipSoulCoreTrashed?: boolean
+        presentHand?: () => T | undefined
+    },
+): T | undefined {
+    // 出口の分離が確認を立てたかどうかを見るため、直前の選択待ちを控える（その前に走る
+    // separateBravesCantCombine の確認とは区別する）
+    const choiceBeforeSeparation = state.pendingChoice
+    if (!state.pendingChoice && !state.winner) {
+        settleRuleProcessing(state)
+    }
+    const separationSuspended = state.pendingChoice !== null && state.pendingChoice !== choiceBeforeSeparation && !state.winner
+    if (separationSuspended) {
+        pushSettleDerivedAfterSeparation(state, effectId, owner)
+    }
+    const skipSoulCore = opts?.skipSoulCoreTrashed === true
+    let presentedHand: T | undefined
+    if (!state.pendingChoice) {
+        const queuedPids = !skipSoulCore ? takeQueuedSoulCoreTrashedPids(state, effectId) : []
+        const pids = !skipSoulCore ? [...new Set([...queuedPids, ...(opts?.trashedPids ?? [])])] : []
+        const hasDerived = !state.winner && hasDerivedForEffect(state, effectId)
+        if (hasDerived && opts?.presentHand) presentedHand = opts.presentHand()
+        if (!skipSoulCore && pids.length > 0 && !state.winner) {
+            const presentedByPid = hasDerived ? presentSoulCoreTrashedHandCardsForPids(state, pids) : undefined
+            settleDerived(state, effectId, undefined, true)
+            if (state.pendingChoice && !state.winner) {
+                pushResumeFrames(state, [
+                    {
+                        kind: "action",
+                        selfInstanceId: null,
+                        action: {
+                            type: "resolveSoulCoreTrashedAfterEffect",
+                            trashedPids: pids,
+                            effectId,
+                            settled: true,
+                            ...(presentedByPid !== undefined ? { presentedByPid } : {}),
+                        },
+                    },
+                ])
+            } else {
+                resolveSoulCoreTrashedHandItems(state, pids, presentedByPid)
+            }
+        } else {
+            settleDerived(state, effectId, undefined, true)
+        }
+    } else {
+        if (separationSuspended && opts?.presentHand && hasDerivedForEffect(state, effectId)) {
+            presentedHand = opts.presentHand()
+        }
+        if (!skipSoulCore && opts?.trashedPids && opts.trashedPids.size > 0 && !state.winner) {
+            queueSoulCoreTrashedAfterEffect(state, effectId, [...opts.trashedPids])
+        }
+    }
+    pruneEffectHandBans(state)
+    return presentedHand
+}
+
 // アタックでライフが減る手順の、選択（ライフの[ソウルコア]を含めるか等）からの再開。効果の発揮ではないので、
 // 効果の通知を出さず、「効果でコアが置かれた」等の判定にも効果として見せない（2026-12-27 ユーザー報告）
-const BATTLE_PROCEDURE: ReadonlySet<EffectAction["type"]> = new Set(["applyAttackLifeDamageInternal", "applyAttackLifeDamageGuardInternal"])
+const BATTLE_PROCEDURE: ReadonlySet<EffectAction["type"]> = new Set(["applyAttackLifeDamageInternal", "applyAttackLifeDamageGuardInternal", "chooseCoAttackLifeOrderInternal"])
 
 export function resolveAction(
     state: GameState,
@@ -1254,6 +1329,10 @@ export function resolveAction(
     skipVoidCoreRepeat?: true,
     // 創界神ネクサスの【神技】の解決中（G47-4・G47-6。revealOpen へ運ぶ）
     fromGrandwalkerSkill?: string,
+    // F51-11（BS51-024）：アクション解決後に条件を判定して相手のバーストを抑止する条件
+    suppressOpponentBurstAfterCond?: import("../type").IfCond,
+    // W49-14（BS49-091・094）：相手バーストの判定を afterPay の確認まで derivedItems に保留する
+    deferOpponentBursts?: boolean,
 ): void {
     // 『召喚時』効果の発揮が決まった所（確認に答えた後・解決の前）。相手が手札のカードで引き取るかを聞く（P17-17）
     const offered = offerSummonEffectTakeover(state, owner, self, action, { targetInstanceId, sourceColors, sourceType, sourceCardId, sourceInstanceId, paidWithSoulCore })
@@ -1410,12 +1489,16 @@ export function resolveAction(
         soulCoreAtLeave,
         ...(fromGrandwalkerSkill !== undefined ? { fromGrandwalkerSkill } : {}),
         suppressOpponentBurst,
+        ...(suppressOpponentBurstAfterCond !== undefined ? { suppressOpponentBurstAfterCond } : {}),
+        ...(deferOpponentBursts === true ? { deferOpponentBursts: true } : {}),
         treatOwnLifeAs,
         burstTrackId: activeBurstTrackId,
         fromGrandwalkerSkill,
         ...(notifySoulCoreTrashed !== undefined ? { notifySoulCoreTrashed } : {}),
         // 発生源（色・種別・カード）は、self を差し替えない限り引き継ぐ。効果の途中で発生源は変わらないため
         // （以前は毎回手で渡す形で、渡し忘れた再入だけ【装甲】・色指定の耐性を素通りした。#437 R4-2 色F2）
+        // 色だけは、発生源が場にいる間は今の色を取り直す（自分を無色にしてから破壊する BS48-029 は、無色の効果で破壊する）。
+        // 場を離れた後は、離れる前に得ていた色を保つため最初の色のまま
         resolve: (next, opts) => {
             const sameSource = opts?.self === undefined
             resolveAction(
@@ -1424,7 +1507,7 @@ export function resolveAction(
                 opts?.self === undefined ? self : opts.self,
                 next,
                 opts?.targetInstanceId,
-                opts?.sourceColors ?? (sameSource ? srcColors : undefined),
+                opts?.sourceColors ?? (sameSource ? (sourceColors ?? (self !== null && isOnFieldAnyZone(state.players[owner], self.instanceId) ? undefined : srcColors)) : undefined),
                 opts?.sourceType ?? (sameSource ? srcType : undefined),
                 opts?.chosenOption,
                 opts?.chosenCardIndex,
@@ -1444,6 +1527,8 @@ export function resolveAction(
                 undefined,
                 undefined,
                 opts?.fromGrandwalkerSkill ?? (sameSource ? fromGrandwalkerSkill : undefined),
+                opts?.suppressOpponentBurstAfterCond ?? (sameSource ? suppressOpponentBurstAfterCond : undefined),
+                opts?.deferOpponentBursts ?? (sameSource ? deferOpponentBursts : undefined),
             )
         },
     }
@@ -1480,6 +1565,7 @@ export function resolveAction(
         ...(activeBurstTrackId !== undefined ? { burstTrackId: activeBurstTrackId } : {}),
         ...(magicSlot !== undefined ? { magicSlot } : {}),
         ...(fromGrandwalkerSkill !== undefined ? { fromGrandwalkerSkill } : {}),
+        ...(deferOpponentBursts === true ? { deferOpponentBursts: true as const } : {}),
     }
     // 「効果でコアが置かれた」の検出用スナップショット。**一番外側の効果でだけ**取る
     // （ネストで取ると同じ配置を二重に数える）。監視するカードが場に無ければ何もしない。
@@ -1512,63 +1598,32 @@ export function resolveAction(
         if (!inBurst) {
             delete state.effectDrawnByUse?.drawnByEffect?.[effectId]
             if (state.effectDrawnByUse !== undefined && Object.keys(state.effectDrawnByUse.drawnByEffect).length === 0) delete state.effectDrawnByUse
+            delete state.effectHandGainedByUse?.gainedByEffect?.[effectId]
+            if (state.effectHandGainedByUse !== undefined && Object.keys(state.effectHandGainedByUse.gainedByEffect).length === 0) delete state.effectHandGainedByUse
         }
         if (state.timedEffects.some((r) => r.until === "effect")) {
             state.timedEffects = state.timedEffects.filter((r) => r.until !== "effect")
             refreshLevelAsOverrides(state)
         }
     }
-    // 合体条件・合体数上限を満たさなくなったブレイヴの分離は、一番外側の効果を解決し終えた後、
-    // そこから誘発する効果を解決する前に行う（公式回答 2026-12-08・#885。2026-11-25 の手ごと分離（#707）を改める）。
-    // 選択待ちで止まっている間や、同じ効果の続きのフレームが残っている間は、まだ効果の途中なので分離しない。
-    // マジックの効果は runMagicActions の終わり（magic/resolve.ts）が同じ時点を受け持つ（holdDerivedFor が付いている間はここでは見送る）
-    // 出口の分離が確認を立てたかどうかを見るため、直前の選択待ちを控える（その前に走る
-    // separateBravesCantCombine の確認とは区別する）
-    const choiceBeforeSeparation = state.pendingChoice
-    if (isOutermostEffect && !state.pendingChoice && !hasPendingFramesOfEffect(state, effectId) && state.holdDerivedFor !== effectId && !state.winner) {
-        settleRuleProcessing(state)
-    }
-    // 出口の分離の確認が立ってここで settleDerived が見送られる場合、答えの後に派生を他の
-    // 続きより先に解決するため、フレームとして積む（PR #886 レビュー指摘）。分離が確認を
-    // 立てなかった場合はここでは何もせず、下の settleDerived がそのまま走る
-    if (isOutermostEffect && state.pendingChoice !== null && state.pendingChoice !== choiceBeforeSeparation && !hasPendingFramesOfEffect(state, effectId) && state.holdDerivedFor !== effectId && !state.winner) {
-        pushSettleDerivedAfterSeparation(state, effectId, owner)
-    }
-    // 効果の中で待機に入った破壊・消滅と、戻す待機のカードの誘発・確定は、この効果が終わってから解決する
-    // （Wiki「バウンスについて」・Q26091。docs/design/DERIVED_AFTER_EFFECT.md）。
-    // 選択待ちで止まっている間、同じ効果の続きのフレームが残っている間は、まだ終わっていない
-    if (isOutermostEffect && !state.pendingChoice && !hasPendingFramesOfEffect(state, effectId) && state.holdDerivedFor !== effectId) {
-        const queuedPids = onSoulCoreTrashed === undefined ? takeQueuedSoulCoreTrashedPids(state, effectId) : []
-        const pids = [...new Set([...queuedPids, ...trashedPids])]
-        if (onSoulCoreTrashed === undefined && pids.length > 0 && !state.winner) {
-            const hasDerived = hasDerivedForEffect(state, effectId)
-            const presentedByPid = hasDerived ? presentSoulCoreTrashedHandCardsForPids(state, pids) : undefined
-            settleDerived(state, effectId, undefined, true)
-            if (state.pendingChoice && !state.winner) {
-                pushResumeFrames(state, [
-                    {
-                        kind: "action",
-                        selfInstanceId: null,
-                        action: {
-                            type: "resolveSoulCoreTrashedAfterEffect",
-                            trashedPids: pids,
-                            effectId,
-                            settled: true,
-                            ...(presentedByPid !== undefined ? { presentedByPid } : {}),
-                        },
-                    },
-                ])
-            } else {
-                resolveSoulCoreTrashedHandItems(state, pids, presentedByPid)
-            }
+    // 合体条件・合体数上限を満たさなくなったブレイヴの分離・派生解決・[ソウルコア]手札召喚・手札制限の片付けは
+    // 一番外側の効果を解決し終えた後に行う（公式回答 2026-12-08・#885・Q26091・DERIVED_AFTER_EFFECT.md）。
+    // 選択待ちで止まっている間、同じ効果の続きのフレームが残っている間、holdDerivedFor（マジック・バースト本体）で
+    // 保留している間はここでは出口を走らせず、起きた [ソウルコア]トラッシュだけを捨てずに積んでおく
+    if (isOutermostEffect) {
+        if (!state.pendingChoice && !hasPendingFramesOfEffect(state, effectId) && state.holdDerivedFor !== effectId) {
+            settleEffectExit(state, owner, effectId, {
+                trashedPids,
+                skipSoulCoreTrashed: onSoulCoreTrashed !== undefined,
+            })
         } else {
-            settleDerived(state, effectId, undefined, true)
+            if (onSoulCoreTrashed === undefined && trashedPids.size > 0 && !state.winner) {
+                queueSoulCoreTrashedAfterEffect(state, effectId, [...trashedPids])
+            }
+            if (state.holdDerivedFor !== effectId) {
+                pruneEffectHandBans(state)
+            }
         }
-    } else if (isOutermostEffect && onSoulCoreTrashed === undefined && trashedPids.size > 0 && state.holdDerivedFor !== effectId && !state.winner) {
-        queueSoulCoreTrashedAfterEffect(state, effectId, [...trashedPids])
-    }
-    if (isOutermostEffect && state.holdDerivedFor !== effectId) {
-        pruneEffectHandBans(state)
     }
 
 }
@@ -1603,7 +1658,8 @@ export {
 } from "./removal"
 export { returnSpiritToHand, returnSpiritToDeckTop, returnSpiritToDeckBottom, flushBounces, fireBounceTriggers, moveReturned, markBounce } from "./bounce"
 export { attachBrave, detachBraveByEffect, detachBraveByOwnerChoice, returnCombinedBraveToHand, returnCombinedBraveToDeckBottom, destroyCombinedBrave, destroyCombinedBraves, detachBraveVoluntary, detachBravesOnLeave, flushBraveKeeps, applyBraveKeep, declineBraveKeep, pickBraveKeepOrder } from "./brave"
-export { applyReviveEntry, collectReviveEntries, fushiSummonOrConfirm, applyReviveConfirm, declineReviveConfirm } from "./revive"
+export { applyReviveEntry, collectReviveEntries, fushiSummonOrConfirm } from "./revive"
+export { applyReviveConfirm, declineReviveConfirm } from "./reviveConfirm"
 
 // ---- 継続効果の再計算・対象の選び方・【バースト】・召喚（state/continuous.ts・targeting.ts・keywords/burst.ts・summon.ts へ分割。2026-09-26）----
 // 呼び出し側を変えずに済むよう、ここから再エクスポートする

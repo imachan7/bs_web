@@ -6,7 +6,7 @@
 import type { CardPick } from "./cardPick"
 import type { Runtime } from "./effectAction"
 import type { EffectPay } from "./effectPay"
-import type { ResolvedTargetFilter } from "../type"
+import type { Keyword, ResolvedTargetFilter } from "../type"
 
 // 何枚動かすか。exact＝ちょうど／upTo＝N枚まで／all＝すべて／any＝好きなだけ
 export type KourinOriginCount =
@@ -69,6 +69,7 @@ export type MoveKourinOriginAddAction = {
     dest: { to: "kourinOrigin"; host: KourinAddHost }
     optional?: true // 「〜追加できる」（from:"self" 等で候補が1体でも追加しない選択を出せる）
     asCost?: Runtime<true>
+    keyword?: Runtime<Keyword> // 発揮中のキーワード（【大煌海】など。triggers.ts の wrapKeywordResolution が載せ、asNexusDuringKeyword の判定で読む）
 }
 
 export type MoveKourinOriginAction = MoveKourinOriginFromOriginAction | MoveKourinOriginAddAction

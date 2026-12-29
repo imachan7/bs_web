@@ -28,7 +28,7 @@ export type MoveCardsCommon = {
     lastMovedOnly?: true
     fromEvent?: true
     done?: Runtime<string[]>
-    doneFrom?: Runtime<("hand" | "trash" | "revealed" | "deck" | "fieldMagic" | "tegamoto" | "burst")[]> // 内部用。done と同じ並びの出所（alsoFrom で手札/手元が混ざる破棄の通知分け。#2196）
+    doneFrom?: Runtime<("hand" | "trash" | "revealed" | "deck" | "fieldMagic" | "tegamoto" | "tegamotoFaceDown" | "burst")[]> // 内部用。done と同じ並びの出所（alsoFrom で手札/手元が混ざる破棄の通知分け。#2196）
     asked?: Runtime<true>
     alsoFromCandidateKeys?: Runtime<string[]> // 内部用。alsoFrom に手元を含む召喚の統一候補一覧（置き場名つき）の選択再開用（zone:index:cardId）
     keywordResolvedRecord?: Runtime<KeywordResolvedRecord> // 内部用。【フレンド】【増食】の包みが付け、残りをトラッシュに置いた札と召喚した個体を revealRest／revealApplyOne が書く（§4.2 F）
@@ -39,11 +39,19 @@ export type MoveCardsCount =
     | { costBudget: number; count?: number | "all"; countCounter?: EffectCounter }
     | { countCounter: EffectCounter; count?: number | "all"; costBudget?: number }
 
+// 召喚時に置く維持コアの個数と出どころを限定する指定（FW1-15・BS48-X01【創聖】Q7743：自分のフィールド/赤の創界神ネクサスから1個ずつ）
+export type MaintainCoreFrom = {
+    count: number
+    from: "fieldOrGrandwalker"
+    grandwalkerColor?: Color
+}
+
 export type MoveCardsSummonAction = MoveCardsCommon & MoveCardsCount & {
     // from:"tegamoto" は pay:{ fixed: N } や skipOracle 等を併用する手元召喚用（G47-10・BS47-048）。
     // alsoFrom:"tegamoto" は「手元/トラッシュにある〜を召喚できる」（BS42-021-2）で、
     // 候補は置き場名つきの同じ一覧で出す
     from: "trash" | "hand" | "revealed" | "deck" | "fieldMagic" | "tegamoto"
+    maintainCoreFrom?: MaintainCoreFrom
     orderBy?: never // 戻す順番を決める人は、オープンしたカードをデッキへ戻す枝だけ（下の MoveCardsOtherAction）
     alsoFrom?: "trash" | "tegamoto" | "burst" // burst＝発動中のバーストのカード自身も候補に含める（C-16。手札の候補と1回の同時召喚。pendingZone:"burst" の候補は発生源カード1枚だけ）
     pendingZone?: Runtime<"hand" | "trash" | "fieldMagic" | "tegamoto" | "burst"> // 内部用。alsoFrom のゾーン決定後に付ける
@@ -99,9 +107,14 @@ export type MoveCardsSummonAction = MoveCardsCommon & MoveCardsCount & {
     | { picks: CardPick[]; picksOptional?: never; requireAllPicks: true }
 )
 
+export type MoveCardsAlsoFromZone = "trash" | "tegamoto" | "fieldMagic" | "tegamotoFaceDown"
+
 export type MoveCardsOtherAction = MoveCardsCommon & MoveCardsCount & {
     // from:"tegamoto"／alsoFrom:"tegamoto"＝手元から（「手元かトラッシュにある〜を手札に戻す」BS37-018。#1514）
-    alsoFrom?: "trash" | "tegamoto"
+    // alsoFrom:"fieldMagic"＝フィールドに置かれたマジックも候補に加える（「手札/フィールドにあるマジックカードを破棄」BS48-049）
+    // alsoFrom:"tegamotoFaceDown"＝表向き手元の pick 一致カードに加えて、裏向きの手元カードも候補に含めて除外する（BS49-037-3）
+    // 配列指定（WSB-3・BS49-028-1）＝トラッシュ＋表向き手元＋裏向き手元など3ゾーン以上を横断して合計 count 枚まで選ぶ。tegamotoFaceDown には pick を当てない
+    alsoFrom?: MoveCardsAlsoFromZone | MoveCardsAlsoFromZone[]
     pendingZone?: Runtime<"hand" | "trash" | "fieldMagic" | "tegamoto">
     exact?: true
     minCount?: number // upTo:true と併用して最小枚数を指定する（CB05-054-e1。0枚では払えない upTo）
@@ -117,7 +130,7 @@ export type MoveCardsOtherAction = MoveCardsCommon & MoveCardsCount & {
     // pay は配置・使用の枝だけ（召喚の枝の "free" は召喚以外の枝に書けない）
     // random は手札→デッキ下の裏向きランダム戻し専用（BS42-X04-2）
     | { from: "revealed"; dest: "trash"; keyword?: Keyword; repeatDone?: Runtime<true>; openedBurstDiscard?: true; pay?: never; random?: never; orderBy?: never } // repeatDone＝もう1度の発揮の中（内部用。keywordRevealRest thenRepeat をさらに起こさない。#1566）。openedBurstDiscard＝オープンした自分のバーストを効果文どおり「破棄する」形（BS14-053。単にトラッシュに置く形では書かない。破棄されたカードが burstReturnToHandOnSelfDiscard を持てば手札に戻せる確認を出す）
-    | { from: "trash" | "hand" | "tegamoto" | "revealed" | "deck"; dest: "excluded"; keyword?: never; pay?: never; random?: never; orderBy?: never } // トラッシュ/手札/手元/オープン中/デッキ上のカードをゲームから除外（PlayerState.excludedCards。BS36-X03-2・BS43-XX01-2・BS47-021-1・G47-19 BS47-CP05）
+    | { from: "trash" | "hand" | "tegamoto" | "tegamotoFaceDown" | "revealed" | "deck"; dest: "excluded"; keyword?: never; pay?: never; random?: never; orderBy?: never } // トラッシュ/手札/手元/裏向き手元/オープン中/デッキ上のカードをゲームから除外（PlayerState.excludedCards。BS36-X03-2・BS43-XX01-2・BS47-021-1・G47-19 BS47-CP05・BS49-CP01-2）。from:"tegamotoFaceDown" は裏向きだけ除外（FW1-4 BS48-019・BS48-X02。pick・alsoFrom・side は validate:cards で落とす）
     | {
         from: "trash" | "hand" | "revealed" | "deck" | "fieldMagic" | "tegamoto"
         dest: "placeNexus"
@@ -140,7 +153,7 @@ export type MoveCardsOtherAction = MoveCardsCommon & MoveCardsCount & {
     }
     | {
         from: "hand"
-        dest: "deckBottom"
+        dest: "deckBottom" | "deckTop"
         random: true
         pay?: never
         keyword?: never
@@ -162,8 +175,34 @@ export type MoveCardsOtherAction = MoveCardsCommon & MoveCardsCount & {
         random?: never
     }
     | {
+        from: "hand" | "deck"
+        dest: "tegamotoFaceDown"
+        pay?: never
+        keyword?: never
+        picks?: never
+        picksOptional?: never
+        random?: never
+        orderBy?: never
+    }
+    | {
+        from: "hand"
+        dest: "deckBottom"
+        count: "all"
+        downToOrLess: number // F51-22（BS51-060・Q8102・Q29881）：手札が downToOrLess 枚以下になるように非公開のまま好きな順番でデッキの下に戻す（0〜downToOrLess 枚を残す。超過中はキャンセル不可、以下になってからスキップ可）
+        pay?: never
+        keyword?: never
+        picks?: never
+        picksOptional?: never
+        random?: never
+        orderBy?: never
+        revealed?: never
+        downTo?: never
+    }
+    | {
+        // deckTopOrBottom は from:"revealed" の「残り」専用（上の枝）。ここに書けると、デッキに戻したつもりの
+        // カードが手札に入る（CB09-065-e3。moveCards の通常経路は deckTop/deckBottom しかデッキへ送らない）
         from: "trash" | "hand" | "deck" | "fieldMagic" | "tegamoto"
-        dest: "hand" | "deckTop" | "deckBottom" | "deckTopOrBottom" | "tegamoto" | "activateBurst" | "trash" | "exMark" | "fieldMagic"
+        dest: "hand" | "deckTop" | "deckBottom" | "tegamoto" | "activateBurst" | "trash" | "exMark" | "fieldMagic"
         pay?: never
         keyword?: never
         picks?: never

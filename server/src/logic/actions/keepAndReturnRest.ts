@@ -9,10 +9,10 @@ import { markNexusBounce } from "../returnMoveOrder"
 import { redirectedTargetId, settleTargets } from "../designation"
 import { askRedirectOrKagemusha, kourinOriginRedirectCandidates } from "../kagemusha"
 import { handCardSelfImmune, handImmuneFor } from "../../../../shared/rules/handImmunity"
-import { cardSelfImmuneInZone } from "../../../../shared/rules/cardSelfImmunity"
-import { isWaiting } from "../../../../shared/rules/waiting"
+import { tegamotoImmuneFor } from "../../../../shared/rules/tegamotoImmunity"
+import { canBeTargeted, isWaiting } from "../../../../shared/rules/waiting"
 import { isTokenCard } from "../../../../shared/cardDb"
-import { hostsOf } from "../../../../shared/rules"
+import { hostsOf, nonGrandwalkerCombinedBraves } from "../../../../shared/rules"
 import { targetableNexuses, targetableSpirits } from "../targeting"
 import type { CardInstance } from "../../type"
 import type { InternalAction } from "../../types/internalAction"
@@ -36,7 +36,8 @@ function fieldSelectableCards(
     const battlerList = targetableSpirits(state, targetPid, (inst) => !isResisted(state, targetPid, inst, attempt), { kinds: ["spirit", "ultimate"] })
     const nexusList = targetableNexuses(state, targetPid, (inst) => !isResisted(state, targetPid, inst, attempt))
     // Q7048：効果を受けないスピリット/アルティメットに合体しているブレイヴも指定できず、デッキの下にも戻らない
-    const combinedBraveList = player.field.combinedBraves.filter((brave) => {
+    // Q1209：創界神ネクサスと合体中のブレイヴは対象外
+    const combinedBraveList = nonGrandwalkerCombinedBraves(player).filter((brave) => {
         if (isWaiting(brave)) return false
         if (isResisted(state, targetPid, brave, attempt)) return false
         const hosts = hostsOf(player, brave)
@@ -55,6 +56,7 @@ const keepAndReturnRestHandler: ActionHandler<"keepAndReturnRest"> = (ctx, actio
     const useHand = action.zones.includes("hand")
     const useTegamoto = action.zones.includes("tegamoto")
     const useField = action.zones.includes("field")
+    const useGrandwalker = action.zones.includes("grandwalker")
 
     // Q7048：「自分の手札は相手の効果を受けない」なら手札は指定もできず戻りもしない
     const handImmune = useHand && targetPid !== owner && handImmuneFor(state, targetPid, srcType)
@@ -63,9 +65,13 @@ const keepAndReturnRestHandler: ActionHandler<"keepAndReturnRest"> = (ctx, actio
     const { battlerList, nexusList, combinedBraveList } = useField
         ? fieldSelectableCards(state, targetPid, attempt)
         : { battlerList: [], nexusList: [], combinedBraveList: [] }
+    const grandwalkerList = useGrandwalker
+        ? player.field.grandwalkers.filter((gw) => canBeTargeted(state, gw) && !isResisted(state, targetPid, gw, attempt))
+        : []
     const selectableFieldIds = [
         ...battlerList.map((i) => i.instanceId),
         ...nexusList.map((i) => i.instanceId),
+        ...grandwalkerList.map((i) => i.instanceId),
         ...combinedBraveList.map((i) => i.instanceId),
     ]
 
@@ -233,7 +239,7 @@ const keepAndReturnRestHandler: ActionHandler<"keepAndReturnRest"> = (ctx, actio
         log(state, `${sourceName}：${player.name}は相手の効果を受けない手札「${immuneHandIds.map((id) => getCard(id).name).join("、")}」を公開し、手札に残した。`)
     }
     const movableTegamotoIndices = selectableTegamotoIndices.filter(
-        (i) => !keptTegamotoIndices.includes(i) && !cardSelfImmuneInZone(state, targetPid, player.tegamoto[i]!, "tegamoto", owner),
+        (i) => !keptTegamotoIndices.includes(i) && !tegamotoImmuneFor(state, targetPid, owner, { kind: "card", cardId: player.tegamoto[i]!, faceDown: false }),
     )
     // フィールドが【煌空蝉】/【影武者】で別スピリット1体に付け替えられたときは、元の合体ブレイヴは戻さない
     const movableCombinedBraves =
@@ -248,6 +254,11 @@ const keepAndReturnRestHandler: ActionHandler<"keepAndReturnRest"> = (ctx, actio
     const returnNexuses = useField
         ? latestField.nexusList.filter((inst) =>
               fieldLimitIds !== undefined ? fieldLimitIds.includes(inst.instanceId) : !keptFieldIds.includes(inst.instanceId),
+          )
+        : []
+    const returnGrandwalkers = useGrandwalker
+        ? player.field.grandwalkers.filter(
+              (gw) => canBeTargeted(state, gw) && !isResisted(state, targetPid, gw, attempt) && !keptFieldIds.includes(gw.instanceId),
           )
         : []
 
@@ -278,6 +289,9 @@ const keepAndReturnRestHandler: ActionHandler<"keepAndReturnRest"> = (ctx, actio
         }
     }
     for (const inst of returnNexuses) {
+        items.push({ kind: "nexus", key: `field:${inst.instanceId}`, inst, cardId: inst.cardId })
+    }
+    for (const inst of returnGrandwalkers) {
         items.push({ kind: "nexus", key: `field:${inst.instanceId}`, inst, cardId: inst.cardId })
     }
 
@@ -363,7 +377,7 @@ const keepAndReturnRestHandler: ActionHandler<"keepAndReturnRest"> = (ctx, actio
     // 合体ブレイヴだけ指定された場合は上の Step 3 でブレイヴが外されていないため、
     // ホストの離脱時に detachBravesOnLeave が走ってブレイヴはフィールドに残る（コアは持ち主が置く Q7047）
     const fieldScheduledCardIds: string[] = []
-    if (useField) {
+    if (useField || useGrandwalker) {
         const orderedFieldTargets = orderedItems.filter(
             (x): x is Extract<ReturnItem, { kind: "battler" | "nexus" }> => x.kind === "battler" || x.kind === "nexus",
         )

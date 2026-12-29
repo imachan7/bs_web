@@ -3,13 +3,15 @@
 import { entryActive } from "../../../shared/rules/effectStop"
 import { handCardUseTax } from "../../../shared/rules/handCardTax"
 import { noteCoverage } from "../../../shared/coverage"
-import { effectSources, timedPlayerRules } from "../../../shared/rules"
+import { effectSources, isAttacking, timedPlayerRules } from "../../../shared/rules"
 import { checkAuraCondition } from "../../../shared/rules/bp"
 import { handImmuneFor } from "../../../shared/rules/handImmunity"
 import { hostsForWhileCombined } from "../../../shared/rules/imajin"
 import type { CardType, Color, EffectAction, GameState, PlayerId } from "../type"
 import { currentLevel, getCard, log, opponentOf } from "./GameState"
 import { canPayResolve } from "./actions/pay"
+import { soulCoreToTrashBlocked } from "../../../shared/rules/constraints"
+import { normalReserveOf } from "./soulCore"
 
 type Tax = {
     cost: EffectAction
@@ -23,7 +25,13 @@ export type EffectTaxOpts = { fromHand?: boolean | undefined }
 
 function taxCosts(state: GameState, payer: PlayerId, on: TaxOn, opts?: EffectTaxOpts): Tax[] {
     const costs: Tax[] = []
-    for (const r of timedPlayerRules(state, payer)) if (r.type === "effectTaxForPid" && r.on === on) costs.push({ cost: r.cost, source: r.source ?? "効果" })
+    for (const r of timedPlayerRules(state, payer)) {
+        if (r.type !== "effectTaxForPid") continue
+        if (r.on !== on && !(r.on === "magicOrAccel" && (on === "magic" || on === "accel"))) continue
+        // Q25624：手札が相手の効果を受けない状態では、その手札のマジック/アクセルに期間税は掛からない
+        if ((on === "magic" || on === "accel") && opts?.fromHand === true && handImmuneFor(state, payer, "magic")) continue
+        costs.push({ cost: r.cost, source: r.source ?? "効果", ...(r.blocksUse ? { blocksUse: true as const } : {}) })
+    }
     const opp = opponentOf(payer)
     for (const source of effectSources(state, opp)) {
         const card = getCard(source.cardId)
@@ -44,7 +52,7 @@ function taxCosts(state: GameState, payer: PlayerId, on: TaxOn, opts?: EffectTax
                 const battleTargets = source.braveCombined === true
                     ? hostsForWhileCombined(state.players[opp], source, e.whileCombined)
                     : [source]
-                if (!battleTargets.some((t) => state.battle?.attackerInstanceId === t.instanceId)) continue
+                if (!battleTargets.some((t) => isAttacking(state, t.instanceId))) continue
             }
             if (e.condition && !checkAuraCondition(state, opp, e.condition, source, card.type)) continue
             // Q5825：手札からマジックカード／【アクセル】を使用するとき、手札が相手の効果を受けないなら使用税は掛からない
@@ -101,6 +109,9 @@ function describeTaxCost(cost: EffectAction, printed: number): { phrase: string;
     }
     if (cost.type === "removeCores" && cost.from?.length === 1 && cost.from[0] === "reserve" && cost.to === "trash" && typeof cost.count === "number") {
         return { phrase: `リザーブのコア${cost.count}個をトラッシュに置か`, verb: { prompt: "置き", accept: "置く" } }
+    }
+    if (cost.type === "removeCores" && cost.from?.length === 1 && cost.from[0] === "life" && cost.to === "reserve" && typeof cost.count === "number") {
+        return { phrase: `ライフのコア${cost.count}個をリザーブに置か`, verb: { prompt: "置き", accept: "置く" } }
     }
     if (cost.type === "removeCores" && cost.from?.length === 1 && cost.from[0] === "spirit" && cost.to === "void" && typeof cost.count === "number") {
         return { phrase: `自分のスピリットのコア${cost.count}個をボイドに置か`, verb: { prompt: "置き", accept: "置く" } }
@@ -169,7 +180,8 @@ export function reserveTaxPayDenial(
     const reserveUsed = useSoulCoreOnly
         ? (player.soulCore?.zone === "reserve" ? 1 : 0)
         : Math.max(0, cost - fieldPaid)
-    if (player.reserve - reserveUsed < reserveTax) {
+    const payableReserve = soulCoreToTrashBlocked(state, pid) ? normalReserveOf(player) : player.reserve
+    if (payableReserve - reserveUsed < reserveTax) {
         return `効果により、リザーブのコアが足りないため${on === "accel" ? "【アクセル】" : "マジックカード"}を使用できません`
     }
     return null
@@ -221,11 +233,11 @@ export function payHandCardUseTax(state: GameState, pid: PlayerId): void {
     const { total, sources } = handCardUseTax(state, pid)
     if (total <= 0) return
     const player = state.players[pid]
-    const paid = Math.min(player.reserve, total)
+    const paid = Math.min(soulCoreToTrashBlocked(state, pid) ? normalReserveOf(player) : player.reserve, total)
     if (paid <= 0) return
     player.reserve -= paid
     player.trashCores += paid
-    if (player.soulCore?.zone === "reserve" && player.reserve === 0) {
+    if (!soulCoreToTrashBlocked(state, pid) && player.soulCore?.zone === "reserve" && player.reserve === 0) {
         player.soulCore = { zone: "trash" }
     }
     log(state, `${player.name}は${sources.join("・")}の効果により、リザーブのコア${paid}個をトラッシュに置いた。`)

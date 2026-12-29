@@ -25,7 +25,7 @@ import { globalConstraintsOf } from "../../../../shared/rules/summonGate"
 import { noteCoverage } from "../../../../shared/coverage"
 import { unknownCondition } from "../../../../shared/unknownCondition"
 import { attemptOf, normalizeFilter, SELF_REQUIRED } from "./filter"
-import { kyokaBonus } from "../keywords/kyoka"
+import { bpMinusBonusTotal } from "../../../../shared/rules/kyoka"
 import { redirectReentryId, settleList, settleOne } from "../designation"
 
 
@@ -55,7 +55,7 @@ const bpBuffAll: ActionHandler<"bpBuffAll"> = (ctx, action) => {
 const bpMinus: ActionHandler<"bpMinus"> = (ctx, action) => {
     const { state, owner, opp, self, sourceName, srcColors, srcType, targetInstanceId, chosenOption } = ctx
     delete state.lastBpBuffTargetId
-    const amount = action.amount + (action.per ? countEffectCounter(state, owner, self, action.per.counter, srcType) * action.per.amount : 0) + kyokaBonus(state, owner, "bpMinus", srcType) * 1000
+    const amount = action.amount + (action.per ? countEffectCounter(state, owner, self, action.per.counter, srcType) * action.per.amount : 0) + bpMinusBonusTotal(state, owner, srcType)
     // F30（BS40-RV010-1）：1回目のBP-後に「もう1度だけ発揮できる」の確認待ちから再開
     if (action.repeatStage === "confirm") {
         const accumulated = action.newlyZeroSoFar ?? []
@@ -98,7 +98,7 @@ const bpMinus: ActionHandler<"bpMinus"> = (ctx, action) => {
             }
             finalPicked = nextPicked
         } else {
-            const list = pickEnemyCandidates(state, opp, Infinity, (s) => matchesTarget(state, opp, s, filter, self?.instanceId), srcColors, srcType, "other", filter)
+            const list = pickEnemyCandidates(state, opp, Infinity, (s) => matchesTarget(state, opp, s, filter, self?.instanceId), srcColors, srcType, "other", filter, action.pierce)
             if (list.length === 0) {
                 finalPicked = pickedSoFar
             } else if (state.interactiveTargets && list.length > 1) {
@@ -138,7 +138,7 @@ const bpMinus: ActionHandler<"bpMinus"> = (ctx, action) => {
         for (const [id, times] of counts) {
             const t = targetableSpirits(state, opp, (s) => s.instanceId === id, filter)[0]
             if (!t) continue
-            const attempt = attemptOf(ctx, "other", "targeted")
+            const attempt = attemptOf(ctx, "other", "targeted", action.pierce !== undefined ? { pierce: action.pierce } : undefined)
             const remaining = finalPicked.filter((pid) => !doneIds.has(pid))
             if (askPayToNegateIfNeeded(state, opp, t, attempt, { ...action, chosenByPlayer: true, pendingTargets: remaining, newlyZeroSoFar: newlyZeroIds }, self, sourceName)) return
             const resisted = resistanceAgainst(state, opp, t, attempt)
@@ -178,7 +178,7 @@ const bpMinus: ActionHandler<"bpMinus"> = (ctx, action) => {
         }
     }
     if (action.all || forceAll) {
-        const areaAttempt = attemptOf(ctx, "other", "area")
+        const areaAttempt = attemptOf(ctx, "other", "area", action.pierce !== undefined ? { pierce: action.pierce } : undefined)
         const settled = settleList(ctx, action, targetableSpirits(state, opp, (s) => !excluded.includes(s.instanceId) && matchesTarget(state, opp, s, filter, self?.instanceId), filter), areaAttempt)
         if (settled === null) return
         const doneIds = [...excluded]
@@ -207,7 +207,7 @@ const bpMinus: ActionHandler<"bpMinus"> = (ctx, action) => {
         action.repeatStage === "second" || action.repeatLeft !== undefined || action.repeatCount !== undefined
             ? (action.newlyZeroSoFar ?? [])
             : lastTargetsOf(state)
-    const list = pickEnemyCandidates(state, opp, Infinity, (s) => !excluded.includes(s.instanceId) && matchesTarget(state, opp, s, filter, self?.instanceId), srcColors, srcType, "other", filter)
+    const list = pickEnemyCandidates(state, opp, Infinity, (s) => !excluded.includes(s.instanceId) && matchesTarget(state, opp, s, filter, self?.instanceId), srcColors, srcType, "other", filter, action.pierce)
     // count 体を1体ずつ、選んだ個体を除いて繰り返す（exhaust と同じ形）
     const next = (t: CardInstance): void => {
         if (action.onResult !== undefined || totalCount <= 1) return
@@ -220,14 +220,14 @@ const bpMinus: ActionHandler<"bpMinus"> = (ctx, action) => {
         recordTargets(state, recordedIds)
         const left = action.repeatLeft ?? action.repeatCount
         if (left !== undefined && left > 1) {
-            const nextCandidates = pickEnemyCandidates(state, opp, Infinity, (s) => matchesTarget(state, opp, s, filter, self?.instanceId), srcColors, srcType, "other", filter)
+            const nextCandidates = pickEnemyCandidates(state, opp, Infinity, (s) => matchesTarget(state, opp, s, filter, self?.instanceId), srcColors, srcType, "other", filter, action.pierce)
             if (nextCandidates.length === 0) return
             const { chosenByPlayer: _c, picked: _p, countCounter: _cc, excludeIds: _ex, repeatStage: _rs, repeatLeft: _rl, newlyZeroSoFar: _nz, ...cleanRest } = action
             ctx.resolve({ ...cleanRest, repeatLeft: left - 1, newlyZeroSoFar: recordedIds })
             return
         }
         if (action.repeatOptional !== true || action.repeatStage !== undefined) return
-        const nextCandidates = pickEnemyCandidates(state, opp, Infinity, (s) => matchesTarget(state, opp, s, filter, self?.instanceId), srcColors, srcType, "other", filter)
+        const nextCandidates = pickEnemyCandidates(state, opp, Infinity, (s) => matchesTarget(state, opp, s, filter, self?.instanceId), srcColors, srcType, "other", filter, action.pierce)
         if (nextCandidates.length === 0) return
         const { chosenByPlayer: _c, picked: _p, countCounter: _cc, excludeIds: _ex, repeatStage: _rs, repeatLeft: _rl, newlyZeroSoFar: _nz, ...cleanRest } = action
         if (state.interactiveTargets) {
@@ -262,7 +262,7 @@ const bpMinus: ActionHandler<"bpMinus"> = (ctx, action) => {
         const lethal = list.filter((s) => bp(s) <= amount)
         target = (lethal.length > 0 ? lethal : list).reduce((best, s) => (bp(s) > bp(best) ? s : best))
     }
-    const attempt = attemptOf(ctx, "other", "targeted")
+    const attempt = attemptOf(ctx, "other", "targeted", action.pierce !== undefined ? { pierce: action.pierce } : undefined)
     const moved = settleOne(ctx, action, target, list.map((s) => s.instanceId), attempt)
     if (moved === null) return
     target = moved

@@ -1,0 +1,925 @@
+[
+  {
+    "cardId": "BS48-034",
+    "name": "ホロホロルス",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 3,
+    "reduction": [
+      "green",
+      "god"
+    ],
+    "family": [
+      "爪鳥"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2\n系統：「爪鳥」を持つコスト3以下の自分のスピリットすべては、相手の効果で破壊されない。\nさらに、カード名に「天空」を持つ自分のスピリットがバトルしている間、相手のバーストは発動できない。\nLv2\n相手のバースト発動後、自分の手札にある系統：「爪鳥」を持つスピリットカード1枚を、コストを支払わずに召喚できる。",
+    "effects": [
+      {
+        "id": "BS48-034-e1",
+        "kind": "immunityGrant",
+        "levels": [
+          1,
+          2
+        ],
+        "target": "ownAll",
+        "filter": {
+          "family": "爪鳥",
+          "cost": {
+            "max": 3
+          }
+        },
+        "against": "destroy",
+        "by": "opponent"
+      },
+      {
+        "id": "BS48-034-e2",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2
+        ],
+        "constraint": {
+          "type": "battleLockWhileBattling",
+          "lock": "burst",
+          "role": "either",
+          "ownBattler": {
+            "nameContains": "天空"
+          }
+        }
+      },
+      {
+        "id": "BS48-034-e3",
+        "kind": "fieldEvent",
+        "event": "opponentBurstActivated",
+        "levels": [
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "moveCards",
+          "from": "hand",
+          "dest": "summon",
+          "pay": "free",
+          "count": 1,
+          "pick": {
+            "cardType": "spirit",
+            "family": "爪鳥"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS48-038",
+    "name": "ピンシャー・ヴィヴム",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 5,
+    "reduction": [
+      "green",
+      "green",
+      "god"
+    ],
+    "family": [
+      "剣獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2\n相手の手元のカードすべてのコストを+3する。\nLv2『このスピリットのアタック時』\n疲労状態の相手のスピリット1体を手元に置く。\nまたは、相手のスピリット2体を疲労させる。",
+    "effects": [
+      {
+        "id": "BS48-038-e1",
+        "kind": "costMod",
+        "levels": [
+          1,
+          2
+        ],
+        "side": "opponent",
+        "zones": [
+          "tegamoto"
+        ],
+        "amount": 3,
+        "beforeReduction": true
+      },
+      {
+        "id": "BS48-038-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "chooseActionMode",
+          "modes": [
+            {
+              "label": "疲労状態の相手のスピリット1体を手元に置く",
+              "actions": [
+                {
+                  "type": "return",
+                  "to": "tegamoto",
+                  "count": 1,
+                  "filter": {
+                    "rested": true
+                  }
+                }
+              ]
+            },
+            {
+              "label": "相手のスピリット2体を疲労させる",
+              "actions": [
+                {
+                  "type": "exhaust",
+                  "count": 2
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS48-066",
+    "name": "天空勇士セネキオ・ホーク",
+    "type": "ultimate",
+    "colors": [
+      "green"
+    ],
+    "cost": 7,
+    "reduction": [
+      "green",
+      "green",
+      "green",
+      "ultimate"
+    ],
+    "family": [
+      "爪鳥"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 10000
+      },
+      {
+        "level": 4,
+        "cores": 3,
+        "bp": 14000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【召喚条件：自分のライフ2以上】\nオープンされたこのカードが召喚されるとき、召喚条件を無視する。\n【バースト：自分のライフ減少後】\nこのカードをコストを支払わずに召喚する。\nLv3･Lv4『このアルティメットの召喚時』\n疲労状態の相手のスピリット2体を好きな順番でデッキの下に戻せる。\n【合体中】Lv4『このアルティメットのアタック時』\nボイドからコア2個を自分のアルティメットに置く。",
+    "summonConditionText": "自分のライフ2以上",
+    "summonCondition": {
+      "count": "ownLife",
+      "atLeast": 2
+    },
+    "effects": [
+      {
+        "id": "BS48-066-e1",
+        "kind": "summonConditionIgnoreSelf",
+        "levels": null,
+        "from": "revealed"
+      },
+      {
+        "id": "BS48-066-e2",
+        "kind": "burst",
+        "event": "ownLifeDamaged",
+        "action": {
+          "type": "summon",
+          "from": "burst"
+        }
+      },
+      {
+        "id": "BS48-066-e3",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          3,
+          4
+        ],
+        "optional": true,
+        "action": {
+          "type": "return",
+          "to": "deckBottom",
+          "count": 2,
+          "filter": {
+            "rested": true
+          }
+        }
+      },
+      {
+        "id": "BS48-066-e4",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          4
+        ],
+        "whileCombined": true,
+        "optional": false,
+        "action": {
+          "type": "placeCores",
+          "spread": true,
+          "from": "void",
+          "to": "spirit",
+          "target": "one",
+          "filter": {
+            "kinds": [
+              "ultimate"
+            ]
+          },
+          "count": 2
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS48-X03",
+    "name": "天空翠凰ファラ＝ニクス",
+    "type": "ultimate",
+    "colors": [
+      "green"
+    ],
+    "cost": 4,
+    "reduction": [
+      "green",
+      "green",
+      "ultimate"
+    ],
+    "family": [
+      "界渡",
+      "爪鳥"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 4,
+        "cores": 3,
+        "bp": 9000
+      },
+      {
+        "level": 5,
+        "cores": 5,
+        "bp": 13000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "【召喚条件：自分の爪鳥スピリット/アルティメット1体以上】\nオープンされたこのカードが召喚されるとき、召喚条件を無視する。\nLv3･Lv4･Lv5『このアルティメットの召喚時』\nボイドからコア1個をこのアルティメットに置く。\nさらに、相手のライフが4以下のとき、自分は、相手の手札1枚を内容を見ないで破棄できる。\nLv4･Lv5『このアルティメットのアタック時』\nブロックされたバトルの終了時、このアルティメットは回復する。",
+    "summonConditionText": "自分の爪鳥スピリット/アルティメット1体以上",
+    "summonCondition": {
+      "count": {
+        "ownSpirits": {
+          "kinds": [
+            "spirit",
+            "ultimate"
+          ],
+          "family": "爪鳥"
+        }
+      },
+      "atLeast": 1
+    },
+    "effects": [
+      {
+        "id": "BS48-X03-e1",
+        "kind": "summonConditionIgnoreSelf",
+        "levels": null,
+        "from": "revealed"
+      },
+      {
+        "id": "BS48-X03-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          3,
+          4,
+          5
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "placeCores",
+              "from": "void",
+              "to": "spirit",
+              "target": "self",
+              "filter": {
+                "kinds": [
+                  "ultimate"
+                ]
+              },
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "opponentLife",
+                "atMost": 4
+              },
+              "optional": true,
+              "then": {
+                "type": "discard",
+                "from": "hand",
+                "side": "opponent",
+                "count": 1,
+                "random": true
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS48-X03-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          4,
+          5
+        ],
+        "optional": false,
+        "action": {
+          "type": "atBattleEnd",
+          "onlyIfBlocked": true,
+          "withSelf": true,
+          "action": {
+            "type": "refresh",
+            "target": "self"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS48-090",
+    "name": "ニクスバーク",
+    "type": "magic",
+    "colors": [
+      "green"
+    ],
+    "cost": 4,
+    "reduction": [
+      "green",
+      "god"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "フラッシュ：\n疲労状態の相手のスピリット/アルティメット1体をデッキの下に戻す。",
+    "effects": [
+      {
+        "id": "BS48-090-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "return",
+          "to": "deckBottom",
+          "count": 1,
+          "filter": {
+            "rested": true,
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS48-RV009",
+    "name": "サンダーストーム",
+    "type": "magic",
+    "colors": [
+      "green"
+    ],
+    "cost": 3,
+    "reduction": [
+      "green"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "フラッシュ：\n相手の手札1枚につき、相手のスピリット/アルティメット1体を疲労させる。\nさらに、相手の手札が6枚以上のとき、このバトルの間、相手は手札のカードを使用できない。",
+    "effects": [
+      {
+        "id": "BS48-RV009-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "exhaust",
+              "count": 1,
+              "countCounter": "opponentHand",
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "opponentHand",
+                "atLeast": 6
+              },
+              "then": {
+                "type": "timedEffect",
+                "duration": "battle",
+                "side": "opponent",
+                "content": [
+                  {
+                    "type": "playerRule",
+                    "rule": {
+                      "type": "cantUseHandCardsForPid"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS48-045",
+    "name": "神槍の鋼鉄機士レオンティウス",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 6,
+    "reduction": [
+      "white",
+      "white",
+      "god",
+      "god"
+    ],
+    "family": [
+      "界渡",
+      "機人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": true,
+    "rarity": "M",
+    "limited": false,
+    "effect": "フラッシュ：\n【アクセル：コスト4(3)】\n(この効果は手札から使用できる)\nこのバトルの間、系統：「機人」を持つ自分のスピリット1体は相手のスピリットからブロックされない。\nこの効果発揮後、このカードはオープンして手元に置く。\nLv1･Lv2･Lv3\nフラッシュ『このスピリットのアタック時』\nターンに1回、自分の手元にある【アクセル】1つを使用できる。\n【合体中】Lv2･Lv3\nこのスピリットは、相手のスピリット/アルティメット/ネクサスの効果を受けない。",
+    "effects": [
+      {
+        "id": "BS48-045-e1",
+        "kind": "handActivated",
+        "timing": "flash",
+        "cost": {
+          "pay": 4,
+          "reduction": [
+            "white",
+            "white",
+            "white"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "timedEffect",
+              "duration": "battle",
+              "side": "own",
+              "count": 1,
+              "filter": {
+                "family": "機人"
+              },
+              "content": [
+                {
+                  "type": "unblockable",
+                  "opponentOnly": true,
+                  "from": {
+                    "kinds": [
+                      "spirit"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "redirectUsedMagic",
+              "to": "tegamoto"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS48-045-e2",
+        "kind": "activated",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "timing": "flash",
+        "condition": "selfAttacking",
+        "oncePerTurn": true,
+        "action": {
+          "type": "useAccel",
+          "from": "tegamoto",
+          "as": "use",
+          "pay": "printed",
+          "after": "stay"
+        }
+      },
+      {
+        "id": "BS48-045-e3",
+        "kind": "constraint",
+        "levels": [
+          2,
+          3
+        ],
+        "whileCombined": true,
+        "constraint": {
+          "type": "immuneToEffects",
+          "from": "opponent",
+          "against": [
+            "spirit",
+            "ultimate",
+            "nexus"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS48-RV010",
+    "name": "リゲイン",
+    "type": "magic",
+    "colors": [
+      "white"
+    ],
+    "cost": 4,
+    "reduction": [
+      "white",
+      "white",
+      "ultimate"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "フラッシュ：\n自分のスピリット/アルティメット1体を回復させる。\nまたは、このターンの間、自分のスピリット/アルティメット1体をBP+5000し、そのスピリット/アルティメットは疲労状態でブロックできる。",
+    "effects": [
+      {
+        "id": "BS48-RV010-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "chooseActionMode",
+          "modes": [
+            {
+              "label": "自分のスピリット/アルティメット1体を回復させる",
+              "actions": [
+                {
+                  "type": "refresh",
+                  "count": 1,
+                  "filter": {
+                    "kinds": [
+                      "spirit",
+                      "ultimate"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "label": "自分のスピリット/アルティメット1体をBP+5000し疲労状態でブロックできる",
+              "actions": [
+                {
+                  "type": "timedEffect",
+                  "duration": "turn",
+                  "side": "own",
+                  "count": 1,
+                  "filter": {
+                    "kinds": [
+                      "spirit",
+                      "ultimate"
+                    ]
+                  },
+                  "content": [
+                    {
+                      "type": "bp",
+                      "amount": 5000
+                    },
+                    {
+                      "type": "canBlockWhileRested"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS48-RV006",
+    "name": "古の獣王ギルガメシュ",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 8,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue",
+      "god"
+    ],
+    "family": [
+      "覇皇",
+      "獣頭"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 6,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【バースト：自分のライフ減少後】\nこのカードをコストを支払わずに召喚する。\nLv1･Lv2･Lv3『このスピリットの召喚時』\n系統：「化神」を持つ相手のスピリット/アルティメット1体を破壊する。\nLv2･Lv3『自分のアタックステップ』\n系統：「覇皇」/「獣頭」を持つ自分のスピリット/アルティメットがアタックしたとき、相手は、相手のリザーブのコア2個を相手のトラッシュに置かなければブロックできない。",
+    "effects": [
+      {
+        "id": "BS48-RV006-e1",
+        "kind": "burst",
+        "event": "ownLifeDamaged",
+        "action": {
+          "type": "summon",
+          "from": "burst"
+        }
+      },
+      {
+        "id": "BS48-RV006-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "family": "化神",
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS48-RV006-e3",
+        "kind": "constraintGrant",
+        "levels": [
+          2,
+          3
+        ],
+        "target": "ownAll",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "filter": {
+          "family": [
+            "覇皇",
+            "獣頭"
+          ],
+          "kinds": [
+            "spirit",
+            "ultimate"
+          ]
+        },
+        "constraint": {
+          "type": "blockReserveToTrash",
+          "count": 2
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS48-X06",
+    "name": "神海賊皇子トリトーン",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 4,
+    "reduction": [
+      "blue",
+      "blue",
+      "god"
+    ],
+    "family": [
+      "界渡",
+      "異合"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n相手のデッキを上から2枚ゲームから除外できる。\nLv1･Lv2･Lv3\nこのスピリットは相手の効果で破壊されない。\nLv2･Lv3『自分のアタックステップ』\nカード名に「神海」を含む自分のスピリットがアタックしたとき、相手のデッキを上から2枚ゲームから除外する。\nさらに、このバトルの間、そのスピリットのシンボルを0にする。\nこの効果は重複しない。",
+    "effects": [
+      {
+        "id": "BS48-X06-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "moveCards",
+          "from": "deck",
+          "side": "opponent",
+          "dest": "excluded",
+          "count": 2
+        }
+      },
+      {
+        "id": "BS48-X06-e2",
+        "kind": "immunityGrant",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "target": "self",
+        "against": "destroy",
+        "by": "opponent"
+      },
+      {
+        "id": "BS48-X06-e3",
+        "kind": "fieldEvent",
+        "event": "anySpiritAttacked",
+        "levels": [
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "subjectSide": "own",
+        "subjectFilter": {
+          "nameContains": "神海"
+        },
+        "uniqueByName": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "moveCards",
+              "from": "deck",
+              "side": "opponent",
+              "dest": "excluded",
+              "count": 2
+            },
+            {
+              "type": "timedEffect",
+              "duration": "battle",
+              "target": "self",
+              "content": [
+                {
+                  "type": "symbolSet",
+                  "scope": "all",
+                  "count": 0
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  }
+]

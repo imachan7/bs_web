@@ -259,10 +259,16 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
                 const hostCard = CARDS.find(
                     (c) => c.type === "spirit" && (c.effects ?? []).length === 0 && (c.cost ?? 0) >= (src.braveCondition?.minCost ?? 0),
                 )!
-                const host = put(s, "p1", hostCard, coresFor(src, activeLevel(src, entry)))
+                // 【ネクサス合体中】の効果は創界神ネクサスへ合体させる。必要なコア数の条件（SAGA_BRAVE の〔このネクサスにコアN個以上〕）は多めに置いて満たす
+                const onGrandwalker = JSON.stringify(entry["hostKinds"]) === '["grandwalker"]'
+                const gwHost = CARDS.find((c) => (c as { nexusKind?: string }).nexusKind === "grandwalker" && !(c.effects ?? []).some((e) => e["kind"] === "fieldEvent"))!
+                const host = onGrandwalker ? putNexus(s, "p1", gwHost, 9) : put(s, "p1", hostCard, coresFor(src, activeLevel(src, entry)))
                 sourceInst = createInstance(src.cardId, s.turn, 0)
                 s.players.p1.field.combinedBraves.push(sourceInst)
                 host.braveRefs = [{ slot: "single", instanceId: sourceInst.instanceId }]
+                // 合体先を回復させる効果は、疲労していないと盤面が変わらず発火を見つけられない（SD48-012）
+                const act = entry["action"] as { type?: string; target?: string } | undefined
+                if (act?.type === "refresh" && act.target === "self") host.isRested = true
                 refreshLevelAsOverrides(s)
                 sourceBattleInst = host
             } else {
@@ -461,6 +467,13 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
                 }
             }
 
+            // action 内の opponentTegamotoCards／ownTegamotoCards（BS48-033）は、条件を満たす枚数のスピリットカードを手元に置く
+            if (entryActJson.includes('"opponentTegamotoCards"')) {
+                while (s.players.p2.tegamoto.filter((id) => getCard(id).type === "spirit").length < 2) s.players.p2.tegamoto.push(foe.cardId)
+            }
+            if (entryActJson.includes('"ownTegamotoCards"')) {
+                while (s.players.p1.tegamoto.filter((id) => getCard(id).type === "spirit").length < 2) s.players.p1.tegamoto.push(foe.cardId)
+            }
             const before = snapshot(s)
             // 「自分の効果で相手のスピリットを疲労させたとき」は、疲労させた効果の種別（sourceTypes。省略はスピリット）を渡す
             // opponentUTriggerPlaced は、placedPick に合う札が自分のトラッシュに置かれた場面を組む（BS30-021-2）
@@ -713,7 +726,8 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
                     gwDeployInfo = { nexusKind: "grandwalker", eventTargetIds: [gw.instanceId] }
                 }
                 const changeInfo = event === "anyChangeResolved" ? { changeUserPid: (entry["subjectSide"] === "opponent" ? "p2" : "p1") as PlayerId } : undefined
-                const causeInfo8 = { ...causeInfo7, ...(changeInfo ?? {}), ...(fromHandInfo ?? {}), ...(summonedFromInfo ?? {}), ...(vanishInfo ?? {}), ...(waitingNexusInfo ?? {}), ...(byAnyEffectInfo ?? {}), ...(byEffectInfo ?? {}), ...(bySelfSummonInfo ?? {}), ...(summonedTargetInfo ?? {}), ...(anyHandInfo ?? {}), ...(kourinInfo ?? {}), ...(soutenInfo ?? {}), ...(coresGainedInfo ?? {}), ...(gwDeployInfo ?? {}) }
+                const byAttackInfo = event === "ownSpiritReducedLife" && entry["byAttackOnly"] === true ? { byAttack: true as const } : undefined
+                const causeInfo8 = { ...causeInfo7, ...(byAttackInfo ?? {}), ...(changeInfo ?? {}), ...(fromHandInfo ?? {}), ...(summonedFromInfo ?? {}), ...(vanishInfo ?? {}), ...(waitingNexusInfo ?? {}), ...(byAnyEffectInfo ?? {}), ...(byEffectInfo ?? {}), ...(bySelfSummonInfo ?? {}), ...(summonedTargetInfo ?? {}), ...(anyHandInfo ?? {}), ...(kourinInfo ?? {}), ...(soutenInfo ?? {}), ...(coresGainedInfo ?? {}), ...(gwDeployInfo ?? {}) }
                 if (event === "opponentHandAdded" && entry["sourceTypes"] !== undefined) {
                     const st = (entry["sourceTypes"] as string[])[0] ?? "spirit"
                     s.currentEffectSource = { pid: "p2", colors: ["red"], type: st as never, cardId: "BS01-002" }

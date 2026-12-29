@@ -37,10 +37,11 @@ const summonSequenceHandler: ActionHandler<"summonSequence"> = (ctx, action) => 
         fireSummonSequence(state, owner, self, action.byFushi === true, action.paidWithSoulCore === true || ctx.paidWithSoulCore === true, action.bySokuAction === true, action.soulCoreTrashed === true, action.flashSummonEffectId, action.paidOriginalCost === true, action.exhaust, action.oppFreeSummonChecked === true, action.takeover, action.oracleHandled === true, action.summonActorPid === undefined ? undefined : {
             actorPid: action.summonActorPid,
             paid: action.summonPaid === true,
+            paidZero: action.summonPaidZero === true,
             burst: action.summonBurst === true,
             bySoku: action.bySokuAction === true,
             ...(action.summonGroupId !== undefined ? { groupId: action.summonGroupId } : {}),
-        })
+        }, action.forbidOpponentBurst)
     }
 }
 

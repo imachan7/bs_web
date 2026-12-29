@@ -90,7 +90,7 @@ console.log("=== 3. 支払い方の全組み合わせで、コアの総数と[�
                             if (kind === "change") {
                                 s.phase = "main"
                                 if (handleAction(s, "p1", { type: "useHandAbility", handIndex: 0, effectId: `${CHANGE}-e1`, ...pay }) !== null) continue
-                            } else if (handleAction(s, "p1", { type: kind === "setNexus" ? "setNexus" : "summon", handIndex: 0, level: kind === "setNexus" ? 2 : 1, ...pay, ...place }) !== null) continue
+                            } else if (handleAction(s, "p1", kind === "setNexus" ? { type: "setNexus", handIndex: 0, level: 2, ...pay, ...place } : { type: "summon", handIndex: 0, level: 1, ...pay, ...place }) !== null) continue
                             ok[kind] = (ok[kind] ?? 0) + 1
                             const after = total(p) + p.field.nexuses.reduce((n, i) => n + i.cores, 0)
                             const problem = p.reserve < 0 ? "リザーブがマイナス" : (assertSoulCoreConsistent(s) ?? (after !== before ? `コアの総数が${before}→${after}` : null))

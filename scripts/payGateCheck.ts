@@ -57,7 +57,7 @@ const GATE_KINDS_WITH_COST = new Set(["reviveOnDestroy", "activated", "handActiv
 // キーワード（keyword エントリと handKeywordGrant の keyword）
 const GATE_KEYWORDS = new Set(["soku", "soulSoku", "resshinsoku", "tensho", "hyoheki", "kyoshu", "shorai"]) // shorai は keywords/shorai.ts が「発動しますか？」を必ず出す（候補が無ければ聞かない）
 // 支払いを引数で持つ action の欄
-const GATE_PARAMS = ["payCost", "costDestroyOwnSpiritSameCost", "costSkipCoreStep", "costSkipDraw", "thenPay"]
+const GATE_PARAMS = ["payCost", "costDestroyOwnSpiritSameCost", "costSkipCoreStep", "costSkipDraw", "thenPay", "afterPay"]
 
 // 確認を出さないのが正しいもの・「ことで」がコストの意味でないもの
 const VERIFIED: Record<string, string> = {
@@ -96,6 +96,9 @@ const VERIFIED: Record<string, string> = {
     "SD41-002": "flashSummonFromHand の discardHandCost: 2 はプレイヤーがフラッシュ召喚を選んだときに手札2枚破棄を検証・実行する（summonExtraDiscardPlan / validateTrashSummon）",
     "BSC31-021": "「ことで」は flashSummonFromHand（payment: reserveOnly）の召喚コストと置くコアをリザーブから使う手順の言い直しで、払うかはフラッシュ召喚を選んだ時点で決まる",
     "CB06-X06": "2つ目の「ことで」は Lv2･Lv3 フラッシュの useChangeFree（from: kourinOrigin）。戻す煌臨元カードと発揮する【チェンジ】が同一カードのため pay に分けると選び直しになる。起動可否は payResolve.ts が検証し、対話時は戻すカードを1回だけ選ぶ",
+    "BS49-X02": "flashSummonFromHand の requireOtherHandAtLeast: 1 が手札1枚を裏向きで手元に置けるかを召喚前に検証し（Q7853）、召喚を選んだ時点でコストを払って実行する",
+    "BS49-019": "burstActivationNegate（excludeOwnTegamotoFaceDown: 2）が破棄できるバーストかつ裏向き手元2枚以上のときだけ任意選択（断れる）を必ず出す（Q7778〜Q7781）",
+    "BS48-044": "chooseActionMode が「相手のバースト1つを破棄する／破棄しない」の2択を必ず出し（バーストが無いときはモード1が候補から外れる）、破棄できなかったとき（耐性含む）と破棄しなかったときの両方でブロックされないを解決する（Q7720）",
 }
 
 function countGates(node: unknown): number {
@@ -117,10 +120,15 @@ function countGates(node: unknown): number {
         if (obj["kind"] === "summonConditionIgnore" && obj["requiresSoulCorePayment"] === true) n++
         // summonConditionIgnore の exhaustSelf（SD36-005）は、条件を満たさない召喚を選んだ時点で発生源の疲労が決まる（候補が複数なら先頭を使う簡略化）
         if (obj["kind"] === "summonConditionIgnore" && obj["exhaustSelf"] === true) n++
-        // freeSummonFromHand の returnAttackerAsCost（BS34-XX02-1）や opponentKourinEffectResolved（BS45-040-1）は確認待ちで断れる
-        if (obj["kind"] === "freeSummonFromHand" && (obj["returnAttackerAsCost"] === true || obj["event"] === "opponentKourinEffectResolved")) n++
+        // freeSummonFromHand の returnAttackerAsCost（BS34-XX02-1）や opponentKourinEffectResolved（BS45-040-1）・opponentExtraTurn（BS48-040-1）は確認待ちで断れる
+        if (obj["kind"] === "freeSummonFromHand" && (obj["returnAttackerAsCost"] === true || obj["event"] === "opponentKourinEffectResolved" || obj["event"] === "opponentExtraTurn")) n++
         // trashReturnAtStep の then（BS39-073-1）・cost（BS44-CP03-1）は stepTriggers.ts が pay で解決する
         if (obj["kind"] === "trashReturnAtStep" && (obj["then"] !== undefined || obj["cost"] !== undefined)) n++
+        // kourinOntoGrant の onto:"fieldMagic"（requireReserveCore:true。F3435-11 BSC34-X05）は、場のマジックを《煌臨》先に選びリザーブのコア数（stepper）を選ぶ手順そのものが関門になる
+        if (obj["kind"] === "kourinOntoGrant") {
+            const grant = obj["grant"] as Record<string, unknown> | undefined
+            if (grant?.["onto"] === "fieldMagic" && grant?.["requireReserveCore"] === true) n++
+        }
     }
     if (typeof obj["keyword"] === "string" && GATE_KEYWORDS.has(obj["keyword"])) n++
     for (const k of GATE_PARAMS) if (obj[k] !== undefined) n++

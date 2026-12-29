@@ -22,7 +22,8 @@ export interface DebugInstance {
     kourinOrigins?: string[] // 煌臨元カード（先頭が一番上）
     underCards?: string[] // 下に裏向きで置いたカード（【毒刃】など）
     deckSideCores?: number // この個体のデッキの横のコア（CB01-X04）
-    braves?: DebugBraveSpec[] // 合体させるブレイヴ（スピリット・アルティメット。attachBrave を通すので合体時の誘発も起きる）
+    braves?: DebugBraveSpec[] // 合体させるブレイヴ（スピリット・アルティメット・創界神ネクサス。attachBrave を通すので合体時の誘発も起きる）
+    tenshin?: CardInstance["tenshin"] // 【転神】中の状態（画面点検・試作用）
 }
 
 export interface DebugPlayerBoard {
@@ -36,6 +37,7 @@ export interface DebugPlayerBoard {
     excludedCards?: string[] // 除外ゾーン（#1717 の表示確認用）
     deckFaceUp?: number[] // デッキの中で表向きの位置（0始まり。deck と一緒に書く）
     tegamoto?: string[]
+    tegamotoFaceDown?: string[]
     burst?: string | null // セットしておくバーストのカードID（null で外す）
     soulCore?: "reserve" | "trash" | "life" | null // ソウルコアの位置（省略時は現状維持。life は【封印中】の表示確認用、null で無し）
     field?: {
@@ -83,6 +85,7 @@ function toInstances(specs: DebugInstance[] | undefined, turn: number): CardInst
         if (spec.kourinOrigins) inst.kourinOrigins = [...spec.kourinOrigins]
         if (spec.underCards) inst.underCards = [...spec.underCards]
         if (spec.deckSideCores !== undefined) inst.deckSideCores = spec.deckSideCores
+        if (spec.tenshin !== undefined) inst.tenshin = { ...spec.tenshin }
         return inst
     })
 }
@@ -111,6 +114,7 @@ export function applyDebugBoard(state: GameState, board: DebugBoard): string | n
             ["トラッシュ", spec.trashCards],
             ["除外", spec.excludedCards],
             ["手元", spec.tegamoto],
+            ["裏向きの手元", spec.tegamotoFaceDown],
             ["バースト", spec.burst ? [spec.burst] : undefined],
         ] as const) {
             const err = checkCardIds(ids, `${pid}の${zone}`)
@@ -122,7 +126,8 @@ export function applyDebugBoard(state: GameState, board: DebugBoard): string | n
             checkCardIds(spec.field?.ultimates?.map((s) => s.cardId), `${pid}のフィールド（アルティメット）`) ??
             checkCardIds(spec.field?.ultimates?.flatMap((s) => (s.braves ?? []).map(braveCardIdOf)), `${pid}のフィールド（ブレイヴ）`) ??
             checkCardIds(spec.field?.nexuses?.map((s) => s.cardId), `${pid}のフィールド（ネクサス）`) ??
-            checkCardIds(spec.field?.grandwalkers?.map((s) => s.cardId), `${pid}のフィールド（創界神ネクサス）`)
+            checkCardIds(spec.field?.grandwalkers?.map((s) => s.cardId), `${pid}のフィールド（創界神ネクサス）`) ??
+            checkCardIds(spec.field?.grandwalkers?.flatMap((s) => (s.braves ?? []).map(braveCardIdOf)), `${pid}のフィールド（ブレイヴ）`)
         if (err) return err
         // 置き場を取り違えると、種類の決まりが外れた盤面になる
         for (const zone of ["nexuses", "grandwalkers"] as const) {
@@ -174,6 +179,9 @@ export function applyDebugBoard(state: GameState, board: DebugBoard): string | n
         if (spec.tegamoto !== undefined) {
             p.tegamoto = [...spec.tegamoto]
         }
+        if (spec.tegamotoFaceDown !== undefined) {
+            p.tegamotoFaceDown = [...spec.tegamotoFaceDown]
+        }
         if (spec.burst !== undefined) {
             p.burst = spec.burst
             p.burstSet = spec.burst !== null
@@ -200,6 +208,9 @@ export function applyDebugBoard(state: GameState, board: DebugBoard): string | n
             })
             ;(spec.field.ultimates ?? []).forEach((s, i) => {
                 for (const b of s.braves ?? []) attachDebugBrave(p.field.ultimates[i]!, b)
+            })
+            ;(spec.field.grandwalkers ?? []).forEach((s, i) => {
+                for (const b of s.braves ?? []) attachDebugBrave(p.field.grandwalkers[i]!, b)
             })
         }
         // このターン限定の効果は盤面と噛み合わなくなるので落とす

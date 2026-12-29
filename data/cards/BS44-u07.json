@@ -439,7 +439,7 @@
         "kind": "trashReturnOnOwnSpiritDestroyed",
         "levels": null,
         "familyFilter": "剣獣",
-        "byOpponentOnly": true,
+        "by": "opponent",
         "includeVanish": true,
         "oncePerTurn": true
       },

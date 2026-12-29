@@ -2,12 +2,13 @@
 // flushBounces で新しく待機に入った個体（fresh）を集めた直後、行き先選択・順番選択より前に1体ずつ持ち主へ確認する。
 // 選択待ちと再開は bounceRedirectChoice.ts と同じく bounceRedirectFlush フレームを使う
 import { restedByKind } from "../../../shared/rules/braveKind"
-import { canDiscardHand, cardHasColor, cardIsType, effectSources, instColors, matchesTarget } from "../../../shared/rules"
+import { canDiscardHand, cardHasColor, cardIsType, effectSources, hostsOf, instColors, matchesTarget } from "../../../shared/rules"
 import { entryActive } from "../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../shared/coverage"
 import type { CardInstance, EffectDef, GameState, PendingChoice, PlayerId, ResumeFrame } from "../type"
 import { currentLevel, findBattler, findNexus, getCard, log, pushResumeFrames, suspend } from "./GameState"
-import { canPayDiscardUnderOne, canPayOpponentLifeOneToVoid, canPayTrashNonSoulOneToLife, canPayVoidOneToLife, canPayVoidOneToSelf, applyKourinStack, canPayOwnLifeOneToSelf, kourinStackCandidates, markReviveLimitUsed, payDiscardUnderOne, payOwnLifeOneToSelf, payOpponentLifeOneToVoid, payTrashNonSoulOneToLife, payVoidOneToLife, payVoidOneToSelf, placeVoidCoresOnRevived, reviveLimitBlocked, startReviveSummonSpiritFromHand, summonSpiritFromHandCandidates } from "./reviveCostHelpers"
+import { canPayDiscardUnderOne, canPayOpponentLifeOneToVoid, canPayReserveOneToSelf, canPayTrashNonSoulOneToLife, canPayVoidOneToLife, canPayVoidOneToSelf, markReviveLimitUsed, maxPayableReviveAction, payDiscardUnderOne, payOpponentLifeOneToVoid, payReserveOneToSelf, payTrashNonSoulOneToLife, payVoidOneToLife, payVoidOneToSelf, placeVoidCoresOnRevived, reviveActionUnpayableReason, reviveLimitBlocked, runReviveThen, startRevivePayAction, startRevivePickManyPayAction, startReviveSummonSpiritFromHand, summonSpiritFromHandCandidates, applyKourinStack, canPayOwnLifeOneToSelf, kourinStackCandidates, payOwnLifeOneToSelf } from "./reviveCostHelpers"
+import { suspendBouncePickManyBodies } from "./revivePickMany"
 import { ownHandDiscardModFor } from "./actions/drawDiscard"
 import { queueHandReduced } from "./fieldEventTriggers"
 import { notifyCardsPutToTrashByEffect } from "./zones/putToTrash"
@@ -23,7 +24,7 @@ type ReviveEffect = Extract<EffectDef, { kind: "reviveOnDestroy" }>
 export const BOUNCE_STAY_COST_AXES = [
     "exhaustSelf", "handDiscardOne", "discardUnderOne", "voidOneToSelf", "voidOneToLife",
     "trashNonSoulOneToLife", "opponentLifeOneToVoid", "coresToLeaving", "summonSpiritFromHand",
-    "kourinStack", "ownLifeOneToSelf",
+    "kourinStack", "ownLifeOneToSelf", "reserveOneToSelf", "action",
 ] as const
 
 function offerKey(instanceId: string, sourceInstanceId: string, effectId: string): string {
@@ -67,9 +68,11 @@ function canPayBounceStayCost(state: GameState, ownerPid: PlayerId, inst: CardIn
     if (cost.voidOneToSelf === true) return canPayVoidOneToSelf(state, ownerPid, inst, source) === null
     if (cost.voidOneToLife === true) return canPayVoidOneToLife(state, ownerPid, inst, source) === null
     if (cost.trashNonSoulOneToLife === true) return canPayTrashNonSoulOneToLife(state, ownerPid) === null
+    if (cost.reserveOneToSelf === true) return canPayReserveOneToSelf(state, ownerPid) === null
     if (cost.opponentLifeOneToVoid === true) return canPayOpponentLifeOneToVoid(state, ownerPid, inst) === null
     if (cost.coresToLeaving !== undefined) return canPayCoresToLeaving(state, ownerPid, source, cost.coresToLeaving)
     if (cost.summonSpiritFromHand !== undefined) return summonSpiritFromHandCandidates(state, ownerPid, inst, source, effect).length > 0
+    if (cost.action !== undefined) return reviveActionUnpayableReason(state, ownerPid, inst, source, effect) === null
     if (cost.kourinStack !== undefined) return kourinStackCandidates(state, ownerPid, inst, effect).length > 0
     if (cost.ownLifeOneToSelf === true) return canPayOwnLifeOneToSelf(state, ownerPid, inst) === null
     // ここへ来る cost 本軸は戻し経路で払えない形。alsoOnReturn 付きで書くと validate-cards が落ちる（#2398）
@@ -100,6 +103,7 @@ function payBounceStayCost(state: GameState, ownerPid: PlayerId, inst: CardInsta
     if (cost.voidOneToSelf === true) return payVoidOneToSelf(state, ownerPid, inst, source)
     if (cost.voidOneToLife === true) return payVoidOneToLife(state, ownerPid, inst, source)
     if (cost.trashNonSoulOneToLife === true) return payTrashNonSoulOneToLife(state, ownerPid, inst)
+    if (cost.reserveOneToSelf === true) return payReserveOneToSelf(state, ownerPid, inst)
     if (cost.opponentLifeOneToVoid === true) return payOpponentLifeOneToVoid(state, ownerPid, inst)
     if (cost.ownLifeOneToSelf === true) return payOwnLifeOneToSelf(state, ownerPid, inst, effect, soulFromLife)
     // kourinStack の支払い（重ねる手順）は、待機を解いて残したあと applyBounceStay が行う
@@ -123,6 +127,7 @@ function applyBounceStay(state: GameState, ownerPid: PlayerId, inst: CardInstanc
         // フィールドは離れるので、戻し待機のまま行き先だけを変える
         inst.waiting.to = "tegamoto"
         log(state, `${state.players[ownerPid].name}の${getCard(inst.cardId).name}は、${getCard(source.cardId).name}の効果で手札/デッキに戻る代わりに手元に置かれる。`)
+        runReviveThen(state, ownerPid, inst, effect, source.instanceId)
         return true
     }
     delete inst.waiting
@@ -143,6 +148,8 @@ function applyBounceStay(state: GameState, ownerPid: PlayerId, inst: CardInstanc
             log(state, `${state.players[ownerPid].name}の${getCard(other.cardId).name}は、${getCard(source.cardId).name}の効果で手札/デッキに戻る代わりに${stayed}。`)
         }
     }
+    // F48-17（BS48-059）：破壊から残ったときと同じ runReviveThen で続きを解決する
+    runReviveThen(state, ownerPid, inst, effect, source.instanceId)
     return true
 }
 
@@ -154,19 +161,39 @@ function findBounceStayOffer(
     for (const { pid: ownerPid, inst } of fresh) {
         const w = inst.waiting
         if (w?.kind !== "return" || w.resolving === true || w.to === "burst" || w.byOpponent !== true) continue
+        const suppressSelf = w.suppressLeaveEffects === true
         const level = currentLevel(inst).level
-        for (const effect of getCard(inst.cardId).effects) {
-            if (effect.kind !== "reviveOnDestroy" || effect.scope !== "self" || effect.optional !== true) continue
-            if (!alsoOnReturnCovers(effect, w.to)) continue
-            if (!entryActive(state, ownerPid, inst, effect, level)) continue
-            if (reviveLimitBlocked(state, ownerPid, effect, inst)) continue
-            if (!matchesTarget(state, ownerPid, inst, effect.filter, inst.instanceId)) continue
-            const key = offerKey(inst.instanceId, inst.instanceId, effect.id)
-            if (declined.includes(key)) continue
-            if (!canPayBounceStayCost(state, ownerPid, inst, inst, effect)) continue
-            return { ownerPid, inst, source: inst, effect, key }
+        if (!suppressSelf) {
+            for (const effect of getCard(inst.cardId).effects) {
+                if (effect.kind !== "reviveOnDestroy" || effect.scope !== "self" || effect.optional !== true) continue
+                if (!alsoOnReturnCovers(effect, w.to)) continue
+                if (!entryActive(state, ownerPid, inst, effect, level)) continue
+                if (reviveLimitBlocked(state, ownerPid, effect, inst)) continue
+                if (!matchesTarget(state, ownerPid, inst, effect.filter, inst.instanceId)) continue
+                const key = offerKey(inst.instanceId, inst.instanceId, effect.id)
+                if (declined.includes(key)) continue
+                if (!canPayBounceStayCost(state, ownerPid, inst, inst, effect)) continue
+                return { ownerPid, inst, source: inst, effect, key }
+            }
+            // 合体中ブレイヴの scope:"self" + whileCombined 由来（revive.ts と同じ形。SD54-010）
+            for (const brave of state.players[ownerPid].field.combinedBraves) {
+                if (!hostsOf(state.players[ownerPid], brave).some((h) => h.instanceId === inst.instanceId)) continue
+                const braveLevel = currentLevel(brave).level
+                for (const effect of getCard(brave.cardId).effects) {
+                    if (effect.kind !== "reviveOnDestroy" || effect.scope !== "self" || effect.whileCombined === undefined || effect.optional !== true) continue
+                    if (!alsoOnReturnCovers(effect, w.to)) continue
+                    if (!entryActive(state, ownerPid, brave, effect, braveLevel, inst)) continue
+                    if (reviveLimitBlocked(state, ownerPid, effect, brave)) continue
+                    if (!matchesTarget(state, ownerPid, inst, effect.filter, brave.instanceId)) continue
+                    const key = offerKey(inst.instanceId, brave.instanceId, effect.id)
+                    if (declined.includes(key)) continue
+                    if (!canPayBounceStayCost(state, ownerPid, inst, brave, effect)) continue
+                    return { ownerPid, inst, source: brave, effect, key }
+                }
+            }
         }
         for (const source of effectSources(state, ownerPid)) {
+            if (suppressSelf && (source.instanceId === inst.instanceId || (source.braveCombined === true && hostsOf(state.players[ownerPid], source).some((h) => h.instanceId === inst.instanceId)))) continue
             const sourceLevel = currentLevel(source).level
             for (const effect of getCard(source.cardId).effects) {
                 if (effect.kind !== "reviveOnDestroy" || effect.scope !== "ownAll" || effect.optional !== true) continue
@@ -194,6 +221,14 @@ export function suspendBounceStayChoiceIfNeeded(
     declined: string[] = [],
 ): boolean {
     if (state.winner) return false
+    const queuedDeclined = state.resumeStack
+        .filter((f): f is Extract<ResumeFrame, { kind: "bounceRedirectFlush" }> => f.kind === "bounceRedirectFlush")
+        .flatMap((f) => f.declined ?? [])
+    if (queuedDeclined.length > 0) {
+        const merged = [...declined]
+        for (const k of queuedDeclined) if (!merged.includes(k)) merged.push(k)
+        declined = merged
+    }
     while (true) {
         const offer = findBounceStayOffer(state, fresh, declined)
         if (!offer) return false
@@ -232,7 +267,75 @@ export function suspendBounceStayChoiceIfNeeded(
             declined = [...declined, offer.key]
             continue
         }
+        if (offer.effect.pickMany === true && offer.effect.cost?.action !== undefined) {
+            const groupCandidates = fresh
+                .filter(
+                    (m) =>
+                        m.pid === offer.ownerPid &&
+                        m.inst.waiting?.kind === "return" &&
+                        m.inst.waiting.resolving !== true &&
+                        m.inst.waiting.to !== "burst" &&
+                        alsoOnReturnCovers(offer.effect, m.inst.waiting.to) &&
+                        m.inst.waiting.byOpponent === true &&
+                        ((offer.effect.includeSelf === true && offer.source.instanceId === m.inst.instanceId) ||
+                            matchesTarget(state, offer.ownerPid, m.inst, offer.effect.filter, offer.source.instanceId)) &&
+                        !declined.includes(offerKey(m.inst.instanceId, offer.source.instanceId, offer.effect.id)),
+                )
+                .map((m) => m.inst)
+            if (groupCandidates.length >= 2) {
+                const nextDeclined = [...declined]
+                for (const c of groupCandidates) {
+                    const k = offerKey(c.instanceId, offer.source.instanceId, offer.effect.id)
+                    if (!nextDeclined.includes(k)) nextDeclined.push(k)
+                }
+                const maxPay = maxPayableReviveAction(state, offer.ownerPid, offer.source, offer.effect.cost.action, groupCandidates.length)
+                if (maxPay === 0) {
+                    declined = nextDeclined
+                    continue
+                }
+                if (!state.interactiveTargets) {
+                    const bodies = groupCandidates.slice(0, Math.min(groupCandidates.length, maxPay)).map((c) => c.instanceId)
+                    const hadFlush = state.resumeStack.some((f) => f.kind === "bounceRedirectFlush")
+                    queueBounceStayFlush(state, order, nextDeclined)
+                    startRevivePickManyPayAction(state, offer.ownerPid, offer.source, offer.effect, bodies, "bounce")
+                    if (state.pendingChoice) return true
+                    if (!hadFlush) {
+                        const idx = state.resumeStack.findIndex((f) => f.kind === "bounceRedirectFlush")
+                        if (idx >= 0) state.resumeStack.splice(idx, 1)
+                    }
+                    declined = nextDeclined
+                    continue
+                }
+                if (state.pendingChoice) {
+                    queueBounceStayFlush(state, order, declined)
+                    return true
+                }
+                suspendBouncePickManyBodies(
+                    state,
+                    offer.ownerPid,
+                    offer.source,
+                    offer.effect,
+                    groupCandidates.map((c) => c.instanceId),
+                    maxPay,
+                    order,
+                    declined,
+                )
+                return true
+            }
+        }
         if (!state.interactiveTargets) {
+            if (offer.effect.cost?.action !== undefined) {
+                const hadFlush = state.resumeStack.some((f) => f.kind === "bounceRedirectFlush")
+                queueBounceStayFlush(state, order, declined)
+                startRevivePayAction(state, offer.ownerPid, offer.inst, offer.source, offer.effect, "bounce")
+                if (state.pendingChoice) return true
+                if (!hadFlush) {
+                    const idx = state.resumeStack.findIndex((f) => f.kind === "bounceRedirectFlush")
+                    if (idx >= 0) state.resumeStack.splice(idx, 1)
+                }
+                if (offer.inst.waiting?.kind === "return") declined = [...declined, offer.key]
+                continue
+            }
             if (offer.effect.cost?.summonSpiritFromHand !== undefined) {
                 const indices = summonSpiritFromHandCandidates(state, offer.ownerPid, offer.inst, offer.source, offer.effect)
                 if (indices.length > 0) {
@@ -245,6 +348,9 @@ export function suspendBounceStayChoiceIfNeeded(
             }
             if (!applyBounceStay(state, offer.ownerPid, offer.inst, offer.source, offer.effect)) {
                 declined = [...declined, offer.key]
+            } else if (state.pendingChoice && !state.winner) {
+                queueBounceStayFlush(state, order, declined)
+                return true
             }
             continue
         }
@@ -297,6 +403,10 @@ export function applyBounceStayChoice(
         const effect = getCard(info.sourceCardId).effects.find((e): e is ReviveEffect => e.kind === "reviveOnDestroy" && e.id === info.effectId)
         if (inst && inst.waiting?.kind === "return" && source && effect && effect.cost?.handDiscardOne === true) {
             applyBounceStay(state, info.pid, inst, source, effect, cardIndex)
+            if (state.pendingChoice && !state.winner) {
+                queueBounceStayFlush(state, info.order, info.declined)
+                return null
+            }
             flush(state, info.order, info.declined)
             return null
         }
@@ -384,6 +494,18 @@ export function applyBounceStayChoice(
                 return null
             }
         }
+        if (effect.cost?.action !== undefined) {
+            const hadFlush = state.resumeStack.some((f) => f.kind === "bounceRedirectFlush")
+            queueBounceStayFlush(state, info.order, info.declined)
+            startRevivePayAction(state, info.pid, inst, source, effect, "bounce")
+            if (state.pendingChoice) return null
+            if (!hadFlush) {
+                const idx = state.resumeStack.findIndex((f) => f.kind === "bounceRedirectFlush")
+                if (idx >= 0) state.resumeStack.splice(idx, 1)
+            }
+            flush(state, info.order, info.declined)
+            return null
+        }
         if (effect.cost?.kourinStack !== undefined) {
             const indices = kourinStackCandidates(state, info.pid, inst, effect)
             if (indices.length > 1 && state.interactiveTargets) {
@@ -420,6 +542,10 @@ export function applyBounceStayChoice(
             return null
         }
         applyBounceStay(state, info.pid, inst, source, effect)
+    }
+    if (state.pendingChoice && !state.winner) {
+        queueBounceStayFlush(state, info.order, info.declined)
+        return null
     }
     flush(state, info.order, info.declined)
     return null

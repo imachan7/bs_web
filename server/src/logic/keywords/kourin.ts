@@ -8,10 +8,11 @@ import { noteCoverage } from "../../../../shared/coverage"
 import { unknownCondition } from "../../../../shared/unknownCondition"
 import { entryActive } from "../../../../shared/rules/effectStop"
 import { handCardUseTaxDenial } from "../../../../shared/rules/handCardTax"
-import { timedPlayerRules } from "../../../../shared/rules/constraints"
-import { canMoveKourinSoulFromField, godKourinDestSpirits, godKourinSourceGrandwalkers, instIsKourin, kourinCheck, kourinCheckCard, kourinSoulByHandDiscardEffect, kourinSoulToLifeEffect } from "../../../../shared/rules/kourin"
+import { soulCoreToTrashBlocked, timedPlayerRules } from "../../../../shared/rules/constraints"
+import { canMoveKourinSoulFromField, godKourinDestSpirits, godKourinSourceGrandwalkers, instIsKourin, kourinCardFieldMagicGrant, kourinCheck, kourinCheckCard, kourinSoulByHandDiscardEffect, kourinSoulToLifeEffect } from "../../../../shared/rules/kourin"
 import { judgeKourinSoul } from "../../../../shared/rules/kourinSoul"
 import { matchesTarget } from "../../../../shared/rules/targetFilter"
+import { isAttacking } from "../../../../shared/rules/battleSides"
 import { instKind } from "../../../../shared/rules/level"
 import { matchesPick } from "../actions/revealAction"
 import { applyFuuin, fuuinDenial } from "./fuuinGate"
@@ -27,7 +28,8 @@ import { oracleArrivalItems } from "../grandwalker/oracle"
 import type { ActionRegistry } from "../actions/types"
 import { separateBravesLostCondition, separateBravesOverLimit } from "../braveConditionGate"
 import { fireFieldEventTriggers, notifyHandDiscardedByEffect, notifyHandGained, queueHandReduced } from "../fieldEventTriggers"
-import { opponentBattlerSummonedOrKourinedHandExtraItems, ownKourinStackedHandItems, tryFreeSummonOnHandDiscard } from "../handFreeSummon"
+import { ownKourinStackedHandItems, tryFreeSummonOnHandDiscard } from "../handFreeSummon"
+import { opponentBattlerSummonedOrKourinedHandExtraItems } from "../summonOnOpponentAction"
 import { ownKourinStackedHandStackItems } from "./kourinHandStack"
 import { kourinOriginPositioned, type KourinOriginCandidate } from "../../../../shared/rules/kourinOrigin"
 import { boardResistanceAgainst } from "../../../../shared/rules/resistance"
@@ -36,12 +38,14 @@ import { finishSummonEffect } from "./burst"
 import { opponentOf } from "../../../../shared/rules/targetCandidates"
 import type { CardType, MoveKourinOriginFromOriginAction } from "../../type"
 import { isMoveKourinOriginAdd, runMoveKourinOriginAdd } from "./kourinAdd"
-import { canPayKourinOriginSummon, collectSummonTriggerItems, finishSummonSequence, hasTrashKourinReturnTrigger, returnTrashOnNameSummoned, summonFreeFromKourinOrigin } from "../summon"
+import { canPayKourinOriginSummon, collectSummonTriggerItems, finishSummonSequence, summonFreeFromKourinOrigin } from "../summon"
+import { hasTrashKourinReturnTrigger, returnTrashOnNameSummoned } from "../trashOnNameSummoned"
 import { isEffectPayPaid } from "../../../../shared/rules/effectPay"
 import { summonDenial } from "../summonGate"
 import { resolveAskedBraveCombineChoice } from "../braveCombineChoice"
 import { fireLifeLostTriggers } from "../lifeReducedTriggers"
 import { findBattler, findNexus, getCard, log, pushResumeFrames, resolveInOrder, suspend } from "../GameState"
+import { findFieldMagic, placeReserveCoresOnFieldMagic, takeFieldMagicForKourin } from "../zones/fieldMagic"
 import { onDeckInsertAt } from "../zones/deckFaceUp"
 import { recordLifeLoss, settleLifeZero } from "../lifeGate"
 import { checkNexusDeplete } from "../nexusVanish"
@@ -49,6 +53,7 @@ import { destroySpirit, grantedFamilies } from "../removal"
 import { wouldDeplete } from "../soulCore"
 import { moveSoulCoreWithTrigger } from "../soulCorePlaced"
 import { refreshLevelAsOverrides } from "../state/continuous"
+import { clearCardSwapTimedEffects } from "../state/timedCardSwap"
 import { requestChoice } from "../targeting"
 import { fireTrigger, hasGrantedTrigger } from "../triggers"
 import { currentRecordScope, recordMoved } from "../record"
@@ -388,13 +393,13 @@ export function doKourinByMode(
     if (typeof checked === "string") return "failed"
 
     // G47-26（BS47-X09 Lv1-2）：手札からの《煌臨》は「《煌臨》するとき」効果・ソウルコア移動より前に無効にできる（Q22950・Q22956）
-    if (mode.from === "hand" && skipHandUseNegate !== true) {
+    if ((mode.from === "hand" || mode.from === "tegamoto") && skipHandUseNegate !== true) {
         const res = tryOfferHandUseNegate(state, pid, kourinCardId, {
             kind: "kourin",
             targetInstanceId,
             mode,
             passFlash: state.isFlashTiming,
-        })
+        }, undefined, mode.from)
         if (res === "asked") return "pending"
         if (res === "negated") return "done"
     }
@@ -490,7 +495,8 @@ function stackKourin(
         | { discardPending: true }
         | { discardCardIds: string[] }
         | { godUseCore: true; grandwalkerId?: string; destSpiritId?: string }
-        | { godUseSoul: true },
+        | { godUseSoul: true }
+        | { fieldMagicCoresCount: number },
 ): "done" | "failed" | "pending" {
     const player = state.players[pid]
     const checked = kourinCardInZone(state, pid, kourinCardId, mode)
@@ -502,6 +508,40 @@ function stackKourin(
         return "failed"
     }
     const target = checked.candidates.find((s) => s.instanceId === targetInstanceId)!
+
+    // F3435-11（BSC34-X05・Q12348）：フィールドのマジックカードへ《煌臨》するとき、
+    // [ソウルコア]をトラッシュに置く前に自分のリザーブのコア1個以上をそのマジックカードに置く
+    if (getCard(target.cardId).type === "magic" && kourinCardFieldMagicGrant(kourinCardId)?.grant.requireReserveCore) {
+        if (typeof soulChoice === "object" && "fieldMagicCoresCount" in soulChoice) {
+            placeReserveCoresOnFieldMagic(state, pid, target, soulChoice.fieldMagicCoresCount)
+        } else if (target.cores === 0) {
+            if (player.reserve < 1) {
+                log(state, `${player.name}の${getCard(kourinCardId).name}はリザーブのコアが足りないため、重ねなかった。`)
+                passFlash(state, pid)
+                return "failed"
+            }
+            if (state.interactiveTargets && player.reserve >= 2) {
+                suspend(state, {
+                    pid,
+                    kind: "option",
+                    prompt: `${getCard(kourinCardId).name}：フィールドの${getCard(target.cardId).name}に置くリザーブのコア数を選んでください`,
+                    candidates: [],
+                    optional: false,
+                    stepper: true,
+                    action: { type: "kourinSoulChoiceInternal", cardId: kourinCardId, targetInstanceId, mode, fieldMagicCores: true },
+                    selfInstanceId: target.instanceId,
+                    sourceCardId: kourinCardId,
+                    effectDefId: checked.effect.id,
+                    options: Array.from({ length: player.reserve }, (_, i) => `${i + 1}個`),
+                })
+                return "pending"
+            }
+            const lv1Cores = getCard(kourinCardId).levels[0]?.cores ?? 1
+            const normalInReserve = player.reserve - (player.soulCore?.zone === "reserve" ? 1 : 0)
+            const autoCount = normalInReserve > 0 ? Math.min(Math.max(1, lv1Cores), normalInReserve) : 1
+            placeReserveCoresOnFieldMagic(state, pid, target, autoCount)
+        }
+    }
 
     // BS43-002：選び終えた手札を破棄して、[ソウルコア]をトラッシュに置いたものとして重ねる。
     // 破棄の誘発で選択待ちになったら、破棄済みの扱い（treatAsPlaced）で重ねる手順を再開する
@@ -633,7 +673,7 @@ function stackKourin(
         } else if (soulChoice === undefined) {
             const soulCoreKourinBanned = timedPlayerRules(state, pid).some((r) => r.type === "forbidSoulCoreKourin")
             const place = player.soulCore?.zone === "instance" ? "field" : player.soulCore?.zone
-            const canSoulBase = !soulCoreKourinBanned && place !== undefined && judgeKourinSoul(place, checked.effect.soul).ok
+            const canSoulBase = !soulCoreKourinBanned && place !== undefined && judgeKourinSoul(place, checked.effect.soul).ok && !(checked.effect.soul === "trash" && soulCoreToTrashBlocked(state, pid))
             const canGod = godKourinSourceGrandwalkers(state, pid, nexusNameContains).length > 0 && godKourinDestSpirits(state, pid, kourinCardId, coreTo).length > 0
             if (canGod && !canSoulBase) {
                 return stackKourin(state, pid, kourinCardId, targetInstanceId, mode, passFlash, { godUseCore: true })
@@ -668,7 +708,7 @@ function stackKourin(
     ) {
         const place = player.soulCore?.zone === "instance" ? "field" : player.soulCore?.zone
         const soulEffect = kourinSoulToLifeEffect(state, pid, target)
-        const canTrash = place !== undefined && judgeKourinSoul(place, "trash").ok && canMoveKourinSoulFromField(state, pid, "trash")
+        const canTrash = place !== undefined && judgeKourinSoul(place, "trash").ok && canMoveKourinSoulFromField(state, pid, "trash") && !soulCoreToTrashBlocked(state, pid)
         const canLife =
             soulEffect !== null &&
             place !== undefined &&
@@ -742,6 +782,11 @@ function stackKourin(
             }
         }
 
+        if (!canTrash && canLife && soulEffect !== null) {
+            // トラッシュに置けない間（opponentNoSoulCoreToTrash 等）はライフ行きだけが残るので聞かずにそちらで重ねる
+            noteCoverage(soulEffect, "kourinSoulToLife")
+            return stackKourin(state, pid, kourinCardId, targetInstanceId, { ...mode, soul: "life" }, passFlash, true)
+        }
         if (state.interactiveTargets && canLife && soulEffect !== null) {
             noteCoverage(soulEffect, "kourinSoulToLife")
             suspend(state, {
@@ -765,7 +810,7 @@ function stackKourin(
     const fromLife = effectiveSoulMoveTo !== null && soulBefore?.zone === "life"
     const fromInst =
         effectiveSoulMoveTo !== null && soulBefore?.zone === "instance"
-            ? (findBattler(player, soulBefore.instanceId) ?? player.field.nexuses.find((n) => n.instanceId === soulBefore.instanceId))
+            ? (findBattler(player, soulBefore.instanceId) ?? player.field.nexuses.find((n) => n.instanceId === soulBefore.instanceId) ?? findFieldMagic(player, soulBefore.instanceId))
             : undefined
     if (effectiveSoulMoveTo === "life") {
         // 【煌封印】でライフに置いたら《封印》として扱う（Q992。§6 の共通関数）。
@@ -780,7 +825,7 @@ function stackKourin(
             target.instanceId,
         )
     } else if (effectiveSoulMoveTo !== null) {
-        moveSoulCoreWithTrigger(state, pid, { zone: effectiveSoulMoveTo }, { by: "effect", effectPid: pid })
+        moveSoulCoreWithTrigger(state, pid, { zone: effectiveSoulMoveTo }, { by: "effect", effectPid: pid }, fromInst)
     }
     if (fromLife) {
         recordLifeLoss(state, pid, 1, null, "cost")
@@ -812,7 +857,7 @@ function stackKourin(
         (e) =>
             e.kind === "kourinOriginFreeSummon" &&
             entryActive(state, pid, target, e, preStackLevel) &&
-            (e.whileSelfAttacking !== true || state.battle?.attackerInstanceId === target.instanceId) &&
+            (e.whileSelfAttacking !== true || isAttacking(state, target.instanceId)) &&
             (e.phaseTurn === undefined ||
                 (state.phase === e.phaseTurn.phase &&
                     (e.phaseTurn.turn === "both" || (e.phaseTurn.turn === "own" ? pid === state.turnPlayer : pid !== state.turnPlayer)))) &&
@@ -835,6 +880,7 @@ function stackKourin(
     mine.push({ cardId: kourinCardId })
     kourins[pid] = mine
     clearOldCardFields(target)
+    clearCardSwapTimedEffects(state, target.instanceId)
     log(state, `${player.name}は${getCard(oldCardId).name}に${getCard(kourinCardId).name}を《煌臨》した。`)
     const kourinFrom: "hand" | "tegamoto" | "trash" | "other" =
         mode.from === "hand" || mode.from === "tegamoto" || mode.from === "trash" ? mode.from : "other"
@@ -870,16 +916,19 @@ function stackKourin(
     return "done"
 }
 
-// 重ねたあとの個体を、新しいカードの種類の置き場へ移す（ネクサスへ重ねたスピリットは
+// 重ねたあとの個体を、新しいカードの種類の置き場へ移す（ネクサス・場のマジックへ重ねたスピリットは
 // スピリットの置き場へ。種類が同じなら何もしない）
 function relocateKourinTarget(state: GameState, pid: PlayerId, target: CardInstance): void {
     const field = state.players[pid].field
-    const pools = [field.spirits, field.ultimates, field.nexuses]
-    const current = pools.find((pool) => pool.includes(target))
-    if (!current) return
     const type = getCard(target.cardId).type
     const dest = type === "ultimate" ? field.ultimates : type === "nexus" ? field.nexuses : field.spirits
-    if (current === dest) return
+    if (takeFieldMagicForKourin(state, pid, target)) {
+        dest.push(target)
+        return
+    }
+    const pools = [field.spirits, field.ultimates, field.nexuses]
+    const current = pools.find((pool) => pool.includes(target))
+    if (!current || current === dest) return
     current.splice(current.indexOf(target), 1)
     dest.push(target)
 }
@@ -1222,6 +1271,14 @@ const handlers = {
     },
     kourinSoulChoiceInternal: (ctx, action) => {
         const passFlash = action.mode.timing === "byEffect" || action.mode.timing === "stepStart" ? () => {} : passFlashAfterKourin
+        // F3435-11：フィールドのマジックに置くリザーブのコア数の答え
+        if (action.fieldMagicCores === true) {
+            const count = parseInt(ctx.chosenOption ?? "1", 10)
+            stackKourin(ctx.state, ctx.owner, action.cardId, action.targetInstanceId, action.mode, passFlash, {
+                fieldMagicCoresCount: Number.isFinite(count) && count >= 1 ? count : 1,
+            })
+            return
+        }
         // G46-20：《神煌臨》の支払い方／創界神ネクサス／置き先スピリットの答え
         if (action.godStage === "payMethod") {
             if (ctx.chosenOption === "創界神ネクサスのコア1個をスピリットに置く") {

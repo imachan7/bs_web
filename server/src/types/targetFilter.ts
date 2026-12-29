@@ -32,6 +32,8 @@ export interface TargetFilter {
     teamExclude?: string // このチームに所属しないカードだけ（「【アブソリューツ】を持たないスピリット」。BSC28-021、#1563。familyExclude と同じ形）
     sameTeamAsSelf?: true // 発生源（合体中ブレイヴならホスト）と1つ以上同じチームに所属する個体だけ（基準がチームを持たないときは対象なし。Q20941・Q20943。BSC23-042-1・23-043-2）
     cost?: { max?: number; min?: number; in?: number[]; notIn?: number[] } // in＝いずれかのコストと一致。notIn＝付与コスト込みでどのコストも一致しない
+    minPrintedCost?: number // 本来のコスト（印刷コスト。合体ブレイヴ・コスト増減・付与コストを無視）がこれ以上（BS50-RV010「本来のコストが6以下」。costIgnoringBraves とは別）
+    maxPrintedCost?: number // 本来のコストがこれ以下（同上）
     costIgnoringBraves?: number | { max?: number; min?: number } // 合体ブレイヴのコストを0として数えたコスト（instCostWithoutBraves）への絞り込み。数値＝完全一致、{max/min}＝範囲。通常の cost 軸とは独立に AND で効く（BS29-053・BS31-114。コスト0扱いはこの絞り込みの中だけで、破壊時点のコスト記録は元のまま＝Q19343・Q19344・Q25425。解決中の他の効果にも及ばない＝Q25426）
     colorNotInRevealed?: true // **データ専用の印**：revealOpponentBurst の then の中だけで書く。オープンしたカードの色が解決時に colorNotIn へ置き換わる（色は action で運ぶ。設計の原則3）。置き換え前の形を matchesTarget は読まない
     level?: number[] // currentLevel がこれに含まれる
@@ -52,6 +54,7 @@ export interface TargetFilter {
     cores?: number // 実際に置かれているコア数がこれと一致する（BS05ドラグノ爆弾兵：コア1個）
     minCores?: number // 実際に置かれているコア数がこれ以上
     originallyNexus?: true // カードデータの種別がネクサスの個体だけ（いまスピリットとして扱われているネクサス。26RBS02-X18「本来はネクサスの自分のスピリット」）
+    tenshinOnly?: true // 【転神】している創界神ネクサスだけ（isTenshin で判定。WSB-7・BS49-078・BS49-RV007）
     imajinOnly?: true // 異魔神ブレイヴだけ（braveKind＝isImajinBrave で判定。系統を書き換えられても維持される。Q29235・BS38-RVX06）
     maxCores?: number // 実際に置かれているコア数がこれ以下（cores＝完全一致とは別軸。BS03水龍王リヴァイア：コアが3個以下）
     uncombined?: true // **合体していない**スピリットだけ（instIsCombined が false。BS11-X04 宝瓶神機アクア・エリシオン＝リフレッシュステップで1体しか回復できない対象）
@@ -61,6 +64,7 @@ export interface TargetFilter {
     notBlocking?: true // 現在のバトルのブロッカーではない（バトル外では全員が該当）
     blocking?: true // 現在のバトルのブロッカー（board.battle.blockerInstanceId と一致）
     notInBattle?: true // 現在のバトルのアタッカーでもブロッカーでもない（inBattle の否定。バトル外では全員が該当）
+    attackedThisTurn?: true // このターンにアタックを宣言した個体だけ（CardInstance.attackedThisTurn。F49-2・BS49-041 等）
     underCardsMin?: number // 下にあるカード（裏向き）がこの枚数以上（BS27）
     inBattle?: true // 現在のバトルのアタッカーかブロッカー（26RBS02-019「アタック/ブロックしている相手のスピリット」）
     rested?: true // 疲労状態（isRested）のものだけ（BS05吸血女王カーミラ：範囲破壊の疲労限定）
@@ -130,6 +134,7 @@ export interface TargetFilter {
     braveFamily?: FamilyFilter // この系統を持つブレイヴと合体しているスピリットだけ（ホスト自身の系統ではなく、合体しているブレイヴのカード側を見る。配列＝いずれか）
     braveName?: string // このカード名のブレイヴと合体しているスピリットだけ（braveFamily の兄弟。ホスト自身の名前ではなく、合体しているブレイヴのカード名を見る。BSC16-023-2）
     combinedWithSymbollessBrave?: true // シンボルを持たないブレイヴと合体しているスピリットだけ（合体中のブレイヴの現在シンボル数が0のものが1つ以上。BS36 F1）
+    combinedWithSagaBrave?: true // 神話ブレイヴ（braveKind: "saga"）と合体している個体だけ（系統「神話」では決めない。Q29236）
     symbolless?: true // 現在シンボル数が0の個体だけ（ブレイヴ自身のシンボル0判定等。BS36 F1）
     braveInSpiritState?: true // **スピリット状態のブレイヴ**だけ（＝カード種別がブレイヴで、合体せず field.spirits にいる個体）。
     // BS10-083 魔星輝く古戦場Lv2／BS10-086 巨星望む大樹／BS10-X06 天蠍神騎スコル・スピア
@@ -155,6 +160,7 @@ export interface TargetFilter {
     instanceIn?: string[] // 内部用：対象をこの個体に限る（bindEventTargets が書く。カードデータには書かない）
     instanceIds?: string[] // 指定した個体の instanceId（directAttack が続く action へ書き換えて運ぶ）
     highestBp?: true // 候補の中で実効BPが最も高いものだけ（同値が複数なら対象選択で使い側が選ぶ。destroy の相手側プールで解決）
+    lowestBp?: true // 候補の中で実効BPが最も低いものだけ（同値が複数なら対象選択で使い側が選ぶ。効果を受けないものを除く Q17211。destroy の相手側プールで解決）
     highestLevel?: true // 候補の中で現在Lvが最も高いものだけ（同Lvが複数なら対象選択で使い側が選ぶ。exhaust の相手側プールで解決）
     highestCost?: true // 候補の中でコスト（合体・増減込み）が最も高いものだけ（同値が複数なら対象選択で使う側が選ぶ。destroy の相手側プールで解決。F26・BS35-X06-3）
     lowestCost?: true // 候補の中でコスト（合体・増減込み）が最も低いものだけ（同値が複数なら対象選択で使う側が選ぶ。destroy の相手側プールで解決。F19・BS38-059-1）

@@ -17,7 +17,7 @@ import { seriesByEra } from "../../public/src/deck/logic/series"
 
 console.log("=== 編の定義とカード・弾の判定 ===")
 {
-    assert(ERAS.length === 9, "編は9つ")
+    assert(ERAS.length === 10, "編は10")
     assert(eraIndexOfSeries("BS01") === 0 && eraIndexOfSeries("BS09") === 0, "BS01-09は第一弾〜超星")
     assert(eraIndexOfSeries("SD02") === 0 && eraIndexOfSeries("SD03") === 1, "SD02まで第一弾〜超星、SD03から星座編")
     assert(eraIndexOfSeries("BS13") === 1 && eraIndexOfSeries("BS14") === 2, "BS13星座編・BS14覇王編")
@@ -43,7 +43,7 @@ console.log("=== デッキの環境区分は最も新しい編 ===")
     assert(deckEraIndex({ "BS33-001": 39, "BS55-XX01": 1 }) === AFTER_ERA_INDEX, "将来弾が入れば神煌臨編より後")
     assert(deckEraIndex({ "BS31-001": 0, "BS01-001": 40 }) === 0, "枚数0のカードは数えない")
     assert(deckEraIndex({}) === null, "空デッキはその他")
-    assert(eraLabel(1) === "星座編" && eraLabel(null) === "その他" && eraLabel(AFTER_ERA_INDEX) === "神煌臨編より後", "表示名")
+    assert(eraLabel(1) === "星座編" && eraLabel(null) === "その他" && eraLabel(AFTER_ERA_INDEX) === "超煌臨編より後", "表示名")
 }
 
 console.log("=== 弾の絞り込み（編 → 通常弾・デッキ・BSC・プロモ） ===")
@@ -105,7 +105,7 @@ console.log("=== 棚の区分け（古い順・その他は最後・空の編は
         { name: "v", eraIndex: AFTER_ERA_INDEX },
     ]
     const groups = groupByEra(items, (it) => it.eraIndex)
-    assert(groups.map((g) => g.heading).join(",") === "第一弾〜超星,烈火伝編,神煌臨編より後,その他", "見出しの順")
+    assert(groups.map((g) => g.heading).join(",") === "第一弾〜超星,烈火伝編,超煌臨編より後,その他", "見出しの順")
     assert(groups[1]!.items.length === 2, "同じ編はまとまる")
     assert(groupByEra([], (it: { eraIndex: number | null }) => it.eraIndex).length === 0, "空なら見出しなし")
 }
@@ -127,7 +127,7 @@ console.log("=== 現在のプールの全接頭辞・番号帯の区分（#1277�
     // BSC の期割り当て境界
     assert(eraIndexOfSeries("BSC04") === 0 && eraIndexOfSeries("BSC08") === 1 && eraIndexOfSeries("BSC11") === 2, "BSC01-04/05-08/09-11")
     assert(eraIndexOfSeries("BSC14") === 3 && eraIndexOfSeries("BSC20") === 5 && eraIndexOfSeries("BSC24") === 5, "BSC12-14/20-24")
-    assert(eraIndexOfSeries("BSC25") === 6 && eraIndexOfSeries("BSC30") === 7 && eraIndexOfSeries("BSC32") === 8 && eraIndexOfSeries("BSC34") === AFTER_ERA_INDEX, "BSC25は十二神皇編・BSC30は煌臨編・BSC32は神煌臨編・BSC34はその後")
+    assert(eraIndexOfSeries("BSC25") === 6 && eraIndexOfSeries("BSC30") === 7 && eraIndexOfSeries("BSC32") === 8 && eraIndexOfSeries("BSC34") === 9 && eraIndexOfSeries("BSC36") === AFTER_ERA_INDEX, "BSC25は十二神皇編・BSC30は煌臨編・BSC32は神煌臨編・BSC34は超煌臨編・BSC36はその後")
     // 第7期プロモ（プールにまだ無い）と単体確認カード
     assert(eraIndexOfSeries("P15") === 5 && eraIndexOfSeries("PX15") === 5 && eraIndexOfSeries("SJ15") === 5, "P15・PX15・SJ15は烈火伝編")
     assert(eraIndexOfCardId("X13-09") === 5 && eraIndexOfCardId("X13-01") === 3, "X13-09だけ烈火伝編、他は剣刃編")

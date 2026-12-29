@@ -3,10 +3,12 @@
 import { COLOR_LABELS } from "../../../../data/constants"
 import { refreshLevelAsOverrides } from "../state/continuous"
 import { placeNexusOnField } from "../nexusZone"
-import { canTakeBattleRole, setBattler } from "../battler"
+import { canTakeBattleRole, designateAttackTarget, promoteToAttacker, setBattler } from "../battler"
+import { battleSides, isAttacking } from "../../../../shared/rules/battleSides"
 import { hasOwnNexusBounceProtection } from "../destroyGate"
 import { grantedTargetKinds } from "../targetKindsGrant"
 import { targetableSpirits, targetableNexuses } from "../targeting"
+import { nonGrandwalkerCombinedBraves } from "../../../../shared/rules/sagaBrave"
 import { isTrashWaiting } from "../../../../shared/rules/waiting"
 import { queueWhenSummoned, whenSummonedApplies } from "../whenSummoned"
 import { takeFromTrash, trashTakeableByEffect } from "../zones/trash"
@@ -23,10 +25,12 @@ import { summonBurstCardFreeHandler } from "./summonFromBurst"
 import { placeDenial, summonDenial } from "../summonGate"
 import { askSummonCores, sourceKeepOf } from "../summonCores"
 import { resolveFunsai } from "../keywords/funsai"
+import { extraTurnOrStepBlocked } from "../extraTurn"
 import { resolveOpenedWithLifeCrush } from "../keywords/openedBy"
 import { handleLifeCrushUpTo } from "./lifeCrushUpTo"
 import type { CardInstance, EffectAction } from "../../type"
-import { createInstance, currentLevel, draw, findNexus, getCard, log, noteBraveHostChoice, summonMinCores, opponentOf, pushResumeFrames, pushSameEffectContinuation, resolveInOrder, suspend, findBattler } from "../GameState"
+import { clearBattle, createInstance, currentLevel, draw, findNexus, getCard, log, noteBraveHostChoice, summonMinCores, opponentOf, pushResumeFrames, pushSameEffectContinuation, resolveInOrder, suspend, findBattler } from "../GameState"
+import { discardWaitingEffectsForStepEnd, transitionAfterStepEnd } from "../stepEnd"
 import { destroyCombinedBrave, destroyCombinedBraves, returnCombinedBraveToHand, returnCombinedBraveToDeckBottom, returnNexusToHand, returnNexusToDeckBottom, returnSpiritToHand, returnSpiritToDeckBottom, destroyNexus, destroySpirit, emitEvent, findSpiritAny, resistanceAgainst, fireFieldEventTriggers, fireSummonSequence, fireSummonTrigger, fireTrigger, instanceSymbolCount, fireNexusDeployed, countEffectCounter, refreshSpirit, requestCardChoice, requestChoice, requestUpToChoice, requestActivationConfirm, resolveKoboOnBattleEnd, summonFreeFromHandIndex, summonFreeFromTrashIndex, tryInteractiveTargetChoice } from "../EffectModules"
 import { isImajinBrave } from "../../../../shared/rules/imajin"
 import { noteCoverage } from "../../../../shared/coverage"
@@ -140,6 +144,7 @@ const extraAttackStepHandler: ActionHandler<"extraAttackStep"> = (ctx) => {
         log(state, `${sourceName}：自分のターンではないため、アタックステップは追加されない。`)
         return
     }
+    if (extraTurnOrStepBlocked(state, owner)) return void log(state, `${sourceName}：${state.players[owner].name}は相手の効果により追加のステップを行えない。`)
     if (state.extraAttackStepPending === true) {
         log(state, `${sourceName}：すでにアタックステップの追加が予約されている。`)
         return
@@ -154,6 +159,7 @@ const extraTurnStepsHandler: ActionHandler<"extraTurnSteps"> = (ctx) => {
         log(state, `${sourceName}：自分のターンではないため、追加のステップは行われない。`)
         return
     }
+    if (extraTurnOrStepBlocked(state, owner)) return void log(state, `${sourceName}：${state.players[owner].name}は相手の効果により追加のステップを行えない。`)
     state.extraTurnStepsPending = true
     log(state, `${sourceName}：このターンのアタックステップ終了後に、コア・ドロー・リフレッシュ・メイン・アタックの各ステップを1回ずつ行う。`)
 }
@@ -170,23 +176,23 @@ const endAttackStepHandler: ActionHandler<"endAttackStep"> = (ctx, action) => {
     const { state, owner, opp, self, sourceName, srcColors, srcType, destroyContext, targetInstanceId, chosenOption, chosenCardIndex } = ctx
         // 妖機妃ソール：破壊時に相手ターンのアタックステップを終了させる（onlyOpponentTurn）。
         // 既存の endAttackStepAfterBattle フラグ（forceEndTurnIfFlagged）をそのまま再利用する。
-        if (action.onlyOpponentTurn === true && owner === state.turnPlayer) {
-            log(state, `${sourceName}：自分のターンなので終了しない。`)
-            return
-        }
-        if (state.phase !== "attack") {
-            log(state, `${sourceName}：アタックステップではないため終了しない。`)
-            return
-        }
+        if (action.onlyOpponentTurn === true && owner === state.turnPlayer) return log(state, `${sourceName}：自分のターンなので終了しない。`)
+        if (state.phase !== "attack") return log(state, `${sourceName}：アタックステップではないため終了しない。`)
         if (interceptActionTaxNegate(ctx, action)) return
-        if (attackStepEndBlockedByEffect(state, owner)) {
-            log(state, `${sourceName}：アタックステップを終了できない効果により、アタックステップは終了しない。`)
+        if (attackStepEndBlockedByEffect(state, owner)) return log(state, `${sourceName}：アタックステップを終了できない効果により、アタックステップは終了しない。`)
+        if (action.immediate === true) {
+            log(state, `${sourceName}：ただちにこのターンのアタックステップを終了する。`)
+            state.battleEndActions = []
+            discardWaitingEffectsForStepEnd(state)
+            if (state.battle) clearBattle(state)
+            // 待機中のカードを行き先へ移す途中で、ブレイヴを残すかの確認で止まることがある
+            if (state.pendingChoice) pushResumeFrames(state, [{ kind: "action", selfInstanceId: null, actorPid: owner, action: { type: "endCurrentStepTransition", phase: "attack" } }])
+            else transitionAfterStepEnd(state, "attack")
             return
         }
         state.endAttackStepAfterBattle = true
-        state.endAttackStepActorPid = owner
+        ;(state.endAttackStepReservations ??= []).push({ pid: owner })
         log(state, `${sourceName}：このターンのアタックステップを終了する。`)
-        return
 }
 
 const endTurnHandler: ActionHandler<"endTurn"> = (ctx, action) => {
@@ -201,6 +207,17 @@ const endTurnHandler: ActionHandler<"endTurn"> = (ctx, action) => {
 
 const endAttackStepAfterBattleHandler: ActionHandler<"endAttackStepAfterBattle"> = (ctx, action) => {
     const { state, owner, opp, self, sourceName, srcColors, srcType, destroyContext, targetInstanceId, chosenOption, chosenCardIndex } = ctx
+    const reserve = (): void => {
+        state.endAttackStepAfterBattle = true
+        ;(state.endAttackStepReservations ??= []).push({
+            pid: owner,
+            ...(action.cond !== undefined ? { cond: action.cond } : {}),
+            ...(ctx.sourceCardId !== undefined ? { sourceCardId: ctx.sourceCardId } : {}),
+            ...(srcType !== undefined ? { sourceType: srcType } : {}),
+            ...(srcColors !== undefined ? { sourceColors: [...srcColors] } : {}),
+            ...(ctx.usedVia === "accel" ? { fromAccel: true as const } : {}),
+        })
+    }
         // バトル中のみ有効：フラグを立て、バトル終了直後にターン終了処理側で強制実行する
         if (!state.battle) {
             if (action.alsoOutsideBattle && state.phase === "attack") {
@@ -209,9 +226,7 @@ const endAttackStepAfterBattleHandler: ActionHandler<"endAttackStepAfterBattle">
                     log(state, `${sourceName}：アタックステップを終了できない効果により、アタックステップは終了しない。`)
                     return
                 }
-                if (action.cond === undefined) delete state.endAttackStepCondCheck
-                state.endAttackStepAfterBattle = true
-                state.endAttackStepActorPid = owner
+                reserve()
                 log(state, `${sourceName}：このターンのアタックステップを終了する。`)
                 return
             }
@@ -232,16 +247,8 @@ const endAttackStepAfterBattleHandler: ActionHandler<"endAttackStepAfterBattle">
             log(state, `${sourceName}：アタックステップを終了できない効果により、アタックステップは終了しない。`)
             return
         }
-        // 無条件の終了が先にも後にも1つあれば、条件つき（081）より優先する
-        const unconditionalAlready = state.endAttackStepAfterBattle && !state.endAttackStepCondCheck
-        if (action.cond === undefined) delete state.endAttackStepCondCheck
-        else if (!unconditionalAlready) state.endAttackStepCondCheck = { pid: owner, cond: action.cond }
-        state.endAttackStepAfterBattle = true
-        state.endAttackStepActorPid = owner
-        log(
-            state,
-            `${sourceName}：このバトルが終了したとき、アタックステップを終了する。`,
-        )
+        reserve()
+        log(state, `${sourceName}：このバトルが終了したとき、アタックステップを終了する。`)
         return
 }
 
@@ -258,16 +265,16 @@ const swapBattlerHandler: ActionHandler<"swapBattler"> = (ctx, action) => {
             log(state, `${sourceName}：バトルが発生していないため使用できなかった。`)
             return
         }
-        const battleAttackerPid = state.turnPlayer
-        const battleDefenderPid = opponentOf(battleAttackerPid)
+        const { attackerPid: battleAttackerPid, defenderPid: battleDefenderPid } = battleSides(state)
         let swapSide: "attacker" | "blocker"
         let currentBattlerId: string
-        if (owner === battleAttackerPid) {
-            swapSide = "attacker"
-            currentBattlerId = state.battle.attackerInstanceId
-        } else if (owner === battleDefenderPid && state.battle.blockerInstanceId) {
+        // 持ち主自身へのアタックでは両方が自分側になる。アタックしている方は効果を受けない（BS48-X10）のでブロッカーを先に見る
+        if (owner === battleDefenderPid && state.battle.blockerInstanceId) {
             swapSide = "blocker"
             currentBattlerId = state.battle.blockerInstanceId
+        } else if (owner === battleAttackerPid) {
+            swapSide = "attacker"
+            currentBattlerId = state.battle.attackerInstanceId
         } else {
             log(state, `${sourceName}：使用者がバトルに参加していないため使用できなかった。`)
             return
@@ -381,11 +388,11 @@ const lifeCrushHandler: ActionHandler<"lifeCrush"> = (ctx, action) => {
         const nextAction = cap !== undefined ? { ...action, lifeGuardCap: cap } : action
         const dest =
             action.dest === "trash"
-                ? "trash"
+                ? (lifeCoresRedirectDest(state, opp, spiritLifeSource(owner, ctx.srcType, self), "trash") ?? "trash")
                 : action.dest === "void"
                   ? "void"
                   : action.dest === "reserve"
-                    ? (lifeCoresRedirectDest(state, opp, spiritLifeSource(owner, ctx.srcType, self), { pid: owner, type: srcType, inst: self, ...(ctx.sourceCardId !== undefined ? { cardId: ctx.sourceCardId } : {}) }) ?? "reserve")
+                    ? (lifeCoresRedirectDest(state, opp, spiritLifeSource(owner, ctx.srcType, self), "reserve", { pid: owner, type: srcType, inst: self, ...(ctx.sourceCardId !== undefined ? { cardId: ctx.sourceCardId } : {}) }) ?? "reserve")
                     : (() => {
                           throw new Error(`lifeCrush: 想定外の dest (${String(action.dest)})`)
                       })()
@@ -408,19 +415,15 @@ const lifeCrushHandler: ActionHandler<"lifeCrush"> = (ctx, action) => {
         // dest:"void" はボイド行き（ゲームから完全に取り除く。BS15-027虚天帝ホウオウガ）
         // dest:"redirectedVoid" はリザーブ→ボイド振り替え（BS35-073。[ソウルコア]はボイドに置けずリザーブへ。Q22727・Q22728）
         if (dest === "trash") player.trashCores += dealt
-        else if (dest === "redirectedVoid") {
-            if (soulTaken) player.reserve += 1
-        } else if (dest !== "void") player.reserve += dealt
+        else if (dest === "redirectedVoid") { if (soulTaken) player.reserve += 1 }
+        else if (dest === "redirectedVoidOrTrash") { if (soulTaken) player.trashCores += 1 }
+        else if (dest !== "void") player.reserve += dealt
         const destLabel =
-            dest === "trash"
-                ? "トラッシュ"
-                : dest === "void"
-                  ? "ボイド"
-                  : dest === "redirectedVoid"
-                    ? soulTaken
-                        ? "ボイド（[ソウルコア]はリザーブ）"
-                        : "ボイド"
-                    : "リザーブ"
+            dest === "trash" ? "トラッシュ"
+            : dest === "void" ? "ボイド"
+            : dest === "redirectedVoid" ? (soulTaken ? "ボイド（[ソウルコア]はリザーブ）" : "ボイド")
+            : dest === "redirectedVoidOrTrash" ? (soulTaken ? "ボイド（[ソウルコア]はトラッシュ）" : "ボイド")
+            : "リザーブ"
         log(
             state,
             `${sourceName}：${player.name}のライフからコア${dealt}個を${destLabel}に置いた。（残りライフ${player.life}）`,
@@ -877,6 +880,7 @@ function summonFromHandFreeHandler(ctx: ActionCtx, rawAction: Extract<EffectActi
             ...(action.payCost && action.costPaidAsIfCounter !== undefined ? { paidAsIf: countEffectCounter(state, owner, self, action.costPaidAsIfCounter) } : {}),
             ...(action.skipOnSummon ? { skipOnSummon: action.skipOnSummon } : {}),
             ...(action.destroyAtBattleEnd ? { destroyAtBattleEnd: true as const } : {}),
+            ...(action.forbidOpponentBurst ? { forbidOpponentBurst: true as const } : {}),
             ...(action.payCost && ctx.paySources ? { paySources: ctx.paySources } : {}),
             ...(action.reserveOnly ? { reserveOnly: true as const } : {}),
             ...(sourceKeep !== undefined ? { sourceKeep } : {}),
@@ -1442,17 +1446,14 @@ const directAttackHandler: ActionHandler<"directAttack"> = (ctx, action) => {
     const { state, owner, opp, self, sourceName, sourceCardId, srcColors, srcType, targetInstanceId } = ctx
     const battle = state.battle
     if (action.designatedId !== undefined && action.confirmed) {
-        if (!self || !battle || battle.blockerInstanceId !== null || (!action.allowRedesignate && battle.directedTargetInstanceId !== undefined) || battle.attackerInstanceId !== self.instanceId) return
+        if (!self || !battle || battle.blockerInstanceId !== null || (!action.allowRedesignate && battle.directedTargetInstanceId !== undefined) || !isAttacking(state, self.instanceId)) return
         const target = battlers(state.players[opp]).find((c) => c.instanceId === action.designatedId)
         if (!target) return
-        battle.directed = true
-        battle.directedTargetInstanceId = target.instanceId
-        battle.directedSeq = ++state.eventSeq
-        delete battle.renjin // 【連刃】と競合したら後から発揮した方が残る（Q943）
+        designateAttackTarget(state, battle, self, target)
         log(state, `${state.players[owner].name}の${getCard(self.cardId).name}は${getCard(target.cardId).name}を指定してアタックする。`)
         return
     }
-    if (!self || !battle || battle.blockerInstanceId !== null || (!action.allowRedesignate && battle.directedTargetInstanceId !== undefined) || battle.attackerInstanceId !== self.instanceId) {
+    if (!self || !battle || battle.blockerInstanceId !== null || (!action.allowRedesignate && battle.directedTargetInstanceId !== undefined) || !isAttacking(state, self.instanceId)) {
         log(state, `${sourceName}：指定してアタックする相手を立てられなかった。`)
         return
     }
@@ -1492,18 +1493,15 @@ const directAttackHandler: ActionHandler<"directAttack"> = (ctx, action) => {
                 .map((id) => battlers(state.players[opp]).find((c) => c.instanceId === id))
                 .filter((c): c is CardInstance => c !== undefined)
             if (validTargets.length === 0) return
-            battle.directed = true
-            battle.directedTargetInstanceId = validTargets[0]!.instanceId
+            designateAttackTarget(state, battle, self, validTargets[0]!)
             if (validTargets[1] !== undefined) battle.directedCoTargetInstanceId = validTargets[1].instanceId
             else delete battle.directedCoTargetInstanceId
-            battle.directedSeq = ++state.eventSeq
             if (action.minLevel !== undefined) battle.directedMinLevel = action.minLevel
             if (action.battleOpponentLeftEffectId !== undefined) {
                 battle.directedOpponentLeftEffectId = action.battleOpponentLeftEffectId
                 noteHeldKeyword(state, owner, self, "shinRenjin")
                 noteHeldKeyword(state, owner, self, "mugenEn")
             }
-            delete battle.renjin
             const names = validTargets.map((t) => getCard(t.cardId).name).join("・")
             log(state, `${state.players[owner].name}の${getCard(self.cardId).name}は${names}を指定してアタックする。`)
         }
@@ -1621,10 +1619,7 @@ const directAttackHandler: ActionHandler<"directAttack"> = (ctx, action) => {
         }
         return
     }
-    battle.directed = true
-    battle.directedTargetInstanceId = chosen.instanceId
-    battle.directedSeq = ++state.eventSeq
-    delete battle.renjin // 【連刃】と競合したら後から発揮した方が残る（Q943）
+    designateAttackTarget(state, battle, self, chosen)
     log(state, `${state.players[owner].name}の${getCard(self.cardId).name}は${getCard(chosen.cardId).name}を指定してアタックする。`)
     if (nextActions.length > 0) ctx.resolve({ type: "sequence", keepScope: true, actions: nextActions })
 }
@@ -1664,7 +1659,7 @@ const removeOneOfAnyTypeHandler: ActionHandler<"removeOneOfAnyType"> = (ctx, act
                   : []
         ).filter(imajinMatch)
         const ultimates = types.includes("ultimate") && action.imajinOnly !== true ? targetableSpirits(state, opp, undefined, { kinds: ["ultimate"] }) : []
-        const braves = (types.includes("brave") || types.includes("combinedBrave") ? oppPlayer.field.combinedBraves : []).filter(imajinMatch)
+        const braves = (types.includes("brave") || types.includes("combinedBrave") ? nonGrandwalkerCombinedBraves(oppPlayer) : []).filter(imajinMatch)
         const nexuses = types.includes("nexus") && action.imajinOnly !== true ? targetableNexuses(state, opp) : []
         const battlerCandidates = [...spirits, ...ultimates]
         let candidates: CardInstance[] = [...battlerCandidates, ...braves, ...nexuses]
@@ -1869,10 +1864,11 @@ const treatAsUnblockedLabel = (when: "always" | "blockerLevel1" | "levelAtLeastB
 // 指定アタックと競合したら後から発揮した方が残る（Q943）ので、ここで指定を消す
 const renjinHandler: ActionHandler<"renjin"> = (ctx, action) => {
     const { state, self, sourceName } = ctx
-    if (!state.battle || !self || state.battle.attackerInstanceId !== self.instanceId || state.battle.blockerInstanceId !== null) {
+    if (!state.battle || !self || !isAttacking(state, self.instanceId) || state.battle.blockerInstanceId !== null) {
         log(state, `${sourceName}：【連刃】は発揮されなかった。`)
         return
     }
+    promoteToAttacker(state.battle, self.instanceId)
     state.battle.renjin = {
         sourceInstanceId: self.instanceId,
         seq: ++state.eventSeq,

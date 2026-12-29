@@ -2,7 +2,7 @@
 import { referencedNexuses } from "../../../../shared/rules/grandwalker"
 import { isTrashWaiting } from "../../../../shared/rules/waiting"
 import { entryActive } from "../../../../shared/rules/effectStop"
-import { trashCardEffectsDisabled, battlers } from "../../../../shared/rules"
+import { trashCardEffectsDisabled, battlers, pierces } from "../../../../shared/rules"
 import { noteCoverage } from "../../../../shared/coverage"
 import type { CardInstance, CardType, GameState, PlayerId } from "../../type"
 import { currentLevel, getCard, log, opponentOf, requestTrashReturn } from "../GameState"
@@ -114,7 +114,7 @@ function exhaustBlocked(
     const bofu = cause.kind === "effect" ? cause.bofu : undefined
     if (
         cause.kind === "effect" &&
-        cause.source.pierce !== "all" &&
+        !pierces(cause.source.pierce, null) &&
         !cause.skipPrevention &&
         causeType !== undefined &&
         preventExhaustByPay(state, ownerPid, inst, {

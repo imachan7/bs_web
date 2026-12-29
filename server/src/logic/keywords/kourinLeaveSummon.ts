@@ -64,6 +64,8 @@ function levelForLeave(inst: CardInstance): number {
 }
 
 function activeHostLeaveEffect(state: GameState, pid: PlayerId, inst: CardInstance, byOpponentEffect: boolean): HostLeaveEffect | undefined {
+    // F49-16（BS49-RV004）：この効果で戻るスピリット自身の効果は発揮されない
+    if (inst.waiting?.kind === "return" && inst.waiting.suppressLeaveEffects === true) return undefined
     const level = levelForLeave(inst)
     for (const effect of getCard(inst.cardId).effects) {
         if (effect.kind !== "summonKourinOriginsOnLeave" || effect.scope !== "host") continue

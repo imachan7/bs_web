@@ -67,7 +67,7 @@ export function doUseHandBurstEffect(
     if (denial || cardId === undefined) return denial
     const card = getCard(cardId)
     const cost = effectiveCost(state, pid, card)
-    const payError = validatePaySources(state, pid, cost, paySources, paySoulCoreFromReserve)
+    const payError = validatePaySources(state, pid, cost, paySources, paySoulCoreFromReserve, undefined, undefined, paySoulCoreFromReserve === true)
     if (payError) return payError
     const fieldPaid = (paySources ?? []).reduce((sum, s) => sum + s.count, 0)
     const handTaxErr = handCardUseTaxDenial(state, pid, Math.max(0, cost - fieldPaid))

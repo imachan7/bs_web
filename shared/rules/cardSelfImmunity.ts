@@ -11,7 +11,7 @@ import { card } from "../cardDb"
 import { zoneSpiritEffectsDisabled } from "./constraints"
 import { handImmunitySuppressed } from "./handImmunity"
 
-export type SelfImmunityZone = "hand" | "tegamoto" | "trash" | "revealed" | "kourinOrigin"
+export type SelfImmunityZone = "hand" | "tegamoto" | "trash" | "revealed" | "kourinOrigin" | "fieldMagic"
 
 export function cardSelfProtectsMagicUse(cardId: string): boolean {
     for (const effect of card(cardId).effects) {
@@ -55,7 +55,7 @@ export function cardSelfCantReturnOrSwap(
     for (const effect of card(cardId).effects) {
         if (effect.kind !== "selfCantReturnOrSwap") continue
         if (!effect.zones.includes(zone)) continue
-        if (to !== "swap" && !effect.to.includes(to)) continue
+        if (!effect.to.includes(to)) continue
         noteCoverage(effect, "selfCantReturnOrSwap")
         return true
     }

@@ -7,6 +7,7 @@ export type CardPick = {
     declared?: "match"
     cardType?: CardType | CardType[]
     nexusKind?: NexusKind
+    oracleFamily?: string // 「神託条件に系統：「〜」がある」。カード自身の系統（family）ではなく《神託》の〔…〕に書かれた系統を見る
     family?: FamilyFilter
     familyAll?: string[]
     familyExclude?: FamilyFilter
@@ -20,11 +21,13 @@ export type CardPick = {
     hasWhileCombined?: true
     symbolless?: true
     imajinOnly?: true
+    sagaOnly?: true // 神話ブレイヴだけ（braveKind＝isSagaBrave で判定。系統「神話」では決めない。Q29236）
     name?: string
     keyword?: Keyword
     keywordExclude?: Keyword
     keywordNameContains?: string
     nameIncludes?: string | string[]
+    nameNotContains?: string | string[] // カード名にこの文字列を含まないものだけ（nameIncludes の否定。配列＝いずれも含まない。F3435-20・BSC35-A019）
     team?: string | string[]
     sameTeamAsEventSubject?: true
     sameFamilyAsEventSubject?: true

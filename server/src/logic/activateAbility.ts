@@ -1,8 +1,8 @@
 // 起動能力（kind:"activated"）の発動：コスト支払い（選択式コストは持ち主に選ばせる。#1269）と効果解決の枠組み
 import { borrowedFlashAttackEntry } from "../../../shared/rules/activation"
-import { nexusInstances } from "../../../shared/rules/grandwalker"
+import { isGrandwalkerSkillEntry, nexusInstances } from "../../../shared/rules/grandwalker"
 import { noteCoverage } from "../../../shared/coverage"
-import type { CardData, CardInstance, GameState, GrandwalkerEffectDef, PlayerId } from "../type"
+import type { CardData, CardInstance, GameState, PlayerId } from "../type"
 import { findBattler, getCard, log, suspend } from "./GameState"
 import { cardHasColor, cardHasFamily, costExhaustLocked, hasKeyword, hostsForWhileCombined, matchesFamilyFilter } from "../../../shared/rules"
 import { effectiveBp, exhaustSpirit, notifyHandDiscardedByEffect, resolveAction } from "./EffectModules"
@@ -21,18 +21,30 @@ import { applyAttackDiscardToll, askAttackDiscardIfNeeded } from "./attackDiscar
 export function revertActivatedUse(state: GameState, inst: CardInstance, effectId: string): void {
     revertOnceUsed(state, inst, effectId, "activatedUsedTurn")
     revertOncePerBattleUsed(state, inst, effectId)
+    if (inst.triggeredUsedAttackStep) delete inst.triggeredUsedAttackStep[effectId]
     const effect = getCard(inst.cardId).effects.find((e) => e.kind === "activated" && e.id === effectId)
-    if (effect?.kind === "activated" && effect.oncePerGameByKeyword !== undefined) {
+    if (effect?.kind === "activated" && (effect.oncePerGameByKeyword !== undefined || effect.oncePerGameByName === true)) {
         const ownerPid: PlayerId | undefined = (["p1", "p2"] as const).find((p) => {
             const f = state.players[p].field
             return [...f.spirits, ...f.ultimates, ...nexusInstances(state.players[p]), ...f.combinedBraves].some((x) => x.instanceId === inst.instanceId)
         })
         if (ownerPid !== undefined) {
-            const used = state.players[ownerPid].usedOncePerGameKeywords
-            if (used) {
-                const next = used.filter((k) => k !== effect.oncePerGameByKeyword)
-                if (next.length === 0) delete state.players[ownerPid].usedOncePerGameKeywords
-                else state.players[ownerPid].usedOncePerGameKeywords = next
+            if (effect.oncePerGameByKeyword !== undefined) {
+                const used = state.players[ownerPid].usedOncePerGameKeywords
+                if (used) {
+                    const next = used.filter((k) => k !== effect.oncePerGameByKeyword)
+                    if (next.length === 0) delete state.players[ownerPid].usedOncePerGameKeywords
+                    else state.players[ownerPid].usedOncePerGameKeywords = next
+                }
+            }
+            if (effect.oncePerGameByName === true) {
+                const used = state.players[ownerPid].usedOncePerGameNames
+                if (used) {
+                    const name = getCard(inst.cardId).name
+                    const next = used.filter((n) => n !== name)
+                    if (next.length === 0) delete state.players[ownerPid].usedOncePerGameNames
+                    else state.players[ownerPid].usedOncePerGameNames = next
+                }
             }
         }
     }
@@ -68,7 +80,9 @@ export function doActivateAbility(
         const checked = swapWithHandCheck(state, pid, inst, effectId)
         if (typeof checked === "string") return checked
         log(state, `${player.name}の${getCard(inst.cardId).name}の効果を発動した。`)
-        const result = doSwapWithHand(state, pid, inst, checked.effect, checked.handIndices)
+        const result = doSwapWithHand(state, pid, inst, checked.effect, checked.handIndices, (act, targetInst, sourceCardId) => {
+            resolveAction(state, pid, targetInst, act, undefined, getCard(sourceCardId).colors, "spirit", undefined, undefined, sourceCardId, undefined, undefined, targetInst.instanceId)
+        })
         if (result !== null && result !== "asked") {
             resolveAction(state, pid, result.inst, result.then, undefined, getCard(result.sourceCardId).colors, "spirit", undefined, undefined, result.sourceCardId, undefined, undefined, result.inst.instanceId)
         }
@@ -282,10 +296,20 @@ export function executeActivatedEffect(
     if (effect.oncePerBattle) {
         markOncePerBattleUsed(state, inst, effect.id)
     }
+    // 「ステップに1回」（oncePerAttackStep）：triggered と記録（triggeredUsedAttackStep）を共用する（F50-11・BS50-046）
+    if (effect.oncePerAttackStep === true) {
+        ;(inst.triggeredUsedAttackStep ??= {})[effect.id] = state.attackStepSeq ?? 0
+    }
     // ゲーム中に1回しか使えないキーワード能力（プレイヤーごと。【EXドライブ】Q18059・Q18060）
     if (effect.oncePerGameByKeyword !== undefined) {
         const list = player.usedOncePerGameKeywords ?? (player.usedOncePerGameKeywords = [])
         if (!list.includes(effect.oncePerGameByKeyword)) list.push(effect.oncePerGameByKeyword)
+    }
+    // ゲーム中に1回しか使えない同名能力（プレイヤー・カード名ごと。SD54-014・Q24275）
+    if (effect.oncePerGameByName === true) {
+        const name = getCard(inst.cardId).name
+        const list = player.usedOncePerGameNames ?? (player.usedOncePerGameNames = [])
+        if (!list.includes(name)) list.push(name)
     }
     noteCoverage(effect, "activated")
 
@@ -327,7 +351,7 @@ export function executeActivatedEffect(
             // self はホストでも発生源はエントリの持ち主（合体中ブレイヴならブレイヴ。通知・名前は発生源で出す。#1113）
             const action = after.length > 0 ? { type: "sequence" as const, actions: [markedAction, ...after] } : markedAction
             state.resumeEffectDefId = effectId
-            const gwSkillName = getCard(inst.cardId).nexusKind === "grandwalker" && "ability" in effect && effect.ability === "skill" ? getCard(inst.cardId).name : undefined
+            const gwSkillName = isGrandwalkerSkillEntry(state.players[pid], host, inst, effectId) ? getCard(host.cardId).name : undefined
             resolveAction(state, pid, host, action, undefined, undefined, undefined, undefined, undefined, inst.cardId, undefined, undefined, inst.instanceId, gwSkillName !== undefined ? "grandwalkerSkill" : undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, gwSkillName)
         }
     } finally {
@@ -336,7 +360,7 @@ export function executeActivatedEffect(
     }
     // 効果の途中で出る確認を断っても使用済みのまま。戻すのは、先頭のコストで「発動しますか？」と聞く形だけ
     const confirmsFirst = effect.action.type === "pay" && effect.action.confirmAtResolve === true
-    const hasOnceRevert = Boolean(effect.oncePerTurn || effect.oncePerBattle || effect.oncePerGameByKeyword !== undefined)
+    const hasOnceRevert = Boolean(effect.oncePerTurn || effect.oncePerBattle || effect.oncePerAttackStep || effect.oncePerGameByKeyword !== undefined || effect.oncePerGameByName === true)
     if (effect.oncePerTurn && cancelable && state.effectFizzled) {
         revertActivatedUse(state, inst, effectId)
     } else if (hasOnceRevert && state.pendingChoice && (cancelable || (state.pendingChoice.effectCostPay && state.pendingChoice.optional === true) || (confirmsFirst && state.pendingChoice.confirm === true && state.pendingChoice.optional === true))) {

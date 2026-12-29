@@ -25,6 +25,7 @@ import { fireFieldEventTriggers, queueHandReduced } from "../fieldEventTriggers"
 import { swapCardWithFieldSpirit } from "../handSwap"
 import { beginMagicUse, finishMagicUseOrDefer, redirectMagicInUse } from "../magic/inUse"
 import { requestActivationConfirm } from "../targeting"
+import { tryOfferHandUseNegate } from "../magic/negate"
 
 export interface ChangeUseMode {
     from: ChangeFromZone
@@ -403,7 +404,7 @@ export function runChangeUse(
         costText = "コストを支払わずに使用した。"
     } else if (typeof mode.pay === "object" && "fixed" in mode.pay) {
         // 効果で使うときは支払い元の指定が無いので、足りない分は自動でフィールドから払う（候補を出す側と同じ計画）
-        const plan = autoPayPlan(state, pid, mode.pay.fixed)
+        const plan = autoPayPlan(state, pid, mode.pay.fixed, false, undefined, undefined, false)
         if (plan !== null) payAutoPlan(state, pid, mode.pay.fixed, 0, plan)
         costText = `使用した。（コスト${mode.pay.fixed}）`
     } else {
@@ -437,21 +438,62 @@ export function runChangeUse(
         log(state, `${player.name}は${fromLabel}${card.name}の【チェンジ】を${costText}`)
     }
 
+    // 手札/手元からの【チェンジ】使用も手札/手元のカードの使用（CB08-048）。支払いの後・効果発揮前に割り込む。
+    // 無効にされたら支払ったコストは戻らず（Q7861）、カードはトラッシュへ（Q7858）、入れ替えは起きない
+    if (mode.from === "hand" || mode.from === "tegamoto") {
+        const outerEffectId = heldEffectId(state)
+        const res = tryOfferHandUseNegate(
+            state,
+            pid,
+            cardId,
+            {
+                kind: "change",
+                effectId: effect.id,
+                from: mode.from,
+                swapMode: mode.swapMode,
+                magicUseId,
+                passFlash: effect.timing === "flash" && input.passFlash !== undefined,
+                ...(outerEffectId !== undefined ? { outerEffectId } : {}),
+            },
+            undefined,
+            mode.from,
+        )
+        if (res === "asked" || res === "negated") return
+    }
+    continueChangeUse(state, pid, cardId, effect, mode.from, mode.swapMode, magicUseId, heldEffectId(state), effect.timing === "flash" ? input.passFlash : undefined)
+}
+
+// 【チェンジ】の本文解決と入れ替え。最初の使用と、無効化を断った後の再開（magic/negate.ts）の両方から呼ぶ
+export function continueChangeUse(
+    state: GameState,
+    pid: PlayerId,
+    cardId: string,
+    effect: HandActivatedDef,
+    fromZone: ChangeFromZone,
+    swapMode: ChangeSwapMode,
+    magicUseId: string,
+    outerEffectId: string | undefined,
+    passFlash: ((state: GameState, pid: PlayerId) => void) | undefined,
+): void {
+    const card = getCard(cardId)
+    if (effect.action.type !== "change") {
+        unknownCondition("continueChangeUse.action", effect.action.type as never)
+        return
+    }
     const srcColors = effectResolutionColors(card, effect.colorless)
     const srcType = effect.asSpiritEffect ? "spirit" : card.type
     // 別の効果の中で使ったとき（useChangeFree）は、入れ替えの前に本文の派生効果をここで解決する。
     // 効果の外で使ったときは、本文の resolveAction の出口が受け持つ
-    const outerEffectId = heldEffectId(state)
     const swapAction: EffectAction = {
         type: "changeSwapInternal",
         cardId,
         swap: effect.action.swap,
         ...(effect.action.afterSwap !== undefined ? { afterSwap: effect.action.afterSwap } : {}),
-        swapMode: mode.swapMode,
+        swapMode: swapMode,
         magicUseId,
-        fromZone: mode.from,
+        fromZone: fromZone,
     }
-    const wrapped = mode.swapMode === "effectOnly" ? null : wrapChangeBodyWithSwap(effect.action.then, [{ type: "settleDerived" }, swapAction])
+    const wrapped = swapMode === "effectOnly" ? null : wrapChangeBodyWithSwap(effect.action.then, [{ type: "settleDerived" }, swapAction])
     if (wrapped !== null) {
         resolveAction(state, pid, null, wrapped, undefined, srcColors, srcType, undefined, undefined, cardId)
         finishMagicUseOrDefer(state, magicUseId)
@@ -476,15 +518,15 @@ export function runChangeUse(
                 ...(bodySuspended && outerEffectId !== undefined
                     ? [{ kind: "action" as const, selfInstanceId: null, actorPid: pid, action: { type: "settleDerived" as const }, effectId: outerEffectId }]
                     : []),
-                ...(mode.swapMode !== "effectOnly" ? [{ kind: "action" as const, selfInstanceId: null, actorPid: pid, action: swapAction }] : []),
+                ...(swapMode !== "effectOnly" ? [{ kind: "action" as const, selfInstanceId: null, actorPid: pid, action: swapAction }] : []),
             ])
-        } else if (!state.winner && mode.swapMode !== "effectOnly") {
-            resolveChangeSwap(state, pid, cardId, effect.action.swap, effect.action.afterSwap, mode.swapMode, magicUseId, mode.from)
+        } else if (!state.winner && swapMode !== "effectOnly") {
+            resolveChangeSwap(state, pid, cardId, effect.action.swap, effect.action.afterSwap, swapMode, magicUseId, fromZone)
         }
         finishMagicUseOrDefer(state, magicUseId)
     }
 
-    if (effect.timing === "flash" && input.passFlash) input.passFlash(state, pid)
+    if (effect.timing === "flash" && passFlash) passFlash(state, pid)
 }
 
 const changeHandler: ActionHandler<"change"> = (ctx, action) => {
@@ -534,7 +576,7 @@ const changeEntryOf = (cardId: string): HandActivatedDef | undefined =>
 // コストを支払わずに（または fixedCost を支払って）使用できる【チェンジ】の位置（手札・オープンしたカード・煌臨元カードの中）
 export function changeFreeCandidates(state: GameState, owner: PlayerId, self: CardInstance | null, action: UseChangeFreeAction): number[] {
     if (action.fixedCost !== undefined && action.fixedCost > 0) {
-        if (autoPayPlan(state, owner, action.fixedCost) === null) return []
+        if (autoPayPlan(state, owner, action.fixedCost, false, undefined, undefined, false) === null) return []
     }
     const cards =
         action.from === "hand"

@@ -33,10 +33,15 @@ export type UsedMagicDestAction =
           type: "redirectUsedMagic"
           to: "trash"
           includeFieldPlaced?: true
-          after: {
-              kind: "summonInstead"
-              require: "none" | { payLifeCoreToTrash: 1 }
-          }
+          after:
+              | {
+                    kind: "summonInstead"
+                    require: "none" | { payLifeCoreToTrash: 1 }
+                }
+              | {
+                    kind: "summonInstead" // F51-26（BS51-RV004）：トラッシュに置かずに pay（固定コスト）を支払って召喚できる
+                    pay: Exclude<EffectPay, "free">
+                }
           magicUseId?: Runtime<string>
       }
     | {
@@ -51,6 +56,12 @@ export type UsedMagicDestAction =
           // 【ゼロカウンター】（#2147）：この効果発揮後、固定コストを払って使用したこのマジックを手札に戻す
           type: "redirectUsedMagic"
           to: "hand"
+          magicUseId?: Runtime<string>
+      }
+    | {
+          // F50-16（BS50-RV013）：使用中のこのマジック自身をゲームから除外する（公開ゾーン excludedCards へ）
+          type: "redirectUsedMagic"
+          to: "excluded"
           magicUseId?: Runtime<string>
       }
     | {

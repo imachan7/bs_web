@@ -8,6 +8,8 @@ export type LifeGuardDef = {
     type: "lifeGuard"
     side?: "own" | "opponent" // globalConstraint のときだけ読む。発生源の持ち主から見て守られる側（省略＝両陣営）。playerRule は積まれた側が守られる
     from?: "attack" | "effect" // 止める原因（省略＝アタック・効果・コスト支払いすべて）。effect はコスト支払いを含まない
+    sourceSelf?: true // ライフを減らすのが発生源自身のときだけ（BS48-10thX03。置くときに sourceInstanceId へ結ぶ）
+    sourceInstanceId?: string // sourceSelf の結び付け先（内部用。カードデータには書かない）
     source?: ResolvedTargetFilter // ライフを減らすスピリット（アタッカー、または効果の発生源のスピリット）の絞り込み。発生源がスピリットでない減少には当たらない
     byOpponentOnly?: true // 減らす側が守られる側の相手のときだけ
     effectSource?: { sourceTypes?: CardType[] } // from:"effect" のとき、効果の発生源のカード種別

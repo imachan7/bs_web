@@ -1,0 +1,128 @@
+[
+  {
+    "cardId": "BS49-084",
+    "name": "天霊王杖ウアス・セプター",
+    "type": "brave",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 5,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "ultimate"
+    ],
+    "family": [
+      "神話",
+      "神装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "合体している間、このブレイヴをコスト0にする。\n合体条件：コスト5以上のアルティメット\n【アルティメット合体中】『このアルティメットのアタック時』\nこのアルティメットが黄1色のとき、自分のライフのコア1個をボイドに置くことで、このアルティメットは相手の効果を受けない。\n合体条件：エジット＆創界神ネクサス\n【ネクサス合体中】【神域】\n相手の創界神ネクサスすべてのシンボルを黄として扱い、この効果以外でシンボルの色は変更されない。\nさらに、そのシンボルをお互いのシンボルとして扱う。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 4000
+      }
+    ],
+    "braveConditionText": "コスト5以上のアルティメット",
+    "nexusBraveConditionText": "エジット＆創界神ネクサス",
+    "braveKind": "saga",
+    "effects": [
+      {
+        "id": "BS49-084-e1",
+        "kind": "globalConstraint",
+        "levels": null,
+        "whileCombined": true,
+        "hostKinds": [
+          "ultimate",
+          "grandwalker"
+        ],
+        "ability": null,
+        "constraint": {
+          "type": "braveCostAs",
+          "value": 0,
+          "selfOnly": true
+        }
+      },
+      {
+        "id": "BS49-084-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "whileCombined": true,
+        "hostKinds": [
+          "ultimate"
+        ],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "cond": {
+            "self": {
+              "kinds": [
+                "ultimate"
+              ],
+              "onlyColor": "yellow"
+            }
+          },
+          "then": {
+            "type": "pay",
+            "cost": {
+              "type": "removeCores",
+              "side": "own",
+              "from": [
+                "life"
+              ],
+              "to": "void",
+              "count": 1
+            },
+            "then": {
+              "type": "timedEffect",
+              "duration": "battle",
+              "target": "self",
+              "content": [
+                {
+                  "type": "immune"
+                }
+              ]
+            }
+          }
+        }
+      },
+      {
+        "id": "BS49-084-e3",
+        "kind": "nexusSymbolControl",
+        "levels": null,
+        "whileCombined": true,
+        "hostKinds": [
+          "grandwalker"
+        ],
+        "ability": "domain",
+        "target": "opponentGrandwalkers",
+        "color": "yellow",
+        "lockColor": true,
+        "mutual": true
+      }
+    ],
+    "braveCondition": {
+      "kind": "ultimate",
+      "minCost": 5
+    },
+    "nexusBraveCondition": {
+      "side": "own",
+      "family": "エジット"
+    }
+  }
+]

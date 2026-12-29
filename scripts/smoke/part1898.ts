@@ -298,7 +298,7 @@ console.log("=== 6. BS41-X01-e3: 【連覇】追加ターン（破壊後も有�
     const err1 = handleAction(s, "p1", { type: "activateAbility", instanceId: x1.instanceId, effectId: "BS41-X01-e3" })
     assert(err1 === null, `1体目【連覇】: ${err1}`)
     assert((x1.kourinOrigins?.length ?? 0) === 0, "煌臨元3枚が破棄された")
-    assert(s.players.p1.pendingExtraTurns === 1, "追加ターンが1回積まれた")
+    assert((s.extraTurns ?? []).filter((t) => t.pid === "p1").length === 1, "追加ターンが1回積まれた")
     handleAction(s, "p1", { type: "pass" })
     takeLifeAndResolve(s, "p2")
     destroySpirit(s, "p1", x1.instanceId, "destroy")
@@ -310,14 +310,14 @@ console.log("=== 6. BS41-X01-e3: 【連覇】追加ターン（破壊後も有�
     const err2 = handleAction(s, "p1", { type: "activateAbility", instanceId: x2.instanceId, effectId: "BS41-X01-e3" })
     assert(err2 === null, `2体目【連覇】: ${err2}`)
     assert((x2.kourinOrigins?.length ?? 0) === 0, "2体目の煌臨元3枚もコストとして破棄される")
-    assert(s.players.p1.pendingExtraTurns === 1, `同ターン2回目では追加ターンが増えない（実際:${s.players.p1.pendingExtraTurns}）`)
+    assert((s.extraTurns ?? []).filter((t) => t.pid === "p1").length === 1, `同ターン2回目では追加ターンが増えない（実際:${(s.extraTurns ?? []).filter((t) => t.pid === "p1").length}）`)
     handleAction(s, "p1", { type: "pass" })
     takeLifeAndResolve(s, "p2")
 
     // ターン終了 → 1回目の追加ターン（p1のターン）が始まる
     assert(handleAction(s, "p1", { type: "endTurn" }) === null, "ターン終了1")
     assert(s.turnPlayer === "p1", "破壊後も追加ターンが行われる（Q6625）")
-    assert(s.players.p1.pendingExtraTurns === 0, "同ターン2回目では増えなかったので残り0（Q6626）")
+    assert((s.extraTurns ?? []).filter((t) => t.pid === "p1").length === 0, "同ターン2回目では増えなかったので残り0（Q6626）")
 
     // 追加ターンの中で再び【連覇】を発揮すると、さらにもう1回追加ターンが行われる（Q6627）
     x2.kourinOrigins = [CHIRYU_1, CHIRYU_1, CHIRYU_1]
@@ -326,7 +326,7 @@ console.log("=== 6. BS41-X01-e3: 【連覇】追加ターン（破壊後も有�
     handleAction(s, "p2", { type: "pass" })
     const err3 = handleAction(s, "p1", { type: "activateAbility", instanceId: x2.instanceId, effectId: "BS41-X01-e3" })
     assert(err3 === null, `追加ターン中の【連覇】: ${err3}`)
-    assert(s.players.p1.pendingExtraTurns === 1, "追加ターン中の【連覇】でさらにもう1回追加ターンが積まれる（Q6627）")
+    assert((s.extraTurns ?? []).filter((t) => t.pid === "p1").length === 1, "追加ターン中の【連覇】でさらにもう1回追加ターンが積まれる（Q6627）")
     handleAction(s, "p1", { type: "pass" })
     takeLifeAndResolve(s, "p2")
 

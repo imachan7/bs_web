@@ -3,9 +3,10 @@
 import type { CardData, Color, EffectAction, PaySource, PlayerId } from "../../server/src/type"
 import type { Board } from "../board"
 import { card } from "../cardDb"
-import { hasMagicBanAll, hasMagicColorBan, hasMagicCostLock, hasMagicRestriction, magicFreeUseSurcharge, oncePerTurnMagicLimitReached, ownFieldSymbolColors } from "../cost"
+import { hasMagicBanAll, hasMagicColorBan, hasMagicCostLock, hasMagicRestriction, magicFreeUseSurcharge, oncePerTurnMagicLimitReached, ownFieldSymbolColors, zoneCardCostAs } from "../cost"
 import { magicConditionFailure } from "../magicCondition"
-import { handCardBanned, magicUseBanKind, tegamotoCardsBanned, timedMagicLocked } from "./constraints"
+import { handCardBanned, magicUseBanKind, timedMagicLocked } from "./constraints"
+import { tegamotoCardsBanned } from "./tegamotoBan"
 import { summonPayPlan } from "./coreGate"
 import { isMagicCard, magicEffectsOf } from "./magicAs"
 import { cardHasFamily } from "./keywordState"
@@ -19,7 +20,7 @@ export function oncePerTurnByNameDenial(board: Board, pid: PlayerId, cardName: s
         : null
 }
 
-export function magicUseRestriction(board: Board, pid: PlayerId, cardData: CardData, useTiming: "main" | "flash" | "zeroCounter", paySources?: PaySource[], fromHand = false): string | null {
+export function magicUseRestriction(board: Board, pid: PlayerId, cardData: CardData, useTiming: "main" | "flash" | "zeroCounter" | "paidZeroCounter", paySources?: PaySource[], fromHand = false): string | null {
     const onlyBy = onlyUsableDenial(board, pid, cardData.cardId)
     if (onlyBy) return onlyBy
     // kind:"effectStop"（BS43-036-3）：手札耐性では防げない（Q6933）ので fromHand の免除を付けない
@@ -105,7 +106,7 @@ export function canPayMagicFreeUseSurcharge(board: Board, pid: PlayerId, cardDat
     const n = magicFreeUseSurcharge(board, pid, cardData)
     if (n === 0) return true
     const reserveOnly = hasMagicRestriction(board, pid, "reserveOnlyOpponent")
-    return summonPayPlan(board, pid, n, reserveOnly) !== null
+    return summonPayPlan(board, pid, n, reserveOnly, false, undefined, 0) !== null
 }
 
 export function magicFreeUseTimingOf(board: Board, owner: PlayerId, cardId: string): "main" | "flash" {
@@ -134,7 +135,8 @@ export function magicFreeUseCandidates(
             canPayMagicFreeUseSurcharge(board, owner, cardData) &&
             (action.colorFilter === undefined || cardData.colors.includes(action.colorFilter)) &&
             (action.familyFilter === undefined || cardHasFamily(board, owner, cardData, action.familyFilter)) &&
-            (action.typeTag === undefined || (cardData.typeTags ?? []).includes(action.typeTag))
+            (action.typeTag === undefined || (cardData.typeTags ?? []).includes(action.typeTag)) &&
+            (action.maxCost === undefined || (zoneCardCostAs(board, owner, cardData, fromHand ? "hand" : "tegamoto") ?? cardData.cost) <= action.maxCost)
         )
     }
     const hand = (player.hand ?? [])

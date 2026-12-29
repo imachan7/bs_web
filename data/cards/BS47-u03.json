@@ -383,6 +383,7 @@
                   "cost": {
                     "type": "timedEffect",
                     "duration": "battle",
+                    "endsOnCardSwap": true,
                     "target": "self",
                     "content": [
                       {
@@ -505,6 +506,7 @@
                   "cost": {
                     "type": "timedEffect",
                     "duration": "battle",
+                    "endsOnCardSwap": true,
                     "target": "self",
                     "content": [
                       {

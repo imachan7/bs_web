@@ -43,7 +43,7 @@ const OFFENSE_KEYWORDS = new Set([
     "jumetsugeki",
 ])
 
-const DEFENSE_KEYWORDS = new Set(["armor", "heavyArmor", "superArmor", "superHeavyArmor"])
+const DEFENSE_KEYWORDS = new Set(["armor", "heavyArmor", "superArmor", "superHeavyArmor", "psArmor"])
 
 const CONTINUOUS_VALUE_KINDS = new Set([
     "globalConstraint",
@@ -206,7 +206,7 @@ export function evaluateInstanceAtLevel(
 
 function minGuardFlashCost(view: GameView, me: PlayerId): number | null {
     const mine = view.players[me]
-    const cards = [...(mine.hand ?? []), ...mine.tegamoto]
+    const cards = [...(mine.hand ?? []), ...mine.tegamoto, ...(mine.tegamotoFaceDown ?? [])]
     let minCost: number | null = null
     for (const cardId of cards) {
         const card = getCard(cardId)

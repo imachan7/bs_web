@@ -1,5 +1,6 @@
 // 厳密な戦闘BP・二部マッチング最小保証打点・攻防タクティカル計画（GameView のみ参照）
 import { nexusInstances } from "../../../shared/rules/grandwalker"
+import { findCombatant } from "../../../shared/rules/tenshin"
 import type {
     AuraCondition,
     AuraCounter,
@@ -19,6 +20,7 @@ import {
     activeConstraints,
     auraAmount,
     auraAppliesTo,
+    battleSides,
     battlers,
     reductionColorCount,
     boardResistanceAgainst,
@@ -37,6 +39,8 @@ import {
     hasBounceImmunity,
     hasDestroyImmunity,
     hasTimedEffectDestroyImmunity,
+    pierces,
+    type Pierce,
     hostKindOf,
     instanceSymbolCount,
     instAllCosts,
@@ -739,13 +743,14 @@ function analyzeHandFlashSupport(view: GameView, me: PlayerId): { maxReserveBpBo
                 const op = x.type === "destroy" ? "destroy" : x.type === "return" ? "bounce" : "exhaust"
                 const scope: "targeted" | "area" = x.all === true ? "area" : "targeted"
                 const bounceTo = x.to === "deckTop" || x.to === "deckBottom" ? "deck" : "hand"
+                const pierce = (x.pierce as Pierce | null | undefined) ?? null
                 const cands = fieldCandidates(theirs, x.filter as { kinds?: ("spirit" | "ultimate")[] } | undefined).filter((t) => {
                     if (isTrashWaiting(t)) return false
                     if (op === "exhaust" && (x.type === "heavyExhaust" ? t.heavyRested : t.isRested)) return false
-                    if (boardResistanceAgainst(view, opp, t, { op, scope, actorPid: me, sourceType: "magic", sourceColors: srcColors }) !== null) return false
-                    if (op === "destroy" && (hasDestroyImmunity(view, opp, t, "magic", me) || hasTimedEffectDestroyImmunity(view, opp, t, me))) return false
-                    if (op === "bounce" && hasBounceImmunity(view, opp, t, "magic", bounceTo)) return false
-                    if (op === "exhaust" && isExhaustImmuneOnBoard(view, opp, t, "magic")) return false
+                    if (boardResistanceAgainst(view, opp, t, { op, scope, actorPid: me, sourceType: "magic", sourceColors: srcColors, ...(pierce !== null ? { pierce } : {}) }) !== null) return false
+                    if (op === "destroy" && !pierces(pierce, null) && (hasDestroyImmunity(view, opp, t, "magic", me) || hasTimedEffectDestroyImmunity(view, opp, t, me))) return false
+                    if (op === "bounce" && !pierces(pierce, null) && hasBounceImmunity(view, opp, t, "magic", bounceTo)) return false
+                    if (op === "exhaust" && !pierces(pierce, null) && isExhaustImmuneOnBoard(view, opp, t, "magic")) return false
                     if (x.budget && typeof x.budget.amount === "number" && x.budget.counter === undefined) {
                         if (x.budget.by === "bp" && effectiveBp(view, opp, t) > x.budget.amount) return false
                         if (x.budget.by === "bpIgnoringBraves" && effectiveBp(view, opp, t, { ignoreBraveBp: true }) > x.budget.amount) return false
@@ -1025,21 +1030,22 @@ function blockerUtilityScore(view: GameView, me: PlayerId, blocker: CardInstance
 
 export function pickTacticalBlock(view: GameView, me: PlayerId, moves: AiMove[]): AiMove | null {
     const battle = view.battle
-    if (!battle || view.turnPlayer === me) return null
+    const { attackerPid, defenderPid } = battleSides(view)
+    if (!battle || defenderPid !== me) return null
     const opp = otherPlayer(me)
     const mine = view.players[me]
     const theirs = view.players[opp]
-    const attacker = battlers(theirs).find((s) => s.instanceId === battle.attackerInstanceId)
+    const attacker = findCombatant(view.players[attackerPid], battle.attackerInstanceId)
     const takeLife = moves.find((m) => m.action.type === "takeLife")
     const blocks = moves.filter((m) => m.action.type === "block")
     if (blocks.length === 0) return takeLife ?? null
     if (!attacker) return takeLife ?? blocks[0]!
 
-    const attackerBp = effectiveBp(view, opp, attacker)
+    const attackerBp = effectiveBp(view, attackerPid, attacker)
     const blockEntries = blocks
         .map((move) => {
             const id = (move.action as { instanceId: string }).instanceId
-            const inst = battlers(mine).find((s) => s.instanceId === id)
+            const inst = findCombatant(mine, id)
             return inst ? { move, inst, bp: combatBp(view, me, inst, "blocker") } : null
         })
         .filter((x): x is { move: AiMove; inst: CardInstance; bp: number } => x !== null)
@@ -1066,9 +1072,9 @@ export function pickTacticalBlock(view: GameView, me: PlayerId, moves: AiMove[])
     const oppUnrestedNexuses = theirs.field.nexuses.filter((n) => !n.isRested).length
     const attackerUsedKyoshu = attacker.kyoshuUsed?.turn === view.turn ? attacker.kyoshuUsed.count : 0
     const attackerCanKyoshuAgain =
-        spiritHasKeywordOrLabel(view, opp, attacker, "kyoshu") &&
+        spiritHasKeywordOrLabel(view, attackerPid, attacker, "kyoshu") &&
         oppUnrestedNexuses > 0 &&
-        kyoshuLimitOnView(view, opp, attacker) > attackerUsedKyoshu
+        kyoshuLimitOnView(view, attackerPid, attacker) > attackerUsedKyoshu
     if (!attacker.isRested || attackerCanKyoshuAgain) {
         restAttackers.push({ ...attacker, isRested: false })
     }

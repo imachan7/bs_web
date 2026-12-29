@@ -4,6 +4,8 @@ import { hasArmorNamedEffect } from "./armor"
 import { continuousEffectReaches } from "./resistance"
 import { reductionColorCount } from "./symbols"
 import { battlers, hostsOf } from "./level"
+import { attackingIds, isAttacking } from "./battleSides"
+import { combatants, countedSpirits, isTenshin, tenshinBattlers } from "./tenshin"
 import { uTriggerHittingNow } from "./uTrigger"
 import { noteCoverage } from "../coverage"
 import { unknownCondition } from "../unknownCondition"
@@ -13,13 +15,17 @@ import type {
     AuraCounter,
     AuraDef,
     CardInstance,
+    CardPick,
     CardType,
+    Color,
+    FamilyFilter,
     PlayerId,
     ResolvedTargetFilter,
     WhileCombined,
 } from "../../server/src/type"
 import { battleBlockerIds } from "../../server/src/type"
 import type { Board } from "../board"
+import { tegamotoFaceDownCountOf } from "../board"
 import { card } from "../cardDb"
 import { bofuCountFor, matchesFamilyFilter, spiritHasFamily, spiritHasKeywordOrLabel, targetArmorColorCount } from "./keywordState"
 import { combinedGateOk, continuousNegatedFor, entryActive, whileEntryHolds } from "./effectStop"
@@ -27,11 +33,13 @@ import { braveBothSlotsMet } from "./imajin"
 import { firesAs, headingRewritesOn } from "./effectHeading"
 import { triggerStopped } from "./triggerSuppression"
 import { grantReaches } from "./lend"
-import { bravesOf, braveBpBonus, instColors, currentLevel, effectActiveAtLevel, effectSources, instAllCosts, instFamilies, instHasColor, instHasCost, instIsCombined, instIsVanilla, instKind, instTeams, isSpiritOnField, isVirtualSource, opponentFieldColorCount, ownAllHaveFamily, ownAllNexusesHaveFamily, ownAllHaveTeam, ownAllSpiritsHaveFamily, ownDistinctTeamSpiritCount, ownFamilyNameKindsAtLeast, ownFieldOnlyColor, ownTeamAtLeast, battlerOwnerOf, spiritCountWeight } from "./level"
-import { countSymbols, handSizeOf, instanceSymbolCount, ownCardsOnlyColor, ownFieldOnlySymbolColor, ownSymbolColorCount } from "./symbols"
+import { bravesOf, braveBpBonus, instColors, currentLevel, effectActiveAtLevel, effectSources, instAllCosts, instFamilies, instHasColor, instHasCost, instIsCombined, instIsVanilla, instKind, instTeams, isOnlyColor, isSpiritOnField, isVirtualSource, opponentFieldColorCount, ownAllBattlersHaveFamily, ownAllHaveFamily, ownAllNexusesHaveFamily, ownAllHaveTeam, ownAllSpiritsHaveFamily, ownDistinctTeamSpiritCount, ownFamilyNameKindsAtLeast, ownFieldOnlyColor, ownTeamAtLeast, battlerOwnerOf, spiritCountWeight } from "./level"
+import { isSagaBrave } from "./sagaBrave"
+import { countSymbols, handPlusTegamotoSizeOf, tegamotoSizeOf, handSizeOf, instanceSymbolCount, ownCardsOnlyColor, ownFieldOnlySymbolColor, ownSymbolColorCount } from "./symbols"
+import { tegamotoImmuneFor } from "./tegamotoImmunity"
 import { selfHasSoulCore, soulCoreInZone } from "./soulCore"
-import { cardNameContains, cardNameIs, fieldCandidates, instMatchesCostFilter, isCombinedWithSymbollessBrave, matchesTarget } from "./targetFilter"
-import { matchesPick } from "./cardPick"
+import { cardNameContains, cardNameIs, countedCandidates, fieldCandidates, instMatchesCostFilter, isCombinedWithSymbollessBrave, matchesTarget } from "./targetFilter"
+import { countTrashCards, matchesPick } from "./cardPick"
 import { countNexusesWeighted } from "./nexusCount"
 
 // ---- 常時BP修正（オーラ）と実効BP ----
@@ -50,11 +58,33 @@ export function countSpiritsWeighted(
     filter?: { kinds?: ("spirit" | "ultimate")[] },
 ): number {
     let total = 0
-    for (const s of fieldCandidates(board.players[ownerPid], filter)) {
+    for (const s of countedCandidates(board.players[ownerPid], filter)) {
         if (!predicate(s)) continue
         total += spiritCountWeight(board, countingPid, ownerPid, s, countingSourceType)
     }
     return total
+}
+
+// 自分のブレイヴすべてを数える（スピリット状態＋合体中。合体先がスピリット・アルティメット・創界神ネクサスのいずれも数える）。
+// サーバー（EffectCounter）と共有判定（AuraCounter）の両方から呼ぶ1か所（WSB-1）
+export function countOwnBraves(
+    board: Board,
+    pid: PlayerId,
+    spec: { symbolCount?: number; family?: FamilyFilter; color?: Color; onlyColor?: Color; sagaOnly?: true },
+): number {
+    const player = board.players[pid]
+    const braves = [
+        ...player.field.spirits.filter((s) => card(s.cardId).type === "brave"),
+        ...player.field.combinedBraves,
+    ]
+    return braves.filter(
+        (b) =>
+            (spec.symbolCount === undefined || instanceSymbolCount(b) === spec.symbolCount) &&
+            (spec.family === undefined || [spec.family].flat().some((f) => card(b.cardId).family.includes(f))) &&
+            (spec.color === undefined || instColors(b).includes(spec.color)) &&
+            (spec.onlyColor === undefined || isOnlyColor(instColors(b), spec.onlyColor)) &&
+            (spec.sagaOnly !== true || isSagaBrave(b.cardId)),
+    ).length
 }
 
 export function countAuraCounter(
@@ -69,6 +99,23 @@ export function countAuraCounter(
     if (counter === "ownLife") return board.players[sourcePid].life
     if (counter === "ownHand") return handSizeOf(board.players[sourcePid])
     if (counter === "opponentHand") return handSizeOf(board.players[sourcePid === "p1" ? "p2" : "p1"])
+    if (counter === "ownHandPlusTegamoto") return handPlusTegamotoSizeOf(board.players[sourcePid])
+    if (counter === "opponentHandPlusTegamoto") {
+        const opp: PlayerId = sourcePid === "p1" ? "p2" : "p1"
+        return handSizeOf(board.players[opp]) + (tegamotoImmuneFor(board, opp, sourcePid, { kind: "count" }) ? 0 : tegamotoSizeOf(board.players[opp]))
+    }
+    if (counter === "opponentTegamoto") {
+        const opp: PlayerId = sourcePid === "p1" ? "p2" : "p1"
+        return tegamotoImmuneFor(board, opp, sourcePid, { kind: "count" }) ? 0 : tegamotoSizeOf(board.players[opp])
+    }
+    if (typeof counter === "object" && "minus" in counter) {
+        const [a, b] = counter.minus
+        return countAuraCounter(board, sourcePid, a, targetInst, countingSourceType) - countAuraCounter(board, sourcePid, b, targetInst, countingSourceType)
+    }
+    if (typeof counter === "object" && "ownBraves" in counter) {
+        return countOwnBraves(board, sourcePid, counter.ownBraves)
+    }
+    if (counter === "ownTegamotoFaceDown") return tegamotoFaceDownCountOf(board.players[sourcePid])
     if (counter === "ownNexuses") return countNexusesWeighted(board, sourcePid, undefined, countingSourceType)
     if (counter === "allNexuses") {
         return (
@@ -97,7 +144,7 @@ export function countAuraCounter(
     if (counter === "targetSameFamilyOwn") {
         if (!targetInst) return 0
         const families = instFamilies(targetInst)
-        return board.players[sourcePid].field.spirits.filter((s) => families.some((f) => spiritHasFamily(board, sourcePid, s, f))).length
+        return countedSpirits(board.players[sourcePid]).filter((s) => families.some((f) => spiritHasFamily(board, sourcePid, s, f))).length
     }
     if (counter === "targetBofuCount") return targetInst ? bofuCountFor(board, battlerOwnerOf(board, targetInst), targetInst) : 0
     if (counter === "targetArmorColors") {
@@ -132,7 +179,7 @@ export function countAuraCounter(
     // selfCores／battlingOpponent* は timedEffect／aura の target:"self" 経由でのみ使うため、targetInst は常に発生源自身
     if (typeof counter === "object" && "bpOfInstance" in counter) {
         for (const pid of ["p1", "p2"] as PlayerId[]) {
-            const found = battlers(board.players[pid]).find((s) => s.instanceId === counter.bpOfInstance)
+            const found = combatants(board.players[pid]).find((s) => s.instanceId === counter.bpOfInstance)
             if (found) return effectiveBp(board, pid, found)
         }
         return 0
@@ -146,7 +193,7 @@ export function countAuraCounter(
             board.battle.attackerInstanceId === targetInst.instanceId
                 ? battleBlockerIds(board.battle)
                 : [board.battle.attackerInstanceId]
-        const otherInsts = battlers(board.players[opp]).filter((s) => otherIds.includes(s.instanceId))
+        const otherInsts = combatants(board.players[opp]).filter((s) => otherIds.includes(s.instanceId))
         if (otherInsts.length === 0) return 0
         if (counter === "battlingOpponentCombinedSymbols" && !otherInsts.some((s) => instIsCombined(s))) return 0
         return otherInsts.reduce((sum, s) => sum + instanceSymbolCount(s), 0)
@@ -223,24 +270,29 @@ export function countAuraCounter(
         // otherThanTarget＝対象自身（target:"self" のオーラでは発生源）を数えない（ownFamily と同じ。BS30-006-3「このスピリット以外の」）
         return countSpiritsWeighted(board, sourcePid, sourcePid, (s) => !(counter.otherThanTarget && s === targetInst) && matchesTarget(board, sourcePid, s, filter), countingSourceType, filter.kinds !== undefined ? { kinds: filter.kinds } : undefined)
     }
+    if ("ownSpirits" in counter) {
+        const filter = counter.ownSpirits as unknown as ResolvedTargetFilter
+        return countSpiritsWeighted(board, sourcePid, sourcePid, (s) => matchesTarget(board, sourcePid, s, filter), countingSourceType, filter.kinds !== undefined ? { kinds: filter.kinds } : undefined)
+    }
     if ("opponentSpirits" in counter) {
         const filter = counter.opponentSpirits as unknown as ResolvedTargetFilter
         const opp: PlayerId = sourcePid === "p1" ? "p2" : "p1"
         return countSpiritsWeighted(board, sourcePid, opp, (s) => matchesTarget(board, opp, s, filter), countingSourceType, filter.kinds !== undefined ? { kinds: filter.kinds } : undefined)
     }
     if ("ownFieldMagics" in counter) {
-        const { typeTag } = counter.ownFieldMagics
-        return board.players[sourcePid].field.magics.filter(
-            (m) => typeTag === undefined || (card(m.cardId).typeTags?.includes(typeTag) ?? false),
-        ).length
+        return countFieldMagics(board, sourcePid, counter.ownFieldMagics)
     }
     if ("ownTegamotoCards" in counter) {
         return board.players[sourcePid].tegamoto.filter((id) => matchesPick(id, counter.ownTegamotoCards, undefined, undefined, board, sourcePid)).length
     }
+    if ("ownTrashCards" in counter) {
+        const n = countTrashCards(board, sourcePid, counter.ownTrashCards)
+        return counter.per !== undefined && counter.per > 1 ? Math.floor(n / counter.per) : n
+    }
     if ("ownDistinctNameSpirits" in counter) {
         const filter = counter.ownDistinctNameSpirits as unknown as ResolvedTargetFilter
         const names = new Set<string>()
-        for (const s of fieldCandidates(board.players[sourcePid], filter)) {
+        for (const s of countedCandidates(board.players[sourcePid], filter)) {
             if (!matchesTarget(board, sourcePid, s, filter)) continue
             names.add(card(s.cardId).name)
         }
@@ -271,6 +323,11 @@ export function countAuraCounter(
         countingSourceType,
     )
 }
+// 自分フィールドに残っているマジック（field.magics）で pick に合う枚数（AuraCounter・EffectCounter で共用。F48-11）
+export function countFieldMagics(board: Board, pid: PlayerId, pick: CardPick): number {
+    return board.players[pid].field.magics.filter((m) => matchesPick(m.cardId, pick, undefined, undefined, board, pid)).length
+}
+
 // オーラの発動条件を、発生源の持ち主（sourcePid）基準で判定する
 // F44-18（BS44-053 Lv3）：自分のスピリットすべての【闇奥義・地獄/天獄】の条件（ownCardsOnlyColor）を無視する
 export function isYamiOugiKeyword(keyword: string | undefined): boolean {
@@ -299,7 +356,7 @@ export function ownFieldNameIncludes(
 ): boolean {
     const player = board.players[ownerPid]
     const list: CardInstance[] = []
-    if (spec.kinds.includes("spirit")) list.push(...player.field.spirits)
+    if (spec.kinds.includes("spirit")) list.push(...countedSpirits(player))
     if (spec.kinds.includes("ultimate")) list.push(...player.field.ultimates)
     if (spec.kinds.includes("brave")) {
         list.push(...player.field.spirits.filter((s) => card(s.cardId).type === "brave"), ...player.field.combinedBraves)
@@ -323,14 +380,14 @@ export function checkAuraCondition(
     if (typeof condition === "object" && "duringIkkidachi" in condition) return opts?.duringIkkidachi === true
     if (typeof condition === "object" && "duringBattleCompare" in condition) return opts?.duringBattleCompare === true
     if (typeof condition === "object" && "selfInBattle" in condition) {
-        const battling = sourceInst !== undefined && (board.battle?.attackerInstanceId === sourceInst.instanceId || battleBlockerIds(board.battle).includes(sourceInst.instanceId))
+        const battling = sourceInst !== undefined && (isAttacking(board, sourceInst.instanceId) || battleBlockerIds(board.battle).includes(sourceInst.instanceId))
         return battling === condition.selfInBattle
     }
     if (typeof condition === "object" && "not" in condition) return !checkAuraCondition(board, sourcePid, condition.not, sourceInst, countingSourceType, opts)
     if (typeof condition === "object" && "selfNotCombined" in condition) return sourceInst !== undefined && !instIsCombined(sourceInst)
     if (typeof condition === "object" && "selfRested" in condition) return sourceInst !== undefined && sourceInst.isRested === condition.selfRested
     if (typeof condition === "object" && "otherOwnRefreshedSpirit" in condition) {
-        return player.field.spirits.some((s) => !s.isRested && s.instanceId !== opts?.targetInst?.instanceId && instKind(s) === "spirit")
+        return countedSpirits(player).some((s) => !s.isRested && s.instanceId !== opts?.targetInst?.instanceId && (instKind(s) === "spirit" || isTenshin(s)))
     }
     if (typeof condition === "object" && "selfBpAtMost" in condition) return sourceInst !== undefined && effectiveBp(board, sourcePid, sourceInst) <= condition.selfBpAtMost
     if (typeof condition === "object" && "selfBpAtLeast" in condition) return sourceInst !== undefined && effectiveBp(board, sourcePid, sourceInst) >= condition.selfBpAtLeast
@@ -349,23 +406,22 @@ export function checkAuraCondition(
     if (typeof condition === "object" && "ownAttacksAtLeast" in condition) return board.turnPlayer === sourcePid && board.attacksThisTurn >= condition.ownAttacksAtLeast
     if (condition === "opponentAttackerRefreshed") {
         const oppPid: PlayerId = sourcePid === "p1" ? "p2" : "p1"
-        const atk = battlers(board.players[oppPid]).find((s) => s.instanceId === board.battle?.attackerInstanceId)
-        return !!atk && !atk.isRested
+        return combatants(board.players[oppPid]).some((s) => isAttacking(board, s.instanceId) && !s.isRested)
     }
     if (typeof condition === "object" && "ownAttackerMatches" in condition) {
-        const atkId = board.battle?.attackerInstanceId
-        if (atkId === undefined) return false
+        if (!board.battle) return false
         const filter = condition.ownAttackerMatches as unknown as ResolvedTargetFilter
-        const atk = fieldCandidates(player, filter).find((s) => s.instanceId === atkId)
-        return atk !== undefined && matchesTarget(board, sourcePid, atk, filter)
+        const pool = countedCandidates(player, filter)
+        return pool.some((s) => isAttacking(board, s.instanceId) && matchesTarget(board, sourcePid, s, filter))
     }
     if (typeof condition === "object" && "ownInBattleMatches" in condition) {
         const battle = board.battle
         if (!battle) return false
         const filter = condition.ownInBattleMatches as unknown as ResolvedTargetFilter
-        const ids = [battle.attackerInstanceId, battle.blockerInstanceId].filter((id): id is string => id !== undefined)
+        const ids = [...attackingIds(board), ...(battle.blockerInstanceId !== null ? [battle.blockerInstanceId] : [])]
         if (ids.length === 0) return false
-        return fieldCandidates(player, filter).some((s) => ids.includes(s.instanceId) && matchesTarget(board, sourcePid, s, filter))
+        const pool = countedCandidates(player, filter)
+        return pool.some((s) => ids.includes(s.instanceId) && matchesTarget(board, sourcePid, s, filter))
     }
     // "hasOwnBurstSet"：自分がバーストエリアにカードをセットしている間（docs/design/BURST.md）。
     // 文字列リテラル判定は "in" 演算子より前に置く（プリミティブに in を使うと例外になる）
@@ -411,12 +467,13 @@ export function checkAuraCondition(
     }
     if ("ownSpiritMatches" in condition) {
         const filter = condition.ownSpiritMatches as unknown as ResolvedTargetFilter
-        return fieldCandidates(player, filter).some((s) => matchesTarget(board, sourcePid, s, filter, sourceInst?.instanceId))
+        const pool = countedCandidates(player, filter)
+        return pool.some((s) => matchesTarget(board, sourcePid, s, filter, sourceInst?.instanceId))
     }
     if ("opponentSpiritMatches" in condition) {
         const oppPid: PlayerId = sourcePid === "p1" ? "p2" : "p1"
         const filter = condition.opponentSpiritMatches as unknown as ResolvedTargetFilter
-        return board.players[oppPid].field.spirits.some((s) => matchesTarget(board, sourcePid, s, filter))
+        return countedSpirits(board.players[oppPid]).some((s) => matchesTarget(board, sourcePid, s, filter))
     }
     if ("ownEffectVanishedOpponentSpirit" in condition) {
         return board.oppSpiritRemovedByEffectThisTurn?.[sourcePid]?.includes("vanish") === true
@@ -452,7 +509,8 @@ export function checkAuraCondition(
         return countNexusesWeighted(board, sourcePid, (n) => instHasColor(n, color), srcType) >= count
     }
     if ("grandwalkers" in condition) {
-        return matchingGrandwalkers(board, sourcePid, condition.grandwalkers).length > 0
+        const host = sourceInst !== undefined && sourceInst.braveCombined === true ? (hostsOf(player, sourceInst)[0] ?? sourceInst) : sourceInst
+        return matchingGrandwalkers(board, sourcePid, condition.grandwalkers, host).length > 0
     }
     if ("ownUltimateAtLeast" in condition) {
         const { ownUltimateAtLeast, color } = condition
@@ -468,7 +526,7 @@ export function checkAuraCondition(
     }
     if ("ownFieldNameAtLeast" in condition) {
         const cond = condition.ownFieldNameAtLeast
-        const n = player.field.spirits.filter((sp) =>
+        const n = countedSpirits(player).filter((sp) =>
             cond.nameIs !== undefined ? cardNameIs(sp, cond.nameIs) : cond.nameContains !== undefined && cardNameContains(sp, cond.nameContains),
         ).length
         return n >= cond.count
@@ -490,6 +548,9 @@ export function checkAuraCondition(
     if ("ownAllHaveFamily" in condition) {
         return ownAllHaveFamily(board, sourcePid, condition.ownAllHaveFamily)
     }
+    if ("ownAllBattlersHaveFamily" in condition) {
+        return ownAllBattlersHaveFamily(board, sourcePid, condition.ownAllBattlersHaveFamily)
+    }
     if ("hasOwnColor" in condition) {
         // 「自分の場に◯色のカードがあるか」＝**盤面の存在**を問う判定（分類B）なので、
         // effectSources ではなく field を直接見る。仮想発生源（マジックが貸した継続効果）を
@@ -499,11 +560,11 @@ export function checkAuraCondition(
         return all.some((inst) => instHasColor(inst, condition.hasOwnColor))
     }
     if ("hasOwnColorSpirit" in condition) {
-        return player.field.spirits.some((s) => instHasColor(s, condition.hasOwnColorSpirit))
+        return countedSpirits(player).some((s) => instHasColor(s, condition.hasOwnColorSpirit))
     }
     // { ownHasKeyword: Keyword }：自分フィールドに指定キーワード持ちのスピリットがいる（一時付与・継続付与も考慮）
     if ("ownHasKeyword" in condition) {
-        return player.field.spirits.some((s) =>
+        return countedSpirits(player).some((s) =>
             spiritHasKeywordOrLabel(board, sourcePid, s, condition.ownHasKeyword),
         )
     }
@@ -512,7 +573,7 @@ export function checkAuraCondition(
         const { side, keyword } = condition.keywordSpirit
         const pids: PlayerId[] =
             side === "own" ? [sourcePid] : side === "opponent" ? [sourcePid === "p1" ? "p2" : "p1"] : ["p1", "p2"]
-        return pids.some((p) => board.players[p].field.spirits.some((s) => spiritHasKeywordOrLabel(board, p, s, keyword)))
+        return pids.some((p) => countedSpirits(board.players[p]).some((s) => spiritHasKeywordOrLabel(board, p, s, keyword)))
     }
     // { ownLifeAtMost: number }：自分のライフ（コア数）がこの値以下（BS06鉄拳のカクタスガルー）
     if ("ownLifeAtMost" in condition) {
@@ -531,15 +592,15 @@ export function checkAuraCondition(
     }
     if ("uTriggerHitting" in condition) return uTriggerHittingNow(board, sourcePid, condition.uTriggerHitting)
     if ("maxOwnSpirits" in condition) {
-        return player.field.spirits.length <= condition.maxOwnSpirits
+        return countedSpirits(player).length <= condition.maxOwnSpirits
     }
     // 持ち主側の当事者ではなく、相手側の当事者（アタッカーかブロッカーのうち sourcePid が持たない方）を見る
     if ("battleOpponentMatches" in condition) {
         if (!board.battle) return false
         const oppPid: PlayerId = sourcePid === "p1" ? "p2" : "p1"
         // 【連刃】では相手側の当事者が2体いる。どれか1体が絞り込みに合えばよい
-        const oppInsts = battlers(board.players[oppPid]).filter(
-            (s) => s.instanceId === board.battle!.attackerInstanceId || battleBlockerIds(board.battle).includes(s.instanceId),
+        const oppInsts = combatants(board.players[oppPid]).filter(
+            (s) => isAttacking(board, s.instanceId) || battleBlockerIds(board.battle).includes(s.instanceId),
         )
         return oppInsts.some((oppInst) => matchesTarget(board, oppPid, oppInst, condition.battleOpponentMatches, sourceInst?.instanceId))
     }
@@ -548,16 +609,16 @@ export function checkAuraCondition(
     }
     // { hasOwnFamily: FamilyFilter }：発生源自身を含んでよい（配列＝いずれかの系統でOR。BS05黄道の虚空）
     if ("hasOwnFamily" in condition) {
-        return player.field.spirits.some((s) =>
+        return countedSpirits(player).some((s) =>
             matchesFamilyFilter(board, sourcePid, s, condition.hasOwnFamily),
         )
     }
     if ("opponentHasArmorNamed" in condition) {
         const oppPid: PlayerId = sourcePid === "p1" ? "p2" : "p1"
-        return battlers(board.players[oppPid]).some((s) => hasArmorNamedEffect(board, s))
+        return combatants(board.players[oppPid]).some((s) => hasArmorNamedEffect(board, s))
     }
     if ("selfAttacking" in condition) {
-        return sourceInst !== undefined && board.battle?.attackerInstanceId === sourceInst.instanceId
+        return sourceInst !== undefined && isAttacking(board, sourceInst.instanceId)
     }
     if ("count" in condition) {
         const n = countAuraCounter(board, sourcePid, condition.count, sourceInst, srcType)
@@ -570,7 +631,7 @@ export function checkAuraCondition(
 // 見出し（書き換え後の側を含む）の間だけ効く。アタックシフト等は firesAs で側が増える
 function headingActiveOn(board: Board, ownerPid: PlayerId, inst: CardInstance, heading: "attack" | "block" | "battle", entry?: { id: string; whileCombined?: WhileCombined }): boolean {
     if (heading === "battle") {
-        const isBattling = board.battle?.attackerInstanceId === inst.instanceId || battleBlockerIds(board.battle).includes(inst.instanceId)
+        const isBattling = isAttacking(board, inst.instanceId) || battleBlockerIds(board.battle).includes(inst.instanceId)
         return isBattling && !triggerStopped(board, ownerPid, inst, "onBattleStart")
     }
     const sides = firesAs({ ...(entry && { id: entry.id, whileCombined: entry.whileCombined }), trigger: heading === "attack" ? "onAttack" : "onBlock" }, headingRewritesOn(board, ownerPid, inst))
@@ -578,7 +639,7 @@ function headingActiveOn(board: Board, ownerPid: PlayerId, inst: CardInstance, h
     if (!battle) return false
     // 「『〜時』効果は発揮されない」は印刷された見出しで照合する（書き換えで別の側に効いても止めない。Q24751）
     if (triggerStopped(board, ownerPid, inst, heading === "attack" ? "onAttack" : "onBlock")) return false
-    return (sides.includes("attack") && battle.attackerInstanceId === inst.instanceId) || (sides.includes("block") && battleBlockerIds(battle).includes(inst.instanceId))
+    return (sides.includes("attack") && isAttacking(board, inst.instanceId)) || (sides.includes("block") && battleBlockerIds(battle).includes(inst.instanceId))
 }
 // オーラ1件が対象インスタンス（targetOwnerPid が持ち主）に効くか判定する
 export function auraAppliesTo(
@@ -617,7 +678,10 @@ export function auraAppliesTo(
     }
     // target === "ownAll" / "opponentAll"：持ち主または相手のスピリットすべて（ネクサスは対象外）
     if (aura.target === "opponentAll" ? sourcePid === targetOwnerPid : sourcePid !== targetOwnerPid) return false
-    if (!fieldCandidates(board.players[targetOwnerPid], aura.filter).some((s) => s.instanceId === targetInst.instanceId)) return false
+    const inField = fieldCandidates(board.players[targetOwnerPid], aura.filter).some((s) => s.instanceId === targetInst.instanceId)
+    // Q17044：【転神】していない創界神ネクサスは BP を持たないため BP+ されない
+    const inGrandwalkers = aura.alsoGrandwalkers === true && tenshinBattlers(board.players[targetOwnerPid]).some((s) => s.instanceId === targetInst.instanceId)
+    if (!inField && !inGrandwalkers) return false
     if (aura.filter && !matchesTarget(board, targetOwnerPid, targetInst, aura.filter, sourceInst.instanceId)) return false
     if (aura.refreshedOnly === true && targetInst.isRested) return false
     if (aura.summonedByFilter !== undefined && targetInst.summonedBy !== aura.summonedByFilter) {
@@ -792,10 +856,13 @@ export function effectiveBp(
     const contBpAs = inst.bpAsContinuous !== undefined && (inst.bpAsContinuous.levels === undefined || inst.bpAsContinuous.levels.includes(currentLevel(inst).level)) ? inst.bpAsContinuous.amount : undefined
     const lvBpAs = battleBpAs ?? inst.bpEqualizeContinuous ?? contBpAs
     // currentLevel(...).bp は tempBpBuff/battleBpBuff を加算済みなので、置き換えるときはそれを足し直す
+    // 【転神】中の創界神ネクサスは Lv によらず tenshin.bp を基礎 BP とする（Q1170・Q1179）
     let total =
         lvBpAs !== undefined
             ? lvBpAs + inst.tempBpBuff + (inst.battleBpBuff ?? 0)
-            : currentLevel(inst).bp + (opts?.ignoreBraveBp ? 0 : braveBpBonus(board, board.players[ownerPid], inst))
+            : inst.tenshin !== undefined
+              ? inst.tenshin.bp + inst.tempBpBuff + (inst.battleBpBuff ?? 0) + (opts?.ignoreBraveBp ? 0 : braveBpBonus(board, board.players[ownerPid], inst))
+              : currentLevel(inst).bp + (opts?.ignoreBraveBp ? 0 : braveBpBonus(board, board.players[ownerPid], inst))
     eachBpAura(board, ownerPid, inst, (amount) => {
         total += amount
     }, opts)
@@ -838,7 +905,12 @@ export function timedRuleBp(board: Board, ownerPid: PlayerId, inst: CardInstance
         const t = r.target
         // 1体への一定量は写し（tempBpBuff・battleBpBuff）に入っているので、ここでは「1体につき」の量だけ
         const onInstance = t.kind === "instance" && t.instanceId === inst.instanceId
-        const byRule = t.kind === "rule" && (t.pid === undefined || t.pid === ownerPid) && matchesTarget(board, ownerPid, inst, t.filter, t.selfInstanceId)
+        // スピリット対象の全体ルール BP 増減は【転神】中の創界神ネクサスには当たらない（Q8052）
+        const byRule =
+            t.kind === "rule" &&
+            !board.players[ownerPid].field.grandwalkers.includes(inst) &&
+            (t.pid === undefined || t.pid === ownerPid) &&
+            matchesTarget(board, ownerPid, inst, t.filter, t.selfInstanceId)
         if (!onInstance && !byRule) continue
         if (!whileEntryHolds(board, r)) continue
         for (const x of r.content) {

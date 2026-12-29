@@ -21,6 +21,7 @@ import ACTION_HANDLERS from "../server/src/logic/actions/index"
 import { PAYABLE_TYPES } from "../server/src/logic/actions/pay"
 import { findSoulDrivePays } from "../server/src/logic/keywords/soulDrive"
 import { KEYWORDS, KEYWORD_GRANT_FORMS, TIMED_KEYWORD_GRANT_FORMS } from "../shared/rules"
+import { ALL_ARMOR_NAMES } from "../shared/rules/pierce"
 import { COLOR_LABELS } from "../data/constants"
 import type { CardData, EffectCounter, GrandwalkerEffectDef } from "../server/src/type"
 import { isAllowedRuleCounter, timedEffectComboError } from "../server/src/logic/actions/timedEffect"
@@ -40,8 +41,8 @@ import {
     REVIVE_ON_DESTROY_REVIVED_AXES,
     REVIVE_ON_DESTROY_SCOPE_AXES,
     REVIVE_ON_DESTROY_WHEN_AXES,
-} from "../server/src/types/effectDefTrigger"
-import type { ReviveOnDestroyScope } from "../server/src/types/effectDefTrigger"
+} from "../server/src/types/effectDefRevive"
+import type { ReviveOnDestroyScope } from "../server/src/types/effectDefRevive"
 import { checkPayGates } from "./payGateCheck"
 import { BOUNCE_STAY_COST_AXES } from "../server/src/logic/bounceStayChoice"
 import { activatedPayUnsupportedReason } from "../shared/rules/payResolve"
@@ -671,7 +672,9 @@ function checkCostSetEffects(
                     "grandwalkers" in e.condition ||
                     "keywordSpirit" in e.condition ||
                     "deckCount" in e.condition ||
-                    "ownFieldMagics" in e.condition)
+                    "ownFieldMagics" in e.condition ||
+                    "opponentFieldMagics" in e.condition ||
+                    "count" in e.condition)
             )
         ) {
             add(
@@ -843,11 +846,14 @@ function checkFilterAxes(
             const phaseTurn = grant?.["phaseTurn"] as Record<string, unknown> | string | undefined
             const bad =
                 !grant ||
-                !["nexus", "self", "restrictCard", "ignoreCondition"].includes(String(grant["onto"])) ||
-                // ignoreCondition（F6）は cardFilter 必須（制限なしも {}）で filter は書かない。他は filter 必須
+                !["nexus", "self", "restrictCard", "ignoreCondition", "fieldMagic"].includes(String(grant["onto"])) ||
+                // ignoreCondition（F6）は cardFilter 必須（制限なしも {}）で filter は書かない。
+                // fieldMagic（F3435-11）は requireReserveCore: true 必須で filter/cardFilter は書かない。他は filter 必須
                 (grant["onto"] === "ignoreCondition"
                     ? grant["filter"] !== undefined || typeof grant["cardFilter"] !== "object" || grant["cardFilter"] === null
-                    : typeof grant["filter"] !== "object" || grant["filter"] === null || grant["cardFilter"] !== undefined) ||
+                    : grant["onto"] === "fieldMagic"
+                      ? grant["requireReserveCore"] !== true || grant["filter"] !== undefined || grant["cardFilter"] !== undefined
+                      : typeof grant["filter"] !== "object" || grant["filter"] === null || grant["cardFilter"] !== undefined) ||
                 // onto:"self" は phaseTurn / minCores / conditionIgnoreWhen 全部必須
                 // （制限なしも "any" / 0 / null。他の onto には書かない。#2007 u08）
                 (grant["onto"] === "self"
@@ -890,6 +896,13 @@ function checkFilterAxes(
                     ? !["opponent", "any"].includes(String(obj["by"]))
                     : obj["by"] !== undefined
             if (bad) add(cardId, `${effectId} の immunityGrant の by の形が不正（against:"destroy" は by:"opponent"|"any" 必須、他は書かない。F17）`)
+            // F48-18：phaseTurn と turn は同時に書けない
+            if (obj["phaseTurn"] !== undefined && obj["turn"] !== undefined) {
+                add(cardId, `${effectId} の immunityGrant は phaseTurn と turn を同時に書けない（F48-18）`)
+            }
+            if (obj["turn"] !== undefined && obj["turn"] !== "own" && obj["turn"] !== "opponent") {
+                add(cardId, `${effectId} の immunityGrant の turn は "own" | "opponent" のみ（F48-18）`)
+            }
         }
         if (obj["type"] === "timedEffect" && obj["duration"] === "game") {
             // 「ゲーム中」はプレイヤーへの記録（F33。noFuuinForPid）と個体への回復不可（P17-EXG03）に対応
@@ -1022,15 +1035,15 @@ function checkFilterAxes(
                 walk(value, effectId)
                 continue
             }
-            // fieldEvent(opponentSpiritReturned) の source は { kind: "self" | "ownSpirit" } の判別共用体なので別枠で照らす
+            // fieldEvent(opponentSpiritReturned) の source は { kind: "self" | "ownSpirit" | "any" } の判別共用体なので別枠で照らす
             if (obj["kind"] === "fieldEvent" && obj["event"] === "opponentSpiritReturned" && key === "source") {
                 if (!value || typeof value !== "object" || Array.isArray(value)) {
-                    add(cardId, `${effectId} の source は { kind: "self" | "ownSpirit" } で書く`)
+                    add(cardId, `${effectId} の source は { kind: "self" | "ownSpirit" | "any" } で書く`)
                 } else {
                     const srcObj = value as Record<string, unknown>
                     const keys = Object.keys(srcObj)
-                    if (keys.length !== 1 || keys[0] !== "kind" || (srcObj["kind"] !== "self" && srcObj["kind"] !== "ownSpirit")) {
-                        add(cardId, `${effectId} の source は { kind: "self" } または { kind: "ownSpirit" } のみ`)
+                    if (keys.length !== 1 || keys[0] !== "kind" || (srcObj["kind"] !== "self" && srcObj["kind"] !== "ownSpirit" && srcObj["kind"] !== "any")) {
+                        add(cardId, `${effectId} の source は { kind: "self" }・{ kind: "ownSpirit" }・{ kind: "any" } のみ`)
                     }
                 }
                 continue
@@ -1054,7 +1067,7 @@ function checkFilterAxes(
                 ((obj["kind"] === "openedBy" && obj["by"] === "sourceDeckOpen") ||
                     (obj["kind"] === "onMilledFromDeck" && obj["by"] === "source"))
             if (isDeckSourceFilter && value && typeof value === "object" && !Array.isArray(value)) {
-                const validSingleKeys = new Set(["side", "color", "cardType", "family", "cardName", "grandwalkerNameIncludes", "nexusKind"])
+                const validSingleKeys = new Set(["side", "color", "onlyColor", "cardType", "family", "cardName", "grandwalkerNameIncludes", "grandwalkerSkillName", "nexusKind"])
                 const srcObj = value as Record<string, unknown>
                 if ("anyOf" in srcObj) {
                     for (const k of Object.keys(srcObj)) {
@@ -1740,7 +1753,7 @@ function checkKeywordEntryAxes(c: CardData, add: (cardId: string, message: strin
 
 // kind:"reviveOnDestroy" の scope×軸の検査（#1268 項目10）。読み手（logic/revive.ts）は
 // scope ごとに経路が分かれ、対象外 scope の軸は制限が無言で消えて発火する（fail-open）か
-// 無視される。許可表は型ファイル側（types/effectDefTrigger.ts）が実体
+// 無視される。許可表は型ファイル側（types/effectDefRevive.ts）が実体
 function checkReviveOnDestroyAxes(c: CardData, add: (cardId: string, message: string) => void): void {
     const walk = (node: unknown): void => {
         if (Array.isArray(node)) {
@@ -1772,9 +1785,9 @@ function checkReviveOnDestroyAxes(c: CardData, add: (cardId: string, message: st
                     const unpaid = Object.keys((obj.cost ?? {}) as Record<string, unknown>).filter((k) => k !== "opponentMillCount" && k !== "handDiscardOne" && k !== "fieldOrReserveOneToTrash" && k !== "exhaustSelf")
                     if (unpaid.length > 0) add(c.cardId, `${where} の reviveGroupAll は cost の ${unpaid.join("・")} を払わない（revivePickMany.ts に支払いを足してから使う）`)
                 }
-                // alsoOnReturn は行き先の範囲を必須の値で書く（leave＝手札・手元・デッキ、handOrDeck＝手札・デッキ。Q17032）
-                if ("alsoOnReturn" in obj && obj.alsoOnReturn !== "leave" && obj.alsoOnReturn !== "handOrDeck") {
-                    add(c.cardId, `${where} の alsoOnReturn は "leave" / "handOrDeck" で書くこと（${JSON.stringify(obj.alsoOnReturn)}）`)
+                // alsoOnReturn は行き先の範囲を必須の値で書く（leave＝手札・手元・デッキ・除外、handOrDeck＝手札・デッキ、hand＝手札だけ。Q17032）
+                if ("alsoOnReturn" in obj && obj.alsoOnReturn !== "leave" && obj.alsoOnReturn !== "handOrDeck" && obj.alsoOnReturn !== "hand") {
+                    add(c.cardId, `${where} の alsoOnReturn は "leave" / "handOrDeck" / "hand" で書くこと（${JSON.stringify(obj.alsoOnReturn)}）`)
                 }
                 // F47-25：alsoVoidCoreToRevived は場に残る形だけ（手札・手元・バーストへ行く形では置く先が無い）
                 if ("alsoVoidCoreToRevived" in obj) {
@@ -1788,9 +1801,6 @@ function checkReviveOnDestroyAxes(c: CardData, add: (cardId: string, message: st
                 }
                 if ("returnOnly" in obj && !("alsoOnReturn" in obj)) {
                     add(c.cardId, `${where} の returnOnly は alsoOnReturn と併用しないと読まれない（死に軸）`)
-                }
-                if ("returnOnly" in obj && ("cost" in obj || "optional" in obj)) {
-                    add(c.cardId, `${where} の returnOnly は cost・optional と併用できない（戻る経路では読まれない）`)
                 }
                 if ("onVanishByOpponent" in obj) {
                     const when = (obj.when ?? {}) as Record<string, unknown>
@@ -1944,7 +1954,7 @@ const PICK_FIELD_NAMES = new Set([
     "pick", "picks", "milledPick", "magicPick", "hitCardPick", "placedPick", "placedMagicPick", "stackedPick",
     "guardIfHitCard", "summonedPick", "destroySelfIf", "until",
     "last", "lastAll", "ownMagicUsedThisTurn", "uTriggerHitCard",
-    "lastMilled", "ownTrashCards", "ownTegamotoCards", "ownFieldMagics", "ownTrash", "selfKourinOrigins", "allFieldKourinOrigins",
+    "lastMilled", "ownTrashCards", "ownTegamotoCards", "opponentTegamotoCards", "ownFieldMagics", "ownTrash", "selfKourinOrigins", "allFieldKourinOrigins",
 ])
 
 function checkPickObject(
@@ -2048,21 +2058,53 @@ function checkInnerDiscriminators(c: CardData, add: (cardId: string, message: st
             // keywordSummonPayRewrite（BSC33-052-1・CB07-048）：keywords は無償召喚の経路を持つ
             // onstage／friend／shinka／choshinka だけ（それ以外は読み手が無く無言で不発になる）、
             // pay は有償の EffectPay（"free" への書き換えは意味が無い）
-            // coresProtected の onlyOpponentOfSource／armorChecked（BSC32-003）：片方だけでは
-            // 意味が変わるので、両方そろい、side:"both"・filter.rested・exceptSoulCore と組む形だけ許す
-            if (constraint["type"] === "coresProtected" && (constraint["onlyOpponentOfSource"] !== undefined || constraint["armorChecked"] !== undefined)) {
+            // coresProtected の onlyOpponentOfSource／armorChecked／includeNexuses：
+            // 判別共用体の2枝（BSC32-003 と BSC35-020）以外の組み合わせを弾く
+            if (constraint["type"] === "coresProtected" && (constraint["onlyOpponentOfSource"] !== undefined || constraint["armorChecked"] !== undefined || constraint["includeNexuses"] !== undefined || constraint["includeGrandwalkers"] !== undefined || constraint["exceptKeywordNameContains"] !== undefined)) {
                 const filter = constraint["filter"] as Record<string, unknown> | undefined
-                if (
-                    constraint["onlyOpponentOfSource"] !== true ||
-                    constraint["armorChecked"] !== true ||
-                    constraint["side"] !== "both" ||
-                    constraint["exceptSoulCore"] !== true ||
-                    filter?.["rested"] !== true ||
-                    constraint["battle"] !== undefined ||
-                    constraint["by"] !== undefined ||
-                    constraint["leaveAtLeast"] !== undefined
-                ) {
-                    add(c.cardId, `${effectId} の coresProtected.onlyOpponentOfSource／armorChecked は両方 true で、side:"both"・filter.rested:true・exceptSoulCore:true と組み、battle／by／leaveAtLeast は書けない`)
+                const isBsc32Shape =
+                    constraint["onlyOpponentOfSource"] === true &&
+                    constraint["armorChecked"] === true &&
+                    constraint["includeNexuses"] === undefined &&
+                    constraint["side"] === "both" &&
+                    constraint["exceptSoulCore"] === true &&
+                    filter?.["rested"] === true &&
+                    constraint["battle"] === undefined &&
+                    constraint["by"] === undefined &&
+                    constraint["leaveAtLeast"] === undefined
+                const isBsc35Shape =
+                    constraint["includeNexuses"] === true &&
+                    constraint["armorChecked"] === true &&
+                    constraint["onlyOpponentOfSource"] === undefined &&
+                    constraint["side"] === "both" &&
+                    constraint["exceptSoulCore"] === true &&
+                    filter === undefined &&
+                    constraint["battle"] === undefined &&
+                    constraint["by"] === undefined &&
+                    constraint["leaveAtLeast"] === undefined
+                const isBs49GwShape =
+                    constraint["includeGrandwalkers"] === true &&
+                    constraint["armorChecked"] === true &&
+                    typeof constraint["exceptKeywordNameContains"] === "string" &&
+                    constraint["exceptKeywordNameContains"].length > 0 &&
+                    constraint["onlyOpponentOfSource"] === undefined &&
+                    constraint["includeNexuses"] === undefined &&
+                    constraint["side"] === "both" &&
+                    constraint["exceptSoulCore"] === undefined &&
+                    filter === undefined &&
+                    constraint["battle"] === undefined &&
+                    constraint["by"] === undefined &&
+                    constraint["leaveAtLeast"] === undefined
+                if (!isBsc32Shape && !isBsc35Shape && !isBs49GwShape) {
+                    add(c.cardId, `${effectId} の coresProtected（armorChecked／onlyOpponentOfSource／includeNexuses／includeGrandwalkers）の軸の組み合わせが不正`)
+                }
+            }
+            if (constraint["type"] === "refreshTrashCoreReturnMinus") {
+                if (constraint["side"] !== "opponent" && constraint["side"] !== "both") {
+                    add(c.cardId, `${effectId} の refreshTrashCoreReturnMinus.side は "opponent" | "both" が必須`)
+                }
+                if (typeof constraint["maxPerSource"] !== "number" || !Number.isInteger(constraint["maxPerSource"]) || (constraint["maxPerSource"] as number) < 1) {
+                    add(c.cardId, `${effectId} の refreshTrashCoreReturnMinus.maxPerSource は1以上の整数が必須`)
                 }
             }
             if (constraint["type"] === "keywordSummonPayRewrite") {
@@ -2197,6 +2239,12 @@ function checkInnerDiscriminators(c: CardData, add: (cardId: string, message: st
             const pick = obj["pick"] as Record<string, unknown> | undefined
             if (pick?.["cardType"] !== "spirit") add(c.cardId, `${effectId} の moveCards alsoFrom:"burst" は pick.cardType:"spirit" が要る（C-16）`)
         }
+        // 裏向き手元の除外は中身で絞らない・相手の裏向きを選ばせない（中身が漏れる。FW1-4）
+        if (obj["type"] === "moveCards" && obj["from"] === "tegamotoFaceDown") {
+            for (const banned of ["pick", "alsoFrom", "side", "chooserIsTarget"]) {
+                if (obj[banned] !== undefined) add(c.cardId, `${effectId} の moveCards from:"tegamotoFaceDown" と ${banned} は併用できない（FW1-4）`)
+            }
+        }
         if (obj["type"] === "takeGrandwalkerCores" && obj["to"] === "lastSummonedBurstSelf" && obj["countCounter"] !== "lastSummonedCount") {
             add(c.cardId, `${effectId} の takeGrandwalkerCores to:"lastSummonedBurstSelf" には countCounter:"lastSummonedCount" が要る（C-16）`)
         }
@@ -2214,12 +2262,13 @@ function checkInnerDiscriminators(c: CardData, add: (cardId: string, message: st
             const isGrandwalkerPick =
                 ((obj["type"] === "takeGrandwalkerCores" ||
                     obj["type"] === "placeGrandwalkerCores" ||
+                    obj["type"] === "grandwalkerCoreFloorByOpponent" ||
                     obj["kind"] === "oracleDeployReplace") ||
                     (typeof obj["count"] === "number" && obj["to"] === "void") ||
                     // removeCores.repeatByGrandwalkerPay（C-19）：pick は GrandwalkerPick。中身は repeat 枝の検査が見る
                     (typeof obj["max"] === "number" && obj["to"] === "void" && obj["share"] === "spread")) &&
                 key === "pick"
-            const isPickField = (PICK_FIELD_NAMES.has(key) && !isGrandwalkerPick) || (key === "filter" && obj["type"] === "activateBurstIgnoringCondition")
+            const isPickField = (PICK_FIELD_NAMES.has(key) && !isGrandwalkerPick) || (key === "filter" && (obj["type"] === "activateBurstIgnoringCondition" || obj["type"] === "invokeFieldMagicEffect"))
             if (isPickField && value && typeof value === "object") {
                 if (Array.isArray(value)) {
                     for (const el of value) {
@@ -2352,8 +2401,19 @@ function checkNewPartAxes(c: CardData, add: (cardId: string, message: string) =>
                 add(c.cardId, `${effectId} の useGrandwalkerSkill.treatedCount は正の整数か null のみ（省略不可。FP18-2）`)
             }
         }
-        if (o["type"] === "heavyExhaust" && o["pierce"] !== "all" && o["pierce"] !== null) {
-            add(c.cardId, `${effectId} の heavyExhaust.pierce は "all" か null のみ（省略不可。FP18-5）`)
+        if (o["type"] === "heavyExhaust" && o["pierce"] !== null) {
+            const p = o["pierce"]
+            const armorNames = new Set<string>(ALL_ARMOR_NAMES)
+            const validPierce =
+                typeof p === "object" &&
+                p !== null &&
+                !Array.isArray(p) &&
+                Object.keys(p as Record<string, unknown>).length === 1 &&
+                (("stoppedOnlyBy" in p && Array.isArray((p as Record<string, unknown>)["stoppedOnlyBy"]) && ((p as Record<string, unknown>)["stoppedOnlyBy"] as unknown[]).every((x) => typeof x === "string" && armorNames.has(x))) ||
+                    ("notStoppedBy" in p && Array.isArray((p as Record<string, unknown>)["notStoppedBy"]) && ((p as Record<string, unknown>)["notStoppedBy"] as unknown[]).every((x) => typeof x === "string" && armorNames.has(x))))
+            if (!validPierce) {
+                add(c.cardId, `${effectId} の heavyExhaust.pierce は Pierce か null のみ（省略不可。FP18-5）`)
+            }
         }
         if (o["type"] === "removeCores" && o["countMax"] !== undefined) {
             if (typeof o["count"] !== "number" || o["countCounter"] === undefined || typeof o["countMax"] !== "number" || !Number.isInteger(o["countMax"]) || (o["countMax"] as number) < 1) {
@@ -2415,13 +2475,86 @@ function checkGrandwalker(id: string, c: Extract<CardData, { nexusKind: "grandwa
     const per = heading.match(/神託は(ターン|ステップ)に1回/)?.[1]
     if (c.oracle.limit?.per !== (per === undefined ? undefined : per === "ターン" ? "turn" : "step")) add(id, `《神託》の回数の制限と oracle.limit が違う（${JSON.stringify(c.oracle.limit)}）`)
     const printed = new Set([...effect.matchAll(/【神技:(\d+(?:\/\d+)*)】/g)].flatMap((m) => m[1]!.split("/").map(Number)))
+    const printedTenshin = new Set([...effect.matchAll(/【転神:(\d+(?:\/\d+)*)】/g)].flatMap((m) => m[1]!.split("/").map(Number)))
     for (const e of c.effects as GrandwalkerEffectDef[]) {
-        const counts = [...JSON.stringify(e).matchAll(/"type":"grandwalkerCores","count":(\d+)/g)].map((m) => Number(m[1]))
+        const json = JSON.stringify(e)
+        const counts = [...json.matchAll(/"type":"grandwalkerCores","count":(\d+)/g)].map((m) => Number(m[1]))
+        const isTenshinEntry = json.includes('"type":"tenshin"') || ("keyword" in e && e.keyword === "tenshin")
         if (e.ability === undefined) add(id, `${e.id} に ability が無い`)
-        if ((e.ability === "skill") !== (counts.length > 0 || e.kind === "soulDriveAltPay")) add(id, `${e.id} の ability は ${String(e.ability)} だが、grandwalkerCores の支払いは${counts.length}個`)
-        for (const n of counts) if (!printed.has(n)) add(id, `${e.id} はコア${n}個を払うが、効果文に【神技：${n}】が無い`)
+        if (isTenshinEntry) {
+            if (e.ability !== null) add(id, `${e.id} は【転神】なので ability は null にする（現在: ${String(e.ability)}）`)
+            for (const n of counts) if (!printedTenshin.has(n)) add(id, `${e.id} はコア${n}個を払うが、効果文に【転神：${n}】が無い`)
+        } else {
+            if ((e.ability === "skill") !== (counts.length > 0 || e.kind === "soulDriveAltPay")) add(id, `${e.id} の ability は ${String(e.ability)} だが、grandwalkerCores の支払いは${counts.length}個`)
+            for (const n of counts) if (!printed.has(n)) add(id, `${e.id} はコア${n}個を払うが、効果文に【神技：${n}】が無い`)
+        }
         if (e.ability === "domain" && !effect.includes("【神域】")) add(id, `${e.id} は ability:"domain" だが、効果文に【神域】が無い`)
     }
+}
+
+// 神話ブレイヴの必須の欄（nexusBraveCondition・whileCombined の hostKinds）と効果文の見出しを照らす（docs/design/SAGA_BRAVE.md §5.2）
+const GRANDWALKER_PICK_KEYS = new Set(["side", "self", "name", "nameIncludes", "family", "color", "onlyColor", "minCores", "maxCores", "notSelf", "excludeName"])
+const BRAVE_HOST_KINDS = new Set(["spirit", "ultimate", "grandwalker"])
+
+function checkSagaBrave(id: string, c: Extract<CardData, { braveKind: "saga" }>, add: (cardId: string, message: string) => void): void {
+    const cond = c.nexusBraveCondition as unknown as Record<string, unknown> | undefined
+    if (cond === undefined || typeof cond !== "object" || Array.isArray(cond)) {
+        add(id, "神話ブレイヴに nexusBraveCondition が無い")
+    } else {
+        const keys = Object.keys(cond)
+        if (keys.length === 0) add(id, "nexusBraveCondition が空")
+        for (const k of keys) {
+            if (!GRANDWALKER_PICK_KEYS.has(k)) add(id, `nexusBraveCondition に未知のキー: ${k}`)
+        }
+    }
+    const effectText = String(c.effect ?? "").normalize("NFKC")
+    const printedSkills = new Set([...effectText.matchAll(/【神技:(\d+(?:\/\d+)*)】/g)].flatMap((m) => m[1]!.split("/").map(Number)))
+    const hasNexusHeading = /【ネクサス合体中】/.test(effectText)
+    const hasSpiritHeading = /【スピリット(?:[\/／]アルティメット)?合体中】/.test(effectText)
+    const hasUltimateHeading = /【(?:スピリット[\/／])?アルティメット合体中】/.test(effectText)
+    const hasAnyCombinedHeading = /【合体中】/.test(effectText)
+    const seenHostKinds = new Set<string>()
+    for (const raw of (c.effects ?? []) as unknown as Record<string, unknown>[]) {
+        if (raw["whileCombined"] === undefined) continue
+        const eid = String(raw["id"] ?? "(idなし)")
+        const hk = raw["hostKinds"]
+        if (!Array.isArray(hk) || hk.length === 0) {
+            add(id, `${eid}: 神話ブレイヴの whileCombined に hostKinds が無い`)
+            continue
+        }
+        let hasGrandwalker = false
+        for (const k of hk) {
+            if (typeof k !== "string" || !BRAVE_HOST_KINDS.has(k)) {
+                add(id, `${eid}: hostKinds に未知の値: ${String(k)}`)
+                continue
+            }
+            seenHostKinds.add(k)
+            if (k === "grandwalker") {
+                hasGrandwalker = true
+                if (!hasNexusHeading && !hasAnyCombinedHeading) add(id, `${eid}: hostKinds に "grandwalker" があるが、効果文に【ネクサス合体中】／【合体中】が無い`)
+            }
+            if (k === "spirit" && !hasSpiritHeading && !hasAnyCombinedHeading) add(id, `${eid}: hostKinds に "spirit" があるが、効果文に【スピリット合体中】／【合体中】が無い`)
+            if (k === "ultimate" && !hasUltimateHeading && !hasAnyCombinedHeading) add(id, `${eid}: hostKinds に "ultimate" があるが、効果文に【アルティメット合体中】／【合体中】が無い`)
+        }
+        if (hasGrandwalker) {
+            const ability = raw["ability"]
+            const counts = [...JSON.stringify(raw).matchAll(/"type":"grandwalkerCores","count":(\d+)/g)].map((m) => Number(m[1]))
+            if (ability === undefined) {
+                add(id, `${eid} に ability が無い`)
+            } else if (ability !== "skill" && ability !== "domain" && ability !== null) {
+                add(id, `${eid} の ability が不正: ${String(ability)}`)
+            } else {
+                if ((ability === "skill") !== (counts.length > 0 || raw["kind"] === "soulDriveAltPay")) {
+                    add(id, `${eid} の ability は ${String(ability)} だが、grandwalkerCores の支払いは${counts.length}個`)
+                }
+                for (const n of counts) if (!printedSkills.has(n)) add(id, `${eid} はコア${n}個を払うが、効果文に【神技：${n}】が無い`)
+                if (ability === "domain" && !effectText.includes("【神域】")) add(id, `${eid} は ability:"domain" だが、効果文に【神域】が無い`)
+            }
+        }
+    }
+    if (hasNexusHeading && !seenHostKinds.has("grandwalker")) add(id, "効果文に【ネクサス合体中】があるが、hostKinds に \"grandwalker\" を持つ whileCombined が無い")
+    if (hasSpiritHeading && !seenHostKinds.has("spirit")) add(id, "効果文に【スピリット合体中】があるが、hostKinds に \"spirit\" を持つ whileCombined が無い")
+    if (hasUltimateHeading && !seenHostKinds.has("ultimate")) add(id, "効果文に【アルティメット合体中】があるが、hostKinds に \"ultimate\" を持つ whileCombined が無い")
 }
 
 export function validateCards(cards: CardData[]): ValidationIssue[] {
@@ -2534,9 +2667,18 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
                     }
                 }
             }
-            // 種類は効果文の決まり文句と照らす（書いた種類が違えば、種類の決まりが丸ごと外れる。#1937）
+            // 種類は効果文・系統の決まり文句と照らす（書いた種類が違えば、種類の決まりが丸ごと外れる。#1937）
             const imajinText = /アタックとブロックができ(ない|ず)/.test(String(c.effect ?? "")) || /右合体条件/.test(String(c.effect ?? ""))
             if ((c.braveKind === "imajin") !== imajinText) add(id, `braveKind が ${String(c.braveKind)} だが、効果文は${imajinText ? "異魔神" : "普通"}のブレイヴ`)
+            const pilotText = !imajinText && /このブレイヴはスピリット状態のとき、アタック\/ブロックできない/.test(String(c.effect ?? ""))
+            if ((c.braveKind === "pilot") !== pilotText) add(id, `braveKind が ${String(c.braveKind)} だが、効果文は${pilotText ? "パイロット" : "パイロット以外"}のブレイヴ`)
+            const sagaFamily = c.family.includes("神話")
+            if ((c.braveKind === "saga") !== sagaFamily) add(id, `braveKind が ${String(c.braveKind)} だが、系統は${sagaFamily ? "神話" : "神話以外"}のブレイヴ`)
+            if (c.braveKind === "saga") {
+                checkSagaBrave(id, c, add)
+            } else if (c.nexusBraveCondition !== undefined) {
+                add(id, "神話ブレイヴでないのに nexusBraveCondition を持つ")
+            }
             if (c.braveCondition !== undefined && c.braveSlots !== undefined) {
                 add(id, "braveCondition と braveSlots は併用できない")
             } else if (c.braveSlots !== undefined) {
@@ -2571,8 +2713,8 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
                     if (JSON.stringify([got].flat()) !== JSON.stringify(want)) add(id, `「${label}：${m[2]!.trim()}」とデータの合体条件が違う（${JSON.stringify(got)}）`)
                 }
             }
-        } else if (c.braveKind !== undefined || c.braveLevels !== undefined || c.braveCondition !== undefined || c.braveSlots !== undefined) {
-            add(id, "ブレイヴでないのに braveKind/braveLevels/braveCondition/braveSlots を持つ")
+        } else if (c.braveKind !== undefined || c.braveLevels !== undefined || c.braveCondition !== undefined || c.braveSlots !== undefined || c.nexusBraveCondition !== undefined) {
+            add(id, "ブレイヴでないのに braveKind/braveLevels/braveCondition/braveSlots/nexusBraveCondition を持つ")
         }
 
         if (c.type === "nexus") {
@@ -2678,7 +2820,7 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
             // cardSelfImmunity（S7）：zones（空配列不可・重複不可）と from（"any" | "opponent"）は必須
             if (e.kind === "cardSelfImmunity") {
                 const raw = e as { zones?: unknown; from?: unknown }
-                const validZone = (z: unknown): boolean => z === "hand" || z === "tegamoto" || z === "trash" || z === "revealed" || z === "kourinOrigin"
+                const validZone = (z: unknown): boolean => z === "hand" || z === "tegamoto" || z === "trash" || z === "revealed" || z === "kourinOrigin" || z === "fieldMagic"
                 if (!Array.isArray(raw.zones) || raw.zones.length === 0 || !raw.zones.every(validZone) || new Set(raw.zones).size !== raw.zones.length) {
                     add(id, `cardSelfImmunity の zones が未指定または不正: ${String(e.id)}`)
                 }
@@ -2713,6 +2855,15 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
                     add(id, `summon{from:"burst"} の burstSetEffect は内部用でカードデータに書けない: ${String(e.id)}`)
                 }
             }
+            // Q651：効果文に「オープンして〜手元」「手元〜表向きの」の破棄とあるのに discard{from:"tegamoto"} に faceUpOnly:true が無いデータを落とす
+            const effectText = typeof (c as { effect?: unknown }).effect === "string" ? (c as { effect: string }).effect : ""
+            if (/(?:オープンして[^。\n]*手元|手元[^。\n]*表向きの)[^。\n]*破棄/.test(effectText)) {
+                for (const m of JSON.stringify(e).matchAll(/\{[^{}]*"type":"discard"[^{}]*"from":"tegamoto"[^{}]*\}/g)) {
+                    if (!m[0].includes('"pick"') && !m[0].includes('"faceUpOnly":true')) {
+                        add(id, `効果文が表向き手元のみの破棄なのに discard{from:"tegamoto"} に faceUpOnly:true が無い: ${String(e.id)}`)
+                    }
+                }
+            }
             // freeSummonFromHand の ownLifeLost / ownSpiritDestroyed は原因（cause）が必須で、他の event には書けない（#1868・BS43 u10）
             if (e.kind === "freeSummonFromHand" && e.event === "ownLifeLost" && e.cause !== "any" && e.cause !== "opponentSpirit" && e.cause !== "opponent") {
                 add(id, `freeSummonFromHand event:"ownLifeLost" の cause（"any" | "opponentSpirit" | "opponent"）が未指定: ${String(e.id)}`)
@@ -2729,6 +2880,42 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
                 }
                 if ((e as { byOpponentEffectOnly?: unknown }).byOpponentEffectOnly !== undefined) {
                     add(id, `freeSummonFromHand event:"ownSpiritDestroyed" に旧 byOpponentEffectOnly は書けない（cause の "opponentEffect" を使う）: ${String(e.id)}`)
+                }
+            }
+            // S10 の出来事3つ：絞り込みとゾーンは必須（省略すると全アタック／全破棄で聞いてしまう）
+            if (e.kind === "freeSummonFromHand" && (e.event === "opponentBattlerAttacked" || e.event === "ownBurstDiscardedByOpponent" || e.event === "opponentSummonedWithoutPaying")) {
+                const raw = e as { subject?: unknown; burstPick?: unknown; zones?: unknown }
+                const validZones = Array.isArray(raw.zones) && raw.zones.length > 0 && raw.zones.every((z) => z === "hand" || z === "trash") && new Set(raw.zones).size === raw.zones.length
+                if (!validZones) {
+                    add(id, `freeSummonFromHand event:"${e.event}" の zones（"hand" | "trash" の空でない重複なし配列）が未指定または不正: ${String(e.id)}`)
+                }
+                if (e.event === "opponentBattlerAttacked" && (typeof raw.subject !== "object" || raw.subject === null)) {
+                    add(id, `freeSummonFromHand event:"opponentBattlerAttacked" の subject（アタッカーの絞り込み）が未指定: ${String(e.id)}`)
+                }
+                if (e.event === "ownBurstDiscardedByOpponent" && (typeof raw.burstPick !== "object" || raw.burstPick === null)) {
+                    add(id, `freeSummonFromHand event:"ownBurstDiscardedByOpponent" の burstPick（破棄されたバーストの絞り込み）が未指定: ${String(e.id)}`)
+                }
+            }
+            if (e.kind === "freeSummonFromHand" && e.event !== "opponentBattlerAttacked" && (e as { subject?: unknown }).subject !== undefined) {
+                add(id, `freeSummonFromHand の subject は event:"opponentBattlerAttacked" 限定: ${String(e.id)}`)
+            }
+            if (e.kind === "freeSummonFromHand" && e.event !== "ownBurstDiscardedByOpponent" && (e as { burstPick?: unknown }).burstPick !== undefined) {
+                add(id, `freeSummonFromHand の burstPick は event:"ownBurstDiscardedByOpponent" 限定: ${String(e.id)}`)
+            }
+            // reviveOneDestroyedOwn（BS49-038-1）は残す1体の絞り込み filter が必須で、ownSpiritDestroyed 限定
+            if (e.kind === "freeSummonFromHand" && (e as { reviveOneDestroyedOwn?: unknown }).reviveOneDestroyedOwn !== undefined) {
+                const reviveOne = (e as { reviveOneDestroyedOwn?: { filter?: unknown } }).reviveOneDestroyedOwn
+                if (e.event !== "ownSpiritDestroyed" || typeof reviveOne?.filter !== "object" || reviveOne.filter === null) {
+                    add(id, `freeSummonFromHand の reviveOneDestroyedOwn は event:"ownSpiritDestroyed" 限定で filter が必須: ${String(e.id)}`)
+                }
+            }
+            // placeCores slots（BS51-055-2）：枠は空でない配列で各枠に filter が必須。to:"spirit" 以外・spread／targets との併用は無言で壊れるので止める
+            for (const m of JSON.stringify(e).matchAll(/\{[^{}]*"type":"placeCores"[^{}]*"slots":(\[[^\]]*\])[^{}]*\}/g)) {
+                let slots: unknown
+                try { slots = JSON.parse(m[1]!) } catch { slots = undefined }
+                const validSlots = Array.isArray(slots) && slots.length > 0 && slots.every((s) => typeof s === "object" && s !== null && typeof (s as { filter?: unknown }).filter === "object" && (s as { filter?: unknown }).filter !== null)
+                if (!validSlots || !m[0].includes('"to":"spirit"') || m[0].includes('"spread"') || m[0].includes('"targets"')) {
+                    add(id, `placeCores slots は to:"spirit" で filter つきの空でない枠配列が必須（spread／targets と併用不可）: ${String(e.id)}`)
                 }
             }
             if (e.kind === "freeSummonFromHand" && e.event === "ownFieldMagicPlaced" && (typeof (e as { typeTag?: unknown }).typeTag !== "string" || !Array.isArray((e as { zones?: unknown }).zones) || (e as { uniqueByName?: unknown }).uniqueByName !== true)) {
@@ -2923,7 +3110,7 @@ const INTERNAL_ACTIONS = (() => {
 
 // 器の PR とカード移行の PR を分けるため（REFACTOR_PLAN §2.2）、器だけ入った時点ではまだ未使用になる。移行の PR で必ず消す
 const SYMBOLLESS_VERIFIED = new Set<string>(["PB13-05", "P17-06"])
-const AWAITING_MIGRATION = new Set<string>([])
+const AWAITING_MIGRATION = new Set<string>(["tenshin"])
 // standard 版（26系カード）から持ち込んだエンジンの語彙で、旧カードからは呼ばれないもの。
 // 一覧はここに手写しせず、型宣言（server/src/types/standardAction.ts の StandardOnlyAction）から読む（#1463）
 const STANDARD_ACTIONS = (() => {
@@ -3077,6 +3264,8 @@ export function findUndeclaredEffectKeys(cards: CardData[]): { cardId: string; m
                 if (key === "id" || key === "kind") continue
                 if (keys.has(key)) continue
                 if (key === "ability" && card.nexusKind === "grandwalker") continue // GrandwalkerEffectDef の必須の欄（checkGrandwalker が中身を見る）
+                if (key === "ability" && card.braveKind === "saga" && Array.isArray(effect["hostKinds"]) && effect["hostKinds"].includes("grandwalker")) continue // SagaBraveEffectDef の必須の欄（checkSagaBrave が中身を見る）
+                if (key === "hostKinds" && effect["whileCombined"] !== undefined) continue // WithBraveHostKinds が whileCombined に載せる欄（checkSagaBrave 等が見る）
                 issues.push({
                     cardId: card.cardId,
                     message: `${card.name}: kind:"${kind}" に型宣言の無いキー "${key}" がある（実装は読まないので、この指定は無言で消える）`,

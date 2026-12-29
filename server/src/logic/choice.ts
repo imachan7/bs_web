@@ -1,5 +1,7 @@
 // 効果解決中のプレイヤー選択（pendingChoice）への応答と、再開スタックの消化
 import { nexusInstances } from "../../../shared/rules/grandwalker"
+import { battleSides } from "../../../shared/rules/battleSides"
+import { findCombatant } from "../../../shared/rules/tenshin"
 import { setBattler } from "./battler"
 import { blockDestroyTolls, blockHeavyExhaustTolls, blockSpiritCoreTolls, blockSpiritCoreMoveTolls } from "../../../shared/block"
 import { payBlockSpiritCoreToll, payBlockSpiritCoreTolls } from "./blockSpiritCoreToll"
@@ -17,7 +19,7 @@ import { announceBurstMagicEffect } from "./keywords/burstMagicEffect"
 import { handGainDenial } from "./handGate"
 import { onDeckInsertAt } from "./zones/deckFaceUp"
 import { notifyCardsPutToTrashByEffect } from "./zones/putToTrash"
-import { applyBurstNegate, applyMagicBurstNegateByChoice, negateBurstActivation } from "./burstNegate"
+import { applyBurstDiscardFaceDownChoice, applyBurstHandSummon, applyBurstNegate, applyMagicBurstNegateByChoice, negateBurstActivation } from "./burstNegate"
 import { activateBurstCard, applyDeclaredBursts, declareBurst } from "./keywords/burst"
 import { setKyoshuUsed } from "./keywords/kyoshu"
 import { continueAttackDeclared, resolveAttackDeclared, resolveAttackTriggers } from "./attackDeclared"
@@ -28,7 +30,7 @@ import { claimGroupOnce, groupOnceUsed, notifyHandGained, restStateHolds, vanish
 import { TRASH_SUMMON_OPTION } from "./handFreeSummon"
 import { attackStepSkippedFor, instColors } from "../../../shared/rules"
 import { nextStep } from "../../../shared/rules/stepOrder"
-import { claimOnce, ownerPidOfInstance } from "./oncePerTurn"
+import { claimOnce, ownerPidOfInstance, markUsedOnceThisTurn, usedCountThisTurn } from "./oncePerTurn"
 import { emitEffectNoticeFor } from "./effectNotice"
 import { EXTRA_STEP_OPTIONS, continueExtraStepAfterAttack, driveTurnStart, endTurn, executeExtraStepCandidate, extraStepKey, runExtraStep, toAttackPhase } from "./PhaseManager"
 import { resumeDestroyBatch, resumeDestroyCommit, resumeDestroyNexusCommit, applyCoreDestination, flushCoreDestinations } from "./removal"
@@ -39,7 +41,8 @@ import { applyBounceRedirectOrderChoice } from "./bounceRedirectOrder"
 import { applyReturnMoveOrderChoice } from "./returnMoveOrder"
 import { resolveRevivePickMany } from "./revivePickMany"
 import { resolveReviveCoreDistribute } from "./reviveCoreDistribute"
-import { applyFushiSummon, applyReviveCostPick } from "./revive"
+import { applyFushiSummon } from "./revive"
+import { applyReviveCostPick } from "./reviveConfirm"
 import { applySpiritMillFreeSummon, declineSpiritMillFreeSummon } from "./millFreeSummon"
 import { applyNexusReviveConfirm } from "./nexusRevive"
 import {
@@ -87,6 +90,7 @@ import { doActivateAbility, revertActivatedUse } from "./activateAbility"
 import { resumeBattleCompare, resumeBattleResolution, resumeLifeDamageResolution } from "./battleResolve"
 import { newRecordScope, recordTargets } from "./record"
 import { levelStillMet, sourceAtLevels } from "./levelRecheck"
+import { noteCoverage } from "../../../shared/coverage"
 import { resolveKagemushaChoice, runKagemushaStep } from "./kagemusha"
 import { resolveTargetProtectChoice, runTargetProtectStep } from "./targetProtectSummon"
 import { resolveCoreRemoveRedirectChoice, runCoreRemoveRedirectStep } from "./coreRemoveRedirect"
@@ -112,6 +116,12 @@ function revertActivatedIfSkipped(state: GameState, pending: PendingChoice): voi
         if (inst) revertOncePerTurn(state, inst, t.effectId)
         // 同時破壊グループの仮消費も戻す（キーが無ければ何もしない。fix/destroyed-trigger-once）
         revertDestroyGroupUsage(state, t.instanceId, t.effectId)
+        if (t.oncePerGameName) {
+            const p = state.players[t.oncePerGameName.pid]
+            if (p.usedOncePerGameNames) {
+                p.usedOncePerGameNames = p.usedOncePerGameNames.filter((n) => n !== t.oncePerGameName!.name)
+            }
+        }
     }
 }
 
@@ -146,7 +156,10 @@ function applyCostPayDecline(state: GameState, pending: PendingChoice): void {
     if (decline.restoreUTriggerHitter && state.battle) {
         state.battle.uTriggerHitters = [...new Set([...(state.battle.uTriggerHitters ?? []), decline.restoreUTriggerHitter])]
     }
-    if (decline.drawnSeedEffectId) delete state.effectDrawnByUse?.drawnByEffect[decline.drawnSeedEffectId]
+    if (decline.drawnSeedEffectId) {
+        delete state.effectDrawnByUse?.drawnByEffect[decline.drawnSeedEffectId]
+        delete state.effectHandGainedByUse?.gainedByEffect[decline.drawnSeedEffectId]
+    }
     const ret = decline.magicReturn
     if (ret) {
         // 使用中に置いてあった分を取り除く（beginMagicUse が付け替えた派生効果の枠も戻す）
@@ -288,7 +301,7 @@ function resolveChoiceInner(
         const info = pending.actionTaxNegate
         state.pendingChoice = null
         if (option !== undefined) {
-            applyActionTaxNegateChoice(state, info)
+            applyActionTaxNegateChoice(state, info, option)
         } else {
             declineActionTaxNegateChoice(state, info)
         }
@@ -296,9 +309,50 @@ function resolveChoiceInner(
         return finishChoiceResolution(state, pending.pid)
     }
 
-    // 相手のバーストの発動を無効にする確認（BS21-052 異合破壊／BS36-XX01 magicNegate alsoBurst）。断れば本来の発動を再開する
+    // 相手のバーストの発動を無効にする確認（BS21-052 異合破壊／BS36-XX01 magicNegate alsoBurst／BS49-019-2 裏向き手元除外破棄）。断れば本来の発動を再開する
     if (pending.burstNegate) {
         const info = pending.burstNegate
+        if (info.excludeTegamotoFaceDown !== undefined) {
+            if (option !== undefined && !(pending.options ?? []).includes(option)) return "選択できない候補です"
+            if (option === undefined && !pending.optional) return "対象を選択してください"
+            state.pendingChoice = null
+            if (option !== undefined && applyBurstDiscardFaceDownChoice(state, pending.pid, option, info)) {
+                if (state.winner) return null
+                return finishChoiceResolution(state, pending.pid)
+            }
+            if (info.resume.kind === "card") {
+                activateBurstCard(state, info.burstPid, info.cardId, info.resume.origin, info.resume.ignoreCondition, true, info.resume.via, info.resume.targetAll, info.resume.viaSourceType, info.resume.treatOwnLifeAs, info.resume.burstTrackId)
+                if (state.winner) return null
+                return finishChoiceResolution(state, pending.pid)
+            }
+            if (info.resume.kind === "declare") {
+                declareBurst(state, info.resume.record)
+                if (state.winner) return null
+                return finishChoiceResolution(state, pending.pid)
+            }
+            state.pendingChoice = { ...info.resume.original, burstNegateChecked: true }
+            return resolveChoiceInner(state, info.resume.original.pid, undefined, info.resume.option)
+        }
+        if (info.handSummon !== undefined) {
+            if (option !== undefined && !(pending.options ?? []).includes(option)) return "選択できない候補です"
+            state.pendingChoice = null
+            if (option !== undefined && applyBurstHandSummon(state, pending.pid, info)) {
+                if (state.winner) return null
+                return finishChoiceResolution(state, pending.pid)
+            }
+            if (info.resume.kind === "card") {
+                activateBurstCard(state, info.burstPid, info.cardId, info.resume.origin, info.resume.ignoreCondition, true, info.resume.via, info.resume.targetAll, info.resume.viaSourceType, info.resume.treatOwnLifeAs, info.resume.burstTrackId)
+                if (state.winner) return null
+                return finishChoiceResolution(state, pending.pid)
+            }
+            if (info.resume.kind === "declare") {
+                declareBurst(state, info.resume.record)
+                if (state.winner) return null
+                return finishChoiceResolution(state, pending.pid)
+            }
+            state.pendingChoice = { ...info.resume.original, burstNegateChecked: true }
+            return resolveChoiceInner(state, info.resume.original.pid, undefined, info.resume.option)
+        }
         if (info.magicNegateSourceId !== undefined) {
             if (option !== undefined && !(pending.options ?? []).includes(option)) return "選択できない候補です"
             state.pendingChoice = null
@@ -470,25 +524,26 @@ function resolveChoiceInner(
         const chosen = findBattler(state.players[blockerPid], instanceId)
         state.pendingChoice = null
         if (!state.battle || !chosen) return null
+        const { attackerPid } = battleSides(state)
         const afterSpiritCore = () =>
             payBlockSpiritCoreMoveTolls(state, blockerPid, blockerInstanceId, 0, () => payBlockDestroyTolls(state, blockerPid, blockerInstanceId, 0))
         if (spiritCoreMoveTollIndex !== undefined) {
-            const toll = blockSpiritCoreMoveTolls(state, findBattler(state.players[opponentOf(blockerPid)], state.battle.attackerInstanceId))[spiritCoreMoveTollIndex]
+            const toll = blockSpiritCoreMoveTolls(state, findCombatant(state.players[attackerPid], state.battle.attackerInstanceId))[spiritCoreMoveTollIndex]
             if (toll) payBlockSpiritCoreMoveToll(state, blockerPid, chosen, toll)
             payBlockSpiritCoreMoveTolls(state, blockerPid, blockerInstanceId, spiritCoreMoveTollIndex + 1, () => payBlockDestroyTolls(state, blockerPid, blockerInstanceId, 0))
         } else if (spiritCoreTollIndex !== undefined) {
-            const toll = blockSpiritCoreTolls(state, opponentOf(blockerPid), findBattler(state.players[opponentOf(blockerPid)], state.battle.attackerInstanceId))[spiritCoreTollIndex]
+            const toll = blockSpiritCoreTolls(state, attackerPid, findCombatant(state.players[attackerPid], state.battle.attackerInstanceId))[spiritCoreTollIndex]
             if (toll) payBlockSpiritCoreToll(state, blockerPid, chosen, toll)
             payBlockSpiritCoreTolls(state, blockerPid, blockerInstanceId, spiritCoreTollIndex + 1, afterSpiritCore)
         } else if (heavyTollIndex !== undefined) {
-            const rec = blockHeavyExhaustTolls(state, findBattler(state.players[opponentOf(blockerPid)], state.battle.attackerInstanceId))[heavyTollIndex]
+            const rec = blockHeavyExhaustTolls(state, findCombatant(state.players[attackerPid], state.battle.attackerInstanceId))[heavyTollIndex]
             if (rec) heavyExhaustBlockToll(state, blockerPid, chosen, rec)
             payBlockHeavyExhaustTolls(state, blockerPid, blockerInstanceId, heavyTollIndex + 1, () => payBlockSpiritCoreTolls(state, blockerPid, blockerInstanceId, 0, afterSpiritCore))
         } else if (destroyTollIndex === undefined) {
             exhaustBlockToll(state, blockerPid, chosen)
             payBlockHeavyExhaustTolls(state, blockerPid, blockerInstanceId, 0, () => payBlockSpiritCoreTolls(state, blockerPid, blockerInstanceId, 0, afterSpiritCore))
         } else {
-            const rec = blockDestroyTolls(state, findBattler(state.players[opponentOf(blockerPid)], state.battle.attackerInstanceId))[destroyTollIndex]
+            const rec = blockDestroyTolls(state, findCombatant(state.players[attackerPid], state.battle.attackerInstanceId))[destroyTollIndex]
             if (rec) destroyBlockToll(state, blockerPid, chosen, rec)
             payBlockDestroyTolls(state, blockerPid, blockerInstanceId, destroyTollIndex + 1)
         }
@@ -530,7 +585,7 @@ function resolveChoiceInner(
         const picked = [...info.pickedHandIndices, cardIndex]
         const error =
             info.mode === "attack"
-                ? doAttack(state, info.attackerPid, info.instanceId, info.targetSpiritInstanceId, info.paySources, info.paySoulCoreFromReserve, info.allowRested === true, picked)
+                ? doAttack(state, info.attackerPid, info.instanceId, info.targetSpiritInstanceId, info.paySources, info.paySoulCoreFromReserve, info.allowRested === true, picked, undefined, info.coAttackerInstanceId)
                 : doActivateAbility(state, info.attackerPid, info.instanceId, info.effectId!, undefined, picked)
         if (error) return error
         if (state.winner) return null
@@ -545,7 +600,7 @@ function resolveChoiceInner(
         const info = pending.attackEffectsToll
         state.pendingChoice = null
         const battle = state.battle
-        const attacker = findBattler(state.players[info.attackerPid], info.attackerInstanceId)
+        const attacker = findCombatant(state.players[info.attackerPid], info.attackerInstanceId)
         if (battle && attacker) {
             const player = state.players[info.attackerPid]
             if (option === "置く" && player.reserve >= 1) {
@@ -679,7 +734,7 @@ function resolveChoiceInner(
 
     // 復活の複数選択（pickMany）。選択中・確定のどちらも action は解決しない
     if (pending.revivePickMany) {
-        const err = resolveRevivePickMany(state, pending, instanceId, cardIndex, option)
+        const err = resolveRevivePickMany(state, pending, instanceId, cardIndex, option, flushBounces)
         if (err) return err
         if (state.winner) return null
         return finishChoiceResolution(state, pending.pid)
@@ -820,9 +875,9 @@ function resolveChoiceInner(
         if (option === undefined || !(pending.options ?? []).includes(option)) return "支払ってください"
         const info = pending.meisaiPay
         const soul = paySoulCoreFromReserve === true
-        const plan = paySources === undefined && !soul ? autoPayPlan(state, info.pid, info.need) : { paySources: paySources ?? [], soulFromReserve: soul }
+        const plan = paySources === undefined && !soul ? autoPayPlan(state, info.pid, info.need, false, undefined, undefined, false) : { paySources: paySources ?? [], soulFromReserve: soul }
         if (plan === null) return "コアが足りません"
-        const invalid = validatePaySources(state, info.pid, info.need, plan.paySources, plan.soulFromReserve)
+        const invalid = validatePaySources(state, info.pid, info.need, plan.paySources, plan.soulFromReserve, undefined, undefined, plan.soulFromReserve)
         if (invalid) return invalid
         state.pendingChoice = null
         if (paySources === undefined && !soul) payAutoPlan(state, info.pid, info.need, 0, plan)
@@ -866,7 +921,7 @@ function resolveChoiceInner(
         // 選択が消えるため、手動の支払いとして扱い、再開アクションへ placeSoulCore で運ぶ（#1428）
         const placeSoulFromReserve = placeSoulCoreFromReserve === true && keep >= 1 && state.players[info.pid].soulCore?.zone === "reserve"
         if (placeSoulCoreFromReserve === true && soul) return "[ソウルコア]はコストと置くコアの両方には使えません"
-        const auto = paySources === undefined && !soul && !placeSoulFromReserve && placeSoulCoreFromReserve !== false ? (info.keep !== undefined ? summonPayPlan(state, info.pid, info.need + keep, info.reserveOnly === true, requireSoul, info.sourceKeep) : costPayPlan(state, info.pid, info.need + keep, info.sourceKeep)) : null
+        const auto = paySources === undefined && !soul && !placeSoulFromReserve && placeSoulCoreFromReserve !== false ? (info.keep !== undefined ? summonPayPlan(state, info.pid, info.need + keep, info.reserveOnly === true, requireSoul, info.sourceKeep, placeCores ?? info.keep ?? 0) : costPayPlan(state, info.pid, info.need + keep, info.sourceKeep, (placeCores ?? info.keep ?? 0) >= 1)) : null
         if (paySources === undefined && !soul && !placeSoulFromReserve && placeSoulCoreFromReserve !== false && auto === null) return "コアが足りません"
         const plan = auto ?? { paySources: paySources ?? [], soulFromReserve: soul }
         if (requireSoul) {
@@ -878,7 +933,7 @@ function resolveChoiceInner(
             })
             if (soulErr) return soulErr
         }
-        const invalid = validatePaySources(state, info.pid, info.need + keep, plan.paySources, plan.soulFromReserve || placeSoulFromReserve, info.sourceKeep)
+        const invalid = validatePaySources(state, info.pid, info.need + keep, plan.paySources, plan.soulFromReserve || placeSoulFromReserve, info.sourceKeep, undefined, auto === null && plan.soulFromReserve, auto !== null && keep >= 1)
         if (invalid) return invalid
         state.pendingChoice = null
         // 自動の計画（summonPayPlan）で払うときは、リザーブの[ソウルコア]をコストに使わず
@@ -1182,6 +1237,7 @@ function resolveChoiceInner(
                 continuation.useSoulCoreOnly,
                 continuation.timing,
                 magicEntries,
+                continuation.fromTegamotoFaceDown,
             )
             if (error) return error
         } else if (continuation.kind === "effectUse") {
@@ -1237,6 +1293,8 @@ function resolveChoiceInner(
             info.paySoulCoreFromReserve, // リザーブの[ソウルコア]支払いも同じく引き継ぐ
             undefined,
             info.timing,
+            undefined,
+            info.fromTegamotoFaceDown,
         )
         if (error) return error
         if (state.winner) return null
@@ -1256,7 +1314,7 @@ function resolveChoiceInner(
             type: "summon",
             handIndex: info.handIndex,
             braveFreeChoice: index === 0,
-            ...(info.fromTegamoto ? { fromTegamoto: true as const } : {}),
+            ...(info.fromTegamotoFaceDown ? { fromTegamotoFaceDown: true as const } : info.fromTegamoto ? { fromTegamoto: true as const } : {}),
             ...(info.level !== undefined ? { level: info.level } : {}),
             ...(info.paySources !== undefined ? { paySources: info.paySources } : {}),
             ...(info.braveTargetInstanceId !== undefined ? { braveTargetInstanceId: info.braveTargetInstanceId } : {}),
@@ -1265,7 +1323,7 @@ function resolveChoiceInner(
         const error =
             viaCore !== undefined
                 ? viaCore
-                : info.fromTegamoto
+                : info.fromTegamoto || info.fromTegamotoFaceDown
                   ? doSummonFromTegamoto(state, pending.pid, summon)
                   : doSummon(state, pending.pid, info.handIndex, info.paySources, info.level, undefined, undefined, info.braveTargetInstanceId)
         if (error) return error
@@ -1279,11 +1337,11 @@ function resolveChoiceInner(
         if (index < 0) return "選択できない候補です"
         const info = pending.sokuFreeChoice
         state.pendingChoice = null
-        const error = info.fromTegamoto
+        const error = info.fromTegamoto || info.fromTegamotoFaceDown
             ? doSummonFromTegamoto(state, pending.pid, {
                   type: "summon",
                   handIndex: info.handIndex,
-                  fromTegamoto: true,
+                  ...(info.fromTegamotoFaceDown ? { fromTegamotoFaceDown: true as const } : { fromTegamoto: true as const }),
                   ...(info.level !== undefined ? { level: info.level } : {}),
                   ...(info.cores !== undefined ? { cores: info.cores } : {}),
                   ...(info.paySources !== undefined ? { paySources: info.paySources } : {}),
@@ -1529,6 +1587,17 @@ export function runActionFrame(state: GameState, pid: PlayerId, frame: Extract<R
     // 解決の時点で「今バッチの中か」を state から読んで切り替えてはいけない（設計の3原則の3）
     if (frame.requiresVanishWaitingOf !== undefined && !vanishWaitingHolds(state, { vanishEvent: frame.requiresVanishWaitingOf })) return
     if (frame.levelRecheck !== undefined && !levelStillMet(state, frame.levelRecheck)) return
+    // 集めた時点で Lv が足りなかった項目は、解決に入る時点で coverage を記録する（集めた時点では記録しない。#2415 レビュー）
+    if (frame.levelRecheck?.lateLevel === true) {
+        const lateSrc = findInstanceAnywhere(state, frame.levelRecheck.instanceId)
+        const lateEffect = lateSrc && getCard(lateSrc.cardId).effects.find((x) => x.id === frame.levelRecheck!.effectId)
+        // 「ターンにN回まで」も、解決に入る時点で数える（1つの効果の中で上限を超えて集まった分はここで止める）
+        if (lateSrc && lateEffect?.kind === "fieldEvent" && lateEffect.maxPerTurn !== undefined) {
+            if (usedCountThisTurn(state, lateSrc, lateEffect.id) >= lateEffect.maxPerTurn) return
+            markUsedOnceThisTurn(state, lateSrc, lateEffect.id)
+        }
+        if (lateEffect) noteCoverage(lateEffect, "fieldEvent")
+    }
     if (frame.requiresSourceAtLevels !== undefined && !sourceAtLevels(state, frame.requiresSourceAtLevels)) {
         if (frame.clearBurstTrackId !== undefined && state.kidoBurstRemovedCounts !== undefined) {
             delete state.kidoBurstRemovedCounts[frame.clearBurstTrackId]
@@ -1574,6 +1643,8 @@ export function runActionFrame(state: GameState, pid: PlayerId, frame: Extract<R
             frameSelf,
             frame.onceClaim !== undefined
                 ? { instanceId: frame.onceClaim.instanceId, effectId: frame.onceClaim.key ?? frame.onceClaim.effectId }
+                : frame.onceRevert !== undefined
+                  ? frame.onceRevert
                 : frame.grantId !== undefined && frame.selfInstanceId !== null
                   ? { instanceId: frame.selfInstanceId, effectId: frame.grantId }
                   : frame.groupOnce !== undefined
@@ -1703,7 +1774,7 @@ function drainResumeStack(state: GameState, pid: PlayerId): string | null {
         if (frame.kind === "attackDeclared") {
             if (frame.burstSetSummon === undefined) {
                 // immediateOn の続き：セット中カードの召喚宣言はまだ聞いていない
-                const attacker = findBattler(state.players[frame.attackerPid], frame.attackerInstanceId)
+                const attacker = findCombatant(state.players[frame.attackerPid], frame.attackerInstanceId)
                 if (attacker && state.battle) continueAttackDeclared(state, frame.attackerPid, attacker, frame.directed, frame.exhausted)
             } else {
                 resolveAttackTriggers(

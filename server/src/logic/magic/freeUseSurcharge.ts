@@ -12,7 +12,7 @@ function plan(state: GameState, pid: PlayerId, card: CardData): { n: number; res
     const n = magicFreeUseSurcharge(state, pid, card)
     // 螺旋の塔 Lv2「コストはすべてリザーブから」は余分にも掛かる
     const reserveOnly = hasMagicRestriction(state, pid, "reserveOnlyOpponent")
-    return { n, reserveOnly, plan: n === 0 ? { paySources: [], soulFromReserve: false } : summonPayPlan(state, pid, n, reserveOnly) }
+    return { n, reserveOnly, plan: n === 0 ? { paySources: [], soulFromReserve: false } : summonPayPlan(state, pid, n, reserveOnly, false, undefined, 0) }
 }
 
 export function canPayMagicFreeUseSurcharge(state: GameState, pid: PlayerId, card: CardData): boolean {

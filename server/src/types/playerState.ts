@@ -25,6 +25,7 @@ export interface PlayerState {
     trashCards: string[]
     excludedCards: string[] // 除外ゾーン（ゲーム外）。《継召》でトラッシュのEXシンボルを除外して軽減したカードなどが入る
     tegamoto: string[] // 公開ゾーン「手元」（cardId配列）。マジックブックの手元配置・ミカファールLv2の無償使用対象・エクリアの破壊効果が参照する。公開ゾーンのためviewForは両者分をそのまま配信する
+    tegamotoFaceDown: string[] // 裏向きで置いた手元（cardId配列。BS48・Q648〜Q659）。表向きの tegamoto とは別配列にし、viewFor は持ち主にだけ中身・相手には枚数だけを配信する
     // 手元のカードのうち「手札にあるときと同様に使用できる」ものの cardId 多重集合
     // （BS06混迷する魔法実験場Lv2 が相手の効果によるデッキ破棄から手元へ置いたぶん）。
     // **tegamoto の並びとは独立に持つ**：同じ cardId ならどれを使っても同じなので、
@@ -72,8 +73,6 @@ export interface PlayerState {
     onceByNameUsed?: Record<string, number> // 「同名で1回」。キー=名前+効果ID末尾
     uHandUsedThisTurn?: number // 【Uハンド】を発動したターン（state.turn）。全個体・全色で1枠を共有する（Q896〜Q898）
     onceByNameUsedCount?: Record<string, { turn: number; count: number }> // 「同名でターンにN回まで」（activated の maxPerTurn＋onceScope:"name"）。キーは onceByNameUsed と同じ
-    pendingExtraTurns?: number // このターン終了後にまだ行う追加ターンの数（extraTurnAfterThis が積み、PhaseManager.endTurn が1減らして消費）
-    pendingExtraTurnSkipMain?: boolean[] // pendingExtraTurns と対になるキュー。true の追加ターンだけメインステップを飛ばす（BS46-X09【神技：6】）
     extraTurnOnceUsedTurn?: number // extraTurnAfterThis（sameTurn:"once"）で追加ターンを積んだターン番号（state.turn）。同じターンに2回目以降は増やさない（Q6626・Q6627）
     usedOncePerGameNames?: string[] // 〔ゲームに1回：同名〕で発揮済みのカード名（プレイヤーごと）
     reviveOnDestroyGameCounts?: Record<string, number> // kind:"reviveOnDestroy" の limit(per:"game") 用。effect.id -> ゲーム中に復活を成立させた回数（CB06-CP02）

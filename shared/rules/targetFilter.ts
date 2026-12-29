@@ -1,5 +1,6 @@
 // 対象選択の絞り込み（TargetFilter）（shared/rules.ts から分割。判定の規約は shared/rules.ts 冒頭）
 import { nexusInstances } from "./grandwalker"
+import { isAttacking } from "./battleSides"
 import { noteCoverage, noteGrantedFrom } from "../coverage"
 
 import type {
@@ -18,11 +19,13 @@ import { instanceHasSoulCore } from "./soulCore"
 import { instIsKourin } from "./kourin"
 import { activeConstraints, cantBlockEffectReason, hasTimedUnblockable, trashCardEffectsDisabled } from "./constraints"
 import { isImajinBrave } from "./imajin"
+import { isSagaBrave } from "./sagaBrave"
 import { isTrashWaiting } from "./waiting"
 import { familiesSuppressed, grantedSpiritSoulColors, matchesFamilyFilter, spiritHasFamily, spiritHasKeyword, spiritHasKeywordOrLabel, spiritHasKeywordNameContaining } from "./keywordState"
 import { bravesOf, cardHasTeam, currentLevel, effectActiveAtLevel, hostsOf, instAllCosts, instBaseCost, instCostWithoutBraves, instColors, hasAtLeastColors, isOnlyColor, instHasColor, instFamilies, instHasNoEffectsExceptAccel, instHasTriggerEffect, instInShinkaihoState, instIsCombined, instIsVanilla, instKind, instTeams, staticKeywordCount } from "./level"
 import { instanceSymbolCount, reductionColorCount } from "./symbols"
 import { headingRewritesOn } from "./effectHeading"
+import { isTenshin, tenshinBattlers } from "./tenshin"
 
 // ---- 対象選択の絞り込み（TargetFilter） ----
 
@@ -113,6 +116,12 @@ export function fieldCandidates(player: Board["players"][PlayerId], filter: Kind
     return pool
 }
 
+// 条件で数える・有無を見るとき用の fieldCandidates（【転神】中の創界神ネクサスもスピリットに数える。Q1176）。対象を選ぶ所では使わない（Q1173）
+export function countedCandidates(player: Board["players"][PlayerId], filter: KindsFilter | undefined): CardInstance[] {
+    const pool = fieldCandidates(player, filter)
+    return filterKinds(filter, player.id).includes("spirit") ? [...pool, ...tenshinBattlers(player)] : pool
+}
+
 // ホストに現在シンボル数0のブレイヴが1つ以上合体しているか（BS36 F1。TargetFilter・AuraCondition・triggered・symbolAddGrant で共用）
 export function isCombinedWithSymbollessBrave(board: Board, ownerPid: PlayerId, inst: CardInstance): boolean {
     return bravesOf(board.players[ownerPid], inst).some((b) => instanceSymbolCount(b) === 0)
@@ -147,6 +156,7 @@ export function matchesTarget(
     if (filter.reductionColorsAtLeast !== undefined && reductionColorCount(inst.cardId) < filter.reductionColorsAtLeast) return false
     if (filter.minCores !== undefined && inst.cores < filter.minCores) return false
     if (filter.originallyNexus && card(inst.cardId).type !== "nexus") return false
+    if (filter.tenshinOnly === true && !isTenshin(inst)) return false
     if (filter.colorNotIn !== undefined && !instColors(inst).some((c) => !filter.colorNotIn!.includes(c))) return false
     if (filter.colorAny !== undefined && !filter.colorAny.some((c) => instColors(inst).includes(c))) return false
     if (filter.family !== undefined && !matchesFamilyFilter(board, ownerPid, inst, filter.family)) return false
@@ -169,6 +179,8 @@ export function matchesTarget(
     // 場のスピリット/ネクサスのコストを条件にする判定なので、道化師クランの付与コストも見る
     // （instMatchesCostFilter。以前はcard本来のコストのみを見ており、汎用ターゲットフィルタ経由の
     // destroy/exhaust/refresh等すべてが付与コストを無視していた）
+    if (filter.minPrintedCost !== undefined && card(inst.cardId).cost < filter.minPrintedCost) return false
+    if (filter.maxPrintedCost !== undefined && card(inst.cardId).cost > filter.maxPrintedCost) return false
     if (filter.cost !== undefined && !instMatchesCostFilter(inst, filter.cost)) return false
     if (filter.cost?.notIn !== undefined && instAllCosts(inst).some((c) => filter.cost!.notIn!.includes(c))) return false
     // 合体ブレイヴのコストを0として数えたコストへの絞り込み（cost 軸とは独立の AND。F13①・F23）
@@ -203,6 +215,7 @@ export function matchesTarget(
     // 合体しているブレイヴのカード名（BSC16-023-2。名前扱い込みは cardNameIs）
     if (filter.braveName !== undefined && !bravesOf(board.players[ownerPid], inst).some((b) => cardNameIs(b, filter.braveName!))) return false
     if (filter.combinedWithSymbollessBrave === true && !isCombinedWithSymbollessBrave(board, ownerPid, inst)) return false
+    if (filter.combinedWithSagaBrave === true && !bravesOf(board.players[ownerPid], inst).some((b) => isSagaBrave(b.cardId))) return false
     if (filter.symbolless === true && instanceSymbolCount(inst) !== 0) return false
     // スピリット状態のブレイヴ＝カード種別がブレイヴで、合体していない個体。
     // 合体中のブレイヴは field.combinedBraves にいて field.spirits の走査に入らないので、
@@ -298,15 +311,16 @@ export function matchesTarget(
     // 「[カード名]以外の」：完全一致の除外（BS20-X01 Lv2・BS20-054）
     if (filter.nameExcludes !== undefined && filter.nameExcludes.some((n) => cardNameIs(inst, n))) return false
     // 「アタックしている」（BS07桜の妖精オウカ）：現在のバトルのアタッカーだけ。バトル外では対象なし
-    if (filter.attackingOnly && board.battle?.attackerInstanceId !== inst.instanceId) return false
+    if (filter.attackingOnly && !isAttacking(board, inst.instanceId)) return false
     if (filter.heavyRested && !inst.heavyRested) return false
     if (filter.notHeavyRested && inst.heavyRested) return false
-    if (filter.notAttacking && board.battle?.attackerInstanceId === inst.instanceId) return false
+    if (filter.notAttacking && isAttacking(board, inst.instanceId)) return false
     if (filter.notBlocking && battleBlockerIds(board.battle).includes(inst.instanceId)) return false
     if (filter.blocking && !battleBlockerIds(board.battle).includes(inst.instanceId)) return false
-    if (filter.notInBattle && (board.battle?.attackerInstanceId === inst.instanceId || battleBlockerIds(board.battle).includes(inst.instanceId))) return false
+    if (filter.notInBattle && (isAttacking(board, inst.instanceId) || battleBlockerIds(board.battle).includes(inst.instanceId))) return false
+    if (filter.attackedThisTurn && !inst.attackedThisTurn) return false
     if (filter.underCardsMin !== undefined && (inst.underCards?.length ?? inst.underCount ?? 0) < filter.underCardsMin) return false
-    if (filter.inBattle && board.battle?.attackerInstanceId !== inst.instanceId && !battleBlockerIds(board.battle).includes(inst.instanceId)) return false
+    if (filter.inBattle && !isAttacking(board, inst.instanceId) && !battleBlockerIds(board.battle).includes(inst.instanceId)) return false
     // 指定トリガーの誘発効果を静的に持つものだけ（BS08プテラディア捕獲部隊：『召喚時』効果持ち）
     if (filter.bunshin && inst.bunshinOf === undefined) return false
     // 『召喚時』が『アタック時』に変更されているスピリットは召喚時効果を持たない扱いで、

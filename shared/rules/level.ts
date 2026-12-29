@@ -2,6 +2,7 @@
 import { matchingGrandwalkers, nexusInstances, referencedNexuses } from "./grandwalker"
 import { KEYWORD_REGISTRY, type KeywordGrantForm } from "../keywords"
 import { isTrashWaiting } from "./waiting"
+import { combatants, countedSpirits } from "./tenshin"
 import { noteCoverage, noteGrantedFrom } from "../coverage"
 
 import type {
@@ -21,7 +22,9 @@ import { deckCountOf, type Board, type BoardPlayer } from "../board"
 import type { CardPick } from "../../server/src/types/effectAction"
 import { card } from "../cardDb"
 import { minLevelCoresOf } from "./activation"
-import { activeConstraints, braveBpBonusZeroFor, braveConditionIgnored, braveExtraMinCostFor, hasGlobalConstraint, tegamotoCardsBanned, timedBattleContents, timedPlayerRules, trashFrozen } from "./constraints"
+import { activeConstraints, braveBpBonusZeroFor, braveConditionIgnored, braveExtraMinCostFor, hasGlobalConstraint, timedBattleContents, timedPlayerRules, trashFrozen } from "./constraints"
+import { tegamotoEffectsBanned } from "./tegamotoBan"
+import { resolveSourceCosts } from "./immunity"
 import { effectiveColorOverride, grantedColorsOf, instanceSymbolCount, instanceSymbolUnits } from "./symbols"
 import { cardSelfImmuneInZone } from "./cardSelfImmunity"
 import { LABELED_KEYWORDS, cardFamilies, cardHasKeywordNameContaining, spiritHasFamily, spiritHasKeyword } from "./keywordState"
@@ -30,6 +33,7 @@ import { selfHasSoulCore, soulCoreInZone } from "./soulCore"
 import { extraCombineAllowed } from "./braveExtraCombine"
 import { combinedGateOk, effectActiveOnBoard, effectStoppedFor } from "./effectStop"
 import { matchesPick } from "./cardPick"
+import { checkAuraCondition } from "./bp"
 
 // ---- キーワード ----
 
@@ -229,6 +233,7 @@ export function isBurstSetImmune(
     }
     if (found.grandwalkers !== undefined && matchingGrandwalkers(board, holderPid, found.grandwalkers).length === 0) return false
     if (found.ownDeckAtLeast !== undefined && deckCountOf(board.players[holderPid]) < found.ownDeckAtLeast) return false
+    if (found.auraCondition !== undefined && !checkAuraCondition(board, holderPid, found.auraCondition)) return false
     noteCoverage(found, "burstSetImmunity")
     return true
 }
@@ -335,7 +340,7 @@ export function effectSources(board: Board, pid: PlayerId): CardInstance[] {
     for (let idx = 0; idx < player.tegamoto.length; idx++) {
         const cardId = player.tegamoto[idx]!
         if (!hasWhileInTegamotoEffect(cardId)) continue
-        if (tegamotoCardsBanned(board, pid, cardId) !== null) continue
+        if (tegamotoEffectsBanned(board, pid, cardId) !== null) continue
         tegamotoSources.push({
             instanceId: `tegamoto:${pid}:${idx}:${cardId}`,
             cardId,
@@ -440,14 +445,23 @@ function nexusImmuneToOpponentEffect(board: Board, pid: PlayerId, sourceType: Ca
     return false
 }
 
-// ネクサス自身が「このネクサス以外の効果を受けない」等の immuneToEffects を持つか（effectSources を呼ばず直接見ることで再帰を避ける。F47-19・BS47-096）
-function nexusSelfImmuneTo(nexus: CardInstance, sourceInstanceId: string, byOpponent: boolean): boolean {
+// ネクサス自身が「このネクサス以外の効果を受けない」等の immuneToEffects や【弾幕】を持つか（effectSources を呼ばず直接見ることで再帰を避ける。F47-19・BS47-096・SD52-014・Q1232）
+function nexusSelfImmuneTo(board: Board, nexus: CardInstance, source: CardInstance, byOpponent: boolean): boolean {
     const level = currentLevel(nexus).level
     for (const e of card(nexus.cardId).effects) {
+        if (e.kind === "keyword" && e.keyword === "danmaku" && byOpponent && e.sourceMaxCost !== undefined) {
+            if (!effectActiveAtLevel(e.levels, level)) continue
+            const sourceCosts = resolveSourceCosts(board, undefined, source.instanceId, source.cardId)
+            if (sourceCosts !== undefined && sourceCosts.some((c) => c <= e.sourceMaxCost!)) {
+                noteCoverage(e, "keyword")
+                return true
+            }
+            continue
+        }
         if (e.kind !== "constraint" || e.constraint.type !== "immuneToEffects") continue
         if (!effectActiveAtLevel(e.levels, level)) continue
         const c = e.constraint
-        if (c.exceptSelf && sourceInstanceId === nexus.instanceId) continue
+        if (c.exceptSelf && source.instanceId === nexus.instanceId) continue
         if (c.from === "any" || (c.from === "opponent" && byOpponent)) return true
     }
     return false
@@ -460,7 +474,8 @@ export function nexusEffectsDisabledFor(
     entry?: { levels: number[] | null },
 ): boolean {
     if (timedPlayerRules(board, pid).some((c) => c.type === "nexusEffectsDisabledForPid")) return true
-    const opp = board.players[pid === "p1" ? "p2" : "p1"]
+    const oppPid: PlayerId = pid === "p1" ? "p2" : "p1"
+    const opp = board.players[oppPid]
     const sources = [
         ...battlers(opp),
         ...nexusInstances(opp),
@@ -474,7 +489,8 @@ export function nexusEffectsDisabledFor(
             if (effect.target !== "opponentAll" && effect.target !== "bothAll") continue
             if (effect.lentOnly && !isVirtualSource(source)) continue
             if (!effectActiveAtLevel(effect.levels, currentLevel(source).level)) continue
-            if (effect.condition !== undefined && "ownFieldOnlyColor" in effect.condition && !ownFieldOnlyColor(board, pid === "p1" ? "p2" : "p1", effect.condition.ownFieldOnlyColor, effect.condition.spiritsOnly)) continue
+            if (effect.turn !== undefined && (effect.turn === "own") !== (board.turnPlayer === oppPid)) continue
+            if (effect.condition !== undefined && "ownFieldOnlyColor" in effect.condition && !ownFieldOnlyColor(board, oppPid, effect.condition.ownFieldOnlyColor, effect.condition.spiritsOnly)) continue
             if (effect.condition !== undefined && "selfHasSoulCore" in effect.condition && !selfHasSoulCore(board, source)) continue
             if (effect.filter !== undefined && (!nexus || !matchesTarget(board, pid, nexus, effect.filter, source.instanceId))) continue
             if (effect.targetLevels && (!nexus || !effect.targetLevels.includes(currentLevel(nexus).level))) continue
@@ -482,7 +498,7 @@ export function nexusEffectsDisabledFor(
             if (effect.phase !== undefined && effect.phase !== board.phase) continue
             if (effect.coresBelowOpponentUnderCards && (!nexus || (nexus.coresOverride ?? nexus.cores) >= battlers(board.players[pid]).reduce((n, b) => n + (b.underCards?.length ?? b.underCount ?? 0), 0))) continue
             if (nexus !== undefined && nexusImmuneToOpponentEffect(board, pid, card(source.cardId).type)) continue
-            if (nexus !== undefined && nexusSelfImmuneTo(nexus, source.instanceId, true)) continue
+            if (nexus !== undefined && nexusSelfImmuneTo(board, nexus, source, true)) continue
             noteCoverage(effect, "nexusEffectsDisabled")
             return true
         }
@@ -502,10 +518,11 @@ export function nexusEffectsDisabledFor(
             if (effect.target !== "bothAll") continue
             if (effect.lentOnly && !isVirtualSource(source)) continue
             if (!effectActiveAtLevel(effect.levels, currentLevel(source).level)) continue
-            if (nexus !== undefined && nexusSelfImmuneTo(nexus, source.instanceId, false)) continue
+            if (nexus !== undefined && nexusSelfImmuneTo(board, nexus, source, false)) continue
             if (effect.targetLevels && (!nexus || !effect.targetLevels.includes(currentLevel(nexus).level))) continue
             if (effect.targetEffectLevels && (!entry || (entry.levels !== null && !entry.levels.some((l) => effect.targetEffectLevels!.includes(l))))) continue
             if (effect.phase !== undefined && effect.phase !== board.phase) continue
+            if (effect.turn !== undefined && (effect.turn === "own") !== (board.turnPlayer === pid)) continue
             if (effect.condition !== undefined && "ownFieldOnlyColor" in effect.condition && !ownFieldOnlyColor(board, pid, effect.condition.ownFieldOnlyColor, effect.condition.spiritsOnly)) continue
             if (effect.condition !== undefined && "selfHasSoulCore" in effect.condition && !selfHasSoulCore(board, source)) continue
             if (effect.filter !== undefined && (!nexus || !matchesTarget(board, pid, nexus, effect.filter, source.instanceId))) continue
@@ -711,7 +728,7 @@ export function opponentFieldColorCount(board: Board, pid: PlayerId, spiritsOnly
 export function fieldColorCount(board: Board, side: PlayerId, spiritsOnly = false, includeUltimates = false): number {
     const p = board.players[side]
     const insts = spiritsOnly
-        ? includeUltimates ? [...p.field.spirits, ...p.field.ultimates] : p.field.spirits
+        ? includeUltimates ? combatants(p) : countedSpirits(p)
         : includeUltimates ? [...p.field.spirits, ...p.field.ultimates, ...referencedNexuses(p)] : [...p.field.spirits, ...referencedNexuses(p)]
     const colors = new Set<Color>()
     for (const inst of insts) for (const c of instColors(inst)) colors.add(c)
@@ -723,7 +740,7 @@ export function fieldColorCount(board: Board, side: PlayerId, spiritsOnly = fals
 // 多色が1枚でもあれば不成立、0枚でも不成立（空虚な真にしない）
 export function ownFieldOnlyColor(board: Board, pid: PlayerId, color: Color, spiritsOnly = false): boolean {
     const own = board.players[pid]
-    const insts = spiritsOnly ? own.field.spirits : [...own.field.spirits, ...referencedNexuses(own)]
+    const insts = spiritsOnly ? countedSpirits(own) : [...own.field.spirits, ...referencedNexuses(own)]
     if (insts.length === 0) return false
     return insts.every((inst) => {
         const colors = instColors(inst)
@@ -736,7 +753,7 @@ export function ownFieldOnlyColor(board: Board, pid: PlayerId, color: Color, spi
 // 発生源の名前が合っていても、発生源は「このスピリット」側に数える（もう1体の◯◯が要る）
 export function ownFieldOnlySelfAndNamed(board: Board, pid: PlayerId, source: CardInstance, nameContains: string): boolean {
     const own = board.players[pid]
-    const others = [...own.field.spirits, ...own.field.ultimates].filter((i) => i.instanceId !== source.instanceId)
+    const others = combatants(own).filter((i) => i.instanceId !== source.instanceId)
     const [only] = others
     return only !== undefined && others.length === 1 && cardNameContains(only, nameContains)
 }
@@ -800,7 +817,7 @@ export function spiritCountWeight(
 export function ownTeamAtLeast(board: Board, pid: PlayerId, spec: { team: string; count: number; restedOnly?: true }, countingSourceType?: CardType): boolean {
     // F25：条件の数え方にも「2体と数える」重みを通す（countSpiritsWeighted と同じ重み）
     let n = 0
-    for (const s of board.players[pid].field.spirits) {
+    for (const s of countedSpirits(board.players[pid])) {
         if (!instTeams(board, pid, s).includes(spec.team)) continue
         if (spec.restedOnly === true && !s.isRested) continue
         n += spiritCountWeight(board, pid, pid, s, countingSourceType)
@@ -813,7 +830,7 @@ export function ownTeamAtLeast(board: Board, pid: PlayerId, spec: { team: string
 // 1体が複数チームにはならないため spiritCountWeight は掛けない
 export function ownDistinctTeamSpiritCount(board: Board, pid: PlayerId): number {
     const units: string[][] = []
-    for (const s of board.players[pid].field.spirits) {
+    for (const s of countedSpirits(board.players[pid])) {
         const teams = [...new Set(instTeams(board, pid, s))]
         if (teams.length > 0) units.push(teams)
     }
@@ -843,7 +860,7 @@ export function ownDistinctTeamSpiritCount(board: Board, pid: PlayerId): number 
 // （field.spirits のみ）。待機状態も数える（除外しない）。系統は付与込み（instFamilies）
 export function ownFamilyNameKindsAtLeast(board: Board, pid: PlayerId, spec: { family: string; count: number }): boolean {
     const kinds = new Set(
-        board.players[pid].field.spirits
+        countedSpirits(board.players[pid])
             .filter((s) => instFamilies(s).includes(spec.family))
             .map((s) => card(s.cardId).name),
     )
@@ -871,19 +888,19 @@ export function ownAllHaveFamily(board: Board, pid: PlayerId, family: string): b
 }
 
 export function ownAllBattlersHaveFamily(board: Board, pid: PlayerId, family: string): boolean {
-    const insts = battlers(board.players[pid]).filter((inst) => !isTrashWaiting(inst))
+    const insts = combatants(board.players[pid]).filter((inst) => !isTrashWaiting(inst))
     if (insts.length === 0) return false
     return insts.every((inst) => instFamilies(inst).includes(family))
 }
 
 export function ownAllBattlersNameIncludes(board: Board, pid: PlayerId, nameContains: string): boolean {
-    const insts = battlers(board.players[pid]).filter((inst) => !isTrashWaiting(inst))
+    const insts = combatants(board.players[pid]).filter((inst) => !isTrashWaiting(inst))
     if (insts.length === 0) return false
     return insts.every((inst) => cardNameContains(inst, nameContains))
 }
 
 export function ownAllSpiritsHaveFamily(board: Board, pid: PlayerId, family: string | string[], costIn?: number[]): boolean {
-    const insts = board.players[pid].field.spirits.filter((inst) => !isTrashWaiting(inst))
+    const insts = countedSpirits(board.players[pid]).filter((inst) => !isTrashWaiting(inst))
     if (insts.length === 0) return false
     const families = Array.isArray(family) ? family : [family]
     return insts.every((inst) => instFamilies(inst).some((f) => families.includes(f)) && (costIn === undefined || instMatchesCostFilter(inst, { in: costIn })))
@@ -983,19 +1000,20 @@ export function bravesOf(player: BoardPlayer, host: CardInstance): CardInstance[
     return found
 }
 
-// ブレイヴが合体しているホスト。**異魔神ブレイヴは2体returnsする**（実体1つ・参照2本）
+// ブレイヴが合体しているホスト。**異魔神ブレイヴは2体返す**（実体1つ・参照2本）。神話ブレイヴは創界神ネクサスも含む
 export function hostsOf(player: BoardPlayer, brave: CardInstance): CardInstance[] {
     if (brave.lentImajinHostId !== undefined) {
         return battlers(player).filter((s) => s.instanceId === brave.lentImajinHostId)
     }
-    return battlers(player).filter((s) =>
+    const hosts = player.field.grandwalkers.length === 0 ? battlers(player) : [...battlers(player), ...player.field.grandwalkers]
+    return hosts.filter((s) =>
         (s.braveRefs ?? []).some((r) => r.instanceId === brave.instanceId),
     )
 }
 
-// 個体を持つ側。スピリット・アルティメットのどちらにも無ければ "p2"（従来の直書き `spirits.includes(x) ? "p1" : "p2"` と同じ既定）
+// 個体を持つ側。スピリット・アルティメット・創界神ネクサスのどれにも無ければ "p2"（従来の直書き `spirits.includes(x) ? "p1" : "p2"` と同じ既定）
 export function battlerOwnerOf(board: Board, inst: CardInstance): PlayerId {
-    return battlers(board.players.p1).includes(inst) ? "p1" : "p2"
+    return battlers(board.players.p1).includes(inst) || board.players.p1.field.grandwalkers.includes(inst) ? "p1" : "p2"
 }
 
 // 合体状態のブレイヴのレベル。**合体スピリット上のコア数**（＝ホストのコア数）を
@@ -1018,6 +1036,8 @@ export function braveLevelOf(host: CardInstance, brave: CardInstance): number {
 // 合体しているブレイヴが足す「合体時BP+」の合計。**ホストのコア数で合体状態のレベルが変わる**ため、
 // braveComposite（レベルに依らない値のキャッシュ）には入れず、ここで都度引く
 export function braveBpBonus(board: Board, player: BoardPlayer, host: CardInstance, excludeBraveIds?: readonly string[]): number {
+    // 創界神ネクサスには BP+ を足さない（Q1204）。【転神】中だけは足す（Q1179）
+    if (player.field.grandwalkers.includes(host) && host.tenshin === undefined) return 0
     // BS14-090勇壮なる船上都市：両陣営の合体スピリットすべての「合体時BP+」を0にする
     if (braveBpBonusZeroFor(board, battlerOwnerOf(board, host))) return 0
     let total = 0

@@ -5,7 +5,7 @@ import type { CardInstance, Color, GameView, PlayerId } from "../../../server/sr
 import { COLOR_LABELS } from "../../../data/constants"
 import { braveCombineCandidates, braveExchangeTargets, canDetachBrave } from "../../../shared/summon"
 import { attachCardArt, cardImageUrl, preserveImages } from "../cardArt"
-import {activeConstraints, cantActByTimed, instCantAttack, instCostCantAct, instSingleCoreCantAct, effectiveBp, effectiveColorOverride, minLevelCores, effectActiveAtLevel, boardResistanceAgainst, bravesOf, battlers, instanceSymbolUnits, instColors, instBaseCost, canSwapImajinSlot, ownSymbolColorCount, stepConditionMet, checkAuraCondition, imajinDualSwapHosts, isImajinBrave} from "../../../shared/rules"
+import {activeConstraints, attackingIds, battleSides, isAttacking, cantActByTimed, instCantAttack, instCostCantAct, instSingleCoreCantAct, effectiveBp, effectiveColorOverride, minLevelCores, effectActiveAtLevel, boardResistanceAgainst, bravesOf, battlers, findCombatant, instanceSymbolUnits, instColors, instBaseCost, canSwapImajinSlot, ownSymbolColorCount, stepConditionMet, checkAuraCondition, imajinDualSwapHosts, isImajinBrave} from "../../../shared/rules"
 import { payingCardId, payingPreludeSpecs, paySourceSplitOf, spendableNormals } from "./paying"
 import { preludeTargetOf } from "../../../shared/rules/summonPrelude"
 import { soulCoreRemovableOn, soulCoreSelectableOn, syncPayDelta, usableOn } from "./payStages"
@@ -13,7 +13,7 @@ import { coreAllocCanMove } from "./coreAllocSheet"
 import { plannedOf } from "./coreSpreadDock"
 import { master, COLOR_SYMBOLS, levelOf, canBlockAttacker, canAwaken, activatableAbilities, UiState, matchesDirectedAttackFilter, $ } from "../renderer"
 import { activeDesignatedBlockerIds } from "./infoPanels"
-import { coreLockedNote, domainButtons, nexusRow, skillButtons } from "./grandwalkerCard"
+import { coreLockedNote, domainButtons, nexusRow, showsInSpiritZone, skillButtons, spiritRow } from "./grandwalkerCard"
 import { nexusKindRules } from "../../../shared/rules/grandwalker"
 import { cardName, tr, trMessage, trText } from "../../../shared/i18n"
 
@@ -395,7 +395,7 @@ export function renderField(
     const spiritZone = $(spiritZoneId)
     const nexusZone = $(nexusZoneId)
 
-    const spirits = battlers(player)
+    const spirits = spiritRow(player)
     // 左右両方に合体中の異魔神ブレイヴ（同じ実体を left/right の2体が参照）を検出し、
     // 場で [左スピリット][異魔神1枚][右スピリット] のひとまとまりとして並べる
     const dualByHost = new Map<string, { brave: CardInstance; leftHost: CardInstance; rightHost: CardInstance }>()
@@ -472,7 +472,12 @@ export function renderField(
         // 場に残るマジック（BS19-099 等）。コア移動にはならないので絵と名前だけ出す。選択待ちの候補（moveCards from:"fieldMagic"。BSC18-008）のときだけ
         // 印を付ける（押すとネクサス置き場のクリックが tryResolveChoice へ渡す）
         ...(player.field.magics ?? []).map((inst) =>
-            fieldMagicEl(inst, pid === view.you, view.pendingChoice?.candidates.includes(inst.instanceId) === true),
+            fieldMagicEl(
+                inst,
+                pid === view.you,
+                view.pendingChoice?.candidates.includes(inst.instanceId) === true ||
+                    (pid === view.you && ui.kourinSelect !== null && ui.kourinSelect.candidateIds.includes(inst.instanceId)),
+            ),
         ),
     ]
     reconcileFieldZone(spiritZone, nextSpirits)
@@ -604,15 +609,12 @@ export function fieldCardEl(
     const bp = effectiveBp(view, ownerPid, inst)
     const myTurn = view.turnPlayer === view.you
     const myMainFree = myTurn && view.phase === "main" && !view.battle
-    const isDefender = !!view.battle && !myTurn
+    const sides = view.battle ? battleSides(view) : null
+    const isDefender = sides !== null && sides.defenderPid === view.you
     // 防御側の応答（ブロック）が可能か：フラッシュタイミングの外（フラッシュ①終了後）でのみ行える
     const canDefend = isDefender && !view.isFlashTiming
-    // ブロック判定用：現在のバトルのアタッカー（攻撃側は常にターンプレイヤー）
-    const attacker = view.battle
-        ? battlers(view.players[view.turnPlayer]).find(
-              (s) => s.instanceId === view.battle?.attackerInstanceId,
-          )
-        : undefined
+    // ブロック判定用：現在のバトルのアタッカー（同時アタックなら2枚。どちらかをブロックできれば押せる）
+    const attackers = sides ? attackingIds(view).flatMap((id) => findCombatant(view.players[sides.attackerPid], id) ?? []) : []
 
     const el = document.createElement("div")
     el.className = m.type === "ultimate" ? "card ultimate" : "card"
@@ -681,6 +683,9 @@ export function fieldCardEl(
     if (inst.asSpiritThisTurn) {
         states.push({ kind: "as-spirit", label: tr`スピリット化中`, desc: tr`このターン、スピリットとして扱っている` })
     }
+    if (showsInSpiritZone(inst)) {
+        states.push({ kind: "as-spirit", label: tr`転神`, desc: tr`【転神】中：スピリットとしても扱う` })
+    }
 
     // 期間つき効果でアタック不可（ピュアエリクサー等で回復した個体・「〜すべてはアタックできない」）
     if (!isNexus && cantActByTimed(view, inst)) {
@@ -690,7 +695,7 @@ export function fieldCardEl(
     // 合体しているブレイヴ。実体は field.combinedBraves にいて braveRefs で参照されており、
     // 単独のカードとして場に並ばない（BRAVE.md §2.3）ので、ホストのカードの中に名前とLvを出す。
     // BP・シンボル・コストは既に合体後の値が effectiveBp などから出ている
-    if (!isNexus) {
+    if (!isNexus || m.nexusKind === "grandwalker") {
         const braves = bravesOf(view.players[ownerPid], inst).filter((b) => !suppressBraveIds?.has(b.instanceId))
         const canManipulateBrave = isMine && myTurn && view.phase === "main" && !view.battle && view.pendingChoice === null
         // 選択候補のブレイヴがいる間は、3つ以上でも1枚ずつの行で出す（候補を押せるように。SD39-014）
@@ -942,7 +947,7 @@ export function fieldCardEl(
     symbolsDiv.className = "symbols"
     // 神シンボルは色ではないので instanceSymbolUnits に出ない。「◯色としても扱う」ときは、神とその色のどちらか1つとして数える1つの丸にする。
     // shortcut: 神と色のシンボルを両方印刷したカードは無い前提。出たら、シンボルごとに神かどうかを instanceSymbolUnits から受け取る
-    const godMarks = inst.colorless || effectiveColorOverride(inst) !== undefined ? 0 : m.symbol.filter((s) => s === "god").length
+    const godMarks = inst.colorless || effectiveColorOverride(inst) !== undefined || inst.symbolColorLockedContinuous !== undefined ? 0 : m.symbol.filter((s) => s === "god").length
     const colorUnits: SymbolFace[][] = instanceSymbolUnits(inst).map(displayOrder)
     const symbols = godMarks === 0 ? colorUnits : colorUnits.length > 0 ? colorUnits.map((u): SymbolFace[] => ["god", ...u]) : Array.from({ length: godMarks }, (): SymbolFace[] => ["god"])
     // 極は色ではないので instanceSymbolUnits に出ない。元のシンボルのぶんだけ極の印を先に並べる（置き換え中は色シンボルとして出るので 0）
@@ -993,7 +998,7 @@ export function fieldCardEl(
 
 
 
-    if (view.battle?.attackerInstanceId === inst.instanceId) {
+    if (isAttacking(view, inst.instanceId)) {
         el.classList.add("attacker-mark")
     }
     if (!view.battle?.blockerInstanceId && view.battle?.designatedBlockerIds?.includes(inst.instanceId)) {
@@ -1097,8 +1102,15 @@ export function fieldCardEl(
         return el
     }
 
-    if (!nexusKindRules(inst.cardId).coresMovable) {
+    const coresMovable = nexusKindRules(inst.cardId).coresMovable
+    if (!coresMovable && isNexus) {
         if (!isMine) return el
+        if (ui.combineBrave !== null && ui.combineBrave.candidateIds.includes(inst.instanceId)) {
+            el.classList.add("targetable", "clickable")
+        }
+        if (ui.braveSummonSelect !== null && ui.braveSummonSelect.candidateIds.includes(inst.instanceId)) {
+            el.classList.add("targetable")
+        }
         const note = coreLockedNote(view, ui.paying !== null)
         if (note !== null) el.dataset.coreNote = note
         if (ui.paying === null) for (const btn of [...skillButtons(view, inst, mobile.matches), ...domainButtons(view, inst)]) offer(el, btn, (b) => cardActions(el).appendChild(b))
@@ -1207,6 +1219,11 @@ export function fieldCardEl(
         // 支払いモード中：割り当て済みコア数をバッジ表示し、割り当て可能なら強調表示のみ行う
         // （他の操作（コア移動・アタック・覚醒等）と競合しないよう、ここで処理を打ち切る）
         if (ui.paying !== null) {
+            if (!coresMovable) {
+                const note = coreLockedNote(view, true)
+                if (note !== null) el.dataset.coreNote = note
+                return el
+            }
             const split = paySourceSplitOf(ui.paying, inst.instanceId)
             // 案B-inside: coresには[ソウルコア]が含まれる。[ソウルコア]は専用ボタンで支払うため、
             // クリック割り当ての上限は通常コア数にする（2026-10-06）
@@ -1261,9 +1278,14 @@ export function fieldCardEl(
         if (ui.awakenTarget !== null) {
             if (inst.instanceId === ui.awakenTarget) {
                 el.classList.add("choice-selected", "clickable")
-            } else if (inst.cores >= 1) {
+            } else if (coresMovable && inst.cores >= 1) {
                 el.classList.add("targetable", "clickable")
             }
+            return el
+        }
+        if (ui.coAttack !== null || ui.blockTarget !== null) {
+            if (inst.instanceId === (ui.coAttack?.attackerInstanceId ?? ui.blockTarget?.blockerInstanceId)) el.classList.add("choice-selected")
+            else if (ui.coAttack?.candidateIds.includes(inst.instanceId)) el.classList.add("targetable", "clickable")
             return el
         }
         // 指定アタックの対象選択モード中：他の操作（ブロック・対象選択・覚醒等）を抑止する
@@ -1281,7 +1303,7 @@ export function fieldCardEl(
             return el
         }
         // 対象選択中（自分側）
-        if (ui.targeting?.side === "self") el.classList.add("targetable", "clickable")
+        if (coresMovable && ui.targeting?.side === "self") el.classList.add("targetable", "clickable")
         // 覚醒可能（フラッシュ中で優先権あり）：バッジのクリックで覚醒モード開始
         if (inFlash && canAwaken(view, inst)) {
             const badge = document.createElement("button")
@@ -1320,7 +1342,13 @@ export function fieldCardEl(
         // 起動能力（フラッシュ中のバトル／自分のメインステップで任意発動）：バッジのクリックで発動。
         // 出す条件は共有層の activatableAbilities が一手に判定する（サーバーの受理条件と同じ実装）。
         // 複数発動可能なら（合体ブレイヴのぶん＋ホスト自身のぶん）、押してから選ばせる（#772）
-        attachActivateBadge(el, view, inst)
+        if (!coresMovable) {
+            const note = coreLockedNote(view, false)
+            if (note !== null) el.dataset.coreNote = note
+            for (const btn of [...skillButtons(view, inst, mobile.matches), ...domainButtons(view, inst)]) offer(el, btn, (b) => cardActions(el).appendChild(b))
+        } else {
+            attachActivateBadge(el, view, inst)
+        }
         // フィールド全体制約（魔帝の墓標）：コア1個しか置いていないスピリット／アルティメットはアタック/ブロック不可（装甲判定込み）
         const singleCoreLocked = instSingleCoreCantAct(view, ownerPid, inst)
         // このスピリットはアタックできない（カイザレオン大帝Lv1・スピリット状態の異魔神ブレイヴ。サーバー validateAttack と共有）
@@ -1353,20 +1381,21 @@ export function fieldCardEl(
         } else if (
             canDefend &&
             !view.battle?.blockerInstanceId &&
+            !isAttacking(view, inst.instanceId) &&
             !singleCoreLocked &&
             !costLocked &&
             level >= 1 &&
             (m.type !== "ultimate" || isDesignated) &&
-            (!attacker || canBlockAttacker(view, ownerPid, inst, view.turnPlayer, attacker, isDesignated ? { ignoreRested: true } : undefined))
+            (!sides || attackers.length === 0 || attackers.some((attacker) => canBlockAttacker(view, ownerPid, inst, sides.attackerPid, attacker, isDesignated ? { ignoreRested: true } : undefined)))
         ) {
             el.classList.add("clickable", "usable")
         }
         // [ソウルコア]の1:1交換モード中: 交換相手（通常コア1個以上の自分の個体）をハイライト
-        if (ui.soulSwapSelect !== null && ui.soulSwapSelect.fromInstanceId !== inst.instanceId && inst.cores >= 1) {
+        if (coresMovable && ui.soulSwapSelect !== null && ui.soulSwapSelect.fromInstanceId !== inst.instanceId && inst.cores >= 1) {
             el.classList.add("targetable", "clickable")
         }
         // コア移動ボタン（メインステップのみ）＋[ソウルコア]の置き/戻し・1:1交換
-        if (myMainFree) {
+        if (coresMovable && myMainFree) {
             const levelsToUse = inst.asSpiritThisTurn?.levels ?? m.levels
             offerCoreButtons(el, coreButtonsEl(inst.instanceId, inst.cores, levelsToUse, {
                 soulHere: soulOnThis,
@@ -1393,11 +1422,13 @@ export function fieldCardEl(
             }
             return el
         }
+        if (ui.blockTarget !== null) {
+            if (ui.blockTarget.attackerIds.includes(inst.instanceId)) el.classList.add("targetable", "clickable")
+            return el
+        }
         // 指定アタックの対象選択モード中：フィルタに合う相手スピリットのみ選択可能
         if (ui.directedAttack !== null) {
-            const attackerInst = battlers(view.players[view.you]).find(
-                (s) => s.instanceId === ui.directedAttack?.attackerInstanceId,
-            )
+            const attackerInst = findCombatant(view.players[view.you], ui.directedAttack.attackerInstanceId)
             const attacker = attackerInst ? { pid: view.you, inst: attackerInst } : undefined
             if (matchesDirectedAttackFilter(ui.directedAttack.filter, inst, view, ownerPid, attacker)) {
                 el.classList.add("targetable", "clickable")
@@ -1405,7 +1436,7 @@ export function fieldCardEl(
             return el
         }
         // 対象選択中（相手側）。耐性の判定は共有層に一本化されている（サーバーとまったく同じ表を通る）
-        if (ui.targeting?.side === "opponent") {
+        if (coresMovable && ui.targeting?.side === "opponent") {
             const usingCardId = view.players[view.you].hand?.[ui.targeting.handIndex]
             const usingColors = usingCardId ? master(usingCardId).colors : undefined
             const resisted = boardResistanceAgainst(view, ownerPid, inst, {

@@ -4017,7 +4017,7 @@
           "destroyed": "opponent",
           "vanished": "none"
         },
-        "alsoOnReturnByOpponent": true,
+        "alsoOnReturnByOpponent": "handOrDeck",
         "filter": {
           "nameContains": "グロリアス・シープ"
         }

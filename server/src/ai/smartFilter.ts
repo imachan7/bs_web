@@ -14,6 +14,7 @@ import { magicUseTiming } from "../../../shared/magicTiming"
 import { magicEffectiveColors } from "../../../shared/cost"
 import { canBlock } from "../../../shared/block"
 import {
+    battleSides,
     battlers,
     boardResistanceAgainst,
     bravesOf,
@@ -28,6 +29,8 @@ import {
     instBaseCost,
     instColors,
     instCostWithoutBraves,
+    pierces,
+    type Pierce,
     instanceHasSoulCore,
     instanceSymbolCount,
     removableCoresAt,
@@ -136,7 +139,7 @@ function moveUsesSoulCore(view: GameView, me: PlayerId, move: AiMove): boolean {
 function resolveSpellInfo(view: GameView, me: PlayerId, move: AiMove): SpellInfo | null {
     const mine = view.players[me]
     if (move.action.type === "castMagic") {
-        const cardId = move.action.fromTegamoto ? mine.tegamoto[move.action.handIndex] : mine.hand?.[move.action.handIndex]
+        const cardId = move.action.fromTegamotoFaceDown ? mine.tegamotoFaceDown?.[move.action.handIndex] : move.action.fromTegamoto ? mine.tegamoto[move.action.handIndex] : mine.hand?.[move.action.handIndex]
         if (!cardId) return null
         const card = getCard(cardId)
         const timing = magicUseTiming(card, !!view.battle, move.action.timing) ?? "flash"
@@ -286,7 +289,7 @@ function targetAllowed(
     scope: "targeted" | "area",
     meta: SourceMeta,
     bounceTo: "hand" | "deck" = "hand",
-    pierce: "all" | null = null,
+    pierce: Pierce | null = null,
 ): boolean {
     if (isTrashWaiting(target)) return false
     if (
@@ -297,14 +300,14 @@ function targetAllowed(
             sourceType: meta.sourceType,
             sourceColors: meta.sourceColors,
             ...(meta.sourceInst ? { sourceInstanceId: meta.sourceInst.instanceId } : {}),
-            ...(pierce === "all" ? { pierce: "all" as const } : {}),
+            ...(pierce !== null ? { pierce } : {}),
         }) !== null
     ) {
         return false
     }
-    if (op === "destroy" && pierce !== "all" && (hasDestroyImmunity(view, targetPid, target, meta.sourceType, me) || hasTimedEffectDestroyImmunity(view, targetPid, target, me))) return false
-    if (op === "bounce" && hasBounceImmunity(view, targetPid, target, meta.sourceType, bounceTo)) return false
-    if (op === "exhaust" && pierce !== "all" && isExhaustImmuneOnBoard(view, targetPid, target, meta.sourceType)) return false
+    if (op === "destroy" && !pierces(pierce, null) && (hasDestroyImmunity(view, targetPid, target, meta.sourceType, me) || hasTimedEffectDestroyImmunity(view, targetPid, target, me))) return false
+    if (op === "bounce" && !pierces(pierce, null) && hasBounceImmunity(view, targetPid, target, meta.sourceType, bounceTo)) return false
+    if (op === "exhaust" && !pierces(pierce, null) && isExhaustImmuneOnBoard(view, targetPid, target, meta.sourceType)) return false
     return true
 }
 
@@ -383,7 +386,7 @@ function matchingOpponentTargets(
         op: "destroy" | "bounce" | "exhaust" | "coreRemove" | "other",
         extra: (t: CardInstance) => boolean,
         bounceTo: "hand" | "deck" = "hand",
-        pierce: "all" | null = null,
+        pierce: Pierce | null = null,
     ): CardInstance[] => {
         if (explicitTargetId !== undefined) {
             const t = pool.find((c) => c.instanceId === explicitTargetId)
@@ -403,7 +406,7 @@ function matchingOpponentTargets(
                 "destroy",
                 (s) => matchesFilterSafe(view, me, opp, s, x.filter, meta.sourceInst) && withinBudget(view, opp, s, x.budget, ignoreBraveCost),
                 "hand",
-                x.pierce === "all" ? "all" : null,
+                (x.pierce as Pierce | undefined) ?? null,
             )
         }
         case "destroyBrave": {
@@ -420,41 +423,49 @@ function matchingOpponentTargets(
         case "return":
         case "returnToBurst": {
             const bounceTo = x.to === "deckTop" || x.to === "deckBottom" ? "deck" : "hand"
+            const returnPierce = (x.pierce as Pierce | null | undefined) ?? null
             if (x.target === "opponentBrave") {
-                const hostKinds: ("spirit" | "ultimate")[] = Array.isArray(x.hostKinds) ? (x.hostKinds as ("spirit" | "ultimate")[]) : ["spirit"]
-                return fieldCandidates(theirs, { kinds: hostKinds }).filter(
-                    (host) => bravesOf(theirs, host).length > 0 && targetAllowed(view, me, opp, host, "bounce", scope, meta, bounceTo),
+                const rawKinds = Array.isArray(x.hostKinds) ? (x.hostKinds as ("spirit" | "ultimate" | "grandwalker")[]) : ["spirit" as const]
+                const unitKinds = rawKinds.filter((k): k is "spirit" | "ultimate" => k === "spirit" || k === "ultimate")
+                const hosts = [
+                    ...(unitKinds.length > 0 ? fieldCandidates(theirs, { kinds: unitKinds }) : []),
+                    ...(rawKinds.includes("grandwalker") ? theirs.field.grandwalkers : []),
+                ]
+                return hosts.filter(
+                    (host) => bravesOf(theirs, host).length > 0 && targetAllowed(view, me, opp, host, "bounce", scope, meta, bounceTo, returnPierce),
                 )
             }
             if (x.nexus === "only") {
-                return pickFrom(theirs.field.nexuses, "bounce", () => true, bounceTo)
+                return pickFrom(theirs.field.nexuses, "bounce", () => true, bounceTo, returnPierce)
             }
             const units = pickFrom(
                 fieldCandidates(theirs, filterOf(x.filter)),
                 "bounce",
                 (s) => matchesFilterSafe(view, me, opp, s, x.filter, meta.sourceInst) && withinBudget(view, opp, s, x.budget, ignoreBraveCost),
                 bounceTo,
+                returnPierce,
             )
             if (x.nexus === "also") {
-                return [...units, ...pickFrom(theirs.field.nexuses, "bounce", () => true, bounceTo)]
+                return [...units, ...pickFrom(theirs.field.nexuses, "bounce", () => true, bounceTo, returnPierce)]
             }
             return units
         }
         case "exhaust":
         case "heavyExhaust": {
             const canExhaust = (t: CardInstance): boolean => (x.type === "heavyExhaust" ? !t.heavyRested : !t.isRested)
+            const exhaustPierce = (x.pierce as Pierce | null | undefined) ?? null
             if (x.nexus === "only" || x.nexusOnly) {
-                return pickFrom(theirs.field.nexuses, "exhaust", canExhaust)
+                return pickFrom(theirs.field.nexuses, "exhaust", canExhaust, "hand", exhaustPierce)
             }
             const units = pickFrom(
                 fieldCandidates(theirs, filterOf(x.filter)),
                 "exhaust",
                 (s) => canExhaust(s) && matchesFilterSafe(view, me, opp, s, x.filter, meta.sourceInst) && withinBudget(view, opp, s, x.budget, ignoreBraveCost),
                 "hand",
-                x.pierce === "all" ? "all" : null,
+                exhaustPierce,
             )
             if (x.nexus === "also") {
-                return [...units, ...pickFrom(theirs.field.nexuses, "exhaust", canExhaust)]
+                return [...units, ...pickFrom(theirs.field.nexuses, "exhaust", canExhaust, "hand", exhaustPierce)]
             }
             return units
         }
@@ -602,7 +613,8 @@ function matchingOwnRestedForRefresh(
 ): CardInstance[] {
     const mine = view.players[me]
     if (x.type === "refreshOwnNexus") {
-        return mine.field.nexuses.filter((n) => n.isRested && !isTrashWaiting(n))
+        const colors = Array.isArray(x.colors) ? (x.colors as Color[]) : undefined
+        return mine.field.nexuses.filter((n) => n.isRested && !isTrashWaiting(n) && (colors === undefined || colors.some((c) => instColors(n).includes(c))))
     }
     if (x.target === "self") {
         const s = meta.sourceInst
@@ -850,15 +862,16 @@ function refreshAloneCreatesLethalOrSavesLife(
     }
 
     if (view.battle.blockerInstanceId !== null) return false
-    const atk = battlers(theirs).find((s) => s.instanceId === view.battle!.attackerInstanceId)
+    const { attackerPid } = battleSides(view)
+    const atk = battlers(view.players[attackerPid]).find((s) => s.instanceId === view.battle!.attackerInstanceId)
     if (!atk) return false
-    const atkBp = effectiveBp(view, opp, atk)
+    const atkBp = effectiveBp(view, attackerPid, atk)
     const hasReadyWinning = battlers(mine).some(
-        (b) => !b.isRested && canBlock(view, me, b, opp, atk) === null && combatBp(view, me, b, "blocker") > atkBp,
+        (b) => !b.isRested && canBlock(view, me, b, attackerPid, atk) === null && combatBp(view, me, b, "blocker") > atkBp,
     )
     if (hasReadyWinning) return false
     const canRefreshWinner = restedTargets.some(
-        (b) => canBlock(view, me, b, opp, atk) === null && combatBp(view, me, b, "blocker") > atkBp,
+        (b) => canBlock(view, me, b, attackerPid, atk) === null && combatBp(view, me, b, "blocker") > atkBp,
     )
     if (canRefreshWinner && (instanceSymbolCount(atk) >= 2 || mine.life <= 3 || getCard(atk.cardId).cost >= 5)) {
         return true
@@ -867,7 +880,7 @@ function refreshAloneCreatesLethalOrSavesLife(
     const remLife = mine.life - atkDmg
     const restOpp = battlers(theirs).filter((s) => !s.isRested && s.instanceId !== atk.instanceId)
     const restDmg = computeGuaranteedDamage(view, opp, restOpp, me, battlers(mine))
-    return remLife <= restDmg.guaranteedDamage && restedTargets.some((b) => canBlock(view, me, b, opp, atk) === null)
+    return remLife <= restDmg.guaranteedDamage && restedTargets.some((b) => canBlock(view, me, b, attackerPid, atk) === null)
 }
 
 // 単一モードまたはバースト thenPay のアクション列が現局面で空振り・無駄撃ちになるかを判定する
@@ -909,27 +922,31 @@ export function isActionWastedInContext(
     }
 
     if (view.battle) {
+        const { attackerPid } = battleSides(view)
         const alreadyStopped = view.battle.usedMagicCardIds?.[me]?.some((id) => isStopFlash(id)) ?? false
         const pureEndAttack = nonDesignate.every((x) => x.type === "endAttackStepAfterBattle" || x.type === "endAttackStep")
         if (pureEndAttack) {
             if (view.turnPlayer === me || alreadyStopped) return true
-            const attacker = battlers(theirs).find((s) => s.instanceId === view.battle!.attackerInstanceId)
+            const attacker = battlers(view.players[attackerPid]).find((s) => s.instanceId === view.battle!.attackerInstanceId)
             const otherReady = battlers(theirs).filter((s) => !s.isRested && s.instanceId !== view.battle!.attackerInstanceId).length
-            if (otherReady === 0 && !attackerHasFollowUp(view, opp, attacker)) return true
+            if (otherReady === 0 && !attackerHasFollowUp(view, attackerPid, attacker)) return true
         }
     }
 
     if (isPureBpPlus(leaves, trueTags.bpPlus)) {
         if (!view.battle || view.battle.blockerInstanceId === null) return true
-        const iAttack = view.turnPlayer === me
+        const { attackerPid, defenderPid } = battleSides(view)
+        if (attackerPid === defenderPid) return true
+        const iAttack = attackerPid === me
         const mineId = iAttack ? view.battle.attackerInstanceId : view.battle.blockerInstanceId
         const theirsId = iAttack ? view.battle.blockerInstanceId : view.battle.attackerInstanceId
+        const theirsPid = iAttack ? (view.battle.blockerPid ?? defenderPid) : attackerPid
         if (explicitTargetId !== undefined && explicitTargetId !== mineId) return true
         const myBattler = battlers(mine).find((s) => s.instanceId === mineId)
-        const oppBattler = battlers(theirs).find((s) => s.instanceId === theirsId)
+        const oppBattler = battlers(view.players[theirsPid]).find((s) => s.instanceId === theirsId)
         if (!myBattler || !oppBattler) return true
         const myBp = effectiveBp(view, me, myBattler)
-        const oppBp = effectiveBp(view, opp, oppBattler)
+        const oppBp = effectiveBp(view, theirsPid, oppBattler)
         return myBp > oppBp || myBp + trueTags.bpPlus < oppBp
     }
 
@@ -967,9 +984,10 @@ export function isActionWastedInContext(
         const restedTargets = refreshLeaves.flatMap((x) => matchingOwnRestedForRefresh(view, me, x, defaultMeta, trueTags.bpPlus))
         if (restedTargets.length === 0) return true
         if (view.turnPlayer !== me && view.battle && view.battle.blockerInstanceId !== null) {
-            const attacker = battlers(theirs).find((s) => s.instanceId === view.battle!.attackerInstanceId)
+            const { attackerPid } = battleSides(view)
+            const attacker = battlers(view.players[attackerPid]).find((s) => s.instanceId === view.battle!.attackerInstanceId)
             const otherReady = battlers(theirs).filter((s) => !s.isRested && s.instanceId !== view.battle!.attackerInstanceId).length
-            if (otherReady === 0 && !attackerHasFollowUp(view, opp, attacker)) return true
+            if (otherReady === 0 && !attackerHasFollowUp(view, attackerPid, attacker)) return true
         }
         if (view.battle) {
             if (view.turnPlayer === me) {
@@ -984,11 +1002,12 @@ export function isActionWastedInContext(
                 return !canProfitablySwing && !refreshAloneCreatesLethalOrSavesLife(view, me, restedTargets, locksAttack)
             }
             if (view.battle.blockerInstanceId === null) {
-                const atk = battlers(theirs).find((s) => s.instanceId === view.battle!.attackerInstanceId)
+                const { attackerPid } = battleSides(view)
+                const atk = battlers(view.players[attackerPid]).find((s) => s.instanceId === view.battle!.attackerInstanceId)
                 if (atk) {
-                    const atkBp = effectiveBp(view, opp, atk)
+                    const atkBp = effectiveBp(view, attackerPid, atk)
                     const readyWinners = battlers(mine).filter(
-                        (b) => !b.isRested && canBlock(view, me, b, opp, atk) === null && combatBp(view, me, b, "blocker") > atkBp,
+                        (b) => !b.isRested && canBlock(view, me, b, attackerPid, atk) === null && combatBp(view, me, b, "blocker") > atkBp,
                     )
                     const otherOppReady = battlers(theirs).filter((s) => !s.isRested && s.instanceId !== atk.instanceId).length
                     if (readyWinners.length > otherOppReady) return true
@@ -1004,12 +1023,13 @@ export function isActionWastedInContext(
     // ストームアタック等の「相手干渉＋味方回復」複合フラッシュマジック
     if (isFlashOnlyMagic && refreshLeaves.length > 0 && interfereLeaves.length > 0) {
         if (!view.battle) return true
+        const { attackerPid } = battleSides(view)
         const restedTargets = refreshLeaves.flatMap((x) => matchingOwnRestedForRefresh(view, me, x, defaultMeta, trueTags.bpPlus))
         let refreshOk = restedTargets.length > 0
         if (refreshOk && view.turnPlayer !== me && view.battle.blockerInstanceId !== null) {
-            const attacker = battlers(theirs).find((s) => s.instanceId === view.battle!.attackerInstanceId)
+            const attacker = battlers(view.players[attackerPid]).find((s) => s.instanceId === view.battle!.attackerInstanceId)
             const otherReady = battlers(theirs).filter((s) => !s.isRested && s.instanceId !== view.battle!.attackerInstanceId).length
-            if (otherReady === 0 && !attackerHasFollowUp(view, opp, attacker)) refreshOk = false
+            if (otherReady === 0 && !attackerHasFollowUp(view, attackerPid, attacker)) refreshOk = false
         }
         const interfereOk = interfereLeaves.some((x) => evalInterfere(x, refreshOk))
         if (!refreshOk && !interfereOk) return true
@@ -1036,11 +1056,11 @@ export function isActionWastedInContext(
                 return dmg.guaranteedDamage < theirs.life && !dmg.millLethal
             }
             // 相手ターンのブロック宣言前で自分に未疲労ブロッカーがいるなら、ブロックして疲労した後のフラッシュまで待つほうが両方活かせる
-            const atk = battlers(theirs).find((s) => s.instanceId === view.battle!.attackerInstanceId)
+            const atk = battlers(view.players[attackerPid]).find((s) => s.instanceId === view.battle!.attackerInstanceId)
             const hasReadyBlockerNow =
                 view.battle.blockerInstanceId === null &&
                 atk !== undefined &&
-                battlers(mine).some((b) => !b.isRested && canBlock(view, me, b, opp, atk) === null)
+                battlers(mine).some((b) => !b.isRested && canBlock(view, me, b, attackerPid, atk) === null)
             if (hasReadyBlockerNow) return true
             const remOpp = battlers(theirs).filter((s) => !s.isRested)
             const incoming = (atk && view.battle.blockerInstanceId === null ? instanceSymbolCount(atk) : 0) +
@@ -1190,14 +1210,17 @@ export function isSmartWastedMove(view: GameView, me: PlayerId, move: AiMove): b
 function bonusFlipsBattle(view: GameView, me: PlayerId, bonus: number): boolean {
     const battle = view.battle
     if (!battle || battle.blockerInstanceId === null || bonus <= 0) return false
-    const iAttack = view.turnPlayer === me
+    const { attackerPid, defenderPid } = battleSides(view)
+    if (attackerPid === defenderPid) return false
+    const iAttack = attackerPid === me
     const mineId = iAttack ? battle.attackerInstanceId : battle.blockerInstanceId
     const theirsId = iAttack ? battle.blockerInstanceId : battle.attackerInstanceId
+    const theirsPid = iAttack ? (battle.blockerPid ?? defenderPid) : attackerPid
     const mine = battlers(view.players[me]).find((s) => s.instanceId === mineId)
-    const theirs = battlers(view.players[opponentOf(me)]).find((s) => s.instanceId === theirsId)
+    const theirs = battlers(view.players[theirsPid]).find((s) => s.instanceId === theirsId)
     if (!mine || !theirs) return false
     const mineBp = effectiveBp(view, me, mine)
-    const theirsBp = effectiveBp(view, opponentOf(me), theirs)
+    const theirsBp = effectiveBp(view, theirsPid, theirs)
     return mineBp <= theirsBp && mineBp + bonus > theirsBp
 }
 
