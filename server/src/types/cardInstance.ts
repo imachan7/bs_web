@@ -54,6 +54,8 @@ export interface CardInstance {
     onKourinFiredTurn?: number
     // chooseActionMode の個体単位「ゲームに1回」使用済みキー（BS43-RVXX01-e3。《煌臨》で重ねても同一個体として引き継ぐ。Q7136〜Q7138）
     usedOncePerGameModes?: string[]
+    // chooseActionMode の個体単位「ターンに1回」使用済みキー→ターン番号（SD51-X02【滅界放：2】。Q17111）
+    usedOncePerTurnModes?: Record<string, number>
     // 【分身】の個体が裏向きで置かれた元のカードの cardId（Q790）。持ち主にだけ見せる。場を離れるとこのカードが表向きでトラッシュへ行く
     bunshinOf?: string
     // この分身スピリットの上に重ねられた分身スピリット（BS25-023）。重ねられている間はフィールドから外れており、

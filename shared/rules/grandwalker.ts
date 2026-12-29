@@ -4,6 +4,7 @@ import type { CardInstance, EffectAction, EffectDef, GrandwalkerCoreTo, Grandwal
 import type { Board, BoardPlayer, EffectSourceContext } from "../board"
 import { card } from "../cardDb"
 import { noteCoverage } from "../coverage"
+import { isSagaBrave } from "./sagaBrave"
 import { matchesPick } from "./cardPick"
 import { grandwalkerCoresProtected, normalCoresOn } from "./coreGate"
 import { globalConstraintWindowOpen, hasGlobalConstraint, soulCoreToTrashBlocked } from "./constraints"
@@ -315,6 +316,7 @@ export function matchesGrandwalker(board: Board, gwPid: PlayerId, inst: CardInst
     if (pick.minCores !== undefined && inst.cores < pick.minCores) return false
     if (pick.maxCores !== undefined && inst.cores > pick.maxCores) return false
     if (pick.level !== undefined && currentLevel(inst).level !== pick.level) return false
+    if (pick.combinedWithSagaBrave === true && !bravesOf(board.players[gwPid], inst).some((b) => isSagaBrave(b.cardId))) return false
     return true
 }
 
