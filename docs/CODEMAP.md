@@ -606,6 +606,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `grandwalkerAbilities`（fn）：この創界神ネクサスが持つ【神技】／【神域】（自身の効果＋合体中の神話ブレイヴの【ネクサス合体中】効果）。
 - `isGrandwalkerSkillEntry`（fn）：host（創界神ネクサス）と発生源 source・effectId の組が【神技】か（自身または合体中の神話ブレイヴ）
 - `isGrandwalkerSkillEffect`（fn）：解決中の効果が指定名の創界神ネクサスの【神技】か（G46-6・BS47-019／G47-9・BS47-041）。
+- `grandwalkerSkillBlockedFor`（fn）：FW1-9（BS48-072）：pid の創界神ネクサスの【神技】が、相手の globalConstraint
 
 ## shared/rules/handAbilityCost.ts
 
@@ -2210,6 +2211,9 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/burstNegate.ts
 
+- `applyBurstHandSummon`（fn）：召喚を承諾した：固定コストでただちに召喚し、そうしたとき宣言バーストを破棄して then を解決する。
+- `discardDeclaredBurstInternalHandler`（const）：召喚した直後：宣言されたそのバースト1つだけを破棄する（破棄できないバーストは破棄せず、
+- `resumeDeclaredBurstInternalHandler`（const）：破棄できなかった宣言バーストを発揮する（確認済みとして再開する。choice.ts の断ったときと同じ続き）
 - `applyBurstDiscardFaceDownChoice`（fn）
 - `negateBurstActivation`（fn）：バーストが発動する全経路（発動確認の承認・非対話の自動発動・効果でめくった／条件を無視した発動）が、効果の解決とバーストカードの公開の前に呼ぶ。
 - `applyMagicBurstNegateByChoice`（fn）：magicNegate(alsoBurst:true) の確認で「無効にする」が選ばれたときの後処理。盤面変化で払えなくなっていたら false（呼び出し側が本来の発動を再開する）
@@ -2317,6 +2321,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `DeckMillSource`（型）
 - `isDeckMillConvertedToExclude`（fn）：G47-23（BS47-X06）：この発生源による相手へのデッキ破棄効果が「相手へのデッキ除外効果」に書き換わるか。
 - `deckMillBonusTotal`（fn）
+- `rewrittenLastCostIn`（fn）：FW1-8（BS48-071）：指定カード名の効果に書かれたコスト一覧 from を to に変更する継続効果が有効なら、
 - `opponentDeckMillBonus`（fn）：「相手へのデッキ破棄効果」の枚数に足す数の合計（【強化】（青）と deckMillBonus）。相手のデッキを破棄する経路はすべてここを呼ぶ。
 
 ## server/src/logic/deckPolicy.ts
@@ -4112,6 +4117,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `CostPayDecline`（型）：効果コストの支払い待ちを断ったとき（#1118：払う欄の「やめる」＝発動しない）の後始末。
 - `OptionCardZone`（型）：効果解決中のプレイヤー選択（v1は対象選択のみ）。resolveAction が候補2件以上のときに
 - `OptionCard`（型）：note は、カード名だけでは区別できないときに置き場の代わりに出す短い文字（「コア3個」「コスト-1」など）
+- `BurstNegateResume`（型）：相手のバーストの発動を無効にするかの待ち（BS21-052 の異合破壊／magicNegate alsoBurst の確認／BS49-019-2 の裏向き手元除外破棄／FW1-24…
+- `BurstNegateInfo`（型）
 - `PendingChoice`（型）
 - `OpponentPendingChoice`（型）：待っている側（相手視点）に送る選択待ち。送ってよい欄だけを列挙する（allowlist 方式）。
 - `ResumeFrame`（型）：中断した処理の再開情報（GameState.resumeStack の要素）。

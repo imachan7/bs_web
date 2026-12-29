@@ -18,7 +18,7 @@ import { announceBurstMagicEffect } from "./keywords/burstMagicEffect"
 import { handGainDenial } from "./handGate"
 import { onDeckInsertAt } from "./zones/deckFaceUp"
 import { notifyCardsPutToTrashByEffect } from "./zones/putToTrash"
-import { applyBurstDiscardFaceDownChoice, applyBurstNegate, applyMagicBurstNegateByChoice, negateBurstActivation } from "./burstNegate"
+import { applyBurstDiscardFaceDownChoice, applyBurstHandSummon, applyBurstNegate, applyMagicBurstNegateByChoice, negateBurstActivation } from "./burstNegate"
 import { activateBurstCard, applyDeclaredBursts, declareBurst } from "./keywords/burst"
 import { setKyoshuUsed } from "./keywords/kyoshu"
 import { continueAttackDeclared, resolveAttackDeclared, resolveAttackTriggers } from "./attackDeclared"
@@ -316,6 +316,26 @@ function resolveChoiceInner(
             if (option === undefined && !pending.optional) return "対象を選択してください"
             state.pendingChoice = null
             if (option !== undefined && applyBurstDiscardFaceDownChoice(state, pending.pid, option, info)) {
+                if (state.winner) return null
+                return finishChoiceResolution(state, pending.pid)
+            }
+            if (info.resume.kind === "card") {
+                activateBurstCard(state, info.burstPid, info.cardId, info.resume.origin, info.resume.ignoreCondition, true, info.resume.via, info.resume.targetAll, info.resume.viaSourceType, info.resume.treatOwnLifeAs, info.resume.burstTrackId)
+                if (state.winner) return null
+                return finishChoiceResolution(state, pending.pid)
+            }
+            if (info.resume.kind === "declare") {
+                declareBurst(state, info.resume.record)
+                if (state.winner) return null
+                return finishChoiceResolution(state, pending.pid)
+            }
+            state.pendingChoice = { ...info.resume.original, burstNegateChecked: true }
+            return resolveChoiceInner(state, info.resume.original.pid, undefined, info.resume.option)
+        }
+        if (info.handSummon !== undefined) {
+            if (option !== undefined && !(pending.options ?? []).includes(option)) return "選択できない候補です"
+            state.pendingChoice = null
+            if (option !== undefined && applyBurstHandSummon(state, pending.pid, info)) {
                 if (state.winner) return null
                 return finishChoiceResolution(state, pending.pid)
             }
