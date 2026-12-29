@@ -1899,6 +1899,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/actions/negateDuringResolve.ts
 
+- `resolveNegateDuringResolve`（fn）：無効化段の「払って受けない」確認を1体ずつ済ませる。確認で中断したら null、完了したら外す個体一覧と確認済み印付き action を返す
 - `withOpponentEffectsNegated`（fn）
 
 ## server/src/logic/actions/openBothSummon.ts
@@ -2407,7 +2408,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/designation.ts
 
 - `settleTargets`（fn）：戻り値：そのまま進めるなら対象、確認を出したら null（呼び出し側は中断する）。
-- `settleList`（fn）：「すべて」のように、一覧を作ってから適用する action 用。一覧のまま進めるなら一覧（付け替えたら絞った一覧）、確認を出したら null
+- `settleList`（fn）：「すべて」のように、一覧を作ってから適用する action 用。一覧のまま進めるなら一覧（付け替えたら絞った一覧）、確認を出したら null。
 - `redirectReentryId`（fn）：付け替えの答えで再入したとき、元の指定で選ばれていた1体。再入でなければ undefined。
 - `redirectedTargetId`（fn）：付け替え（場の targetRedirect または【影武者】）が起きたときの付け替え先 instanceId を返す。
 - `settleOne`（fn）：1体が決まった後の付け替え。付け替え先（または元の1体）を返す。確認を出したら null（呼び出し側は中断する）。

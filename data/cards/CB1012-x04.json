@@ -1,0 +1,169 @@
+[
+  {
+    "cardId": "CB10-X04",
+    "name": "仮面ライダーゴースト ムゲン魂",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 9,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "仮面",
+      "魔影"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 8000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 12000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 15000
+      }
+    ],
+    "symbol": [
+      "purple",
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：紫＆仮面＆コスト6以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nこのカードは、トラッシュからでも《煌臨》できる。\nLv1･Lv2･Lv3『このスピリットの煌臨/アタック時』\n相手のスピリット1体のコア3個を相手のリザーブに置く。\nこの効果で消滅しなかったとき、このターンの間、このスピリットはブロックされない。\n【煌臨中】\nLv2･Lv3\nこのスピリットが相手の効果の対象になるとき、自分の手札2枚を破棄することで、このスピリットはその効果を受けない。",
+    "effects": [
+      {
+        "id": "CB10-X04-e1",
+        "kind": "kourin",
+        "from": [
+          "hand",
+          "trash"
+        ],
+        "kourinKind": "normal",
+        "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "color": "purple",
+          "family": "仮面",
+          "cost": {
+            "min": 6
+          }
+        },
+        "window": {
+          "phase": "attack",
+          "turn": "both",
+          "timing": "flash"
+        }
+      },
+      {
+        "id": "CB10-X04-e2a",
+        "kind": "triggered",
+        "trigger": "onKourin",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "removeCores",
+              "side": "opponent",
+              "from": [
+                "spirit"
+              ],
+              "to": "reserve",
+              "target": "one",
+              "count": 3
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastEmptiedSpirits",
+                "atMost": 0
+              },
+              "then": {
+                "type": "timedEffect",
+                "duration": "turn",
+                "target": "self",
+                "content": [
+                  {
+                    "type": "unblockable"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB10-X04-e2b",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "removeCores",
+              "side": "opponent",
+              "from": [
+                "spirit"
+              ],
+              "to": "reserve",
+              "target": "one",
+              "count": 3
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastEmptiedSpirits",
+                "atMost": 0
+              },
+              "then": {
+                "type": "timedEffect",
+                "duration": "turn",
+                "target": "self",
+                "content": [
+                  {
+                    "type": "unblockable"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB10-X04-e3",
+        "kind": "targetNegateByHandDiscard",
+        "levels": [
+          2,
+          3
+        ],
+        "whileKourin": true,
+        "target": "self",
+        "discardCount": 2
+      }
+    ]
+  }
+]
