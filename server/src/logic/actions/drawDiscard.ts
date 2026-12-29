@@ -1003,7 +1003,7 @@ function discardHand(ctx: ActionCtx, action: StandardDiscardAction): void {
             }
             revealSelfImmuneHandCards(state, targetPid, sourceName, immuneIds)
             if (discardIds.length === 0) {
-            recordMoved(state, discardIds)
+                recordMoved(state, discardIds)
                 if (immuneIds.length === 0) log(state, `${sourceName}の手札破棄：対象になるカードがなかった。`)
                 return
             }
