@@ -234,6 +234,12 @@ export function isBurstSetImmune(
     if (found.grandwalkers !== undefined && matchingGrandwalkers(board, holderPid, found.grandwalkers).length === 0) return false
     if (found.ownDeckAtLeast !== undefined && deckCountOf(board.players[holderPid]) < found.ownDeckAtLeast) return false
     if (found.auraCondition !== undefined && !checkAuraCondition(board, holderPid, found.auraCondition)) return false
+    if (
+        found.ownSpiritNameIncludes !== undefined &&
+        !board.players[holderPid].field.spirits.some((s) => found.ownSpiritNameIncludes!.some((sub) => cardNameContains(s, sub)))
+    ) {
+        return false
+    }
     noteCoverage(found, "burstSetImmunity")
     return true
 }

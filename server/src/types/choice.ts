@@ -90,11 +90,13 @@ export type EventBurstCheck = {
     setCardId?: string | null
     // この判定で見るバーストの出所（省略＝セット済みと手札の両方。resolveInOrder の askOrder で
     // 選ばれた側だけを再開するときに付ける。両方をもう一度集め直さないための印）
-    source?: "set" | "hand" | "tegamotoFaceDown"
+    source?: "set" | "hand" | "tegamotoFaceDown" | "trash"
     // 手札のバースト（Uハンド）の候補を絞った残り（確認で断られた分を除く）。省略時は手札全体から集め直す
     handCardIds?: string[]
     // 裏向き手元のバースト（BS49-023）の候補を絞った残り（確認で断られた分を除く）。省略時は裏向き手元全体から集め直す
     tegamotoFaceDownCardIds?: string[]
+    // トラッシュのバースト（CB10-029）の候補を絞った残り（確認で断られた分を除く）。省略時はトラッシュ全体から集め直す
+    trashCardIds?: string[]
 }
 
 // バーストのカードの出どころ。thenPay・発動コストの「手札にあるカード」のコスト増減（BS18-060）は
@@ -116,6 +118,7 @@ export type DeclaredBurst = {
     origin: "set" | "uHand" | "hand" | "trash" | "tegamotoFaceDown" // uHand＝【Uハンド】で手札から、hand＝条件無視の遅延発動で手札から（BS38-X06）、trash＝破棄されたセット中のバースト（BS28・BS34-054-3）、tegamotoFaceDown＝裏向き手元から（BS49-023）。いずれも適用・後始末はスロットを見ない
     ignoreCondition?: true // 条件無視で宣言したバースト（BS38-X06。適用時に出来事の情報を読まない）
     cardOwnerPid?: PlayerId // 発動者（pid）とカードの持ち主が異なる場合の持ち主（BS34-054-3）。省略時は pid
+    ownTrashActivation?: true // トラッシュにあるカード自身の効果（burst.allowFromTrash）で宣言した。origin:"trash" は別のカードの効果での発動とも共用なので分ける
     stayInTrash?: true // 発動したカードをトラッシュから移動させない（自己移動・thenPay・手札戻しを抑止。Q5714・Q5716・Q5717）
     targetInstanceId?: string
     destroyedCardId?: string // destroyedAsTarget：破壊されたスピリットの cardId（トラッシュには cardId でしか残らない）
@@ -135,8 +138,9 @@ export type DeclaredBurst = {
     alsoOnSource?: {
         addedEvent: "ownLifeDamaged" | "ownSpiritDestroyedOrVanishByOpponent" | "opponentAttacked"
         recheckOnApply?: true
+        selfSetImmune?: true
         lifeAs?: { name: string; life: number }
-    } // ownSetBurstAlsoOn で追加された条件により宣言したときの情報（解決直前の生存再検証・lifeAs に使用。BS38-CP06）
+    } // ownSetBurstAlsoOn や burst.alsoOnWhileSetImmune で追加された条件により宣言したときの情報（解決直前の生存再検証・lifeAs に使用。BS38-CP06・CB10-030）
 }
 
 // 効果コストの支払い待ちを断ったとき（#1118：払う欄の「やめる」＝発動しない）の後始末。

@@ -152,6 +152,7 @@ export function validateTrashSummon(state: GameState, pid: PlayerId, trashIndex:
         return "このカードはトラッシュから召喚できません"
     }
     const isFree = permit.kind === "flashSummonFromHand" && permit.effect.payment === "free"
+    const isNormalPay = permit.kind === "flashSummonFromHand" && permit.effect.payment === "normal"
     const reserveOnly = permit.kind === "flashSummonFromTrash" && permit.effect.payRequirement === "reserveOnly"
     if (reserveOnly && (opts.paySources ?? []).length > 0) return "このカードの召喚コストと上に置くコアは、リザーブからだけ使用できます"
     const discardCost = permit.kind === "flashSummonFromHand" && permit.effect.payment === "free" ? (permit.effect.discardHandCost ?? 0) : 0
@@ -170,7 +171,7 @@ export function validateTrashSummon(state: GameState, pid: PlayerId, trashIndex:
     const excludePlan = summonExtraExcludePlan(state, pid, card, opts.extraExcludeTrashIndices, [trashIndex, ...(opts.exReductionTrashIndices ?? [])])
     if ("error" in excludePlan) return excludePlan.error
     const cost = isFree ? 0 : trashSummonCost(state, pid, card, exSymbols)
-    if (!isFree && !reserveOnly) {
+    if (!isFree && !reserveOnly && !isNormalPay) {
         const soulError = soulCorePaymentError({ cost, paySoulCoreFromReserve: opts.paySoulCoreFromReserve, paySources: opts.paySources, soulCore: player.soulCore})
         if (soulError) return soulError
     }
@@ -218,6 +219,36 @@ export function validateTrashSummon(state: GameState, pid: PlayerId, trashIndex:
     return null
 }
 
+// 通常コスト支払い（[ソウルコア]必須なし・フィールドとリザーブから支払える）の候補を組み立てる。
+// F1012-28（flashSummonFromHand payment:"normal"）と F1012-20（flashSummonFromTrash payRequirement:"normal"）で共用する
+function normalTrashSummonPayment(
+    state: GameState,
+    pid: PlayerId,
+    trashIndex: number,
+    card: CardData,
+    maintain: number,
+    level?: number,
+): TrashSummonOptions | null {
+    const cost = trashSummonCost(state, pid, card, [])
+    const need = cost + maintain
+    const tries: TrashSummonOptions[] = [{ level }]
+    const plan = autoPayPlan(state, pid, need, false, "lv1", undefined, false)
+    if (plan) {
+        tries.push({
+            level,
+            ...(plan.paySources.length > 0 ? { paySources: plan.paySources } : {}),
+            ...(plan.soulFromReserve ? { paySoulCoreFromReserve: true } : {}),
+        })
+    }
+    if (soulCoreInReserve(state.players[pid])) {
+        tries.push({ level, paySoulCoreFromReserve: true })
+    }
+    for (const opts of tries) {
+        if (validateTrashSummon(state, pid, trashIndex, opts) === null) return opts
+    }
+    return null
+}
+
 // 支払い指定の候補を組み立て、validateTrashSummon を通る最初のものを返す（無ければ null）。
 // 一覧（trashSummonableIndices）と AI の合法手が共用する。自動支払いでは必須を満たせないため、
 // [ソウルコア]を含む指定を明示して組み立てる
@@ -240,6 +271,9 @@ export function trashSummonPayment(state: GameState, pid: PlayerId, trashIndex: 
             if (validateTrashSummon(state, pid, trashIndex, opts) === null) return opts
         }
         return null
+    }
+    if (permit.kind === "flashSummonFromHand" && permit.effect.payment === "normal") {
+        return normalTrashSummonPayment(state, pid, trashIndex, card, maintain, level)
     }
     if (permit.kind === "flashSummonFromTrash" && permit.effect.payRequirement === "reserveOnly") {
         // [ソウルコア]は、使わないと足りないときだけ使う
