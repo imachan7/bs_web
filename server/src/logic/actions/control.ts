@@ -89,6 +89,7 @@ const chooseActionModeHandler: ActionHandler<"chooseActionMode"> = (ctx, action)
         const eligible = action.modes.filter(
             (m) =>
                 (m.cond === undefined || ifCondMet(ctx, m.cond)) &&
+                (m.oncePerTurnInstance === undefined || self?.usedOncePerTurnModes?.[m.oncePerTurnInstance] !== state.turn) &&
                 (m.oncePerGameInstance === undefined || !self?.usedOncePerGameModes?.includes(m.oncePerGameInstance)),
         )
         if (eligible.length === 0) {
@@ -102,6 +103,10 @@ const chooseActionModeHandler: ActionHandler<"chooseActionMode"> = (ctx, action)
         const runMode = (index: number): void => {
             const mode = action.modes[index]
             if (!mode) return
+            if (mode.oncePerTurnInstance !== undefined && self) {
+                if (!self.usedOncePerTurnModes) self.usedOncePerTurnModes = {}
+                self.usedOncePerTurnModes[mode.oncePerTurnInstance] = state.turn
+            }
             if (mode.oncePerGameInstance !== undefined && self) {
                 if (!self.usedOncePerGameModes) self.usedOncePerGameModes = []
                 if (!self.usedOncePerGameModes.includes(mode.oncePerGameInstance)) {
@@ -109,18 +114,19 @@ const chooseActionModeHandler: ActionHandler<"chooseActionMode"> = (ctx, action)
                 }
             }
             log(state, `${sourceName}：「${mode.label}」を選んだ。`)
+            const modeColors = mode.colorless === true ? [] : srcColors
             // 選択待ちに入ったら**残りを再開スタックへ積む**（resolveInOrder が面倒を見る）。
             // 積まずに break していたため、モードの後半が永久に失われていた
             // （ヴィクトリーファイアで「スピリット1体とネクサス1つ」を選ぶと、
             // スピリットの対象選択で中断してネクサスが壊れなかった。2026-08-17）
             resolveInOrder(state, mode.actions, {
-                resolve: (a) => ctx.resolve(a),
+                resolve: (a) => ctx.resolve(a, mode.colorless === true ? { sourceColors: [] } : undefined),
                 frame: (a) => ({
                     kind: "action" as const,
                     selfInstanceId: self ? self.instanceId : null,
                     action: a,
                     actorPid: owner,
-                    ...(srcColors !== undefined ? { sourceColors: srcColors } : {}),
+                    ...(modeColors !== undefined ? { sourceColors: modeColors } : {}),
                     ...(srcType !== undefined ? { sourceType: srcType } : {}),
                     ...(ctx.sourceCardId !== undefined ? { sourceCardId: ctx.sourceCardId } : {}),
                 }),

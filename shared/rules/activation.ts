@@ -1,5 +1,5 @@
 // 覚醒・起動能力・指定アタック・維持コア・フラッシュのロック・代替召喚（shared/rules.ts から分割。判定の規約は shared/rules.ts 冒頭）
-import { grandwalkerAbilities, grandwalkerSkillCost, grandwalkerSkillPayableCores, nexusInstances, nexusKindRules, printedSkillCount, printedSkillDiscount } from "./grandwalker"
+import { grandwalkerAbilities, grandwalkerSkillCost, grandwalkerSkillPayableCores, grandwalkerTakeableCores, matchingGrandwalkers, nexusInstances, nexusKindRules, printedSkillCount, printedSkillDiscount } from "./grandwalker"
 import { handIgnoresBan } from "./handImmunity"
 import { isWaiting } from "./waiting"
 import { battlers } from "./level"
@@ -20,6 +20,7 @@ import type {
     CardType,
     Color,
     FamilyFilter,
+    IfCond,
     LevelDef,
     PlayerId,
     ResolvedTargetFilter,
@@ -792,6 +793,10 @@ function activatableAbilitiesOf(
         if (e.oncePerGameByName === true && board.players[pid].usedOncePerGameNames?.includes(card(source.cardId).name)) {
             continue
         }
+        // chooseActionMode に選べる枝が無い場合は起動できない（回数制限・枝の cond を共通判定）
+        if (e.action.type === "chooseActionMode" && !hasSelectableActionMode(board, pid, host, e.action)) {
+            continue
+        }
         // コスト省略時は追加コストなし（BS08帝竜騎サイクル）
         if (e.cost === undefined) {
             out.push({ effectId: e.id, costLabel: "効果を発動" })
@@ -1093,6 +1098,34 @@ export function altSummonFromHandCheck(
         count,
         candidateNexusIds: candidates.map((n) => n.instanceId),
     }
+}
+
+// chooseActionMode の枝の条件のうち、shared（Board）側で判定できるもの。
+// 判定できない形は true を返し、解決時の ifCondMet に任せる
+function actionModeCondMetShared(board: Board, pid: PlayerId, host: CardInstance, cond: IfCond): boolean {
+    if ("count" in cond && typeof cond.count === "object" && "grandwalkerCores" in cond.count) {
+        const total = matchingGrandwalkers(board, pid, cond.count.grandwalkerCores, host).reduce(
+            (sum, m) => sum + grandwalkerTakeableCores(board, m.pid, m.inst, "self", pid),
+            0,
+        )
+        return (cond.atLeast === undefined || total >= cond.atLeast) && (cond.atMost === undefined || total <= cond.atMost)
+    }
+    return true
+}
+
+// chooseActionMode に選べる枝が1つ以上あるか（UI の起動ボタンとサーバー検証の共通判定）
+export function hasSelectableActionMode(
+    board: Board,
+    pid: PlayerId,
+    host: CardInstance,
+    action: Extract<EffectAction, { type: "chooseActionMode" }>,
+): boolean {
+    return action.modes.some(
+        (m) =>
+            (m.oncePerTurnInstance === undefined || host.usedOncePerTurnModes?.[m.oncePerTurnInstance] !== board.turn) &&
+            (m.oncePerGameInstance === undefined || !host.usedOncePerGameModes?.includes(m.oncePerGameInstance)) &&
+            (m.cond === undefined || actionModeCondMetShared(board, pid, host, m.cond)),
+    )
 }
 
 // UI向け：手札の handIndex 枚目がいま代替召喚できるなら候補ネクサスを返す（できなければ ok:false）

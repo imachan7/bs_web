@@ -232,7 +232,7 @@ export function payActionSupportedForShared(action: EffectAction, hasCounted = f
             return true
         case "chooseActionMode":
             // 払う前に「どれかを発揮できるか」を見られるのは、発揮できるものだけを選ばせる形だけ
-            return action.viableOnly === true && action.modes.every((m) => m.cond === undefined && m.oncePerGameInstance === undefined && m.actions.every((a) => payActionSupportedForShared(a, hasCounted)))
+            return action.viableOnly === true && action.modes.every((m) => m.cond === undefined && m.oncePerTurnInstance === undefined && m.oncePerGameInstance === undefined && m.actions.every((a) => payActionSupportedForShared(a, hasCounted)))
         case "chooseOneCost":
             return action.options.length > 0 && action.options.every((o) => payActionSupportedForShared(o.cost, hasCounted))
         case "draw":
@@ -1078,6 +1078,7 @@ export function canPayResolveShared(
                     ? [
                           ...(kinds.includes("spirit") ? p.field.spirits : []),
                           ...(kinds.includes("ultimate") ? p.field.ultimates : []),
+                          ...(kinds.includes("grandwalker") ? p.field.grandwalkers : []),
                       ]
                     : battlers(p)
                 return hosts.some((sp) =>
