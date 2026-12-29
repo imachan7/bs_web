@@ -499,7 +499,7 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
                 ? {
                       lifeReduced: 2,
                       ...(entry["byOpponentEffectOnly"] === true
-                          ? { lifeLossCause: { pid: "p2" as PlayerId, kind: "effect" as const } }
+                          ? { lifeLossCause: { pid: "p2" as PlayerId, kind: "effect" as const, sourceType: undefined, sourceInst: null } }
                           : entry["byAttackOnly"] === true
                             ? { lifeLossCause: { pid: "p1" as PlayerId, kind: "attack" as const, sourceType: "spirit" as const } }
                             : {}),

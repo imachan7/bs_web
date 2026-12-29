@@ -96,5 +96,5 @@ function placeAndRemain(state: GameState, ownerPid: PlayerId, inst: CardInstance
     log(state, `${player.name}は${getCard(inst.cardId).name}に${life ? "ライフ" : "リザーブ"}のコア${taken}個を置き、回復状態でフィールドに残った。`)
     if (!life) return
     recordLifeLoss(state, ownerPid, taken, inst, "cost")
-    if (settleLifeZero(state, ownerPid) !== "lost") fireLifeLostTriggers(state, ownerPid, { lifeReduced: taken, lifeLossCause: { pid: ownerPid, kind: "cost" } }, "ownFirst")
+    if (settleLifeZero(state, ownerPid) !== "lost") fireLifeLostTriggers(state, ownerPid, { lifeReduced: taken, lifeLossCause: { pid: ownerPid, kind: "cost", sourceInst: inst } }, "ownFirst")
 }

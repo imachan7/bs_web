@@ -148,7 +148,7 @@ function fireKourinLifeLost(state: GameState, pid: PlayerId): void {
     if (state.winner) return
     fireLifeLostTriggers(state, pid, {
         lifeReduced: 1,
-        lifeLossCause: { pid, kind: "cost" },
+        lifeLossCause: { pid, kind: "cost", sourceInst: null },
     }, "ownFirst")
 }
 

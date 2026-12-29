@@ -828,7 +828,7 @@ export function placeCoresOnSpirit(
                     state,
                     `${getCard(inst.cardId).name}の効果で、ライフからコア${taken}個が追加された。`,
                 )
-                finishReplacedLifeLoss(state, ownerPid, taken)
+                finishReplacedLifeLoss(state, ownerPid, taken, inst, getCard(inst.cardId).type)
             }
         } else {
             inst.cores += bonus

@@ -33,7 +33,7 @@ export function payLifeTolls(state: GameState, pid: PlayerId, reqs: readonly Lif
         pid,
         {
             lifeReduced: taken,
-            lifeLossCause: { pid, kind: "cost" },
+            lifeLossCause: { pid, kind: "cost", sourceInst: null },
             ...(allNoBurst ? { lifeLossByNoOwnBurst: true as const } : {}),
         },
         "ownFirst",

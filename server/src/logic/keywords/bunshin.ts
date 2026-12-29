@@ -135,7 +135,7 @@ const bunshinHandler: ActionHandler<"bunshin"> = (ctx, action) => {
     }
     announce()
     if (placed > 0) log(state, `${sourceName}：${player.name}は【分身】で山札の上から${placed}枚を分身スピリットにした。`)
-    if (lifeTaken > 0) finishReplacedLifeLoss(state, owner, lifeTaken)
+    if (lifeTaken > 0) finishReplacedLifeLoss(state, owner, lifeTaken, self, ctx.srcType)
 }
 
 // BS25-023 ナイトアイビス：分身スピリットの上に分身スピリットを重ねる（Q4771〜Q4777）。

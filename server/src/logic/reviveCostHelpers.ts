@@ -80,7 +80,7 @@ export function payOpponentLifeOneToVoid(state: GameState, ownerPid: PlayerId, i
     recordLifeLoss(state, oppPid, taken, inst, "cost")
     log(state, `${oppPlayer.name}はライフのコア${taken}個をボイドに置いた。（残りライフ${oppPlayer.life}）`)
     if (settleLifeZero(state, oppPid) !== "lost") {
-        fireLifeLostTriggers(state, oppPid, { lifeReduced: taken, lifeLossCause: { pid: ownerPid, kind: "effect", sourceType: getCard(inst.cardId).type } }, "ownFirst")
+        fireLifeLostTriggers(state, oppPid, { lifeReduced: taken, lifeLossCause: { pid: ownerPid, kind: "effect", sourceType: getCard(inst.cardId).type, sourceInst: inst } }, "ownFirst")
     }
     return true
 }
@@ -111,7 +111,7 @@ export function payVoidOneToSelf(state: GameState, ownerPid: PlayerId, inst: Car
         if (taken < 1) return false
         inst.cores += 1
         log(state, `${getCard(inst.cardId).name}：ライフからコア1個を置いた。`)
-        finishReplacedLifeLoss(state, ownerPid, 1)
+        finishReplacedLifeLoss(state, ownerPid, 1, src, srcType)
         return true
     }
     if (coreGainBlocked(state, "void", "field", instColors(src), ownerPid)) return false
@@ -373,7 +373,7 @@ export function payOwnLifeOneToSelf(state: GameState, ownerPid: PlayerId, inst: 
     if (settleLifeZero(state, ownerPid) !== "lost") {
         fireLifeLostTriggers(state, ownerPid, {
             lifeReduced: taken,
-            lifeLossCause: { pid: ownerPid, kind: "cost" },
+            lifeLossCause: { pid: ownerPid, kind: "cost", sourceInst: inst },
             ...(effect.cost?.noOwnBurst === true ? { lifeLossByNoOwnBurst: true as const } : {}),
         }, "ownFirst")
     }
