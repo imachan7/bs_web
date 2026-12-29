@@ -237,13 +237,14 @@ function takeFromSource(
     }
 }
 
-function finishPlaceCoresLifeLoss(state: GameState, owner: PlayerId, action: PlaceCoresAction, lifeTaken: number): void {
+function finishPlaceCoresLifeLoss(ctx: ActionCtx, action: PlaceCoresAction, lifeTaken: number): void {
+    const { state, owner } = ctx
     if (action.replacedFromVoid === true) {
-        finishReplacedLifeLoss(state, owner, lifeTaken)
+        finishReplacedLifeLoss(state, owner, lifeTaken, ctx.self, ctx.srcType)
     } else if (!state.winner) {
         fireLifeLostTriggers(state, owner, {
             lifeReduced: lifeTaken,
-            lifeLossCause: { pid: owner, kind: "cost" },
+            lifeLossCause: { pid: owner, kind: "cost", sourceInst: ctx.self },
             ...(action.noOwnBurst === true ? { lifeLossByNoOwnBurst: true as const } : {}),
         }, "ownFirst")
     }
@@ -413,7 +414,7 @@ function placeCoresSpread(ctx: ActionCtx, action: PlaceCoresAction): void {
         log(state, `${sourceName}：${action.from === "life" ? "ライフから" : action.from === "trash" ? "トラッシュから" : ""}コア${taken}個を${getCard(t.cardId).name}に置いた。`)
         left--
     }
-    if (action.from === "life" && lifeTaken > 0) finishPlaceCoresLifeLoss(state, owner, action, lifeTaken)
+    if (action.from === "life" && lifeTaken > 0) finishPlaceCoresLifeLoss(ctx, action, lifeTaken)
 }
 
 // BS24-013（kind:"voidCoreRedirect"）：コアを置く側から見た相手が、効果でボイドからコアを置くとき、
@@ -541,7 +542,7 @@ function placeCoresLegacy(ctx: ActionCtx, inAction: PlaceCoresAction): void {
         availableFromSource(state, owner, action.from, self, srcType, undefined, canMoveSoulFromZone(action), action.replacedFromVoid === true) <= 0
     ) {
         log(state, `${sourceName}：コアが無かった。`)
-        if (action.from === "life" && (action.lifeTakenCount ?? 0) > 0) finishPlaceCoresLifeLoss(state, owner, action, action.lifeTakenCount!)
+        if (action.from === "life" && (action.lifeTakenCount ?? 0) > 0) finishPlaceCoresLifeLoss(ctx, action, action.lifeTakenCount!)
         return
     }
 
@@ -740,7 +741,7 @@ function placeCoresLegacy(ctx: ActionCtx, inAction: PlaceCoresAction): void {
             const taken = takeCapped(ctx, action, "reserve", perTarget, undefined, { dest: "reserve" })
             player.reserve += taken
             log(state, `${player.name}は${sourceName}のコア${taken}個をリザーブに置いた。（リザーブ${player.reserve}）`)
-            if (action.from === "life" && taken > 0) finishPlaceCoresLifeLoss(state, owner, action, taken)
+            if (action.from === "life" && taken > 0) finishPlaceCoresLifeLoss(ctx, action, taken)
             return
         }
         if (chosenOption !== destLabel) {
@@ -762,7 +763,7 @@ function placeCoresLegacy(ctx: ActionCtx, inAction: PlaceCoresAction): void {
                 const taken = takeCapped(ctx, action, "reserve", perTarget, undefined, { dest: "reserve" })
                 player.reserve += taken
                 log(state, `${player.name}は${sourceName}のコア${taken}個をリザーブに置いた。（リザーブ${player.reserve}）`)
-                if (action.from === "life" && taken > 0) finishPlaceCoresLifeLoss(state, owner, action, taken)
+                if (action.from === "life" && taken > 0) finishPlaceCoresLifeLoss(ctx, action, taken)
                 return
             }
             // 非対話 + to==="life" はここを素通りして下の通常配置（ライフ）へ進む
@@ -906,7 +907,7 @@ function placeCoresLegacy(ctx: ActionCtx, inAction: PlaceCoresAction): void {
     recordPlacedCores(state, totalMoved)
     if (totalMoved <= 0) {
         log(state, `${sourceName}：置けるコアがなかった。`)
-        if (action.from === "life" && (action.lifeTakenCount ?? 0) > 0) finishPlaceCoresLifeLoss(state, owner, action, action.lifeTakenCount!)
+        if (action.from === "life" && (action.lifeTakenCount ?? 0) > 0) finishPlaceCoresLifeLoss(ctx, action, action.lifeTakenCount!)
         return
     }
 
@@ -959,7 +960,7 @@ function placeCoresLegacy(ctx: ActionCtx, inAction: PlaceCoresAction): void {
         placeCoresLegacy({ ...ctx, targetInstanceId: undefined }, { ...nextPick, ...(lifeTaken > 0 ? { lifeTakenCount: lifeTaken } : {}) })
         return
     }
-    if (action.from === "life" && lifeTaken > 0) finishPlaceCoresLifeLoss(state, owner, action, lifeTaken)
+    if (action.from === "life" && lifeTaken > 0) finishPlaceCoresLifeLoss(ctx, action, lifeTaken)
 }
 
 const handlers = { placeCores: placeCoresHandler } satisfies Partial<ActionRegistry>

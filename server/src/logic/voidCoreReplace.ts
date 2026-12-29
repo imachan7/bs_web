@@ -74,13 +74,13 @@ export function takeReplacedVoidCores(
 }
 
 // コアを置き終えた後の事後処理：ライフ0の勝敗確定と、バースト抑止つき ownLifeLost の発火
-export function finishReplacedLifeLoss(state: GameState, actorPid: PlayerId, taken: number): void {
+export function finishReplacedLifeLoss(state: GameState, actorPid: PlayerId, taken: number, self: CardInstance | null, srcType: CardType | undefined): void {
     if (taken <= 0) return
     if (settleLifeZero(state, actorPid) === "lost") return
     fireLifeLostTriggers(state, actorPid, {
         lifeReduced: taken,
         lifeLossByNoOwnBurst: true,
-        lifeLossCause: { pid: actorPid, kind: "effect", sourceType: undefined },
+        lifeLossCause: { pid: actorPid, kind: "effect", sourceType: srcType, sourceInst: self },
     }, "ownFirst")
 }
 

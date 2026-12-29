@@ -1713,7 +1713,7 @@ function resolveLife(ctx: ActionCtx, action: RemoveCoresAction): void {
             depositTo(state, owner, dest, taken, "ライフ")
         }
         if (settleLifeZero(state, owner) !== "lost" && taken > 0) {
-            fireLifeLostTriggers(state, owner, { lifeReduced: taken, lifeLossCause: { pid: owner, kind: "effect", sourceType: ctx.srcType, ...(self !== null ? { sourceInst: self } : {}) } }, "ownFirst")
+            fireLifeLostTriggers(state, owner, { lifeReduced: taken, lifeLossCause: { pid: owner, kind: "effect", sourceType: ctx.srcType, sourceInst: self } }, "ownFirst")
         }
         return
     }
@@ -1738,7 +1738,7 @@ function resolveLife(ctx: ActionCtx, action: RemoveCoresAction): void {
     }
     recordLifeLoss(state, owner, taken, self, "cost")
     depositTo(state, owner, dest, taken, "ライフ")
-    if (settleLifeZero(state, owner) !== "lost" && taken > 0) fireLifeLostTriggers(state, owner, { lifeReduced: taken, lifeLossCause: { pid: owner, kind: "cost" } }, "ownFirst")
+    if (settleLifeZero(state, owner) !== "lost" && taken > 0) fireLifeLostTriggers(state, owner, { lifeReduced: taken, lifeLossCause: { pid: owner, kind: "cost", sourceInst: self } }, "ownFirst")
 }
 
 // 相手のライフを downTo 個になるまで置く。直接の形（BS30-X04等）はここでライフ減少の誘発を発火する（#1886）。

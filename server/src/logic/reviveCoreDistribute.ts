@@ -124,7 +124,7 @@ function finishCoreDistribute(
         if (spec.from === "ownLife" && settleLifeZero(state, pid) !== "lost") {
             fireLifeLostTriggers(state, pid, {
                 lifeReduced: placedTotal,
-                lifeLossCause: { pid, kind: "cost" },
+                lifeLossCause: { pid, kind: "cost", sourceInst: null },
                 ...(effect.cost?.noOwnBurst === true ? { lifeLossByNoOwnBurst: true as const } : {}),
             }, "ownFirst")
         }

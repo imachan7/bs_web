@@ -1007,7 +1007,7 @@ function tryReviveOnDestroy(
             const { taken } = takeLifeCores(state, ownerPid, 1, "void")
             recordLifeLoss(state, ownerPid, taken, inst, "cost")
             log(state, `${player.name}はライフのコア${taken}個をボイドに置いた。（残りライフ${player.life}）`)
-            if (settleLifeZero(state, ownerPid) !== "lost") fireLifeLostTriggers(state, ownerPid, { lifeReduced: taken, lifeLossCause: { pid: ownerPid, kind: "cost" } }, "ownFirst")
+            if (settleLifeZero(state, ownerPid) !== "lost") fireLifeLostTriggers(state, ownerPid, { lifeReduced: taken, lifeLossCause: { pid: ownerPid, kind: "cost", sourceInst: inst } }, "ownFirst")
             return true
         }
         // 器AR：BS13-036星鳥クージャ「自分のライフのコア1個を自分のリザーブに置くことで」
@@ -1021,7 +1021,7 @@ function tryReviveOnDestroy(
             recordLifeLoss(state, ownerPid, taken, inst, "cost")
             player.reserve += taken
             log(state, `${player.name}はライフのコア${taken}個を自分のリザーブに置いた。（残りライフ${player.life}）`)
-            if (settleLifeZero(state, ownerPid) !== "lost") fireLifeLostTriggers(state, ownerPid, { lifeReduced: taken, lifeLossCause: { pid: ownerPid, kind: "cost" } }, "ownFirst")
+            if (settleLifeZero(state, ownerPid) !== "lost") fireLifeLostTriggers(state, ownerPid, { lifeReduced: taken, lifeLossCause: { pid: ownerPid, kind: "cost", sourceInst: inst } }, "ownFirst")
             return true
         }
         // F29（BS33-046-1）：自分のライフのコア1個をこのスピリット自身に置く。判定・支払いは戻し経路と共用
@@ -1103,7 +1103,7 @@ function tryReviveOnDestroy(
                 log(state, `${oppPlayer.name}はライフのコア${taken}個をトラッシュに置いた。（残りライフ${oppPlayer.life}）`)
             }
             // 王都は相手の効果で0になる瞬間も守る（コスト自体は支払われたうえで0を回避する）
-            if (settleLifeZero(state, oppPid) !== "lost") fireLifeLostTriggers(state, oppPid, { lifeReduced: taken, lifeLossCause: { pid: ownerPid, kind: "effect", sourceType: getCard(inst.cardId).type } }, "ownFirst")
+            if (settleLifeZero(state, oppPid) !== "lost") fireLifeLostTriggers(state, oppPid, { lifeReduced: taken, lifeLossCause: { pid: ownerPid, kind: "effect", sourceType: getCard(inst.cardId).type, sourceInst: inst } }, "ownFirst")
             return true
         }
         // BS14-X05神獣鳥アン・ズール：「自分のバースト1つを破棄することで」。
@@ -1739,7 +1739,7 @@ function tryReviveOnDestroy(
                 if (placed > 0) {
                     player.reserve += placed
                     log(state, `${sourceName}：ライフからコア${placed}個を${player.name}のリザーブに置いた。`)
-                    finishReplacedLifeLoss(state, ownerPid, placed)
+                    finishReplacedLifeLoss(state, ownerPid, placed, source, getCard(source.cardId).type)
                 }
             } else {
                 const placed = coreGainBlocked(state, "void", "reserve", instColors(inst), ownerPid) ? 0 : takeCoreGainAllowance(state, ownerPid, getCard(inst.cardId).type, "void", "reserve", effect.alsoVoidCoreToReserve)
@@ -1898,7 +1898,7 @@ function tryReviveOnDestroy(
                     if (placed > 0) {
                         player.reserve += placed
                         log(state, `${getCard(source.cardId).name}：ライフからコア${placed}個を${player.name}のリザーブに置いた。`)
-                        finishReplacedLifeLoss(state, ownerPid, placed)
+                        finishReplacedLifeLoss(state, ownerPid, placed, source, getCard(source.cardId).type)
                     }
                 } else {
                     const placed = coreGainBlocked(state, "void", "reserve", instColors(source), ownerPid) ? 0 : takeCoreGainAllowance(state, ownerPid, getCard(source.cardId).type, "void", "reserve", effect.alsoVoidCoreToReserve)
