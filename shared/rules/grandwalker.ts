@@ -1,11 +1,11 @@
 // ネクサスの種類（普通・創界神）が共通して持つ決まり。カードの効果ではなくルールなので、効果を無効にされても変わらない（Q632）。
 // 種類を足すときはここに1行足す。カードの effects や個別の処理には書かない
 import type { CardInstance, EffectAction, EffectDef, GrandwalkerCoreTo, GrandwalkerEffectDef, GrandwalkerPick, GrandwalkerSkillDiscount, NexusKind, PlayerId } from "../../server/src/type"
-import type { Board, BoardPlayer } from "../board"
+import type { Board, BoardPlayer, EffectSourceContext } from "../board"
 import { card } from "../cardDb"
 import { noteCoverage } from "../coverage"
 import { matchesPick } from "./cardPick"
-import { normalCoresOn } from "./coreGate"
+import { grandwalkerCoresProtected, normalCoresOn } from "./coreGate"
 import { globalConstraintWindowOpen, soulCoreToTrashBlocked } from "./constraints"
 import { entryActive } from "./effectStop"
 import { matchesFamilyFilter } from "./keywordState"
@@ -210,6 +210,7 @@ export function activeGrandwalkerSkillCoreRedirects(
 // 【神技】/【転神】の支払いに使えるコア数。通常は[ソウルコア]を除く通常コアのみ（Q22727）だが、
 // 自分のトラッシュへ振り替える効果（grandwalkerSkillCoreRedirect）が有効かつトラッシュ置きが禁止されていなければ[ソウルコア]も数える
 export function grandwalkerSkillPayableCores(board: Board, pid: PlayerId, self: CardInstance): number {
+    if (grandwalkerCoresProtected(board, pid, self, pid, "cost")) return 0
     const player = board.players[pid]
     const normals = normalCoresOn(player, self)
     const redirectMax = activeGrandwalkerSkillCoreRedirects(board, pid, self).reduce((sum, r) => sum + r.effect.maxCores, 0)
@@ -286,7 +287,8 @@ function grandwalkerCoreFloorByOpponent(board: Board, gwOwner: PlayerId, gw: Car
 
 // この創界神ネクサスから to へ動かせるコア数。[ソウルコア]はボイドに置けないので数えない（Q22727）。
 // 相手の効果による除去では grandwalkerCoreFloorByOpponent の下限を下回る分は取れない（G47-3）
-export function grandwalkerTakeableCores(board: Board, gwOwner: PlayerId, gw: CardInstance, to: GrandwalkerCoreTo, actorPid: PlayerId): number {
+export function grandwalkerTakeableCores(board: Board, gwOwner: PlayerId, gw: CardInstance, to: GrandwalkerCoreTo, actorPid: PlayerId, effectSource?: EffectSourceContext): number {
+    if (grandwalkerCoresProtected(board, gwOwner, gw, actorPid, "effect", effectSource)) return 0
     const player = board.players[gwOwner]
     const base = to === "void" || (to === "ownTrash" && soulCoreToTrashBlocked(board, gwOwner)) ? normalCoresOn(player, gw) : gw.cores
     const floor = grandwalkerCoreFloorByOpponent(board, gwOwner, gw, actorPid)

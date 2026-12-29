@@ -18,7 +18,7 @@ import { boardResistanceAgainst, bravesOf, burstZoneChoiceId, countNexusesWeight
 import { markNexusBounce } from "../returnMoveOrder"
 import { burstCardIgnoresEffects } from "../keywords/burst"
 import { instBaseCost, instCostWithoutBraves } from "../../../../shared/rules/level"
-import { attemptOf, normalizeFilter, SELF_REQUIRED } from "./filter"
+import { attemptOf, effectivePierceFor, normalizeFilter, SELF_REQUIRED } from "./filter"
 import { lastMovedOf, recordMoved } from "../record"
 import { detachBraveByEffect, returnCombinedBraveToDeckBottom, returnCombinedBraveToHand, returnCombinedBraveToDeckTop } from "../brave"
 import { affectableBraves, gateBraveTargets } from "../braveTargetGate"
@@ -1900,7 +1900,10 @@ const handlers = {
     return: (ctx, action) =>
         withBounceSuppressLeaveEffects("suppressLeaveEffects" in action && action.suppressLeaveEffects === true, () =>
             action.to === "hand"
-                ? withBounceBraveCantRemain(action.braveCantRemain === true, () => returnToHandHandler(ctx, action))
+                ? withBounceBraveCantRemain(action.braveCantRemain === true, () => {
+                      const p = action.side !== "own" && !("braveOnly" in action && action.braveOnly) && !("nexus" in action && action.nexus === "only") ? effectivePierceFor(ctx, "bounceToHand", action.pierce) : undefined
+                      returnToHandHandler(ctx, p !== undefined ? { ...action, pierce: p } : action)
+                  })
                 : action.to === "deckTop"
                   ? withBounceBraveCantRemain(action.braveCantRemain === true, () => returnToDeckTopHandler(ctx, action))
                   : action.to === "deckTopOrBottom"

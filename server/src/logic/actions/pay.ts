@@ -849,7 +849,7 @@ const anyCapacity = (state: GameState, owner: PlayerId, self: CardInstance | nul
     if (cost.type === "takeGrandwalkerCores" && cost.upTo === true) {
         const matches = matchingGrandwalkers(state, owner, cost.pick, self)
         if (matches.length === 0) return 0
-        const takeables = matches.map((m) => grandwalkerTakeableCores(state, m.pid, m.inst, cost.to, owner))
+        const takeables = matches.map((m) => grandwalkerTakeableCores(state, m.pid, m.inst, cost.to, owner, state.currentEffectSource))
         const maxByShare = cost.share === "spread" ? takeables.reduce((a, b) => a + b, 0) : Math.max(...takeables)
         return cost.count === "all" ? maxByShare : Math.min(cost.count, maxByShare)
     }

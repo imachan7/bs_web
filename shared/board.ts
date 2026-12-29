@@ -114,6 +114,7 @@ export interface Board {
 // 起動能力の宣言時点（ボタン表示・validateActivateAbility）では未設定＝undefined で両者が一致する
 export interface EffectSourceContext {
     effectId?: string
+    effectDefId?: string
     pid: PlayerId
     type?: CardType
     extraSourceTypes?: CardType[]
