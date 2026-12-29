@@ -1,0 +1,579 @@
+[
+  {
+    "cardId": "BS48-069",
+    "name": "エジットの天使メジェエル",
+    "type": "ultimate",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "ultimate"
+    ],
+    "family": [
+      "界渡"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 4,
+        "cores": 3,
+        "bp": 8000
+      },
+      {
+        "level": 5,
+        "cores": 6,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "god"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【召喚条件：自分のライフ6以下】\nこのカード/アルティメットは系統：「天霊」/「想獣」/「楽族」/「四道」/「導魔」/「戯狩」/「歌鳥」/「漂精」/「妖戒」を得て、それらの系統を持つ黄のスピリットカード/スピリットとしても《神託》できる。\nLv3･Lv4･Lv5『このアルティメットの召喚時』\n自分のトラッシュの[ソウルコア]以外のコア1個を自分のライフに置ける。\nさらに、同じカード名の相手の創界神ネクサスがそれぞれ1つだけになるように、破壊できる。",
+    "summonConditionText": "自分のライフ6以下",
+    "summonCondition": {
+      "count": "ownLife",
+      "atMost": 6
+    },
+    "effects": [
+      {
+        "id": "BS48-069-e1",
+        "kind": "familyGrant",
+        "levels": null,
+        "target": "self",
+        "alsoOutsideField": true,
+        "oracleAsSpirit": true,
+        "family": "天霊"
+      },
+      {
+        "id": "BS48-069-e2",
+        "kind": "familyGrant",
+        "levels": null,
+        "target": "self",
+        "alsoOutsideField": true,
+        "oracleAsSpirit": true,
+        "family": "想獣"
+      },
+      {
+        "id": "BS48-069-e3",
+        "kind": "familyGrant",
+        "levels": null,
+        "target": "self",
+        "alsoOutsideField": true,
+        "oracleAsSpirit": true,
+        "family": "楽族"
+      },
+      {
+        "id": "BS48-069-e4",
+        "kind": "familyGrant",
+        "levels": null,
+        "target": "self",
+        "alsoOutsideField": true,
+        "oracleAsSpirit": true,
+        "family": "四道"
+      },
+      {
+        "id": "BS48-069-e5",
+        "kind": "familyGrant",
+        "levels": null,
+        "target": "self",
+        "alsoOutsideField": true,
+        "oracleAsSpirit": true,
+        "family": "導魔"
+      },
+      {
+        "id": "BS48-069-e6",
+        "kind": "familyGrant",
+        "levels": null,
+        "target": "self",
+        "alsoOutsideField": true,
+        "oracleAsSpirit": true,
+        "family": "戯狩"
+      },
+      {
+        "id": "BS48-069-e7",
+        "kind": "familyGrant",
+        "levels": null,
+        "target": "self",
+        "alsoOutsideField": true,
+        "oracleAsSpirit": true,
+        "family": "歌鳥"
+      },
+      {
+        "id": "BS48-069-e8",
+        "kind": "familyGrant",
+        "levels": null,
+        "target": "self",
+        "alsoOutsideField": true,
+        "oracleAsSpirit": true,
+        "family": "漂精"
+      },
+      {
+        "id": "BS48-069-e9",
+        "kind": "familyGrant",
+        "levels": null,
+        "target": "self",
+        "alsoOutsideField": true,
+        "oracleAsSpirit": true,
+        "family": "妖戒"
+      },
+      {
+        "id": "BS48-069-e10",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          3,
+          4,
+          5
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "placeCores",
+              "from": "trash",
+              "to": "life",
+              "count": 1,
+              "upTo": true,
+              "excludeSoulCore": true
+            },
+            {
+              "type": "destroyGrandwalker",
+              "side": "opponent",
+              "keepPerName": 1,
+              "optional": true
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS48-071",
+    "name": "砂海賊神官ヒトコブ",
+    "type": "ultimate",
+    "colors": [
+      "blue"
+    ],
+    "cost": 3,
+    "reduction": [
+      "blue"
+    ],
+    "family": [
+      "獣頭"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 4,
+        "cores": 2,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【召喚条件：自分のライフ2以上】\nLv3･Lv4『このアルティメットの召喚時』\nボイドからコア1個をカード名に「砂海」を含む自分のスピリット/アルティメットか、自分のカード名：「創界神セト」に置く。\nLv4『自分のアタックステップ』\n自分のカード名：「砂海嵐神タイフォーム」の効果に書かれた「コスト3/6」を「コスト2/3/6/9」に変更する。",
+    "summonConditionText": "自分のライフ2以上",
+    "effects": [
+      {
+        "id": "BS48-071-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          3,
+          4
+        ],
+        "optional": false,
+        "action": {
+          "type": "chooseActionMode",
+          "viableOnly": true,
+          "modes": [
+            {
+              "label": "カード名に「砂海」を含む自分のスピリット/アルティメットに置く",
+              "actions": [
+                {
+                  "type": "placeCores",
+                  "from": "void",
+                  "to": "spirit",
+                  "count": 1,
+                  "filter": {
+                    "kinds": [
+                      "spirit",
+                      "ultimate"
+                    ],
+                    "nameContains": "砂海"
+                  }
+                }
+              ]
+            },
+            {
+              "label": "自分の「創界神セト」に置く",
+              "actions": [
+                {
+                  "type": "placeGrandwalkerCores",
+                  "pick": {
+                    "side": "own",
+                    "name": "創界神セト"
+                  },
+                  "from": "void",
+                  "count": 1,
+                  "share": "one"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS48-071-e2",
+        "kind": "deckMillBonus",
+        "levels": [
+          4
+        ],
+        "sourceFilter": {
+          "cardName": "砂海嵐神タイフォーム"
+        },
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "costListRewrite": {
+          "from": [
+            3,
+            6
+          ],
+          "to": [
+            2,
+            3,
+            6,
+            9
+          ]
+        }
+      }
+    ],
+    "summonCondition": {
+      "count": "ownLife",
+      "atLeast": 2
+    }
+  },
+  {
+    "cardId": "BS48-072",
+    "name": "砂海剣王ジャスラーン",
+    "type": "ultimate",
+    "colors": [
+      "blue"
+    ],
+    "cost": 6,
+    "reduction": [
+      "blue",
+      "blue",
+      "ultimate",
+      "ultimate"
+    ],
+    "family": [
+      "界渡",
+      "獣頭"
+    ],
+    "levels": [
+      {
+        "level": 3,
+        "cores": 1,
+        "bp": 10000
+      },
+      {
+        "level": 4,
+        "cores": 3,
+        "bp": 15000
+      }
+    ],
+    "symbol": [
+      "ultimate"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "【召喚条件：自分の獣頭スピリット/アルティメット1体以上】\nLv3･Lv4『このアルティメットの召喚時』\nコスト8以下の相手のスピリット1体を破壊する。\nこの効果で破壊したとき、ボイドからコア1個ずつをこのアルティメットと自分の青の創界神ネクサス1つに置く。\n【合体中】Lv4『このアルティメットのアタック時』\n相手の創界神ネクサスの【神技】は発揮できない。\nLv4『このアルティメットのアタック時』\nターンに1回、このアルティメットは回復できる。",
+    "summonConditionText": "自分の獣頭スピリット/アルティメット1体以上",
+    "effects": [
+      {
+        "id": "BS48-072-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          3,
+          4
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit"
+                ],
+                "cost": {
+                  "max": 8
+                }
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastDestroyedCount",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "sequence",
+                "actions": [
+                  {
+                    "type": "placeCores",
+                    "from": "void",
+                    "to": "spirit",
+                    "target": "self",
+                    "count": 1,
+                    "filter": {
+                      "kinds": [
+                        "ultimate"
+                      ]
+                    }
+                  },
+                  {
+                    "type": "placeGrandwalkerCores",
+                    "pick": {
+                      "side": "own",
+                      "color": "blue"
+                    },
+                    "from": "void",
+                    "count": 1,
+                    "share": "one"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS48-072-e2",
+        "kind": "globalConstraint",
+        "levels": [
+          4
+        ],
+        "whileCombined": true,
+        "whileSelfAttacking": true,
+        "constraint": {
+          "type": "opponentGrandwalkerSkillCantActivate"
+        }
+      },
+      {
+        "id": "BS48-072-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          4
+        ],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "oncePerTurn": "BS48-072-e3",
+          "cond": {
+            "selfRested": true
+          },
+          "optional": true,
+          "then": {
+            "type": "refresh",
+            "target": "self"
+          }
+        }
+      }
+    ],
+    "summonCondition": {
+      "count": {
+        "ownSpirits": {
+          "family": "獣頭",
+          "kinds": [
+            "spirit",
+            "ultimate"
+          ]
+        }
+      },
+      "atLeast": 1
+    }
+  },
+  {
+    "cardId": "SD51-X03",
+    "name": "超星使徒スピッツァードラゴン",
+    "type": "spirit",
+    "colors": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "red",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "超星",
+      "星竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "トラッシュにあるこのカードは、手札/デッキに戻らず、入れ替わらない。\n手札にあるこのカードは、相手がバーストの発動を宣言するとき、1コスト支払ってただちに召喚できる。\nそうしたとき、そのバースト1つを破棄し、ボイドからコア2個を好きなように、このスピリットに置くか自分の創界神ネクサスにコア+する。\nLv2･Lv3『このスピリットのアタック/ブロック時』\nBP7000以下の相手のスピリット/アルティメット1体を破壊でき、破壊したとき、このスピリットは回復する。",
+    "effects": [
+      {
+        "id": "SD51-X03-e1",
+        "kind": "selfCantReturnOrSwap",
+        "zones": [
+          "trash"
+        ],
+        "to": [
+          "hand",
+          "deck",
+          "swap"
+        ]
+      },
+      {
+        "id": "SD51-X03-e2",
+        "kind": "burstActivationNegate",
+        "levels": null,
+        "pay": {
+          "fixed": 1
+        },
+        "then": {
+          "type": "placeGrandwalkerCores",
+          "pick": {
+            "side": "own"
+          },
+          "from": "void",
+          "count": 2,
+          "share": "spread",
+          "orSelf": true
+        }
+      },
+      {
+        "id": "SD51-X03-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ],
+                "maxBp": 7000
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastDestroyedCount",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "refresh",
+                "target": "self"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "SD51-X03-e4",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "eventTarget": "ignore",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ],
+                "maxBp": 7000
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastDestroyedCount",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "refresh",
+                "target": "self"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+]

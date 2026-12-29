@@ -7,7 +7,7 @@ import { noteCoverage } from "../coverage"
 import { isSagaBrave } from "./sagaBrave"
 import { matchesPick } from "./cardPick"
 import { normalCoresOn } from "./coreGate"
-import { globalConstraintWindowOpen, soulCoreToTrashBlocked } from "./constraints"
+import { globalConstraintWindowOpen, hasGlobalConstraint, soulCoreToTrashBlocked } from "./constraints"
 import { entryActive } from "./effectStop"
 import { matchesFamilyFilter } from "./keywordState"
 import { bravesOf, currentLevel, effectSources, hasAtLeastColors, instColors, isOnlyColor } from "./level"
@@ -399,4 +399,11 @@ export function isGrandwalkerSkillEffect(
     const c = card(cardId)
     if (c.nexusKind !== "grandwalker" || c.name !== gwName) return false
     return c.effects.some((e) => e.id === effectDefId && e.kind === "activated" && (e as GrandwalkerEffectDef).ability === "skill")
+}
+
+// FW1-9（BS48-072）：pid の創界神ネクサスの【神技】が、相手の globalConstraint
+// "opponentGrandwalkerSkillCantActivate" で発揮できない状態か（【神域】は止めない）。
+// 画面のボタン（activation.ts）とサーバー検証（RuleValidator・useGrandwalkerSkill）が同じ判定を使う
+export function grandwalkerSkillBlockedFor(board: Board, pid: PlayerId): boolean {
+    return hasGlobalConstraint(board, "opponentGrandwalkerSkillCantActivate", (_effect, sourcePid) => sourcePid !== pid)
 }
