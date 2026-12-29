@@ -1,4 +1,4 @@
-// smoke パート2211（#2445：終ノ型 BS35-XX02 の【六天連鎖：シンボル6色】が場の並び順で
+// smoke パート2221（#2445：終ノ型 BS35-XX02 の【六天連鎖：シンボル6色】が場の並び順で
 // 発揮しない。colorAs の付与前に symbolFix の条件判定をしていた順序依存の回帰テスト）
 import {
     act,
@@ -117,7 +117,7 @@ console.log("=== 3. 黄の供給源（伍ノ型）が離れたら固定は残ら
 
 console.log("=== 4. 同型：黄シンボル追加（symbolAddGrant）が後ろにあっても6色固定される ===")
 {
-    const TEST_ADD = "TEST-SYMBOLADD-YELLOW-2211"
+    const TEST_ADD = "TEST-SYMBOLADD-YELLOW-2221"
     CARD_DB.set(TEST_ADD, {
         ...getCard(VANILLA),
         cardId: TEST_ADD,
@@ -125,7 +125,7 @@ console.log("=== 4. 同型：黄シンボル追加（symbolAddGrant）が後ろ�
         levels: [{ level: 1, cores: 1, bp: 1000 }],
         effects: [
             {
-                id: "TEST-2211-e1",
+                id: "TEST-2221-e1",
                 kind: "symbolAddGrant",
                 levels: [1],
                 target: "self",

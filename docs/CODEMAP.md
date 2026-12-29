@@ -3306,7 +3306,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/state/continuousSnapshot.ts
 
-- `LevelAsSnapshot`（型）：Lv 扱い（levelAsContinuous）と色・シンボルの付与（colorsAsContinuous／
+- `LevelAsSnapshot`（型）：Lv 扱い（levelAsContinuous）と色の付与（colorsAsContinuous／
 - `levelAsSnapshot`（fn）
 - `levelAsSnapshotEqual`（fn）
 
