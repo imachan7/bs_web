@@ -500,11 +500,14 @@ function returnTrashOnOwnBurstActivated(state: GameState, pid: PlayerId, trashBe
 }
 
 // 召喚時効果を発揮した印（効果を解決した・確認で「発動する」を押した）。入れ子のどの段でも、その発生源の分に付ける
-export function markSummonEffectResolved(state: GameState, self: CardInstance, suppressOpponentBurst?: boolean): void {
+export function markSummonEffectResolved(state: GameState, self: CardInstance, suppressOpponentBurst?: boolean, denyBurstEffect?: PlayerId | "both"): void {
     for (const src of state.summonEffectSources ?? []) {
         if (src.instanceId === self.instanceId) {
             src.resolved = true
             if (suppressOpponentBurst === true) src.suppressOpponentBurst = true
+            if (denyBurstEffect !== undefined) {
+                src.denyBurstEffect = src.denyBurstEffect === undefined || src.denyBurstEffect === denyBurstEffect ? denyBurstEffect : "both"
+            }
         }
     }
 }
@@ -526,6 +529,7 @@ export function finishSummonEffect(state: GameState): void {
         ...(src.cardId !== undefined ? { summonSourceType: getCard(src.cardId).type } : {}),
         ...(src.triggerKind === "onKourin" ? { fromKourin: true as const } : {}),
         ...(src.suppressOpponentBurst === true ? { burstForbiddenFor: opp } : {}),
+        ...(src.denyBurstEffect !== undefined ? { burstEffectDeniedFor: src.denyBurstEffect } : {}),
     })
 }
 
@@ -825,6 +829,7 @@ function burstRecord(
         lifeReduced?: number
         destroyBurstForbiddenBy?: PlayerId
         burstForbiddenFor?: PlayerId
+        burstEffectDeniedFor?: PlayerId | "both"
         summonSourceType?: CardType
         summonedInstanceId?: string
         summonedByEffectId?: string
@@ -865,6 +870,7 @@ function burstRecord(
         ...(eventInfo?.summonSourceType !== undefined ? { summonSourceType: eventInfo.summonSourceType } : {}),
         ...(eventInfo?.summonedInstanceId !== undefined ? { summonedInstanceIds: [eventInfo.summonedInstanceId] } : {}),
         ...(eventInfo?.summonedByEffectId !== undefined ? { summonedByEffectId: eventInfo.summonedByEffectId } : {}),
+        ...(eventInfo?.burstEffectDeniedFor === "both" || eventInfo?.burstEffectDeniedFor === holderPid ? { effectDenied: true as const } : {}),
     }
 }
 
@@ -925,6 +931,7 @@ export function fireBurstOnEvent(
         lifeReduced?: number
         destroyBurstForbiddenBy?: PlayerId
         burstForbiddenFor?: PlayerId
+        burstEffectDeniedFor?: PlayerId | "both"
         summonSourceType?: CardType
         summonedInstanceId?: string
         summonedByEffectId?: string
@@ -1389,7 +1396,10 @@ function applyDeclaredBurst(state: GameState, d: DeclaredBurst): void {
     if (!effect) return
     // 宣言から適用までに効果の条件を満たさなくなっても、発動は取り消されない。action の解決だけを飛ばす
     // （「このスピリットカードを召喚する」等も発揮せず、finishBurstActivation の既定どおりトラッシュへ置かれる）
-    const blocked = burstEffectBlocked(state, d.pid, d.cardId)
+    const blocked =
+        d.effectDenied === true
+            ? (log(state, `${card.name}：効果によりバースト効果を発揮できなかった。`), true)
+            : burstEffectBlocked(state, d.pid, d.cardId)
     // F13（BS38-CP06）：追加条件経由で発動した特定名のバーストは解決中の自分のライフを lifeAs.life として扱う
     const treatOwnLifeAs = d.alsoOnSource?.lifeAs !== undefined && card.name === d.alsoOnSource.lifeAs.name ? d.alsoOnSource.lifeAs.life : undefined
     // destroyedMinBp：破壊の出来事の BP が足りなければ不発（発動自体は取り消されない）。

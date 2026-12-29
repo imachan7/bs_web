@@ -17,7 +17,7 @@ export type EffectDefCost =
           changePick?: CardPick // on に "change" を含み、召喚時と【チェンジ】使用時で対象条件が異なるときに指定する（FCB08-3・CB08-017-e2）
           condition?: { selfHasSoulCore: true } // 発生源自身に[ソウルコア]が置かれている間だけ有効（entryActive が判定）
           fromHandOnly?: true // 手札から召喚するときだけ追加する（BS31-062-1）
-          ownMainStepOnly?: true
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" } // 指定のステップ・ターンでのみ有効（CB10-019・旧 ownMainStepOnly）
           opponentSpiritVanishedThisTurn?: true // このターンに相手のスピリットが消滅（維持コア割れ）していたときだけ有効（state.spiritVanishedThisTurn）
           toOwnSpiritsCost?: number // 追加先を「コストNの自分のスピリットすべて」にする。該当する個体ごとに count 個ぶん足す（召喚中の軽減計算にだけ効く）
           toOwnSpiritsFamily?: FamilyFilter // 追加先を「この系統を持つ自分のスピリットすべて」にする（toOwnSpiritsCost の系統版。BS24-085）
@@ -641,10 +641,27 @@ export type EffectDefCost =
       }
     | {
           id: string
-          kind: "flashSummonFromTrash" // トラッシュにあるこのカード自身を、phaseTurn のフラッシュタイミングで召喚コストを通常どおり支払って召喚できる（N1。BSC20-006-1）。道そのものは GameAction "summonFromTrash"（logic/trashSummon.ts）を共用する
+          kind: "flashSummonFromTrash" // トラッシュにあるこのカード自身を、phaseTurn のフラッシュタイミングで召喚コストを支払って召喚できる（N1。BSC20-006-1）。道そのものは GameAction "summonFromTrash"（logic/trashSummon.ts）を共用する
           levels: null
           phaseTurn: { phase: Phase; turn: "own" | "opponent" | "both" }
-          payRequirement: "soulCore" | "reserveOnly" // soulCore＝召喚コストの支払いに[ソウルコア]を含めることが条件（判定は shared/cost.ts の soulCorePaymentError）。reserveOnly＝支払いと上に置くコアはリザーブからだけ（CB04-034-1）
+          ownBattler?: ResolvedTargetFilter // 指定時は、自分のバトルしているスピリット（アタック/ブロック両方）がこの絞り込みに合う間だけ有効（F1012-20）
+          payRequirement: "soulCore" // 召喚コストの支払いに[ソウルコア]を含めることが条件（判定は shared/cost.ts の soulCorePaymentError）
+      }
+    | {
+          id: string
+          kind: "flashSummonFromTrash" // 支払いと上に置くコアはリザーブからだけ（CB04-034-1）
+          levels: null
+          phaseTurn: { phase: Phase; turn: "own" | "opponent" | "both" }
+          ownBattler?: ResolvedTargetFilter
+          payRequirement: "reserveOnly"
+      }
+    | {
+          id: string
+          kind: "flashSummonFromTrash" // 通常の召喚コスト支払い（[ソウルコア]必須でもリザーブのみでもない。Q21061・F1012-20・CB10-067-1）
+          levels: null
+          phaseTurn: { phase: Phase; turn: "own" | "opponent" | "both" }
+          ownBattler?: ResolvedTargetFilter
+          payRequirement: "normal"
       }
     | {
           id: string

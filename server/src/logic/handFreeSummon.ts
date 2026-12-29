@@ -11,7 +11,7 @@ import type { CardData, CardInstance, CardType, Color, EffectAction, EffectDef, 
 import type { HandFreeSummonInfo, MagicUsedDecision, PresentedHandCard } from "../types/choice"
 import type { ActionHandler } from "./actions/types"
 import { findBattler, findInstanceAnywhere, getCard, log, noteBraveHostChoice, opponentOf, pushResumeFrames, pushSameEffectContinuation, requestTrashReturn, resolveInOrder, summonMinCores, suspend } from "./GameState"
-import { isOnceNameUsed } from "./oncePerTurn"
+import { isOnceNameUsed, markOnceNameUsed } from "./oncePerTurn"
 import { hasDerivedForEffect, settleDerived } from "./derivedSettle"
 import { braveCombineCandidates } from "../../../shared/summon"
 import { summonVoidToll } from "../../../shared/rules/summonToll"
@@ -439,12 +439,14 @@ type ApplyResult = "summoned" | "failed" | "failedAfterReturn"
 // 戻り値は召喚が成立したか（非対話で次の候補を試す判定と、残り候補へ進む判定に使う）
 export function applyHandFreeSummon(state: GameState, info: HandFreeSummonInfo, skipHandUseNegate?: true): boolean {
     if (info.oncePerTurnByName && isFreeSummonByNameUsed(state, info.pid, info.cardId)) return false
+    if (info.onceEffectId !== undefined && isOnceNameUsed(state, info.pid, info.cardId, info.onceEffectId)) return false
     if (((info.zone ?? "hand") === "hand" || info.zone === "tegamoto") && skipHandUseNegate !== true) {
         const res = tryOfferHandUseNegate(state, info.pid, info.cardId, { kind: "handFreeSummon", info }, undefined, info.zone === "tegamoto" ? "tegamoto" : "hand")
         if (res === "asked" || res === "negated") return false
     }
     const summoned = applyZoneCandidate(state, info) === "summoned"
     if (summoned && info.oncePerTurnByName) markFreeSummonByNameUsed(state, info.pid, info.cardId)
+    if (summoned && info.onceEffectId !== undefined) markOnceNameUsed(state, info.pid, info.cardId, info.onceEffectId)
     // 同じ出来事で候補すべてを提示する形は、召喚できたら残り候補へ進む
     // （辞退・失敗は applyZoneCandidate 側の declineHandFreeSummon が残りへ進める）
     if (info.summonAllCandidates === true && info.remainingZoneCandidates?.length) {
@@ -1520,9 +1522,11 @@ export function resolveHandFreeSummon(
     oncePerTurnByName?: true,
     summonedBy?: string, // 召喚した個体の summonedBy に記録する値（BS51-021-2「このスピリットの効果で召喚していたとき」）
     ignoreSummonCondition?: true, // 召喚条件を無視して召喚する（WSB-7・BS49-078-e1）
+    onceEffectId?: string, // oncePerTurn.ts の onceByNameUsed（カード名＋効果ID）でターン1回を数える（CB10-016）
 ): void {
     if (state.pendingChoice || state.winner) return
     if (oncePerTurnByName && isFreeSummonByNameUsed(state, pid, cardId)) return
+    if (onceEffectId !== undefined && isOnceNameUsed(state, pid, cardId, onceEffectId)) return
     if (zone === "hand" && handCardBanned(state, pid, cardId) !== null) return
     if (zone === "tegamoto" && tegamotoCardsBanned(state, pid, cardId) !== null) return
     if (zone === "tegamotoFaceDown" && tegamotoCardsBanned(state, pid, undefined, true) !== null) return
@@ -1588,6 +1592,7 @@ export function resolveHandFreeSummon(
                 ...(destroyBraveInstanceId !== undefined ? { destroyBraveInstanceId } : {}),
                 ...(returnOpponentSpiritAsCost === true ? { returnOpponentSpiritAsCost: true } : {}),
                 ...(oncePerTurnByName ? { oncePerTurnByName: true } : {}),
+                ...(onceEffectId !== undefined ? { onceEffectId } : {}),
                 ...(summonedBy !== undefined ? { summonedBy } : {}),
                 ...(ignoreSummonCondition ? { ignoreSummonCondition: true as const } : {}),
             },
@@ -1629,6 +1634,7 @@ export function resolveHandFreeSummon(
     }
     if (isNexus) {
         if (oncePerTurnByName) markFreeSummonByNameUsed(state, pid, cardId)
+        if (onceEffectId !== undefined) markOnceNameUsed(state, pid, cardId, onceEffectId)
         resolveAction(state, pid, null, { type: "deployNexus", from: zone === "trash" ? "trash" : "hand", deployIndex: index }, undefined, undefined, undefined, undefined, undefined, cardId)
         return
     }
@@ -1645,6 +1651,7 @@ export function resolveHandFreeSummon(
               }
             : undefined
     if (oncePerTurnByName) markFreeSummonByNameUsed(state, pid, cardId)
+    if (onceEffectId !== undefined) markOnceNameUsed(state, pid, cardId, onceEffectId)
     if (zone === "trash") {
         summonFreeFromTrashIndex(state, pid, card.name, index, commonOpts)
         return

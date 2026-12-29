@@ -652,9 +652,10 @@ function coreGainAllowedShared(
     if (a.from === "void") {
         const colors = a.srcColors ?? ctx?.effectSource?.colors
         if (
-            hasGlobalConstraint(board, "noVoidCoreGainByEffect", (effect) => {
+            hasGlobalConstraint(board, "noVoidCoreGainByEffect", (effect, srcPid) => {
                 const c = effect.constraint
                 if (c.type !== "noVoidCoreGainByEffect") return false
+                if (c.side === "opponent" && srcPid === a.pid) return false
                 const except = c.exceptSourceColors
                 if (except !== undefined && colors?.some((col) => except.includes(col))) return false
                 return true

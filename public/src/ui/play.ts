@@ -11,7 +11,7 @@ import { summonPayOffOptions } from "../../../shared/summonPayOff"
 import { summonPreludeSpecs, type SummonPreludeTarget } from "../../../shared/rules/summonPrelude"
 import { exReductionSymbolsFor, type ExReductionGroup, payableFieldCores, payingMillDeckCountAffordable, payingStageNeeds, summonExtraDiscardPlan, summonExtraExcludePlan } from "./paying"
 import { extraExcludeHasChoice, pickAutoSummonExtraExclude } from "../../../shared/rules/summonExtraExclude"
-import { canAltSummonFromHand, flashHandSummonKind, isSokuHandSummon, isSoulSokuSummon, attackTollTotal, attackHandDiscardRequirement, attackSelfCoreToll, blockSelfCoreToll, attackPayTollCount, instMinLevelCores, payAssistCandidates, placedCoresForSummon, summonLevelCostBonus, summonLv1Lock, summonLevels, summonMinCores, timedContentsOn } from "../../../shared/rules"
+import { activeFlashSummonFromTrash, canAltSummonFromHand, flashHandSummonKind, isSokuHandSummon, isSoulSokuSummon, attackTollTotal, attackHandDiscardRequirement, attackSelfCoreToll, blockSelfCoreToll, attackPayTollCount, instMinLevelCores, payAssistCandidates, placedCoresForSummon, summonLevelCostBonus, summonLv1Lock, summonLevels, summonMinCores, timedContentsOn } from "../../../shared/rules"
 import { canCastMagicBySoulCoreOnly, canPayNexusCostByMill, canPayNexusCostByReserveOneCore, canPaySummonCostByHandDiscard, exTrashReductionCandidateIndices, handAbilityEffectiveCost, hasSummonSoulCoreAsTwo, onSummonMovesReserveSoulCore, selfMillDeckSpec, soulCorePaymentChoosable, summonSurcharge } from "../../../shared/cost"
 import { braveCombineCandidates, canBattleSwapSummon, isSummonableCardType } from "../../../shared/summon"
 import { blockFieldCoreTollCount, blockPayCost } from "../../../shared/block"
@@ -240,11 +240,12 @@ export function startTrashSummon(trashIndex: number, extraDiscard?: number[], ex
     const isFreeFlashTrash =
         view.isFlashTiming &&
         card.effects.some((e) => e.kind === "flashSummonFromHand" && e.from === "handOrTrash" && e.payment === "free")
-    const isNormalFlashTrash =
-        view.isFlashTiming &&
-        card.effects.some((e) => e.kind === "flashSummonFromHand" && e.from === "handOrTrash" && e.payment === "normal")
-    // 支払いも上に置くコアもリザーブだけ（CB04-034）
-    const reserveOnlyTrash = view.isFlashTiming && card.effects.some((e) => e.kind === "flashSummonFromTrash" && e.payRequirement === "reserveOnly")
+    // サーバーと同じ activeFlashSummonFromTrash で支払い方式を決める（CB04-034 reserveOnly／CB10-067 normal／BSC20-006 soulCore）
+    const flashTrash = activeFlashSummonFromTrash(view, view.you, cardId)
+    const reserveOnlyTrash = flashTrash?.payRequirement === "reserveOnly"
+    const normalPayTrash =
+        flashTrash?.payRequirement === "normal" ||
+        (view.isFlashTiming && card.effects.some((e) => e.kind === "flashSummonFromHand" && e.from === "handOrTrash" && e.payment === "normal"))
     // 手札の破棄で払う召喚（SD41-002）：支払いの欄を開く前に、破棄する手札を選ぶ（手札から出すときと同じ選び方）
     const discardPlan = summonExtraDiscardPlan(view, card, null, isFreeFlashTrash)
     if (discardPlan !== null && extraDiscard === undefined && discardPlan.eligible.length > discardPlan.count) {
@@ -278,7 +279,7 @@ export function startTrashSummon(trashIndex: number, extraDiscard?: number[], ex
         fromTrash: true,
         ...(discardPlan !== null ? { extraDiscardHandIndices: extraDiscard ?? discardPlan.eligible.slice(0, discardPlan.count) } : {}),
         ...(excludePlan !== null ? { extraExcludeTrashIndices: extraExclude ?? (pickAutoSummonExtraExclude(view, view.you, card, excludePlan.eligible, excludePlan.count) ?? excludePlan.eligible) } : {}),
-        ...(reserveOnlyTrash ? { reserveOnlySummon: true as const } : isFreeFlashTrash || isNormalFlashTrash ? {} : { requiresSoulCore: true as const }),
+        ...(reserveOnlyTrash ? { reserveOnlySummon: true as const } : (isFreeFlashTrash || normalPayTrash) ? {} : { requiresSoulCore: true as const }),
         assigned: {},
         discardHandIndices: [],
         millPay: 0,
