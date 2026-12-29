@@ -1,0 +1,117 @@
+[
+  {
+    "cardId": "BS49-X05",
+    "name": "神華霊姫ダリア・ムーンワルツ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 8,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow",
+      "god"
+    ],
+    "family": [
+      "天渡",
+      "楽族"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 12000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 15000
+      }
+    ],
+    "symbol": [
+      "yellow",
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『自分のアタックステップ』\n相手が手札/手元のコスト4以下のカードを使用したとき、その効果発揮前に、自分のフィールドにあるマジックカード2枚を ゲームから除外することで、ただちにその効果を無効にする。\nLv2･Lv3『このスピリットのアタック時』\nこのスピリットはブロックされない。\nターンに1回、バトル終了時、自分の黄の創界神ネクサスがあれば、系統：「楽族」を持つシンボル2つ以下の自分のスピリット1体を回復できる。",
+    "effects": [
+      {
+        "id": "BS49-X05-e1",
+        "kind": "magicNegate",
+        "levels": [1, 2, 3],
+        "phase": "attack",
+        "turn": "own",
+        "handUseNegate": {
+          "zones": "handOrTegamoto",
+          "maxCardCost": 4
+        },
+        "cost": {
+          "excludeOwnFieldMagics": 2
+        }
+      },
+      {
+        "id": "BS49-X05-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [2, 3],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "timedEffect",
+              "duration": "battle",
+              "target": "self",
+              "content": [
+                {
+                  "type": "unblockable"
+                }
+              ]
+            },
+            {
+              "type": "atBattleEnd",
+              "action": {
+                "type": "if",
+                "oncePerTurn": "BS49-X05-e2",
+                "cond": {
+                  "count": {
+                    "grandwalkers": {
+                      "side": "own",
+                      "color": "yellow"
+                    }
+                  },
+                  "atLeast": 1
+                },
+                "then": {
+                  "type": "if",
+                  "optional": true,
+                  "then": {
+                    "type": "refresh",
+                    "count": 1,
+                    "filter": {
+                    "family": ["楽族"],
+                    "anyOf": [
+                      { "symbolCount": 0 },
+                      { "symbolCount": 1 },
+                      { "symbolCount": 2 }
+                    ]
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+]

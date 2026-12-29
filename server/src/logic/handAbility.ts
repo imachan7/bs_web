@@ -14,6 +14,7 @@ import { resolveAction } from "./EffectModules"
 import { queueHandReduced } from "./fieldEventTriggers"
 import { runAccelUse } from "./keywords/accelUse"
 import { runChangeUse } from "./keywords/change"
+import { tryOfferHandUseNegate } from "./magic/negate"
 import { tryArmorShinkaSubstitute } from "./keywords/onstage"
 import { recordOncePerTurnByName } from "./record"
 
@@ -59,6 +60,11 @@ export function doUseHandAbility(
     noteCoverage(effect, "handActivated")
 
     if ("discardSelf" in effect.cost) {
+        // 手札から自身を破棄して発揮する効果も手札の使用（Q7866）。効果発揮前に割り込む
+        if (zone === "hand") {
+            const res = tryOfferHandUseNegate(state, pid, cardId, { kind: "handDiscardSelf", effectId: effect.id, handIndex, passFlash: effect.timing === "flash" }, handIndex)
+            if (res === "asked" || res === "negated") return null
+        }
         if (zone === "hand") payHandCardUseTax(state, pid)
         if (effect.oncePerTurnByName) recordOncePerTurnByName(state, pid, card.name, effect.timing)
         player.hand.splice(handIndex, 1)

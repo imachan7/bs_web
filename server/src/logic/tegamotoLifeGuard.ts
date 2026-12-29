@@ -355,8 +355,8 @@ function applyGuardCandidate(
     if (c.kind === "handSummon") {
         const cardId = (c.zone === "hand" ? player.hand : player.tegamoto)[c.index]
         if (cardId === undefined) return { kind: "none" }
-        if (c.zone === "hand" && negateCtx !== undefined) {
-            const res = tryOfferHandUseNegate(state, targetPid, cardId, { ...negateCtx, candidateLabel: c.label }, c.index)
+        if (negateCtx !== undefined) {
+            const res = tryOfferHandUseNegate(state, targetPid, cardId, { ...negateCtx, candidateLabel: c.label }, c.index, c.zone)
             if (res === "asked") return { kind: "asked" }
             if (res === "negated") return { kind: "proceed" }
         }

@@ -3138,6 +3138,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `magicNegateTurnOverride`（fn）：【氷壁】の発揮タイミングの置き換え（BS09-077アイスバーグ）。無ければ undefined
 - `magicNegateExhaustCandidates`（fn）：cost:{exhaustOwn} で疲労させられる自分のスピリット（絞り込みに合い、回復状態で、コスト疲労が止められていないもの）
 - `GrandwalkerDomainNegateCandidate`（型）
+- `handUseNegateApplies`（fn）：handUseNegate の範囲判定（1か所に集約）：出どころと、使用したカード自体の印刷コスト上限（Q7867）
+- `fieldMagicCombinations`（fn）：フィールドのマジックから count 枚選ぶ組み合わせ（持ち主が選ぶ。BS49-X05）
 - `magicNegateOptions`（fn）：確認の選択肢。exhaustOwn のときは疲労させる1体ごとに分ける（持ち主が選ぶ）
 - `HandUseNegateKind`（型）
 - `findMagicNegateSource`（fn）

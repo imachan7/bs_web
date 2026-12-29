@@ -308,10 +308,10 @@ export function runAccelUse(
         log(state, `${player.name}はオープンした${card.name}の【アクセル】を使用した。（コスト${cost}）`)
     }
 
-    // 【アクセル】の効果発揮前に割り込む無効化（magicNegate alsoAccel:true。BS41-RV008-3・Q6617／anyHandCardUse：BS47-X09）は as:"use" のときだけ
+    // 【アクセル】の効果発揮前に割り込む無効化（magicNegate alsoAccel:true。BS41-RV008-3・Q6617／handUseNegate：BS47-X09・BS49-X05）は as:"use" のときだけ
     if (mode.as === "use") {
         const fromHand = mode.from === "hand"
-        const negate = findMagicNegateSource(state, pid, card, { forAccel: true, fromHand })
+        const negate = findMagicNegateSource(state, pid, card, { forAccel: true, useZone: mode.from === "hand" ? "hand" : mode.from === "tegamoto" ? "tegamoto" : undefined })
         if (negate) {
             if (state.interactiveTargets && magicUseId !== undefined) {
                 suspend(state, {
@@ -327,10 +327,11 @@ export function runAccelUse(
                         cardId,
                         timing: effect.timing === "flash" ? "flash" : "main",
                         targetInstanceId: undefined,
-                        source: { from: "field", instanceId: negate.inst.instanceId },
+                        source: { from: "field", instanceId: negate.inst.instanceId, effectId: negate.effect.id },
                         paidCost: cost > 0,
                         triggers: { own: [], opponent: [] },
                         ...(fromHand ? { fromHand: true as const } : {}),
+                        ...(mode.from === "hand" || mode.from === "tegamoto" ? { useZone: mode.from } : {}),
                         accel: {
                             effectId: effect.id,
                             magicUseId,

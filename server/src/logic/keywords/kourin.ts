@@ -392,13 +392,13 @@ export function doKourinByMode(
     if (typeof checked === "string") return "failed"
 
     // G47-26（BS47-X09 Lv1-2）：手札からの《煌臨》は「《煌臨》するとき」効果・ソウルコア移動より前に無効にできる（Q22950・Q22956）
-    if (mode.from === "hand" && skipHandUseNegate !== true) {
+    if ((mode.from === "hand" || mode.from === "tegamoto") && skipHandUseNegate !== true) {
         const res = tryOfferHandUseNegate(state, pid, kourinCardId, {
             kind: "kourin",
             targetInstanceId,
             mode,
             passFlash: state.isFlashTiming,
-        })
+        }, undefined, mode.from)
         if (res === "asked") return "pending"
         if (res === "negated") return "done"
     }
