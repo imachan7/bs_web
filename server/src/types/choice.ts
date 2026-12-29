@@ -236,7 +236,7 @@ export interface PendingChoice {
         targetInstanceId: string | undefined
         eventTargetInstanceId?: string // 【トリガーカウンター】の出来事の主語（timedEffect target:"event" 用）。確認を挟んでも失わないよう再開側へ運ぶ
         // 無効化する側。場＝コストの支払い元の個体、手札＝割り込み【アクセル】（BS37-X03。確認後に手札のこのカードを再検証して使う）
-        source: { from: "field"; instanceId: string } | { from: "hand"; handIndex: number; cardId: string; effectId: string } | { from: "handKourin"; cardId: string; effectId: string } // handKourin＝手札のこのカードを《煌臨》で重ねて無効にする（BS43-RVX06-2。選択肢は重ねる先ごと）
+        source: { from: "field"; instanceId: string; effectId: string } | { from: "hand"; handIndex: number; cardId: string; effectId: string } | { from: "handKourin"; cardId: string; effectId: string } // handKourin＝手札のこのカードを《煌臨》で重ねて無効にする（BS43-RVX06-2。選択肢は重ねる先ごと）
         paidCost: boolean // 使用者が「コストを支払って」使用したか（BS11-X05 魔導双神ジェミナイズ用。中断をまたいで持ち回す）
         paidWithSoulCore?: true // 使用コストの支払いに[ソウルコア]を使った（部品 C）
         soulCoreTrashed?: true // 使用コストの支払いで[ソウルコア]がトラッシュに置かれた（BS34-X03-1）
@@ -244,7 +244,8 @@ export interface PendingChoice {
         hitCardId?: string // 【トリガーカウンター】が参照するヒットしたカード
         isUse?: true // 【分散】の印（「使用」から来たときだけ立つ）。確認を挟んでも失わないよう、再開側へこの欄で運ぶ
         magicEntries?: MagicEntryDef[] // 使用決定時点で捕捉した効果エントリの一覧（選んだ側だけ。BS32-X05-1・#1213）
-        fromHand?: true // 手札からの使用か（G47-26 BS47-X09 anyHandCardUse 用）
+        useZone?: "hand" | "tegamoto" // 使用したカードの出どころ（handUseNegate の範囲判定・無効時の破棄先。BS49-X05）
+        declinedNegateKeys?: string[] // すでに「無効にしない」と答えた発生源（instanceId:effectId）。次の無効化候補を出すために運ぶ
         accel?: { effectId: string; magicUseId: string; summonInsteadOfTegamoto?: true; repeatSourceId?: string; passFlash?: true } // 【アクセル】使用への割り込み無効化（BS41-RV008-3。Q6617）
         handUse?:
             | { kind: "kourin"; targetInstanceId: string; mode: import("../type").KourinMode; passFlash: boolean }
@@ -273,6 +274,8 @@ export interface PendingChoice {
                   modeArg?: import("../../../shared/rules/summonMode").SummonMode
               }
             | { kind: "handFreeSummon"; info: HandFreeSummonInfo }
+            | { kind: "handDiscardSelf"; effectId: string; handIndex: number; passFlash: boolean }
+            | { kind: "change"; effectId: string; from: "hand" | "tegamoto"; swapMode: import("./effectActionChange").ChangeSwapMode; magicUseId: string; passFlash: boolean; outerEffectId?: string }
             | {
                   kind: "tegamotoLifeGuard"
                   cause: "effect" | "attack"

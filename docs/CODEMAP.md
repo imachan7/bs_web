@@ -2569,6 +2569,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/handAbility.ts
 
 - `doUseHandAbility`（fn）
+- `executeHandDiscardSelf`（fn）：手札から自身を破棄して発揮する効果の実行（税・回数記録・破棄・通知・解決）。
 
 ## server/src/logic/handAbilityGate.ts
 
@@ -2763,6 +2764,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `ChangeUseMode`（型）
 - `ChangeUseInput`（型）
 - `runChangeUse`（fn）
+- `continueChangeUse`（fn）：【チェンジ】の本文解決と入れ替え。最初の使用と、無効化を断った後の再開（magic/negate.ts）の両方から呼ぶ
 - `changeFreeCandidates`（fn）：コストを支払わずに（または fixedCost を支払って）使用できる【チェンジ】の位置（手札・オープンしたカード・煌臨元カードの中）
 
 ## server/src/logic/keywords/chimei.ts
@@ -3159,6 +3161,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `magicNegateTurnOverride`（fn）：【氷壁】の発揮タイミングの置き換え（BS09-077アイスバーグ）。無ければ undefined
 - `magicNegateExhaustCandidates`（fn）：cost:{exhaustOwn} で疲労させられる自分のスピリット（絞り込みに合い、回復状態で、コスト疲労が止められていないもの）
 - `GrandwalkerDomainNegateCandidate`（型）
+- `handUseNegateApplies`（fn）：handUseNegate の範囲判定（1か所に集約）：出どころと、使用したカード自体の印刷コスト上限（Q7867）
+- `fieldMagicCombinations`（fn）：フィールドのマジックから count 枚選ぶ組み合わせ（持ち主が選ぶ。BS49-X05）
 - `magicNegateOptions`（fn）：確認の選択肢。exhaustOwn のときは疲労させる1体ごとに分ける（持ち主が選ぶ）
 - `HandUseNegateKind`（型）
 - `findMagicNegateSource`（fn）

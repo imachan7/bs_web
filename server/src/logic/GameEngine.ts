@@ -717,9 +717,9 @@ export function doSummon(
     const isSoulCoreToTrash = mode.kind === "soulCoreToTrash"
     const isFlashGwPay = mode.kind === "flashSummon" && mode.grandwalkerPaySourceId !== undefined
     // G47-26（BS47-X09 Lv1-2）：手札からの【神速】/【ソウル神速】は召喚コストの支払いより前に無効にできる（Q22954）
-    if ((isSoku || isSoulSoku) && fromTegamoto !== true && skipHandUseNegate !== true) {
+    if ((isSoku || isSoulSoku) && skipHandUseNegate !== true) {
         const sokuResume = { kind: "shinsoku" as const, handIndex, paySources, level, substituteInstanceId, discardHandIndices, braveTargetInstanceId, altSummonNexusInstanceIds, shinsokuAssistInstanceIds, exReductionTrashIndices, paySoulCoreFromReserve, placeSoulCoreFromReserve, sokuFreeChoice, extraDiscardHandIndices, extraExcludeTrashIndices, payOffInstanceId, fromTegamoto, cores, millDeckCount, oppReserveCores, useOptionalCost, modeArg }
-        const res = tryOfferHandUseNegate(state, pid, cardId, Object.fromEntries(Object.entries(sokuResume).filter(([, v]) => v !== undefined)) as HandUseResume, handIndex)
+        const res = tryOfferHandUseNegate(state, pid, cardId, Object.fromEntries(Object.entries(sokuResume).filter(([, v]) => v !== undefined)) as HandUseResume, handIndex, fromTegamoto === true ? "tegamoto" : "hand")
         if (res === "asked" || res === "negated") return null
     }
     // kind:"optionalSummonExhausted"：疲労状態で召喚する方式を選んだとき。選べるかは validateSummon が見ている
