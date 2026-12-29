@@ -60,7 +60,7 @@ export function timedEffectComboError(action: {
     if (action.duration === "game" && !every("playerRule", "cantRefresh")) return bad(`duration:"game"＋content:${types.join("・")}`)
     const nextOnly = (c: { type: string; rule?: { type: string } }) =>
         (ONLY_NEXT_REFRESH as readonly string[]).includes(c.type) &&
-        !(c.type === "cantRefresh" && ["turn", "game", "nextOpponentRefreshEnd", "nextOpponentAttackStep"].includes(action.duration))
+        !(c.type === "cantRefresh" && ["turn", "game", "nextOpponentRefreshEnd", "nextOpponentAttackStep", "nextOpponentEndStep"].includes(action.duration))
     const nextRefreshImmune = action.duration === "nextRefresh" && every("immune")
     if ((action.duration === "nextRefresh") !== (nextRefreshImmune || action.content.every((c) => nextOnly(c) || (c.type === "playerRule" && (c.rule?.type === "skipMainStep" || c.rule?.type === "skipSteps"))))) {
         return bad(`duration:"${action.duration}"＋content:${types.join("・")}`)
