@@ -3,6 +3,7 @@
 // 各typeの既存ハンドラへ resolveInOrder 経由でそのまま委譲する（sequenceと同じ frame の作り方）。
 import { hasPendingHostUTrigger } from "./pendingHostUTrigger"
 import { resolveChooseOneCost } from "./chooseOneCost"
+import { containsTenshinAction } from "../grandwalker/tenshin"
 import { nexusInstances } from "../../../../shared/rules/grandwalker"
 import { nonGrandwalkerCombinedBraves } from "../../../../shared/rules/sagaBrave"
 import { burstActivationBlockedFor, burstCardIgnoresEffects, markSummonEffectResolved } from "../keywords/burst"
@@ -171,7 +172,7 @@ export const PAYABLE_TYPES = [
     "discardUnder", "moveKourinOrigin", "endAttackStepAfterBattle", "endBattle", "destroyBrave", "removeOneOfAnyType", "activateBurstIgnoringCondition",
     "remainOnFieldSelf", "revealOpen", "peekOwnDeckTop", "openBothSummon", "combineOwnBrave", "skipHostUTrigger", "lineUp", "loseGame", "fireSoulDrives",
     "magicFreeUseFromHandOrTegamoto", "directAttack", "negateOpponentEffectsOnOwnOne", "moveCoresFromSpirit", "fireEffect", "extraTurnAfterThis", "swapOpponentSteps", "useAccel", "useChangeFree", "fireLastMovedTrigger", "excludeDeckAndTrash",
-    "grandwalkerCores", "placeGrandwalkerCores", "takeGrandwalkerCores", "useGrandwalkerSkill", "useGrandwalkerDomain", "discardAndFireSummonAsSkill", "tenshin", "chooseActionMode", "chooseOneCost", "returnLastUsedMagicToHand", "addDrawStepCount", "redirectUsedMagic", "endCurrentStep", "mirrorNextOpponentSteps", "replaceNextOwnSteps", "suppressOpponentEffectsAndBurstsInternal",
+    "grandwalkerCores", "placeGrandwalkerCores", "takeGrandwalkerCores", "useGrandwalkerSkill", "useGrandwalkerDomain", "discardAndFireSummonAsSkill", "tenshin", "chooseActionMode", "chooseOneCost", "returnLastUsedMagicToHand", "addDrawStepCount", "redirectUsedMagic", "endCurrentStep", "mirrorNextOpponentSteps", "replaceNextOwnSteps", "suppressOpponentEffectsAndBurstsInternal", "negateActiveMagicOrAccel",
 ] as const
 
 type Checker = (state: GameState, owner: PlayerId, self: CardInstance | null, action: EffectAction, srcColors: Color[] | undefined, srcType: CardType | undefined, eventTarget?: string) => boolean
@@ -193,6 +194,7 @@ function summonFromHandPayable(state: GameState, owner: PlayerId, self: CardInst
 const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     addDrawStepCount: () => true,
     suppressOpponentEffectsAndBurstsInternal: () => true,
+    negateActiveMagicOrAccel: () => true,
     tenshin: (state, owner, self) => self !== null && state.players[owner].field.grandwalkers.some((g) => g.instanceId === self.instanceId),
     draw: (state, owner, self, action, _srcColors, srcType) => {
         if (action.type !== "draw") return false
@@ -1924,7 +1926,9 @@ const payHandler: ActionHandler<"pay"> = (ctx, action) => {
     const resolvedCost: EffectAction =
         cost.type === "combineOwnBrave" && cost.braveFromLastTarget === true && cost.braveFromLastTargetIds === undefined
             ? { ...cost, braveFromLastTargetIds: outerTargets }
-            : cost
+            : cost.type === "grandwalkerCores" && containsTenshinAction(action.then)
+              ? { ...cost, forTenshin: true }
+              : cost
     // then には「そのスピリット」（イベント対象）、cost には払うと決めた個体を明示する
     const targetOf = (a: EffectAction): string | undefined => (a === then ? eventTargetId : a === resolvedCost ? paidId : undefined)
     // 【マイユニット】は並べたあと B を解き、そのあと「並べたとき」を発火するので、B は lineUp に渡して解かせる

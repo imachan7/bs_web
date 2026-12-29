@@ -1,0 +1,351 @@
+[
+  {
+    "cardId": "BS49-080",
+    "name": "儀式霊刃ダルクリス",
+    "type": "brave",
+    "colors": [
+      "purple"
+    ],
+    "cost": 4,
+    "reduction": [
+      "purple",
+      "god"
+    ],
+    "family": [
+      "神話",
+      "霊装",
+      "界渡"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "合体条件：紫＆コスト5以上\n【スピリット合体中】『このスピリットのアタック時』\nカード名に「ドール」を含むスピリットとの合体中、相手の手札/手元にある白のマジックカード/【アクセル】すべてのコストを+2する。\n合体条件：紫1色＆オリン＆創界神ネクサス\n【ネクサス合体中】【神域】『相手のターン』\n〔このネクサスにコア3個以上〕相手の創界神ネクサスすべては【神技】を発揮できない。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 2000
+      }
+    ],
+    "braveConditionText": "紫＆コスト5以上",
+    "nexusBraveConditionText": "紫1色＆オリン＆創界神ネクサス",
+    "braveKind": "saga",
+    "braveCondition": {
+      "color": "purple",
+      "minCost": 5
+    },
+    "nexusBraveCondition": {
+      "side": "own",
+      "onlyColor": [
+        "purple"
+      ],
+      "family": "オリン"
+    },
+    "effects": [
+      {
+        "id": "BS49-080-e1",
+        "kind": "costMod",
+        "levels": null,
+        "whileCombined": true,
+        "hostKinds": [
+          "spirit"
+        ],
+        "whileAttacking": true,
+        "side": "opponent",
+        "zones": [
+          "hand",
+          "tegamoto"
+        ],
+        "colorFilter": "white",
+        "cardType": "magic",
+        "alsoAccel": true,
+        "amount": 2,
+        "beforeReduction": true,
+        "condition": {
+          "ownAttackerMatches": {
+            "kinds": [
+              "spirit"
+            ],
+            "nameContains": "ドール"
+          }
+        }
+      },
+      {
+        "id": "BS49-080-e2",
+        "kind": "globalConstraint",
+        "levels": null,
+        "whileCombined": true,
+        "hostKinds": [
+          "grandwalker"
+        ],
+        "ability": "domain",
+        "turn": "opponent",
+        "condition": {
+          "grandwalkers": {
+            "side": "own",
+            "self": true,
+            "minCores": 3
+          }
+        },
+        "constraint": {
+          "type": "opponentGrandwalkerSkillCantActivate"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS49-086",
+    "name": "アレスの甲殻神殿",
+    "type": "nexus",
+    "colors": [
+      "green"
+    ],
+    "cost": 4,
+    "reduction": [
+      "green",
+      "god"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 1,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "このカードは系統：「天渡」を持つ。\nLv1･Lv2『このネクサスの配置時』\nボイドからコア1個を自分のリザーブに置く。\nさらに、ボイドからコア1個を、系統：「殻人」を持つ自分のスピリットに置く。\nLv2\n自分のカード名：「創界神アレス」がある間、相手の赤/紫/白の創界神ネクサスの【神技】/【転神】で指定されたコアの数を+1する。",
+    "nexusKind": "normal",
+    "effects": [
+      {
+        "id": "BS49-086-e1",
+        "kind": "familyGrant",
+        "levels": null,
+        "target": "self",
+        "alsoOutsideField": true,
+        "family": "天渡"
+      },
+      {
+        "id": "BS49-086-e2",
+        "kind": "triggered",
+        "trigger": "onDeploy",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "placeCores",
+              "from": "void",
+              "to": "reserve",
+              "count": 1
+            },
+            {
+              "type": "placeCores",
+              "from": "void",
+              "to": "spirit",
+              "count": 1,
+              "filter": {
+                "family": "殻人"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS49-086-e3",
+        "kind": "grandwalkerSkillCostMod",
+        "levels": [
+          2
+        ],
+        "side": "opponent",
+        "colors": [
+          "red",
+          "purple",
+          "white"
+        ],
+        "condition": {
+          "ownFieldHasAllNames": [
+            "創界神アレス"
+          ]
+        },
+        "includeTenshin": true,
+        "delta": 1
+      }
+    ]
+  },
+  {
+    "cardId": "BS49-XX02",
+    "name": "創界神グレン",
+    "type": "nexus",
+    "colors": [
+      "red"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red"
+    ],
+    "family": [
+      "創界神",
+      "ウル"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "god"
+    ],
+    "flash": false,
+    "rarity": "XX",
+    "limited": false,
+    "effect": "このネクサスは創界神ネクサス対象の効果しか受けない。\nこのネクサスには神託と創界神ネクサス対象の効果でしかコアを置けず、そのコアは創界神ネクサス対象の効果しか受けず移動できない。\n《神託》〔古竜/天渡/化神＆コスト3以上〕〔神話/剣刃＆ブレイヴ〕\n◆対象の自分のスピリット/ブレイヴを召喚/煌臨したとき、ボイドからコア1個をこのネクサスに置ける。\n◆このネクサスを配置したとき、同じカード名の自分の創界神ネクサスがなければ、自分のデッキの上から3枚をトラッシュに置ける。\nその中の対象カード1枚につき、ボイドからコア1個をこのネクサスに置く。\n【神技：3】\nLv1･Lv2\nフラッシュ『お互いのアタックステップ』\n〔このネクサスのコア3個をボイドに置く〕BP6000以下の相手のスピリット/アルティメット1体を破壊する。\nまたは、相手のネクサス1つを破壊する。\n【神域】\nLv2\nフラッシュ『自分のアタックステップ』\n系統：「古竜」を持つ自分のスピリットがアタックしているとき、このネクサスを疲労させることで、フィールド以外で効果発揮中の相手の白のマジック/【アクセル】の効果すべてを無効にする。",
+    "nexusKind": "grandwalker",
+    "oracle": {
+      "targets": [
+        {
+          "cardType": "spirit",
+          "family": [
+            "古竜",
+            "天渡",
+            "化神"
+          ],
+          "cost": {
+            "min": 3
+          }
+        },
+        {
+          "cardType": "brave",
+          "family": [
+            "神話",
+            "剣刃"
+          ]
+        }
+      ],
+      "limit": null
+    },
+    "coreLimit": null,
+    "effects": [
+      {
+        "id": "BS49-XX02-e1",
+        "kind": "activated",
+        "ability": "skill",
+        "timing": "flash",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "levels": [
+          1,
+          2
+        ],
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "grandwalkerCores",
+            "count": 3
+          },
+          "then": {
+            "type": "chooseActionMode",
+            "viableOnly": true,
+            "modes": [
+              {
+                "label": "BP6000以下の相手のスピリット/アルティメット1体を破壊する",
+                "actions": [
+                  {
+                    "type": "destroy",
+                    "count": 1,
+                    "filter": {
+                      "maxBp": 6000,
+                      "kinds": [
+                        "spirit",
+                        "ultimate"
+                      ]
+                    }
+                  }
+                ]
+              },
+              {
+                "label": "相手のネクサス1つを破壊する",
+                "actions": [
+                  {
+                    "type": "destroy",
+                    "count": 1,
+                    "nexus": "only"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS49-XX02-e2",
+        "kind": "activated",
+        "ability": "domain",
+        "timing": "flash",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "levels": [
+          2
+        ],
+        "condition": {
+          "ownAttackerMatches": {
+            "kinds": [
+              "spirit"
+            ],
+            "family": "古竜"
+          }
+        },
+        "action": {
+          "type": "pay",
+          "costOnly": true,
+          "cost": {
+            "type": "exhaust",
+            "target": "self"
+          },
+          "then": {
+            "type": "negateActiveMagicOrAccel",
+            "color": "white",
+            "count": "all",
+            "side": "opponent",
+            "excludeField": true
+          }
+        }
+      }
+    ]
+  }
+]

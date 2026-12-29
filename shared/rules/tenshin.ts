@@ -1,9 +1,19 @@
 // 【転神】中の創界神ネクサス（いま戦える創界神ネクサス）の唯一の入口（docs/design/SAGA_BRAVE.md §3）。
 // field.grandwalkers に置いたまま印（inst.tenshin）だけを見て、戦う処理（アタック・ブロック・BP比べ・ライフ減少）へ渡す。
 // スピリットを対象にする処理（battlers / findBattler / findSpiritAny）には入れない（Q1173・Q1187・Q1191）
-import type { CardInstance, CardType, PlayerId } from "../../server/src/type"
+import type { CardInstance, CardType, EffectAction, PlayerId } from "../../server/src/type"
 import type { Board, BoardPlayer } from "../board"
 import { isWaiting } from "./waiting"
+
+// アクション内に【転神】本体が含まれるか（【神技】と同じ grandwalkerCores で払うが、【神技】発揮後イベントは出さない）
+export function containsTenshinAction(action: EffectAction): boolean {
+    if (action.type === "tenshin") return true
+    if (action.type === "sequence") return action.actions.some(containsTenshinAction)
+    if (action.type === "simultaneous") return action.actions.some(containsTenshinAction)
+    if (action.type === "if") return containsTenshinAction(action.then) || (action.else !== undefined && containsTenshinAction(action.else))
+    if (action.type === "pay") return containsTenshinAction(action.then) || (action.else !== undefined && containsTenshinAction(action.else))
+    return false
+}
 
 type CombatantField = {
     field: {

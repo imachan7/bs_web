@@ -16,12 +16,12 @@ export function nexusRow(field: { nexuses: CardInstance[]; grandwalkers: CardIns
 
 // 使うコアの数で呼び分けるので「起動」ではなく「神技：N」と出し、1枚に2つあれば2つとも出す。コアが足りないものは押せない形で残りの数を出す
 export function skillButtons(view: GameView, inst: CardInstance, mobile: boolean): HTMLButtonElement[] {
-    return grandwalkerSkills(view, view.you, inst).map(({ effectId, cost, missing, instanceId }) => {
+    return grandwalkerSkills(view, view.you, inst).map(({ effectId, cost, missing, instanceId, kind }) => {
         const btn = document.createElement("button")
         btn.className = "activate-badge skill-badge"
         btn.dataset.activate = instanceId
         btn.dataset.effect = effectId
-        btn.textContent = tr`神技：${cost}`
+        btn.textContent = kind === "tenshin" ? tr`転神：${cost}` : tr`神技：${cost}`
         btn.title = tr`このネクサスのコア${cost}個をボイドに置いて発揮する`
         if (missing > 0) {
             btn.disabled = true

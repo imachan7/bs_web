@@ -511,23 +511,19 @@ function forceEndTurnIfFlagged(state: GameState): void {
     // 宣言したバーストの適用が先（適用の後で、後始末がここをもう一度通る）
     if ((state.declaredBursts?.length ?? 0) > 0) return
     state.endAttackStepAfterBattle = false
-    const actorPid = state.endAttackStepActorPid
-    delete state.endAttackStepActorPid
-    const condCheck = state.endAttackStepCondCheck
-    delete state.endAttackStepCondCheck
-    // S4（Q7506）：予約より後に「効果でアタックステップを終了できない」条件を満たした場合も、実際の終了点で止める
-    if (actorPid !== undefined && attackStepEndBlockedByEffect(state, actorPid)) {
-        log(state, "アタックステップを終了できない効果により、アタックステップは終了しない。")
-        return
-    }
+    const reservations = state.endAttackStepReservations ?? []
+    delete state.endAttackStepReservations
+    // S4（Q7506）：予約より後に「効果でアタックステップを終了できない」条件を満たした場合も、実際の終了点で止める。
     // cond はバトル終了時の盤面で判定する（F17。BS23-081 ライフ／BSC16-037 詩姫 Q26104）
-    if (condCheck) {
-        const pid = condCheck.pid
+    const denials = reservations.map(({ pid, cond }) => {
+        if (attackStepEndBlockedByEffect(state, pid)) return "アタックステップを終了できない効果により、アタックステップは終了しない。"
+        if (cond === undefined) return null
         const ctx: ActionCtx = { state, owner: pid, opp: opponentOf(pid), self: null, sourceName: "", srcColors: undefined, srcType: "magic", srcExtraTypes: undefined, sourceCardId: undefined, srcInstanceId: undefined, destroyContext: {}, targetInstanceId: undefined, chosenOption: undefined, chosenCardIndex: undefined, paySources: undefined, usedVia: undefined, paidWithSoulCore: undefined, soulCoreAtLeave: undefined, resolve: () => {} }
-        if (!ifCondMet(ctx, condCheck.cond)) {
-            log(state, "条件を満たしていないため、アタックステップは終了しない。")
-            return
-        }
+        return ifCondMet(ctx, cond) ? null : "条件を満たしていないため、アタックステップは終了しない。"
+    })
+    if (denials.length > 0 && !denials.includes(null)) {
+        log(state, denials[denials.length - 1]!)
+        return
     }
     log(state, "このバトルの終了にともない、アタックステップを終了する。")
     endTurn(state)

@@ -6,6 +6,7 @@
 // 起動 pay にそういう形を書いたら validate の全カード走査で落ちる（範囲外を true で素通りさせない）。
 import { nexusInstances } from "./grandwalker"
 import { nonGrandwalkerCombinedBraves } from "./sagaBrave"
+import { containsTenshinAction } from "./tenshin"
 import type {
     CardData,
     CardInstance,
@@ -166,6 +167,7 @@ export const ACTIVATED_PAY_TYPES = [
     "skipBpCompare",
     "trashReturnToHandInternal",
     "peekOpponentBurst",
+    "negateActiveMagicOrAccel",
 ] as const
 
 const ACTIVATED_PAY_TYPE_SET = new Set<string>(ACTIVATED_PAY_TYPES)
@@ -946,9 +948,11 @@ export function canPayResolveShared(
 ): boolean {
     switch (action.type) {
         case "grandwalkerCores":
-            return self !== null && canPayGrandwalkerSkill(board, owner, self, action.count, action.discount, action.exactPrintedCount)
+            return self !== null && canPayGrandwalkerSkill(board, owner, self, action.count, action.discount, action.exactPrintedCount, action.forTenshin === true)
         case "tenshin":
             return self !== null && board.players[owner].field.grandwalkers.some((g) => g.instanceId === self.instanceId)
+        case "negateActiveMagicOrAccel":
+            return true
         case "takeGrandwalkerCores": {
             if (action.to === "self" && (self === null || coreIntakeRefused(self, self.instanceId))) return false
             if (action.to === "ownSpirit") {
@@ -1847,6 +1851,7 @@ export function judgePayShared(
     skipThen = false,
 ): { cost: EffectAction; reason: string | null } {
     let c: EffectAction = action.cost.type === "destroy" && action.cost.nexus === "only" ? { ...action.cost, asCost: true } : action.cost
+    if (c.type === "grandwalkerCores" && containsTenshinAction(action.then)) c = { ...c, forTenshin: true }
     const narrowed = narrowCostByLastRecordShared(board, owner, self, action, c)
     if (narrowed !== null) {
         if (narrowed === "none") {
