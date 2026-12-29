@@ -339,6 +339,17 @@ console.log("=== 5. CB10-039：系統の書き換えは Lv3・自分のターン
     assert(summonedBy(2, MUSASHI), "Lv2でも「仮面」は召喚できる")
     assert(!summonedBy(3, VANILLA), "Lv3でも赤で系統の違うカードは召喚できない")
 
+    const attackSummons = (cores: number, inHand: string): boolean => {
+        const s = game(`p4b-039-attack-${cores}-${inHand}`)
+        s.phase = "attack"
+        const me = putSpirit(s, "p1", DECADE, cores)
+        s.players.p1.hand = [inHand]
+        assert(handleAction(s, "p1", { type: "attack", instanceId: me.instanceId }) === null, "CB10-039がアタック")
+        return s.players.p1.field.spirits.some((sp) => sp.cardId === inHand)
+    }
+    assert(attackSummons(1, MUSASHI), "Lv1のアタック時に「仮面」を召喚できる")
+    assert(!attackSummons(1, YAZOKU), "Lv1のアタック時に「夜族」は召喚できない")
+
     const blockable = (attacker: string, blockers: number): string | null => {
         const s = game(`p4b-039-block-${attacker}-${blockers}`)
         s.phase = "attack"
