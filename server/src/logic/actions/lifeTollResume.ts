@@ -36,6 +36,8 @@ const summonEffectLifeTollResumeHandler: ActionHandler<"summonEffectLifeTollResu
         action.paidOriginalCost,
         true,
         action.takeover,
+        undefined,
+        action.allowWhileWaiting,
     )
 }
 
