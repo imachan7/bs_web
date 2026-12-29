@@ -76,7 +76,7 @@ export function restartGame(state: GameState): void {
     delete state.endAttackStepReservations
     delete state.consecutiveAttackPending
     for (const k of [
-        "extraStepAfterAttackUsed", "extraMainStep", "gx08ExtraMain", "inExtraAttackStep", "afterAttackResumeMain", "secondMainStep", "skipMainStepNow", "extraTurns", "isExtraTurn", "cancelNextExtraTurnCount", "lastRegularTurnPlayer", "oweSecondMain", "secondMainDone",
+        "extraStepAfterAttackUsed", "extraMainStep", "gx08ExtraMain", "inExtraAttackStep", "afterAttackResumeMain", "secondMainStep", "skipCoreStepNow", "skipMainStepNow", "extraTurns", "isExtraTurn", "cancelNextExtraTurnCount", "lastRegularTurnPlayer", "oweSecondMain", "secondMainDone",
         "extraTurnStepsPending", "extraAttackStepPending", "endTurnPending", "lastAttackerCombinedPid", "prevAttackerCombinedPid", "nextOwnStepsReplaced", "stepsReplacedThisTurn",
         "magicIdsUsedThisTurn", "summonsThisTurn", "kourinsThisTurn", "oncePerStepMagicFreeUsed", "lifeLostThisTurn", "magicEffectsUsedByName", "ownSpiritDestroyedThisTurn",
         "ownSpiritDestroyedByBattleThisTurn", "spiritVanishedThisTurn", "oppSpiritRemovedByEffectThisTurn",

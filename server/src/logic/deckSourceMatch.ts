@@ -75,6 +75,16 @@ export function matchesDeckEffectSource(
         }
     }
 
+    if (filter.cardNameIncludes !== undefined) {
+        if (inst !== null) {
+            if (!cardNameContains(inst, filter.cardNameIncludes)) return false
+        } else if (cid !== undefined) {
+            if (!getCard(cid).name.includes(filter.cardNameIncludes)) return false
+        } else {
+            return false
+        }
+    }
+
     if (filter.grandwalkerNameIncludes !== undefined) {
         if (cid === undefined) return false
         const card = getCard(cid)

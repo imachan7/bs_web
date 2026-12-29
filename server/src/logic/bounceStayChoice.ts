@@ -7,7 +7,7 @@ import { entryActive } from "../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../shared/coverage"
 import type { CardInstance, EffectDef, GameState, PendingChoice, PlayerId, ResumeFrame } from "../type"
 import { currentLevel, findBattler, findNexus, getCard, log, pushResumeFrames, suspend } from "./GameState"
-import { canPayDiscardUnderOne, canPayOpponentLifeOneToVoid, canPayReserveOneToSelf, canPayTrashNonSoulOneToLife, canPayVoidOneToLife, canPayVoidOneToSelf, markReviveLimitUsed, maxPayableReviveAction, payDiscardUnderOne, payOpponentLifeOneToVoid, payReserveOneToSelf, payTrashNonSoulOneToLife, payVoidOneToLife, payVoidOneToSelf, placeVoidCoresOnRevived, reviveActionUnpayableReason, reviveLimitBlocked, runReviveThen, startRevivePayAction, startRevivePickManyPayAction, startReviveSummonSpiritFromHand, summonSpiritFromHandCandidates, applyKourinStack, canPayOwnLifeOneToSelf, kourinStackCandidates, payOwnLifeOneToSelf } from "./reviveCostHelpers"
+import { canPayDiscardUnderOne, canPayOpponentLifeOneToVoid, canPayReserveOneToSelf, canPaySourceCoresToTrash, canPayTrashNonSoulOneToLife, canPayVoidOneToLife, canPayVoidOneToSelf, markReviveLimitUsed, matchesRevivePhaseTurn, maxPayableReviveAction, payDiscardUnderOne, payOpponentLifeOneToVoid, payReserveOneToSelf, paySourceCoresToTrash, payTrashNonSoulOneToLife, payVoidOneToLife, payVoidOneToSelf, placeVoidCoresOnRevived, reviveActionUnpayableReason, reviveLimitBlocked, runReviveThen, startRevivePayAction, startRevivePickManyPayAction, startReviveSummonSpiritFromHand, summonSpiritFromHandCandidates, applyKourinStack, canPayOwnLifeOneToSelf, kourinStackCandidates, payOwnLifeOneToSelf } from "./reviveCostHelpers"
 import { suspendBouncePickManyBodies } from "./revivePickMany"
 import { ownHandDiscardModFor } from "./actions/drawDiscard"
 import { queueHandReduced } from "./fieldEventTriggers"
@@ -22,7 +22,7 @@ type ReviveEffect = Extract<EffectDef, { kind: "reviveOnDestroy" }>
 // reviveOnDestroy.cost 本軸（server/src/types/effectDefTrigger.ts の REVIVE_ON_DESTROY_COST_AXES の部分集合）。
 // ここに無い軸を alsoOnReturn 付きで書くと validate-cards が落ちる（#2398）
 export const BOUNCE_STAY_COST_AXES = [
-    "exhaustSelf", "handDiscardOne", "discardUnderOne", "voidOneToSelf", "voidOneToLife",
+    "exhaustSelf", "sourceCoresToTrash", "handDiscardOne", "discardUnderOne", "voidOneToSelf", "voidOneToLife",
     "trashNonSoulOneToLife", "opponentLifeOneToVoid", "coresToLeaving", "summonSpiritFromHand",
     "kourinStack", "ownLifeOneToSelf", "reserveOneToSelf", "action",
 ] as const
@@ -59,10 +59,21 @@ function handDiscardIndices(state: GameState, ownerPid: PlayerId, source: CardIn
     })
 }
 
+function sourceIncludedInBounceStay(state: GameState, ownerPid: PlayerId, inst: CardInstance, source: CardInstance, effect: ReviveEffect): boolean {
+    if (source.instanceId === inst.instanceId) return true
+    const sw = source.waiting
+    if (sw?.kind !== "return" || sw.resolving === true || sw.to === "burst" || sw.byOpponent !== true) return false
+    if (!alsoOnReturnCovers(effect, sw.to)) return false
+    if (effect.reviveGroupAll === "allOwnSpirits") return state.players[ownerPid].field.spirits.includes(source)
+    if (effect.reviveGroupAll === true) return effect.includeSelf === true || matchesTarget(state, ownerPid, source, effect.filter, source.instanceId)
+    return false
+}
+
 function canPayBounceStayCost(state: GameState, ownerPid: PlayerId, inst: CardInstance, source: CardInstance, effect: ReviveEffect): boolean {
     const cost = effect.cost
     if (cost === undefined) return true
     if (cost.exhaustSelf === true) return !source.isRested && source.waiting === undefined
+    if (cost.sourceCoresToTrash !== undefined) return canPaySourceCoresToTrash(state, ownerPid, source, effect, sourceIncludedInBounceStay(state, ownerPid, inst, source, effect)) === null
     if (cost.handDiscardOne === true) return handDiscardIndices(state, ownerPid, source, effect).length > 0
     if (cost.discardUnderOne === true) return canPayDiscardUnderOne(inst) === null
     if (cost.voidOneToSelf === true) return canPayVoidOneToSelf(state, ownerPid, inst, source) === null
@@ -86,6 +97,9 @@ function payBounceStayCost(state: GameState, ownerPid: PlayerId, inst: CardInsta
         if (source.isRested || source.waiting !== undefined) return false
         source.isRested = true
         return true
+    }
+    if (cost.sourceCoresToTrash !== undefined) {
+        return paySourceCoresToTrash(state, ownerPid, source, effect, sourceIncludedInBounceStay(state, ownerPid, inst, source, effect))
     }
     if (cost.handDiscardOne === true) {
         const indices = handDiscardIndices(state, ownerPid, source, effect)
@@ -167,6 +181,7 @@ function findBounceStayOffer(
             for (const effect of getCard(inst.cardId).effects) {
                 if (effect.kind !== "reviveOnDestroy" || effect.scope !== "self" || effect.optional !== true) continue
                 if (!alsoOnReturnCovers(effect, w.to)) continue
+                if (!matchesRevivePhaseTurn(state, ownerPid, effect.phaseTurn)) continue
                 if (!entryActive(state, ownerPid, inst, effect, level)) continue
                 if (reviveLimitBlocked(state, ownerPid, effect, inst)) continue
                 if (!matchesTarget(state, ownerPid, inst, effect.filter, inst.instanceId)) continue
@@ -182,6 +197,7 @@ function findBounceStayOffer(
                 for (const effect of getCard(brave.cardId).effects) {
                     if (effect.kind !== "reviveOnDestroy" || effect.scope !== "self" || effect.whileCombined === undefined || effect.optional !== true) continue
                     if (!alsoOnReturnCovers(effect, w.to)) continue
+                    if (!matchesRevivePhaseTurn(state, ownerPid, effect.phaseTurn)) continue
                     if (!entryActive(state, ownerPid, brave, effect, braveLevel, inst)) continue
                     if (reviveLimitBlocked(state, ownerPid, effect, brave)) continue
                     if (!matchesTarget(state, ownerPid, inst, effect.filter, brave.instanceId)) continue
@@ -198,6 +214,7 @@ function findBounceStayOffer(
             for (const effect of getCard(source.cardId).effects) {
                 if (effect.kind !== "reviveOnDestroy" || effect.scope !== "ownAll" || effect.optional !== true) continue
                 if (!alsoOnReturnCovers(effect, w.to)) continue
+                if (!matchesRevivePhaseTurn(state, ownerPid, effect.phaseTurn)) continue
                 // CB04-070：もともと手元行きなら「手元に置く」確認は行き先が変わらないので聞かない
                 if (w.to === "tegamoto" && "toTegamoto" in effect.revived) continue
                 if (!entryActive(state, ownerPid, source, effect, sourceLevel)) continue

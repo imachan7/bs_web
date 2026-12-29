@@ -131,23 +131,25 @@ const extraTurnAfterThisHandler: ActionHandler<"extraTurnAfterThis"> = (ctx, act
         )
         return
     }
+    const skipSteps = action.skipSteps
+    if (skipSteps !== undefined) {
+        for (const s of skipSteps) {
+            if (s !== "core" && s !== "main") {
+                throw new Error(`extraTurnAfterThis: 想定外の skipSteps=${String(s)}`)
+            }
+        }
+    }
+    const skipLabel =
+        skipSteps && skipSteps.length > 0
+            ? `（追加ターンで${skipSteps.map((s) => (s === "core" ? "コアステップ" : "メインステップ")).join("/")}は行えない）`
+            : ""
     if (!state.extraTurns) state.extraTurns = []
-    state.extraTurns.push(action.skipMainStep === true ? { pid: targetPid, skipMainStep: true } : { pid: targetPid })
+    state.extraTurns.push(skipSteps && skipSteps.length > 0 ? { pid: targetPid, skipSteps: [...skipSteps] } : { pid: targetPid })
     const targetName = state.players[targetPid].name
     if (taken) {
-        log(
-            state,
-            action.skipMainStep === true
-                ? `効果の変更により、${targetName}はこのターン終了後に追加ターンを行う（追加ターンでメインステップは行えない）。`
-                : `効果の変更により、${targetName}はこのターン終了後に追加ターンを行う。`,
-        )
+        log(state, `効果の変更により、${targetName}はこのターン終了後に追加ターンを行う${skipLabel}。`)
     } else {
-        log(
-            state,
-            action.skipMainStep === true
-                ? `${targetName}は、このターン終了後にもう1回自分のターンを行う（追加ターンでメインステップは行えない）。`
-                : `${targetName}は、このターン終了後にもう1回自分のターンを行う。`,
-        )
+        log(state, `${targetName}は、このターン終了後にもう1回自分のターンを行う${skipLabel}。`)
     }
 }
 
@@ -172,7 +174,8 @@ export function advanceTurnPlayer(state: GameState): void {
         state.lastRegularTurnPlayer ??= state.turnPlayer
         state.turnPlayer = nextExtra.pid
         state.isExtraTurn = true
-        if (nextExtra.skipMainStep === true) state.skipMainStepNow = true
+        if (nextExtra.skipSteps?.includes("core")) state.skipCoreStepNow = true
+        if (nextExtra.skipSteps?.includes("main")) state.skipMainStepNow = true
         log(state, `${state.players[nextExtra.pid].name}は追加ターンを行う。`)
         return
     }

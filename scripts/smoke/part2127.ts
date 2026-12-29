@@ -78,7 +78,7 @@ console.log("=== 1. BS48-067 Lv4：相手の BS24-X01 で 相手→自分の追�
     takeLifeAndResolve(s, "p2")
 
     assert((s.extraTurns ?? []).length === 1 && s.extraTurns![0]!.pid === "p2", "067 Lv4 で追加ターンの持ち主が p2 へ書き換わって積まれた")
-    assert(s.extraTurns![0]!.skipMainStep === undefined, "BS24-X01 の追加ターンは skipMainStep なし")
+    assert(s.extraTurns![0]!.skipSteps === undefined, "BS24-X01 の追加ターンは skipSteps なし")
 
     endTurnOf(s, "p1")
     assert(s.turnPlayer === "p2" && s.phase === "main", "相手のターン終了後、p2 の追加ターンが始まる")
@@ -122,7 +122,7 @@ console.log("=== 3. BS46-X09 の効果を変えたとき、自分の追加ター
     assert(handleAction(s, "p1", { type: "nextPhase" }) === null, "p1 アタックステップへ")
     assert(handleAction(s, "p1", { type: "attack", instanceId: koju.instanceId }) === null, "p1 皇獣アタック→ゼウス【神技：6】")
     assert(zeus.cores === 0, "ゼウスのコア6個が消費された")
-    assert((s.extraTurns ?? []).length === 1 && s.extraTurns![0]!.pid === "p2" && s.extraTurns![0]!.skipMainStep === true, "p2 に skipMainStep つきで追加ターンが積まれた")
+    assert((s.extraTurns ?? []).length === 1 && s.extraTurns![0]!.pid === "p2" && s.extraTurns![0]!.skipSteps?.includes("main") === true, "p2 に skipSteps:[main] つきで追加ターンが積まれた")
 
     assert(handleAction(s, "p2", { type: "pass" }) === null, "p2 フラッシュパス")
     assert(handleAction(s, "p1", { type: "pass" }) === null, "p1 フラッシュパス")

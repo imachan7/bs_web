@@ -144,7 +144,7 @@
     "color": "red",
     "count": 2,
     "minCost": 7,
-    "ownMainStepOnly": true
+    "phaseTurn": { "phase": "main", "turn": "own" }
    }
   ]
  },
