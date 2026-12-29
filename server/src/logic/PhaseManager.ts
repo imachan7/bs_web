@@ -217,6 +217,13 @@ function refreshStepCore(state: GameState, pid: PlayerId, withStepRecords: boole
         // 回復は refreshSpirit を通す（「このスピリットが回復したとき」＝onRefreshed を発火させる唯一の入口）
         if (refreshSpirit(state, pid, inst, undefined, true) && !firstRefreshed) firstRefreshed = inst
     }
+    // フィールドにある疲労状態のマジックカードも自分のリフレッシュステップで回復する（Q7748）
+    for (const magic of player.field.magics) {
+        if (magic.isRested) {
+            magic.isRested = false
+            refreshedInstanceIds.add(magic.instanceId)
+        }
+    }
     if (firstRefreshed && !state.winner) fireRefreshedSideEvents(state, pid, firstRefreshed)
 }
 

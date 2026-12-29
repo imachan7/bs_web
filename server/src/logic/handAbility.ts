@@ -14,6 +14,7 @@ import { resolveAction } from "./EffectModules"
 import { queueHandReduced } from "./fieldEventTriggers"
 import { runAccelUse } from "./keywords/accelUse"
 import { runChangeUse } from "./keywords/change"
+import { tryOfferHandUseNegate } from "./magic/negate"
 import { tryArmorShinkaSubstitute } from "./keywords/onstage"
 import { recordOncePerTurnByName } from "./record"
 
@@ -59,15 +60,12 @@ export function doUseHandAbility(
     noteCoverage(effect, "handActivated")
 
     if ("discardSelf" in effect.cost) {
-        if (zone === "hand") payHandCardUseTax(state, pid)
-        if (effect.oncePerTurnByName) recordOncePerTurnByName(state, pid, card.name, effect.timing)
-        player.hand.splice(handIndex, 1)
-        player.trashCards.push(cardId)
-        queueHandReduced(state, pid, 1)
-        notifyCardsPutToTrashByEffect(state, pid, [{ cardId, from: "hand" }])
-        log(state, `${player.name}は手札の${card.name}を破棄して効果を発動した。`)
-        resolveAction(state, pid, null, markPayConfirmed(effect.action), undefined, card.colors, "spirit", undefined, undefined, cardId)
-        if (effect.timing === "flash") passFlash(state, pid)
+        // 手札から自身を破棄して発揮する効果も手札の使用（Q7866）。効果発揮前に割り込む
+        if (zone === "hand") {
+            const res = tryOfferHandUseNegate(state, pid, cardId, { kind: "handDiscardSelf", effectId: effect.id, handIndex, passFlash: effect.timing === "flash" }, handIndex)
+            if (res === "asked" || res === "negated") return null
+        }
+        executeHandDiscardSelf(state, pid, cardId, effect, handIndex, effect.timing === "flash" ? passFlash : undefined)
         return null
     }
 
@@ -107,4 +105,29 @@ export function doUseHandAbility(
 
     const exhaustive: never = effect.cost
     throw new Error(`未対応の handActivated cost: ${String(exhaustive)}`)
+}
+
+// 手札から自身を破棄して発揮する効果の実行（税・回数記録・破棄・通知・解決）。
+// 最初の使用（doUseHandAbility）と、無効化を断った後の再開（magic/negate.ts）の両方から呼ぶ
+export function executeHandDiscardSelf(
+    state: GameState,
+    pid: PlayerId,
+    cardId: string,
+    effect: Extract<EffectDef, { kind: "handActivated" }>,
+    handIndex: number,
+    passFlash: ((state: GameState, pid: PlayerId) => void) | undefined,
+): void {
+    const player = state.players[pid]
+    const card = getCard(cardId)
+    const idx = player.hand[handIndex] === cardId ? handIndex : player.hand.indexOf(cardId)
+    if (idx < 0) return
+    payHandCardUseTax(state, pid)
+    if (effect.oncePerTurnByName) recordOncePerTurnByName(state, pid, card.name, effect.timing)
+    player.hand.splice(idx, 1)
+    player.trashCards.push(cardId)
+    queueHandReduced(state, pid, 1)
+    notifyCardsPutToTrashByEffect(state, pid, [{ cardId, from: "hand" }])
+    log(state, `${player.name}は手札の${card.name}を破棄して効果を発動した。`)
+    resolveAction(state, pid, null, markPayConfirmed(effect.action), undefined, card.colors, "spirit", undefined, undefined, cardId)
+    if (passFlash !== undefined) passFlash(state, pid)
 }

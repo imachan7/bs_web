@@ -11,6 +11,7 @@ import { reservePayableNow } from "./payStages"
 import { hasUsableTrashAccel, hasUsableTrashKourin } from "../../../shared/rules/handUsage"
 import type { CardInstance, GameView, PlayerId } from "../../../server/src/type"
 import {
+    battleSides,
     battlers,
     boardResistanceAgainst,
     burstZoneChoiceId,
@@ -45,16 +46,18 @@ import { isSpectating, sideWord, spectateBattleText, spectatorsBadge } from "./s
 // BS31-004-1 で指定され、いまブロックできる防御側の個体 ID 列（宣言済みの個体は除く）。
 // shared/block.ts の designatedBlockerIds をサーバー（RuleValidator.designatedBlockers）と共有する
 export function activeDesignatedBlockerIds(view: GameView, defenderPid: PlayerId): string[] {
-    if (defenderPid === view.turnPlayer) return []
-    return designatedBlockerIds(view, defenderPid, view.turnPlayer)
+    if (!view.battle) return []
+    const { attackerPid, defenderPid: battleDefenderPid } = battleSides(view)
+    if (defenderPid !== battleDefenderPid) return []
+    return designatedBlockerIds(view, defenderPid, attackerPid)
 }
 
 // 【激突】や強制ブロック効果により、防御側が「ライフで受ける」を選べない理由を返す（受けられるなら null）。
 // 判定はすべて shared/rules.ts / shared/block.ts の共有関数を使う（RuleValidator.validateTakeLife と同じ前提）。
 export function blockObligationReason(view: GameView, defenderPid: PlayerId): string | null {
     if (!view.battle) return null
-    const attackerPid = view.turnPlayer
-    if (defenderPid === attackerPid) return null
+    const { attackerPid, defenderPid: battleDefenderPid } = battleSides(view)
+    if (defenderPid !== battleDefenderPid) return null
     if (view.battle.blockerInstanceId) return null
     if ((view.battle.pendingBlockerIds ?? []).length > 0) {
         return tr`複数体ブロック宣言の途中です（残りのブロッカーを選んでください）`
@@ -372,7 +375,7 @@ export function renderBattle(view: GameView): void {
     }
     el.classList.remove("hidden")
 
-    const attackerPid = view.turnPlayer
+    const { attackerPid, defenderPid } = battleSides(view)
     const attacker = findCombatant(view.players[attackerPid], view.battle.attackerInstanceId)
     if (!attacker) {
         el.textContent = tr`バトル解決中…`
@@ -380,20 +383,20 @@ export function renderBattle(view: GameView): void {
     }
     const m = master(attacker.cardId)
     const bp = effectiveBp(view, attackerPid, attacker)
-    const isDefender = view.you !== attackerPid
+    const isDefender = view.you === defenderPid
     const hasPriority = view.priorityPlayer === view.you
     // ブロック宣言済みか（宣言後はフラッシュが再オープンされる）
     const blocked = !!view.battle.blockerInstanceId
 
-    // ブロッカーの名前・BP（ブロック宣言後のみ算出。相手陣営のフィールドから探す）
+    // ブロッカーの名前・BP（ブロック宣言後のみ算出）
     let blockerText = ""
     if (blocked) {
         // 強制ブロック（相手の効果でアタッカー側のスピリットがブロックする）はブロッカーがアタッカーと同じ陣営
-        const defenderPid: PlayerId = view.battle.blockerPid ?? (attackerPid === "p1" ? "p2" : "p1")
-        const blocker = findCombatant(view.players[defenderPid], view.battle.blockerInstanceId)
+        const blockerPid: PlayerId = view.battle.blockerPid ?? defenderPid
+        const blocker = findCombatant(view.players[blockerPid], view.battle.blockerInstanceId)
         if (blocker) {
             const bm = master(blocker.cardId)
-            const blockerBp = effectiveBp(view, defenderPid, blocker)
+            const blockerBp = effectiveBp(view, blockerPid, blocker)
             blockerText = tr` ブロッカー: ${cardName(bm)}（BP${blockerBp}）。`
         }
     }

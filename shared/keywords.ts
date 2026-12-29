@@ -189,6 +189,8 @@ export const KEYWORD_REGISTRY = {
     makobo: { label: "魔光芒", grant: "engine", vfx: { caption: "魔力のマジック回収", color: "#B57AE0", style: "radiance" } },
     // 26系。kind:"meisai"（tryMeisaiToll で実適用時のみ支払い）
     meisai: { label: "迷彩", grant: "labelOnly", labeled: true, vfx: { caption: "対象選択耐性", color: "#6A9E7D", style: "shield" } },
+    // SD51-X02。挙動は activated（flash）の chooseActionMode（疲労破壊／赤・紫の創界神コア2個を自身に置き無色でブレイヴ全破壊）。【界放】とは別枠
+    mekkaihou: { label: "滅界放", grant: "labelOnly", labeled: true, vfx: { caption: "赤/紫の創界神のコアを置いて発揮", color: "#9B4DCA", style: "awaken" } },
     // SD50-014（F5054-1）。挙動は triggered（onAttack）の chooseActionMode（《煌臨》または【アイカツオンステージ】と同形の入れ替え召喚。Q17088〜Q17092）
     moonOnTheStage: { label: "ムーンオンザステージ", grant: "labelOnly", labeled: true, vfx: { caption: "煌臨または衣装と入れ替えて召喚", color: "#E6A635", style: "speed" } },
     // 保持は Lv 条件のみで判定し selfHasSoulCore を読まない（2026-12-14 ユーザー回答）
@@ -264,6 +266,8 @@ export const KEYWORD_REGISTRY = {
     soulDrive: { label: "ソウルドライブ", grant: "labelOnly", labeled: true, vfx: { caption: "ソウルコアを除外して発揮", color: "#E6A635", style: "soul" } },
     // Q16765：通常コア不可／Q16766：【神速】としては扱わない
     soulSoku: { label: "ソウル神速", grant: "labelOnly", vfx: { caption: "ソウルコアで急襲召喚", color: "#2FA85A", style: "ambush" } },
+    // BS48-X01。挙動は triggered（onAttack）の revealOpen untilMatch repeatMax:3 → moveCards maintainCoreFrom → 残り破棄（Q7742〜Q7744）
+    sousei: { label: "創聖", grant: "labelOnly", labeled: true, vfx: { caption: "創造が出るまでオープンし同時召喚", color: "#E05A2B", style: "radiance" } },
     // SD39-011 ほか。挙動は kourinOntoGrant（onto:"self"）＋soutenCombine（keywords/souten.ts。Q1111〜Q1118。KOURIN.md §7.3）
     souten: { label: "装填", grant: "labelOnly", labeled: true, vfx: { caption: "煌臨元から合体", color: "#5FA8D3", style: "awaken" } },
     // 印刷の【スピリットソウル】は kind:"symbolWhenSummoning" で表す（ここは付与分だけ。P16-13。読むのは cost.ts の activeSummoningSymbolEffects）

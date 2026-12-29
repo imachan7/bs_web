@@ -899,12 +899,11 @@ export function fireFieldEventTriggers(
                 }
             }
             // 「相手によって破壊されたとき」（BS15-061幼竜の揺り籠Lv2）：相手の効果による破壊 **または**
-            // バトルのBP比較による破壊（reviveOnDestroy.when.byOpponentと同じ判定。byOpponentEffectOnlyより広い）
+            // 相手とのバトルのBP比較による破壊（byOpponentEffect には byBattle && sourcePid !== ownerPid が含まれる。自陣同士の相打ちは含めない）
             if (
                 effect.byOpponentOnly &&
                 !(
                     eventInfo?.byOpponentEffect ||
-                    eventInfo?.byBattle ||
                     (event === "ownSpiritDestroyed" && effect.alsoOnVanishByOpponent === true && eventInfo?.vanishedByOpponent === true)
                 )
             )

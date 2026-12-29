@@ -1,9 +1,10 @@
 // blockCost heavyExhaustOwnSpirit（BS42-034-2）のブロック宣言コストの支払い。
 // 宣言の続き（spiritCore／destroyOwnSpirit の支払い）は GameEngine 側が持つため、払い終えたらそちらへ渡す
 import { blockHeavyExhaustCandidates, blockHeavyExhaustTolls } from "../../../shared/block"
+import { battleSides } from "../../../shared/rules/battleSides"
 import { findCombatant } from "../../../shared/rules/tenshin"
 import type { CardInstance, GameState, PlayerId } from "../type"
-import { getCard, log, opponentOf, suspend } from "./GameState"
+import { getCard, log, suspend } from "./GameState"
 import { heavyExhaustSpirit } from "./EffectModules"
 
 // blockCost heavyExhaustOwnSpirit：ブロックするスピリット以外の自分のスピリットを、発生源ごとに1体ずつ選んで
@@ -11,7 +12,8 @@ import { heavyExhaustSpirit } from "./EffectModules"
 // spiritCore／destroy の支払いより先に置く。払い終えたら spiritCore → destroy の支払いへ
 export function payBlockHeavyExhaustTolls(state: GameState, pid: PlayerId, blockerInstanceId: string, from: number, then: () => string | null): string | null {
     if (!state.battle) return "バトルが発生していません"
-    const tolls = blockHeavyExhaustTolls(state, findCombatant(state.players[opponentOf(pid)], state.battle.attackerInstanceId))
+    const { attackerPid } = battleSides(state)
+    const tolls = blockHeavyExhaustTolls(state, findCombatant(state.players[attackerPid], state.battle.attackerInstanceId))
     for (let i = from; i < tolls.length; i++) {
         const rec = tolls[i]!
         const candidates = blockHeavyExhaustCandidates(state, pid, blockerInstanceId, rec)

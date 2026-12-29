@@ -10,6 +10,7 @@ import { battleBlockerIds } from "../../server/src/type"
 import type { Board } from "../board"
 import { card } from "../cardDb"
 import { attackStepUnavailable } from "./attackStepGate"
+import { battleSides } from "./battleSides"
 import { isEndStepLocked } from "./endStepLock"
 import { checkAuraCondition, countAuraCounter, countSpiritsWeighted, effectiveBp } from "./bp"
 import { hostsForWhileCombined } from "./imajin"
@@ -1676,7 +1677,7 @@ export function burstActivationForbidden(board: Board, holderPid: PlayerId, even
                     if (!globalConstraintWindowOpen(board, effect, opp)) continue
                     if (c.destroyedMaxBp !== undefined && (destroyedBp === undefined || destroyedBp > c.destroyedMaxBp)) continue
                     if (c.whileOwnAttackerFamily !== undefined) {
-                        const attacker = board.battle && board.turnPlayer === opp ? combatants(board.players[opp]).find((s) => s.instanceId === board.battle!.attackerInstanceId) : undefined
+                        const attacker = board.battle && battleSides(board).attackerPid === opp ? combatants(board.players[opp]).find((s) => s.instanceId === board.battle!.attackerInstanceId) : undefined
                         if (!attacker || !matchesFamilyFilter(board, opp, attacker, c.whileOwnAttackerFamily)) continue
                     }
                     noteCoverage(effect, "globalConstraint")
@@ -1687,7 +1688,7 @@ export function burstActivationForbidden(board: Board, holderPid: PlayerId, even
                     if (!globalConstraintWindowOpen(board, effect, opp)) continue
                     if (burstCardId === undefined || !card(burstCardId).colors.some((col) => c.colors.includes(col))) continue
                     if (c.whileOwnAttackerKeyword !== undefined) {
-                        const attacker = board.battle && board.turnPlayer === opp ? combatants(board.players[opp]).find((s) => s.instanceId === board.battle!.attackerInstanceId) : undefined
+                        const attacker = board.battle && battleSides(board).attackerPid === opp ? combatants(board.players[opp]).find((s) => s.instanceId === board.battle!.attackerInstanceId) : undefined
                         if (!attacker || !spiritHasKeyword(board, opp, attacker, c.whileOwnAttackerKeyword)) continue
                     }
                     noteCoverage(effect, "globalConstraint")
