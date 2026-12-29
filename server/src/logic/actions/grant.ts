@@ -701,18 +701,21 @@ const redirectUsedMagicHandler: ActionHandler<"redirectUsedMagic"> = (ctx, actio
     const player = state.players[owner]
     const card = getCard(entry.cardId)
     const srcColors = ctx.srcColors ?? card.colors
-    // 元の移動先（手元・トラッシュ）に置かずにコストを支払わずに召喚する共通手順（BS37-X05・BS43-049・BS43-074・BS43-X05）
-    const summonInstead = (pay?: Exclude<EffectPay, "free">): void => {
+    // 元の移動先（手元・トラッシュ）に置かずに召喚する共通手順（BS37-X05・BS43-049・BS43-074・BS43-X05・BS45-051）
+    // costPaid は「ライフから1コスト支払って召喚」（BS45-051）のように、支払いが召喚入口の外で済んでいる形。
+    // pay（固定額）を渡して有償召喚として判定させ、二重に払わないよう costPaid で支払い済みにする。
+    // 無償召喚制限（ゴッドシーカー系）は有償召喚を止めない（Q13239）
+    const summonInstead = (pay?: Exclude<EffectPay, "free">, costPaid?: true): void => {
         const inUseIdx = state.magicsInUse?.findIndex((e) => e.id === entry.id) ?? -1
         if (inUseIdx >= 0) state.magicsInUse!.splice(inUseIdx, 1)
         if (state.magicsInUse?.length === 0) delete state.magicsInUse
         player.trashCards.push(entry.cardId)
-        summonFreeFromTrashIndex(state, owner, sourceName, player.trashCards.length - 1, { ...(pay !== undefined ? { effectPay: pay } : {}), effectSourceColors: srcColors })
+        summonFreeFromTrashIndex(state, owner, sourceName, player.trashCards.length - 1, { ...(pay !== undefined ? { effectPay: pay } : {}), ...(costPaid === true ? { costPaid: true as const } : {}), effectSourceColors: srcColors })
     }
-    const canSummonInstead = (pay?: Exclude<EffectPay, "free">): boolean => {
+    const canSummonInstead = (pay?: Exclude<EffectPay, "free">, costPaid?: true): boolean => {
         const minCores = summonMinCores(state, owner, card)
         const availCores = player.reserve + battlers(player).reduce((s, sp) => s + sp.cores, 0)
-        const payCost = pay !== undefined ? resolveEffectPay(state, owner, card, pay, { fromHand: false, origin: "trash", effectSummon: true, effectSourceColors: srcColors, summonSuppression: undefined }).cost : 0
+        const payCost = pay !== undefined && costPaid !== true ? resolveEffectPay(state, owner, card, pay, { fromHand: false, origin: "trash", effectSummon: true, effectSourceColors: srcColors, summonSuppression: undefined }).cost : 0
         return (
             summonDenial(state, { pid: owner, cardId: entry.cardId, from: "trash", cause: "effect", ...(pay !== undefined ? { paid: true as const } : {}) }) === null &&
             availCores >= minCores + payCost
@@ -754,14 +757,15 @@ const redirectUsedMagicHandler: ActionHandler<"redirectUsedMagic"> = (ctx, actio
                 lifeCost === 0 ||
                 (player.life >= lifeCost &&
                     lifeLossAllowed(state, { pid: owner, amount: lifeCost, cause: "cost", actorPid: owner, sourceType: "magic" }) >= lifeCost)
-            const canSummon = canPay && canSummonInstead()
+            const lifePay = lifeCost > 0 ? { fixed: lifeCost } : undefined
+            const canSummon = canPay && canSummonInstead(lifePay, lifeCost > 0 ? true : undefined)
             const acceptLabel = lifeCost > 0 ? `ライフのコア${lifeCost}個をトラッシュに置いて召喚する` : "召喚する"
             if (chosenOption === undefined && canSummon && state.interactiveTargets) {
                 requestChoice(
                     state,
                     owner,
                     lifeCost > 0
-                        ? `${sourceName}：自分のライフのコア${lifeCost}個を自分のトラッシュに置くことで、${card.name}をトラッシュに置かずにコストを支払わずに召喚しますか？`
+                        ? `${sourceName}：自分のライフから${lifeCost}コスト支払って、${card.name}をトラッシュに置かずに召喚しますか？`
                         : `${sourceName}：${card.name}をトラッシュに置かずに、コストを支払わずに召喚しますか？`,
                     [],
                     false,
@@ -782,7 +786,7 @@ const redirectUsedMagicHandler: ActionHandler<"redirectUsedMagic"> = (ctx, actio
                     fireLifeReducedByEffect(state, owner, owner, taken, "magic", null)
                     if (state.winner) return
                 }
-                summonInstead()
+                summonInstead(lifePay, lifeCost > 0 ? true : undefined)
                 return
             }
         }

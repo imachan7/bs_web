@@ -291,7 +291,7 @@ function finish(ctx: ActionCtx, action: WidePlaceCores, gathered: number, lifeTa
     place(ctx, action, gathered)
     recordPlacedCores(ctx.state, gathered)
     if (lifeTakenCount <= 0 || ctx.state.winner) return
-    fireLifeLostTriggers(ctx.state, ctx.owner, { lifeReduced: lifeTakenCount, lifeLossCause: { pid: ctx.owner, kind: "effect", sourceType: undefined }, ...(action.noOwnBurst === true ? { lifeLossByNoOwnBurst: true as const } : {}) }, "ownFirst")
+    fireLifeLostTriggers(ctx.state, ctx.owner, { lifeReduced: lifeTakenCount, lifeLossCause: { pid: ctx.owner, kind: "effect", sourceType: ctx.srcType, sourceInst: ctx.self }, ...(action.noOwnBurst === true ? { lifeLossByNoOwnBurst: true as const } : {}) }, "ownFirst")
 }
 
 function place(ctx: ActionCtx, action: WidePlaceCores, gathered: number): void {

@@ -9,6 +9,7 @@ import { coreCauseOf } from "./filter"
 import { takeLifeCores } from "../lifeCores"
 import { finishHandLifeGuardThenPay, tryTegamotoLifeDamageGuard } from "../tegamotoLifeGuard"
 import { fireLifeReducedByEffect } from "../lifeReducedTriggers"
+import { normalReserveOf } from "../soulCore"
 
 // 「すべて」でも直近の1イベントぶんだけ。その場所のコアがすでに減っていれば残りぶんだけ戻す
 const voidGainedCoresHandler: ActionHandler<"voidGainedCores"> = (ctx) => {
@@ -21,7 +22,7 @@ const voidGainedCoresHandler: ActionHandler<"voidGainedCores"> = (ctx) => {
     const gp = state.players[g.gainerPid]
     for (const pl of g.places) {
         if (pl.where === "reserve") {
-            const n = Math.min(pl.n, gp.reserve)
+            const n = Math.min(pl.n, normalReserveOf(gp)) // [ソウルコア]はボイドへ行けない（#2399）
             gp.reserve -= n
             if (n > 0) log(state, `${gp.name}のリザーブのコア${n}個をボイドに置いた。`)
         } else if (pl.where === "life") {

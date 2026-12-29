@@ -6662,6 +6662,31 @@ const SCENES = [
       c.notes.push("【超進化】置くコア画面 OK（出どころを変えて召喚まで進む）")
     },
   },
+  // 戻すグラウモンのコアを、場を押さずに欄の中の＋で置ける（スマホでは広げた欄が自分の場を隠す）
+  {
+    id: "cb07ChoshinkaCore",
+    name: "50c 【超進化】CB07-004 グラウモン（戻すスピリットのコアを欄の中の＋で全部置く）",
+    turn: "me",
+    phase: "attack",
+    board: () => ({
+      me: base({ reserve: 1, hand: ["CB07-007", GRIP], field: { spirits: [{ cardId: "CB07-004", cores: 4 }], nexuses: [] } }),
+      opp: base({ field: { spirits: [{ cardId: FILL[1], cores: 2 }], nexuses: [] } }),
+    }),
+    run: async (c) => {
+      await clickSel(c.A, '#my-spirits .card[data-card-id="CB07-004"]')
+      await sleep(500)
+      for (let i = 0; i < 6 && !c.A.querySelector(".pay-sheet"); i++) {
+        const btns = [...c.A.querySelectorAll("#choice-options button")]
+        ;(btns.find((x) => x.textContent.includes("超進化")) ?? btns.find((x) => x.textContent.includes("発動する")) ?? btns[0])?.click()
+        await sleep(700)
+      }
+      for (let i = 0; i < 4; i++) await clickSel(c.A, '.pay-sheet button[data-ps="fld+"]', 300)
+      const text = c.A.querySelector(".pay-sheet")?.innerText ?? ""
+      if (!text.includes("置くコア 5")) throw new Error(`リザーブ1個＋グラウモン4個を置けない: ${text}`)
+      if (text.includes("消滅")) throw new Error(`手札に戻るのに消滅と出ている: ${text}`)
+      c.notes.push("【超進化】グラウモンのコアを欄の中で5個まで置ける OK")
+    },
+  },
   // CB02 u04（FC2-5b）：CB02-X06 エンジェウーモン（ライフのコアを離れる天霊へ配分して残す選択画面）
   {
     id: "cb02AngeLifeDistribute",
@@ -6906,6 +6931,43 @@ const SCENES = [
       const text = c.A.querySelector(card)?.textContent || ""
       if (!/2/.test(text)) throw new Error(`コアが2個に減っていない: ${text}`)
       c.notes.push("神技：2 → 相手のコアを取り除くまで進む OK")
+    },
+  },
+  {
+    id: "gwDomainUse", name: "60c3 【神域】のボタンで相手のライフを減らす（松田 啓人・コア5個）", phase: "attack",
+    board: () => ({
+      me: base({ field: { spirits: [{ cardId: "CB07-X01", cores: 1 }], nexuses: [], grandwalkers: [{ cardId: "CB07-CP01", cores: 5 }] } }),
+      opp: base({ field: { spirits: [{ cardId: FILL[1], cores: 3 }], nexuses: [] } }),
+    }),
+    run: async (c) => {
+      await clickSel(c.A, "#my-spirits .card.clickable", 1200)
+      if (c.A.querySelector("#choice-options button")) await pressOpt(c.A, "発動しない", 700)
+      await press(c.B, "パス")
+      const card = '#my-nexuses .card[data-card-id="CB07-CP01"]'
+      if (isMobile(c)) await clickSel(c.A, card, 600)
+      const btn = [...c.A.querySelectorAll(isMobile(c) ? "#card-dock-buttons button" : `${card} button`)].find((b) => vis(b) && b.textContent.trim() === "神域")
+      if (!btn) throw new Error("【神域】のボタンが出ていない")
+      c.notes.push("【神域】のボタンが出る OK")
+    },
+  },
+  {
+    // #2408：コアの数を選ぶ【神技：3/5】（創界神ゼウス）にもボタンが出て、文字は「神技」
+    id: "gwZeusSkill", name: "60c4 【神技：3/5】のボタン（創界神ゼウス・コア8個）", phase: "attack",
+    board: () => ({
+      me: base({ field: { spirits: spirits(1, 0, 1), nexuses: [], grandwalkers: [{ cardId: "BS46-X09", cores: 8 }] } }),
+      opp: base({ field: { spirits: [{ cardId: FILL[1], cores: 3 }], nexuses: [] } }),
+    }),
+    run: async (c) => {
+      await clickSel(c.A, "#my-spirits .card.clickable", 1200)
+      await press(c.B, "パス")
+      const card = '#my-nexuses .card[data-card-id="BS46-X09"]'
+      if (isMobile(c)) await clickSel(c.A, card, 600)
+      const btn = [...c.A.querySelectorAll(isMobile(c) ? "#card-dock-buttons button" : `${card} button`)].find((b) => vis(b) && b.textContent.trim() === "神技")
+      if (!btn) throw new Error("【神技】のボタンが出ていない（「神域」と出ていたら誤表示）")
+      btn.click()
+      await sleep(900)
+      await pressOpt(c.A, "発動する", 700)
+      c.notes.push("【神技：3/5】のボタンが出て押せる OK")
     },
   },
   {

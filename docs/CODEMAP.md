@@ -1643,6 +1643,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `opponentOf`（fn）
 - `committedSummonReserve`（fn）：召喚中のスピリットの維持コアとして確保済みで、まだリザーブから引かれていない数（#771）。
 - `log`（fn）
+- `takeNegativeCores`（fn）
+- `clampNegativeCores`（fn）
 - `withWaitingEvent`（fn）：── 中断と再開（docs/design/RESUME_STACK.md）──────────────────────────────
 - `setWaitingEvent`（fn）
 - `suspend`（fn）
@@ -2172,6 +2174,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/bounceStayChoice.ts
 
+- `BOUNCE_STAY_COST_AXES`（const）：alsoOnReturn＋optional（戻し待機中の「フィールドに残る」確認）でこのファイルが判定・支払いできる
 - `suspendBounceStayChoiceIfNeeded`（fn）
 - `applyBounceStayChoice`（fn）
 
@@ -3461,6 +3464,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `scaleReviveCostAction`（fn）：pickMany＋cost.action：1体につき払うコスト（count を持つアクション）を times 倍したコストアクションを作る（BS48-049 等）
 - `maxPayableReviveAction`（fn）：pickMany＋cost.action で最大何体ぶん払えるか（1..maxNeeded のうち unpayableReason が null の最大数）
 - `startRevivePickManyPayAction`（fn）：pickMany＋cost.action の支払い本体。bodyIds.length 体ぶんのコストを pay 経由で支払い、
+- `canPayOwnLifeOneToSelf`（fn）：cost.ownLifeOneToSelf（BS33-046-1・BS48-070・CB09-056）の支払い可否と支払い本体。
+- `payOwnLifeOneToSelf`（fn）
+- `kourinStackCandidates`（fn）：cost.kourinStack（BS40-052・CB08-032）で重ねられる手札の添字一覧。条件は無視できず（Q6415。
+- `applyKourinStack`（fn）：cost.kourinStack の重ねる手順。待機（破壊・戻し）を解いて同じ状態で残ったあとに、
 
 ## server/src/logic/reviveDrawCost.ts
 
@@ -4879,6 +4886,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `nexusRow`（fn）：普通のネクサスと、場に出た順に1列で並べる（置き場ごとに並べると、配置のたびに後ろの置き場のカードがずれる）。instanceId は出た順の通し番号
 - `skillButtons`（fn）：使うコアの数で呼び分けるので「起動」ではなく「神技：N」と出し、1枚に2つあれば2つとも出す。コアが足りないものは押せない形で残りの数を出す
+- `domainButtons`（fn）：【神技：N】のボタンに出ない、今使える起動効果。フラッシュで使う【神域】（CB07-CP01 ほか）と、
 - `coreLockedNote`（fn）：コアを動かす場面（自分のメインステップ・支払い中）で押したときに出す理由
 
 ## public/src/ui/hand.ts

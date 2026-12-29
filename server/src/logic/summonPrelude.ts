@@ -378,7 +378,7 @@ export function executeSummonPreludes(
                     pid,
                     {
                         lifeReduced: taken,
-                        lifeLossCause: { pid, kind: "effect", sourceType: srcCard.type },
+                        lifeLossCause: { pid, kind: "effect", sourceType: srcCard.type, sourceInst },
                         ...(action.noOwnBurst === true ? { lifeLossByNoOwnBurst: true as const } : {}),
                     },
                     "ownFirst",
