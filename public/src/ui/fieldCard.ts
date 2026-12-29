@@ -5,7 +5,7 @@ import type { CardInstance, Color, GameView, PlayerId } from "../../../server/sr
 import { COLOR_LABELS } from "../../../data/constants"
 import { braveCombineCandidates, braveExchangeTargets, canDetachBrave } from "../../../shared/summon"
 import { attachCardArt, cardImageUrl, preserveImages } from "../cardArt"
-import {activeConstraints, cantActByTimed, instCantAttack, instCostCantAct, instSingleCoreCantAct, effectiveBp, effectiveColorOverride, minLevelCores, effectActiveAtLevel, boardResistanceAgainst, bravesOf, battlers, findCombatant, instanceSymbolUnits, instColors, instBaseCost, canSwapImajinSlot, ownSymbolColorCount, stepConditionMet, checkAuraCondition, imajinDualSwapHosts, isImajinBrave} from "../../../shared/rules"
+import {activeConstraints, battleSides, cantActByTimed, instCantAttack, instCostCantAct, instSingleCoreCantAct, effectiveBp, effectiveColorOverride, minLevelCores, effectActiveAtLevel, boardResistanceAgainst, bravesOf, battlers, findCombatant, instanceSymbolUnits, instColors, instBaseCost, canSwapImajinSlot, ownSymbolColorCount, stepConditionMet, checkAuraCondition, imajinDualSwapHosts, isImajinBrave} from "../../../shared/rules"
 import { payingCardId, payingPreludeSpecs, paySourceSplitOf, spendableNormals } from "./paying"
 import { preludeTargetOf } from "../../../shared/rules/summonPrelude"
 import { soulCoreRemovableOn, soulCoreSelectableOn, syncPayDelta, usableOn } from "./payStages"
@@ -609,12 +609,13 @@ export function fieldCardEl(
     const bp = effectiveBp(view, ownerPid, inst)
     const myTurn = view.turnPlayer === view.you
     const myMainFree = myTurn && view.phase === "main" && !view.battle
-    const isDefender = !!view.battle && !myTurn
+    const sides = view.battle ? battleSides(view) : null
+    const isDefender = sides !== null && sides.defenderPid === view.you
     // 防御側の応答（ブロック）が可能か：フラッシュタイミングの外（フラッシュ①終了後）でのみ行える
     const canDefend = isDefender && !view.isFlashTiming
-    // ブロック判定用：現在のバトルのアタッカー（攻撃側は常にターンプレイヤー）
-    const attacker = view.battle
-        ? findCombatant(view.players[view.turnPlayer], view.battle.attackerInstanceId)
+    // ブロック判定用：現在のバトルのアタッカー
+    const attacker = view.battle && sides
+        ? findCombatant(view.players[sides.attackerPid], view.battle.attackerInstanceId)
         : undefined
 
     const el = document.createElement("div")
@@ -1356,11 +1357,12 @@ export function fieldCardEl(
         } else if (
             canDefend &&
             !view.battle?.blockerInstanceId &&
+            inst.instanceId !== view.battle?.attackerInstanceId &&
             !singleCoreLocked &&
             !costLocked &&
             level >= 1 &&
             (m.type !== "ultimate" || isDesignated) &&
-            (!attacker || canBlockAttacker(view, ownerPid, inst, view.turnPlayer, attacker, isDesignated ? { ignoreRested: true } : undefined))
+            (!attacker || !sides || canBlockAttacker(view, ownerPid, inst, sides.attackerPid, attacker, isDesignated ? { ignoreRested: true } : undefined))
         ) {
             el.classList.add("clickable", "usable")
         }

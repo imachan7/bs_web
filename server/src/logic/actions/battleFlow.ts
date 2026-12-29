@@ -34,6 +34,7 @@ import { destroyCombinedBrave, destroyCombinedBraves, returnCombinedBraveToHand,
 import { isImajinBrave } from "../../../../shared/rules/imajin"
 import { noteCoverage } from "../../../../shared/coverage"
 import { cardHasColor, cardHasFamily, cardNameContains, effectiveBp, instColors, hasGlobalConstraint, instBaseCost, instIsCombined, isTrashCardProtected, matchesCostFilter, checkAuraCondition, directAttackFilterOf, mustBeAttackTargetIds, battlers, instEffectsSuppressed, noteHeldKeyword } from "../../../../shared/rules"
+import { battleSides } from "../../../../shared/rules/battleSides"
 import { attackStepEndBlockedByEffect } from "../../../../shared/rules/attackStepGate"
 import { entryActive } from "../../../../shared/rules/effectStop"
 import { matchesDirectedAttackFilter } from "../../../../shared/block"
@@ -263,16 +264,16 @@ const swapBattlerHandler: ActionHandler<"swapBattler"> = (ctx, action) => {
             log(state, `${sourceName}：バトルが発生していないため使用できなかった。`)
             return
         }
-        const battleAttackerPid = state.turnPlayer
-        const battleDefenderPid = opponentOf(battleAttackerPid)
+        const { attackerPid: battleAttackerPid, defenderPid: battleDefenderPid } = battleSides(state)
         let swapSide: "attacker" | "blocker"
         let currentBattlerId: string
-        if (owner === battleAttackerPid) {
-            swapSide = "attacker"
-            currentBattlerId = state.battle.attackerInstanceId
-        } else if (owner === battleDefenderPid && state.battle.blockerInstanceId) {
+        // 持ち主自身へのアタックでは両方が自分側になる。アタックしている方は効果を受けない（BS48-X10）のでブロッカーを先に見る
+        if (owner === battleDefenderPid && state.battle.blockerInstanceId) {
             swapSide = "blocker"
             currentBattlerId = state.battle.blockerInstanceId
+        } else if (owner === battleAttackerPid) {
+            swapSide = "attacker"
+            currentBattlerId = state.battle.attackerInstanceId
         } else {
             log(state, `${sourceName}：使用者がバトルに参加していないため使用できなかった。`)
             return

@@ -1,16 +1,17 @@
 // 制約 blockSpiritAllCoresToTrash（BS37-X02）のブロック宣言コストの支払い。
 // 宣言の続き（destroyOwnSpirit の支払い）は GameEngine 側が持つため、払い終えたらそちらへ渡す
 import { blockSpiritCoreCandidates, blockSpiritCoreTolls } from "../../../shared/block"
+import { battleSides } from "../../../shared/rules/battleSides"
 import { findCombatant } from "../../../shared/rules/tenshin"
 import type { CardInstance, GameState, PlayerId } from "../type"
-import { findBattler, getCard, log, opponentOf, suspend } from "./GameState"
+import { findBattler, getCard, log, suspend } from "./GameState"
 import { instColors, removeCoresToTrash } from "./EffectModules"
 
 // 制約 blockSpiritAllCoresToTrash：自分のスピリット1体のコアすべてをトラッシュに置く支払いを、発生源ごとに1回ずつ払う（from 番目から）。
 // 払い終えたら destroyOwnSpirit の支払いへ。対話時は候補が2体以上ならブロックする側が選び、選択からは次の番号で戻ってくる
 export function payBlockSpiritCoreTolls(state: GameState, pid: PlayerId, blockerInstanceId: string, from: number, then: () => string | null): string | null {
     if (!state.battle) return "バトルが発生していません"
-    const attackerPid = opponentOf(pid)
+    const { attackerPid } = battleSides(state)
     const tolls = blockSpiritCoreTolls(state, attackerPid, findCombatant(state.players[attackerPid], state.battle.attackerInstanceId))
     for (let i = from; i < tolls.length; i++) {
         const toll = tolls[i]!
@@ -37,7 +38,7 @@ export function payBlockSpiritCoreTolls(state: GameState, pid: PlayerId, blocker
 
 // コア除去はアタッカー側の効果（相手によってコアを取り除かれた扱い。Q6066・Q16810・Q16811）。帰属は toll の発生源
 export function payBlockSpiritCoreToll(state: GameState, pid: PlayerId, sp: CardInstance, toll: { sourceInstanceId: string; count?: number }): void {
-    const attackerPid = opponentOf(pid)
+    const { attackerPid } = battleSides(state)
     const source = findBattler(state.players[attackerPid], toll.sourceInstanceId)
     const amount = toll.count ?? sp.cores
     const coreLabel = toll.count !== undefined ? `コア${String(toll.count)}個` : "コアすべて"

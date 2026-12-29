@@ -1,16 +1,17 @@
 // blockCost spiritCoreToVoid（BS43-X02）／spiritCoreToTrash（CB02-018・019）のブロック宣言コストの支払い。
 // 宣言の続き（destroyOwnSpirit の支払い）は GameEngine 側が持つため、払い終えたらそちらへ渡す
 import { blockSpiritCoreMoveCandidates, blockSpiritCoreMoveTolls, type SpiritCoreMoveToll } from "../../../shared/block"
+import { battleSides } from "../../../shared/rules/battleSides"
 import { findCombatant } from "../../../shared/rules/tenshin"
 import type { CardInstance, GameState, PlayerId } from "../type"
-import { getCard, log, opponentOf, suspend } from "./GameState"
+import { getCard, log, suspend } from "./GameState"
 import { removeCoresToTrash, removeCoresToVoid } from "./EffectModules"
 
 // 自分のスピリットのコアを、合わせて必要な個数だけボイドかトラッシュに置く（1個ずつ from 番目から）。
 // 払い終えたら destroyOwnSpirit の支払いへ。対話時は候補が2体以上ならブロックする側が選び、選択からは次の番号で戻ってくる
 export function payBlockSpiritCoreMoveTolls(state: GameState, pid: PlayerId, blockerInstanceId: string, from: number, then: () => string | null): string | null {
     if (!state.battle) return "バトルが発生していません"
-    const attackerPid = opponentOf(pid)
+    const { attackerPid } = battleSides(state)
     const tolls = blockSpiritCoreMoveTolls(state, findCombatant(state.players[attackerPid], state.battle.attackerInstanceId))
     for (let i = from; i < tolls.length; i++) {
         const toll = tolls[i]!

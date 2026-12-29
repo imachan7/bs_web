@@ -423,6 +423,8 @@ export type SoulCoreLocation =
 // 書き換えは logic/battler.ts の setBattler だけ（種類としてバトルできないものを入れないため）
 export interface BattleState {
     readonly attackerInstanceId: string
+    readonly attackerPid?: PlayerId // アタックしている個体の持ち主。省略＝ターンプレイヤー（BS48-X10 等で相手側になる）
+    readonly defenderPid?: PlayerId // アタックされているプレイヤー。省略＝ターンプレイヤーの相手（BS48-X10 では attackerPid と同じ）
     readonly blockerInstanceId: string | null // **実際にバトルするブロッカー**。複数体ブロック（blockRequiresCount）でも1体しか入らない
     readonly coBlockerInstanceId?: string // 【連刃】で同時にバトルする2体目のブロッカー（BS31-X01）。無いバトルは1体ブロックで現行どおり
     renjin?: { sourceInstanceId: string; seq: number; sourceColors: Color[]; levels?: number[] } // 【連刃】の義務（action renjin が立てる）。バトル側に持つので、合体アタッカーが破壊されてブレイヴが残っても義務と比較は残る（Q5331）。seq は指定アタックとの後勝ち判定（Q943）。sourceColors は義務を受けない個体（装甲等）の判定用に発揮時の色を控える。levels 指定時は義務判定で発生源の現在Lvと照らす（Q18673）
