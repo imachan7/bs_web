@@ -867,6 +867,7 @@ export function instCantBlockByCost(board: Board, inst: CardInstance): boolean {
 // （BS13-043鳥人イカロッシュ）
 export function instAttackRequiresCoreToll(board: Board, attackerPid: PlayerId, inst: CardInstance): number {
     const costsOfAttacker = instAllCosts(inst)
+    const counted = new Set<string>()
     let total = 0
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         for (const source of effectSources(board, pid)) {
@@ -881,16 +882,12 @@ export function instAttackRequiresCoreToll(board: Board, attackerPid: PlayerId, 
                 if (constraint.side === "opponent" && attackerPid === pid) continue
                 // phase/turn指定時は発生源の持ち主(pid)基準（attackPayTollCountと同じ読み）
                 if (effect.phase !== undefined && board.phase !== effect.phase) continue
-                if (
-                    effect.turn !== undefined &&
-                    effect.turn !== "both" &&
-                    (effect.turn === "own") !== (board.turnPlayer === pid)
-                )
-                    continue
+                if (effect.turn !== undefined && effect.turn !== "both" && (effect.turn === "own") !== (board.turnPlayer === pid)) continue
                 const maxCost = constraint.maxCost
                 if (maxCost !== undefined && !costsOfAttacker.some((cost) => cost <= maxCost)) continue
                 if (constraint.filter !== undefined && !matchesTarget(board, attackerPid, inst, constraint.filter, source.instanceId)) continue
-                // 重複する（Q22609・Q24150・Q16650・Q3300）
+                if (constraint.noStack) { const k = `${pid}:${card(source.cardId).name}`; if (counted.has(k)) continue; counted.add(k) }
+                // 重複する（Q22609・Q24150・Q16650・Q3300）。noStack:true のときは同じカード名で1回のみ（WSB-12・BS49-085）
                 noteCoverage(effect, "globalConstraint")
                 total += constraint.count ?? 1
             }

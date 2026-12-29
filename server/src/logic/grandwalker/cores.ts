@@ -54,7 +54,9 @@ export function takeCoresFromGrandwalker(
     const gwPlayer = state.players[gwOwner]
     const destOwner = placeOpts?.destOwner ?? actorPid
     const normals = normalCoresOn(gwPlayer, gw)
-    const takeable = destOwner !== gwOwner && (to === "self" || to === "ownSpirit") ? normals : grandwalkerTakeableCores(state, gwOwner, gw, to, actorPid)
+    const takeable = destOwner !== gwOwner && (to === "self" || to === "ownSpirit")
+        ? Math.min(normals, grandwalkerTakeableCores(state, gwOwner, gw, to, actorPid, state.currentEffectSource))
+        : grandwalkerTakeableCores(state, gwOwner, gw, to, actorPid, state.currentEffectSource)
     const actual = Math.min(count, takeable)
     if (actual <= 0) return 0
     const movesSoul = to !== "void" && destOwner === gwOwner && gwPlayer.soulCore?.zone === "instance" && gwPlayer.soulCore.instanceId === gw.instanceId && actual > normals
@@ -96,13 +98,13 @@ export function takeCoresFromGrandwalker(
 // 非対話で取る創界神を自動で選ぶ：取れるコア数が最も多いもの（同数は場の先頭側）
 function pickAutoTakeTarget(state: GameState, cands: { pid: PlayerId; inst: CardInstance }[], to: GrandwalkerCoreTo, actorPid: PlayerId): { pid: PlayerId; inst: CardInstance } {
     return cands.reduce((best, cur) =>
-        grandwalkerTakeableCores(state, cur.pid, cur.inst, to, actorPid) > grandwalkerTakeableCores(state, best.pid, best.inst, to, actorPid) ? cur : best,
+        grandwalkerTakeableCores(state, cur.pid, cur.inst, to, actorPid, state.currentEffectSource) > grandwalkerTakeableCores(state, best.pid, best.inst, to, actorPid, state.currentEffectSource) ? cur : best,
     )
 }
 
 const takeGrandwalkerCoresHandler: ActionHandler<"takeGrandwalkerCores"> = (ctx, action) => {
     const { state, owner, self, sourceName, targetInstanceId, chosenOption } = ctx
-    const takeableOf = (m: { pid: PlayerId; inst: CardInstance }): number => grandwalkerTakeableCores(state, m.pid, m.inst, action.to, owner)
+    const takeableOf = (m: { pid: PlayerId; inst: CardInstance }): number => grandwalkerTakeableCores(state, m.pid, m.inst, action.to, owner, state.currentEffectSource)
     const matches = matchingGrandwalkers(state, owner, action.pick, self).filter((m) => takeableOf(m) > 0)
     if (matches.length === 0) {
         recordGrandwalkerCores(state, action.movedSoFar ?? 0)
@@ -420,7 +422,12 @@ const placeGrandwalkerCoresHandler: ActionHandler<"placeGrandwalkerCores"> = (ct
             }
             case "self": {
                 if (self === null) return 0
-                if (getCard(self.cardId).type === "nexus") return normalCoresOn(state.players[owner], self)
+                if (getCard(self.cardId).type === "nexus") {
+                    if (state.players[owner].field.grandwalkers.some((g) => g.instanceId === self.instanceId)) {
+                        return Math.min(normalCoresOn(state.players[owner], self), grandwalkerTakeableCores(state, owner, self, "self", owner, state.currentEffectSource))
+                    }
+                    return normalCoresOn(state.players[owner], self)
+                }
                 return coreRemovalAllowed(state, {
                     ownerPid: owner,
                     target: self,

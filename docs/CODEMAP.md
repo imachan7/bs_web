@@ -460,6 +460,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `normalCoresOn`（fn）
 - `soulCoreInReserve`（fn）
 - `coreFloorFor`（fn）
+- `grandwalkerCoresProtected`（fn）：創界神ネクサス上のコア移動が globalConstraint coresProtected（includeGrandwalkers:true）で止められているか（WSB-10・B…
 - `coreProtectionFloor`（fn）
 - `coreProtectionLeaveFloor`（fn）
 - `coreProtectedBy`（fn）
@@ -984,6 +985,12 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `ALL_ARMOR_NAMES`（const）：効果名に「装甲」を含む耐性のすべて（【弾幕】は「装甲」を含まないため入れない）
 - `Pierce`（型）：名前で挙げた耐性だけが防げる（空なら何でも貫く）／名前で挙げた耐性だけを貫く
 - `pierces`（fn）：貫通 pierce が、耐性 by（null＝「効果を受けない」「破壊されない」「疲労しない」など名前の無い耐性）を貫くか
+
+## shared/rules/pierceGrant.ts
+
+- `PierceGrantCategory`（型）
+- `PierceGrantSource`（型）
+- `grantedPierceFor`（fn）
 
 ## shared/rules/presentHandAbility.ts
 
@@ -1797,6 +1804,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/actions/filter.ts
 
 - `attemptOf`（fn）：耐性判定（EffectModules.resistanceAgainst / isResisted）へ渡す「何をしようとしているか」を
+- `effectivePierceFor`（fn）：継続効果（pierceGrant・WSB-9）で付与された貫通をアクションの pierce と合算する。
 - `exhaustCauseOf`（fn）：疲労・コア除去の入口へ渡す原因を ActionCtx から組み立てる（#1641）。
 - `coreCauseOf`（fn）
 - `FilterCarrier`（型）：normalizeFilter に渡せるアクションの形。filter を持つアクションはすべてこれを満たす。

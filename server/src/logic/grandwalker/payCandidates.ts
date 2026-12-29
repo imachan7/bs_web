@@ -16,7 +16,7 @@ function candidatesAfterTake(state: GameState, owner: PlayerId, self: CardInstan
     return matchingGrandwalkers(state, owner, cost.pick)
         .filter((m) => m.pid === owner)
         .filter((m) => {
-            const takeable = grandwalkerTakeableCores(state, m.pid, m.inst, cost.to, owner)
+            const takeable = grandwalkerTakeableCores(state, m.pid, m.inst, cost.to, owner, state.currentEffectSource)
             return takeable >= need && usable(m.inst, cost.count === "all" ? takeable : need)
         })
         .map((m) => m.inst)

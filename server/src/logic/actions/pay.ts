@@ -849,7 +849,7 @@ const anyCapacity = (state: GameState, owner: PlayerId, self: CardInstance | nul
     if (cost.type === "takeGrandwalkerCores" && cost.upTo === true) {
         const matches = matchingGrandwalkers(state, owner, cost.pick, self)
         if (matches.length === 0) return 0
-        const takeables = matches.map((m) => grandwalkerTakeableCores(state, m.pid, m.inst, cost.to, owner))
+        const takeables = matches.map((m) => grandwalkerTakeableCores(state, m.pid, m.inst, cost.to, owner, state.currentEffectSource))
         const maxByShare = cost.share === "spread" ? takeables.reduce((a, b) => a + b, 0) : Math.max(...takeables)
         return cost.count === "all" ? maxByShare : Math.min(cost.count, maxByShare)
     }
@@ -1122,6 +1122,13 @@ function judgePay(
         if (gwInc !== null) {
             c = gwInc.excludeIds.length > 0 ? { ...c, includeGrandwalker: true, excludeGrandwalkerIds: gwInc.excludeIds } : { ...c, includeGrandwalker: true }
         }
+    }
+    // 【小界放】等で【神技】を「コアをボイドに置いたものとして」発揮するとき、コストが
+    // sequence（grandwalkerCores＋手札破棄等、BS45-X07【神技：3】）でも grandwalkerCores 分は
+    // 判定・支払いの両方から外す。残りのコスト（手札破棄等）は通常どおり払う
+    if (action.grandwalkerCoresTreatedAsPaid === true && c.type === "sequence") {
+        const rest = c.actions.filter((a) => a.type !== "grandwalkerCores")
+        c = rest.length === 0 ? { type: "noop" } : { ...c, actions: rest }
     }
     const soulPaidAsIf = soulCoreToTrashTreatedAsPaid(state, owner, self, c)
     const canPaySoulRewrite = canPaySelfSoulCoreRewrite(state, owner, self, c, soulPaidAsIf)
