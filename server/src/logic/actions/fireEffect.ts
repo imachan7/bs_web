@@ -1,6 +1,7 @@
 // 効果を発揮させる（ACTION_VOCABULARY §3）：自分のスピリットの『召喚時』『破壊時』効果を、その出来事なしに発揮させる。
 // 通常の誘発と同じ経路（fireTrigger）を通すので、条件・「〜できる」・ターンに1回もそのまま見る（2026-09-27 ユーザー確認）
 import { entryActive } from "../../../../shared/rules/effectStop"
+import { noteCoverage } from "../../../../shared/coverage"
 import type { ActionHandler, ActionRegistry } from "./types"
 import type { CardInstance, EffectAction, EffectDef, GameState, PlayerId, ResolvedTargetFilter } from "../../type"
 import { getCard, log, pushSameEffectContinuation, resolveInOrder, suspend } from "../GameState"
@@ -10,6 +11,7 @@ import { requestCardChoice, targetableSpirits } from "../targeting"
 import { bravesOf, currentLevel, effectActiveAtLevel, headingRewritesOn, matchesTarget, noSummonTriggerByCost } from "../../../../shared/rules"
 import { normalizeFilter, SELF_REQUIRED } from "./filter"
 import { fireKeyword, keywordEntries } from "../keywords/keywordRepeat"
+import { stripBurstSelfMove } from "../keywords/opponentDiscardedBurst"
 
 type FireEffect = Extract<EffectAction, { type: "fireEffect" }>
 type Triggered = Extract<EffectDef, { kind: "triggered" }>
@@ -57,6 +59,11 @@ function byOpponentDestroyOrVanishEntries(state: GameState, owner: PlayerId, src
 function effectGroupsWithLabel(state: GameState, owner: PlayerId, inst: CardInstance, action: FireEffect): { ids: string[]; label: string }[] {
     // keyword 枝：今のLvで持つラベル付きエントリだけが候補（Q12055・Q12059）
     if ("keyword" in action) return groupEffects(keywordEntries(state, owner, inst, action.keyword).map((e) => e.effect))
+    // burst 枝：場のスピリットが持つバースト効果（バースト条件は見ない。WS-5・BS48-015）
+    if ("burst" in action) {
+        const list = getCard(inst.cardId).effects.filter((e): e is Extract<EffectDef, { kind: "burst" }> => e.kind === "burst")
+        return list.map((e, i) => ({ ids: [e.id], label: list.length > 1 ? `バースト効果${i + 1}` : "バースト効果" }))
+    }
     const level = currentLevel(inst).level
     if (action.trigger === "onDestroyOrVanishByOpponent") {
         const entries = [inst, ...bravesOf(state.players[owner], inst)].flatMap((src) => byOpponentDestroyOrVanishEntries(state, owner, src, level))
@@ -171,6 +178,19 @@ const fireEffectHandler: ActionHandler<"fireEffect"> = (ctx, action) => {
     const fire = (inst: CardInstance, ids?: string[]): void => {
         if ("keyword" in action) {
             fireKeyword(state, owner, inst, action.keyword, sourceName, ids !== undefined ? { entryIds: ids } : {})
+            return
+        }
+        if ("burst" in action) {
+            const list = getCard(inst.cardId).effects.filter(
+                (e): e is Extract<EffectDef, { kind: "burst" }> => e.kind === "burst" && (ids === undefined || ids.includes(e.id)),
+            )
+            for (const e of list) {
+                noteCoverage(e, "burst")
+                log(state, `${sourceName}：${getCard(inst.cardId).name}のバースト効果をこのスピリットの効果として発揮する。`)
+                // Q7692：すでに場にいるこのスピリットの効果として発揮するので、from:"burst" の召喚等は無操作にする
+                ctx.resolve(stripBurstSelfMove(e.action))
+                if (state.winner || state.pendingChoice) return
+            }
             return
         }
         if (action.soryoOnly) ids = soryoIds(inst)

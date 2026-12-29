@@ -13,6 +13,7 @@ import type { CardPick, EffectAction, GameState, PlayerId, SymbolMark } from "..
 import { braveBothSlotsMet, combinedSpiritSymbolColors, effectiveBp, matchesTarget, ownAllBattlersHaveFamily, ownAllHaveFamily, ownAllHaveTeam, ownAllNexusesHaveFamily, ownAllSpiritsHaveFamily, ownFamilyNameKindsAtLeast, ownTeamAtLeast } from "../../../shared/rules"
 import { ownImajinHasTwoSpirits } from "../../../shared/rules/imajin"
 import { matchingGrandwalkers } from "../../../shared/rules/grandwalker"
+import { findCombatant } from "../../../shared/rules/tenshin"
 import { rensaIgnoresCondition } from "../../../shared/rules/rensa"
 import { selfHasSoulCore, soulCoreInZone } from "../../../shared/rules/soulCore"
 import { uTriggerHittingNow } from "../../../shared/rules/uTrigger"
@@ -20,6 +21,13 @@ import { isYamiOugiKeyword, yamiOugiConditionIgnored } from "../../../shared/rul
 import { ownCardsOnlyColor, ownFieldSymbolsOnly } from "../../../shared/rules/symbols"
 import { unknownCondition } from "../../../shared/unknownCondition"
 import { instSummonedFrom } from "./triggeredCondition"
+import { rewrittenLastCostIn } from "./deckMillBonus"
+
+// FW1-8（BS48-071）：cond.last／lastAll の costIn にコスト一覧の書き換えを通す
+function lastPick(ctx: ActionCtx, pick: CardPick): CardPick {
+    const rewritten = rewrittenLastCostIn(ctx.state, ctx.owner, ctx.self === null ? undefined : getCard(ctx.self.cardId).name, pick.costIn)
+    return rewritten === undefined ? pick : { ...pick, costIn: rewritten }
+}
 
 // if の条件判定。ifHandler と、AI の「払って発揮するか」の判断（server/src/ai/legalMoves.ts）が共用する
 export function ifCondMet(
@@ -45,9 +53,9 @@ export function ifCondMet(
         : "lastCombined" in cond
         ? lastLeftCombinedOf(state)
         : "last" in cond
-        ? lastMovedOf(state).some((id) => matchesPick(id, cond.last, lastLeftCostOf(state, id)))
+        ? lastMovedOf(state).some((id) => matchesPick(id, lastPick(ctx, cond.last), lastLeftCostOf(state, id)))
         : "lastAll" in cond
-          ? lastMovedOf(state).length > 0 && lastMovedOf(state).every((id) => matchesPick(id, cond.lastAll, lastLeftCostOf(state, id))) // 0枚は不成立
+          ? lastMovedOf(state).length > 0 && lastMovedOf(state).every((id) => matchesPick(id, lastPick(ctx, cond.lastAll), lastLeftCostOf(state, id))) // 0枚は不成立
           : "lastMatchesEach" in cond
           ? lastMovedMatchesEach(state, cond.lastMatchesEach)
           : "ownCardsOnlyColor" in cond
@@ -97,7 +105,13 @@ export function ifCondMet(
           ? self !== null && self.isRested === cond.selfRested
           : "blockedAttacker" in cond
           ? ((t, f) => t !== null && f !== SELF_REQUIRED && matchesTarget(state, t.pid, t.inst, f, self?.instanceId))(
-                state.battle?.attackerInstanceId && state.battle.blockerInstanceId === self?.instanceId ? findSpiritAny(state, state.battle.attackerInstanceId) : null,
+                state.battle?.attackerInstanceId && state.battle.blockerInstanceId === self?.instanceId
+                    ? (findSpiritAny(state, state.battle.attackerInstanceId) ??
+                          (() => {
+                              const attackerInst = findCombatant(state.players[state.turnPlayer], state.battle!.attackerInstanceId!)
+                              return attackerInst !== undefined ? { pid: state.turnPlayer, inst: attackerInst } : null
+                          })())
+                    : null,
                 normalizeFilter(ctx, { filter: cond.blockedAttacker }),
             )
           : "selfSymbolColor" in cond

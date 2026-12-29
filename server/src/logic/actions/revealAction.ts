@@ -12,7 +12,7 @@ import { summonVoidToll } from "../../../../shared/rules/summonToll"
 import { suppressionContextFromEffect } from "../../../../shared/rules/summonSuppression"
 import { isImajinBrave } from "../../../../shared/rules/imajin"
 import { isSagaBrave } from "../../../../shared/rules/sagaBrave"
-import { cardHasAccel, isMagicCard, revealedAsEffect } from "../../../../shared/rules"
+import { allBraveHosts, cardHasAccel, isMagicCard, revealedAsEffect } from "../../../../shared/rules"
 import { askSurchargePay, canPayFreeSummonSurcharge, payFreeSummonSurchargeKeeping, payVoidToll, surchargeOwed } from "../summonSurcharge"
 import { askSummonCores, summonPayPlan } from "../summonCores"
 import { askMaintainCoreSource, maintainCoreSourceCandidates, pickDefaultMaintainCoreSource, settleMaintainCoreSourceDeplete, takeMaintainCoreToReserve } from "../maintainCoreFrom"
@@ -21,8 +21,9 @@ import { normalReserveOf, placeSoulCoreOnSummoned, reserveSoulCoreMustBePlaced, 
 import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
 import type { CardInstance, CardPick, EffectAction, GameState, Keyword, KeywordResolvedRecord, PlayerId, PlayerState } from "../../type"
 import { createInstance, currentLevel, getCard, log, summonMinCores, pushResumeFrames, resolveInOrder, suspend } from "../GameState"
-import { anyDeckOpenItems, deckOpenSourceFromCtx, offerAnyDeckOpenToHand, openedByEntries, openedByGrandwalkerSkillEntries, openedBySourceEntries, stepAnyDeckOpenToHand } from "../keywords/openedBy"
+import { anyDeckOpenItems, deckOpenSourceFromCtx, offerAnyDeckOpenToHand, openedByEntries, openedBySourceDeckOpenActionEntries, openedBySourceEntries, stepAnyDeckOpenToHand } from "../keywords/openedBy"
 import { collectOpenedExtraToHand, runOpenedExtraToHand } from "../keywords/openedExtraToHand"
+import { collectOpenedDirectCombineSlots } from "../keywords/openedDirectCombineSummon"
 import { makeOpenBothAccelDeclareAction, makeRevealedAccelDeclareAction, stepDeclareRevealedAccel } from "../keywords/revealedAccel"
 import { startOpenBothSummonAfter } from "./openBothSummon"
 import { withKeywordResolvedRecord } from "../keywords/keywordResolved"
@@ -615,7 +616,7 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
             if (action.skipOracle) inst.noOracle = true
             if (action.returnToDeckBottomAtEndStep) inst.returnToDeckBottomAtEndStep = true
             if (action.destroyAtBattleEnd) inst.destroyAtBattleEnd = true
-            const braveHost = hostId === undefined ? undefined : battlers(player).find((sp) => sp.instanceId === hostId)
+            const braveHost = hostId === undefined ? undefined : allBraveHosts(player).find((sp) => sp.instanceId === hostId)
             if (braveHost !== undefined) attachBrave(state, owner, braveHost, inst, { summoned: true })
             else placeSummonedOnField(state, owner, inst)
             // 【フレンド】【増食】の召喚が実際に起きたことを包みへ報告する（§4.2 D の
@@ -1034,16 +1035,18 @@ const revealOpenHandler: ActionHandler<"revealOpen"> = (ctx, action) => {
     if (from !== "burst" && !state.pendingChoice) {
         const items = anyDeckOpenItems(state, revealed.map((cardId) => ({ pid: srcPid, cardId })), deckOpenSourceFromCtx(ctx))
         if (items.length > 0) postOpen.push({ action: { type: "addOpenedToHand", items, cursor: 0 } })
+        // 場のカードの「自分のデッキが効果でオープンされたとき、その中の神話ブレイヴ1枚を創界神ネクサスへ直接合体召喚できる」（WSB-6・BS49-063/072）
+        const directCombineSlots = collectOpenedDirectCombineSlots(state, srcPid)
+        if (directCombineSlots.length > 0) postOpen.push({ action: { type: "openedDirectCombineSummonStep", slots: directCombineSlots, cursor: 0 } })
         // デッキからオープンされたカード自身の【アクセル】使用宣言（F47-27。SD47-006。Q19783）。
         // 召喚する対象の指定（後続の moveCards）より前に宣言を取り、発揮は派生の束へ積む
         const declare = makeRevealedAccelDeclareAction(ctx, revealed.map((cardId, index) => ({ pid: srcPid, cardId, index })))
         if (declare !== null) postOpen.push({ action: declare })
     }
-    if (from !== "burst" && ctx.fromGrandwalkerSkill !== undefined && !state.pendingChoice) {
-        const gwName = ctx.fromGrandwalkerSkill
+    if (from !== "burst" && !state.pendingChoice) {
+        const openSource = deckOpenSourceFromCtx(ctx)
         for (const cardId of revealed) {
-            for (const entry of openedByGrandwalkerSkillEntries(cardId, gwName, owner, srcPid)) {
-                if (entry.timing !== "immediate") continue
+            for (const entry of openedBySourceDeckOpenActionEntries(state, cardId, srcPid, openSource)) {
                 noteCoverage(entry, "openedBy")
                 postOpen.push({ action: entry.action, sourceCardId: cardId })
             }

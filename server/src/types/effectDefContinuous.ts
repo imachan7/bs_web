@@ -135,6 +135,7 @@ export type EffectDefContinuous =
           phase?: Phase
           destroyFamily: string
           excludeOwnTegamotoFaceDown?: never
+          pay?: never
       }
     | {
           id: string
@@ -143,6 +144,17 @@ export type EffectDefContinuous =
           phase?: Phase
           excludeOwnTegamotoFaceDown: number
           destroyFamily?: never
+          pay?: never
+      }
+    | {
+          id: string
+          kind: "burstActivationNegate" // FW1-24（SD51-X03）：手札にあるこのカードは、相手がバーストの発動を宣言するとき、固定コストを支払ってただちに召喚できる。そうしたとき、その宣言されたバースト1つを破棄し（破棄できないバーストでも召喚と then は解決する。Q17115）、then をこのスピリットを発生源として解決する。宣言されたバースト以外は破棄できない（Q17118）。levels は常に null（手札のカードに Lv は無い）
+          levels: null
+          phase?: Phase
+          pay: { fixed: number }
+          then: EffectAction
+          destroyFamily?: never
+          excludeOwnTegamotoFaceDown?: never
       }
     | {
           id: string
@@ -576,6 +588,7 @@ export type EffectDefContinuous =
           whileKourin?: true
           target: "ownAll" | "self"
           alsoOutsideField?: true // target:"self" 専用：手札・トラッシュ・デッキ等、場の外のカード状態でも系統を得る（BS38-RV011 イグア・バギー）
+          oracleAsSpirit?: true // FW1-7（BS48-069）：この系統を持つスピリットを対象とする《神託》の判定でだけ、このカード／個体をスピリットとしても扱う（配置時のデッキ3枚・召喚時の両方。Q19561）。《神託》以外の「スピリット」の判定は変えない。読み手は grandwalker/oracle.ts の oraclePickFor
           family?: string
           familyFromChoice?: true // 発生源インスタンスのlentChoiceFamily（貸与時に選んだ系統）
           familiesFromOwnField?: true // 持ち主のフィールドのスピリットが（カード静的に）持つ系統すべてを動的に付与
@@ -955,6 +968,7 @@ export type EffectDefContinuous =
           id: string
           kind: "colorAs" // target:"ownAll"は持ち主のスピリットすべて、"bothAllFields"は両陣営のスピリット/アルティメット/ネクサスすべて
           levels: number[] | null
+          whileCombined?: WhileCombined // 合体中のみ発揮し、合体先（ホスト）へ載せる（WS-4・SD48-X02。symbolAddGrant と同じ）
           colors: Color[]
           alsoUltimateSymbol?: true // シンボルを究極シンボルとしても扱う（カードの色には加えない。G45-35・BS45-X09）
           alsoGodSymbol?: true // シンボルを神シンボルとしても扱う（カードの色には加えない。FCB08-10・CB08-044）
@@ -1255,6 +1269,7 @@ export type EffectDefContinuous =
           amountPer: number
           counter: EffectCounter
           amount?: never
+          costListRewrite?: never
       }
     | {
           id: string
@@ -1269,6 +1284,22 @@ export type EffectDefContinuous =
           amount: number
           amountPer?: never
           counter?: never
+          costListRewrite?: never
+      }
+    | {
+          id: string
+          kind: "deckMillBonus" // FW1-8（BS48-071）：sourceFilter のカード名の効果に書かれたコスト一覧 from を to に変更する継続効果。破棄枚数の加算ではないので amount は持たない（判別共用体で加算版と混ぜられない）。読み手は logic/deckMillBonus.ts の rewrittenLastCostIn（if の cond.last／lastAll の costIn 判定）
+          levels: number[] | null
+          sourceFilter: { cardName: string }
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
+          costListRewrite: { from: number[]; to: number[] }
+          amount?: never
+          amountPer?: never
+          counter?: never
+          alsoExclude?: never
+          uniqueByName?: never
+          whileSelfAttacking?: never
+          condition?: never
       }
     | {
           id: string
@@ -1341,7 +1372,7 @@ export type EffectDefContinuous =
           cause?: never // 召喚枝専用の軸。破棄枝は相手の効果限定で固定
           from?: never // 召喚枝専用の軸。破棄枝は手札固定
           maxDamage: number // 0＝減らない、1＝1しか減らない
-          thenPay: "flash" | "main" | "none" | { summonSelf: Exclude<EffectPay, "free">; skipOracle?: true } // 破棄後、コストを支払って自身のマジック効果を発揮するか、固定コスト等で自身を召喚するか（G47-8・BS47-040）
+          thenPay: "flash" | "main" | "none" | { summonSelf: Exclude<EffectPay, "free">; skipOracle?: true } | { action: EffectAction } // 破棄後、コストを支払って自身のマジック効果を発揮するか、固定コスト等で自身を召喚するか、続きのアクションをそのまま発揮するか（G47-8・BS47-040・FW1-5 BS48-036）
       }
     | {
           id: string
@@ -1622,4 +1653,15 @@ export type EffectDefContinuous =
           maxCores: number // 振り替え上限（BS48-X07: 3）
           to: "ownTrash" // 振り替え先（必須）
           oncePerTurn: boolean // ターンに1回（個体ごと。使わないと選んだら消費しない）
+      }
+    | {
+          id: string
+          kind: "pierceGrant" // 継続効果による耐性貫通付与（WSB-9・BS49-082-1・BS49-083-2）。shared/rules/pierceGrant.ts の grantedPierceFor が読む
+          levels: number[] | null
+          whileCombined?: WhileCombined
+          whileSelfAttacking?: true // 発生源自身（合体中ブレイヴはホスト）がアタックしている間だけ有効（BS49-082-1）
+          sourceFilter?: ResolvedTargetFilter // 場にいる自分のスピリット/アルティメットの絞り込み（手札【アクセル】・バーストは対象外：Q20690）
+          includeSelfHost?: true // 発生源自身（合体中ブレイヴは合体先ホスト）が発揮する効果も含める
+          categories: ("exhaust" | "heavyExhaust" | "bounceToHand")[]
+          pierce: Pierce
       }

@@ -18,7 +18,7 @@ import { boardResistanceAgainst, bravesOf, burstZoneChoiceId, countNexusesWeight
 import { markNexusBounce } from "../returnMoveOrder"
 import { burstCardIgnoresEffects } from "../keywords/burst"
 import { instBaseCost, instCostWithoutBraves } from "../../../../shared/rules/level"
-import { attemptOf, normalizeFilter, SELF_REQUIRED } from "./filter"
+import { attemptOf, effectivePierceFor, normalizeFilter, SELF_REQUIRED } from "./filter"
 import { lastMovedOf, recordMoved } from "../record"
 import { detachBraveByEffect, returnCombinedBraveToDeckBottom, returnCombinedBraveToHand, returnCombinedBraveToDeckTop } from "../brave"
 import { affectableBraves, gateBraveTargets } from "../braveTargetGate"
@@ -249,12 +249,14 @@ function returnOwnAsCost(ctx: ActionCtx, action: HandReturn, target: "self" | "s
 }
 
 // opponentBrave のホスト列挙。hostKinds 省略時はスピリットだけ（destroyBrave と同形。
-// 「合体スピリット/合体アルティメットのブレイヴ」は ["spirit","ultimate"]。BS30-078-1）。detachOpponentBrave も使う（BSC18-045）
-export function opponentBraveHosts(player: GameState["players"][PlayerId], hostKinds: ("spirit" | "ultimate")[] | undefined): CardInstance[] {
+// 「合体スピリット/合体アルティメットのブレイヴ」は ["spirit","ultimate"]。BS30-078-1。
+// 「創界神ネクサスのブレイヴ」を含むときは ["spirit","ultimate","grandwalker"]。WSB-4 BS49-028）。detachOpponentBrave も使う（BSC18-045）
+export function opponentBraveHosts(player: GameState["players"][PlayerId], hostKinds: ("spirit" | "ultimate" | "grandwalker")[] | undefined): CardInstance[] {
     const kinds = hostKinds ?? ["spirit"]
     return [
         ...(kinds.includes("spirit") ? player.field.spirits : []),
         ...(kinds.includes("ultimate") ? player.field.ultimates : []),
+        ...(kinds.includes("grandwalker") ? player.field.grandwalkers : []),
     ]
 }
 
@@ -1900,7 +1902,10 @@ const handlers = {
     return: (ctx, action) =>
         withBounceSuppressLeaveEffects("suppressLeaveEffects" in action && action.suppressLeaveEffects === true, () =>
             action.to === "hand"
-                ? withBounceBraveCantRemain(action.braveCantRemain === true, () => returnToHandHandler(ctx, action))
+                ? withBounceBraveCantRemain(action.braveCantRemain === true, () => {
+                      const p = action.side !== "own" && !("braveOnly" in action && action.braveOnly) && !("nexus" in action && action.nexus === "only") ? effectivePierceFor(ctx, "bounceToHand", action.pierce) : undefined
+                      returnToHandHandler(ctx, p !== undefined ? { ...action, pierce: p } : action)
+                  })
                 : action.to === "deckTop"
                   ? withBounceBraveCantRemain(action.braveCantRemain === true, () => returnToDeckTopHandler(ctx, action))
                   : action.to === "deckTopOrBottom"

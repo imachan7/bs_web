@@ -866,6 +866,7 @@ export function instCantBlockByCost(board: Board, inst: CardInstance): boolean {
 // （BS13-043鳥人イカロッシュ）
 export function instAttackRequiresCoreToll(board: Board, attackerPid: PlayerId, inst: CardInstance): number {
     const costsOfAttacker = instAllCosts(inst)
+    const counted = new Set<string>()
     let total = 0
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         for (const source of effectSources(board, pid)) {
@@ -880,16 +881,12 @@ export function instAttackRequiresCoreToll(board: Board, attackerPid: PlayerId, 
                 if (constraint.side === "opponent" && attackerPid === pid) continue
                 // phase/turn指定時は発生源の持ち主(pid)基準（attackPayTollCountと同じ読み）
                 if (effect.phase !== undefined && board.phase !== effect.phase) continue
-                if (
-                    effect.turn !== undefined &&
-                    effect.turn !== "both" &&
-                    (effect.turn === "own") !== (board.turnPlayer === pid)
-                )
-                    continue
+                if (effect.turn !== undefined && effect.turn !== "both" && (effect.turn === "own") !== (board.turnPlayer === pid)) continue
                 const maxCost = constraint.maxCost
                 if (maxCost !== undefined && !costsOfAttacker.some((cost) => cost <= maxCost)) continue
                 if (constraint.filter !== undefined && !matchesTarget(board, attackerPid, inst, constraint.filter, source.instanceId)) continue
-                // 重複する（Q22609・Q24150・Q16650・Q3300）
+                if (constraint.noStack) { const k = `${pid}:${card(source.cardId).name}`; if (counted.has(k)) continue; counted.add(k) }
+                // 重複する（Q22609・Q24150・Q16650・Q3300）。noStack:true のときは同じカード名で1回のみ（WSB-12・BS49-085）
                 noteCoverage(effect, "globalConstraint")
                 total += constraint.count ?? 1
             }
@@ -1543,29 +1540,8 @@ export function battleLockedByConstraint(board: Board, holderPid: PlayerId, lock
     return false
 }
 
-// globalConstraint "opponentNoSoulCoreToTrash"（BS49-073・BS51-075）：pid が[ソウルコア]を
-// pid 自身のトラッシュに置けない状態か。発生源は pid の相手側で、whileOwnBattler に合う
-// 相手のアタッカーがアタックしている間だけ（excludeSelf は発生源自身を外す）。
-// 支払い・《煌臨》・効果移動の各経路はこの判定1か所を読む。維持コア・リザーブ・ライフ・
-// 個体への移動は対象外（呼び出し側がトラッシュ行きのときだけ聞く）
-export function soulCoreToTrashBlocked(board: Board, pid: PlayerId): boolean {
-    if (!board.battle) return false
-    const opp: PlayerId = pid === "p1" ? "p2" : "p1"
-    const attacker = combatants(board.players[opp]).find((b) => b.instanceId === board.battle!.attackerInstanceId)
-    if (!attacker) return false
-    for (const source of effectSources(board, opp)) {
-        const level = currentLevel(source).level
-        for (const effect of card(source.cardId).effects) {
-            if (effect.kind !== "globalConstraint" || effect.constraint.type !== "opponentNoSoulCoreToTrash") continue
-            if (!entryActive(board, opp, source, effect, level)) continue
-            if (!globalConstraintWindowOpen(board, effect, opp)) continue
-            if (!matchesTarget(board, opp, attacker, effect.constraint.whileOwnBattler, source.instanceId)) continue
-            noteCoverage(effect, "globalConstraint")
-            return true
-        }
-    }
-    return false
-}
+// soulCoreToTrashBlocked は shared/rules/soulCoreTrashBlock.ts へ切り出し（WSB-5）
+export { soulCoreToTrashBlocked } from "./soulCoreTrashBlock"
 
 // プレイヤーを対象に「このバトルの間、フラッシュ効果を使えない」が掛かっているか（BSC22-X03-2・Q11775〜Q11777）。
 // プレイヤー対象なので手札が相手の効果を受けない耐性を貫通する（handIgnoresBan を通さない）

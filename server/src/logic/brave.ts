@@ -240,10 +240,13 @@ export function separateBravesCantCombine(state: GameState): void {
             if (isWaiting(host)) continue
             // スピリットだけ（アルティメットは対象外。B1）
             if (instKind(host) !== "spirit") continue
-            if ((host.underCards?.length ?? 0) < 1) continue
-            const cant = activeConstraintsWithSource(state, pid, host).find((e) => e.constraint.type === "cantCombine")
-            if (!cant) continue
-            if (!cantCombineFromUnderCardsGrant(state, cant.sourceInstanceId)) continue
+            const cants = activeConstraintsWithSource(state, pid, host).filter((e) => e.constraint.type === "cantCombine")
+            const shouldSeparate = cants.some(
+                (e) =>
+                    (e.constraint.type === "cantCombine" && e.constraint.separateExisting === true) ||
+                    ((host.underCards?.length ?? 0) >= 1 && cantCombineFromUnderCardsGrant(state, e.sourceInstanceId)),
+            )
+            if (!shouldSeparate) continue
             const braves = bravesOf(player, host)
             for (const brave of braves) detachBraveByOwnerChoice(state, pid, host, brave, true)
             separated = true
@@ -323,8 +326,8 @@ export function destroyCombinedBraves(state: GameState, ownerPid: PlayerId, targ
     for (const { host, brave } of passed) {
         // [ソウルコア]が置かれていたかは参照を切る前に控える（ホスト経由の解決が要る。BS31-021-1 と同じ控え）
         const soulCoreAtLeave = instanceHasSoulCore(state, brave)
-        // 左右合体中の異魔神ブレイヴは両側のホストから参照を外す（片側だけだと残りのホストに壊れた参照が残る）
-        for (const h of battlers(player)) {
+        // 左右合体中の異魔神ブレイヴや創界神ネクサス上の神話ブレイヴも含め、すべてのホストから参照を外す
+        for (const h of allBraveHosts(player)) {
             if (!(h.braveRefs ?? []).some((r) => r.instanceId === brave.instanceId)) continue
             h.braveRefs = (h.braveRefs ?? []).filter((r) => r.instanceId !== brave.instanceId)
             if (h.braveRefs.length === 0) delete h.braveRefs

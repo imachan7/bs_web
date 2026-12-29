@@ -1,8 +1,8 @@
 // 行動可否判定（召喚条件、コスト支払い可否など）
 // 各関数はエラー理由の文字列を返し、問題なければ null を返す
-import { borrowedFlashAttackEntry } from "../../../shared/rules/activation"
+import { borrowedFlashAttackEntry, hasSelectableActionMode } from "../../../shared/rules/activation"
 import { instEffectsSuppressed } from "../../../shared/rules/level"
-import { nexusInstances, nexusKindRules } from "../../../shared/rules/grandwalker"
+import { grandwalkerSkillBlockedFor, nexusInstances, nexusKindRules } from "../../../shared/rules/grandwalker"
 import { combatants, findCombatant } from "../../../shared/rules/tenshin"
 
 import { } from "../../../shared/rules/endStepLock"
@@ -1195,6 +1195,8 @@ export function validateActivateAbility(
             (e) => e.kind === "activated" && e.id === effectId,
         )
     if (!effect || effect.kind !== "activated") return "起動能力が見つかりません"
+    // FW1-9（BS48-072）：相手の効果で【神技】が発揮できない間は拒否する（画面のボタンと同じ判定。【神域】は止めない）
+    if ((effect as { ability?: string }).ability === "skill" && grandwalkerSkillBlockedFor(state, pid)) return "効果により【神技】は発揮できません"
     const host = brave && !borrowed ? hostsForWhileCombined(state.players[pid], brave, effect.whileCombined)[0] : inst
     if (!host) return "合体先のスピリットが見つかりません"
     const level = currentLevel(host).level
@@ -1284,8 +1286,11 @@ export function validateActivateAbility(
     if (effect.oncePerGameByName === true && state.players[pid].usedOncePerGameNames?.includes(getCard(inst.cardId).name)) {
         return "この効果はゲーム中に1回しか使えません"
     }
+    if (effect.action.type === "chooseActionMode" && !hasSelectableActionMode(state, pid, actionSelf, effect.action)) {
+        return "この効果の選べる選択肢がありません"
+    }
     // コスト支払い可否。exhaustSelf は既に疲労していると払えない。cost 省略時は追加コストなし
-    if (effect.cost === undefined && (effect.action.type === "pay" || (effect.action.type === "chooseActionMode" && effect.action.viableOnly)) && !activatedActionResolvable(state, pid, actionSelf, effect.action, undefined, { refreshContinuous: (board) => refreshLevelAsOverrides(board as GameState) })) {
+    if (effect.cost === undefined && (effect.action.type === "pay" || effect.action.type === "swapSelfWithZone" || (effect.action.type === "chooseActionMode" && effect.action.viableOnly)) && !activatedActionResolvable(state, pid, actionSelf, effect.action, undefined, { refreshContinuous: (board) => refreshLevelAsOverrides(board as GameState) })) {
         return "コストを払えないか、効果の対象がいません"
     }
     // 煌臨元のマジックを破棄することで発揮する効果（BS43-057-3）は、破棄できるカードが無ければ起動できない

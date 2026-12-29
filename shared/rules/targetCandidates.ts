@@ -18,6 +18,7 @@ import { instanceSymbolCount } from "./symbols"
 import { matchesFamilyFilter } from "./keywordState"
 import type { Pierce } from "./pierce"
 import { pierces } from "./pierce"
+import { grantedPierceFor } from "./pierceGrant"
 import { boardResistanceAgainst, combinePierce, effectSourceTypeMatches, hasNexusEffectImmunity, type EffectAttempt, type Resistance } from "./resistance"
 import { effectiveBp } from "./bp"
 import { cardNameContains, fieldCandidates, matchesTarget, type KindsFilter } from "./targetFilter"
@@ -596,8 +597,10 @@ export function returnToHandCandidateCountForPay(
     const filter = (action.filter ?? {}) as unknown as ResolvedTargetFilter
     if ("side" in action && action.side === "own") return ownSideBounceCandidates(board, owner, selfInstanceId, filter, "hand", ctx).length
     const matches = (s: CardInstance) => matchesTarget(board, opp, s, filter, selfInstanceId)
-    if (action.anySide) return pickAnySideCandidates(board, owner, matches, srcColors, srcType, "bounce", undefined, action.pierce, ctx).length
-    return pickEnemyCandidates(board, opp, Infinity, matches, srcColors, srcType, "bounce", filter, action.pierce, ctx).length
+    const granted = !("braveOnly" in action && action.braveOnly) && !("nexus" in action && action.nexus === "only") ? grantedPierceFor(board, owner, "bounceToHand", { instanceId: selfInstanceId ?? ctx?.effectSource?.instanceId, burst: ctx?.effectSource?.burst, usedVia: ctx?.effectSource?.usedVia }) : undefined
+    const pierce = combinePierce(action.pierce, granted)
+    if (action.anySide) return pickAnySideCandidates(board, owner, matches, srcColors, srcType, "bounce", undefined, pierce, ctx).length
+    return pickEnemyCandidates(board, opp, Infinity, matches, srcColors, srcType, "bounce", filter, pierce, ctx).length
 }
 
 // FCB07-5（CB07-034 Q13479）：return to:"deckBottom" alsoFrom:"tegamoto" の手元候補を列挙する。

@@ -2,7 +2,7 @@
 import { COLOR_LABELS } from "../../../../data/constants"
 import { activatedConditionsDenial } from "../../../../shared/rules/activatedCondition"
 import { normalCoresOn } from "../../../../shared/rules/coreGate"
-import { activeGrandwalkerSkillCoreRedirects, canPayGrandwalkerSkill, grandwalkerAbilities, grandwalkerSkillCost, grandwalkerSkillCostSetOnceMatches, grandwalkerTakeableCores, printedSkillCount } from "../../../../shared/rules/grandwalker"
+import { activeGrandwalkerSkillCoreRedirects, canPayGrandwalkerSkill, grandwalkerAbilities, grandwalkerSkillBlockedFor, grandwalkerSkillCost, grandwalkerSkillCostSetOnceMatches, grandwalkerTakeableCores, printedSkillCount } from "../../../../shared/rules/grandwalker"
 import { effectStoppedFor } from "../../../../shared/rules/effectStop"
 import { currentLevel, effectActiveAtLevel, instColors } from "../../../../shared/rules/level"
 import type { ActionHandler, ActionRegistry } from "../actions/types"
@@ -162,6 +162,7 @@ function usableGrandwalkerSkillEntries(
     treatedCount: number | null,
     filterLevels?: number[],
 ): { source: CardInstance; effect: ActivatedSkill }[] {
+    if (grandwalkerSkillBlockedFor(state, pid)) return [] // FW1-9（BS48-072）：【神技】は発揮できない
     const afterGw: CardInstance = coresDelta === 0 ? gw : { ...gw, cores: Math.max(0, gw.cores - coresDelta) }
     const lv = currentLevel(afterGw).level
     const gwCard = getCard(gw.cardId)
@@ -231,7 +232,7 @@ const grandwalkerCoresHandler: ActionHandler<"grandwalkerCores"> = (ctx, action)
     const redirectMax = redirects.reduce((sum, r) => sum + r.effect.maxCores, 0)
     const player = state.players[owner]
     const normals = normalCoresOn(player, self)
-    const takeableTrash = redirectMax > 0 ? grandwalkerTakeableCores(state, owner, self, "ownTrash", owner) : 0
+    const takeableTrash = redirectMax > 0 ? grandwalkerTakeableCores(state, owner, self, "ownTrash", owner, state.currentEffectSource) : 0
     const maxTrash = redirectMax > 0 ? Math.min(cost, redirectMax, takeableTrash) : 0
     const minTrash = Math.max(0, cost - normals)
 

@@ -387,6 +387,8 @@ function symbolAddGrantConditionMet(
         return isCombinedWithSymbollessBrave(state, pid, source)
     } else if ("keywordSpirit" in cond) {
         return checkAuraCondition(state, pid, cond)
+    } else if ("grandwalkers" in cond) {
+        return checkAuraCondition(state, pid, cond, source)
     } else if ("count" in cond) {
         if (effect.keyword === "rensa" && rensaIgnoresCondition(state, pid, source)) return true
         const v = countEffectCounter(state, pid, source, cond.count, undefined)
@@ -1136,7 +1138,9 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                               ? player.field.nexuses
                               : effect.target === "ownGrandwalkers"
                                 ? player.field.grandwalkers
-                                : [source]
+                                : effect.whileCombined !== undefined && player.field.combinedBraves.includes(source)
+                                  ? hostsForWhileCombined(player, source, effect.whileCombined)
+                                  : [source]
                     if (effect.turn === "own" && pid !== state.turnPlayer) continue
                     if (effect.turn === "opponent" && pid === state.turnPlayer) continue
                     if (effect.phaseTurn) {

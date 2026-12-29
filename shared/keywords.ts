@@ -189,6 +189,8 @@ export const KEYWORD_REGISTRY = {
     makobo: { label: "魔光芒", grant: "engine", vfx: { caption: "魔力のマジック回収", color: "#B57AE0", style: "radiance" } },
     // 26系。kind:"meisai"（tryMeisaiToll で実適用時のみ支払い）
     meisai: { label: "迷彩", grant: "labelOnly", labeled: true, vfx: { caption: "対象選択耐性", color: "#6A9E7D", style: "shield" } },
+    // SD51-X02。挙動は activated（flash）の chooseActionMode（疲労破壊／赤・紫の創界神コア2個を自身に置き無色でブレイヴ全破壊）。【界放】とは別枠
+    mekkaihou: { label: "滅界放", grant: "labelOnly", labeled: true, vfx: { caption: "赤/紫の創界神のコアを置いて発揮", color: "#9B4DCA", style: "awaken" } },
     // SD50-014（F5054-1）。挙動は triggered（onAttack）の chooseActionMode（《煌臨》または【アイカツオンステージ】と同形の入れ替え召喚。Q17088〜Q17092）
     moonOnTheStage: { label: "ムーンオンザステージ", grant: "labelOnly", labeled: true, vfx: { caption: "煌臨または衣装と入れ替えて召喚", color: "#E6A635", style: "speed" } },
     // 保持は Lv 条件のみで判定し selfHasSoulCore を読まない（2026-12-14 ユーザー回答）

@@ -7,7 +7,9 @@ import { card } from "../cardDb"
 import { entryActive } from "./effectStop"
 import { matchesFamilyFilter, spiritHasKeyword } from "./keywordState"
 import { continuousEffectReaches } from "./resistance"
+import { isGrandwalkerHost } from "./sagaBrave"
 import { cardNameContains, matchesTarget } from "./targetFilter"
+import { isTenshin } from "./tenshin"
 
 type Grant = Extract<EffectDef, { kind: "effectGrant" }>
 
@@ -15,6 +17,8 @@ type Grant = Extract<EffectDef, { kind: "effectGrant" }>
 export function grantReaches(board: Board, owner: PlayerId, source: CardInstance, effect: Grant, target: CardInstance): boolean {
     if (effect.lentOnly && !isVirtualSource(source)) return false
     if (!entryActive(board, owner, source, effect, currentLevel(source).level)) return false
+    // 【転神】していない創界神ネクサスはスピリットとして扱わないので、スピリット向けの効果付与は届かない（SD48-004・Q17046）
+    if (isGrandwalkerHost(board.players[owner], target) && !isTenshin(target)) return false
     const isIncludedSelf = effect.includeSelf === true && source.instanceId === target.instanceId
     if (!isIncludedSelf) {
         if (effect.nameIncludes && !cardNameContains(target, effect.nameIncludes)) return false

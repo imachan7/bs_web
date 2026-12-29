@@ -1,11 +1,13 @@
 // 覚醒・起動能力・指定アタック・維持コア・フラッシュのロック・代替召喚（shared/rules.ts から分割。判定の規約は shared/rules.ts 冒頭）
-import { grandwalkerAbilities, grandwalkerSkillCost, grandwalkerSkillPayableCores, nexusInstances, nexusKindRules, printedSkillCount, printedSkillDiscount } from "./grandwalker"
+import { grandwalkerAbilities, grandwalkerSkillBlockedFor, grandwalkerSkillCost, grandwalkerSkillPayableCores, grandwalkerTakeableCores, matchingGrandwalkers, nexusInstances, nexusKindRules, printedSkillCount, printedSkillDiscount } from "./grandwalker"
 import { handIgnoresBan } from "./handImmunity"
 import { isWaiting } from "./waiting"
 import { battlers } from "./level"
 import { combatants } from "./tenshin"
 import { activatedConditionsDenial } from "./activatedCondition"
-import { swapWithHandCheck } from "./handSwap"
+import { canSwapWithFieldSpirit, swapWithHandCheck } from "./handSwap"
+import { matchesPick } from "./cardPick"
+import { cardSelfCantReturnOrSwap } from "./cardSelfImmunity"
 import { KEYWORD_REGISTRY } from "../keywords"
 import { noteCoverage } from "../coverage"
 
@@ -18,6 +20,7 @@ import type {
     CardType,
     Color,
     FamilyFilter,
+    IfCond,
     LevelDef,
     PlayerId,
     ResolvedTargetFilter,
@@ -42,7 +45,7 @@ import { kourinOriginFlashMagicCandidates } from "./kourinOriginMagic"
 import { costPayPlan, normalCoresOn } from "./coreGate"
 import { effectCostDiscountNexusShared, judgePayShared, moveCardCandidatesShared, type PayJudgeContext } from "./payResolve"
 import { summonFromHandFreeCandidateMatches, summonZoneCards, summonZones } from "./summonGate"
-import { bravesOf, cardHasColor, cardMatchesSummonPick, currentLevel, effectActiveAtLevel, effectActiveOn, effectSources, hasKeyword, instColors, instEffectsSuppressed, instHasColor, keywordMatches, matchesBraveCondition } from "./level"
+import { bravesOf, cardHasColor, cardMatchesSummonPick, currentLevel, effectActiveAtLevel, effectActiveOn, effectSources, hasKeyword, instColors, instEffectsSuppressed, instHasColor, isTrashCardProtected, keywordMatches, matchesBraveCondition } from "./level"
 
 // ---- 覚醒・起動能力・指定アタック（UIハイライトとサーバー検証で共有する判定） ----
 
@@ -459,7 +462,7 @@ export function activatableAbilities(
                 )
                 if (!found) continue
                 if (activatedConditionsDenial(board, pid, inst, inst, found.condition) !== null) continue
-                if ((found.cost !== undefined || found.action.type === "pay") && !activatedActionResolvable(board, pid, inst, found.action)) continue
+                if ((found.cost !== undefined || found.action.type === "pay" || found.action.type === "swapSelfWithZone") && !activatedActionResolvable(board, pid, inst, found.action)) continue
                 out.push({ effectId: bid, costLabel: `${card(c.cardId).name}の効果` })
             }
         }
@@ -555,6 +558,21 @@ export function activatedActionResolvable(board: Board, pid: PlayerId, source: C
         return (board.players[pid].hand ?? []).some((id) => {
             const c = card(id)
             return c !== null && c.type === "spirit" && (action.keywordFilter === undefined || hasKeyword(id, action.keywordFilter)) && (!action.payCost || handSummonCostPayable(board, pid, c))
+        })
+    }
+    // 自分と手札/トラッシュのカードを入れ替える起動効果（CB09-022-e3・023-e3）：入れ替え先が
+    // どちらにも無ければ起動できない（払えず不発なら「ターンに1回」を消費しない。候補の集め方は
+    // サーバーの swapSelfWithZone と同じ判定を通す）
+    if (action.type === "swapSelfWithZone") {
+        const player = board.players[pid]
+        return action.zones.some((zone) => {
+            if (!canSwapWithFieldSpirit(board, pid, source, {}, { sourceCardId: source.cardId, isChange: false, oldDest: zone })) return false
+            const list = zone === "hand" ? (player.hand ?? []) : (player.trashCards ?? [])
+            return list.some(
+                (cardId) =>
+                    !(zone === "trash" && (isTrashCardProtected(cardId, board, pid, pid) || cardSelfCantReturnOrSwap(cardId, "trash", "swap"))) &&
+                    matchesPick(cardId, action.pick, undefined, source.cardId, board, pid, zone === "hand" ? "hand" : "other"),
+            )
         })
     }
     if (action.type === "timedEffect") return timedTargetsExist(board, pid, source, action)
@@ -691,6 +709,8 @@ function activatableAbilitiesOf(
     const level = currentLevel(host).level
     for (const e of card(source.cardId).effects) {
         if (e.kind !== "activated") continue
+        // FW1-9（BS48-072）：相手の効果で【神技】が発揮できない間はボタンも出さない（【神域】は止めない）
+        if ((e as { ability?: string }).ability === "skill" && grandwalkerSkillBlockedFor(board, pid)) continue
         // 合体中ブレイヴは【合体時】の起動能力のみ。ホスト自身は両方拾う（whileCombined の合体判定は下の entryActive が見る）
         if (whileCombinedOnly && e.whileCombined === undefined) continue
         if (!entryActive(board, pid, source, e, level, host)) continue
@@ -723,7 +743,7 @@ function activatableAbilitiesOf(
             (activeConstraints(board, pid, host).some((c) => c.type === "cantSeparate") ||
                 braveCombineCandidates(board, pid, source.cardId, { hostKinds: e.action.hostKinds, hostUncombinedOnly: e.action.hostUncombinedOnly }).filter((id) => id !== host.instanceId && id !== source.instanceId).length === 0)
         ) continue
-        if ((e.cost !== undefined || e.action.type === "pay" || e.action.type === "castKourinOriginMagic" || (e.action.type === "chooseActionMode" && e.action.viableOnly)) && !activatedActionResolvable(board, pid, host, e.action)) continue
+        if ((e.cost !== undefined || e.action.type === "pay" || e.action.type === "castKourinOriginMagic" || e.action.type === "swapSelfWithZone" || (e.action.type === "chooseActionMode" && e.action.viableOnly)) && !activatedActionResolvable(board, pid, host, e.action)) continue
         // requireCandidate（validateActivateAbility と同じ深さ。sequence/if の中だけ）
         {
             const deep: EffectAction[] = []
@@ -773,6 +793,10 @@ function activatableAbilitiesOf(
         }
         // ゲーム中に1回しか使えない同名能力（プレイヤー・カード名ごと。SD54-014・Q24275）
         if (e.oncePerGameByName === true && board.players[pid].usedOncePerGameNames?.includes(card(source.cardId).name)) {
+            continue
+        }
+        // chooseActionMode に選べる枝が無い場合は起動できない（回数制限・枝の cond を共通判定）
+        if (e.action.type === "chooseActionMode" && !hasSelectableActionMode(board, pid, host, e.action)) {
             continue
         }
         // コスト省略時は追加コストなし（BS08帝竜騎サイクル）
@@ -1076,6 +1100,34 @@ export function altSummonFromHandCheck(
         count,
         candidateNexusIds: candidates.map((n) => n.instanceId),
     }
+}
+
+// chooseActionMode の枝の条件のうち、shared（Board）側で判定できるもの。
+// 判定できない形は true を返し、解決時の ifCondMet に任せる
+function actionModeCondMetShared(board: Board, pid: PlayerId, host: CardInstance, cond: IfCond): boolean {
+    if ("count" in cond && typeof cond.count === "object" && "grandwalkerCores" in cond.count) {
+        const total = matchingGrandwalkers(board, pid, cond.count.grandwalkerCores, host).reduce(
+            (sum, m) => sum + grandwalkerTakeableCores(board, m.pid, m.inst, "self", pid),
+            0,
+        )
+        return (cond.atLeast === undefined || total >= cond.atLeast) && (cond.atMost === undefined || total <= cond.atMost)
+    }
+    return true
+}
+
+// chooseActionMode に選べる枝が1つ以上あるか（UI の起動ボタンとサーバー検証の共通判定）
+export function hasSelectableActionMode(
+    board: Board,
+    pid: PlayerId,
+    host: CardInstance,
+    action: Extract<EffectAction, { type: "chooseActionMode" }>,
+): boolean {
+    return action.modes.some(
+        (m) =>
+            (m.oncePerTurnInstance === undefined || host.usedOncePerTurnModes?.[m.oncePerTurnInstance] !== board.turn) &&
+            (m.oncePerGameInstance === undefined || !host.usedOncePerGameModes?.includes(m.oncePerGameInstance)) &&
+            (m.cond === undefined || actionModeCondMetShared(board, pid, host, m.cond)),
+    )
 }
 
 // UI向け：手札の handIndex 枚目がいま代替召喚できるなら候補ネクサスを返す（できなければ ok:false）

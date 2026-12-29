@@ -10,8 +10,14 @@ import type { BurstOrigin, CardInstance, EffectDef, PendingChoice, GameState, Pl
 import { currentLevel, getCard, log, opponentOf, suspend } from "./GameState"
 import { destroySpirit } from "./removal"
 import { queueHandReduced } from "./fieldEventTriggers"
-import { burstCardIgnoresEffects, fireDiscardedBurstCheck } from "./keywords/burst"
+import { activateBurstCard, burstCardIgnoresEffects, declareBurst, fireDiscardedBurstCheck } from "./keywords/burst"
 import { chosenExhaustPayer, findMagicNegateSource, magicNegateOptions, payMagicNegate } from "./magic/negate"
+import { costPayPlan } from "../../../shared/rules/coreGate"
+import { handCardBanned } from "../../../shared/rules/constraints"
+import { summonDenial } from "../../../shared/rules/summonGate"
+import { summonMinCores } from "../../../shared/rules/summonLevelCost"
+import { summonFreeFromHandIndex } from "./summon"
+import type { ActionHandler } from "./actions/types"
 
 type NegateInfo = NonNullable<PendingChoice["burstNegate"]>
 
@@ -80,6 +86,92 @@ function findBurstDiscardByFaceDown(
         }
     }
     return null
+}
+
+// FW1-24（SD51-X03）：手札から固定コストで召喚して宣言バーストを破棄できるカードを探す。
+// 破棄できないバーストでも召喚と続きは解決するので（Q17115）、ここでは破棄可否を見ない。
+// 払えない（固定コスト＋維持コア）・召喚できない状態では聞かない
+function findBurstHandSummon(
+    state: GameState,
+    burstPid: PlayerId,
+): { pid: PlayerId; cardId: string; effect: Extract<EffectDef, { kind: "burstActivationNegate"; pay: { fixed: number } }> } | null {
+    const pid = opponentOf(burstPid)
+    for (const cardId of state.players[pid].hand) {
+        for (const effect of getCard(cardId).effects) {
+            if (effect.kind !== "burstActivationNegate" || effect.pay === undefined) continue
+            if (effect.phase !== undefined && state.phase !== effect.phase) continue
+            if (handCardBanned(state, pid, cardId) !== null) continue
+            if (summonDenial(state, { pid, cardId, from: "hand", cause: "effect", paid: true })) continue
+            const need = effect.pay.fixed + summonMinCores(state, pid, getCard(cardId))
+            if (costPayPlan(state, pid, need) === null) continue
+            return { pid, cardId, effect }
+        }
+    }
+    return null
+}
+
+// 召喚を承諾した：固定コストでただちに召喚し、そうしたとき宣言バーストを破棄して then を解決する。
+// 召喚の支払い選択で中断しても、then（破棄＋続き）は召喚手順の再開に載る
+export function applyBurstHandSummon(state: GameState, pid: PlayerId, info: NegateInfo): boolean {
+    const spec = info.handSummon
+    if (spec === undefined) return false
+    const found = findBurstHandSummon(state, info.burstPid)
+    if (!found || found.pid !== pid || found.effect.id !== spec.effectId || found.cardId !== spec.cardId) return false
+    const handIndex = state.players[pid].hand.indexOf(spec.cardId)
+    if (handIndex === -1) return false
+    noteCoverage(found.effect, "burstActivationNegate")
+    const result = { discarded: false }
+    summonFreeFromHandIndex(state, pid, getCard(spec.cardId).name, handIndex, undefined, {
+        effectPay: found.effect.pay,
+        then: {
+            type: "sequence",
+            actions: [
+                { type: "discardDeclaredBurstInternal", burstPid: info.burstPid, cardId: info.cardId, origin: spec.origin, result },
+                found.effect.then,
+                { type: "resumeDeclaredBurstInternal", burstPid: info.burstPid, cardId: info.cardId, resume: info.resume, result },
+            ],
+        },
+    })
+    return true
+}
+
+// 召喚した直後：宣言されたそのバースト1つだけを破棄する（破棄できないバーストは破棄せず、
+// 続きのコア配置のあとに発揮する。Q17115・Q17118）
+export const discardDeclaredBurstInternalHandler: ActionHandler<"discardDeclaredBurstInternal"> = (ctx, action) => {
+    const { state, owner } = ctx
+    if (canDiscardActivatedBurst(state, action.burstPid, action.cardId, action.origin, owner)) {
+        action.result.discarded = true
+        discardActivatedBurstCard(state, action.burstPid, action.cardId, action.origin)
+    } else {
+        log(state, `${getCard(action.cardId).name}のバーストは破棄できなかった。`)
+    }
+}
+
+// 破棄できなかった宣言バーストを発揮する（確認済みとして再開する。choice.ts の断ったときと同じ続き）
+export const resumeDeclaredBurstInternalHandler: ActionHandler<"resumeDeclaredBurstInternal"> = (ctx, action) => {
+    const { state } = ctx
+    if (action.result.discarded) return
+    const resume = action.resume
+    switch (resume.kind) {
+        case "card":
+            activateBurstCard(state, action.burstPid, action.cardId, resume.origin, resume.ignoreCondition, true, resume.via, resume.targetAll, resume.viaSourceType, resume.treatOwnLifeAs, resume.burstTrackId)
+            return
+        case "declare":
+            declareBurst(state, resume.record)
+            return
+        case "confirm": {
+            const pending = resume.original
+            if (pending.burstActivate === undefined) return
+            const { eventCostOptions, ...record } = pending.burstActivate
+            const chosen = eventCostOptions?.[(pending.options ?? []).indexOf(resume.option)]
+            declareBurst(state, chosen !== undefined ? { ...record, eventCost: chosen } : record)
+            return
+        }
+        default: {
+            const exhaustive: never = resume
+            throw new Error(`resumeDeclaredBurstInternal: 想定外の resume: ${JSON.stringify(exhaustive)}`)
+        }
+    }
 }
 
 function discardActivatedBurstCard(state: GameState, burstPid: PlayerId, cardId: string, origin: BurstOrigin): void {
@@ -221,6 +313,35 @@ export function negateBurstActivation(state: GameState, burstPid: PlayerId, card
             return true
         }
         suspendBurstDiscardFaceDownPick(state, faceDownDiscard.pid, faceDownDiscard.source, { burstPid, cardId, resume }, faceDownDiscard.effect.id, count, [], origin)
+        return true
+    }
+    // FW1-24（SD51-X03）：手札から固定コストで召喚して宣言バーストを破棄する割り込み。
+    // 破棄できないバーストでも召喚と続きは解決する（Q17115）ので、効果を受けないバーストの判定より前に聞く
+    const handSummon = findBurstHandSummon(state, burstPid)
+    if (handSummon) {
+        const info: NegateInfo = {
+            burstPid,
+            cardId,
+            resume,
+            handSummon: { effectId: handSummon.effect.id, cardId: handSummon.cardId, origin },
+        }
+        if (!state.interactiveTargets) {
+            applyBurstHandSummon(state, handSummon.pid, info)
+            return true
+        }
+        suspend(state, {
+            pid: handSummon.pid,
+            kind: "option",
+            prompt: `相手が${getCard(cardId).name}のバーストを発動しました。手札の${getCard(handSummon.cardId).name}を${handSummon.effect.pay.fixed}コスト支払って召喚し、そのバーストを破棄しますか？`,
+            candidates: [],
+            options: ["召喚する"],
+            optionCards: [{ cardId: handSummon.cardId, zone: "hand" as const }],
+            optional: true,
+            confirm: true,
+            action: { type: "noop" },
+            selfInstanceId: null,
+            burstNegate: info,
+        })
         return true
     }
     if (burstCardIgnoresEffects(state, burstPid, cardId, opponentOf(burstPid))) return false

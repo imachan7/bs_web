@@ -99,7 +99,7 @@ export type EffectDefMilled =
           oracleOnly?: true // 「《神託》で」だけに反応し、同じ創界神の【神技】などの効果では反応しない（alsoOracle:true と一緒に書く）
           alsoFromRevealed?: true // 「デッキから」が付かず、オープン後の破棄でも反応する形（BS46-091/092/094/095。Q25600）
           optional: true
-          then: "returnThisToHand"
+          then: "returnThisToHand" | "placeThisToTegamoto"
           thenIfAddedFromTrash?: EffectAction
           thenAction?: never
           thenSummonThisSpiritFree?: never

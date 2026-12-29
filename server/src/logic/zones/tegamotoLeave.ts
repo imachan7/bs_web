@@ -80,6 +80,7 @@ export function commitTegamotoDiscardOrExclude(
             pid: holderPid,
             from: "tegamoto",
             cause: "effect",
+            actorPid: holderPid,
             srcColors: opts?.srcColors,
             srcType: opts?.srcType,
         })
