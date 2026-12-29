@@ -30,6 +30,7 @@ import { destroySpirit } from "../removal"
 import { millAllowed, millDeck } from "../zones/mill"
 import { cardSelfProtectsMagicUse } from "../../../../shared/rules/cardSelfImmunity"
 import { canPayRewrittenSoulCoreCost, selfSoulCoreToTrashRewriteOption, type SelfSoulCoreToTrashRewriteOption } from "../../../../shared/rules/soulCorePayRewrite"
+import { matchesPick } from "../../../../shared/rules/cardPick"
 
 // マジックを無効にできる発生源（kind:"magicNegate"）を、使用者の相手側のフィールドから探す。
 // 見つからない条件（レベル・色・ステップ・ターン・ターン1回・コストが払えない）はすべてここで弾くので、
@@ -255,6 +256,13 @@ export function findMagicNegateSource(
                 const n = effect.cost.millSelfDeck
                 if (state.players[defenderPid].deck.length < n) continue
                 if (millAllowed(state, { pid: defenderPid, count: n, actorPid: defenderPid, sourceType: getCard(inst.cardId).type }) < n) continue
+            } else if ("excludeOwnTrash" in effect.cost) {
+                // FW1-23（SD51-CP01）：自分のトラッシュの pick に合うカードが count 枚未満なら使えない
+                const { pick, count } = effect.cost.excludeOwnTrash
+                const matching = state.players[defenderPid].trashCards.filter((id) =>
+                    matchesPick(id, pick, undefined, inst.cardId, state, defenderPid, "trash"),
+                )
+                if (matching.length < count) continue
             } else if ("moveKourinOrigin" in effect.cost) {
                 const move = effect.cost.moveKourinOrigin
                 if (isMoveKourinOriginAdd(move)) {
@@ -376,6 +384,25 @@ export function payMagicNegate(
         const n = effect.cost.millSelfDeck
         millDeck(state, pid, n, pid, { sourceType: getCard(inst.cardId).type, sourceInstanceId: inst.instanceId })
         log(state, `${getCard(inst.cardId).name}：自分のデッキを上から${n}枚破棄した。`)
+    } else if ("excludeOwnTrash" in effect.cost) {
+        // FW1-23（SD51-CP01）：除外する count 枚は持ち主が選ぶ（moveCards の選択UIを共用。選択待ちになったら呼び出し側が続きを積む）
+        const { pick, count } = effect.cost.excludeOwnTrash
+        resolveAction(
+            state,
+            pid,
+            inst,
+            { type: "moveCards", from: "trash", dest: "excluded", count, pick, exact: true },
+            undefined,
+            undefined,
+            getCard(inst.cardId).type,
+            undefined,
+            undefined,
+            inst.cardId,
+            undefined,
+            undefined,
+            inst.instanceId,
+        )
+        log(state, `${getCard(inst.cardId).name}：自分のトラッシュのカード${count}枚をゲームから除外した。`)
     } else if ("moveKourinOrigin" in effect.cost) {
         const move = effect.cost.moveKourinOrigin
         if (isMoveKourinOriginAdd(move)) {

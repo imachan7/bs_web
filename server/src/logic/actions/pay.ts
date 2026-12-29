@@ -1123,6 +1123,13 @@ function judgePay(
             c = gwInc.excludeIds.length > 0 ? { ...c, includeGrandwalker: true, excludeGrandwalkerIds: gwInc.excludeIds } : { ...c, includeGrandwalker: true }
         }
     }
+    // 【小界放】等で【神技】を「コアをボイドに置いたものとして」発揮するとき、コストが
+    // sequence（grandwalkerCores＋手札破棄等、BS45-X07【神技：3】）でも grandwalkerCores 分は
+    // 判定・支払いの両方から外す。残りのコスト（手札破棄等）は通常どおり払う
+    if (action.grandwalkerCoresTreatedAsPaid === true && c.type === "sequence") {
+        const rest = c.actions.filter((a) => a.type !== "grandwalkerCores")
+        c = rest.length === 0 ? { type: "noop" } : { ...c, actions: rest }
+    }
     const soulPaidAsIf = soulCoreToTrashTreatedAsPaid(state, owner, self, c)
     const canPaySoulRewrite = canPaySelfSoulCoreRewrite(state, owner, self, c, soulPaidAsIf)
     const gwSkillPaidAsIf = action.grandwalkerCoresTreatedAsPaid === true && c.type === "grandwalkerCores"
