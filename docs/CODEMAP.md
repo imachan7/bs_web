@@ -597,6 +597,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `isFlashHandSummon`（fn）
 - `isSokuHandSummon`（fn）
 - `isSoulSokuSummon`（fn）
+- `activeFlashSummonFromTrash`（fn）：F1012-20（BSC20-006／CB04-034／CB10-067）：トラッシュにあるカード自身が持つフラッシュ召喚（kind:"flashSummonFromTrash"）…
 
 ## shared/rules/grandwalker.ts
 
