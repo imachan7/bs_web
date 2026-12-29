@@ -259,10 +259,16 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
                 const hostCard = CARDS.find(
                     (c) => c.type === "spirit" && (c.effects ?? []).length === 0 && (c.cost ?? 0) >= (src.braveCondition?.minCost ?? 0),
                 )!
-                const host = put(s, "p1", hostCard, coresFor(src, activeLevel(src, entry)))
+                // 【ネクサス合体中】の効果は創界神ネクサスへ合体させる。必要なコア数の条件（SAGA_BRAVE の〔このネクサスにコアN個以上〕）は多めに置いて満たす
+                const onGrandwalker = JSON.stringify(entry["hostKinds"]) === '["grandwalker"]'
+                const gwHost = CARDS.find((c) => (c as { nexusKind?: string }).nexusKind === "grandwalker" && !(c.effects ?? []).some((e) => e["kind"] === "fieldEvent"))!
+                const host = onGrandwalker ? putNexus(s, "p1", gwHost, 9) : put(s, "p1", hostCard, coresFor(src, activeLevel(src, entry)))
                 sourceInst = createInstance(src.cardId, s.turn, 0)
                 s.players.p1.field.combinedBraves.push(sourceInst)
                 host.braveRefs = [{ slot: "single", instanceId: sourceInst.instanceId }]
+                // 合体先を回復させる効果は、疲労していないと盤面が変わらず発火を見つけられない（SD48-012）
+                const act = entry["action"] as { type?: string; target?: string } | undefined
+                if (act?.type === "refresh" && act.target === "self") host.isRested = true
                 refreshLevelAsOverrides(s)
                 sourceBattleInst = host
             } else {

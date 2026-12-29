@@ -1,10 +1,14 @@
 // 手元のカードの使用・効果の発揮を止める制約の判定
 import type { PlayerId } from "../../server/src/type"
 import type { Board } from "../board"
-import { battleLockedByConstraint, timedPlayerRulesWithOwner } from "./constraints"
+import { battleLockedByConstraint, hasGlobalConstraint, timedPlayerRulesWithOwner } from "./constraints"
 import { tegamotoImmuneFor } from "./tegamotoImmunity"
 
-// 手元のカードの効果が発揮されない制約（G45-32・BS45-X03・Q7426。手元のシンボル扱い・手元常時効果も止める）に掛かるか。
+// effectSources が手元常時効果の有効性を確かめるときに tegamotoEffectsBanned を呼び、
+// その中の hasGlobalConstraint が再び effectSources を呼ぶ相互再帰を防ぐ（part190 の whileInTegamoto カード）
+let checkingTegamotoGlobalBan = false
+
+// 手元のカードの効果が発揮されない制約（G45-32・BS45-X03・Q7426・W49-9・BS49-033-2。手元のシンボル扱い・手元常時効果も止める）に掛かるか。
 // カード自身の手元耐性・場の手元耐性（tegamotoImmuneForPid）は tegamotoImmuneFor で一括判定する
 export function tegamotoEffectsBanned(board: Board, pid: PlayerId, cardId?: string, faceDown = false): string | null {
     for (const { rule, ownerPid } of timedPlayerRulesWithOwner(board, pid)) {
@@ -15,6 +19,25 @@ export function tegamotoEffectsBanned(board: Board, pid: PlayerId, cardId?: stri
             if (tegamotoImmuneFor(board, pid, ownerPid, { kind: "card", cardId, faceDown: false })) continue
         }
         return "効果により、手元のカードは使えません"
+    }
+    if (checkingTegamotoGlobalBan) return null
+    const opp: PlayerId = pid === "p1" ? "p2" : "p1"
+    checkingTegamotoGlobalBan = true
+    try {
+        const globalBlocked = hasGlobalConstraint(board, "opponentCantUseTegamotoCards", (effect, sourcePid) => {
+            if (sourcePid !== opp) return false
+            if (effect.phase !== undefined && board.phase !== effect.phase) return false
+            if (effect.turn !== undefined && effect.turn !== "both" && (effect.turn === "own") !== (board.turnPlayer === opp)) return false
+            if (faceDown) {
+                if (tegamotoImmuneFor(board, pid, sourcePid, { kind: "card", faceDown: true })) return false
+            } else if (cardId !== undefined) {
+                if (tegamotoImmuneFor(board, pid, sourcePid, { kind: "card", cardId, faceDown: false })) return false
+            }
+            return true
+        })
+        if (globalBlocked) return "効果により、手元のカードは使えません"
+    } finally {
+        checkingTegamotoGlobalBan = false
     }
     return null
 }

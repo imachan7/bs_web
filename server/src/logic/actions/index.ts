@@ -15,7 +15,9 @@ import { onExcludedByDestroyedVanishedInternalHandler } from "../destroyedExclud
 import { stackFromHandOnOwnKourinInternalHandler } from "../keywords/kourinHandStack"
 import { offerDeckBottomToTegamotoHandler } from "../zones/deckBottomToTegamoto"
 import { grandwalkerSkillOpenSummonHandler } from "../grandwalkerSkillOpenSummon"
+import { discardDeclaredBurstInternalHandler, resumeDeclaredBurstInternalHandler } from "../burstNegate"
 import { openedExtraToHandPickHandler } from "../keywords/openedExtraToHand"
+import { openedDirectCombineSummonStepHandler } from "../keywords/openedDirectCombineSummon"
 import { handSwapWithFieldInternalHandler, swapSelfWithZoneHandler, swapSelfWithZoneInternalHandler, swapWithHandInternalHandler } from "../handSwap"
 import { resolveHandSwapOnEventHandler, setKeywordTurnLimitHandler } from "../keywords/kansou"
 import { applyAttackLifeDamageGuardInternalHandler, applyAttackLifeDamageInternalHandler } from "../battleResolve"
@@ -23,6 +25,7 @@ import { handLifeGuardThenPayHandler, lifeGuardPlaceSelfOnFieldHandler } from ".
 import { resolveCoreStepReplaceHandler } from "../coreStepControl"
 import { kourinOriginRedirectSummonInternalHandler } from "../kagemusha"
 import { millInterruptHandlers } from "../millInterrupt"
+import { attackOwnSideTriggerHandler } from "../attackOwnSide"
 import battleFlow from "./battleFlow"
 import summonResume from "./summonResume"
 import consecutiveAttack from "./consecutiveAttack"
@@ -236,7 +239,11 @@ const ACTION_HANDLERS: ActionRegistry = {
     stackFromHandOnOwnKourinInternal: stackFromHandOnOwnKourinInternalHandler,
     offerDeckBottomToTegamoto: offerDeckBottomToTegamotoHandler,
     grandwalkerSkillOpenSummon: grandwalkerSkillOpenSummonHandler,
+    discardDeclaredBurstInternal: discardDeclaredBurstInternalHandler,
+    resumeDeclaredBurstInternal: resumeDeclaredBurstInternalHandler,
     openedExtraToHandPick: openedExtraToHandPickHandler,
+    openedDirectCombineSummonStep: openedDirectCombineSummonStepHandler,
+    attackOwnSideTrigger: attackOwnSideTriggerHandler,
     ...millInterruptHandlers,
     ...mirrorSteps,
 }

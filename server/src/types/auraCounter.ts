@@ -2,7 +2,7 @@
 import type { CardPick } from "./effectAction";
 import { TargetFilter } from "./targetFilter";
 import { Keyword } from "./keyword";
-import { Color } from "../type";
+import { Color, FamilyFilter } from "../type";
 
 // 常時BP修正（オーラ）のカウンタ。発生源の持ち主基準で数える。
 export type AuraCounter =
@@ -51,6 +51,7 @@ export type AuraCounter =
     | "battlingOpponentCombinedSymbols" // battlingOpponentSymbolsの合体スピリット限定版
     | { anyNameIncludes: string } // 両陣営のフィールドでカード名にこの文字列を含むスピリット数（EffectCounterの同名軸と同じ判定）
     | { ownSpiritsMatching: TargetFilter; otherThanTarget?: true } // 絞り込みに合う自分のスピリット数（発生源自身も数える。26RBS02-042「ブロック時効果を持つ自分のスピリット1体につき」）。otherThanTarget＝対象自身（target:"self" のオーラでは発生源）を数えない（ownFamily と同じ。BS30-006-3「このスピリット以外の」）
+    | { ownSpirits: TargetFilter } // EffectCounter の同名軸と同じ形（BS49-XX01-e2 の timedEffect BP など）
     | { opponentSpirits: TargetFilter } // 絞り込みに合う相手の個体数（filter.kinds でアルティメットも数えられる。EffectCounter の同名軸と同じ形。BSC22-135-1）
     | { ownNexusColor: Color } // 自分フィールドの指定色ネクサス数（EffectCounterの同名軸と同じ判定）
     | { ownKeyword: Keyword | Keyword[] } // 自分フィールドで指定キーワードを持つスピリット数（EffectCounterの同名軸と同じ判定）
@@ -58,4 +59,5 @@ export type AuraCounter =
     | { ownTegamotoCards: CardPick } // 自分の手元で pick に合うカードの枚数（EffectCounterの同名軸と同じ判定。BS37-065）
     | { ownTrashCards: CardPick; per?: number } // 自分のトラッシュで pick に合うカードの枚数（per 指定時は N 枚につき1＝切り捨て。EffectCounter の同名軸と共有判定。BS51-022）
     | { ownDistinctNameSpirits: TargetFilter } // 絞り込みに合う自分のスピリットの異なるカード名数（EffectCounterの同名軸と同じ判定。CB08-049）
+    | { ownBraves: { symbolCount?: number; family?: FamilyFilter; color?: Color; onlyColor?: Color; sagaOnly?: true } } // 自分のブレイヴすべて（スピリット状態＋合体中。EffectCounter の同名軸と共有判定 countOwnBraves。WSB-1）
     | { enemyCost: { max?: number; min?: number } }

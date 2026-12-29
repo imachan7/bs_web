@@ -1,7 +1,7 @@
 // カード効果の定義（いつ・どんな条件で・何をするか）。type.ts の肥大化を避けるため 2026-09-12 に切り出した（type.tsがre-export）。
 
 import type {
-    AuraCondition, BraveHostKind, CardPick, Color, EffectAction, EffectPay, FamilyFilter, GrandwalkerPick, Keyword, Phase, ResolvedTargetFilter, SymbolMark, TargetFilter, WhileCombined
+    AuraCondition, AuraCounter, BraveHostKind, CardPick, Color, EffectAction, EffectPay, FamilyFilter, GrandwalkerPick, Keyword, Phase, ResolvedTargetFilter, SymbolMark, TargetFilter, WhileCombined
 } from "../type"
 import type { EffectDefTrigger } from "./effectDefTrigger"
 import type { EffectDefContinuous } from "./effectDefContinuous"
@@ -33,6 +33,7 @@ export type ActivatedCondition =
     | { summonedBy: string }
     | { braveBothSlots: TargetFilter }
     | { ownLifeAtMost: number }
+    | { ownAttackerMatches: ResolvedTargetFilter } // アタックしている自分のスピリット/アルティメット（【転神】含む）が絞り込みに合うとき（WSB-14・BS49-XX02）
 
 // flashSummonFromHand の条件（共有の flashSummonFromHandConditionMet が Board で評価する）。
 // count と atLeast は組で必須にし、Board で数えられるカウンタだけを許す（F12・BSC28-X05-1）
@@ -64,7 +65,7 @@ type EffectDefBase =
           keyword: Keyword
           levels: number[] | null
           whileCombined?: WhileCombined // 合体中のみ発揮（一次資料はBRAVE.md §12.3）
-          condition?: { selfHasSoulCore: true } | { soulCoreIn: SoulCoreZoneCond } // 発生源自身（合体中のブレイヴはホスト）に[ソウルコア]が置かれている間だけ持つ（BS31-079-3。entryActive の F1 の1か所と spiritHasKeyword の走査で読む）。soulCoreIn は【封印時】（#1553）
+          condition?: { selfHasSoulCore: true } | { soulCoreIn: SoulCoreZoneCond } | { count: AuraCounter; atLeast: number } // 発生源自身（合体中のブレイヴはホスト）に[ソウルコア]が置かれている間だけ持つ（BS31-079-3。entryActive の F1 の1か所と spiritHasKeyword の走査で読む）。soulCoreIn は【封印時】（#1553）。count は自分の神話ブレイヴがある間等（WSB-1）
           hostKinds?: BraveHostKind[] // ブレイヴ側のエントリ用：合体先の種別がこれに含まれるときだけホストが持つ（BS29-065【強襲】。合体条件を無視してスピリットに合体しても「このアルティメット」書きのキーワードは持たない＝Q20486）
           outsideFieldOnly?: true // 手札・デッキ・トラッシュなど場の外でだけ持つ（BS23-X01「このカードは【強化】を持つものとして扱う」。場では持たない＝Q4582・Q4583）
           // ⚠️ このキーはゲートを実装したkindにしか宣言できない（他kindに書くとvalidate:cardsが落ちる）
@@ -173,6 +174,21 @@ type EffectDefBase =
           then?: EffectAction
           oncePerTurn?: true
           onceScope?: "name" // 「自身は同じカード名のこの効果をターンに1回しか使えない」。この許可で召喚した時に枠を消費する（GameEngine.summon）
+      }
+    | {
+          id: string
+          kind: "flashSummonFromHand"
+          from?: "hand" | "tegamoto"
+          keyword?: Keyword
+          levels: null
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
+          condition?: FlashSummonCondition
+          fixedCost: number // 通常の固定コスト支払い（軽減不可。余分コスト summonSurcharge は別に加算）
+          orGrandwalkerCost: { pick: GrandwalkerPick; count: number; to: "void" } // W49-5（BS49-025）：かわりに条件に合う創界神ネクサスからコア count 個をボイドに置いて召喚コストを支払う選択（維持コアは通常どおり）
+          payment: "normal"
+          then?: EffectAction
+          oncePerTurn?: true
+          onceScope?: "name"
       }
     | {
           id: string
@@ -326,6 +342,11 @@ type EffectDefBase =
           kind: "initSelfDeckSideCores" // 召喚するとき、ボイドからコア count 個をこの個体のデッキの横（CardInstance.deckSideCores）に置く。召喚の一部なので、効果の無効・Lv では止まらない
           levels: null
           count: number
+      }
+    | {
+          id: string
+          kind: "skipOracleOnEffectSummon" // このカードを効果で召喚するとき、《神託》は発揮されない（W49-1・BS49-007）
+          levels: null
       }
     | {
           id: string

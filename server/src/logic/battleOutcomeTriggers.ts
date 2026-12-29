@@ -5,7 +5,7 @@
 import { isTrashWaiting } from "../../../shared/rules/waiting"
 import type { CardInstance, GameState, PlayerId } from "../type"
 import type { CollectedTrigger } from "./blockDeclared"
-import { battlePartnerMatchesKinds, effectSources, hostsOf, instColors, isVirtualSource } from "../../../shared/rules"
+import { battlePartnerMatchesKinds, battleSides, effectSources, hostsOf, instColors, isVirtualSource } from "../../../shared/rules"
 import { entryActive } from "../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../shared/coverage"
 import { fireFieldEventTriggers } from "./fieldEventTriggers"
@@ -137,7 +137,7 @@ export function collectBattleOpponentLeftTriggers(
     seen?: Set<string>,
     alreadyCommitted?: true,
 ): void {
-    const attackerPid = state.turnPlayer
+    const { attackerPid } = battleSides(state)
     const source = findBattler(state.players[attackerPid], sourceInstanceId)
     if (!source || opponentIds.length === 0) return
     if (source.waiting?.kind === "vanish" || source.waiting?.kind === "return") return
@@ -211,8 +211,8 @@ export function collectNormalBattleOpponentLeftTriggers(
 ): void {
     const battle = state.battle
     if (!battle) return
-    const attackerPid = state.turnPlayer
-    const defenderPid = opponentOf(attackerPid)
+    const { attackerPid, defenderPid } = battleSides(state)
+    if (attackerPid === defenderPid) return
     let triggerPid: PlayerId
     let role: "attacker" | "blocker"
     let partnerIds: string[]

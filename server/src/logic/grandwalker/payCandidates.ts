@@ -10,13 +10,13 @@ type TakeCores = Extract<EffectAction, { type: "takeGrandwalkerCores" }>
 
 // コアを移動した**あと**の状態で usable が成り立つ創界神ネクサス
 function candidatesAfterTake(state: GameState, owner: PlayerId, self: CardInstance | null, cost: TakeCores, srcType: CardType | undefined, usable: (gw: CardInstance, delta: number) => boolean): CardInstance[] {
-    if (cost.to === "self" && (self === null || coreIntakeRefused(self))) return []
+    if (cost.to === "self" && (self === null || coreIntakeRefused(self, self.instanceId))) return []
     const need = cost.count === "all" ? 1 : cost.countCounter !== undefined ? countedAmount(state, owner, self, cost.count, cost.countCounter, srcType) : cost.count
     if (need <= 0) return []
     return matchingGrandwalkers(state, owner, cost.pick)
         .filter((m) => m.pid === owner)
         .filter((m) => {
-            const takeable = grandwalkerTakeableCores(state, m.pid, m.inst, cost.to, owner)
+            const takeable = grandwalkerTakeableCores(state, m.pid, m.inst, cost.to, owner, state.currentEffectSource)
             return takeable >= need && usable(m.inst, cost.count === "all" ? takeable : need)
         })
         .map((m) => m.inst)

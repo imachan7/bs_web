@@ -54,7 +54,7 @@ BSC32-002-2（kind `onSelfPutToTrashByEffect`、#2125 F47-28）。通知入口�
 | `server/src/logic/lifeGate.ts` | 1 | 1 | —（手札を増やせない間のオープン残りの破棄。C-18） |
 | `server/src/logic/keywords/revealedAccel.ts` | 1 | 0 | 宣言済みオープン【アクセル】が発揮されず破棄される分（決定：発動・宣言したカードなので呼ばない。2026-12-27） |
 | `server/src/logic/magic/inUse.ts` | 1 | 0 | 使用し終わったマジックの行き先 |
-| `server/src/logic/magic/negate.ts` | 1 | 0 | 手札から使用宣言して無効化されたカード（`burstNegate.ts` と同じく発動・宣言したカードなので呼ばない） |
+| `server/src/logic/magic/negate.ts` | 1 | 0 | 手札/手元から使用宣言して無効化されたカード（呼ばない） |
 | `server/src/logic/millInterrupt.ts` | 1 | 1 | — |
 | `server/src/logic/nexusVanish.ts` | 1 | 0 | フィールドのネクサス消滅 |
 | `server/src/logic/removal.ts` | 2 | 0 | フィールド個体の破壊・消滅（分身/煌臨元含む） |
@@ -65,7 +65,7 @@ BSC32-002-2（kind `onSelfPutToTrashByEffect`、#2125 F47-28）。通知入口�
 | `server/src/logic/stepEnd.ts` | 1 | 0 | ステップ終了で宣言済みオープン【アクセル】を破棄する分（決定：発動・宣言したカードなので呼ばない。2026-12-27） |
 | `server/src/logic/summonPrelude.ts` | 1 | 1 | —（召喚前段の効果で手札破棄） |
 | `server/src/logic/targetNegate.ts` | 1 | 1 | — |
-| `server/src/logic/tegamotoLifeGuard.ts` | 2 | 2 | — |
+| `server/src/logic/tegamotoLifeGuard.ts` | 3 | 2 | フィールドのマジック破棄（BS48-092。フィールド個体の破棄なので通知しない） |
 | `server/src/logic/trashSummon.ts` | 1 | 1 | —（フラッシュ召喚の手札破棄コスト） |
 | `server/src/logic/zones/fieldMagic.ts` | 1 | 0 | フィールドに置かれたマジックの破棄 |
 | `server/src/logic/zones/mill.ts` | 4 | 3 | 破棄時発揮でトラッシュから抜いたマジックの戻し（元のミルは `noteMilled` 済み） |

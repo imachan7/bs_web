@@ -388,7 +388,7 @@ interface NotNexus {
 export interface Oracle {
     targets: CardPick[] // 〔…〕を1つずつ。どれか1つに合えばよい。種類を書かないときはスピリットだけ（Q613）
     // (召喚/煌臨での神託はターンに1回)。このネクサス自身を配置したときの分は数えない（Q622）。無ければ null
-    limit: { per: "turn" | "step"; on: ("summonOrKourin" | "deploy")[] } | null
+    limit: { per: "turn" | "step"; on: ("summonOrKourin" | "deploy" | "magicUse")[] } | null
 }
 export type CardData = CardBase & (NormalBrave | ImajinBrave | SagaBrave | PilotBrave | NotBrave) & (NormalNexus | Grandwalker | NotNexus)
 // 創界神ネクサスの効果。【神技】＝"skill"、【神域】＝"domain"、どちらの見出しも付かない効果（「シンボルは赤としても扱う」）＝null
@@ -423,6 +423,9 @@ export type SoulCoreLocation =
 // 書き換えは logic/battler.ts の setBattler だけ（種類としてバトルできないものを入れないため）
 export interface BattleState {
     readonly attackerInstanceId: string
+    readonly attackerPid?: PlayerId // アタックしている個体の持ち主。省略＝ターンプレイヤー（BS48-X10 等で相手側になる）
+    readonly defenderPid?: PlayerId // アタックされているプレイヤー。省略＝ターンプレイヤーの相手（BS48-X10 では attackerPid と同じ）
+    readonly attackOwnSide?: { sourceName: string } // FW1-17（BS48-X10）：持ち主自身への強制アタック。バトル終了時に生存していれば持ち主のデッキの下に戻す
     readonly blockerInstanceId: string | null // **実際にバトルするブロッカー**。複数体ブロック（blockRequiresCount）でも1体しか入らない
     readonly coBlockerInstanceId?: string // 【連刃】で同時にバトルする2体目のブロッカー（BS31-X01）。無いバトルは1体ブロックで現行どおり
     renjin?: { sourceInstanceId: string; seq: number; sourceColors: Color[]; levels?: number[] } // 【連刃】の義務（action renjin が立てる）。バトル側に持つので、合体アタッカーが破壊されてブレイヴが残っても義務と比較は残る（Q5331）。seq は指定アタックとの後勝ち判定（Q943）。sourceColors は義務を受けない個体（装甲等）の判定用に発揮時の色を控える。levels 指定時は義務判定で発生源の現在Lvと照らす（Q18673）
@@ -439,6 +442,7 @@ export interface BattleState {
     // （既存の処理に手を入れずに済ませるための形。BS10-X03巨蟹武神キャンサード）
     directed: boolean // 指定アタックか（canDirectAttack。通常アタックは false）
     blockedByDirectedTarget?: true // 指定アタックの指定先によるブロックが成立したか（onBattleEnd の condition.blockedByDirectedTarget が読む。BS35-009-1）
+    skipPostBlockFlashPending?: true // WS-14（SD49-005-3）：ブロック宣言時の誘発・バーストの完了後、ブロック後フラッシュを開かずにバトル解決へ進む予約
     directedTargetInstanceId?: string // 指定アタックで指定された相手スピリット。**アタック宣言の時点ではまだブロックは確定しない**（アタック時効果と【バースト】をすべて解決した後に確定する。2026-09-06 ユーザー確認）。GameEngine.doPass がフラッシュ①を閉じる時点で finishBlockDeclaration へ渡し、正規のブロック宣言として成立させる（疲労状態でも成立する＝『ブロック時』効果は発揮する）。指定先が場を離れた／耐性を得た／アタッカーが効果を失った場合は何もせず、通常のアタックに戻る
     directedCoTargetInstanceId?: string // 2体まで指定する指定アタック（真・連刃等）の2体目
     directedMinLevel?: number // 指定アタック発揮後にLvがこれを下回ったらブロック確定前に無効になる（Q5726）
@@ -551,7 +555,7 @@ export type PlayerRuleDef =
     | { type: "cantSummonByCostForPid"; from: "hand" | "trash" | "any"; maxCost?: number; costs?: number[]; cardTypes: CardType[]; exceptBurstSelf?: true } // from＝止める召喚の元（「手札の〜を召喚できない」は hand。BS40-CP01。「トラッシュから〜を召喚できない」は trash。F51-2・BS51-006）。現在のコストが maxCost 以下または costs のいずれかの cardTypes を召喚できない（BS33-004-1・BS44-095。maxCost・costs とも省略時はコストを問わず cardTypes の召喚を禁じる。BS39-RVX02）。exceptBurstSelf＝バースト効果でそのカード自身を召喚する場合を除く（F47-2・BS47-X01・Q7636）。コストは印刷値でなく召喚する時点の値（Q5500・Q5501）。判定は shared/cost.ts の cantSummonByCostDenial、入口は summonGate.summonDenial
     | { type: "noBurstEffectForPid"; cost?: { min: number; max: number }; cardType?: CardType; declared?: "match" } // バースト効果の解決だけが飛ぶ（発動は成立し、カードはトラッシュへ行く。誘発も起きる）。cost は印刷コスト、cardType は種別で比べ、いずれも省略時はすべてのバースト。declared は declare の then の中だけ（cost または cardType に置き換わる。PB18-U02 Q18386〜Q18389）
     | { type: "cantUseMagicForPid"; colors?: Color[] | "event" | "paid"; allowColors?: "opponentFieldSymbols"; costs?: number[] | "ownerRestedNexuses"; maxCost?: number; maxCostFromLastDestroyedTarget?: true; declared?: "match" } // allowColors は、掛かった側のフィールドにシンボルを持つ色のマジックだけ使える（使うたびに見る）。costs は印刷コストが一致するマジックを禁じ、"ownerRestedNexuses" は掛けた側の疲労状態のネクサスのコストを使うたびに集める。maxCost は印刷コストがこの値以下のマジックを禁じる（maxCostFromLastDestroyedTarget:true は直前 destroy で破壊対象にした個体の破壊時点コストへ解決し、0体ならルールを積まない。CB01 FC1-5b・Q12856）。declared は declare の then の中だけ（costs に置き換わる）。手札・手元・トラッシュなどどこからでも、その色をいずれか持つマジックを使用できない。"event"は置く時点で、直前に召喚時効果を発揮したカードの色すべてに解く（timedEffect.ts）。"paid"は pay の then の中だけ（bindPaidValues が払った個体の場での色へ置き換える。Q20954）
-    | { type: "effectTaxForPid"; on: "magic" | "burst"; cost: EffectAction; source?: string } // 課された側が使うマジック／発動するバーストの効果は、cost を支払わなければ発揮できない（使用・発動は成立する。effectTax.ts）。source は確認文に出す税の発生源名で、timedEffect が置くときに埋める（カードデータには書かない）
+    | { type: "effectTaxForPid"; on: "magic" | "burst" | "magicOrAccel"; cost: EffectAction; source?: string; blocksUse?: true } // blocksUse＝払えなければ使用自体できない（BS48-088。magicOrAccel と併用） // 課された側が使うマジック／発動するバーストの効果は、cost を支払わなければ発揮できない（使用・発動は成立する。effectTax.ts）。source は確認文に出す税の発生源名で、timedEffect が置くときに埋める（カードデータには書かない）
     | { type: "ignoreUnblockableForPid" } // このプレイヤーのスピリットは「ブロックされない」効果を持つスピリットもブロックできる
     | { type: "negateOwnBlockConstraintForPid" } // このプレイヤーのスピリットすべての『ブロックできない』効果をこのターンの間無効にする（後から出た個体にも効く。アルティメットは対象外。BSC22-119）
     | { type: "cantAttackByCostForPid"; costs: number[]; minCost?: number } // このプレイヤーのスピリットのうち、コストが配列のいずれかと一致するものはアタックできない（ブロックは可。globalConstraint opponentCantAttackByCost の期間つき版）
@@ -574,6 +578,7 @@ export type PlayerRuleDef =
     | { type: "deckMillBonus"; amount: number; sourceFilter: { fieldSpiritOnly: true; family: string }; uniqueByCardId: string } // S8（BS46-096）：このターンの間、フィールドにいる指定系統の自分のスピリットすべての「相手へのデッキ破棄効果」の枚数を +amount する（バースト・【アクセル】は対象外：Q25601。uniqueByCardId が同じ記録は重複しない）
     | { type: "deckMillToExclude"; sourceFilter: { cardType: "spirit"; family: string[] } } // G47-23（BS47-X06）：このターンの間、指定系統を持つ自分のスピリットの「相手へのデッキ破棄効果」を「相手へのデッキ除外効果」とし、対象のカードをゲームから除外する（Q7651〜Q7656）
     | { type: "forbidSoulCoreKourin" } // G46-31（BS46-XX01）：このターンの間、このプレイヤーは[ソウルコア]を使って《煌臨》できない（Q19523：創界神ネクサスのコアを使った《神煌臨》は可／Q19524：「置かずに」は不可、「置いたものとして」は可）
+    | { type: "noSoulCoreToTrash" } // WSB-5（BS49-034-2）：このターンの間、このプレイヤーは[ソウルコア]を自身のトラッシュに置けない（コスト支払い・効果移動・《煌臨》すべて。判定は shared/rules/constraints.ts の soulCoreToTrashBlocked 1か所）
 
 
 // ---- クライアントへ送る公開ビュー（相手の手札・デッキ内容は隠す） ----

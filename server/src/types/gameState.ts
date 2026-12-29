@@ -23,9 +23,9 @@ export interface GameState {
     players: Record<PlayerId, PlayerState>
     log: string[]
     winner: PlayerId | null
-    endAttackStepCondCheck?: { pid: PlayerId; cond: IfCond } // endAttackStepAfterBattle の cond。バトル終了時に判定する（F17）
+    // 「このバトルが終了したとき、アタックステップを終了する」の予約。1件でも、バトル終了時に終了できるもの（attackStepEndBlockedByEffect＝Q7506・cond＝F17）があれば終了する。発生源は、発揮中の白のマジック/【アクセル】を無効にする効果（Q7463・Q23018）が自分の分だけを消すために持つ
+    endAttackStepReservations?: { pid: PlayerId; cond?: IfCond; sourceCardId?: string; sourceType?: CardType; sourceColors?: Color[]; fromAccel?: true }[]
     endAttackStepAfterBattle: boolean // 今のバトルが終了したときアタックステップを強制終了するか（サイレントウォール用）
-    endAttackStepActorPid?: PlayerId // S4：endAttackStepAfterBattle を立てたプレイヤー。forceEndTurnIfFlagged で attackStepEndBlockedByEffect を判定するために持つ（Q7506）
     consecutiveAttackPending?: { pid: PlayerId; instanceId: string } // バトル終了後に続けてアタックする予約。settleAfterResolution が forceEndTurnIfFlagged の直後に読む（Q20593・Q20596）
     extraStepAfterAttackUsed?: true // BS15-X04 Lv2 をこのターンに使った（ターン終了でリセット）
     extraDrawStepDoneThisTurn?: true // F47-8（BS47-038）：このターンに追加ドローステップを行った（1回限り・再発しない。ターン終了でリセット）
@@ -55,7 +55,7 @@ export interface GameState {
     endStepLocks: EndStepLock[] // エンドステップを数える封印（BS10-108 ルナティックシール）。**ターン終了でリセットしない**
     effectHandBans?: { ownerPid: PlayerId; targetPid: PlayerId; rootEffectId: string; sourceType: CardType }[] // 解決中の効果が終わるまで相手の手札使用を禁じる記録（CB05-056-e2 Q23760）
     turnEndActions?: { ownerPid: PlayerId; action: EffectAction; sourceCardId?: string; atEndStep?: true; selfInstanceId?: string }[] // atTurnEnd（atEndStep の印つきはエンドステップで解決し、atTurnEnd の処理では飛ばす。selfInstanceId があれば生存中のその個体を self として解決し、離れていたら空振り）
-    battleEndActions?: { ownerPid: PlayerId; action: EffectAction; sourceCardId?: string; selfInstanceId?: string; onlyIfBlocked?: true; grantSource?: { instanceId: string; effectId: string }; selfEntrySource?: { instanceId: string; cardId: string; effectId: string }; deferredKey?: string }[] // atBattleEnd の予約。バトル終了時の段（resolveBattleEndActions）が解決して空にする（BS24-103）。deferredKey＝発生源個体と効果エントリの組。バトル途中で参加者のカードが変わったときの集め直し（#2245）で、宣言時に予約済みのものを二重に出さないために使う
+    battleEndActions?: { ownerPid: PlayerId; action: EffectAction; sourceCardId?: string; sourceType?: CardType; sourceColors?: Color[]; fromAccel?: true; selfInstanceId?: string; onlyIfBlocked?: true; grantSource?: { instanceId: string; effectId: string }; selfEntrySource?: { instanceId: string; cardId: string; effectId: string }; deferredKey?: string }[] // atBattleEnd の予約。バトル終了時の段（resolveBattleEndActions）が解決して空にする（BS24-103）。deferredKey＝発生源個体と効果エントリの組。バトル途中で参加者のカードが変わったときの集め直し（#2245）で、宣言時に予約済みのものを二重に出さないために使う
     battleResolveActions?: { ownerPid: PlayerId; action: EffectAction; sourceCardId?: string; deferredKey?: string }[] // atBattleResolve の予約。バトル解決の先頭（resolveBattleResolveActions）が解決して空にする。バトル解決を待たずにバトルが終わったときは clearBattle が捨てる（BS25-X05）
     blocksThisTurn: number // このターンのブロック宣言の回数（「このターンの最初のブロック」＝何回目のアタックかに関わらず1回目。Q4528）
     attacksThisTurn: number // このターンに宣言されたアタックの回数（doAttackで加算・ターン終了でリセット）。「ターンの最初のアタック」判定に使う（BS04ダックル／燃えさかる戦場Lv2）
@@ -82,6 +82,7 @@ export interface GameState {
     meisaiPaidFor?: string // 【迷彩】の支払いを選択で済ませた対象（tryMeisaiToll が1回だけ読んで消す）
     summonSurchargePaid?: string // 無償召喚で転召の祭壇などの余分を払った「効果の記録枠:召喚者」（同時召喚は1回。logic/summonSurcharge.ts）
     summonBatch?: { instanceId: string; ownerPid?: PlayerId; actorPid?: PlayerId; paid?: true; paidZero?: true; burst?: true; bySoku?: true; groupId?: string; paidOriginalCost?: true; forbidOpponentBurst?: true; only?: "oracle" | "deploy" }[] // only＝召喚の誘発を起こさない項目（oracle＝《神託》だけを見る召喚、deploy＝同時に配置した創界神ネクサス。Q626）。 効果で同時に召喚している個体の instanceId と本来コスト扱い印。召喚時効果は全員を出してから選んだ順に発揮する（summon.ts の flushSummonBatch。RESUME_STACK §6.2）
+    summonBatchLifeTollPaid?: string[] // 同時召喚バッチ（summonBatch）中に perCard:false の lifeToll を支払い済みの発生源 instanceId（Q22965。startSummonBatch / flushSummonBatch で消す）
     // 封印された魔導書Lv1（kind:"targetRedirect"（includes:"bothSides"））の「対象を相手のみ／自分のみに変更できる」の答え。
     // **keepPid が対象として残る側**（null＝変更しない＝両陣営のまま）。魔導書の持ち主とマジックの使用者は
     // 別人でありうる（『自分のターン』中に相手がフラッシュで使った場合）ので、
@@ -103,7 +104,7 @@ export interface GameState {
     // （fieldEvent.sourceColorFilter）。ドローステップのドローやコアステップのコア置きのような
     // **効果によらない**動きでは undefined のままなので、それだけで「効果によるものか」を区別できる。
     // 詳細は docs/design/EFFECT_SOURCE_CONTEXT.md
-    currentEffectSource?: { effectId?: string; effectDefId?: string; pid: PlayerId; type?: CardType; extraSourceTypes?: CardType[]; colors?: Color[]; families?: string[]; instanceId?: string; cardId?: string; burst?: true; usedVia?: string; paidWithSoulCore?: true; soulCoreAtLeave?: true; treatOwnLifeAs?: number; burstTrackId?: string; magicSlot?: MagicSlot; fromGrandwalkerSkill?: string } // burst：バースト効果そのものを解決している間だけ立つ（バースト効果で召喚されたスピリット自身の効果には引き継がない。EFFECT_GATE.md §4 2b）。instanceIdはresolveActionのself（発生源インスタンス）が確定しているときだけ載る（BS15共通器：BS15-042オリンピアの天使アラトロンLv2「そのスピリットを相手のデッキの下に戻す」＝デッキ破棄を起こしたスピリット自身を特定するために使う）
+    currentEffectSource?: { effectId?: string; effectDefId?: string; pid: PlayerId; type?: CardType; extraSourceTypes?: CardType[]; colors?: Color[]; families?: string[]; instanceId?: string; cardId?: string; burst?: true; usedVia?: string; paidWithSoulCore?: true; soulCoreAtLeave?: true; treatOwnLifeAs?: number; burstTrackId?: string; magicSlot?: MagicSlot; fromGrandwalkerSkill?: string; deferOpponentBursts?: true } // burst：バースト効果そのものを解決している間だけ立つ（バースト効果で召喚されたスピリット自身の効果には引き継がない。EFFECT_GATE.md §4 2b）。instanceIdはresolveActionのself（発生源インスタンス）が確定しているときだけ載る（BS15共通器：BS15-042オリンピアの天使アラトロンLv2「そのスピリットを相手のデッキの下に戻す」＝デッキ破棄を起こしたスピリット自身を特定するために使う）
     // 直近の coresGainedFromVoid で増えたコアの置き場所（voidGainedCores が読む）。同じ効果で両陣営に増えたときは後のもの
     lastCoresGained?: { gainerPid: PlayerId; places: { where: "reserve" | "life" | "instance"; instanceId?: string; n: number }[] }
     // 選択待ち・再開フレームから再開した直後の解決だけが読む。バースト効果の文脈を resolveAction に戻すための橋
@@ -117,7 +118,7 @@ export interface GameState {
     // 効果の中で起きた疲労・回復・ドロー・コア増減・ライフ減少・デッキ破棄の誘発。出来事の時点で集め、効果の出口（derivedSettle.settleDerived）だけが読んで1本の列にする。
     // lane＝解決する列。beforeDerived は「効果が終わったとき、派生する効果より先に解決する」もの（BS41-069。Q1156・#2147）。
     // derived は派生の列（召喚時効果など）に入るもの。列を省略できる形にすると、どちらか分からない項目が書けてしまうので必須
-    derivedItems?: { effectId: string; items: { lane: "beforeDerived" | "derived"; key: string; label: string; frame: Extract<ResumeFrame, { kind: "action" }>; mergeKey?: string; subjectIds?: string[] }[] }[]
+    derivedItems?: { effectId: string; items: { lane: "beforeDerived" | "derived"; key: string; label: string; frame: Extract<ResumeFrame, { kind: "action" }>; mergeKey?: string; subjectIds?: string[]; lateLevel?: true }[] }[]
     lastBattleDestroyedColors: Color[] // 直前のバトルで「BPを比べ相手のスピリットだけを破壊した」ときの**破壊された側**の色（次のバトル解決の冒頭でリセット。TargetFilter.sameColorAsBattleLoser が参照。BS04獣使いドヴェルグ）
     lastBattleDestroyedFamilies: string[] // 同上の系統（TargetFilter.sameFamilyAsBattleLoser が参照。BS04ニーベルングリング）
     lastOpponentSpiritDestroyedFamilies: string[] // 直近に発火した fieldEvent "opponentSpiritDestroyed" の対象（破壊された相手のスピリット）の系統。

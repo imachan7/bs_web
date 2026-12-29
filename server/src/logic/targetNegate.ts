@@ -167,7 +167,7 @@ export function tryPayableTargetNegate(
                     .map(({ i }) => i)
                 if (matchingIndices.length < effect.count) continue
                 // 手札を増やせない間は手元を手札に戻して払えない（C-18。対話側の提示も同じ判定で止める）
-                if (handGainDenial(state, { pid: targetOwnerPid, from: "tegamoto", cause: "effect" })) continue
+                if (handGainDenial(state, { pid: targetOwnerPid, from: "tegamoto", cause: "effect", actorPid: targetOwnerPid })) continue
                 if (state.interactiveTargets) {
                     noteMissedPayAsk(`${getCard(source.cardId).name}：${getCard(target.cardId).name}を対象にする効果（${attempt.op}）が払う確認を通らず適用された`)
                     continue
@@ -299,7 +299,7 @@ export function askTargetNegateIfNeeded(
                     .filter(({ id }) => effect.familyFilter === undefined || cardHasFamily(state, targetOwnerPid, getCard(id), effect.familyFilter))
                     .map(({ i }) => i)
                 if (matchingIndices.length < effect.count) continue
-                if (handGainDenial(state, { pid: targetOwnerPid, from: "tegamoto", cause: "effect" })) continue
+                if (handGainDenial(state, { pid: targetOwnerPid, from: "tegamoto", cause: "effect", actorPid: targetOwnerPid })) continue
                 noteCoverage(effect, "targetNegateByTegamotoToHand")
                 requestCardChoice(
                     state,

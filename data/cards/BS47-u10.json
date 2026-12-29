@@ -313,7 +313,10 @@
         ],
         "constraint": {
           "type": "grandwalkerCoreFloorByOpponent",
-          "name": "創界神ホルス",
+          "pick": {
+            "side": "own",
+            "name": "創界神ホルス"
+          },
           "floor": 4
         }
       }
@@ -535,7 +538,11 @@
         "id": "BS47-034-e1",
         "kind": "openedBy",
         "levels": null,
-        "ownGrandwalkerSkill": "創界神ホルス",
+        "by": "sourceDeckOpen",
+        "source": {
+          "side": "own",
+          "grandwalkerSkillName": "創界神ホルス"
+        },
         "timing": "immediate",
         "action": {
           "type": "placeCores",
@@ -1073,7 +1080,10 @@
         ],
         "constraint": {
           "type": "grandwalkerCoreFloorByOpponent",
-          "name": "創界神イシス",
+          "pick": {
+            "side": "own",
+            "name": "創界神イシス"
+          },
           "floor": 5
         }
       }

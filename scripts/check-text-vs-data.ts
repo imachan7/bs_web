@@ -494,7 +494,10 @@ const RULES: RuleDef[] = [
                     if (!cond) continue
                     const acts = collectNodes(e, (n) => n.type === actType && n.target !== "self" && n.nexus !== "only")
                     const supportsUlt = (a: Record<string, unknown>): boolean =>
-                        filterHasUltimate(a.filter) || (Array.isArray(a.eachFilter) && a.eachFilter.some((f) => filterHasUltimate(f)))
+                        filterHasUltimate(a.filter) ||
+                        // ブレイヴを対象にする return は、合体先の種類を hostKinds に書く
+                        (Array.isArray(a.hostKinds) && a.hostKinds.includes("ultimate")) ||
+                        (Array.isArray(a.eachFilter) && a.eachFilter.some((f) => filterHasUltimate(f)))
                     if (acts.length > 0 && acts.every((a) => !supportsUlt(a))) {
                         return { entryId: e.id, detail: `${actType} の filter.kinds に "ultimate" が無い` }
                     }
@@ -842,6 +845,23 @@ const RULES: RuleDef[] = [
                     if (n.spread !== true) {
                         return { entryId: e.id, detail: `置く先の体数が書かれていないのに placeCores に spread:true が無い（target:${JSON.stringify(n.target) ?? "無い"}）` }
                     }
+                }
+            }
+            return null
+        },
+    },
+    {
+        name: "last-spirit-includes-brave",
+        label: "場から破壊した/戻したものを「スピリット」と見る条件は、スピリット状態のブレイヴも入れる（cond.last の cardType は [\"spirit\", \"brave\"]）",
+        pattern: /スピリット/,
+        check: (_block, _sentence, entries) => {
+            for (const e of entries) {
+                for (const seq of collectNodes(e, (n) => n.type === "sequence" && Array.isArray(n.actions))) {
+                    const actions = seq.actions as Record<string, unknown>[]
+                    const bad = actions.some(
+                        (a, i) => a.type === "if" && ["destroy", "return"].includes(String(actions[i - 1]?.type)) && collectNodes(a.cond, (n) => hasKeyVal(n.last, "cardType", "spirit")).length > 0,
+                    )
+                    if (bad) return { entryId: e.id, detail: '破壊した/戻した直後の cond.last が cardType:"spirit" だけで、スピリット状態のブレイヴで働かない' }
                 }
             }
             return null

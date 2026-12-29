@@ -10,6 +10,7 @@ import { battleBlockerIds } from "../../server/src/type"
 import type { Board } from "../board"
 import { card } from "../cardDb"
 import { attackStepUnavailable } from "./attackStepGate"
+import { battleSides } from "./battleSides"
 import { isEndStepLocked } from "./endStepLock"
 import { checkAuraCondition, countAuraCounter, countSpiritsWeighted, effectiveBp } from "./bp"
 import { hostsForWhileCombined } from "./imajin"
@@ -318,11 +319,23 @@ export function ownHandKeyword(board: Board, cardId: string, keyword: Keyword): 
     return hasKeyword(cardId, keyword) && !zoneSpiritEffectsDisabled(board, cardId)
 }
 // whileSelfAttacking の判定。合体中のブレイヴが発生源のときは、合体先のホストがアタッカーなら自分のアタック中とみなす
-function selfIsAttacking(board: Board, pid: PlayerId, inst: CardInstance): boolean {
+export function selfIsAttacking(board: Board, pid: PlayerId, inst: CardInstance): boolean {
     const atk = board.battle?.attackerInstanceId
     if (atk === undefined) return false
     if (atk === inst.instanceId) return true
     return hostsOf(board.players[pid], inst).some((h) => h.instanceId === atk)
+}
+// WS-14（SD49-005-3）：ブロック宣言後にフラッシュタイミング（フラッシュ②）を飛ばす制約が効いているか。
+// designatedBlock＝指定アタック・ブロッカー指定・強制ブロックなど指定する効果によるブロックか
+export function postBlockFlashSkipped(board: Board, designatedBlock: boolean): boolean {
+    return hasGlobalConstraint(
+        board,
+        "skipPostBlockFlash",
+        (effect, sourcePid) =>
+            effect.constraint.type === "skipPostBlockFlash" &&
+            globalConstraintWindowOpen(board, effect, sourcePid) &&
+            (!effect.constraint.excludeDesignatedBlock || !designatedBlock),
+    )
 }
 // match：型ごとの追加の絞り込み（発生源の持ち主 pid とエントリを受ける）。発生源が効いているかの判定はここ1か所
 export function hasGlobalConstraint(
@@ -854,6 +867,7 @@ export function instCantBlockByCost(board: Board, inst: CardInstance): boolean {
 // （BS13-043鳥人イカロッシュ）
 export function instAttackRequiresCoreToll(board: Board, attackerPid: PlayerId, inst: CardInstance): number {
     const costsOfAttacker = instAllCosts(inst)
+    const counted = new Set<string>()
     let total = 0
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         for (const source of effectSources(board, pid)) {
@@ -868,16 +882,12 @@ export function instAttackRequiresCoreToll(board: Board, attackerPid: PlayerId, 
                 if (constraint.side === "opponent" && attackerPid === pid) continue
                 // phase/turn指定時は発生源の持ち主(pid)基準（attackPayTollCountと同じ読み）
                 if (effect.phase !== undefined && board.phase !== effect.phase) continue
-                if (
-                    effect.turn !== undefined &&
-                    effect.turn !== "both" &&
-                    (effect.turn === "own") !== (board.turnPlayer === pid)
-                )
-                    continue
+                if (effect.turn !== undefined && effect.turn !== "both" && (effect.turn === "own") !== (board.turnPlayer === pid)) continue
                 const maxCost = constraint.maxCost
                 if (maxCost !== undefined && !costsOfAttacker.some((cost) => cost <= maxCost)) continue
                 if (constraint.filter !== undefined && !matchesTarget(board, attackerPid, inst, constraint.filter, source.instanceId)) continue
-                // 重複する（Q22609・Q24150・Q16650・Q3300）
+                if (constraint.noStack) { const k = `${pid}:${card(source.cardId).name}`; if (counted.has(k)) continue; counted.add(k) }
+                // 重複する（Q22609・Q24150・Q16650・Q3300）。noStack:true のときは同じカード名で1回のみ（WSB-12・BS49-085）
                 noteCoverage(effect, "globalConstraint")
                 total += constraint.count ?? 1
             }
@@ -1531,29 +1541,8 @@ export function battleLockedByConstraint(board: Board, holderPid: PlayerId, lock
     return false
 }
 
-// globalConstraint "opponentNoSoulCoreToTrash"（BS49-073・BS51-075）：pid が[ソウルコア]を
-// pid 自身のトラッシュに置けない状態か。発生源は pid の相手側で、whileOwnBattler に合う
-// 相手のアタッカーがアタックしている間だけ（excludeSelf は発生源自身を外す）。
-// 支払い・《煌臨》・効果移動の各経路はこの判定1か所を読む。維持コア・リザーブ・ライフ・
-// 個体への移動は対象外（呼び出し側がトラッシュ行きのときだけ聞く）
-export function soulCoreToTrashBlocked(board: Board, pid: PlayerId): boolean {
-    if (!board.battle) return false
-    const opp: PlayerId = pid === "p1" ? "p2" : "p1"
-    const attacker = combatants(board.players[opp]).find((b) => b.instanceId === board.battle!.attackerInstanceId)
-    if (!attacker) return false
-    for (const source of effectSources(board, opp)) {
-        const level = currentLevel(source).level
-        for (const effect of card(source.cardId).effects) {
-            if (effect.kind !== "globalConstraint" || effect.constraint.type !== "opponentNoSoulCoreToTrash") continue
-            if (!entryActive(board, opp, source, effect, level)) continue
-            if (!globalConstraintWindowOpen(board, effect, opp)) continue
-            if (!matchesTarget(board, opp, attacker, effect.constraint.whileOwnBattler, source.instanceId)) continue
-            noteCoverage(effect, "globalConstraint")
-            return true
-        }
-    }
-    return false
-}
+// soulCoreToTrashBlocked は shared/rules/soulCoreTrashBlock.ts へ切り出し（WSB-5）
+export { soulCoreToTrashBlocked } from "./soulCoreTrashBlock"
 
 // プレイヤーを対象に「このバトルの間、フラッシュ効果を使えない」が掛かっているか（BSC22-X03-2・Q11775〜Q11777）。
 // プレイヤー対象なので手札が相手の効果を受けない耐性を貫通する（handIgnoresBan を通さない）
@@ -1688,7 +1677,7 @@ export function burstActivationForbidden(board: Board, holderPid: PlayerId, even
                     if (!globalConstraintWindowOpen(board, effect, opp)) continue
                     if (c.destroyedMaxBp !== undefined && (destroyedBp === undefined || destroyedBp > c.destroyedMaxBp)) continue
                     if (c.whileOwnAttackerFamily !== undefined) {
-                        const attacker = board.battle && board.turnPlayer === opp ? combatants(board.players[opp]).find((s) => s.instanceId === board.battle!.attackerInstanceId) : undefined
+                        const attacker = board.battle && battleSides(board).attackerPid === opp ? combatants(board.players[opp]).find((s) => s.instanceId === board.battle!.attackerInstanceId) : undefined
                         if (!attacker || !matchesFamilyFilter(board, opp, attacker, c.whileOwnAttackerFamily)) continue
                     }
                     noteCoverage(effect, "globalConstraint")
@@ -1699,7 +1688,7 @@ export function burstActivationForbidden(board: Board, holderPid: PlayerId, even
                     if (!globalConstraintWindowOpen(board, effect, opp)) continue
                     if (burstCardId === undefined || !card(burstCardId).colors.some((col) => c.colors.includes(col))) continue
                     if (c.whileOwnAttackerKeyword !== undefined) {
-                        const attacker = board.battle && board.turnPlayer === opp ? combatants(board.players[opp]).find((s) => s.instanceId === board.battle!.attackerInstanceId) : undefined
+                        const attacker = board.battle && battleSides(board).attackerPid === opp ? combatants(board.players[opp]).find((s) => s.instanceId === board.battle!.attackerInstanceId) : undefined
                         if (!attacker || !spiritHasKeyword(board, opp, attacker, c.whileOwnAttackerKeyword)) continue
                     }
                     noteCoverage(effect, "globalConstraint")

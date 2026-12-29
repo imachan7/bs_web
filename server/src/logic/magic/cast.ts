@@ -124,12 +124,12 @@ function resolveMagicInner(
     if (!declinedFree) consumeOncePerBattleMagicFree(state, owner, card, fromTegamoto)
     emitEvent(state, { type: "magic", pid: owner, cardName: card.name, cardId, timing, logAt: state.log.length })
     // 「マジックを使用したとき」に反応するものは、コストを払い終えた今ここで決める（効果の解決中に出たものは入らない）
-    const triggers = decideMagicUsedTriggers(state, owner, card, flashTiming, paidCost, paidWithSoulCore, fromHand, magicUseId)
+    const triggers = decideMagicUsedTriggers(state, owner, card, flashTiming, paidCost, paidWithSoulCore, fromHand, magicUseId, isUse)
 
     // マジックの無効化（鏡の回廊Lv2／今後の【氷壁】）。効果を1つも解決する前に判定する。
     // 実対戦（interactiveTargets）では防御側に「無効にするか」を確認し、
     // 自動解決（テスト・非interactive）ではコストを払える限り無効にする
-    const negate = findMagicNegateSource(state, owner, card, { fromHand: Boolean(fromHand) })
+    const negate = findMagicNegateSource(state, owner, card, { useZone: fromHand ? "hand" : fromTegamoto ? "tegamoto" : undefined })
     if (negate) {
         if (state.interactiveTargets) {
             suspend(state, {
@@ -146,7 +146,7 @@ function resolveMagicInner(
                     timing,
                     targetInstanceId,
                     ...(eventTargetInstanceId !== undefined ? { eventTargetInstanceId } : {}),
-                    source: { from: "field", instanceId: negate.inst.instanceId },
+                    source: { from: "field", instanceId: negate.inst.instanceId, effectId: negate.effect.id },
                     paidCost,
                     ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}),
                     ...(soulCoreTrashed === true ? { soulCoreTrashed: true as const } : {}),
@@ -154,7 +154,7 @@ function resolveMagicInner(
                     ...(hitCardId !== undefined ? { hitCardId } : {}),
                     ...(isUse ? { isUse: true as const } : {}),
                     ...(magicEntries !== undefined ? { magicEntries } : {}),
-                    ...(fromHand ? { fromHand: true as const } : {}),
+                    ...(fromHand || fromTegamoto ? { useZone: fromHand ? ("hand" as const) : ("tegamoto" as const) } : {}),
                 },
                 action: { type: "noop" },
                 selfInstanceId: negate.inst.instanceId,

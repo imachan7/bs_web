@@ -20,7 +20,7 @@ import type { Board } from "../board"
 import { handSizeOf } from "./symbols"
 import { card } from "../cardDb"
 import { unknownCondition } from "../unknownCondition"
-import { countSpiritsWeighted, effectiveBp } from "./bp"
+import { checkAuraCondition, countSpiritsWeighted, effectiveBp } from "./bp"
 import { hostsForWhileCombined } from "./imajin"
 import { selfHasSoulCore, soulCoreInZone } from "./soulCore"
 import { canDiscardHand, timedContentsOn, timedKeywords, zoneSpiritEffectsDisabled } from "./constraints"
@@ -44,7 +44,10 @@ export function hostKindOf(board: Board, ownerPid: PlayerId, inst: CardInstance)
 // 主体の誘発でもホストで判定する（直接合体した先の種別）。ホストが居ない（合体していない）ときは偽
 export function braveHostKindMatches(board: Board, ownerPid: PlayerId, src: CardInstance, hostKinds: readonly import("../../server/src/type").BraveHostKind[]): boolean {
     const host = hostsOf(board.players[ownerPid], src)[0]
-    return host !== undefined && hostKinds.includes(hostKindOf(board, ownerPid, host))
+    if (host === undefined) return false
+    const kind = hostKindOf(board, ownerPid, host)
+    // 【転神】中の創界神ネクサスは spirit と grandwalker の両方に当たる（Q1179・Q1205・Q20677）。ultimate には当たらない（Q1189）
+    return hostKinds.includes(kind) || (kind === "grandwalker" && host.tenshin !== undefined && hostKinds.includes("spirit"))
 }
 
 // kind:"keyword" の condition 判定。selfHasSoulCore はホスト（inst）に置かれている間、
@@ -57,6 +60,7 @@ function keywordConditionMet(
 ): boolean {
     if ("selfHasSoulCore" in cond) return selfHasSoulCore(board, inst)
     if ("soulCoreIn" in cond) return soulCoreInZone(board, ownerPid, cond.soulCoreIn)
+    if ("count" in cond) return checkAuraCondition(board, ownerPid, cond, inst)
     const _exhaustive: never = cond
     return unknownCondition("keyword", _exhaustive)
 }
@@ -580,7 +584,7 @@ export function flashSummonFromHandConditionMet(
     const me = board.players[pid]
     if (e.onceScope === "name" && me.onceByNameUsed?.[card(cardId).name + e.id.slice(e.id.lastIndexOf("-e"))] === board.turn) return false
     if (e.payment === "free" && e.discardHandCost !== undefined && !canDiscardHand(board, pid)) return false
-    if (e.payment === "normal" && e.requireOtherHandAtLeast !== undefined) {
+    if (e.payment === "normal" && "requireOtherHandAtLeast" in e && e.requireOtherHandAtLeast !== undefined) {
         const otherHand = zone === "hand" ? handSizeOf(me) - 1 : handSizeOf(me)
         if (otherHand < e.requireOtherHandAtLeast) return false
     }

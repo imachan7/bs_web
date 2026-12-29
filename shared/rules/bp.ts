@@ -4,7 +4,7 @@ import { hasArmorNamedEffect } from "./armor"
 import { continuousEffectReaches } from "./resistance"
 import { reductionColorCount } from "./symbols"
 import { battlers, hostsOf } from "./level"
-import { combatants, countedSpirits, isTenshin } from "./tenshin"
+import { combatants, countedSpirits, isTenshin, tenshinBattlers } from "./tenshin"
 import { uTriggerHittingNow } from "./uTrigger"
 import { noteCoverage } from "../coverage"
 import { unknownCondition } from "../unknownCondition"
@@ -16,6 +16,8 @@ import type {
     CardInstance,
     CardPick,
     CardType,
+    Color,
+    FamilyFilter,
     PlayerId,
     ResolvedTargetFilter,
     WhileCombined,
@@ -30,7 +32,8 @@ import { braveBothSlotsMet } from "./imajin"
 import { firesAs, headingRewritesOn } from "./effectHeading"
 import { triggerStopped } from "./triggerSuppression"
 import { grantReaches } from "./lend"
-import { bravesOf, braveBpBonus, instColors, currentLevel, effectActiveAtLevel, effectSources, instAllCosts, instFamilies, instHasColor, instHasCost, instIsCombined, instIsVanilla, instKind, instTeams, isSpiritOnField, isVirtualSource, opponentFieldColorCount, ownAllBattlersHaveFamily, ownAllHaveFamily, ownAllNexusesHaveFamily, ownAllHaveTeam, ownAllSpiritsHaveFamily, ownDistinctTeamSpiritCount, ownFamilyNameKindsAtLeast, ownFieldOnlyColor, ownTeamAtLeast, battlerOwnerOf, spiritCountWeight } from "./level"
+import { bravesOf, braveBpBonus, instColors, currentLevel, effectActiveAtLevel, effectSources, instAllCosts, instFamilies, instHasColor, instHasCost, instIsCombined, instIsVanilla, instKind, instTeams, isOnlyColor, isSpiritOnField, isVirtualSource, opponentFieldColorCount, ownAllBattlersHaveFamily, ownAllHaveFamily, ownAllNexusesHaveFamily, ownAllHaveTeam, ownAllSpiritsHaveFamily, ownDistinctTeamSpiritCount, ownFamilyNameKindsAtLeast, ownFieldOnlyColor, ownTeamAtLeast, battlerOwnerOf, spiritCountWeight } from "./level"
+import { isSagaBrave } from "./sagaBrave"
 import { countSymbols, handPlusTegamotoSizeOf, tegamotoSizeOf, handSizeOf, instanceSymbolCount, ownCardsOnlyColor, ownFieldOnlySymbolColor, ownSymbolColorCount } from "./symbols"
 import { tegamotoImmuneFor } from "./tegamotoImmunity"
 import { selfHasSoulCore, soulCoreInZone } from "./soulCore"
@@ -61,6 +64,28 @@ export function countSpiritsWeighted(
     return total
 }
 
+// 自分のブレイヴすべてを数える（スピリット状態＋合体中。合体先がスピリット・アルティメット・創界神ネクサスのいずれも数える）。
+// サーバー（EffectCounter）と共有判定（AuraCounter）の両方から呼ぶ1か所（WSB-1）
+export function countOwnBraves(
+    board: Board,
+    pid: PlayerId,
+    spec: { symbolCount?: number; family?: FamilyFilter; color?: Color; onlyColor?: Color; sagaOnly?: true },
+): number {
+    const player = board.players[pid]
+    const braves = [
+        ...player.field.spirits.filter((s) => card(s.cardId).type === "brave"),
+        ...player.field.combinedBraves,
+    ]
+    return braves.filter(
+        (b) =>
+            (spec.symbolCount === undefined || instanceSymbolCount(b) === spec.symbolCount) &&
+            (spec.family === undefined || [spec.family].flat().some((f) => card(b.cardId).family.includes(f))) &&
+            (spec.color === undefined || instColors(b).includes(spec.color)) &&
+            (spec.onlyColor === undefined || isOnlyColor(instColors(b), spec.onlyColor)) &&
+            (spec.sagaOnly !== true || isSagaBrave(b.cardId)),
+    ).length
+}
+
 export function countAuraCounter(
     board: Board,
     sourcePid: PlayerId,
@@ -85,6 +110,9 @@ export function countAuraCounter(
     if (typeof counter === "object" && "minus" in counter) {
         const [a, b] = counter.minus
         return countAuraCounter(board, sourcePid, a, targetInst, countingSourceType) - countAuraCounter(board, sourcePid, b, targetInst, countingSourceType)
+    }
+    if (typeof counter === "object" && "ownBraves" in counter) {
+        return countOwnBraves(board, sourcePid, counter.ownBraves)
     }
     if (counter === "ownTegamotoFaceDown") return tegamotoFaceDownCountOf(board.players[sourcePid])
     if (counter === "ownNexuses") return countNexusesWeighted(board, sourcePid, undefined, countingSourceType)
@@ -240,6 +268,10 @@ export function countAuraCounter(
         // filter.kinds に "ultimate" があればアルティメットも数える（ULTIMATE_PLAN B7。BS24-046）
         // otherThanTarget＝対象自身（target:"self" のオーラでは発生源）を数えない（ownFamily と同じ。BS30-006-3「このスピリット以外の」）
         return countSpiritsWeighted(board, sourcePid, sourcePid, (s) => !(counter.otherThanTarget && s === targetInst) && matchesTarget(board, sourcePid, s, filter), countingSourceType, filter.kinds !== undefined ? { kinds: filter.kinds } : undefined)
+    }
+    if ("ownSpirits" in counter) {
+        const filter = counter.ownSpirits as unknown as ResolvedTargetFilter
+        return countSpiritsWeighted(board, sourcePid, sourcePid, (s) => matchesTarget(board, sourcePid, s, filter), countingSourceType, filter.kinds !== undefined ? { kinds: filter.kinds } : undefined)
     }
     if ("opponentSpirits" in counter) {
         const filter = counter.opponentSpirits as unknown as ResolvedTargetFilter
@@ -648,7 +680,10 @@ export function auraAppliesTo(
     }
     // target === "ownAll" / "opponentAll"：持ち主または相手のスピリットすべて（ネクサスは対象外）
     if (aura.target === "opponentAll" ? sourcePid === targetOwnerPid : sourcePid !== targetOwnerPid) return false
-    if (!fieldCandidates(board.players[targetOwnerPid], aura.filter).some((s) => s.instanceId === targetInst.instanceId)) return false
+    const inField = fieldCandidates(board.players[targetOwnerPid], aura.filter).some((s) => s.instanceId === targetInst.instanceId)
+    // Q17044：【転神】していない創界神ネクサスは BP を持たないため BP+ されない
+    const inGrandwalkers = aura.alsoGrandwalkers === true && tenshinBattlers(board.players[targetOwnerPid]).some((s) => s.instanceId === targetInst.instanceId)
+    if (!inField && !inGrandwalkers) return false
     if (aura.filter && !matchesTarget(board, targetOwnerPid, targetInst, aura.filter, sourceInst.instanceId)) return false
     if (aura.refreshedOnly === true && targetInst.isRested) return false
     if (aura.summonedByFilter !== undefined && targetInst.summonedBy !== aura.summonedByFilter) {

@@ -54,6 +54,7 @@ export interface TargetFilter {
     cores?: number // 実際に置かれているコア数がこれと一致する（BS05ドラグノ爆弾兵：コア1個）
     minCores?: number // 実際に置かれているコア数がこれ以上
     originallyNexus?: true // カードデータの種別がネクサスの個体だけ（いまスピリットとして扱われているネクサス。26RBS02-X18「本来はネクサスの自分のスピリット」）
+    tenshinOnly?: true // 【転神】している創界神ネクサスだけ（isTenshin で判定。WSB-7・BS49-078・BS49-RV007）
     imajinOnly?: true // 異魔神ブレイヴだけ（braveKind＝isImajinBrave で判定。系統を書き換えられても維持される。Q29235・BS38-RVX06）
     maxCores?: number // 実際に置かれているコア数がこれ以下（cores＝完全一致とは別軸。BS03水龍王リヴァイア：コアが3個以下）
     uncombined?: true // **合体していない**スピリットだけ（instIsCombined が false。BS11-X04 宝瓶神機アクア・エリシオン＝リフレッシュステップで1体しか回復できない対象）
@@ -133,6 +134,7 @@ export interface TargetFilter {
     braveFamily?: FamilyFilter // この系統を持つブレイヴと合体しているスピリットだけ（ホスト自身の系統ではなく、合体しているブレイヴのカード側を見る。配列＝いずれか）
     braveName?: string // このカード名のブレイヴと合体しているスピリットだけ（braveFamily の兄弟。ホスト自身の名前ではなく、合体しているブレイヴのカード名を見る。BSC16-023-2）
     combinedWithSymbollessBrave?: true // シンボルを持たないブレイヴと合体しているスピリットだけ（合体中のブレイヴの現在シンボル数が0のものが1つ以上。BS36 F1）
+    combinedWithSagaBrave?: true // 神話ブレイヴ（braveKind: "saga"）と合体している個体だけ（系統「神話」では決めない。Q29236）
     symbolless?: true // 現在シンボル数が0の個体だけ（ブレイヴ自身のシンボル0判定等。BS36 F1）
     braveInSpiritState?: true // **スピリット状態のブレイヴ**だけ（＝カード種別がブレイヴで、合体せず field.spirits にいる個体）。
     // BS10-083 魔星輝く古戦場Lv2／BS10-086 巨星望む大樹／BS10-X06 天蠍神騎スコル・スピア

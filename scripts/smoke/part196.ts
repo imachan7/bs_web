@@ -109,6 +109,8 @@ console.log("=== パート196：effectGrant で付与された効果が、付与
             // 付与先がアルティメットだけの付与（SD28-003）は、ここではスピリットしか付与先に組まないので飛ばす（part1128 が見る）
             const fltKinds = (entry["filter"] as { kinds?: string[] } | undefined)?.kinds
             if (fltKinds !== undefined && !fltKinds.includes("spirit")) continue
+            // 神話ブレイヴとの合体が条件の付与（SD48-004）は、ここでは合体させないので飛ばす（part2212 が見る）
+            if ((entry["filter"] as { combinedWithSagaBrave?: boolean } | undefined)?.combinedWithSagaBrave === true) continue
             // 付与先の絞り込みは**系統だけではない**（名前・色・キーワードもある）。
             // どれか1つでも見落とすと、その付与は永久に働かない
             const fam = entry["familyFilter"]
@@ -121,7 +123,7 @@ console.log("=== パート196：effectGrant で付与された効果が、付与
             const flt = entry["filter"] as { family?: string | string[]; cost?: { min?: number }; hasSpiritSoul?: boolean; team?: string; nameContains?: string | string[] } | undefined
             const fltFams = typeof flt?.family === "string" ? [flt.family] : (flt?.family ?? [])
             const fltNames = typeof flt?.nameContains === "string" ? [flt.nameContains] : (flt?.nameContains ?? [])
-            const grantee = CARDS.find(
+            const grantees = CARDS.filter(
                 (c) =>
                     c.type === "spirit" &&
                     c.cardId !== src.cardId &&
@@ -140,6 +142,9 @@ console.log("=== パート196：effectGrant で付与された効果が、付与
                     (wantKeyword === undefined ||
                         (c.effects ?? []).some((e2) => e2["kind"] === "keyword" && e2["keyword"] === wantKeyword)),
             )
+            // 付与元がいないときに何も起きないことも見るので、同じ誘発を自分で持たない個体を優先する
+            const hasSameTrigger = (c: (typeof CARDS)[number]): boolean => (c.effects ?? []).some((e2) => e2["trigger"] === trigger)
+            const grantee = grantees.find((c) => !hasSameTrigger(c)) ?? grantees[0]
             if (!grantee) continue
 
             const level = activeLevel(src, entry)
@@ -264,7 +269,7 @@ console.log("=== パート196：effectGrant で付与された効果が、付与
             const afterGrant = snapshot(s)
 
             assert(
-                afterNoGrant === before,
+                hasSameTrigger(grantee) || afterNoGrant === before,
                 `${src.name}：付与元がいなければ『${trigger}』を撃っても何も起きない`,
             )
             assert(

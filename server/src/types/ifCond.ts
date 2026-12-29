@@ -59,6 +59,7 @@ export type IfCond =
     | { soulCoreIn: SoulCoreZoneCond }
     | { ownKeishoExcludedTeamAtLeast: { team: string; count: number } }
     | { ownAttackStepNow: true }
+    | { ownMainStepNow: true }
     | { magicUsedVia: string }
     | { fromGrandwalkerSkill: string | true } // 自分の指定カード名（true なら任意の創界神ネクサス：G46-7 BS47-X02）の【神技】で発揮された効果か（BS46-030。引数・再開フレームで運ぶ）
     | { firstBattleOfTurn: true }

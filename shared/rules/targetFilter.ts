@@ -18,12 +18,13 @@ import { instanceHasSoulCore } from "./soulCore"
 import { instIsKourin } from "./kourin"
 import { activeConstraints, cantBlockEffectReason, hasTimedUnblockable, trashCardEffectsDisabled } from "./constraints"
 import { isImajinBrave } from "./imajin"
+import { isSagaBrave } from "./sagaBrave"
 import { isTrashWaiting } from "./waiting"
 import { familiesSuppressed, grantedSpiritSoulColors, matchesFamilyFilter, spiritHasFamily, spiritHasKeyword, spiritHasKeywordOrLabel, spiritHasKeywordNameContaining } from "./keywordState"
 import { bravesOf, cardHasTeam, currentLevel, effectActiveAtLevel, hostsOf, instAllCosts, instBaseCost, instCostWithoutBraves, instColors, hasAtLeastColors, isOnlyColor, instHasColor, instFamilies, instHasNoEffectsExceptAccel, instHasTriggerEffect, instInShinkaihoState, instIsCombined, instIsVanilla, instKind, instTeams, staticKeywordCount } from "./level"
 import { instanceSymbolCount, reductionColorCount } from "./symbols"
 import { headingRewritesOn } from "./effectHeading"
-import { tenshinBattlers } from "./tenshin"
+import { isTenshin, tenshinBattlers } from "./tenshin"
 
 // ---- 対象選択の絞り込み（TargetFilter） ----
 
@@ -154,6 +155,7 @@ export function matchesTarget(
     if (filter.reductionColorsAtLeast !== undefined && reductionColorCount(inst.cardId) < filter.reductionColorsAtLeast) return false
     if (filter.minCores !== undefined && inst.cores < filter.minCores) return false
     if (filter.originallyNexus && card(inst.cardId).type !== "nexus") return false
+    if (filter.tenshinOnly === true && !isTenshin(inst)) return false
     if (filter.colorNotIn !== undefined && !instColors(inst).some((c) => !filter.colorNotIn!.includes(c))) return false
     if (filter.colorAny !== undefined && !filter.colorAny.some((c) => instColors(inst).includes(c))) return false
     if (filter.family !== undefined && !matchesFamilyFilter(board, ownerPid, inst, filter.family)) return false
@@ -212,6 +214,7 @@ export function matchesTarget(
     // 合体しているブレイヴのカード名（BSC16-023-2。名前扱い込みは cardNameIs）
     if (filter.braveName !== undefined && !bravesOf(board.players[ownerPid], inst).some((b) => cardNameIs(b, filter.braveName!))) return false
     if (filter.combinedWithSymbollessBrave === true && !isCombinedWithSymbollessBrave(board, ownerPid, inst)) return false
+    if (filter.combinedWithSagaBrave === true && !bravesOf(board.players[ownerPid], inst).some((b) => isSagaBrave(b.cardId))) return false
     if (filter.symbolless === true && instanceSymbolCount(inst) !== 0) return false
     // スピリット状態のブレイヴ＝カード種別がブレイヴで、合体していない個体。
     // 合体中のブレイヴは field.combinedBraves にいて field.spirits の走査に入らないので、

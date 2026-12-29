@@ -41,8 +41,8 @@ import {
     REVIVE_ON_DESTROY_REVIVED_AXES,
     REVIVE_ON_DESTROY_SCOPE_AXES,
     REVIVE_ON_DESTROY_WHEN_AXES,
-} from "../server/src/types/effectDefTrigger"
-import type { ReviveOnDestroyScope } from "../server/src/types/effectDefTrigger"
+} from "../server/src/types/effectDefRevive"
+import type { ReviveOnDestroyScope } from "../server/src/types/effectDefRevive"
 import { checkPayGates } from "./payGateCheck"
 import { activatedPayUnsupportedReason } from "../shared/rules/payResolve"
 import { summonConditionCounterSupported } from "../shared/rules/summonGate"
@@ -672,7 +672,8 @@ function checkCostSetEffects(
                     "keywordSpirit" in e.condition ||
                     "deckCount" in e.condition ||
                     "ownFieldMagics" in e.condition ||
-                    "opponentFieldMagics" in e.condition)
+                    "opponentFieldMagics" in e.condition ||
+                    "count" in e.condition)
             )
         ) {
             add(
@@ -1065,7 +1066,7 @@ function checkFilterAxes(
                 ((obj["kind"] === "openedBy" && obj["by"] === "sourceDeckOpen") ||
                     (obj["kind"] === "onMilledFromDeck" && obj["by"] === "source"))
             if (isDeckSourceFilter && value && typeof value === "object" && !Array.isArray(value)) {
-                const validSingleKeys = new Set(["side", "color", "cardType", "family", "cardName", "grandwalkerNameIncludes", "nexusKind"])
+                const validSingleKeys = new Set(["side", "color", "onlyColor", "cardType", "family", "cardName", "grandwalkerNameIncludes", "grandwalkerSkillName", "nexusKind"])
                 const srcObj = value as Record<string, unknown>
                 if ("anyOf" in srcObj) {
                     for (const k of Object.keys(srcObj)) {
@@ -1751,7 +1752,7 @@ function checkKeywordEntryAxes(c: CardData, add: (cardId: string, message: strin
 
 // kind:"reviveOnDestroy" の scope×軸の検査（#1268 項目10）。読み手（logic/revive.ts）は
 // scope ごとに経路が分かれ、対象外 scope の軸は制限が無言で消えて発火する（fail-open）か
-// 無視される。許可表は型ファイル側（types/effectDefTrigger.ts）が実体
+// 無視される。許可表は型ファイル側（types/effectDefRevive.ts）が実体
 function checkReviveOnDestroyAxes(c: CardData, add: (cardId: string, message: string) => void): void {
     const walk = (node: unknown): void => {
         if (Array.isArray(node)) {
@@ -2047,7 +2048,7 @@ function checkInnerDiscriminators(c: CardData, add: (cardId: string, message: st
             // pay は有償の EffectPay（"free" への書き換えは意味が無い）
             // coresProtected の onlyOpponentOfSource／armorChecked／includeNexuses：
             // 判別共用体の2枝（BSC32-003 と BSC35-020）以外の組み合わせを弾く
-            if (constraint["type"] === "coresProtected" && (constraint["onlyOpponentOfSource"] !== undefined || constraint["armorChecked"] !== undefined || constraint["includeNexuses"] !== undefined)) {
+            if (constraint["type"] === "coresProtected" && (constraint["onlyOpponentOfSource"] !== undefined || constraint["armorChecked"] !== undefined || constraint["includeNexuses"] !== undefined || constraint["includeGrandwalkers"] !== undefined || constraint["exceptKeywordNameContains"] !== undefined)) {
                 const filter = constraint["filter"] as Record<string, unknown> | undefined
                 const isBsc32Shape =
                     constraint["onlyOpponentOfSource"] === true &&
@@ -2069,8 +2070,21 @@ function checkInnerDiscriminators(c: CardData, add: (cardId: string, message: st
                     constraint["battle"] === undefined &&
                     constraint["by"] === undefined &&
                     constraint["leaveAtLeast"] === undefined
-                if (!isBsc32Shape && !isBsc35Shape) {
-                    add(c.cardId, `${effectId} の coresProtected（armorChecked／onlyOpponentOfSource／includeNexuses）の軸の組み合わせが不正`)
+                const isBs49GwShape =
+                    constraint["includeGrandwalkers"] === true &&
+                    constraint["armorChecked"] === true &&
+                    typeof constraint["exceptKeywordNameContains"] === "string" &&
+                    constraint["exceptKeywordNameContains"].length > 0 &&
+                    constraint["onlyOpponentOfSource"] === undefined &&
+                    constraint["includeNexuses"] === undefined &&
+                    constraint["side"] === "both" &&
+                    constraint["exceptSoulCore"] === undefined &&
+                    filter === undefined &&
+                    constraint["battle"] === undefined &&
+                    constraint["by"] === undefined &&
+                    constraint["leaveAtLeast"] === undefined
+                if (!isBsc32Shape && !isBsc35Shape && !isBs49GwShape) {
+                    add(c.cardId, `${effectId} の coresProtected（armorChecked／onlyOpponentOfSource／includeNexuses／includeGrandwalkers）の軸の組み合わせが不正`)
                 }
             }
             if (constraint["type"] === "refreshTrashCoreReturnMinus") {
@@ -2213,6 +2227,12 @@ function checkInnerDiscriminators(c: CardData, add: (cardId: string, message: st
             const pick = obj["pick"] as Record<string, unknown> | undefined
             if (pick?.["cardType"] !== "spirit") add(c.cardId, `${effectId} の moveCards alsoFrom:"burst" は pick.cardType:"spirit" が要る（C-16）`)
         }
+        // 裏向き手元の除外は中身で絞らない・相手の裏向きを選ばせない（中身が漏れる。FW1-4）
+        if (obj["type"] === "moveCards" && obj["from"] === "tegamotoFaceDown") {
+            for (const banned of ["pick", "alsoFrom", "side", "chooserIsTarget"]) {
+                if (obj[banned] !== undefined) add(c.cardId, `${effectId} の moveCards from:"tegamotoFaceDown" と ${banned} は併用できない（FW1-4）`)
+            }
+        }
         if (obj["type"] === "takeGrandwalkerCores" && obj["to"] === "lastSummonedBurstSelf" && obj["countCounter"] !== "lastSummonedCount") {
             add(c.cardId, `${effectId} の takeGrandwalkerCores to:"lastSummonedBurstSelf" には countCounter:"lastSummonedCount" が要る（C-16）`)
         }
@@ -2230,6 +2250,7 @@ function checkInnerDiscriminators(c: CardData, add: (cardId: string, message: st
             const isGrandwalkerPick =
                 ((obj["type"] === "takeGrandwalkerCores" ||
                     obj["type"] === "placeGrandwalkerCores" ||
+                    obj["type"] === "grandwalkerCoreFloorByOpponent" ||
                     obj["kind"] === "oracleDeployReplace") ||
                     (typeof obj["count"] === "number" && obj["to"] === "void") ||
                     // removeCores.repeatByGrandwalkerPay（C-19）：pick は GrandwalkerPick。中身は repeat 枝の検査が見る

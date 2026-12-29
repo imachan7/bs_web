@@ -135,6 +135,7 @@ export function askEffectSummonLifeTollChoice(
         from,
         cause: "effect",
         effectSource: state.currentEffectSource,
+        paidSourceIds: state.summonBatch !== undefined ? state.summonBatchLifeTollPaid : undefined,
     })
     const total = lifeTollTotalCount(reqs)
     if (total === 0) return "proceed"
@@ -164,9 +165,17 @@ export function paySummonLifeToll(
         from: opts.from,
         cause: opts.cause,
         effectSource: opts.cause === "effect" ? state.currentEffectSource : undefined,
+        paidSourceIds: state.summonBatch !== undefined ? state.summonBatchLifeTollPaid : undefined,
     })
     if (reqs.length === 0) return true
-    return payLifeTolls(state, pid, reqs)
+    if (!payLifeTolls(state, pid, reqs)) return false
+    if (state.summonBatch !== undefined) {
+        const onceIds = reqs.filter((r) => r.perCard === false).map((r) => r.sourceInstanceId)
+        if (onceIds.length > 0) {
+            state.summonBatchLifeTollPaid = [...(state.summonBatchLifeTollPaid ?? []), ...onceIds]
+        }
+    }
+    return true
 }
 
 // 通常召喚（doSummon）のライフ代価確認と支払い。続行できるときだけ true を返す

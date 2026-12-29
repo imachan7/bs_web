@@ -1,6 +1,7 @@
 // 効果文の「〜1つにつき」「〜の数」を数える（EffectModules.ts から切り出し。使う側は従来どおり EffectModules から import できる）
 import { matchingGrandwalkers, referencedNexuses } from "../../../shared/rules/grandwalker"
 import { countAllFieldCards } from "../../../shared/rules/allFieldCards"
+import { isSagaBrave } from "../../../shared/rules/sagaBrave"
 import { isTrashWaiting } from "../../../shared/rules/waiting"
 import { noteCoverage } from "../../../shared/coverage"
 import { chimeiBase, chimeiBonus } from "./keywords/chimei"
@@ -11,7 +12,7 @@ import { matchesPick } from "./actions/revealAction"
 import { countZoneCards } from "./zoneCardCount"
 import { countSymbols, handPlusTegamotoSizeOf, tegamotoSizeOf } from "../../../shared/rules/symbols"
 import { tegamotoImmuneFor } from "../../../shared/rules/tegamotoImmunity"
-import { countAuraCounter, countNexusesWeighted, countSpiritsWeighted, effectActiveAtLevel, effectiveBp, instanceSymbolCount, instBaseCost, instColors, instHasColor, cardNameContains, matchesTarget, instMatchesCostFilter, spiritHasFamily, spiritHasKeywordOrLabel, instIsCombined, opponentFieldColorCount, fieldColorCount, ownSymbolColorCount, ownSpiritSymbolColorCount, ownDistinctTeamSpiritCount } from "../../../shared/rules"
+import { countAuraCounter, countNexusesWeighted, countOwnBraves, countSpiritsWeighted, effectActiveAtLevel, effectiveBp, instanceSymbolCount, instBaseCost, instColors, instHasColor, cardNameContains, matchesTarget, instMatchesCostFilter, spiritHasFamily, spiritHasKeywordOrLabel, instIsCombined, opponentFieldColorCount, fieldColorCount, ownSymbolColorCount, ownSpiritSymbolColorCount, ownDistinctTeamSpiritCount } from "../../../shared/rules"
 import { lastCoresCount, lastDestroyedCountOf, lastDestroyedLevelOf, lastDestroyedSymbolsOf, lastGrandwalkerCoresOf, lastPlacedCoresOf, lastSummonedOf, lastDrawnCount, lastEmptiedSpiritsOf, lastVanishedOf, lastLeftCostOf, lastMovedCount, lastMovedOf, lastNexusCostOf, lastTargetsOf } from "./record"
 import { countExhaustedEnemies, findSpiritAny } from "./EffectModules"
 
@@ -181,6 +182,9 @@ export function countEffectCounter(
         return f ? instBaseCost(f.inst) : 0
     }
     if (counter === "lastMoved") return lastMovedCount(state)
+    if (typeof counter === "object" && "lastMoved" in counter) {
+        return lastMovedOf(state).filter((id) => matchesPick(id, counter.lastMoved, lastLeftCostOf(state, id))).length
+    }
     if (counter === "lastSummonedCount") return lastSummonedOf(state).length
     if (counter === "lastDestroyedCount") return lastDestroyedCountOf(state)
     if (counter === "lastDestroyedSymbols") return lastDestroyedSymbolsOf(state)
@@ -271,21 +275,10 @@ export function countEffectCounter(
     if (counter === "ownBraveSpirits") {
         return state.players[owner].field.spirits.filter((s) => getCard(s.cardId).type === "brave").length
     }
-    // { ownBraves }：スピリット状態のブレイヴ＋合体中のブレイヴすべて（合体先がスピリットでもアルティメットでも数える）。
-    // symbolCount はブレイヴ個体自身のシンボル数（instanceSymbolCount は合体中のブレイヴ個体ではホストを含まない）
+    // { ownBraves }：スピリット状態のブレイヴ＋合体中のブレイヴすべて（合体先がスピリット・アルティメット・創界神ネクサスすべて数える）。
+    // 共有の countOwnBraves に1本化（WSB-1）
     if (typeof counter === "object" && "ownBraves" in counter) {
-        const spec = counter.ownBraves
-        const player = state.players[owner]
-        const braves = [
-            ...player.field.spirits.filter((s) => getCard(s.cardId).type === "brave"),
-            ...player.field.combinedBraves,
-        ]
-        return braves.filter(
-            (b) =>
-                (spec.symbolCount === undefined || instanceSymbolCount(b) === spec.symbolCount) &&
-                (spec.family === undefined || [spec.family].flat().some((f) => getCard(b.cardId).family.includes(f))) &&
-                (spec.color === undefined || instColors(b).includes(spec.color)),
-        ).length
+        return countOwnBraves(state, owner, counter.ownBraves)
     }
     // battlingOpponentCombinedSymbols：self が参加しているバトルの相手側が合体スピリットのときだけそのシンボル数
     if (counter === "battlingOpponentCombinedSymbols") {

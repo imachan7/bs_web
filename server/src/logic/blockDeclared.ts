@@ -1,10 +1,10 @@
 // ブロック宣言の後に誘発する効果を1つの列にして同時発揮として解決する
 // （TIMING_CHART ＞３-2B・§0-3。2026-10-08 ユーザー確認：解決順はターンプレイヤーが選ぶ）。
 // ブロッカーの疲労による「疲労したとき」も同じ列に入れる（2026-11-03 ユーザー確認。アタック側と同じ）
-import { instKind } from "../../../shared/rules"
-import type { CardInstance, EventBurstCheck, GameState, PlayerId, ResumeFrame, TriggerRecollect } from "../type"
+import { battleSides, instKind } from "../../../shared/rules"
+import type { CardInstance, EffectAction, EventBurstCheck, GameState, PlayerId, ResumeFrame, TriggerRecollect } from "../type"
 import { findCombatant } from "../../../shared/rules/tenshin"
-import { fieldInstanceIdsOf, findBattler, getCard, opponentOf, pushResumeFrames, recollectNewTriggers, resolveInOrder } from "./GameState"
+import { fieldInstanceIdsOf, findBattler, getCard, log, opponentOf, pushResumeFrames, recollectNewTriggers, resolveInOrder } from "./GameState"
 import {
     battleOpponentConditionedOnBattleStartIds,
     eventBurstsFrame,
@@ -13,9 +13,14 @@ import {
     fireTrigger,
     hasFunsaiOnBlock,
     instColors,
+    resolveAction,
     resolveFunsai,
 } from "./EffectModules"
-import { exhaustedEvents } from "./state/exhaust"
+import { exhaustedEvents, refreshSpirit } from "./state/exhaust"
+import { hasKyoshuOnBlock } from "./keywords/kyoshu"
+import { activeConstraintsWithSource, blockersMustBeRestedActive } from "../../../shared/rules/constraints"
+import { matchesTarget, resolveSelfRelative } from "../../../shared/rules/targetFilter"
+import { isTrashWaiting } from "../../../shared/rules/waiting"
 import { handSwapOnEventItems } from "./keywords/kansou"
 
 // 収集モードで fireTrigger／fireFieldEventTriggers が積む1件。run は非対話時にその場で解決する用、
@@ -36,6 +41,7 @@ export type CollectedTrigger = {
     // 1つの派生の束に1項目だけ残すための鍵。holdDerived が重複を見て捨てる（oncePerSimultaneousExhaust の効果だけ付ける）
     mergeKey?: string
     subjectIds?: string[] // mergeKey で束ねるとき、捨てる項目の主語を残す項目の eventTargets へ足す（derivedSettle.holdDerived）
+    lateLevel?: true // 集めた時点で Lv だけが足りなかった項目。取り出す時点でまだ足りなければログ無しで落とす（derivedSettle.takeLane）
 }
 
 // ブロック宣言の列に入る効果を集める（解決はしない）。宣言時だけでなく、列を1つ解決するたびの
@@ -101,7 +107,7 @@ export function collectBlockTriggers(
         }
     }
     const blockerIds = [instanceId, ...(coBlockerInstanceId !== undefined ? [coBlockerInstanceId] : [])]
-    const attackerPid = state.turnPlayer // 強制ブロックではブロッカーの持ち主(pid)＝アタッカー側なので opponentOf(pid) は使えない
+    const { attackerPid } = battleSides(state)
     const attacker = findCombatant(state.players[attackerPid], attackerId)
     // アタッカーの『このスピリットのバトル時』のうちバトル相手を条件に持つもの
     // （condition.battleOpponentMatches）は、アタック宣言の時点ではブロッカーがまだ
@@ -168,7 +174,7 @@ export function resolveBlockDeclared(
     // 宣言時点でフィールドに無かったカードの効果は足さない
     const recollect: TriggerRecollect = {
         kind: "block",
-        attackerPid: state.turnPlayer,
+        attackerPid: battleSides(state).attackerPid,
         attackerInstanceId: battle.attackerInstanceId,
         blockerPid: pid,
         ...(blocker !== undefined ? { blockerInstanceId: blocker.instanceId } : {}),
@@ -203,4 +209,57 @@ export function presentAtDeclare(state: GameState): string[] {
     return (["p1", "p2"] as PlayerId[]).flatMap((pid) => [
         ...fieldInstanceIdsOf(state, pid),
     ])
+}
+
+// ブロックを宣言したスピリットを疲労させる（TIMING_CHART.md §3「１Ｂ」→「２Ｂ」）。
+// 2026-09-17 までは resolveBattle で疲労させていて、ブロック後のフラッシュの間ずっと回復状態のままだった（smoke part340）
+export function exhaustDeclaredBlocker(
+    state: GameState,
+    defenderPid: PlayerId,
+    blocker: CardInstance,
+    attacker: CardInstance,
+    withKyoshu: boolean,
+): boolean {
+    const { attackerPid } = battleSides(state)
+    // ブロックのルール変更（blockersMustBeRested。BS32-018-2、Q5392）：疲労状態でブロックしたスピリットは、
+    // 疲労させる代わりに回復する。ルール変更なので耐性（装甲・効果を受けない）は見ない。
+    // 回復は唯一の入口 refreshSpirit を通す（重疲労は疲労へ1段戻るだけ、回復を止める印もその判定どおり）
+    if (blocker.isRested && blockersMustBeRestedActive(state, defenderPid, blocker, attackerPid, attacker)) {
+        refreshSpirit(state, defenderPid, blocker, "spirit")
+        if (withKyoshu && hasKyoshuOnBlock(state, defenderPid)) {
+            resolveAction(state, defenderPid, blocker, KYOSHU_PAY)
+        }
+        return false
+    }
+    // 発生源つきで取るのは、「ターンに1回」を**ネクサス1枚ごと**に数えるため（下記）
+    const matched = activeConstraintsWithSource(state, defenderPid, blocker).filter(
+        ({ constraint: c }) => c.type === "noRestWhenBlocking" && matchesTarget(state, attackerPid, attacker, resolveSelfRelative(c.filter, blocker)),
+    )
+    // 「ターンに1回」（oncePerTurn）は発生源1つにつき1回数える（同名ネクサスを2枚置けば2回使える。2026-08-24）。
+    // このターン既に使った発生源の制約は数に入れない。回数制限の無い制約が同時にあるならそちらが働くので消費もしない
+    const isOnce = (e: (typeof matched)[number]): boolean =>
+        e.constraint.type === "noRestWhenBlocking" && e.constraint.oncePerTurn === true
+    const usedIds = state.players[defenderPid].noRestWhenBlockingUsedThisTurn ?? []
+    const usable = matched.filter((e) => !(isOnce(e) && usedIds.includes(e.sourceInstanceId)))
+    const skipRest = usable.length > 0
+    if (skipRest && usable.every(isOnce)) {
+        const consumed = usable[0]
+        if (consumed) state.players[defenderPid].noRestWhenBlockingUsedThisTurn = [...usedIds, consumed.sourceInstanceId]
+        log(state, `${getCard(blocker.cardId).name}はブロックしても疲労しない（ターンに1回）。`)
+    }
+    // 「疲労したとき」はブロック宣言の同時発揮の列で解決するので、exhaustSpirit を通さず立てる（アタッカーと同じ。2026-11-03 ユーザー確認）
+    const exhausted = !skipRest && !blocker.isRested && !isTrashWaiting(blocker)
+    if (exhausted) blocker.isRested = true
+    // 【強襲】を『このスピリットのブロック時』にも発揮させる継続付与。疲労の直後に置く（回復状態のままだと【強襲】が空振りする）。バトルしない側のブロッカーには発揮しない
+    if (withKyoshu && hasKyoshuOnBlock(state, defenderPid)) {
+        resolveAction(state, defenderPid, blocker, KYOSHU_PAY)
+    }
+    return exhausted
+}
+
+const KYOSHU_PAY: EffectAction = {
+    type: "pay",
+    cost: { type: "exhaust", side: "own", nexusOnly: true, count: 1 },
+    then: { type: "refresh", target: "self" },
+    limitByKeyword: "kyoshu",
 }

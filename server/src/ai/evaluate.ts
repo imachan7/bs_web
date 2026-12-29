@@ -15,7 +15,7 @@ import { findCombatant } from "../../../shared/rules/tenshin"
 import type { CardInstance, GameAction, GameView, PlayerId } from "../type"
 import { getCard } from "../logic/GameState"
 import { canBlock } from "../../../shared/block"
-import { currentLevel, effectiveBp, instLevels } from "../../../shared/rules"
+import { battleSides, currentLevel, effectiveBp, instLevels } from "../../../shared/rules"
 import type { AiMove } from "./legalMoves"
 
 function opponentOf(pid: PlayerId): PlayerId {
@@ -124,14 +124,17 @@ function strongestOpponentBp(view: GameView, me: PlayerId): number {
 function bonusFlipsBattle(view: GameView, me: PlayerId, bonus: number): boolean {
     const battle = view.battle
     if (!battle || bonus <= 0) return false
-    const iAttack = view.turnPlayer === me
+    const { attackerPid, defenderPid } = battleSides(view)
+    if (attackerPid === defenderPid) return false
+    const iAttack = attackerPid === me
     const mineId = iAttack ? battle.attackerInstanceId : battle.blockerInstanceId
     const theirsId = iAttack ? battle.blockerInstanceId : battle.attackerInstanceId
+    const theirsPid = iAttack ? (battle.blockerPid ?? defenderPid) : attackerPid
     const mine = findCombatant(view.players[me], mineId)
-    const theirs = findCombatant(view.players[opponentOf(me)], theirsId)
+    const theirs = findCombatant(view.players[theirsPid], theirsId)
     if (!mine || !theirs) return false
     const mineBp = effectiveBp(view, me, mine)
-    const theirsBp = effectiveBp(view, opponentOf(me), theirs)
+    const theirsBp = effectiveBp(view, theirsPid, theirs)
     return mineBp <= theirsBp && mineBp + bonus > theirsBp
 }
 
@@ -245,9 +248,10 @@ export function scoreMove(view: GameView, me: PlayerId, move: AiMove): number {
             const blocker = findCombatant(my, action.instanceId)
             const battle = view.battle
             if (!blocker || !battle) return 0
-            const attacker = findCombatant(opp, battle.attackerInstanceId)
+            const { attackerPid } = battleSides(view)
+            const attacker = findCombatant(view.players[attackerPid], battle.attackerInstanceId)
             const blockerBp = effectiveBp(view, me, blocker)
-            const attackerBp = attacker ? effectiveBp(view, opponentOf(me), attacker) : 0
+            const attackerBp = attacker ? effectiveBp(view, attackerPid, attacker) : 0
             // ライフが残り1なら、失う体を惜しまずに止める
             if (my.life <= 1) return 200 + blockerBp / 1000
             if (blockerBp > attackerBp) return 150 // 一方的に倒せる

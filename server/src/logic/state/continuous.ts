@@ -1,5 +1,6 @@
 // 継続効果を個体へ書き戻す再計算（refreshLevelAsOverrides）と、期間つき効果の記録
 import { matchingGrandwalkers, nexusInstances } from "../../../../shared/rules/grandwalker"
+import { battleSides } from "../../../../shared/rules/battleSides"
 import { ownColorSymbolsMet, rensaIgnoresCondition } from "../../../../shared/rules/rensa"
 import { selfHasSoulCore, soulCoreInZone } from "../../../../shared/rules/soulCore"
 import { noteCoverage, noteGrantSource } from "../../../../shared/coverage"
@@ -32,6 +33,7 @@ import {
     instColors,
     instHasColor,
     instHasCost,
+    instanceSymbolCount,
     instanceSymbolUnits,
     colorlessWhenAttacking,
     instEffectsSuppressed,
@@ -95,10 +97,12 @@ export function consumeNextAttackTimedEffects(state: GameState, pid: PlayerId, i
 // 「すべて」の記録の照合は、期間つきの写しを含まない状態で行う（期間つきで青にした個体は、別の「青のスピリットすべて」の記録の照合では青に数えない）。
 // そう読むべきか割れるカードが出たら、ユーザーと相談して決める（2026-09-25 時点で該当カードなし）
 // against省略時は従来どおり全面免疫のboolean。against指定時は種別限定の側だけに積む（対象選択可否は崩さない）
-function grantImmune(state: GameState, inst: CardInstance, c: { against?: NonNullable<CardInstance["immuneAgainstThisTurn"]>; whileAttacking?: true }): void {
+function grantImmune(state: GameState, inst: CardInstance, c: { against?: NonNullable<CardInstance["immuneAgainstThisTurn"]>; whileAttacking?: true; from?: "opponent" | "any" }): void {
     if (c.whileAttacking === true && state.battle?.attackerInstanceId !== inst.instanceId) return
-    if (c.against === undefined) inst.immuneToOpponentThisTurn = true
-    else inst.immuneAgainstThisTurn = [...(inst.immuneAgainstThisTurn ?? []), ...c.against]
+    if (c.against === undefined) {
+        inst.immuneToOpponentThisTurn = true
+        if (c.from === "any") inst.immuneToAllThisTurn = true
+    } else inst.immuneAgainstThisTurn = [...(inst.immuneAgainstThisTurn ?? []), ...c.against]
 }
 
 function applyTimedCopies(state: GameState): void {
@@ -113,6 +117,7 @@ function applyTimedCopies(state: GameState): void {
             delete inst.timedBpSet
             delete inst.colorless
             inst.immuneToOpponentThisTurn = false
+            delete inst.immuneToAllThisTurn
             delete inst.immuneAgainstThisTurn
             delete inst.untargetableByOpponentMagicTimed
             delete inst.countAsThisTurn
@@ -387,6 +392,8 @@ function symbolAddGrantConditionMet(
         return isCombinedWithSymbollessBrave(state, pid, source)
     } else if ("keywordSpirit" in cond) {
         return checkAuraCondition(state, pid, cond)
+    } else if ("grandwalkers" in cond) {
+        return checkAuraCondition(state, pid, cond, source)
     } else if ("count" in cond) {
         if (effect.keyword === "rensa" && rensaIgnoresCondition(state, pid, source)) return true
         const v = countEffectCounter(state, pid, source, cond.count, undefined)
@@ -422,7 +429,7 @@ function symbolFixConditionMet(
         for (const s of player.field.spirits) if (cardNameContains(s, nameContains)) n += 1
         return n >= count
     } else if ("ownSpiritNameAttacking" in cond) {
-        if (state.turnPlayer !== pid || !state.battle?.attackerInstanceId) return false
+        if (!state.battle?.attackerInstanceId || battleSides(state).attackerPid !== pid) return false
         const attacker = player.field.spirits.find((s) => s.instanceId === state.battle!.attackerInstanceId)
         return attacker !== undefined && cardNameIs(attacker, cond.ownSpiritNameAttacking)
     }
@@ -499,6 +506,7 @@ export function refreshLevelAsOverrides(state: GameState): void {
 }
 
 function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnapshot): void {
+    const mutualSymbolGrants: { toPid: PlayerId; inst: CardInstance; color: Color }[] = []
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         delete state.players[pid].borrowedSymbolsContinuous
         const bannedTegamoto = state.players[pid].tegamoto.filter((id) => tegamotoEffectsBanned(state, pid, id) !== null)
@@ -533,6 +541,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
             delete inst.symbolsOverrideContinuous
             delete inst.symbolsZeroContinuous
             delete inst.symbolsBorrowedAwayContinuous
+            delete inst.symbolColorLockedContinuous
             delete inst.symbolsAddedContinuous
             delete inst.symbolsAddedForSummonReduction
             delete inst.symbolsForSummonReduction
@@ -1136,7 +1145,9 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                               ? player.field.nexuses
                               : effect.target === "ownGrandwalkers"
                                 ? player.field.grandwalkers
-                                : [source]
+                                : effect.whileCombined !== undefined && player.field.combinedBraves.includes(source)
+                                  ? hostsForWhileCombined(player, source, effect.whileCombined)
+                                  : [source]
                     if (effect.turn === "own" && pid !== state.turnPlayer) continue
                     if (effect.turn === "opponent" && pid === state.turnPlayer) continue
                     if (effect.phaseTurn) {
@@ -1345,6 +1356,17 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                 }
                 if (effect.kind === "nexusSymbolControl") {
                     if (!entryActive(state, pid, source, effect, currentLevel(source).level)) continue
+                    if ("target" in effect && effect.target === "opponentGrandwalkers") {
+                        const oppPid = opponentOf(pid)
+                        for (const gw of state.players[oppPid].field.grandwalkers) {
+                            noteCoverage(effect, "nexusSymbolControl")
+                            gw.symbolColorLockedContinuous = effect.color
+                            if (!mutualSymbolGrants.some((m) => m.toPid === pid && m.inst.instanceId === gw.instanceId)) {
+                                mutualSymbolGrants.push({ toPid: pid, inst: gw, color: effect.color })
+                            }
+                        }
+                        continue
+                    }
                     if (effect.turn === "own" && state.turnPlayer !== pid) continue
                     const srcInfo = {
                         pid,
@@ -1845,6 +1867,13 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                 }
             }
         }
+    }
+    // nexusSymbolControl（WSB-11・mutual:true）の相手側への共有シンボル反映。シンボル増減・0化がすべて揃った最終個数で積む
+    for (const { toPid, inst, color } of mutualSymbolGrants) {
+        const symCount = instanceSymbolCount(inst)
+        if (symCount <= 0) continue
+        const borrowed = state.players[toPid].borrowedSymbolsContinuous ?? (state.players[toPid].borrowedSymbolsContinuous = [])
+        for (let i = 0; i < symCount; i++) borrowed.push([color])
     }
     // 合体コストの組み直し（2回目）。ブレイヴ自身への costDelta（BS30-058-2「このブレイヴをコスト2として扱う」）
     // は継続効果のループで costAsContinuous / costDeltaContinuous へ書かれるため、ループより前

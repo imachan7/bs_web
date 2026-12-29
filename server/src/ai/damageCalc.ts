@@ -20,6 +20,7 @@ import {
     activeConstraints,
     auraAmount,
     auraAppliesTo,
+    battleSides,
     battlers,
     reductionColorCount,
     boardResistanceAgainst,
@@ -1029,17 +1030,18 @@ function blockerUtilityScore(view: GameView, me: PlayerId, blocker: CardInstance
 
 export function pickTacticalBlock(view: GameView, me: PlayerId, moves: AiMove[]): AiMove | null {
     const battle = view.battle
-    if (!battle || view.turnPlayer === me) return null
+    const { attackerPid, defenderPid } = battleSides(view)
+    if (!battle || defenderPid !== me) return null
     const opp = otherPlayer(me)
     const mine = view.players[me]
     const theirs = view.players[opp]
-    const attacker = findCombatant(theirs, battle.attackerInstanceId)
+    const attacker = findCombatant(view.players[attackerPid], battle.attackerInstanceId)
     const takeLife = moves.find((m) => m.action.type === "takeLife")
     const blocks = moves.filter((m) => m.action.type === "block")
     if (blocks.length === 0) return takeLife ?? null
     if (!attacker) return takeLife ?? blocks[0]!
 
-    const attackerBp = effectiveBp(view, opp, attacker)
+    const attackerBp = effectiveBp(view, attackerPid, attacker)
     const blockEntries = blocks
         .map((move) => {
             const id = (move.action as { instanceId: string }).instanceId
@@ -1070,9 +1072,9 @@ export function pickTacticalBlock(view: GameView, me: PlayerId, moves: AiMove[])
     const oppUnrestedNexuses = theirs.field.nexuses.filter((n) => !n.isRested).length
     const attackerUsedKyoshu = attacker.kyoshuUsed?.turn === view.turn ? attacker.kyoshuUsed.count : 0
     const attackerCanKyoshuAgain =
-        spiritHasKeywordOrLabel(view, opp, attacker, "kyoshu") &&
+        spiritHasKeywordOrLabel(view, attackerPid, attacker, "kyoshu") &&
         oppUnrestedNexuses > 0 &&
-        kyoshuLimitOnView(view, opp, attacker) > attackerUsedKyoshu
+        kyoshuLimitOnView(view, attackerPid, attacker) > attackerUsedKyoshu
     if (!attacker.isRested || attackerCanKyoshuAgain) {
         restAttackers.push({ ...attacker, isRested: false })
     }

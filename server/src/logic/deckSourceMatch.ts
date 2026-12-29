@@ -15,6 +15,7 @@ export interface DeckEffectSourceInfo {
     colors?: Color[]
     type?: CardType
     extraTypes?: CardType[]
+    grandwalkerSkillName?: string // 【神技】から呼ばれたときだけ入る創界神ネクサスのカード名
 }
 
 export function matchesDeckEffectSource(
@@ -49,6 +50,11 @@ export function matchesDeckEffectSource(
         if (!wanted.some((c) => colors.includes(c))) return false
     }
 
+    if (filter.onlyColor !== undefined) {
+        const colors = inst !== null ? instColors(inst) : (source.colors ?? (cid !== undefined ? getCard(cid).colors : []))
+        if (colors.length !== 1 || colors[0] !== filter.onlyColor) return false
+    }
+
     if (filter.family !== undefined) {
         if (inst !== null) {
             if (!matchesFamilyFilter(state, source.actorPid, inst, filter.family)) return false
@@ -75,6 +81,10 @@ export function matchesDeckEffectSource(
         if (card.type !== "nexus" || card.nexusKind !== "grandwalker") return false
         const nameOk = inst !== null ? cardNameContains(inst, filter.grandwalkerNameIncludes) : card.name.includes(filter.grandwalkerNameIncludes)
         if (!nameOk) return false
+    }
+
+    if (filter.grandwalkerSkillName !== undefined) {
+        if (source.grandwalkerSkillName !== filter.grandwalkerSkillName) return false
     }
 
     return true

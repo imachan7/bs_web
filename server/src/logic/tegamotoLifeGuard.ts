@@ -31,6 +31,7 @@ import { tryLifeLossRevealGuard } from "./lifeGate"
 import { tryOfferHandUseNegate } from "./magic/negate"
 import { negateBurstActivation } from "./burstNegate"
 import { burstActivationBlockedFor, declareBurst } from "./keywords/burst"
+import { resolveAction } from "./EffectModules"
 
 const DECLINE_DISCARD = "破棄しない（ライフを減らす）"
 const DECLINE_USE = "使わない（ライフを減らす）"
@@ -46,6 +47,7 @@ const declineOptionFor = (candidates: GuardCandidate[]): string =>
 export type HandLifeGuardThenPay =
     | { pid: PlayerId; cardId: string; timing: "flash" | "main" }
     | { pid: PlayerId; cardId: string; summonSelf: Exclude<EffectPay, "free">; skipOracle?: true }
+    | { pid: PlayerId; cardId: string; action: EffectAction }
 
 export type EffectLifeGuardResult =
     | { kind: "guarded" }
@@ -56,6 +58,7 @@ export type EffectLifeGuardResult =
 
 type GuardCandidate =
     | { kind: "tegamoto"; index: number; cardId: string; name: string; label: string }
+    | { kind: "fieldMagic"; instanceId: string; cardId: string; name: string; label: string }
     | {
           kind: "handDiscard"
           index: number
@@ -146,8 +149,14 @@ function guardCandidates(
             const cardId = player.tegamoto[i]!
             if (tegamotoCardsBanned(state, targetPid, cardId) !== null) continue
             const data = getCard(cardId)
-            if (!data.effects.some((e) => e.kind === "tegamotoLifeDamageGuard")) continue
+            if (!data.effects.some((e) => e.kind === "tegamotoLifeDamageGuard" && e.zone === undefined)) continue
             list.push({ kind: "tegamoto", index: i, cardId, name: data.name, label: `手元の${data.name}を破棄してライフを守る` })
+        }
+        // BS48-092：フィールドに置かれているこのカードを破棄して守る形
+        for (const inst of player.field.magics) {
+            const data = getCard(inst.cardId)
+            if (!data.effects.some((e) => e.kind === "tegamotoLifeDamageGuard" && e.zone === "fieldMagic")) continue
+            list.push({ kind: "fieldMagic", instanceId: inst.instanceId, cardId: inst.cardId, name: data.name, label: `フィールドの${data.name}を破棄してライフを守る` })
         }
         for (let i = 0; i < player.hand.length; i++) {
             const cardId = player.hand[i]!
@@ -325,6 +334,12 @@ function applyGuardCandidate(
     if (c.kind === "tegamoto") {
         const cardId = player.tegamoto[c.index]
         if (cardId === undefined) return { kind: "none" }
+        // 手元から自身を破棄して発揮する効果も手元の使用（Q7866 の手元版）。効果発揮前に割り込む
+        if (negateCtx !== undefined) {
+            const res = tryOfferHandUseNegate(state, targetPid, cardId, { ...negateCtx, candidateLabel: c.label }, c.index, "tegamoto")
+            if (res === "asked") return { kind: "asked" }
+            if (res === "negated") return { kind: "proceed" }
+        }
         const data = getCard(cardId)
         const effect = data.effects.find((e) => e.kind === "tegamotoLifeDamageGuard")
         if (effect) noteCoverage(effect, "tegamotoLifeDamageGuard")
@@ -334,11 +349,22 @@ function applyGuardCandidate(
         notifyCardsPutToTrashByEffect(state, targetPid, [{ cardId, from: "tegamoto" }])
         return { kind: "guarded" }
     }
+    if (c.kind === "fieldMagic") {
+        const inst = player.field.magics.find((m) => m.instanceId === c.instanceId)
+        if (!inst) return { kind: "none" }
+        const data = getCard(inst.cardId)
+        const effect = data.effects.find((e) => e.kind === "tegamotoLifeDamageGuard" && e.zone === "fieldMagic")
+        if (effect) noteCoverage(effect, "tegamotoLifeDamageGuard")
+        player.field.magics.splice(player.field.magics.indexOf(inst), 1)
+        player.trashCards.push(inst.cardId)
+        log(state, `${player.name}はフィールドの${data.name}を破棄し、効果によるライフの減少を防いだ。`)
+        return { kind: "guarded" }
+    }
     if (c.kind === "handSummon") {
         const cardId = (c.zone === "hand" ? player.hand : player.tegamoto)[c.index]
         if (cardId === undefined) return { kind: "none" }
-        if (c.zone === "hand" && negateCtx !== undefined) {
-            const res = tryOfferHandUseNegate(state, targetPid, cardId, { ...negateCtx, candidateLabel: c.label }, c.index)
+        if (negateCtx !== undefined) {
+            const res = tryOfferHandUseNegate(state, targetPid, cardId, { ...negateCtx, candidateLabel: c.label }, c.index, c.zone)
             if (res === "asked") return { kind: "asked" }
             if (res === "negated") return { kind: "proceed" }
         }
@@ -386,14 +412,16 @@ function applyGuardCandidate(
         const thenPay: HandLifeGuardThenPay | undefined =
             c.effect.thenPay === "none"
                 ? undefined
-                : typeof c.effect.thenPay === "object"
-                  ? {
-                        pid: targetPid,
-                        cardId,
-                        summonSelf: c.effect.thenPay.summonSelf,
-                        ...(c.effect.thenPay.skipOracle === true ? { skipOracle: true as const } : {}),
-                    }
-                  : { pid: targetPid, cardId, timing: c.effect.thenPay }
+                : typeof c.effect.thenPay === "object" && "action" in c.effect.thenPay
+                  ? { pid: targetPid, cardId, action: c.effect.thenPay.action }
+                  : typeof c.effect.thenPay === "object"
+                    ? {
+                          pid: targetPid,
+                          cardId,
+                          summonSelf: c.effect.thenPay.summonSelf,
+                          ...(c.effect.thenPay.skipOracle === true ? { skipOracle: true as const } : {}),
+                      }
+                    : { pid: targetPid, cardId, timing: c.effect.thenPay }
         if (c.effect.maxDamage <= 0) {
             finishHandLifeGuardThenPay(state, thenPay)
             return { kind: "guarded" }
@@ -456,6 +484,8 @@ function guardCardOf(state: GameState, pid: PlayerId, c: GuardCandidate): Option
     switch (c.kind) {
         case "tegamoto":
             return { cardId: c.cardId, zone: "tegamoto", note: "手元から破棄" }
+        case "fieldMagic":
+            return { cardId: c.cardId, zone: "field", note: "フィールドから破棄" }
         case "handDiscard":
             return { cardId: c.cardId, zone: "hand", note: "手札から破棄" }
         case "handSummon":
@@ -772,6 +802,11 @@ function runHandLifeGuardThenPay(state: GameState, thenPay: HandLifeGuardThenPay
     const { pid, cardId } = thenPay
     if (state.winner) return
     const card = getCard(cardId)
+    if ("action" in thenPay) {
+        // FW1-5（BS48-036）：破棄の続きをそのまま発揮する（任意確認なし。「さらに」）
+        resolveAction(state, pid, null, thenPay.action, undefined, card.colors, card.type, undefined, undefined, cardId)
+        return
+    }
     if ("summonSelf" in thenPay) {
         const player = state.players[pid]
         const trashIndex = player.trashCards.lastIndexOf(cardId)

@@ -1,0 +1,358 @@
+[
+  {
+    "cardId": "BS49-028",
+    "name": "蜂人騎士コアシナ・ワスプA",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 3,
+    "reduction": [
+      "green",
+      "green"
+    ],
+    "family": [
+      "殻人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "フラッシュ『お互いのアタックステップ』\n手元にあるこのカードを召喚できる。\nそうしたとき、相手のトラッシュ/手元にある赤/紫/白/裏向きのカード合計4枚までを ゲームから除外する。\nフラッシュ：\n【アクセル：コスト2(1)】\n(この効果は手札から使用できる)\nバトルしている相手のスピリット/アルティメット/創界神ネクサスのブレイヴ1つを手札に戻す。\nこの効果発揮後、このカードはオープンして手元に置く。",
+    "effects": [
+      {
+        "id": "BS49-028-e1",
+        "kind": "flashSummonFromHand",
+        "from": "tegamoto",
+        "levels": null,
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "payment": "normal",
+        "then": {
+          "type": "moveCards",
+          "from": "trash",
+          "alsoFrom": [
+            "tegamoto",
+            "tegamotoFaceDown"
+          ],
+          "side": "opponent",
+          "dest": "excluded",
+          "count": 4,
+          "upTo": true,
+          "pick": {
+            "color": [
+              "red",
+              "purple",
+              "white"
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS49-028-e2",
+        "kind": "handActivated",
+        "timing": "flash",
+        "cost": {
+          "pay": 2,
+          "reduction": [
+            "green"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "return",
+              "to": "hand",
+              "target": "opponentBrave",
+              "count": 1,
+              "battlingOnly": true,
+              "hostKinds": [
+                "spirit",
+                "ultimate",
+                "grandwalker"
+              ]
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "redirectUsedMagic",
+              "to": "tegamoto"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS49-034",
+    "name": "凸騎士カブドルム",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 5,
+    "reduction": [
+      "green",
+      "green",
+      "god"
+    ],
+    "family": [
+      "殻人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分の手札にある神話ブレイヴカード1枚を、コストを支払わずに召喚できる。\nまたは、ボイドからコア1個をこのスピリットに置ける。\nLv2･Lv3『このスピリットのアタック時』\n相手のスピリット/アルティメット1体を疲労させる。\nさらに、このターンの間、相手は[ソウルコア]を相手のトラッシュに置けない。",
+    "effects": [
+      {
+        "id": "BS49-034-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "chooseActionMode",
+          "viableOnly": true,
+          "modes": [
+            {
+              "label": "手札の神話ブレイヴ1枚を召喚",
+              "actions": [
+                {
+                  "type": "moveCards",
+                  "from": "hand",
+                  "dest": "summon",
+                  "pay": "free",
+                  "count": 1,
+                  "pick": {
+                    "cardType": "brave",
+                    "sagaOnly": true
+                  }
+                }
+              ]
+            },
+            {
+              "label": "ボイドからコア1個をこのスピリットに置く",
+              "actions": [
+                {
+                  "type": "placeCores",
+                  "from": "void",
+                  "to": "spirit",
+                  "target": "self",
+                  "count": 1
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS49-034-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "exhaust",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            },
+            {
+              "type": "timedEffect",
+              "duration": "turn",
+              "side": "opponent",
+              "content": [
+                {
+                  "type": "playerRule",
+                  "rule": {
+                    "type": "noSoulCoreToTrash"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS49-XX01",
+    "name": "聖剣刃龍ゴウ・グレン",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "god"
+    ],
+    "family": [
+      "化神",
+      "古竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "XX",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\n自分のスピリット/創界神ネクサスのブレイヴ1つを分離させ、このスピリットに合体できる。\nその後、このスピリットのBP以下の相手のスピリット/アルティメット1体を破壊する。\nこの効果は【重装甲】/【超装甲】以外では防げない。\n【界放：2】\nLv2･Lv3『このスピリットのアタック時』\n自分の赤の創界神ネクサスのコア2個をこのスピリットに置くことで、自分の赤1色のスピリット1体につき、このスピリットをBP+5000する。",
+    "effects": [
+      {
+        "id": "BS49-XX01-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "transferGrandwalkerBraveToSelf",
+              "hostKinds": [
+                "spirit",
+                "grandwalker"
+              ],
+              "optional": true
+            },
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "maxBp": "selfBp",
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              },
+              "pierce": {
+                "stoppedOnlyBy": [
+                  "heavyArmor",
+                  "superArmor"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS49-XX01-e2",
+        "kind": "triggered",
+        "keyword": "kaihou",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "pay",
+          "confirmAtResolve": true,
+          "cost": {
+            "type": "takeGrandwalkerCores",
+            "pick": {
+              "side": "own",
+              "color": "red"
+            },
+            "count": 2,
+            "to": "self",
+            "share": "spread"
+          },
+          "then": {
+            "type": "timedEffect",
+            "duration": "battle",
+            "target": "self",
+            "content": [
+              {
+                "type": "bp",
+                "amount": 5000,
+                "amountCounter": {
+                  "ownSpirits": {
+                    "onlyColor": "red"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    ]
+  }
+]

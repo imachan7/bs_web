@@ -24,7 +24,7 @@ import { consumeVoidCoreWrapSnapshotCapture, hasVoidCoreEffectRepeatCard, maybeW
 import { requestCardChoice } from "./targeting"
 import { finishReplacedLifeLoss, hasVoidCoreFromLife, takeReplacedVoidCores } from "./voidCoreReplace"
 import type { CardInstance, CardType, Color, DestroyContext, EffectAction, EffectDef, GameEvent, GameState, Keyword, PaySource, PlayerId } from "../type"
-import { cardIsType, combinePierce, effectSourceTypeMatches, battlers, ownFieldOnlySymbolColor, pierces, type Pierce } from "../../../shared/rules"
+import { cardIsType, combinePierce, effectSourceTypeMatches, battlers, isOnFieldAnyZone, ownFieldOnlySymbolColor, pierces, type Pierce } from "../../../shared/rules"
 import { CARD_DB, currentLevel, drawActionDenied, getCard, log, instMinLevelCores, opponentOf, pushResumeFrames, suspend } from "./GameState"
 // shared/ の純粋述語。外部が EffectModules 経由で import しているため、再エクスポートで名前を残す
 // triggers.ts とは相互 import になる（CommonJS の循環 require で安全）
@@ -1331,6 +1331,8 @@ export function resolveAction(
     fromGrandwalkerSkill?: string,
     // F51-11（BS51-024）：アクション解決後に条件を判定して相手のバーストを抑止する条件
     suppressOpponentBurstAfterCond?: import("../type").IfCond,
+    // W49-14（BS49-091・094）：相手バーストの判定を afterPay の確認まで derivedItems に保留する
+    deferOpponentBursts?: boolean,
 ): void {
     // 『召喚時』効果の発揮が決まった所（確認に答えた後・解決の前）。相手が手札のカードで引き取るかを聞く（P17-17）
     const offered = offerSummonEffectTakeover(state, owner, self, action, { targetInstanceId, sourceColors, sourceType, sourceCardId, sourceInstanceId, paidWithSoulCore })
@@ -1488,12 +1490,15 @@ export function resolveAction(
         ...(fromGrandwalkerSkill !== undefined ? { fromGrandwalkerSkill } : {}),
         suppressOpponentBurst,
         ...(suppressOpponentBurstAfterCond !== undefined ? { suppressOpponentBurstAfterCond } : {}),
+        ...(deferOpponentBursts === true ? { deferOpponentBursts: true } : {}),
         treatOwnLifeAs,
         burstTrackId: activeBurstTrackId,
         fromGrandwalkerSkill,
         ...(notifySoulCoreTrashed !== undefined ? { notifySoulCoreTrashed } : {}),
         // 発生源（色・種別・カード）は、self を差し替えない限り引き継ぐ。効果の途中で発生源は変わらないため
         // （以前は毎回手で渡す形で、渡し忘れた再入だけ【装甲】・色指定の耐性を素通りした。#437 R4-2 色F2）
+        // 色だけは、発生源が場にいる間は今の色を取り直す（自分を無色にしてから破壊する BS48-029 は、無色の効果で破壊する）。
+        // 場を離れた後は、離れる前に得ていた色を保つため最初の色のまま
         resolve: (next, opts) => {
             const sameSource = opts?.self === undefined
             resolveAction(
@@ -1502,7 +1507,7 @@ export function resolveAction(
                 opts?.self === undefined ? self : opts.self,
                 next,
                 opts?.targetInstanceId,
-                opts?.sourceColors ?? (sameSource ? srcColors : undefined),
+                opts?.sourceColors ?? (sameSource ? (sourceColors ?? (self !== null && isOnFieldAnyZone(state.players[owner], self.instanceId) ? undefined : srcColors)) : undefined),
                 opts?.sourceType ?? (sameSource ? srcType : undefined),
                 opts?.chosenOption,
                 opts?.chosenCardIndex,
@@ -1523,6 +1528,7 @@ export function resolveAction(
                 undefined,
                 opts?.fromGrandwalkerSkill ?? (sameSource ? fromGrandwalkerSkill : undefined),
                 opts?.suppressOpponentBurstAfterCond ?? (sameSource ? suppressOpponentBurstAfterCond : undefined),
+                opts?.deferOpponentBursts ?? (sameSource ? deferOpponentBursts : undefined),
             )
         },
     }
@@ -1559,6 +1565,7 @@ export function resolveAction(
         ...(activeBurstTrackId !== undefined ? { burstTrackId: activeBurstTrackId } : {}),
         ...(magicSlot !== undefined ? { magicSlot } : {}),
         ...(fromGrandwalkerSkill !== undefined ? { fromGrandwalkerSkill } : {}),
+        ...(deferOpponentBursts === true ? { deferOpponentBursts: true as const } : {}),
     }
     // 「効果でコアが置かれた」の検出用スナップショット。**一番外側の効果でだけ**取る
     // （ネストで取ると同じ配置を二重に数える）。監視するカードが場に無ければ何もしない。

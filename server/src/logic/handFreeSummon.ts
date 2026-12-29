@@ -17,7 +17,7 @@ import { braveCombineCandidates } from "../../../shared/summon"
 import { summonVoidToll } from "../../../shared/rules/summonToll"
 import type { CollectedTrigger } from "./blockDeclared"
 import { summonPayPlan } from "./summonCores"
-import { summonFreeFromHandIndex, summonFreeFromTegamotoIndex, summonFreeFromTrashIndex } from "./summon"
+import { summonFreeFromHandIndex, summonFreeFromTegamotoFaceDownIndex, summonFreeFromTegamotoIndex, summonFreeFromTrashIndex } from "./summon"
 import { returnSpiritToHand } from "./bounce"
 import { alsoOnReturnCovers } from "./bounceGate"
 import { destroyCombinedBrave } from "./brave"
@@ -49,8 +49,8 @@ function effectPayPhrase(pay: EffectPay): string {
     return `コスト${pay.as}として`
 }
 
-export function effectPayLabel(cardId: string, zone: "hand" | "trash" | "tegamoto", pay: EffectPay): string {
-    const zoneLabel = zone === "trash" ? "トラッシュ" : zone === "tegamoto" ? "手元" : "手札"
+export function effectPayLabel(cardId: string, zone: "hand" | "trash" | "tegamoto" | "tegamotoFaceDown", pay: EffectPay): string {
+    const zoneLabel = zone === "trash" ? "トラッシュ" : zone === "tegamoto" ? "手元" : zone === "tegamotoFaceDown" ? "裏向きの手元" : "手札"
     const verb = getCard(cardId).type === "nexus" ? "配置" : "召喚"
     const payText = pay === "free" ? `コスト不払い${verb}` : `${effectPayPhrase(pay)}${verb}`
     return `${getCard(cardId).name}（${zoneLabel}からの${payText}）`
@@ -65,12 +65,12 @@ export function canPayHandSummon(
     state: GameState,
     pid: PlayerId,
     card: CardData,
-    zone: "hand" | "trash" | "tegamoto",
+    zone: "hand" | "trash" | "tegamoto" | "tegamotoFaceDown",
     pay: EffectPay,
     minMaintain: number,
 ): boolean {
     if (!isEffectPayPaid(pay)) return canPayFreeSummonSurcharge(state, pid, card, minMaintain, false, false, undefined, card.colors, undefined)
-    const origin = zone === "trash" ? "trash" : zone === "tegamoto" ? "tegamoto" : undefined
+    const origin = zone === "trash" ? "trash" : zone === "tegamoto" || zone === "tegamotoFaceDown" ? "tegamoto" : undefined
     const { cost } = resolveEffectPay(state, pid, card, pay, {
         fromHand: zone === "hand",
         ...(origin !== undefined ? { origin } : {}),
@@ -149,11 +149,12 @@ export function matchesLeftFieldHandCard(
     cardId: string,
     left: CardInstance,
     cause: LeftFieldHandCause,
-    zone: "hand" | "trash" | "tegamoto" = "hand",
+    zone: "hand" | "trash" | "tegamoto" | "tegamotoFaceDown" = "hand",
 ): Extract<EffectDef, { kind: "freeSummonFromHand"; event: "ownSpiritDestroyed" }> | null {
     if (zoneSpiritEffectsDisabled(state, cardId)) return null
     if (zone === "hand" && handCardBanned(state, pid, cardId) !== null) return null
     if (zone === "tegamoto" && tegamotoCardsBanned(state, pid, cardId) !== null) return null
+    if (zone === "tegamotoFaceDown" && tegamotoCardsBanned(state, pid, undefined, true) !== null) return null
     if (zone === "trash" && trashCardEffectsDisabled(state, cardId, pid)) return null
     const effect = getCard(cardId).effects.find(
         (e): e is Extract<EffectDef, { kind: "freeSummonFromHand"; event: "ownSpiritDestroyed" }> =>
@@ -438,8 +439,8 @@ type ApplyResult = "summoned" | "failed" | "failedAfterReturn"
 // 戻り値は召喚が成立したか（非対話で次の候補を試す判定と、残り候補へ進む判定に使う）
 export function applyHandFreeSummon(state: GameState, info: HandFreeSummonInfo, skipHandUseNegate?: true): boolean {
     if (info.oncePerTurnByName && isFreeSummonByNameUsed(state, info.pid, info.cardId)) return false
-    if ((info.zone ?? "hand") === "hand" && skipHandUseNegate !== true) {
-        const res = tryOfferHandUseNegate(state, info.pid, info.cardId, { kind: "handFreeSummon", info })
+    if (((info.zone ?? "hand") === "hand" || info.zone === "tegamoto") && skipHandUseNegate !== true) {
+        const res = tryOfferHandUseNegate(state, info.pid, info.cardId, { kind: "handFreeSummon", info }, undefined, info.zone === "tegamoto" ? "tegamoto" : "hand")
         if (res === "asked" || res === "negated") return false
     }
     const summoned = applyZoneCandidate(state, info) === "summoned"
@@ -493,7 +494,7 @@ function findAliveBraveOnField(state: GameState, braveOwnerPid: PlayerId, braveI
 }
 
 function applyZoneCandidate(state: GameState, info: HandFreeSummonInfo): ApplyResult {
-    const zoneList = info.zone === "trash" ? state.players[info.pid].trashCards : info.zone === "tegamoto" ? state.players[info.pid].tegamoto : state.players[info.pid].hand
+    const zoneList = info.zone === "trash" ? state.players[info.pid].trashCards : info.zone === "tegamoto" ? state.players[info.pid].tegamoto : info.zone === "tegamotoFaceDown" ? state.players[info.pid].tegamotoFaceDown : state.players[info.pid].hand
     const index = zoneList.indexOf(info.cardId)
     if (index === -1) {
         declineHandFreeSummon(state, info)
@@ -649,25 +650,30 @@ export function resumeHandFreeSummonAfterReturn(state: GameState, info: HandFree
 
 // 候補カードを実際に召喚する。召喚が成立したか（置き場からカードが減った／選択待ちが立った）を返す
 function summonZoneCandidate(state: GameState, info: HandFreeSummonInfo): boolean {
-    const zoneList = info.zone === "trash" ? state.players[info.pid].trashCards : info.zone === "tegamoto" ? state.players[info.pid].tegamoto : state.players[info.pid].hand
+    const zoneList = info.zone === "trash" ? state.players[info.pid].trashCards : info.zone === "tegamoto" ? state.players[info.pid].tegamoto : info.zone === "tegamotoFaceDown" ? state.players[info.pid].tegamotoFaceDown : state.players[info.pid].hand
     const before = zoneList.filter((id) => id === info.cardId).length
     const index = zoneList.indexOf(info.cardId)
     if (index === -1) return false
     const paidOpts = isEffectPayPaid(info.pay) ? { effectPay: info.pay } : {}
     const summonedByOpts = info.summonedBy !== undefined ? { summonedBy: info.summonedBy } : {}
+    const ignoreCondOpts = info.ignoreSummonCondition ? { ignoreSummonCondition: true as const } : {}
     const thenOpts = info.then !== undefined ? { then: info.then, ...(info.thenTargetInstanceId !== undefined ? { thenTargetInstanceId: info.thenTargetInstanceId } : {}) } : {}
     if (getCard(info.cardId).type === "nexus") {
         resolveAction(state, info.pid, null, { type: "deployNexus", from: info.zone === "trash" ? "trash" : "hand", deployIndex: index }, undefined, undefined, undefined, undefined, undefined, info.cardId)
     } else if (info.zone === "trash") {
-        const summonOpts = isEffectPayPaid(info.pay) || info.then !== undefined || info.summonedBy !== undefined ? { ...paidOpts, ...thenOpts, ...summonedByOpts } : undefined
+        const summonOpts = isEffectPayPaid(info.pay) || info.then !== undefined || info.summonedBy !== undefined || info.ignoreSummonCondition ? { ...paidOpts, ...thenOpts, ...summonedByOpts, ...ignoreCondOpts } : undefined
         summonFreeFromTrashIndex(state, info.pid, getCard(info.cardId).name, index, summonOpts)
     } else if (info.zone === "tegamoto") {
         const srcColors = getCard(info.cardId).colors
-        const summonOpts = { ...paidOpts, ...thenOpts, ...summonedByOpts, effectSourceColors: srcColors }
+        const summonOpts = { ...paidOpts, ...thenOpts, ...summonedByOpts, ...ignoreCondOpts, effectSourceColors: srcColors }
         summonFreeFromTegamotoIndex(state, info.pid, getCard(info.cardId).name, index, undefined, summonOpts)
+    } else if (info.zone === "tegamotoFaceDown") {
+        const srcColors = getCard(info.cardId).colors
+        const summonOpts = { ...paidOpts, ...thenOpts, ...summonedByOpts, ...ignoreCondOpts, effectSourceColors: srcColors }
+        summonFreeFromTegamotoFaceDownIndex(state, info.pid, getCard(info.cardId).name, index, undefined, summonOpts)
     } else if (isEffectPayPaid(info.pay)) {
         // 有償版（コスト◯として／◯コスト支払って／コストを支払って召喚できる）：支払いは summonFreeFromHandIndex の effectPay 経路
-        summonFreeFromHandIndex(state, info.pid, getCard(info.cardId).name, index, undefined, { effectPay: info.pay, effectSourceColors: getCard(info.cardId).colors, ...thenOpts, ...summonedByOpts })
+        summonFreeFromHandIndex(state, info.pid, getCard(info.cardId).name, index, undefined, { effectPay: info.pay, effectSourceColors: getCard(info.cardId).colors, ...thenOpts, ...summonedByOpts, ...ignoreCondOpts })
     } else if (getCard(info.cardId).type === "brave" && state.interactiveTargets) {
         // ブレイヴは効果による召喚と同じ合体先の選択（選ばなければスピリット状態）。選択の解決は summon{from:"hand"} の combineHandIndex が受ける
         const hosts = braveCombineCandidates(state, info.pid, info.cardId)
@@ -687,9 +693,9 @@ function summonZoneCandidate(state: GameState, info: HandFreeSummonInfo): boolea
             })
             return true
         }
-        summonFreeFromHandIndex(state, info.pid, getCard(info.cardId).name, index, undefined, { effectSourceColors: getCard(info.cardId).colors, ...(info.then !== undefined ? thenOpts : {}), ...summonedByOpts })
+        summonFreeFromHandIndex(state, info.pid, getCard(info.cardId).name, index, undefined, { effectSourceColors: getCard(info.cardId).colors, ...(info.then !== undefined ? thenOpts : {}), ...summonedByOpts, ...ignoreCondOpts })
     } else {
-        summonFreeFromHandIndex(state, info.pid, getCard(info.cardId).name, index, undefined, { effectSourceColors: getCard(info.cardId).colors, ...(info.then !== undefined ? thenOpts : {}), ...summonedByOpts })
+        summonFreeFromHandIndex(state, info.pid, getCard(info.cardId).name, index, undefined, { effectSourceColors: getCard(info.cardId).colors, ...(info.then !== undefined ? thenOpts : {}), ...summonedByOpts, ...ignoreCondOpts })
     }
     if (state.pendingChoice) return true
     return zoneList.filter((id) => id === info.cardId).length < before
@@ -1507,19 +1513,21 @@ export function resolveHandFreeSummon(
     pay: EffectPay,
     then?: EffectAction,
     thenTargetInstanceId?: string,
-    zone: "hand" | "trash" | "tegamoto" = "hand",
+    zone: "hand" | "trash" | "tegamoto" | "tegamotoFaceDown" = "hand",
     destroyBraveInstanceId?: string,
     trashCardId?: string, // 手札（cardId）のかわりに、トラッシュのこのカードを召喚することも選べる
     returnOpponentSpiritAsCost?: true,
     oncePerTurnByName?: true,
     summonedBy?: string, // 召喚した個体の summonedBy に記録する値（BS51-021-2「このスピリットの効果で召喚していたとき」）
+    ignoreSummonCondition?: true, // 召喚条件を無視して召喚する（WSB-7・BS49-078-e1）
 ): void {
     if (state.pendingChoice || state.winner) return
     if (oncePerTurnByName && isFreeSummonByNameUsed(state, pid, cardId)) return
     if (zone === "hand" && handCardBanned(state, pid, cardId) !== null) return
     if (zone === "tegamoto" && tegamotoCardsBanned(state, pid, cardId) !== null) return
+    if (zone === "tegamotoFaceDown" && tegamotoCardsBanned(state, pid, undefined, true) !== null) return
     if (zone === "trash" && trashCardEffectsDisabled(state, cardId, pid)) return
-    const zoneList = zone === "trash" ? state.players[pid].trashCards : zone === "tegamoto" ? state.players[pid].tegamoto : state.players[pid].hand
+    const zoneList = zone === "trash" ? state.players[pid].trashCards : zone === "tegamoto" ? state.players[pid].tegamoto : zone === "tegamotoFaceDown" ? state.players[pid].tegamotoFaceDown : state.players[pid].hand
     const index = zoneList.indexOf(cardId)
     if (index === -1) return
     // 相手のブレイヴを破壊して召喚する形（BS42-069-1・Q6769）：対象のブレイヴが既に場に無い／破壊待機中なら不発
@@ -1533,12 +1541,12 @@ export function resolveHandFreeSummon(
     if (isNexus) {
         if (placeDenial(cardId, false) !== null) return
     } else if (
-        summonDenial(state, { pid, cardId, from: zone, cause: "effect", ...(isEffectPayPaid(pay) ? { paid: true as const } : {}) }) !== null ||
+        summonDenial(state, { pid, cardId, from: zone === "tegamotoFaceDown" ? "tegamoto" : zone, cause: "effect", ...(isEffectPayPaid(pay) ? { paid: true as const } : {}), ...(ignoreSummonCondition ? { ignoreCondition: true as const } : {}) }) !== null ||
         !canPayHandSummon(state, pid, card, zone, pay, minMaintain)
     ) {
         return
     }
-    const zoneLabel = zone === "trash" ? "トラッシュ" : zone === "tegamoto" ? "手元" : "手札"
+    const zoneLabel = zone === "trash" ? "トラッシュ" : zone === "tegamoto" ? "手元" : zone === "tegamotoFaceDown" ? "裏向きの手元" : "手札"
     const payPhrase = effectPayPhrase(pay)
     if (state.interactiveTargets && zone === "hand" && trashCardId !== undefined && state.players[pid].trashCards.includes(trashCardId)) {
         suspend(state, {
@@ -1581,6 +1589,7 @@ export function resolveHandFreeSummon(
                 ...(returnOpponentSpiritAsCost === true ? { returnOpponentSpiritAsCost: true } : {}),
                 ...(oncePerTurnByName ? { oncePerTurnByName: true } : {}),
                 ...(summonedBy !== undefined ? { summonedBy } : {}),
+                ...(ignoreSummonCondition ? { ignoreSummonCondition: true as const } : {}),
             },
             action: { type: "noop" },
             selfInstanceId: null,
@@ -1597,10 +1606,11 @@ export function resolveHandFreeSummon(
             ...(thenTargetInstanceId !== undefined ? { thenTargetInstanceId } : {}),
             ...(destroyBraveInstanceId !== undefined ? { destroyBraveInstanceId } : {}),
             ...(returnOpponentSpiritAsCost === true ? { returnOpponentSpiritAsCost: true } : {}),
+            ...(ignoreSummonCondition ? { ignoreSummonCondition: true as const } : {}),
         })
         return
     }
-    if (zone === "hand") {
+    if (zone === "hand" || zone === "tegamoto") {
         const res = tryOfferHandUseNegate(state, pid, cardId, {
             kind: "handFreeSummon",
             info: {
@@ -1612,8 +1622,9 @@ export function resolveHandFreeSummon(
                 ...(thenTargetInstanceId !== undefined ? { thenTargetInstanceId } : {}),
                 ...(oncePerTurnByName ? { oncePerTurnByName: true } : {}),
                 ...(summonedBy !== undefined ? { summonedBy } : {}),
+                ...(ignoreSummonCondition ? { ignoreSummonCondition: true as const } : {}),
             },
-        })
+        }, undefined, zone)
         if (res === "asked" || res === "negated") return
     }
     if (isNexus) {
@@ -1624,12 +1635,13 @@ export function resolveHandFreeSummon(
     const isPaid = isEffectPayPaid(pay)
     const directHost = combineHosts.length > 0 && !canPayHandSummon(state, pid, card, zone, pay, summonMinCores(state, pid, card)) ? combineHosts[0] : undefined
     const commonOpts =
-        isPaid || then !== undefined || directHost !== undefined || summonedBy !== undefined
+        isPaid || then !== undefined || directHost !== undefined || summonedBy !== undefined || ignoreSummonCondition
             ? {
                   ...(isPaid ? { effectPay: pay } : {}),
                   ...(then !== undefined ? { then, ...(thenTargetInstanceId !== undefined ? { thenTargetInstanceId } : {}) } : {}),
                   ...(directHost !== undefined ? { braveTargetInstanceId: directHost, braveChoice: { hostId: directHost } } : {}),
                   ...(summonedBy !== undefined ? { summonedBy } : {}),
+                  ...(ignoreSummonCondition ? { ignoreSummonCondition: true as const } : {}),
               }
             : undefined
     if (oncePerTurnByName) markFreeSummonByNameUsed(state, pid, cardId)
@@ -1639,6 +1651,10 @@ export function resolveHandFreeSummon(
     }
     if (zone === "tegamoto") {
         summonFreeFromTegamotoIndex(state, pid, card.name, index, undefined, commonOpts)
+        return
+    }
+    if (zone === "tegamotoFaceDown") {
+        summonFreeFromTegamotoFaceDownIndex(state, pid, card.name, index, undefined, commonOpts)
         return
     }
     summonFreeFromHandIndex(state, pid, card.name, index, undefined, commonOpts)

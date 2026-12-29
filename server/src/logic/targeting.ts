@@ -326,8 +326,8 @@ export function requestActivationConfirm(
     prompt: string,
     action: EffectAction,
     self: CardInstance | null,
-    // 断ったときに「ターンに1回」の消費を戻す対象（oncePerTurn を持つ triggered / fieldEvent。2026-09-16）
-    revertTriggered?: { instanceId: string; effectId: string },
+    // 断ったときに「ターンに1回」や「ゲームに1回：同名」の消費を戻す対象（oncePerTurn / oncePerGameByName を持つ triggered / fieldEvent。2026-09-16）
+    revertTriggered?: { instanceId: string; effectId: string; oncePerGameName?: { pid: PlayerId; name: string } },
     // 承認後の解決に渡す対象と発生源（確認を挟むと失われるため。BS13-053 モクバオー）
     carry?: { targetInstanceId?: string | undefined; sourceColors?: Color[] | undefined; sourceType?: CardType | undefined; sourceCardId?: string | undefined; sourceInstanceId?: string | undefined; paidWithSoulCore?: true | undefined; soulCoreAtLeave?: true | undefined; treatOwnLifeAs?: number | undefined; burstTrackId?: string | undefined; fromGrandwalkerSkill?: string | undefined; chooserPid?: PlayerId | undefined; declineAction?: EffectAction | undefined },
     // 断るボタンの文字は、画面がこの動詞の打ち消しにする（declineLabel.ts）

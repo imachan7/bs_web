@@ -61,7 +61,7 @@ export function handGainCapFor(
 
 export function handGainDenial(
     board: Board,
-    q: { pid: PlayerId; from: HandGainFrom; cause: "effect" | "rule"; srcColors?: Color[] | undefined; srcType?: CardType | undefined; extraSourceTypes?: readonly CardType[] | undefined },
+    q: { pid: PlayerId; from: HandGainFrom; cause: "effect" | "rule"; actorPid?: PlayerId | undefined; srcColors?: Color[] | undefined; srcType?: CardType | undefined; extraSourceTypes?: readonly CardType[] | undefined },
     effectSource?: EffectSourceContext,
 ): string | null {
     const oppPid: PlayerId = q.pid === "p1" ? "p2" : "p1"
@@ -96,6 +96,20 @@ export function handGainDenial(
         return "トラッシュからカードを手札に戻せない"
     }
     if (q.from === "trash" && q.cause === "effect" && trashFrozen(board)) return "トラッシュのカードは効果を受けない"
+    if (q.from === "tegamoto" && q.cause === "effect") {
+        const effectOwner = q.actorPid ?? effectSource?.pid
+        if (
+            effectOwner === q.pid &&
+            hasGlobalConstraint(board, "opponentCantReturnOwnTegamotoToHand", (effect, sourcePid) => {
+                if (sourcePid !== oppPid) return false
+                if (effect.phase !== undefined && board.phase !== effect.phase) return false
+                if (effect.turn !== undefined && effect.turn !== "both" && (effect.turn === "own") !== (board.turnPlayer === oppPid)) return false
+                return true
+            })
+        ) {
+            return "効果で手元のカードを手札に戻せない"
+        }
+    }
     return null
 }
 

@@ -2,6 +2,7 @@
 // および G47-23（BS47-X06）の「相手へのデッキ破棄効果→相手へのデッキ除外効果」変換判定
 import { noteCoverage } from "../../../shared/coverage"
 import { currentLevel, effectSources, spiritHasFamily, timedPlayerRules } from "../../../shared/rules"
+import { checkAuraCondition } from "../../../shared/rules/bp"
 import { kyokaBonus } from "./keywords/kyoka"
 import type { CardInstance, CardType } from "../type"
 import { entryActive } from "../../../shared/rules/effectStop"
@@ -49,11 +50,15 @@ export function deckMillBonusTotal(
         const level = currentLevel(source).level
         for (const effect of getCard(source.cardId).effects) {
             if (effect.kind !== "deckMillBonus") continue
+            if (effect.costListRewrite !== undefined) continue // FW1-8：枚数加算ではない（rewrittenLastCostIn が読む）
             if (excludeOnly && effect.alsoExclude !== true) continue
             if (!entryActive(state, ownerPid, source, effect, level)) continue
             if (effect.whileSelfAttacking === true && state.battle?.attackerInstanceId !== source.instanceId) continue
+            if ("condition" in effect && effect.condition !== undefined && !checkAuraCondition(state, ownerPid, effect.condition, source)) continue
             if (effect.sourceFilter !== "any") {
-                if ("cardName" in effect.sourceFilter) {
+                if ("self" in effect.sourceFilter) {
+                    if (millSource.inst?.instanceId !== source.instanceId) continue
+                } else if ("cardName" in effect.sourceFilter) {
                     const srcCardId = millSource.cardId ?? millSource.inst?.cardId
                     if (srcCardId === undefined || getCard(srcCardId).name !== effect.sourceFilter.cardName) continue
                 } else {
@@ -89,6 +94,31 @@ export function deckMillBonusTotal(
         total += rule.amount
     }
     return total
+}
+
+// FW1-8（BS48-071）：指定カード名の効果に書かれたコスト一覧 from を to に変更する継続効果が有効なら、
+// 書き換えた一覧を返す。sourceName はいま解決している効果の発生源のカード名（if の cond.last／lastAll の
+// costIn 判定だけが読む。他の形のコスト一覧は書き換えない）。Lv・ステップは entryActive が見る
+export function rewrittenLastCostIn(
+    state: GameState,
+    ownerPid: PlayerId,
+    sourceName: string | undefined,
+    costIn: number[] | undefined,
+): number[] | undefined {
+    if (sourceName === undefined || costIn === undefined) return costIn
+    for (const source of effectSources(state, ownerPid)) {
+        const level = currentLevel(source).level
+        for (const effect of getCard(source.cardId).effects) {
+            if (effect.kind !== "deckMillBonus" || effect.costListRewrite === undefined) continue
+            if (effect.sourceFilter.cardName !== sourceName) continue
+            const { from, to } = effect.costListRewrite
+            if (from.length !== costIn.length || !from.every((c) => costIn.includes(c))) continue
+            if (!entryActive(state, ownerPid, source, effect, level)) continue
+            noteCoverage(effect, "deckMillBonus")
+            return [...to]
+        }
+    }
+    return costIn
 }
 
 // 「相手へのデッキ破棄効果」の枚数に足す数の合計（【強化】（青）と deckMillBonus）。相手のデッキを破棄する経路はすべてここを呼ぶ。

@@ -10,7 +10,7 @@ const listed = new Set<string>()
 for (const c of cards) for (const k of ownedKeywordsOf(c)) listed.add(keywordFilterLabel(k))
 
 // キーワードではない見出し（【星座封印】は【封印】として出る。ほかは合体の状態・条件・シンボル・チーム名など）
-const NOT_KEYWORD = /^(左|右)?合体(時|中)|条件|^チーム|^タイプ|封印(時|中)|^星座封印$|シンボル|^WU|^XU|煌臨中|^歌$/
+const NOT_KEYWORD = /^(左|右|スピリット|アルティメット|ネクサス)?合体(時|中)|条件|^チーム|^タイプ|封印(時|中)|^星座封印$|シンボル|^WU|^XU|煌臨中|^歌$/
 // 「【チーム：A/B】」に出てくる名前は、「【A】を持つ」と書かれていてもキーワードではない
 const TEAMS = new Set(cards.flatMap((c) => [...(c.effect ?? "").matchAll(/【チーム：([^】]+)】/g)].flatMap((m) => m[1]!.split("/"))))
 const count = new Map<string, number>()

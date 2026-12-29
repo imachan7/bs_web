@@ -36,6 +36,7 @@ export type OpenedByKeywordEntry = Extract<OpenedByEntry, { keyword: Keyword }>
 export type OpenedByKeywordLabelEntry = Extract<OpenedByEntry, { keywordLabelContains: string }>
 export type OpenedBySourceEntry = Extract<OpenedByEntry, { sourceName: string }>
 export type OpenedByAnyDeckOpenEntry = Extract<OpenedByEntry, { by: "anyDeckOpen" }>
+export type OpenedBySourceDeckOpenActionEntry = Extract<OpenedByEntry, { by: "sourceDeckOpen"; action: EffectAction }>
 export type OpenedByGrandwalkerSkillEntry = Extract<OpenedByEntry, { ownGrandwalkerSkill: string }>
 
 // キーワードを発揮した側の材料。ownerPid＝キーワードの持ち主、zonePid＝オープンしたカードの持ち主、
@@ -91,11 +92,29 @@ export function openedByAnyDeckOpenEntries(cardId: string): OpenedByAnyDeckOpenE
     )
 }
 
-// 自分の指定名創界神ネクサスの【神技】でデッキからオープンされたカード自身の節（G47-4・G47-6。BS47-030/032/034）
+// 自分の指定名創界神ネクサスの【神技】でデッキからオープンされたカード自身の節（G47-4。BS47-030/032）
 export function openedByGrandwalkerSkillEntries(cardId: string, gwName: string, ownerPid: PlayerId, zonePid: PlayerId): OpenedByGrandwalkerSkillEntry[] {
     if (ownerPid !== zonePid) return []
     return getCard(cardId).effects.filter(
         (e): e is OpenedByGrandwalkerSkillEntry => e.kind === "openedBy" && "ownGrandwalkerSkill" in e && e.ownGrandwalkerSkill === gwName,
+    )
+}
+
+// FW1-6（BS48-065・BS47-034）：発生源絞り込みでデッキからオープンされたとき、カードを動かさずアクションだけを実行する節
+export function openedBySourceDeckOpenActionEntries(
+    state: GameState,
+    cardId: string,
+    zonePid: PlayerId,
+    source: DeckEffectSourceInfo | undefined,
+): OpenedBySourceDeckOpenActionEntry[] {
+    return getCard(cardId).effects.filter(
+        (e): e is OpenedBySourceDeckOpenActionEntry =>
+            e.kind === "openedBy" &&
+            "by" in e &&
+            e.by === "sourceDeckOpen" &&
+            "action" in e &&
+            e.action !== undefined &&
+            matchesDeckEffectSource(state, zonePid, e.source, source),
     )
 }
 
@@ -351,7 +370,7 @@ export type AnyDeckOpenItem = AddOpenedToHandAction["items"][number]
 // revealOpen / openBothCompareCost / openBothSummon はここを呼ぶだけ。
 // 手札を増やせない／配置できない間は聞かずにオープンされたまま残し、元の効果の続きへ進む。
 export function deckOpenSourceFromCtx(ctx: ActionCtx): DeckEffectSourceInfo {
-    const { owner, self, srcColors, srcType, srcExtraTypes, sourceCardId } = ctx
+    const { owner, self, srcColors, srcType, srcExtraTypes, sourceCardId, fromGrandwalkerSkill } = ctx
     return {
         actorPid: owner,
         instance: self,
@@ -359,6 +378,7 @@ export function deckOpenSourceFromCtx(ctx: ActionCtx): DeckEffectSourceInfo {
         ...(srcColors !== undefined ? { colors: srcColors } : {}),
         ...(srcType !== undefined ? { type: srcType } : {}),
         ...(srcExtraTypes !== undefined ? { extraTypes: srcExtraTypes } : {}),
+        ...(fromGrandwalkerSkill !== undefined ? { grandwalkerSkillName: fromGrandwalkerSkill } : {}),
     }
 }
 
@@ -411,6 +431,7 @@ function anyDeckOpenDestAvailable(state: GameState, item: AnyDeckOpenItem): bool
     }
     if (item.dest === "hand") return handGainDenial(state, { pid: item.pid, from: "deck", cause: "effect" }) === null
     if (item.dest === "placeNexus") return anyDeckOpenPlaceAvailable(state, item.pid, item.cardId, item.placePayFixed)
+    if (item.dest === "tegamoto") return true
     if (item.dest === "summon") {
         if (item.summonPay === undefined) throw new Error(`anyDeckOpenDestAvailable: dest:"summon" に summonPay が無い (${item.cardId})`)
         return anyDeckOpenSummonAvailable(state, item.pid, item.cardId, item.summonPay)
@@ -428,10 +449,10 @@ export function anyDeckOpenItems(
     const items: AnyDeckOpenItem[] = []
     for (const item of opened) {
         const entry = getCard(item.cardId).effects.find(
-            (e): e is Extract<OpenedByEntry, { by: "anyDeckOpen" | "sourceDeckOpen" }> =>
+            (e): e is Extract<OpenedByEntry, { by: "anyDeckOpen" }> | Exclude<Extract<OpenedByEntry, { by: "sourceDeckOpen" }>, { action: EffectAction }> =>
                 e.kind === "openedBy" &&
                 (("by" in e && e.by === "anyDeckOpen") ||
-                    ("by" in e && e.by === "sourceDeckOpen" && matchesDeckEffectSource(state, item.pid, e.source, source))),
+                    ("by" in e && e.by === "sourceDeckOpen" && "dest" in e && e.dest !== undefined && matchesDeckEffectSource(state, item.pid, e.source, source))),
         )
         if (entry === undefined) continue
         if (entry.by === "anyDeckOpen" && entry.condition !== undefined && !checkAuraCondition(state, item.pid, entry.condition)) continue
@@ -462,18 +483,20 @@ export function stepAnyDeckOpenToHand(
     const zone = state.revealedCards
     const isFromRevealed = action.after === undefined
 
-    const moveOne = (item: AnyDeckOpenItem, chosenDest?: "hand" | "placeNexus" | "summon"): { moved: boolean; pendingThen?: { pid: PlayerId; cardId: string; action: EffectAction } } => {
-        const dest: "hand" | "placeNexus" | "summon" = chosenDest ?? (Array.isArray(item.dest) ? "hand" : item.dest)
+    const moveOne = (item: AnyDeckOpenItem, chosenDest?: "hand" | "placeNexus" | "tegamoto" | "summon"): { moved: boolean; pendingThen?: { pid: PlayerId; cardId: string; action: EffectAction } } => {
+        const dest: "hand" | "placeNexus" | "tegamoto" | "summon" = chosenDest ?? (Array.isArray(item.dest) ? "hand" : item.dest)
         const ok =
             dest === "hand"
                 ? handGainDenial(state, { pid: item.pid, from: "deck", cause: "effect" }) === null
                 : dest === "placeNexus"
                   ? anyDeckOpenPlaceAvailable(state, item.pid, item.cardId, item.placePayFixed)
-                  : dest === "summon"
-                    ? item.summonPay !== undefined && anyDeckOpenSummonAvailable(state, item.pid, item.cardId, item.summonPay)
-                    : (() => {
-                          throw new Error(`stepAnyDeckOpenToHand: 想定外の dest (${String(dest)})`)
-                      })()
+                  : dest === "tegamoto"
+                    ? true
+                    : dest === "summon"
+                      ? item.summonPay !== undefined && anyDeckOpenSummonAvailable(state, item.pid, item.cardId, item.summonPay)
+                      : (() => {
+                            throw new Error(`stepAnyDeckOpenToHand: 想定外の dest (${String(dest)})`)
+                        })()
         if (!ok) {
             log(state, `${getCard(item.cardId).name}：${dest === "hand" ? "手札を増やせない" : dest === "placeNexus" ? "配置できない" : "召喚できない"}ため、オープンされたまま残った。`)
             return { moved: false }
@@ -535,6 +558,33 @@ export function stepAnyDeckOpenToHand(
             }
             return { moved: true }
         }
+        if (dest === "tegamoto") {
+            const card = getCard(item.cardId)
+            resolveAction(
+                state,
+                item.pid,
+                null,
+                {
+                    type: "revealApplyOne",
+                    cardId: item.cardId,
+                    srcPid: item.pid,
+                    dest: "tegamoto",
+                    ...(isFromRevealed ? { fromRevealed: true as const } : {}),
+                },
+                undefined,
+                card.colors,
+                card.type,
+                undefined,
+                undefined,
+                item.cardId,
+            )
+            added.push({ pid: item.pid, cardId: item.cardId })
+            if (thenAction !== undefined) {
+                if (state.pendingChoice) return { moved: true, pendingThen: { pid: item.pid, cardId: item.cardId, action: thenAction } }
+                resolveAction(state, item.pid, null, thenAction, undefined, card.colors, card.type, undefined, undefined, item.cardId)
+            }
+            return { moved: true }
+        }
         if (isFromRevealed) {
             if (!zone) return { moved: false }
             const idx = zone.cardIds.indexOf(item.cardId)
@@ -590,7 +640,7 @@ export function stepAnyDeckOpenToHand(
     if (action.cursor > 0 && action.skipPrev !== true) {
         const prev = action.items[action.cursor - 1]
         if (prev !== undefined) {
-            const chosenDest: "hand" | "placeNexus" | "summon" | null = Array.isArray(prev.dest)
+            const chosenDest: "hand" | "placeNexus" | "tegamoto" | "summon" | null = Array.isArray(prev.dest)
                 ? chosenOption === "手札に加える"
                     ? "hand"
                     : chosenOption === `${prev.placePayFixed}コスト支払って配置する`
@@ -604,13 +654,17 @@ export function stepAnyDeckOpenToHand(
                     ? chosenOption === "配置する"
                         ? "placeNexus"
                         : null
-                    : prev.dest === "summon"
-                      ? prev.summonPay !== undefined && chosenOption === summonOptionLabel(prev.summonPay)
-                          ? "summon"
+                    : prev.dest === "tegamoto"
+                      ? chosenOption === "手元に置く"
+                          ? "tegamoto"
                           : null
-                      : (() => {
-                            throw new Error(`stepAnyDeckOpenToHand: 想定外の dest (${String(prev.dest)})`)
-                        })()
+                      : prev.dest === "summon"
+                        ? prev.summonPay !== undefined && chosenOption === summonOptionLabel(prev.summonPay)
+                            ? "summon"
+                            : null
+                        : (() => {
+                              throw new Error(`stepAnyDeckOpenToHand: 想定外の dest (${String(prev.dest)})`)
+                          })()
             if (chosenDest !== null) {
                 const res = moveOne(prev, chosenDest)
                 if (state.pendingChoice) {
@@ -684,19 +738,23 @@ export function stepAnyDeckOpenToHand(
                     ? `${getCard(item.cardId).name}：オープンされたこのカードを手札に加えますか？`
                     : item.dest === "placeNexus"
                       ? `${getCard(item.cardId).name}：オープンされたこのネクサスをコストを支払わずに配置しますか？`
-                      : item.dest === "summon"
-                        ? item.summonPay === "cost"
-                            ? `${getCard(item.cardId).name}：オープンされたこのカードをコストを支払って召喚しますか？`
-                            : `${getCard(item.cardId).name}：オープンされたこのカードを${item.summonPay!.fixed}コスト支払って召喚しますか？`
-                        : (() => {
-                              throw new Error(`stepAnyDeckOpenToHand: 想定外の dest (${String(item.dest)})`)
-                          })()
+                      : item.dest === "tegamoto"
+                        ? `${getCard(item.cardId).name}：オープンされたこのカードを手元に置きますか？`
+                        : item.dest === "summon"
+                          ? item.summonPay === "cost"
+                              ? `${getCard(item.cardId).name}：オープンされたこのカードをコストを支払って召喚しますか？`
+                              : `${getCard(item.cardId).name}：オープンされたこのカードを${item.summonPay!.fixed}コスト支払って召喚しますか？`
+                          : (() => {
+                                throw new Error(`stepAnyDeckOpenToHand: 想定外の dest (${String(item.dest)})`)
+                            })()
             const options =
                 item.dest === "hand"
                     ? ["手札に加える", "手札に加えない"]
                     : item.dest === "placeNexus"
                       ? ["配置する", "配置しない"]
-                      : [summonOptionLabel(item.summonPay!), "召喚しない"]
+                      : item.dest === "tegamoto"
+                        ? ["手元に置く", "置かない"]
+                        : [summonOptionLabel(item.summonPay!), "召喚しない"]
             requestChoice(
                 state,
                 owner,
