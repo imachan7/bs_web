@@ -14,7 +14,7 @@ import { cantSummonByCostDenial, effectiveCost, zoneCardCostAs } from "../cost"
 import { braveCombinableWithHost, braveCombineCandidates } from "../summon"
 import { countSpiritsWeighted } from "./bp"
 import { isSpiritCard, matchesPick } from "./cardPick"
-import { canExhaustNexus, costExhaustLocked, timedPlayerRules, timedPlayerRulesWithOwner, trashFrozen } from "./constraints"
+import { canExhaustNexus, costExhaustLocked, selfIsAttacking, timedPlayerRules, timedPlayerRulesWithOwner, trashFrozen } from "./constraints"
 import { tegamotoCardsBanned } from "./tegamotoBan"
 import { boardResistanceAgainst, hasNexusEffectImmunity } from "./resistance"
 import { isWaiting } from "./waiting"
@@ -106,6 +106,7 @@ export function globalConstraintsOf(board: Board, pid: PlayerId, type: string, w
         for (const effect of card(inst.cardId).effects) {
             if (effect.kind !== "globalConstraint" || effect.constraint.type !== type) continue
             if (!entryActive(board, pid, inst, effect, level)) continue
+            if (effect.whileSelfAttacking === true && !selfIsAttacking(board, pid, inst)) continue
             out.push({ effect, inst })
         }
     }
