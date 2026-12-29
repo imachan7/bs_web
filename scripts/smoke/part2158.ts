@@ -181,8 +181,8 @@ console.log("=== 2. F48-6 ① & ②・BS48-040-e1/e2（聖刻兵スリーパー�
     // 2d: F48-6 ②（BS48-067 takeOpponentExtraTurn）が壊れていないことの確認
     const s = game("f48-6-take", false)
     putUltimate(s, "p2", SESHAT, 2) // Lv4
-    resolveAction(s, "p1", null, { type: "extraTurnAfterThis", sameTurn: "stack", skipMainStep: true })
-    assert(s.extraTurns?.length === 1 && s.extraTurns[0]!.pid === "p2" && s.extraTurns[0]!.skipMainStep === true, "2d: BS48-067でp2の追加ターンに書き換わりskipMainStepも引き継ぐ")
+    resolveAction(s, "p1", null, { type: "extraTurnAfterThis", sameTurn: "stack", skipSteps: ["main"] })
+    assert(s.extraTurns?.length === 1 && s.extraTurns[0]!.pid === "p2" && s.extraTurns[0]!.skipSteps?.includes("main") === true, "2d: BS48-067でp2の追加ターンに書き換わりskipStepsも引き継ぐ")
 }
 {
     // 2e: BS48-040-e2 相手ターン中は相手の効果でライフが1しか減らされない（自分ターンは対象外）
@@ -232,13 +232,13 @@ console.log("=== 3. F48-7（nextOwnMainStep）& BS48-040-e3 ===")
     assert(!s.players.p1.field.spirits.some((sp) => sp.instanceId === sleeper.instanceId), "3a: 耐性が切れて破壊された")
 }
 {
-    // 3b: 追加ターン（メインステップあり）で切れる vs メインステップ無し追加ターン（skipMainStep: true）では切れない
+    // 3b: 追加ターン（メインステップあり）で切れる vs メインステップ無し追加ターン（skipSteps: ["main"]）では切れない
     const s = game("f48-7-extra-turn", false)
     const sleeper = putSpirit(s, "p1", SLEEPER, 2)
     handleAction(s, "p1", { type: "nextPhase" })
     assert(sleeper.isRested === true && s.timedEffects.some((r) => r.until === "nextOwnMainStep"), "3b: 耐性付与")
     // メインステップを飛ばす自分の追加ターンを予約
-    resolveAction(s, "p1", null, { type: "extraTurnAfterThis", sameTurn: "stack", skipMainStep: true })
+    resolveAction(s, "p1", null, { type: "extraTurnAfterThis", sameTurn: "stack", skipSteps: ["main"] })
     endTurn(s)
     assert(s.turnPlayer === "p1" && s.isExtraTurn === true && s.phase === "attack", "3b: メインステップ無しの追加ターンはアタックステップへ直行")
     assert(s.timedEffects.some((r) => r.until === "nextOwnMainStep"), "3b: メインステップを行わなかったので耐性が残っている")

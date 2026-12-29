@@ -1182,7 +1182,7 @@
           1,
           2
         ],
-        "ownMainStepOnly": true,
+        "phaseTurn": { "phase": "main", "turn": "own" },
         "color": "yellow",
         "count": 1,
         "pick": {

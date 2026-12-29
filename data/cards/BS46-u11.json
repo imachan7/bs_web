@@ -850,7 +850,9 @@
           "then": {
             "type": "extraTurnAfterThis",
             "sameTurn": "stack",
-            "skipMainStep": true
+            "skipSteps": [
+              "main"
+            ]
           }
         }
       }

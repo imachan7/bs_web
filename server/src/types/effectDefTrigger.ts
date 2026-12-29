@@ -59,9 +59,11 @@ export type EffectDefTrigger =
       }
     | {
           id: string
-          kind: "trashSummonAtEndStep" // トラッシュにあるこのカードは、指定ターンのエンドステップに召喚できる（任意。Q4749・Q4750：エンドステップ開始時点でトラッシュに無いものは発揮しない。枚数ぶんそれぞれ）
-          turn: "own" | "both" // 必須："own"＝持ち主の『自分のエンドステップ』、"both"＝『お互いのエンドステップ』（CB06-065）
+          kind: "trashSummonAtStep" // トラッシュにあるこのカードは、指定ターンの指定ステップ開始時に召喚できる（任意。Q4749・Q4750：ステップ開始時点でトラッシュに無いものは発揮しない。枚数ぶんそれぞれ）
+          step: "end" | "attack" // 必須："end"＝エンドステップ、"attack"＝アタックステップ開始時（CB10-016）
+          turn: "own" | "both" // 必須："own"＝持ち主のターン、"both"＝お互いのターン（CB06-065・CB10-016）
           pay?: EffectPay // 省略時は "cost"（通常コスト支払い）。"free" で無償召喚（CB06-065）
+          onceScope?: "name" // "name"＝カード名ごとにターンに1回（onceByNameUsed で数える。CB10-016）
       }
     | {
           id: string
