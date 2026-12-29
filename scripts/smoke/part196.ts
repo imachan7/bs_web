@@ -109,6 +109,8 @@ console.log("=== パート196：effectGrant で付与された効果が、付与
             // 付与先がアルティメットだけの付与（SD28-003）は、ここではスピリットしか付与先に組まないので飛ばす（part1128 が見る）
             const fltKinds = (entry["filter"] as { kinds?: string[] } | undefined)?.kinds
             if (fltKinds !== undefined && !fltKinds.includes("spirit")) continue
+            // 神話ブレイヴとの合体が条件の付与（SD48-004）は、ここでは合体させないので飛ばす（part2212 が見る）
+            if ((entry["filter"] as { combinedWithSagaBrave?: boolean } | undefined)?.combinedWithSagaBrave === true) continue
             // 付与先の絞り込みは**系統だけではない**（名前・色・キーワードもある）。
             // どれか1つでも見落とすと、その付与は永久に働かない
             const fam = entry["familyFilter"]
