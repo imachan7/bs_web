@@ -20,6 +20,7 @@ export const ERAS: readonly EraDef[] = [
     { heading: "十二神皇編", bs: [35, 39], sd: [33, 36], bsc: [25, 29] },
     { heading: "煌臨編", bs: [40, 43], sd: [37, 42], bsc: [30, 31] },
     { heading: "神煌臨編", bs: [44, 47], sd: [43, 47], bsc: [32, 33] },
+    { heading: "超煌臨編", bs: [48, 51], sd: [48, 54], bsc: [34, 35] },
 ]
 
 // 上の表の最後の編より後の弾。「〜○○編」の範囲には入らない
@@ -42,6 +43,7 @@ const PROMO_ERA: Record<string, number> = {
     P16: 6, PX16: 6, SJ16: 6, PB16: 6, LM16: 6, GX16: 6,
     P17: 7, PX17: 7, SJ17: 7, PB17: 7, LM17: 7, CB01: 7, CB02: 7, CB03: 7, CB04: 7,
     P18: 8, PX18: 8, SJ18: 8, PB18: 8, LM18: 8, CB05: 8, CB06: 8, CB07: 8, CB08: 8,
+    P19: 9, PX19: 9, SJ19: 9, PB01: 9, PB02: 9, PB05: 9, LM19: 9, CB09: 9, CB10: 9, CB11: 9, CB12: 9,
     PB14: AFTER_ERA_INDEX,
 }
 
