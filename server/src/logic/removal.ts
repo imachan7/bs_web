@@ -755,7 +755,13 @@ function returnTrashOnOwnSpiritDestroyed(
         if (trashCardEffectsDisabled(state, cardId, pid)) continue
         const e = getCard(cardId).effects.find((x) => x.kind === "trashReturnOnOwnSpiritDestroyed")
         if (!e || e.kind !== "trashReturnOnOwnSpiritDestroyed") continue
-        if (e.subject === "anySpirit" ? !opts.subjectIsSpirit : !families.includes(e.familyFilter)) continue
+        const subjectMatched =
+            e.subject === "anySpirit"
+                ? opts.subjectIsSpirit
+                : e.familyAll !== undefined
+                  ? e.familyAll.length > 0 && e.familyAll.every((f) => families.includes(f))
+                  : families.includes(e.familyFilter)
+        if (!subjectMatched) continue
         if (opts.isVanish && !e.includeVanish) continue
         switch (e.by) {
             case "any":
