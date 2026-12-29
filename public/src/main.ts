@@ -1247,8 +1247,8 @@ async function init(): Promise<void> {
             const card = closestData(e, "data-instance-id")
             const targetInstanceId = card ? String(card.dataset.instanceId) : ""
             if (ui.kourinSelect.candidateIds.includes(targetInstanceId)) {
-                const kourinFrom = ui.kourinSelect.fromTrash ? { fromTrash: true as const } : ui.kourinSelect.fromTegamoto ? { fromTegamoto: true as const } : {}
-                send({ type: "kourin", handIndex: ui.kourinSelect.handIndex, targetInstanceId, ...kourinFrom })
+                const kourinExtra = ui.kourinSelect.fromTrash ? { fromTrash: true as const } : ui.kourinSelect.fromTegamoto ? { fromTegamoto: true as const } : ui.kourinSelect.payLifeToVoid ? { payLifeToVoid: true as const } : {}
+                send({ type: "kourin", handIndex: ui.kourinSelect.handIndex, targetInstanceId, ...kourinExtra })
             }
             ui.kourinSelect = null
             rerender()
@@ -1321,8 +1321,8 @@ async function init(): Promise<void> {
         // 《煌臨》の対象選択中：候補のネクサス・場のマジックをクリックすると煌臨する（F3435-11）
         if (ui.kourinSelect !== null) {
             if (ui.kourinSelect.candidateIds.includes(instanceId)) {
-                const kourinFrom = ui.kourinSelect.fromTrash ? { fromTrash: true as const } : ui.kourinSelect.fromTegamoto ? { fromTegamoto: true as const } : {}
-                send({ type: "kourin", handIndex: ui.kourinSelect.handIndex, targetInstanceId: instanceId, ...kourinFrom })
+                const kourinExtra = ui.kourinSelect.fromTrash ? { fromTrash: true as const } : ui.kourinSelect.fromTegamoto ? { fromTegamoto: true as const } : ui.kourinSelect.payLifeToVoid ? { payLifeToVoid: true as const } : {}
+                send({ type: "kourin", handIndex: ui.kourinSelect.handIndex, targetInstanceId: instanceId, ...kourinExtra })
             }
             ui.kourinSelect = null
             rerender()
