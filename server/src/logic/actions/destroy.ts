@@ -677,7 +677,7 @@ export function destroyAllTargetList(ctx: ActionCtx, action: AllTargetsSpec): { 
             .filter(
                 (s) =>
                     matchesTarget(state, opp, s, areaFilter, self?.instanceId) &&
-                    !isResisted(state, opp, s, attemptOf(ctx, "destroy", "area", extraAttempt)),
+                    boardResistanceAgainst(state, opp, s, attemptOf(ctx, "destroy", "area", extraAttempt)) === null,
             )
             .map((s) => ({ pid: opp, inst: s }))
         // anySide 指定時は自分側も対象に含める（装甲・マジック効果耐性は既存のanySide系アクションと
@@ -687,7 +687,7 @@ export function destroyAllTargetList(ctx: ActionCtx, action: AllTargetsSpec): { 
                   .filter(
                       (s) =>
                           matchesTarget(state, owner, s, areaFilter, self?.instanceId) &&
-                          !isResisted(state, owner, s, attemptOf(ctx, "destroy", "area", extraAttempt)),
+                          boardResistanceAgainst(state, owner, s, attemptOf(ctx, "destroy", "area", extraAttempt)) === null,
                   )
                   .map((s) => ({ pid: owner, inst: s }))
             : []
@@ -730,6 +730,16 @@ function destroyKeepOneTargets(
         log(state, `${sourceName}：BP参照元がいなかった。`)
         return
     }
+    const keepPierce = combinePierce(action.pierce, action.filter?.maxBp !== undefined ? destroyBpIgnoresSuperArmor(state, ctx.owner, ctx.srcType, typeof action.filter.maxBp === "number", ctx.self?.cardId, ctx.self) : undefined)
+    const extraAttempt = pierceExtraAttempt(keepPierce)
+    // settleList の「払って受けない」確認からの再入時はすでに doomed が決まっている
+    if (action.picked !== undefined && action.picked.settled !== true) {
+        const doomed = list.filter((t) => action.picked!.ids.includes(t.instanceId))
+        const settled = settleList(ctx, action, doomed, attemptOf(ctx, "destroy", "area", extraAttempt))
+        if (settled === null) return
+        destroyTargetList(ctx, settled, action)
+        return
+    }
     const candidates = list
         .map((t) => findSpiritAny(state, t.instanceId)?.inst)
         .filter((inst): inst is CardInstance => inst !== undefined && !isTrashWaiting(inst))
@@ -761,8 +771,6 @@ function destroyKeepOneTargets(
     }
     const candidateIds = new Set(candidates.map((c) => c.instanceId))
     const doomed = list.filter((t) => t.instanceId !== keptId && candidateIds.has(t.instanceId))
-    const keepPierce = combinePierce(action.pierce, action.filter?.maxBp !== undefined ? destroyBpIgnoresSuperArmor(state, ctx.owner, ctx.srcType, typeof action.filter.maxBp === "number", ctx.self?.cardId, ctx.self) : undefined)
-    const extraAttempt = pierceExtraAttempt(keepPierce)
     const settled = settleList(ctx, action, doomed, attemptOf(ctx, "destroy", "area", extraAttempt))
     if (settled === null) return
     destroyTargetList(ctx, settled, action)
@@ -1658,7 +1666,7 @@ const resolveFushiSummonHandler: ActionHandler<"resolveFushiSummon"> = (ctx, act
 
 // 同じ列の手札の「〜のとき召喚できる」1枚分。置き場からカードIDで引き直す
 const resolveHandFreeSummonHandler: ActionHandler<"resolveHandFreeSummon"> = (ctx, action) => {
-    resolveHandFreeSummon(ctx.state, action.pid, action.cardId, action.pay, action.then, action.thenTargetInstanceId, action.zone, action.destroyBraveInstanceId, action.trashCardId, action.returnOpponentSpiritAsCost, action.oncePerTurnByName, action.summonedBy, action.ignoreSummonCondition)
+    resolveHandFreeSummon(ctx.state, action.pid, action.cardId, action.pay, action.then, action.thenTargetInstanceId, action.zone, action.destroyBraveInstanceId, action.trashCardId, action.returnOpponentSpiritAsCost, action.oncePerTurnByName, action.summonedBy, action.ignoreSummonCondition, action.onceEffectId)
 }
 
 const attackEndedZoneFreeSummonInternalHandler: ActionHandler<"attackEndedZoneFreeSummonInternal"> = (ctx, action) => {

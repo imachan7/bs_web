@@ -317,7 +317,12 @@ function enterDestroyWaiting(
     // 破壊待機のカードのコアが0になったら、消滅の待機に切り替わる（CONFIRMED_RULES 19行目・Q26092。『破壊時』は集めない）。
     // N1（SD34-011 Lv2）の firedOpponentLeaveTrigger も切り替わりで落とさず引き継ぐ
     if (cause === "deplete" && inst.waiting?.kind === "destroy") {
-        const { event, burstInfo, effectId, derived, soulCoreAtLeave, burstTrackId, byOpponentBurst, firedOpponentLeaveTrigger } = inst.waiting
+        const { event, burstInfo, effectId, derived, soulCoreAtLeave, burstTrackId, byOpponentBurst, firedOpponentLeaveTrigger, burstEffectDeniedFor } = inst.waiting
+        const curDenied = state.currentEffectSource?.denyBurstEffect
+        const nextDenied: PlayerId | "both" | undefined =
+            burstEffectDeniedFor !== undefined && curDenied !== undefined && burstEffectDeniedFor !== curDenied
+                ? "both"
+                : (curDenied ?? burstEffectDeniedFor)
         inst.waiting = {
             kind: "vanish",
             event,
@@ -328,6 +333,7 @@ function enterDestroyWaiting(
             ...(burstTrackId !== undefined ? { burstTrackId } : {}),
             ...(byOpponentBurst === true ? { byOpponentBurst: true as const } : {}),
             ...(firedOpponentLeaveTrigger === true ? { firedOpponentLeaveTrigger: true as const } : {}),
+            ...(nextDenied !== undefined ? { burstEffectDeniedFor: nextDenied } : {}),
         }
         log(state, `${getCard(inst.cardId).name}はコアがなくなり、消滅した。`)
         return null
@@ -406,10 +412,11 @@ function enterDestroyWaiting(
             : undefined
     const byOpponentBurst = state.currentEffectSource?.burst === true && state.currentEffectSource.pid !== ownerPid && context?.bpCompare === undefined
     const redirectToDeckBottom = cause === "destroy" && destroyedBySelfGoesToDeckBottom(state, ownerPid, inst, destroyerPid, destroyerInstId)
+    const burstEffectDeniedFor = state.currentEffectSource?.denyBurstEffect
     const waiting: WaitingState =
         cause === "deplete"
-            ? { kind: "vanish", event: waitingEventOf(state, inst), ...((state.currentEffectSource !== undefined && state.currentEffectSource.pid !== ownerPid) || context?.vanishedByOpponent === true ? { byOpponent: true as const } : {}), ...(context?.levelAtVanish !== undefined ? { levelAtVanish: context.levelAtVanish } : {}), ...(context?.ownerAction === true ? { ownerAction: true as const } : {}), ...(context?.byAwaken === true ? { byAwaken: true as const } : {}), ...(soulCoreAtLeave ? { soulCoreAtLeave: true as const } : {}), ...(burstTrackId !== undefined ? { burstTrackId } : {}), ...(byOpponentBurst ? { byOpponentBurst: true as const } : {}) }
-            : { kind: "destroy", event: waitingEventOf(state, inst), ...(soulCoreAtLeave ? { soulCoreAtLeave: true as const } : {}), ...(burstTrackId !== undefined ? { burstTrackId } : {}), ...(byOpponentBurst ? { byOpponentBurst: true as const } : {}), ...(redirectToDeckBottom ? { redirectToDeckBottom: true as const } : {}) }
+            ? { kind: "vanish", event: waitingEventOf(state, inst), ...((state.currentEffectSource !== undefined && state.currentEffectSource.pid !== ownerPid) || context?.vanishedByOpponent === true ? { byOpponent: true as const } : {}), ...(context?.levelAtVanish !== undefined ? { levelAtVanish: context.levelAtVanish } : {}), ...(context?.ownerAction === true ? { ownerAction: true as const } : {}), ...(context?.byAwaken === true ? { byAwaken: true as const } : {}), ...(soulCoreAtLeave ? { soulCoreAtLeave: true as const } : {}), ...(burstTrackId !== undefined ? { burstTrackId } : {}), ...(byOpponentBurst ? { byOpponentBurst: true as const } : {}), ...(burstEffectDeniedFor !== undefined ? { burstEffectDeniedFor } : {}) }
+            : { kind: "destroy", event: waitingEventOf(state, inst), ...(soulCoreAtLeave ? { soulCoreAtLeave: true as const } : {}), ...(burstTrackId !== undefined ? { burstTrackId } : {}), ...(byOpponentBurst ? { byOpponentBurst: true as const } : {}), ...(redirectToDeckBottom ? { redirectToDeckBottom: true as const } : {}), ...(burstEffectDeniedFor !== undefined ? { burstEffectDeniedFor } : {}) }
     const leaveCause = leaveCauseOf(state, ownerPid, context)
     if (leaveCause !== undefined) waiting.leaveCause = leaveCause
     inst.waiting = waiting
@@ -1260,6 +1267,7 @@ export function commitPendingDestruction(
         (vanishW.byOpponent === true ||
             (vanishW.coreRemoval !== undefined && vanishW.coreRemoval.actorPid !== ownerPid) ||
             burstInfo?.byOpponentEffect === true)
+    const burstEffectDeniedFor = destroyOrVanishW?.burstEffectDeniedFor ?? state.currentEffectSource?.denyBurstEffect
     // 除外される破壊もトラッシュに置かれないので、デッキの下・手札行きと同じく破壊後バーストは発動しない
     if (!token && !toDeckBottom && !toHand && !(toExcluded && inst.bunshinOf === undefined) && (!isVanish || vanishedByOpponent)) (state.pendingBurstDestroyQueue ??= []).push({
         pid: ownerPid,
@@ -1279,6 +1287,7 @@ export function commitPendingDestruction(
         ...(vanishedByOpponent ? { vanishedByOpponent: true as const } : {}),
         destroyedBp: burstInfo?.bp ?? 0,
         ...(burstInfo?.forbiddenBy !== undefined ? { forbiddenBy: burstInfo.forbiddenBy } : {}),
+        ...(burstEffectDeniedFor !== undefined ? { burstEffectDeniedFor } : {}),
         setCardId: player.burst,
         trashCountBefore: player.trashCards.length,
     })
@@ -1530,6 +1539,11 @@ export function fireQueuedDestroyBursts(state: GameState): void {
         const selfOverride = { pid, ...(members.length === 1 ? { cardId: members[0]!.cardId } : {}) }
         const trashCounts = members.map((m) => m.trashCountBefore).filter((n): n is number => n !== undefined)
         const trashCountAtDeclare = trashCounts.length > 0 ? Math.min(...trashCounts) : undefined
+        // まとめた中に印のあるものと無いものが混ざるときは、全員に付いているプレイヤーだけ止める（印の無い別のきっかけでも条件を満たすため）
+        const deniedP1 = members.every((m) => m.burstEffectDeniedFor === "both" || m.burstEffectDeniedFor === "p1")
+        const deniedP2 = members.every((m) => m.burstEffectDeniedFor === "both" || m.burstEffectDeniedFor === "p2")
+        const burstEffectDeniedFor: PlayerId | "both" | undefined =
+            deniedP1 && deniedP2 ? "both" : deniedP1 ? "p1" : deniedP2 ? "p2" : undefined
         // セット済みと手札（Uハンド）の両方を見る。両方とも条件を満たすときは、ターンプレイヤーが順番を選ぶ
         fireBurstsForCheck(state, {
             pid,
@@ -1544,6 +1558,7 @@ export function fireQueuedDestroyBursts(state: GameState): void {
                 members: memberInfos,
                 ...(trashCountAtDeclare !== undefined ? { trashCountAtDeclare } : {}),
                 ...(forbiddenBy !== undefined ? { destroyBurstForbiddenBy: forbiddenBy } : {}),
+                ...(burstEffectDeniedFor !== undefined ? { burstEffectDeniedFor } : {}),
                 ...(members.length > 1 ? { destroyedCardIds: members.map((m) => m.cardId) } : {}),
             },
             setCardId: members[0]!.setCardId,

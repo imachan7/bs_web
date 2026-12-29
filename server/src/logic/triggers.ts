@@ -185,6 +185,7 @@ export function fireSummonTrigger(
     skipLifeToll = false,
     takeover?: SummonEffectRef, // 相手から引き取った効果を、この個体の召喚時効果として発揮する（P17-17）
     paidCost?: boolean, // コストを支払って召喚した（軽減0支払い・1コスト支払い召喚も含む。無償召喚は除く。BS44-048）
+    allowWhileWaiting?: boolean, // 場を離れる誘発の中身として fireEffect(ofSelf, onSummon) が呼ぶときだけ待機中を通す（CB12-008 Q14042）
 ): void {
     if (takeover !== undefined) onlyEffectIds = [takeover.effectId]
     // globalConstraint "noSummonTriggerByCost"（BS08共鳴する音叉の塔）：コストが低いスピリットの
@@ -207,16 +208,19 @@ export function fireSummonTrigger(
             ...(paidWithSoulCore ? { paidWithSoulCore: true as const } : {}),
             ...(paidOriginalCost ? { paidOriginalCost: true as const } : {}),
             ...(takeover !== undefined ? { takeover } : {}),
+            ...(allowWhileWaiting === true ? { allowWhileWaiting: true as const } : {}),
         }
         const gate = checkSummonEffectLifeToll(state, owner, selfInstance, false, resumeAction)
         if (gate !== "proceed") return
     }
     // F49-11（BS49-024-3）：自身の効果で召喚したスピリットの『召喚時』効果で相手のバーストを発動できない
     const suppressOppBurst = summonEffectSuppressesOpponentBurst(state, owner, selfInstance)
+    const waitLevel = selfInstance.waiting?.kind === "vanish" ? selfInstance.waiting.levelAtVanish : undefined
+    const summonLevel = waitLevel ?? currentLevel(selfInstance).level
     // 召喚時効果の中で別のスピリットが召喚されたら積み重ねる。選択待ちで止まったら、handleAction の事後フックが内側から順に閉じる
-    ;(state.summonEffectSources ??= []).push({ pid: owner, instanceId: selfInstance.instanceId, cardId: selfInstance.cardId, level: currentLevel(selfInstance).level, cost: getCard(selfInstance.cardId).cost, colors: instColors(selfInstance), ...(suppressOppBurst ? { suppressOpponentBurst: true as const } : {}) })
+    ;(state.summonEffectSources ??= []).push({ pid: owner, instanceId: selfInstance.instanceId, cardId: selfInstance.cardId, level: summonLevel, cost: getCard(selfInstance.cardId).cost, colors: instColors(selfInstance), ...(suppressOppBurst ? { suppressOpponentBurst: true as const } : {}) })
     state.resolvingSummonTriggerPid = owner
-    fireTrigger(state, owner, selfInstance, "onSummon", undefined, undefined, byFushi, undefined, undefined, onlyEffectIds, undefined, takeover, byBurst, undefined, undefined, undefined, undefined, undefined, paidWithSoulCore, undefined, paidOriginalCost, undefined, undefined, paidCost, suppressOppBurst)
+    fireTrigger(state, owner, selfInstance, "onSummon", undefined, undefined, byFushi, undefined, undefined, onlyEffectIds, undefined, takeover, byBurst, undefined, undefined, undefined, undefined, undefined, paidWithSoulCore, undefined, paidOriginalCost, undefined, undefined, paidCost, suppressOppBurst, allowWhileWaiting)
     if (!state.pendingChoice) {
         delete state.resolvingSummonTriggerPid
         finishSummonEffect(state)
@@ -322,9 +326,10 @@ export function fireTrigger(
     stackedOnto?: StackedOntoInfo, // onKourin限定：重ねる直前の重ね先の情報（IfCond.stackedOnto を適用直前に真偽へ解決する。BS42-036-2 等）
     paidCost?: boolean, // onSummon：コストを支払って召喚した（BS44-048）
     suppressOpponentBurst?: boolean, // F49-11（BS49-024-3）：この誘発効果で相手のバーストを発動できない
+    allowWhileWaiting?: boolean, // 場を離れる誘発の中身として fireEffect(ofSelf, onSummon) が呼ぶときだけ待機中を通す（CB12-008 Q14042）
 ): void {
     // 待機状態のカードは、場を離れることに関係する誘発しか発揮できない（PENDING_STATE.md §3 P4）
-    if (!canFireWhileWaiting(selfInstance, event)) return
+    if (!allowWhileWaiting && !canFireWhileWaiting(selfInstance, event)) return
     const related = isLeaveRelatedTrigger(event)
     // 「持つ効果すべては発揮されない」を受けている個体（BS07ルナースラッシュ／BS03ゴーレムクラフトで
     // スピリット化されたネクサス）は誘発も出さない。期間つきの「誘発・起動・Uトリガーだけを発揮しない」
