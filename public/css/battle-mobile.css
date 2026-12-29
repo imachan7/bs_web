@@ -366,6 +366,8 @@
     .spirit-zone .card .name, .nexus-zone .card .name { margin: 0; font-size: 8px; width: 100%; max-width: 100%; box-sizing: border-box; }
 
     .nexus-zone {
+        position: relative;
+        z-index: 2;
         flex-wrap: nowrap;
         flex-direction: row;
         align-items: flex-start;
@@ -374,12 +376,16 @@
         min-height: 0;
         min-width: 0;
         padding: 8px 6px 0;
-        overflow-x: auto;
-        overflow-y: hidden;
+        /* 通常時ははみ出した合体ブレイヴの絵を切らない。横に溢れるときだけ spiritLayout.ts が data-nx-scroll="x" で横スクロールに切り替える */
+        overflow: visible;
     }
+    .nexus-zone[data-nx-scroll="x"] { overflow-x: auto; overflow-y: hidden; }
     #opponent-area .nexus-zone { padding: 0 6px 8px; }
     /* 高さは PC のネクサス（68×78）と同じ縦横比。行の高さ（63px）は、この高さ55pxと上のコストバッジのはみ出し8pxの合計 */
     .nexus-zone .card { width: var(--nexus-w); height: auto; aspect-ratio: 68 / 78; flex: 0 0 auto; margin: 0; padding: 1px; }
+    .nexus-zone .card.has-brave { margin-right: calc(var(--nexus-w) / 2 + 4px); }
+    #opponent-area .nexus-zone .card.has-brave { margin-right: 0; margin-left: calc(var(--nexus-w) / 2 + 4px); }
+    :root[data-brave] .nexus-zone .brave-combined-box:has(> .has-brave-art) { top: -10px; }
 
     /* Lv・BP・コアは1行ずつ・見出しなしで下の帯に載せ、シンボルは右上の小さな印にする（右下だとコアの文字に重なった） */
     .stat-label { display: none; }
