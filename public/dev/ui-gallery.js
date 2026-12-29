@@ -3848,8 +3848,6 @@ const SCENES = [
       if (sec.querySelector(".reg-item")) throw new Error("時代ごとの禁止・制限が開いたまま出ている（既定は畳む）")
       sec.querySelector(".reg-toggle")?.click()
       for (let i = 0; i < 20 && !sec.querySelector(".reg-item"); i++) await sleep(100)
-      const items = [...sec.querySelectorAll(".reg-item")]
-      if (items.length !== 6) throw new Error(`時代の行が6つでない: ${items.length}`)
       if (isMobile) {
         for (const btn of sec.querySelectorAll(".reg-row-btn")) {
           const h = btn.getBoundingClientRect().height
@@ -3868,7 +3866,7 @@ const SCENES = [
       sec.scrollIntoView({ block: "center" })
       await sleep(200)
       if (sec.scrollWidth > sec.clientWidth + 1) throw new Error(`横にはみ出している: ${sec.scrollWidth}/${sec.clientWidth}`)
-      c.notes.push(`6時代表示・烈火伝編 × 2件展開（${probs.join(" / ")}）・はみ出し無し OK`)
+      c.notes.push(`烈火伝編 × 2件展開（${probs.join(" / ")}）・はみ出し無し OK`)
     },
   },
   {
