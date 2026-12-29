@@ -4897,8 +4897,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## public/src/ui/grandwalkerCard.ts
 
-- `nexusRow`（fn）：普通のネクサスと、場に出た順に1列で並べる（置き場ごとに並べると、配置のたびに後ろの置き場のカードがずれる）。instanceId は出た順の通し番号
-- `skillButtons`（fn）：使うコアの数で呼び分けるので「起動」ではなく「神技：N」と出し、1枚に2つあれば2つとも出す。コアが足りないものは押せない形で残りの数を出す
+- `showsInSpiritZone`（fn）：【転神】中の創界神ネクサスをスピリット段へ移して見せるかの唯一の判定（自分・相手・PC・スマホ共通）。
+- `spiritRow`（fn）：スピリット段に並べる個体（スピリット・アルティメット＋【転神】中の創界神ネクサス）
+- `nexusRow`（fn）：普通のネクサスと、場に出た順に1列で並べる（置き場ごとに並べると、配置のたびに後ろの置き場のカードがずれる）。instanceId は出た順の通し番号。
+- `skillButtons`（fn）：使うコアの数で呼び分けるので「起動」ではなく「神技：N」「転神：N」と出し、1枚に2つあれば2つとも出す。コアが足りないものは押せない形で残りの数を出す
 - `domainButtons`（fn）：【神技：N】のボタンに出ない、今使える起動効果。フラッシュで使う【神域】（CB07-CP01 ほか）と、
 - `coreLockedNote`（fn）：コアを動かす場面（自分のメインステップ・支払い中）で押したときに出す理由
 
@@ -5107,6 +5109,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `saveSpiritScroll`（fn）
 - `layoutSpirits`（fn）
 - `revealBattlingSpirits`（fn）
+- `revealTenshinCards`（fn）
 - `installSpiritLayout`（fn）
 
 ## public/src/ui/statusMenu.ts

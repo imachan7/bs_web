@@ -56,7 +56,8 @@ import { renderCoreSpreadDock } from "./ui/coreSpreadDock"
 import { payableFieldCores, payingIsCostOnly, payingNeed, payingRemaining, payingStageNeeds, PayingState, exReductionSymbolsFor, ExReductionGroup, exReductionPickedIndices, payingCardId, payingAltPay, payingShinsokuAssistCandidates } from "./ui/paying"
 import { renderField } from "./ui/fieldCard"
 import { renderCardDock } from "./ui/cardDock"
-import { layoutSpirits, revealBattlingSpirits, saveSpiritScroll } from "./ui/spiritLayout"
+import { showsInSpiritZone } from "./ui/grandwalkerCard"
+import { layoutSpirits, revealBattlingSpirits, revealTenshinCards, saveSpiritScroll } from "./ui/spiritLayout"
 import { syncEffectNotice, enqueueNotices, type NoticeInput } from "./ui/effectNotice"
 import { isPcVfxEnabled, onVfxQueueIdle, syncBattleVfx } from "./ui/battleVfx"
 import { renderHand } from "./ui/hand"
@@ -1650,6 +1651,11 @@ export function render(view: GameView, ui: UiState): void {
     restoreLeavingSlots()
     layoutSpirits()
     revealBattlingSpirits([view.battle?.attackerInstanceId, view.battle?.blockerInstanceId])
+    revealTenshinCards(
+        [...view.players[opp].field.grandwalkers, ...view.players[you].field.grandwalkers]
+            .filter(showsInSpiritZone)
+            .map((g) => g.instanceId),
+    )
     renderRevealPanel(view)
     renderCardPickWatch(view, () => (revealShown = null))
 
