@@ -4,7 +4,7 @@ import type { ActionHandler, ActionRegistry } from "./types"
 import type { AuraCounter, CardInstance, TimedRecord, CardType, Color, EffectAction, EffectCounter, GameState, PlayerId, ResolvedTargetFilter, SymbolMark } from "../../type"
 import { currentLevel, deferredKeyField, getCard, log, nextInstanceSeq, suspend } from "../GameState"
 import { applyMagicBuffBonus, gateTargetedApply, recordBp, findSpiritAny, pickAnySideByBp, pickAnySideCandidates, resistanceAgainst, pickEnemyByBp, pickEnemyCandidates, pickOwnKeywordTarget, recordTimed, refreshLevelAsOverrides, requestChoice, tryInteractiveTargetChoice } from "../EffectModules"
-import { attackingIds, cardIsType, KEYWORDS, activeBpAuraKeys, battlerOwnerOf, bravesOf, countAuraCounter, effectiveBp, fieldCandidates, imajinPartnerHost, isAttacking, symbolUnitsForInstance, symbolUnitToEntry, instBaseCost, instHasColor, isBpBuffSuppressed, matchesTarget, entryPrintedSides, battlers } from "../../../../shared/rules"
+import { attackingIds, boardResistanceAgainst, cardIsType, KEYWORDS, activeBpAuraKeys, battlerOwnerOf, bravesOf, countAuraCounter, effectiveBp, fieldCandidates, imajinPartnerHost, isAttacking, symbolUnitsForInstance, symbolUnitToEntry, instBaseCost, instHasColor, isBpBuffSuppressed, matchesTarget, entryPrintedSides, battlers } from "../../../../shared/rules"
 import { attemptOf, normalizeFilter, SELF_REQUIRED } from "./filter"
 import { grantedTargetKinds } from "../targetKindsGrant"
 import { countedAmount } from "../counted"
@@ -499,24 +499,31 @@ function placeRule(ctx: Parameters<ActionHandler<"timedEffect">>[0], action: Tim
         return
     }
     // 使った時点の対象を付け替えられる。付け替えた後はその個体だけに効き、後から出たスピリットには効かない（2026-11-19 ユーザー確認）。
-    // 個体の記録で置けない content（recorded 以外）が混ざるとき、およびネクサス対象のルール（nexus:true）は付け替えを聞かず、ルールのまま置く
+    // ネクサス対象のルール（nexus:true）以外は、置く時点で相手側の対象に「払って受けない」確認を通し、払った個体だけをこの期間つきルールから外す（Q13953・Q7598）
     const isNexusRule = action.content.some((c) => (c.type === "level" || c.type === "levelCostUp") && c.nexus === true)
-    if (!isNexusRule && action.content.every(isRecorded)) {
+    let ruleFilter: ResolvedTargetFilter = filter
+    if (!isNexusRule && (action.content.every(isRecorded) || pid === undefined || pid === opp)) {
+        const areaAttempt = attemptOf(ctx, "other", "area")
         const now = (pid === undefined ? [owner, opp] : [pid]).flatMap((p) => targetableSpirits(state, p, (s) => matchesTarget(state, p, s, filter, self?.instanceId), filter))
-        const settled = settleList(ctx, action, now, attemptOf(ctx, "other", "area"))
+        const settled = settleList(ctx, action, now, areaAttempt)
         if (settled === null) return
         // 付け替えたかは持ち主の答えで見る（該当が元から1体だけでも、付け替えたら後から出たものには効かない。
         // 付け替え先が条件不一致・耐性で受けられないときは settled が空になり誰にも効かない。Q956・Q957）
-        if (redirectedTargetId(ctx, action) !== undefined) {
+        if (action.content.every(isRecorded) && redirectedTargetId(ctx, action) !== undefined) {
             for (const s of settled) log(state, apply(state, owner, s, action, undefined, self))
             return
         }
+        const settledIds = new Set(settled.map((s) => s.instanceId))
+        const negatedIds = now
+            .filter((s) => !settledIds.has(s.instanceId) && battlers(state.players[opp]).includes(s) && boardResistanceAgainst(state, opp, s, areaAttempt) === null)
+            .map((s) => s.instanceId)
+        if (negatedIds.length > 0) ruleFilter = { ...filter, excludeInstanceIds: negatedIds }
     }
     if (action.content.some((c) => c.type === "level")) {
         // 耐性は記録時でなく、計算し直すたびに判定する（state/continuous.ts の applyTimedCopies）。後から耐性を得た／失った個体も正しくなる
         recordFrom(ctx, {
             content: action.content,
-            target: { kind: "rule", ...(pid !== undefined ? { pid } : {}), filter, ...(self ? { selfInstanceId: self.instanceId } : {}) },
+            target: { kind: "rule", ...(pid !== undefined ? { pid } : {}), filter: ruleFilter, ...(self ? { selfInstanceId: self.instanceId } : {}) },
             until: bpUntil(action),
             ownerPid: owner,
             ...(ctx.srcType !== undefined ? { sourceType: ctx.srcType } : {}),
@@ -530,7 +537,7 @@ function placeRule(ctx: Parameters<ActionHandler<"timedEffect">>[0], action: Tim
     }
     recordFrom(ctx, {
         content: action.content,
-        target: { kind: "rule", ...(pid !== undefined ? { pid } : {}), filter, ...(self ? { selfInstanceId: self.instanceId } : {}) },
+        target: { kind: "rule", ...(pid !== undefined ? { pid } : {}), filter: ruleFilter, ...(self ? { selfInstanceId: self.instanceId } : {}) },
         until: action.duration,
         ownerPid: owner,
         ...(ctx.srcType ? { sourceType: ctx.srcType } : {}),
@@ -1299,8 +1306,9 @@ function placeSymbolLossRule(ctx: Parameters<ActionHandler<"timedEffect">>[0], a
     // 指定は action に焼き込む（付け替えの確認を挟んでも、再入で選び直さない）
     const settledContent: Extract<Content, { type: "symbolLoss" }> = { type: "symbolLoss", symbol, ...(content.anySymbol ? { anySymbol: true as const } : {}) }
     const settledAction: TimedEffect = { ...action, content: [settledContent] }
+    const areaAttempt = attemptOf(ctx, "other", "area")
     const now = (pid === undefined ? [owner, opp] : [pid]).flatMap((p) => targetableSpirits(state, p, (sp) => matchesTarget(state, p, sp, filter, self?.instanceId), filter))
-    const settled = settleList(ctx, settledAction, now, attemptOf(ctx, "other", "area"))
+    const settled = settleList(ctx, settledAction, now, areaAttempt)
     if (settled === null) return
     if (redirectedTargetId(ctx, settledAction) !== undefined) {
         const to = settled[0]
@@ -1310,9 +1318,14 @@ function placeSymbolLossRule(ctx: Parameters<ActionHandler<"timedEffect">>[0], a
         }
         return
     }
+    const settledIds = new Set(settled.map((s) => s.instanceId))
+    const negatedIds = now
+        .filter((s) => !settledIds.has(s.instanceId) && battlers(state.players[opp]).includes(s) && boardResistanceAgainst(state, opp, s, areaAttempt) === null)
+        .map((s) => s.instanceId)
+    const ruleFilter = negatedIds.length > 0 ? { ...filter, excludeInstanceIds: negatedIds } : filter
     recordFrom(ctx, {
         content: [settledContent],
-        target: { kind: "rule", ...(pid !== undefined ? { pid } : {}), filter, ...(self ? { selfInstanceId: self.instanceId } : {}) },
+        target: { kind: "rule", ...(pid !== undefined ? { pid } : {}), filter: ruleFilter, ...(self ? { selfInstanceId: self.instanceId } : {}) },
         until: action.duration === "step" ? "step" : "turn",
         ownerPid: owner,
     })
@@ -1328,8 +1341,9 @@ function placeSymbolSetRule(ctx: Parameters<ActionHandler<"timedEffect">>[0], ac
     const content = action.content.find((c): c is Extract<Content, { type: "symbolSet" }> => c.type === "symbolSet")
     if (!content) return
     const pid = rulePid(ctx, action.side)
+    const areaAttempt = attemptOf(ctx, "other", "area")
     const now = (pid === undefined ? [owner, opp] : [pid]).flatMap((p) => targetableSpirits(state, p, (s) => matchesTarget(state, p, s, filter, self?.instanceId), filter))
-    const settled = settleList(ctx, action, now, attemptOf(ctx, "other", "area"))
+    const settled = settleList(ctx, action, now, areaAttempt)
     if (settled === null) return
     const symUntil = action.duration === "battle" ? "battle" : action.duration === "step" ? "step" : action.duration === "nextOpponentStart" ? "nextOpponentStart" : "turn"
     const span = symUntil === "battle" ? "このバトルの間" : symUntil === "step" ? "このステップの間" : symUntil === "nextOpponentStart" ? "次の相手のスタートステップまで" : "このターンの間"
@@ -1341,10 +1355,15 @@ function placeSymbolSetRule(ctx: Parameters<ActionHandler<"timedEffect">>[0], ac
         }
         return
     }
+    const settledIds = new Set(settled.map((s) => s.instanceId))
+    const negatedIds = now
+        .filter((s) => !settledIds.has(s.instanceId) && battlers(state.players[opp]).includes(s) && boardResistanceAgainst(state, opp, s, areaAttempt) === null)
+        .map((s) => s.instanceId)
+    const ruleFilter = negatedIds.length > 0 ? { ...filter, excludeInstanceIds: negatedIds } : filter
     // symbolSet と一緒に書かれたほかの内容（effectIndestructible 等）も同じ対象・同じ付け替えで記録する
     recordFrom(ctx, {
         content: action.content,
-        target: { kind: "rule", ...(pid !== undefined ? { pid } : {}), filter, ...(self ? { selfInstanceId: self.instanceId } : {}) },
+        target: { kind: "rule", ...(pid !== undefined ? { pid } : {}), filter: ruleFilter, ...(self ? { selfInstanceId: self.instanceId } : {}) },
         until: symUntil,
         ownerPid: owner,
     })

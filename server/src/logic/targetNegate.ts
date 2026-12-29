@@ -3,7 +3,7 @@
 import { instKind } from "../../../shared/rules/level"
 import type { CardInstance, CardType, EffectAction, EffectDef, GameState, PlayerId } from "../type"
 import type { EffectAttempt, Resistance } from "../../../shared/rules"
-import { battlers, canDiscardHand, costExhaustLocked, effectSources, instColors, matchesFamilyFilter, matchesTarget, pierces } from "../../../shared/rules"
+import { battlers, canDiscardHand, costExhaustLocked, effectSources, instColors, matchesFamilyFilter, matchesTarget } from "../../../shared/rules"
 import { cardHasFamily } from "../../../shared/rules/keywordState"
 import { effectSourceTypeMatches } from "../../../shared/rules/resistance"
 import { exhaustBoardResistance, exhaustDenial, type ExhaustCause } from "./exhaustGate"
@@ -127,7 +127,6 @@ export function tryPayableTargetNegate(
         const level = currentLevel(source).level
         for (const effect of getCard(source.cardId).effects) {
             if (effect.kind === "targetNegateByExhaust") {
-                if (attempt.scope !== "targeted") continue
                 if (!entryActive(state, targetOwnerPid, source, effect, level)) continue
                 if (effect.target === "self" && target.instanceId !== source.instanceId) continue
                 if (!exhaustNegateEntryMatches(effect, attempt)) continue
@@ -190,7 +189,6 @@ export function tryPayableTargetNegate(
                 return { category: "paidNegate", label: "手元を手札に戻して効果を受けなかった" }
             }
             if (effect.kind !== "targetNegateByHandDiscard") continue
-            if (attempt.scope !== "targeted") continue
             if (!entryActive(state, targetOwnerPid, source, effect, level)) continue
             if (!negateEntryMatches(state, targetOwnerPid, source, effect, target, attempt)) continue
             if (player.hand.length < effect.discardCount || !canDiscardHand(state, targetOwnerPid)) continue
@@ -228,7 +226,6 @@ export function askTargetNegateIfNeeded(
         const level = currentLevel(source).level
         for (const effect of getCard(source.cardId).effects) {
             if (effect.kind === "targetNegateByExhaust") {
-                if (attempt.scope !== "targeted" || pierces(attempt.pierce, null)) continue
                 if (!entryActive(state, targetOwnerPid, source, effect, level)) continue
                 if (effect.target === "self" && target.instanceId !== source.instanceId) continue
                 if (!exhaustNegateEntryMatches(effect, attempt)) continue
@@ -323,15 +320,15 @@ export function askTargetNegateIfNeeded(
                 return true
             }
             if (effect.kind !== "targetNegateByHandDiscard") continue
-            if (attempt.scope !== "targeted" || pierces(attempt.pierce, null)) continue
             if (!entryActive(state, targetOwnerPid, source, effect, level)) continue
             if (!negateEntryMatches(state, targetOwnerPid, source, effect, target, attempt)) continue
             if (player.hand.length < effect.discardCount || !canDiscardHand(state, targetOwnerPid)) continue
             noteCoverage(effect, "targetNegateByHandDiscard")
+            const countHint = effect.discardCount > 1 ? `（1/${effect.discardCount}枚目）` : ""
             requestCardChoice(
                 state,
                 attempt.actorPid,
-                `${sourceName}の効果から${getCard(target.cardId).name}を守るために破棄する手札を選んでください（選ばなければ効果を受けます）`,
+                `${sourceName}の効果から${getCard(target.cardId).name}を守るために破棄する手札を選んでください${countHint}（選ばなければ効果を受けます）`,
                 "hand",
                 player.hand.map((_, i) => i),
                 true,
