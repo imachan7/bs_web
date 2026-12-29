@@ -2974,6 +2974,12 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
             ) {
                 add(id, `eventTarget（"use" | "ignore"）が未指定: ${String(e.id)}`)
             }
+            if (e.kind === "triggered" && (e as Record<string, unknown>)["alsoOnSwapFrom"] !== undefined) {
+                const zones = (e as Record<string, unknown>)["alsoOnSwapFrom"]
+                if (e.trigger !== "onSummon" || !Array.isArray(zones) || zones.length === 0) {
+                    add(id, `alsoOnSwapFrom は trigger:"onSummon" に空でない配列でのみ書ける: ${String(e.id)}`)
+                }
+            }
             // 『』カテゴリと trigger の一致（SEMANTICS_AUDIT.md §3.17）
             if (e.kind === "triggered" && e.trigger && !QUOTE_MISMATCH_KNOWN.has(e.id ?? "")) {
                 const words = TRIGGER_QUOTE_WORDS[e.trigger]
