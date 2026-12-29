@@ -1,5 +1,6 @@
 // ターン進行・フェーズ遷移の制御
 import { nexusInstances, referencedNexuses } from "../../../shared/rules/grandwalker"
+import { isAttacking } from "../../../shared/rules/battleSides"
 import { clearAttacker } from "./battler"
 import { noteCoverage } from "../../../shared/coverage"
 import { unknownCondition } from "../../../shared/unknownCondition"
@@ -54,8 +55,8 @@ export function applyAttackStepNexusAsSpirit(state: GameState): void {
             player.field.nexuses.push(inst)
             detachBravesOnLeave(state, pid, inst)
             // Q28703：アタック中に戻ったらアタック中スピリット無しの状態でバトル継続し、同一バトル中に再変換されてもアタッカーには戻らない
-            if (state.battle?.attackerInstanceId === inst.instanceId) {
-                clearAttacker(state.battle)
+            if (state.battle && isAttacking(state, inst.instanceId)) {
+                clearAttacker(state.battle, inst.instanceId)
             }
             log(state, `${player.name}の${getCard(inst.cardId).name}はネクサスに戻った。`)
         }

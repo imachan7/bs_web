@@ -1,12 +1,12 @@
 // 対戦中のクリック操作：手札・スピリットを押したときの召喚・アタック・選択の応答
 import { nexusKindRules } from "../../../shared/rules/grandwalker"
 import type { CardData, GameAction, GameView, PaySource } from "../../../server/src/type"
-import { accelOf, battleSides, battlers, findCombatant, ownHandKeyword, onlyColors, magicEffectsOf } from "../../../shared/rules"
+import { accelOf, attackingIds, battleSides, coAttackCandidatesFor, battlers, findCombatant, ownHandKeyword, onlyColors, magicEffectsOf } from "../../../shared/rules"
 import { isChangeEntry } from "../../../shared/rules/targetFilter"
 import { handUsageOptions, handUseDenialReason, tegamotoFaceDownUsageOptions, tegamotoUsageOptions, trashKourinOptions, type HandUsageOption } from "../../../shared/rules/handUsage"
 import type { SummonMode } from "../../../shared/rules/summonModes"
 import { magicUseTiming } from "../../../shared/magicTiming"
-import { canDirectAttack, effectiveCost, master, matchesDirectedAttackFilter, showToast } from "../renderer"
+import { canBlockAttacker, canDirectAttack, effectiveCost, master, matchesDirectedAttackFilter, showToast } from "../renderer"
 import { summonPayOffOptions } from "../../../shared/summonPayOff"
 import { summonPreludeSpecs, type SummonPreludeTarget } from "../../../shared/rules/summonPrelude"
 import { exReductionSymbolsFor, type ExReductionGroup, payableFieldCores, payingMillDeckCountAffordable, payingStageNeeds, summonExtraDiscardPlan, summonExtraExcludePlan } from "./paying"
@@ -37,20 +37,24 @@ export function confirmExtraCost(action: GameAction): boolean {
     if (!view) return true
     if (action.type === "attack" || action.type === "block") {
         // このスピリット／アルティメット自身のコアを置く支払い（BS27-013）。維持コアを割れば消滅することも先に知らせる
-        const own = battlers(view.players[view.you]).find((s) => s.instanceId === action.instanceId)
-        const self = own ? (action.type === "attack" ? attackSelfCoreToll : blockSelfCoreToll)(view, view.you, own) : 0
-        if (own && self > 0) {
-            const name = cardName(master(own.cardId))
-            const verb = action.type === "attack" ? tr`アタック` : tr`ブロック`
-            const vanish = own.cores - self < instMinLevelCores(own) ? `\n${tr`維持コアを下回るため、${name}は消滅します。`}` : ""
-            if (!window.confirm(tr`${name}の${verb}には、${name}のコア${self}個をトラッシュに置く必要があります。${vanish}\n\n支払って${verb}しますか？`)) return false
+        // 同時アタックでは2枚それぞれが自分のコアを置く
+        const ids = [action.instanceId, ...(action.type === "attack" && action.coAttackerInstanceId !== undefined ? [action.coAttackerInstanceId] : [])]
+        for (const own of battlers(view.players[view.you]).filter((s) => ids.includes(s.instanceId))) {
+            const self = (action.type === "attack" ? attackSelfCoreToll : blockSelfCoreToll)(view, view.you, own)
+            if (self > 0) {
+                const name = cardName(master(own.cardId))
+                const verb = action.type === "attack" ? tr`アタック` : tr`ブロック`
+                const vanish = own.cores - self < instMinLevelCores(own) ? `\n${tr`維持コアを下回るため、${name}は消滅します。`}` : ""
+                if (!window.confirm(tr`${name}の${verb}には、${name}のコア${self}個をトラッシュに置く必要があります。${vanish}\n\n支払って${verb}しますか？`)) return false
+            }
         }
     }
     if (action.type === "attack") {
         const inst = battlers(view.players[view.you]).find((s) => s.instanceId === action.instanceId)
-        const toll = inst ? attackTollTotal(view, view.you, inst) - (action.paySources ? attackPayTollCount(view, view.you, inst) : 0) : 0
+        const co = findCombatant(view.players[view.you], action.coAttackerInstanceId)
+        const toll = inst ? attackTollTotal(view, view.you, inst, co) - (action.paySources ? attackPayTollCount(view, view.you, inst, co) : 0) : 0
         // F31-9：手札破棄が要るアタックも宣言前に確認する（破棄する1枚はサーバーの選択待ちで選ぶ）
-        const discard = inst ? attackHandDiscardRequirement(view, view.you, inst).count : 0
+        const discard = inst ? attackHandDiscardRequirement(view, view.you, inst, co).count : 0
         if (inst && discard > 0) {
             const name = cardName(master(inst.cardId))
             if (!window.confirm(tr`${name}のアタックには、手札${discard}枚を破棄する必要があります。\n\n破棄してアタックしますか？`)) return false
@@ -63,7 +67,7 @@ export function confirmExtraCost(action: GameAction): boolean {
     }
     if (action.type === "block") {
         const battle = view.battle
-        const attacker = battle ? findCombatant(view.players[battleSides(view).attackerPid], battle.attackerInstanceId) : undefined
+        const attacker = battle ? findCombatant(view.players[battleSides(view).attackerPid], action.targetAttackerInstanceId ?? battle.attackerInstanceId) : undefined
         const costs = attacker ? timedContentsOn(view, attacker) : []
         if (costs.some((c) => c.type === "blockCost" && c.cost === "discardHand")) {
             return window.confirm(tr`ブロックするには、手札1枚を破棄する必要があります。\n\n破棄してブロックしますか？`)
@@ -908,7 +912,7 @@ export function onHandClick(handIndex: number): void {
     }
     if (ui.awakenTarget !== null || ui.soulSwapSelect !== null) return // 覚醒/[ソウルコア]交換モード中は手札操作を抑止
     if (ui.paying !== null) return // 支払いモード中は手札操作を抑止（破棄する手札は欄を開く前の extraDiscardPick で選ぶ）
-    if (ui.directedAttack !== null) return // 指定アタックの対象選択モード中は手札操作を抑止
+    if (ui.directedAttack !== null || ui.coAttack !== null || ui.blockTarget !== null) return // アタック・ブロックの相手を選ぶ間は手札操作を抑止
     const hand = view.players[view.you].hand
     const cardId = hand?.[handIndex]
     if (cardId === undefined) return
@@ -949,7 +953,7 @@ export function onHandClick(handIndex: number): void {
 export function onTegamotoClick(tegamotoIndex: number): void {
     if (!view) return
     if (view.pendingChoice || ui.extraDiscardPick !== null) return
-    if (ui.awakenTarget !== null || ui.soulSwapSelect !== null || ui.paying !== null || ui.directedAttack !== null) return
+    if (ui.awakenTarget !== null || ui.soulSwapSelect !== null || ui.paying !== null || ui.directedAttack !== null || ui.coAttack !== null || ui.blockTarget !== null) return
     const cardId = view.players[view.you].tegamoto[tegamotoIndex]
     if (cardId === undefined) return
     const card: CardData = master(cardId)
@@ -1065,7 +1069,14 @@ export function onMySpiritClick(instanceId: string): void {
 
     // 指定アタックの対象選択モード中：自分のスピリットのクリックは無視する
     // （対象は相手スピリット。プレイヤーへアタックは専用ボタン、キャンセルは対象選択をやめるボタン）
-    if (ui.directedAttack !== null || ui.extraDiscardPick !== null) return
+    if (ui.directedAttack !== null || ui.blockTarget !== null || ui.extraDiscardPick !== null) return
+    if (ui.coAttack !== null) {
+        const { attackerInstanceId, targetSpiritInstanceId, candidateIds } = ui.coAttack
+        if (!candidateIds.includes(instanceId)) return
+        ui.coAttack = null
+        sendAttack(attackerInstanceId, targetSpiritInstanceId, instanceId)
+        return
+    }
 
     // 支払いモード中：summonPrelude の対象切り替え、またはクリックしたスピリットに1個割り当てる
     if (ui.paying !== null) {
@@ -1149,24 +1160,24 @@ export function onMySpiritClick(instanceId: string): void {
     if (canDefend && !view.battle?.blockerInstanceId) {
         const designated = activeDesignatedBlockerIds(view, view.you)
         if (designated.length > 0 && !designated.includes(instanceId)) return
-        // ブロックの追加コスト（blockPayCost＋fieldCoreToTrash）：リザーブで払えるならそのまま送り、足りなければ支払いモードへ入る。
-        // fieldCoreToTrash（BS25-015）はフィールドのコアでしか払えないので、必ず支払いモードで払い元を選ばせる（#1715）
         const { attackerPid } = battleSides(view)
-        const attackerId = view.battle?.attackerInstanceId
-        const attacker = findCombatant(view.players[attackerPid], attackerId)
-        const payNeed = blockPayCost(view, attackerPid, attacker)
-        const fieldNeed = blockFieldCoreTollCount(view, attacker)
-        const need = payNeed + fieldNeed
-        const me = view.players[view.you]
-        // [ソウルコア]が使える位置（リザーブ・自分の場）にあるときは、使うかを選ばせるため必ず支払いモードへ（2026-10-08 ユーザー要望）
-        const soulSelectable = me.soulCore !== null && me.soulCore.zone !== "trash" && me.soulCore.zone !== "removed"
-        if (need > 0 && (fieldNeed > 0 || soulSelectable || !(ui.payMode === "auto" && me.reserve >= need))) {
-            ui.paying = { handIndex: -1, forBlock: { instanceId, need, fieldNeed }, assigned: {}, discardHandIndices: [], millPay: 0, shinsokuAssistInstanceIds: [] }
-            initStagedPay(view, ui.paying)
-            rerender()
+        const blocker = findCombatant(view.players[view.you], instanceId)
+        const pair = attackingIds(view)
+        if (pair.length === 2 && blocker) {
+            const v = view
+            const targets = pair.filter((id) => {
+                const atk = findCombatant(v.players[attackerPid], id)
+                return atk !== undefined && canBlockAttacker(v, v.you, blocker, attackerPid, atk, { ignoreRested: designated.includes(instanceId) })
+            })
+            if (targets.length === 2) {
+                ui.blockTarget = { blockerInstanceId: instanceId, attackerIds: targets }
+                rerender()
+                return
+            }
+            sendBlock(instanceId, targets[0])
             return
         }
-        send({ type: "block", instanceId })
+        sendBlock(instanceId)
         return
     }
 
@@ -1192,21 +1203,58 @@ export function onMySpiritClick(instanceId: string): void {
     }
 }
 
+function sendBlock(instanceId: string, targetAttackerInstanceId?: string): void {
+    if (!view) return
+    const target = targetAttackerInstanceId !== undefined ? { targetAttackerInstanceId } : {}
+    // ブロックの追加コスト（blockPayCost＋fieldCoreToTrash）：リザーブで払えるならそのまま送り、足りなければ支払いモードへ入る。
+    // fieldCoreToTrash（BS25-015）はフィールドのコアでしか払えないので、必ず支払いモードで払い元を選ばせる（#1715）
+    const { attackerPid } = battleSides(view)
+    const attackerId = targetAttackerInstanceId ?? view.battle?.attackerInstanceId
+    const attacker = findCombatant(view.players[attackerPid], attackerId)
+    const payNeed = blockPayCost(view, attackerPid, attacker)
+    const fieldNeed = blockFieldCoreTollCount(view, attacker)
+    const need = payNeed + fieldNeed
+    const me = view.players[view.you]
+    // [ソウルコア]が使える位置（リザーブ・自分の場）にあるときは、使うかを選ばせるため必ず支払いモードへ（2026-10-08 ユーザー要望）
+    const soulSelectable = me.soulCore !== null && me.soulCore.zone !== "trash" && me.soulCore.zone !== "removed"
+    if (need > 0 && (fieldNeed > 0 || soulSelectable || !(ui.payMode === "auto" && me.reserve >= need))) {
+        ui.paying = { handIndex: -1, forBlock: { instanceId, ...target, need, fieldNeed }, assigned: {}, discardHandIndices: [], millPay: 0, shinsokuAssistInstanceIds: [] }
+        initStagedPay(view, ui.paying)
+        rerender()
+        return
+    }
+    send({ type: "block", instanceId, ...target })
+}
+
 // アタックの追加コスト（attackPayToll）：リザーブで払えるならそのまま送り、足りなければ支払いモードへ入る（ブロックと同じ。2026-10-11 ユーザー確認）
-export function sendAttack(instanceId: string, targetSpiritInstanceId?: string): void {
+// coAttackerInstanceId：同時にアタックするもう1枚（null＝1枚でアタックすると決めた。省略＝選べるなら聞く）
+export function sendAttack(instanceId: string, targetSpiritInstanceId?: string, coAttackerInstanceId?: string | null): void {
     const inst = view ? battlers(view.players[view.you]).find((s) => s.instanceId === instanceId) : undefined
-    const need = view && inst ? attackPayTollCount(view, view.you, inst) : 0
+    if (view && inst && coAttackerInstanceId === undefined) {
+        const candidateIds = coAttackCandidatesFor(view, view.you, inst).map((s) => s.instanceId)
+        if (candidateIds.length > 0) {
+            ui.directedAttack = null
+            ui.coAttack = { attackerInstanceId: instanceId, candidateIds, ...(targetSpiritInstanceId !== undefined ? { targetSpiritInstanceId } : {}) }
+            rerender()
+            return
+        }
+    }
+    const extra = {
+        ...(targetSpiritInstanceId !== undefined ? { targetSpiritInstanceId } : {}),
+        ...(typeof coAttackerInstanceId === "string" ? { coAttackerInstanceId } : {}),
+    }
+    const need = view && inst ? attackPayTollCount(view, view.you, inst, findCombatant(view.players[view.you], coAttackerInstanceId ?? undefined)) : 0
     if (view && need > 0) {
         const me = view.players[view.you]
         const soulSelectable = me.soulCore !== null && me.soulCore.zone !== "trash" && me.soulCore.zone !== "removed"
         if (soulSelectable || !(ui.payMode === "auto" && me.reserve >= need)) {
-            ui.paying = { handIndex: -1, forAttack: { instanceId, need, ...(targetSpiritInstanceId !== undefined ? { targetSpiritInstanceId } : {}) }, assigned: {}, discardHandIndices: [], millPay: 0, shinsokuAssistInstanceIds: [] }
+            ui.paying = { handIndex: -1, forAttack: { instanceId, need, ...extra }, assigned: {}, discardHandIndices: [], millPay: 0, shinsokuAssistInstanceIds: [] }
             initStagedPay(view, ui.paying)
             rerender()
             return
         }
     }
-    send({ type: "attack", instanceId, ...(targetSpiritInstanceId !== undefined ? { targetSpiritInstanceId } : {}) })
+    send({ type: "attack", instanceId, ...extra })
 }
 
 export function onOppSpiritClick(instanceId: string): void {
@@ -1216,7 +1264,14 @@ export function onOppSpiritClick(instanceId: string): void {
         togglePayPreludeByInstance(instanceId, "opponent")
         return
     }
-    if (ui.awakenTarget !== null) return // 覚醒モード中は相手側の操作を抑止
+    if (ui.awakenTarget !== null || ui.coAttack !== null) return // 覚醒モード・同時アタックのもう1枚を選ぶ間は相手側の操作を抑止
+    if (ui.blockTarget !== null) {
+        const { blockerInstanceId, attackerIds } = ui.blockTarget
+        if (!attackerIds.includes(instanceId)) return
+        ui.blockTarget = null
+        sendBlock(blockerInstanceId, instanceId)
+        return
+    }
     // 指定アタックの対象選択モード中：フィルタに合う相手スピリットをクリックしたら指定アタックを送信する
     if (ui.directedAttack !== null) {
         const filter = ui.directedAttack.filter

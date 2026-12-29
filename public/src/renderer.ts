@@ -1,6 +1,7 @@
 // 受け取った状態をDOMへ反映する描画処理
 import { nexusInstances } from "../../shared/rules/grandwalker"
-import { battleSides } from "../../shared/rules/battleSides"
+import { attackingIds, battleSides } from "../../shared/rules/battleSides"
+import { findCombatant } from "../../shared/rules/tenshin"
 import { isWaiting } from "../../shared/rules/waiting"
 import { nextStep } from "../../shared/rules/stepOrder"
 import { renderPhaseBar } from "./ui/phaseBar"
@@ -207,6 +208,10 @@ export interface UiState extends ChoiceFilterUi {
     paying: PayingState | null
     // 指定アタックモード：対象選択中のアタッカーと、選べる相手の条件
     directedAttack: { attackerInstanceId: string; filter: DirectAttackFilter } | null
+    // 2体同時アタック（BS49-X08）：1枚目を決めた後、一緒にアタックするもう1枚を選んでいる
+    coAttack: { attackerInstanceId: string; targetSpiritInstanceId?: string; candidateIds: string[] } | null
+    // 2体同時アタックを受けて、選んだブロッカーでどちらをブロックするかを選んでいる
+    blockTarget: { blockerInstanceId: string; attackerIds: string[] } | null
     // 《継召》(kind:"exTrashReduction") と、召喚の追加コスト除外(kind:"summonExtraExclude"：CB06-041)で共用するトラッシュ除外カード選択モード
     exReductionSelect:
         | { kind: "exReduction"; handIndex: number; fromTegamoto?: true; fromTegamotoFaceDown?: true; cardId: string; targetInstanceId?: string; phase: "ask" | "select"; groups: ExReductionGroup[] }
@@ -980,10 +985,10 @@ export function render(view: GameView, ui: UiState): void {
     if (endTurnBlockedReason !== null) $("end-turn-blocked-reason").textContent = endTurnBlockedReason
     show(
         "btn-take-life",
-        canDefend && !view.battle?.blockerInstanceId && !pendingChoiceActive && blockObligationReason(view, view.you) === null,
+        canDefend && !view.battle?.blockerInstanceId && !pendingChoiceActive && ui.blockTarget === null && blockObligationReason(view, view.you) === null,
     )
     const anyMode =
-        ui.targeting !== null || ui.awakenTarget !== null || ui.awakenSoulPick !== null || ui.paying !== null || ui.directedAttack !== null || ui.battleSwapSummon !== null || ui.braveSummonSelect !== null || ui.altSummonSelect !== null || ui.combineBrave !== null || ui.kourinSelect !== null || ui.exReductionSelect !== null || ui.soulCoreOnlySelect !== null || ui.extraDiscardPick !== null || ui.magicConfirm !== null || ui.soulSwapSelect !== null || ui.burstResetConfirm !== null || ui.abilitySelect !== null
+        ui.targeting !== null || ui.awakenTarget !== null || ui.awakenSoulPick !== null || ui.paying !== null || ui.directedAttack !== null || ui.coAttack !== null || ui.blockTarget !== null || ui.battleSwapSummon !== null || ui.braveSummonSelect !== null || ui.altSummonSelect !== null || ui.combineBrave !== null || ui.kourinSelect !== null || ui.exReductionSelect !== null || ui.soulCoreOnlySelect !== null || ui.extraDiscardPick !== null || ui.magicConfirm !== null || ui.soulSwapSelect !== null || ui.burstResetConfirm !== null || ui.abilitySelect !== null
     // 画面側の選択の途中は出さない（選ぶボタンの隣に並び、押し間違えると優先権を失う）
     show("btn-pass", inFlash && !pendingChoiceActive && !anyMode)
     // 効果による召喚・配置の支払いのシートでは「対象選択をやめる」を出さない（押しても置く数の選択に戻るだけで、「召喚しない」と紛らわしい。#745）。
@@ -997,12 +1002,15 @@ export function render(view: GameView, ui: UiState): void {
             ? (ui.combineBrave.exchange ? tr`交換をやめる` : tr`合体をやめる`)
             : ui.kourinSelect !== null
               ? tr`煌臨をやめる`
-              : tr`対象選択をやめる`
+              : ui.coAttack !== null || ui.blockTarget !== null
+                ? tr`やめる`
+                : tr`対象選択をやめる`
     // 支払いモードで、これ以上コアを足さなくても成立するときに出す確定ボタン。
     // 代替コスト（手札破棄／デッキ破棄）を「使わない」まま確定したいケースがあるので、
     // コアが足りていても支払いモードへ入る仕様（tryPlay）とセットで必要になる
     show("btn-confirm-pay", ui.paying !== null && ui.paying.step === undefined && payingRemaining(view, ui.paying) === 0)
-    show("btn-attack-player", ui.directedAttack !== null && !ui.directedAttack.filter.onlyInstanceIds)
+    show("btn-attack-player", ui.coAttack !== null || (ui.directedAttack !== null && !ui.directedAttack.filter.onlyInstanceIds))
+    $("btn-attack-player").textContent = ui.coAttack !== null ? tr`1枚でアタック` : tr`プレイヤーへアタック`
     // カードから選ぶ欄は、何の効果か・何をするかを自分の中に出すので、案内の帯は重ねない
     const cardPick = myPendingChoice && !inPaySheet ? view.cardPick : undefined
     show("targeting-info", anyMode || (pendingChoiceActive && !cardPick))
@@ -1551,6 +1559,12 @@ export function render(view: GameView, ui: UiState): void {
             })()
         const head = awakenName ? tr`${awakenName}の【覚醒】` : tr`【覚醒】`
         $("targeting-info").textContent = tr`${head}：${fromName}から動かすコアを選んでください`
+    } else if (ui.coAttack !== null) {
+        const first = findCombatant(view.players[view.you], ui.coAttack.attackerInstanceId)
+        $("targeting-info").textContent = tr`${first ? cardName(master(first.cardId)) : ""}と同時にアタックするスピリットを選んでください`
+    } else if (ui.blockTarget !== null) {
+        const blocker = findCombatant(view.players[view.you], ui.blockTarget.blockerInstanceId)
+        $("targeting-info").textContent = tr`${blocker ? cardName(master(blocker.cardId)) : ""}でブロックする相手を選んでください`
     } else if (ui.directedAttack !== null) {
         $("targeting-info").textContent =
             ui.directedAttack.filter.onlyInstanceIds
@@ -1649,7 +1663,7 @@ export function render(view: GameView, ui: UiState): void {
     renderField("my-spirits", "my-nexuses", view, ui, you, !spectating)
     restoreLeavingSlots()
     layoutSpirits()
-    revealBattlingSpirits([view.battle?.attackerInstanceId, view.battle?.blockerInstanceId])
+    revealBattlingSpirits([...attackingIds(view), view.battle?.blockerInstanceId])
     renderRevealPanel(view)
     renderCardPickWatch(view, () => (revealShown = null))
 
@@ -1710,6 +1724,7 @@ export function render(view: GameView, ui: UiState): void {
 
     // バトル情報
     renderBattle(view)
+    if (ui.blockTarget !== null) show("battle-info", false) // ブロックする相手を選ぶ案内だけにする
     renderSpectateButtons(view)
 
     // ログ（内容のヒューリスティックでクラスを付与し、視認性を上げる。サーバーの文字列自体は変更しない）

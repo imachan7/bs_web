@@ -3,7 +3,8 @@
 import { COLOR_LABELS } from "../../../../data/constants"
 import { refreshLevelAsOverrides } from "../state/continuous"
 import { placeNexusOnField } from "../nexusZone"
-import { canTakeBattleRole, setBattler } from "../battler"
+import { canTakeBattleRole, designateAttackTarget, setBattler, swapAttackersForBlock } from "../battler"
+import { isAttacking } from "../../../../shared/rules/battleSides"
 import { hasOwnNexusBounceProtection } from "../destroyGate"
 import { grantedTargetKinds } from "../targetKindsGrant"
 import { targetableSpirits, targetableNexuses } from "../targeting"
@@ -1446,17 +1447,14 @@ const directAttackHandler: ActionHandler<"directAttack"> = (ctx, action) => {
     const { state, owner, opp, self, sourceName, sourceCardId, srcColors, srcType, targetInstanceId } = ctx
     const battle = state.battle
     if (action.designatedId !== undefined && action.confirmed) {
-        if (!self || !battle || battle.blockerInstanceId !== null || (!action.allowRedesignate && battle.directedTargetInstanceId !== undefined) || battle.attackerInstanceId !== self.instanceId) return
+        if (!self || !battle || battle.blockerInstanceId !== null || (!action.allowRedesignate && battle.directedTargetInstanceId !== undefined) || !isAttacking(state, self.instanceId)) return
         const target = battlers(state.players[opp]).find((c) => c.instanceId === action.designatedId)
         if (!target) return
-        battle.directed = true
-        battle.directedTargetInstanceId = target.instanceId
-        battle.directedSeq = ++state.eventSeq
-        delete battle.renjin // 【連刃】と競合したら後から発揮した方が残る（Q943）
+        designateAttackTarget(state, battle, self, target)
         log(state, `${state.players[owner].name}の${getCard(self.cardId).name}は${getCard(target.cardId).name}を指定してアタックする。`)
         return
     }
-    if (!self || !battle || battle.blockerInstanceId !== null || (!action.allowRedesignate && battle.directedTargetInstanceId !== undefined) || battle.attackerInstanceId !== self.instanceId) {
+    if (!self || !battle || battle.blockerInstanceId !== null || (!action.allowRedesignate && battle.directedTargetInstanceId !== undefined) || !isAttacking(state, self.instanceId)) {
         log(state, `${sourceName}：指定してアタックする相手を立てられなかった。`)
         return
     }
@@ -1496,18 +1494,15 @@ const directAttackHandler: ActionHandler<"directAttack"> = (ctx, action) => {
                 .map((id) => battlers(state.players[opp]).find((c) => c.instanceId === id))
                 .filter((c): c is CardInstance => c !== undefined)
             if (validTargets.length === 0) return
-            battle.directed = true
-            battle.directedTargetInstanceId = validTargets[0]!.instanceId
+            designateAttackTarget(state, battle, self, validTargets[0]!)
             if (validTargets[1] !== undefined) battle.directedCoTargetInstanceId = validTargets[1].instanceId
             else delete battle.directedCoTargetInstanceId
-            battle.directedSeq = ++state.eventSeq
             if (action.minLevel !== undefined) battle.directedMinLevel = action.minLevel
             if (action.battleOpponentLeftEffectId !== undefined) {
                 battle.directedOpponentLeftEffectId = action.battleOpponentLeftEffectId
                 noteHeldKeyword(state, owner, self, "shinRenjin")
                 noteHeldKeyword(state, owner, self, "mugenEn")
             }
-            delete battle.renjin
             const names = validTargets.map((t) => getCard(t.cardId).name).join("・")
             log(state, `${state.players[owner].name}の${getCard(self.cardId).name}は${names}を指定してアタックする。`)
         }
@@ -1625,10 +1620,7 @@ const directAttackHandler: ActionHandler<"directAttack"> = (ctx, action) => {
         }
         return
     }
-    battle.directed = true
-    battle.directedTargetInstanceId = chosen.instanceId
-    battle.directedSeq = ++state.eventSeq
-    delete battle.renjin // 【連刃】と競合したら後から発揮した方が残る（Q943）
+    designateAttackTarget(state, battle, self, chosen)
     log(state, `${state.players[owner].name}の${getCard(self.cardId).name}は${getCard(chosen.cardId).name}を指定してアタックする。`)
     if (nextActions.length > 0) ctx.resolve({ type: "sequence", keepScope: true, actions: nextActions })
 }
@@ -1873,10 +1865,11 @@ const treatAsUnblockedLabel = (when: "always" | "blockerLevel1" | "levelAtLeastB
 // 指定アタックと競合したら後から発揮した方が残る（Q943）ので、ここで指定を消す
 const renjinHandler: ActionHandler<"renjin"> = (ctx, action) => {
     const { state, self, sourceName } = ctx
-    if (!state.battle || !self || state.battle.attackerInstanceId !== self.instanceId || state.battle.blockerInstanceId !== null) {
+    if (!state.battle || !self || !isAttacking(state, self.instanceId) || state.battle.blockerInstanceId !== null) {
         log(state, `${sourceName}：【連刃】は発揮されなかった。`)
         return
     }
+    swapAttackersForBlock(state.battle, self.instanceId)
     state.battle.renjin = {
         sourceInstanceId: self.instanceId,
         seq: ++state.eventSeq,

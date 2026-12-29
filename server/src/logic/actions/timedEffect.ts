@@ -4,7 +4,7 @@ import type { ActionHandler, ActionRegistry } from "./types"
 import type { AuraCounter, CardInstance, TimedRecord, CardType, Color, EffectAction, EffectCounter, GameState, PlayerId, ResolvedTargetFilter, SymbolMark } from "../../type"
 import { currentLevel, deferredKeyField, getCard, log, nextInstanceSeq, suspend } from "../GameState"
 import { applyMagicBuffBonus, gateTargetedApply, recordBp, findSpiritAny, pickAnySideByBp, pickAnySideCandidates, resistanceAgainst, pickEnemyByBp, pickEnemyCandidates, pickOwnKeywordTarget, recordTimed, refreshLevelAsOverrides, requestChoice, tryInteractiveTargetChoice } from "../EffectModules"
-import { cardIsType, KEYWORDS, activeBpAuraKeys, battlerOwnerOf, bravesOf, countAuraCounter, effectiveBp, fieldCandidates, imajinPartnerHost, symbolUnitsForInstance, symbolUnitToEntry, instBaseCost, instHasColor, isBpBuffSuppressed, matchesTarget, entryPrintedSides, battlers } from "../../../../shared/rules"
+import { attackingIds, cardIsType, KEYWORDS, activeBpAuraKeys, battlerOwnerOf, bravesOf, countAuraCounter, effectiveBp, fieldCandidates, imajinPartnerHost, isAttacking, symbolUnitsForInstance, symbolUnitToEntry, instBaseCost, instHasColor, isBpBuffSuppressed, matchesTarget, entryPrintedSides, battlers } from "../../../../shared/rules"
 import { attemptOf, normalizeFilter, SELF_REQUIRED } from "./filter"
 import { grantedTargetKinds } from "../targetKindsGrant"
 import { countedAmount } from "../counted"
@@ -169,7 +169,7 @@ function rulePid(ctx: Parameters<ActionHandler<"timedEffect">>[0], side: TimedEf
 function pickOwnBpTarget(state: GameState, owner: PlayerId, filter: ResolvedTargetFilter, selfInstanceId?: string): CardInstance | null {
     const mine = targetableSpirits(state, owner, (s) => matchesTarget(state, owner, s, filter, selfInstanceId), filter)
     if (state.battle) {
-        const battling = mine.find((s) => s.instanceId === state.battle?.attackerInstanceId || s.instanceId === state.battle?.blockerInstanceId)
+        const battling = mine.find((s) => isAttacking(state, s.instanceId) || s.instanceId === state.battle?.blockerInstanceId)
         if (battling) return battling
     }
     return mine[0] ?? null
@@ -849,9 +849,10 @@ function placeUnblockable(ctx: Parameters<ActionHandler<"timedEffect">>[0], acti
     }
     if (action.target === "self") return self ? putOne(self) : undefined
     if (action.target === "battleAttacker") {
-        const attackerId = state.battle?.attackerInstanceId
-        const attacker = attackerId !== undefined ? battlers(state.players[owner]).find((s) => s.instanceId === attackerId) : undefined
-        if (attacker === undefined) return log(state, `${sourceName}：対象がいなかった。`)
+        const attackers = battlers(state.players[owner]).filter((s) => isAttacking(state, s.instanceId))
+        if (attackers.length === 0) return log(state, `${sourceName}：対象がいなかった。`)
+        if (targetInstanceId === undefined && tryInteractiveTargetChoice(state, owner, self, `${sourceName}：ブロックされない効果を与えるアタック中のスピリットを選んでください`, attackers, action, null)) return
+        const attacker = (targetInstanceId !== undefined ? attackers.find((s) => s.instanceId === targetInstanceId) : undefined) ?? attackers[0]!
         return putOne(attacker)
     }
     const count = action.countCounter !== undefined ? countedAmount(state, owner, self, typeof action.count === "number" ? action.count : 1, action.countCounter, ctx.srcType) : typeof action.count === "number" ? action.count : 1
@@ -998,7 +999,7 @@ function placeOwnOne(ctx: Parameters<ActionHandler<"timedEffect">>[0], action: T
     }
     // BP+ を含むときの自動選択は pickOwnBpTarget と同じくバトル中の個体を優先する
     const battling = action.content.some((c) => c.type === "bp")
-        ? candidates.find((s) => s.instanceId === state.battle?.attackerInstanceId || s.instanceId === state.battle?.blockerInstanceId)
+        ? candidates.find((s) => isAttacking(state, s.instanceId) || s.instanceId === state.battle?.blockerInstanceId)
         : undefined
     const target =
         (targetInstanceId !== undefined && candidates.find((s) => s.instanceId === targetInstanceId)) ||
@@ -1038,7 +1039,7 @@ function placeBattleCompare(ctx: Parameters<ActionHandler<"timedEffect">>[0], ac
         log(state, `${sourceName}：バトル外のため不発。`)
         return
     }
-    const usedInBattle = [state.battle?.attackerInstanceId ?? null, state.battle?.blockerInstanceId ?? null].some((id) => id !== null && battlers(state.players[owner]).some((sp) => sp.instanceId === id))
+    const usedInBattle = [...attackingIds(state), state.battle?.blockerInstanceId ?? null].some((id) => id !== null && battlers(state.players[owner]).some((sp) => sp.instanceId === id))
     // 比べる個体は直前の指定（designate）に束縛する。指定が無ければ置かない
     const boundId = lastTargetsOf(state)[0]
     const bound = (c: Content): Content => (c.type === "compareBy" && c.by === "instanceBp" ? { ...c, ...((c.instanceId ?? boundId) !== undefined ? { instanceId: (c.instanceId ?? boundId)! } : {}), forPid: owner } : c)
@@ -1106,7 +1107,12 @@ function placeSymbolOrCost(ctx: Parameters<ActionHandler<"timedEffect">>[0], act
     if (!content) return
     if (content.type === "symbolAdd" && content.color && (action.target === "self" || action.target === "battleAttacker")) {
         // 発生源自身（26RBS01-105）またはアタック中の自分のスピリット/アルティメット（CB06-036-e2）
-        const fixed = action.target === "self" ? self : state.battle?.attackerInstanceId !== undefined ? battlers(state.players[owner]).find((s) => s.instanceId === state.battle?.attackerInstanceId) : undefined
+        let fixed: CardInstance | null | undefined = self
+        if (action.target === "battleAttacker") {
+            const attackers = battlers(state.players[owner]).filter((s) => isAttacking(state, s.instanceId))
+            if (targetInstanceId === undefined && tryInteractiveTargetChoice(state, owner, self, `${sourceName}：シンボルを追加するアタック中のスピリットを選んでください`, attackers, action, null)) return
+            fixed = (targetInstanceId !== undefined ? attackers.find((s) => s.instanceId === targetInstanceId) : undefined) ?? attackers[0]
+        }
         if (!fixed) {
             log(state, `${sourceName}：シンボルを追加する対象がいなかった。`)
             return
@@ -1695,12 +1701,13 @@ const placeTimedEffect: ActionHandler<"timedEffect"> = (ctx, action) => {
     // いまのバトルでアタックしている自分のスピリット/アルティメット。「このスピリット」と書いていない『アタック時』の
     // 「相手は〜しなければブロックできない」は、発揮したカードが場にいなくてもそのバトルに掛かる（Q23705）
     if (action.target === "battleAttacker") {
-        const attackerId = state.battle?.attackerInstanceId
-        const attacker = attackerId !== undefined ? battlers(state.players[owner]).find((s) => s.instanceId === attackerId) : undefined
-        if (attacker === undefined) {
+        const attackers = battlers(state.players[owner]).filter((s) => isAttacking(state, s.instanceId))
+        if (attackers.length === 0) {
             log(state, `${sourceName}：対象がいなかった。`)
             return
         }
+        if (targetInstanceId === undefined && tryInteractiveTargetChoice(state, owner, self, `${sourceName}：効果を与えるアタック中のスピリットを選んでください`, attackers, action, null)) return
+        const attacker = (targetInstanceId !== undefined ? attackers.find((s) => s.instanceId === targetInstanceId) : undefined) ?? attackers[0]!
         log(state, apply(state, owner, attacker, action))
         return
     }

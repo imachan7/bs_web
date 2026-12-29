@@ -282,6 +282,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## shared/rules/battleSides.ts
 
 - `battleSides`（fn）
+- `isAttacking`（fn）：この個体が現在のバトルでアタックしているか（2体同時アタックの2体目も含む。BS49-X08）
+- `attackingIds`（fn）：現在のバトルでアタックしている個体の instanceId 一覧（1〜2件）
 
 ## shared/rules/bounceGate.ts
 
@@ -351,6 +353,13 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `cardSelfProtectsMagicUse`（fn）
 - `cardSelfImmuneInZone`（fn）
 - `cardSelfCantReturnOrSwap`（fn）：F46-16（BS46-050）：お互いの効果でフィールド/トラッシュ/手元から、手札/デッキに戻らず、入れ替わらない。
+
+## shared/rules/coAttack.ts
+
+- `CoAttackRule`（型）
+- `activeCoAttackRules`（fn）：現在 pid が使える同時アタック規則（BS49-X08 Lv2『自分のアタックステップ』等）
+- `canCoAttackPair`（fn）：2枚で同時アタックできるか判定する（null = 可）。画面・サーバー・AI が同じ関数を使う
+- `coAttackCandidatesFor`（fn）：1体目 first と同時アタックできる2体目候補の一覧
 
 ## shared/rules/combineBan.ts
 
@@ -2095,6 +2104,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `takeOverBattle`（fn）：Q4774「はい、その通りです。」：バトル中のスピリットが消滅・破壊されて、分離した分身が残ったら、
 - `resolveLifeDamage`（fn）：ライフで受けることを宣言した場でライフダメージを解決する（doTakeLifeから直接呼ばれる）。
+- `chooseCoAttackLifeOrderInternalHandler`（const）：2体ともブロックされなかった同時アタックで、先にライフを減らすスピリットを選んだあとの再開（BS49-X08・Q23001）
 - `applyAttackLifeDamageInternalHandler`（const）：アタックによるライフ減少の[ソウルコア]選択からの再開専用（Q990・Q22728）
 - `applyAttackLifeDamageGuardInternalHandler`（const）：アタックによるライフ減少のデッキ破棄置換（BS35-X04 等）の選択待ちからの再開専用
 - `resumeLifeDamageResolution`（fn）：中断されていたライフ受けの続き（drainResumeStack から呼ぶ）
@@ -2112,6 +2122,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `canTakeBattleRole`（fn）：「スピリット状態でもアタックできる」（BS38-RVX06）を受けている異魔神ブレイヴは、アタックだけ引き継げる
 - `setBattler`（fn）：入れられなければ false（バトルは今のまま続く）
 - `clearAttacker`（fn）
+- `swapAttackersForBlock`（fn）：2体同時アタックで2体目がブロックされたとき、ブロックされた方を attackerInstanceId、もう1枚を coAttackerInstanceId に入れ替える
 - `clearBlockers`（fn）
 
 ## server/src/logic/blockDeclared.ts
@@ -3504,6 +3515,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/selfCoreVoidToll.ts
 
+- `validateAttackSelfCoreToll`（fn）：2体同時アタックでは2体それぞれに対して自己コア税を検証する
 - `paySelfCoreToVoidToll`（fn）
 
 ## server/src/logic/setBurstAction.ts
@@ -4098,6 +4110,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `CardDataSource`（型）：カードの JSON に書く形。創界神ネクサスの効果だけ ability が必須（書き忘れると「【神技】発揮後」などに黙って当たらなくなる）。
 - `SoulCoreLocation`（型）：ソウルコアの居場所（docs/design/SOULCORE.md）。**コアの数値（reserve/trashCores/inst.cores）には含めない**
 - `BattleState`（型）：バトル（アタック〜解決まで）の状態
+- `battleAttackerIds`（fn）：バトル参加者のアタッカー全員（2体同時アタックの2体目を含む）。参加者を読む場所はここを通す
 - `battleBlockerIds`（fn）：バトル参加者のブロッカー全員（【連刃】の2体目を含む）。参加者を読む場所はここを通す
 - `TimedRecord`（型）：期間つき効果の記録（docs/design/TIMED_EFFECTS.md）。追加順に意味がある（後から掛けた方が勝つもの）
 - `PlayerRuleDef`（型）：プレイヤーに掛かる「このターンの間」の制約（期間つき効果の一覧に target.kind:"player" で記録する。効くプレイヤーは timedEffect の side）

@@ -7,7 +7,7 @@ import { suspendBounceRedirectChoiceIfNeeded } from "./bounceRedirectChoice"
 import { suspendBounceRedirectOrder } from "./bounceRedirectOrder"
 import { moveReturnedNexusIfNexus, returnBurstToDeckBottom, suspendReturnMoveOrderIfNeeded } from "./returnMoveOrder"
 import { entryActive } from "../../../shared/rules/effectStop"
-import { instKind, battlerKind, battlers, cardNameIs, effectSourceTypeMatches, hostsOf, instIsCombined, pierces, trashCardEffectsDisabled } from "../../../shared/rules"
+import { instKind, battlerKind, battlers, cardNameIs, effectSourceTypeMatches, hostsOf, instIsCombined, isAttacking, pierces, trashCardEffectsDisabled } from "../../../shared/rules"
 import { allBraveHosts } from "../../../shared/rules/sagaBrave"
 import { finishReplacedLifeLoss, takeVoidOrLifeCores } from "./voidCoreReplace"
 import { millDeck } from "./zones/mill"
@@ -157,8 +157,9 @@ import {
 export function isInCurrentBattle(state: GameState, inst: CardInstance): boolean {
     if (!state.battle) return false
     return (
-        inst.instanceId === state.battle.attackerInstanceId ||
-        inst.instanceId === state.battle.blockerInstanceId
+        isAttacking(state, inst.instanceId) ||
+        inst.instanceId === state.battle.blockerInstanceId ||
+        inst.instanceId === state.battle.coBlockerInstanceId
     )
 }
 
@@ -451,7 +452,7 @@ function enterDestroyWaiting(
 
     // 破壊された時点でまだバトルが生きているので、アタッカー側だったかをここで確定させる
     // （clearBattle 後には判定できない。attackerOnly の判定に使う）
-    const wasAttacker = state.battle?.attackerInstanceId === inst.instanceId
+    const wasAttacker = isAttacking(state, inst.instanceId)
     const byBattle = context?.battle !== undefined
     // 「相手のスピリットの効果で破壊されたとき」（byOpponentSpiritEffectOnly）の判定材料。
     // バトルの BP 比較は sourceType:"spirit" で記録されるが、スピリットの効果ではない

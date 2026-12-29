@@ -14,6 +14,7 @@ import type {
 import type { Board } from "../board"
 import { noteCoverage } from "../coverage"
 import { card } from "../cardDb"
+import { isAttacking } from "./battleSides"
 import { checkHandFlashTimingError, checkMainTimingError } from "../magicTiming"
 import { handCardBanned, soulCoreToTrashBlocked, timedPlayerRules, trashCardEffectsDisabled, zoneSpiritEffectsDisabled } from "./constraints"
 import { tegamotoCardsBanned } from "./tegamotoBan"
@@ -139,7 +140,7 @@ export function kourinTargetCostOptions(
             if (e.costAs.target === "self" && source.instanceId !== target.instanceId) continue
             if (e.costAs.target === "ownAll" && (instKind(target) !== "spirit" || !matchesTarget(board, pid, target, e.costAs.targetFilter as unknown as ResolvedTargetFilter))) continue
             if (e.costAs.phaseTurn !== null && !phaseTurnMatches(board, pid, e.costAs.phaseTurn)) continue
-            if (e.costAs.whileAttacking && board.battle?.attackerInstanceId !== source.instanceId) continue
+            if (e.costAs.whileAttacking && !isAttacking(board, source.instanceId)) continue
             if (!kourinCardMatches(kourinCardId, e.costAs.kourinCardFilter)) continue
             hits.push(e)
         }

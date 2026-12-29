@@ -6,7 +6,7 @@ import { isTrashWaiting } from "../../../shared/rules/waiting"
 import { noteCoverage } from "../../../shared/coverage"
 import { chimeiBase, chimeiBonus } from "./keywords/chimei"
 import type { CardInstance, CardType, Color, EffectCounter, GameState, PlayerId, ResolvedTargetFilter } from "../type"
-import { imajinPartnerHost, battlers, combatants, countedSpirits, fieldCandidates, findCombatantAny, isMagicCard } from "../../../shared/rules"
+import { imajinPartnerHost, battlers, combatants, countedSpirits, fieldCandidates, findCombatantAny, isAttacking, isMagicCard } from "../../../shared/rules"
 import { currentLevel, findInstanceAnywhere, getCard, opponentOf, findBattler } from "./GameState"
 import { matchesPick } from "./actions/revealAction"
 import { countZoneCards } from "./zoneCardCount"
@@ -282,7 +282,7 @@ export function countEffectCounter(
     }
     // battlingOpponentCombinedSymbols：self が参加しているバトルの相手側が合体スピリットのときだけそのシンボル数
     if (counter === "battlingOpponentCombinedSymbols") {
-        if (!state.battle || !self) return 0
+        if (!state.battle || !self || state.battle.coAttackerInstanceId === self.instanceId) return 0
         const otherId =
             state.battle.attackerInstanceId === self.instanceId
                 ? state.battle.blockerInstanceId
@@ -294,7 +294,7 @@ export function countEffectCounter(
     }
     // battlingOpponentSymbols：battlingOpponentCombinedSymbols の合体限定を外した版
     if (counter === "battlingOpponentSymbols") {
-        if (!state.battle || !self) return 0
+        if (!state.battle || !self || state.battle.coAttackerInstanceId === self.instanceId) return 0
         const otherId =
             state.battle.attackerInstanceId === self.instanceId
                 ? state.battle.blockerInstanceId
@@ -404,11 +404,10 @@ export function countEffectCounter(
     // timedEffect の target:"self" は置くときに束縛するので、ここへ来るのは解決時に1回だけ数える経路（countOnce など）
     if ("lastTargetBp" in counter) return countEffectCounter(state, owner, self, "lastBp", sourceType)
     if ("ownAttackerBp" in counter) {
-        const atkId = state.battle?.attackerInstanceId
-        if (atkId === undefined) return 0
+        if (!state.battle) return 0
         const filter = counter.ownAttackerBp as unknown as ResolvedTargetFilter
-        const atk = fieldCandidates(state.players[owner], filter).find((s) => s.instanceId === atkId)
-        return atk !== undefined && matchesTarget(state, owner, atk, filter, self?.instanceId) ? effectiveBp(state, owner, atk) : 0
+        const atks = fieldCandidates(state.players[owner], filter).filter((s) => isAttacking(state, s.instanceId) && matchesTarget(state, owner, s, filter, self?.instanceId))
+        return atks.length === 0 ? 0 : Math.max(...atks.map((atk) => effectiveBp(state, owner, atk)))
     }
     if ("bpOfInstance" in counter) return countAuraCounter(state, owner, counter)
     if ("kidoBurstRemovedOpponentSpirits" in counter) {

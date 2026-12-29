@@ -217,9 +217,9 @@ export interface PayingState {
     forBraveKeep?: { option: string; cardId: string; need: number }
     // 支払いの5つ目の起点：**ブロックの追加コスト**（制約 blockPayCost。26RDB01-X06）。
     // 起点はブロックするスピリット。block（instanceId＋paySources）を送る
-    forBlock?: { instanceId: string; need: number; fieldNeed?: number } // need＝合計（blockPayCost＋fieldCoreToTrash）、fieldNeed＝うちフィールドのコアでしか払えない分（BS25-015）
+    forBlock?: { instanceId: string; targetAttackerInstanceId?: string; need: number; fieldNeed?: number } // need＝合計（blockPayCost＋fieldCoreToTrash）、fieldNeed＝うちフィールドのコアでしか払えない分（BS25-015）
     // 支払いの7つ目の起点：**アタックの追加コスト**（制約 attackPayToll。26RSD06-011）。起点はアタックするスピリット。attack（instanceId＋paySources）を送る
-    forAttack?: { instanceId: string; need: number; targetSpiritInstanceId?: string }
+    forAttack?: { instanceId: string; need: number; targetSpiritInstanceId?: string; coAttackerInstanceId?: string }
     // 支払いの6つ目の起点：**【迷彩：N】のコスト**（PendingChoice.meisaiPay）。起点は指定しようとしている相手のスピリット。
     // resolveChoice（option＋paySources＋paySoulCoreFromReserve）を送る
     forMeisai?: { option: string; cardId: string; need: number; effectCost?: true; placing?: true; costNeed?: number; optionIndex?: number } // effectCost：効果の「Nコスト支払う」（PendingChoice.effectCostPay）。表示文言だけ違う。placing：効果による召喚の置くコア（自動でも確定ボタンまで送らない）

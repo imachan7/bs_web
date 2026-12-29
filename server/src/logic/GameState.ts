@@ -1,6 +1,6 @@
 // GameState / PlayerState の状態生成・更新の土台
 import { nexusInstances } from "../../../shared/rules/grandwalker"
-import { battleSides } from "../../../shared/rules/battleSides"
+import { attackingIds, battleSides } from "../../../shared/rules/battleSides"
 import { findCombatant } from "../../../shared/rules/tenshin"
 import { takeFromTrash } from "./zones/trash"
 import { deckFaceUpEntries, onDeckRemoveAt, onDeckRemoveTop } from "./zones/deckFaceUp"
@@ -695,10 +695,20 @@ function triggerOrderSource(state: GameState, first: Extract<ResumeFrame, { kind
 export function recollectNewTriggers(state: GameState, recollect: TriggerRecollect): CollectedTrigger[] {
     if (state.winner) return []
     const attacker = findInstanceAnywhere(state, recollect.attackerInstanceId)
-    if (attacker === undefined) return []
+    const coAttacker = recollect.coAttackerInstanceId !== undefined ? findInstanceAnywhere(state, recollect.coAttackerInstanceId) : undefined
+    if (attacker === undefined && coAttacker === undefined) return []
     let items: CollectedTrigger[]
     if (recollect.kind === "attack") {
-        items = collectAttackTriggers(state, recollect.attackerPid, attacker, recollect.directed, undefined, recollect.attackerNotExhausted !== true)
+        items = collectAttackTriggers(
+            state,
+            recollect.attackerPid,
+            attacker,
+            recollect.directed,
+            undefined,
+            recollect.attackerNotExhausted !== true,
+            coAttacker,
+            recollect.coAttackerNotExhausted !== true,
+        )
     } else {
         // 【連刃】ではブロッカーが2体いる。1体が場を離れても集め直しは止めない
         const blockerIds = recollect.blockerInstanceIds ?? (recollect.blockerInstanceId !== undefined ? [recollect.blockerInstanceId] : [])
@@ -955,14 +965,15 @@ export function clearBattle(state: GameState): void {
     state.battleResolveActions = []
     // until:"attack"（「ターンに1回だけブロックされない」）は、そのスピリットのアタックの解決（＝このバトルの終了）で使い切る。
     // ブロックされずライフに通った場合もここを通る
-    const attackerId = state.battle?.attackerInstanceId
+    const attackerIds = attackingIds(state)
     const attackOwnSideReturn = state.battle?.attackOwnSide
         ? { pid: battleSides(state).attackerPid, id: state.battle.attackerInstanceId, sourceName: state.battle.attackOwnSide.sourceName }
         : null
     state.battle = null
     delete state.battleAttackerRef
+    delete state.battleCoAttackerRef
     state.timedEffects = state.timedEffects.filter(
-        (r) => r.until !== "battle" && r.until !== "beforeBlock" && r.until !== "firstAttackBattle" && !(r.until === "attack" && r.target.kind === "instance" && r.target.instanceId === attackerId),
+        (r) => r.until !== "battle" && r.until !== "beforeBlock" && r.until !== "firstAttackBattle" && !(r.until === "attack" && r.target.kind === "instance" && attackerIds.includes(r.target.instanceId)),
     )
     revertAttackStepNexusAsSpirit(state, true)
     // 「このバトルの間」の【転神】もここで印を消す（docs/design/SAGA_BRAVE.md §3）

@@ -3,7 +3,7 @@
 import { entryActive } from "../../../shared/rules/effectStop"
 import { handCardUseTax } from "../../../shared/rules/handCardTax"
 import { noteCoverage } from "../../../shared/coverage"
-import { effectSources, timedPlayerRules } from "../../../shared/rules"
+import { effectSources, isAttacking, timedPlayerRules } from "../../../shared/rules"
 import { checkAuraCondition } from "../../../shared/rules/bp"
 import { handImmuneFor } from "../../../shared/rules/handImmunity"
 import { hostsForWhileCombined } from "../../../shared/rules/imajin"
@@ -52,7 +52,7 @@ function taxCosts(state: GameState, payer: PlayerId, on: TaxOn, opts?: EffectTax
                 const battleTargets = source.braveCombined === true
                     ? hostsForWhileCombined(state.players[opp], source, e.whileCombined)
                     : [source]
-                if (!battleTargets.some((t) => state.battle?.attackerInstanceId === t.instanceId)) continue
+                if (!battleTargets.some((t) => isAttacking(state, t.instanceId))) continue
             }
             if (e.condition && !checkAuraCondition(state, opp, e.condition, source, card.type)) continue
             // Q5825：手札からマジックカード／【アクセル】を使用するとき、手札が相手の効果を受けないなら使用税は掛からない

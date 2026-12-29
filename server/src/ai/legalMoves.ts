@@ -7,7 +7,7 @@
 //
 // ここは「合法かどうか」だけを見る。どれを選ぶかは evaluate.ts が決める。
 import { allBraveHosts } from "../../../shared/rules/sagaBrave"
-import { battleSides } from "../../../shared/rules/battleSides"
+import { attackingIds, battleSides } from "../../../shared/rules/battleSides"
 import { nexusInstances } from "../../../shared/rules/grandwalker"
 import { combatants, findCombatant } from "../../../shared/rules/tenshin"
 import { isImajinBrave } from "../../../shared/rules/imajin"
@@ -987,9 +987,9 @@ function flashMoves(state: GameState, pid: PlayerId): AiMove[] {
 // ブロックの追加コスト（blockPayCost＋fieldCoreToTrash）を払う paySources を組み立てる。
 // fieldCoreToTrash 分はフィールドのコアでしか払えないので、その分以上を場から取る（#1715）。
 // 余裕のある個体（ネクサス・維持コアを割らないスピリット）から先に取り、ブロッカー自身は最後
-function blockPaySources(state: GameState, pid: PlayerId, blockerId: string): PaySource[] | undefined {
+function blockPaySources(state: GameState, pid: PlayerId, blockerId: string, targetAttackerId?: string): PaySource[] | undefined {
     const { attackerPid } = battleSides(state)
-    const attacker = state.battle ? findCombatant(state.players[attackerPid], state.battle.attackerInstanceId) : undefined
+    const attacker = state.battle ? findCombatant(state.players[attackerPid], targetAttackerId ?? state.battle.attackerInstanceId) : undefined
     const payNeed = blockPayCost(state, attackerPid, attacker)
     const fieldNeed = blockFieldCoreTollCount(state, attacker)
     if (payNeed + fieldNeed === 0) return undefined
@@ -1029,13 +1029,22 @@ function blockPaySources(state: GameState, pid: PlayerId, blockerId: string): Pa
 // ブロック宣言（防御側・フラッシュ窓の外）
 function blockMoves(state: GameState, pid: PlayerId): AiMove[] {
     const moves: AiMove[] = []
-    for (const inst of combatants(state.players[pid])) {
-        const paySources = blockPaySources(state, pid, inst.instanceId)
-        if (validateBlock(state, pid, inst.instanceId, paySources) !== null) continue
-        moves.push({
-            action: { type: "block", instanceId: inst.instanceId, ...(paySources ? { paySources } : {}) },
-            reason: `${getCard(inst.cardId).name}でブロック`,
-        })
+    const atkIds = attackingIds(state)
+    const targets: (string | undefined)[] = atkIds.length >= 2 ? atkIds : [undefined]
+    for (const targetAttackerInstanceId of targets) {
+        for (const inst of combatants(state.players[pid])) {
+            const paySources = blockPaySources(state, pid, inst.instanceId, targetAttackerInstanceId)
+            if (validateBlock(state, pid, inst.instanceId, paySources, undefined, false, targetAttackerInstanceId) !== null) continue
+            moves.push({
+                action: {
+                    type: "block",
+                    instanceId: inst.instanceId,
+                    ...(paySources ? { paySources } : {}),
+                    ...(targetAttackerInstanceId !== undefined ? { targetAttackerInstanceId } : {}),
+                },
+                reason: `${getCard(inst.cardId).name}でブロック`,
+            })
+        }
     }
     if (validateTakeLife(state, pid) === null) {
         moves.push({ action: { type: "takeLife" }, reason: "ライフで受ける" })

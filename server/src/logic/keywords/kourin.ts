@@ -12,6 +12,7 @@ import { soulCoreToTrashBlocked, timedPlayerRules } from "../../../../shared/rul
 import { canMoveKourinSoulFromField, godKourinDestSpirits, godKourinSourceGrandwalkers, instIsKourin, kourinCardFieldMagicGrant, kourinCheck, kourinCheckCard, kourinSoulByHandDiscardEffect, kourinSoulToLifeEffect } from "../../../../shared/rules/kourin"
 import { judgeKourinSoul } from "../../../../shared/rules/kourinSoul"
 import { matchesTarget } from "../../../../shared/rules/targetFilter"
+import { isAttacking } from "../../../../shared/rules/battleSides"
 import { instKind } from "../../../../shared/rules/level"
 import { matchesPick } from "../actions/revealAction"
 import { applyFuuin, fuuinDenial } from "./fuuinGate"
@@ -856,7 +857,7 @@ function stackKourin(
         (e) =>
             e.kind === "kourinOriginFreeSummon" &&
             entryActive(state, pid, target, e, preStackLevel) &&
-            (e.whileSelfAttacking !== true || state.battle?.attackerInstanceId === target.instanceId) &&
+            (e.whileSelfAttacking !== true || isAttacking(state, target.instanceId)) &&
             (e.phaseTurn === undefined ||
                 (state.phase === e.phaseTurn.phase &&
                     (e.phaseTurn.turn === "both" || (e.phaseTurn.turn === "own" ? pid === state.turnPlayer : pid !== state.turnPlayer)))) &&

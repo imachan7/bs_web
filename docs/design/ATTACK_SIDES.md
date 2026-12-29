@@ -30,3 +30,18 @@
 - 2枚ともブロックされなければ、ターンプレイヤーが選んだ順にライフを減らし、バーストは両方の後（Q23001・Q23006）
 - 同時アタックの成立後は、条件や発生源が消えてもそのまま（Q23004・Q23005）。もう1枚は「ブロックされない効果を持つ」とは扱わない（Q23012）
 - 宣言は操作に2枚目の `instanceId` を付けて送る。画面は、1枚目を選んだ後にもう1枚を足せるときだけ聞く
+
+### `attackerInstanceId` 読み取り箇所の3分類（段3 監査表）
+
+| 分類 | 扱い | 該当ファイル・箇所 |
+| :-- | :-- | :-- |
+| **1. アタックしているか（所属判定）** | 共有関数 `isAttacking(board, id)` / `attackingIds(board)`（`shared/rules/battleSides.ts`）に統一し、2枚とも該当させる | `shared/cost.ts`（`whileAttacking`・`selfIsAttacking`・`heading:"attack"`・`isSelfInBattle`）、`shared/handBurstEffect.ts`、`shared/magicCondition.ts`、`shared/summon.ts`、`shared/rules/activatedCondition.ts`、`shared/rules/activation.ts`（`isFlashLockedFor`）、`shared/rules/bp.ts`、`shared/rules/constraints.ts`、`shared/rules/coreGate.ts`（L143）、`shared/rules/handCardTax.ts`、`shared/rules/keywordState.ts`、`shared/rules/kourin.ts`、`shared/rules/nexusCount.ts`、`shared/rules/pierceGrant.ts`、`shared/rules/resistance.ts`、`shared/rules/targetFilter.ts`（`attacking`・`inBattle`）、`shared/rules/triggerSuppression.ts`、`server/src/logic/GameState.ts`（`clearBattle`）、`PhaseManager.ts`、`brave.ts`、`actions/bounce.ts`、`actions/braveActions.ts`、`actions/forcedBlock.ts`、`actions/gainTegamotoImajinSide.ts`、`actions/pay.ts`、`actions/pendingHostUTrigger.ts`、`actions/soulDriveAltPay.ts`、`actions/timedEffect.ts`（L172・1001・1041）、`deckMillBonus.ts`、`effectCounters.ts`（`ownAttackerBp`）、`effectTax.ts`、`fieldEventCondition.ts`、`fieldEventTriggers.ts`（`duringSelfAttack`・`subjectNotInBattle`）、`keywords/accel.ts`、`keywords/bunsan.ts`、`keywords/burst.ts`、`keywords/kourin.ts`、`keywords/kourinAdd.ts`、`lifeCores.ts`、`magic/negate.ts`、`magic/resolve.ts`、`magic/targetRequirement.ts`、`removal.ts`（`isInCurrentBattle`・`wasAttacker`）、`state/continuous.ts`（L101・432・1429・1565・1786）、`targeting.ts`、`triggeredCondition.ts`（`selfWasAttacker`）、`triggers.ts`、`uTrigger.ts` |
+| **2. ブロックされた個体・BP比べの相手** | `attackerInstanceId` のまま（ブロック成立時にブロックされた方を `attackerInstanceId` へ入れ替えるため、1対1のBP比較・破壊・ブロック代価がそのまま動く） | `server/src/logic/GameEngine.ts`（`doBlock` のブロック代価・連刃・ブロック通知）、`RuleValidator.ts`（`validateBlock` のブロック成立後・`blockPayCost`・`mustBlock`）、`battleResolve.ts`（BP比較・破壊・`onBattleLose`・`onBattleDestroy`）、`battleOutcomeTriggers.ts`、`blockDeclared.ts`、`blockDiscardToll.ts`、`blockHeavyExhaustToll.ts`、`blockSpiritCoreMoveToll.ts`、`blockSpiritCoreToll.ts`、`choice.ts`（ブロック代価の選択）、`coreRemoval.ts`（`coreFloorBlockingKeywordFor`）、`destroyGate.ts`（`designatedBlockerOnly`）、`effectCounters.ts`（`attackerCost`・`battlingOpponent*`、`coAttacker` は相手無しで 0）、`fieldEventTriggers.ts`（`directedByEffectId`・`subjectBlockingSelf`）、`forcedBlock.ts`、`ifCond.ts`（`blockedAttacker`・`selfBlocked`）、`removal.ts`（`loserRole`・`winnerSurvives`）、`state/continuous.ts`（`blockingSelfOnly`・`opponentBlockersOfOwnKeyword`）、`triggeredCondition.ts`（`battleOpponentMatches`、`coAttacker` は相手無しで false）、`shared/rules/coreGate.ts`（L83 ブロック中の相手）、`shared/rules/targetFilter.ts`（L346 バトル相手）、`public/src/*`（画面は段3のサーバー実装後に別対応） |
+| **3. アタックしているスピリットを対象にする** | 候補に2枚とも出し、単体指定は1枚を選ぶ。「すべて」のときだけ2枚とも（Q23010） | `shared/rules/targetFilter.ts`（`filter.attacking` が `isAttacking` を通るため、単体対象・`all:true` とも自動で2枚を候補化）、`server/src/logic/actions/timedEffect.ts`（`target: "battleAttacker"` L851・1109・1697：2体アタック中かつ対話モードでは1枚を選択させる） |
+
+### アタック回数の数え方（`attacksThisTurn`）
+
+| 箇所 | 数え方（2枚同時アタック時） | 根拠 |
+| :-- | :-- | :-- |
+| `GameEngine.ts:doAttack` の `state.attacksThisTurn += 1` | **1回ぶん**（同時アタックは1回のバトル・1回のアタック宣言として扱う。Q22997・Q23003・Q27668） | ターンの最初のアタック判定（`firstAttackOfTurn` / `firstBattleOfTurn` / `firstAttackOnly`）・「アタック回数N回以上」（`ownAttacksAtLeast` / `attacksThisTurnAtLeast` / `ownAttacksThisTurn`）はすべて `state.attacksThisTurn` を読むため、1回ぶんとして整合する。なお個体単位の `attackedThisTurn`（このターンにアタックしたか）は2枚とも `true` にする |
+

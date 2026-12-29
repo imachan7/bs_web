@@ -54,11 +54,13 @@ export type TriggerRecollect = {
     kind: "attack" | "block"
     attackerPid: PlayerId
     attackerInstanceId: string
+    coAttackerInstanceId?: string // attack のとき。2体同時アタックの2体目（BS49-X08）
     blockerPid?: PlayerId // block のとき。ブロッカーの持ち主（強制ブロックではアタッカー側のこともある）
     blockerInstanceId?: string // block のとき。ブロッカー無しで確定した場合は無い
     blockerInstanceIds?: string[] // block のとき。【連刃】の2体を含むブロッカー全員（1体が場を離れても集め直しを止めない）
     directed: boolean // 指定アタック（『バトル時』の集め方が変わる）
     attackerNotExhausted?: true // 無限刃の指定アタック等、アタック宣言時に疲労しなかった
+    coAttackerNotExhausted?: true // 2体同時アタックの2体目がアタック宣言時に疲労しなかった
     exhaustedInstanceIds?: string[] // block のとき。ブロック宣言で疲労した個体（追加ブロッカーを含む）
     // すでに出た効果の識別子（発生源の instanceId と効果エントリ id の組＝CollectedTrigger.firedKey）。
     // グループ化の key はカード単位なので別に持つ
@@ -479,7 +481,7 @@ export interface PendingChoice {
         // 選んだブレイヴをバトルのアタッカー／ブロッカーに据える
         pid: PlayerId
         instanceIds: string[]
-        role: "attacker" | "blocker" | "coBlocker" // coBlocker＝【連刃】の2体目
+        role: "attacker" | "coAttacker" | "blocker" | "coBlocker" // coAttacker＝2体同時アタックの2体目、coBlocker＝【連刃】の2体目
     }
     coreDestination?: {
         // 破壊されたスピリットのコアの行き先選び（destroyedCoresToSelf。BS20-X01）。**action は解決しない**。
@@ -563,6 +565,7 @@ export interface PendingChoice {
         // activate なら doActivateAbility をやり直す（どちらも破棄済みの枚数分だけ要求が減る形で渡す）
         attackerPid: PlayerId
         instanceId: string
+        coAttackerInstanceId?: string
         mode: "attack" | "activate"
         effectId?: string
         targetSpiritInstanceId?: string
@@ -1132,6 +1135,8 @@ export type ResumeFrame =
           // lifeDamageReplace の確認・解決の続き。ライフが lifeBefore より減っていれば置換が成立、減っていなければ通常のライフ減少をする
           // noLifeReduction＝ライフを動かさない置換（F12①）。実行したかは executed（確認の答え・非対話の解決が明示的に載せる）だけで見る
           settle?: { lifeBefore: number; noLifeReduction?: true; executed?: boolean }
+          // 1体がブロックされた2体同時アタックで、ブロックされなかった側のライフ減少だけをステップ5内で解決し、終わったら compareBattle へ戻る（Q23002・Q23007）
+          coAttackerLifeOnly?: true
       }
     | {
           // 【影武者】で提示した手札のカードの召喚を1枚ずつ進め、最後に元の効果の対象を召喚したスピリットへ付け替えて再入する（Q959）

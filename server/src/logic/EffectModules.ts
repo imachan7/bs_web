@@ -1290,7 +1290,7 @@ export function settleEffectExit<T = undefined>(
 
 // アタックでライフが減る手順の、選択（ライフの[ソウルコア]を含めるか等）からの再開。効果の発揮ではないので、
 // 効果の通知を出さず、「効果でコアが置かれた」等の判定にも効果として見せない（2026-12-27 ユーザー報告）
-const BATTLE_PROCEDURE: ReadonlySet<EffectAction["type"]> = new Set(["applyAttackLifeDamageInternal", "applyAttackLifeDamageGuardInternal"])
+const BATTLE_PROCEDURE: ReadonlySet<EffectAction["type"]> = new Set(["applyAttackLifeDamageInternal", "applyAttackLifeDamageGuardInternal", "chooseCoAttackLifeOrderInternal"])
 
 export function resolveAction(
     state: GameState,

@@ -1,5 +1,6 @@
 // 対象選択の絞り込み（TargetFilter）（shared/rules.ts から分割。判定の規約は shared/rules.ts 冒頭）
 import { nexusInstances } from "./grandwalker"
+import { isAttacking } from "./battleSides"
 import { noteCoverage, noteGrantedFrom } from "../coverage"
 
 import type {
@@ -310,16 +311,16 @@ export function matchesTarget(
     // 「[カード名]以外の」：完全一致の除外（BS20-X01 Lv2・BS20-054）
     if (filter.nameExcludes !== undefined && filter.nameExcludes.some((n) => cardNameIs(inst, n))) return false
     // 「アタックしている」（BS07桜の妖精オウカ）：現在のバトルのアタッカーだけ。バトル外では対象なし
-    if (filter.attackingOnly && board.battle?.attackerInstanceId !== inst.instanceId) return false
+    if (filter.attackingOnly && !isAttacking(board, inst.instanceId)) return false
     if (filter.heavyRested && !inst.heavyRested) return false
     if (filter.notHeavyRested && inst.heavyRested) return false
-    if (filter.notAttacking && board.battle?.attackerInstanceId === inst.instanceId) return false
+    if (filter.notAttacking && isAttacking(board, inst.instanceId)) return false
     if (filter.notBlocking && battleBlockerIds(board.battle).includes(inst.instanceId)) return false
     if (filter.blocking && !battleBlockerIds(board.battle).includes(inst.instanceId)) return false
-    if (filter.notInBattle && (board.battle?.attackerInstanceId === inst.instanceId || battleBlockerIds(board.battle).includes(inst.instanceId))) return false
+    if (filter.notInBattle && (isAttacking(board, inst.instanceId) || battleBlockerIds(board.battle).includes(inst.instanceId))) return false
     if (filter.attackedThisTurn && !inst.attackedThisTurn) return false
     if (filter.underCardsMin !== undefined && (inst.underCards?.length ?? inst.underCount ?? 0) < filter.underCardsMin) return false
-    if (filter.inBattle && board.battle?.attackerInstanceId !== inst.instanceId && !battleBlockerIds(board.battle).includes(inst.instanceId)) return false
+    if (filter.inBattle && !isAttacking(board, inst.instanceId) && !battleBlockerIds(board.battle).includes(inst.instanceId)) return false
     // 指定トリガーの誘発効果を静的に持つものだけ（BS08プテラディア捕獲部隊：『召喚時』効果持ち）
     if (filter.bunshin && inst.bunshinOf === undefined) return false
     // 『召喚時』が『アタック時』に変更されているスピリットは召喚時効果を持たない扱いで、

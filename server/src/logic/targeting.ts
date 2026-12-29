@@ -7,7 +7,7 @@ import { getCard, log, opponentOf, pushSameEffectContinuation, suspend } from ".
 import { applyBothSidesRedirectToCandidates, bothSidesRedirectKeepPid } from "./triggers"
 import { markPays, skipUnpayablePay } from "./actions/pay"
 import type { EffectAttempt, Pierce } from "../../../shared/rules"
-import { battlers, boardResistanceAgainst, effectiveBp, fieldCandidates } from "../../../shared/rules"
+import { battlers, boardResistanceAgainst, effectiveBp, fieldCandidates, isAttacking } from "../../../shared/rules"
 
 // 効果の解決中、自分側の候補から「自分の効果も受けない」（immuneToEffects from:"own"/"any"）を除く。
 // 発生源の持ち主が pid のときだけ見る＝相手側の候補は従来どおり resistanceAgainst（pickEnemy*）が見る
@@ -281,7 +281,7 @@ export function pickOwnKeywordTarget(
         target =
             mine.find(
                 (s) =>
-                    s.instanceId === state.battle?.attackerInstanceId ||
+                    isAttacking(state, s.instanceId) ||
                     s.instanceId === state.battle?.blockerInstanceId,
             ) ?? null
     }

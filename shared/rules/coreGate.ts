@@ -3,6 +3,7 @@
 // 解決中の一時状態（currentEffectSource）は EffectSourceContext で明示的に渡す。
 // 起動能力の宣言時点では未設定＝undefined で、ボタン表示と validateActivateAbility が一致する。
 import { nexusKindRules } from "./grandwalker"
+import { isAttacking } from "./battleSides"
 import type { CardInstance, CardType, PaySource, PlayerId } from "../../server/src/type"
 import type { CoresProtectedRule } from "../../server/src/types/coresProtected"
 import type { Board, BoardPlayer, EffectSourceContext } from "../board"
@@ -140,7 +141,7 @@ function ruleBlocks(r: CoresProtectedRule, a: CoreRemovalAttempt): boolean {
 }
 
 function isInCurrentBattle(board: Board, inst: CardInstance): boolean {
-    return board.battle !== null && (board.battle.attackerInstanceId === inst.instanceId || board.battle.blockerInstanceId === inst.instanceId)
+    return board.battle !== null && (isAttacking(board, inst.instanceId) || board.battle.blockerInstanceId === inst.instanceId)
 }
 
 function effectSourceKeywordMatches(effectSource: EffectSourceContext | undefined, contains: string): boolean {

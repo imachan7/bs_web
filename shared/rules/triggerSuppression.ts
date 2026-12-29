@@ -8,6 +8,7 @@ import { currentLevel, effectSources, hostsOf } from "./level"
 import { entryActive } from "./effectStop"
 import { ownColorSymbolsMet } from "./rensa"
 import { noOpponentTriggerByColor, timedContentsFor, timedContentsOn } from "./constraints"
+import { isAttacking } from "./battleSides"
 
 // 止める対象のカテゴリ。『このスピリットの召喚時』『このブレイヴの召喚時』『このアルティメットの
 // 召喚時』『このネクサスの配置時』はカテゴリが違う（SEMANTICS §3.17）ので、発揮する個体の種別で照らす
@@ -51,7 +52,7 @@ export function triggerStopped(board: Board, owner: PlayerId, inst: CardInstance
     // BS20-072 Lv2（attackEffectsToll）でコアを置かなかったアタッカー：このバトルの間、『アタック時』『バトル時』効果すべて
     // （合体中のブレイヴの『合体アタック時』も含む）。ブロッカーの『バトル時』は対象外
     const kind = card(inst.cardId).type as SuppressedKind
-    return ((printed === "onAttack" || printed === "onBattleStart") && board.battle?.attackEffectsSuppressed === true && inst.instanceId === board.battle.attackerInstanceId) ||
+    return ((printed === "onAttack" || printed === "onBattleStart") && board.battle?.attackEffectsSuppressed === true && isAttacking(board, inst.instanceId)) ||
         isTriggerSuppressed(board, owner, printed, kind) ||
         // globalConstraint "noOpponentTriggerByColor"：封じられるのは『』でカテゴライズされた効果だけで、
         // ネクサスの常在効果による reviveOnDestroy は素通りする（docs/design/CONJUNCTION.md）

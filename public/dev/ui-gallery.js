@@ -2999,6 +2999,35 @@ const SCENES = [
       c.notes.push("ブロッカー指定（アタック側）：候補強調＋指定しないボタン OK")
     },
   },
+  // BS49-X08 創界神アレス【神域】：2体同時アタック（攻め側のもう1枚選び・守り側のブロック先選び）
+  ...["coAttackPick", "coAttackBlock"].map((id) => ({
+    id, name: id === "coAttackPick" ? "21t 同時アタック：もう1枚を選ぶ" : "21u 同時アタック：どちらをブロックするか選ぶ", turn: "opp", phase: "attack",
+    board: () => {
+      const attackers = [{ cardId: "BS49-026", cores: 3 }, { cardId: "BS49-034", cores: 1 }, { cardId: "BS49-031", cores: 1 }, { cardId: "BS01-002", cores: 1 }]
+      const atkSide = base({ reserve: 4, field: { spirits: attackers, nexuses: [], grandwalkers: [{ cardId: "BS49-X08", cores: 2 }] } })
+      const defSide = base({ reserve: 4, field: { spirits: [{ cardId: "BS48-035", cores: 3 }, { cardId: "BS01-002", cores: 1 }], nexuses: [] } })
+      return id === "coAttackPick" ? { me: atkSide, opp: defSide } : { me: defSide, opp: atkSide }
+    },
+    ...(id === "coAttackPick" ? { turn: "me" } : {}),
+    run: async (c) => {
+      const atk = id === "coAttackPick" ? c.A : c.B
+      const def = id === "coAttackPick" ? c.B : c.A
+      await clickSel(atk, '#my-spirits .card[data-card-id="BS49-034"]', 350)
+      // カードを押すだけで選ぶ段に入る大きさでは、「アタック」が「1枚でアタック」に当たるので押さない
+      if (!atk.querySelector('#my-spirits .card[data-card-id="BS49-026"].targetable')) await pressOpt(atk, "アタック", 500)
+      await waitSel(atk, '#my-spirits .card[data-card-id="BS49-026"].targetable')
+      if (atk.querySelector('#my-spirits .card[data-card-id="BS01-002"].targetable')) throw new Error("殻人でないカードが選べる")
+      if (id === "coAttackPick") return
+      await clickSel(atk, '#my-spirits .card[data-card-id="BS49-026"].targetable', 600)
+      await pressOpt(def, "パス", 400)
+      await pressOpt(atk, "パス", 400)
+      if (def.querySelectorAll("#opp-spirits .attacker-mark").length !== 2) throw new Error("アタック中の印が2枚に付いていない")
+      await clickSel(def, '#my-spirits .card[data-card-id="BS48-035"]', 350)
+      if (!def.querySelector("#opp-spirits .targetable")) await pressOpt(def, "ブロック", 500)
+      await waitSel(def, '#opp-spirits .card[data-card-id="BS49-026"].targetable')
+      await waitSel(def, '#opp-spirits .card[data-card-id="BS49-034"].targetable')
+    },
+  })),
   // BS31-004-1 ブロッカー指定済み（防御側：battle.designatedBlockerIds）
   {
     id: "blockerDesignatedDefend", name: "21s ブロッカー指定済み（防御側の画面）", turn: "opp", phase: "attack",

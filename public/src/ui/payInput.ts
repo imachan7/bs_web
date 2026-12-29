@@ -79,8 +79,8 @@ export function submitPaying(): void {
             // 効果による召喚・配置で置くコアに充てる選択（#1428。送らないと通常コアが優先されて消える）
             placeSoulCoreFromReserve: pay.placeSoulCore === true, // 「置かない」も明示する（省略は自動配置になる。#1721）
         }
-        if (pay.forBlock !== undefined) send({ type: "block", instanceId: pay.forBlock.instanceId, ...payment })
-        else if (pay.forAttack !== undefined) send({ type: "attack", instanceId: pay.forAttack.instanceId, ...(pay.forAttack.targetSpiritInstanceId !== undefined ? { targetSpiritInstanceId: pay.forAttack.targetSpiritInstanceId } : {}), ...payment })
+        if (pay.forBlock !== undefined) send({ type: "block", instanceId: pay.forBlock.instanceId, ...(pay.forBlock.targetAttackerInstanceId !== undefined ? { targetAttackerInstanceId: pay.forBlock.targetAttackerInstanceId } : {}), ...payment })
+        else if (pay.forAttack !== undefined) send({ type: "attack", instanceId: pay.forAttack.instanceId, ...(pay.forAttack.coAttackerInstanceId !== undefined ? { coAttackerInstanceId: pay.forAttack.coAttackerInstanceId } : {}), ...(pay.forAttack.targetSpiritInstanceId !== undefined ? { targetSpiritInstanceId: pay.forAttack.targetSpiritInstanceId } : {}), ...payment })
         else send({ type: "resolveChoice", option: pay.forMeisai!.option, ...payment })
         ui.paying = null
         return

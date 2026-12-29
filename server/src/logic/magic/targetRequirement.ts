@@ -12,7 +12,7 @@ import { ownBraveCandidates } from "../actions/destroyOwnBrave"
 import { moveCardCandidates } from "../actions/moveCardsCandidates"
 import { fireEffectHasCandidate } from "../actions/fireEffect"
 import { stripRevealedColor } from "../actions/peekHand"
-import { magicEffectsOf, matchesTarget } from "../../../../shared/rules"
+import { isAttacking, magicEffectsOf, matchesTarget } from "../../../../shared/rules"
 import { magicEffectiveColors } from "../../../../shared/cost"
 import { kourinOriginPositioned } from "../../../../shared/rules/kourinOrigin"
 import { kourinOriginFlashMagicCandidates } from "../../../../shared/rules/kourinOriginMagic"
@@ -159,8 +159,7 @@ function targetMissing(state: GameState, pid: PlayerId, action: EffectAction, ca
     if (action.type === "exhaustAndForceBlock") {
         // 疲労済みも選べる。アタッカー自身は「アタックしていない」で除外（actions/forcedBlock.ts と同じ候補）
         const opp = opponentOf(pid)
-        const attacker = state.battle?.attackerInstanceId
-        const matches = (s: CardInstance) => s.instanceId !== attacker && matchesTarget(state, opp, s, (action.filter ?? {}) as never)
+        const matches = (s: CardInstance) => !isAttacking(state, s.instanceId) && matchesTarget(state, opp, s, (action.filter ?? {}) as never)
         return pickEnemyCandidates(state, opp, Infinity, matches, colors, "magic", "exhaust").length === 0
     }
     if (action.type === "bpMinus") {

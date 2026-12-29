@@ -10,6 +10,7 @@ import {
     countSpiritsWeighted,
     hostsForWhileCombined,
     instHasColor,
+    isAttacking,
     isMagicCard,
     matchesFamilyFilter,
     ownCoresTotal,
@@ -39,12 +40,12 @@ export function fieldEventConditionMet(
     const player = state.players[pid]
     if (cond === "selfInBattle") {
         const selfHosts = inst.braveCombined === true ? hostsForWhileCombined(player, inst, ctx.whileCombined) : [inst]
-        return state.battle != null && selfHosts.some((h) => state.battle!.attackerInstanceId === h.instanceId || battleBlockerIds(state.battle!).includes(h.instanceId))
+        return state.battle != null && selfHosts.some((h) => isAttacking(state, h.instanceId) || battleBlockerIds(state.battle!).includes(h.instanceId))
     } else if (cond === "selfIsAttacking") {
         // キノコノコ：発生源自身が現在のバトルのアタッカーであるときのみ
         // 合体中のブレイヴが発生源なら、アタッカーはホスト（異魔神ブレイヴは whileCombined の側だけを見る）
         const selfAttackers = inst.braveCombined === true ? hostsForWhileCombined(player, inst, ctx.whileCombined) : [inst]
-        return selfAttackers.some((h) => state.battle?.attackerInstanceId === h.instanceId)
+        return selfAttackers.some((h) => isAttacking(state, h.instanceId))
     } else if ("attacksThisTurnAtLeast" in cond) {
         return state.attacksThisTurn >= cond.attacksThisTurnAtLeast
     } else if ("firstAttackOfTurn" in cond) {
