@@ -12,6 +12,7 @@ import { targetableSpirits } from "../targeting"
 import { resolveAction } from "../EffectModules"
 import { finishBlockDeclaration } from "../GameEngine"
 import { isTrashWaiting } from "../../../../shared/rules/waiting"
+import { battleSides } from "../../../../shared/rules/battleSides"
 import {
     instKind,
     blockPaymentRequired,
@@ -154,8 +155,8 @@ export function collectTosshinTriggers(
     const tosshin = battle?.tosshin
     if (!battle || !tosshin || !tosshin.active) return
     if (!byBattle && !byOpponentEffect) return
-    const attackerPid = state.turnPlayer
-    if (ownerPid !== opponentOf(attackerPid)) return
+    const { attackerPid, defenderPid } = battleSides(state)
+    if (ownerPid !== defenderPid) return
     if (battle.blockerInstanceId !== inst.instanceId && battle.coBlockerInstanceId !== inst.instanceId) return
     const attacker = findBattler(state.players[attackerPid], tosshin.attackerInstanceId)
     if (!attacker) return
@@ -194,8 +195,7 @@ export function tryTosshinChainBlock(state: GameState): boolean {
     if (!battle || !tosshin || !tosshin.active || tosshin.nextTargetId === undefined) return false
     const nextId = tosshin.nextTargetId
     delete tosshin.nextTargetId
-    const attackerPid = state.turnPlayer
-    const defenderPid = opponentOf(attackerPid)
+    const { attackerPid, defenderPid } = battleSides(state)
     const attacker = findBattler(state.players[attackerPid], tosshin.attackerInstanceId)
     if (!attacker || instEffectsSuppressed(attacker)) return false
     const target = findBattler(state.players[defenderPid], nextId)

@@ -1,6 +1,7 @@
 // 行動可否判定（召喚条件、コスト支払い可否など）
 // 各関数はエラー理由の文字列を返し、問題なければ null を返す
 import { borrowedFlashAttackEntry, hasSelectableActionMode } from "../../../shared/rules/activation"
+import { battleSides } from "../../../shared/rules/battleSides"
 import { instEffectsSuppressed } from "../../../shared/rules/level"
 import { grandwalkerSkillBlockedFor, nexusInstances, nexusKindRules } from "../../../shared/rules/grandwalker"
 import { combatants, findCombatant } from "../../../shared/rules/tenshin"
@@ -1531,7 +1532,8 @@ export function validateBlock(
     checkingDuty = false,
 ): string | null {
     if (!state.battle) return "バトルが発生していません"
-    if (pid !== opponentOf(state.turnPlayer)) return "防御側ではありません"
+    const { attackerPid, defenderPid } = battleSides(state)
+    if (pid !== defenderPid) return "防御側ではありません"
     // ブロック宣言はフラッシュタイミングの外（フラッシュ①終了後）でのみ可。優先権の有無に関わらずフラッシュ中は宣言できない
     if (state.isFlashTiming) {
         return "フラッシュタイミング中はブロックを宣言できません"
@@ -1539,6 +1541,7 @@ export function validateBlock(
     if (state.battle.blockerInstanceId) return "すでにブロックしています"
     const inst = findCombatant(state.players[pid], instanceId)
     if (!inst) return "対象のスピリットが見つかりません"
+    if (instanceId === state.battle.attackerInstanceId) return "アタックしているスピリットではブロックできません"
     // 複数体ブロック（blockRequiresCount）：必要数がそろうまで宣言を貯めるので同じ個体を二度は選べない
     if ((state.battle.pendingBlockerIds ?? []).includes(instanceId)) {
         return "そのスピリットはすでにブロック宣言しています"
@@ -1551,14 +1554,14 @@ export function validateBlock(
     if (instCostCantAct(state, inst)) {
         return "コストが低いためブロックできません"
     }
-    const costAttacker = state.battle ? findCombatant(state.players[opponentOf(pid)], state.battle.attackerInstanceId) : undefined
+    const costAttacker = findCombatant(state.players[attackerPid], state.battle.attackerInstanceId)
     let fieldCoreToll = 0
     for (const c of costAttacker ? timedContentsOn(state, costAttacker) : []) {
         if (c.type !== "blockCost") continue
         if (c.cost === "destroyOwnSpirit" || c.cost === "heavyExhaustOwnSpirit" || c.cost === "spiritCoreToVoid" || c.cost === "spiritCoreToTrash" || c.cost === "reserveCoreToTrash") continue
         if ((c.cost === "lifeCoreToReserve" || c.cost === "lifeCoreToVoid") && (!c.ultimateOnly || instKind(inst) === "ultimate")) {
             const availLife = c.cost === "lifeCoreToVoid" ? normalLifeOf(state, pid) : state.players[pid].life
-            if (availLife < c.count || !canPayLife(state, lifeCostQuery(pid, c.count, null, opponentOf(pid)))) return "ライフのコアが足りないためブロックできません"
+            if (availLife < c.count || !canPayLife(state, lifeCostQuery(pid, c.count, null, attackerPid))) return "ライフのコアが足りないためブロックできません"
         }
         if (c.cost === "fieldCoreToTrash") fieldCoreToll += c.count
         if (c.cost === "discardHand" && (state.players[pid].hand.length < c.count || !canDiscardHand(state, pid))) return "手札を破棄できないためブロックできません"
@@ -1592,16 +1595,16 @@ export function validateBlock(
     }
     const selfTollReason = blockSelfCoreTollReason(state, pid, inst)
     if (selfTollReason !== null) return selfTollReason
-    const reserveTollReason = blockReserveTollReason(state, pid, opponentOf(pid), costAttacker)
+    const reserveTollReason = blockReserveTollReason(state, pid, attackerPid, costAttacker)
     if (reserveTollReason !== null) return reserveTollReason
-    if (blockExhaustSpiritRequired(state, opponentOf(pid), costAttacker) && blockExhaustSpiritCandidates(state, pid, instanceId, opponentOf(pid), costAttacker).length === 0) {
+    if (blockExhaustSpiritRequired(state, attackerPid, costAttacker) && blockExhaustSpiritCandidates(state, pid, instanceId, attackerPid, costAttacker).length === 0) {
         return "疲労させるスピリットがいないためブロックできません"
     }
     // 制約 blockSpiritAllCoresToTrash：コアすべて（count 省略）は発生源ごとに別の1体から置くので、
     // 候補の和集合がコアすべての支払い数に足りなければブロックできない（destroyOwnSpirit と同じ数え方）
-    const spiritCoreTolls = blockSpiritCoreTolls(state, opponentOf(pid), costAttacker)
+    const spiritCoreTolls = blockSpiritCoreTolls(state, attackerPid, costAttacker)
     if (spiritCoreTolls.length > 0) {
-        const pools = spiritCoreTolls.map((toll) => blockSpiritCoreCandidates(state, pid, instanceId, opponentOf(pid), toll))
+        const pools = spiritCoreTolls.map((toll) => blockSpiritCoreCandidates(state, pid, instanceId, attackerPid, toll))
         const allCoreCount = spiritCoreTolls.filter((toll) => toll.count === undefined).length
         const union = new Set(pools.flatMap((pool) => pool.map((sp) => sp.instanceId)))
         if (pools.some((pool) => pool.length === 0) || (allCoreCount > 0 && union.size < allCoreCount)) {
@@ -1621,7 +1624,7 @@ export function validateBlock(
     // 指定個体が全員ブロックできなくなっていたら指定は無いものとして通常の義務に戻る
     const designated = designatedBlockers(state, pid)
     if (designated.length > 0 && !designated.some((s) => s.instanceId === instanceId)) return "相手の効果により、指定されたスピリット/アルティメットでブロックしなければなりません"
-    const payNeed = blockPayCost(state, opponentOf(pid), costAttacker)
+    const payNeed = blockPayCost(state, attackerPid, costAttacker)
     if (payNeed + fieldCoreToll > 0) {
         // fieldCoreToTrash 分はフィールドのコアでしか払えない（paySources の合計がその分以上あること）。
         // 合計（blockPayCost＋fieldCoreToTrash）の残りはリザーブで払える（#1715：同時にある場合も1回の支払いで見る）
@@ -1640,11 +1643,7 @@ export function validateBlock(
         return "このブロックにコストは要りません"
     }
 
-    const attackerPid = opponentOf(pid)
-    const attacker = findCombatant(
-        state.players[attackerPid],
-        state.battle.attackerInstanceId,
-    )
+    const attacker = costAttacker
 
     // 制約判定（cantBlock / cantBlockLowerBp / unblockableBy）はクライアントの
     // ブロック可能ハイライトと同一の共有実装を使う
@@ -1784,8 +1783,9 @@ function hasLegalBlocker(
         if (validateBlock(state, pid, s.instanceId, undefined, undefined, true) !== null) return false
         // コストの支払いは任意なので、支払いが要るブロックは強制できない
         if (state.battle) {
-            const atk = findCombatant(state.players[opponentOf(pid)], state.battle.attackerInstanceId)
-            if (blockPayCost(state, opponentOf(pid), atk) > 0 || blockReserveToTrashCount(state, opponentOf(pid), atk) > 0 || blockFieldCoreTollCount(state, atk) > 0 || blockExhaustSpiritRequired(state, opponentOf(pid), atk) || blockHeavyExhaustRequired(state, atk) || blockSpiritCoreRequired(state, opponentOf(pid), atk) || blockSpiritCoreMoveRequired(state, atk)) return false
+            const { attackerPid } = battleSides(state)
+            const atk = findCombatant(state.players[attackerPid], state.battle.attackerInstanceId)
+            if (blockPayCost(state, attackerPid, atk) > 0 || blockReserveToTrashCount(state, attackerPid, atk) > 0 || blockFieldCoreTollCount(state, atk) > 0 || blockExhaustSpiritRequired(state, attackerPid, atk) || blockHeavyExhaustRequired(state, atk) || blockSpiritCoreRequired(state, attackerPid, atk) || blockSpiritCoreMoveRequired(state, atk)) return false
         }
         if (forcedBy && blockForceResisted(state, pid, s, forcedBy)) return false
         return true
@@ -1816,17 +1816,18 @@ function blockForceResisted(
 // hasBlocker だと cantBlock 等でブロックできない個体を数えて防御側が詰むので hasLegalBlocker で見る（part65 §C）
 function blockDuty(state: GameState, pid: PlayerId): { kind: "clash" | "effect"; includeUltimate?: true } | null {
     if (!state.battle) return null
-    const attacker = findCombatant(state.players[state.turnPlayer], state.battle.attackerInstanceId)
+    const { attackerPid } = battleSides(state)
+    const attacker = findCombatant(state.players[attackerPid], state.battle.attackerInstanceId)
     if (!attacker) return null
     if (
-        spiritHasKeyword(state, state.turnPlayer, attacker, "clash") &&
-        hasLegalBlocker(state, pid, undefined, { pid: state.turnPlayer, inst: attacker })
+        spiritHasKeyword(state, attackerPid, attacker, "clash") &&
+        hasLegalBlocker(state, pid, undefined, { pid: attackerPid, inst: attacker })
     ) {
-        noteHeldKeyword(state, state.turnPlayer, attacker, "clash")
+        noteHeldKeyword(state, attackerPid, attacker, "clash")
         return { kind: "clash" }
     }
-    const mustBlock = hasMustBlockAgainst(state, state.turnPlayer, attacker)
-    if (mustBlock && hasLegalBlocker(state, pid, mustBlock.blockerMaxBp, { pid: state.turnPlayer, inst: mustBlock.source, ...(mustBlock.includeUltimate ? { includeUltimate: true } : {}) })) {
+    const mustBlock = hasMustBlockAgainst(state, attackerPid, attacker)
+    if (mustBlock && hasLegalBlocker(state, pid, mustBlock.blockerMaxBp, { pid: attackerPid, inst: mustBlock.source, ...(mustBlock.includeUltimate ? { includeUltimate: true } : {}) })) {
         return { kind: "effect", ...(mustBlock.includeUltimate ? { includeUltimate: true } : {}) }
     }
     return null
@@ -1837,7 +1838,8 @@ export function renjinActive(state: GameState): boolean {
     const renjin = state.battle?.renjin
     if (!renjin) return false
     if (renjin.levels === undefined) return true
-    const attacker = findCombatant(state.players[state.turnPlayer], renjin.sourceInstanceId)
+    const { attackerPid } = battleSides(state)
+    const attacker = findCombatant(state.players[attackerPid], renjin.sourceInstanceId)
     return attacker !== undefined && renjin.levels.includes(currentLevel(attacker).level)
 }
 
@@ -1847,15 +1849,16 @@ export function renjinActive(state: GameState): boolean {
 export function renjinObligation(state: GameState, pid: PlayerId): { legal: CardInstance[]; affected: CardInstance[] } | null {
     const renjin = state.battle?.renjin
     if (!renjin || !state.battle || state.battle.blockerInstanceId !== null || !renjinActive(state)) return null
+    const { attackerPid } = battleSides(state)
     const legal = battlers(state.players[pid]).filter((s) => validateBlock(state, pid, s.instanceId, undefined, undefined, true) === null)
-    const attacker = findCombatant(state.players[opponentOf(pid)], state.battle.attackerInstanceId)
+    const attacker = findCombatant(state.players[attackerPid], state.battle.attackerInstanceId)
     const tollFree =
-        blockPayCost(state, opponentOf(pid), attacker) === 0 &&
-        blockReserveToTrashCount(state, opponentOf(pid), attacker) === 0 &&
+        blockPayCost(state, attackerPid, attacker) === 0 &&
+        blockReserveToTrashCount(state, attackerPid, attacker) === 0 &&
         blockFieldCoreTollCount(state, attacker) === 0 &&
-        !blockExhaustSpiritRequired(state, opponentOf(pid), attacker) &&
+        !blockExhaustSpiritRequired(state, attackerPid, attacker) &&
         !blockHeavyExhaustRequired(state, attacker) &&
-        !blockSpiritCoreRequired(state, opponentOf(pid), attacker) &&
+        !blockSpiritCoreRequired(state, attackerPid, attacker) &&
         !blockSpiritCoreMoveRequired(state, attacker)
     const affected = !tollFree
         ? []
@@ -1864,19 +1867,19 @@ export function renjinObligation(state: GameState, pid: PlayerId): { legal: Card
                   boardResistanceAgainst(state, pid, s, {
                       op: "other",
                       scope: "area",
-                      actorPid: opponentOf(pid),
+                      actorPid: attackerPid,
                       sourceType: "spirit",
                       sourceColors: renjin.sourceColors,
                   }) === null,
           )
-    if (affected.length > 0 && attacker) noteHeldKeyword(state, opponentOf(pid), attacker, "renjin")
+    if (affected.length > 0 && attacker) noteHeldKeyword(state, attackerPid, attacker, "renjin")
     return { legal, affected }
 }
 
 // BS31-004-1 で指定され、いまブロックできる個体（宣言済みの個体は除く）。
 // 判定本体は shared/block.ts の designatedBlockerIds に集約し、ここでは ID から個体を引く
 export function designatedBlockers(state: GameState, pid: PlayerId): CardInstance[] {
-    return designatedBlockerIds(state, pid, opponentOf(pid))
+    return designatedBlockerIds(state, pid, battleSides(state).attackerPid)
         .map((id) => findBattler(state.players[pid], id))
         .filter((s): s is CardInstance => s !== undefined)
 }
@@ -1922,8 +1925,7 @@ export function blockerDesignateOffer(
     const battle = state.battle
     if (!battle || battle.blockerInstanceId !== null || battle.forcedBlockerInstanceId || battle.directedTargetInstanceId) return null
     if ((battle.designatedBlockerIds ?? []).length > 0) return null
-    const attackerPid = state.turnPlayer
-    const defenderPid = opponentOf(attackerPid)
+    const { attackerPid, defenderPid } = battleSides(state)
     const attacker = findBattler(state.players[attackerPid], battle.attackerInstanceId)
     if (!attacker || instKind(attacker) !== "spirit") return null
     const renjin = renjinActive(state)
@@ -1959,7 +1961,7 @@ export function blockerDesignateOffer(
 
 export function validateTakeLife(state: GameState, pid: PlayerId): string | null {
     if (!state.battle) return "バトルが発生していません"
-    if (pid !== opponentOf(state.turnPlayer)) return "防御側ではありません"
+    if (pid !== battleSides(state).defenderPid) return "防御側ではありません"
     // ブロック宣言済みならライフでは受けられない
     if (state.battle.blockerInstanceId) return "すでにブロックしています"
     // 複数体ブロック（blockRequiresCount）で1体目まで宣言した後は、宣言を撤回してライフで受けることはできない。

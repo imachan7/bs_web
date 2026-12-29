@@ -10,7 +10,7 @@ import { findInstanceAnywhere, getCard } from "./GameState"
 import { lastAllTargetedDiscardedOf, lastEmptiedSpiritsOf, lastLeftCombinedOf, lastLeftCostOf, lastMovedOf, lastMovedSoulCoreToTrashOf, lastRevealedAddedToHandOf, lastTargetsOf } from "./record"
 import { keishoExcludedTeamAtLeast } from "../../../shared/rules/soulCore"
 import type { CardPick, EffectAction, GameState, PlayerId, SymbolMark } from "../type"
-import { braveBothSlotsMet, combinedSpiritSymbolColors, effectiveBp, matchesTarget, ownAllBattlersHaveFamily, ownAllHaveFamily, ownAllHaveTeam, ownAllNexusesHaveFamily, ownAllSpiritsHaveFamily, ownFamilyNameKindsAtLeast, ownTeamAtLeast } from "../../../shared/rules"
+import { braveBothSlotsMet, battleSides, combinedSpiritSymbolColors, effectiveBp, matchesTarget, ownAllBattlersHaveFamily, ownAllHaveFamily, ownAllHaveTeam, ownAllNexusesHaveFamily, ownAllSpiritsHaveFamily, ownFamilyNameKindsAtLeast, ownTeamAtLeast } from "../../../shared/rules"
 import { ownImajinHasTwoSpirits } from "../../../shared/rules/imajin"
 import { matchingGrandwalkers } from "../../../shared/rules/grandwalker"
 import { findCombatant } from "../../../shared/rules/tenshin"
@@ -108,8 +108,9 @@ export function ifCondMet(
                 state.battle?.attackerInstanceId && state.battle.blockerInstanceId === self?.instanceId
                     ? (findSpiritAny(state, state.battle.attackerInstanceId) ??
                           (() => {
-                              const attackerInst = findCombatant(state.players[state.turnPlayer], state.battle!.attackerInstanceId!)
-                              return attackerInst !== undefined ? { pid: state.turnPlayer, inst: attackerInst } : null
+                              const { attackerPid } = battleSides(state)
+                              const attackerInst = findCombatant(state.players[attackerPid], state.battle!.attackerInstanceId!)
+                              return attackerInst !== undefined ? { pid: attackerPid, inst: attackerInst } : null
                           })())
                     : null,
                 normalizeFilter(ctx, { filter: cond.blockedAttacker }),

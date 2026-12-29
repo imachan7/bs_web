@@ -279,6 +279,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `attackStepUnavailable`（fn）：pid がいまのターンのアタックステップを行えないか（「お互い、アタックステップは行えず」と、上の「次のターンのアタックステップを行えない」）
 - `attackStepEndBlockedByEffect`（fn）：S4：actorPid の効果によるアタックステップ終了が止められているか（継続の globalConstraint と期間つき playerRule の両方を1か所で判定。Q75…
 
+## shared/rules/battleSides.ts
+
+- `battleSides`（fn）
+
 ## shared/rules/bounceGate.ts
 
 - `BounceTo`（型）

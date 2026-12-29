@@ -7,6 +7,7 @@
 import type { CardInstance, CardType, Color, PlayerId } from "../server/src/type"
 import type { Board } from "./board"
 import { coreRemovalAllowed, normalCoresOn, normalReserveOf } from "./rules/coreGate"
+import { battleSides } from "./rules/battleSides"
 import { blockSelfCoreTollCheck, selfCoreToVoidToll, soulCoreToTrashBlocked } from "./rules/constraints"
 import { exhaustBoardResistance, spiritExhaustDenial, type ExhaustCause } from "./rules/exhaustGate"
 import { instKind, instMinLevelCores } from "./rules/level"
@@ -795,7 +796,7 @@ export function mustBlockDuty(
 ): { designatedIds: string[]; anyBlockIds: string[] } {
     const empty = { designatedIds: [], anyBlockIds: [] }
     if (!board.battle) return empty
-    const attackerPid: PlayerId = defenderPid === "p1" ? "p2" : "p1"
+    const { attackerPid } = battleSides(board)
     const attacker = findCombatant(board.players[attackerPid], board.battle.attackerInstanceId)
     if (
         blockPayCost(board, attackerPid, attacker) > 0 ||

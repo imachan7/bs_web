@@ -1,5 +1,6 @@
 // GameState / PlayerState の状態生成・更新の土台
 import { nexusInstances } from "../../../shared/rules/grandwalker"
+import { battleSides } from "../../../shared/rules/battleSides"
 import { findCombatant } from "../../../shared/rules/tenshin"
 import { takeFromTrash } from "./zones/trash"
 import { deckFaceUpEntries, onDeckRemoveAt, onDeckRemoveTop } from "./zones/deckFaceUp"
@@ -841,8 +842,8 @@ function collectMidBattleDeferred(state: GameState, timing: "atBattleEnd" | "atB
             r.deferredKey !== undefined ? [r.deferredKey] : [],
         ),
     )
-    const attackerPid = state.turnPlayer
-    const blockerPid = battle.blockerPid ?? opponentOf(attackerPid)
+    const { attackerPid, defenderPid } = battleSides(state)
+    const blockerPid = battle.blockerPid ?? defenderPid
     const participants: { pid: PlayerId; inst: CardInstance | undefined; role: "attacker" | "blocker" }[] = [
         { pid: attackerPid, inst: findCombatant(state.players[attackerPid], battle.attackerInstanceId), role: "attacker" },
         ...[battle.blockerInstanceId, battle.coBlockerInstanceId]

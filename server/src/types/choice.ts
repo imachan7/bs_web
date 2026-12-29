@@ -1082,6 +1082,7 @@ export type ResumeFrame =
           kind: "battleResolve"
           step: number // 次に実行するステップ番号（BATTLE_STEPS の並び）
           attackerPid: PlayerId
+          defenderPid?: PlayerId // アタックされているプレイヤー。省略＝ターンプレイヤーの相手
           attackerInstanceId: string
           blockerInstanceId: string
           blockerPid?: PlayerId // 省略＝防御側。強制ブロックでアタッカーと同じ陣営のとき attackerPid が入る
@@ -1120,6 +1121,7 @@ export type ResumeFrame =
           kind: "lifeDamageResolve"
           step: number
           attackerPid: PlayerId
+          defenderPid?: PlayerId // アタックされているプレイヤー。省略＝ターンプレイヤーの相手
           attackerSnapshot: CardInstance
           dealt: number
           lifeTriggers: boolean // 「ライフが減ったとき」系を発火するか（ライフ0で敗北が決まったときは発火しない）

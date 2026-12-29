@@ -1,7 +1,7 @@
 // ブロック宣言の後に誘発する効果を1つの列にして同時発揮として解決する
 // （TIMING_CHART ＞３-2B・§0-3。2026-10-08 ユーザー確認：解決順はターンプレイヤーが選ぶ）。
 // ブロッカーの疲労による「疲労したとき」も同じ列に入れる（2026-11-03 ユーザー確認。アタック側と同じ）
-import { instKind } from "../../../shared/rules"
+import { battleSides, instKind } from "../../../shared/rules"
 import type { CardInstance, EffectAction, EventBurstCheck, GameState, PlayerId, ResumeFrame, TriggerRecollect } from "../type"
 import { findCombatant } from "../../../shared/rules/tenshin"
 import { fieldInstanceIdsOf, findBattler, getCard, log, opponentOf, pushResumeFrames, recollectNewTriggers, resolveInOrder } from "./GameState"
@@ -107,7 +107,7 @@ export function collectBlockTriggers(
         }
     }
     const blockerIds = [instanceId, ...(coBlockerInstanceId !== undefined ? [coBlockerInstanceId] : [])]
-    const attackerPid = state.turnPlayer // 強制ブロックではブロッカーの持ち主(pid)＝アタッカー側なので opponentOf(pid) は使えない
+    const { attackerPid } = battleSides(state)
     const attacker = findCombatant(state.players[attackerPid], attackerId)
     // アタッカーの『このスピリットのバトル時』のうちバトル相手を条件に持つもの
     // （condition.battleOpponentMatches）は、アタック宣言の時点ではブロッカーがまだ
@@ -174,7 +174,7 @@ export function resolveBlockDeclared(
     // 宣言時点でフィールドに無かったカードの効果は足さない
     const recollect: TriggerRecollect = {
         kind: "block",
-        attackerPid: state.turnPlayer,
+        attackerPid: battleSides(state).attackerPid,
         attackerInstanceId: battle.attackerInstanceId,
         blockerPid: pid,
         ...(blocker !== undefined ? { blockerInstanceId: blocker.instanceId } : {}),
@@ -220,7 +220,7 @@ export function exhaustDeclaredBlocker(
     attacker: CardInstance,
     withKyoshu: boolean,
 ): boolean {
-    const attackerPid = opponentOf(defenderPid)
+    const { attackerPid } = battleSides(state)
     // ブロックのルール変更（blockersMustBeRested。BS32-018-2、Q5392）：疲労状態でブロックしたスピリットは、
     // 疲労させる代わりに回復する。ルール変更なので耐性（装甲・効果を受けない）は見ない。
     // 回復は唯一の入口 refreshSpirit を通す（重疲労は疲労へ1段戻るだけ、回復を止める印もその判定どおり）

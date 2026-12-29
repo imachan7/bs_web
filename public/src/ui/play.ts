@@ -1,7 +1,7 @@
 // 対戦中のクリック操作：手札・スピリットを押したときの召喚・アタック・選択の応答
 import { nexusKindRules } from "../../../shared/rules/grandwalker"
 import type { CardData, GameAction, GameView, PaySource } from "../../../server/src/type"
-import { accelOf, battlers, findCombatant, ownHandKeyword, onlyColors, magicEffectsOf } from "../../../shared/rules"
+import { accelOf, battleSides, battlers, findCombatant, ownHandKeyword, onlyColors, magicEffectsOf } from "../../../shared/rules"
 import { isChangeEntry } from "../../../shared/rules/targetFilter"
 import { handUsageOptions, handUseDenialReason, tegamotoFaceDownUsageOptions, tegamotoUsageOptions, trashKourinOptions, type HandUsageOption } from "../../../shared/rules/handUsage"
 import type { SummonMode } from "../../../shared/rules/summonModes"
@@ -63,7 +63,7 @@ export function confirmExtraCost(action: GameAction): boolean {
     }
     if (action.type === "block") {
         const battle = view.battle
-        const attacker = battle ? findCombatant(view.players[view.you === "p1" ? "p2" : "p1"], battle.attackerInstanceId) : undefined
+        const attacker = battle ? findCombatant(view.players[battleSides(view).attackerPid], battle.attackerInstanceId) : undefined
         const costs = attacker ? timedContentsOn(view, attacker) : []
         if (costs.some((c) => c.type === "blockCost" && c.cost === "discardHand")) {
             return window.confirm(tr`ブロックするには、手札1枚を破棄する必要があります。\n\n破棄してブロックしますか？`)
@@ -1142,7 +1142,7 @@ export function onMySpiritClick(instanceId: string): void {
     }
 
     const myTurn = view.turnPlayer === view.you
-    const isDefender = !!view.battle && !myTurn
+    const isDefender = !!view.battle && battleSides(view).defenderPid === view.you
     // ブロック宣言はフラッシュタイミングの外（フラッシュ①終了後）でのみ行える
     const canDefend = isDefender && !view.isFlashTiming
 
@@ -1151,7 +1151,7 @@ export function onMySpiritClick(instanceId: string): void {
         if (designated.length > 0 && !designated.includes(instanceId)) return
         // ブロックの追加コスト（blockPayCost＋fieldCoreToTrash）：リザーブで払えるならそのまま送り、足りなければ支払いモードへ入る。
         // fieldCoreToTrash（BS25-015）はフィールドのコアでしか払えないので、必ず支払いモードで払い元を選ばせる（#1715）
-        const attackerPid = opponentOf(view.you)
+        const { attackerPid } = battleSides(view)
         const attackerId = view.battle?.attackerInstanceId
         const attacker = findCombatant(view.players[attackerPid], attackerId)
         const payNeed = blockPayCost(view, attackerPid, attacker)

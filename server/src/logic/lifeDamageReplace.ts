@@ -2,9 +2,9 @@
 import { entryActive } from "../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../shared/coverage"
 import type { CardInstance, EffectAction, GameState, PlayerId, ResumeFrame } from "../type"
-import { currentLevel, findInstanceAnywhere, getCard, opponentOf, pushResumeFrames } from "./GameState"
+import { currentLevel, findInstanceAnywhere, getCard, pushResumeFrames } from "./GameState"
 import { matchesFamilyFilter, resolveAction } from "./EffectModules"
-import { effectSources } from "../../../shared/rules"
+import { battleSides, effectSources } from "../../../shared/rules"
 import { requestActivationConfirm } from "./targeting"
 
 type LifeFrame = Extract<ResumeFrame, { kind: "lifeDamageResolve" }>
@@ -55,9 +55,9 @@ function reductionOf(state: GameState, attackerPid: PlayerId, c: Candidate): num
     const sim = structuredClone(state)
     sim.interactiveTargets = false
     sim.pendingChoice = null
-    const oppPid = opponentOf(attackerPid)
+    const { defenderPid } = battleSides(state)
     resolveAction(sim, attackerPid, findInstanceAnywhere(sim, c.source.instanceId) ?? null, c.effect.action)
-    return state.players[oppPid].life - sim.players[oppPid].life
+    return state.players[defenderPid].life - sim.players[defenderPid].life
 }
 
 // ライフ以外の盤面の写し（ライフを動かさない置換の「効くか」の判定に使う。ログや選択待ちは含めない）
@@ -123,14 +123,16 @@ export function startLifeDamageReplace(
     if (!chosen) return null
     const { source, effect } = chosen
     noteCoverage(effect, "lifeDamageReplace")
+    const { defenderPid } = battleSides(state)
     const frame: LifeFrame = {
         kind: "lifeDamageResolve",
         step: 0,
         attackerPid,
+        defenderPid,
         attackerSnapshot: { ...attacker },
         dealt: 0,
         lifeTriggers: false,
-        settle: { lifeBefore: state.players[opponentOf(attackerPid)].life, ...(effect.noLifeReduction ? { noLifeReduction: true as const } : {}) },
+        settle: { lifeBefore: state.players[defenderPid].life, ...(effect.noLifeReduction ? { noLifeReduction: true as const } : {}) },
     }
     if (state.interactiveTargets) {
         const { prompt, accept } = lifeDamageReplaceConfirmText(source, effect)

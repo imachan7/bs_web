@@ -3,6 +3,7 @@ import type { EffectAction, GameAction, GameView, PendingChoice, PlayerId } from
 import { getCard } from "../logic/GameState"
 import { canBlock } from "../../../shared/block"
 import {
+    battleSides,
     battlers,
     currentLevel,
     effectiveBp,
@@ -153,10 +154,11 @@ function scoreTargetChoice(view: GameView, me: PlayerId, choice: PendingChoice, 
                 let score = 65 + strength + syms * 4 + combinedBonus + fxBonus
                 if (view.turnPlayer === me) {
                     if (syms > 0 && canWinCombatAgainstBlockers(view, me, found.inst)) score += 16
-                } else if (view.battle && view.battle.blockerInstanceId === null) {
-                    const atk = battlers(view.players[opp]).find((s) => s.instanceId === view.battle!.attackerInstanceId)
-                    if (atk && canBlock(view, me, found.inst, opp, atk) === null) {
-                        score += combatBp(view, me, found.inst, "blocker") > effectiveBp(view, opp, atk) ? 24 : 10
+                } else if (view.battle && view.battle.blockerInstanceId === null && battleSides(view).defenderPid === me) {
+                    const { attackerPid } = battleSides(view)
+                    const atk = battlers(view.players[attackerPid]).find((s) => s.instanceId === view.battle!.attackerInstanceId)
+                    if (atk && canBlock(view, me, found.inst, attackerPid, atk) === null) {
+                        score += combatBp(view, me, found.inst, "blocker") > effectiveBp(view, attackerPid, atk) ? 24 : 10
                     }
                 }
                 return score

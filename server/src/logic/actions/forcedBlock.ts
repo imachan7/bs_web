@@ -12,14 +12,14 @@ import {
     resistanceAgainst,
     tryInteractiveTargetChoice,
 } from "../EffectModules"
-import { matchesTarget } from "../../../../shared/rules"
+import { battleSides, matchesTarget } from "../../../../shared/rules"
 import { redirectReentryId, settleOne } from "../designation"
 import { attemptOf, exhaustCauseOf, normalizeFilter, SELF_REQUIRED } from "./filter"
 
 const exhaustAndForceBlockHandler: ActionHandler<"exhaustAndForceBlock"> = (ctx, action) => {
     const { state, owner, opp, self, sourceName, srcColors, srcType, targetInstanceId } = ctx
     const battle = state.battle
-    if (!battle || state.turnPlayer !== opp || battle.blockerInstanceId) {
+    if (!battle || battleSides(state).attackerPid !== opp || battle.blockerInstanceId) {
         log(state, `${sourceName}：ブロック前の相手のアタック中ではないため、効果がなかった。`)
         return
     }

@@ -22,7 +22,7 @@ import { tryShoraiOnBattleEnd } from "./keywords/shorai"
 import { tryTosshinChainBlock } from "./keywords/tosshin"
 import { matchesPick } from "./actions/revealAction"
 import type { EffectAttempt } from "../../../shared/rules"
-import { instKind, battlers, blockPaymentRequired, cantBlockReason, directAttackFilter, effectSources, spiritHasKeywordOrLabel, hasGlobalConstraint, timedBattleContents, timedContentsFor, timedContentsOn, timedPlayerRules, boardResistanceAgainst, instEffectsSuppressed, instIsCombined, lifeDamageLimit, bravesOf, effectiveBp, instAllCosts } from "../../../shared/rules"
+import { instKind, battleSides, battlers, blockPaymentRequired, cantBlockReason, directAttackFilter, effectSources, spiritHasKeywordOrLabel, hasGlobalConstraint, timedBattleContents, timedContentsFor, timedContentsOn, timedPlayerRules, boardResistanceAgainst, instEffectsSuppressed, instIsCombined, lifeDamageLimit, bravesOf, effectiveBp, instAllCosts } from "../../../shared/rules"
 import { recordTimed } from "./state/continuous"
 import { unblockableReason } from "../../../shared/block"
 import {
@@ -72,8 +72,7 @@ export function takeOverBattle(state: GameState, pid: PlayerId, leavingInstanceI
 // 解決時点の状態を読む
 export function resolveLifeDamage(state: GameState, unblockedFired = false): void {
     if (!state.battle) return
-    const attackerPid = state.turnPlayer
-    const defenderPid = opponentOf(attackerPid)
+    const { attackerPid, defenderPid } = battleSides(state)
     const attacker = findCombatant(
         state.players[attackerPid],
         state.battle.attackerInstanceId,
@@ -92,7 +91,7 @@ export function resolveLifeDamage(state: GameState, unblockedFired = false): voi
         if (state.winner) return
         if (state.pendingChoice) {
             // step -1：onUnblocked の選択待ちのあと、ライフ減少の判定から続ける
-            pushResumeFrames(state, [{ kind: "lifeDamageResolve", step: -1, attackerPid, attackerSnapshot: { ...attacker }, dealt: 0, lifeTriggers: false }])
+            pushResumeFrames(state, [{ kind: "lifeDamageResolve", step: -1, attackerPid, defenderPid, attackerSnapshot: { ...attacker }, dealt: 0, lifeTriggers: false }])
             return
         }
     }
@@ -106,7 +105,7 @@ export function resolveLifeDamage(state: GameState, unblockedFired = false): voi
     if (state.winner) return
     if (state.pendingChoice) {
         // step -1：予約の選択待ちのあと、ライフ減少の判定から続ける
-        pushResumeFrames(state, [{ kind: "lifeDamageResolve", step: -1, attackerPid, attackerSnapshot: { ...attacker }, dealt: 0, lifeTriggers: false }])
+        pushResumeFrames(state, [{ kind: "lifeDamageResolve", step: -1, attackerPid, defenderPid, attackerSnapshot: { ...attacker }, dealt: 0, lifeTriggers: false }])
         return
     }
 
@@ -140,7 +139,7 @@ export function resolveLifeDamage(state: GameState, unblockedFired = false): voi
 // 持ち主が使える守り方を聞いてから、アタックのぶんライフを減らす。
 // 手札のマジックを使ったら（BS41-091）、減る数と残りの守り方が変わるので、ここから聞き直す
 function settleAttackLifeDamage(state: GameState, attackerPid: PlayerId, attacker: CardInstance, guardsAsked = false, usedExcludeRecordIds: readonly number[] = []): void {
-    const defenderPid = opponentOf(attackerPid)
+    const { defenderPid } = battleSides(state)
     const defender = state.players[defenderPid]
     const limit = lifeDamageLimit(state, defenderPid, attacker)
     if (limit.max === 0) {
@@ -209,7 +208,7 @@ function redirectAttackLifeDamageToAttacker(state: GameState, defenderPid: Playe
 }
 
 function applyNormalLifeDamage(state: GameState, attackerPid: PlayerId, attacker: CardInstance, max: number): void {
-    const defenderPid = opponentOf(attackerPid)
+    const { defenderPid } = battleSides(state)
     const redirected = redirectAttackLifeDamageToAttacker(state, defenderPid, attackerPid, attacker)
     const victimPid = redirected ? attackerPid : defenderPid
     const victim = state.players[victimPid]
@@ -256,7 +255,7 @@ function finishNormalLifeDamage(
     soulFromLife: boolean,
     victimPid?: PlayerId,
 ): void {
-    const defenderPid = opponentOf(attackerPid)
+    const { defenderPid } = battleSides(state)
     const actualVictimPid = victimPid ?? defenderPid
     const redirected = actualVictimPid !== defenderPid
     const victim = state.players[actualVictimPid]
@@ -319,7 +318,7 @@ export const applyAttackLifeDamageGuardInternalHandler: ActionHandler<"applyAtta
         clearBattle(ctx.state)
         return
     }
-    const defenderPid = opponentOf(action.attackerPid)
+    const { defenderPid } = battleSides(ctx.state)
     if (action.askAgain === true) {
         settleAttackLifeDamage(ctx.state, action.attackerPid, attacker, false, action.usedExcludeRecordIds ?? [])
         return
@@ -334,12 +333,12 @@ export const applyAttackLifeDamageGuardInternalHandler: ActionHandler<"applyAtta
 
 // ライフが dealt だけ減ったあとの共通処理（通常のライフ減少・置換のどちらも通る）
 function afterLifeDamage(state: GameState, attackerPid: PlayerId, attacker: CardInstance, dealt: number, victimPid?: PlayerId): void {
-    const defenderPid = opponentOf(attackerPid)
+    const { defenderPid } = battleSides(state)
     const loserPid = victimPid ?? defenderPid
     const loser = state.players[loserPid]
     if (dealt > 0) emitEvent(state, { type: "lifeDamage", pid: loserPid, amount: dealt })
     // event:"ownLifeDamaged"のバースト用の器（080）：このバトルでライフを減らしたスピリットを記録する
-    if (dealt > 0 && state.battle && loserPid === defenderPid) (state.battle.lifeDamagers ??= []).push(attacker.instanceId)
+    if (dealt > 0 && state.battle && loserPid === defenderPid && loserPid !== attackerPid) (state.battle.lifeDamagers ??= []).push(attacker.instanceId)
 
     let lifeTriggers = false
     if (loser.life <= 0) {
@@ -351,6 +350,7 @@ function afterLifeDamage(state: GameState, attackerPid: PlayerId, attacker: Card
         kind: "lifeDamageResolve",
         step: 0,
         attackerPid,
+        defenderPid,
         attackerSnapshot: { ...attacker },
         dealt,
         lifeTriggers,
@@ -412,7 +412,8 @@ export function resumeLifeDamageResolution(state: GameState, frame: LifeDamageRe
 // ライフ置換の確認・解決のあと：コアが動いていれば「ライフの減少」として後続へ、断った／効かなかったなら通常の減少
 function settleLifeDamageReplace(state: GameState, frame: LifeDamageResolveFrame): void {
     const attackerPid = frame.attackerPid
-    const defender = state.players[opponentOf(attackerPid)]
+    const defenderPid = frame.defenderPid ?? battleSides(state).defenderPid
+    const defender = state.players[defenderPid]
     const attacker = findCombatant(state.players[attackerPid], frame.attackerSnapshot.instanceId)
     if (!attacker) {
         log(state, "アタッカーが場を離れたため、ライフダメージは発生しなかった。")
@@ -424,22 +425,22 @@ function settleLifeDamageReplace(state: GameState, frame: LifeDamageResolveFrame
         if (frame.settle.executed) {
             afterLifeDamage(state, attackerPid, attacker, 0)
         } else {
-            applyNormalLifeDamage(state, attackerPid, attacker, lifeDamageLimit(state, opponentOf(attackerPid), attacker).max)
+            applyNormalLifeDamage(state, attackerPid, attacker, lifeDamageLimit(state, defenderPid, attacker).max)
         }
         return
     }
     const reduced = frame.settle!.lifeBefore - defender.life
     if (reduced <= 0) {
-        applyNormalLifeDamage(state, attackerPid, attacker, lifeDamageLimit(state, opponentOf(attackerPid), attacker).max)
+        applyNormalLifeDamage(state, attackerPid, attacker, lifeDamageLimit(state, defenderPid, attacker).max)
         return
     }
-    addLifeDealt(attacker, opponentOf(attackerPid), reduced)
+    addLifeDealt(attacker, defenderPid, reduced)
     afterLifeDamage(state, attackerPid, attacker, reduced)
 }
 
 function runLifeDamageStep(state: GameState, f: LifeDamageResolveFrame, step: number): void {
     const attackerPid = f.attackerPid
-    const defenderPid = opponentOf(attackerPid)
+    const defenderPid = f.defenderPid ?? battleSides(state).defenderPid
     const loserPid = f.loserPid ?? defenderPid
     const redirected = loserPid !== defenderPid
     const attacker = findCombatant(state.players[attackerPid], f.attackerSnapshot.instanceId) ?? f.attackerSnapshot
@@ -449,7 +450,8 @@ function runLifeDamageStep(state: GameState, f: LifeDamageResolveFrame, step: nu
     if (step === 0) {
         // フィールドイベント誘発「相手によって自分のライフが減らされたとき」（命の果実）とライフ減少後バースト。
         // targetInstanceIdにアタッカーを渡す（BS08竜騎集う円卓：BP5000以下のアタックによって減らされたとき、そのスピリットを破壊する）
-        if (f.lifeTriggers) fireFieldEventTriggers(state, loserPid, "ownLifeDamaged", undefined, undefined, redirected ? undefined : attacker.instanceId, undefined, { causeType: lossCause.sourceType, lifeReduced: f.dealt, lifeLossCause: lossCause }, undefined, undefined, undefined, true)
+        // 自分のスピリットのアタックによる自傷（BS48-X10・Q22983）では「相手によって」は発火しない
+        if (f.lifeTriggers && lossCause.pid !== loserPid) fireFieldEventTriggers(state, loserPid, "ownLifeDamaged", undefined, undefined, redirected ? undefined : attacker.instanceId, undefined, { causeType: lossCause.sourceType, lifeReduced: f.dealt, lifeLossCause: lossCause }, undefined, undefined, undefined, true)
         if (f.lifeTriggers) fireFieldEventTriggers(state, loserPid, "ownLifeLost", undefined, undefined, undefined, undefined, { lifeReduced: f.dealt, lifeLossCause: lossCause })
     } else if (step === 1) {
         // 相手側は ownLifeLost の段（step 0）のあとの段で1回だけ（並びは従来どおり。#1895）
@@ -457,11 +459,11 @@ function runLifeDamageStep(state: GameState, f: LifeDamageResolveFrame, step: nu
     } else if (step === 3) {
         // トリガー誘発「このスピリットのアタックによって相手のライフを減らしたとき」（老賢樹トレントン）。
         // アタッカー側で発火。勝敗が決まっていても発火して問題ない（コア獲得のみのため）
-        if (!redirected && f.dealt > 0) fireTrigger(state, attackerPid, attacker, "onLifeDealt", "attacker")
+        if (!redirected && loserPid !== attackerPid && f.dealt > 0) fireTrigger(state, attackerPid, attacker, "onLifeDealt", "attacker")
     } else if (step === 4) {
         // フィールドイベント誘発「自分のスピリットのアタックによって相手のライフを減らしたとき」
         // （BS06-X22魔界七将ベルゼビート）。selfにはライフを減らしたスピリット（アタッカー）を渡す
-        if (!redirected && f.dealt > 0 && !state.winner) {
+        if (!redirected && loserPid !== attackerPid && f.dealt > 0 && !state.winner) {
             fireFieldEventTriggers(state, attackerPid, "ownSpiritDealtLife", { pid: attackerPid, inst: attacker }, instColors(attacker))
             // byAttack の印：ownSpiritReducedLife の byAttackOnly（BS29-X05）はこのアタックによる減少だけを見る
             if (!state.winner) fireOwnSpiritReducedLife(state, attackerPid, attacker, { colors: instColors(attacker) })
@@ -519,6 +521,7 @@ function finishUnblockedBattle(state: GameState, attackerPid: PlayerId, attacker
         kind: "lifeDamageResolve",
         step: 5,
         attackerPid,
+        defenderPid: battleSides(state).defenderPid,
         attackerSnapshot: { ...attacker },
         dealt: 0,
         lifeTriggers: false,
@@ -545,8 +548,8 @@ export function resolveDirectedBlock(state: GameState): void {
     delete state.battle.directedCoTargetInstanceId
     delete state.battle.directedMinLevel
     delete state.battle.directedOpponentLeftEffectId
-    const defenderPid = opponentOf(state.turnPlayer)
-    const attacker = findCombatant(state.players[state.turnPlayer], state.battle.attackerInstanceId)
+    const { attackerPid, defenderPid } = battleSides(state)
+    const attacker = findCombatant(state.players[attackerPid], state.battle.attackerInstanceId)
     const mustTarget = state.battle.directedMustTarget
     delete state.battle.directedMustTarget
     const levelOk = attacker !== undefined && (minLevel === undefined || currentLevel(attacker).level >= minLevel)
@@ -555,7 +558,7 @@ export function resolveDirectedBlock(state: GameState): void {
         const target = findBattler(state.players[defenderPid], targetId)
         if (!target) return false
         const resisted = boardResistanceAgainst(state, defenderPid, target, {
-            actorPid: state.turnPlayer,
+            actorPid: attackerPid,
             op: "other",
             scope: "targeted",
             sourceType: "spirit",
@@ -564,12 +567,12 @@ export function resolveDirectedBlock(state: GameState): void {
         if (resisted) return false
         const mustTargetInvalid =
             mustTarget !== undefined &&
-            ((mustTarget.maxBp !== undefined && effectiveBp(state, state.turnPlayer, attacker) > mustTarget.maxBp) ||
-                unblockableReason(state, defenderPid, target, state.turnPlayer, attacker) !== null)
+            ((mustTarget.maxBp !== undefined && effectiveBp(state, attackerPid, attacker) > mustTarget.maxBp) ||
+                unblockableReason(state, defenderPid, target, attackerPid, attacker) !== null)
         if (mustTargetInvalid) return false
         const cantBlockInvalid =
-            cantBlockReason(state, defenderPid, target, state.turnPlayer, attacker, { ignoreRested: true }) !== null ||
-            blockPaymentRequired(state, state.turnPlayer, attacker, target)
+            cantBlockReason(state, defenderPid, target, attackerPid, attacker, { ignoreRested: true }) !== null ||
+            blockPaymentRequired(state, attackerPid, attacker, target)
         return !cantBlockInvalid
     }
     const validIds = [id, coId].filter(isTargetValid)
@@ -593,10 +596,10 @@ export function resolveDirectedBlock(state: GameState): void {
     // 「相手の合体スピリットとバトルしたとき」がブロッカーを見る）。通常のアタックでは doAttack の中で
     // 発揮するので、二重には発揮しない
     if (!state.winner && state.battle && attacker) {
-        fireTrigger(state, state.turnPlayer, attacker, "onBattleStart", "attacker")
+        fireTrigger(state, attackerPid, attacker, "onBattleStart", "attacker")
         // 自分のアルティメットがバトルしたとき（BS24-053）。指定アタックも『バトル時』と同じ地点で発火する
         if (instKind(attacker) === "ultimate") {
-            fireFieldEventTriggers(state, state.turnPlayer, "ownUltimateBattled", { pid: state.turnPlayer, inst: attacker }, instColors(attacker))
+            fireFieldEventTriggers(state, attackerPid, "ownUltimateBattled", { pid: attackerPid, inst: attacker }, instColors(attacker))
         }
     }
 }
@@ -633,8 +636,8 @@ function endBattleWithoutBlocker(state: GameState, attackerPid: PlayerId, blocke
 
 function battlersOf(state: GameState) {
     const battle = state.battle!
-    const attackerPid = state.turnPlayer
-    const blockerPid = battle.blockerPid ?? opponentOf(attackerPid)
+    const { attackerPid, defenderPid } = battleSides(state)
+    const blockerPid = battle.blockerPid ?? defenderPid
     const attacker = findCombatant(state.players[attackerPid], battle.attackerInstanceId)
     // 【連刃】ではブロッカーが2体いる。解決時点で場に残っているものだけを比べる
     // （1体が離れていれば残り1体だけ、全員離れていればブロック成立のままライフは減らない）
@@ -644,15 +647,14 @@ function battlersOf(state: GameState) {
             const found = findCombatant(state.players[blockerPid], id)
             return found !== undefined ? [found] : []
         })
-    return { attackerPid, blockerPid, attacker, blocker: blockers[0], blockers }
+    return { attackerPid, defenderPid, blockerPid, attacker, blocker: blockers[0], blockers }
 }
 
 // ブロック成立後のバトル解決：BP比較で敗者を破壊（同値は相打ち）
 // 前半（ここ）は「バトル解決時」誘発（TIMING_CHART ＞５の前）まで。BP比較以降は compareBattle
 export function resolveBattle(state: GameState): void {
     if (!state.battle) return
-    const defenderPid = opponentOf(state.turnPlayer)
-    const { attackerPid, blockerPid, attacker, blocker, blockers } = battlersOf(state)
+    const { attackerPid, defenderPid, blockerPid, attacker, blocker, blockers } = battlersOf(state)
 
     if (!attacker || !blocker) {
         endBattleWithoutBlocker(state, attackerPid, blockerPid, attacker)
@@ -753,8 +755,7 @@ export function resumeBattleCompare(state: GameState): void {
 
 function compareBattle(state: GameState): void {
     if (!state.battle) return
-    const defenderPid = opponentOf(state.turnPlayer)
-    const { attackerPid, blockerPid, attacker, blocker, blockers } = battlersOf(state)
+    const { attackerPid, defenderPid, blockerPid, attacker, blocker, blockers } = battlersOf(state)
     if (!attacker || !blocker) {
         if (!state.winner && state.battle.tosshin?.nextTargetId !== undefined) {
             fireQueuedDestroyBursts(state)
@@ -956,6 +957,7 @@ function compareBattle(state: GameState): void {
         kind: "battleResolve",
         step: 1,
         attackerPid,
+        defenderPid,
         attackerInstanceId: attacker.instanceId,
         blockerInstanceId: first.inst.instanceId,
         ...(blockerPid !== defenderPid ? { blockerPid } : {}),
@@ -1020,7 +1022,7 @@ export function resumeBattleResolution(state: GameState, frame: BattleResolveFra
 // ここでは元の解決順にある `!state.winner` ガードだけを保つ
 function runBattleStep(state: GameState, f: BattleResolveFrame, step: number): void {
     const attackerPid = f.attackerPid
-    const defenderPid = opponentOf(attackerPid)
+    const defenderPid = f.defenderPid ?? battleSides(state).defenderPid
     // 強制ブロック（exhaustAndForceBlock）ではブロッカーがアタッカーと同じ陣営になる。
     // そのバトルは「相手のスピリット」との戦いではないので、相手を条件にする勝敗の誘発・呪撃は発揮しない（2026-10-23 ユーザー裁定）
     const blockerPid = f.blockerPid ?? defenderPid
@@ -1359,8 +1361,7 @@ function runBattleStep(state: GameState, f: BattleResolveFrame, step: number): v
 export function endBattleNow(state: GameState): void {
     const battle = state.battle
     if (!battle) return
-    const attackerPid = state.turnPlayer
-    const defenderPid = opponentOf(attackerPid)
+    const { attackerPid, defenderPid } = battleSides(state)
     const attacker = findCombatant(state.players[attackerPid], battle.attackerInstanceId)
     const blockerIds = battleBlockerIds(battle)
     if (blockerIds.length === 0) {
@@ -1390,6 +1391,7 @@ export function endBattleNow(state: GameState): void {
         kind: "battleResolve",
         step: 9,
         attackerPid,
+        defenderPid,
         attackerInstanceId: attacker.instanceId,
         blockerInstanceId: blocker.instanceId,
         ...(blockerPid !== defenderPid ? { blockerPid } : {}),

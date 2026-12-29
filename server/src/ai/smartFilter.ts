@@ -14,6 +14,7 @@ import { magicUseTiming } from "../../../shared/magicTiming"
 import { magicEffectiveColors } from "../../../shared/cost"
 import { canBlock } from "../../../shared/block"
 import {
+    battleSides,
     battlers,
     boardResistanceAgainst,
     bravesOf,
@@ -861,15 +862,16 @@ function refreshAloneCreatesLethalOrSavesLife(
     }
 
     if (view.battle.blockerInstanceId !== null) return false
-    const atk = battlers(theirs).find((s) => s.instanceId === view.battle!.attackerInstanceId)
+    const { attackerPid } = battleSides(view)
+    const atk = battlers(view.players[attackerPid]).find((s) => s.instanceId === view.battle!.attackerInstanceId)
     if (!atk) return false
-    const atkBp = effectiveBp(view, opp, atk)
+    const atkBp = effectiveBp(view, attackerPid, atk)
     const hasReadyWinning = battlers(mine).some(
-        (b) => !b.isRested && canBlock(view, me, b, opp, atk) === null && combatBp(view, me, b, "blocker") > atkBp,
+        (b) => !b.isRested && canBlock(view, me, b, attackerPid, atk) === null && combatBp(view, me, b, "blocker") > atkBp,
     )
     if (hasReadyWinning) return false
     const canRefreshWinner = restedTargets.some(
-        (b) => canBlock(view, me, b, opp, atk) === null && combatBp(view, me, b, "blocker") > atkBp,
+        (b) => canBlock(view, me, b, attackerPid, atk) === null && combatBp(view, me, b, "blocker") > atkBp,
     )
     if (canRefreshWinner && (instanceSymbolCount(atk) >= 2 || mine.life <= 3 || getCard(atk.cardId).cost >= 5)) {
         return true
@@ -878,7 +880,7 @@ function refreshAloneCreatesLethalOrSavesLife(
     const remLife = mine.life - atkDmg
     const restOpp = battlers(theirs).filter((s) => !s.isRested && s.instanceId !== atk.instanceId)
     const restDmg = computeGuaranteedDamage(view, opp, restOpp, me, battlers(mine))
-    return remLife <= restDmg.guaranteedDamage && restedTargets.some((b) => canBlock(view, me, b, opp, atk) === null)
+    return remLife <= restDmg.guaranteedDamage && restedTargets.some((b) => canBlock(view, me, b, attackerPid, atk) === null)
 }
 
 // 単一モードまたはバースト thenPay のアクション列が現局面で空振り・無駄撃ちになるかを判定する
@@ -920,27 +922,31 @@ export function isActionWastedInContext(
     }
 
     if (view.battle) {
+        const { attackerPid } = battleSides(view)
         const alreadyStopped = view.battle.usedMagicCardIds?.[me]?.some((id) => isStopFlash(id)) ?? false
         const pureEndAttack = nonDesignate.every((x) => x.type === "endAttackStepAfterBattle" || x.type === "endAttackStep")
         if (pureEndAttack) {
             if (view.turnPlayer === me || alreadyStopped) return true
-            const attacker = battlers(theirs).find((s) => s.instanceId === view.battle!.attackerInstanceId)
+            const attacker = battlers(view.players[attackerPid]).find((s) => s.instanceId === view.battle!.attackerInstanceId)
             const otherReady = battlers(theirs).filter((s) => !s.isRested && s.instanceId !== view.battle!.attackerInstanceId).length
-            if (otherReady === 0 && !attackerHasFollowUp(view, opp, attacker)) return true
+            if (otherReady === 0 && !attackerHasFollowUp(view, attackerPid, attacker)) return true
         }
     }
 
     if (isPureBpPlus(leaves, trueTags.bpPlus)) {
         if (!view.battle || view.battle.blockerInstanceId === null) return true
-        const iAttack = view.turnPlayer === me
+        const { attackerPid, defenderPid } = battleSides(view)
+        if (attackerPid === defenderPid) return true
+        const iAttack = attackerPid === me
         const mineId = iAttack ? view.battle.attackerInstanceId : view.battle.blockerInstanceId
         const theirsId = iAttack ? view.battle.blockerInstanceId : view.battle.attackerInstanceId
+        const theirsPid = iAttack ? (view.battle.blockerPid ?? defenderPid) : attackerPid
         if (explicitTargetId !== undefined && explicitTargetId !== mineId) return true
         const myBattler = battlers(mine).find((s) => s.instanceId === mineId)
-        const oppBattler = battlers(theirs).find((s) => s.instanceId === theirsId)
+        const oppBattler = battlers(view.players[theirsPid]).find((s) => s.instanceId === theirsId)
         if (!myBattler || !oppBattler) return true
         const myBp = effectiveBp(view, me, myBattler)
-        const oppBp = effectiveBp(view, opp, oppBattler)
+        const oppBp = effectiveBp(view, theirsPid, oppBattler)
         return myBp > oppBp || myBp + trueTags.bpPlus < oppBp
     }
 
@@ -978,9 +984,10 @@ export function isActionWastedInContext(
         const restedTargets = refreshLeaves.flatMap((x) => matchingOwnRestedForRefresh(view, me, x, defaultMeta, trueTags.bpPlus))
         if (restedTargets.length === 0) return true
         if (view.turnPlayer !== me && view.battle && view.battle.blockerInstanceId !== null) {
-            const attacker = battlers(theirs).find((s) => s.instanceId === view.battle!.attackerInstanceId)
+            const { attackerPid } = battleSides(view)
+            const attacker = battlers(view.players[attackerPid]).find((s) => s.instanceId === view.battle!.attackerInstanceId)
             const otherReady = battlers(theirs).filter((s) => !s.isRested && s.instanceId !== view.battle!.attackerInstanceId).length
-            if (otherReady === 0 && !attackerHasFollowUp(view, opp, attacker)) return true
+            if (otherReady === 0 && !attackerHasFollowUp(view, attackerPid, attacker)) return true
         }
         if (view.battle) {
             if (view.turnPlayer === me) {
@@ -995,11 +1002,12 @@ export function isActionWastedInContext(
                 return !canProfitablySwing && !refreshAloneCreatesLethalOrSavesLife(view, me, restedTargets, locksAttack)
             }
             if (view.battle.blockerInstanceId === null) {
-                const atk = battlers(theirs).find((s) => s.instanceId === view.battle!.attackerInstanceId)
+                const { attackerPid } = battleSides(view)
+                const atk = battlers(view.players[attackerPid]).find((s) => s.instanceId === view.battle!.attackerInstanceId)
                 if (atk) {
-                    const atkBp = effectiveBp(view, opp, atk)
+                    const atkBp = effectiveBp(view, attackerPid, atk)
                     const readyWinners = battlers(mine).filter(
-                        (b) => !b.isRested && canBlock(view, me, b, opp, atk) === null && combatBp(view, me, b, "blocker") > atkBp,
+                        (b) => !b.isRested && canBlock(view, me, b, attackerPid, atk) === null && combatBp(view, me, b, "blocker") > atkBp,
                     )
                     const otherOppReady = battlers(theirs).filter((s) => !s.isRested && s.instanceId !== atk.instanceId).length
                     if (readyWinners.length > otherOppReady) return true
@@ -1015,12 +1023,13 @@ export function isActionWastedInContext(
     // ストームアタック等の「相手干渉＋味方回復」複合フラッシュマジック
     if (isFlashOnlyMagic && refreshLeaves.length > 0 && interfereLeaves.length > 0) {
         if (!view.battle) return true
+        const { attackerPid } = battleSides(view)
         const restedTargets = refreshLeaves.flatMap((x) => matchingOwnRestedForRefresh(view, me, x, defaultMeta, trueTags.bpPlus))
         let refreshOk = restedTargets.length > 0
         if (refreshOk && view.turnPlayer !== me && view.battle.blockerInstanceId !== null) {
-            const attacker = battlers(theirs).find((s) => s.instanceId === view.battle!.attackerInstanceId)
+            const attacker = battlers(view.players[attackerPid]).find((s) => s.instanceId === view.battle!.attackerInstanceId)
             const otherReady = battlers(theirs).filter((s) => !s.isRested && s.instanceId !== view.battle!.attackerInstanceId).length
-            if (otherReady === 0 && !attackerHasFollowUp(view, opp, attacker)) refreshOk = false
+            if (otherReady === 0 && !attackerHasFollowUp(view, attackerPid, attacker)) refreshOk = false
         }
         const interfereOk = interfereLeaves.some((x) => evalInterfere(x, refreshOk))
         if (!refreshOk && !interfereOk) return true
@@ -1047,11 +1056,11 @@ export function isActionWastedInContext(
                 return dmg.guaranteedDamage < theirs.life && !dmg.millLethal
             }
             // 相手ターンのブロック宣言前で自分に未疲労ブロッカーがいるなら、ブロックして疲労した後のフラッシュまで待つほうが両方活かせる
-            const atk = battlers(theirs).find((s) => s.instanceId === view.battle!.attackerInstanceId)
+            const atk = battlers(view.players[attackerPid]).find((s) => s.instanceId === view.battle!.attackerInstanceId)
             const hasReadyBlockerNow =
                 view.battle.blockerInstanceId === null &&
                 atk !== undefined &&
-                battlers(mine).some((b) => !b.isRested && canBlock(view, me, b, opp, atk) === null)
+                battlers(mine).some((b) => !b.isRested && canBlock(view, me, b, attackerPid, atk) === null)
             if (hasReadyBlockerNow) return true
             const remOpp = battlers(theirs).filter((s) => !s.isRested)
             const incoming = (atk && view.battle.blockerInstanceId === null ? instanceSymbolCount(atk) : 0) +
@@ -1201,14 +1210,17 @@ export function isSmartWastedMove(view: GameView, me: PlayerId, move: AiMove): b
 function bonusFlipsBattle(view: GameView, me: PlayerId, bonus: number): boolean {
     const battle = view.battle
     if (!battle || battle.blockerInstanceId === null || bonus <= 0) return false
-    const iAttack = view.turnPlayer === me
+    const { attackerPid, defenderPid } = battleSides(view)
+    if (attackerPid === defenderPid) return false
+    const iAttack = attackerPid === me
     const mineId = iAttack ? battle.attackerInstanceId : battle.blockerInstanceId
     const theirsId = iAttack ? battle.blockerInstanceId : battle.attackerInstanceId
+    const theirsPid = iAttack ? (battle.blockerPid ?? defenderPid) : attackerPid
     const mine = battlers(view.players[me]).find((s) => s.instanceId === mineId)
-    const theirs = battlers(view.players[opponentOf(me)]).find((s) => s.instanceId === theirsId)
+    const theirs = battlers(view.players[theirsPid]).find((s) => s.instanceId === theirsId)
     if (!mine || !theirs) return false
     const mineBp = effectiveBp(view, me, mine)
-    const theirsBp = effectiveBp(view, opponentOf(me), theirs)
+    const theirsBp = effectiveBp(view, theirsPid, theirs)
     return mineBp <= theirsBp && mineBp + bonus > theirsBp
 }
 

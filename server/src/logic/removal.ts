@@ -1015,9 +1015,9 @@ function fireOwnSpiritDestroyed(
     const byOpponentEffectForTrash = isVanish
         ? vanishW.byOpponent === true || (vanishW.coreRemoval !== undefined && vanishW.coreRemoval.actorPid !== ownerPid)
         : byOpponentEffect && !byBattle
-    const byOpponentForTrash = byOpponentEffectForTrash || (!isVanish && byBattle)
+    const byOpponentForTrash = isVanish ? byOpponentEffectForTrash : byOpponentEffect
     returnTrashOnOwnSpiritDestroyed(state, ownerPid, grantedFamilies(state, ownerPid, inst), { isVanish, byOpponent: byOpponentForTrash, byOpponentEffect: byOpponentEffectForTrash, subjectIsSpirit: instKind(inst) !== "ultimate" })
-    if (!isVanishWaiting(inst)) returnTrashOnOwnKeywordSpiritDestroyed(state, ownerPid, inst, byOpponentEffect || byBattle)
+    if (!isVanishWaiting(inst)) returnTrashOnOwnKeywordSpiritDestroyed(state, ownerPid, inst, byOpponentEffect)
 }
 
 // 同時破壊グループの体は、全員の誘発を解決し終えるまで破壊待機のまま場に居る（TIMING_CHART §1.5）。
@@ -1640,10 +1640,10 @@ export function runDestroyQueue(state: GameState, frame: DestroyBatchFrame, entr
         const byOpponentEffectForTrash = isVanish
             ? vanishW.byOpponent === true || (vanishW.coreRemoval !== undefined && vanishW.coreRemoval.actorPid !== e.pid)
             : e.byOpponentEffect && !e.byBattle
-        const byOpponentForTrash = byOpponentEffectForTrash || (!isVanish && e.byBattle)
+        const byOpponentForTrash = isVanish ? byOpponentEffectForTrash : e.byOpponentEffect
         returnTrashOnOwnSpiritDestroyed(state, e.pid, grantedFamilies(state, e.pid, e.inst), { isVanish, byOpponent: byOpponentForTrash, byOpponentEffect: byOpponentEffectForTrash, subjectIsSpirit: instKind(e.inst) !== "ultimate" })
     }
-    for (const e of entries) returnTrashOnOwnKeywordSpiritDestroyed(state, e.pid, e.inst, e.byOpponentEffect || e.byBattle)
+    for (const e of entries) returnTrashOnOwnKeywordSpiritDestroyed(state, e.pid, e.inst, e.byOpponentEffect)
     if (state.pendingChoice && !state.winner) {
         // 列（とその項目の続き）の後ろに積む。列の項目は消化のたびに先頭へ積み直されるので、追い越されない（RESUME_STACK.md §3）
         pushResumeFrames(state, [finish])

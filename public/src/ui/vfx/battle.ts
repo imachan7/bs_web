@@ -2,7 +2,7 @@
 import type { CardData, CardInstance, Color, GameEvent, GameView, Keyword, PlayerId } from "../../../../server/src/type"
 import { CARD_TYPE_LABELS } from "../../../../data/constants"
 import { cardName as displayCardName, tr, trText } from "../../../../shared/i18n"
-import { effectiveBp, findCombatant, instColors, instanceSymbolUnits, KEYWORDS, spiritHasKeyword } from "../../../../shared/rules"
+import { battleSides, effectiveBp, findCombatant, instColors, instanceSymbolUnits, KEYWORDS, spiritHasKeyword } from "../../../../shared/rules"
 import { cardImageUrl } from "../../cardArt"
 import { master } from "../../renderer"
 import { getAllDeckCoverIds, SYMBOL_IMG } from "../deckVisuals"
@@ -22,7 +22,7 @@ export function playAttackDeclaration(view: GameView, mode: VfxMode): void {
     const layers = ensureLayers()
     if (!layers) return
 
-    const attackerPid = view.turnPlayer
+    const { attackerPid, defenderPid } = battleSides(view)
     const isMine = attackerPid === view.you
     const attacker = findCombatant(view.players[attackerPid], battle.attackerInstanceId)
     if (!attacker) return
@@ -43,12 +43,11 @@ export function playAttackDeclaration(view: GameView, mode: VfxMode): void {
         window.setTimeout(() => attackerEl.classList.remove(lungeCls), 460)
     }
 
-    const defenderPid: PlayerId = attackerPid === "p1" ? "p2" : "p1"
     const mustBlock = !battle.directedTargetInstanceId && blockObligationReason(view, defenderPid) !== null
     if (!mustBlock) {
         const targetEl = battle.directedTargetInstanceId
             ? cardElementById(battle.directedTargetInstanceId)
-            : document.getElementById(isMine ? "mat-life-opp" : "mat-life-self")
+            : document.getElementById(defenderPid === view.you ? "mat-life-self" : "mat-life-opp")
 
         const from = attackerEl ? centerInBoard(attackerEl) : null
         const to = targetEl ? centerInBoard(targetEl) : null
@@ -180,10 +179,10 @@ export function playBlockClash(view: GameView, mode: VfxMode): void {
     const layers = ensureLayers()
     if (!layers) return
 
-    const attackerPid = view.turnPlayer
-    const defenderPid: PlayerId = battle.blockerPid ?? (attackerPid === "p1" ? "p2" : "p1")
+    const { attackerPid, defenderPid } = battleSides(view)
+    const blockerPid: PlayerId = battle.blockerPid ?? defenderPid
     const attacker = findCombatant(view.players[attackerPid], battle.attackerInstanceId)
-    const blocker = findCombatant(view.players[defenderPid], battle.blockerInstanceId)
+    const blocker = findCombatant(view.players[blockerPid], battle.blockerInstanceId)
     if (!attacker || !blocker) return
 
     const blockerEl = cardElementById(blocker.instanceId)
