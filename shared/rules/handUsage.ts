@@ -655,6 +655,23 @@ export function handUsageOptions(
             candidateIds,
             action: { type: "kourin", handIndex, targetInstanceId: candidateIds[0] ?? "" },
         })
+        if (kourinEff.altPayLifeToVoid !== undefined && kourinEff.altPayLifeToVoid.from === "hand") {
+            const checkedLife = kourinCheck(board, pid, handIndex, undefined, "hand", true)
+            const denialLife = pendingDenial ?? (typeof checkedLife === "string" ? checkedLife : null)
+            const candidateIdsLife = typeof checkedLife === "string" ? [] : checkedLife.candidates.map((c) => c.instanceId)
+            options.push({
+                kind: "kourin",
+                label: "煌臨(ライフ)",
+                denial: denialLife,
+                usable: denialLife === null,
+                usableField: false,
+                cost: 0,
+                need: 0,
+                minNeed: 0,
+                candidateIds: candidateIdsLife,
+                action: { type: "kourin", handIndex, targetInstanceId: candidateIdsLife[0] ?? "", payLifeToVoid: true },
+            })
+        }
     }
 
     // 手札のカード使用税（effectTax on:"handCard", blocksUse:true。FP18-12・PB18-U06）。
