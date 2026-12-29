@@ -1516,7 +1516,7 @@ const placeTimedEffect: ActionHandler<"timedEffect"> = (ctx, action) => {
         return
     }
     // cantRefresh は「このターンの間」「ゲーム中」等でも書ける（個体に付き、効果による回復も止める）。次のリフレッシュ専用の扱いは nextRefresh だけ
-    const nextOnly = (c: Content): boolean => (ONLY_NEXT_REFRESH as readonly string[]).includes(c.type) && !(c.type === "cantRefresh" && (action.duration === "turn" || action.duration === "game" || action.duration === "nextOpponentRefreshEnd" || action.duration === "nextOpponentAttackStep"))
+    const nextOnly = (c: Content): boolean => (ONLY_NEXT_REFRESH as readonly string[]).includes(c.type) && !(c.type === "cantRefresh" && (action.duration === "turn" || action.duration === "game" || action.duration === "nextOpponentRefreshEnd" || action.duration === "nextOpponentAttackStep" || action.duration === "nextOpponentEndStep"))
     const nextRefreshImmune = action.duration === "nextRefresh" && action.content.every((c) => c.type === "immune")
     if ((action.duration === "nextRefresh") !== (nextRefreshImmune || action.content.every((c) => nextOnly(c) || (c.type === "playerRule" && (c.rule.type === "skipMainStep" || c.rule.type === "skipSteps"))))) {
         log(state, `${sourceName}：この期間と内容の組み合わせは未対応のため発揮しなかった。`)

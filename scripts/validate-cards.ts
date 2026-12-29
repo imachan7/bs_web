@@ -2444,10 +2444,26 @@ function checkNewPartAxes(c: CardData, add: (cardId: string, message: string) =>
             add(c.cardId, `if の共有キー "${key}" を使うエントリ同士で then が違う（『アタック/破壊時』共有は同じ中身のはず。FP18-3）`)
         }
     }
+    const selfNullKinds = new Set(["handActivated", "magic", "burst", "onHandDiscardedByOpponentEffect", "onSelfPutToTrashByEffect"])
     for (const e of c.effects as unknown as Record<string, unknown>[]) {
         const action = e["action"] as Record<string, unknown> | undefined
         if (e["oncePerTurn"] === true && action?.["type"] === "if" && typeof action["oncePerTurn"] === "string") {
             add(c.cardId, `${String(e["id"])} にエントリの oncePerTurn と if の共有キーが両方ある（二重のターン1回）`)
+        }
+        if (typeof e["kind"] === "string" && selfNullKinds.has(e["kind"])) {
+            const checkSelfNullOnce = (node: unknown): void => {
+                if (Array.isArray(node)) {
+                    for (const item of node) checkSelfNullOnce(item)
+                    return
+                }
+                if (!node || typeof node !== "object") return
+                const o = node as Record<string, unknown>
+                if ((o["type"] === "if" || o["type"] === "pay") && typeof o["oncePerTurn"] === "string" && o["onceScope"] !== "name") {
+                    add(c.cardId, `${String(e["id"])}（${String(e["kind"])}）は発生源の個体が無いので、${String(o["type"])}.oncePerTurn には onceScope: "name" が必須`)
+                }
+                for (const v of Object.values(o)) checkSelfNullOnce(v)
+            }
+            checkSelfNullOnce(action)
         }
     }
 }
