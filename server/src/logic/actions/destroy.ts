@@ -478,6 +478,78 @@ const destroyHandler = (ctx: ActionCtx, action: Counted<DestroyAction>): void =>
         // 勝敗の誘発を敗者の破壊待機の列で解決するので、敗者がまだ場にいる（#554）
         const matchesFilter = (s: CardInstance) =>
             s.instanceId !== excludedId && !isTrashWaiting(s) && matchesTarget(state, opp, s, filter, self?.instanceId)
+        // F0911-5（CB09-018-1・Q13680）：repeatCount / simultaneousRepeatCounter。
+        // 回数ぶん対象を先にすべて選び（同一対象の重複選択可）、重複を除いて1回の同時破壊にまとめる。
+        // 「その効果を受けない」は gatePickedTargets で1体につき1回だけ聞く
+        if (action.repeatCount !== undefined || action.simultaneousRepeatCounter !== undefined) {
+            const totalPicks =
+                action.simultaneousRepeatCounter !== undefined
+                    ? countEffectCounter(state, owner, self, action.simultaneousRepeatCounter, srcType)
+                    : action.repeatCount!
+            if (totalPicks <= 0) {
+                log(state, `${sourceName}の破壊効果：対象がいなかった。`)
+                return
+            }
+            const list = pickEnemyCandidates(state, opp, Infinity, matchesFilter, srcColors, srcType, "other", filter, armorIgnore)
+            let ids = action.picked?.ids
+            if (!ids) {
+                const pickedSoFar = action.pendingTargets ?? []
+                if (action.choosing && targetInstanceId !== undefined) {
+                    const nextPicked = [...pickedSoFar, targetInstanceId]
+                    if (nextPicked.length < totalPicks) {
+                        const { choosing: _c, picked: _p, ...rest } = action
+                        ctx.resolve({ ...rest, pendingTargets: nextPicked })
+                        return
+                    }
+                    ids = [...new Set(nextPicked)]
+                } else if (list.length === 0) {
+                    ids = [...new Set(pickedSoFar)]
+                } else if (state.interactiveTargets && list.length > 1) {
+                    const { choosing: _c, picked: _p, ...rest } = action
+                    suspend(state, {
+                        pid: owner,
+                        kind: "target",
+                        prompt: `${sourceName}の破壊効果：破壊する対象を選んでください（${pickedSoFar.length + 1}/${totalPicks}）`,
+                        candidates: list.map((s) => s.instanceId),
+                        optional: false,
+                        action: { ...rest, choosing: true, pendingTargets: pickedSoFar },
+                        selfInstanceId: self ? self.instanceId : null,
+                    })
+                    return
+                } else {
+                    const sorted = [...list].sort((a, b) => effectiveBp(state, opp, b) - effectiveBp(state, opp, a))
+                    const autoPicked = [...pickedSoFar]
+                    for (const s of sorted) {
+                        if (autoPicked.length >= totalPicks) break
+                        if (!autoPicked.includes(s.instanceId)) autoPicked.push(s.instanceId)
+                    }
+                    while (autoPicked.length < totalPicks) autoPicked.push(sorted[0]!.instanceId)
+                    ids = [...new Set(autoPicked)]
+                }
+            }
+            const passed = gatePickedTargets(
+                ctx,
+                action,
+                ids,
+                list.map((s) => s.instanceId),
+                (id) => findSpiritAny(state, id) ?? undefined,
+                attemptOf(ctx, "destroy", "targeted", extraAttempt),
+                (inst, r) => log(state, `${getCard(inst.cardId).name}は${sourceName}の効果を受けなかった（${r.label}）。`),
+            )
+            if (passed === null) return
+            if (passed.length === 0) {
+                log(state, `${sourceName}の破壊効果：対象がいなかった。`)
+                return
+            }
+            const redirectedTo = action.picked?.redirectedTo
+            destroyTargetsBatch(state, owner, passed.map((instanceId) => ({ pid: findSpiritAny(state, instanceId)!.pid, instanceId, ...(redirectedTo === instanceId ? { context: { ...destroyContext, byKagemushaEffect: true } } : {}) })), destroyContext, {
+                ...(action.drawPerDestroyed ? { drawPerDestroyed: action.drawPerDestroyed } : {}),
+                ...millPerDestroyedAfter(ctx, action.millPerDestroyed),
+                ...(action.thenDrawFixed ? { thenDrawFixed: action.thenDrawFixed } : {}),
+                ...(self ? { selfInstanceId: self.instanceId } : {}),
+            })
+            return
+        }
         if (action.eventTargetOnly && targetInstanceId === undefined) {
             log(state, `${sourceName}の破壊効果：対象がいなかった。`)
             return

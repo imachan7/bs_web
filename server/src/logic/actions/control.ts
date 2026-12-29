@@ -28,6 +28,7 @@ import { destroyBraveHostCandidates, destroyableBravesOfHost, gateBraveTargets }
 import { matchesPick } from "./revealAction"
 import { withBoundCount } from "../eventCards"
 import { destroyAllTargetList, destroyTargetList, ownSideDestroyCandidates } from "./destroy"
+import { pickDestroySpiritOrNexusForSimultaneous, supportedDestroySpiritOrNexus } from "./simultaneousDestroySpiritOrNexus"
 import { returnToHandCandidateCountForPay } from "./bounce"
 import { attemptOf, exhaustCauseOf, normalizeFilter, SELF_REQUIRED } from "./filter"
 import { markPays, viableModeIndexes } from "./pay"
@@ -913,8 +914,8 @@ const simultaneousHandler: ActionHandler<"simultaneous"> = (ctx, action) => {
         a.highestCores !== true &&
         a.kindSwitch === undefined
     const supported = (a: EffectAction): boolean => {
-        if (a.type === "if") return a.else === undefined && (supportedDestroyBrave(a.then) || supportedDestroyAnyBrave(a.then) || supportedNexusDestroy(a.then) || supportedDestroyAll(a.then) || supportedEnemyDestroy(a.then))
-        if (supportedDestroyBrave(a) || supportedDestroyAnyBrave(a)) return true
+        if (a.type === "if") return a.else === undefined && (supportedDestroyBrave(a.then) || supportedDestroyAnyBrave(a.then) || supportedDestroySpiritOrNexus(a.then) || supportedNexusDestroy(a.then) || supportedDestroyAll(a.then) || supportedEnemyDestroy(a.then))
+        if (supportedDestroyBrave(a) || supportedDestroyAnyBrave(a) || supportedDestroySpiritOrNexus(a)) return true
         if (a.type !== "destroy") return false
         if (a.target === "self" || a.all === true || (a.side === "own" && typeof a.count === "number")) return a.nexus === undefined
         if (a.nexus === "only") return supportedNexusDestroy(a)
@@ -1146,6 +1147,9 @@ const simultaneousHandler: ActionHandler<"simultaneous"> = (ctx, action) => {
         }
         return false
     }
+    // 相手のスピリット/ネクサスどちらか1つを選ぶ（F0911-6・CB09-020-2）
+    const pickDestroySpiritOrNexus = (): boolean =>
+        pickDestroySpiritOrNexusForSimultaneous(ctx, action, picked, () => picked[pickIdx++], targets, nexusTargets, add, choiceExtra)
     for (const a of action.actions) {
         if (a.type === "if") {
             if (!ifCondMet(ctx, a.cond)) continue
@@ -1163,6 +1167,7 @@ const simultaneousHandler: ActionHandler<"simultaneous"> = (ctx, action) => {
             }
             if (a.then.type === "destroyBrave" && pickDestroyBrave(a.then)) return
             if (supportedDestroyAnyBrave(a.then) && pickDestroyAnyBrave()) return
+            if (supportedDestroySpiritOrNexus(a.then) && pickDestroySpiritOrNexus()) return
             continue
         }
         if (a.type === "destroyBrave") {
@@ -1171,6 +1176,10 @@ const simultaneousHandler: ActionHandler<"simultaneous"> = (ctx, action) => {
         }
         if (supportedDestroyAnyBrave(a)) {
             if (pickDestroyAnyBrave()) return
+            continue
+        }
+        if (supportedDestroySpiritOrNexus(a)) {
+            if (pickDestroySpiritOrNexus()) return
             continue
         }
         if (a.type !== "destroy" || a.target === "self") continue
