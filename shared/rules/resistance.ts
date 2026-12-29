@@ -439,6 +439,7 @@ function sourceHasColor(
     sourceCardId: string | undefined,
     sourceColors: Color[] | undefined,
 ): boolean {
+    if (sourceColors !== undefined && sourceColors.length === 0) return false
     if (sourceInstanceId !== undefined) {
         for (const pid of ["p1", "p2"] as const) {
             const p = board.players[pid]

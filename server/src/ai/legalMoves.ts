@@ -1054,7 +1054,7 @@ export function enumerateLegalMoves(state: GameState, pid: PlayerId): AiMove[] {
         if (state.isFlashTiming) {
             return state.priorityPlayer === pid ? flashMoves(state, pid) : []
         }
-        if (pid === opponentOf(state.turnPlayer) && !state.battle.blockerInstanceId) {
+        if (pid === battleSides(state).defenderPid && !state.battle.blockerInstanceId) {
             return blockMoves(state, pid)
         }
         return []

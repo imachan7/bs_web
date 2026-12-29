@@ -1,6 +1,7 @@
 // smoke パート2218（段1：battleSides によるアタックする側・される側の分離。docs/design/ATTACK_SIDES.md §段1）
 import { flashFirstPlayer } from "../../shared/rules/flashOrder"
 import { battleSides } from "../../shared/rules/battleSides"
+import { enumerateLegalMoves } from "../../server/src/ai/legalMoves"
 import {
     assert,
     createGame,
@@ -92,6 +93,10 @@ console.log("=== 2. 自陣アタックを自分のスピリットでブロック
     assert(handleAction(s, "p2", { type: "pass" }) === null, "フラッシュ① p2 パス")
     assert(handleAction(s, "p1", { type: "pass" }) === null, "フラッシュ① p1 パス")
     assert(s.isFlashTiming === false, "フラッシュ①終了")
+
+    const aiMoves = enumerateLegalMoves(s, "p2").map((m) => m.action)
+    assert(aiMoves.some((a) => a.type === "block" && a.instanceId === blk.instanceId) && aiMoves.some((a) => a.type === "takeLife"), "AI の手にも p2 のブロックとライフで受けるが出る")
+    assert(enumerateLegalMoves(s, "p1").length === 0, "p1 には手が出ない")
 
     // p2 が自分のスピリットでブロックできる（アタッカー自身は不可）
     assert(handleAction(s, "p2", { type: "block", instanceId: atk.instanceId }) !== null, "アタッカー自身ではブロックできない")

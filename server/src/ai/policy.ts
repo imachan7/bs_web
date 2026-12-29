@@ -1,5 +1,6 @@
 // 手の選び方の差し替え口。段階2の新旧比較（ai:bench --vs-old）で使う。
 import type { GameState, GameView, PlayerId } from "../type"
+import { battleSides } from "../../../shared/rules/battleSides"
 import type { AiMove } from "./legalMoves"
 import { pickBestMove, scoreMove } from "./evaluate"
 import { lookaheadPick } from "./lookahead"
@@ -84,7 +85,7 @@ export function smartSpellPick(view: GameView, me: PlayerId, moves: AiMove[]): A
     const filtered = moves.filter((m) => !isSmartWastedMove(view, me, m))
     const baseMoves = filtered.length > 0 ? filtered : moves
 
-    if (view.battle && !view.isFlashTiming && view.turnPlayer !== me) {
+    if (view.battle && !view.isFlashTiming && battleSides(view).defenderPid === me) {
         return blockPick(view, me, baseMoves, summonOpts)
     }
     if (!view.battle && view.phase === "attack" && view.turnPlayer === me) {
@@ -119,7 +120,7 @@ export function damageCorePick(view: GameView, me: PlayerId, moves: AiMove[]): A
     const filtered = moves.filter((m) => !isSmartWastedMove(view, me, m))
     const baseMoves = filtered.length > 0 ? filtered : moves
 
-    if (view.battle && !view.isFlashTiming && view.turnPlayer !== me) {
+    if (view.battle && !view.isFlashTiming && battleSides(view).defenderPid === me) {
         return pickTacticalBlock(view, me, baseMoves) ?? smartPickBest(view, me, baseMoves)
     }
     if (!view.battle && view.phase === "attack" && view.turnPlayer === me) {
@@ -164,7 +165,7 @@ export function tacticalPick(view: GameView, me: PlayerId, moves: AiMove[]): AiM
     const filtered = moves.filter((m) => !isSmartWastedMove(view, me, m))
     const baseMoves = filtered.length > 0 ? filtered : moves
 
-    if (view.battle && !view.isFlashTiming && view.turnPlayer !== me) {
+    if (view.battle && !view.isFlashTiming && battleSides(view).defenderPid === me) {
         return pickTacticalBlock(view, me, baseMoves) ?? tacticalPickBest(view, me, baseMoves, plan)
     }
     if (!view.battle && view.phase === "attack" && view.turnPlayer === me) {

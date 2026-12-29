@@ -388,6 +388,8 @@ function symbolAddGrantConditionMet(
         return isCombinedWithSymbollessBrave(state, pid, source)
     } else if ("keywordSpirit" in cond) {
         return checkAuraCondition(state, pid, cond)
+    } else if ("grandwalkers" in cond) {
+        return checkAuraCondition(state, pid, cond, source)
     } else if ("count" in cond) {
         if (effect.keyword === "rensa" && rensaIgnoresCondition(state, pid, source)) return true
         const v = countEffectCounter(state, pid, source, cond.count, undefined)
