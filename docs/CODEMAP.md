@@ -3304,6 +3304,12 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `braveCompositeOf`（fn）：ブレイヴ群がホストへ足すぶん。合体条件の確かめ直しが「そのブレイヴを除いた」ホストを作るときにも使う
 - `refreshLevelAsOverrides`（fn）
 
+## server/src/logic/state/continuousSnapshot.ts
+
+- `LevelAsSnapshot`（型）：Lv 扱い（levelAsContinuous）と色の付与（colorsAsContinuous／
+- `levelAsSnapshot`（fn）
+- `levelAsSnapshotEqual`（fn）
+
 ## server/src/logic/state/coreFloorPay.ts
 
 - `coreFloorPayApplicable`（fn）：この個体へのこの除去に coreFloorByPay が効くか（エントリが有効で、払えて、この除去でLv1コストを下回る）。
