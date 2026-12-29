@@ -11,7 +11,7 @@ import { card } from "./cardDb"
 import { effectiveCost } from "./cost"
 import { braveSlotsUsed, uncountedBraves, extraCombineCountAllowed } from "./rules/braveExtraCombine"
 import { isCombineBanned } from "./rules/combineBan"
-import { activeConstraints, cantSpiritStateBrave, timedContentsOn, zoneSpiritEffectsDisabled, handCardBanned, isAttacking, isFlashLockedFor, matchesBraveCondition, matchingImajinSlots, imajinFreeSlots, hostAvailableImajinSlots, isImajinBrave, summonMinCores, battlers, hostKindOf, hostsOf, allBraveHosts, isSagaBrave, matchesAnyBraveCondition, nonGrandwalkerCombinedBraves } from "./rules"
+import { activeConstraints, cantSpiritStateBrave, cardNameContains, timedContentsOn, zoneSpiritEffectsDisabled, handCardBanned, isAttacking, isFlashLockedFor, matchesBraveCondition, matchingImajinSlots, imajinFreeSlots, hostAvailableImajinSlots, isImajinBrave, summonMinCores, battlers, hostKindOf, hostsOf, allBraveHosts, isSagaBrave, matchesAnyBraveCondition, nonGrandwalkerCombinedBraves } from "./rules"
 
 // 召喚（type:"summon"）で場に出せるカードか。
 // **ブレイヴは単体で場に出すとスピリットとして扱われる**ので、こちらも true になる（BRAVE.md §1.1）。
@@ -242,6 +242,14 @@ function combineLimitAllows(
         const held = board.players[pid].field.combinedBraves.filter((b) => ids.includes(b.instanceId)).map((b) => b.cardId)
         if (![...held, braveCardId].every((id) => card(id).family.some((f) => normalLimit.braveFamilies!.includes(f)))) limit -= normalLimit.limit - 1
     }
+    // braveNameContains 付きの上限（F1012-21・CB10-068〜070「モジュール」）：2つ目以降の枠は、合体中も新しいブレイヴも指定語を含むときだけ（同名重複可）
+    if (normalLimit && normalLimit.braveNameContains !== undefined && n >= 1) {
+        const ids = (host.braveRefs ?? []).map((r) => r.instanceId)
+        const held = board.players[pid].field.combinedBraves.filter((b) => ids.includes(b.instanceId))
+        const heldOk = held.every((b) => cardNameContains(b, normalLimit.braveNameContains!))
+        const incomingOk = card(braveCardId).name.includes(normalLimit.braveNameContains)
+        if (!heldOk || !incomingOk) limit -= normalLimit.limit - 1
+    }
     // perColor の上限（BS30-X06-2）：1色につき1つまで。色は上の braveColors 分岐と同じく
     // 印刷の色（card().colors）で見て、多色のブレイヴは持っている色すべてを埋める（Q19415）
     if (normalLimit && normalLimit.perColor === true && n >= 1) {
@@ -271,15 +279,19 @@ export function combineLimitFor(board: Board, pid: PlayerId, host: CardInstance)
     return maxLimit + bonus
 }
 
-function heldBravesFitLimit(heldCardIds: string[], usedSlots: number, c: CombineLimitConstraint | undefined, bonus: number): boolean {
+function heldBravesFitLimit(heldBraves: CardInstance[], usedSlots: number, c: CombineLimitConstraint | undefined, bonus: number): boolean {
     if (usedSlots > (c ? c.limit : 1) + bonus) return false
-    if (heldCardIds.length <= 1) return true
-    const imajinCount = heldCardIds.filter((id) => isImajinBrave(id)).length
-    const normalCount = heldCardIds.length - imajinCount
+    if (heldBraves.length <= 1) return true
+    const imajinCount = heldBraves.filter((b) => isImajinBrave(b.cardId)).length
+    const normalCount = heldBraves.length - imajinCount
     if (c?.imajinLeftAndRight === true) return normalCount === 0 && imajinCount <= 2
     if (c?.imajinAndNormal === true) return imajinCount <= 1 && normalCount <= 1
     // 通常の上限では異魔神ブレイヴは他ブレイヴと併用できない（Q577・Q18776）
-    return imajinCount === 0
+    if (imajinCount > 0) return false
+    if (c !== undefined && c.braveNameContains !== undefined) {
+        if (!heldBraves.every((b) => cardNameContains(b, c.braveNameContains!))) return false
+    }
+    return true
 }
 
 // 現在の合体状態がいずれの有効な合体上限にも収まっていないか（FP18-20・Q18782）
@@ -288,11 +300,11 @@ export function isHostBravesOverLimit(board: Board, pid: PlayerId, host: CardIns
     if (usedSlots <= 1) return false
     const uncounted = uncountedBraves(board, pid, host).map((b) => b.instanceId)
     const heldIds = (host.braveRefs ?? []).map((r) => r.instanceId).filter((id) => !uncounted.includes(id))
-    const heldCardIds = board.players[pid].field.combinedBraves.filter((b) => heldIds.includes(b.instanceId)).map((b) => b.cardId)
+    const heldBraves = board.players[pid].field.combinedBraves.filter((b) => heldIds.includes(b.instanceId))
     const limits = activeConstraints(board, pid, host).filter((c): c is CombineLimitConstraint => c.type === "combineLimit")
     const bonus = timedContentsOn(board, host).reduce((n, t) => (t.type === "combineLimitBonus" ? n + t.amount : n), 0)
-    if (limits.length === 0) return !heldBravesFitLimit(heldCardIds, usedSlots, undefined, bonus)
-    return !limits.some((c) => heldBravesFitLimit(heldCardIds, usedSlots, c, bonus))
+    if (limits.length === 0) return !heldBravesFitLimit(heldBraves, usedSlots, undefined, bonus)
+    return !limits.some((c) => heldBravesFitLimit(heldBraves, usedSlots, c, bonus))
 }
 
 // ---- 入れ替え召喚（kind:"battleSwapSummon"。BS07ブラックカラカロッサム） ----

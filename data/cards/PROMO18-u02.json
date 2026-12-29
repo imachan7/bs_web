@@ -559,7 +559,8 @@
         "levels": null,
         "whileCombined": true,
         "constraint": {
-          "type": "noVoidCoreGainByEffect"
+          "type": "noVoidCoreGainByEffect",
+          "side": "both"
         }
       },
       {

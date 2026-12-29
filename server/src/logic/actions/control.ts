@@ -1781,6 +1781,20 @@ const suppressOpponentBurstHandler: ActionHandler<"suppressOpponentBurst"> = (ct
     unknownCondition("suppressOpponentBurst.condTiming", timing)
 }
 
+const denyBurstEffectHandler: ActionHandler<"denyBurstEffect"> = (ctx, action) => {
+    const prev = ctx.denyBurstEffect
+    let next: PlayerId | "both"
+    if (action.side === "both") next = "both"
+    else if (action.side === "own") next = ctx.owner
+    else if (action.side === "opponent") next = ctx.opp
+    else {
+        unknownCondition("denyBurstEffect.side", action.side)
+        return
+    }
+    const merged: PlayerId | "both" = prev === undefined || prev === next ? next : "both"
+    ctx.resolve(action.action, { denyBurstEffect: merged })
+}
+
 const suppressOpponentEffectsAndBurstsInternalHandler: ActionHandler<"suppressOpponentEffectsAndBurstsInternal"> = (ctx, action) => {
     const slot = ctx.state.derivedItems?.find((d) => d.effectId === action.effectId)
     if (slot !== undefined) {
@@ -1929,6 +1943,7 @@ const handlers = {
         }
     },
     suppressOpponentBurst: suppressOpponentBurstHandler,
+    denyBurstEffect: denyBurstEffectHandler,
     deferredEventBurstInternal: (ctx, action) => fireEventBursts(ctx.state, [action.check]),
     suppressOpponentEffectsAndBurstsInternal: suppressOpponentEffectsAndBurstsInternalHandler,
     flushDeferredEventBurstsInternal: flushDeferredEventBurstsInternalHandler,
