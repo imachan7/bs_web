@@ -567,6 +567,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `exhaustBoardResistance`（fn）：効果による疲労が盤面耐性（装甲系統・効果耐性・対象にならない等）で防がれるなら理由を返す
 - `heavyExhaustConversionSource`（fn）：「自分の効果で疲労する相手のスピリットすべてを、重疲労させる」（BSC32-003。Q12224〜Q12228）の置換元。
 
+## shared/rules/fieldNameCount.ts
+
+- `countOwnFieldByName`（fn）
+
 ## shared/rules/filterNormalize.ts
 
 - `SELF_REQUIRED`（const）

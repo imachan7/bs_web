@@ -1,5 +1,6 @@
 // 常時BP修正（オーラ）と実効BP、数を数えるときの重み（shared/rules.ts から分割。判定の規約は shared/rules.ts 冒頭）
 import { matchingGrandwalkers, referencedNexuses } from "./grandwalker"
+import { countOwnFieldByName } from "./fieldNameCount"
 import { hasArmorNamedEffect } from "./armor"
 import { continuousEffectReaches } from "./resistance"
 import { reductionColorCount } from "./symbols"
@@ -281,6 +282,9 @@ export function countAuraCounter(
     }
     if ("ownFieldMagics" in counter) {
         return countFieldMagics(board, sourcePid, counter.ownFieldMagics)
+    }
+    if ("ownFieldName" in counter) {
+        return countOwnFieldByName(board, sourcePid, counter.ownFieldName)
     }
     if ("ownTegamotoCards" in counter) {
         return board.players[sourcePid].tegamoto.filter((id) => matchesPick(id, counter.ownTegamotoCards, undefined, undefined, board, sourcePid)).length
