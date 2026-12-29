@@ -99,6 +99,7 @@
 | `server/src/logic/magic/negate.ts` | 1 |
 | `server/src/logic/magic/redirect.ts` | 1 |
 | `server/src/logic/magic/targetRequirement.ts` | 2 |
+| `server/src/logic/maintainCoreFrom.ts` | 3 |
 | `server/src/logic/nexusVanish.ts` | 1 |
 | `server/src/logic/revive.ts` | 6 |
 | `server/src/logic/revivePickMany.ts` | 2 |

@@ -39,11 +39,19 @@ export type MoveCardsCount =
     | { costBudget: number; count?: number | "all"; countCounter?: EffectCounter }
     | { countCounter: EffectCounter; count?: number | "all"; costBudget?: number }
 
+// 召喚時に置く維持コアの個数と出どころを限定する指定（FW1-15・BS48-X01【創聖】Q7743：自分のフィールド/赤の創界神ネクサスから1個ずつ）
+export type MaintainCoreFrom = {
+    count: number
+    from: "fieldOrGrandwalker"
+    grandwalkerColor?: Color
+}
+
 export type MoveCardsSummonAction = MoveCardsCommon & MoveCardsCount & {
     // from:"tegamoto" は pay:{ fixed: N } や skipOracle 等を併用する手元召喚用（G47-10・BS47-048）。
     // alsoFrom:"tegamoto" は「手元/トラッシュにある〜を召喚できる」（BS42-021-2）で、
     // 候補は置き場名つきの同じ一覧で出す
     from: "trash" | "hand" | "revealed" | "deck" | "fieldMagic" | "tegamoto"
+    maintainCoreFrom?: MaintainCoreFrom
     orderBy?: never // 戻す順番を決める人は、オープンしたカードをデッキへ戻す枝だけ（下の MoveCardsOtherAction）
     alsoFrom?: "trash" | "tegamoto" | "burst" // burst＝発動中のバーストのカード自身も候補に含める（C-16。手札の候補と1回の同時召喚。pendingZone:"burst" の候補は発生源カード1枚だけ）
     pendingZone?: Runtime<"hand" | "trash" | "fieldMagic" | "tegamoto" | "burst"> // 内部用。alsoFrom のゾーン決定後に付ける

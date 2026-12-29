@@ -64,7 +64,7 @@ let exhaustDepth = 0
 const exhaustHandler: ActionHandler<"exhaust"> = (ctx, action) => {
     const { state } = ctx
     // exhaustKindSwitch：相手への疲労効果（既定の対象はスピリット）ごとに、対象をアルティメットへ変えるかを持ち主に確認する
-    if (action.kindSwitch === undefined && action.side === undefined && action.target === undefined && !action.nexus && !action.nexusOnly && action.filter?.kinds === undefined && grantedExhaustSwitch(state, ctx.owner, ctx.self)) {
+    if (action.kindSwitch === undefined && action.side === undefined && action.target === undefined && !action.nexus && !action.nexusOnly && !action.fieldMagicOnly && action.filter?.kinds === undefined && grantedExhaustSwitch(state, ctx.owner, ctx.self)) {
         requestChoice(state, ctx.owner, `${ctx.sourceName}：疲労させる対象をスピリットからアルティメットに変更しますか？`, [], false, { ...action, kindSwitch: "asked" }, ctx.self, "option", [KIND_SWITCH_ULTIMATE, "変更しない"])
         return
     }
@@ -164,6 +164,10 @@ const exhaustCore = (ctx: ActionCtx, action: ExhaustNum): void => {
                 return
             }
             action = { ...rest, count: n, kyokaSettled: true } // 場の数から算出。【強化】の加算対象にしない
+        }
+        if (action.fieldMagicOnly) {
+            exhaustOwnFieldMagic(ctx, action)
+            return
         }
         if (action.nexusOnly) {
             exhaustOwnNexus(ctx, action)
@@ -502,6 +506,42 @@ function exhaustAllTargets(ctx: ActionCtx, action: ExhaustNum): void {
 // ネクサスには疲労の耐性を持つカードが無いので耐性判定をしない
 // 自分のネクサスを疲労させるコスト（pay の cost 用。BS42-070「自分のネクサス2つを疲労させることで」）。
 // 候補が count より多いとき対話中は持ち主が選ぶ。非対話はコア数最少（同数はフィールドの先頭側）
+// FW1-18（BS48-X05・Q7748）：自分のフィールドにあるマジックカード（field.magics）を疲労させる
+function exhaustOwnFieldMagic(ctx: ActionCtx, action: ExhaustNum): void {
+    const { state, owner, self, sourceName, targetInstanceId } = ctx
+    const filter = action.filter ? normalizeFilter(ctx, action) : undefined
+    if (filter === SELF_REQUIRED) {
+        log(state, `${sourceName}：疲労させる自分のマジックカードの参照元がいなかった。`)
+        return
+    }
+    const candidates = state.players[owner].field.magics.filter(
+        (m) => !m.isRested && (filter === undefined || matchesTarget(state, owner, m, filter, self?.instanceId)),
+    )
+    if (candidates.length === 0) {
+        log(state, `${sourceName}：疲労させられる自分のフィールドのマジックカードがなかった。`)
+        return
+    }
+    const count = Math.min(action.count, candidates.length)
+    let ids: string[] | null
+    if (count === 1 && candidates.length > 1 && targetInstanceId !== undefined && candidates.some((m) => m.instanceId === targetInstanceId)) {
+        ids = [targetInstanceId]
+    } else if (state.interactiveTargets && candidates.length > count) {
+        ids = pickTargets(ctx, action, { candidates: candidates.map((m) => m.instanceId), count, upTo: action.upTo === true, prompt: `${sourceName}：疲労させる自分のフィールドのマジックカードを選んでください`, verb: "疲労させる" })
+        if (ids === null) return
+    } else {
+        ids = candidates.slice(0, count).map((m) => m.instanceId)
+    }
+    const exhausted: string[] = []
+    for (const id of ids) {
+        const magic = candidates.find((m) => m.instanceId === id)
+        if (!magic || magic.isRested) continue
+        magic.isRested = true
+        log(state, exhaustLog(sourceName, getCard(magic.cardId).name, false))
+        exhausted.push(magic.instanceId)
+    }
+    recordTargets(state, exhausted)
+}
+
 function exhaustOwnNexus(ctx: ActionCtx, action: ExhaustNum): void {
     const { state, owner, self, sourceName, srcType, targetInstanceId } = ctx
     if (!canExhaustNexus(state, owner)) {

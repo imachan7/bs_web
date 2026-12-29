@@ -15,8 +15,9 @@ import { isSagaBrave } from "../../../../shared/rules/sagaBrave"
 import { cardHasAccel, isMagicCard, revealedAsEffect } from "../../../../shared/rules"
 import { askSurchargePay, canPayFreeSummonSurcharge, payFreeSummonSurchargeKeeping, payVoidToll, surchargeOwed } from "../summonSurcharge"
 import { askSummonCores, summonPayPlan } from "../summonCores"
+import { askMaintainCoreSource, maintainCoreSourceCandidates, pickDefaultMaintainCoreSource, settleMaintainCoreSourceDeplete, takeMaintainCoreToReserve } from "../maintainCoreFrom"
 import { askSummonMillCount } from "../summonMillCost"
-import { normalReserveOf, placeSoulCoreOnSummoned } from "../soulCore"
+import { normalReserveOf, placeSoulCoreOnSummoned, reserveSoulCoreMustBePlaced, soulCoreInReserve } from "../soulCore"
 import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
 import type { CardInstance, CardPick, EffectAction, GameState, Keyword, KeywordResolvedRecord, PlayerId, PlayerState } from "../../type"
 import { createInstance, currentLevel, getCard, log, summonMinCores, pushResumeFrames, resolveInOrder, suspend } from "../GameState"
@@ -279,13 +280,13 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
             ;(zone.taken ??= []).push({ cardId, to: d === "hand" || d === "summon" || d === "cast" ? d : d === "placeNexus" ? "place" : "other" })
         }
     }
-    const askCores = (cost: number, resume: typeof action, surcharge = false, lv1CostZero = false): boolean => {
+    const askCores = (cost: number, resume: typeof action, surcharge = false, lv1CostZero = false, maxPlaceCores?: number): boolean => {
         putBack()
         // ここで「召喚しない」を選ぶと続きへ来ないので、動かしたカードの記録から外しておき、置くコアが決まった再開で入れ直す
         const moved = lastMovedOf(state)
         const at = moved.lastIndexOf(cardId)
         if (at >= 0) recordMoved(state, moved.filter((_, i) => i !== at))
-        if (askSummonCores(state, owner, card, cost, resume, surcharge, false, action.declinable === true, false, undefined, false, lv1CostZero)) return true
+        if (askSummonCores(state, owner, card, cost, resume, surcharge, false, action.declinable === true, false, undefined, false, lv1CostZero, maxPlaceCores)) return true
         recordMoved(state, moved)
         takeOut()
         return false
@@ -505,7 +506,8 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
             const srcColors = ctx.srcColors ?? (ctx.self ? getCard(ctx.self.cardId).colors : ctx.sourceCardId !== undefined ? getCard(ctx.sourceCardId).colors : [])
             const suppCtx = suppressionContextFromEffect(owner, isPaid, card, action.summonedBy, state.currentEffectSource)
             // 直接合体でも置くコアを選べる（0個から。Q21005・#2358）
-            const maintain = action.placeCores ?? (hostId !== undefined ? 0 : summonMinCores(state, owner, card))
+            const maintainSpec = action.maintainCoreFrom
+            const maintain = maintainSpec !== undefined ? maintainSpec.count : (action.placeCores ?? (hostId !== undefined ? 0 : summonMinCores(state, owner, card)))
             const costAt = (n: number) => (isPaid ? resolveEffectPay(state, owner, card, action.pay!, { fromHand: false, origin: "deck", effectSummon: true, millDeckCount: n, effectSourceColors: srcColors, summonSuppression: suppCtx }).cost : 0)
             let millDeckCount = action.millDeckCount ?? 0
             if (reducible && action.placeCores === undefined && action.millDeckCount === undefined && ctx.paySources === undefined) {
@@ -532,11 +534,45 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
             if (action.surchargePrepaid) state.summonSurchargePaid = owner
             const owed = isPaid ? fullCost : surchargeOwed(state, owner, card, true, true, srcColors, suppCtx)
             const surchargeOnly = !isPaid && owed > 0
-            const resumeAction = millDeckCount > 0 || action.millDeckCount !== undefined ? { ...action, millDeckCount } : action
-            if (action.placeCores === undefined && askCores(owed, surchargeOnly ? { ...resumeAction, surchargePrepaid: true } : resumeAction, surchargeOnly, hostId !== undefined)) return
+            const toll = summonVoidToll(state, card, owner, suppCtx)
+            let resumeAction = millDeckCount > 0 || action.millDeckCount !== undefined ? { ...action, millDeckCount } : action
+            let maintainCoreFieldSourceId = action.maintainCoreFieldSourceId
+            let maintainCoreSoul = action.maintainCoreSoul === true
+            if (maintainSpec !== undefined && action.placeCores === undefined && action.maintainCoreTaken !== true) {
+                const candIds = maintainCoreSourceCandidates(state, owner, card, cost, toll, maintainSpec)
+                if (candIds.length === 0) {
+                    log(state, `${sourceName}：コアが足りず${card.name}を召喚できなかった。`)
+                    failDest(ctx, action.orHand, cardId, action.fromDeck, action.keywordResolvedRecord)
+                    return
+                }
+                const pickedSource = action.maintainCoreAsking === true && ctx.targetInstanceId !== undefined && candIds.includes(ctx.targetInstanceId) ? ctx.targetInstanceId : undefined
+                if (pickedSource === undefined && state.interactiveTargets && candIds.length >= 2) {
+                    const inZone = action.fromRevealed === true || action.fromDeck === true
+                    if (inZone) putBack()
+                    const asked = askMaintainCoreSource(state, owner, card, candIds, maintainSpec, { ...resumeAction, maintainCoreAsking: true }, ctx.self ? ctx.self.instanceId : null)
+                    if (asked) return
+                    if (inZone) takeOut()
+                }
+                const sourceId = pickedSource ?? pickDefaultMaintainCoreSource(state, owner, candIds, maintainSpec)
+                if (sourceId === undefined) {
+                    log(state, `${sourceName}：コアが足りず${card.name}を召喚できなかった。`)
+                    failDest(ctx, action.orHand, cardId, action.fromDeck, action.keywordResolvedRecord)
+                    return
+                }
+                const taken = takeMaintainCoreToReserve(state, owner, sourceId, maintain)
+                maintainCoreFieldSourceId = taken.fieldSourceId
+                maintainCoreSoul = taken.tookSoulCore
+                const { maintainCoreAsking: _asking, ...restResume } = resumeAction
+                resumeAction = {
+                    ...restResume,
+                    maintainCoreTaken: true,
+                    ...(taken.fieldSourceId !== undefined ? { maintainCoreFieldSourceId: taken.fieldSourceId } : {}),
+                    ...(taken.tookSoulCore ? { maintainCoreSoul: true } : {}),
+                }
+            }
+            if (action.placeCores === undefined && (maintainSpec === undefined || owed > 0 || toll > 0) && askCores(owed, surchargeOnly ? { ...resumeAction, surchargePrepaid: true } : resumeAction, surchargeOnly, hostId !== undefined, maintainSpec?.count)) return
             // 支払いは手札・トラッシュからの召喚と同じ（リザーブとフィールドのコア。summonPayPlan。ユーザー決定 2026-11-20）。
             // placeCores 付きはコストを置くコアの待ちで払い済みなので、置くコアだけを見る
-            const toll = summonVoidToll(state, card, owner, suppCtx)
             const cannotPay = isPaid ? (action.placeCores !== undefined ? player.reserve < maintain + toll : normalReserveOf(player) < toll || summonPayPlan(state, owner, cost + maintain + toll, false, false, undefined, maintain) === null) : !canPayFreeSummonSurcharge(state, owner, card, maintain, true, false, undefined, srcColors, suppCtx)
             if (cannotPay) {
                 log(state, `${sourceName}：コアが足りず${card.name}を召喚できなかった。`)
@@ -559,8 +595,12 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
             } else {
                 ;({ placedFromField, soulTrashed } = payCostWithSoul(state, owner, cost, action.placeCores === undefined ? ctx.paySources : undefined, maintain))
             }
+            if (!soulMaintain && maintain - placedFromField >= 1 && soulCoreInReserve(player) && (maintainCoreSoul || reserveSoulCoreMustBePlaced(player, maintain - placedFromField))) {
+                soulMaintain = true
+            }
             const paidWithSoulCore = isPaid && (action.paidWithSoulCore === true || ctx.paySources?.some((s) => s.includeSoulCore === true) === true || soulTrashed) ? (true as const) : undefined
             player.reserve -= maintain - placedFromField - (soulMaintain ? 1 : 0)
+            settleMaintainCoreSourceDeplete(state, owner, maintainCoreFieldSourceId)
             if (!paySummonLifeToll(state, owner, cardId, { from: "revealed", cause: "effect" })) return
             if (action.ignoreSummonCondition !== true) paySummonConditionIgnoreByExhaust(state, owner, card, "revealed", summonConditionExhaustChosenId(action.conditionExhaustChoice))()
             payEffectUltimateSummonToll(state, owner, card, action.ultimateTollChoice)()
@@ -841,6 +881,27 @@ const revealOpenHandler: ActionHandler<"revealOpen"> = (ctx, action) => {
     const fromBottom = from === "ownDeckBottom"
     const srcPid: PlayerId = from === "opponentDeck" ? opp : owner
     const srcPlayer = state.players[srcPid]
+    // FW1-15（BS48-X01【創聖】Q7742）：条件に合うカードが出るたびに繰り返すか選ぶ（合計 repeatMax 回まで）
+    if (action.repeatAsking === true) {
+        if (ctx.chosenOption === "オープンを終える" || srcPlayer.deck.length === 0) return
+        if (ctx.chosenOption === undefined && state.interactiveTargets) {
+            const done = action.repeatDone ?? 1
+            const maxRepeat = action.untilMatch?.repeatMax ?? done
+            suspend(state, {
+                pid: owner,
+                kind: "option",
+                prompt: `${sourceName}：続けてオープンしますか？（${done}/${maxRepeat}回目完了）`,
+                candidates: [],
+                options: ["続けてオープンする", "オープンを終える"],
+                optional: false,
+                action,
+                selfInstanceId: self ? self.instanceId : null,
+            })
+            return
+        }
+        const { repeatAsking: _ra, ...nextAction } = action
+        action = nextAction
+    }
     const countPer = action.countPer
     const count = action.countFromSelfLevel && self
         ? currentLevel(self).level
@@ -908,20 +969,27 @@ const revealOpenHandler: ActionHandler<"revealOpen"> = (ctx, action) => {
         if (fromBottom) onDeckRemoveAt(srcPlayer, srcPlayer.deck.length, revealed.length)
         else onDeckRemoveTop(srcPlayer, revealed.length)
     }
-    recordRevealedAddedToHand(state, false)
-    recordMoved(state, [...revealed])
+    const isRepeatAppend = (action.repeatDone ?? 0) > 0 && state.revealedCards !== undefined && state.revealedCards.pid === srcPid
+    if (!isRepeatAppend) recordRevealedAddedToHand(state, false)
     if (revealed.length === 0) {
+        if (!isRepeatAppend) recordMoved(state, [])
         log(state, from === "burst" ? `${sourceName}：バーストをセットしていなかった。` : action.upTo && openCount === 0 ? `${sourceName}：オープンしなかった。` : `${sourceName}：デッキにカードがないため公開できなかった。`)
         return
     }
     log(state, `${srcPlayer.name}は${from === "burst" ? "バースト" : `${fromBottom ? "デッキ下" : "デッキ上"}${revealed.length}枚`}（${revealed.map((id) => getCard(id).name).join("、")}）を公開した。`)
-    const extraToHand = collectOpenedExtraToHand(ctx, from, srcPid)
-    state.revealedCards = {
-        pid: srcPid,
-        cardIds: revealed,
-        ...(action.keyword !== undefined ? { openedKeyword: action.keyword } : {}),
-        ...(ctx.fromGrandwalkerSkill !== undefined && from !== "burst" ? { openedByGrandwalkerSkill: { ownerPid: owner, name: ctx.fromGrandwalkerSkill } } : {}),
-        ...(extraToHand.length > 0 ? { extraToHand } : {}),
+    if (isRepeatAppend && state.revealedCards) {
+        state.revealedCards.cardIds.push(...revealed)
+        recordMoved(state, [...state.revealedCards.cardIds])
+    } else {
+        recordMoved(state, [...revealed])
+        const extraToHand = collectOpenedExtraToHand(ctx, from, srcPid)
+        state.revealedCards = {
+            pid: srcPid,
+            cardIds: revealed,
+            ...(action.keyword !== undefined ? { openedKeyword: action.keyword } : {}),
+            ...(ctx.fromGrandwalkerSkill !== undefined && from !== "burst" ? { openedByGrandwalkerSkill: { ownerPid: owner, name: ctx.fromGrandwalkerSkill } } : {}),
+            ...(extraToHand.length > 0 ? { extraToHand } : {}),
+        }
     }
     emitEvent(state, { type: "reveal", pid: srcPid, cardIds: [...revealed] })
     if (action.destroySelfIf && revealed.some((id) => matchesPick(id, action.destroySelfIf, undefined, ctx.sourceCardId, state, srcPid, self, "revealed"))) ctx.resolve({ type: "destroy", target: "self", count: 1 })
@@ -979,6 +1047,13 @@ const revealOpenHandler: ActionHandler<"revealOpen"> = (ctx, action) => {
                 noteCoverage(entry, "openedBy")
                 postOpen.push({ action: entry.action, sourceCardId: cardId })
             }
+        }
+    }
+    if (from !== "burst" && action.untilMatch?.repeatMax !== undefined && !state.pendingChoice) {
+        const done = (action.repeatDone ?? 0) + 1
+        const matchedThisRound = revealed.filter((id) => matchesPick(id, action.untilMatch!.pick, undefined, ctx.sourceCardId, state, srcPid, self, "revealed")).length
+        if (matchedThisRound >= action.untilMatch.count && done < action.untilMatch.repeatMax && srcPlayer.deck.length > 0) {
+            postOpen.push({ action: { ...action, repeatDone: done, repeatAsking: true } })
         }
     }
     if (postOpen.length > 0) {

@@ -3186,6 +3186,15 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `decideMagicUsedTriggers`（fn）：集めるだけで解決しない。「ターンに1回」は処理する時点で消費する（相手側 opponentMagicUsed に oncePerTurn つきの効果はデータに無い）
 - `runMagicUsedTriggers`（fn）：効果が無効にされたマジックも通す（使用宣言とコストの支払いは済んでいるため）
 
+## server/src/logic/maintainCoreFrom.ts
+
+- `maintainCoreSourceCandidates`（fn）
+- `canPayWithMaintainCoreFrom`（fn）
+- `pickDefaultMaintainCoreSource`（fn）
+- `askMaintainCoreSource`（fn）
+- `takeMaintainCoreToReserve`（fn）
+- `settleMaintainCoreSourceDeplete`（fn）
+
 ## server/src/logic/millFreeSummon.ts
 
 - `spiritMillFreeSummonOrConfirm`（fn）：BS13-034ミノガメン「相手のデッキ破棄効果で破棄されたこのカードは、コストを支払わずに
@@ -4322,6 +4331,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `MoveCardsCommon`（型）：moveCards の行き先で読む欄を分ける（#1268 ③の1つ目、#1466）。召喚だけの欄を手札行き等に書いても
 - `MoveCardsCount`（型）：count / countCounter / costBudget の「どれか1つは必須」の交差は両枝に掛ける
+- `MaintainCoreFrom`（型）：召喚時に置く維持コアの個数と出どころを限定する指定（FW1-15・BS48-X01【創聖】Q7743：自分のフィールド/赤の創界神ネクサスから1個ずつ）
 - `MoveCardsSummonAction`（型）
 - `MoveCardsOtherAction`（型）
 - `MoveCardsAction`（型）

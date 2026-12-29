@@ -9,6 +9,7 @@ import { createInstance, getCard, log, noteBraveHostChoice, summonMinCores, oppo
 import { braveCombineCandidates } from "../../../../shared/summon"
 import { tryGrandwalkerSkillOpenSummon } from "../grandwalkerSkillOpenSummon"
 import { sourceKeepOf, summonPayPlan } from "../summonCores"
+import { canPayWithMaintainCoreFrom } from "../maintainCoreFrom"
 import { flushSummonBatch, startSummonBatch } from "../summon"
 import { canPayFreeSummonSurcharge } from "../summonSurcharge"
 import { checkNexusDeplete } from "../removal"
@@ -66,6 +67,14 @@ function sendOne(ctx: ActionCtx, action: MoveCards, pid: PlayerId, j: number, ho
     const cardId = zone[j]
     if (cardId === undefined) return false
     const card = getCard(cardId)
+    if (action.dest === "deckTop" && action.alsoFrom !== undefined) {
+        zone.splice(j, 1)
+        if (effectiveFrom(action) === "hand") queueHandReduced(state, pid, 1)
+        player.deck.unshift(cardId)
+        onDeckInsertAt(player, 0, 1)
+        log(state, `${player.name}は${zoneLabel(effectiveFrom(action))}の「${card.name}」をデッキの上に戻した。`)
+        return true
+    }
     if (action.dest === "trash" && action.from === "hand") {
         zone.splice(j, 1)
         if (effectiveFrom(action) === "tegamoto") {
@@ -612,6 +621,7 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
         ...("openedBurstDiscard" in action && action.openedBurstDiscard ? { openedBurstDiscard: true as const } : {}),
         ...(override === undefined && isEffectPayPaid(action.pay) && (dest === "summon" || dest === "summonOrPlace" || dest === "placeNexus") ? { pay: action.pay } : {}),
         ...(override === undefined && isSummonMove(action) && action.asPaidOriginalCost ? { asPaidOriginalCost: true as const } : {}),
+        ...(override === undefined && isSummonMove(action) && action.maintainCoreFrom !== undefined ? { maintainCoreFrom: action.maintainCoreFrom } : {}),
         ...declinableOf(action),
     })
     // 取り出した順に送る（途中で選択待ちになったら残りは再開スタックへ）
@@ -632,6 +642,9 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
         const srcColors = ctx.srcColors ?? (self ? getCard(self.cardId).colors : ctx.sourceCardId !== undefined ? getCard(ctx.sourceCardId).colors : [])
         const deckSupp = card.type !== "nexus" ? suppressionContextFromEffect(owner, isEffectPayPaid(pay), card, undefined, state.currentEffectSource) : undefined
         const { cost } = resolveEffectPay(state, owner, card, pay, card.type !== "nexus" ? { fromHand: false, origin: "deck", effectSummon: true, effectSourceColors: srcColors, summonSuppression: deckSupp } : { fromHand: false, origin: "deck", effectSummon: false, summonSuppression: undefined })
+        if (isSummonMove(action) && action.maintainCoreFrom !== undefined) {
+            return canPayWithMaintainCoreFrom(state, owner, card, cost, summonVoidToll(state, card, owner, deckSupp), action.maintainCoreFrom)
+        }
         return summonPayPlan(state, owner, summonMinCores(state, owner, card) + cost + summonVoidToll(state, card, owner, deckSupp), false, false, undefined, summonMinCores(state, owner, card)) !== null
     }
     // 召喚を禁じられているカード（コストを支払わなければ召喚できない等）は対象にできない＝候補に入れず、残りのカードとして後の手順へ回る
@@ -1218,9 +1231,9 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
     }
     if (action.alsoFrom !== undefined && action.pendingZone === undefined) {
         const zones = [action.from, action.alsoFrom] as readonly ["hand" | "trash" | "tegamoto" | "burst" | "fieldMagic", "hand" | "trash" | "tegamoto" | "burst" | "fieldMagic"]
-        // 手元・バースト・フィールドマジックを含む召喚・破棄（BS42-021-2・BS42-X05-3・BS48-049）は、
+        // 手元・バースト・フィールドマジックを含む召喚・破棄・デッキ上戻し（BS42-021-2・BS42-X05-3・BS48-049・BS48-X01）は、
         // ゾーンを先に聞かず、置き場名つきの同じ候補一覧で1枚選ばせる。既存の alsoFrom は従来どおりゾーン先行
-        if ((zones.includes("tegamoto") || zones.includes("burst") || zones.includes("fieldMagic")) && (action.dest === "summon" || action.dest === "trash") && (!action.asked || chosenOption !== undefined)) {
+        if ((zones.includes("tegamoto") || zones.includes("burst") || zones.includes("fieldMagic")) && (action.dest === "summon" || action.dest === "trash" || action.dest === "deckTop") && (!action.asked || chosenOption !== undefined)) {
             const zonePid = action.side === "opponent" ? opp : owner
             if (chosenOption !== undefined && action.alsoFromCandidateKeys !== undefined) {
                 const n = Number(/^(\d+)\./.exec(chosenOption)?.[1] ?? "0")
@@ -1263,7 +1276,7 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
                 return
             }
             if (state.interactiveTargets) {
-                const canStop = (done.length > 0 || action.count === "all") && (action.upTo === true || action.optional === true)
+                const canStop = (action.dest === "deckTop" && action.upTo === true) || ((done.length > 0 || action.count === "all") && (action.upTo === true || action.optional === true))
                 suspend(state, {
                     pid: owner,
                     kind: "option",
@@ -1278,9 +1291,9 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
                 })
                 return
             }
-            // 非対話：破棄は末尾から。召喚は両ゾーンを通してコスト最大（同コストは from 側優先）
-            if (action.dest === "trash") {
-                const pick = entries[entries.length - 1]!
+            // 非対話：破棄は末尾から。デッキ上戻しは先頭から。召喚は両ゾーンを通してコスト最大（同コストは from 側優先）
+            if (action.dest === "trash" || action.dest === "deckTop") {
+                const pick = action.dest === "deckTop" ? entries[0]! : entries[entries.length - 1]!
                 const { asked: _a, alsoFromCandidateKeys: _k, ...rest } = action
                 if (pick.zone === "fieldMagic" && trashFieldMagicStep(ctx, zonePid, pick.instanceId, pick.cardId, rest as MoveCards, carry(ctx))) return
                 ctx.resolve({ ...rest, pendingZone: pick.zone } as MoveCards, { ...carry(ctx), chosenOption: undefined, chosenCardIndex: pick.index })
@@ -1483,7 +1496,7 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
         )
     // 召喚・配置・使用と、手札の破棄（旧 discardSelfChoose：選んだ1枚をその場で捨ててから次を聞く）、
     // 2ゾーン併用（alsoFrom）での除外（BS41-CP02-3：相手のトラッシュ／手元から合計2枚）は1枚ずつ送る
-    if (action.dest === "summon" || action.dest === "summonOrPlace" || action.dest === "placeNexus" || action.dest === "cast" || action.dest === "exMark" || (action.from === "hand" && action.dest === "trash") || (action.dest === "excluded" && action.alsoFrom !== undefined)) {
+    if (action.dest === "summon" || action.dest === "summonOrPlace" || action.dest === "placeNexus" || action.dest === "cast" || action.dest === "exMark" || (action.from === "hand" && action.dest === "trash") || ((action.dest === "excluded" || action.dest === "deckTop") && action.alsoFrom !== undefined)) {
         moveOneAtATime(ctx, action, all)
         return
     }
