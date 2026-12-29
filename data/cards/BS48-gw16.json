@@ -310,8 +310,7 @@
         },
         "action": {
           "type": "refresh",
-          "target": "self",
-          "includeGrandwalker": true
+          "target": "self"
         }
       }
     ]

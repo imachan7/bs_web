@@ -693,18 +693,9 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         if (action.type !== "refresh") return false
         const refreshable = (s: CardInstance) => srcType === undefined || !refreshBlockedByRule(state, owner, s, { by: "effect", sourceType: srcType })
         if (action.filter?.lastTarget === true) return true
-        if (action.target === "self") {
-            if (self === null) return false
-            // 【転神】中の創界神ネクサスの回復は includeGrandwalker を書いた効果だけ（SD48-010-2）。
-            // 創界神ネクサス自身の効果（BSC32-020）は書かなくても回復できる。実行側 exhaustRefresh と同一判定
-            if (action.includeGrandwalker !== true && getCard(self.cardId).nexusKind !== "grandwalker" && state.players[owner].field.grandwalkers.some((g) => g.instanceId === self.instanceId)) return false
-            return refreshByEffectDenial(state, owner, self, srcType) === null
-        }
+        if (action.target === "self") return self !== null && refreshByEffectDenial(state, owner, self, srcType) === null
         if (action.eventTargetOnly) {
-            const pool = action.includeGrandwalker === true
-                ? [...state.players[owner].field.spirits, ...state.players[owner].field.grandwalkers]
-                : state.players[owner].field.spirits
-            return eventTarget !== undefined && pool.some((s) => s.instanceId === eventTarget && refreshByEffectDenial(state, owner, s, srcType) === null)
+            return eventTarget !== undefined && state.players[owner].field.spirits.some((s) => s.instanceId === eventTarget && refreshByEffectDenial(state, owner, s, srcType) === null)
         }
         // eventTargets を束縛した all（同時に疲労した自分のアルティメットの回復）は、束縛先に疲労状態の個体がいれば払える
         if (action.all) {
@@ -714,7 +705,7 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         const ctx = { state, owner, self, targetInstanceId: undefined } as ActionCtx
         const filter = normalizeFilter(ctx, action)
         if (filter === SELF_REQUIRED) return false
-        return refreshOneOwnCandidates(state, owner, self, filter, action.includeGrandwalker === true).some(refreshable)
+        return refreshOneOwnCandidates(state, owner, self, filter).some(refreshable)
     },
     // placeCores：置き先（target self/one/all）があり、止める効果（coreGainAllowed・
     // ライフ専用ガード）に当たらず、取り元（reserve/trash/self/field）にcount個以上あるか
