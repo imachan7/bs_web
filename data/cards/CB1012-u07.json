@@ -1,0 +1,303 @@
+[
+  {
+    "cardId": "CB10-011",
+    "name": "仮面ライダーカブト ハイパーフォーム ［2］",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 8,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "仮面"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 8000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 14000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：「仮面ライダーカブト」＆コスト6以上》『自分のターン』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3『このスピリットの召喚/煌臨時』\nBP20000以下の相手のスピリット1体を破壊する。\n【煌臨中】\nLv2･Lv3『このスピリットのアタック時』\nこのターン終了後、自分のターンを行う。\nただし、追加したターンでコアステップ/メインステップは行えない。\nこの効果は ゲーム中に1回しか使えない。",
+    "effects": [
+      {
+        "id": "CB10-011-e1",
+        "kind": "kourin",
+        "from": [
+          "hand"
+        ],
+        "kourinKind": "normal",
+        "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "nameContains": "仮面ライダーカブト",
+          "cost": {
+            "min": 6
+          }
+        },
+        "window": {
+          "phase": "any",
+          "turn": "own",
+          "timing": "flash"
+        }
+      },
+      {
+        "id": "CB10-011-e2a",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "maxBp": 20000
+          }
+        }
+      },
+      {
+        "id": "CB10-011-e2b",
+        "kind": "triggered",
+        "trigger": "onKourin",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "maxBp": 20000
+          }
+        }
+      },
+      {
+        "id": "CB10-011-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "whileKourin": true,
+        "optional": false,
+        "oncePerGameByName": true,
+        "action": {
+          "type": "extraTurnAfterThis",
+          "sameTurn": "stack",
+          "skipSteps": [
+            "core",
+            "main"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB10-016",
+    "name": "仮面ライダーゴースト オレ魂 ［2］",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 3,
+    "reduction": [
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "仮面",
+      "魔影"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "トラッシュにあるこのカードは、お互いのアタックステップ開始時に召喚できる。\nこの効果はターンに1回しか使えない。\nLv2『このスピリットのアタック/ブロック時』\nこのスピリットは自分の手札/トラッシュにあるカード名に「ゴースト」を含むコスト6以下のスピリットカードと同じ状態で入れ替えられる。",
+    "effects": [
+      {
+        "id": "CB10-016-e1",
+        "kind": "trashSummonAtStep",
+        "step": "attack",
+        "turn": "both",
+        "onceScope": "name"
+      },
+      {
+        "id": "CB10-016-e2a",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "swapSelfWithZone",
+          "zones": [
+            "hand",
+            "trash"
+          ],
+          "pick": {
+            "cardType": "spirit",
+            "nameIncludes": "ゴースト",
+            "cost": {
+              "max": 6
+            }
+          }
+        }
+      },
+      {
+        "id": "CB10-016-e2b",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "eventTarget": "ignore",
+        "levels": [
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "swapSelfWithZone",
+          "zones": [
+            "hand",
+            "trash"
+          ],
+          "pick": {
+            "cardType": "spirit",
+            "nameIncludes": "ゴースト",
+            "cost": {
+              "max": 6
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB10-019",
+    "name": "仮面ライダースペクター",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 4,
+    "reduction": [
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "仮面",
+      "魔影"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分の手札にある紫のカード1枚を破棄することで、自分はデッキから2枚ドローする。\nLv1･Lv2『お互いのアタックステップ』\n自分が系統：「仮面」と「魔影」を持つカードの【チェンジ】を使用するとき、このスピリットに紫のシンボル2つを追加する。",
+    "effects": [
+      {
+        "id": "CB10-019-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "discard",
+            "from": "hand",
+            "side": "own",
+            "count": 1,
+            "pick": {
+              "color": "purple"
+            }
+          },
+          "then": {
+            "type": "draw",
+            "count": 2
+          }
+        }
+      },
+      {
+        "id": "CB10-019-e2",
+        "kind": "symbolWhenSummoning",
+        "levels": [
+          1,
+          2
+        ],
+        "on": [
+          "change"
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "changePick": {
+          "familyAll": [
+            "仮面",
+            "魔影"
+          ]
+        },
+        "color": "purple",
+        "count": 2
+      }
+    ]
+  }
+]

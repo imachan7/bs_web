@@ -1067,7 +1067,7 @@ function checkFilterAxes(
                 ((obj["kind"] === "openedBy" && obj["by"] === "sourceDeckOpen") ||
                     (obj["kind"] === "onMilledFromDeck" && obj["by"] === "source"))
             if (isDeckSourceFilter && value && typeof value === "object" && !Array.isArray(value)) {
-                const validSingleKeys = new Set(["side", "color", "onlyColor", "cardType", "family", "cardName", "grandwalkerNameIncludes", "grandwalkerSkillName", "nexusKind"])
+                const validSingleKeys = new Set(["side", "color", "onlyColor", "cardType", "family", "cardName", "cardNameIncludes", "grandwalkerNameIncludes", "grandwalkerSkillName", "nexusKind"])
                 const srcObj = value as Record<string, unknown>
                 if ("anyOf" in srcObj) {
                     for (const k of Object.keys(srcObj)) {
@@ -1782,7 +1782,7 @@ function checkReviveOnDestroyAxes(c: CardData, add: (cardId: string, message: st
                 }
                 // まとめて残すときの支払いは revivePickMany.ts だけが払う。書けるコストはそこにあるものだけ（12-25 に手札の破棄が払われていなかった）
                 if ("reviveGroupAll" in obj) {
-                    const unpaid = Object.keys((obj.cost ?? {}) as Record<string, unknown>).filter((k) => k !== "opponentMillCount" && k !== "handDiscardOne" && k !== "fieldOrReserveOneToTrash" && k !== "exhaustSelf")
+                    const unpaid = Object.keys((obj.cost ?? {}) as Record<string, unknown>).filter((k) => k !== "opponentMillCount" && k !== "handDiscardOne" && k !== "fieldOrReserveOneToTrash" && k !== "exhaustSelf" && k !== "sourceCoresToTrash")
                     if (unpaid.length > 0) add(c.cardId, `${where} の reviveGroupAll は cost の ${unpaid.join("・")} を払わない（revivePickMany.ts に支払いを足してから使う）`)
                 }
                 // alsoOnReturn は行き先の範囲を必須の値で書く（leave＝手札・手元・デッキ・除外、handOrDeck＝手札・デッキ、hand＝手札だけ。Q17032）
@@ -2802,7 +2802,7 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
             // maxPerTurn（「ターンにN回まで」）も名前スコープで数えるので onceScope との併用を許す（BS20-X01）
             // uTriggerHitReplace（BS29-X07-3）の onceScope:"name" は、kind 自身の実装（logic/uTrigger.ts）が
             // oncePerTurn.ts で数えるので、汎用の oncePerTurn/maxPerTurn 併用は要らない
-            if (e.kind !== "uTriggerHitReplace" && e.onceScope !== undefined && (e.onceScope !== "name" || (e.oncePerTurn !== true && e.oncePerTurnPerSubject !== true && e.maxPerTurn === undefined))) {
+            if (e.kind !== "uTriggerHitReplace" && e.kind !== "trashSummonAtStep" && e.onceScope !== undefined && (e.onceScope !== "name" || (e.oncePerTurn !== true && e.oncePerTurnPerSubject !== true && e.maxPerTurn === undefined))) {
                 add(id, `onceScope は oncePerTurn: true・oncePerTurnPerSubject: true・maxPerTurn と併用する "name" のみ（${String(e.id)}）`)
             }
             if (typeof e.id === "string") {

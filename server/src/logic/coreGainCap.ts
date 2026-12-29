@@ -133,9 +133,10 @@ export function coreGainBlocked(state: GameState, from: string, to: string, srcC
     }
     if (from === "void") {
         const colors = srcColors ?? state.currentEffectSource?.colors
-        if (hasGlobalConstraint(state, "noVoidCoreGainByEffect", (effect) => {
+        if (hasGlobalConstraint(state, "noVoidCoreGainByEffect", (effect, srcPid) => {
             const c = effect.constraint
             if (c.type !== "noVoidCoreGainByEffect") return false
+            if (c.side === "opponent" && srcPid === actorPid) return false
             const except = c.exceptSourceColors
             if (except !== undefined && colors?.some((col) => except.includes(col))) return false
             return true

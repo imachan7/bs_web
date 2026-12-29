@@ -130,7 +130,8 @@
       },
       {
         "id": "BS34-019-e2",
-        "kind": "trashSummonAtEndStep",
+        "kind": "trashSummonAtStep",
+        "step": "end",
         "turn": "own"
       },
       {

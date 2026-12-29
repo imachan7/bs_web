@@ -597,6 +597,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `isFlashHandSummon`（fn）
 - `isSokuHandSummon`（fn）
 - `isSoulSokuSummon`（fn）
+- `activeFlashSummonFromTrash`（fn）：F1012-20（BSC20-006／CB04-034／CB10-067）：トラッシュにあるカード自身が持つフラッシュ召喚（kind:"flashSummonFromTrash"）…
 
 ## shared/rules/grandwalker.ts
 
@@ -2137,7 +2138,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `CollectedTrigger`（型）：収集モードで fireTrigger／fireFieldEventTriggers が積む1件。run は非対話時にその場で解決する用、
 - `collectBlockTriggers`（fn）：ブロック宣言の列に入る効果を集める（解決はしない）。宣言時だけでなく、列を1つ解決するたびの
 - `resolveBlockDeclared`（fn）：非対話（テスト・AI）では収集順＝従来の発火順で解決する（ブロッカーの疲労による誘発が先頭）。
-- `presentAtDeclare`（fn）：宣言の時点でフィールドにあった instanceId（両プレイヤー。合体中のブレイヴはブレイヴ自身、
+- `presentAtDeclare`（fn）：宣言の時点でフィールドにあった「instanceId:cardId」（両プレイヤー。合体中のブレイヴはブレイヴ自身、
 - `exhaustDeclaredBlocker`（fn）：ブロックを宣言したスピリットを疲労させる（TIMING_CHART.md §3「１Ｂ」→「２Ｂ」）。
 
 ## server/src/logic/blockDiscardToll.ts
@@ -3492,6 +3493,9 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `payOwnLifeOneToSelf`（fn）
 - `kourinStackCandidates`（fn）：cost.kourinStack（BS40-052・CB08-032）で重ねられる手札の添字一覧。条件は無視できず（Q6415。
 - `applyKourinStack`（fn）：cost.kourinStack の重ねる手順。待機（破壊・戻し）を解いて同じ状態で残ったあとに、
+- `canPaySourceCoresToTrash`（fn）：cost.sourceCoresToTrash の支払い可否と支払い本体（revive.ts・revivePickMany.ts・bounceStayChoice.ts で共用）。
+- `paySourceCoresToTrash`（fn）
+- `matchesRevivePhaseTurn`（fn）：破壊・消滅（revive.ts）と、手札・デッキ等へ戻るとき（bounceStayChoice.ts）で同じ判定を使う
 
 ## server/src/logic/reviveDrawCost.ts
 

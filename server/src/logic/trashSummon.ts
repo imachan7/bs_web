@@ -4,7 +4,7 @@
 // （F6 のトラッシュ置換・手札限定の禁止・summoningFromHand の判定がずれるため。#1138）
 import { effectiveCost, exSymbolsOfTrashCard, exTrashReductionCandidateIndices, isOriginalSummonCost, soulCorePaymentError, summonSoulCoreDiscount } from "../../../shared/cost"
 import { noteCoverage} from "../../../shared/coverage"
-import { canDiscardHand, flashSummonFromHandConditionMet, placedCoresForSummon, summonLevelCostBonus, summonLv1Lock, zoneSpiritEffectsDisabled} from "../../../shared/rules"
+import { activeFlashSummonFromTrash, canDiscardHand, flashSummonFromHandConditionMet, placedCoresForSummon, summonLevelCostBonus, summonLv1Lock, zoneSpiritEffectsDisabled} from "../../../shared/rules"
 import { soulCoreToTrashBlocked, trashCardEffectsDisabled } from "../../../shared/rules/constraints"
 import { entryActive} from "../../../shared/rules/effectStop"
 import { summonVoidToll} from "../../../shared/rules/summonToll"
@@ -72,16 +72,11 @@ function grantFor(state: GameState, pid: PlayerId, cardId: string, grants?: read
     return null
 }
 
-// トラッシュにあるこのカード自身が持つフラッシュ召喚許可（N1：BSC20-006-1／SD41-002。無ければ null）
+// トラッシュにあるこのカード自身が持つフラッシュ召喚許可（N1：BSC20-006-1／CB04-034-1／F1012-20 CB10-067-1／SD41-002。無ければ null）
 function selfFlashGrantFor(state: GameState, pid: PlayerId, cardId: string): FlashSummonFromTrash | FlashSummonFromHand | null {
+    const flashTrash = activeFlashSummonFromTrash(state, pid, cardId)
+    if (flashTrash !== null) return flashTrash
     for (const effect of getCard(cardId).effects) {
-        if (effect.kind === "flashSummonFromTrash") {
-            if (state.phase !== effect.phaseTurn.phase) continue
-            if (effect.phaseTurn.turn === "own" && state.turnPlayer !== pid) continue
-            if (effect.phaseTurn.turn === "opponent" && state.turnPlayer === pid) continue
-            if (trashCardEffectsDisabled(state, cardId, pid)) return null
-            return effect
-        }
         if (effect.kind === "flashSummonFromHand" && effect.from === "handOrTrash") {
             if (effect.phaseTurn !== undefined) {
                 if (state.phase !== effect.phaseTurn.phase) continue
@@ -152,7 +147,26 @@ export function validateTrashSummon(state: GameState, pid: PlayerId, trashIndex:
         return "このカードはトラッシュから召喚できません"
     }
     const isFree = permit.kind === "flashSummonFromHand" && permit.effect.payment === "free"
-    const reserveOnly = permit.kind === "flashSummonFromTrash" && permit.effect.payRequirement === "reserveOnly"
+    let reserveOnly = false
+    let requireSoulCore = false
+    if (permit.kind === "flashSummonFromTrash") {
+        switch (permit.effect.payRequirement) {
+            case "reserveOnly":
+                reserveOnly = true
+                break
+            case "soulCore":
+                requireSoulCore = true
+                break
+            case "normal":
+                break
+            default: {
+                const _never: never = permit.effect
+                throw new Error(`未対応の flashSummonFromTrash.payRequirement: ${JSON.stringify(_never)}`)
+            }
+        }
+    } else if (!isFree) {
+        requireSoulCore = true
+    }
     if (reserveOnly && (opts.paySources ?? []).length > 0) return "このカードの召喚コストと上に置くコアは、リザーブからだけ使用できます"
     const discardCost = permit.kind === "flashSummonFromHand" && permit.effect.payment === "free" ? (permit.effect.discardHandCost ?? 0) : 0
     // 召喚条件・召喚禁止は通常召喚として見る
@@ -170,7 +184,7 @@ export function validateTrashSummon(state: GameState, pid: PlayerId, trashIndex:
     const excludePlan = summonExtraExcludePlan(state, pid, card, opts.extraExcludeTrashIndices, [trashIndex, ...(opts.exReductionTrashIndices ?? [])])
     if ("error" in excludePlan) return excludePlan.error
     const cost = isFree ? 0 : trashSummonCost(state, pid, card, exSymbols)
-    if (!isFree && !reserveOnly) {
+    if (requireSoulCore) {
         const soulError = soulCorePaymentError({ cost, paySoulCoreFromReserve: opts.paySoulCoreFromReserve, paySources: opts.paySources, soulCore: player.soulCore})
         if (soulError) return soulError
     }
@@ -245,6 +259,43 @@ export function trashSummonPayment(state: GameState, pid: PlayerId, trashIndex: 
         // [ソウルコア]は、使わないと足りないときだけ使う
         const tries: TrashSummonOptions[] = [{ level }, { level, paySoulCoreFromReserve: true }]
         return tries.find((opts) => validateTrashSummon(state, pid, trashIndex, opts) === null) ?? null
+    }
+    if (permit.kind === "flashSummonFromTrash" && permit.effect.payRequirement === "normal") {
+        // 通常の召喚コスト支払い（リザーブ優先→フィールドコア併用→必要なら[ソウルコア]使用）
+        const cost = trashSummonCost(state, pid, card, [])
+        const need = cost + maintain
+        const tries: TrashSummonOptions[] = [{ level }]
+        const plan = autoPayPlan(state, pid, need, false, "lv1", undefined, false)
+        if (plan && plan.paySources.length > 0) tries.push({ level, paySources: plan.paySources })
+        if (soulCoreInReserve(player)) {
+            const soulDiscount = summonSoulCoreDiscount(state, pid, card, cost, true)
+            tries.push({ level, paySoulCoreFromReserve: true })
+            tries.push({ level, placeSoulCoreFromReserve: true })
+            const sPlan = autoPayPlan(state, pid, cost - soulDiscount + maintain, false, "lv1", undefined, false)
+            if (sPlan && sPlan.paySources.length > 0) tries.push({ level, paySoulCoreFromReserve: true, paySources: sPlan.paySources })
+        }
+        const soul = player.soulCore
+        if (soul !== null && soul.zone === "instance") {
+            const soulDiscount = summonSoulCoreDiscount(state, pid, card, cost, true)
+            const sNeed = cost - soulDiscount + maintain
+            tries.push({ level, paySources: [{ instanceId: soul.instanceId, count: 1, includeSoulCore: true }] })
+            const sPlan = autoPayPlan(state, pid, sNeed - 1, false, "lv1", undefined, false)
+            if (sPlan) {
+                const paySources = sPlan.paySources.map((s) => ({ ...s }))
+                const host = paySources.find((s) => s.instanceId === soul.instanceId)
+                if (host) {
+                    host.count += 1
+                    host.includeSoulCore = true
+                } else {
+                    paySources.push({ instanceId: soul.instanceId, count: 1, includeSoulCore: true })
+                }
+                tries.push({ level, paySources })
+            }
+        }
+        for (const opts of tries) {
+            if (validateTrashSummon(state, pid, trashIndex, opts) === null) return opts
+        }
+        return null
     }
     const cost = trashSummonCost(state, pid, card, [])
     const soulDiscount = summonSoulCoreDiscount(state, pid, card, cost, true)

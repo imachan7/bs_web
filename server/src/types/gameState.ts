@@ -32,8 +32,9 @@ export interface GameState {
     attackStepSeq?: number // F47-14（BS47-081）：アタックステップ開始ごとにインクリメントする通し番号（追加アタックステップを区別）
     extraMainStep?: true // BS15-X04 Lv2 で行っている追加のメインステップ中。アタックステップへは進めず、ターン終了でエンドステップへ（ターン終了でリセット）
     secondMainStep?: true // 第2メインステップ中（アタックステップの後にもう一度行うメインステップ。先攻1ターン目を除く全ターンに存在。2026-10-06）。アタックステップへは進めず、ターン終了でエンドステップへ（ターン終了でリセット）
+    skipCoreStepNow?: true // 追加ターンでコアステップを行えない印（advanceTurnPlayer が立て、コアステップ終了時に消費する）
     skipMainStepNow?: true // リフレッシュステップで skipMainStep を使い切った＝このターンのメインステップ区間を飛ばす（区間が消費する）
-    extraTurns?: { pid: PlayerId; skipMainStep?: true }[] // このターンの後に行う追加ターンの列（積んだ順。extraTurnAfterThis が積み、advanceTurnPlayer が先頭から消費）
+    extraTurns?: { pid: PlayerId; skipSteps?: ("core" | "main")[] }[] // このターンの後に行う追加ターンの列（積んだ順。extraTurnAfterThis が積み、advanceTurnPlayer が先頭から消費）
     isExtraTurn?: true // 現在進行中のターンが効果で追加されたターンか（advanceTurnPlayer が設定・解除。F48-1・BS48-010）
     cancelNextExtraTurnCount?: number // F48-6 ①（BS48-040-1）：次の追加ターンを打ち消す回数（extraTurn.ts の予約入口で1つ消費）
     lastRegularTurnPlayer?: PlayerId // 追加ではないターンを最後に行った人（追加ターンに入るときに書き、列が空になって次のふつうのターンへ進むときに消す。Q19560）
@@ -104,7 +105,7 @@ export interface GameState {
     // （fieldEvent.sourceColorFilter）。ドローステップのドローやコアステップのコア置きのような
     // **効果によらない**動きでは undefined のままなので、それだけで「効果によるものか」を区別できる。
     // 詳細は docs/design/EFFECT_SOURCE_CONTEXT.md
-    currentEffectSource?: { effectId?: string; effectDefId?: string; pid: PlayerId; type?: CardType; extraSourceTypes?: CardType[]; colors?: Color[]; families?: string[]; instanceId?: string; cardId?: string; burst?: true; usedVia?: string; paidWithSoulCore?: true; soulCoreAtLeave?: true; treatOwnLifeAs?: number; burstTrackId?: string; magicSlot?: MagicSlot; fromGrandwalkerSkill?: string; deferOpponentBursts?: true } // burst：バースト効果そのものを解決している間だけ立つ（バースト効果で召喚されたスピリット自身の効果には引き継がない。EFFECT_GATE.md §4 2b）。instanceIdはresolveActionのself（発生源インスタンス）が確定しているときだけ載る（BS15共通器：BS15-042オリンピアの天使アラトロンLv2「そのスピリットを相手のデッキの下に戻す」＝デッキ破棄を起こしたスピリット自身を特定するために使う）
+    currentEffectSource?: { effectId?: string; effectDefId?: string; pid: PlayerId; type?: CardType; extraSourceTypes?: CardType[]; colors?: Color[]; families?: string[]; instanceId?: string; cardId?: string; burst?: true; usedVia?: string; paidWithSoulCore?: true; soulCoreAtLeave?: true; treatOwnLifeAs?: number; burstTrackId?: string; magicSlot?: MagicSlot; fromGrandwalkerSkill?: string; deferOpponentBursts?: true; denyBurstEffect?: PlayerId | "both" } // burst：バースト効果そのものを解決している間だけ立つ（バースト効果で召喚されたスピリット自身の効果には引き継がない。EFFECT_GATE.md §4 2b）。instanceIdはresolveActionのself（発生源インスタンス）が確定しているときだけ載る（BS15共通器：BS15-042オリンピアの天使アラトロンLv2「そのスピリットを相手のデッキの下に戻す」＝デッキ破棄を起こしたスピリット自身を特定するために使う）
     // 直近の coresGainedFromVoid で増えたコアの置き場所（voidGainedCores が読む）。同じ効果で両陣営に増えたときは後のもの
     lastCoresGained?: { gainerPid: PlayerId; places: { where: "reserve" | "life" | "instance"; instanceId?: string; n: number }[] }
     // 選択待ち・再開フレームから再開した直後の解決だけが読む。バースト効果の文脈を resolveAction に戻すための橋
@@ -126,7 +127,7 @@ export interface GameState {
     lastOpponentSummonEffect?: { cardId: string; level: number } // opponentSummonEffectResolved の発火時に記録（replayOpponentSummonEffect が読む。召喚した個体が場を離れていても残る）
     // 召喚時効果を発揮中のスピリット。召喚時効果の中で別のスピリットが召喚されると積み重なる（末尾が内側）。resolved＝召喚時効果を実際に発揮した（BURST.md §10 C）。
     // 以前は1つだけ持ち、外側を退避して戻す形で、内側が選択待ちで止まると外側が消えた（#437 F4）
-    summonEffectSources?: { pid: PlayerId; instanceId: string; cardId?: string; level?: number; cost: number; colors: Color[]; triggerKind?: "onSummon" | "onKourin"; resolved?: true; suppressOpponentBurst?: true }[]
+    summonEffectSources?: { pid: PlayerId; instanceId: string; cardId?: string; level?: number; cost: number; colors: Color[]; triggerKind?: "onSummon" | "onKourin"; resolved?: true; suppressOpponentBurst?: true; denyBurstEffect?: PlayerId | "both" }[]
     resolvingSummonTriggerPid?: PlayerId // スピリットの『このスピリットの召喚時』効果を解決している間だけ立つ、その発生源の持ち主
     // （fireSummonTrigger が設定し、選択待ちで中断した場合は残して handleAction の事後フックがクリアする。
     // ConstraintDef.immuneToOpponentSummonEffects を isEffectBlocked が判定するために使う。BS05リトルナイト・ランスロットLv3）
@@ -167,6 +168,7 @@ export interface GameState {
         vanishedByOpponent?: true // 破壊でなく相手による消滅（alsoOnVanishByOpponent のバースト用。BSC15-005）
         destroyedBp: number
         forbiddenBy?: PlayerId // この破壊でバーストを発動できるのはこのプレイヤーだけ（BS24-099）
+        burstEffectDeniedFor?: PlayerId | "both" // denyBurstEffect によりこの破壊/消滅をきっかけにしたバーストの効果を発揮できないプレイヤー（CB12-018）
         setCardId: string | null // トラッシュに置かれた時点で持ち主がセットしていたバースト（EventBurstCheck.setCardId と同じ）
         trashCountBefore?: number // 破壊でトラッシュへ移す直前の持ち主のトラッシュ枚数（Q7172・Q7181：宣言時点で同時破壊のカードはまだトラッシュにない）
     }[]

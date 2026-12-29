@@ -1190,7 +1190,7 @@
         ],
         "color": "purple",
         "count": 1,
-        "ownMainStepOnly": true,
+        "phaseTurn": { "phase": "main", "turn": "own" },
         "pick": {
           "cardType": "spirit",
           "nameIncludes": "ゾディアーツ"

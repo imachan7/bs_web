@@ -60,7 +60,7 @@ import { bounceRedirectToDeckBottom } from "./bounceGate"
 import { ownFieldSymbolColors } from "../../../shared/cost"
 import { cardHasColor, cardHasFamily, cardIsType, canDiscardHand, handImmuneFor, hostsOf, effectActiveAtLevel, effectiveBp, effectSources, hasArmorAgainst, spiritHasKeyword, isVirtualSource, matchesFamilyFilter, ownFieldOnlyColor, activeConstraintsWithSource, battlers, instColors, isMagicCard, effectSourceTypeMatches, boardResistanceAgainst, timedPlayerRules } from "../../../shared/rules"
 import { canExhaustNexus, exhaustSpirit, summonFreeFromHandIndex, countEffectCounter } from "./EffectModules"
-import { applyHandDiscardMany, canPayDiscardUnderOne, canPayHandDiscardMany, canPayOpponentLifeOneToVoid, canPayReserveOneToSelf, canPayTrashNonSoulOneToLife, canPayVoidOneToLife, canPayVoidOneToSelf, markReviveLimitUsed, payDiscardUnderOne, payOpponentLifeOneToVoid, payReserveOneToSelf, payTrashNonSoulOneToLife, payVoidOneToLife, payVoidOneToSelf, placeVoidCoresOnRevived, reviveActionUnpayableReason, reviveLimitBlocked, runReviveThen, startRevivePayAction, startReviveSummonSpiritFromHand, summonSpiritFromHandCandidates, applyKourinStack, canPayOwnLifeOneToSelf, kourinStackCandidates, payOwnLifeOneToSelf } from "./reviveCostHelpers"
+import { applyHandDiscardMany, canPayDiscardUnderOne, canPayHandDiscardMany, canPayOpponentLifeOneToVoid, canPayReserveOneToSelf, canPaySourceCoresToTrash, canPayTrashNonSoulOneToLife, canPayVoidOneToLife, canPayVoidOneToSelf, markReviveLimitUsed, matchesRevivePhaseTurn, payDiscardUnderOne, payOpponentLifeOneToVoid, payReserveOneToSelf, paySourceCoresToTrash, payTrashNonSoulOneToLife, payVoidOneToLife, payVoidOneToSelf, placeVoidCoresOnRevived, reviveActionUnpayableReason, reviveLimitBlocked, runReviveThen, startRevivePayAction, startReviveSummonSpiritFromHand, summonSpiritFromHandCandidates, applyKourinStack, canPayOwnLifeOneToSelf, kourinStackCandidates, payOwnLifeOneToSelf } from "./reviveCostHelpers"
 import { unpayableReason } from "./actions/pay"
 
 type Revived = Extract<EffectDef, { kind: "reviveOnDestroy" }>["revived"]
@@ -361,14 +361,6 @@ export function tryReviveOnDestroy(
         return true
     }
 
-    const matchesPhaseTurn = (phaseTurn?: { phase?: Phase; turn: "own" | "opponent" | "both" }): boolean => {
-        if (!phaseTurn) return true
-        // phase 省略＝ステップ不問（turn 条件だけ見る）
-        if (phaseTurn.phase !== undefined && state.phase !== phaseTurn.phase) return false
-        if (phaseTurn.turn === "own" && ownerPid !== state.turnPlayer) return false
-        if (phaseTurn.turn === "opponent" && ownerPid === state.turnPlayer) return false
-        return true
-    }
 
     // 復活のコストは効果の一部なので、発生源（ネクサス、無ければ破壊されたスピリット自身）の種類で破棄の制限に聞く
     const costSourceType = (source?: CardInstance): CardType => getCard((source ?? inst).cardId).type
@@ -480,15 +472,9 @@ export function tryReviveOnDestroy(
             source.isRested = true // 復活コスト（exhaustSelf）。入口を通さない（#1641 棚卸し）
             return true
         }
-        // 発生源自身のコアを払う（BS11-066 発見されし世界樹Lv2＝このネクサス上のコア3個）
+        // 発生源自身のコアを払う（BS11-066 発見されし世界樹Lv2・CB10-023 アクエリアス・ゾディアーツ）
         if (effect.cost?.sourceCoresToTrash !== undefined) {
-            const need = effect.cost.sourceCoresToTrash
-            const sourcePayable = source && soulCoreToTrashBlocked(state, ownerPid) ? normalCoresOn(player, source) : source?.cores ?? 0
-            if (!source || sourcePayable < need || coreRemovalAllowed(state, { ownerPid: ownerPid, target: source, amount: need, cause: "cost", actorPid: ownerPid }) < need) return false
-            source.cores -= need
-            player.trashCores += need
-            checkNexusDeplete(state, ownerPid, source, ownerPid)
-            return true
+            return paySourceCoresToTrash(state, ownerPid, source, effect, source !== undefined && source.instanceId === inst.instanceId)
         }
         if (effect.cost?.keepOneCoreRestToTrash) {
             const blocked = soulCoreToTrashBlocked(state, ownerPid)
@@ -1168,7 +1154,7 @@ export function tryReviveOnDestroy(
             return canPayOpponentMillCount(state, ownerPid, cost.opponentMillCount, costSourceType(source)) ? null : "相手のデッキが足りない"
         }
         if (cost.opponentUltimateCoreOneToReserve) return ultimateCoreCostCandidates(opponentOf(ownerPid), source).length === 0 ? "コアのある相手のアルティメットがいない" : null
-        if (cost.sourceCoresToTrash !== undefined) return !source || (soulCoreToTrashBlocked(state, ownerPid) ? normalCoresOn(player, source) : source.cores) < cost.sourceCoresToTrash ? "コアが足りない" : null
+        if (cost.sourceCoresToTrash !== undefined) return canPaySourceCoresToTrash(state, ownerPid, source, effect, source !== undefined && source.instanceId === inst.instanceId)
         if (cost.oneCoreToVoid) return inst.cores <= 1 ? "コアが足りない" : null
         if (cost.oneCoreToTrash) return (soulCoreToTrashBlocked(state, ownerPid) ? normalCoresOn(player, inst) : inst.cores) <= 0 ? "コアが足りない" : null
         if (cost.reserveCoresToTrash !== undefined) return (soulCoreToTrashBlocked(state, ownerPid) ? normalReserveOf(player) : player.reserve) < cost.reserveCoresToTrash ? "リザーブのコアが足りない" : null
@@ -1435,7 +1421,7 @@ export function tryReviveOnDestroy(
         if (!matchesRequireOwnFieldHasName(effect.requireOwnFieldHasName)) return false
         if (!matchesReviveCondition(effect.condition, source)) return false
         if (!matchesWhen(effect.when)) return false
-        if (!matchesPhaseTurn(effect.phaseTurn)) return false
+        if (!matchesRevivePhaseTurn(state, ownerPid, effect.phaseTurn)) return false
         if (oncePerTurnBlocked(effect, source)) return false
         // 「〜できる」＝任意（optional）は、実対戦では持ち主に確認してから確定させる。
         // allowSuspend（destroySpirits のバッチ経由）なら**その場で**確認を出す。
@@ -1582,7 +1568,7 @@ export function tryReviveOnDestroy(
             if (effect.minFamilies !== undefined && getCard(inst.cardId).family.length < effect.minFamilies) continue
             if (!matchesReviveCondition(effect.condition, source)) continue
             if (!matchesWhen(effect.when)) continue
-            if (!matchesPhaseTurn(effect.phaseTurn)) continue
+            if (!matchesRevivePhaseTurn(state, ownerPid, effect.phaseTurn)) continue
             if (oncePerTurnBlocked(effect, source)) continue
             // collect：条件を満たしたのでここで拾う。適用はせず、次の発生源も見に行く
             if (collect) {

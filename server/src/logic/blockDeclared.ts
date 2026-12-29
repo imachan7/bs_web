@@ -2,9 +2,10 @@
 // （TIMING_CHART ＞３-2B・§0-3。2026-10-08 ユーザー確認：解決順はターンプレイヤーが選ぶ）。
 // ブロッカーの疲労による「疲労したとき」も同じ列に入れる（2026-11-03 ユーザー確認。アタック側と同じ）
 import { battleSides, instKind } from "../../../shared/rules"
+import { nexusInstances } from "../../../shared/rules/grandwalker"
 import type { CardInstance, EffectAction, EventBurstCheck, GameState, PlayerId, ResumeFrame, TriggerRecollect } from "../type"
 import { findCombatant } from "../../../shared/rules/tenshin"
-import { fieldInstanceIdsOf, findBattler, getCard, log, opponentOf, pushResumeFrames, recollectNewTriggers, resolveInOrder } from "./GameState"
+import { findBattler, getCard, log, opponentOf, pushResumeFrames, recollectNewTriggers, resolveInOrder } from "./GameState"
 import {
     battleOpponentConditionedOnBattleStartIds,
     eventBurstsFrame,
@@ -211,12 +212,17 @@ export function resolveBlockDeclared(
     fireEventBursts(state, checks)
 }
 
-// 宣言の時点でフィールドにあった instanceId（両プレイヤー。合体中のブレイヴはブレイヴ自身、
-// 場のマジックも含む）。集め直しで足してよい発生源の範囲（#1090）
+// 宣言の時点でフィールドにあった「instanceId:cardId」（両プレイヤー。合体中のブレイヴはブレイヴ自身、
+// 場のマジックも含む）。集め直しで足してよい発生源の範囲（#1090）。
+// 入れ替え（CB10-016・Q13851/Q13852）で同じ instanceId 上のカードが差し替わったとき、
+// 入れ替わった側の『アタック時』『ブロック時』が後から発揮しないよう cardId も組で持つ
 export function presentAtDeclare(state: GameState): string[] {
-    return (["p1", "p2"] as PlayerId[]).flatMap((pid) => [
-        ...fieldInstanceIdsOf(state, pid),
-    ])
+    return (["p1", "p2"] as PlayerId[]).flatMap((pid) => {
+        const p = state.players[pid]
+        return [...p.field.spirits, ...p.field.ultimates, ...nexusInstances(p), ...p.field.combinedBraves, ...p.field.magics].map(
+            (inst) => `${inst.instanceId}:${inst.cardId}`,
+        )
+    })
 }
 
 // ブロックを宣言したスピリットを疲労させる（TIMING_CHART.md §3「１Ｂ」→「２Ｂ」）。
