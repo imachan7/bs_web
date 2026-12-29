@@ -604,13 +604,14 @@ export function unblockableReason(
             // filter が無い unblockableBy は「すべてにブロックされない」（require* は有効かどうかの条件で、ブロッカーの絞り込みではない）。__eid は coverage:effects が足す計測用の印
             // 「[ソウルコア]が置かれていないスピリットにブロックされない」は filter:{hasSoulCore:false} で書く（部品 B）
             if (Object.keys(c).every((k) => k === "type" || k === "__eid" || k.startsWith("require"))) return "このスピリットはブロックされません"
-            // filter と fromMaxBpSelf を併記したら両方に合うブロッカーだけを止める（AND）。
+            // filter と fromMaxBpSelf / fromMaxCoresSelf を併記したら両方に合うブロッカーだけを止める（AND）。
             // 期間つき unblockable が fromMaxBpSelf を from.maxBp に畳んで AND になるのと同じ読みで、
-            // 「このスピリットのBP以下の相手のスピリットから」（BSC24-029-2）の種別絞り込みに使う
+            // 「このスピリットのBP以下の相手のスピリットから」（BSC24-029-2）・「コアの数以下の相手のスピリットから」（CB09-045-3）の種別絞り込みに使う
             const filterOk =
                 c.filter === undefined || matchesTarget(board, blockerPid, blockerInst, resolveSelfRelative(c.filter, attackerInst), attackerInst.instanceId)
             const bpOk = !c.fromMaxBpSelf || effectiveBp(board, blockerPid, blockerInst) <= effectiveBp(board, attackerPid, attackerInst)
-            if ((c.filter !== undefined || c.fromMaxBpSelf) && filterOk && bpOk) {
+            const coresOk = !c.fromMaxCoresSelf || blockerInst.cores <= attackerInst.cores
+            if ((c.filter !== undefined || c.fromMaxBpSelf || c.fromMaxCoresSelf) && filterOk && bpOk && coresOk) {
                 return "このスピリットはこの相手にブロックされません"
             }
             if (c.exceptHighestBpSpirit) {
