@@ -1694,7 +1694,7 @@ export function render(view: GameView, ui: UiState): void {
     const trashBtn = $("btn-toggle-trash")
     trashBtn.classList.toggle(
         "usable",
-        (view.trashSummonable?.length ?? 0) > 0 || (!spectating && (hasUsableTrashAccel(view, you) || hasUsableTrashKourin(view, you))),
+        (view.trashSummonable?.length ?? 0) > 0 || (view.trashDeployable?.length ?? 0) > 0 || (!spectating && (hasUsableTrashAccel(view, you) || hasUsableTrashKourin(view, you))),
     )
     const exBadge = trashBtn.querySelector<HTMLDivElement>(".count-badge.ex-badge")
     if (myTrashExCount > 0) {

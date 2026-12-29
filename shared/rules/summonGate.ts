@@ -24,7 +24,7 @@ import { handIgnoresBan } from "./handImmunity"
 import { cardSelfImmuneInZone } from "./cardSelfImmunity"
 import { tegamotoImmuneFor } from "./tegamotoImmunity"
 import { lifeTollSummonDenial } from "./lifeToll"
-import { cardHasColor, currentLevel, effectSources, hasKeyword, isVanillaCard } from "./level"
+import { cardHasColor, currentLevel, effectSources, hasKeyword, isVanillaCard, trashCardGrantedImmune } from "./level"
 import { cardHasFamily } from "./keywordState"
 import { onlyUsableDenial } from "./onlyUsableBy"
 import { summonMinCores } from "./summonLevelCost"
@@ -327,7 +327,7 @@ export function isTrashReturnToDeckBlocked(
         for (const { effect, inst: blockInst } of globalConstraintsOf(board, p, "noReturnAllTrashToDeck", true)) {
             if (effect.phase !== undefined && board.phase !== effect.phase) continue
             if (effect.turn !== undefined && effect.turn !== "both" && (effect.turn === "own") !== (board.turnPlayer === p)) continue
-            const cardImmune = cardSelfImmuneInZone(board, zonePid, cardId, "trash", p)
+            const cardImmune = cardSelfImmuneInZone(board, zonePid, cardId, "trash", p) || trashCardGrantedImmune(board, zonePid, cardId, p)
             let sourceImmune = false
             if (sourceInst !== null && sourceInst !== undefined) {
                 const blockCard = cardDataOf(blockInst.cardId)

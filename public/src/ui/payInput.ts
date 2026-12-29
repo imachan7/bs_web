@@ -124,6 +124,23 @@ export function submitPaying(): void {
             ui.paying = null
             return
         }
+        const trashCardId = view.players[view.you].trashCards[pay.handIndex]
+        if (trashCardId !== undefined && master(trashCardId).type === "nexus") {
+            send({
+                type: "setNexus",
+                from: "trash",
+                trashIndex: pay.handIndex,
+                ...(paySources.length > 0 ? { paySources } : {}),
+                ...(pay.level !== undefined ? { level: pay.level } : {}),
+                ...(pay.cores !== undefined ? { cores: pay.cores } : {}),
+                ...(pay.millPay > 0 ? { millPay: pay.millPay } : {}),
+                ...(pay.reserveOneCorePay === true ? { reserveOneCorePay: true } : {}),
+                ...(pay.useSoulCore === true ? { paySoulCoreFromReserve: true } : {}),
+                ...(pay.placeSoulCore !== undefined ? { placeSoulCoreFromReserve: pay.placeSoulCore } : {}),
+            })
+            ui.paying = null
+            return
+        }
         send({
             type: "summonFromTrash",
             trashIndex: pay.handIndex,

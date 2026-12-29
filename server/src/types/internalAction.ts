@@ -178,6 +178,8 @@ export type InternalAction =
  | { type: "tosshinNextTarget"; blockerInstanceId: string; choosing?: Runtime<true>; chosenIds?: Runtime<string[]>; picked?: Runtime<PickedTargets> } // 内部専用。【突進】でブロックしたスピリットが破壊されたとき破壊待機の列で解決し、次にブロックさせる最低コストの相手スピリット1体を指定する（keywords/tosshin.ts。Q5954・Q5964）
  | { type: "godatsuResume"; stage: "pick" | "cast"; allowAccel?: true; cardId?: string } // 内部専用。【強奪】（keywords/godatsu.ts）の選択待ちからの再開。stage:"pick"＝公開した相手手札から破棄する1枚を選ぶ／stage:"cast"＝破棄したカードの効果を発揮するか（メイン/フラッシュの選択を含む）を選ぶ。allowAccel は発動時の godatsuAllowAccel 有無を引数で運ぶ（Q22783）
  | { type: "invokeFieldMagicEffectResume"; stage: "pickTiming" | "returnToHand"; instanceId: string; thenMayReturnToHand?: true } // 内部専用。F48-10（actions/invokeFieldMagic.ts）：場のマジック効果発揮のタイミング選択／発揮後の手札戻し確認からの再開
+ | { type: "invokeFieldMagicEffectResume"; stage: "confirmRevealed"; cardId: string; restTo: "hand" } // 内部専用。F1012-24（actions/invokeFieldMagic.ts）：オープンしたマジックの効果発揮選択からの再開
+ | { type: "invokeFieldMagicEffectResume"; stage: "runDeferred"; cardId: string; choiceLabel: string } // 内部専用。F1012-24（actions/invokeFieldMagic.ts）：残ったカードを手札に加えた直後に選んだマジック効果を発揮する
  | ({ type: "handLifeGuardThenPay"; pid: PlayerId; cardId: string } & ({ timing: "flash" | "main" } | { summonSelf: Exclude<EffectPay, "free">; skipOracle?: true } | { action: EffectAction })) // 内部専用。beforeOwnLifeDamagedFromHand（BS38-073 / G47-8 BS47-040）で手札から破棄した直後にコストを支払ってフラッシュ/メイン効果を発揮、または自身を召喚する
  | { type: "lifeGuardPlaceSelfOnField"; pid: PlayerId; cardId: string; ask?: true } // 内部専用。lifeLossDeckExcludeGuard（BSC33-056）の除外判定の後、「このカードをフィールドに置ける」を聞く（ask＝まだ聞いていない）
  | { type: "millInterruptUse"; cardIds: string[] } // 内部専用。magicBeforeOpponentMill（BS41-092）で相手のデッキ破棄効果発揮前に手札から使用する選択の実行

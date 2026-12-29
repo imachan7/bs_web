@@ -174,7 +174,7 @@ export function sendPlay(
             ...(oppReserveCores !== undefined ? { oppReserveCores } : {}),
         })
     } else if (effectiveType === "nexus") {
-        send({ type: "setNexus", handIndex, ...(paySources ? { paySources } : {}), ...(level !== undefined ? { level } : {}), ...(cores !== undefined ? { cores } : {}), ...(millPay !== undefined ? { millPay } : {}), ...(reserveOneCorePay === true ? { reserveOneCorePay: true } : {}), ...(paySoulCoreFromReserve !== undefined ? { paySoulCoreFromReserve } : {}), ...(placeSoulCoreFromReserve !== undefined ? { placeSoulCoreFromReserve } : {}) })
+        send({ type: "setNexus", from: "hand", handIndex, ...(paySources ? { paySources } : {}), ...(level !== undefined ? { level } : {}), ...(cores !== undefined ? { cores } : {}), ...(millPay !== undefined ? { millPay } : {}), ...(reserveOneCorePay === true ? { reserveOneCorePay: true } : {}), ...(paySoulCoreFromReserve !== undefined ? { paySoulCoreFromReserve } : {}), ...(placeSoulCoreFromReserve !== undefined ? { placeSoulCoreFromReserve } : {}) })
     } else if (effectiveType === "magic") {
         // **マジックのときだけ** castMagic を送る。かつてここは「それ以外はすべて castMagic」
         // という取りこぼしの受け皿になっており、ブレイヴが追加されたときに
@@ -287,6 +287,35 @@ export function startTrashSummon(trashIndex: number, extraDiscard?: number[], ex
     const needs = payingStageNeeds(view, ui.paying)
     const soulInReserve = view.players[view.you].soulCore?.zone === "reserve"
     if (soulInReserve && needs.cost >= 1) ui.paying.useSoulCore = true
+    fillReserve(view, ui.paying)
+    rerender()
+}
+
+// トラッシュ一覧の「配置」ボタンから支払い画面を開く（F1012-22：CB10-071-1 の deployFromTrash）
+export function startTrashDeploy(trashIndex: number): void {
+    if (!view || view.pendingChoice) return
+    if (!view.trashDeployable?.includes(trashIndex)) return
+    const cardId = view.players[view.you].trashCards[trashIndex]
+    if (cardId === undefined) return
+    ui.targeting = null
+    ui.awakenTarget = null
+    ui.battleSwapSummon = null
+    ui.braveSummonSelect = null
+    ui.altSummonSelect = null
+    ui.exReductionSelect = null
+    ui.soulCoreOnlySelect = null
+    ui.magicConfirm = null
+    ui.soulSwapSelect = null
+    ui.combineBrave = null
+    ui.paying = {
+        handIndex: trashIndex,
+        fromTrash: true,
+        assigned: {},
+        discardHandIndices: [],
+        millPay: 0,
+        shinsokuAssistInstanceIds: [],
+    }
+    initStagedPay(view, ui.paying, { forceCostStage: true, levelChoosable: true, empty: true })
     fillReserve(view, ui.paying)
     rerender()
 }

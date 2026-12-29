@@ -665,6 +665,11 @@ export type EffectDefCost =
       }
     | {
           id: string
+          kind: "deployFromTrash" // F1012-22（CB10-071-1）：トラッシュにあるこのネクサスカード自身を、自分のメインステップに通常コスト（軽減あり）で配置できる（GameAction "setNexus" from:"trash"）
+          levels: null
+      }
+    | {
+          id: string
           kind: "summonPayFromOppReserve" // 発生源が場にありレベル有効の間、持ち主が条件に合うカードを召喚するとき、相手のリザーブの[ソウルコア]以外のコアからも召喚コストを支払える（自分のコアと混在可・使った相手コアは相手のトラッシュへ。維持コアには使えない。BS36-016-2・Q5891・Q5892）
           levels: number[] | null
           cardTypes: ("spirit" | "brave" | "ultimate")[]
