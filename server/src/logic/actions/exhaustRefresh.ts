@@ -40,7 +40,7 @@ import {
     recordBp,
 } from "../EffectModules"
 import { battlerOwnerOf, fieldCandidates, KEYWORDS, timedContentsOn, cardNameContains, effectActiveAtLevel, effectiveBp, hasArmorAgainst, hasFullEffectImmunity, hasMagicImmunity, instColors, instHasColor, instHasCost, isVanillaCard, matchesFamilyFilter, matchesTarget, pierces, spiritHasFamily, spiritHasKeyword, instMatchesCostFilter, instIsCombined, bravesOf } from "../../../../shared/rules"
-import { attemptOf, exhaustCauseOf, normalizeFilter, SELF_REQUIRED } from "./filter"
+import { attemptOf, effectivePierceFor, exhaustCauseOf, normalizeFilter, SELF_REQUIRED } from "./filter"
 import { detachBraveByEffect } from "../brave"
 import { COLOR_LABELS } from "../../../../data/constants"
 import { countedAmount } from "../counted"
@@ -63,6 +63,10 @@ type ExhaustNum = Omit<Extract<EffectAction, { type: "exhaust" }>, "count"> & { 
 let exhaustDepth = 0
 const exhaustHandler: ActionHandler<"exhaust"> = (ctx, action) => {
     const { state } = ctx
+    if (action.side !== "own") {
+        const effPierce = effectivePierceFor(ctx, "exhaust", action.pierce)
+        if (effPierce !== undefined) action = { ...action, pierce: effPierce }
+    }
     // exhaustKindSwitch：相手への疲労効果（既定の対象はスピリット）ごとに、対象をアルティメットへ変えるかを持ち主に確認する
     if (action.kindSwitch === undefined && action.side === undefined && action.target === undefined && !action.nexus && !action.nexusOnly && action.filter?.kinds === undefined && grantedExhaustSwitch(state, ctx.owner, ctx.self)) {
         requestChoice(state, ctx.owner, `${ctx.sourceName}：疲労させる対象をスピリットからアルティメットに変更しますか？`, [], false, { ...action, kindSwitch: "asked" }, ctx.self, "option", [KIND_SWITCH_ULTIMATE, "変更しない"])
@@ -715,6 +719,8 @@ const refreshOwnNexusHandler: ActionHandler<"refreshOwnNexus"> = (ctx, action) =
 
 // standard 版（26系）の語彙（types/standardAction.ts）
 const heavyExhaustHandler: ActionHandler<"heavyExhaust"> = (ctx, action) => {
+    const effPierce = effectivePierceFor(ctx, "heavyExhaust", action.pierce)
+    if (effPierce !== undefined) action = { ...action, pierce: effPierce }
     const { state, owner, opp, self, sourceName, srcColors, srcType, targetInstanceId } = ctx
     const reentry = redirectReentryId(action)
     if (!action.started && !action.chosenByPlayer && reentry === undefined) recordTargets(state, [])

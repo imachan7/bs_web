@@ -2048,7 +2048,7 @@ function checkInnerDiscriminators(c: CardData, add: (cardId: string, message: st
             // pay は有償の EffectPay（"free" への書き換えは意味が無い）
             // coresProtected の onlyOpponentOfSource／armorChecked／includeNexuses：
             // 判別共用体の2枝（BSC32-003 と BSC35-020）以外の組み合わせを弾く
-            if (constraint["type"] === "coresProtected" && (constraint["onlyOpponentOfSource"] !== undefined || constraint["armorChecked"] !== undefined || constraint["includeNexuses"] !== undefined)) {
+            if (constraint["type"] === "coresProtected" && (constraint["onlyOpponentOfSource"] !== undefined || constraint["armorChecked"] !== undefined || constraint["includeNexuses"] !== undefined || constraint["includeGrandwalkers"] !== undefined || constraint["exceptKeywordNameContains"] !== undefined)) {
                 const filter = constraint["filter"] as Record<string, unknown> | undefined
                 const isBsc32Shape =
                     constraint["onlyOpponentOfSource"] === true &&
@@ -2070,8 +2070,21 @@ function checkInnerDiscriminators(c: CardData, add: (cardId: string, message: st
                     constraint["battle"] === undefined &&
                     constraint["by"] === undefined &&
                     constraint["leaveAtLeast"] === undefined
-                if (!isBsc32Shape && !isBsc35Shape) {
-                    add(c.cardId, `${effectId} の coresProtected（armorChecked／onlyOpponentOfSource／includeNexuses）の軸の組み合わせが不正`)
+                const isBs49GwShape =
+                    constraint["includeGrandwalkers"] === true &&
+                    constraint["armorChecked"] === true &&
+                    typeof constraint["exceptKeywordNameContains"] === "string" &&
+                    constraint["exceptKeywordNameContains"].length > 0 &&
+                    constraint["onlyOpponentOfSource"] === undefined &&
+                    constraint["includeNexuses"] === undefined &&
+                    constraint["side"] === "both" &&
+                    constraint["exceptSoulCore"] === undefined &&
+                    filter === undefined &&
+                    constraint["battle"] === undefined &&
+                    constraint["by"] === undefined &&
+                    constraint["leaveAtLeast"] === undefined
+                if (!isBsc32Shape && !isBsc35Shape && !isBs49GwShape) {
+                    add(c.cardId, `${effectId} の coresProtected（armorChecked／onlyOpponentOfSource／includeNexuses／includeGrandwalkers）の軸の組み合わせが不正`)
                 }
             }
             if (constraint["type"] === "refreshTrashCoreReturnMinus") {

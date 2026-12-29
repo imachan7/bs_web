@@ -957,7 +957,7 @@ export function canPayResolveShared(
             }
             const matches = matchingGrandwalkers(board, owner, action.pick, self)
             if (matches.length === 0) return false
-            const takeables = matches.map((m) => grandwalkerTakeableCores(board, m.pid, m.inst, action.to, owner))
+            const takeables = matches.map((m) => grandwalkerTakeableCores(board, m.pid, m.inst, action.to, owner, ctx?.effectSource))
             if (action.count === "all" || action.upTo === true) return takeables.some((n) => n >= 1)
             const need = action.countCounter !== undefined ? countedAmountShared(board, owner, self, action.count, action.countCounter, ctx) : action.count
             if (need <= 0) return false
