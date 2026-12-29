@@ -224,14 +224,20 @@ export function ownFieldOnlySymbolColor(board: Board, pid: PlayerId, color: Colo
 }
 
 // 自分のフィールドにあるシンボルすべてが allowed（色・極・神）だけか（BS46-058-2：「黄/神シンボルしかなければ」）。
-// シンボルを持たないカード・無色化個体は妨げにならない。シンボルが1つも無ければ false
+// 無色のシンボル（Q7494・Q7616・Q12273）と、「究極／神としても扱う」シンボル（Q5481 にならう。BS45-X08 は 2026-12-30 ユーザー確認）があれば false。
+// シンボルを持たないカードは妨げにならない。シンボルが1つも無ければ false
 export function ownFieldSymbolsOnly(board: Board, pid: PlayerId, allowed: readonly SymbolMark[]): boolean {
     const p = board.players[pid]
     let hasAny = false
     for (const inst of [...p.field.spirits, ...p.field.ultimates, ...referencedNexuses(p)]) {
-        if (inst.colorless || inst.symbolsBorrowedAwayContinuous) continue
+        if (inst.symbolsBorrowedAwayContinuous) continue
         const { units } = symbolUnitsOf(inst)
         if (units.length === 0) continue
+        if (inst.colorless) return false
+        if (effectiveColorOverride(inst) === undefined) {
+            if (inst.alsoUltimateSymbolContinuous && !allowed.includes("ultimate")) return false
+            if (inst.alsoGodSymbolContinuous && !allowed.includes("god")) return false
+        }
         for (const u of units) {
             for (const sym of u) {
                 if (!allowed.includes(sym)) return false
