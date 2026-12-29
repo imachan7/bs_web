@@ -3491,6 +3491,9 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `payOwnLifeOneToSelf`（fn）
 - `kourinStackCandidates`（fn）：cost.kourinStack（BS40-052・CB08-032）で重ねられる手札の添字一覧。条件は無視できず（Q6415。
 - `applyKourinStack`（fn）：cost.kourinStack の重ねる手順。待機（破壊・戻し）を解いて同じ状態で残ったあとに、
+- `canPaySourceCoresToTrash`（fn）：cost.sourceCoresToTrash の支払い可否と支払い本体（revive.ts・revivePickMany.ts・bounceStayChoice.ts で共用）。
+- `paySourceCoresToTrash`（fn）
+- `matchesRevivePhaseTurn`（fn）：破壊・消滅（revive.ts）と、手札・デッキ等へ戻るとき（bounceStayChoice.ts）で同じ判定を使う
 
 ## server/src/logic/reviveDrawCost.ts
 

@@ -33,6 +33,7 @@
         "levels": [1, 2],
         "constraint": {
           "type": "noVoidCoreGainByEffect",
+          "side": "both",
           "exceptSourceColors": ["blue"]
         }
       },

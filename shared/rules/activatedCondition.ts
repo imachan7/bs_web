@@ -11,11 +11,12 @@ import { unknownConditionReason } from "../unknownCondition"
 import { braveBothSlotsMet } from "./imajin"
 import { isAttacking } from "./battleSides"
 import { countSpiritsWeighted } from "./bp"
+import { referencedNexuses } from "./grandwalker"
 import { matchesFamilyFilter } from "./keywordState"
 import { instHasColor, ownAllBattlersHaveFamily, ownAllHaveFamily, ownAllHaveTeam, ownTeamAtLeast } from "./level"
 import { keishoExcludedTeamAtLeast, selfHasSoulCore, soulCoreInZone } from "./soulCore"
 import { refreshByEffectDenial } from "./cantRefresh"
-import { matchesTarget } from "./targetFilter"
+import { cardNameIs, matchesTarget } from "./targetFilter"
 import { findCombatant } from "./tenshin"
 
 // source＝効果を持つカード、host＝レベル・バトル参加・疲労を見るカード
@@ -99,6 +100,13 @@ export function activatedConditionDenial(
         return attackers.some((attacker) => matchesTarget(board, pid, attacker, cond.ownAttackerMatches, host.instanceId))
             ? null
             : "条件を満たす自分のスピリットがアタックしていません"
+    }
+    if ("ownNameCountAtMost" in cond) {
+        const { name, count } = cond.ownNameCountAtMost
+        const p = board.players[pid]
+        const fieldAll = [...p.field.spirits, ...p.field.ultimates, ...referencedNexuses(p), ...p.field.combinedBraves]
+        const matched = fieldAll.filter((inst) => cardNameIs(inst, name)).length
+        return matched <= count ? null : `自分のフィールドの「${name}」が${count}体以下のときしか発動できません`
     }
     const _exhaustive: never = cond
     return unknownConditionReason("activated", _exhaustive)
