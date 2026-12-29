@@ -1222,6 +1222,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `reductionColorCount`（fn）：軽減シンボルの色数（6色のみを数え、究極シンボル等は色として数えない：Q22719）
 - `grantedColorsOf`（fn）：「◯色としても扱う」で与えられた色（期間つき・継続・合体中のブレイヴに与えられた色）。
 - `grantedSymbolColorsOf`（fn）：シンボルの色として数える付与色（grantedColorsOf に symbolColorsAsContinuous を合わせたもの）。
+- `isSymbolFixed`（fn）：個体のシンボルが固定効果（symbolFix・timedSymbolsOverride・symbolsZeroContinuous 等）を受けているか
 - `instanceSymbolColors`（fn）：画面に出すシンボルの色の列（効果の増減・合体を含む今の値）。ダブルハートの追加は持っている色で埋める
 - `instanceSymbolMarks`（fn）：個体が持つシンボルの内訳（究極込み・合体ブレイヴ分・追加分込み）。破壊した個体のシンボルすべてを
 - `ownFieldOnlySymbolColor`（fn）：自分のフィールドにあるシンボルが指定色だけか（Q5481・Q5482：他色としても扱うシンボルや究極シンボルがあれば false。
@@ -2182,7 +2183,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `bounceDenial`（fn）：asEffect：払えるかの判定（pay の CHECKERS）は効果の外で呼ばれるので、「効果による戻し」として聞く
 - `alsoOnReturnCovers`（fn）：alsoOnReturn の値が行き先を含むか（leave＝手札・手元・デッキ・除外、handOrDeck＝手札・デッキだけ、hand＝手札だけ。Q17032・Q12447）
 - `reviveOnReturnStay`（fn）：kind:"reviveOnDestroy".alsoOnReturn：相手の効果で戻るとき、無償・強制（optional でない）のものは
-- `reviveOnReturnRedirect`（fn）：kind:"reviveOnDestroy".alsoOnReturn + revived.toHand／toTegamoto（BSC33-CP01・BS49-007）：相手の効果…
+- `reviveOnReturnRedirect`（fn）：kind:"reviveOnDestroy".alsoOnReturn + revived.toHand／toTegamoto／toTrash（BSC33-CP01・BS49-00…
 
 ## server/src/logic/bounceRedirectChoice.ts
 
@@ -3330,6 +3331,12 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `markOncePerBattleUsed`（fn）
 - `revertOncePerBattleUsed`（fn）
 
+## server/src/logic/ownHandDiscardToTegamoto.ts
+
+- `findOwnHandDiscardToTegamoto`（fn）
+- `resolveOwnHandDiscardToTegamoto`（fn）：戻り値："tegamoto"＝手元に置く、"trash"＝通常通りトラッシュに置く、"suspended"＝確認待ちで中断した
+- `pushDiscardedHandCards`（fn）
+
 ## server/src/logic/payCost.ts
 
 - `payCost`（fn）
@@ -4162,6 +4169,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `KourinThisTurnRecord`（型）：このターンに《煌臨》で重ねたカード1枚の記録（#1914）。重ねた時点で積み、
 - `ProfileAs`（型）：まるごと置き換え（kind:"profileAsGrant"。BSC32-027 ライラ・エイプリル Lv2）の写し。
 - `CardInstance`（型）：盤面インスタンス（可変）。data.md 6.2 に対応
+- `BounceRedirectThen`（型）
 - `WaitingState`（型）：kind は「何を待っているか」。destroy・vanish（維持コア割れ）はトラッシュ、return は to の場所へ移る。
 - `DerivedDestroy`（型）：効果の中で待機に入った破壊・消滅が、効果の出口（derivedSettle）で列を集めるために持つ控え。effectId は出口で集めたら消す
 - `DerivedNexusDestroy`（型）：ネクサスの破壊が、効果の出口で列を集めるために持つ控え（after＝破壊した側の「破壊したとき〜」）

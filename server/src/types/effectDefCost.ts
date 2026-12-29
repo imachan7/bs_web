@@ -44,11 +44,12 @@ export type EffectDefCost =
       ))
     | {
           id: string
-          kind: "symbolWhenSummoningSelf" // このカード自身が召喚されるとき（領域を問わない）、条件に合う自分の場のカードすべてに指定色のシンボルを追加する（BS45-X02 魔界七将デストロードRV）
+          kind: "symbolWhenSummoningSelf" // このカード自身が召喚されるとき、条件に合う自分の場のカードすべてに指定色のシンボルを追加する（BS45-X02・BS50-036）
           levels: null
+          fromHandOnly?: true // 手札から召喚するときだけ有効（BS50-036）
           color: Color
           count: number
-          target: { cardType: "spirit"; nameContains: string }
+          target: { cardType: "spirit"; nameContains: string } | { cardType: "spirit"; family: FamilyFilter }
       }
     | {
           id: string

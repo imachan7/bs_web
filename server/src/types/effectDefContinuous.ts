@@ -1645,6 +1645,14 @@ export type EffectDefContinuous =
       }
     | {
           id: string
+          kind: "ownHandDiscardToTegamoto" // 自分の手札を条件に合う自分の効果で破棄するとき、破棄するカードすべてを破棄したものとしてオープンして手元に置ける（F51-17・BS51-040-1）
+          levels: number[] | null
+          optional: true
+          oncePerGameByName: true
+          bySources: ({ cardName: string } | { cardType: "spirit"; family: FamilyFilter })[]
+      }
+    | {
+          id: string
           kind: "grandwalkerSkillCoreRedirect" // 【神技】/【転神】でボイドに置くコアのうち最大 maxCores 個を to（自分のトラッシュ）に置ける（WS-12・BS48-X07）
           levels: number[] | null
           whileCombined?: WhileCombined

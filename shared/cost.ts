@@ -23,7 +23,7 @@ import { resolveSelfCostAs } from "./rules/selfCostAs"
 import { selfHasSoulCore, soulCoreInZone } from "./rules/soulCore"
 import { isOpponentSpiritSuppressedDuringSummon, type SummonSuppressionContext } from "./rules/summonSuppression"
 import { countedSpirits, cardHasFamily, cardIsType, isMagicCard, magicFixedActivationFee, magicMustPayOriginalCost, noReductionGrantFrom, trashFrozen, zoneSpiritEffectsDisabled, deckMillBlockedByRule, hasGlobalConstraint, cardHasTeam, cardMatchesSummonPick, canDiscardHand, timedPlayerRules, timedPlayerRulesWithOwner, cardHasColor, onlyColors, countSymbols, countNexusesWeighted, instanceSymbolUnits, flexibleSymbolUnits, symbolUnitsForInstance, countTrashSymbols, currentLevel, effectSources, hasKeyword, instHasColor, instBaseCost, isVirtualSource, matchesCostFilter, matchesFamilyFilter, noReductionBySummonCost, handReductionVoidFor, opponentFieldColorCount, grantedSpiritSoulColors, instMatchesCostFilter, isVanillaCard, battlers, cardNameContains, cardNameIs, accelOf, type AccelZone } from "./rules"
-import { countOwnFieldMagicsByPick, countTrashColorSymbols, ownFieldSymbolUnits, ownSymbolFieldInstances, ownTrashOnlySymbolColor } from "./rules/symbols"
+import { countOwnFieldMagicsByPick, countTrashColorSymbols, isSymbolFixed, ownFieldSymbolUnits, ownSymbolFieldInstances, ownTrashOnlySymbolColor } from "./rules/symbols"
 import { hasHandAbilityFullReduction, selfHandAbilityCostReplace, type HandAbilityKeyword } from "./rules/handAbilityCost"
 import { hasMagicRestriction } from "./rules/magicRestriction"
 export { hasMagicRestriction, activeOncePerTurnMagicSources, oncePerTurnMagicLimitReached, hasMagicBanAll, hasMagicCostLock, hasMagicColorBan } from "./rules/magicRestriction"
@@ -1321,14 +1321,22 @@ function activeSummoningSymbolEffects(board: Board, pid: PlayerId, cardData: Car
             }
         }
     }
-    // kind:"symbolWhenSummoningSelf"（BS45-X02 魔界七将デストロードRV）：このカード自身が召喚されるとき（領域不問）、
-    // 条件に合う自分のスピリットすべてに指定色のシンボルを追加する
-    for (const effect of cardData.effects) {
-        if (effect.kind !== "symbolWhenSummoningSelf") continue
-        const targets = board.players[pid].field.spirits.filter((s) => cardNameContains(s, effect.target.nameContains)).length
-        if (targets === 0) continue
-        noteCoverage(effect, "symbolWhenSummoningSelf")
-        bonuses.push({ color: effect.color, n: effect.count * targets })
+    // kind:"symbolWhenSummoningSelf"（BS45-X02 魔界七将デストロードRV・BS50-036 槍騎士グラントビート）：
+    // このカード自身が召喚されるとき、条件に合う自分のスピリットすべてに指定色のシンボルを追加する
+    if (mode === "summon") {
+        for (const effect of cardData.effects) {
+            if (effect.kind !== "symbolWhenSummoningSelf") continue
+            if (effect.fromHandOnly === true && !fromHand) continue
+            const targets = board.players[pid].field.spirits.filter((s) => {
+                if (excludeIds.has(s.instanceId) || isSymbolFixed(s, true, cardData)) return false
+                return "family" in effect.target
+                    ? matchesFamilyFilter(board, pid, s, effect.target.family)
+                    : cardNameContains(s, effect.target.nameContains)
+            }).length
+            if (targets === 0) continue
+            noteCoverage(effect, "symbolWhenSummoningSelf")
+            bonuses.push({ color: effect.color, n: effect.count * targets })
+        }
     }
     return { bonuses, extraUnits, excludeIds }
 }
