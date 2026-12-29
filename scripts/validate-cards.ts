@@ -2444,10 +2444,26 @@ function checkNewPartAxes(c: CardData, add: (cardId: string, message: string) =>
             add(c.cardId, `if の共有キー "${key}" を使うエントリ同士で then が違う（『アタック/破壊時』共有は同じ中身のはず。FP18-3）`)
         }
     }
+    const selfNullKinds = new Set(["handActivated", "magic", "burst", "onHandDiscardedByOpponentEffect", "onSelfPutToTrashByEffect"])
     for (const e of c.effects as unknown as Record<string, unknown>[]) {
         const action = e["action"] as Record<string, unknown> | undefined
         if (e["oncePerTurn"] === true && action?.["type"] === "if" && typeof action["oncePerTurn"] === "string") {
             add(c.cardId, `${String(e["id"])} にエントリの oncePerTurn と if の共有キーが両方ある（二重のターン1回）`)
+        }
+        if (typeof e["kind"] === "string" && selfNullKinds.has(e["kind"])) {
+            const checkSelfNullOnce = (node: unknown): void => {
+                if (Array.isArray(node)) {
+                    for (const item of node) checkSelfNullOnce(item)
+                    return
+                }
+                if (!node || typeof node !== "object") return
+                const o = node as Record<string, unknown>
+                if ((o["type"] === "if" || o["type"] === "pay") && typeof o["oncePerTurn"] === "string" && o["onceScope"] !== "name") {
+                    add(c.cardId, `${String(e["id"])}（${String(e["kind"])}）は発生源の個体が無いので、${String(o["type"])}.oncePerTurn には onceScope: "name" が必須`)
+                }
+                for (const v of Object.values(o)) checkSelfNullOnce(v)
+            }
+            checkSelfNullOnce(action)
         }
     }
 }
@@ -3109,7 +3125,7 @@ const INTERNAL_ACTIONS = (() => {
 })()
 
 // 器の PR とカード移行の PR を分けるため（REFACTOR_PLAN §2.2）、器だけ入った時点ではまだ未使用になる。移行の PR で必ず消す
-const SYMBOLLESS_VERIFIED = new Set<string>(["PB13-05", "P17-06"])
+const SYMBOLLESS_VERIFIED = new Set<string>(["PB13-05", "P17-06", "CB10-013"])
 const AWAITING_MIGRATION = new Set<string>(["tenshin"])
 // standard 版（26系カード）から持ち込んだエンジンの語彙で、旧カードからは呼ばれないもの。
 // 一覧はここに手写しせず、型宣言（server/src/types/standardAction.ts の StandardOnlyAction）から読む（#1463）

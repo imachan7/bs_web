@@ -245,7 +245,7 @@ export function payActionSupportedForShared(action: EffectAction, hasCounted = f
             // 自身の『煌臨時』等を発揮させる形だけ共有で判定する（BS43-008）
             return "trigger" in action && action.ofSelf === true && action.filter === undefined && action.count === undefined
         case "discard":
-            if (action.from === "deck") return (action.asMany === true || action.upTo === true) && action.countCounter === undefined
+            if (action.from === "deck") return action.countCounter === undefined && action.downTo === undefined && action.until === undefined
             if ("pick" in action && action.pick !== undefined && (action.side !== "own" || pickUnsupported(action.pick))) return false
             if (action.side === "either") return true
             if (action.downToOrLess !== undefined) return action.forcedTargetPid === undefined
@@ -1057,10 +1057,10 @@ export function canPayResolveShared(
             return deckCountOf(board.players[owner]) >= 1
         case "discard":
             if (action.from === "deck") {
-                if (action.asMany !== true && action.upTo !== true) return false
                 const targetPid = action.side === "own" ? owner : opponentOf(owner)
                 if (isEndStepLocked(board, "deckMill") || deckMillBlockedByRule(board, targetPid, targetPid !== owner)) return false
-                return deckCountOf(board.players[targetPid]) >= 1
+                const need = action.asMany === true || action.upTo === true ? 1 : action.count
+                return need >= 1 && deckCountOf(board.players[targetPid]) >= need
             }
             return discardPayableShared(board, owner, action, srcColors, srcType, ctx)
         case "setBurstFromHand": {
