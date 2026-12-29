@@ -1,0 +1,401 @@
+[
+  {
+    "cardId": "BS48-X01",
+    "name": "創聖神龍ジェネレイタードラゴン・ゼロ",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 7,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "god",
+      "god"
+    ],
+    "family": [
+      "化神",
+      "古竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 6,
+        "bp": 17000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\n自分の手札/手元の系統：「創造」を持つカード3枚までをデッキの上に戻す。\nこの効果で1枚以上戻したとき、BP15000以下の相手のスピリット/アルティメット1体を破壊する。\nLv1･Lv2･Lv3【創聖】『このスピリットのアタック時』\n自分のデッキを上から、系統：「創造」を持つカードが出るまでオープンできる(合計3回繰り返せる)。\nその中の系統：「創造」を持つカードを、自分のフィールド/赤の創界神ネクサスからコア1個ずつを置いて召喚する。\n残ったカードは破棄する。",
+    "effects": [
+      {
+        "id": "BS48-X01-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "moveCards",
+              "from": "hand",
+              "alsoFrom": "tegamoto",
+              "dest": "deckTop",
+              "count": 3,
+              "upTo": true,
+              "pick": {
+                "family": "創造"
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastMoved",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "destroy",
+                "count": 1,
+                "filter": {
+                  "kinds": [
+                    "spirit",
+                    "ultimate"
+                  ],
+                  "maxBp": 15000
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS48-X01-e2",
+        "kind": "triggered",
+        "keyword": "sousei",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "revealOpen",
+              "from": "ownDeck",
+              "untilMatch": {
+                "pick": {
+                  "family": "創造"
+                },
+                "count": 1,
+                "max": "none",
+                "repeatMax": 3
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "summon",
+              "count": "all",
+              "pay": "cost",
+              "pick": {
+                "family": "創造"
+              },
+              "maintainCoreFrom": {
+                "count": 1,
+                "from": "fieldOrGrandwalker",
+                "grandwalkerColor": "red"
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "trash",
+              "count": "all"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS48-X05",
+    "name": "神華聖霊アプロ・ウラニアー",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 6,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "god"
+    ],
+    "family": [
+      "化神",
+      "楽族"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚/アタック時』\nこのターンの間、相手のスピリット/アルティメット1体をBP-8000する。\nその後、BP0の相手のスピリット/アルティメット1体を破壊できる。\n【界放：2】\nLv2･Lv3『このスピリットのアタック時』\n自分のフィールドにあるマジックカード1枚を疲労させることで、このスピリットは回復する。\nその後、自分の黄の創界神ネクサスのコア2個をこのスピリットに置くことで、このバトルの間、このスピリットに黄のシンボル1つを追加する。",
+    "effects": [
+      {
+        "id": "BS48-X05-e1a",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "bpMinus",
+              "count": 1,
+              "amount": 8000,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            },
+            {
+              "type": "destroy",
+              "count": 1,
+              "upTo": true,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ],
+                "maxBp": 0
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS48-X05-e1b",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "bpMinus",
+              "count": 1,
+              "amount": 8000,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            },
+            {
+              "type": "destroy",
+              "count": 1,
+              "upTo": true,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ],
+                "maxBp": 0
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS48-X05-e2",
+        "kind": "triggered",
+        "keyword": "kaihou",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "pay",
+              "cost": {
+                "type": "exhaust",
+                "side": "own",
+                "fieldMagicOnly": true,
+                "count": 1
+              },
+              "then": {
+                "type": "refresh",
+                "target": "self"
+              }
+            },
+            {
+              "type": "pay",
+              "cost": {
+                "type": "takeGrandwalkerCores",
+                "pick": {
+                  "side": "own",
+                  "color": "yellow"
+                },
+                "to": "self",
+                "count": 2,
+                "share": "spread"
+              },
+              "then": {
+                "type": "timedEffect",
+                "duration": "battle",
+                "target": "self",
+                "content": [
+                  {
+                    "type": "symbolAdd",
+                    "color": "yellow",
+                    "count": 1
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS48-RV008",
+    "name": "グリムリーパー",
+    "type": "magic",
+    "colors": [
+      "purple"
+    ],
+    "cost": 3,
+    "reduction": [
+      "purple",
+      "god"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "フラッシュ：\nコア1個以下の相手のスピリット/アルティメット1体を破壊する。\n自分の紫1色の創界神ネクサスのコア1個をボイドに置くことで、かわりに、このカードを無色として扱い、コア2個以下の相手のスピリット/アルティメット1体を破壊する。",
+    "effects": [
+      {
+        "id": "BS48-RV008-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "chooseActionMode",
+          "viableOnly": true,
+          "modes": [
+            {
+              "label": "コア1個以下の相手のスピリット/アルティメット1体を破壊する",
+              "actions": [
+                {
+                  "type": "destroy",
+                  "count": 1,
+                  "filter": {
+                    "kinds": [
+                      "spirit",
+                      "ultimate"
+                    ],
+                    "maxCores": 1
+                  }
+                }
+              ]
+            },
+            {
+              "label": "紫1色の創界神コア1個をボイドに置き、無色としてコア2個以下1体を破壊する",
+              "colorless": true,
+              "actions": [
+                {
+                  "type": "pay",
+                  "cost": {
+                    "type": "takeGrandwalkerCores",
+                    "pick": {
+                      "side": "own",
+                      "onlyColor": [
+                        "purple"
+                      ]
+                    },
+                    "to": "void",
+                    "count": 1,
+                    "share": "spread"
+                  },
+                  "then": {
+                    "type": "destroy",
+                    "count": 1,
+                    "filter": {
+                      "kinds": [
+                        "spirit",
+                        "ultimate"
+                      ],
+                      "maxCores": 2
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  }
+]

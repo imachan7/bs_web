@@ -1895,7 +1895,6 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `PAYABLE_TYPES`（const）：判定表に載っている type だけが pay の cost/then に書ける（scripts/validate-cards.ts が突き合わせる）
 - `canPayResolve`（const）：判定表に無い type、または判定に落ちた場合は false。
 - `unpayableReason`（fn）：成立しない最初の cost／then の理由を「〜ため」に続く形で返す。全部成立するなら null
-- `unpayableLine`（const）
 - `unpayablePayReason`（fn）：使用・起動の前に、最上位の pay が成立するかを見る（理由は「〜ため」に続く形。成立するなら null）。self はマジックなら null
 - `viableModeIndexes`（fn）：chooseActionMode viableOnly（「Aする。または、Bする」）の提示絞り用。成立するモードの番号を返す。
 - `skipUnpayablePay`（fn）：任意（optional）の誘発が出す「発動しますか？」の前に呼ぶ。最上位が pay で成立しないなら、確認を出さずに理由つきで不発にして true を返す
@@ -1920,6 +1919,15 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `needsPaidDestination`（fn）：then が cost でソウルコアを置いた先を要るか（BS32-062-2「そのスピリットのBP以下」・
 - `bindPaidDestination`（fn）：置き先を then の写しに入れる。maxBpOfPaidDestination は maxBpOfInstance へ、
 - `paidDestinationCandidates`（fn）：置き先候補のうち、その置き先で then が解決できるもの。then の成立は置いた後の盤面で決まる
+
+## server/src/logic/actions/payReason.ts
+
+- `UNPAYABLE_REASONS`（const）：成立しなかった cost／then の種類ごとの理由（不発ログ用。表に無い type は汎用文）。revive.ts・burst.ts からも使う
+- `destroyUnpayableReason`（fn）
+- `summonUnpayableReason`（fn）
+- `costReasonOf`（fn）
+- `moveCardsUnpayableReason`（fn）：旧 type ごとの理由の文言を、どこから・どこへで引き継ぐ
+- `unpayableLine`（const）
 
 ## server/src/logic/actions/peekHand.ts
 
@@ -3215,6 +3223,15 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `decideMagicUsedTriggers`（fn）：集めるだけで解決しない。「ターンに1回」は処理する時点で消費する（相手側 opponentMagicUsed に oncePerTurn つきの効果はデータに無い）
 - `runMagicUsedTriggers`（fn）：効果が無効にされたマジックも通す（使用宣言とコストの支払いは済んでいるため）
 
+## server/src/logic/maintainCoreFrom.ts
+
+- `maintainCoreSourceCandidates`（fn）
+- `canPayWithMaintainCoreFrom`（fn）
+- `pickDefaultMaintainCoreSource`（fn）
+- `askMaintainCoreSource`（fn）
+- `takeMaintainCoreToReserve`（fn）
+- `settleMaintainCoreSourceDeplete`（fn）
+
 ## server/src/logic/millFreeSummon.ts
 
 - `spiritMillFreeSummonOrConfirm`（fn）：BS13-034ミノガメン「相手のデッキ破棄効果で破棄されたこのカードは、コストを支払わずに
@@ -4354,6 +4371,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `MoveCardsCommon`（型）：moveCards の行き先で読む欄を分ける（#1268 ③の1つ目、#1466）。召喚だけの欄を手札行き等に書いても
 - `MoveCardsCount`（型）：count / countCounter / costBudget の「どれか1つは必須」の交差は両枝に掛ける
+- `MaintainCoreFrom`（型）：召喚時に置く維持コアの個数と出どころを限定する指定（FW1-15・BS48-X01【創聖】Q7743：自分のフィールド/赤の創界神ネクサスから1個ずつ）
 - `MoveCardsSummonAction`（型）
 - `MoveCardsAlsoFromZone`（型）
 - `MoveCardsOtherAction`（型）
