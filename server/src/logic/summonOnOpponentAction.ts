@@ -496,11 +496,12 @@ export type OpponentBattlerAttackedCandidate = {
     occurrence: number
 }
 
-export function opponentBattlerAttackedCandidates(state: GameState, attackerPid: PlayerId, attacker: CardInstance): OpponentBattlerAttackedCandidate[] {
+export function opponentBattlerAttackedCandidates(state: GameState, attackerPid: PlayerId, attacker: CardInstance, coAttacker?: CardInstance): OpponentBattlerAttackedCandidate[] {
     const pid = opponentOf(attackerPid)
     const player = state.players[pid]
     const candidates: OpponentBattlerAttackedCandidate[] = []
     const seen: Record<string, number> = {}
+    const targets = coAttacker ? [attacker, coAttacker] : [attacker]
     const scanZone = (zone: "hand" | "trash", cards: readonly string[]): void => {
         for (const cardId of cards) {
             if (zoneSpiritEffectsDisabled(state, cardId)) continue
@@ -509,7 +510,7 @@ export function opponentBattlerAttackedCandidates(state: GameState, attackerPid:
             const effect = getCard(cardId).effects.find((e) => e.kind === "freeSummonFromHand" && e.event === "opponentBattlerAttacked")
             if (!effect || effect.kind !== "freeSummonFromHand" || effect.event !== "opponentBattlerAttacked") continue
             if (!effect.zones.includes(zone)) continue
-            if (!matchesTarget(state, attackerPid, attacker, effect.subject)) continue
+            if (!targets.some((a) => matchesTarget(state, attackerPid, a, effect.subject))) continue
             const seenKey = `${zone}:${cardId}`
             const occurrence = (seen[seenKey] = (seen[seenKey] ?? 0) + 1)
             candidates.push({ pid, cardId, effectId: effect.id, zone, occurrence })

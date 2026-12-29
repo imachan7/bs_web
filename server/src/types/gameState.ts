@@ -212,7 +212,7 @@ export interface GameState {
     // dest＝残さないときの行き先（合体していたスピリットと同じ領域。省略はトラッシュ。BRAVE.md §6.3.2）。picked＝持ち主が「これから決める」と選んだ項目
     // 使用中のマジック（効果と派生効果を解決し終えるまで、手札にもトラッシュにも無い。logic/magic/inUse.ts）。dest＝トラッシュ以外の行き先。id＝各使用の一意ID（同名2連発や割り込み使用を取り違えないため）。fieldInstanceId＝場に置かれたマジックの個体ID
     magicsInUse?: { id: string; pid: PlayerId; cardId: string; dest?: "hand" | "field" | "tegamoto" | "summoned" | "deckBottom" | "burstSet" | "excluded"; fieldInstanceId?: string; isChange?: true }[]
-    pendingBraveKeeps?: { pid: PlayerId; brave: CardInstance; wasAttacker: boolean; wasBlocker: boolean; wasCoBlocker?: boolean; forced?: true; noKeep?: true; mayTegamoto?: true; dest?: BraveLeaveDest; picked?: true; remainedAction?: NonNullable<DestroyContext["braveRemainedAction"]>; hostInstanceId?: string; keptIds?: string[] }[]
+    pendingBraveKeeps?: { pid: PlayerId; brave: CardInstance; wasAttacker: boolean; wasCoAttacker?: boolean; wasBlocker: boolean; wasCoBlocker?: boolean; forced?: true; noKeep?: true; mayTegamoto?: true; dest?: BraveLeaveDest; picked?: true; remainedAction?: NonNullable<DestroyContext["braveRemainedAction"]>; hostInstanceId?: string; keptIds?: string[] }[]
     // 破壊されたスピリットのコアの行き先待ち（destroyedCoresToSelf。BS20-X01）。ブレイヴを残す確認より先に決着させる。
     // options＝行き先の instanceId か "trash"/"void"/"reserve"。chooser＝選ぶプレイヤー（候補のみなら持ち主、トラッシュ/ボイド行きとの衝突ならターンプレイヤー）
     pendingCoreDestinations?: { chooser: PlayerId; ownerPid: PlayerId; cores: number; options: string[] }[]
@@ -270,6 +270,7 @@ export interface GameState {
     millCountThisTurnBrave?: Record<PlayerId, number> // millCountThisTurn のうちブレイヴの効果によるもの（millCap の sourceTypes 用）
     millCountThisTurnMutual: Record<PlayerId, number> // 器AM：このターンに各プレイヤーが**誰の効果であっても**デッキを破棄された累計枚数（ターン終了でリセット。globalConstraint "millCap" の mutual用。millCountThisTurnとは別集計＝相手効果限定の既存カードを巻き込まない。BS13-026キグナ・スワンMk-II）
     battleAttackerRef?: CardInstance // 今のバトルのアタッカーの**実体参照**（GameViewには含めない＝サーバー内部のみ）。
+    battleCoAttackerRef?: CardInstance // 2体同時アタック（BS49-X08）の2体目のアタッカーの実体参照（【光芒】用）
     // アタッカーが場を離れてバトルが終わるとき、＞７の【光芒】判定に cardId とコア数が要るため保持する。
     // 場から取り除かれた後でもオブジェクト参照からは読み取れる（resolveBattle が attacker を
     // ローカル変数で持ち回っているのと同じ考え方）。clearBattle で消す

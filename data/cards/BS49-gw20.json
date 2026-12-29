@@ -1,0 +1,118 @@
+[
+  {
+    "cardId": "BS49-X08",
+    "name": "創界神アレス",
+    "type": "nexus",
+    "colors": [
+      "green"
+    ],
+    "cost": 2,
+    "reduction": [
+      "green"
+    ],
+    "family": [
+      "創界神",
+      "オリン"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 1,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "god"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "《神託》〔怪虫/殻人/天渡/化神＆コスト3以上〕\n◆対象の自分のスピリットを召喚/煌臨したとき、このネクサスにコア+1できる。\n◆このネクサスを配置したとき、同じカード名の自分の創界神ネクサスがなければ、自分のデッキの上から3枚をトラッシュに置ける。\nその中の対象カード1枚につき、このネクサスにコア+1する。\nLv1･Lv2\nこのネクサスのシンボルは緑としても扱う。\n【神技：3】\nLv1･Lv2\nフラッシュ『お互いのアタックステップ』\n〔このネクサスのコア3個をボイドに置く〕疲労状態の相手のスピリット/アルティメット1体を手札に戻す。\n【神域】\nLv2『自分のアタックステップ』\n自分は、系統：「殻人」を持つシンボル2つ以下のスピリット2体で同時にアタックできる。\n相手は、どちらか1体をブロックでき、他の1体はブロックされない(バトルは同時に解決する)。",
+    "nexusKind": "grandwalker",
+    "oracle": {
+      "targets": [
+        {
+          "cardType": "spirit",
+          "family": [
+            "怪虫",
+            "殻人",
+            "天渡",
+            "化神"
+          ],
+          "cost": {
+            "min": 3
+          }
+        }
+      ],
+      "limit": null
+    },
+    "coreLimit": null,
+    "effects": [
+      {
+        "id": "BS49-X08-e1",
+        "kind": "colorAs",
+        "levels": [
+          1,
+          2
+        ],
+        "colors": [
+          "green"
+        ],
+        "ability": null
+      },
+      {
+        "id": "BS49-X08-e2",
+        "kind": "activated",
+        "ability": "skill",
+        "timing": "flash",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "levels": [
+          1,
+          2
+        ],
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "grandwalkerCores",
+            "count": 3
+          },
+          "then": {
+            "type": "return",
+            "to": "hand",
+            "count": 1,
+            "filter": {
+              "rested": true,
+              "kinds": [
+                "spirit",
+                "ultimate"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "id": "BS49-X08-e3",
+        "kind": "globalConstraint",
+        "ability": "domain",
+        "levels": [
+          2
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "constraint": {
+          "type": "allowCoAttack",
+          "family": "殻人",
+          "maxSymbols": 2
+        }
+      }
+    ]
+  }
+]

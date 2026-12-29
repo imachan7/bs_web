@@ -8,7 +8,7 @@
 // applyBunsan が action を書き換える。元のカードデータの action は書き換えず、コピーを返す
 import type { CardInstance, EffectAction, EffectCounter, EffectDef, GameState, PlayerId } from "../../type"
 import { currentLevel, findBattler, getCard } from "../GameState"
-import { bravesOf, combinedBraveEntryOk, effectActiveAtLevel, hostKindOf, instEffectsSuppressed, instIsCombined, timedKeywords } from "../../../../shared/rules"
+import { attackingIds, bravesOf, combinedBraveEntryOk, effectActiveAtLevel, hostKindOf, instEffectsSuppressed, instIsCombined, timedKeywords } from "../../../../shared/rules"
 import { noteCoverage } from "../../../../shared/coverage"
 import { combinedGateOk } from "../../../../shared/rules/effectStop"
 import { countEffectCounter } from "../EffectModules"
@@ -24,8 +24,8 @@ export function bunsanValue(state: GameState, pid: PlayerId): BunsanBest {
     const battle = state.battle
     if (!battle) return { count: 0, entry: null }
     let best: BunsanBest = { count: 0, entry: null }
-    for (const instanceId of [battle.attackerInstanceId, battle.blockerInstanceId]) {
-        if (instanceId === null) continue
+    for (const instanceId of [...attackingIds(state), battle.blockerInstanceId, battle.coBlockerInstanceId]) {
+        if (instanceId === null || instanceId === undefined) continue
         const inst = findBattler(state.players[pid], instanceId)
         if (!inst) continue
         const cand = bunsanCountOf(state, pid, inst)

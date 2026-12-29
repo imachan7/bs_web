@@ -54,8 +54,9 @@ export function attackHandDiscardRequirement(
     board: Board,
     attackerPid: PlayerId,
     inst: CardInstance,
+    coInst?: CardInstance,
 ): { count: number; eligibleHandIndices: number[] } {
-    const costsOfAttacker = instAllCosts(inst)
+    const targets = coInst ? [inst, coInst] : [inst]
     let count = 0
     const sourceTypes: CardType[] = []
     for (const pid of ["p1", "p2"] as PlayerId[]) {
@@ -74,7 +75,7 @@ export function attackHandDiscardRequirement(
                     (effect.turn === "own") !== (board.turnPlayer === pid)
                 )
                     continue
-                if (!costsOfAttacker.some((cost) => cost <= constraint.maxCost)) continue
+                if (!targets.some((t) => instAllCosts(t).some((cost) => cost <= constraint.maxCost))) continue
                 noteCoverage(effect, "globalConstraint")
                 count += constraint.count
                 sourceTypes.push(card(source.cardId).type)

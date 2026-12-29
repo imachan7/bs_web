@@ -7,6 +7,7 @@ import { noteCoverage } from "../coverage"
 import { battlers, currentLevel, effectActiveAtLevel, nexusEffectsDisabledFor, nexusEffectsStopped } from "./level"
 import { cardNameIs } from "./targetFilter"
 import { combatants } from "./tenshin"
+import { isAttacking } from "./battleSides"
 
 export function nexusCountWeight(
     board: Board,
@@ -26,8 +27,8 @@ export function nexusCountWeight(
         if (effect.whileOwnNameAttacking !== undefined) {
             const b = board.battle
             if (!b) continue
-            const attacker = combatants(board.players[ownerPid]).find((s) => s.instanceId === b.attackerInstanceId)
-            if (!attacker || !cardNameIs(attacker, effect.whileOwnNameAttacking)) continue
+            const matched = combatants(board.players[ownerPid]).some((s) => isAttacking(board, s.instanceId) && cardNameIs(s, effect.whileOwnNameAttacking!))
+            if (!matched) continue
         }
         noteCoverage(effect, "countAsMultiple")
         weight = Math.max(weight, effect.count)

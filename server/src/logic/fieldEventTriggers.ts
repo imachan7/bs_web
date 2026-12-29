@@ -2,7 +2,7 @@
 import { emitEffectNoticeFor } from "./effectNotice"
 import { canFireWhileWaiting, isDestroyWaiting, isLeaveRelatedTrigger, isReturnWaiting, isTrashWaiting, isVanishWaiting, waitingEventFor, frameWaitingEvent } from "../../../shared/rules/waiting"
 import { levelStillMet } from "./levelRecheck"
-import { instKind, battlers, combatants, effectSourceTypeMatches, findCombatant, findCombatantAny, timedContentsOn } from "../../../shared/rules"
+import { instKind, battlers, combatants, effectSourceTypeMatches, findCombatant, findCombatantAny, isAttacking, timedContentsOn } from "../../../shared/rules"
 import { noteCoverage } from "../../../shared/coverage"
 import { unknownCondition } from "../../../shared/unknownCondition"
 import { noSummonTriggerByCost } from "../../../shared/rules/constraints"
@@ -844,7 +844,7 @@ export function fireFieldEventTriggers(
             }
             if (effect.duringSelfAttack) {
                 const selfAttacker = inst.braveCombined === true ? (hostsOf(player, inst)[0] ?? inst) : inst
-                if (state.battle?.attackerInstanceId !== selfAttacker.instanceId) continue
+                if (!isAttacking(state, selfAttacker.instanceId)) continue
             }
             // 「相手のスピリット/ネクサス/マジックの効果で破壊されたとき」（BS07の各色ネクサス6枚・BS12-023ウドウ）：
             // 自分の効果による破壊・発生源が不明な破壊・バトルでの破壊では発火しない（「相手によって」は byOpponentOnly）
@@ -981,7 +981,7 @@ export function fireFieldEventTriggers(
             if (effect.fushiSummonOnly && eventInfo?.byFushi !== true) continue
             if (effect.firstSummonOfTurn && eventInfo?.firstSummonOfTurn !== true) continue
             if (effect.sokuSummonOnly && eventInfo?.bySoku !== true) continue
-            if (effect.subjectNotInBattle && (selfOverride === undefined || selfOverride.inst.instanceId === state.battle?.attackerInstanceId || battleBlockerIds(state.battle).includes(selfOverride.inst.instanceId))) continue
+            if (effect.subjectNotInBattle && (selfOverride === undefined || isAttacking(state, selfOverride.inst.instanceId) || battleBlockerIds(state.battle).includes(selfOverride.inst.instanceId))) continue
             // subjectBlockingSelf（SD29-X01-3）：主体が、発生源自身がアタッカーの今のバトルのブロッカーであるときだけ。
             // 合体中のブレイヴが発生源ならアタッカーはホスト。ブロック後のフラッシュでブロッカーが消滅しても当たる（Q16752）
             if (effect.subjectBlockingSelf) {

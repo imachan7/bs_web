@@ -2,7 +2,7 @@
 import type { CardData, CardInstance, Color, GameEvent, GameView, Keyword, PlayerId } from "../../../../server/src/type"
 import { CARD_TYPE_LABELS } from "../../../../data/constants"
 import { cardName as displayCardName, tr, trText } from "../../../../shared/i18n"
-import { battleSides, effectiveBp, findCombatant, instColors, instanceSymbolUnits, KEYWORDS, spiritHasKeyword } from "../../../../shared/rules"
+import { attackingIds, battleSides, effectiveBp, findCombatant, instColors, instanceSymbolUnits, KEYWORDS, spiritHasKeyword } from "../../../../shared/rules"
 import { cardImageUrl } from "../../cardArt"
 import { master } from "../../renderer"
 import { getAllDeckCoverIds, SYMBOL_IMG } from "../deckVisuals"
@@ -34,8 +34,9 @@ export function playAttackDeclaration(view: GameView, mode: VfxMode): void {
     const symCount = instanceSymbolUnits(attacker).length
     const isAce = resolveAceSpec(card, getAllDeckCoverIds()) !== null
 
-    const attackerEl = cardElementById(attacker.instanceId)
-    if (attackerEl) {
+    // 2体同時アタックは2枚とも前へ出し、線も2本引く（帯の名前は1枚目だけ）
+    const attackerEls = attackingIds(view).flatMap((id) => cardElementById(id) ?? [])
+    for (const attackerEl of attackerEls) {
         const lungeCls = isMine ? "vfx-lunge-up" : "vfx-lunge-down"
         attackerEl.classList.remove("vfx-lunge-up", "vfx-lunge-down")
         void attackerEl.offsetWidth
@@ -49,10 +50,10 @@ export function playAttackDeclaration(view: GameView, mode: VfxMode): void {
             ? cardElementById(battle.directedTargetInstanceId)
             : document.getElementById(defenderPid === view.you ? "mat-life-self" : "mat-life-opp")
 
-        const from = attackerEl ? centerInBoard(attackerEl) : null
         const to = targetEl ? centerInBoard(targetEl) : null
-        if (from && to) {
-            drawAttackVector(layers.svg, from.x, from.y, to.x, to.y, hex, isAce)
+        for (const attackerEl of attackerEls) {
+            const from = centerInBoard(attackerEl)
+            if (from && to) drawAttackVector(layers.svg, from.x, from.y, to.x, to.y, hex, isAce)
         }
     }
 

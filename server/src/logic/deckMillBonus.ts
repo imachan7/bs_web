@@ -1,7 +1,7 @@
 // 自分の「相手へのデッキ破棄効果」の枚数加算（kind: "deckMillBonus"＋期間つき playerRule deckMillBonus。BS37-064・BS38-040・S8 BS46-079・096・G47-27 BS47-X09）
 // および G47-23（BS47-X06）の「相手へのデッキ破棄効果→相手へのデッキ除外効果」変換判定
 import { noteCoverage } from "../../../shared/coverage"
-import { currentLevel, effectSources, spiritHasFamily, timedPlayerRules } from "../../../shared/rules"
+import { currentLevel, effectSources, isAttacking, spiritHasFamily, timedPlayerRules } from "../../../shared/rules"
 import { checkAuraCondition } from "../../../shared/rules/bp"
 import { kyokaBonus } from "./keywords/kyoka"
 import type { CardInstance, CardType } from "../type"
@@ -53,7 +53,7 @@ export function deckMillBonusTotal(
             if (effect.costListRewrite !== undefined) continue // FW1-8：枚数加算ではない（rewrittenLastCostIn が読む）
             if (excludeOnly && effect.alsoExclude !== true) continue
             if (!entryActive(state, ownerPid, source, effect, level)) continue
-            if (effect.whileSelfAttacking === true && state.battle?.attackerInstanceId !== source.instanceId) continue
+            if (effect.whileSelfAttacking === true && !isAttacking(state, source.instanceId)) continue
             if ("condition" in effect && effect.condition !== undefined && !checkAuraCondition(state, ownerPid, effect.condition, source)) continue
             if (effect.sourceFilter !== "any") {
                 if ("self" in effect.sourceFilter) {

@@ -585,7 +585,7 @@ function resolveChoiceInner(
         const picked = [...info.pickedHandIndices, cardIndex]
         const error =
             info.mode === "attack"
-                ? doAttack(state, info.attackerPid, info.instanceId, info.targetSpiritInstanceId, info.paySources, info.paySoulCoreFromReserve, info.allowRested === true, picked)
+                ? doAttack(state, info.attackerPid, info.instanceId, info.targetSpiritInstanceId, info.paySources, info.paySoulCoreFromReserve, info.allowRested === true, picked, undefined, info.coAttackerInstanceId)
                 : doActivateAbility(state, info.attackerPid, info.instanceId, info.effectId!, undefined, picked)
         if (error) return error
         if (state.winner) return null

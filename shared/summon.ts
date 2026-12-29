@@ -11,7 +11,7 @@ import { card } from "./cardDb"
 import { effectiveCost } from "./cost"
 import { braveSlotsUsed, uncountedBraves, extraCombineCountAllowed } from "./rules/braveExtraCombine"
 import { isCombineBanned } from "./rules/combineBan"
-import { activeConstraints, cantSpiritStateBrave, timedContentsOn, zoneSpiritEffectsDisabled, handCardBanned, isFlashLockedFor, matchesBraveCondition, matchingImajinSlots, imajinFreeSlots, hostAvailableImajinSlots, isImajinBrave, summonMinCores, battlers, hostKindOf, hostsOf, allBraveHosts, isSagaBrave, matchesAnyBraveCondition, nonGrandwalkerCombinedBraves } from "./rules"
+import { activeConstraints, cantSpiritStateBrave, timedContentsOn, zoneSpiritEffectsDisabled, handCardBanned, isAttacking, isFlashLockedFor, matchesBraveCondition, matchingImajinSlots, imajinFreeSlots, hostAvailableImajinSlots, isImajinBrave, summonMinCores, battlers, hostKindOf, hostsOf, allBraveHosts, isSagaBrave, matchesAnyBraveCondition, nonGrandwalkerCombinedBraves } from "./rules"
 
 // 召喚（type:"summon"）で場に出せるカードか。
 // **ブレイヴは単体で場に出すとスピリットとして扱われる**ので、こちらも true になる（BRAVE.md §1.1）。
@@ -338,7 +338,7 @@ export function battleSwapSummonCheck(
     // [カード名]表記は完全一致（reviveOnDestroy.requireOwnFieldHasName と同じ扱い）。
     // 部分一致にすると "カラカロッサム" が[ブラックカラカロッサム]自身にも一致してしまう
     const inBattle = (instanceId: string): boolean =>
-        battle.attackerInstanceId === instanceId || battle.blockerInstanceId === instanceId
+        isAttacking(board, instanceId) || battle.blockerInstanceId === instanceId
     const eligible = spirits.filter(
         (s) => inBattle(s.instanceId) && card(s.cardId).name === swap.substituteName,
     )

@@ -11,7 +11,7 @@ import { markPays } from "./pay"
 import { resolveFunsai } from "../keywords/funsai"
 import { triggeredConditionMet } from "../triggeredCondition"
 import { bindEntry } from "../entryBinding"
-import { firesAt, headingRewritesOn, instEffectsSuppressed, instNonContinuousEffectsSuppressed, printedTrigger } from "../../../../shared/rules"
+import { firesAt, headingRewritesOn, instEffectsSuppressed, instNonContinuousEffectsSuppressed, isAttacking, printedTrigger } from "../../../../shared/rules"
 import { lentSideMatches } from "../../../../shared/rules/level"
 import { braveHostKindMatches, spiritHasKeyword } from "../../../../shared/rules/keywordState"
 import { triggerStopped } from "../../../../shared/rules/triggerSuppression"
@@ -98,7 +98,7 @@ const gainTegamotoImajinSideHandler: ActionHandler<"gainTegamotoImajinSide"> = (
     // 得た『アタック時』誘発効果をその場で発揮する（Q6295）。
     // 「ターンに1回」は借り先ホスト（self）で共有する（Q6293）
     if (instEffectsSuppressed(self) || instNonContinuousEffectsSuppressed(self)) return
-    if (state.battle?.attackEffectsSuppressed === true && self.instanceId === state.battle.attackerInstanceId) return
+    if (state.battle?.attackEffectsSuppressed === true && isAttacking(state, self.instanceId)) return
 
     // アタック時の【粉砕】は onAttack の誘発より先に済んでいるので、ここで初めて得たならその場で発揮する（Q6295）
     if (!hadFunsai) resolveFunsai(state, owner, self)

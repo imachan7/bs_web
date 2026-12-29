@@ -143,7 +143,7 @@ function connectAndRun(button: HTMLElement, action: () => void): void {
 
 
 export let view: GameView | null = null
-export const ui: UiState = { payMode: loadPayMode(), targeting: null, awakenTarget: null, awakenSoulPick: null, paying: null, directedAttack: null, battleSwapSummon: null, braveSummonSelect: null, altSummonSelect: null, combineBrave: null, kourinSelect: null, exReductionSelect: null, soulCoreOnlySelect: null, extraDiscardPick: null, magicConfirm: null, magicTiming: null, soulSwapSelect: null, stepper: null, choiceMoreKey: null, choiceMoreOpen: false, choiceFilter: "", coreAlloc: null, coreAllocOpen: false, coreSpreadPlan: null, coreSpreadAuto: false, coreSpreadOpen: false, burstResetConfirm: null, abilitySelect: null }
+export const ui: UiState = { payMode: loadPayMode(), targeting: null, awakenTarget: null, awakenSoulPick: null, paying: null, directedAttack: null, coAttack: null, blockTarget: null, battleSwapSummon: null, braveSummonSelect: null, altSummonSelect: null, combineBrave: null, kourinSelect: null, exReductionSelect: null, soulCoreOnlySelect: null, extraDiscardPick: null, magicConfirm: null, magicTiming: null, soulSwapSelect: null, stepper: null, choiceMoreKey: null, choiceMoreOpen: false, choiceFilter: "", coreAlloc: null, coreAllocOpen: false, coreSpreadPlan: null, coreSpreadAuto: false, coreSpreadOpen: false, burstResetConfirm: null, abilitySelect: null }
 type TrashTab = "mine" | "opp" | "myExcluded" | "oppExcluded"
 let activeTrashTab: TrashTab = "mine"
 let activeTegamotoTab: "mine" | "opp" = "mine"
@@ -640,6 +640,8 @@ onGame("state", (v: GameView) => {
     ui.awakenSoulPick = null
     ui.paying = null // 支払いモードもリセット
     ui.directedAttack = null // 指定アタックの対象選択モードもリセット
+    ui.coAttack = null
+    ui.blockTarget = null
     ui.exReductionSelect = null // 《継召》の除外カード選択もリセット
     ui.soulCoreOnlySelect = null // 《ソウルマジック》の選択もリセット
     ui.extraDiscardPick = null
@@ -1388,6 +1390,11 @@ async function init(): Promise<void> {
         send({ type: "setPayToNegate", enabled: checked })
     })
     byId("btn-attack-player").addEventListener("click", () => {
+        if (ui.coAttack) {
+            sendAttack(ui.coAttack.attackerInstanceId, ui.coAttack.targetSpiritInstanceId, null)
+            ui.coAttack = null
+            return
+        }
         if (!ui.directedAttack) return
         sendAttack(ui.directedAttack.attackerInstanceId)
         ui.directedAttack = null
@@ -1472,6 +1479,8 @@ async function init(): Promise<void> {
         ui.awakenSoulPick = null
         ui.paying = null
         ui.directedAttack = null
+        ui.coAttack = null
+        ui.blockTarget = null
         ui.battleSwapSummon = null
         ui.braveSummonSelect = null
         ui.altSummonSelect = null

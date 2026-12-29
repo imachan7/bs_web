@@ -10,6 +10,7 @@ import { entryActive } from "./effectStop"
 import { handImmuneFor } from "./handImmunity"
 import { hostsForWhileCombined } from "./imajin"
 import { currentLevel, effectSources } from "./level"
+import { isAttacking } from "./battleSides"
 import { soulCoreToTrashBlocked } from "./constraints"
 import { normalReserveOf } from "./coreGate"
 
@@ -46,7 +47,7 @@ export function handCardUseTax(board: Board, pid: PlayerId): { total: number; so
                     source.braveCombined === true
                         ? hostsForWhileCombined(board.players[opp], source, e.whileCombined)
                         : [source]
-                if (!battleTargets.some((t) => board.battle?.attackerInstanceId === t.instanceId)) continue
+                if (!battleTargets.some((t) => isAttacking(board, t.instanceId))) continue
             }
             if (e.condition && !checkAuraCondition(board, opp, e.condition, source, c.type)) continue
             // Q18395：手札が相手の効果を受けないなら、手札のカードを使用するときの課税は受けない

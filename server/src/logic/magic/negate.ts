@@ -11,7 +11,7 @@ import type { CardData, CardInstance, PendingChoice, EffectDef, GameState, Playe
 import { currentLevel, findInstanceAnywhere, getCard, log, opponentOf, pushResumeFrames, suspend } from "../GameState"
 import { grandwalkerAbilities, grandwalkerTakeableCores, nexusKindRules } from "../../../../shared/rules/grandwalker"
 import { accelEffectiveColors, findAccelFreeGrant, handAbilityEffectiveCost, magicEffectiveColors } from "../../../../shared/cost"
-import { accelOf, effectSources, handCardBanned, instHasStaticKeyword, isVirtualSource, battlers, matchesTarget, zoneSpiritEffectsDisabled } from "../../../../shared/rules"
+import { accelOf, effectSources, handCardBanned, instHasStaticKeyword, isAttacking, isVirtualSource, battlers, matchesTarget, zoneSpiritEffectsDisabled } from "../../../../shared/rules"
 import { kourinOriginPayable } from "../../../../shared/rules/kourinOrigin"
 import { autoPayPlan, canExhaustNexus, costPayPlan, exhaustNexus, exhaustSpirit, payAutoPlan, resolveAction } from "../EffectModules"
 import { fireFieldEventTriggers, queueHandReduced } from "../fieldEventTriggers"
@@ -229,7 +229,7 @@ export function findMagicNegateSource(
             }
             if (!entryActive(state, defenderPid, inst, effect, level)) continue
             // 『このスピリットのアタック時』見出しの下（BSC30-003）：このスピリットがアタックしている間だけ
-            if (effect.during === "selfAttacking" && state.battle?.attackerInstanceId !== inst.instanceId) continue
+            if (effect.during === "selfAttacking" && !isAttacking(state, inst.instanceId)) continue
             if (effect.phase !== undefined && state.phase !== effect.phase) continue
             // 【氷壁】を持つスピリットだけ、発揮タイミングを置き換えられる
             const turn = isHyoheki && turnOverride !== undefined ? turnOverride : effect.turn

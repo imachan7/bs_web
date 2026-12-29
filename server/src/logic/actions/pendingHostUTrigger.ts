@@ -1,7 +1,7 @@
 // 合体先のスピリットの、まだ解決していない【Uトリガー】を探す・取り除く（「発揮しないことで」のコスト）
 import type { CardInstance, GameState, PlayerId, ResumeFrame } from "../../type"
 import { levelStillMet } from "../levelRecheck"
-import { hostsOf } from "../../../../shared/rules"
+import { hostsOf, isAttacking } from "../../../../shared/rules"
 
 // N2（BS29-055-3・059-3）：ホスト自身の待機中の Uトリガーフレームを探す。
 // 形は2通り：(a) triggerBatch フレームのグループの中に残っている action フレーム、
@@ -18,8 +18,7 @@ function skipHostUTriggerHost(state: GameState, owner: PlayerId, self: CardInsta
     if ((self.braveRefs ?? []).length > 0) return self
     const hosts = hostsOf(state.players[owner], self)
     if (hosts.length === 0) return undefined
-    const attackerId = state.battle?.attackerInstanceId
-    return hosts.find((h) => h.instanceId === attackerId) ?? hosts[0]
+    return hosts.find((h) => isAttacking(state, h.instanceId)) ?? hosts[0]
 }
 
 function locatePendingHostUTrigger(state: GameState, hostInstanceId: string): { remove: () => void } | null {
