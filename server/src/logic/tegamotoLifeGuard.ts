@@ -334,6 +334,12 @@ function applyGuardCandidate(
     if (c.kind === "tegamoto") {
         const cardId = player.tegamoto[c.index]
         if (cardId === undefined) return { kind: "none" }
+        // 手元から自身を破棄して発揮する効果も手元の使用（Q7866 の手元版）。効果発揮前に割り込む
+        if (negateCtx !== undefined) {
+            const res = tryOfferHandUseNegate(state, targetPid, cardId, { ...negateCtx, candidateLabel: c.label }, c.index, "tegamoto")
+            if (res === "asked") return { kind: "asked" }
+            if (res === "negated") return { kind: "proceed" }
+        }
         const data = getCard(cardId)
         const effect = data.effects.find((e) => e.kind === "tegamotoLifeDamageGuard")
         if (effect) noteCoverage(effect, "tegamotoLifeDamageGuard")

@@ -2557,6 +2557,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/handAbility.ts
 
 - `doUseHandAbility`（fn）
+- `executeHandDiscardSelf`（fn）：手札から自身を破棄して発揮する効果の実行（税・回数記録・破棄・通知・解決）。
 
 ## server/src/logic/handAbilityGate.ts
 
@@ -2751,6 +2752,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `ChangeUseMode`（型）
 - `ChangeUseInput`（型）
 - `runChangeUse`（fn）
+- `continueChangeUse`（fn）：【チェンジ】の本文解決と入れ替え。最初の使用と、無効化を断った後の再開（magic/negate.ts）の両方から呼ぶ
 - `changeFreeCandidates`（fn）：コストを支払わずに（または fixedCost を支払って）使用できる【チェンジ】の位置（手札・オープンしたカード・煌臨元カードの中）
 
 ## server/src/logic/keywords/chimei.ts

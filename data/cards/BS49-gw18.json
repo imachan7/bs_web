@@ -79,6 +79,7 @@
             },
             {
               "type": "atBattleEnd",
+              "withSelf": true,
               "action": {
                 "type": "if",
                 "oncePerTurn": "BS49-X05-e2",
@@ -91,20 +92,17 @@
                   },
                   "atLeast": 1
                 },
+                "optional": true,
                 "then": {
-                  "type": "if",
-                  "optional": true,
-                  "then": {
-                    "type": "refresh",
-                    "count": 1,
-                    "filter": {
+                  "type": "refresh",
+                  "count": 1,
+                  "filter": {
                     "family": ["楽族"],
                     "anyOf": [
                       { "symbolCount": 0 },
                       { "symbolCount": 1 },
                       { "symbolCount": 2 }
                     ]
-                    }
                   }
                 }
               }

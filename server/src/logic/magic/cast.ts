@@ -154,7 +154,6 @@ function resolveMagicInner(
                     ...(hitCardId !== undefined ? { hitCardId } : {}),
                     ...(isUse ? { isUse: true as const } : {}),
                     ...(magicEntries !== undefined ? { magicEntries } : {}),
-                    ...(fromHand ? { fromHand: true as const } : {}),
                     ...(fromHand || fromTegamoto ? { useZone: fromHand ? ("hand" as const) : ("tegamoto" as const) } : {}),
                 },
                 action: { type: "noop" },
