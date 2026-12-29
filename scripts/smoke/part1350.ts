@@ -66,7 +66,7 @@ asyncPart((async () => {
         // 実ルート（404・noindex・immutable キャッシュ）
         const app = express()
         registerDeckOgRoutes(app, { publicDir: tmp, deckHtml: () => deckHtml })
-        server = app.listen(0)
+        server = app.listen(0, "127.0.0.1")
         await new Promise<void>((resolve) => server!.once("listening", resolve))
         const port = (server.address() as { port: number }).port
         const get = (p: string): Promise<{ status: number; headers: http.IncomingHttpHeaders; body: Buffer }> =>
