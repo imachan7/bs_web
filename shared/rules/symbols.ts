@@ -234,20 +234,32 @@ export function instanceSymbolMarks(inst: CardInstance): SymbolMark[] {
 // 自分のフィールドにあるシンボルが指定色だけか（Q5481・Q5482：他色としても扱うシンボルや究極シンボルがあれば false。
 // シンボルを持たないカード・無色化個体は妨げにならない。シンボルが1つも無ければ false）
 export function ownFieldOnlySymbolColor(board: Board, pid: PlayerId, color: Color): boolean {
-    return ownFieldSymbolsOnly(board, pid, [color])
+    return fieldMarksWithin(board.players[pid], [color])
 }
 
-// 自分のフィールドにあるシンボルすべてが allowed（色・極・神）だけか（BS46-058-2：「黄/神シンボルしかなければ」）。
-// シンボルを持たないカード・無色化個体は妨げにならない。シンボルが1つも無ければ false
-export function ownFieldSymbolsOnly(board: Board, pid: PlayerId, allowed: readonly SymbolMark[]): boolean {
-    const p = board.players[pid]
-    // 「究極／神としても扱う」（BS45-X08 など）は見ていない。Q5481 にならえば不成立になるが、公開済みのカードの動きが変わるので未確認のまま残す
+// 色・印を持つシンボルがすべて allowed に入るか（無色の個体は見ない。1つも無ければ false）
+function fieldMarksWithin(p: BoardPlayer, allowed: readonly SymbolMark[]): boolean {
     const units = [
         ...ownSymbolFieldInstances(p).flatMap((inst) => symbolUnitsOf(inst).units.map((u) => [...u, ...grantedSymbolColorsOf(inst)])),
         ...(p.borrowedSymbolsContinuous ?? []),
         ...tegamotoFieldSymbolUnits(p),
     ]
     return units.length > 0 && units.every((u) => u.every((sym) => allowed.includes(sym)))
+}
+
+// 自分のフィールドにあるシンボルすべてが allowed（色・極・神）だけか（BS46-058-2：「黄/神シンボルしかなければ」）。
+// 無色のシンボル（Q7494・Q7616・Q12273）と、「究極／神としても扱う」シンボル（Q5481 にならう。BS45-X08 は 2026-12-30 ユーザー確認）があれば false。
+// シンボルを持たないカードは妨げにならない。シンボルが1つも無ければ false
+export function ownFieldSymbolsOnly(board: Board, pid: PlayerId, allowed: readonly SymbolMark[]): boolean {
+    const p = board.players[pid]
+    for (const inst of [...p.field.spirits, ...p.field.ultimates, ...referencedNexuses(p)]) {
+        if (inst.symbolsBorrowedAwayContinuous || symbolUnitsOf(inst).units.length === 0) continue
+        if (inst.colorless) return false
+        if (effectiveColorOverride(inst) !== undefined) continue
+        if (inst.alsoUltimateSymbolContinuous && !allowed.includes("ultimate")) return false
+        if (inst.alsoGodSymbolContinuous && !allowed.includes("god")) return false
+    }
+    return fieldMarksWithin(p, allowed)
 }
 
 // 自分のトラッシュにあるカードに印刷されたシンボルが指定色だけか（Q6662：他色シンボル・究極シンボルが
