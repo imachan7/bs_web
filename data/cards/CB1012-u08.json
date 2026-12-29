@@ -1,0 +1,313 @@
+[
+  {
+    "cardId": "CB10-021",
+    "name": "仮面ライダー迅 フライングファルコン",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 4,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "仮面",
+      "冥主"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 4,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2\n相手は、相手の効果でボイドからコアを増やせない。\nLv1･Lv2『このスピリットのアタック時』\n相手のスピリットのコア1個を相手のリザーブに置く。\nカード名に「仮面ライダー滅」を含む自分のスピリットがいるとき、かわりに、相手のスピリットすべてのコア1個ずつを相手のリザーブに置く。\nLv2『このスピリットのアタック時』\n3コスト支払うことで、このスピリットは回復する。",
+    "effects": [
+      {
+        "id": "CB10-021-e1",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2
+        ],
+        "constraint": {
+          "type": "noVoidCoreGainByEffect",
+          "side": "opponent"
+        }
+      },
+      {
+        "id": "CB10-021-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "cond": {
+            "count": {
+              "ownSpirits": {
+                "nameContains": "仮面ライダー滅"
+              }
+            },
+            "atLeast": 1
+          },
+          "then": {
+            "type": "removeCores",
+            "side": "opponent",
+            "from": [
+              "spirit"
+            ],
+            "to": "reserve",
+            "target": "all",
+            "count": 1
+          },
+          "else": {
+            "type": "removeCores",
+            "side": "opponent",
+            "from": [
+              "spirit"
+            ],
+            "to": "reserve",
+            "target": "spread",
+            "count": 1
+          }
+        }
+      },
+      {
+        "id": "CB10-021-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "removeCores",
+            "side": "own",
+            "from": [
+              "field",
+              "reserve"
+            ],
+            "to": "trash",
+            "target": "spread",
+            "count": 3
+          },
+          "then": {
+            "type": "refresh",
+            "target": "self"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB10-023",
+    "name": "アクエリアス・ゾディアーツ",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 4,
+    "reduction": [
+      "purple",
+      "purple",
+      "god"
+    ],
+    "family": [
+      "光導",
+      "冥主"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 6,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『お互いのアタックステップ』\nカード名に「ゾディアーツ」/「ノヴァ」を含む自分のスピリットが相手の効果でフィールドを離れるとき、このスピリットのコア1個を自分のトラッシュに置くことで、フィールドを離れる自分のスピリットすべてを同じ状態でフィールドに残す。\nLv2･Lv3『このスピリットのアタック時』\n相手のスピリット1体のコア1個を相手のリザーブに置く。",
+    "effects": [
+      {
+        "id": "CB10-023-e1",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "scope": "ownAll",
+        "optional": true,
+        "reviveGroupAll": "allOwnSpirits",
+        "filter": {
+          "kinds": [
+            "spirit"
+          ],
+          "nameContains": [
+            "ゾディアーツ",
+            "ノヴァ"
+          ]
+        },
+        "when": {
+          "byOpponentEffect": true
+        },
+        "alsoOnReturn": "leave",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "cost": {
+          "sourceCoresToTrash": 1
+        },
+        "revived": {
+          "keepState": true
+        }
+      },
+      {
+        "id": "CB10-023-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "removeCores",
+          "side": "opponent",
+          "from": [
+            "spirit"
+          ],
+          "to": "reserve",
+          "target": "one",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB10-024",
+    "name": "ジェミニ・ゾディアーツ",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 4,
+    "reduction": [
+      "purple",
+      "purple",
+      "god"
+    ],
+    "family": [
+      "光導",
+      "冥主"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『自分のメインステップ』\nこのスピリット以外の自分のカード名：「ジェミニ・ゾディアーツ」がいないとき、自分の手札/トラッシュにあるカード名：「ジェミニ・ゾディアーツ」1枚を、コストを支払わずに召喚できる。\nこの効果はターンに1回しか使えない。\nLv2\nフラッシュ『このスピリットのアタック時』\nこのスピリット以外のカード名に「ジェミニ」を含む自分のスピリット1体を破壊することで、相手のスピリット1体を破壊する。",
+    "effects": [
+      {
+        "id": "CB10-024-e1",
+        "kind": "activated",
+        "timing": "main",
+        "levels": [
+          1,
+          2
+        ],
+        "oncePerTurn": true,
+        "onceScope": "name",
+        "condition": {
+          "ownNameCountAtMost": {
+            "name": "ジェミニ・ゾディアーツ",
+            "count": 1
+          }
+        },
+        "action": {
+          "type": "moveCards",
+          "from": "hand",
+          "alsoFrom": "trash",
+          "dest": "summon",
+          "pay": "free",
+          "count": 1,
+          "optional": true,
+          "pick": {
+            "name": "ジェミニ・ゾディアーツ"
+          }
+        }
+      },
+      {
+        "id": "CB10-024-e2",
+        "kind": "activated",
+        "timing": "flash",
+        "levels": [
+          2
+        ],
+        "condition": "selfAttacking",
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "destroy",
+            "side": "own",
+            "count": 1,
+            "filter": {
+              "nameContains": "ジェミニ",
+              "excludeSelf": true
+            }
+          },
+          "then": {
+            "type": "destroy",
+            "count": 1
+          }
+        }
+      }
+    ]
+  }
+]
