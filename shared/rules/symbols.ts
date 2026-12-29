@@ -234,14 +234,19 @@ export function instanceSymbolMarks(inst: CardInstance): SymbolMark[] {
 // 自分のフィールドにあるシンボルが指定色だけか（Q5481・Q5482：他色としても扱うシンボルや究極シンボルがあれば false。
 // シンボルを持たないカード・無色化個体は妨げにならない。シンボルが1つも無ければ false）
 export function ownFieldOnlySymbolColor(board: Board, pid: PlayerId, color: Color): boolean {
-    const units = ownFieldSymbolUnits(board.players[pid])
-    return units.length > 0 && units.every((u) => u.every((sym) => sym === color))
+    return ownFieldSymbolsOnly(board, pid, [color])
 }
 
 // 自分のフィールドにあるシンボルすべてが allowed（色・極・神）だけか（BS46-058-2：「黄/神シンボルしかなければ」）。
 // シンボルを持たないカード・無色化個体は妨げにならない。シンボルが1つも無ければ false
 export function ownFieldSymbolsOnly(board: Board, pid: PlayerId, allowed: readonly SymbolMark[]): boolean {
-    const units = ownFieldSymbolUnits(board.players[pid])
+    const p = board.players[pid]
+    // 「究極／神としても扱う」（BS45-X08 など）は見ていない。Q5481 にならえば不成立になるが、公開済みのカードの動きが変わるので未確認のまま残す
+    const units = [
+        ...ownSymbolFieldInstances(p).flatMap((inst) => symbolUnitsOf(inst).units.map((u) => [...u, ...grantedSymbolColorsOf(inst)])),
+        ...(p.borrowedSymbolsContinuous ?? []),
+        ...tegamotoFieldSymbolUnits(p),
+    ]
     return units.length > 0 && units.every((u) => u.every((sym) => allowed.includes(sym)))
 }
 

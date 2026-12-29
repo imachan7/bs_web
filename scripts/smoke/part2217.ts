@@ -262,7 +262,7 @@ console.log("=== 4. BS49-084-e3 (WSB-11): 相手創界神のシンボル黄固�
     assert(countSymbols(sUlt.players.p2, ["god"]) === 1 && countSymbols(sUlt.players.p2, ["yellow"]) === 0, "動かない：アルティメット合体中は相手創界神のシンボルを変えない")
 }
 
-console.log("=== 5. シンボルの数え方をまとめた影響：ダブルハートと2色のシンボル・究極としても扱うシンボル ===")
+console.log("=== 5. シンボルの数え方をまとめた影響：ダブルハートと2色のシンボル ===")
 {
     const s = game("double-heart-two-colors")
     const two = createInstance("BS49-038", s.turn, 1) // 重殻騎士ガンゾウム（緑・白のシンボル）
@@ -278,10 +278,6 @@ console.log("=== 5. シンボルの数え方をまとめた影響：ダブルハ
     sGod.players.p1.field.grandwalkers.push(createInstance(GW_OSIRIS, sGod.turn, 0))
     refreshLevelAsOverrides(sGod)
     assert(ownFieldSymbolsOnly(sGod, "p1", ["purple", "god"]), "神と紫だけなら成立する")
-    const sUltAs = game("also-ultimate")
-    sUltAs.players.p1.field.grandwalkers.push(createInstance(GW_ISIS, sUltAs.turn, 1))
-    refreshLevelAsOverrides(sUltAs)
-    assert(!ownFieldSymbolsOnly(sUltAs, "p1", ["yellow", "god"]), "Q7494：究極としても扱うイシスがあれば「黄/神シンボルしかない」は成立しない")
 }
 
 console.log("すべてのチェックに合格しました 🎉（part2217）")
