@@ -284,7 +284,7 @@ console.log("=== 6. CB08-036 #1・#2: 【チェンジ】入れ替え時割り込
     const deckBefore = s2.players.p2.deck.length
     enterAttackFlash(s2, snipe2.instanceId)
     assert(handleAction(s2, "p1", { type: "useHandAbility", handIndex: 0, effectId: "CB06-056-e1" }) === null, "スナイプのチェンジ実行")
-    assert(!s2.players.p2.field.spirits.some((sp) => sp.instanceId === ult.instanceId), "スナイプ分岐で相手アルティメットが場から離れる")
+    assert(!s2.players.p2.field.ultimates.some((sp) => sp.instanceId === ult.instanceId), "スナイプ分岐で相手アルティメットが場から離れる")
     assert(s2.players.p2.deck.length === deckBefore + 1 && s2.players.p2.deck[s2.players.p2.deck.length - 1] === ULT_TARGET, "相手アルティメットがデッキの下に戻る")
 
     // #1c: 「ゲーマー」を含まない【チェンジ】では割り込み不発

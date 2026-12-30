@@ -658,7 +658,7 @@ console.log("=== 9. BS50-073 セレスタイト・ゴレム（e1/e2/e3） ===")
     const cel = putSpirit(s3, "p1", CELESTITE, 3) // Lv2
     putSpirit(s3, "p2", ULT_COST4, 1) // コスト4アルティメット
     handleAction(s3, "p1", { type: "attack", instanceId: cel.instanceId })
-    assert(s3.players.p2.field.spirits.length === 0, "e3成立: コスト7以下の相手アルティメットを破壊")
+    assert(s3.players.p2.field.ultimates.length === 0, "e3成立: コスト7以下の相手アルティメットを破壊")
 
     // e3不成立（コスト8のみ）
     const s3hi = game("bs50-073-e3-cost8")

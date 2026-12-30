@@ -310,7 +310,7 @@ console.log("=== 6. BS40-092 フルファイア（BP-5000／かわりにBP-10000
     const idx = s.players.p1.hand.length - 1
     const err = handleAction(s, "p1", { type: "castMagic", handIndex: idx, timing: "flash" })
     assert(!err, `かわりにフルファイア: ${err}`)
-    assert(!s.players.p2.field.spirits.some((x) => x.instanceId === opp10k.instanceId), "BP10000は-10000でBP0になり破壊された")
+    assert(!s.players.p2.field.ultimates.some((x) => x.instanceId === opp10k.instanceId), "BP10000は-10000でBP0になり破壊された")
     assert(s.players.p2.field.spirits.some((x) => x.instanceId === opp11k.instanceId), "BP11000は-10000でBP1000残り破壊されない")
     assert(effectiveBp(s, "p2", opp11k) === 1000, `BP11000-10000=1000（実際: ${effectiveBp(s, "p2", opp11k)}）`)
 }
@@ -326,7 +326,7 @@ console.log("=== 7. SD37-014 エヴォリューションアタック（破壊→
     const idx = s.players.p1.hand.length - 1
     const err = handleAction(s, "p1", { type: "castMagic", handIndex: idx, timing: "flash" })
     assert(!err, `エヴォリューションアタック使用: ${err}`)
-    assert(!s.players.p2.field.spirits.some((x) => x.instanceId === oppUlt.instanceId), "BP6000アルティメットを破壊した")
+    assert(!s.players.p2.field.ultimates.some((x) => x.instanceId === oppUlt.instanceId), "BP6000アルティメットを破壊した")
     assert(!kourinSp.isRested, "煌臨中の自分スピリットが回復した")
     assert(timedContentsOn(s, kourinSp).some((c) => c.type === "symbolAdd" && c.color === "red" && c.count === 1), "そのスピリットに赤シンボル+1が付いた")
     assert(!timedContentsOn(s, otherSp).some((c) => c.type === "symbolAdd"), "回復させていない別スピリットには付かない")

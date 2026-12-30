@@ -161,7 +161,7 @@ console.log("=== 4. F12: 相手のアルティメット破壊は数えない / L
     const lifeBefore = s.players.p2.life
     const err = handleAction(s, "p1", { type: "attack", instanceId: m.instanceId })
     assert(err === null, `attack 成功: ${err}`)
-    assert(s.players.p2.field.spirits.length === 0, "相手アルティメットは破壊された")
+    assert(s.players.p2.field.ultimates.length === 0, "相手アルティメットは破壊された")
     assert(s.players.p2.life === lifeBefore, `アルティメット破壊は数えないのでライフは減らない（${s.players.p2.life}）`)
 
     // 4b: ソウルコアを置いて Lv1 に下がったときは後続のライフ削りが不発（Q954）かつカウント清掃
@@ -225,7 +225,7 @@ console.log("=== 6. F13: オオテンタ合体時フラッシュ（アタック�
     assert(err === null, `オオテンタ合体時フラッシュ成功: ${err}`)
     const sc = s.players.p1.soulCore
     assert(host.soulCoreOn === true && sc !== null && sc.zone === "instance" && sc.instanceId === host.instanceId, "ソウルコアがこのスピリットに置かれた")
-    assert(s.players.p2.field.spirits.length === 0 && s.players.p2.hand.includes(ULTIMATE), "相手アルティメットを手札に戻した")
+    assert(s.players.p2.field.ultimates.length === 0 && s.players.p2.hand.includes(ULTIMATE), "相手アルティメットを手札に戻した")
     // 6b: 同一ターン2回目は不可（ソウルコアをトラッシュに戻しても oncePerTurn で拒否）
     delete host.soulCoreOn
     putSoulCoreInTrash(s, "p1")

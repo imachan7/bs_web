@@ -3618,6 +3618,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/state/fieldZoneCheck.ts
 
+- `fieldZoneOf`（fn）：カードの種類ごとの、場の置き場。合体していないブレイヴはスピリット状態としてスピリットの置き場に入る
 - `checkFieldZones`（fn）
 
 ## server/src/logic/state/profileAs.ts

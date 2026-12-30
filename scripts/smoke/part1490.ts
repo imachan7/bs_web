@@ -255,7 +255,7 @@ console.log("=== 7. その他 u01 カード（ソウルコアありの場面）:
     put(s, "p2", ULT, 1) // BP6000 <= 10000
     const err = handleAction(s, "p1", { type: "summon", handIndex: 0, level: 1, paySoulCoreFromReserve: true })
     assert(err === null, `ホムラウルフ召喚成功: ${err}`)
-    assert(s.players.p2.field.spirits.length === 0, "BP10000以下の相手アルティメットを破壊")
+    assert(s.players.p2.field.ultimates.length === 0, "BP10000以下の相手アルティメットを破壊")
     const braveSummoned = s.players.p1.field.spirits.some((x) => x.cardId === RED_BRAVE)
     assert(braveSummoned, "手札の赤ブレイヴを無償召喚した")
 

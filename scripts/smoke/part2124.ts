@@ -197,7 +197,7 @@ try {
         assert(effectiveBp(s2, "p2", oppUlt) === 0, "050-2: 相手アルティメットがBP0")
         toAttack(s2, "p1")
         handleAction(s2, "p1", { type: "attack", instanceId: shiro2.instanceId })
-        assert(s2.players.p2.field.spirits.length === 0 && s2.players.p2.deck[s2.players.p2.deck.length - 1] === ULT_FREIA, "050-2: BP0の相手アルティメットがデッキ下に戻る")
+        assert(s2.players.p2.field.ultimates.length === 0 && s2.players.p2.deck[s2.players.p2.deck.length - 1] === ULT_FREIA, "050-2: BP0の相手アルティメットがデッキ下に戻る")
 
         // 2c. Lv1アタック時・BP>0相手のみ → 戻らない
         const s3 = game("050-c")
@@ -378,7 +378,7 @@ try {
         s2.players.p1.deck = [SEFER, VANILLA] // トップがコスト2
         toAttack(s2, "p1")
         handleAction(s2, "p1", { type: "attack", instanceId: segu.instanceId })
-        assert(s2.players.p2.field.spirits.length === 0 && s2.players.p2.deck[s2.players.p2.deck.length - 1] === ULT_FREIA, "057-2a: コスト2オープンで相手アルティメットをデッキ下へ")
+        assert(s2.players.p2.field.ultimates.length === 0 && s2.players.p2.deck[s2.players.p2.deck.length - 1] === ULT_FREIA, "057-2a: コスト2オープンで相手アルティメットをデッキ下へ")
         assert(s2.players.p1.hand.includes(SEFER), "057-2a: オープンしたカードを手札に加えた")
 
         // 5c. Lv2アタック時：トップがコスト1 → バウンスせず手札に加えるだけ
@@ -403,7 +403,7 @@ try {
         handleAction(s4, "p1", { type: "pass" })
         handleAction(s4, "p2", { type: "block", instanceId: p2Segu.instanceId })
         assert(s4.players.p2.hand.includes(SHIROTSUME), "057-2b: ブロック時にオープンしたカードを手札に加えた")
-        assert(!s4.players.p1.field.spirits.some((i) => i.cardId === ULT_FREIA), "057-2b: ブロック時にアタッカー以外の相手アルティメットもデッキ下に戻せる")
+        assert(s4.players.p1.deck.at(-1) === ULT_FREIA && s4.players.p1.field.ultimates.length === 0, "057-2b: ブロック時にアタッカー以外の相手アルティメットもデッキ下に戻せる")
     }
 
     console.log("=== 6. BS48-070 エジットの天使長ソプディエル：召喚条件・効果離脱耐性・合体中Lv4アンブロ ===")

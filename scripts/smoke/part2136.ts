@@ -344,7 +344,7 @@ console.log("=== 7. BS48-026 韋駄天龍スカンダーグ（e1・e2・e3） ==
     assert(s2.players.p1.field.spirits.some((sp) => sp.cardId === C026), "026-e2: スカンダーグが無料召喚された")
     assert(s2.players.p1.tegamotoFaceDown.length === 1 && s2.players.p1.tegamotoFaceDown[0] === C027, "026-e2: デッキ上1枚が裏向き手元へ")
     assert(!s2.players.p2.field.spirits.some((sp) => sp.instanceId === oppA.instanceId), "026-e2: コア3スピリットが破壊された")
-    assert(!s2.players.p2.field.spirits.some((sp) => sp.instanceId === oppB.instanceId), "026-e2: コア2アルティメットが破壊された")
+    assert(!s2.players.p2.field.ultimates.some((sp) => sp.instanceId === oppB.instanceId), "026-e2: コア2アルティメットが破壊された")
     assert(s2.players.p2.field.spirits.some((sp) => sp.instanceId === oppKeep.instanceId), "026-e2: コア4スピリットは破壊されない")
     assertOpponentNoCardLeak(s2, C027, "026-e2相手配信")
 

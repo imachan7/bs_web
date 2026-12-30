@@ -246,7 +246,7 @@ console.log("=== 7. BS43-095 エンジェリックインパクト（通常バウ
     handleAction(s, "p1", { type: "castMagic", handIndex: 0, timing: "flash" })
     assert(s.players.p2.field.spirits.some((x) => x.instanceId === oppLv1.instanceId), "095-e1(通常): Lv1は場に残る")
     assert(!s.players.p2.field.spirits.some((x) => x.instanceId === oppLv2.instanceId), "095-e1(通常): Lv2スピリットは手札に戻る")
-    assert(!s.players.p2.field.spirits.some((x) => x.instanceId === oppUlt.instanceId), "095-e1(通常): Lv3アルティメットは手札に戻る")
+    assert(!s.players.p2.field.ultimates.some((x) => x.instanceId === oppUlt.instanceId), "095-e1(通常): Lv3アルティメットは手札に戻る")
 
     const s2 = game("c095-mikafar")
     const mika = put(s2, "p1", MIKAFAR, 1)
