@@ -152,7 +152,7 @@ export function resolveExcludeWithFaceDown(
 }
 
 // 裏向きの手元カードだけをゲームから除外する（BS49-CP01-2）。
-// 持ち主自身が選ぶときは中身を見て選べる（optionCards に裏向き注記を付け、相手視点の GameView ではマスクされる）。
+// 持ち主自身が選ぶときは中身を見て選べる（相手には見えない。置き場 tegamotoFaceDown の見える人は cardPickView.ts）。
 // 相手が選ぶときは中身を出さずランダムに1枚選ぶ。ログには除外後に表になったカード名だけを出す
 export function resolveExcludeTegamotoFaceDownOnly(
     state: GameState,
@@ -184,7 +184,7 @@ export function resolveExcludeTegamotoFaceDownOnly(
             candidates: [],
             options,
             optionCards: selfChoose
-                ? player.tegamotoFaceDown.map((id) => ({ cardId: id, zone: "tegamoto" as const, note: "裏向き" }))
+                ? player.tegamotoFaceDown.map((id) => ({ cardId: id, zone: "tegamotoFaceDown" as const }))
                 : [null],
             optional: action.optional === true || action.upTo === true,
             action,
