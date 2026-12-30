@@ -1344,7 +1344,7 @@ export function timedRecordsOn(
                 (nexusRuleZone(board.players[pid], r.content)?.includes(inst) ?? (isSpirit || isUltimate)) &&
                 (t.pid === undefined || t.pid === pid) &&
                 matchesTarget(board, pid, inst, t.filter, t.selfInstanceId) &&
-                (!resist || continuousEffectReaches(board, pid, inst, { pid: r.ownerPid, type: r.sourceType, colors: r.sourceColors, ...(r.sourceInstanceId !== undefined ? { instanceId: r.sourceInstanceId } : {}), ...(r.sourceCardId !== undefined ? { cardId: r.sourceCardId } : {}) }))
+                (!resist || continuousEffectReaches(board, pid, inst, { pid: r.ownerPid, type: r.sourceType, colors: r.sourceColors, ...(r.sourceInstanceId !== undefined ? { instanceId: r.sourceInstanceId } : {}), ...(r.sourceCardId !== undefined ? { cardId: r.sourceCardId } : {}), ...(r.pierce !== undefined ? { pierce: r.pierce } : {}) }))
     })
 }
 

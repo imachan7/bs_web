@@ -837,6 +837,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `godKourinSourceGrandwalkers`（fn）：《神煌臨》（G46-20）／《檀黎斗神煌臨》（FCB08-11）：コア1個を取れる自分の創界神ネクサス一覧
 - `godKourinDestSpirits`（fn）：《神煌臨》（G46-20）：創界神ネクサスのコア1個を置けるスピリット一覧。
 - `canGodKourinPay`（fn）
+- `superKourinSoulDestSpirits`（fn）：《超煌臨》（G51-24）：リザーブ/トラッシュの[ソウルコア]を置ける自分のスピリット一覧（重ねる先と同じでも違ってもよい。Q8169）
 - `instIsKourin`（fn）：【煌臨中】：煌臨元カードが1枚以上ある間（Q1041）、または期間つきで【煌臨中】として扱う間（Q7906）
 - `kourinWouldDeplete`（fn）：重ねた直後に維持コア不足で消滅するか（AI の候補除外用。煌臨自体はルール上可能）。
 - `kourinSoulToLifeEffect`（fn）：【煌封印】（F5。BS40-CP01〜03）：この個体へ重ねるとき、[ソウルコア]をライフに
@@ -2095,6 +2096,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `returnSelfToTrash`（fn）：発生源自身を自分のトラッシュに置く（F5054-16・SD53-005/006/007/X02。破壊でも消滅でもない離脱。コアはリザーブ、合体ブレイヴは残せる）
 - `returnSelfToExcluded`（fn）：発生源自身をゲームから除外する（F0911-8・CB09-033-2・Q13710・Q13711）。
 - `returnToTegamotoHandler`（fn）：相手（または side:"own" で自分）のスピリット/アルティメット等をオープンして持ち主の手元に置く（G45-31・BS45-X03・BS49-009-1）
+
+## server/src/logic/actions/returnWithArea.ts
+
+- `returnDeckBottomWithArea`（fn）
 
 ## server/src/logic/actions/revealAction.ts
 
@@ -4610,7 +4615,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/types/kourin.ts
 
-- `KourinSoulPrinted`（型）：印刷された[ソウルコア]の払い方。「トラッシュに置くことで」／「ゲームから除外することで」
+- `KourinSoulPrinted`（型）：印刷された[ソウルコア]の払い方。「トラッシュに置くことで」／「ゲームから除外することで」／《超煌臨》の「リザーブ/トラッシュの[ソウルコア]を自分のスピリットに置くことで」
 - `KourinOnto`（型）：印刷された重ねる先の種類。本文「対象の自分のスピリット／アルティメットに手札から重ねる」で決まる。
 - `KourinMode`（型）：その回の重ね方。手札から押す《煌臨》も効果による《煌臨》も、全部書いて手順関数へ渡す
 - `KOURIN_MODE_AS_PRINTED`（const）：通常の手札からの《煌臨》の重ね方（全部印刷どおり）
