@@ -79,7 +79,7 @@
                       },
                       {
                         "cardType": "nexus",
-                        "name": "ブラフマー"
+                        "nameIncludes": "ブラフマー"
                       }
                     ]
                   }
@@ -168,7 +168,7 @@
           2,
           3
         ],
-        "optional": true,
+        "optional": false,
         "action": {
           "type": "sequence",
           "actions": [
@@ -273,7 +273,7 @@
             "type": "removeCores",
             "side": "opponent",
             "from": [
-              "spirit"
+              "field"
             ],
             "to": "void",
             "count": 1,

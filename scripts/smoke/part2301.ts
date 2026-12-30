@@ -1,6 +1,6 @@
 // smoke パート2301（BSC34 の deck 単位：002・005・006・010。設計 docs/design/BSC34_PARTS_gw.md）
 // 効果節ごとに、動く場面と動かない場面を1つずつ置く。期待値は効果文から書いた。
-import { assert, createGame, createInstance, endTurn, fireStepTriggers, fireSummonTrigger, fireTrigger, getCard, giveBp, refreshLevelAsOverrides, runTurnStart } from "./helpers"
+import { assert, createGame, createInstance, endTurn, fireStepTriggers, fireSummonTrigger, fireTrigger, getCard, giveBp, handleAction, refreshLevelAsOverrides, runTurnStart } from "./helpers"
 import type { CardInstance, GameState, PlayerId } from "./helpers"
 import { millDeck } from "../../server/src/logic/zones/mill"
 
@@ -11,9 +11,11 @@ const G010 = "BSC34-010" // 神華の妖精ナデシコ（黄・コスト4）
 const VAN = "BS01-002" // ロクケラトプス（赤・コスト1・効果なし）
 const CREATE = "BS48-001" // アバタードラゴン・レッド（赤・系統「創造」・コスト3）
 const SAGA = "BS48-073" // 聖蓮神剣リグ・ヴェーダ（赤・神話ブレイヴ・コスト5）
+const BRAHMA = "SD48-X03" // 創界神ブラフマー
+const ULTIMATE = "BS28-X08" // アルティメット・ドライアン
 const RAKU = "BS48-094" // アイリスフィールド（黄・系統「楽族」マジック）
 const OTHER_MAGIC = "BS17-077" // 系統「楽族」でないマジック
-const NEXUS_NOT_BRAHMA = "BS48-085" // ブラフマーの創造神殿（赤・ネクサス。名前は「ブラフマー」と完全一致しない）
+const NEXUS_NOT_BRAHMA = "BS01-098"
 
 console.log("=== 前提: カードの機械確認 ===")
 {
@@ -26,7 +28,7 @@ console.log("=== 前提: カードの機械確認 ===")
     assert(getCard(SAGA).type === "brave" && getCard(SAGA).braveKind === "saga", "SAGA は神話ブレイヴ")
     assert(getCard(RAKU).type === "magic" && getCard(RAKU).family?.includes("楽族") === true, "RAKU は楽族のマジック")
     assert(getCard(OTHER_MAGIC).type === "magic" && getCard(OTHER_MAGIC).family?.includes("楽族") !== true, "OTHER_MAGIC は楽族でないマジック")
-    assert(getCard(NEXUS_NOT_BRAHMA).type === "nexus" && getCard(NEXUS_NOT_BRAHMA).name !== "ブラフマー", "NEXUS_NOT_BRAHMA は名前が完全一致しないネクサス")
+    assert(getCard(NEXUS_NOT_BRAHMA).type === "nexus" && !getCard(NEXUS_NOT_BRAHMA).name.includes("ブラフマー"), "NEXUS_NOT_BRAHMA は名前に「ブラフマー」を含まないネクサス")
 }
 
 function game(seed: string, interactive = false): GameState {
@@ -91,7 +93,7 @@ console.log("=== 2. 002-2：系統「創造」の赤を戻すか召喚する。�
     s.players.p1.hand = []
     const inst = put(s, "p1", G002, 2)
     fireSummonTrigger(s, "p1", inst)
-    assert(!s.players.p1.hand.includes(NEXUS_NOT_BRAHMA), "002-2 動かない：「ブラフマー」と完全一致しないネクサスは選べない")
+    assert(!s.players.p1.hand.includes(NEXUS_NOT_BRAHMA), "002-2 動かない：名前に「ブラフマー」を含まないネクサスは選べない")
 }
 {
     const s = game("g002-create", true)
@@ -220,6 +222,96 @@ console.log("=== 7. 010-2：場の回復状態のマジックを疲労させて 
     const target = put(s, "p2", VAN, 1)
     fireTrigger(s, "p1", self, "onAttack", "attacker")
     assert(s.players.p2.field.spirits.includes(target), "010-2 動かない：疲労済みのマジックしか無ければ発揮できない")
+}
+
+console.log("=== 8. 対話で答える場面 ===")
+// 選択待ちが無くなるまで答える。want に合う選択肢・カードがあればそれを、無ければ見送る。出た選択の数を返す
+function answerAll(s: GameState, want: string[], cardWant?: string): number {
+    let n = 0
+    for (; n < 12 && s.pendingChoice; n++) {
+        const pc = s.pendingChoice
+        const option = pc.options?.find((o) => want.some((w) => o.includes(w)))
+        if (option !== undefined) handleAction(s, pc.pid, { type: "resolveChoice", option })
+        else if (pc.kind === "card" && cardWant !== undefined) {
+            const zone = pc.cardZone === "hand" ? s.players[pc.pid].hand : pc.cardZone === "reveal" ? (s.revealedCards?.cardIds ?? []) : s.players[pc.pid].trashCards
+            const cardIndex = pc.cardIndices?.find((i) => zone[i] === cardWant)
+            handleAction(s, pc.pid, cardIndex !== undefined ? { type: "resolveChoice", cardIndex } : { type: "resolveChoice" })
+        } else handleAction(s, pc.pid, { type: "resolveChoice" })
+    }
+    return n
+}
+for (const G of [G002, G005]) {
+    const s = game(`decline-${G}`, true)
+    s.players.p2.deck = [VAN, G, ...Array.from({ length: 38 }, () => VAN)]
+    millDeck(s, "p2", 10, "p1", { sourceType: "magic" })
+    answerAll(s, [])
+    assert(s.players.p2.trashCards.includes(G) && s.players.p2.field.spirits.length === 0, `${G}：召喚を断ったのでトラッシュに残る`)
+    endTurn(s)
+    endTurn(s)
+    assert(millDeck(s, "p2", 5, "p1", { sourceType: "magic" }) === 0, `${G}：召喚を断っても、ゲームの間デッキは破棄されない（Q12319・Q12323）`)
+}
+for (const G of [G002, "BS13-034"]) {
+    const s = game(`frozen-${G}`)
+    s.players.p1.field.nexuses.push(createInstance("BS44-083", s.turn, 0))
+    refreshLevelAsOverrides(s)
+    s.players.p2.deck = [VAN, G, ...Array.from({ length: 38 }, () => VAN)]
+    assert(millDeck(s, "p2", 10, "p1", { sourceType: "magic" }) === 10, `${G} 動かない：トラッシュのカードの効果を使えない間は、残りの破棄も止まらない（Q12320）`)
+    assert(s.players.p2.field.spirits.length === 0, `${G} 動かない：召喚もできない`)
+}
+{
+    const setup = (seed: string) => {
+        const s = game(seed, true)
+        s.players.p1.trashCards = [CREATE, BRAHMA]
+        s.players.p1.hand = []
+        fireSummonTrigger(s, "p1", put(s, "p1", G002, 2))
+        return s
+    }
+    const a = setup("g002-brahma")
+    answerAll(a, ["手札に戻す"], BRAHMA)
+    assert(a.players.p1.hand.includes(BRAHMA) && a.players.p1.trashCards.includes(CREATE), "002-2：創界神ブラフマーを手札に戻せる")
+    const b = setup("g002-summon")
+    answerAll(b, ["召喚する", "コア1個"], CREATE)
+    assert(b.players.p1.field.spirits.some((x) => x.cardId === CREATE) && !b.players.p1.hand.includes(CREATE), "002-2：系統「創造」は手札に戻すかわりに召喚できる")
+}
+{
+    const s = game("g005-trash", true)
+    s.players.p1.hand = []
+    s.players.p1.trashCards = [SAGA]
+    s.players.p2.tegamoto = [VAN]
+    fireSummonTrigger(s, "p1", put(s, "p1", G005, 1))
+    answerAll(s, ["コア1個"], SAGA)
+    assert(!s.players.p1.trashCards.includes(SAGA) && s.players.p2.tegamoto.length === 0 && s.players.p1.hand.length === 1, "005-2：トラッシュの神話ブレイヴでも、召喚・破棄・ドローする")
+    const d = game("g005-decline", true)
+    d.players.p1.hand = [SAGA]
+    d.players.p2.tegamoto = [VAN]
+    fireSummonTrigger(d, "p1", put(d, "p1", G005, 1))
+    const asked = answerAll(d, [])
+    assert(asked === 1, `005-2：断るときの確認は1回だけ（実際 ${asked}）`)
+    assert(d.players.p1.hand.length === 1 && d.players.p2.tegamoto.length === 1, "005-2 動かない：断ったら破棄もドローもしない")
+}
+{
+    const s = game("g006-ult")
+    s.players.p1.tegamotoFaceDown = [VAN, VAN, VAN, VAN]
+    const ult = createInstance(ULTIMATE, s.turn, 2)
+    s.players.p2.field.ultimates.push(ult)
+    refreshLevelAsOverrides(s)
+    const reserve = s.players.p2.reserve
+    fireSummonTrigger(s, "p1", put(s, "p1", G006, 1))
+    assert(ult.cores === 1 && s.players.p2.reserve === reserve, "006-1：相手のアルティメットのコアもボイドに置ける（リザーブには行かない）")
+}
+{
+    const s = game("g006-choose", true)
+    s.players.p1.deck = [CREATE, VAN, ...Array.from({ length: 36 }, () => VAN)]
+    fireTrigger(s, "p1", put(s, "p1", G006, 2), "onAttack", "attacker")
+    answerAll(s, ["発動する"], VAN)
+    assert(s.players.p1.tegamotoFaceDown.join() === VAN && s.players.p1.trashCards.includes(CREATE), "006-2：裏向きで置く1枚を自分で選べる")
+}
+{
+    const s = game("g010-blk-destroy")
+    s.players.p1.field.magics.push(createInstance(RAKU, s.turn, 0))
+    const target = put(s, "p2", VAN, 1)
+    fireTrigger(s, "p1", put(s, "p1", G010, 2), "onBlock", "blocker")
+    assert(!s.players.p2.field.spirits.includes(target), "010-2：ブロック時も、BP0になった相手を破壊する")
 }
 
 console.log("すべてのチェックに合格しました 🎉（part2301）")
