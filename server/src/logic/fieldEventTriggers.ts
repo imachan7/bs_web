@@ -490,6 +490,7 @@ export function fireFieldEventTriggers(
         repeatTimes: number
         groupOnce?: string
         lateLevel?: true
+        claimed?: true // 集めた時点で「ターンに1回」を記録した
     }[] = []
     // uniqueByName（「この効果は重複しない」）の重複確認用。誘発が確定した候補だけを数える
     const noStackSeen = new Set<string>()
@@ -1079,7 +1080,8 @@ export function fireFieldEventTriggers(
             // 発揮しなかったときは解決後に巻き戻す（triggered と同型。2026-09-16）
             // 同時破壊の列の項目（groupOnce）は、発揮する時点で「ターンに1回」を記録する（下の claimsAtResolve）。集める時点で記録すると、
             // 先頭の破壊誘発元が「残る」で待機でなくなったとき、ほかのスピリットが破壊されても発揮できない（2026-11-15 ユーザー確認）
-            if (effect.oncePerTurn && effect.onceScope !== "name" && groupOnce === undefined && eventInfo?.claimOnceAtResolve !== true && lateLevel !== true) markOnceUsed(state, pid, inst, effect, "triggeredUsedTurn")
+            const claimed = effect.oncePerTurn === true && effect.onceScope !== "name" && groupOnce === undefined && eventInfo?.claimOnceAtResolve !== true && lateLevel !== true
+            if (claimed) markOnceUsed(state, pid, inst, effect, "triggeredUsedTurn")
             if (effect.maxPerTurn !== undefined && lateLevel !== true) markUsedOnceThisTurn(state, inst, effect.id)
             if (lateLevel !== true) noteCoverage(effect, "fieldEvent")
             const costBound = bindEventTargetCostPick(effect.action, eventInfo?.costs?.[0] ?? 0)
@@ -1093,13 +1095,13 @@ export function fireFieldEventTriggers(
             const subjectColors = selfOverride !== undefined ? instColors(selfOverride.inst) : []
             const colorBound = bindEventSubjectColorFilter(actionAfterFamily, subjectColors)
             const boundEffect = colorBound !== undefined || familyBound !== undefined || teamBound !== undefined || costBound !== undefined ? { ...effect, action: colorBound ?? actionAfterFamily } : effect
-            firing.push({ inst, effect: bindEntry(bindCauseMagic(boundEffect, selfOverride?.inst), inst), repeatTimes, ...(groupOnce !== undefined ? { groupOnce } : {}), ...(lateLevel === true ? { lateLevel } : {}) })
+            firing.push({ inst, effect: bindEntry(bindCauseMagic(boundEffect, selfOverride?.inst), inst), repeatTimes, ...(groupOnce !== undefined ? { groupOnce } : {}), ...(lateLevel === true ? { lateLevel } : {}), ...(claimed ? { claimed } : {}) })
         }
     }
 
     // 集めたものを順に解決する。`remaining` は「この誘発の残り回数」（repeatPerCount のぶん）
-    const queue: { inst: CardInstance; effect: Extract<EffectDef, { kind: "fieldEvent" }>; groupOnce?: string; lateLevel?: true }[] = []
-    for (const e of firing) for (let i = 0; i < e.repeatTimes; i++) queue.push({ inst: e.inst, effect: e.effect, ...(e.groupOnce !== undefined ? { groupOnce: e.groupOnce } : {}), ...(e.lateLevel === true ? { lateLevel: e.lateLevel } : {}) })
+    const queue: { inst: CardInstance; effect: Extract<EffectDef, { kind: "fieldEvent" }>; groupOnce?: string; lateLevel?: true; claimed?: true }[] = []
+    for (const e of firing) for (let i = 0; i < e.repeatTimes; i++) queue.push({ inst: e.inst, effect: e.effect, ...(e.groupOnce !== undefined ? { groupOnce: e.groupOnce } : {}), ...(e.lateLevel === true ? { lateLevel: e.lateLevel } : {}), ...(e.claimed === true ? { claimed: e.claimed } : {}) })
 
     // 1件ぶんの解決に必要な文脈（再開スタックへ積むときも同じ組み合わせを使う）
     const contextOf = (inst: CardInstance, effect: Extract<EffectDef, { kind: "fieldEvent" }>) => {
@@ -1165,7 +1167,7 @@ export function fireFieldEventTriggers(
     // 混ぜることで「自身の『破壊時』→他カードの誘発→フィールドに残る」の順番を
     // ターンプレイヤーが1つずつ選べるようになる（docs/design/TIMING_CHART.md）
     type PoolItem =
-        | { extra?: undefined; inst: CardInstance; effect: Extract<EffectDef, { kind: "fieldEvent" }>; groupOnce?: string; lateLevel?: true }
+        | { extra?: undefined; inst: CardInstance; effect: Extract<EffectDef, { kind: "fieldEvent" }>; groupOnce?: string; lateLevel?: true; claimed?: true }
         | { extra: FieldEventExtraItem }
     // 手札の「自分のライフが減ったとき召喚できる」は、ownLifeLost の列に同じ項目として並ぶ（2026-12-23 ユーザー確認）。
     // 手札の「相手の『このスピリットの煌臨時』効果が発揮したとき召喚できる」（BS45-040-1・Q7356）は、
@@ -1392,6 +1394,7 @@ export function fireFieldEventTriggers(
                 frame: handlers.frame(e),
                 ...(e.extra === undefined && e.lateLevel === true ? { lateLevel: true as const } : {}),
                 skip: () => handlers.skip?.(e) === true,
+                ...(e.extra === undefined && e.claimed === true ? { unclaim: () => revertOncePerTurn(state, e.inst, e.effect.id) } : {}),
                 run: () => handlers.resolve(e),
                 // 疲労の出来事（Q22561）：1回の効果の解決で同じ効果エントリが2体ぶん積まれても、
                 // 束の中では1項目にまとめる（oncePerSimultaneousExhaust の効果だけ）

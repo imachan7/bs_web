@@ -810,10 +810,16 @@ export function recollectNewTriggers(state: GameState, recollect: TriggerRecolle
     }
     const fresh: CollectedTrigger[] = []
     for (const item of items) {
-        if (item.firedKey === undefined || recollect.firedKeys.includes(item.firedKey)) continue
+        if (item.firedKey === undefined || recollect.firedKeys.includes(item.firedKey)) {
+            item.unclaim?.()
+            continue
+        }
         // 宣言時点でフィールドに無かったカードの効果は足さない（宣言後に直接合体させた
         // ブレイヴの『アタック時』等。2026-12-12 ユーザー提供の裁定）
-        if (item.sourceInstanceId === undefined || !recollect.presentAtDeclare.includes(item.sourceInstanceId)) continue
+        if (item.sourceInstanceId === undefined || !recollect.presentAtDeclare.includes(item.sourceInstanceId)) {
+            item.unclaim?.()
+            continue
+        }
         // 出た時点で記録する（解決前に条件を満たさなくなって飛ばされても、二度は出さない）
         recollect.firedKeys.push(item.firedKey)
         if (item.skip?.() === true) continue
