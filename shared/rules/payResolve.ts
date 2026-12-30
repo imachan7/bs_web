@@ -42,7 +42,6 @@ export { moveSoulCoreAllowedShared, moveSoulCoreDestinationCandidatesShared, mov
 import {
     canDiscardHand,
     canExhaustNexus,
-    coresToOpponentReserveGoToTrash,
     costExhaustLocked,
     deckMillBlockedByRule,
     grandwalkerCorePlacementBlocked,
@@ -55,6 +54,7 @@ import {
     zoneSpiritEffectsDisabled,
     nexusRuleZone,
 } from "./constraints"
+import { coresToOpponentReserveGoToTrash } from "./coreRedirect"
 import { coreIntakeRefused } from "./coreIntake"
 import {
     coreRemovalAllowed,
