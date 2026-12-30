@@ -3,7 +3,7 @@ import type { GameView, PaySource } from "../../../server/src/type"
 import { tr } from "../../../shared/i18n"
 import { effectiveCost, master } from "../renderer"
 import { battlers, ownHandKeyword } from "../../../shared/rules"
-import { payingAltPay, payingOppReserveMax, spendableNormals } from "./paying"
+import { payingAltPay, payingGrandwalkerAssigned, payingOnsokuEntry, payingOppReserveMax, spendableNormals } from "./paying"
 import { flashHandSummonKind, flashSummonPayableInstanceIds, placedCoresForSummon, sokuPayableInstanceIds, summonLevelCostBonus, summonLv1Lock, summonMinCores, minLevelCores } from "../../../shared/rules"
 import { soulCorePaymentChoosable, summonSurcharge } from "../../../shared/cost"
 import { view, ui, send, rerender } from "../main"
@@ -163,7 +163,15 @@ export function submitPaying(): void {
         return
     }
     const card = master(cardId)
-    const paySources: PaySource[] = buildPaySources(view, pay.assigned, pay.soulPayInstanceId, pay.soulPayMode)
+    // 【音速】（#2525）：①で創界神ネクサスに割り当てた分は paySources でなく grandwalkerPay で送る
+    const grandwalkerPay = payingGrandwalkerAssigned(view, pay)
+    const assignedForSources = { ...pay.assigned }
+    for (const entry of grandwalkerPay) {
+        const left = (assignedForSources[entry.instanceId] ?? 0) - entry.count
+        if (left > 0) assignedForSources[entry.instanceId] = left
+        else delete assignedForSources[entry.instanceId]
+    }
+    const paySources: PaySource[] = buildPaySources(view, assignedForSources, pay.soulPayInstanceId, pay.soulPayMode)
     if (pay.forHandBurst === true) {
         send({
             type: "useHandBurstEffect",
@@ -225,6 +233,7 @@ export function submitPaying(): void {
         pay.payAllCost,
         pay.extraExcludeTrashIndices && pay.extraExcludeTrashIndices.length > 0 ? pay.extraExcludeTrashIndices : undefined,
         pay.fromTegamotoFaceDown,
+        grandwalkerPay.length > 0 ? grandwalkerPay : undefined,
     )
     ui.paying = null
 }
@@ -373,6 +382,8 @@ export function assignPayCore(instanceId: string): void {
             : placedCoresForSummon(card, pay.level, { placeSoulCoreFromReserve: pay.placeSoulCore === true, cores: pay.cores, levelCostBonus: summonLevelCostBonus(view, view.you, card), lv1Lock: summonLv1Lock(view, view.you, card) })
     const assignedTotal = Object.values(pay.assigned).reduce((a, b) => a + b, 0)
     const already = pay.assigned[instanceId] ?? 0
+    // 【音速】（#2525）：段の無い支払いでもフィールドのコアは置くコア＋余分コストまで
+    if (payingOnsokuEntry(view, pay) !== undefined && assignedTotal >= maintain + summonSurcharge(view, view.you, card, false, [], undefined)) return
     // 代替コスト（手札破棄／デッキ破棄）で肩代わりしたぶん、コアで払う額が減る
     const alt = payingAltPay(view, pay)
     const need = cost + maintain - Math.min(alt.used, cost)

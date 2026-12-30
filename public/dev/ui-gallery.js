@@ -9573,6 +9573,49 @@ SCENES.push({
   },
 })
 
+SCENES.push({
+  id: "onsokuGrandwalkerPay",
+  name: "66 【音速】BS51-031：支払い画面で赤/緑創界神ネクサスを押して召喚コストを払う（青は押せない）",
+  turn: "opp",
+  phase: "attack",
+  board: () => ({
+    me: base({
+      reserve: 1,
+      hand: ["BS51-031"],
+      field: {
+        spirits: spirits(1, 0, 1),
+        nexuses: [],
+        grandwalkers: [
+          { cardId: "BS44-X07", cores: 2 },
+          { cardId: "BS45-X07", cores: 2 },
+          { cardId: "BS45-X09", cores: 2 },
+        ],
+      },
+    }),
+    opp: base({ field: { spirits: spirits(1, 0, 1), nexuses: [] } }),
+  }),
+  run: async (c) => {
+    await clickSel(c.B, "#my-spirits .card.clickable", 1200)
+    await play(c, "BS51-031", "召喚")
+    await waitSel(c.A, "#choice-options .pay-sheet")
+    if (isMobile(c)) {
+      const toggle = c.A.querySelector("#choice-options .pay-sheet.pay-folded .pay-sheet-toggle")
+      if (toggle) { toggle.click(); await sleep(300) }
+    }
+    const red = c.A.querySelector('#my-nexuses .card[data-card-id="BS44-X07"]')
+    const green = c.A.querySelector('#my-nexuses .card[data-card-id="BS45-X07"]')
+    const blue = c.A.querySelector('#my-nexuses .card[data-card-id="BS45-X09"]')
+    if (!red?.classList.contains("targetable") || !green?.classList.contains("targetable")) throw new Error("赤/緑創界神が支払い候補として光っていない")
+    if (blue?.classList.contains("targetable")) throw new Error("青創界神が支払い候補として光っている")
+    red.click(); await sleep(350)
+    green.click(); await sleep(350)
+    const redAfter = c.A.querySelector('#my-nexuses .card[data-card-id="BS44-X07"]')
+    const greenAfter = c.A.querySelector('#my-nexuses .card[data-card-id="BS45-X07"]')
+    if (!redAfter?.textContent.includes("-1") || !greenAfter?.textContent.includes("-1")) throw new Error("創界神への割り当て表示（-1）が出ていない")
+    c.notes.push("【音速】支払い：赤/緑創界神を押して割り当て、青は候補外 OK")
+  },
+})
+
 // ---- 画面 ----
 if (window.registerFieldOpsScenes) window.registerFieldOpsScenes(SCENES, { SIZES, sleep, vis, isMobile, find, waitSel, press, pressOpt, clickSel, base, spirits, post })
 const grid = document.getElementById("grid")

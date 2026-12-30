@@ -239,6 +239,15 @@ type EffectDefBase =
       }
     | {
           id: string
+          kind: "flashSummonFromHand"
+          keyword: "onsoku" // 【音速】（BS51-031・037・038。#2525）。【神速】としては扱わない
+          levels: null
+          phaseTurn: { phase: Phase; turn: "own" | "opponent" | "both" }
+          payment: "reserveOrGrandwalker" // 召喚コストはリザーブか、pick に合う創界神ネクサスのコアをボイドに置いて支払う（混ぜ払い可 Q1027）。フィールドのコアは召喚コストに使えず、置くコアと余分コストにだけ使える（Q1026・Q1028）
+          grandwalkerPay: { pick: GrandwalkerPick }
+      }
+    | {
+          id: string
           kind: "jugekiCoreToVoid" // 発生源が場にありレベル有効の間、持ち主のスピリットの【呪撃】で破壊される相手スピリット上のコアをcount個ボイドへ
           levels: number[] | null
           count: number
