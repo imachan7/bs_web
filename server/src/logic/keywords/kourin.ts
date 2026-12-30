@@ -25,7 +25,7 @@ import { emitEvent, eventBurstsFrame, fireEventBursts, resolveAction } from "../
 import { KOURIN_MODE_AS_PRINTED } from "../../types/kourin"
 import type { CardInstance, EventBurstCheck, GameState, KourinExtraOriginPick, KourinMode, PlayerId, ResumeFrame, StackedOntoInfo, SummonTail } from "../../type"
 import type { CollectedTrigger } from "../blockDeclared"
-import { takeCostItems } from "../derivedSettle"
+import { heldEffectId, holdDerived, takeCostItems } from "../derivedSettle"
 import { takeCoresFromGrandwalker } from "../grandwalker/cores"
 import { oracleArrivalItems } from "../grandwalker/oracle"
 import type { ActionRegistry } from "../actions/types"
@@ -185,6 +185,7 @@ function finishKourinTriggers(
     stackedOnto?: StackedOntoInfo,
     summonedOriginInstanceId?: string,
     noOwnBurst?: true,
+    deferTriggers?: true,
 ): void {
     if (state.winner) return
     const player = state.players[pid]
@@ -276,7 +277,14 @@ function finishKourinTriggers(
         // 重ね先は主体（selfOverride）として渡すが効果の対象（targetInstanceId）にはしない
         // （渡すと placeCores 等が重ね先を指定対象として読み、条件に合わないとき無言で
         // 不発になる。BS40-061-2。「重ねるとき」も同じ）
-        fireFieldEventTriggers(state, pid, "ownKourinStacked", { pid, inst: target }, undefined, undefined, undefined, { kourinCardId: target.cardId }, undefined, kourinExtraItems(target))
+        const holdId = deferTriggers ? heldEffectId(state) : undefined
+        if (holdId !== undefined) {
+            const items: CollectedTrigger[] = []
+            fireFieldEventTriggers(state, pid, "ownKourinStacked", { pid, inst: target }, undefined, undefined, undefined, { kourinCardId: target.cardId }, undefined, kourinExtraItems(target), undefined, undefined, items)
+            if (items.length > 0) holdDerived(state, holdId, items)
+        } else {
+            fireFieldEventTriggers(state, pid, "ownKourinStacked", { pid, inst: target }, undefined, undefined, undefined, { kourinCardId: target.cardId }, undefined, kourinExtraItems(target))
+        }
     }
     if (!fromLife || state.winner) return
     if (state.pendingChoice) {
@@ -295,6 +303,7 @@ function finishKourinAfterSeparate(
     stackedOnto?: StackedOntoInfo,
     originFreeSummonEffectId?: string,
     noOwnBurst?: true,
+    deferTriggers?: true,
 ): void {
     if (state.winner) return
     const player = state.players[pid]
@@ -312,7 +321,7 @@ function finishKourinAfterSeparate(
         } else {
             // 重ねた直後・『煌臨時』の前に働く煌臨元カード自身の効果（【装填】・BS42-X01 等。Q1115・Q6793・KOURIN.md §7.3）
             resolvePostStackOriginEffects(state, pid, target, originCardId, fromLife, (summonedOriginInstanceId) => {
-                finishKourinTriggers(state, pid, targetInstanceId, fromLife, stackedOnto, summonedOriginInstanceId, noOwnBurst)
+                finishKourinTriggers(state, pid, targetInstanceId, fromLife, stackedOnto, summonedOriginInstanceId, noOwnBurst, deferTriggers)
             }, stackedOnto, originFreeSummonEffectId, noOwnBurst)
             return
         }
@@ -352,7 +361,7 @@ export function doKourin(
         const useFrom = from === "hand" ? FROM_HAND : tegamotoUseFrom(false, kourinId)
         const kourinUsage = kourinId !== "" && getCard(kourinId).type === "spirit" ? "spiritEffect" : "normal"
         const kourinCoreNeed = !payLifeToVoid && !payTargetCore ? 1 : 0
-        const handTaxErr = handCardUseTaxDenial(state, pid, reserveUsed, useFrom, kourinUsage, kourinCoreNeed)
+        const handTaxErr = handCardUseTaxDenial(state, pid, reserveUsed, useFrom, kourinUsage, kourinCoreNeed, { usesSoulCore: !payLifeToVoid && !payTargetCore })
         if (handTaxErr) return handTaxErr
         payHandCardUseTax(state, pid, useFrom, kourinUsage, reserveUsed)
     }
@@ -412,6 +421,7 @@ export function doKourinByMode(
     mode: KourinMode,
     passFlash: (state: GameState, pid: PlayerId) => void,
     skipHandUseNegate?: true,
+    deferTriggers?: true,
 ): "done" | "pending" | "failed" {
     if (!kourinCardInZone(state, pid, kourinCardId, mode)) return "failed"
     const checked = kourinCheckCard(state, pid, kourinCardId, mode, targetInstanceId)
@@ -442,11 +452,11 @@ export function doKourinByMode(
     if (state.winner) return "done"
     if (state.pendingChoice) {
         pushResumeFrames(state, [
-            { kind: "action", actorPid: pid, action: { type: "kourinStackInternal", cardId: kourinCardId, targetInstanceId, mode }, selfInstanceId: null },
+            { kind: "action", actorPid: pid, action: { type: "kourinStackInternal", cardId: kourinCardId, targetInstanceId, mode, ...(deferTriggers ? { deferTriggers } : {}) }, selfInstanceId: null },
         ])
         return "pending"
     }
-    return stackKourin(state, pid, kourinCardId, targetInstanceId, mode, passFlash)
+    return stackKourin(state, pid, kourinCardId, targetInstanceId, mode, passFlash, undefined, undefined, deferTriggers)
 }
 
 // 重ねるカードが mode.from の場所にあるか
@@ -589,6 +599,7 @@ function stackKourin(
         | { godUseSoul: true }
         | { fieldMagicCoresCount: number },
     extraOriginsPicked?: KourinExtraOriginPick[],
+    deferTriggers?: true,
 ): "done" | "failed" | "pending" {
     const player = state.players[pid]
     // ownKourinStacking 等の派生効果発火時に flashTaxSettled が消えていても、
@@ -1086,12 +1097,13 @@ function stackKourin(
                     originCardId: oldCardId,
                     stackedOnto,
                     ...(originFreeSummonEffectId !== undefined ? { originFreeSummonEffectId } : {}),
+                    ...(deferTriggers ? { deferTriggers } : {}),
                 },
                 selfInstanceId: null,
             },
         ])
     } else {
-        finishKourinAfterSeparate(state, pid, target.instanceId, fromLife, oldCardId, stackedOnto, originFreeSummonEffectId, noOwnBurst)
+        finishKourinAfterSeparate(state, pid, target.instanceId, fromLife, oldCardId, stackedOnto, originFreeSummonEffectId, noOwnBurst, deferTriggers)
     }
 
     passFlash(state, pid)
@@ -1453,7 +1465,7 @@ const handlers = {
     },
     kourinStackInternal: (ctx, action) => {
         const passFlash = action.mode.timing === "asPrinted" ? passFlashAfterKourin : () => {}
-        stackKourin(ctx.state, ctx.owner, action.cardId, action.targetInstanceId, action.mode, passFlash)
+        stackKourin(ctx.state, ctx.owner, action.cardId, action.targetInstanceId, action.mode, passFlash, undefined, undefined, action.deferTriggers)
     },
     kourinSoulChoiceInternal: (ctx, action) => {
         const passFlash = action.mode.timing === "byEffect" || action.mode.timing === "stepStart" ? () => {} : passFlashAfterKourin
@@ -1557,7 +1569,7 @@ const handlers = {
         }
     },
     kourinAfterSeparateInternal: (ctx, action) => {
-        finishKourinAfterSeparate(ctx.state, ctx.owner, action.targetInstanceId, action.fromLife, action.originCardId, action.stackedOnto, action.originFreeSummonEffectId, action.noOwnBurst)
+        finishKourinAfterSeparate(ctx.state, ctx.owner, action.targetInstanceId, action.fromLife, action.originCardId, action.stackedOnto, action.originFreeSummonEffectId, action.noOwnBurst, action.deferTriggers)
     },
     kourinAfterPostStackInternal: (ctx, action) => {
         finishKourinTriggers(ctx.state, ctx.owner, action.targetInstanceId, action.fromLife, action.stackedOnto, action.summonedOriginInstanceId, action.noOwnBurst)

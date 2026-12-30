@@ -653,7 +653,10 @@ export function validateSummon(
     }
     const taxUsage = card.type === "spirit" && mode.kind !== "normal" ? "spiritEffect" : "normal"
     const cardCoreNeed = Math.max(0, soulSokuBase + cost - discardPaid - soulDiscount - oppPaid + maintain + toll)
-    const handTaxErr = handCardUseTaxDenial(state, pid, reserveUsedForTax + toll, summonUseFrom, taxUsage, cardCoreNeed)
+    const handTaxErr = handCardUseTaxDenial(state, pid, reserveUsedForTax + toll, summonUseFrom, taxUsage, cardCoreNeed, {
+        paySources: effectivePaySources,
+        usesSoulCore: reserveSoulUsed || isSoulCoreToTrash,
+    })
     if (handTaxErr) return handTaxErr
     return null
 }
@@ -790,7 +793,10 @@ export function validateSetNexus(
     const useFrom = nexusUseFrom(source, cardId)
     if (useFrom !== undefined) {
         const fromField = (paySources ?? []).reduce((sum, s) => sum + s.count, 0)
-        const handTaxErr = handCardUseTaxDenial(state, pid, Math.max(0, costNeed + maintain - fromField), useFrom, "normal", costNeed + maintain)
+        const handTaxErr = handCardUseTaxDenial(state, pid, Math.max(0, costNeed + maintain - fromField), useFrom, "normal", costNeed + maintain, {
+            paySources,
+            usesSoulCore: paySoulCoreFromReserve === true || placeSoulCoreFromReserve === true,
+        })
         if (handTaxErr) return handTaxErr
     }
     return null
@@ -1113,7 +1119,7 @@ export function validateCastMagic(
         ? null // [ソウルコア]だけで使用するとき通常コアの支払い検証は不要（コスト0として扱う）
         : validatePaySources(state, pid, magicCost, paySources, paySoulCoreFromReserve, undefined, undefined, paySoulCoreFromReserve === true)
     if (payError) return payError
-    return reserveTaxPayDenial(state, pid, "magic", taxFrom, magicCost, paySources, useSoulCoreOnly)
+    return reserveTaxPayDenial(state, pid, "magic", taxFrom, magicCost, paySources, useSoulCoreOnly, paySoulCoreFromReserve)
 }
 
 export function validateActivateAbility(

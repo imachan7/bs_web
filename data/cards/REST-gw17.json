@@ -1,0 +1,94 @@
+[
+  {
+    "cardId": "CB09-064",
+    "name": "仮面ライダーオーズ スーパータトバ コンボ",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 9,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "仮面",
+      "異合"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 9000
+      },
+      {
+        "level": 2,
+        "cores": 4,
+        "bp": 15000
+      }
+    ],
+    "symbol": [
+      "blue",
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：「オーズ」＆コスト5以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\n手札にあるこのカードは、自分のスピリットが相手の効果の対象になるとき、[ソウルコア]をトラッシュに置いたものとして、そのスピリットに《煌臨》できる。\nそうしたとき、このスピリットはその効果を受けない。\nLv2『自分のアタックステップ』\n相手は、相手の[ソウルコア]を相手のトラッシュに置かなければ、手札/手元のカードを使用できない。",
+    "effects": [
+      {
+        "id": "CB09-064-e1",
+        "kind": "kourin",
+        "from": [
+          "hand"
+        ],
+        "kourinKind": "normal",
+        "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "nameContains": "オーズ",
+          "cost": {
+            "min": 5
+          }
+        },
+        "window": {
+          "phase": "attack",
+          "turn": "both",
+          "timing": "flash"
+        }
+      },
+      {
+        "id": "CB09-064-e2",
+        "kind": "targetNegateByKourin",
+        "soul": "treatAsPlaced"
+      },
+      {
+        "id": "CB09-064-e3",
+        "kind": "effectTax",
+        "levels": [
+          2
+        ],
+        "on": "handCard",
+        "alsoTegamoto": true,
+        "blocksUse": true,
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "cost": {
+          "type": "moveSoulCore",
+          "from": [
+            "reserve",
+            "field",
+            "life"
+          ],
+          "to": "trash"
+        }
+      }
+    ]
+  }
+]
