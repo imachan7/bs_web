@@ -1,0 +1,1094 @@
+[
+  {
+    "cardId": "CB11-017",
+    "name": "メイクラックモン ヴィシャスモード",
+    "type": "spirit",
+    "colors": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "family": [
+      "完全体",
+      "獣頭"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 9000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\n自分はデッキから1枚ドローする。\nLv2･Lv3『このスピリットのアタック時』\n相手の創界神ネクサスすべてのコア1個ずつをボイドに置く。\nこの効果でコアを1個以上置いたとき、ターンに1回、自分は、相手の手札1枚を内容を見ないで破棄する。\nLv3『このスピリットのアタック時』\n3コスト支払うことで、このスピリットは回復する。",
+    "effects": [
+      {
+        "id": "CB11-017-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "draw",
+          "count": 1
+        }
+      },
+      {
+        "id": "CB11-017-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "takeGrandwalkerCores",
+              "pick": {
+                "side": "opponent"
+              },
+              "count": 1,
+              "share": "each",
+              "to": "void"
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastGrandwalkerCores",
+                "atLeast": 1
+              },
+              "oncePerTurn": "CB11-017-e2",
+              "then": {
+                "type": "discard",
+                "from": "hand",
+                "side": "opponent",
+                "count": 1,
+                "random": true
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB11-017-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "removeCores",
+            "side": "own",
+            "from": [
+              "field",
+              "reserve"
+            ],
+            "to": "trash",
+            "target": "spread",
+            "count": 3
+          },
+          "then": {
+            "type": "refresh",
+            "target": "self"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB11-020",
+    "name": "石田 ヤマト",
+    "type": "nexus",
+    "colors": [
+      "purple"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "purple"
+    ],
+    "family": [
+      "創界神",
+      "パートナー"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 5,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "このネクサスは創界神ネクサス対象の効果しか受けない。\nこのネクサスには神託と創界神ネクサス対象の効果でしかコアを置けず、そのコアは創界神ネクサス対象の効果しか受けず移動できない。\n《神託》〔赤/紫＆成長期/成熟期/完全体/究極体〕\n◆対象の自分のスピリットを召喚/煌臨したとき、ボイドからコア1個をこのネクサスに置ける。\n◆このネクサスを配置したとき、同じカード名の自分の創界神ネクサスがなければ、自分のデッキの上から3枚をトラッシュに置ける。\nその中の対象カード1枚につき、ボイドからコア1個をこのネクサスに置く。\nLv1･Lv2\nこのネクサスのシンボルは赤としても扱う。\n【神技：3】\nLv1･Lv2\nフラッシュ『お互いのアタックステップ』\n〔ターンに1回、このネクサスのコア3個をボイドに置く〕コア3個以下の相手のスピリット1体を破壊する。\n【神域】\nLv2『自分のアタックステップ』\n系統：「究極体」を持つ自分の赤/紫のスピリットが回復したとき、相手のライフのコア1個を相手のリザーブに置ける。\nこの効果は重複しない。",
+    "nexusKind": "grandwalker",
+    "coreLimit": null,
+    "oracle": {
+      "targets": [
+        {
+          "cardType": "spirit",
+          "color": [
+            "red",
+            "purple"
+          ],
+          "family": [
+            "成長期",
+            "成熟期",
+            "完全体",
+            "究極体"
+          ]
+        }
+      ],
+      "limit": null
+    },
+    "effects": [
+      {
+        "id": "CB11-020-e1",
+        "kind": "colorAs",
+        "ability": null,
+        "levels": [
+          1,
+          2
+        ],
+        "symbolOnly": true,
+        "colors": [
+          "red"
+        ]
+      },
+      {
+        "id": "CB11-020-e2",
+        "kind": "activated",
+        "ability": "skill",
+        "timing": "flash",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "levels": [
+          1,
+          2
+        ],
+        "oncePerTurn": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "grandwalkerCores",
+            "count": 3
+          },
+          "then": {
+            "type": "destroy",
+            "count": 1,
+            "filter": {
+              "kinds": [
+                "spirit"
+              ],
+              "maxCores": 3
+            }
+          }
+        }
+      },
+      {
+        "id": "CB11-020-e3",
+        "kind": "fieldEvent",
+        "ability": "domain",
+        "event": "ownSpiritRefreshed",
+        "levels": [
+          2
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "subjectFilter": {
+          "color": [
+            "red",
+            "purple"
+          ],
+          "family": "究極体"
+        },
+        "optional": true,
+        "uniqueByName": true,
+        "action": {
+          "type": "lifeCrush",
+          "count": 1,
+          "dest": "reserve"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB11-021",
+    "name": "一乗寺 賢",
+    "type": "nexus",
+    "colors": [
+      "green"
+    ],
+    "cost": 3,
+    "reduction": [
+      "green",
+      "blue"
+    ],
+    "family": [
+      "創界神",
+      "パートナー"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 7,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "このネクサスは創界神ネクサス対象の効果しか受けない。\nこのネクサスには神託と創界神ネクサス対象の効果でしかコアを置けず、そのコアは創界神ネクサス対象の効果しか受けず移動できない。\n《神託》〔緑/青＆成長期/成熟期/完全体/究極体〕\n◆対象の自分のスピリットを召喚/煌臨したとき、ボイドからコア1個をこのネクサスに置ける。\n◆このネクサスを配置したとき、同じカード名の自分の創界神ネクサスがなければ、自分のデッキの上から3枚をトラッシュに置ける。\nその中の対象カード1枚につき、ボイドからコア1個をこのネクサスに置く。\nLv1･Lv2\nこのネクサスのシンボルは青としても扱う。\n【神技：4】\nLv1･Lv2\nフラッシュ『お互いのアタックステップ』\n〔このネクサスのコア4個をボイドに置く〕相手のスピリット1体を疲労させることで、ボイドからコア1個を自分のスピリット/リザーブに置く。\n【神域】\nLv2『自分のアタックステップ』\n系統：「完全体」/「究極体」を持つ自分の緑のスピリットがアタックしている間、相手は、バースト効果を発揮できない。",
+    "nexusKind": "grandwalker",
+    "coreLimit": null,
+    "oracle": {
+      "targets": [
+        {
+          "cardType": "spirit",
+          "color": [
+            "green",
+            "blue"
+          ],
+          "family": [
+            "成長期",
+            "成熟期",
+            "完全体",
+            "究極体"
+          ]
+        }
+      ],
+      "limit": null
+    },
+    "effects": [
+      {
+        "id": "CB11-021-e1",
+        "kind": "colorAs",
+        "ability": null,
+        "levels": [
+          1,
+          2
+        ],
+        "symbolOnly": true,
+        "colors": [
+          "blue"
+        ]
+      },
+      {
+        "id": "CB11-021-e2",
+        "kind": "activated",
+        "ability": "skill",
+        "timing": "flash",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "levels": [
+          1,
+          2
+        ],
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "grandwalkerCores",
+                "count": 4
+              },
+              {
+                "type": "exhaust",
+                "count": 1
+              }
+            ]
+          },
+          "then": {
+            "type": "placeCores",
+            "from": "void",
+            "to": "spirit",
+            "count": 1,
+            "orReserve": true
+          }
+        }
+      },
+      {
+        "id": "CB11-021-e3",
+        "kind": "globalConstraint",
+        "ability": "domain",
+        "levels": [
+          2
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "constraint": {
+          "type": "noBurstEffect",
+          "cost": {
+            "min": 0,
+            "max": 99
+          },
+          "whileOwnBattler": {
+            "kinds": [
+              "spirit"
+            ],
+            "color": "green",
+            "family": [
+              "完全体",
+              "究極体"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB11-022",
+    "name": "本宮 大輔",
+    "type": "nexus",
+    "colors": [
+      "blue"
+    ],
+    "cost": 3,
+    "reduction": [
+      "green",
+      "blue"
+    ],
+    "family": [
+      "創界神",
+      "パートナー"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 6,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "このネクサスは創界神ネクサス対象の効果しか受けない。\nこのネクサスには神託と創界神ネクサス対象の効果でしかコアを置けず、そのコアは創界神ネクサス対象の効果しか受けず移動できない。\n《神託》〔緑/青＆成長期/成熟期/完全体/究極体、アーマー体〕\n◆対象の自分のスピリットを召喚/煌臨したとき、ボイドからコア1個をこのネクサスに置ける。\n◆このネクサスを配置したとき、同じカード名の自分の創界神ネクサスがなければ、自分のデッキの上から3枚をトラッシュに置ける。\nその中の対象カード1枚につき、ボイドからコア1個をこのネクサスに置く。\nLv1･Lv2\nこのネクサスのシンボルは緑としても扱う。\n【神技：3】\nLv1･Lv2\nフラッシュ『自分のアタックステップ』\n〔このネクサスのコア3個をボイドに置く〕このバトルの間、系統：「完全体」/「究極体」を持つ自分の青のスピリット1体は、効果の記述を持つ相手のスピリットからブロックされない。\n【神域】\nLv2『自分のターン』\n系統：「完全体」/「究極体」を持つ自分の青のスピリットすべては、相手のネクサス/マジックの効果を受けない。",
+    "nexusKind": "grandwalker",
+    "coreLimit": null,
+    "oracle": {
+      "targets": [
+        {
+          "cardType": "spirit",
+          "color": [
+            "green",
+            "blue"
+          ],
+          "family": [
+            "成長期",
+            "成熟期",
+            "完全体",
+            "究極体"
+          ]
+        },
+        {
+          "cardType": "spirit",
+          "family": "アーマー体"
+        }
+      ],
+      "limit": null
+    },
+    "effects": [
+      {
+        "id": "CB11-022-e1",
+        "kind": "colorAs",
+        "ability": null,
+        "levels": [
+          1,
+          2
+        ],
+        "symbolOnly": true,
+        "colors": [
+          "green"
+        ]
+      },
+      {
+        "id": "CB11-022-e2",
+        "kind": "activated",
+        "ability": "skill",
+        "timing": "flash",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "levels": [
+          1,
+          2
+        ],
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "grandwalkerCores",
+            "count": 3
+          },
+          "then": {
+            "type": "timedEffect",
+            "duration": "battle",
+            "side": "own",
+            "count": 1,
+            "filter": {
+              "color": "blue",
+              "family": [
+                "完全体",
+                "究極体"
+              ]
+            },
+            "content": [
+              {
+                "type": "unblockable",
+                "opponentOnly": true,
+                "from": {
+                  "kinds": [
+                    "spirit"
+                  ],
+                  "vanilla": false
+                }
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "CB11-022-e3",
+        "kind": "constraintGrant",
+        "ability": "domain",
+        "levels": [
+          2
+        ],
+        "turn": "own",
+        "target": "ownAll",
+        "filter": {
+          "color": "blue",
+          "family": [
+            "完全体",
+            "究極体"
+          ]
+        },
+        "constraint": {
+          "type": "immuneToEffects",
+          "from": "opponent",
+          "against": [
+            "nexus",
+            "magic"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB10-X02",
+    "name": "ロード・バロン",
+    "type": "spirit",
+    "colors": [
+      "red",
+      "purple"
+    ],
+    "cost": 8,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "仮面",
+      "主君",
+      "冥主"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 8000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 12000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 16000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "自分のスピリットの効果でデッキからオープンされたこのカードは手札に加えられる。\nこのカード/スピリットのシンボルと軽減シンボルは黄としても扱う。\n【バースト：自分のライフ減少後】\n相手の創界神ネクサスのコア1個につき、相手のスピリット/アルティメットのコア1個を相手のトラッシュに置く。\nこの効果発揮後、このカードをコストを支払わずに召喚する。\nLv2･Lv3『このスピリットのアタック時』\n最もBPの高い相手のスピリット/アルティメット1体を破壊する。",
+    "effects": [
+      {
+        "id": "CB10-X02-e1",
+        "kind": "openedBy",
+        "levels": null,
+        "by": "sourceDeckOpen",
+        "source": {
+          "side": "own",
+          "cardType": "spirit"
+        },
+        "timing": "immediate",
+        "dest": "hand",
+        "optional": true
+      },
+      {
+        "id": "CB10-X02-e2a",
+        "kind": "reductionAlsoColor",
+        "levels": null,
+        "scope": "self",
+        "colors": [
+          "yellow"
+        ]
+      },
+      {
+        "id": "CB10-X02-e2b",
+        "kind": "colorAs",
+        "levels": null,
+        "symbolOnly": true,
+        "colors": [
+          "yellow"
+        ]
+      },
+      {
+        "id": "CB10-X02-e3",
+        "kind": "burst",
+        "event": "ownLifeDamaged",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "removeCores",
+              "side": "opponent",
+              "from": [
+                "field"
+              ],
+              "to": "trash",
+              "target": "spread",
+              "count": 1,
+              "countCounter": {
+                "grandwalkerCores": {
+                  "side": "opponent"
+                }
+              },
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "summon",
+              "from": "burst"
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB10-X02-e4",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ],
+            "highestBp": true
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB09-CP01",
+    "name": "変身!! 仮面ライダーカブト",
+    "type": "nexus",
+    "colors": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red"
+    ],
+    "family": [
+      "創界神",
+      "仮面"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "CP",
+    "limited": false,
+    "effect": "このネクサス/スピリットは創界神ネクサス対象の効果しか受けない。\nこのネクサス/スピリットには神託と創界神ネクサス対象の効果でしかコアを置けず、そのコアは創界神ネクサス対象の効果しか受けず移動できない。\n《神託》〔「カブト」/「ガタック」/「ザビー」/「サソード」/「ドレイク」/「ホッパー」〕\n◆対象の自分のスピリットを召喚/煌臨したとき、ボイドからコア1個をこのネクサスに置ける。\n◆このネクサスを配置したとき、同じカード名の自分の創界神ネクサスがなければ、自分のデッキの上から3枚をトラッシュに置ける。\nその中の対象カード1枚につき、ボイドからコア1個をこのネクサスに置く。\n【転神：1】\nLv1･Lv2\nフラッシュ『自分のアタックステップ』\n〔このネクサスのコア1個をボイドに置く〕このターンの間、このネクサスは、“『このスピリットのアタック時』このスピリットは相手のスピリットからブロックされない”を持つLv1/Lv2BPが3000のスピリットとしても扱い、創界神ネクサス以外では破壊されない。\nこの効果は ゲーム中に1回しか使えない。\n【神技：3】\nLv2\nフラッシュ『自分のアタックステップ』\n〔このネクサスのコア3個をボイドに置く〕このバトルの間、自分のスピリット1体のシンボルを赤のシンボル2つにする。",
+    "nexusKind": "grandwalker",
+    "coreLimit": null,
+    "oracle": {
+      "targets": [
+        {
+          "cardType": "spirit",
+          "nameIncludes": [
+            "カブト",
+            "ガタック",
+            "ザビー",
+            "サソード",
+            "ドレイク",
+            "ホッパー"
+          ]
+        }
+      ],
+      "limit": null
+    },
+    "effects": [
+      {
+        "id": "CB09-CP01-e1",
+        "kind": "activated",
+        "ability": null,
+        "keyword": "tenshin",
+        "timing": "flash",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "levels": [
+          1,
+          2
+        ],
+        "oncePerGameByName": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "grandwalkerCores",
+            "count": 1
+          },
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "tenshin",
+                "bp": 3000,
+                "until": "turn"
+              },
+              {
+                "type": "timedEffect",
+                "target": "self",
+                "duration": "turn",
+                "content": [
+                  {
+                    "type": "grantTrigger",
+                    "trigger": "onAttack",
+                    "action": {
+                      "type": "timedEffect",
+                      "target": "self",
+                      "duration": "battle",
+                      "content": [
+                        {
+                          "type": "unblockable",
+                          "opponentOnly": true,
+                          "from": {
+                            "kinds": [
+                              "spirit"
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "CB09-CP01-e2",
+        "kind": "activated",
+        "ability": "skill",
+        "timing": "flash",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "levels": [
+          2
+        ],
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "grandwalkerCores",
+            "count": 3
+          },
+          "then": {
+            "type": "timedEffect",
+            "duration": "battle",
+            "side": "own",
+            "count": 1,
+            "content": [
+              {
+                "type": "symbolSet",
+                "scope": "all",
+                "color": "red",
+                "count": 2
+              }
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB09-CP02",
+    "name": "変身!! 仮面ライダーフォーゼ",
+    "type": "nexus",
+    "colors": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "cost": 3,
+    "reduction": [
+      "white"
+    ],
+    "family": [
+      "創界神",
+      "仮面"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "CP",
+    "limited": false,
+    "effect": "このネクサス/スピリットは創界神ネクサス対象の効果しか受けない。\nこのネクサス/スピリットには神託と創界神ネクサス対象の効果でしかコアを置けず、そのコアは創界神ネクサス対象の効果しか受けず移動できない。\n《神託》〔「フォーゼ」/「メテオ」/「なでしこ」〕〔「モジュール」＆ブレイヴ〕\n◆対象の自分のスピリット/ブレイヴを召喚/煌臨したとき、ボイドからコア1個をこのネクサスに置ける。\n◆このネクサスを配置したとき、同じカード名の自分の創界神ネクサスがなければ、自分のデッキの上から3枚をトラッシュに置ける。\nその中の対象カード1枚につき、ボイドからコア1個をこのネクサスに置く。\n【転神：2】\nLv1･Lv2\nフラッシュ『お互いのアタックステップ』\n〔このネクサスのコア2個をボイドに置く〕このターンの間、このネクサスは、“『このスピリットのアタック/ブロック時』相手のスピリット1体を手札に戻す”を持つLv1/Lv2BPが3000のスピリットとしても扱い、創界神ネクサス以外では破壊されない。\nこの効果はゲーム中に1回しか使えない。\n【神域】\nLv2\n自分の合体スピリットが相手によってフィールドを離れるとき、このネクサスのコア3個をボイドに置くことで、そのスピリット1体を手札に戻す。",
+    "nexusKind": "grandwalker",
+    "coreLimit": null,
+    "oracle": {
+      "targets": [
+        {
+          "cardType": "spirit",
+          "nameIncludes": [
+            "フォーゼ",
+            "メテオ",
+            "なでしこ"
+          ]
+        },
+        {
+          "cardType": "brave",
+          "nameIncludes": "モジュール"
+        }
+      ],
+      "limit": null
+    },
+    "effects": [
+      {
+        "id": "CB09-CP02-e1",
+        "kind": "activated",
+        "ability": null,
+        "keyword": "tenshin",
+        "timing": "flash",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "levels": [
+          1,
+          2
+        ],
+        "oncePerGameByName": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "grandwalkerCores",
+            "count": 2
+          },
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "tenshin",
+                "bp": 3000,
+                "until": "turn"
+              },
+              {
+                "type": "timedEffect",
+                "target": "self",
+                "duration": "turn",
+                "content": [
+                  {
+                    "type": "grantTrigger",
+                    "trigger": "onAttack",
+                    "action": {
+                      "type": "return",
+                      "to": "hand",
+                      "count": 1
+                    }
+                  },
+                  {
+                    "type": "grantTrigger",
+                    "trigger": "onBlock",
+                    "action": {
+                      "type": "return",
+                      "to": "hand",
+                      "count": 1
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "CB09-CP02-e2",
+        "kind": "reviveOnDestroy",
+        "ability": "domain",
+        "levels": [
+          2
+        ],
+        "scope": "ownAll",
+        "optional": true,
+        "filter": {
+          "combined": true
+        },
+        "when": {
+          "byOpponent": true
+        },
+        "alsoOnReturn": "leave",
+        "alsoOnVanishByOpponent": true,
+        "revived": {
+          "toHand": true
+        },
+        "cost": {
+          "action": {
+            "type": "takeGrandwalkerCores",
+            "pick": {
+              "side": "own",
+              "self": true
+            },
+            "count": 3,
+            "share": "one",
+            "to": "void"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB09-CP04",
+    "name": "変身!! 仮面ライダージオウ",
+    "type": "nexus",
+    "colors": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "cost": 2,
+    "reduction": [],
+    "family": [
+      "創界神",
+      "仮面"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 1,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "CP",
+    "limited": false,
+    "effect": "このネクサス/スピリットは創界神ネクサス対象の効果しか受けない。\nこのネクサス/スピリットには神託と創界神ネクサス対象の効果でしかコアを置けず、そのコアは創界神ネクサス対象の効果しか受けず移動できない。\n《神託》〔仮面＆コスト3以上〕(召喚/煌臨での神託はターンに1回)\n◆対象の自分のスピリットを召喚/煌臨したとき、ボイドからコア1個をこのネクサスに置ける。\n◆このネクサスを配置したとき、同じカード名の自分の創界神ネクサスがなければ、自分のデッキの上から3枚をトラッシュに置ける。\nその中の対象カード1枚につき、ボイドからコア1個をこのネクサスに置く。\n【転神：3】\nLv1･Lv2\nフラッシュ『自分のアタックステップ』\n〔このネクサスのコア3個をボイドに置く〕このターンの間、このネクサスは、Lv1/Lv2BPが3000のスピリットとしても扱い、創界神ネクサス以外では破壊されない。\n【神域】\nLv2\n自分が系統：「仮面」を持つカードを召喚するか、その【チェンジ】を使用するとき、このネクサスのシンボルは紫/緑/白/黄/青としても扱う。",
+    "nexusKind": "grandwalker",
+    "coreLimit": null,
+    "oracle": {
+      "targets": [
+        {
+          "cardType": "spirit",
+          "family": "仮面",
+          "cost": {
+            "min": 3
+          }
+        }
+      ],
+      "limit": {
+        "per": "turn",
+        "on": [
+          "summonOrKourin"
+        ]
+      }
+    },
+    "effects": [
+      {
+        "id": "CB09-CP04-e1",
+        "kind": "activated",
+        "ability": null,
+        "keyword": "tenshin",
+        "timing": "flash",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "levels": [
+          1,
+          2
+        ],
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "grandwalkerCores",
+            "count": 3
+          },
+          "then": {
+            "type": "tenshin",
+            "bp": 3000,
+            "until": "turn"
+          }
+        }
+      },
+      {
+        "id": "CB09-CP04-e2",
+        "kind": "symbolFix",
+        "ability": "domain",
+        "levels": [
+          2
+        ],
+        "target": "self",
+        "designatedColorOnSummon": true,
+        "count": 1,
+        "summonReductionOnly": true,
+        "on": [
+          "summon",
+          "change"
+        ],
+        "summonedPick": {
+          "family": "仮面"
+        }
+      }
+    ]
+  }
+]
