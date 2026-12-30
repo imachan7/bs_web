@@ -2281,7 +2281,9 @@ function checkInnerDiscriminators(c: CardData, add: (cardId: string, message: st
                 ((obj["type"] === "takeGrandwalkerCores" ||
                     obj["type"] === "placeGrandwalkerCores" ||
                     obj["type"] === "grandwalkerCoreFloorByOpponent" ||
-                    obj["kind"] === "oracleDeployReplace") ||
+                    obj["kind"] === "oracleDeployReplace" ||
+                    // refreshGrandwalkers（G50-12）：pick は GrandwalkerPick（side・tenshin・excludeName を持つ）
+                    obj["type"] === "refreshGrandwalkers") ||
                     (typeof obj["count"] === "number" && obj["to"] === "void") ||
                     // removeCores.repeatByGrandwalkerPay（C-19）：pick は GrandwalkerPick。中身は repeat 枝の検査が見る
                     (typeof obj["max"] === "number" && obj["to"] === "void" && obj["share"] === "spread") ||
