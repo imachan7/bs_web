@@ -133,6 +133,9 @@ function countGates(node: unknown): number {
         }
         // kourin の altPayLifeToVoid（F1012-16 CB10-048）は、handUsageOptions が専用の「煌臨(ライフ)」ボタン（payLifeToVoid:true）を出すため関門を通る
         if (obj["kind"] === "kourin" && obj["altPayLifeToVoid"] !== undefined) n++
+        // burst の flashActivate（G51-4・BS51-027）は、セット中バーストの「発動する」ボタンを押した時点で
+        // コスト支払いが決まる（押さなければ払わない）ので関門を通る
+        if (obj["kind"] === "burst" && obj["flashActivate"] !== undefined) n++
     }
     if (typeof obj["keyword"] === "string" && GATE_KEYWORDS.has(obj["keyword"])) n++
     for (const k of GATE_PARAMS) if (obj[k] !== undefined) n++
