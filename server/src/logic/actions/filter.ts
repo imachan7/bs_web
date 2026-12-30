@@ -91,7 +91,7 @@ export function exhaustCauseOf(
     }
 }
 
-export function coreCauseOf(ctx: ActionCtx, scope: "targeted" | "area"): CoreRemovalCause {
+export function coreCauseOf(ctx: ActionCtx, scope: "targeted" | "area", extra?: { pierce?: Pierce }): CoreRemovalCause {
     return {
         kind: "effect",
         actorPid: ctx.owner,
@@ -101,6 +101,7 @@ export function coreCauseOf(ctx: ActionCtx, scope: "targeted" | "area"): CoreRem
         sourceCardId: ctx.sourceCardId,
         extraSourceTypes: ctx.srcExtraTypes,
         scope,
+        ...(extra?.pierce !== undefined ? { pierce: extra.pierce } : {}),
     }
 }
 
