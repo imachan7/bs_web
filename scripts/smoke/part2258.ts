@@ -154,7 +154,7 @@ console.log("=== 2. BS51-040（F51-17: 手札破棄を破棄したものとし�
     s4.players.p2.hand = [VANILLA_RED]
     const errInt = handleAction(s4, "p1", { type: "castMagic", handIndex: 0, timing: "main" })
     assert(errInt === null, `対話モード起動エラーなし: ${errInt}`)
-    assert(s4.pendingChoice?.kind === "option" && (s4.pendingChoice.options ?? []).includes("手元に置く"), `option確認で止まる（実際:${s4.pendingChoice?.kind}）`)
+    assert(s4.pendingChoice?.kind === "option" && (s4.pendingChoice.options ?? []).includes("置く"), `option確認で止まる（実際:${s4.pendingChoice?.kind}）`)
     const errDec = handleAction(s4, "p1", { type: "resolveChoice" })
     assert(errDec === null, `断る応答エラーなし: ${errDec}`)
     assert(s4.players.p1.tegamoto.length === 0 && s4.players.p1.trashCards.includes(KAKUJIN_A), "断るとトラッシュへ")
@@ -163,7 +163,7 @@ console.log("=== 2. BS51-040（F51-17: 手札破棄を破棄したものとし�
     s4.players.p1.hand = [BUGS_REBIRTH, KAKUJIN_A, VANILLA_GREEN]
     handleAction(s4, "p1", { type: "castMagic", handIndex: 0, timing: "main" })
     assert(s4.pendingChoice?.kind === "option", "断った後なら再度聞かれる")
-    const errAcc = handleAction(s4, "p1", { type: "resolveChoice", option: "手元に置く" })
+    const errAcc = handleAction(s4, "p1", { type: "resolveChoice", option: "置く" })
     assert(errAcc === null, `受ける応答エラーなし: ${errAcc}`)
     assert(s4.pendingChoice === null, "処理完了してpendingChoice解消")
     assert(s4.players.p1.tegamoto.length === 2 && s4.players.p1.tegamoto.includes(KAKUJIN_A) && s4.players.p1.tegamoto.includes(VANILLA_GREEN), "受けると2枚とも手元へ")

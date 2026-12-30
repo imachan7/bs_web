@@ -111,7 +111,7 @@ export function resolveOwnHandDiscardToTegamoto(
                 ...(ctx.srcInstanceId !== undefined ? { sourceInstanceId: ctx.srcInstanceId } : {}),
                 declineAction: { ...action, handDiscardToTegamoto: "no" } as EffectAction,
             },
-            "手元に置く",
+            "置く",
         )
         return "suspended"
     }
