@@ -1,0 +1,515 @@
+[
+  {
+    "cardId": "BS51-10thX03",
+    "name": "天蠍神騎スコル・スピアX",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 5,
+    "reduction": [
+      "god",
+      "god",
+      "god"
+    ],
+    "family": [
+      "化神",
+      "光導",
+      "異合"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 9000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 13000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "10thX",
+    "limited": false,
+    "effect": "このカードの軽減シンボルは赤/紫/緑/白/黄/青としても扱う。\nLv1･Lv2･Lv3\n系統：「光導」を持つスピリット状態の自分のブレイヴすべてを、BP+10000し、青シンボル1つを追加する。\n【星界放：2】\nLv2･Lv3『このスピリットのアタック時』\nこのスピリットのコスト以下の相手のスピリット/アルティメット1体を破壊する。\n自分の6色の創界神ネクサスのコア2個をスピリットに置くことで、この「コスト破壊効果」の上限を+10する。",
+    "effects": [
+      {
+        "id": "BS51-10thX03-e1",
+        "kind": "reductionAlsoColor",
+        "levels": null,
+        "scope": "self",
+        "colors": [
+          "red",
+          "purple",
+          "green",
+          "white",
+          "yellow",
+          "blue"
+        ]
+      },
+      {
+        "id": "BS51-10thX03-e2",
+        "kind": "aura",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "ownAll",
+          "amount": 10000,
+          "filter": {
+            "family": "光導",
+            "braveInSpiritState": true
+          }
+        }
+      },
+      {
+        "id": "BS51-10thX03-e3",
+        "kind": "symbolAddGrant",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "target": "ownAll",
+        "filter": {
+          "family": "光導",
+          "braveInSpiritState": true
+        },
+        "color": "blue",
+        "count": 1
+      },
+      {
+        "id": "BS51-10thX03-e4",
+        "kind": "triggered",
+        "keyword": "seikaihou",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "pay",
+          "confirmAtResolve": true,
+          "cost": {
+            "type": "takeGrandwalkerCores",
+            "pick": {
+              "side": "own",
+              "minColors": 6
+            },
+            "to": "ownSpirit",
+            "count": 2,
+            "share": "spread"
+          },
+          "then": {
+            "type": "destroy",
+            "count": 1,
+            "filter": {
+              "maxCostAsSelf": {
+                "plus": 10
+              },
+              "kinds": [
+                "spirit",
+                "ultimate"
+              ]
+            }
+          },
+          "else": {
+            "type": "destroy",
+            "count": 1,
+            "filter": {
+              "maxCostAsSelf": true,
+              "kinds": [
+                "spirit",
+                "ultimate"
+              ]
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS51-RV005",
+    "name": "暗黒の魔剣ダーク・ブレード",
+    "type": "brave",
+    "colors": [
+      "red"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "red",
+      "god"
+    ],
+    "family": [
+      "神話",
+      "剣刃",
+      "天渡"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "合体条件：コスト5以上\n【スピリット合体中】『このスピリットのアタック時』\n系統：「創界神」を持たなければ、このスピリットをBP+10000し、相手のスピリット/アルティメット1体を指定してアタックできる。\nこの効果は効果名に「装甲」を含む効果では防げない。\n合体条件：赤＆創界神ネクサス\n【ネクサス合体中】【神域】\n〔このネクサスにコア3個以上〕自分のトラッシュにある赤のカード1枚につき、系統：「地竜」を持つ自分のスピリットの「BP破壊効果」の上限を+1000する。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 5000
+      }
+    ],
+    "braveConditionText": "コスト5以上",
+    "nexusBraveConditionText": "赤＆創界神ネクサス",
+    "braveKind": "saga",
+    "braveCondition": {
+      "minCost": 5
+    },
+    "effects": [
+      {
+        "id": "BS51-RV005-e1",
+        "kind": "aura",
+        "levels": null,
+        "whileCombined": true,
+        "hostKinds": [
+          "spirit"
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "self",
+          "heading": "attack",
+          "amount": 10000,
+          "condition": {
+            "not": {
+              "selfMatches": {
+                "family": "創界神"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "BS51-RV005-e2",
+        "kind": "constraint",
+        "levels": null,
+        "whileCombined": true,
+        "hostKinds": [
+          "spirit"
+        ],
+        "condition": {
+          "not": {
+            "selfMatches": {
+              "family": "創界神"
+            }
+          }
+        },
+        "constraint": {
+          "type": "canDirectAttack",
+          "targetFilter": "any",
+          "includeUltimate": true,
+          "ignoresArmor": true
+        }
+      },
+      {
+        "id": "BS51-RV005-e3",
+        "kind": "destroyBpThresholdBonus",
+        "levels": null,
+        "whileCombined": true,
+        "hostKinds": [
+          "grandwalker"
+        ],
+        "ability": "domain",
+        "amount": 1000,
+        "amountCounter": {
+          "ownTrashCards": {
+            "color": "red"
+          }
+        },
+        "sourceTypes": [
+          "spirit"
+        ],
+        "sourceFamily": "地竜",
+        "condition": {
+          "grandwalkers": {
+            "side": "own",
+            "self": true,
+            "minCores": 3
+          }
+        }
+      }
+    ],
+    "nexusBraveCondition": {
+      "side": "own",
+      "color": "red"
+    }
+  },
+  {
+    "cardId": "BS51-RV008",
+    "name": "光翼の神剣エンジェリックフェザー",
+    "type": "brave",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 5,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "god"
+    ],
+    "family": [
+      "神話",
+      "剣刃",
+      "界渡"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "R,M",
+    "limited": false,
+    "effect": "アルティメットと合体している間、このブレイヴをコスト0にする。\n合体条件：コスト5以上のスピリット/アルティメット\n【スピリット/アルティメット合体中】『このスピリット/アルティメットのアタック時』\nこのターンの間、相手のスピリット1体をBP-5000し、ターンに1回、このスピリット/アルティメットは回復する。\nこの効果でBP0になったとき手札に戻す。\n合体条件：黄＆創界神ネクサス\n【ネクサス合体中】【神域】\n自分の「BP-効果」を-3000する。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 5000
+      }
+    ],
+    "braveConditionText": "コスト5以上のスピリット/アルティメット",
+    "nexusBraveConditionText": "黄＆創界神ネクサス",
+    "braveKind": "saga",
+    "effects": [
+      {
+        "id": "BS51-RV008-e1",
+        "kind": "globalConstraint",
+        "levels": null,
+        "whileCombined": true,
+        "hostKinds": [
+          "ultimate"
+        ],
+        "constraint": {
+          "type": "braveCostAs",
+          "value": 0,
+          "selfOnly": true
+        }
+      },
+      {
+        "id": "BS51-RV008-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "whileCombined": true,
+        "hostKinds": [
+          "spirit",
+          "ultimate"
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "bpMinus",
+              "amount": 5000,
+              "count": 1,
+              "onlyRecordNewlyZero": true
+            },
+            {
+              "type": "return",
+              "to": "hand",
+              "all": true,
+              "filter": {
+                "lastTarget": true
+              }
+            },
+            {
+              "type": "if",
+              "oncePerTurn": "BS51-RV008-e2-refresh",
+              "then": {
+                "type": "refresh",
+                "target": "self"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS51-RV008-e3",
+        "kind": "bpMinusBonus",
+        "levels": null,
+        "whileCombined": true,
+        "hostKinds": [
+          "grandwalker"
+        ],
+        "ability": "domain",
+        "amount": 3000
+      }
+    ],
+    "nexusBraveCondition": {
+      "side": "own",
+      "color": "yellow"
+    },
+    "braveCondition": {
+      "kind": [
+        "spirit",
+        "ultimate"
+      ],
+      "minCost": 5
+    }
+  },
+  {
+    "cardId": "BS51-XX03",
+    "name": "創界神アレックス＝ロロ",
+    "type": "nexus",
+    "colors": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "cost": 3,
+    "reduction": [],
+    "family": [
+      "創界神",
+      "ウル"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "god"
+    ],
+    "flash": false,
+    "rarity": "XX",
+    "limited": false,
+    "effect": "《神託》〔コスト3以上〕〔アルティメット〕(召喚/煌臨での神託はターンに1回)\n◆対象の自分のスピリット/アルティメットを召喚/煌臨したとき、このネクサスにコア+1できる。\n◆このネクサスを配置したとき、同じカード名の自分の創界神ネクサスがなければ、自分のデッキの上から3枚をトラッシュに置ける。\nその中の対象カード1枚につき、このネクサスにコア+1する。\nLv1･Lv2\nこのネクサスの《神託》でトラッシュに置かれたカード1枚を手札に加える。\n【神技：3】\nLv1･Lv2『自分のメインステップ』\n〔ターンに1回、このネクサスのコア3個をボイドに置く〕自分の創界神ネクサスが2つ以下のとき、自分のトラッシュにある創界神ネクサスカード1枚を、コストを支払わずに配置する。\n【神域】\nLv2\nこのネクサスのシンボルは、赤/紫/緑/白/黄/青/究極としても扱う。",
+    "nexusKind": "grandwalker",
+    "coreLimit": null,
+    "effects": [
+      {
+        "id": "BS51-XX03-e1",
+        "kind": "fieldEvent",
+        "ability": null,
+        "event": "ownOraclePlaced",
+        "levels": [
+          1,
+          2
+        ],
+        "selfOnly": true,
+        "action": {
+          "type": "moveCards",
+          "from": "trash",
+          "onlyEventCard": true,
+          "dest": "hand",
+          "count": 1
+        }
+      },
+      {
+        "id": "BS51-XX03-e2",
+        "kind": "activated",
+        "ability": "skill",
+        "timing": "main",
+        "levels": [
+          1,
+          2
+        ],
+        "oncePerTurn": true,
+        "condition": {
+          "ownGrandwalkersAtMost": 2
+        },
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "grandwalkerCores",
+            "count": 3
+          },
+          "then": {
+            "type": "moveCards",
+            "from": "trash",
+            "dest": "placeNexus",
+            "count": 1,
+            "pick": {
+              "cardType": "nexus",
+              "nexusKind": "grandwalker"
+            }
+          }
+        }
+      },
+      {
+        "id": "BS51-XX03-e3",
+        "kind": "colorAs",
+        "ability": "domain",
+        "levels": [
+          2
+        ],
+        "colors": [
+          "red",
+          "purple",
+          "green",
+          "white",
+          "yellow",
+          "blue"
+        ],
+        "alsoUltimateSymbol": true
+      }
+    ],
+    "oracle": {
+      "targets": [
+        {
+          "cardType": "spirit",
+          "cost": {
+            "min": 3
+          }
+        },
+        {
+          "cardType": "ultimate"
+        }
+      ],
+      "limit": {
+        "per": "turn",
+        "on": [
+          "summonOrKourin"
+        ]
+      }
+    }
+  }
+]
