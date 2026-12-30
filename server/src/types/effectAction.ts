@@ -88,8 +88,8 @@ export type UTriggerProgress = {
     forceCritical?: true // 段4 の開始時に【クリティカルヒット】の強制（BS29-063-3）が効いている印。hitBonus の pick 合致数と uTriggerHitCost 条件の解決に使う
 }
 
-export type { PlaceCoresCommon, PlaceCoresGatherAction, PlaceCoresGatherFrom, PlaceCoresTo } from "./placeCoresAction"
-import type { PlaceCoresCommon, PlaceCoresGatherAction, PlaceCoresTo } from "./placeCoresAction"
+export type { PlaceCoresCommon, PlaceCoresGatherAction, PlaceCoresGatherFrom, PlaceCoresOrTrashAction, PlaceCoresTo } from "./placeCoresAction"
+import type { PlaceCoresCommon, PlaceCoresGatherAction, PlaceCoresOrTrashAction, PlaceCoresTo } from "./placeCoresAction"
 
 declare global { interface ActionMode {} }
 // エンジンが中断・再開で運ぶ進行状態の欄。カードデータには書けない（runtimeMode.ts）
@@ -228,6 +228,7 @@ export type EffectAction =
  | { type: "returnToBurst"; target?: never; side?: "own"; count?: number; filter?: TargetFilter; optional?: true } // バウンスと同じ場の離れ方でバーストエリアにセット（乗っていたコアはリザーブへ）。バーストが既にセット済みなら不発。count は1のみ
 
  | { type: "voidGainedCores" } // coresGainedFromVoid の誘発から。直近のイベントで増えたコアを置かれた場所からボイドへ戻す（すでに動いていればその分だけ）
+ | PlaceCoresOrTrashAction // orTrash＝ボイドから1個ずつ自分のスピリット/トラッシュを選んで置く（G51-5。orReserve と同時には書けない）
  | (PlaceCoresCommon & { from: "void" | "destroyed" | "paidSpirit"; to: Exclude<PlaceCoresTo, "self">; count: number | "all" })
  | (PlaceCoresCommon & { from: "void"; to: "reserve"; side: "opponent" | "both"; count: number }) // ボイドから相手のリザーブ／お互いのリザーブへ置く（LM16-07-1）。自分のリザーブだけなら side を書かない従来の形。コアが増えない制限は置かれる側のプレイヤーで見る
  | PlaceCoresGatherAction // replacedFromVoid＝voidCoreFromLife で移動元をボイドからライフへ置換済み（内部用）。downTo＝取り元がこの数になるまで残りすべてを取る（SJ15-07-2。spread と併用時は配分を途中で止められない）。excludeUltimate＝from:["field"] でアルティメットを取り元にしない（Q4877）。maxLife＝to:"life" でライフがこの数になるまでしか置かない（「ライフは最大5まで」Q19217）。countMax＝数えた数の上限（draw と同義）。 // from:"destroyed"＝破壊待機中のイベント対象のスピリットから取る（ownSpiritDestroyed の誘発の中だけ。保護・下限・消滅の判定は通さない。PENDING_STATE。BS22-038）。配列の from／ownSpirits／life／to:"self"／count:"any" は placeCoresGather.ts が処理。gathered 等は内部用。 anyField＝置き先を自分のスピリットとネクサスの両方から選ぶ（同じ個体は2回選ばない）。anySide＝置き先を両陣営のスピリットから持ち主が選ぶ（to:"spirit" 専用。BS01-124。「スピリット1体」に自分・相手の別が無い場合の読み）。spread＝count個を別々の置き先に1個ずつ振り分ける。fillTo＝この数になるまで不足分だけ置く。upTo＝count は上限で0〜count の好きな数（2026-09-28 ユーザー決定）。spreadRemaining／spreadChosen／excludeIds／upToTargetId は内部用。noOwnBurst＝このアクションで自分のライフが減っても、その減少をきっかけに自分のバーストは発動を聞かない（BS21_PLAN §3 N14）

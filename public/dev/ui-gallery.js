@@ -9641,6 +9641,89 @@ SCENES.push({
   },
 })
 
+SCENES.push({
+  id: "burstFlashActivate",
+  name: "67 セット中バーストのフラッシュ発動 BS51-027：相手アタックで「発動する」→コア除去→置き先選択→召喚（相手画面に中身は出ない）",
+  turn: "opp",
+  phase: "attack",
+  board: () => ({
+    // 創界神ディオニュソス（BS51-X09）は未実装。画像のある創界神の cardId を借りて名前だけ差し替える
+    debugCards: [{
+      cardId: "BS44-X07", name: "創界神ディオニュソス", type: "nexus", nexusKind: "grandwalker",
+      colors: ["purple"], cost: 2, reduction: [], symbol: ["god"], family: ["創界神"],
+      levels: [{ level: 1, cores: 0, bp: 0 }],
+      flash: false, rarity: "M", limited: false,
+      oracle: { targets: [{ cardType: "spirit", family: ["無魔"] }], limit: null }, coreLimit: null,
+      effect: "（点検用の仮カード）",
+      effects: [],
+    }],
+    me: base({
+      reserve: 5,
+      burst: "BS51-027",
+      field: {
+        spirits: spirits(1, 0, 1),
+        nexuses: [],
+        grandwalkers: [{ cardId: "BS44-X07", cores: 3 }],
+      },
+    }),
+    opp: base({
+      field: {
+        spirits: [
+          { cardId: FILL[0], cores: 2 },
+          { cardId: FILL[1], cores: 1 },
+          { cardId: FILL[2], cores: 1 },
+        ],
+        nexuses: [],
+      },
+    }),
+  }),
+  run: async (c) => {
+    await clickSel(c.B, "#my-spirits .card.clickable", 1200)
+    await pressOpt(c.B, "パス", 700)
+    await waitSel(c.A, "#my-burst [data-activate-set-burst]")
+    // 相手画面にはボタンもカード名も出ない（セット中の中身は伏せたまま）
+    if (c.B.querySelector("[data-activate-set-burst]")) throw new Error("相手画面に「発動する」が出ている")
+    if ((c.B.body.textContent || "").includes("バロン・ド・レスタック")) throw new Error("相手画面にセット中バーストのカード名が出ている")
+    await clickSel(c.A, "#my-burst [data-activate-set-burst]", 900)
+    const optBtn = (text) => [...c.A.querySelectorAll("#choice-options button")].find((e) => vis(e) && (e.textContent || "").includes(text))
+    let placedToSpirit = false
+    for (let i = 0; i < 30; i++) {
+      if (c.A.querySelector('#my-spirits .card[data-card-id="BS51-027"]')) break
+      const spread = c.A.querySelector("#choice-options .core-spread")
+      if (spread) {
+        if ((spread.textContent || "").includes("送信中")) { await sleep(700); continue }
+        const ok = [...spread.querySelectorAll(".pay-nav button")].find((b) => (b.textContent || "").startsWith("確定する"))
+        if (ok && !ok.disabled) { ok.click(); await sleep(1200); continue }
+        const plus = [...spread.querySelectorAll('[data-spread-step][data-delta="1"]:not(:disabled)')].at(-1)
+        if (plus) { plus.click(); await sleep(250); continue }
+        const toggle = spread.querySelector(".spread-toggle")
+        if (toggle) { toggle.click(); await sleep(350); continue }
+      }
+      const toSpirit = optBtn("自分のスピリットに置く")
+      const toTrash = optBtn("自分のトラッシュに置く")
+      if (toSpirit && toTrash) {
+        // 1個目はスピリット、2個目はトラッシュへ振り分ける
+        ;(placedToSpirit ? toTrash : toSpirit).click()
+        placedToSpirit = true
+        await sleep(700)
+        continue
+      }
+      const summonBtn = [...c.A.querySelectorAll("#choice-options button")].find((e) => vis(e) && (e.textContent || "").trim() === "召喚" && !e.disabled)
+      if (summonBtn) { summonBtn.click(); await sleep(900); continue }
+      const target = [...c.A.querySelectorAll("#opp-spirits .card.targetable, #my-spirits .card.targetable")].find(vis)
+      if (target) { target.click(); await sleep(700); continue }
+      if (await acceptChoice(c.A)) continue
+      await sleep(400)
+    }
+    if (!c.A.querySelector('#my-spirits .card[data-card-id="BS51-027"]')) {
+      const info = c.A.querySelector("#targeting-info")?.textContent || ""
+      const opts = c.A.querySelector("#choice-options")?.textContent || ""
+      throw new Error(`バロンが召喚されていない（案内: ${info} / 選択欄: ${opts.slice(0, 200)} / トースト: ${c.A.querySelector("#toast")?.textContent || ""} / ログ末尾: ${(c.A.querySelector("#log")?.textContent || "").slice(-200)}）`)
+    }
+    c.notes.push("セット中バーストのフラッシュ発動→置き先振り分け→召喚 OK（相手画面に中身なし）")
+  },
+})
+
 // ---- 画面 ----
 if (window.registerFieldOpsScenes) window.registerFieldOpsScenes(SCENES, { SIZES, sleep, vis, isMobile, find, waitSel, press, pressOpt, clickSel, base, spirits, post })
 const grid = document.getElementById("grid")
