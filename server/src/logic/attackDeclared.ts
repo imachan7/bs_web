@@ -3,6 +3,7 @@
 // アタック後バースト（＞１-3）は列を解決し終えてから判定する
 import type { CardInstance, EventBurstCheck, GameState, PlayerId, TriggerRecollect } from "../type"
 import { findCombatant } from "../../../shared/rules/tenshin"
+import { isReturnWaiting } from "../../../shared/rules/waiting"
 import { findBattler, getCard, log, opponentOf, pushResumeFrames, recollectNewTriggers, resolveInOrder, suspend } from "./GameState"
 import { eventBurstsFrame, fireEventBursts, fireFieldEventTriggers, fireTrigger, instColors } from "./EffectModules"
 import { consumeNextAttackTimedEffects } from "./state/continuous"
@@ -43,10 +44,30 @@ export function collectAttackTriggers(
         const cur = a.inst
         // 手札の「アタックしたそのスピリットに《煌臨》で重ねられる」（BS43-033-2）も同じ列に並ぶ
         items.push(...ownSpiritAttackedHandKourinItems(state, pid, cur))
-        items.push(...ownSpiritAttackedHandFreeSummonItems(state, pid, cur))
+        const handFreeSummons = ownSpiritAttackedHandFreeSummonItems(state, pid, cur)
+        items.push(...handFreeSummons)
         items.push(...handSwapOnEventItems(state, pid, cur, "ownSpiritAttackOrBlock"))
         collectTrashReturnOnEvent(state, { event: "ownSpiritAttack", pid, subject: cur }, items)
-        fireTrigger(state, pid, cur, "onAttack", undefined, undefined, undefined, undefined, undefined, undefined, items)
+        const hasReturnAttackerSummon = handFreeSummons.some(
+            (x) => x.frame.kind === "action" && x.frame.action.type === "resolveHandFreeSummon" && x.frame.action.returnAttackerAsCost === true,
+        )
+        const onAttackItems: CollectedTrigger[] = []
+        fireTrigger(state, pid, cur, "onAttack", undefined, undefined, undefined, undefined, undefined, undefined, onAttackItems)
+        if (hasReturnAttackerSummon) {
+            // アタックしたスピリットを手札に戻して召喚する効果を先に解決したら、手札に戻ったスピリットの『アタック時』は発揮しない（Q13721・Q13734）
+            for (const item of onAttackItems) {
+                const origRun = item.run
+                item.run = () => {
+                    const activeInst = findBattler(state.players[pid], cur.instanceId)
+                    if (activeInst === undefined || isReturnWaiting(activeInst)) return
+                    origRun()
+                }
+                if (item.frame.kind === "action") {
+                    item.frame = { ...item.frame, requiresActiveOnFieldOf: cur.instanceId }
+                }
+            }
+        }
+        items.push(...onAttackItems)
         if (!directed) fireTrigger(state, pid, cur, "onBattleStart", "attacker", undefined, undefined, undefined, undefined, undefined, items)
         const colors = instColors(cur)
         // 自分のアルティメットがバトルしたとき（BS24-053）。『バトル時』と同じ地点・同じ条件で発火する
