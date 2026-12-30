@@ -1,4 +1,4 @@
-// smoke パート2286（#2530：フラッシュ召喚のラベルを効果文の見出し拾いからエントリの keyword へ）
+// smoke パート2291（#2530：フラッシュ召喚のラベルを効果文の見出し拾いからエントリの keyword へ）
 import { assert, createGame, getCard, runTurnStart } from "./helpers"
 import type { GameState } from "./helpers"
 import { CARD_DB } from "../../server/src/logic/GameState"
