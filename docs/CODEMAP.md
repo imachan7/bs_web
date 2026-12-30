@@ -3340,6 +3340,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `isOncePerBattleUsed`（fn）：〔バトル1回〕（kind:"activated" の oncePerBattle）。上のターン単位の枠とは別にバトル単位で数え、
 - `markOncePerBattleUsed`（fn）
 - `revertOncePerBattleUsed`（fn）
+- `clearUsedRecordsOnCardSwap`（fn）：《煌臨》・入れ替えでカードが替わっても同じスピリットなので、同じカードの「ターンに1回」は使用済みのまま（Q14041・Q14049）。
 
 ## server/src/logic/payCost.ts
 
