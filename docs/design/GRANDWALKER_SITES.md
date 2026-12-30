@@ -84,7 +84,7 @@
 | `server/src/logic/actions/removeCores.ts` | 11 |
 | `server/src/logic/actions/removeCoresDeclaredSpread.ts` | 2 |
 | `server/src/logic/actions/returnAllToDeckBottom.ts` | 2 |
-| `server/src/logic/actions/soulCoreEffects.ts` | 1 |
+| `server/src/logic/actions/soulCoreEffects.ts` | 2 |
 | `server/src/logic/actions/voidGainedCores.ts` | 1 |
 | `server/src/logic/brave.ts` | 2 |
 | `server/src/logic/debugBoard.ts` | 3 |
@@ -998,6 +998,7 @@
 | 関数 | 式（置き換える前） | 分け | どうしたか |
 | :-- | :-- | :-- | :-- |
 | `moveSoulCoreDestinationCandidates` | `action.destKind === "spiritOrNexus" ? [...player.field.spirits, ...player.field.nexuses] : [...player.field.spirits]` | コア | 足さない |
+| `trashOpponentSoulCore` | `nexus = player.field.nexuses.find(…)`（相手の[ソウルコア]の持ち主） | コア | 足さない（「フィールドのコア」に創界神ネクサスは数えない） |
 
 ### server/src/logic/actions/voidGainedCores.ts
 

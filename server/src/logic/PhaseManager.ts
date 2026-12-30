@@ -220,7 +220,7 @@ function refreshStepCore(state: GameState, pid: PlayerId, withStepRecords: boole
         if (limits.onlyOneUncombined && !isNexus && !player.field.ultimates.includes(inst) && !instIsCombined(inst)) continue
         if (inst.isRested) refreshedInstanceIds.add(inst.instanceId)
         // 回復は refreshSpirit を通す（「このスピリットが回復したとき」＝onRefreshed を発火させる唯一の入口）
-        if (refreshSpirit(state, pid, inst, undefined, true)) {
+        if (refreshSpirit(state, pid, inst, undefined, { deferSideEvents: true })) {
             if (isGrandwalkerInst(state, pid, inst)) refreshedGrandwalkers.push(inst)
             if (!isNonTenshinGrandwalker(state, pid, inst) && !firstRefreshed) firstRefreshed = inst
         }
