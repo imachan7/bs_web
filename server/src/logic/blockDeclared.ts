@@ -37,6 +37,8 @@ export type CollectedTrigger = {
     frame: ResumeFrame
     run: () => void
     skip?: () => boolean
+    // 集めた時点で付けた「ターンに1回」等の使用記録を戻す。集め直しで捨てた項目に使う（断った効果は1回を消費しない。確定規則）
+    unclaim?: () => void
     // 疲労の出来事（Q22561：同時に何体疲労しても「疲労したとき」は1回）で、同じ効果エントリぶんを
     // 1つの派生の束に1項目だけ残すための鍵。holdDerived が重複を見て捨てる（oncePerSimultaneousExhaust の効果だけ付ける）
     mergeKey?: string

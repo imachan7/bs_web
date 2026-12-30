@@ -628,6 +628,17 @@ export function fireTrigger(
             ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}), ...(soulCoreAtLeave === true ? { soulCoreAtLeave: true as const } : {}),
         }
     }
+    // entryFrame が付けた使用記録を戻す
+    const unclaimEntry = (entry: { effect: EffectDef; src: CardInstance }): void => {
+        const effect = entry.effect as Extract<EffectDef, { kind: "triggered" }>
+        const onceTarget = entry.src.lentImajinHostId !== undefined ? selfInstance : entry.src
+        if (effect.oncePerTurn === true) revertOncePerTurn(state, onceTarget, effect.id)
+        if (effect.oncePerAttackStep === true && onceTarget.triggeredUsedAttackStep) delete onceTarget.triggeredUsedAttackStep[effect.id]
+        if (effect.oncePerGameByName === true) {
+            const name = getCard(entry.src.cardId).name
+            state.players[owner].usedOncePerGameNames = (state.players[owner].usedOncePerGameNames ?? []).filter((n) => n !== name)
+        }
+    }
     // 付与された誘発の解決。oncePerTurn の付与（grantId 付き）は、エントリ側の resolveEntry と同じ作法で、
     // 解決時に受け手個体へ記録し、確認式（断ったら revertTriggered の作法で戻る）にして、不発なら戻す
     const resolveGranted = (g: { action: EffectAction; grantId?: string; mandatoryOnce?: true }): void => withWaitingEvent(state, waitingEventFor(related, selfInstance, state.waitingEvent), () => {
@@ -697,6 +708,7 @@ export function fireTrigger(
                 run: () => resolveEntry(entry),
                 skip: () => !levelStillMet(state, { instanceId: entry.src.instanceId, effectId: entry.gainId ?? entry.effect.id }) || stoppedByChoshinka(entry),
                 frame: entryFrame(entry),
+                unclaim: () => unclaimEntry(entry),
             })
         }
         for (const g of grantedActions) {
@@ -711,6 +723,7 @@ export function fireTrigger(
                 run: () => resolveGranted(g),
                 skip: () => stoppedByChoshinka(),
                 frame: grantedFrame(g),
+                ...(g.grantId !== undefined ? { unclaim: () => revertOncePerTurn(state, selfInstance, g.grantId!) } : {}),
             })
         }
         if (holdFor !== undefined) holdDerived(state, holdFor, sink)
