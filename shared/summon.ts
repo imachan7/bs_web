@@ -215,7 +215,7 @@ function combineLimitAllows(
         if (!imajinLR || !incomingImajin || !holdingImajin) return false
         if (hostAvailableImajinSlots(host).length === 0) return false
     }
-    const n = braveSlotsUsed(board, pid, host)
+    const n = braveSlotsUsed(board, pid, host, braveCardId)
     const normalLimit = c && c.imajinLeftAndRight !== true && c.imajinAndNormal !== true ? c : undefined
     if (normalLimit && normalLimit.extraSlotSymbolless && n >= 1 && card(braveCardId).symbol.length > 0) return false
     let limit = (c ? c.limit : 1) + bonus
