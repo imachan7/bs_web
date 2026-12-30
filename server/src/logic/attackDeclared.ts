@@ -1,6 +1,8 @@
 // アタック宣言で誘発する効果を1つの列にして同時発揮として解決する（TIMING_CHART ＞１-2・§0-3。解決順はターンプレイヤーが選ぶ）。
 // アタッカーの疲労による「疲労したとき」も同じ列に入れる（＞１-1 の疲労はアタック宣言そのもの。2026-11-03 ユーザー確認）。
 // アタック後バースト（＞１-3）は列を解決し終えてから判定する
+import { payCoresToTrash } from "./soulCore"
+import { reservePayableToTrash } from "../../../shared/rules/soulCoreTrashBlock"
 import type { CardInstance, EventBurstCheck, GameState, PlayerId, TriggerRecollect } from "../type"
 import { findCombatant } from "../../../shared/rules/tenshin"
 import { findBattler, getCard, log, opponentOf, pushResumeFrames, recollectNewTriggers, resolveInOrder, suspend } from "./GameState"
@@ -109,12 +111,11 @@ export function resolveAttackDeclared(state: GameState, pid: PlayerId, inst: Car
     if (battle && !battle.attackEffectsTollAsked && attackEffectsTollActive(state, pid)) {
         battle.attackEffectsTollAsked = true
         const player = state.players[pid]
-        if (player.reserve <= 0) {
+        if (reservePayableToTrash(state, pid) <= 0) {
             battle.attackEffectsSuppressed = true
             log(state, `${player.name}のリザーブにコアが無いため、${getCard(inst.cardId).name}の『アタック/バトル時』効果すべては発揮されない。`)
         } else if (!state.interactiveTargets) {
-            player.reserve -= 1
-            player.trashCores += 1
+            payCoresToTrash(player, 1)
             log(state, `${player.name}はリザーブのコア1個をトラッシュに置いた。`)
         } else {
             suspend(state, {

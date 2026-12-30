@@ -1,4 +1,5 @@
 // 効果解決中のプレイヤー選択（pendingChoice）への応答と、再開スタックの消化
+import { payCoresToTrash } from "./soulCore"
 import { nexusInstances } from "../../../shared/rules/grandwalker"
 import { battleSides } from "../../../shared/rules/battleSides"
 import { findCombatant } from "../../../shared/rules/tenshin"
@@ -604,8 +605,7 @@ function resolveChoiceInner(
         if (battle && attacker) {
             const player = state.players[info.attackerPid]
             if (option === "置く" && player.reserve >= 1) {
-                player.reserve -= 1
-                player.trashCores += 1
+                payCoresToTrash(player, 1)
                 log(state, `${player.name}はリザーブのコア1個をトラッシュに置いた。`)
             } else {
                 battle.attackEffectsSuppressed = true

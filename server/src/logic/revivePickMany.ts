@@ -1,5 +1,6 @@
 // 復活（reviveOnDestroy.pickMany）の複数選択：同時破壊グループの先頭で、戻す体と破棄する手札を持ち主に選ばせる。
 // 選んだ結果は state.destroyGroup.pickMany に控え、各体の復活判定（revive.ts の tryReviveOnDestroy）が読む。
+import { reservePayableToTrash } from "../../../shared/rules/soulCoreTrashBlock"
 import { cardHasColor, cardIsType, canDiscardHand, coreZoneChoiceId } from "../../../shared/rules"
 import type { CardInstance, DestroyContext, EffectDef, GameState, PendingChoice, PlayerId, ResumeFrame } from "../type"
 import { coreRemovalAllowed } from "./coreGate"
@@ -9,7 +10,7 @@ import { canPayOpponentMillCount, collectPickManyEntries, payOpponentMillCount }
 import { maxPayableReviveAction, startRevivePickManyPayAction } from "./reviveCostHelpers"
 import { notifyHandDiscardedByEffect } from "./fieldEventTriggers"
 import { soulCoreToTrashBlocked } from "../../../shared/rules/constraints"
-import { normalCoresOn, normalReserveOf } from "./soulCore"
+import { normalCoresOn, normalReserveOf, payCoresToTrash } from "./soulCore"
 
 type Target = { pid: PlayerId; instanceId: string; context?: DestroyContext }
 type ReviveEffect = Extract<EffectDef, { kind: "reviveOnDestroy" }>
@@ -40,15 +41,14 @@ function fieldOrReserveCoreCandidates(state: GameState, pid: PlayerId, keepingId
 function payFieldOrReserveOneToTrash(state: GameState, pid: PlayerId, pick: string): boolean {
     const player = state.players[pid]
     if (pick === coreZoneChoiceId("reserve", pid)) {
-        if ((soulCoreToTrashBlocked(state, pid) ? normalReserveOf(player) : player.reserve) < 1) return false
-        player.reserve -= 1
+        if (reservePayableToTrash(state, pid) < 1) return false
+        payCoresToTrash(player, 1)
     } else {
         const from = [...player.field.spirits, ...player.field.ultimates, ...player.field.nexuses].find((i) => i.instanceId === pick)
         if (!from || (soulCoreToTrashBlocked(state, pid) ? normalCoresOn(player, from) : from.cores) < 1) return false
-        from.cores -= 1
+        payCoresToTrash(player, 1, from)
         checkNexusDeplete(state, pid, from, pid)
     }
-    player.trashCores += 1
     return true
 }
 
