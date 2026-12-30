@@ -181,6 +181,7 @@ export type EffectDefTrigger =
           id: string
           kind: "burst" // 発生源は場でなくバーストエリア（docs/design/BURST.md）
           // effectSources には入れない＝継続効果（aura/constraint 等）の発生源にはならない
+          keyword?: Keyword // ラベルのみ
           event: BurstEvent // バースト条件として書ける出来事だけ（fieldEvent.ts の BURST_EVENTS。#1261）
           immediateOn?: { event: "ownSpiritAttacked"; subjectFilter: ResolvedTargetFilter } // セット中、この出来事の直後にバースト条件を無視して「ただちに」発動できる。出来事で誘発した効果の列より先に解決する（Q13128・Q13129。CB04-055）
           sBurst?: true // Sバースト（BS32）。通常条件でも発動でき、起導では条件無視で発動できる（Q450）。hasSBurst の絞り込みが読む
@@ -343,7 +344,7 @@ export type EffectDefTrigger =
           sourceTypes?: CardType[] // event:"ownLifeDamaged"＝ライフを減らしたアタッカー（アタック）または効果の発生源の種別の絞り込み（SD22-012）。event:"opponentHandAdded"＝「相手のスピリット/マジックの効果で相手の手札が増えた」の発生源種別の絞り込み（currentEffectSource で判定。効果によらない増加＝ドローステップ等では発火しない。BS19-088）。event:"opponentSpiritExhaustedByOwnSpiritEffect"＝疲労させた効果の種別（eventInfo.causeType で判定。省略時はスピリット/ブレイヴの効果だけ）
           bySelfEffectOnly?: true // event:"opponentSpiritBpReachedZero"・"opponentDeckMilled"・"opponentSpiritExhaustedByOwnSpiritEffect"・"ownFunsaiMilled"・"ownEffectOpenedDeck"・"ownHandDiscardedByEffect"（BS43-064-2「このスピリットの効果で…破棄したとき」）。発生源自身（合体中なら合体スピリット全体）の効果で起きたときだけ発火（出来事に渡した原因の発生源instanceIdで判定。原因が渡されない出来事では発火しない）
           byOwnEffectOnly?: true // event:"opponentDeckMilled"・"anyNexusDestroyed" 限定。自分の効果による相手のデッキ破棄（BS31-068-2）または自分の効果によるネクサス破壊（CB01 FC1-4a・CB01-005-2・Q12804）のときだけ発火。event:"ownSpiritSummoned"・"anySpiritSummoned" でも使え、見る側の効果で召喚されたときだけ発火（BS50-X11。アルティメットの召喚も同じ出来事なので subjectFilter で kinds:["spirit"] を併せる）
-          byAnyEffectOnly?: true // event:"opponentHandAdded" 限定。自分・相手いずれかの効果による手札増加のときだけ発火（ドローステップ等の効果によらない増加では発火しない。sourceTypes 併用時は自分の効果も含める。BSC20-010）
+          byAnyEffectOnly?: true // event:"opponentHandAdded"・"anyHandAdded" 限定（anyHandAdded は Q23027＝どちらの効果でも）。自分・相手いずれかの効果による手札増加のときだけ発火（ドローステップ等の効果によらない増加では発火しない。sourceTypes 併用時は自分の効果も含める。BSC20-010）
           excludeSourceCardName?: string // event:"opponentHandAdded" 限定。指定したカード名の効果で手札が増えたときは発火しない（G46-14・BS46-089「カード名：「アテナの城塞神殿」以外の効果で相手の手札が増えたとき」）
           handCountAtLeast?: number // event:"anyHandAdded" 限定。手札が増えた後の手札枚数がこの値以上のときだけ発火（eventInfo.handCountAfter で判定。N3・BS35-X06）
           millSourceFilter?: ResolvedTargetFilter // event:"opponentDeckMilled" 限定。破棄を起こした自分のフィールド個体（合体中ブレイヴならホスト）が絞り込みに合うときだけ発火（kinds 省略時はスピリットのみ。BS31-096-2 / BS31-X06-2）
