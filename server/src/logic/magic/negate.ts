@@ -24,7 +24,7 @@ import { bindMagicUseId, runMagicUsedTriggers } from "./usedTriggers"
 import { doSummon, passFlashPriority } from "../GameEngine"
 import { applyHandFreeSummon } from "../handFreeSummon"
 import { isOnceUsed, markOnceUsed } from "../oncePerTurn"
-import { moveSoulCore, moveSoulCoreAllowed, soulCoreLeavesField, wouldDeplete } from "../soulCore"
+import { moveSoulCore, payCoresToTrash, moveSoulCoreAllowed, soulCoreLeavesField, wouldDeplete } from "../soulCore"
 import { checkExhaustOnCoreChange } from "../state/exhaust"
 import { destroySpirit } from "../removal"
 import { millAllowed, millDeck } from "../zones/mill"
@@ -398,8 +398,7 @@ export function payMagicNegate(
             `${getCard(inst.cardId).name}：コア${effect.cost.selfCoresToVoid}個をボイドに置いた。`,
         )
     } else if ("selfCoresToTrash" in effect.cost) {
-        inst.cores -= effect.cost.selfCoresToTrash
-        state.players[pid].trashCores += effect.cost.selfCoresToTrash
+        payCoresToTrash(state.players[pid], effect.cost.selfCoresToTrash, inst)
         log(
             state,
             `${getCard(inst.cardId).name}：コア${effect.cost.selfCoresToTrash}個を自分のトラッシュに置いた。`,
@@ -851,7 +850,7 @@ export function tryOfferHandUseNegate(
     payMagicNegate(state, negate, card)
     if (handUse.kind === "change") {
         // カードは使用中で手札/手元に無い。無効化でトラッシュへ（Q7858）、入れ替えは起きない
-        finishMagicUseOrDefer(state, handUse.magicUseId)
+        finishMagicUseOrDefer(state, handUse.magicUseId, { negated: true })
         if (handUse.passFlash) passFlashPriority(state, casterPid)
     } else {
         discardNegatedHandCard(state, casterPid, cardId, preferredHandIndex, useZone)
@@ -883,7 +882,7 @@ export function applyMagicNegateChoice(
         }
         payMagicNegate(state, found, card, exhaustPayer, chosenOption)
         if (info.handUse.kind === "change") {
-            finishMagicUseOrDefer(state, info.handUse.magicUseId)
+            finishMagicUseOrDefer(state, info.handUse.magicUseId, { negated: true })
             if (info.handUse.passFlash) passFlashPriority(state, info.casterPid)
             return
         }

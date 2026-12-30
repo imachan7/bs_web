@@ -2974,6 +2974,12 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
             ) {
                 add(id, `eventTarget（"use" | "ignore"）が未指定: ${String(e.id)}`)
             }
+            if (e.kind === "triggered" && (e as Record<string, unknown>)["alsoOnSwapFrom"] !== undefined) {
+                const zones = (e as Record<string, unknown>)["alsoOnSwapFrom"]
+                if (e.trigger !== "onSummon" || !Array.isArray(zones) || zones.length === 0) {
+                    add(id, `alsoOnSwapFrom は trigger:"onSummon" に空でない配列でのみ書ける: ${String(e.id)}`)
+                }
+            }
             // 『』カテゴリと trigger の一致（SEMANTICS_AUDIT.md §3.17）
             if (e.kind === "triggered" && e.trigger && !QUOTE_MISMATCH_KNOWN.has(e.id ?? "")) {
                 const words = TRIGGER_QUOTE_WORDS[e.trigger]
@@ -3154,6 +3160,24 @@ export function findStrayDeclared(cards: CardData[]): { cardId: string; message:
     return out
 }
 
+// 「この効果でBP0になったとき破壊する」の destroy に、BP0を条件に破壊した印が無い（印を読む BS46-X05 が働かない。Q7536。12-30 に116か所の付け忘れ）
+export function findUnmarkedBpZeroDestroy(cards: CardData[]): { cardId: string; message: string }[] {
+    const out: { cardId: string; message: string }[] = []
+    for (const c of cards) {
+        for (const e of c.effects) {
+            const recordsZero = JSON.stringify(e).includes('"onlyRecordNewlyZero":true')
+            const zeroEvent = e.kind === "fieldEvent" && e.event.includes("BpReachedZero")
+            if (!recordsZero && !zeroEvent) continue
+            JSON.stringify(e, (_key, o) => {
+                const hitsZero = o?.type === "destroy" && ((recordsZero && o.filter?.lastTarget === true) || (zeroEvent && o.filter?.eventTargets === true))
+                if (hitsZero && o.bpZeroDestroy !== true) out.push({ cardId: c.cardId, message: `${e.id}：BP0になったものを破壊する destroy に bpZeroDestroy:true が無い` })
+                return o
+            })
+        }
+    }
+    return out
+}
+
 // simultaneous の中は destroy{all}・destroy{target:"self"}・destroy{side:"own", count:数}・相手側を選ぶ destroy{count:数}・相手のネクサスを選ぶ destroy{nexus:"only", count:数}・if の then の destroyBrave（単体選択）・if の then の destroy{nexus:"only", count:数}・if の then の相手側を選ぶ destroy{count:数}・exhaust{count:数}・return メンバー・if の then の timedEffect{side:own,count:1}だけ（それ以外はハンドラが発揮しない）
 export function findBadSimultaneous(cards: CardData[]): { cardId: string; message: string }[] {
     const out: { cardId: string; message: string }[] = []
@@ -3171,7 +3195,8 @@ export function findBadSimultaneous(cards: CardData[]): { cardId: string; messag
                     (a["nexus"] === "only" && a["side"] === undefined && typeof a["count"] === "number" && a["filter"] === undefined && a["eachFilter"] === undefined && a["countCounter"] === undefined && a["anySide"] !== true && a["chooserIsTarget"] !== true && a["upTo"] !== true && a["lowestCost"] !== true && a["highestCost"] !== true && a["highestCores"] !== true && a["kindSwitch"] === undefined && a["levelFilter"] === undefined) ||
                     (!a["nexus"] && a["side"] === undefined && typeof a["count"] === "number" && a["anySide"] !== true && a["eachFilter"] === undefined && a["countCounter"] === undefined && a["countPerOpponentTrashMagicColors"] !== true && a["chooserIsTarget"] !== true && a["upTo"] !== true && a["lowestCost"] !== true && a["highestCost"] !== true && a["highestCores"] !== true && a["kindSwitch"] === undefined)))
                     || (a["type"] === "destroyBrave" && a["side"] === undefined && a["allHosts"] !== true && a["allBraves"] !== true && a["recordHost"] !== true)
-                    || (a["type"] === "removeOneOfAnyType" && a["mode"] === "destroy" && Array.isArray(a["types"]) && a["types"].length === 1 && a["types"][0] === "brave" && a["imajinOnly"] !== true && a["maxBpFromSelf"] !== true && a["sameColorAsEventSubject"] !== true && a["colors"] === undefined && (a["count"] === undefined || a["count"] === 1) && a["all"] !== true)
+                    || (a["type"] === "removeOneOfAnyType" && a["mode"] === "destroy" && Array.isArray(a["types"]) && ((a["types"].length === 1 && a["types"][0] === "brave") || (a["types"].length === 2 && a["types"].includes("spirit") && a["types"].includes("nexus"))) && a["imajinOnly"] !== true && a["maxBpFromSelf"] !== true && a["sameColorAsEventSubject"] !== true && a["colors"] === undefined && (a["count"] === undefined || a["count"] === 1) && a["countCounter"] === undefined && a["all"] !== true)
+                    || (a["type"] === "if" && a["else"] === undefined && thenObj?.["type"] === "removeOneOfAnyType" && thenObj["mode"] === "destroy" && Array.isArray(thenObj["types"]) && ((thenObj["types"].length === 1 && thenObj["types"][0] === "brave") || (thenObj["types"].length === 2 && thenObj["types"].includes("spirit") && thenObj["types"].includes("nexus"))) && thenObj["imajinOnly"] !== true && thenObj["maxBpFromSelf"] !== true && thenObj["sameColorAsEventSubject"] !== true && thenObj["colors"] === undefined && (thenObj["count"] === undefined || thenObj["count"] === 1) && thenObj["countCounter"] === undefined && thenObj["all"] !== true)
                     || (a["type"] === "if" && a["else"] === undefined && thenObj?.["type"] === "destroyBrave" && thenObj["side"] === undefined && thenObj["allHosts"] !== true && thenObj["allBraves"] !== true && thenObj["recordHost"] !== true)
                     || (a["type"] === "if" && a["else"] === undefined && thenObj?.["type"] === "destroy" && thenObj["nexus"] === "only" && thenObj["side"] === undefined && typeof thenObj["count"] === "number" && thenObj["filter"] === undefined && thenObj["eachFilter"] === undefined && thenObj["countCounter"] === undefined && thenObj["anySide"] !== true && thenObj["chooserIsTarget"] !== true && thenObj["upTo"] !== true && thenObj["lowestCost"] !== true && thenObj["highestCost"] !== true && thenObj["highestCores"] !== true && thenObj["kindSwitch"] === undefined && thenObj["levelFilter"] === undefined)
                     || (a["type"] === "if" && a["else"] === undefined && thenObj?.["type"] === "destroy" && thenObj["all"] === true && !thenObj["nexus"])
@@ -3300,6 +3325,7 @@ function main(): void {
     issues.push(...findStrayDeclared(cards))
     issues.push(...findAccelCostMismatches(cards))
     issues.push(...findBadSimultaneous(cards))
+    issues.push(...findUnmarkedBpZeroDestroy(cards))
     issues.push(...findStagingReductionMismatches(cards))
     if (KEYWORD_ORDER_PROBLEM !== null) issues.push({ cardId: "(全体)", message: KEYWORD_ORDER_PROBLEM })
 

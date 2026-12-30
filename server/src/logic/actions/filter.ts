@@ -128,7 +128,7 @@ export function normalizeFilter(
     const spec: TargetFilter = action.filter ?? {}
     // exactOptionalPropertyTypes 対応：BP系は下で条件付きに代入するため、いったん除いて展開する
     // バトル敗者参照の軸も、ここで既存の color / family 軸へ畳んでから matchesTarget に渡す
-    const { maxBp, minBp, exactBp, excludeBattleLoser, onlyBattleLoser, sameColorAsBattleLoser, sameFamilyAsBattleLoser, sameFamilyAsDestroyed, sameFamilyAsLastDestroyed, sameFamilyAsHitCard, sameLevelAsBattleLoser, sameLevelAsSource, sameBpAsBattleLoser, lowerBpThanBattleLoser, sameCostAsEventTarget, maxCostAsEventTarget, sameCostAsLastTarget, sameNameAsLastTarget, maxBpOfPaidDestination, maxCostOfPaidSource, paidDestination, maxBpOfInstance, sameCostAsLast, sameCostAsAnyLast, maxCostAsLast, maxLv1BpOfLast, sameFamilyAsLast, maxCostAsOpenedTotal, maxCostAsBurstEvent, sameCostAsSelf, costNotSameAsSelf, costSameAsOwn, maxCostAsSelf, maxCostAsSelfIgnoringBraves, lowerCostThanSelf, maxCostLastMagic, maxLv1BpOfSelf, maxLv1BpOfLastTarget, sameIceWallColorAs, sameColorAsSelf, maxBpPerOwn, maxBpPer, maxCostPer, maxCostPerOwn, ...rest } = spec
+    const { maxBp, minBp, exactBp, excludeBattleLoser, onlyBattleLoser, sameColorAsBattleLoser, sameFamilyAsBattleLoser, sameFamilyAsDestroyed, sameFamilyAsLastDestroyed, sameFamilyAsHitCard, sameLevelAsBattleLoser, sameLevelAsSource, sameBpAsBattleLoser, lowerBpThanBattleLoser, sameCostAsEventTarget, maxCostAsEventTarget, sameCostAsLastTarget, sameNameAsLastTarget, maxBpOfPaidDestination, maxCostOfPaidSource, paidDestination, maxBpOfInstance, sameCostAsLast, sameCostAsAnyLast, maxCostAsLast, maxLv1BpOfLast, sameFamilyAsLast, maxCostAsOpenedTotal, maxCostAsBurstEvent, sameCostAsSelf, costNotSameAsSelf, costSameAsOwn, maxCostAsSelf, maxCostAsSelfIgnoringBraves, lowerCostThanSelf, maxCostLastMagic, maxLv1BpOfSelf, maxLv1BpOfLastTarget, sameIceWallColorAs, sameColorAsSelf, maxBpPerOwn, maxBpPer, maxCostPer, maxCoresPer, maxCostPerOwn, ...rest } = spec
     const resolved: ResolvedTargetFilter = { ...rest }
 
     // ソウルコアの置き先／移し元への参照は pay が束縛してから解決する。束縛されずに来たものは対象なし
@@ -382,6 +382,10 @@ export function normalizeFilter(
 
     if (maxCostPer && resolved.cost?.max !== undefined) {
         resolved.cost = { ...resolved.cost, max: resolved.cost.max + maxCostPer.amount * countEffectCounter(ctx.state, ctx.owner, ctx.self, maxCostPer.counter, ctx.srcType) }
+    }
+
+    if (maxCoresPer && resolved.maxCores !== undefined) {
+        resolved.maxCores += maxCoresPer.amount * countEffectCounter(ctx.state, ctx.owner, ctx.self, maxCoresPer.counter, ctx.srcType)
     }
 
     if (maxCostPerOwn && resolved.cost?.max !== undefined) {

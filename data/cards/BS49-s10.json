@@ -280,7 +280,7 @@
               "max": 2
             }
           },
-          "suppressOnDestroy": true
+          "suppressOwnEffects": true
         }
       },
       {
@@ -409,6 +409,7 @@
                   },
                   {
                     "type": "destroy",
+                    "bpZeroDestroy": true,
                     "count": 1,
                     "all": true,
                     "filter": {

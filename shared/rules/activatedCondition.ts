@@ -10,7 +10,7 @@ import { card } from "../cardDb"
 import { unknownConditionReason } from "../unknownCondition"
 import { braveBothSlotsMet } from "./imajin"
 import { isAttacking } from "./battleSides"
-import { countSpiritsWeighted } from "./bp"
+import { countSpiritsWeighted, ownFieldNameIncludes } from "./bp"
 import { referencedNexuses } from "./grandwalker"
 import { matchesFamilyFilter } from "./keywordState"
 import { instHasColor, ownAllBattlersHaveFamily, ownAllHaveFamily, ownAllHaveTeam, ownTeamAtLeast } from "./level"
@@ -107,6 +107,11 @@ export function activatedConditionDenial(
         const fieldAll = [...p.field.spirits, ...p.field.ultimates, ...referencedNexuses(p), ...p.field.combinedBraves]
         const matched = fieldAll.filter((inst) => cardNameIs(inst, name)).length
         return matched <= count ? null : `自分のフィールドの「${name}」が${count}体以下のときしか発動できません`
+    }
+    if ("ownFieldNameIncludes" in cond) {
+        return cond.ownFieldNameIncludes.every((name) => ownFieldNameIncludes(board, pid, { nameContains: name, kinds: ["spirit"] }))
+            ? null
+            : "条件となるカード名を含む自分のスピリットがそろっていません"
     }
     const _exhaustive: never = cond
     return unknownConditionReason("activated", _exhaustive)

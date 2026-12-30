@@ -35,6 +35,7 @@ export type ActivatedCondition =
     | { ownLifeAtMost: number }
     | { ownAttackerMatches: ResolvedTargetFilter } // アタックしている自分のスピリット/アルティメット（【転神】含む）が絞り込みに合うとき（WSB-14・BS49-XX02）
     | { ownNameCountAtMost: { name: string; count: number } } // F1012-9（CB10-024）：自分のフィールドの指定カード名（完全一致・名前扱い込み）が count 体以下のとき
+    | { ownFieldNameIncludes: string[] } // B35-10（BSC35-A009・A011）：自分のフィールドに、カード名に指定語のそれぞれを含む自分のスピリットがそろっているとき（部分一致・スピリット限定。判定は既存の ownFieldNameIncludes と共通）
 
 // flashSummonFromHand の条件（共有の flashSummonFromHandConditionMet が Board で評価する）。
 // count と atLeast は組で必須にし、Board で数えられるカウンタだけを許す（F12・BSC28-X05-1）
@@ -112,6 +113,7 @@ type EffectDefBase =
           grandwalkers?: GrandwalkerPick // 指定時は条件に合う創界神ネクサスがある間だけ有効（G46-17・BS46-10thX01）
           ownDeckAtLeast?: number // 指定時は自分のデッキが指定枚数以上の間だけ有効（CB08-011）
           auraCondition?: AuraCondition // F3435-5（BSC34-015・BSC35-XA04）：指定時は AuraCondition を満たす間だけ有効（判定は checkAuraCondition を共用）
+          ownSpiritNameIncludes?: string[] // F1012-12（CB10-030）：自分のフィールドにカード名に指定語のいずれかを含むスピリットがいる間だけ有効（判定は cardNameContains）
       }
     | {
           id: string
@@ -161,7 +163,7 @@ type EffectDefBase =
     | {
           id: string
           kind: "flashSummonFromHand" // 手札/手元のこのカードをフラッシュで召喚できる（shared の activeFlashSummonFromHand）。【神速】としては扱わない（Q6291・Q16829）
-          from?: "hand" | "tegamoto" | "handOrTegamotoFaceDown" // 省略時は手札（"hand"）。手元専用（BS37-026・BS37-028 等）は "tegamoto"。"handOrTegamotoFaceDown" は手札と裏向きの手元から召喚できる（BS49-X02・Q7853）
+          from?: "hand" | "tegamoto" | "handOrTegamotoFaceDown" | "handOrTrash" // 省略時は手札（"hand"）。手元専用（BS37-026・BS37-028 等）は "tegamoto"。"handOrTegamotoFaceDown" は手札と裏向きの手元から召喚できる（BS49-X02・Q7853）。"handOrTrash" は手札とトラッシュから通常コストで召喚できる（F1012-28・CB12-009）
           keyword?: Keyword // ラベル（【雷神速】"raishinsoku"・【神速封印】"fuuin" 等）
           levels: null
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" } // 省略時はフラッシュタイミング全般（【神速封印】Q16827）

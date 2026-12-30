@@ -458,7 +458,7 @@ const RULES: RuleDef[] = [
             }
             const isCore = /(?:スピリット\/アルティメット|アルティメット\/スピリット|スピリットかアルティメット)[^。、]*コア/.test(sentence)
             const isDestroy = /(?:スピリット\/アルティメット|アルティメット\/スピリット|スピリットかアルティメット)[^。、]*破壊(?!された|した)/.test(sentence)
-            const isExhaust = /(?:スピリット\/アルティメット|アルティメット\/スピリット|スピリットかアルティメット)[^。、]*疲労(?!した|状態)/.test(sentence)
+            const isExhaust = /(?:スピリット\/アルティメット|アルティメット\/スピリット|スピリットかアルティメット)[^。、]*(?<!重)疲労(?!した|状態)/.test(sentence)
             const isReturn = /(?:スピリット\/アルティメット|アルティメット\/スピリット|スピリットかアルティメット)[^。、]*(?:手札に戻|デッキ[^。、]*戻)(?!った|るとき)/.test(sentence)
             for (const e of entries) {
                 if (isCore) {
@@ -781,6 +781,19 @@ const RULES: RuleDef[] = [
         check: (_block, _sentence, entries) => {
             if (entries.some((e) => hasKeyVal(e, "type", "noHandGain"))) return null
             return { entryId: entries[0]?.id ?? "?", detail: "「手札を増やせない」の文言なのに playerRule noHandGain が無い" }
+        },
+    },
+    {
+        name: "destroyed-own-effects",
+        label: "「この効果で破壊した〜の効果は発揮されない」の destroy が suppressOwnEffects:true か（破壊時だけを止める suppressOnDestroy では「フィールドに残る」「手札に戻る」が止まらない。CONFIRMED_RULES）",
+        pattern: /この効果で破壊した[^。]*の効果は発揮されない/,
+        check: (_block, _sentence, entries) => {
+            for (const e of entries) {
+                if (collectNodes(e, (n) => n.type === "destroy" && n.suppressOnDestroy === true && n.suppressOwnEffects !== true).length > 0) {
+                    return { entryId: e.id, detail: "「この効果で破壊した〜の効果は発揮されない」なのに suppressOwnEffects:true が無い" }
+                }
+            }
+            return null
         },
     },
     {

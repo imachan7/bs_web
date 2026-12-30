@@ -126,6 +126,7 @@ function sendOne(ctx: ActionCtx, action: MoveCards, pid: PlayerId, j: number, ho
             ...(action.keywordResolvedRecord !== undefined ? { keywordResolvedRecord: action.keywordResolvedRecord } : {}),
             ...(action.ignoreSummonCondition ? { ignoreSummonCondition: true as const } : {}),
             ...(action.atEndStep !== undefined ? { atEndStep: action.atEndStep, ...(ctx.sourceCardId !== undefined ? { sourceCardId: ctx.sourceCardId } : {}) } : {}),
+            ...(action.presentedSummonGrants !== undefined && action.presentedSummonGrants.length > 0 ? { presentedSummonGrants: action.presentedSummonGrants } : {}),
         })
         return zone.length < before || state.pendingChoice !== null
     }
@@ -411,6 +412,11 @@ function moveOneAtATime(ctx: ActionCtx, action: MoveCards, cands: number[]): voi
         end()
         return
     }
+    // F0911-27：【超進化】で提示した1枚だけを召喚する（手札に同名カードが2枚あっても選び直さない）
+    if (isSummonMove(action) && action.presentedSingleCard === true) {
+        deliverAskingHost(choosable[0]!)
+        return
+    }
     // 支払いがあるときと「N枚まで」「〜できる」(optional)は候補1枚でも聞く（やめる・支払い元を選ぶ機会がここにしか無い）
     // costBudget（「合計コスト○まで好きなだけ」）も対話では1枚ずつ選ばせ、スキップで終える（#437 SP-2）
     const optional = isPaidMove(action) || action.upTo === true || action.optional === true || action.costBudget !== undefined
@@ -568,7 +574,7 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
                                 sourceCardId: found.src.cardId,
                             })
                         }
-                        ctx.resolve({ type: "revealRest", destPid: zone.pid, rest: mod.dest, ...(action.keywordResolvedRecord ? { keywordResolvedRecord: action.keywordResolvedRecord } : {}) })
+                        ctx.resolve({ type: "revealRest", destPid: zone.pid, rest: mod.dest, addedByOtherEffect: true, ...(action.keywordResolvedRecord ? { keywordResolvedRecord: action.keywordResolvedRecord } : {}) }) // 行き先の置き換えは継続効果の分（B35-1）
                         return
                     }
                 }
@@ -594,7 +600,7 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
         revealCostDeltas = mod.action.revealCostDeltas
         if (mod.consumedOption) chosenOptionForMove = undefined
     }
-    const applyOne = (cardId: string, hostId?: string, hostAsked?: true, override?: { dest: "hand" | "summon" | "placeNexus" | "trash"; exhausted?: true }): EffectAction => ({
+    const applyOne = (cardId: string, hostId?: string, hostAsked?: true, override?: { dest: "hand" | "summon" | "placeNexus" | "trash"; exhausted?: true; addedByOtherEffect?: true }): EffectAction => ({
         type: "revealApplyOne",
         cardId,
         srcPid: zone.pid,
@@ -619,6 +625,7 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
         // 本体の召喚は §4.2 H（回復状態で召喚）の修飾を通す
         ...(override !== undefined ? (override.exhausted ? { exhausted: true as const } : {}) : isSummonMove(action) && summonExhaustedAfterMods(state, owner, self, action.summonedBy, action.exhausted) ? { exhausted: true as const } : {}),
         ...(action.keywordResolvedRecord ? { keywordResolvedRecord: action.keywordResolvedRecord } : {}),
+        ...(override?.addedByOtherEffect ? { addedByOtherEffect: true as const } : {}),
         ...("openedBurstDiscard" in action && action.openedBurstDiscard ? { openedBurstDiscard: true as const } : {}),
         ...(override === undefined && isEffectPayPaid(action.pay) && (dest === "summon" || dest === "summonOrPlace" || dest === "placeNexus") ? { pay: action.pay } : {}),
         ...(override === undefined && isSummonMove(action) && action.asPaidOriginalCost ? { asPaidOriginalCost: true as const } : {}),
@@ -781,7 +788,7 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
                 for (const s of choice.sends) if (s.entry !== undefined) noteCoverage(s.entry, "openedBy")
                 const frames = choice.sends.map((s) =>
                     s.entry !== undefined
-                        ? applyOne(zone.cardIds[s.index]!, undefined, undefined, { dest: s.dest, ...(s.exhausted ? { exhausted: true as const } : {}) })
+                        ? applyOne(zone.cardIds[s.index]!, undefined, undefined, { dest: s.dest, addedByOtherEffect: true, ...(s.exhausted ? { exhausted: true as const } : {}) }) // option 節はオープンされたカード自身の効果（B35-1）
                         : applyOne(zone.cardIds[s.index]!),
                 )
                 const together = frames.length >= 2

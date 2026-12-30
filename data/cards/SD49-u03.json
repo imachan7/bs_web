@@ -84,7 +84,7 @@
             {
               "type": "if",
               "cond": {
-                "revealedAddedToHand": true
+                "revealedAddedToHand": "any"
               },
               "then": {
                 "type": "draw",
@@ -309,7 +309,7 @@
             {
               "type": "if",
               "cond": {
-                "revealedAddedToHand": true
+                "revealedAddedToHand": "any"
               },
               "then": {
                 "type": "remainOnFieldSelf",

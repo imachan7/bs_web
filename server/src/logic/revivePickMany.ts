@@ -1,6 +1,7 @@
 // 復活（reviveOnDestroy.pickMany）の複数選択：同時破壊グループの先頭で、戻す体と破棄する手札を持ち主に選ばせる。
 // 選んだ結果は state.destroyGroup.pickMany に控え、各体の復活判定（revive.ts の tryReviveOnDestroy）が読む。
-import { cardHasColor, cardIsType, canDiscardHand, coreZoneChoiceId, instColors } from "../../../shared/rules"
+import { canDiscardHand, cardHasColor, cardIsType, coreZoneChoiceId, instColors } from "../../../shared/rules"
+import { reservePayableToTrash } from "../../../shared/rules/soulCoreTrashBlock"
 import type { CardInstance, DestroyContext, EffectDef, GameState, PendingChoice, PlayerId, ResumeFrame } from "../type"
 import { coreRemovalAllowed } from "./coreGate"
 import { findInstanceAnywhere, getCard, log, pushResumeFrames, suspend, findBattler } from "./GameState"
@@ -11,7 +12,7 @@ import { canPayOpponentMillCount, collectPickManyEntries, payOpponentMillCount }
 import { canPaySourceCoresToTrash, maxPayableReviveAction, paySourceCoresToTrash, startRevivePickManyPayAction } from "./reviveCostHelpers"
 import { notifyHandDiscardedByEffect } from "./fieldEventTriggers"
 import { soulCoreToTrashBlocked } from "../../../shared/rules/constraints"
-import { normalCoresOn, normalReserveOf } from "./soulCore"
+import { normalCoresOn, normalReserveOf, payCoresToTrash } from "./soulCore"
 
 type Target = { pid: PlayerId; instanceId: string; context?: DestroyContext }
 type ReviveEffect = Extract<EffectDef, { kind: "reviveOnDestroy" }>
@@ -42,15 +43,14 @@ function fieldOrReserveCoreCandidates(state: GameState, pid: PlayerId, keepingId
 function payFieldOrReserveOneToTrash(state: GameState, pid: PlayerId, pick: string): boolean {
     const player = state.players[pid]
     if (pick === coreZoneChoiceId("reserve", pid)) {
-        if ((soulCoreToTrashBlocked(state, pid) ? normalReserveOf(player) : player.reserve) < 1) return false
-        player.reserve -= 1
+        if (reservePayableToTrash(state, pid) < 1) return false
+        payCoresToTrash(player, 1)
     } else {
         const from = [...player.field.spirits, ...player.field.ultimates, ...player.field.nexuses].find((i) => i.instanceId === pick)
         if (!from || (soulCoreToTrashBlocked(state, pid) ? normalCoresOn(player, from) : from.cores) < 1) return false
-        from.cores -= 1
+        payCoresToTrash(player, 1, from)
         checkNexusDeplete(state, pid, from, pid)
     }
-    player.trashCores += 1
     return true
 }
 
@@ -97,6 +97,8 @@ function nextOffer(state: GameState, targets: Target[], context?: DestroyContext
         const source = findInstanceAnywhere(state, row.sourceId)
         const effect = source ? getCard(source.cardId).effects.find((x): x is ReviveEffect => x.kind === "reviveOnDestroy" && x.id === row.effectId) : undefined
         if (!source || !effect) continue
+        // coresToLeaving は reviveCoreDistribute の独自配分 UI で処理する（手札破棄 pickMany に流さない）
+        if (effect.cost?.coresToLeaving !== undefined) continue
         // FP18-13（PB18-U07・Q24462）：該当スピリットが1体でも含まれれば、同時に離れる自分のスピリットすべてを対象に広げる（消滅待機は除く）
         const candidates =
             effect.reviveGroupAll === "allOwnSpirits"

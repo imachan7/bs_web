@@ -44,11 +44,12 @@ export type EffectDefCost =
       ))
     | {
           id: string
-          kind: "symbolWhenSummoningSelf" // このカード自身が召喚されるとき（領域を問わない）、条件に合う自分の場のカードすべてに指定色のシンボルを追加する（BS45-X02 魔界七将デストロードRV）
+          kind: "symbolWhenSummoningSelf" // このカード自身が召喚されるとき、条件に合う自分の場のカードすべてに指定色のシンボルを追加する（BS45-X02・BS50-036）
           levels: null
+          fromHandOnly?: true // 手札から召喚するときだけ有効（BS50-036）
           color: Color
           count: number
-          target: { cardType: "spirit"; nameContains: string }
+          target: { cardType: "spirit"; nameContains: string } | { cardType: "spirit"; family: FamilyFilter }
       }
     | {
           id: string
@@ -422,6 +423,7 @@ export type EffectDefCost =
           colors?: Color[] // scope:"self" のとき複数色を1エントリで書く
           scope?: "self" // 手札のこのカード自身の軽減シンボルに効く（場に無くても発揮。selfOnly の reductionGrant と同じ扱い）
           accelAlso?: true // scope:"self" 限定。「このカード/【アクセル】の軽減シンボルは〜としても扱う」（BS48-XX01。handAbilityEffectiveCost が読む）
+          on?: ("summon" | "change")[] // scope:"self" 限定。どのコストの軽減に効くか（省略時は召喚のみ。F0911-26・CB09-XX01-1 は ["change"]）
           cardColor?: Color
           cardTypes?: CardType[]
           familyFilter?: FamilyFilter // 対象カードが持つ系統（配列＝OR。BS39-061-2）

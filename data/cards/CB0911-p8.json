@@ -1,0 +1,1291 @@
+[
+  {
+    "cardId": "CB09-001",
+    "name": "仮面ライダーガタック マスクドフォーム",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red"
+    ],
+    "family": [
+      "仮面"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\nBP3000以下の相手のスピリット1体を破壊でき、自分のデッキを上から3枚オープンできる。\nその中のカード名に「カブト」/「ガタック」を含むスピリットカード1枚を手札に加える。\n残ったカードは破棄する。\nLv2【キャストオフ】『このスピリットのアタック時』\nこのスピリットを手札に戻すことで、自分の手札にあるカード名：「仮面ライダーガタック ライダーフォーム」1枚を、コストを支払わずに召喚する。\nそうしたとき、BP5000以下の相手のスピリットすべてを破壊する。",
+    "effects": [
+      {
+        "id": "CB09-001-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "upTo": true,
+              "filter": {
+                "maxBp": 3000
+              }
+            },
+            {
+              "type": "if",
+              "optional": true,
+              "then": {
+                "type": "sequence",
+                "keepScope": true,
+                "actions": [
+                  {
+                    "type": "revealOpen",
+                    "count": 3
+                  },
+                  {
+                    "type": "moveCards",
+                    "from": "revealed",
+                    "dest": "hand",
+                    "count": 1,
+                    "pick": {
+                      "cardType": "spirit",
+                      "nameIncludes": [
+                        "カブト",
+                        "ガタック"
+                      ]
+                    }
+                  },
+                  {
+                    "type": "moveCards",
+                    "from": "revealed",
+                    "dest": "trash",
+                    "count": "all"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB09-001-e2",
+        "kind": "triggered",
+        "keyword": "castOff",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "return",
+            "to": "hand",
+            "target": "self"
+          },
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "moveCards",
+                "from": "hand",
+                "count": 1,
+                "dest": "summon",
+                "pay": "free",
+                "pick": {
+                  "cardType": "spirit",
+                  "name": "仮面ライダーガタック ライダーフォーム"
+                }
+              },
+              {
+                "type": "if",
+                "cond": {
+                  "count": "lastMoved",
+                  "atLeast": 1
+                },
+                "then": {
+                  "type": "destroy",
+                  "all": true,
+                  "filter": {
+                    "maxBp": 5000
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB09-002",
+    "name": "仮面ライダーカブト マスクドフォーム",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red"
+    ],
+    "family": [
+      "仮面"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分のデッキを上から3枚オープンできる。\nその中の「カブト」1枚と、「マスクドフォーム」/「ライダーフォーム」1枚を手札に加える。\n残ったカードは破棄する。\nLv2【キャストオフ】『このスピリットのアタック時』\nこのスピリットを手札に戻すことで、自分の手札にあるカード名：「仮面ライダーカブト ライダーフォーム」1枚を、コストを支払わずに召喚する。\nそうしたとき、BP5000以下の相手のスピリットすべてを破壊する。",
+    "effects": [
+      {
+        "id": "CB09-002-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 3
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "hand",
+              "count": 1,
+              "picks": [
+                {
+                  "nameIncludes": "カブト"
+                },
+                {
+                  "nameIncludes": [
+                    "マスクドフォーム",
+                    "ライダーフォーム"
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "trash",
+              "count": "all"
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB09-002-e2",
+        "kind": "triggered",
+        "keyword": "castOff",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "return",
+            "to": "hand",
+            "target": "self"
+          },
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "moveCards",
+                "from": "hand",
+                "count": 1,
+                "dest": "summon",
+                "pay": "free",
+                "pick": {
+                  "cardType": "spirit",
+                  "name": "仮面ライダーカブト ライダーフォーム"
+                }
+              },
+              {
+                "type": "if",
+                "cond": {
+                  "count": "lastMoved",
+                  "atLeast": 1
+                },
+                "then": {
+                  "type": "destroy",
+                  "all": true,
+                  "filter": {
+                    "maxBp": 5000
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB09-004",
+    "name": "仮面ライダーサソード ライダーフォーム",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red"
+    ],
+    "family": [
+      "仮面"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分のトラッシュにあるカード名：「仮面ライダーサソード ライダーフォーム」以外のカード名に「マスクドフォーム」/「ライダーフォーム」/「ハイパーフォーム」を含むカード1枚を手札に戻す。\nLv2【クロックアップ】『このスピリットのアタック時』\nこのスピリットの[ソウルコア]を自分のリザーブに置くことで、このスピリットは効果名に「クロックアップ」を含む効果を持つ相手のスピリット以外からブロックされない。",
+    "effects": [
+      {
+        "id": "CB09-004-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "moveCards",
+          "from": "trash",
+          "count": 1,
+          "dest": "hand",
+          "pick": {
+            "nameExcludes": "仮面ライダーサソード ライダーフォーム",
+            "nameIncludes": [
+              "マスクドフォーム",
+              "ライダーフォーム",
+              "ハイパーフォーム"
+            ]
+          }
+        }
+      },
+      {
+        "id": "CB09-004-e2",
+        "kind": "triggered",
+        "keyword": "clockUp",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveSoulCore",
+            "from": "self",
+            "to": "reserve"
+          },
+          "then": {
+            "type": "timedEffect",
+            "target": "self",
+            "duration": "battle",
+            "whileEntry": true,
+            "endsOnCardSwap": true,
+            "content": [
+              {
+                "type": "unblockable",
+                "opponentOnly": true,
+                "from": {
+                  "anyOf": [
+                    {
+                      "kinds": [
+                        "spirit"
+                      ],
+                      "keywordNameExcludes": "クロックアップ"
+                    },
+                    {
+                      "kinds": [
+                        "ultimate"
+                      ]
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB09-005",
+    "name": "仮面ライダーザビー マスクドフォーム",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [
+      "仮面"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\n相手のネクサス1つを破壊する。\nLv2【キャストオフ】『このスピリットのアタック時』\nこのスピリットを手札に戻すことで、自分の手札にあるカード名：「仮面ライダーザビー ライダーフォーム」1枚を、コストを支払わずに召喚する。\nそうしたとき、BP5000以下の相手のスピリットすべてを破壊する。",
+    "effects": [
+      {
+        "id": "CB09-005-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "nexus": "only",
+          "count": 1
+        }
+      },
+      {
+        "id": "CB09-005-e2",
+        "kind": "triggered",
+        "keyword": "castOff",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "return",
+            "to": "hand",
+            "target": "self"
+          },
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "moveCards",
+                "from": "hand",
+                "count": 1,
+                "dest": "summon",
+                "pay": "free",
+                "pick": {
+                  "cardType": "spirit",
+                  "name": "仮面ライダーザビー ライダーフォーム"
+                }
+              },
+              {
+                "type": "if",
+                "cond": {
+                  "count": "lastMoved",
+                  "atLeast": 1
+                },
+                "then": {
+                  "type": "destroy",
+                  "all": true,
+                  "filter": {
+                    "maxBp": 5000
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB09-009",
+    "name": "仮面ライダーカブト ライダーフォーム",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [
+      "仮面"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2【クロックアップ】『このスピリットのアタック時』\nこのスピリットの[ソウルコア]を自分のリザーブに置くことで、このスピリットは効果名に「クロックアップ」を含む効果を持つ相手のスピリット以外からブロックされない。\nLv2【ハイパーキャストオフ】『このスピリットのアタック時』\n自分のライフが3以下のとき、このスピリットは自分の手札にあるカード名：「仮面ライダーカブト ハイパーフォーム」と回復状態で入れ替えられる。",
+    "effects": [
+      {
+        "id": "CB09-009-e1",
+        "kind": "triggered",
+        "keyword": "clockUp",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveSoulCore",
+            "from": "self",
+            "to": "reserve"
+          },
+          "then": {
+            "type": "timedEffect",
+            "target": "self",
+            "duration": "battle",
+            "whileEntry": true,
+            "endsOnCardSwap": true,
+            "content": [
+              {
+                "type": "unblockable",
+                "opponentOnly": true,
+                "from": {
+                  "anyOf": [
+                    {
+                      "kinds": [
+                        "spirit"
+                      ],
+                      "keywordNameExcludes": "クロックアップ"
+                    },
+                    {
+                      "kinds": [
+                        "ultimate"
+                      ]
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "CB09-009-e2",
+        "kind": "triggered",
+        "keyword": "hyperCastOff",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": true,
+        "condition": {
+          "ownLifeAtMost": 3
+        },
+        "action": {
+          "type": "swapSelfWithZone",
+          "zones": [
+            "hand"
+          ],
+          "pick": {
+            "cardType": "spirit",
+            "name": "仮面ライダーカブト ハイパーフォーム"
+          },
+          "refreshed": true
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB09-013",
+    "name": "仮面ライダードレイク ライダーフォーム",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "仮面"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットのアタック時』\n系統：「氷姫」/「戦姫」/「詩姫」/「天霊」/「楽族」を持つ自分のスピリット1体を回復させる。\nLv2【クロックアップ】『このスピリットのアタック時』\nこのスピリットの[ソウルコア]を自分のリザーブに置くことで、このスピリットは効果名に「クロックアップ」を含む効果を持つ相手のスピリット以外からブロックされない。",
+    "effects": [
+      {
+        "id": "CB09-013-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "refresh",
+          "count": 1,
+          "filter": {
+            "family": [
+              "氷姫",
+              "戦姫",
+              "詩姫",
+              "天霊",
+              "楽族"
+            ]
+          }
+        }
+      },
+      {
+        "id": "CB09-013-e2",
+        "kind": "triggered",
+        "keyword": "clockUp",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveSoulCore",
+            "from": "self",
+            "to": "reserve"
+          },
+          "then": {
+            "type": "timedEffect",
+            "target": "self",
+            "duration": "battle",
+            "whileEntry": true,
+            "endsOnCardSwap": true,
+            "content": [
+              {
+                "type": "unblockable",
+                "opponentOnly": true,
+                "from": {
+                  "anyOf": [
+                    {
+                      "kinds": [
+                        "spirit"
+                      ],
+                      "keywordNameExcludes": "クロックアップ"
+                    },
+                    {
+                      "kinds": [
+                        "ultimate"
+                      ]
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB09-015",
+    "name": "仮面ライダーガタック ライダーフォーム",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "仮面"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\nBP7000以下の相手のスピリット2体を破壊する。\nこの効果で破壊したスピリット1体につき、自分はデッキから1枚ドローする。\nLv1･Lv2･Lv3【クロックアップ】『このスピリットのアタック時』\nこのスピリットの[ソウルコア]を自分のリザーブに置くことで、このスピリットは効果名に「クロックアップ」を含む効果を持つ相手のスピリット以外からブロックされない。",
+    "effects": [
+      {
+        "id": "CB09-015-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 2,
+          "filter": {
+            "maxBp": 7000
+          },
+          "drawPerDestroyed": 1
+        }
+      },
+      {
+        "id": "CB09-015-e2",
+        "kind": "triggered",
+        "keyword": "clockUp",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveSoulCore",
+            "from": "self",
+            "to": "reserve"
+          },
+          "then": {
+            "type": "timedEffect",
+            "target": "self",
+            "duration": "battle",
+            "whileEntry": true,
+            "endsOnCardSwap": true,
+            "content": [
+              {
+                "type": "unblockable",
+                "opponentOnly": true,
+                "from": {
+                  "anyOf": [
+                    {
+                      "kinds": [
+                        "spirit"
+                      ],
+                      "keywordNameExcludes": "クロックアップ"
+                    },
+                    {
+                      "kinds": [
+                        "ultimate"
+                      ]
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB09-016",
+    "name": "仮面ライダーザビー ライダーフォーム",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "仮面"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1『お互いのエンドステップ』\nこのスピリットを破壊する。\nLv1･Lv2･Lv3『このスピリットの召喚/アタック時』\nBP7000以下の相手のスピリット1体を破壊する。\nこの効果で破壊したスピリットの効果は発揮されない。\nLv1･Lv2･Lv3【クロックアップ】『このスピリットのアタック時』\nこのスピリットの[ソウルコア]を自分のリザーブに置くことで、このスピリットは効果名に「クロックアップ」を含む効果を持つ相手のスピリット以外からブロックされない。",
+    "effects": [
+      {
+        "id": "CB09-016-e1",
+        "kind": "step",
+        "step": "end",
+        "turn": "both",
+        "levels": [
+          1
+        ],
+        "action": {
+          "type": "destroy",
+          "target": "self",
+          "count": 1
+        }
+      },
+      {
+        "id": "CB09-016-e2a",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "maxBp": 7000
+          },
+          "suppressOwnEffects": true
+        }
+      },
+      {
+        "id": "CB09-016-e2b",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "maxBp": 7000
+          },
+          "suppressOwnEffects": true
+        }
+      },
+      {
+        "id": "CB09-016-e3",
+        "kind": "triggered",
+        "keyword": "clockUp",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveSoulCore",
+            "from": "self",
+            "to": "reserve"
+          },
+          "then": {
+            "type": "timedEffect",
+            "target": "self",
+            "duration": "battle",
+            "whileEntry": true,
+            "endsOnCardSwap": true,
+            "content": [
+              {
+                "type": "unblockable",
+                "opponentOnly": true,
+                "from": {
+                  "anyOf": [
+                    {
+                      "kinds": [
+                        "spirit"
+                      ],
+                      "keywordNameExcludes": "クロックアップ"
+                    },
+                    {
+                      "kinds": [
+                        "ultimate"
+                      ]
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB09-025",
+    "name": "仮面ライダーカブト ライダーフォーム ［2］",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "仮面"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "自分のトラッシュに系統：「仮面」を持つカードがある間、セットしているこのカードは相手の効果を受けない。\n【バースト：自分のライフ減少後】\nBP10000以下の相手のスピリット/アルティメット3体を破壊する。\nこの効果発揮後、このカードをコストを支払わずに召喚する。\nLv1･Lv2･Lv3【クロックアップ】『このスピリットのアタック時』\nこのスピリットの[ソウルコア]をリザーブに置くことで、このスピリットは効果名に「クロックアップ」を含む効果を持つ相手のスピリット以外からブロックされない。",
+    "effects": [
+      {
+        "id": "CB09-025-e1",
+        "kind": "burstSetImmunity",
+        "from": "opponent",
+        "condition": {
+          "family": "仮面"
+        }
+      },
+      {
+        "id": "CB09-025-e2",
+        "kind": "burst",
+        "event": "ownLifeDamaged",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 3,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ],
+                "maxBp": 10000
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "summon",
+              "from": "burst"
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB09-025-e3",
+        "kind": "triggered",
+        "keyword": "clockUp",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveSoulCore",
+            "from": "self",
+            "to": "reserve"
+          },
+          "then": {
+            "type": "timedEffect",
+            "target": "self",
+            "duration": "battle",
+            "whileEntry": true,
+            "endsOnCardSwap": true,
+            "content": [
+              {
+                "type": "unblockable",
+                "opponentOnly": true,
+                "from": {
+                  "anyOf": [
+                    {
+                      "kinds": [
+                        "spirit"
+                      ],
+                      "keywordNameExcludes": "クロックアップ"
+                    },
+                    {
+                      "kinds": [
+                        "ultimate"
+                      ]
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB10-001",
+    "name": "仮面ライダーサソード マスクドフォーム",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 2,
+    "reduction": [
+      "red"
+    ],
+    "family": [
+      "仮面"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2【キャストオフ】『このスピリットのアタック時』\nこのスピリットを手札に戻すことで、自分の手札にあるカード名：「仮面ライダーサソード ライダーフォーム」1枚を、コストを支払わずに召喚する。\nそうしたとき、BP5000以下の相手のスピリットすべてを破壊する。\nLv2『このスピリットのアタック時』\n自分はデッキから1枚ドローする。",
+    "effects": [
+      {
+        "id": "CB10-001-e1",
+        "kind": "triggered",
+        "keyword": "castOff",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "return",
+            "to": "hand",
+            "target": "self"
+          },
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "moveCards",
+                "from": "hand",
+                "count": 1,
+                "dest": "summon",
+                "pay": "free",
+                "pick": {
+                  "cardType": "spirit",
+                  "name": "仮面ライダーサソード ライダーフォーム"
+                }
+              },
+              {
+                "type": "if",
+                "cond": {
+                  "count": "lastMoved",
+                  "atLeast": 1
+                },
+                "then": {
+                  "type": "destroy",
+                  "all": true,
+                  "filter": {
+                    "maxBp": 5000
+                  }
+                }
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "CB10-001-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "draw",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB10-002",
+    "name": "仮面ライダードレイク マスクドフォーム",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red"
+    ],
+    "family": [
+      "仮面"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットのアタック時』\n自分のデッキを上から3枚オープンできる。\nその中のカード名に「ライダーフォーム」/「ハイパーフォーム」を含むカードすべてを手札に加える。\n残ったカードは好きな順番でデッキの下に戻す。\nLv2【キャストオフ】『このスピリットのアタック時』\nこのスピリットを手札に戻すことで、自分の手札にあるカード名：「仮面ライダードレイク ライダーフォーム」1枚を、コストを支払わずに召喚する。\nそうしたとき、BP5000以下の相手のスピリットすべてを破壊する。",
+    "effects": [
+      {
+        "id": "CB10-002-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 3
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "hand",
+              "count": "all",
+              "pick": {
+                "nameIncludes": [
+                  "ライダーフォーム",
+                  "ハイパーフォーム"
+                ]
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "deckBottom",
+              "count": "all"
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB10-002-e2",
+        "kind": "triggered",
+        "keyword": "castOff",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "return",
+            "to": "hand",
+            "target": "self"
+          },
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "moveCards",
+                "from": "hand",
+                "count": 1,
+                "dest": "summon",
+                "pay": "free",
+                "pick": {
+                  "cardType": "spirit",
+                  "name": "仮面ライダードレイク ライダーフォーム"
+                }
+              },
+              {
+                "type": "if",
+                "cond": {
+                  "count": "lastMoved",
+                  "atLeast": 1
+                },
+                "then": {
+                  "type": "destroy",
+                  "all": true,
+                  "filter": {
+                    "maxBp": 5000
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    ]
+  }
+]

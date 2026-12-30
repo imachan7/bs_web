@@ -1,4 +1,5 @@
 // [ソウルコア]をトラッシュに置けない制約の判定（shared/rules/constraints.ts から切り出し）
+import { normalReserveOf } from "./coreGate"
 import type { PlayerId } from "../../server/src/type"
 import type { Board } from "../board"
 import { card } from "../cardDb"
@@ -32,4 +33,9 @@ export function soulCoreToTrashBlocked(board: Board, pid: PlayerId): boolean {
         }
     }
     return false
+}
+
+// トラッシュへの支払いに使えるリザーブのコアの数（[ソウルコア]をトラッシュに置けない間は、通常コアだけ）
+export function reservePayableToTrash(board: Board, pid: PlayerId): number {
+    return soulCoreToTrashBlocked(board, pid) ? normalReserveOf(board.players[pid]) : board.players[pid].reserve
 }
