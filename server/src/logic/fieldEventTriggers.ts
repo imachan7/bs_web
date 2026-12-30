@@ -272,6 +272,8 @@ export function fireFieldEventTriggers(
         effectOwnerPid?: PlayerId
         // この出来事をきっかけに条件を満たすバーストの発動を止める対象陣営（F10）
         burstForbiddenFor?: PlayerId
+        // この出来事をきっかけに条件を満たすバーストの効果発揮だけを止める対象陣営（CB12-018 Q14058）
+        burstEffectDeniedFor?: PlayerId | "both"
         // 疲労イベント限定：疲労させた効果の実行者と発生源種別（効果によらない疲労＝アタック宣言等では undefined。causedByOwnEffect の判定に使う）
         causePid?: PlayerId
         causeType?: CardType
@@ -1354,21 +1356,35 @@ export function fireFieldEventTriggers(
     // （同じ減少で2回聞かないため。断ると宣言済みの重複防止が効かないので、2回目は出てしまう。
     // #887 指摘）。ownLifeDamaged の誘発はそれでも出口まで遅らせる（下の holdFor は
     // skipBurst とは無関係に HELD_EVENTS＋効果の中で決める）
-    const burstCheck = (): EventBurstCheck =>
-        event === "ownLifeLost"
-            ? { pid, event: "ownLifeDamaged", ...(eventInfo !== undefined ? { info: eventInfo } : {}) }
-            : {
-                  pid,
-                  event,
-                  ...(selfOverride ? { subject: { pid: selfOverride.pid, cardId: selfOverride.inst.cardId } } : {}),
-                  ...(eventColors !== undefined ? { colors: eventColors } : {}),
-                  ...(targetInstanceId !== undefined ? { targetInstanceId } : {}),
-                  ...(event === "opponentHandAdded"
-                      ? { info: { ...eventInfo, ...(eventCount !== undefined ? { count: eventCount } : {}), byOpponentEffect: eventInfo?.byOpponentEffect ?? (state.currentEffectSource !== undefined && state.currentEffectSource.pid !== pid) } }
-                      : eventInfo !== undefined
-                        ? { info: eventInfo }
-                        : {}),
-              }
+    const mergedBurstEffectDeniedFor = (): PlayerId | "both" | undefined => {
+        const a = eventInfo?.burstEffectDeniedFor
+        const b = state.currentEffectSource?.denyBurstEffect
+        if (a === undefined) return b
+        if (b === undefined || a === b) return a
+        return "both"
+    }
+    const burstCheck = (): EventBurstCheck => {
+        const deniedFor = mergedBurstEffectDeniedFor()
+        const withDenied = (base: EventBurstCheck["info"]): EventBurstCheck["info"] =>
+            deniedFor !== undefined ? { ...base, burstEffectDeniedFor: deniedFor } : base
+        if (event === "ownLifeLost") {
+            const info = withDenied(eventInfo)
+            return { pid, event: "ownLifeDamaged", ...(info !== undefined ? { info } : {}) }
+        }
+        const info = withDenied(
+            event === "opponentHandAdded"
+                ? { ...eventInfo, ...(eventCount !== undefined ? { count: eventCount } : {}), byOpponentEffect: eventInfo?.byOpponentEffect ?? (state.currentEffectSource !== undefined && state.currentEffectSource.pid !== pid) }
+                : eventInfo,
+        )
+        return {
+            pid,
+            event,
+            ...(selfOverride ? { subject: { pid: selfOverride.pid, cardId: selfOverride.inst.cardId } } : {}),
+            ...(eventColors !== undefined ? { colors: eventColors } : {}),
+            ...(targetInstanceId !== undefined ? { targetInstanceId } : {}),
+            ...(info !== undefined ? { info } : {}),
+        }
+    }
     // 効果の中の出来事は、出来事の時点で誘発を集め、効果の出口でまとめて解決する（derivedSettle.ts）。
     // skipBurst は末尾のバースト判定だけを飛ばす印で、遅らせるかどうかとは無関係にする
     // （#887 指摘：lifeCrush の ownLifeDamaged はバーストを聞かずに遅らせる必要がある。

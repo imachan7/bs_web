@@ -756,7 +756,7 @@ export function chooseBraveSummon(choice: string): void {
 }
 
 // 《煌臨》の対象（煌臨元スピリット）を選ばせる
-function openKourinSelect(handIndex: number, cardId: string, candidateIds: string[], fromTegamoto?: true, fromTrash?: true): void {
+function openKourinSelect(handIndex: number, cardId: string, candidateIds: string[], fromTegamoto?: true, fromTrash?: true, payLifeToVoid?: true): void {
     if (!view) return
     ui.targeting = null
     ui.awakenTarget = null
@@ -776,6 +776,7 @@ function openKourinSelect(handIndex: number, cardId: string, candidateIds: strin
         cardId,
         candidateIds,
         ...(fromTrash ? { fromTrash: true as const } : fromTegamoto ? { fromTegamoto: true as const } : {}),
+        ...(payLifeToVoid ? { payLifeToVoid: true as const } : {}),
     }
     rerender()
 }
@@ -808,7 +809,7 @@ export function executeHandUsageOption(handIndex: number, card: CardData, opt: H
     } else if (opt.kind === "handSwap") {
         send(opt.action)
     } else if (opt.kind === "kourin") {
-        openKourinSelect(handIndex, card.cardId, opt.candidateIds, fromTegamoto)
+        openKourinSelect(handIndex, card.cardId, opt.candidateIds, fromTegamoto, undefined, opt.action.payLifeToVoid)
     } else if (opt.kind === "setBurst") {
         onBurstSetClick(handIndex, fromTegamoto)
     } else {

@@ -69,6 +69,7 @@ export function resolvePostStackOriginEffects(
     onDone: (summonedOriginInstanceId?: string) => void,
     stackedOnto?: StackedOntoInfo,
     originFreeSummonEffectId?: string,
+    noOwnBurst?: true,
 ): void {
     if (originCardId === undefined || !(target.kourinOrigins ?? []).includes(originCardId)) {
         onDone()
@@ -89,6 +90,7 @@ export function resolvePostStackOriginEffects(
                     targetInstanceId: target.instanceId,
                     originCardId,
                     fromLife,
+                    ...(noOwnBurst ? { noOwnBurst } : {}),
                     ...(stackedOnto ? { stackedOnto } : {}),
                 },
                 selfInstanceId: target.instanceId,
@@ -104,7 +106,7 @@ export function resolvePostStackOriginEffects(
                 {
                     kind: "action",
                     actorPid: pid,
-                    action: { type: "kourinAfterPostStackInternal", targetInstanceId: target.instanceId, fromLife, ...(stackedOnto ? { stackedOnto } : {}) },
+                    action: { type: "kourinAfterPostStackInternal", targetInstanceId: target.instanceId, fromLife, ...(noOwnBurst ? { noOwnBurst } : {}), ...(stackedOnto ? { stackedOnto } : {}) },
                     selfInstanceId: null,
                 },
             ])
@@ -156,6 +158,7 @@ function canPayKourinOriginSummon(state: GameState, pid: PlayerId, cardId: strin
                         targetInstanceId: target.instanceId,
                         originCardId,
                         fromLife,
+                        ...(noOwnBurst ? { noOwnBurst } : {}),
                         originFreeSummonEffectId,
                         stage: "ask",
                         ...(stackedOnto ? { stackedOnto } : {}),
@@ -178,6 +181,7 @@ function canPayKourinOriginSummon(state: GameState, pid: PlayerId, cardId: strin
                     targetInstanceId: target.instanceId,
                     originCardId,
                     fromLife,
+                    ...(noOwnBurst ? { noOwnBurst } : {}),
                     originFreeSummonEffectId,
                     stage: "summon",
                     ...(stackedOnto ? { stackedOnto } : {}),
@@ -196,6 +200,7 @@ function canPayKourinOriginSummon(state: GameState, pid: PlayerId, cardId: strin
                             type: "kourinAfterPostStackInternal",
                             targetInstanceId: target.instanceId,
                             fromLife,
+                            ...(noOwnBurst ? { noOwnBurst } : {}),
                             ...(stackedOnto ? { stackedOnto } : {}),
                             ...(summonedOriginInstanceId !== undefined ? { summonedOriginInstanceId } : {}),
                         },
@@ -220,6 +225,7 @@ const handlers = {
             type: "kourinAfterPostStackInternal" as const,
             targetInstanceId: action.targetInstanceId,
             fromLife: action.fromLife,
+            ...(action.noOwnBurst ? { noOwnBurst: action.noOwnBurst } : {}),
             ...(action.stackedOnto ? { stackedOnto: action.stackedOnto } : {}),
         }
 
@@ -248,6 +254,7 @@ const handlers = {
                         targetInstanceId: action.targetInstanceId,
                         originCardId: action.originCardId,
                         fromLife: action.fromLife,
+                        ...(action.noOwnBurst ? { noOwnBurst: action.noOwnBurst } : {}),
                         originFreeSummonEffectId: action.originFreeSummonEffectId!,
                         stage: "summon",
                         ...(action.stackedOnto ? { stackedOnto: action.stackedOnto } : {}),

@@ -7,7 +7,7 @@ import { noteCoverage } from "../../../shared/coverage"
 import type { ActionCtx } from "./actions/types"
 import type { PickProgress } from "./pickTargets"
 import { currentLevel, getCard, log, opponentOf, suspend, findBattler } from "./GameState"
-import { isResisted } from "./EffectModules"
+import { findSpiritAny, gateTargetedApply, isResisted } from "./EffectModules"
 import { askRedirectOrKagemusha, kagemushaHandCandidates, kourinOriginRedirectCandidates } from "./kagemusha"
 import { askTargetProtectSummon, protectSummonHandCandidates } from "./targetProtectSummon"
 
@@ -124,7 +124,8 @@ export function settleTargets(
     return null
 }
 
-// 「すべて」のように、一覧を作ってから適用する action 用。一覧のまま進めるなら一覧（付け替えたら絞った一覧）、確認を出したら null
+// 「すべて」のように、一覧を作ってから適用する action 用。一覧のまま進めるなら一覧（付け替えたら絞った一覧）、確認を出したら null。
+// scope:"area" のときは付け替え確定後、対象1体ごとに「払って受けないか」の関門（gateTargetedApply）を通し、防いだ個体を除いた一覧を返す
 export function settleList<T extends { instanceId: string }>(
     ctx: ActionCtx,
     action: EffectAction & PickProgress,
@@ -132,8 +133,42 @@ export function settleList<T extends { instanceId: string }>(
     attempt: EffectAttempt,
 ): T[] | null {
     const ids = list.map((t) => t.instanceId)
-    const settled = settleTargets(ctx, action, ids, ids, attempt)
-    return settled === null ? null : list.filter((t) => settled.includes(t.instanceId))
+    const inGateProgress = action.picked !== undefined && action.picked.settled !== true
+    const targetIds = inGateProgress ? action.picked!.ids : settleTargets(ctx, action, ids, ids, attempt)
+    if (targetIds === null) return null
+    if (attempt.scope !== "area") {
+        return list.filter((t) => targetIds.includes(t.instanceId))
+    }
+    const redirected = redirectedTargetId(ctx, action)
+    const passed = [...(action.picked?.passed ?? [])]
+    const failed = [...(action.picked?.failed ?? [])]
+    const { choosing: _choosing, ...actionWithoutChoosing } = action
+    for (const id of targetIds) {
+        if (passed.includes(id) || failed.includes(id)) continue
+        const found = findSpiritAny(ctx.state, id)
+        if (!found || found.pid === ctx.owner) {
+            passed.push(id)
+            continue
+        }
+        const resume = {
+            ...actionWithoutChoosing,
+            picked: {
+                ids: targetIds,
+                passed,
+                failed,
+                ...(redirected !== undefined ? { redirectedTo: redirected } : {}),
+            },
+        } as unknown as EffectAction
+        const r = gateTargetedApply(ctx.state, found.pid, found.inst, attempt, resume, ctx.self, ctx.sourceName)
+        if (r === "asked") return null
+        if (r) {
+            log(ctx.state, `${getCard(found.inst.cardId).name}は${ctx.sourceName}の効果を受けなかった（${r.label}）。`)
+            failed.push(id)
+        } else {
+            passed.push(id)
+        }
+    }
+    return list.filter((t) => passed.includes(t.instanceId))
 }
 
 // 付け替えの答えで再入したとき、元の指定で選ばれていた1体。再入でなければ undefined。
@@ -146,8 +181,8 @@ export function redirectReentryId(action: EffectAction & PickProgress): string |
 // 付け替えが起きていない（断った／未回答）なら undefined。
 // 付け替え先が条件不一致や耐性で受けられない場合でも、付け替え自体は起きているのでその id を返す
 export function redirectedTargetId(ctx: ActionCtx, action: EffectAction & PickProgress): string | undefined {
+    if (action.picked?.redirectedTo !== undefined) return action.picked.redirectedTo
     if (action.picked?.settled !== true) return undefined
-    if (action.picked.redirectedTo !== undefined) return action.picked.redirectedTo
     return ctx.targetInstanceId
 }
 

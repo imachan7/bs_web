@@ -181,15 +181,7 @@ const bpMinus: ActionHandler<"bpMinus"> = (ctx, action) => {
         const areaAttempt = attemptOf(ctx, "other", "area", action.pierce !== undefined ? { pierce: action.pierce } : undefined)
         const settled = settleList(ctx, action, targetableSpirits(state, opp, (s) => !excluded.includes(s.instanceId) && matchesTarget(state, opp, s, filter, self?.instanceId), filter), areaAttempt)
         if (settled === null) return
-        const doneIds = [...excluded]
         for (const t of settled) {
-            if (askPayToNegateIfNeeded(state, opp, t, areaAttempt, { ...action, excludeIds: doneIds }, self, sourceName)) return
-            const resisted = resistanceAgainst(state, opp, t, areaAttempt)
-            doneIds.push(t.instanceId)
-            if (resisted) {
-                log(state, `${getCard(t.cardId).name}は${sourceName}の効果を受けなかった（${resisted.label}）。`)
-                continue
-            }
             // onlyRecordNewlyZero（BS28-044）：この効果で BP0 になった個体だけを控える。
             // recordBp は即座に反映されるので、下げた直後の実効BPで判定できる
             const beforeBp = action.onlyRecordNewlyZero ? effectiveBp(state, opp, t) : 0

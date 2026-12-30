@@ -1558,18 +1558,49 @@ const payNegateDecideHandler: ActionHandler<"payNegateDecide"> = (ctx, action) =
         return
     }
     const defender = state.players[found.pid]
-    if (chosenCardIndex !== undefined && chosenCardIndex < defender.hand.length) {
-        const discarded = defender.hand.splice(chosenCardIndex, 1)
-        defender.trashCards.push(...discarded)
-        notifyCardsPutToTrashByEffect(state, found.pid, discarded.map((cardId) => ({ cardId, from: "hand" as const })))
-        const names = discarded.map((id) => getCard(id).name).join("、")
-        log(
-            state,
-            `${action.sourceName}：${defender.name}は手札「${names}」を破棄し、${getCard(found.inst.cardId).name}は効果を受けなかった。`,
-        )
-        state.payNegateDecision = { targetInstanceId: action.targetInstanceId, paid: true, label: "手札を破棄して効果を受けなかった" }
-        const onceSrc = action.once && findInstanceAnywhere(state, action.once.sourceInstanceId)
-        if (action.once && onceSrc) markOnceUsed(state, found.pid, onceSrc, { id: action.once.effectId }, "triggeredUsedTurn")
+    const prevChosen = action.chosenIndices ?? []
+    if (chosenCardIndex !== undefined && chosenCardIndex < defender.hand.length && !prevChosen.includes(chosenCardIndex)) {
+        const nextChosen = [...prevChosen, chosenCardIndex]
+        if (nextChosen.length < action.discardCount) {
+            const remainingIndices = defender.hand.map((_, i) => i).filter((i) => !nextChosen.includes(i))
+            if (remainingIndices.length > 0) {
+                requestCardChoice(
+                    state,
+                    ctx.owner,
+                    `${action.sourceName}：破棄する手札を選んでください（${nextChosen.length + 1}/${action.discardCount}枚目・選ばなければ効果を受けます）`,
+                    "hand",
+                    remainingIndices,
+                    true,
+                    { ...action, chosenIndices: nextChosen },
+                    ctx.self,
+                    false,
+                    true,
+                    found.pid,
+                )
+                return
+            }
+        }
+        if (nextChosen.length >= action.discardCount) {
+            const sortedDesc = [...nextChosen].sort((a, b) => b - a)
+            const discarded: string[] = []
+            for (const idx of sortedDesc) {
+                const [id] = defender.hand.splice(idx, 1)
+                if (id !== undefined) discarded.push(id)
+            }
+            discarded.reverse()
+            defender.trashCards.push(...discarded)
+            notifyCardsPutToTrashByEffect(state, found.pid, discarded.map((cardId) => ({ cardId, from: "hand" as const })))
+            const names = discarded.map((id) => getCard(id).name).join("、")
+            log(
+                state,
+                `${action.sourceName}：${defender.name}は手札「${names}」を破棄し、${getCard(found.inst.cardId).name}は効果を受けなかった。`,
+            )
+            state.payNegateDecision = { targetInstanceId: action.targetInstanceId, paid: true, label: "手札を破棄して効果を受けなかった" }
+            const onceSrc = action.once && findInstanceAnywhere(state, action.once.sourceInstanceId)
+            if (action.once && onceSrc) markOnceUsed(state, found.pid, onceSrc, { id: action.once.effectId }, "triggeredUsedTurn")
+        } else {
+            state.payNegateDecision = { targetInstanceId: action.targetInstanceId, paid: false }
+        }
     } else {
         state.payNegateDecision = { targetInstanceId: action.targetInstanceId, paid: false }
     }
@@ -1759,6 +1790,20 @@ const suppressOpponentBurstHandler: ActionHandler<"suppressOpponentBurst"> = (ct
     unknownCondition("suppressOpponentBurst.condTiming", timing)
 }
 
+const denyBurstEffectHandler: ActionHandler<"denyBurstEffect"> = (ctx, action) => {
+    const prev = ctx.denyBurstEffect
+    let next: PlayerId | "both"
+    if (action.side === "both") next = "both"
+    else if (action.side === "own") next = ctx.owner
+    else if (action.side === "opponent") next = ctx.opp
+    else {
+        unknownCondition("denyBurstEffect.side", action.side)
+        return
+    }
+    const merged: PlayerId | "both" = prev === undefined || prev === next ? next : "both"
+    ctx.resolve(action.action, { denyBurstEffect: merged })
+}
+
 const suppressOpponentEffectsAndBurstsInternalHandler: ActionHandler<"suppressOpponentEffectsAndBurstsInternal"> = (ctx, action) => {
     const slot = ctx.state.derivedItems?.find((d) => d.effectId === action.effectId)
     if (slot !== undefined) {
@@ -1907,6 +1952,7 @@ const handlers = {
         }
     },
     suppressOpponentBurst: suppressOpponentBurstHandler,
+    denyBurstEffect: denyBurstEffectHandler,
     deferredEventBurstInternal: (ctx, action) => fireEventBursts(ctx.state, [action.check]),
     suppressOpponentEffectsAndBurstsInternal: suppressOpponentEffectsAndBurstsInternalHandler,
     flushDeferredEventBurstsInternal: flushDeferredEventBurstsInternalHandler,
