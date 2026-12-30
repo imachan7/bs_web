@@ -530,7 +530,7 @@ console.log("=== 11. BS51-090 鉄壁ノ盾（フラッシュ） ===")
     const s = game("090-e2")
     const amaterasu = putNexus(s, "p1", T_AMATERASU, 2)
     const atk = putSpirit(s, "p2", HOST5, 1) // コスト5
-    const other = putSpirit(s, "p2", VANILLA, 1)
+    const other = putSpirit(s, "p2", COST10, 1) // 戻し対象の自動選択（高コスト側）にしてアタッカーを残す
     s.players.p1.hand = [C090]
     opponentAttackFlash(s, atk.instanceId)
     assert(handleAction(s, "p1", { type: "castMagic", handIndex: 0, timing: "flash" }) === null, "090-e2: フラッシュ使用")
@@ -541,10 +541,9 @@ console.log("=== 11. BS51-090 鉄壁ノ盾（フラッシュ） ===")
     for (let i = 0; i < 4 && s.isFlashTiming; i++) {
         if (handleAction(s, s.priorityPlayer, { type: "pass" }) !== null) break
     }
-    if (s.players.p2.field.spirits.some((x) => x.instanceId === atk.instanceId)) {
-        assert(handleAction(s, "p1", { type: "takeLife" }) === null, "090-e2: ライフを受ける")
-        assert(s.players.p1.life === 5, `090-e2: コスト4以上のアタックではライフが減らない (life=${s.players.p1.life})`)
-    }
+    assert(s.players.p2.field.spirits.some((x) => x.instanceId === atk.instanceId), "090-e2: アタッカーは場に残る")
+    assert(handleAction(s, "p1", { type: "takeLife" }) === null, "090-e2: ライフを受ける")
+    assert(s.players.p1.life === 5, `090-e2: コスト4以上のアタックではライフが減らない (life=${s.players.p1.life})`)
 }
 
 console.log("=== 12. BS51-RV006 咎人の骨剣エグゼキューショナーズ ===")
