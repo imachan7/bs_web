@@ -26,6 +26,7 @@ import { placeDenial, summonDenial } from "../summonGate"
 import { notifyHandDiscardedByEffect, notifyHandGained, queueHandReduced, payCost, recordTimed, summonFreeFromHandIndex, summonFreeFromTegamotoIndex, summonFreeFromTrashIndex } from "../EffectModules"
 import { notifyOwnFieldMagicPlaced, tryFreeSummonOnHandDiscard } from "../handFreeSummon"
 import { notifyCardsPutToTrashByEffect } from "../zones/putToTrash"
+import { openedReturnsToTrash } from "../openedReturnToTrash"
 import { commitTegamotoDiscardOrExclude } from "../zones/tegamotoLeave"
 import { handGainCapRemaining, handGainDenial, pushHandAndRecord } from "../handGate"
 import { canDiscardHand } from "../../../../shared/rules"
@@ -1552,6 +1553,13 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
         if (zone === player.hand && movedIds.length > 0) queueHandReduced(state, zonePid, movedIds.length)
         recordMoved(state, movedIds)
         const names = `「${movedIds.map((id) => getCard(id).name).join("、")}」`
+        // オープンされてデッキに戻るはずのカードを、トラッシュへ置く効果（BS51-X06 Lv2。Q8152）
+        if (toDeck && effectiveFrom(action) === "revealed" && openedReturnsToTrash(state, owner, zonePid, self)) {
+            state.players[zonePid].trashCards.push(...movedIds)
+            log(state, `${sourceName}：オープンされた${names}はデッキに戻らず、トラッシュに置かれた。`)
+            notifyCardsPutToTrashByEffect(state, zonePid, movedIds.map((cardId) => ({ cardId, from: "revealed" as const })))
+            return
+        }
         if (toDeck) {
             if (action.dest === "deckTop") {
                 for (const id of movedIds) {

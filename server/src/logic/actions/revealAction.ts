@@ -32,8 +32,9 @@ import { pushDeckBottomWithTegamotoOffer } from "../zones/deckBottomToTegamoto"
 import { placeDetachedMagicOnField } from "../zones/fieldMagic"
 import { offerMilledSourceToHand } from "../zones/mill"
 import { notifyCardsPutToTrashByEffect } from "../zones/putToTrash"
+import { openedReturnsToTrash } from "../openedReturnToTrash"
 import { countEffectCounter, emitEvent, payAutoPlan, payCost, payCostWithSoul, fireSummonSequence, countSummonThisTurn, fireSummonTrigger, notifyHandGained, requestChoice, resolveTensho } from "../EffectModules"
-import { fireNexusDeployed } from "../fieldEventTriggers"
+import { fireFieldEventTriggers, fireNexusDeployed } from "../fieldEventTriggers"
 import { deployWithSummonBatch, fireOracleOnSummon } from "../summon"
 import { cardColorsInZone, cardHasTeam, hasAtLeastColors, isOnlyColor, isVanillaCard } from "../../../../shared/rules/level"
 import { askSummonConditionExhaustChoice, paySummonConditionIgnoreByExhaust, placeDenial, resolveAskedSummonConditionExhaustChoice, summonConditionExhaustChosenId, summonDenial } from "../summonGate"
@@ -692,6 +693,17 @@ const revealRestHandler: ActionHandler<"revealRest"> = (ctx, action) => {
     if (action.pool === undefined && runOpenedExtraToHand(state, action, ctx)) return
     const destPlayer = state.players[action.destPid]
     let rest = action.rest ?? "deckBottom"
+    // オープンされてデッキに戻るはずのカードを、すべてトラッシュへ置く（BS51-X06 Lv2。Q8152）。全部トラッシュに行くので上下も順番も聞かない
+    if (action.pool === undefined && (rest === "deckTop" || rest === "deckBottom" || rest === "deckTopOrBottom") && openedReturnsToTrash(state, owner, action.destPid, self)) {
+        const ids = [...(state.revealedCards?.cardIds ?? [])]
+        delete state.revealedCards
+        if (ids.length > 0) {
+            destPlayer.trashCards.push(...ids)
+            log(state, `${sourceName}：オープンされた${ids.map((id) => getCard(id).name).join("・")}はデッキに戻らず、トラッシュに置かれた。`)
+            notifyCardsPutToTrashByEffect(state, action.destPid, ids.map((cardId) => ({ cardId, from: "revealed" as const })))
+        }
+        return
+    }
     // 「デッキの上か下に戻す」：上下は残り全体でまとめて1回選ぶ。非対話（自動解決）は下
     if (rest === "deckTopOrBottom") {
         if ((state.revealedCards?.cardIds.length ?? 0) === 0) {
@@ -904,7 +916,7 @@ const revealOpenHandler: ActionHandler<"revealOpen"> = (ctx, action) => {
         action = nextAction
     }
     const countPer = action.countPer
-    const count = action.countFromSelfLevel && self
+    const baseCount = action.countFromSelfLevel && self
         ? currentLevel(self).level
         : countPer
           ? "ownColorTotal" in countPer
@@ -917,6 +929,8 @@ const revealOpenHandler: ActionHandler<"revealOpen"> = (ctx, action) => {
           : action.countCounter !== undefined
             ? countedAmount(state, owner, self, action.count ?? 1, action.countCounter, srcType)
             : action.keyword ? keywordRevealCount(state, owner, action.keyword, action.count ?? 0) : (action.count ?? 0)
+    // countPlus：「支払うことで、〜の数だけ+1枚する」の加算（BS50-X06。G50-38）。count に足す枚数を、加算の数え方で数える
+    const count = action.countPlus !== undefined ? baseCount + countedAmount(state, owner, self, 1, action.countPlus, srcType) : baseCount
     // upTo（F27）：0〜上限の枚数を持ち主が選ぶ。対話では枚数を聞き、選んだ枚数で入り直す（chosenOption で運ぶ）。
     // 非対話は上限まで開く（moveCards の upTo と同じ自動選択）
     if (action.upTo && from !== "burst" && ctx.chosenOption === undefined && state.interactiveTargets) {
@@ -993,6 +1007,11 @@ const revealOpenHandler: ActionHandler<"revealOpen"> = (ctx, action) => {
         }
     }
     emitEvent(state, { type: "reveal", pid: srcPid, cardIds: [...revealed] })
+    // 自分の効果でデッキからオープンしたこと（BS51-081 の効果）。出口まで遅らせるので、オープンした後の処理の途中には割り込まない
+    if (from !== "burst" && self !== null) {
+        const openedCostTotal = revealed.reduce((n, id) => n + getCard(id).cost, 0)
+        fireFieldEventTriggers(state, owner, "ownEffectOpenedDeck", undefined, undefined, undefined, revealed.length, { sourceInstanceId: self.instanceId, openedCostTotal })
+    }
     if (action.destroySelfIf && revealed.some((id) => matchesPick(id, action.destroySelfIf, undefined, ctx.sourceCardId, state, srcPid, self, "revealed"))) ctx.resolve({ type: "destroy", target: "self", count: 1 })
     // 【フレンド】/【増食】でオープンされたカード自身の「ただちに」の節（openedBy timing:"immediate"。
     // TWELVE_GODS.md §4.2 A、#1563）は、オープンした直後・キーワードの選択より先に解決する。
