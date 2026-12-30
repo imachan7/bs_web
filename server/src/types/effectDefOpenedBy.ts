@@ -3,7 +3,7 @@ import type { AuraCondition } from "./auraCondition"
 import type { DeckEffectSourceFilter } from "./deckSourceFilter"
 import type { EffectPay } from "./effectPay"
 import type { GrandwalkerPick } from "./grandwalkerAction"
-import type { CardPick, EffectAction, Keyword, Phase, PlayerId } from "../type"
+import type { CardPick, Color, EffectAction, Keyword, Phase, PlayerId } from "../type"
 
 // オープンした時点で有効だった openedExtraToHand の控え（revealedCards に載せて運ぶ）
 export interface RevealedExtraToHandSlot {
@@ -137,9 +137,10 @@ export type EffectDefOpenedBy =
           id: string
           kind: "openedExtraToHand" // 発生源の継続効果：自分のスピリットの効果で自分のデッキからオープンされたカードから、元の効果の回収後に追加で手札に加える（F5054-8。SD52-004・SD54-002・SD54-013・BS49-042）
           levels: number[] | null
-          opener: "self" | "ownSpirit" // オープンした効果の主体（self＝このスピリット自身／ownSpirit＝自分のスピリット）
+          opener: "self" | "ownSpirit" | { ownEffectColor: Color } // オープンした効果の主体（self＝このスピリット自身／ownSpirit＝自分のスピリット。ownEffectColor＝自分の指定色の効果でスピリット・マジック等を問わず。BS51-033-3）
           pick: CardPick // 手札に加えるカードの絞り込み
           count: 1 | "all" // 手札に加える枚数（1枚またはすべて）
+          turn?: "own" // 発生源の持ち主のターンだけ
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
           condition?: AuraCondition
       }

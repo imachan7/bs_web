@@ -1,4 +1,4 @@
-// 発生源の継続効果によるオープン追加回収（kind:"openedExtraToHand"。F5054-8。SD52-004・SD54-002・SD54-013・BS49-042）
+// 発生源の継続効果によるオープン追加回収（kind:"openedExtraToHand"。F5054-8。SD52-004・SD54-002・SD54-013・BS49-042・BS51-033）
 // 有効判定はオープンした時点（revealOpen）で行い、結果を state.revealedCards.extraToHand に載せて運ぶ。
 // 元の効果の手札回収が終わった後、残りをデッキやトラッシュへ動かす直前（revealRest／flushRevealedCardsIfIdle）で解決する。
 import { noteCoverage } from "../../../../shared/coverage"
@@ -28,7 +28,7 @@ export function collectOpenedExtraToHand(
     const extraTypes =
         srcExtraTypes ??
         (state.currentEffectSource?.type === srcType ? state.currentEffectSource?.extraSourceTypes : undefined)
-    if (!effectSourceTypeMatches(["spirit"], srcType, extraTypes)) return []
+    const spiritSource = effectSourceTypeMatches(["spirit"], srcType, extraTypes)
 
     const slots: RevealedExtraToHandSlot[] = []
     for (const src of effectSources(state, owner)) {
@@ -37,7 +37,11 @@ export function collectOpenedExtraToHand(
         for (const eff of srcCard.effects) {
             if (eff.kind !== "openedExtraToHand") continue
             if (!entryActive(state, owner, src, eff, level)) continue
-            if (eff.opener === "self" && (self === null || src.instanceId !== self.instanceId)) continue
+            if (eff.turn === "own" && state.turnPlayer !== owner) continue
+            if (eff.opener === "self" || eff.opener === "ownSpirit") {
+                if (!spiritSource) continue
+                if (eff.opener === "self" && (self === null || src.instanceId !== self.instanceId)) continue
+            } else if (ctx.srcColors?.includes(eff.opener.ownEffectColor) !== true) continue
             if (eff.condition !== undefined && !checkAuraCondition(state, owner, eff.condition, src)) continue
             slots.push({
                 ownerPid: owner,
