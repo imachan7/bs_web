@@ -741,16 +741,19 @@ const resolveAllTarget = (ctx: ActionCtx, action: RemoveCoresAction): void => {
     }
     // 付け替えの確認。決まった後の再入（ソウルコアの質問など）は picked.ids をそのまま使う。
     // 指定し直しで召喚した後は、同じ指定で場の付け替え・【影武者】を重ねない
-    const decided = action.picked !== undefined && action.picked.settled !== true
+    const decided =
+        action.picked !== undefined &&
+        action.picked.settled !== true &&
+        action.picked.ids.every((id) => action.picked!.passed.includes(id) || action.picked!.failed.includes(id))
     const settledList =
-        action.picked?.redirectedTo !== undefined
-            ? list.filter((t) => t.inst.instanceId === action.picked!.redirectedTo)
+        action.picked?.redirectedTo !== undefined && decided
+            ? list.filter((t) => action.picked!.passed.includes(t.inst.instanceId))
             : action.coreRedirect !== undefined && "offered" in action.coreRedirect && !decided
               ? action.picked?.settled === true
                   ? list.filter((t) => action.picked!.ids.includes(t.inst.instanceId))
                   : list
               : decided
-                ? list.filter((t) => action.picked!.ids.includes(t.inst.instanceId))
+                ? list.filter((t) => action.picked!.passed.includes(t.inst.instanceId))
                 : settleList(ctx, action, list.map((t) => ({ ...t, instanceId: t.inst.instanceId })), attemptOf(ctx, "coreRemove", "area"))
     if (settledList === null) return
     if (!decided) {

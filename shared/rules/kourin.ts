@@ -16,7 +16,7 @@ import { noteCoverage } from "../coverage"
 import { card } from "../cardDb"
 import { isAttacking } from "./battleSides"
 import { checkHandFlashTimingError, checkMainTimingError } from "../magicTiming"
-import { handCardBanned, soulCoreToTrashBlocked, timedPlayerRules, trashCardEffectsDisabled, zoneSpiritEffectsDisabled } from "./constraints"
+import { handCardBanned, lifeLossAllowed, soulCoreToTrashBlocked, timedPlayerRules, trashCardEffectsDisabled, zoneSpiritEffectsDisabled } from "./constraints"
 import { tegamotoCardsBanned } from "./tegamotoBan"
 import { tegamotoGrantedAllows } from "./tegamotoUseGrant"
 import { coreIntakeRefused } from "./coreIntake"
@@ -504,16 +504,30 @@ export function kourinCheckCard(
     // [ソウルコア]の扱い（§4.1 の表。judgeKourinSoul が単一の判定）。
     // soulWhen に一致する重ね先があるときは、通常どおりトラッシュへ置けなくても soulWhen.soul（keep）で重ねられる（SD41-007-2）
     // G46-31（BS46-XX01）：[ソウルコア]を使って《煌臨》できない間は trash/exclude/keep を禁止し、treatAsPlaced（「置いたものとして」）と創界神コアによる《神煌臨》のみ通す（Q19523・Q19524）
+    if (mode.soul === "lifeToVoid") {
+        if (effect.altPayLifeToVoid === undefined || mode.from !== effect.altPayLifeToVoid.from) {
+            return "このカードはライフのコアをボイドに置いて煌臨できません"
+        }
+        const normalLife = board.players[pid].life - (board.players[pid].soulCore?.zone === "life" ? 1 : 0)
+        if (normalLife < 1) {
+            return "ライフにボイドへ置けるコアがないため煌臨できません"
+        }
+        if (lifeLossAllowed(board, { pid, amount: 1, cause: "cost", actorPid: pid, sourceType: cardData.type, sourceInstance: undefined }) < 1) {
+            return "ライフを減らせないため煌臨できません"
+        }
+    }
     const soulCoreKourinBanned = timedPlayerRules(board, pid).some((r) => r.type === "forbidSoulCoreKourin")
     const place = kourinSoulPlace(board.players[pid].soulCore)
     const baseTreatment = kourinSoulTreatment(effect.soul, mode)
     const baseSoulRaw = judgeKourinSoul(place, baseTreatment)
-    // [ソウルコア]を使って煌臨できない（BS46-XX01）／場のコアを取り除けない間は、ソウルコアでは払えない
+    // [ソウルコア]を使って煌臨できない（BS46-XX01）／場のコアを取り除けない間は、ソウルコアでは払えない。
+    // F1012-16（CB10-048・Q13911）：lifeToVoid も[ソウルコア]がトラッシュに置ける状態でなければ使えない
+    const needsTrashableSoul = baseSoulRaw.moveTo === "trash" || baseTreatment === "lifeToVoid"
     const baseSoul =
         (soulCoreKourinBanned && baseTreatment !== "treatAsPlaced") ||
         // opponentNoSoulCoreToTrash（BS49-073・BS51-075）：トラッシュ行きの扱いだけ止める（keep／treatAsPlaced／ライフ／除外／創界神コアは可）
-        (baseSoulRaw.ok && baseSoulRaw.moveTo === "trash" && soulCoreToTrashBlocked(board, pid)) ||
-        (baseSoulRaw.ok && !canMoveKourinSoulFromField(board, pid, baseSoulRaw.moveTo))
+        (baseSoulRaw.ok && needsTrashableSoul && soulCoreToTrashBlocked(board, pid)) ||
+        (baseSoulRaw.ok && !canMoveKourinSoulFromField(board, pid, baseTreatment === "lifeToVoid" ? "trash" : baseSoulRaw.moveTo))
             ? { ok: false as const, moveTo: null }
             : baseSoulRaw
     const canKeepOn = (s: CardInstance): boolean =>
@@ -605,6 +619,7 @@ export function kourinCheck(
     handIndex: number,
     targetInstanceId?: string,
     from: "hand" | "tegamoto" | "trash" = "hand",
+    payLifeToVoid?: true,
 ): KourinCheckOk | string {
     const cardId =
         from === "tegamoto"
@@ -617,7 +632,7 @@ export function kourinCheck(
     }
     return kourinCheckCard(board, pid, cardId, {
         from,
-        soul: "asPrinted",
+        soul: payLifeToVoid ? "lifeToVoid" : "asPrinted",
         condition: "asPrinted",
         timing: "asPrinted",
     }, targetInstanceId)

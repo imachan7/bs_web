@@ -47,6 +47,7 @@ import { fireLifeLostTriggers } from "../lifeReducedTriggers"
 import { findBattler, findNexus, getCard, log, pushResumeFrames, resolveInOrder, suspend } from "../GameState"
 import { findFieldMagic, placeReserveCoresOnFieldMagic, takeFieldMagicForKourin } from "../zones/fieldMagic"
 import { onDeckInsertAt } from "../zones/deckFaceUp"
+import { takeLifeCores } from "../lifeCores"
 import { recordLifeLoss, settleLifeZero } from "../lifeGate"
 import { checkNexusDeplete } from "../nexusVanish"
 import { destroySpirit, grantedFamilies } from "../removal"
@@ -149,11 +150,12 @@ function clearOldCardFields(target: CardInstance): void {
     delete target.borrowedAttackEffectOnce
 }
 
-function fireKourinLifeLost(state: GameState, pid: PlayerId): void {
+function fireKourinLifeLost(state: GameState, pid: PlayerId, noOwnBurst?: true): void {
     if (state.winner) return
     fireLifeLostTriggers(state, pid, {
         lifeReduced: 1,
         lifeLossCause: { pid, kind: "cost", sourceInst: null },
+        ...(noOwnBurst ? { lifeLossByNoOwnBurst: true as const } : {}),
     }, "ownFirst")
 }
 
@@ -174,6 +176,7 @@ function finishKourinTriggers(
     fromLife: boolean,
     stackedOnto?: StackedOntoInfo,
     summonedOriginInstanceId?: string,
+    noOwnBurst?: true,
 ): void {
     if (state.winner) return
     const player = state.players[pid]
@@ -234,7 +237,7 @@ function finishKourinTriggers(
             ...(summonTail !== undefined
                 ? [{ kind: "action" as const, selfInstanceId: summonedOrigin.instanceId, actorPid: pid, action: { type: "summonSequence" as const, tail: summonTail } }]
                 : []),
-            ...(fromLife ? [{ kind: "action" as const, actorPid: pid, action: { type: "kourinLifeLostInternal" as const }, selfInstanceId: null }] : []),
+            ...(fromLife ? [{ kind: "action" as const, actorPid: pid, action: { type: "kourinLifeLostInternal" as const, ...(noOwnBurst ? { noOwnBurst } : {}) }, selfInstanceId: null }] : []),
         ]
         if (state.pendingChoice) {
             pushResumeFrames(state, [eventBurstsFrame(state, checks), ...tailFrames])
@@ -252,9 +255,9 @@ function finishKourinTriggers(
         }
         if (!fromLife) return
         if (state.pendingChoice) {
-            pushResumeFrames(state, [{ kind: "action", actorPid: pid, action: { type: "kourinLifeLostInternal" }, selfInstanceId: null }])
+            pushResumeFrames(state, [{ kind: "action", actorPid: pid, action: { type: "kourinLifeLostInternal", ...(noOwnBurst ? { noOwnBurst } : {}) }, selfInstanceId: null }])
         } else {
-            fireKourinLifeLost(state, pid)
+            fireKourinLifeLost(state, pid, noOwnBurst)
         }
         return
     }
@@ -269,9 +272,9 @@ function finishKourinTriggers(
     }
     if (!fromLife || state.winner) return
     if (state.pendingChoice) {
-        pushResumeFrames(state, [{ kind: "action", actorPid: pid, action: { type: "kourinLifeLostInternal" }, selfInstanceId: null }])
+        pushResumeFrames(state, [{ kind: "action", actorPid: pid, action: { type: "kourinLifeLostInternal", ...(noOwnBurst ? { noOwnBurst } : {}) }, selfInstanceId: null }])
     } else {
-        fireKourinLifeLost(state, pid)
+        fireKourinLifeLost(state, pid, noOwnBurst)
     }
 }
 
@@ -283,6 +286,7 @@ function finishKourinAfterSeparate(
     originCardId?: string,
     stackedOnto?: StackedOntoInfo,
     originFreeSummonEffectId?: string,
+    noOwnBurst?: true,
 ): void {
     if (state.winner) return
     const player = state.players[pid]
@@ -300,16 +304,16 @@ function finishKourinAfterSeparate(
         } else {
             // 重ねた直後・『煌臨時』の前に働く煌臨元カード自身の効果（【装填】・BS42-X01 等。Q1115・Q6793・KOURIN.md §7.3）
             resolvePostStackOriginEffects(state, pid, target, originCardId, fromLife, (summonedOriginInstanceId) => {
-                finishKourinTriggers(state, pid, targetInstanceId, fromLife, stackedOnto, summonedOriginInstanceId)
-            }, stackedOnto, originFreeSummonEffectId)
+                finishKourinTriggers(state, pid, targetInstanceId, fromLife, stackedOnto, summonedOriginInstanceId, noOwnBurst)
+            }, stackedOnto, originFreeSummonEffectId, noOwnBurst)
             return
         }
     }
     if (!fromLife || state.winner) return
     if (state.pendingChoice) {
-        pushResumeFrames(state, [{ kind: "action", actorPid: pid, action: { type: "kourinLifeLostInternal" }, selfInstanceId: null }])
+        pushResumeFrames(state, [{ kind: "action", actorPid: pid, action: { type: "kourinLifeLostInternal", ...(noOwnBurst ? { noOwnBurst } : {}) }, selfInstanceId: null }])
     } else {
-        fireKourinLifeLost(state, pid)
+        fireKourinLifeLost(state, pid, noOwnBurst)
     }
 }
 
@@ -329,11 +333,12 @@ export function doKourin(
     targetInstanceId: string,
     passFlash: (state: GameState, pid: PlayerId) => void,
     from: "hand" | "tegamoto" | "trash" = "hand",
+    payLifeToVoid?: true,
 ): string | null {
-    const checked = kourinCheck(state, pid, handIndex, targetInstanceId, from)
+    const checked = kourinCheck(state, pid, handIndex, targetInstanceId, from, payLifeToVoid)
     if (typeof checked === "string") return checked
     if (from === "hand") {
-        const reserveUsed = state.players[pid].soulCore?.zone === "reserve" ? 1 : 0
+        const reserveUsed = !payLifeToVoid && state.players[pid].soulCore?.zone === "reserve" ? 1 : 0
         const handTaxErr = handCardUseTaxDenial(state, pid, reserveUsed)
         if (handTaxErr) return handTaxErr
         payHandCardUseTax(state, pid)
@@ -344,7 +349,10 @@ export function doKourin(
             : from === "trash"
               ? state.players[pid].trashCards[handIndex]!
               : state.players[pid].hand[handIndex]!
-    const mode: KourinMode = from === "hand" ? KOURIN_MODE_AS_PRINTED : { ...KOURIN_MODE_AS_PRINTED, from }
+    const mode: KourinMode =
+        from === "hand" && !payLifeToVoid
+            ? KOURIN_MODE_AS_PRINTED
+            : { ...KOURIN_MODE_AS_PRINTED, from, ...(payLifeToVoid ? { soul: "lifeToVoid" as const } : {}) }
     const result = doKourinByMode(state, pid, kourinCardId, targetInstanceId, mode, passFlash)
     return result === "failed" ? "煌臨できません" : null
 }
@@ -804,15 +812,20 @@ function stackKourin(
     }
 
     // 1. [ソウルコア]を置く（Q1067：条件確認のあと、重ねる前）。
-    // 置き先は §4.1 の表の判定（checked.soulMoveTo）。置かずに／置いたものとして／創界神コア払い（《神煌臨》）では動かさない
+    // 置き先は §4.1 の表の判定（checked.soulMoveTo）。置かずに／置いたものとして／創界神コア払い（《神煌臨》）／ライフ1ボイド払い（F1012-16）では動かさない
     const effectiveSoulMoveTo = paidByGodCore ? null : checked.soulMoveTo
+    const payLifeToVoid = !paidByGodCore && mode.soul === "lifeToVoid"
+    const noOwnBurst: true | undefined = payLifeToVoid && checked.effect.altPayLifeToVoid?.noOwnBurst ? true : undefined
     const soulBefore = player.soulCore
-    const fromLife = effectiveSoulMoveTo !== null && soulBefore?.zone === "life"
+    const fromLife = payLifeToVoid || (effectiveSoulMoveTo !== null && soulBefore?.zone === "life")
     const fromInst =
         effectiveSoulMoveTo !== null && soulBefore?.zone === "instance"
             ? (findBattler(player, soulBefore.instanceId) ?? player.field.nexuses.find((n) => n.instanceId === soulBefore.instanceId) ?? findFieldMagic(player, soulBefore.instanceId))
             : undefined
-    if (effectiveSoulMoveTo === "life") {
+    if (payLifeToVoid) {
+        takeLifeCores(state, pid, 1, "void")
+        log(state, `${player.name}は${getCard(kourinCardId).name}の効果でライフのコア1個をボイドに置いた。`)
+    } else if (effectiveSoulMoveTo === "life") {
         // 【煌封印】でライフに置いたら《封印》として扱う（Q992。§6 の共通関数）。
         // 主体は重ねる先。消滅判定は重ねた後のカードで見る（keepInstanceId）
         applyFuuin(
@@ -901,6 +914,7 @@ function stackKourin(
                     type: "kourinAfterSeparateInternal",
                     targetInstanceId: target.instanceId,
                     fromLife,
+                    ...(noOwnBurst ? { noOwnBurst } : {}),
                     originCardId: oldCardId,
                     stackedOnto,
                     ...(originFreeSummonEffectId !== undefined ? { originFreeSummonEffectId } : {}),
@@ -909,7 +923,7 @@ function stackKourin(
             },
         ])
     } else {
-        finishKourinAfterSeparate(state, pid, target.instanceId, fromLife, oldCardId, stackedOnto, originFreeSummonEffectId)
+        finishKourinAfterSeparate(state, pid, target.instanceId, fromLife, oldCardId, stackedOnto, originFreeSummonEffectId, noOwnBurst)
     }
 
     passFlash(state, pid)
@@ -1354,13 +1368,13 @@ const handlers = {
         }
     },
     kourinAfterSeparateInternal: (ctx, action) => {
-        finishKourinAfterSeparate(ctx.state, ctx.owner, action.targetInstanceId, action.fromLife, action.originCardId, action.stackedOnto, action.originFreeSummonEffectId)
+        finishKourinAfterSeparate(ctx.state, ctx.owner, action.targetInstanceId, action.fromLife, action.originCardId, action.stackedOnto, action.originFreeSummonEffectId, action.noOwnBurst)
     },
     kourinAfterPostStackInternal: (ctx, action) => {
-        finishKourinTriggers(ctx.state, ctx.owner, action.targetInstanceId, action.fromLife, action.stackedOnto, action.summonedOriginInstanceId)
+        finishKourinTriggers(ctx.state, ctx.owner, action.targetInstanceId, action.fromLife, action.stackedOnto, action.summonedOriginInstanceId, action.noOwnBurst)
     },
-    kourinLifeLostInternal: (ctx) => {
-        fireKourinLifeLost(ctx.state, ctx.owner)
+    kourinLifeLostInternal: (ctx, action) => {
+        fireKourinLifeLost(ctx.state, ctx.owner, action.noOwnBurst)
     },
     kourinTrashReturnInternal: (ctx, action) => {
         const player = ctx.state.players[ctx.owner]

@@ -9,6 +9,7 @@ import { fireSummonTrigger, fireTrigger, requestChoice, resolveAction } from "..
 import { summonedByBurst } from "../triggers"
 import { requestCardChoice, targetableSpirits } from "../targeting"
 import { bravesOf, currentLevel, effectActiveAtLevel, headingRewritesOn, matchesTarget, noSummonTriggerByCost } from "../../../../shared/rules"
+import { isWaiting } from "../../../../shared/rules/waiting"
 import { normalizeFilter, SELF_REQUIRED } from "./filter"
 import { fireKeyword, keywordEntries } from "../keywords/keywordRepeat"
 import { stripBurstSelfMove } from "../keywords/opponentDiscardedBurst"
@@ -64,7 +65,8 @@ function effectGroupsWithLabel(state: GameState, owner: PlayerId, inst: CardInst
         const list = getCard(inst.cardId).effects.filter((e): e is Extract<EffectDef, { kind: "burst" }> => e.kind === "burst")
         return list.map((e, i) => ({ ids: [e.id], label: list.length > 1 ? `バースト効果${i + 1}` : "バースト効果" }))
     }
-    const level = currentLevel(inst).level
+    const waitLevel = inst.waiting?.kind === "vanish" ? inst.waiting.levelAtVanish : undefined
+    const level = waitLevel ?? currentLevel(inst).level
     if (action.trigger === "onDestroyOrVanishByOpponent") {
         const entries = [inst, ...bravesOf(state.players[owner], inst)].flatMap((src) => byOpponentDestroyOrVanishEntries(state, owner, src, level))
         return groupEffects(entries)
@@ -205,7 +207,13 @@ const fireEffectHandler: ActionHandler<"fireEffect"> = (ctx, action) => {
         }
         log(state, `${sourceName}：${getCard(inst.cardId).name}の${{ onSummon: "『召喚時』", onDestroy: "『破壊時』", onDestroyOrVanishByOpponent: "『相手による消滅/破壊時』", onBlock: "『ブロック時』", onBattleStart: "『バトル時』", onKourin: "『煌臨時』" }[action.trigger]}効果を発揮させる。`)
         if (action.trigger === "onSummon") {
-            fireSummonTrigger(state, owner, inst, false, ids)
+            // 場を離れることに関係する誘発が、その中身として自分自身の『召喚時』効果を発揮する場合だけ待機中を通す（CB12-008 Q14042）
+            const allowWhileWaiting =
+                action.ofSelf === true &&
+                isWaiting(inst) &&
+                state.waitingEvent !== undefined &&
+                inst.waiting?.event === state.waitingEvent
+            fireSummonTrigger(state, owner, inst, false, ids, undefined, undefined, undefined, undefined, undefined, undefined, allowWhileWaiting)
         } else if (action.trigger === "onDestroyOrVanishByOpponent") {
             // 相手による消滅/破壊時効果は byOpponent = true で発火し、エントリ自身の trigger（onDestroy / onVanish）を使う
             const allEntries = [inst, ...bravesOf(state.players[owner], inst)].flatMap((src) => getCard(src.cardId).effects)
@@ -305,7 +313,8 @@ const fireEffectHandler: ActionHandler<"fireEffect"> = (ctx, action) => {
             ? player.field.combinedBraves.filter((s) => combinedBraveMatches(state, owner, s, filter, self?.instanceId) && effectGroups(state, owner, s, action).length > 0 && (!("soryoOnly" in action && action.soryoOnly) || soryoIds(s).length > 0))
             : []),
     ]
-    const chosenId = action.chosenId ?? targetInstanceId
+    // ofSelf は選ばないので、出来事が渡した対象（targetInstanceId）を選んだ個体として読まない
+    const chosenId = action.chosenId ?? (action.ofSelf ? undefined : targetInstanceId)
     const inst = chosenId !== undefined ? candidates.find((s) => s.instanceId === chosenId) : candidates.length === 1 || !state.interactiveTargets ? candidates[0] : undefined
     if (inst === undefined) {
         if (candidates.length === 0 || chosenId !== undefined) {
