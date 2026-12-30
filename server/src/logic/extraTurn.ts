@@ -3,7 +3,7 @@
 // advanceTurnPlayer が先頭から1つ消費して次のターンプレイヤーを決める
 import { handCardBanned, hasGlobalConstraint, zoneSpiritEffectsDisabled } from "../../../shared/rules"
 import { isEffectPayPaid, resolveEffectPay } from "../../../shared/rules/effectPay"
-import { summonVoidToll } from "../../../shared/rules/summonToll"
+import { summonVoidToll, voidTollPayable } from "../../../shared/rules/summonToll"
 import { noteCoverage } from "../../../shared/coverage"
 import type { ActionHandler, ActionRegistry } from "./actions/types"
 import type { CardData, EffectPay, GameState, PlayerId } from "../type"
@@ -38,8 +38,8 @@ function canPayExtraTurnHandSummon(state: GameState, pid: PlayerId, card: CardDa
         effectSourceColors: card.colors,
         summonSuppression: undefined,
     })
-    const need = cost + minMaintain + summonVoidToll(state, card, pid, undefined)
-    return summonPayPlan(state, pid, need, false, false, undefined, minMaintain) !== null
+    const toll = summonVoidToll(state, card, pid, undefined)
+    return voidTollPayable(state, pid, toll) && summonPayPlan(state, pid, cost + minMaintain + toll, false, false, undefined, minMaintain) !== null
 }
 
 // 相手が追加のターンを行う効果を発揮したとき、手札から召喚できるカード（F48-6 ①・BS48-040-1）を集める

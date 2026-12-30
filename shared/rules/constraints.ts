@@ -1328,7 +1328,7 @@ export function handReductionVoidFor(board: Board, cardData: CardData, summonerP
     return kept
 }
 
-export { hasMagicImmunity, hasBounceImmunity, cantBounceActive, hasDestroyImmunity, hasTimedEffectDestroyImmunity } from "./immunity"
+export { hasMagicImmunity, hasBounceImmunity, cantBounceActive, hasDestroyImmunity, hasTimedEffectDestroyImmunity, ownBounceImmunityNegated, ownBounceImmunityNegatedForPid } from "./immunity"
 
 // この個体にいま掛かっている期間つき効果の内容（docs/design/TIMED_EFFECTS.md）。1体指定と「すべて」の両方を追加順に返す。
 // 「すべて」は判定のたびに照合するので、効果の解決後に場に出たスピリットにも効く（2026-09-24 ユーザー確認）

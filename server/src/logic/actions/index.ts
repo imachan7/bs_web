@@ -95,6 +95,7 @@ import revealedAccel from "../keywords/revealedAccel"
 import change from "../keywords/change"
 import keywordRepeat from "../keywords/keywordRepeat"
 import onstage from "../keywords/onstage"
+import burstPreEffect from "../burstPreEffect"
 import keywordSummonPayRewrite from "../keywords/keywordSummonPayRewrite"
 import ikkidachi from "../keywords/ikkidachi"
 import tosshin from "../keywords/tosshin"
@@ -203,6 +204,7 @@ const ACTION_HANDLERS: ActionRegistry = {
     ...change,
     ...keywordRepeat,
     ...onstage,
+    ...burstPreEffect,
     ...keywordSummonPayRewrite,
     ...ikkidachi,
     ...tosshin,

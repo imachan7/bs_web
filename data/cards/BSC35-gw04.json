@@ -1,0 +1,329 @@
+[
+  {
+    "cardId": "BSC35-038",
+    "name": "ピザシュート",
+    "type": "magic",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "【タイプ：歌】\nフラッシュ：\nこのターンの間、相手のスピリット1体をBP-3000する。\nこの効果でBP0になったとき破壊する。\nさらに、自分の創界神ネクサスのコア1個をボイドに置くことで、このターンの間、相手のスピリットすべての「相手の効果でフィールドから手札/デッキに戻らない」効果を無効にする。\nその後、このカードを自分のフィールドに置ける。",
+    "typeTags": [
+      "歌"
+    ],
+    "effects": [
+      {
+        "id": "BSC35-038-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "bpMinus",
+              "amount": 3000,
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit"
+                ]
+              },
+              "onlyRecordNewlyZero": true
+            },
+            {
+              "type": "destroy",
+              "all": true,
+              "bpZeroDestroy": true,
+              "filter": {
+                "kinds": [
+                  "spirit"
+                ],
+                "lastTarget": true
+              }
+            },
+            {
+              "type": "pay",
+              "confirmAtResolve": true,
+              "cost": {
+                "type": "takeGrandwalkerCores",
+                "pick": {
+                  "side": "own"
+                },
+                "to": "void",
+                "count": 1,
+                "share": "spread"
+              },
+              "then": {
+                "type": "timedEffect",
+                "duration": "turn",
+                "side": "opponent",
+                "content": [
+                  {
+                    "type": "playerRule",
+                    "rule": {
+                      "type": "negateOwnBounceImmunityForPid"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "type": "placeSelfOnField",
+              "ask": true
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC35-039",
+    "name": "ハイファイブ",
+    "type": "magic",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 8,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "【タイプ：歌】\nフラッシュ：\nこのターンの間、系統：「詩姫」を持つ自分のスピリット4体はブロックされない。\nさらに、自分の創界神ネクサスのコア1個をボイドに置くことで、このターンの間、相手の創界神ネクサスすべては【神技】を発揮できない。\nその後、このカードを自分のフィールドに置ける。",
+    "typeTags": [
+      "歌"
+    ],
+    "effects": [
+      {
+        "id": "BSC35-039-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "timedEffect",
+              "duration": "turn",
+              "count": 4,
+              "side": "own",
+              "filter": {
+                "family": "詩姫",
+                "kinds": [
+                  "spirit"
+                ]
+              },
+              "content": [
+                {
+                  "type": "unblockable"
+                }
+              ]
+            },
+            {
+              "type": "pay",
+              "confirmAtResolve": true,
+              "cost": {
+                "type": "takeGrandwalkerCores",
+                "pick": {
+                  "side": "own"
+                },
+                "to": "void",
+                "count": 1,
+                "share": "spread"
+              },
+              "then": {
+                "type": "timedEffect",
+                "duration": "turn",
+                "side": "opponent",
+                "content": [
+                  {
+                    "type": "playerRule",
+                    "rule": {
+                      "type": "grandwalkerSkillCantActivateForPid"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "type": "placeSelfOnField",
+              "ask": true
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC35-A006",
+    "name": "［アルメリアプリズムコーデ］大空あかり",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "星麗",
+      "詩姫",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【チーム：ルミナス】\nLv1･Lv2･Lv3『自分のアタックステップ』\n〔重複不可〕自分の「星宮いちご」/【ルミナス】を持つスピリットがアタックしたとき、ボイドからコア1個をそのスピリットに置く。\nLv3【アピール】『このスピリットのアタック時』\n自分のフィールドにコスト4以上の「大空あかり」と「氷上スミレ」と「新条ひなき」がいるとき、このスピリットの[ソウルコア]を自分のトラッシュに置ける。\nそうしたとき、【ルミナス】を持つ自分のスピリットすべてを回復させる。",
+    "team": [
+      "ルミナス"
+    ],
+    "effects": [
+      {
+        "id": "BSC35-A006-e1",
+        "kind": "fieldEvent",
+        "event": "anySpiritAttacked",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "subjectSide": "own",
+        "uniqueByName": true,
+        "subjectFilter": {
+          "anyOf": [
+            {
+              "nameContains": "星宮いちご"
+            },
+            {
+              "team": "ルミナス"
+            }
+          ]
+        },
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "target": "self",
+          "count": 1
+        }
+      },
+      {
+        "id": "BSC35-A006-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "keyword": "appeal",
+        "levels": [
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "cond": {
+            "allOf": [
+              {
+                "count": {
+                  "ownSpirits": {
+                    "nameContains": "大空あかり",
+                    "cost": {
+                      "min": 4
+                    }
+                  }
+                },
+                "atLeast": 1
+              },
+              {
+                "count": {
+                  "ownSpirits": {
+                    "nameContains": "氷上スミレ",
+                    "cost": {
+                      "min": 4
+                    }
+                  }
+                },
+                "atLeast": 1
+              },
+              {
+                "count": {
+                  "ownSpirits": {
+                    "nameContains": "新条ひなき",
+                    "cost": {
+                      "min": 4
+                    }
+                  }
+                },
+                "atLeast": 1
+              }
+            ]
+          },
+          "then": {
+            "type": "pay",
+            "cost": {
+              "type": "moveSoulCore",
+              "from": "self",
+              "to": "trash"
+            },
+            "then": {
+              "type": "if",
+              "cond": {
+                "count": "selfLevel",
+                "atLeast": 3
+              },
+              "then": {
+                "type": "refresh",
+                "all": true,
+                "filter": {
+                  "team": "ルミナス",
+                  "kinds": [
+                    "spirit"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    ]
+  }
+]

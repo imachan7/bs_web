@@ -20,6 +20,7 @@ import { wrapWithRepeat } from "./actions/combinedAttackRepeat"
 import { isResolvedKeyword, wrapKeywordResolved } from "./keywords/keywordResolved"
 import { isRepeatableKeyword, wrapKeywordAction } from "./keywords/keywordRepeat"
 import { stampMoveKourinOriginKeyword } from "./keywords/kourinAdd"
+import { wrapAikatsuOnstagePick } from "./keywords/aikatsuOnstage"
 import { bindGrantSourceToAction, type GrantSourceRef } from "./keywords/souha"
 import type {
     CardInstance, EffectAction, EffectDef, GameState, PlayerId,
@@ -158,8 +159,8 @@ export { resolveMagicEffects, MAGIC_REPEAT_OPTIONS, applyMagicRepeatChoice } fro
 // バーストの効果による、owner 側の召喚か（burstSummonOnly の判定。BS17-044）
 // 【フレンド】【増食】の解決の包み。もう1度（keywordRepeat。§4.2 D）が外側、
 // 解決完了の出来事（ownKeywordResolved。§4.2 F）が内側で、出来事は発揮1回ごとに起こる
-function wrapKeywordResolution(action: EffectAction, keyword: Keyword | undefined, inst: CardInstance): EffectAction {
-    const withKw = stampMoveKourinOriginKeyword(action, keyword)
+function wrapKeywordResolution(state: GameState, owner: PlayerId, action: EffectAction, keyword: Keyword | undefined, inst: CardInstance): EffectAction {
+    const withKw = wrapAikatsuOnstagePick(state, owner, stampMoveKourinOriginKeyword(action, keyword), keyword, inst)
     const inner = isResolvedKeyword(keyword) ? wrapKeywordResolved(withKw, keyword, inst.instanceId) : withKw
     return isRepeatableKeyword(keyword) ? wrapKeywordAction(inner, keyword, inst) : inner
 }
@@ -539,7 +540,7 @@ export function fireTrigger(
         }
             const actOf = (a: EffectAction): EffectAction => {
                 const stamped = event === "onAttack" ? stampOnAttackMill(a) : a
-                const wrapped = withSummonEffect(wrapKeywordResolution(withStackedOnto(stamped, stackedOnto), effect.keyword, selfInstance), entry)
+                const wrapped = withSummonEffect(wrapKeywordResolution(state, owner, withStackedOnto(stamped, stackedOnto), effect.keyword, selfInstance), entry)
                 return suppressOpponentBurst === true ? { type: "suppressOpponentBurst", action: wrapped } : wrapped
             }
             state.resumeEffectDefId = effect.id
@@ -613,7 +614,7 @@ export function fireTrigger(
         }
         const target = effect.eventTarget === "ignore" ? undefined : targetInstanceId
         const stamped = event === "onAttack" ? stampOnAttackMill(effect.action) : effect.action
-        const innerRaw = withSummonEffect(wrapKeywordResolution(withStackedOnto(stamped, stackedOnto), effect.keyword, selfInstance), entry)
+        const innerRaw = withSummonEffect(wrapKeywordResolution(state, owner, withStackedOnto(stamped, stackedOnto), effect.keyword, selfInstance), entry)
         const raw = suppressOpponentBurst === true ? { type: "suppressOpponentBurst" as const, action: innerRaw } : innerRaw
         return {
             kind: "action",
@@ -631,6 +632,17 @@ export function fireTrigger(
             ...(effect.oncePerTurn === true && effect.optional ? { onceRevert: { instanceId: onceTarget.instanceId, effectId: effect.id } } : {}),
             ...(effect.optional && state.interactiveTargets ? { confirmPrompt: `${getCard(entry.src.cardId).name}の効果を発動しますか？` } : {}),
             ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}), ...(soulCoreAtLeave === true ? { soulCoreAtLeave: true as const } : {}),
+        }
+    }
+    // entryFrame が付けた使用記録を戻す
+    const unclaimEntry = (entry: { effect: EffectDef; src: CardInstance }): void => {
+        const effect = entry.effect as Extract<EffectDef, { kind: "triggered" }>
+        const onceTarget = entry.src.lentImajinHostId !== undefined ? selfInstance : entry.src
+        if (effect.oncePerTurn === true) revertOncePerTurn(state, onceTarget, effect.id)
+        if (effect.oncePerAttackStep === true && onceTarget.triggeredUsedAttackStep) delete onceTarget.triggeredUsedAttackStep[effect.id]
+        if (effect.oncePerGameByName === true) {
+            const name = getCard(entry.src.cardId).name
+            state.players[owner].usedOncePerGameNames = (state.players[owner].usedOncePerGameNames ?? []).filter((n) => n !== name)
         }
     }
     // 付与された誘発の解決。oncePerTurn の付与（grantId 付き）は、エントリ側の resolveEntry と同じ作法で、
@@ -702,6 +714,7 @@ export function fireTrigger(
                 run: () => resolveEntry(entry),
                 skip: () => !levelStillMet(state, { instanceId: entry.src.instanceId, effectId: entry.gainId ?? entry.effect.id }) || stoppedByChoshinka(entry),
                 frame: entryFrame(entry),
+                unclaim: () => unclaimEntry(entry),
             })
         }
         for (const g of grantedActions) {
@@ -716,6 +729,7 @@ export function fireTrigger(
                 run: () => resolveGranted(g),
                 skip: () => stoppedByChoshinka(),
                 frame: grantedFrame(g),
+                ...(g.grantId !== undefined ? { unclaim: () => revertOncePerTurn(state, selfInstance, g.grantId!) } : {}),
             })
         }
         if (holdFor !== undefined) holdDerived(state, holdFor, sink)
@@ -924,7 +938,7 @@ function collectGrantedTriggerActions(
                                 keyword: e.keyword,
                             })
                         ) continue
-                        actions.push({ action: wrapKeywordResolution(e.action, e.keyword, selfInstance) })
+                        actions.push({ action: wrapKeywordResolution(state, owner, e.action, e.keyword, selfInstance) })
                         noteCoverage(effect, "effectGrant")
                     }
                 }
@@ -946,9 +960,9 @@ function collectGrantedTriggerActions(
                 // 付与誘発のターン1回（BS29-X01。Q5189）：受け手個体ごとに、付与エントリの id をキーに記録する。
                 // 使用済みなら候補に出さない（記録と巻き戻しは解決側＝fireTrigger の resolveGranted／grantedFrame）
                 if (isOnceUsed(state, owner, selfInstance, { id: effect.id }, "triggeredUsedTurn")) continue
-                actions.push({ action: wrapKeywordResolution(boundAction, body, selfInstance), grantId: effect.id, grantSource })
+                actions.push({ action: wrapKeywordResolution(state, owner, boundAction, body, selfInstance), grantId: effect.id, grantSource })
             } else {
-                actions.push({ action: wrapKeywordResolution(boundAction, body, selfInstance), grantSource })
+                actions.push({ action: wrapKeywordResolution(state, owner, boundAction, body, selfInstance), grantSource })
             }
         }
     }

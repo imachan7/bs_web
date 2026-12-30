@@ -629,7 +629,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `grandwalkerAbilities`（fn）：この創界神ネクサスが持つ【神技】／【神域】（自身の効果＋合体中の神話ブレイヴの【ネクサス合体中】効果）。
 - `isGrandwalkerSkillEntry`（fn）：host（創界神ネクサス）と発生源 source・effectId の組が【神技】か（自身または合体中の神話ブレイヴ）
 - `isGrandwalkerSkillEffect`（fn）：解決中の効果が指定名の創界神ネクサスの【神技】か（G46-6・BS47-019／G47-9・BS47-041）。
-- `grandwalkerSkillBlockedFor`（fn）：FW1-9（BS48-072）：pid の創界神ネクサスの【神技】が、相手の globalConstraint
+- `grandwalkerSkillBlockedFor`（fn）：FW1-9（BS48-072）：pid の創界神ネクサスの【神技】が発揮できない状態か（【神域】・【転神】は止めない）。
 
 ## shared/rules/handAbilityCost.ts
 
@@ -711,6 +711,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## shared/rules/immunity.ts
 
 - `hasMagicImmunity`（fn）：⚠️ **これは boardResistanceAgainst の内部実装**。個別に呼ぶと他の耐性軸が抜けるので、
+- `ownBounceImmunityNegated`（fn）：B35-7（BSC35-038）：持ち主のスピリットすべての「相手の効果でフィールドから手札/デッキに
+- `ownBounceImmunityNegatedForPid`（fn）：個体が決まっていない「すべて」形の期間つき記録を付ける時点の判定（対象はスピリットに限る前提で呼ぶ）
 - `hasBounceImmunity`（fn）：発生源の持ち主の familyFilter/colorFilter 一致スピリットは、相手の効果によるバウンス
 - `cantBounceActive`（fn）：globalConstraint cantBounce。発生源の持ち主基準の phase/turn を見るので hasGlobalConstraint ではなく専用に走査する
 - `resolveSourceCosts`（fn）：発生源のコスト一覧（場の個体は合体ブレイヴ込みの実効コスト、場外はカード印刷コスト。CB08-059・Q1214〜Q1218）
@@ -1226,6 +1228,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## shared/rules/summonToll.ts
 
 - `summonVoidToll`（fn）：Q4338：コストは印刷のコストで見る。発生源の陣営は問わず、召喚する側のリザーブから払う
+- `voidTollPayable`（fn）：ボイドの通行料をリザーブから払えるか。[ソウルコア]はボイドへ置けないので、通常コアだけで数える。
 - `summonBurstDiscardTollOwner`（fn）：F51-15（BS51-034）：相手がトラッシュからスピリットカードを召喚するとき、相手のバースト1つを破棄しなければ召喚できない。
 - `summonBurstDiscardTollDenial`（fn）：F51-15（BS51-034・Q8069）：バースト破棄の通行料が掛かっていて破棄できないなら理由を返す。
 
@@ -1671,6 +1674,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `committedSummonReserve`（fn）：召喚中のスピリットの維持コアとして確保済みで、まだリザーブから引かれていない数（#771）。
 - `log`（fn）
 - `takeNegativeCores`（fn）
+- `soulCoreMismatch`（fn）：ソウルコアの不変条件（docs/design/SOULCORE.md 案B-inside）:
 - `clampNegativeCores`（fn）
 - `withWaitingEvent`（fn）：── 中断と再開（docs/design/RESUME_STACK.md）──────────────────────────────
 - `setWaitingEvent`（fn）
@@ -2298,6 +2302,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `applyMagicBurstNegateByChoice`（fn）：magicNegate(alsoBurst:true) の確認で「無効にする」が選ばれたときの後処理。盤面変化で払えなくなっていたら false（呼び出し側が本来の発動を再開する）
 - `applyBurstNegate`（fn）：破壊することを選んだ：スピリットを破壊し、バーストカードをトラッシュへ置く（発動の後始末や「バースト発動後」の誘発は起きない）
 
+## server/src/logic/burstPreEffect.ts
+
+- `withBurstPreEffects`（fn）：バースト効果の解決前に解決する分を、バーストの action の前に並べる。
+
 ## server/src/logic/burstSetSummon.ts
 
 - `burstSetSummonCandidate`（fn）：いま宣言できるか。払えない・系統が合わない・召喚が禁じられているときは候補にしない
@@ -2750,6 +2758,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `resolveAccelBody`（fn）：無効化チェックを通過した（または不要な）【アクセル】本文の解決と後始末。
 - `runAccelUse`（fn）
 - `useAccelViable`（fn）：pay のコストとして useAccel が成立するか（BS42-X05-2）
+
+## server/src/logic/keywords/aikatsuOnstage.ts
+
+- `wrapAikatsuOnstagePick`（fn）：【アイカツオンステージ】のエントリの action のうち、手札から手元に置く moveCards の pick を書き換える。
 
 ## server/src/logic/keywords/awaken.ts
 
@@ -3655,6 +3667,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `EXHAUST_PAY_LABEL`（const）
 - `ExhaustPreventCause`（型）：疲労させる効果の発生源（確認をまたいで再開するときも入口の耐性判定に同じ情報が要る。#1641）
 - `preventExhaustByPay`（fn）：true＝この疲労は呼び出し元では進めない（防いだ、または答えが出るまで保留した）。
+
+## server/src/logic/state/negatedUnbounceable.ts
+
+- `withoutNegatedUnbounceable`（fn）
 
 ## server/src/logic/state/profileAs.ts
 
