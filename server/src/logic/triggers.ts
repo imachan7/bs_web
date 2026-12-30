@@ -973,8 +973,10 @@ function collectGrantedTriggerActions(
                 // 付与誘発のターン1回（BS29-X01。Q5189）：受け手個体ごとに、付与エントリの id をキーに記録する。
                 // 使用済みなら候補に出さない（記録と巻き戻しは解決側＝fireTrigger の resolveGranted／grantedFrame）
                 if (isOnceUsed(state, owner, selfInstance, { id: effect.id }, "triggeredUsedTurn")) continue
+                noteCoverage(effect, "effectGrant")
                 actions.push({ action: wrapKeywordResolution(state, owner, boundAction, body, selfInstance), grantId: effect.id, grantSource })
             } else {
+                noteCoverage(effect, "effectGrant")
                 actions.push({ action: wrapKeywordResolution(state, owner, boundAction, body, selfInstance), grantSource })
             }
         }

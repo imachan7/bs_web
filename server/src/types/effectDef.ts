@@ -395,6 +395,7 @@ type EffectDefBase =
           whileSelfAttacking?: true // アタックしている間に重ねられたときだけ発揮（BS42-X01-2）
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" } // 『自分のアタックステップ』等の限定（BS45-030-3）
           stackedPick?: CardPick // 重ねた《煌臨》カードの絞り込み（BS45-030-3：コスト8の緑のスピリット）
+          stackedCountsAsKourin?: { duration: "turn" } // 召喚したとき、重ねた側のスピリットを duration の間【煌臨中】として扱う（G50-4・BS50-010-2。Q7906）
       }
     | {
           id: string

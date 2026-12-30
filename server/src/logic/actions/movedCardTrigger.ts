@@ -2,6 +2,7 @@
 // - 既定（CB01-051）：そのカードの色・種別の効果として発揮し、場に個体はいない（self なし）。Lv は見ない（Q23704・Q23706）
 // - asSelf:true（CB08-051・053・070・X06）：このスピリット（またはこのカード）自身の効果として発揮する（色・種別・合体中・煌臨中・条件は発揮する側で判定。Lv 無視）。
 //   allowFlashAttack:true のとき、フラッシュ『このスピリットのアタック時』起動効果は timedContent "borrowedFlashAttack" としてバトル中付与する（Q13587・Q13655）
+import { instIsKourin } from "../../../../shared/rules/kourin"
 import { isCombinedAttackEntry } from "../../../../shared/rules/effectHeading"
 import { currentLevel, instColors, instIsCombined, trashCardEffectsDisabled } from "../../../../shared/rules"
 import type { CardInstance, EffectAction, EffectDef } from "../../type"
@@ -111,7 +112,7 @@ const fireLastMovedTriggerHandler: ActionHandler<"fireLastMovedTrigger"> = (ctx,
             }
             // Q13584 / Q13591 / Q21024 / Q13653：合体中・煌臨中・条件は発揮する側（self / owner）で判定する
             if (e.whileCombined !== undefined && (!self || !instIsCombined(self))) return false
-            if (e.whileKourin === true && (!self || (self.kourinOrigins?.length ?? 0) === 0)) return false
+            if (e.whileKourin === true && (!self || !instIsKourin(self))) return false
             if (isCombinedAttackEntry(e) && (!self || !instIsCombined(self))) return false
             if (
                 e.condition !== undefined &&
@@ -141,7 +142,7 @@ const fireLastMovedTriggerHandler: ActionHandler<"fireLastMovedTrigger"> = (ctx,
                     e.condition === "selfAttacking" &&
                     !(e.oncePerGameByName === true && usedOnceNames.includes(card.name)) &&
                     (e.whileCombined === undefined || instIsCombined(self)) &&
-                    (e.whileKourin !== true || (self.kourinOrigins?.length ?? 0) > 0),
+                    (e.whileKourin !== true || instIsKourin(self)),
             )
             for (const fe of flashEntries) {
                 choices.push({
