@@ -1037,6 +1037,7 @@ export type EffectDefContinuous =
     | {
           id: string
           kind: "effectGrant" // 持ち主の対象スピリットに付与
+          keyword?: Keyword // 表示・保持判定用のキーワードラベル（BS50-010【激突X】。Q7901）
           levels: number[] | null
           target: "ownAll"
           includeSelf?: true // 絞り込み条件（familyFilter 等）に一致しない発生源自身も含めて付与する（BS49-009-2）
