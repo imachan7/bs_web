@@ -687,12 +687,54 @@ const revealFinishSummonHandler: ActionHandler<"revealFinishSummon"> = (ctx, act
     fireSummonSequence(state, owner, self, false, action.paidWithSoulCore, undefined, action.soulCoreTrashed, undefined, action.asPaidOriginalCost)
 }
 
+// オープン中のカードから count 枚を使用者が1枚ずつ選んでデッキの上に戻す。残りは公開中のまま
+function returnChosenToDeckTop(ctx: ActionCtx, action: Extract<EffectAction, { type: "revealRest" }>, count: number): void {
+    const { state, owner, self, sourceName } = ctx
+    const zone = state.revealedCards!
+    const player = state.players[action.destPid]
+    // 相手の効果を受けないカードはデッキへ戻せない（残りを戻す手順がトラッシュに置く。Q7373）
+    const candidates = zone.cardIds.map((_, i) => i).filter((i) => !cardSelfImmuneInZone(state, action.destPid, zone.cardIds[i]!, "revealed", owner))
+    const index = ctx.chosenCardIndex ?? (state.interactiveTargets && candidates.length > 1 ? undefined : candidates[0])
+    if (index === undefined && candidates.length === 0) return
+    if (index === undefined) {
+        suspend(state, {
+            pid: owner,
+            kind: "card",
+            prompt: `${sourceName}：${player.name}のデッキの上に戻すカードを選んでください`,
+            candidates: [],
+            cardZone: "reveal",
+            cardOwner: owner,
+            cardIndices: candidates,
+            optional: false,
+            action,
+            selfInstanceId: self ? self.instanceId : null,
+        })
+        return
+    }
+    const [id] = zone.cardIds.splice(index, 1)
+    if (id === undefined) return
+    if (openedReturnsToTrash(state, owner, action.destPid, self)) {
+        player.trashCards.push(id)
+        log(state, `${sourceName}：オープンされた${getCard(id).name}はデッキに戻らず、トラッシュに置かれた。`)
+        notifyCardsPutToTrashByEffect(state, action.destPid, [{ cardId: id, from: "revealed" }])
+    } else {
+        player.deck.unshift(id)
+        onDeckInsertAt(player, 0, 1)
+        log(state, `${player.name}は${getCard(id).name}をデッキの上に戻した。`)
+    }
+    if (count > 1) ctx.resolve({ ...action, count: count - 1 })
+}
+
 const revealRestHandler: ActionHandler<"revealRest"> = (ctx, action) => {
     const { state, owner, sourceName, self, chosenOption, chosenOrder } = ctx
     // 残りをデッキやトラッシュへ動かす直前に、オープン時点で有効だった追加回収（F5054-8）を解決する
     if (action.pool === undefined && runOpenedExtraToHand(state, action, ctx)) return
     const destPlayer = state.players[action.destPid]
     let rest = action.rest ?? "deckBottom"
+    if (action.count !== undefined && (state.revealedCards?.cardIds.length ?? 0) > action.count) {
+        returnChosenToDeckTop(ctx, action, action.count)
+        return
+    }
     // オープンされてデッキに戻るはずのカードを、すべてトラッシュへ置く（BS51-X06 Lv2。Q8152）。全部トラッシュに行くので上下も順番も聞かない
     if (action.pool === undefined && (rest === "deckTop" || rest === "deckBottom" || rest === "deckTopOrBottom") && openedReturnsToTrash(state, owner, action.destPid, self)) {
         const ids = [...(state.revealedCards?.cardIds ?? [])]

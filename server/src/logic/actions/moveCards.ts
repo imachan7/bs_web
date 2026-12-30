@@ -26,7 +26,6 @@ import { placeDenial, summonDenial } from "../summonGate"
 import { notifyHandDiscardedByEffect, notifyHandGained, queueHandReduced, payCost, recordTimed, summonFreeFromHandIndex, summonFreeFromTegamotoIndex, summonFreeFromTrashIndex } from "../EffectModules"
 import { notifyOwnFieldMagicPlaced, tryFreeSummonOnHandDiscard } from "../handFreeSummon"
 import { notifyCardsPutToTrashByEffect } from "../zones/putToTrash"
-import { openedReturnsToTrash } from "../openedReturnToTrash"
 import { commitTegamotoDiscardOrExclude } from "../zones/tegamotoLeave"
 import { handGainCapRemaining, handGainDenial, pushHandAndRecord } from "../handGate"
 import { canDiscardHand } from "../../../../shared/rules"
@@ -584,7 +583,11 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
         ctx.resolve({ type: "revealRest", destPid: zone.pid, rest: dest, ...(action.orderBy !== undefined ? { orderBy: action.orderBy } : {}), ...("openedBurstDiscard" in action && action.openedBurstDiscard ? { openedBurstDiscard: true as const } : {}), ...(action.keywordResolvedRecord ? { keywordResolvedRecord: action.keywordResolvedRecord } : {}) })
         return
     }
-    if (dest === "deckTop" || dest === "deckTopOrBottom") return
+    if (dest === "deckTop" && action.pick === undefined && typeof action.count === "number" && action.upTo !== true) {
+        ctx.resolve({ type: "revealRest", destPid: zone.pid, rest: "deckTop", count: action.count })
+        return
+    }
+    if (dest === "deckTop" || dest === "deckTopOrBottom") throw new Error(`オープンしたカードを ${dest} へ戻す未対応の書き方: ${JSON.stringify(action)}`)
     // G47-4（BS47-030/032・Q7575）：創界神【神技】のオープン召喚と openedBy(withSkillSummon) の同時宣言・同時召喚
     if (isSummonMove(action) && tryGrandwalkerSkillOpenSummon(ctx, action, zone)) return
     // 【フレンド】/【増食】の召喚の選択（#1563）：条件の判定はオープン中のコストの扱い
@@ -1553,13 +1556,6 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
         if (zone === player.hand && movedIds.length > 0) queueHandReduced(state, zonePid, movedIds.length)
         recordMoved(state, movedIds)
         const names = `「${movedIds.map((id) => getCard(id).name).join("、")}」`
-        // オープンされてデッキに戻るはずのカードを、トラッシュへ置く効果（BS51-X06 Lv2。Q8152）
-        if (toDeck && effectiveFrom(action) === "revealed" && openedReturnsToTrash(state, owner, zonePid, self)) {
-            state.players[zonePid].trashCards.push(...movedIds)
-            log(state, `${sourceName}：オープンされた${names}はデッキに戻らず、トラッシュに置かれた。`)
-            notifyCardsPutToTrashByEffect(state, zonePid, movedIds.map((cardId) => ({ cardId, from: "revealed" as const })))
-            return
-        }
         if (toDeck) {
             if (action.dest === "deckTop") {
                 for (const id of movedIds) {

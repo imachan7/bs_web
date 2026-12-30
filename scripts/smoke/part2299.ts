@@ -310,12 +310,12 @@ console.log("=== 5. BS51-081-e2 合体した造兵のスピリットの効果で
     let recorded: { deckLen: number; hasBig: boolean } | undefined
     attackAndPass(s, x)
     runAll(s, acceptAns, (pc) => {
-        if (pc.confirm !== true && recorded === undefined) {
-            // 破壊の選択は、オープンしたカードをデッキに戻した後に来る
+        if (pc.prompt.includes("神変形ハンマー・アームズ") && recorded === undefined) {
+            // 対象が1枚なので選択は出ない。使うかの確認が、オープンしたカードをデッキに戻した後に来る
             recorded = { deckLen: s.players.p2.deck.length, hasBig: s.players.p2.deck.includes(BIG) }
         }
     })
-    assert(recorded !== undefined && recorded.hasBig && recorded.deckLen === 30, "5a: 破壊の選択の時点で、オープンした BIG はデッキに戻っている")
+    assert(recorded !== undefined && recorded.hasBig && recorded.deckLen === 30, "5a: 破壊するかを聞く時点で、オープンした BIG はデッキに戻っている")
     assert(!s.players.p2.field.spirits.some((c) => c.instanceId === v.instanceId), "5a: コスト1のVANILLAは破壊される")
     assert(s.players.p2.field.spirits.some((c) => c.instanceId === e.instanceId), "5a: コスト6のEARTH_BIGは合計5を超えるので選べない・破壊されない")
 }
