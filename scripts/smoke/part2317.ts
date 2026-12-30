@@ -25,6 +25,7 @@ const RED_AVATAR = "BS48-001" // アバタードラゴン・レッド（古竜�
 const ARMOR_P = "BS04-034" // ヴィゾフニル（【装甲：紫】）
 const KABUDO = "BS49-034" // 凸騎士カブドルム（アタック時：このターンの間、相手は[ソウルコア]をトラッシュに置けない）
 const WALL = "BS01-144" // サイレントウォール
+const IMMUNE_BURST = "BS43-071" // セットしているこのカードは一切の効果を受けない
 const CURSE = "BS14-096" // 冥皇封滅呪（ライフ減少後バースト：疲労状態のコスト5以下を破壊）
 
 console.log("=== 前提: カードの機械確認 ===")
@@ -233,6 +234,12 @@ function x04Attack(seed: string, setup: (s: GameState) => void, pick?: Parameter
     assert(burst.s.players.p2.field.spirits.length === 1, "スピリットは戻さない")
     const sp = x04Attack("x04-armor", (s) => { put(s, "p2", ARMOR_W, 1) })
     assert(sp.s.players.p2.hand.includes(ARMOR_W) && !sp.me.isRested, "【装甲：白】持ちも戻して回復")
+    const immune = x04Attack("x04-immune-burst", (s) => placeBurst(s, "p2", IMMUNE_BURST))
+    assert(immune.s.players.p2.burst === null && immune.s.players.p2.hand.includes(IMMUNE_BURST) && !immune.me.isRested, "Q7997: 効果を受けないバーストも戻して回復")
+    for (const [seed, setup] of [["burst", (s: GameState) => placeBurst(s, "p2", CURSE)], ["spirit", (s: GameState) => { put(s, "p2", PALADIN, 1) }]] as const) {
+        const locked = x04Attack(`x04-cantrefresh-${seed}`, (s) => { setup(s); s.players.p1.field.spirits.find((x) => x.cardId === X04)!.noRefreshUntilOwnEndSteps = 1 })
+        assert(!locked.me.isRested, "Q7997: 「回復できない」効果では防げない")
+    }
     const none = x04Attack("x04-none", () => {})
     assert(none.seen.length === 0 && none.me.isRested, "どちらも無ければ聞かない")
     const no = x04Attack("x04-decline", (s) => { put(s, "p2", PALADIN, 1) }, () => null)
@@ -325,7 +332,18 @@ for (const place of [true, false]) {
     takeLife(s)
     assert((s.phase === "attack") === place, place ? "アタックステップは終了しない" : "Q8004: コアを置かなければ終了する")
 }
-// Q8005（終了時に召喚して発揮した分で、先に予約されたアタックステップ終了を止める）は未実装。終了の判定がバトル後で「このバトルの間」が消えている
+// Q8005：先に予約されたアタックステップ終了を、バトル終了時に召喚して発揮した分が止める
+for (const cores of [3, 0]) {
+    const r = x05(`x05-q8005-${cores}`, ROGAN, (s) => { s.players.p2.hand = [WALL] })
+    r.gw.cores = cores
+    ok(handleAction(r.s, "p2", { type: "castMagic", handIndex: 0, timing: "flash" }), "サイレントウォール")
+    drain(r.s)
+    assert(r.s.endAttackStepAfterBattle, "前提: 終了が予約されている")
+    takeLife(r.s)
+    assert(summonedX05(r.s), "前提: バトル終了時に召喚した")
+    assert((r.s.phase === "attack") === (cores > 0), cores > 0 ? "Q8005: アタックステップは終了しない" : "コアを置けなければ終了する")
+    assert(r.s.endAttackStepReservations === undefined, "予約は残らない")
+}
 {
     const s = game("x05-mainsummon", true)
     s.players.p1.hand = [X05]
