@@ -183,6 +183,35 @@ for (const take of ["yes", "no"] as const) {
     assert(ex.players.p1.excludedCards.includes(DRAGON) && ex.players.p1.field.spirits.length === 0, "除外では召喚できない")
 }
 
+for (const take of ["yes", "no"] as const) {
+    // 召喚しても断っても「破棄した」に数え、続きの「そうしたとき」が働く
+    const ECLIPSE = "BS43-RV007" // 透明人間エクリア
+    const s = game(`2309-count-${take}`)
+    s.turnPlayer = "p2"
+    s.phase = "main"
+    s.players.p1.tegamotoFaceDown = [DRAGON]
+    put(s, "p1", VANILLA, 1)
+    s.players.p2.hand = [ECLIPSE]
+    assert(handleAction(s, "p2", { type: "summon", handIndex: 0 }) === null, "エクリアを召喚する")
+    while (s.pendingChoice) answer(s, s.pendingChoice.pid === "p1" ? take : "yes")
+    assert(s.players.p1.field.spirits.some((x) => x.cardId === DRAGON) === (take === "yes"), "召喚の可否どおりに進む")
+    assert(s.players.p1.trashCards.filter((x) => x === VANILLA || x === DRAGON).length === (take === "yes" ? 1 : 2), `${take}: 破棄した後の「1体を破壊する」が働く (${s.players.p1.trashCards.join(",")})`)
+}
+{
+    // 裏向きを含めて全部破棄したと数える（BS49-064 大砲の神海賊スジーパー）
+    const SUJIPER = "BS49-064"
+    const s = game("2309-all")
+    s.players.p1.tegamotoFaceDown = [DRAGON]
+    s.players.p1.hand = [VANILLA, VANILLA]
+    const src = put(s, "p2", SUJIPER, 1)
+    resolveAction(s, "p2", src, { type: "sequence", actions: [
+        { type: "discard", from: "handAndTegamoto", side: "opponent", count: "all" },
+        { type: "if", cond: { lastAllTargetedDiscarded: true }, then: { type: "draw", side: "own", count: 1 } },
+    ] })
+    while (s.pendingChoice) answer(s, "no")
+    assert(s.players.p1.trashCards.length === 3 && s.players.p2.hand.length === 1, `断って破棄した分も「すべて破棄した」に入る (${s.players.p1.trashCards.length}・${s.players.p2.hand.length})`)
+}
+
 console.log("=== 026-2: 召喚時に2枚除外して3枚置く ===")
 {
     const s = game("2309-026-2")

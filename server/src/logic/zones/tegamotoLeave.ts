@@ -27,7 +27,7 @@ export interface TegamotoLeaveResult {
     committed: string[]
     // 置換効果で手札に戻されたカード ID
     returnedToHand: string[]
-    // 召喚の確認のため裏向きの手元に残した（committed に入らない）。呼び元が続けて選ぶときは、確認の解決後に回す
+    // 召喚の確認のため、committed のうち何枚かがまだ裏向きの手元にある。呼び元が続けて選ぶときは、確認の解決後に回す
     offered?: true
 }
 
@@ -52,8 +52,7 @@ export function discardDeclinedFaceDown(state: GameState, info: HandFreeSummonIn
     const index = pool.indexOf(info.cardId)
     if (index === -1) return
     pool.splice(index, 1)
-    const res = commitTegamotoDiscardOrExclude(state, info.pid, meta.effectOwnerPid, "trash", [{ cardId: info.cardId, faceDown: true }], meta.sourceName, meta, true)
-    if (res.committed.length > 0) log(state, `${meta.sourceName}：${state.players[info.pid].name}の裏向きの手元「${getCard(info.cardId).name}」を破棄した。`)
+    commitTegamotoDiscardOrExclude(state, info.pid, meta.effectOwnerPid, "trash", [{ cardId: info.cardId, faceDown: true }], meta.sourceName, meta, true)
 }
 
 export function tegamotoLeaveRedirectToHand(
@@ -152,5 +151,6 @@ export function commitTegamotoDiscardOrExclude(
             ...(opts?.srcType !== undefined ? { srcType: opts.srcType } : {}),
         },
     })))
-    return { committed: toDest, returnedToHand, offered: true }
+    // 召喚しても断っても「破棄した」に数える（手札からの freeSummonFromHandOnDiscarded と同じ）
+    return { committed: [...toDest, ...offers], returnedToHand, offered: true }
 }
