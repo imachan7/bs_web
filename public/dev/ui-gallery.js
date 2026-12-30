@@ -6586,6 +6586,46 @@ const SCENES = [
       c.notes.push("アタックする／起動 が並ぶ")
     },
   },
+  {
+    // 起動効果が2つあるカード（SD54-009 クシャトリヤ）：選択肢に見出しと効果文が出て区別できること
+    id: "kshatriyaAbilityChoice", name: "48z 起動効果2つの選択（クシャトリヤ）",
+    board: () => ({
+      me: base({ reserve: 6, field: { spirits: [{ cardId: "SD54-009", cores: 4 }, { cardId: "SD06-001", cores: 2 }], nexuses: [] } }),
+      opp: base({ field: { spirits: [{ cardId: "SD06-001", cores: 2 }], nexuses: [{ cardId: NEXUS, cores: 0 }] } }),
+    }),
+    run: async (c) => {
+      await press(c.A, "アタックステップ", 500)
+      await clickSel(c.A, '#my-spirits .card[data-card-id="SD06-001"]', 600)
+      await pressOpt(c.A, "アタックする", 800)
+      await press(c.B, "パス", 800)
+      if (isMobile(c)) {
+        await clickSel(c.A, '#my-spirits .card[data-card-id="SD54-009"]', 600)
+        ;(await find(c.A, "起動", "#card-dock-buttons button")).click()
+        await sleep(500)
+      } else {
+        await waitSel(c.A, '#my-spirits .card[data-card-id="SD54-009"] .activate-badge')
+        c.A.querySelector('#my-spirits .card[data-card-id="SD54-009"] .activate-badge').click()
+        await sleep(500)
+      }
+      const btns = [...c.A.querySelectorAll("#choice-options button.ability-choice")].filter(vis)
+      const texts = btns.map((b) => b.textContent.replace(/\s+/g, " ").trim())
+      if (btns.length !== 2) throw new Error(`起動効果の選択肢が2つではない: ${btns.length} ${texts.join(" / ")}`)
+      if (texts[0] === texts[1]) throw new Error(`選択肢の文言が同じ: ${texts[0]}`)
+      if (!texts.some((t) => t.includes("お互いのアタックステップ") && t.includes("BP4000"))) throw new Error(`コア1個側の文言が出ていない: ${texts.join(" / ")}`)
+      if (!texts.some((t) => t.includes("自分のアタックステップ") && t.includes("BP12000"))) throw new Error(`コア3個側の文言が出ていない: ${texts.join(" / ")}`)
+      c.notes.push(`選択肢2つを文言で区別 OK: ${texts.join(" / ")}`)
+      // やめるで閉じられることを確かめてから、撮影用に開き直す
+      await press(c.A, "やめる", 400)
+      if (isMobile(c)) {
+        await clickSel(c.A, '#my-spirits .card[data-card-id="SD54-009"]', 600)
+        ;(await find(c.A, "起動", "#card-dock-buttons button")).click()
+        await sleep(500)
+      } else {
+        c.A.querySelector('#my-spirits .card[data-card-id="SD54-009"] .activate-badge').click()
+        await sleep(500)
+      }
+    },
+  },
   { id: "pickMany7", name: "49a カードから選ぶ欄：候補9枚（横送り）", turn: "opp", phase: "attack", board: () => trashPickBoard(["BS43-011", "SD41-004", "BS03-021", "SD41-002", "BS03-019", "BS09-X36", "BS02-X06", "BS41-018", "SD41-006", GRIP]), run: trashPickRun },
   { id: "pickSame3", name: "49b カードから選ぶ欄：同じカード3枚", turn: "opp", phase: "attack", board: () => trashPickBoard(["SD41-004", "SD41-004", "SD41-004", "BS03-021"]), run: trashPickRun },
   {
