@@ -632,6 +632,7 @@ export function coresToOpponentReserveGoToTrash(
                         continue
                     }
                 }
+                noteCoverage(effect, "globalConstraint")
                 return true
             }
         }
