@@ -9,7 +9,7 @@ import { loadAllCards } from "../data/loadCards"
 const EVENTS_WITH_TARGET_SELF = new Set([
     "ownSpiritExhausted", "anySpiritExhausted", "ownSpiritSummoned", "anySpiritAttacked", "anySpiritCombined",
     "ownSpiritBlocked", "ownSpiritUnblocked", "ownSpiritDestroyed", "ownSpiritRefreshed", "anySpiritRefreshed", "ownSpiritReturnedToHand",
-    "anySpiritReturnedToHand", "ownSpiritDealtLife", "ownSpiritDeclaredBlock", "anySpiritDeclaredBlock",
+    "anySpiritReturnedToHand", "ownSpiritDealtLife", "ownSpiritDeclaredBlock", "anySpiritDeclaredBlock", "opponentSpiritLeftByOwnSpirit",
     "ownSeimeiLifeCharged", "anyBraveSummoned",
 ])
 // 発火先の陣営とイベント対象の陣営が食い違いうるイベント（§3.4）。固定の印が無いと実行者がイベント対象の持ち主になる

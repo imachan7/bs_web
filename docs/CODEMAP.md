@@ -419,6 +419,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `attackPayTollCount`（fn）：attackPayToll（26RSD06-011）：発生源の持ち主から見た相手のスピリットが、アタックのためにリザーブからトラッシュへ置くコア数。
 - `attackTollTotal`（fn）：アタックの宣言でリザーブからトラッシュへ置くコアの合計（attackRequiresCoreToll の1個と attackPayToll）
 - `instCantAttackByFewOwnSpirits`（fn）：器BV：globalConstraint "cantAttackIfFewOwnSpirits"（両陣営それぞれ独立に判定）：
+- `ownCantReturnFromTrashToHand`（fn）：BS51-X09（Q23051）：発生源の持ち主自身に効く「カード名に exceptNameContains を含まないカードは手札に戻せない」
 - `opponentCantReturnFromTrashToHand`（fn）：器BO：globalConstraint "opponentCantReturnFromTrashToHand"。pid は「トラッシュから手札に戻そうとしている本人」。
 - `levelCantAct`（fn）：フィールド全体制約 levelCantAct（両陣営）：currentLevel が指定リストに含まれるスピリットは
 - `lifeDamageLimit`（fn）：このアタックで、防御側のライフが1回に減る**上限**を返す唯一の入口。
@@ -689,6 +690,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `opponentHandLimitFor`（fn）：F44-11（BS44-030 Lv2-3）：pid の手札枚数上限（相手側の opponentHandLimit の最小値）。手札増加禁止と超過破棄の両方がここを読む
 - `handGainCapFor`（fn）：F50-5（BS50-028 Lv1-2）：pid が効果で from から手札を増やすときの1回の上限（発生源の持ち主の相手に掛かる）。
+- `HandGainQuery`（型）：トラッシュから戻すときは、戻すカードによって止まるかが変わる（BS51-X09）ので cardId を必須にする。
 - `handGainDenial`（fn）
 - `ownHandDiscardModFor`（fn）
 
@@ -947,6 +949,14 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `isOnFieldAnyZone`（fn）：この個体が**まだ場にいるか**（スピリット／ネクサス／**合体中のブレイヴ**）。
 - `fieldInstanceAnyZone`（fn）
 - `ownCoresTotal`（fn）：自分のフィールド（スピリット・アルティメット・ネクサス・合体中ブレイヴの上）＋リザーブ＋トラッシュのコア合計。
+
+## shared/rules/levelCostOrder.ts
+
+- `fieldLevelCostKey`（const）
+- `recordLevelCostKey`（const）
+- `LevelCostAdd`（型）
+- `sumAfter`（const）
+- `effectiveOpponentMinBonus`（fn）：最低Lvを固定しているときは、後から足された相手の加算だけが「相手による消滅」の原因になる（Q23049）
 
 ## shared/rules/lifeGuard.ts
 
@@ -2135,6 +2145,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `FaceUpExcludeZone`（型）
 - `resolveExcludeWithFaceDown`（fn）：表向きゾーン群（pick 適用済み）＋裏向き手元（pick 非適用）から合計 count 枚までゲームから除外する（BS49-037-3・WSB-3 BS49-028-1）。
 - `resolveExcludeTegamotoFaceDownOnly`（fn）：裏向きの手元カードだけをゲームから除外する（BS49-CP01-2）。
+- `resolveReturnTegamotoFaceDown`（fn）：自分の裏向きの手元を手札に戻す（BS50-026-3）。中身を見て1枚ずつ選ぶ。非対話は末尾
 
 ## server/src/logic/actions/timedEffectCombo.ts
 
@@ -2744,6 +2755,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `lifeReducedHandItems`（fn）：自分のライフが減ったとき（ownLifeLost の列）、手札の「コストを支払わずに召喚できる」すべて。同名が複数あれば1枚ずつ（BSC24-003-1）。
 - `bounceableOppSpiritsForHandCard`（fn）
 - `applyHandFreeSummon`（fn）：確認を出したあとに手札/トラッシュから失われていた場合やコストのアタッカーが場を離れていた場合は何もしない。
+- `continueZoneFreeSummonCandidates`（fn）：候補列の先頭から提示・召喚を続ける。別の選択待ちが立っていたら、その解決後に続ける
 - `resumeHandFreeSummonAfterReturn`（fn）：アタッカーを手札に戻し終わったあとの続き（attackEndedZoneFreeSummonInternal の afterReturn）。
 - `declineHandFreeSummon`（fn）
 - `resolveAttackEndedZoneFreeSummonInternal`（fn）：再開フレーム attackEndedZoneFreeSummonInternal の解決（actions/destroy.ts のハンドラから呼ぶ）
@@ -3204,6 +3216,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/leaveCause.ts
 
 - `leaveCauseOf`（fn）
+- `byOpponentSpiritOf`（fn）：Q23045：相手のフィールドにいるスピリットの効果かバトルで離れるときの、そのスピリットの今の系統。
 - `leftByOpponent`（fn）：「相手によってフィールドを離れる」＝相手の効果・バトルのBP比べ・相手による消滅。自分の効果で離れた場合は含まない
 - `leaveCauseOn`（fn）
 - `causeBattlerId`（fn）
@@ -4234,6 +4247,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `TegamotoLeaveCause`（型）
 - `TegamotoLeaveEntry`（型）
 - `TegamotoLeaveResult`（型）
+- `faceDownSummonOnLeave`（fn）：裏向きの手元から相手の効果で離れる直前に、召喚するか聞けるカードか（BS50-026-1）
+- `discardDeclinedFaceDown`（fn）：召喚を断った（できなかった）カードを、元の破棄どおりトラッシュへ置く
 - `takeTegamotoFaceDownForDeckBottom`（fn）：裏向きの手元からデッキの下へ戻すカードを取り出す共通入口（#2555）。
 - `tegamotoLeaveRedirectToHand`（fn）
 - `commitTegamotoDiscardOrExclude`（fn）：手元から取り出したカードを、置換効果（tegamotoLeaveToHand）を加味してトラッシュ/除外または手札へ置く。

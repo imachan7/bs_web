@@ -558,7 +558,7 @@ export function pushSameEffectContinuation(
 // すでに別の選択待ちが立っているときは、その後に確認が来るよう再開スタックへ積む
 export function requestTrashReturn(state: GameState, pid: PlayerId, cardId: string, onceEffectId?: string, prompt?: string): void {
     if (onceEffectId !== undefined && isOnceNameUsed(state, pid, cardId, onceEffectId)) return
-    if (handGainDenial(state, { pid, from: "trash", cause: "effect" })) return // 発揮されないので確認も出さない
+    if (handGainDenial(state, { pid, from: "trash", cause: "effect", cardId: cardId })) return // 発揮されないので確認も出さない
     const base = { type: "trashReturnToHandInternal", cardId, ...(onceEffectId !== undefined ? { onceEffectId } : {}) } as const
     if (!state.interactiveTargets) {
         returnTrashCardToHand(state, pid, cardId, onceEffectId)
@@ -586,7 +586,7 @@ export function returnTrashCardToHand(state: GameState, pid: PlayerId, cardId: s
     const player = state.players[pid]
     const index = player.trashCards.indexOf(cardId)
     if (index === -1) return
-    if (handGainDenial(state, { pid, from: "trash", cause: "effect" })) {
+    if (handGainDenial(state, { pid, from: "trash", cause: "effect", cardId })) {
         log(state, `${getCard(cardId).name}は、効果によって手札が増やせないためトラッシュに残った。`)
         return
     }
@@ -1762,6 +1762,7 @@ export function viewFor(state: GameState, viewer: Viewer): GameView {
                   }
                 : r,
         ),
+        ...(state.levelCostOrder?.length ? { levelCostOrder: state.levelCostOrder } : {}),
         ...(state.extraMainStep ? { extraMainStep: true as const } : {}),
         ...(state.gx08ExtraMain ? { gx08ExtraMain: true as const } : {}),
         ...(state.inExtraAttackStep ? { inExtraAttackStep: true as const } : {}),

@@ -11,6 +11,10 @@ import { notifyCardsPutToTrashByEffect } from "./zones/putToTrash"
 import { effectiveCost } from "../../../shared/cost"
 import { battlers, effectSources, handCardBanned, tegamotoCardsBanned, flashUseDenial, timedContentsFor, timedFlashLocked } from "../../../shared/rules"
 import { isEffectPayPaid, resolveEffectPay } from "../../../shared/rules/effectPay"
+import { grandwalkerCoresProtected } from "../../../shared/rules/coreGate"
+import { normalCoresOn } from "./soulCore"
+import { takeCoresFromGrandwalker } from "./grandwalker/cores"
+import { isOnceUsed, markOnceUsed } from "./oncePerTurn"
 import { entryActive } from "../../../shared/rules/effectStop"
 import { summonMinCores } from "../../../shared/rules/summonLevelCost"
 import { summonVoidToll, voidTollPayable } from "../../../shared/rules/summonToll"
@@ -113,12 +117,28 @@ type GuardCandidate =
           label: string
       }
     | {
+          kind: "grandwalkerCores"
+          source: CardInstance
+          effect: Extract<ReturnType<typeof getCard>["effects"][number], { kind: "lifeDamageDeckMillGuard"; cost: "grandwalkerCores" }>
+          name: string
+          label: string
+      }
+    | {
           kind: "setBurst"
           cardId: string
           effect: Extract<EffectDef, { kind: "burst" }>
           name: string
           label: string
       }
+
+// 【神域】の支払いは【神技】ではないので、N を変える効果・振り替えは掛けない。[ソウルコア]はボイドに置けない（Q22727）
+function canPayDomainCores(state: GameState, pid: PlayerId, self: CardInstance, count: number): boolean {
+    return (
+        state.players[pid].field.grandwalkers.some((g) => g.instanceId === self.instanceId) &&
+        !grandwalkerCoresProtected(state, pid, self, pid, "cost") &&
+        normalCoresOn(state.players[pid], self) >= count
+    )
+}
 
 // blocked には、守る効果はあるのにデッキを破棄できず使えない理由を入れる（何も出ないと不具合に見える。2026-12-23 報告）
 function guardCandidates(
@@ -229,6 +249,12 @@ function guardCandidates(
                 if (state.phase !== effect.phaseTurn.phase) continue
                 if (effect.phaseTurn.turn === "own" && targetPid !== state.turnPlayer) continue
                 if (effect.phaseTurn.turn === "opponent" && targetPid === state.turnPlayer) continue
+            }
+            if (effect.cost === "grandwalkerCores") {
+                if (isOnceUsed(state, targetPid, source, effect, "triggeredUsedTurn")) continue
+                if (!canPayDomainCores(state, targetPid, source, effect.count)) continue
+                list.push({ kind: "grandwalkerCores", source, effect, name: data.name, label: `${data.name}：このネクサスのコア${effect.count}個をボイドに置いてライフを守る` })
+                continue
             }
             if (effect.cost === "selfToDeckBottom") {
                 if (!battlers(player).some((s) => s.instanceId === source.instanceId)) continue
@@ -469,6 +495,14 @@ function applyGuardCandidate(
         }
         return { kind: "guarded" }
     }
+    if (c.kind === "grandwalkerCores") {
+        if (isOnceUsed(state, targetPid, c.source, c.effect, "triggeredUsedTurn") || !canPayDomainCores(state, targetPid, c.source, c.effect.count)) return { kind: "none" }
+        noteCoverage(c.effect, "lifeDamageDeckMillGuard")
+        markOnceUsed(state, targetPid, c.source, c.effect, "triggeredUsedTurn")
+        takeCoresFromGrandwalker(state, targetPid, c.source, c.effect.count, "void", targetPid, null, `${c.name}の【神域】`)
+        log(state, `${player.name}は${c.name}のコア${c.effect.count}個をボイドに置き、ライフの減少を防いだ。`)
+        return { kind: "guarded" }
+    }
     if (c.kind === "selfToDeckBottom") {
         if (!battlers(player).some((s) => s.instanceId === c.source.instanceId)) return { kind: "none" }
         if (bounceDenial(state, targetPid, c.source, "deckBottom", true) !== null) return { kind: "none" }
@@ -531,6 +565,8 @@ function guardCardOf(state: GameState, pid: PlayerId, c: GuardCandidate): Option
             return { cardId: c.cardId, zone: "hand", note: "使用する" }
         case "deckMill":
             return { cardId: c.source.cardId, zone: "field", note: `デッキ${c.effect.millCount}枚を破棄` }
+        case "grandwalkerCores":
+            return { cardId: c.source.cardId, zone: "field", note: `コア${c.effect.count}個をボイドに置く` }
         case "selfToDeckBottom":
             return { cardId: c.source.cardId, zone: "field", note: "デッキの下に戻す" }
         case "discardSelfKourinOrigin":

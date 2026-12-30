@@ -202,7 +202,7 @@ export function returnTrashOnNameSummoned(
                 trashReturnOnNameSummonedMatches(state, pid, e, summoned, paidCost, event),
         )
         if (!hit) continue
-        if (handGainDenial(state, { pid, from: "trash", cause: "effect" })) continue
+        if (handGainDenial(state, { pid, from: "trash", cause: "effect", cardId: cardId })) continue
         noteCoverage(hit, "trashReturnOnNameSummoned")
         if (hit.optional) {
             optionalEntries.push({ cardId, ...(hit.oncePerTurn ? { onceEffectId: hit.id } : {}) })

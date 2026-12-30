@@ -1567,7 +1567,8 @@ function returnDestroyedSelfToHand(ctx: ActionCtx): void {
         if (!self) return
         const player = state.players[owner]
         const blocked = (from: "field" | "trash"): boolean => {
-            if (!handGainDenial(state, { pid: owner, from, cause: "effect", srcColors: ctx.srcColors })) return false
+            const q = { pid: owner, cause: "effect" as const, srcColors: ctx.srcColors }
+            if (!handGainDenial(state, from === "trash" ? { ...q, from, cardId: self.cardId } : { ...q, from })) return false
             log(state, `${sourceName}：手札に加えられないため発動しなかった。`)
             return true
         }

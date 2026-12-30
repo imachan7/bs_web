@@ -1,6 +1,7 @@
 // 「このスピリットを消滅/破壊した相手のスピリット/アルティメット」「〜したマジック」の割り出し（CB01-008）。
 // 待機に入る時点で WaitingState.leaveCause に控え、誘発を集めるときに action と対象へ入れて運ぶ
-import { battlers } from "../../../shared/rules"
+import { battlers, instKind } from "../../../shared/rules"
+import { grantedFamilies } from "./removal"
 import type { CardInstance, DestroyContext, EffectDef, GameState, PlayerId } from "../type"
 import type { LeaveCause } from "../types/leaveCause"
 
@@ -28,6 +29,26 @@ export function leaveCauseOf(state: GameState, ownerPid: PlayerId, context: Dest
         (s) => s.instanceId === source.instanceId || (s.braveRefs ?? []).some((r) => r.instanceId === source.instanceId),
     )
     return inst === undefined ? undefined : { kind: "battler", instanceId: inst.instanceId }
+}
+
+// Q23045：相手のフィールドにいるスピリットの効果かバトルで離れるときの、そのスピリットの今の系統。
+// バースト効果と、ブレイヴ・ネクサス・マジック・手札のカードの効果は含まない
+export function byOpponentSpiritOf(state: GameState, ownerPid: PlayerId, context: DestroyContext | undefined): { families: string[] } | undefined {
+    const current = state.currentEffectSource
+    let pid: PlayerId | undefined
+    let instanceId: string | undefined
+    if (context?.battle !== undefined) {
+        pid = context.sourcePid
+        instanceId = context.battleOpponent?.instanceId ?? context.battle.jugekiBy
+    } else {
+        if ((context?.sourceType ?? current?.type) !== "spirit" || current?.burst === true) return undefined
+        pid = context?.sourcePid ?? current?.pid
+        instanceId = context?.sourceInstanceId ?? current?.instanceId
+    }
+    if (pid === undefined || pid === ownerPid) return undefined
+    const inst = battlers(state.players[pid]).find((s) => s.instanceId === instanceId)
+    if (inst === undefined || instKind(inst) !== "spirit") return undefined
+    return { families: grantedFamilies(state, pid, inst) }
 }
 
 // 「相手によってフィールドを離れる」＝相手の効果・バトルのBP比べ・相手による消滅。自分の効果で離れた場合は含まない

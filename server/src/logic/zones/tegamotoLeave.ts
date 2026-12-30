@@ -6,7 +6,10 @@ import { noteCoverage } from "../../../../shared/coverage"
 import { matchesPick } from "../../../../shared/rules/cardPick"
 import { entryActive } from "../../../../shared/rules/effectStop"
 import { currentLevel, effectSources } from "../../../../shared/rules/level"
+import { tegamotoCardsBanned, zoneSpiritEffectsDisabled } from "../../../../shared/rules"
 import type { CardType, Color, GameState, PlayerId } from "../../type"
+import type { HandFreeSummonInfo } from "../../types/choice"
+import { canPayHandSummon, continueZoneFreeSummonCandidates, handSummonMinMaintain } from "../handFreeSummon"
 import { notifyHandGained } from "../fieldEventTriggers"
 import { getCard, log } from "../GameState"
 import { handGainDenial, pushHandAndRecord } from "../handGate"
@@ -24,11 +27,37 @@ export interface TegamotoLeaveResult {
     committed: string[]
     // 置換効果で手札に戻されたカード ID
     returnedToHand: string[]
+    // 召喚の確認のため、committed のうち何枚かがまだ裏向きの手元にある。呼び元が続けて選ぶときは、確認の解決後に回す
+    offered?: true
+}
+
+type SrcMeta = { srcColors?: Color[] | undefined; srcType?: CardType | undefined }
+
+// 裏向きの手元から相手の効果で離れる直前に、召喚するか聞けるカードか（BS50-026-1）
+export function faceDownSummonOnLeave(state: GameState, holderPid: PlayerId, cardId: string, to: "trash" | "deck"): boolean {
+    const card = getCard(cardId)
+    const effect = card.effects.find((e) => e.kind === "freeSummonFromHandOnDiscarded" && e.zone === "tegamotoFaceDown")
+    if (effect?.kind !== "freeSummonFromHandOnDiscarded" || (to === "deck" && effect.alsoToDeck !== true)) return false
+    if (zoneSpiritEffectsDisabled(state, cardId) || tegamotoCardsBanned(state, holderPid, undefined, true) !== null) return false
+    if (!canPayHandSummon(state, holderPid, card, "tegamotoFaceDown", effect.pay, handSummonMinMaintain(state, holderPid, card))) return false
+    noteCoverage(effect, "freeSummonFromHandOnDiscarded")
+    return true
+}
+
+// 召喚を断った（できなかった）カードを、元の破棄どおりトラッシュへ置く
+export function discardDeclinedFaceDown(state: GameState, info: HandFreeSummonInfo): void {
+    const meta = info.discardOnDecline
+    if (meta === undefined) return
+    const pool = state.players[info.pid].tegamotoFaceDown
+    const index = pool.indexOf(info.cardId)
+    if (index === -1) return
+    pool.splice(index, 1)
+    commitTegamotoDiscardOrExclude(state, info.pid, meta.effectOwnerPid, "trash", [{ cardId: info.cardId, faceDown: true }], meta.sourceName, meta, true)
 }
 
 // 裏向きの手元からデッキの下へ戻すカードを取り出す共通入口（#2555）。
 // 戻す順番は呼び出し側が決めるため、ここでは取り出して添字ごとのカードを返し、デッキへは積まない。
-// BS50-026「裏向きで手元にあるこのカードは…デッキに戻るとき、召喚できる」は後でここにつなぐ
+// 「デッキに戻るとき、召喚できる」は取り出す前に呼び出し側が聞く（faceDownSummonOnLeave）
 export function takeTegamotoFaceDownForDeckBottom(
     state: GameState,
     holderPid: PlayerId,
@@ -74,15 +103,19 @@ export function commitTegamotoDiscardOrExclude(
     dest: "trash" | "excluded",
     entries: readonly TegamotoLeaveEntry[],
     sourceName: string,
-    opts?: { srcColors?: Color[] | undefined; srcType?: CardType | undefined },
+    opts?: SrcMeta,
+    declined?: true, // 召喚の確認を済ませた（聞き直さない）
 ): TegamotoLeaveResult {
     if (entries.length === 0) return { committed: [], returnedToHand: [] }
     const player = state.players[holderPid]
     const cause: TegamotoLeaveCause = dest === "trash" ? "discard" : "exclude"
     const toDest: string[] = []
     const toHand: string[] = []
+    const offers: string[] = []
     for (const entry of entries) {
-        if (!entry.faceDown && tegamotoLeaveRedirectToHand(state, holderPid, effectOwnerPid, entry.cardId, cause)) {
+        if (dest === "trash" && entry.faceDown && effectOwnerPid !== holderPid && declined !== true && faceDownSummonOnLeave(state, holderPid, entry.cardId, "trash")) {
+            offers.push(entry.cardId)
+        } else if (!entry.faceDown && tegamotoLeaveRedirectToHand(state, holderPid, effectOwnerPid, entry.cardId, cause)) {
             toHand.push(entry.cardId)
         } else {
             toDest.push(entry.cardId)
@@ -116,5 +149,22 @@ export function commitTegamotoDiscardOrExclude(
             player.excludedCards.push(...toDest)
         }
     }
-    return { committed: toDest, returnedToHand }
+    if (offers.length === 0) return { committed: toDest, returnedToHand }
+    // 呼び元は取り出した後なので、確認のあいだは裏向きの手元に戻して召喚の置き場にする
+    player.tegamotoFaceDown.push(...offers)
+    continueZoneFreeSummonCandidates(state, offers.map((cardId) => ({
+        pid: holderPid,
+        cardId,
+        zone: "tegamotoFaceDown" as const,
+        pay: "free" as const,
+        summonAllCandidates: true as const,
+        discardOnDecline: {
+            effectOwnerPid,
+            sourceName,
+            ...(opts?.srcColors !== undefined ? { srcColors: opts.srcColors } : {}),
+            ...(opts?.srcType !== undefined ? { srcType: opts.srcType } : {}),
+        },
+    })))
+    // 召喚しても断っても「破棄した」に数える（手札からの freeSummonFromHandOnDiscarded と同じ）
+    return { committed: [...toDest, ...offers], returnedToHand, offered: true }
 }

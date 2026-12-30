@@ -468,6 +468,7 @@ export type EffectDefTrigger =
           byEffectOnly?: true // anyBraveSummoned 限定（効果による召喚のみ：eventInfo.byEffect。F7・BS39-RV002）／anySpiritRefreshed 限定（効果による回復のみ：refreshSourceType 未指定のリフレッシュステップを除く。F49-2）
           magicFreeUseMaxPerTurn?: number // ownMagicUsed 限定。発生源が実際に無償使用を行った回数（CardInstance.magicFreeUseCount）がこの値未満のときのみ
           // 確認で「使わない」を選んだ・候補が無く不発だったときは消費しない（2026-09-07確認）
+          causeFamilies?: string[] // opponentSpiritLeftByOwnSpirit 限定。原因の自分のスピリットがこの系統のどれかを持つ
           familyFilter?: FamilyFilter // ownTensho 限定（主体が場に居ないので eventInfo.families で判定）。ほかのイベントは subjectFilter.family
           fromHandOnly?: true
           summonedFrom?: SummonedFrom // ownSpiritSummoned / anySpiritSummoned 限定。eventInfo.summonedFrom と一致するときだけ

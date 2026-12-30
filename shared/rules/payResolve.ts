@@ -1528,7 +1528,7 @@ export function canPayResolveShared(
         case "returnLastUsedMagicToHand":
             return true
         case "trashReturnToHandInternal": {
-            if (handGainDenial(board, { pid: owner, from: "trash", cause: "effect", srcColors }, ctx?.effectSource) !== null) return false
+            if (handGainDenial(board, { pid: owner, from: "trash", cause: "effect", srcColors, cardId: action.cardId }, ctx?.effectSource) !== null) return false
             const cardName = card(action.cardId).name
             return board.players[owner].trashCards.some((id) => (action.matchByName ? card(id).name === cardName : id === action.cardId))
         }

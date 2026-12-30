@@ -28,6 +28,7 @@ import { declareBurstSetSummon } from "./burstSetSummon"
 import type { GameAction, GameState, PaySource, PendingChoice, PlayerId, ResumeFrame } from "../type"
 import { findInstanceAnywhere, findSpirit, findBattler, getCard, log, opponentOf, pushResumeFrames, resumeTriggerBatch, setWaitingEvent } from "./GameState"
 import { claimGroupOnce, groupOnceUsed, notifyHandGained, restStateHolds, vanishWaitingHolds } from "./fieldEventTriggers"
+import { hasPendingFramesOfEffect } from "./derivedSettle"
 import { TRASH_SUMMON_OPTION } from "./handFreeSummon"
 import { attackStepSkippedFor, instColors } from "../../../shared/rules"
 import { nextStep } from "../../../shared/rules/stepOrder"
@@ -639,9 +640,18 @@ function resolveChoiceInner(
         const info = pending.handFreeSummon
         state.pendingChoice = null
         if (option !== undefined) {
-            applyHandFreeSummon(state, option === TRASH_SUMMON_OPTION && info.trashCardId !== undefined ? { ...info, cardId: info.trashCardId, zone: "trash" } : info)
+            const chosen = option === TRASH_SUMMON_OPTION && info.trashCardId !== undefined ? { ...info, cardId: info.trashCardId, zone: "trash" as const } : info
+            // 効果の途中（続きが残っている）で聞いた召喚：召喚時効果などの派生は、元の効果が終わってから解決する
+            const effectId = pending.effectId !== undefined && hasPendingFramesOfEffect(state, pending.effectId) ? pending.effectId : undefined
+            const card = getCard(chosen.cardId)
+            if (effectId !== undefined) state.currentEffectSource = { pid: chosen.pid, type: card.type, colors: card.colors, cardId: card.cardId, effectId }
+            try {
+                applyHandFreeSummon(state, chosen)
+            } finally {
+                if (effectId !== undefined) delete state.currentEffectSource
+            }
         } else {
-            log(state, `${getCard(info.cardId).name}：${info.zone === "trash" ? "トラッシュ" : "手札"}から召喚しなかった。`)
+            log(state, `${getCard(info.cardId).name}：${info.zone === "trash" ? "トラッシュ" : info.zone === "tegamotoFaceDown" ? "裏向きの手元" : "手札"}から召喚しなかった。`)
             declineHandFreeSummon(state, info)
         }
         if (state.winner) return null

@@ -17,6 +17,7 @@ import type { CardData, CardInstance, CardType, Color, EffectAction, EffectDef, 
 import type { HandFreeSummonInfo, MagicUsedDecision, PresentedHandCard } from "../types/choice"
 import type { ActionHandler } from "./actions/types"
 import { currentLevel, findBattler, findInstanceAnywhere, getCard, log, noteBraveHostChoice, opponentOf, pushResumeFrames, pushSameEffectContinuation, requestTrashReturn, resolveInOrder, summonMinCores, suspend } from "./GameState"
+import { discardDeclinedFaceDown } from "./zones/tegamotoLeave"
 import { isOnceNameUsed, markOnceNameUsed } from "./oncePerTurn"
 import { offerMilledSourceToHand } from "./zones/mill"
 import type { DeckEffectSourceInfo } from "./deckSourceMatch"
@@ -392,7 +393,7 @@ export function tryFreeSummonOnHandDiscard(
     }
     const own = getCard(cardId).effects.find(
         (e): e is Extract<EffectDef, { kind: "freeSummonFromHandOnDiscarded" }> =>
-            e.kind === "freeSummonFromHandOnDiscarded" && matchesDiscardBy(e.by),
+            e.kind === "freeSummonFromHandOnDiscarded" && e.zone === undefined && matchesDiscardBy(e.by),
     )
     const granted = own === undefined ? grantedHandDiscardSummon(state, targetPid, cardId, sourceType, sourcePid) : undefined
     if (own === undefined && granted === undefined) return false
@@ -516,7 +517,7 @@ export function applyHandFreeSummon(state: GameState, info: HandFreeSummonInfo, 
 
 // 候補列の先頭から提示・召喚を続ける。別の選択待ちが立っていたら、その解決後に続ける
 // （残り候補は再開フレームの引数で運ぶ）
-function continueZoneFreeSummonCandidates(state: GameState, candidates: ZoneCandidate[]): void {
+export function continueZoneFreeSummonCandidates(state: GameState, candidates: ZoneCandidate[]): void {
     const [head, ...rest] = candidates
     if (!head || state.winner) return
     if (state.pendingChoice) {
@@ -772,7 +773,7 @@ function askNextZoneFreeSummon(state: GameState, candidates: ZoneCandidate[]): v
         return
     }
     const card = getCard(head.cardId)
-    const zoneLabel = head.zone === "trash" ? "トラッシュ" : "手札"
+    const zoneLabel = head.zone === "trash" ? "トラッシュ" : head.zone === "tegamotoFaceDown" ? "裏向きの手元" : "手札"
     suspend(state, {
         pid: head.pid,
         kind: "option",
@@ -791,6 +792,7 @@ function askNextZoneFreeSummon(state: GameState, candidates: ZoneCandidate[]): v
 }
 
 export function declineHandFreeSummon(state: GameState, info: HandFreeSummonInfo): void {
+    discardDeclinedFaceDown(state, info)
     if (info.remainingZoneCandidates?.length) {
         // アタッカーを戻すコストを払い済みなら、残り候補でも戻し直さない（#1343）
         const rest = info.returnCostPaid === true

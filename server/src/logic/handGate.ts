@@ -1,6 +1,6 @@
 // カードが手札に入ってよいかの問い合わせ。判定本体は shared/rules/handGate.ts の handGainDenial / handGainCapFor 1か所
 import type { CardType, Color, GameState, PlayerId } from "../type"
-import { handGainCapFor as sharedHandGainCapFor, handGainDenial as sharedHandGainDenial, type HandGainFrom } from "../../../shared/rules/handGate"
+import { handGainCapFor as sharedHandGainCapFor, handGainDenial as sharedHandGainDenial, type HandGainFrom, type HandGainQuery } from "../../../shared/rules/handGate"
 
 export type { HandGainFrom }
 
@@ -33,7 +33,7 @@ export function recordEffectHandGain(state: GameState, pid: PlayerId, count: num
 // 手札にカードを加えてよいか。止めるなら理由、よいなら null。
 export function handGainDenial(
     state: GameState,
-    q: { pid: PlayerId; from: HandGainFrom; cause: "effect" | "rule"; actorPid?: PlayerId | undefined; srcColors?: Color[] | undefined; srcType?: CardType | undefined },
+    q: HandGainQuery,
 ): string | null {
     const base = sharedHandGainDenial(state, q, state.currentEffectSource)
     if (base !== null) return base
@@ -57,7 +57,8 @@ export function moveCardsHandGainBlocked(
     ) return false
     const zonePid: PlayerId = action.side === "opponent" ? (owner === "p1" ? "p2" : "p1") : owner
     const from: HandGainFrom = action.from === "tegamotoFaceDown" ? "tegamoto" : action.from
-    if (handGainDenial(state, { pid: zonePid, from, cause: "effect", actorPid: owner, srcColors, srcType })) return true
+    const q = { pid: zonePid, cause: "effect" as const, actorPid: owner, srcColors, srcType }
+    if (handGainDenial(state, from === "trash" ? { ...q, from, cardId: null } : { ...q, from })) return true
     if (from === "deck") {
         const cap = handGainCapRemaining(state, { pid: zonePid, from: "deck", cause: "effect", srcType })
         if (cap !== undefined && !action.upTo && typeof action.count === "number" && action.count > cap) return true
