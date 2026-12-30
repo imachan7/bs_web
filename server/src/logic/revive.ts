@@ -1343,6 +1343,14 @@ export function tryReviveOnDestroy(
             player.reserve += inst.cores
             player.tegamoto.push(inst.cardId, ...kourinOrigins)
             detachBravesOnLeave(state, ownerPid, inst, false, "tegamoto")
+        } else if ("toTrash" in revived) {
+            removeFromField(state, ownerPid, inst)
+            trashUnderCards(state, ownerPid, inst)
+            const kourinOrigins = takeKourinOrigins(inst)
+            soulCoreLeavesField(player, inst)
+            player.reserve += inst.cores
+            player.trashCards.push(inst.cardId, ...kourinOrigins)
+            detachBravesOnLeave(state, ownerPid, inst, false, "trash")
         } else {
             stayOnFieldRevived(state, ownerPid, inst, "keepState" in revived ? inst.isRested === true : revived.rested)
         }
@@ -1350,7 +1358,7 @@ export function tryReviveOnDestroy(
     }
 
     const revivedLabel = (revived: Revived, redirected = false): string =>
-        redirected ? "デッキの一番下に戻った" : "toBurst" in revived ? "バーストとしてセットされた" : "toTegamoto" in revived ? "オープンして手元に置かれた" : "toHand" in revived || "handOrDeckTop" in revived ? "手札に戻った" : "keepState" in revived ? "破壊時の状態のまま自分のフィールドに戻った" : `${revived.rested ? "疲労" : "回復"}状態で自分のフィールドに戻った`
+        redirected ? "デッキの一番下に戻った" : "toBurst" in revived ? "バーストとしてセットされた" : "toTegamoto" in revived ? "オープンして手元に置かれた" : "toTrash" in revived ? "トラッシュに置かれた" : "toHand" in revived || "handOrDeckTop" in revived ? "手札に戻った" : "keepState" in revived ? "破壊時の状態のまま自分のフィールドに戻った" : `${revived.rested ? "疲労" : "回復"}状態で自分のフィールドに戻った`
 
     // 持ち主のフィールド（スピリット）に指定カード名を持つ個体が1体以上いるか
     // （BS05プリンセス・スノーホワイト：自分のフィールドに[ドワッフー・セブン]がいるとき）
