@@ -4,6 +4,7 @@ import { placeNexusOnField } from "../nexusZone"
 import { recordRevealedAddedToHand, recordTargets } from "../record"
 import { referencedNexuses } from "../../../../shared/rules/grandwalker"
 import { hasTriggeredEffect } from "../../../../shared/rules/cardPick"
+import { applySummonHandExclude } from "../summonHandCost"
 import { createSummoned } from "../summonInstance"
 import { effectMagicUseDenial, useMagicByEffect } from "../magic/effectUse"
 import { payMagicFreeUseSurcharge } from "../magic/freeUseSurcharge"
@@ -612,6 +613,7 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
             if (!paySummonLifeToll(state, owner, cardId, { from: "revealed", cause: "effect" })) return
             if (action.ignoreSummonCondition !== true) paySummonConditionIgnoreByExhaust(state, owner, card, "revealed", summonConditionExhaustChosenId(action.conditionExhaustChoice))()
             payEffectUltimateSummonToll(state, owner, card, action.ultimateTollChoice)()
+            applySummonHandExclude(state, owner, card)
             const inst = createSummoned(state, owner, cardId, maintain, action.summonedFrom ?? "deck", action.summonedBy, action.exhausted, owner)
             recordTargets(state, [inst.instanceId])
             record?.summonedInstanceIds.push(inst.instanceId)

@@ -40,6 +40,10 @@ const summonFreeIndexInternalHandler: ActionHandler<"summonFreeIndexInternal"> =
         action.askingExtraExclude === true && ctx.chosenCardIndex !== undefined
             ? [...(action.extraExcludeTrashIndices ?? []), ctx.chosenCardIndex]
             : action.extraExcludeTrashIndices
+    const extraExcludeHandIndices =
+        action.askingHandExclude === true && ctx.chosenCardIndex !== undefined
+            ? [...(action.extraExcludeHandIndices ?? []), ctx.chosenCardIndex]
+            : action.extraExcludeHandIndices
     const grandwalkerPaySourceId = action.grandwalkerPaySourceId === "asked" ? ctx.targetInstanceId : action.grandwalkerPaySourceId
     const opts = {
         surchargeBatch: true as const,
@@ -48,6 +52,7 @@ const summonFreeIndexInternalHandler: ActionHandler<"summonFreeIndexInternal"> =
         ...(ultimateTollChoice !== undefined ? { ultimateTollChoice } : {}),
         ...(lifeTollChoice !== undefined ? { lifeTollChoice } : {}),
         ...(extraExcludeTrashIndices !== undefined ? { extraExcludeTrashIndices } : {}),
+        ...(extraExcludeHandIndices !== undefined ? { extraExcludeHandIndices } : {}),
         ...(grandwalkerPaySourceId !== undefined ? { grandwalkerPaySourceId } : {}),
         ...(action.paidAsIf !== undefined ? { paidAsIf: action.paidAsIf } : {}),
         ...(action.reserveOnly ? { reserveOnly: true as const } : {}),

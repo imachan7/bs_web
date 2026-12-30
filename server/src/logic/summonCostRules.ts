@@ -1,6 +1,7 @@
 // 概念: 手札からの召喚コストを「このターン1枚だけ」変える期間つき効果の使い切り（BS23-003・084）。コストの計算側は shared/cost.ts・shared/rules/activation.ts
 import { noteCoverage } from "../../../shared/coverage"
 import { canDiscardHand } from "../../../shared/rules"
+import { summonHandExcludeNeed } from "./summonHandCost"
 import { extraExcludeCountSum, extraExcludeHasChoice, extraExcludeSatisfies, pickAutoSummonExtraExclude } from "../../../shared/rules/summonExtraExclude"
 import type { CardData, EffectAction, GameState, PlayerId, PlayerRuleDef } from "../type"
 import { getCard, log, suspend } from "./GameState"
@@ -47,13 +48,9 @@ export function summonExtraDiscardPlan(state: GameState, pid: PlayerId, handInde
     const ok = (i: number) => i !== handIndex && hand[i] !== undefined && (cardType === undefined || getCard(hand[i]!).type === cardType) && !(costDiscardIndices ?? []).includes(i)
     const picked = indices ?? hand.map((_, i) => i).filter(ok).slice(-count)
     if (picked.length !== count || new Set(picked).size !== picked.length || !picked.every(ok)) {
-        return { error: `手札の${cardType === "spirit" ? "スピリット" : ""}カード${count}枚を破棄しなければ召喚できません` }
+        return { error: `手札の${cardType === "spirit" ? "スピリット" : ""}カード${count}枚を${summonHandExcludeNeed(card) !== null ? "ゲームから除外し" : "破棄し"}なければ召喚できません` }
     }
     return { indices: picked }
-}
-
-export function noteSummonExtraDiscard(card: CardData): void {
-    noteCoverage(card.effects.find((e) => e.kind === "summonExtraDiscard"), "summonExtraDiscard")
 }
 
 // summonExtraExclude（CB06-041 Q13349・Q13350）：召喚の追加コストとしてトラッシュからゲームから除外できる候補のインデックス

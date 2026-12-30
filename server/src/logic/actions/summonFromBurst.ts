@@ -1,5 +1,6 @@
 // セットしているバーストのカードを召喚する（summon の from:"burst"。control.ts から切り出し）
 import { placeNexusOnField } from "../nexusZone"
+import { applySummonHandExclude } from "../summonHandCost"
 import { createSummoned } from "../summonInstance"
 import { requestActivationConfirm } from "../targeting"
 import type { ActionCtx } from "./types"
@@ -268,6 +269,7 @@ export function summonBurstCardFreeHandler(ctx: ActionCtx, action0: Extract<Effe
     if (!autoPaid) player.trashCores += cost
     if (!paySummonLifeToll(state, owner, cardId, { from: "burst", cause: "effect" })) return
     payEffectUltimateSummonToll(state, owner, card, action.ultimateTollChoice)()
+    applySummonHandExclude(state, owner, card)
     const inst = createSummoned(state, owner, cardId, maintain, "burst", undefined, action.exhausted, owner)
     recordBurstSummoned(state, inst.instanceId, scope)
     if (state.summonBatch === undefined) recordSummoned(state, [inst.instanceId], scope)

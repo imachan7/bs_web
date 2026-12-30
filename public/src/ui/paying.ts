@@ -547,6 +547,11 @@ export function payingPreludeReturnedCores(view: GameView, paying: PayingState):
     return summonPreludeReturnedCores(view, view.you, cardId, paying.preludeTargets)
 }
 
+// 召喚の追加コストの手札が「破棄」ではなく「ゲームから除外」か
+export function extraCostExcludes(card: CardData): boolean {
+    return card.effects.some((e) => e.kind === "summonExtraDiscard" && e.dest === "exclude")
+}
+
 // 召喚のために破棄する手札（kind:"summonExtraDiscard"（X13-12）と、手札の破棄で払うフラッシュ召喚（SD41-002））。
 // exceptIndex＝召喚するカード自身（手札から出すとき）。flashFree＝いまコストを払わないフラッシュ召喚で出そうとしているか
 export function summonExtraDiscardPlan(view: GameView, card: CardData, exceptIndex: number | null, flashFree: boolean): { count: number; eligible: number[] } | null {

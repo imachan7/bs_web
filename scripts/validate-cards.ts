@@ -2091,6 +2091,18 @@ function checkInnerDiscriminators(c: CardData, add: (cardId: string, message: st
                     constraint["battle"] === undefined &&
                     constraint["by"] === undefined &&
                     constraint["leaveAtLeast"] === undefined
+                const isCb12Shape =
+                    constraint["armorChecked"] === true &&
+                    constraint["side"] === "opponent" &&
+                    constraint["exceptSoulCore"] === true &&
+                    filter !== undefined &&
+                    constraint["onlyOpponentOfSource"] === undefined &&
+                    constraint["includeNexuses"] === undefined &&
+                    constraint["includeGrandwalkers"] === undefined &&
+                    constraint["exceptKeywordNameContains"] === undefined &&
+                    constraint["battle"] === undefined &&
+                    constraint["by"] === undefined &&
+                    constraint["leaveAtLeast"] === undefined
                 const isBsc35Shape =
                     constraint["includeNexuses"] === true &&
                     constraint["armorChecked"] === true &&
@@ -2114,7 +2126,7 @@ function checkInnerDiscriminators(c: CardData, add: (cardId: string, message: st
                     constraint["battle"] === undefined &&
                     constraint["by"] === undefined &&
                     constraint["leaveAtLeast"] === undefined
-                if (!isBsc32Shape && !isBsc35Shape && !isBs49GwShape) {
+                if (!isBsc32Shape && !isBsc35Shape && !isBs49GwShape && !isCb12Shape) {
                     add(c.cardId, `${effectId} の coresProtected（armorChecked／onlyOpponentOfSource／includeNexuses／includeGrandwalkers）の軸の組み合わせが不正`)
                 }
             }

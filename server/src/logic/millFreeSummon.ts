@@ -1,4 +1,5 @@
 // デッキから破棄されたカードを、その場でコストを支払わずに召喚する（BS13-034）
+import { applySummonHandExclude } from "./summonHandCost"
 import { createSummoned } from "./summonInstance"
 import { placeSummonedOnField } from "./summonPlacement"
 import { takeFromTrash } from "./zones/trash"
@@ -102,6 +103,7 @@ export function applySpiritMillFreeSummon(
     // 召喚コストは無料だが、Lv1 に要るコアは通常の召喚と同じくリザーブから置く（ダイレクトブレイヴ時は 0 コア）
     const cores = soulMaintain ? maintain : Math.min(maintain - placed, player.reserve) + placed
     player.reserve -= cores - placed - (soulMaintain ? 1 : 0)
+    applySummonHandExclude(state, info.pid, card)
     const inst = createSummoned(state, info.pid, info.cardId, cores, "trash", undefined, undefined, info.pid)
     if (soulMaintain) placeSoulCoreOnSummoned(player, inst)
     const braveHost = braveHostId !== undefined ? findBattler(player, braveHostId) : undefined

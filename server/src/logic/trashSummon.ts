@@ -22,6 +22,7 @@ import { soulCoreInReserve} from "./soulCore"
 import { fireSummonSequence} from "./summon"
 import { askSummonConditionExhaustPick, paySummonConditionIgnoreByExhaust, summonDenial } from "./summonGate"
 import { askPlayerSummonLifeToll, paySummonLifeToll } from "./lifeToll"
+import { applySummonHandExclude } from "./summonHandCost"
 import { createSummoned} from "./summonInstance"
 import { applySummonExtraExclude, summonExtraExcludePlan } from "./summonCostRules"
 import { paySummonBurstDiscardToll, payVoidToll } from "./summonSurcharge"
@@ -464,6 +465,7 @@ export function doTrashSummon(state: GameState, pid: PlayerId, action: Extract<G
     const { placedFromField, soulTrashed } = payCostWithSoul(state, pid, cost - soulDiscount, paySources, maintain, isFree ? false : opts.paySoulCoreFromReserve)
     if (!paySummonLifeToll(state, pid, card.cardId, { from: "trash", cause: "normal" })) return null
     paySummonConditionIgnoreByExhaust(state, pid, card, "trash", opts.conditionExhaustSourceId)()
+    applySummonHandExclude(state, pid, card)
     const inst = createSummoned(state, pid, cardId, maintain, "trash", "summon")
     const levelNote = opts.level !== undefined && opts.level > 1? `Lv${opts.level}で`: ""
     const logText = isFree

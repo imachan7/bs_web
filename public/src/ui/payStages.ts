@@ -14,7 +14,7 @@ import { soulCorePaymentChoosable, summonSurcharge } from "../../../shared/cost"
 import { master } from "../renderer"
 import type { UiState } from "../renderer"
 import { cardName, tr, trMessage } from "../../../shared/i18n"
-import { payableFieldCores, payingBlockFieldSatisfied, payingCardId, payingMillDeckCountAffordable, payingMillDeckMax, payingOnsokuEntry, payingOppReserveMax, payingPreludeDestroyIds, payingPreludeError, payingPreludeReturnedCores, payingPreludeSpecs, payingShinsokuAssistCandidates, payingSoulCoreError, payingStageFilled, payingStageNeeds, paySourceSplitOf, type PayingState } from "./paying"
+import { payableFieldCores, payingBlockFieldSatisfied, payingCardId, payingMillDeckCountAffordable, payingMillDeckMax, payingOnsokuEntry, payingOppReserveMax, payingPreludeDestroyIds, payingPreludeError, payingPreludeReturnedCores, payingPreludeSpecs, payingShinsokuAssistCandidates, payingSoulCoreError, payingStageFilled, payingStageNeeds, paySourceSplitOf, type PayingState, extraCostExcludes } from "./paying"
 
 // 本体（main.ts）の状態と操作は起動時に受け取る。ここから main.ts や payInput.ts を読み込むと、
 // renderer 経由でブラウザの無い smoke に通信の初期化まで入って落ちる
@@ -1269,7 +1269,7 @@ export function renderPayStageSheet(v: GameView, pay: PayingState, host: HTMLEle
         }
 
         const discardNames = (pay.extraDiscardHandIndices ?? []).flatMap((i) => v.players[v.you].hand?.[i] ?? []).map((id) => cardName(master(id)))
-        if (discardNames.length > 0) sheet.append(div("pay-hint pay-reason", tr`追加コスト：${discardNames.join("・")}を破棄`))
+        if (discardNames.length > 0) sheet.append(div("pay-hint pay-reason", extraCostExcludes(master(payingCardId(v, pay)!)) ? tr`追加コスト：${discardNames.join("・")}をゲームから除外` : tr`追加コスト：${discardNames.join("・")}を破棄`))
         if ((pay.extraExcludeTrashIndices ?? []).length > 0) {
             sheet.append(div("pay-hint pay-reason", tr`追加コスト：トラッシュのカード${pay.extraExcludeTrashIndices!.length}枚をゲームから除外`))
         }

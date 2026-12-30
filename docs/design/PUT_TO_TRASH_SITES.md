@@ -21,7 +21,7 @@ BSC32-002-2（kind `onSelfPutToTrashByEffect`、#2125 F47-28）。通知入口�
 | ファイル | 数 | 呼ぶ | 呼ばない理由 |
 | :-- | --: | --: | :-- |
 | `server/src/logic/EffectModules.ts` | 2 | 1 | フィールドのネクサス（ownLifeFloor のコスト） |
-| `server/src/logic/GameEngine.ts` | 2 | 2 | —（召喚の追加コスト・破棄払い） |
+| `server/src/logic/GameEngine.ts` | 1 | 1 | —（破棄払い） |
 | `server/src/logic/actions/control.ts` | 1 | 1 | — |
 | `server/src/logic/actions/drawDiscard.ts` | 9 | 8 | バーストエリアの破棄（手札破棄の通常押し込みは `ownHandDiscardToTegamoto.ts` に集約） |
 | `server/src/logic/actions/grant.ts` | 3 | 1 | 使用中マジックをトラッシュ経由で召喚する分（使用後相当） |
@@ -64,6 +64,7 @@ BSC32-002-2（kind `onSelfPutToTrashByEffect`、#2125 F47-28）。通知入口�
 | `server/src/logic/reviveCostHelpers.ts` | 1 | 1 | — |
 | `server/src/logic/revivePickMany.ts` | 1 | 1 | — |
 | `server/src/logic/stepEnd.ts` | 1 | 0 | ステップ終了で宣言済みオープン【アクセル】を破棄する分（決定：発動・宣言したカードなので呼ばない。2026-12-27） |
+| `server/src/logic/summonHandCost.ts` | 1 | 1 | —（召喚の追加コスト。除外する形は破棄ではないので trashCards に入れない） |
 | `server/src/logic/summonPrelude.ts` | 1 | 1 | —（召喚前段の効果で手札破棄） |
 | `server/src/logic/targetNegate.ts` | 1 | 1 | — |
 | `server/src/logic/tegamotoLifeGuard.ts` | 3 | 2 | フィールドのマジック破棄（BS48-092。フィールド個体の破棄なので通知しない） |

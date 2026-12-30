@@ -3798,7 +3798,6 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `consumeSummonPayByNexusExhaust`（fn）：ネクサスを疲労させて払ったら、その1枚で使い切る（Q25255）
 - `consumeHandCostDelta`（fn）
 - `summonExtraDiscardPlan`（fn）：summonExtraDiscard／flashSummonFromHand(discardHandCost)：破棄する手札のインデックス（召喚するカード自身・コストの手札破棄で使…
-- `noteSummonExtraDiscard`（fn）
 - `summonExtraExcludeCandidates`（fn）：summonExtraExclude（CB06-041 Q13349・Q13350）：召喚の追加コストとしてトラッシュからゲームから除外できる候補のインデックス
 - `summonExtraExcludePlan`（fn）：summonExtraExclude（CB06-041 Q13349・Q13350）：召喚の追加コストとしてトラッシュからゲームから除外するカードのインデックス。
 - `askSummonExtraExcludeChoice`（fn）：効果による召喚で summonExtraExclude を持つカードを出すとき、対話ありで候補に選ぶ余地があれば1枚ずつ選ばせる
@@ -3837,6 +3836,14 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `summonConditionMet`（fn）：召喚条件の判定。支払いでコアが尽きて条件のスピリットが消えても、宣言時に満たしていれば召喚できる（Q487）ので、
 - `summonConditionIgnoreNeedsSoulCore`（fn）：通常の召喚条件を満たさず、支払いに[ソウルコア]を含める summonConditionIgnore（BS34-002-1 等）でだけ
 - `summonDenial`（fn）
+
+## server/src/logic/summonHandCost.ts
+
+- `summonHandExcludeNeed`（fn）
+- `summonHandExcludeCandidates`（fn）
+- `putSummonExtraCost`（fn）：手札から抜き終えたカードを、追加コストの行き先へ置く
+- `applySummonHandExclude`（fn）：効果による召喚（と、手札の位置を運ばない経路）の支払い。indices 省略時は条件に合う手札の末尾から選ぶ
+- `askSummonHandExcludeChoice`（fn）：効果による召喚で、除外する手札に選ぶ余地があれば1枚ずつ選ばせる
 
 ## server/src/logic/summonInstance.ts
 
@@ -5182,6 +5189,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `payingPreludeError`（fn）
 - `payingPreludeDestroyIds`（fn）
 - `payingPreludeReturnedCores`（fn）
+- `extraCostExcludes`（fn）：召喚の追加コストの手札が「破棄」ではなく「ゲームから除外」か
 - `summonExtraDiscardPlan`（fn）：召喚のために破棄する手札（kind:"summonExtraDiscard"（X13-12）と、手札の破棄で払うフラッシュ召喚（SD41-002））。
 - `summonExtraExcludePlan`（fn）：召喚の追加コストでトラッシュからゲームから除外するカード（kind:"summonExtraExclude"：CB06-041）
 
