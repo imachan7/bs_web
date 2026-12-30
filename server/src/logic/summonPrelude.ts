@@ -14,6 +14,7 @@ import {
     summonPreludeExhaustEffective,
     summonPreludeSpecs,
     validateSummonPreludeForSummon,
+    type SummonOrigin,
     type SummonPreludeTarget,
 } from "../../../shared/rules/summonPrelude"
 import { summonVoidToll } from "../../../shared/rules/summonToll"
@@ -59,7 +60,7 @@ export function validateSummonPreludeAndCost(
         useSurchargeOnly: boolean
         payOffInstanceId: string | undefined
         payOffBlocked: boolean
-        summoningHandIndex?: number
+        summonOrigin?: SummonOrigin
         payAllCost?: number // F47-33：この額で召喚コストすべてを支払う（余分コストも上乗せしない）
     },
 ): { error: string } | { destroyIds: Set<string>; returned: { normal: number; soul: boolean }; costBeforeAssist: number } {
@@ -71,7 +72,7 @@ export function validateSummonPreludeAndCost(
         ...(opts.fromTegamotoFaceDown === true ? { origin: "tegamotoFaceDown" as const } : opts.fromTegamoto === true ? { origin: "tegamoto" as const } : {}),
         ...(opts.useOptionalCost !== undefined ? { costOverride: opts.useOptionalCost } : {}),
         ...(opts.millDeckCount !== undefined && opts.millDeckCount > 0 ? { millDeckCount: opts.millDeckCount } : {}),
-    }, opts.summoningHandIndex)
+    }, opts.summonOrigin)
     if ("error" in check) return check
     const card = getCard(cardId)
     const costBeforeAssist = opts.payAllCost !== undefined
@@ -100,7 +101,16 @@ export function prepareSummonPreludeBeforeMove(
         const preventedKeys = new Set(Object.entries(resolution.decided).filter(([, v]) => v === "prevented").map(([k]) => k))
         return { status: "proceed", preventedKeys: preventedKeys.size > 0 ? preventedKeys : undefined, repaid: resolution.repaid }
     }
-    const specs = summonPreludeSpecs(state, pid, cardId)
+    // 召喚するカードの出どころは操作（resumeAction）の置き場＋番号で決める（#2559）。
+    // 手元からの召喚では手札末尾に写しがあるので、その位置も渡して破棄候補から写しだけを外す
+    const handCopyIndex = state.players[pid].hand.length - 1
+    const origin: SummonOrigin =
+        resumeAction?.fromTegamotoFaceDown === true
+            ? { zone: "tegamotoFaceDown", index: resumeAction.handIndex, handCopyIndex }
+            : resumeAction?.fromTegamoto === true
+              ? { zone: "tegamoto", index: resumeAction.handIndex, handCopyIndex }
+              : { zone: "hand", index: resumeAction?.handIndex ?? -1 }
+    const specs = summonPreludeSpecs(state, pid, cardId, origin)
     if (specs.length === 0 || preludeTargets === undefined) {
         return { status: "proceed", preventedKeys: undefined, repaid: undefined }
     }
@@ -203,7 +213,7 @@ export function prepareSummonPreludeBeforeMove(
     const mode = resumeAction?.mode ?? { kind: "normal" as const }
     const isSoku = mode.kind === "soku"
     const isSoulSoku = mode.kind === "soulSoku"
-    const flashZone = resumeAction?.fromTegamoto === true ? "tegamoto" : "hand"
+    const flashZone = resumeAction?.fromTegamotoFaceDown === true ? "tegamotoFaceDown" : resumeAction?.fromTegamoto === true ? "tegamoto" : "hand"
     const payableFieldIds = mode.kind === "normal" ? null : flashSummonPayableInstanceIds(state, pid, cardId, flashZone)
     const reserveOnly = payableFieldIds !== null && payableFieldIds.size === 0
     const requireSoulForCost = isSoulSoku || (card.type === "ultimate" && summonConditionIgnoreNeedsSoulCore(state, pid, card, "hand", true))
@@ -229,7 +239,8 @@ export function prepareSummonPreludeBeforeMove(
                   : summonCostWithPrelude(state, pid, cardId, preludeTargets, {
                         exReductionSymbols,
                         fromHand: true,
-                        ...(resumeAction?.fromTegamoto === true ? { origin: "tegamoto" as const } : {}),
+                        ...(resumeAction?.fromTegamotoFaceDown === true ? { origin: "tegamotoFaceDown" as const } : resumeAction?.fromTegamoto === true ? { origin: "tegamoto" as const } : {}),
+                        summonOrigin: origin,
                         ...(resumeAction?.useOptionalCost !== undefined ? { costOverride: resumeAction.useOptionalCost } : {}),
                         ...(resumeAction?.millDeckCount !== undefined && resumeAction.millDeckCount > 0 ? { millDeckCount: resumeAction.millDeckCount } : {}),
                         preventedKeys,
@@ -279,12 +290,12 @@ export function resolvePreludeDiscardCardIds(
     pid: PlayerId,
     cardId: string,
     preludeTargets: SummonPreludeTarget[] | undefined,
-    summoningHandIndex?: number,
+    origin?: SummonOrigin,
 ): Record<string, string[]> {
     const out: Record<string, string[]> = {}
     if (!preludeTargets || preludeTargets.length === 0) return out
     const hand = state.players[pid].hand
-    for (const spec of summonPreludeSpecs(state, pid, cardId, summoningHandIndex)) {
+    for (const spec of summonPreludeSpecs(state, pid, cardId, origin)) {
         if (spec.op !== "discard") continue
         const ids = preludeTargetOf(spec, preludeTargets)
         if (ids.length === 0) continue
@@ -304,9 +315,10 @@ export function executeSummonPreludes(
     preludeDiscount: number,
     preventedKeys?: ReadonlySet<string>,
     preludeDiscardCards?: Record<string, string[]>,
+    origin?: SummonOrigin,
 ): void {
     const oppPid: PlayerId = pid === "p1" ? "p2" : "p1"
-    const specs = summonPreludeSpecs(state, pid, cardId)
+    const specs = summonPreludeSpecs(state, pid, cardId, origin)
     if (specs.length === 0) return
     const card = getCard(cardId)
     for (const spec of specs) {
