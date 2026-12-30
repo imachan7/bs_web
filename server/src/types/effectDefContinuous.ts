@@ -715,6 +715,13 @@ export type EffectDefContinuous =
       }
     | {
           id: string
+          kind: "aikatsuOnstagePickChange" // 自分の【アイカツオンステージ】で手元に置くカードの条件を、元の pick と並べて選べる形で pick へ変更できる（B35-13・BSC35-XA01 Q12438。発揮するスピリットと同じカード名を含むカードは変更先に含めない。判定と書き換えは logic/keywords/aikatsuOnstage.ts 1か所）
+          levels: number[] | null
+          phaseTurn: { phase: Phase; turn: "own" | "opponent" | "both" }
+          pick: { cardType: "spirit"; familyAll: string[] } // 変更先は系統をすべて持つスピリットカードだけ（ほかの軸は書けない）
+      }
+    | {
+          id: string
           kind: "allTeams" // cardHasTeamが全チームに当たる。カード単体で見る場所だけ
           levels: null
       }
