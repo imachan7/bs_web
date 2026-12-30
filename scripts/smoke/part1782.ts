@@ -45,7 +45,7 @@ console.log("=== 《煌臨》の効果は、全カードで《煌臨》の節1�
 {
     const bad: string[] = []
     for (const c of loadAllCards()) for (const e of c.effects) {
-        const heads = matchEffectSections(c, e).map((x) => /^(?:フラッシュ|メイン)?《(?:檀黎斗神|神)?煌臨：/m.test(x.heading))
+        const heads = matchEffectSections(c, e).map((x) => /^(?:フラッシュ|メイン)?《(?:檀黎斗神|神|超)?煌臨：/m.test(x.heading))
         if (e.kind === "kourin" ? heads.length !== 1 || !heads[0] : heads.length === 1 && heads[0]) bad.push(e.id)
     }
     assert(bad.length === 0, `《煌臨》の節を引き違えた効果が無い（${bad.join("、")}）`)
