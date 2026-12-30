@@ -50,6 +50,12 @@
 | **G50-43** | 指定して残し他をすべて破棄 | BS50-XX01 | 相手手札/手元から1枚指定して残し他すべてを破棄する部品が無い | 残す1枚の指定つき全破棄を足す |
 | **G50-44** | 【転神】中の相手創界神を破壊 | BS50-XX02 | 【転神】中の相手創界神1つを選んで破壊する部品が無い | **確定（12-30）**：`destroyGrandwalker` を2つの形に分ける：今の「同名ごとに残す」（`keepPerName`）と、「選んで破壊する」（`count: 1`・`filter: { tenshinOnly?: true }`）。破壊する所は同じ処理を通す |
 
+## 確定した形：G50-17・G50-19・G50-20（2026-12-30。BS50-051・061・064・066）
+
+- **G50-17**：`LifeGuardDef` に `sourceGrandwalker?: true`（減らすのが創界神ネクサスのときだけ）。`shared/rules/lifeGuard.ts` の `appliesTo` で見る。数え方は既存の `per:"spiritOrNexus"`。【転神】中の創界神ネクサスも含む（種別は創界神ネクサスのまま）。
+- **G50-19**：`openedExtraToHand` に `opener:"ownEffect"`（自分の効果すべて。マジック・ネクサスも含む）と `count:"any"`（好きなだけ。0枚も可。対話では1枚ずつ選び、やめたら次の控えへ進む。非対話は全部）。`phaseTurn.phase` は省略可にする。
+- **G50-20**：`timedEffect` の Lv 扱いの `nexus` に `"grandwalker"`（創界神ネクサスすべて）を足す。`nexus:true` は普通のネクサスだけで、創界神ネクサスには届かない（12-30、テストで判明）。`timedEffect` の「ネクサスすべてを Lv N として扱う」（`content:[{type:"level",set:2,nexus:"grandwalker"}]`・`all:true`）に `side:"own"`・`filter:{nameIs:"創界神スサノヲ"}` を付ける。後から出た「創界神スサノヲ」にも効く（「このターンの間、〜すべて」）。
+
 ## 【○界放】でボイドに置くコアの数（G50-21・G51-2。2026-12-30）
 
 BS50-X01・BS50-068・BS51-004 の3枚で使う。
