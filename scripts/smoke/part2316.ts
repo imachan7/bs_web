@@ -28,7 +28,7 @@ for (const [id, name] of [
     ["BS01-098", "燃えさかる戦場"], ["BS14-042", "鉄の機人モージ"], [VAN, "ロクケラトプス"], [S2, "ディノラゴン"], ["BS31-026", "ウズラッキー"], ["BS20-050", "トライデントのデータス"], ["GX26", "ギャラクシーバースト"],
     ["CB09-047", "仮面ライダーフォーゼ ベースステイツ ［2］"], ["CB09-049", "仮面ライダーフォーゼ エレキステイツ"], ["CB09-066", "ランチャーモジュール"],
     ["CB09-CP02", "変身!! 仮面ライダーフォーゼ"], ["BS44-X09", "創界神アルテミス"], ["BS17-007", "ヴァジュランガ"], ["BS01-043", "ドラキュリウス"],
-    ["SD06-001", "オードラン"], ["BS10-028", "マタンゴル"], ["BS36-019", "フローライト・ドラゴン"], ["BS01-116", "オフェンシブオーラ"],
+    ["SD06-001", "オードラン"], ["BS10-028", "マタンゴル"], ["BS36-019", "フローライト・ドラゴン"], ["BS01-116", "オフェンシブオーラ"], ["BS51-066", "古代想機ヌム"], ["X13-12", "裁きの神剣リ・ジェネシス"], ["CB06-041", "ゲムデウスバグスター"], ["P15-19", "スピリットサンタ"], ["BS43-071", "選ばれし探索者アレックス"],
 ] as const) assert(getCard(id).name === name, `${id}は${name}`)
 
 function game(seed: string, interactive = false): GameState {
@@ -375,6 +375,102 @@ for (const [atkId, ok] of [["BS31-026", true], [VAN, false]] as const) {
     assert(handleAction(s, "p1", { type: "castMagic", handIndex: 0 }) === null, "フラッシュで使える")
     answerAll(s)
     assert(s.timedEffects.some((t) => t.content.some((c) => c.type === "bp" && c.amount === 2000)), "BP+2000")
+}
+
+console.log("=== 召喚の追加コスト（手札・トラッシュ）は効果による召喚の経路でも選ばせて払う ===")
+// 手札のコストを聞かれるまで答えを進める
+function answerUntilHandCost(s: GameState): boolean {
+    for (let n = 0; s.pendingChoice && n < 30; n++) {
+        const c = s.pendingChoice
+        if (c.kind === "card" && c.cardZone === "hand") return true
+        handleAction(s, c.pid, {
+            type: "resolveChoice",
+            ...(c.kind === "option" ? { option: c.options![0]! } : c.kind === "card" ? { cardIndex: c.cardIndices![0]! } : { targetInstanceId: c.candidates[0]! }),
+        })
+    }
+    return false
+}
+const pickHand = (s: GameState, cardId: string) =>
+    handleAction(s, s.pendingChoice!.pid, { type: "resolveChoice", cardIndex: s.players.p1.hand.indexOf(cardId) })
+
+// 公開からの召喚（BS51-066 ヌム）。CP01 は除外、X13-12 は破棄
+for (const [cardId, zone] of [["BS51-CP01", "excludedCards"], ["X13-12", "trashCards"]] as const) {
+    for (const pick of [VAN, S2]) {
+        const s = game(`reveal-${cardId}-${pick}`, true)
+        const p = s.players.p1
+        p.hand = ["BS51-066", VAN, S2]
+        p.deck.unshift(cardId)
+        assert(handleAction(s, "p1", { type: "summon", handIndex: 0 }) === null, "ヌムを召喚")
+        assert(answerUntilHandCost(s), `${cardId}：公開からの召喚で払う手札を聞く`)
+        assert(!onField(s, "p1", cardId), "聞いている間はまだ出ていない")
+        assert(pickHand(s, pick) === null, "手札を選ぶ")
+        answerAll(s)
+        assert(onField(s, "p1", cardId) && p[zone].length === 1 && p[zone][0] === pick && p.hand.length === 1, `${cardId}：選んだ${pick}が${zone}へ`)
+    }
+    const s = game(`reveal-none-${cardId}`, true)
+    s.players.p1.hand = ["BS51-066"]
+    s.players.p1.deck.unshift(cardId)
+    handleAction(s, "p1", { type: "summon", handIndex: 0 })
+    answerAll(s)
+    assert(!onField(s, "p1", cardId), `${cardId}：手札にスピリットが無ければ公開から出ない`)
+}
+
+// X13-12 を手札から効果で召喚
+for (const [hand, ok] of [[["X13-12", S2], true], [["X13-12"], false]] as const) {
+    const s = game(`x13-12-${ok}`)
+    const p = s.players.p1
+    p.hand = [...hand]
+    summonFreeFromHandIndex(s, "p1", "テスト", 0)
+    assert(onField(s, "p1", "X13-12") === ok && p.trashCards.includes(S2) === ok, `X13-12の効果召喚：手札にスピリットが${ok ? "あれば破棄して出る" : "無ければ出ない"}`)
+}
+
+// CB06-041：両者公開（P15-19 スピリットサンタ）
+for (const [n, ok] of [[13, true], [12, false]] as const) {
+    const s = game(`cb06-041-${n}`, true)
+    const p = s.players.p1
+    const santa = put(s, "p1", "P15-19")
+    enableSoulCore(s)
+    p.soulCore = { zone: "instance", instanceId: santa.instanceId }
+    santa.soulCoreOn = true
+    santa.cores = 2
+    p.trashCards = Array.from({ length: n }, () => VAN)
+    p.deck.unshift("CB06-041")
+    attackStep(s)
+    assert(handleAction(s, "p1", { type: "attack", instanceId: santa.instanceId }) === null, "アタック")
+    answerAll(s)
+    assert(onField(s, "p1", "CB06-041") === ok && p.excludedCards.length === (ok ? 13 : 0), `CB06-041：トラッシュ${n}枚なら両者公開から${ok ? "13枚除外して出る" : "出ない"}`)
+}
+
+// Q13917：コアすべてを召喚先へ置いて消滅しても、手札に戻る
+{
+    const s = game("q13917", true)
+    const p = s.players.p1
+    const me = put(s, "p1", "CB10-053", 2)
+    p.reserve = 0
+    p.hand = ["CB09-066"]
+    flashFor(s)
+    assert(handleAction(s, "p1", { type: "activateAbility", instanceId: me.instanceId, effectId: "CB10-053-e3" }) === null, "Lv2の起動")
+    answerAll(s)
+    assert(p.hand.includes("CB10-053") && !p.trashCards.includes("CB10-053"), "消滅してもトラッシュへ行かず手札に戻る")
+}
+
+// Q25679：「セットしているこのカードは相手の効果を受けない」バーストも効果は出ない
+{
+    const s = game("q25679")
+    const p1 = s.players.p1
+    const p2 = s.players.p2
+    p1.hand = ["BS50-RV011"]
+    handleAction(s, "p1", { type: "castMagic", handIndex: 0 })
+    answerAll(s)
+    const atk = put(s, "p1", "BS31-026", 1)
+    p2.burst = "BS43-071"
+    attackStep(s)
+    handleAction(s, "p1", { type: "attack", instanceId: atk.instanceId })
+    handleAction(s, "p2", { type: "pass" })
+    handleAction(s, "p1", { type: "pass" })
+    assert(handleAction(s, "p2", { type: "takeLife" }) === null, "ライフで受ける")
+    answerAll(s)
+    assert(p2.burst === null && !onField(s, "p2", "BS43-071") && p2.trashCards.includes("BS43-071"), "アレックスは発動してもトラッシュへ置かれる")
 }
 
 console.log("すべてのチェックに合格しました 🎉（partN）".replace("partN", "part2316"))

@@ -4,7 +4,7 @@ import { placeNexusOnField } from "../nexusZone"
 import { recordRevealedAddedToHand, recordTargets } from "../record"
 import { referencedNexuses } from "../../../../shared/rules/grandwalker"
 import { hasTriggeredEffect } from "../../../../shared/rules/cardPick"
-import { applySummonHandExclude } from "../summonHandCost"
+import { askSummonExtraCosts, paySummonExtraCosts, settleSummonExtraCostAnswer } from "../summonCostRules"
 import { createSummoned } from "../summonInstance"
 import { effectMagicUseDenial, useMagicByEffect } from "../magic/effectUse"
 import { payMagicFreeUseSurcharge } from "../magic/freeUseSurcharge"
@@ -429,6 +429,7 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
                 failDest(ctx, action.orHand, cardId, action.fromDeck, action.keywordResolvedRecord, action.addedByOtherEffect ? "other" : "thisEffect")
                 return
             }
+            action = settleSummonExtraCostAnswer(action, ctx.chosenCardIndex)
             // 合体先選択の答え（#1476）：選択待ちからの再開なら運べる形に直して action に載せ直す
             // （後の置くコア・余分の選択待ちの再開でも失わない）
             if (action.braveChoice === "asked") {
@@ -511,6 +512,12 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
                 if (asked) return
                 if (inZone) takeOut()
             }
+            const inZoneForCost = action.fromRevealed === true || action.fromDeck === true
+            if (inZoneForCost) putBack()
+            const extraCost = askSummonExtraCosts(state, owner, card, action, (answer) => ({ ...action, ...answer }), ctx.self ? ctx.self.instanceId : null)
+            if (extraCost === "asked") return
+            if (inZoneForCost) takeOut()
+            action = { ...action, ...extraCost }
             // placeCores が付いていれば、置くコアの選択待ちでコストと余分は払い済み（summonCores.ts）
             const srcColors = ctx.srcColors ?? (ctx.self ? getCard(ctx.self.cardId).colors : ctx.sourceCardId !== undefined ? getCard(ctx.sourceCardId).colors : [])
             const suppCtx = suppressionContextFromEffect(owner, isPaid, card, action.summonedBy, state.currentEffectSource)
@@ -613,7 +620,7 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
             if (!paySummonLifeToll(state, owner, cardId, { from: "revealed", cause: "effect" })) return
             if (action.ignoreSummonCondition !== true) paySummonConditionIgnoreByExhaust(state, owner, card, "revealed", summonConditionExhaustChosenId(action.conditionExhaustChoice))()
             payEffectUltimateSummonToll(state, owner, card, action.ultimateTollChoice)()
-            applySummonHandExclude(state, owner, card)
+            paySummonExtraCosts(state, owner, card, extraCost)
             const inst = createSummoned(state, owner, cardId, maintain, action.summonedFrom ?? "deck", action.summonedBy, action.exhausted, owner)
             recordTargets(state, [inst.instanceId])
             record?.summonedInstanceIds.push(inst.instanceId)

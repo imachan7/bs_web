@@ -8,7 +8,7 @@ import { emitEvent, fireSummonSequence, resolveTensho } from "../EffectModules"
 import { askSummonConditionExhaustChoice, paySummonConditionIgnoreByExhaust, resolveAskedSummonConditionExhaustChoice, summonConditionExhaustChosenId, summonDenial } from "../summonGate"
 import { askEffectUltimateSummonTollChoice, payEffectUltimateSummonToll, resolveAskedEffectUltimateSummonTollChoice } from "../effectUltimateSummonToll"
 import { askEffectSummonLifeTollChoice, paySummonLifeToll } from "../lifeToll"
-import { applySummonHandExclude } from "../summonHandCost"
+import { askSummonExtraCosts, paySummonExtraCosts, settleSummonExtraCostAnswer } from "../summonCostRules"
 import { createSummoned } from "../summonInstance"
 import { placeSummonedOnField } from "../summonPlacement"
 import { askSummonCores } from "../summonCores"
@@ -93,8 +93,9 @@ export function startOpenBothSummonAfter(
     })
 }
 
-const openBothSummonStepHandler: ActionHandler<"openBothSummonStep"> = (ctx, action) => {
+const openBothSummonStepHandler: ActionHandler<"openBothSummonStep"> = (ctx, given) => {
     const { state, self, sourceName } = ctx
+    let action = settleSummonExtraCostAnswer(given, ctx.chosenCardIndex)
     const effectOwner = action.effectOwner
     const opp = opponentOf(effectOwner)
     const actorPid: PlayerId = action.phase === "opp" ? opp : effectOwner
@@ -238,6 +239,16 @@ const openBothSummonStepHandler: ActionHandler<"openBothSummonStep"> = (ctx, act
         if (asked) return
     }
 
+    const extraCost = askSummonExtraCosts(
+        state,
+        actorPid,
+        card,
+        action,
+        (answer) => ({ ...action, asked: true, ...(braveChoice !== undefined ? { braveChoice } : {}), ...(conditionExhaustChoice !== undefined ? { conditionExhaustChoice } : {}), ...(ultimateTollChoice !== undefined ? { ultimateTollChoice } : {}), ...answer }),
+        self ? self.instanceId : null,
+    )
+    if (extraCost === "asked") return
+    action = { ...action, ...extraCost }
     if (action.surchargePrepaid) state.summonSurchargePaid = actorPid
     const owed = surchargeOwed(state, actorPid, card, true, true, srcColors, suppCtx)
     const surchargeOnly = owed > 0
@@ -259,7 +270,7 @@ const openBothSummonStepHandler: ActionHandler<"openBothSummonStep"> = (ctx, act
     if (!paySummonLifeToll(state, actorPid, cardId, { from: "revealed", cause: "effect" })) return
     paySummonConditionIgnoreByExhaust(state, actorPid, card, "revealed", summonConditionExhaustChosenId(conditionExhaustChoice))()
     payEffectUltimateSummonToll(state, actorPid, card, ultimateTollChoice)()
-    applySummonHandExclude(state, actorPid, card)
+    paySummonExtraCosts(state, actorPid, card, extraCost)
     const inst = createSummoned(state, actorPid, cardId, maintain, "deck", undefined, undefined, effectOwner)
     if (soulMaintain) placeSoulCoreOnSummoned(player, inst)
     const braveHost =

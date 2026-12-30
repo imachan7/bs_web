@@ -1,5 +1,5 @@
 // デッキから破棄されたカードを、その場でコストを支払わずに召喚する（BS13-034）
-import { applySummonHandExclude } from "./summonHandCost"
+import { askSummonExtraCosts, paySummonExtraCosts } from "./summonCostRules"
 import { createSummoned } from "./summonInstance"
 import { placeSummonedOnField } from "./summonPlacement"
 import { takeFromTrash } from "./zones/trash"
@@ -9,7 +9,7 @@ import { askSurchargePay, canPayFreeSummonSurcharge, payFreeSummonSurchargeKeepi
 import { summonDenial } from "./summonGate"
 import { askBraveCombineChoice, braveChoiceHostId } from "./braveCombineChoice"
 import { attachBrave } from "./brave"
-import type { BraveCombineChoice, PendingChoice, GameState, PlayerId } from "../type"
+import type { BraveCombineChoice, PendingChoice, GameState, PlayerId, SummonExtraCostAnswer } from "../type"
 import { getCard, log, summonMinCores, pushResumeFrames, suspend, findBattler } from "./GameState"
 import { placeSoulCoreOnSummoned } from "./soulCore"
 import { fireSummonSequence, resolveTensho } from "./EffectModules"
@@ -57,6 +57,7 @@ export function applySpiritMillFreeSummon(
     placeCores?: number,
     placeSoulCore?: true,
     braveChoice?: BraveCombineChoice,
+    carried: SummonExtraCostAnswer = {},
 ): void {
     const player = state.players[info.pid]
     const index =
@@ -78,13 +79,16 @@ export function applySpiritMillFreeSummon(
     const braveHostId = braveChoiceHostId(braveChoice)
     // 直接合体でも置くコアを選べる（0個から。Q21005・#2358）
     const maintain = placeCores ?? (braveHostId !== undefined ? 0 : summonMinCores(state, info.pid, card))
-    const resume = {
+    const askResume = {
         type: "trashSummonPaidInternal",
         via: "mill",
         cardId: info.cardId,
         trashIndex: index,
         ...(braveChoice !== undefined ? { braveChoice } : {}),
     } as const
+    const extraCost = askSummonExtraCosts(state, info.pid, card, carried, (answer) => ({ ...askResume, ...answer }), null, [index])
+    if (extraCost === "asked") return
+    const resume = { ...askResume, ...extraCost }
     if (!prepaid) {
         const owed = surchargeOwed(state, info.pid, card, false, true, card.colors, undefined)
         if (askSummonCores(state, info.pid, card, owed, resume, owed > 0, false, true, false, undefined, false, braveHostId !== undefined)) return
@@ -103,7 +107,7 @@ export function applySpiritMillFreeSummon(
     // 召喚コストは無料だが、Lv1 に要るコアは通常の召喚と同じくリザーブから置く（ダイレクトブレイヴ時は 0 コア）
     const cores = soulMaintain ? maintain : Math.min(maintain - placed, player.reserve) + placed
     player.reserve -= cores - placed - (soulMaintain ? 1 : 0)
-    applySummonHandExclude(state, info.pid, card)
+    paySummonExtraCosts(state, info.pid, card, extraCost, { trash: index })
     const inst = createSummoned(state, info.pid, info.cardId, cores, "trash", undefined, undefined, info.pid)
     if (soulMaintain) placeSoulCoreOnSummoned(player, inst)
     const braveHost = braveHostId !== undefined ? findBattler(player, braveHostId) : undefined

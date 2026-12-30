@@ -1,6 +1,6 @@
 // セットしているバーストのカードを召喚する（summon の from:"burst"。control.ts から切り出し）
 import { placeNexusOnField } from "../nexusZone"
-import { applySummonHandExclude } from "../summonHandCost"
+import { askSummonExtraCosts, paySummonExtraCosts, settleSummonExtraCostAnswer } from "../summonCostRules"
 import { createSummoned } from "../summonInstance"
 import { requestActivationConfirm } from "../targeting"
 import type { ActionCtx } from "./types"
@@ -142,6 +142,7 @@ export function summonBurstCardFreeHandler(ctx: ActionCtx, action0: Extract<Effe
     // 先頭以外の合体先も選べなかった）。非対話は従来どおり先頭へ自動合体する。
     // 順序は任意確認・転召の後、置くコア／コストの選択の前（維持コアが合体かどうかで変わるため）。
     // 選んだ合体先は action.combineChoice で運ぶ（後の選択待ちで再入しても失わない）
+    action = settleSummonExtraCostAnswer(action, ctx.chosenCardIndex)
     if (action.combineChoice === "asked") {
         action = { ...action, combineChoice: resolveAskedBraveCombineChoice(state, owner, cardId, ctx.targetInstanceId) }
     }
@@ -193,6 +194,12 @@ export function summonBurstCardFreeHandler(ctx: ActionCtx, action0: Extract<Effe
             return
         }
     }
+    const extraCost = askSummonExtraCosts(state, owner, card, action, (answer) => ({ ...action, ...answer }), ctx.self ? ctx.self.instanceId : null)
+    if (extraCost === "asked") {
+        if (state.pendingChoice) state.pendingChoice.sourceCardId = cardId
+        return
+    }
+    action = { ...action, ...extraCost }
     const combineHostId =
         card.type !== "brave"
             ? undefined
@@ -269,7 +276,7 @@ export function summonBurstCardFreeHandler(ctx: ActionCtx, action0: Extract<Effe
     if (!autoPaid) player.trashCores += cost
     if (!paySummonLifeToll(state, owner, cardId, { from: "burst", cause: "effect" })) return
     payEffectUltimateSummonToll(state, owner, card, action.ultimateTollChoice)()
-    applySummonHandExclude(state, owner, card)
+    paySummonExtraCosts(state, owner, card, extraCost)
     const inst = createSummoned(state, owner, cardId, maintain, "burst", undefined, action.exhausted, owner)
     recordBurstSummoned(state, inst.instanceId, scope)
     if (state.summonBatch === undefined) recordSummoned(state, [inst.instanceId], scope)
