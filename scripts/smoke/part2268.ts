@@ -12,6 +12,7 @@ import {
 } from "./helpers"
 import type { GameState, PlayerId } from "./helpers"
 import type { CardInstance } from "../../server/src/type"
+import { CARD_DB } from "../../server/src/logic/GameState"
 import { instanceSymbolCount, nexusKindRules } from "../../shared/rules"
 import { canBlock } from "../../shared/block"
 
@@ -323,6 +324,47 @@ console.log("=== RV009-e2: 合体せずに召喚したときは、相手のLv1�
     assert(act(s, "p1", { type: "summon", handIndex: 0, braveTargetInstanceId: host.instanceId }) === null, "RV009 を合体させて召喚")
     resolveAll(s)
     assert(!s.players.p2.field.spirits.some((x) => x.instanceId === opp.instanceId) && s.players.p2.hand.length === 1, "RV009-e2: 合体して召喚したときは相手のLv1が手札に戻る")
+}
+
+console.log("=== 090・092：対象のカードの効果でオープン／トラッシュに置かれたら手札に加え、創界神ネクサスにコア+1 ===")
+{
+    // 創界神ツクヨミはまだ入っていないので、名前だけを借りた仮カードで代える
+    const TSUKUYOMI = "ZTEST2268-GW-TSUKUYOMI"
+    CARD_DB.set(TSUKUYOMI, { ...getCard(X12), cardId: TSUKUYOMI, name: "創界神ツクヨミ", effects: [] })
+    for (const [magic, seeker, seekerName, gwId] of [
+        ["BS50-090", "BS50-039", "ゴッドシーカー ヴァーマナ", X12],
+        ["BS50-092", "BS50-052", "ゴッドシーカー おんみょ～フーリン", TSUKUYOMI],
+    ] as const) {
+        assert(getCard(seeker).name === seekerName, `前提：${seeker} は${seekerName}`)
+        const open = (cardId: string): { s: GameState; gw: CardInstance } => {
+            const s = game(`bs50-open-${magic}-${cardId}`)
+            const gw = putGw(s, "p1", RED_GW, 0)
+            s.players.p1.hand = [cardId]
+            s.players.p1.deck.unshift(magic)
+            assert(act(s, "p1", { type: "summon", handIndex: 0 }) === null, `${magic}：${getCard(cardId).name}を召喚`)
+            resolveAll(s)
+            assert(s.players.p1.deck[0] !== magic, "前提：デッキをオープンした")
+            return { s, gw }
+        }
+        const hit = open(seeker)
+        assert(hit.s.players.p1.hand.includes(magic) && hit.gw.cores === 1, `${magic}-e1：オープンされて手札に加わり、創界神ネクサスにコア+1`)
+        const miss = open(seeker === "BS50-039" ? "BS50-052" : "BS50-039")
+        assert(!miss.s.players.p1.hand.includes(magic) && miss.gw.cores === 0, `${magic}-e1：別の名前のカードの効果でオープンされても加わらない`)
+
+        const place = (cardId: string): { s: GameState; gw: CardInstance } => {
+            const s = game(`bs50-mill-${magic}-${cardId}`)
+            s.players.p1.hand = [cardId]
+            s.players.p1.deck.unshift(magic)
+            assert(act(s, "p1", { type: "setNexus", handIndex: 0 }) === null, `${magic}：${getCard(cardId).name}を配置`)
+            resolveAll(s)
+            return { s, gw: s.players.p1.field.grandwalkers[0]! }
+        }
+        const mill = place(gwId)
+        assert(mill.s.players.p1.hand.includes(magic) && mill.gw.cores === 1, `${magic}-e2：《神託》でトラッシュに置かれて手札に加わり、創界神ネクサスにコア+1`)
+        const other = place(RED_GW)
+        assert(!other.s.players.p1.hand.includes(magic) && other.s.players.p1.trashCards.includes(magic), `${magic}-e2：別の創界神ネクサスの《神託》ではトラッシュに残る`)
+    }
+    CARD_DB.delete(TSUKUYOMI)
 }
 
 console.log("すべてのチェックに合格しました 🎉（part2268）")
