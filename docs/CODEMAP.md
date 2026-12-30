@@ -446,7 +446,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `timedFlashLocked`（fn）：期間つき効果で、このバトルの間フラッシュで手札のカードを使えないか
 - `magicUseBanKind`（fn）：このマジックが使用禁止なら、その理由の軸（色かコストか）。色とコストの両方に掛かるときは色を返す
 - `magicColorBanned`（fn）：期間つき効果で、このマジックの色・コストが使用禁止か（cantUseMagicForPid。手札・手元・トラッシュなど使用元は問わない）
-- `timedMagicLocked`（fn）：期間つき効果で、このバトルの間マジックを使用できないか（BS16-X06）。バースト発動は「使用」ではない
+- `timedMagicLocked`（fn）：期間つき効果で、このバトルの間マジックを使用できないか（BS16-X06）。バースト発動は「使用」ではない。
 - `cantActByTimed`（fn）：期間つき効果でアタック／ブロックできないか
 - `globalConstraintWindowOpen`（fn）：globalConstraint の phase／turn 窓。turn は発生源の持ち主(ownerPid)基準
 - `burstActivationForbidden`（fn）：globalConstraint "noBurstActivationByEvent"／"noBurstActivationByColor"：holderPid のバーストが発動で…

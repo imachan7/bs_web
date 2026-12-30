@@ -303,4 +303,25 @@ for (const locked of [false, true]) {
     assert((serverMagicDenial(s, "p1", getCard(DRAW), "flash") !== null) === locked, "効果での使用の判定")
 }
 
+console.log("=== BS02-047 フレイ：ブロック後は【覚醒】【神速】もマジックも使えない（Q1774）／BS05-X18 ベヒードス：マジックだけ使えない ===")
+for (const [blocker, cores, allStopped] of [["BS02-047", 2, true], ["BS05-X18", 6, false], [VAN, 1, null]] as const) {
+    const s = game(`blocker-${blocker}`)
+    const attacker = putOnField(s, "p1", AWAKEN, 1)
+    const source = putOnField(s, "p1", VAN, 3)
+    const wall = putOnField(s, "p2", blocker, cores)
+    s.players.p1.hand = [DRAW, SOKU]
+    attackToFlash(s, attacker)
+    assert(handleAction(s, "p1", { type: "pass" }) === null, "p1 パス（ブロック前のフラッシュ終了）")
+    assert(handleAction(s, "p2", { type: "block", instanceId: wall.instanceId }) === null, "ブロック")
+    if (s.priorityPlayer === "p2") assert(handleAction(s, "p2", { type: "pass" }) === null, "p2 パス（ブロック後のフラッシュ）")
+    const n = getCard(blocker).name
+    // 断られる操作を先に試す（通る操作は優先権が移る）
+    const magic = handleAction(structuredClone(s), "p1", { type: "castMagic", handIndex: 0, timing: "flash" })
+    const soku = handleAction(structuredClone(s), "p1", { type: "summon", handIndex: 1, mode: { kind: "soku" } })
+    const awaken = handleAction(structuredClone(s), "p1", { type: "awaken", instanceId: attacker.instanceId, fromInstanceId: source.instanceId, count: 1 })
+    assert((magic !== null) === (allStopped !== null), `${n}：マジック（${magic}）`)
+    assert((soku !== null) === (allStopped === true), `${n}：【神速】（${soku}）`)
+    assert((awaken !== null) === (allStopped === true), `${n}：【覚醒】（${awaken}）`)
+}
+
 console.log("すべてのチェックに合格しました 🎉（part2313）")
