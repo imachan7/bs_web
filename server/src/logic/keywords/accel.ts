@@ -16,7 +16,7 @@ import { fireFieldEventTriggers, queueHandReduced } from "../fieldEventTriggers"
 import { currentLevel, findInstanceAnywhere, getCard, log, pushResumeFrames } from "../GameState"
 import { keywordActivatedHandItems } from "../handFreeSummon"
 import { MAGIC_REPEAT_OPTIONS } from "../magic/resolve"
-import { findOpenAccelEntry, stripTegamotoForAccel } from "./accelUse"
+import { findUsableAccelEntry, stripTegamotoForAccel } from "./accelUse"
 
 type HandActivatedDef = Extract<EffectDef, { kind: "handActivated" }>
 
@@ -55,7 +55,7 @@ const openHandToTegamotoAndFireAccelsHandler: ActionHandler<"openHandToTegamotoA
 
     const fireOneAccelAndContinue = (cardId: string, remaining: string[]): void => {
         const card = getCard(cardId)
-        const entry = findOpenAccelEntry(cardId)
+        const entry = findUsableAccelEntry(state, owner, cardId)
         if (!entry) {
             if (remaining.length > 0) ctx.resolve({ ...baseAction, pendingAccels: remaining })
             return
@@ -171,7 +171,7 @@ const openHandToTegamotoAndFireAccelsHandler: ActionHandler<"openHandToTegamotoA
             return
         }
         const drawCount = ids.length * (action.drawPerPlaced ?? 0)
-        const accels = ids.filter((id) => findOpenAccelEntry(id) !== undefined && accelNeedsCostDenial(getCard(id), 0) === null)
+        const accels = ids.filter((id) => findUsableAccelEntry(state, owner, id) !== undefined && accelNeedsCostDenial(getCard(id), 0) === null)
         const after: EffectAction[] = []
         if (drawCount > 0) after.push({ type: "draw", count: drawCount })
         if (accels.length > 0) after.push({ ...baseAction, pendingAccels: accels })

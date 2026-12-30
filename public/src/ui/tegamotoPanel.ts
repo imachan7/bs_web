@@ -44,10 +44,9 @@ export function renderTegamotoPanel(view: GameView, ui: UiState, tab: "mine" | "
 
     // 1. 表向きの手元（並びと位置は変えない）
     tegamoto.forEach((cardId, index) => {
-        // 自分の欄は手札と同じ札（今のコスト・使える印）。ネクサスを手元に置く効果は無いので配置の経路は持たない
         if (tab === "mine" && !view.spectating) {
             const el = handCardEl(view, ui, cardId, index, "tegamoto")
-            if (master(cardId).type !== "nexus") el.classList.add("clickable")
+            el.classList.add("clickable")
             nextTegamoto.appendChild(el)
             return
         }

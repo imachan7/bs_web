@@ -11,6 +11,7 @@ import {
     refreshLevelAsOverrides,
     runTurnStart,
 } from "./helpers"
+import { fieldZoneOf } from "../../server/src/logic/state/fieldZoneCheck"
 import type { GameState, PlayerId } from "./helpers"
 import { instanceSymbolColors } from "../../shared/rules/symbols"
 
@@ -59,7 +60,7 @@ function game(seed: string, interactive = false): GameState {
 
 function put(s: GameState, pid: PlayerId, cardId: string, cores = 1, soul = false): ReturnType<typeof createInstance> {
     const inst = createInstance(cardId, s.turn, cores)
-    s.players[pid].field.spirits.push(inst)
+    s.players[pid].field[fieldZoneOf(inst.cardId)].push(inst)
     if (soul) s.players[pid].soulCore = { zone: "instance", instanceId: inst.instanceId }
     refreshLevelAsOverrides(s)
     return inst

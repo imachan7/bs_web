@@ -502,3 +502,9 @@ export function instMatchesCostFilter(
     if (hit) noteGrantedFrom(inst, "alsoCostGrant")
     return hit
 }
+
+// 「フィールドのコア」を取る効果で、スピリット・アルティメットを照らすときの絞り込み。kinds の省略は「スピリットだけ」だが、
+// from:"field" はアルティメットのコアも含む（Q493）。ネクサスの判定は kinds の有無を見るので、元の filter のまま使う
+export function battlerFilterForCores(from: readonly string[], filter: ResolvedTargetFilter): ResolvedTargetFilter {
+    return from.includes("field") && filter.kinds === undefined ? { ...filter, kinds: ["spirit", "ultimate"] } : filter
+}

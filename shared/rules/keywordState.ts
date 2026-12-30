@@ -228,7 +228,7 @@ export function spiritHasKeywordOrLabel(board: Board, ownerPid: PlayerId, inst: 
 }
 
 // KEYWORD_REGISTRY 上のラベルとは別の派生効果名を持つエントリの表示名（《神速封印》等は keyword:"fuuin" だが効果名に「神速」を含む。Q6154・Q6171・Q6173）
-function derivedKeywordLabel(effect: EffectDef): string | undefined {
+export function derivedKeywordLabel(effect: EffectDef): string | undefined {
     if (effect.kind === "flashSummonFromHand" && effect.keyword === "fuuin") return "神速封印"
     if (effect.kind === "triggered" && effect.trigger === "onDeploy" && effect.keyword === "fuuin") return "星座封印"
     return undefined

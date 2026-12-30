@@ -13,6 +13,7 @@ import {
     runTurnStart,
     takeLifeAndResolve,
 } from "./helpers"
+import { fieldZoneOf } from "../../server/src/logic/state/fieldZoneCheck"
 import type { GameState, PlayerId } from "./helpers"
 import { isBurstSetImmune } from "../../shared/rules/level"
 
@@ -60,7 +61,7 @@ function game(seed: string, interactive = false): GameState {
 function putSpirit(s: GameState, pid: PlayerId, cardId: string, cores = 1, rested = false) {
     const inst = createInstance(cardId, s.turn, cores)
     inst.isRested = rested
-    s.players[pid].field.spirits.push(inst)
+    s.players[pid].field[fieldZoneOf(inst.cardId)].push(inst)
     refreshLevelAsOverrides(s)
     return inst
 }
@@ -231,7 +232,7 @@ console.log("=== 5. BS48-X04-e3: ブロック時、バトル終了時に回復�
     const s = game("x04-e3")
     const atk = putSpirit(s, "p1", VANILLA, 1)
     const nehejet = createInstance(NEHEJET, s.turn, 2) // Lv4
-    s.players.p2.field.ultimates.push(nehejet)
+    s.players.p2.field[fieldZoneOf(nehejet.cardId)].push(nehejet)
     refreshLevelAsOverrides(s)
     s.phase = "attack"
     assert(handleAction(s, "p1", { type: "attack", instanceId: atk.instanceId }) === null, "アタック宣言")
@@ -247,7 +248,7 @@ console.log("=== 5. BS48-X04-e3: ブロック時、バトル終了時に回復�
     const s = game("x04-e3-lv3")
     const atk = putSpirit(s, "p1", VANILLA, 1)
     const nehejet = createInstance(NEHEJET, s.turn, 1) // Lv3
-    s.players.p2.field.ultimates.push(nehejet)
+    s.players.p2.field[fieldZoneOf(nehejet.cardId)].push(nehejet)
     refreshLevelAsOverrides(s)
     s.phase = "attack"
     assert(handleAction(s, "p1", { type: "attack", instanceId: atk.instanceId }) === null, "アタック宣言")
@@ -269,7 +270,8 @@ console.log("=== 6. SD48-010-e1: バーストでBP12000以下2体破壊＋破壊
     assert(handleAction(s, "p1", { type: "attack", instanceId: atk.instanceId }) === null, "アタック宣言")
     passFlash(s)
     assert(handleAction(s, "p2", { type: "takeLife" }) === null, "ライフで受けてバースト発動")
-    assert(s.players.p1.field.spirits.length === 1 && s.players.p1.field.spirits[0]?.instanceId === big.instanceId, `BP12000以下2体が破壊される（残り: ${s.players.p1.field.spirits.length}）`)
+    const left = [...s.players.p1.field.spirits, ...s.players.p1.field.ultimates]
+    assert(left.length === 1 && left[0]?.instanceId === big.instanceId, `BP12000以下2体が破壊される（残り: ${left.length}）`)
     assert(s.players.p2.hand.length === handBefore + 2, `破壊した2体ぶん2枚ドロー（実測: ${s.players.p2.hand.length}）`)
     assert(s.players.p2.field.spirits.some((i) => i.cardId === MAZAIN), "コストを支払わずに召喚される")
 }
@@ -298,7 +300,7 @@ console.log("=== 7. SD48-010-e2: ブロックされた古竜／【転神】創�
     const blocker = putSpirit(s, "p2", VANILLA, 1)
     const restedNexus = createInstance("BS01-106", s.turn, 1) // 隠されたる賢者の樹（通常ネクサス）
     restedNexus.isRested = true
-    s.players.p1.field.nexuses.push(restedNexus)
+    s.players.p1.field[fieldZoneOf(restedNexus.cardId)].push(restedNexus)
     refreshLevelAsOverrides(s)
     s.phase = "attack"
     assert(handleAction(s, "p1", { type: "attack", instanceId: viole.instanceId }) === null, "転神中のヴィオレ魔ゐでアタック")

@@ -373,10 +373,29 @@ export function combinedSpiritSymbolColors(board: Board, ownerPid: PlayerId, ins
     return braveSymbols.every((c) => colors.includes(c)) ? colors : [...colors, ...braveSymbols]
 }
 
-// インスタンスのシンボル数。ライフダメージ計算・シンボル数の条件・比較が共用する
-export function instanceSymbolCount(inst: CardInstance): number {
+// 画面・表示用の共通入口：シンボル1つずつの面（色・神・極の集合。付与色・合体中ブレイヴの分・
+// 追加・固定・0化込み）。色だけを返す instanceSymbolUnits は神・極だけの単位を落とすので、
+// 絵を並べる所は必ずこちらを読む（#2546。ホストの印刷シンボルだけ数えると合体した神シンボルが漏れた）。
+// 無色化中は色だけ落として神・極を残し、色シンボルは空の面（無色シンボル）として残す
+// （ライフを減らす数は無色化でも変わらないため、面の数とシンボル数を一致させる）
+export function instanceSymbolFaces(inst: CardInstance): SymbolMark[][] {
     const { units, fixed } = symbolUnitsOf(inst)
-    return units.length + (fixed ? 0 : inst.timedExtraSymbols ?? 0)
+    const extra = fixed ? 0 : inst.timedExtraSymbols ?? 0
+    if (inst.colorless) {
+        const faces = units.map((u) => u.filter((x) => x === "god" || x === "ultimate"))
+        for (let i = 0; i < extra; i++) faces.push([])
+        return faces
+    }
+    const faces = symbolUnitsForInstance(inst)
+    // 元のシンボルが無い個体への追加分（ダブルハート等）は色が決まらないので空の面で数だけ残す
+    for (let i = faces.length; i < units.length + extra; i++) faces.push([])
+    return faces
+}
+
+// インスタンスのシンボル数。ライフダメージ計算・シンボル数の条件・比較が共用する。
+// 表示面（instanceSymbolFaces）の数そのもの。別々に数えると表示と計算がずれる（#2546）
+export function instanceSymbolCount(inst: CardInstance): number {
+    return instanceSymbolFaces(inst).length
 }
 
 // 1つのシンボル単位に granted / ultimateAs / alsoUltimate / alsoGod を合成した「満たせる色の集合」（重複除去済み）

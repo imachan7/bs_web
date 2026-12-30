@@ -14,6 +14,7 @@
 import { findAccelCostMismatches } from "./check-accel-cost"
 import { checkKourinText } from "./check-kourin-text"
 import { checkEffectPayText } from "./check-effect-pay-text"
+import { checkGrandwalkerCoreText } from "./check-grandwalker-core-text"
 import { isValidEffectPay } from "../shared/rules/effectPay"
 import * as fs from "node:fs"
 import * as path from "node:path"
@@ -3131,6 +3132,7 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
         checkNewPartAxes(c, add)
         checkKourinText(c, add)
         checkEffectPayText(c, add)
+        checkGrandwalkerCoreText(c, add)
         checkKeywordEntryAxes(c, add)
         checkReviveOnDestroyAxes(c, add)
 

@@ -11,6 +11,7 @@ import {
     refreshLevelAsOverrides,
     runTurnStart,
 } from "./helpers"
+import { fieldZoneOf } from "../../server/src/logic/state/fieldZoneCheck"
 import type { GameState, PlayerId } from "./helpers"
 import { attachBrave } from "../../server/src/logic/brave"
 import { resolveAction } from "../../server/src/logic/EffectModules"
@@ -83,14 +84,14 @@ function game(seed: string, interactive = false): GameState {
 function put(s: GameState, pid: PlayerId, cardId: string, cores = 1, isRested = false) {
     const inst = createInstance(cardId, s.turn, cores)
     inst.isRested = isRested
-    s.players[pid].field.spirits.push(inst)
+    s.players[pid].field[fieldZoneOf(inst.cardId)].push(inst)
     refreshLevelAsOverrides(s)
     return inst
 }
 
 function putNexus(s: GameState, pid: PlayerId, cardId: string, cores = 0) {
     const inst = createInstance(cardId, s.turn, cores)
-    s.players[pid].field.nexuses.push(inst)
+    s.players[pid].field[fieldZoneOf(inst.cardId)].push(inst)
     refreshLevelAsOverrides(s)
     return inst
 }
@@ -517,7 +518,7 @@ console.log("=== 8. BS43-078: ジークフリード煌臨で同色S/U/N破壊＋
     assert(s.pendingChoice!.candidates.includes(oppUltRed.instanceId) && s.pendingChoice!.candidates.includes(oppNxRed.instanceId), "赤アルティメットと赤ネクサスが候補")
     assert(!s.pendingChoice!.candidates.includes(oppBlue.instanceId), "別色の青スピリットは候補外")
     assert(act(s, "p1", { type: "resolveChoice", instanceId: oppUltRed.instanceId }) === null, "赤アルティメットを破壊選択")
-    assert(!s.players.p2.field.spirits.some((sp) => sp.instanceId === oppUltRed.instanceId), "赤アルティメットが破壊された")
+    assert(!s.players.p2.field.ultimates.some((sp) => sp.instanceId === oppUltRed.instanceId), "赤アルティメットが破壊された")
     assert(s.players.p2.field.spirits.some((sp) => sp.instanceId === oppBlue.instanceId), "青スピリットは無傷")
 
     // e2: 古竜がいるときに相手破壊→疲労状態で残る（Lv1では残らない）

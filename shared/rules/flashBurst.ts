@@ -6,6 +6,7 @@ import type { PlayerId } from "../../server/src/type"
 import type { Board } from "../board"
 import { card } from "../cardDb"
 import { burstActivationForbidden } from "./constraints"
+import { flashUseDenial } from "./flashUse"
 import { canPayResolveShared } from "./payResolve"
 
 // 発動できない理由（発動できるなら null）。理由文は持ち主へのエラー表示にだけ使うので、
@@ -27,6 +28,8 @@ export function flashSetBurstDenial(
     if (spec.turn === "opponent" && board.turnPlayer === pid) return "相手のアタックステップにしか発動できない。"
     if (board.phase !== "attack" || !board.battle || !board.isFlashTiming) return "アタックステップのフラッシュタイミングではない。"
     if (board.priorityPlayer !== pid) return "優先権がない。"
+    const flashDenial = flashUseDenial(board, pid)
+    if (flashDenial) return flashDenial
     // 「バーストを発動できない」は条件無視でも無視できない。コストを支払わせる前に止める
     const blocked = burstBlocked ? burstBlocked(burstId) : burstActivationForbidden(board, pid, entry.event, burstId)
     if (blocked) return "バーストを発動できない。"

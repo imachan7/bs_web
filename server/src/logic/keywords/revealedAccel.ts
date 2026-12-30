@@ -7,12 +7,12 @@ import { handAbilityEffectiveCost, hasMagicBanAll, oncePerTurnMagicLimitReached 
 import { noteCoverage } from "../../../../shared/coverage"
 import { accelNeedsCostDenial } from "../../../../shared/rules"
 import { costPayPlan } from "../../../../shared/rules/coreGate"
-import type { EffectAction, EffectDef, PlayerId } from "../../type"
+import type { EffectAction, EffectDef, GameState, PlayerId } from "../../type"
 import type { ActionCtx, ActionHandler } from "../actions/types"
 import { heldEffectId, holdDerived } from "../derivedSettle"
 import { getCard, log, suspend } from "../GameState"
 import { askCostPay } from "../summonSurcharge"
-import { findOpenAccelEntry, openAccelEntries, runAccelUse, type HandActivatedDef } from "./accelUse"
+import { findUsableAccelEntry, openAccelEntries, usableAccelEntries, runAccelUse, type HandActivatedDef } from "./accelUse"
 
 export type DeclareRevealedAccelAction = Extract<EffectAction, { type: "declareRevealedAccel" }>
 type AccelUseWhenRevealedEntry = Extract<EffectDef, { kind: "accelUseWhenRevealed" }>
@@ -31,8 +31,8 @@ function declareOptionLabel(entry: HandActivatedDef, total: number): string {
 }
 
 // オープンしたカードのうち、この節と使用できる【アクセル】の両方を持つものだけ
-export function revealedAccelCandidates<T extends { pid: PlayerId; cardId: string }>(opened: T[]): T[] {
-    return opened.filter((o) => revealedAccelEntry(o.cardId) !== undefined && findOpenAccelEntry(o.cardId) !== undefined)
+export function revealedAccelCandidates<T extends { pid: PlayerId; cardId: string }>(state: GameState, opened: T[]): T[] {
+    return opened.filter((o) => revealedAccelEntry(o.cardId) !== undefined && findUsableAccelEntry(state, o.pid, o.cardId) !== undefined)
 }
 
 // 宣言の入口。候補が無ければ何もしない（項目を並べない）。宣言の完了（発揮を束へ積む）と
@@ -55,7 +55,7 @@ export function stepDeclareRevealedAccel(
     if (action.source === "revealed" && action.started !== true) {
         const zone = state.revealedCards
         items = zone
-            ? revealedAccelCandidates(zone.cardIds.map((cardId, index) => ({ pid: zone.pid, cardId, index })))
+            ? revealedAccelCandidates(state, zone.cardIds.map((cardId, index) => ({ pid: zone.pid, cardId, index })))
             : []
         action = { ...action, items: items as { pid: PlayerId; cardId: string; index: number }[], started: true }
     }
@@ -63,7 +63,7 @@ export function stepDeclareRevealedAccel(
     if (action.cursor > 0 && chosenOption !== undefined && chosenOption !== "使用しない") {
         const prev = items[action.cursor - 1]
         if (prev !== undefined) {
-            const entries = openAccelEntries(prev.cardId)
+            const entries = usableAccelEntries(state, prev.pid, prev.cardId)
             const chosen = entries.find((e) => declareOptionLabel(e, entries.length) === chosenOption) ?? entries[0]
             if (chosen !== undefined) declared.push({ ...prev, accelEffectId: chosen.id })
         }
@@ -75,14 +75,14 @@ export function stepDeclareRevealedAccel(
     if (!state.interactiveTargets) {
         // 非対話（AI・自動テスト）：宣言できるものはすべて宣言する（払えるかは発揮時点で見る。Q19785）
         for (let i = action.cursor; i < items.length; i++) {
-            const accel = findOpenAccelEntry(items[i]!.cardId)
+            const accel = findUsableAccelEntry(state, items[i]!.pid, items[i]!.cardId)
             if (accel !== undefined) declared.push({ ...items[i]!, accelEffectId: accel.id })
         }
         return finish()
     }
     if (action.cursor >= items.length) return finish()
     const item = items[action.cursor]!
-    const entries = openAccelEntries(item.cardId)
+    const entries = usableAccelEntries(state, item.pid, item.cardId)
     const labels = entries.map((e) => declareOptionLabel(e, entries.length))
     suspend(state, {
         pid: item.pid,
@@ -168,7 +168,7 @@ export function makeRevealedAccelDeclareAction(
     ctx: ActionCtx,
     opened: { pid: PlayerId; cardId: string; index: number }[],
 ): DeclareRevealedAccelAction | null {
-    const items = revealedAccelCandidates(opened)
+    const items = revealedAccelCandidates(ctx.state, opened)
     const outerEffectId = revealedAccelOuterEffectId(ctx)
     if (items.length === 0 || outerEffectId === undefined) return null
     return { type: "declareRevealedAccel", source: "revealed", items, cursor: 0, declared: [], outerEffectId }
@@ -184,7 +184,7 @@ export function makeOpenBothAccelDeclareAction(
     after: OpenBothAfter,
     added: { pid: PlayerId; cardId: string }[],
 ): DeclareRevealedAccelAction | null {
-    const items = revealedAccelCandidates(opened).filter(
+    const items = revealedAccelCandidates(ctx.state, opened).filter(
         (o) => !added.some((a) => a.pid === o.pid && a.cardId === o.cardId),
     )
     const outerEffectId = revealedAccelOuterEffectId(ctx)

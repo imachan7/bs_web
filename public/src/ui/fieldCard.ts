@@ -5,7 +5,7 @@ import type { CardInstance, Color, GameView, PlayerId } from "../../../server/sr
 import { COLOR_LABELS } from "../../../data/constants"
 import { braveCombineCandidates, braveExchangeTargets, canDetachBrave } from "../../../shared/summon"
 import { attachCardArt, cardImageUrl, preserveImages } from "../cardArt"
-import {activeConstraints, attackingIds, battleSides, isAttacking, cantActByTimed, instCantAttack, instCostCantAct, instSingleCoreCantAct, effectiveBp, effectiveColorOverride, minLevelCores, effectActiveAtLevel, boardResistanceAgainst, bravesOf, battlers, findCombatant, instanceSymbolUnits, instColors, instBaseCost, canSwapImajinSlot, ownSymbolColorCount, stepConditionMet, checkAuraCondition, imajinDualSwapHosts, isImajinBrave} from "../../../shared/rules"
+import {activeConstraints, attackingIds, battleSides, isAttacking, cantActByTimed, instCantAttack, instCostCantAct, instSingleCoreCantAct, effectiveBp, minLevelCores, effectActiveAtLevel, boardResistanceAgainst, bravesOf, battlers, findCombatant, instanceSymbolFaces, instColors, instBaseCost, canSwapImajinSlot, ownSymbolColorCount, stepConditionMet, checkAuraCondition, imajinDualSwapHosts, isImajinBrave} from "../../../shared/rules"
 import { payingCardId, payingPreludeSpecs, paySourceSplitOf, spendableNormals } from "./paying"
 import { preludeTargetOf } from "../../../shared/rules/summonPrelude"
 import { soulCoreRemovableOn, soulCoreSelectableOn, syncPayDelta, usableOn } from "./payStages"
@@ -945,48 +945,42 @@ export function fieldCardEl(
 
     const symbolsDiv = document.createElement("div")
     symbolsDiv.className = "symbols"
-    // 神シンボルは色ではないので instanceSymbolUnits に出ない。「◯色としても扱う」ときは、神とその色のどちらか1つとして数える1つの丸にする。
-    // shortcut: 神と色のシンボルを両方印刷したカードは無い前提。出たら、シンボルごとに神かどうかを instanceSymbolUnits から受け取る
-    const godMarks = inst.colorless || effectiveColorOverride(inst) !== undefined || inst.symbolColorLockedContinuous !== undefined ? 0 : m.symbol.filter((s) => s === "god").length
-    const colorUnits: SymbolFace[][] = instanceSymbolUnits(inst).map(displayOrder)
-    const symbols = godMarks === 0 ? colorUnits : colorUnits.length > 0 ? colorUnits.map((u): SymbolFace[] => ["god", ...u]) : Array.from({ length: godMarks }, (): SymbolFace[] => ["god"])
-    // 極は色ではないので instanceSymbolUnits に出ない。元のシンボルのぶんだけ極の印を先に並べる（置き換え中は色シンボルとして出るので 0）
-    const ultimateMarks = inst.colorless || effectiveColorOverride(inst) !== undefined ? 0 : m.symbol.filter((s) => s === "ultimate").length
-    const totalSymbols = ultimateMarks + symbols.length
+    // シンボル1つずつの面（色・神・極、付与色と合体中ブレイヴの分込み）を共通の入口から読む（#2546。
+    // ホストの印刷シンボルだけ数えると、神シンボルを持つブレイヴの合体分が表示から漏れる）。
+    // 「◯色としても扱う」ときは、神とその色のどちらか1つとして数える1つの丸になる
+    const symbols: SymbolFace[][] = instanceSymbolFaces(inst).map((u) => [
+        ...(u.includes("god") ? ["god" as const] : []),
+        ...(u.includes("ultimate") ? ["ultimate" as const] : []),
+        ...displayOrder(u.filter((x): x is Color => x !== "god" && x !== "ultimate")),
+    ])
+    const totalSymbols = symbols.length
     // シンボル2つ以上は列が左へ伸びてコア数・Lv・BP に被るので、下部に余白を空ける（#1283。CSS の .has-multi-symbols）
     if (totalSymbols >= 2) el.classList.add("has-multi-symbols")
     if (totalSymbols >= 5) {
         // シンボルが5つ以上は「シンボル×数」にまとめてカードの幅に収める（#985）
         el.classList.add("has-compact-symbols")
         symbolsDiv.classList.add("symbols-compact")
-        const symColors = godMarks === 0 ? displayOrder(instanceSymbolUnits(inst).flat()) : [...new Set(symbols.flat())]
+        const symColors: SymbolFace[] = [...new Set(symbols.flat())]
         if (symColors.length > 0) {
             symbolsDiv.appendChild(symbolIcon(symColors))
-        } else {
-            const mark = document.createElement("span")
-            mark.className = "sym-icon bg-ultimate"
-            mark.dataset.colorLabel = ""
-            symbolsDiv.appendChild(mark)
         }
         const countEl = document.createElement("span")
         countEl.className = "sym-count"
         countEl.textContent = `×${totalSymbols}`
         symbolsDiv.appendChild(countEl)
         const parts: string[] = []
+        const ultimateMarks = symbols.filter((u) => u.includes("ultimate")).length
         if (ultimateMarks > 0) parts.push(tr`極${ultimateMarks}`)
+        const godMarks = symbols.filter((u) => u.includes("god")).length
+        if (godMarks > 0) parts.push(tr`神${godMarks}`)
+        const colorlessMarks = symbols.filter((u) => u.length === 0).length
+        if (colorlessMarks > 0) parts.push(tr`無色${colorlessMarks}`)
         for (const c of DISPLAY_ORDER) {
             const n = symbols.filter((u) => u.includes(c)).length
             if (n > 0) parts.push(`${trText(COLOR_LABELS[c])}${n}`)
         }
         symbolsDiv.title = parts.length > 0 ? tr`シンボル×${totalSymbols}（${parts.join("・")}）` : tr`シンボル×${totalSymbols}`
     } else {
-        for (let i = 0; i < ultimateMarks; i++) {
-            const mark = document.createElement("span")
-            mark.className = "sym-icon bg-ultimate"
-            mark.dataset.colorLabel = ""
-            mark.title = tr`極シンボル`
-            symbolsDiv.appendChild(mark)
-        }
         if (totalSymbols === 0) {
             symbolsDiv.textContent = tr`無`
             symbolsDiv.style.color = "var(--text-muted)"
@@ -1490,16 +1484,24 @@ function frameGradient(colors: readonly string[]): string {
 
 // シンボル1つ。どれか1色として数えられるシンボル（「◯色としても扱う」）は、1つの丸を中心から角度で等分して描く。
 // 右上（-45°）から時計回りに切るので、2色は右上→左下の斜めの線で半分になる
-type SymbolFace = Color | "god"
+type SymbolFace = Color | "god" | "ultimate"
 function symbolIcon(colors: SymbolFace[]): HTMLElement {
     const sym = document.createElement("span")
+    if (colors.length === 0) {
+        // 無色シンボル（無色化中・色の決まらない追加分）。数はあるので灰色の丸で出す
+        sym.className = "sym-icon bg-colorless"
+        sym.dataset.colorLabel = ""
+        sym.title = tr`無色シンボル`
+        return sym
+    }
     if (colors.length === 1) {
         sym.className = `sym-icon bg-${colors[0]}`
-        sym.dataset.colorLabel = colors[0] === "god" ? "" : COLOR_SYMBOLS[colors[0]!] || ""
+        sym.dataset.colorLabel = colors[0] === "god" || colors[0] === "ultimate" ? "" : COLOR_SYMBOLS[colors[0]!] || ""
+        if (colors[0] === "ultimate") sym.title = tr`極シンボル`
         return sym
     }
     sym.className = `sym-icon sym-either${colors.length === 2 ? " two" : ""}`
-    sym.title = tr`${colors.map((c) => (c === "god" ? tr`神` : trText(COLOR_LABELS[c]))).join(tr`または`)}のシンボル1つとして数える`
+    sym.title = tr`${colors.map((c) => (c === "god" ? tr`神` : c === "ultimate" ? tr`極` : trText(COLOR_LABELS[c]))).join(tr`または`)}のシンボル1つとして数える`
     const sweep = 360 / colors.length
     colors.forEach((c, i) => {
         const part = document.createElement("span")

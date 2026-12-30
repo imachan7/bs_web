@@ -5,6 +5,7 @@
 //   - AuraCondition.ownColorSymbolsAtLeast
 //   - destroySelf が自分のネクサス自身を破壊する
 import { assert, createGame, createInstance, refreshLevelAsOverrides, resolveAction, legacy } from "./helpers"
+import { fieldZoneOf } from "../../server/src/logic/state/fieldZoneCheck"
 import { CARD_DB } from "../../server/src/logic/GameState"
 import { matchesPick } from "../../server/src/logic/actions/revealAction"
 import { validateActivateAbility } from "../../server/src/logic/RuleValidator"
@@ -45,10 +46,10 @@ console.log("=== 2. selfBlocking ===")
     s.phase = "attack"
     s.isFlashTiming = true
     const me = createInstance(BLK, 1, 3)
-    s.players.p2.field.spirits.push(me)
+    s.players.p2.field[fieldZoneOf(me.cardId)].push(me)
     refreshLevelAsOverrides(s)
     const atk = createInstance("BS01-002", 1, 1)
-    s.players.p1.field.spirits.push(atk)
+    s.players.p1.field[fieldZoneOf(atk.cardId)].push(atk)
     s.battle = { attackerInstanceId: atk.instanceId, blockerInstanceId: me.instanceId } as never
     assert(validateActivateAbility(s, "p2", me.instanceId, "t543-e1") !== "このスピリットのブロック中しか発動できません", "ブロッカーなら条件を通る")
     s.battle = { attackerInstanceId: me.instanceId, blockerInstanceId: null } as never
@@ -83,7 +84,7 @@ console.log("=== 4. ownColorSymbolsAtLeast ===")
 {
     const s = game("543e")
     const inst = createInstance("BS01-002", 1, 1)
-    s.players.p1.field.spirits.push(inst)
+    s.players.p1.field[fieldZoneOf(inst.cardId)].push(inst)
     refreshLevelAsOverrides(s)
     assert(checkAuraCondition(s, "p1", { ownColorSymbolsAtLeast: { color: "red", count: 1 } }), "赤1つ以上")
     assert(!checkAuraCondition(s, "p1", { ownColorSymbolsAtLeast: { color: "blue", count: 1 } }), "青は無い")
@@ -93,7 +94,7 @@ console.log("=== 5. destroySelf（ネクサス自身） ===")
 {
     const s = game("543f")
     const nx = createInstance("BS01-002", 1, 1)
-    s.players.p1.field.nexuses.push(nx)
+    s.players.p1.field[fieldZoneOf(nx.cardId)].push(nx)
     resolveAction(s, "p1", nx, { type: "destroy", target: "self", count: 1 })
     assert(!s.players.p1.field.nexuses.includes(nx), "ネクサス自身が破壊される")
 }

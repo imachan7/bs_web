@@ -179,7 +179,7 @@ for (const own of [true, false]) {
 
 console.log("=== 5. XX01：煌臨→3体回復→ゼウスのコア4個→指定1枚以外を破棄（Q649・Q650・Q8012） ===")
 for (const c of [
-    { name: "ok", cores: 4, onto: DRAGO, keep: "tegamoto:1", step: "p1" as PlayerId, fires: true },
+    { name: "ok", cores: 4, onto: DRAGO, keep: "tegamotoFaceDown:0", step: "p1" as PlayerId, fires: true },
     { name: "3cores", cores: 3, onto: DRAGO, keep: "hand:0", step: "p1" as PlayerId, fires: false },
     { name: "notzenno", cores: 4, onto: VANILLA, keep: "hand:0", step: "p1" as PlayerId, fires: false },
     { name: "oppstep", cores: 4, onto: DRAGO, keep: "hand:0", step: "p2" as PlayerId, fires: false },
@@ -207,7 +207,7 @@ for (const c of [
         assert(seen.prompts.some((p) => p.includes("残すカード")), "残すカードの指定で中断して再開する")
         assert(gw.cores === 1, `ゼウスのコア4個を置いた（残りは《神託》の1個。${gw.cores}）`)
         assert(p2.hand.join() === IMMUNE_HAND, `相手の効果を受けない手札は残る（${p2.hand.join()}）`)
-        assert(p2.tegamoto.length === 0 && p2.tegamotoFaceDown.join() === JIRYU4, "通し番号1＝裏向きの手元を残した")
+        assert(p2.tegamoto.length === 0 && p2.tegamotoFaceDown.join() === JIRYU4, "指定した裏向きの手元を残した")
         assert(p2.trashCards.length === 3, `手札2枚と表の手元1枚を破棄（${p2.trashCards.join()}）`)
     } else {
         assert(p2.hand.length === 3 && p2.tegamoto.length === 1 && p2.tegamotoFaceDown.length === 1, `${c.name}：破棄しない`)

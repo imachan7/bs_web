@@ -454,7 +454,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `timedFlashLocked`（fn）：期間つき効果で、このバトルの間フラッシュで手札のカードを使えないか
 - `magicUseBanKind`（fn）：このマジックが使用禁止なら、その理由の軸（色かコストか）。色とコストの両方に掛かるときは色を返す
 - `magicColorBanned`（fn）：期間つき効果で、このマジックの色・コストが使用禁止か（cantUseMagicForPid。手札・手元・トラッシュなど使用元は問わない）
-- `timedMagicLocked`（fn）：期間つき効果で、このバトルの間マジックを使用できないか（BS16-X06）。バースト発動は「使用」ではない
+- `timedMagicLocked`（fn）：期間つき効果で、このバトルの間マジックを使用できないか（BS16-X06）。バースト発動は「使用」ではない。
 - `cantActByTimed`（fn）：期間つき効果でアタック／ブロックできないか
 - `globalConstraintWindowOpen`（fn）：globalConstraint の phase／turn 窓。turn は発生源の持ち主(ownerPid)基準
 - `burstActivationForbidden`（fn）：globalConstraint "noBurstActivationByEvent"／"noBurstActivationByColor"：holderPid のバーストが発動で…
@@ -626,6 +626,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `isSoulSokuSummon`（fn）
 - `activeFlashSummonFromTrash`（fn）：F1012-20（BSC20-006／CB04-034／CB10-067）：トラッシュにあるカード自身が持つフラッシュ召喚（kind:"flashSummonFromTrash"）…
 
+## shared/rules/flashUse.ts
+
+- `flashUseDenial`（fn）
+- `flashEffectDenied`（fn）：timing:"flash" の効果だけを止める（メインの効果は通す）
+
 ## shared/rules/grandwalker.ts
 
 - `NexusKindRules`（型）
@@ -765,6 +770,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `mustBlockGrantMatches`（fn）：mustBlockGrant が target に適用されるかの共通判定（RuleValidator.hasMustBlockAgainst と
 - `spiritHasLabeledKeyword`（fn）：効果レコードの keyword ラベル（triggered/activated の effect.keyword、kind:"keyword" の宣言レコード）に
 - `spiritHasKeywordOrLabel`（fn）：キーワードを「持つ」かの共通判定：26系ラベルキーワードは spiritHasLabeledKeyword、旧キーワードは spiritHasKeyword
+- `derivedKeywordLabel`（fn）：KEYWORD_REGISTRY 上のラベルとは別の派生効果名を持つエントリの表示名（《神速封印》等は keyword:"fuuin" だが効果名に「神速」を含む。Q6154・Q6…
 - `spiritHasKeywordNameContaining`（fn）：効果名（キーワード名）に query を含む効果を持つか（BS38 F10：Q6154・Q6171・Q6173）。
 - `cardHasKeywordNameContaining`（fn）：カード（手札・手元など場に出る前）が効果名に query を含む効果を持つか（Q6239：「神速」→【神速】【ソウル神速】【烈神速】【雷神速】《神速封印》等。BS39-023-1）
 - `instHasStaticKeyword`（fn）：場の個体がカード静的にキーワードを持つか（付与は見ない）。Lv表記のあるキーワードは現在のレベルのときだけ。
@@ -1223,6 +1229,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## shared/rules/summonModes.ts
 
+- `flashSummonLabel`（fn）：ラベルは効果文の見出しではなく、エントリ自身の keyword から決める（#2530）。
 - `summonModesFor`（fn）：いまこのカードで使える召喚の方式（タイミングと持ち物だけを見る。払えるかは呼び出し側）
 - `summonModeAvailable`（fn）
 
@@ -1285,7 +1292,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `ownCardsWithColorCount`（fn）：自分の指定領域のカードのうち、指定色を1色でも含む枚数（赤を含む多色も数える。Q7985）。数え方の範囲は ownCardsOnlyColor と同じ
 - `instanceSymbolUnits`（fn）：画面用：シンボル1つずつを「数えられる色の集合」で返す。「◯色としても扱う」を持つ個体のシンボルは
 - `combinedSpiritSymbolColors`（fn）：合体スピリット全体のシンボルの色（BS21_PLAN §3 の N7）。instanceSymbolColors は braveComposite の
-- `instanceSymbolCount`（fn）：インスタンスのシンボル数。ライフダメージ計算・シンボル数の条件・比較が共用する
+- `instanceSymbolFaces`（fn）：画面・表示用の共通入口：シンボル1つずつの面（色・神・極の集合。付与色・合体中ブレイヴの分・
+- `instanceSymbolCount`（fn）：インスタンスのシンボル数。ライフダメージ計算・シンボル数の条件・比較が共用する。
 - `instanceContributesOwnSymbols`（fn）：フィールド上の1個体が持ち主のシンボルとして数えられるか（無色化・相手の nexusSymbolControl で奪われている個体は除外）
 - `ownSymbolFieldInstances`（fn）：プレイヤーのフィールドで「自分のシンボル」として数える対象個体一覧（スピリット・アルティメット・ネクサス・創界神ネクサス）
 - `ownFieldSymbolUnits`（fn）：プレイヤーの「自分のシンボル」として数えるすべてのシンボル単位（フィールド上の有効個体＋借用・お互いのシンボル扱い＋手元フィールド扱い）
@@ -1355,6 +1363,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `trashCardNameMatches`（fn）：トラッシュ（インスタンスを持たない、cardIdだけのゾーン）のカード名照合。cardNameContainsのトラッシュ版。
 - `matchesCostFilter`（fn）：コスト範囲の判定（TargetFilter.cost）。
 - `instMatchesCostFilter`（fn）：フィールド上のインスタンスに対するコスト範囲の判定。実コストに加えて
+- `battlerFilterForCores`（fn）：「フィールドのコア」を取る効果で、スピリット・アルティメットを照らすときの絞り込み。kinds の省略は「スピリットだけ」だが、
 
 ## shared/rules/targetKindsGrant.ts
 
@@ -1774,7 +1783,6 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `validateSummonLevel`（fn）
 - `validateSetNexus`（fn）
 - `validateSetBurst`（fn）：バーストのセット（docs/design/BURST.md）：自分のターンのメインステップ限定・ターン1回。
-- `nexusMillPayAmount`（fn）：ネクサスの配置コストをデッキ破棄で支払う枚数を決める。
 - `summonHandDiscardPayAmount`（fn）：スピリットの召喚コストのうち、手札破棄で支払う枚数を決める。「どこまで手札破棄で払うか」は**プレイヤーが選ぶ**
 - `validateHandFlash`（fn）：バトル中に手札のカードを使うときの共通検証（フラッシュマジック・神速召喚・kind:"handActivated" の3者で共有。BS15_PLAN.md §7.2）。
 - `magicUseRestriction`（fn）：マジックの「使用」の制限（タイミング以外）。手札・手元からの使用と、効果による使用（magic/effectUse.ts）が共有する。
@@ -2803,6 +2811,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `AccelUseInput`（型）
 - `openAccelEntries`（fn）：タイミング不問で発揮・使用できる【アクセル】節を探す（BS38-XX02 Q6162・BS42-061 Q6762）。
 - `findOpenAccelEntry`（fn）
+- `usableAccelEntries`（fn）：効果から使う・発揮する側の候補はこちら。フラッシュ効果を使えない間はフラッシュの【アクセル】を外す
+- `findUsableAccelEntry`（fn）
 - `stripTegamotoForAccel`（fn）：カードを移動させずに【アクセル】本体だけを実行するため、redirectUsedMagic(to:"tegamoto") を差し替える。
 - `resolveAccelBody`（fn）：無効化チェックを通過した（または不要な）【アクセル】本文の解決と後始末。
 - `runAccelUse`（fn）
@@ -3381,6 +3391,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `resumeDestroyNexusCommit`（fn）
 - `commitPendingNexusDestruction`（fn）
 
+## server/src/logic/nexusPay.ts
+
+- `nexusMillPayAmount`（fn）：ネクサスの配置コストをデッキ破棄で支払う枚数を決める。
+
 ## server/src/logic/nexusReturn.ts
 
 - `returnNexusToHand`（fn）：ネクサスを持ち主の手札へ戻す（バウンス）。破壊ではないため destroyNexus とは別処理
@@ -3399,6 +3413,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/nexusSource.ts
 
 - `SetNexusSource`（型）
+- `setNexusSourceOf`（fn）
+- `nexusZoneCards`（fn）
+- `nexusUseFrom`（fn）：手札・手元のカードの使用税の出どころ。トラッシュからの配置には掛からない（undefined）
+- `nexusCostZone`（fn）：effectiveCost に渡す置き場（手元のときだけ書く）
 - `nexusSourceCard`（fn）
 
 ## server/src/logic/nexusVanish.ts
@@ -3736,6 +3754,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `EXHAUST_PAY_LABEL`（const）
 - `ExhaustPreventCause`（型）：疲労させる効果の発生源（確認をまたいで再開するときも入口の耐性判定に同じ情報が要る。#1641）
 - `preventExhaustByPay`（fn）：true＝この疲労は呼び出し元では進めない（防いだ、または答えが出るまで保留した）。
+
+## server/src/logic/state/fieldZoneCheck.ts
+
+- `fieldZoneOf`（fn）：カードの種類ごとの、場の置き場。合体していないブレイヴはスピリット状態としてスピリットの置き場に入る
+- `checkFieldZones`（fn）
 
 ## server/src/logic/state/negatedUnbounceable.ts
 
@@ -4185,6 +4208,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `TegamotoLeaveCause`（型）
 - `TegamotoLeaveEntry`（型）
 - `TegamotoLeaveResult`（型）
+- `takeTegamotoFaceDownForDeckBottom`（fn）：裏向きの手元からデッキの下へ戻すカードを取り出す共通入口（#2555）。
 - `tegamotoLeaveRedirectToHand`（fn）
 - `commitTegamotoDiscardOrExclude`（fn）：手元から取り出したカードを、置換効果（tegamotoLeaveToHand）を加味してトラッシュ/除外または手札へ置く。
 
@@ -4398,6 +4422,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/types/effectActionDiscard.ts
 
 - `DiscardAction`（型）
+
+## server/src/types/effectActionExhaust.ts
+
+- `ExhaustAction`（型）
 
 ## server/src/types/effectActionReturn.ts
 
