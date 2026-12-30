@@ -31,7 +31,7 @@ import { LABELED_KEYWORDS, cardFamilies, cardHasKeywordNameContaining, spiritHas
 import { cardNameContains, instMatchesCostFilter, matchesCostFilter, matchesTarget } from "./targetFilter"
 import { selfHasSoulCore, soulCoreInZone } from "./soulCore"
 import { extraCombineAllowed } from "./braveExtraCombine"
-import { combinedGateOk, effectActiveOnBoard, effectStoppedFor } from "./effectStop"
+import { combinedGateOk, effectActiveOnBoard, effectStoppedFor, entryActive } from "./effectStop"
 import { matchesPick } from "./cardPick"
 import { checkAuraCondition } from "./bp"
 
@@ -199,15 +199,38 @@ export function isVanillaCard(cardData: CardData): boolean {
     return cardData.effect === ""
 }
 
-// トラッシュにあるこのカードが、効果を受けない（kind:"cardSelfImmunity" zones:["trash"] または trashFrozen）か。
-// フィールドの状態・現在Lvと無関係にカード静的なデータだけで判定する（effectSources経由ではない＝
-// トラッシュのカードはそもそも場にいないため、effectActiveOn等のレベル判定が使えない）。
+const checkingTrashImmunePids = new Set<PlayerId>()
+
+// F1012-23（CB10-071 Lv2）：場の globalConstraint:"trashCardImmuneForPid" により、自分のトラッシュの条件に合うカードが相手の効果を受けないか
+export function trashCardGrantedImmune(board: Board, trashOwnerPid: PlayerId, cardId: string, effectOwnerPid: PlayerId): boolean {
+    if (effectOwnerPid === trashOwnerPid) return false
+    if (checkingTrashImmunePids.has(trashOwnerPid)) return false
+    checkingTrashImmunePids.add(trashOwnerPid)
+    try {
+        for (const source of effectSources(board, trashOwnerPid)) {
+            const level = currentLevel(source).level
+            for (const effect of card(source.cardId).effects) {
+                if (effect.kind !== "globalConstraint") continue
+                if (effect.constraint.type !== "trashCardImmuneForPid") continue
+                if (!entryActive(board, trashOwnerPid, source, effect, level)) continue
+                if (!matchesPick(cardId, effect.constraint.pick, undefined, source.cardId, board, trashOwnerPid, "other")) continue
+                noteCoverage(effect, "globalConstraint")
+                return true
+            }
+        }
+        return false
+    } finally {
+        checkingTrashImmunePids.delete(trashOwnerPid)
+    }
+}
+
+// トラッシュにあるこのカードが、効果を受けない（kind:"cardSelfImmunity" zones:["trash"] または trashCardImmuneForPid または trashFrozen）か。
 // **トラッシュにあるカードを対象にする効果は、候補を絞り込む箇所でこれを1つ呼ぶこと**
 // （noTrashRecoveryのように各ハンドラ冒頭へ個別に書くと、書き忘れの経路が残る。
 // BS10-108ルナティックシール：from:"any"＝自分の効果からも守られる。BS46-028：from:"opponent"＝相手の効果だけ受けない・Q7459）
 export function isTrashCardProtected(cardId: string, board: Board, trashOwnerPid: PlayerId, effectOwnerPid: PlayerId): boolean {
     if (trashFrozen(board, trashOwnerPid, cardId)) return true
-    return cardSelfImmuneInZone(board, trashOwnerPid, cardId, "trash", effectOwnerPid)
+    return cardSelfImmuneInZone(board, trashOwnerPid, cardId, "trash", effectOwnerPid) || trashCardGrantedImmune(board, trashOwnerPid, cardId, effectOwnerPid)
 }
 
 // トラッシュにあるこのカードが、持ち主の指定ステップ開始時に手札へ戻るか（kind:"trashReturnAtStep"）。

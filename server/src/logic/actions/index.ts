@@ -101,6 +101,7 @@ import ikkidachi from "../keywords/ikkidachi"
 import tosshin from "../keywords/tosshin"
 import godatsu from "../keywords/godatsu"
 import invokeFieldMagic from "./invokeFieldMagic"
+import designateTegamoto from "./designateTegamoto"
 import declare from "./declare"
 import fireEffect from "./fireEffect"
 import forcedBlock from "./forcedBlock"
@@ -210,6 +211,7 @@ const ACTION_HANDLERS: ActionRegistry = {
     ...tosshin,
     ...godatsu,
     ...invokeFieldMagic,
+    ...designateTegamoto,
     ...declare,
     ...fireEffect,
     ...forcedBlock,
