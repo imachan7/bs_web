@@ -589,6 +589,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `filterHasRecordAxis`（fn）
 - `normalizeFilterForPay`（fn）
 
+## shared/rules/flashBurst.ts
+
+- `flashSetBurstDenial`（fn）：発動できない理由（発動できるなら null）。理由文は持ち主へのエラー表示にだけ使うので、
+
 ## shared/rules/flashOrder.ts
 
 - `flashFirstPlayer`（fn）：globalConstraint "ownFlashFirst"（BS41-X05-2・Q6635・CB06-X05-4・Q13419）：
@@ -2613,6 +2617,12 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `withBurstColor`（fn）：if の条件 { burstColor }（「発動したバーストが赤のカードだったら」。BS33-025-2）を、
 - `bindEventTargets`（fn）
 
+## server/src/logic/flashBurstAction.ts
+
+- `validateActivateSetBurst`（fn）
+- `doActivateSetBurst`（fn）
+- `finishActivateSetBurst`（fn）：発動コストの支払いが終わったあとの発動（条件無視）。宣言済みなので、ここで止まるのは
+
 ## server/src/logic/forcedBlock.ts
 
 - `resolveForcedBlock`（fn）
@@ -4551,6 +4561,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `PlaceCoresTo`（型）：placeCores の取り元と行き先・個数の組み合わせ（#1268）。void／destroyed／paidSpirit は
 - `PlaceCoresGatherFrom`（型）
 - `PlaceCoresCommon`（型）
+- `PlaceCoresOrTrashAction`（型）：orTrash＝「自分のスピリット/トラッシュに置く」（G51-5・BS51-027。1個ずつ置き先を選ぶ。
 - `PlaceCoresGatherAction`（型）：slots＝「◯◯1体と△△1体にコア1個ずつを置く」枠ごとの絞り込み（BS51-055-2）。to:"spirit"・count は1枠あたりの個数。
 
 ## server/src/types/playerState.ts
@@ -5215,6 +5226,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `tryPlay`（fn）：軽減後コスト（+維持コア）がリザーブで足りるなら即送信、足りなければ支払いモードを開始する
 - `tryResolveCardChoice`（fn）：pendingChoiceが自分宛かつkind:"card"・cardZone:"hand"、クリックしたhandIndexが候補内なら
 - `onBurstSetClick`（fn）：バーストセットボタン（docs/design/BURST.md）。すでにバーストがセットされている場合は
+- `onActivateSetBurstClick`（fn）：セット中バーストの「発動する」ボタン（flashActivate。G51-4）。押した要素がそのボタンなら発動を送る
 - `onHandAbilityClick`（fn）
 - `onTrashAccelClick`（fn）：トラッシュから直接使う【アクセル】（BS42-XX01-1）。手札の onHandAbilityClick と同じ支払いUIへ入る
 - `onHandBurstEffectClick`（fn）：手札のマジックのバースト効果を発揮する（handBurstEffectGrant）。通常のマジック使用（onHandClick）とは別操作

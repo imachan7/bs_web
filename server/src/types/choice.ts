@@ -937,6 +937,14 @@ export type ResumeFrame =
           millInterruptChecked?: true // magicBeforeOpponentMill の確認を済ませた再開フレーム（同じ効果で二重に聞かない）
       }
     | {
+          // セット中バーストのフラッシュ発動（flashActivate。G51-4・BS51-027）で、発動コストの支払いが
+          // 選択待ち（創界神コアの振り分け等）で中断したときの続き。支払いが終わったら条件無視で発動する。
+          // 宣言した時点でカードはオープン済み（Q8063）なので、cardId を運んでも相手への漏れにはならない
+          kind: "activateSetBurst"
+          pid: PlayerId
+          cardId: string
+      }
+    | {
           // 宣言のあとのバースト判定（アタック後バースト等。TIMING_CHART ＞１-3）。同時発揮の列が選択待ちで中断しても、
           // 列を解決し終えてから判定するために、列の後ろへ積む
           kind: "eventBursts"

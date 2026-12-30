@@ -1,0 +1,106 @@
+[
+  {
+    "cardId": "BS51-027",
+    "name": "冥府貴族バロン・ド・レスタック将軍",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 6,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple",
+      "god"
+    ],
+    "family": [
+      "天渡",
+      "無魔"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "フラッシュ『相手のアタックステップ』\nセットしているこのカードは、自分のカード名：「創界神ディオニュソス」のコア3個をボイドに置くことで、バースト条件を無視して発動する。\n【バースト：自分のライフ減少後】\n相手のスピリットのコア3個を相手のリザーブに置く。\nこの効果で消滅したスピリット1体につき、ボイドからコア1個を自分のスピリット/トラッシュに置く。\nこの効果発揮後、このカードをコストを支払わずに召喚する。",
+    "effects": [
+      {
+        "id": "BS51-027-e1",
+        "kind": "burst",
+        "event": "ownLifeDamaged",
+        "flashActivate": {
+          "turn": "opponent",
+          "cost": {
+            "type": "takeGrandwalkerCores",
+            "pick": {
+              "side": "own",
+              "name": "創界神ディオニュソス"
+            },
+            "to": "void",
+            "count": 3,
+            "share": "spread"
+          }
+        },
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "removeCores",
+              "side": "opponent",
+              "from": [
+                "spirit"
+              ],
+              "to": "reserve",
+              "target": "spread",
+              "count": 3,
+              "filter": {
+                "kinds": [
+                  "spirit"
+                ]
+              }
+            },
+            {
+              "type": "placeCores",
+              "from": "void",
+              "to": "spirit",
+              "count": 1,
+              "countCounter": {
+                "lastVanished": {
+                  "kinds": [
+                    "spirit"
+                  ]
+                }
+              },
+              "orTrash": true
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "summon",
+              "from": "burst"
+            }
+          ]
+        }
+      }
+    ]
+  }
+]

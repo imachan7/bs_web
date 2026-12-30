@@ -20,6 +20,7 @@ import {
     currentLevel,
     effectiveBp,
     findCombatant,
+    flashSetBurstDenial,
     hasGlobalConstraint,
     instColors,
     instCostCantAct,
@@ -366,6 +367,18 @@ export function renderBurst(id: string, view: GameView, pid: PlayerId, isMine: b
         el.appendChild(name)
         // 自分には何をセットしたかを絵で見せる（名前だけの黒い枠では、セットしているのが見えにくかった。2026-11-24 ユーザー指摘）。🔒 は相手には裏向きの印
         attachCardArt(el, burstCardId, cardName(m))
+        // セット中バーストをフラッシュで発動できる間だけ「発動する」を出す（flashActivate。G51-4）。
+        // 判定はサーバー検証・AI と同じ共有判定。選択待ちの間は押せないので出さない。
+        // 相手側の分岐では出さない（中身も使える旨も相手に見せない）
+        if (!view.spectating && !view.pendingChoice && flashSetBurstDenial(view, pid) === null) {
+            const btn = document.createElement("button")
+            btn.type = "button"
+            btn.className = "activate-badge burst-flash-activate"
+            btn.dataset.activateSetBurst = "1"
+            btn.textContent = tr`発動する`
+            btn.title = tr`セット中のバーストをフラッシュで発動する`
+            el.appendChild(btn)
+        }
     } else {
         // 相手のバースト：伏せてあることだけが公開情報。中身は絶対に出さない
         el.classList.add("burst-back")
