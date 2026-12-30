@@ -3821,6 +3821,9 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `noteSummonExtraExclude`（fn）
 - `applySummonExtraExclude`（fn）：summonExtraExclude の実行：降順のインデックス列に従ってトラッシュから除外し、ログを残す
 - `applyAutoSummonExtraExclude`（fn）
+- `settleSummonExtraCostAnswer`（fn）：効果による召喚の追加コスト（トラッシュの除外 → 手札）の共通の入口。支払いとカードの移動より前に
+- `askSummonExtraCosts`（fn）
+- `paySummonExtraCosts`（fn）：removedTrashIndex／removedHandIndex＝召喚するカード自身を先に抜いた位置（後ろの添字を1つ詰める）
 
 ## server/src/logic/summonEffectTakeover.ts
 
@@ -3856,11 +3859,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/summonHandCost.ts
 
-- `summonHandExcludeNeed`（fn）
-- `summonHandExcludeCandidates`（fn）
+- `summonHandCostNeed`（fn）
+- `summonHandCostCandidates`（fn）
 - `putSummonExtraCost`（fn）：手札から抜き終えたカードを、追加コストの行き先へ置く
-- `applySummonHandExclude`（fn）：効果による召喚（と、手札の位置を運ばない経路）の支払い。indices 省略時は条件に合う手札の末尾から選ぶ
-- `askSummonHandExcludeChoice`（fn）：効果による召喚で、除外する手札に選ぶ余地があれば1枚ずつ選ばせる
+- `applySummonHandCost`（fn）：効果による召喚の支払い。indices 省略時は条件に合う手札の末尾から選ぶ
+- `askSummonHandCostChoice`（fn）：効果による召喚で、払う手札に選ぶ余地があれば1枚ずつ選ばせる
 
 ## server/src/logic/summonInstance.ts
 
@@ -4504,6 +4507,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/types/internalAction.ts
 
+- `SummonExtraCostAnswer`（型）：効果による召喚の追加コストの答え（logic/summonCostRules.ts の askSummonExtraCosts）。
 - `InternalAction`（型）
 
 ## server/src/types/keyword.ts
