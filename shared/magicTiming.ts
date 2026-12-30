@@ -4,6 +4,7 @@ import type { CardData, CardType, PlayerId } from "../server/src/type"
 import type { Board } from "./board"
 import { isFlashLockedFor } from "./rules/activation"
 import { magicEffectsOf } from "./rules/magicAs"
+import { flashUseDenial } from "./rules/flashUse"
 
 type Timing = "main" | "flash"
 
@@ -40,7 +41,7 @@ export function checkHandFlashTimingError(board: Board, pid: PlayerId, cardType?
     if (isFlashLockedFor(board, pid, cardType, fromHand, cardId)) {
         return "効果により、フラッシュで手札のカードを使用できません"
     }
-    return null
+    return flashUseDenial(board, pid)
 }
 
 // 手札から使う効果（kind:"handActivated"）を今のタイミングで使えるか（サーバー・画面で共有）。使えれば null、不可なら理由。

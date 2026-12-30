@@ -17,7 +17,7 @@ export function validateAwaken(
     if (state.battle && pid !== state.priorityPlayer) {
         return "現在フラッシュの優先権がありません"
     }
-    const flashDenial = flashUseDenial(state, pid)
+    const flashDenial = flashUseDenial(state, pid, instanceId)
     if (flashDenial) return flashDenial
     const player = state.players[pid]
     const target = findSpirit(player, instanceId)

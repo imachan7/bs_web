@@ -1434,6 +1434,13 @@ export type EffectDefContinuous =
       }
     | {
           id: string
+          kind: "flashUseTax" // 相手プレイヤーがフラッシュ効果を使うとき払う代価。解決時でなく宣言のときに払う（Q13785）
+          levels: number[] | null
+          heading: "attackOrBlock" // 『このスピリットのアタック/ブロック時』
+          tax: Extract<import("./timedContent").FlashTax, { type: "cores" }>
+      }
+    | {
+          id: string
           kind: "effectTax" // cost（相手視点で解決する）を支払わなければ効果を発揮できない（blocksUse 指定時はカードを使用できない）
           levels: number[] | null
           on: "magic" | "burst" | "deckMill" | "accel" | "magicOrAccel" | "handCard" // deckMill＝このカードの持ち主のデッキを破棄する効果（破棄する側が払う。084）。handCard＝相手の手札のカードの使用すべて（召喚・配置・マジック・アクセル・チェンジ・煌臨・手札効果。FP18-12・PB18-U06）

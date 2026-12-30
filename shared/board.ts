@@ -80,6 +80,8 @@ export interface Board {
     priorityPlayer: PlayerId
     levelCostOrder?: string[] // Lvコストを変える効果が働き始めた順
     timedEffects: TimedRecord[] // 期間つき効果の記録（docs/design/TIMED_EFFECTS.md）
+    flashTaxSettled?: PlayerId | undefined // フラッシュ効果の代価を払って、宣言した操作を実行している間だけ
+    awakenTaxPaidFor?: string | undefined // 代価を払った【覚醒】の覚醒先。続けて同じスピリットへ移す間は1回の使用
     endStepLocks: EndStepLock[] // エンドステップを数える封印（BS10-108 ルナティックシール）。両陣営に効く
     attacksThisTurn: number
     magicUsedThisTurn: Record<PlayerId, number>

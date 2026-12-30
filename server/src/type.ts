@@ -672,6 +672,7 @@ export interface GameView {
     you: PlayerId // 観戦中は下側に出すプレイヤー（操作できる人ではない）
     spectating?: true // 観戦者への配信。操作できるかは、画面ではこの欄だけで決める
     timedEffects: TimedRecord[] // 公開情報
+    awakenTaxPaidFor?: string | undefined // shared/board.ts
     levelCostOrder?: string[] // GameState と同じ（これから出すカードの置くコア数が読む）
     extraMainStep?: true // BS15-X04 Lv2 の追加メインステップ中（「アタックステップへ」ボタンを出さない）
     gx08ExtraMain?: true // GX08 の追加メインステップ中（入れ替わりターンでもこの直後は追加アタックステップへ進む）
