@@ -572,7 +572,7 @@ try {
         assert(opts.includes("相手：裏向きのカード") && opts.includes(ownFdLabel), "BS42-035: 相手は隠した選択肢・自分は名前つき裏向き選択肢が出る")
         assert(!opts.some((o) => o.includes(getCard(SHIRYU).name)), "BS42-035: 相手の裏向き名が出ない")
         assert(optCards[opts.indexOf("相手：裏向きのカード")] === null, "BS42-035: 相手の裏向き optionCards は null")
-        assert(optCards[opts.indexOf(ownFdLabel)]?.note === "裏向き", "BS42-035: 自分の裏向き optionCards に注記がつく")
+        assert(optCards[opts.indexOf(ownFdLabel)]?.zone === "tegamotoFaceDown", "BS42-035: 自分の裏向きは裏向きの手元として出る")
         act(s, "p1", { type: "resolveChoice", option: "相手：裏向きのカード" })
         assert(s.players.p2.tegamotoFaceDown.length === 0 && s.players.p2.trashCards.includes(SHIRYU), "BS42-035: 相手の裏向きを破棄")
         assert(s.players.p2.tegamoto.length === 1 && s.players.p1.tegamotoFaceDown.length === 1, "BS42-035: ほかは残る")
@@ -589,7 +589,7 @@ try {
         const optCards = s.pendingChoice!.optionCards ?? []
         const secondLabel = `手元(裏)：${getCard(SHIRYU).name}`
         assert(opts.includes(`手元(裏)：${getCard(VANILLA).name}`) && opts.includes(secondLabel), "BS48-046: 自分の裏向き2枚が中身つきで並ぶ")
-        assert(optCards[opts.indexOf(secondLabel)]?.note === "裏向き", "BS48-046: 裏向き注記つき")
+        assert(optCards[opts.indexOf(secondLabel)]?.zone === "tegamotoFaceDown", "BS48-046: 裏向きの手元として出る")
         act(s, "p1", { type: "resolveChoice", option: secondLabel })
         assert(s.players.p1.tegamotoFaceDown.length === 1 && s.players.p1.tegamotoFaceDown[0] === VANILLA, "BS48-046: 選んだ2枚目が破棄され1枚目が残る")
         assert(s.players.p1.trashCards.includes(SHIRYU), "BS48-046: 2枚目がトラッシュへ")
