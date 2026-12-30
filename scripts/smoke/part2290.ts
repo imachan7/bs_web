@@ -12,7 +12,7 @@ import {
     spiritHasKeyword,
 } from "./helpers"
 import type { GameState, PlayerId } from "./helpers"
-import { destroyBpThresholdBonusFor } from "../../server/src/logic/EffectModules"
+import { destroyBpThresholdBonusFor } from "../../shared/rules/targetCandidates"
 import { CARD_DB } from "../../server/src/logic/GameState"
 
 const C009 = "BS51-009" // 暴走竜バリオウ（赤・地竜/天渡）
