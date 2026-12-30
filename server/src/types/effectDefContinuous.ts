@@ -15,6 +15,7 @@ export type EffectDefContinuous =
           whileCombined?: WhileCombined
           aura: AuraDef
           lentOnly?: boolean // 仮想発生源（lendSelfThisTurnで貸した効果）からだけ有効（2026-08-24）
+          whileInTegamoto?: true // 手元にある間だけ働き、場では効かない（entryActive が inTegamoto と排他に判定。BS50-055）
           whileOwnBurstSet?: true
           uniqueByName?: true // 〔重複不可〕：同じカード名の発生源は対象1体につき1回分だけ効く
       }
@@ -880,6 +881,7 @@ export type EffectDefContinuous =
               | { anyFieldHasColorSpirit: Color } // 自分か相手のどちらかのフィールドに指定色のスピリットがいる間
               | { ownFieldHasFamily: string }
               | { ownSpiritCountBelowOpponent: true } // 自分のスピリット数が相手より少ない間
+              | { grandwalkers: GrandwalkerPick } // 条件に合う創界神ネクサスがある間（matchingGrandwalkers。発生源が合体中のブレイヴなら合体先を self にする。084-3 など）
               | { ownSpiritMatches: ResolvedTargetFilter } // 発生源自身も数える
               | { ownBurstSet: true }
               | { ownLifeAtLeast: number }

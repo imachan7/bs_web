@@ -2,7 +2,7 @@
 import { nexusInstances } from "../../../shared/rules/grandwalker"
 import type { Color, GameAction, GameState, PaySource, PlayerId } from "../type"
 import type { EffectAttempt } from "../../../shared/rules"
-import { flashSummonPayableInstanceIds, payAssistCandidates } from "../../../shared/rules"
+import { flashSummonPayableInstanceIds, grandwalkerPayTotal, payAssistCandidates, reserveOrGrandwalkerEffect } from "../../../shared/rules"
 import { noteCoverage } from "../../../shared/coverage"
 import { exSymbolsOfTrashCard, findSokuFreeSummonSource, summonSurcharge } from "../../../shared/cost"
 import { battlers, instColors } from "../../../shared/rules/level"
@@ -205,7 +205,10 @@ export function prepareSummonPreludeBeforeMove(
     const isSoulSoku = mode.kind === "soulSoku"
     const flashZone = resumeAction?.fromTegamoto === true ? "tegamoto" : "hand"
     const payableFieldIds = mode.kind === "normal" ? null : flashSummonPayableInstanceIds(state, pid, cardId, flashZone)
-    const reserveOnly = payableFieldIds !== null && payableFieldIds.size === 0
+    // 【音速】（#2525）の選び直しでは、フィールドのコアを召喚コストに回せないようリザーブだけで払わせる
+    // （置くコアもリザーブ限定になる簡略化。創界神分は下で引く）
+    const isOnsoku = mode.kind === "flashSummon" && reserveOrGrandwalkerEffect(state, pid, cardId, flashZone)?.id === mode.effectId
+    const reserveOnly = isOnsoku || (payableFieldIds !== null && payableFieldIds.size === 0)
     const requireSoulForCost = isSoulSoku || (card.type === "ultimate" && summonConditionIgnoreNeedsSoulCore(state, pid, card, "hand", true))
 
     let newCost: number
@@ -234,7 +237,7 @@ export function prepareSummonPreludeBeforeMove(
                         ...(resumeAction?.millDeckCount !== undefined && resumeAction.millDeckCount > 0 ? { millDeckCount: resumeAction.millDeckCount } : {}),
                         preventedKeys,
                     })
-        const baseCost = Math.max(0, rawCost - shinsokuDiscount)
+        const baseCost = Math.max(0, rawCost - shinsokuDiscount - grandwalkerPayTotal(resumeAction?.grandwalkerPay))
         newCost = sokuFree && baseCost > 0 ? 0 : baseCost
     }
 

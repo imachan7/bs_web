@@ -565,8 +565,10 @@ export function collectSummonTriggerItems(
         ]
         const colors = instColors(inst)
         for (const ev of events) {
-            fireFieldEventTriggers(state, ev.pid, ev.event, { pid, inst }, colors, undefined, undefined, summonedInfo, undefined, undefined, undefined, undefined, items)
-            checks.push({ pid: ev.pid, event: ev.event, subject: { pid, cardId: inst.cardId }, colors, info: summonedInfo })
+            // byOwnEffect は「その出来事を見る側（ev.pid）の効果で召喚された」印（BS50-X11【神域】の byOwnEffectOnly が読む）
+            const info = { ...summonedInfo, ...(summonedByEffect(inst) && (inst.summonedByEffectActor ?? pid) === ev.pid ? { byOwnEffect: true as const } : {}) }
+            fireFieldEventTriggers(state, ev.pid, ev.event, { pid, inst }, colors, undefined, undefined, info, undefined, undefined, undefined, undefined, items)
+            checks.push({ pid: ev.pid, event: ev.event, subject: { pid, cardId: inst.cardId }, colors, info })
         }
         collectTrashReturnOnEvent(state, { event: "opponentSummoned", pid: opponentOf(pid), subject: inst }, items)
     }

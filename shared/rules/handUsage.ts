@@ -69,7 +69,7 @@ import {
     zoneSpiritEffectsDisabled,
 } from "../rules"
 import { canBattleSwapSummon } from "../summon"
-import { flashSummonCostAs, flashSummonFixedCost, flashSummonOwnCost, isFlashFreeSummon } from "./flashSummon"
+import { flashSummonCostAs, flashSummonFixedCost, flashSummonOwnCost, grandwalkerPayCoresAvailable, isFlashFreeSummon, reserveOrGrandwalkerEffect } from "./flashSummon"
 import { setBurstDenial } from "./setBurst"
 import { summonCostAllOptions } from "./summonCostAll"
 
@@ -207,9 +207,14 @@ function defaultFieldCores(board: Board, pid: PlayerId, cardData: CardData, zone
             .reduce((sum, i) => sum + i.cores, 0)
     }
     const allowed = flashSummonPayableInstanceIds(board, pid, cardData.cardId, zone)
-    return [...battlers(player), ...player.field.nexuses]
+    const field = [...battlers(player), ...player.field.nexuses]
         .filter((i) => allowed === null || allowed.has(i.instanceId))
         .reduce((sum, i) => sum + i.cores, 0)
+    // 【音速】（#2525）：創界神ネクサスのコアは召喚コスト（余分コストを除く）まで支払いに数える（Q1026・Q1028）
+    const onsoku = reserveOrGrandwalkerEffect(board, pid, cardData.cardId, zone)
+    if (onsoku === undefined) return field
+    const summonCostPart = Math.max(0, effectiveCost(board, pid, cardData, false, [], false, true, false, zone === "tegamoto" ? "tegamoto" : undefined) - summonSurcharge(board, pid, cardData, false, [], undefined))
+    return field + Math.min(grandwalkerPayCoresAvailable(board, pid, onsoku.grandwalkerPay.pick), summonCostPart)
 }
 
 interface HandOnlySummonExtras {
@@ -325,10 +330,17 @@ function buildSummonOption(
               (isSoulSoku || isSoulCoreToTrash
                   ? soulInReserve && reserve - 1 >= soulSokuSurcharge + minLvCores
                   : reserve >= minNeedWithMill - soulReserveDiscount - altCostReduction))
+    // 【音速】（#2525）：召喚コスト分はリザーブ＋創界神ネクサスのコアで賄えなければならない（フィールドのコアでは払えない Q1026）
+    const onsokuEntry = modeDef?.payment === "reserveOrGrandwalker" ? reserveOrGrandwalkerEffect(board, pid, cardId, zone) : undefined
+    const onsokuPayable =
+        onsokuEntry === undefined ||
+        reserve + grandwalkerPayCoresAvailable(board, pid, onsokuEntry.grandwalkerPay.pick) >=
+            Math.max(0, minCostWithMill - summonSurcharge(board, pid, m, false, [], undefined) - altCostReduction - soulAnyDiscount)
     const usableField =
         reserveOnlyLabel === undefined &&
         denial === null &&
         !usable &&
+        onsokuPayable &&
         (isSoulSoku
             ? soulSokuReady &&
               reserve + soulSokuAliasCores - 1 >= minLvCores &&

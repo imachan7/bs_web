@@ -3,7 +3,7 @@
 // サーバーへ送る形（assigned の合計＝paySources）は変えない。リザーブの取り分はサーバーが残りから取るので送らない
 import { nexusKindRules } from "../../../shared/rules/grandwalker"
 import type { CardInstance, GameView } from "../../../server/src/type"
-import { battlers, flashHandSummonKind, flashSummonPayableInstanceIds, isSoulSokuSummon, minLevelCores, sokuPayableInstanceIds, summonLevels, summonMinCores } from "../../../shared/rules"
+import { battlers, flashHandSummonKind, flashSummonPayableInstanceIds, grandwalkerPayCandidates, isSoulSokuSummon, minLevelCores, sokuPayableInstanceIds, summonLevels, summonMinCores } from "../../../shared/rules"
 import { payAssistCandidates } from "../../../shared/rules/activation"
 import { instBaseCost } from "../../../shared/rules/level"
 import { isWaiting } from "../../../shared/rules/waiting"
@@ -14,7 +14,7 @@ import { soulCorePaymentChoosable, summonSurcharge } from "../../../shared/cost"
 import { master } from "../renderer"
 import type { UiState } from "../renderer"
 import { cardName, tr, trMessage } from "../../../shared/i18n"
-import { payableFieldCores, payingBlockFieldSatisfied, payingCardId, payingMillDeckCountAffordable, payingMillDeckMax, payingOppReserveMax, payingPreludeDestroyIds, payingPreludeError, payingPreludeReturnedCores, payingPreludeSpecs, payingShinsokuAssistCandidates, payingSoulCoreError, payingStageFilled, payingStageNeeds, paySourceSplitOf, type PayingState } from "./paying"
+import { payableFieldCores, payingBlockFieldSatisfied, payingCardId, payingMillDeckCountAffordable, payingMillDeckMax, payingOnsokuEntry, payingOppReserveMax, payingPreludeDestroyIds, payingPreludeError, payingPreludeReturnedCores, payingPreludeSpecs, payingShinsokuAssistCandidates, payingSoulCoreError, payingStageFilled, payingStageNeeds, paySourceSplitOf, type PayingState } from "./paying"
 
 // 本体（main.ts）の状態と操作は起動時に受け取る。ここから main.ts や payInput.ts を読み込むと、
 // renderer 経由でブラウザの無い smoke に通信の初期化まで入って落ちる
@@ -36,6 +36,28 @@ const sum = (r: Record<string, number>): number => Object.values(r).reduce((a, b
 function fieldInsts(v: GameView): Inst[] {
     const p = v.players[v.you]
     return [...battlers(p), ...p.field.nexuses]
+}
+
+// 【音速】（#2525）の上限：創界神ネクサスのコアは召喚コスト（余分コストを除く）まで、
+// フィールドのコアは①では余分コストまで（Q1026・Q1028）
+function onsokuCaps(v: GameView, pay: PayingState): { candidateIds: Set<string>; surcharge: number; grandwalkerCap: number } | null {
+    const entry = payingOnsokuEntry(v, pay)
+    if (entry === undefined) return null
+    const cardId = payingCardId(v, pay)
+    if (cardId === undefined) return null
+    const surcharge = summonSurcharge(v, v.you, master(cardId), false, [], undefined)
+    return {
+        candidateIds: new Set(grandwalkerPayCandidates(v, v.you, entry.grandwalkerPay.pick).map((i) => i.instanceId)),
+        surcharge,
+        grandwalkerCap: Math.max(0, payingStageNeeds(v, pay).cost - surcharge),
+    }
+}
+
+// 支払い元として押せる個体（【音速】では候補の創界神ネクサスも含む）
+function payInsts(v: GameView, pay: PayingState): Inst[] {
+    const caps = onsokuCaps(v, pay)
+    if (caps === null) return fieldInsts(v)
+    return [...fieldInsts(v), ...v.players[v.you].field.grandwalkers.filter((g) => caps.candidateIds.has(g.instanceId))]
 }
 
 // 通常コアのリザーブ（[ソウルコア]は専用の選び方があるので数えない。summonPrelude の破壊で戻る通常コアも使える）
@@ -80,6 +102,25 @@ export function usableOn(v: GameView, pay: PayingState, inst: Inst): number {
     const keep = v.pendingChoice?.effectCostPay?.sourceKeep
     if (keep !== undefined && keep.instanceId === inst.instanceId) {
         normals = Math.min(normals, Math.max(0, inst.cores - keep.keepCores))
+    }
+    // 【音速】（#2525）：創界神ネクサスは①で召喚コスト分まで、フィールドは①で余分コスト分まで。
+    // 割り当て済みぶんを含めた上限を返す（押せる表示と実際の割り当て上限をそろえる）
+    const caps = onsokuCaps(v, pay)
+    if (caps !== null) {
+        const assignedHere = pay.assigned[inst.instanceId] ?? 0
+        const costHere = pay.costAssigned?.[inst.instanceId] ?? 0
+        if (caps.candidateIds.has(inst.instanceId)) {
+            if (pay.step !== "cost") return assignedHere
+            const gwTotal = Object.entries(pay.costAssigned ?? {}).filter(([id]) => caps.candidateIds.has(id)).reduce((a, [, n]) => a + n, 0)
+            return Math.min(inst.cores - soulHere, assignedHere + Math.max(0, caps.grandwalkerCap - gwTotal))
+        }
+        if (pay.step === "cost") {
+            const fieldCostTotal = Object.entries(pay.costAssigned ?? {}).filter(([id]) => !caps.candidateIds.has(id)).reduce((a, [, n]) => a + n, 0)
+            const placeHere = assignedHere - costHere
+            return placeHere + Math.min(Math.max(0, normals - placeHere), costHere + Math.max(0, caps.surcharge - fieldCostTotal))
+        }
+    } else if (v.players[v.you].field.grandwalkers.some((g) => g.instanceId === inst.instanceId)) {
+        return 0
     }
     return normals
 }
@@ -166,6 +207,9 @@ export function soulCoreSelectableOn(v: GameView, pay: PayingState, source: "res
         if (inst.cores <= minLevelCores(master(inst.cardId))) return false
     }
     if (!soulCoreRemovableOn(v, pay, source)) return false
+    // 【音速】（#2525）：フィールドの[ソウルコア]も①では余分コストにしか使えない
+    const caps = onsokuCaps(v, pay)
+    if (caps !== null && stage === "cost" && caps.surcharge === 0) return false
     return canTakeMore(v, pay, stage) || payingStageNeeds(v, pay)[stage] >= 1
 }
 
@@ -291,7 +335,7 @@ export function fillReserve(v: GameView, pay: PayingState): void {
     // 場で足りないとき（場が空で[ソウルコア]を使うしかない等）は、押すものが欄の中にあるので広げて開く（2026-12-23 ユーザー指摘）
     if (pay.folded === undefined) {
         const short = Math.max(0, needs.cost - payingStageFilled(pay, "cost")) + Math.max(0, needs.place - payingStageFilled(pay, "place"))
-        const fieldCores = fieldInsts(v).reduce((sum, inst) => sum + usableOn(v, pay, inst), 0)
+        const fieldCores = payInsts(v, pay).reduce((sum, inst) => sum + usableOn(v, pay, inst), 0)
         if (!payingBlockFieldSatisfied(pay) || (short > 0 && fieldCores >= short)) pay.folded = true
     }
 }
@@ -490,7 +534,7 @@ export function updatePayUi(v: GameView, pay: PayingState): void {
         infoEl.textContent = payStageHeading(v, pay)
     }
     // 3. 場のスピリット／ネクサスは既存 DOM 要素のまま、クラスとコア増減表示だけ更新
-    const instMap = new Map(fieldInsts(v).map((i) => [i.instanceId, i]))
+    const instMap = new Map(payInsts(v, pay).map((i) => [i.instanceId, i]))
     const canMore = canTakeMore(v, pay, stage)
     const preludeSpecsNow = stage === "cost" ? payingPreludeSpecs(v, pay) : []
     const preludeSelectedOwn = new Set<string>()
@@ -661,7 +705,7 @@ export function togglePayFieldSoulCore(instanceId: string): void {
 function assignStagedCore(v: GameView, pay: PayingState, instanceId: string): void {
     const stage = pay.step
     if (stage === undefined) return
-    const inst = fieldInsts(v).find((i) => i.instanceId === instanceId)
+    const inst = payInsts(v, pay).find((i) => i.instanceId === instanceId)
     if (!inst) return
     if (!canTakeMore(v, pay, stage)) return
     const already = pay.assigned[instanceId] ?? 0
@@ -1033,7 +1077,7 @@ export function renderPayStageSheet(v: GameView, pay: PayingState, host: HTMLEle
     // §8.4：自動支払いではソウルコアを使わないことを明示し、通常コアだけでは足りないがソウルコアで払える盤面では注意を出して手動選択へ誘う
     const soulSlot = div("pay-soul-slot")
     const pSoul = v.players[v.you].soulCore
-    const normalTotal = reservePool(v, pay) + fieldInsts(v).reduce((a, i) => a + usableOn(v, pay, i), 0)
+    const normalTotal = reservePool(v, pay) + payInsts(v, pay).reduce((a, i) => a + usableOn(v, pay, i), 0)
     const soulCanHelp =
         pSoul?.zone === "reserve" || (pSoul?.zone === "instance" && fieldInsts(v).some((i) => i.instanceId === pSoul.instanceId))
     const totalNeed = needs.cost + needs.place
@@ -1132,7 +1176,7 @@ export function renderPayStageSheet(v: GameView, pay: PayingState, host: HTMLEle
         }
         const list = div("pay-fields")
         for (const [id, n] of Object.entries(fields)) {
-            const inst = fieldInsts(v).find((i) => i.instanceId === id)
+            const inst = payInsts(v, pay).find((i) => i.instanceId === id)
             if (!inst || waitingInsts.includes(inst)) continue
             const total = paySourceSplitOf(pay, id).normal
             const row = div("pay-field-row")

@@ -53,7 +53,7 @@ export function summonModesFor(
                     defs.push({
                         mode: { kind: "flashSummon", effectId: entry.id },
                         label: flashSummonLabel(cardId),
-                        payment: entry.payment === "reserveOnly" ? "reserveOnly" : "normal",
+                        payment: entry.payment === "reserveOnly" ? "reserveOnly" : entry.payment === "reserveOrGrandwalker" ? "reserveOrGrandwalker" : "normal",
                     })
                 }
             }
