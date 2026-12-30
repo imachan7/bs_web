@@ -1,17 +1,28 @@
-# 超煌臨編の残り：4枚（BS51-X08・BS51-X09・BS51-078・BS51-RV012）
+# BS50-010・BS50-X03 の部品（2026-12-31 設計。処理順は BS50_PLAN_gw.md の 010-1〜2・X03-1〜2）
 
-節ごとの読みは BS51_PLAN_gw の該当カード。部品だけここで確定する。Q&A の原文は BS51_QA.md。
+## BS50-010 龍星皇メテオヴルムX
+1. **【激突X】**：`shared/keywords.ts` に `gekitotsuX`（ラベル「激突X」。表示だけ。【激突】とは別。Q7901）。
+   `effectGrant`（`target:"ownAll"`。スピリットだけ）を2つ書く。
+   - ① `onAttack`：`timedEffect` の `opponentMustBlock`（`includeUltimate:true`・`duration:"battle"`・self）。CB07-006-e1 と同じ。
+   - ② **足りない部品**：`TriggerEvent` に `onBlockerGone`（このスピリットのアタックをブロックしたスピリット/アルティメットが消滅/破壊されたとき、アタックしたスピリットが発揮する）を足す。action は `lifeCrush` 1個・`dest:"trash"`。
+   - 発火する場所は、BS36-X06 の「ブロックしたスピリットが消滅/破壊されたとき」と同じ所にする。BP を比べた破壊・効果による破壊・消滅のどれでも発火する。手札やデッキに戻ったときは発火しない。
+   - 同じ BP で両方が破壊されても発火する（Q7903）。アタックしたスピリットが場を離れた後でも、付与されていた効果を失わないようにする。どう運ぶかは引数か action に入れる（一時的な欄に書いて後で読む形にしない）。
+   - 破壊されてもフィールドに残ったときは、ほかの「破壊されたとき」と同じ扱い（消滅・破壊が確定した後に集める。`finishDestroyBatch` の `collectLeftByOwnCause` と同じ時点）。
+   - このカードが2枚あれば合計2個（Q7902）。`uniqueByName` は付けない。
+2. **煌臨元の召喚と【煌臨中】**：`kourinOriginFreeSummon`（`levels:[2,3]`・`pay:"free"`・自分のアタックステップ）に `stackedCountsAsKourin?: { duration: "turn" }` を足す。
+   - 召喚したときだけ、重ねた側のスピリットに `TimedContent` `{ type:"countsAsKourin" }`（ターンの間）を記録する。
+   - `instIsKourin` がこれも読む（`timedEffectsDisabled` と同じく、写しを個体に持たせて読む）。【煌臨中】を見る所は全部 `instIsKourin` を通っているので、ほかは変えない。通っていない所を見つけたら報告する。
+   - 煌臨元カードの枚数を数える効果（`selfKourinOrigins` など）は増えない（【煌臨中】として扱うだけ）。
+   - 召喚するかは『煌臨時』より先に選ぶ（Q7904）。召喚後も『煌臨時』は発揮できる（Q7905）。[ソウルコア]を置いて Lv2 でなくなったら発揮できない（Q7907）。今の `kourinOriginFreeSummon` は「重ねる直前」のレベルで判定するので、Q7907 と合うかを最初に確かめ、合わなければ実装せずに報告する。
 
-| 部品 | 確定した形 |
-|:--|:--|
-| G51-34（X08-6） | `lifeDamageDeckMillGuard` の判別共用体に `cost:"grandwalkerCores"`＋`count:3`＋`onceScope:"name"` の形を1つ足す（ターンに1回の記録は `oncePerTurn.ts` の既存の仕組み）。払うのは発生源の創界神ネクサス自身のコア（ボイドへ。創界神のコアを払う既存の関数を使い、ソウルコアの扱いもそれに従う）。足りなければ候補に出さない。アタック・効果のどちらのライフ減少にも使える（「相手によって」。計画表 X08-6 の「効果によるライフ減少では使えない」は効果文と合わないので直す） |
-| G51-35（X08-8） | fieldEvent `opponentSpiritLeftByOwnSpirit` を足す。`opponentSpiritLeftByOwnBurst` と同じ2か所（`bounce.ts`・`removal.ts`）で、離れることが確定した時に発火する。原因の自分のスピリットの系統は、待機（`inst.waiting`）に `byOpponentSpirit: { families }` として、待機になる時点で明示的に載せる（あとで場を探して引き直さない）。条件はエントリの欄（系統のどれか）で見る。対象は、フィールドにいる自分のスピリットの効果とバトル（BP比べ）による破壊・消滅・手札/手元/デッキ戻し・除外。バースト効果・【アクセル】・【チェンジ】・マジック・ネクサス・ブレイヴは含めない（Q23045）。相打ちで原因のスピリットも破壊された場合は発揮する（バトルの時点でフィールドにいる）。同時に離れた分は1回（既存のバースト版と同じ）。「重複しない」は `uniqueByName` |
-| G51-36（X09-4 前半） | Lv1コストの `setLevel` を「働き始めた順」で決める。`GameState.levelCostOrder?: string[]`（`発生源の instanceId:効果 id`）を継続効果の組み直しで更新する：働かなくなったものを外し、新しく働き始めたものを末尾に足す。最低Lvへの `setLevel` は、それより**後**に働き始めた加算だけを足す（Q23048：後から出た +1 で 1、神域が後なら 0）。最低Lvでない `setLevel`（P16-06）は今のまま（Q24386）。`setLv1.lock` も今のまま（「この効果以外で変更されない」と書いてある）。期間つきの加算（`levelCostUp`）は、記録された時点で働き始めたとみなして同じ並びに入れる。場の個体（`continuous.ts`）・これから出すカード（`summonLevelCost.ts`）・画面（`GameView` にも渡す）の3つが同じ関数を読む。公開済みの CB06-039・BS44-020・CB10-013 にも同じ規則が効く（挙動が変わる：後から出た +1 で消滅しうる） |
-| X09-4 の召喚 | `summonLevelCost.ts` は `setLevel` を読んでいない。Q23047 のため、これから出す「冥府」のスピリット（スピリット状態のブレイヴを含む）の必要コアを0にする。CB06-039 も同じ経路で直る |
-| X09-4 の消滅 | Q23049：神域が消えたことによる消滅は自分による消滅（相手による加算が原因のときだけ相手による。既存の `levelCostOpponentMinBonusContinuous` は、順番で効かなかった加算を数えないようにする）。Q23050・Q23052 は既存の処理で満たすはず。テストで確かめる |
-| G51-37（X09-4 後半） | `globalConstraint` に `{ type: "ownCantReturnFromTrashToHand"; exceptNameContains: string }` を足し、`shared/rules/handGate.ts` の from:"trash" の判定で見る。カードごとに変わるので、判定にカード id を渡していない呼び出しがあれば渡す。候補を選ばせる側（画面・AI）も同じ判定を読む。Q23051 |
-| G51-38（X09-6） | `treatAsUnblocked` の `when` に `"blockerDestroyed"` を足し、神技の action を `sequence[destroy, if(破壊したのがブロックしている相手) treatAsUnblocked]` で書く。「破壊した」は実際に破壊された（フィールドに残っていない）こと。`battleResolve.ts` でブロッカーがいないときの終わり方（`endBattleWithoutBlocker` の手前2か所）で、この印があり、ほかにブロッカーが残っていなければ `resolveLifeDamage` へ進む。既存の `"always"` などの挙動は変えない |
-| G51-14（078-2） | `levelAs`：`target:"ownSpiritsAll"`・`treatAs:"max"`・`condition:{ grandwalkers: … }`（合体先が発生源。既にある）に、対象を「カード名：創界神ディオニュソスの【神域】で Lv1コストが0になっていて、コアが0個」に限る欄を1つ足す。Lvコスト固定を写すときに固定した発生源のカード名を個体に載せ、それを見る（ほかの効果でコア0個になっているスピリットは対象外） |
-| G51-29（RV012-3） | 新しい部品は作らない。`chooseActionMode` の2択（遊精の自分のスピリット1体／【転神】している自分の創界神サラスヴァティー1つ）で、それぞれ `timedEffect` の `grantTrigger`。選べない方は出さない。中身は「BPを比べ相手のスピリット/アルティメットだけを破壊したとき、このスピリットは回復する」の既存のカードと同じ書き方（効果文で grep して揃える） |
+テスト（part2338・2339）
+- 2338：ブロックした相手を効果で破壊／消滅／同じ BP で相打ち／2枚で2個／手札に戻すと減らない／【激突】持ちとは数えない／アルティメットのアタックには付かない。
+- 2339：召喚した後も【煌臨中】の効果が働く／次のターンには働かない／召喚しなければ（煌臨元が残っていれば）今までどおり／Q7907。
 
-テストの置き場：`scripts/smoke/part2321.ts`（X08・RV012）、`scripts/smoke/part2322.ts`（X09・078）。
+## BS50-X03 歴戦騎士ドルク・エヴィデンス（次の依頼）
+1. **手札からの無効化**：`magicNegate` に `fromHand?: { summonAfter: "free" }` を足す。`findMagicNegateSource` が自分の手札のカードも見る。
+   - `handUseNegate` に `flashOnly?: true`（フラッシュ効果だけ）を足す。判定は `handUseNegateApplies` の1か所。`zones:"handOrTegamoto"`・`maxCardCost:null`。
+   - `cost` に `{ exhaustOwnGrandwalker: { name } }` を足す（名前が合う回復状態の自分の創界神ネクサス1つ。複数なら自分が選ぶ）。
+   - 無効にしたカードはトラッシュに置き、払ったコストは戻さない（Q7989・Q7992）。《煌臨》は[ソウルコア]も動かず「《煌臨》するとき」も発揮しない（Q7991）。【神速】と「1コスト支払って召喚できる」は召喚コストを払う前に無効になる（Q7994）。【Ｕハンド】は対象外（Q7990）。
+   - 無効にしたら、このカードをコストを支払わずに召喚する（強制）。
+2. **3枚同時アタック**：`globalConstraint` に `coAttackCountOverride`（`grandwalkerName`・`max:3`）を足し、`coAttackerInstanceId` を `coAttackerInstanceIds: string[]` に変える（読む所は ATTACK_SIDES.md の監査表の全部）。ブロックは1枚だけのまま。成立後は発生源が消えても続く（Q7995）。
