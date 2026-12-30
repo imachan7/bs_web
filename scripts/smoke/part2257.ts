@@ -250,6 +250,16 @@ try {
         assert(host2.cores === 3, "通常払いでは煌臨元のコアは減らない")
         assert(soulZone(s2, "p1") === "trash", "通常払いでは[ソウルコア]がトラッシュへ動く")
 
+        // CB09-010 Lv2 の付与だけでも、通常コア1個で《煌臨》できる
+        const sWoz = game("010-e2")
+        put(sWoz, "p1", WOZ_2, 3)
+        const hostWoz = put(sWoz, "p1", ZIO_II_2, 3)
+        sWoz.players.p1.hand = [ZIO_II]
+        sWoz.players.p1.soulCore = { zone: "reserve" }
+        openAttackFlash(sWoz, hostWoz.instanceId, "p1")
+        assert(handleAction(sWoz, "p1", { type: "kourin", handIndex: 0, targetInstanceId: hostWoz.instanceId, payTargetCore: true }) === null, "CB09-010-e2：コア払いで煌臨できる")
+        assert(hostWoz.cores === 2 && sWoz.players.p1.soulCore?.zone === "reserve", "CB09-010-e2：煌臨元のコア1個で払い、[ソウルコア]は使わない")
+
         // 1c. コア1個だけのスピリット：payTargetCore で《煌臨》でき、重ねた時点で消滅し煌臨時効果は出ない
         const s3 = game("f0911-2-deplete")
         put(s3, "p1", ZIO_3, 2)
