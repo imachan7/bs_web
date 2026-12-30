@@ -1,0 +1,1190 @@
+[
+  {
+    "cardId": "BS50-003",
+    "name": "アバタードラゴン・グリーン",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red",
+      "god"
+    ],
+    "family": [
+      "古竜",
+      "創造"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "このカードが手元にある間、自分の手元にある系統：「創造」を持つカードすべては相手の効果を受けない。\n系統：「古竜」を持つ自分のスピリットの効果でデッキからオープンされたか、自分の赤の創界神ネクサスの効果でトラッシュに置かれたこのカードは手札に加えられる。\nフラッシュ：\n【アクセル：コスト4(赤2神1)】\n(この効果は手札から使用できる)\nBP7000以下の相手のスピリット1体を破壊する。\nこの効果発揮後、このカードはオープンして手元に置く。",
+    "effects": [
+      {
+        "id": "BS50-003-e1",
+        "kind": "globalConstraint",
+        "levels": null,
+        "whileInTegamoto": true,
+        "constraint": {
+          "type": "tegamotoImmuneForPid",
+          "scope": "faceUpPick",
+          "pick": {
+            "family": "創造"
+          },
+          "uncountableByOpponent": false
+        }
+      },
+      {
+        "id": "BS50-003-e2a",
+        "kind": "openedBy",
+        "levels": null,
+        "by": "sourceDeckOpen",
+        "source": {
+          "side": "own",
+          "cardType": "spirit",
+          "family": "古竜"
+        },
+        "timing": "immediate",
+        "dest": "hand",
+        "optional": true
+      },
+      {
+        "id": "BS50-003-e2b",
+        "kind": "onMilledFromDeck",
+        "levels": null,
+        "by": "source",
+        "source": {
+          "side": "own",
+          "cardType": "nexus",
+          "nexusKind": "grandwalker",
+          "color": "red"
+        },
+        "alsoOracle": true,
+        "optional": true,
+        "then": "returnThisToHand"
+      },
+      {
+        "id": "BS50-003-e3",
+        "kind": "handActivated",
+        "timing": "flash",
+        "cost": {
+          "pay": 4,
+          "reduction": [
+            "red",
+            "red",
+            "god"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit"
+                ],
+                "maxBp": 7000
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "redirectUsedMagic",
+              "to": "tegamoto"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS50-006",
+    "name": "冥界の処刑人カルノ",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [
+      "天渡",
+      "地竜",
+      "竜人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚/アタック時』\n自分のトラッシュにあるカード名：「創界神アヌビス」1枚か、系統：「地竜」を持つカード1枚を手札に戻せる。\nそのカードがコスト6以上のとき、自分のトラッシュの[ソウルコア]以外のコア4個までをこのスピリットに置く。\nこの効果はターンに1回しか使えない。\nLv2･Lv3『このスピリットのアタック時』\n相手のネクサス1つを破壊する。\nこの効果発揮後、相手の手元にあるカード2枚か、相手のフィールドにあるマジックカード2枚を破棄する。",
+    "effects": [
+      {
+        "id": "BS50-006-e1a",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "if",
+          "oncePerTurn": "BS50-006-e1",
+          "onceScope": "name",
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "moveCards",
+                "from": "trash",
+                "dest": "hand",
+                "count": 1,
+                "pick": {
+                  "anyOf": [
+                    {
+                      "name": "創界神アヌビス"
+                    },
+                    {
+                      "family": "地竜"
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "if",
+                "cond": {
+                  "last": {
+                    "cost": {
+                      "min": 6
+                    }
+                  }
+                },
+                "then": {
+                  "type": "placeCores",
+                  "from": "trash",
+                  "to": "spirit",
+                  "target": "self",
+                  "count": 4,
+                  "upTo": true,
+                  "excludeSoulCore": true
+                }
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS50-006-e1b",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "if",
+          "oncePerTurn": "BS50-006-e1",
+          "onceScope": "name",
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "moveCards",
+                "from": "trash",
+                "dest": "hand",
+                "count": 1,
+                "pick": {
+                  "anyOf": [
+                    {
+                      "name": "創界神アヌビス"
+                    },
+                    {
+                      "family": "地竜"
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "if",
+                "cond": {
+                  "last": {
+                    "cost": {
+                      "min": 6
+                    }
+                  }
+                },
+                "then": {
+                  "type": "placeCores",
+                  "from": "trash",
+                  "to": "spirit",
+                  "target": "self",
+                  "count": 4,
+                  "upTo": true,
+                  "excludeSoulCore": true
+                }
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS50-006-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "nexus": "only"
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "chooseActionMode",
+              "modes": [
+                {
+                  "label": "相手の手元にあるカード2枚を破棄する",
+                  "actions": [
+                    {
+                      "type": "discard",
+                      "from": "tegamoto",
+                      "side": "opponent",
+                      "count": 2
+                    }
+                  ]
+                },
+                {
+                  "label": "相手のフィールドにあるマジックカード2枚を破棄する",
+                  "actions": [
+                    {
+                      "type": "moveCards",
+                      "side": "opponent",
+                      "from": "fieldMagic",
+                      "dest": "trash",
+                      "count": 2
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS50-008",
+    "name": "聖仙龍マ・ダクシャ -人態-",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "god"
+    ],
+    "family": [
+      "天渡",
+      "古竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 15000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "【バースト：相手のスピリット/アルティメットのアタック後】\nBP12000以下の相手のスピリット1体を破壊する。\nこの効果は【重装甲】/【超装甲】以外では防げない。\nこの効果発揮後、このカードをコストを支払わずに召喚する。\nLv2･Lv3『自分のアタックステップ』\n系統：「古竜」を持つ自分のスピリットがアタックしたとき、相手の創界神ネクサスのコア2個をボイドに置く。",
+    "effects": [
+      {
+        "id": "BS50-008-e1",
+        "kind": "burst",
+        "event": "anySpiritAttacked",
+        "subjectSide": "opponent",
+        "subjectKinds": [
+          "spirit",
+          "ultimate"
+        ],
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit"
+                ],
+                "maxBp": 12000
+              },
+              "pierce": {
+                "stoppedOnlyBy": [
+                  "heavyArmor",
+                  "superArmor"
+                ]
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "summon",
+              "from": "burst",
+              "pay": "free"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS50-008-e2",
+        "kind": "fieldEvent",
+        "event": "anySpiritAttacked",
+        "levels": [
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "ownOnly": true,
+        "subjectFilter": {
+          "family": "古竜"
+        },
+        "action": {
+          "type": "takeGrandwalkerCores",
+          "pick": {
+            "side": "opponent"
+          },
+          "to": "void",
+          "count": 2,
+          "share": "spread"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS50-016",
+    "name": "シタールドラゴン",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 3,
+    "reduction": [
+      "purple"
+    ],
+    "family": [
+      "死竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分のデッキを上から1枚裏向きで手元に置く。\nLv2『自分のアタックステップ』\n系統：「死竜」/「創界神」を持つ自分のスピリット/創界神ネクサスがアタックしている間、相手は効果でアタックステップを終了できない。",
+    "effects": [
+      {
+        "id": "BS50-016-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "moveCards",
+          "from": "deck",
+          "dest": "tegamotoFaceDown",
+          "count": 1
+        }
+      },
+      {
+        "id": "BS50-016-e2",
+        "kind": "globalConstraint",
+        "levels": [
+          2
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "condition": {
+          "ownAttackerMatches": {
+            "family": [
+              "死竜",
+              "創界神"
+            ]
+          }
+        },
+        "constraint": {
+          "type": "cantEndAttackStepByEffect",
+          "side": "opponent"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS50-017",
+    "name": "魔界従士デスムスカ",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 3,
+    "reduction": [
+      "purple"
+    ],
+    "family": [
+      "呪鬼"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 2000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分はデッキから1枚ドローする。\nさらに、Lv2の相手の創界神ネクサスがあるとき、自分はデッキから1枚ドローする。\nLv2『このスピリットのアタック時』\n自分の手札にあるカード名に「魔界」を含むスピリットカード3枚を破棄することで、相手のスピリット1体のコア1個をボイドに置く。",
+    "effects": [
+      {
+        "id": "BS50-017-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "draw",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": {
+                  "grandwalkers": {
+                    "side": "opponent",
+                    "level": 2
+                  }
+                },
+                "atLeast": 1
+              },
+              "then": {
+                "type": "draw",
+                "count": 1
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS50-017-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveCards",
+            "from": "hand",
+            "dest": "trash",
+            "count": 3,
+            "pick": {
+              "cardType": "spirit",
+              "nameIncludes": "魔界"
+            }
+          },
+          "then": {
+            "type": "removeCores",
+            "side": "opponent",
+            "from": [
+              "spirit"
+            ],
+            "to": "void",
+            "target": "spread",
+            "count": 1
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS50-018",
+    "name": "ゴッドシーカー 陰陽式鬼",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 3,
+    "reduction": [
+      "purple",
+      "yellow"
+    ],
+    "family": [
+      "魔影"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚/アタック時』\n自分のデッキを上から3枚オープンできる。\nその中のカード名：「創界神ツクヨミ」1枚と、系統：「天渡」/「化神」を持つ紫/黄のカード1枚を手札に加える。\n残ったカードは破棄する。\nこの効果はターンに1回しか使えない。\nLv1･Lv2『このスピリットのアタック時』\n自分の手札にある系統：「魔影」/「妖戒」を持つスピリットカード1枚を破棄できる。\nそうしたとき、自分はデッキから1枚ドローする。",
+    "effects": [
+      {
+        "id": "BS50-018-e1a",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "if",
+          "oncePerTurn": "BS50-018-e1",
+          "onceScope": "name",
+          "then": {
+            "type": "sequence",
+            "keepScope": true,
+            "actions": [
+              {
+                "type": "revealOpen",
+                "count": 3
+              },
+              {
+                "type": "moveCards",
+                "from": "revealed",
+                "dest": "hand",
+                "count": 2,
+                "picks": [
+                  {
+                    "name": "創界神ツクヨミ"
+                  },
+                  {
+                    "color": [
+                      "purple",
+                      "yellow"
+                    ],
+                    "family": [
+                      "天渡",
+                      "化神"
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "moveCards",
+                "from": "revealed",
+                "dest": "trash",
+                "count": "all"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS50-018-e1b",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "if",
+          "oncePerTurn": "BS50-018-e1",
+          "onceScope": "name",
+          "then": {
+            "type": "sequence",
+            "keepScope": true,
+            "actions": [
+              {
+                "type": "revealOpen",
+                "count": 3
+              },
+              {
+                "type": "moveCards",
+                "from": "revealed",
+                "dest": "hand",
+                "count": 2,
+                "picks": [
+                  {
+                    "name": "創界神ツクヨミ"
+                  },
+                  {
+                    "color": [
+                      "purple",
+                      "yellow"
+                    ],
+                    "family": [
+                      "天渡",
+                      "化神"
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "moveCards",
+                "from": "revealed",
+                "dest": "trash",
+                "count": "all"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS50-018-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "moveCards",
+              "from": "hand",
+              "dest": "trash",
+              "count": 1,
+              "optional": true,
+              "pick": {
+                "cardType": "spirit",
+                "family": [
+                  "魔影",
+                  "妖戒"
+                ]
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastMoved",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "draw",
+                "count": 1
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS50-029",
+    "name": "天空勇士ファラ・フィッシャー",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 3,
+    "reduction": [
+      "green"
+    ],
+    "family": [
+      "爪鳥"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\nボイドからコア1個をこのスピリットに置く。\nさらに、自分の神話ブレイヴがあるとき、ボイドからコア1個をこのスピリットに置く。\nLv2『このスピリットのアタック時』\n相手のスピリット1体を疲労させる。",
+    "effects": [
+      {
+        "id": "BS50-029-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "placeCores",
+              "from": "void",
+              "to": "spirit",
+              "target": "self",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": {
+                  "ownBraves": {
+                    "sagaOnly": true
+                  }
+                },
+                "atLeast": 1
+              },
+              "then": {
+                "type": "placeCores",
+                "from": "void",
+                "to": "spirit",
+                "target": "self",
+                "count": 1
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS50-029-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "exhaust",
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS50-034",
+    "name": "武双騎士センチビルド",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 5,
+    "reduction": [
+      "green",
+      "green",
+      "god"
+    ],
+    "family": [
+      "天渡",
+      "殻人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\nボイドからコア2個をこのスピリットに置く。\nLv2『自分のアタックステップ』\n自分の緑1色の神話ブレイヴがある間、系統：「殻人」を持つ自分のスピリットのアタックによって相手のライフを減らしたとき、相手のライフのコア1個を相手のトラッシュに置く。\nこの効果はターンに1回しか使えない。",
+    "effects": [
+      {
+        "id": "BS50-034-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "target": "self",
+          "count": 2
+        }
+      },
+      {
+        "id": "BS50-034-e2",
+        "kind": "fieldEvent",
+        "event": "ownSpiritReducedLife",
+        "byAttackOnly": true,
+        "levels": [
+          2
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "subjectFilter": {
+          "kinds": [
+            "spirit"
+          ],
+          "family": "殻人"
+        },
+        "action": {
+          "type": "if",
+          "cond": {
+            "count": {
+              "ownBraves": {
+                "sagaOnly": true,
+                "onlyColor": "green"
+              }
+            },
+            "atLeast": 1
+          },
+          "oncePerTurn": "BS50-034-e2",
+          "onceScope": "name",
+          "then": {
+            "type": "lifeCrush",
+            "dest": "trash",
+            "count": 1
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS50-039",
+    "name": "ゴッドシーカー ヴァーマナ",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 3,
+    "reduction": [
+      "white",
+      "god"
+    ],
+    "family": [
+      "甲竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分のデッキを上から4枚オープンできる。\nその中のカード名：「維持の創界神ヴィシュヌ」1枚と、系統：「天渡」/「化神」/「インディーダ」を持つ白のカード1枚を手札に加える。\n残ったカードは好きな順番でデッキの下に戻す。\nLv2【重装甲：白/青】\nこのスピリットは、相手の白/青のスピリット/ブレイヴ/ネクサス/マジックの効果を受けない。",
+    "effects": [
+      {
+        "id": "BS50-039-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 4
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "hand",
+              "count": 2,
+              "picks": [
+                {
+                  "name": "維持の創界神ヴィシュヌ"
+                },
+                {
+                  "color": "white",
+                  "family": [
+                    "天渡",
+                    "化神",
+                    "インディーダ"
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "deckBottom",
+              "count": "all"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS50-039-e2",
+        "kind": "keyword",
+        "keyword": "heavyArmor",
+        "levels": [
+          2
+        ],
+        "colors": [
+          "white",
+          "blue"
+        ]
+      }
+    ]
+  },
+  {
+    "cardId": "BS50-047",
+    "name": "クリシュナーガ・ギャーラエ",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 7,
+    "reduction": [
+      "white",
+      "white",
+      "white",
+      "god"
+    ],
+    "family": [
+      "甲竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 9000
+      },
+      {
+        "level": 3,
+        "cores": 6,
+        "bp": 11000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "相手の手札/手元のカードが合計6枚以上の間、手札にあるこのカードをコスト3にする。\nLv1･Lv2･Lv3『このスピリットの召喚時』\n相手のバースト1つを破棄する。\nさらに、相手の創界神ネクサスのブレイヴ1つを手札に戻す。\nLv2･Lv3『このスピリットのアタック時』\n自分の手札/手元にあるカードの合計枚数が相手と同じか少ないとき、相手のスピリット/ネクサス2つを手札に戻す。",
+    "effects": [
+      {
+        "id": "BS50-047-e1",
+        "kind": "costMod",
+        "levels": null,
+        "mode": "set",
+        "setTo": 3,
+        "scope": "self",
+        "zones": [
+          "hand"
+        ],
+        "condition": {
+          "count": "opponentHandPlusTegamoto",
+          "atLeast": 6
+        }
+      },
+      {
+        "id": "BS50-047-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "discard",
+              "from": "burst",
+              "side": "opponent",
+              "count": 1
+            },
+            {
+              "type": "return",
+              "to": "hand",
+              "target": "opponentBrave",
+              "count": 1,
+              "hostKinds": [
+                "grandwalker"
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS50-047-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "cond": {
+            "count": {
+              "minus": [
+                "ownHandPlusTegamoto",
+                "opponentHandPlusTegamoto"
+              ]
+            },
+            "atMost": 0
+          },
+          "then": {
+            "type": "return",
+            "to": "hand",
+            "count": 2,
+            "nexus": "also",
+            "filter": {
+              "kinds": [
+                "spirit"
+              ]
+            }
+          }
+        }
+      }
+    ]
+  }
+]
