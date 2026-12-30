@@ -21,8 +21,10 @@ export interface KourinMode {
     // [ソウルコア]の扱い。asPrinted＝印刷どおり／life＝トラッシュに置くかわりにライフに置く（【煌封印】。
     // 置く時点で持ち主が選ぶので、選んだ結果をここに書く）／keep＝トラッシュに置かずに（動かさない。
     // トラッシュ・除外にあるとできない）／treatAsPlaced＝トラッシュに置いたものとして（動かさない。
-    // トラッシュ・除外にあってもできる）。keep と treatAsPlaced は別の値（§4.1）
-    soul: "asPrinted" | "life" | "keep" | "treatAsPlaced"
+    // トラッシュ・除外にあってもできる）。keep と treatAsPlaced は別の値（§4.1）／
+    // lifeToVoid＝トラッシュに置くかわりに自分のライフのコア1個をボイドに置く（F1012-16・CB10-048。
+    // [ソウルコア]自体は動かさないが、トラッシュに置ける状態でなければ使えない：Q13911）
+    soul: "asPrinted" | "life" | "keep" | "treatAsPlaced" | "lifeToVoid"
     // 条件の扱い。ignore＝条件を無視（種類・[ソウルコア]・重ねるカードの制限は残る）／
     // replace＝条件そのものを書き換える（もとの条件は残らない。Q22826）
     condition: "asPrinted" | "ignore" | { replace: TargetFilter }

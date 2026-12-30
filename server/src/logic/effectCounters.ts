@@ -1,6 +1,7 @@
 // 効果文の「〜1つにつき」「〜の数」を数える（EffectModules.ts から切り出し。使う側は従来どおり EffectModules から import できる）
 import { matchingGrandwalkers, referencedNexuses } from "../../../shared/rules/grandwalker"
 import { countAllFieldCards } from "../../../shared/rules/allFieldCards"
+import { countOwnFieldByName } from "../../../shared/rules/fieldNameCount"
 import { isSagaBrave } from "../../../shared/rules/sagaBrave"
 import { isTrashWaiting } from "../../../shared/rules/waiting"
 import { noteCoverage } from "../../../shared/coverage"
@@ -323,6 +324,9 @@ export function countEffectCounter(
     }
     if ("opponentHandCards" in counter || "opponentTrashCards" in counter || "ownTrashCards" in counter || "ownTegamotoCards" in counter || "opponentTegamotoCards" in counter || "selfKourinOrigins" in counter || "allFieldKourinOrigins" in counter || "ownFieldMagics" in counter) {
         return countZoneCards(state, owner, self, counter)
+    }
+    if ("ownFieldName" in counter) {
+        return countOwnFieldByName(state, owner, counter.ownFieldName)
     }
     if ("ownFieldCards" in counter) {
         const filter = counter.ownFieldCards as unknown as ResolvedTargetFilter

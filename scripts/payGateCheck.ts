@@ -129,6 +129,8 @@ function countGates(node: unknown): number {
             const grant = obj["grant"] as Record<string, unknown> | undefined
             if (grant?.["onto"] === "fieldMagic" && grant?.["requireReserveCore"] === true) n++
         }
+        // kourin の altPayLifeToVoid（F1012-16 CB10-048）は、handUsageOptions が専用の「煌臨(ライフ)」ボタン（payLifeToVoid:true）を出すため関門を通る
+        if (obj["kind"] === "kourin" && obj["altPayLifeToVoid"] !== undefined) n++
     }
     if (typeof obj["keyword"] === "string" && GATE_KEYWORDS.has(obj["keyword"])) n++
     for (const k of GATE_PARAMS) if (obj[k] !== undefined) n++
