@@ -10,6 +10,7 @@ import { recordMagicUse } from "../record"
 import { emitEvent, queueHandReduced, payCostWithSoul, resolveAction } from "../EffectModules"
 import { destroySpirit } from "../removal"
 import { canPayMagicCost, payMagicCostThenResolve } from "./payThenResolve"
+import { canPayEffectFlashTax, chargeEffectFlashUse } from "../flashUseTax"
 import { effectMagicUseDenial } from "./effectUse"
 import { askBothSidesRedirect } from "./redirect"
 import { findHandAccelMagicNegate, findHandKourinMagicNegate, findMagicNegateSource, executeHandAccelMagicNegate, executeHandKourinMagicNegate, magicNegateOptions, payMagicNegate } from "./negate"
@@ -63,6 +64,7 @@ export function resolveMagic(
     state: GameState,
     ...rest: Parameters<typeof resolveMagicInner> extends [GameState, ...infer R] ? R : never
 ): void {
+    delete state.flashTaxSettled
     const prev = state.flashEffect
     if (rest[2] === "flash") state.flashEffect = true
     try {
@@ -578,7 +580,7 @@ export function offerOpponentMainEndMagic(
     if (cardId === undefined) return null
     const cost = effectiveCost(state, holderPid, getCard(cardId))
     // 断りのない「コストを支払う」はフィールドのコアからも払える（COST_MODEL §12。#513）
-    if (!canPayMagicCost(state, holderPid, cost)) return null
+    if (!canPayMagicCost(state, holderPid, cost) || !canPayEffectFlashTax(state, holderPid, cost)) return null
     // 手札からの「使用」なので、手札の使用禁止と使用の制限を受ける（#525）
     if (handCardBanned(state, holderPid, cardId) !== null || effectMagicUseDenial(state, holderPid, getCard(cardId), "flash", undefined, true) !== null) return null
     if (!state.interactiveTargets) {
@@ -601,17 +603,45 @@ export function offerOpponentMainEndMagic(
 }
 
 // プロボケイション／マジックロープの使用確定：コストを払い、手札から取り除いてフラッシュ効果を解決する
-export function applyProvocationUse(state: GameState, entry: NonNullable<PendingChoice["provocationUse"]>): void {
+export function applyProvocationUse(state: GameState, entry: NonNullable<PendingChoice["provocationUse"]>, flashTaxPaid = false): void {
     const player = state.players[entry.pid]
     const handIndex = player.hand.indexOf(entry.cardId)
     if (handIndex === -1) return
     const card = getCard(entry.cardId)
     const cost = effectiveCost(state, entry.pid, card, false, [], false, true, false, undefined, undefined, true)
     if (!canPayMagicCost(state, entry.pid, cost)) return
+    const res = chargeEffectFlashUse(state, entry.pid, {
+        paid: flashTaxPaid,
+        again: {
+            type: "applyProvocationUseInternal",
+            pid: entry.pid,
+            cardId: entry.cardId,
+            ...(entry.atAttackStart ? { atAttackStart: true as const } : {}),
+            ...(entry.endTurnIfDeclined ? { endTurnIfDeclined: true as const } : {}),
+            flashTaxPaid: true,
+        },
+        selfInstanceId: null,
+        sourceCardId: card.cardId,
+        needAfterCores: cost,
+    })
+    if (res !== "go") return
     player.hand.splice(handIndex, 1)
     log(state, `${player.name}は${card.name}を使用した。（コスト${cost}）`)
     // 支払い（対話ではどのコアから払うかを聞く）の後、通常の使用と同じ手続き（使用回数の記録・無効化・使用時の誘発・使用中の扱い）で解決する（#525）
     payMagicCostThenResolve(state, entry.pid, card.cardId, cost, { type: "useMagicCard", cardId: card.cardId, timing: "flash", paidCost: true, fromHand: true }, { decline: { magicReturn: { cardId: card.cardId, to: "hand" } } })
+}
+
+export const applyProvocationUseInternalHandler: import("../actions/types").ActionHandler<"applyProvocationUseInternal"> = (ctx, action) => {
+    applyProvocationUse(
+        ctx.state,
+        {
+            pid: action.pid,
+            cardId: action.cardId,
+            ...(action.atAttackStart ? { atAttackStart: true as const } : {}),
+            ...(action.endTurnIfDeclined ? { endTurnIfDeclined: true as const } : {}),
+        },
+        action.flashTaxPaid === true,
+    )
 }
 
 // kind:"magic" usableAtOpponentAttackStart（BS35-094 マジックロープ）：相手のアタックステップ開始時に
@@ -620,7 +650,7 @@ export function canUseOpponentAttackStartMagic(state: GameState, holderPid: Play
     const card = getCard(cardId)
     if (!card.effects.some((e) => e.kind === "magic" && e.timing === "flash" && e.usableAtOpponentAttackStart === true)) return false
     const cost = effectiveCost(state, holderPid, card, false, [], false, true, false, undefined, undefined, true)
-    if (!canPayMagicCost(state, holderPid, cost)) return false
+    if (!canPayMagicCost(state, holderPid, cost) || !canPayEffectFlashTax(state, holderPid, cost)) return false
     if (handCardBanned(state, holderPid, cardId) !== null || effectMagicUseDenial(state, holderPid, card, "flash", undefined, true) !== null) return false
     if (magicTargetMissing(state, holderPid, card, "flash")) return false
     return true

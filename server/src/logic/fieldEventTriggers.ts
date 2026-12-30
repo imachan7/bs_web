@@ -474,6 +474,7 @@ export function fireFieldEventTriggers(
     // 当然もう無いものは、遅らせる側がこの欄を付けない。runActionFrame は付いていれば無条件に見る
     skipVanishGuard?: true,
 ): void {
+    delete state.flashTaxSettled
     const player = state.players[pid]
     // effectSources()：このターンだけの仮想発生源（マジックが貸した継続効果。lendSelfThisTurn。
     // BS05ソウルクラッシュ）も含める。「誰が誘発効果を出しているか」を問うA分類の走査

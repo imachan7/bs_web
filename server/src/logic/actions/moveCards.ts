@@ -4,6 +4,7 @@ import { handCardSelfImmune, handImmuneFor } from "../../../../shared/rules/hand
 import { cardSelfImmuneInZone } from "../../../../shared/rules/cardSelfImmunity"
 import { battlers } from "../../../../shared/rules/level"
 import { effectMagicUseDenial, useMagicByEffect } from "../magic/effectUse"
+import { chargeEffectFlashUse } from "../flashUseTax"
 import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
 import type { CardInstance, CardPick, EffectAction, GameState, MoveCardsSummonAction, PlayerId } from "../../type"
 import { createInstance, getCard, log, noteBraveHostChoice, summonMinCores, opponentOf, pushResumeFrames, pushSameEffectContinuation, resolveInOrder, suspend } from "../GameState"
@@ -212,7 +213,10 @@ function sendOne(ctx: ActionCtx, action: MoveCards, pid: PlayerId, j: number, ho
         log(state, `${sourceName}：このステップの間、トラッシュの${card.name}の${COLOR_LABELS[action.exColor]}シンボル1つを${COLOR_LABELS[action.exColor]}のEXシンボルとして扱う。`)
         return true
     }
-    if (action.dest === "cast" && action.pay === "cost") return castWithCost(ctx, pid, zone, j, effectiveFrom(action) === "trash" ? "trash" : undefined)
+    if (action.dest === "cast" && action.pay === "cost") {
+        const from = effectiveFrom(action)
+        return castWithCost(ctx, pid, from, zone, j, from === "trash" ? "trash" : undefined)
+    }
     if (action.dest === "placeNexus" && action.pay === "fieldCoresOnly") return deployByFieldCores(ctx, pid, zone, j, action.from === "hand" ? "hand" : "trash")
     // 配置／使用：オープンしたカードと同じ送り先の処理に渡す
     if (card.type !== (action.dest === "cast" ? "magic" : "nexus") || !affordable(state, pid, action, cardId, false, ctx.self)) return false
@@ -254,7 +258,7 @@ function deployByFieldCores(ctx: ActionCtx, pid: PlayerId, zone: string[], j: nu
 
 // トラッシュのマジックを、手札にあるときと同様にコストを支払って使用する（BS08堕天使ミカファールLv2-3）。
 // 支払い元はリザーブ＋フィールドのスピリット/ネクサス上のコア（手札から使うときと同じ。2026-08-24 ユーザー確認）
-function castWithCost(ctx: ActionCtx, pid: PlayerId, zone: string[], j: number, origin?: "trash"): boolean {
+function castWithCost(ctx: ActionCtx, pid: PlayerId, from: import("../../types/moveCardsAction").MoveCardsAction["from"] | "burst", zone: string[], j: number, origin?: "trash", flashTaxPaid = false): boolean {
     const { state, sourceName } = ctx
     const player = state.players[pid]
     const cardId = zone[j]!
@@ -267,6 +271,20 @@ function castWithCost(ctx: ActionCtx, pid: PlayerId, zone: string[], j: number, 
         return false
     }
     const cost = effectiveCost(state, pid, card, false, [], false, true, false, origin)
+    if (timing === "flash") {
+        const tax = chargeEffectFlashUse(state, pid, {
+            paid: flashTaxPaid,
+            again: { type: "castMoveCardFlashInternal", pid, from, cardId, ...(origin !== undefined ? { origin } : {}), flashTaxPaid: true },
+            selfInstanceId: ctx.self ? ctx.self.instanceId : null,
+            sourceCardId: cardId,
+            needAfterCores: cost,
+        })
+        if (tax === "asked") return true
+        if (tax === "cannot") {
+            log(state, `${sourceName}：${card.name}を使用できなかった（フラッシュ効果を使うための代価を支払えません）。`)
+            return false
+        }
+    }
     // 支払い元の指定が無いときは払い方を聞く（対話）／自動で払う。払う間、カードは使用中に置く（magic/inUse.ts）
     if (!ctx.paySources && ctx.paySoulCoreFromReserve !== true) {
         if (!canPayMagicCost(state, pid, cost)) {
@@ -1762,6 +1780,14 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
         return
     }
     finish([...picked, ...candidates.reverse().slice(0, count - picked.length)])
+}
+
+export const castMoveCardFlashInternalHandler: ActionHandler<"castMoveCardFlashInternal"> = (ctx, action) => {
+    const player = ctx.state.players[action.pid]
+    const zone = zoneOf(player, action.from)
+    const idx = zone.indexOf(action.cardId)
+    if (idx === -1) return
+    castWithCost(ctx, action.pid, action.from, zone, idx, action.origin, action.flashTaxPaid === true)
 }
 
 const handlers = {

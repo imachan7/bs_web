@@ -9,6 +9,7 @@ import { matchesTarget } from "../../../../shared/rules/targetFilter"
 import { getCard, log, suspend } from "../GameState"
 import { currentRecordScope, lastSummonedOf, recordMoved } from "../record"
 import { trashTakeableByEffect } from "../zones/trash"
+import { chargeEffectFlashUse } from "../flashUseTax"
 import { doKourinByMode } from "./kourin"
 
 export interface KourinByEffectCandidate {
@@ -146,7 +147,25 @@ function proceedWithSelectedCard(
         return
     }
     if (targetIds.length === 1 || !state.interactiveTargets || typeof action.target === "string") {
-        doKourinByMode(state, owner, selected.cardId, targetIds[0]!, buildMode(selected.from, action), () => {})
+        const targetId = targetIds[0]!
+        const tax = chargeEffectFlashUse(state, owner, {
+            paid: false,
+            again: {
+                type: "kourinByEffectInternal",
+                action,
+                stage: "pickTarget",
+                ...(eventTargetId !== undefined ? { eventTargetId } : {}),
+                ...(sourceCardId !== undefined ? { sourceCardId } : {}),
+                selectedCard: selected,
+                targetIds: [targetId],
+                flashTaxPaid: true,
+                flashTaxTargetId: targetId,
+            },
+            selfInstanceId: self ? self.instanceId : null,
+            sourceCardId: selected.cardId,
+        })
+        if (tax !== "go") return
+        doKourinByMode(state, owner, selected.cardId, targetId, buildMode(selected.from, action), () => {})
         return
     }
     suspend(state, {
@@ -324,9 +343,17 @@ const handlers = {
         }
         if (internal.stage === "pickTarget") {
             const selected = internal.selectedCard
-            if (!selected || targetInstanceId === undefined) return
+            const pickedTarget = internal.flashTaxTargetId ?? targetInstanceId
+            if (!selected || pickedTarget === undefined) return
+            const tax = chargeEffectFlashUse(state, owner, {
+                paid: internal.flashTaxPaid === true,
+                again: { ...internal, flashTaxPaid: true, flashTaxTargetId: pickedTarget },
+                selfInstanceId: ctx.self ? ctx.self.instanceId : null,
+                sourceCardId: selected.cardId,
+            })
+            if (tax !== "go") return
             const mode = buildMode(selected.from, action)
-            doKourinByMode(state, owner, selected.cardId, targetInstanceId, mode, () => {})
+            doKourinByMode(state, owner, selected.cardId, pickedTarget, mode, () => {})
             return
         }
         const _exhaustive: never = internal.stage

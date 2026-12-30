@@ -190,6 +190,18 @@ export interface BurstNegateInfo {
     resume: BurstNegateResume
 }
 
+export type FlashTaxTarget =
+    | { kind: "declared"; declared: Extract<ResumeFrame, { kind: "declaredFlashUse" }> }
+    | {
+          kind: "effect"
+          pid: PlayerId
+          again: EffectAction
+          selfInstanceId: string | null
+          sourceCardId?: string
+          needAfterCores?: number // 払った後に残す・さらに払う使用コスト（写しで canPayMagicCost を確かめる）
+          onDecline?: EffectAction // やめたときの後始末（オープンしたカードの不発先など）
+      }
+
 export interface PendingChoice {
     pid: PlayerId // 選択するプレイヤー
     recordScope?: string
@@ -442,9 +454,9 @@ export interface PendingChoice {
         targetCardId: string
         need: number
     }
-    // フラッシュ効果の代価の支払い待ち。宣言した操作（ResumeFrame declaredFlashUse）を持ったまま聞き、払い終えるまで何も動かさない
+    // フラッシュ効果の代価の支払い待ち。宣言した操作／効果の再開先を持ったまま聞き、払い終えるまで何も動かさない
     flashTax?: {
-        declared: Extract<ResumeFrame, { kind: "declaredFlashUse" }>
+        target: FlashTaxTarget
         cores: number
         exhaust: number
         exhaustIds: string[] // ここまでに選んだ疲労させるスピリット

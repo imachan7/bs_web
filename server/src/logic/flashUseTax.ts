@@ -4,11 +4,13 @@ import { magicUseTiming } from "../../../shared/magicTiming"
 import { normalReserveOf, soulCoreInReserve, soulCoreOnInstance, coreRemovalCapacity } from "../../../shared/rules/coreGate"
 import { battlers } from "../../../shared/rules/level"
 import { flashTaxExhaustables, flashUseTaxDue, type FlashUseTaxDue } from "../../../shared/rules/flashUseTax"
-import type { GameAction, GameState, PaySource, PendingChoice, PlayerId } from "../type"
+import type { EffectAction, GameAction, GameState, PaySource, PendingChoice, PlayerId } from "../type"
+import type { FlashTaxTarget } from "../types/choice"
 import { payCost } from "./payCost"
 import { validatePaySources } from "./RuleValidator"
 import { exhaustSpirit } from "./state/exhaust"
-import { findBattler, getCard, log, noteHandleActionEntry, pushResumeFrames, suspend } from "./GameState"
+import { findBattler, getCard, log, noteHandleActionEntry, pushResumeFrames, pushSameEffectContinuation, suspend } from "./GameState"
+import { canPayMagicCost } from "./magic/payThenResolve"
 import { nexusInstances } from "../../../shared/rules/grandwalker"
 import { refreshLevelAsOverrides } from "./state/continuous"
 
@@ -92,14 +94,18 @@ function applyPayment(state: GameState, pid: PlayerId, due: FlashUseTaxDue, p: P
     return null
 }
 
-// 払った後の写しで元の操作が通るか。支払いで起きる誘発は先の話なので見ない
-function probe(state: GameState, pid: PlayerId, action: GameAction, due: FlashUseTaxDue, p: Payment, run: RunDeclared): string | null {
+// 払った後の写しで元の操作／効果の続行が通るか。支払いで起きる誘発は先の話なので見ない
+function probeTarget(state: GameState, pid: PlayerId, target: FlashTaxTarget, due: FlashUseTaxDue, p: Payment, run: RunDeclared): string | null {
     const copy = structuredClone(state)
     const error = applyPayment(copy, pid, due, p)
     if (error) return error
     copy.pendingChoice = null
     copy.resumeStack = []
-    return run(copy, pid, action)
+    if (target.kind === "declared") return run(copy, pid, target.declared.action)
+    if (target.needAfterCores !== undefined && target.needAfterCores > 0 && !canPayMagicCost(copy, pid, target.needAfterCores)) {
+        return UNPAYABLE
+    }
+    return null
 }
 
 // コアの払い方の候補。[ソウルコア]を使わない形・リザーブが多い形から順に出す
@@ -144,8 +150,8 @@ function combinations<T>(items: T[], n: number): T[][] {
 // ponytail: 写しを作って試すので候補は先頭 200 通りまで。足りなくなったら払い方の下限で枝刈りする
 const PROBE_LIMIT = 200
 
-// 元の操作が通る払い方（fixed：選び済みの疲労）。無ければ null
-function findPayment(state: GameState, pid: PlayerId, action: GameAction, due: FlashUseTaxDue, fixed: string[], run: RunDeclared): Payment | null {
+// 元の操作／効果が通る払い方（fixed：選び済みの疲労）。無ければ null
+function findPaymentForTarget(state: GameState, pid: PlayerId, target: FlashTaxTarget, due: FlashUseTaxDue, fixed: string[], run: RunDeclared): Payment | null {
     let tried = 0
     const rest = flashTaxExhaustables(state, pid).map((c) => c.instanceId).filter((id) => !fixed.includes(id))
     for (const more of combinations(rest, due.exhaust - fixed.length)) {
@@ -153,7 +159,7 @@ function findPayment(state: GameState, pid: PlayerId, action: GameAction, due: F
         for (const cores of due.cores > 0 ? coreSources(state, pid, due.cores) : [{ paySources: [], soul: false }]) {
             const payment = { exhaustIds, ...cores }
             if (++tried > PROBE_LIMIT) return null
-            if (probe(state, pid, action, due, payment, run) === null) return payment
+            if (probeTarget(state, pid, target, due, payment, run) === null) return payment
         }
     }
     return null
@@ -163,7 +169,7 @@ const UNPAYABLE = "代価を払うとこのフラッシュ効果は使えなく�
 
 // 対話中の支払い待ち。疲労を1枚ずつ、最後にコアを聞く
 function ask(state: GameState, info: NonNullable<PendingChoice["flashTax"]>, sourceCardId: string): void {
-    const pid = info.declared.pid
+    const pid = info.target.kind === "declared" ? info.target.declared.pid : info.target.pid
     const common = { pid, optional: true, skipLabel: "やめる", action: { type: "noop" as const }, selfInstanceId: null, sourceCardId, flashTax: info }
     if (info.exhaustIds.length < info.exhaust) {
         suspend(state, {
@@ -217,16 +223,17 @@ export function declareFlashUse(state: GameState, pid: PlayerId, action: GameAct
     if (action.type === "awaken" && state.awakenTaxPaidFor === action.instanceId) return null
     const due = flashUseTaxDue(state, pid)
     if (due === null) return null
+    const declared = { kind: "declaredFlashUse" as const, pid, action }
+    const target: FlashTaxTarget = { kind: "declared", declared }
     // 代価が無くても通らない操作は、その理由をそのまま返す
     const invalid = run(structuredClone(state), pid, action)
-    const payment = invalid === null ? findPayment(state, pid, action, due, [], run) : null
+    const payment = invalid === null ? findPaymentForTarget(state, pid, target, due, [], run) : null
     // 写しで中断すると、中断後の盤面の検査（BS_DEBUG_CHECKS）が写しを覚えたままになる
     noteHandleActionEntry(state)
     if (invalid !== null) return { error: invalid }
     if (payment === null) return { error: UNPAYABLE }
-    const declared = { kind: "declaredFlashUse" as const, pid, action }
     if (state.interactiveTargets) {
-        ask(state, { declared, cores: due.cores, exhaust: due.exhaust, exhaustIds: [] }, due.sourceCardId)
+        ask(state, { target, cores: due.cores, exhaust: due.exhaust, exhaustIds: [] }, due.sourceCardId)
         return { error: null }
     }
     applyPayment(state, pid, due, payment)
@@ -236,6 +243,70 @@ export function declareFlashUse(state: GameState, pid: PlayerId, action: GameAct
         return { error: null }
     }
     return { error: run(state, pid, action) }
+}
+
+// 効果からフラッシュ効果を直接使う・発揮するとき、代価＋使用コストを払えるかの事前判定
+export function canPayEffectFlashTax(state: GameState, pid: PlayerId, needAfterCores = 0): boolean {
+    const due = flashUseTaxDue(state, pid)
+    if (due === null) return true
+    const target: FlashTaxTarget = { kind: "effect", pid, again: { type: "noop" }, selfInstanceId: null, ...(needAfterCores > 0 ? { needAfterCores } : {}) }
+    const ok = findPaymentForTarget(state, pid, target, due, [], () => null) !== null
+    noteHandleActionEntry(state)
+    return ok
+}
+
+// 効果でフラッシュ効果を直接使う・発揮するときの共通入口（G7-3）。
+// カードを置き場所から動かす前・使用コストを払う前に呼ぶ。
+// 返り値："go"（代価なし・払い済み）／"asked"（支払い待ちを出した。呼び出し側はすぐ戻る）／"cannot"（払えない）
+export function chargeEffectFlashUse(
+    state: GameState,
+    pid: PlayerId,
+    opts: {
+        paid: boolean
+        again: EffectAction
+        selfInstanceId: string | null
+        sourceCardId?: string
+        needAfterCores?: number
+        onDecline?: EffectAction
+    },
+): "go" | "asked" | "cannot" {
+    if (opts.paid) {
+        state.flashTaxSettled = pid
+        return "go"
+    }
+    const due = flashUseTaxDue(state, pid)
+    if (due === null) return "go"
+    const target: FlashTaxTarget = {
+        kind: "effect",
+        pid,
+        again: opts.again,
+        selfInstanceId: opts.selfInstanceId,
+        ...(opts.sourceCardId !== undefined ? { sourceCardId: opts.sourceCardId } : {}),
+        ...(opts.needAfterCores !== undefined ? { needAfterCores: opts.needAfterCores } : {}),
+        ...(opts.onDecline !== undefined ? { onDecline: opts.onDecline } : {}),
+    }
+    const payment = findPaymentForTarget(state, pid, target, due, [], () => null)
+    noteHandleActionEntry(state)
+    if (payment === null) return "cannot"
+    if (state.interactiveTargets) {
+        ask(state, { target, cores: due.cores, exhaust: due.exhaust, exhaustIds: [] }, due.sourceCardId)
+        return "asked"
+    }
+    applyPayment(state, pid, due, payment)
+    if (state.pendingChoice) {
+        pushSameEffectContinuation(state, [
+            {
+                kind: "action",
+                actorPid: pid,
+                selfInstanceId: opts.selfInstanceId,
+                action: opts.again,
+                ...(opts.sourceCardId !== undefined ? { sourceCardId: opts.sourceCardId } : {}),
+            },
+        ])
+        return "asked"
+    }
+    state.flashTaxSettled = pid
+    return "go"
 }
 
 // 支払い待ちへの答え。null＝受け付けた（呼び出し側は再開スタックを消化する）
@@ -251,10 +322,20 @@ export function answerFlashTax(
     if (answer.instanceId === undefined && answer.option === undefined) {
         state.pendingChoice = null
         log(state, `${state.players[pid].name}はフラッシュ効果を使うのをやめた。`)
+        if (info.target.kind === "effect" && info.target.onDecline !== undefined) {
+            pushSameEffectContinuation(state, [
+                {
+                    kind: "action",
+                    actorPid: pid,
+                    selfInstanceId: info.target.selfInstanceId,
+                    action: info.target.onDecline,
+                    ...(info.target.sourceCardId !== undefined ? { sourceCardId: info.target.sourceCardId } : {}),
+                },
+            ])
+        }
         return null
     }
     const due: FlashUseTaxDue = { cores: info.cores, exhaust: info.exhaust, sourceCardId: pending.sourceCardId! }
-    const { action } = info.declared
     let exhaustIds = info.exhaustIds
     let payment: Payment | null
     if (exhaustIds.length < info.exhaust) {
@@ -269,15 +350,27 @@ export function answerFlashTax(
     } else if (answer.option === undefined) {
         return "支払ってください"
     } else if (answer.paySources === undefined && !answer.soul) {
-        payment = findPayment(state, pid, action, due, exhaustIds, run)
+        payment = findPaymentForTarget(state, pid, info.target, due, exhaustIds, run)
     } else {
         payment = { exhaustIds, paySources: answer.paySources ?? [], soul: answer.soul }
     }
-    const error = payment === null ? UNPAYABLE : probe({ ...state, pendingChoice: null }, pid, action, due, payment, run)
+    const error = payment === null ? UNPAYABLE : probeTarget({ ...state, pendingChoice: null }, pid, info.target, due, payment, run)
     noteHandleActionEntry(state)
     if (error !== null) return error
     state.pendingChoice = null
     applyPayment(state, pid, due, payment!)
-    pushResumeFrames(state, [info.declared])
+    if (info.target.kind === "declared") {
+        pushResumeFrames(state, [info.target.declared])
+    } else {
+        pushSameEffectContinuation(state, [
+            {
+                kind: "action",
+                actorPid: pid,
+                selfInstanceId: info.target.selfInstanceId,
+                action: info.target.again,
+                ...(info.target.sourceCardId !== undefined ? { sourceCardId: info.target.sourceCardId } : {}),
+            },
+        ])
+    }
     return null
 }

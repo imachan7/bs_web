@@ -7,6 +7,7 @@ import { hasTriggeredEffect } from "../../../../shared/rules/cardPick"
 import { askSummonExtraCosts, paySummonExtraCosts, settleSummonExtraCostAnswer } from "../summonCostRules"
 import { createSummoned } from "../summonInstance"
 import { effectMagicUseDenial, useMagicByEffect } from "../magic/effectUse"
+import { chargeEffectFlashUse } from "../flashUseTax"
 import { payMagicFreeUseSurcharge } from "../magic/freeUseSurcharge"
 import { handGainCapRemaining, handGainDenial, recordEffectHandGain } from "../handGate"
 import { cardSelfImmuneInZone } from "../../../../shared/rules/cardSelfImmunity"
@@ -402,7 +403,7 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
             return
         }
         case "cast": {
-            if (!isMagicCard(card, "revealed", state, owner)) {
+            if (action.flashTaxDeclined === true || !isMagicCard(card, "revealed", state, owner)) {
                 failDest(ctx, action.orHand, cardId, action.fromDeck, action.keywordResolvedRecord, action.addedByOtherEffect ? "other" : "thisEffect")
                 return
             }
@@ -410,6 +411,19 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
             const denial = effectMagicUseDenial(state, owner, card, "flash")
             if (denial) {
                 log(state, `${sourceName}：${card.name}を使用できなかった（${denial}）。`)
+                failDest(ctx, action.orHand, cardId, action.fromDeck, action.keywordResolvedRecord, action.addedByOtherEffect ? "other" : "thisEffect")
+                return
+            }
+            const tax = chargeEffectFlashUse(state, owner, {
+                paid: action.flashTaxPaid === true,
+                again: { ...action, flashTaxPaid: true },
+                selfInstanceId: ctx.self ? ctx.self.instanceId : null,
+                sourceCardId: cardId,
+                onDecline: { ...action, flashTaxDeclined: true },
+            })
+            if (tax === "asked") return
+            if (tax === "cannot") {
+                log(state, `${sourceName}：フラッシュ効果の代価を支払えず、${card.name}を使用できなかった。`)
                 failDest(ctx, action.orHand, cardId, action.fromDeck, action.keywordResolvedRecord, action.addedByOtherEffect ? "other" : "thisEffect")
                 return
             }

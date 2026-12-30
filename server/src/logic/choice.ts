@@ -87,7 +87,7 @@ import { doSummonFromTegamoto } from "./tegamotoSummon"
 import { doPlayerSummonAction } from "./playerSummon"
 import { LIFE_TOLL_OPT_PAY } from "./lifeToll"
 import { applyResshinsokuAllocation, applyResshinsokuDestination, continueBlockDeclaration, destroyBlockToll, doAttack, payBlockDestroyTolls, doBlock, doSummon, exhaustBlockToll, finishBlockDeclaration, placeSummonedSpirit, runDeclaredFlashUse } from "./GameEngine"
-import { answerFlashTax } from "./flashUseTax"
+import { answerFlashTax, chargeEffectFlashUse } from "./flashUseTax"
 import { doActivateAbility, revertActivatedUse } from "./activateAbility"
 import { finishActivateSetBurst } from "./flashBurstAction"
 import { resumeBattleCompare, resumeBattleResolution, resumeLifeDamageResolution } from "./battleResolve"
@@ -1457,6 +1457,16 @@ function resolveChoiceInner(
                 if (pending.burstThenPay) {
                     // バーストのthenPay：確認どおりコストを支払ってから発揮する（docs/design/BURST.md）
                     const info = pending.burstThenPay
+                    if (info.timing === "flash") {
+                        const res = chargeEffectFlashUse(state, info.pid, {
+                            paid: false,
+                            again: { type: "burstThenPayFlash", pid: info.pid, cardId: info.cardId, cost: info.cost, action: pending.action, ...(info.drawn !== undefined ? { drawn: info.drawn } : {}), ...(info.colorless ? { colorless: true as const } : {}), flashTaxPaid: true },
+                            selfInstanceId: null,
+                            sourceCardId: info.cardId,
+                            needAfterCores: info.cost,
+                        })
+                        if (res !== "go") return finishChoiceResolution(state, pending.pid)
+                    }
                     payMagicCostThenResolve(state, info.pid, info.cardId, info.cost, pending.action, {
                         drawnSeed: info.drawn,
                         usedVia: "burst",

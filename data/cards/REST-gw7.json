@@ -151,6 +151,11 @@
         "event": "ownSpiritDestroyed",
         "subjectSide": "own",
         "byOpponentEffectOnly": true,
+        "alsoOnOwnAttack": {
+          "subjectFilter": {
+            "nameContains": "ハイパーフォーム"
+          }
+        },
         "action": {
           "type": "sequence",
           "actions": [
