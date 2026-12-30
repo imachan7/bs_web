@@ -935,7 +935,7 @@ export function sweepLevelCostDepletion(state: GameState): void {
 // コスト充当分はトラッシュへ、置くコアに回った分はトラッシュを経由せずカードの上へ。不足分はリザーブから支払う。
 // 戻り値は「置くコアのうちフィールドから賄えた数」で、呼び出し側はリザーブから引く数を maintain - placedFromField にする。
 // 支払い後、維持コア（Lv1）を下回った支払い元スピリットは消滅する。
-export { payCost, payCostWithSoul, payAutoPlan } from "./payCost"
+export { payCost, fieldSoulToPlacedWhenFree, payCostWithSoul, payAutoPlan } from "./payCost"
 import { payCostWithSoul } from "./payCost"
 
 export function findSpiritAny(

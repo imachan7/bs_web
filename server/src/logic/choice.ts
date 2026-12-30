@@ -74,7 +74,7 @@ import {
     autoPayPlan,
     costPayPlan,
     payAutoPlan,
-    payCost,
+    fieldSoulToPlacedWhenFree, payCost,
     pruneEffectHandBans,
 } from "./EffectModules"
 import { blockerDesignateCandidates, validatePaySources } from "./RuleValidator"
@@ -923,7 +923,7 @@ function resolveChoiceInner(
         if (placeSoulCoreFromReserve === true && soul) return "[ソウルコア]はコストと置くコアの両方には使えません"
         const auto = paySources === undefined && !soul && !placeSoulFromReserve && placeSoulCoreFromReserve !== false ? (info.keep !== undefined ? summonPayPlan(state, info.pid, info.need + keep, info.reserveOnly === true, requireSoul, info.sourceKeep, placeCores ?? info.keep ?? 0) : costPayPlan(state, info.pid, info.need + keep, info.sourceKeep, (placeCores ?? info.keep ?? 0) >= 1)) : null
         if (paySources === undefined && !soul && !placeSoulFromReserve && placeSoulCoreFromReserve !== false && auto === null) return "コアが足りません"
-        const plan = auto ?? { paySources: paySources ?? [], soulFromReserve: soul }
+        const plan = auto ?? { paySources: (keep >= 1 ? fieldSoulToPlacedWhenFree(paySources, info.need) : paySources) ?? [], soulFromReserve: soul }
         if (requireSoul) {
             const soulErr = soulCorePaymentError({
                 cost: info.need,

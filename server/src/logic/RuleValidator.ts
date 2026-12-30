@@ -28,7 +28,7 @@ import { summonFromHandFreeCandidateMatches, summonZoneCards, summonZones } from
 import { summonConditionIgnoreNeedsSoulCore, summonDenial } from "./summonGate"
 import { summonOppReservePayAmount, validateSummonOppReserve } from "../../../shared/rules/oppReservePay"
 import { summonExtraDiscardPlan, summonExtraExcludePlan } from "./summonCostRules"
-import { normalCoresOn, normalReserveOf, soulCoreInReserve, soulCoreOnInstance } from "./soulCore"
+import { fieldSoulCostLeftDenial, normalCoresOn, normalReserveOf, soulCoreInReserve, soulCoreOnInstance } from "./soulCore"
 import { activatedConditionsDenial } from "../../../shared/rules/activatedCondition"
 import { setBurstDenial } from "../../../shared/rules/setBurst"
 import { committedSummonReserve, coresForLevel, currentLevel, findNexus, findSpirit, getCard, instMinLevelCores, summonMinCores, opponentOf, placedCoresForSummon, findBattler } from "./GameState"
@@ -602,7 +602,7 @@ export function validateSummon(
             ? [{ instanceId: player.soulCore.instanceId, count: 1, includeSoulCore: true as const }]
             : undefined)
     const oppPaid = summonOppReservePayAmount(state, pid, card, remainingCostForOpp, maintain, effectivePaySources, reserveSoulUsed, oppReserveCores)
-    const payError = validatePaySources(state, pid, soulSokuBase + cost - discardPaid - soulDiscount - oppPaid + maintain, effectivePaySources, reserveSoulUsed, undefined, preludeReturned)
+    const payError = fieldSoulCostLeftDenial(paySources, cost, soulSokuBase + cost - discardPaid - soulDiscount - oppPaid) ?? validatePaySources(state, pid, soulSokuBase + cost - discardPaid - soulDiscount - oppPaid + maintain, effectivePaySources, reserveSoulUsed, undefined, preludeReturned)
     if (payError) {
         return payError === "コアが足りません"
             ? `コアが足りません（コスト+置くコアで${soulSokuBase + cost - soulDiscount - oppPaid + maintain}個必要）`

@@ -8,7 +8,7 @@
 // 通常コアだけを扱いたい場面（通常コアの取り出し上限・「リザーブからコアを置く」の候補数等）では
 // normalReserveOf / normalTrashOf / normalCoresOn を使うこと（ソウルコアぶんを差し引いた数）。
 import { nexusInstances } from "../../../shared/rules/grandwalker"
-import type { CardInstance, DeckSpec, GameState, PlayerId, PlayerState, SoulCoreLocation } from "../type"
+import type { CardInstance, DeckSpec, GameState, PaySource, PlayerId, PlayerState, SoulCoreLocation } from "../type"
 import { buildDeck, instMinLevelCores, getCard, findBattler, nextInstanceSeq } from "./GameState"
 import { requestChoice } from "./targeting"
 import { coreRemovalCapacity } from "./coreGate"
@@ -159,6 +159,11 @@ export function reserveSoulCoreMustBePlaced(player: PlayerState, remaining: numb
 // トラッシュの通常コア数（「トラッシュのコアを〜へ置く」効果の取り出し上限で使う）
 export function normalTrashOf(player: PlayerState): number {
     return player.trashCores - (soulCoreInTrash(player) ? 1 : 0)
+}
+
+// 手札の破棄や相手のリザーブで召喚コストを払い切ると、場の[ソウルコア]をコストに使う先が無い（初めからコスト0なら置くコアに読み替える）
+export function fieldSoulCostLeftDenial(paySources: PaySource[] | undefined, cost: number, left: number): string | null {
+    return cost >= 1 && left < 1 && paySources?.some((s) => s.includeSoulCore === true) === true ? "払うコストが残っていないため[ソウルコア]をコストに使えません" : null
 }
 
 // 個体の通常コア数（覚醒等「通常コアを移す」操作の取り出し上限で使う）

@@ -17,6 +17,13 @@ export function payCost(
     return payCostWithSoul(state, pid, cost, paySources, maintain, paySoulCoreFromReserve).placedFromField
 }
 
+// 払うコストが無い召喚・配置では、場の[ソウルコア]をコストに使う指定を「置くコアに使う」に読み替える。
+// 自動の計画と AI の手は必ず includeSoulCore で送るため。読み替えないと数だけ引かれ、所在が元の個体に残る（part1387 種1159519472）
+export function fieldSoulToPlacedWhenFree(paySources: PaySource[] | undefined, cost: number): PaySource[] | undefined {
+    if (cost >= 1) return paySources
+    return paySources?.map(({ includeSoulCore, ...s }) => (includeSoulCore === true ? { ...s, soulCoreToMaintain: true as const } : s))
+}
+
 export function payCostWithSoul(
     state: GameState,
     pid: PlayerId,

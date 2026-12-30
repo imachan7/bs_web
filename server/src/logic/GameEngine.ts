@@ -140,7 +140,7 @@ import {
     fireTrigger,
     hasFunsaiOnBlock,
     instColors,
-    payCost,
+    fieldSoulToPlacedWhenFree, payCost,
     refreshLevelAsOverrides,
     resolveAction,
     resolveFunsai,
@@ -851,6 +851,7 @@ export function doSummon(
     if (isSoulCoreToTrash && player.soulCore?.zone === "instance" && paySources === undefined) {
         paySources = [{ instanceId: player.soulCore.instanceId, count: 1, includeSoulCore: true }]
     }
+    paySources = fieldSoulToPlacedWhenFree(paySources, soulSokuBase + cost)
     // summonExtraDiscard／flashSummonFromHand(discardHandCost) の破棄対象も、抜く前のインデックスで確定させる
     const flashEntryForDiscard = mode.kind === "flashSummon" ? activeFlashSummonFromHand(state, pid, cardId, flashZone) : undefined
     const flashDiscardCount = flashEntryForDiscard?.payment === "free" ? flashEntryForDiscard.discardHandCost : undefined
