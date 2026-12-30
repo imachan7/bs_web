@@ -1,5 +1,5 @@
-// smoke パート2321（【音速】の再支払いで置くコアをフィールドから出せる。#2538・Q1026・Q1028）
-// 番号は依頼の part2292 が main で使用済みのため 2321 に変更した
+// smoke パート2334（【音速】の再支払いで置くコアをフィールドから出せる。#2538・Q1026・Q1028）
+// 番号は依頼の part2292 が main で使用済みのため 2334 に変更した
 import {
     assert,
     createGame,
@@ -186,4 +186,4 @@ try {
     crownPrelude.pick.keywordNameContains = originalPick
 }
 
-console.log("すべてのチェックに合格しました 🎉（part2321）")
+console.log("すべてのチェックに合格しました 🎉（part2334）")
