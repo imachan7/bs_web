@@ -25,7 +25,7 @@ function run(guard: "none" | "field" | "priscilla"): { returned: boolean; refres
     const mach = createInstance(MACH, s.turn, 1)
     s.players.p1.field.spirits.push(me, mach)
     me.isRested = true
-    if (guard === "field") s.players.p1.field.nexuses.push(createInstance(FLAMEFIELD, s.turn, 0))
+    if (guard === "field") s.players.p1.field.magics.push(createInstance(FLAMEFIELD, s.turn, 0))
     if (guard === "priscilla") s.players.p2.field.spirits.push(createInstance(PRISCILLA, s.turn, 3))
     refreshLevelAsOverrides(s)
     const e = getCard(KOROCORN).effects.find((x) => x.id === "BS13-019-e1") as unknown as { action: Parameters<typeof resolveAction>[3] }

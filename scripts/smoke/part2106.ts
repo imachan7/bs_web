@@ -7,6 +7,7 @@ import {
     handleAction,
     resolveAction,
 } from "./helpers"
+import { fieldZoneOf } from "../../server/src/logic/state/fieldZoneCheck"
 import { endTurn, toAttackPhase } from "../../server/src/logic/PhaseManager"
 import { instanceSymbolCount } from "../../shared/rules/symbols"
 import { handUsageOptions } from "../../shared/rules/handUsage"
@@ -108,14 +109,14 @@ function passAllFlash(state: ReturnType<typeof createGame>) {
     const gaia = inst(ULTRAMAN_GAIA, 3)
     gaia.isRested = true
     const oppBig = inst(COST7_SP, 2)
-    state.players.p1.field.spirits.push(gaia)
-    state.players.p2.field.spirits.push(oppBig)
+    state.players.p1.field[fieldZoneOf(gaia.cardId)].push(gaia)
+    state.players.p2.field[fieldZoneOf(oppBig.cardId)].push(oppBig)
     state.players.p1.hand = [PB18_U02]
     state.players.p1.reserve = 10
 
     toAttackPhase(state)
     const dummy = inst(VANILLA, 1)
-    state.players.p1.field.spirits.push(dummy)
+    state.players.p1.field[fieldZoneOf(dummy.cardId)].push(dummy)
     assert(handleAction(state, "p1", { type: "attack", instanceId: dummy.instanceId }) === null, "アタック宣言が通ること")
     yieldFlashTo(state, "p1")
 
@@ -130,7 +131,7 @@ function passAllFlash(state: ReturnType<typeof createGame>) {
     // (2) Lv2 アタック時：スピリット指定 → スピリットバーストは発動できて効果不発（Q18386/Q18388）、マジックバーストは通る
     const state = createGame()
     const blu = inst(PB18_U02, 3) // Lv2
-    state.players.p1.field.spirits.push(blu)
+    state.players.p1.field[fieldZoneOf(blu.cardId)].push(blu)
     state.players.p2.burst = COST7_SP
     state.players.p2.burstSet = true
     state.players.p2.life = 5
@@ -149,7 +150,7 @@ function passAllFlash(state: ReturnType<typeof createGame>) {
 
     // 同じターンにマジックバーストをセットして別のアタックでライフ減少 → マジック指定していないので発揮する
     const atk2 = inst(VANILLA, 1)
-    state.players.p1.field.spirits.push(atk2)
+    state.players.p1.field[fieldZoneOf(atk2.cardId)].push(atk2)
     state.players.p2.burst = MAGIC_BURST
     state.players.p2.burstSet = true
     state.players.p2.reserve = 10
@@ -167,7 +168,7 @@ function passAllFlash(state: ReturnType<typeof createGame>) {
     // (3) 2回発揮でスピリット・マジック両方を指定 → マジックバーストも効果・thenPay とも不発（Q18388/Q18389）
     const state = createGame()
     const blu = inst(PB18_U02, 3) // Lv2
-    state.players.p1.field.spirits.push(blu)
+    state.players.p1.field[fieldZoneOf(blu.cardId)].push(blu)
     state.players.p2.life = 5
     state.players.p2.reserve = 10
 
@@ -203,7 +204,7 @@ function passAllFlash(state: ReturnType<typeof createGame>) {
     state.players.p2.burst = COST7_SP
     state.players.p2.burstSet = true
     const dummy = inst(VANILLA, 1)
-    state.players.p1.field.spirits.push(dummy)
+    state.players.p1.field[fieldZoneOf(dummy.cardId)].push(dummy)
     assert(handleAction(state, "p1", { type: "attack", instanceId: dummy.instanceId }) === null, "3回目アタック")
     passAllFlash(state)
     assert(handleAction(state, "p2", { type: "takeLife" }) === null, "ライフ受け")
@@ -222,7 +223,7 @@ function passAllFlash(state: ReturnType<typeof createGame>) {
     for (const mode of ["destroy", "vanish", "bounce"] as const) {
         const state = createGame()
         const hyp = inst(PX18_01, 1) // Lv1
-        state.players.p1.field.spirits.push(hyp)
+        state.players.p1.field[fieldZoneOf(hyp.cardId)].push(hyp)
         state.players.p2.life = 5
         const rBefore = state.players.p2.reserve
         if (mode === "destroy") {
@@ -240,7 +241,7 @@ function passAllFlash(state: ReturnType<typeof createGame>) {
     {
         const state = createGame()
         const hyp = inst(PX18_01, 1)
-        state.players.p1.field.spirits.push(hyp)
+        state.players.p1.field[fieldZoneOf(hyp.cardId)].push(hyp)
         state.players.p2.life = 5
         resolveAction(state, "p1", null, { type: "destroy", side: "own", count: 1 }, hyp.instanceId, ["red"], "magic")
         resolveAll(state)
@@ -250,8 +251,8 @@ function passAllFlash(state: ReturnType<typeof createGame>) {
         const state = createGame()
         const hyp = inst(PX18_01, 1) // Lv1 BP7000
         const big = inst(COST7_SP, 3) // BP higher
-        state.players.p1.field.spirits.push(hyp)
-        state.players.p2.field.spirits.push(big)
+        state.players.p1.field[fieldZoneOf(hyp.cardId)].push(hyp)
+        state.players.p2.field[fieldZoneOf(big.cardId)].push(big)
         state.players.p2.life = 5
         toAttackPhase(state)
         assert(handleAction(state, "p1", { type: "attack", instanceId: hyp.instanceId }) === null, "PX18-01 バトル用アタック")
@@ -270,7 +271,7 @@ function passAllFlash(state: ReturnType<typeof createGame>) {
         const gw = inst(RED_GW, 5)
         const opp1 = inst(VANILLA, 2)
         const opp2 = inst(VANILLA, 3)
-        state.players.p1.field.spirits.push(hyp)
+        state.players.p1.field[fieldZoneOf(hyp.cardId)].push(hyp)
         state.players.p1.field.grandwalkers.push(gw)
         state.players.p2.field.spirits.push(opp1, opp2)
         const trashBefore = state.players.p2.trashCores
@@ -332,7 +333,7 @@ function passAllFlash(state: ReturnType<typeof createGame>) {
     const state = createGame()
     enableSoulCore(state)
     const epi = inst(P18_05, 3) // Lv3 (cores=3 -> Lv4)
-    state.players.p1.field.spirits.push(epi)
+    state.players.p1.field[fieldZoneOf(epi.cardId)].push(epi)
     state.players.p1.hand = [ULTIMATE_KOURIN]
     state.players.p1.reserve = 5
     state.players.p2.deck = [VANILLA, VANILLA, VANILLA, VANILLA]
@@ -359,7 +360,7 @@ function passAllFlash(state: ReturnType<typeof createGame>) {
     const v1 = inst(VANILLA, 1)
     const m78 = inst(PB18_U07, 0) // Lv1
     state.players.p1.field.spirits.push(u1, v1)
-    state.players.p1.field.nexuses.push(m78)
+    state.players.p1.field[fieldZoneOf(m78.cardId)].push(m78)
 
     resolveAction(state, "p2", null, { type: "destroy", count: 99, filter: { kinds: ["spirit"] } })
     resolveAll(state, (opts) => opts.find((o) => o === "残す" || o.includes("残")) ?? opts[0]!)
@@ -374,7 +375,7 @@ function passAllFlash(state: ReturnType<typeof createGame>) {
     const v1 = inst(VANILLA, 1)
     const m78 = inst(PB18_U07, 0)
     state.players.p1.field.spirits.push(u1, v1)
-    state.players.p1.field.nexuses.push(m78)
+    state.players.p1.field[fieldZoneOf(m78.cardId)].push(m78)
 
     resolveAction(state, "p2", null, { type: "return", to: "hand", count: 99, filter: { kinds: ["spirit"] } })
     resolveAll(state, (opts) => opts.find((o) => o.includes("残")) ?? opts[0]!)
@@ -387,8 +388,8 @@ function passAllFlash(state: ReturnType<typeof createGame>) {
     const state = createGame()
     const u1 = inst(ULTRAMAN_GAIA, 1)
     const m78 = inst(PB18_U07, 0)
-    state.players.p1.field.spirits.push(u1)
-    state.players.p1.field.nexuses.push(m78)
+    state.players.p1.field[fieldZoneOf(u1.cardId)].push(u1)
+    state.players.p1.field[fieldZoneOf(m78.cardId)].push(m78)
 
     resolveAction(state, "p2", null, { type: "removeCores", side: "opponent", from: ["spirit"], to: "reserve", target: "one", count: 1 }, u1.instanceId, ["purple"], "magic")
     resolveAll(state)
@@ -397,7 +398,7 @@ function passAllFlash(state: ReturnType<typeof createGame>) {
 
     // 非ウルトラマンだけ破壊
     const v1 = inst(VANILLA, 1)
-    state.players.p1.field.spirits.push(v1)
+    state.players.p1.field[fieldZoneOf(v1.cardId)].push(v1)
     resolveAction(state, "p2", null, { type: "destroy", count: 1, filter: { kinds: ["spirit"] } })
     resolveAll(state)
     assert(state.players.p1.field.spirits.length === 0, "PB18-U07: ウルトラマンが含まれなければ残せないこと")
@@ -408,7 +409,7 @@ function passAllFlash(state: ReturnType<typeof createGame>) {
     const state = createGame()
     state.interactiveTargets = false
     const m78 = inst(PB18_U07, 1) // Lv2
-    state.players.p1.field.nexuses.push(m78)
+    state.players.p1.field[fieldZoneOf(m78.cardId)].push(m78)
     state.players.p1.reserve = 6
     state.players.p1.deck = [PB18_U02, VANILLA, PB18_U02, VANILLA, VANILLA]
 
@@ -436,7 +437,7 @@ function passAllFlash(state: ReturnType<typeof createGame>) {
     const blueBase = inst(PB18_U06, 1) // 青・コスト9（青＆コスト6以上を満たす）
     const oppLow = inst(VANILLA, 1) // コスト1
     const oppHigh = inst(COST7_SP, 1) // コスト7（最高コスト）
-    state.players.p1.field.spirits.push(blueBase)
+    state.players.p1.field[fieldZoneOf(blueBase.cardId)].push(blueBase)
     state.players.p1.hand = [PB18_U06]
     state.players.p2.field.spirits.push(oppLow, oppHigh)
     toAttackPhase(state)
@@ -458,7 +459,7 @@ function passAllFlash(state: ReturnType<typeof createGame>) {
         enableSoulCore(s)
         const tiga = inst(PB18_U06, 3) // Lv2
         if (kourin) tiga.kourinOrigins = [PB18_U06]
-        s.players.p1.field.spirits.push(tiga)
+        s.players.p1.field[fieldZoneOf(tiga.cardId)].push(tiga)
         toAttackPhase(s)
         assert(handleAction(s, "p1", { type: "attack", instanceId: tiga.instanceId }) === null, "PB18-U06 Lv2 アタック")
         resolveAll(s)
@@ -543,7 +544,7 @@ function passAllFlash(state: ReturnType<typeof createGame>) {
     {
         const { s } = setupAttack(false)
         const base = inst(PB18_U06, 1)
-        s.players.p2.field.spirits.push(base)
+        s.players.p2.field[fieldZoneOf(base.cardId)].push(base)
         s.players.p2.hand = [PB18_U06]
         s.players.p2.reserve = 2
         s.players.p2.soulCore = { zone: "reserve" }
@@ -608,7 +609,7 @@ function passAllFlash(state: ReturnType<typeof createGame>) {
     {
         const s = createGame()
         const ocean = inst(LM18_06, 1) // Lv1
-        s.players.p1.field.spirits.push(ocean)
+        s.players.p1.field[fieldZoneOf(ocean.cardId)].push(ocean)
         s.players.p2.deck = [VANILLA, VANILLA, VANILLA]
         s.turnPlayer = "p1"
         s.phase = "attack"
@@ -624,9 +625,9 @@ function passAllFlash(state: ReturnType<typeof createGame>) {
         const ocean = inst(LM18_06, 4) // Lv2
         const pos = inst(POSEIDON, 1) // コア1個（通常の【神域】は4個必要で不可）
         const p2sp = inst(VANILLA, 1)
-        s.players.p1.field.spirits.push(ocean)
+        s.players.p1.field[fieldZoneOf(ocean.cardId)].push(ocean)
         s.players.p1.field.grandwalkers.push(pos)
-        s.players.p2.field.spirits.push(p2sp)
+        s.players.p2.field[fieldZoneOf(p2sp.cardId)].push(p2sp)
         s.players.p2.hand = [FLASH_MAGIC, FLASH_MAGIC]
         s.players.p2.deck = [VANILLA, VANILLA, VANILLA]
         s.players.p2.reserve = 20
@@ -660,9 +661,9 @@ function passAllFlash(state: ReturnType<typeof createGame>) {
         const pos1 = inst(POSEIDON, 5)
         const pos2 = inst(POSEIDON, 1)
         const p2sp = inst(VANILLA, 1)
-        s.players.p1.field.spirits.push(ocean)
+        s.players.p1.field[fieldZoneOf(ocean.cardId)].push(ocean)
         s.players.p1.field.grandwalkers.push(pos1)
-        s.players.p2.field.spirits.push(p2sp)
+        s.players.p2.field[fieldZoneOf(p2sp.cardId)].push(p2sp)
         s.players.p2.hand = [FLASH_MAGIC, FLASH_MAGIC, FLASH_MAGIC]
         s.players.p2.deck = [VANILLA, VANILLA, VANILLA]
         s.players.p2.reserve = 20
@@ -709,7 +710,7 @@ function passAllFlash(state: ReturnType<typeof createGame>) {
         const s = createGame()
         const jefty = inst(LM18_04, 1)
         const thoth = inst(THOTH, 1) // コア1個（通常は2個必要で不可）
-        s.players.p1.field.spirits.push(jefty)
+        s.players.p1.field[fieldZoneOf(jefty.cardId)].push(jefty)
         s.players.p1.field.grandwalkers.push(thoth)
         s.players.p1.hand = [ARMED_SPIRIT, VANILLA, ARMED_SPIRIT] // 武装スピリット、非武装スピリット、2体目の武装スピリット
         s.players.p1.reserve = 20
@@ -751,7 +752,7 @@ function passAllFlash(state: ReturnType<typeof createGame>) {
         const s = createGame()
         const jefty = inst(LM18_04, 1)
         const thoth = inst(THOTH, 1)
-        s.players.p1.field.spirits.push(jefty)
+        s.players.p1.field[fieldZoneOf(jefty.cardId)].push(jefty)
         s.players.p1.field.grandwalkers.push(thoth)
         s.players.p1.hand = [VANILLA]
         s.players.p1.reserve = 10
@@ -766,7 +767,7 @@ function passAllFlash(state: ReturnType<typeof createGame>) {
     {
         const s = createGame()
         const jefty = inst(LM18_04, 1)
-        s.players.p1.field.spirits.push(jefty)
+        s.players.p1.field[fieldZoneOf(jefty.cardId)].push(jefty)
         resolveAction(s, "p2", null, { type: "destroy", count: 1, filter: { kinds: ["spirit"] } }, jefty.instanceId, ["red"], "nexus")
         assert(s.players.p1.field.spirits.length === 1, "LM18-04(3): 相手のネクサス効果を受けないこと")
         resolveAction(s, "p2", null, { type: "destroy", count: 1, filter: { kinds: ["spirit"] } }, jefty.instanceId, ["purple"], "spirit")
@@ -815,7 +816,7 @@ function passAllFlash(state: ReturnType<typeof createGame>) {
         const kazumi = inst(LM18_10, 8) // Lv2（コア8個）
         const jashin = inst(JASHIN_ATTACK_SD, 3) // Lv4（3コア）
         s.players.p1.field.grandwalkers.push(kazumi)
-        s.players.p1.field.ultimates.push(jashin)
+        s.players.p1.field[fieldZoneOf(jashin.cardId)].push(jashin)
         s.players.p1.hand = [MAGIC_BURST] // BS38-X06 のソウルドライブ（手札からバースト発動）の成立条件
         s.players.p1.soulCore = { zone: "removed" } // すでに除外済み（Q24484）
         s.players.p2.field.spirits.push(inst(VANILLA, 1))
@@ -835,7 +836,7 @@ function passAllFlash(state: ReturnType<typeof createGame>) {
         const kazumi = inst(LM18_10, 7)
         const jashin = inst(JASHIN_ATTACK_SD, 1) // Lv3（1コア）
         s.players.p1.field.grandwalkers.push(kazumi)
-        s.players.p1.field.ultimates.push(jashin)
+        s.players.p1.field[fieldZoneOf(jashin.cardId)].push(jashin)
         s.players.p1.hand = [MAGIC_BURST]
         s.players.p1.soulCore = { zone: "removed" }
         s.turnPlayer = "p1"
@@ -869,7 +870,7 @@ function passAllFlash(state: ReturnType<typeof createGame>) {
         const kazumi = inst(LM18_10, 7)
         const jashin = inst(JASHIN_ATTACK_SD, 3)
         s.players.p1.field.grandwalkers.push(kazumi)
-        s.players.p1.field.ultimates.push(jashin)
+        s.players.p1.field[fieldZoneOf(jashin.cardId)].push(jashin)
         s.players.p1.hand = [MAGIC_BURST]
         s.players.p1.soulCore = { zone: "instance", instanceId: jashin.instanceId }
         s.players.p2.field.spirits.push(inst(VANILLA, 1))
@@ -909,7 +910,7 @@ function passAllFlash(state: ReturnType<typeof createGame>) {
     {
         const s = createGame()
         const themis = inst(PX18_02, 1)
-        s.players.p1.field.spirits.push(themis)
+        s.players.p1.field[fieldZoneOf(themis.cardId)].push(themis)
         resolveAction(s, "p2", null, { type: "destroy", count: 1, filter: { kinds: ["spirit"] } }, themis.instanceId, ["red"], "spirit")
         assert(s.players.p1.field.spirits.length === 1, "PX18-02(1): 赤の相手スピリット効果を受けないこと")
         resolveAction(s, "p2", null, { type: "destroy", count: 1, filter: { kinds: ["spirit"] } }, themis.instanceId, ["yellow"], "magic")
@@ -929,9 +930,9 @@ function passAllFlash(state: ReturnType<typeof createGame>) {
         const toto = inst(TOTO, 5)
         const valley = inst(HYAKUSHIKI, 3) // Lv2: ドローステップごとに+1ドロー
         const nauman = inst(NAUMAN, 5) // Lv2: アタックステップ終了後に追加ステップ
-        s.players.p1.field.spirits.push(themis)
+        s.players.p1.field[fieldZoneOf(themis.cardId)].push(themis)
         s.players.p1.field.grandwalkers.push(toto)
-        s.players.p1.field.nexuses.push(valley)
+        s.players.p1.field[fieldZoneOf(valley.cardId)].push(valley)
         s.players.p1.deck = Array.from({ length: 20 }, () => VANILLA)
         s.players.p2.deck = Array.from({ length: 20 }, () => VANILLA)
         s.players.p1.reserve = 2
@@ -954,7 +955,7 @@ function passAllFlash(state: ReturnType<typeof createGame>) {
         assert(st().tp === "p2" && st().ph === "main", `PX18-02(2): p2のターンに移ったこと (tp=${s.turnPlayer}, phase=${s.phase})`)
 
         // Q18551 検証用に Lv2 ナウマンガルドを p1 の場に置く
-        s.players.p1.field.spirits.push(nauman)
+        s.players.p1.field[fieldZoneOf(nauman.cardId)].push(nauman)
 
         const handBefore = s.players.p1.hand.length
         const reserveBefore = s.players.p1.reserve
@@ -986,7 +987,7 @@ function passAllFlash(state: ReturnType<typeof createGame>) {
         const s = createGame()
         const themis = inst(PX18_02, 2)
         const toto = inst(TOTO, 3)
-        s.players.p1.field.spirits.push(themis)
+        s.players.p1.field[fieldZoneOf(themis.cardId)].push(themis)
         s.players.p1.field.grandwalkers.push(toto)
         s.turn = 2
         s.turnPlayer = "p1"
@@ -1062,14 +1063,14 @@ function passAllFlash(state: ReturnType<typeof createGame>) {
         assert(!canCombineBraveCount(s, "p1", gale, IMAJIN_1), "SJ18-09(2): Q18776 通常合体中の他ゲイルに異魔神は合体できないこと")
 
         const gale2 = inst(GALE_BASE, 1)
-        s.players.p1.field.spirits.push(gale2)
+        s.players.p1.field[fieldZoneOf(gale2.cardId)].push(gale2)
         const gIm1 = inst(IMAJIN_1, 0)
         attachBrave(s, "p1", gale2, gIm1, { slot: "left" })
         assert(!canCombineBraveCount(s, "p1", gale2, IMAJIN_2), "SJ18-09(2): Q18776 他のゲイル・フェニックスは異魔神2つと合体できないこと")
 
         // 名称に「ゲイル・フェニックス」を含まないスピリットには2つ合体が付与されない
         const other = inst(VANILLA, 1)
-        s.players.p1.field.spirits.push(other)
+        s.players.p1.field[fieldZoneOf(other.cardId)].push(other)
         const oNb1 = inst(NORMAL_BRAVE, 0)
         attachBrave(s, "p1", other, oNb1)
         assert(!canCombineBraveCount(s, "p1", other, NORMAL_BRAVE), "SJ18-09(2): ゲイル・フェニックス以外のスピリットには通常ブレイヴ2つ目不可")
@@ -1141,7 +1142,7 @@ function passAllFlash(state: ReturnType<typeof createGame>) {
     {
         const s = createGame()
         const ov = inst(SJ18_09, 3) // Lv2: 素BP12000
-        s.players.p1.field.spirits.push(ov)
+        s.players.p1.field[fieldZoneOf(ov.cardId)].push(ov)
         s.players.p1.reserve = 3
         s.turn = 2
         s.turnPlayer = "p1"
@@ -1159,7 +1160,7 @@ function passAllFlash(state: ReturnType<typeof createGame>) {
         // Lv1 では BP+5000 もバトル終了時回復も起きない
         const s1 = createGame()
         const ov1 = inst(SJ18_09, 1) // Lv1: 素BP10000
-        s1.players.p1.field.spirits.push(ov1)
+        s1.players.p1.field[fieldZoneOf(ov1.cardId)].push(ov1)
         s1.players.p1.reserve = 3
         s1.turn = 2
         s1.turnPlayer = "p1"

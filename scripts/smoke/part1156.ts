@@ -14,6 +14,7 @@ import {
     takeLifeAndResolve,
     timedHas,
 } from "./helpers"
+import { fieldZoneOf } from "../../server/src/logic/state/fieldZoneCheck"
 import type { GameState, PlayerId } from "./helpers"
 
 const MOUNTAIN = "BS24-089" // 巻き上がるダンガロ山脈（緑ネクサス・コスト3）
@@ -51,14 +52,14 @@ function game(seed: string, interactive = false): GameState {
 
 function put(s: GameState, pid: PlayerId, cardId: string, cores = 1) {
     const inst = createInstance(cardId, s.turn, cores)
-    s.players[pid].field.spirits.push(inst)
+    s.players[pid].field[fieldZoneOf(inst.cardId)].push(inst)
     refreshLevelAsOverrides(s)
     return inst
 }
 
 function putNexus(s: GameState, pid: PlayerId, cardId: string, cores = 0) {
     const inst = createInstance(cardId, s.turn, cores)
-    s.players[pid].field.nexuses.push(inst)
+    s.players[pid].field[fieldZoneOf(inst.cardId)].push(inst)
     refreshLevelAsOverrides(s)
     return inst
 }
