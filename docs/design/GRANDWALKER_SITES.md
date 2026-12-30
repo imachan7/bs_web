@@ -82,6 +82,7 @@
 | `server/src/logic/actions/pay.ts` | 4 |
 | `server/src/logic/actions/placeCores.ts` | 10 |
 | `server/src/logic/actions/placeCoresGather.ts` | 1 |
+| `server/src/logic/actions/reduceCoresToTotal.ts` | 3 |
 | `server/src/logic/actions/removeCores.ts` | 11 |
 | `server/src/logic/actions/removeCoresDeclaredSpread.ts` | 2 |
 | `server/src/logic/actions/returnAllToDeckBottom.ts` | 2 |
