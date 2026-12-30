@@ -3,6 +3,7 @@ import { grandwalkerAbilities, grandwalkerSkillBlockedFor, grandwalkerSkillCost,
 import { handIgnoresBan } from "./handImmunity"
 import { isWaiting } from "./waiting"
 import { battlers } from "./level"
+import { sagaOnceHost } from "./sagaBrave"
 import { combatants, containsTenshinAction } from "./tenshin"
 import { activatedConditionsDenial } from "./activatedCondition"
 import { canSwapWithFieldSpirit, swapWithHandCheck } from "./handSwap"
@@ -801,7 +802,8 @@ function activatableAbilitiesOf(
                 e.onceScope === "name"
                     ? board.players[pid].onceByNameUsed?.[card(source.cardId).name + e.id.slice(e.id.lastIndexOf("-e"))]
                     : source.activatedUsedTurn?.[e.id]
-            if (used === board.turn) continue
+            const sh = sagaOnceHost(board.players[pid], source, e.id)
+            if (used === board.turn || (sh !== undefined && sh.host.activatedUsedTurn?.[sh.key] === board.turn)) continue
         }
         // 「ステップに1回」（oncePerAttackStep）：triggered と記録（triggeredUsedAttackStep）を共用する（F50-11・BS50-046）
         if (e.oncePerAttackStep === true && source.triggeredUsedAttackStep?.[e.id] === (board.attackStepSeq ?? 0)) continue

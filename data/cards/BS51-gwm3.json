@@ -41,11 +41,85 @@
     ],
     "braveConditionText": "コスト4以上",
     "nexusBraveConditionText": "創界神ネクサス",
-    "braveKind": "normal",
+    "braveKind": "saga",
     "braveCondition": {
       "minCost": 4
     },
-    "effects": []
+    "effects": [
+      {
+        "id": "BS51-077-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "whileCombined": true,
+        "hostKinds": [
+          "spirit"
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "draw",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "selfHasSoulCore": true
+              },
+              "then": {
+                "type": "destroy",
+                "count": 1,
+                "filter": {
+                  "kinds": [
+                    "spirit",
+                    "ultimate"
+                  ],
+                  "maxBp": 7000
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS51-077-e2",
+        "kind": "activated",
+        "ability": "skill",
+        "timing": "flash",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "levels": null,
+        "whileCombined": true,
+        "hostKinds": [
+          "grandwalker"
+        ],
+        "oncePerTurn": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "grandwalkerCores",
+            "count": 3
+          },
+          "then": {
+            "type": "moveCards",
+            "from": "trash",
+            "dest": "hand",
+            "count": 1,
+            "pick": {
+              "cardType": "spirit",
+              "family": "主君"
+            }
+          }
+        }
+      }
+    ],
+    "nexusBraveCondition": {
+      "side": "own"
+    }
   },
   {
     "cardId": "BS51-084",
@@ -83,7 +157,67 @@
     "limited": false,
     "effect": "このカードは系統：「天渡」を持つ。\nLv1･Lv2\n系統：「武竜」/「機巧」を持つ自分のスピリットすべては、相手の効果でフィールドから手札に戻るとき、自分の手札1枚を破棄することで、同じ状態でフィールドに残る。\nLv2『相手のメインステップ』\n相手の赤1色/白1色の創界神ネクサスすべてのシンボルを0にする。",
     "nexusKind": "normal",
-    "effects": []
+    "effects": [
+      {
+        "id": "BS51-084-e1",
+        "kind": "familyGrant",
+        "levels": null,
+        "target": "self",
+        "alsoOutsideField": true,
+        "family": "天渡"
+      },
+      {
+        "id": "BS51-084-e2",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          1,
+          2
+        ],
+        "scope": "ownAll",
+        "optional": true,
+        "when": {
+          "byOpponentEffect": true
+        },
+        "filter": {
+          "family": [
+            "武竜",
+            "機巧"
+          ]
+        },
+        "alsoOnReturn": "hand",
+        "returnOnly": true,
+        "cost": {
+          "action": {
+            "type": "discard",
+            "side": "own",
+            "from": "hand",
+            "count": 1
+          }
+        },
+        "revived": {
+          "keepState": true
+        }
+      },
+      {
+        "id": "BS51-084-e3",
+        "kind": "globalConstraint",
+        "levels": [
+          2
+        ],
+        "phase": "main",
+        "turn": "opponent",
+        "constraint": {
+          "type": "opponentNexusSymbolsZero",
+          "target": [
+            "grandwalker"
+          ],
+          "grandwalkerOnlyColor": [
+            "red",
+            "white"
+          ]
+        }
+      }
+    ]
   },
   {
     "cardId": "BS51-X02",
@@ -128,7 +262,84 @@
     "rarity": "X",
     "limited": false,
     "effect": "Lv1･Lv2･Lv3\nコア0個のこのスピリットは、相手の効果を受けない。\n【冥界放：3】\nLv1･Lv2･Lv3『このスピリットのアタック時』\n相手のフィールドのコア3個をリザーブに置き、消滅したスピリット1体につき、相手のライフのコア1個をリザーブに置く。\nその後、自分の紫の創界神ネクサスのコア3個をトラッシュに置くことで、相手のリザーブのコア5個までをトラッシュに置く。",
-    "effects": []
+    "effects": [
+      {
+        "id": "BS51-X02-e1",
+        "kind": "constraint",
+        "levels": null,
+        "condition": {
+          "selfSpiritCores": {
+            "atMost": 0
+          }
+        },
+        "constraint": {
+          "type": "immuneToEffects",
+          "from": "opponent"
+        }
+      },
+      {
+        "id": "BS51-X02-e2",
+        "kind": "triggered",
+        "keyword": "meikaihou",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "removeCores",
+              "side": "opponent",
+              "from": [
+                "field"
+              ],
+              "to": "reserve",
+              "target": "spread",
+              "count": 3
+            },
+            {
+              "type": "lifeCrush",
+              "dest": "reserve",
+              "count": 1,
+              "countCounter": {
+                "lastVanished": {
+                  "kinds": [
+                    "spirit"
+                  ]
+                }
+              }
+            },
+            {
+              "type": "pay",
+              "cost": {
+                "type": "takeGrandwalkerCores",
+                "pick": {
+                  "side": "own",
+                  "color": "purple"
+                },
+                "to": "ownTrash",
+                "count": 3,
+                "share": "spread"
+              },
+              "then": {
+                "type": "removeCores",
+                "side": "opponent",
+                "from": [
+                  "reserve"
+                ],
+                "to": "trash",
+                "count": "any",
+                "anyMax": 5
+              }
+            }
+          ]
+        }
+      }
+    ]
   },
   {
     "cardId": "BS51-RV009",
@@ -171,11 +382,59 @@
     ],
     "braveConditionText": "コスト5以上",
     "nexusBraveConditionText": "青＆創界神ネクサス",
-    "braveKind": "normal",
+    "braveKind": "saga",
     "braveCondition": {
       "minCost": 5
     },
-    "effects": []
+    "effects": [
+      {
+        "id": "BS51-RV009-e1",
+        "kind": "globalConstraint",
+        "levels": null,
+        "whileCombined": true,
+        "hostKinds": [
+          "spirit"
+        ],
+        "constraint": {
+          "type": "burstOnlyOwnFieldSymbolColors"
+        }
+      },
+      {
+        "id": "BS51-RV009-e2",
+        "kind": "globalConstraint",
+        "levels": null,
+        "whileCombined": true,
+        "hostKinds": [
+          "spirit"
+        ],
+        "constraint": {
+          "type": "magicOnlyOwnFieldSymbolColors"
+        }
+      },
+      {
+        "id": "BS51-RV009-e3",
+        "kind": "levelAs",
+        "levels": null,
+        "whileCombined": true,
+        "hostKinds": [
+          "grandwalker"
+        ],
+        "ability": "domain",
+        "target": "ownSpiritsAll",
+        "treatAs": "max",
+        "condition": {
+          "grandwalkers": {
+            "side": "own",
+            "self": true,
+            "minCores": 4
+          }
+        }
+      }
+    ],
+    "nexusBraveCondition": {
+      "side": "own",
+      "color": "blue"
+    }
   },
   {
     "cardId": "BS51-XX02",
@@ -226,6 +485,92 @@
     "rarity": "XX",
     "limited": false,
     "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\nボイドからコア3個をこのスピリットに置く。\nその後、自分の手札/トラッシュにある、系統：「化神」を持つスピリットカード/アルティメットカードを、1コストずつ支払って好きなだけ召喚する。\n【創界放：1】\nLv2･Lv3『自分のアタックステップ開始時』\nカード名に「アレックス」を含む自分の創界神ネクサスのコア1個をこのスピリットに置くことで、このターンの間、系統：「化神」を持つ自分のスピリット/アルティメットすべてを、そのスピリット/アルティメットが持つ最高Lvとして扱う。",
-    "effects": []
+    "effects": [
+      {
+        "id": "BS51-XX02-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "placeCores",
+              "from": "void",
+              "to": "spirit",
+              "target": "self",
+              "count": 3
+            },
+            {
+              "type": "moveCards",
+              "from": "hand",
+              "alsoFrom": "trash",
+              "dest": "summon",
+              "pay": {
+                "fixed": 1
+              },
+              "upTo": true,
+              "count": "all",
+              "pick": {
+                "cardType": [
+                  "spirit",
+                  "ultimate"
+                ],
+                "family": "化神"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS51-XX02-e2",
+        "kind": "step",
+        "keyword": "soukaihou",
+        "step": "attack",
+        "turn": "own",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "takeGrandwalkerCores",
+            "pick": {
+              "side": "own",
+              "nameIncludes": "アレックス"
+            },
+            "to": "self",
+            "count": 1,
+            "share": "spread"
+          },
+          "then": {
+            "type": "timedEffect",
+            "content": [
+              {
+                "type": "level",
+                "max": true
+              }
+            ],
+            "duration": "turn",
+            "all": true,
+            "side": "own",
+            "filter": {
+              "family": "化神",
+              "kinds": [
+                "spirit",
+                "ultimate"
+              ]
+            }
+          }
+        }
+      }
+    ]
   }
 ]

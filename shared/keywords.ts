@@ -198,6 +198,7 @@ export const KEYWORD_REGISTRY = {
     // kobo.ts の hasKeywordAtLevel が継続付与も見る
     makobo: { label: "魔光芒", grant: "engine", vfx: { caption: "魔力のマジック回収", color: "#B57AE0", style: "radiance" } },
     // 26系。kind:"meisai"（tryMeisaiToll で実適用時のみ支払い）
+    meikaihou: { label: "冥界放", grant: "labelOnly", labeled: true, vfx: { caption: "創界神のコアを置いて発揮", color: "#8C4CC2", style: "awaken" } },
     meisai: { label: "迷彩", grant: "labelOnly", labeled: true, vfx: { caption: "対象選択耐性", color: "#6A9E7D", style: "shield" } },
     // SD51-X02。挙動は activated（flash）の chooseActionMode（疲労破壊／赤・紫の創界神コア2個を自身に置き無色でブレイヴ全破壊）。【界放】とは別枠
     mekkaihou: { label: "滅界放", grant: "labelOnly", labeled: true, vfx: { caption: "赤/紫の創界神のコアを置いて発揮", color: "#9B4DCA", style: "awaken" } },
@@ -274,6 +275,7 @@ export const KEYWORD_REGISTRY = {
     soryo: { label: "操霊", grant: "labelOnly", labeled: true, vfx: { caption: "冥界の霊力操作", color: "#8A4EC2", style: "curse" } },
     // 挙動は keywords/souha.ts（directAttack→atBattleEnd onlyIfBlocked requireGrantActive の lifeCrush selfSymbols。Q16800〜Q16805）
     souha: { label: "走破", grant: "labelOnly", labeled: true, vfx: { caption: "指定アタック後にシンボル数ぶんライフ減少", color: "#E05232", style: "crush" } },
+    soukaihou: { label: "創界放", grant: "labelOnly", labeled: true, vfx: { caption: "創界神のコアを置いて発揮", color: "#E6C245", style: "awaken" } },
     // BS33。挙動は pay moveSoulCore to:"removed"＋keywords/soulDrive.ts（ownKeywordActivated）
     soulDrive: { label: "ソウルドライブ", grant: "labelOnly", labeled: true, vfx: { caption: "ソウルコアを除外して発揮", color: "#E6A635", style: "soul" } },
     // Q16765：通常コア不可／Q16766：【神速】としては扱わない
@@ -300,6 +302,7 @@ export const KEYWORD_REGISTRY = {
     tenshin: { label: "転神", grant: "labelOnly", labeled: true, vfx: { caption: "スピリットとしても扱う", color: "#E6A635", style: "awaken" } },
     // 転召の判定はカード静的エントリのみ
     tensho: { label: "転召", grant: "labelOnly", vfx: { caption: "魂の継承召喚", color: "#C78B36", style: "soul" } },
+    tenshokaihou: { label: "天照界放", grant: "labelOnly", labeled: true, vfx: { caption: "創界神のコアを置いて発揮", color: "#E6A635", style: "awaken" } },
     // BSC35。挙動は triggered（onAttack）の timedEffect（symbolAdd liveCounter）＋discard（burst）
     tomodachiKara: { label: "トモダチカラ", grant: "labelOnly", labeled: true, vfx: { caption: "星麗の数でシンボル追加", color: "#E0679A", style: "radiance" } },
     // 挙動は action:"tosshin"（keywords/tosshin.ts）。最低コスト相手スピリットへの指定アタック＋ブロッカー破壊時の連鎖ブロック（Q5954〜Q5969）
