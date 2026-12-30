@@ -2004,6 +2004,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `returnSelfToTegamoto`（fn）
 - `returnSelfToTrash`（fn）：発生源自身を自分のトラッシュに置く（F5054-16・SD53-005/006/007/X02。破壊でも消滅でもない離脱。コアはリザーブ、合体ブレイヴは残せる）
+- `returnSelfToExcluded`（fn）：発生源自身をゲームから除外する（F0911-8・CB09-033-2・Q13710・Q13711）。
 - `returnToTegamotoHandler`（fn）：相手（または side:"own" で自分）のスピリット/アルティメット等をオープンして持ち主の手元に置く（G45-31・BS45-X03・BS49-009-1）
 
 ## server/src/logic/actions/revealAction.ts
@@ -2012,6 +2013,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `isSpiritCard`（fn）：handAsSpiritCard（BS29-051 アルティメット・ベヒモス／BS29-054 次代巨神ブライバー）：
 - `isSpiritCardInHand`（fn）：手札にあるカードをスピリットカードとして扱うか（matchesPick・shoraiHandCandidates 用）
 - `matchesPick`（fn）：costOverride＝待機状態に入ったときのコスト（記録があるとき。if の cond.last）
+
+## server/src/logic/actions/simultaneousDestroySpiritOrNexus.ts
+
+- `supportedDestroySpiritOrNexus`（fn）
+- `pickDestroySpiritOrNexusForSimultaneous`（fn）
 
 ## server/src/logic/actions/soulCoreEffects.ts
 
