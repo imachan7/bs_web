@@ -209,9 +209,12 @@ export function wouldDeplete(state: GameState, ownerPid: PlayerId, inst: CardIns
 
 // 個体が場を離れるときのソウルコア退避（破壊・消滅・手札/デッキへ戻る・バーストへ）。
 // 既定の行き先は通常コアと同じリザーブ（coresToTrash 指定時はトラッシュ）。inst を渡すのは既に field から splice 済みでも
-// 数値（inst.cores）を正しく動かせるようにするため。**cores を移す行より前に呼ぶこと**
-export function soulCoreLeavesField(player: PlayerState, inst: CardInstance, dest: "reserve" | "trash" = "reserve"): void {
-    if (soulCoreOnInstance(player, inst.instanceId)) moveSoulCore(player, { zone: dest }, inst)
+// 数値（inst.cores）を正しく動かせるようにするため。**cores を移す行より前に呼ぶこと**。
+// リザーブへ移った通知（onSoulToReserve）は呼び出し側が受け取り忘れないよう必須にする（CB09-037-1）
+export function soulCoreLeavesField(player: PlayerState, inst: CardInstance, dest: "reserve" | "trash", onSoulToReserve: () => void): void {
+    if (!soulCoreOnInstance(player, inst.instanceId)) return
+    moveSoulCore(player, { zone: dest }, inst)
+    if (dest === "reserve") onSoulToReserve()
 }
 
 export type SoulCoreRemovalTarget =

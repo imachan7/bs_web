@@ -2994,7 +2994,7 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
             if (e.kind === "freeSummonFromHand" && e.event === "ownFieldMagicPlaced" && (typeof (e as { typeTag?: unknown }).typeTag !== "string" || !Array.isArray((e as { zones?: unknown }).zones) || (e as { uniqueByName?: unknown }).uniqueByName !== true)) {
                 add(id, `freeSummonFromHand event:"ownFieldMagicPlaced" の typeTag / zones / uniqueByName:true が未指定: ${String(e.id)}`)
             }
-            if (e.kind === "freeSummonFromHand" && e.event !== "ownLifeLost" && e.event !== "ownSpiritDestroyed" && (e.cause !== undefined || e.condition !== undefined || (e.phaseTurn !== undefined && e.event !== "opponentBattlerSummonedOrKourined" && e.event !== "anyChangeResolved"))) {
+            if (e.kind === "freeSummonFromHand" && e.event !== "ownLifeLost" && e.event !== "ownSpiritDestroyed" && (e.cause !== undefined || e.condition !== undefined || (e.phaseTurn !== undefined && e.event !== "opponentBattlerSummonedOrKourined" && e.event !== "anyChangeResolved" && e.event !== "ownSoulCoreToReserve"))) {
                 add(id, `freeSummonFromHand の cause / phaseTurn / condition は対応 event 限定: ${String(e.id)}`)
             }
             if (e.kind === "freeSummonFromHand" && e.event === "ownSpiritDestroyed" && (e.phaseTurn !== undefined || e.condition !== undefined)) {

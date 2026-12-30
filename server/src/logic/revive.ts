@@ -17,6 +17,7 @@ import { removeCores } from "./coreRemoval"
 import { entryActive } from "../../../shared/rules/effectStop"
 import { coreGainBlocked, takeCoreGainAllowance } from "./coreGainCap"
 import { availableReplacedLifeCores, finishReplacedLifeLoss, hasVoidCoreFromLife, takeReplacedVoidCores } from "./voidCoreReplace"
+import { resolveOwnSoulCoreToReserveHandItems } from "./soulCoreReserveSummon"
 import { noteCoverage, noteGrantedFrom } from "../../../shared/coverage"
 import { unknownCondition } from "../../../shared/unknownCondition"
 import { trashCardCostAs, zoneCardCostAs } from "../../../shared/cost"
@@ -189,7 +190,8 @@ export function finishReviveAfterSummon(
         removeFromField(state, ownerPid, inst)
         trashUnderCards(state, ownerPid, inst)
         const kourinOrigins = takeKourinOrigins(inst)
-        soulCoreLeavesField(player, inst)
+        let soulToReserve = false
+        soulCoreLeavesField(player, inst, "reserve", () => { soulToReserve = true })
         player.reserve += inst.cores
         if (redirect) {
             returnCardsToDeckWithOrder(state, ownerPid, ownerPid, [inst.cardId, ...kourinOrigins], false)
@@ -199,6 +201,7 @@ export function finishReviveAfterSummon(
         }
         detachBravesOnLeave(state, ownerPid, inst, false, "hand")
         log(state, `${player.name}の${getCard(inst.cardId).name}は、${action.sourceName}の効果で${redirect ? "デッキの一番下に戻った" : "手札に戻った"}。`)
+        if (soulToReserve) resolveOwnSoulCoreToReserveHandItems(state, [ownerPid])
     } else if (isBounce) {
         delete inst.waiting
         if (effect && "rested" in effect.revived) inst.isRested = action.rested
@@ -728,11 +731,11 @@ export function tryReviveOnDestroy(
             if (chosen?.soulFromLife === undefined && needsLifeSoulChoice(state, ownerPid, 1, "reserve")) {
                 return suspendReviveLifeSoulChoice(state, ownerPid, ownerPid, inst, effect, source, context, "reserve")
             }
-            const { taken } = takeLifeCores(state, ownerPid, 1, "reserve", { ...(chosen?.soulFromLife ? { soulFromLife: true } : {}) })
+            const { taken, soulToReserve } = takeLifeCores(state, ownerPid, 1, "reserve", { ...(chosen?.soulFromLife ? { soulFromLife: true } : {}) })
             recordLifeLoss(state, ownerPid, taken, inst, "cost")
             player.reserve += taken
             log(state, `${player.name}はライフのコア${taken}個を自分のリザーブに置いた。（残りライフ${player.life}）`)
-            if (settleLifeZero(state, ownerPid) !== "lost") fireLifeLostTriggers(state, ownerPid, { lifeReduced: taken, lifeLossCause: { pid: ownerPid, kind: "cost", sourceInst: inst } }, "ownFirst")
+            if (settleLifeZero(state, ownerPid) !== "lost") fireLifeLostTriggers(state, ownerPid, { lifeReduced: taken, ...(soulToReserve ? { soulCoreToReserve: true as const } : {}), lifeLossCause: { pid: ownerPid, kind: "cost", sourceInst: inst } }, "ownFirst")
             return true
         }
         // F29（BS33-046-1）：自分のライフのコア1個をこのスピリット自身に置く。判定・支払いは戻し経路と共用
@@ -801,7 +804,7 @@ export function tryReviveOnDestroy(
             const excludeSoul = voidGrant?.constraint.type === "lifeDamageToVoid" && voidGrant.constraint.excludeSoulCore === true
             const dest: LifeCoreDest = toVoid ? (excludeSoul ? "redirectedVoidOrTrash" : "redirectedVoid") : "trash"
             if (chosen?.soulFromLife === undefined && needsLifeSoulChoice(state, oppPid, 1, dest)) return suspendReviveLifeSoulChoice(state, ownerPid, oppPid, inst, effect, source, context, dest)
-            const { taken, soulTaken } = takeLifeCores(state, oppPid, 1, dest, { ...(chosen?.soulFromLife ? { soulFromLife: true } : {}) })
+            const { taken, soulTaken, soulToReserve } = takeLifeCores(state, oppPid, 1, dest, { ...(chosen?.soulFromLife ? { soulFromLife: true } : {}) })
             recordLifeLoss(state, oppPid, taken, inst, "cost")
             if (toVoid && soulTaken && excludeSoul) {
                 oppPlayer.trashCores += 1
@@ -816,7 +819,7 @@ export function tryReviveOnDestroy(
                 log(state, `${oppPlayer.name}はライフのコア${taken}個をトラッシュに置いた。（残りライフ${oppPlayer.life}）`)
             }
             // 王都は相手の効果で0になる瞬間も守る（コスト自体は支払われたうえで0を回避する）
-            if (settleLifeZero(state, oppPid) !== "lost") fireLifeLostTriggers(state, oppPid, { lifeReduced: taken, lifeLossCause: { pid: ownerPid, kind: "effect", sourceType: getCard(inst.cardId).type, sourceInst: inst } }, "ownFirst")
+            if (settleLifeZero(state, oppPid) !== "lost") fireLifeLostTriggers(state, oppPid, { lifeReduced: taken, ...(soulToReserve ? { soulCoreToReserve: true as const } : {}), lifeLossCause: { pid: ownerPid, kind: "effect", sourceType: getCard(inst.cardId).type, sourceInst: inst } }, "ownFirst")
             return true
         }
         // BS14-X05神獣鳥アン・ズール：「自分のバースト1つを破棄することで」。
@@ -1287,6 +1290,7 @@ export function tryReviveOnDestroy(
         // 復活が成立した＝**破壊待機状態が解除された**（TIMING_CHART.md §1.5）。
         // 印を消さないと、以後この個体は「疲労も回復もできず、破壊もされない」ままになる
         delete inst.waiting
+        let soulToReserve = false
         if ("toBurst" in revived) {
             // BS15-004ハンゾウ・シノビ・ドラゴン：トラッシュへ置かれる代わりに持ち主のバーストエリアへ
             // （placeBurstと同じ規則：既にセットしていたバーストはトラッシュへ押し出される。
@@ -1295,7 +1299,7 @@ export function tryReviveOnDestroy(
             removeFromField(state, ownerPid, inst)
             trashUnderCards(state, ownerPid, inst) // 場を離れるので下のカードは破棄（BS19-X02）
             moveKourinOriginsTo(state, ownerPid, inst, "trash")
-            soulCoreLeavesField(player, inst)
+            soulCoreLeavesField(player, inst, "reserve", () => { soulToReserve = true })
             player.reserve += inst.cores
             detachBravesOnLeave(state, ownerPid, inst)
             const replacedBurst = player.burst
@@ -1316,7 +1320,7 @@ export function tryReviveOnDestroy(
             removeFromField(state, ownerPid, inst)
             trashUnderCards(state, ownerPid, inst) // 場を離れるので下のカードは破棄（BS19-X02）
             const kourinOrigins = takeKourinOrigins(inst)
-            soulCoreLeavesField(player, inst)
+            soulCoreLeavesField(player, inst, "reserve", () => { soulToReserve = true })
             player.reserve += inst.cores
             // handOrDeckTop の対話モードは行き先が決まるまでどのゾーンにも入れない（手札を経由すると手札が増えた誘発が起きる）。
             // 破壊処理の途中では中断できないので、確認は handleAction の末尾で出す
@@ -1345,7 +1349,7 @@ export function tryReviveOnDestroy(
             removeFromField(state, ownerPid, inst)
             trashUnderCards(state, ownerPid, inst)
             const kourinOrigins = takeKourinOrigins(inst)
-            soulCoreLeavesField(player, inst)
+            soulCoreLeavesField(player, inst, "reserve", () => { soulToReserve = true })
             player.reserve += inst.cores
             player.tegamoto.push(inst.cardId, ...kourinOrigins)
             detachBravesOnLeave(state, ownerPid, inst, false, "tegamoto")
@@ -1353,13 +1357,14 @@ export function tryReviveOnDestroy(
             removeFromField(state, ownerPid, inst)
             trashUnderCards(state, ownerPid, inst)
             const kourinOrigins = takeKourinOrigins(inst)
-            soulCoreLeavesField(player, inst)
+            soulCoreLeavesField(player, inst, "reserve", () => { soulToReserve = true })
             player.reserve += inst.cores
             player.trashCards.push(inst.cardId, ...kourinOrigins)
             detachBravesOnLeave(state, ownerPid, inst, false, "trash")
         } else {
             stayOnFieldRevived(state, ownerPid, inst, "keepState" in revived ? inst.isRested === true : revived.rested)
         }
+        if (soulToReserve) resolveOwnSoulCoreToReserveHandItems(state, [ownerPid])
         return redirected
     }
 

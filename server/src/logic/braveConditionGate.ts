@@ -8,6 +8,7 @@ import { detachBraveByOwnerChoice } from "./brave"
 import { isExistingCombineBanned } from "../../../shared/rules/combineBan"
 import { cantSpiritStateBrave } from "../../../shared/rules/constraints"
 import { leaveField } from "./leaveField"
+import { resolveOwnSoulCoreToReserveHandItems } from "./soulCoreReserveSummon"
 import { getCard, log, suspend } from "./GameState"
 
 // 一番外側の効果の出口（EffectModules・magic/resolve）と handleAction の後始末（安全網）で呼ぶ（#885）。
@@ -133,16 +134,18 @@ export function separateBravesOverLimit(state: GameState): void {
 export function trashSpiritStateBravesWhenForbidden(state: GameState): boolean {
     if (state.pendingChoice || state.winner) return false
     let trashed = false
+    const soulToReservePids: PlayerId[] = []
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         if (!cantSpiritStateBrave(state, pid)) continue
         const player = state.players[pid]
         for (const brave of [...player.field.spirits]) {
             if (getCard(brave.cardId).type !== "brave" || isWaiting(brave)) continue
-            leaveField(state, pid, brave, false)
+            leaveField(state, pid, brave, () => { soulToReservePids.push(pid) }, false)
             player.trashCards.push(brave.cardId)
             log(state, `${player.name}の${getCard(brave.cardId).name}は、ブレイヴをスピリット状態にできないためトラッシュに置かれた。`)
             trashed = true
         }
     }
+    if (soulToReservePids.length > 0) resolveOwnSoulCoreToReserveHandItems(state, soulToReservePids)
     return trashed
 }

@@ -1869,7 +1869,7 @@ export function finishBlockDeclaration(
                 if (c.ultimateOnly && instKind(declared) !== "ultimate") continue
                 const toVoid = c.cost === "lifeCoreToVoid"
                 const soulFromLife = toVoid ? false : lifeSoulAnswers?.[lifeSoulAnswerIdx++] === true
-                const { taken } = takeLifeCores(state, pid, c.count, toVoid ? "void" : "reserve", { ...(soulFromLife ? { soulFromLife: true } : {}) })
+                const { taken, soulToReserve } = takeLifeCores(state, pid, c.count, toVoid ? "void" : "reserve", { ...(soulFromLife ? { soulFromLife: true } : {}) })
                 recordLifeLoss(state, pid, taken, null, "cost")
                 if (!toVoid) blockerPlayer.reserve += taken
                 log(state, `${blockerPlayer.name}はブロックのためライフのコア${taken}個を${toVoid ? "ボイド" : "リザーブ"}に置いた。（残りライフ${blockerPlayer.life}）`)
@@ -1878,7 +1878,7 @@ export function finishBlockDeclaration(
                     return null
                 }
                 // この支払いで減ったライフのバーストだけ発動できない（Q4851の続き。BS26-016-2）
-                fireLifeLostTriggers(state, pid, { lifeLossByNoOwnBurst: true, lifeReduced: taken, lifeLossCause: { pid, kind: "cost", sourceInst: null } }, "ownFirst")
+                fireLifeLostTriggers(state, pid, { lifeLossByNoOwnBurst: true, lifeReduced: taken, ...(soulToReserve ? { soulCoreToReserve: true as const } : {}), lifeLossCause: { pid, kind: "cost", sourceInst: null } }, "ownFirst")
                 continue
             }
         }

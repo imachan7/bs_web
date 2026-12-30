@@ -362,7 +362,7 @@ function finishNormalLifeDamage(
     const actualVictimPid = victimPid ?? defenderPid
     const redirected = actualVictimPid !== defenderPid
     const victim = state.players[actualVictimPid]
-    const { taken: dealt, soulTaken } = takeLifeCores(state, actualVictimPid, want, dest, { soulFromLife })
+    const { taken: dealt, soulTaken, soulToReserve } = takeLifeCores(state, actualVictimPid, want, dest, { soulFromLife })
     recordLifeLoss(state, actualVictimPid, dealt, attacker, redirected ? "effect" : "attack", redirected ? defenderPid : attackerPid)
     if (dest === "redirectedVoid") {
         if (soulTaken) victim.reserve += 1
@@ -398,7 +398,7 @@ function finishNormalLifeDamage(
                 : `${victim.name}はライフで受けた。ライフ-${dealt}（残り${victim.life}）`,
         )
     }
-    afterLifeDamage(state, attackerPid, attacker, dealt, redirected ? actualVictimPid : undefined, coAttackerLifeOnly)
+    afterLifeDamage(state, attackerPid, attacker, dealt, redirected ? actualVictimPid : undefined, coAttackerLifeOnly, soulToReserve)
 }
 
 // アタックによるライフ減少の[ソウルコア]選択からの再開専用（Q990・Q22728）
@@ -451,6 +451,7 @@ function afterLifeDamage(
     dealt: number,
     victimPid?: PlayerId,
     coAttackerLifeOnly = false,
+    soulCoreToReserve = false,
 ): void {
     const { defenderPid } = battleSides(state)
     const loserPid = victimPid ?? defenderPid
@@ -475,6 +476,7 @@ function afterLifeDamage(
         lifeTriggers,
         ...(loserPid !== defenderPid ? { loserPid } : {}),
         ...(coAttackerLifeOnly ? { coAttackerLifeOnly: true as const } : {}),
+        ...(soulCoreToReserve ? { soulCoreToReserve: true as const } : {}),
     })
 }
 
@@ -649,7 +651,7 @@ function runLifeDamageStep(state: GameState, f: LifeDamageResolveFrame, step: nu
         if (f.lifeTriggers && lossCause.pid !== loserPid) fireFieldEventTriggers(state, loserPid, "ownLifeDamaged", undefined, undefined, redirected ? undefined : attacker.instanceId, undefined, { causeType: lossCause.sourceType, lifeReduced: f.dealt, lifeLossCause: lossCause }, undefined, undefined, undefined, true)
         if (f.lifeTriggers) {
             const deferCoAttackBurst = state.battle?.coAttackDeferredLifeBursts !== undefined
-            fireFieldEventTriggers(state, loserPid, "ownLifeLost", undefined, undefined, undefined, undefined, { lifeReduced: f.dealt, lifeLossCause: lossCause }, undefined, undefined, undefined, deferCoAttackBurst ? true : undefined)
+            fireFieldEventTriggers(state, loserPid, "ownLifeLost", undefined, undefined, undefined, undefined, { lifeReduced: f.dealt, ...(f.soulCoreToReserve ? { soulCoreToReserve: true as const } : {}), lifeLossCause: lossCause }, undefined, undefined, undefined, deferCoAttackBurst ? true : undefined)
             if (deferCoAttackBurst) {
                 state.battle!.coAttackDeferredLifeBursts!.push({
                     pid: loserPid,

@@ -17,6 +17,7 @@ export interface LifeLostInfo {
     lifeReduced: number
     lifeLossCause: LifeLossCause
     lifeLossByNoOwnBurst?: true
+    soulCoreToReserve?: true
 }
 
 // 相手側だけ（バトルのライフダメージは段が分かれていて、ownLifeLost の段のあとにここを呼ぶ）
@@ -41,6 +42,7 @@ export function fireLifeLostTriggers(
             lifeReduced: info.lifeReduced,
             lifeLossCause: info.lifeLossCause,
             ...(info.lifeLossByNoOwnBurst === true ? { lifeLossByNoOwnBurst: true } : {}),
+            ...(info.soulCoreToReserve === true ? { soulCoreToReserve: true } : {}),
         })
     if (order === "opponentFirst") {
         fireOpponentLifeLost(state, loserPid, info)
@@ -65,13 +67,16 @@ export function fireLifeReducedByEffect(
     amount: number,
     sourceType: CardType | undefined,
     self: CardInstance | null,
+    soulCoreToReserve?: boolean,
 ): void {
     if (amount <= 0 || state.winner) return
+    const soulOpt = soulCoreToReserve === true ? { soulCoreToReserve: true as const } : {}
     if (actorPid === loserPid) {
         // 自分の効果で自分のライフが減ったときも、相手側の「相手のライフが減ったとき」は働く（#1895）
         fireLifeLostTriggers(state, loserPid, {
             lifeReduced: amount,
             lifeLossCause: { pid: actorPid, kind: "effect", sourceType, sourceInst: self },
+            ...soulOpt,
         }, "ownFirst")
         return
     }
@@ -84,6 +89,7 @@ export function fireLifeReducedByEffect(
     fireLifeLostTriggers(state, loserPid, {
         lifeReduced: amount,
         lifeLossCause: { pid: actorPid, kind: "effect", sourceType, sourceInst: self },
+        ...soulOpt,
     }, "opponentFirst")
     if ((sourceType === "spirit" || sourceType === "ultimate") && self && !state.winner) {
         fireOwnSpiritReducedLife(state, actorPid, self)

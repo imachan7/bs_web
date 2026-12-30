@@ -9,6 +9,7 @@ import { resolveBurstSetSummonHandler } from "../burstSetSummon"
 import { endCurrentStepHandler, endCurrentStepTransitionHandler } from "../stepEnd"
 import { useMagicCardHandler } from "../magic/effectUse"
 import { resolveSoulCoreTrashedAfterEffectHandler } from "../summonOnOpponentAction"
+import { resolveOwnSoulCoreToReserveHandler } from "../soulCoreReserveSummon"
 import { onHandDiscardedByOpponentEffectInternalHandler } from "../handDiscardedAction"
 import { onSelfPutToTrashByEffectInternalHandler } from "../zones/putToTrash"
 import { onExcludedByDestroyedVanishedInternalHandler } from "../destroyedExcluded"
@@ -237,6 +238,7 @@ const ACTION_HANDLERS: ActionRegistry = {
     ...moveCoresFromSpirit,
     ...gainTegamotoImajinSide,
     resolveSoulCoreTrashedAfterEffect: resolveSoulCoreTrashedAfterEffectHandler,
+    resolveOwnSoulCoreToReserve: resolveOwnSoulCoreToReserveHandler,
     handSwapWithFieldInternal: handSwapWithFieldInternalHandler,
     swapWithHandInternal: swapWithHandInternalHandler,
     resolveHandSwapOnEvent: resolveHandSwapOnEventHandler,

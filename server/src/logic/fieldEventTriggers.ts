@@ -9,6 +9,7 @@ import { noSummonTriggerByCost } from "../../../shared/rules/constraints"
 import { matchesOwnHeavyArmorColor } from "../../../shared/rules/armor"
 import { checkSummonEffectLifeToll } from "./lifeToll"
 import { lifeReducedHandItems, ownNexusDeployedHandItems } from "./handFreeSummon"
+import { ownSoulCoreToReserveHandItems } from "./soulCoreReserveSummon"
 import { opponentKourinEffectResolvedHandItems, ownBurstDiscardedHandItems } from "./summonOnOpponentAction"
 import { anyChangeResolvedHandItems } from "./changeFreeSummon"
 import { handDiscardedOpponentEffectItems } from "./handDiscardedAction"
@@ -443,6 +444,8 @@ export function fireFieldEventTriggers(
         lifeLossByNoOwnBurst?: boolean
         // event: "ownLifeLost"／"ownLifeDamaged"／"opponentLifeLost" 限定：ライフ減少の原因の持ち主と種別（byOpponentEffectOnly・byAttackOnly が読む）
         lifeLossCause?: LifeLossCause
+        // event: "ownLifeLost" 限定：このライフ減少で[ソウルコア]がリザーブへ置かれた（CB09-037-1）
+        soulCoreToReserve?: true
         // event: "soulCorePlaced" 限定：[ソウルコア]の持ち主・置き先・原因（部品 G）。
         // subjectSide は持ち主で判定し、効果の持ち主・種別は causePid／causeType、発生源個体は sourceInstanceId で運ぶ
         soulCoreOwnerPid?: PlayerId
@@ -1198,7 +1201,7 @@ export function fireFieldEventTriggers(
     // S3（opponentSummonEffectResolved の fromKourin:true）と同じ時点の列に並ぶ
     const extras =
         event === "ownLifeLost"
-            ? [...(extraItems ?? []), ...lifeReducedHandItems(state, pid, eventInfo?.lifeLossCause)]
+            ? [...(extraItems ?? []), ...lifeReducedHandItems(state, pid, eventInfo?.lifeLossCause), ...(eventInfo?.soulCoreToReserve === true ? ownSoulCoreToReserveHandItems(state, pid) : [])]
             : event === "opponentSummonEffectResolved" && eventInfo?.fromKourin === true && eventInfo?.summonSourceType === "spirit"
               ? [...(extraItems ?? []), ...opponentKourinEffectResolvedHandItems(state, pid)]
               : event === "anyChangeResolved"

@@ -1061,6 +1061,7 @@ export type ResumeFrame =
           settle?: true // 効果の出口での列の解決（derivedSettle）。破壊した数は効果の中で数え済みなので、確定時に数え直さない
           separateAfterCommit?: true // 効果の出口の settleDerived での列：破壊の確定の直後に合体条件・合体数上限の分離を行う（#885）。区切りの settleDerived（効果の途中）では立てない
           recordTo?: string // 区切りの action（settleDerived）からの列：確定した数を、この記録の枠（元の効果の枠）へ書く。列が選択待ちで止まっても再開後に書かれる
+          soulToReservePids?: PlayerId[] // コア除去などで消滅と同時にリザーブへ[ソウルコア]が移った側。消滅確定後に1回だけ ownSoulCoreToReserve を聞く
           deferBurst?: true // バトルの破壊。破壊後バーストはバトル解決の step 5 で発動する（#536）
           after?: {
               // 全体を破壊し終えたあとの処理（破壊できた数を使うもの）
@@ -1096,7 +1097,7 @@ export type ResumeFrame =
     | {
           // 戻す待機のカードを移した後の通知（バーストとしてセットした）の続き。移動はすでに済んでいる
           kind: "bounceFlush"
-          moved: { pid: PlayerId; inst: CardInstance; to: "hand" | "deckTop" | "deckBottom" | "burst" | "tegamoto" | "excluded" | "trash"; byOpponent?: true; suppressLeaveEffects?: true; redirectThen?: { pid: PlayerId; sourceInstanceId: string; sourceCardId: string; effectId: string; action: EffectAction } }[]
+          moved: { pid: PlayerId; inst: CardInstance; to: "hand" | "deckTop" | "deckBottom" | "burst" | "tegamoto" | "excluded" | "trash"; byOpponent?: true; suppressLeaveEffects?: true; soulCoreToReserve?: true; redirectThen?: { pid: PlayerId; sourceInstanceId: string; sourceCardId: string; effectId: string; action: EffectAction } }[]
           index: number
       }
     | {
@@ -1180,6 +1181,7 @@ export type ResumeFrame =
           attackerSnapshot: CardInstance
           dealt: number
           lifeTriggers: boolean // 「ライフが減ったとき」系を発火するか（ライフ0で敗北が決まったときは発火しない）
+          soulCoreToReserve?: true // このライフ減少で[ソウルコア]がリザーブに置かれた（CB09-037-1）
           loserPid?: PlayerId // ライフを減らされた側（省略時は defenderPid。BS42-092 の相手への振り替え時は attackerPid）
           // lifeDamageReplace の確認・解決の続き。ライフが lifeBefore より減っていれば置換が成立、減っていなければ通常のライフ減少をする
           // noLifeReduction＝ライフを動かさない置換（F12①）。実行したかは executed（確認の答え・非対話の解決が明示的に載せる）だけで見る

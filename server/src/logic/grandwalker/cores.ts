@@ -9,6 +9,7 @@ import { coreIntakeRefused } from "../../../../shared/rules/coreIntake"
 import { grandwalkerCoreCapacity, grandwalkerPaySourcesAvailable, grandwalkerTakeableCores, matchingGrandwalkers, reserveTakeableForGrandwalkerPay } from "../../../../shared/rules/grandwalker"
 import { normalReserveOf, soulCoreInReserve, stampSoulCorePlaced } from "../soulCore"
 import { fireSoulCorePlaced } from "../soulCorePlaced"
+import { resolveOwnSoulCoreToReserveHandItems } from "../soulCoreReserveSummon"
 import { hostsOf } from "../../../../shared/rules/level"
 import { matchesTarget } from "../../../../shared/rules/targetFilter"
 import { isTenshin } from "../../../../shared/rules/tenshin"
@@ -95,6 +96,9 @@ export function takeCoresFromGrandwalker(
     }
     if (to === "void" && actorPid !== gwOwner && actual > 0) {
         fireFieldEventTriggers(state, gwOwner, "ownGrandwalkerCoresRemovedByOpponent", { pid: gwOwner, inst: gw }, undefined, undefined, actual)
+    }
+    if (to === "ownerReserve" && movesSoul) {
+        resolveOwnSoulCoreToReserveHandItems(state, [gwOwner])
     }
     return actual
 }
@@ -902,6 +906,7 @@ export function leaveGrandwalkerToTrash(
             (normalCount > 0 || hasSoul ? "）" : ""),
     )
     detachBravesOnLeave(state, gwOwner, gw, deferKeeps, "trash", false, undefined, byOpponent)
+    if (hasSoul) resolveOwnSoulCoreToReserveHandItems(state, [gwOwner])
     return true
 }
 

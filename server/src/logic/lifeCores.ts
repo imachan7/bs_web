@@ -185,7 +185,7 @@ export function takeLifeCores(
     n: number,
     dest: LifeCoreDest,
     opts?: { soulFromLife?: boolean; toInstanceId?: string },
-): { taken: number; soulTaken: boolean } {
+): { taken: number; soulTaken: boolean; soulToReserve: boolean } {
     if (dest === "instance" && opts?.toInstanceId === undefined) {
         throw new Error('takeLifeCores: dest:"instance" には toInstanceId が必須')
     }
@@ -227,7 +227,8 @@ export function takeLifeCores(
             player.soulCore = { zone: dest }
         }
     }
-    return { taken, soulTaken }
+    const soulToReserve = soulTaken && (dest === "reserve" || dest === "redirectedVoid")
+    return { taken, soulTaken, soulToReserve }
 }
 
 // 置き先の個体を場から探す（soulCoreOn の写し用。場にいない個体へ置く経路では写しは付けられない）

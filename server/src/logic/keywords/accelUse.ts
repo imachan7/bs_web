@@ -377,15 +377,18 @@ export function runAccelUse(
     if (effect.timing === "flash" && input.passFlash) input.passFlash(state, pid)
 }
 
-// 相手のトラッシュのカード（マジックまたは【アクセル】）を発揮する（BS42-071-2・3。Q6779〜Q6781）。
-// バースト効果は対象外。効果の持ち主は自分・色は相手のカードの色。カードは相手のトラッシュに残る
+// 相手または自分のトラッシュのカード（マジックまたは【アクセル】）を発揮する（BS42-071-2・3・CB09-043-2。Q6779〜Q6781）。
+// バースト効果は対象外。効果の持ち主は自分・色は対象カードの色。カードはトラッシュに残る（placeSelfOnField 等の効果で移動する場合を除く）
 function handleOpponentTrashResolve(
     ctx: Parameters<ActionHandler<"useAccel">>[0],
     action: Extract<EffectAction, { type: "useAccel" }>,
+    trashOwner: PlayerId = opponentOf(ctx.owner),
 ): void {
     const { state, owner, self, sourceName, chosenOption } = ctx
     const player = state.players[owner]
-    const oppTrash = state.players[opponentOf(owner)].trashCards
+    const trash = state.players[trashOwner].trashCards
+    const isOwnTrash = trashOwner === owner
+    const ownerLabel = isOwnTrash ? "自分の" : "相手の"
 
     const resolveCard = (cardId: string, chosenTiming?: "main" | "flash"): void => {
         const card = getCard(cardId)
@@ -402,7 +405,7 @@ function handleOpponentTrashResolve(
                 })
                 if (tax !== "go") return
             }
-            log(state, `${player.name}は${sourceName}の効果で相手のトラッシュの${card.name}の${chosenTiming === "flash" ? "フラッシュ" : "メイン"}効果をコストを支払わずに発揮した。`)
+            log(state, `${player.name}は${sourceName}の効果で${ownerLabel}トラッシュの${card.name}の${chosenTiming === "flash" ? "フラッシュ" : "メイン"}効果をコストを支払わずに発揮した。`)
             resolveMagic(state, owner, cardId, chosenTiming, undefined, false, undefined, undefined, false)
             return
         }
@@ -419,7 +422,7 @@ function handleOpponentTrashResolve(
             runAccelUse(
                 state,
                 owner,
-                { from: "opponentTrash", as: action.as, pay: action.pay, after: action.after },
+                { from: isOwnTrash ? "trash" : "opponentTrash", as: action.as, pay: action.pay, after: action.after },
                 { cardId, effect: accel, sourceName },
             )
             return
@@ -435,13 +438,45 @@ function handleOpponentTrashResolve(
                 })
                 if (tax !== "go") return
             }
-            log(state, `${player.name}は${sourceName}の効果で相手のトラッシュの${card.name}の${timing === "flash" ? "フラッシュ" : "メイン"}効果をコストを支払わずに発揮した。`)
+            log(state, `${player.name}は${sourceName}の効果で${ownerLabel}トラッシュの${card.name}の${timing === "flash" ? "フラッシュ" : "メイン"}効果をコストを支払わずに発揮した。`)
             resolveMagic(state, owner, cardId, timing, undefined, false, undefined, undefined, false)
         }
     }
 
-    // 確認・メイン/フラッシュ選択からの再開
+    const askTimingOrResolve = (cardId: string): void => {
+        const card = getCard(cardId)
+        const hasMain = action.includeMagic === true && card.effects.some((e) => e.kind === "magic" && e.timing === "main")
+        const hasFlash = action.includeMagic === true && card.effects.some((e) => e.kind === "magic" && e.timing === "flash") && !flashEffectDenied(state, owner, "flash")
+        if (state.interactiveTargets && (action.optional === true || (hasMain && hasFlash))) {
+            const options = hasMain && hasFlash ? ["メイン効果を発揮", "フラッシュ効果を発揮"] : ["発揮する"]
+            const prompt = isOwnTrash
+                ? `${sourceName}：自分のトラッシュの${card.name}の効果を発揮しますか？`
+                : `${sourceName}：破棄した${card.name}の効果を発揮しますか？`
+            requestChoice(
+                state,
+                owner,
+                prompt,
+                [],
+                action.optional === true,
+                { ...action, pendingCardIds: [cardId] },
+                self,
+                "option",
+                options,
+            )
+            return
+        }
+        resolveCard(cardId)
+    }
+
+    // 確認・カード選択・メイン/フラッシュ選択からの再開
     if (action.pendingCardIds !== undefined && action.pendingCardIds.length > 0) {
+        if (action.pendingCardIds.length >= 2) {
+            if (chosenOption === undefined) return
+            const n = Number(/^(\d+)\./.exec(chosenOption)?.[1] ?? "0")
+            const pickedId = action.pendingCardIds[n - 1]
+            if (pickedId !== undefined) askTimingOrResolve(pickedId)
+            return
+        }
         const cardId = action.pendingCardIds[0]!
         if (action.flashTaxPaid === true) {
             resolveCard(cardId, action.flashTaxTiming)
@@ -460,42 +495,47 @@ function handleOpponentTrashResolve(
     }
 
     const candidates: string[] = []
-    const pool = action.lastMovedOnly === true ? lastMovedOf(state) : oppTrash
+    const pool = action.lastMovedOnly === true ? lastMovedOf(state) : trash
     for (const id of pool) {
-        if (action.lastMovedOnly === true && !oppTrash.includes(id)) continue
+        if (action.lastMovedOnly === true && !trash.includes(id)) continue
         // Q6779：トラッシュにあるカードの効果を使えない間・トラッシュで相手の効果を受けないカードは発揮できない
-        if (isTrashCardProtected(id, state, opponentOf(owner), owner) || trashCardEffectsDisabled(state, id, opponentOf(owner))) continue
+        if (isTrashCardProtected(id, state, trashOwner, owner) || trashCardEffectsDisabled(state, id, trashOwner)) continue
         const c = getCard(id)
-        const hasAccel = findUsableAccelEntry(state, owner, id) !== undefined
+        const hasAccel = findUsableAccelEntry(state, owner, id) !== undefined && !(action.pay === "free" && accelNeedsCostDenial(c, 0) !== null)
         const hasMagic = action.includeMagic === true && c.effects.some((e) => e.kind === "magic" && (e.timing === "main" || (e.timing === "flash" && !flashEffectDenied(state, owner, e.timing))))
         if (!hasAccel && !hasMagic) continue
-        if (!matchesPick(id, action.pick, undefined, self?.cardId, state, owner)) continue
+        const costOverride = isOwnTrash ? zoneCardCostAs(state, owner, c, "trash") : undefined
+        if (!matchesPick(id, action.pick, costOverride, self?.cardId, state, owner)) continue
         candidates.push(id)
     }
     if (candidates.length === 0) return
 
-    const cardId = candidates[0]!
-    const card = getCard(cardId)
-    const hasMain = action.includeMagic === true && card.effects.some((e) => e.kind === "magic" && e.timing === "main")
-    const hasFlash = action.includeMagic === true && card.effects.some((e) => e.kind === "magic" && e.timing === "flash") && !flashEffectDenied(state, owner, "flash")
+    // 同名だけのときはカード選択を聞かない
+    const uniqueCandidates: string[] = []
+    const seenNames = new Set<string>()
+    for (const id of candidates) {
+        const name = getCard(id).name
+        if (seenNames.has(name)) continue
+        seenNames.add(name)
+        uniqueCandidates.push(id)
+    }
 
-    if (state.interactiveTargets && (action.optional === true || (hasMain && hasFlash))) {
-        const options = hasMain && hasFlash ? ["メイン効果を発揮", "フラッシュ効果を発揮"] : ["発揮する"]
-        requestChoice(
-            state,
-            owner,
-            `${sourceName}：破棄した${card.name}の効果を発揮しますか？`,
-            [],
-            action.optional === true,
-            { ...action, pendingCardIds: [cardId] },
-            self,
-            "option",
-            options,
-        )
+    if (state.interactiveTargets && uniqueCandidates.length >= 2) {
+        suspend(state, {
+            pid: owner,
+            kind: "option",
+            prompt: `${sourceName}：${ownerLabel}トラッシュから効果を発揮するカードを選んでください`,
+            candidates: [],
+            options: uniqueCandidates.map((id, i) => `${i + 1}. ${getCard(id).name}`),
+            optionCards: uniqueCandidates.map((id) => ({ cardId: id, zone: "trash" as const })),
+            optional: action.optional === true,
+            action: { ...action, pendingCardIds: uniqueCandidates },
+            selfInstanceId: self ? self.instanceId : null,
+        })
         return
     }
 
-    resolveCard(cardId)
+    askTimingOrResolve(uniqueCandidates[0]!)
 }
 
 // 手札のカードの【アクセル】。与えられた分（BS42-XX01-3）も数える
@@ -570,9 +610,11 @@ export function useAccelViable(state: GameState, owner: PlayerId, self: CardInst
     const cards = action.from === "trash" ? state.players[owner].trashCards : state.revealedCards?.cardIds ?? []
     return cards.some((id) => {
         if (action.from === "trash" && (isTrashCardProtected(id, state, owner, owner) || trashCardEffectsDisabled(state, id, owner))) return false
-        if (findUsableAccelEntry(state, owner, id) === undefined) return false
-        if (action.pay === "free" && accelNeedsCostDenial(getCard(id), 0) !== null) return false
-        const costOverride = action.from === "trash" ? zoneCardCostAs(state, owner, getCard(id), "trash") : undefined
+        const c = getCard(id)
+        const hasAccel = findUsableAccelEntry(state, owner, id) !== undefined && !(action.pay === "free" && accelNeedsCostDenial(c, 0) !== null)
+        const hasMagic = action.from === "trash" && action.includeMagic === true && c.effects.some((e) => e.kind === "magic" && (e.timing === "main" || (e.timing === "flash" && !flashEffectDenied(state, owner, e.timing))))
+        if (!hasAccel && !hasMagic) return false
+        const costOverride = action.from === "trash" ? zoneCardCostAs(state, owner, c, "trash") : undefined
         return matchesPick(id, action.pick, costOverride, self?.cardId, state, owner)
     })
 }
@@ -605,8 +647,8 @@ const returnFieldAccelToTegamotoHandler: ActionHandler<"returnFieldAccelToTegamo
 // 効果からトラッシュ／オープン／手札・フィールドの【アクセル】を使用または発揮する（BS42-026-1・BS42-061-2・BS42-X05-2）
 const useAccelHandler: ActionHandler<"useAccel"> = (ctx, action) => {
     if (action.as === "use" && oncePerTurnMagicLimitReached(ctx.state, ctx.owner, "accel")) return
-    if (action.from === "opponentTrash") {
-        handleOpponentTrashResolve(ctx, action)
+    if (action.from === "opponentTrash" || (action.from === "trash" && action.includeMagic === true)) {
+        handleOpponentTrashResolve(ctx, action, action.from === "opponentTrash" ? opponentOf(ctx.owner) : ctx.owner)
         return
     }
     const { state, owner, self, sourceName, chosenCardIndex, chosenOption } = ctx

@@ -1900,11 +1900,11 @@ const stayEventSubjectsOnFieldHandler: ActionHandler<"stayEventSubjectsOnField">
 
 const handlers = {
     resolveFushiSummon: resolveFushiSummonHandler,
-    resolveHandFreeSummon: resolveHandFreeSummonHandler,
-    resolveHandKourin: resolveHandKourinHandler,
-    resolveHandFreeMagic: resolveHandFreeMagicHandler,
-    resolveMainStepStartFreeMagic: resolveMainStepStartFreeMagicHandler,
-    attackEndedZoneFreeSummonInternal: attackEndedZoneFreeSummonInternalHandler,
+    resolveHandFreeSummon: (ctx, action) => resolveHandFreeSummonHandler(ctx, action),
+    resolveHandKourin: (ctx, action) => resolveHandKourinHandler(ctx, action),
+    resolveHandFreeMagic: (ctx, action) => resolveHandFreeMagicHandler(ctx, action),
+    resolveMainStepStartFreeMagic: (ctx, action) => resolveMainStepStartFreeMagicHandler(ctx, action),
+    attackEndedZoneFreeSummonInternal: (ctx, action) => attackEndedZoneFreeSummonInternalHandler(ctx, action),
     resolveOwnDestroyTriggers: resolveOwnDestroyTriggersHandler,
     resolveOwnBattleLoseTriggers: resolveOwnBattleLoseTriggersHandler,
     resolveOwnVanishTriggers: resolveOwnVanishTriggersHandler,

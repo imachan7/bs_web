@@ -5,6 +5,7 @@
 // 手札から押す《煌臨》も効果による《煌臨》も、その回の重ね方（KourinMode）を
 // 引数で受け取る同じ手順（doKourinByMode → stackKourin）を通る（§4.5）
 import { settleSummonExtraCostAnswer } from "../summonCostRules"
+import { resolveOwnSoulCoreToReserveHandItems } from "../soulCoreReserveSummon"
 import type { SummonExtraCostAnswer } from "../../type"
 import { FROM_HAND, tegamotoUseFrom } from "../../../../shared/rules/handCardTax"
 import { noteCoverage } from "../../../../shared/coverage"
@@ -546,32 +547,38 @@ function takeExtraOriginCards(state: GameState, pid: PlayerId, picks: KourinExtr
             if ((inst.braveRefs?.length ?? 0) > 0) {
                 detachBravesOnLeave(state, pid, inst, false)
             }
-            if (!leaveField(state, pid, inst, true, "reserve")) continue
+            let soulToReserve = false
+            if (!leaveField(state, pid, inst, () => { soulToReserve = true }, true, "reserve")) continue
             if (state.battle && isAttacking(state, inst.instanceId)) clearAttacker(state.battle, inst.instanceId)
             if (state.battle?.blockerInstanceId === inst.instanceId) clearBlockers(state.battle)
             added.push(inst.cardId, ...subOrigins)
+            if (soulToReserve) resolveOwnSoulCoreToReserveHandItems(state, [pid])
         } else if (p.fieldKind === "nexus") {
             const idx = player.field.nexuses.findIndex((n) => n.instanceId === p.instanceId)
             if (idx < 0) continue
             const inst = player.field.nexuses.splice(idx, 1)[0]!
             trashUnderCards(state, pid, inst)
             const subOrigins = takeKourinOrigins(inst)
-            soulCoreLeavesField(player, inst, "reserve")
+            let soulToReserve = false
+            soulCoreLeavesField(player, inst, "reserve", () => { soulToReserve = true })
             if (inst.cores > 0) {
                 player.reserve += inst.cores
                 inst.cores = 0
             }
             added.push(inst.cardId, ...subOrigins)
+            if (soulToReserve) resolveOwnSoulCoreToReserveHandItems(state, [pid])
         } else {
             const inst = findFieldMagic(player, p.instanceId)
             if (!inst) continue
             if (!takeFieldMagicForKourin(state, pid, inst)) continue
-            soulCoreLeavesField(player, inst, "reserve")
+            let soulToReserve = false
+            soulCoreLeavesField(player, inst, "reserve", () => { soulToReserve = true })
             if (inst.cores > 0) {
                 player.reserve += inst.cores
                 inst.cores = 0
             }
             added.push(inst.cardId)
+            if (soulToReserve) resolveOwnSoulCoreToReserveHandItems(state, [pid])
         }
     }
     return added
