@@ -90,6 +90,7 @@
               },
               {
                 "type": "destroy",
+                "bpZeroDestroy": true,
                 "count": 1,
                 "filter": {
                   "lastTarget": true

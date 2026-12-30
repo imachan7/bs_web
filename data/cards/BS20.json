@@ -2867,6 +2867,7 @@
     "phase": "attack",
     "action": {
      "type": "destroy",
+     "bpZeroDestroy": true,
      "count": 1,
      "all": true,
      "filter": {
