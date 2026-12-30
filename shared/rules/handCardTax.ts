@@ -1,6 +1,7 @@
 // 手札のカードを使用するときの使用税（effectTax on:"handCard", blocksUse:true。FP18-12・PB18-U06）。
 // 画面（handUsageOptions）とサーバー（召喚・配置・マジック・【アクセル】・【チェンジ】・《煌臨》・手札効果）が同じ関数を通る。
 // 手札が相手の効果を受けないなら掛からない（Q18395）
+import { reservePayableToTrash } from "./soulCoreTrashBlock"
 import type { Board } from "../board"
 import { card } from "../cardDb"
 import { noteCoverage } from "../coverage"
@@ -12,7 +13,6 @@ import { hostsForWhileCombined } from "./imajin"
 import { currentLevel, effectSources } from "./level"
 import { isAttacking } from "./battleSides"
 import { soulCoreToTrashBlocked } from "./constraints"
-import { normalReserveOf } from "./coreGate"
 
 function reserveTrashCoreCount(cost: EffectAction): number {
     if (
@@ -76,7 +76,7 @@ export function handCardUseTax(board: Board, pid: PlayerId): { total: number; so
 export function handCardUseTaxDenial(board: Board, pid: PlayerId, reserveUsed = 0): string | null {
     const { total, sources } = handCardUseTax(board, pid)
     if (total <= 0) return null
-    const payableReserve = soulCoreToTrashBlocked(board, pid) ? normalReserveOf(board.players[pid]) : board.players[pid].reserve
+    const payableReserve = reservePayableToTrash(board, pid)
     if (payableReserve - reserveUsed < total) {
         return `${sources[0] ?? "効果"}の効果により、リザーブのコアが足りないため手札のカードを使用できません`
     }
